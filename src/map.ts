@@ -3,6 +3,8 @@ export const SOIL = 0, HARD = 1, ROCK = 2, DUG = 3, FOOD = 4, MINERAL = 5;
 export const DIG_TIME = [1, 3, Infinity, 0, 1, 2];
 
 export type Grid = { w: number; h: number; t: Uint8Array; seen: Uint8Array };
+/** A generated map: the player's queen sits at the centre. */
+export type World = Grid & { rival: number; nests: number[] };
 
 export const idx = (g: Grid, x: number, y: number) => y * g.w + x;
 const inside = (g: Grid, x: number, y: number) => x >= 0 && y >= 0 && x < g.w && y < g.h;
@@ -22,7 +24,7 @@ export function reveal(g: Grid, x: number, y: number, r: number) {
       if (inside(g, x + dx, y + dy) && dx * dx + dy * dy <= r * r) g.seen[idx(g, x + dx, y + dy)] = 1;
 }
 
-export function generate(w: number, h: number, rand = Math.random): Grid {
+export function generate(w: number, h: number, rand = Math.random, nestCount = 5): World {
   const g: Grid = { w, h, t: new Uint8Array(w * h), seen: new Uint8Array(w * h) };
   const cx = w >> 1, cy = h >> 1, maxD = Math.hypot(cx, cy);
   const blob = (type: number, steps: number, x: number, y: number) => {
@@ -52,17 +54,50 @@ export function generate(w: number, h: number, rand = Math.random): Grid {
   for (let x = 0; x < w; x++) g.t[x] = g.t[idx(g, x, h - 1)] = ROCK;
   for (let y = 0; y < h; y++) g.t[idx(g, 0, y)] = g.t[idx(g, w - 1, y)] = ROCK;
 
-  for (let y = cy - 1; y <= cy + 1; y++) for (let x = cx - 2; x <= cx + 2; x++) g.t[idx(g, x, y)] = DUG;
+  const carve = (x0: number, y0: number, rw: number, rh: number) => {
+    for (let y = y0 - rh; y <= y0 + rh; y++) for (let x = x0 - rw; x <= x0 + rw; x++) g.t[idx(g, x, y)] = DUG;
+  };
+  // somewhere inside the border, at least `minD` from the start
+  const spot = (minD: number, maxD = Infinity, ok = (_x: number, _y: number) => true) => {
+    for (let tries = 0; tries < 500; tries++) {
+      const x = 4 + ((rand() * (w - 8)) | 0), y = 3 + ((rand() * (h - 6)) | 0);
+      const d = Math.hypot(x - cx, y - cy);
+      if (d >= minD && d <= maxD && ok(x, y)) return [x, y] as const;
+    }
+    return null;
+  };
+
+  const [rx, ry] = spot(maxD * 0.6) ?? [4, 3]; // the corner is always far enough
+  carve(rx, ry, 2, 1);
+  for (const [fx, fy] of [[rx + 3, ry], [rx - 3, ry]]) { g.t[idx(g, fx, fy)] = FOOD; blob(FOOD, 8, fx, fy); }
+
+  const nests: number[] = [];
+  for (let n = 0; n < nestCount; n++) {
+    const at = spot(10, Math.hypot(rx - cx, ry - cy) - 6, (x, y) => Math.hypot(x - rx, y - ry) >= 8);
+    if (!at) break; // small maps get fewer nests
+    carve(at[0], at[1], 1, 1);
+    nests.push(idx(g, at[0], at[1]));
+  }
+
+  carve(cx, cy, 2, 1);
   reveal(g, cx, cy, 4);
-  return g;
+  return { ...g, rival: idx(g, rx, ry), nests };
+}
+
+/** Dug tiles connected to `from` (the colony's own tunnels). */
+export function reach(g: Grid, from: number): Uint8Array {
+  const home = new Uint8Array(g.w * g.h);
+  bfs(g, from, (u) => { home[u] = 1; return false; });
+  return home;
 }
 
 /**
- * Next tile to dig on the cheapest route from the dug area to the flag.
+ * Next tile to dig on the cheapest route from the colony's tunnels (`home`) to the flag.
+ * Other dug tiles (nests, enemy tunnels) cost nothing to pass.
  * Returns null when the flag is reached or cannot be reached.
  */
-export function nextDig(g: Grid, flag: number): number | null {
-  if (g.t[flag] === DUG || g.t[flag] === ROCK) return null;
+export function nextDig(g: Grid, flag: number, home: Uint8Array): number | null {
+  if (home[flag] || g.t[flag] === ROCK) return null;
   const dist = new Float64Array(g.w * g.h).fill(Infinity);
   const heap: [number, number][] = [[DIG_TIME[g.t[flag]], flag]];
   dist[flag] = heap[0][0];
@@ -70,7 +105,7 @@ export function nextDig(g: Grid, flag: number): number | null {
     const [d, u] = pop(heap);
     if (d > dist[u]) continue;
     for (const v of neighbors(g, u)) {
-      if (g.t[v] === DUG) return u; // u touches the colony: dig it first
+      if (home[v]) return g.t[u] === DUG ? null : u; // u touches the colony: dig it first
       const nd = d + DIG_TIME[g.t[v]];
       if (nd < dist[v]) {
         dist[v] = nd;
