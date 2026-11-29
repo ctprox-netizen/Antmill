@@ -1,0 +1,49 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <meta name="theme-color" content="#17110c" />
+  <title>Antmill</title>
+</head>
+<body>
+  <div id="app">
+    <header id="hud-top">
+      <ul class="res" aria-label="자원">
+        <li><i class="dot food"></i>먹이 <b id="r-food">20</b></li>
+        <li><i class="dot mineral"></i>광물 <b id="r-mineral">0</b></li>
+        <li><i class="dot space"></i>인구 <b id="r-pop">4/6</b></li>
+      </ul>
+      <button id="speed" class="chip" aria-label="게임 속도">1x</button>
+    </header>
+
+    <main id="game" aria-label="땅속 지도"></main>
+
+    <div id="room-menu" role="dialog" aria-label="방 종류 고르기" hidden>
+      <button data-room="nursery">육아방 <small>먹이 10 · 인구 +4</small></button>
+      <button data-room="barracks">병영 <small>먹이 15 · 광물 5 · 병정</small></button>
+      <button data-room="">취소</button>
+    </div>
+
+    <div id="end" role="dialog" aria-modal="true" aria-labelledby="end-title" hidden>
+      <h2 id="end-title"></h2>
+      <p id="end-text"></p>
+      <button id="restart">다시 하기</button>
+    </div>
+
+    <footer id="hud-bottom">
+      <div class="tools" role="group" aria-label="도구">
+        <button class="tool" data-tool="dig" aria-pressed="false">굴 깃발 <small id="dig-count">0/3</small></button>
+        <button class="tool" data-tool="room" aria-pressed="false">방 짓기</button>
+        <button class="tool" data-tool="target" aria-pressed="false">공격 목표</button>
+      </div>
+      <div class="modes" role="radiogroup" aria-label="운영 모드">
+        <button class="mode" role="radio" data-mode="expand" aria-checked="true">확장</button>
+        <button class="mode" role="radio" data-mode="defend" aria-checked="false">수비</button>
+        <button class="mode" role="radio" data-mode="attack" aria-checked="false">총공격</button>
+      </div>
+    </footer>
+  </div>
+  <script type="module" src="/src/main.ts"></script>
+</body>
+</html>
