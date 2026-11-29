@@ -1,5 +1,5 @@
 import Phaser from 'phaser';
-import { generate, nextDig, pathTo, walkToward, reach, idx, neighbors, DIG_TIME, SOIL, DUG, FOOD, MINERAL, TERRAIN, FULL, type World } from './map.ts';
+import { generate, nextDig, pathTo, walkToward, reach, idx, neighbors, DIG_TIME, SOIL, DUG, ROCK, FOOD, MINERAL, TERRAIN, FULL, type World } from './map.ts';
 import { makeSpriteTextures } from './sprites.ts';
 import { nextUnit, popCap, canAfford, type Stock } from './colony.ts';
 import { DATA, type Mode, type RoomKind, type UnitKind } from './data.ts';
@@ -39,11 +39,12 @@ type Colony = {
   side: typeof PLAYER | typeof RIVAL; queen: Ant; stock: Stock; rooms: Room[];
   flags: Set<number>; attack: number | null; layTimer: number; mode: Mode;
   explore: number[]; // where idle workers are tunnelling when nothing else needs doing
+  plan: { kind: RoomKind; tile: number } | null; // auto mode: a room being dug out, built once it's clear
   danger: number[]; // where nestmates died lately: idle workers keep away (player flags still go there)
 };
 
 export type Save = {
-  v: 2; time: number; t: number[]; seen: number[]; rival: number; nests: number[]; caverns: number[][];
+  v: 2; time: number; auto: boolean; t: number[]; seen: number[]; rival: number; nests: number[]; caverns: number[][];
   colonies: { stock: Stock; rooms: Room[]; flags: number[]; attack: number | null; layTimer: number; mode: Mode }[];
   ants: { side: Side; kind: UnitKind; tile: number; hp: number; home: number }[];
 };
@@ -57,6 +58,8 @@ export type Hud = {
   pickRoom: (stock: Stock) => Promise<RoomKind | null>;
   end: (win: boolean) => void;
   toast: (msg: string) => void;
+  auto: () => boolean;
+  setAuto: (on: boolean) => void;
 };
 
 /** Tile offsets within radius r. */
@@ -83,6 +86,7 @@ export class MapScene extends Phaser.Scene {
   pinchD = 0;
   pinched = false; // fingers still down after a pinch: no pan, no tap
   think = 0;
+  autoTimer = 0;
   elapsed = 0; // game seconds played
   over = false;
 
@@ -165,12 +169,12 @@ export class MapScene extends Phaser.Scene {
 
   colony(side: Colony['side'], tile: number, food: number, rooms: Room[]): Colony {
     const queen = this.spawn(side, 'queen', tile);
-    return { side, queen, stock: { food, mineral: 0 }, rooms, flags: new Set(), attack: null, layTimer: 0, mode: 'expand', explore: [], danger: [] };
+    return { side, queen, stock: { food, mineral: 0 }, rooms, flags: new Set(), attack: null, layTimer: 0, mode: 'expand', explore: [], danger: [], plan: null };
   }
 
   save(): Save {
     return {
-      v: 2, time: this.elapsed, t: [...this.g.t], seen: [...this.g.seen], rival: this.g.rival, nests: this.g.nests, caverns: this.g.caverns,
+      v: 2, time: this.elapsed, auto: this.hud.auto(), t: [...this.g.t], seen: [...this.g.seen], rival: this.g.rival, nests: this.g.nests, caverns: this.g.caverns,
       colonies: this.colonies.map((c) => ({
         stock: c.stock, rooms: c.rooms, flags: [...c.flags], attack: c.attack, layTimer: c.layTimer, mode: this.modeOf(c),
       })),
@@ -183,12 +187,13 @@ export class MapScene extends Phaser.Scene {
     this.g = { w: COLS, h: ROWS, t: Uint8Array.from(s.t), seen: Uint8Array.from(s.seen), rival: s.rival, nests: s.nests, caverns: s.caverns };
     for (const a of s.ants) this.spawn(a.side, a.kind, a.tile, a.home).hp = a.hp;
     this.colonies = s.colonies.map((c, side) => ({
-      ...c, side: side as Colony['side'], flags: new Set(c.flags), explore: [], danger: [],
+      ...c, side: side as Colony['side'], flags: new Set(c.flags), explore: [], danger: [], plan: null,
       queen: this.ants.find((a) => a.kind === 'queen' && a.side === side)!,
     }));
     for (const f of this.me.flags) this.flagImg.set(f, this.flagSprite(f));
     this.setAttack(this.me.attack);
     this.hud.setMode(s.colonies[PLAYER].mode);
+    this.hud.setAuto(s.auto ?? true);
   }
 
   // --- helpers -------------------------------------------------------------
@@ -280,6 +285,11 @@ export class MapScene extends Phaser.Scene {
 
   drawRooms() {
     this.roomG.clear();
+    const plan = this.me.plan;
+    if (plan) {
+      const [x, y] = this.center(plan.tile).map((v) => v - TILE / 2);
+      this.roomG.lineStyle(1, ROOM_COLOR[plan.kind], 0.5).strokeRect(x + 2.5, y + 2.5, TILE * 2 - 5, TILE * 2 - 5);
+    }
     for (const r of this.me.rooms) {
       const [x, y] = this.center(r.tile).map((v) => v - TILE / 2);
       const k = Math.min(1, r.progress / DATA.rooms[r.kind].buildTime);
@@ -332,17 +342,61 @@ export class MapScene extends Phaser.Scene {
 
   roomTiles = (i: number) => [i, i + 1, i + COLS, i + COLS + 1];
 
-  async placeRoom(i: number) {
-    const taken = new Set(this.me.rooms.flatMap((r) => this.roomTiles(r.tile)));
-    const ok = i % COLS < COLS - 1 && this.roomTiles(i).every((t) => this.g.t[t] === DUG && !taken.has(t) && this.occ[t] !== this.me.queen.id);
-    if (!ok) return;
-    const kind = await this.hud.pickRoom(this.me.stock);
-    if (!kind || !canAfford(this.me.stock, kind)) return;
-    this.me.stock.food -= DATA.rooms[kind].food;
-    this.me.stock.mineral -= DATA.rooms[kind].mineral;
-    this.me.rooms.push({ kind, tile: i, progress: 0, done: false });
+  /** A 2x2 room fits at `i`: no rock, no other room, not the queen; `dug`: all four already dug. */
+  roomFits(c: Colony, i: number, dug: boolean) {
+    const taken = new Set(c.rooms.flatMap((r) => this.roomTiles(r.tile)));
+    return i % COLS < COLS - 1 && i + COLS + 1 < COLS * ROWS &&
+      this.roomTiles(i).every((t) => (dug ? this.g.t[t] === DUG : this.g.t[t] !== ROCK) && !taken.has(t) && t !== c.queen.tile);
+  }
+
+  addRoom(c: Colony, kind: RoomKind, i: number) {
+    c.stock.food -= DATA.rooms[kind].food;
+    c.stock.mineral -= DATA.rooms[kind].mineral;
+    c.rooms.push({ kind, tile: i, progress: 0, done: false });
     this.drawRooms();
     this.renderHud();
+  }
+
+  async placeRoom(i: number) {
+    if (!this.roomFits(this.me, i, true)) return;
+    const kind = await this.hud.pickRoom(this.me.stock);
+    if (kind && canAfford(this.me.stock, kind) && this.roomFits(this.me, i, true)) this.addRoom(this.me, kind, i);
+  }
+
+  /** Auto mode: pick a room the colony needs and a spot near the queen to dig it out. */
+  autoThink(dt: number) {
+    const c = this.me;
+    if (!this.hud.auto()) { if (c.plan) { c.plan = null; this.drawRooms(); } return; }
+    if ((this.autoTimer += dt) < DATA.auto.thinkEvery) return;
+    this.autoTimer = 0;
+    const wantBarracks = !c.rooms.some((r) => r.kind === 'barracks') && c.stock.mineral >= DATA.rooms.barracks.mineral;
+    if (c.plan?.kind === 'nursery' && wantBarracks) c.plan.kind = 'barracks'; // soldiers first: same spot, other room
+    if (c.plan) {
+      const { kind, tile } = c.plan;
+      if (!this.roomFits(c, tile, false)) c.plan = null;
+      else if (this.roomFits(c, tile, true) && canAfford(c.stock, kind)) { c.plan = null; this.addRoom(c, kind, tile); }
+      this.drawRooms();
+      return;
+    }
+    if (c.rooms.some((r) => !r.done)) return; // the player's own room comes first
+    const kinds = c.rooms.map((r) => r.kind), cap = popCap(this.built(c));
+    // decided on what limits the colony; the queen then saves food for it (see lay)
+    const kind: RoomKind | null =
+      wantBarracks ? 'barracks'
+      : this.brood(PLAYER).length >= cap - 1 && kinds.filter((k) => k === 'nursery').length < DATA.auto.maxNurseries ? 'nursery'
+      : null;
+    if (!kind) return;
+    const home = reach(this.g, c.queen.tile);
+    const touches = (t: number) => home[t] || neighbors(this.g, t).some((n) => home[n]);
+    let best = -1, bestScore = Infinity;
+    for (let i = 0; i < this.g.t.length; i++) {
+      if (this.dist(i, c.queen.tile) > DATA.auto.roomRadius || !this.roomFits(c, i, false)) continue;
+      const tiles = this.roomTiles(i);
+      if (!tiles.some(touches)) continue;
+      const score = this.dist(i, c.queen.tile) + 3 * tiles.filter((t) => this.g.t[t] !== DUG).length;
+      if (score < bestScore) { best = i; bestScore = score; }
+    }
+    if (best >= 0) { c.plan = { kind, tile: best }; this.drawRooms(); }
   }
 
   // --- simulation ----------------------------------------------------------
@@ -354,6 +408,7 @@ export class MapScene extends Phaser.Scene {
     this.updateVision();
     for (const c of this.colonies) this.lay(c, dt);
     this.rivalThink(dt);
+    this.autoThink(dt);
     for (const a of this.ants) {
       if (a.dead) continue;
       if (a.moving) { this.walk(a, dt); continue; } // finish the step it holds two tiles for
@@ -404,6 +459,7 @@ export class MapScene extends Phaser.Scene {
     if ((c.layTimer += dt) < (c.side === PLAYER ? DATA.layEvery : DATA.rival.layEvery)) return;
     c.layTimer = 0;
     const brood = this.brood(c.side), soldiers = brood.filter((a) => a.kind === 'soldier').length;
+    if (c.plan && !canAfford(c.stock, c.plan.kind)) return; // auto mode is saving up for a room
     const kind = nextUnit(c.stock, brood.length - soldiers, soldiers, this.built(c), this.modeOf(c));
     if (!kind) return;
     const taken = this.dests();
@@ -463,7 +519,8 @@ export class MapScene extends Phaser.Scene {
   valid(a: Ant, t: Task): boolean {
     const c = this.colonies[a.side];
     if (t.kind === 'dig')
-      return (c.flags.has(t.flag) || this.isRes(t.flag) || c.explore.includes(t.flag)) && this.g.t[t.target] !== DUG && this.modeOf(c) !== 'defend';
+      return (c.flags.has(t.flag) || this.isRes(t.flag) || c.explore.includes(t.flag) || (!!c.plan && this.roomTiles(c.plan.tile).includes(t.flag))) &&
+        this.g.t[t.target] !== DUG && this.modeOf(c) !== 'defend';
     if (t.kind === 'gather') return this.g.t[t.target] === FOOD || this.g.t[t.target] === MINERAL;
     if (t.kind === 'build') return c.rooms.some((r) => r.tile === t.target && !r.done);
     return true;
@@ -491,7 +548,23 @@ export class MapScene extends Phaser.Scene {
     const res = (i: number) => this.known(a.side, i) && this.isRes(i);
     const p = pathTo(this.g, a.tile, res, o);
     if (p) { a.path = p.path; return { kind: 'gather', target: p.target }; }
-    return this.modeOf(c) === 'defend' ? null : this.autoDig(a, c);
+    if (this.modeOf(c) === 'defend' || !this.autoOn(c)) return null;
+    return this.planDig(a, c) ?? this.autoDig(a, c);
+  }
+
+  autoOn = (c: Colony) => c.side !== PLAYER || this.hud.auto();
+
+  /** Auto mode: dig out the tiles of the planned room. */
+  planDig(a: Ant, c: Colony): Task | null {
+    if (!c.plan) return null;
+    const home = reach(this.g, c.queen.tile);
+    for (const t of this.roomTiles(c.plan.tile)) {
+      if (this.g.t[t] === DUG) continue;
+      const target = nextDig(this.g, t, home);
+      const p = target === null ? null : pathTo(this.g, a.tile, (i) => i === target, this.opts(a));
+      if (p) { a.path = p.path; return { kind: 'dig', target: target!, flag: t }; }
+    }
+    return null;
   }
 
   isRes = (i: number) => this.g.t[i] === FOOD || this.g.t[i] === MINERAL;
@@ -504,13 +577,23 @@ export class MapScene extends Phaser.Scene {
     for (let i = 0; i < this.g.t.length; i++)
       if (this.isRes(i) && this.known(a.side, i) && this.dist(i, c.queen.tile) <= DATA.autoDig &&
           !this.risky(c, i) && (best < 0 || this.dist(i, c.queen.tile) < this.dist(best, c.queen.tile))) best = i;
+    if (best < 0 && !c.rooms.some((r) => r.kind === 'barracks')) best = this.nearestMineral(c);
     if (best < 0) best = this.exploreTarget(c, home);
     if (best < 0) return null;
     const target = nextDig(this.g, best, home);
+    if (target !== null && this.risky(c, target)) { c.explore = c.explore.filter((e) => e !== best); return null; }
     const p = target === null ? null : pathTo(this.g, a.tile, (i) => i === target, this.opts(a));
     if (!p) return null;
     a.path = p.path;
     return { kind: 'dig', target: target!, flag: best };
+  }
+
+  /** Minerals glow through the fog, so their spots are known from the start. */
+  nearestMineral(c: Colony): number {
+    let best = -1;
+    for (let i = 0; i < this.g.t.length; i++)
+      if (this.g.t[i] === MINERAL && !this.risky(c, i) && (best < 0 || this.dist(i, c.queen.tile) < this.dist(best, c.queen.tile))) best = i;
+    return best;
   }
 
   /** An exploring tunnel nobody is digging yet: a point `autoDig` tiles from the queen, kept until reached. */

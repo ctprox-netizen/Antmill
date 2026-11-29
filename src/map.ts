@@ -53,7 +53,7 @@ export function generate(w: number, h: number, rand = Math.random, nestCount = 5
   const area = w * h;
   for (let n = 0; n < area / 60; n++) blob(ROCK, 25, ...at(5));
   for (let n = 0; n < area / 50; n++) blob(HARD, 30, ...at(4));
-  for (let n = 0; n < area / 200; n++) blob(FOOD, 6, ...at(6));
+  for (let n = 0; n < area / 120; n++) blob(FOOD, 6, ...at(6));
   // one food patch touching the start chamber, so the first minutes never stall
   const [fx, fy] = [[cx + 3, cy], [cx - 3, cy], [cx, cy + 2], [cx, cy - 2]][(rand() * 4) | 0];
   g.t[idx(g, fx, fy)] = FOOD;
@@ -119,20 +119,21 @@ export function reach(g: Grid, from: number): Uint8Array {
 
 /**
  * Next tile to dig on the cheapest route from the colony's tunnels (`home`) to the flag.
- * Other dug tiles (nests, enemy tunnels) cost nothing to pass.
+ * Other dug tiles (nests, caves, enemy tunnels) cost as much as soil, so tunnels don't seek them out.
  * Returns null when the flag is reached or cannot be reached.
  */
 export function nextDig(g: Grid, flag: number, home: Uint8Array): number | null {
   if (home[flag] || g.t[flag] === ROCK) return null;
   const dist = new Float64Array(g.w * g.h).fill(Infinity);
-  const heap: [number, number][] = [[DIG_TIME[g.t[flag]], flag]];
+  const cost = (i: number) => (g.t[i] === DUG ? DIG_TIME[SOIL] : DIG_TIME[g.t[i]]);
+  const heap: [number, number][] = [[cost(flag), flag]];
   dist[flag] = heap[0][0];
   while (heap.length) {
     const [d, u] = pop(heap);
     if (d > dist[u]) continue;
     for (const v of neighbors(g, u)) {
       if (home[v]) return g.t[u] === DUG ? null : u; // u touches the colony: dig it first
-      const nd = d + DIG_TIME[g.t[v]];
+      const nd = d + cost(v);
       if (nd < dist[v]) {
         dist[v] = nd;
         push(heap, [nd, v]);

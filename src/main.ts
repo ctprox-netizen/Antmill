@@ -43,6 +43,17 @@ function loadSave(): Save | null {
   }
 }
 
+const autoBtn = $('auto');
+function setAuto(on: boolean) {
+  autoBtn.setAttribute('aria-pressed', String(on));
+  autoBtn.textContent = on ? '자동 켜짐' : '자동 꺼짐';
+}
+autoBtn.addEventListener('click', () => {
+  const on = autoBtn.getAttribute('aria-pressed') !== 'true';
+  setAuto(on);
+  toast(on ? '자동 모드: 군락이 알아서 굴을 파고 방을 짓습니다. 내 명령이 먼저입니다.' : '자동 모드 꺼짐: 일꾼은 내 명령과 가까운 자원 캐기만 합니다.');
+});
+
 function setMode(m: Mode) {
   document.querySelectorAll<HTMLElement>('.mode').forEach((b) => b.setAttribute('aria-checked', String(b.dataset.mode === m)));
 }
@@ -66,6 +77,8 @@ const scene = new MapScene({
     return new Promise((r) => (resolveRoom = r));
   },
   toast,
+  auto: () => autoBtn.getAttribute('aria-pressed') === 'true',
+  setAuto,
   end: (win) => {
     saving = false;
     try { localStorage.removeItem(SAVE_KEY); } catch { /* private mode: nothing saved anyway */ }

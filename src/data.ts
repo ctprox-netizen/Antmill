@@ -9,6 +9,8 @@ export const DATA = {
   guard: 6, // an enemy this close to the queen pulls in soldiers and nearby workers
   autoDig: 12, // idle workers dig toward known resources this close to the queen
   exploreFronts: 2, // with nothing known, up to this many exploring tunnels at once
+  // auto mode: when to dig out and build rooms by itself
+  auto: { thinkEvery: 3, maxNurseries: 4, roomRadius: 7 },
   units: {
     queen: { food: 0, hp: 120, atk: 3 },
     worker: { food: 5, hp: 10, atk: 1 },
