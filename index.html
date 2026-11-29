@@ -14,16 +14,27 @@
         <li><i class="dot mineral"></i>광물 <b id="r-mineral">0</b></li>
         <li><i class="dot space"></i>인구 <b id="r-pop">4/6</b></li>
       </ul>
-      <button id="speed" class="chip" aria-label="게임 속도">1x</button>
+      <div class="top-actions">
+        <button id="speed" class="chip" aria-label="게임 속도">1x</button>
+        <button id="new-game" class="chip">새 판</button>
+      </div>
     </header>
 
-    <main id="game" aria-label="땅속 지도"></main>
+    <main id="game" aria-label="땅속 지도">
+      <button id="auto" class="auto-toggle" aria-pressed="true">자동 켜짐</button>
+      <div class="zoom" role="group" aria-label="지도 확대">
+        <button id="zoom-in" aria-label="확대">+</button>
+        <button id="zoom-out" aria-label="축소">−</button>
+      </div>
+    </main>
 
     <div id="room-menu" role="dialog" aria-label="방 종류 고르기" hidden>
       <button data-room="nursery">육아방 <small>먹이 10 · 인구 +4</small></button>
       <button data-room="barracks">병영 <small>먹이 15 · 광물 5 · 병정</small></button>
       <button data-room="">취소</button>
     </div>
+
+    <div id="toast" role="status" aria-live="polite" hidden></div>
 
     <div id="end" role="dialog" aria-modal="true" aria-labelledby="end-title" hidden>
       <h2 id="end-title"></h2>

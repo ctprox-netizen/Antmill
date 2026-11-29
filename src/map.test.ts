@@ -69,7 +69,7 @@ test('generated map: closed border, open start chamber', () => {
   const g = generate(30, 40, rand);
   for (let x = 0; x < g.w; x++) assert.equal(g.t[x], ROCK);
   assert.equal(g.t[idx(g, 15, 20)], DUG);
-  assert.equal(g.seen[idx(g, 15, 20)], 1);
+  assert.equal(g.seen[idx(g, 15, 20)], 2);
 });
 
 test('generated map: rival colony far away, nests in between, both hidden', () => {
@@ -82,6 +82,21 @@ test('generated map: rival colony far away, nests in between, both hidden', () =
   assert.equal(g.seen[g.rival], 0);
   assert.equal(g.nests.length, 5);
   for (const n of g.nests) assert.equal(g.t[n], DUG);
+});
+
+test('generated map: hidden empty caverns away from the start', () => {
+  let s = 3;
+  const rand = () => ((s = (s * 16807) % 2147483647) / 2147483647);
+  const g = generate(64, 112, rand);
+  assert.ok(g.caverns.length >= 6, `only ${g.caverns.length} caverns`);
+  for (const cells of g.caverns) {
+    assert.ok(cells.length >= 5);
+    for (const c of cells) {
+      assert.equal(g.t[c], DUG);
+      assert.equal(g.seen[c], 0);
+      assert.ok(Math.hypot((c % 64) - 32, Math.floor(c / 64) - 56) > 5);
+    }
+  }
 });
 
 test('generated map: visible food next to the start', () => {

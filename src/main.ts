@@ -21,18 +21,38 @@ menu.querySelectorAll<HTMLButtonElement>('button').forEach((b) =>
   }),
 );
 
-const SAVE_KEY = 'antmill-save-v1';
+let toastTimer = 0;
+function toast(msg: string) {
+  const t = $('toast');
+  t.textContent = msg;
+  t.hidden = false;
+  clearTimeout(toastTimer);
+  toastTimer = window.setTimeout(() => (t.hidden = true), 3000);
+}
+
+const SAVE_KEY = 'antmill-save-v2'; // v1 saves were a smaller map: not loaded
 const SAVE_EVERY = 5000;
 let saving = true;
 
 function loadSave(): Save | null {
   try {
     const s = JSON.parse(localStorage.getItem(SAVE_KEY) ?? 'null');
-    return s?.v === 1 ? s : null;
+    return s?.v === 2 ? s : null;
   } catch {
     return null;
   }
 }
+
+const autoBtn = $('auto');
+function setAuto(on: boolean) {
+  autoBtn.setAttribute('aria-pressed', String(on));
+  autoBtn.textContent = on ? '자동 켜짐' : '자동 꺼짐';
+}
+autoBtn.addEventListener('click', () => {
+  const on = autoBtn.getAttribute('aria-pressed') !== 'true';
+  setAuto(on);
+  toast(on ? '자동 모드: 군락이 알아서 굴을 파고 방을 짓습니다. 내 명령이 먼저입니다.' : '자동 모드 꺼짐: 일꾼은 내 명령과 가까운 자원 캐기만 합니다.');
+});
 
 function setMode(m: Mode) {
   document.querySelectorAll<HTMLElement>('.mode').forEach((b) => b.setAttribute('aria-checked', String(b.dataset.mode === m)));
@@ -56,6 +76,9 @@ const scene = new MapScene({
     menu.hidden = false;
     return new Promise((r) => (resolveRoom = r));
   },
+  toast,
+  auto: () => autoBtn.getAttribute('aria-pressed') === 'true',
+  setAuto,
   end: (win) => {
     saving = false;
     try { localStorage.removeItem(SAVE_KEY); } catch { /* private mode: nothing saved anyway */ }
@@ -74,6 +97,14 @@ setInterval(save, SAVE_EVERY);
 document.addEventListener('visibilitychange', () => document.visibilityState === 'hidden' && save());
 window.addEventListener('pagehide', save);
 $('restart').addEventListener('click', () => location.reload());
+$('new-game').addEventListener('click', () => {
+  if (!confirm('지금 판을 버리고 새로 시작할까요?')) return;
+  saving = false;
+  try { localStorage.removeItem(SAVE_KEY); } catch { /* nothing saved */ }
+  location.reload();
+});
+$('zoom-in').addEventListener('click', () => scene.zoomBy(1.25));
+$('zoom-out').addEventListener('click', () => scene.zoomBy(0.8));
 
 if (import.meta.env.DEV) Object.assign(window, { scene }); // for browser checks
 
@@ -94,7 +125,11 @@ document.querySelectorAll<HTMLButtonElement>('.tool').forEach((b) =>
   }),
 );
 document.querySelectorAll<HTMLButtonElement>('.mode').forEach((b) =>
-  b.addEventListener('click', () => setMode(b.dataset.mode as Mode)),
+  b.addEventListener('click', () => {
+    setMode(b.dataset.mode as Mode);
+    const hint = b.dataset.mode === 'attack' ? scene.attackHint() : null;
+    if (hint) toast(hint);
+  }),
 );
 const speedBtn = $('speed');
 speedBtn.addEventListener('click', () => {
