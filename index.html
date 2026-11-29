@@ -12,12 +12,18 @@
       <ul class="res" aria-label="자원">
         <li><i class="dot food"></i>먹이 <b id="r-food">20</b></li>
         <li><i class="dot mineral"></i>광물 <b id="r-mineral">0</b></li>
-        <li><i class="dot space"></i>공간 <b id="r-space">4/6</b></li>
+        <li><i class="dot space"></i>인구 <b id="r-pop">4/6</b></li>
       </ul>
       <button id="speed" class="chip" aria-label="게임 속도">1x</button>
     </header>
 
     <main id="game" aria-label="땅속 지도"></main>
+
+    <div id="room-menu" role="dialog" aria-label="방 종류 고르기" hidden>
+      <button data-room="nursery">육아방 <small>먹이 10 · 인구 +4</small></button>
+      <button data-room="barracks">병영 <small>먹이 15 · 광물 5 · 병정</small></button>
+      <button data-room="">취소</button>
+    </div>
 
     <footer id="hud-bottom">
       <div class="tools" role="group" aria-label="도구">

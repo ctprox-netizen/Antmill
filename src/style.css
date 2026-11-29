@@ -76,3 +76,13 @@ button small { color: var(--muted); font-size: 12px; }
 @media (prefers-reduced-motion: reduce) {
   button { transition: none; }
 }
+
+#app { position: relative; }
+#room-menu {
+  position: absolute; left: 12px; right: 12px; bottom: calc(env(safe-area-inset-bottom) + 150px);
+  display: grid; gap: var(--gap); padding: 10px;
+  background: var(--panel); border: 2px solid var(--accent);
+}
+#room-menu[hidden] { display: none; }
+#room-menu button { display: flex; justify-content: space-between; align-items: center; padding: 0 14px; }
+button:disabled { opacity: 0.45; cursor: not-allowed; }

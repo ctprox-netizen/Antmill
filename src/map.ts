@@ -42,7 +42,11 @@ export function generate(w: number, h: number, rand = Math.random): Grid {
   const area = w * h;
   for (let n = 0; n < area / 60; n++) blob(ROCK, 25, ...at(5));
   for (let n = 0; n < area / 50; n++) blob(HARD, 30, ...at(4));
-  for (let n = 0; n < area / 400; n++) blob(FOOD, 6, ...at(6));
+  for (let n = 0; n < area / 200; n++) blob(FOOD, 6, ...at(6));
+  // one food patch touching the start chamber, so the first minutes never stall
+  const [fx, fy] = [[cx + 3, cy], [cx - 3, cy], [cx, cy + 2], [cx, cy - 2]][(rand() * 4) | 0];
+  g.t[idx(g, fx, fy)] = FOOD;
+  blob(FOOD, 8, fx, fy);
   for (let n = 0; n < area / 700; n++) blob(MINERAL, 5, ...at(maxD * 0.35)); // rare stuff lies far out
 
   for (let x = 0; x < w; x++) g.t[x] = g.t[idx(g, x, h - 1)] = ROCK;
@@ -77,25 +81,42 @@ export function nextDig(g: Grid, flag: number): number | null {
   return null;
 }
 
-/** Walk through dug tiles from `from` to a tile next to `target`. */
-export function pathTo(g: Grid, from: number, target: number): number[] | null {
+/** Walk through dug tiles from `from` until standing next to a tile that matches `goal`. */
+export function pathTo(g: Grid, from: number, goal: (i: number) => boolean): { path: number[]; target: number } | null {
+  const prev = bfs(g, from, (u) => neighbors(g, u).some(goal));
+  if (prev.end < 0) return null;
+  return { path: trace(prev.prev, from, prev.end), target: neighbors(g, prev.end).find(goal)! };
+}
+
+/** Walk through dug tiles to the reachable dug tile closest to `goal`. */
+export function walkToward(g: Grid, from: number, goal: number): number[] {
+  const gx = goal % g.w, gy = (goal / g.w) | 0;
+  const d = (i: number) => Math.hypot((i % g.w) - gx, ((i / g.w) | 0) - gy);
+  let best = from;
+  const { prev } = bfs(g, from, (u) => { if (d(u) < d(best)) best = u; return false; });
+  return trace(prev, from, best);
+}
+
+function bfs(g: Grid, from: number, stop: (u: number) => boolean) {
   const prev = new Int32Array(g.w * g.h).fill(-1);
   const q = [from];
   prev[from] = from;
   for (let k = 0; k < q.length; k++) {
     const u = q[k];
-    if (neighbors(g, u).includes(target)) {
-      const path = [];
-      for (let p = u; p !== from; p = prev[p]) path.push(p);
-      return path.reverse();
-    }
+    if (stop(u)) return { prev, end: u };
     for (const v of neighbors(g, u))
       if (prev[v] < 0 && g.t[v] === DUG) {
         prev[v] = u;
         q.push(v);
       }
   }
-  return null;
+  return { prev, end: -1 };
+}
+
+function trace(prev: Int32Array, from: number, end: number): number[] {
+  const path = [];
+  for (let p = end; p !== from; p = prev[p]) path.push(p);
+  return path.reverse();
 }
 
 function push(h: [number, number][], e: [number, number]) {
