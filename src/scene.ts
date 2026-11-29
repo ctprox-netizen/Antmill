@@ -18,7 +18,14 @@ type Task =
   | { kind: 'dig'; target: number; flag: number }
   | { kind: 'gather' | 'build'; target: number }
   | { kind: 'move' };
-type Ant = { kind: UnitKind; sprite: Phaser.GameObjects.Image; tile: number; path: number[]; task: Task | null; wait: number };
+type Ant = {
+  id: number; kind: UnitKind; sprite: Phaser.GameObjects.Image;
+  tile: number; path: number[]; task: Task | null; wait: number;
+  moving: boolean; // holds both its tile and path[0] while stepping
+  blocked: number;
+};
+const FREE = -1, QUEEN = -2;
+const GIVE_UP = 1; // seconds stuck behind a busy ant before picking other work
 type Room = { kind: RoomKind; tile: number; progress: number; done: boolean };
 
 export type Hud = {
@@ -39,6 +46,7 @@ export class MapScene extends Phaser.Scene {
   flags = new Map<number, Phaser.GameObjects.Image>();
   attack: { tile: number; img: Phaser.GameObjects.Image } | null = null;
   progress = new Map<number, number>();
+  occ = new Int32Array(COLS * ROWS).fill(FREE); // one ant per tile
   stock: Stock = { food: DATA.start.food, mineral: DATA.start.mineral };
   layTimer = 0;
 
@@ -54,6 +62,7 @@ export class MapScene extends Phaser.Scene {
     this.draw();
 
     this.queen = idx(this.g, COLS >> 1, ROWS >> 1);
+    this.occ[this.queen] = QUEEN;
     this.add.image(...this.center(this.queen), 'queen').setDepth(2);
     for (const d of [-2, -1, 1, 2].slice(0, DATA.start.workers)) this.spawn('worker', this.queen + d);
 
@@ -81,8 +90,24 @@ export class MapScene extends Phaser.Scene {
   }
 
   spawn(kind: UnitKind, tile: number) {
+    const id = this.ants.length;
+    this.occ[tile] = id;
     const sprite = this.add.image(...this.center(tile), kind).setDepth(3);
-    this.ants.push({ kind, sprite, tile, path: [], task: null, wait: 0 });
+    this.ants.push({ id, kind, sprite, tile, path: [], task: null, wait: 0, moving: false, blocked: 0 });
+  }
+
+  // Tiles some ant is already headed to; nobody else picks them as a standing spot.
+  dests() {
+    return new Set(this.ants.filter((a) => a.path.length).map((a) => a.path[a.path.length - 1]));
+  }
+
+  /** Path options for ant `a`: stand only on free, unclaimed tiles; never walk through the queen. */
+  opts(a: Ant) {
+    const taken = this.dests();
+    return {
+      canEnd: (i: number) => (this.occ[i] === FREE || this.occ[i] === a.id) && !taken.has(i),
+      block: (i: number) => i === this.queen,
+    };
   }
 
   built = () => this.rooms.filter((r) => r.done).map((r) => r.kind);
@@ -159,6 +184,7 @@ export class MapScene extends Phaser.Scene {
     if (!dt) return;
     this.lay(dt);
     for (const a of this.ants) {
+      if (a.moving) { this.walk(a, dt); continue; } // finish the step it holds two tiles for
       if (a.task && !this.valid(a.task)) a.task = null;
       if (!a.task) {
         if ((a.wait -= dt) > 0) continue;
@@ -176,7 +202,10 @@ export class MapScene extends Phaser.Scene {
     const soldiers = this.ants.filter((a) => a.kind === 'soldier').length;
     const kind = nextUnit(this.stock, this.ants.length - soldiers, soldiers, this.built(), this.hud.mode());
     if (!kind) return;
-    const spot = neighbors(this.g, this.queen).find((n) => this.g.t[n] === DUG) ?? this.queen;
+    const taken = this.dests();
+    const free = (i: number) => this.g.t[i] === DUG && this.occ[i] === FREE && !taken.has(i);
+    const spot = pathTo(this.g, this.queen, free)?.target;
+    if (spot === undefined) return; // no room around the queen: skip this egg
     this.stock.food -= DATA.units[kind].food;
     this.spawn(kind, spot);
     this.renderHud();
@@ -192,7 +221,7 @@ export class MapScene extends Phaser.Scene {
   workerTask(a: Ant): Task | null {
     const room = this.rooms.find((r) => !r.done);
     if (room) {
-      const p = pathTo(this.g, a.tile, (i) => i === room.tile);
+      const p = pathTo(this.g, a.tile, (i) => i === room.tile, this.opts(a));
       if (p) { a.path = p.path; return { kind: 'build', target: room.tile }; }
     }
     if (this.hud.mode() !== 'defend') {
@@ -200,12 +229,12 @@ export class MapScene extends Phaser.Scene {
       for (const f of [...this.flags.keys()].sort((p, q) => load(p) - load(q))) {
         const target = nextDig(this.g, f);
         if (target === null) { this.removeFlag(f); continue; }
-        const p = pathTo(this.g, a.tile, (i) => i === target);
+        const p = pathTo(this.g, a.tile, (i) => i === target, this.opts(a));
         if (p) { a.path = p.path; return { kind: 'dig', target, flag: f }; }
       }
     }
     const res = (i: number) => this.g.seen[i] === 1 && (this.g.t[i] === FOOD || this.g.t[i] === MINERAL);
-    const p = pathTo(this.g, a.tile, res);
+    const p = pathTo(this.g, a.tile, res, this.opts(a));
     if (p) { a.path = p.path; return { kind: 'gather', target: p.target }; }
     return null;
   }
@@ -222,7 +251,7 @@ export class MapScene extends Phaser.Scene {
       goal = idx(this.g, qx + ((Math.random() * 7) | 0) - 3, qy + ((Math.random() * 7) | 0) - 3);
     }
     if (goal === undefined) return null;
-    a.path = walkToward(this.g, a.tile, goal);
+    a.path = walkToward(this.g, a.tile, goal, this.opts(a));
     return a.path.length ? { kind: 'move' } : null;
   }
 
@@ -244,12 +273,42 @@ export class MapScene extends Phaser.Scene {
 
   walk(a: Ant, dt: number) {
     const next = a.path[0];
+    if (!a.moving && !this.claim(a, next)) {
+      if ((a.blocked += dt) > GIVE_UP) { a.task = null; a.path = []; a.blocked = 0; a.wait = Math.random() * RETRY; }
+      return;
+    }
     const [tx, ty] = this.center(next);
     const s = a.sprite, step = WALK * TILE * dt;
     const dx = tx - s.x, dy = ty - s.y, d = Math.hypot(dx, dy);
     this.face(a, next);
-    if (d <= step) { s.setPosition(tx, ty); a.tile = next; a.path.shift(); }
-    else s.setPosition(s.x + (dx / d) * step, s.y + (dy / d) * step);
+    if (d > step) { s.setPosition(s.x + (dx / d) * step, s.y + (dy / d) * step); return; }
+    s.setPosition(tx, ty);
+    if (this.occ[a.tile] === a.id) this.occ[a.tile] = FREE;
+    a.tile = next;
+    a.path.shift();
+    a.moving = false;
+  }
+
+  /** Take the next tile before stepping onto it. */
+  claim(a: Ant, next: number): boolean {
+    const o = this.occ[next];
+    if (o === FREE) {
+      this.occ[next] = a.id;
+      a.moving = true;
+      a.blocked = 0;
+      return true;
+    }
+    const b = this.ants[o];
+    if (!b || b.moving) return false;
+    const idle = !b.task && !b.path.length;
+    if (b.path[0] !== a.tile && !idle) return false;
+    // head-on in a one-wide tunnel, or an idle ant in the way: trade places
+    if (idle) { b.path = [a.tile]; b.task = { kind: 'move' }; b.wait = 0; }
+    this.occ[next] = a.id;
+    this.occ[a.tile] = b.id;
+    a.moving = b.moving = true;
+    a.blocked = b.blocked = 0;
+    return true;
   }
 
   face(a: Ant, i: number) {

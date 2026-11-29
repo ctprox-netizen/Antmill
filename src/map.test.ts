@@ -40,6 +40,14 @@ test('workers walk through dug tiles only', () => {
   assert.equal(pathTo(g, idx(g, 0, 0), () => false), null);
 });
 
+test('occupied tiles are not picked as standing spots, blocked tiles are walked around', () => {
+  const g = fromRows(['___', '__.']);
+  // (2,0) is taken, so stand at (1,1) next to the target (2,1)
+  assert.deepEqual(pathTo(g, idx(g, 0, 0), (i) => i === idx(g, 2, 1), { canEnd: (i) => i !== idx(g, 2, 0) })?.path, [idx(g, 1, 0), idx(g, 1, 1)]);
+  // (2,0) is only reachable through the blocked (1,0): get as close as possible around it
+  assert.deepEqual(walkToward(g, idx(g, 0, 0), idx(g, 2, 0), { block: (i) => i === idx(g, 1, 0) }), [idx(g, 0, 1), idx(g, 1, 1)]);
+});
+
 test('walkToward stops at the closest dug tile', () => {
   const g = fromRows(['___..', '.#...', '.....']);
   assert.deepEqual(walkToward(g, idx(g, 0, 0), idx(g, 4, 2)), [idx(g, 1, 0), idx(g, 2, 0)]);

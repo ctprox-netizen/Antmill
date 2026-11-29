@@ -81,23 +81,27 @@ export function nextDig(g: Grid, flag: number): number | null {
   return null;
 }
 
+type Opts = { canEnd?: (i: number) => boolean; block?: (i: number) => boolean };
+
 /** Walk through dug tiles from `from` until standing next to a tile that matches `goal`. */
-export function pathTo(g: Grid, from: number, goal: (i: number) => boolean): { path: number[]; target: number } | null {
-  const prev = bfs(g, from, (u) => neighbors(g, u).some(goal));
-  if (prev.end < 0) return null;
-  return { path: trace(prev.prev, from, prev.end), target: neighbors(g, prev.end).find(goal)! };
+export function pathTo(g: Grid, from: number, goal: (i: number) => boolean, o: Opts = {}): { path: number[]; target: number } | null {
+  const canEnd = o.canEnd ?? (() => true);
+  const r = bfs(g, from, (u) => (u === from || canEnd(u)) && neighbors(g, u).some(goal), o.block);
+  if (r.end < 0) return null;
+  return { path: trace(r.prev, from, r.end), target: neighbors(g, r.end).find(goal)! };
 }
 
-/** Walk through dug tiles to the reachable dug tile closest to `goal`. */
-export function walkToward(g: Grid, from: number, goal: number): number[] {
+/** Walk through dug tiles to the reachable tile (that `canEnd` allows) closest to `goal`. */
+export function walkToward(g: Grid, from: number, goal: number, o: Opts = {}): number[] {
+  const canEnd = o.canEnd ?? (() => true);
   const gx = goal % g.w, gy = (goal / g.w) | 0;
   const d = (i: number) => Math.hypot((i % g.w) - gx, ((i / g.w) | 0) - gy);
   let best = from;
-  const { prev } = bfs(g, from, (u) => { if (d(u) < d(best)) best = u; return false; });
+  const { prev } = bfs(g, from, (u) => { if (canEnd(u) && d(u) < d(best)) best = u; return false; }, o.block);
   return trace(prev, from, best);
 }
 
-function bfs(g: Grid, from: number, stop: (u: number) => boolean) {
+function bfs(g: Grid, from: number, stop: (u: number) => boolean, block: (i: number) => boolean = () => false) {
   const prev = new Int32Array(g.w * g.h).fill(-1);
   const q = [from];
   prev[from] = from;
@@ -105,7 +109,7 @@ function bfs(g: Grid, from: number, stop: (u: number) => boolean) {
     const u = q[k];
     if (stop(u)) return { prev, end: u };
     for (const v of neighbors(g, u))
-      if (prev[v] < 0 && g.t[v] === DUG) {
+      if (prev[v] < 0 && g.t[v] === DUG && !block(v)) {
         prev[v] = u;
         q.push(v);
       }

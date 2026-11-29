@@ -40,6 +40,8 @@ const scene = new MapScene({
   },
 });
 
+if (import.meta.env.DEV) Object.assign(window, { scene }); // for browser checks
+
 new Phaser.Game({
   type: Phaser.AUTO,
   parent: 'game',
