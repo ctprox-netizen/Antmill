@@ -14,7 +14,10 @@
         <li><i class="dot mineral"></i>광물 <b id="r-mineral">0</b></li>
         <li><i class="dot space"></i>인구 <b id="r-pop">4/6</b></li>
       </ul>
-      <button id="speed" class="chip" aria-label="게임 속도">1x</button>
+      <div class="top-actions">
+        <button id="speed" class="chip" aria-label="게임 속도">1x</button>
+        <button id="new-game" class="chip">새 판</button>
+      </div>
     </header>
 
     <main id="game" aria-label="땅속 지도">
@@ -29,6 +32,8 @@
       <button data-room="barracks">병영 <small>먹이 15 · 광물 5 · 병정</small></button>
       <button data-room="">취소</button>
     </div>
+
+    <div id="toast" role="status" aria-live="polite" hidden></div>
 
     <div id="end" role="dialog" aria-modal="true" aria-labelledby="end-title" hidden>
       <h2 id="end-title"></h2>

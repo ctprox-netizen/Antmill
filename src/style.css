@@ -99,3 +99,11 @@ button:disabled { opacity: 0.45; cursor: not-allowed; }
 
 .zoom { position: absolute; right: 12px; bottom: 12px; z-index: 2; display: grid; gap: var(--gap); }
 .zoom button { width: var(--touch); font-size: 22px; background: rgb(42 31 22 / 0.85); }
+
+.top-actions { display: flex; gap: var(--gap); }
+#toast {
+  position: absolute; left: 12px; right: 12px; top: calc(env(safe-area-inset-top) + 72px); z-index: 5;
+  padding: 10px 14px; background: var(--panel); border: 2px solid var(--accent);
+  font-size: 14px; line-height: 1.5;
+}
+#toast[hidden] { display: none; }

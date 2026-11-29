@@ -5,6 +5,10 @@ export const DATA = {
   yield: { food: 5, mineral: 3 }, // per tile dug
   killFood: 4, // food for each enemy killed
   sight: 6, // soldiers chase enemies this close (tiles)
+  vision: { full: 2, terrain: 5 }, // each ant sees units and resources this far, terrain shape farther
+  guard: 6, // an enemy this close to the queen pulls in soldiers and nearby workers
+  autoDig: 12, // idle workers dig toward known resources this close to the queen
+  exploreFronts: 2, // with nothing known, up to this many exploring tunnels at once
   units: {
     queen: { food: 0, hp: 120, atk: 3 },
     worker: { food: 5, hp: 10, atk: 1 },

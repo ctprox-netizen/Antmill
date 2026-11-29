@@ -21,6 +21,15 @@ menu.querySelectorAll<HTMLButtonElement>('button').forEach((b) =>
   }),
 );
 
+let toastTimer = 0;
+function toast(msg: string) {
+  const t = $('toast');
+  t.textContent = msg;
+  t.hidden = false;
+  clearTimeout(toastTimer);
+  toastTimer = window.setTimeout(() => (t.hidden = true), 3000);
+}
+
 const SAVE_KEY = 'antmill-save-v2'; // v1 saves were a smaller map: not loaded
 const SAVE_EVERY = 5000;
 let saving = true;
@@ -56,6 +65,7 @@ const scene = new MapScene({
     menu.hidden = false;
     return new Promise((r) => (resolveRoom = r));
   },
+  toast,
   end: (win) => {
     saving = false;
     try { localStorage.removeItem(SAVE_KEY); } catch { /* private mode: nothing saved anyway */ }
@@ -74,6 +84,12 @@ setInterval(save, SAVE_EVERY);
 document.addEventListener('visibilitychange', () => document.visibilityState === 'hidden' && save());
 window.addEventListener('pagehide', save);
 $('restart').addEventListener('click', () => location.reload());
+$('new-game').addEventListener('click', () => {
+  if (!confirm('지금 판을 버리고 새로 시작할까요?')) return;
+  saving = false;
+  try { localStorage.removeItem(SAVE_KEY); } catch { /* nothing saved */ }
+  location.reload();
+});
 $('zoom-in').addEventListener('click', () => scene.zoomBy(1.25));
 $('zoom-out').addEventListener('click', () => scene.zoomBy(0.8));
 
@@ -96,7 +112,11 @@ document.querySelectorAll<HTMLButtonElement>('.tool').forEach((b) =>
   }),
 );
 document.querySelectorAll<HTMLButtonElement>('.mode').forEach((b) =>
-  b.addEventListener('click', () => setMode(b.dataset.mode as Mode)),
+  b.addEventListener('click', () => {
+    setMode(b.dataset.mode as Mode);
+    const hint = b.dataset.mode === 'attack' ? scene.attackHint() : null;
+    if (hint) toast(hint);
+  }),
 );
 const speedBtn = $('speed');
 speedBtn.addEventListener('click', () => {

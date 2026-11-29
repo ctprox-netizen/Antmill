@@ -69,7 +69,7 @@ test('generated map: closed border, open start chamber', () => {
   const g = generate(30, 40, rand);
   for (let x = 0; x < g.w; x++) assert.equal(g.t[x], ROCK);
   assert.equal(g.t[idx(g, 15, 20)], DUG);
-  assert.equal(g.seen[idx(g, 15, 20)], 1);
+  assert.equal(g.seen[idx(g, 15, 20)], 2);
 });
 
 test('generated map: rival colony far away, nests in between, both hidden', () => {

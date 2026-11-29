@@ -1,5 +1,5 @@
 import Phaser from 'phaser';
-import { generate, nextDig, pathTo, walkToward, reveal, reach, idx, neighbors, DIG_TIME, DUG, ROCK, FOOD, MINERAL, type World } from './map.ts';
+import { generate, nextDig, pathTo, walkToward, reach, idx, neighbors, DIG_TIME, SOIL, DUG, FOOD, MINERAL, TERRAIN, FULL, type World } from './map.ts';
 import { makeSpriteTextures } from './sprites.ts';
 import { nextUnit, popCap, canAfford, type Stock } from './colony.ts';
 import { DATA, type Mode, type RoomKind, type UnitKind } from './data.ts';
@@ -10,6 +10,7 @@ const COLOR = [0x6b4a2f, 0x4d3624, 0x3b3530, 0x241a12, 0x5f7a35, 0x4f8a99];
 const ROOM_COLOR: Record<RoomKind, number> = { nursery: 0xc9a27a, barracks: 0x8f3a22 };
 const FOG = 0x0b0806;
 const CAVE_HINT = 0x1d1712; // unexplored cavern: shape only, a shade lighter than fog
+const DANGER_RADIUS = 8; // idle workers avoid this close to where a nestmate died
 const MIN_ZOOM = 0.35, MAX_ZOOM = 4; // 0.35: the whole map width fits a phone
 const MAX_FLAGS = 3;
 const WALK = 4; // tiles per second
@@ -37,6 +38,8 @@ type Room = { kind: RoomKind; tile: number; progress: number; done: boolean }; /
 type Colony = {
   side: typeof PLAYER | typeof RIVAL; queen: Ant; stock: Stock; rooms: Room[];
   flags: Set<number>; attack: number | null; layTimer: number; mode: Mode;
+  explore: number[]; // where idle workers are tunnelling when nothing else needs doing
+  danger: number[]; // where nestmates died lately: idle workers keep away (player flags still go there)
 };
 
 export type Save = {
@@ -53,7 +56,16 @@ export type Hud = {
   render: (s: { stock: Stock; pop: number; cap: number; flags: number }) => void;
   pickRoom: (stock: Stock) => Promise<RoomKind | null>;
   end: (win: boolean) => void;
+  toast: (msg: string) => void;
 };
+
+/** Tile offsets within radius r. */
+const disc = (r: number) => {
+  const out: [number, number][] = [];
+  for (let dy = -r; dy <= r; dy++) for (let dx = -r; dx <= r; dx++) if (dx * dx + dy * dy <= r * r) out.push([dx, dy]);
+  return out;
+};
+const FULL_DISC = disc(DATA.vision.full), TERRAIN_DISC = disc(DATA.vision.terrain);
 
 export class MapScene extends Phaser.Scene {
   g!: World;
@@ -67,6 +79,7 @@ export class MapScene extends Phaser.Scene {
   progress = new Map<number, number>();
   occ = new Int32Array(COLS * ROWS).fill(FREE); // one ant per tile
   cave = new Uint8Array(COLS * ROWS); // tiles inside a cavern
+  vis = new Uint8Array(COLS * ROWS); // what the player's ants see right now
   pinchD = 0;
   pinched = false; // fingers still down after a pinch: no pan, no tap
   think = 0;
@@ -120,7 +133,11 @@ export class MapScene extends Phaser.Scene {
       if (x < 0 || y < 0 || x >= COLS || y >= ROWS) return;
       const i = idx(this.g, x, y), t = this.hud.tool();
       if (t === 'dig') this.toggleFlag(i);
-      else if (t === 'target') this.setAttack(this.me.attack === i ? null : i);
+      else if (t === 'target') {
+        this.setAttack(this.me.attack === i ? null : i);
+        if (this.me.attack !== null && !pathTo(this.g, this.me.queen.tile, (j) => j === i))
+          this.hud.toast('아직 길이 없습니다. 굴이 이어질 때까지 병정은 굴 파는 일꾼을 따라갑니다.');
+      }
       else if (t === 'room') this.placeRoom(i);
     });
     this.renderHud();
@@ -148,7 +165,7 @@ export class MapScene extends Phaser.Scene {
 
   colony(side: Colony['side'], tile: number, food: number, rooms: Room[]): Colony {
     const queen = this.spawn(side, 'queen', tile);
-    return { side, queen, stock: { food, mineral: 0 }, rooms, flags: new Set(), attack: null, layTimer: 0, mode: 'expand' };
+    return { side, queen, stock: { food, mineral: 0 }, rooms, flags: new Set(), attack: null, layTimer: 0, mode: 'expand', explore: [], danger: [] };
   }
 
   save(): Save {
@@ -166,7 +183,7 @@ export class MapScene extends Phaser.Scene {
     this.g = { w: COLS, h: ROWS, t: Uint8Array.from(s.t), seen: Uint8Array.from(s.seen), rival: s.rival, nests: s.nests, caverns: s.caverns };
     for (const a of s.ants) this.spawn(a.side, a.kind, a.tile, a.home).hp = a.hp;
     this.colonies = s.colonies.map((c, side) => ({
-      ...c, side: side as Colony['side'], flags: new Set(c.flags),
+      ...c, side: side as Colony['side'], flags: new Set(c.flags), explore: [], danger: [],
       queen: this.ants.find((a) => a.kind === 'queen' && a.side === side)!,
     }));
     for (const f of this.me.flags) this.flagImg.set(f, this.flagSprite(f));
@@ -228,11 +245,15 @@ export class MapScene extends Phaser.Scene {
     };
   }
 
-  /** Closest living enemy of `side` within `range` of `from`; the player only knows what it has seen. */
-  nearestEnemy(side: Side, from: number, range: number): Ant | undefined {
+  /**
+   * Closest living enemy of `side` within `range` of `from`; the player only knows what its ants see now.
+   * With `walkFrom`, only enemies standing in tunnels connected to that tile count.
+   */
+  nearestEnemy(side: Side, from: number, range: number, walkFrom?: number): Ant | undefined {
+    const ok = walkFrom === undefined ? null : reach(this.g, walkFrom);
     let best: Ant | undefined;
     for (const b of this.ants) {
-      if (b.dead || b.side === side || (side === PLAYER && !this.g.seen[b.tile])) continue;
+      if (b.dead || b.side === side || (side === PLAYER && !this.vis[b.tile]) || (ok && !ok[b.tile])) continue;
       const d = this.dist(from, b.tile);
       if (d <= range && (!best || d < this.dist(from, best.tile))) best = b;
     }
@@ -246,8 +267,14 @@ export class MapScene extends Phaser.Scene {
     this.tiles.clear();
     for (let i = 0; i < g.t.length; i++) {
       const x = (i % COLS) * TILE, y = Math.floor(i / COLS) * TILE;
-      this.tiles.fillStyle(g.seen[i] ? COLOR[g.t[i]] : this.cave[i] ? CAVE_HINT : FOG).fillRect(x, y, TILE, TILE);
-      if (!g.seen[i] && g.t[i] === MINERAL) this.tiles.fillStyle(COLOR[MINERAL], 0.25).fillRect(x + 6, y + 6, 4, 4);
+      const s = g.seen[i], t = g.t[i], res = t === FOOD || t === MINERAL;
+      if (s === FULL) this.tiles.fillStyle(COLOR[t]).fillRect(x, y, TILE, TILE);
+      else if (s === TERRAIN) {
+        // shape only: resources look like plain soil, and the whole tile is dimmed
+        this.tiles.fillStyle(COLOR[res ? SOIL : t]).fillRect(x, y, TILE, TILE);
+        this.tiles.fillStyle(0x000000, 0.45).fillRect(x, y, TILE, TILE);
+      } else this.tiles.fillStyle(this.cave[i] ? CAVE_HINT : FOG).fillRect(x, y, TILE, TILE);
+      if (s !== FULL && t === MINERAL) this.tiles.fillStyle(COLOR[MINERAL], 0.25).fillRect(x + 6, y + 6, 4, 4);
     }
   }
 
@@ -264,7 +291,7 @@ export class MapScene extends Phaser.Scene {
   drawUnits() {
     this.hpG.clear();
     for (const a of this.alive()) {
-      const seen = a.side === PLAYER || this.g.seen[a.tile] === 1;
+      const seen = a.side === PLAYER || this.vis[a.tile] === 1;
       a.sprite.setVisible(seen);
       const max = DATA.units[a.kind].hp;
       if (!seen || a.hp >= max) continue;
@@ -324,6 +351,7 @@ export class MapScene extends Phaser.Scene {
     const dt = (deltaMs / 1000) * this.hud.speed();
     if (!dt || this.over) return;
     this.elapsed += dt;
+    this.updateVision();
     for (const c of this.colonies) this.lay(c, dt);
     this.rivalThink(dt);
     for (const a of this.ants) {
@@ -340,6 +368,36 @@ export class MapScene extends Phaser.Scene {
       this.act(a, dt);
     }
     this.drawUnits();
+  }
+
+  /** Each of the player's ants sees units and resources nearby, and terrain shape a bit farther. */
+  updateVision() {
+    const { g } = this;
+    let changed = false;
+    this.vis.fill(0);
+    const mark = (a: Ant, d: [number, number][], level: number) => {
+      const ax = a.tile % COLS, ay = Math.floor(a.tile / COLS);
+      for (const [dx, dy] of d) {
+        const x = ax + dx, y = ay + dy;
+        if (x < 0 || y < 0 || x >= COLS || y >= ROWS) continue;
+        const i = y * COLS + x;
+        if (level === FULL) this.vis[i] = 1;
+        if (g.seen[i] < level) { g.seen[i] = level; changed = true; }
+      }
+    };
+    for (const a of this.ants) {
+      if (a.dead || a.side !== PLAYER) continue;
+      mark(a, TERRAIN_DISC, TERRAIN);
+      mark(a, FULL_DISC, FULL);
+    }
+    if (changed) this.draw();
+  }
+
+  attackHint(): string | null {
+    if (!this.brood(PLAYER).some((a) => a.kind === 'soldier')) return '병정이 없습니다. 병영을 지으면 병정이 태어납니다.';
+    if (this.me.attack === null && !this.nearestEnemy(PLAYER, this.me.queen.tile, Infinity))
+      return '보이는 적이 없습니다. 공격 목표를 꽂으면 병정이 그쪽으로 갑니다.';
+    return null;
   }
 
   lay(c: Colony, dt: number) {
@@ -369,13 +427,7 @@ export class MapScene extends Phaser.Scene {
     c.mode = soldiers >= DATA.rival.attackAt ? 'attack' : linked ? 'defend' : 'expand';
     c.attack = c.mode === 'attack' ? target : null;
     if (c.flags.size || linked || this.elapsed < DATA.rival.grace) return;
-    // flag the first diggable tile on the straight line from the player's queen toward ours
-    const d = this.dist(target, c.queen.tile);
-    const [tx, ty, rx, ry] = [target % COLS, Math.floor(target / COLS), c.queen.tile % COLS, Math.floor(c.queen.tile / COLS)];
-    for (let k = 3; k < d; k++) {
-      const f = idx(this.g, Math.round(tx + ((rx - tx) * k) / d), Math.round(ty + ((ry - ty) * k) / d));
-      if (this.g.t[f] !== DUG && this.g.t[f] !== ROCK) { c.flags.add(f); return; }
-    }
+    c.flags.add(target); // dig straight for the queen: nextDig routes around rock and through other tunnels
   }
 
   /** Bite an adjacent enemy. Returns true while there is one to fight. */
@@ -398,6 +450,7 @@ export class MapScene extends Phaser.Scene {
     for (const t of [b.tile, b.path[0]]) if (t !== undefined && this.occ[t] === b.id) this.occ[t] = FREE;
     if (b.kind === 'queen') return this.finish(b.side !== PLAYER);
     if (by.side !== WILD) this.colonies[by.side].stock.food += DATA.killFood;
+    if (b.side !== WILD) this.colonies[b.side].danger = [...this.colonies[b.side].danger, b.tile].slice(-20);
     this.renderHud();
   }
 
@@ -409,7 +462,8 @@ export class MapScene extends Phaser.Scene {
 
   valid(a: Ant, t: Task): boolean {
     const c = this.colonies[a.side];
-    if (t.kind === 'dig') return c.flags.has(t.flag) && this.g.t[t.target] !== DUG && this.modeOf(c) !== 'defend';
+    if (t.kind === 'dig')
+      return (c.flags.has(t.flag) || this.isRes(t.flag) || c.explore.includes(t.flag)) && this.g.t[t.target] !== DUG && this.modeOf(c) !== 'defend';
     if (t.kind === 'gather') return this.g.t[t.target] === FOOD || this.g.t[t.target] === MINERAL;
     if (t.kind === 'build') return c.rooms.some((r) => r.tile === t.target && !r.done);
     return true;
@@ -417,6 +471,8 @@ export class MapScene extends Phaser.Scene {
 
   workerTask(a: Ant): Task | null {
     const c = this.colonies[a.side], o = this.opts(a);
+    const foe = this.threat(c);
+    if (foe && this.dist(a.tile, c.queen.tile) <= DATA.guard + 4) return this.moveToward(a, foe.tile);
     const room = c.rooms.find((r) => !r.done && r.tile >= 0);
     if (room) {
       const p = pathTo(this.g, a.tile, (i) => i === room.tile, o);
@@ -432,17 +488,61 @@ export class MapScene extends Phaser.Scene {
         if (p) { a.path = p.path; return { kind: 'dig', target, flag: f }; }
       }
     }
-    const res = (i: number) => (a.side !== PLAYER || this.g.seen[i] === 1) && (this.g.t[i] === FOOD || this.g.t[i] === MINERAL);
+    const res = (i: number) => this.known(a.side, i) && this.isRes(i);
     const p = pathTo(this.g, a.tile, res, o);
     if (p) { a.path = p.path; return { kind: 'gather', target: p.target }; }
-    return null;
+    return this.modeOf(c) === 'defend' ? null : this.autoDig(a, c);
+  }
+
+  isRes = (i: number) => this.g.t[i] === FOOD || this.g.t[i] === MINERAL;
+  known = (side: Side, i: number) => side !== PLAYER || this.g.seen[i] === FULL;
+
+  /** Nothing ordered: dig toward the known resource closest to the queen, or explore. */
+  autoDig(a: Ant, c: Colony): Task | null {
+    const home = reach(this.g, c.queen.tile);
+    let best = -1;
+    for (let i = 0; i < this.g.t.length; i++)
+      if (this.isRes(i) && this.known(a.side, i) && this.dist(i, c.queen.tile) <= DATA.autoDig &&
+          !this.risky(c, i) && (best < 0 || this.dist(i, c.queen.tile) < this.dist(best, c.queen.tile))) best = i;
+    if (best < 0) best = this.exploreTarget(c, home);
+    if (best < 0) return null;
+    const target = nextDig(this.g, best, home);
+    const p = target === null ? null : pathTo(this.g, a.tile, (i) => i === target, this.opts(a));
+    if (!p) return null;
+    a.path = p.path;
+    return { kind: 'dig', target: target!, flag: best };
+  }
+
+  /** An exploring tunnel nobody is digging yet: a point `autoDig` tiles from the queen, kept until reached. */
+  exploreTarget(c: Colony, home: Uint8Array): number {
+    c.explore = c.explore.filter((e) => nextDig(this.g, e, home) !== null && !this.risky(c, e));
+    const busy = (e: number) => this.ants.some((b) => !b.dead && b.task?.kind === 'dig' && b.task.flag === e);
+    const free = c.explore.find((e) => !busy(e));
+    if (free !== undefined) return free;
+    if (c.explore.length >= DATA.exploreFronts) return -1;
+    const qx = c.queen.tile % COLS, qy = Math.floor(c.queen.tile / COLS);
+    for (let tries = 0; tries < 8; tries++) {
+      const ang = Math.random() * Math.PI * 2;
+      const x = Phaser.Math.Clamp(Math.round(qx + Math.cos(ang) * DATA.autoDig), 2, COLS - 3);
+      const y = Phaser.Math.Clamp(Math.round(qy + Math.sin(ang) * DATA.autoDig), 2, ROWS - 3);
+      const t = idx(this.g, x, y);
+      if (!this.risky(c, t) && nextDig(this.g, t, home) !== null) { c.explore.push(t); return t; }
+    }
+    return -1;
+  }
+
+  risky = (c: Colony, i: number) => c.danger.some((d) => this.dist(d, i) < DANGER_RADIUS);
+
+  /** An enemy close to this colony's queen, if any. */
+  threat(c: Colony) {
+    return this.nearestEnemy(c.side, c.queen.tile, DATA.guard, c.queen.tile); // a sealed-off nest is no threat
   }
 
   soldierTask(a: Ant): Task | null {
     const c = this.colonies[a.side], mode = this.modeOf(c);
-    let goal = this.nearestEnemy(a.side, a.tile, DATA.sight)?.tile;
+    let goal = this.threat(c)?.tile ?? this.nearestEnemy(a.side, a.tile, DATA.sight, a.tile)?.tile;
     if (goal === undefined && mode === 'attack') {
-      const target = c.attack ?? this.nearestEnemy(a.side, a.tile, Infinity)?.tile;
+      const target = c.attack ?? this.nearestEnemy(a.side, a.tile, Infinity, a.tile)?.tile;
       // no tunnel there yet: escort the diggers instead of crowding the tunnel end
       if (target !== undefined && pathTo(this.g, a.tile, (i) => i === target)) goal = target;
     }
@@ -457,7 +557,7 @@ export class MapScene extends Phaser.Scene {
   }
 
   beetleTask(a: Ant): Task | null {
-    const foe = this.nearestEnemy(WILD, a.home, DATA.nests.aggro);
+    const foe = this.nearestEnemy(WILD, a.home, DATA.nests.aggro, a.tile);
     if (foe) return this.moveToward(a, foe.tile);
     return this.dist(a.tile, a.home) > 1.5 ? this.moveToward(a, a.home) : null;
   }
@@ -535,7 +635,6 @@ export class MapScene extends Phaser.Scene {
     if (was === MINERAL) c.stock.mineral += DATA.yield.mineral;
     this.g.t[i] = DUG;
     this.progress.delete(i);
-    if (c.side === PLAYER) reveal(this.g, i % COLS, Math.floor(i / COLS), 2);
     for (const col of this.colonies) if (col.flags.has(i)) this.removeFlag(col, i);
     this.draw();
     this.renderHud();

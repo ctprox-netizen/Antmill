@@ -21,10 +21,16 @@ export function neighbors(g: Grid, i: number): number[] {
   return out;
 }
 
-export function reveal(g: Grid, x: number, y: number, r: number) {
+/** `g.seen` levels: never seen, terrain shape only, everything. */
+export const UNSEEN = 0, TERRAIN = 1, FULL = 2;
+
+export function reveal(g: Grid, x: number, y: number, r: number, level = FULL) {
   for (let dy = -r; dy <= r; dy++)
     for (let dx = -r; dx <= r; dx++)
-      if (inside(g, x + dx, y + dy) && dx * dx + dy * dy <= r * r) g.seen[idx(g, x + dx, y + dy)] = 1;
+      if (inside(g, x + dx, y + dy) && dx * dx + dy * dy <= r * r) {
+        const i = idx(g, x + dx, y + dy);
+        g.seen[i] = Math.max(g.seen[i], level);
+      }
 }
 
 export function generate(w: number, h: number, rand = Math.random, nestCount = 5, cavernCount = Math.round((w * h) / 700)): World {
