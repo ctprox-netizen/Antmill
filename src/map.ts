@@ -3,8 +3,11 @@ export const SOIL = 0, HARD = 1, ROCK = 2, DUG = 3, FOOD = 4, MINERAL = 5;
 export const DIG_TIME = [1, 3, Infinity, 0, 1, 2];
 
 export type Grid = { w: number; h: number; t: Uint8Array; seen: Uint8Array };
-/** A generated map: the player's queen sits at the centre. */
-export type World = Grid & { rival: number; nests: number[] };
+/**
+ * A generated map: the player's queen sits at the centre.
+ * `caverns` are empty caves (each a list of tiles, centre first); what goes in them is decided later.
+ */
+export type World = Grid & { rival: number; nests: number[]; caverns: number[][] };
 
 export const idx = (g: Grid, x: number, y: number) => y * g.w + x;
 const inside = (g: Grid, x: number, y: number) => x >= 0 && y >= 0 && x < g.w && y < g.h;
@@ -24,7 +27,7 @@ export function reveal(g: Grid, x: number, y: number, r: number) {
       if (inside(g, x + dx, y + dy) && dx * dx + dy * dy <= r * r) g.seen[idx(g, x + dx, y + dy)] = 1;
 }
 
-export function generate(w: number, h: number, rand = Math.random, nestCount = 5): World {
+export function generate(w: number, h: number, rand = Math.random, nestCount = 5, cavernCount = Math.round((w * h) / 700)): World {
   const g: Grid = { w, h, t: new Uint8Array(w * h), seen: new Uint8Array(w * h) };
   const cx = w >> 1, cy = h >> 1, maxD = Math.hypot(cx, cy);
   const blob = (type: number, steps: number, x: number, y: number) => {
@@ -79,9 +82,26 @@ export function generate(w: number, h: number, rand = Math.random, nestCount = 5
     nests.push(idx(g, at[0], at[1]));
   }
 
+  const caverns: number[][] = [];
+  const centres = [[rx, ry, 7], ...nests.map((n) => [n % w, (n / w) | 0, 6])];
+  for (let n = 0; n < cavernCount; n++) {
+    const at = spot(9, Infinity, (x, y) => centres.every(([px, py, r]) => Math.hypot(x - px, y - py) >= r));
+    if (!at) break;
+    const [x0, y0] = at, rw = 2 + rand() * 2, rh = 1.5 + rand() * 1.5;
+    const cells = [idx(g, x0, y0)];
+    for (let y = Math.floor(y0 - rh); y <= y0 + rh; y++)
+      for (let x = Math.floor(x0 - rw); x <= x0 + rw; x++) {
+        const k = ((x - x0) / rw) ** 2 + ((y - y0) / rh) ** 2;
+        if ((x !== x0 || y !== y0) && x > 1 && y > 1 && x < w - 2 && y < h - 2 && k <= 0.8 + rand() * 0.4) cells.push(idx(g, x, y));
+      }
+    for (const c of cells) g.t[c] = DUG;
+    caverns.push(cells);
+    centres.push([x0, y0, 9]);
+  }
+
   carve(cx, cy, 2, 1);
   reveal(g, cx, cy, 4);
-  return { ...g, rival: idx(g, rx, ry), nests };
+  return { ...g, rival: idx(g, rx, ry), nests, caverns };
 }
 
 /** Dug tiles connected to `from` (the colony's own tunnels). */

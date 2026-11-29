@@ -21,14 +21,14 @@ menu.querySelectorAll<HTMLButtonElement>('button').forEach((b) =>
   }),
 );
 
-const SAVE_KEY = 'antmill-save-v1';
+const SAVE_KEY = 'antmill-save-v2'; // v1 saves were a smaller map: not loaded
 const SAVE_EVERY = 5000;
 let saving = true;
 
 function loadSave(): Save | null {
   try {
     const s = JSON.parse(localStorage.getItem(SAVE_KEY) ?? 'null');
-    return s?.v === 1 ? s : null;
+    return s?.v === 2 ? s : null;
   } catch {
     return null;
   }
@@ -74,6 +74,8 @@ setInterval(save, SAVE_EVERY);
 document.addEventListener('visibilitychange', () => document.visibilityState === 'hidden' && save());
 window.addEventListener('pagehide', save);
 $('restart').addEventListener('click', () => location.reload());
+$('zoom-in').addEventListener('click', () => scene.zoomBy(1.25));
+$('zoom-out').addEventListener('click', () => scene.zoomBy(0.8));
 
 if (import.meta.env.DEV) Object.assign(window, { scene }); // for browser checks
 

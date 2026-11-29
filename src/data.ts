@@ -16,7 +16,7 @@ export const DATA = {
     barracks: { name: '병영', food: 15, mineral: 5, buildTime: 8, cap: 0 },
   },
   soldierShare: { expand: 0.25, defend: 0.5, attack: 0.5 },
-  nests: { count: 5, beetles: 2, aggro: 3 },
+  nests: { count: 7, beetles: 2, aggro: 3 },
   // income: free food per second; grace: seconds before it starts digging toward the player
   rival: { food: 20, workers: 3, layEvery: 9, attackAt: 4, thinkEvery: 3, income: 0.3, grace: 300 },
 } as const;

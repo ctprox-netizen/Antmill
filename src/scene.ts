@@ -5,10 +5,12 @@ import { nextUnit, popCap, canAfford, type Stock } from './colony.ts';
 import { DATA, type Mode, type RoomKind, type UnitKind } from './data.ts';
 
 const TILE = 16;
-const COLS = 48, ROWS = 80;
+const COLS = 64, ROWS = 112;
 const COLOR = [0x6b4a2f, 0x4d3624, 0x3b3530, 0x241a12, 0x5f7a35, 0x4f8a99];
 const ROOM_COLOR: Record<RoomKind, number> = { nursery: 0xc9a27a, barracks: 0x8f3a22 };
 const FOG = 0x0b0806;
+const CAVE_HINT = 0x1d1712; // unexplored cavern: shape only, a shade lighter than fog
+const MIN_ZOOM = 0.35, MAX_ZOOM = 4; // 0.35: the whole map width fits a phone
 const MAX_FLAGS = 3;
 const WALK = 4; // tiles per second
 const TAP_SLOP = 10;
@@ -38,7 +40,7 @@ type Colony = {
 };
 
 export type Save = {
-  v: 1; time: number; t: number[]; seen: number[]; rival: number; nests: number[];
+  v: 2; time: number; t: number[]; seen: number[]; rival: number; nests: number[]; caverns: number[][];
   colonies: { stock: Stock; rooms: Room[]; flags: number[]; attack: number | null; layTimer: number; mode: Mode }[];
   ants: { side: Side; kind: UnitKind; tile: number; hp: number; home: number }[];
 };
@@ -64,6 +66,9 @@ export class MapScene extends Phaser.Scene {
   attackImg: Phaser.GameObjects.Image | null = null;
   progress = new Map<number, number>();
   occ = new Int32Array(COLS * ROWS).fill(FREE); // one ant per tile
+  cave = new Uint8Array(COLS * ROWS); // tiles inside a cavern
+  pinchD = 0;
+  pinched = false; // fingers still down after a pinch: no pan, no tap
   think = 0;
   elapsed = 0; // game seconds played
   over = false;
@@ -83,17 +88,33 @@ export class MapScene extends Phaser.Scene {
     this.hpG = this.add.graphics().setDepth(5);
     if (this.saved) this.restore(this.saved);
     else this.fresh();
+    for (const c of this.g.caverns.flat()) this.cave[c] = 1;
     this.draw();
     this.drawRooms();
 
     const cam = this.cameras.main;
     cam.setBounds(0, 0, COLS * TILE, ROWS * TILE).setZoom(2).centerOn(...this.center(this.me.queen.tile));
+    this.input.addPointer(1); // second finger for pinch zoom
     this.input.on('pointermove', (p: Phaser.Input.Pointer) => {
-      if (!p.isDown) return;
+      const { pointer1: a, pointer2: b } = this.input;
+      if (a.isDown && b.isDown) {
+        const d = Phaser.Math.Distance.Between(a.x, a.y, b.x, b.y);
+        if (this.pinchD) this.zoomBy(d / this.pinchD);
+        this.pinchD = d;
+        this.pinched = true;
+        return;
+      }
+      this.pinchD = 0;
+      if (!p.isDown || this.pinched) return;
       cam.scrollX -= (p.x - p.prevPosition.x) / cam.zoom;
       cam.scrollY -= (p.y - p.prevPosition.y) / cam.zoom;
     });
+    this.input.on('wheel', (_p: unknown, _o: unknown, _dx: number, dy: number) => this.zoomBy(dy > 0 ? 0.9 : 1.1));
     this.input.on('pointerup', (p: Phaser.Input.Pointer) => {
+      if (this.pinched) {
+        if (!this.input.pointer1.isDown && !this.input.pointer2.isDown) this.pinched = false;
+        return;
+      }
       if (p.getDistance() > TAP_SLOP || this.over) return;
       const x = Math.floor(p.worldX / TILE), y = Math.floor(p.worldY / TILE);
       if (x < 0 || y < 0 || x >= COLS || y >= ROWS) return;
@@ -103,6 +124,11 @@ export class MapScene extends Phaser.Scene {
       else if (t === 'room') this.placeRoom(i);
     });
     this.renderHud();
+  }
+
+  zoomBy(f: number) {
+    const cam = this.cameras.main;
+    cam.setZoom(Phaser.Math.Clamp(cam.zoom * f, MIN_ZOOM, MAX_ZOOM));
   }
 
   // --- setup, save, load ---------------------------------------------------
@@ -127,7 +153,7 @@ export class MapScene extends Phaser.Scene {
 
   save(): Save {
     return {
-      v: 1, time: this.elapsed, t: [...this.g.t], seen: [...this.g.seen], rival: this.g.rival, nests: this.g.nests,
+      v: 2, time: this.elapsed, t: [...this.g.t], seen: [...this.g.seen], rival: this.g.rival, nests: this.g.nests, caverns: this.g.caverns,
       colonies: this.colonies.map((c) => ({
         stock: c.stock, rooms: c.rooms, flags: [...c.flags], attack: c.attack, layTimer: c.layTimer, mode: this.modeOf(c),
       })),
@@ -137,7 +163,7 @@ export class MapScene extends Phaser.Scene {
 
   restore(s: Save) {
     this.elapsed = s.time ?? 0;
-    this.g = { w: COLS, h: ROWS, t: Uint8Array.from(s.t), seen: Uint8Array.from(s.seen), rival: s.rival, nests: s.nests };
+    this.g = { w: COLS, h: ROWS, t: Uint8Array.from(s.t), seen: Uint8Array.from(s.seen), rival: s.rival, nests: s.nests, caverns: s.caverns };
     for (const a of s.ants) this.spawn(a.side, a.kind, a.tile, a.home).hp = a.hp;
     this.colonies = s.colonies.map((c, side) => ({
       ...c, side: side as Colony['side'], flags: new Set(c.flags),
@@ -220,7 +246,7 @@ export class MapScene extends Phaser.Scene {
     this.tiles.clear();
     for (let i = 0; i < g.t.length; i++) {
       const x = (i % COLS) * TILE, y = Math.floor(i / COLS) * TILE;
-      this.tiles.fillStyle(g.seen[i] ? COLOR[g.t[i]] : FOG).fillRect(x, y, TILE, TILE);
+      this.tiles.fillStyle(g.seen[i] ? COLOR[g.t[i]] : this.cave[i] ? CAVE_HINT : FOG).fillRect(x, y, TILE, TILE);
       if (!g.seen[i] && g.t[i] === MINERAL) this.tiles.fillStyle(COLOR[MINERAL], 0.25).fillRect(x + 6, y + 6, 4, 4);
     }
   }

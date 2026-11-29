@@ -17,7 +17,12 @@
       <button id="speed" class="chip" aria-label="게임 속도">1x</button>
     </header>
 
-    <main id="game" aria-label="땅속 지도"></main>
+    <main id="game" aria-label="땅속 지도">
+      <div class="zoom" role="group" aria-label="지도 확대">
+        <button id="zoom-in" aria-label="확대">+</button>
+        <button id="zoom-out" aria-label="축소">−</button>
+      </div>
+    </main>
 
     <div id="room-menu" role="dialog" aria-label="방 종류 고르기" hidden>
       <button data-room="nursery">육아방 <small>먹이 10 · 인구 +4</small></button>
