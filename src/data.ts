@@ -82,7 +82,7 @@ export const BATTLE = {
   islandRadius: 6,
   houses: 4,
   houseHp: 60,
-  houseRadius: 1.0, // the house model (scaled 1.6) is about this wide
+  houseRadius: 0.75, // the house model (scaled HOUSE_SCALE in view.ts, 1.15) is about this wide
   treeRadius: 0.3, // trees and rocks stand off centre in their tile (island.ts propAt)
   unitRadius: 0.27, // units push each other apart, so a narrow path holds only a few
   aggro: 6, // how far an enemy notices allies; how far an ally strays from its post to fight
