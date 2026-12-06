@@ -1,43 +1,69 @@
-// The player's army between battles: heroes, hired soldiers, promotions, who died.
-import { CAMPAIGN, PROMOTIONS, type UnitKind } from './data.ts';
+// The player's army between battles: soldiers, heroes, free-form squads, promotions, hiring, who died.
+import { CAMPAIGN, ORIGINS, PROMOTIONS, isBossIsland, type Origin, type UnitKind } from './data.ts';
 import { rng } from './hex.ts';
 
 export interface Soldier { id: number; name: string; kind: UnitKind; xp: number }
 export interface Hero { id: number; name: string; kind: 'heroRally' | 'heroWall'; skill: 'rally' | 'wall'; injured: number }
+export interface Squad { soldiers: number[]; hero: number | null }
 export interface Army {
+  origin: Origin;
   heroes: Hero[];
   soldiers: Soldier[];
-  squads: number[][]; // soldier ids under each hero, same order as heroes
+  squads: Squad[]; // always CAMPAIGN.squads long; empty ones stay home
   gold: number;
+  island: number; // the island fought next, from 1
   nextId: number;
+  rand: () => number;
 }
 
-const NAMES = ['도윤', '하람', '서진', '무결', '태오', '이안', '건우', '로운', '시우', '한결', '다온', '우진',
-  '해솔', '지호', '바다', '윤슬', '가람', '새벽', '마루', '여울', '온유', '라온', '이든', '산'];
+export const HERO_POOL: Omit<Hero, 'injured'>[] = [
+  { id: 1, name: '바르크', kind: 'heroRally', skill: 'rally' },
+  { id: 2, name: '엘린', kind: 'heroWall', skill: 'wall' },
+];
 
-export function newArmy(seed: number): Army {
-  const rand = rng(seed);
-  const names = [...NAMES].sort(() => rand() - 0.5);
+const NAMES = ['도윤', '하람', '서진', '무결', '태오', '이안', '건우', '로운', '시우', '한결', '다온', '우진',
+  '해솔', '지호', '바다', '윤슬', '가람', '새벽', '마루', '여울', '온유', '라온', '이든', '산', '보람', '나래',
+  '단비', '아라', '버들', '솔', '다솜', '한별'];
+
+export function newArmy(origin: Origin, heroId: number, seed: number): Army {
   const army: Army = {
-    heroes: [
-      { id: 1, name: '바르크', kind: 'heroRally', skill: 'rally', injured: 0 },
-      { id: 2, name: '엘린', kind: 'heroWall', skill: 'wall', injured: 0 },
-    ],
-    soldiers: [],
-    squads: [[], []],
-    gold: 0,
-    nextId: 100,
+    origin, heroes: [], soldiers: [], squads: [...Array(CAMPAIGN.squads)].map(() => ({ soldiers: [], hero: null })),
+    gold: 0, island: 1, nextId: 100, rand: rng(seed),
   };
-  for (let i = 0; i < 2 * CAMPAIGN.squadCap; i++) {
-    const s: Soldier = { id: army.nextId++, name: names[i], kind: 'conscript', xp: i % 3 === 2 ? 0 : CAMPAIGN.promoteXp };
-    army.soldiers.push(s);
-    army.squads[i % 2].push(s.id);
-  }
+  joinHero(army, heroId);
+  for (let i = 0; i < CAMPAIGN.startSoldiers; i++) addRecruit(army);
   return army;
 }
 
 export const soldier = (army: Army, id: number) => army.soldiers.find((s) => s.id === id)!;
+export const hero = (army: Army, id: number) => army.heroes.find((h) => h.id === id)!;
+export const heroesLeft = (army: Army) => HERO_POOL.filter((h) => !army.heroes.some((o) => o.id === h.id));
 export const promotions = (s: Soldier) => (s.xp >= CAMPAIGN.promoteXp ? PROMOTIONS[s.kind] ?? [] : []);
+const roomIn = (army: Army) => army.squads.findIndex((q) => q.soldiers.length < CAMPAIGN.squadCap);
+
+export function joinHero(army: Army, id: number) {
+  const h = HERO_POOL.find((x) => x.id === id);
+  if (!h || army.heroes.some((x) => x.id === id)) throw new Error(`hero ${id}`);
+  army.heroes.push({ ...h, injured: 0 });
+  const free = army.squads.find((q) => q.hero === null && q.soldiers.length) ?? army.squads.find((q) => q.hero === null);
+  if (free) free.hero = id;
+}
+
+function addRecruit(army: Army) {
+  const used = new Set(army.soldiers.map((s) => s.name));
+  const names = NAMES.filter((n) => !used.has(n));
+  const s: Soldier = { id: army.nextId++, name: names[Math.floor(army.rand() * names.length)] ?? '무명', kind: ORIGINS[army.origin].recruit, xp: 0 };
+  army.soldiers.push(s);
+  army.squads[roomIn(army)].soldiers.push(s.id);
+}
+
+export const canHire = (army: Army) => army.gold >= CAMPAIGN.hireCost && roomIn(army) >= 0;
+export function hire(army: Army): boolean {
+  if (!canHire(army)) return false;
+  army.gold -= CAMPAIGN.hireCost;
+  addRecruit(army);
+  return true;
+}
 
 export function promote(s: Soldier, to: UnitKind) {
   if (!promotions(s).includes(to)) throw new Error(`${s.kind} cannot become ${to}`);
@@ -45,12 +71,22 @@ export function promote(s: Soldier, to: UnitKind) {
   s.xp -= CAMPAIGN.promoteXp;
 }
 
-/** Move a soldier to another hero's squad if it has room. */
-export function transfer(army: Army, id: number, to: number): boolean {
-  if (army.squads[to].length >= CAMPAIGN.squadCap || army.squads[to].includes(id)) return false;
-  army.squads = army.squads.map((ids) => ids.filter((x) => x !== id));
-  army.squads[to].push(id);
+/** Move a soldier to another squad if it has room. */
+export function moveSoldier(army: Army, id: number, to: number): boolean {
+  const q = army.squads[to];
+  if (!q || q.soldiers.length >= CAMPAIGN.squadCap || q.soldiers.includes(id)) return false;
+  for (const o of army.squads) o.soldiers = o.soldiers.filter((x) => x !== id);
+  q.soldiers.push(id);
   return true;
+}
+
+/** Put a hero at the head of a squad; a hero already there swaps places. */
+export function moveHero(army: Army, id: number, to: number) {
+  const from = army.squads.find((q) => q.hero === id);
+  const q = army.squads[to];
+  if (!q || q === from) return;
+  if (from) from.hero = q.hero;
+  q.hero = id;
 }
 
 export interface BattleResult {
@@ -61,19 +97,22 @@ export interface BattleResult {
   housesStanding: number;
 }
 
-export interface Report { gold: number; dead: Soldier[]; survived: Soldier[]; injured: Hero[] }
+export interface Report { gold: number; dead: Soldier[]; survived: Soldier[]; injured: Hero[]; newHero: boolean }
 
-/** Settle a battle: xp, gold, and the coin flip for every soldier who went down. */
-export function settle(army: Army, res: BattleResult, rand: () => number): Report {
+/** Settle a battle: xp, gold, the coin flip for every soldier who went down, and the next island. */
+export function settle(army: Army, res: BattleResult): Report {
   for (const h of army.heroes) h.injured = Math.max(0, h.injured - 1);
-  const gold = res.housesStanding * CAMPAIGN.goldPerHouse + [...res.kills.values()].reduce((a, b) => a + b, 0) * CAMPAIGN.goldPerKill;
+  const kills = [...res.kills.values()].reduce((a, b) => a + b, 0);
+  const gold = res.housesStanding * CAMPAIGN.goldPerHouse + kills * CAMPAIGN.goldPerKill;
   army.gold += gold;
   for (const [id, k] of res.kills) { const s = army.soldiers.find((x) => x.id === id); if (s) s.xp += k * CAMPAIGN.xpPerKill; }
   const dead: Soldier[] = [], survived: Soldier[] = [];
-  for (const id of res.fallen) (rand() < CAMPAIGN.deathChance ? dead : survived).push(soldier(army, id));
+  for (const id of res.fallen) (army.rand() < CAMPAIGN.deathChance ? dead : survived).push(soldier(army, id));
   army.soldiers = army.soldiers.filter((s) => !dead.includes(s));
-  army.squads = army.squads.map((ids) => ids.filter((id) => !dead.some((d) => d.id === id)));
+  for (const q of army.squads) q.soldiers = q.soldiers.filter((id) => !dead.some((d) => d.id === id));
   const injured = army.heroes.filter((h) => res.fallenHeroes.includes(h.id));
-  for (const h of injured) h.injured = 1 + (rand() < 0.5 ? 1 : 0);
-  return { gold, dead, survived, injured };
+  for (const h of injured) h.injured = 1 + (army.rand() < 0.5 ? 1 : 0);
+  const newHero = res.won && isBossIsland(army.island) && heroesLeft(army).length > 0;
+  if (res.won) army.island++;
+  return { gold, dead, survived, injured, newHero };
 }

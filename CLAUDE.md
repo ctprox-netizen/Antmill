@@ -1,6 +1,6 @@
 # Isles
 
-Mobile-first (landscape) web game: low-poly 3D island defence with a roguelike route, where every soldier is hired, levelled and lost one by one.
+Mobile-first (landscape) web game: low-poly 3D island defence with a roguelike run, where every soldier is hired, levelled and lost one by one, and fights as an individual.
 Design decisions: `docs/design.md`. UI text is Korean.
 
 ## Workflow
@@ -15,8 +15,8 @@ Design decisions: `docs/design.md`. UI text is Korean.
 - `src/data.ts`: every balance number. Tune here first.
 - `src/hex.ts`: axial hex maths and the seeded random generator.
 - `src/island.ts`: island generation, ramps, walking (pure, tested).
-- `src/battle.ts`: the battle simulation: squads, formation, combat, fog, waves (pure, tested). Emits events the view plays.
-- `src/army.ts`: the army between battles: promotions, transfers, death rolls, gold (pure).
+- `src/battle.ts`: the battle simulation (pure, tested). Units move in world coordinates and push each other apart; tiles only decide walkability (cliffs need ramps, `linked`) and height. Emits events the view plays.
+- `src/army.ts`: the army between battles: free-form squads (3 × 6, a hero joins on top), promotions, hiring, death rolls, hero recruiting (pure, tested in `battle.test.ts`).
 - `src/view.ts`: Three.js drawing only; reads the battle, never changes it.
 - `src/main.ts`: screens, input, game loop.
 - `npm test` runs `node --test` on `src/*.test.ts`; `npm run build` type-checks and builds.

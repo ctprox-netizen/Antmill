@@ -12,13 +12,20 @@
 
   <div id="loading" class="panel center">불러오는 중… <span id="load-pct">0%</span></div>
 
+  <section id="begin" class="panel sheet" hidden aria-labelledby="begin-title">
+    <h1 id="begin-title">출신지와 장수를 고르세요</h1>
+    <div id="origins" class="choices" role="radiogroup" aria-label="출신지"></div>
+    <div id="heroes" class="choices" role="radiogroup" aria-label="장수"></div>
+    <footer><button id="go" class="primary">출발</button></footer>
+  </section>
+
   <section id="setup" class="panel sheet" hidden aria-labelledby="setup-title">
     <header>
-      <h1 id="setup-title">분대 편성</h1>
-      <p class="hint">훈련을 마친 징집병은 창병이나 석궁병으로 승급할 수 있습니다. ⇄ 로 다른 장수 밑으로 옮깁니다.</p>
+      <h1 id="setup-title"></h1>
+      <p class="hint">숫자 버튼으로 병사를 다른 분대로 옮깁니다. 훈련을 마친 병사(경험 20)는 승급할 수 있습니다.</p>
     </header>
     <div id="squads" class="squads"></div>
-    <footer><span id="gold"></span><button id="start" class="primary">전투 시작</button></footer>
+    <footer><span id="gold"></span><button id="hire"></button><button id="start" class="primary">전투 시작</button></footer>
   </section>
 
   <div id="hud" hidden>
@@ -38,6 +45,7 @@
   <section id="end" class="panel sheet" hidden aria-labelledby="end-title">
     <h1 id="end-title"></h1>
     <div id="end-body"></div>
+    <div id="recruit" class="choices" hidden></div>
     <footer><button id="again">처음부터</button><button id="next" class="primary">다음 섬</button></footer>
   </section>
 

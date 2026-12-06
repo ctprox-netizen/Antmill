@@ -1,38 +1,68 @@
-// Every balance number lives here. Distances are in tiles, times in seconds.
-export type UnitKind = 'conscript' | 'spearman' | 'crossbow' | 'heroRally' | 'heroWall' | 'skeleton' | 'charger';
+// Every balance number lives here. Distances are in world units (a hex tile is 2 across), times in seconds.
+export type Origin = 'coast' | 'mountain' | 'forest';
+export type UnitKind =
+  | 'conscript' | 'spearman' | 'crossbow'
+  | 'highlander' | 'axeman' | 'shieldbearer'
+  | 'woodsman' | 'hunter' | 'skirmisher'
+  | 'heroRally' | 'heroWall'
+  | 'skeleton' | 'charger' | 'general';
 
 export interface UnitStats {
   name: string;
   hp: number;
   dmg: number;
   cooldown: number;
-  range: number; // 1 = neighbouring tile
-  speed: number; // tiles per second
+  range: number; // melee reach or shooting range
+  speed: number;
   ranged?: boolean;
+  armor?: number; // damage taken multiplier
   antiCharge?: boolean;
   charge?: boolean;
 }
 
+const MELEE = 0.8;
 export const UNITS: Record<UnitKind, UnitStats> = {
-  conscript: { name: '해안 징집병', hp: 40, dmg: 6, cooldown: 1.2, range: 1, speed: 1.1 },
-  spearman: { name: '창병', hp: 60, dmg: 9, cooldown: 1.3, range: 1, speed: 1.0, antiCharge: true },
-  crossbow: { name: '석궁병', hp: 35, dmg: 15, cooldown: 2.8, range: 4, speed: 1.0, ranged: true },
-  heroRally: { name: '함성의 장수', hp: 160, dmg: 14, cooldown: 1.1, range: 1, speed: 1.2 },
-  heroWall: { name: '방패의 장수', hp: 200, dmg: 10, cooldown: 1.2, range: 1, speed: 1.1 },
-  skeleton: { name: '망자 병사', hp: 45, dmg: 8, cooldown: 1.4, range: 1, speed: 0.8 },
-  charger: { name: '망자 돌격병', hp: 45, dmg: 10, cooldown: 1.2, range: 1, speed: 2.0, charge: true },
+  // 해안 도시: 대열과 원거리
+  conscript: { name: '해안 징집병', hp: 40, dmg: 6, cooldown: 1.2, range: MELEE, speed: 2.2 },
+  spearman: { name: '창병', hp: 60, dmg: 9, cooldown: 1.3, range: MELEE + 0.3, speed: 2.0, antiCharge: true },
+  crossbow: { name: '석궁병', hp: 35, dmg: 15, cooldown: 2.8, range: 8, speed: 2.0, ranged: true },
+  // 산악 부족: 느리지만 버팀
+  highlander: { name: '산악 징집병', hp: 55, dmg: 6, cooldown: 1.3, range: MELEE, speed: 1.8 },
+  axeman: { name: '도끼 전사', hp: 70, dmg: 14, cooldown: 1.6, range: MELEE, speed: 1.8 },
+  shieldbearer: { name: '방패 수호병', hp: 95, dmg: 6, cooldown: 1.4, range: MELEE, speed: 1.6, armor: 0.6 },
+  // 숲 민족: 빠르고 약함
+  woodsman: { name: '숲 징집병', hp: 36, dmg: 6, cooldown: 1.0, range: MELEE, speed: 2.8 },
+  hunter: { name: '사냥꾼', hp: 30, dmg: 8, cooldown: 1.3, range: 6, speed: 2.8, ranged: true },
+  skirmisher: { name: '쌍검 습격병', hp: 38, dmg: 6, cooldown: 0.6, range: MELEE, speed: 3.2 },
+  // 장수
+  heroRally: { name: '함성의 장수', hp: 160, dmg: 14, cooldown: 1.1, range: MELEE + 0.1, speed: 2.4 },
+  heroWall: { name: '방패의 장수', hp: 200, dmg: 10, cooldown: 1.2, range: MELEE + 0.1, speed: 2.2 },
+  // 망자
+  skeleton: { name: '망자 병사', hp: 35, dmg: 6, cooldown: 1.4, range: MELEE, speed: 1.6 },
+  charger: { name: '망자 돌격병', hp: 35, dmg: 8, cooldown: 1.2, range: MELEE, speed: 4.0, charge: true },
+  general: { name: '망자 장군', hp: 320, dmg: 20, cooldown: 1.8, range: MELEE + 0.3, speed: 1.4, armor: 0.8 },
 };
 
-export const PROMOTIONS: Partial<Record<UnitKind, UnitKind[]>> = { conscript: ['spearman', 'crossbow'] };
+export const ORIGINS: Record<Origin, { name: string; recruit: UnitKind; blurb: string }> = {
+  coast: { name: '해안 도시', recruit: 'conscript', blurb: '창과 석궁의 정규군. 대열과 원거리에 강하다' },
+  mountain: { name: '산악 부족', recruit: 'highlander', blurb: '방패와 도끼의 중보병. 느리지만 버틴다' },
+  forest: { name: '숲 민족', recruit: 'woodsman', blurb: '사냥꾼과 쌍검. 빠르지만 맞으면 약하다' },
+};
+
+export const PROMOTIONS: Partial<Record<UnitKind, UnitKind[]>> = {
+  conscript: ['spearman', 'crossbow'],
+  highlander: ['axeman', 'shieldbearer'],
+  woodsman: ['hunter', 'skirmisher'],
+};
 
 export const BATTLE = {
   islandRadius: 6,
   houses: 4,
   houseHp: 60,
-  tileCap: 3, // units per tile, so a one-tile path lets only a few fight at once
-  aggro: 3, // tiles an ally strays from its post to fight; enemies notice allies this far away
+  houseRadius: 0.7,
+  unitRadius: 0.27, // units push each other apart, so a narrow path holds only a few
+  aggro: 6, // how far an enemy notices allies; how far an ally strays from its post to fight
   slowMo: 0.2,
-  waves: [6, 10, 16],
   firstWave: 6, // seconds before the first fog appears
   waveBreak: 6, // seconds after a wave is cleared before the next fog
   spawnEvery: 0.35,
@@ -42,20 +72,33 @@ export const BATTLE = {
   chargeHitMul: 2, // a charger's first blow
   chargeStun: 1.5, // ...unless it runs into a spearman
   spearVsChargeMul: 2,
-  heightRange: 1, // extra range per level a shooter stands above its target
+  heightRange: 2, // extra range per level a shooter stands above its target
   heightDmg: 0.25, // extra damage per level above
 };
 
+/** Enemies per landing on the nth island (1-based). Every bossEvery-th island ends with a general. */
+export const WAVES = {
+  base: [3, 4, 6],
+  growth: [1, 2, 3],
+  chargerShare: 0.3,
+  bossEvery: 3,
+};
+export const wavesFor = (n: number) => WAVES.base.map((b, i) => b + (n - 1) * WAVES.growth[i]);
+export const isBossIsland = (n: number) => n % WAVES.bossEvery === 0;
+
 export const SKILLS = {
-  rally: { name: '함성', cooldown: 20, duration: 6, radius: 3, dmgMul: 1.5 },
+  rally: { name: '함성', cooldown: 20, duration: 6, radius: 6, dmgMul: 1.5 },
   wall: { name: '방패벽', cooldown: 20, duration: 5, takenMul: 0.4 },
 };
 
 export const CAMPAIGN = {
-  squadCap: 6, // soldiers per hero (the hero's command)
+  squads: 3,
+  squadCap: 6, // soldiers per squad; a hero joins on top
+  startSoldiers: 4,
   deathChance: 0.5, // a soldier who falls dies for good this often
   xpPerKill: 10,
   promoteXp: 20,
-  goldPerHouse: 50,
-  goldPerKill: 5,
+  goldPerHouse: 15,
+  goldPerKill: 3,
+  hireCost: 40,
 };
