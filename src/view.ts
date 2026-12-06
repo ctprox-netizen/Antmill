@@ -1,8 +1,8 @@
 // Draws a battle with Three.js: island tiles, houses, units, fog. Reads the simulation, never changes it.
 import * as THREE from 'three';
 import { GLTFLoader, type GLTF } from 'three/addons/loaders/GLTFLoader.js';
-import { UNITS, type UnitKind } from './data.ts';
-import { Figure, attackMove } from './figure.ts';
+import { BATTLE, UNITS, type UnitKind } from './data.ts';
+import { Figure } from './figure.ts';
 import { DIRS, fromWorld, key, ring, toWorld } from './hex.ts';
 import { linked, propAt, type Island, type Tile } from './island.ts';
 import type { Battle, Unit } from './battle.ts';
@@ -50,6 +50,8 @@ export class View {
   private fog = new THREE.Group();
   private fogTarget = 0;
   private bolts: { mesh: THREE.Mesh; from: THREE.Vector3; to: THREE.Vector3; t: number }[] = [];
+  private bits: { m: THREE.Mesh; v: THREE.Vector3; floor: number; life: number; max: number; size: number; spin: THREE.Vector3 }[] = [];
+  private shake = 0;
   private marker: THREE.Mesh;
   private markerT = 0;
   private world = new THREE.Group();
@@ -107,8 +109,10 @@ export class View {
     this.b = b;
     this.world.clear();
     this.fog.clear();
-    for (const v of this.units.values()) this.scene.remove(v.root, v.bar);
+    for (const v of this.units.values()) { this.scene.remove(v.root, v.bar); v.fig.dispose(); }
     this.units.clear();
+    for (const p of this.bits) this.scene.remove(p.m);
+    this.bits = [];
     this.houses.clear();
     this.ground = null;
     this.focus.set(0, 0, 0);
@@ -210,7 +214,9 @@ export class View {
         v.running = v.speed > (v.running ? 0.35 : 0.8);
       }
       v.last.set(u.x, 0, u.z);
-      v.fig.update(dt, v.running && u.rising <= 0);
+      const foe = u.foe && !u.foe.fallen ? u.foe : null;
+      const fighting = !!foe && Math.hypot(foe.x - u.x, foe.z - u.z) < UNITS[u.kind].range + 1.2;
+      v.fig.update(dt, v.running && u.rising <= 0, fighting);
 
       const hurt = u.hp < u.maxHp;
       v.bar.visible = hurt;
@@ -246,6 +252,17 @@ export class View {
     }
     this.bolts = this.bolts.filter((x) => x.t < 1);
 
+    for (const p of this.bits) {
+      p.life += dt;
+      p.v.y -= 9 * dt;
+      p.m.position.addScaledVector(p.v, dt);
+      if (p.m.position.y < p.floor) { p.m.position.y = p.floor; p.v.set(p.v.x * 0.4, Math.abs(p.v.y) * 0.25, p.v.z * 0.4); p.spin.multiplyScalar(0.5); }
+      p.m.rotation.x += p.spin.x * dt; p.m.rotation.z += p.spin.z * dt;
+      p.m.scale.setScalar(p.size * Math.max(0.01, 1 - Math.max(0, p.life - p.max * 0.6) / (p.max * 0.4)));
+      if (p.life >= p.max) this.scene.remove(p.m);
+    }
+    this.bits = this.bits.filter((p) => p.life < p.max);
+
     this.markerT -= real;
     this.marker.visible = this.markerT > 0;
     (this.marker.material as THREE.MeshBasicMaterial).opacity = Math.min(1, this.markerT);
@@ -254,6 +271,11 @@ export class View {
     const pitch = 0.6;
     const offset = new THREE.Vector3(Math.sin(this.yaw) * Math.cos(pitch), Math.sin(pitch), Math.cos(this.yaw) * Math.cos(pitch)).multiplyScalar(40);
     this.camera.position.copy(this.focus).add(offset);
+    if (this.shake > 0.002) { // a heavy blow jolts the camera, briefly
+      this.camera.position.x += (Math.random() - 0.5) * this.shake;
+      this.camera.position.y += (Math.random() - 0.5) * this.shake;
+      this.shake *= Math.exp(-real * 12);
+    }
     this.camera.lookAt(this.focus);
     this.renderer.render(this.scene, this.camera);
   }
@@ -262,7 +284,7 @@ export class View {
     const b = this.b!;
     const v = 'id' in e ? this.units.get(e.id) : undefined;
     switch (e.type) {
-      case 'attack': v?.fig.play(attackMove(v.unit.kind)); break;
+      case 'attack': v?.fig.attack(); break;
       case 'shoot': {
         v?.fig.play('shoot');
         const t = b.units.find((u) => u.id === e.target);
@@ -275,8 +297,30 @@ export class View {
         }
         break;
       }
-      case 'hit': if (v && v.fig.busy <= 0) v.fig.play('hit'); break;
-      case 'fall': v?.fig.fall(); break;
+      case 'hit': {
+        if (!v) break;
+        const by = b.units.find((u) => u.id === e.by);
+        const heavy = e.dmg >= BATTLE.heavyHit && !!by && !UNITS[by.kind].ranged;
+        v.fig.hurt(heavy);
+        const at = v.root.position.clone().setY(v.y + 0.45);
+        const away = by ? new THREE.Vector3(v.unit.x - by.x, 0, v.unit.z - by.z).normalize() : new THREE.Vector3();
+        if (by) at.addScaledVector(away, -0.15);
+        this.burst(at, '#fff2b0', heavy ? 7 : 4, 2.2, away, 0.05, 0.3, v.y); // sparks
+        if (heavy) {
+          this.burst(v.root.position.clone().setY(v.y + 0.05), '#cdbf9a', 5, 1.2, away, 0.08, 0.5, v.y); // dust kicked up
+          if (by && (by.hero || by.kind === 'general' || e.dmg >= 20)) this.shake = Math.max(this.shake, 0.35);
+        }
+        break;
+      }
+      case 'fall': {
+        if (!v) break;
+        const enemy = v.unit.side === 'enemy';
+        v.fig.fall(enemy);
+        const at = v.root.position.clone().setY(v.y + 0.4);
+        if (enemy) this.burst(at, '#ede6d6', 10, 2.0, null, 0.09, 1.6, v.y); // the skeleton falls apart into bones
+        else this.burst(at.setY(v.y + 0.05), '#cdbf9a', 6, 1.0, null, 0.08, 0.6, v.y);
+        break;
+      }
       case 'skill': {
         v?.fig.play(b.skills.get(e.id)?.skill === 'rally' ? 'cheer' : 'block');
         break;
@@ -312,6 +356,21 @@ export class View {
         break;
       }
       case 'fogLift': this.fogTarget = 0; break;
+    }
+  }
+
+  /** Little flying chips: sparks, dust, bones. Thrown outward (and along `dir` if given), they fall, bounce and shrink away. */
+  private burst(at: THREE.Vector3, color: string, n: number, speed: number, dir: THREE.Vector3 | null, size: number, life: number, floor: number) {
+    let mat = BIT_MATS.get(color);
+    if (!mat) { mat = new THREE.MeshLambertMaterial({ color, emissive: color === '#fff2b0' ? '#ffb030' : '#000000' }); BIT_MATS.set(color, mat); }
+    for (let i = 0; i < n; i++) {
+      const m = new THREE.Mesh(BIT, mat);
+      m.position.copy(at);
+      const a = Math.random() * Math.PI * 2, up = 0.5 + Math.random();
+      const v = new THREE.Vector3(Math.sin(a), up, Math.cos(a)).multiplyScalar(speed * (0.5 + Math.random() * 0.5));
+      if (dir) v.addScaledVector(dir, speed * 0.8);
+      this.scene.add(m);
+      this.bits.push({ m, v, floor: floor + size / 2, life: 0, max: life * (0.7 + Math.random() * 0.6), size, spin: new THREE.Vector3(Math.random() * 12 - 6, 0, Math.random() * 12 - 6) });
     }
   }
 
@@ -474,3 +533,5 @@ function terrain(island: Island) {
 
 export const kindName = (k: UnitKind) => UNITS[k].name;
 export { kindColor } from './figure.ts';
+const BIT = new THREE.BoxGeometry(1, 1, 1);
+const BIT_MATS = new Map<string, THREE.Material>();

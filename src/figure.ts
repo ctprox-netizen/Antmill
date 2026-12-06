@@ -202,23 +202,14 @@ function bake(g: THREE.Object3D) {
   return { solid: solid.length ? mergeGeometries(solid) : null, cloth: cloth.length ? mergeGeometries(cloth) : null };
 }
 
-const SOLID = new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true });
-const CLOTH = new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true, side: THREE.DoubleSide });
 const baked = new Map<UnitKind, ReturnType<typeof build>>();
 
-function meshes(part: ReturnType<typeof bake>, into: THREE.Object3D) {
-  for (const [geo, mat] of [[part.solid, SOLID], [part.cloth, CLOTH]] as const) {
-    if (!geo) continue;
-    const m = new THREE.Mesh(geo, mat);
-    m.castShadow = true;
-    into.add(m);
-  }
-}
-
 // ---------- moving ----------
-export type Move = 'attack' | 'shoot' | 'hit' | 'cheer' | 'block';
-const LENGTH: Record<Move, number> = { attack: 0.45, shoot: 0.35, hit: 0.3, cheer: 0.9, block: 0.9 };
+export type Move = 'chop' | 'sweep' | 'upper' | 'stab' | 'shoot' | 'hit' | 'guard' | 'cheer' | 'block';
+const LENGTH: Record<Move, number> = { chop: 0.45, sweep: 0.45, upper: 0.42, stab: 0.4, shoot: 0.35, hit: 0.3, guard: 0.4, cheer: 0.9, block: 0.9 };
+const SWINGS: Move[] = ['chop', 'sweep', 'upper'];
 const ease = (k: number) => k * k * (3 - 2 * k);
+const clamp01 = (k: number) => Math.min(1, Math.max(0, k));
 
 /** One unit's body: put `root` in the scene, call `update` every frame. */
 export class Figure {
@@ -226,58 +217,107 @@ export class Figure {
   private body = new THREE.Group();
   private armR = new THREE.Group();
   private armL = new THREE.Group();
-  private stab: boolean;
+  private solid = new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true });
+  private cloth = new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true, side: THREE.DoubleSide });
+  private spec: Spec;
+  private ranged: boolean;
+  private stabber: boolean;
+  private shield: boolean;
+  // every soldier keeps its own rhythm, so a line of them never moves in step
+  private tempo = 0.85 + Math.random() * 0.3;
+  private seed = Math.random() * 100;
   private phase = 0;
+  private stance = 0; // 0..1, eases in when a fight starts and out when it ends
+  private fightT = 0;
   private move: Move | null = null;
   private t = 0;
+  private flash = 0;
+  private knock = 0; // how far a blow has shoved the body back, settling to 0
   private fell = -1; // seconds since falling, or -1
+  private crumble = false;
   private rise = -1; // seconds into climbing out of the ground, or -1
 
   constructor(readonly kind: UnitKind) {
     let b = baked.get(kind);
     if (!b) { b = build(SPECS[kind]); baked.set(kind, b); }
-    meshes(b.body, this.body);
-    meshes(b.armR, this.armR);
-    meshes(b.armL, this.armL);
+    this.spec = SPECS[kind];
+    for (const [part, into] of [[b.body, this.body], [b.armR, this.armR], [b.armL, this.armL]] as const) {
+      for (const [geo, mat] of [[part.solid, this.solid], [part.cloth, this.cloth]] as const) {
+        if (!geo) continue;
+        const m = new THREE.Mesh(geo, mat);
+        m.castShadow = true;
+        into.add(m);
+      }
+    }
+    this.armR.rotation.order = 'YXZ'; // tip the weapon forward first, then swing it round the body
     this.body.add(this.armR, this.armL);
-    this.body.scale.setScalar(SPECS[kind].size * 0.85);
     this.root.add(this.body);
-    this.stab = SPECS[kind].weapon === 'spear' || SPECS[kind].weapon === 'pike';
+    this.ranged = !!UNITS[kind].ranged;
+    this.stabber = this.spec.weapon === 'spear' || this.spec.weapon === 'pike';
+    this.shield = !!this.spec.shield;
   }
 
   /** Seconds the current one-shot move still owns the body. */
-  get busy() { return this.fell >= 0 ? Infinity : this.move ? LENGTH[this.move] - this.t : 0; }
+  get busy() { return this.fell >= 0 ? Infinity : this.move ? LENGTH[this.move] / this.tempo - this.t : 0; }
 
   play(m: Move) {
     if (this.fell >= 0) return;
     this.move = m;
     this.t = 0;
   }
-  fall() { this.fell = 0; this.move = null; }
+  /** Swing, thrust or shoot: melee kinds mix their swings so no two blows look alike. */
+  attack() {
+    this.play(this.ranged ? 'shoot' : this.stabber ? (Math.random() < 0.8 ? 'stab' : 'sweep') : SWINGS[Math.floor(Math.random() * SWINGS.length)]);
+  }
+  /** Took a blow: flash, get shoved back, and flinch or (with a shield) brace behind it. */
+  hurt(heavy: boolean) {
+    this.flash = 1;
+    this.knock = Math.max(this.knock, heavy ? 0.28 : 0.12);
+    if (this.busy <= 0) this.play(this.shield && Math.random() < 0.6 ? 'guard' : 'hit');
+  }
+  fall(crumble = false) { this.fell = 0; this.move = null; this.crumble = crumble; this.flash = 1; }
   climb() { this.rise = 0; }
+  dispose() { this.solid.dispose(); this.cloth.dispose(); }
 
-  update(dt: number, running: boolean) {
+  update(dt: number, running: boolean, fighting = false) {
     const { body, armR, armL } = this;
+    const size = this.spec.size * 0.85;
+    let sy = 1, sxz = 1;
     body.position.set(0, 0, 0);
     body.rotation.set(0, 0, 0);
     armR.position.copy(SHOULDER_R); armR.rotation.set(0, 0, 0);
     armL.position.copy(SHOULDER_L); armL.rotation.set(0, 0, 0);
 
+    this.flash = Math.max(0, this.flash - dt * 6);
+    this.solid.emissive.setScalar(this.flash * 0.7);
+    this.cloth.emissive.setScalar(this.flash * 0.7);
+    this.knock *= Math.exp(-dt * 7);
+    body.position.z -= this.knock;
+
     if (this.fell >= 0) {
       this.fell += dt;
-      body.rotation.x = -(Math.PI / 2) * ease(Math.min(1, this.fell / 0.5));
-      armR.rotation.x = armL.rotation.x = -0.6;
+      if (this.crumble) { // the bones give way and the heap settles
+        const k = ease(clamp01(this.fell / 0.35));
+        sy = 1 - 0.8 * k; sxz = 1 + 0.35 * k;
+        body.rotation.z = 0.4 * k;
+      } else {
+        body.rotation.x = -(Math.PI / 2) * ease(clamp01(this.fell / 0.5));
+        body.position.y = 0.12 * Math.sin(Math.PI * clamp01(this.fell / 0.5)); // a little bounce as it goes down
+        armR.rotation.x = armL.rotation.x = -0.6;
+      }
+      body.scale.set(size * sxz, size * sy, size * sxz);
       return;
     }
     if (this.rise >= 0) {
       this.rise += dt;
-      const k = Math.min(1, this.rise / 1.2);
+      const k = clamp01(this.rise / 1.2);
       body.position.y = -1.1 * (1 - ease(k));
+      body.rotation.z = Math.sin(this.rise * 18) * 0.12 * (1 - k); // shakes itself loose of the earth
       if (k >= 1) this.rise = -1;
     }
     if (running) {
       // a waddling trot: hop on each step, rock side to side, lean in, arms swinging
-      this.phase += dt * 11;
+      this.phase += dt * 11 * this.tempo;
       body.position.y += Math.abs(Math.sin(this.phase)) * 0.07;
       body.rotation.z = Math.sin(this.phase) * 0.07;
       body.rotation.x = 0.12;
@@ -285,43 +325,87 @@ export class Figure {
       armL.rotation.x = Math.sin(this.phase) * 0.25;
     } else this.phase = 0; // standing still means standing still: no idle sway
 
-    if (!this.move) return;
-    this.t += dt;
-    const k = Math.min(1, this.t / LENGTH[this.move]);
-    switch (this.move) {
-      case 'attack':
-        if (this.stab) { // level the spear and thrust
-          const reach = k < 0.4 ? ease(k / 0.4) : 1 - ease((k - 0.4) / 0.6);
-          armR.rotation.x = 1.25 * Math.min(1, k * 4) * (1 - ease(Math.max(0, k - 0.7) / 0.3));
-          armR.position.z += 0.3 * reach;
-          body.rotation.x = 0.12 * reach;
-        } else { // wind back, chop down, recover
-          armR.rotation.x = k < 0.35 ? -0.9 * ease(k / 0.35) : -0.9 + 2.5 * ease(Math.min(1, (k - 0.35) / 0.25)) - 1.6 * ease(Math.max(0, (k - 0.6) / 0.4));
-          body.rotation.x = 0.15 * Math.sin(Math.PI * k);
-          body.rotation.y = -0.25 * Math.sin(Math.PI * k);
-        }
-        break;
-      case 'shoot':
-        body.rotation.x = -0.12 * Math.sin(Math.PI * k);
-        armL.rotation.x = armR.rotation.x = 0.5 * Math.sin(Math.PI * Math.min(1, k * 1.5));
-        break;
-      case 'hit':
-        body.rotation.x = -0.3 * (1 - ease(k));
-        break;
-      case 'cheer':
-        body.position.y += Math.abs(Math.sin(k * Math.PI * 2)) * 0.22;
-        armR.rotation.x = -0.6 * Math.sin(Math.PI * k);
-        armR.position.y += 0.25 * Math.sin(Math.PI * k);
-        break;
-      case 'block':
-        body.position.y -= 0.06 * Math.sin(Math.PI * k);
-        armL.position.z += 0.15 * Math.sin(Math.PI * k);
-        armL.position.x += 0.12 * Math.sin(Math.PI * k);
-        break;
+    // fighting stance: knees bent, weight shifting foot to foot, weapon up and ready
+    this.stance += ((fighting && !running ? 1 : 0) - this.stance) * Math.min(1, dt * 6);
+    if (this.stance > 0.01) {
+      this.fightT += dt * this.tempo;
+      const f = this.fightT, s = this.seed, st = this.stance;
+      body.position.y += st * (-0.03 + Math.abs(Math.sin(f * 6 + s)) * 0.035);
+      body.position.x += st * Math.sin(f * 1.4 + s) * 0.08;
+      body.rotation.y += st * Math.sin(f * 0.9 + s) * 0.18;
+      body.rotation.z += st * Math.sin(f * 1.4 + s) * -0.05;
+      body.rotation.x += st * 0.08;
+      sy *= 1 - st * 0.04;
+      if (!this.ranged) armR.rotation.x += st * (0.35 + Math.sin(f * 3 + s) * 0.08);
+      armL.rotation.x += st * (this.shield ? 0.25 : 0.15);
+      if (this.shield) armL.position.z += st * 0.06;
     }
-    if (k >= 1) this.move = null;
+
+    if (this.move) {
+      this.t += dt;
+      const k = clamp01((this.t * this.tempo) / LENGTH[this.move]);
+      // anticipation, then the blow: wind rises 0..0.35 and lets go by 0.5; strike lands 0.35..0.6 and eases back
+      const wind = k < 0.35 ? ease(k / 0.35) : 1 - ease(clamp01((k - 0.35) / 0.15));
+      const strike = k < 0.35 ? 0 : k < 0.6 ? ease((k - 0.35) / 0.25) : 1 - ease((k - 0.6) / 0.4);
+      const squash = () => { sy *= 1 - 0.1 * wind + 0.09 * strike; sxz *= 1 + 0.06 * wind - 0.03 * strike; };
+      switch (this.move) {
+        case 'chop': // overhead, stepping into it
+          armR.rotation.x = -1.1 * wind + 1.6 * strike;
+          body.position.z += 0.26 * strike - 0.06 * wind;
+          body.rotation.x += 0.2 * strike - 0.1 * wind;
+          squash();
+          break;
+        case 'sweep': // weapon level, swung across the body with a twist of the hips
+          armR.rotation.x = 1.35 * Math.min(1, k * 4) * (1 - ease(clamp01((k - 0.75) / 0.25)));
+          armR.rotation.y = 1.1 * wind - 1.4 * strike;
+          body.rotation.y += 0.45 * wind - 0.55 * strike;
+          body.position.z += 0.18 * strike;
+          squash();
+          break;
+        case 'upper': // from low and behind, up and through, rising on the toes
+          armR.rotation.x = 2.2 * wind - 0.5 * strike;
+          body.position.y += 0.09 * strike - 0.04 * wind;
+          body.position.z += 0.2 * strike;
+          body.rotation.x += 0.15 * wind - 0.1 * strike;
+          squash();
+          break;
+        case 'stab': // level the spear, draw back, thrust with the whole body
+          armR.rotation.x = 1.3 * Math.min(1, k * 4) * (1 - ease(clamp01((k - 0.7) / 0.3)));
+          armR.position.z += -0.12 * wind + 0.38 * strike;
+          body.position.z += 0.2 * strike - 0.05 * wind;
+          body.rotation.x += 0.14 * strike;
+          squash();
+          break;
+        case 'shoot':
+          body.rotation.x -= 0.14 * Math.sin(Math.PI * k);
+          body.position.z -= 0.08 * strike;
+          armL.rotation.x = armR.rotation.x = 0.5 * Math.sin(Math.PI * Math.min(1, k * 1.5));
+          break;
+        case 'hit':
+          body.rotation.x -= 0.35 * (1 - ease(k));
+          body.rotation.z += 0.15 * (1 - ease(k)) * Math.sin(this.seed);
+          sy *= 1 - 0.08 * (1 - k);
+          break;
+        case 'guard': { // shield up and forward, crouched behind it
+          const g = Math.sin(Math.PI * k);
+          armL.position.z += 0.16 * g; armL.position.y += 0.1 * g; armL.position.x += 0.14 * g;
+          body.position.y -= 0.05 * g;
+          body.rotation.x += 0.1 * g;
+          break;
+        }
+        case 'cheer':
+          body.position.y += Math.abs(Math.sin(k * Math.PI * 2)) * 0.22;
+          armR.rotation.x = -0.6 * Math.sin(Math.PI * k);
+          armR.position.y += 0.25 * Math.sin(Math.PI * k);
+          break;
+        case 'block':
+          body.position.y -= 0.06 * Math.sin(Math.PI * k);
+          armL.position.z += 0.15 * Math.sin(Math.PI * k);
+          armL.position.x += 0.12 * Math.sin(Math.PI * k);
+          break;
+      }
+      if (k >= 1) this.move = null;
+    }
+    body.scale.set(size * sxz, size * sy, size * sxz);
   }
 }
-
-/** Ranged kinds shoot; the rest swing. */
-export const attackMove = (k: UnitKind): Move => (UNITS[k].ranged ? 'shoot' : 'attack');

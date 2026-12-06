@@ -37,7 +37,7 @@ export interface Unit {
 export type BattleEvent =
   | { type: 'attack'; id: number; target: number }
   | { type: 'shoot'; id: number; target: number }
-  | { type: 'hit'; id: number }
+  | { type: 'hit'; id: number; by: number; dmg: number }
   | { type: 'fall'; id: number }
   | { type: 'rise'; id: number }
   | { type: 'skill'; id: number }
@@ -237,7 +237,10 @@ function act(b: Battle, u: Unit, dt: number) {
     }
   }
   const foe = u.foe && alive(u.foe) ? u.foe : null;
-  if (foe && inReach(u, foe)) return strike(b, u, foe);
+  if (foe && inReach(u, foe)) {
+    if (!UNITS[u.kind].ranged && u.cd > 0.3) circle(b, u, foe, dt);
+    return strike(b, u, foe);
+  }
   if (foe && !UNITS[u.kind].ranged) return moveTo(b, u, foe, dt);
   // idle: nudges from neighbours are fine; only walk back once properly pushed out of place (no endless shuffling)
   if (u.side === 'ally') { if (u.post && d2(u, u.post) > 0.6) u.march = true; return; }
@@ -460,12 +463,26 @@ function strike(b: Battle, u: Unit, o: Unit) {
   hurt(b, o, dmg, u);
 }
 
+/** Between blows, a melee fighter edges round its foe instead of standing still. Odd ids circle one way, even the other. */
+function circle(b: Battle, u: Unit, o: Unit, dt: number) {
+  const dx = u.x - o.x, dz = u.z - o.z, r = Math.hypot(dx, dz);
+  if (r < 0.2) return;
+  const a = Math.atan2(dx, dz) + ((u.id % 2 ? 1 : -1) * BATTLE.circleSpeed * dt) / r;
+  place(b, u, o.x + Math.sin(a) * r, o.z + Math.cos(a) * r);
+}
+
 function hurt(b: Battle, o: Unit, dmg: number, by: Unit) {
   dmg *= UNITS[o.kind].armor ?? 1;
   if (o.side === 'enemy' && b.fog.has(key(o.tile))) dmg *= BATTLE.fogDamageTaken;
   if ((b.wallUntil.get(o.id) ?? 0) > b.t) dmg *= SKILLS.wall.takenMul;
   o.hp -= dmg;
-  b.events.push({ type: 'hit', id: o.id });
+  b.events.push({ type: 'hit', id: o.id, by: by.id, dmg });
+  // a heavy melee blow shoves the target back (less if armoured); place() keeps it off cliffs
+  if (o.hp > 0 && !UNITS[by.kind].ranged && dmg >= BATTLE.heavyHit) {
+    const dx = o.x - by.x, dz = o.z - by.z, l = Math.hypot(dx, dz) || 1;
+    const push = BATTLE.knockback * Math.min(1.5, dmg / BATTLE.heavyHit) * (UNITS[o.kind].armor ?? 1);
+    place(b, o, o.x + (dx / l) * push, o.z + (dz / l) * push);
+  }
   if (o.hp <= 0) {
     o.hp = 0;
     o.fallen = true;
