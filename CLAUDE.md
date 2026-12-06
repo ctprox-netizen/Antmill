@@ -27,8 +27,7 @@ Design decisions: `docs/design.md`. UI text is Korean.
 
 ## Models
 
-- `public/models/*.glb` come from KayKit packs (CC0, Kay Lousberg). `npm run assets -- <folder>` rebuilds them from clones of
-  `KayKit-Game-Assets/KayKit-Character-Pack-Adventures-1.0`, `-Character-Pack-Skeletons-1.0` and `-Medieval-Hexagon-Pack-1.0`.
-- All KayKit characters share one rig, so animations live in `anims_hero.glb` / `anims_skel.glb` and the character files carry none.
-  To use another animation, add its name in `tools/assets.mjs` and rebuild.
-- Three.js drops the dot from node names: the hand bones are `handslotr` / `handslotl`.
+- Soldiers and skeletons are drawn in code from simple shapes (`src/figure.ts`): one spec per kind (body colour, helmet,
+  weapon, shield, cape, gold), baked once per kind into vertex-coloured meshes, animated by moving the body and arms in code.
+- `public/models/*.glb` (houses, ruin, trees, rock) come from the KayKit Medieval Hexagon pack (CC0, Kay Lousberg).
+  `npm run assets -- <folder>` rebuilds them from a clone of `KayKit-Game-Assets/KayKit-Medieval-Hexagon-Pack-1.0`.
