@@ -60,6 +60,7 @@ export const BATTLE = {
   houses: 4,
   houseHp: 60,
   houseRadius: 0.7,
+  treeRadius: 0.45, // trees and rocks stand in the middle of their tile
   unitRadius: 0.27, // units push each other apart, so a narrow path holds only a few
   aggro: 6, // how far an enemy notices allies; how far an ally strays from its post to fight
   slowMo: 0.2,

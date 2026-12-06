@@ -126,7 +126,6 @@ export function walk(island: Island, from: Tile, goal: (t: Tile) => boolean, blo
 }
 
 /** Ground height at a tile's centre, for drawing (ramps sit halfway up). */
-export const groundY = (t: Tile) => t.h + (t.ramp >= 0 ? 0.5 : 0);
 
 function reachable(tiles: Map<string, Tile>, start: Tile) {
   const seen = new Set([key(start)]);

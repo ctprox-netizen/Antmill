@@ -312,8 +312,8 @@ function tap(x: number, y: number) {
       if (!u.fallen && u.side === 'ally' && Math.hypot(u.x - hit.x, u.z - hit.z) < bd) { bd = Math.hypot(u.x - hit.x, u.z - hit.z); best = u.squad; }
     return select(best);
   }
-  order(battle, view.selected, hit.tile);
-  view.showMarker(hit.tile);
+  order(battle, view.selected, hit);
+  view.showMarker(hit.x, hit.z);
   select(-1);
 }
 
