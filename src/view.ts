@@ -27,35 +27,42 @@ export async function loadAssets(onProgress: (done: number, total: number) => vo
 const OPTIONAL_MESHES = ['1H_Sword_Offhand', 'Badge_Shield', 'Rectangle_Shield', 'Round_Shield', 'Spike_Shield', '1H_Sword', '2H_Sword',
   'Knife_Offhand', '1H_Crossbow', '2H_Crossbow', 'Knife', 'Throwable', '1H_Axe_Offhand', 'Barbarian_Round_Shield', '1H_Axe', '2H_Axe', 'Mug',
   'Knight_Helmet', 'Barbarian_Hat'];
-interface Look { model: ModelName; show: string[]; right?: 'spear' | 'longSpear' | ModelName; left?: ModelName; scale: number; attack: string; run?: string }
+// Tier reads at a glance: recruits wear no cape, tier 2 a cape in its branch's colour, tier 3 a deeper shade and a bigger frame.
+interface Look { model: ModelName; show: string[]; right?: Prop; left?: Prop; scale: number; attack: string; run?: string; cape?: string; gold?: boolean }
+type Prop = 'spear' | 'longSpear' | 'bow' | ModelName;
 const LOOKS: Record<UnitKind, Look> = {
-  conscript: { model: 'Knight', show: ['Round_Shield'], right: 'spear', scale: 0.32, attack: '1H_Melee_Attack_Stab' },
-  spearman: { model: 'Knight', show: ['Rectangle_Shield', 'Knight_Helmet'], right: 'longSpear', scale: 0.32, attack: '1H_Melee_Attack_Stab' },
-  crossbow: { model: 'Rogue', show: ['2H_Crossbow'], scale: 0.32, attack: '2H_Ranged_Shoot' },
-  highlander: { model: 'Barbarian', show: ['1H_Axe'], scale: 0.33, attack: '1H_Melee_Attack_Chop' },
-  axeman: { model: 'Barbarian', show: ['2H_Axe', 'Barbarian_Hat'], scale: 0.34, attack: '2H_Melee_Attack_Chop' },
-  shieldbearer: { model: 'Barbarian', show: ['1H_Axe', 'Barbarian_Round_Shield', 'Barbarian_Hat'], scale: 0.36, attack: '1H_Melee_Attack_Chop' },
-  woodsman: { model: 'Rogue_Hooded', show: ['Knife'], scale: 0.31, attack: '1H_Melee_Attack_Stab' },
-  hunter: { model: 'Rogue_Hooded', show: ['1H_Crossbow'], scale: 0.31, attack: '1H_Ranged_Shoot' },
-  skirmisher: { model: 'Rogue_Hooded', show: ['Knife', 'Knife_Offhand'], scale: 0.31, attack: 'Dualwield_Melee_Attack_Slice' },
-  pikeman: { model: 'Knight', show: ['Knight_Helmet'], right: 'longSpear', scale: 0.35, attack: '1H_Melee_Attack_Stab' },
-  sentinel: { model: 'Knight', show: ['Badge_Shield', 'Knight_Helmet'], right: 'spear', scale: 0.37, attack: '1H_Melee_Attack_Stab' },
-  arbalest: { model: 'Rogue', show: ['2H_Crossbow'], scale: 0.36, attack: '2H_Ranged_Shoot' },
-  repeater: { model: 'Rogue', show: ['1H_Crossbow', 'Knife_Offhand'], scale: 0.34, attack: '1H_Ranged_Shoot' },
-  berserker: { model: 'Barbarian', show: ['1H_Axe', '1H_Axe_Offhand'], scale: 0.36, attack: 'Dualwield_Melee_Attack_Slice' },
-  warlord: { model: 'Barbarian', show: ['2H_Axe', 'Barbarian_Hat'], scale: 0.4, attack: '2H_Melee_Attack_Chop' },
-  ironwall: { model: 'Barbarian', show: ['1H_Axe', 'Barbarian_Round_Shield', 'Barbarian_Hat'], scale: 0.41, attack: '1H_Melee_Attack_Chop' },
-  vanguard: { model: 'Knight', show: ['1H_Sword', 'Spike_Shield'], scale: 0.37, attack: '1H_Melee_Attack_Chop' },
-  longbow: { model: 'Rogue_Hooded', show: ['2H_Crossbow'], scale: 0.34, attack: '2H_Ranged_Shoot' },
-  tracker: { model: 'Rogue_Hooded', show: ['1H_Crossbow', 'Knife_Offhand'], scale: 0.33, attack: '1H_Ranged_Shoot' },
-  bladedancer: { model: 'Rogue', show: ['Knife', 'Knife_Offhand'], scale: 0.34, attack: 'Dualwield_Melee_Attack_Slice' },
-  ambusher: { model: 'Rogue_Hooded', show: ['Knife', 'Throwable'], scale: 0.34, attack: '1H_Melee_Attack_Stab' },
-  heroRally: { model: 'Knight', show: ['2H_Sword', 'Knight_Helmet'], scale: 0.4, attack: '2H_Melee_Attack_Chop' },
-  heroWall: { model: 'Knight', show: ['1H_Sword', 'Badge_Shield', 'Knight_Helmet'], scale: 0.4, attack: '1H_Melee_Attack_Chop' },
+  // 해안: 기사 몸, 파란 계열
+  conscript: { model: 'Knight', show: ['Round_Shield'], right: 'spear', scale: 0.31, attack: '1H_Melee_Attack_Stab' },
+  spearman: { model: 'Knight', show: ['Rectangle_Shield', 'Knight_Helmet'], right: 'longSpear', scale: 0.33, attack: '1H_Melee_Attack_Stab', cape: '#3d7be0' },
+  crossbow: { model: 'Rogue', show: ['2H_Crossbow'], scale: 0.33, attack: '2H_Ranged_Shoot', cape: '#2fb8a8' },
+  pikeman: { model: 'Knight', show: ['Knight_Helmet'], right: 'longSpear', scale: 0.37, attack: '1H_Melee_Attack_Stab', cape: '#1b3c9e', gold: true },
+  sentinel: { model: 'Knight', show: ['Badge_Shield', 'Knight_Helmet'], right: 'spear', scale: 0.38, attack: '1H_Melee_Attack_Stab', cape: '#eef0f8', gold: true },
+  arbalest: { model: 'Rogue', show: ['2H_Crossbow'], scale: 0.37, attack: '2H_Ranged_Shoot', cape: '#0f6b60', gold: true },
+  repeater: { model: 'Rogue', show: ['1H_Crossbow', 'Knife_Offhand'], scale: 0.36, attack: '1H_Ranged_Shoot', cape: '#86d8ff', gold: true },
+  // 산악: 바바리안 몸, 붉은·갈색 계열
+  highlander: { model: 'Barbarian', show: ['1H_Axe'], scale: 0.32, attack: '1H_Melee_Attack_Chop' },
+  axeman: { model: 'Barbarian', show: ['2H_Axe'], scale: 0.34, attack: '2H_Melee_Attack_Chop', cape: '#c4382b' },
+  shieldbearer: { model: 'Barbarian', show: ['1H_Axe', 'Barbarian_Round_Shield', 'Barbarian_Hat'], scale: 0.35, attack: '1H_Melee_Attack_Chop', cape: '#8a5a2b' },
+  berserker: { model: 'Barbarian', show: ['1H_Axe', '1H_Axe_Offhand'], scale: 0.38, attack: 'Dualwield_Melee_Attack_Slice', cape: '#ff6a1f', gold: true },
+  warlord: { model: 'Barbarian', show: ['2H_Axe', 'Barbarian_Hat'], scale: 0.42, attack: '2H_Melee_Attack_Chop', cape: '#5c0d14', gold: true },
+  ironwall: { model: 'Barbarian', show: ['1H_Axe', 'Barbarian_Round_Shield', 'Barbarian_Hat'], scale: 0.42, attack: '1H_Melee_Attack_Chop', cape: '#55585e', gold: true },
+  vanguard: { model: 'Knight', show: ['1H_Sword', 'Spike_Shield'], scale: 0.39, attack: '1H_Melee_Attack_Chop', cape: '#c9962a', gold: true },
+  // 숲: 두건 몸, 초록·보라 계열
+  woodsman: { model: 'Rogue_Hooded', show: ['Knife'], scale: 0.3, attack: '1H_Melee_Attack_Stab' },
+  hunter: { model: 'Rogue_Hooded', show: ['1H_Crossbow'], scale: 0.32, attack: '1H_Ranged_Shoot', cape: '#3f9a3a' },
+  skirmisher: { model: 'Rogue_Hooded', show: ['Knife', 'Knife_Offhand'], scale: 0.32, attack: 'Dualwield_Melee_Attack_Slice', cape: '#7d4fc0' },
+  longbow: { model: 'Rogue_Hooded', show: [], left: 'bow', scale: 0.36, attack: '1H_Ranged_Shoot', cape: '#1f4f22', gold: true },
+  tracker: { model: 'Rogue_Hooded', show: ['1H_Crossbow', 'Knife_Offhand'], scale: 0.35, attack: '1H_Ranged_Shoot', cape: '#b6dc4a', gold: true },
+  bladedancer: { model: 'Rogue', show: ['Knife', 'Knife_Offhand'], scale: 0.35, attack: 'Dualwield_Melee_Attack_Slice', cape: '#d04fb8', gold: true },
+  ambusher: { model: 'Rogue_Hooded', show: ['Knife', 'Throwable'], scale: 0.35, attack: '1H_Melee_Attack_Stab', cape: '#22222e', gold: true },
+  // 장수: 기사 몸, 붉은 망토
+  heroRally: { model: 'Knight', show: ['2H_Sword', 'Knight_Helmet'], scale: 0.42, attack: '2H_Melee_Attack_Chop', cape: '#d8342c', gold: true },
+  heroWall: { model: 'Knight', show: ['1H_Sword', 'Badge_Shield', 'Knight_Helmet'], scale: 0.42, attack: '1H_Melee_Attack_Chop', cape: '#d8342c', gold: true },
   skeleton: { model: 'Skeleton_Minion', show: [], right: 'Skeleton_Blade', scale: 0.32, attack: '1H_Melee_Attack_Chop' },
   charger: { model: 'Skeleton_Rogue', show: [], right: 'Skeleton_Axe', scale: 0.32, attack: '1H_Melee_Attack_Chop', run: 'Running_C' },
   general: { model: 'Skeleton_Warrior', show: [], right: 'Skeleton_Axe', left: 'Skeleton_Shield', scale: 0.48, attack: '2H_Melee_Attack_Chop' },
 };
+const ENEMY: UnitKind[] = ['skeleton', 'charger', 'general'];
 
 interface UnitView {
   unit: Unit;
@@ -406,19 +413,30 @@ function character(assets: Assets, kind: UnitKind) {
   const root = SkeletonUtils.clone(assets[look.model].scene);
   root.scale.setScalar(look.scale);
   root.traverse((o) => {
-    if ((o as THREE.Mesh).isMesh) { o.castShadow = true; if (OPTIONAL_MESHES.includes(o.name)) o.visible = look.show.includes(o.name); }
+    if (!(o as THREE.Mesh).isMesh) return;
+    const m = o as THREE.Mesh;
+    m.castShadow = true;
+    if (OPTIONAL_MESHES.includes(m.name)) m.visible = look.show.includes(m.name);
+    if (m.name.endsWith('_Cape') && !ENEMY.includes(kind)) {
+      m.visible = !!look.cape;
+      if (look.cape) m.material = new THREE.MeshLambertMaterial({ color: look.cape, side: THREE.DoubleSide });
+    }
+    // tier 3 and heroes: gilded helmet or hat
+    if (look.gold && (m.name === 'Knight_Helmet' || m.name === 'Barbarian_Hat'))
+      m.material = new THREE.MeshLambertMaterial({ color: '#e2b43c', emissive: '#4a3300', flatShading: true });
   });
   const hand = (side: 'l' | 'r') => root.getObjectByName(`handslot${side}`)!; // three drops the dot in "handslot.r"
   const attach = (side: 'l' | 'r', what: Look['right']) => {
     if (!what) return;
-    const o = what === 'spear' || what === 'longSpear' ? spear(what === 'longSpear') : assets[what].scene.clone();
+    const o = what === 'spear' || what === 'longSpear' ? spear(what === 'longSpear') : what === 'bow' ? bow() : assets[what].scene.clone();
     o.traverse((m) => { m.castShadow = true; });
     hand(side).add(o);
   };
   attach('r', look.right);
   attach('l', look.left);
+  if (look.cape) root.getObjectByName('head')?.add(plume(look.cape, !!look.gold));
   const mixer = new THREE.AnimationMixer(root);
-  const enemy = kind === 'skeleton' || kind === 'charger' || kind === 'general';
+  const enemy = ENEMY.includes(kind);
   const clips = assets[enemy ? 'anims_skel' : 'anims_hero'].animations;
   const actions = new Map(clips.map((c) => [c.name, mixer.clipAction(c)]));
   return { root, mixer, actions };
@@ -443,8 +461,8 @@ export class Preview {
     const base = new THREE.Mesh(new THREE.CylinderGeometry(0.75, 0.85, 0.12, 6), new THREE.MeshLambertMaterial({ color: '#3a6a84', flatShading: true }));
     base.position.y = -0.06;
     this.scene.add(base);
-    this.camera.position.set(0, 1.3, 5);
-    this.camera.lookAt(0, 0.6, 0);
+    this.camera.position.set(0, 1.5, 5.8);
+    this.camera.lookAt(0, 0.78, 0);
   }
 
   show(kind: UnitKind) {
@@ -558,6 +576,33 @@ function terrain(island: Island) {
   return mesh;
 }
 
+/** A crest on top of the head in the unit's colour: the camera looks down, so heads are what you see. Tier 3 gets a gold band. */
+function plume(color: string, gold: boolean) {
+  const g = new THREE.Group();
+  const mat = new THREE.MeshLambertMaterial({ color, flatShading: true, emissive: color, emissiveIntensity: 0.15 });
+  const crest = new THREE.Mesh(new THREE.ConeGeometry(gold ? 0.32 : 0.26, gold ? 1.0 : 0.7, 5), mat);
+  crest.position.y = gold ? 0.5 : 0.35;
+  g.add(crest);
+  if (gold) {
+    const band = new THREE.Mesh(new THREE.CylinderGeometry(0.3, 0.3, 0.12, 6), new THREE.MeshLambertMaterial({ color: '#e2b43c', emissive: '#4a3300', flatShading: true }));
+    g.add(band);
+  }
+  g.position.y = 1.25;
+  g.traverse((m) => { m.castShadow = true; });
+  return g;
+}
+
+function bow() {
+  const g = new THREE.Group();
+  const wood = new THREE.MeshLambertMaterial({ color: '#6b3f1f', flatShading: true });
+  const arc = new THREE.Mesh(new THREE.TorusGeometry(0.75, 0.05, 4, 10, Math.PI), wood);
+  arc.rotation.z = Math.PI / 2;
+  const string = new THREE.Mesh(new THREE.CylinderGeometry(0.012, 0.012, 1.5, 3), new THREE.MeshBasicMaterial({ color: '#e8e0c8' }));
+  g.add(arc, string);
+  g.position.y = 0.2;
+  return g;
+}
+
 function spear(long: boolean) {
   const g = new THREE.Group();
   const len = long ? 2.4 : 1.8;
@@ -570,3 +615,5 @@ function spear(long: boolean) {
 }
 
 export const kindName = (k: UnitKind) => UNITS[k].name;
+/** The colour of a kind's crest and cape (recruits have none). */
+export const kindColor = (k: UnitKind) => LOOKS[k].cape ?? null;
