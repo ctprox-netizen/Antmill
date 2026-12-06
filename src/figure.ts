@@ -1,0 +1,327 @@
+// Soldiers drawn from a handful of simple shapes: a rounded body, a helmet that says which tribe, the weapon that says
+// which kind, a cape from tier 2 and gold from tier 3. No model files and no skeleton: the body bobs, tilts and swings
+// its arm in code. Each kind's shapes are baked once into three meshes (body, right arm, left arm) that every unit shares.
+import * as THREE from 'three';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import { UNITS, type UnitKind } from './data.ts';
+
+const GOLD = '#e8c14a', STEEL = '#c9ced6', DARK = '#2a2830', WOOD = '#7a5532', SKIN = '#e9c7a0', BONE = '#ede6d6';
+type Helm = 'kettle' | 'great' | 'fur' | 'horned' | 'hood' | 'cap' | 'skull' | 'crown' | 'bare';
+type Weapon = 'spear' | 'pike' | 'axe' | 'bigaxe' | 'axes' | 'dagger' | 'daggers' | 'bow' | 'longbow' | 'crossbow' | 'sword' | 'greatsword';
+interface Spec { body: string; trim: string; helm: Helm; weapon: Weapon; shield?: 'kite' | 'round' | 'tower' | 'spiked'; cape?: string; gold?: boolean; size: number }
+
+// coast: blue, steel helmets, spears and crossbows / mountain: red-brown, beards, axes / forest: green-purple, hoods, bows and knives
+const SPECS: Record<UnitKind, Spec> = {
+  conscript: { body: '#5a77a8', trim: '#3b4f74', helm: 'kettle', weapon: 'spear', shield: 'kite', size: 0.7 },
+  spearman: { body: '#4a6fb0', trim: '#2c4577', helm: 'great', weapon: 'spear', shield: 'kite', cape: '#3d7be0', size: 0.74 },
+  crossbow: { body: '#4f8f9a', trim: '#2d5a62', helm: 'kettle', weapon: 'crossbow', cape: '#2fb8a8', size: 0.74 },
+  pikeman: { body: '#2c4d97', trim: '#1b2f63', helm: 'great', weapon: 'pike', cape: '#1b3c9e', gold: true, size: 0.82 },
+  sentinel: { body: '#8a9ab8', trim: '#4a5a7a', helm: 'great', weapon: 'spear', shield: 'tower', cape: '#eef0f8', gold: true, size: 0.84 },
+  arbalest: { body: '#2f6f6a', trim: '#1b4542', helm: 'great', weapon: 'crossbow', cape: '#0f6b60', gold: true, size: 0.82 },
+  repeater: { body: '#5f9fc0', trim: '#356a86', helm: 'kettle', weapon: 'crossbow', cape: '#86d8ff', gold: true, size: 0.8 },
+  highlander: { body: '#9a5b3c', trim: '#6b3c27', helm: 'fur', weapon: 'axe', size: 0.72 },
+  axeman: { body: '#a8483a', trim: '#6e2a22', helm: 'horned', weapon: 'bigaxe', cape: '#c4382b', size: 0.76 },
+  shieldbearer: { body: '#8a6a48', trim: '#5c4330', helm: 'horned', weapon: 'axe', shield: 'round', cape: '#8a5a2b', size: 0.78 },
+  berserker: { body: '#c0603a', trim: '#7a3420', helm: 'bare', weapon: 'axes', cape: '#ff6a1f', gold: true, size: 0.84 },
+  warlord: { body: '#6e2a2e', trim: '#3f1418', helm: 'horned', weapon: 'bigaxe', cape: '#5c0d14', gold: true, size: 0.9 },
+  ironwall: { body: '#6a6d74', trim: '#3c3e44', helm: 'horned', weapon: 'axe', shield: 'tower', cape: '#55585e', gold: true, size: 0.9 },
+  vanguard: { body: '#a07a3a', trim: '#5e4520', helm: 'great', weapon: 'sword', shield: 'spiked', cape: '#c9962a', gold: true, size: 0.86 },
+  woodsman: { body: '#5d8a4a', trim: '#3c5c30', helm: 'cap', weapon: 'dagger', size: 0.68 },
+  hunter: { body: '#4f7f3c', trim: '#2f4f25', helm: 'hood', weapon: 'bow', cape: '#3f9a3a', size: 0.72 },
+  skirmisher: { body: '#6d55a0', trim: '#45356a', helm: 'hood', weapon: 'daggers', cape: '#7d4fc0', size: 0.72 },
+  longbow: { body: '#2f5a2c', trim: '#1c3a1a', helm: 'hood', weapon: 'longbow', cape: '#1f4f22', gold: true, size: 0.8 },
+  tracker: { body: '#7a9a3a', trim: '#4a6020', helm: 'hood', weapon: 'crossbow', cape: '#b6dc4a', gold: true, size: 0.78 },
+  bladedancer: { body: '#a04a90', trim: '#62285a', helm: 'cap', weapon: 'daggers', cape: '#d04fb8', gold: true, size: 0.78 },
+  ambusher: { body: '#3a3a48', trim: '#1e1e28', helm: 'hood', weapon: 'dagger', cape: '#22222e', gold: true, size: 0.8 },
+  heroRally: { body: '#b8bec8', trim: '#d8342c', helm: 'crown', weapon: 'greatsword', cape: '#d8342c', gold: true, size: 0.92 },
+  heroWall: { body: '#b8bec8', trim: '#d8342c', helm: 'crown', weapon: 'sword', shield: 'kite', cape: '#d8342c', gold: true, size: 0.92 },
+  skeleton: { body: '#8a8478', trim: '#5a554c', helm: 'skull', weapon: 'sword', size: 0.7 },
+  charger: { body: '#7a5a50', trim: '#4a3430', helm: 'skull', weapon: 'axe', size: 0.72 },
+  general: { body: '#4a4650', trim: '#2a2830', helm: 'skull', weapon: 'bigaxe', shield: 'round', cape: '#3a1a1e', size: 1.1 },
+};
+
+/** The colour of a kind's cape (recruits have none). */
+export const kindColor = (k: UnitKind) => SPECS[k].cape ?? null;
+
+const SHOULDER_R = new THREE.Vector3(0.3, 0.62, 0), SHOULDER_L = new THREE.Vector3(-0.3, 0.62, 0);
+
+// ---------- building: plain meshes first, then baked into one vertex-coloured mesh per moving part ----------
+function shape(parent: THREE.Object3D, g: THREE.BufferGeometry, c: string, x = 0, y = 0, z = 0, cloth = false) {
+  const m = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ color: c, side: cloth ? THREE.DoubleSide : THREE.FrontSide }));
+  m.position.set(x, y, z);
+  parent.add(m);
+  return m;
+}
+
+function build(s: Spec) {
+  const body = new THREE.Group(), armR = new THREE.Group(), armL = new THREE.Group();
+  const metal = s.gold ? GOLD : STEEL;
+  shape(body, new THREE.CapsuleGeometry(0.28, 0.42, 3, 8), s.body, 0, 0.5);
+  shape(body, new THREE.CylinderGeometry(0.29, 0.3, 0.07, 8), s.gold ? GOLD : s.trim, 0, 0.42);
+  shape(body, new THREE.CylinderGeometry(0.29, 0.33, 0.22, 8), s.trim, 0, 0.27);
+  for (const x of [-0.12, 0.12]) shape(body, new THREE.BoxGeometry(0.12, 0.1, 0.18), DARK, x, 0.05, 0.03);
+
+  const head = new THREE.Group();
+  head.position.y = 0.92;
+  body.add(head);
+  const visor = (top: string) => {
+    shape(head, new THREE.CylinderGeometry(0.21, 0.23, 0.36, 8), top);
+    shape(head, new THREE.BoxGeometry(0.24, 0.035, 0.05), DARK, 0, 0.04, 0.21);
+  };
+  const beard = () => { const b = shape(head, new THREE.ConeGeometry(0.16, 0.28, 6), '#b5652e', 0, -0.12, 0.12); b.rotation.x = Math.PI; };
+  switch (s.helm) {
+    case 'kettle':
+      shape(head, new THREE.SphereGeometry(0.2, 8, 6), SKIN, 0, -0.08);
+      shape(head, new THREE.SphereGeometry(0.22, 8, 6, 0, Math.PI * 2, 0, Math.PI / 2), metal);
+      shape(head, new THREE.CylinderGeometry(0.3, 0.3, 0.04, 10), metal);
+      break;
+    case 'great':
+      visor(metal);
+      shape(head, new THREE.ConeGeometry(0.21, 0.12, 8), metal, 0, 0.24);
+      break;
+    case 'crown':
+      visor(STEEL);
+      shape(head, new THREE.CylinderGeometry(0.24, 0.22, 0.1, 8, 1, true), GOLD, 0, 0.2, 0, true);
+      break;
+    case 'fur': case 'horned': case 'bare':
+      shape(head, new THREE.SphereGeometry(0.21, 8, 6), SKIN);
+      beard();
+      if (s.helm === 'bare') { shape(head, new THREE.SphereGeometry(0.22, 8, 5, 0, Math.PI * 2, 0, Math.PI / 3), '#d0582a', 0, 0.02); break; }
+      shape(head, new THREE.SphereGeometry(0.23, 8, 5, 0, Math.PI * 2, 0, Math.PI / 2.2), s.helm === 'fur' ? '#6b4a2c' : metal, 0, 0.03);
+      if (s.helm === 'horned') for (const x of [-1, 1]) {
+        const h = shape(head, new THREE.ConeGeometry(0.06, 0.26, 6), '#f1e6c8', x * 0.24, 0.14);
+        h.rotation.z = -x * 0.8;
+      }
+      break;
+    case 'hood': {
+      shape(head, new THREE.ConeGeometry(0.27, 0.55, 8), s.cape ?? s.trim, 0, 0.08);
+      const hole = shape(head, new THREE.SphereGeometry(0.13, 8, 6), DARK, 0, -0.02, 0.15);
+      hole.scale.z = 0.5;
+      if (s.gold) shape(head, new THREE.CylinderGeometry(0.2, 0.25, 0.05, 8), GOLD, 0, -0.12);
+      break;
+    }
+    case 'cap':
+      shape(head, new THREE.SphereGeometry(0.21, 8, 6), SKIN);
+      shape(head, new THREE.SphereGeometry(0.22, 8, 5, 0, Math.PI * 2, 0, Math.PI / 2.4), s.cape ?? s.trim, 0, 0.03);
+      break;
+    case 'skull':
+      shape(head, new THREE.SphereGeometry(0.22, 8, 6), BONE);
+      for (const x of [-0.08, 0.08]) shape(head, new THREE.SphereGeometry(0.05, 6, 4), DARK, x, 0.02, 0.18);
+      if (s.size > 1) for (const x of [-1, 1]) {
+        const h = shape(head, new THREE.ConeGeometry(0.07, 0.34, 6), '#3a3438', x * 0.22, 0.18);
+        h.rotation.z = -x * 0.6;
+      }
+      break;
+  }
+
+  // arms: a hand 0.2 in front of the shoulder, holding the weapon (right) or shield/bow (left)
+  const handR = new THREE.Group(), handL = new THREE.Group();
+  handR.position.set(0, -0.12, 0.2); handL.position.set(0, -0.12, 0.2);
+  armR.add(handR); armL.add(handL);
+  shape(handR, new THREE.SphereGeometry(0.075, 6, 4), s.trim);
+  shape(handL, new THREE.SphereGeometry(0.075, 6, 4), s.trim);
+  const shaft = (to: THREE.Object3D, len: number) => shape(to, new THREE.CylinderGeometry(0.025, 0.025, len, 5), WOOD, 0, len / 2 - 0.3);
+  const axe = (to: THREE.Object3D, big: boolean) => {
+    const len = big ? 1.1 : 0.75, r = big ? 0.24 : 0.16;
+    const w = new THREE.Group(); w.rotation.z = -0.3; to.add(w);
+    shaft(w, len);
+    const blade = shape(w, new THREE.CylinderGeometry(r, r, 0.04, 8, 1, false, 0, Math.PI), STEEL, 0.02, len - 0.42);
+    blade.rotation.set(0, Math.PI / 2, Math.PI / 2);
+  };
+  const dagger = (to: THREE.Object3D) => { const d = shape(to, new THREE.BoxGeometry(0.05, 0.3, 0.02), STEEL, 0, 0.12, 0.05); d.rotation.x = 0.6; };
+  const sword = (to: THREE.Object3D, len: number) => {
+    const w = new THREE.Group(); w.rotation.z = -0.25; to.add(w);
+    shape(w, new THREE.BoxGeometry(0.07, len, 0.025), STEEL, 0, len / 2 + 0.05);
+    shape(w, new THREE.BoxGeometry(0.22, 0.04, 0.05), GOLD, 0, 0.06);
+  };
+  const bow = (to: THREE.Object3D, r: number) => {
+    const b = shape(to, new THREE.TorusGeometry(r, 0.025, 4, 12, Math.PI * 0.9), s.gold ? '#5a3010' : WOOD, -0.05, 0.05, 0.1);
+    b.rotation.z = -Math.PI * 0.45;
+  };
+  switch (s.weapon) {
+    case 'spear': case 'pike': {
+      const len = s.weapon === 'pike' ? 2.0 : 1.4;
+      shaft(handR, len);
+      shape(handR, new THREE.ConeGeometry(0.06, 0.2, 4), s.gold ? GOLD : STEEL, 0, len - 0.2);
+      break;
+    }
+    case 'axe': axe(handR, false); break;
+    case 'bigaxe': axe(handR, true); break;
+    case 'axes': axe(handR, false); axe(handL, false); break;
+    case 'dagger': dagger(handR); break;
+    case 'daggers': dagger(handR); dagger(handL); break;
+    case 'sword': sword(handR, 0.6); break;
+    case 'greatsword': sword(handR, 0.95); break;
+    case 'bow': bow(handL, 0.5); break;
+    case 'longbow': bow(handL, 0.7); break;
+    case 'crossbow':
+      shape(handR, new THREE.BoxGeometry(0.08, 0.06, 0.55), WOOD, -0.3, 0.05, 0.18);
+      shape(handR, new THREE.BoxGeometry(0.55, 0.04, 0.05), s.gold ? GOLD : DARK, -0.3, 0.06, 0.4);
+      break;
+  }
+  if (s.shield) {
+    const sh = s.shield === 'round' || s.shield === 'spiked' ? shape(handL, new THREE.CylinderGeometry(0.3, 0.3, 0.05, 10), s.trim, 0, 0, 0.1)
+      : shape(handL, new THREE.BoxGeometry(s.shield === 'tower' ? 0.44 : 0.34, s.shield === 'tower' ? 0.72 : 0.48, 0.05), s.trim, 0, s.shield === 'tower' ? 0.08 : 0, 0.1);
+    if (s.shield === 'round' || s.shield === 'spiked') sh.rotation.x = Math.PI / 2;
+    handL.rotation.y = -0.35;
+    const boss = s.shield === 'spiked' ? new THREE.ConeGeometry(0.08, 0.2, 6).rotateX(Math.PI / 2) : new THREE.SphereGeometry(0.07, 6, 4);
+    shape(handL, boss, s.gold ? GOLD : STEEL, 0, 0, s.shield === 'spiked' ? 0.2 : 0.14);
+    if (s.gold) {
+      if (s.shield === 'tower' || s.shield === 'kite')
+        shape(handL, new THREE.BoxGeometry(s.shield === 'tower' ? 0.46 : 0.36, 0.05, 0.06), GOLD, 0, s.shield === 'tower' ? 0.42 : 0.24, 0.1);
+      else shape(handL, new THREE.TorusGeometry(0.3, 0.03, 4, 12), GOLD, 0, 0, 0.1);
+    }
+  }
+
+  // cape from tier 2; under a hood it is a cloak round the body instead
+  if (s.cape && s.helm !== 'hood') {
+    const c = shape(body, new THREE.PlaneGeometry(0.5, 0.75), s.cape, 0, 0.45, -0.3, true);
+    c.rotation.x = 0.12;
+    if (s.gold) shape(body, new THREE.BoxGeometry(0.52, 0.05, 0.03), GOLD, 0, 0.09, -0.35);
+  } else if (s.cape) {
+    shape(body, new THREE.ConeGeometry(0.36, 0.8, 8, 1, true), s.cape, 0, 0.45, -0.04, true);
+  }
+  return { body: bake(body), armR: bake(armR), armL: bake(armL) };
+}
+
+/** Flatten a group of plain coloured meshes into a solid mesh and a two-sided cloth mesh with vertex colours. */
+function bake(g: THREE.Object3D) {
+  g.updateMatrixWorld(true);
+  const solid: THREE.BufferGeometry[] = [], cloth: THREE.BufferGeometry[] = [];
+  g.traverse((o) => {
+    const m = o as THREE.Mesh;
+    if (!m.isMesh) return;
+    const mat = m.material as THREE.MeshBasicMaterial;
+    const geo = (m.geometry.index ? m.geometry.toNonIndexed() : m.geometry.clone()).applyMatrix4(m.matrixWorld);
+    geo.deleteAttribute('uv');
+    const n = geo.getAttribute('position').count, c = mat.color, col = new Float32Array(n * 3);
+    for (let i = 0; i < n; i++) col.set([c.r, c.g, c.b], i * 3);
+    geo.setAttribute('color', new THREE.BufferAttribute(col, 3));
+    (mat.side === THREE.DoubleSide ? cloth : solid).push(geo);
+  });
+  return { solid: solid.length ? mergeGeometries(solid) : null, cloth: cloth.length ? mergeGeometries(cloth) : null };
+}
+
+const SOLID = new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true });
+const CLOTH = new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true, side: THREE.DoubleSide });
+const baked = new Map<UnitKind, ReturnType<typeof build>>();
+
+function meshes(part: ReturnType<typeof bake>, into: THREE.Object3D) {
+  for (const [geo, mat] of [[part.solid, SOLID], [part.cloth, CLOTH]] as const) {
+    if (!geo) continue;
+    const m = new THREE.Mesh(geo, mat);
+    m.castShadow = true;
+    into.add(m);
+  }
+}
+
+// ---------- moving ----------
+export type Move = 'attack' | 'shoot' | 'hit' | 'cheer' | 'block';
+const LENGTH: Record<Move, number> = { attack: 0.45, shoot: 0.35, hit: 0.3, cheer: 0.9, block: 0.9 };
+const ease = (k: number) => k * k * (3 - 2 * k);
+
+/** One unit's body: put `root` in the scene, call `update` every frame. */
+export class Figure {
+  readonly root = new THREE.Group();
+  private body = new THREE.Group();
+  private armR = new THREE.Group();
+  private armL = new THREE.Group();
+  private stab: boolean;
+  private phase = 0;
+  private move: Move | null = null;
+  private t = 0;
+  private fell = -1; // seconds since falling, or -1
+  private rise = -1; // seconds into climbing out of the ground, or -1
+
+  constructor(readonly kind: UnitKind) {
+    let b = baked.get(kind);
+    if (!b) { b = build(SPECS[kind]); baked.set(kind, b); }
+    meshes(b.body, this.body);
+    meshes(b.armR, this.armR);
+    meshes(b.armL, this.armL);
+    this.body.add(this.armR, this.armL);
+    this.body.scale.setScalar(SPECS[kind].size * 0.85);
+    this.root.add(this.body);
+    this.stab = SPECS[kind].weapon === 'spear' || SPECS[kind].weapon === 'pike';
+  }
+
+  /** Seconds the current one-shot move still owns the body. */
+  get busy() { return this.fell >= 0 ? Infinity : this.move ? LENGTH[this.move] - this.t : 0; }
+
+  play(m: Move) {
+    if (this.fell >= 0) return;
+    this.move = m;
+    this.t = 0;
+  }
+  fall() { this.fell = 0; this.move = null; }
+  climb() { this.rise = 0; }
+
+  update(dt: number, running: boolean) {
+    const { body, armR, armL } = this;
+    body.position.set(0, 0, 0);
+    body.rotation.set(0, 0, 0);
+    armR.position.copy(SHOULDER_R); armR.rotation.set(0, 0, 0);
+    armL.position.copy(SHOULDER_L); armL.rotation.set(0, 0, 0);
+
+    if (this.fell >= 0) {
+      this.fell += dt;
+      body.rotation.x = -(Math.PI / 2) * ease(Math.min(1, this.fell / 0.5));
+      armR.rotation.x = armL.rotation.x = -0.6;
+      return;
+    }
+    if (this.rise >= 0) {
+      this.rise += dt;
+      const k = Math.min(1, this.rise / 1.2);
+      body.position.y = -1.1 * (1 - ease(k));
+      if (k >= 1) this.rise = -1;
+    }
+    if (running) {
+      // a waddling trot: hop on each step, rock side to side, lean in, arms swinging
+      this.phase += dt * 11;
+      body.position.y += Math.abs(Math.sin(this.phase)) * 0.07;
+      body.rotation.z = Math.sin(this.phase) * 0.07;
+      body.rotation.x = 0.12;
+      armR.rotation.x = -Math.sin(this.phase) * 0.25;
+      armL.rotation.x = Math.sin(this.phase) * 0.25;
+    } else this.phase = 0; // standing still means standing still: no idle sway
+
+    if (!this.move) return;
+    this.t += dt;
+    const k = Math.min(1, this.t / LENGTH[this.move]);
+    switch (this.move) {
+      case 'attack':
+        if (this.stab) { // level the spear and thrust
+          const reach = k < 0.4 ? ease(k / 0.4) : 1 - ease((k - 0.4) / 0.6);
+          armR.rotation.x = 1.25 * Math.min(1, k * 4) * (1 - ease(Math.max(0, k - 0.7) / 0.3));
+          armR.position.z += 0.3 * reach;
+          body.rotation.x = 0.12 * reach;
+        } else { // wind back, chop down, recover
+          armR.rotation.x = k < 0.35 ? -0.9 * ease(k / 0.35) : -0.9 + 2.5 * ease(Math.min(1, (k - 0.35) / 0.25)) - 1.6 * ease(Math.max(0, (k - 0.6) / 0.4));
+          body.rotation.x = 0.15 * Math.sin(Math.PI * k);
+          body.rotation.y = -0.25 * Math.sin(Math.PI * k);
+        }
+        break;
+      case 'shoot':
+        body.rotation.x = -0.12 * Math.sin(Math.PI * k);
+        armL.rotation.x = armR.rotation.x = 0.5 * Math.sin(Math.PI * Math.min(1, k * 1.5));
+        break;
+      case 'hit':
+        body.rotation.x = -0.3 * (1 - ease(k));
+        break;
+      case 'cheer':
+        body.position.y += Math.abs(Math.sin(k * Math.PI * 2)) * 0.22;
+        armR.rotation.x = -0.6 * Math.sin(Math.PI * k);
+        armR.position.y += 0.25 * Math.sin(Math.PI * k);
+        break;
+      case 'block':
+        body.position.y -= 0.06 * Math.sin(Math.PI * k);
+        armL.position.z += 0.15 * Math.sin(Math.PI * k);
+        armL.position.x += 0.12 * Math.sin(Math.PI * k);
+        break;
+    }
+    if (k >= 1) this.move = null;
+  }
+}
+
+/** Ranged kinds shoot; the rest swing. */
+export const attackMove = (k: UnitKind): Move => (UNITS[k].ranged ? 'shoot' : 'attack');

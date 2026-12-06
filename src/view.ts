@@ -1,14 +1,13 @@
 // Draws a battle with Three.js: island tiles, houses, units, fog. Reads the simulation, never changes it.
 import * as THREE from 'three';
 import { GLTFLoader, type GLTF } from 'three/addons/loaders/GLTFLoader.js';
-import * as SkeletonUtils from 'three/addons/utils/SkeletonUtils.js';
 import { UNITS, type UnitKind } from './data.ts';
+import { Figure, attackMove } from './figure.ts';
 import { DIRS, fromWorld, key, ring, toWorld } from './hex.ts';
 import { linked, propAt, type Island, type Tile } from './island.ts';
 import type { Battle, Unit } from './battle.ts';
 
-const MODELS = ['Rogue', 'Rogue_Hooded', 'Knight', 'Barbarian', 'Skeleton_Minion', 'Skeleton_Rogue', 'Skeleton_Warrior', 'anims_hero', 'anims_skel',
-  'shield_round', 'Skeleton_Blade', 'Skeleton_Axe', 'Skeleton_Shield', 'home_A', 'home_B', 'ruin', 'trees', 'tree', 'rock'] as const;
+const MODELS = ['home_A', 'home_B', 'ruin', 'trees', 'tree', 'rock'] as const;
 type ModelName = (typeof MODELS)[number];
 export type Assets = Record<ModelName, GLTF>;
 
@@ -23,54 +22,10 @@ export async function loadAssets(onProgress: (done: number, total: number) => vo
   return Object.fromEntries(entries) as Assets;
 }
 
-// What each unit kind looks like: base model, which optional meshes (weapons, hats) stay visible, what we add to the hands.
-const OPTIONAL_MESHES = ['1H_Sword_Offhand', 'Badge_Shield', 'Rectangle_Shield', 'Round_Shield', 'Spike_Shield', '1H_Sword', '2H_Sword',
-  'Knife_Offhand', '1H_Crossbow', '2H_Crossbow', 'Knife', 'Throwable', '1H_Axe_Offhand', 'Barbarian_Round_Shield', '1H_Axe', '2H_Axe', 'Mug',
-  'Knight_Helmet', 'Barbarian_Hat'];
-// Tier reads at a glance: recruits wear no cape, tier 2 a cape in its branch's colour, tier 3 a deeper shade and a bigger frame.
-interface Look { model: ModelName; show: string[]; right?: Prop; left?: Prop; scale: number; attack: string; run?: string; cape?: string; gold?: boolean }
-type Prop = 'spear' | 'longSpear' | 'bow' | ModelName;
-const LOOKS: Record<UnitKind, Look> = {
-  // 해안: 기사 몸, 파란 계열
-  conscript: { model: 'Knight', show: ['Round_Shield'], right: 'spear', scale: 0.31, attack: '1H_Melee_Attack_Stab' },
-  spearman: { model: 'Knight', show: ['Rectangle_Shield', 'Knight_Helmet'], right: 'longSpear', scale: 0.33, attack: '1H_Melee_Attack_Stab', cape: '#3d7be0' },
-  crossbow: { model: 'Rogue', show: ['2H_Crossbow'], scale: 0.33, attack: '2H_Ranged_Shoot', cape: '#2fb8a8' },
-  pikeman: { model: 'Knight', show: ['Knight_Helmet'], right: 'longSpear', scale: 0.37, attack: '1H_Melee_Attack_Stab', cape: '#1b3c9e', gold: true },
-  sentinel: { model: 'Knight', show: ['Badge_Shield', 'Knight_Helmet'], right: 'spear', scale: 0.38, attack: '1H_Melee_Attack_Stab', cape: '#eef0f8', gold: true },
-  arbalest: { model: 'Rogue', show: ['2H_Crossbow'], scale: 0.37, attack: '2H_Ranged_Shoot', cape: '#0f6b60', gold: true },
-  repeater: { model: 'Rogue', show: ['1H_Crossbow', 'Knife_Offhand'], scale: 0.36, attack: '1H_Ranged_Shoot', cape: '#86d8ff', gold: true },
-  // 산악: 바바리안 몸, 붉은·갈색 계열
-  highlander: { model: 'Barbarian', show: ['1H_Axe'], scale: 0.32, attack: '1H_Melee_Attack_Chop' },
-  axeman: { model: 'Barbarian', show: ['2H_Axe'], scale: 0.34, attack: '2H_Melee_Attack_Chop', cape: '#c4382b' },
-  shieldbearer: { model: 'Barbarian', show: ['1H_Axe', 'Barbarian_Round_Shield', 'Barbarian_Hat'], scale: 0.35, attack: '1H_Melee_Attack_Chop', cape: '#8a5a2b' },
-  berserker: { model: 'Barbarian', show: ['1H_Axe', '1H_Axe_Offhand'], scale: 0.38, attack: 'Dualwield_Melee_Attack_Slice', cape: '#ff6a1f', gold: true },
-  warlord: { model: 'Barbarian', show: ['2H_Axe', 'Barbarian_Hat'], scale: 0.42, attack: '2H_Melee_Attack_Chop', cape: '#5c0d14', gold: true },
-  ironwall: { model: 'Barbarian', show: ['1H_Axe', 'Barbarian_Round_Shield', 'Barbarian_Hat'], scale: 0.42, attack: '1H_Melee_Attack_Chop', cape: '#55585e', gold: true },
-  vanguard: { model: 'Knight', show: ['1H_Sword', 'Spike_Shield'], scale: 0.39, attack: '1H_Melee_Attack_Chop', cape: '#c9962a', gold: true },
-  // 숲: 두건 몸, 초록·보라 계열
-  woodsman: { model: 'Rogue_Hooded', show: ['Knife'], scale: 0.3, attack: '1H_Melee_Attack_Stab' },
-  hunter: { model: 'Rogue_Hooded', show: ['1H_Crossbow'], scale: 0.32, attack: '1H_Ranged_Shoot', cape: '#3f9a3a' },
-  skirmisher: { model: 'Rogue_Hooded', show: ['Knife', 'Knife_Offhand'], scale: 0.32, attack: 'Dualwield_Melee_Attack_Slice', cape: '#7d4fc0' },
-  longbow: { model: 'Rogue_Hooded', show: [], left: 'bow', scale: 0.36, attack: '1H_Ranged_Shoot', cape: '#1f4f22', gold: true },
-  tracker: { model: 'Rogue_Hooded', show: ['1H_Crossbow', 'Knife_Offhand'], scale: 0.35, attack: '1H_Ranged_Shoot', cape: '#b6dc4a', gold: true },
-  bladedancer: { model: 'Rogue', show: ['Knife', 'Knife_Offhand'], scale: 0.35, attack: 'Dualwield_Melee_Attack_Slice', cape: '#d04fb8', gold: true },
-  ambusher: { model: 'Rogue_Hooded', show: ['Knife', 'Throwable'], scale: 0.35, attack: '1H_Melee_Attack_Stab', cape: '#22222e', gold: true },
-  // 장수: 기사 몸, 붉은 망토
-  heroRally: { model: 'Knight', show: ['2H_Sword', 'Knight_Helmet'], scale: 0.42, attack: '2H_Melee_Attack_Chop', cape: '#d8342c', gold: true },
-  heroWall: { model: 'Knight', show: ['1H_Sword', 'Badge_Shield', 'Knight_Helmet'], scale: 0.42, attack: '1H_Melee_Attack_Chop', cape: '#d8342c', gold: true },
-  skeleton: { model: 'Skeleton_Minion', show: [], right: 'Skeleton_Blade', scale: 0.32, attack: '1H_Melee_Attack_Chop' },
-  charger: { model: 'Skeleton_Rogue', show: [], right: 'Skeleton_Axe', scale: 0.32, attack: '1H_Melee_Attack_Chop', run: 'Running_C' },
-  general: { model: 'Skeleton_Warrior', show: [], right: 'Skeleton_Axe', left: 'Skeleton_Shield', scale: 0.48, attack: '2H_Melee_Attack_Chop' },
-};
-const ENEMY: UnitKind[] = ['skeleton', 'charger', 'general'];
-
 interface UnitView {
   unit: Unit;
   root: THREE.Object3D;
-  mixer: THREE.AnimationMixer;
-  actions: Map<string, THREE.AnimationAction>;
-  base: string;
-  busy: number; // seconds a one-shot animation still owns the body
+  fig: Figure;
   bar: THREE.Sprite;
   ring: THREE.Mesh;
   last: THREE.Vector3;
@@ -208,44 +163,22 @@ export class View {
   }
 
   private makeUnit(u: Unit): UnitView {
-    const look = LOOKS[u.kind];
-    const { root, mixer, actions } = character(this.assets, u.kind);
+    const fig = new Figure(u.kind);
+    const root = fig.root;
     const ringMat = new THREE.MeshBasicMaterial({ color: u.side === 'ally' ? ALLY : '#c04a4a', transparent: true, opacity: u.hero ? 0.9 : 0.5 });
     const ring = new THREE.Mesh(new THREE.RingGeometry(u.hero ? 0.4 : 0.3, u.hero ? 0.5 : 0.38, 16), ringMat);
     ring.rotation.x = -Math.PI / 2;
     ring.position.y = 0.03;
     ring.visible = u.side === 'ally';
     root.add(ring);
-    ring.scale.setScalar(1 / look.scale);
     const bar = new THREE.Sprite(new THREE.SpriteMaterial({ color: u.side === 'ally' ? '#7fe07f' : '#ff6a5c', depthTest: false }));
     bar.center.set(0, 0.5);
     bar.visible = false;
     this.scene.add(root, bar);
-    const v: UnitView = { unit: u, root, mixer, actions, base: '', busy: 0, bar, ring, last: new THREE.Vector3(u.x, 0, u.z), gone: 0, y: groundAt(this.b!.island, u.x, u.z), speed: 0, running: false };
+    const v: UnitView = { unit: u, root, fig, bar, ring, last: new THREE.Vector3(u.x, 0, u.z), gone: 0, y: groundAt(this.b!.island, u.x, u.z), speed: 0, running: false };
     root.position.set(u.x, v.y, u.z);
-    if (u.rising > 0) this.once(v, 'Spawn_Ground_Skeletons', 1);
-    else this.loop(v, 'Idle');
+    if (u.rising > 0) fig.climb();
     return v;
-  }
-
-  private loop(v: UnitView, name: string) {
-    if (v.base === name) return;
-    const next = v.actions.get(name);
-    if (!next) return;
-    if (v.busy <= 0) for (const a of v.actions.values()) if (a !== next && a.isRunning()) a.fadeOut(0.2);
-    next.reset().setLoop(THREE.LoopRepeat, Infinity).fadeIn(0.2).play();
-    v.base = name;
-  }
-
-  private once(v: UnitView, name: string, speed = 1, hold = false) {
-    const a = v.actions.get(name);
-    if (!a) return;
-    for (const o of v.actions.values()) if (o !== a && o.isRunning()) o.fadeOut(0.1);
-    a.reset().setLoop(THREE.LoopOnce, 1).fadeIn(0.05).play();
-    a.timeScale = speed;
-    a.clampWhenFinished = hold;
-    v.busy = hold ? Infinity : a.getClip().duration / speed - 0.1;
-    v.base = '';
   }
 
   /** Advance animations and sync everything to the simulation. */
@@ -257,9 +190,8 @@ export class View {
     for (const u of b.units) {
       let v = this.units.get(u.id);
       if (!v) { v = this.makeUnit(u); this.units.set(u.id, v); }
-      v.mixer.update(dt);
-      v.busy -= dt;
       if (u.fallen) {
+        v.fig.update(dt, false);
         v.gone += dt;
         v.bar.visible = false;
         v.ring.visible = false;
@@ -278,7 +210,7 @@ export class View {
         v.running = v.speed > (v.running ? 0.35 : 0.8);
       }
       v.last.set(u.x, 0, u.z);
-      if (v.busy <= 0 && u.rising <= 0) this.loop(v, v.running ? LOOKS[u.kind].run ?? 'Running_A' : 'Idle');
+      v.fig.update(dt, v.running && u.rising <= 0);
 
       const hurt = u.hp < u.maxHp;
       v.bar.visible = hurt;
@@ -330,9 +262,9 @@ export class View {
     const b = this.b!;
     const v = 'id' in e ? this.units.get(e.id) : undefined;
     switch (e.type) {
-      case 'attack': if (v) this.once(v, LOOKS[v.unit.kind].attack, 1.4); break;
+      case 'attack': v?.fig.play(attackMove(v.unit.kind)); break;
       case 'shoot': {
-        if (v) this.once(v, LOOKS[v.unit.kind].attack, 1.2);
+        v?.fig.play('shoot');
         const t = b.units.find((u) => u.id === e.target);
         if (v && t) {
           const mesh = new THREE.Mesh(new THREE.CylinderGeometry(0.02, 0.02, 0.4, 4).rotateX(Math.PI / 2), new THREE.MeshBasicMaterial({ color: '#3b2a1a' }));
@@ -343,10 +275,10 @@ export class View {
         }
         break;
       }
-      case 'hit': if (v && v.busy <= 0) this.once(v, 'Hit_A', 1.5); break;
-      case 'fall': if (v) this.once(v, 'Death_A', 1, true); break;
+      case 'hit': if (v && v.fig.busy <= 0) v.fig.play('hit'); break;
+      case 'fall': v?.fig.fall(); break;
       case 'skill': {
-        if (v) this.once(v, b.skills.get(e.id)?.skill === 'rally' ? 'Cheer' : 'Blocking', 1.2);
+        v?.fig.play(b.skills.get(e.id)?.skill === 'rally' ? 'cheer' : 'block');
         break;
       }
       case 'house': {
@@ -407,51 +339,16 @@ export class View {
   }
 }
 
-/** A posed, animatable model of a unit kind, with its weapons. */
-function character(assets: Assets, kind: UnitKind) {
-  const look = LOOKS[kind];
-  const root = SkeletonUtils.clone(assets[look.model].scene);
-  root.scale.setScalar(look.scale);
-  root.traverse((o) => {
-    if (!(o as THREE.Mesh).isMesh) return;
-    const m = o as THREE.Mesh;
-    m.castShadow = true;
-    if (OPTIONAL_MESHES.includes(m.name)) m.visible = look.show.includes(m.name);
-    if (m.name.endsWith('_Cape') && !ENEMY.includes(kind)) {
-      m.visible = !!look.cape;
-      if (look.cape) m.material = new THREE.MeshLambertMaterial({ color: look.cape, side: THREE.DoubleSide });
-    }
-    // tier 3 and heroes: gilded helmet or hat
-    if (look.gold && (m.name === 'Knight_Helmet' || m.name === 'Barbarian_Hat'))
-      m.material = new THREE.MeshLambertMaterial({ color: '#e2b43c', emissive: '#4a3300', flatShading: true });
-  });
-  const hand = (side: 'l' | 'r') => root.getObjectByName(`handslot${side}`)!; // three drops the dot in "handslot.r"
-  const attach = (side: 'l' | 'r', what: Look['right']) => {
-    if (!what) return;
-    const o = what === 'spear' || what === 'longSpear' ? spear(what === 'longSpear') : what === 'bow' ? bow() : assets[what].scene.clone();
-    o.traverse((m) => { m.castShadow = true; });
-    hand(side).add(o);
-  };
-  attach('r', look.right);
-  attach('l', look.left);
-  if (look.cape) root.add(banner(look.cape, !!look.gold));
-  const mixer = new THREE.AnimationMixer(root);
-  const enemy = ENEMY.includes(kind);
-  const clips = assets[enemy ? 'anims_skel' : 'anims_hero'].animations;
-  const actions = new Map(clips.map((c) => [c.name, mixer.clipAction(c)]));
-  return { root, mixer, actions };
-}
-
 /** One unit turning slowly on a pedestal, for the roster and the starting draw. Draws into its own canvas. */
 export class Preview {
   private renderer: THREE.WebGLRenderer;
   private scene = new THREE.Scene();
   private camera = new THREE.PerspectiveCamera(30, 1, 0.1, 50);
-  private model: ReturnType<typeof character> | null = null;
+  private model: Figure | null = null;
   private kind: UnitKind | null = null;
   private turn = 0.6;
 
-  constructor(readonly canvas: HTMLCanvasElement, private assets: Assets) {
+  constructor(readonly canvas: HTMLCanvasElement) {
     this.renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true });
     this.renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
     this.scene.add(new THREE.HemisphereLight('#ffffff', '#55606a', 2));
@@ -469,11 +366,10 @@ export class Preview {
     if (kind === this.kind) return;
     if (this.model) this.scene.remove(this.model.root);
     this.kind = kind;
-    this.model = character(this.assets, kind);
-    this.model.root.scale.multiplyScalar(1.2);
+    this.model = new Figure(kind);
+    this.model.root.scale.setScalar(1.45);
     this.model.root.rotation.y = this.turn;
     this.scene.add(this.model.root);
-    this.model.actions.get('Idle')?.play();
   }
 
   frame(dt: number) {
@@ -486,7 +382,7 @@ export class Preview {
     }
     this.turn += dt * 0.7;
     this.model.root.rotation.y = this.turn;
-    this.model.mixer.update(dt);
+    this.model.update(dt, false);
     this.renderer.render(this.scene, this.camera);
   }
 }
@@ -576,60 +472,5 @@ function terrain(island: Island) {
   return mesh;
 }
 
-/** A small flag on a pole strapped to the back, in the unit's colour: it shows from above and from any side.
- * Tier 3 (and heroes) get a gold finial and trim. */
-function banner(color: string, gold: boolean) {
-  const g = new THREE.Group();
-  const wood = new THREE.MeshLambertMaterial({ color: '#5a3a1e', flatShading: true });
-  const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.035, 0.035, 2.1, 5), wood);
-  pole.position.y = 1.05;
-  const cloth = new THREE.Mesh(new THREE.PlaneGeometry(0.62, 0.95), new THREE.MeshLambertMaterial({ color, side: THREE.DoubleSide }));
-  cloth.position.set(0, 1.55, -0.33);
-  cloth.rotation.y = Math.PI / 2; // flat side faces the camera when the unit walks sideways
-  cloth.position.set(0, 1.6, 0);
-  cloth.rotation.y = 0;
-  const bar = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.03, 0.75, 4), wood);
-  bar.rotation.z = Math.PI / 2;
-  bar.position.set(0, 2.08, 0);
-  // the flag hangs beside the pole, off to the side, like a sashimono
-  cloth.position.x = 0.33;
-  bar.position.x = 0.33;
-  g.add(pole, cloth, bar);
-  if (gold) {
-    const gild = new THREE.MeshLambertMaterial({ color: '#e2b43c', emissive: '#4a3300', flatShading: true });
-    const tip = new THREE.Mesh(new THREE.OctahedronGeometry(0.1), gild);
-    tip.position.y = 2.2;
-    const trim = new THREE.Mesh(new THREE.PlaneGeometry(0.62, 0.1), new THREE.MeshLambertMaterial({ color: '#e2b43c', side: THREE.DoubleSide }));
-    trim.position.set(0.33, 1.1, 0.002);
-    g.add(tip, trim);
-  }
-  g.position.set(0, 1.1, -0.45); // strapped behind the shoulders, rising over the head
-  g.traverse((m) => { m.castShadow = true; });
-  return g;
-}
-
-function bow() {
-  const g = new THREE.Group();
-  const wood = new THREE.MeshLambertMaterial({ color: '#6b3f1f', flatShading: true });
-  const arc = new THREE.Mesh(new THREE.TorusGeometry(0.75, 0.05, 4, 10, Math.PI), wood);
-  arc.rotation.z = Math.PI / 2;
-  const string = new THREE.Mesh(new THREE.CylinderGeometry(0.012, 0.012, 1.5, 3), new THREE.MeshBasicMaterial({ color: '#e8e0c8' }));
-  g.add(arc, string);
-  g.position.y = 0.2;
-  return g;
-}
-
-function spear(long: boolean) {
-  const g = new THREE.Group();
-  const len = long ? 2.4 : 1.8;
-  const shaft = new THREE.Mesh(new THREE.CylinderGeometry(0.045, 0.045, len, 5), new THREE.MeshLambertMaterial({ color: '#8a5a33', flatShading: true }));
-  const tip = new THREE.Mesh(new THREE.ConeGeometry(0.12, 0.4, 4), new THREE.MeshLambertMaterial({ color: '#c9d1d6', flatShading: true }));
-  shaft.position.y = len * 0.25;
-  tip.position.y = len * 0.75 + 0.2;
-  g.add(shaft, tip);
-  return g;
-}
-
 export const kindName = (k: UnitKind) => UNITS[k].name;
-/** The colour of a kind's crest and cape (recruits have none). */
-export const kindColor = (k: UnitKind) => LOOKS[k].cape ?? null;
+export { kindColor } from './figure.ts';

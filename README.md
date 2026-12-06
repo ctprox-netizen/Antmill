@@ -22,4 +22,4 @@ npm test
 
 ## 출처
 
-3D 모델: [KayKit](https://kaylousberg.com) by Kay Lousberg (CC0) — Adventurers, Skeletons, Medieval Hexagon 팩
+3D 모델: [KayKit](https://kaylousberg.com) by Kay Lousberg (CC0) — Medieval Hexagon 팩 (집, 나무, 바위). 병사는 코드로 만든 단순한 도형
