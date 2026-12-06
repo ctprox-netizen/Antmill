@@ -147,3 +147,14 @@ test('the starting draw, and heroes level up from kills and wins', () => {
   const b = startBattle(makeIsland(8), army, 8);
   assert.equal(b.units.find((u) => u.hero)!.maxHp, UNITS[h.kind].hp * heroPower(h));
 });
+
+test('allies standing still do not shuffle about (even when told to stand on a house)', () => {
+  const army = newArmy(1, ['conscript', 'conscript', 'highlander', 'woodsman', 'crossbow'], 3);
+  const b = startBattle(makeIsland(3), army, 3);
+  b.timer = 1e9; // no enemies
+  run(b, 5);
+  const was = b.units.map((u) => [u.x, u.z]);
+  run(b, 5);
+  const moved = b.units.reduce((a, u, i) => a + Math.hypot(u.x - was[i][0], u.z - was[i][1]), 0);
+  assert.ok(moved < 0.01, `moved ${moved}`);
+});

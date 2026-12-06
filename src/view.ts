@@ -57,6 +57,8 @@ interface UnitView {
   last: THREE.Vector3;
   gone: number; // seconds since it fell
   y: number;
+  speed: number; // smoothed ground speed, so a shove doesn't flick the run animation on and off
+  running: boolean;
 }
 
 const ALLY = new THREE.Color('#4f8fe6');
@@ -200,7 +202,7 @@ export class View {
     bar.center.set(0, 0.5);
     bar.visible = false;
     this.scene.add(root, bar);
-    const v: UnitView = { unit: u, root, mixer, actions, base: '', busy: 0, bar, ring, last: new THREE.Vector3(u.x, 0, u.z), gone: 0, y: groundAt(this.b!.island, u.x, u.z) };
+    const v: UnitView = { unit: u, root, mixer, actions, base: '', busy: 0, bar, ring, last: new THREE.Vector3(u.x, 0, u.z), gone: 0, y: groundAt(this.b!.island, u.x, u.z), speed: 0, running: false };
     root.position.set(u.x, v.y, u.z);
     if (u.rising > 0) this.once(v, 'Spawn_Ground_Skeletons', 1);
     else this.loop(v, 'Idle');
@@ -252,9 +254,12 @@ export class View {
       let dyaw = u.facing - v.root.rotation.y;
       dyaw = Math.atan2(Math.sin(dyaw), Math.cos(dyaw));
       v.root.rotation.y += dyaw * Math.min(1, dt * 10);
-      const moving = v.last.distanceToSquared(v.root.position) > (dt * 0.5) ** 2;
-      v.last.copy(v.root.position);
-      if (v.busy <= 0 && u.rising <= 0) this.loop(v, moving ? LOOKS[u.kind].run ?? 'Running_A' : 'Idle');
+      if (dt > 0) {
+        v.speed += (Math.hypot(u.x - v.last.x, u.z - v.last.z) / dt - v.speed) * Math.min(1, dt * 8);
+        v.running = v.speed > (v.running ? 0.35 : 0.8);
+      }
+      v.last.set(u.x, 0, u.z);
+      if (v.busy <= 0 && u.rising <= 0) this.loop(v, v.running ? LOOKS[u.kind].run ?? 'Running_A' : 'Idle');
 
       const hurt = u.hp < u.maxHp;
       v.bar.visible = hurt;
