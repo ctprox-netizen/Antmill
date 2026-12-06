@@ -4,11 +4,11 @@ import { GLTFLoader, type GLTF } from 'three/addons/loaders/GLTFLoader.js';
 import * as SkeletonUtils from 'three/addons/utils/SkeletonUtils.js';
 import { UNITS, type UnitKind } from './data.ts';
 import { DIRS, fromWorld, key, ring, toWorld } from './hex.ts';
-import { propAt, type Tile } from './island.ts';
+import { propAt, type Island, type Tile } from './island.ts';
 import type { Battle, Unit } from './battle.ts';
 
 const MODELS = ['Rogue', 'Rogue_Hooded', 'Knight', 'Barbarian', 'Skeleton_Minion', 'Skeleton_Rogue', 'Skeleton_Warrior', 'anims_hero', 'anims_skel',
-  'shield_round', 'Skeleton_Blade', 'Skeleton_Axe', 'Skeleton_Shield', 'hex_grass', 'hex_ramp', 'hex_water', 'home_A', 'home_B', 'ruin', 'trees', 'tree', 'rock'] as const;
+  'shield_round', 'Skeleton_Blade', 'Skeleton_Axe', 'Skeleton_Shield', 'home_A', 'home_B', 'ruin', 'trees', 'tree', 'rock'] as const;
 type ModelName = (typeof MODELS)[number];
 export type Assets = Record<ModelName, GLTF>;
 
@@ -69,8 +69,7 @@ export class View {
   readonly scene = new THREE.Scene();
   readonly camera = new THREE.OrthographicCamera();
   private units = new Map<number, UnitView>();
-  private pickables: THREE.Object3D[] = [];
-  private pickTile = new Map<THREE.Object3D, Tile[]>();
+  private ground: THREE.Mesh | null = null;
   private houses = new Map<string, THREE.Object3D>();
   private fog = new THREE.Group();
   private fogTarget = 0;
@@ -135,13 +134,12 @@ export class View {
     for (const v of this.units.values()) this.scene.remove(v.root, v.bar);
     this.units.clear();
     this.houses.clear();
-    this.pickables = [];
-    this.pickTile.clear();
+    this.ground = null;
     this.focus.set(0, 0, 0);
     this.buildIsland(b);
   }
 
-  private instanced(model: ModelName, placements: { m: THREE.Matrix4; tile?: Tile }[], shadow = { cast: false, receive: true }) {
+  private instanced(model: ModelName, placements: { m: THREE.Matrix4 }[], shadow = { cast: false, receive: true }) {
     if (!placements.length) return;
     this.assets[model].scene.updateMatrixWorld(true);
     this.assets[model].scene.traverse((o) => {
@@ -152,42 +150,34 @@ export class View {
       im.castShadow = shadow.cast;
       im.receiveShadow = shadow.receive;
       this.world.add(im);
-      if (placements[0].tile) { this.pickables.push(im); this.pickTile.set(im, placements.map((p) => p.tile!)); }
     });
   }
 
   private buildIsland(b: Battle) {
     const at = (x: number, y: number, z: number, rotY = 0, s = 1, sy = s) =>
       new THREE.Matrix4().compose(new THREE.Vector3(x, y, z), new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), rotY), new THREE.Vector3(s, sy, s));
-    const grass: { m: THREE.Matrix4; tile?: Tile }[] = [], ramps: typeof grass = [], water: typeof grass = [];
     const props: Record<'trees' | 'tree' | 'rock', THREE.Matrix4[]> = { trees: [], tree: [], rock: [] };
     for (const t of b.island.tiles.values()) {
-      const { x, z } = toWorld(t);
-      // a mesh spans y -1..0 (ramps -1..1): the top piece, then one stretched filler down to -1
-      const top = t.h * LEVEL;
-      let bottom: number;
-      if (t.ramp >= 0) {
-        const d = toWorld(DIRS[t.ramp]);
-        ramps.push({ m: at(x, top, z, Math.atan2(-d.z, d.x), 1, LEVEL), tile: t });
-        bottom = top - LEVEL;
-      } else { grass.push({ m: at(x, top, z), tile: t }); bottom = top - 1; }
-      if (bottom > -1) grass.push({ m: at(x, bottom, z, 0, 1, bottom + 1), tile: t });
-      if (t.tree) { const p = propAt(t); props[(t.q * 7 + t.r * 13) % 3 === 0 ? 'rock' : (t.q + t.r) % 2 ? 'trees' : 'tree'].push(at(p.x, top, p.z, t.q + t.r, 0.8)); }
+      if (!t.tree) continue;
+      const p = propAt(t);
+      props[(t.q * 7 + t.r * 13) % 3 === 0 ? 'rock' : (t.q + t.r) % 2 ? 'trees' : 'tree'].push(at(p.x, groundAt(b.island, p.x, p.z), p.z, t.q + t.r, 0.8));
     }
-    for (const h of ring(b.island.tiles.size ? 11 : 0)) if (!b.island.tiles.has(key(h))) { const { x, z } = toWorld(h); water.push({ m: at(x, 0, z) }); }
-    this.instanced('hex_grass', grass);
-    this.instanced('hex_ramp', ramps);
-    this.instanced('hex_water', water);
     for (const [k, ms] of Object.entries(props)) this.instanced(k as ModelName, ms.map((m) => ({ m })), { cast: true, receive: true });
-    const sea = new THREE.Mesh(new THREE.CircleGeometry(200, 6), new THREE.MeshLambertMaterial({ color: '#3f8fb8' }));
+    this.ground = terrain(b.island);
+    this.world.add(this.ground);
+    const sea = new THREE.Mesh(new THREE.CircleGeometry(200, 48), new THREE.MeshLambertMaterial({ color: '#3f8fb8', transparent: true, opacity: 0.82 }));
     sea.rotation.x = -Math.PI / 2;
-    sea.position.y = -0.3;
-    this.world.add(sea);
+    sea.position.y = SEA_Y;
+    sea.receiveShadow = true;
+    const floor = new THREE.Mesh(new THREE.CircleGeometry(200, 48), new THREE.MeshLambertMaterial({ color: DEEP }));
+    floor.rotation.x = -Math.PI / 2;
+    floor.position.y = -0.45; // below the ground mesh's deepest point, same colour, so its square edge can't be seen
+    this.world.add(sea, floor);
 
     b.island.houses.forEach((t, i) => {
       const o = this.assets[i % 2 ? 'home_B' : 'home_A'].scene.clone();
       const { x, z } = toWorld(t);
-      o.position.set(x, t.h * LEVEL, z);
+      o.position.set(x, groundAt(b.island, x, z), z);
       o.scale.setScalar(1.6);
       o.rotation.y = (i * Math.PI) / 3;
       o.traverse((m) => { m.castShadow = true; m.receiveShadow = true; });
@@ -210,7 +200,7 @@ export class View {
     bar.center.set(0, 0.5);
     bar.visible = false;
     this.scene.add(root, bar);
-    const v: UnitView = { unit: u, root, mixer, actions, base: '', busy: 0, bar, ring, last: new THREE.Vector3(u.x, 0, u.z), gone: 0, y: groundAt(this.b!, u.x, u.z) };
+    const v: UnitView = { unit: u, root, mixer, actions, base: '', busy: 0, bar, ring, last: new THREE.Vector3(u.x, 0, u.z), gone: 0, y: groundAt(this.b!.island, u.x, u.z) };
     root.position.set(u.x, v.y, u.z);
     if (u.rising > 0) this.once(v, 'Spawn_Ground_Skeletons', 1);
     else this.loop(v, 'Idle');
@@ -256,7 +246,7 @@ export class View {
         if (v.gone > 5) { this.scene.remove(v.root); v.root.visible = false; }
         continue;
       }
-      const target = groundAt(b, u.x, u.z);
+      const target = groundAt(b.island, u.x, u.z);
       v.y += (target - v.y) * Math.min(1, dt * 12);
       v.root.position.set(u.x, v.y, u.z);
       let dyaw = u.facing - v.root.rotation.y;
@@ -322,7 +312,7 @@ export class View {
         const t = b.units.find((u) => u.id === e.target);
         if (v && t) {
           const mesh = new THREE.Mesh(new THREE.CylinderGeometry(0.02, 0.02, 0.4, 4).rotateX(Math.PI / 2), new THREE.MeshBasicMaterial({ color: '#3b2a1a' }));
-          const from = v.root.position.clone().setY(v.y + 0.5), to = new THREE.Vector3(t.x, groundAt(b, t.x, t.z) + 0.4, t.z);
+          const from = v.root.position.clone().setY(v.y + 0.5), to = new THREE.Vector3(t.x, groundAt(b.island, t.x, t.z) + 0.4, t.z);
           mesh.position.copy(from);
           this.scene.add(mesh);
           this.bolts.push({ mesh, from, to, t: 0 });
@@ -377,13 +367,13 @@ export class View {
     const ndc = new THREE.Vector2(((clientX - r.left) / r.width) * 2 - 1, -((clientY - r.top) / r.height) * 2 + 1);
     const ray = new THREE.Raycaster();
     ray.setFromCamera(ndc, this.camera);
-    const hit = ray.intersectObjects(this.pickables, false)[0];
-    if (!hit || hit.instanceId === undefined) return null;
-    return { tile: this.pickTile.get(hit.object)![hit.instanceId], x: hit.point.x, z: hit.point.z };
+    const hit = this.ground && ray.intersectObject(this.ground, false)[0];
+    const tile = hit && this.b!.island.tiles.get(key(fromWorld(hit.point.x, hit.point.z)));
+    return hit && tile ? { tile, x: hit.point.x, z: hit.point.z } : null;
   }
 
   showMarker(x: number, z: number) {
-    this.marker.position.set(x, groundAt(this.b!, x, z) + 0.06, z);
+    this.marker.position.set(x, groundAt(this.b!.island, x, z) + 0.06, z);
     this.markerT = 1.2;
   }
 }
@@ -461,15 +451,63 @@ export class Preview {
   }
 }
 
-/** Ground height under a world point. The ramp mesh climbs over its low half and is flat on top over its high half. */
-function groundAt(b: Battle, x: number, z: number) {
-  const h = fromWorld(x, z);
-  const t = b.island.tiles.get(key(h));
-  if (!t) return 0;
-  if (t.ramp < 0) return t.h * LEVEL;
+// ---------- natural ground ----------
+// The battle still thinks in hex tiles (where you may walk, who stands higher). The ground we draw is one smooth
+// mesh over the same heights: blurred so coasts round off and cliffs become steep slopes, wobbled so nothing looks
+// hexagonal. Units stand on exactly the height the mesh shows, so they never sink into it.
+const SEA_LEVEL = -0.6; // in levels, what the sea floor near land counts as
+const SEA_Y = -0.2; // the water surface
+const DEEP = new THREE.Color('#2d6f93'); // sea floor, so the square edge of the ground mesh doesn't show through
+
+/** Terrain level (not world height) of the tile under a point; ramps rise across their tile. */
+function levelAt(island: Island, x: number, z: number) {
+  const t = island.tiles.get(key(fromWorld(x, z)));
+  if (!t) return SEA_LEVEL;
+  if (t.ramp < 0) return t.h;
   const c = toWorld(t), d = toWorld(DIRS[t.ramp]);
-  const along = ((x - c.x) * d.x + (z - c.z) * d.z) / 2; // -1..1 across the tile
-  return (t.h + THREE.MathUtils.clamp(along + 1, 0, 1)) * LEVEL;
+  const along = ((x - c.x) * d.x + (z - c.z) * d.z) / 2; // -1 at the low edge .. 1 at the high edge
+  return t.h + THREE.MathUtils.clamp((along + 1) * 0.6, 0, 1);
+}
+
+const BLUR = [[0, 0, 2], ...[...Array(6)].map((_, i) => [Math.cos(i * 1.047 + 0.3) * 0.38, Math.sin(i * 1.047 + 0.3) * 0.38, 1])];
+
+/** World height of the drawn ground at a point. */
+export function groundAt(island: Island, x: number, z: number) {
+  const s = island.seed % 97;
+  const wx = x + 0.2 * Math.sin(0.9 * z + 1.7 * Math.sin(0.5 * x + s) + s);
+  const wz = z + 0.2 * Math.sin(0.8 * x + 1.3 * Math.sin(0.6 * z - s) + 2 * s);
+  let sum = 0, w = 0;
+  for (const [dx, dz, k] of BLUR) { sum += levelAt(island, wx + dx, wz + dz) * k; w += k; }
+  return (sum / w) * LEVEL;
+}
+
+function terrain(island: Island) {
+  const size = 34, seg = 136;
+  const geo = new THREE.PlaneGeometry(size, size, seg, seg).rotateX(-Math.PI / 2);
+  const pos = geo.attributes.position;
+  for (let i = 0; i < pos.count; i++) {
+    const x = pos.getX(i), z = pos.getZ(i);
+    const y = groundAt(island, x, z);
+    pos.setY(i, y > SEA_Y ? y + 0.015 * Math.sin(x * 3.1 + z * 2.3) : y); // a little lumpiness on land
+  }
+  geo.computeVertexNormals();
+  const nrm = geo.attributes.normal;
+  const colors = new Float32Array(pos.count * 3);
+  const grass = new THREE.Color('#8fbf4f'), grass2 = new THREE.Color('#a9c95a'), rock = new THREE.Color('#8c8070'),
+    sand = new THREE.Color('#e2cf94'), c = new THREE.Color();
+  for (let i = 0; i < pos.count; i++) {
+    const x = pos.getX(i), y = pos.getY(i), z = pos.getZ(i);
+    c.copy(grass).lerp(grass2, 0.5 + 0.5 * Math.sin(x * 0.7) * Math.cos(z * 0.6));
+    if (y < SEA_Y + 0.17) c.copy(sand);
+    if (y < SEA_Y - 0.02) c.copy(sand).lerp(DEEP, Math.min(1, (SEA_Y - 0.02 - y) * 15));
+    const steep = 1 - nrm.getY(i);
+    if (steep > 0.18) c.lerp(rock, Math.min(1, (steep - 0.18) * 5));
+    colors.set([c.r, c.g, c.b], i * 3);
+  }
+  geo.setAttribute('color', new THREE.BufferAttribute(colors, 3));
+  const mesh = new THREE.Mesh(geo, new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true }));
+  mesh.receiveShadow = true;
+  return mesh;
 }
 
 function spear(long: boolean) {
