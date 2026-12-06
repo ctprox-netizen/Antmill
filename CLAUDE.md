@@ -18,7 +18,7 @@ Design decisions: `docs/design.md`. UI text is Korean.
 - `src/hex.ts`: axial hex maths and the seeded random generator.
 - `src/island.ts`: island generation, ramps, walking (pure, tested).
 - `src/battle.ts`: the battle simulation (pure, tested). Units move in world coordinates and push each other apart; tiles only decide walkability (cliffs need ramps, `linked`) and height. Emits events the view plays.
-- `src/army.ts`: the army between battles: free-form squads (3 × 6, a hero joins on top), promotions, hiring, death rolls, hero recruiting (pure, tested in `battle.test.ts`).
+- `src/army.ts`: the army between battles: soldiers (up to 18) and heroes, no squads, promotions, hiring, death rolls, hero recruiting (pure, tested in `battle.test.ts`).
 - `src/route.ts`: the route map: rows of battle / village / boss places and their links (pure, tested).
 - `src/view.ts`: Three.js drawing only; reads the battle, never changes it.
 - `src/main.ts`: screens, input, game loop.
