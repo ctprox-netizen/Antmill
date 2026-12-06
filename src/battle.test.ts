@@ -4,7 +4,7 @@ import { linked, makeIsland, steps } from './island.ts';
 import { newArmy, rollStart, heroPower, promote, settle, hire, joinHero, type Army } from './army.ts';
 import { startBattle, step, result, useSkill, tileAt, order, type Battle } from './battle.ts';
 import { rng } from './hex.ts';
-import { CAMPAIGN, HERO_LEVEL, ORIGINS, PROMOTIONS, UNITS, type Origin } from './data.ts';
+import { CAMPAIGN, HERO_LEVEL, ORIGINS, PROMOTIONS, UNITS, promoteXp, type Origin, type UnitKind } from './data.ts';
 import type { Place } from './route.ts';
 
 const start = (o: Origin, hero: number, seed: number) => newArmy(hero, Array(CAMPAIGN.startSoldiers).fill(ORIGINS[o].recruit), seed);
@@ -16,7 +16,10 @@ function veteranArmy(origin: Origin, seed: number): Army {
   army.gold = 1000;
   while (army.soldiers.length < 12 && hire(army, village(origin)));
   joinHero(army, 2);
-  army.soldiers.forEach((s, i) => { s.xp = CAMPAIGN.promoteXp; promote(s, PROMOTIONS[s.kind]![i % 2]); });
+  army.soldiers.forEach((s, i) => { // half end at tier 2, half at tier 3, every branch used
+    s.xp = promoteXp(s.kind); promote(s, PROMOTIONS[s.kind]![i % 2]);
+    if (i % 4 >= 2) { s.xp = promoteXp(s.kind); promote(s, PROMOTIONS[s.kind]![(i >> 2) % 2]); }
+  });
   return army;
 }
 
@@ -133,7 +136,7 @@ test('the starting draw, and heroes level up from kills and wins', () => {
   for (let seed = 1; seed < 50; seed++) {
     const r = rollStart(rng(seed));
     assert.equal(r.kinds.length, CAMPAIGN.startSoldiers);
-    assert.ok(r.kinds.every((k) => UNITS[k].tier));
+    assert.ok(r.kinds.every((k) => UNITS[k].tier === 1), 'the draw only gives recruits');
   }
   const army = start('coast', 1, 8);
   const h = army.heroes[0];
@@ -157,4 +160,25 @@ test('allies standing still do not shuffle about (even when told to stand on a h
   run(b, 5);
   const moved = b.units.reduce((a, u, i) => a + Math.hypot(u.x - was[i][0], u.z - was[i][1]), 0);
   assert.ok(moved < 0.01, `moved ${moved}`);
+});
+
+test('every origin: one recruit, two tier-2 branches, each with two tier-3 branches', () => {
+  for (const o of Object.values(ORIGINS)) {
+    const t2 = PROMOTIONS[o.recruit]!;
+    assert.equal(t2.length, 2);
+    const t3 = t2.flatMap((k) => PROMOTIONS[k]!);
+    assert.equal(new Set(t3).size, 4);
+    assert.ok(t2.every((k) => UNITS[k].tier === 2 && UNITS[k].origin === UNITS[o.recruit].origin));
+    assert.ok(t3.every((k: UnitKind) => UNITS[k].tier === 3 && !PROMOTIONS[k] && UNITS[k].origin === UNITS[o.recruit].origin));
+  }
+  const army = start('coast', 1, 9);
+  const s = army.soldiers[0];
+  s.xp = promoteXp('conscript');
+  promote(s, 'spearman');
+  assert.equal(s.xp, 0);
+  s.xp = promoteXp('spearman') - 1;
+  assert.throws(() => promote(s, 'pikeman'), 'not enough experience');
+  s.xp++;
+  promote(s, 'pikeman');
+  assert.equal(s.kind, 'pikeman');
 });

@@ -1,5 +1,5 @@
 // The player's army between battles: soldiers, heroes, promotions, hiring, who died.
-import { CAMPAIGN, HERO_LEVEL, ORIGINS, PROMOTIONS, UNITS, type Origin, type UnitKind } from './data.ts';
+import { CAMPAIGN, HERO_LEVEL, ORIGINS, PROMOTIONS, UNITS, promoteXp, type Origin, type UnitKind } from './data.ts';
 import { rng } from './hex.ts';
 import { makeRoute, type Place, type Route } from './route.ts';
 
@@ -34,14 +34,11 @@ export function newArmy(heroId: number, kinds: UnitKind[], seed: number): Army {
   return army;
 }
 
-/** The starting draw: one hero and CAMPAIGN.startSoldiers soldiers of any origin, some already promoted. */
+/** The starting draw: one hero and CAMPAIGN.startSoldiers recruits (tier 1) of any origin. */
 export function rollStart(rand: () => number): { heroId: number; kinds: UnitKind[] } {
   const pick = <T>(xs: readonly T[]) => xs[Math.floor(rand() * xs.length)];
   const heroId = pick(HERO_POOL).id;
-  const kinds = [...Array(CAMPAIGN.startSoldiers)].map(() => {
-    const k = ORIGINS[pick(Object.keys(ORIGINS) as Origin[])].recruit;
-    return rand() < CAMPAIGN.eliteChance ? pick(PROMOTIONS[k]!) : k;
-  });
+  const kinds = [...Array(CAMPAIGN.startSoldiers)].map(() => ORIGINS[pick(Object.keys(ORIGINS) as Origin[])].recruit);
   return { heroId, kinds };
 }
 
@@ -58,7 +55,7 @@ export function headcount(soldiers: Soldier[]): string {
 export const soldier = (army: Army, id: number) => army.soldiers.find((s) => s.id === id)!;
 export const hero = (army: Army, id: number) => army.heroes.find((h) => h.id === id)!;
 export const heroesLeft = (army: Army) => HERO_POOL.filter((h) => !army.heroes.some((o) => o.id === h.id));
-export const promotions = (s: Soldier) => (s.xp >= CAMPAIGN.promoteXp ? PROMOTIONS[s.kind] ?? [] : []);
+export const promotions = (s: Soldier) => (s.xp >= promoteXp(s.kind) ? PROMOTIONS[s.kind] ?? [] : []);
 export const hasRoom = (army: Army) => army.soldiers.length < CAMPAIGN.armySize;
 
 export function joinHero(army: Army, id: number) {
@@ -90,8 +87,8 @@ export function nextChapter(army: Army) {
 
 export function promote(s: Soldier, to: UnitKind) {
   if (!promotions(s).includes(to)) throw new Error(`${s.kind} cannot become ${to}`);
+  s.xp -= promoteXp(s.kind);
   s.kind = to;
-  s.xp -= CAMPAIGN.promoteXp;
 }
 
 export interface BattleResult {
