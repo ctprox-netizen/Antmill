@@ -1,5 +1,5 @@
 // Screens, input and the game loop.
-import { BATTLE, CAMPAIGN, HERO_LEVEL, ORIGINS, SKILLS, UNITS, type UnitKind } from './data.ts';
+import { BATTLE, CAMPAIGN, HERO_LEVEL, ORIGINS, PROMOTIONS, SKILLS, UNITS, promoteXp, type UnitKind } from './data.ts';
 import { makeIsland } from './island.ts';
 import {
   HERO_POOL, canHire, headcount, heroPower, heroesLeft, hire, joinHero, newArmy, nextChapter, promote, promotions,
@@ -228,7 +228,8 @@ function renderSetup() {
     const kind = picked.kind;
     const mine = army.soldiers.filter((x) => x.kind === kind);
     const ready = mine.filter((x) => promotions(x).length);
-    extra.push(el('p', { className: 'sub' }, `경험 ${Math.max(...mine.map((x) => x.xp))}/${CAMPAIGN.promoteXp} (가장 높은 병사)`));
+    if (PROMOTIONS[kind]) extra.push(el('p', { className: 'sub' }, `경험 ${Math.max(...mine.map((x) => x.xp))}/${promoteXp(kind)} (가장 높은 병사) · 승급: ${PROMOTIONS[kind]!.map((k) => UNITS[k].name).join(' / ')}`));
+    else extra.push(el('p', { className: 'sub' }, '최고 티어'));
     if (ready.length) extra.push(el('div', { className: 'acts' }, ...promotions(ready[0]).map((to) =>
       el('button', { onclick: () => { promote(ready[0], to); picked = { kind: to }; renderSetup(); } }, `1명 ${UNITS[to].name}(으)로 승급`))));
   }
@@ -399,14 +400,25 @@ function tap(x: number, y: number) {
   view.showMarker(hit.x, hit.z);
 }
 
+// keyboard: WASD pans (held), Q/E rotate, Space pauses, Ctrl+A selects everyone, Esc clears
+const held = new Set<string>();
 addEventListener('keydown', (e) => {
   if (!fighting) return;
-  if (e.key === ' ') $('pause').click();
-  else if (e.key === 'q') view.rotate(-1);
-  else if (e.key === 'e') view.rotate(1);
-  else if (e.key === 'a') select(allies().map((u) => u.id));
+  const k = e.key.toLowerCase();
+  if ((e.ctrlKey || e.metaKey) && k === 'a') { e.preventDefault(); select(allies().map((u) => u.id)); }
+  else if ('wasd'.includes(k) && k.length === 1) held.add(k);
+  else if (e.key === ' ') $('pause').click();
+  else if (k === 'q') view.rotate(-1);
+  else if (k === 'e') view.rotate(1);
   else if (e.key === 'Escape') select([]);
 });
+addEventListener('keyup', (e) => held.delete(e.key.toLowerCase()));
+addEventListener('blur', () => held.clear());
+function keyPan(real: number) {
+  const v = 700 * real; // screen pixels per second
+  const dx = (held.has('a') ? v : 0) - (held.has('d') ? v : 0), dy = (held.has('w') ? v : 0) - (held.has('s') ? v : 0);
+  if (dx || dy) view.pan(dx, dy);
+}
 
 // ---------- loop ----------
 let last = performance.now();
@@ -423,6 +435,7 @@ function frame(now: number) {
       if (e.type === 'end') window.setTimeout(() => finish(e.won), 1500);
     }
     if ((hudTick -= real) <= 0) { updateHud(); hudTick = 0.1; }
+    keyPan(real);
   }
   view.frame(real * (fighting ? scale : 1), real);
   if (!$('begin').hidden || !$('setup').hidden) preview.frame(real);

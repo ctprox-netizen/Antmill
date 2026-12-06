@@ -135,6 +135,7 @@ export function order(b: Battle, ids: number[], c: { x: number; z: number }, ins
   line(melee, melee.length > 1 ? 0.5 : 0);
   line(heroes, melee.length > 1 ? 0.5 - back(melee.length) : 0);
   line(members.filter((u) => UNITS[u.kind].ranged), (melee.length > 1 ? 0.5 : 0) - back(melee.length) - back(heroes.length));
+  spreadPosts(b, members, to);
   for (const u of members) {
     u.march = !instant;
     u.foe = null;
@@ -242,7 +243,12 @@ function act(b: Battle, u: Unit, dt: number) {
   if (u.side === 'ally') { if (u.post && d2(u, u.post) > 0.6) u.march = true; return; }
   if (!u.target || (b.houses.get(key(u.target)) ?? 0) <= 0) u.target = nearestHouse(b, u.tile) ?? undefined;
   const house = u.target;
-  if (!house) return;
+  if (!house) { // nothing left to burn: hunt down whoever is left, however far
+    let best: Unit | null = null;
+    for (const o of b.units) if (alive(o) && o.side === 'ally' && (!best || d2(u, o) < d2(u, best))) best = o;
+    if (best) u.foe = best;
+    return;
+  }
   const hc = toWorld(house);
   if (d2(u, hc) <= BATTLE.houseRadius + BATTLE.unitRadius + 0.3) return hitHouse(b, u, house);
   moveTo(b, u, hc, dt);
@@ -254,6 +260,9 @@ function look(b: Battle, u: Unit) {
   const marching = u.side === 'ally' && u.march; // only what it can hit without stopping
   const anchor = u.side === 'ally' && u.post && !st.ranged ? u.post : u;
   // close in a straight line is not enough: a foe the long way round a cliff would have it walk back and forth
+  // once chasing, keep at it a little further than it would start a chase, so it never flips at the edge
+  const cur = u.foe && alive(u.foe) && !st.ranged && !marching ? u.foe : null;
+  if (cur && d2(anchor, cur) <= BATTLE.aggro * 1.5 && hops(b, u.tile, Math.ceil(BATTLE.aggro / 2) + 2).has(cur.tile)) return;
   const near = st.ranged || marching ? null : hops(b, u.tile, Math.ceil(BATTLE.aggro / 2));
   let best: Unit | null = null, bd = Infinity;
   for (const o of b.units) {
@@ -293,7 +302,7 @@ function moveTo(b: Battle, u: Unit, to: { x: number; z: number }, dt: number) {
   if (goal && goal !== u.tile && !linked(u.tile, goal)) {
     const k = key(goal);
     const stale = !u.route || u.route.goal !== k || !u.route.path.length || (u.route.from !== u.tile && !u.route.path.includes(u.tile));
-    if (stale) u.route = { goal: k, from: u.tile, path: walk(b.island, u.tile, (t) => t === goal) ?? [] };
+    if (stale) u.route = { goal: k, from: u.tile, path: walk(b.island, u.tile, (t) => t === goal, (t) => t !== goal && standingHouse(b, t)) ?? walk(b.island, u.tile, (t) => t === goal) ?? [] };
     const route = u.route!;
     while (route.path.length && route.path[0] === u.tile) { route.path.shift(); route.from = u.tile; }
     const next = route.path[0];
@@ -311,9 +320,7 @@ function moveTo(b: Battle, u: Unit, to: { x: number; z: number }, dt: number) {
   if (d < 0.01) return;
   const v = Math.min(d, UNITS[u.kind].speed * dt);
   // a tree or house in the way: walk around it instead of into it
-  for (const t of ghost ? [] : [u.tile, tileAt(b, u.x + (dx / d) * 0.6, u.z + (dz / d) * 0.6)]) {
-    const o = t && obstacle(b, t);
-    if (!o) continue;
+  for (const o of ghost ? [] : [...solidsNear(b, u.x, u.z), ...solidsNear(b, u.x + (dx / d) * 0.6, u.z + (dz / d) * 0.6)]) {
     const ox = o.x - u.x, oz = o.z - u.z, od = Math.hypot(ox, oz);
     if (od > o.r + BATTLE.unitRadius + 0.15 || ox * dx + oz * dz <= 0 || d < od || d2(aim, o) < o.r + 0.5) continue; // not when it is the goal
     const side = ox * dz - oz * dx > 0 ? 1 : -1; // pass on the side the goal already leans to
@@ -370,8 +377,7 @@ function separate(b: Battle) {
       place(b, a, a.x - nx * overlap * (wa / sum), a.z - nz * overlap * (wa / sum));
       place(b, o, o.x + nx * overlap * (wo / sum), o.z + nz * overlap * (wo / sum));
     }
-    const c = a.ghost ? null : obstacle(b, a.tile);
-    if (c) {
+    for (const c of a.ghost ? [] : solidsNear(b, a.x, a.z)) {
       const dx = a.x - c.x, dz = a.z - c.z, d = Math.hypot(dx, dz);
       const min = c.r + BATTLE.unitRadius;
       if (d < min) place(b, a, c.x + (d ? dx / d : 1) * min, c.z + (d ? dz / d : 0) * min);
@@ -379,22 +385,60 @@ function separate(b: Battle) {
   }
 }
 
-/** A spot to stand on, moved out of any house or tree it falls inside. */
-function offObstacles(b: Battle, p: { x: number; z: number }) {
-  const t = tileAt(b, p.x, p.z), o = t && obstacle(b, t);
-  if (!o) return p;
-  const dx = p.x - o.x, dz = p.z - o.z, d = Math.hypot(dx, dz), min = o.r + BATTLE.unitRadius + 0.05;
-  if (d >= min) return p;
-  const q = { x: o.x + (d ? dx / d : 1) * min, z: o.z + (d ? dz / d : 0) * min };
-  return tileAt(b, q.x, q.z) === t ? q : p;
+/** Nudge posts apart so no two bodies are told to stand in the same place (they'd shove each other forever). */
+function spreadPosts(b: Battle, members: Unit[], to: Tile) {
+  const ok = (p: { x: number; z: number }) => { const t = tileAt(b, p.x, p.z); return !!t && (t === to || linked(t, to)); };
+  const gap = BATTLE.unitRadius * 2 + 0.04;
+  for (let it = 0; it < 20; it++) {
+    let moved = false;
+    for (let i = 0; i < members.length; i++)
+      for (let j = i + 1; j < members.length; j++) {
+        const a = members[i].post!, c = members[j].post!;
+        let dx = c.x - a.x, dz = c.z - a.z, d = Math.hypot(dx, dz);
+        if (d >= gap) continue;
+        if (d < 1e-6) { dx = Math.cos(i + j); dz = Math.sin(i + j); d = 1; }
+        const push = (gap - d) / 2, nx = dx / d, nz = dz / d;
+        const na = { x: a.x - nx * push, z: a.z - nz * push }, nc = { x: c.x + nx * push, z: c.z + nz * push };
+        if (ok(na)) members[i].post = na;
+        if (ok(nc)) members[j].post = nc;
+        moved = true;
+      }
+    for (const u of members) { const p = offObstacles(b, u.post!); if (ok(p)) u.post = p; }
+    if (!moved) break;
+  }
 }
 
-/** The solid thing standing on a tile, if any: a tree or rock, or a house still standing. */
-function obstacle(b: Battle, t: Tile): { x: number; z: number; r: number } | null {
-  if (t.tree) return { ...propAt(t), r: BATTLE.treeRadius };
-  if (t.house && (b.houses.get(key(t)) ?? 0) > 0) return { ...toWorld(t), r: BATTLE.houseRadius };
-  return null;
+/** A spot to stand on, moved out of any house or tree it falls inside. */
+function offObstacles(b: Battle, p: { x: number; z: number }) {
+  const t = tileAt(b, p.x, p.z);
+  for (const o of solidsNear(b, p.x, p.z)) {
+    const dx = p.x - o.x, dz = p.z - o.z, d = Math.hypot(dx, dz), min = o.r + BATTLE.unitRadius + 0.05;
+    if (d >= min) continue;
+    // straight out if that is standable ground, else the nearest way round that is (a house can back onto a cliff)
+    const a0 = d ? Math.atan2(dz, dx) : 0;
+    for (let k = 0; k <= 12; k++) {
+      const ang = a0 + (k % 2 ? 1 : -1) * Math.ceil(k / 2) * (Math.PI / 12);
+      const q = { x: o.x + Math.cos(ang) * min, z: o.z + Math.sin(ang) * min }, qt = tileAt(b, q.x, q.z);
+      if (t && qt && (qt === t || linked(t, qt)) && clearOfCliffs(b, qt, q.x, q.z)) { p = q; break; }
+    }
+  }
+  return p;
 }
+
+/** Solid things a body at this point could bump into: the tree or rock on its tile, and standing houses nearby. */
+function solidsNear(b: Battle, x: number, z: number): { x: number; z: number; r: number }[] {
+  const out: { x: number; z: number; r: number }[] = [];
+  const t = tileAt(b, x, z);
+  if (t?.tree) out.push({ ...propAt(t), r: BATTLE.treeRadius });
+  for (const h of b.island.houses) {
+    if ((b.houses.get(key(h)) ?? 0) <= 0) continue;
+    const c = toWorld(h);
+    if (Math.hypot(c.x - x, c.z - z) < BATTLE.houseRadius + 1.5) out.push({ ...c, r: BATTLE.houseRadius });
+  }
+  return out;
+}
+
+const standingHouse = (b: Battle, t: Tile) => t.house && (b.houses.get(key(t)) ?? 0) > 0;
 
 function strike(b: Battle, u: Unit, o: Unit) {
   u.facing = Math.atan2(o.x - u.x, o.z - u.z);

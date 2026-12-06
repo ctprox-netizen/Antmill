@@ -1,9 +1,9 @@
 // Every balance number lives here. Distances are in world units (a hex tile is 2 across), times in seconds.
 export type Origin = 'coast' | 'mountain' | 'forest';
 export type UnitKind =
-  | 'conscript' | 'spearman' | 'crossbow'
-  | 'highlander' | 'axeman' | 'shieldbearer'
-  | 'woodsman' | 'hunter' | 'skirmisher'
+  | 'conscript' | 'spearman' | 'crossbow' | 'pikeman' | 'sentinel' | 'arbalest' | 'repeater'
+  | 'highlander' | 'axeman' | 'shieldbearer' | 'berserker' | 'warlord' | 'ironwall' | 'vanguard'
+  | 'woodsman' | 'hunter' | 'skirmisher' | 'longbow' | 'tracker' | 'bladedancer' | 'ambusher'
   | 'heroRally' | 'heroWall'
   | 'skeleton' | 'charger' | 'general';
 
@@ -18,7 +18,7 @@ export interface UnitStats {
   armor?: number; // damage taken multiplier
   antiCharge?: boolean;
   charge?: boolean;
-  tier?: 1 | 2; // allies: 1 = recruit, 2 = promoted
+  tier?: 1 | 2 | 3; // allies: 1 = recruit, 2 and 3 = promoted
   origin?: Origin;
   note: string; // what it is good at, shown in the roster
 }
@@ -29,14 +29,26 @@ export const UNITS: Record<UnitKind, UnitStats> = {
   conscript: { name: '해안 징집병', tier: 1, origin: 'coast', hp: 40, dmg: 6, cooldown: 1.2, range: MELEE, speed: 2.2, note: '창과 방패를 든 신병. 창병이나 석궁병으로 승급한다' },
   spearman: { name: '해안 창병', tier: 2, origin: 'coast', hp: 60, dmg: 9, cooldown: 1.3, range: MELEE + 0.3, speed: 2.0, antiCharge: true, note: '긴 창으로 돌격병을 멈춰 세우고 두 배로 되갚는다' },
   crossbow: { name: '해안 석궁병', tier: 2, origin: 'coast', hp: 35, dmg: 15, cooldown: 2.8, range: 8, speed: 2.0, ranged: true, note: '멀리서 한 방이 무겁다. 높은 곳에서 더 멀리, 더 세게 쏜다' },
+  pikeman: { name: '해안 장창병', tier: 3, origin: 'coast', hp: 75, dmg: 12, cooldown: 1.4, range: MELEE + 0.6, speed: 1.9, antiCharge: true, note: '가장 긴 창. 뒷줄에서도 찌르고 돌격병을 꿰뚫는다' },
+  sentinel: { name: '해안 방진병', tier: 3, origin: 'coast', hp: 110, dmg: 8, cooldown: 1.3, range: MELEE + 0.3, speed: 1.8, antiCharge: true, armor: 0.65, note: '큰 방패와 창. 받는 피해 35% 감소, 돌격을 막는다' },
+  arbalest: { name: '해안 중석궁병', tier: 3, origin: 'coast', hp: 40, dmg: 26, cooldown: 3.4, range: 10, speed: 1.9, ranged: true, note: '가장 멀리, 가장 세게 쏜다. 장전이 느리다' },
+  repeater: { name: '해안 연노병', tier: 3, origin: 'coast', hp: 38, dmg: 8, cooldown: 1.0, range: 7, speed: 2.1, ranged: true, note: '작은 화살을 쉴 새 없이 퍼붓는다' },
   // 산악 부족: 느리지만 버팀
   highlander: { name: '산악 징집병', tier: 1, origin: 'mountain', hp: 55, dmg: 6, cooldown: 1.3, range: MELEE, speed: 1.8, note: '튼튼한 도끼 신병. 도끼 전사나 방패 수호병으로 승급한다' },
   axeman: { name: '산악 도끼 전사', tier: 2, origin: 'mountain', hp: 70, dmg: 14, cooldown: 1.6, range: MELEE, speed: 1.8, note: '양손 도끼로 크게 벤다. 느리지만 한 번이 아프다' },
   shieldbearer: { name: '산악 방패 수호병', tier: 2, origin: 'mountain', hp: 95, dmg: 6, cooldown: 1.4, range: MELEE, speed: 1.6, armor: 0.6, note: '받는 피해 40% 감소. 좁은 길을 막는 벽' },
+  berserker: { name: '산악 광전사', tier: 3, origin: 'mountain', hp: 85, dmg: 13, cooldown: 0.9, range: MELEE, speed: 2.3, note: '양손에 도끼. 빠르게 달려들어 연달아 벤다' },
+  warlord: { name: '산악 대도끼 전사', tier: 3, origin: 'mountain', hp: 100, dmg: 26, cooldown: 2.0, range: MELEE + 0.2, speed: 1.8, note: '거대한 도끼로 한 번에 쓰러뜨린다' },
+  ironwall: { name: '산악 철벽 수호병', tier: 3, origin: 'mountain', hp: 140, dmg: 7, cooldown: 1.4, range: MELEE, speed: 1.5, armor: 0.45, note: '받는 피해 55% 감소. 무엇도 지나가지 못한다' },
+  vanguard: { name: '산악 방패 돌격병', tier: 3, origin: 'mountain', hp: 110, dmg: 11, cooldown: 1.3, range: MELEE, speed: 2.1, armor: 0.7, charge: true, note: '가시 방패로 들이받는다. 첫 공격 2배, 받는 피해 30% 감소' },
   // 숲 민족: 빠르고 약함
   woodsman: { name: '숲 징집병', tier: 1, origin: 'forest', hp: 36, dmg: 6, cooldown: 1.0, range: MELEE, speed: 2.8, note: '빠른 단검 신병. 사냥꾼이나 쌍검 습격병으로 승급한다' },
   hunter: { name: '숲 사냥꾼', tier: 2, origin: 'forest', hp: 30, dmg: 8, cooldown: 1.3, range: 6, speed: 2.8, ranged: true, note: '자주 쏘고 빨리 자리를 옮긴다' },
   skirmisher: { name: '숲 쌍검 습격병', tier: 2, origin: 'forest', hp: 38, dmg: 6, cooldown: 0.6, range: MELEE, speed: 3.2, note: '가장 빠르고 쉴 새 없이 벤다. 맞으면 약하다' },
+  longbow: { name: '숲 장궁수', tier: 3, origin: 'forest', hp: 34, dmg: 14, cooldown: 1.8, range: 9, speed: 2.8, ranged: true, note: '멀리서 빠르게 쏜다. 높은 곳에 두면 최고' },
+  tracker: { name: '숲 추적자', tier: 3, origin: 'forest', hp: 40, dmg: 8, cooldown: 1.0, range: 6, speed: 3.3, ranged: true, note: '숲에서 가장 빠른 사수. 뛰어다니며 쏜다' },
+  bladedancer: { name: '숲 칼춤꾼', tier: 3, origin: 'forest', hp: 46, dmg: 7, cooldown: 0.45, range: MELEE, speed: 3.4, note: '칼날이 멈추지 않는다. 숲에서 가장 빠른 손' },
+  ambusher: { name: '숲 매복병', tier: 3, origin: 'forest', hp: 50, dmg: 10, cooldown: 0.8, range: MELEE, speed: 3.0, charge: true, note: '덮쳐서 첫 공격 2배. 빠르게 들어가 빠지기' },
   // 장수
   heroRally: { name: '함성의 장수', hp: 160, dmg: 14, cooldown: 1.1, range: MELEE + 0.1, speed: 2.4, note: '함성: 주변 아군의 공격력을 6초간 1.5배로' },
   heroWall: { name: '방패의 장수', hp: 200, dmg: 10, cooldown: 1.2, range: MELEE + 0.1, speed: 2.2, note: '방패벽: 주변 아군이 받는 피해를 5초간 60% 줄인다' },
@@ -56,13 +68,21 @@ export const PROMOTIONS: Partial<Record<UnitKind, UnitKind[]>> = {
   conscript: ['spearman', 'crossbow'],
   highlander: ['axeman', 'shieldbearer'],
   woodsman: ['hunter', 'skirmisher'],
+  spearman: ['pikeman', 'sentinel'],
+  crossbow: ['arbalest', 'repeater'],
+  axeman: ['berserker', 'warlord'],
+  shieldbearer: ['ironwall', 'vanguard'],
+  hunter: ['longbow', 'tracker'],
+  skirmisher: ['bladedancer', 'ambusher'],
 };
+/** Experience a soldier of this kind needs to be promoted. */
+export const promoteXp = (k: UnitKind) => (UNITS[k].tier === 2 ? 40 : 20);
 
 export const BATTLE = {
   islandRadius: 6,
   houses: 4,
   houseHp: 60,
-  houseRadius: 0.7,
+  houseRadius: 1.0, // the house model (scaled 1.6) is about this wide
   treeRadius: 0.3, // trees and rocks stand off centre in their tile (island.ts propAt)
   unitRadius: 0.27, // units push each other apart, so a narrow path holds only a few
   aggro: 6, // how far an enemy notices allies; how far an ally strays from its post to fight
@@ -107,10 +127,8 @@ export const CAMPAIGN = {
   startSoldiers: 2,
   startGold: 40, // enough for one hire at the first village
   rerolls: 3, // free re-draws of the starting hero and recruits
-  eliteChance: 0.2, // a drawn soldier comes already promoted
   deathChance: 0.5, // a soldier who falls dies for good this often
   xpPerKill: 10,
-  promoteXp: 20,
   goldPerHouse: 15,
   goldPerKill: 3,
   hireCost: 40,
