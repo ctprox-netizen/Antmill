@@ -50,7 +50,7 @@ test('battles end, and nobody walks into the sea or over a cliff', () => {
       assert.equal(b.phase, 'over', `${origin} ${seed} never ended`);
       const r = result(b);
       const rep = settle(army, r, false);
-      assert.equal(rep.dead.length + rep.survived.length, r.fallen.length);
+      assert.equal(rep.wounded.length, r.fallen.length);
     }
 });
 
@@ -181,4 +181,18 @@ test('every origin: one recruit, two tier-2 branches, each with two tier-3 branc
   s.xp++;
   promote(s, 'pikeman');
   assert.equal(s.kind, 'pikeman');
+});
+
+test('nobody dies for good: a fallen soldier sits out exactly the next battle', () => {
+  const army = start('coast', 1, 11);
+  const [a, b] = army.soldiers;
+  const res = (fallen: number[]) => ({ won: true, kills: new Map(), heroKills: new Map(), fallen, fallenHeroes: [], housesStanding: 4 });
+  settle(army, res([a.id]), false);
+  assert.equal(army.soldiers.length, 2, 'still in the army');
+  const next = startBattle(makeIsland(11), army, 11);
+  assert.ok(!next.units.some((u) => !u.hero && u.armyId === a.id), 'sits this one out');
+  assert.ok(next.units.some((u) => !u.hero && u.armyId === b.id));
+  settle(army, res([]), false);
+  const after = startBattle(makeIsland(12), army, 12);
+  assert.ok(after.units.some((u) => !u.hero && u.armyId === a.id), 'back after one battle');
 });

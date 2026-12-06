@@ -127,7 +127,7 @@ export const CAMPAIGN = {
   startSoldiers: 2,
   startGold: 40, // enough for one hire at the first village
   rerolls: 3, // free re-draws of the starting hero and recruits
-  deathChance: 0.5, // a soldier who falls dies for good this often
+  restBattles: 1, // nobody dies for good: whoever falls sits out this many battles
   xpPerKill: 10,
   goldPerHouse: 15,
   goldPerKill: 3,
