@@ -4,12 +4,15 @@ import { linked, makeIsland, steps } from './island.ts';
 import { newArmy, promote, settle, hire, moveSoldier, moveHero, joinHero, type Army } from './army.ts';
 import { startBattle, step, result, useSkill, tileAt, type Battle } from './battle.ts';
 import { CAMPAIGN, PROMOTIONS, UNITS, type Origin } from './data.ts';
+import type { Place } from './route.ts';
+
+const village = (origin: Origin): Place => ({ type: 'village', origin, stock: 99, next: [] });
 
 /** Twelve promoted soldiers (alternating branches) and both heroes. */
 function veteranArmy(origin: Origin, seed: number): Army {
   const army = newArmy(origin, 1, seed);
   army.gold = 1000;
-  while (army.soldiers.length < 12 && hire(army));
+  while (army.soldiers.length < 12 && hire(army, village(origin)));
   joinHero(army, 2);
   army.soldiers.forEach((s, i) => { s.xp = CAMPAIGN.promoteXp; promote(s, PROMOTIONS[s.kind]![i % 2]); });
   return army;
@@ -41,15 +44,14 @@ test('battles end, and nobody walks into the sea or over a cliff', () => {
       });
       assert.equal(b.phase, 'over', `${origin} ${seed} never ended`);
       const r = result(b);
-      const rep = settle(army, r);
+      const rep = settle(army, r, false);
       assert.equal(rep.dead.length + rep.survived.length, r.fallen.length);
     }
 });
 
 test('a boss island has a general in its last landing', () => {
   const army = newArmy('coast', 1, 1);
-  army.island = 3;
-  const b = startBattle(makeIsland(1), army, 1);
+  const b = startBattle(makeIsland(1), army, 1, true);
   assert.ok(b.waves.at(-1)!.includes('general'));
   assert.ok(!b.waves[0].includes('general'));
 });
@@ -84,13 +86,20 @@ test('only a squad with a hero has a skill, and it goes on cooldown', () => {
   assert.ok(!useSkill(b, 1));
 });
 
-test('squads: soldiers move freely up to the cap, heroes swap', () => {
+test('squads: soldiers move freely up to the cap, heroes swap; villages mix origins', () => {
   const army = newArmy('mountain', 1, 5);
   assert.equal(army.soldiers.length, CAMPAIGN.startSoldiers);
   assert.equal(army.squads[0].hero, 1);
   army.gold = 1000;
-  while (hire(army));
+  while (hire(army, village('forest')));
   assert.equal(army.soldiers.length, CAMPAIGN.squads * CAMPAIGN.squadCap);
+  assert.ok(army.soldiers.some((s) => s.kind === 'woodsman') && army.soldiers.some((s) => s.kind === 'highlander'));
+  const v = village('coast');
+  v.stock = 1;
+  const gone = army.squads[2].soldiers.pop()!;
+  army.soldiers = army.soldiers.filter((s) => s.id !== gone);
+  assert.ok(hire(army, v));
+  assert.ok(!hire(army, v), 'village ran out');
   assert.ok(!moveSoldier(army, army.squads[0].soldiers[0], 1), 'full squad refuses');
   joinHero(army, 2);
   moveHero(army, 2, 0);
@@ -100,8 +109,8 @@ test('squads: soldiers move freely up to the cap, heroes swap', () => {
 
 test('winning a boss island earns a hero', () => {
   const army = newArmy('coast', 1, 6);
-  army.island = 3;
-  const rep = settle(army, { won: true, kills: new Map(), fallen: [], fallenHeroes: [], housesStanding: 4 });
-  assert.ok(rep.newHero);
-  assert.equal(army.island, 4);
+  const res = { won: true, kills: new Map(), fallen: [], fallenHeroes: [], housesStanding: 4 };
+  assert.ok(!settle(army, res, false).newHero);
+  assert.ok(settle(army, res, true).newHero);
+  assert.equal(army.island, 3);
 });

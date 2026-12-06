@@ -76,15 +76,22 @@ export const BATTLE = {
   heightDmg: 0.25, // extra damage per level above
 };
 
-/** Enemies per landing on the nth island (1-based). Every bossEvery-th island ends with a general. */
+/** Enemies per landing on the nth island fought (1-based). A boss island adds a general to its last landing. */
 export const WAVES = {
   base: [3, 4, 6],
   growth: [1, 2, 3],
   chargerShare: 0.3,
-  bossEvery: 3,
 };
 export const wavesFor = (n: number) => WAVES.base.map((b, i) => b + (n - 1) * WAVES.growth[i]);
-export const isBossIsland = (n: number) => n % WAVES.bossEvery === 0;
+
+/** The route map: rows of places to pick from, left to right. Boss rows hold one island everyone must pass. */
+export const ROUTE = {
+  rows: 9,
+  bossRows: [2, 5, 8],
+  width: [2, 3], // places per ordinary row, min and max
+  villageShare: 0.35,
+  villageStock: 3, // recruits a village can spare
+};
 
 export const SKILLS = {
   rally: { name: '함성', cooldown: 20, duration: 6, radius: 6, dmgMul: 1.5 },

@@ -1,6 +1,6 @@
 // One island battle, simulated without any drawing. Every unit moves and fights on its own;
 // tiles only decide where you can walk (cliffs need a ramp) and how high you stand.
-import { BATTLE, SKILLS, UNITS, WAVES, isBossIsland, wavesFor, type UnitKind } from './data.ts';
+import { BATTLE, SKILLS, UNITS, WAVES, wavesFor, type UnitKind } from './data.ts';
 import { dist, fromWorld, key, neighbours, rng, toWorld } from './hex.ts';
 import { linked, walk, type Island, type Tile } from './island.ts';
 import type { Army, BattleResult } from './army.ts';
@@ -47,6 +47,7 @@ export type BattleEvent =
 export interface Battle {
   island: Island;
   n: number; // which island of the run, from 1
+  boss: boolean;
   waves: UnitKind[][];
   t: number;
   units: Unit[];
@@ -66,15 +67,15 @@ export interface Battle {
   nextId: number;
 }
 
-export function startBattle(island: Island, army: Army, seed: number): Battle {
+export function startBattle(island: Island, army: Army, seed: number, boss = false): Battle {
   const n = army.island;
   const waves = wavesFor(n).map((count) => {
     const chargers = Math.floor(count * WAVES.chargerShare);
     return [...Array(count)].map((_, i): UnitKind => (i % 3 === 1 && i / 3 < chargers ? 'charger' : 'skeleton'));
   });
-  if (isBossIsland(n)) waves[waves.length - 1].push('general');
+  if (boss) waves[waves.length - 1].push('general');
   const b: Battle = {
-    island, n, waves, t: 0, units: [], squads: [], houses: new Map(island.houses.map((h) => [key(h), BATTLE.houseHp])),
+    island, n, boss, waves, t: 0, units: [], squads: [], houses: new Map(island.houses.map((h) => [key(h), BATTLE.houseHp])),
     wave: 0, phase: 'wait', timer: BATTLE.firstWave, landing: [], fog: new Set(), fogUntil: 0, queue: [],
     rallyUntil: new Map(), events: [], won: null, rand: rng(seed), nextId: 1,
   };
