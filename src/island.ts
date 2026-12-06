@@ -1,6 +1,6 @@
 // Island generation and walking. Pure: same seed, same island.
 import { BATTLE } from './data.ts';
-import { DIRS, add, dist, key, neighbours, ring, rng, type Hex } from './hex.ts';
+import { DIRS, add, dist, key, neighbours, ring, rng, toWorld, type Hex } from './hex.ts';
 
 export interface Tile extends Hex {
   h: number; // ground level 0..2
@@ -158,4 +158,10 @@ function largestComponent(cells: Set<string>) {
     if (comp.size > best.size) best = comp;
   }
   return best;
+}
+
+/** Where a tile's tree or rock stands: off centre, toward one corner, so paths through the centre slide past it. */
+export function propAt(t: Tile) {
+  const c = toWorld(t), a = Math.PI / 6 + (((t.q * 7 + t.r * 3) % 6) + 6) % 6 * (Math.PI / 3);
+  return { x: c.x + Math.cos(a) * 0.6, z: c.z + Math.sin(a) * 0.6 };
 }

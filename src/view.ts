@@ -4,7 +4,7 @@ import { GLTFLoader, type GLTF } from 'three/addons/loaders/GLTFLoader.js';
 import * as SkeletonUtils from 'three/addons/utils/SkeletonUtils.js';
 import { UNITS, type UnitKind } from './data.ts';
 import { DIRS, fromWorld, key, ring, toWorld } from './hex.ts';
-import type { Tile } from './island.ts';
+import { propAt, type Tile } from './island.ts';
 import type { Battle, Unit } from './battle.ts';
 
 const MODELS = ['Rogue', 'Rogue_Hooded', 'Knight', 'Barbarian', 'Skeleton_Minion', 'Skeleton_Rogue', 'Skeleton_Warrior', 'anims_hero', 'anims_skel',
@@ -60,6 +60,8 @@ interface UnitView {
 }
 
 const ALLY = new THREE.Color('#4f8fe6');
+/** World height of one terrain level. Tile meshes are one unit tall; we squash them so hills don't hide the fight. */
+export const LEVEL = 0.5;
 const SELECTED = new THREE.Color('#ffd45c');
 
 export class View {
@@ -155,18 +157,22 @@ export class View {
   }
 
   private buildIsland(b: Battle) {
-    const at = (x: number, y: number, z: number, rotY = 0, s = 1) =>
-      new THREE.Matrix4().compose(new THREE.Vector3(x, y, z), new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), rotY), new THREE.Vector3(s, s, s));
+    const at = (x: number, y: number, z: number, rotY = 0, s = 1, sy = s) =>
+      new THREE.Matrix4().compose(new THREE.Vector3(x, y, z), new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), rotY), new THREE.Vector3(s, sy, s));
     const grass: { m: THREE.Matrix4; tile?: Tile }[] = [], ramps: typeof grass = [], water: typeof grass = [];
     const props: Record<'trees' | 'tree' | 'rock', THREE.Matrix4[]> = { trees: [], tree: [], rock: [] };
     for (const t of b.island.tiles.values()) {
       const { x, z } = toWorld(t);
-      for (let y = t.h - 1; y >= 0; y--) grass.push({ m: at(x, y, z), tile: t });
+      // a mesh spans y -1..0 (ramps -1..1): the top piece, then one stretched filler down to -1
+      const top = t.h * LEVEL;
+      let bottom: number;
       if (t.ramp >= 0) {
         const d = toWorld(DIRS[t.ramp]);
-        ramps.push({ m: at(x, t.h, z, Math.atan2(-d.z, d.x)), tile: t });
-      } else grass.push({ m: at(x, t.h, z), tile: t });
-      if (t.tree) props[(t.q * 7 + t.r * 13) % 3 === 0 ? 'rock' : (t.q + t.r) % 2 ? 'trees' : 'tree'].push(at(x, t.h, z, t.q + t.r));
+        ramps.push({ m: at(x, top, z, Math.atan2(-d.z, d.x), 1, LEVEL), tile: t });
+        bottom = top - LEVEL;
+      } else { grass.push({ m: at(x, top, z), tile: t }); bottom = top - 1; }
+      if (bottom > -1) grass.push({ m: at(x, bottom, z, 0, 1, bottom + 1), tile: t });
+      if (t.tree) { const p = propAt(t); props[(t.q * 7 + t.r * 13) % 3 === 0 ? 'rock' : (t.q + t.r) % 2 ? 'trees' : 'tree'].push(at(p.x, top, p.z, t.q + t.r, 0.8)); }
     }
     for (const h of ring(b.island.tiles.size ? 11 : 0)) if (!b.island.tiles.has(key(h))) { const { x, z } = toWorld(h); water.push({ m: at(x, 0, z) }); }
     this.instanced('hex_grass', grass);
@@ -181,7 +187,7 @@ export class View {
     b.island.houses.forEach((t, i) => {
       const o = this.assets[i % 2 ? 'home_B' : 'home_A'].scene.clone();
       const { x, z } = toWorld(t);
-      o.position.set(x, t.h, z);
+      o.position.set(x, t.h * LEVEL, z);
       o.scale.setScalar(1.6);
       o.rotation.y = (i * Math.PI) / 3;
       o.traverse((m) => { m.castShadow = true; m.receiveShadow = true; });
@@ -192,23 +198,7 @@ export class View {
 
   private makeUnit(u: Unit): UnitView {
     const look = LOOKS[u.kind];
-    const root = SkeletonUtils.clone(this.assets[look.model].scene);
-    root.scale.setScalar(look.scale);
-    root.traverse((o) => {
-      if ((o as THREE.Mesh).isMesh) { o.castShadow = true; if (OPTIONAL_MESHES.includes(o.name)) o.visible = look.show.includes(o.name); }
-    });
-    const hand = (side: 'l' | 'r') => root.getObjectByName(`handslot${side}`)!; // three drops the dot in "handslot.r"
-    const attach = (side: 'l' | 'r', what: Look['right']) => {
-      if (!what) return;
-      const o = what === 'spear' || what === 'longSpear' ? spear(what === 'longSpear') : this.assets[what].scene.clone();
-      o.traverse((m) => { m.castShadow = true; });
-      hand(side).add(o);
-    };
-    attach('r', look.right);
-    attach('l', look.left);
-    const mixer = new THREE.AnimationMixer(root);
-    const clips = this.assets[u.side === 'ally' ? 'anims_hero' : 'anims_skel'].animations;
-    const actions = new Map(clips.map((c) => [c.name, mixer.clipAction(c)]));
+    const { root, mixer, actions } = character(this.assets, u.kind);
     const ringMat = new THREE.MeshBasicMaterial({ color: u.side === 'ally' ? ALLY : '#c04a4a', transparent: true, opacity: u.hero ? 0.9 : 0.5 });
     const ring = new THREE.Mesh(new THREE.RingGeometry(u.hero ? 0.4 : 0.3, u.hero ? 0.5 : 0.38, 16), ringMat);
     ring.rotation.x = -Math.PI / 2;
@@ -398,15 +388,88 @@ export class View {
   }
 }
 
+/** A posed, animatable model of a unit kind, with its weapons. */
+function character(assets: Assets, kind: UnitKind) {
+  const look = LOOKS[kind];
+  const root = SkeletonUtils.clone(assets[look.model].scene);
+  root.scale.setScalar(look.scale);
+  root.traverse((o) => {
+    if ((o as THREE.Mesh).isMesh) { o.castShadow = true; if (OPTIONAL_MESHES.includes(o.name)) o.visible = look.show.includes(o.name); }
+  });
+  const hand = (side: 'l' | 'r') => root.getObjectByName(`handslot${side}`)!; // three drops the dot in "handslot.r"
+  const attach = (side: 'l' | 'r', what: Look['right']) => {
+    if (!what) return;
+    const o = what === 'spear' || what === 'longSpear' ? spear(what === 'longSpear') : assets[what].scene.clone();
+    o.traverse((m) => { m.castShadow = true; });
+    hand(side).add(o);
+  };
+  attach('r', look.right);
+  attach('l', look.left);
+  const mixer = new THREE.AnimationMixer(root);
+  const enemy = kind === 'skeleton' || kind === 'charger' || kind === 'general';
+  const clips = assets[enemy ? 'anims_skel' : 'anims_hero'].animations;
+  const actions = new Map(clips.map((c) => [c.name, mixer.clipAction(c)]));
+  return { root, mixer, actions };
+}
+
+/** One unit turning slowly on a pedestal, for the roster and the starting draw. Draws into its own canvas. */
+export class Preview {
+  private renderer: THREE.WebGLRenderer;
+  private scene = new THREE.Scene();
+  private camera = new THREE.PerspectiveCamera(30, 1, 0.1, 50);
+  private model: ReturnType<typeof character> | null = null;
+  private kind: UnitKind | null = null;
+  private turn = 0.6;
+
+  constructor(readonly canvas: HTMLCanvasElement, private assets: Assets) {
+    this.renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true });
+    this.renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+    this.scene.add(new THREE.HemisphereLight('#ffffff', '#55606a', 2));
+    const key = new THREE.DirectionalLight('#ffffff', 2);
+    key.position.set(2, 4, 3);
+    this.scene.add(key);
+    const base = new THREE.Mesh(new THREE.CylinderGeometry(0.75, 0.85, 0.12, 6), new THREE.MeshLambertMaterial({ color: '#3a6a84', flatShading: true }));
+    base.position.y = -0.06;
+    this.scene.add(base);
+    this.camera.position.set(0, 1.3, 5);
+    this.camera.lookAt(0, 0.6, 0);
+  }
+
+  show(kind: UnitKind) {
+    if (kind === this.kind) return;
+    if (this.model) this.scene.remove(this.model.root);
+    this.kind = kind;
+    this.model = character(this.assets, kind);
+    this.model.root.scale.multiplyScalar(1.2);
+    this.model.root.rotation.y = this.turn;
+    this.scene.add(this.model.root);
+    this.model.actions.get('Idle')?.play();
+  }
+
+  frame(dt: number) {
+    const w = this.canvas.clientWidth, h = this.canvas.clientHeight;
+    if (!w || !h || !this.model) return;
+    if (this.canvas.width !== Math.floor(w * this.renderer.getPixelRatio())) {
+      this.renderer.setSize(w, h, false);
+      this.camera.aspect = w / h;
+      this.camera.updateProjectionMatrix();
+    }
+    this.turn += dt * 0.7;
+    this.model.root.rotation.y = this.turn;
+    this.model.mixer.update(dt);
+    this.renderer.render(this.scene, this.camera);
+  }
+}
+
 /** Ground height under a world point. The ramp mesh climbs over its low half and is flat on top over its high half. */
 function groundAt(b: Battle, x: number, z: number) {
   const h = fromWorld(x, z);
   const t = b.island.tiles.get(key(h));
   if (!t) return 0;
-  if (t.ramp < 0) return t.h;
+  if (t.ramp < 0) return t.h * LEVEL;
   const c = toWorld(t), d = toWorld(DIRS[t.ramp]);
   const along = ((x - c.x) * d.x + (z - c.z) * d.z) / 2; // -1..1 across the tile
-  return t.h + THREE.MathUtils.clamp(along + 1, 0, 1);
+  return (t.h + THREE.MathUtils.clamp(along + 1, 0, 1)) * LEVEL;
 }
 
 function spear(long: boolean) {
