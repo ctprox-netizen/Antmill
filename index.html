@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no" />
+  <meta name="theme-color" content="#1d3b4a" />
+  <title>Isles</title>
+  <link rel="stylesheet" href="/src/style.css" />
+</head>
+<body>
+  <canvas id="game" aria-label="섬 전장"></canvas>
+
+  <div id="loading" class="panel center">불러오는 중… <span id="load-pct">0%</span></div>
+
+  <section id="setup" class="panel sheet" hidden aria-labelledby="setup-title">
+    <header>
+      <h1 id="setup-title">분대 편성</h1>
+      <p class="hint">훈련을 마친 징집병은 창병이나 석궁병으로 승급할 수 있습니다. ⇄ 로 다른 장수 밑으로 옮깁니다.</p>
+    </header>
+    <div id="squads" class="squads"></div>
+    <footer><span id="gold"></span><button id="start" class="primary">전투 시작</button></footer>
+  </section>
+
+  <div id="hud" hidden>
+    <div class="top">
+      <span id="wave" class="chip"></span>
+      <span id="houses" class="chip"></span>
+      <span class="spacer"></span>
+      <button id="rot-l" class="chip" aria-label="왼쪽으로 돌리기">⟲</button>
+      <button id="rot-r" class="chip" aria-label="오른쪽으로 돌리기">⟳</button>
+      <button id="pause" class="chip" aria-label="일시정지">Ⅱ</button>
+    </div>
+    <div id="cards" class="cards"></div>
+  </div>
+
+  <div id="toast" role="status" aria-live="polite" hidden></div>
+
+  <section id="end" class="panel sheet" hidden aria-labelledby="end-title">
+    <h1 id="end-title"></h1>
+    <div id="end-body"></div>
+    <footer><button id="again">처음부터</button><button id="next" class="primary">다음 섬</button></footer>
+  </section>
+
+  <div id="turn" class="panel center">화면을 가로로 돌려 주세요</div>
+  <script type="module" src="/src/main.ts"></script>
+</body>
+</html>
