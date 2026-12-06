@@ -4,7 +4,7 @@ import { GLTFLoader, type GLTF } from 'three/addons/loaders/GLTFLoader.js';
 import * as SkeletonUtils from 'three/addons/utils/SkeletonUtils.js';
 import { UNITS, type UnitKind } from './data.ts';
 import { DIRS, fromWorld, key, ring, toWorld } from './hex.ts';
-import { propAt, type Island, type Tile } from './island.ts';
+import { linked, propAt, type Island, type Tile } from './island.ts';
 import type { Battle, Unit } from './battle.ts';
 
 const MODELS = ['Rogue', 'Rogue_Hooded', 'Knight', 'Barbarian', 'Skeleton_Minion', 'Skeleton_Rogue', 'Skeleton_Warrior', 'anims_hero', 'anims_skel',
@@ -473,12 +473,28 @@ const BLUR = [[0, 0, 2], ...[...Array(6)].map((_, i) => [Math.cos(i * 1.047 + 0.
 
 /** World height of the drawn ground at a point. */
 export function groundAt(island: Island, x: number, z: number) {
-  const s = island.seed % 97;
-  const wx = x + 0.2 * Math.sin(0.9 * z + 1.7 * Math.sin(0.5 * x + s) + s);
-  const wz = z + 0.2 * Math.sin(0.8 * x + 1.3 * Math.sin(0.6 * z - s) + 2 * s);
+  const [wx, wz] = wobble(island, x, z);
   let sum = 0, w = 0;
   for (const [dx, dz, k] of BLUR) { sum += levelAt(island, wx + dx, wz + dz) * k; w += k; }
   return (sum / w) * LEVEL;
+}
+
+/** The same gentle sideways wobble everywhere, so tile edges never draw straight lines. */
+function wobble(island: Island, x: number, z: number) {
+  const s = island.seed % 97;
+  return [x + 0.2 * Math.sin(0.9 * z + 1.7 * Math.sin(0.5 * x + s) + s), z + 0.2 * Math.sin(0.8 * x + 1.3 * Math.sin(0.6 * z - s) + 2 * s)];
+}
+
+/** Is this point on the face of a cliff, i.e. between two land tiles you cannot walk between? */
+function onCliff(island: Island, x: number, z: number) {
+  const [wx, wz] = wobble(island, x, z);
+  const here = island.tiles.get(key(fromWorld(wx, wz)));
+  if (!here) return false;
+  for (const [dx, dz] of BLUR) {
+    const o = island.tiles.get(key(fromWorld(wx + dx * 0.9, wz + dz * 0.9)));
+    if (o && o !== here && o.h !== here.h && !linked(here, o)) return true;
+  }
+  return false;
 }
 
 function terrain(island: Island) {
@@ -493,15 +509,15 @@ function terrain(island: Island) {
   geo.computeVertexNormals();
   const nrm = geo.attributes.normal;
   const colors = new Float32Array(pos.count * 3);
-  const grass = new THREE.Color('#8fbf4f'), grass2 = new THREE.Color('#a9c95a'), rock = new THREE.Color('#8c8070'),
+  const grass = new THREE.Color('#8fbf4f'), grass2 = new THREE.Color('#a9c95a'), rock = new THREE.Color('#9a8f80'), rockDark = new THREE.Color('#6f665b'),
     sand = new THREE.Color('#e2cf94'), c = new THREE.Color();
   for (let i = 0; i < pos.count; i++) {
     const x = pos.getX(i), y = pos.getY(i), z = pos.getZ(i);
     c.copy(grass).lerp(grass2, 0.5 + 0.5 * Math.sin(x * 0.7) * Math.cos(z * 0.6));
     if (y < SEA_Y + 0.17) c.copy(sand);
     if (y < SEA_Y - 0.02) c.copy(sand).lerp(DEEP, Math.min(1, (SEA_Y - 0.02 - y) * 15));
-    const steep = 1 - nrm.getY(i);
-    if (steep > 0.18) c.lerp(rock, Math.min(1, (steep - 0.18) * 5));
+    if (onCliff(island, x, z)) c.copy(rock).lerp(rockDark, 0.5 + 0.5 * Math.sin(y * 40 + x * 2)); // layered rock face
+    else { const steep = 1 - nrm.getY(i); if (steep > 0.25) c.lerp(rock, Math.min(0.6, (steep - 0.25) * 3)); }
     colors.set([c.r, c.g, c.b], i * 3);
   }
   geo.setAttribute('color', new THREE.BufferAttribute(colors, 3));

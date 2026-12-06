@@ -9,7 +9,8 @@ Design decisions: `docs/design.md`. UI text is Korean.
   open a PR to `main`, merge it yourself (the owner allowed this; `.claude/settings.json`
   permits the merge call). Never merge if `npm test` fails. Merging to `main` deploys to GitHub Pages
   (`.github/workflows/deploy.yml`), live at https://ctprox-netizen.github.io/Antmill/.
-- Then check the Deploy workflow run succeeded and tell the user the change is live.
+- Then check the Deploy workflow run succeeded and tell the user the change is live, always with the link
+  https://ctprox-netizen.github.io/Antmill/ . Talk to the user in Korean.
 
 ## Code
 
