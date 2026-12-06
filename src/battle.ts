@@ -82,14 +82,14 @@ export function startBattle(island: Island, army: Army, seed: number, boss = fal
     wave: 0, phase: 'wait', timer: BATTLE.firstWave, landing: [], fog: new Set(), fogUntil: 0, queue: [],
     rallyUntil: new Map(), wallUntil: new Map(), skills: new Map(), events: [], won: null, rand: rng(seed), nextId: 1,
   };
-  // everyone starts together by the first house; injured heroes stay home
+  // everyone starts together by the first house; the injured stay home
   const home = island.houses[0];
   for (const h of army.heroes) {
     if (h.injured) continue;
     const u = addUnit(b, 'ally', h.kind, home, true, h.id, heroPower(h));
     b.skills.set(u.id, { skill: h.skill, ready: 0 });
   }
-  for (const s of army.soldiers) addUnit(b, 'ally', s.kind, home, false, s.id);
+  for (const s of army.soldiers) if (!s.injured) addUnit(b, 'ally', s.kind, home, false, s.id);
   order(b, b.units.map((u) => u.id), toWorld(home), true);
   return b;
 }

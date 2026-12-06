@@ -218,7 +218,8 @@ function renderSetup() {
   for (const x of army.soldiers) kinds.set(x.kind, (kinds.get(x.kind) ?? 0) + 1);
   for (const [k, n] of [...kinds].sort((a, b) => (UNITS[a[0]].tier ?? 0) - (UNITS[b[0]].tier ?? 0))) {
     const ready = army.soldiers.filter((x) => x.kind === k && promotions(x).length).length;
-    line({ kind: k, count: n }, swatch(k, `${UNITS[k].tier}티어 ${UNITS[k].name}`), `×${n}${ready ? ` · 승급 ${ready}` : ''}`, !!picked && 'kind' in picked && picked.kind === k);
+    const hurt = army.soldiers.filter((x) => x.kind === k && x.injured).length;
+    line({ kind: k, count: n }, swatch(k, `${UNITS[k].tier}티어 ${UNITS[k].name}`), `×${n}${hurt ? ` · 부상 ${hurt}` : ''}${ready ? ` · 승급 ${ready}` : ''}`, !!picked && 'kind' in picked && picked.kind === k);
   }
   if (!army.soldiers.length) rows.push(el('p', { className: 'empty' }, '병사가 없습니다. 마을에서 고용하세요'));
   $('squads').replaceChildren(...rows);
@@ -240,7 +241,7 @@ function renderSetup() {
       el('button', { onclick: () => { promote(ready[0], to); picked = { kind: to }; renderSetup(); } }, `1명 ${UNITS[to].name}(으)로 승급`))));
   }
   stage('setup-stage', picked, extra);
-  $<HTMLButtonElement>('start').disabled = !army.soldiers.length && !army.heroes.some((h) => !h.injured);
+  $<HTMLButtonElement>('start').disabled = !army.soldiers.some((x) => !x.injured) && !army.heroes.some((h) => !h.injured);
 }
 
 $('start').onclick = () => {
@@ -319,9 +320,7 @@ function finish(won: boolean) {
   $('end-title').textContent = won ? `${battle.n}번째 섬을 지켜냈다` : '군대가 쓰러졌다';
   $('end-body').replaceChildren(
     el('p', {}, `금 +${rep.gold} (집 ${res.housesStanding}채, 처치 ${[...res.kills.values()].reduce((a, b) => a + b, 0)}) · 가진 금 ${army.gold}`),
-    el('p', {}, `전사: ${headcount(rep.dead) || '없음'}`),
-    el('p', {}, `쓰러졌지만 살아남음: ${headcount(rep.survived) || '없음'}`),
-    el('p', {}, `부상당한 장수: ${names(rep.injured)}`),
+    el('p', {}, `부상(다음 전투 쉼): ${[headcount(rep.wounded), names(rep.injured) === '없음' ? '' : names(rep.injured)].filter(Boolean).join(', ') || '없음'}`),
     ...rep.levelUps.map((h) => el('p', { className: 'up' }, `${h.name} 레벨 ${h.level}!`)),
   );
   const next = $<HTMLButtonElement>('next');

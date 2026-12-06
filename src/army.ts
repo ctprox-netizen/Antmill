@@ -3,7 +3,7 @@ import { CAMPAIGN, HERO_LEVEL, ORIGINS, PROMOTIONS, UNITS, promoteXp, type Origi
 import { rng } from './hex.ts';
 import { makeRoute, type Place, type Route } from './route.ts';
 
-export interface Soldier { id: number; kind: UnitKind; xp: number } // soldiers are nameless; the roster groups them by kind
+export interface Soldier { id: number; kind: UnitKind; xp: number; injured?: number } // injured: battles left to sit out // soldiers are nameless; the roster groups them by kind
 export interface Hero { id: number; name: string; kind: 'heroRally' | 'heroWall'; skill: 'rally' | 'wall'; injured: number; level: number; xp: number }
 export interface Army {
   heroes: Hero[];
@@ -100,20 +100,21 @@ export interface BattleResult {
   housesStanding: number;
 }
 
-export interface Report { gold: number; dead: Soldier[]; survived: Soldier[]; injured: Hero[]; newHero: boolean; levelUps: Hero[] }
+export interface Report { gold: number; wounded: Soldier[]; injured: Hero[]; newHero: boolean; levelUps: Hero[] }
 
 /** Settle a battle: xp, gold, the coin flip for every soldier who went down, and the next island. */
 export function settle(army: Army, res: BattleResult, boss: boolean): Report {
   for (const h of army.heroes) h.injured = Math.max(0, h.injured - 1);
+  for (const s of army.soldiers) s.injured = Math.max(0, (s.injured ?? 0) - 1);
   const kills = [...res.kills.values()].reduce((a, b) => a + b, 0);
   const gold = res.housesStanding * CAMPAIGN.goldPerHouse + kills * CAMPAIGN.goldPerKill;
   army.gold += gold;
   for (const [id, k] of res.kills) { const s = army.soldiers.find((x) => x.id === id); if (s) s.xp += k * CAMPAIGN.xpPerKill; }
-  const dead: Soldier[] = [], survived: Soldier[] = [];
-  for (const id of res.fallen) (army.rand() < CAMPAIGN.deathChance ? dead : survived).push(soldier(army, id));
-  army.soldiers = army.soldiers.filter((s) => !dead.includes(s));
+  // nobody dies: whoever fell sits out the next battle
+  const wounded = res.fallen.map((id) => soldier(army, id));
+  for (const s of wounded) s.injured = CAMPAIGN.restBattles;
   const injured = army.heroes.filter((h) => res.fallenHeroes.includes(h.id));
-  for (const h of injured) h.injured = 1 + (army.rand() < 0.5 ? 1 : 0);
+  for (const h of injured) h.injured = CAMPAIGN.restBattles;
   const levelUps: Hero[] = [];
   for (const h of army.heroes) {
     const fought = res.heroKills.has(h.id) || res.fallenHeroes.includes(h.id);
@@ -125,5 +126,5 @@ export function settle(army: Army, res: BattleResult, boss: boolean): Report {
   }
   const newHero = res.won && boss && heroesLeft(army).length > 0;
   if (res.won) army.island++;
-  return { gold, dead, survived, injured, newHero, levelUps };
+  return { gold, wounded, injured, newHero, levelUps };
 }
