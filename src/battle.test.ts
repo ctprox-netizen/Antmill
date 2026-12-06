@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { linked, makeIsland, steps } from './island.ts';
 import { newArmy, promote, settle, hire, moveSoldier, moveHero, joinHero, type Army } from './army.ts';
-import { startBattle, step, result, useSkill, tileAt, type Battle } from './battle.ts';
+import { startBattle, step, result, useSkill, tileAt, order, type Battle } from './battle.ts';
 import { CAMPAIGN, PROMOTIONS, UNITS, type Origin } from './data.ts';
 import type { Place } from './route.ts';
 
@@ -113,4 +113,24 @@ test('winning a boss island earns a hero', () => {
   assert.ok(!settle(army, res, false).newHero);
   assert.ok(settle(army, res, true).newHero);
   assert.equal(army.island, 3);
+});
+
+test('a squad goes to the point tapped, not the tile centre, and hits back on the way', () => {
+  const army = newArmy('coast', 1, 7);
+  const b = startBattle(makeIsland(7), army, 7);
+  b.timer = 1e9;
+  const sq = b.squads[0].members;
+  const far = [...b.island.tiles.values()].filter((t) => !t.house && !t.tree && t.ramp < 0).at(-1)!;
+  const goal = { x: (far.q + far.r / 2) * 2 + 0.4, z: far.r * Math.sqrt(3) - 0.3 };
+  order(b, 0, goal);
+  const mid = (k: 'x' | 'z') => sq.reduce((a, u) => a + u.post![k], 0) / sq.length;
+  assert.ok(Math.hypot(mid('x') - goal.x, mid('z') - goal.z) < 0.8, 'formation centred on the tap');
+  // an enemy right next to a marching soldier gets hit
+  const u = sq.find((m) => !m.hero)!;
+  b.units.push({ ...u, id: 998, side: 'enemy', kind: 'skeleton', squad: -1, armyId: 0, hero: false, hp: 35, maxHp: 35, x: u.x + 0.5,
+    rising: 0, charged: false, cd: 1e9, think: 1e9, foe: null, post: null, march: false, route: null, stun: 1e9 });
+  const foe = b.units.at(-1)!;
+  for (let i = 0; i < 10; i++) step(b, 0.05);
+  assert.ok(u.march || foe.hp < 35, 'still marching');
+  assert.ok(foe.hp < 35, 'hit while marching');
 });

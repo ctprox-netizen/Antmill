@@ -4,7 +4,7 @@ import { GLTFLoader, type GLTF } from 'three/addons/loaders/GLTFLoader.js';
 import * as SkeletonUtils from 'three/addons/utils/SkeletonUtils.js';
 import { UNITS, type UnitKind } from './data.ts';
 import { DIRS, fromWorld, key, ring, toWorld } from './hex.ts';
-import { groundY, type Tile } from './island.ts';
+import type { Tile } from './island.ts';
 import type { Battle, Unit } from './battle.ts';
 
 const MODELS = ['Rogue', 'Rogue_Hooded', 'Knight', 'Barbarian', 'Skeleton_Minion', 'Skeleton_Rogue', 'Skeleton_Warrior', 'anims_hero', 'anims_skel',
@@ -392,14 +392,13 @@ export class View {
     return { tile: this.pickTile.get(hit.object)![hit.instanceId], x: hit.point.x, z: hit.point.z };
   }
 
-  showMarker(t: Tile) {
-    const { x, z } = toWorld(t);
-    this.marker.position.set(x, groundY(t) + 0.06, z);
+  showMarker(x: number, z: number) {
+    this.marker.position.set(x, groundAt(this.b!, x, z) + 0.06, z);
     this.markerT = 1.2;
   }
 }
 
-/** Ground height under a world point; ramps slope from their low side to their high side. */
+/** Ground height under a world point. The ramp mesh climbs over its low half and is flat on top over its high half. */
 function groundAt(b: Battle, x: number, z: number) {
   const h = fromWorld(x, z);
   const t = b.island.tiles.get(key(h));
@@ -407,7 +406,7 @@ function groundAt(b: Battle, x: number, z: number) {
   if (t.ramp < 0) return t.h;
   const c = toWorld(t), d = toWorld(DIRS[t.ramp]);
   const along = ((x - c.x) * d.x + (z - c.z) * d.z) / 2; // -1..1 across the tile
-  return t.h + 0.5 + 0.5 * THREE.MathUtils.clamp(along, -1, 1);
+  return t.h + THREE.MathUtils.clamp(along + 1, 0, 1);
 }
 
 function spear(long: boolean) {
