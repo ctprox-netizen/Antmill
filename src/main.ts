@@ -8,7 +8,7 @@ import {
 import { rng } from './hex.ts';
 import { choices, finished, go, type Place } from './route.ts';
 import { order, result, startBattle, step, useSkill, type Battle } from './battle.ts';
-import { Preview, View, loadAssets } from './view.ts';
+import { Preview, View, kindColor, loadAssets } from './view.ts';
 
 const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
 const canvas = $<HTMLCanvasElement>('game');
@@ -199,7 +199,13 @@ function renderSetup() {
   $('back').hidden = beforeBattle;
 
   const rows: HTMLElement[] = [];
-  const line = (p: Pick, label: string, sub: string, on: boolean) => {
+  const swatch = (k: UnitKind, text: string) => {
+    const dot = el('i', { className: 'dot' });
+    const c = kindColor(k);
+    if (c) dot.style.background = c; else dot.classList.add('none');
+    return el('span', {}, dot, text);
+  };
+  const line = (p: Pick, label: string | Node, sub: string, on: boolean) => {
     const b = el('button', { className: 'line', onclick: () => { picked = p; renderSetup(); } }, el('span', {}, label), el('small', {}, sub));
     b.setAttribute('aria-pressed', String(on));
     rows.push(b);
@@ -212,7 +218,7 @@ function renderSetup() {
   for (const x of army.soldiers) kinds.set(x.kind, (kinds.get(x.kind) ?? 0) + 1);
   for (const [k, n] of [...kinds].sort((a, b) => (UNITS[a[0]].tier ?? 0) - (UNITS[b[0]].tier ?? 0))) {
     const ready = army.soldiers.filter((x) => x.kind === k && promotions(x).length).length;
-    line({ kind: k, count: n }, `${UNITS[k].tier}티어 ${UNITS[k].name}`, `×${n}${ready ? ` · 승급 ${ready}` : ''}`, !!picked && 'kind' in picked && picked.kind === k);
+    line({ kind: k, count: n }, swatch(k, `${UNITS[k].tier}티어 ${UNITS[k].name}`), `×${n}${ready ? ` · 승급 ${ready}` : ''}`, !!picked && 'kind' in picked && picked.kind === k);
   }
   if (!army.soldiers.length) rows.push(el('p', { className: 'empty' }, '병사가 없습니다. 마을에서 고용하세요'));
   $('squads').replaceChildren(...rows);

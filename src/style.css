@@ -104,3 +104,5 @@ button:focus-visible { outline: 3px solid #ffd45c; outline-offset: 2px; }
 .cards .chip { pointer-events: auto; }
 .cards .count { color: #b8cbd6; font-size: 13px; }
 .card .pick[aria-pressed="true"] { color: #ffd45c; }
+.list .line .dot { display: inline-block; width: 12px; height: 12px; border-radius: 50%; margin-right: 8px; vertical-align: -1px; border: 2px solid rgba(255,255,255,.6); }
+.list .line .dot.none { background: transparent; border-style: dashed; }
