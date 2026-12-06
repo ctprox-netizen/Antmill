@@ -81,7 +81,7 @@ export class View {
   private yaw = Math.PI / 4;
   private yawTarget = Math.PI / 4;
   readonly focus = new THREE.Vector3();
-  selected = -1;
+  readonly selected = new Set<number>(); // ally unit ids
 
   constructor(private canvas: HTMLCanvasElement, private assets: Assets) {
     this.renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
@@ -264,7 +264,7 @@ export class View {
         v.bar.position.set(u.x - w / 2, v.y + (u.hero ? 1.05 : 0.9), u.z);
       }
       if (u.side === 'ally') {
-        const sel = u.squad === this.selected;
+        const sel = this.selected.has(u.id);
         (v.ring.material as THREE.MeshBasicMaterial).color.copy(sel ? SELECTED : ALLY);
         (v.ring.material as THREE.MeshBasicMaterial).opacity = sel || u.hero ? 0.95 : 0.5;
       }
@@ -322,9 +322,7 @@ export class View {
       case 'hit': if (v && v.busy <= 0) this.once(v, 'Hit_A', 1.5); break;
       case 'fall': if (v) this.once(v, 'Death_A', 1, true); break;
       case 'skill': {
-        const sq = b.squads[e.squad];
-        const hv = sq.hero && this.units.get(sq.hero.id);
-        if (hv) this.once(hv, sq.skill === 'rally' ? 'Cheer' : 'Blocking', 1.2);
+        if (v) this.once(v, b.skills.get(e.id)?.skill === 'rally' ? 'Cheer' : 'Blocking', 1.2);
         break;
       }
       case 'house': {
@@ -370,6 +368,13 @@ export class View {
     const hit = this.ground && ray.intersectObject(this.ground, false)[0];
     const tile = hit && this.b!.island.tiles.get(key(fromWorld(hit.point.x, hit.point.z)));
     return hit && tile ? { tile, x: hit.point.x, z: hit.point.z } : null;
+  }
+
+  /** Where a unit appears on screen, in client pixels. */
+  screenOf(u: Unit): { x: number; y: number } {
+    const r = this.canvas.getBoundingClientRect();
+    const p = new THREE.Vector3(u.x, groundAt(this.b!.island, u.x, u.z) + 0.4, u.z).project(this.camera);
+    return { x: r.left + ((p.x + 1) / 2) * r.width, y: r.top + ((1 - p.y) / 2) * r.height };
   }
 
   showMarker(x: number, z: number) {

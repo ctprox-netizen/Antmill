@@ -1,15 +1,13 @@
-// The player's army between battles: soldiers, heroes, free-form squads, promotions, hiring, who died.
+// The player's army between battles: soldiers, heroes, promotions, hiring, who died.
 import { CAMPAIGN, HERO_LEVEL, ORIGINS, PROMOTIONS, UNITS, type Origin, type UnitKind } from './data.ts';
 import { rng } from './hex.ts';
 import { makeRoute, type Place, type Route } from './route.ts';
 
 export interface Soldier { id: number; kind: UnitKind; xp: number } // soldiers are nameless; the roster groups them by kind
 export interface Hero { id: number; name: string; kind: 'heroRally' | 'heroWall'; skill: 'rally' | 'wall'; injured: number; level: number; xp: number }
-export interface Squad { soldiers: number[]; hero: number | null }
 export interface Army {
   heroes: Hero[];
   soldiers: Soldier[];
-  squads: Squad[]; // always CAMPAIGN.squads long; empty ones stay home
   gold: number;
   island: number; // the island fought next, from 1
   route: Route;
@@ -28,7 +26,7 @@ export const HERO_POOL: Omit<Hero, 'injured' | 'level' | 'xp'>[] = [
 /** A run starts with soldiers of these kinds (e.g. from rollStart). */
 export function newArmy(heroId: number, kinds: UnitKind[], seed: number): Army {
   const army: Army = {
-    heroes: [], soldiers: [], squads: [...Array(CAMPAIGN.squads)].map(() => ({ soldiers: [], hero: null })),
+    heroes: [], soldiers: [],
     gold: CAMPAIGN.startGold, island: 1, route: makeRoute(seed, 1), seed, nextId: 100, rand: rng(seed),
   };
   joinHero(army, heroId);
@@ -61,25 +59,22 @@ export const soldier = (army: Army, id: number) => army.soldiers.find((s) => s.i
 export const hero = (army: Army, id: number) => army.heroes.find((h) => h.id === id)!;
 export const heroesLeft = (army: Army) => HERO_POOL.filter((h) => !army.heroes.some((o) => o.id === h.id));
 export const promotions = (s: Soldier) => (s.xp >= CAMPAIGN.promoteXp ? PROMOTIONS[s.kind] ?? [] : []);
-const roomIn = (army: Army) => army.squads.findIndex((q) => q.soldiers.length < CAMPAIGN.squadCap);
+export const hasRoom = (army: Army) => army.soldiers.length < CAMPAIGN.armySize;
 
 export function joinHero(army: Army, id: number) {
   const h = HERO_POOL.find((x) => x.id === id);
   if (!h || army.heroes.some((x) => x.id === id)) throw new Error(`hero ${id}`);
   army.heroes.push({ ...h, injured: 0, level: 1, xp: 0 });
-  const free = army.squads.find((q) => q.hero === null && q.soldiers.length) ?? army.squads.find((q) => q.hero === null);
-  if (free) free.hero = id;
 }
 
 function addRecruit(army: Army, kind: UnitKind) {
   const s: Soldier = { id: army.nextId++, kind, xp: 0 };
   army.soldiers.push(s);
-  army.squads[roomIn(army)].soldiers.push(s.id);
 }
 
 /** Hire one recruit from a village, if it has any left and the army has gold and room. */
 export const canHire = (army: Army, village: Place) =>
-  village.type === 'village' && village.stock > 0 && army.gold >= CAMPAIGN.hireCost && roomIn(army) >= 0;
+  village.type === 'village' && village.stock > 0 && army.gold >= CAMPAIGN.hireCost && hasRoom(army);
 export function hire(army: Army, village: Place): boolean {
   if (!canHire(army, village)) return false;
   army.gold -= CAMPAIGN.hireCost;
@@ -97,24 +92,6 @@ export function promote(s: Soldier, to: UnitKind) {
   if (!promotions(s).includes(to)) throw new Error(`${s.kind} cannot become ${to}`);
   s.kind = to;
   s.xp -= CAMPAIGN.promoteXp;
-}
-
-/** Move a soldier to another squad if it has room. */
-export function moveSoldier(army: Army, id: number, to: number): boolean {
-  const q = army.squads[to];
-  if (!q || q.soldiers.length >= CAMPAIGN.squadCap || q.soldiers.includes(id)) return false;
-  for (const o of army.squads) o.soldiers = o.soldiers.filter((x) => x !== id);
-  q.soldiers.push(id);
-  return true;
-}
-
-/** Put a hero at the head of a squad; a hero already there swaps places. */
-export function moveHero(army: Army, id: number, to: number) {
-  const from = army.squads.find((q) => q.hero === id);
-  const q = army.squads[to];
-  if (!q || q === from) return;
-  if (from) from.hero = q.hero;
-  q.hero = id;
 }
 
 export interface BattleResult {
@@ -138,7 +115,6 @@ export function settle(army: Army, res: BattleResult, boss: boolean): Report {
   const dead: Soldier[] = [], survived: Soldier[] = [];
   for (const id of res.fallen) (army.rand() < CAMPAIGN.deathChance ? dead : survived).push(soldier(army, id));
   army.soldiers = army.soldiers.filter((s) => !dead.includes(s));
-  for (const q of army.squads) q.soldiers = q.soldiers.filter((id) => !dead.some((d) => d.id === id));
   const injured = army.heroes.filter((h) => res.fallenHeroes.includes(h.id));
   for (const h of injured) h.injured = 1 + (army.rand() < 0.5 ? 1 : 0);
   const levelUps: Hero[] = [];

@@ -39,7 +39,7 @@ export const UNITS: Record<UnitKind, UnitStats> = {
   skirmisher: { name: '숲 쌍검 습격병', tier: 2, origin: 'forest', hp: 38, dmg: 6, cooldown: 0.6, range: MELEE, speed: 3.2, note: '가장 빠르고 쉴 새 없이 벤다. 맞으면 약하다' },
   // 장수
   heroRally: { name: '함성의 장수', hp: 160, dmg: 14, cooldown: 1.1, range: MELEE + 0.1, speed: 2.4, note: '함성: 주변 아군의 공격력을 6초간 1.5배로' },
-  heroWall: { name: '방패의 장수', hp: 200, dmg: 10, cooldown: 1.2, range: MELEE + 0.1, speed: 2.2, note: '방패벽: 분대가 받는 피해를 5초간 60% 줄인다' },
+  heroWall: { name: '방패의 장수', hp: 200, dmg: 10, cooldown: 1.2, range: MELEE + 0.1, speed: 2.2, note: '방패벽: 주변 아군이 받는 피해를 5초간 60% 줄인다' },
   // 망자
   skeleton: { name: '망자 병사', hp: 35, dmg: 6, cooldown: 1.4, range: MELEE, speed: 1.6, note: '' },
   charger: { name: '망자 돌격병', hp: 35, dmg: 8, cooldown: 1.2, range: MELEE, speed: 4.0, charge: true, note: '' },
@@ -99,12 +99,11 @@ export const ROUTE = {
 
 export const SKILLS = {
   rally: { name: '함성', cooldown: 20, duration: 6, radius: 6, dmgMul: 1.5 },
-  wall: { name: '방패벽', cooldown: 20, duration: 5, takenMul: 0.4 },
+  wall: { name: '방패벽', cooldown: 20, duration: 5, radius: 6, takenMul: 0.4 },
 };
 
 export const CAMPAIGN = {
-  squads: 3,
-  squadCap: 6, // soldiers per squad; a hero joins on top
+  armySize: 18, // soldiers; heroes come on top
   startSoldiers: 2,
   startGold: 40, // enough for one hire at the first village
   rerolls: 3, // free re-draws of the starting hero and recruits

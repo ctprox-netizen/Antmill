@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { linked, makeIsland, steps } from './island.ts';
-import { newArmy, rollStart, heroPower, promote, settle, hire, moveSoldier, moveHero, joinHero, type Army } from './army.ts';
+import { newArmy, rollStart, heroPower, promote, settle, hire, joinHero, type Army } from './army.ts';
 import { startBattle, step, result, useSkill, tileAt, order, type Battle } from './battle.ts';
 import { rng } from './hex.ts';
 import { CAMPAIGN, HERO_LEVEL, ORIGINS, PROMOTIONS, UNITS, type Origin } from './data.ts';
@@ -65,9 +65,9 @@ test('a charger that runs into a spearman is stopped and hurt', () => {
   spear.kind = 'spearman';
   spear.hp = spear.maxHp = UNITS.spearman.hp;
   for (const u of b.units) if (u !== spear && !u.hero) u.fallen = true;
-  b.squads[0].hero!.fallen = true; // keep the hero out of it
+  b.units.find((u) => u.hero)!.fallen = true; // keep the hero out of it
   b.timer = 1e9; // no waves
-  b.units.push({ ...spear, id: 999, side: 'enemy', kind: 'charger', squad: -1, armyId: 0, hero: false, hp: UNITS.charger.hp, maxHp: UNITS.charger.hp,
+  b.units.push({ ...spear, id: 999, side: 'enemy', kind: 'charger', armyId: 0, hero: false, hp: UNITS.charger.hp, maxHp: UNITS.charger.hp,
     x: spear.x + 0.5, rising: 0, charged: false, cd: 0, think: 0, foe: null, post: null, march: false, route: null });
   const charger = b.units.at(-1)!;
   for (let i = 0; i < 20 && !charger.charged; i++) step(b, 0.05);
@@ -77,35 +77,28 @@ test('a charger that runs into a spearman is stopped and hurt', () => {
   assert.equal(spear.hp, UNITS.spearman.hp, 'spearman untouched');
 });
 
-test('only a squad with a hero has a skill, and it goes on cooldown', () => {
+test('a hero skill reaches allies around it and goes on cooldown', () => {
   const army = start('forest', 1, 4);
-  moveSoldier(army, army.squads[0].soldiers[0], 1);
   const b = startBattle(makeIsland(4), army, 4);
-  assert.equal(b.squads.length, 2);
-  assert.ok(useSkill(b, 0));
-  assert.ok(!useSkill(b, 0));
-  assert.ok(!useSkill(b, 1));
+  const h = b.units.find((u) => u.hero)!, s = b.units.find((u) => !u.hero)!;
+  assert.ok(useSkill(b, h.id));
+  assert.ok(!useSkill(b, h.id), 'cooldown');
+  assert.ok(!useSkill(b, s.id), 'soldiers have no skill');
+  assert.ok((b.rallyUntil.get(s.id) ?? 0) > b.t, 'nearby soldier rallied');
 });
 
-test('squads: soldiers move freely up to the cap, heroes swap; villages mix origins', () => {
+test('the army has room for armySize soldiers; villages mix origins', () => {
   const army = start('mountain', 1, 5);
   assert.equal(army.soldiers.length, CAMPAIGN.startSoldiers);
-  assert.equal(army.squads[0].hero, 1);
   army.gold = 1000;
   while (hire(army, village('forest')));
-  assert.equal(army.soldiers.length, CAMPAIGN.squads * CAMPAIGN.squadCap);
+  assert.equal(army.soldiers.length, CAMPAIGN.armySize);
   assert.ok(army.soldiers.some((s) => s.kind === 'woodsman') && army.soldiers.some((s) => s.kind === 'highlander'));
   const v = village('coast');
   v.stock = 1;
-  const gone = army.squads[2].soldiers.pop()!;
-  army.soldiers = army.soldiers.filter((s) => s.id !== gone);
+  army.soldiers.pop();
   assert.ok(hire(army, v));
   assert.ok(!hire(army, v), 'village ran out');
-  assert.ok(!moveSoldier(army, army.squads[0].soldiers[0], 1), 'full squad refuses');
-  joinHero(army, 2);
-  moveHero(army, 2, 0);
-  assert.equal(army.squads[0].hero, 2);
-  assert.ok(army.squads.some((q) => q.hero === 1));
 });
 
 test('winning a boss island earns a hero', () => {
@@ -116,19 +109,19 @@ test('winning a boss island earns a hero', () => {
   assert.equal(army.island, 3);
 });
 
-test('a squad goes to the point tapped, not the tile centre, and hits back on the way', () => {
+test('selected units go to the point tapped, not the tile centre, and hit back on the way', () => {
   const army = start('coast', 1, 7);
   const b = startBattle(makeIsland(7), army, 7);
   b.timer = 1e9;
-  const sq = b.squads[0].members;
+  const sq = b.units.filter((u) => u.side === 'ally');
   const far = [...b.island.tiles.values()].filter((t) => !t.house && !t.tree && t.ramp < 0).at(-1)!;
   const goal = { x: (far.q + far.r / 2) * 2 + 0.4, z: far.r * Math.sqrt(3) - 0.3 };
-  order(b, 0, goal);
+  order(b, sq.map((u) => u.id), goal);
   const mid = (k: 'x' | 'z') => sq.reduce((a, u) => a + u.post![k], 0) / sq.length;
   assert.ok(Math.hypot(mid('x') - goal.x, mid('z') - goal.z) < 0.8, 'formation centred on the tap');
   // an enemy right next to a marching soldier gets hit
   const u = sq.find((m) => !m.hero)!;
-  b.units.push({ ...u, id: 998, side: 'enemy', kind: 'skeleton', squad: -1, armyId: 0, hero: false, hp: 35, maxHp: 35, x: u.x + 0.5,
+  b.units.push({ ...u, id: 998, side: 'enemy', kind: 'skeleton', armyId: 0, hero: false, hp: 35, maxHp: 35, x: u.x + 0.5,
     rising: 0, charged: false, cd: 1e9, think: 1e9, foe: null, post: null, march: false, route: null, stun: 1e9 });
   const foe = b.units.at(-1)!;
   for (let i = 0; i < 10; i++) step(b, 0.05);
@@ -152,5 +145,5 @@ test('the starting draw, and heroes level up from kills and wins', () => {
   const rep2 = settle(army, { won: true, kills: new Map(), heroKills: new Map([[h.id, 1]]), fallen: [], fallenHeroes: [], housesStanding: 4 }, false);
   assert.deepEqual(rep2.levelUps, [h]);
   const b = startBattle(makeIsland(8), army, 8);
-  assert.equal(b.squads[0].hero!.maxHp, UNITS[h.kind].hp * heroPower(h));
+  assert.equal(b.units.find((u) => u.hero)!.maxHp, UNITS[h.kind].hp * heroPower(h));
 });

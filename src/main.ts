@@ -2,8 +2,8 @@
 import { BATTLE, CAMPAIGN, HERO_LEVEL, ORIGINS, SKILLS, UNITS, type UnitKind } from './data.ts';
 import { makeIsland } from './island.ts';
 import {
-  HERO_POOL, canHire, headcount, hero, heroPower, heroesLeft, hire, joinHero, moveHero, moveSoldier, newArmy, nextChapter, promote, promotions,
-  rollStart, settle, soldier, type Army, type Hero,
+  HERO_POOL, canHire, headcount, heroPower, heroesLeft, hire, joinHero, newArmy, nextChapter, promote, promotions,
+  rollStart, settle, type Army, type Hero,
 } from './army.ts';
 import { rng } from './hex.ts';
 import { choices, finished, go, type Place } from './route.ts';
@@ -40,7 +40,7 @@ function show(id: 'begin' | 'map' | 'village' | 'setup' | 'hud' | 'end') {
 const here = (): Place | null => (army.route.row < 0 ? null : army.route.rows[army.route.row][army.route.col]);
 
 // ---------- a unit's card: turning model on the left, stats beside it (begin and roster screens) ----------
-type Pick = { hero: Hero } | { kind: UnitKind; count?: number; squad?: number };
+type Pick = { hero: Hero } | { kind: UnitKind; count?: number };
 
 function stage(into: string, p: Pick | null, extra: Node[] = []) {
   $(into).querySelector('.model')!.append(preview.canvas);
@@ -166,14 +166,14 @@ function showVillage(v: Place) {
   const o = ORIGINS[v.origin!];
   $('village-title').textContent = `${o.name} 마을`;
   $('village-text').textContent = `${o.blurb}. ${UNITS[o.recruit].name}을 금 ${CAMPAIGN.hireCost}에 고용할 수 있습니다. (남은 지원자 ${v.stock}명)`;
-  $('village-gold').textContent = `금 ${army.gold} · 병사 ${army.soldiers.length}/${CAMPAIGN.squads * CAMPAIGN.squadCap}명`;
+  $('village-gold').textContent = `금 ${army.gold} · 병사 ${army.soldiers.length}/${CAMPAIGN.armySize}명`;
   const btn = el('button', { onclick: () => { hire(army, v); showVillage(v); }, disabled: !canHire(army, v) },
     `${UNITS[o.recruit].name} 고용`, el('small', {}, `금 ${CAMPAIGN.hireCost}`));
   $('village-hire').replaceChildren(btn);
 }
 $('leave').onclick = () => { if (finished(army.route)) nextChapter(army); showMap(); };
 
-// ---------- squads, promotions; before a battle or from the map ----------
+// ---------- the army roster, promotions; before a battle or from the map ----------
 let beforeBattle = false;
 function showSetup(battleNext: boolean) {
   fighting = false;
@@ -194,62 +194,46 @@ function renderSetup() {
   $('setup-title').innerHTML = beforeBattle
     ? `${army.island}번째 섬${boss ? ' <span class="boss">· 망자 장군이 온다</span>' : ''}`
     : '부대';
-  $('gold').textContent = `금 ${army.gold} · 병사 ${army.soldiers.length}/${CAMPAIGN.squads * CAMPAIGN.squadCap}`;
+  $('gold').textContent = `금 ${army.gold} · 병사 ${army.soldiers.length}/${CAMPAIGN.armySize}`;
   $('start').hidden = !beforeBattle;
   $('back').hidden = beforeBattle;
 
   const rows: HTMLElement[] = [];
-  army.squads.forEach((q, i) => {
-    const pickHero = el('select', { onchange: (e: Event) => { moveHero(army, Number((e.target as HTMLSelectElement).value), i); renderSetup(); } });
-    pickHero.setAttribute('aria-label', `${i + 1}분대 장수`);
-    pickHero.append(el('option', { value: '', selected: q.hero === null, disabled: true }, '장수 없음'));
-    for (const h of army.heroes) pickHero.append(el('option', { value: String(h.id), selected: q.hero === h.id }, `${h.name} Lv${h.level}${h.injured ? ' · 부상' : ''}`));
-    rows.push(el('h3', {}, `${i + 1}분대`, el('small', {}, ` ${q.soldiers.length}/${CAMPAIGN.squadCap}`), army.heroes.length ? pickHero : ''));
-    const line = (p: Pick, label: string, sub: string, on: boolean) => {
-      const b = el('button', { className: 'line', onclick: () => { picked = p; renderSetup(); } }, el('span', {}, label), el('small', {}, sub));
-      b.setAttribute('aria-pressed', String(on));
-      rows.push(b);
-    };
-    if (q.hero !== null) {
-      const h = hero(army, q.hero);
-      line({ hero: h }, `★ ${h.name}`, `Lv ${h.level}${h.injured ? ' · 부상' : ''}`, !!picked && 'hero' in picked && picked.hero.id === h.id);
-    }
-    const kinds = new Map<UnitKind, number>();
-    for (const id of q.soldiers) { const k = soldier(army, id).kind; kinds.set(k, (kinds.get(k) ?? 0) + 1); }
-    for (const [k, n] of kinds) {
-      const ready = q.soldiers.filter((id) => promotions(soldier(army, id)).length && soldier(army, id).kind === k).length;
-      line({ kind: k, count: n, squad: i }, `${UNITS[k].tier}티어 ${UNITS[k].name}`, `×${n}${ready ? ` · 승급 ${ready}` : ''}`,
-        !!picked && 'kind' in picked && picked.kind === k && picked.squad === i);
-    }
-    if (!q.soldiers.length && q.hero === null) rows.push(el('p', { className: 'empty' }, '비어 있음'));
-  });
+  const line = (p: Pick, label: string, sub: string, on: boolean) => {
+    const b = el('button', { className: 'line', onclick: () => { picked = p; renderSetup(); } }, el('span', {}, label), el('small', {}, sub));
+    b.setAttribute('aria-pressed', String(on));
+    rows.push(b);
+  };
+  rows.push(el('h3', {}, '장수', el('small', {}, ` ${army.heroes.length}명`)));
+  for (const h of army.heroes)
+    line({ hero: h }, `★ ${h.name}`, `Lv ${h.level}${h.injured ? ' · 부상(이번 전투 쉼)' : ''}`, !!picked && 'hero' in picked && picked.hero.id === h.id);
+  rows.push(el('h3', {}, '병사', el('small', {}, ` ${army.soldiers.length}/${CAMPAIGN.armySize}`)));
+  const kinds = new Map<UnitKind, number>();
+  for (const x of army.soldiers) kinds.set(x.kind, (kinds.get(x.kind) ?? 0) + 1);
+  for (const [k, n] of [...kinds].sort((a, b) => (UNITS[a[0]].tier ?? 0) - (UNITS[b[0]].tier ?? 0))) {
+    const ready = army.soldiers.filter((x) => x.kind === k && promotions(x).length).length;
+    line({ kind: k, count: n }, `${UNITS[k].tier}티어 ${UNITS[k].name}`, `×${n}${ready ? ` · 승급 ${ready}` : ''}`, !!picked && 'kind' in picked && picked.kind === k);
+  }
+  if (!army.soldiers.length) rows.push(el('p', { className: 'empty' }, '병사가 없습니다. 마을에서 고용하세요'));
   $('squads').replaceChildren(...rows);
 
   // keep the selection pointing at something that still exists
   if (picked && 'kind' in picked) {
-    const q = army.squads[picked.squad!];
-    const n = q.soldiers.filter((id) => soldier(army, id).kind === (picked as { kind: UnitKind }).kind).length;
+    const n = kinds.get(picked.kind) ?? 0;
     picked = n ? { ...picked, count: n } : null;
   }
-  if (!picked) {
-    const q = army.squads.find((x) => x.hero !== null || x.soldiers.length);
-    if (q?.hero != null) picked = { hero: hero(army, q.hero) };
-  }
+  if (!picked && army.heroes.length) picked = { hero: army.heroes[0] };
   const extra: Node[] = [];
   if (picked && 'kind' in picked) {
-    const sq = picked.squad!, kind = picked.kind;
-    const mine = army.squads[sq].soldiers.map((id) => soldier(army, id)).filter((x) => x.kind === kind);
+    const kind = picked.kind;
+    const mine = army.soldiers.filter((x) => x.kind === kind);
     const ready = mine.filter((x) => promotions(x).length);
-    const best = Math.max(...mine.map((x) => x.xp));
-    extra.push(el('p', { className: 'sub' }, `경험 ${best}/${CAMPAIGN.promoteXp} (가장 높은 병사)`));
+    extra.push(el('p', { className: 'sub' }, `경험 ${Math.max(...mine.map((x) => x.xp))}/${CAMPAIGN.promoteXp} (가장 높은 병사)`));
     if (ready.length) extra.push(el('div', { className: 'acts' }, ...promotions(ready[0]).map((to) =>
-      el('button', { onclick: () => { promote(ready[0], to); picked = { kind: to, squad: sq }; renderSetup(); } }, `${UNITS[to].name}(으)로 승급`))));
-    extra.push(el('div', { className: 'acts' }, ...army.squads.map((other, j) => j === sq ? null : el('button', {
-      onclick: () => { moveSoldier(army, mine[0].id, j); renderSetup(); }, disabled: other.soldiers.length >= CAMPAIGN.squadCap,
-    }, `1명 → ${j + 1}분대`)).filter((x): x is HTMLButtonElement => !!x)));
+      el('button', { onclick: () => { promote(ready[0], to); picked = { kind: to }; renderSetup(); } }, `1명 ${UNITS[to].name}(으)로 승급`))));
   }
   stage('setup-stage', picked, extra);
-  $<HTMLButtonElement>('start').disabled = !army.squads.some((q) => q.soldiers.length || (q.hero !== null && !hero(army, q.hero).injured));
+  $<HTMLButtonElement>('start').disabled = !army.soldiers.length && !army.heroes.some((h) => !h.injured);
 }
 
 $('start').onclick = () => {
@@ -259,23 +243,25 @@ $('start').onclick = () => {
   fighting = true;
   paused = false;
   $('pause').textContent = 'Ⅱ';
-  select(-1);
+  select([]);
   renderCards();
 };
 
-// ---------- battle HUD ----------
-const squadName = (i: number) => {
-  const sq = battle.squads[i];
-  return sq.hero ? hero(army, sq.heroId).name : `${i + 1}분대`;
-};
-
+// ---------- battle HUD: hero skills, select all, how many are selected ----------
 function renderCards() {
-  $('cards').replaceChildren(...battle.squads.map((sq, i) => {
-    const card = el('div', { className: 'card' },
-      el('button', { className: 'pick', onclick: () => select(view.selected === i ? -1 : i) }, el('span', { className: 'name' }, squadName(i)), ' ', el('span', { className: 'count' })));
-    if (sq.skill) card.append(el('button', { className: 'skill', onclick: () => useSkill(battle, i) }, SKILLS[sq.skill].name, el('i')));
-    return card;
-  }));
+  const heroes = battle.units.filter((u) => u.hero);
+  $('cards').replaceChildren(
+    el('button', { className: 'chip all', onclick: () => select(battle.units.filter((u) => u.side === 'ally' && !u.fallen).map((u) => u.id)) }, '전체 선택'),
+    ...heroes.map((u) => {
+      const s = battle.skills.get(u.id)!;
+      const name = army.heroes.find((h) => h.id === u.armyId)!.name;
+      const card = el('div', { className: 'card' }, el('button', { className: 'pick', onclick: () => select([u.id]) }, el('span', { className: 'name' }, name)),
+        el('button', { className: 'skill', onclick: () => useSkill(battle, u.id) }, SKILLS[s.skill].name, el('i')));
+      card.dataset.id = String(u.id);
+      return card;
+    }),
+    el('span', { className: 'chip count', id: 'sel-count' }),
+  );
 }
 
 function updateHud() {
@@ -287,24 +273,23 @@ function updateHud() {
     : b.phase === 'wait' ? `상륙 ${w}/${n} · ${Math.ceil(b.timer)}초 뒤`
     : `상륙 ${w}/${n}`;
   $('houses').textContent = `${b.n}번째 섬 · 집 ${[...b.houses.values()].filter((h) => h > 0).length}/${b.houses.size}`;
-  [...$('cards').children].forEach((card, i) => {
-    const sq = b.squads[i];
-    const alive = sq.members.filter((u) => !u.fallen).length;
-    card.classList.toggle('down', !alive);
-    card.querySelector('.count')!.textContent = alive ? `${alive}명` : '전멸';
-    card.querySelector('.pick')!.setAttribute('aria-pressed', String(view.selected === i));
-    const btn = card.querySelector<HTMLButtonElement>('.skill');
-    if (btn && sq.skill) {
-      const left = Math.max(0, sq.ready - b.t);
-      btn.disabled = !sq.hero || sq.hero.fallen || left > 0;
-      btn.querySelector('i')!.style.width = `${(left / SKILLS[sq.skill].cooldown) * 100}%`;
-    }
-  });
+  for (const card of $('cards').querySelectorAll<HTMLElement>('.card')) {
+    const u = b.units.find((x) => x.id === Number(card.dataset.id))!, s = b.skills.get(u.id)!;
+    card.classList.toggle('down', u.fallen);
+    card.querySelector('.pick')!.setAttribute('aria-pressed', String(view.selected.has(u.id)));
+    const btn = card.querySelector<HTMLButtonElement>('.skill')!;
+    const left = Math.max(0, s.ready - b.t);
+    btn.disabled = u.fallen || left > 0;
+    btn.querySelector('i')!.style.width = `${(left / SKILLS[s.skill].cooldown) * 100}%`;
+  }
+  for (const id of view.selected) if (b.units.find((u) => u.id === id)?.fallen) view.selected.delete(id);
+  const alive = b.units.filter((u) => u.side === 'ally' && !u.fallen).length;
+  $('sel-count').textContent = view.selected.size ? `${view.selected.size}명 선택` : `아군 ${alive}명`;
 }
 
-function select(i: number) {
-  if (i >= 0 && !battle.squads[i]?.members.some((u) => !u.fallen)) i = -1;
-  view.selected = i;
+function select(ids: number[]) {
+  view.selected.clear();
+  for (const id of ids) view.selected.add(id);
 }
 
 $('pause').onclick = () => { paused = !paused; $('pause').textContent = paused ? '▶' : 'Ⅱ'; };
@@ -348,13 +333,18 @@ function finish(won: boolean) {
 $('next').onclick = () => { if (finished(army.route)) nextChapter(army); showMap(); };
 $('again').onclick = () => showBegin();
 
-// ---------- input: tap to select/order, drag to pan, pinch or wheel to zoom ----------
+// ---------- input (RTS) ----------
+// one finger / left mouse: drag a box to select allies, tap an ally to select it, tap the ground to send the selection
+// two fingers / right mouse: pan; pinch or wheel: zoom
 const pointers = new Map<number, { x: number; y: number; sx: number; sy: number }>();
-let pinch = false;
+let twoFinger = false, panning = false, boxing = false;
+const box = $('select-box');
+canvas.addEventListener('contextmenu', (e) => e.preventDefault());
 canvas.addEventListener('pointerdown', (e) => {
   canvas.setPointerCapture(e.pointerId);
   pointers.set(e.pointerId, { x: e.clientX, y: e.clientY, sx: e.clientX, sy: e.clientY });
-  if (pointers.size > 1) pinch = true;
+  if (pointers.size > 1) { twoFinger = true; boxing = false; box.hidden = true; }
+  panning = e.pointerType === 'mouse' && e.button !== 0;
 });
 canvas.addEventListener('pointermove', (e) => {
   const p = pointers.get(e.pointerId);
@@ -362,38 +352,51 @@ canvas.addEventListener('pointermove', (e) => {
   if (pointers.size === 2) {
     const [a, b] = [...pointers.values()];
     const before = Math.hypot(a.x - b.x, a.y - b.y);
+    const dx = e.clientX - p.x, dy = e.clientY - p.y;
     p.x = e.clientX; p.y = e.clientY;
     view.zoom(Math.hypot(a.x - b.x, a.y - b.y) / before);
+    view.pan(dx / 2, dy / 2);
     return;
   }
-  if (Math.hypot(e.clientX - p.sx, e.clientY - p.sy) > 10) view.pan(e.clientX - p.x, e.clientY - p.y);
+  if (panning) view.pan(e.clientX - p.x, e.clientY - p.y);
+  else if (!twoFinger && fighting && Math.hypot(e.clientX - p.sx, e.clientY - p.sy) > 10) {
+    boxing = true;
+    Object.assign(box.style, { left: `${Math.min(p.sx, e.clientX)}px`, top: `${Math.min(p.sy, e.clientY)}px`,
+      width: `${Math.abs(e.clientX - p.sx)}px`, height: `${Math.abs(e.clientY - p.sy)}px` });
+    box.hidden = false;
+  }
   p.x = e.clientX; p.y = e.clientY;
 });
 canvas.addEventListener('pointerup', (e) => {
   const p = pointers.get(e.pointerId);
   pointers.delete(e.pointerId);
-  const wasPinch = pinch;
-  if (!pointers.size) pinch = false;
-  if (!p || wasPinch || Math.hypot(e.clientX - p.sx, e.clientY - p.sy) > 10) return;
+  const wasTwo = twoFinger, wasPan = panning, wasBox = boxing;
+  if (!pointers.size) { twoFinger = false; panning = false; boxing = false; box.hidden = true; }
+  if (!p || wasTwo || wasPan) return;
+  if (wasBox) return boxSelect(p.sx, p.sy, e.clientX, e.clientY);
   tap(e.clientX, e.clientY);
 });
-canvas.addEventListener('pointercancel', (e) => { pointers.delete(e.pointerId); if (!pointers.size) pinch = false; });
+canvas.addEventListener('pointercancel', (e) => { pointers.delete(e.pointerId); if (!pointers.size) { twoFinger = panning = boxing = false; box.hidden = true; } });
 canvas.addEventListener('wheel', (e) => { e.preventDefault(); view.zoom(e.deltaY < 0 ? 1.1 : 1 / 1.1); }, { passive: false });
+
+const allies = () => battle.units.filter((u) => u.side === 'ally' && !u.fallen);
+
+function boxSelect(x0: number, y0: number, x1: number, y1: number) {
+  if (!fighting) return;
+  const [l, r, t, b] = [Math.min(x0, x1), Math.max(x0, x1), Math.min(y0, y1), Math.max(y0, y1)];
+  select(allies().filter((u) => { const s = view.screenOf(u); return s.x >= l && s.x <= r && s.y >= t && s.y <= b; }).map((u) => u.id));
+}
 
 function tap(x: number, y: number) {
   if (!fighting) return;
+  // an ally under the finger? select just that one
+  let best: number | null = null, bd = 28;
+  for (const u of allies()) { const s = view.screenOf(u); const d = Math.hypot(s.x - x, s.y - y); if (d < bd) { bd = d; best = u.id; } }
+  if (best !== null) return select([best]);
   const hit = view.pick(x, y);
-  if (!hit) return select(-1);
-  if (view.selected < 0) {
-    // the ally nearest the tap, if it is close enough to mean "this one"
-    let best = -1, bd = 1.2;
-    for (const u of battle.units)
-      if (!u.fallen && u.side === 'ally' && Math.hypot(u.x - hit.x, u.z - hit.z) < bd) { bd = Math.hypot(u.x - hit.x, u.z - hit.z); best = u.squad; }
-    return select(best);
-  }
-  order(battle, view.selected, hit);
+  if (!hit || !view.selected.size) return select([]);
+  order(battle, [...view.selected], hit);
   view.showMarker(hit.x, hit.z);
-  select(-1);
 }
 
 addEventListener('keydown', (e) => {
@@ -401,8 +404,8 @@ addEventListener('keydown', (e) => {
   if (e.key === ' ') $('pause').click();
   else if (e.key === 'q') view.rotate(-1);
   else if (e.key === 'e') view.rotate(1);
-  else if (['1', '2', '3'].includes(e.key)) select(Number(e.key) - 1);
-  else if (e.key === 'Escape') select(-1);
+  else if (e.key === 'a') select(allies().map((u) => u.id));
+  else if (e.key === 'Escape') select([]);
 });
 
 // ---------- loop ----------
@@ -411,7 +414,7 @@ let hudTick = 0;
 function frame(now: number) {
   const real = Math.min(0.05, (now - last) / 1000);
   last = now;
-  const scale = !fighting || paused ? 0 : view.selected >= 0 ? BATTLE.slowMo : 1;
+  const scale = !fighting || paused ? 0 : boxing ? BATTLE.slowMo : 1; // time slows while you drag a selection
   if (fighting) {
     step(battle, real * scale);
     for (const e of battle.events) {
