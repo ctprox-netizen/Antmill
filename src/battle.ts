@@ -2,8 +2,8 @@
 // tiles only decide where you can walk (cliffs need a ramp) and how high you stand.
 import { BATTLE, SKILLS, UNITS, WAVES, wavesFor, type UnitKind } from './data.ts';
 import { dist, fromWorld, key, neighbours, rng, toWorld } from './hex.ts';
-import { linked, walk, type Island, type Tile } from './island.ts';
-import type { Army, BattleResult } from './army.ts';
+import { linked, propAt, steps, walk, type Island, type Tile } from './island.ts';
+import { heroPower, type Army, type BattleResult } from './army.ts';
 
 export interface Unit {
   id: number;
@@ -26,8 +26,12 @@ export interface Unit {
   charged: boolean; // chargers: already spent the first blow
   fallen: boolean;
   kills: number;
+  power: number; // health and damage multiplier (hero level)
   facing: number; // radians, 0 = +z
   route: { goal: string; from: Tile; path: Tile[] } | null;
+  prog?: { x: number; z: number; t: number }; // where it was when it last checked it was getting anywhere
+  ghost?: number; // seconds of ignoring trees, houses and cliff margins, to get unstuck
+  target?: Tile; // enemies: the house it is going for; kept until it falls, so it never dithers between two
 }
 
 export interface Squad { members: Unit[]; hero: Unit | null; heroId: number; skill: 'rally' | 'wall' | null; ready: number; buffUntil: number }
@@ -86,7 +90,7 @@ export function startBattle(island: Island, army: Army, seed: number, boss = fal
     const post = island.houses[sq % island.houses.length];
     const squad: Squad = { members: [], hero: null, heroId: h?.id ?? 0, skill: h?.skill ?? null, ready: 0, buffUntil: 0 };
     b.squads.push(squad);
-    if (h) squad.hero = addUnit(b, 'ally', h.kind, post, sq, true, h.id);
+    if (h) squad.hero = addUnit(b, 'ally', h.kind, post, sq, true, h.id, heroPower(h));
     for (const id of q.soldiers) addUnit(b, 'ally', army.soldiers.find((s) => s.id === id)!.kind, post, sq, false, id);
     squad.members = b.units.filter((u) => u.squad === sq);
     order(b, sq, toWorld(post), true);
@@ -94,12 +98,12 @@ export function startBattle(island: Island, army: Army, seed: number, boss = fal
   return b;
 }
 
-function addUnit(b: Battle, side: Unit['side'], kind: UnitKind, tile: Tile, squad: number, hero: boolean, armyId: number): Unit {
+function addUnit(b: Battle, side: Unit['side'], kind: UnitKind, tile: Tile, squad: number, hero: boolean, armyId: number, power = 1): Unit {
   const st = UNITS[kind];
   const c = toWorld(tile);
   const u: Unit = {
-    id: b.nextId++, side, kind, squad, hero, armyId, hp: st.hp, maxHp: st.hp, x: c.x, z: c.z, tile, post: null,
-    march: false, foe: null, think: 0, cd: 0, stun: 0, rising: 0, charged: false, fallen: false, kills: 0, facing: 0, route: null,
+    id: b.nextId++, side, kind, squad, hero, armyId, hp: st.hp * power, maxHp: st.hp * power, x: c.x, z: c.z, tile, post: null,
+    march: false, foe: null, think: 0, cd: 0, stun: 0, rising: 0, charged: false, fallen: false, kills: 0, power, facing: 0, route: null,
   };
   b.units.push(u);
   return u;
@@ -224,6 +228,7 @@ function act(b: Battle, u: Unit, dt: number) {
   if (u.stun > 0) { u.stun -= dt; return; }
   u.cd -= dt;
   u.think -= dt;
+  if (u.ghost) u.ghost = Math.max(0, u.ghost - dt);
   if (u.think <= 0) { u.think = 0.25 + b.rand() * 0.1; look(b, u); }
 
   if (u.side === 'ally' && u.march) {
@@ -238,7 +243,8 @@ function act(b: Battle, u: Unit, dt: number) {
   if (foe && inReach(u, foe)) return strike(b, u, foe);
   if (foe && !UNITS[u.kind].ranged) return moveTo(b, u, foe, dt);
   if (u.side === 'ally') { if (u.post && d2(u, u.post) > 0.15) moveTo(b, u, u.post, dt); return; }
-  const house = nearestHouse(b, u.tile);
+  if (!u.target || (b.houses.get(key(u.target)) ?? 0) <= 0) u.target = nearestHouse(b, u.tile) ?? undefined;
+  const house = u.target;
   if (!house) return;
   const hc = toWorld(house);
   if (d2(u, hc) <= BATTLE.houseRadius + BATTLE.unitRadius + 0.3) return hitHouse(b, u, house);
@@ -250,14 +256,24 @@ function look(b: Battle, u: Unit) {
   const st = UNITS[u.kind];
   const marching = u.side === 'ally' && u.march; // only what it can hit without stopping
   const anchor = u.side === 'ally' && u.post && !st.ranged ? u.post : u;
+  // close in a straight line is not enough: a foe the long way round a cliff would have it walk back and forth
+  const near = st.ranged || marching ? null : hops(b, u.tile, Math.ceil(BATTLE.aggro / 2));
   let best: Unit | null = null, bd = Infinity;
   for (const o of b.units) {
     if (!alive(o) || o.side === u.side || o.rising > 0) continue;
     const d = d2(u, o);
-    const ok = st.ranged ? d <= reach(u, o) : marching ? inReach(u, o) : d2(anchor, o) <= BATTLE.aggro;
+    const ok = st.ranged ? d <= reach(u, o) : marching ? inReach(u, o) : d2(anchor, o) <= BATTLE.aggro && near!.has(o.tile);
     if (ok && d < bd) { best = o; bd = d; }
   }
   u.foe = best;
+}
+
+/** Tiles within n steps' walk. */
+function hops(b: Battle, from: Tile, n: number) {
+  const seen = new Set([from]);
+  let edge = [from];
+  for (let i = 0; i < n; i++) edge = edge.flatMap((t) => steps(b.island, t).filter((m) => !seen.has(m) && seen.add(m)));
+  return seen;
 }
 
 const reach = (u: Unit, o: Unit) => UNITS[u.kind].range + (UNITS[u.kind].ranged ? Math.max(0, u.tile.h - o.tile.h) * BATTLE.heightRange : 0);
@@ -269,6 +285,12 @@ function inReach(u: Unit, o: Unit) {
 
 /** Walk toward a point: straight when the way is open, else tile by tile. */
 function moveTo(b: Battle, u: Unit, to: { x: number; z: number }, dt: number) {
+  // Safety net: trees, houses, cliff margins and crowds can wedge a unit; if it got nowhere, let it slip through for a moment.
+  if (!u.prog || b.t - u.prog.t > 1.5) {
+    if (u.prog && b.t - u.prog.t < 3 && d2(u, u.prog) < 0.3) u.ghost = 1;
+    u.prog = { x: u.x, z: u.z, t: b.t };
+  }
+  const ghost = (u.ghost ?? 0) > 0;
   const goal = tileAt(b, to.x, to.z);
   let aim = to;
   if (goal && goal !== u.tile && !linked(u.tile, goal)) {
@@ -283,14 +305,24 @@ function moveTo(b: Battle, u: Unit, to: { x: number; z: number }, dt: number) {
     aim = toWorld(next);
     // Heading straight for the next tile would clip a third tile (round a cliff corner): go via our own centre.
     for (let f = 0.1; f < 1; f += 0.1) {
-      const probe = tileAt(b, u.x + (aim.x - u.x) * f, u.z + (aim.z - u.z) * f);
-      if (probe !== u.tile && probe !== next) { aim = toWorld(u.tile); break; }
+      const px = u.x + (aim.x - u.x) * f, pz = u.z + (aim.z - u.z) * f, probe = tileAt(b, px, pz);
+      if ((probe !== u.tile && probe !== next) || (!ghost && !clearOfCliffs(b, probe, px, pz))) { aim = toWorld(u.tile); break; }
     }
   }
-  const dx = aim.x - u.x, dz = aim.z - u.z;
+  let dx = aim.x - u.x, dz = aim.z - u.z;
   const d = Math.hypot(dx, dz);
   if (d < 0.01) return;
   const v = Math.min(d, UNITS[u.kind].speed * dt);
+  // a tree or house in the way: walk around it instead of into it
+  for (const t of ghost ? [] : [u.tile, tileAt(b, u.x + (dx / d) * 0.6, u.z + (dz / d) * 0.6)]) {
+    const o = t && obstacle(b, t);
+    if (!o) continue;
+    const ox = o.x - u.x, oz = o.z - u.z, od = Math.hypot(ox, oz);
+    if (od > o.r + BATTLE.unitRadius + 0.15 || ox * dx + oz * dz <= 0 || d < od || d2(aim, o) < o.r + 0.5) continue; // not when it is the goal
+    const side = ox * dz - oz * dx > 0 ? 1 : -1; // pass on the side the goal already leans to
+    dx = (-oz * side) / od * d; dz = (ox * side) / od * d;
+    break;
+  }
   u.facing = Math.atan2(dx, dz);
   const was = u.x + u.z;
   place(b, u, u.x + (dx / d) * v, u.z + (dz / d) * v);
@@ -302,17 +334,21 @@ function moveTo(b: Battle, u: Unit, to: { x: number; z: number }, dt: number) {
 
 const EDGE = BATTLE.unitRadius * 0.8;
 
+/** Standing at a point on tile t keeps the body off higher ground it cannot climb (no sinking into a cliff wall). */
+function clearOfCliffs(b: Battle, t: Tile, px: number, pz: number) {
+  for (let a = 0; a < 6; a++) {
+    const o = tileAt(b, px + Math.cos(a + 0.5) * EDGE, pz + Math.sin(a + 0.5) * EDGE);
+    if (o && o !== t && o.h > t.h && !linked(t, o)) return false;
+  }
+  return true;
+}
+
 /** Move a unit to a point if it may stand there (on the island, not across a cliff); otherwise slide along the edge. */
 export function place(b: Battle, u: Unit, x: number, z: number) {
   const ok = (px: number, pz: number) => {
     const t = tileAt(b, px, pz);
     if (!t || (t !== u.tile && !linked(u.tile, t))) return null;
-    // keep the body off higher ground it cannot climb, so it doesn't sink into a cliff wall
-    for (let a = 0; a < 6; a++) {
-      const o = tileAt(b, px + Math.cos(a + 0.5) * EDGE, pz + Math.sin(a + 0.5) * EDGE);
-      if (o && o !== t && o.h > t.h && !linked(t, o)) return null;
-    }
-    return t;
+    return u.ghost || clearOfCliffs(b, t, px, pz) ? t : null;
   };
   for (const [px, pz] of [[x, z], [x, u.z], [u.x, z]]) {
     const t = ok(px, pz);
@@ -337,14 +373,20 @@ function separate(b: Battle) {
       place(b, a, a.x - nx * overlap * (wa / sum), a.z - nz * overlap * (wa / sum));
       place(b, o, o.x + nx * overlap * (wo / sum), o.z + nz * overlap * (wo / sum));
     }
-    const solid = a.tile.tree ? BATTLE.treeRadius : a.tile.house && (b.houses.get(key(a.tile)) ?? 0) > 0 ? BATTLE.houseRadius : 0;
-    if (solid) {
-      const c = toWorld(a.tile);
+    const c = a.ghost ? null : obstacle(b, a.tile);
+    if (c) {
       const dx = a.x - c.x, dz = a.z - c.z, d = Math.hypot(dx, dz);
-      const min = solid + BATTLE.unitRadius;
+      const min = c.r + BATTLE.unitRadius;
       if (d < min) place(b, a, c.x + (d ? dx / d : 1) * min, c.z + (d ? dz / d : 0) * min);
     }
   }
+}
+
+/** The solid thing standing on a tile, if any: a tree or rock, or a house still standing. */
+function obstacle(b: Battle, t: Tile): { x: number; z: number; r: number } | null {
+  if (t.tree) return { ...propAt(t), r: BATTLE.treeRadius };
+  if (t.house && (b.houses.get(key(t)) ?? 0) > 0) return { ...toWorld(t), r: BATTLE.houseRadius };
+  return null;
 }
 
 function strike(b: Battle, u: Unit, o: Unit) {
@@ -353,7 +395,7 @@ function strike(b: Battle, u: Unit, o: Unit) {
   const st = UNITS[u.kind];
   u.cd = st.cooldown * (0.9 + b.rand() * 0.2);
   b.events.push({ type: st.ranged ? 'shoot' : 'attack', id: u.id, target: o.id });
-  let dmg = st.dmg * (1 + Math.max(0, u.tile.h - o.tile.h) * BATTLE.heightDmg);
+  let dmg = u.power * st.dmg * (1 + Math.max(0, u.tile.h - o.tile.h) * BATTLE.heightDmg);
   if ((b.rallyUntil.get(u.id) ?? 0) > b.t) dmg *= SKILLS.rally.dmgMul;
   if (st.charge && !u.charged) {
     u.charged = true;
@@ -382,10 +424,10 @@ function hurt(b: Battle, o: Unit, dmg: number, by: Unit) {
   }
 }
 
+/** The standing house the shortest walk away. */
 function nearestHouse(b: Battle, from: Tile): Tile | null {
-  let best: Tile | null = null;
-  for (const h of b.island.houses) if ((b.houses.get(key(h)) ?? 0) > 0 && (!best || dist(h, from) < dist(best, from))) best = h;
-  return best;
+  const path = walk(b.island, from, (t) => t.house && (b.houses.get(key(t)) ?? 0) > 0);
+  return path ? path.at(-1) ?? from : null;
 }
 
 function hitHouse(b: Battle, u: Unit, house: Tile) {
@@ -404,6 +446,7 @@ export function result(b: Battle): BattleResult {
   return {
     won: !!b.won,
     kills: new Map(allies.filter((u) => !u.hero).map((u) => [u.armyId, u.kills])),
+    heroKills: new Map(allies.filter((u) => u.hero).map((u) => [u.armyId, u.kills])),
     fallen: allies.filter((u) => u.fallen && !u.hero).map((u) => u.armyId),
     fallenHeroes: allies.filter((u) => u.fallen && u.hero).map((u) => u.armyId),
     housesStanding: [...b.houses.values()].filter((hp) => hp > 0).length,

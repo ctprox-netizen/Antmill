@@ -18,29 +18,32 @@ export interface UnitStats {
   armor?: number; // damage taken multiplier
   antiCharge?: boolean;
   charge?: boolean;
+  tier?: 1 | 2; // allies: 1 = recruit, 2 = promoted
+  origin?: Origin;
+  note: string; // what it is good at, shown in the roster
 }
 
 const MELEE = 0.8;
 export const UNITS: Record<UnitKind, UnitStats> = {
   // 해안 도시: 대열과 원거리
-  conscript: { name: '해안 징집병', hp: 40, dmg: 6, cooldown: 1.2, range: MELEE, speed: 2.2 },
-  spearman: { name: '창병', hp: 60, dmg: 9, cooldown: 1.3, range: MELEE + 0.3, speed: 2.0, antiCharge: true },
-  crossbow: { name: '석궁병', hp: 35, dmg: 15, cooldown: 2.8, range: 8, speed: 2.0, ranged: true },
+  conscript: { name: '해안 징집병', tier: 1, origin: 'coast', hp: 40, dmg: 6, cooldown: 1.2, range: MELEE, speed: 2.2, note: '창과 방패를 든 신병. 창병이나 석궁병으로 승급한다' },
+  spearman: { name: '해안 창병', tier: 2, origin: 'coast', hp: 60, dmg: 9, cooldown: 1.3, range: MELEE + 0.3, speed: 2.0, antiCharge: true, note: '긴 창으로 돌격병을 멈춰 세우고 두 배로 되갚는다' },
+  crossbow: { name: '해안 석궁병', tier: 2, origin: 'coast', hp: 35, dmg: 15, cooldown: 2.8, range: 8, speed: 2.0, ranged: true, note: '멀리서 한 방이 무겁다. 높은 곳에서 더 멀리, 더 세게 쏜다' },
   // 산악 부족: 느리지만 버팀
-  highlander: { name: '산악 징집병', hp: 55, dmg: 6, cooldown: 1.3, range: MELEE, speed: 1.8 },
-  axeman: { name: '도끼 전사', hp: 70, dmg: 14, cooldown: 1.6, range: MELEE, speed: 1.8 },
-  shieldbearer: { name: '방패 수호병', hp: 95, dmg: 6, cooldown: 1.4, range: MELEE, speed: 1.6, armor: 0.6 },
+  highlander: { name: '산악 징집병', tier: 1, origin: 'mountain', hp: 55, dmg: 6, cooldown: 1.3, range: MELEE, speed: 1.8, note: '튼튼한 도끼 신병. 도끼 전사나 방패 수호병으로 승급한다' },
+  axeman: { name: '산악 도끼 전사', tier: 2, origin: 'mountain', hp: 70, dmg: 14, cooldown: 1.6, range: MELEE, speed: 1.8, note: '양손 도끼로 크게 벤다. 느리지만 한 번이 아프다' },
+  shieldbearer: { name: '산악 방패 수호병', tier: 2, origin: 'mountain', hp: 95, dmg: 6, cooldown: 1.4, range: MELEE, speed: 1.6, armor: 0.6, note: '받는 피해 40% 감소. 좁은 길을 막는 벽' },
   // 숲 민족: 빠르고 약함
-  woodsman: { name: '숲 징집병', hp: 36, dmg: 6, cooldown: 1.0, range: MELEE, speed: 2.8 },
-  hunter: { name: '사냥꾼', hp: 30, dmg: 8, cooldown: 1.3, range: 6, speed: 2.8, ranged: true },
-  skirmisher: { name: '쌍검 습격병', hp: 38, dmg: 6, cooldown: 0.6, range: MELEE, speed: 3.2 },
+  woodsman: { name: '숲 징집병', tier: 1, origin: 'forest', hp: 36, dmg: 6, cooldown: 1.0, range: MELEE, speed: 2.8, note: '빠른 단검 신병. 사냥꾼이나 쌍검 습격병으로 승급한다' },
+  hunter: { name: '숲 사냥꾼', tier: 2, origin: 'forest', hp: 30, dmg: 8, cooldown: 1.3, range: 6, speed: 2.8, ranged: true, note: '자주 쏘고 빨리 자리를 옮긴다' },
+  skirmisher: { name: '숲 쌍검 습격병', tier: 2, origin: 'forest', hp: 38, dmg: 6, cooldown: 0.6, range: MELEE, speed: 3.2, note: '가장 빠르고 쉴 새 없이 벤다. 맞으면 약하다' },
   // 장수
-  heroRally: { name: '함성의 장수', hp: 160, dmg: 14, cooldown: 1.1, range: MELEE + 0.1, speed: 2.4 },
-  heroWall: { name: '방패의 장수', hp: 200, dmg: 10, cooldown: 1.2, range: MELEE + 0.1, speed: 2.2 },
+  heroRally: { name: '함성의 장수', hp: 160, dmg: 14, cooldown: 1.1, range: MELEE + 0.1, speed: 2.4, note: '함성: 주변 아군의 공격력을 6초간 1.5배로' },
+  heroWall: { name: '방패의 장수', hp: 200, dmg: 10, cooldown: 1.2, range: MELEE + 0.1, speed: 2.2, note: '방패벽: 분대가 받는 피해를 5초간 60% 줄인다' },
   // 망자
-  skeleton: { name: '망자 병사', hp: 35, dmg: 6, cooldown: 1.4, range: MELEE, speed: 1.6 },
-  charger: { name: '망자 돌격병', hp: 35, dmg: 8, cooldown: 1.2, range: MELEE, speed: 4.0, charge: true },
-  general: { name: '망자 장군', hp: 320, dmg: 20, cooldown: 1.8, range: MELEE + 0.3, speed: 1.4, armor: 0.8 },
+  skeleton: { name: '망자 병사', hp: 35, dmg: 6, cooldown: 1.4, range: MELEE, speed: 1.6, note: '' },
+  charger: { name: '망자 돌격병', hp: 35, dmg: 8, cooldown: 1.2, range: MELEE, speed: 4.0, charge: true, note: '' },
+  general: { name: '망자 장군', hp: 220, dmg: 16, cooldown: 1.8, range: MELEE + 0.3, speed: 1.4, armor: 0.8, note: '' },
 };
 
 export const ORIGINS: Record<Origin, { name: string; recruit: UnitKind; blurb: string }> = {
@@ -60,7 +63,7 @@ export const BATTLE = {
   houses: 4,
   houseHp: 60,
   houseRadius: 0.7,
-  treeRadius: 0.45, // trees and rocks stand in the middle of their tile
+  treeRadius: 0.3, // trees and rocks stand off centre in their tile (island.ts propAt)
   unitRadius: 0.27, // units push each other apart, so a narrow path holds only a few
   aggro: 6, // how far an enemy notices allies; how far an ally strays from its post to fight
   slowMo: 0.2,
@@ -79,8 +82,8 @@ export const BATTLE = {
 
 /** Enemies per landing on the nth island fought (1-based). A boss island adds a general to its last landing. */
 export const WAVES = {
-  base: [3, 4, 6],
-  growth: [1, 2, 3],
+  base: [2, 2, 3], // gentle: a run starts with one hero and two recruits
+  growth: [1, 1, 2],
   chargerShare: 0.3,
 };
 export const wavesFor = (n: number) => WAVES.base.map((b, i) => b + (n - 1) * WAVES.growth[i]);
@@ -102,11 +105,23 @@ export const SKILLS = {
 export const CAMPAIGN = {
   squads: 3,
   squadCap: 6, // soldiers per squad; a hero joins on top
-  startSoldiers: 4,
+  startSoldiers: 2,
+  startGold: 40, // enough for one hire at the first village
+  rerolls: 3, // free re-draws of the starting hero and recruits
+  eliteChance: 0.2, // a drawn soldier comes already promoted
   deathChance: 0.5, // a soldier who falls dies for good this often
   xpPerKill: 10,
   promoteXp: 20,
   goldPerHouse: 15,
   goldPerKill: 3,
   hireCost: 40,
+};
+
+/** Heroes level up from their own kills and from every island won. */
+export const HERO_LEVEL = {
+  xpPerKill: 8,
+  winXp: 20,
+  xpToNext: (level: number) => 60 * level,
+  perLevel: 0.1, // +10% health and damage per level above 1
+  max: 10,
 };

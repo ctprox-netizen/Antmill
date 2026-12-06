@@ -1,12 +1,14 @@
 // Screens, input and the game loop.
-import { BATTLE, CAMPAIGN, ORIGINS, SKILLS, UNITS, type Origin } from './data.ts';
+import { BATTLE, CAMPAIGN, HERO_LEVEL, ORIGINS, SKILLS, UNITS, type UnitKind } from './data.ts';
 import { makeIsland } from './island.ts';
 import {
-  HERO_POOL, canHire, hero, heroesLeft, hire, joinHero, moveHero, moveSoldier, newArmy, nextChapter, promote, promotions, settle, soldier, type Army,
+  HERO_POOL, canHire, headcount, hero, heroPower, heroesLeft, hire, joinHero, moveHero, moveSoldier, newArmy, nextChapter, promote, promotions,
+  rollStart, settle, soldier, type Army, type Hero,
 } from './army.ts';
+import { rng } from './hex.ts';
 import { choices, finished, go, type Place } from './route.ts';
 import { order, result, startBattle, step, useSkill, type Battle } from './battle.ts';
-import { View, loadAssets } from './view.ts';
+import { Preview, View, loadAssets } from './view.ts';
 
 const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
 const canvas = $<HTMLCanvasElement>('game');
@@ -26,6 +28,7 @@ const islandSeed = () => runSeed * 97 + army.island;
 
 const assets = await loadAssets((d, n) => ($('load-pct').textContent = `${Math.round((d / n) * 100)}%`));
 const view = new View(canvas, assets);
+const preview = new Preview($<HTMLCanvasElement>('preview'), assets);
 $('loading').hidden = true;
 addEventListener('resize', () => view.resize());
 view.resize();
@@ -36,28 +39,72 @@ function show(id: 'begin' | 'map' | 'village' | 'setup' | 'hud' | 'end') {
 }
 const here = (): Place | null => (army.route.row < 0 ? null : army.route.rows[army.route.row][army.route.col]);
 
-// ---------- start of a run: origin and first hero ----------
+// ---------- a unit's card: turning model on the left, stats beside it (begin and roster screens) ----------
+type Pick = { hero: Hero } | { kind: UnitKind; count?: number; squad?: number };
+
+function stage(into: string, p: Pick | null, extra: Node[] = []) {
+  $(into).querySelector('.model')!.append(preview.canvas);
+  const box = $(into).querySelector('.stats')!;
+  if (!p) return box.replaceChildren(el('p', { className: 'hint' }, '목록에서 병사를 고르세요'));
+  const h = 'hero' in p ? p.hero : null;
+  const kind = h ? h.kind : (p as { kind: UnitKind }).kind;
+  preview.show(kind);
+  const st = UNITS[kind], pow = h ? heroPower(h) : 1;
+  const row = (k: string, v: string) => el('div', { className: 'stat' }, el('span', {}, k), el('b', {}, v));
+  const title = h ? `${h.name}` : st.name;
+  const sub = h
+    ? `장수 · Lv ${h.level} · ${st.name}${h.injured ? ' · 부상' : ''}`
+    : `${ORIGINS[st.origin!].name} ${st.tier}티어${'count' in p && p.count ? ` · ${p.count}명` : ''}`;
+  box.replaceChildren(
+    el('h2', {}, title), el('p', { className: 'sub' }, sub),
+    ...(h ? [el('div', { className: 'xp' }, el('i', { style: `width:${(h.xp / HERO_LEVEL.xpToNext(h.level)) * 100}%` })),
+      el('p', { className: 'sub' }, `경험 ${h.xp}/${HERO_LEVEL.xpToNext(h.level)}`)] : []),
+    row('체력', String(Math.round(st.hp * pow))),
+    row('공격력', String(Math.round(st.dmg * pow * 10) / 10)),
+    row('공격 간격', `${st.cooldown}초`),
+    row('사거리', st.ranged ? `${st.range} (원거리)` : '근접'),
+    row('이동 속도', String(st.speed)),
+    ...(st.armor ? [row('받는 피해', `${Math.round(st.armor * 100)}%`)] : []),
+    el('p', { className: 'note' }, st.note),
+    ...extra,
+  );
+}
+
+// ---------- start of a run: draw a hero and two soldiers ----------
+let draw: { heroId: number; kinds: UnitKind[] };
+let rerolls = 0;
+let drawRand = rng(1);
 function showBegin() {
   fighting = false;
   runSeed = Date.now() % 100000;
-  let origin: Origin = 'coast';
-  let heroId = HERO_POOL[0].id;
-  const radio = (box: HTMLElement, items: { id: string; title: string; note: string }[], pick: () => string, set: (id: string) => void) => {
-    const draw = () => box.replaceChildren(...items.map((it) => {
-      const b = el('button', { onclick: () => { set(it.id); draw(); } }, it.title, el('small', {}, it.note));
-      b.setAttribute('role', 'radio');
-      b.setAttribute('aria-checked', String(pick() === it.id));
-      return b;
-    }));
-    draw();
-  };
-  radio($('origins'), (Object.keys(ORIGINS) as Origin[]).map((o) => ({ id: o, title: ORIGINS[o].name, note: ORIGINS[o].blurb })),
-    () => origin, (id) => (origin = id as Origin));
-  radio($('heroes'), HERO_POOL.map((h) => ({ id: String(h.id), title: h.name, note: `${UNITS[h.kind].name} · ${SKILLS[h.skill].name}` })),
-    () => String(heroId), (id) => (heroId = Number(id)));
-  $('go').onclick = () => { army = newArmy(origin, heroId, runSeed); showMap(); };
+  drawRand = rng(runSeed);
+  rerolls = CAMPAIGN.rerolls;
+  roll();
   show('begin');
 }
+
+function roll() {
+  draw = rollStart(drawRand);
+  const h: Hero = { ...HERO_POOL.find((x) => x.id === draw.heroId)!, injured: 0, level: 1, xp: 0 };
+  const cards: { pick: Pick; title: string; sub: string; elite: boolean }[] = [
+    { pick: { hero: h }, title: h.name, sub: `장수 · ${SKILLS[h.skill].name}`, elite: true },
+    ...draw.kinds.map((k) => ({ pick: { kind: k }, title: UNITS[k].name, sub: `${UNITS[k].tier}티어`, elite: UNITS[k].tier === 2 })),
+  ];
+  const pickCard = (i: number) => {
+    stage('begin-stage', cards[i].pick);
+    [...$('draw').children].forEach((c, j) => c.setAttribute('aria-pressed', String(i === j)));
+  };
+  $('draw').replaceChildren(...cards.map((c, i) => {
+    const b = el('button', { className: `card-draw${c.elite ? ' elite' : ''}`, onclick: () => pickCard(i) }, el('b', {}, c.title), el('small', {}, c.sub));
+    b.style.animationDelay = `${i * 0.18}s`;
+    return b;
+  }));
+  pickCard(0);
+  $('reroll').textContent = `다시 뽑기 (${rerolls})`;
+  $<HTMLButtonElement>('reroll').disabled = rerolls <= 0;
+}
+$('reroll').onclick = () => { if (rerolls-- > 0) roll(); };
+$('go').onclick = () => { army = newArmy(draw.heroId, draw.kinds, runSeed); showMap(); };
 
 // ---------- the route map ----------
 const ICON = { battle: '⚔', village: '⌂', boss: '☠' } as const;
@@ -130,6 +177,7 @@ $('leave').onclick = () => { if (finished(army.route)) nextChapter(army); showMa
 let beforeBattle = false;
 function showSetup(battleNext: boolean) {
   fighting = false;
+  picked = null;
   beforeBattle = battleNext;
   if (battleNext) {
     battle = startBattle(makeIsland(islandSeed()), army, islandSeed(), here()?.type === 'boss');
@@ -140,37 +188,67 @@ function showSetup(battleNext: boolean) {
 }
 $('back').onclick = () => showMap();
 
+let picked: Pick | null = null;
 function renderSetup() {
   const boss = here()?.type === 'boss';
   $('setup-title').innerHTML = beforeBattle
     ? `${army.island}번째 섬${boss ? ' <span class="boss">· 망자 장군이 온다</span>' : ''}`
-    : '분대 편성';
-  $('gold').textContent = `금 ${army.gold}`;
+    : '부대';
+  $('gold').textContent = `금 ${army.gold} · 병사 ${army.soldiers.length}/${CAMPAIGN.squads * CAMPAIGN.squadCap}`;
   $('start').hidden = !beforeBattle;
   $('back').hidden = beforeBattle;
 
-  $('squads').replaceChildren(...army.squads.map((q, i) => {
-    const sec = el('section', { className: 'squad' });
+  const rows: HTMLElement[] = [];
+  army.squads.forEach((q, i) => {
     const pickHero = el('select', { onchange: (e: Event) => { moveHero(army, Number((e.target as HTMLSelectElement).value), i); renderSetup(); } });
     pickHero.setAttribute('aria-label', `${i + 1}분대 장수`);
     pickHero.append(el('option', { value: '', selected: q.hero === null, disabled: true }, '장수 없음'));
-    for (const h of army.heroes)
-      pickHero.append(el('option', { value: String(h.id), selected: q.hero === h.id }, `${h.name} (${SKILLS[h.skill].name})${h.injured ? ' · 부상' : ''}`));
-    sec.append(el('h2', {}, `${i + 1}분대 `, army.heroes.length ? pickHero : '', el('small', {}, ` ${q.soldiers.length}/${CAMPAIGN.squadCap}`)));
-    for (const id of q.soldiers) {
-      const s = soldier(army, id);
-      const row = el('div', { className: 'soldier' }, el('div', { className: 'who' }, s.name, el('small', {}, `${UNITS[s.kind].name} · 경험 ${s.xp}`)));
-      for (const to of promotions(s)) row.append(el('button', { onclick: () => { promote(s, to); renderSetup(); } }, UNITS[to].name));
-      army.squads.forEach((other, j) => {
-        if (j === i) return;
-        const mv = el('button', { onclick: () => { moveSoldier(army, id, j); renderSetup(); }, disabled: other.soldiers.length >= CAMPAIGN.squadCap }, String(j + 1));
-        mv.setAttribute('aria-label', `${s.name}을 ${j + 1}분대로`);
-        row.append(mv);
-      });
-      sec.append(row);
+    for (const h of army.heroes) pickHero.append(el('option', { value: String(h.id), selected: q.hero === h.id }, `${h.name} Lv${h.level}${h.injured ? ' · 부상' : ''}`));
+    rows.push(el('h3', {}, `${i + 1}분대`, el('small', {}, ` ${q.soldiers.length}/${CAMPAIGN.squadCap}`), army.heroes.length ? pickHero : ''));
+    const line = (p: Pick, label: string, sub: string, on: boolean) => {
+      const b = el('button', { className: 'line', onclick: () => { picked = p; renderSetup(); } }, el('span', {}, label), el('small', {}, sub));
+      b.setAttribute('aria-pressed', String(on));
+      rows.push(b);
+    };
+    if (q.hero !== null) {
+      const h = hero(army, q.hero);
+      line({ hero: h }, `★ ${h.name}`, `Lv ${h.level}${h.injured ? ' · 부상' : ''}`, !!picked && 'hero' in picked && picked.hero.id === h.id);
     }
-    return sec;
-  }));
+    const kinds = new Map<UnitKind, number>();
+    for (const id of q.soldiers) { const k = soldier(army, id).kind; kinds.set(k, (kinds.get(k) ?? 0) + 1); }
+    for (const [k, n] of kinds) {
+      const ready = q.soldiers.filter((id) => promotions(soldier(army, id)).length && soldier(army, id).kind === k).length;
+      line({ kind: k, count: n, squad: i }, `${UNITS[k].tier}티어 ${UNITS[k].name}`, `×${n}${ready ? ` · 승급 ${ready}` : ''}`,
+        !!picked && 'kind' in picked && picked.kind === k && picked.squad === i);
+    }
+    if (!q.soldiers.length && q.hero === null) rows.push(el('p', { className: 'empty' }, '비어 있음'));
+  });
+  $('squads').replaceChildren(...rows);
+
+  // keep the selection pointing at something that still exists
+  if (picked && 'kind' in picked) {
+    const q = army.squads[picked.squad!];
+    const n = q.soldiers.filter((id) => soldier(army, id).kind === (picked as { kind: UnitKind }).kind).length;
+    picked = n ? { ...picked, count: n } : null;
+  }
+  if (!picked) {
+    const q = army.squads.find((x) => x.hero !== null || x.soldiers.length);
+    if (q?.hero != null) picked = { hero: hero(army, q.hero) };
+  }
+  const extra: Node[] = [];
+  if (picked && 'kind' in picked) {
+    const sq = picked.squad!, kind = picked.kind;
+    const mine = army.squads[sq].soldiers.map((id) => soldier(army, id)).filter((x) => x.kind === kind);
+    const ready = mine.filter((x) => promotions(x).length);
+    const best = Math.max(...mine.map((x) => x.xp));
+    extra.push(el('p', { className: 'sub' }, `경험 ${best}/${CAMPAIGN.promoteXp} (가장 높은 병사)`));
+    if (ready.length) extra.push(el('div', { className: 'acts' }, ...promotions(ready[0]).map((to) =>
+      el('button', { onclick: () => { promote(ready[0], to); picked = { kind: to, squad: sq }; renderSetup(); } }, `${UNITS[to].name}(으)로 승급`))));
+    extra.push(el('div', { className: 'acts' }, ...army.squads.map((other, j) => j === sq ? null : el('button', {
+      onclick: () => { moveSoldier(army, mine[0].id, j); renderSetup(); }, disabled: other.soldiers.length >= CAMPAIGN.squadCap,
+    }, `1명 → ${j + 1}분대`)).filter((x): x is HTMLButtonElement => !!x)));
+  }
+  stage('setup-stage', picked, extra);
   $<HTMLButtonElement>('start').disabled = !army.squads.some((q) => q.soldiers.length || (q.hero !== null && !hero(army, q.hero).injured));
 }
 
@@ -249,9 +327,10 @@ function finish(won: boolean) {
   $('end-title').textContent = won ? `${battle.n}번째 섬을 지켜냈다` : '군대가 쓰러졌다';
   $('end-body').replaceChildren(
     el('p', {}, `금 +${rep.gold} (집 ${res.housesStanding}채, 처치 ${[...res.kills.values()].reduce((a, b) => a + b, 0)}) · 가진 금 ${army.gold}`),
-    el('p', {}, `전사: ${names(rep.dead)}`),
-    el('p', {}, `쓰러졌지만 살아남음: ${names(rep.survived)}`),
+    el('p', {}, `전사: ${headcount(rep.dead) || '없음'}`),
+    el('p', {}, `쓰러졌지만 살아남음: ${headcount(rep.survived) || '없음'}`),
     el('p', {}, `부상당한 장수: ${names(rep.injured)}`),
+    ...rep.levelUps.map((h) => el('p', { className: 'up' }, `${h.name} 레벨 ${h.level}!`)),
   );
   const next = $<HTMLButtonElement>('next');
   next.hidden = !won;
@@ -343,6 +422,7 @@ function frame(now: number) {
     if ((hudTick -= real) <= 0) { updateHud(); hudTick = 0.1; }
   }
   view.frame(real * (fighting ? scale : 1), real);
+  if (!$('begin').hidden || !$('setup').hidden) preview.frame(real);
   requestAnimationFrame(frame);
 }
 requestAnimationFrame(frame);

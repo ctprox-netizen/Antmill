@@ -12,11 +12,16 @@
 
   <div id="loading" class="panel center">불러오는 중… <span id="load-pct">0%</span></div>
 
-  <section id="begin" class="panel sheet" hidden aria-labelledby="begin-title">
-    <h1 id="begin-title">출신지와 장수를 고르세요</h1>
-    <div id="origins" class="choices" role="radiogroup" aria-label="출신지"></div>
-    <div id="heroes" class="choices" role="radiogroup" aria-label="장수"></div>
-    <footer><button id="go" class="primary">출발</button></footer>
+  <section id="begin" class="panel sheet wide" hidden aria-labelledby="begin-title">
+    <h1 id="begin-title">첫 부대 뽑기</h1>
+    <div class="roster">
+      <div id="begin-stage" class="stage"><div class="model"></div><div class="stats"></div></div>
+      <div class="list">
+        <p class="hint">장수 1명과 병사 2명이 함께 출발합니다. 마음에 들지 않으면 다시 뽑으세요.</p>
+        <div id="draw" class="draw"></div>
+      </div>
+    </div>
+    <footer><button id="reroll"></button><button id="go" class="primary">출발</button></footer>
   </section>
 
   <section id="map" class="panel sheet" hidden aria-labelledby="map-title">
@@ -25,7 +30,7 @@
       <p class="hint">빛나는 곳 중 하나를 골라 나아갑니다. 섬은 전투, 집은 마을(고용), 해골은 망자 장군입니다.</p>
     </header>
     <div id="route" class="route"></div>
-    <footer><span id="map-gold"></span><button id="squads-btn">분대 편성</button></footer>
+    <footer><span id="map-gold"></span><button id="squads-btn">부대</button></footer>
   </section>
 
   <section id="village" class="panel sheet" hidden aria-labelledby="village-title">
@@ -35,12 +40,12 @@
     <footer><span id="village-gold"></span><button id="leave" class="primary">떠나기</button></footer>
   </section>
 
-  <section id="setup" class="panel sheet" hidden aria-labelledby="setup-title">
-    <header>
-      <h1 id="setup-title"></h1>
-      <p class="hint">숫자 버튼으로 병사를 다른 분대로 옮깁니다. 훈련을 마친 병사(경험 20)는 승급할 수 있습니다.</p>
-    </header>
-    <div id="squads" class="squads"></div>
+  <section id="setup" class="panel sheet wide" hidden aria-labelledby="setup-title">
+    <h1 id="setup-title"></h1>
+    <div class="roster">
+      <div id="setup-stage" class="stage"><div class="model"></div><div class="stats"></div></div>
+      <div id="squads" class="list"></div>
+    </div>
     <footer><span id="gold"></span><button id="back">지도로</button><button id="start" class="primary">전투 시작</button></footer>
   </section>
 
@@ -65,6 +70,7 @@
     <footer><button id="again">처음부터</button><button id="next" class="primary">지도로</button></footer>
   </section>
 
+  <canvas id="preview" aria-hidden="true"></canvas>
   <div id="turn" class="panel center">화면을 가로로 돌려 주세요</div>
   <script type="module" src="/src/main.ts"></script>
 </body>
