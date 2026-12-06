@@ -1,6 +1,7 @@
 // The player's army between battles: soldiers, heroes, free-form squads, promotions, hiring, who died.
-import { CAMPAIGN, ORIGINS, PROMOTIONS, isBossIsland, type Origin, type UnitKind } from './data.ts';
+import { CAMPAIGN, ORIGINS, PROMOTIONS, type Origin, type UnitKind } from './data.ts';
 import { rng } from './hex.ts';
+import { makeRoute, type Place, type Route } from './route.ts';
 
 export interface Soldier { id: number; name: string; kind: UnitKind; xp: number }
 export interface Hero { id: number; name: string; kind: 'heroRally' | 'heroWall'; skill: 'rally' | 'wall'; injured: number }
@@ -12,6 +13,8 @@ export interface Army {
   squads: Squad[]; // always CAMPAIGN.squads long; empty ones stay home
   gold: number;
   island: number; // the island fought next, from 1
+  route: Route;
+  seed: number;
   nextId: number;
   rand: () => number;
 }
@@ -28,10 +31,10 @@ const NAMES = ['도윤', '하람', '서진', '무결', '태오', '이안', '건�
 export function newArmy(origin: Origin, heroId: number, seed: number): Army {
   const army: Army = {
     origin, heroes: [], soldiers: [], squads: [...Array(CAMPAIGN.squads)].map(() => ({ soldiers: [], hero: null })),
-    gold: 0, island: 1, nextId: 100, rand: rng(seed),
+    gold: 0, island: 1, route: makeRoute(seed, 1), seed, nextId: 100, rand: rng(seed),
   };
   joinHero(army, heroId);
-  for (let i = 0; i < CAMPAIGN.startSoldiers; i++) addRecruit(army);
+  for (let i = 0; i < CAMPAIGN.startSoldiers; i++) addRecruit(army, origin);
   return army;
 }
 
@@ -49,20 +52,28 @@ export function joinHero(army: Army, id: number) {
   if (free) free.hero = id;
 }
 
-function addRecruit(army: Army) {
+function addRecruit(army: Army, origin: Origin) {
   const used = new Set(army.soldiers.map((s) => s.name));
   const names = NAMES.filter((n) => !used.has(n));
-  const s: Soldier = { id: army.nextId++, name: names[Math.floor(army.rand() * names.length)] ?? '무명', kind: ORIGINS[army.origin].recruit, xp: 0 };
+  const s: Soldier = { id: army.nextId++, name: names[Math.floor(army.rand() * names.length)] ?? '무명', kind: ORIGINS[origin].recruit, xp: 0 };
   army.soldiers.push(s);
   army.squads[roomIn(army)].soldiers.push(s.id);
 }
 
-export const canHire = (army: Army) => army.gold >= CAMPAIGN.hireCost && roomIn(army) >= 0;
-export function hire(army: Army): boolean {
-  if (!canHire(army)) return false;
+/** Hire one recruit from a village, if it has any left and the army has gold and room. */
+export const canHire = (army: Army, village: Place) =>
+  village.type === 'village' && village.stock > 0 && army.gold >= CAMPAIGN.hireCost && roomIn(army) >= 0;
+export function hire(army: Army, village: Place): boolean {
+  if (!canHire(army, village)) return false;
   army.gold -= CAMPAIGN.hireCost;
-  addRecruit(army);
+  village.stock--;
+  addRecruit(army, village.origin!);
   return true;
+}
+
+/** After the last boss of a route, a new and harder chapter begins. */
+export function nextChapter(army: Army) {
+  army.route = makeRoute(army.seed, army.route.chapter + 1);
 }
 
 export function promote(s: Soldier, to: UnitKind) {
@@ -100,7 +111,7 @@ export interface BattleResult {
 export interface Report { gold: number; dead: Soldier[]; survived: Soldier[]; injured: Hero[]; newHero: boolean }
 
 /** Settle a battle: xp, gold, the coin flip for every soldier who went down, and the next island. */
-export function settle(army: Army, res: BattleResult): Report {
+export function settle(army: Army, res: BattleResult, boss: boolean): Report {
   for (const h of army.heroes) h.injured = Math.max(0, h.injured - 1);
   const kills = [...res.kills.values()].reduce((a, b) => a + b, 0);
   const gold = res.housesStanding * CAMPAIGN.goldPerHouse + kills * CAMPAIGN.goldPerKill;
@@ -112,7 +123,7 @@ export function settle(army: Army, res: BattleResult): Report {
   for (const q of army.squads) q.soldiers = q.soldiers.filter((id) => !dead.some((d) => d.id === id));
   const injured = army.heroes.filter((h) => res.fallenHeroes.includes(h.id));
   for (const h of injured) h.injured = 1 + (army.rand() < 0.5 ? 1 : 0);
-  const newHero = res.won && isBossIsland(army.island) && heroesLeft(army).length > 0;
+  const newHero = res.won && boss && heroesLeft(army).length > 0;
   if (res.won) army.island++;
   return { gold, dead, survived, injured, newHero };
 }

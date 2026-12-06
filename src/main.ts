@@ -1,9 +1,10 @@
 // Screens, input and the game loop.
-import { BATTLE, CAMPAIGN, ORIGINS, SKILLS, UNITS, isBossIsland, type Origin } from './data.ts';
+import { BATTLE, CAMPAIGN, ORIGINS, SKILLS, UNITS, type Origin } from './data.ts';
 import { makeIsland } from './island.ts';
 import {
-  HERO_POOL, canHire, hero, heroesLeft, hire, joinHero, moveHero, moveSoldier, newArmy, promote, promotions, settle, soldier, type Army,
+  HERO_POOL, canHire, hero, heroesLeft, hire, joinHero, moveHero, moveSoldier, newArmy, nextChapter, promote, promotions, settle, soldier, type Army,
 } from './army.ts';
+import { choices, finished, go, type Place } from './route.ts';
 import { order, result, startBattle, step, useSkill, type Battle } from './battle.ts';
 import { View, loadAssets } from './view.ts';
 
@@ -28,12 +29,12 @@ const view = new View(canvas, assets);
 $('loading').hidden = true;
 addEventListener('resize', () => view.resize());
 view.resize();
-showBegin();
 if (import.meta.env.DEV) Object.assign(window, { game: { get battle() { return battle; }, get army() { return army; }, view, step, order } });
 
-function show(id: 'begin' | 'setup' | 'hud' | 'end') {
-  for (const s of ['begin', 'setup', 'hud', 'end']) $(s).hidden = s !== id;
+function show(id: 'begin' | 'map' | 'village' | 'setup' | 'hud' | 'end') {
+  for (const s of ['begin', 'map', 'village', 'setup', 'hud', 'end']) $(s).hidden = s !== id;
 }
+const here = (): Place | null => (army.route.row < 0 ? null : army.route.rows[army.route.row][army.route.col]);
 
 // ---------- start of a run: origin and first hero ----------
 function showBegin() {
@@ -54,26 +55,99 @@ function showBegin() {
     () => origin, (id) => (origin = id as Origin));
   radio($('heroes'), HERO_POOL.map((h) => ({ id: String(h.id), title: h.name, note: `${UNITS[h.kind].name} · ${SKILLS[h.skill].name}` })),
     () => String(heroId), (id) => (heroId = Number(id)));
-  $('go').onclick = () => { army = newArmy(origin, heroId, runSeed); showSetup(); };
+  $('go').onclick = () => { army = newArmy(origin, heroId, runSeed); showMap(); };
   show('begin');
 }
 
-// ---------- between islands: squads, promotions, hiring ----------
-function showSetup() {
+// ---------- the route map ----------
+const ICON = { battle: '⚔', village: '⌂', boss: '☠' } as const;
+const LABEL = { battle: '섬', village: '마을', boss: '망자 장군' } as const;
+
+function showMap() {
   fighting = false;
-  battle = startBattle(makeIsland(islandSeed()), army, islandSeed());
-  view.show(battle);
+  show('map');
+  const r = army.route;
+  $('map-title').textContent = `${r.chapter}장 · ${army.island}번째 섬을 향해`;
+  $('map-gold').textContent = `금 ${army.gold} · 병사 ${army.soldiers.length}명`;
+  const W = 100, H = 72, cols = r.rows.length;
+  const pos = (row: number, i: number) => ({ x: 40 + row * W, y: 30 + ((i + 0.5) / r.rows[row].length) * H * 3 });
+  const ns = 'http://www.w3.org/2000/svg';
+  const svg = document.createElementNS(ns, 'svg');
+  svg.setAttribute('viewBox', `0 0 ${40 * 2 + (cols - 1) * W} ${H * 3 + 60}`);
+  const open = new Set(choices(r));
+  r.rows.forEach((row, ri) => row.forEach((p, i) => p.next.forEach((j) => {
+    const a = pos(ri, i), b = pos(ri + 1, j);
+    const line = document.createElementNS(ns, 'line');
+    Object.entries({ x1: a.x, y1: a.y, x2: b.x, y2: b.y }).forEach(([k, v]) => line.setAttribute(k, String(v)));
+    if (ri < r.row && ri + 1 <= r.row) line.classList.add('walked');
+    svg.append(line);
+  })));
+  r.rows.forEach((row, ri) => row.forEach((p, i) => {
+    const { x, y } = pos(ri, i);
+    const g = document.createElementNS(ns, 'g');
+    g.classList.add('place');
+    const reachable = ri === r.row + 1 && open.has(i);
+    if (reachable) g.classList.add('open');
+    if (ri === r.row && i === r.col) g.classList.add('here');
+    if (ri <= r.row) g.classList.add('past');
+    const name = p.type === 'village' ? `${ORIGINS[p.origin!].name} 마을` : LABEL[p.type];
+    g.innerHTML = `<circle cx="${x}" cy="${y}" r="22"/><text x="${x}" y="${y}">${ICON[p.type]}</text><text class="label" x="${x}" y="${y + 36}">${name}</text>`;
+    if (reachable) {
+      g.setAttribute('tabindex', '0');
+      g.setAttribute('role', 'button');
+      g.setAttribute('aria-label', name);
+      const pick = () => enter(i);
+      g.addEventListener('click', pick);
+      g.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') pick(); });
+    }
+    svg.append(g);
+  }));
+  $('route').replaceChildren(svg);
+}
+
+function enter(col: number) {
+  const p = go(army.route, col);
+  if (p.type === 'village') showVillage(p);
+  else showSetup(true);
+}
+
+$('squads-btn').onclick = () => showSetup(false);
+
+// ---------- a village: hire its people ----------
+function showVillage(v: Place) {
+  show('village');
+  const o = ORIGINS[v.origin!];
+  $('village-title').textContent = `${o.name} 마을`;
+  $('village-text').textContent = `${o.blurb}. ${UNITS[o.recruit].name}을 금 ${CAMPAIGN.hireCost}에 고용할 수 있습니다. (남은 지원자 ${v.stock}명)`;
+  $('village-gold').textContent = `금 ${army.gold} · 병사 ${army.soldiers.length}/${CAMPAIGN.squads * CAMPAIGN.squadCap}명`;
+  const btn = el('button', { onclick: () => { hire(army, v); showVillage(v); }, disabled: !canHire(army, v) },
+    `${UNITS[o.recruit].name} 고용`, el('small', {}, `금 ${CAMPAIGN.hireCost}`));
+  $('village-hire').replaceChildren(btn);
+}
+$('leave').onclick = () => { if (finished(army.route)) nextChapter(army); showMap(); };
+
+// ---------- squads, promotions; before a battle or from the map ----------
+let beforeBattle = false;
+function showSetup(battleNext: boolean) {
+  fighting = false;
+  beforeBattle = battleNext;
+  if (battleNext) {
+    battle = startBattle(makeIsland(islandSeed()), army, islandSeed(), here()?.type === 'boss');
+    view.show(battle);
+  }
   show('setup');
   renderSetup();
 }
+$('back').onclick = () => showMap();
 
 function renderSetup() {
-  const boss = isBossIsland(army.island);
-  $('setup-title').innerHTML = `${army.island}번째 섬 · ${ORIGINS[army.origin].name}${boss ? ' <span class="boss">· 망자 장군이 온다</span>' : ''}`;
+  const boss = here()?.type === 'boss';
+  $('setup-title').innerHTML = beforeBattle
+    ? `${army.island}번째 섬${boss ? ' <span class="boss">· 망자 장군이 온다</span>' : ''}`
+    : '분대 편성';
   $('gold').textContent = `금 ${army.gold}`;
-  $('hire').textContent = `${UNITS[ORIGINS[army.origin].recruit].name} 고용 (금 ${CAMPAIGN.hireCost})`;
-  $<HTMLButtonElement>('hire').disabled = !canHire(army);
-  $('hire').onclick = () => { hire(army); renderSetup(); };
+  $('start').hidden = !beforeBattle;
+  $('back').hidden = beforeBattle;
 
   $('squads').replaceChildren(...army.squads.map((q, i) => {
     const sec = el('section', { className: 'squad' });
@@ -101,7 +175,7 @@ function renderSetup() {
 }
 
 $('start').onclick = () => {
-  battle = startBattle(makeIsland(islandSeed()), army, islandSeed());
+  battle = startBattle(makeIsland(islandSeed()), army, islandSeed(), here()?.type === 'boss');
   view.show(battle);
   show('hud');
   fighting = true;
@@ -170,7 +244,7 @@ function toast(text: string) {
 function finish(won: boolean) {
   fighting = false;
   const res = result(battle);
-  const rep = settle(army, res);
+  const rep = settle(army, res, battle.boss);
   const names = (xs: { name: string }[]) => xs.map((x) => x.name).join(', ') || '없음';
   $('end-title').textContent = won ? `${battle.n}번째 섬을 지켜냈다` : '군대가 쓰러졌다';
   $('end-body').replaceChildren(
@@ -192,7 +266,7 @@ function finish(won: boolean) {
   show('end');
 }
 
-$('next').onclick = () => showSetup();
+$('next').onclick = () => { if (finished(army.route)) nextChapter(army); showMap(); };
 $('again').onclick = () => showBegin();
 
 // ---------- input: tap to select/order, drag to pan, pinch or wheel to zoom ----------
@@ -272,3 +346,4 @@ function frame(now: number) {
   requestAnimationFrame(frame);
 }
 requestAnimationFrame(frame);
+showBegin();

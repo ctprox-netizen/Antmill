@@ -57,3 +57,16 @@ button:focus-visible { outline: 3px solid #ffd45c; outline-offset: 2px; }
 .choices button[aria-checked="true"] { border-color: #ffd45c; }
 .choices button small { display: block; color: #b8cbd6; font-size: 12px; margin-top: 2px; }
 .boss { color: #ff8a7a; }
+.route { overflow: auto; min-height: 0; }
+.route svg { display: block; width: 100%; height: auto; min-width: 560px; }
+.route line { stroke: #4b6d80; stroke-width: 3; }
+.route line.walked { stroke: #ffd45c; }
+.route .place circle { fill: #2d4f63; stroke: #4b6d80; stroke-width: 3; }
+.route .place text { fill: #fff; font-size: 22px; text-anchor: middle; dominant-baseline: central; pointer-events: none; }
+.route .place text.label { font-size: 12px; fill: #b8cbd6; }
+.route .place.open { cursor: pointer; }
+.route .place.open circle { stroke: #ffd45c; fill: #3a6a84; animation: glow 1.2s ease-in-out infinite alternate; }
+.route .place.here circle { fill: #e7a83a; stroke: #ffd45c; }
+.route .place.past circle { opacity: 0.5; }
+.route .place:focus-visible circle { stroke: #fff; stroke-width: 5; }
+@keyframes glow { to { stroke-width: 6; } }
