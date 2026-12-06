@@ -1,127 +1,157 @@
 // Screens, input and the game loop.
-import { BATTLE, CAMPAIGN, SKILLS, UNITS } from './data.ts';
+import { BATTLE, CAMPAIGN, ORIGINS, SKILLS, UNITS, isBossIsland, type Origin } from './data.ts';
 import { makeIsland } from './island.ts';
-import { newArmy, promote, promotions, settle, soldier, transfer, type Army } from './army.ts';
-import { order, result, startBattle, step, unitsOn, useSkill, type Battle } from './battle.ts';
-import { rng } from './hex.ts';
+import {
+  HERO_POOL, canHire, hero, heroesLeft, hire, joinHero, moveHero, moveSoldier, newArmy, promote, promotions, settle, soldier, type Army,
+} from './army.ts';
+import { order, result, startBattle, step, useSkill, type Battle } from './battle.ts';
 import { View, loadAssets } from './view.ts';
 
 const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
 const canvas = $<HTMLCanvasElement>('game');
+const el = <K extends keyof HTMLElementTagNameMap>(tag: K, props: Record<string, unknown> = {}, ...kids: (Node | string)[]): HTMLElementTagNameMap[K] => {
+  const e = Object.assign(document.createElement(tag), props);
+  e.append(...kids);
+  return e;
+};
 
-let seed = (Date.now() % 100000) + 1;
-let army: Army = newArmy(seed);
+let runSeed = Date.now() % 100000;
+let army: Army;
 let battle: Battle;
-let view: View;
 let paused = false;
 let fighting = false;
 let toastTimer = 0;
+const islandSeed = () => runSeed * 97 + army.island;
 
 const assets = await loadAssets((d, n) => ($('load-pct').textContent = `${Math.round((d / n) * 100)}%`));
-view = new View(canvas, assets);
+const view = new View(canvas, assets);
 $('loading').hidden = true;
 addEventListener('resize', () => view.resize());
 view.resize();
-showSetup();
-if (import.meta.env.DEV) Object.assign(window, { game: { get battle() { return battle; }, view, step, order } });
+showBegin();
+if (import.meta.env.DEV) Object.assign(window, { game: { get battle() { return battle; }, get army() { return army; }, view, step, order } });
 
-// ---------- setup ----------
+function show(id: 'begin' | 'setup' | 'hud' | 'end') {
+  for (const s of ['begin', 'setup', 'hud', 'end']) $(s).hidden = s !== id;
+}
+
+// ---------- start of a run: origin and first hero ----------
+function showBegin() {
+  fighting = false;
+  runSeed = Date.now() % 100000;
+  let origin: Origin = 'coast';
+  let heroId = HERO_POOL[0].id;
+  const radio = (box: HTMLElement, items: { id: string; title: string; note: string }[], pick: () => string, set: (id: string) => void) => {
+    const draw = () => box.replaceChildren(...items.map((it) => {
+      const b = el('button', { onclick: () => { set(it.id); draw(); } }, it.title, el('small', {}, it.note));
+      b.setAttribute('role', 'radio');
+      b.setAttribute('aria-checked', String(pick() === it.id));
+      return b;
+    }));
+    draw();
+  };
+  radio($('origins'), (Object.keys(ORIGINS) as Origin[]).map((o) => ({ id: o, title: ORIGINS[o].name, note: ORIGINS[o].blurb })),
+    () => origin, (id) => (origin = id as Origin));
+  radio($('heroes'), HERO_POOL.map((h) => ({ id: String(h.id), title: h.name, note: `${UNITS[h.kind].name} · ${SKILLS[h.skill].name}` })),
+    () => String(heroId), (id) => (heroId = Number(id)));
+  $('go').onclick = () => { army = newArmy(origin, heroId, runSeed); showSetup(); };
+  show('begin');
+}
+
+// ---------- between islands: squads, promotions, hiring ----------
 function showSetup() {
   fighting = false;
-  battle = startBattle(makeIsland(seed), army, seed);
+  battle = startBattle(makeIsland(islandSeed()), army, islandSeed());
   view.show(battle);
-  $('hud').hidden = true;
-  $('end').hidden = true;
-  $('setup').hidden = false;
+  show('setup');
   renderSetup();
 }
 
 function renderSetup() {
+  const boss = isBossIsland(army.island);
+  $('setup-title').innerHTML = `${army.island}번째 섬 · ${ORIGINS[army.origin].name}${boss ? ' <span class="boss">· 망자 장군이 온다</span>' : ''}`;
   $('gold').textContent = `금 ${army.gold}`;
-  const box = $('squads');
-  box.replaceChildren();
-  army.heroes.forEach((h, i) => {
-    const sec = document.createElement('section');
-    sec.className = 'squad';
-    const skill = SKILLS[h.skill];
-    sec.innerHTML = `<h2>${h.name} <small>${UNITS[h.kind].name} · ${skill.name} · ${army.squads[i].length}/${CAMPAIGN.squadCap}명${h.injured ? ' · 부상으로 쉼' : ''}</small></h2>`;
-    for (const id of army.squads[i]) {
+  $('hire').textContent = `${UNITS[ORIGINS[army.origin].recruit].name} 고용 (금 ${CAMPAIGN.hireCost})`;
+  $<HTMLButtonElement>('hire').disabled = !canHire(army);
+  $('hire').onclick = () => { hire(army); renderSetup(); };
+
+  $('squads').replaceChildren(...army.squads.map((q, i) => {
+    const sec = el('section', { className: 'squad' });
+    const pickHero = el('select', { onchange: (e: Event) => { moveHero(army, Number((e.target as HTMLSelectElement).value), i); renderSetup(); } });
+    pickHero.setAttribute('aria-label', `${i + 1}분대 장수`);
+    pickHero.append(el('option', { value: '', selected: q.hero === null, disabled: true }, '장수 없음'));
+    for (const h of army.heroes)
+      pickHero.append(el('option', { value: String(h.id), selected: q.hero === h.id }, `${h.name} (${SKILLS[h.skill].name})${h.injured ? ' · 부상' : ''}`));
+    sec.append(el('h2', {}, `${i + 1}분대 `, army.heroes.length ? pickHero : '', el('small', {}, ` ${q.soldiers.length}/${CAMPAIGN.squadCap}`)));
+    for (const id of q.soldiers) {
       const s = soldier(army, id);
-      const row = document.createElement('div');
-      row.className = 'soldier';
-      row.innerHTML = `<div class="who">${s.name}<small>${UNITS[s.kind].name} · 경험 ${s.xp}</small></div>`;
-      for (const to of promotions(s)) {
-        const b = document.createElement('button');
-        b.textContent = UNITS[to].name;
-        b.onclick = () => { promote(s, to); renderSetup(); };
-        row.append(b);
-      }
-      const mv = document.createElement('button');
-      mv.textContent = '⇄';
-      mv.setAttribute('aria-label', `${s.name}을 다른 분대로`);
-      mv.disabled = army.squads[1 - i].length >= CAMPAIGN.squadCap;
-      mv.onclick = () => { transfer(army, id, 1 - i); renderSetup(); };
-      row.append(mv);
+      const row = el('div', { className: 'soldier' }, el('div', { className: 'who' }, s.name, el('small', {}, `${UNITS[s.kind].name} · 경험 ${s.xp}`)));
+      for (const to of promotions(s)) row.append(el('button', { onclick: () => { promote(s, to); renderSetup(); } }, UNITS[to].name));
+      army.squads.forEach((other, j) => {
+        if (j === i) return;
+        const mv = el('button', { onclick: () => { moveSoldier(army, id, j); renderSetup(); }, disabled: other.soldiers.length >= CAMPAIGN.squadCap }, String(j + 1));
+        mv.setAttribute('aria-label', `${s.name}을 ${j + 1}분대로`);
+        row.append(mv);
+      });
       sec.append(row);
     }
-    box.append(sec);
-  });
-  $<HTMLButtonElement>('start').disabled = army.heroes.every((h) => h.injured);
+    return sec;
+  }));
+  $<HTMLButtonElement>('start').disabled = !army.squads.some((q) => q.soldiers.length || (q.hero !== null && !hero(army, q.hero).injured));
 }
 
 $('start').onclick = () => {
-  battle = startBattle(makeIsland(seed), army, seed);
+  battle = startBattle(makeIsland(islandSeed()), army, islandSeed());
   view.show(battle);
-  $('setup').hidden = true;
-  $('hud').hidden = false;
+  show('hud');
   fighting = true;
   paused = false;
+  $('pause').textContent = 'Ⅱ';
   select(-1);
   renderCards();
 };
 
 // ---------- battle HUD ----------
+const squadName = (i: number) => {
+  const sq = battle.squads[i];
+  return sq.hero ? hero(army, sq.heroId).name : `${i + 1}분대`;
+};
+
 function renderCards() {
-  const box = $('cards');
-  box.replaceChildren();
-  battle.squads.forEach((sq, i) => {
-    const card = document.createElement('div');
-    card.className = 'card';
-    card.innerHTML = `<button class="pick" aria-pressed="false"><span class="name">${army.heroes.find((h) => h.id === sq.heroId)!.name}</span> <span class="count"></span></button>`;
-    const skill = document.createElement('button');
-    skill.className = 'skill';
-    skill.innerHTML = `${SKILLS[sq.skill].name}<i></i>`;
-    skill.onclick = () => useSkill(battle, i);
-    card.querySelector<HTMLButtonElement>('.pick')!.onclick = () => select(view.selected === i ? -1 : i);
-    card.append(skill);
-    box.append(card);
-  });
+  $('cards').replaceChildren(...battle.squads.map((sq, i) => {
+    const card = el('div', { className: 'card' },
+      el('button', { className: 'pick', onclick: () => select(view.selected === i ? -1 : i) }, el('span', { className: 'name' }, squadName(i)), ' ', el('span', { className: 'count' })));
+    if (sq.skill) card.append(el('button', { className: 'skill', onclick: () => useSkill(battle, i) }, SKILLS[sq.skill].name, el('i')));
+    return card;
+  }));
 }
 
 function updateHud() {
   const b = battle;
-  const n = BATTLE.waves.length;
+  const n = b.waves.length;
   const w = Math.min(b.wave + 1, n);
   $('wave').textContent =
     b.phase === 'fog' ? `안개! 상륙까지 ${Math.ceil(b.timer)}초`
     : b.phase === 'wait' ? `상륙 ${w}/${n} · ${Math.ceil(b.timer)}초 뒤`
     : `상륙 ${w}/${n}`;
-  $('houses').textContent = `집 ${[...b.houses.values()].filter((h) => h > 0).length}/${b.houses.size}`;
+  $('houses').textContent = `${b.n}번째 섬 · 집 ${[...b.houses.values()].filter((h) => h > 0).length}/${b.houses.size}`;
   [...$('cards').children].forEach((card, i) => {
     const sq = b.squads[i];
-    const alive = b.units.filter((u) => u.squad === i && u.side === 'ally' && !u.fallen).length;
-    card.classList.toggle('down', sq.hero.fallen);
-    card.querySelector('.count')!.textContent = sq.hero.fallen ? '쓰러짐' : `${alive}명`;
+    const alive = sq.members.filter((u) => !u.fallen).length;
+    card.classList.toggle('down', !alive);
+    card.querySelector('.count')!.textContent = alive ? `${alive}명` : '전멸';
     card.querySelector('.pick')!.setAttribute('aria-pressed', String(view.selected === i));
-    const left = Math.max(0, sq.ready - b.t);
-    const btn = card.querySelector<HTMLButtonElement>('.skill')!;
-    btn.disabled = sq.hero.fallen || left > 0;
-    btn.querySelector('i')!.style.width = `${(left / SKILLS[sq.skill].cooldown) * 100}%`;
+    const btn = card.querySelector<HTMLButtonElement>('.skill');
+    if (btn && sq.skill) {
+      const left = Math.max(0, sq.ready - b.t);
+      btn.disabled = !sq.hero || sq.hero.fallen || left > 0;
+      btn.querySelector('i')!.style.width = `${(left / SKILLS[sq.skill].cooldown) * 100}%`;
+    }
   });
 }
 
 function select(i: number) {
-  if (i >= 0 && (!battle.squads[i] || battle.squads[i].hero.fallen)) i = -1;
+  if (i >= 0 && !battle.squads[i]?.members.some((u) => !u.fallen)) i = -1;
   view.selected = i;
 }
 
@@ -136,32 +166,42 @@ function toast(text: string) {
   toastTimer = window.setTimeout(() => ($('toast').hidden = true), 2500);
 }
 
-// ---------- end ----------
+// ---------- end of an island ----------
 function finish(won: boolean) {
   fighting = false;
-  const rep = settle(army, result(battle), rng(seed * 31));
+  const res = result(battle);
+  const rep = settle(army, res);
   const names = (xs: { name: string }[]) => xs.map((x) => x.name).join(', ') || '없음';
-  $('end-title').textContent = won ? '섬을 지켜냈다' : '섬을 잃었다';
-  $('end-body').innerHTML = `
-    <p>금 +${rep.gold} (집 ${result(battle).housesStanding}채, 처치 ${[...result(battle).kills.values()].reduce((a, b) => a + b, 0)})</p>
-    <p>전사: ${names(rep.dead)}</p>
-    <p>쓰러졌지만 살아남음: ${names(rep.survived)}</p>
-    <p>부상당한 장수: ${names(rep.injured)}</p>`;
-  $<HTMLButtonElement>('next').hidden = !won;
-  $('hud').hidden = true;
-  $('end').hidden = false;
+  $('end-title').textContent = won ? `${battle.n}번째 섬을 지켜냈다` : '군대가 쓰러졌다';
+  $('end-body').replaceChildren(
+    el('p', {}, `금 +${rep.gold} (집 ${res.housesStanding}채, 처치 ${[...res.kills.values()].reduce((a, b) => a + b, 0)}) · 가진 금 ${army.gold}`),
+    el('p', {}, `전사: ${names(rep.dead)}`),
+    el('p', {}, `쓰러졌지만 살아남음: ${names(rep.survived)}`),
+    el('p', {}, `부상당한 장수: ${names(rep.injured)}`),
+  );
+  const next = $<HTMLButtonElement>('next');
+  next.hidden = !won;
+  const recruit = $('recruit');
+  recruit.hidden = !rep.newHero;
+  next.disabled = rep.newHero;
+  if (rep.newHero) {
+    recruit.replaceChildren(el('p', {}, '망자 장군을 물리쳤다. 함께할 장수를 고르세요'), ...heroesLeft(army).map((h) =>
+      el('button', { onclick: () => { joinHero(army, h.id); recruit.hidden = true; next.disabled = false; } },
+        h.name, el('small', {}, `${UNITS[h.kind].name} · ${SKILLS[h.skill].name}`))));
+  }
+  show('end');
 }
 
-$('next').onclick = () => { seed++; showSetup(); };
-$('again').onclick = () => { seed = (Date.now() % 100000) + 1; army = newArmy(seed); showSetup(); };
+$('next').onclick = () => showSetup();
+$('again').onclick = () => showBegin();
 
 // ---------- input: tap to select/order, drag to pan, pinch or wheel to zoom ----------
-const pointers = new Map<number, { x: number; y: number; sx: number; sy: number; t: number }>();
-let pinch = 0;
+const pointers = new Map<number, { x: number; y: number; sx: number; sy: number }>();
+let pinch = false;
 canvas.addEventListener('pointerdown', (e) => {
   canvas.setPointerCapture(e.pointerId);
-  pointers.set(e.pointerId, { x: e.clientX, y: e.clientY, sx: e.clientX, sy: e.clientY, t: performance.now() });
-  pinch = 0;
+  pointers.set(e.pointerId, { x: e.clientX, y: e.clientY, sx: e.clientX, sy: e.clientY });
+  if (pointers.size > 1) pinch = true;
 });
 canvas.addEventListener('pointermove', (e) => {
   const p = pointers.get(e.pointerId);
@@ -170,34 +210,36 @@ canvas.addEventListener('pointermove', (e) => {
     const [a, b] = [...pointers.values()];
     const before = Math.hypot(a.x - b.x, a.y - b.y);
     p.x = e.clientX; p.y = e.clientY;
-    const after = Math.hypot(a.x - b.x, a.y - b.y);
-    if (pinch) view.zoom(after / before);
-    pinch = 1;
+    view.zoom(Math.hypot(a.x - b.x, a.y - b.y) / before);
     return;
   }
   if (Math.hypot(e.clientX - p.sx, e.clientY - p.sy) > 10) view.pan(e.clientX - p.x, e.clientY - p.y);
   p.x = e.clientX; p.y = e.clientY;
 });
-const up = (e: PointerEvent) => {
+canvas.addEventListener('pointerup', (e) => {
   const p = pointers.get(e.pointerId);
   pointers.delete(e.pointerId);
-  if (!p || pinch || Math.hypot(e.clientX - p.sx, e.clientY - p.sy) > 10) return;
+  const wasPinch = pinch;
+  if (!pointers.size) pinch = false;
+  if (!p || wasPinch || Math.hypot(e.clientX - p.sx, e.clientY - p.sy) > 10) return;
   tap(e.clientX, e.clientY);
-};
-canvas.addEventListener('pointerup', up);
-canvas.addEventListener('pointercancel', (e) => pointers.delete(e.pointerId));
+});
+canvas.addEventListener('pointercancel', (e) => { pointers.delete(e.pointerId); if (!pointers.size) pinch = false; });
 canvas.addEventListener('wheel', (e) => { e.preventDefault(); view.zoom(e.deltaY < 0 ? 1.1 : 1 / 1.1); }, { passive: false });
 
 function tap(x: number, y: number) {
   if (!fighting) return;
-  const t = view.pick(x, y);
-  if (!t) return select(-1);
+  const hit = view.pick(x, y);
+  if (!hit) return select(-1);
   if (view.selected < 0) {
-    const mine = unitsOn(battle, t).find((u) => u.side === 'ally');
-    return select(mine ? mine.squad : -1);
+    // the ally nearest the tap, if it is close enough to mean "this one"
+    let best = -1, bd = 1.2;
+    for (const u of battle.units)
+      if (!u.fallen && u.side === 'ally' && Math.hypot(u.x - hit.x, u.z - hit.z) < bd) { bd = Math.hypot(u.x - hit.x, u.z - hit.z); best = u.squad; }
+    return select(best);
   }
-  order(battle, view.selected, t);
-  view.showMarker(t);
+  order(battle, view.selected, hit.tile);
+  view.showMarker(hit.tile);
   select(-1);
 }
 
@@ -206,7 +248,7 @@ addEventListener('keydown', (e) => {
   if (e.key === ' ') $('pause').click();
   else if (e.key === 'q') view.rotate(-1);
   else if (e.key === 'e') view.rotate(1);
-  else if (e.key === '1' || e.key === '2') select(Number(e.key) - 1);
+  else if (['1', '2', '3'].includes(e.key)) select(Number(e.key) - 1);
   else if (e.key === 'Escape') select(-1);
 });
 
@@ -220,7 +262,7 @@ function frame(now: number) {
   if (fighting) {
     step(battle, real * scale);
     for (const e of battle.events) {
-      if (e.type === 'fog') toast('해안에 안개가 낀다. 곧 망자가 올라온다');
+      if (e.type === 'fog') toast(battle.waves[e.wave].includes('general') ? '짙은 안개다. 망자 장군이 온다' : '해안에 안개가 낀다. 곧 망자가 올라온다');
       if (e.type === 'fogLift') toast('안개가 걷혔다');
       if (e.type === 'end') window.setTimeout(() => finish(e.won), 1500);
     }

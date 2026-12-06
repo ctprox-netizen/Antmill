@@ -1,54 +1,107 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { makeIsland } from './island.ts';
-import { newArmy, promote, settle } from './army.ts';
-import { startBattle, step, result, useSkill, unitsOn, type Battle } from './battle.ts';
-import { BATTLE, UNITS } from './data.ts';
-import { rng } from './hex.ts';
+import { linked, makeIsland, steps } from './island.ts';
+import { newArmy, promote, settle, hire, moveSoldier, moveHero, joinHero, type Army } from './army.ts';
+import { startBattle, step, result, useSkill, tileAt, type Battle } from './battle.ts';
+import { CAMPAIGN, PROMOTIONS, UNITS, type Origin } from './data.ts';
+
+/** Twelve promoted soldiers (alternating branches) and both heroes. */
+function veteranArmy(origin: Origin, seed: number): Army {
+  const army = newArmy(origin, 1, seed);
+  army.gold = 1000;
+  while (army.soldiers.length < 12 && hire(army));
+  joinHero(army, 2);
+  army.soldiers.forEach((s, i) => { s.xp = CAMPAIGN.promoteXp; promote(s, PROMOTIONS[s.kind]![i % 2]); });
+  return army;
+}
 
 function run(b: Battle, seconds: number, each?: (b: Battle) => void) {
   for (let t = 0; t < seconds && b.phase !== 'over'; t += 0.05) { step(b, 0.05); each?.(b); }
 }
 
-test('a whole battle ends, and no tile ever holds more than the cap', () => {
-  for (let seed = 1; seed <= 20; seed++) {
-    const army = newArmy(seed);
-    army.soldiers.forEach((s, i) => { if (s.xp >= 20) promote(s, i % 2 ? 'spearman' : 'crossbow'); });
-    const b = startBattle(makeIsland(seed), army, seed);
-    run(b, 900, (b) => {
-      for (const t of b.island.tiles.values()) assert.ok(unitsOn(b, t).length <= BATTLE.tileCap, `seed ${seed} overfull`);
-    });
-    assert.equal(b.phase, 'over', `seed ${seed} never ended`);
-    const r = result(b);
-    const rep = settle(army, r, rng(seed));
-    assert.equal(rep.dead.length + rep.survived.length, r.fallen.length);
-  }
+test('battles end, and nobody walks into the sea or over a cliff', () => {
+  for (const origin of ['coast', 'mountain', 'forest'] as Origin[])
+    for (let seed = 1; seed <= 8; seed++) {
+      const army = veteranArmy(origin, seed);
+      army.island = 1 + (seed % 4);
+      const b = startBattle(makeIsland(seed), army, seed);
+      const was = new Map(b.units.map((u) => [u, u.tile]));
+      run(b, 900, (b) => {
+        for (const u of b.units) {
+          if (u.fallen) continue;
+          const t = tileAt(b, u.x, u.z);
+          assert.ok(t, `${origin} ${seed}: ${u.kind} in the sea`);
+          assert.equal(t, u.tile);
+          const before = was.get(u) ?? t;
+          // one tick can hold two legal hops (a move, then a push), e.g. up a ramp and off its top
+          const ok = before === t || linked(before, t) || steps(b.island, before).some((m) => steps(b.island, m).includes(t));
+          assert.ok(ok, `${origin} ${seed}: ${u.kind} jumped a cliff`);
+          was.set(u, t);
+        }
+      });
+      assert.equal(b.phase, 'over', `${origin} ${seed} never ended`);
+      const r = result(b);
+      const rep = settle(army, r);
+      assert.equal(rep.dead.length + rep.survived.length, r.fallen.length);
+    }
+});
+
+test('a boss island has a general in its last landing', () => {
+  const army = newArmy('coast', 1, 1);
+  army.island = 3;
+  const b = startBattle(makeIsland(1), army, 1);
+  assert.ok(b.waves.at(-1)!.includes('general'));
+  assert.ok(!b.waves[0].includes('general'));
 });
 
 test('a charger that runs into a spearman is stopped and hurt', () => {
-  const isl = makeIsland(3);
-  const army = newArmy(3);
-  const b = startBattle(isl, army, 3);
+  const army = newArmy('coast', 1, 3);
+  const b = startBattle(makeIsland(3), army, 3);
   const spear = b.units.find((u) => !u.hero)!;
   spear.kind = 'spearman';
   spear.hp = spear.maxHp = UNITS.spearman.hp;
-  b.phase = 'fight';
-  const t = spear.tile;
-  b.units.push({ ...spear, id: 999, side: 'enemy', kind: 'charger', squad: -1, soldierId: 0, hp: UNITS.charger.hp, maxHp: UNITS.charger.hp, rising: 0, charged: false, cd: 0, think: 0, tile: t });
+  for (const u of b.units) if (u !== spear && !u.hero) u.fallen = true;
+  b.squads[0].hero!.stun = 1e9; // keep the hero out of it
+  b.squads[0].hero!.x += 0;
+  b.timer = 1e9; // no waves
+  b.units.push({ ...spear, id: 999, side: 'enemy', kind: 'charger', squad: -1, armyId: 0, hero: false, hp: UNITS.charger.hp, maxHp: UNITS.charger.hp,
+    x: spear.x + 0.5, rising: 0, charged: false, cd: 0, think: 0, foe: null, post: null, march: false, route: null });
   const charger = b.units.at(-1)!;
-  for (const u of b.units) if (u !== charger && u !== spear) u.fallen = true;
-  b.squads[0].hero.fallen = false; // keep the battle going
-  b.squads[0].hero.tile = [...isl.tiles.values()].find((x) => x !== t)!;
-  charger.cd = 0;
-  for (let i = 0; i < 4 && !charger.charged; i++) step(b, 0.05);
+  for (let i = 0; i < 20 && !charger.charged; i++) step(b, 0.05);
   assert.ok(charger.charged);
   assert.ok(charger.stun > 0, 'charger stunned');
   assert.ok(charger.hp < UNITS.charger.hp, 'charger hurt');
   assert.equal(spear.hp, UNITS.spearman.hp, 'spearman untouched');
 });
 
-test('skills go on cooldown', () => {
-  const b = startBattle(makeIsland(4), newArmy(4), 4);
+test('only a squad with a hero has a skill, and it goes on cooldown', () => {
+  const army = newArmy('forest', 1, 4);
+  moveSoldier(army, army.squads[0].soldiers[0], 1);
+  const b = startBattle(makeIsland(4), army, 4);
+  assert.equal(b.squads.length, 2);
   assert.ok(useSkill(b, 0));
   assert.ok(!useSkill(b, 0));
+  assert.ok(!useSkill(b, 1));
+});
+
+test('squads: soldiers move freely up to the cap, heroes swap', () => {
+  const army = newArmy('mountain', 1, 5);
+  assert.equal(army.soldiers.length, CAMPAIGN.startSoldiers);
+  assert.equal(army.squads[0].hero, 1);
+  army.gold = 1000;
+  while (hire(army));
+  assert.equal(army.soldiers.length, CAMPAIGN.squads * CAMPAIGN.squadCap);
+  assert.ok(!moveSoldier(army, army.squads[0].soldiers[0], 1), 'full squad refuses');
+  joinHero(army, 2);
+  moveHero(army, 2, 0);
+  assert.equal(army.squads[0].hero, 2);
+  assert.ok(army.squads.some((q) => q.hero === 1));
+});
+
+test('winning a boss island earns a hero', () => {
+  const army = newArmy('coast', 1, 6);
+  army.island = 3;
+  const rep = settle(army, { won: true, kills: new Map(), fallen: [], fallenHeroes: [], housesStanding: 4 });
+  assert.ok(rep.newHero);
+  assert.equal(army.island, 4);
 });

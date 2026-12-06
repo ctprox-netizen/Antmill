@@ -17,8 +17,8 @@ const hex = join(src, 'KayKit-Medieval-Hexagon-Pack-1.0/addons/kaykit_medieval_h
 // Every KayKit character shares one rig, so animations live in two files and the models carry none.
 const ANIMS = {
   anims_hero: [`${adv}/Characters/gltf/Knight.glb`, ['Idle', 'Running_A', '1H_Melee_Attack_Stab', '1H_Melee_Attack_Chop',
-    '2H_Melee_Attack_Chop', '2H_Ranged_Shoot', 'Hit_A', 'Death_A', 'Cheer', 'Blocking']],
-  anims_skel: [`${skel}/Characters/gltf/Skeleton_Minion.glb`, ['Idle', 'Running_A', 'Running_C', '1H_Melee_Attack_Chop',
+    '2H_Melee_Attack_Chop', '2H_Ranged_Shoot', '1H_Ranged_Shoot', 'Dualwield_Melee_Attack_Slice', 'Hit_A', 'Death_A', 'Cheer', 'Blocking']],
+  anims_skel: [`${skel}/Characters/gltf/Skeleton_Minion.glb`, ['Idle', 'Running_A', 'Running_C', '1H_Melee_Attack_Chop', '2H_Melee_Attack_Chop',
     'Hit_A', 'Death_A', 'Spawn_Ground_Skeletons']],
 };
 
@@ -29,6 +29,8 @@ const files = {
   Barbarian: `${adv}/Characters/gltf/Barbarian.glb`,
   Skeleton_Minion: `${skel}/Characters/gltf/Skeleton_Minion.glb`,
   Skeleton_Rogue: `${skel}/Characters/gltf/Skeleton_Rogue.glb`,
+  Skeleton_Warrior: `${skel}/Characters/gltf/Skeleton_Warrior.glb`,
+  Skeleton_Shield: `${skel}/Assets/gltf/Skeleton_Shield_Large_A.gltf`,
   shield_round: `${adv}/Assets/gltf/shield_round.gltf`,
   Skeleton_Blade: `${skel}/Assets/gltf/Skeleton_Blade.gltf`,
   Skeleton_Axe: `${skel}/Assets/gltf/Skeleton_Axe.gltf`,

@@ -7,8 +7,8 @@ import { DIRS, fromWorld, key, ring, toWorld } from './hex.ts';
 import { groundY, type Tile } from './island.ts';
 import type { Battle, Unit } from './battle.ts';
 
-const MODELS = ['Rogue', 'Rogue_Hooded', 'Knight', 'Barbarian', 'Skeleton_Minion', 'Skeleton_Rogue', 'anims_hero', 'anims_skel',
-  'shield_round', 'Skeleton_Blade', 'Skeleton_Axe', 'hex_grass', 'hex_ramp', 'hex_water', 'home_A', 'home_B', 'ruin', 'trees', 'tree', 'rock'] as const;
+const MODELS = ['Rogue', 'Rogue_Hooded', 'Knight', 'Barbarian', 'Skeleton_Minion', 'Skeleton_Rogue', 'Skeleton_Warrior', 'anims_hero', 'anims_skel',
+  'shield_round', 'Skeleton_Blade', 'Skeleton_Axe', 'Skeleton_Shield', 'hex_grass', 'hex_ramp', 'hex_water', 'home_A', 'home_B', 'ruin', 'trees', 'tree', 'rock'] as const;
 type ModelName = (typeof MODELS)[number];
 export type Assets = Record<ModelName, GLTF>;
 
@@ -23,18 +23,26 @@ export async function loadAssets(onProgress: (done: number, total: number) => vo
   return Object.fromEntries(entries) as Assets;
 }
 
-// What each unit kind looks like: base model, which built-in weapon meshes stay visible, what we add to the hands.
-const WEAPON_MESHES = ['1H_Sword_Offhand', 'Badge_Shield', 'Rectangle_Shield', 'Round_Shield', 'Spike_Shield', '1H_Sword', '2H_Sword',
-  'Knife_Offhand', '1H_Crossbow', '2H_Crossbow', 'Knife', 'Throwable', '1H_Axe_Offhand', 'Barbarian_Round_Shield', '1H_Axe', '2H_Axe', 'Mug'];
-interface Look { model: ModelName; show: string[]; right?: 'spear' | 'longSpear' | ModelName; left?: ModelName; scale: number; attack: string; run: string }
+// What each unit kind looks like: base model, which optional meshes (weapons, hats) stay visible, what we add to the hands.
+const OPTIONAL_MESHES = ['1H_Sword_Offhand', 'Badge_Shield', 'Rectangle_Shield', 'Round_Shield', 'Spike_Shield', '1H_Sword', '2H_Sword',
+  'Knife_Offhand', '1H_Crossbow', '2H_Crossbow', 'Knife', 'Throwable', '1H_Axe_Offhand', 'Barbarian_Round_Shield', '1H_Axe', '2H_Axe', 'Mug',
+  'Knight_Helmet', 'Barbarian_Hat'];
+interface Look { model: ModelName; show: string[]; right?: 'spear' | 'longSpear' | ModelName; left?: ModelName; scale: number; attack: string; run?: string }
 const LOOKS: Record<UnitKind, Look> = {
-  conscript: { model: 'Rogue_Hooded', show: [], right: 'spear', left: 'shield_round', scale: 0.32, attack: '1H_Melee_Attack_Stab', run: 'Running_A' },
-  spearman: { model: 'Knight', show: ['Rectangle_Shield'], right: 'longSpear', scale: 0.32, attack: '1H_Melee_Attack_Stab', run: 'Running_A' },
-  crossbow: { model: 'Rogue', show: ['2H_Crossbow'], scale: 0.32, attack: '2H_Ranged_Shoot', run: 'Running_A' },
-  heroRally: { model: 'Barbarian', show: ['2H_Axe'], scale: 0.38, attack: '2H_Melee_Attack_Chop', run: 'Running_A' },
-  heroWall: { model: 'Knight', show: ['1H_Sword', 'Badge_Shield'], scale: 0.38, attack: '1H_Melee_Attack_Chop', run: 'Running_A' },
-  skeleton: { model: 'Skeleton_Minion', show: [], right: 'Skeleton_Blade', scale: 0.32, attack: '1H_Melee_Attack_Chop', run: 'Running_A' },
+  conscript: { model: 'Knight', show: ['Round_Shield'], right: 'spear', scale: 0.32, attack: '1H_Melee_Attack_Stab' },
+  spearman: { model: 'Knight', show: ['Rectangle_Shield', 'Knight_Helmet'], right: 'longSpear', scale: 0.32, attack: '1H_Melee_Attack_Stab' },
+  crossbow: { model: 'Rogue', show: ['2H_Crossbow'], scale: 0.32, attack: '2H_Ranged_Shoot' },
+  highlander: { model: 'Barbarian', show: ['1H_Axe'], scale: 0.33, attack: '1H_Melee_Attack_Chop' },
+  axeman: { model: 'Barbarian', show: ['2H_Axe', 'Barbarian_Hat'], scale: 0.34, attack: '2H_Melee_Attack_Chop' },
+  shieldbearer: { model: 'Barbarian', show: ['1H_Axe', 'Barbarian_Round_Shield', 'Barbarian_Hat'], scale: 0.36, attack: '1H_Melee_Attack_Chop' },
+  woodsman: { model: 'Rogue_Hooded', show: ['Knife'], scale: 0.31, attack: '1H_Melee_Attack_Stab' },
+  hunter: { model: 'Rogue_Hooded', show: ['1H_Crossbow'], scale: 0.31, attack: '1H_Ranged_Shoot' },
+  skirmisher: { model: 'Rogue_Hooded', show: ['Knife', 'Knife_Offhand'], scale: 0.31, attack: 'Dualwield_Melee_Attack_Slice' },
+  heroRally: { model: 'Knight', show: ['2H_Sword', 'Knight_Helmet'], scale: 0.4, attack: '2H_Melee_Attack_Chop' },
+  heroWall: { model: 'Knight', show: ['1H_Sword', 'Badge_Shield', 'Knight_Helmet'], scale: 0.4, attack: '1H_Melee_Attack_Chop' },
+  skeleton: { model: 'Skeleton_Minion', show: [], right: 'Skeleton_Blade', scale: 0.32, attack: '1H_Melee_Attack_Chop' },
   charger: { model: 'Skeleton_Rogue', show: [], right: 'Skeleton_Axe', scale: 0.32, attack: '1H_Melee_Attack_Chop', run: 'Running_C' },
+  general: { model: 'Skeleton_Warrior', show: [], right: 'Skeleton_Axe', left: 'Skeleton_Shield', scale: 0.48, attack: '2H_Melee_Attack_Chop' },
 };
 
 interface UnitView {
@@ -187,7 +195,7 @@ export class View {
     const root = SkeletonUtils.clone(this.assets[look.model].scene);
     root.scale.setScalar(look.scale);
     root.traverse((o) => {
-      if ((o as THREE.Mesh).isMesh) { o.castShadow = true; if (WEAPON_MESHES.includes(o.name)) o.visible = look.show.includes(o.name); }
+      if ((o as THREE.Mesh).isMesh) { o.castShadow = true; if (OPTIONAL_MESHES.includes(o.name)) o.visible = look.show.includes(o.name); }
     });
     const hand = (side: 'l' | 'r') => root.getObjectByName(`handslot${side}`)!; // three drops the dot in "handslot.r"
     const attach = (side: 'l' | 'r', what: Look['right']) => {
@@ -266,7 +274,7 @@ export class View {
       v.root.rotation.y += dyaw * Math.min(1, dt * 10);
       const moving = v.last.distanceToSquared(v.root.position) > (dt * 0.5) ** 2;
       v.last.copy(v.root.position);
-      if (v.busy <= 0 && u.rising <= 0) this.loop(v, moving ? LOOKS[u.kind].run : 'Idle');
+      if (v.busy <= 0 && u.rising <= 0) this.loop(v, moving ? LOOKS[u.kind].run ?? 'Running_A' : 'Idle');
 
       const hurt = u.hp < u.maxHp;
       v.bar.visible = hurt;
@@ -335,7 +343,7 @@ export class View {
       case 'fall': if (v) this.once(v, 'Death_A', 1, true); break;
       case 'skill': {
         const sq = b.squads[e.squad];
-        const hv = this.units.get(sq.hero.id);
+        const hv = sq.hero && this.units.get(sq.hero.id);
         if (hv) this.once(hv, sq.skill === 'rally' ? 'Cheer' : 'Blocking', 1.2);
         break;
       }
@@ -373,15 +381,15 @@ export class View {
     }
   }
 
-  /** What is under a screen point: the tile, and the ally squad standing on it if any. */
-  pick(clientX: number, clientY: number): Tile | null {
+  /** The tile and ground point under a screen point. */
+  pick(clientX: number, clientY: number): { tile: Tile; x: number; z: number } | null {
     const r = this.canvas.getBoundingClientRect();
     const ndc = new THREE.Vector2(((clientX - r.left) / r.width) * 2 - 1, -((clientY - r.top) / r.height) * 2 + 1);
     const ray = new THREE.Raycaster();
     ray.setFromCamera(ndc, this.camera);
     const hit = ray.intersectObjects(this.pickables, false)[0];
     if (!hit || hit.instanceId === undefined) return null;
-    return this.pickTile.get(hit.object)![hit.instanceId];
+    return { tile: this.pickTile.get(hit.object)![hit.instanceId], x: hit.point.x, z: hit.point.z };
   }
 
   showMarker(t: Tile) {

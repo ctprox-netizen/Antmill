@@ -1,7 +1,8 @@
-// One island battle, simulated without any drawing. The renderer reads units and drains events.
-import { BATTLE, SKILLS, UNITS, type UnitKind } from './data.ts';
-import { dist, key, neighbours, rng, toWorld } from './hex.ts';
-import { linked, steps, walk, type Island, type Tile } from './island.ts';
+// One island battle, simulated without any drawing. Every unit moves and fights on its own;
+// tiles only decide where you can walk (cliffs need a ramp) and how high you stand.
+import { BATTLE, SKILLS, UNITS, WAVES, isBossIsland, wavesFor, type UnitKind } from './data.ts';
+import { dist, fromWorld, key, neighbours, rng, toWorld } from './hex.ts';
+import { linked, walk, type Island, type Tile } from './island.ts';
 import type { Army, BattleResult } from './army.ts';
 
 export interface Unit {
@@ -10,24 +11,26 @@ export interface Unit {
   kind: UnitKind;
   squad: number; // -1 for enemies
   hero: boolean;
-  soldierId: number; // army soldier id, 0 for heroes and enemies
+  armyId: number; // soldier or hero id in the army, 0 for enemies
   hp: number;
   maxHp: number;
-  tile: Tile; // the tile it stands on or is walking into
-  x: number; z: number; // world position on the ground
-  post: Tile | null; // allies: where its squad told it to stand
+  x: number; z: number;
+  tile: Tile; // the tile under it
+  post: { x: number; z: number } | null; // allies: its place in the squad's formation
   march: boolean; // allies: walking to a new post, not stopping to fight
+  foe: Unit | null;
+  think: number; // seconds until it next looks around
   cd: number;
   stun: number;
   rising: number; // enemies: seconds left climbing out of the fog
   charged: boolean; // chargers: already spent the first blow
-  think: number; // seconds until it next looks around
   fallen: boolean;
   kills: number;
   facing: number; // radians, 0 = +z
+  route: { goal: string; from: Tile; path: Tile[] } | null;
 }
 
-export interface Squad { heroId: number; hero: Unit; skill: 'rally' | 'wall'; ready: number; buffUntil: number }
+export interface Squad { members: Unit[]; hero: Unit | null; heroId: number; skill: 'rally' | 'wall' | null; ready: number; buffUntil: number }
 
 export type BattleEvent =
   | { type: 'attack'; id: number; target: number }
@@ -43,6 +46,8 @@ export type BattleEvent =
 
 export interface Battle {
   island: Island;
+  n: number; // which island of the run, from 1
+  waves: UnitKind[][];
   t: number;
   units: Unit[];
   squads: Squad[];
@@ -61,81 +66,76 @@ export interface Battle {
   nextId: number;
 }
 
-const SLOT = [[0, -0.45], [0.42, 0.3], [-0.42, 0.3]];
-
 export function startBattle(island: Island, army: Army, seed: number): Battle {
+  const n = army.island;
+  const waves = wavesFor(n).map((count) => {
+    const chargers = Math.floor(count * WAVES.chargerShare);
+    return [...Array(count)].map((_, i): UnitKind => (i % 3 === 1 && i / 3 < chargers ? 'charger' : 'skeleton'));
+  });
+  if (isBossIsland(n)) waves[waves.length - 1].push('general');
   const b: Battle = {
-    island, t: 0, units: [], squads: [], houses: new Map(island.houses.map((h) => [key(h), BATTLE.houseHp])),
+    island, n, waves, t: 0, units: [], squads: [], houses: new Map(island.houses.map((h) => [key(h), BATTLE.houseHp])),
     wave: 0, phase: 'wait', timer: BATTLE.firstWave, landing: [], fog: new Set(), fogUntil: 0, queue: [],
     rallyUntil: new Map(), events: [], won: null, rand: rng(seed), nextId: 1,
   };
-  army.heroes.forEach((h, i) => {
-    if (h.injured) return;
-    const post = island.houses[i % island.houses.length];
-    const hero = addUnit(b, 'ally', h.kind, post, b.squads.length, true, 0);
+  for (const q of army.squads) {
+    const h = q.hero !== null ? army.heroes.find((x) => x.id === q.hero && !x.injured) ?? null : null;
+    if (!h && !q.soldiers.length) continue;
     const sq = b.squads.length;
-    b.squads.push({ heroId: h.id, hero, skill: h.skill, ready: 0, buffUntil: 0 });
-    for (const id of army.squads[i]) {
-      const s = army.soldiers.find((x) => x.id === id)!;
-      addUnit(b, 'ally', s.kind, post, sq, false, s.id);
-    }
+    const post = island.houses[sq % island.houses.length];
+    const squad: Squad = { members: [], hero: null, heroId: h?.id ?? 0, skill: h?.skill ?? null, ready: 0, buffUntil: 0 };
+    b.squads.push(squad);
+    if (h) squad.hero = addUnit(b, 'ally', h.kind, post, sq, true, h.id);
+    for (const id of q.soldiers) addUnit(b, 'ally', army.soldiers.find((s) => s.id === id)!.kind, post, sq, false, id);
+    squad.members = b.units.filter((u) => u.squad === sq);
     order(b, sq, post, true);
-  });
+  }
   return b;
 }
 
-function addUnit(b: Battle, side: Unit['side'], kind: UnitKind, tile: Tile, squad: number, hero: boolean, soldierId: number): Unit {
+function addUnit(b: Battle, side: Unit['side'], kind: UnitKind, tile: Tile, squad: number, hero: boolean, armyId: number): Unit {
   const st = UNITS[kind];
+  const c = toWorld(tile);
   const u: Unit = {
-    id: b.nextId++, side, kind, squad, hero, soldierId, hp: st.hp, maxHp: st.hp, tile, x: 0, z: 0, post: null,
-    march: false, think: 0, cd: 0, stun: 0, rising: 0, charged: false, fallen: false, kills: 0, facing: 0,
+    id: b.nextId++, side, kind, squad, hero, armyId, hp: st.hp, maxHp: st.hp, x: c.x, z: c.z, tile, post: null,
+    march: false, foe: null, think: 0, cd: 0, stun: 0, rising: 0, charged: false, fallen: false, kills: 0, facing: 0, route: null,
   };
-  const p = slotPos(b, u, tile);
-  u.x = p.x; u.z = p.z;
   b.units.push(u);
   return u;
 }
 
 const alive = (u: Unit) => !u.fallen;
-export const unitsOn = (b: Battle, t: Tile) => b.units.filter((u) => alive(u) && u.tile === t);
-const hasRoom = (b: Battle, t: Tile, u?: Unit) => unitsOn(b, t).filter((o) => o !== u).length < BATTLE.tileCap;
+export const tileAt = (b: Battle, x: number, z: number) => b.island.tiles.get(key(fromWorld(x, z)));
+const d2 = (a: { x: number; z: number }, b: { x: number; z: number }) => Math.hypot(a.x - b.x, a.z - b.z);
 
-function slotPos(b: Battle, u: Unit, t: Tile) {
-  const taken = new Set(unitsOn(b, t).filter((o) => o !== u).map((o) => slotOf(b, o)));
-  let s = 0;
-  while (taken.has(s) && s < SLOT.length - 1) s++;
-  slots.set(u, s);
-  const w = toWorld(t);
-  return { x: w.x + SLOT[s][0], z: w.z + SLOT[s][1] };
-}
-const slots = new WeakMap<Unit, number>();
-const slotOf = (_b: Battle, u: Unit) => slots.get(u) ?? 0;
-
-/** Send a squad to stand around a tile: hero and melee in front, crossbows behind. */
+/** Send a squad to a tile: hero in the middle, melee in a line facing the threat, shooters behind. */
 export function order(b: Battle, sq: number, to: Tile, instant = false) {
   const squad = b.squads[sq];
-  if (!squad || squad.hero.fallen) return;
-  const members = b.units.filter((u) => alive(u) && u.squad === sq && u.side === 'ally');
-  const threat = nearestThreat(b, to);
-  const around = steps(b.island, to).sort((x, y) => dist(x, threat) - dist(y, threat));
-  const front = [to, ...around.slice(0, 2)];
-  const back = [...around.slice(2).reverse(), to];
-  const load = new Map<Tile, number>();
-  const room = (t: Tile) => (load.get(t) ?? unitsOn(b, t).filter((u) => u.squad !== sq || u.side !== 'ally').length) < BATTLE.tileCap;
-  const spill = [...b.island.tiles.values()].sort((x, y) => dist(x, to) - dist(y, to));
-  const take = (list: Tile[]) => {
-    const t = [...list, ...spill].find(room)!;
-    load.set(t, (load.get(t) ?? unitsOn(b, t).filter((u) => u.squad !== sq || u.side !== 'ally').length) + 1);
-    return t;
-  };
-  const sorted = [...members].sort((x, y) => rank(x) - rank(y));
-  for (const u of sorted) {
-    u.post = take(UNITS[u.kind].ranged ? back : front);
+  if (!squad) return;
+  const members = squad.members.filter(alive);
+  if (!members.length) return;
+  const c = toWorld(to);
+  const threat = toWorld(nearestThreat(b, to));
+  let fx = threat.x - c.x, fz = threat.z - c.z;
+  const fl = Math.hypot(fx, fz) || 1;
+  fx /= fl; fz /= fl;
+  const px = -fz, pz = fx;
+  const line = (list: Unit[], ahead: number) => list.forEach((u, i) => {
+    const row = Math.floor(i / 4), inRow = Math.min(4, list.length - row * 4), col = (i % 4) - (inRow - 1) / 2;
+    let p = { x: c.x + fx * (ahead - row * 0.55) + px * col * 0.6, z: c.z + fz * (ahead - row * 0.55) + pz * col * 0.6 };
+    const t = tileAt(b, p.x, p.z);
+    if (!t || (t !== to && !linked(t, to))) p = { x: c.x + (b.rand() - 0.5) * 0.6, z: c.z + (b.rand() - 0.5) * 0.6 };
+    u.post = p;
+  });
+  line(members.filter((u) => !u.hero && !UNITS[u.kind].ranged), 0.5);
+  line(members.filter((u) => u.hero), -0.1);
+  line(members.filter((u) => UNITS[u.kind].ranged), -0.7);
+  for (const u of members) {
     u.march = !instant;
-    if (instant) { u.tile = u.post; const p = slotPos(b, u, u.tile); u.x = p.x; u.z = p.z; }
+    u.foe = null;
+    if (instant) { u.x = u.post!.x; u.z = u.post!.z; u.tile = tileAt(b, u.x, u.z)!; u.facing = Math.atan2(fx, fz); }
   }
 }
-const rank = (u: Unit) => (u.hero ? 0 : UNITS[u.kind].ranged ? 2 : 1);
 
 /** Where trouble comes from: the nearest enemy, else the fog, else the nearest shore. */
 function nearestThreat(b: Battle, from: Tile): Tile {
@@ -146,26 +146,27 @@ function nearestThreat(b: Battle, from: Tile): Tile {
 
 export function useSkill(b: Battle, sq: number): boolean {
   const s = b.squads[sq];
-  if (!s || s.hero.fallen || b.t < s.ready || b.phase === 'over') return false;
+  if (!s?.hero || !s.skill || s.hero.fallen || b.t < s.ready || b.phase === 'over') return false;
   const cfg = SKILLS[s.skill];
   s.ready = b.t + cfg.cooldown;
   s.buffUntil = b.t + cfg.duration;
   if (s.skill === 'rally')
     for (const u of b.units)
-      if (alive(u) && u.side === 'ally' && dist(u.tile, s.hero.tile) <= SKILLS.rally.radius) b.rallyUntil.set(u.id, b.t + cfg.duration);
+      if (alive(u) && u.side === 'ally' && d2(u, s.hero) <= SKILLS.rally.radius) b.rallyUntil.set(u.id, b.t + cfg.duration);
   b.events.push({ type: 'skill', squad: sq });
   return true;
 }
 
 export function step(b: Battle, dt: number) {
-  if (b.phase === 'over') return;
+  if (b.phase === 'over' || dt <= 0) return;
   b.t += dt;
   waves(b, dt);
   if (b.fog.size && b.fogUntil && b.t >= b.fogUntil) { b.fog.clear(); b.fogUntil = 0; b.events.push({ type: 'fogLift' }); }
   for (const u of b.units) if (alive(u)) act(b, u, dt);
+  separate(b);
 
-  if (b.squads.every((s) => s.hero.fallen)) end(b, false);
-  else if (b.wave >= BATTLE.waves.length) end(b, true);
+  if (!b.units.some((u) => alive(u) && u.side === 'ally')) end(b, false);
+  else if (b.wave >= b.waves.length) end(b, true);
 }
 
 function end(b: Battle, won: boolean) {
@@ -184,21 +185,17 @@ function waves(b: Battle, dt: number) {
     b.timer = BATTLE.fogWarning;
     b.events.push({ type: 'fog', tiles: [...b.fog], wave: b.wave });
   } else if (b.phase === 'fog' && b.timer <= 0) {
-    const n = BATTLE.waves[b.wave];
-    const chargers = Math.floor(n * 0.3);
-    b.queue = [...Array(n)].map((_, i) => (i % Math.ceil(n / Math.max(1, chargers)) === 1 ? 'charger' : 'skeleton'));
+    b.queue = [...b.waves[b.wave]];
     b.phase = 'landing';
     b.timer = 0;
     b.fogUntil = b.t + BATTLE.fogLingers;
   } else if (b.phase === 'landing' && b.timer <= 0) {
-    const free = b.landing.filter((t) => hasRoom(b, t));
-    if (free.length) {
-      const t = free[Math.floor(b.rand() * free.length)];
-      const u = addUnit(b, 'enemy', b.queue.shift()!, t, -1, false, 0);
-      u.rising = 1.2;
-      u.facing = Math.atan2(-toWorld(t).x, -toWorld(t).z); // face inland
-      b.events.push({ type: 'rise', id: u.id });
-    }
+    const t = b.landing[Math.floor(b.rand() * b.landing.length)];
+    const u = addUnit(b, 'enemy', b.queue.shift()!, t, -1, false, 0);
+    place(b, u, u.x + (b.rand() - 0.5) * 1.2, u.z + (b.rand() - 0.5) * 1.2);
+    u.rising = 1.2;
+    u.facing = Math.atan2(-u.x, -u.z); // face inland
+    b.events.push({ type: 'rise', id: u.id });
     b.timer = BATTLE.spawnEvery;
     if (!b.queue.length) b.phase = 'fight';
   } else if (b.phase === 'fight' && !b.units.some((u) => alive(u) && u.side === 'enemy')) {
@@ -209,97 +206,136 @@ function waves(b: Battle, dt: number) {
 }
 
 function pickLanding(b: Battle): Tile[] {
-  const coast = [...b.island.tiles.values()].filter((t) => t.coast);
+  const coast = [...b.island.tiles.values()].filter((t) => t.coast && !t.house);
   const prev = b.landing[0];
-  const options = prev ? coast.filter((t) => dist(t, prev) >= 4) : coast;
-  const c = (options.length ? options : coast)[Math.floor(b.rand() * (options.length || coast.length))];
-  return [c, ...steps(b.island, c).filter((t) => t.coast)].slice(0, 3);
+  const far = prev ? coast.filter((t) => dist(t, prev) >= 4) : coast;
+  const pool = far.length ? far : coast;
+  const c = pool[Math.floor(b.rand() * pool.length)];
+  const next = neighbours(c).map((n) => b.island.tiles.get(key(n))).filter((t): t is Tile => !!t && t.coast && linked(t, c));
+  return [c, ...next].slice(0, 3);
 }
 
 function act(b: Battle, u: Unit, dt: number) {
-  const st = UNITS[u.kind];
   if (u.rising > 0) { u.rising -= dt; return; }
   if (u.stun > 0) { u.stun -= dt; return; }
   u.cd -= dt;
-
-  // Still walking onto its tile?
-  const goal = slotTarget(u);
-  const dx = goal.x - u.x, dz = goal.z - u.z;
-  const d = Math.hypot(dx, dz);
-  if (d > 0.05) {
-    const v = Math.min(d, st.speed * 2 * dt); // 2 world units per tile
-    u.x += (dx / d) * v; u.z += (dz / d) * v;
-    u.facing = Math.atan2(dx, dz);
-    if (d > 0.6) return; // close enough to start a fight from
-  }
-
   u.think -= dt;
-  if (u.think > 0) return;
-  u.think = 0.1;
+  if (u.think <= 0) { u.think = 0.25 + b.rand() * 0.1; look(b, u); }
 
   if (u.side === 'ally' && u.march) {
-    if (u.tile === u.post) u.march = false;
-    else return void moveToward(b, u, (t) => t === u.post);
+    if (d2(u, u.post!) < 0.3) u.march = false;
+    else return moveTo(b, u, u.post!, dt);
   }
-
-  const foe = pickFoe(b, u);
+  const foe = u.foe && alive(u.foe) ? u.foe : null;
   if (foe && inReach(u, foe)) return strike(b, u, foe);
-  if (u.side === 'enemy') {
-    if (foe) return void moveToward(b, u, (t) => t === foe.tile || (dist(t, foe.tile) === 1 && linked(t, foe.tile)));
-    const house = nearestHouse(b, u.tile);
-    if (!house) return;
-    if (dist(u.tile, house) <= 1 && (u.tile === house || linked(u.tile, house))) return hitHouse(b, u, house);
-    return void moveToward(b, u, (t) => t === house || (dist(t, house) === 1 && linked(t, house)));
-  }
-  if (foe && !st.ranged) return void moveToward(b, u, (t) => t === foe.tile || (dist(t, foe.tile) === 1 && linked(t, foe.tile)));
-  if (u.post && u.tile !== u.post) moveToward(b, u, (t) => t === u.post);
+  if (foe && !UNITS[u.kind].ranged) return moveTo(b, u, foe, dt);
+  if (u.side === 'ally') { if (u.post && d2(u, u.post) > 0.15) moveTo(b, u, u.post, dt); return; }
+  const house = nearestHouse(b, u.tile);
+  if (!house) return;
+  const hc = toWorld(house);
+  if (d2(u, hc) <= BATTLE.houseRadius + BATTLE.unitRadius + 0.3) return hitHouse(b, u, house);
+  moveTo(b, u, hc, dt);
 }
 
-const slotPosCache = new WeakMap<Unit, { tile: Tile; x: number; z: number }>();
-function slotTarget(u: Unit) {
-  const c = slotPosCache.get(u);
-  if (c && c.tile === u.tile) return c;
-  const w = toWorld(u.tile);
-  const s = SLOT[slots.get(u) ?? 0];
-  const p = { tile: u.tile, x: w.x + s[0], z: w.z + s[1] };
-  slotPosCache.set(u, p);
-  return p;
-}
-
-function moveToward(b: Battle, u: Unit, goal: (t: Tile) => boolean): boolean {
-  // Go around crowded tiles if possible; otherwise walk up to the crowd and wait there.
-  const path = walk(b.island, u.tile, goal, (t) => !hasRoom(b, t, u) && !goal(t)) ?? walk(b.island, u.tile, goal);
-  const next = path?.[0];
-  if (!next || !hasRoom(b, next, u)) return false;
-  u.tile = next;
-  slotPos(b, u, next);
-  return true;
-}
-
-function pickFoe(b: Battle, u: Unit): Unit | null {
+/** Pick a target: the closest foe in range (shooters) or within the leash (everyone else). */
+function look(b: Battle, u: Unit) {
+  if (u.side === 'ally' && u.march) { u.foe = null; return; }
   const st = UNITS[u.kind];
-  const from = u.side === 'ally' && !st.ranged && u.post ? u.post : u.tile;
+  const anchor = u.side === 'ally' && u.post && !st.ranged ? u.post : u;
   let best: Unit | null = null, bd = Infinity;
   for (const o of b.units) {
     if (!alive(o) || o.side === u.side || o.rising > 0) continue;
-    const reach = st.ranged ? st.range + Math.max(0, u.tile.h - o.tile.h) * BATTLE.heightRange : BATTLE.aggro;
-    const d = dist(st.ranged ? u.tile : from, o.tile);
-    if (d <= reach && dist(u.tile, o.tile) < bd) { best = o; bd = dist(u.tile, o.tile); }
+    const d = d2(u, o);
+    const ok = st.ranged ? d <= reach(u, o) : d2(anchor, o) <= BATTLE.aggro;
+    if (ok && d < bd) { best = o; bd = d; }
   }
-  return best;
+  u.foe = best;
 }
 
+const reach = (u: Unit, o: Unit) => UNITS[u.kind].range + (UNITS[u.kind].ranged ? Math.max(0, u.tile.h - o.tile.h) * BATTLE.heightRange : 0);
+
 function inReach(u: Unit, o: Unit) {
-  const st = UNITS[u.kind];
-  if (st.ranged) return dist(u.tile, o.tile) <= st.range + Math.max(0, u.tile.h - o.tile.h) * BATTLE.heightRange;
-  return u.tile === o.tile || (dist(u.tile, o.tile) === 1 && linked(u.tile, o.tile));
+  if (UNITS[u.kind].ranged) return d2(u, o) <= reach(u, o);
+  return d2(u, o) <= reach(u, o) + BATTLE.unitRadius && (u.tile === o.tile || linked(u.tile, o.tile));
+}
+
+/** Walk toward a point: straight when the way is open, else tile by tile. */
+function moveTo(b: Battle, u: Unit, to: { x: number; z: number }, dt: number) {
+  const goal = tileAt(b, to.x, to.z);
+  let aim = to;
+  if (goal && goal !== u.tile && !linked(u.tile, goal)) {
+    const k = key(goal);
+    const stale = !u.route || u.route.goal !== k || !u.route.path.length || (u.route.from !== u.tile && !u.route.path.includes(u.tile));
+    if (stale) u.route = { goal: k, from: u.tile, path: walk(b.island, u.tile, (t) => t === goal) ?? [] };
+    const route = u.route!;
+    while (route.path.length && route.path[0] === u.tile) { route.path.shift(); route.from = u.tile; }
+    const next = route.path[0];
+    if (!next) { u.route = null; return; }
+    if (next !== u.tile && !linked(u.tile, next)) { u.route = null; return; } // knocked off the path; re-plan next tick
+    aim = toWorld(next);
+    // Heading straight for the next tile would clip a third tile (round a cliff corner): go via our own centre.
+    for (let f = 0.1; f < 1; f += 0.1) {
+      const probe = tileAt(b, u.x + (aim.x - u.x) * f, u.z + (aim.z - u.z) * f);
+      if (probe !== u.tile && probe !== next) { aim = toWorld(u.tile); break; }
+    }
+  }
+  const dx = aim.x - u.x, dz = aim.z - u.z;
+  const d = Math.hypot(dx, dz);
+  if (d < 0.01) return;
+  const v = Math.min(d, UNITS[u.kind].speed * dt);
+  u.facing = Math.atan2(dx, dz);
+  const was = u.x + u.z;
+  place(b, u, u.x + (dx / d) * v, u.z + (dz / d) * v);
+  if (u.x + u.z === was) { // wedged against a cliff corner: step back toward the middle of its tile
+    const c = toWorld(u.tile);
+    place(b, u, u.x + (c.x - u.x) * 0.3, u.z + (c.z - u.z) * 0.3);
+  }
+}
+
+/** Move a unit to a point if it may stand there (on the island, not across a cliff); otherwise slide along the edge. */
+export function place(b: Battle, u: Unit, x: number, z: number) {
+  const ok = (px: number, pz: number) => {
+    const t = tileAt(b, px, pz);
+    return t && (t === u.tile || linked(u.tile, t)) ? t : null;
+  };
+  for (const [px, pz] of [[x, z], [x, u.z], [u.x, z]]) {
+    const t = ok(px, pz);
+    if (t) { u.x = px; u.z = pz; u.tile = t; return; }
+  }
+}
+
+/** Units push each other apart, and off houses. A unit busy fighting gives less ground. */
+function separate(b: Battle) {
+  const r = BATTLE.unitRadius * 2;
+  const live = b.units.filter((u) => alive(u) && u.rising <= 0);
+  const firm = new Map(live.map((u) => [u, u.foe && alive(u.foe) && inReach(u, u.foe) ? 0.35 : 0.65]));
+  for (let i = 0; i < live.length; i++) {
+    const a = live[i];
+    for (let j = i + 1; j < live.length; j++) {
+      const o = live[j];
+      const dx = o.x - a.x, dz = o.z - a.z;
+      const d = Math.hypot(dx, dz);
+      if (d >= r) continue;
+      const nx = d ? dx / d : 1, nz = d ? dz / d : 0;
+      const overlap = r - d, wa = firm.get(a)!, wo = firm.get(o)!, sum = wa + wo;
+      place(b, a, a.x - nx * overlap * (wa / sum), a.z - nz * overlap * (wa / sum));
+      place(b, o, o.x + nx * overlap * (wo / sum), o.z + nz * overlap * (wo / sum));
+    }
+    for (const h of b.island.houses) {
+      if ((b.houses.get(key(h)) ?? 0) <= 0) continue;
+      const c = toWorld(h);
+      const dx = a.x - c.x, dz = a.z - c.z, d = Math.hypot(dx, dz);
+      const min = BATTLE.houseRadius + BATTLE.unitRadius;
+      if (d < min) place(b, a, c.x + (d ? dx / d : 1) * min, c.z + (d ? dz / d : 0) * min);
+    }
+  }
 }
 
 function strike(b: Battle, u: Unit, o: Unit) {
   u.facing = Math.atan2(o.x - u.x, o.z - u.z);
   if (u.cd > 0) return;
   const st = UNITS[u.kind];
-  u.cd = st.cooldown;
+  u.cd = st.cooldown * (0.9 + b.rand() * 0.2);
   b.events.push({ type: st.ranged ? 'shoot' : 'attack', id: u.id, target: o.id });
   let dmg = st.dmg * (1 + Math.max(0, u.tile.h - o.tile.h) * BATTLE.heightDmg);
   if ((b.rallyUntil.get(u.id) ?? 0) > b.t) dmg *= SKILLS.rally.dmgMul;
@@ -316,8 +352,10 @@ function strike(b: Battle, u: Unit, o: Unit) {
 }
 
 function hurt(b: Battle, o: Unit, dmg: number, by: Unit) {
+  dmg *= UNITS[o.kind].armor ?? 1;
   if (o.side === 'enemy' && b.fog.has(key(o.tile))) dmg *= BATTLE.fogDamageTaken;
-  if (o.side === 'ally' && b.squads[o.squad]?.skill === 'wall' && b.squads[o.squad].buffUntil > b.t) dmg *= SKILLS.wall.takenMul;
+  const sq = b.squads[o.squad];
+  if (o.side === 'ally' && sq?.skill === 'wall' && sq.buffUntil > b.t) dmg *= SKILLS.wall.takenMul;
   o.hp -= dmg;
   b.events.push({ type: 'hit', id: o.id });
   if (o.hp <= 0) {
@@ -335,7 +373,8 @@ function nearestHouse(b: Battle, from: Tile): Tile | null {
 }
 
 function hitHouse(b: Battle, u: Unit, house: Tile) {
-  u.facing = Math.atan2(toWorld(house).x - u.x, toWorld(house).z - u.z);
+  const c = toWorld(house);
+  u.facing = Math.atan2(c.x - u.x, c.z - u.z);
   if (u.cd > 0) return;
   u.cd = UNITS[u.kind].cooldown;
   b.events.push({ type: 'attack', id: u.id, target: 0 });
@@ -348,9 +387,9 @@ export function result(b: Battle): BattleResult {
   const allies = b.units.filter((u) => u.side === 'ally');
   return {
     won: !!b.won,
-    kills: new Map(allies.filter((u) => u.soldierId).map((u) => [u.soldierId, u.kills])),
-    fallen: allies.filter((u) => u.fallen && u.soldierId).map((u) => u.soldierId),
-    fallenHeroes: b.squads.filter((s) => s.hero.fallen).map((s) => s.heroId),
+    kills: new Map(allies.filter((u) => !u.hero).map((u) => [u.armyId, u.kills])),
+    fallen: allies.filter((u) => u.fallen && !u.hero).map((u) => u.armyId),
+    fallenHeroes: allies.filter((u) => u.fallen && u.hero).map((u) => u.armyId),
     housesStanding: [...b.houses.values()].filter((hp) => hp > 0).length,
   };
 }

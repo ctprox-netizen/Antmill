@@ -85,8 +85,9 @@ export function makeIsland(seed: number): Island {
   return { seed, tiles, houses };
 }
 
-/** Can a unit step straight from a to b? Same level, or along a ramp. */
+/** Can a unit step straight from a to neighbouring b? Same level, or along a ramp. */
 export function linked(a: Tile, b: Tile): boolean {
+  if (dist(a, b) !== 1) return false;
   if (a.h === b.h) return true;
   const climbs = (lo: Tile, hi: Tile) =>
     lo.ramp >= 0 && hi.h === lo.h + 1 && key(add(lo, DIRS[lo.ramp])) === key(hi);
