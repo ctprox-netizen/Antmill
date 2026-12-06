@@ -199,7 +199,7 @@ export class View {
       const o = this.assets[i % 2 ? 'home_B' : 'home_A'].scene.clone();
       const { x, z } = toWorld(t);
       o.position.set(x, groundAt(b.island, x, z), z);
-      o.scale.setScalar(1.6);
+      o.scale.setScalar(1.15); // keep BATTLE.houseRadius in step with this
       o.rotation.y = (i * Math.PI) / 3;
       o.traverse((m) => { m.castShadow = true; m.receiveShadow = true; });
       this.world.add(o);
@@ -434,7 +434,7 @@ function character(assets: Assets, kind: UnitKind) {
   };
   attach('r', look.right);
   attach('l', look.left);
-  if (look.cape) root.getObjectByName('head')?.add(plume(look.cape, !!look.gold));
+  if (look.cape) root.add(banner(look.cape, !!look.gold));
   const mixer = new THREE.AnimationMixer(root);
   const enemy = ENEMY.includes(kind);
   const clips = assets[enemy ? 'anims_skel' : 'anims_hero'].animations;
@@ -576,18 +576,34 @@ function terrain(island: Island) {
   return mesh;
 }
 
-/** A crest on top of the head in the unit's colour: the camera looks down, so heads are what you see. Tier 3 gets a gold band. */
-function plume(color: string, gold: boolean) {
+/** A small flag on a pole strapped to the back, in the unit's colour: it shows from above and from any side.
+ * Tier 3 (and heroes) get a gold finial and trim. */
+function banner(color: string, gold: boolean) {
   const g = new THREE.Group();
-  const mat = new THREE.MeshLambertMaterial({ color, flatShading: true, emissive: color, emissiveIntensity: 0.15 });
-  const crest = new THREE.Mesh(new THREE.ConeGeometry(gold ? 0.32 : 0.26, gold ? 1.0 : 0.7, 5), mat);
-  crest.position.y = gold ? 0.5 : 0.35;
-  g.add(crest);
+  const wood = new THREE.MeshLambertMaterial({ color: '#5a3a1e', flatShading: true });
+  const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.035, 0.035, 2.1, 5), wood);
+  pole.position.y = 1.05;
+  const cloth = new THREE.Mesh(new THREE.PlaneGeometry(0.62, 0.95), new THREE.MeshLambertMaterial({ color, side: THREE.DoubleSide }));
+  cloth.position.set(0, 1.55, -0.33);
+  cloth.rotation.y = Math.PI / 2; // flat side faces the camera when the unit walks sideways
+  cloth.position.set(0, 1.6, 0);
+  cloth.rotation.y = 0;
+  const bar = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.03, 0.75, 4), wood);
+  bar.rotation.z = Math.PI / 2;
+  bar.position.set(0, 2.08, 0);
+  // the flag hangs beside the pole, off to the side, like a sashimono
+  cloth.position.x = 0.33;
+  bar.position.x = 0.33;
+  g.add(pole, cloth, bar);
   if (gold) {
-    const band = new THREE.Mesh(new THREE.CylinderGeometry(0.3, 0.3, 0.12, 6), new THREE.MeshLambertMaterial({ color: '#e2b43c', emissive: '#4a3300', flatShading: true }));
-    g.add(band);
+    const gild = new THREE.MeshLambertMaterial({ color: '#e2b43c', emissive: '#4a3300', flatShading: true });
+    const tip = new THREE.Mesh(new THREE.OctahedronGeometry(0.1), gild);
+    tip.position.y = 2.2;
+    const trim = new THREE.Mesh(new THREE.PlaneGeometry(0.62, 0.1), new THREE.MeshLambertMaterial({ color: '#e2b43c', side: THREE.DoubleSide }));
+    trim.position.set(0.33, 1.1, 0.002);
+    g.add(tip, trim);
   }
-  g.position.y = 1.25;
+  g.position.set(0, 1.1, -0.45); // strapped behind the shoulders, rising over the head
   g.traverse((m) => { m.castShadow = true; });
   return g;
 }
