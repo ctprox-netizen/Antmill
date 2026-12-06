@@ -128,7 +128,7 @@ export function order(b: Battle, ids: number[], c: { x: number; z: number }, ins
       p = { x: c.x + (b.rand() - 0.5) * 0.6, z: c.z + (b.rand() - 0.5) * 0.6 };
       if (tileAt(b, p.x, p.z) !== to) p = { ...c };
     }
-    u.post = p;
+    u.post = offObstacles(b, p);
   });
   const melee = members.filter((u) => !u.hero && !UNITS[u.kind].ranged), heroes = members.filter((u) => u.hero);
   const back = (n: number) => Math.ceil(n / 5) * 0.55;
@@ -238,7 +238,8 @@ function act(b: Battle, u: Unit, dt: number) {
   const foe = u.foe && alive(u.foe) ? u.foe : null;
   if (foe && inReach(u, foe)) return strike(b, u, foe);
   if (foe && !UNITS[u.kind].ranged) return moveTo(b, u, foe, dt);
-  if (u.side === 'ally') { if (u.post && d2(u, u.post) > 0.15) moveTo(b, u, u.post, dt); return; }
+  // idle: nudges from neighbours are fine; only walk back once properly pushed out of place (no endless shuffling)
+  if (u.side === 'ally') { if (u.post && d2(u, u.post) > 0.6) u.march = true; return; }
   if (!u.target || (b.houses.get(key(u.target)) ?? 0) <= 0) u.target = nearestHouse(b, u.tile) ?? undefined;
   const house = u.target;
   if (!house) return;
@@ -376,6 +377,16 @@ function separate(b: Battle) {
       if (d < min) place(b, a, c.x + (d ? dx / d : 1) * min, c.z + (d ? dz / d : 0) * min);
     }
   }
+}
+
+/** A spot to stand on, moved out of any house or tree it falls inside. */
+function offObstacles(b: Battle, p: { x: number; z: number }) {
+  const t = tileAt(b, p.x, p.z), o = t && obstacle(b, t);
+  if (!o) return p;
+  const dx = p.x - o.x, dz = p.z - o.z, d = Math.hypot(dx, dz), min = o.r + BATTLE.unitRadius + 0.05;
+  if (d >= min) return p;
+  const q = { x: o.x + (d ? dx / d : 1) * min, z: o.z + (d ? dz / d : 0) * min };
+  return tileAt(b, q.x, q.z) === t ? q : p;
 }
 
 /** The solid thing standing on a tile, if any: a tree or rock, or a house still standing. */
