@@ -474,15 +474,24 @@ const BLUR = [[0, 0, 2], ...[...Array(6)].map((_, i) => [Math.cos(i * 1.047 + 0.
 /** World height of the drawn ground at a point. */
 export function groundAt(island: Island, x: number, z: number) {
   const [wx, wz] = wobble(island, x, z);
+  const here = island.tiles.get(key(fromWorld(wx, wz)));
+  const mine = levelAt(island, wx, wz);
   let sum = 0, w = 0;
-  for (const [dx, dz, k] of BLUR) { sum += levelAt(island, wx + dx, wz + dz) * k; w += k; }
+  for (const [dx, dz, k] of BLUR) {
+    const o = island.tiles.get(key(fromWorld(wx + dx, wz + dz)));
+    // blur the coast and along ramps, but never across a cliff: plateaus stay flat right up to a sharp edge
+    const cliff = here && o && o !== here && o.h !== here.h && !linked(here, o);
+    sum += (cliff ? mine : levelAt(island, wx + dx, wz + dz)) * k;
+    w += k;
+  }
   return (sum / w) * LEVEL;
 }
 
 /** The same gentle sideways wobble everywhere, so tile edges never draw straight lines. */
 function wobble(island: Island, x: number, z: number) {
   const s = island.seed % 97;
-  return [x + 0.2 * Math.sin(0.9 * z + 1.7 * Math.sin(0.5 * x + s) + s), z + 0.2 * Math.sin(0.8 * x + 1.3 * Math.sin(0.6 * z - s) + 2 * s)];
+  // small enough (0.13) that a unit kept off a cliff wall (battle.ts EDGE) is never drawn on the wrong side of it
+  return [x + 0.13 * Math.sin(0.9 * z + 1.7 * Math.sin(0.5 * x + s) + s), z + 0.13 * Math.sin(0.8 * x + 1.3 * Math.sin(0.6 * z - s) + 2 * s)];
 }
 
 /** Is this point on the face of a cliff, i.e. between two land tiles you cannot walk between? */
@@ -491,14 +500,14 @@ function onCliff(island: Island, x: number, z: number) {
   const here = island.tiles.get(key(fromWorld(wx, wz)));
   if (!here) return false;
   for (const [dx, dz] of BLUR) {
-    const o = island.tiles.get(key(fromWorld(wx + dx * 0.9, wz + dz * 0.9)));
+    const o = island.tiles.get(key(fromWorld(wx + dx * 0.45, wz + dz * 0.45)));
     if (o && o !== here && o.h !== here.h && !linked(here, o)) return true;
   }
   return false;
 }
 
 function terrain(island: Island) {
-  const size = 34, seg = 136;
+  const size = 34, seg = 204;
   const geo = new THREE.PlaneGeometry(size, size, seg, seg).rotateX(-Math.PI / 2);
   const pos = geo.attributes.position;
   for (let i = 0; i < pos.count; i++) {
@@ -509,11 +518,12 @@ function terrain(island: Island) {
   geo.computeVertexNormals();
   const nrm = geo.attributes.normal;
   const colors = new Float32Array(pos.count * 3);
-  const grass = new THREE.Color('#8fbf4f'), grass2 = new THREE.Color('#a9c95a'), rock = new THREE.Color('#9a8f80'), rockDark = new THREE.Color('#6f665b'),
+  const grass = new THREE.Color('#8fbf4f'), grass2 = new THREE.Color('#a9c95a'), rock = new THREE.Color('#9a8f80'), rockDark = new THREE.Color('#6f665b'), high = new THREE.Color('#e4f0a0'),
     sand = new THREE.Color('#e2cf94'), c = new THREE.Color();
   for (let i = 0; i < pos.count; i++) {
     const x = pos.getX(i), y = pos.getY(i), z = pos.getZ(i);
     c.copy(grass).lerp(grass2, 0.5 + 0.5 * Math.sin(x * 0.7) * Math.cos(z * 0.6));
+    c.lerp(high, Math.max(0, y / LEVEL) * 0.22); // higher ground a shade lighter, so levels read at a glance
     if (y < SEA_Y + 0.17) c.copy(sand);
     if (y < SEA_Y - 0.02) c.copy(sand).lerp(DEEP, Math.min(1, (SEA_Y - 0.02 - y) * 15));
     if (onCliff(island, x, z)) c.copy(rock).lerp(rockDark, 0.5 + 0.5 * Math.sin(y * 40 + x * 2)); // layered rock face
