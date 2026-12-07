@@ -495,7 +495,7 @@ test('hero skills at work: arrows soften near a shield drill, a guardian shares 
     s2.x = g.x + 1; s2.z = g.z;
     const gh = g.hp, sh = s2.hp;
     hurt(b2, s2, 10, foe, false);
-    assert.ok(Math.abs(sh - s2.hp - 8) < 1e-6, 'soldier takes 80%');
+    assert.ok(Math.abs(sh - s2.hp - 8.5) < 1e-6, 'soldier takes 85%');
     assert.ok(g.hp < gh, 'guardian takes the rest');
   }
 });

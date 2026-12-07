@@ -68,7 +68,7 @@ export const UNITS: Record<UnitKind, UnitStats> = {
   bladedancer: { name: '숲 쌍검병', light: true, tier: 3, origin: 'forest', hp: 52, dmg: 8, cooldown: 0.45, range: MELEE, speed: 3.4, note: '두 칼날이 멈추지 않는다. 갑옷 입은 적에게 약하다' },
   // 장수
   // 장수: 무기 다섯 갈래. 3·6·9레벨에 갈래마다 정해진 두 기술 중 하나를 배운다 (PERKS)
-  heroSword: { name: '검방패 장수', shield: 0.5, hp: 190, dmg: 11, cooldown: 1.1, range: MELEE + 0.1, speed: 2.3, note: '버티고 지킨다. 방패로 화살 피해 절반' },
+  heroSword: { name: '검방패 장수', shield: 0.5, hp: 220, dmg: 13, cooldown: 1.1, range: MELEE + 0.1, speed: 2.3, note: '버티고 지킨다. 방패로 화살 피해 절반' },
   heroSpear: { name: '창 장수', antiCharge: true, hp: 160, dmg: 12, cooldown: 1.2, range: MELEE + 0.5, speed: 2.3, note: '길목을 막는다. 망자의 돌격을 멈춰 세운다' },
   heroGreat: { name: '양손검 장수', cleave: 1, hp: 170, dmg: 18, cooldown: 1.4, range: MELEE + 0.2, speed: 2.3, note: '앞에서 쓸어버린다. 옆의 적까지 함께 벤다' },
   heroBow: { name: '장궁 장수', ranged: true, hp: 110, dmg: 12, cooldown: 1.3, range: 8, speed: 2.6, note: '멀리서 솎아낸다. 발이 빠르다' },
@@ -149,7 +149,8 @@ export const WAVES = {
 export const FOES = {
   tierPower: 1.25, // health and damage, per tier above the first
   // tier 3 archers loose two arrows at once; tier 3 chargers charge again after every run-up
-  generalFirst: 0.7, // the general's health and damage while the dead are still tier 1 (the run's first boss)
+  generalFirst: 0.7,
+  generalPerTier: 0.15, // a general grows slower than its troops: it is already the strongest on the field // the general's health and damage while the dead are still tier 1 (the run's first boss)
   raiseEvery: 6, // a shaman calls one of the fallen dead back up this often
   raiseRadius: 5,
   raiseHp: 0.6, // of its health
@@ -170,17 +171,18 @@ export const lineup = (field: Field, n: number) =>
 
 /** Kinds of battlefield. Each shapes the ground and which of the dead rise there (share of a wave; the rest are skeletons). */
 export type Field = 'coast' | 'plain' | 'pass' | 'forest' | 'town';
-export const FIELDS: Record<Field, { name: string; note: string; trees: number; mix: Partial<Record<UnitKind, number>> }> = {
+// crowd: how many more of the dead rise there (open ground favours the army's shooters, so the plain gets more)
+export const FIELDS: Record<Field, { name: string; note: string; trees: number; crowd?: number; mix: Partial<Record<UnitKind, number>> }> = {
   coast: { name: '해안', note: '언덕 한두 개와 해안. 높은 곳을 잡아라', trees: 0.12,
     mix: { charger: 0.25, shieldSkel: 0.2, archerSkel: 0.15, armoredSkel: 0.12, spearSkel: 0.1, shaman: 0.05 } },
-  plain: { name: '평원', note: '넓은 평지. 기병이 달리기 좋고, 돌격 해골이 많다', trees: 0.04,
-    mix: { charger: 0.45, shieldSkel: 0.1, archerSkel: 0.1, armoredSkel: 0.08, spearSkel: 0.15, shaman: 0.05 } },
+  plain: { name: '평원', note: '넓은 평지. 기병이 달리기 좋고, 돌격 해골이 많다. 망자 수가 많다', trees: 0.04, crowd: 1.15,
+    mix: { charger: 0.45, shieldSkel: 0.1, archerSkel: 0.15, armoredSkel: 0.15, spearSkel: 0.1, shaman: 0.05 } },
   pass: { name: '고개', note: '높은 능선 사이 좁은 골짜기. 길목을 막아라. 방패와 활 든 망자가 많다', trees: 0.08,
-    mix: { charger: 0.1, shieldSkel: 0.3, archerSkel: 0.25, armoredSkel: 0.12, spearSkel: 0.1, shaman: 0.08 } },
+    mix: { charger: 0.1, shieldSkel: 0.25, archerSkel: 0.15, armoredSkel: 0.08, spearSkel: 0.1, shaman: 0.06 } },
   forest: { name: '숲', note: '빽빽한 나무. 나무 사이에선 화살을 덜 맞고, 숲 너머로는 쏠 수 없다', trees: 0.65,
     mix: { charger: 0.2, shieldSkel: 0.15, archerSkel: 0.05, armoredSkel: 0.1, spearSkel: 0.05, shaman: 0.1 } },
   town: { name: '시가지', note: '건물 사이 골목 싸움. 건물 너머로는 쏠 수 없다. 갑옷 해골이 많다', trees: 0.03,
-    mix: { charger: 0.1, shieldSkel: 0.25, archerSkel: 0.1, armoredSkel: 0.25, spearSkel: 0.1, shaman: 0.08 } },
+    mix: { charger: 0.1, shieldSkel: 0.2, archerSkel: 0.1, armoredSkel: 0.18, spearSkel: 0.1, shaman: 0.06 } },
 };
 export const FIELD_LIST = Object.keys(FIELDS) as Field[];
 export const wavesFor = (n: number) => WAVES.base.map((b, i) => b + (n - 1) * WAVES.growth[i]);
@@ -207,20 +209,20 @@ export const PERKS: Record<Perk, { name: string; auto?: number; note: string }> 
   block: { name: '막기', note: '앞에서 오는 근접 공격의 20%를 완전히 막는다' },
   bash: { name: '방패 치기', auto: 8, note: '8초마다 붙어 있는 적을 방패로 쳐서 1초간 멈춘다' },
   shieldDrill: { name: '방패 교관', note: '반경 4 안의 아군이 받는 화살 피해 -35%' },
-  taunt: { name: '도발', auto: 15, note: '15초마다 반경 4 안의 망자들이 4초간 장수만 노린다' },
+  taunt: { name: '도발', auto: 15, note: '15초마다 반경 4 안의 망자들이 4초간 장수만 노린다. 그동안 장수가 받는 피해 -30%' },
   lastStand: { name: '최후의 저항', note: '체력이 30% 아래로 처음 떨어지면 6초간 받는 피해 -60% (전투마다 한 번)' },
-  guardian: { name: '수호자', note: '반경 3 안의 아군이 받는 피해의 20%를 대신 받는다' },
+  guardian: { name: '수호자', note: '반경 3 안의 아군이 받는 피해의 15%를 대신 받는다 (장수 체력이 40% 아래면 쉰다)' },
   longHaft: { name: '긴 자루', note: '사거리 +0.4, 새로 붙은 적에게 첫 타격 +50%' },
   skewer: { name: '꿰뚫기', note: '찌르면 바로 뒤의 적도 60% 피해를 입는다' },
   spearLine: { name: '창 대열', note: '반경 4 안의 아군 근접병도 망자의 돌격을 멈춰 세운다' },
-  riposte: { name: '찌르고 빠지기', auto: 10, note: '10초마다, 맞으면 한 걸음 물러나며 두 배로 되찌른다' },
+  riposte: { name: '찌르고 빠지기', auto: 6, note: '6초마다, 적이 바짝 붙으면 한 걸음 물러나며 두 배로 찌른다' },
   spearWall: { name: '창벽', note: '반경 4 안의 창병 공격력 +30%, 장수가 받는 근접 피해 -20%' },
   thrust: { name: '돌파 찌르기', auto: 12, note: '12초마다 앞쪽 일직선의 적 셋을 한 번에 찌른다 (150%)' },
   wideSweep: { name: '넓게 베기', note: '함께 베는 적 +1 (둘까지)' },
   armorSplit: { name: '갑옷 쪼개기', note: '갑옷을 40% 무시하고, 방패 든 망자에게 피해 1.5배' },
   whirl: { name: '휘돌려 베기', auto: 10, note: '주변에 적이 셋 이상이면 10초마다 한 바퀴 돌며 주변을 모두 벤다 (120%)' },
   momentum: { name: '기세', note: '처치할 때마다 5초간 공격 속도 +20% (세 번까지 겹친다)' },
-  execute: { name: '마무리 일격', auto: 6, note: '6초마다, 체력 25% 아래인 적에게 세 배 피해' },
+  execute: { name: '마무리 일격', auto: 6, note: '6초마다, 체력 30% 아래인 적에게 세 배 피해' },
   unyielding: { name: '물러서지 않음', note: '체력이 낮을수록 공격력 증가 (최대 +60%), 체력 절반 아래에선 밀려나지 않는다' },
   farShot: { name: '멀리 쏘기', note: '사거리 +1.5, 높은 곳에서 쏠 때 보너스 두 배' },
   rapid: { name: '속사', note: '공격 간격 -25%, 화살 피해 -10%' },
