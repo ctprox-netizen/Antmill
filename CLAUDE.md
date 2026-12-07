@@ -29,5 +29,5 @@ Design decisions: `docs/design.md`. UI text is Korean.
 
 - Soldiers and skeletons are drawn in code from simple shapes (`src/figure.ts`): one spec per kind (body colour, helmet,
   weapon, shield, cape, gold), baked once per kind into vertex-coloured meshes, animated by moving the body and arms in code.
-- `public/models/*.glb` (houses, ruin, trees, rock) come from the KayKit Medieval Hexagon pack (CC0, Kay Lousberg).
+- `public/models/*.glb` (trees, rock) come from the KayKit Medieval Hexagon pack (CC0, Kay Lousberg).
   `npm run assets -- <folder>` rebuilds them from a clone of `KayKit-Game-Assets/KayKit-Medieval-Hexagon-Pack-1.0`.

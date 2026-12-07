@@ -301,13 +301,10 @@ function renderCards() {
 
 function updateHud() {
   const b = battle;
-  const n = b.waves.length;
-  const w = Math.min(b.wave + 1, n);
-  $('wave').textContent =
-    b.phase === 'fog' ? `안개! 상륙까지 ${Math.ceil(b.timer)}초`
-    : b.phase === 'wait' ? `상륙 ${w}/${n} · ${Math.ceil(b.timer)}초 뒤`
-    : `상륙 ${w}/${n}`;
-  $('houses').textContent = `${b.n}번째 섬 · 집 ${[...b.houses.values()].filter((h) => h > 0).length}/${b.houses.size}`;
+  const foes = b.units.filter((u) => u.side === 'enemy');
+  $('wave').textContent = `남은 망자 ${foes.filter((u) => !u.fallen).length}/${foes.length}`;
+  const asleep = b.awake.filter((a) => !a).length;
+  $('isle').textContent = `${b.n}번째 섬` + (asleep ? ` · 무덤가에 ${asleep}무리 대기` : '');
   for (const card of $('cards').querySelectorAll<HTMLElement>('.card')) {
     const u = b.units.find((x) => x.id === Number(card.dataset.id))!, s = b.skills.get(u.id)!;
     card.classList.toggle('down', u.fallen);
@@ -344,9 +341,9 @@ function finish(won: boolean) {
   const res = result(battle);
   const rep = settle(army, res, battle.boss);
   const names = (xs: { name: string }[]) => xs.map((x) => x.name).join(', ') || '없음';
-  $('end-title').textContent = won ? `${battle.n}번째 섬을 지켜냈다` : '군대가 쓰러졌다';
+  $('end-title').textContent = won ? `${battle.n}번째 섬의 망자를 쓸어냈다` : '군대가 쓰러졌다';
   $('end-body').replaceChildren(
-    el('p', {}, `금 +${rep.gold} (집 ${res.housesStanding}채, 처치 ${[...res.kills.values()].reduce((a, b) => a + b, 0)}) · 가진 금 ${army.gold}`),
+    el('p', {}, `금 +${rep.gold} (${won ? '승리, ' : ''}처치 ${[...res.kills.values()].reduce((a, b) => a + b, 0)}) · 가진 금 ${army.gold}`),
     el('p', {}, `부상(다음 전투 쉼): ${[headcount(rep.wounded), names(rep.injured) === '없음' ? '' : names(rep.injured)].filter(Boolean).join(', ') || '없음'}`),
     ...rep.levelUps.map((h) => el('p', { className: 'up' }, `${h.name} 레벨 ${h.level}!`)),
   );
@@ -462,8 +459,7 @@ function frame(now: number) {
   if (fighting) {
     step(battle, real * scale);
     for (const e of battle.events) {
-      if (e.type === 'fog') toast(battle.waves[e.wave].includes('general') ? '짙은 안개다. 망자 장군이 온다' : '해안에 안개가 낀다. 곧 망자가 올라온다');
-      if (e.type === 'fogLift') toast('안개가 걷혔다');
+      if (e.type === 'fog') toast(battle.boss ? '무덤에서 망자 장군이 일어난다' : '섬 건너편 무덤에서 망자가 일어난다');
       if (e.type === 'end') window.setTimeout(() => finish(e.won), 1500);
     }
     if ((hudTick -= real) <= 0) { updateHud(); hudTick = 0.1; }

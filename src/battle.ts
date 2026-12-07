@@ -1,6 +1,6 @@
-// One island battle, simulated without any drawing. Every unit moves and fights on its own;
+// One island battle to the last man, simulated without any drawing. Every unit moves and fights on its own;
 // tiles only decide where you can walk (cliffs need a ramp) and how high you stand.
-import { BATTLE, MELEE, SKILLS, UNITS, WAVES, wavesFor, type UnitKind } from './data.ts';
+import { BATTLE, MELEE, SKILLS, UNITS, WAVES, packsFor, type UnitKind } from './data.ts';
 import { dist, fromWorld, key, neighbours, rng, toWorld } from './hex.ts';
 import { linked, propAt, steps, walk, type Island, type Tile } from './island.ts';
 import { heroPower, type Army, type BattleResult } from './army.ts';
@@ -21,7 +21,7 @@ export interface Unit {
   think: number; // seconds until it next looks around
   cd: number;
   stun: number;
-  rising: number; // enemies: seconds left climbing out of the fog
+  rising: number; // enemies: seconds left climbing out of the grave
   charged: boolean; // chargers: already spent the first blow
   fallen: boolean;
   kills: number;
@@ -29,11 +29,11 @@ export interface Unit {
   facing: number; // radians, 0 = +z
   route: { goal: string; from: Tile; path: Tile[] } | null;
   prog?: { x: number; z: number; t: number }; // where it was when it last checked it was getting anywhere
-  ghost?: number; // seconds of ignoring trees, houses and cliff margins, to get unstuck
+  ghost?: number; // seconds of ignoring trees and cliff margins, to get unstuck
   ammo?: number; // throwers: throws left
   run?: number; // riders: distance galloped since the last blow
   grudge?: Unit; // whoever last shot it: a fighter with nothing else to do goes after them
-  target?: Tile; // enemies: the house it is going for; kept until it falls, so it never dithers between two
+  pack?: number; // enemies: which pack it rose with; a pack wakes together
 }
 
 
@@ -44,8 +44,7 @@ export type BattleEvent =
   | { type: 'fall'; id: number }
   | { type: 'rise'; id: number }
   | { type: 'skill'; id: number }
-  | { type: 'house'; tile: Tile }
-  | { type: 'fog'; tiles: string[]; wave: number }
+  | { type: 'fog'; tiles: string[] }
   | { type: 'fogLift' }
   | { type: 'end'; won: boolean };
 
@@ -53,17 +52,13 @@ export interface Battle {
   island: Island;
   n: number; // which island of the run, from 1
   boss: boolean;
-  waves: UnitKind[][];
+  packs: UnitKind[][];
+  awake: boolean[]; // per pack: has it left its grave to hunt?
   t: number;
   units: Unit[];
-  houses: Map<string, number>; // house tile key -> hp
-  wave: number; // index of the wave being fought or announced next
-  phase: 'wait' | 'fog' | 'landing' | 'fight' | 'over';
-  timer: number;
-  landing: Tile[];
-  fog: Set<string>; // tile keys (land and sea) under fog
+  phase: 'fight' | 'over';
+  fog: Set<string>; // tile keys under the grave mist (only for show)
   fogUntil: number;
-  queue: UnitKind[];
   rallyUntil: Map<number, number>; // unit id -> time
   wallUntil: Map<number, number>;
   skills: Map<number, { skill: 'rally' | 'wall'; ready: number }>; // hero unit id -> its skill
@@ -75,7 +70,7 @@ export interface Battle {
 
 export function startBattle(island: Island, army: Army, seed: number, boss = false): Battle {
   const n = army.island;
-  const waves = wavesFor(n).map((count) => {
+  const packs = packsFor(n).map((count) => {
     const chargers = Math.floor(count * WAVES.chargerShare);
     return [...Array(count)].map((_, i): UnitKind =>
       i % 3 === 1 && i / 3 < chargers ? 'charger'
@@ -84,21 +79,36 @@ export function startBattle(island: Island, army: Army, seed: number, boss = fal
       : n >= WAVES.armoredFrom && i % 6 === 4 ? 'armoredSkel'
       : 'skeleton');
   });
-  if (boss) waves[waves.length - 1].push('general');
+  if (boss) packs[packs.length - 1].push('general');
   const b: Battle = {
-    island, n, boss, waves, t: 0, units: [], houses: new Map(island.houses.map((h) => [key(h), BATTLE.houseHp])),
-    wave: 0, phase: 'wait', timer: BATTLE.firstWave, landing: [], fog: new Set(), fogUntil: 0, queue: [],
+    island, n, boss, packs, awake: packs.map(() => false), t: 0, units: [], phase: 'fight', fog: new Set(), fogUntil: BATTLE.mistLingers,
     rallyUntil: new Map(), wallUntil: new Map(), skills: new Map(), events: [], won: null, rand: rng(seed), nextId: 1,
   };
-  // everyone starts together by the first house; the injured stay home
-  const home = island.houses[0];
+  // the army starts together at its camp; the injured stay home
+  const home = island.camp;
   for (const h of army.heroes) {
     if (h.injured) continue;
     const u = addUnit(b, 'ally', h.kind, home, true, h.id, heroPower(h));
     b.skills.set(u.id, { skill: h.skill, ready: 0 });
   }
   for (const s of army.soldiers) if (!s.injured) addUnit(b, 'ally', s.kind, home, false, s.id);
-  order(b, b.units.map((u) => u.id), toWorld(home), true);
+  order(b, b.units.filter((u) => u.side === 'ally').map((u) => u.id), toWorld(home), true);
+  // the dead climb out of their graves on the far side, under a mist
+  packs.forEach((kinds, p) => {
+    const g = island.graves[p % island.graves.length];
+    kinds.forEach((kind, i) => {
+      const u = addUnit(b, 'enemy', kind, g, false, 0);
+      const a = i * 2.4, r = 0.3 + 0.25 * Math.sqrt(i);
+      place(b, u, u.x + Math.cos(a) * r, u.z + Math.sin(a) * r);
+      u.pack = p;
+      u.rising = 1.2;
+      const c = toWorld(island.camp);
+      u.facing = Math.atan2(c.x - u.x, c.z - u.z);
+      b.events.push({ type: 'rise', id: u.id });
+    });
+  });
+  b.fog = new Set(island.graves.map(key));
+  b.events.push({ type: 'fog', tiles: [...b.fog] });
   return b;
 }
 
@@ -152,10 +162,10 @@ export function order(b: Battle, ids: number[], c: { x: number; z: number }, ins
   }
 }
 
-/** Where trouble comes from: the nearest enemy, else the fog, else the nearest shore. */
+/** Where trouble comes from: the nearest enemy, else the graves. */
 function nearestThreat(b: Battle, from: Tile): Tile {
   const enemies = b.units.filter((u) => alive(u) && u.side === 'enemy').map((u) => u.tile);
-  const pool = enemies.length ? enemies : b.landing.length ? b.landing : [...b.island.tiles.values()].filter((t) => t.coast);
+  const pool = enemies.length ? enemies : b.island.graves;
   return pool.reduce((best, t) => (dist(t, from) < dist(best, from) ? t : best));
 }
 
@@ -174,13 +184,13 @@ export function useSkill(b: Battle, heroId: number): boolean {
 export function step(b: Battle, dt: number) {
   if (b.phase === 'over' || dt <= 0) return;
   b.t += dt;
-  waves(b, dt);
-  if (b.fog.size && b.fogUntil && b.t >= b.fogUntil) { b.fog.clear(); b.fogUntil = 0; b.events.push({ type: 'fogLift' }); }
+  if (b.fog.size && b.t >= b.fogUntil) { b.fog.clear(); b.events.push({ type: 'fogLift' }); }
+  wake(b);
   for (const u of b.units) if (alive(u)) act(b, u, dt);
   separate(b);
 
   if (!b.units.some((u) => alive(u) && u.side === 'ally')) end(b, false);
-  else if (b.wave >= b.waves.length) end(b, true);
+  else if (!b.units.some((u) => alive(u) && u.side === 'enemy')) end(b, true);
 }
 
 function end(b: Battle, won: boolean) {
@@ -189,44 +199,14 @@ function end(b: Battle, won: boolean) {
   b.events.push({ type: 'end', won });
 }
 
-function waves(b: Battle, dt: number) {
-  b.timer -= dt;
-  if (b.phase === 'wait' && b.timer <= 0) {
-    b.landing = pickLanding(b);
-    b.fog = new Set(b.landing.flatMap((t) => [key(t), ...neighbours(t).map(key).filter((k) => !b.island.tiles.has(k))]));
-    b.fogUntil = 0;
-    b.phase = 'fog';
-    b.timer = BATTLE.fogWarning;
-    b.events.push({ type: 'fog', tiles: [...b.fog], wave: b.wave });
-  } else if (b.phase === 'fog' && b.timer <= 0) {
-    b.queue = [...b.waves[b.wave]];
-    b.phase = 'landing';
-    b.timer = 0;
-    b.fogUntil = b.t + BATTLE.fogLingers;
-  } else if (b.phase === 'landing' && b.timer <= 0) {
-    const t = b.landing[Math.floor(b.rand() * b.landing.length)];
-    const u = addUnit(b, 'enemy', b.queue.shift()!, t, false, 0);
-    place(b, u, u.x + (b.rand() - 0.5) * 1.2, u.z + (b.rand() - 0.5) * 1.2);
-    u.rising = 1.2;
-    u.facing = Math.atan2(-u.x, -u.z); // face inland
-    b.events.push({ type: 'rise', id: u.id });
-    b.timer = BATTLE.spawnEvery;
-    if (!b.queue.length) b.phase = 'fight';
-  } else if (b.phase === 'fight' && !b.units.some((u) => alive(u) && u.side === 'enemy')) {
-    b.wave++;
-    b.phase = 'wait';
-    b.timer = BATTLE.waveBreak;
-  }
-}
-
-function pickLanding(b: Battle): Tile[] {
-  const coast = [...b.island.tiles.values()].filter((t) => t.coast && !t.house);
-  const prev = b.landing[0];
-  const far = prev ? coast.filter((t) => dist(t, prev) >= 4) : coast;
-  const pool = far.length ? far : coast;
-  const c = pool[Math.floor(b.rand() * pool.length)];
-  const next = neighbours(c).map((n) => b.island.tiles.get(key(n))).filter((t): t is Tile => !!t && t.coast && linked(t, c));
-  return [c, ...next].slice(0, 3);
+/** A pack stays at its grave until allies come near, or its time is up; then it hunts. (Being hit wakes it too: see hurt.) */
+function wake(b: Battle) {
+  b.awake.forEach((up, p) => {
+    if (up) return;
+    const pack = b.units.filter((u) => alive(u) && u.pack === p);
+    const near = pack.some((e) => b.units.some((a) => alive(a) && a.side === 'ally' && d2(a, e) <= BATTLE.aggro));
+    if (near || b.t >= BATTLE.holdFor + p * BATTLE.packStagger) b.awake[p] = true;
+  });
 }
 
 function act(b: Battle, u: Unit, dt: number) {
@@ -250,21 +230,16 @@ function act(b: Battle, u: Unit, dt: number) {
     if (!shooting(u, foe) && u.cd > 0.3) circle(b, u, foe, dt);
     return strike(b, u, foe);
   }
-  // close in to fight hand to hand; an undead archer with no houses left walks up until it can shoot
+  // a sleeping pack only stands its ground
+  if (u.side === 'enemy' && !b.awake[u.pack ?? 0]) return;
+  // close in to fight hand to hand; an undead archer walks up until it can shoot
   if (foe && (!shooting(u, foe) || u.side === 'enemy')) return moveTo(b, u, foe, dt);
   // idle: nudges from neighbours are fine; only walk back once properly pushed out of place (no endless shuffling)
   if (u.side === 'ally') { if (u.post && d2(u, u.post) > 0.6) u.march = true; return; }
-  if (!u.target || (b.houses.get(key(u.target)) ?? 0) <= 0) u.target = nearestHouse(b, u.tile) ?? undefined;
-  const house = u.target;
-  if (!house) { // nothing left to burn: hunt down whoever is left, however far
-    let best: Unit | null = null;
-    for (const o of b.units) if (alive(o) && o.side === 'ally' && (!best || d2(u, o) < d2(u, best))) best = o;
-    if (best) u.foe = best;
-    return;
-  }
-  const hc = toWorld(house);
-  if (d2(u, hc) <= BATTLE.houseRadius + BATTLE.unitRadius + 0.3) return hitHouse(b, u, house);
-  moveTo(b, u, hc, dt);
+  // an awake pack with nobody in reach hunts down the nearest of the living, however far
+  let best: Unit | null = null;
+  for (const o of b.units) if (alive(o) && o.side === 'ally' && (!best || d2(u, o) < d2(u, best))) best = o;
+  if (best) u.foe = best;
 }
 
 /** Pick a target: the closest foe in range (shooters) or within the leash (everyone else). */
@@ -317,7 +292,7 @@ function inReach(u: Unit, o: Unit) {
 
 /** Walk toward a point: straight when the way is open, else tile by tile. */
 function moveTo(b: Battle, u: Unit, to: { x: number; z: number }, dt: number) {
-  // Safety net: trees, houses, cliff margins and crowds can wedge a unit; if it got nowhere, let it slip through for a moment.
+  // Safety net: trees, cliff margins and crowds can wedge a unit; if it got nowhere, let it slip through for a moment.
   if (!u.prog || b.t - u.prog.t > 1.5) {
     if (u.prog && b.t - u.prog.t < 3 && d2(u, u.prog) < 0.3) u.ghost = 1;
     u.prog = { x: u.x, z: u.z, t: b.t };
@@ -328,7 +303,7 @@ function moveTo(b: Battle, u: Unit, to: { x: number; z: number }, dt: number) {
   if (goal && goal !== u.tile && !linked(u.tile, goal)) {
     const k = key(goal);
     const stale = !u.route || u.route.goal !== k || !u.route.path.length || (u.route.from !== u.tile && !u.route.path.includes(u.tile));
-    if (stale) u.route = { goal: k, from: u.tile, path: walk(b.island, u.tile, (t) => t === goal, (t) => t !== goal && standingHouse(b, t)) ?? walk(b.island, u.tile, (t) => t === goal) ?? [] };
+    if (stale) u.route = { goal: k, from: u.tile, path: walk(b.island, u.tile, (t) => t === goal) ?? [] };
     const route = u.route!;
     while (route.path.length && route.path[0] === u.tile) { route.path.shift(); route.from = u.tile; }
     const next = route.path[0];
@@ -346,7 +321,7 @@ function moveTo(b: Battle, u: Unit, to: { x: number; z: number }, dt: number) {
   if (d < 0.01) return;
   const st = UNITS[u.kind];
   const v = Math.min(d, st.speed * (st.mounted && u.tile.ramp >= 0 ? BATTLE.slopeSlow : 1) * dt);
-  // a tree or house in the way: walk around it instead of into it
+  // a tree in the way: walk around it instead of into it
   for (const o of ghost ? [] : [...solidsNear(b, u.x, u.z), ...solidsNear(b, u.x + (dx / d) * 0.6, u.z + (dz / d) * 0.6)]) {
     const ox = o.x - u.x, oz = o.z - u.z, od = Math.hypot(ox, oz);
     if (od > o.r + BATTLE.unitRadius + 0.15 || ox * dx + oz * dz <= 0 || d < od || d2(aim, o) < o.r + 0.5) continue; // not when it is the goal
@@ -388,7 +363,7 @@ export function place(b: Battle, u: Unit, x: number, z: number) {
   }
 }
 
-/** Units push each other apart, and off houses. A unit busy fighting gives less ground. */
+/** Units push each other apart, and off trees. A unit busy fighting gives less ground. */
 function separate(b: Battle) {
   const r = BATTLE.unitRadius * 2;
   const live = b.units.filter((u) => alive(u) && u.rising <= 0);
@@ -436,13 +411,13 @@ function spreadPosts(b: Battle, members: Unit[], to: Tile) {
   }
 }
 
-/** A spot to stand on, moved out of any house or tree it falls inside. */
+/** A spot to stand on, moved out of any tree it falls inside. */
 function offObstacles(b: Battle, p: { x: number; z: number }) {
   const t = tileAt(b, p.x, p.z);
   for (const o of solidsNear(b, p.x, p.z)) {
     const dx = p.x - o.x, dz = p.z - o.z, d = Math.hypot(dx, dz), min = o.r + BATTLE.unitRadius + 0.05;
     if (d >= min) continue;
-    // straight out if that is standable ground, else the nearest way round that is (a house can back onto a cliff)
+    // straight out if that is standable ground, else the nearest way round that is (a tree can back onto a cliff)
     const a0 = d ? Math.atan2(dz, dx) : 0;
     for (let k = 0; k <= 12; k++) {
       const ang = a0 + (k % 2 ? 1 : -1) * Math.ceil(k / 2) * (Math.PI / 12);
@@ -453,20 +428,11 @@ function offObstacles(b: Battle, p: { x: number; z: number }) {
   return p;
 }
 
-/** Solid things a body at this point could bump into: the tree or rock on its tile, and standing houses nearby. */
+/** Solid things a body at this point could bump into: the tree or rock on its tile. */
 function solidsNear(b: Battle, x: number, z: number): { x: number; z: number; r: number }[] {
-  const out: { x: number; z: number; r: number }[] = [];
   const t = tileAt(b, x, z);
-  if (t?.tree) out.push({ ...propAt(t), r: BATTLE.treeRadius });
-  for (const h of b.island.houses) {
-    if ((b.houses.get(key(h)) ?? 0) <= 0) continue;
-    const c = toWorld(h);
-    if (Math.hypot(c.x - x, c.z - z) < BATTLE.houseRadius + 1.5) out.push({ ...c, r: BATTLE.houseRadius });
-  }
-  return out;
+  return t?.tree ? [{ ...propAt(t), r: BATTLE.treeRadius }] : [];
 }
-
-const standingHouse = (b: Battle, t: Tile) => t.house && (b.houses.get(key(t)) ?? 0) > 0;
 
 function strike(b: Battle, u: Unit, o: Unit) {
   u.facing = Math.atan2(o.x - u.x, o.z - u.z);
@@ -520,7 +486,7 @@ export function hurt(b: Battle, o: Unit, dmg: number, by: Unit, ranged: boolean)
   if (ranged && ot.shield) dmg *= ot.shield;
   if (ranged) o.grudge = by;
   if (!ranged && ot.shield && bt.shieldBreak) dmg *= bt.shieldBreak;
-  if (o.side === 'enemy' && b.fog.has(key(o.tile))) dmg *= BATTLE.fogDamageTaken;
+  if (o.pack !== undefined) b.awake[o.pack] = true; // a struck pack comes for you
   if ((b.wallUntil.get(o.id) ?? 0) > b.t) dmg *= SKILLS.wall.takenMul;
   o.hp -= dmg;
   b.events.push({ type: 'hit', id: o.id, by: by.id, dmg, ranged });
@@ -538,23 +504,6 @@ export function hurt(b: Battle, o: Unit, dmg: number, by: Unit, ranged: boolean)
   }
 }
 
-/** The standing house the shortest walk away. */
-function nearestHouse(b: Battle, from: Tile): Tile | null {
-  const path = walk(b.island, from, (t) => t.house && (b.houses.get(key(t)) ?? 0) > 0);
-  return path ? path.at(-1) ?? from : null;
-}
-
-function hitHouse(b: Battle, u: Unit, house: Tile) {
-  const c = toWorld(house);
-  u.facing = Math.atan2(c.x - u.x, c.z - u.z);
-  if (u.cd > 0) return;
-  u.cd = UNITS[u.kind].cooldown;
-  b.events.push({ type: 'attack', id: u.id, target: 0 });
-  const hp = (b.houses.get(key(house)) ?? 0) - UNITS[u.kind].dmg;
-  b.houses.set(key(house), hp);
-  if (hp <= 0) b.events.push({ type: 'house', tile: house });
-}
-
 export function result(b: Battle): BattleResult {
   const allies = b.units.filter((u) => u.side === 'ally');
   return {
@@ -563,6 +512,5 @@ export function result(b: Battle): BattleResult {
     heroKills: new Map(allies.filter((u) => u.hero).map((u) => [u.armyId, u.kills])),
     fallen: allies.filter((u) => u.fallen && !u.hero).map((u) => u.armyId),
     fallenHeroes: allies.filter((u) => u.fallen && u.hero).map((u) => u.armyId),
-    housesStanding: [...b.houses.values()].filter((hp) => hp > 0).length,
   };
 }

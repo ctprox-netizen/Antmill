@@ -1,6 +1,6 @@
 # Isles (작업용 제목)
 
-안개에서 올라오는 망자 군단으로부터 작은 섬을 지키는 쿼터뷰 3D 전술 로그라이트.
+섬마다 무덤에서 일어나는 망자 군단을 쓸어내는 쿼터뷰 3D 전술 로그라이트.
 장수 하나와 병사 둘을 뽑아 시작해, 병사를 키우고 RTS처럼 한 명 한 명 움직이며 섬을 하나씩 넘어간다.
 
 설계: [docs/design.md](docs/design.md)
@@ -22,4 +22,4 @@ npm test
 
 ## 출처
 
-3D 모델: [KayKit](https://kaylousberg.com) by Kay Lousberg (CC0) — Medieval Hexagon 팩 (집, 나무, 바위). 병사는 코드로 만든 단순한 도형
+3D 모델: [KayKit](https://kaylousberg.com) by Kay Lousberg (CC0) — Medieval Hexagon 팩 (나무, 바위). 병사는 코드로 만든 단순한 도형
