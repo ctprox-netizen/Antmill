@@ -11,6 +11,8 @@ Design decisions: `docs/design.md`. UI text is Korean.
   (`.github/workflows/deploy.yml`), live at https://ctprox-netizen.github.io/Antmill/.
 - Then check the Deploy workflow run succeeded and tell the user the change is live, always with the link
   https://ctprox-netizen.github.io/Antmill/ . Talk to the user in Korean.
+- Every change that ships bumps `version` in `package.json` (minor, e.g. 0.37.0 → 0.38.0; patch for a quick fix).
+  The title screen shows it with the build date, so the owner can tell which build they are playing.
 
 ## Code
 
@@ -18,10 +20,10 @@ Design decisions: `docs/design.md`. UI text is Korean.
 - `src/hex.ts`: axial hex maths and the seeded random generator.
 - `src/island.ts`: island generation, ramps, walking (pure, tested).
 - `src/battle.ts`: the battle simulation (pure, tested). Units move in world coordinates and push each other apart; tiles only decide walkability (cliffs need ramps, `linked`) and height. Emits events the view plays.
-- `src/army.ts`: the army between battles: soldiers (up to 18) and heroes, no squads, promotions, hiring, death rolls, hero recruiting (pure, tested in `battle.test.ts`).
+- `src/army.ts`: the army between battles: soldiers (up to 18) and heroes, no squads, promotions, hiring, experience, hero recruiting (pure, tested in `battle.test.ts`).
 - `src/route.ts`: the route map: rows of battle / village / boss places and their links (pure, tested).
 - `src/view.ts`: Three.js drawing only; reads the battle, never changes it.
-- `src/main.ts`: screens, input, game loop.
+- `src/main.ts`: screens (title with a self-playing battle behind it, draw, map, village, roster, tree, battle, end), input, game loop.
 - `npm test` runs `node --test` on `src/*.test.ts`; `npm run build` type-checks and builds.
 - The dev build exposes `window.game` (`battle`, `view`, `step`, `order`); call `game.step(game.battle, 0.05)` in a loop to fast-forward in browser checks.
 

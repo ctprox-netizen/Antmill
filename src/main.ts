@@ -1,5 +1,5 @@
 // Screens, input and the game loop.
-import { BATTLE, CAMPAIGN, FIELDS, HERO_LEVEL, ORIGINS, PROMOTIONS, SKILLS, UNITS, promoteXp, type UnitKind } from './data.ts';
+import { BATTLE, CAMPAIGN, FIELDS, FIELD_LIST, HERO_LEVEL, ORIGINS, PROMOTIONS, SKILLS, UNITS, promoteXp, type UnitKind } from './data.ts';
 import { makeIsland } from './island.ts';
 import {
   HERO_POOL, campaignWon, canHire, heroPower, heroesLeft, hire, joinHero, newArmy, nextChapter, promote, promotions,
@@ -34,9 +34,36 @@ addEventListener('resize', () => view.resize());
 view.resize();
 if (import.meta.env.DEV) Object.assign(window, { game: { get battle() { return battle; }, get army() { return army; }, view, step, order } });
 
-function show(id: 'begin' | 'map' | 'village' | 'setup' | 'tree' | 'hud' | 'end') {
-  for (const s of ['begin', 'map', 'village', 'setup', 'tree', 'hud', 'end']) $(s).hidden = s !== id;
+const SCREENS = ['title', 'howto', 'begin', 'map', 'village', 'setup', 'tree', 'hud', 'end'] as const;
+function show(id: (typeof SCREENS)[number]) {
+  for (const s of SCREENS) $(s).hidden = s !== id;
+  if (id !== 'title' && id !== 'howto' && !(id === 'tree' && treeFromTitle)) demo = false;
 }
+
+// ---------- title screen: a battle plays itself behind it while the camera drifts round ----------
+let demo = false;
+let demoEnd = 0;
+let treeFromTitle = false;
+function showTitle() {
+  fighting = false;
+  treeFromTitle = false;
+  const seed = Date.now() % 100000, r = rng(seed);
+  const crew = newArmy(1, ['pikeman', 'guardsman', 'arbalest', 'knight', 'axeman', 'ironclad', 'longbow', 'bladedancer', 'horseArcher'], seed);
+  joinHero(crew, 2);
+  crew.island = 4;
+  const field = FIELD_LIST[Math.floor(r() * FIELD_LIST.length)];
+  battle = startBattle(makeIsland(seed, field), crew, seed);
+  view.show(battle);
+  view.zoom(1.3);
+  demo = true;
+  demoEnd = 0;
+  show('title');
+}
+$('version').textContent = `v${__VERSION__} · ${__BUILT__}`;
+$('new-run').onclick = () => showBegin();
+$('howto-btn').onclick = () => show('howto');
+$('howto-close').onclick = () => show('title');
+$('title-tree').onclick = () => { treeFromTitle = true; show('tree'); renderTree(); };
 const here = (): Place | null => (army.route.row < 0 ? null : army.route.rows[army.route.row][army.route.col]);
 
 // ---------- a unit's card: turning model on the left, stats beside it (begin and roster screens) ----------
@@ -191,21 +218,22 @@ $('back').onclick = () => showMap();
 // ---------- the promotion tree, one origin at a time ----------
 let treeOrigin: keyof typeof ORIGINS = 'coast';
 $('tree-btn').onclick = () => {
+  treeFromTitle = false;
   const k = picked && 'kind' in picked ? picked.kind : army.soldiers[0]?.kind;
   if (k && UNITS[k].origin) treeOrigin = UNITS[k].origin!;
   show('tree');
   renderTree();
 };
 const backToRoster = () => { show('setup'); renderSetup(); }; // not showSetup: that would set up the battle again
-$('tree-close').onclick = backToRoster;
+$('tree-close').onclick = () => (treeFromTitle ? show('title') : backToRoster());
 function renderTree() {
   $('tree-tabs').replaceChildren(...(Object.keys(ORIGINS) as (keyof typeof ORIGINS)[]).map((o) =>
     el('button', { className: o === treeOrigin ? 'on' : '', onclick: () => { treeOrigin = o; renderTree(); } }, ORIGINS[o].name)));
   const node = (k: UnitKind): HTMLElement => {
-    const st = UNITS[k], mine = army.soldiers.filter((s) => s.kind === k);
+    const st = UNITS[k], mine = treeFromTitle ? [] : army.soldiers.filter((s) => s.kind === k);
     const ready = mine.some((s) => promotions(s).length);
-    const card = el('button', { className: `tnode t${st.tier}${mine.length ? ' own' : ''}${ready ? ' ready' : ''}`, disabled: !mine.length,
-      onclick: () => { picked = { kind: k, count: mine.length }; backToRoster(); } },
+    const card = el('button', { className: `tnode t${st.tier}${mine.length || treeFromTitle ? ' own' : ''}${ready ? ' ready' : ''}`, disabled: !mine.length && !treeFromTitle,
+      onclick: () => { if (!treeFromTitle) { picked = { kind: k, count: mine.length }; backToRoster(); } } },
       el('img', { src: portrait(k), alt: '' }), el('b', {}, st.name.replace(/^\S+ /, '')), el('small', {}, `${st.tier}티어 · ${st.ranged ? '원거리' : '근접'}`),
       ...(mine.length ? [el('i', {}, `×${mine.length}`)] : []));
     card.title = st.note;
@@ -365,7 +393,7 @@ function finish(won: boolean) {
 }
 
 $('next').onclick = () => { if (finished(army.route)) nextChapter(army); showMap(); };
-$('again').onclick = () => showBegin();
+$('again').onclick = () => showTitle();
 
 // ---------- input (RTS) ----------
 // one finger / left mouse: drag a box to select allies, tap an ally to select it, tap the ground to send the selection
@@ -460,6 +488,11 @@ function frame(now: number) {
   const real = Math.min(0.05, (now - last) / 1000);
   last = now;
   const scale = !fighting || paused ? 0 : boxing ? BATTLE.slowMo : 1; // time slows while you drag a selection
+  if (demo) { // the title screen's battle: no toasts or results; a fresh one a little after it ends
+    step(battle, real);
+    view.orbit(real * 0.12);
+    if (battle.phase === 'over' && (demoEnd += real) > 3) showTitle();
+  }
   if (fighting) {
     step(battle, real * scale);
     for (const e of battle.events) {
@@ -474,4 +507,4 @@ function frame(now: number) {
   requestAnimationFrame(frame);
 }
 requestAnimationFrame(frame);
-showBegin();
+showTitle();
