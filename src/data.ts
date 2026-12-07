@@ -176,7 +176,12 @@ export const CAMPAIGN = {
   startSoldiers: 2,
   startGold: 40, // enough for one hire at the first village
   rerolls: 3, // free re-draws of the starting hero and recruits
+  // soldiers learn by fighting: from each kill, every point of damage dealt and taken; whoever is still standing
+  // at the end of a won battle learns most of all
   xpPerKill: 10,
+  xpPerDamage: 0.1,
+  xpPerHurt: 0.08,
+  survivorXp: 15,
   goldWin: 45, // for clearing an island
   goldPerKill: 3,
   hireCost: 40,
