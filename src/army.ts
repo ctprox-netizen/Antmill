@@ -89,19 +89,24 @@ export function promote(s: Soldier, to: UnitKind) {
 export interface BattleResult {
   won: boolean;
   kills: Map<number, number>; // soldier id -> kills
+  xp: Map<number, number>; // soldier id -> experience earned fighting (not counting the survivor's bonus)
   heroKills: Map<number, number>; // hero id -> kills
   fallen: number[]; // soldier ids that went down
   fallenHeroes: number[];
 }
 
-export interface Report { gold: number; newHero: boolean; levelUps: Hero[] }
+export interface Report { gold: number; newHero: boolean; levelUps: Hero[]; survivors: number }
 
-/** Settle a battle: xp, gold, the coin flip for every soldier who went down, and the next island. */
+/** Settle a battle: xp, gold, a hero for a fallen general, and the next island. */
 export function settle(army: Army, res: BattleResult, boss: boolean): Report {
   const kills = [...res.kills.values()].reduce((a, b) => a + b, 0);
   const gold = (res.won ? CAMPAIGN.goldWin : 0) + kills * CAMPAIGN.goldPerKill;
   army.gold += gold;
-  for (const [id, k] of res.kills) { const s = army.soldiers.find((x) => x.id === id); if (s) s.xp += k * CAMPAIGN.xpPerKill; }
+  const survivors = res.won ? [...res.xp.keys()].filter((id) => !res.fallen.includes(id)) : [];
+  for (const [id, xp] of res.xp) {
+    const s = army.soldiers.find((x) => x.id === id);
+    if (s) s.xp += xp + (survivors.includes(id) ? CAMPAIGN.survivorXp : 0);
+  }
   const levelUps: Hero[] = [];
   for (const h of army.heroes) {
     const fought = res.heroKills.has(h.id) || res.fallenHeroes.includes(h.id);
@@ -113,5 +118,5 @@ export function settle(army: Army, res: BattleResult, boss: boolean): Report {
   }
   const newHero = res.won && boss && heroesLeft(army).length > 0;
   if (res.won) army.island++;
-  return { gold, newHero, levelUps };
+  return { gold, newHero, levelUps, survivors: survivors.length };
 }

@@ -342,6 +342,7 @@ function finish(won: boolean) {
   $('end-title').textContent = won ? `${battle.n}번째 섬의 망자를 쓸어냈다` : '군대가 쓰러졌다';
   $('end-body').replaceChildren(
     el('p', {}, `금 +${rep.gold} (${won ? '승리, ' : ''}처치 ${[...res.kills.values()].reduce((a, b) => a + b, 0)}) · 가진 금 ${army.gold}`),
+    el('p', {}, `병사 경험치 +${[...res.xp.values()].reduce((a, b) => a + b, 0)}` + (rep.survivors ? ` · 끝까지 버틴 병사 ${rep.survivors}명 각각 +${CAMPAIGN.survivorXp}` : '')),
     ...rep.levelUps.map((h) => el('p', { className: 'up' }, `${h.name} 레벨 ${h.level}!`)),
   );
   const next = $<HTMLButtonElement>('next');

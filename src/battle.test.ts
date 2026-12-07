@@ -110,7 +110,7 @@ test('the army has room for armySize soldiers; villages mix origins', () => {
 
 test('winning a boss island earns a hero', () => {
   const army = start('coast', 1, 6);
-  const res = { won: true, kills: new Map(), heroKills: new Map(), fallen: [], fallenHeroes: [] };
+  const res = { won: true, kills: new Map(), xp: new Map(), heroKills: new Map(), fallen: [], fallenHeroes: [] };
   assert.ok(!settle(army, res, false).newHero);
   assert.ok(settle(army, res, true).newHero);
   assert.equal(army.island, 3);
@@ -144,12 +144,12 @@ test('the starting draw, and heroes level up from kills and wins', () => {
   }
   const army = start('coast', 1, 8);
   const h = army.heroes[0];
-  const rep = settle(army, { won: true, kills: new Map(), heroKills: new Map([[h.id, 1]]), fallen: [], fallenHeroes: [] }, false);
+  const rep = settle(army, { won: true, kills: new Map(), xp: new Map(), heroKills: new Map([[h.id, 1]]), fallen: [], fallenHeroes: [] }, false);
   assert.equal(h.level, 1);
   assert.equal(h.xp, HERO_LEVEL.xpPerKill + HERO_LEVEL.winXp);
   h.xp = HERO_LEVEL.xpToNext(1) - 1;
   assert.equal(rep.levelUps.length, 0);
-  const rep2 = settle(army, { won: true, kills: new Map(), heroKills: new Map([[h.id, 1]]), fallen: [], fallenHeroes: [] }, false);
+  const rep2 = settle(army, { won: true, kills: new Map(), xp: new Map(), heroKills: new Map([[h.id, 1]]), fallen: [], fallenHeroes: [] }, false);
   assert.deepEqual(rep2.levelUps, [h]);
   const b = startBattle(makeIsland(8), army, 8);
   assert.equal(b.units.find((u) => u.hero)!.maxHp, UNITS[h.kind].hp * heroPower(h));
@@ -200,7 +200,7 @@ test('every origin: one recruit whose tree reaches tier 4; each step goes up one
 test('nobody dies for good, and nobody sits out: whoever fell fights in the next battle', () => {
   const army = start('coast', 1, 11);
   const [a] = army.soldiers;
-  settle(army, { won: true, kills: new Map(), heroKills: new Map(), fallen: [a.id], fallenHeroes: [army.heroes[0].id] }, false);
+  settle(army, { won: true, kills: new Map(), xp: new Map(), heroKills: new Map(), fallen: [a.id], fallenHeroes: [army.heroes[0].id] }, false);
   assert.equal(army.soldiers.length, 2, 'still in the army');
   const next = startBattle(makeIsland(11), army, 11);
   assert.ok(next.units.some((u) => !u.hero && u.armyId === a.id), 'fights again');
@@ -360,4 +360,20 @@ test('the dead rise in waves: mist first, then the wave; a wave all down calls t
   const t = b.t;
   run(b, BATTLE.waveWarning + 0.2);
   assert.ok(b.wave === 2 && b.t - t < BATTLE.waveEvery, 'second wave early');
+});
+
+test('soldiers learn by fighting, and those still standing at the end of a win learn more', () => {
+  const army = start('coast', 1, 23);
+  const [a, c] = army.soldiers;
+  const res = { won: true, kills: new Map([[a.id, 1], [c.id, 0]]), xp: new Map([[a.id, 12], [c.id, 4]]), heroKills: new Map(), fallen: [c.id], fallenHeroes: [] };
+  const rep = settle(army, res, false);
+  assert.equal(a.xp, 12 + CAMPAIGN.survivorXp, 'fought and stood to the end');
+  assert.equal(c.xp, 4, 'fought, but fell');
+  assert.equal(rep.survivors, 1);
+  // in battle: hitting and being hit both count
+  const { b, me, foe } = duel('swordsman', 'skeleton', 0.6);
+  hurt(b, foe, 20, me, false);
+  hurt(b, me, 10, foe, false);
+  const xp = result(b).xp.get(me.armyId)!;
+  assert.equal(xp, Math.round(20 * (UNITS.skeleton.armor ?? 1) * CAMPAIGN.xpPerDamage + 10 * (UNITS.swordsman.armor ?? 1) * CAMPAIGN.xpPerHurt));
 });
