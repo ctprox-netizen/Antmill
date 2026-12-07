@@ -196,3 +196,21 @@ test('nobody dies for good: a fallen soldier sits out exactly the next battle', 
   const after = startBattle(makeIsland(12), army, 12);
   assert.ok(after.units.some((u) => !u.hero && u.armyId === a.id), 'back after one battle');
 });
+
+test('a chaser turns on a foe that is clearly closer, but not one only slightly closer', () => {
+  const army = start('coast', 1, 3);
+  const b = startBattle(makeIsland(3), army, 3);
+  b.timer = 1e9; // no waves
+  const [a, c] = b.units.filter((u) => !u.hero);
+  b.units.find((u) => u.hero)!.fallen = true;
+  for (const u of [a, c]) { u.stun = 1e9; u.post = null; } // stand still
+  const cx = a.x, cz = a.z;
+  b.units.push({ ...a, id: 999, side: 'enemy', kind: 'skeleton', armyId: 0, hero: false, hp: 99, maxHp: 99, stun: 0,
+    rising: 0, cd: 9, think: 0, foe: a, post: null, march: false, route: null, target: undefined });
+  const e = b.units.at(-1)!;
+  const put = (x: number) => { e.x = cx - 0.8; e.z = cz; a.x = cx + 0.8; a.z = cz; c.x = cx - 0.8 + x; c.z = cz + 0.01; e.foe = a; e.think = 0; step(b, 0.01); };
+  put(1.0); // a is 1.6 away, c 1.0: not enough closer, keep a
+  assert.equal(e.foe, a);
+  put(0.3); // c is 0.3 away: switch
+  assert.equal(e.foe, c);
+});

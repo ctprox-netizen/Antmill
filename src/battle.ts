@@ -265,7 +265,7 @@ function look(b: Battle, u: Unit) {
   // close in a straight line is not enough: a foe the long way round a cliff would have it walk back and forth
   // once chasing, keep at it a little further than it would start a chase, so it never flips at the edge
   const cur = u.foe && alive(u.foe) && !st.ranged && !marching ? u.foe : null;
-  if (cur && d2(anchor, cur) <= BATTLE.aggro * 1.5 && hops(b, u.tile, Math.ceil(BATTLE.aggro / 2) + 2).has(cur.tile)) return;
+  const keep = cur && d2(anchor, cur) <= BATTLE.aggro * 1.5 && hops(b, u.tile, Math.ceil(BATTLE.aggro / 2) + 2).has(cur.tile);
   const near = st.ranged || marching ? null : hops(b, u.tile, Math.ceil(BATTLE.aggro / 2));
   let best: Unit | null = null, bd = Infinity;
   for (const o of b.units) {
@@ -274,6 +274,8 @@ function look(b: Battle, u: Unit) {
     const ok = st.ranged ? d <= reach(u, o) : marching ? inReach(u, o) : d2(anchor, o) <= BATTLE.aggro && near!.has(o.tile);
     if (ok && d < bd) { best = o; bd = d; }
   }
+  // stay on the current foe unless someone else is clearly closer (the margin stops it flipping between two)
+  if (keep && !(best && best !== cur && bd < d2(u, cur!) - BATTLE.retarget)) return;
   u.foe = best;
 }
 
