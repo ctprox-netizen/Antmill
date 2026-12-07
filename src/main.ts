@@ -8,7 +8,7 @@ import {
 import { rng } from './hex.ts';
 import { choices, finished, go, type Place } from './route.ts';
 import { order, result, startBattle, step, useSkill, type Battle } from './battle.ts';
-import { Preview, View, kindColor, loadAssets } from './view.ts';
+import { Preview, View, kindColor, loadAssets, portrait } from './view.ts';
 
 const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
 const canvas = $<HTMLCanvasElement>('game');
@@ -34,8 +34,8 @@ addEventListener('resize', () => view.resize());
 view.resize();
 if (import.meta.env.DEV) Object.assign(window, { game: { get battle() { return battle; }, get army() { return army; }, view, step, order } });
 
-function show(id: 'begin' | 'map' | 'village' | 'setup' | 'hud' | 'end') {
-  for (const s of ['begin', 'map', 'village', 'setup', 'hud', 'end']) $(s).hidden = s !== id;
+function show(id: 'begin' | 'map' | 'village' | 'setup' | 'tree' | 'hud' | 'end') {
+  for (const s of ['begin', 'map', 'village', 'setup', 'tree', 'hud', 'end']) $(s).hidden = s !== id;
 }
 const here = (): Place | null => (army.route.row < 0 ? null : army.route.rows[army.route.row][army.route.col]);
 
@@ -187,6 +187,33 @@ function showSetup(battleNext: boolean) {
   renderSetup();
 }
 $('back').onclick = () => showMap();
+
+// ---------- the promotion tree, one origin at a time ----------
+let treeOrigin: keyof typeof ORIGINS = 'coast';
+$('tree-btn').onclick = () => {
+  const k = picked && 'kind' in picked ? picked.kind : army.soldiers[0]?.kind;
+  if (k && UNITS[k].origin) treeOrigin = UNITS[k].origin!;
+  show('tree');
+  renderTree();
+};
+const backToRoster = () => { show('setup'); renderSetup(); }; // not showSetup: that would set up the battle again
+$('tree-close').onclick = backToRoster;
+function renderTree() {
+  $('tree-tabs').replaceChildren(...(Object.keys(ORIGINS) as (keyof typeof ORIGINS)[]).map((o) =>
+    el('button', { className: o === treeOrigin ? 'on' : '', onclick: () => { treeOrigin = o; renderTree(); } }, ORIGINS[o].name)));
+  const node = (k: UnitKind): HTMLElement => {
+    const st = UNITS[k], mine = army.soldiers.filter((s) => s.kind === k);
+    const ready = mine.some((s) => promotions(s).length);
+    const card = el('button', { className: `tnode t${st.tier}${mine.length ? ' own' : ''}${ready ? ' ready' : ''}`, disabled: !mine.length,
+      onclick: () => { picked = { kind: k, count: mine.length }; backToRoster(); } },
+      el('img', { src: portrait(k), alt: '' }), el('b', {}, st.name.replace(/^\S+ /, '')), el('small', {}, `${st.tier}티어 · ${st.ranged ? '원거리' : '근접'}`),
+      ...(mine.length ? [el('i', {}, `×${mine.length}`)] : []));
+    card.title = st.note;
+    const kids = PROMOTIONS[k] ?? [];
+    return el('div', { className: 'br' }, card, ...(kids.length ? [el('div', { className: 'kids' }, ...kids.map(node))] : []));
+  };
+  $('tree-body').replaceChildren(node(ORIGINS[treeOrigin].recruit));
+}
 
 let picked: Pick | null = null;
 function renderSetup() {

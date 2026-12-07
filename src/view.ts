@@ -626,6 +626,38 @@ function terrain(island: Island) {
 
 export const kindName = (k: UnitKind) => UNITS[k].name;
 export { kindColor } from './figure.ts';
+
+// small still pictures of each kind, for the tree screen; drawn once on a renderer of their own
+let still: { r: THREE.WebGLRenderer; scene: THREE.Scene; cam: THREE.PerspectiveCamera } | null = null;
+const stills = new Map<UnitKind, string>();
+export function portrait(kind: UnitKind): string {
+  const hit = stills.get(kind);
+  if (hit) return hit;
+  if (!still) {
+    const r = new THREE.WebGLRenderer({ antialias: true, alpha: true, preserveDrawingBuffer: true });
+    r.setSize(128, 128);
+    const scene = new THREE.Scene();
+    scene.add(new THREE.HemisphereLight('#ffffff', '#55606a', 2));
+    const key = new THREE.DirectionalLight('#ffffff', 2);
+    key.position.set(2, 4, 3);
+    scene.add(key);
+    const cam = new THREE.PerspectiveCamera(30, 1, 0.1, 50);
+    cam.position.set(0, 2.2, 5.6);
+    cam.lookAt(0, 1.15, 0);
+    still = { r, scene, cam };
+  }
+  const f = new Figure(kind);
+  f.root.scale.setScalar(2.4);
+  f.root.rotation.y = 0.5;
+  f.update(0, false);
+  still.scene.add(f.root);
+  still.r.render(still.scene, still.cam);
+  still.scene.remove(f.root);
+  f.dispose();
+  const url = still.r.domElement.toDataURL();
+  stills.set(kind, url);
+  return url;
+}
 const BIT = new THREE.BoxGeometry(1, 1, 1);
 const BLOB = new THREE.IcosahedronGeometry(0.6, 0);
 const FIRE = ['#ffd84a', '#ff9a2a', '#f05a1c'].map((c) => new THREE.MeshBasicMaterial({ color: c }));

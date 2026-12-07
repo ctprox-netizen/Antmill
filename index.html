@@ -27,6 +27,11 @@
     </div>
     <footer><button id="reroll"></button><button id="go" class="primary">출발</button></footer>
   </section>
+  <section id="tree" class="panel sheet wide" hidden aria-labelledby="tree-title">
+    <div class="tree-head"><h1 id="tree-title">병종 트리</h1><div id="tree-tabs" class="tabs"></div></div>
+    <div id="tree-body" class="tree"></div>
+    <footer><span class="hint">숫자는 가진 병사 수, 노란 테두리는 지금 승급할 수 있는 병종. 가진 병종을 누르면 그 병종으로 돌아갑니다</span><button id="tree-close" class="primary">닫기</button></footer>
+  </section>
 
   <section id="map" class="panel sheet" hidden aria-labelledby="map-title">
     <header>
@@ -50,7 +55,7 @@
       <div id="setup-stage" class="stage"><div class="model"></div><div class="stats"></div></div>
       <div id="squads" class="list"></div>
     </div>
-    <footer><span id="gold"></span><button id="back">지도로</button><button id="start" class="primary">전투 시작</button></footer>
+    <footer><span id="gold"></span><button id="tree-btn">병종 트리</button><button id="back">지도로</button><button id="start" class="primary">전투 시작</button></footer>
   </section>
 
   <div id="hud" hidden>
