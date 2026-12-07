@@ -46,6 +46,7 @@ export interface Unit {
   stacks?: number; stacksUntil?: number; // 기세
   burstUntil?: number; // 연사
   tauntUntil?: number; // the dead: held on a 도발 hero till then
+  braceUntil?: number; // a 도발 hero: braced behind its shield till then
   burn?: { until: number; dps: number; by: Unit; tick: number }; // 불화살
 }
 
@@ -86,7 +87,7 @@ export function startBattle(island: Island, army: Army, seed: number, boss = fal
   // each field has its own mix of the dead; a kind not risen yet this far in leaves its places to plain skeletons
   const mixRand = rng(seed * 31 + 7);
   const mix = Object.entries(FIELDS[island.field].mix).filter(([k]) => n >= (WAVES.from[k as UnitKind] ?? 1)) as [UnitKind, number][];
-  const waves = wavesFor(n).map((count) => {
+  const waves = wavesFor(n).map((c) => Math.round(c * (FIELDS[island.field].crowd ?? 1))).map((count) => {
     const kinds: UnitKind[] = [];
     for (const [k, share] of mix) for (let c = Math.floor(share * count + mixRand()); c > 0 && kinds.length < count; c--) kinds.push(k);
     while (kinds.length < count) kinds.push('skeleton');
@@ -115,7 +116,7 @@ function rise(b: Battle) {
   const g = b.island.graves[b.wave % b.island.graves.length], c = toWorld(b.island.camp);
   b.waves[b.wave].forEach((kind, i) => {
     const tier = b.tiers[b.wave][i];
-    const u = addUnit(b, 'enemy', kind, g, false, 0, FOES.tierPower ** (tier - 1) * (kind === 'general' && tier === 1 ? FOES.generalFirst : 1));
+    const u = addUnit(b, 'enemy', kind, g, false, 0, kind === 'general' ? (tier === 1 ? FOES.generalFirst : 1 + FOES.generalPerTier * (tier - 1)) : FOES.tierPower ** (tier - 1));
     u.tier = tier;
     const a = i * 2.4, r = 0.3 + 0.25 * Math.sqrt(i);
     place(b, u, u.x + Math.cos(a) * r, u.z + Math.sin(a) * r);
@@ -224,7 +225,14 @@ function autos(b: Battle, u: Unit) {
   const foe = u.foe && alive(u.foe) ? u.foe : null;
   if (foe && has(u, 'bash') && !shooting(u, foe) && inReach(u, foe, b) && fire(b, u, 'bash')) foe.stun = Math.max(foe.stun, 1);
   if (has(u, 'taunt') && foesNear(b, u, 4).length >= 2 && fire(b, u, 'taunt'))
-    for (const e of foesNear(b, u, 4)) { e.foe = u; e.tauntUntil = b.t + 4; }
+    { for (const e of foesNear(b, u, 4)) { e.foe = u; e.tauntUntil = b.t + 4; } u.braceUntil = b.t + 4; } // the hero braces while it holds them
+  // 찌르고 빠지기: a foe too close for the spear gets a step back and a hard thrust
+  const close = foe && d2(u, foe) < 1.2 ? foe : null;
+  if (close && has(u, 'riposte') && fire(b, u, 'riposte')) {
+    const dx = u.x - close.x, dz = u.z - close.z, l = Math.hypot(dx, dz) || 1;
+    place(b, u, u.x + (dx / l) * 0.5, u.z + (dz / l) * 0.5);
+    hurt(b, close, UNITS[u.kind].dmg * u.power * 2, u, false);
+  }
   if (has(u, 'whirl') && foesNear(b, u, 1.5).length >= 3 && fire(b, u, 'whirl'))
     for (const e of foesNear(b, u, 1.5)) hurt(b, e, UNITS[u.kind].dmg * u.power * 1.2, u, false);
 }
@@ -535,7 +543,7 @@ function strike(b: Battle, u: Unit, o: Unit) {
   if (!shoot && has(u, 'longHaft') && u.lastHit !== o.id) dmg *= 1.5;
   u.lastHit = o.id;
   if (shoot && has(u, 'marksman') && b.rand() < 0.2) dmg *= 2;
-  if (o.hp < o.maxHp * 0.25 && fire(b, u, 'execute')) dmg *= 3;
+  if (o.hp < o.maxHp * 0.3 && fire(b, u, 'execute')) dmg *= 3;
   if (shoot && fire(b, u, 'sniper')) dmg *= 3;
   // a rider charges whenever it has galloped in across level ground; a foot charger only once
   const charging = st.charge && !shoot && (st.mounted
@@ -645,11 +653,12 @@ export function hurt(b: Battle, o: Unit, dmg: number, by: Unit, ranged: boolean,
   if (ranged && o.side === 'ally' && aura(b, o, 'shieldDrill', 4)) dmg *= 0.65;
   if (!ranged && has(o, 'spearWall')) dmg *= 0.8;
   if ((o.standUntil ?? 0) > b.t) dmg *= 0.4;
+  if ((o.braceUntil ?? 0) > b.t) dmg *= 0.7; // braced behind its shield while it draws them in
   if (!plain && !ranged && has(o, 'block') && Math.cos(Math.atan2(by.x - o.x, by.z - o.z) - o.facing) > 0 && b.rand() < 0.2) dmg = 0;
   // 수호자: a hero close by takes a fifth of a soldier's blow
   if (!plain && o.side === 'ally' && !o.hero) {
-    const g = b.units.find((h) => h.hero && alive(h) && h.side === o.side && has(h, 'guardian') && d2(h, o) <= 3);
-    if (g) { hurt(b, g, dmg * 0.2, by, ranged, true); dmg *= 0.8; }
+    const g = b.units.find((h) => h.hero && alive(h) && h.side === o.side && has(h, 'guardian') && d2(h, o) <= 3 && h.hp >= h.maxHp * 0.4);
+    if (g) { hurt(b, g, dmg * 0.15, by, ranged, true); dmg *= 0.85; }
   }
   o.hp -= dmg;
   b.events.push({ type: 'hit', id: o.id, by: by.id, dmg, ranged });
@@ -664,12 +673,6 @@ export function hurt(b: Battle, o: Unit, dmg: number, by: Unit, ranged: boolean,
     const dx = o.x - by.x, dz = o.z - by.z, l = Math.hypot(dx, dz) || 1;
     const push = BATTLE.knockback * Math.min(1.5, dmg / BATTLE.heavyHit) * (UNITS[o.kind].armor ?? 1);
     place(b, o, o.x + (dx / l) * push, o.z + (dz / l) * push);
-  }
-  // 찌르고 빠지기: a step back and a hard thrust in answer
-  if (!plain && !ranged && o.hp > 0 && alive(by) && fire(b, o, 'riposte')) {
-    const dx = o.x - by.x, dz = o.z - by.z, l = Math.hypot(dx, dz) || 1;
-    place(b, o, o.x + (dx / l) * 0.4, o.z + (dz / l) * 0.4);
-    hurt(b, by, UNITS[o.kind].dmg * o.power * 2, o, false, true);
   }
   if (o.hp <= 0 && !o.fallen) {
     o.hp = 0;

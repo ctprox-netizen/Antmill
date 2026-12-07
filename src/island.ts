@@ -107,8 +107,11 @@ export function makeIsland(seed: number, field: Field = 'coast'): Island {
   const byFar = open.filter((t) => far.has(t)).sort((x, y) => far.get(y)! - far.get(x)!);
   const graves: Tile[] = [];
   // as far as it goes: a long walk, well across the island as the crow flies, and the graves apart
+  // a pass: the dead come up the valley floor from its far end, not down off the ridges (the high ground is the army's to take)
+  const floor = field === 'pass' ? byFar.filter((t) => t.h === 0) : [];
+  for (const pool of [floor, byFar])
   for (const [away, gap] of [[6, 4], [5, 3], [4, 2], [4, 1], [3, 1]])
-    for (const t of byFar)
+    for (const t of pool)
       if (graves.length < BATTLE.graves && far.get(t)! >= 4 && dist(t, camp) >= away && graves.every((o) => dist(o, t) >= gap) && !graves.includes(t)) graves.push(t);
   if (!graves.length) graves.push(byFar[0] ?? camp);
   const keep = new Set([camp, ...graves].flatMap((t) => [t, ...neighbours(t).map((n) => tiles.get(key(n)))]));
