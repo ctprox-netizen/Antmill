@@ -324,27 +324,26 @@ export class View {
       life: 0, max: life * (0.7 + Math.random() * 0.6), size: size * (0.7 + Math.random() * 0.6), grow });
   }
 
-  /** Health bars with numbers over allies (always) and standing houses. */
+  /** Health bars with numbers over hurt allies and standing houses. Bars that would overlap are stacked upward. */
   private drawTags() {
     const b = this.b!;
     const r = this.canvas.getBoundingClientRect();
     const seen = new Set<string>();
+    const placed: { id: string; t: { el: HTMLElement }; x: number; y: number; w: number; h: number }[] = [];
     const tag = (id: string, cls: string, x: number, y: number, z: number, hp: number, max: number) => {
+      const p = new THREE.Vector3(x, y, z).project(this.camera);
+      if (p.z > 1 || p.x < -1.2 || p.x > 1.2 || p.y < -1.2 || p.y > 1.2) return;
       seen.add(id);
       let t = this.tags.get(id);
       if (!t) {
         const el = document.createElement('div'), fill = document.createElement('i'), text = document.createElement('span');
-        el.className = `hb ${cls}`;
         el.append(fill, text);
         this.overlay.append(el);
         t = { el, fill, text, shown: '' };
         this.tags.set(id, t);
       }
-      const p = new THREE.Vector3(x, y, z).project(this.camera);
-      const off = p.z > 1 || p.x < -1.2 || p.x > 1.2 || p.y < -1.2 || p.y > 1.2;
-      t.el.style.display = off ? 'none' : '';
-      if (off) return;
-      t.el.style.transform = `translate(${((p.x + 1) / 2) * r.width}px, ${((1 - p.y) / 2) * r.height}px)`;
+      const className = `hb ${cls}`;
+      if (t.el.className !== className) t.el.className = className;
       const now = `${Math.ceil(hp)}/${max}`;
       if (now !== t.shown) {
         t.shown = now;
@@ -353,18 +352,35 @@ export class View {
         t.fill.style.background = cls.includes('house') ? (f > 0.5 ? '#e6b450' : f > 0.25 ? '#ef7a2a' : '#e03c22') : f > 0.5 ? '#5fd35f' : f > 0.25 ? '#e8c440' : '#e8503a';
         t.text.textContent = now;
       }
+      const w = cls.includes('house') ? 62 : cls.includes('hero') ? 56 : 46, h = cls.includes('house') ? 15 : 14;
+      placed.push({ id, t, x: ((p.x + 1) / 2) * r.width, y: ((1 - p.y) / 2) * r.height, w, h });
     };
     for (const v of this.units.values()) {
       const u = v.unit;
-      if (u.side !== 'ally' || u.fallen) continue;
+      if (u.side !== 'ally' || u.fallen || u.hp >= u.maxHp) continue; // a full bar says nothing: hide it
       tag(`u${u.id}`, u.hero ? 'hero' : this.selected.has(u.id) ? 'sel' : '', u.x, v.y + (u.hero ? 1.15 : 0.95), u.z, u.hp, Math.round(u.maxHp));
     }
     for (const [k, spot] of this.houseSpots) {
       const hp = b.houses.get(k) ?? 0;
       if (hp > 0) tag(`h${k}`, 'house', spot.pos.x, spot.pos.y + 2.1, spot.pos.z, hp, BATTLE.houseHp);
     }
+    // declutter: from the bottom of the screen up, lift each bar above any already placed bar it would cover
+    // (rows are coarse and ties go by id, so two bars at about the same height don't trade places every frame)
+    placed.sort((p, q) => Math.round(q.y / 10) - Math.round(p.y / 10) || (p.id < q.id ? -1 : 1));
+    const done: typeof placed = [];
+    for (const p of placed) {
+      for (let moved = true, n = 0; moved && n < 12; n++) {
+        moved = false;
+        for (const q of done) {
+          if (Math.abs(p.x - q.x) < (p.w + q.w) / 2 && Math.abs(p.y - q.y) < (p.h + q.h) / 2) { p.y = q.y - (p.h + q.h) / 2 - 1; moved = true; }
+        }
+      }
+      done.push(p);
+      p.t.el.style.transform = `translate(${p.x}px, ${p.y}px)`;
+    }
     for (const [id, t] of this.tags) if (!seen.has(id)) { t.el.remove(); this.tags.delete(id); }
   }
+
 
   private onEvent(e: Battle['events'][number]) {
     const b = this.b!;
