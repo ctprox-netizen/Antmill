@@ -520,3 +520,35 @@ test('auto skills wait out their cooldown', () => {
   run(b, 2);
   assert.equal(bashes(), first + 1);
 });
+
+test('after a kill, an ally turns on the next foe near its post instead of walking back first', () => {
+  const army = start('mountain', 2, 9);
+  const b = startBattle(makeIsland(9), army, 9);
+  quiet(b);
+  const u = b.units.find((x) => !x.hero && !UNITS[x.kind].ranged)!;
+  for (const x of b.units) if (x !== u) x.fallen = true;
+  const post = { x: u.x, z: u.z };
+  u.post = { ...post };
+  // a straight line of open ground from the post: the weak foe first, a tough one a step behind it
+  let dir = 0;
+  for (let a = 0; a < 6.28; a += 0.2) {
+    const ok = [1, 2, 2.5, 3.2].every((r) => { const t = tileAt(b, post.x + Math.cos(a) * r, post.z + Math.sin(a) * r); return t && (t === u.tile || linked(t, u.tile)) && !t.tree; });
+    if (ok) { dir = a; break; }
+  }
+  const foe = (r: number, hp: number): Unit => {
+    const o: Unit = { ...u, id: b.nextId++, side: 'enemy', kind: 'skeleton', hero: false, armyId: 0, perks: undefined, tier: 1, power: 1, hp, maxHp: hp,
+      x: post.x + Math.cos(dir) * r, z: post.z + Math.sin(dir) * r, stun: 999, foe: null, post: null, march: false, homing: false, route: null, kills: 0, near: 0 };
+    o.tile = tileAt(b, o.x, o.z)!;
+    b.units.push(o);
+    return o;
+  };
+  const weak = foe(2.5, 1), tough = foe(3.2, 9999);
+  for (let t = 0; t < 6 && !weak.fallen; t += 0.05) step(b, 0.05); // walk up and cut down the weak one
+  assert.ok(weak.fallen, 'first foe down');
+  const at = d2p(u, post);
+  let closest = at;
+  run(b, 3, () => { closest = Math.min(closest, d2p(u, post)); });
+  assert.ok(closest > at - 0.5, `walked back toward its post (${at.toFixed(2)} -> ${closest.toFixed(2)})`);
+  assert.equal(u.foe, tough, 'on the next foe');
+});
+const d2p = (a: { x: number; z: number }, p: { x: number; z: number }) => Math.hypot(a.x - p.x, a.z - p.z);
