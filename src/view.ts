@@ -160,7 +160,7 @@ export class View {
   }
 
   private makeUnit(u: Unit): UnitView {
-    const fig = new Figure(u.kind);
+    const fig = new Figure(u.kind, u.tier);
     const root = fig.root;
     const ringMat = new THREE.MeshBasicMaterial({ color: u.side === 'ally' ? ALLY : '#c04a4a', transparent: true, opacity: u.hero ? 0.9 : 0.5 });
     const ring = new THREE.Mesh(new THREE.RingGeometry(u.hero ? 0.4 : 0.3, u.hero ? 0.5 : 0.38, 16), ringMat);
@@ -327,7 +327,7 @@ export class View {
         v?.fig.play('shoot');
         const t = b.units.find((u) => u.id === e.target);
         if (v && t) {
-          const mesh = new THREE.Mesh(new THREE.CylinderGeometry(0.02, 0.02, 0.4, 4).rotateX(Math.PI / 2), new THREE.MeshBasicMaterial({ color: '#3b2a1a' }));
+          const mesh = new THREE.Mesh(new THREE.CylinderGeometry(0.02, 0.02, 0.4, 4).rotateX(Math.PI / 2), new THREE.MeshBasicMaterial({ color: v.unit.kind === 'shaman' ? '#7cf0b0' : '#3b2a1a' }));
           const from = v.root.position.clone().setY(v.y + 0.5), to = new THREE.Vector3(t.x, groundAt(b.island, t.x, t.z) + 0.4, t.z);
           mesh.position.copy(from);
           this.scene.add(mesh);
@@ -360,7 +360,7 @@ export class View {
         break;
       }
       case 'skill': {
-        v?.fig.play(b.skills.get(e.id)?.skill === 'rally' ? 'cheer' : 'block');
+        v?.fig.play(b.skills.get(e.id)?.skill === 'rally' || v?.unit.kind === 'shaman' ? 'cheer' : 'block');
         break;
       }
       case 'fog': {

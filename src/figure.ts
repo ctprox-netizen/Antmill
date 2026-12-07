@@ -7,7 +7,7 @@ import { UNITS, type UnitKind } from './data.ts';
 
 const GOLD = '#e8c14a', STEEL = '#c9ced6', DARK = '#2a2830', WOOD = '#7a5532', SKIN = '#e9c7a0', BONE = '#ede6d6';
 type Helm = 'kettle' | 'great' | 'crest' | 'fur' | 'horned' | 'hood' | 'cap' | 'skull' | 'crown' | 'bare';
-type Weapon = 'javelins' | 'swordbow' | 'spear' | 'pike' | 'axe' | 'bigaxe' | 'axes' | 'dagger' | 'daggers' | 'bow' | 'longbow' | 'crossbow' | 'sword' | 'greatsword';
+type Weapon = 'staff' | 'javelins' | 'swordbow' | 'spear' | 'pike' | 'axe' | 'bigaxe' | 'axes' | 'dagger' | 'daggers' | 'bow' | 'longbow' | 'crossbow' | 'sword' | 'greatsword';
 interface Spec { body: string; trim: string; helm: Helm; weapon: Weapon; shield?: 'kite' | 'round' | 'tower' | 'spiked'; cape?: string; gold?: boolean; size: number; horse?: string; barding?: boolean }
 
 // coast: blue, steel helmets, spears and crossbows / mountain: red-brown, beards, axes / forest: green-purple, hoods, bows and knives
@@ -47,6 +47,8 @@ const SPECS: Record<UnitKind, Spec> = {
   archerSkel: { body: '#9a9488', trim: '#5a554c', helm: 'skull', weapon: 'bow', size: 0.68 },
   armoredSkel: { body: '#5a5e66', trim: '#33363c', helm: 'skull', weapon: 'axe', shield: 'kite', size: 0.8 },
   charger: { body: '#7a5a50', trim: '#4a3430', helm: 'skull', weapon: 'axe', size: 0.72 },
+  spearSkel: { body: '#7e7a70', trim: '#4a4640', helm: 'skull', weapon: 'spear', size: 0.72 },
+  shaman: { body: '#3e3450', trim: '#241c30', helm: 'skull', weapon: 'staff', cape: '#4a2a5a', size: 0.7 },
   general: { body: '#4a4650', trim: '#2a2830', helm: 'skull', weapon: 'bigaxe', shield: 'round', cape: '#3a1a1e', size: 1.1 },
 };
 
@@ -122,6 +124,7 @@ function build(s: Spec) {
     case 'skull':
       shape(head, new THREE.SphereGeometry(0.22, 8, 6), BONE);
       for (const x of [-0.08, 0.08]) shape(head, new THREE.SphereGeometry(0.05, 6, 4), DARK, x, 0.02, 0.18);
+      if (s.gold) shape(head, new THREE.CylinderGeometry(0.21, 0.23, 0.06, 8), GOLD, 0, 0.1); // a tier 3 circlet
       if (s.size > 1) for (const x of [-1, 1]) {
         const h = shape(head, new THREE.ConeGeometry(0.07, 0.34, 6), '#3a3438', x * 0.22, 0.18);
         h.rotation.z = -x * 0.6;
@@ -164,6 +167,10 @@ function build(s: Spec) {
     case 'bigaxe': axe(handR, true); break;
     case 'axes': axe(handR, false); axe(handL, false); break;
     case 'dagger': dagger(handR); break;
+    case 'staff': // a crooked stick with a green light at its head
+      shaft(handR, 1.3);
+      shape(handR, new THREE.IcosahedronGeometry(0.09, 0), '#7cf0b0', 0, 1.02);
+      break;
     case 'daggers': dagger(handR); dagger(handL); break;
     case 'sword': sword(handR, 0.6); break;
     case 'greatsword': sword(handR, 0.95); break;
@@ -283,7 +290,14 @@ function bake(g: THREE.Object3D) {
   return { solid: solid.length ? mergeGeometries(solid) : null, cloth: cloth.length ? mergeGeometries(cloth) : null };
 }
 
-const baked = new Map<UnitKind, ReturnType<typeof build>>();
+const baked = new Map<string, ReturnType<typeof build>>();
+
+/** One of the dead, by tier: a ragged red cloak from tier 2, gold and a bigger frame at tier 3. */
+function foeSpec(kind: UnitKind, tier: number): Spec {
+  const s = SPECS[kind];
+  if (tier < 2) return s;
+  return { ...s, cape: s.cape ?? '#5a1a1e', gold: tier >= 3 || s.gold, size: s.size * (tier >= 3 ? 1.1 : 1.04) };
+}
 const horses = new Map<UnitKind, ReturnType<typeof buildHorse>>();
 
 // ---------- moving ----------
@@ -322,10 +336,10 @@ export class Figure {
   private crumble = false;
   private rise = -1; // seconds into climbing out of the ground, or -1
 
-  constructor(readonly kind: UnitKind) {
-    let b = baked.get(kind);
-    if (!b) { b = build(SPECS[kind]); baked.set(kind, b); }
-    this.spec = SPECS[kind];
+  constructor(readonly kind: UnitKind, tier = 0) {
+    this.spec = foeSpec(kind, tier);
+    let b = baked.get(`${kind}${tier}`);
+    if (!b) { b = build(this.spec); baked.set(`${kind}${tier}`, b); }
     for (const [part, into] of [[b.body, this.body], [b.armR, this.armR], [b.armL, this.armL]] as const) {
       for (const [geo, mat] of [[part.solid, this.solid], [part.cloth, this.cloth]] as const) {
         if (!geo) continue;
