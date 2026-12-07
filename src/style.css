@@ -118,3 +118,29 @@ button:focus-visible { outline: 3px solid #ffd45c; outline-offset: 2px; }
 .hb.house span { line-height: 13px; }
 .hb.foe { width: 30px; height: 5px; margin: -3px 0 0 -15px; border-radius: 2px; }
 .hb.foe span { display: none; }
+
+/* promotion tree: grows left to right, which fits a landscape phone */
+.tree-head { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+.tree-head h1 { margin: 0; }
+.tabs { display: flex; gap: 6px; }
+.tabs button { min-height: 34px; padding: 4px 12px; }
+.tabs button.on { background: #e7a83a; color: #2a1a06; font-weight: 700; }
+.tree { flex: 1; min-height: 0; overflow: auto; display: flex; align-items: safe center; justify-content: safe center; padding: 4px 0; }
+.tree .br { display: flex; flex-direction: row; align-items: center; }
+.tree .kids { display: flex; flex-direction: column; gap: 4px; margin-left: 22px; position: relative; }
+.tree .kids > .br { position: relative; }
+.tree .kids > .br::before { content: ''; position: absolute; left: -11px; top: 50%; width: 11px; border-top: 2px solid #4b6d80; }
+.tree .kids > .br::after { content: ''; position: absolute; left: -11px; top: -3px; bottom: -3px; border-left: 2px solid #4b6d80; }
+.tree .kids > .br:first-child::after { top: 50%; }
+.tree .kids > .br:last-child::after { bottom: 50%; }
+.tree .kids > .br:only-child::after { display: none; }
+.tree .br:has(> .kids) > .tnode::after { content: ''; position: absolute; right: -13px; top: 50%; width: 11px; border-top: 2px solid #4b6d80; }
+.tnode { position: relative; display: grid; grid-template-columns: 36px 1fr; align-items: center; column-gap: 4px; width: 128px; min-height: 0; padding: 2px 6px 2px 2px;
+  border: 2px solid #4b6d80; border-radius: 10px; background: #22404f; text-align: left; }
+.tnode:disabled { opacity: 0.5; cursor: default; }
+.tnode img { grid-row: span 2; width: 36px; height: 36px; display: block; }
+.tnode b { font-size: 12px; line-height: 1.2; }
+.tnode small { font-size: 10px; line-height: 1.2; color: #b8cbd6; white-space: nowrap; }
+.tnode i { position: absolute; top: 2px; right: 5px; font-style: normal; font-size: 11px; font-weight: 700; color: #ffd45c; }
+.tnode.t2 { border-color: #6a9ad0; } .tnode.t3 { border-color: #c9a43a; } .tnode.t4 { border-color: #e85a4a; }
+.tnode.ready { box-shadow: 0 0 0 3px #ffd45c; }
