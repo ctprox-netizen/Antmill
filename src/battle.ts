@@ -25,8 +25,7 @@ export interface Unit {
   charged: boolean; // chargers: already spent the first blow
   fallen: boolean;
   kills: number;
-  dealt: number; // damage done, for experience
-  taken: number; // damage soaked, for experience
+  near: number; // foes that fell close by to someone else's blow, for experience
   power: number; // health and damage multiplier (hero level)
   facing: number; // radians, 0 = +z
   route: { goal: string; from: Tile; path: Tile[] } | null;
@@ -119,7 +118,7 @@ function addUnit(b: Battle, side: Unit['side'], kind: UnitKind, tile: Tile, hero
   const c = toWorld(tile);
   const u: Unit = {
     id: b.nextId++, side, kind, hero, armyId, hp: st.hp * power, maxHp: st.hp * power, x: c.x, z: c.z, tile, post: null,
-    march: false, foe: null, think: 0, cd: 0, stun: 0, rising: 0, charged: false, fallen: false, kills: 0, dealt: 0, taken: 0, power, facing: 0, route: null,
+    march: false, foe: null, think: 0, cd: 0, stun: 0, rising: 0, charged: false, fallen: false, kills: 0, near: 0, power, facing: 0, route: null,
     ammo: st.ammo,
   };
   b.units.push(u);
@@ -505,8 +504,6 @@ export function hurt(b: Battle, o: Unit, dmg: number, by: Unit, ranged: boolean)
   if (ranged && o.tile.tree) dmg *= BATTLE.treeCover; // the trees take some of the arrows
   if (!ranged && ot.shield && bt.shieldBreak) dmg *= bt.shieldBreak;
   if ((b.wallUntil.get(o.id) ?? 0) > b.t) dmg *= SKILLS.wall.takenMul;
-  by.dealt += Math.min(dmg, o.hp);
-  o.taken += Math.min(dmg, o.hp);
   o.hp -= dmg;
   b.events.push({ type: 'hit', id: o.id, by: by.id, dmg, ranged });
   // a heavy melee blow shoves the target back (less if armoured); place() keeps it off cliffs
@@ -519,6 +516,7 @@ export function hurt(b: Battle, o: Unit, dmg: number, by: Unit, ranged: boolean)
     o.hp = 0;
     o.fallen = true;
     by.kills++;
+    for (const a of b.units) if (a !== by && alive(a) && a.side === by.side && d2(a, o) <= CAMPAIGN.nearRadius) a.near++;
     b.events.push({ type: 'fall', id: o.id });
   }
 }
@@ -529,7 +527,7 @@ export function result(b: Battle): BattleResult {
     won: !!b.won,
     kills: new Map(allies.filter((u) => !u.hero).map((u) => [u.armyId, u.kills])),
     xp: new Map(allies.filter((u) => !u.hero).map((u) => [u.armyId,
-      Math.round(u.kills * CAMPAIGN.xpPerKill + u.dealt * CAMPAIGN.xpPerDamage + u.taken * CAMPAIGN.xpPerHurt)])),
+      Math.round(u.kills * CAMPAIGN.xpPerKill + u.near * CAMPAIGN.xpNear)])),
     heroKills: new Map(allies.filter((u) => u.hero).map((u) => [u.armyId, u.kills])),
     fallen: allies.filter((u) => u.fallen && !u.hero).map((u) => u.armyId),
     fallenHeroes: allies.filter((u) => u.fallen && u.hero).map((u) => u.armyId),

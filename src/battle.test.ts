@@ -362,7 +362,7 @@ test('the dead rise in waves: mist first, then the wave; a wave all down calls t
   assert.ok(b.wave === 2 && b.t - t < BATTLE.waveEvery, 'second wave early');
 });
 
-test('soldiers learn by fighting, and those still standing at the end of a win learn more', () => {
+test('soldiers learn from kills, a little from foes falling near them, and more for standing to the end of a win', () => {
   const army = start('coast', 1, 23);
   const [a, c] = army.soldiers;
   const res = { won: true, kills: new Map([[a.id, 1], [c.id, 0]]), xp: new Map([[a.id, 12], [c.id, 4]]), heroKills: new Map(), fallen: [c.id], fallenHeroes: [] };
@@ -370,10 +370,13 @@ test('soldiers learn by fighting, and those still standing at the end of a win l
   assert.equal(a.xp, 12 + CAMPAIGN.survivorXp, 'fought and stood to the end');
   assert.equal(c.xp, 4, 'fought, but fell');
   assert.equal(rep.survivors, 1);
-  // in battle: hitting and being hit both count
+  // in battle: a kill counts most; a foe falling close by counts a little for everyone near
   const { b, me, foe } = duel('swordsman', 'skeleton', 0.6);
-  hurt(b, foe, 20, me, false);
-  hurt(b, me, 10, foe, false);
-  const xp = result(b).xp.get(me.armyId)!;
-  assert.equal(xp, Math.round(20 * (UNITS.skeleton.armor ?? 1) * CAMPAIGN.xpPerDamage + 10 * (UNITS.swordsman.armor ?? 1) * CAMPAIGN.xpPerHurt));
+  const [mate] = b.units.filter((u) => u.side === 'ally' && u !== me);
+  Object.assign(mate, { fallen: false, x: me.x, z: me.z + 0.5 });
+  foe.hp = 5; hurt(b, foe, 50, me, false);
+  const xp = result(b).xp;
+  assert.equal(xp.get(me.armyId), CAMPAIGN.xpPerKill);
+  if (!mate.hero) assert.equal(xp.get(mate.armyId), Math.round(CAMPAIGN.xpNear));
+  assert.equal(mate.near, 1);
 });
