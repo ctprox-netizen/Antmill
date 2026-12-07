@@ -1,6 +1,7 @@
 // Draws a battle with Three.js: island tiles, houses, units, fog. Reads the simulation, never changes it.
 import * as THREE from 'three';
 import { GLTFLoader, type GLTF } from 'three/addons/loaders/GLTFLoader.js';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { BATTLE, UNITS, type UnitKind } from './data.ts';
 import { Figure } from './figure.ts';
 import { DIRS, fromWorld, key, ring, toWorld } from './hex.ts';
@@ -152,7 +153,7 @@ export class View {
     }
     for (const [k, ms] of Object.entries(props)) this.instanced(k as ModelName, ms.map((m) => ({ m })), { cast: true, receive: true });
     this.ground = terrain(b.island);
-    this.world.add(this.ground);
+    this.world.add(this.ground, ...scatter(b.island));
     const sea = new THREE.Mesh(new THREE.CircleGeometry(200, 48), new THREE.MeshLambertMaterial({ color: '#3f8fb8', transparent: true, opacity: 0.82 }));
     sea.rotation.x = -Math.PI / 2;
     sea.position.y = SEA_Y;
@@ -594,6 +595,57 @@ function onCliff(island: Island, x: number, z: number) {
   return false;
 }
 
+/** How far up a ramp a point is (-1 low edge .. 1 high edge), or null off ramps. */
+function rampAt(island: Island, x: number, z: number) {
+  const [wx, wz] = wobble(island, x, z);
+  const t = island.tiles.get(key(fromWorld(wx, wz)));
+  if (!t || t.ramp < 0) return null;
+  const c = toWorld(t), d = toWorld(DIRS[t.ramp]);
+  return ((wx - c.x) * d.x + (wz - c.z) * d.z) / 2;
+}
+
+/** Small things on open grass (tufts, flowers, pebbles, bushes) so the flat ground isn't bare. Fixed per island. */
+function scatter(island: Island) {
+  let seed = island.seed * 9301 + 49297;
+  const rand = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
+  const blades = mergeGeometries([-0.5, 0, 0.5].map((a, i) =>
+    new THREE.ConeGeometry(0.03, 0.15 - i * 0.02, 3).translate(0, 0.07, 0).rotateZ(a * 0.5).rotateY(i * 2.1)));
+  const kinds = [
+    { geo: blades, colors: ['#6fa83c', '#7db848', '#5e9634'], size: [0.7, 1.1], per: 5 },
+    { geo: mergeGeometries([0, 1, 2].map((i) => new THREE.IcosahedronGeometry(0.05, 0).translate(Math.cos(i * 2.1) * 0.07, 0.05, Math.sin(i * 2.1) * 0.07))), colors: ['#f4f0e0', '#f2d04a', '#e88aa8', '#b8a0e8'], size: [0.8, 1.2], per: 1.5 },
+    { geo: new THREE.DodecahedronGeometry(0.08, 0).scale(1, 0.6, 1), colors: ['#a8a196', '#8f887c', '#bdb6aa'], size: [0.7, 1.6], per: 0.8 },
+    { geo: new THREE.IcosahedronGeometry(0.15, 0).scale(1, 0.7, 1).translate(0, 0.06, 0), colors: ['#5f9a38', '#4f8a30', '#6aa640'], size: [0.8, 1.3], per: 0.3 },
+  ];
+  const houses = island.houses.map((t) => toWorld(t));
+  const meshes: THREE.InstancedMesh[] = [];
+  const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), up = new THREE.Vector3(0, 1, 0), col = new THREE.Color();
+  for (const k of kinds) {
+    const spots: [number, number, number][] = [];
+    for (const t of island.tiles.values()) {
+      if (t.coast || t.ramp >= 0) continue;
+      const c = toWorld(t);
+      for (let n = k.per + rand() - 0.5; n > 0; n--) {
+        if (n < 1 && rand() > n) break;
+        const a = rand() * Math.PI * 2, r = Math.sqrt(rand()) * 0.9, x = c.x + Math.cos(a) * r, z = c.z + Math.sin(a) * r;
+        if (houses.some((h) => Math.hypot(h.x - x, h.z - z) < BATTLE.houseRadius + 0.35)) continue;
+        if (onCliff(island, x, z) || rampAt(island, x, z) !== null) continue;
+        const y = groundAt(island, x, z);
+        if (y < SEA_Y + 0.2) continue;
+        spots.push([x, y, z]);
+      }
+    }
+    const im = new THREE.InstancedMesh(k.geo, new THREE.MeshLambertMaterial({ flatShading: true }), spots.length);
+    spots.forEach(([x, y, z], i) => {
+      const s = k.size[0] + rand() * (k.size[1] - k.size[0]);
+      im.setMatrixAt(i, m4.compose(new THREE.Vector3(x, y, z), q.setFromAxisAngle(up, rand() * 6.3), new THREE.Vector3(s, s, s)));
+      im.setColorAt(i, col.set(k.colors[Math.floor(rand() * k.colors.length)]));
+    });
+    im.receiveShadow = true;
+    meshes.push(im);
+  }
+  return meshes;
+}
+
 function terrain(island: Island) {
   const size = 34, seg = 204;
   const geo = new THREE.PlaneGeometry(size, size, seg, seg).rotateX(-Math.PI / 2);
@@ -607,13 +659,18 @@ function terrain(island: Island) {
   const nrm = geo.attributes.normal;
   const colors = new Float32Array(pos.count * 3);
   const grass = new THREE.Color('#8fbf4f'), grass2 = new THREE.Color('#a9c95a'), rock = new THREE.Color('#9a8f80'), rockDark = new THREE.Color('#6f665b'), high = new THREE.Color('#e4f0a0'),
-    sand = new THREE.Color('#e2cf94'), c = new THREE.Color();
+    sand = new THREE.Color('#e2cf94'), dirt = new THREE.Color('#c9a36a'), dirtDark = new THREE.Color('#9c7a4a'), c = new THREE.Color();
   for (let i = 0; i < pos.count; i++) {
     const x = pos.getX(i), y = pos.getY(i), z = pos.getZ(i);
     c.copy(grass).lerp(grass2, 0.5 + 0.5 * Math.sin(x * 0.7) * Math.cos(z * 0.6));
     c.lerp(high, Math.max(0, y / LEVEL) * 0.22); // higher ground a shade lighter, so levels read at a glance
     if (y < SEA_Y + 0.17) c.copy(sand);
     if (y < SEA_Y - 0.02) c.copy(sand).lerp(DEEP, Math.min(1, (SEA_Y - 0.02 - y) * 15));
+    const ramp = rampAt(island, x, z);
+    if (ramp !== null && y > SEA_Y + 0.17) { // a trodden dirt path with a step every so often, so ramps read at a glance
+      const step = (((ramp + 1) * 1.6) % 1 + 1) % 1;
+      c.copy(dirt).lerp(dirtDark, step < 0.4 ? 0.9 : 0.1 * Math.sin(x * 9 + z * 7));
+    }
     if (onCliff(island, x, z)) c.copy(rock).lerp(rockDark, 0.5 + 0.5 * Math.sin(y * 40 + x * 2)); // layered rock face
     else { const steep = 1 - nrm.getY(i); if (steep > 0.25) c.lerp(rock, Math.min(0.6, (steep - 0.25) * 3)); }
     colors.set([c.r, c.g, c.b], i * 3);
