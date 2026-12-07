@@ -146,7 +146,7 @@ export class View {
     }
     for (const [k, ms] of Object.entries(props)) this.instanced(k as ModelName, ms.map((m) => ({ m })), { cast: true, receive: true });
     this.ground = terrain(b.island);
-    this.world.add(this.ground, ...scatter(b.island));
+    this.world.add(this.ground, ...scatter(b.island), ...buildings(b.island));
     const sea = new THREE.Mesh(new THREE.CircleGeometry(200, 48), new THREE.MeshLambertMaterial({ color: '#3f8fb8', transparent: true, opacity: 0.82 }));
     sea.rotation.x = -Math.PI / 2;
     sea.position.y = SEA_Y;
@@ -552,9 +552,9 @@ function scatter(island: Island) {
   for (const k of kinds) {
     const spots: [number, number, number][] = [];
     for (const t of island.tiles.values()) {
-      if (t.coast || t.ramp >= 0) continue;
+      if (t.coast || t.ramp >= 0 || t.wall) continue;
       const c = toWorld(t);
-      for (let n = k.per + rand() - 0.5; n > 0; n--) {
+      for (let n = (island.field === 'town' ? 0.3 : 1) * k.per + rand() - 0.5; n > 0; n--) {
         if (n < 1 && rand() > n) break;
         const a = rand() * Math.PI * 2, r = Math.sqrt(rand()) * 0.9, x = c.x + Math.cos(a) * r, z = c.z + Math.sin(a) * r;
         if (onCliff(island, x, z) || rampAt(island, x, z) !== null) continue;
@@ -575,6 +575,29 @@ function scatter(island: Island) {
   return meshes;
 }
 
+/** Town houses on the wall tiles: a plastered box under a pitched roof, in a few colours, turned to the hex. */
+function buildings(island: Island) {
+  const walls = [...island.tiles.values()].filter((t) => t.wall);
+  if (!walls.length) return [];
+  const body = new THREE.BoxGeometry(1.5, 1.1, 1.25).translate(0, 0.55, 0);
+  const roof = new THREE.CylinderGeometry(0.9, 0.9, 1.62, 3, 1, false, Math.PI / 2).rotateZ(Math.PI / 2).scale(1, 0.75, 1).translate(0, 1.1 + 0.34, 0);
+  const walls3 = ['#e8dcc4', '#d9c7a6', '#efe6d6', '#cdb894'], roofs = ['#b4553c', '#8f4a3a', '#5e6f8a', '#a0663a'];
+  const mk = (geo: THREE.BufferGeometry) => {
+    const im = new THREE.InstancedMesh(geo, new THREE.MeshLambertMaterial({ flatShading: true }), walls.length);
+    im.castShadow = im.receiveShadow = true;
+    return im;
+  };
+  const a = mk(body), r = mk(roof), m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), up = new THREE.Vector3(0, 1, 0), col = new THREE.Color();
+  walls.forEach((t, i) => {
+    const { x, z } = toWorld(t), y = groundAt(island, x, z), h = ((t.q * 5 + t.r * 3) % 4 + 4) % 4;
+    const s = new THREE.Vector3(1, 0.9 + 0.25 * (h % 2), 1);
+    m4.compose(new THREE.Vector3(x, y, z), q.setFromAxisAngle(up, (h % 3) * (Math.PI / 3)), s);
+    a.setMatrixAt(i, m4); r.setMatrixAt(i, m4);
+    a.setColorAt(i, col.set(walls3[h])); r.setColorAt(i, col.set(roofs[(h + t.q) & 3]));
+  });
+  return [a, r];
+}
+
 function terrain(island: Island) {
   const size = 34, seg = 204;
   const geo = new THREE.PlaneGeometry(size, size, seg, seg).rotateX(-Math.PI / 2);
@@ -588,7 +611,7 @@ function terrain(island: Island) {
   const nrm = geo.attributes.normal;
   const colors = new Float32Array(pos.count * 3);
   const grass = new THREE.Color('#8fbf4f'), grass2 = new THREE.Color('#a9c95a'), rock = new THREE.Color('#9a8f80'), rockDark = new THREE.Color('#6f665b'), high = new THREE.Color('#e4f0a0'),
-    sand = new THREE.Color('#e2cf94'), dirt = new THREE.Color('#c9a36a'), dirtDark = new THREE.Color('#9c7a4a'), c = new THREE.Color();
+    sand = new THREE.Color('#e2cf94'), dirt = new THREE.Color('#c9a36a'), cobble = new THREE.Color('#b5aa96'), dirtDark = new THREE.Color('#9c7a4a'), c = new THREE.Color();
   for (let i = 0; i < pos.count; i++) {
     const x = pos.getX(i), y = pos.getY(i), z = pos.getZ(i);
     c.copy(grass).lerp(grass2, 0.5 + 0.5 * Math.sin(x * 0.7) * Math.cos(z * 0.6));
@@ -600,6 +623,7 @@ function terrain(island: Island) {
       const step = (((ramp + 1) * 1.6) % 1 + 1) % 1;
       c.copy(dirt).lerp(dirtDark, step < 0.4 ? 0.9 : 0.1 * Math.sin(x * 9 + z * 7));
     }
+    if (island.field === 'town' && y > SEA_Y + 0.17) c.lerp(cobble, 0.7 + 0.1 * Math.sin(x * 5) * Math.sin(z * 5)); // paved streets
     if (onCliff(island, x, z)) c.copy(rock).lerp(rockDark, 0.5 + 0.5 * Math.sin(y * 40 + x * 2)); // layered rock face
     else { const steep = 1 - nrm.getY(i); if (steep > 0.25) c.lerp(rock, Math.min(0.6, (steep - 0.25) * 3)); }
     colors.set([c.r, c.g, c.b], i * 3);

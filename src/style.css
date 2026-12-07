@@ -142,3 +142,5 @@ button:focus-visible { outline: 3px solid #ffd45c; outline-offset: 2px; }
 .tnode i { position: absolute; top: 2px; right: 5px; font-style: normal; font-size: 11px; font-weight: 700; color: #ffd45c; }
 .tnode.t2 { border-color: #6a9ad0; } .tnode.t3 { border-color: #c9a43a; } .tnode.t4 { border-color: #e85a4a; }
 .tnode.ready { box-shadow: 0 0 0 3px #ffd45c; }
+
+#setup-title .note { display: block; font-size: 0.6em; font-weight: normal; opacity: 0.8; margin-top: 2px; }
