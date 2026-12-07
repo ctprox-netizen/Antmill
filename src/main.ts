@@ -9,6 +9,7 @@ import { rng } from './hex.ts';
 import { choices, finished, go, type Place } from './route.ts';
 import { order, result, startBattle, step, useSkill, type Battle } from './battle.ts';
 import { Preview, View, kindColor, loadAssets, portrait } from './view.ts';
+import { forget, load, save, type At } from './save.ts';
 
 const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
 const canvas = $<HTMLCanvasElement>('game');
@@ -25,6 +26,9 @@ let paused = false;
 let fighting = false;
 let toastTimer = 0;
 const islandSeed = () => runSeed * 97 + army.island;
+let at: At = 'map';
+const keep = (where: At = at) => { at = where; try { save(localStorage, army, at); } catch { /* storage full or blocked: play on unsaved */ } };
+const drop = () => { try { forget(localStorage); } catch { /* nothing to drop */ } };
 
 const assets = await loadAssets((d, n) => ($('load-pct').textContent = `${Math.round((d / n) * 100)}%`));
 const view = new View(canvas, assets, $('bars'));
@@ -57,10 +61,23 @@ function showTitle() {
   view.zoom(1.3);
   demo = true;
   demoEnd = 0;
+  const saved = load(localStorage);
+  const cont = $<HTMLButtonElement>('continue');
+  cont.hidden = !saved;
+  if (saved) cont.querySelector('small')!.textContent = `${saved.army.route.chapter}장 · ${saved.army.island}번째 섬 · 병사 ${saved.army.soldiers.length}명`;
   show('title');
 }
 $('version').textContent = `v${__VERSION__} · ${__BUILT__}`;
-$('new-run').onclick = () => showBegin();
+$('new-run').onclick = () => { if (!load(localStorage) || confirm('진행 중인 원정을 버리고 새로 시작할까요?')) showBegin(); };
+$('continue').onclick = () => {
+  const saved = load(localStorage);
+  if (!saved) return showTitle();
+  army = saved.army;
+  runSeed = army.seed;
+  const p = here();
+  if (saved.at === 'here' && p) p.type === 'village' ? showVillage(p) : showSetup(true);
+  else showMap();
+};
 $('howto-btn').onclick = () => show('howto');
 $('howto-close').onclick = () => show('title');
 $('title-tree').onclick = () => { treeFromTitle = true; show('tree'); renderTree(); };
@@ -139,6 +156,7 @@ const LABEL = { battle: '섬', village: '마을', boss: '망자 장군' } as con
 
 function showMap() {
   fighting = false;
+  keep('map');
   show('map');
   const r = army.route;
   $('map-title').textContent = `${r.chapter}장 · ${army.island}번째 섬을 향해`;
@@ -181,6 +199,7 @@ function showMap() {
 
 function enter(col: number) {
   const p = go(army.route, col);
+  keep('here');
   if (p.type === 'village') showVillage(p);
   else showSetup(true);
 }
@@ -194,7 +213,7 @@ function showVillage(v: Place) {
   $('village-title').textContent = `${o.name} 마을`;
   $('village-text').textContent = `${o.blurb}. ${UNITS[o.recruit].name}을 금 ${CAMPAIGN.hireCost}에 고용할 수 있습니다. (남은 지원자 ${v.stock}명)`;
   $('village-gold').textContent = `금 ${army.gold} · 병사 ${army.soldiers.length}/${CAMPAIGN.armySize}명`;
-  const btn = el('button', { onclick: () => { hire(army, v); showVillage(v); }, disabled: !canHire(army, v) },
+  const btn = el('button', { onclick: () => { hire(army, v); keep(); showVillage(v); }, disabled: !canHire(army, v) },
     `${UNITS[o.recruit].name} 고용`, el('small', {}, `금 ${CAMPAIGN.hireCost}`));
   $('village-hire').replaceChildren(btn);
 }
@@ -292,7 +311,7 @@ function renderSetup() {
     if (PROMOTIONS[kind]) extra.push(el('p', { className: 'sub' }, `경험 ${Math.max(...mine.map((x) => x.xp))}/${promoteXp(kind)} (가장 높은 병사) · 승급: ${PROMOTIONS[kind]!.map((k) => UNITS[k].name).join(' / ')}`));
     else extra.push(el('p', { className: 'sub' }, '최고 티어'));
     if (ready.length) extra.push(el('div', { className: 'acts' }, ...promotions(ready[0]).map((to) =>
-      el('button', { onclick: () => { promote(ready[0], to); picked = { kind: to }; renderSetup(); } }, `1명 ${UNITS[to].name}(으)로 승급`))));
+      el('button', { onclick: () => { promote(ready[0], to); keep(); picked = { kind: to }; renderSetup(); } }, `1명 ${UNITS[to].name}(으)로 승급`))));
   }
   stage('setup-stage', picked, extra);
 }
@@ -375,6 +394,8 @@ function finish(won: boolean) {
   );
   const next = $<HTMLButtonElement>('next');
   const done = won && campaignWon(army);
+  if (!won || done) drop();
+  else if (!rep.newHero) keep('map'); // with a hero to pick, the save stays before the boss until the pick
   if (done) {
     $('end-title').textContent = `${army.route.chapter}장 클리어!`;
     $('end-body').prepend(el('p', { className: 'up' }, `마지막 망자 장군이 쓰러졌다. 군도에 다시 아침이 온다. (섬 ${army.island - 1}곳, 장수 ${army.heroes.length}명, 병사 ${army.soldiers.length}명)`));
@@ -386,7 +407,7 @@ function finish(won: boolean) {
   next.disabled = rep.newHero && !done;
   if (rep.newHero && !done) {
     recruit.replaceChildren(el('p', {}, '망자 장군을 물리쳤다. 함께할 장수를 고르세요'), ...heroesLeft(army).map((h) =>
-      el('button', { onclick: () => { joinHero(army, h.id); recruit.hidden = true; next.disabled = false; } },
+      el('button', { onclick: () => { joinHero(army, h.id); keep('map'); recruit.hidden = true; next.disabled = false; } },
         h.name, el('small', {}, `${UNITS[h.kind].name} · ${SKILLS[h.skill].name}`))));
   }
   show('end');

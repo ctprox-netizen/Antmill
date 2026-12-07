@@ -161,3 +161,5 @@ button:focus-visible { outline: 3px solid #ffd45c; outline-offset: 2px; }
 .howto { margin: 8px 0 14px; padding-left: 20px; line-height: 1.6; }
 .howto li { margin-bottom: 6px; }
 #howto footer { display: flex; justify-content: flex-end; }
+#title nav button small { display: block; font-size: 12px; font-weight: 400; opacity: .75; margin-top: 2px; }
+#title nav #continue:not([hidden]) + #new-run { background: rgba(30, 55, 75, .85); color: inherit; }

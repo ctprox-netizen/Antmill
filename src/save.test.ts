@@ -1,0 +1,33 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { newArmy, promote, promotions } from './army.ts';
+import { go } from './route.ts';
+import { forget, load, save } from './save.ts';
+
+const memory = () => { const m = new Map<string, string>(); return { getItem: (k: string) => m.get(k) ?? null, setItem: (k: string, v: string) => void m.set(k, v), removeItem: (k: string) => void m.delete(k) }; };
+
+test('a run survives saving and loading', () => {
+  const store = memory();
+  const army = newArmy(1, ['conscript', 'woodsman'], 42);
+  go(army.route, 0);
+  army.gold = 77;
+  army.soldiers[0].xp = 999;
+  promote(army.soldiers[0], promotions(army.soldiers[0])[0]);
+  save(store, army, 'here');
+  const got = load(store)!;
+  assert.equal(got.at, 'here');
+  const { rand: _a, ...want } = army;
+  const { rand: _b, ...have } = got.army;
+  assert.deepEqual(have, want);
+  assert.equal(typeof got.army.rand(), 'number');
+});
+
+test('nothing saved, broken or forgotten loads as nothing', () => {
+  const store = memory();
+  assert.equal(load(store), null);
+  store.setItem('isles-run', '{oops');
+  assert.equal(load(store), null);
+  save(store, newArmy(1, ['conscript'], 1), 'map');
+  forget(store);
+  assert.equal(load(store), null);
+});
