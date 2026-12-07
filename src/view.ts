@@ -4,7 +4,7 @@ import { GLTFLoader, type GLTF } from 'three/addons/loaders/GLTFLoader.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { BATTLE, UNITS, type UnitKind } from './data.ts';
 import { Figure } from './figure.ts';
-import { DIRS, fromWorld, key, ring, toWorld } from './hex.ts';
+import { DIRS, TILE, fromWorld, key, ring, toWorld } from './hex.ts';
 import { linked, propAt, type Island, type Tile } from './island.ts';
 import type { Battle, Unit } from './battle.ts';
 
@@ -73,7 +73,7 @@ export class View {
     sun.position.set(-12, 24, 10);
     sun.castShadow = true;
     sun.shadow.mapSize.set(2048, 2048);
-    Object.assign(sun.shadow.camera, { left: -20, right: 20, top: 20, bottom: -20, near: 1, far: 60 });
+    Object.assign(sun.shadow.camera, { left: -28, right: 28, top: 28, bottom: -28, near: 1, far: 80 });
     sun.shadow.bias = -0.0005;
     this.scene.add(sun, this.world, this.fog);
     this.marker = new THREE.Mesh(new THREE.RingGeometry(0.7, 0.85, 6), new THREE.MeshBasicMaterial({ color: SELECTED, transparent: true }));
@@ -97,7 +97,7 @@ export class View {
   rotate(dir: 1 | -1) { this.yawTarget += (dir * Math.PI) / 2; }
   /** Turn the camera smoothly by an angle (the title screen's slow drift). */
   orbit(da: number) { this.yaw += da; this.yawTarget += da; }
-  zoom(f: number) { this.camera.zoom = THREE.MathUtils.clamp(this.camera.zoom * f, 0.7, 3); this.camera.updateProjectionMatrix(); }
+  zoom(f: number) { this.camera.zoom = THREE.MathUtils.clamp(this.camera.zoom * f, 0.5, 3); this.camera.updateProjectionMatrix(); }
 
   /** Move the camera focus by a screen drag in pixels. */
   pan(dx: number, dy: number) {
@@ -374,7 +374,7 @@ export class View {
             const m = new THREE.Mesh(geo, new THREE.MeshLambertMaterial({ color: '#c9d4cc', transparent: true, opacity: 0, flatShading: true, depthWrite: false }));
             const s = 0.35 + Math.random() * 0.35;
             m.scale.set(s * 1.3, s * 0.7, s);
-            m.position.set(x + (Math.random() - 0.5) * 1.8, 0, z + (Math.random() - 0.5) * 1.8);
+            m.position.set(x + (Math.random() - 0.5) * 1.8 * TILE, 0, z + (Math.random() - 0.5) * 1.8 * TILE);
             m.userData.y = groundAt(this.b!.island, m.position.x, m.position.z) + 0.15 + Math.random() * 0.3;
             this.fog.add(m);
           }
@@ -487,11 +487,11 @@ function levelAt(island: Island, x: number, z: number) {
   if (!t) return SEA_LEVEL;
   if (t.ramp < 0) return t.h;
   const c = toWorld(t), d = toWorld(DIRS[t.ramp]);
-  const along = ((x - c.x) * d.x + (z - c.z) * d.z) / 2; // -1 at the low edge .. 1 at the high edge
+  const along = ((x - c.x) * d.x + (z - c.z) * d.z) / (2 * TILE * TILE); // -1 at the low edge .. 1 at the high edge
   return t.h + THREE.MathUtils.clamp((along + 1) * 0.6, 0, 1);
 }
 
-const BLUR = [[0, 0, 2], ...[...Array(6)].map((_, i) => [Math.cos(i * 1.047 + 0.3) * 0.38, Math.sin(i * 1.047 + 0.3) * 0.38, 1])];
+const BLUR = [[0, 0, 2], ...[...Array(6)].map((_, i) => [Math.cos(i * 1.047 + 0.3) * 0.38 * TILE, Math.sin(i * 1.047 + 0.3) * 0.38 * TILE, 1])];
 
 /** World height of the drawn ground at a point. */
 export function groundAt(island: Island, x: number, z: number) {
@@ -534,7 +534,7 @@ function rampAt(island: Island, x: number, z: number) {
   const t = island.tiles.get(key(fromWorld(wx, wz)));
   if (!t || t.ramp < 0) return null;
   const c = toWorld(t), d = toWorld(DIRS[t.ramp]);
-  return ((wx - c.x) * d.x + (wz - c.z) * d.z) / 2;
+  return ((wx - c.x) * d.x + (wz - c.z) * d.z) / (2 * TILE * TILE);
 }
 
 /** Small things on open grass (tufts, flowers, pebbles, bushes) so the flat ground isn't bare. Fixed per island. */
@@ -556,9 +556,9 @@ function scatter(island: Island) {
     for (const t of island.tiles.values()) {
       if (t.coast || t.ramp >= 0 || t.wall) continue;
       const c = toWorld(t);
-      for (let n = (island.field === 'town' ? 0.3 : 1) * k.per + rand() - 0.5; n > 0; n--) {
+      for (let n = (island.field === 'town' ? 0.3 : 1) * k.per * TILE * TILE + rand() - 0.5; n > 0; n--) {
         if (n < 1 && rand() > n) break;
-        const a = rand() * Math.PI * 2, r = Math.sqrt(rand()) * 0.9, x = c.x + Math.cos(a) * r, z = c.z + Math.sin(a) * r;
+        const a = rand() * Math.PI * 2, r = Math.sqrt(rand()) * 0.9 * TILE, x = c.x + Math.cos(a) * r, z = c.z + Math.sin(a) * r;
         if (onCliff(island, x, z) || rampAt(island, x, z) !== null) continue;
         const y = groundAt(island, x, z);
         if (y < SEA_Y + 0.2) continue;
@@ -592,7 +592,7 @@ function buildings(island: Island) {
   const a = mk(body), r = mk(roof), m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), up = new THREE.Vector3(0, 1, 0), col = new THREE.Color();
   walls.forEach((t, i) => {
     const { x, z } = toWorld(t), y = groundAt(island, x, z), h = ((t.q * 5 + t.r * 3) % 4 + 4) % 4;
-    const s = new THREE.Vector3(1, 0.9 + 0.25 * (h % 2), 1);
+    const s = new THREE.Vector3(TILE, 0.9 + 0.25 * (h % 2), TILE);
     m4.compose(new THREE.Vector3(x, y, z), q.setFromAxisAngle(up, (h % 3) * (Math.PI / 3)), s);
     a.setMatrixAt(i, m4); r.setMatrixAt(i, m4);
     a.setColorAt(i, col.set(walls3[h])); r.setColorAt(i, col.set(roofs[(h + t.q) & 3]));
@@ -601,7 +601,7 @@ function buildings(island: Island) {
 }
 
 function terrain(island: Island) {
-  const size = 34, seg = 204;
+  const size = 34 * TILE, seg = Math.round(170 * TILE);
   const geo = new THREE.PlaneGeometry(size, size, seg, seg).rotateX(-Math.PI / 2);
   const pos = geo.attributes.position;
   for (let i = 0; i < pos.count; i++) {

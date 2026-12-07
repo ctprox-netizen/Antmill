@@ -1,6 +1,6 @@
 // Island generation and walking. Pure: same seed, same island.
 import { BATTLE, FIELDS, type Field } from './data.ts';
-import { DIRS, add, dist, key, neighbours, ring, rng, toWorld, type Hex } from './hex.ts';
+import { DIRS, TILE, add, dist, key, neighbours, ring, rng, toWorld, type Hex } from './hex.ts';
 
 export interface Tile extends Hex {
   h: number; // ground level 0..2
@@ -55,8 +55,8 @@ export function makeIsland(seed: number, field: Field = 'coast'): Island {
     // ridges everywhere, even down to the sea, with one winding valley cut from rim to rim
     for (const t of tiles.values()) t.h = 2;
     const a = rand() * Math.PI * 2, ax = Math.cos(a), az = Math.sin(a);
-    const along = (t: Tile) => { const w = toWorld(t); return w.x * ax + w.z * az; };
-    const across = (t: Tile) => { const w = toWorld(t); return -w.x * az + w.z * ax; };
+    const along = (t: Tile) => { const w = toWorld(t); return (w.x * ax + w.z * az) / TILE; };
+    const across = (t: Tile) => { const w = toWorld(t); return (-w.x * az + w.z * ax) / TILE; };
     const bend = rand() * 6;
     for (const t of tiles.values()) if (Math.abs(across(t) - 2.2 * Math.sin(along(t) * 0.35 + bend)) < 1.9) { t.h = 0; valley.push(t); }
     valley.sort((x, y) => along(x) - along(y));
@@ -220,5 +220,5 @@ function largestComponent(cells: Set<string>) {
 /** Where a tile's tree or rock stands: off centre, toward one corner, so paths through the centre slide past it. */
 export function propAt(t: Tile) {
   const c = toWorld(t), a = Math.PI / 6 + (((t.q * 7 + t.r * 3) % 6) + 6) % 6 * (Math.PI / 3);
-  return { x: c.x + Math.cos(a) * 0.6, z: c.z + Math.sin(a) * 0.6 };
+  return { x: c.x + Math.cos(a) * 0.6 * TILE, z: c.z + Math.sin(a) * 0.6 * TILE };
 }

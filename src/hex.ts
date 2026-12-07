@@ -1,4 +1,7 @@
-// Axial hex coordinates, pointy-top, matching the KayKit tiles (2 world units across the flats).
+// Axial hex coordinates, pointy-top, TILE * 2 world units across the flats.
+
+/** World size of a tile, against units that stay the same size: bigger tiles give armies room to move. */
+export const TILE = 1.5;
 export interface Hex { q: number; r: number }
 
 export const DIRS: Hex[] = [
@@ -11,11 +14,11 @@ export const neighbours = (h: Hex) => DIRS.map((d) => add(h, d));
 export const dist = (a: Hex, b: Hex) =>
   (Math.abs(a.q - b.q) + Math.abs(a.r - b.r) + Math.abs(a.q + a.r - b.q - b.r)) / 2;
 
-export const toWorld = (h: Hex) => ({ x: 2 * (h.q + h.r / 2), z: Math.sqrt(3) * h.r });
+export const toWorld = (h: Hex) => ({ x: TILE * 2 * (h.q + h.r / 2), z: TILE * Math.sqrt(3) * h.r });
 
 export function fromWorld(x: number, z: number): Hex {
-  const r = z / Math.sqrt(3);
-  const q = x / 2 - r / 2;
+  const r = z / TILE / Math.sqrt(3);
+  const q = x / TILE / 2 - r / 2;
   // cube rounding
   let rq = Math.round(q), rr = Math.round(r);
   const rs = Math.round(-q - r);
