@@ -274,7 +274,7 @@ export class View {
     if (this.shake > 0.002) { // a heavy blow jolts the camera, briefly
       this.camera.position.x += (Math.random() - 0.5) * this.shake;
       this.camera.position.y += (Math.random() - 0.5) * this.shake;
-      this.shake *= Math.exp(-real * 12);
+      this.shake *= Math.exp(-real * 16);
     }
     this.camera.lookAt(this.focus);
     this.renderer.render(this.scene, this.camera);
@@ -308,7 +308,7 @@ export class View {
         this.burst(at, '#fff2b0', heavy ? 7 : 4, 2.2, away, 0.05, 0.3, v.y); // sparks
         if (heavy) {
           this.burst(v.root.position.clone().setY(v.y + 0.05), '#cdbf9a', 5, 1.2, away, 0.08, 0.5, v.y); // dust kicked up
-          if (by && (by.hero || by.kind === 'general' || e.dmg >= 20)) this.shake = Math.max(this.shake, 0.35);
+          if (by && (by.hero || by.kind === 'general' || e.dmg >= 20)) this.shake = Math.max(this.shake, 0.12);
         }
         break;
       }
