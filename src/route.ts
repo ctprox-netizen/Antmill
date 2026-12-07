@@ -1,9 +1,9 @@
 // The route map between islands: pick one of the linked places in the next row. Pure.
-import { ROUTE, type Origin } from './data.ts';
+import { FIELD_LIST, ROUTE, type Field, type Origin } from './data.ts';
 import { rng } from './hex.ts';
 
 export type PlaceType = 'battle' | 'village' | 'boss';
-export interface Place { type: PlaceType; origin: Origin | null; stock: number; next: number[] }
+export interface Place { type: PlaceType; origin: Origin | null; field: Field | null; stock: number; next: number[] }
 export interface Route { chapter: number; rows: Place[][]; row: number; col: number } // row -1: not started
 
 const ORIGIN_LIST: Origin[] = ['coast', 'mountain', 'forest'];
@@ -19,6 +19,8 @@ export function makeRoute(seed: number, chapter: number): Route {
       return {
         type: boss ? 'boss' : village ? 'village' : 'battle',
         origin: village ? ORIGIN_LIST[Math.floor(rand() * 3)] : null,
+        // the very first battle is always the familiar coast; after that any field
+        field: village ? null : r === 0 ? 'coast' : FIELD_LIST[Math.floor(rand() * FIELD_LIST.length)],
         stock: village ? ROUTE.villageStock : 0,
         next: [],
       };

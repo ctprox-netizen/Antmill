@@ -1,8 +1,8 @@
 // Screens, input and the game loop.
-import { BATTLE, CAMPAIGN, HERO_LEVEL, ORIGINS, PROMOTIONS, SKILLS, UNITS, promoteXp, type UnitKind } from './data.ts';
+import { BATTLE, CAMPAIGN, FIELDS, HERO_LEVEL, ORIGINS, PROMOTIONS, SKILLS, UNITS, promoteXp, type UnitKind } from './data.ts';
 import { makeIsland } from './island.ts';
 import {
-  HERO_POOL, campaignWon, canHire, headcount, heroPower, heroesLeft, hire, joinHero, newArmy, nextChapter, promote, promotions,
+  HERO_POOL, campaignWon, canHire, heroPower, heroesLeft, hire, joinHero, newArmy, nextChapter, promote, promotions,
   rollStart, settle, type Army, type Hero,
 } from './army.ts';
 import { rng } from './hex.ts';
@@ -53,7 +53,7 @@ function stage(into: string, p: Pick | null, extra: Node[] = []) {
   const row = (k: string, v: string) => el('div', { className: 'stat' }, el('span', {}, k), el('b', {}, v));
   const title = h ? `${h.name}` : st.name;
   const sub = h
-    ? `장수 · Lv ${h.level} · ${st.name}${h.injured ? ' · 부상' : ''}`
+    ? `장수 · Lv ${h.level} · ${st.name}`
     : `${ORIGINS[st.origin!].name} ${st.tier}티어${'count' in p && p.count ? ` · ${p.count}명` : ''}`;
   box.replaceChildren(
     el('h2', {}, title), el('p', { className: 'sub' }, sub),
@@ -85,7 +85,7 @@ function showBegin() {
 
 function roll() {
   draw = rollStart(drawRand);
-  const h: Hero = { ...HERO_POOL.find((x) => x.id === draw.heroId)!, injured: 0, level: 1, xp: 0 };
+  const h: Hero = { ...HERO_POOL.find((x) => x.id === draw.heroId)!, level: 1, xp: 0 };
   const cards: { pick: Pick; title: string; sub: string; elite: boolean }[] = [
     { pick: { hero: h }, title: h.name, sub: `장수 · ${SKILLS[h.skill].name}`, elite: true },
     ...draw.kinds.map((k) => ({ pick: { kind: k }, title: UNITS[k].name, sub: `${UNITS[k].tier}티어`, elite: UNITS[k].tier === 2 })),
@@ -137,7 +137,7 @@ function showMap() {
     if (reachable) g.classList.add('open');
     if (ri === r.row && i === r.col) g.classList.add('here');
     if (ri <= r.row) g.classList.add('past');
-    const name = p.type === 'village' ? `${ORIGINS[p.origin!].name} 마을` : LABEL[p.type];
+    const name = p.type === 'village' ? `${ORIGINS[p.origin!].name} 마을` : p.type === 'boss' ? `장군 · ${FIELDS[p.field!].name}` : FIELDS[p.field!].name;
     g.innerHTML = `<circle cx="${x}" cy="${y}" r="22"/><text x="${x}" y="${y}">${ICON[p.type]}</text><text class="label" x="${x}" y="${y + 36}">${name}</text>`;
     if (reachable) {
       g.setAttribute('tabindex', '0');
@@ -180,7 +180,7 @@ function showSetup(battleNext: boolean) {
   picked = null;
   beforeBattle = battleNext;
   if (battleNext) {
-    battle = startBattle(makeIsland(islandSeed()), army, islandSeed(), here()?.type === 'boss');
+    battle = startBattle(makeIsland(islandSeed(), here()?.field ?? 'coast'), army, islandSeed(), here()?.type === 'boss');
     view.show(battle);
   }
   show('setup');
@@ -219,7 +219,7 @@ let picked: Pick | null = null;
 function renderSetup() {
   const boss = here()?.type === 'boss';
   $('setup-title').innerHTML = beforeBattle
-    ? `${army.island}번째 섬${boss ? ' <span class="boss">· 망자 장군이 온다</span>' : ''}`
+    ? `${army.island}번째 섬 · ${FIELDS[here()!.field!].name}${boss ? ' <span class="boss">· 망자 장군이 온다</span>' : ''}<small class="note">${FIELDS[here()!.field!].note}</small>`
     : '부대';
   $('gold').textContent = `금 ${army.gold} · 병사 ${army.soldiers.length}/${CAMPAIGN.armySize}`;
   $('start').hidden = !beforeBattle;
@@ -239,14 +239,13 @@ function renderSetup() {
   };
   rows.push(el('h3', {}, '장수', el('small', {}, ` ${army.heroes.length}명`)));
   for (const h of army.heroes)
-    line({ hero: h }, `★ ${h.name}`, `Lv ${h.level}${h.injured ? ' · 부상(이번 전투 쉼)' : ''}`, !!picked && 'hero' in picked && picked.hero.id === h.id);
+    line({ hero: h }, `★ ${h.name}`, `Lv ${h.level}`, !!picked && 'hero' in picked && picked.hero.id === h.id);
   rows.push(el('h3', {}, '병사', el('small', {}, ` ${army.soldiers.length}/${CAMPAIGN.armySize}`)));
   const kinds = new Map<UnitKind, number>();
   for (const x of army.soldiers) kinds.set(x.kind, (kinds.get(x.kind) ?? 0) + 1);
   for (const [k, n] of [...kinds].sort((a, b) => (UNITS[a[0]].tier ?? 0) - (UNITS[b[0]].tier ?? 0))) {
     const ready = army.soldiers.filter((x) => x.kind === k && promotions(x).length).length;
-    const hurt = army.soldiers.filter((x) => x.kind === k && x.injured).length;
-    line({ kind: k, count: n }, swatch(k, `${UNITS[k].tier}티어 ${UNITS[k].name}`), `×${n}${hurt ? ` · 부상 ${hurt}` : ''}${ready ? ` · 승급 ${ready}` : ''}`, !!picked && 'kind' in picked && picked.kind === k);
+    line({ kind: k, count: n }, swatch(k, `${UNITS[k].tier}티어 ${UNITS[k].name}`), `×${n}${ready ? ` · 승급 ${ready}` : ''}`, !!picked && 'kind' in picked && picked.kind === k);
   }
   if (!army.soldiers.length) rows.push(el('p', { className: 'empty' }, '병사가 없습니다. 마을에서 고용하세요'));
   $('squads').replaceChildren(...rows);
@@ -268,11 +267,10 @@ function renderSetup() {
       el('button', { onclick: () => { promote(ready[0], to); picked = { kind: to }; renderSetup(); } }, `1명 ${UNITS[to].name}(으)로 승급`))));
   }
   stage('setup-stage', picked, extra);
-  $<HTMLButtonElement>('start').disabled = !army.soldiers.some((x) => !x.injured) && !army.heroes.some((h) => !h.injured);
 }
 
 $('start').onclick = () => {
-  battle = startBattle(makeIsland(islandSeed()), army, islandSeed(), here()?.type === 'boss');
+  battle = startBattle(makeIsland(islandSeed(), here()?.field ?? 'coast'), army, islandSeed(), here()?.type === 'boss');
   view.show(battle);
   show('hud');
   fighting = true;
@@ -302,9 +300,10 @@ function renderCards() {
 function updateHud() {
   const b = battle;
   const foes = b.units.filter((u) => u.side === 'enemy');
-  $('wave').textContent = `남은 망자 ${foes.filter((u) => !u.fallen).length}/${foes.length}`;
-  const asleep = b.awake.filter((a) => !a).length;
-  $('isle').textContent = `${b.n}번째 섬` + (asleep ? ` · 무덤가에 ${asleep}무리 대기` : '');
+  const total = b.waves.reduce((n, w) => n + w.length, 0);
+  $('wave').textContent = `남은 망자 ${total - foes.filter((u) => u.fallen).length}/${total}`;
+  const left = b.waves.length - b.wave;
+  $('isle').textContent = `${b.n}번째 섬 · ${FIELDS[b.island.field].name} · 웨이브 ${b.wave}/${b.waves.length}` + (left ? ` · 다음 ${Math.max(0, Math.ceil(b.nextWave - b.t))}초` : '');
   for (const card of $('cards').querySelectorAll<HTMLElement>('.card')) {
     const u = b.units.find((x) => x.id === Number(card.dataset.id))!, s = b.skills.get(u.id)!;
     card.classList.toggle('down', u.fallen);
@@ -340,11 +339,9 @@ function finish(won: boolean) {
   fighting = false;
   const res = result(battle);
   const rep = settle(army, res, battle.boss);
-  const names = (xs: { name: string }[]) => xs.map((x) => x.name).join(', ') || '없음';
   $('end-title').textContent = won ? `${battle.n}번째 섬의 망자를 쓸어냈다` : '군대가 쓰러졌다';
   $('end-body').replaceChildren(
     el('p', {}, `금 +${rep.gold} (${won ? '승리, ' : ''}처치 ${[...res.kills.values()].reduce((a, b) => a + b, 0)}) · 가진 금 ${army.gold}`),
-    el('p', {}, `부상(다음 전투 쉼): ${[headcount(rep.wounded), names(rep.injured) === '없음' ? '' : names(rep.injured)].filter(Boolean).join(', ') || '없음'}`),
     ...rep.levelUps.map((h) => el('p', { className: 'up' }, `${h.name} 레벨 ${h.level}!`)),
   );
   const next = $<HTMLButtonElement>('next');
@@ -465,7 +462,7 @@ function frame(now: number) {
   if (fighting) {
     step(battle, real * scale);
     for (const e of battle.events) {
-      if (e.type === 'fog') toast(battle.boss ? '무덤에서 망자 장군이 일어난다' : '섬 건너편 무덤에서 망자가 일어난다');
+      if (e.type === 'fog') toast(battle.boss && e.last ? '무덤에 짙은 안개. 망자 장군이 온다' : '무덤에 안개가 낀다. 곧 망자가 일어난다');
       if (e.type === 'end') window.setTimeout(() => finish(e.won), 1500);
     }
     if ((hudTick -= real) <= 0) { updateHud(); hudTick = 0.1; }

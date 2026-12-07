@@ -2,9 +2,9 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { linked, makeIsland, steps } from './island.ts';
 import { campaignWon, newArmy, rollStart, heroPower, promote, settle, hire, joinHero, type Army } from './army.ts';
-import { startBattle, step, result, useSkill, tileAt, order, hurt, type Battle, type Unit } from './battle.ts';
-import { rng } from './hex.ts';
-import { CAMPAIGN, HERO_LEVEL, ORIGINS, PROMOTIONS, UNITS, promoteXp, type Origin, type UnitKind } from './data.ts';
+import { startBattle, step, result, useSkill, tileAt, order, hurt, sight, type Battle, type Unit } from './battle.ts';
+import { DIRS, key, rng, toWorld } from './hex.ts';
+import { BATTLE, CAMPAIGN, FIELD_LIST, FIELDS, HERO_LEVEL, ORIGINS, PROMOTIONS, UNITS, promoteXp, type Origin, type UnitKind } from './data.ts';
 import { choices, go, type Place } from './route.ts';
 
 const start = (o: Origin, hero: number, seed: number) => newArmy(hero, Array(CAMPAIGN.startSoldiers).fill(ORIGINS[o].recruit), seed);
@@ -25,8 +25,8 @@ function veteranArmy(origin: Origin, seed: number): Army {
   return army;
 }
 
-/** Keep the risen dead out of it: they stay in their graves, so the battle neither ends nor bothers anyone. */
-function quiet(b: Battle) { for (const u of b.units) if (u.side === 'enemy') u.rising = 1e9; }
+/** Keep the dead in their graves: no wave rises, so the battle neither ends nor bothers anyone. */
+function quiet(b: Battle) { b.nextWave = Infinity; }
 
 function run(b: Battle, seconds: number, each?: (b: Battle) => void) {
   for (let t = 0; t < seconds && b.phase !== 'over'; t += 0.05) { step(b, 0.05); each?.(b); }
@@ -54,16 +54,15 @@ test('battles end, and nobody walks into the sea or over a cliff', () => {
       });
       assert.equal(b.phase, 'over', `${origin} ${seed} never ended`);
       const r = result(b);
-      const rep = settle(army, r, false);
-      assert.equal(rep.wounded.length, r.fallen.length);
+      settle(army, r, false);
     }
 });
 
-test('a boss island has a general in its last pack', () => {
+test('a boss island has a general in its last wave', () => {
   const army = start('coast', 1, 1);
   const b = startBattle(makeIsland(1), army, 1, true);
-  assert.ok(b.packs.at(-1)!.includes('general'));
-  assert.ok(!b.packs[0].includes('general'));
+  assert.ok(b.waves.at(-1)!.includes('general'));
+  assert.ok(!b.waves[0].includes('general'));
 });
 
 test('a charger that runs into a spearman is stopped and hurt', () => {
@@ -198,18 +197,14 @@ test('every origin: one recruit whose tree reaches tier 4; each step goes up one
   assert.equal(s.kind, 'pikeman');
 });
 
-test('nobody dies for good: a fallen soldier sits out exactly the next battle', () => {
+test('nobody dies for good, and nobody sits out: whoever fell fights in the next battle', () => {
   const army = start('coast', 1, 11);
-  const [a, b] = army.soldiers;
-  const res = (fallen: number[]) => ({ won: true, kills: new Map(), heroKills: new Map(), fallen, fallenHeroes: [] });
-  settle(army, res([a.id]), false);
+  const [a] = army.soldiers;
+  settle(army, { won: true, kills: new Map(), heroKills: new Map(), fallen: [a.id], fallenHeroes: [army.heroes[0].id] }, false);
   assert.equal(army.soldiers.length, 2, 'still in the army');
   const next = startBattle(makeIsland(11), army, 11);
-  assert.ok(!next.units.some((u) => !u.hero && u.armyId === a.id), 'sits this one out');
-  assert.ok(next.units.some((u) => !u.hero && u.armyId === b.id));
-  settle(army, res([]), false);
-  const after = startBattle(makeIsland(12), army, 12);
-  assert.ok(after.units.some((u) => !u.hero && u.armyId === a.id), 'back after one battle');
+  assert.ok(next.units.some((u) => !u.hero && u.armyId === a.id), 'fights again');
+  assert.ok(next.units.some((u) => u.hero), 'the hero too');
 });
 
 test('a chaser turns on a foe that is clearly closer, but not one only slightly closer', () => {
@@ -300,4 +295,69 @@ test('the run is won at the end of the last chapter, and not before', () => {
   go(army.route, choices(army.route)[0]);
   assert.equal(army.route.chapter, CAMPAIGN.chapters);
   assert.ok(campaignWon(army), 'past the last general of the last chapter');
+});
+
+test('every field: battles end, and each field raises its own mix of the dead', () => {
+  for (const field of FIELD_LIST)
+    for (let seed = 1; seed <= 3; seed++) {
+      const army = veteranArmy('coast', seed);
+      army.island = 5;
+      const b = startBattle(makeIsland(seed, field), army, seed);
+      run(b, 900);
+      assert.equal(b.phase, 'over', `${field} ${seed} never ended`);
+    }
+  // a plain raises more chargers than a town, a town more armoured dead
+  const count = (field: 'plain' | 'town', k: UnitKind) => {
+    let n = 0;
+    for (let seed = 1; seed <= 20; seed++) {
+      const army = start('coast', 1, seed);
+      army.island = 6;
+      n += startBattle(makeIsland(seed, field), army, seed).waves.flat().filter((x) => x === k).length;
+    }
+    return n;
+  };
+  assert.ok(count('plain', 'charger') > count('town', 'charger'));
+  assert.ok(count('town', 'armoredSkel') > count('plain', 'armoredSkel'));
+  assert.ok(FIELDS.forest.trees > FIELDS.plain.trees);
+});
+
+test('a building blocks a shot, so does a stand of trees; one tree does not, and trees soak up arrows', () => {
+  const { b, me, foe } = duel('crossbow', 'skeleton', 3);
+  // stand them four tiles apart in a straight line, so three tiles lie between
+  const line = [...b.island.tiles.values()].flatMap((t) => DIRS.map((d) => [0, 1, 2, 3, 4].map((k) => b.island.tiles.get(key({ q: t.q + d.q * k, r: t.r + d.r * k })))))
+    .find((ts) => ts.every(Boolean))! as NonNullable<ReturnType<typeof tileAt>>[];
+  const put = (u: Unit, t: (typeof line)[number]) => { const c = toWorld(t); u.x = c.x; u.z = c.z; u.tile = t; };
+  put(me, line[0]); put(foe, line[4]);
+  const mid = line[2];
+  const clear = () => { for (const t of b.island.tiles.values()) { t.wall = false; t.tree = false; } };
+  clear();
+  assert.ok(sight(b, me, foe), 'open ground');
+  mid.wall = true;
+  assert.ok(!sight(b, me, foe), 'a building in between');
+  mid.wall = false;
+  mid.tree = true;
+  assert.ok(sight(b, me, foe), 'one tree');
+  line[1].tree = line[3].tree = true;
+  assert.ok(!sight(b, me, foe), 'a wood');
+  clear();
+  foe.hp = 1000; hurt(b, foe, 10, me, true);
+  const open = 1000 - foe.hp;
+  foe.tile.tree = true; foe.hp = 1000; hurt(b, foe, 10, me, true);
+  assert.ok(Math.abs(1000 - foe.hp - open * BATTLE.treeCover) < 1e-6, 'cover');
+});
+
+test('the dead rise in waves: mist first, then the wave; a wave all down calls the next one sooner', () => {
+  const army = start('coast', 1, 21);
+  const b = startBattle(makeIsland(21), army, 21);
+  const foes = () => b.units.filter((u) => u.side === 'enemy');
+  assert.equal(foes().length, 0, 'nobody at the start');
+  run(b, BATTLE.firstWave - BATTLE.waveWarning + 0.1);
+  assert.ok(b.fog.size > 0, 'mist warns of the first wave');
+  assert.equal(foes().length, 0);
+  run(b, BATTLE.waveWarning);
+  assert.equal(foes().length, b.waves[0].length, 'first wave up');
+  for (const u of foes()) u.fallen = true;
+  const t = b.t;
+  run(b, BATTLE.waveWarning + 0.2);
+  assert.ok(b.wave === 2 && b.t - t < BATTLE.waveEvery, 'second wave early');
 });

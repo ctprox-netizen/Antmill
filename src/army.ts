@@ -3,8 +3,8 @@ import { CAMPAIGN, HERO_LEVEL, ORIGINS, PROMOTIONS, UNITS, promoteXp, type Origi
 import { rng } from './hex.ts';
 import { finished, makeRoute, type Place, type Route } from './route.ts';
 
-export interface Soldier { id: number; kind: UnitKind; xp: number; injured?: number } // injured: battles left to sit out // soldiers are nameless; the roster groups them by kind
-export interface Hero { id: number; name: string; kind: 'heroRally' | 'heroWall'; skill: 'rally' | 'wall'; injured: number; level: number; xp: number }
+export interface Soldier { id: number; kind: UnitKind; xp: number } // soldiers are nameless; the roster groups them by kind
+export interface Hero { id: number; name: string; kind: 'heroRally' | 'heroWall'; skill: 'rally' | 'wall'; level: number; xp: number }
 export interface Army {
   heroes: Hero[];
   soldiers: Soldier[];
@@ -16,7 +16,7 @@ export interface Army {
   rand: () => number;
 }
 
-export const HERO_POOL: Omit<Hero, 'injured' | 'level' | 'xp'>[] = [
+export const HERO_POOL: Omit<Hero, 'level' | 'xp'>[] = [
   { id: 1, name: '바르크', kind: 'heroRally', skill: 'rally' },
   { id: 2, name: '엘린', kind: 'heroWall', skill: 'wall' },
   { id: 3, name: '카이', kind: 'heroRally', skill: 'rally' },
@@ -45,14 +45,6 @@ export function rollStart(rand: () => number): { heroId: number; kinds: UnitKind
 /** Health and damage multiplier from a hero's level. */
 export const heroPower = (h: Hero) => 1 + (h.level - 1) * HERO_LEVEL.perLevel;
 
-/** "산악 징집병 2명, 해안 창병 1명" */
-export function headcount(soldiers: Soldier[]): string {
-  const n = new Map<UnitKind, number>();
-  for (const s of soldiers) n.set(s.kind, (n.get(s.kind) ?? 0) + 1);
-  return [...n].map(([k, c]) => `${UNITS[k].name} ${c}명`).join(', ');
-}
-
-export const soldier = (army: Army, id: number) => army.soldiers.find((s) => s.id === id)!;
 export const hero = (army: Army, id: number) => army.heroes.find((h) => h.id === id)!;
 export const heroesLeft = (army: Army) => HERO_POOL.filter((h) => !army.heroes.some((o) => o.id === h.id));
 export const promotions = (s: Soldier) => (s.xp >= promoteXp(s.kind) ? PROMOTIONS[s.kind] ?? [] : []);
@@ -61,7 +53,7 @@ export const hasRoom = (army: Army) => army.soldiers.length < CAMPAIGN.armySize;
 export function joinHero(army: Army, id: number) {
   const h = HERO_POOL.find((x) => x.id === id);
   if (!h || army.heroes.some((x) => x.id === id)) throw new Error(`hero ${id}`);
-  army.heroes.push({ ...h, injured: 0, level: 1, xp: 0 });
+  army.heroes.push({ ...h, level: 1, xp: 0 });
 }
 
 function addRecruit(army: Army, kind: UnitKind) {
@@ -102,21 +94,14 @@ export interface BattleResult {
   fallenHeroes: number[];
 }
 
-export interface Report { gold: number; wounded: Soldier[]; injured: Hero[]; newHero: boolean; levelUps: Hero[] }
+export interface Report { gold: number; newHero: boolean; levelUps: Hero[] }
 
 /** Settle a battle: xp, gold, the coin flip for every soldier who went down, and the next island. */
 export function settle(army: Army, res: BattleResult, boss: boolean): Report {
-  for (const h of army.heroes) h.injured = Math.max(0, h.injured - 1);
-  for (const s of army.soldiers) s.injured = Math.max(0, (s.injured ?? 0) - 1);
   const kills = [...res.kills.values()].reduce((a, b) => a + b, 0);
   const gold = (res.won ? CAMPAIGN.goldWin : 0) + kills * CAMPAIGN.goldPerKill;
   army.gold += gold;
   for (const [id, k] of res.kills) { const s = army.soldiers.find((x) => x.id === id); if (s) s.xp += k * CAMPAIGN.xpPerKill; }
-  // nobody dies: whoever fell sits out the next battle
-  const wounded = res.fallen.map((id) => soldier(army, id));
-  for (const s of wounded) s.injured = CAMPAIGN.restBattles;
-  const injured = army.heroes.filter((h) => res.fallenHeroes.includes(h.id));
-  for (const h of injured) h.injured = CAMPAIGN.restBattles;
   const levelUps: Hero[] = [];
   for (const h of army.heroes) {
     const fought = res.heroKills.has(h.id) || res.fallenHeroes.includes(h.id);
@@ -128,5 +113,5 @@ export function settle(army: Army, res: BattleResult, boss: boolean): Report {
   }
   const newHero = res.won && boss && heroesLeft(army).length > 0;
   if (res.won) army.island++;
-  return { gold, wounded, injured, newHero, levelUps };
+  return { gold, newHero, levelUps };
 }

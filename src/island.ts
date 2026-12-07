@@ -1,22 +1,24 @@
 // Island generation and walking. Pure: same seed, same island.
-import { BATTLE } from './data.ts';
+import { BATTLE, FIELDS, type Field } from './data.ts';
 import { DIRS, add, dist, key, neighbours, ring, rng, toWorld, type Hex } from './hex.ts';
 
 export interface Tile extends Hex {
   h: number; // ground level 0..2
   ramp: number; // -1, or the direction (DIRS index) of the higher neighbour this ramp climbs to
-  coast: boolean; // level 0 and touching the sea
+  coast: boolean; // touching the sea (level 0, except along a pass's ridges)
   tree: boolean;
+  wall: boolean; // a building: nobody walks or shoots through it
 }
 
 export interface Island {
   seed: number;
+  field: Field;
   tiles: Map<string, Tile>;
   camp: Tile; // where the army starts
-  graves: Tile[]; // where each pack of the dead rises, across the island from the camp
+  graves: Tile[]; // where the waves of the dead rise, across the island from the camp
 }
 
-export function makeIsland(seed: number): Island {
+export function makeIsland(seed: number, field: Field = 'coast'): Island {
   const rand = rng(seed);
   const R = BATTLE.islandRadius;
   const land = new Set<string>();
@@ -35,19 +37,29 @@ export function makeIsland(seed: number): Island {
   const tiles = new Map<string, Tile>();
   for (const k of main) {
     const [q, r] = k.split(',').map(Number);
-    tiles.set(k, { q, r, h: 0, ramp: -1, coast: false, tree: false });
+    tiles.set(k, { q, r, h: 0, ramp: -1, coast: false, tree: false, wall: false });
   }
   for (const t of tiles.values()) t.coast = neighbours(t).some((n) => !tiles.has(key(n)));
 
-  // Hills: one or two raised blobs, never on the coast, never steeper than one level per step.
+  // Ground by field: hills on the coast and in the forest, one low rise on the plain, a valley between ridges for a pass,
+  // flat streets in a town. Never steeper than one level per step (smoothed below).
   const inland = [...tiles.values()].filter((t) => !t.coast);
-  const hills = 1 + Math.floor(rand() * 2);
-  for (let i = 0; i < hills; i++) {
+  const blob = (top: number, size: number) => {
     const c = inland[Math.floor(rand() * inland.length)];
-    for (const t of inland) {
-      const d = dist(t, c);
-      t.h = Math.max(t.h, d <= 1 ? 2 : d <= 2 ? 1 : 0);
-    }
+    for (const t of inland) { const d = dist(t, c); t.h = Math.max(t.h, Math.max(0, Math.min(top, size + 2 - d))); }
+  };
+  let valley: Tile[] = [];
+  if (field === 'coast' || field === 'forest') for (let i = 1 + Math.floor(rand() * 2); i > 0; i--) blob(2, 1);
+  if (field === 'plain') blob(1, 0);
+  if (field === 'pass') {
+    // ridges everywhere, even down to the sea, with one winding valley cut from rim to rim
+    for (const t of tiles.values()) t.h = 2;
+    const a = rand() * Math.PI * 2, ax = Math.cos(a), az = Math.sin(a);
+    const along = (t: Tile) => { const w = toWorld(t); return w.x * ax + w.z * az; };
+    const across = (t: Tile) => { const w = toWorld(t); return -w.x * az + w.z * ax; };
+    const bend = rand() * 6;
+    for (const t of tiles.values()) if (Math.abs(across(t) - 2.2 * Math.sin(along(t) * 0.35 + bend)) < 1.9) { t.h = 0; valley.push(t); }
+    valley.sort((x, y) => along(x) - along(y));
   }
   for (let pass = 0; pass < 3; pass++)
     for (const t of tiles.values())
@@ -55,27 +67,36 @@ export function makeIsland(seed: number): Island {
         const o = tiles.get(key(n));
         if (o && t.h > o.h + 1) t.h = o.h + 1;
       }
+  if (field !== 'pass') for (const t of tiles.values()) if (t.coast) t.h = 0;
 
   // Ramps: join every raised area to the level below, until the whole island is one walkable piece.
-  for (let guard = 0; guard < 50; guard++) {
-    const reach = reachable(tiles, [...tiles.values()].find((t) => t.coast)!);
+  for (let guard = 0; guard < 80; guard++) {
+    const reach = reachable(tiles, valley[0] ?? [...tiles.values()].find((t) => t.coast)!);
     const cut = [...tiles.values()].filter((t) => !reach.has(key(t)));
     if (!cut.length) break;
     // a cut-off tile next to a reachable tile exactly one level lower: turn the low one into a ramp
     const options: [Tile, number][] = [];
-    for (const hi of cut)
+    // (or the other way round: a cut-off tile one level below a reachable one ramps up to it)
+    for (const c of cut)
       DIRS.forEach((_, d) => {
-        const lo = tiles.get(key(add(hi, DIRS[(d + 3) % 6])));
-        if (lo && reach.has(key(lo)) && lo.h === hi.h - 1 && lo.ramp < 0) options.push([lo, d]);
+        const lo = tiles.get(key(add(c, DIRS[(d + 3) % 6])));
+        if (lo && reach.has(key(lo)) && lo.h === c.h - 1 && lo.ramp < 0) options.push([lo, d]);
+        const hi = tiles.get(key(add(c, DIRS[d])));
+        if (hi && reach.has(key(hi)) && hi.h === c.h + 1 && c.ramp < 0) options.push([c, d]);
       });
-    if (!options.length) break; // never seen; the island tests would catch a cut-off piece
+    if (!options.length) { // boxed in by other ramps: level a cut-off tile with a reachable neighbour instead
+      const c = cut.find((t) => neighbours(t).some((n) => reach.has(key(n))));
+      if (!c) break; // never seen; the island tests would catch a cut-off piece
+      c.h = tiles.get(neighbours(c).map(key).find((k) => reach.has(k))!)!.h;
+      continue;
+    }
     const [lo, d] = options[Math.floor(rand() * options.length)];
     lo.ramp = d;
   }
 
-  // The army starts on open inland ground; the dead rise in packs on the far side, a walk away and apart from each other.
-  const open = [...tiles.values()].filter((t) => !t.coast && t.ramp < 0);
-  const rim = open.filter((t) => dist(t, { q: 0, r: 0 }) >= R - 2);
+  // The army starts on open inland ground; the dead rise in waves on the far side, a walk away and apart from each other.
+  const open = [...tiles.values()].filter((t) => (!t.coast || field === 'pass') && t.ramp < 0);
+  const rim = field === 'pass' ? valley.slice(0, 3).filter((t) => t.ramp < 0) : open.filter((t) => dist(t, { q: 0, r: 0 }) >= R - 2);
   // among the rim, only spots with a long way across to the far side
   const reach = new Map((rim.length ? rim : open).map((t) => [t, walkDist(tiles, t)]));
   const span = (t: Tile) => Math.max(...[...reach.get(t)!.entries()].filter(([o]) => dist(o, t) >= 6 && open.includes(o)).map(([, d]) => d), 0);
@@ -85,15 +106,23 @@ export function makeIsland(seed: number): Island {
   const far = reach.get(camp)!;
   const byFar = open.filter((t) => far.has(t)).sort((x, y) => far.get(y)! - far.get(x)!);
   const graves: Tile[] = [];
-  // as far as it goes: a long walk, well across the island as the crow flies, and the packs apart
+  // as far as it goes: a long walk, well across the island as the crow flies, and the graves apart
   for (const [away, gap] of [[6, 4], [5, 3], [4, 2], [4, 1], [3, 1]])
     for (const t of byFar)
-      if (graves.length < BATTLE.packs && far.get(t)! >= 4 && dist(t, camp) >= away && graves.every((o) => dist(o, t) >= gap) && !graves.includes(t)) graves.push(t);
+      if (graves.length < BATTLE.graves && far.get(t)! >= 4 && dist(t, camp) >= away && graves.every((o) => dist(o, t) >= gap) && !graves.includes(t)) graves.push(t);
   if (!graves.length) graves.push(byFar[0] ?? camp);
   const keep = new Set([camp, ...graves].flatMap((t) => [t, ...neighbours(t).map((n) => tiles.get(key(n)))]));
-  for (const t of open) if (!keep.has(t) && rand() < 0.12) t.tree = true;
+  // town: buildings fill blocks between the streets, as long as every street stays connected
+  const ground = [...tiles.values()].filter((t) => t.ramp < 0 && !keep.has(t));
+  if (field === 'town')
+    for (const t of ground) {
+      if (rand() > 0.45) continue;
+      t.wall = true;
+      if (reachable(tiles, camp).size + count(tiles, (x) => x.wall) < tiles.size) t.wall = false;
+    }
+  for (const t of ground) if (!t.wall && rand() < FIELDS[field].trees) t.tree = true;
 
-  return { seed, tiles, camp, graves };
+  return { seed, field, tiles, camp, graves };
 }
 
 /** Steps from a tile to every tile it can walk to. */
@@ -113,7 +142,7 @@ function walkDist(tiles: Map<string, Tile>, from: Tile) {
 
 /** Can a unit step straight from a to neighbouring b? Same level, or along a ramp. */
 export function linked(a: Tile, b: Tile): boolean {
-  if (dist(a, b) !== 1) return false;
+  if (dist(a, b) !== 1 || a.wall || b.wall) return false;
   if (a.h === b.h) return true;
   const climbs = (lo: Tile, hi: Tile) =>
     lo.ramp >= 0 && hi.h === lo.h + 1 && key(add(lo, DIRS[lo.ramp])) === key(hi);
@@ -152,6 +181,8 @@ export function walk(island: Island, from: Tile, goal: (t: Tile) => boolean, blo
 }
 
 /** Ground height at a tile's centre, for drawing (ramps sit halfway up). */
+
+const count = (tiles: Map<string, Tile>, f: (t: Tile) => boolean) => [...tiles.values()].filter(f).length;
 
 function reachable(tiles: Map<string, Tile>, start: Tile) {
   const seen = new Set([key(start)]);

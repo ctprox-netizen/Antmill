@@ -107,7 +107,7 @@ export const promoteXp = (k: UnitKind) => [0, 20, 40, 70][UNITS[k].tier ?? 1];
 
 export const BATTLE = {
   islandRadius: 6,
-  packs: 3, // the dead rise in this many packs, each at its own grave on the far side
+  graves: 3, // the dead rise at this many graves on the far side, one wave after another
   treeRadius: 0.3, // trees and rocks stand off centre in their tile (island.ts propAt)
   unitRadius: 0.27, // units push each other apart, so a narrow path holds only a few
   heavyHit: 12, // a melee blow this hard shoves its target back
@@ -116,9 +116,10 @@ export const BATTLE = {
   retarget: 1, // a chaser switches to another foe only if that one is this much closer
   aggro: 6, // how far an enemy notices allies; how far an ally strays from its post to fight
   slowMo: 0.2,
-  mistLingers: 5, // seconds the grave mist hangs about after the battle starts
-  holdFor: 18, // seconds a pack waits at its grave before it comes looking (sooner if allies come near or it is hit)
-  packStagger: 10, // ...and each later pack waits this much longer
+  firstWave: 5, // seconds before the first wave rises
+  waveEvery: 16, // seconds between waves (sooner once a wave is all down)
+  waveWarning: 3, // mist gathers on the grave this long before its wave rises
+  mistLingers: 3, // and hangs about this long after
   chargeHitMul: 2, // a charger's first blow (riders: every blow after a run-up on flat ground)
   chargeRun: 1.5, // how far a rider must gallop since its last blow to charge again
   slopeSlow: 0.5, // riders on a ramp move this much slower
@@ -126,17 +127,34 @@ export const BATTLE = {
   spearVsChargeMul: 2,
   heightRange: 2, // extra range per level a shooter stands above its target
   heightDmg: 0.25, // extra damage per level above
+  treeCover: 0.6, // arrows that hit someone among trees do this much
+  sightTrees: 2, // a shot is blocked by this many wooded tiles in between (any building blocks it)
 };
 
-/** Enemies per pack on the nth island fought (1-based). A boss island adds a general to its last pack. */
+/** Enemies per wave on the nth island fought (1-based). A boss island adds a general to its last wave. */
 export const WAVES = {
   base: [2, 2, 3], // gentle: a run starts with one hero and two recruits
   growth: [1, 1, 2],
-  chargerShare: 0.3,
-  // from which island each kind of undead starts to rise, and which places in a pack it takes
-  shieldFrom: 2, archerFrom: 3, armoredFrom: 4,
+  // from which island each kind of undead starts to rise (before that, its share goes to plain skeletons)
+  from: { charger: 1, shieldSkel: 2, archerSkel: 3, armoredSkel: 4 } as Partial<Record<UnitKind, number>>,
 };
-export const packsFor = (n: number) => WAVES.base.map((b, i) => b + (n - 1) * WAVES.growth[i]);
+
+/** Kinds of battlefield. Each shapes the ground and which of the dead rise there (share of a wave; the rest are skeletons). */
+export type Field = 'coast' | 'plain' | 'pass' | 'forest' | 'town';
+export const FIELDS: Record<Field, { name: string; note: string; trees: number; mix: Partial<Record<UnitKind, number>> }> = {
+  coast: { name: '해안', note: '언덕 한두 개와 해안. 높은 곳을 잡아라', trees: 0.12,
+    mix: { charger: 0.25, shieldSkel: 0.2, archerSkel: 0.15, armoredSkel: 0.12 } },
+  plain: { name: '평원', note: '넓은 평지. 기병이 달리기 좋고, 돌격 해골이 많다', trees: 0.04,
+    mix: { charger: 0.45, shieldSkel: 0.1, archerSkel: 0.1, armoredSkel: 0.08 } },
+  pass: { name: '고개', note: '높은 능선 사이 좁은 골짜기. 길목을 막아라. 방패와 활 든 망자가 많다', trees: 0.08,
+    mix: { charger: 0.1, shieldSkel: 0.3, archerSkel: 0.25, armoredSkel: 0.12 } },
+  forest: { name: '숲', note: '빽빽한 나무. 나무 사이에선 화살을 덜 맞고, 숲 너머로는 쏠 수 없다', trees: 0.65,
+    mix: { charger: 0.2, shieldSkel: 0.15, archerSkel: 0.05, armoredSkel: 0.1 } },
+  town: { name: '시가지', note: '건물 사이 골목 싸움. 건물 너머로는 쏠 수 없다. 갑옷 해골이 많다', trees: 0.03,
+    mix: { charger: 0.1, shieldSkel: 0.25, archerSkel: 0.1, armoredSkel: 0.25 } },
+};
+export const FIELD_LIST = Object.keys(FIELDS) as Field[];
+export const wavesFor = (n: number) => WAVES.base.map((b, i) => b + (n - 1) * WAVES.growth[i]);
 
 /** The route map: rows of places to pick from, left to right. Boss rows hold one island everyone must pass. */
 export const ROUTE = {
@@ -158,7 +176,6 @@ export const CAMPAIGN = {
   startSoldiers: 2,
   startGold: 40, // enough for one hire at the first village
   rerolls: 3, // free re-draws of the starting hero and recruits
-  restBattles: 1, // nobody dies for good: whoever falls sits out this many battles
   xpPerKill: 10,
   goldWin: 45, // for clearing an island
   goldPerKill: 3,
