@@ -40,6 +40,9 @@ const SPECS: Record<UnitKind, Spec> = {
   heroRally: { body: '#b8bec8', trim: '#d8342c', helm: 'crown', weapon: 'greatsword', cape: '#d8342c', gold: true, size: 0.92 },
   heroWall: { body: '#b8bec8', trim: '#d8342c', helm: 'crown', weapon: 'sword', shield: 'kite', cape: '#d8342c', gold: true, size: 0.92 },
   skeleton: { body: '#8a8478', trim: '#5a554c', helm: 'skull', weapon: 'sword', size: 0.7 },
+  shieldSkel: { body: '#8a8478', trim: '#4a4640', helm: 'skull', weapon: 'sword', shield: 'round', size: 0.72 },
+  archerSkel: { body: '#9a9488', trim: '#5a554c', helm: 'skull', weapon: 'bow', size: 0.68 },
+  armoredSkel: { body: '#5a5e66', trim: '#33363c', helm: 'skull', weapon: 'axe', shield: 'kite', size: 0.8 },
   charger: { body: '#7a5a50', trim: '#4a3430', helm: 'skull', weapon: 'axe', size: 0.72 },
   general: { body: '#4a4650', trim: '#2a2830', helm: 'skull', weapon: 'bigaxe', shield: 'round', cape: '#3a1a1e', size: 1.1 },
 };
@@ -272,7 +275,7 @@ export class Figure {
     this.body.add(this.armR, this.armL);
     this.root.add(this.body);
     this.ranged = !!UNITS[kind].ranged;
-    this.stabber = this.spec.weapon === 'spear' || this.spec.weapon === 'pike';
+    this.stabber = this.spec.weapon === 'spear' || this.spec.weapon === 'pike' || this.spec.weapon === 'javelins';
     this.shield = !!this.spec.shield;
   }
 
@@ -284,9 +287,9 @@ export class Figure {
     this.move = m;
     this.t = 0;
   }
-  /** Swing, thrust or shoot: melee kinds mix their swings so no two blows look alike. */
+  /** A hand-to-hand blow: thrust or one of the swings, mixed so no two look alike. (Shots play 'shoot'.) */
   attack() {
-    this.play(this.ranged ? 'shoot' : this.stabber ? (Math.random() < 0.8 ? 'stab' : 'sweep') : SWINGS[Math.floor(Math.random() * SWINGS.length)]);
+    this.play(this.stabber ? (Math.random() < 0.8 ? 'stab' : 'sweep') : SWINGS[Math.floor(Math.random() * SWINGS.length)]);
   }
   /** Took a blow: flash, get shoved back, and flinch or (with a shield) brace behind it. */
   hurt(heavy: boolean) {

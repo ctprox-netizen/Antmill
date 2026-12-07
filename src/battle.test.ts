@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { linked, makeIsland, steps } from './island.ts';
 import { newArmy, rollStart, heroPower, promote, settle, hire, joinHero, type Army } from './army.ts';
-import { startBattle, step, result, useSkill, tileAt, order, type Battle } from './battle.ts';
+import { startBattle, step, result, useSkill, tileAt, order, hurt, type Battle, type Unit } from './battle.ts';
 import { rng } from './hex.ts';
 import { CAMPAIGN, HERO_LEVEL, ORIGINS, PROMOTIONS, UNITS, promoteXp, type Origin, type UnitKind } from './data.ts';
 import type { Place } from './route.ts';
@@ -225,4 +225,54 @@ test('a chaser turns on a foe that is clearly closer, but not one only slightly 
   assert.equal(e.foe, a);
   put(0.3); // c is 0.3 away: switch
   assert.equal(e.foe, c);
+});
+
+/** A quiet battle with one ally of `a` and one enemy of `e` standing `gap` apart. */
+function duel(a: UnitKind, e: UnitKind, gap: number) {
+  const army = start('coast', 1, 5);
+  const b = startBattle(makeIsland(5), army, 5);
+  b.timer = 1e9;
+  const [me] = b.units.filter((u) => !u.hero);
+  for (const u of b.units) if (u !== me) u.fallen = true;
+  Object.assign(me, { kind: a, hp: UNITS[a].hp, maxHp: UNITS[a].hp, ammo: UNITS[a].ammo, post: null, cd: 0 });
+  b.units.push({ ...me, id: 999, side: 'enemy', kind: e, hp: 1e6, maxHp: 1e6, ammo: undefined, x: me.x + gap, rising: 0, cd: 9, stun: 1e9, think: 0, foe: null, march: false, route: null, fallen: false });
+  return { b, me, foe: b.units.at(-1)! as Unit };
+}
+
+test('branch rules: shields stop arrows, bolts pierce armour, light blades skid off it, axes break shields', () => {
+  const { b, me, foe } = duel('swordsman', 'skeleton', 1);
+  const took = (o: Unit, by: Unit, ranged: boolean) => { const hp = o.hp; hurt(b, o, 10, by, ranged); return Math.round((hp - o.hp) * 1e6) / 1e6; };
+  const as = (u: Unit, k: UnitKind) => { u.kind = k; return u; };
+  assert.equal(took(me, as(foe, 'archerSkel'), true), Math.round(10 * 0.85 * 0.5 * 1e6) / 1e6, 'shield halves the arrow, armour still counts');
+  assert.equal(took(me, as(foe, 'skeleton'), false), Math.round(10 * 0.85 * 1e6) / 1e6, 'no shield effect up close');
+  assert.equal(took(as(foe, 'armoredSkel'), as(me, 'crossbow'), true), Math.round(10 * (1 - 0.45 * 0.5) * 1e6) / 1e6, 'a bolt ignores half the armour');
+  assert.equal(took(foe, as(me, 'skirmisher'), false), Math.round(10 * 0.55 * 0.55 * 1e6) / 1e6, 'a light blade meets the armour twice');
+  assert.equal(took(as(foe, 'shieldSkel'), as(me, 'axeman'), false), 10 * 1.5, 'an axe breaks a shield');
+});
+
+test('a thrower throws its javelins, then closes in with the blade', () => {
+  const { b, me } = duel('javelineer', 'skeleton', 3);
+  const kinds: string[] = [];
+  for (let i = 0; i < 1200 && kinds.length < 6; i++) { step(b, 0.05); for (const e of b.events.splice(0)) if (e.type === 'shoot' || e.type === 'attack') kinds.push(e.type); }
+  assert.deepEqual(kinds.slice(0, 5), ['shoot', 'shoot', 'shoot', 'shoot', 'attack']);
+  assert.equal(me.ammo, 0);
+});
+
+test('a blade-and-bow shoots from afar and draws the blade up close', () => {
+  const far = duel('swordbow', 'skeleton', 4);
+  far.me.stun = 0;
+  for (let i = 0; i < 40 && !far.b.events.some((e) => e.type === 'shoot'); i++) step(far.b, 0.05);
+  assert.ok(far.b.events.some((e) => e.type === 'shoot'));
+  const near = duel('swordbow', 'skeleton', 0.7);
+  for (let i = 0; i < 40 && !near.b.events.some((e) => e.type === 'attack' || e.type === 'shoot'); i++) step(near.b, 0.05);
+  assert.ok(near.b.events.some((e) => e.type === 'attack') && !near.b.events.some((e) => e.type === 'shoot'));
+});
+
+test('a great axe cleaves the foes beside the one it hits', () => {
+  const { b, me, foe } = duel('warlord', 'skeleton', 0.8);
+  const side = { ...foe, id: 1000, x: foe.x, z: foe.z + 0.4 };
+  b.units.push(side);
+  for (let i = 0; i < 60 && side.hp === 1e6; i++) step(b, 0.05);
+  assert.ok(foe.hp < 1e6 && side.hp < 1e6, 'both took the blow');
+  void me;
 });
