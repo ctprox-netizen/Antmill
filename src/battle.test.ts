@@ -1,11 +1,11 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { linked, makeIsland, steps } from './island.ts';
-import { newArmy, rollStart, heroPower, promote, settle, hire, joinHero, type Army } from './army.ts';
+import { campaignWon, newArmy, rollStart, heroPower, promote, settle, hire, joinHero, type Army } from './army.ts';
 import { startBattle, step, result, useSkill, tileAt, order, hurt, type Battle, type Unit } from './battle.ts';
 import { rng } from './hex.ts';
 import { CAMPAIGN, HERO_LEVEL, ORIGINS, PROMOTIONS, UNITS, promoteXp, type Origin, type UnitKind } from './data.ts';
-import type { Place } from './route.ts';
+import { choices, go, type Place } from './route.ts';
 
 const start = (o: Origin, hero: number, seed: number) => newArmy(hero, Array(CAMPAIGN.startSoldiers).fill(ORIGINS[o].recruit), seed);
 const village = (origin: Origin): Place => ({ type: 'village', origin, stock: 99, next: [] });
@@ -290,4 +290,14 @@ test('a rider charges after a run-up on level ground, then fights at normal stre
   for (let i = 0; i < 200 && blows.length < 2; i++) { step(b, 0.05); for (const e of b.events.splice(0)) if (e.type === 'hit' && e.by === me.id) blows.push(e.dmg); }
   const plain = UNITS.lancer.dmg;
   assert.deepEqual(blows.map((d) => Math.round(d)), [plain * 2, plain]);
+});
+
+test('the run is won at the end of the last chapter, and not before', () => {
+  const army = start('coast', 1, 13);
+  assert.ok(!campaignWon(army));
+  while (army.route.row < army.route.rows.length - 2) go(army.route, choices(army.route)[0]);
+  assert.ok(!campaignWon(army), 'one row short');
+  go(army.route, choices(army.route)[0]);
+  assert.equal(army.route.chapter, CAMPAIGN.chapters);
+  assert.ok(campaignWon(army), 'past the last general of the last chapter');
 });

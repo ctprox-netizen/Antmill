@@ -1,7 +1,7 @@
 // The player's army between battles: soldiers, heroes, promotions, hiring, who died.
 import { CAMPAIGN, HERO_LEVEL, ORIGINS, PROMOTIONS, UNITS, promoteXp, type Origin, type UnitKind } from './data.ts';
 import { rng } from './hex.ts';
-import { makeRoute, type Place, type Route } from './route.ts';
+import { finished, makeRoute, type Place, type Route } from './route.ts';
 
 export interface Soldier { id: number; kind: UnitKind; xp: number; injured?: number } // injured: battles left to sit out // soldiers are nameless; the roster groups them by kind
 export interface Hero { id: number; name: string; kind: 'heroRally' | 'heroWall'; skill: 'rally' | 'wall'; injured: number; level: number; xp: number }
@@ -79,6 +79,9 @@ export function hire(army: Army, village: Place): boolean {
   addRecruit(army, ORIGINS[village.origin!].recruit);
   return true;
 }
+
+/** Has the army beaten the last general of the last chapter? */
+export const campaignWon = (army: Army) => finished(army.route) && army.route.chapter >= CAMPAIGN.chapters;
 
 /** After the last boss of a route, a new and harder chapter begins. */
 export function nextChapter(army: Army) {
