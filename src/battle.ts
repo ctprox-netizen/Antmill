@@ -1,6 +1,6 @@
 // One island battle to the last man, simulated without any drawing. Every unit moves and fights on its own;
 // tiles only decide where you can walk (cliffs need a ramp) and how high you stand.
-import { BATTLE, CAMPAIGN, FIELDS, FOES, MELEE, SKILLS, UNITS, WAVES, foeTier, wavesFor, type UnitKind } from './data.ts';
+import { BATTLE, CAMPAIGN, FIELDS, FOES, MELEE, PERKS, UNITS, WAVES, foeTier, wavesFor, type Perk, type UnitKind } from './data.ts';
 import { dist, fromWorld, key, neighbours, rng, toWorld } from './hex.ts';
 import { linked, propAt, steps, walk, type Island, type Tile } from './island.ts';
 import { heroPower, type Army, type BattleResult } from './army.ts';
@@ -37,16 +37,26 @@ export interface Unit {
   ammo?: number; // throwers: throws left
   run?: number; // riders: distance galloped since the last blow
   grudge?: Unit; // whoever last shot it: a fighter with nothing else to do goes after them
+  // heroes' skills and what they leave behind
+  perks?: Set<Perk>;
+  ready?: Map<Perk, number>; // auto skills: when each may fire again
+  lastHit?: number; // id of the foe it last struck (긴 자루: a fresh foe takes a harder first blow)
+  stood?: boolean; standUntil?: number; // 최후의 저항
+  stacks?: number; stacksUntil?: number; // 기세
+  burstUntil?: number; // 연사
+  tauntUntil?: number; // the dead: held on a 도발 hero till then
+  burn?: { until: number; dps: number; by: Unit; tick: number }; // 불화살
 }
 
 
 export type BattleEvent =
   | { type: 'attack'; id: number; target: number }
-  | { type: 'shoot'; id: number; target: number }
+  | { type: 'shoot'; id: number; target: number; fire?: boolean }
   | { type: 'hit'; id: number; by: number; dmg: number; ranged: boolean }
   | { type: 'fall'; id: number }
   | { type: 'rise'; id: number }
-  | { type: 'skill'; id: number }
+  | { type: 'skill'; id: number } // a shaman calls up the dead
+  | { type: 'perk'; id: number; perk: Perk } // a hero's auto skill fires
   | { type: 'fog'; tiles: string[]; last: boolean }
   | { type: 'fogLift' }
   | { type: 'end'; won: boolean };
@@ -64,9 +74,6 @@ export interface Battle {
   phase: 'fight' | 'over';
   fog: Set<string>; // tile keys under the grave mist (a warning; only for show)
   fogUntil: number;
-  rallyUntil: Map<number, number>; // unit id -> time
-  wallUntil: Map<number, number>;
-  skills: Map<number, { skill: 'rally' | 'wall'; ready: number }>; // hero unit id -> its skill
   events: BattleEvent[];
   won: boolean | null;
   rand: () => number;
@@ -89,13 +96,13 @@ export function startBattle(island: Island, army: Army, seed: number, boss = fal
   const tiers = waves.map((w) => w.map(() => foeTier(n, mixRand)));
   const b: Battle = {
     island, n, boss, waves, tiers, wave: 0, nextWave: BATTLE.firstWave, t: 0, units: [], phase: 'fight', fog: new Set(), fogUntil: Infinity,
-    rallyUntil: new Map(), wallUntil: new Map(), skills: new Map(), events: [], won: null, rand: rng(seed), nextId: 1,
+    events: [], won: null, rand: rng(seed), nextId: 1,
   };
   // the army starts together at its camp; everyone fights, whoever fell last time too
   const home = island.camp;
   for (const h of army.heroes) {
     const u = addUnit(b, 'ally', h.kind, home, true, h.id, heroPower(h));
-    b.skills.set(u.id, { skill: h.skill, ready: 0 });
+    u.perks = new Set(h.perks);
   }
   for (const s of army.soldiers) addUnit(b, 'ally', s.kind, home, false, s.id);
   order(b, b.units.filter((u) => u.side === 'ally').map((u) => u.id), toWorld(home), true);
@@ -177,23 +184,61 @@ function nearestThreat(b: Battle, from: Tile): Tile {
   return pool.reduce((best, t) => (dist(t, from) < dist(best, from) ? t : best));
 }
 
-/** A hero's skill reaches every ally around it. */
-export function useSkill(b: Battle, heroId: number): boolean {
-  const s = b.skills.get(heroId), h = b.units.find((u) => u.id === heroId);
-  if (!s || !h || h.fallen || b.t < s.ready || b.phase === 'over') return false;
-  const cfg = SKILLS[s.skill];
-  s.ready = b.t + cfg.cooldown;
-  const buff = s.skill === 'rally' ? b.rallyUntil : b.wallUntil;
-  for (const u of b.units) if (alive(u) && u.side === 'ally' && d2(u, h) <= cfg.radius) buff.set(u.id, b.t + cfg.duration);
-  b.events.push({ type: 'skill', id: heroId });
+// ---------- heroes' skills ----------
+export const has = (u: Unit, p: Perk) => !!u.perks?.has(p);
+
+/** An auto skill fires if the hero has it and it is ready; then it waits out its cooldown. */
+function fire(b: Battle, u: Unit, p: Perk) {
+  if (!has(u, p) || b.t < (u.ready?.get(p) ?? 0)) return false;
+  (u.ready ??= new Map()).set(p, b.t + PERKS[p].auto!);
+  b.events.push({ type: 'perk', id: u.id, perk: p });
   return true;
+}
+
+/** Does a hero on u's side with this skill stand within r of u (u itself counts)? */
+function aura(b: Battle, u: Unit, p: Perk, r: number) {
+  for (const h of b.units) if (h.hero && alive(h) && h.side === u.side && has(h, p) && d2(h, u) <= r) return true;
+  return false;
+}
+
+const XBOWS = new Set<UnitKind>(['crossbow', 'arbalest', 'repeater', 'heroXbow']);
+const rangeOf = (u: Unit) => UNITS[u.kind].range + (has(u, 'longHaft') ? 0.4 : 0) + (has(u, 'farShot') ? 1.5 : 0);
+const foesNear = (b: Battle, u: Unit, r: number) => b.units.filter((o) => alive(o) && o.side !== u.side && o.rising <= 0 && d2(u, o) <= r);
+
+/** The next foe behind o, seen from u, within `behind` of it. */
+function behind(b: Battle, u: Unit, o: Unit, gap: number) {
+  const dx = o.x - u.x, dz = o.z - u.z, l = Math.hypot(dx, dz) || 1;
+  let best: Unit | null = null, bd = Infinity;
+  for (const x of b.units) {
+    if (x === o || !alive(x) || x.side !== o.side || x.rising > 0) continue;
+    const ax = x.x - o.x, az = x.z - o.z, along = (ax * dx + az * dz) / l, d = Math.hypot(ax, az);
+    if (along > 0.1 && d <= gap && along / d > 0.7 && d < bd) { best = x; bd = d; }
+  }
+  return best;
+}
+
+/** Auto skills that fire on their own, whatever the hero is doing. */
+function autos(b: Battle, u: Unit) {
+  const foe = u.foe && alive(u.foe) ? u.foe : null;
+  if (foe && has(u, 'bash') && !shooting(u, foe) && inReach(u, foe, b) && fire(b, u, 'bash')) foe.stun = Math.max(foe.stun, 1);
+  if (has(u, 'taunt') && foesNear(b, u, 4).length >= 2 && fire(b, u, 'taunt'))
+    for (const e of foesNear(b, u, 4)) { e.foe = u; e.tauntUntil = b.t + 4; }
+  if (has(u, 'whirl') && foesNear(b, u, 1.5).length >= 3 && fire(b, u, 'whirl'))
+    for (const e of foesNear(b, u, 1.5)) hurt(b, e, UNITS[u.kind].dmg * u.power * 1.2, u, false);
+}
+
+/** Burning: a little damage twice a second until it goes out. */
+function burning(b: Battle, u: Unit) {
+  const f = u.burn!;
+  if (b.t >= f.until) { u.burn = undefined; return; }
+  if (b.t >= f.tick) { f.tick += 0.5; hurt(b, u, f.dps * 0.5, f.by, false, true); }
 }
 
 export function step(b: Battle, dt: number) {
   if (b.phase === 'over' || dt <= 0) return;
   b.t += dt;
   waves(b);
-  for (const u of b.units) if (alive(u)) act(b, u, dt);
+  for (const u of b.units) if (alive(u)) { if (u.burn) burning(b, u); if (alive(u)) act(b, u, dt); }
   separate(b);
 
   const foes = b.units.some((u) => alive(u) && u.side === 'enemy');
@@ -224,6 +269,7 @@ function waves(b: Battle) {
 function act(b: Battle, u: Unit, dt: number) {
   if (u.rising > 0) { u.rising -= dt; return; }
   if (u.stun > 0) { u.stun -= dt; return; }
+  if (u.perks) autos(b, u);
   u.cd -= dt;
   u.think -= dt;
   if (u.kind === 'shaman') callUp(b, u);
@@ -239,6 +285,11 @@ function act(b: Battle, u: Unit, dt: number) {
     }
   }
   const foe = u.foe && alive(u.foe) ? u.foe : null;
+  // 큰 방패: a crossbowman with a foe at its elbow backs off while it reloads
+  if (foe && has(u, 'pavise') && u.cd > 0 && d2(u, foe) < 1.1) {
+    const dx = u.x - foe.x, dz = u.z - foe.z, l = Math.hypot(dx, dz) || 1;
+    return moveTo(b, u, { x: u.x + (dx / l) * 1.5, z: u.z + (dz / l) * 1.5 }, dt);
+  }
   if (foe && inReach(u, foe, b)) {
     if (!shooting(u, foe) && u.cd > 0.3) circle(b, u, foe, dt);
     return strike(b, u, foe);
@@ -255,6 +306,7 @@ function act(b: Battle, u: Unit, dt: number) {
 
 /** Pick a target: the closest foe in range (shooters) or within the leash (everyone else). */
 function look(b: Battle, u: Unit) {
+  if ((u.tauntUntil ?? 0) > b.t && u.foe && alive(u.foe)) return; // held by a 도발
   const st = { ...UNITS[u.kind], ranged: shooting(u, null) };
   const marching = u.side === 'ally' && u.march; // only what it can hit without stopping
   const anchor = u.side === 'ally' && u.post && !st.ranged ? u.post : u;
@@ -268,7 +320,9 @@ function look(b: Battle, u: Unit) {
     if (!alive(o) || o.side === u.side || o.rising > 0) continue;
     const d = d2(u, o);
     const ok = st.ranged ? d <= bowReach(u, o) && sight(b, u, o) : marching ? inReach(u, o, b) : d2(anchor, o) <= BATTLE.aggro && near!.has(o.tile);
-    if (ok && d < bd) { best = o; bd = d; }
+    // 명사수 and 장군 저격 pick their marks first
+    const mark = (has(u, 'marksman') && (o.kind === 'shaman' || o.kind === 'archerSkel')) || (has(u, 'sniper') && (o.kind === 'general' || o.tier >= 3));
+    if (ok && d * (mark ? 0.4 : 1) < bd) { best = o; bd = d * (mark ? 0.4 : 1); }
   }
   // shot at from beyond its leash with nothing closer to fight: go and get the shooter
   if (!best && !st.ranged && !marching && u.grudge && alive(u.grudge) && d2(u, u.grudge) <= BATTLE.aggro * 2) { best = u.grudge; bd = d2(u, best); }
@@ -306,8 +360,8 @@ function shooting(u: Unit, o: Unit | null) {
   return !(o && st.closeIn && d2(u, o) < st.closeIn);
 }
 
-const bowReach = (u: Unit, o: Unit) => UNITS[u.kind].range + Math.max(0, u.tile.h - o.tile.h) * BATTLE.heightRange;
-const reach = (u: Unit, o: Unit) => (shooting(u, o) ? bowReach(u, o) : UNITS[u.kind].ranged ? MELEE : UNITS[u.kind].range);
+const bowReach = (u: Unit, o: Unit) => rangeOf(u) + Math.max(0, u.tile.h - o.tile.h) * BATTLE.heightRange * (has(u, 'farShot') ? 2 : 1);
+const reach = (u: Unit, o: Unit) => (shooting(u, o) ? bowReach(u, o) : UNITS[u.kind].ranged ? MELEE : rangeOf(u));
 
 function inReach(u: Unit, o: Unit, b: Battle) {
   if (shooting(u, o)) return d2(u, o) <= reach(u, o) && sight(b, u, o);
@@ -464,11 +518,17 @@ function strike(b: Battle, u: Unit, o: Unit) {
   const st = UNITS[u.kind];
   const shoot = shooting(u, o);
   const blow = !shoot && st.melee ? st.melee : st; // a thrower or archer fighting hand to hand
-  u.cd = blow.cooldown * (0.9 + b.rand() * 0.2);
-  b.events.push({ type: shoot ? 'shoot' : 'attack', id: u.id, target: o.id });
+  if (shoot && has(u, 'burst') && fire(b, u, 'burst')) u.burstUntil = b.t + 3;
+  u.cd = blow.cooldown * (0.9 + b.rand() * 0.2) * pace(b, u, shoot);
+  const flame = shoot && fire(b, u, 'fireArrow');
+  b.events.push(shoot ? { type: 'shoot', id: u.id, target: o.id, ...(flame ? { fire: true } : {}) } : { type: 'attack', id: u.id, target: o.id });
   if (shoot && u.ammo !== undefined) u.ammo--;
-  let dmg = u.power * blow.dmg * (1 + Math.max(0, u.tile.h - o.tile.h) * BATTLE.heightDmg);
-  if ((b.rallyUntil.get(u.id) ?? 0) > b.t) dmg *= SKILLS.rally.dmgMul;
+  let dmg = u.power * blow.dmg * (1 + Math.max(0, u.tile.h - o.tile.h) * BATTLE.heightDmg) * might(b, u, shoot);
+  if (!shoot && has(u, 'longHaft') && u.lastHit !== o.id) dmg *= 1.5;
+  u.lastHit = o.id;
+  if (shoot && has(u, 'marksman') && b.rand() < 0.2) dmg *= 2;
+  if (o.hp < o.maxHp * 0.25 && fire(b, u, 'execute')) dmg *= 3;
+  if (shoot && fire(b, u, 'sniper')) dmg *= 3;
   // a rider charges whenever it has galloped in across level ground; a foot charger only once
   const charging = st.charge && !shoot && (st.mounted
     ? (u.run ?? 0) >= BATTLE.chargeRun && u.tile.h === o.tile.h && u.tile.ramp < 0 && o.tile.ramp < 0
@@ -476,26 +536,64 @@ function strike(b: Battle, u: Unit, o: Unit) {
   if (st.charge) u.run = 0;
   if (charging) {
     u.charged = true;
-    if (UNITS[o.kind].antiCharge) {
+    if (UNITS[o.kind].antiCharge || (o.side === 'ally' && !UNITS[o.kind].ranged && aura(b, o, 'spearLine', 4))) {
       u.stun = BATTLE.chargeStun;
-      hurt(b, u, UNITS[o.kind].dmg * BATTLE.spearVsChargeMul, o, false);
+      hurt(b, u, UNITS[o.kind].dmg * o.power * BATTLE.spearVsChargeMul, o, false);
       return;
     }
     dmg *= BATTLE.chargeHitMul;
   }
+  // 돌파 찌르기: everyone in a line in front, not just the one
+  if (!shoot && fire(b, u, 'thrust')) {
+    for (const x of foesNear(b, u, rangeOf(u) + 1.2))
+      if (x === o || Math.cos(Math.atan2(x.x - u.x, x.z - u.z) - u.facing) > 0.85) hurt(b, x, dmg * 1.5, u, false);
+    return;
+  }
   hurt(b, o, dmg, u, shoot);
+  if (flame) for (const x of [o, ...foesNear(b, o, 1)]) if (alive(x)) x.burn = { until: b.t + 3, dps: 4 * u.power, by: u, tick: b.t + 0.5 };
   if (shoot && u.kind === 'archerSkel' && u.tier >= 3 && alive(o)) { // a second arrow on the same string
     b.events.push({ type: 'shoot', id: u.id, target: o.id });
     hurt(b, o, dmg, u, true);
   }
+  if (shoot && fire(b, u, 'pierceBolt')) { const x = behind(b, u, o, 3); if (x) hurt(b, x, dmg, u, true); }
+  if (!shoot && has(u, 'skewer')) { const x = behind(b, u, o, 1); if (x) hurt(b, x, dmg * 0.6, u, false); }
+  // 일제 사격 지휘: the shooters around loose one more each at the same mark
+  if (shoot && alive(o) && fire(b, u, 'volley'))
+    for (const x of b.units) {
+      if (x === u || !alive(x) || x.side !== u.side || !shooting(x, o) || d2(x, u) > 6 || d2(x, o) > bowReach(x, o) || !sight(b, x, o)) continue;
+      b.events.push({ type: 'shoot', id: x.id, target: o.id });
+      hurt(b, o, UNITS[x.kind].dmg * x.power, x, true);
+    }
   // a great swing carries on into whoever else stands in front, within reach
-  for (let n = shoot ? 0 : st.cleave ?? 0, i = 0; n > 0 && i < b.units.length; i++) {
+  for (let n = shoot ? 0 : (st.cleave ?? 0) + (has(u, 'wideSweep') ? 1 : 0), i = 0; n > 0 && i < b.units.length; i++) {
     const x = b.units[i];
     if (x === o || !alive(x) || x.side === u.side || x.rising > 0 || d2(u, x) > st.range + BATTLE.unitRadius * 2) continue;
     if (Math.cos(Math.atan2(x.x - u.x, x.z - u.z) - u.facing) < 0.3) continue;
     hurt(b, x, dmg * 0.6, u, false);
     n--;
   }
+}
+
+/** How much faster than its kind's pace it strikes now (multiplier on the cooldown). */
+function pace(b: Battle, u: Unit, shoot: boolean) {
+  let m = 1;
+  if (shoot && has(u, 'rapid')) m *= 0.75;
+  if (has(u, 'quickLoad')) m *= 0.7;
+  if ((u.stacksUntil ?? 0) > b.t) m /= 1 + 0.2 * (u.stacks ?? 0);
+  if (shoot && (u.burstUntil ?? 0) > b.t) m /= 3;
+  if (u.side === 'ally' && XBOWS.has(u.kind) && aura(b, u, 'xbowDrill', 6)) m *= 0.85;
+  return m;
+}
+
+/** Damage multiplier from its own skills and the heroes around it. */
+function might(b: Battle, u: Unit, shoot: boolean) {
+  let m = 1;
+  if (shoot && has(u, 'rapid')) m *= 0.9;
+  if (has(u, 'unyielding')) m *= 1 + 0.6 * (1 - u.hp / u.maxHp);
+  if (u.side !== 'ally') return m;
+  if (UNITS[u.kind].antiCharge && aura(b, u, 'spearWall', 4)) m *= 1.3;
+  if (XBOWS.has(u.kind) && aura(b, u, 'xbowDrill', 6)) m *= 1.3;
+  return m;
 }
 
 /** A shaman calls one of the fallen dead nearby back up now and then, weaker, and only once each. */
@@ -524,28 +622,52 @@ function circle(b: Battle, u: Unit, o: Unit, dt: number) {
   place(b, u, o.x + Math.sin(a) * r, o.z + Math.cos(a) * r);
 }
 
-export function hurt(b: Battle, o: Unit, dmg: number, by: Unit, ranged: boolean) {
+/** Damage o. `plain`: burning, or a share taken for someone else: nothing pushes back, blocks or answers it. */
+export function hurt(b: Battle, o: Unit, dmg: number, by: Unit, ranged: boolean, plain = false) {
   const ot = UNITS[o.kind], bt = UNITS[by.kind];
-  const armor = 1 - (1 - (ot.armor ?? 1)) * (1 - (bt.pierce ?? 0));
+  const pierce = has(by, 'bodkin') ? 1 : Math.max(bt.pierce ?? 0, has(by, 'armorSplit') ? 0.4 : 0);
+  const armor = 1 - (1 - (ot.armor ?? 1)) * (1 - pierce);
   dmg *= armor;
   if (bt.light) dmg *= armor; // light blades skid off armour
-  if (ranged && ot.shield) dmg *= ot.shield;
+  if (ranged && ot.shield && !has(by, 'bodkin')) dmg *= ot.shield;
   if (ranged) o.grudge = by;
   if (ranged && o.tile.tree) dmg *= BATTLE.treeCover; // the trees take some of the arrows
-  if (!ranged && ot.shield && bt.shieldBreak) dmg *= bt.shieldBreak;
-  if ((b.wallUntil.get(o.id) ?? 0) > b.t) dmg *= SKILLS.wall.takenMul;
+  if (!ranged && ot.shield) dmg *= bt.shieldBreak ?? (has(by, 'armorSplit') ? 1.5 : 1);
+  if (ranged && has(o, 'pavise')) dmg *= 0.4;
+  if (ranged && o.side === 'ally' && aura(b, o, 'shieldDrill', 4)) dmg *= 0.65;
+  if (!ranged && has(o, 'spearWall')) dmg *= 0.8;
+  if ((o.standUntil ?? 0) > b.t) dmg *= 0.4;
+  if (!plain && !ranged && has(o, 'block') && Math.cos(Math.atan2(by.x - o.x, by.z - o.z) - o.facing) > 0 && b.rand() < 0.2) dmg = 0;
+  // 수호자: a hero close by takes a fifth of a soldier's blow
+  if (!plain && o.side === 'ally' && !o.hero) {
+    const g = b.units.find((h) => h.hero && alive(h) && h.side === o.side && has(h, 'guardian') && d2(h, o) <= 3);
+    if (g) { hurt(b, g, dmg * 0.2, by, ranged, true); dmg *= 0.8; }
+  }
   o.hp -= dmg;
   b.events.push({ type: 'hit', id: o.id, by: by.id, dmg, ranged });
+  if (o.hp > 0 && has(o, 'lastStand') && !o.stood && o.hp < o.maxHp * 0.3) {
+    o.stood = true;
+    o.standUntil = b.t + 6;
+    b.events.push({ type: 'perk', id: o.id, perk: 'lastStand' });
+  }
   // a heavy melee blow shoves the target back (less if armoured); place() keeps it off cliffs
-  if (o.hp > 0 && !ranged && dmg >= BATTLE.heavyHit) {
+  const firm = has(o, 'unyielding') && o.hp < o.maxHp * 0.5;
+  if (!plain && !firm && o.hp > 0 && !ranged && dmg >= BATTLE.heavyHit) {
     const dx = o.x - by.x, dz = o.z - by.z, l = Math.hypot(dx, dz) || 1;
     const push = BATTLE.knockback * Math.min(1.5, dmg / BATTLE.heavyHit) * (UNITS[o.kind].armor ?? 1);
     place(b, o, o.x + (dx / l) * push, o.z + (dz / l) * push);
   }
-  if (o.hp <= 0) {
+  // 찌르고 빠지기: a step back and a hard thrust in answer
+  if (!plain && !ranged && o.hp > 0 && alive(by) && fire(b, o, 'riposte')) {
+    const dx = o.x - by.x, dz = o.z - by.z, l = Math.hypot(dx, dz) || 1;
+    place(b, o, o.x + (dx / l) * 0.4, o.z + (dz / l) * 0.4);
+    hurt(b, by, UNITS[o.kind].dmg * o.power * 2, o, false, true);
+  }
+  if (o.hp <= 0 && !o.fallen) {
     o.hp = 0;
     o.fallen = true;
     by.kills++;
+    if (has(by, 'momentum')) { by.stacks = Math.min(3, ((by.stacksUntil ?? 0) > b.t ? by.stacks ?? 0 : 0) + 1); by.stacksUntil = b.t + 5; }
     for (const a of b.units) if (a !== by && alive(a) && a.side === by.side && d2(a, o) <= CAMPAIGN.nearRadius) a.near++;
     b.events.push({ type: 'fall', id: o.id });
   }

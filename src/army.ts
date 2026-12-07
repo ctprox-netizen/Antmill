@@ -1,10 +1,10 @@
 // The player's army between battles: soldiers, heroes, promotions, hiring, who died.
-import { CAMPAIGN, HERO_LEVEL, ORIGINS, PROMOTIONS, UNITS, promoteXp, type Origin, type UnitKind } from './data.ts';
+import { CAMPAIGN, HERO_LEVEL, HERO_PERKS, ORIGINS, PERK_LEVELS, PROMOTIONS, UNITS, promoteXp, type HeroKind, type Origin, type Perk, type UnitKind } from './data.ts';
 import { rng } from './hex.ts';
 import { finished, makeRoute, type Place, type Route } from './route.ts';
 
 export interface Soldier { id: number; kind: UnitKind; xp: number } // soldiers are nameless; the roster groups them by kind
-export interface Hero { id: number; name: string; kind: 'heroRally' | 'heroWall'; skill: 'rally' | 'wall'; level: number; xp: number }
+export interface Hero { id: number; name: string; kind: HeroKind; level: number; xp: number; perks: Perk[] }
 export interface Army {
   heroes: Hero[];
   soldiers: Soldier[];
@@ -16,11 +16,12 @@ export interface Army {
   rand: () => number;
 }
 
-export const HERO_POOL: Omit<Hero, 'level' | 'xp'>[] = [
-  { id: 1, name: '바르크', kind: 'heroRally', skill: 'rally' },
-  { id: 2, name: '엘린', kind: 'heroWall', skill: 'wall' },
-  { id: 3, name: '카이', kind: 'heroRally', skill: 'rally' },
-  { id: 4, name: '미라', kind: 'heroWall', skill: 'wall' },
+export const HERO_POOL: Omit<Hero, 'level' | 'xp' | 'perks'>[] = [
+  { id: 1, name: '바르크', kind: 'heroGreat' },
+  { id: 2, name: '엘린', kind: 'heroSword' },
+  { id: 3, name: '카이', kind: 'heroBow' },
+  { id: 4, name: '미라', kind: 'heroSpear' },
+  { id: 5, name: '로탄', kind: 'heroXbow' },
 ];
 
 /** A run starts with soldiers of these kinds (e.g. from rollStart). */
@@ -43,6 +44,16 @@ export function rollStart(rand: () => number): { heroId: number; kinds: UnitKind
 }
 
 /** Health and damage multiplier from a hero's level. */
+/** The two skills a hero may learn now (it reached 3, 6 or 9 and has not chosen yet), or null. */
+export const perkChoice = (h: Hero): [Perk, Perk] | null => {
+  const slot = h.perks.length;
+  return slot < PERK_LEVELS.length && h.level >= PERK_LEVELS[slot] ? HERO_PERKS[h.kind][slot] : null;
+};
+export function learn(h: Hero, p: Perk) {
+  if (!perkChoice(h)?.includes(p)) throw new Error(`${h.name} cannot learn ${p}`);
+  h.perks.push(p);
+}
+
 export const heroPower = (h: Hero) => 1 + (h.level - 1) * HERO_LEVEL.perLevel;
 
 export const hero = (army: Army, id: number) => army.heroes.find((h) => h.id === id)!;
@@ -53,7 +64,7 @@ export const hasRoom = (army: Army) => army.soldiers.length < CAMPAIGN.armySize;
 export function joinHero(army: Army, id: number) {
   const h = HERO_POOL.find((x) => x.id === id);
   if (!h || army.heroes.some((x) => x.id === id)) throw new Error(`hero ${id}`);
-  army.heroes.push({ ...h, level: 1, xp: 0 });
+  army.heroes.push({ ...h, level: 1, xp: 0, perks: [] });
 }
 
 function addRecruit(army: Army, kind: UnitKind) {

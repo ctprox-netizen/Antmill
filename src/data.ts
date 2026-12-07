@@ -5,7 +5,7 @@ export type UnitKind =
   | 'highlander' | 'axeman' | 'warlord' | 'berserker' | 'axethrower' | 'shieldbearer' | 'ironclad' | 'ironwall'
   | 'woodsman' | 'hunter' | 'longbow' | 'marksman' | 'swordbow' | 'skirmisher' | 'bladedancer' | 'horseArcher'
   | 'lancer' | 'knight'
-  | 'heroRally' | 'heroWall'
+  | 'heroSword' | 'heroSpear' | 'heroGreat' | 'heroBow' | 'heroXbow'
   | 'skeleton' | 'charger' | 'shieldSkel' | 'archerSkel' | 'armoredSkel' | 'spearSkel' | 'shaman' | 'general';
 
 export interface UnitStats {
@@ -67,8 +67,12 @@ export const UNITS: Record<UnitKind, UnitStats> = {
   horseArcher: { name: '숲 궁기병', tier: 3, origin: 'forest', mounted: true, ranged: true, hp: 50, dmg: 8, cooldown: 1.2, range: 6.5, speed: 4.2, note: '말 위에서 쏘며 달린다. 가장 빠른 병사. 비탈에서 느리다' },
   bladedancer: { name: '숲 쌍검병', light: true, tier: 3, origin: 'forest', hp: 52, dmg: 8, cooldown: 0.45, range: MELEE, speed: 3.4, note: '두 칼날이 멈추지 않는다. 갑옷 입은 적에게 약하다' },
   // 장수
-  heroRally: { name: '함성의 장수', cleave: 1, hp: 160, dmg: 14, cooldown: 1.1, range: MELEE + 0.1, speed: 2.4, note: '함성: 주변 아군의 공격력을 6초간 1.5배로' },
-  heroWall: { name: '방패의 장수', shield: 0.5, hp: 200, dmg: 10, cooldown: 1.2, range: MELEE + 0.1, speed: 2.2, note: '방패벽: 주변 아군이 받는 피해를 5초간 60% 줄인다' },
+  // 장수: 무기 다섯 갈래. 3·6·9레벨에 갈래마다 정해진 두 기술 중 하나를 배운다 (PERKS)
+  heroSword: { name: '검방패 장수', shield: 0.5, hp: 190, dmg: 11, cooldown: 1.1, range: MELEE + 0.1, speed: 2.3, note: '버티고 지킨다. 방패로 화살 피해 절반' },
+  heroSpear: { name: '창 장수', antiCharge: true, hp: 160, dmg: 12, cooldown: 1.2, range: MELEE + 0.5, speed: 2.3, note: '길목을 막는다. 망자의 돌격을 멈춰 세운다' },
+  heroGreat: { name: '양손검 장수', cleave: 1, hp: 170, dmg: 18, cooldown: 1.4, range: MELEE + 0.2, speed: 2.3, note: '앞에서 쓸어버린다. 옆의 적까지 함께 벤다' },
+  heroBow: { name: '장궁 장수', ranged: true, hp: 110, dmg: 12, cooldown: 1.3, range: 8, speed: 2.6, note: '멀리서 솎아낸다. 발이 빠르다' },
+  heroXbow: { name: '석궁 장수', ranged: true, pierce: 0.5, hp: 130, dmg: 20, cooldown: 2.4, range: 7, speed: 2.2, note: '단단한 적을 뚫는다. 갑옷 절반 관통' },
   // 망자
   skeleton: { name: '망자 병사', hp: 35, dmg: 6, cooldown: 1.4, range: MELEE, speed: 1.6, note: '' },
   shieldSkel: { name: '방패 망자', hp: 45, dmg: 6, cooldown: 1.4, range: MELEE, speed: 1.5, shield: 0.4, note: '' },
@@ -190,9 +194,55 @@ export const ROUTE = {
   villageStock: 3, // recruits a village can spare
 };
 
-export const SKILLS = {
-  rally: { name: '함성', cooldown: 20, duration: 6, radius: 6, dmgMul: 1.5 },
-  wall: { name: '방패벽', cooldown: 20, duration: 5, radius: 6, takenMul: 0.4 },
+export type HeroKind = 'heroSword' | 'heroSpear' | 'heroGreat' | 'heroBow' | 'heroXbow';
+export type Perk =
+  | 'block' | 'bash' | 'shieldDrill' | 'taunt' | 'lastStand' | 'guardian'
+  | 'longHaft' | 'skewer' | 'spearLine' | 'riposte' | 'spearWall' | 'thrust'
+  | 'wideSweep' | 'armorSplit' | 'whirl' | 'momentum' | 'execute' | 'unyielding'
+  | 'farShot' | 'rapid' | 'volley' | 'fireArrow' | 'burst' | 'marksman'
+  | 'bodkin' | 'quickLoad' | 'pierceBolt' | 'pavise' | 'sniper' | 'xbowDrill';
+
+/** A hero's skills: always on (passive) or firing by itself when its moment comes (auto, with a cooldown). No buttons. */
+export const PERKS: Record<Perk, { name: string; auto?: number; note: string }> = {
+  block: { name: '막기', note: '앞에서 오는 근접 공격의 20%를 완전히 막는다' },
+  bash: { name: '방패 치기', auto: 8, note: '8초마다 붙어 있는 적을 방패로 쳐서 1초간 멈춘다' },
+  shieldDrill: { name: '방패 교관', note: '반경 4 안의 아군이 받는 화살 피해 -35%' },
+  taunt: { name: '도발', auto: 15, note: '15초마다 반경 4 안의 망자들이 4초간 장수만 노린다' },
+  lastStand: { name: '최후의 저항', note: '체력이 30% 아래로 처음 떨어지면 6초간 받는 피해 -60% (전투마다 한 번)' },
+  guardian: { name: '수호자', note: '반경 3 안의 아군이 받는 피해의 20%를 대신 받는다' },
+  longHaft: { name: '긴 자루', note: '사거리 +0.4, 새로 붙은 적에게 첫 타격 +50%' },
+  skewer: { name: '꿰뚫기', note: '찌르면 바로 뒤의 적도 60% 피해를 입는다' },
+  spearLine: { name: '창 대열', note: '반경 4 안의 아군 근접병도 망자의 돌격을 멈춰 세운다' },
+  riposte: { name: '찌르고 빠지기', auto: 10, note: '10초마다, 맞으면 한 걸음 물러나며 두 배로 되찌른다' },
+  spearWall: { name: '창벽', note: '반경 4 안의 창병 공격력 +30%, 장수가 받는 근접 피해 -20%' },
+  thrust: { name: '돌파 찌르기', auto: 12, note: '12초마다 앞쪽 일직선의 적 셋을 한 번에 찌른다 (150%)' },
+  wideSweep: { name: '넓게 베기', note: '함께 베는 적 +1 (둘까지)' },
+  armorSplit: { name: '갑옷 쪼개기', note: '갑옷을 40% 무시하고, 방패 든 망자에게 피해 1.5배' },
+  whirl: { name: '휘돌려 베기', auto: 10, note: '주변에 적이 셋 이상이면 10초마다 한 바퀴 돌며 주변을 모두 벤다 (120%)' },
+  momentum: { name: '기세', note: '처치할 때마다 5초간 공격 속도 +20% (세 번까지 겹친다)' },
+  execute: { name: '마무리 일격', auto: 6, note: '6초마다, 체력 25% 아래인 적에게 세 배 피해' },
+  unyielding: { name: '물러서지 않음', note: '체력이 낮을수록 공격력 증가 (최대 +60%), 체력 절반 아래에선 밀려나지 않는다' },
+  farShot: { name: '멀리 쏘기', note: '사거리 +1.5, 높은 곳에서 쏠 때 보너스 두 배' },
+  rapid: { name: '속사', note: '공격 간격 -25%, 화살 피해 -10%' },
+  volley: { name: '일제 사격 지휘', auto: 15, note: '15초마다 반경 6 안의 아군 사수들이 장수의 표적에 동시에 한 발씩 더 쏜다' },
+  fireArrow: { name: '불화살', auto: 12, note: '12초마다 불화살: 맞은 적과 바로 옆의 적이 3초간 탄다' },
+  burst: { name: '연사', auto: 20, note: '20초마다 3초 동안 쉬지 않고 쏜다 (간격 1/3)' },
+  marksman: { name: '명사수', note: '주술사와 궁수 망자를 먼저 노리고, 20% 확률로 두 배 피해' },
+  bodkin: { name: '철촉 볼트', note: '갑옷을 모두 관통하고 방패도 무시한다' },
+  quickLoad: { name: '빠른 장전', note: '공격 간격 -30%' },
+  pierceBolt: { name: '꿰뚫는 볼트', auto: 10, note: '10초마다 볼트가 표적 뒤의 적 하나까지 꿰뚫는다' },
+  pavise: { name: '큰 방패', note: '받는 화살 피해 -60%, 적이 붙으면 물러나며 쏜다' },
+  sniper: { name: '장군 저격', auto: 15, note: '장군과 3티어 망자를 먼저 노리고, 15초마다 한 발에 세 배 피해' },
+  xbowDrill: { name: '쇠뇌 교관', note: '반경 6 안의 아군 석궁병 공격력 +30%, 장전 -15%' },
+};
+/** The two skills a hero of each weapon chooses between at levels 3, 6 and 9. */
+export const PERK_LEVELS = [3, 6, 9];
+export const HERO_PERKS: Record<HeroKind, [Perk, Perk][]> = {
+  heroSword: [['block', 'bash'], ['shieldDrill', 'taunt'], ['lastStand', 'guardian']],
+  heroSpear: [['longHaft', 'skewer'], ['spearLine', 'riposte'], ['spearWall', 'thrust']],
+  heroGreat: [['wideSweep', 'armorSplit'], ['whirl', 'momentum'], ['execute', 'unyielding']],
+  heroBow: [['farShot', 'rapid'], ['volley', 'fireArrow'], ['burst', 'marksman']],
+  heroXbow: [['bodkin', 'quickLoad'], ['pierceBolt', 'pavise'], ['sniper', 'xbowDrill']],
 };
 
 export const CAMPAIGN = {
@@ -215,7 +265,7 @@ export const CAMPAIGN = {
 export const HERO_LEVEL = {
   xpPerKill: 8,
   winXp: 20,
-  xpToNext: (level: number) => 60 * level,
-  perLevel: 0.1, // +10% health and damage per level above 1
+  xpToNext: (level: number) => 40 * level, // about level 5 to 6 by the end of chapter 1; 9 is for later chapters
+  perLevel: 0.08, // +8% health and damage per level above 1
   max: 10,
 };

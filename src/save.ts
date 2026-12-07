@@ -7,7 +7,7 @@ export type At = 'map' | 'here';
 export interface Saved { army: Army; at: At }
 
 const KEY = 'isles-run';
-const FORMAT = 1;
+const FORMAT = 2; // 2: heroes by weapon, with skills
 
 type Store = Pick<Storage, 'getItem' | 'setItem' | 'removeItem'>;
 

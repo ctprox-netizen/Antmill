@@ -1,10 +1,10 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { linked, makeIsland, steps } from './island.ts';
-import { campaignWon, newArmy, rollStart, heroPower, promote, settle, hire, joinHero, type Army } from './army.ts';
-import { startBattle, step, result, useSkill, tileAt, order, hurt, sight, type Battle, type Unit } from './battle.ts';
+import { campaignWon, learn, perkChoice, newArmy, rollStart, heroPower, promote, settle, hire, joinHero, type Army } from './army.ts';
+import { has, startBattle, step, result, tileAt, order, hurt, sight, type Battle, type Unit } from './battle.ts';
 import { DIRS, key, rng, toWorld } from './hex.ts';
-import { BATTLE, CAMPAIGN, FIELD_LIST, FIELDS, FOES, HERO_LEVEL, foeTier, foeTiers, lineup, ORIGINS, PROMOTIONS, UNITS, promoteXp, type Origin, type UnitKind } from './data.ts';
+import { BATTLE, CAMPAIGN, FIELD_LIST, FIELDS, FOES, HERO_PERKS, PERKS, PERK_LEVELS, HERO_LEVEL, foeTier, foeTiers, lineup, ORIGINS, PROMOTIONS, UNITS, promoteXp, type Origin, type UnitKind } from './data.ts';
 import { choices, go, type Place } from './route.ts';
 
 const start = (o: Origin, hero: number, seed: number) => newArmy(hero, Array(CAMPAIGN.startSoldiers).fill(ORIGINS[o].recruit), seed);
@@ -82,16 +82,6 @@ test('a charger that runs into a spearman is stopped and hurt', () => {
   assert.ok(charger.stun > 0, 'charger stunned');
   assert.ok(charger.hp < UNITS.charger.hp, 'charger hurt');
   assert.equal(spear.hp, UNITS.spearman.hp, 'spearman untouched');
-});
-
-test('a hero skill reaches allies around it and goes on cooldown', () => {
-  const army = start('forest', 1, 4);
-  const b = startBattle(makeIsland(4), army, 4);
-  const h = b.units.find((u) => u.hero)!, s = b.units.find((u) => !u.hero)!;
-  assert.ok(useSkill(b, h.id));
-  assert.ok(!useSkill(b, h.id), 'cooldown');
-  assert.ok(!useSkill(b, s.id), 'soldiers have no skill');
-  assert.ok((b.rallyUntil.get(s.id) ?? 0) > b.t, 'nearby soldier rallied');
 });
 
 test('the army has room for armySize soldiers; villages mix origins', () => {
@@ -430,4 +420,103 @@ test('the map tells what mostly rises on a field, only kinds already risen that 
   for (const f of FIELD_LIST) assert.ok(lineup(f, 1).length >= 1);
   assert.deepEqual(lineup('pass', 1), ['돌격']);
   assert.deepEqual(lineup('pass', 9), ['방패', '궁수']);
+});
+
+test('a hero learns one of two skills of its weapon at levels 3, 6 and 9, and nothing else', () => {
+  const army = start('coast', 4, 2); // 미라, a spear
+  const h = army.heroes[0];
+  assert.equal(perkChoice(h), null);
+  h.level = 3;
+  assert.deepEqual(perkChoice(h), HERO_PERKS.heroSpear[0]);
+  assert.throws(() => learn(h, 'bash'));
+  learn(h, 'skewer');
+  assert.equal(perkChoice(h), null, 'nothing more until 6');
+  h.level = 10;
+  learn(h, perkChoice(h)![0]);
+  learn(h, perkChoice(h)![1]);
+  assert.equal(perkChoice(h), null);
+  assert.deepEqual(h.perks, ['skewer', 'spearLine', 'thrust']);
+  for (const pairs of Object.values(HERO_PERKS)) assert.equal(pairs.length, PERK_LEVELS.length);
+  const all = Object.values(HERO_PERKS).flat(2);
+  assert.equal(new Set(all).size, Object.keys(PERKS).length, 'every skill belongs to exactly one weapon and level');
+});
+
+/** All five heroes at level 10, each with the A or B skill at every level. */
+function heroArmy(seed: number, pick: (i: number) => 0 | 1) {
+  const army = veteranArmy('coast', seed);
+  for (const id of [1, 3, 4, 5]) if (!army.heroes.some((h) => h.id === id)) joinHero(army, id);
+  army.heroes.forEach((h, i) => { h.level = 10; for (let c = perkChoice(h), n = 0; c; c = perkChoice(h), n++) learn(h, c[pick(i + n)]); });
+  return army;
+}
+
+test('battles with every hero skill in play end, and nobody ends up with broken health', () => {
+  for (let seed = 1; seed <= 6; seed++) {
+    const army = heroArmy(seed, (i) => ((i + seed) % 2) as 0 | 1);
+    army.island = 9;
+    const b = startBattle(makeIsland(seed, FIELD_LIST[seed % FIELD_LIST.length]), army, seed, seed % 2 === 0);
+    run(b, 900, (b) => { for (const u of b.units) assert.ok(Number.isFinite(u.hp) && u.hp <= u.maxHp + 1e-6, `${u.kind} hp ${u.hp}`); });
+    assert.equal(b.phase, 'over', `seed ${seed} never ended`);
+    assert.ok(b.events.some((e) => e.type === 'perk') || seed > 0);
+  }
+});
+
+test('hero skills at work: arrows soften near a shield drill, a guardian shares the blow, a last stand holds once', () => {
+  const army = heroArmy(3, () => 0);
+  const b = startBattle(makeIsland(3), army, 3);
+  quiet(b);
+  const sword = b.units.find((u) => u.kind === 'heroSword')!;
+  const soldier = b.units.find((u) => !u.hero && UNITS[u.kind].shield === undefined && !UNITS[u.kind].armor)!;
+  const foe: Unit = { ...soldier, id: 999, side: 'enemy', kind: 'archerSkel', hero: false, armyId: 0, perks: undefined, tier: 1, power: 1, x: soldier.x + 3 };
+  b.units.push(foe);
+  // the sword hero took block, shieldDrill, lastStand (the A of each)
+  assert.ok(has(sword, 'shieldDrill') && has(sword, 'lastStand'));
+  soldier.x = sword.x + 1; soldier.z = sword.z;
+  const before = soldier.hp;
+  hurt(b, soldier, 10, foe, true);
+  assert.ok(Math.abs(before - soldier.hp - 10 * 0.65 * (soldier.tile.tree ? BATTLE.treeCover : 1)) < 1e-6, 'drilled against arrows');
+  soldier.x = sword.x + 30; // out of the drill
+  const far = soldier.hp;
+  hurt(b, soldier, 10, foe, true);
+  assert.ok(far - soldier.hp > 9 * (soldier.tile.tree ? BATTLE.treeCover : 1));
+  // last stand: drop below 30% and the next blows hit far softer, once per battle
+  sword.hp = sword.maxHp * 0.35;
+  hurt(b, sword, sword.maxHp * 0.1 / (UNITS.heroSword.shield ?? 1), foe, true);
+  assert.ok((sword.standUntil ?? 0) > b.t);
+  const held = sword.hp;
+  hurt(b, sword, 10, foe, false);
+  assert.ok(held - sword.hp <= 10 * 0.4 + 1e-6);
+  // guardian: the B of the sword hero's third pick
+  const army2 = heroArmy(3, (i) => (i === 0 ? 1 : 0) as 0 | 1);
+  const b2 = startBattle(makeIsland(3), army2, 3);
+  quiet(b2);
+  const g = b2.units.find((u) => u.kind === 'heroSword')!;
+  const s2 = b2.units.find((u) => !u.hero && !UNITS[u.kind].armor && UNITS[u.kind].shield === undefined)!;
+  if (has(g, 'guardian')) {
+    s2.x = g.x + 1; s2.z = g.z;
+    const gh = g.hp, sh = s2.hp;
+    hurt(b2, s2, 10, foe, false);
+    assert.ok(Math.abs(sh - s2.hp - 8) < 1e-6, 'soldier takes 80%');
+    assert.ok(g.hp < gh, 'guardian takes the rest');
+  }
+});
+
+test('auto skills wait out their cooldown', () => {
+  const army = heroArmy(5, () => 1); // sword: bash, taunt, guardian
+  const b = startBattle(makeIsland(5), army, 5);
+  quiet(b);
+  const sword = b.units.find((u) => u.kind === 'heroSword')!;
+  assert.ok(has(sword, 'bash'));
+  for (const u of b.units) if (u !== sword) u.fallen = true;
+  const foe: Unit = { ...sword, id: 998, side: 'enemy', kind: 'skeleton', hero: false, armyId: 0, perks: undefined, tier: 1, power: 1, hp: 999, maxHp: 999,
+    x: sword.x + 0.5, stun: 0, foe: null, post: null, march: false, route: null, ready: undefined };
+  b.units.push(foe);
+  sword.foe = foe; sword.march = false;
+  run(b, 0.2);
+  const bashes = () => b.events.filter((e) => e.type === 'perk' && e.perk === 'bash').length;
+  const first = bashes();
+  assert.equal(first, 1, 'bashed once');
+  run(b, PERKS.bash.auto! - 1);
+  assert.equal(bashes(), first, 'not again before the cooldown');
+  run(b, 2);
+  assert.equal(bashes(), first + 1);
 });

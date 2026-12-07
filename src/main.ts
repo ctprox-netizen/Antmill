@@ -1,13 +1,13 @@
 // Screens, input and the game loop.
-import { BATTLE, CAMPAIGN, FIELDS, FIELD_LIST, foeTiers, lineup, HERO_LEVEL, ORIGINS, PROMOTIONS, SKILLS, UNITS, promoteXp, type Field, type UnitKind } from './data.ts';
+import { BATTLE, CAMPAIGN, FIELDS, FIELD_LIST, foeTiers, lineup, HERO_LEVEL, ORIGINS, PERKS, PERK_LEVELS, HERO_PERKS, PROMOTIONS, UNITS, promoteXp, type Field, type Perk, type UnitKind } from './data.ts';
 import { makeIsland } from './island.ts';
 import {
-  HERO_POOL, campaignWon, canHire, heroPower, heroesLeft, hire, joinHero, newArmy, nextChapter, promote, promotions,
+  HERO_POOL, campaignWon, canHire, heroPower, heroesLeft, hire, joinHero, learn, newArmy, nextChapter, perkChoice, promote, promotions,
   rollStart, settle, type Army, type Hero,
 } from './army.ts';
 import { rng } from './hex.ts';
 import { choices, finished, go, type Place } from './route.ts';
-import { order, result, startBattle, step, useSkill, type Battle } from './battle.ts';
+import { order, result, startBattle, step, type Battle } from './battle.ts';
 import { Preview, View, kindColor, loadAssets, portrait } from './view.ts';
 import { forget, load, save, type At } from './save.ts';
 
@@ -54,6 +54,7 @@ function showTitle() {
   const seed = Date.now() % 100000, r = rng(seed);
   const crew = newArmy(1, ['pikeman', 'guardsman', 'arbalest', 'knight', 'axeman', 'ironclad', 'longbow', 'bladedancer', 'horseArcher'], seed);
   joinHero(crew, 2);
+  for (const h of crew.heroes) { h.level = 6; for (let c = perkChoice(h); c; c = perkChoice(h)) learn(h, c[Math.floor(r() * 2)]); }
   crew.island = 4;
   const field = FIELD_LIST[Math.floor(r() * FIELD_LIST.length)];
   battle = startBattle(makeIsland(seed, field), crew, seed);
@@ -110,8 +111,28 @@ function stage(into: string, p: Pick | null, extra: Node[] = []) {
     row('이동 속도', String(st.speed)),
     ...(st.armor ? [row('받는 피해', `${Math.round(st.armor * 100)}%`)] : []),
     el('p', { className: 'note' }, st.note),
+    ...(h ? heroSkills(h) : []),
     ...extra,
   );
+}
+
+/** What a hero has learned, the choice it owes now (with buttons) or the next one coming. */
+const perkTag = (p: Perk) => `${PERKS[p].name} (${PERKS[p].auto ? '자동' : '패시브'})`;
+function heroSkills(h: Hero, chosen: () => void = () => { keep(); renderSetup(); }): Node[] {
+  return [...h.perks.map((p) => el('p', { className: 'perk' }, el('b', {}, perkTag(p)), ` ${PERKS[p].note}`)), ...perkPick(h, chosen)];
+}
+function perkPick(h: Hero, chosen: () => void): Node[] {
+  const out: Node[] = [];
+  const tag = perkTag;
+  const c = perkChoice(h);
+  if (c) {
+    out.push(el('p', { className: 'sub' }, `Lv ${PERK_LEVELS[h.perks.length]} 기술: 하나를 고르세요`));
+    out.push(el('div', { className: 'perk-pick' }, ...c.map((p) =>
+      el('button', { onclick: () => { learn(h, p); chosen(); } }, el('b', {}, tag(p)), el('small', {}, PERKS[p].note)))));
+  } else if (h.perks.length < PERK_LEVELS.length) {
+    out.push(el('p', { className: 'sub' }, `Lv ${PERK_LEVELS[h.perks.length]}에 기술: ${HERO_PERKS[h.kind][h.perks.length].map((p) => PERKS[p].name).join(' / ')}`));
+  }
+  return out;
 }
 
 // ---------- start of a run: draw a hero and two soldiers ----------
@@ -129,9 +150,9 @@ function showBegin() {
 
 function roll() {
   draw = rollStart(drawRand);
-  const h: Hero = { ...HERO_POOL.find((x) => x.id === draw.heroId)!, level: 1, xp: 0 };
+  const h: Hero = { ...HERO_POOL.find((x) => x.id === draw.heroId)!, level: 1, xp: 0, perks: [] };
   const cards: { pick: Pick; title: string; sub: string; elite: boolean }[] = [
-    { pick: { hero: h }, title: h.name, sub: `장수 · ${SKILLS[h.skill].name}`, elite: true },
+    { pick: { hero: h }, title: h.name, sub: `장수 · ${UNITS[h.kind].name}`, elite: true },
     ...draw.kinds.map((k) => ({ pick: { kind: k }, title: UNITS[k].name, sub: `${UNITS[k].tier}티어`, elite: UNITS[k].tier === 2 })),
   ];
   const pickCard = (i: number) => {
@@ -293,7 +314,7 @@ function renderSetup() {
   };
   rows.push(el('h3', {}, '장수', el('small', {}, ` ${army.heroes.length}명`)));
   for (const h of army.heroes)
-    line({ hero: h }, `★ ${h.name}`, `Lv ${h.level}`, !!picked && 'hero' in picked && picked.hero.id === h.id);
+    line({ hero: h }, `★ ${h.name}`, `Lv ${h.level}${perkChoice(h) ? ' · 기술 선택!' : ''}`, !!picked && 'hero' in picked && picked.hero.id === h.id);
   rows.push(el('h3', {}, '병사', el('small', {}, ` ${army.soldiers.length}/${CAMPAIGN.armySize}`)));
   const kinds = new Map<UnitKind, number>();
   for (const x of army.soldiers) kinds.set(x.kind, (kinds.get(x.kind) ?? 0) + 1);
@@ -340,10 +361,8 @@ function renderCards() {
   $('cards').replaceChildren(
     el('button', { className: 'chip all', onclick: () => select(battle.units.filter((u) => u.side === 'ally' && !u.fallen).map((u) => u.id)) }, '전체 선택'),
     ...heroes.map((u) => {
-      const s = battle.skills.get(u.id)!;
       const name = army.heroes.find((h) => h.id === u.armyId)!.name;
-      const card = el('div', { className: 'card' }, el('button', { className: 'pick', onclick: () => select([u.id]) }, el('span', { className: 'name' }, name)),
-        el('button', { className: 'skill', onclick: () => useSkill(battle, u.id) }, SKILLS[s.skill].name, el('i')));
+      const card = el('div', { className: 'card' }, el('button', { className: 'pick', onclick: () => select([u.id]) }, el('span', { className: 'name' }, name)));
       card.dataset.id = String(u.id);
       return card;
     }),
@@ -359,13 +378,9 @@ function updateHud() {
   const left = b.waves.length - b.wave;
   $('isle').textContent = `${b.n}번째 섬 · ${FIELDS[b.island.field].name} · 웨이브 ${b.wave}/${b.waves.length}` + (left ? ` · 다음 ${Math.max(0, Math.ceil(b.nextWave - b.t))}초` : '');
   for (const card of $('cards').querySelectorAll<HTMLElement>('.card')) {
-    const u = b.units.find((x) => x.id === Number(card.dataset.id))!, s = b.skills.get(u.id)!;
+    const u = b.units.find((x) => x.id === Number(card.dataset.id))!;
     card.classList.toggle('down', u.fallen);
     card.querySelector('.pick')!.setAttribute('aria-pressed', String(view.selected.has(u.id)));
-    const btn = card.querySelector<HTMLButtonElement>('.skill')!;
-    const left = Math.max(0, s.ready - b.t);
-    btn.disabled = u.fallen || left > 0;
-    btn.querySelector('i')!.style.width = `${(left / SKILLS[s.skill].cooldown) * 100}%`;
   }
   for (const id of view.selected) if (b.units.find((u) => u.id === id)?.fallen) view.selected.delete(id);
   const alive = b.units.filter((u) => u.side === 'ally' && !u.fallen).length;
@@ -399,6 +414,14 @@ function finish(won: boolean) {
     el('p', {}, `병사 경험치 +${[...res.xp.values()].reduce((a, b) => a + b, 0)}` + (rep.survivors ? ` · 끝까지 버틴 병사 ${rep.survivors}명 각각 +${CAMPAIGN.survivorXp}` : '')),
     ...rep.levelUps.map((h) => el('p', { className: 'up' }, `${h.name} 레벨 ${h.level}!`)),
   );
+  // a hero that reached 3, 6 or 9 chooses a skill here (or later, in the roster)
+  for (const h of army.heroes) if (perkChoice(h)) {
+    const box = el('div', { className: 'perk-box' });
+    // saved with the rest after the battle; with a hero still to recruit, the save waits for that pick (it stands before the boss)
+    const fill = () => box.replaceChildren(el('p', { className: 'up' }, `★ ${h.name}`), ...perkPick(h, () => { if (!rep.newHero) keep('map'); fill(); }));
+    fill();
+    $('end-body').append(box);
+  }
   const next = $<HTMLButtonElement>('next');
   const done = won && campaignWon(army);
   if (!won || done) drop();
@@ -415,7 +438,7 @@ function finish(won: boolean) {
   if (rep.newHero && !done) {
     recruit.replaceChildren(el('p', {}, '망자 장군을 물리쳤다. 함께할 장수를 고르세요'), ...heroesLeft(army).map((h) =>
       el('button', { onclick: () => { joinHero(army, h.id); keep('map'); recruit.hidden = true; next.disabled = false; } },
-        h.name, el('small', {}, `${UNITS[h.kind].name} · ${SKILLS[h.skill].name}`))));
+        h.name, el('small', {}, UNITS[h.kind].name))));
   }
   show('end');
 }
