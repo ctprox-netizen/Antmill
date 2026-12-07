@@ -209,24 +209,27 @@ function build(s: Spec) {
   return { body: bake(body), armR: bake(armR), armL: bake(armL) };
 }
 
-/** A low, sturdy horse: one baked body, and one leg shape the figure swings four times. Built at rider scale 1. */
+/** A round, stocky pony: one baked body, and one stubby leg the figure swings four times. Built at rider scale 1. */
 function buildHorse(s: Spec) {
   const g = new THREE.Group(), leg = new THREE.Group();
   const coat = s.horse!, dark = '#2a2220';
-  const torso = shape(g, new THREE.CapsuleGeometry(0.22, 0.5, 3, 8), coat, 0, 0.66, 0);
-  torso.rotation.x = Math.PI / 2;
-  const neck = shape(g, new THREE.BoxGeometry(0.15, 0.42, 0.18), coat, 0, 0.88, 0.38);
-  neck.rotation.x = 0.55;
-  shape(g, new THREE.BoxGeometry(0.15, 0.17, 0.36), coat, 0, 1.06, 0.56);
-  shape(g, new THREE.BoxGeometry(0.06, 0.3, 0.12), dark, 0, 0.98, 0.3); // mane
-  for (const x of [-0.05, 0.05]) shape(g, new THREE.ConeGeometry(0.03, 0.08, 4), coat, x, 1.18, 0.46);
-  const tail = shape(g, new THREE.ConeGeometry(0.06, 0.4, 5), dark, 0, 0.6, -0.5);
-  tail.rotation.x = -0.5;
-  if (s.barding) shape(g, new THREE.BoxGeometry(0.5, 0.32, 0.86), s.cape ?? s.trim, 0, 0.62, 0, true);
-  shape(g, new THREE.BoxGeometry(0.48, 0.05, 0.42), s.cape ?? s.trim, 0, 0.86, -0.02, true); // saddle cloth
-  if (s.gold) shape(g, new THREE.BoxGeometry(0.5, 0.03, 0.44), GOLD, 0, 0.84, -0.02);
-  shape(leg, new THREE.CylinderGeometry(0.05, 0.045, 0.48, 5), coat, 0, -0.24, 0);
-  shape(leg, new THREE.BoxGeometry(0.09, 0.07, 0.11), dark, 0, -0.47, 0.01);
+  const lying = (m: THREE.Mesh, tilt: number) => { m.rotation.x = tilt; return m; };
+  lying(shape(g, new THREE.CapsuleGeometry(0.28, 0.34, 6, 16), coat, 0, 0.6, 0), Math.PI / 2); // barrel
+  lying(shape(g, new THREE.CapsuleGeometry(0.13, 0.2, 4, 12), coat, 0, 0.86, 0.34), 0.5); // neck
+  lying(shape(g, new THREE.CapsuleGeometry(0.12, 0.14, 4, 12), coat, 0, 1.02, 0.47), 1.25); // head
+  shape(g, new THREE.SphereGeometry(0.1, 12, 8), coat, 0, 0.97, 0.6); // muzzle
+  for (const x of [-0.1, 0.1]) {
+    shape(g, new THREE.SphereGeometry(0.025, 5, 4), dark, x, 1.07, 0.5); // eyes
+    shape(g, new THREE.ConeGeometry(0.04, 0.1, 5), coat, x * 0.6, 1.16, 0.42); // ears
+  }
+  lying(shape(g, new THREE.CapsuleGeometry(0.055, 0.22, 3, 6), dark, 0, 1.0, 0.27), 0.5); // mane
+  lying(shape(g, new THREE.CapsuleGeometry(0.08, 0.16, 3, 6), dark, 0, 0.56, -0.5), -0.6); // tail
+  if (s.barding) lying(shape(g, new THREE.CapsuleGeometry(0.31, 0.36, 6, 16), s.cape ?? s.trim, 0, 0.58, 0, true), Math.PI / 2);
+  const cloth = shape(g, new THREE.CylinderGeometry(0.25, 0.25, 0.04, 12), s.cape ?? s.trim, 0, 0.88, -0.02, true); // saddle cloth
+  cloth.scale.set(1.15, 1, 1);
+  if (s.gold) shape(g, new THREE.CylinderGeometry(0.27, 0.27, 0.02, 12), GOLD, 0, 0.865, -0.02).scale.set(1.15, 1, 1);
+  shape(leg, new THREE.CapsuleGeometry(0.075, 0.18, 3, 8), coat, 0, -0.17, 0);
+  shape(leg, new THREE.CylinderGeometry(0.08, 0.09, 0.08, 7), dark, 0, -0.36, 0.01);
   return { torso: bake(g), leg: bake(leg) };
 }
 
@@ -251,7 +254,7 @@ function bake(g: THREE.Object3D) {
 const baked = new Map<UnitKind, ReturnType<typeof build>>();
 const horses = new Map<UnitKind, ReturnType<typeof buildHorse>>();
 const SEAT = 0.52; // how high a rider sits
-const HIPS: [number, number][] = [[-0.12, 0.27], [0.12, 0.27], [-0.12, -0.27], [0.12, -0.27]];
+const HIPS: [number, number][] = [[-0.14, 0.24], [0.14, 0.24], [-0.14, -0.24], [0.14, -0.24]];
 
 // ---------- moving ----------
 export type Move = 'chop' | 'sweep' | 'upper' | 'stab' | 'shoot' | 'hit' | 'guard' | 'cheer' | 'block';
@@ -311,7 +314,7 @@ export class Figure {
         for (const [geo, mat] of [[part.solid, this.solid], [part.cloth, this.cloth]] as const) if (geo) { const m = new THREE.Mesh(geo, mat); m.castShadow = true; into.add(m); }
       };
       add(h.torso, horse);
-      for (const [x, z] of HIPS) { const l = new THREE.Group(); l.position.set(x, 0.48, z); add(h.leg, l); horse.add(l); this.legs.push(l); }
+      for (const [x, z] of HIPS) { const l = new THREE.Group(); l.position.set(x, 0.38, z); add(h.leg, l); horse.add(l); this.legs.push(l); }
       horse.scale.setScalar(this.spec.size * 1.15);
       this.root.add(horse);
       this.horse = horse;
