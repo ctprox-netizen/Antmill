@@ -26,7 +26,6 @@ interface UnitView {
   unit: Unit;
   root: THREE.Object3D;
   fig: Figure;
-  bar: THREE.Sprite;
   ring: THREE.Mesh;
   last: THREE.Vector3;
   gone: number; // seconds since it fell
@@ -113,7 +112,7 @@ export class View {
     this.b = b;
     this.world.clear();
     this.fog.clear();
-    for (const v of this.units.values()) { this.scene.remove(v.root, v.bar); v.fig.dispose(); }
+    for (const v of this.units.values()) { this.scene.remove(v.root); v.fig.dispose(); }
     this.units.clear();
     for (const p of this.bits) this.scene.remove(p.m);
     this.bits = [];
@@ -185,11 +184,8 @@ export class View {
     ring.position.y = 0.03;
     ring.visible = u.side === 'ally';
     root.add(ring);
-    const bar = new THREE.Sprite(new THREE.SpriteMaterial({ color: u.side === 'ally' ? '#7fe07f' : '#ff6a5c', depthTest: false }));
-    bar.center.set(0, 0.5);
-    bar.visible = false;
-    this.scene.add(root, bar);
-    const v: UnitView = { unit: u, root, fig, bar, ring, last: new THREE.Vector3(u.x, 0, u.z), gone: 0, y: groundAt(this.b!.island, u.x, u.z), speed: 0, running: false };
+    this.scene.add(root);
+    const v: UnitView = { unit: u, root, fig, ring, last: new THREE.Vector3(u.x, 0, u.z), gone: 0, y: groundAt(this.b!.island, u.x, u.z), speed: 0, running: false };
     root.position.set(u.x, v.y, u.z);
     if (u.rising > 0) fig.climb();
     return v;
@@ -207,7 +203,6 @@ export class View {
       if (u.fallen) {
         v.fig.update(dt, false);
         v.gone += dt;
-        v.bar.visible = false;
         v.ring.visible = false;
         if (v.gone > 3) v.root.position.y -= dt * 0.4;
         if (v.gone > 5) { this.scene.remove(v.root); v.root.visible = false; }
@@ -228,13 +223,6 @@ export class View {
       const fighting = !!foe && Math.hypot(foe.x - u.x, foe.z - u.z) < UNITS[u.kind].range + 1.2;
       v.fig.update(dt, v.running && u.rising <= 0, fighting);
 
-      const hurt = u.hp < u.maxHp && u.side === 'enemy';
-      v.bar.visible = hurt;
-      if (hurt) {
-        const w = 0.6 * (u.hero ? 1.4 : 1);
-        v.bar.scale.set((w * u.hp) / u.maxHp, 0.07, 1);
-        v.bar.position.set(u.x - w / 2, v.y + (u.hero ? 1.05 : 0.9), u.z);
-      }
       if (u.side === 'ally') {
         const sel = this.selected.has(u.id);
         (v.ring.material as THREE.MeshBasicMaterial).color.copy(sel ? SELECTED : ALLY);
@@ -324,7 +312,7 @@ export class View {
       life: 0, max: life * (0.7 + Math.random() * 0.6), size: size * (0.7 + Math.random() * 0.6), grow });
   }
 
-  /** Health bars with numbers over hurt allies and standing houses. Bars that would overlap are stacked upward. */
+  /** Health bars: with numbers over hurt allies and standing houses, a thin red line over hurt enemies. Bars that would overlap are stacked upward. */
   private drawTags() {
     const b = this.b!;
     const r = this.canvas.getBoundingClientRect();
@@ -349,16 +337,17 @@ export class View {
         t.shown = now;
         const f = hp / max;
         t.fill.style.width = `${f * 100}%`;
-        t.fill.style.background = cls.includes('house') ? (f > 0.5 ? '#e6b450' : f > 0.25 ? '#ef7a2a' : '#e03c22') : f > 0.5 ? '#5fd35f' : f > 0.25 ? '#e8c440' : '#e8503a';
-        t.text.textContent = now;
+        t.fill.style.background = cls === 'foe' ? '#ff5a4a' : cls.includes('house') ? (f > 0.5 ? '#e6b450' : f > 0.25 ? '#ef7a2a' : '#e03c22') : f > 0.5 ? '#5fd35f' : f > 0.25 ? '#e8c440' : '#e8503a';
+        if (cls !== 'foe') t.text.textContent = now;
       }
-      const w = cls.includes('house') ? 62 : cls.includes('hero') ? 56 : 46, h = cls.includes('house') ? 15 : 14;
+      const w = cls === 'foe' ? 32 : cls.includes('house') ? 62 : cls.includes('hero') ? 56 : 46, h = cls === 'foe' ? 7 : cls.includes('house') ? 15 : 14;
       placed.push({ id, t, x: ((p.x + 1) / 2) * r.width, y: ((1 - p.y) / 2) * r.height, w, h });
     };
     for (const v of this.units.values()) {
       const u = v.unit;
-      if (u.side !== 'ally' || u.fallen || u.hp >= u.maxHp) continue; // a full bar says nothing: hide it
-      tag(`u${u.id}`, u.hero ? 'hero' : this.selected.has(u.id) ? 'sel' : '', u.x, v.y + (u.hero ? 1.15 : 0.95), u.z, u.hp, Math.round(u.maxHp));
+      if (u.fallen || u.rising > 0 || u.hp >= u.maxHp) continue; // a full bar says nothing: hide it
+      if (u.side === 'enemy') tag(`u${u.id}`, 'foe', u.x, v.y + (u.kind === 'general' ? 1.35 : 0.9), u.z, u.hp, Math.round(u.maxHp));
+      else tag(`u${u.id}`, u.hero ? 'hero' : this.selected.has(u.id) ? 'sel' : '', u.x, v.y + (u.hero ? 1.15 : 0.95), u.z, u.hp, Math.round(u.maxHp));
     }
     for (const [k, spot] of this.houseSpots) {
       const hp = b.houses.get(k) ?? 0;
