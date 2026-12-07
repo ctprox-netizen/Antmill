@@ -8,7 +8,7 @@ import { UNITS, type UnitKind } from './data.ts';
 const GOLD = '#e8c14a', STEEL = '#c9ced6', DARK = '#2a2830', WOOD = '#7a5532', SKIN = '#e9c7a0', BONE = '#ede6d6';
 type Helm = 'kettle' | 'great' | 'crest' | 'fur' | 'horned' | 'hood' | 'cap' | 'skull' | 'crown' | 'bare';
 type Weapon = 'javelins' | 'swordbow' | 'spear' | 'pike' | 'axe' | 'bigaxe' | 'axes' | 'dagger' | 'daggers' | 'bow' | 'longbow' | 'crossbow' | 'sword' | 'greatsword';
-interface Spec { body: string; trim: string; helm: Helm; weapon: Weapon; shield?: 'kite' | 'round' | 'tower' | 'spiked'; cape?: string; gold?: boolean; size: number }
+interface Spec { body: string; trim: string; helm: Helm; weapon: Weapon; shield?: 'kite' | 'round' | 'tower' | 'spiked'; cape?: string; gold?: boolean; size: number; horse?: string; barding?: boolean }
 
 // coast: blue, steel helmets, spears and crossbows / mountain: red-brown, beards, axes / forest: green-purple, hoods, bows and knives
 const SPECS: Record<UnitKind, Spec> = {
@@ -21,6 +21,8 @@ const SPECS: Record<UnitKind, Spec> = {
   javelineer: { body: '#4a88a0', trim: '#2a5466', helm: 'kettle', weapon: 'javelins', shield: 'round', cape: '#e0a030', gold: true, size: 0.82 },
   crossbow: { body: '#4f8f9a', trim: '#2d5a62', helm: 'kettle', weapon: 'crossbow', cape: '#2fb8a8', size: 0.74 },
   arbalest: { body: '#2f6f6a', trim: '#1b4542', helm: 'great', weapon: 'crossbow', cape: '#0f6b60', gold: true, size: 0.82 },
+  lancer: { body: '#5a7ac0', trim: '#2c4577', helm: 'great', weapon: 'pike', shield: 'kite', cape: '#3d7be0', gold: true, size: 0.74, horse: '#6a4a30' },
+  knight: { body: '#9aa4b8', trim: '#3a4a74', helm: 'crest', weapon: 'pike', shield: 'kite', cape: '#2a4ab0', gold: true, size: 0.8, horse: '#e8e4dc', barding: true },
   repeater: { body: '#5f9fc0', trim: '#356a86', helm: 'kettle', weapon: 'crossbow', cape: '#86d8ff', gold: true, size: 0.8 },
   highlander: { body: '#9a5b3c', trim: '#6b3c27', helm: 'fur', weapon: 'axe', size: 0.72 },
   axeman: { body: '#a8483a', trim: '#6e2a22', helm: 'horned', weapon: 'axe', cape: '#c4382b', size: 0.76 },
@@ -36,6 +38,7 @@ const SPECS: Record<UnitKind, Spec> = {
   marksman: { body: '#1f3f1c', trim: '#10240e', helm: 'hood', weapon: 'longbow', cape: '#0c2a0a', gold: true, size: 0.9 },
   swordbow: { body: '#7a9a3a', trim: '#4a6020', helm: 'hood', weapon: 'swordbow', cape: '#b6dc4a', gold: true, size: 0.8 },
   skirmisher: { body: '#6d55a0', trim: '#45356a', helm: 'hood', weapon: 'dagger', cape: '#7d4fc0', size: 0.72 },
+  horseArcher: { body: '#5d7a3a', trim: '#3a4c22', helm: 'hood', weapon: 'bow', cape: '#8ab040', gold: true, size: 0.72, horse: '#a0703a' },
   bladedancer: { body: '#a04a90', trim: '#62285a', helm: 'cap', weapon: 'daggers', cape: '#d04fb8', gold: true, size: 0.8 },
   heroRally: { body: '#b8bec8', trim: '#d8342c', helm: 'crown', weapon: 'greatsword', cape: '#d8342c', gold: true, size: 0.92 },
   heroWall: { body: '#b8bec8', trim: '#d8342c', helm: 'crown', weapon: 'sword', shield: 'kite', cape: '#d8342c', gold: true, size: 0.92 },
@@ -206,6 +209,27 @@ function build(s: Spec) {
   return { body: bake(body), armR: bake(armR), armL: bake(armL) };
 }
 
+/** A low, sturdy horse: one baked body, and one leg shape the figure swings four times. Built at rider scale 1. */
+function buildHorse(s: Spec) {
+  const g = new THREE.Group(), leg = new THREE.Group();
+  const coat = s.horse!, dark = '#2a2220';
+  const torso = shape(g, new THREE.CapsuleGeometry(0.22, 0.5, 3, 8), coat, 0, 0.66, 0);
+  torso.rotation.x = Math.PI / 2;
+  const neck = shape(g, new THREE.BoxGeometry(0.15, 0.42, 0.18), coat, 0, 0.88, 0.38);
+  neck.rotation.x = 0.55;
+  shape(g, new THREE.BoxGeometry(0.15, 0.17, 0.36), coat, 0, 1.06, 0.56);
+  shape(g, new THREE.BoxGeometry(0.06, 0.3, 0.12), dark, 0, 0.98, 0.3); // mane
+  for (const x of [-0.05, 0.05]) shape(g, new THREE.ConeGeometry(0.03, 0.08, 4), coat, x, 1.18, 0.46);
+  const tail = shape(g, new THREE.ConeGeometry(0.06, 0.4, 5), dark, 0, 0.6, -0.5);
+  tail.rotation.x = -0.5;
+  if (s.barding) shape(g, new THREE.BoxGeometry(0.5, 0.32, 0.86), s.cape ?? s.trim, 0, 0.62, 0, true);
+  shape(g, new THREE.BoxGeometry(0.48, 0.05, 0.42), s.cape ?? s.trim, 0, 0.86, -0.02, true); // saddle cloth
+  if (s.gold) shape(g, new THREE.BoxGeometry(0.5, 0.03, 0.44), GOLD, 0, 0.84, -0.02);
+  shape(leg, new THREE.CylinderGeometry(0.05, 0.045, 0.48, 5), coat, 0, -0.24, 0);
+  shape(leg, new THREE.BoxGeometry(0.09, 0.07, 0.11), dark, 0, -0.47, 0.01);
+  return { torso: bake(g), leg: bake(leg) };
+}
+
 /** Flatten a group of plain coloured meshes into a solid mesh and a two-sided cloth mesh with vertex colours. */
 function bake(g: THREE.Object3D) {
   g.updateMatrixWorld(true);
@@ -225,6 +249,9 @@ function bake(g: THREE.Object3D) {
 }
 
 const baked = new Map<UnitKind, ReturnType<typeof build>>();
+const horses = new Map<UnitKind, ReturnType<typeof buildHorse>>();
+const SEAT = 0.52; // how high a rider sits
+const HIPS: [number, number][] = [[-0.12, 0.27], [0.12, 0.27], [-0.12, -0.27], [0.12, -0.27]];
 
 // ---------- moving ----------
 export type Move = 'chop' | 'sweep' | 'upper' | 'stab' | 'shoot' | 'hit' | 'guard' | 'cheer' | 'block';
@@ -239,6 +266,8 @@ export class Figure {
   private body = new THREE.Group();
   private armR = new THREE.Group();
   private armL = new THREE.Group();
+  private horse: THREE.Group | null = null;
+  private legs: THREE.Group[] = [];
   private solid = new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true });
   private cloth = new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true, side: THREE.DoubleSide });
   private spec: Spec;
@@ -274,6 +303,19 @@ export class Figure {
     this.armR.rotation.order = 'YXZ'; // tip the weapon forward first, then swing it round the body
     this.body.add(this.armR, this.armL);
     this.root.add(this.body);
+    if (this.spec.horse) {
+      let h = horses.get(kind);
+      if (!h) { h = buildHorse(this.spec); horses.set(kind, h); }
+      const horse = new THREE.Group();
+      const add = (part: ReturnType<typeof bake>, into: THREE.Object3D) => {
+        for (const [geo, mat] of [[part.solid, this.solid], [part.cloth, this.cloth]] as const) if (geo) { const m = new THREE.Mesh(geo, mat); m.castShadow = true; into.add(m); }
+      };
+      add(h.torso, horse);
+      for (const [x, z] of HIPS) { const l = new THREE.Group(); l.position.set(x, 0.48, z); add(h.leg, l); horse.add(l); this.legs.push(l); }
+      horse.scale.setScalar(this.spec.size * 1.15);
+      this.root.add(horse);
+      this.horse = horse;
+    }
     this.ranged = !!UNITS[kind].ranged;
     this.stabber = this.spec.weapon === 'spear' || this.spec.weapon === 'pike' || this.spec.weapon === 'javelins';
     this.shield = !!this.spec.shield;
@@ -305,8 +347,10 @@ export class Figure {
     const { body, armR, armL } = this;
     const size = this.spec.size * 0.85;
     let sy = 1, sxz = 1;
-    body.position.set(0, 0, 0);
+    const seat = this.horse ? SEAT * this.spec.size * 1.15 : 0;
+    body.position.set(0, seat, 0);
     body.rotation.set(0, 0, 0);
+    if (this.horse) { this.horse.position.set(0, 0, 0); this.horse.rotation.set(0, 0, 0); for (const l of this.legs) l.rotation.x = 0; }
     armR.position.copy(SHOULDER_R); armR.rotation.set(0, 0, 0);
     armL.position.copy(SHOULDER_L); armL.rotation.set(0, 0, 0);
 
@@ -323,8 +367,14 @@ export class Figure {
         sy = 1 - 0.8 * k; sxz = 1 + 0.35 * k;
         body.rotation.z = 0.4 * k;
       } else {
+        if (this.horse) { // the horse goes down on its side and throws the rider
+          const k = ease(clamp01(this.fell / 0.5));
+          this.horse.rotation.z = (Math.PI / 2) * k;
+          this.horse.position.x = -0.25 * k;
+          body.position.set(0.5 * k, seat * (1 - k), -0.3 * k);
+        }
         body.rotation.x = -(Math.PI / 2) * ease(clamp01(this.fell / 0.5));
-        body.position.y = 0.12 * Math.sin(Math.PI * clamp01(this.fell / 0.5)); // a little bounce as it goes down
+        body.position.y += 0.12 * Math.sin(Math.PI * clamp01(this.fell / 0.5)); // a little bounce as it goes down
         armR.rotation.x = armL.rotation.x = -0.6;
       }
       body.scale.set(size * sxz, size * sy, size * sxz);
@@ -337,7 +387,16 @@ export class Figure {
       body.rotation.z = Math.sin(this.rise * 18) * 0.12 * (1 - k); // shakes itself loose of the earth
       if (k >= 1) this.rise = -1;
     }
-    if (running) {
+    if (running && this.horse) {
+      // a gallop: legs reach and gather in pairs, the horse rocks nose to tail, the rider rides it
+      this.phase += dt * 9 * this.tempo;
+      const p = this.phase;
+      this.legs.forEach((l, i) => { l.rotation.x = Math.sin(p + (i < 2 ? 0 : Math.PI) + (i % 2) * 0.5) * 0.7; });
+      this.horse.rotation.x = Math.sin(p) * 0.08;
+      this.horse.position.y = Math.abs(Math.sin(p)) * 0.06;
+      body.position.y += Math.abs(Math.sin(p)) * 0.06;
+      body.rotation.x = 0.1 + Math.sin(p) * 0.05;
+    } else if (running) {
       // a waddling trot: hop on each step, rock side to side, lean in, arms swinging
       this.phase += dt * 11 * this.tempo;
       body.position.y += Math.abs(Math.sin(this.phase)) * 0.07;

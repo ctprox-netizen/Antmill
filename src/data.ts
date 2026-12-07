@@ -3,7 +3,8 @@ export type Origin = 'coast' | 'mountain' | 'forest';
 export type UnitKind =
   | 'conscript' | 'spearman' | 'pikeman' | 'phalanx' | 'swordsman' | 'guardsman' | 'javelineer' | 'crossbow' | 'arbalest' | 'repeater'
   | 'highlander' | 'axeman' | 'warlord' | 'berserker' | 'axethrower' | 'shieldbearer' | 'ironclad' | 'ironwall'
-  | 'woodsman' | 'hunter' | 'longbow' | 'marksman' | 'swordbow' | 'skirmisher' | 'bladedancer'
+  | 'woodsman' | 'hunter' | 'longbow' | 'marksman' | 'swordbow' | 'skirmisher' | 'bladedancer' | 'horseArcher'
+  | 'lancer' | 'knight'
   | 'heroRally' | 'heroWall'
   | 'skeleton' | 'charger' | 'shieldSkel' | 'archerSkel' | 'armoredSkel' | 'general';
 
@@ -18,6 +19,7 @@ export interface UnitStats {
   armor?: number; // damage taken multiplier
   antiCharge?: boolean;
   charge?: boolean;
+  mounted?: boolean; // on horseback: fast, slowed on slopes; a mounted charge needs a run-up on flat ground
   shield?: number; // damage taken from arrows and thrown weapons, multiplier
   pierce?: number; // share of the target's armour it ignores (crossbows, javelins)
   light?: boolean; // quick light blades: armour counts twice against them
@@ -43,6 +45,8 @@ export const UNITS: Record<UnitKind, UnitStats> = {
   javelineer: { name: '해안 투창병', shield: 0.7, ammo: 4, pierce: 0.5, melee: { dmg: 9, cooldown: 1.1 }, tier: 3, origin: 'coast', hp: 65, dmg: 18, cooldown: 2.6, range: 4.5, speed: 2.2, ranged: true, note: '창 4자루를 던진다(갑옷 절반 무시). 다 던지면 칼을 뽑아 싸운다' },
   crossbow: { name: '해안 석궁병', pierce: 0.5, tier: 2, origin: 'coast', hp: 35, dmg: 15, cooldown: 2.8, range: 8, speed: 2.0, ranged: true, note: '멀리서 한 방이 무겁고 갑옷을 절반 무시한다' },
   arbalest: { name: '해안 중석궁병', pierce: 0.7, tier: 3, origin: 'coast', hp: 40, dmg: 26, cooldown: 3.4, range: 10, speed: 1.9, ranged: true, note: '가장 멀리, 가장 세게. 갑옷을 70% 무시한다. 장전이 느리다' },
+  lancer: { name: '해안 창기병', tier: 3, origin: 'coast', mounted: true, charge: true, armor: 0.85, hp: 90, dmg: 12, cooldown: 1.4, range: MELEE + 0.3, speed: 4.0, note: '말을 달려 창으로 들이받는다. 평지에서 달려온 첫 일격 2배. 비탈에서 느리고, 창병에게 막힌다' },
+  knight: { name: '해안 중기병', tier: 4, origin: 'coast', mounted: true, charge: true, armor: 0.6, hp: 150, dmg: 16, cooldown: 1.4, range: MELEE + 0.3, speed: 3.6, note: '갑옷 입힌 말. 받는 피해 40% 감소, 평지 돌격 2배' },
   repeater: { name: '해안 연노병', tier: 3, origin: 'coast', hp: 38, dmg: 8, cooldown: 1.0, range: 7, speed: 2.1, ranged: true, note: '작은 화살을 쉴 새 없이 퍼붓는다' },
   // 산악 부족: 도끼와 갑옷. 두 갈래가 길게 이어진다
   highlander: { name: '산악 징집병', tier: 1, origin: 'mountain', hp: 55, dmg: 6, cooldown: 1.3, range: MELEE, speed: 1.8, note: '튼튼한 도끼 신병. 도끼병이나 방패병으로 갈린다' },
@@ -60,6 +64,7 @@ export const UNITS: Record<UnitKind, UnitStats> = {
   marksman: { name: '숲 명궁', tier: 4, origin: 'forest', hp: 45, dmg: 20, cooldown: 1.8, range: 10.5, speed: 2.9, ranged: true, note: '가장 멀리서 가장 정확하게 쏜다' },
   swordbow: { name: '숲 검활병', closeIn: 1.8, melee: { dmg: 10, cooldown: 0.9 }, tier: 3, origin: 'forest', hp: 55, dmg: 9, cooldown: 1.2, range: 6, speed: 3.0, ranged: true, note: '활을 쏘다가 적이 붙으면 칼을 뽑는다' },
   skirmisher: { name: '숲 습격병', light: true, tier: 2, origin: 'forest', hp: 38, dmg: 6, cooldown: 0.6, range: MELEE, speed: 3.2, note: '가장 빠르고 쉴 새 없이 벤다. 갑옷 입은 적에게 약하다' },
+  horseArcher: { name: '숲 궁기병', tier: 3, origin: 'forest', mounted: true, ranged: true, hp: 50, dmg: 8, cooldown: 1.2, range: 6.5, speed: 4.2, note: '말 위에서 쏘며 달린다. 가장 빠른 병사. 비탈에서 느리다' },
   bladedancer: { name: '숲 쌍검병', light: true, tier: 3, origin: 'forest', hp: 52, dmg: 8, cooldown: 0.45, range: MELEE, speed: 3.4, note: '두 칼날이 멈추지 않는다. 갑옷 입은 적에게 약하다' },
   // 장수
   heroRally: { name: '함성의 장수', cleave: 1, hp: 160, dmg: 14, cooldown: 1.1, range: MELEE + 0.1, speed: 2.4, note: '함성: 주변 아군의 공격력을 6초간 1.5배로' },
@@ -84,7 +89,8 @@ export const PROMOTIONS: Partial<Record<UnitKind, UnitKind[]>> = {
   conscript: ['spearman', 'swordsman', 'crossbow'],
   spearman: ['pikeman'],
   pikeman: ['phalanx'],
-  swordsman: ['guardsman', 'javelineer'],
+  swordsman: ['guardsman', 'javelineer', 'lancer'],
+  lancer: ['knight'],
   crossbow: ['arbalest', 'repeater'],
   highlander: ['axeman', 'shieldbearer'],
   axeman: ['warlord', 'axethrower'],
@@ -94,7 +100,7 @@ export const PROMOTIONS: Partial<Record<UnitKind, UnitKind[]>> = {
   woodsman: ['hunter', 'skirmisher'],
   hunter: ['longbow', 'swordbow'],
   longbow: ['marksman'],
-  skirmisher: ['bladedancer'],
+  skirmisher: ['bladedancer', 'horseArcher'],
 };
 /** Experience a soldier of this kind needs to be promoted. */
 export const promoteXp = (k: UnitKind) => [0, 20, 40, 70][UNITS[k].tier ?? 1];
@@ -118,7 +124,9 @@ export const BATTLE = {
   fogWarning: 10,
   fogLingers: 4, // seconds the fog stays after the first enemy steps out
   fogDamageTaken: 0.5,
-  chargeHitMul: 2, // a charger's first blow
+  chargeHitMul: 2, // a charger's first blow (riders: every blow after a run-up on flat ground)
+  chargeRun: 1.5, // how far a rider must gallop since its last blow to charge again
+  slopeSlow: 0.5, // riders on a ramp move this much slower
   chargeStun: 1.5, // ...unless it runs into a spearman
   spearVsChargeMul: 2,
   heightRange: 2, // extra range per level a shooter stands above its target

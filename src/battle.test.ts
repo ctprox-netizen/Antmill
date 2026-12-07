@@ -276,3 +276,15 @@ test('a great axe cleaves the foes beside the one it hits', () => {
   assert.ok(foe.hp < 1e6 && side.hp < 1e6, 'both took the blow');
   void me;
 });
+
+test('a rider charges after a run-up on level ground, then fights at normal strength until it rides off again', () => {
+  const { b, me, foe } = duel('lancer', 'skeleton', 0);
+  // put the foe 3 away on level ground, in whichever direction has some
+  const spot = [...Array(24)].map((_, i) => ({ x: me.x + 3 * Math.sin(i / 4), z: me.z + 3 * Math.cos(i / 4) }))
+    .find((p) => { const t = tileAt(b, p.x, p.z); return t && t.h === me.tile.h && t.ramp < 0 && !t.house && !t.tree; })!;
+  Object.assign(foe, spot, { tile: tileAt(b, spot.x, spot.z) });
+  const blows: number[] = [];
+  for (let i = 0; i < 200 && blows.length < 2; i++) { step(b, 0.05); for (const e of b.events.splice(0)) if (e.type === 'hit' && e.by === me.id) blows.push(e.dmg); }
+  const plain = UNITS.lancer.dmg;
+  assert.deepEqual(blows.map((d) => Math.round(d)), [plain * 2, plain]);
+});

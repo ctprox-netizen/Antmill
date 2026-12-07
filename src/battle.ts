@@ -31,6 +31,7 @@ export interface Unit {
   prog?: { x: number; z: number; t: number }; // where it was when it last checked it was getting anywhere
   ghost?: number; // seconds of ignoring trees, houses and cliff margins, to get unstuck
   ammo?: number; // throwers: throws left
+  run?: number; // riders: distance galloped since the last blow
   grudge?: Unit; // whoever last shot it: a fighter with nothing else to do goes after them
   target?: Tile; // enemies: the house it is going for; kept until it falls, so it never dithers between two
 }
@@ -343,7 +344,8 @@ function moveTo(b: Battle, u: Unit, to: { x: number; z: number }, dt: number) {
   let dx = aim.x - u.x, dz = aim.z - u.z;
   const d = Math.hypot(dx, dz);
   if (d < 0.01) return;
-  const v = Math.min(d, UNITS[u.kind].speed * dt);
+  const st = UNITS[u.kind];
+  const v = Math.min(d, st.speed * (st.mounted && u.tile.ramp >= 0 ? BATTLE.slopeSlow : 1) * dt);
   // a tree or house in the way: walk around it instead of into it
   for (const o of ghost ? [] : [...solidsNear(b, u.x, u.z), ...solidsNear(b, u.x + (dx / d) * 0.6, u.z + (dz / d) * 0.6)]) {
     const ox = o.x - u.x, oz = o.z - u.z, od = Math.hypot(ox, oz);
@@ -354,6 +356,7 @@ function moveTo(b: Battle, u: Unit, to: { x: number; z: number }, dt: number) {
   }
   u.facing = Math.atan2(dx, dz);
   const was = u.x + u.z;
+  if (st.mounted) u.run = (u.run ?? 0) + v;
   place(b, u, u.x + (dx / d) * v, u.z + (dz / d) * v);
   if (u.x + u.z === was) { // wedged against a cliff corner: step back toward the middle of its tile
     const c = toWorld(u.tile);
@@ -476,7 +479,12 @@ function strike(b: Battle, u: Unit, o: Unit) {
   if (shoot && u.ammo !== undefined) u.ammo--;
   let dmg = u.power * blow.dmg * (1 + Math.max(0, u.tile.h - o.tile.h) * BATTLE.heightDmg);
   if ((b.rallyUntil.get(u.id) ?? 0) > b.t) dmg *= SKILLS.rally.dmgMul;
-  if (st.charge && !u.charged) {
+  // a rider charges whenever it has galloped in across level ground; a foot charger only once
+  const charging = st.charge && !shoot && (st.mounted
+    ? (u.run ?? 0) >= BATTLE.chargeRun && u.tile.h === o.tile.h && u.tile.ramp < 0 && o.tile.ramp < 0
+    : !u.charged);
+  if (st.mounted) u.run = 0;
+  if (charging) {
     u.charged = true;
     if (UNITS[o.kind].antiCharge) {
       u.stun = BATTLE.chargeStun;
