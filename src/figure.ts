@@ -209,28 +209,60 @@ function build(s: Spec) {
   return { body: bake(body), armR: bake(armR), armL: bake(armL) };
 }
 
-/** A round, stocky pony: one baked body, and one stubby leg the figure swings four times. Built at rider scale 1. */
-function buildHorse(s: Spec) {
+/** How a horse is shaped. Legs tuck into the body; the seat and hips follow from these. */
+type HorseShape = {
+  body: 'box' | 'round' | 'oct'; w: number; h: number; len: number;
+  leg: number; legR: number; neck: number; tilt: number; head: number; round: boolean;
+};
+const HORSE: HorseShape = { body: 'oct', w: 0.52, h: 0.38, len: 0.8, leg: 0.22, legR: 0.075, neck: 0.22, tilt: 0.6, head: 1.1, round: false };
+const top = (H: HorseShape) => H.leg + H.h - 0.04;
+const hips = (H: HorseShape): [number, number][] => {
+  const x = H.w / 2 - H.legR - 0.03, z = H.len / 2 - H.legR - 0.08;
+  return [[-x, z], [x, z], [-x, -z], [x, -z]];
+};
+
+/** A low, stocky horse: one baked body, and one short leg the figure swings four times. Built at rider scale 1. */
+function buildHorse(s: Spec, H = HORSE) {
   const g = new THREE.Group(), leg = new THREE.Group();
   const coat = s.horse!, dark = '#2a2220';
-  const lying = (m: THREE.Mesh, tilt: number) => { m.rotation.x = tilt; return m; };
-  lying(shape(g, new THREE.CapsuleGeometry(0.28, 0.34, 6, 16), coat, 0, 0.6, 0), Math.PI / 2); // barrel
-  lying(shape(g, new THREE.CapsuleGeometry(0.13, 0.2, 4, 12), coat, 0, 0.86, 0.34), 0.5); // neck
-  lying(shape(g, new THREE.CapsuleGeometry(0.12, 0.14, 4, 12), coat, 0, 1.02, 0.47), 1.25); // head
-  shape(g, new THREE.SphereGeometry(0.1, 12, 8), coat, 0, 0.97, 0.6); // muzzle
-  for (const x of [-0.1, 0.1]) {
-    shape(g, new THREE.SphereGeometry(0.025, 5, 4), dark, x, 1.07, 0.5); // eyes
-    shape(g, new THREE.ConeGeometry(0.04, 0.1, 5), coat, x * 0.6, 1.16, 0.42); // ears
+  const cy = H.leg + H.h / 2 - 0.04, t = top(H);
+  const barrel = (r: number, color: string, cloth = false) => {
+    let m: THREE.Mesh;
+    if (H.body === 'box') m = shape(g, new THREE.BoxGeometry(H.w + r, H.h + r, H.len + r), color, 0, cy, 0, cloth);
+    else {
+      const geo = H.body === 'round'
+        ? new THREE.CapsuleGeometry(H.h / 2 + r / 2, H.len - H.h, 3, 10)
+        : new THREE.CylinderGeometry(H.h / 2 + r / 2, H.h / 2 + r / 2, H.len + r, 8, 1, false, Math.PI / 8);
+      m = shape(g, geo, color, 0, cy, 0, cloth);
+      m.rotation.x = Math.PI / 2;
+      m.scale.set((H.w + r) / (H.h + r), 1, 1);
+    }
+    return m;
+  };
+  barrel(0, coat);
+  // neck rises from the front of the back, the head hangs off its top
+  const k = H.head, fz = H.len / 2 - 0.08;
+  const nx = Math.sin(H.tilt) * H.neck / 2, ny = Math.cos(H.tilt) * H.neck / 2;
+  const nb = H.round ? new THREE.CapsuleGeometry(0.09 * k, H.neck - 0.1, 3, 8) : new THREE.BoxGeometry(0.17 * k, H.neck, 0.19 * k);
+  shape(g, nb, coat, 0, t - 0.04 + ny, fz + nx).rotation.x = H.tilt;
+  const hy = t - 0.04 + 2 * ny + 0.02, hz = fz + 2 * nx + 0.08 * k;
+  const hb = H.round ? new THREE.CapsuleGeometry(0.1 * k, 0.16 * k, 3, 8) : new THREE.BoxGeometry(0.17 * k, 0.17 * k, 0.32 * k);
+  const head = shape(g, hb, coat, 0, hy, hz);
+  head.rotation.x = H.round ? 1.3 : 0.25;
+  for (const x of [-0.06 * k, 0.06 * k]) {
+    shape(g, new THREE.BoxGeometry(0.03, 0.03, 0.03), dark, x * 1.45, hy + 0.04 * k, hz - 0.02); // eyes
+    shape(g, new THREE.ConeGeometry(0.035 * k, 0.09 * k, 4), coat, x, hy + 0.12 * k, hz - 0.1 * k); // ears
   }
-  lying(shape(g, new THREE.CapsuleGeometry(0.055, 0.22, 3, 6), dark, 0, 1.0, 0.27), 0.5); // mane
-  lying(shape(g, new THREE.CapsuleGeometry(0.08, 0.16, 3, 6), dark, 0, 0.56, -0.5), -0.6); // tail
-  if (s.barding) lying(shape(g, new THREE.CapsuleGeometry(0.31, 0.36, 6, 16), s.cape ?? s.trim, 0, 0.58, 0, true), Math.PI / 2);
-  const cloth = shape(g, new THREE.CylinderGeometry(0.25, 0.25, 0.04, 12), s.cape ?? s.trim, 0, 0.88, -0.02, true); // saddle cloth
-  cloth.scale.set(1.15, 1, 1);
-  if (s.gold) shape(g, new THREE.CylinderGeometry(0.27, 0.27, 0.02, 12), GOLD, 0, 0.865, -0.02).scale.set(1.15, 1, 1);
-  shape(leg, new THREE.CapsuleGeometry(0.075, 0.18, 3, 8), coat, 0, -0.17, 0);
-  shape(leg, new THREE.CylinderGeometry(0.08, 0.09, 0.08, 7), dark, 0, -0.36, 0.01);
-  return { torso: bake(g), leg: bake(leg) };
+  shape(g, new THREE.BoxGeometry(0.06, H.neck * 0.9, 0.1), dark, 0, t - 0.02 + ny, fz + nx - 0.08).rotation.x = H.tilt; // mane
+  const tail = shape(g, new THREE.BoxGeometry(0.08, 0.3, 0.1), dark, 0, cy, -H.len / 2 - 0.08);
+  tail.rotation.x = -0.45;
+  if (s.barding) barrel(0.06, s.cape ?? s.trim, true);
+  shape(g, new THREE.BoxGeometry(H.w + 0.04, 0.05, 0.4), s.cape ?? s.trim, 0, t + 0.01, -0.02, true); // saddle cloth
+  if (s.gold) shape(g, new THREE.BoxGeometry(H.w + 0.06, 0.02, 0.42), GOLD, 0, t - 0.01, -0.02);
+  const lg = H.round ? new THREE.CapsuleGeometry(H.legR, Math.max(0.01, H.leg - 2 * H.legR), 3, 6) : new THREE.BoxGeometry(H.legR * 2, H.leg, H.legR * 2);
+  shape(leg, lg, coat, 0, -H.leg / 2, 0);
+  shape(leg, new THREE.BoxGeometry(H.legR * 2.3, 0.07, H.legR * 2.5), dark, 0, -H.leg + 0.035, 0.01);
+  return { torso: bake(g), leg: bake(leg), seat: t - 0.3, hipY: H.leg, hips: hips(H) };
 }
 
 /** Flatten a group of plain coloured meshes into a solid mesh and a two-sided cloth mesh with vertex colours. */
@@ -253,8 +285,6 @@ function bake(g: THREE.Object3D) {
 
 const baked = new Map<UnitKind, ReturnType<typeof build>>();
 const horses = new Map<UnitKind, ReturnType<typeof buildHorse>>();
-const SEAT = 0.52; // how high a rider sits
-const HIPS: [number, number][] = [[-0.14, 0.24], [0.14, 0.24], [-0.14, -0.24], [0.14, -0.24]];
 
 // ---------- moving ----------
 export type Move = 'chop' | 'sweep' | 'upper' | 'stab' | 'shoot' | 'hit' | 'guard' | 'cheer' | 'block';
@@ -270,6 +300,7 @@ export class Figure {
   private armR = new THREE.Group();
   private armL = new THREE.Group();
   private horse: THREE.Group | null = null;
+  private seat = 0;
   private legs: THREE.Group[] = [];
   private solid = new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true });
   private cloth = new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true, side: THREE.DoubleSide });
@@ -314,10 +345,11 @@ export class Figure {
         for (const [geo, mat] of [[part.solid, this.solid], [part.cloth, this.cloth]] as const) if (geo) { const m = new THREE.Mesh(geo, mat); m.castShadow = true; into.add(m); }
       };
       add(h.torso, horse);
-      for (const [x, z] of HIPS) { const l = new THREE.Group(); l.position.set(x, 0.38, z); add(h.leg, l); horse.add(l); this.legs.push(l); }
+      for (const [x, z] of h.hips) { const l = new THREE.Group(); l.position.set(x, h.hipY, z); add(h.leg, l); horse.add(l); this.legs.push(l); }
       horse.scale.setScalar(this.spec.size * 1.15);
       this.root.add(horse);
       this.horse = horse;
+      this.seat = h.seat;
     }
     this.ranged = !!UNITS[kind].ranged;
     this.stabber = this.spec.weapon === 'spear' || this.spec.weapon === 'pike' || this.spec.weapon === 'javelins';
@@ -350,7 +382,7 @@ export class Figure {
     const { body, armR, armL } = this;
     const size = this.spec.size * 0.85;
     let sy = 1, sxz = 1;
-    const seat = this.horse ? SEAT * this.spec.size * 1.15 : 0;
+    const seat = this.horse ? this.seat * this.spec.size * 1.15 : 0;
     body.position.set(0, seat, 0);
     body.rotation.set(0, 0, 0);
     if (this.horse) { this.horse.position.set(0, 0, 0); this.horse.rotation.set(0, 0, 0); for (const l of this.legs) l.rotation.x = 0; }
