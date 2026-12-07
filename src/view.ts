@@ -2,7 +2,7 @@
 import * as THREE from 'three';
 import { GLTFLoader, type GLTF } from 'three/addons/loaders/GLTFLoader.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { BATTLE, UNITS, type UnitKind } from './data.ts';
+import { BATTLE, PERKS, UNITS, type UnitKind } from './data.ts';
 import { Figure } from './figure.ts';
 import { DIRS, TILE, fromWorld, key, ring, toWorld } from './hex.ts';
 import { linked, propAt, type Island, type Tile } from './island.ts';
@@ -53,6 +53,7 @@ export class View {
   private shake = 0;
   // health bars drawn as page elements over the canvas: crisp text at any zoom (allies; enemies get a thin line)
   private tags = new Map<string, { el: HTMLElement; fill: HTMLElement; text: HTMLElement; shown: string }>();
+  private pops: { el: HTMLElement; v: UnitView; t: number }[] = []; // a hero's skill name, rising over its head for a moment
   private marker: THREE.Mesh;
   private markerT = 0;
   private world = new THREE.Group();
@@ -114,6 +115,8 @@ export class View {
     this.fog.clear();
     for (const v of this.units.values()) { this.scene.remove(v.root); v.fig.dispose(); }
     this.units.clear();
+    for (const p of this.pops) p.el.remove();
+    this.pops = [];
     for (const p of this.bits) this.scene.remove(p.m);
     this.bits = [];
     this.overlay.replaceChildren();
@@ -267,6 +270,14 @@ export class View {
   private drawTags() {
     const b = this.b!;
     const r = this.canvas.getBoundingClientRect();
+    this.pops = this.pops.filter((p) => {
+      p.t += 1 / 60;
+      if (p.t > 1.4) { p.el.remove(); return false; }
+      const q = new THREE.Vector3(p.v.root.position.x, p.v.y + 1.5 + p.t * 0.5, p.v.root.position.z).project(this.camera);
+      p.el.style.transform = `translate(${((q.x + 1) / 2) * r.width}px, ${((1 - q.y) / 2) * r.height}px) translate(-50%, -100%)`;
+      p.el.style.opacity = String(Math.min(1, (1.4 - p.t) * 2));
+      return true;
+    });
     const seen = new Set<string>();
     const placed: { id: string; t: { el: HTMLElement }; x: number; y: number; w: number; h: number }[] = [];
     const tag = (id: string, cls: string, x: number, y: number, z: number, hp: number, max: number) => {
@@ -327,7 +338,7 @@ export class View {
         v?.fig.play('shoot');
         const t = b.units.find((u) => u.id === e.target);
         if (v && t) {
-          const mesh = new THREE.Mesh(new THREE.CylinderGeometry(0.02, 0.02, 0.4, 4).rotateX(Math.PI / 2), new THREE.MeshBasicMaterial({ color: v.unit.kind === 'shaman' ? '#7cf0b0' : '#3b2a1a' }));
+          const mesh = new THREE.Mesh(new THREE.CylinderGeometry(0.02, 0.02, 0.4, 4).rotateX(Math.PI / 2), new THREE.MeshBasicMaterial({ color: v.unit.kind === 'shaman' ? '#7cf0b0' : e.fire ? '#ff8a2a' : '#3b2a1a' }));
           const from = v.root.position.clone().setY(v.y + 0.5), to = new THREE.Vector3(t.x, groundAt(b.island, t.x, t.z) + 0.4, t.z);
           mesh.position.copy(from);
           this.scene.add(mesh);
@@ -360,7 +371,16 @@ export class View {
         break;
       }
       case 'skill': {
-        v?.fig.play(b.skills.get(e.id)?.skill === 'rally' || v?.unit.kind === 'shaman' ? 'cheer' : 'block');
+        v?.fig.play('cheer');
+        break;
+      }
+      case 'perk': {
+        if (!v) break;
+        const el = document.createElement('div');
+        el.className = 'perk-pop';
+        el.textContent = PERKS[e.perk].name;
+        this.overlay.append(el);
+        this.pops.push({ el, v, t: 0 });
         break;
       }
       case 'fog': {

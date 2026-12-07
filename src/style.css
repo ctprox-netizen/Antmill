@@ -164,3 +164,10 @@ button:focus-visible { outline: 3px solid #ffd45c; outline-offset: 2px; }
 #title nav button small { display: block; font-size: 12px; font-weight: 400; opacity: .75; margin-top: 2px; }
 #title nav #continue:not([hidden]) + #new-run { background: rgba(30, 55, 75, .85); color: inherit; }
 .route .place text.foes { font-size: 10px; fill: #e0a080; }
+.perk-pop { position: absolute; left: 0; top: 0; padding: 2px 8px; border-radius: 6px; background: rgba(40, 24, 10, .8); color: #ffd76a; font-size: 13px; font-weight: 700; white-space: nowrap; pointer-events: none; }
+.perk { font-size: 13px; color: #d8e4ea; margin: 4px 0; }
+.perk b { color: #ffd76a; }
+.perk-pick { display: flex; gap: 8px; margin-top: 6px; }
+.perk-pick button { flex: 1; display: flex; flex-direction: column; align-items: flex-start; text-align: left; gap: 4px; padding: 10px; }
+.perk-pick button small { font-size: 12px; font-weight: 400; color: #cfdbe2; }
+.perk-box { margin-top: 10px; }
