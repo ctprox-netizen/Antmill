@@ -25,6 +25,9 @@ function veteranArmy(origin: Origin, seed: number): Army {
   return army;
 }
 
+/** Keep the risen dead out of it: they stay in their graves, so the battle neither ends nor bothers anyone. */
+function quiet(b: Battle) { for (const u of b.units) if (u.side === 'enemy') u.rising = 1e9; }
+
 function run(b: Battle, seconds: number, each?: (b: Battle) => void) {
   for (let t = 0; t < seconds && b.phase !== 'over'; t += 0.05) { step(b, 0.05); each?.(b); }
 }
@@ -56,11 +59,11 @@ test('battles end, and nobody walks into the sea or over a cliff', () => {
     }
 });
 
-test('a boss island has a general in its last landing', () => {
+test('a boss island has a general in its last pack', () => {
   const army = start('coast', 1, 1);
   const b = startBattle(makeIsland(1), army, 1, true);
-  assert.ok(b.waves.at(-1)!.includes('general'));
-  assert.ok(!b.waves[0].includes('general'));
+  assert.ok(b.packs.at(-1)!.includes('general'));
+  assert.ok(!b.packs[0].includes('general'));
 });
 
 test('a charger that runs into a spearman is stopped and hurt', () => {
@@ -71,7 +74,7 @@ test('a charger that runs into a spearman is stopped and hurt', () => {
   spear.hp = spear.maxHp = UNITS.spearman.hp;
   for (const u of b.units) if (u !== spear && !u.hero) u.fallen = true;
   b.units.find((u) => u.hero)!.fallen = true; // keep the hero out of it
-  b.timer = 1e9; // no waves
+  quiet(b);
   b.units.push({ ...spear, id: 999, side: 'enemy', kind: 'charger', armyId: 0, hero: false, hp: UNITS.charger.hp, maxHp: UNITS.charger.hp,
     x: spear.x + 0.5, rising: 0, charged: false, cd: 0, think: 0, foe: null, post: null, march: false, route: null });
   const charger = b.units.at(-1)!;
@@ -108,7 +111,7 @@ test('the army has room for armySize soldiers; villages mix origins', () => {
 
 test('winning a boss island earns a hero', () => {
   const army = start('coast', 1, 6);
-  const res = { won: true, kills: new Map(), heroKills: new Map(), fallen: [], fallenHeroes: [], housesStanding: 4 };
+  const res = { won: true, kills: new Map(), heroKills: new Map(), fallen: [], fallenHeroes: [] };
   assert.ok(!settle(army, res, false).newHero);
   assert.ok(settle(army, res, true).newHero);
   assert.equal(army.island, 3);
@@ -117,9 +120,9 @@ test('winning a boss island earns a hero', () => {
 test('selected units go to the point tapped, not the tile centre, and hit back on the way', () => {
   const army = start('coast', 1, 7);
   const b = startBattle(makeIsland(7), army, 7);
-  b.timer = 1e9;
+  quiet(b);
   const sq = b.units.filter((u) => u.side === 'ally');
-  const far = [...b.island.tiles.values()].filter((t) => !t.house && !t.tree && t.ramp < 0).at(-1)!;
+  const far = [...b.island.tiles.values()].filter((t) => !t.tree && t.ramp < 0).at(-1)!;
   const goal = { x: (far.q + far.r / 2) * 2 + 0.4, z: far.r * Math.sqrt(3) - 0.3 };
   order(b, sq.map((u) => u.id), goal);
   const mid = (k: 'x' | 'z') => sq.reduce((a, u) => a + u.post![k], 0) / sq.length;
@@ -142,21 +145,21 @@ test('the starting draw, and heroes level up from kills and wins', () => {
   }
   const army = start('coast', 1, 8);
   const h = army.heroes[0];
-  const rep = settle(army, { won: true, kills: new Map(), heroKills: new Map([[h.id, 1]]), fallen: [], fallenHeroes: [], housesStanding: 4 }, false);
+  const rep = settle(army, { won: true, kills: new Map(), heroKills: new Map([[h.id, 1]]), fallen: [], fallenHeroes: [] }, false);
   assert.equal(h.level, 1);
   assert.equal(h.xp, HERO_LEVEL.xpPerKill + HERO_LEVEL.winXp);
   h.xp = HERO_LEVEL.xpToNext(1) - 1;
   assert.equal(rep.levelUps.length, 0);
-  const rep2 = settle(army, { won: true, kills: new Map(), heroKills: new Map([[h.id, 1]]), fallen: [], fallenHeroes: [], housesStanding: 4 }, false);
+  const rep2 = settle(army, { won: true, kills: new Map(), heroKills: new Map([[h.id, 1]]), fallen: [], fallenHeroes: [] }, false);
   assert.deepEqual(rep2.levelUps, [h]);
   const b = startBattle(makeIsland(8), army, 8);
   assert.equal(b.units.find((u) => u.hero)!.maxHp, UNITS[h.kind].hp * heroPower(h));
 });
 
-test('allies standing still do not shuffle about (even when told to stand on a house)', () => {
+test('allies standing still do not shuffle about ', () => {
   const army = newArmy(1, ['conscript', 'conscript', 'highlander', 'woodsman', 'crossbow'], 3);
   const b = startBattle(makeIsland(3), army, 3);
-  b.timer = 1e9; // no enemies
+  quiet(b);
   run(b, 5);
   const was = b.units.map((u) => [u.x, u.z]);
   run(b, 5);
@@ -198,7 +201,7 @@ test('every origin: one recruit whose tree reaches tier 4; each step goes up one
 test('nobody dies for good: a fallen soldier sits out exactly the next battle', () => {
   const army = start('coast', 1, 11);
   const [a, b] = army.soldiers;
-  const res = (fallen: number[]) => ({ won: true, kills: new Map(), heroKills: new Map(), fallen, fallenHeroes: [], housesStanding: 4 });
+  const res = (fallen: number[]) => ({ won: true, kills: new Map(), heroKills: new Map(), fallen, fallenHeroes: [] });
   settle(army, res([a.id]), false);
   assert.equal(army.soldiers.length, 2, 'still in the army');
   const next = startBattle(makeIsland(11), army, 11);
@@ -212,13 +215,13 @@ test('nobody dies for good: a fallen soldier sits out exactly the next battle', 
 test('a chaser turns on a foe that is clearly closer, but not one only slightly closer', () => {
   const army = start('coast', 1, 3);
   const b = startBattle(makeIsland(3), army, 3);
-  b.timer = 1e9; // no waves
+  quiet(b);
   const [a, c] = b.units.filter((u) => !u.hero);
   b.units.find((u) => u.hero)!.fallen = true;
   for (const u of [a, c]) { u.stun = 1e9; u.post = null; } // stand still
   const cx = a.x, cz = a.z;
   b.units.push({ ...a, id: 999, side: 'enemy', kind: 'skeleton', armyId: 0, hero: false, hp: 99, maxHp: 99, stun: 0,
-    rising: 0, cd: 9, think: 0, foe: a, post: null, march: false, route: null, target: undefined });
+    rising: 0, cd: 9, think: 0, foe: a, post: null, march: false, route: null });
   const e = b.units.at(-1)!;
   const put = (x: number) => { e.x = cx - 0.8; e.z = cz; a.x = cx + 0.8; a.z = cz; c.x = cx - 0.8 + x; c.z = cz + 0.01; e.foe = a; e.think = 0; step(b, 0.01); };
   put(1.0); // a is 1.6 away, c 1.0: not enough closer, keep a
@@ -231,7 +234,7 @@ test('a chaser turns on a foe that is clearly closer, but not one only slightly 
 function duel(a: UnitKind, e: UnitKind, gap: number) {
   const army = start('coast', 1, 5);
   const b = startBattle(makeIsland(5), army, 5);
-  b.timer = 1e9;
+  quiet(b);
   const [me] = b.units.filter((u) => !u.hero);
   for (const u of b.units) if (u !== me) u.fallen = true;
   Object.assign(me, { kind: a, hp: UNITS[a].hp, maxHp: UNITS[a].hp, ammo: UNITS[a].ammo, post: null, cd: 0 });
@@ -281,7 +284,7 @@ test('a rider charges after a run-up on level ground, then fights at normal stre
   const { b, me, foe } = duel('lancer', 'skeleton', 0);
   // put the foe 3 away on level ground, in whichever direction has some
   const spot = [...Array(24)].map((_, i) => ({ x: me.x + 3 * Math.sin(i / 4), z: me.z + 3 * Math.cos(i / 4) }))
-    .find((p) => { const t = tileAt(b, p.x, p.z); return t && t.h === me.tile.h && t.ramp < 0 && !t.house && !t.tree; })!;
+    .find((p) => { const t = tileAt(b, p.x, p.z); return t && t.h === me.tile.h && t.ramp < 0 && !t.tree; })!;
   Object.assign(foe, spot, { tile: tileAt(b, spot.x, spot.z) });
   const blows: number[] = [];
   for (let i = 0; i < 200 && blows.length < 2; i++) { step(b, 0.05); for (const e of b.events.splice(0)) if (e.type === 'hit' && e.by === me.id) blows.push(e.dmg); }

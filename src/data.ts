@@ -107,9 +107,7 @@ export const promoteXp = (k: UnitKind) => [0, 20, 40, 70][UNITS[k].tier ?? 1];
 
 export const BATTLE = {
   islandRadius: 6,
-  houses: 4,
-  houseHp: 60,
-  houseRadius: 0.75, // the house model (scaled HOUSE_SCALE in view.ts, 1.15) is about this wide
+  packs: 3, // the dead rise in this many packs, each at its own grave on the far side
   treeRadius: 0.3, // trees and rocks stand off centre in their tile (island.ts propAt)
   unitRadius: 0.27, // units push each other apart, so a narrow path holds only a few
   heavyHit: 12, // a melee blow this hard shoves its target back
@@ -118,12 +116,9 @@ export const BATTLE = {
   retarget: 1, // a chaser switches to another foe only if that one is this much closer
   aggro: 6, // how far an enemy notices allies; how far an ally strays from its post to fight
   slowMo: 0.2,
-  firstWave: 6, // seconds before the first fog appears
-  waveBreak: 6, // seconds after a wave is cleared before the next fog
-  spawnEvery: 0.35,
-  fogWarning: 10,
-  fogLingers: 4, // seconds the fog stays after the first enemy steps out
-  fogDamageTaken: 0.5,
+  mistLingers: 5, // seconds the grave mist hangs about after the battle starts
+  holdFor: 18, // seconds a pack waits at its grave before it comes looking (sooner if allies come near or it is hit)
+  packStagger: 10, // ...and each later pack waits this much longer
   chargeHitMul: 2, // a charger's first blow (riders: every blow after a run-up on flat ground)
   chargeRun: 1.5, // how far a rider must gallop since its last blow to charge again
   slopeSlow: 0.5, // riders on a ramp move this much slower
@@ -133,15 +128,15 @@ export const BATTLE = {
   heightDmg: 0.25, // extra damage per level above
 };
 
-/** Enemies per landing on the nth island fought (1-based). A boss island adds a general to its last landing. */
+/** Enemies per pack on the nth island fought (1-based). A boss island adds a general to its last pack. */
 export const WAVES = {
   base: [2, 2, 3], // gentle: a run starts with one hero and two recruits
   growth: [1, 1, 2],
   chargerShare: 0.3,
-  // from which island each kind of undead starts to land, and which places in a landing it takes
+  // from which island each kind of undead starts to rise, and which places in a pack it takes
   shieldFrom: 2, archerFrom: 3, armoredFrom: 4,
 };
-export const wavesFor = (n: number) => WAVES.base.map((b, i) => b + (n - 1) * WAVES.growth[i]);
+export const packsFor = (n: number) => WAVES.base.map((b, i) => b + (n - 1) * WAVES.growth[i]);
 
 /** The route map: rows of places to pick from, left to right. Boss rows hold one island everyone must pass. */
 export const ROUTE = {
@@ -164,7 +159,7 @@ export const CAMPAIGN = {
   rerolls: 3, // free re-draws of the starting hero and recruits
   restBattles: 1, // nobody dies for good: whoever falls sits out this many battles
   xpPerKill: 10,
-  goldPerHouse: 15,
+  goldWin: 45, // for clearing an island
   goldPerKill: 3,
   hireCost: 40,
 };

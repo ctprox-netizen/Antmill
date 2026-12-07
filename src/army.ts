@@ -97,7 +97,6 @@ export interface BattleResult {
   heroKills: Map<number, number>; // hero id -> kills
   fallen: number[]; // soldier ids that went down
   fallenHeroes: number[];
-  housesStanding: number;
 }
 
 export interface Report { gold: number; wounded: Soldier[]; injured: Hero[]; newHero: boolean; levelUps: Hero[] }
@@ -107,7 +106,7 @@ export function settle(army: Army, res: BattleResult, boss: boolean): Report {
   for (const h of army.heroes) h.injured = Math.max(0, h.injured - 1);
   for (const s of army.soldiers) s.injured = Math.max(0, (s.injured ?? 0) - 1);
   const kills = [...res.kills.values()].reduce((a, b) => a + b, 0);
-  const gold = res.housesStanding * CAMPAIGN.goldPerHouse + kills * CAMPAIGN.goldPerKill;
+  const gold = (res.won ? CAMPAIGN.goldWin : 0) + kills * CAMPAIGN.goldPerKill;
   army.gold += gold;
   for (const [id, k] of res.kills) { const s = army.soldiers.find((x) => x.id === id); if (s) s.xp += k * CAMPAIGN.xpPerKill; }
   // nobody dies: whoever fell sits out the next battle

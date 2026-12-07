@@ -6,14 +6,14 @@ export interface Tile extends Hex {
   h: number; // ground level 0..2
   ramp: number; // -1, or the direction (DIRS index) of the higher neighbour this ramp climbs to
   coast: boolean; // level 0 and touching the sea
-  house: boolean;
   tree: boolean;
 }
 
 export interface Island {
   seed: number;
   tiles: Map<string, Tile>;
-  houses: Tile[];
+  camp: Tile; // where the army starts
+  graves: Tile[]; // where each pack of the dead rises, across the island from the camp
 }
 
 export function makeIsland(seed: number): Island {
@@ -35,7 +35,7 @@ export function makeIsland(seed: number): Island {
   const tiles = new Map<string, Tile>();
   for (const k of main) {
     const [q, r] = k.split(',').map(Number);
-    tiles.set(k, { q, r, h: 0, ramp: -1, coast: false, house: false, tree: false });
+    tiles.set(k, { q, r, h: 0, ramp: -1, coast: false, tree: false });
   }
   for (const t of tiles.values()) t.coast = neighbours(t).some((n) => !tiles.has(key(n)));
 
@@ -73,16 +73,42 @@ export function makeIsland(seed: number): Island {
     lo.ramp = d;
   }
 
-  // Houses: inland, flat, spread out.
-  const spots = [...tiles.values()].filter((t) => !t.coast && t.ramp < 0);
-  const houses: Tile[] = [];
-  for (let tries = 0; houses.length < BATTLE.houses && tries < 500; tries++) {
-    const t = spots[Math.floor(rand() * spots.length)];
-    if (houses.every((o) => dist(o, t) >= 2)) { t.house = true; houses.push(t); }
-  }
-  for (const t of tiles.values()) if (!t.house && t.ramp < 0 && !t.coast && rand() < 0.12) t.tree = true;
+  // The army starts on open inland ground; the dead rise in packs on the far side, a walk away and apart from each other.
+  const open = [...tiles.values()].filter((t) => !t.coast && t.ramp < 0);
+  const rim = open.filter((t) => dist(t, { q: 0, r: 0 }) >= R - 2);
+  // among the rim, only spots with a long way across to the far side
+  const reach = new Map((rim.length ? rim : open).map((t) => [t, walkDist(tiles, t)]));
+  const span = (t: Tile) => Math.max(...[...reach.get(t)!.entries()].filter(([o]) => dist(o, t) >= 6 && open.includes(o)).map(([, d]) => d), 0);
+  const best = Math.max(...[...reach.keys()].map(span));
+  const pool = [...reach.keys()].filter((t) => span(t) >= best - 1);
+  const camp = pool[Math.floor(rand() * pool.length)];
+  const far = reach.get(camp)!;
+  const byFar = open.filter((t) => far.has(t)).sort((x, y) => far.get(y)! - far.get(x)!);
+  const graves: Tile[] = [];
+  // as far as it goes: a long walk, well across the island as the crow flies, and the packs apart
+  for (const [away, gap] of [[6, 4], [5, 3], [4, 2], [4, 1], [3, 1]])
+    for (const t of byFar)
+      if (graves.length < BATTLE.packs && far.get(t)! >= 4 && dist(t, camp) >= away && graves.every((o) => dist(o, t) >= gap) && !graves.includes(t)) graves.push(t);
+  if (!graves.length) graves.push(byFar[0] ?? camp);
+  const keep = new Set([camp, ...graves].flatMap((t) => [t, ...neighbours(t).map((n) => tiles.get(key(n)))]));
+  for (const t of open) if (!keep.has(t) && rand() < 0.12) t.tree = true;
 
-  return { seed, tiles, houses };
+  return { seed, tiles, camp, graves };
+}
+
+/** Steps from a tile to every tile it can walk to. */
+function walkDist(tiles: Map<string, Tile>, from: Tile) {
+  const out = new Map([[from, 0]]);
+  let edge = [from];
+  while (edge.length) {
+    const next: Tile[] = [];
+    for (const t of edge) for (const n of neighbours(t)) {
+      const o = tiles.get(key(n));
+      if (o && !out.has(o) && linked(t, o)) { out.set(o, out.get(t)! + 1); next.push(o); }
+    }
+    edge = next;
+  }
+  return out;
 }
 
 /** Can a unit step straight from a to neighbouring b? Same level, or along a ramp. */

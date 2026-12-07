@@ -107,15 +107,13 @@ button:focus-visible { outline: 3px solid #ffd45c; outline-offset: 2px; }
 .list .line .dot { display: inline-block; width: 12px; height: 12px; border-radius: 50%; margin-right: 8px; vertical-align: -1px; border: 2px solid rgba(255,255,255,.6); }
 .list .line .dot.none { background: transparent; border-style: dashed; }
 
-/* health bars over allies and houses (positioned by view.ts) */
+/* health bars over allies and enemies (positioned by view.ts) */
 #bars { position: absolute; inset: 0; overflow: hidden; }
 .hb { position: absolute; left: 0; top: 0; width: 44px; height: 12px; margin: -6px 0 0 -22px; background: #000a; border: 1px solid #000; border-radius: 3px; overflow: hidden; }
 .hb i { position: absolute; left: 0; top: 0; bottom: 0; }
 .hb span { position: absolute; inset: 0; font: 700 9px/12px system-ui, sans-serif; color: #fff; text-align: center; text-shadow: 0 0 2px #000, 0 0 2px #000; }
 .hb.sel { border-color: #ffe27a; }
 .hb.hero { width: 54px; margin-left: -27px; border-color: #e8c14a; }
-.hb.house { width: 60px; height: 13px; margin-left: -30px; }
-.hb.house span { line-height: 13px; }
 .hb.foe { width: 30px; height: 5px; margin: -3px 0 0 -15px; border-radius: 2px; }
 .hb.foe span { display: none; }
 
