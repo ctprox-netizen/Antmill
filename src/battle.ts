@@ -17,6 +17,7 @@ export interface Unit {
   tile: Tile; // the tile under it
   post: { x: number; z: number } | null; // allies: where it was told to stand
   march: boolean; // allies: walking to a new post, not stopping to fight
+  homing?: boolean; // allies: drifting back to their post after a fight, ready to take on the next foe
   foe: Unit | null;
   think: number; // seconds until it next looks around
   cd: number;
@@ -172,6 +173,7 @@ export function order(b: Battle, ids: number[], c: { x: number; z: number }, ins
   spreadPosts(b, members, to);
   for (const u of members) {
     u.march = !instant;
+    u.homing = false;
     u.foe = null;
     if (instant) { u.x = u.post!.x; u.z = u.post!.z; u.tile = tileAt(b, u.x, u.z)!; u.facing = Math.atan2(fx, fz); }
   }
@@ -274,7 +276,8 @@ function act(b: Battle, u: Unit, dt: number) {
   u.think -= dt;
   if (u.kind === 'shaman') callUp(b, u);
   if (u.ghost) u.ghost = Math.max(0, u.ghost - dt);
-  if (u.think <= 0) { u.think = 0.25 + b.rand() * 0.1; look(b, u); }
+  // a foe just fell: look for the next one now, not after a pause spent walking off
+  if (u.think <= 0 || (u.foe && !alive(u.foe))) { u.think = 0.25 + b.rand() * 0.1; look(b, u); }
 
   if (u.side === 'ally' && u.march) {
     if (d2(u, u.post!) < 0.3) u.march = false;
@@ -297,7 +300,12 @@ function act(b: Battle, u: Unit, dt: number) {
   // close in to fight hand to hand; an undead archer walks up until it can shoot
   if (foe && (!shooting(u, foe) || u.side === 'enemy')) return moveTo(b, u, foe, dt);
   // idle: nudges from neighbours are fine; only walk back once properly pushed out of place (no endless shuffling)
-  if (u.side === 'ally') { if (u.post && d2(u, u.post) > 0.6) u.march = true; return; }
+  // Back to the post at a walk that still fights (not a march): a new foe near the post turns it round on the spot
+  if (u.side === 'ally') {
+    if (u.post && d2(u, u.post) > 0.6) u.homing = true;
+    if (u.homing) { if (d2(u, u.post!) < 0.3) u.homing = false; else moveTo(b, u, u.post!, dt); }
+    return;
+  }
   // the dead with nobody in reach hunt down the nearest of the living, however far
   let best: Unit | null = null;
   for (const o of b.units) if (alive(o) && o.side === 'ally' && (!best || d2(u, o) < d2(u, best))) best = o;
