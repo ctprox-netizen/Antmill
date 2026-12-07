@@ -1,6 +1,6 @@
 // One island battle, simulated without any drawing. Every unit moves and fights on its own;
 // tiles only decide where you can walk (cliffs need a ramp) and how high you stand.
-import { BATTLE, SKILLS, UNITS, WAVES, wavesFor, type UnitKind } from './data.ts';
+import { BATTLE, MELEE, SKILLS, UNITS, WAVES, wavesFor, type UnitKind } from './data.ts';
 import { dist, fromWorld, key, neighbours, rng, toWorld } from './hex.ts';
 import { linked, propAt, steps, walk, type Island, type Tile } from './island.ts';
 import { heroPower, type Army, type BattleResult } from './army.ts';
@@ -30,6 +30,8 @@ export interface Unit {
   route: { goal: string; from: Tile; path: Tile[] } | null;
   prog?: { x: number; z: number; t: number }; // where it was when it last checked it was getting anywhere
   ghost?: number; // seconds of ignoring trees, houses and cliff margins, to get unstuck
+  ammo?: number; // throwers: throws left
+  grudge?: Unit; // whoever last shot it: a fighter with nothing else to do goes after them
   target?: Tile; // enemies: the house it is going for; kept until it falls, so it never dithers between two
 }
 
@@ -37,7 +39,7 @@ export interface Unit {
 export type BattleEvent =
   | { type: 'attack'; id: number; target: number }
   | { type: 'shoot'; id: number; target: number }
-  | { type: 'hit'; id: number; by: number; dmg: number }
+  | { type: 'hit'; id: number; by: number; dmg: number; ranged: boolean }
   | { type: 'fall'; id: number }
   | { type: 'rise'; id: number }
   | { type: 'skill'; id: number }
@@ -74,7 +76,12 @@ export function startBattle(island: Island, army: Army, seed: number, boss = fal
   const n = army.island;
   const waves = wavesFor(n).map((count) => {
     const chargers = Math.floor(count * WAVES.chargerShare);
-    return [...Array(count)].map((_, i): UnitKind => (i % 3 === 1 && i / 3 < chargers ? 'charger' : 'skeleton'));
+    return [...Array(count)].map((_, i): UnitKind =>
+      i % 3 === 1 && i / 3 < chargers ? 'charger'
+      : n >= WAVES.shieldFrom && i % 4 === 2 ? 'shieldSkel'
+      : n >= WAVES.archerFrom && i % 5 === 3 ? 'archerSkel'
+      : n >= WAVES.armoredFrom && i % 6 === 4 ? 'armoredSkel'
+      : 'skeleton');
   });
   if (boss) waves[waves.length - 1].push('general');
   const b: Battle = {
@@ -100,6 +107,7 @@ function addUnit(b: Battle, side: Unit['side'], kind: UnitKind, tile: Tile, hero
   const u: Unit = {
     id: b.nextId++, side, kind, hero, armyId, hp: st.hp * power, maxHp: st.hp * power, x: c.x, z: c.z, tile, post: null,
     march: false, foe: null, think: 0, cd: 0, stun: 0, rising: 0, charged: false, fallen: false, kills: 0, power, facing: 0, route: null,
+    ammo: st.ammo,
   };
   b.units.push(u);
   return u;
@@ -238,10 +246,11 @@ function act(b: Battle, u: Unit, dt: number) {
   }
   const foe = u.foe && alive(u.foe) ? u.foe : null;
   if (foe && inReach(u, foe)) {
-    if (!UNITS[u.kind].ranged && u.cd > 0.3) circle(b, u, foe, dt);
+    if (!shooting(u, foe) && u.cd > 0.3) circle(b, u, foe, dt);
     return strike(b, u, foe);
   }
-  if (foe && !UNITS[u.kind].ranged) return moveTo(b, u, foe, dt);
+  // close in to fight hand to hand; an undead archer with no houses left walks up until it can shoot
+  if (foe && (!shooting(u, foe) || u.side === 'enemy')) return moveTo(b, u, foe, dt);
   // idle: nudges from neighbours are fine; only walk back once properly pushed out of place (no endless shuffling)
   if (u.side === 'ally') { if (u.post && d2(u, u.post) > 0.6) u.march = true; return; }
   if (!u.target || (b.houses.get(key(u.target)) ?? 0) <= 0) u.target = nearestHouse(b, u.tile) ?? undefined;
@@ -259,7 +268,7 @@ function act(b: Battle, u: Unit, dt: number) {
 
 /** Pick a target: the closest foe in range (shooters) or within the leash (everyone else). */
 function look(b: Battle, u: Unit) {
-  const st = UNITS[u.kind];
+  const st = { ...UNITS[u.kind], ranged: shooting(u, null) };
   const marching = u.side === 'ally' && u.march; // only what it can hit without stopping
   const anchor = u.side === 'ally' && u.post && !st.ranged ? u.post : u;
   // close in a straight line is not enough: a foe the long way round a cliff would have it walk back and forth
@@ -271,9 +280,11 @@ function look(b: Battle, u: Unit) {
   for (const o of b.units) {
     if (!alive(o) || o.side === u.side || o.rising > 0) continue;
     const d = d2(u, o);
-    const ok = st.ranged ? d <= reach(u, o) : marching ? inReach(u, o) : d2(anchor, o) <= BATTLE.aggro && near!.has(o.tile);
+    const ok = st.ranged ? d <= bowReach(u, o) : marching ? inReach(u, o) : d2(anchor, o) <= BATTLE.aggro && near!.has(o.tile);
     if (ok && d < bd) { best = o; bd = d; }
   }
+  // shot at from beyond its leash with nothing closer to fight: go and get the shooter
+  if (!best && !st.ranged && !marching && u.grudge && alive(u.grudge) && d2(u, u.grudge) <= BATTLE.aggro * 2) { best = u.grudge; bd = d2(u, best); }
   // stay on the current foe unless someone else is clearly closer (the margin stops it flipping between two)
   if (keep && !(best && best !== cur && bd < d2(u, cur!) - BATTLE.retarget)) return;
   u.foe = best;
@@ -287,10 +298,19 @@ function hops(b: Battle, from: Tile, n: number) {
   return seen;
 }
 
-const reach = (u: Unit, o: Unit) => UNITS[u.kind].range + (UNITS[u.kind].ranged ? Math.max(0, u.tile.h - o.tile.h) * BATTLE.heightRange : 0);
+/** Is it fighting at range against this foe right now? Throwers stop when out of throws; blade-and-bow draws the blade up close. */
+function shooting(u: Unit, o: Unit | null) {
+  const st = UNITS[u.kind];
+  if (!st.ranged) return false;
+  if (st.ammo !== undefined && (u.ammo ?? 0) <= 0) return false;
+  return !(o && st.closeIn && d2(u, o) < st.closeIn);
+}
+
+const bowReach = (u: Unit, o: Unit) => UNITS[u.kind].range + Math.max(0, u.tile.h - o.tile.h) * BATTLE.heightRange;
+const reach = (u: Unit, o: Unit) => (shooting(u, o) ? bowReach(u, o) : UNITS[u.kind].ranged ? MELEE : UNITS[u.kind].range);
 
 function inReach(u: Unit, o: Unit) {
-  if (UNITS[u.kind].ranged) return d2(u, o) <= reach(u, o);
+  if (shooting(u, o)) return d2(u, o) <= reach(u, o);
   return d2(u, o) <= reach(u, o) + BATTLE.unitRadius && (u.tile === o.tile || linked(u.tile, o.tile));
 }
 
@@ -449,20 +469,31 @@ function strike(b: Battle, u: Unit, o: Unit) {
   u.facing = Math.atan2(o.x - u.x, o.z - u.z);
   if (u.cd > 0) return;
   const st = UNITS[u.kind];
-  u.cd = st.cooldown * (0.9 + b.rand() * 0.2);
-  b.events.push({ type: st.ranged ? 'shoot' : 'attack', id: u.id, target: o.id });
-  let dmg = u.power * st.dmg * (1 + Math.max(0, u.tile.h - o.tile.h) * BATTLE.heightDmg);
+  const shoot = shooting(u, o);
+  const blow = !shoot && st.melee ? st.melee : st; // a thrower or archer fighting hand to hand
+  u.cd = blow.cooldown * (0.9 + b.rand() * 0.2);
+  b.events.push({ type: shoot ? 'shoot' : 'attack', id: u.id, target: o.id });
+  if (shoot && u.ammo !== undefined) u.ammo--;
+  let dmg = u.power * blow.dmg * (1 + Math.max(0, u.tile.h - o.tile.h) * BATTLE.heightDmg);
   if ((b.rallyUntil.get(u.id) ?? 0) > b.t) dmg *= SKILLS.rally.dmgMul;
   if (st.charge && !u.charged) {
     u.charged = true;
     if (UNITS[o.kind].antiCharge) {
       u.stun = BATTLE.chargeStun;
-      hurt(b, u, UNITS[o.kind].dmg * BATTLE.spearVsChargeMul, o);
+      hurt(b, u, UNITS[o.kind].dmg * BATTLE.spearVsChargeMul, o, false);
       return;
     }
     dmg *= BATTLE.chargeHitMul;
   }
-  hurt(b, o, dmg, u);
+  hurt(b, o, dmg, u, shoot);
+  // a great swing carries on into whoever else stands in front, within reach
+  for (let n = shoot ? 0 : st.cleave ?? 0, i = 0; n > 0 && i < b.units.length; i++) {
+    const x = b.units[i];
+    if (x === o || !alive(x) || x.side === u.side || x.rising > 0 || d2(u, x) > st.range + BATTLE.unitRadius * 2) continue;
+    if (Math.cos(Math.atan2(x.x - u.x, x.z - u.z) - u.facing) < 0.3) continue;
+    hurt(b, x, dmg * 0.6, u, false);
+    n--;
+  }
 }
 
 /** Between blows, a melee fighter edges round its foe instead of standing still. Odd ids circle one way, even the other. */
@@ -473,14 +504,20 @@ function circle(b: Battle, u: Unit, o: Unit, dt: number) {
   place(b, u, o.x + Math.sin(a) * r, o.z + Math.cos(a) * r);
 }
 
-function hurt(b: Battle, o: Unit, dmg: number, by: Unit) {
-  dmg *= UNITS[o.kind].armor ?? 1;
+export function hurt(b: Battle, o: Unit, dmg: number, by: Unit, ranged: boolean) {
+  const ot = UNITS[o.kind], bt = UNITS[by.kind];
+  const armor = 1 - (1 - (ot.armor ?? 1)) * (1 - (bt.pierce ?? 0));
+  dmg *= armor;
+  if (bt.light) dmg *= armor; // light blades skid off armour
+  if (ranged && ot.shield) dmg *= ot.shield;
+  if (ranged) o.grudge = by;
+  if (!ranged && ot.shield && bt.shieldBreak) dmg *= bt.shieldBreak;
   if (o.side === 'enemy' && b.fog.has(key(o.tile))) dmg *= BATTLE.fogDamageTaken;
   if ((b.wallUntil.get(o.id) ?? 0) > b.t) dmg *= SKILLS.wall.takenMul;
   o.hp -= dmg;
-  b.events.push({ type: 'hit', id: o.id, by: by.id, dmg });
+  b.events.push({ type: 'hit', id: o.id, by: by.id, dmg, ranged });
   // a heavy melee blow shoves the target back (less if armoured); place() keeps it off cliffs
-  if (o.hp > 0 && !UNITS[by.kind].ranged && dmg >= BATTLE.heavyHit) {
+  if (o.hp > 0 && !ranged && dmg >= BATTLE.heavyHit) {
     const dx = o.x - by.x, dz = o.z - by.z, l = Math.hypot(dx, dz) || 1;
     const push = BATTLE.knockback * Math.min(1.5, dmg / BATTLE.heavyHit) * (UNITS[o.kind].armor ?? 1);
     place(b, o, o.x + (dx / l) * push, o.z + (dz / l) * push);

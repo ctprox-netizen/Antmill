@@ -391,7 +391,7 @@ export class View {
       case 'hit': {
         if (!v) break;
         const by = b.units.find((u) => u.id === e.by);
-        const heavy = e.dmg >= BATTLE.heavyHit && !!by && !UNITS[by.kind].ranged;
+        const heavy = e.dmg >= BATTLE.heavyHit && !e.ranged;
         v.fig.hurt(heavy);
         const at = v.root.position.clone().setY(v.y + 0.45);
         const away = by ? new THREE.Vector3(v.unit.x - by.x, 0, v.unit.z - by.z).normalize() : new THREE.Vector3();

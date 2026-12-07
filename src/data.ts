@@ -5,7 +5,7 @@ export type UnitKind =
   | 'highlander' | 'axeman' | 'warlord' | 'berserker' | 'axethrower' | 'shieldbearer' | 'ironclad' | 'ironwall'
   | 'woodsman' | 'hunter' | 'longbow' | 'marksman' | 'swordbow' | 'skirmisher' | 'bladedancer'
   | 'heroRally' | 'heroWall'
-  | 'skeleton' | 'charger' | 'general';
+  | 'skeleton' | 'charger' | 'shieldSkel' | 'archerSkel' | 'armoredSkel' | 'general';
 
 export interface UnitStats {
   name: string;
@@ -18,46 +18,57 @@ export interface UnitStats {
   armor?: number; // damage taken multiplier
   antiCharge?: boolean;
   charge?: boolean;
+  shield?: number; // damage taken from arrows and thrown weapons, multiplier
+  pierce?: number; // share of the target's armour it ignores (crossbows, javelins)
+  light?: boolean; // quick light blades: armour counts twice against them
+  shieldBreak?: number; // axes: damage multiplier against shield bearers
+  cleave?: number; // melee: also hits this many more foes in front, at 60%
+  ammo?: number; // throwers: throws before closing in to fight hand to hand
+  closeIn?: number; // archers with a blade: draw it when a foe is this close
+  melee?: { dmg: number; cooldown: number }; // hand-to-hand blow of a thrower or a blade-and-bow
   tier?: 1 | 2 | 3 | 4; // allies: 1 = recruit, 2 to 4 = promoted
   origin?: Origin;
   note: string; // what it is good at, shown in the roster
 }
 
-const MELEE = 0.8;
+export const MELEE = 0.8;
 export const UNITS: Record<UnitKind, UnitStats> = {
   // 해안 도시: 창, 검방, 석궁. 갈래가 셋으로 넓게 퍼진다
-  conscript: { name: '해안 징집병', tier: 1, origin: 'coast', hp: 40, dmg: 6, cooldown: 1.2, range: MELEE, speed: 2.2, note: '창과 방패를 든 신병. 창병, 검방병, 석궁병으로 갈린다' },
+  conscript: { name: '해안 징집병', shield: 0.8, tier: 1, origin: 'coast', hp: 40, dmg: 6, cooldown: 1.2, range: MELEE, speed: 2.2, note: '창과 방패를 든 신병. 방패로 화살을 조금 막는다' },
   spearman: { name: '해안 창병', tier: 2, origin: 'coast', hp: 60, dmg: 9, cooldown: 1.3, range: MELEE + 0.3, speed: 2.0, antiCharge: true, note: '긴 창으로 돌격병을 멈춰 세우고 두 배로 되갚는다' },
   pikeman: { name: '해안 장창병', tier: 3, origin: 'coast', hp: 75, dmg: 12, cooldown: 1.4, range: MELEE + 0.6, speed: 1.9, antiCharge: true, note: '가장 긴 창. 뒷줄에서도 찌르고 돌격병을 꿰뚫는다' },
-  phalanx: { name: '해안 방진대장', tier: 4, origin: 'coast', hp: 120, dmg: 14, cooldown: 1.4, range: MELEE + 0.6, speed: 1.8, antiCharge: true, armor: 0.7, note: '긴 창과 큰 방패. 돌격을 막고 받는 피해 30% 감소' },
-  swordsman: { name: '해안 검방병', tier: 2, origin: 'coast', hp: 70, dmg: 9, cooldown: 1.0, range: MELEE, speed: 2.1, armor: 0.85, note: '칼과 방패. 받는 피해 15% 감소, 균형 잡힌 보병' },
-  guardsman: { name: '해안 근위병', tier: 3, origin: 'coast', hp: 110, dmg: 12, cooldown: 1.0, range: MELEE, speed: 1.9, armor: 0.6, note: '중갑을 두른 검방병. 받는 피해 40% 감소' },
-  javelineer: { name: '해안 투창병', tier: 3, origin: 'coast', hp: 65, dmg: 18, cooldown: 2.6, range: 4.5, speed: 2.2, ranged: true, note: '가까이 온 적에게 무거운 창을 던진다' },
-  crossbow: { name: '해안 석궁병', tier: 2, origin: 'coast', hp: 35, dmg: 15, cooldown: 2.8, range: 8, speed: 2.0, ranged: true, note: '멀리서 한 방이 무겁다. 높은 곳에서 더 멀리, 더 세게 쏜다' },
-  arbalest: { name: '해안 중석궁병', tier: 3, origin: 'coast', hp: 40, dmg: 26, cooldown: 3.4, range: 10, speed: 1.9, ranged: true, note: '가장 멀리, 가장 세게 쏜다. 장전이 느리다' },
+  phalanx: { name: '해안 방진대장', shield: 0.5, tier: 4, origin: 'coast', hp: 120, dmg: 14, cooldown: 1.4, range: MELEE + 0.6, speed: 1.8, antiCharge: true, armor: 0.7, note: '긴 창과 큰 방패. 돌격을 막고, 받는 피해 30% 감소, 화살 피해 절반' },
+  swordsman: { name: '해안 검방병', shield: 0.5, tier: 2, origin: 'coast', hp: 70, dmg: 9, cooldown: 1.0, range: MELEE, speed: 2.1, armor: 0.85, note: '칼과 방패. 화살 피해 절반, 받는 피해 15% 감소' },
+  guardsman: { name: '해안 근위병', shield: 0.4, tier: 3, origin: 'coast', hp: 110, dmg: 12, cooldown: 1.0, range: MELEE, speed: 1.9, armor: 0.6, note: '중갑 검방병. 받는 피해 40% 감소, 화살 피해 60% 감소' },
+  javelineer: { name: '해안 투창병', shield: 0.7, ammo: 4, pierce: 0.5, melee: { dmg: 9, cooldown: 1.1 }, tier: 3, origin: 'coast', hp: 65, dmg: 18, cooldown: 2.6, range: 4.5, speed: 2.2, ranged: true, note: '창 4자루를 던진다(갑옷 절반 무시). 다 던지면 칼을 뽑아 싸운다' },
+  crossbow: { name: '해안 석궁병', pierce: 0.5, tier: 2, origin: 'coast', hp: 35, dmg: 15, cooldown: 2.8, range: 8, speed: 2.0, ranged: true, note: '멀리서 한 방이 무겁고 갑옷을 절반 무시한다' },
+  arbalest: { name: '해안 중석궁병', pierce: 0.7, tier: 3, origin: 'coast', hp: 40, dmg: 26, cooldown: 3.4, range: 10, speed: 1.9, ranged: true, note: '가장 멀리, 가장 세게. 갑옷을 70% 무시한다. 장전이 느리다' },
   repeater: { name: '해안 연노병', tier: 3, origin: 'coast', hp: 38, dmg: 8, cooldown: 1.0, range: 7, speed: 2.1, ranged: true, note: '작은 화살을 쉴 새 없이 퍼붓는다' },
   // 산악 부족: 도끼와 갑옷. 두 갈래가 길게 이어진다
   highlander: { name: '산악 징집병', tier: 1, origin: 'mountain', hp: 55, dmg: 6, cooldown: 1.3, range: MELEE, speed: 1.8, note: '튼튼한 도끼 신병. 도끼병이나 방패병으로 갈린다' },
-  axeman: { name: '산악 도끼병', tier: 2, origin: 'mountain', hp: 70, dmg: 14, cooldown: 1.6, range: MELEE, speed: 1.8, note: '도끼로 크게 벤다. 느리지만 한 번이 아프다' },
-  warlord: { name: '산악 양손도끼병', tier: 3, origin: 'mountain', hp: 100, dmg: 22, cooldown: 2.0, range: MELEE + 0.2, speed: 1.8, note: '거대한 도끼로 한 번에 쓰러뜨린다' },
-  berserker: { name: '산악 광전사', tier: 4, origin: 'mountain', hp: 125, dmg: 18, cooldown: 0.9, range: MELEE, speed: 2.4, note: '두 도끼로 쉴 새 없이 벤다. 가장 무서운 근접 병사' },
-  axethrower: { name: '산악 투척도끼병', tier: 3, origin: 'mountain', hp: 80, dmg: 16, cooldown: 2.2, range: 4, speed: 1.9, ranged: true, note: '다가오는 적에게 도끼를 던진다. 맷집도 좋다' },
-  shieldbearer: { name: '산악 방패병', tier: 2, origin: 'mountain', hp: 95, dmg: 6, cooldown: 1.4, range: MELEE, speed: 1.6, armor: 0.6, note: '받는 피해 40% 감소. 좁은 길을 막는 벽' },
-  ironclad: { name: '산악 중갑병', tier: 3, origin: 'mountain', hp: 120, dmg: 9, cooldown: 1.4, range: MELEE, speed: 1.5, armor: 0.5, note: '쇠로 감싼 방패병. 받는 피해 50% 감소' },
-  ironwall: { name: '산악 철벽수호병', tier: 4, origin: 'mountain', hp: 160, dmg: 11, cooldown: 1.4, range: MELEE, speed: 1.5, armor: 0.4, note: '받는 피해 60% 감소. 무엇도 지나가지 못한다' },
+  axeman: { name: '산악 도끼병', shieldBreak: 1.5, tier: 2, origin: 'mountain', hp: 70, dmg: 14, cooldown: 1.6, range: MELEE, speed: 1.8, note: '도끼로 크게 벤다. 방패 든 적에게 1.5배' },
+  warlord: { name: '산악 양손도끼병', shieldBreak: 1.5, cleave: 2, tier: 3, origin: 'mountain', hp: 100, dmg: 22, cooldown: 2.0, range: MELEE + 0.2, speed: 1.8, note: '거대한 도끼로 앞의 적 셋을 한꺼번에 벤다. 방패에 1.5배' },
+  berserker: { name: '산악 광전사', shieldBreak: 1.5, tier: 4, origin: 'mountain', hp: 125, dmg: 18, cooldown: 0.9, range: MELEE, speed: 2.4, note: '두 도끼로 쉴 새 없이 벤다. 방패에 1.5배' },
+  axethrower: { name: '산악 투척도끼병', shieldBreak: 1.5, ammo: 4, melee: { dmg: 11, cooldown: 1.4 }, tier: 3, origin: 'mountain', hp: 80, dmg: 16, cooldown: 2.2, range: 4, speed: 1.9, ranged: true, note: '도끼 4자루를 던진다(방패에 1.5배). 다 던지면 맞붙어 싸운다' },
+  shieldbearer: { name: '산악 방패병', shield: 0.5, tier: 2, origin: 'mountain', hp: 95, dmg: 6, cooldown: 1.4, range: MELEE, speed: 1.6, armor: 0.6, note: '받는 피해 40% 감소, 화살 피해 절반. 좁은 길을 막는 벽' },
+  ironclad: { name: '산악 중갑병', shield: 0.45, tier: 3, origin: 'mountain', hp: 120, dmg: 9, cooldown: 1.4, range: MELEE, speed: 1.5, armor: 0.5, note: '쇠로 감싼 방패병. 받는 피해 50% 감소, 화살에 강하다' },
+  ironwall: { name: '산악 철벽수호병', shield: 0.35, tier: 4, origin: 'mountain', hp: 160, dmg: 11, cooldown: 1.4, range: MELEE, speed: 1.5, armor: 0.4, note: '받는 피해 60% 감소, 화살은 거의 통하지 않는다' },
   // 숲 민족: 활과 칼. 빠르다
   woodsman: { name: '숲 징집병', tier: 1, origin: 'forest', hp: 36, dmg: 6, cooldown: 1.0, range: MELEE, speed: 2.8, note: '빠른 단검 신병. 단궁병이나 습격병으로 갈린다' },
   hunter: { name: '숲 단궁병', tier: 2, origin: 'forest', hp: 30, dmg: 8, cooldown: 1.3, range: 6, speed: 2.8, ranged: true, note: '자주 쏘고 빨리 자리를 옮긴다' },
   longbow: { name: '숲 장궁병', tier: 3, origin: 'forest', hp: 34, dmg: 14, cooldown: 1.8, range: 9, speed: 2.8, ranged: true, note: '멀리서 빠르게 쏜다. 높은 곳에 두면 최고' },
   marksman: { name: '숲 명궁', tier: 4, origin: 'forest', hp: 45, dmg: 20, cooldown: 1.8, range: 10.5, speed: 2.9, ranged: true, note: '가장 멀리서 가장 정확하게 쏜다' },
-  swordbow: { name: '숲 검활병', tier: 3, origin: 'forest', hp: 55, dmg: 9, cooldown: 1.2, range: 6, speed: 3.0, ranged: true, note: '활과 칼을 함께 든다. 사수치고 맷집이 좋다' },
-  skirmisher: { name: '숲 습격병', tier: 2, origin: 'forest', hp: 38, dmg: 6, cooldown: 0.6, range: MELEE, speed: 3.2, note: '가장 빠르고 쉴 새 없이 벤다. 맞으면 약하다' },
-  bladedancer: { name: '숲 쌍검병', tier: 3, origin: 'forest', hp: 52, dmg: 8, cooldown: 0.45, range: MELEE, speed: 3.4, note: '두 칼날이 멈추지 않는다. 숲에서 가장 빠른 손' },
+  swordbow: { name: '숲 검활병', closeIn: 1.8, melee: { dmg: 10, cooldown: 0.9 }, tier: 3, origin: 'forest', hp: 55, dmg: 9, cooldown: 1.2, range: 6, speed: 3.0, ranged: true, note: '활을 쏘다가 적이 붙으면 칼을 뽑는다' },
+  skirmisher: { name: '숲 습격병', light: true, tier: 2, origin: 'forest', hp: 38, dmg: 6, cooldown: 0.6, range: MELEE, speed: 3.2, note: '가장 빠르고 쉴 새 없이 벤다. 갑옷 입은 적에게 약하다' },
+  bladedancer: { name: '숲 쌍검병', light: true, tier: 3, origin: 'forest', hp: 52, dmg: 8, cooldown: 0.45, range: MELEE, speed: 3.4, note: '두 칼날이 멈추지 않는다. 갑옷 입은 적에게 약하다' },
   // 장수
-  heroRally: { name: '함성의 장수', hp: 160, dmg: 14, cooldown: 1.1, range: MELEE + 0.1, speed: 2.4, note: '함성: 주변 아군의 공격력을 6초간 1.5배로' },
-  heroWall: { name: '방패의 장수', hp: 200, dmg: 10, cooldown: 1.2, range: MELEE + 0.1, speed: 2.2, note: '방패벽: 주변 아군이 받는 피해를 5초간 60% 줄인다' },
+  heroRally: { name: '함성의 장수', cleave: 1, hp: 160, dmg: 14, cooldown: 1.1, range: MELEE + 0.1, speed: 2.4, note: '함성: 주변 아군의 공격력을 6초간 1.5배로' },
+  heroWall: { name: '방패의 장수', shield: 0.5, hp: 200, dmg: 10, cooldown: 1.2, range: MELEE + 0.1, speed: 2.2, note: '방패벽: 주변 아군이 받는 피해를 5초간 60% 줄인다' },
   // 망자
   skeleton: { name: '망자 병사', hp: 35, dmg: 6, cooldown: 1.4, range: MELEE, speed: 1.6, note: '' },
+  shieldSkel: { name: '방패 망자', hp: 45, dmg: 6, cooldown: 1.4, range: MELEE, speed: 1.5, shield: 0.4, note: '' },
+  archerSkel: { name: '망자 궁수', hp: 25, dmg: 6, cooldown: 2.0, range: 6, speed: 1.6, ranged: true, note: '' },
+  armoredSkel: { name: '갑옷 망자', hp: 55, dmg: 8, cooldown: 1.5, range: MELEE, speed: 1.3, armor: 0.55, note: '' },
   charger: { name: '망자 돌격병', hp: 35, dmg: 8, cooldown: 1.2, range: MELEE, speed: 4.0, charge: true, note: '' },
   general: { name: '망자 장군', hp: 220, dmg: 16, cooldown: 1.8, range: MELEE + 0.3, speed: 1.4, armor: 0.8, note: '' },
 };
@@ -119,6 +130,8 @@ export const WAVES = {
   base: [2, 2, 3], // gentle: a run starts with one hero and two recruits
   growth: [1, 1, 2],
   chargerShare: 0.3,
+  // from which island each kind of undead starts to land, and which places in a landing it takes
+  shieldFrom: 2, archerFrom: 3, armoredFrom: 4,
 };
 export const wavesFor = (n: number) => WAVES.base.map((b, i) => b + (n - 1) * WAVES.growth[i]);
 
