@@ -6,33 +6,37 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { UNITS, type UnitKind } from './data.ts';
 
 const GOLD = '#e8c14a', STEEL = '#c9ced6', DARK = '#2a2830', WOOD = '#7a5532', SKIN = '#e9c7a0', BONE = '#ede6d6';
-type Helm = 'kettle' | 'great' | 'fur' | 'horned' | 'hood' | 'cap' | 'skull' | 'crown' | 'bare';
-type Weapon = 'spear' | 'pike' | 'axe' | 'bigaxe' | 'axes' | 'dagger' | 'daggers' | 'bow' | 'longbow' | 'crossbow' | 'sword' | 'greatsword';
+type Helm = 'kettle' | 'great' | 'crest' | 'fur' | 'horned' | 'hood' | 'cap' | 'skull' | 'crown' | 'bare';
+type Weapon = 'javelins' | 'swordbow' | 'spear' | 'pike' | 'axe' | 'bigaxe' | 'axes' | 'dagger' | 'daggers' | 'bow' | 'longbow' | 'crossbow' | 'sword' | 'greatsword';
 interface Spec { body: string; trim: string; helm: Helm; weapon: Weapon; shield?: 'kite' | 'round' | 'tower' | 'spiked'; cape?: string; gold?: boolean; size: number }
 
 // coast: blue, steel helmets, spears and crossbows / mountain: red-brown, beards, axes / forest: green-purple, hoods, bows and knives
 const SPECS: Record<UnitKind, Spec> = {
   conscript: { body: '#5a77a8', trim: '#3b4f74', helm: 'kettle', weapon: 'spear', shield: 'kite', size: 0.7 },
-  spearman: { body: '#4a6fb0', trim: '#2c4577', helm: 'great', weapon: 'spear', shield: 'kite', cape: '#3d7be0', size: 0.74 },
-  crossbow: { body: '#4f8f9a', trim: '#2d5a62', helm: 'kettle', weapon: 'crossbow', cape: '#2fb8a8', size: 0.74 },
+  spearman: { body: '#4a6fb0', trim: '#2c4577', helm: 'great', weapon: 'spear', cape: '#3d7be0', size: 0.74 },
   pikeman: { body: '#2c4d97', trim: '#1b2f63', helm: 'great', weapon: 'pike', cape: '#1b3c9e', gold: true, size: 0.82 },
-  sentinel: { body: '#8a9ab8', trim: '#4a5a7a', helm: 'great', weapon: 'spear', shield: 'tower', cape: '#eef0f8', gold: true, size: 0.84 },
+  phalanx: { body: '#22397a', trim: '#121f48', helm: 'crest', weapon: 'pike', shield: 'tower', cape: '#0c1e5a', gold: true, size: 0.92 },
+  swordsman: { body: '#6a7fb0', trim: '#3a4a74', helm: 'kettle', weapon: 'sword', shield: 'kite', cape: '#8aa8f0', size: 0.75 },
+  guardsman: { body: '#8a9ab8', trim: '#4a5a7a', helm: 'great', weapon: 'sword', shield: 'tower', cape: '#eef0f8', gold: true, size: 0.86 },
+  javelineer: { body: '#4a88a0', trim: '#2a5466', helm: 'kettle', weapon: 'javelins', shield: 'round', cape: '#e0a030', gold: true, size: 0.82 },
+  crossbow: { body: '#4f8f9a', trim: '#2d5a62', helm: 'kettle', weapon: 'crossbow', cape: '#2fb8a8', size: 0.74 },
   arbalest: { body: '#2f6f6a', trim: '#1b4542', helm: 'great', weapon: 'crossbow', cape: '#0f6b60', gold: true, size: 0.82 },
   repeater: { body: '#5f9fc0', trim: '#356a86', helm: 'kettle', weapon: 'crossbow', cape: '#86d8ff', gold: true, size: 0.8 },
   highlander: { body: '#9a5b3c', trim: '#6b3c27', helm: 'fur', weapon: 'axe', size: 0.72 },
-  axeman: { body: '#a8483a', trim: '#6e2a22', helm: 'horned', weapon: 'bigaxe', cape: '#c4382b', size: 0.76 },
+  axeman: { body: '#a8483a', trim: '#6e2a22', helm: 'horned', weapon: 'axe', cape: '#c4382b', size: 0.76 },
+  warlord: { body: '#6e2a2e', trim: '#3f1418', helm: 'horned', weapon: 'bigaxe', cape: '#5c0d14', gold: true, size: 0.88 },
+  berserker: { body: '#c0603a', trim: '#7a3420', helm: 'bare', weapon: 'axes', cape: '#ff6a1f', gold: true, size: 0.94 },
+  axethrower: { body: '#b0703a', trim: '#6e4020', helm: 'fur', weapon: 'axes', cape: '#e0a040', gold: true, size: 0.84 },
   shieldbearer: { body: '#8a6a48', trim: '#5c4330', helm: 'horned', weapon: 'axe', shield: 'round', cape: '#8a5a2b', size: 0.78 },
-  berserker: { body: '#c0603a', trim: '#7a3420', helm: 'bare', weapon: 'axes', cape: '#ff6a1f', gold: true, size: 0.84 },
-  warlord: { body: '#6e2a2e', trim: '#3f1418', helm: 'horned', weapon: 'bigaxe', cape: '#5c0d14', gold: true, size: 0.9 },
-  ironwall: { body: '#6a6d74', trim: '#3c3e44', helm: 'horned', weapon: 'axe', shield: 'tower', cape: '#55585e', gold: true, size: 0.9 },
-  vanguard: { body: '#a07a3a', trim: '#5e4520', helm: 'great', weapon: 'sword', shield: 'spiked', cape: '#c9962a', gold: true, size: 0.86 },
+  ironclad: { body: '#6a6d74', trim: '#3c3e44', helm: 'great', weapon: 'axe', shield: 'round', cape: '#7a7d84', gold: true, size: 0.86 },
+  ironwall: { body: '#4a4c52', trim: '#2a2c30', helm: 'horned', weapon: 'axe', shield: 'tower', cape: '#2a2c30', gold: true, size: 0.95 },
   woodsman: { body: '#5d8a4a', trim: '#3c5c30', helm: 'cap', weapon: 'dagger', size: 0.68 },
   hunter: { body: '#4f7f3c', trim: '#2f4f25', helm: 'hood', weapon: 'bow', cape: '#3f9a3a', size: 0.72 },
-  skirmisher: { body: '#6d55a0', trim: '#45356a', helm: 'hood', weapon: 'daggers', cape: '#7d4fc0', size: 0.72 },
   longbow: { body: '#2f5a2c', trim: '#1c3a1a', helm: 'hood', weapon: 'longbow', cape: '#1f4f22', gold: true, size: 0.8 },
-  tracker: { body: '#7a9a3a', trim: '#4a6020', helm: 'hood', weapon: 'crossbow', cape: '#b6dc4a', gold: true, size: 0.78 },
-  bladedancer: { body: '#a04a90', trim: '#62285a', helm: 'cap', weapon: 'daggers', cape: '#d04fb8', gold: true, size: 0.78 },
-  ambusher: { body: '#3a3a48', trim: '#1e1e28', helm: 'hood', weapon: 'dagger', cape: '#22222e', gold: true, size: 0.8 },
+  marksman: { body: '#1f3f1c', trim: '#10240e', helm: 'hood', weapon: 'longbow', cape: '#0c2a0a', gold: true, size: 0.9 },
+  swordbow: { body: '#7a9a3a', trim: '#4a6020', helm: 'hood', weapon: 'swordbow', cape: '#b6dc4a', gold: true, size: 0.8 },
+  skirmisher: { body: '#6d55a0', trim: '#45356a', helm: 'hood', weapon: 'dagger', cape: '#7d4fc0', size: 0.72 },
+  bladedancer: { body: '#a04a90', trim: '#62285a', helm: 'cap', weapon: 'daggers', cape: '#d04fb8', gold: true, size: 0.8 },
   heroRally: { body: '#b8bec8', trim: '#d8342c', helm: 'crown', weapon: 'greatsword', cape: '#d8342c', gold: true, size: 0.92 },
   heroWall: { body: '#b8bec8', trim: '#d8342c', helm: 'crown', weapon: 'sword', shield: 'kite', cape: '#d8342c', gold: true, size: 0.92 },
   skeleton: { body: '#8a8478', trim: '#5a554c', helm: 'skull', weapon: 'sword', size: 0.7 },
@@ -78,6 +82,11 @@ function build(s: Spec) {
     case 'great':
       visor(metal);
       shape(head, new THREE.ConeGeometry(0.21, 0.12, 8), metal, 0, 0.24);
+      break;
+    case 'crest': // great helm with a low ridge front to back, no feathers
+      visor(metal);
+      shape(head, new THREE.ConeGeometry(0.21, 0.12, 8), metal, 0, 0.24);
+      shape(head, new THREE.BoxGeometry(0.05, 0.12, 0.4), '#c0302a', 0, 0.28);
       break;
     case 'crown':
       visor(STEEL);
@@ -153,6 +162,16 @@ function build(s: Spec) {
     case 'sword': sword(handR, 0.6); break;
     case 'greatsword': sword(handR, 0.95); break;
     case 'bow': bow(handL, 0.5); break;
+    case 'swordbow': bow(handL, 0.5); sword(handR, 0.45); break;
+    case 'javelins': { // one in hand, a bundle on the back
+      shaft(handR, 1.0);
+      shape(handR, new THREE.ConeGeometry(0.05, 0.16, 4), STEEL, 0, 0.62);
+      for (const x of [-0.08, 0, 0.08]) {
+        const j = shape(body, new THREE.CylinderGeometry(0.02, 0.02, 0.9, 4), WOOD, x, 0.75, -0.3);
+        j.rotation.z = 0.25 + x;
+      }
+      break;
+    }
     case 'longbow': bow(handL, 0.7); break;
     case 'crossbow':
       shape(handR, new THREE.BoxGeometry(0.08, 0.06, 0.55), WOOD, -0.3, 0.05, 0.18);

@@ -10,15 +10,17 @@ import type { Place } from './route.ts';
 const start = (o: Origin, hero: number, seed: number) => newArmy(hero, Array(CAMPAIGN.startSoldiers).fill(ORIGINS[o].recruit), seed);
 const village = (origin: Origin): Place => ({ type: 'village', origin, stock: 99, next: [] });
 
-/** Twelve promoted soldiers (alternating branches) and both heroes. */
+/** Twelve promoted soldiers (spread over every branch, some to the top) and both heroes. */
 function veteranArmy(origin: Origin, seed: number): Army {
   const army = start(origin, 1, seed);
   army.gold = 1000;
   while (army.soldiers.length < 12 && hire(army, village(origin)));
   joinHero(army, 2);
-  army.soldiers.forEach((s, i) => { // half end at tier 2, half at tier 3, every branch used
-    s.xp = promoteXp(s.kind); promote(s, PROMOTIONS[s.kind]![i % 2]);
-    if (i % 4 >= 2) { s.xp = promoteXp(s.kind); promote(s, PROMOTIONS[s.kind]![(i >> 2) % 2]); }
+  army.soldiers.forEach((s, i) => { // climbs 1 to 3 steps, taking a different branch at each fork
+    for (let step = 0; step <= i % 3 && PROMOTIONS[s.kind]; step++) {
+      const next = PROMOTIONS[s.kind]!;
+      s.xp = promoteXp(s.kind); promote(s, next[(i + step) % next.length]);
+    }
   });
   return army;
 }
@@ -162,15 +164,25 @@ test('allies standing still do not shuffle about (even when told to stand on a h
   assert.ok(moved < 0.01, `moved ${moved}`);
 });
 
-test('every origin: one recruit, two tier-2 branches, each with two tier-3 branches', () => {
+test('every origin: one recruit whose tree reaches tier 4; each step goes up one tier and stays in the origin', () => {
   for (const o of Object.values(ORIGINS)) {
-    const t2 = PROMOTIONS[o.recruit]!;
-    assert.equal(t2.length, 2);
-    const t3 = t2.flatMap((k) => PROMOTIONS[k]!);
-    assert.equal(new Set(t3).size, 4);
-    assert.ok(t2.every((k) => UNITS[k].tier === 2 && UNITS[k].origin === UNITS[o.recruit].origin));
-    assert.ok(t3.every((k: UnitKind) => UNITS[k].tier === 3 && !PROMOTIONS[k] && UNITS[k].origin === UNITS[o.recruit].origin));
+    const seen = new Set<UnitKind>();
+    const walk = (k: UnitKind) => {
+      seen.add(k);
+      for (const n of PROMOTIONS[k] ?? []) {
+        assert.equal(UNITS[n].tier, UNITS[k].tier! + 1, `${k} -> ${n}`);
+        assert.equal(UNITS[n].origin, UNITS[o.recruit].origin);
+        walk(n);
+      }
+    };
+    assert.equal(UNITS[o.recruit].tier, 1);
+    assert.ok(PROMOTIONS[o.recruit]!.length >= 2, 'at least two ways out of recruit');
+    walk(o.recruit);
+    assert.ok([...seen].some((k) => UNITS[k].tier === 4), 'some line reaches tier 4');
   }
+  // every ally kind sits in some tree
+  const all = Object.values(ORIGINS).flatMap((o) => { const out: UnitKind[] = []; const go = (k: UnitKind) => { out.push(k); (PROMOTIONS[k] ?? []).forEach(go); }; go(o.recruit); return out; });
+  for (const [k, u] of Object.entries(UNITS)) if (u.tier) assert.ok(all.includes(k as UnitKind), `${k} unreachable`);
   const army = start('coast', 1, 9);
   const s = army.soldiers[0];
   s.xp = promoteXp('conscript');
