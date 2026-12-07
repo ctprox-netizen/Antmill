@@ -6,7 +6,7 @@ export type UnitKind =
   | 'woodsman' | 'hunter' | 'longbow' | 'marksman' | 'swordbow' | 'skirmisher' | 'bladedancer' | 'horseArcher'
   | 'lancer' | 'knight'
   | 'heroRally' | 'heroWall'
-  | 'skeleton' | 'charger' | 'shieldSkel' | 'archerSkel' | 'armoredSkel' | 'general';
+  | 'skeleton' | 'charger' | 'shieldSkel' | 'archerSkel' | 'armoredSkel' | 'spearSkel' | 'shaman' | 'general';
 
 export interface UnitStats {
   name: string;
@@ -75,6 +75,8 @@ export const UNITS: Record<UnitKind, UnitStats> = {
   archerSkel: { name: '망자 궁수', hp: 25, dmg: 6, cooldown: 2.0, range: 6, speed: 1.6, ranged: true, note: '' },
   armoredSkel: { name: '갑옷 망자', hp: 55, dmg: 8, cooldown: 1.5, range: MELEE, speed: 1.3, armor: 0.55, note: '' },
   charger: { name: '망자 돌격병', hp: 35, dmg: 8, cooldown: 1.2, range: MELEE, speed: 4.0, charge: true, note: '' },
+  spearSkel: { name: '망자 창병', hp: 40, dmg: 7, cooldown: 1.4, range: MELEE + 0.4, speed: 1.5, antiCharge: true, note: '' },
+  shaman: { name: '망자 주술사', hp: 30, dmg: 4, cooldown: 1.8, range: 5, speed: 1.5, ranged: true, note: '' },
   general: { name: '망자 장군', hp: 220, dmg: 16, cooldown: 1.8, range: MELEE + 0.3, speed: 1.4, armor: 0.8, note: '' },
 };
 
@@ -134,24 +136,47 @@ export const BATTLE = {
 /** Enemies per wave on the nth island fought (1-based). A boss island adds a general to its last wave. */
 export const WAVES = {
   base: [2, 2, 3], // gentle: a run starts with one hero and two recruits
-  growth: [1, 1, 2],
+  growth: [1, 1, 1], // slow: the dead grow by tier (FOES) more than by number
   // from which island each kind of undead starts to rise (before that, its share goes to plain skeletons)
-  from: { charger: 1, shieldSkel: 2, archerSkel: 3, armoredSkel: 4 } as Partial<Record<UnitKind, number>>,
+  from: { charger: 1, shieldSkel: 2, archerSkel: 3, armoredSkel: 4, spearSkel: 4, shaman: 5 } as Partial<Record<UnitKind, number>>,
 };
+
+/** The dead grow stronger the further the run goes: tier 1 on the first islands, 2 from the 4th, 3 by the 9th. */
+export const FOES = {
+  tierPower: 1.25, // health and damage, per tier above the first
+  // tier 3 archers loose two arrows at once; tier 3 chargers charge again after every run-up
+  generalFirst: 0.7, // the general's health and damage while the dead are still tier 1 (the run's first boss)
+  raiseEvery: 6, // a shaman calls one of the fallen dead back up this often
+  raiseRadius: 5,
+  raiseHp: 0.6, // of its health
+};
+/** The tier of one of the dead on the nth island: 1 to 3, mixed on the islands in between. */
+export const foeTier = (n: number, rand: () => number) => {
+  const x = Math.min(2, Math.max(0, (n - 3) / 3));
+  return Math.min(3, 1 + Math.floor(x) + (rand() < x - Math.floor(x) ? 1 : 0));
+};
+/** The tiers the dead can come in on the nth island, lowest and highest. */
+export const foeTiers = (n: number): [number, number] => [foeTier(n, () => 1), foeTier(n, () => 0)];
+
+const SHORT: Partial<Record<UnitKind, string>> = { charger: '돌격', shieldSkel: '방패', archerSkel: '궁수', armoredSkel: '갑옷', spearSkel: '창병', shaman: '주술사' };
+/** What a field's dead mostly are on the nth island, for the map: its two biggest shares already risen. */
+export const lineup = (field: Field, n: number) =>
+  (Object.entries(FIELDS[field].mix) as [UnitKind, number][])
+    .filter(([k]) => n >= (WAVES.from[k] ?? 1)).sort((a, b) => b[1] - a[1]).slice(0, 2).map(([k]) => SHORT[k]!);
 
 /** Kinds of battlefield. Each shapes the ground and which of the dead rise there (share of a wave; the rest are skeletons). */
 export type Field = 'coast' | 'plain' | 'pass' | 'forest' | 'town';
 export const FIELDS: Record<Field, { name: string; note: string; trees: number; mix: Partial<Record<UnitKind, number>> }> = {
   coast: { name: '해안', note: '언덕 한두 개와 해안. 높은 곳을 잡아라', trees: 0.12,
-    mix: { charger: 0.25, shieldSkel: 0.2, archerSkel: 0.15, armoredSkel: 0.12 } },
+    mix: { charger: 0.25, shieldSkel: 0.2, archerSkel: 0.15, armoredSkel: 0.12, spearSkel: 0.1, shaman: 0.05 } },
   plain: { name: '평원', note: '넓은 평지. 기병이 달리기 좋고, 돌격 해골이 많다', trees: 0.04,
-    mix: { charger: 0.45, shieldSkel: 0.1, archerSkel: 0.1, armoredSkel: 0.08 } },
+    mix: { charger: 0.45, shieldSkel: 0.1, archerSkel: 0.1, armoredSkel: 0.08, spearSkel: 0.15, shaman: 0.05 } },
   pass: { name: '고개', note: '높은 능선 사이 좁은 골짜기. 길목을 막아라. 방패와 활 든 망자가 많다', trees: 0.08,
-    mix: { charger: 0.1, shieldSkel: 0.3, archerSkel: 0.25, armoredSkel: 0.12 } },
+    mix: { charger: 0.1, shieldSkel: 0.3, archerSkel: 0.25, armoredSkel: 0.12, spearSkel: 0.1, shaman: 0.08 } },
   forest: { name: '숲', note: '빽빽한 나무. 나무 사이에선 화살을 덜 맞고, 숲 너머로는 쏠 수 없다', trees: 0.65,
-    mix: { charger: 0.2, shieldSkel: 0.15, archerSkel: 0.05, armoredSkel: 0.1 } },
+    mix: { charger: 0.2, shieldSkel: 0.15, archerSkel: 0.05, armoredSkel: 0.1, spearSkel: 0.05, shaman: 0.1 } },
   town: { name: '시가지', note: '건물 사이 골목 싸움. 건물 너머로는 쏠 수 없다. 갑옷 해골이 많다', trees: 0.03,
-    mix: { charger: 0.1, shieldSkel: 0.25, archerSkel: 0.1, armoredSkel: 0.25 } },
+    mix: { charger: 0.1, shieldSkel: 0.25, archerSkel: 0.1, armoredSkel: 0.25, spearSkel: 0.1, shaman: 0.08 } },
 };
 export const FIELD_LIST = Object.keys(FIELDS) as Field[];
 export const wavesFor = (n: number) => WAVES.base.map((b, i) => b + (n - 1) * WAVES.growth[i]);

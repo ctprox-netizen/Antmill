@@ -1,5 +1,5 @@
 // Screens, input and the game loop.
-import { BATTLE, CAMPAIGN, FIELDS, FIELD_LIST, HERO_LEVEL, ORIGINS, PROMOTIONS, SKILLS, UNITS, promoteXp, type UnitKind } from './data.ts';
+import { BATTLE, CAMPAIGN, FIELDS, FIELD_LIST, foeTiers, lineup, HERO_LEVEL, ORIGINS, PROMOTIONS, SKILLS, UNITS, promoteXp, type Field, type UnitKind } from './data.ts';
 import { makeIsland } from './island.ts';
 import {
   HERO_POOL, campaignWon, canHire, heroPower, heroesLeft, hire, joinHero, newArmy, nextChapter, promote, promotions,
@@ -161,7 +161,7 @@ function showMap() {
   const r = army.route;
   $('map-title').textContent = `${r.chapter}장 · ${army.island}번째 섬을 향해`;
   $('map-gold').textContent = `금 ${army.gold} · 병사 ${army.soldiers.length}명`;
-  const W = 100, H = 72, cols = r.rows.length;
+  const W = 100, H = 84, cols = r.rows.length;
   const pos = (row: number, i: number) => ({ x: 40 + row * W, y: 30 + ((i + 0.5) / r.rows[row].length) * H * 3 });
   const ns = 'http://www.w3.org/2000/svg';
   const svg = document.createElementNS(ns, 'svg');
@@ -184,6 +184,8 @@ function showMap() {
     if (ri <= r.row) g.classList.add('past');
     const name = p.type === 'village' ? `${ORIGINS[p.origin!].name} 마을` : p.type === 'boss' ? `장군 · ${FIELDS[p.field!].name}` : FIELDS[p.field!].name;
     g.innerHTML = `<circle cx="${x}" cy="${y}" r="22"/><text x="${x}" y="${y}">${ICON[p.type]}</text><text class="label" x="${x}" y="${y + 36}">${name}</text>`;
+    // what rises there: the next places only, where the island number is certain
+    if (p.field && ri === r.row + 1) g.innerHTML += `<text class="foes" x="${x}" y="${y + 50}">${foeLine(p.field, army.island)}</text>`;
     if (reachable) {
       g.setAttribute('tabindex', '0');
       g.setAttribute('role', 'button');
@@ -196,6 +198,11 @@ function showMap() {
   }));
   $('route').replaceChildren(svg);
 }
+
+const foeLine = (f: Field, n: number) => {
+  const [lo, hi] = foeTiers(n);
+  return `${lineup(f, n).join('·') || '망자'} · ${lo === hi ? lo : `${lo}~${hi}`}티어`;
+};
 
 function enter(col: number) {
   const p = go(army.route, col);
@@ -266,7 +273,7 @@ let picked: Pick | null = null;
 function renderSetup() {
   const boss = here()?.type === 'boss';
   $('setup-title').innerHTML = beforeBattle
-    ? `${army.island}번째 섬 · ${FIELDS[here()!.field!].name}${boss ? ' <span class="boss">· 망자 장군이 온다</span>' : ''}<small class="note">${FIELDS[here()!.field!].note}</small>`
+    ? `${army.island}번째 섬 · ${FIELDS[here()!.field!].name}${boss ? ' <span class="boss">· 망자 장군이 온다</span>' : ''}<small class="note">${FIELDS[here()!.field!].note} · 주력 ${foeLine(here()!.field!, army.island)}</small>`
     : '부대';
   $('gold').textContent = `금 ${army.gold} · 병사 ${army.soldiers.length}/${CAMPAIGN.armySize}`;
   $('start').hidden = !beforeBattle;

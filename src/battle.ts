@@ -1,6 +1,6 @@
 // One island battle to the last man, simulated without any drawing. Every unit moves and fights on its own;
 // tiles only decide where you can walk (cliffs need a ramp) and how high you stand.
-import { BATTLE, CAMPAIGN, FIELDS, MELEE, SKILLS, UNITS, WAVES, wavesFor, type UnitKind } from './data.ts';
+import { BATTLE, CAMPAIGN, FIELDS, FOES, MELEE, SKILLS, UNITS, WAVES, foeTier, wavesFor, type UnitKind } from './data.ts';
 import { dist, fromWorld, key, neighbours, rng, toWorld } from './hex.ts';
 import { linked, propAt, steps, walk, type Island, type Tile } from './island.ts';
 import { heroPower, type Army, type BattleResult } from './army.ts';
@@ -26,7 +26,10 @@ export interface Unit {
   fallen: boolean;
   kills: number;
   near: number; // foes that fell close by to someone else's blow, for experience
-  power: number; // health and damage multiplier (hero level)
+  power: number; // health and damage multiplier (hero level, or the tier of one of the dead)
+  tier: number; // the dead: 1 to 3; allies 0
+  raised?: boolean; // a fallen body a shaman already called back up
+  calls?: number; // shamans: when it may call up the next body
   facing: number; // radians, 0 = +z
   route: { goal: string; from: Tile; path: Tile[] } | null;
   prog?: { x: number; z: number; t: number }; // where it was when it last checked it was getting anywhere
@@ -53,6 +56,7 @@ export interface Battle {
   n: number; // which island of the run, from 1
   boss: boolean;
   waves: UnitKind[][];
+  tiers: number[][]; // the tier of each in waves
   wave: number; // the next wave to rise
   nextWave: number; // when it rises
   t: number;
@@ -82,8 +86,9 @@ export function startBattle(island: Island, army: Army, seed: number, boss = fal
     return kinds;
   });
   if (boss) waves[waves.length - 1].push('general');
+  const tiers = waves.map((w) => w.map(() => foeTier(n, mixRand)));
   const b: Battle = {
-    island, n, boss, waves, wave: 0, nextWave: BATTLE.firstWave, t: 0, units: [], phase: 'fight', fog: new Set(), fogUntil: Infinity,
+    island, n, boss, waves, tiers, wave: 0, nextWave: BATTLE.firstWave, t: 0, units: [], phase: 'fight', fog: new Set(), fogUntil: Infinity,
     rallyUntil: new Map(), wallUntil: new Map(), skills: new Map(), events: [], won: null, rand: rng(seed), nextId: 1,
   };
   // the army starts together at its camp; everyone fights, whoever fell last time too
@@ -101,7 +106,9 @@ export function startBattle(island: Island, army: Army, seed: number, boss = fal
 function rise(b: Battle) {
   const g = b.island.graves[b.wave % b.island.graves.length], c = toWorld(b.island.camp);
   b.waves[b.wave].forEach((kind, i) => {
-    const u = addUnit(b, 'enemy', kind, g, false, 0);
+    const tier = b.tiers[b.wave][i];
+    const u = addUnit(b, 'enemy', kind, g, false, 0, FOES.tierPower ** (tier - 1) * (kind === 'general' && tier === 1 ? FOES.generalFirst : 1));
+    u.tier = tier;
     const a = i * 2.4, r = 0.3 + 0.25 * Math.sqrt(i);
     place(b, u, u.x + Math.cos(a) * r, u.z + Math.sin(a) * r);
     u.rising = 1.2;
@@ -118,7 +125,7 @@ function addUnit(b: Battle, side: Unit['side'], kind: UnitKind, tile: Tile, hero
   const c = toWorld(tile);
   const u: Unit = {
     id: b.nextId++, side, kind, hero, armyId, hp: st.hp * power, maxHp: st.hp * power, x: c.x, z: c.z, tile, post: null,
-    march: false, foe: null, think: 0, cd: 0, stun: 0, rising: 0, charged: false, fallen: false, kills: 0, near: 0, power, facing: 0, route: null,
+    march: false, foe: null, think: 0, cd: 0, stun: 0, rising: 0, charged: false, fallen: false, kills: 0, near: 0, power, tier: 0, facing: 0, route: null,
     ammo: st.ammo,
   };
   b.units.push(u);
@@ -219,6 +226,7 @@ function act(b: Battle, u: Unit, dt: number) {
   if (u.stun > 0) { u.stun -= dt; return; }
   u.cd -= dt;
   u.think -= dt;
+  if (u.kind === 'shaman') callUp(b, u);
   if (u.ghost) u.ghost = Math.max(0, u.ghost - dt);
   if (u.think <= 0) { u.think = 0.25 + b.rand() * 0.1; look(b, u); }
 
@@ -347,7 +355,7 @@ function moveTo(b: Battle, u: Unit, to: { x: number; z: number }, dt: number) {
   }
   u.facing = Math.atan2(dx, dz);
   const was = u.x + u.z;
-  if (st.mounted) u.run = (u.run ?? 0) + v;
+  if (st.mounted || st.charge) u.run = (u.run ?? 0) + v;
   place(b, u, u.x + (dx / d) * v, u.z + (dz / d) * v);
   if (u.x + u.z === was) { // wedged against a cliff corner: step back toward the middle of its tile
     const c = toWorld(u.tile);
@@ -464,8 +472,8 @@ function strike(b: Battle, u: Unit, o: Unit) {
   // a rider charges whenever it has galloped in across level ground; a foot charger only once
   const charging = st.charge && !shoot && (st.mounted
     ? (u.run ?? 0) >= BATTLE.chargeRun && u.tile.h === o.tile.h && u.tile.ramp < 0 && o.tile.ramp < 0
-    : !u.charged);
-  if (st.mounted) u.run = 0;
+    : !u.charged || (u.tier >= 3 && (u.run ?? 0) >= BATTLE.chargeRun));
+  if (st.charge) u.run = 0;
   if (charging) {
     u.charged = true;
     if (UNITS[o.kind].antiCharge) {
@@ -476,6 +484,10 @@ function strike(b: Battle, u: Unit, o: Unit) {
     dmg *= BATTLE.chargeHitMul;
   }
   hurt(b, o, dmg, u, shoot);
+  if (shoot && u.kind === 'archerSkel' && u.tier >= 3 && alive(o)) { // a second arrow on the same string
+    b.events.push({ type: 'shoot', id: u.id, target: o.id });
+    hurt(b, o, dmg, u, true);
+  }
   // a great swing carries on into whoever else stands in front, within reach
   for (let n = shoot ? 0 : st.cleave ?? 0, i = 0; n > 0 && i < b.units.length; i++) {
     const x = b.units[i];
@@ -484,6 +496,24 @@ function strike(b: Battle, u: Unit, o: Unit) {
     hurt(b, x, dmg * 0.6, u, false);
     n--;
   }
+}
+
+/** A shaman calls one of the fallen dead nearby back up now and then, weaker, and only once each. */
+function callUp(b: Battle, u: Unit) {
+  if (b.t < (u.calls ??= b.t + FOES.raiseEvery)) return;
+  const body = b.units.find((o) => o.fallen && o.side === 'enemy' && !o.raised && o.kind !== 'general' && o.kind !== 'shaman' && d2(u, o) <= FOES.raiseRadius);
+  if (!body) return;
+  u.calls = b.t + FOES.raiseEvery;
+  body.raised = true;
+  const n = addUnit(b, 'enemy', body.kind, body.tile, false, 0, body.power);
+  n.tier = body.tier;
+  n.raised = true;
+  n.hp = n.maxHp * FOES.raiseHp;
+  place(b, n, body.x, body.z);
+  n.rising = 1.2;
+  n.facing = body.facing;
+  b.events.push({ type: 'rise', id: n.id });
+  b.events.push({ type: 'skill', id: u.id });
 }
 
 /** Between blows, a melee fighter edges round its foe instead of standing still. Odd ids circle one way, even the other. */

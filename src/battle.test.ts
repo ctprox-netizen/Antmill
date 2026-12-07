@@ -4,7 +4,7 @@ import { linked, makeIsland, steps } from './island.ts';
 import { campaignWon, newArmy, rollStart, heroPower, promote, settle, hire, joinHero, type Army } from './army.ts';
 import { startBattle, step, result, useSkill, tileAt, order, hurt, sight, type Battle, type Unit } from './battle.ts';
 import { DIRS, key, rng, toWorld } from './hex.ts';
-import { BATTLE, CAMPAIGN, FIELD_LIST, FIELDS, HERO_LEVEL, ORIGINS, PROMOTIONS, UNITS, promoteXp, type Origin, type UnitKind } from './data.ts';
+import { BATTLE, CAMPAIGN, FIELD_LIST, FIELDS, FOES, HERO_LEVEL, foeTier, foeTiers, lineup, ORIGINS, PROMOTIONS, UNITS, promoteXp, type Origin, type UnitKind } from './data.ts';
 import { choices, go, type Place } from './route.ts';
 
 const start = (o: Origin, hero: number, seed: number) => newArmy(hero, Array(CAMPAIGN.startSoldiers).fill(ORIGINS[o].recruit), seed);
@@ -379,4 +379,55 @@ test('soldiers learn from kills, a little from foes falling near them, and more 
   assert.equal(xp.get(me.armyId), CAMPAIGN.xpPerKill);
   if (!mate.hero) assert.equal(xp.get(mate.armyId), Math.round(CAMPAIGN.xpNear));
   assert.equal(mate.near, 1);
+});
+
+test('the dead come in higher tiers further on: tier 1 at first, mixed in between, tier 3 by the 9th island', () => {
+  assert.deepEqual(foeTiers(1), [1, 1]);
+  assert.deepEqual(foeTiers(3), [1, 1]);
+  assert.deepEqual(foeTiers(5), [1, 2]);
+  assert.deepEqual(foeTiers(6), [2, 2]);
+  assert.deepEqual(foeTiers(9), [3, 3]);
+  const r = rng(5);
+  for (let n = 1; n <= 12; n++) for (let i = 0; i < 50; i++) { const t = foeTier(n, r); assert.ok(t >= foeTiers(n)[0] && t <= foeTiers(n)[1]); }
+  // and they rise at that tier, stronger for it
+  const army = start('coast', 1, 4);
+  army.island = 9;
+  const b = startBattle(makeIsland(4), army, 4);
+  b.nextWave = 0;
+  step(b, 0.05);
+  const foe = b.units.find((u) => u.side === 'enemy')!;
+  assert.equal(foe.tier, 3);
+  assert.ok(Math.abs(foe.maxHp - UNITS[foe.kind].hp * FOES.tierPower ** 2) < 1e-6);
+});
+
+test('a shaman calls a fallen body back up, weaker, once', () => {
+  const army = start('coast', 1, 6);
+  const b = startBattle(makeIsland(6), army, 6);
+  quiet(b);
+  const ally = b.units[0];
+  for (const u of b.units) if (u !== ally) u.fallen = true; // one ally left, so the battle goes on
+  const add = (kind: UnitKind, fallen: boolean, dx: number): Unit => {
+    const u: Unit = { ...ally, id: b.nextId++, side: 'enemy', kind, hero: false, armyId: 0, hp: fallen ? 0 : UNITS[kind].hp, maxHp: UNITS[kind].hp,
+      x: ally.x + dx, fallen, tier: 1, power: 1, rising: 0, cd: 0, think: 0, foe: null, post: null, march: false, route: null };
+    b.units.push(u);
+    return u;
+  };
+  const body = add('skeleton', true, 0.3);
+  const shaman = add('shaman', false, 0);
+  shaman.calls = 0; // ready now
+  step(b, 0.05);
+  const up = b.units.filter((u) => u.kind === 'skeleton' && !u.fallen);
+  assert.equal(up.length, 1, 'called up');
+  assert.ok(body.raised);
+  assert.ok(Math.abs(up[0].hp - UNITS.skeleton.hp * FOES.raiseHp) < 1e-6);
+  up[0].fallen = true; // down again: neither body can be called a second time
+  shaman.calls = 0;
+  step(b, 0.05);
+  assert.equal(b.units.filter((u) => u.kind === 'skeleton' && !u.fallen).length, 0, 'once only');
+});
+
+test('the map tells what mostly rises on a field, only kinds already risen that far in', () => {
+  for (const f of FIELD_LIST) assert.ok(lineup(f, 1).length >= 1);
+  assert.deepEqual(lineup('pass', 1), ['돌격']);
+  assert.deepEqual(lineup('pass', 9), ['방패', '궁수']);
 });
