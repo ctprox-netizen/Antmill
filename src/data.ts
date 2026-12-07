@@ -103,7 +103,7 @@ export const PROMOTIONS: Partial<Record<UnitKind, UnitKind[]>> = {
   skirmisher: ['bladedancer', 'horseArcher'],
 };
 /** Experience a soldier of this kind needs to be promoted. */
-export const promoteXp = (k: UnitKind) => [0, 20, 40, 70][UNITS[k].tier ?? 1];
+export const promoteXp = (k: UnitKind) => [0, 20, 60, 140][UNITS[k].tier ?? 1];
 
 export const BATTLE = {
   islandRadius: 6,
@@ -176,12 +176,11 @@ export const CAMPAIGN = {
   startSoldiers: 2,
   startGold: 40, // enough for one hire at the first village
   rerolls: 3, // free re-draws of the starting hero and recruits
-  // soldiers learn by fighting: from each kill, every point of damage dealt and taken; whoever is still standing
-  // at the end of a won battle learns most of all
+  // soldiers learn most from a kill, a little from any foe that falls near them, and survivors of a win learn some more
   xpPerKill: 10,
-  xpPerDamage: 0.1,
-  xpPerHurt: 0.08,
-  survivorXp: 15,
+  xpNear: 0.5,
+  nearRadius: 5,
+  survivorXp: 20,
   goldWin: 45, // for clearing an island
   goldPerKill: 3,
   hireCost: 40,
