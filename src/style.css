@@ -116,3 +116,5 @@ button:focus-visible { outline: 3px solid #ffd45c; outline-offset: 2px; }
 .hb.hero { width: 54px; margin-left: -27px; border-color: #e8c14a; }
 .hb.house { width: 60px; height: 13px; margin-left: -30px; }
 .hb.house span { line-height: 13px; }
+.hb.foe { width: 30px; height: 5px; margin: -3px 0 0 -15px; border-radius: 2px; }
+.hb.foe span { display: none; }
