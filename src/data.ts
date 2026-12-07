@@ -88,6 +88,7 @@ export const BATTLE = {
   heavyHit: 12, // a melee blow this hard shoves its target back
   knockback: 0.3,
   circleSpeed: 0.35, // how fast melee fighters edge round their foe between blows
+  retarget: 1, // a chaser switches to another foe only if that one is this much closer
   aggro: 6, // how far an enemy notices allies; how far an ally strays from its post to fight
   slowMo: 0.2,
   firstWave: 6, // seconds before the first fog appears
