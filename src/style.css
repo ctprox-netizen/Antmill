@@ -144,3 +144,20 @@ button:focus-visible { outline: 3px solid #ffd45c; outline-offset: 2px; }
 .tnode.ready { box-shadow: 0 0 0 3px #ffd45c; }
 
 #setup-title .note { display: block; font-size: 0.6em; font-weight: normal; opacity: 0.8; margin-top: 2px; }
+
+/* title screen: over a battle that plays itself */
+#title { position: fixed; inset: 0; pointer-events: none;
+  background: linear-gradient(90deg, rgba(14, 26, 34, 0.82) 0%, rgba(14, 26, 34, 0.45) 38%, rgba(14, 26, 34, 0) 62%); }
+#title > * { pointer-events: auto; }
+.title-card { position: absolute; left: max(6vw, env(safe-area-inset-left)); top: 50%; transform: translateY(-55%); }
+#title-name { margin: 0; font-size: clamp(56px, 11vw, 120px); letter-spacing: 0.08em; line-height: 1; color: #f3e6c4;
+  text-shadow: 0 3px 0 #7a4a1c, 0 8px 24px rgba(0, 0, 0, 0.55); }
+.title-sub { margin: 6px 0 26px 4px; font-size: clamp(16px, 2.4vw, 24px); color: #cfe0e6; letter-spacing: 0.3em; }
+#title nav { display: flex; flex-direction: column; gap: 10px; width: 220px; }
+#title nav button { min-height: 48px; font-size: 17px; text-align: left; padding-left: 18px; }
+.title-foot { position: absolute; left: max(6vw, env(safe-area-inset-left)); right: 16px; bottom: max(10px, env(safe-area-inset-bottom));
+  display: flex; justify-content: space-between; font-size: 12px; color: rgba(230, 240, 245, 0.7); }
+#howto { left: 50%; top: 50%; transform: translate(-50%, -50%); width: min(640px, 92vw); max-height: 92vh; overflow: auto; padding: 18px 22px; }
+.howto { margin: 8px 0 14px; padding-left: 20px; line-height: 1.6; }
+.howto li { margin-bottom: 6px; }
+#howto footer { display: flex; justify-content: flex-end; }

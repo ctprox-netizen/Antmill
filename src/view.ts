@@ -95,6 +95,8 @@ export class View {
   }
 
   rotate(dir: 1 | -1) { this.yawTarget += (dir * Math.PI) / 2; }
+  /** Turn the camera smoothly by an angle (the title screen's slow drift). */
+  orbit(da: number) { this.yaw += da; this.yawTarget += da; }
   zoom(f: number) { this.camera.zoom = THREE.MathUtils.clamp(this.camera.zoom * f, 0.7, 3); this.camera.updateProjectionMatrix(); }
 
   /** Move the camera focus by a screen drag in pixels. */

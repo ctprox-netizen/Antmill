@@ -1,8 +1,11 @@
 import { defineConfig } from 'vite';
 import { VitePWA } from 'vite-plugin-pwa';
+import { version } from './package.json';
 
 export default defineConfig({
   base: './',
+  // shown at the foot of the title screen; bump package.json's version with every change that ships
+  define: { __VERSION__: JSON.stringify(version), __BUILT__: JSON.stringify(new Date().toISOString().slice(0, 10)) },
   plugins: [
     VitePWA({
       registerType: 'autoUpdate',
