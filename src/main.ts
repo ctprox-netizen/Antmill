@@ -27,7 +27,7 @@ let toastTimer = 0;
 const islandSeed = () => runSeed * 97 + army.island;
 
 const assets = await loadAssets((d, n) => ($('load-pct').textContent = `${Math.round((d / n) * 100)}%`));
-const view = new View(canvas, assets);
+const view = new View(canvas, assets, $('bars'));
 const preview = new Preview($<HTMLCanvasElement>('preview'));
 $('loading').hidden = true;
 addEventListener('resize', () => view.resize());

@@ -52,6 +52,10 @@ export class View {
   private bolts: { mesh: THREE.Mesh; from: THREE.Vector3; to: THREE.Vector3; t: number }[] = [];
   private bits: { m: THREE.Mesh; v: THREE.Vector3; floor: number; life: number; max: number; size: number; spin: THREE.Vector3 }[] = [];
   private shake = 0;
+  private flames: { m: THREE.Mesh; v: THREE.Vector3; life: number; max: number; size: number; grow: number }[] = [];
+  // health bars drawn as page elements over the canvas: crisp text at any zoom (allies and houses; enemies keep a sprite)
+  private tags = new Map<string, { el: HTMLElement; fill: HTMLElement; text: HTMLElement; shown: string }>();
+  private houseSpots = new Map<string, { tile: Tile; pos: THREE.Vector3; ruinT: number }>();
   private marker: THREE.Mesh;
   private markerT = 0;
   private world = new THREE.Group();
@@ -61,7 +65,7 @@ export class View {
   readonly focus = new THREE.Vector3();
   readonly selected = new Set<number>(); // ally unit ids
 
-  constructor(private canvas: HTMLCanvasElement, private assets: Assets) {
+  constructor(private canvas: HTMLCanvasElement, private assets: Assets, private overlay: HTMLElement) {
     this.renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
     this.renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
     this.renderer.shadowMap.enabled = true;
@@ -113,6 +117,11 @@ export class View {
     this.units.clear();
     for (const p of this.bits) this.scene.remove(p.m);
     this.bits = [];
+    for (const p of this.flames) this.scene.remove(p.m);
+    this.flames = [];
+    this.overlay.replaceChildren();
+    this.tags.clear();
+    this.houseSpots.clear();
     this.houses.clear();
     this.ground = null;
     this.focus.set(0, 0, 0);
@@ -163,6 +172,7 @@ export class View {
       o.traverse((m) => { m.castShadow = true; m.receiveShadow = true; });
       this.world.add(o);
       this.houses.set(key(t), o);
+      this.houseSpots.set(key(t), { tile: t, pos: o.position.clone(), ruinT: -1 });
     });
   }
 
@@ -218,7 +228,7 @@ export class View {
       const fighting = !!foe && Math.hypot(foe.x - u.x, foe.z - u.z) < UNITS[u.kind].range + 1.2;
       v.fig.update(dt, v.running && u.rising <= 0, fighting);
 
-      const hurt = u.hp < u.maxHp;
+      const hurt = u.hp < u.maxHp && u.side === 'enemy';
       v.bar.visible = hurt;
       if (hurt) {
         const w = 0.6 * (u.hero ? 1.4 : 1);
@@ -278,6 +288,82 @@ export class View {
     }
     this.camera.lookAt(this.focus);
     this.renderer.render(this.scene, this.camera);
+    this.fire(dt);
+    this.drawTags();
+  }
+
+  /** Burning houses: smoke from three quarters health, flames from half, more of both the lower it gets; ruins smoulder. */
+  private fire(dt: number) {
+    const b = this.b!;
+    for (const [k, spot] of this.houseSpots) {
+      const hp = b.houses.get(k) ?? 0, r = hp / BATTLE.houseHp;
+      if (spot.ruinT >= 0) spot.ruinT += dt;
+      const smoke = spot.ruinT >= 0 ? Math.max(0, 6 - spot.ruinT * 0.4) : r < 0.75 ? (0.75 - r) * 16 : 0;
+      const flame = spot.ruinT >= 0 ? Math.max(0, 10 - spot.ruinT * 2) : r < 0.5 ? (0.5 - r) * 80 + 6 : 0;
+      for (let n = poisson(smoke * dt); n > 0; n--) this.flame(spot.pos, SMOKE[Math.floor(Math.random() * SMOKE.length)], 0.6, 1.6, 0.13, 1.4);
+      for (let n = poisson(flame * dt); n > 0; n--) this.flame(spot.pos, FIRE[Math.floor(Math.random() * FIRE.length)], 0.9, 0.6, 0.24, -1);
+    }
+    for (const p of this.flames) {
+      p.life += dt;
+      p.m.position.addScaledVector(p.v, dt);
+      p.v.x *= 1 - dt; p.v.z *= 1 - dt;
+      const k = p.life / p.max;
+      p.m.scale.setScalar(Math.max(0.01, p.size * (p.grow > 0 ? 1 + k * p.grow : 1 - k) * Math.min(1, (1 - k) * 4)));
+      p.m.rotation.y += dt * 2;
+      if (p.life >= p.max) this.scene.remove(p.m);
+    }
+    this.flames = this.flames.filter((p) => p.life < p.max);
+  }
+
+  private flame(at: THREE.Vector3, mat: THREE.Material, rise: number, life: number, size: number, grow: number) {
+    const m = new THREE.Mesh(BLOB, mat);
+    const a = Math.random() * Math.PI * 2, r = Math.random() * 0.55;
+    m.position.set(at.x + Math.sin(a) * r, at.y + 0.5 + Math.random() * 0.7, at.z + Math.cos(a) * r);
+    this.scene.add(m);
+    this.flames.push({ m, v: new THREE.Vector3((Math.random() - 0.5) * 0.3, rise * (0.7 + Math.random() * 0.6), (Math.random() - 0.5) * 0.3),
+      life: 0, max: life * (0.7 + Math.random() * 0.6), size: size * (0.7 + Math.random() * 0.6), grow });
+  }
+
+  /** Health bars with numbers over allies (always) and standing houses. */
+  private drawTags() {
+    const b = this.b!;
+    const r = this.canvas.getBoundingClientRect();
+    const seen = new Set<string>();
+    const tag = (id: string, cls: string, x: number, y: number, z: number, hp: number, max: number) => {
+      seen.add(id);
+      let t = this.tags.get(id);
+      if (!t) {
+        const el = document.createElement('div'), fill = document.createElement('i'), text = document.createElement('span');
+        el.className = `hb ${cls}`;
+        el.append(fill, text);
+        this.overlay.append(el);
+        t = { el, fill, text, shown: '' };
+        this.tags.set(id, t);
+      }
+      const p = new THREE.Vector3(x, y, z).project(this.camera);
+      const off = p.z > 1 || p.x < -1.2 || p.x > 1.2 || p.y < -1.2 || p.y > 1.2;
+      t.el.style.display = off ? 'none' : '';
+      if (off) return;
+      t.el.style.transform = `translate(${((p.x + 1) / 2) * r.width}px, ${((1 - p.y) / 2) * r.height}px)`;
+      const now = `${Math.ceil(hp)}/${max}`;
+      if (now !== t.shown) {
+        t.shown = now;
+        const f = hp / max;
+        t.fill.style.width = `${f * 100}%`;
+        t.fill.style.background = cls.includes('house') ? (f > 0.5 ? '#e6b450' : f > 0.25 ? '#ef7a2a' : '#e03c22') : f > 0.5 ? '#5fd35f' : f > 0.25 ? '#e8c440' : '#e8503a';
+        t.text.textContent = now;
+      }
+    };
+    for (const v of this.units.values()) {
+      const u = v.unit;
+      if (u.side !== 'ally' || u.fallen) continue;
+      tag(`u${u.id}`, u.hero ? 'hero' : this.selected.has(u.id) ? 'sel' : '', u.x, v.y + (u.hero ? 1.15 : 0.95), u.z, u.hp, Math.round(u.maxHp));
+    }
+    for (const [k, spot] of this.houseSpots) {
+      const hp = b.houses.get(k) ?? 0;
+      if (hp > 0) tag(`h${k}`, 'house', spot.pos.x, spot.pos.y + 2.1, spot.pos.z, hp, BATTLE.houseHp);
+    }
+    for (const [id, t] of this.tags) if (!seen.has(id)) { t.el.remove(); this.tags.delete(id); }
   }
 
   private onEvent(e: Battle['events'][number]) {
@@ -333,6 +419,8 @@ export class View {
           ruin.scale.copy(o.scale);
           this.world.remove(o);
           this.world.add(ruin);
+          const spot = this.houseSpots.get(key(e.tile));
+          if (spot) { spot.ruinT = 0; this.burst(spot.pos.clone().setY(spot.pos.y + 0.8), '#5a5550', 14, 2.2, null, 0.14, 1.4, spot.pos.y); }
         }
         break;
       }
@@ -534,4 +622,9 @@ function terrain(island: Island) {
 export const kindName = (k: UnitKind) => UNITS[k].name;
 export { kindColor } from './figure.ts';
 const BIT = new THREE.BoxGeometry(1, 1, 1);
+const BLOB = new THREE.IcosahedronGeometry(0.6, 0);
+const FIRE = ['#ffd84a', '#ff9a2a', '#f05a1c'].map((c) => new THREE.MeshBasicMaterial({ color: c }));
+const SMOKE = ['#4a4644', '#6a6562', '#8a8582'].map((c) => new THREE.MeshLambertMaterial({ color: c, flatShading: true }));
+/** How many things happen this frame, for a rate of `mean` per frame on average. */
+function poisson(mean: number) { let n = 0; for (let l = Math.exp(-mean), p = Math.random(); p > l; p *= Math.random()) n++; return n; }
 const BIT_MATS = new Map<string, THREE.Material>();
