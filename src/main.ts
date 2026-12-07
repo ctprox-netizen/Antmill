@@ -2,7 +2,7 @@
 import { BATTLE, CAMPAIGN, HERO_LEVEL, ORIGINS, PROMOTIONS, SKILLS, UNITS, promoteXp, type UnitKind } from './data.ts';
 import { makeIsland } from './island.ts';
 import {
-  HERO_POOL, canHire, headcount, heroPower, heroesLeft, hire, joinHero, newArmy, nextChapter, promote, promotions,
+  HERO_POOL, campaignWon, canHire, headcount, heroPower, heroesLeft, hire, joinHero, newArmy, nextChapter, promote, promotions,
   rollStart, settle, type Army, type Hero,
 } from './army.ts';
 import { rng } from './hex.ts';
@@ -348,11 +348,17 @@ function finish(won: boolean) {
     ...rep.levelUps.map((h) => el('p', { className: 'up' }, `${h.name} 레벨 ${h.level}!`)),
   );
   const next = $<HTMLButtonElement>('next');
-  next.hidden = !won;
+  const done = won && campaignWon(army);
+  if (done) {
+    $('end-title').textContent = `${army.route.chapter}장 클리어!`;
+    $('end-body').prepend(el('p', { className: 'up' }, `마지막 망자 장군이 쓰러졌다. 군도에 다시 아침이 온다. (섬 ${army.island - 1}곳, 장수 ${army.heroes.length}명, 병사 ${army.soldiers.length}명)`));
+  }
+  $('again').textContent = done ? '새로 시작' : '처음부터';
+  next.hidden = !won || done;
   const recruit = $('recruit');
-  recruit.hidden = !rep.newHero;
-  next.disabled = rep.newHero;
-  if (rep.newHero) {
+  recruit.hidden = !rep.newHero || done;
+  next.disabled = rep.newHero && !done;
+  if (rep.newHero && !done) {
     recruit.replaceChildren(el('p', {}, '망자 장군을 물리쳤다. 함께할 장수를 고르세요'), ...heroesLeft(army).map((h) =>
       el('button', { onclick: () => { joinHero(army, h.id); recruit.hidden = true; next.disabled = false; } },
         h.name, el('small', {}, `${UNITS[h.kind].name} · ${SKILLS[h.skill].name}`))));

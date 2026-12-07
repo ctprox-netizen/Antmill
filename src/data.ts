@@ -153,6 +153,7 @@ export const SKILLS = {
 };
 
 export const CAMPAIGN = {
+  chapters: 1, // beat the last general of this chapter and the run is won (3 planned; only the first is built)
   armySize: 18, // soldiers; heroes come on top
   startSoldiers: 2,
   startGold: 40, // enough for one hire at the first village
