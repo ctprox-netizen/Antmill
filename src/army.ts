@@ -75,7 +75,7 @@ export function gainXp(h: Hero, xp: number) {
   return up;
 }
 
-export const heroPower = (h: Hero) => 1 + (h.level - 1) * HERO_LEVEL.perLevel;
+export const heroPower = (h: Hero) => HERO_LEVEL.start + (h.level - 1) * HERO_LEVEL.perLevel;
 
 export const hero = (army: Army, id: number) => army.heroes.find((h) => h.id === id)!;
 export const heroesLeft = (army: Army) => HERO_POOL.filter((h) => !army.heroes.some((o) => o.id === h.id));

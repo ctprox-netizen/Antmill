@@ -1068,9 +1068,10 @@ let chargeTold = false; // the general's first charge of a battle gets a word of
 function frame(now: number) {
   const real = Math.min(0.05, (now - last) / 1000);
   last = now;
-  const scale = !fighting || paused ? 0 : boxing || dragging ? BATTLE.slowMo : 1; // time slows while you drag a selection or a card
+  // time slows while you drag a selection or a card; a battle runs a little under real time throughout (BATTLE.tempo)
+  const scale = (!fighting || paused ? 0 : boxing || dragging ? BATTLE.slowMo : 1) * BATTLE.tempo;
   if (demo) { // the title screen's battle: no toasts or results; a fresh one a little after it ends
-    step(battle, real);
+    step(battle, real * BATTLE.tempo);
     view.orbit(real * 0.12);
     // the camera drifts after the fight: the middle of everyone still standing
     const up = battle.units.filter((u) => !u.fallen && u.rising <= 0);
@@ -1099,7 +1100,7 @@ function frame(now: number) {
     keyPan(real);
     coachTick();
   }
-  view.frame(real * (fighting ? scale : 1), real);
+  view.frame(real * (fighting ? scale : demo ? BATTLE.tempo : 1), real);
   if (!$('begin').hidden || !$('setup').hidden) preview.frame(real);
   requestAnimationFrame(frame);
 }

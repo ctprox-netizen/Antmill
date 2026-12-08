@@ -111,14 +111,14 @@ export const PROMOTIONS: Partial<Record<UnitKind, UnitKind[]>> = {
   skirmisher: ['bladedancer', 'horseArcher'],
 };
 /** Experience a soldier of this kind needs to be promoted. */
-export const promoteXp = (k: UnitKind) => [0, 20, 60, 140][UNITS[k].tier ?? 1];
+export const promoteXp = (k: UnitKind) => [0, 40, 100, 160][UNITS[k].tier ?? 1];
 /** A kind whose line ends at tier 3: reached sooner, and it can still grow into 숙련 ★. */
 export const finalKind = (k: UnitKind) => UNITS[k].tier === 3 && !PROMOTIONS[k];
 /** What one step up costs: a line that ends at tier 3 is reached sooner. */
 export const promoteCost = (from: UnitKind, to: UnitKind) => (finalKind(to) ? MASTERY.fastXp : promoteXp(from));
 /** 숙련 ★: a soldier at the end of a tier-3 line that keeps learning. */
 export const MASTERY = {
-  fastXp: 40, // tier 2 to a tier-3 line end, instead of 60
+  fastXp: 70, // tier 2 to a tier-3 line end, instead of 100
   xp: 100, // more experience after that for the star
   power: { guardsman: 1.3, javelineer: 1.6, axethrower: 1.6, arbalest: 1.25, repeater: 1.9, swordbow: 1.7, bladedancer: 1.4, horseArcher: 1.9 } as Partial<Record<UnitKind, number>>, // health and damage: the lines that fall off most get the most
   def: 2, // and 방어력
@@ -138,6 +138,7 @@ export const MASTERY = {
 };
 
 export const BATTLE = {
+  tempo: 0.8, // battles play at this share of real time: a calmer pace to read and order
   lineReach: 1.3, // 대열: a foot soldier with another close-fighter this near stands in line
   lineCut: 0.7, // and takes this much of every blow
   marchHalt: 0.6, // a bow on the march stops this long to loose a shot, then walks on
@@ -175,8 +176,8 @@ export const BATTLE = {
 
 /** Enemies per wave on the nth island fought (1-based). A boss island adds a general to its last wave. */
 export const WAVES = {
-  base: [1, 2, 2], // gentle: a run starts with one hero and two recruits
-  growth: [0.7, 0.7, 0.7], // slow: the dead grow by tier (FOES) more than by number; a chapter has some 8 islands
+  base: [2, 3, 4], // gentle: a run starts with one hero and two recruits
+  growth: [0.5, 0.5, 0.5], // slow: the dead grow by tier (FOES) more than by number; a chapter has some 8 islands
   // from which island each kind of undead starts to rise (before that, its share goes to plain skeletons)
   from: { charger: 1, shieldSkel: 2, archerSkel: 3, armoredSkel: 4, spearSkel: 4, shaman: 5 } as Partial<Record<UnitKind, number>>,
 };
@@ -372,7 +373,7 @@ export const CAMPAIGN = {
   xpPerKill: 10,
   xpNear: 0.5,
   nearRadius: 5,
-  survivorXp: 20,
+  survivorXp: 10,
   goldWin: 45, // for clearing an island
   goldPerKill: 3,
   hireCost: 55,
@@ -383,6 +384,7 @@ export const HERO_LEVEL = {
   xpPerKill: 8,
   winXp: 20,
   xpToNext: (level: number) => 40 * level, // about level 3 to 5 by the end of chapter 1
+  start: 0.85, // a fresh hero's health and damage, as a share of its kind's
   perLevel: 0.08, // +8% health and damage per level above 1
   max: 10,
 };

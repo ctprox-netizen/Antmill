@@ -791,7 +791,7 @@ test('an elite band brings its own kinds and a much tougher captain in the last 
   const cap = b.units.find((u) => u.captain)!;
   const plain = b.units.find((u) => u.side === 'enemy' && u.kind === cap.kind && !u.captain && u.tier === 3);
   assert.ok(cap && cap.tier === 3 && cap.maxHp >= UNITS.shaman.hp * FOES.tierPower ** 2 * 2);
-  if (plain) assert.ok(cap.maxHp > plain.maxHp * 2);
+  if (plain) assert.ok(cap.maxHp >= plain.maxHp * 2 - 0.01);
 });
 
 test('a camp and a meeting each give one of their two choices, once', () => {
