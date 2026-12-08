@@ -4,7 +4,7 @@ import { linked, makeIsland, steps } from './island.ts';
 import { campaignWon, learn, perkChoice, newArmy, rollStart, heroPower, promote, settle, hire, joinHero, PRISONERS, type Army } from './army.ts';
 import { has, startBattle, step, result, tileAt, order, hurt, sight, type Battle, type Unit } from './battle.ts';
 import { DIRS, key, rng, toWorld } from './hex.ts';
-import { BATTLE, CAMPAIGN, FIELD_LIST, FIELDS, FOES, HERO_PERKS, PERKS, PERK_LEVELS, HERO_LEVEL, foeTier, foeTiers, lineup, ORIGINS, PROMOTIONS, UNITS, promoteXp, type Origin, type UnitKind } from './data.ts';
+import { BATTLE, CAMPAIGN, FIELD_LIST, FIELDS, FOES, HERO_PERKS, PERKS, PERK_LEVELS, HERO_LEVEL, foeTier, foeTiers, lineup, ORIGINS, PROMOTIONS, ROUTE, UNITS, promoteXp, type Origin, type UnitKind } from './data.ts';
 import { choices, go, type Place } from './route.ts';
 
 const start = (o: Origin, hero: number, seed: number) => newArmy(hero, Array(CAMPAIGN.startSoldiers).fill(ORIGINS[o].recruit), seed);
@@ -553,13 +553,13 @@ test('after a kill, an ally turns on the next foe near its post instead of walki
 });
 const d2p = (a: { x: number; z: number }, p: { x: number; z: number }) => Math.hypot(a.x - p.x, a.z - p.z);
 
-test('an elite island is crowded and a tier up, and winning it frees a soldier', () => {
+test('an elite island is a tier up, its number set by ROUTE.eliteCrowd, and winning it frees a soldier', () => {
   const army = newArmy(1, ['conscript'], 4);
   army.island = 4;
   const plain = startBattle(makeIsland(9, 'coast'), army, 9);
   const elite = startBattle(makeIsland(9, 'coast'), army, 9, false, true);
   const count = (b: typeof plain) => b.waves.flat().length;
-  assert.ok(count(elite) > count(plain));
+  assert.ok(Math.abs(count(elite) - count(plain) * ROUTE.eliteCrowd) <= 3);
   assert.ok(Math.min(...elite.tiers.flat()) >= 2);
   const before = army.soldiers.length;
   const res = { won: true, kills: new Map(), xp: new Map(), heroKills: new Map(), fallen: [], fallenHeroes: [] };
