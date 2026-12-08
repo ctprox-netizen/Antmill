@@ -8,7 +8,7 @@ import {
 import { PLACE_ART, RELIC_ART } from './relicArt.ts';
 import { rng } from './hex.ts';
 import { choices, finished, go, type Place } from './route.ts';
-import { attack, order, result, startBattle, step, type Battle } from './battle.ts';
+import { attack, order, result, startBattle, step, type Battle, type Unit } from './battle.ts';
 import { Preview, View, kindColor, loadAssets, portrait } from './view.ts';
 import { forget, load, noteRelic, save, seenRelics, type At } from './save.ts';
 import { Sound } from './sound.ts';
@@ -651,7 +651,7 @@ let tutorial = false;
 const coarse = matchMedia('(pointer: coarse)').matches;
 const COACH = [
   coarse ? '끌어서 아군 고르기' : '마우스로 끌어 아군 고르기',
-  `땅을 ${coarse ? '탭' : '클릭'}해 이동, 적을 눌러 공격. 언덕이 유리하다`,
+  `땅을 ${coarse ? '탭' : '클릭'}해 이동, 적을 눌러 공격. 카드를 끌어 놓아도 된다`,
   coarse ? '두 손가락: 이동·확대' : '오른쪽 끌기: 이동 · 휠: 확대',
   '안개가 끼면 망자가 온다. 근접끼리 붙어 서면 대열: 받는 피해 -30%',
 ];
@@ -836,18 +836,70 @@ function tap(x: number, y: number) {
   let best: number | null = null, bd = 28;
   for (const u of allies()) { const s = view.screenOf(u); const d = Math.hypot(s.x - x, s.y - y); if (d < bd) { bd = d; best = u.id; } }
   if (best !== null) return select([best]);
-  // a foe under the finger, with someone selected: go and fight that one
-  if (view.selected.size) {
-    let foe: Battle['units'][number] | null = null, fd = 32;
-    for (const u of battle.units) if (u.side === 'enemy' && u.hp > 0 && !u.fallen && u.rising <= 0) { const s = view.screenOf(u); const d = Math.hypot(s.x - x, s.y - y); if (d < fd) { fd = d; foe = u; } }
-    if (foe) { attack(battle, [...view.selected], foe); coachSaw.ordered = true; view.showMarker(foe.x, foe.z, foe); return; }
-  }
-  const hit = view.pick(x, y);
-  if (!hit || !view.selected.size) return select([]);
-  order(battle, [...view.selected], hit);
-  coachSaw.ordered = true;
-  view.showMarker(hit.x, hit.z);
+  if (!view.selected.size) return select([]);
+  if (!command(x, y)) select([]);
 }
+
+/** A foe near a screen point: a finger-sized reach (44px), so a small figure is easy to hit. */
+function foeAt(x: number, y: number, reach = 44) {
+  let foe: Unit | null = null, fd = reach;
+  for (const u of battle.units) if (u.side === 'enemy' && u.hp > 0 && !u.fallen && u.rising <= 0) { const s = view.screenOf(u); const d = Math.hypot(s.x - x, s.y - y); if (d < fd) { fd = d; foe = u; } }
+  return foe;
+}
+
+/** Order the selection to a screen point: attack the foe there, else walk to the ground there. False if it is off the island. */
+function command(x: number, y: number) {
+  const foe = foeAt(x, y);
+  if (foe) { attack(battle, [...view.selected], foe); view.showMarker(foe.x, foe.z, foe); }
+  else {
+    const hit = view.pick(x, y);
+    if (!hit) return false;
+    order(battle, [...view.selected], hit);
+    view.showMarker(hit.x, hit.z);
+  }
+  coachSaw.ordered = true;
+  return true;
+}
+
+// drag a card onto the island: that group goes there (onto a foe: attacks it). A tap on a card still just selects.
+// With a finger, the aim sits a little above the fingertip so the finger never hides it.
+let dragging = false, justDragged = false;
+const ghost = el('div', { id: 'drag-ghost', hidden: true });
+document.body.append(ghost);
+const cardGroup = (c: HTMLElement) => (c.classList.contains('all') ? allies() : cardUnits(c.dataset.g!).filter((u) => !u.fallen)).map((u) => u.id);
+$('cards').addEventListener('pointerdown', (e) => {
+  const c = (e.target as HTMLElement).closest<HTMLElement>('.uc');
+  if (!c || !fighting) return;
+  c.setPointerCapture(e.pointerId);
+  const sx = e.clientX, sy = e.clientY, lift = e.pointerType === 'mouse' ? 0 : 48;
+  const aim = (ev: PointerEvent) => ({ x: ev.clientX, y: ev.clientY - lift });
+  const overCards = (ev: PointerEvent) => ev.clientY > $('cards').getBoundingClientRect().top - 4;
+  const move = (ev: PointerEvent) => {
+    if (!dragging && Math.hypot(ev.clientX - sx, ev.clientY - sy) < 12) return;
+    if (!dragging) {
+      dragging = true;
+      select(cardGroup(c));
+      ghost.replaceChildren(...[...c.querySelectorAll('img, .ic')].slice(0, 1).map((n) => n.cloneNode(true)));
+      ghost.hidden = false;
+    }
+    const a = aim(ev);
+    ghost.style.transform = `translate(${a.x}px, ${a.y}px)`;
+    const foe = overCards(ev) ? null : foeAt(a.x, a.y);
+    const hit = foe || overCards(ev) ? null : view.pick(a.x, a.y);
+    ghost.classList.toggle('foe', !!foe);
+    ghost.classList.toggle('off', !foe && !hit);
+    view.aim(foe ? { x: foe.x, z: foe.z, foe } : hit);
+  };
+  const up = (ev: PointerEvent) => {
+    c.removeEventListener('pointermove', move); c.removeEventListener('pointerup', up); c.removeEventListener('pointercancel', up);
+    if (!dragging) return;
+    dragging = false; justDragged = true;
+    ghost.hidden = true; view.aim(null);
+    if (ev.type === 'pointerup' && !overCards(ev)) { const a = aim(ev); command(a.x, a.y); }
+  };
+  c.addEventListener('pointermove', move); c.addEventListener('pointerup', up); c.addEventListener('pointercancel', up);
+});
+$('cards').addEventListener('click', (e) => { if (justDragged) { justDragged = false; e.stopPropagation(); e.preventDefault(); } }, true);
 
 // keyboard: WASD pans (held), Q/E rotate, Space pauses, Ctrl+A selects everyone, Esc clears
 const held = new Set<string>();
@@ -876,7 +928,7 @@ let chargeTold = false; // the general's first charge of a battle gets a word of
 function frame(now: number) {
   const real = Math.min(0.05, (now - last) / 1000);
   last = now;
-  const scale = !fighting || paused ? 0 : boxing ? BATTLE.slowMo : 1; // time slows while you drag a selection
+  const scale = !fighting || paused ? 0 : boxing || dragging ? BATTLE.slowMo : 1; // time slows while you drag a selection or a card
   if (demo) { // the title screen's battle: no toasts or results; a fresh one a little after it ends
     step(battle, real);
     view.orbit(real * 0.12);

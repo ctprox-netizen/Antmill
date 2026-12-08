@@ -63,6 +63,7 @@ export class View {
   private marker: THREE.Mesh;
   private markerT = 0;
   private markerOn: Unit | null = null;
+  private aiming = false;
   private world = new THREE.Group();
   private b: Battle | null = null;
   private yaw = Math.PI / 4;
@@ -308,7 +309,7 @@ export class View {
     }
     this.bits = this.bits.filter((p) => p.life < p.max);
 
-    this.markerT -= real;
+    if (!this.aiming) this.markerT -= real;
     this.marker.visible = this.markerT > 0;
     if (this.markerOn && this.marker.visible) this.marker.position.set(this.markerOn.x, groundAt(this.b!.island, this.markerOn.x, this.markerOn.z) + 0.06, this.markerOn.z);
     (this.marker.material as THREE.MeshBasicMaterial).opacity = Math.min(1, this.markerT * 1.5);
@@ -537,6 +538,12 @@ export class View {
     const r = this.canvas.getBoundingClientRect();
     const p = new THREE.Vector3(u.x, groundAt(this.b!.island, u.x, u.z) + 0.4, u.z).project(this.camera);
     return { x: r.left + ((p.x + 1) / 2) * r.width, y: r.top + ((1 - p.y) / 2) * r.height };
+  }
+
+  /** While a card is dragged: the ring sits where it would land (on a foe: red, on it), steady until let go. */
+  aim(p: { x: number; z: number; foe?: Unit } | null) {
+    this.aiming = !!p;
+    if (p) { this.showMarker(p.x, p.z, p.foe); this.markerT = 0.6; } else this.markerT = 0;
   }
 
   /** A small ring where a move was ordered; red and riding on the foe for an attack order. */
