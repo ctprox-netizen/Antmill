@@ -1,8 +1,8 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { linked, makeIsland, steps } from './island.ts';
-import { campaignWon, learn, perkChoice, newArmy, rollStart, heroPower, promote, settle, hire, joinHero, PRISONERS, makeCamp, meet, canChoose, promotions, type Army } from './army.ts';
-import { attack, has, hitChance, startBattle, step, result, tileAt, order, hurt, sight, type Battle, type Unit } from './battle.ts';
+import { campaignWon, learn, perkChoice, newArmy, rollStart, heroPower, promote, settle, hire, joinHero, PRISONERS, makeCamp, meet, canChoose, promotions, randomBand, type Army } from './army.ts';
+import { attack, has, hitChance, startSkirmish, startBattle, step, result, tileAt, order, hurt, sight, type Battle, type Unit } from './battle.ts';
 import { DIRS, key, rng, toWorld } from './hex.ts';
 import { BATTLE, CAMPAIGN, GENERAL, FIELD_LIST, FIELDS, FOES, HERO_PERKS, PERKS, PERK_LEVELS, HERO_LEVEL, foeTier, foeTiers, lineup, ORIGINS, PROMOTIONS, ROUTE, UNITS, MASTERY, finalKind, promoteXp, type Origin, type UnitKind } from './data.ts';
 import { choices, go, type Place } from './route.ts';
@@ -280,6 +280,18 @@ test('a line that ends at tier 3 is reached sooner, and keeps learning into ìˆ™ë
   assert.equal(u.ammo, UNITS.javelineer.ammo! + MASTERY.ammo);
   assert.ok(Object.keys(MASTERY.note).every((k) => finalKind(k as UnitKind)), 'every star note belongs to a line end');
   assert.equal(Object.keys(UNITS).filter((k) => finalKind(k as UnitKind)).length, Object.keys(MASTERY.note).length, 'and every line end has one');
+});
+
+test('the title skirmish: one host of the dead of about the same worth, rising at once; both sides hunt each other to the last', () => {
+  let won = 0;
+  for (let seed = 1; seed <= 8; seed++) {
+    const b = startSkirmish(makeIsland(seed * 7), randomBand(seed * 7), seed * 7, 1.45);
+    assert.equal(b.waves.length, 1);
+    run(b, 300);
+    assert.equal(b.phase, 'over', `skirmish ${seed} never ended`);
+    if (b.won) won++;
+  }
+  assert.ok(won > 0 && won < 8, `either side can win (${won}/8)`);
 });
 
 test('nobody dies for good, and nobody sits out: whoever fell fights in the next battle', () => {

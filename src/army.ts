@@ -26,6 +26,17 @@ export const HERO_POOL: Omit<Hero, 'level' | 'xp' | 'perks'>[] = [
   { id: 5, name: '로탄', kind: 'heroXbow' },
 ];
 
+/** A random band for the title screen's skirmish: a seasoned hero and a handful of promoted soldiers from all three peoples. */
+export function randomBand(seed: number): Army {
+  const r = rng(seed * 13 + 5);
+  const pool = (Object.keys(UNITS) as UnitKind[]).filter((k) => (UNITS[k].tier ?? 0) >= 2 && UNITS[k].origin);
+  const kinds = Array.from({ length: 5 + Math.floor(r() * 4) }, () => pool[Math.floor(r() * pool.length)]);
+  const army = newArmy(HERO_POOL[Math.floor(r() * HERO_POOL.length)].id, kinds, seed);
+  for (const h of army.heroes) { h.level = 3 + Math.floor(r() * 6); for (let c = perkChoice(h); c; c = perkChoice(h)) learn(h, c[Math.floor(r() * 2)]); }
+  for (const s of army.soldiers) if (finalKind(s.kind) && r() < 0.5) s.star = true;
+  return army;
+}
+
 /** A run starts with soldiers of these kinds (e.g. from rollStart). */
 export function newArmy(heroId: number, kinds: UnitKind[], seed: number): Army {
   const army: Army = {

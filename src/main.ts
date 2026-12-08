@@ -2,13 +2,15 @@
 import { BATTLE, CAMP, CAMPAIGN, ELITES, EVENTS, FIELDS, FIELD_LIST, foeTiers, lineup, HERO_LEVEL, FOES, WAVES, ORIGINS, PERKS, PERK_LEVELS, HERO_PERKS, PROMOTIONS, RELICS, RELIC_DROP, RELIC_LIST, ROUTE, UNITS, MASTERY, finalKind, promoteCost, type Field, type Perk, type RelicId, type UnitKind } from './data.ts';
 import { makeIsland } from './island.ts';
 import {
-  HERO_POOL, campaignWon, canHire, heroPower, heroesLeft, hire, joinHero, learn, newArmy, nextChapter, perkChoice, promote, promotions, nextXp,
+  HERO_POOL, campaignWon, canHire, heroPower, heroesLeft, hire, joinHero, learn, newArmy, nextChapter, perkChoice, promote, promotions, nextXp, randomBand,
   rollStart, settle, canChoose, makeCamp, meet, type Army, type Hero, armyCap, choose, fits, hireCost, price, wares,
 } from './army.ts';
 import { PLACE_ART, RELIC_ART } from './relicArt.ts';
 import { rng } from './hex.ts';
 import { choices, finished, go, type Place } from './route.ts';
-import { attack, order, result, startBattle, step, type Battle, type Unit } from './battle.ts';
+import { attack, order, result, startBattle, startSkirmish, step, type Battle, type Unit } from './battle.ts';
+/** The title skirmish: how much more the dead host is worth than the band, for about even odds (found by simulation). */
+const SKIRMISH_EDGE = 1.45;
 import { Preview, View, kindColor, loadAssets, portrait } from './view.ts';
 import { forget, load, noteRelic, save, seenRelics, type At } from './save.ts';
 import { Sound } from './sound.ts';
@@ -60,12 +62,9 @@ function showTitle() {
   $('coach').hidden = true;
   treeFromTitle = false;
   const seed = Date.now() % 100000, r = rng(seed);
-  const crew = newArmy(1, ['pikeman', 'guardsman', 'arbalest', 'knight', 'axeman', 'ironclad', 'longbow', 'bladedancer', 'horseArcher'], seed);
-  joinHero(crew, 2);
-  for (const h of crew.heroes) { h.level = 6; for (let c = perkChoice(h); c; c = perkChoice(h)) learn(h, c[Math.floor(r() * 2)]); }
-  crew.island = 4;
+  // a skirmish of about even odds: a random band against a host of the dead of the same worth, hunting each other to the last
   const field = FIELD_LIST[Math.floor(r() * FIELD_LIST.length)];
-  battle = startBattle(makeIsland(seed, field), crew, seed);
+  battle = startSkirmish(makeIsland(seed, field), randomBand(seed), seed, SKIRMISH_EDGE);
   view.show(battle);
   view.zoom(1.3);
   demo = true;
@@ -114,7 +113,7 @@ function renderCodex() {
     treeFromTitle = true;
     $('codex-hint').textContent = '';
     $('codex-body').className = 'codex units';
-    $('codex-body').replaceChildren(el('div', { className: 'tabs sub' }, ...originTabs(renderCodex)), el('p', { className: 'unit-note' }, '병종을 눌러 설명 보기'), el('div', { className: 'tree' }, treeOf(treeOrigin)));
+    $('codex-body').replaceChildren(el('div', { className: 'tabs sub' }, ...originTabs(renderCodex)), el('p', { className: 'unit-note' }, '병종을 눌러 자세히 보기'), el('div', { className: 'tree' }, treeOf(treeOrigin)));
   } else if (codexTab === 'relics') {
     // every relic: those ever taken on this device show what they are, the rest only their shape
     const seen = seenRelics(localStorage);
@@ -138,7 +137,7 @@ function renderCodex() {
       const st = UNITS[h.kind];
       const opt = (p: Perk) => el('div', { className: 'opt' }, el('b', {}, `${PERKS[p].name}`, el('em', {}, PERKS[p].auto ? '자동' : '패시브')), el('small', {}, PERKS[p].note));
       return el('div', { className: 'entry' },
-        el('div', { className: 'who' }, el('img', { src: portrait(h.kind), alt: '' }), el('div', {}, el('b', {}, h.name), el('span', { className: 'cls' }, st.name), el('small', {}, stat(st)), el('p', {}, st.note))),
+        el('div', { className: 'who tap', onclick: () => unitCard(h.kind, 1, `장수 ${h.name} · 레벨 1 기준`) }, el('img', { src: portrait(h.kind), alt: '' }), el('div', {}, el('b', {}, h.name), el('span', { className: 'cls' }, st.name), el('small', {}, stat(st)), el('p', {}, st.note))),
         el('div', { className: 'lv' }, ...HERO_PERKS[h.kind].map((pair, i) => el('div', { className: 'row' }, el('span', { className: 'at' }, `Lv ${PERK_LEVELS[i]}`), opt(pair[0]), el('span', { className: 'or' }, '또는'), opt(pair[1])))));
     }));
   } else {
@@ -149,7 +148,7 @@ function renderCodex() {
       const from = k === 'general' ? '장의 마지막 칸' : `${WAVES.from[k] ?? 1}번째 섬부터`;
       return el('div', { className: `entry dead${k === 'general' ? ' boss' : ''}` },
         el('div', { className: 'who' }, el('div', {}, el('b', {}, st.name), el('span', { className: 'cls' }, from), el('p', {}, st.note))),
-        el('div', { className: 'tiers' }, ...[1, 2, 3].map((t) => el('div', { className: 'tier' },
+        el('div', { className: 'tiers' }, ...[1, 2, 3].map((t) => el('div', { className: 'tier tap', onclick: () => unitCard(k, power(k, t), `망자 · ${t}티어 · ${from}`, portrait(k, t, k === 'general' ? 2.2 : 3)) },
           el('img', { src: portrait(k, t, k === 'general' ? 2.2 : 3), alt: '' }), el('b', {}, `${t}티어`),
           el('small', {}, `체력 ${Math.round(st.hp * power(k, t))} · 공격 ${Math.round(st.dmg * power(k, t) * 10) / 10}`)))));
     }));
@@ -157,6 +156,50 @@ function renderCodex() {
   $('codex-body').scrollTop = 0;
 }
 const here = (): Place | null => (army.route.row < 0 ? null : army.route.rows[army.route.row][army.route.col]);
+
+/** What a kind's stats do, one short line each. */
+function traitsOf(k: UnitKind): string[] {
+  const st = UNITS[k], out: string[] = [];
+  if (st.shield !== undefined) out.push(`방패: 화살·투척 피해 ${Math.round(st.shield * 100)}%`);
+  if (st.pierce) out.push(`관통: 방어력 ${Math.round(st.pierce * 100)}% 무시`);
+  if (st.trueAim) out.push('회피 무시');
+  if (st.shieldBreak) out.push(`방패 깨기: 방패 든 적에 ×${st.shieldBreak}`);
+  if (st.cleave) out.push(`휩쓸기: 옆의 적 ${st.cleave}명까지 60%`);
+  if (st.charge) out.push(st.mounted ? '돌격: 평지에서 달려온 첫 타 2배' : '돌격: 첫 타 2배');
+  if (st.antiCharge) out.push('돌격 저지: 돌격을 멈추고 반격 2배');
+  if (st.mounted) out.push('기마: 빠름, 비탈에서 느림');
+  if (st.ammo) out.push(`투척 ${st.ammo}회 · 붙으면 칼 (공격 ${st.melee!.dmg})`);
+  else if (st.closeIn) out.push(`적이 붙으면 칼 (공격 ${st.melee!.dmg})`);
+  return out;
+}
+
+/** A unit's full card over the codex: stats, what they do, where it comes from and leads to. Tap anywhere to close. */
+function unitCard(k: UnitKind, power = 1, sub?: string, pic = portrait(k)) {
+  const st = UNITS[k];
+  const row = (name: string, v: string) => el('div', { className: 'stat' }, el('span', {}, name), el('b', {}, v));
+  const r1 = (n: number) => String(Math.round(n * 10) / 10);
+  const from = (Object.keys(PROMOTIONS) as UnitKind[]).find((f) => PROMOTIONS[f]!.includes(k));
+  const path = [
+    ...(from ? [`승급 전: ${UNITS[from].name} (경험 ${promoteCost(from, k)})`] : []),
+    ...(PROMOTIONS[k] ? [`승급: ${PROMOTIONS[k]!.map((t) => `${UNITS[t].name} ${promoteCost(k, t)}`).join(' / ')}`] : []),
+  ];
+  const wrap = el('div', { className: 'unit-card-wrap', onclick: () => wrap.remove() },
+    el('div', { className: 'unit-card' },
+      el('div', { className: 'head' }, el('img', { src: pic, alt: '' }), el('div', {}, el('b', {}, st.name),
+        el('small', {}, sub ?? (st.origin ? `${ORIGINS[st.origin].name} · ${st.tier}티어${finalKind(k) ? ' · 완성' : ''}` : '')))),
+      el('p', { className: 'note' }, st.note),
+      el('div', { className: 'grid' },
+        row('체력', String(Math.round(st.hp * power))), row('공격력', r1(st.dmg * power)),
+        row('공격 간격', `${st.cooldown}초`), row('초당 피해', r1((st.dmg * power) / st.cooldown)),
+        row('사거리', st.ranged ? String(st.range) : '근접'), row('이동', String(st.speed)),
+        row('방어력', String(st.def ?? 0)), row('명중률', `${st.acc ?? (DEAD.includes(k) ? 90 : 95)}%`),
+        row('회피', `${st.eva ?? 0}%`)),
+      ...traitsOf(k).map((t) => el('p', { className: 'trait' }, t)),
+      ...(finalKind(k) ? [el('p', { className: 'trait star' }, `숙련 ★ (경험 ${MASTERY.xp}): 체력·공격 +${Math.round(((MASTERY.power[k] ?? 1.3) - 1) * 100)}%, 방어 +${MASTERY.def} · ${MASTERY.note[k]}`)] : []),
+      ...path.map((t) => el('p', { className: 'path' }, t)),
+      el('small', { className: 'close' }, '눌러서 닫기')));
+  $('codex').append(wrap);
+}
 
 // ---------- a unit's card: turning model on the left, stats beside it (begin and roster screens) ----------
 type Pick = { hero: Hero } | { kind: UnitKind; count?: number };
@@ -534,7 +577,7 @@ function treeOf(origin: keyof typeof ORIGINS): HTMLElement {
     const st = UNITS[k], mine = treeFromTitle ? [] : army.soldiers.filter((s) => s.kind === k);
     const ready = mine.some((s) => promotions(s).length);
     const card = el('button', { className: `tnode t${st.tier}${mine.length || treeFromTitle ? ' own' : ''}${ready ? ' ready' : ''}`, disabled: !mine.length && !treeFromTitle,
-      onclick: () => { if (!treeFromTitle) { picked = { kind: k, count: mine.length }; backToRoster(); } else { const n = document.querySelector('#codex .unit-note'); if (n) n.textContent = `${st.name} · 방어 ${st.def ?? 0} · 명중 ${st.acc ?? 95} · 회피 ${st.eva ?? 0} · ${st.note}${finalKind(k) ? ` · 숙련 ★: ${MASTERY.note[k]}` : ''}`; } } },
+      onclick: () => { if (!treeFromTitle) { picked = { kind: k, count: mine.length }; backToRoster(); } else { unitCard(k); } } },
       el('img', { src: portrait(k), alt: '' }), el('b', {}, st.name.replace(/^\S+ /, '')), el('small', {}, `${st.tier}티어 · ${finalKind(k) ? '완성 ★' : st.ranged ? '원거리' : '근접'}`),
       ...(mine.length ? [el('i', {}, `×${mine.length}`)] : []), ...(finalKind(k) ? [el('em', { className: 'fast' }, `승급 ${MASTERY.fastXp}`)] : []));
     card.title = st.note;
