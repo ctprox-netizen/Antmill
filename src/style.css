@@ -171,3 +171,32 @@ button:focus-visible { outline: 3px solid #ffd45c; outline-offset: 2px; }
 .perk-pick button { flex: 1; display: flex; flex-direction: column; align-items: flex-start; text-align: left; gap: 4px; padding: 10px; }
 .perk-pick button small { font-size: 12px; font-weight: 400; color: #cfdbe2; }
 .perk-box { margin-top: 10px; }
+/* codex */
+.codex { flex: 1; min-height: 0; overflow: auto; display: flex; flex-direction: column; gap: 8px; }
+.codex .entry { display: flex; gap: 12px; background: rgba(36, 65, 79, .55); border-radius: 12px; padding: 10px 12px; align-items: center; }
+.codex .who { display: flex; gap: 10px; align-items: center; width: 270px; flex-shrink: 0; }
+.codex .who img { width: 72px; height: 72px; flex-shrink: 0; }
+.codex .who b { display: block; font-size: 17px; }
+.codex .who .cls { display: block; color: #ffb070; font-size: 12px; }
+.codex .who small { display: block; color: #cfdbe2; font-size: 12px; margin-top: 2px; }
+.codex .who p { margin: 4px 0 0; color: #b8cbd6; font-size: 12px; line-height: 1.35; }
+.codex .lv { flex: 1; display: flex; flex-direction: column; gap: 4px; }
+.codex .row { display: flex; align-items: stretch; gap: 6px; }
+.codex .at { width: 42px; flex-shrink: 0; color: #ffd76a; font-weight: 700; font-size: 13px; align-self: center; }
+.codex .or { color: #7d97a6; font-size: 11px; align-self: center; }
+.codex .opt { flex: 1; background: rgba(20, 36, 46, .7); border-radius: 8px; padding: 5px 8px; }
+.codex .opt b { font-size: 13px; }
+.codex .opt em { font-style: normal; font-size: 10px; margin-left: 6px; padding: 1px 5px; border-radius: 4px; background: #3a6a84; color: #e8eef2; }
+.codex .opt small { display: block; font-size: 11px; color: #cfdbe2; line-height: 1.3; margin-top: 2px; }
+.codex .dead .who { width: 330px; }
+.codex .tiers { flex: 1; display: flex; gap: 8px; justify-content: space-around; }
+.codex .tier { display: flex; flex-direction: column; align-items: center; }
+.codex .tier img { width: 84px; height: 84px; }
+.codex .tier b { font-size: 12px; color: #ffd76a; }
+.codex .tier small { font-size: 11px; color: #cfdbe2; }
+.codex .boss .who b { color: #ff8a7a; }
+@media (max-height: 500px) {
+  .codex .who { width: 200px; } .codex .dead .who { width: 220px; }
+  .codex .who img { width: 52px; height: 52px; } .codex .tier img { width: 60px; height: 60px; }
+  .codex .who p { display: none; }
+}

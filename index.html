@@ -24,6 +24,7 @@
         <button id="continue" class="primary" hidden>이어하기<small></small></button>
         <button id="new-run" class="primary">새로 시작</button>
         <button id="title-tree">병종 트리</button>
+        <button id="title-codex">장수 · 망자</button>
         <button id="howto-btn">하는 법</button>
       </nav>
     </div>
@@ -54,6 +55,12 @@
     </div>
     <footer><button id="reroll"></button><button id="go" class="primary">출발</button></footer>
   </section>
+  <section id="codex" class="panel sheet wide" hidden aria-labelledby="codex-title">
+    <div class="tree-head"><h1 id="codex-title">도감</h1><div id="codex-tabs" class="tabs"></div></div>
+    <div id="codex-body" class="codex"></div>
+    <footer><span class="hint" id="codex-hint"></span><button id="codex-close" class="primary">닫기</button></footer>
+  </section>
+
   <section id="tree" class="panel sheet wide" hidden aria-labelledby="tree-title">
     <div class="tree-head"><h1 id="tree-title">병종 트리</h1><div id="tree-tabs" class="tabs"></div></div>
     <div id="tree-body" class="tree"></div>

@@ -1,5 +1,5 @@
 // Screens, input and the game loop.
-import { BATTLE, CAMPAIGN, FIELDS, FIELD_LIST, foeTiers, lineup, HERO_LEVEL, ORIGINS, PERKS, PERK_LEVELS, HERO_PERKS, PROMOTIONS, UNITS, promoteXp, type Field, type Perk, type UnitKind } from './data.ts';
+import { BATTLE, CAMPAIGN, FIELDS, FIELD_LIST, foeTiers, lineup, HERO_LEVEL, FOES, WAVES, ORIGINS, PERKS, PERK_LEVELS, HERO_PERKS, PROMOTIONS, UNITS, promoteXp, type Field, type Perk, type UnitKind } from './data.ts';
 import { makeIsland } from './island.ts';
 import {
   HERO_POOL, campaignWon, canHire, heroPower, heroesLeft, hire, joinHero, learn, newArmy, nextChapter, perkChoice, promote, promotions,
@@ -38,10 +38,10 @@ addEventListener('resize', () => view.resize());
 view.resize();
 if (import.meta.env.DEV) Object.assign(window, { game: { get battle() { return battle; }, get army() { return army; }, view, step, order } });
 
-const SCREENS = ['title', 'howto', 'begin', 'map', 'village', 'setup', 'tree', 'hud', 'end'] as const;
+const SCREENS = ['title', 'howto', 'codex', 'begin', 'map', 'village', 'setup', 'tree', 'hud', 'end'] as const;
 function show(id: (typeof SCREENS)[number]) {
   for (const s of SCREENS) $(s).hidden = s !== id;
-  if (id !== 'title' && id !== 'howto' && !(id === 'tree' && treeFromTitle)) demo = false;
+  if (id !== 'title' && id !== 'howto' && id !== 'codex' && !(id === 'tree' && treeFromTitle)) demo = false;
 }
 
 // ---------- title screen: a battle plays itself behind it while the camera drifts round ----------
@@ -82,6 +82,41 @@ $('continue').onclick = () => {
 $('howto-btn').onclick = () => show('howto');
 $('howto-close').onclick = () => show('title');
 $('title-tree').onclick = () => { treeFromTitle = true; show('tree'); renderTree(); };
+$('title-codex').onclick = () => { show('codex'); renderCodex(); };
+$('codex-close').onclick = () => show('title');
+
+// ---------- the codex: every hero with its skill choices, every kind of the dead by tier ----------
+let codexTab: 'heroes' | 'dead' = 'heroes';
+const DEAD: UnitKind[] = ['skeleton', 'charger', 'shieldSkel', 'archerSkel', 'armoredSkel', 'spearSkel', 'shaman', 'general'];
+function renderCodex() {
+  $('codex-tabs').replaceChildren(...([['heroes', '장수'], ['dead', '망자']] as const).map(([t, name]) =>
+    el('button', { className: t === codexTab ? 'on' : '', onclick: () => { codexTab = t; renderCodex(); } }, name)));
+  const stat = (st: (typeof UNITS)[UnitKind], p = 1) =>
+    `체력 ${Math.round(st.hp * p)} · 공격 ${Math.round(st.dmg * p * 10) / 10} · ${st.ranged ? `사거리 ${st.range}` : '근접'}${st.armor ? ` · 받는 피해 ${Math.round(st.armor * 100)}%` : ''}`;
+  if (codexTab === 'heroes') {
+    $('codex-hint').textContent = `3·6·9레벨에 오르면 두 기술 중 하나를 고른다. 레벨마다 체력·공격 +${Math.round(HERO_LEVEL.perLevel * 100)}%, 최대 ${HERO_LEVEL.max}레벨`;
+    $('codex-body').replaceChildren(...HERO_POOL.map((h) => {
+      const st = UNITS[h.kind];
+      const opt = (p: Perk) => el('div', { className: 'opt' }, el('b', {}, `${PERKS[p].name}`, el('em', {}, PERKS[p].auto ? '자동' : '패시브')), el('small', {}, PERKS[p].note));
+      return el('div', { className: 'entry' },
+        el('div', { className: 'who' }, el('img', { src: portrait(h.kind), alt: '' }), el('div', {}, el('b', {}, h.name), el('span', { className: 'cls' }, st.name), el('small', {}, stat(st)), el('p', {}, st.note))),
+        el('div', { className: 'lv' }, ...HERO_PERKS[h.kind].map((pair, i) => el('div', { className: 'row' }, el('span', { className: 'at' }, `Lv ${PERK_LEVELS[i]}`), opt(pair[0]), el('span', { className: 'or' }, '또는'), opt(pair[1])))));
+    }));
+  } else {
+    $('codex-hint').textContent = `망자는 섬이 깊어질수록 높은 티어로 일어난다: 1~3번째 섬 1티어, 4번째부터 2티어가 섞이고, 7번째부터 3티어. 티어마다 체력·공격 ×${FOES.tierPower}`;
+    const power = (k: UnitKind, t: number) => (k === 'general' ? (t === 1 ? FOES.generalFirst : 1 + FOES.generalPerTier * (t - 1)) : FOES.tierPower ** (t - 1));
+    $('codex-body').replaceChildren(...DEAD.map((k) => {
+      const st = UNITS[k];
+      const from = k === 'general' ? '장군 칸 (3·6·9번째 줄)' : `${WAVES.from[k] ?? 1}번째 섬부터`;
+      return el('div', { className: `entry dead${k === 'general' ? ' boss' : ''}` },
+        el('div', { className: 'who' }, el('div', {}, el('b', {}, st.name), el('span', { className: 'cls' }, from), el('p', {}, st.note))),
+        el('div', { className: 'tiers' }, ...[1, 2, 3].map((t) => el('div', { className: 'tier' },
+          el('img', { src: portrait(k, t, k === 'general' ? 2.2 : 3), alt: '' }), el('b', {}, `${t}티어`),
+          el('small', {}, `체력 ${Math.round(st.hp * power(k, t))} · 공격 ${Math.round(st.dmg * power(k, t) * 10) / 10}`)))));
+    }));
+  }
+  $('codex-body').scrollTop = 0;
+}
 const here = (): Place | null => (army.route.row < 0 ? null : army.route.rows[army.route.row][army.route.col]);
 
 // ---------- a unit's card: turning model on the left, stats beside it (begin and roster screens) ----------
