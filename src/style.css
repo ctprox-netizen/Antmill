@@ -544,3 +544,8 @@ button.primary { background: var(--primary); border-color: var(--rim); }
 .perk-head em { margin-left: auto; font-style: normal; font-weight: 800; font-size: 13px; letter-spacing: 1px; color: #2a1d0c; background: linear-gradient(#ffe08a, #e0a83a);
   padding: 3px 10px; border-radius: 999px; box-shadow: 0 0 10px rgba(255, 207, 74, 0.6); animation: learned 0.6s ease-out both; }
 @keyframes spin { to { transform: rotate(360deg); } }
+
+.codex .tabs.sub { justify-content: center; }
+.codex.units .tabs button { min-height: 30px; }
+#end .promo { color: #9fe08a; }
+.codex .unit-note { margin: 0; text-align: center; font-size: 13px; color: var(--hi); min-height: 1.4em; }

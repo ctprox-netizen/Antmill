@@ -98,20 +98,24 @@ for (const b of $('ui-pick').querySelectorAll<HTMLElement>('button')) b.onclick 
 $('settings-btn').onclick = () => { uiPick(); show('settings'); };
 $('map-home').onclick = () => showTitle(); // the run is saved: 이어하기 brings it back
 $('settings-close').onclick = () => show('title');
-$('title-tree').onclick = () => { treeFromTitle = true; show('tree'); renderTree(); };
 $('title-codex').onclick = () => { show('codex'); renderCodex(); };
 $('codex-close').onclick = () => show('title');
 
 // ---------- the codex: every hero with its skill choices, every kind of the dead by tier ----------
-let codexTab: 'heroes' | 'dead' | 'relics' = 'heroes';
+let codexTab: 'units' | 'heroes' | 'dead' | 'relics' = 'units';
 const DEAD: UnitKind[] = ['skeleton', 'charger', 'shieldSkel', 'archerSkel', 'armoredSkel', 'spearSkel', 'shaman', 'general'];
 function renderCodex() {
-  $('codex-tabs').replaceChildren(...([['heroes', '장수'], ['dead', '망자'], ['relics', '유물']] as const).map(([t, name]) =>
+  $('codex-tabs').replaceChildren(...([['units', '병종'], ['heroes', '장수'], ['dead', '망자'], ['relics', '유물']] as const).map(([t, name]) =>
     el('button', { className: t === codexTab ? 'on' : '', onclick: () => { codexTab = t; renderCodex(); } }, name)));
   const stat = (st: (typeof UNITS)[UnitKind], p = 1) =>
     `체력 ${Math.round(st.hp * p)} · 공격 ${Math.round(st.dmg * p * 10) / 10} · ${st.ranged ? `사거리 ${st.range}` : '근접'}${st.armor ? ` · 받는 피해 ${Math.round(st.armor * 100)}%` : ''}`;
   $('codex-body').className = codexTab === 'relics' ? 'codex relic-book' : 'codex';
-  if (codexTab === 'relics') {
+  if (codexTab === 'units') {
+    treeFromTitle = true;
+    $('codex-hint').textContent = '';
+    $('codex-body').className = 'codex units';
+    $('codex-body').replaceChildren(el('div', { className: 'tabs sub' }, ...originTabs(renderCodex)), el('p', { className: 'unit-note' }, '병종을 누르면 설명이 나온다'), el('div', { className: 'tree' }, treeOf(treeOrigin)));
+  } else if (codexTab === 'relics') {
     // every relic: those ever taken on this device show what they are, the rest only their shape
     const seen = seenRelics(localStorage);
     const found = RELIC_LIST.filter((r) => seen[r]).length;
@@ -517,20 +521,25 @@ $('tree-btn').onclick = () => {
 const backToRoster = () => { show('setup'); renderSetup(); }; // not showSetup: that would set up the battle again
 $('tree-close').onclick = () => (treeFromTitle ? show('title') : backToRoster());
 function renderTree() {
-  $('tree-tabs').replaceChildren(...(Object.keys(ORIGINS) as (keyof typeof ORIGINS)[]).map((o) =>
-    el('button', { className: o === treeOrigin ? 'on' : '', onclick: () => { treeOrigin = o; renderTree(); } }, ORIGINS[o].name)));
+  $('tree-tabs').replaceChildren(...originTabs(renderTree));
+  $('tree-body').replaceChildren(treeOf(treeOrigin));
+}
+const originTabs = (redo: () => void) => (Object.keys(ORIGINS) as (keyof typeof ORIGINS)[]).map((o) =>
+  el('button', { className: o === treeOrigin ? 'on' : '', onclick: () => { treeOrigin = o; redo(); } }, ORIGINS[o].name));
+/** One origin's promotion tree. From the title (the codex) a tap tells what a kind does; in a run it picks that kind in the roster. */
+function treeOf(origin: keyof typeof ORIGINS): HTMLElement {
   const node = (k: UnitKind): HTMLElement => {
     const st = UNITS[k], mine = treeFromTitle ? [] : army.soldiers.filter((s) => s.kind === k);
     const ready = mine.some((s) => promotions(s).length);
     const card = el('button', { className: `tnode t${st.tier}${mine.length || treeFromTitle ? ' own' : ''}${ready ? ' ready' : ''}`, disabled: !mine.length && !treeFromTitle,
-      onclick: () => { if (!treeFromTitle) { picked = { kind: k, count: mine.length }; backToRoster(); } } },
+      onclick: () => { if (!treeFromTitle) { picked = { kind: k, count: mine.length }; backToRoster(); } else { const n = document.querySelector('#codex .unit-note'); if (n) n.textContent = `${st.name} · ${st.note}`; } } },
       el('img', { src: portrait(k), alt: '' }), el('b', {}, st.name.replace(/^\S+ /, '')), el('small', {}, `${st.tier}티어 · ${st.ranged ? '원거리' : '근접'}`),
       ...(mine.length ? [el('i', {}, `×${mine.length}`)] : []));
     card.title = st.note;
     const kids = PROMOTIONS[k] ?? [];
     return el('div', { className: 'br' }, card, ...(kids.length ? [el('div', { className: 'kids' }, ...kids.map(node))] : []));
   };
-  $('tree-body').replaceChildren(node(ORIGINS[treeOrigin].recruit));
+  return node(ORIGINS[origin].recruit);
 }
 
 let picked: Pick | null = null;
@@ -765,7 +774,13 @@ function finish(won: boolean) {
   fighting = false;
   if (coachStep >= 0) { coachStep = -1; $('coach').hidden = true; }
   const res = result(battle);
+  const readyBefore = new Set(army.soldiers.filter((x) => promotions(x).length));
   const rep = settle(army, res, battle.boss, battle.elite);
+  // soldiers that earned a promotion in this fight (the rest still waiting are only counted)
+  const ready = army.soldiers.filter((x) => promotions(x).length);
+  const fresh = new Map<UnitKind, number>();
+  for (const x of ready) if (!readyBefore.has(x)) fresh.set(x.kind, (fresh.get(x.kind) ?? 0) + 1);
+  const waiting = ready.length - [...fresh.values()].reduce((a, b) => a + b, 0);
   const next = $<HTMLButtonElement>('next'), again = $<HTMLButtonElement>('again'), body = $('end-body'), title = $('end-title');
   const done = won && campaignWon(army);
   if (!won || done) drop();
@@ -785,6 +800,8 @@ function finish(won: boolean) {
         el('span', {}, el('b', {}, `+${[...res.xp.values()].reduce((a, b) => a + b, 0)}`), el('small', {}, '경험치'))),
       el('p', { className: 'sub' }, `가진 금 ${army.gold}` + (rep.survivors ? ` · 생존 ${rep.survivors}명 경험치 +${CAMPAIGN.survivorXp}` : '')),
       ...rep.levelUps.map((h) => el('p', { className: 'up' }, `${h.name} 레벨 ${h.level}!`)),
+      ...(won && fresh.size ? [el('p', { className: 'up promo' }, `승급 가능: ${[...fresh].map(([k, n]) => `${UNITS[k].name}${n > 1 ? ` ×${n}` : ''}`).join(', ')}`)] : []),
+      ...(won && (fresh.size || waiting) ? [el('p', { className: 'sub' }, `지도의 '부대'에서 승급${waiting ? ` · 대기 중 ${waiting}명` : ''}`)] : []),
       ...(rep.rescued ? [el('p', { className: 'up' }, `${UNITS[rep.rescued].name} 구출, 합류`)] : won && battle.elite ? [el('p', {}, '포로 구출 · 자리가 없어 돌려보냄')] : []),
       ...(army.offer?.length ? [el('p', { className: 'up' }, '정예의 전리품: 다음에 하나 고르기')] : []));
   });
