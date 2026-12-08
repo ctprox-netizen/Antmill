@@ -729,7 +729,7 @@ function finish(won: boolean) {
   if (coachStep >= 0) { coachStep = -1; $('coach').hidden = true; }
   const res = result(battle);
   const rep = settle(army, res, battle.boss, battle.elite);
-  $('end-title').textContent = won ? `${battle.n}번째 섬의 망자를 쓸어냈다` : '군대가 쓰러졌다';
+  $('end-title').textContent = !won ? '군대가 쓰러졌다' : battle.boss ? '망자 장군을 쓰러뜨렸다' : `${battle.n}번째 섬의 망자를 쓸어냈다`;
   // what happened and the loot on the left; a rescue or a skill to choose on the right, so a wide short screen needs no scrolling
   const side = el('div', { className: 'end-side' });
   $('end-body').replaceChildren(el('div', { className: 'end-main' },
