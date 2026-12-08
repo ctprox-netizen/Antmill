@@ -1,0 +1,122 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { makeIsland } from './island.ts';
+import { armyCap, canChoose, choose, fits, hireCost, meet, newArmy, offer, price, settle, take, wares, type Army } from './army.ts';
+import { hurt, startBattle } from './battle.ts';
+import { CAMPAIGN, EVENTS, RELICS, RELIC_DROP, RELIC_LIST, UNITS } from './data.ts';
+import { RELIC_ART } from './relicArt.ts';
+import { load, save } from './save.ts';
+import type { Place } from './route.ts';
+
+const won = { won: true, kills: new Map(), xp: new Map(), heroKills: new Map(), fallen: [], fallenHeroes: [] };
+const tiers = (t: number) => RELIC_LIST.filter((r) => RELICS[r].tier === t).length;
+
+test('35 relics: 20 common, 10 rare, 5 legendary, every one with a picture', () => {
+  assert.deepEqual([tiers(1), tiers(2), tiers(3)], [20, 10, 5]);
+  for (const r of RELIC_LIST) assert.ok(RELIC_ART[r]?.startsWith('<svg'), r);
+  assert.ok(EVENTS.merchant && EVENTS.ruins);
+});
+
+test('an elite win leaves three different spoils, one suiting the army; choosing keeps one, none is fine too', () => {
+  for (let seed = 1; seed <= 30; seed++) {
+    const army = newArmy(1, Array(6).fill('spearman'), seed);
+    settle(army, won, false, true);
+    const o = army.offer!;
+    assert.equal(o.length, RELIC_DROP.eliteOffer);
+    assert.equal(new Set(o).size, o.length);
+    assert.ok(o.some((r) => fits(army, r) && RELICS[r].fit !== 'hero'), `seed ${seed}: ${o}`);
+    choose(army, o[1]);
+    assert.deepEqual(army.relics, [o[1]]);
+    assert.equal(army.offer, undefined);
+  }
+  const army = newArmy(1, ['conscript'], 3);
+  settle(army, won, false, true);
+  choose(army, null);
+  assert.deepEqual(army.relics, []);
+});
+
+test('a relic is never offered twice; a tier that has run out gives way to the next', () => {
+  const army = newArmy(1, ['conscript'], 5);
+  for (const r of RELIC_LIST) if (RELICS[r].tier === 3) take(army, r);
+  for (let i = 0; i < 50; i++) for (const r of offer(army, 3, [0, 0, 1])) assert.ok(!army.relics.includes(r) && RELICS[r].tier === 2);
+});
+
+test('how often each tier turns up: about three relics a run, a legendary one now and then', () => {
+  // elite spoils late in the chapter: a legendary among three about half the time
+  let t3 = 0;
+  for (let seed = 1; seed <= 400; seed++) t3 += offer(newArmy(1, ['conscript'], seed), 3, RELIC_DROP.eliteTiersLate).some((r) => RELICS[r].tier === 3) ? 1 : 0;
+  assert.ok(t3 > 120 && t3 < 280, `${t3}`);
+  // a plain win drops a common one some of the time
+  let found = 0;
+  for (let seed = 1; seed <= 400; seed++) { const a = newArmy(1, ['conscript'], seed); if (settle(a, won, false).found) found++; }
+  assert.ok(Math.abs(found / 400 - RELIC_DROP.battle) < 0.08, `${found}`);
+});
+
+test('relics that change the army: a wagon makes room, the levy roll cheapens hiring, the crown helm raises the heroes', () => {
+  const army = newArmy(1, ['conscript'], 2);
+  const before = army.route.rows.flat().filter((p) => p.type === 'village').reduce((n, p) => n + p.stock, 0);
+  take(army, 'wagon');
+  assert.equal(armyCap(army), CAMPAIGN.armySize + 2);
+  assert.ok(army.route.rows.flat().filter((p) => p.type === 'village').reduce((n, p) => n + p.stock, 0) > before);
+  take(army, 'levy');
+  assert.equal(hireCost(army), CAMPAIGN.hireCost - RELIC_DROP.levyOff);
+  const lv = army.heroes[0].level;
+  take(army, 'crownHelm');
+  assert.equal(army.heroes[0].level, lv + 2);
+});
+
+test('relics at work in battle: a canteen fills the melee, a sellsword joins, shields hold better', () => {
+  const army: Army = newArmy(2, ['swordsman', 'crossbow'], 6);
+  const plain = startBattle(makeIsland(6), army, 6);
+  army.relics = ['canteen', 'contract', 'clanShield'];
+  const b = startBattle(makeIsland(6), army, 6);
+  const sw = (x: typeof b) => x.units.find((u) => u.kind === 'swordsman')!;
+  assert.ok(Math.abs(sw(b).maxHp - sw(plain).maxHp * 1.1) < 1e-6);
+  assert.equal(b.units.filter((u) => u.side === 'ally').length, plain.units.filter((u) => u.side === 'ally').length + 1);
+  assert.ok(b.units.some((u) => u.armyId === -1));
+  const foe = { ...sw(b), side: 'enemy' as const, kind: 'skeleton' as const, hero: false, id: 999 };
+  const s1 = sw(plain), s2 = sw(b);
+  s1.inLine = s2.inLine = false;
+  const h1 = s1.hp, h2 = s2.hp;
+  hurt(plain, s1, 10, foe, false, true);
+  hurt(b, s2, 10, foe, false, true);
+  assert.ok(Math.abs((h2 - s2.hp) - (h1 - s1.hp) * 0.8) < 1e-6);
+  // the sellsword is paid after the fight
+  const g = army.gold;
+  settle(army, { ...won, won: false }, false);
+  assert.equal(army.gold, Math.max(0, g - RELIC_DROP.contractGold));
+  assert.ok(UNITS[b.units.find((u) => u.armyId === -1)!.kind].tier === 2);
+});
+
+test('a merchant sells one of two for gold; the ruins give the one or gold', () => {
+  const army = newArmy(1, ['conscript'], 8);
+  const shop: Place = { type: 'event', event: 'merchant', origin: null, field: null, stock: 1, lane: 0, next: [] };
+  const w = wares(army, shop);
+  assert.equal(w.length, RELIC_DROP.merchantWares);
+  army.gold = 0;
+  assert.ok(!canChoose(army, shop, 0));
+  army.gold = 500;
+  meet(army, shop, 1);
+  assert.deepEqual(army.relics, [w[1]]);
+  assert.equal(army.gold, 500 - price(w[1]));
+  const ruins: Place = { type: 'event', event: 'ruins', origin: null, field: null, stock: 1, lane: 0, next: [] };
+  const r = wares(army, ruins)[0];
+  meet(army, ruins, 0);
+  assert.ok(army.relics.includes(r));
+});
+
+test('relics and a pending choice are saved; an older save without relics loads with none', () => {
+  const store = new Map<string, string>();
+  const s = { getItem: (k: string) => store.get(k) ?? null, setItem: (k: string, v: string) => void store.set(k, v), removeItem: (k: string) => void store.delete(k) };
+  const army = newArmy(1, ['conscript'], 9);
+  take(army, 'drum');
+  army.offer = ['bell', 'seal', 'wagon'];
+  save(s, army, 'map');
+  const back = load(s)!.army;
+  assert.deepEqual(back.relics, ['drum']);
+  assert.deepEqual(back.offer, ['bell', 'seal', 'wagon']);
+  const old = JSON.parse(store.get('isles-run')!);
+  delete old.army.relics;
+  store.set('isles-run', JSON.stringify(old));
+  assert.deepEqual(load(s)!.army.relics, []);
+});

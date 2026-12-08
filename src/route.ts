@@ -1,11 +1,11 @@
 // The route map of a chapter: paths that branch and meet across a grid of steps, left to right, ending at the general.
 // Pick one of the linked places in the next step. Pure.
-import { ELITE_LIST, EVENT_LIST, FIELD_LIST, ROUTE, type EliteKind, type EventId, type Field, type Origin } from './data.ts';
+import { ELITE_LIST, EVENT_LIST, FIELD_LIST, ROUTE, type EliteKind, type EventId, type Field, type Origin, type RelicId } from './data.ts';
 import { rng } from './hex.ts';
 
 export type PlaceType = 'battle' | 'elite' | 'village' | 'camp' | 'event' | 'boss';
 // stock: recruits a village can still spare, or 1 while a camp's or meeting's choice is still to make
-export interface Place { type: PlaceType; origin: Origin | null; field: Field | null; stock: number; lane: number; next: number[]; elite?: EliteKind; event?: EventId }
+export interface Place { type: PlaceType; origin: Origin | null; field: Field | null; stock: number; lane: number; next: number[]; elite?: EliteKind; event?: EventId; wares?: RelicId[] }
 // rows[r]: the places of step r, top to bottom; row -1: not started; trail: the column picked at each step so far
 export interface Route { chapter: number; rows: Place[][]; row: number; col: number; trail: number[] }
 

@@ -240,7 +240,7 @@ export const CAPTAIN = { power: 2 }; // health and damage, on top of tier 3
 
 /** Quiet places on the route: a camp (pick one of two) and chance meetings (one of a few, two choices each). */
 export const CAMP = { drillXp: 25, forageGold: 50 };
-export type EventId = 'armory' | 'refugees' | 'chapel';
+export type EventId = 'armory' | 'refugees' | 'chapel' | 'merchant' | 'ruins';
 export const EVENTS: Record<EventId, { name: string; text: string; options: [string, string] }> = {
   armory: { name: '버려진 무기고', text: '망자에게 넘어간 성채의 무기고. 녹슬었지만 아직 쓸 만한 것이 남아 있다.',
     options: ['쓸 만한 무기를 챙긴다: 경험이 가장 많은 병사 하나를 바로 승급할 수 있게', '고철로 팔아넘긴다: 금 +45'] },
@@ -248,6 +248,9 @@ export const EVENTS: Record<EventId, { name: string; text: string; options: [str
     options: ['금 30을 주고 한 명을 받아들인다: 무작위 1티어 병사 합류', '식량을 나눠준다: 병사 모두 경험치 +10'] },
   chapel: { name: '무너진 예배당', text: '지붕이 내려앉은 예배당. 헌금함은 그대로다.',
     options: ['하룻밤 묵으며 쉰다: 장수 경험치 +60', '헌금함을 턴다: 금 +70'] },
+  // the two below deal in relics: their options are written on the spot from the wares (main.ts)
+  merchant: { name: '떠돌이 행상인', text: '노새에 짐을 가득 실은 행상인. 망자 땅에서 주워 온 물건이라며 값을 부른다.', options: ['', ''] },
+  ruins: { name: '버려진 진지', text: '먼저 지나간 군대가 서둘러 버리고 간 진지. 쓸 만한 물건이 하나 눈에 띈다.', options: ['', '내다 판다: 금 +50'] },
 };
 export const EVENT_LIST = Object.keys(EVENTS) as EventId[];
 
@@ -325,4 +328,60 @@ export const HERO_LEVEL = {
   xpToNext: (level: number) => 40 * level, // about level 3 to 5 by the end of chapter 1
   perLevel: 0.08, // +8% health and damage per level above 1
   max: 10,
+};
+
+// ---------- relics: spoils that shape a build ----------
+export type RelicTier = 1 | 2 | 3;
+export type RelicId =
+  | 'whetstone' | 'arrows' | 'strap' | 'spearhead' | 'crank' | 'feather' | 'horseshoe' | 'levy' | 'bell' | 'journal'
+  | 'canteen' | 'boots' | 'marchMap' | 'shell' | 'cloak' | 'pitch' | 'javQuiver' | 'helm' | 'rope' | 'drum'
+  | 'coastFlag' | 'clanShield' | 'hammer' | 'ram' | 'horn' | 'mail' | 'contract' | 'seal' | 'ledger' | 'bloodFlag'
+  | 'royalBanner' | 'goldQuiver' | 'crownHelm' | 'wagon' | 'ballista';
+/** fit: which soldiers it helps, so an elite's spoils can be sure to hold one for the army at hand (army.ts fits). */
+export type RelicFit = 'melee' | 'ranged' | 'shield' | 'spear' | 'xbow' | 'forest' | 'mounted' | 'thrown' | 'hero' | null;
+export const RELICS: Record<RelicId, { name: string; tier: RelicTier; note: string; cost?: string; fit: RelicFit }> = {
+  whetstone: { tier: 1, name: '숫돌', note: '근접 병사 공격력 +8%', fit: 'melee' },
+  arrows: { tier: 1, name: '화살 다발', note: '원거리 병사 공격 간격 -10%', fit: 'ranged' },
+  strap: { tier: 1, name: '방패 가죽끈', note: '방패 든 병사가 받는 피해 -10%', fit: 'shield' },
+  spearhead: { tier: 1, name: '새 창날', note: '창병 공격력 +12%', fit: 'spear' },
+  crank: { tier: 1, name: '쇠뇌 감개', note: '석궁병 장전 -15%', fit: 'xbow' },
+  feather: { tier: 1, name: '사냥꾼의 깃털', note: '숲 출신 병사 이동 +15%', fit: 'forest' },
+  horseshoe: { tier: 1, name: '편자 꾸러미', note: '기병 돌격 피해 +30%', fit: 'mounted' },
+  levy: { tier: 1, name: '징집 명부', note: '마을 고용 비용 -10', fit: null },
+  bell: { tier: 1, name: '성당 종', note: '전투 승리 금 +10', fit: null },
+  journal: { tier: 1, name: '노병의 일지', note: '병사가 얻는 경험치 +20%', fit: null },
+  canteen: { tier: 1, name: '군용 수통', note: '근접 병사 체력 +10%', fit: 'melee' },
+  boots: { tier: 1, name: '가죽 장화', note: '아군 모두 이동 +8%', fit: null },
+  marchMap: { tier: 1, name: '행군 지도', note: '야영지 효과 +50%', fit: null },
+  shell: { tier: 1, name: '순례자의 조가비', note: '갈림길에서 얻는 금·경험치 +30%', fit: null },
+  cloak: { tier: 1, name: '장수의 망토', note: '장수 체력 +15%', fit: 'hero' },
+  pitch: { tier: 1, name: '송진 항아리', note: '불이 2초 더 탄다', fit: null },
+  javQuiver: { tier: 1, name: '가죽 투창 통', note: '투창·투척도끼 +1자루', fit: 'thrown' },
+  helm: { tier: 1, name: '철 투구', note: '아군이 받는 화살 피해 -8%', fit: null },
+  rope: { tier: 1, name: '매듭 밧줄', note: '기병이 비탈에서 느려지지 않는다', fit: 'mounted' },
+  drum: { tier: 1, name: '군악대 북', note: '웨이브가 일어날 때 5초간 아군 이동 +30%', fit: null },
+  coastFlag: { tier: 2, name: '해안 연대 군기', note: '대열을 이룬 창병 공격력 +25%', fit: 'spear' },
+  clanShield: { tier: 2, name: '산악 씨족 방패 문장', note: '방패 든 병사가 받는 피해 -20%', fit: 'shield' },
+  hammer: { tier: 2, name: '명장의 망치', note: '근접 병사의 공격이 갑옷을 25% 무시', fit: 'melee' },
+  ram: { tier: 2, name: '파성추 쇠머리', note: '방패 든 망자에게 피해 +50%', fit: null },
+  horn: { tier: 2, name: '망루 나팔', note: '높은 곳에서 쏘는 보너스(사거리·피해) 두 배', fit: 'ranged' },
+  mail: { tier: 2, name: '무거운 사슬 갑옷', note: '근접 병사가 받는 피해 -20%', cost: '근접 병사 이동 -15%', fit: 'melee' },
+  contract: { tier: 2, name: '용병 계약서', note: '전투마다 2티어 용병 하나가 함께 싸운다', cost: '전투마다 금 -15', fit: null },
+  seal: { tier: 2, name: '기사단 인장', note: '장수 경험치 +40%', fit: 'hero' },
+  ledger: { tier: 2, name: '몸값 장부', note: '정예 승리 금 +30. 포로를 못 데려오면 금 +60', fit: null },
+  bloodFlag: { tier: 2, name: '피 묻은 깃발', note: '아군이 쓰러질 때마다 남은 아군 공격력 +10% (최대 +50%)', fit: null },
+  royalBanner: { tier: 3, name: '왕의 군기', note: '대열의 피해 감소 30% → 45%, 대열 거리 두 배', fit: 'melee' },
+  goldQuiver: { tier: 3, name: '궁수대장의 화살통', note: '원거리 병사가 25% 확률로 한 번에 두 발', fit: 'ranged' },
+  crownHelm: { tier: 3, name: '정복자의 투구', note: '장수가 곧바로 2레벨 오르고, 장수 체력·공격력 +20%', fit: 'hero' },
+  wagon: { tier: 3, name: '보급 마차', note: '부대 상한 +2명, 앞으로 들를 마을마다 지원자 +1명', fit: null },
+  ballista: { tier: 3, name: '성벽 쇠뇌 부품', note: '석궁병의 볼트가 일직선의 적을 모두 꿰뚫는다 (뒤의 적은 70%)', fit: 'xbow' },
+};
+export const RELIC_LIST = Object.keys(RELICS) as RelicId[];
+/** Where relics come from, and how likely each tier is (1, 2, 3). Tuned so a run finds about three, and a third-tier one about one run in four. */
+export const RELIC_DROP = {
+  battle: 0.4, battleTiers: [0.9, 0.1, 0], // a plain island won: now and then one, nearly always common
+  eliteOffer: 3, eliteTiers: [0.5, 0.42, 0.08], eliteTiersLate: [0.3, 0.5, 0.2], lateRow: 8, // an elite: choose one of three, richer late in the chapter
+  merchantWares: 2, merchantTiers: [0.6, 0.35, 0.05], price: [0, 50, 90, 160],
+  ruinsTiers: [0.7, 0.3, 0], ruinsGold: 50,
+  contractGold: 15, ledgerGold: 30, ledgerNoRoom: 60, bellGold: 10, levyOff: 10,
 };
