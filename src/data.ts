@@ -87,7 +87,7 @@ export const UNITS: Record<UnitKind, UnitStats> = {
 };
 
 export const ORIGINS: Record<Origin, { name: string; recruit: UnitKind; blurb: string }> = {
-  coast: { name: '해안 도시', recruit: 'conscript', blurb: '창과 석궁의 정규군. 대열과 원거리에 강하다' },
+  coast: { name: '해안 도시', recruit: 'conscript', blurb: '창과 석궁의 정규군. 방패벽과 원거리에 강하다' },
   mountain: { name: '산악 부족', recruit: 'highlander', blurb: '방패와 도끼의 중보병. 느리지만 버틴다' },
   forest: { name: '숲 민족', recruit: 'woodsman', blurb: '사냥꾼과 쌍검. 빠르지만 맞으면 약하다' },
 };
@@ -139,8 +139,6 @@ export const MASTERY = {
 
 export const BATTLE = {
   tempo: 0.8, // battles play at this share of real time: a calmer pace to read and order
-  lineReach: 1.3, // 대열: a foot soldier with another close-fighter this near stands in line
-  lineCut: 0.7, // and takes this much of every blow
   marchHalt: 0.6, // a bow on the march stops this long to loose a shot, then walks on
   islandRadius: 6,
   graves: 3, // the dead rise at this many graves on the far side, one wave after another
@@ -261,16 +259,16 @@ export const ROUTE = {
 /** 진형: each kind of soldier holds one, chosen on its card (kept between islands). */
 export type Formation = 'base' | 'wall' | 'loose' | 'wedge';
 export const FORMATIONS: Record<Formation, { name: string; icon: string; note: string }> = {
-  base: { name: '기본', icon: '◇', note: '대열 보너스' },
-  wall: { name: '방패벽', icon: '▮', note: '화살 −40%, 근접 −10% · 느리고 공격 −20%' },
-  loose: { name: '산개', icon: '∴', note: '광역 −60%, 적 사격 명중 −25, 이동 +10% · 대열 없음' },
-  wedge: { name: '쐐기', icon: '▲', note: '이동 +15%, 첫 타 +30% · 받는 피해 +15%' },
+  base: { name: '기본', icon: '◇', note: '보정 없음' },
+  wall: { name: '방패벽', icon: '▮', note: '화살 −40%, 근접 −25% · 느리고 공격 −17%' },
+  loose: { name: '산개', icon: '∴', note: '광역 −60%, 적 사격 명중 −25, 이동 +10%' },
+  wedge: { name: '쐐기', icon: '▲', note: '이동 +15%, 첫 타 +30% · 받는 피해 +10%' },
 };
 export const FORMATION_LIST = Object.keys(FORMATIONS) as Formation[];
 export const FORM = {
-  wall: { pace: 0.6, cd: 1.25, arrows: 0.6, blows: 0.9 },
+  wall: { pace: 0.6, cd: 1.2, arrows: 0.6, blows: 0.75 },
   loose: { area: 0.4, aim: 25, pace: 1.1 },
-  wedge: { pace: 1.15, first: 1.3, take: 1.15 },
+  wedge: { pace: 1.15, first: 1.3, take: 1.1 },
   regroup: 1, // seconds without striking after a change, while the ranks re-form
 };
 
@@ -459,7 +457,7 @@ export const RELICS: Record<RelicId, { name: string; tier: RelicTier; note: stri
   helm: { tier: 1, name: '철 투구', note: '아군이 받는 화살 피해 -8%', fit: null },
   rope: { tier: 1, name: '매듭 밧줄', note: '기병이 비탈에서 느려지지 않는다', fit: 'mounted' },
   drum: { tier: 1, name: '군악대 북', note: '웨이브가 일어날 때 5초간 아군 이동 +30%', fit: null },
-  coastFlag: { tier: 2, name: '해안 연대 군기', note: '대열을 이룬 창병 공격력 +25%', fit: 'spear' },
+  coastFlag: { tier: 2, name: '해안 연대 군기', note: '방패벽 진형의 창병 공격력 +25%', fit: 'spear' },
   clanShield: { tier: 2, name: '산악 씨족 방패 문장', note: '방패 든 병사가 받는 피해 -20%', fit: 'shield' },
   hammer: { tier: 2, name: '명장의 망치', note: '근접 병사가 방어력 25% 무시', fit: 'melee' },
   ram: { tier: 2, name: '파성추 쇠머리', note: '방패 든 망자에게 피해 +50%', fit: null },
@@ -472,7 +470,7 @@ export const RELICS: Record<RelicId, { name: string; tier: RelicTier; note: stri
   pennant: { tier: 1, name: '부대 깃발', note: '전투 시작 사기 +20', fit: null },
   psalter: { tier: 2, name: '낡은 기도서', note: '사기 하락 −30%', fit: null },
   trophy: { tier: 2, name: '해골 전리품', note: '우두머리 처치 시 사기 +5 추가', fit: null },
-  royalBanner: { tier: 3, name: '왕의 군기', note: '대열의 피해 감소 30% → 45%, 대열 거리 두 배', fit: 'melee' },
+  royalBanner: { tier: 3, name: '왕의 군기', note: '방패벽 받는 피해 추가 −20%, 산개 광역 피해 추가 −50%', fit: 'melee' },
   goldQuiver: { tier: 3, name: '궁수대장의 화살통', note: '원거리 병사가 25% 확률로 한 번에 두 발', fit: 'ranged' },
   crownHelm: { tier: 3, name: '정복자의 투구', note: '장수 즉시 +2레벨, 체력·공격 +20%', fit: 'hero' },
   wagon: { tier: 3, name: '보급 마차', note: '부대 상한 +2명, 앞으로 들를 마을마다 지원자 +1명', fit: null },

@@ -294,10 +294,9 @@ export class View {
       if (u.side === 'ally') {
         const sel = this.selected.has(u.id);
         // gold: a sellsword, or a soldier in line under the king's banner
-        const gold = u.armyId === -1 || (u.inLine && !!this.b?.relics.has('royalBanner'));
+        const gold = u.armyId === -1; // a sellsword
         (v.ring.material as THREE.MeshBasicMaterial).color.copy(sel ? SELECTED : gold ? GOLD : ALLY);
         (v.ring.material as THREE.MeshBasicMaterial).opacity = sel || u.hero ? 0.95 : 0.5;
-        v.ring.scale.setScalar(u.inLine && !u.fallen ? 1.35 : 1); // 대열: a wider ring under those standing in line
       }
     }
 

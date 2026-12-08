@@ -176,3 +176,12 @@ Each brings a few more of the dead than an ordinary island (`GOAL.crowd`), so it
   - 신뢰 (6): a village spares one more recruit.
   - 맹우 (10): a tier-2 soldier joins for 90 gold.
 - New relics: 부대 깃발 (morale starts +20), 낡은 기도서 (losses −30%), 해골 전리품 (+5 more per leader).
+
+## 0.71 대열 제거
+
+대열 (a close-fighter next to another took 30% less) is gone. Only the formation a kind holds changes how it fights now.
+- 방패벽 is the tanky choice: arrows ×0.6, blows ×0.75, slower, strikes ×1.2 slower. 쐐기 takes ×1.1.
+- 해안 연대 군기: spearmen in 방패벽 deal +25%.
+- 왕의 군기: 방패벽 takes a further ×0.8, and 산개 takes half again from area blows.
+- The battle ring under a soldier no longer widens. The tutorial's last step points at the formation menu.
+- No-orders sims got a little harder (island 3: 22/30 → 16/30 wins for a fresh army).
