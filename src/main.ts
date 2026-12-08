@@ -730,7 +730,7 @@ function finish(won: boolean) {
   const res = result(battle);
   const rep = settle(army, res, battle.boss, battle.elite);
   $('end-title').textContent = won ? `${battle.n}번째 섬의 망자를 쓸어냈다` : '군대가 쓰러졌다';
-  // what happened on the left; what came of it (loot, rescue, a skill to choose) on the right, so a wide short screen needs no scrolling
+  // what happened and the loot on the left; a rescue or a skill to choose on the right, so a wide short screen needs no scrolling
   const side = el('div', { className: 'end-side' });
   $('end-body').replaceChildren(el('div', { className: 'end-main' },
     el('p', {}, `금 +${rep.gold} (${won ? '승리, ' : ''}처치 ${[...res.kills.values()].reduce((a, b) => a + b, 0)}) · 가진 금 ${army.gold}`),
@@ -738,7 +738,7 @@ function finish(won: boolean) {
     ...rep.levelUps.map((h) => el('p', { className: 'up' }, `${h.name} 레벨 ${h.level}!`)),
   ), side);
   if (rep.found) noteRelic(localStorage, rep.found);
-  if (rep.found) side.append(el('div', { className: 'found' }, el('p', { className: 'up' }, '전리품을 주웠다'), relicCard(rep.found)));
+  if (rep.found) $('end-body').firstElementChild!.append(el('div', { className: 'found' }, el('p', { className: 'up' }, '전리품을 주웠다'), relicCard(rep.found)));
   if (army.offer?.length) side.append(el('p', { className: 'up' }, '전리품: 다음 화면에서 하나 고르기'));
   if (rep.rescued) side.append(el('p', { className: 'up' }, `${UNITS[rep.rescued].name} 구출, 합류`));
   else if (won && battle.elite) side.append(el('p', {}, '포로 구출 · 자리가 없어 돌려보냄'));

@@ -35,7 +35,7 @@ button:focus-visible { outline: 3px solid var(--hi); outline-offset: 2px; }
 #end-body p { margin: 6px 0; }
 #end-body { overflow: auto; min-height: 0; display: grid; grid-template-columns: minmax(0, 1fr); gap: 0 20px; align-items: start; }
 #end-body .end-side:empty { display: none; }
-#end-body .found .relic { max-width: 320px; }
+#end-body .found .relic { max-width: 320px; display: grid; grid-template-columns: auto 1fr; column-gap: 10px; align-items: center; } #end-body .found .relic .art { grid-row: span 3; margin: 0; } #end-body .found .relic > :not(.art) { grid-column: 2; }
 @media (min-aspect-ratio: 3/2) { #end-body:has(.end-side:not(:empty)) { grid-template-columns: minmax(0, 1fr) minmax(0, 1.3fr); } #end-body .perk-box:first-child, #end-body .found:first-child { margin-top: 0; } }
 
 #turn { display: none; }
