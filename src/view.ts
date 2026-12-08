@@ -2,7 +2,7 @@
 import * as THREE from 'three';
 import { GLTFLoader, type GLTF } from 'three/addons/loaders/GLTFLoader.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { BATTLE, GENERAL, PERKS, UNITS, type UnitKind } from './data.ts';
+import { BATTLE, GENERAL, PERKS, UNITS, type Field, type UnitKind } from './data.ts';
 import { Figure } from './figure.ts';
 import { DIRS, TILE, fromWorld, key, ring, toWorld } from './hex.ts';
 import { linked, propAt, type Island, type Tile } from './island.ts';
@@ -69,10 +69,14 @@ export class View {
     this.renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
     this.renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
     this.renderer.shadowMap.enabled = true;
-    this.renderer.shadowMap.type = THREE.PCFShadowMap;
-    this.scene.background = new THREE.Color('#9fd3e6');
-    this.scene.add(new THREE.HemisphereLight('#ffffff', '#7a8f6a', 1.5));
-    const sun = new THREE.DirectionalLight('#ffffff', 1.8);
+    this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    // a film-like curve, a warm sun and a cool sky, so light and shade both have colour
+    this.renderer.toneMapping = THREE.NeutralToneMapping;
+    this.renderer.toneMappingExposure = 1.12;
+    this.scene.background = new THREE.Color('#a9d6e8');
+    this.scene.fog = new THREE.Fog('#a9d6e8', 52, 95); // a faint haze on the far side of the island
+    this.scene.add(new THREE.HemisphereLight('#dcefff', '#7a8656', 1.5));
+    const sun = new THREE.DirectionalLight('#ffe2b8', 2.3);
     sun.position.set(-12, 24, 10);
     sun.castShadow = true;
     sun.shadow.mapSize.set(2048, 2048);
@@ -128,12 +132,13 @@ export class View {
     this.buildIsland(b);
   }
 
-  private instanced(model: ModelName, placements: { m: THREE.Matrix4 }[], shadow = { cast: false, receive: true }) {
+  private instanced(model: ModelName, placements: { m: THREE.Matrix4 }[], shadow = { cast: false, receive: true }, sway = 0) {
     if (!placements.length) return;
     this.assets[model].scene.updateMatrixWorld(true);
     this.assets[model].scene.traverse((o) => {
       if (!(o as THREE.Mesh).isMesh) return;
       const src = o as THREE.Mesh;
+      if (sway) windy(src.material as THREE.Material, sway);
       const im = new THREE.InstancedMesh(src.geometry, src.material, placements.length);
       placements.forEach((p, i) => im.setMatrixAt(i, p.m.clone().multiply(src.matrixWorld)));
       im.castShadow = shadow.cast;
@@ -151,13 +156,10 @@ export class View {
       const p = propAt(t);
       props[(t.q * 7 + t.r * 13) % 3 === 0 ? 'rock' : (t.q + t.r) % 2 ? 'trees' : 'tree'].push(at(p.x, groundAt(b.island, p.x, p.z), p.z, t.q + t.r, 0.8));
     }
-    for (const [k, ms] of Object.entries(props)) this.instanced(k as ModelName, ms.map((m) => ({ m })), { cast: true, receive: true });
+    for (const [k, ms] of Object.entries(props)) this.instanced(k as ModelName, ms.map((m) => ({ m })), { cast: true, receive: true }, k === 'rock' ? 0 : 0.02);
     this.ground = terrain(b.island);
     this.world.add(this.ground, ...scatter(b.island), ...buildings(b.island));
-    const sea = new THREE.Mesh(new THREE.CircleGeometry(200, 48), new THREE.MeshLambertMaterial({ color: '#3f8fb8', transparent: true, opacity: 0.82 }));
-    sea.rotation.x = -Math.PI / 2;
-    sea.position.y = SEA_Y;
-    sea.receiveShadow = true;
+    const sea = water(b.island);
     const floor = new THREE.Mesh(new THREE.CircleGeometry(200, 48), new THREE.MeshLambertMaterial({ color: DEEP }));
     floor.rotation.x = -Math.PI / 2;
     floor.position.y = -0.45; // below the ground mesh's deepest point, same colour, so its square edge can't be seen
@@ -276,6 +278,7 @@ export class View {
       this.shake *= Math.exp(-real * 16);
     }
     this.camera.lookAt(this.focus);
+    TIME.value += real;
     this.renderer.render(this.scene, this.camera);
     this.drawTags();
   }
@@ -545,6 +548,79 @@ export class Preview {
   }
 }
 
+// ---------- wind and water ----------
+const TIME = { value: 0 }; // seconds, for everything that moves on its own
+
+/** Bend a material's vertices in the wind, more the higher they stand (grass tips, tree tops). */
+function windy(mat: THREE.Material, amount: number) {
+  if (mat.userData.windy) return;
+  mat.userData.windy = true;
+  mat.onBeforeCompile = (sh) => {
+    sh.uniforms.time = TIME;
+    sh.vertexShader = 'uniform float time;\n' + sh.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>
+      #ifdef USE_INSTANCING
+        vec3 at = (instanceMatrix * vec4(0.0, 0.0, 0.0, 1.0)).xyz;
+      #else
+        vec3 at = vec3(0.0);
+      #endif
+      float lift = max(position.y, 0.0);
+      float gust = sin(time * 1.9 + at.x * 0.55 + at.z * 0.35) + 0.4 * sin(time * 3.7 + at.z * 1.3);
+      transformed.x += gust * lift * lift * ${amount.toFixed(3)} * 4.0;
+      transformed.z += gust * lift * lift * ${amount.toFixed(3)} * 1.5;`);
+  };
+  mat.customProgramCacheKey = () => `windy${amount}`;
+}
+
+/** The sea: shallow and clear by the shore, deep further out, foam rolling in, glints of sun. */
+function water(island: Island) {
+  const N = 192, S = 34 * TILE, cell = S / N;
+  // distance to land over the sea, from a land mask (two-pass chamfer)
+  const d = new Float32Array(N * N);
+  for (let j = 0; j < N; j++) for (let i = 0; i < N; i++)
+    d[j * N + i] = groundAt(island, (i + 0.5) * cell - S / 2, (j + 0.5) * cell - S / 2) > SEA_Y ? 0 : 1e9;
+  const pass = (i: number, j: number, di: number, dj: number, w: number) => {
+    const a = i + di, b = j + dj;
+    if (a >= 0 && b >= 0 && a < N && b < N) d[j * N + i] = Math.min(d[j * N + i], d[b * N + a] + w);
+  };
+  for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) { pass(i, j, -1, 0, 1); pass(i, j, 0, -1, 1); pass(i, j, -1, -1, 1.414); pass(i, j, 1, -1, 1.414); }
+  for (let j = N - 1; j >= 0; j--) for (let i = N - 1; i >= 0; i--) { pass(i, j, 1, 0, 1); pass(i, j, 0, 1, 1); pass(i, j, 1, 1, 1.414); pass(i, j, -1, 1, 1.414); }
+  const px = new Uint8Array(N * N * 4);
+  for (let k = 0; k < N * N; k++) px[k * 4] = Math.min(255, d[k] * cell * 20); // units of 1/20
+  const map = new THREE.DataTexture(px, N, N);
+  map.magFilter = map.minFilter = THREE.LinearFilter;
+  map.needsUpdate = true;
+  const mat = new THREE.ShaderMaterial({
+    transparent: true, depthWrite: false,
+    uniforms: { time: TIME, dist: { value: map }, size: { value: S },
+      shallow: { value: new THREE.Color('#7fd6cc') }, mid: { value: new THREE.Color('#3b9fc6') }, deep: { value: new THREE.Color('#23668f') } },
+    vertexShader: `varying vec2 xz; void main() { vec4 w = modelMatrix * vec4(position, 1.0); xz = w.xz; gl_Position = projectionMatrix * viewMatrix * w; }`,
+    fragmentShader: `
+      uniform float time, size; uniform sampler2D dist; uniform vec3 shallow, mid, deep; varying vec2 xz;
+      void main() {
+        vec2 uv = xz / size + 0.5;
+        float d = (uv.x > 0.0 && uv.y > 0.0 && uv.x < 1.0 && uv.y < 1.0) ? texture2D(dist, uv).r * 12.75 : 12.75;
+        float wave = sin(xz.x * 1.3 + time * 0.8) * sin(xz.y * 1.1 - time * 0.6);
+        vec3 col = mix(shallow, mid, smoothstep(0.0, 1.8, d));
+        col = mix(col, deep, smoothstep(1.8, 9.0, d));
+        col *= 1.0 + wave * 0.04;
+        float band = sin(d * 5.5 - time * 1.6 + wave * 1.5);
+        float broken = 0.55 + 0.45 * sin(xz.x * 0.9 + xz.y * 0.6 + time * 0.3) * sin(xz.y * 1.1 - xz.x * 0.4);
+        float foam = smoothstep(0.82, 0.97, band) * smoothstep(1.5, 0.25, d) * broken + smoothstep(0.3, 0.0, d);
+        float ripple = sin(xz.x * 2.3 + xz.y * 0.7 + time * 1.3 + sin(xz.y * 1.7 + time * 0.5) * 2.0) * sin(xz.y * 2.9 - xz.x * 0.9 - time * 1.1 + sin(xz.x * 1.3) * 2.0);
+        float glint = pow(max(0.0, ripple), 40.0) * smoothstep(0.5, 3.0, d) * 0.6;
+        col = mix(col + glint * 0.7, vec3(1.0), clamp(foam, 0.0, 1.0) * 0.85);
+        float alpha = max(mix(0.5, 0.93, smoothstep(0.0, 2.5, d)), clamp(foam, 0.0, 1.0) * 0.9);
+        gl_FragColor = vec4(col, alpha);
+        #include <tonemapping_fragment>
+        #include <colorspace_fragment>
+      }`,
+  });
+  const sea = new THREE.Mesh(new THREE.CircleGeometry(200, 48), mat);
+  sea.rotation.x = -Math.PI / 2;
+  sea.position.y = SEA_Y;
+  return sea;
+}
+
 // ---------- natural ground ----------
 // The battle still thinks in hex tiles (where you may walk, who stands higher). The ground we draw is one smooth
 // mesh over the same heights: blurred so coasts round off and cliffs become steep slopes, wobbled so nothing looks
@@ -609,16 +685,34 @@ function rampAt(island: Island, x: number, z: number) {
   return ((wx - c.x) * d.x + (wz - c.z) * d.z) / (2 * TILE * TILE);
 }
 
+/** Across a ramp: 0 on its middle line, about ±1 at its sides; null off ramps. */
+function rampSide(island: Island, x: number, z: number) {
+  const [wx, wz] = wobble(island, x, z);
+  const t = island.tiles.get(key(fromWorld(wx, wz)));
+  if (!t || t.ramp < 0) return null;
+  const c = toWorld(t), d = toWorld(DIRS[t.ramp]), l = Math.hypot(d.x, d.z);
+  return ((wx - c.x) * -d.z + (wz - c.z) * d.x) / l / TILE;
+}
+
+/** Grass for each field: low ground, one level up, two and more, and the drier patches. */
+const PALETTE: Record<Field, { low: string; mid: string; high: string; dry: string }> = {
+  coast: { low: '#6da540', mid: '#93bf50', high: '#c0cd70', dry: '#aab866' },
+  plain: { low: '#86b246', mid: '#a7c457', high: '#cccb72', dry: '#c4bd6a' },
+  pass: { low: '#789a52', mid: '#93a965', high: '#a9b07e', dry: '#a09a78' },
+  forest: { low: '#4c8638', mid: '#63973f', high: '#83a84f', dry: '#6f8f45' },
+  town: { low: '#79a848', mid: '#9cbf58', high: '#c4ca72', dry: '#b2b46a' },
+};
+
 /** Small things on open grass (tufts, flowers, pebbles, bushes) so the flat ground isn't bare. Fixed per island. */
 function scatter(island: Island) {
   let seed = island.seed * 9301 + 49297;
   const rand = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
   const blades = mergeGeometries([-0.5, 0, 0.5].map((a, i) =>
     new THREE.ConeGeometry(0.03, 0.15 - i * 0.02, 3).translate(0, 0.07, 0).rotateZ(a * 0.5).rotateY(i * 2.1)));
-  const kinds = [
-    { geo: blades, colors: ['#6fa83c', '#7db848', '#5e9634'], size: [0.7, 1.1], per: 5 },
-    { geo: mergeGeometries([0, 1, 2].map((i) => new THREE.IcosahedronGeometry(0.05, 0).translate(Math.cos(i * 2.1) * 0.07, 0.05, Math.sin(i * 2.1) * 0.07))), colors: ['#f4f0e0', '#f2d04a', '#e88aa8', '#b8a0e8'], size: [0.8, 1.2], per: 1.5 },
-    { geo: new THREE.DodecahedronGeometry(0.08, 0).scale(1, 0.6, 1), colors: ['#a8a196', '#8f887c', '#bdb6aa'], size: [0.7, 1.6], per: 0.8 },
+  const kinds: { geo: THREE.BufferGeometry; colors: string[]; size: number[]; per: number; sway?: number }[] = [
+    { geo: blades, colors: ['#6fa83c', '#7db848', '#5e9634'], size: [0.7, 1.1], per: 9, sway: 0.9 },
+    { geo: mergeGeometries([0, 1, 2].map((i) => new THREE.IcosahedronGeometry(0.05, 0).translate(Math.cos(i * 2.1) * 0.07, 0.05, Math.sin(i * 2.1) * 0.07))), colors: ['#f4f0e0', '#f2d04a', '#e88aa8', '#b8a0e8'], size: [0.8, 1.2], per: island.field === 'plain' ? 1.2 : island.field === 'pass' ? 0.2 : 0.6, sway: 0.6 },
+    { geo: new THREE.DodecahedronGeometry(0.08, 0).scale(1, 0.6, 1), colors: ['#a8a196', '#8f887c', '#bdb6aa'], size: [0.7, 1.6], per: island.field === 'pass' ? 2.5 : 0.8 },
     { geo: new THREE.IcosahedronGeometry(0.15, 0).scale(1, 0.7, 1).translate(0, 0.06, 0), colors: ['#5f9a38', '#4f8a30', '#6aa640'], size: [0.8, 1.3], per: 0.3 },
   ];
   const meshes: THREE.InstancedMesh[] = [];
@@ -637,7 +731,9 @@ function scatter(island: Island) {
         spots.push([x, y, z]);
       }
     }
-    const im = new THREE.InstancedMesh(k.geo, new THREE.MeshLambertMaterial({ flatShading: true }), spots.length);
+    const mat = new THREE.MeshLambertMaterial({ flatShading: true });
+    if (k.sway) windy(mat, k.sway);
+    const im = new THREE.InstancedMesh(k.geo, mat, spots.length);
     spots.forEach(([x, y, z], i) => {
       const s = k.size[0] + rand() * (k.size[1] - k.size[0]);
       im.setMatrixAt(i, m4.compose(new THREE.Vector3(x, y, z), q.setFromAxisAngle(up, rand() * 6.3), new THREE.Vector3(s, s, s)));
@@ -684,20 +780,37 @@ function terrain(island: Island) {
   geo.computeVertexNormals();
   const nrm = geo.attributes.normal;
   const colors = new Float32Array(pos.count * 3);
-  const grass = new THREE.Color('#8fbf4f'), grass2 = new THREE.Color('#a9c95a'), rock = new THREE.Color('#9a8f80'), rockDark = new THREE.Color('#6f665b'), high = new THREE.Color('#e4f0a0'),
-    sand = new THREE.Color('#e2cf94'), dirt = new THREE.Color('#c9a36a'), cobble = new THREE.Color('#b5aa96'), dirtDark = new THREE.Color('#9c7a4a'), c = new THREE.Color();
+  const pal = PALETTE[island.field];
+  const low = new THREE.Color(pal.low), mid = new THREE.Color(pal.mid), high = new THREE.Color(pal.high), dry = new THREE.Color(pal.dry),
+    rock = new THREE.Color('#9a8f80'), rockDark = new THREE.Color('#6f665b'), sand = new THREE.Color('#e6d49a'), wet = new THREE.Color('#cdb57c'),
+    foam = new THREE.Color('#f4f8f2'), shallow = new THREE.Color('#79cfc4'), dirt = new THREE.Color('#c29a62'), dirtDark = new THREE.Color('#a07c4c'),
+    cobble = new THREE.Color('#b5aa96'), dead = new THREE.Color('#9a9270'), c = new THREE.Color();
+  const graves = island.graves.map((t) => toWorld(t));
   for (let i = 0; i < pos.count; i++) {
     const x = pos.getX(i), y = pos.getY(i), z = pos.getZ(i);
-    c.copy(grass).lerp(grass2, 0.5 + 0.5 * Math.sin(x * 0.7) * Math.cos(z * 0.6));
-    c.lerp(high, Math.max(0, y / LEVEL) * 0.22); // higher ground a shade lighter, so levels read at a glance
-    if (y < SEA_Y + 0.17) c.copy(sand);
-    if (y < SEA_Y - 0.02) c.copy(sand).lerp(DEEP, Math.min(1, (SEA_Y - 0.02 - y) * 15));
+    // grass by height: each level its own shade, so high ground reads at a glance
+    const lv = Math.max(0, y / LEVEL);
+    c.copy(low).lerp(mid, Math.min(1, lv)).lerp(high, THREE.MathUtils.clamp(lv - 1, 0, 1));
+    // broad patches of drier meadow, and a faint grain, so open ground isn't one flat colour
+    const patch = Math.sin(x * 0.33 + Math.sin(z * 0.21) * 2) * Math.cos(z * 0.29 - Math.sin(x * 0.17) * 2);
+    c.lerp(dry, Math.max(0, patch) * 0.45);
+    c.multiplyScalar(1 + 0.035 * Math.sin(x * 2.3 + z * 0.7) * Math.cos(z * 1.9 - x * 0.4));
+    // the dead's side of the island: withered grass round the graves
+    let g = Infinity;
+    for (const p of graves) g = Math.min(g, Math.hypot(x - p.x, z - p.z));
+    c.lerp(dead, THREE.MathUtils.clamp(1 - (g - 1) / 2, 0, 1) * 0.5);
+    if (island.field === 'town') c.lerp(cobble, 0.7 + 0.1 * Math.sin(x * 5) * Math.sin(z * 5)); // paved streets
+    // the shore: grass blends into sand, wet sand at the edge, a line of foam, then shallows and the deep
+    if (y < SEA_Y + 0.17) c.lerp(sand, 1 - THREE.MathUtils.smoothstep(y, SEA_Y + 0.1, SEA_Y + 0.17));
+    if (y < SEA_Y + 0.1) c.copy(sand).lerp(wet, 1 - THREE.MathUtils.smoothstep(y, SEA_Y + 0.02, SEA_Y + 0.1));
+    if (Math.abs(y - SEA_Y) < 0.035) c.lerp(foam, 0.75);
+    if (y < SEA_Y - 0.035) c.copy(shallow).lerp(DEEP, Math.min(1, (SEA_Y - 0.035 - y) * 7));
     const ramp = rampAt(island, x, z);
-    if (ramp !== null && y > SEA_Y + 0.17) { // a trodden dirt path with a step every so often, so ramps read at a glance
-      const step = (((ramp + 1) * 1.6) % 1 + 1) % 1;
-      c.copy(dirt).lerp(dirtDark, step < 0.4 ? 0.9 : 0.1 * Math.sin(x * 9 + z * 7));
+    if (ramp !== null && y > SEA_Y + 0.1) { // a trodden path up the middle of a ramp, grass at its sides
+      const side = rampSide(island, x, z)!;
+      const onPath = 1 - THREE.MathUtils.smoothstep(Math.abs(side), 0.3, 0.55);
+      c.lerp(dirt.clone().lerp(dirtDark, 0.5 + 0.5 * Math.sin(x * 6 + z * 5)), onPath * 0.95);
     }
-    if (island.field === 'town' && y > SEA_Y + 0.17) c.lerp(cobble, 0.7 + 0.1 * Math.sin(x * 5) * Math.sin(z * 5)); // paved streets
     if (onCliff(island, x, z)) c.copy(rock).lerp(rockDark, 0.5 + 0.5 * Math.sin(y * 40 + x * 2)); // layered rock face
     else { const steep = 1 - nrm.getY(i); if (steep > 0.25) c.lerp(rock, Math.min(0.6, (steep - 0.25) * 3)); }
     colors.set([c.r, c.g, c.b], i * 3);

@@ -449,3 +449,9 @@ button.primary { background: var(--primary); border-color: var(--rim); }
 .route .place:focus { outline: none; }
 #coach { bottom: calc(max(10px, env(safe-area-inset-bottom)) + 118px); }
 @media (max-height: 500px) { #coach { bottom: calc(max(6px, env(safe-area-inset-bottom)) + 94px); } }
+/* a miniature's lens: the top and bottom of the field softly out of focus, the corners a little darker */
+#lens, #vignette { position: fixed; inset: 0; pointer-events: none; }
+#lens { backdrop-filter: blur(1.6px); -webkit-backdrop-filter: blur(1.6px);
+  mask-image: linear-gradient(to bottom, #000 0%, transparent 15%, transparent 88%, #000 100%);
+  -webkit-mask-image: linear-gradient(to bottom, #000 0%, transparent 15%, transparent 88%, #000 100%); }
+#vignette { background: radial-gradient(ellipse 75% 70% at 50% 50%, transparent 60%, rgba(30, 18, 6, .32) 100%); }
