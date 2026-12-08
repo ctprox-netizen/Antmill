@@ -1,5 +1,5 @@
 // The player's army between battles: soldiers, heroes, promotions, hiring, who died.
-import { CAMP, CAMPAIGN, HERO_LEVEL, HERO_PERKS, ORIGINS, PERK_LEVELS, PROMOTIONS, RELICS, RELIC_DROP, RELIC_LIST, UNITS, MASTERY, finalKind, promoteCost, promoteXp, type HeroKind, type Origin, type Perk, type RelicFit, type RelicId, type RelicTier, type UnitKind } from './data.ts';
+import { CAMP, CAMPAIGN, GOAL, HERO_LEVEL, HERO_PERKS, ORIGINS, PERK_LEVELS, PROMOTIONS, RELICS, RELIC_DROP, RELIC_LIST, UNITS, MASTERY, finalKind, promoteCost, promoteXp, type GoalKind, type HeroKind, type Origin, type Perk, type RelicFit, type RelicId, type RelicTier, type UnitKind } from './data.ts';
 import { rng } from './hex.ts';
 import { finished, makeRoute, type Place, type Route } from './route.ts';
 
@@ -261,24 +261,29 @@ export interface BattleResult {
   heroKills: Map<number, number>; // hero id -> kills
   fallen: number[]; // soldier ids that went down
   fallenHeroes: number[];
+  shrine?: number; // 거점 사수: how much of the chapel still stands, 0..1
 }
 
-export interface Report { gold: number; newHero: boolean; levelUps: Hero[]; survivors: number; rescued: UnitKind | null; found: RelicId | null; mastered: UnitKind[] }
+export interface Report { gold: number; newHero: boolean; levelUps: Hero[]; survivors: number; rescued: UnitKind | null; found: RelicId | null; mastered: UnitKind[]; bonus: string | null }
 
 /** Who an elite island may hold prisoner: a soldier one promotion up from any of the three peoples' recruits. */
 export const PRISONERS: UnitKind[] = Object.values(ORIGINS).flatMap((o) => PROMOTIONS[o.recruit] ?? []);
 
 /** Settle a battle: xp, gold, a hero for a fallen general, a freed prisoner for an elite island, and the next island. */
-export function settle(army: Army, res: BattleResult, boss: boolean, elite = false): Report {
+export function settle(army: Army, res: BattleResult, boss: boolean, elite = false, goal?: GoalKind): Report {
   const kills = [...res.kills.values()].reduce((a, b) => a + b, 0);
   let gold = (res.won ? CAMPAIGN.goldWin + (owns(army, 'bell') ? RELIC_DROP.bellGold : 0) : 0) + kills * CAMPAIGN.goldPerKill;
   if (owns(army, 'contract')) gold -= RELIC_DROP.contractGold; // the sellsword is paid, win or lose
+  // a goal island's own reward
+  const holdXp = res.won && goal === 'hold' ? Math.round(GOAL.holdXp * (res.shrine ?? 1)) : 0;
+  const goalGold = !res.won ? 0 : goal === 'hunt' ? GOAL.huntGold : goal === 'hold' ? GOAL.holdGold : 0;
+  gold += goalGold;
   if (res.won && elite && owns(army, 'ledger')) gold += RELIC_DROP.ledgerGold + (hasRoom(army) ? 0 : RELIC_DROP.ledgerNoRoom);
   army.gold = Math.max(0, army.gold + gold);
   const survivors = res.won ? [...res.xp.keys()].filter((id) => !res.fallen.includes(id)) : [];
   for (const [id, xp] of res.xp) {
     const s = army.soldiers.find((x) => x.id === id);
-    if (s) s.xp += Math.round((xp + (survivors.includes(id) ? CAMPAIGN.survivorXp : 0)) * (owns(army, 'journal') ? 1.2 : 1));
+    if (s) s.xp += Math.round((xp + (survivors.includes(id) ? CAMPAIGN.survivorXp + holdXp : 0)) * (owns(army, 'journal') ? 1.2 : 1));
   }
   // 숙련 ★: the end of a tier-3 line keeps learning
   const mastered: UnitKind[] = [];
@@ -296,7 +301,8 @@ export function settle(army: Army, res: BattleResult, boss: boolean, elite = fal
   // spoils: an elite's to choose from, now and then one from a plain island
   let found: RelicId | null = null;
   if (res.won && elite) army.offer = offer(army, RELIC_DROP.eliteOffer, army.route.row >= RELIC_DROP.lateRow ? RELIC_DROP.eliteTiersLate : RELIC_DROP.eliteTiers, true);
-  else if (res.won && !boss && army.rand() < RELIC_DROP.battle) { found = draw(army, tierOf(army, RELIC_DROP.battleTiers)); if (found) take(army, found); }
+  else if (res.won && !boss && army.rand() < RELIC_DROP.battle + (goal === 'seal' ? GOAL.sealRelic : 0)) { found = draw(army, tierOf(army, RELIC_DROP.battleTiers)); if (found) take(army, found); }
   if (res.won) army.island++;
-  return { gold, newHero, levelUps, survivors: survivors.length, rescued, found, mastered };
+  const bonus = !res.won || !goal ? null : goal === 'seal' ? '봉인 완료' : goal === 'hunt' ? `주술사 현상금 +${goalGold}금` : `성당 수호 +${goalGold}금 · 생존자 경험치 +${holdXp}`;
+  return { gold, newHero, levelUps, survivors: survivors.length, rescued, found, mastered, bonus };
 }

@@ -4,7 +4,7 @@ import { linked, makeIsland, steps } from './island.ts';
 import { campaignWon, learn, perkChoice, newArmy, rollStart, heroPower, promote, settle, hire, joinHero, PRISONERS, makeCamp, meet, canChoose, promotions, randomBand, type Army } from './army.ts';
 import { attack, has, hitChance, startSkirmish, startBattle, step, result, tileAt, order, hurt, sight, type Battle, type Unit } from './battle.ts';
 import { DIRS, key, rng, toWorld } from './hex.ts';
-import { BATTLE, CAMPAIGN, GENERAL, FIELD_LIST, FIELDS, FOES, HERO_PERKS, PERKS, PERK_LEVELS, HERO_LEVEL, foeTier, foeTiers, lineup, ORIGINS, PROMOTIONS, ROUTE, UNITS, MASTERY, finalKind, promoteXp, type Origin, type UnitKind } from './data.ts';
+import { BATTLE, CAMPAIGN, GENERAL, GOAL, FIELD_LIST, FIELDS, FOES, HERO_PERKS, PERKS, PERK_LEVELS, HERO_LEVEL, foeTier, foeTiers, lineup, ORIGINS, PROMOTIONS, ROUTE, UNITS, MASTERY, finalKind, promoteXp, type Origin, type UnitKind } from './data.ts';
 import { choices, go, type Place } from './route.ts';
 
 const start = (o: Origin, hero: number, seed: number) => newArmy(hero, Array(CAMPAIGN.startSoldiers).fill(ORIGINS[o].recruit), seed);
@@ -835,4 +835,48 @@ test('대열: a close-fighter with another at its shoulder takes less, alone it 
   hp = a.hp;
   hurt(b, a, 10, foe, false, true);
   assert.ok(Math.abs(hp - a.hp - 10 * (UNITS[a.kind].armor ?? 1)) < 1e-6);
+});
+
+/** A plain plan for a goal island: go shut the nearest open grave / go after the nearest marked shaman / hold by the chapel. */
+function goalPlan(b: Battle) {
+  const ids = b.units.filter((u) => u.side === 'ally' && !u.fallen).map((u) => u.id);
+  if (b.goal === 'hold' && b.t < 0.06) order(b, ids, b.shrine!);
+  if (Math.round(b.t / 0.05) % 60) return;
+  if (b.goal === 'seal') {
+    const open = b.island.graves.map(toWorld).filter((_, i) => b.seals![i] < GOAL.sealTime);
+    if (open.length) order(b, ids, open[0], false, true);
+  }
+  if (b.goal === 'hunt') {
+    const m = b.units.find((u) => u.marked && !u.fallen);
+    if (m) order(b, ids, m, false, true);
+  }
+}
+
+test('goal islands: graves are shut by standing on them, the marked shamans hunted down, the chapel held; each ends', () => {
+  const tally: Record<string, number> = { seal: 0, hunt: 0, hold: 0 };
+  for (const goal of ['seal', 'hunt', 'hold'] as const)
+    for (let seed = 1; seed <= 6; seed++) {
+      const army = veteranArmy((['coast', 'mountain', 'forest'] as Origin[])[seed % 3], seed);
+      army.island = 7;
+      const b = startBattle(makeIsland(seed, FIELD_LIST[seed % FIELD_LIST.length]), army, seed, false, false, goal);
+      run(b, 400, goalPlan);
+      assert.equal(b.phase, 'over', `${goal} seed ${seed} never ended`);
+      if (b.won) tally[goal]++;
+      if (b.won && goal === 'seal') assert.ok(b.seals!.every((s) => s >= GOAL.sealTime));
+      if (b.won && goal === 'hunt') assert.ok(b.units.every((u) => u.side === 'ally' || u.fallen));
+      if (goal === 'hold') assert.equal(!b.won && b.shrine!.hp <= 0 || b.won || b.units.every((u) => u.side === 'enemy' || u.fallen), true);
+    }
+  for (const g in tally) assert.ok(tally[g] >= 3, `${g}: won ${tally[g]}/6`);
+});
+
+test('거점 사수: the dead go for the chapel, and losing it loses the island', () => {
+  const army = veteranArmy('coast', 3);
+  const b = startBattle(makeIsland(3), army, 3, false, false, 'hold');
+  for (const u of b.units) if (u.side === 'ally' && !u.hero) { u.hp = 0; u.fallen = true; } // only the heroes, kept away at camp
+  for (const u of b.units) if (u.hero) u.hp = u.maxHp = 1e6, u.post = { x: u.x, z: u.z };
+  b.shrine!.hp = 30;
+  run(b, 200);
+  assert.equal(b.won, false);
+  assert.equal(b.shrine!.hp, 0);
+  assert.equal(result(b).shrine, 0);
 });

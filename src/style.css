@@ -574,3 +574,6 @@ button.primary { background: var(--primary); border-color: var(--rim); }
 .unit-card .trait.star { color: var(--hi); }
 .unit-card .path { margin: 2px 0; font-size: 11px; color: var(--dim); }
 .unit-card .close { display: block; text-align: center; margin-top: 6px; color: var(--faint); font-size: 11px; }
+/* 중간 목표: the three goal islands of a chapter, gold-rimmed */
+.route .place.goal circle { fill: #4a3a1a; stroke: var(--hi); stroke-width: 3; }
+.route .place.goal text:not(.label):not(.foes) { fill: var(--hi); }

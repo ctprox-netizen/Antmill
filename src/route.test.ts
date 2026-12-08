@@ -1,6 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { makeRoute, choices, go, finished, type Route } from './route.ts';
+import { GOAL } from './data.ts';
 import { ROUTE } from './data.ts';
 
 /** Every path from the start to the general, as lists of place types. */
@@ -75,4 +76,18 @@ test('maps hold camps and meetings too, now and then', () => {
   let camps = 0, events = 0;
   for (let seed = 1; seed <= 200; seed++) for (const p of makeRoute(seed, 1).rows.flat()) { if (p.type === 'camp') camps++; if (p.type === 'event') events++; }
   assert.ok(camps / 200 >= 1 && events / 200 >= 1, `camps ${camps / 200}, events ${events / 200} per map`);
+});
+
+test('one step of every chapter holds the three goal islands, one of each, and every way passes one', () => {
+  for (let seed = 1; seed <= 200; seed++) for (const ch of [1, 2, 3]) {
+    const r = makeRoute(seed, ch);
+    const row = r.rows[GOAL.row];
+    assert.deepEqual(row.map((p) => p.goal).sort(), ['hold', 'hunt', 'seal'], `seed ${seed}`);
+    assert.ok(row.every((p) => p.type === 'goal' && p.field));
+    assert.equal(r.rows.flat().filter((p) => p.type === 'goal').length, 3);
+    // every place before it leads on to it, and every place after it is reached from it
+    assert.ok(r.rows[GOAL.row - 1].every((p) => p.next.length > 0));
+    const reached = new Set(row.flatMap((p) => p.next));
+    assert.equal(reached.size, r.rows[GOAL.row + 1].length);
+  }
 });

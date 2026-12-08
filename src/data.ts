@@ -257,6 +257,29 @@ export const ROUTE = {
   bossCrowd: 1, // the general's island: this many of the dead besides the general
 };
 
+/** 중간 목표: one step of every chapter holds these three, one of each; whichever way is taken, one of them is fought. */
+export type GoalKind = 'seal' | 'hunt' | 'hold';
+export const GOALS: Record<GoalKind, { name: string; icon: string; note: string; reward: string }> = {
+  seal: { name: '무덤 봉인', icon: '✚', note: '무덤 위에 서서 모두 봉인', reward: '유물 확률 +15%' },
+  hunt: { name: '주술사 사냥', icon: '◎', note: '숨은 주술사 3명 처치', reward: '금 +40' },
+  hold: { name: '거점 사수', icon: '♜', note: '성당을 지켜라', reward: '금 +30, 경험치 보너스' },
+};
+export const GOAL_LIST = Object.keys(GOALS) as GoalKind[];
+export const GOAL = {
+  row: 7, // the step that holds the three (after the halfway village)
+  sealTime: 6, // seconds an ally must stand on a grave with no foe close to seal it
+  sealReach: 1.6, sealGuard: 3, // how close the ally, how far the dead must be
+  sealEvery: 10, // an unsealed grave sends more of the dead this often
+  sealFirst: 3, sealBatch: 2, // at each grave at first, then each time (more further in)
+  crowd: { seal: 1.2, hunt: 1.25, hold: 1.3 } as Record<GoalKind, number>, // the dead, as a share of an ordinary island's (a step harder: a mid-chapter boss)
+  huntRadius: 11, // how far a hidden shaman reaches to call the fallen back up
+  huntHome: 6, // a hidden shaman stays by its grave unless an ally comes this close
+  shrineHp: 600, // the chapel's health on the first island, a little more further in
+  shrineReach: 1.5, // how close the dead must come to strike the chapel
+  shrineGuard: 2.2, // the dead turn on an ally this close instead of the chapel
+  huntGold: 40, holdGold: 30, holdXp: 25, sealRelic: 0.15,
+};
+
 /** Elite islands each have a character: who rises there, and a captain who leads them (a tier 3 of that kind, much tougher). */
 export type EliteKind = 'shieldwall' | 'archers' | 'riders' | 'ritual';
 export const ELITES: Record<EliteKind, { name: string; note: string; mix: Partial<Record<UnitKind, number>>; captain: UnitKind }> = {
