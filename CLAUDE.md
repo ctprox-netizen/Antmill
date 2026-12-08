@@ -24,7 +24,7 @@ Design decisions: `docs/design.md`. UI text is Korean.
 - `src/route.ts`: the route map: rows of battle / village / boss places and their links (pure, tested).
 - `src/view.ts`: Three.js drawing only; reads the battle, never changes it.
 - `src/save.ts`: the run in localStorage (army + whether it stood on the map or at the place entered), for 이어하기.
-- `src/main.ts`: screens (title with a self-playing battle behind it, draw, map, village, roster, tree, battle, end), input, game loop.
+- `src/main.ts`: screens (title with a self-playing battle behind it, codex of heroes and the dead, draw, map, village, roster, tree, battle, end), input, game loop.
 - `npm test` runs `node --test` on `src/*.test.ts`; `npm run build` type-checks and builds.
 - The dev build exposes `window.game` (`battle`, `view`, `step`, `order`); call `game.step(game.battle, 0.05)` in a loop to fast-forward in browser checks.
 

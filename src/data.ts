@@ -74,14 +74,14 @@ export const UNITS: Record<UnitKind, UnitStats> = {
   heroBow: { name: '장궁 장수', ranged: true, hp: 110, dmg: 12, cooldown: 1.3, range: 8, speed: 2.6, note: '멀리서 솎아낸다. 발이 빠르다' },
   heroXbow: { name: '석궁 장수', ranged: true, pierce: 0.5, hp: 130, dmg: 20, cooldown: 2.4, range: 7, speed: 2.2, note: '단단한 적을 뚫는다. 갑옷 절반 관통' },
   // 망자
-  skeleton: { name: '망자 병사', hp: 35, dmg: 6, cooldown: 1.4, range: MELEE, speed: 1.6, note: '' },
-  shieldSkel: { name: '방패 망자', hp: 45, dmg: 6, cooldown: 1.4, range: MELEE, speed: 1.5, shield: 0.4, note: '' },
-  archerSkel: { name: '망자 궁수', hp: 25, dmg: 6, cooldown: 2.0, range: 6, speed: 1.6, ranged: true, note: '' },
-  armoredSkel: { name: '갑옷 망자', hp: 55, dmg: 8, cooldown: 1.5, range: MELEE, speed: 1.3, armor: 0.55, note: '' },
-  charger: { name: '망자 돌격병', hp: 35, dmg: 8, cooldown: 1.2, range: MELEE, speed: 4.0, charge: true, note: '' },
-  spearSkel: { name: '망자 창병', hp: 40, dmg: 7, cooldown: 1.4, range: MELEE + 0.4, speed: 1.5, antiCharge: true, note: '' },
-  shaman: { name: '망자 주술사', hp: 30, dmg: 4, cooldown: 1.8, range: 5, speed: 1.5, ranged: true, note: '' },
-  general: { name: '망자 장군', hp: 220, dmg: 16, cooldown: 1.8, range: MELEE + 0.3, speed: 1.4, armor: 0.8, note: '' },
+  skeleton: { name: '망자 병사', hp: 35, dmg: 6, cooldown: 1.4, range: MELEE, speed: 1.6, note: '가장 흔한 망자. 다른 망자가 빈자리는 모두 이것으로 채워진다' },
+  shieldSkel: { name: '방패 망자', hp: 45, dmg: 6, cooldown: 1.4, range: MELEE, speed: 1.5, shield: 0.4, note: '둥근 방패: 화살·볼트 피해 40%만 받는다. 도끼·양손검에 약하다' },
+  archerSkel: { name: '망자 궁수', hp: 25, dmg: 6, cooldown: 2.0, range: 6, speed: 1.6, ranged: true, note: '사거리 6. 높은 곳에선 더 멀리, 더 세게 쏜다. 3티어는 한 번에 두 발' },
+  armoredSkel: { name: '갑옷 망자', hp: 55, dmg: 8, cooldown: 1.5, range: MELEE, speed: 1.3, armor: 0.55, note: '받는 피해 55%. 느리다. 석궁·투창이 갑옷을 뚫는다' },
+  charger: { name: '망자 돌격병', hp: 35, dmg: 8, cooldown: 1.2, range: MELEE, speed: 4.0, charge: true, note: '아주 빠르고 첫 타격 2배. 창병·창 대열에 막히면 멈추고 되받는다. 3티어는 달려올 때마다 돌격' },
+  spearSkel: { name: '망자 창병', hp: 40, dmg: 7, cooldown: 1.4, range: MELEE + 0.4, speed: 1.5, antiCharge: true, note: '돌격을 멈춰 세운다: 우리 기병과 돌격의 천적' },
+  shaman: { name: '망자 주술사', hp: 30, dmg: 4, cooldown: 1.8, range: 5, speed: 1.5, ranged: true, note: '뒤에서 저주를 쏘고, 6초마다 근처에 쓰러진 망자 하나를 체력 60%로 다시 일으킨다 (몸마다 한 번). 먼저 잡아야 할 표적' },
+  general: { name: '망자 장군', hp: 220, dmg: 16, cooldown: 1.8, range: MELEE + 0.3, speed: 1.4, armor: 0.8, note: '장군 칸 섬의 마지막 웨이브에 나온다. 받는 피해 80%, 큰 도끼에 맞으면 밀려난다. 쓰러뜨리면 장수 영입' },
 };
 
 export const ORIGINS: Record<Origin, { name: string; recruit: UnitKind; blurb: string }> = {

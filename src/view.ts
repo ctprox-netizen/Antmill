@@ -661,9 +661,10 @@ export { kindColor } from './figure.ts';
 
 // small still pictures of each kind, for the tree screen; drawn once on a renderer of their own
 let still: { r: THREE.WebGLRenderer; scene: THREE.Scene; cam: THREE.PerspectiveCamera } | null = null;
-const stills = new Map<UnitKind, string>();
-export function portrait(kind: UnitKind): string {
-  const hit = stills.get(kind);
+const stills = new Map<string, string>();
+export function portrait(kind: UnitKind, tier = 0, scale = 2.4): string {
+  const id = `${kind}${tier}${scale}`;
+  const hit = stills.get(id);
   if (hit) return hit;
   if (!still) {
     const r = new THREE.WebGLRenderer({ antialias: true, alpha: true, preserveDrawingBuffer: true });
@@ -678,8 +679,8 @@ export function portrait(kind: UnitKind): string {
     cam.lookAt(0, 1.15, 0);
     still = { r, scene, cam };
   }
-  const f = new Figure(kind);
-  f.root.scale.setScalar(2.4);
+  const f = new Figure(kind, tier);
+  f.root.scale.setScalar(scale);
   f.root.rotation.y = 0.5;
   f.update(0, false);
   still.scene.add(f.root);
@@ -687,7 +688,7 @@ export function portrait(kind: UnitKind): string {
   still.scene.remove(f.root);
   f.dispose();
   const url = still.r.domElement.toDataURL();
-  stills.set(kind, url);
+  stills.set(id, url);
   return url;
 }
 const BIT = new THREE.BoxGeometry(1, 1, 1);
