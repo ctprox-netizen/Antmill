@@ -23,6 +23,7 @@
       <nav>
         <button id="continue" class="primary" hidden>이어하기<small></small></button>
         <button id="new-run" class="primary">새로 시작</button>
+        <button id="title-tutorial">튜토리얼</button>
         <button id="title-tree">병종 트리</button>
         <button id="title-codex">장수 · 망자</button>
         <button id="howto-btn">하는 법</button>
@@ -41,7 +42,7 @@
       <li>병사는 싸우며 경험치를 얻어 승급한다. 출신(해안·산악·숲)마다 갈래가 다르다</li>
       <li>갈래길 지도에서 길을 고른다: 전투, 정예(대장과 포로), 마을(고용), 야영지, 갈림길. 1장 끝의 망자 장군을 쓰러뜨리면 클리어</li>
     </ul>
-    <footer><button id="coach-again">첫 섬 안내 다시 보기</button><button id="howto-close" class="primary">닫기</button></footer>
+    <footer><button id="howto-close" class="primary">닫기</button></footer>
   </section>
 
   <section id="begin" class="panel sheet wide" hidden aria-labelledby="begin-title">
@@ -111,7 +112,7 @@
   <div id="toast" role="status" aria-live="polite" hidden></div>
   <div id="coach" class="panel" role="dialog" aria-live="polite" hidden>
     <p id="coach-text"></p>
-    <div class="coach-row"><span id="coach-step"></span><button id="coach-skip">건너뛰기</button><button id="coach-next" class="primary" hidden>싸우기</button></div>
+    <div class="coach-row"><span id="coach-step"></span><button id="coach-skip">건너뛰기</button><button id="coach-next" class="primary" hidden></button></div>
   </div>
 
   <section id="end" class="panel sheet" hidden aria-labelledby="end-title">

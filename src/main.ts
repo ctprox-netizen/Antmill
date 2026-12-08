@@ -53,6 +53,9 @@ let demoEnd = 0;
 let treeFromTitle = false;
 function showTitle() {
   fighting = false;
+  tutorial = false;
+  coachStep = -1;
+  $('coach').hidden = true;
   treeFromTitle = false;
   const seed = Date.now() % 100000, r = rng(seed);
   const crew = newArmy(1, ['pikeman', 'guardsman', 'arbalest', 'knight', 'axeman', 'ironclad', 'longbow', 'bladedancer', 'horseArcher'], seed);
@@ -418,7 +421,6 @@ $('start').onclick = () => {
   $('pause').textContent = 'Ⅱ';
   select([]);
   renderCards();
-  if (!localStorage.getItem(COACH_KEY) && army.island === 1) coach(0);
 };
 
 // ---------- battle HUD: hero skills, select all, how many are selected ----------
@@ -452,7 +454,7 @@ function updateHud() {
     $('boss-bar').querySelector('span')!.style.width = `${(gen.hp / gen.maxHp) * 100}%`;
   }
   const left = b.waves.length - b.wave;
-  $('isle').textContent = `${b.n}번째 섬 · ${FIELDS[b.island.field].name} · 웨이브 ${b.wave}/${b.waves.length}` + (left ? ` · 다음 ${Math.max(0, Math.ceil(b.nextWave - b.t))}초` : '');
+  $('isle').textContent = `${tutorial ? '튜토리얼' : `${b.n}번째 섬 · ${FIELDS[b.island.field].name}`} · 웨이브 ${b.wave}/${b.waves.length}` + (left ? ` · 다음 ${Math.max(0, Math.ceil(b.nextWave - b.t))}초` : '');
   for (const card of $('cards').querySelectorAll<HTMLElement>('.card')) {
     const u = b.units.find((x) => x.id === Number(card.dataset.id))!;
     card.classList.toggle('down', u.fallen);
@@ -475,15 +477,47 @@ $('pause').onclick = () => { paused = !paused; $('pause').textContent = paused ?
 $('rot-l').onclick = () => view.rotate(-1);
 $('rot-r').onclick = () => view.rotate(1);
 
-// ---------- the first island: a few steps on how to command, while the dead wait ----------
-const COACH_KEY = 'isles-coach';
+// ---------- the tutorial (from the title): a small army on a quiet island, a few steps on how to command ----------
+// It has its own army and battle and never touches the saved run.
+let tutorial = false;
 const coarse = matchMedia('(pointer: coarse)').matches;
 const COACH = [
   coarse ? '손가락으로 끌어 아군을 상자로 묶으세요. 한 명만 고를 땐 그 병사를 탭' : '마우스로 끌어 아군을 상자로 묶으세요. 한 명만 고를 땐 그 병사를 클릭',
   `땅을 ${coarse ? '탭' : '클릭'}하면 고른 병사들이 그리로 가 진을 칩니다. 근접은 앞줄, 사수는 뒷줄. 높은 언덕이 유리해요`,
   coarse ? '두 손가락으로 끌면 화면이 움직이고, 벌리면 확대돼요' : '오른쪽 버튼으로 끌면 화면이 움직이고, 휠로 확대해요 (W·A·S·D도 돼요)',
-  '건너편 무덤에 안개가 끼면 곧 망자가 일어납니다. 병사와 장수는 알아서 싸우고, 장수 기술도 저절로 나가요',
+  '건너편 무덤에 안개가 끼면 곧 망자가 일어납니다. 병사와 장수는 알아서 싸우고, 장수 기술도 저절로 나가요. 두 웨이브를 막아 보세요',
 ];
+function startTutorial() {
+  demo = false;
+  army = newArmy(2, ['conscript', 'conscript', 'highlander', 'woodsman'], 4242);
+  battle = startBattle(makeIsland(4242, 'coast'), army, 4242);
+  battle.waves = [['skeleton', 'skeleton'], ['skeleton', 'charger', 'skeleton']];
+  battle.tiers = battle.waves.map((w) => w.map(() => 1));
+  view.show(battle);
+  show('hud');
+  tutorial = true;
+  fighting = true;
+  paused = false;
+  chargeTold = false;
+  $('pause').textContent = 'Ⅱ';
+  select([]);
+  renderCards();
+  coach(0);
+}
+/** The tutorial battle is over: a word, and back to the title. */
+function tutorialEnd(won: boolean) {
+  fighting = false;
+  coachStep = COACH.length;
+  $('coach').hidden = false;
+  $('coach-text').textContent = won
+    ? '승리! 실제 원정에서는 갈래길 지도에서 길을 고르고, 마을에서 병사를 고용하고, 병사를 승급시키며 망자 장군까지 나아갑니다'
+    : '군대가 쓰러졌습니다. 근접 병사를 앞에, 사수를 뒤에 두고 높은 곳에서 맞아 보세요';
+  $('coach-step').textContent = '';
+  $('coach-skip').hidden = true;
+  $('coach-next').hidden = false;
+  $('coach-next').textContent = '메인으로';
+}
+$('title-tutorial').onclick = startTutorial;
 let coachStep = -1; // -1: no guide showing
 const coachSaw = { ordered: false, looked: false };
 function coach(step: number) {
@@ -493,16 +527,18 @@ function coach(step: number) {
   $('coach-text').textContent = COACH[step];
   $('coach-step').textContent = `${step + 1}/${COACH.length}`;
   $('coach-next').hidden = step < COACH.length - 1;
+  $('coach-next').textContent = '싸우기';
   $('coach-skip').hidden = step === COACH.length - 1;
 }
 function coachDone() {
+  const over = coachStep >= COACH.length;
   coachStep = -1;
   $('coach').hidden = true;
-  localStorage.setItem(COACH_KEY, '1');
+  if (over) { tutorial = false; showTitle(); }
 }
 /** Every frame of the first island: move the guide on once its step is done; the dead do not rise meanwhile. */
 function coachTick() {
-  if (coachStep < 0) return;
+  if (coachStep < 0 || coachStep >= COACH.length) return;
   if (coachStep < COACH.length - 1) battle.nextWave = Math.max(battle.nextWave, battle.t + BATTLE.firstWave);
   if (coachStep === 0 && view.selected.size) coach(1);
   else if (coachStep === 1 && coachSaw.ordered) coach(2);
@@ -510,7 +546,6 @@ function coachTick() {
 }
 $('coach-skip').onclick = coachDone;
 $('coach-next').onclick = coachDone;
-$('coach-again').onclick = () => { localStorage.removeItem(COACH_KEY); toast('다음 첫 섬에서 안내가 다시 나옵니다'); };
 
 function toast(text: string) {
   $('toast').textContent = text;
@@ -671,7 +706,7 @@ function frame(now: number) {
     for (const e of battle.events) {
       if (e.type === 'fog') toast(battle.boss && e.last ? '무덤에 짙은 안개. 망자 장군이 온다' : '무덤에 안개가 낀다. 곧 망자가 일어난다');
       sfx.event(e, battle);
-      if (e.type === 'end') window.setTimeout(() => finish(e.won), 1500);
+      if (e.type === 'end') window.setTimeout(() => (tutorial ? tutorialEnd(e.won) : finish(e.won)), 1500);
       if (e.type === 'boss') {
         if (e.move === 'charge' && !chargeTold) { chargeTold = true; toast('망자 장군이 사수에게 돌격한다! 창병으로 길을 막아라'); }
         if (e.move === 'stopped') toast('창이 장군의 돌격을 막아냈다');
