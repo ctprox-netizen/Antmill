@@ -64,6 +64,7 @@ export class View {
   private yawTarget = Math.PI / 4;
   readonly focus = new THREE.Vector3();
   readonly selected = new Set<number>(); // ally unit ids
+  post: ((r: THREE.WebGLRenderer, s: THREE.Scene, c: THREE.Camera) => void) | null = null; // draft art styles
 
   constructor(private canvas: HTMLCanvasElement, private assets: Assets, private overlay: HTMLElement) {
     this.renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
@@ -276,7 +277,7 @@ export class View {
       this.shake *= Math.exp(-real * 16);
     }
     this.camera.lookAt(this.focus);
-    this.renderer.render(this.scene, this.camera);
+    if (this.post) this.post(this.renderer, this.scene, this.camera); else this.renderer.render(this.scene, this.camera);
     this.drawTags();
   }
 
