@@ -109,6 +109,10 @@ export class Sound {
   clank() { if (this.ready('clank', 0.2)) { this.tone('square', 900, 700, 0.12, 0.08); this.tone('triangle', 1300, 1100, 0.2, 0.08, 0.01); } }
   shatter() { if (this.ready('shatter', 0.5)) { this.hiss(0.4, 400, 0.6, 0.45, 'lowpass', 120); this.bones(); } }
   perk() { if (this.ready('perk', 0.3)) this.tone('triangle', 660, 880, 0.15, 0.1); }
+  /** A sealed find opening: a rattle, then a rising shimmer, brighter for a better find. */
+  reveal(tier: number) { this.hiss(0.35, 1800, 3, 0.12, 'bandpass', 3800); [784, 988, 1175, 1568].slice(0, 2 + tier).forEach((f, i) => this.tone('triangle', f, f, 0.4, 0.1, 0.32 + i * 0.07)); }
+  /** A skill learned: a short bright chord. */
+  learned() { [523, 784, 1047].forEach((f, i) => this.tone('triangle', f, f * 1.01, 0.5, 0.12, i * 0.05)); this.hiss(0.5, 3000, 2, 0.06, 'highpass'); }
   win() { if (this.ready('end', 1)) [523, 659, 784].forEach((f, i) => this.tone('triangle', f, f, 0.35, 0.18, i * 0.14)); }
   lose() { if (this.ready('end', 1)) [392, 330, 262].forEach((f, i) => this.tone('triangle', f, f * 0.98, 0.45, 0.16, i * 0.2)); }
 

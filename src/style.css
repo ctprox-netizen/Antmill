@@ -33,10 +33,25 @@ button:focus-visible { outline: 3px solid var(--hi); outline-offset: 2px; }
 #toast { position: fixed; top: 56px; left: 50%; transform: translateX(-50%); background: var(--panel); padding: 8px 16px; border-radius: 999px; }
 #end-body ul { margin: 4px 0 10px; padding-left: 20px; }
 #end-body p { margin: 6px 0; }
-#end-body { overflow: auto; min-height: 0; display: grid; grid-template-columns: minmax(0, 1fr); gap: 0 20px; align-items: start; }
-#end-body .end-side:empty { display: none; }
-#end-body .found .relic { max-width: 320px; display: grid; grid-template-columns: auto 1fr; column-gap: 10px; align-items: center; } #end-body .found .relic .art { grid-row: span 3; margin: 0; } #end-body .found .relic > :not(.art) { grid-column: 2; }
-@media (min-aspect-ratio: 3/2) { #end-body:has(.end-side:not(:empty)) { grid-template-columns: minmax(0, 1fr) minmax(0, 1.3fr); } #end-body .perk-box:first-child, #end-body .found:first-child { margin-top: 0; } }
+#end-body { overflow: auto; min-height: 0; }
+#end-body.enter { animation: rise 0.35s ease-out both; }
+#end.sheet { max-width: 440px; text-align: center; }
+#end footer { justify-content: center; }
+#end .found, #end .loot { margin: 0 auto; }
+#end .loot { width: 260px; }
+#end .relic { text-align: left; margin: 0 auto; }
+#end .perk-box, #end .perk-pick, #end .confirm-row { text-align: left; }
+#end .confirm-row { justify-content: center; }
+.tally { display: flex; justify-content: center; gap: 22px; margin: 6px 0 4px; }
+.tally span { display: flex; flex-direction: column; align-items: center; animation: learned 0.5s ease-out both; }
+.tally span:nth-child(2) { animation-delay: 0.12s; } .tally span:nth-child(3) { animation-delay: 0.24s; }
+.tally b { font-size: 26px; color: var(--hi); line-height: 1.1; }
+.tally small { font-size: 12px; color: var(--dim); }
+#end .recruit { grid-template-columns: 1fr 1fr; gap: 8px; text-align: left; }
+#end .recruit.sealed .hero-card:not(.taken) { opacity: 0.3; }
+#end .hero-card { display: grid; grid-template-columns: auto 1fr; column-gap: 8px; align-items: center; }
+#end .hero-card img { width: 40px; height: 40px; grid-row: span 2; }
+#end .hero-card small { margin: 0; }
 
 #turn { display: none; }
 @media (orientation: portrait) and (max-width: 700px) { #turn { display: block; z-index: 10; } }
@@ -470,3 +485,62 @@ button.primary { background: var(--primary); border-color: var(--rim); }
 #drag-ghost .ic { width: 26px; height: 26px; }
 #drag-ghost.foe { border-color: #ff5a4a; }
 #drag-ghost.off { opacity: 0.45; }
+
+/* ---- choosing on the result screens: tap to mark, then confirm ---- */
+.picked { border-color: var(--hi) !important; box-shadow: 0 0 0 2px var(--hi), 0 0 18px rgba(255, 207, 74, 0.45); transform: translateY(-3px); }
+.confirm-row { grid-column: 1 / -1; flex-basis: 100%; display: flex; justify-content: flex-end; margin-top: 8px; }
+.confirm-row .confirm { min-width: 110px; }
+.confirm:disabled { opacity: 0.45; }
+#end-body { padding-bottom: 4px; }
+
+/* a skill to learn: the hero's banner, two cards, a flash on the one taken */
+.perk-box { animation: rise 0.45s ease-out both; }
+@keyframes rise { from { opacity: 0; transform: translateY(10px); } }
+.perk-head { display: flex; align-items: center; gap: 10px; padding: 6px 12px; margin-bottom: 4px; border-radius: 12px; border-left: 3px solid var(--hi);
+  background: linear-gradient(90deg, rgba(255, 207, 74, 0.22), transparent 85%); }
+.perk-head img { width: 46px; height: 46px; margin-top: -12px; filter: drop-shadow(0 2px 4px rgba(0, 0, 0, 0.5)); }
+.perk-head b { display: block; color: var(--hi); font-size: 17px; }
+.perk-head span { font-size: 12px; color: var(--dim); }
+.perk-pick .perk-card { position: relative; overflow: hidden; border: 2px solid var(--rim, var(--line)); transition: transform 0.18s, box-shadow 0.18s, opacity 0.3s; }
+.perk-card .kind { position: absolute; top: 6px; right: 8px; font-size: 10px; padding: 1px 7px; border-radius: 999px; background: rgba(255, 255, 255, 0.1); color: var(--hi); }
+.perk-card b { font-size: 15px; padding-right: 40px; }
+.perk-card.picked::before { content: ''; position: absolute; inset: 0; background: linear-gradient(110deg, transparent 30%, rgba(255, 240, 190, 0.25) 50%, transparent 70%); animation: gleam 1.4s ease-in-out infinite; pointer-events: none; }
+@keyframes gleam { from { transform: translateX(-100%); } to { transform: translateX(100%); } }
+.perk-pick.sealed .perk-card:not(.taken) { opacity: 0.3; transform: scale(0.96); }
+.perk-card.taken, .hero-card.taken { animation: taken 0.65s ease-out both; }
+@keyframes taken { 40% { transform: scale(1.06); box-shadow: 0 0 0 3px #fff, 0 0 40px var(--hi); background: rgba(255, 207, 74, 0.3); } }
+.learned { margin: 6px 0; color: var(--hi); font-weight: 800; font-size: 16px; text-shadow: 0 0 12px rgba(255, 207, 74, 0.6); animation: learned 0.6s ease-out both; }
+@keyframes learned { from { opacity: 0; transform: scale(1.4); } }
+
+/* a find still wrapped: a pulsing ? that shakes, bursts and turns into the relic */
+.loot { position: relative; max-width: 320px; }
+.loot-box { --c: #7e8f99; width: 100%; min-height: 84px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; border-radius: 12px;
+  border: 2px dashed var(--c); background: radial-gradient(circle at 50% 45%, rgba(255, 207, 74, 0.16), var(--well) 70%); color: var(--hi); animation: lootPulse 1.6s ease-in-out infinite; }
+.loot-box.t2 { --c: #5fb0e8; } .loot-box.t3 { --c: #ffcf4a; }
+.loot-box .q { font-size: 40px; font-weight: 800; line-height: 1; text-shadow: 0 0 14px var(--c); }
+.loot-box small { font-size: 11px; color: var(--dim); }
+@keyframes lootPulse { 50% { box-shadow: 0 0 18px var(--c); } }
+.loot-box.opening { animation: shake 0.56s ease-in both; }
+@keyframes shake { 15% { transform: rotate(-4deg); } 30% { transform: rotate(4deg); } 45% { transform: rotate(-6deg) scale(1.03); } 60% { transform: rotate(6deg) scale(1.05); }
+  80% { transform: scale(1.1); filter: brightness(1.8); } 100% { transform: scale(0.9); filter: brightness(3); opacity: 0.6; } }
+.burst { position: absolute; left: 50%; top: 50%; width: 280px; height: 280px; margin: -140px 0 0 -140px; pointer-events: none; border-radius: 50%; z-index: 2;
+  background: repeating-conic-gradient(rgba(255, 230, 150, 0.6) 0 8deg, transparent 8deg 24deg);
+  -webkit-mask: radial-gradient(circle, #000 15%, transparent 68%); mask: radial-gradient(circle, #000 15%, transparent 68%); animation: burst 0.9s ease-out forwards; }
+.burst.t1 { background: repeating-conic-gradient(rgba(220, 230, 240, 0.5) 0 8deg, transparent 8deg 24deg); }
+.burst.t2 { background: repeating-conic-gradient(rgba(140, 200, 255, 0.6) 0 8deg, transparent 8deg 24deg); }
+@keyframes burst { from { transform: scale(0.2); opacity: 1; } to { transform: scale(1.4) rotate(40deg); opacity: 0; } }
+.relic.revealed { animation: flip 0.5s ease-out both; }
+
+/* heroes to recruit: a picture and a name */
+#recruit .hero-card { display: grid; grid-template-columns: auto 1fr; column-gap: 8px; align-items: center; transition: transform 0.18s, box-shadow 0.18s; }
+#recruit .hero-card img { width: 40px; height: 40px; grid-row: span 2; }
+#recruit .hero-card small { margin: 0; }
+
+.perk-head .halo { position: relative; display: grid; place-items: center; }
+.perk-head .halo::before { content: ''; position: absolute; inset: -16px; border-radius: 50%; z-index: -1;
+  background: repeating-conic-gradient(rgba(255, 220, 130, 0.4) 0 10deg, transparent 10deg 30deg);
+  -webkit-mask: radial-gradient(circle, #000 25%, transparent 70%); mask: radial-gradient(circle, #000 25%, transparent 70%); animation: spin 8s linear infinite; }
+.perk-head { position: relative; isolation: isolate; }
+.perk-head em { margin-left: auto; font-style: normal; font-weight: 800; font-size: 13px; letter-spacing: 1px; color: #2a1d0c; background: linear-gradient(#ffe08a, #e0a83a);
+  padding: 3px 10px; border-radius: 999px; box-shadow: 0 0 10px rgba(255, 207, 74, 0.6); animation: learned 0.6s ease-out both; }
+@keyframes spin { to { transform: rotate(360deg); } }
