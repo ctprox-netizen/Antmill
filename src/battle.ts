@@ -365,9 +365,9 @@ function act(b: Battle, u: Unit, dt: number) {
 
   if (u.side === 'ally' && u.march) {
     if (d2(u, u.post!) < 0.3) u.march = false;
-    else { // keep walking, but hit whatever stands in reach on the way
+    else { // keep walking, but hit whatever stands in reach on the way; a bow or crossbow needs its feet planted (horse archers excepted)
       moveTo(b, u, u.post!, dt);
-      if (u.foe && alive(u.foe) && u.cd <= 0 && inReach(u, u.foe, b)) strike(b, u, u.foe);
+      if (u.foe && alive(u.foe) && u.cd <= 0 && inReach(u, u.foe, b) && (!shooting(u, u.foe) || u.kind === 'horseArcher')) strike(b, u, u.foe);
       return;
     }
   }

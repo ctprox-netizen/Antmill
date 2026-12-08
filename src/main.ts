@@ -42,11 +42,11 @@ addEventListener('resize', () => view.resize());
 view.resize();
 if (import.meta.env.DEV) Object.assign(window, { game: { get battle() { return battle; }, get army() { return army; }, view, step, order } });
 
-const SCREENS = ['title', 'howto', 'settings', 'codex', 'begin', 'map', 'village', 'setup', 'tree', 'hud', 'end'] as const;
+const SCREENS = ['title', 'settings', 'codex', 'begin', 'map', 'village', 'setup', 'tree', 'hud', 'end'] as const;
 function show(id: (typeof SCREENS)[number]) {
   for (const s of SCREENS) $(s).hidden = s !== id;
   $('relic-tip').hidden = true;
-  if (id !== 'title' && id !== 'howto' && id !== 'settings' && id !== 'codex' && !(id === 'tree' && treeFromTitle)) demo = false;
+  if (id !== 'title' && id !== 'settings' && id !== 'codex' && !(id === 'tree' && treeFromTitle)) demo = false;
 }
 
 // ---------- title screen: a battle plays itself behind it while the camera drifts round ----------
@@ -55,7 +55,6 @@ let demoEnd = 0;
 let treeFromTitle = false;
 function showTitle() {
   fighting = false;
-  tutorial = false;
   coachStep = -1;
   $('coach').hidden = true;
   treeFromTitle = false;
@@ -88,8 +87,6 @@ $('continue').onclick = () => {
   else if (saved.at === 'here' && p) p.type === 'village' ? showVillage(p) : p.type === 'camp' || p.type === 'event' ? showStop(p) : showSetup(true);
   else showMap();
 };
-$('howto-btn').onclick = () => show('howto');
-$('howto-close').onclick = () => show('title');
 // settings: the look of every panel (wood and brass, or parchment and ink), kept on this device
 const uiPick = () => { for (const b of $('ui-pick').querySelectorAll<HTMLElement>('button')) b.setAttribute('aria-checked', String(b.dataset.ui === document.documentElement.dataset.ui)); };
 for (const b of $('ui-pick').querySelectorAll<HTMLElement>('button')) b.onclick = () => {
@@ -97,7 +94,10 @@ for (const b of $('ui-pick').querySelectorAll<HTMLElement>('button')) b.onclick 
   try { localStorage.setItem('isles-ui', b.dataset.ui!); } catch { /* storage blocked: this visit only */ }
   uiPick();
 };
-$('settings-btn').onclick = () => { uiPick(); show('settings'); };
+const coachState = () => { $('coach-state').textContent = coached() ? '첫 전투 안내를 봤다' : '다음 원정 첫 전투에서 안내'; };
+$('coach-again').onclick = () => { try { localStorage.removeItem('isles-coached'); } catch { /* blocked */ } coachState(); };
+$('settings-btn').onclick = () => { uiPick(); coachState(); show('settings'); };
+$('map-home').onclick = () => showTitle(); // the run is saved: 이어하기 brings it back
 $('settings-close').onclick = () => show('title');
 $('title-tree').onclick = () => { treeFromTitle = true; show('tree'); renderTree(); };
 $('title-codex').onclick = () => { show('codex'); renderCodex(); };
@@ -253,12 +253,18 @@ function showMap() {
   $('map-title').textContent = `${r.chapter}장 · ${army.island}번째 섬을 향해`;
   $('map-gold').textContent = `금 ${army.gold} · 병사 ${army.soldiers.length}/${armyCap(army)}명 · 유물 ${army.relics.length}개`;
   relicRow($('map-relics'));
-  const W = 92, H = 70, cols = r.rows.length; // lanes far enough apart for two lines of label under a place
+  const W = 92, cols = r.rows.length;
+  // lanes squeeze to the panel's shape so the map fills its width (a landscape phone is short); places grow there
+  const box = $('route').getBoundingClientRect();
+  const VW = 46 * 2 + (cols - 1) * W + 64;
+  const H = box.height > 0 ? Math.max(52, Math.min(70, (VW * box.height / box.width - 104) / (ROUTE.lanes - 1))) : 70;
+  const big = box.height > 0 && box.height < 420 ? 1.3 : 1;
   // steps left to right, lanes top to bottom; the general sits apart at the end
   const pos = (row: number, i: number) => ({ x: 46 + row * W + (row === cols - 1 ? 24 : 0), y: 40 + r.rows[row][i].lane * H + (row % 2 ? 8 : -8) });
   const ns = 'http://www.w3.org/2000/svg';
   const svg = document.createElementNS(ns, 'svg');
-  svg.setAttribute('viewBox', `0 0 ${46 * 2 + (cols - 1) * W + 64} ${80 + (ROUTE.lanes - 1) * H + 24}`); // room for the general's name
+  svg.setAttribute('viewBox', `0 0 ${VW} ${80 + (ROUTE.lanes - 1) * H + 24}`);
+  svg.classList.toggle('big', big > 1); // room for the general's name
   const open = new Set(choices(r));
   const walked = (ri: number, i: number, j: number) => ri < r.row && r.trail[ri] === i && r.trail[ri + 1] === j;
   r.rows.forEach((row, ri) => row.forEach((p, i) => p.next.forEach((j) => {
@@ -281,23 +287,29 @@ function showMap() {
     const name = p.type === 'village' ? `${ORIGINS[p.origin!].name} 마을` : p.type === 'boss' ? `망자 장군 · ${FIELDS[p.field!].name}`
       : p.type === 'elite' ? `정예 · ${ELITES[p.elite!].name}` : p.type === 'camp' ? '야영지'
       : p.event === 'merchant' ? '행상인' : p.event === 'ruins' ? '버려진 진지' : p.type === 'event' ? '갈림길' : FIELDS[p.field!].name;
-    const rad = p.type === 'boss' ? 30 : p.type === 'elite' ? 21 : 18;
+    const rad = (p.type === 'boss' ? 30 : p.type === 'elite' ? 21 : 18) * big;
     const shop = p.event === 'merchant' || p.event === 'ruins'; // the meetings that deal in relics are marked in gold, with a picture
     if (shop) g.classList.add('shop');
     g.innerHTML = `<title>${name}</title><circle cx="${x}" cy="${y}" r="${rad}"/>` + (shop
-      ? PLACE_ART[p.event as 'merchant' | 'ruins'].replace('<svg ', `<svg x="${x - 12}" y="${y - 12}" width="24" height="24" `)
+      ? PLACE_ART[p.event as 'merchant' | 'ruins'].replace('<svg ', `<svg x="${x - 12 * big}" y="${y - 12 * big}" width="${24 * big}" height="${24 * big}" `)
       : `<text x="${x}" y="${y}">${ICON[p.type]}</text>`);
     // the next places are named, with what rises there (the island number is certain only for them)
-    if (reachable || p.type === 'boss') g.innerHTML += `<text class="label" x="${x}" y="${y + rad + 10}">${name}</text>`;
+    // on a short screen the names would run into each other: a first tap shows them below the map instead
+    if ((reachable && big === 1) || p.type === 'boss') g.innerHTML += `<text class="label" x="${x}" y="${y + rad + 10 * big}">${name}</text>`;
     const below = p.type === 'elite' ? `${FIELDS[p.field!].name} · 대장 ${UNITS[ELITES[p.elite!].captain].name} · ${tierText(army.island, true)}`
       : p.field ? foeLine(p.field, army.island) : null;
-    if (below && reachable) g.innerHTML += `<text class="foes" x="${x}" y="${y + rad + 21}">${below}</text>`;
+    if (below && reachable && big === 1) g.innerHTML += `<text class="foes" x="${x}" y="${y + rad + 23 * big}">${below}</text>`;
     if (reachable) {
       g.setAttribute('tabindex', '0');
       g.setAttribute('role', 'button');
       g.setAttribute('aria-label', name);
       const pick = () => enter(i);
-      g.addEventListener('click', pick);
+      g.addEventListener('click', () => {
+        if (big === 1 || g.classList.contains('chosen')) return pick();
+        for (const o of svg.querySelectorAll('.chosen')) o.classList.remove('chosen');
+        g.classList.add('chosen');
+        $('map-gold').innerHTML = `<b>${name}</b>${below ? ` · ${below}` : ''} <small>· 한 번 더 누르면 출발</small>`;
+      });
       g.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') pick(); });
     }
     svg.append(g);
@@ -545,6 +557,7 @@ $('start').onclick = () => {
   setPaused(false);
   select([]);
   renderCards();
+  if (!coached() && army.island === 1) coach(0); // a run's first battle teaches the controls, once per device
 };
 
 // ---------- battle HUD: a card for each hero and each kind of soldier, select all, how many are selected ----------
@@ -595,7 +608,7 @@ function updateHud() {
     $('boss-bar').classList.toggle('captain', !gen.gen);
     $('boss-bar').querySelector('span')!.style.width = `${(gen.hp / gen.maxHp) * 100}%`;
   }
-  $('isle').querySelector('b')!.textContent = tutorial ? '튜토리얼' : `${b.n}번째 섬 · ${FIELDS[b.island.field].name}`;
+  $('isle').querySelector('b')!.textContent = `${b.n}번째 섬 · ${FIELDS[b.island.field].name}`;
   $('isle').querySelector('small')!.textContent = `웨이브 ${b.wave} / ${b.waves.length}`;
   for (const id of view.selected) if (b.units.find((u) => u.id === id)?.fallen) view.selected.delete(id);
   for (const c of $('cards').querySelectorAll<HTMLElement>('.uc[data-g]')) {
@@ -628,48 +641,15 @@ $('pause').onclick = () => setPaused(!paused);
 $('rot-l').onclick = () => view.rotate(-1);
 $('rot-r').onclick = () => view.rotate(1);
 
-// ---------- the tutorial (from the title): a small army on a quiet island, a few steps on how to command ----------
-// It has its own army and battle and never touches the saved run.
-let tutorial = false;
+// ---------- the first battle of a run teaches the controls, a step at a time, once per device ----------
+const coached = () => { try { return !!localStorage.getItem('isles-coached'); } catch { return true; } };
 const coarse = matchMedia('(pointer: coarse)').matches;
 const COACH = [
   coarse ? '끌어서 아군 고르기' : '마우스로 끌어 아군 고르기',
   `땅을 ${coarse ? '탭' : '클릭'}해 이동. 언덕이 유리하다`,
   coarse ? '두 손가락: 이동·확대' : '오른쪽 끌기: 이동 · 휠: 확대',
-  '안개가 끼면 망자가 온다. 두 웨이브를 막아라',
+  '안개가 끼면 망자가 온다. 웨이브를 모두 막아라',
 ];
-function startTutorial() {
-  demo = false;
-  army = newArmy(2, ['conscript', 'conscript', 'highlander', 'woodsman'], 4242);
-  battle = startBattle(makeIsland(4242, 'coast'), army, 4242);
-  battle.waves = [['skeleton', 'skeleton'], ['skeleton', 'charger', 'skeleton']];
-  battle.tiers = battle.waves.map((w) => w.map(() => 1));
-  view.show(battle);
-  show('hud');
-  $('hud-relics').hidden = true;
-  tutorial = true;
-  fighting = true;
-  paused = false;
-  chargeTold = false;
-  setPaused(false);
-  select([]);
-  renderCards();
-  coach(0);
-}
-/** The tutorial battle is over: a word, and back to the title. */
-function tutorialEnd(won: boolean) {
-  fighting = false;
-  coachStep = COACH.length;
-  $('coach').hidden = false;
-  $('coach-text').textContent = won
-    ? '승리! 원정에서 망자 장군을 쓰러뜨려라'
-    : '패배. 근접은 앞, 사수는 뒤, 높은 곳에서';
-  $('coach-step').textContent = '';
-  $('coach-skip').hidden = true;
-  $('coach-next').hidden = false;
-  $('coach-next').textContent = '메인으로';
-}
-$('title-tutorial').onclick = startTutorial;
 let coachStep = -1; // -1: no guide showing
 const coachSaw = { ordered: false, looked: false };
 function coach(step: number) {
@@ -681,12 +661,12 @@ function coach(step: number) {
   $('coach-next').hidden = step < COACH.length - 1;
   $('coach-next').textContent = '싸우기';
   $('coach-skip').hidden = step === COACH.length - 1;
+  if (step === COACH.length - 1) try { localStorage.setItem('isles-coached', '1'); } catch { /* blocked */ }
 }
 function coachDone() {
-  const over = coachStep >= COACH.length;
   coachStep = -1;
   $('coach').hidden = true;
-  if (over) { tutorial = false; showTitle(); }
+  try { localStorage.setItem('isles-coached', '1'); } catch { /* blocked: it shows again next run */ }
 }
 /** Every frame of the first island: move the guide on once its step is done; the dead do not rise meanwhile. */
 function coachTick() {
@@ -863,7 +843,7 @@ function frame(now: number) {
       if (e.type === 'fog') toast(battle.boss && e.last ? '망자 장군이 온다' : '망자가 일어난다');
       sfx.event(e, battle);
       if (e.type === 'relic') relicAtWork(e.relic);
-      if (e.type === 'end') window.setTimeout(() => (tutorial ? tutorialEnd(e.won) : finish(e.won)), 1500);
+      if (e.type === 'end') window.setTimeout(() => finish(e.won), 1500);
       if (e.type === 'boss') {
         if (e.move === 'charge' && !chargeTold) { chargeTold = true; toast('장군 돌격! 창병으로 막아라'); }
         if (e.move === 'stopped') toast('돌격을 막았다');

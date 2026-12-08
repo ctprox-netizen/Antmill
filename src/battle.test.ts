@@ -126,6 +126,22 @@ test('selected units go to the point tapped, not the tile centre, and hit back o
   assert.ok(foe.hp < 35, 'hit while marching');
 });
 
+test('a bow on the march does not shoot: it plants its feet first; horse archers ride and shoot', () => {
+  for (const [kind, shoots] of [['hunter', false], ['horseArcher', true]] as [UnitKind, boolean][]) {
+    const army = newArmy(1, [kind], 7);
+    const b = startBattle(makeIsland(7), army, 7);
+    quiet(b);
+    const u = b.units.find((m) => m.side === 'ally' && !m.hero)!;
+    const far = [...b.island.tiles.values()].filter((t) => !t.tree && t.ramp < 0).at(-1)!;
+    order(b, [u.id], { x: (far.q + far.r / 2) * 2, z: far.r * Math.sqrt(3) });
+    b.units.push({ ...u, id: 998, side: 'enemy', kind: 'skeleton', armyId: 0, hero: false, hp: 1e6, maxHp: 1e6, x: u.x + 3,
+      rising: 0, charged: false, cd: 1e9, think: 1e9, foe: null, post: null, march: false, route: null, stun: 1e9 });
+    let shot = false; // the hero stands still and may shoot: only the marcher counts
+    for (let i = 0; i < 20 && u.march; i++) { b.events.length = 0; step(b, 0.05); if (b.events.some((e) => e.type === 'shoot' && e.id === u.id)) shot = true; }
+    assert.equal(shot, shoots, kind);
+  }
+});
+
 test('the starting draw, and heroes level up from kills and wins', () => {
   for (let seed = 1; seed < 50; seed++) {
     const r = rollStart(rng(seed));
