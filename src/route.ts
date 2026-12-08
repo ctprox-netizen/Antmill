@@ -1,49 +1,69 @@
-// The route map between islands: pick one of the linked places in the next row. Pure.
+// The route map of a chapter: paths that branch and meet across a grid of steps, left to right, ending at the general.
+// Pick one of the linked places in the next step. Pure.
 import { FIELD_LIST, ROUTE, type Field, type Origin } from './data.ts';
 import { rng } from './hex.ts';
 
-export type PlaceType = 'battle' | 'village' | 'boss';
-export interface Place { type: PlaceType; origin: Origin | null; field: Field | null; stock: number; next: number[] }
-export interface Route { chapter: number; rows: Place[][]; row: number; col: number } // row -1: not started
+export type PlaceType = 'battle' | 'elite' | 'village' | 'boss';
+export interface Place { type: PlaceType; origin: Origin | null; field: Field | null; stock: number; lane: number; next: number[] }
+// rows[r]: the places of step r, top to bottom; row -1: not started; trail: the column picked at each step so far
+export interface Route { chapter: number; rows: Place[][]; row: number; col: number; trail: number[] }
 
 const ORIGIN_LIST: Origin[] = ['coast', 'mountain', 'forest'];
 
 export function makeRoute(seed: number, chapter: number): Route {
   const rand = rng(seed * 7919 + chapter);
-  const rows: Place[][] = [];
-  for (let r = 0; r < ROUTE.rows; r++) {
-    const boss = ROUTE.bossRows.includes(r);
-    const n = boss ? 1 : ROUTE.width[0] + Math.floor(rand() * (ROUTE.width[1] - ROUTE.width[0] + 1));
-    rows.push([...Array(n)].map((): Place => {
-      const village = !boss && r > 0 && rand() < ROUTE.villageShare;
-      return {
-        type: boss ? 'boss' : village ? 'village' : 'battle',
-        origin: village ? ORIGIN_LIST[Math.floor(rand() * 3)] : null,
-        // the very first battle is always the familiar coast; after that any field
-        field: village ? null : r === 0 ? 'coast' : FIELD_LIST[Math.floor(rand() * FIELD_LIST.length)],
-        stock: village ? ROUTE.villageStock : 0,
-        next: [],
-      };
-    }));
+  const steps = ROUTE.rows - 1; // the last row is the general alone
+  // Several walkers cross the grid; each step goes up, across or down a lane without crossing an earlier path.
+  const at = [...Array(steps)].map(() => new Set<number>());
+  const links = [...Array(steps - 1)].map(() => new Set<string>()); // `${from}>${to}` between step c and c+1
+  const crosses = (c: number, a: number, b: number) =>
+    [...links[c]].some((e) => { const [x, y] = e.split('>').map(Number); return (x < a && y > b) || (x > a && y < b); });
+  for (let w = 0; w < ROUTE.walkers; w++) {
+    // the first two start apart, so the map never begins as a single lane
+    let lane = w === 0 ? Math.floor(rand() * 2) : w === 1 ? ROUTE.lanes - 1 - Math.floor(rand() * 2) : Math.floor(rand() * ROUTE.lanes);
+    at[0].add(lane);
+    for (let c = 0; c < steps - 1; c++) {
+      let to = lane;
+      for (let k = 0; k < 8; k++) {
+        const t = Math.max(0, Math.min(ROUTE.lanes - 1, lane + Math.floor(rand() * 3) - 1));
+        if (!crosses(c, lane, t)) { to = t; break; }
+      }
+      links[c].add(`${lane}>${to}`);
+      at[c + 1].add(to);
+      lane = to;
+    }
   }
-  // Link each place to the places across from it in the next row, then make sure nobody is left unreachable.
-  for (let r = 0; r < rows.length - 1; r++) {
-    const a = rows[r], b = rows[r + 1];
-    const across = (i: number) => (a.length === 1 ? 0 : (i * (b.length - 1)) / (a.length - 1));
-    a.forEach((p, i) => {
-      const x = across(i);
-      p.next = [...new Set([Math.floor(x), Math.ceil(x)])];
-      if (b.length > a.length && rand() < 0.5) p.next.push(Math.min(b.length - 1, Math.ceil(x) + 1));
-      p.next = [...new Set(p.next)].sort();
-    });
-    b.forEach((_, j) => {
-      if (a.some((p) => p.next.includes(j))) return;
-      const nearest = a.reduce((best, _, i) => (Math.abs(across(i) - j) < Math.abs(across(best) - j) ? i : best), 0);
-      a[nearest].next.push(j);
-      a[nearest].next.sort();
-    });
+  const rows: Place[][] = at.map((s) => [...s].sort((a, b) => a - b).map((lane): Place =>
+    ({ type: 'battle', origin: null, field: null, stock: 0, lane, next: [] })));
+  rows.push([{ type: 'boss', origin: null, field: null, stock: 0, lane: (ROUTE.lanes - 1) / 2, next: [] }]);
+  for (let c = 0; c < steps - 1; c++) for (const e of links[c]) {
+    const [a, b] = e.split('>').map(Number);
+    const p = rows[c].find((x) => x.lane === a)!;
+    p.next.push(rows[c + 1].findIndex((x) => x.lane === b));
   }
-  return { chapter, rows, row: -1, col: 0 };
+  rows[steps - 1].forEach((p) => p.next.push(0));
+  rows.forEach((row) => row.forEach((p) => (p.next = [...new Set(p.next)].sort((a, b) => a - b))));
+
+  // What each place is: a rest village at fixed steps; elsewhere fights, elites and villages, never two villages
+  // or two elites in a row on any path.
+  for (let r = 0; r < steps; r++) rows[r].forEach((p, i) => {
+    const before = r ? rows[r - 1].filter((q) => q.next.includes(i)).map((q) => q.type) : [];
+    let type: PlaceType = 'battle';
+    if (ROUTE.restRows.includes(r)) type = 'village';
+    else if (r > 0) for (let k = 0; k < 12; k++) {
+      const x = rand();
+      type = x < ROUTE.eliteShare && r >= ROUTE.eliteFrom ? 'elite' : x < ROUTE.eliteShare + ROUTE.villageShare ? 'village' : 'battle';
+      if (type !== 'battle' && before.includes(type)) continue;
+      if (type === 'village' && ROUTE.restRows.some((v) => Math.abs(v - r) === 1)) continue;
+      break;
+    }
+    p.type = type;
+    if (type === 'village') { p.origin = ORIGIN_LIST[Math.floor(rand() * 3)]; p.stock = ROUTE.villageStock; }
+    // the very first battle is always the familiar coast; after that any field
+    else p.field = r === 0 ? 'coast' : FIELD_LIST[Math.floor(rand() * FIELD_LIST.length)];
+  });
+  rows[steps][0].field = FIELD_LIST[Math.floor(rand() * FIELD_LIST.length)];
+  return { chapter, rows, row: -1, col: 0, trail: [] };
 }
 
 /** Which places in the next row can be chosen now. */
@@ -54,6 +74,7 @@ export function go(route: Route, col: number): Place {
   if (!choices(route).includes(col)) throw new Error(`cannot go to ${col}`);
   route.row++;
   route.col = col;
+  route.trail.push(col);
   return route.rows[route.row][col];
 }
 

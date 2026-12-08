@@ -106,10 +106,13 @@ export interface BattleResult {
   fallenHeroes: number[];
 }
 
-export interface Report { gold: number; newHero: boolean; levelUps: Hero[]; survivors: number }
+export interface Report { gold: number; newHero: boolean; levelUps: Hero[]; survivors: number; rescued: UnitKind | null }
 
-/** Settle a battle: xp, gold, a hero for a fallen general, and the next island. */
-export function settle(army: Army, res: BattleResult, boss: boolean): Report {
+/** Who an elite island may hold prisoner: a soldier one promotion up from any of the three peoples' recruits. */
+export const PRISONERS: UnitKind[] = Object.values(ORIGINS).flatMap((o) => PROMOTIONS[o.recruit] ?? []);
+
+/** Settle a battle: xp, gold, a hero for a fallen general, a freed prisoner for an elite island, and the next island. */
+export function settle(army: Army, res: BattleResult, boss: boolean, elite = false): Report {
   const kills = [...res.kills.values()].reduce((a, b) => a + b, 0);
   const gold = (res.won ? CAMPAIGN.goldWin : 0) + kills * CAMPAIGN.goldPerKill;
   army.gold += gold;
@@ -128,6 +131,9 @@ export function settle(army: Army, res: BattleResult, boss: boolean): Report {
     if (up) levelUps.push(h);
   }
   const newHero = res.won && boss && heroesLeft(army).length > 0;
+  // the prisoner joins if there is room (with none, it is set free and goes home)
+  const rescued = res.won && elite && hasRoom(army) ? PRISONERS[Math.floor(army.rand() * PRISONERS.length)] : null;
+  if (rescued) addRecruit(army, rescued);
   if (res.won) army.island++;
-  return { gold, newHero, levelUps, survivors: survivors.length };
+  return { gold, newHero, levelUps, survivors: survivors.length, rescued };
 }
