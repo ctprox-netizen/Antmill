@@ -224,6 +224,7 @@ export class View {
         const sel = this.selected.has(u.id);
         (v.ring.material as THREE.MeshBasicMaterial).color.copy(sel ? SELECTED : ALLY);
         (v.ring.material as THREE.MeshBasicMaterial).opacity = sel || u.hero ? 0.95 : 0.5;
+        v.ring.scale.setScalar(u.inLine && !u.fallen ? 1.35 : 1); // 대열: a wider ring under those standing in line
       }
     }
 

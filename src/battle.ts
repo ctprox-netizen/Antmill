@@ -43,6 +43,7 @@ export interface Unit {
   ready?: Map<Perk, number>; // auto skills: when each may fire again
   lastHit?: number; // id of the foe it last struck (긴 자루: a fresh foe takes a harder first blow)
   stood?: boolean; standUntil?: number; // 최후의 저항
+  inLine?: boolean; // 대열: a close-fighter shoulder to shoulder with another
   rallyUntil?: number; // 함성: a hero's kill nearby quickens its arm
   farBonus?: number; // 멀리 쏘기: range from a bow hero close by
   aimX?: number; aimZ?: number; // 큰 방패: where it last shot from
@@ -226,6 +227,10 @@ function aura(b: Battle, u: Unit, p: Perk, r: number) {
   return false;
 }
 
+/** 대열: another of its side who fights hand to hand stands at its shoulder. */
+const inLine = (b: Battle, u: Unit) =>
+  b.units.some((x) => x !== u && alive(x) && x.side === u.side && x.rising <= 0 && !UNITS[x.kind].ranged && d2(x, u) <= BATTLE.lineReach);
+
 /** A commanding skill grows with the soldiers of its kind on the field: +10% a head, at most +60%. */
 const perHead = (b: Battle, side: Unit['side'], kind: (k: UnitKind) => boolean, each = 0.1) =>
   Math.min(0.6, each * b.units.filter((x) => !x.hero && alive(x) && x.side === side && kind(x.kind)).length);
@@ -324,6 +329,7 @@ function act(b: Battle, u: Unit, dt: number) {
   if (u.think <= 0 || (u.foe && !alive(u.foe))) {
     u.think = 0.25 + b.rand() * 0.1;
     if (u.side === 'ally' && !u.hero && UNITS[u.kind].ranged) u.farBonus = aura(b, u, 'farShot', 5) ? 1 : 0;
+    if (u.side === 'ally' && !u.hero && !UNITS[u.kind].ranged) u.inLine = inLine(b, u);
     look(b, u);
   }
 
@@ -800,7 +806,8 @@ export function hurt(b: Battle, o: Unit, dmg: number, by: Unit, ranged: boolean,
   if (!ranged && has(o, 'spearWall')) dmg *= 0.8;
   if ((o.standUntil ?? 0) > b.t) dmg = 0; // 최후의 저항: nothing gets through
   if (has(o, 'guardian') || has(o, 'unyielding')) dmg *= has(o, 'guardian') ? 1.1 : 1.15; // the price of guarding others, of fighting on
-  if ((o.braceUntil ?? 0) > b.t) dmg *= 0.5; // braced behind its shield while it draws them in
+  if ((o.braceUntil ?? 0) > b.t) dmg *= 0.5;
+  if (o.inLine) dmg *= BATTLE.lineCut; // shoulder to shoulder, the blows glance off // braced behind its shield while it draws them in
   if (!plain && !ranged && has(o, 'block') && Math.cos(Math.atan2(by.x - o.x, by.z - o.z) - o.facing) > 0 && b.rand() < 0.45) dmg = 0;
   // 수호자: a hero close by takes near a third of a soldier's blow
   if (!plain && o.side === 'ally' && !o.hero) {
