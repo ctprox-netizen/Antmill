@@ -697,7 +697,7 @@ let tutorial = false;
 const coarse = matchMedia('(pointer: coarse)').matches;
 const COACH = [
   coarse ? '끌어서 아군 고르기' : '마우스로 끌어 아군 고르기',
-  `${coarse ? '탭' : '클릭'}: 땅 = 이동 · 적 = 공격 · 카드 끌기도 가능`,
+  `${coarse ? '탭' : '클릭'}: 땅 = 이동(만나면 교전) · 두 번 = 강행 · 적 = 공격`,
   coarse ? '두 손가락: 이동·확대' : '오른쪽 끌기: 이동 · 휠: 확대',
   '안개 = 망자 출현 · 근접끼리 붙으면 대열: 피해 -30%',
 ];
@@ -922,15 +922,19 @@ function foeAt(x: number, y: number, reach = 44) {
   return foe;
 }
 
-/** Order the selection to a screen point: attack the foe there, else walk to the ground there. False if it is off the island. */
+/** Order the selection to a screen point: attack the foe there, else walk there fighting what they meet (어택 땅).
+ *  The same spot again straight away makes it a forced march that fights nothing on the way. False if it is off the island. */
+let lastGround = { x: 0, y: 0, t: -1e9 };
 function command(x: number, y: number) {
   const foe = foeAt(x, y);
-  if (foe) { attack(battle, [...view.selected], foe); view.showMarker(foe.x, foe.z, foe); }
+  if (foe) { attack(battle, [...view.selected], foe); view.showMarker(foe.x, foe.z, foe); lastGround.t = -1e9; }
   else {
     const hit = view.pick(x, y);
     if (!hit) return false;
-    order(battle, [...view.selected], hit);
-    view.showMarker(hit.x, hit.z);
+    const now = performance.now(), force = now - lastGround.t < 350 && Math.hypot(x - lastGround.x, y - lastGround.y) < 40;
+    lastGround = force ? { x, y, t: -1e9 } : { x, y, t: now };
+    order(battle, [...view.selected], hit, false, !force);
+    view.showMarker(hit.x, hit.z, undefined, force);
   }
   coachSaw.ordered = true;
   return true;

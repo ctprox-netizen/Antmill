@@ -17,6 +17,7 @@ export interface Unit {
   tile: Tile; // the tile under it
   post: { x: number; z: number } | null; // allies: where it was told to stand
   march: boolean; // allies: walking to a new post, not stopping to fight
+  amove?: boolean; // allies on a march that stop to fight whatever they meet (어택 땅), then walk on
   halt?: number; // a shooter on the march stands still until then, having stopped to shoot
   target?: Unit | null; // allies: a foe it was told to attack; it goes after that one until it falls
   homing?: boolean; // allies: drifting back to their post after a fight, ready to take on the next foe
@@ -187,7 +188,7 @@ export const tileAt = (b: Battle, x: number, z: number) => b.island.tiles.get(ke
 const d2 = (a: { x: number; z: number }, b: { x: number; z: number }) => Math.hypot(a.x - b.x, a.z - b.z);
 
 /** Send some allies to a point on the island, in formation: melee in front facing the threat, heroes next, shooters behind. */
-export function order(b: Battle, ids: number[], c: { x: number; z: number }, instant = false) {
+export function order(b: Battle, ids: number[], c: { x: number; z: number }, instant = false, fight = false) {
   const to = tileAt(b, c.x, c.z);
   if (!to) return;
   const members = b.units.filter((u) => ids.includes(u.id) && alive(u) && u.side === 'ally');
@@ -215,6 +216,7 @@ export function order(b: Battle, ids: number[], c: { x: number; z: number }, ins
   spreadPosts(b, members, to);
   for (const u of members) {
     u.march = !instant;
+    u.amove = !instant && fight;
     u.homing = false;
     u.foe = null;
     u.target = null;
@@ -227,7 +229,7 @@ export function attack(b: Battle, ids: number[], foe: Unit) {
   if (!alive(foe) || foe.side !== 'enemy') return;
   for (const u of b.units) {
     if (!ids.includes(u.id) || !alive(u) || u.side !== 'ally') continue;
-    u.target = foe; u.foe = foe; u.march = false; u.homing = false; u.halt = 0;
+    u.target = foe; u.foe = foe; u.march = false; u.amove = false; u.homing = false; u.halt = 0;
   }
 }
 
@@ -384,8 +386,9 @@ function act(b: Battle, u: Unit, dt: number) {
       return moveTo(b, u, t, dt);
     }
   }
-  if (u.side === 'ally' && u.march) {
-    if (d2(u, u.post!) < 0.3) u.march = false;
+  // 어택 땅: a foe met on the way is fought like any other; once none is left the march goes on
+  if (u.side === 'ally' && u.march && !(u.amove && u.foe && alive(u.foe))) {
+    if (d2(u, u.post!) < 0.3) u.march = u.amove = false;
     else { // keep walking, but hit whatever stands in reach on the way
       const foe = u.foe && alive(u.foe) && u.cd <= 0 && inReach(u, u.foe, b) ? u.foe : null;
       // a bow or crossbow is not loosed on the move: the shooter stops, shoots, and walks on (horse archers ride and shoot)
@@ -425,9 +428,9 @@ function act(b: Battle, u: Unit, dt: number) {
 function look(b: Battle, u: Unit) {
   if ((u.tauntUntil ?? 0) > b.t && u.foe && alive(u.foe)) return; // held by a 도발
   const st = { ...UNITS[u.kind], ranged: shooting(u, null) };
-  const marching = u.side === 'ally' && u.march; // only what it can hit without stopping
+  const marching = u.side === 'ally' && u.march && !u.amove; // only what it can hit without stopping
   const spot = has(u, 'marksman') || (u.side === 'ally' && st.ranged && aura(b, u, 'marksman', 6)); // 명사수: its own eye, or the bow hero's call
-  const anchor = u.side === 'ally' && u.post && !st.ranged ? u.post : u;
+  const anchor = u.side === 'ally' && u.post && !st.ranged && !u.march ? u.post : u; // on an 어택 땅 march: around where it stands
   // close in a straight line is not enough: a foe the long way round a cliff would have it walk back and forth
   // once chasing, keep at it a little further than it would start a chase, so it never flips at the edge
   const cur = u.foe && alive(u.foe) && !st.ranged && !marching ? u.foe : null;
