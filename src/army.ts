@@ -1,5 +1,5 @@
 // The player's army between battles: soldiers, heroes, promotions, hiring, who died.
-import { CAMP, CAMPAIGN, HERO_LEVEL, HERO_PERKS, ORIGINS, PERK_LEVELS, PROMOTIONS, UNITS, promoteXp, type HeroKind, type Origin, type Perk, type UnitKind } from './data.ts';
+import { CAMP, CAMPAIGN, HERO_LEVEL, HERO_PERKS, ORIGINS, PERK_LEVELS, PROMOTIONS, RELICS, RELIC_DROP, RELIC_LIST, UNITS, promoteXp, type HeroKind, type Origin, type Perk, type RelicFit, type RelicId, type RelicTier, type UnitKind } from './data.ts';
 import { rng } from './hex.ts';
 import { finished, makeRoute, type Place, type Route } from './route.ts';
 
@@ -14,6 +14,8 @@ export interface Army {
   seed: number;
   nextId: number;
   rand: () => number;
+  relics: RelicId[];
+  offer?: RelicId[]; // an elite's spoils, still to choose from (kept in the save, so a reload does not lose them)
 }
 
 export const HERO_POOL: Omit<Hero, 'level' | 'xp' | 'perks'>[] = [
@@ -28,7 +30,7 @@ export const HERO_POOL: Omit<Hero, 'level' | 'xp' | 'perks'>[] = [
 export function newArmy(heroId: number, kinds: UnitKind[], seed: number): Army {
   const army: Army = {
     heroes: [], soldiers: [],
-    gold: CAMPAIGN.startGold, island: 1, route: makeRoute(seed, 1), seed, nextId: 100, rand: rng(seed),
+    gold: CAMPAIGN.startGold, island: 1, route: makeRoute(seed, 1), seed, nextId: 100, rand: rng(seed), relics: [],
   };
   joinHero(army, heroId);
   for (const k of kinds) addRecruit(army, k);
@@ -67,7 +69,9 @@ export const heroPower = (h: Hero) => 1 + (h.level - 1) * HERO_LEVEL.perLevel;
 export const hero = (army: Army, id: number) => army.heroes.find((h) => h.id === id)!;
 export const heroesLeft = (army: Army) => HERO_POOL.filter((h) => !army.heroes.some((o) => o.id === h.id));
 export const promotions = (s: Soldier) => (s.xp >= promoteXp(s.kind) ? PROMOTIONS[s.kind] ?? [] : []);
-export const hasRoom = (army: Army) => army.soldiers.length < CAMPAIGN.armySize;
+/** How many soldiers the army may have: the 보급 마차 brings two more. */
+export const armyCap = (army: Army) => CAMPAIGN.armySize + (owns(army, 'wagon') ? 2 : 0);
+export const hasRoom = (army: Army) => army.soldiers.length < armyCap(army);
 
 export function joinHero(army: Army, id: number) {
   const h = HERO_POOL.find((x) => x.id === id);
@@ -81,11 +85,12 @@ function addRecruit(army: Army, kind: UnitKind) {
 }
 
 /** Hire one recruit from a village, if it has any left and the army has gold and room. */
+export const hireCost = (army: Army) => CAMPAIGN.hireCost - (owns(army, 'levy') ? RELIC_DROP.levyOff : 0);
 export const canHire = (army: Army, village: Place) =>
-  village.type === 'village' && village.stock > 0 && army.gold >= CAMPAIGN.hireCost && hasRoom(army);
+  village.type === 'village' && village.stock > 0 && army.gold >= hireCost(army) && hasRoom(army);
 export function hire(army: Army, village: Place): boolean {
   if (!canHire(army, village)) return false;
-  army.gold -= CAMPAIGN.hireCost;
+  army.gold -= hireCost(army);
   village.stock--;
   addRecruit(army, ORIGINS[village.origin!].recruit);
   return true;
@@ -95,41 +100,132 @@ export function hire(army: Army, village: Place): boolean {
 export function makeCamp(army: Army, place: Place, choice: 0 | 1): string {
   if (place.type !== 'camp' || place.stock <= 0) throw new Error('no camp');
   place.stock = 0;
-  if (choice === 0) { for (const s of army.soldiers) s.xp += CAMP.drillXp; return `병사 모두 경험치 +${CAMP.drillXp}`; }
-  army.gold += CAMP.forageGold;
-  return `금 +${CAMP.forageGold}`;
+  const more = owns(army, 'marchMap') ? 1.5 : 1;
+  const xp = Math.round(CAMP.drillXp * more), gold = Math.round(CAMP.forageGold * more);
+  if (choice === 0) { for (const s of army.soldiers) s.xp += xp; return `병사 모두 경험치 +${xp}`; }
+  army.gold += gold;
+  return `금 +${gold}`;
 }
 
 /** Can this choice of a meeting on the road be taken now? (Taking in a refugee needs gold and room.) */
 export const canChoose = (army: Army, place: Place, choice: 0 | 1) =>
-  place.type === 'event' && place.stock > 0 && !(place.event === 'refugees' && choice === 0 && (army.gold < 30 || !hasRoom(army)));
+  place.type === 'event' && place.stock > 0 && !(place.event === 'refugees' && choice === 0 && (army.gold < 30 || !hasRoom(army)))
+  && !(place.event === 'merchant' && (!wares(army, place)[choice] || army.gold < price(wares(army, place)[choice])));
 
 /** A meeting on the road: one of its two choices, once. Returns what happened, for the screen. */
 export function meet(army: Army, place: Place, choice: 0 | 1): string {
   if (!canChoose(army, place, choice)) throw new Error('cannot choose that');
   place.stock = 0;
+  const g = (n: number) => { const v = Math.round(n * (owns(army, 'shell') ? 1.3 : 1)); army.gold += v; return `금 +${v}`; }; // 순례자의 조가비: a little more from every meeting
+  const x = (n: number) => Math.round(n * (owns(army, 'shell') ? 1.3 : 1));
   switch (place.event!) {
     case 'armory': {
-      if (choice === 1) { army.gold += 45; return '금 +45'; }
+      if (choice === 1) return g(45);
       // the most seasoned soldier who can still be promoted, readied for it
       const s = army.soldiers.filter((x) => PROMOTIONS[x.kind]).sort((a, b) => b.xp - a.xp)[0];
-      if (!s) { army.gold += 45; return '맞는 병사가 없어 고철로 팔았다. 금 +45'; }
+      if (!s) return `맞는 병사가 없어 고철로 팔았다. ${g(45)}`;
       s.xp = Math.max(s.xp, promoteXp(s.kind));
       return `${UNITS[s.kind].name} 하나가 바로 승급할 수 있다`;
     }
     case 'refugees': {
-      if (choice === 1) { for (const s of army.soldiers) s.xp += 10; return '병사 모두 경험치 +10'; }
+      if (choice === 1) { for (const s of army.soldiers) s.xp += x(10); return `병사 모두 경험치 +${x(10)}`; }
       army.gold -= 30;
       const kind = ORIGINS[(Object.keys(ORIGINS) as Origin[])[Math.floor(army.rand() * 3)]].recruit;
       addRecruit(army, kind);
       return `${UNITS[kind].name} 하나가 합류했다`;
     }
     case 'chapel': {
-      if (choice === 1) { army.gold += 70; return '금 +70'; }
-      const ups = army.heroes.filter((h) => gainXp(h, 60));
-      return `장수 경험치 +60${ups.length ? ` · ${ups.map((h) => `${h.name} 레벨 ${h.level}`).join(', ')}` : ''}`;
+      if (choice === 1) return g(70);
+      const ups = army.heroes.filter((h) => gainXp(h, x(60)));
+      return `장수 경험치 +${x(60)}${ups.length ? ` · ${ups.map((h) => `${h.name} 레벨 ${h.level}`).join(', ')}` : ''}`;
+    }
+    case 'merchant': {
+      const r = wares(army, place)[choice];
+      army.gold -= price(r);
+      take(army, r);
+      return `${RELICS[r].name}을(를) 샀다`;
+    }
+    case 'ruins': {
+      if (choice === 1) return g(RELIC_DROP.ruinsGold);
+      const r = wares(army, place)[0];
+      take(army, r);
+      return `${RELICS[r].name}을(를) 챙겼다`;
     }
   }
+}
+
+// ---------- relics ----------
+export const owns = (army: Army, r: RelicId) => army.relics.includes(r);
+export const price = (r: RelicId) => RELIC_DROP.price[RELICS[r].tier];
+
+/** Draw a tier by its odds. */
+function tierOf(army: Army, odds: number[]): RelicTier {
+  const x = army.rand();
+  return x < odds[0] ? 1 : x < odds[0] + odds[1] ? 2 : 3;
+}
+
+/** A relic of that tier the army has not got (and is not in `not`); a nearby tier if that one has run out; null if none are left. */
+function draw(army: Army, tier: RelicTier, not: RelicId[] = []): RelicId | null {
+  for (const t of [tier, tier - 1, tier + 1, tier - 2, tier + 2]) {
+    const pool = RELIC_LIST.filter((r) => RELICS[r].tier === t && !owns(army, r) && !not.includes(r));
+    if (pool.length) return pool[Math.floor(army.rand() * pool.length)];
+  }
+  return null;
+}
+
+const XBOW = new Set<UnitKind>(['crossbow', 'arbalest', 'repeater']);
+/** Does this relic suit the army's soldiers? (a fit of null suits nobody in particular) */
+export function fits(army: Army, r: RelicId): boolean {
+  const n = (f: (k: UnitKind) => boolean) => army.soldiers.filter((s) => f(s.kind)).length;
+  const fit: RelicFit = RELICS[r].fit;
+  switch (fit) {
+    case 'melee': return n((k) => !UNITS[k].ranged) >= 3;
+    case 'ranged': return n((k) => !!UNITS[k].ranged) >= 2;
+    case 'shield': return n((k) => UNITS[k].shield !== undefined) >= 2;
+    case 'spear': return n((k) => !!UNITS[k].antiCharge) >= 2;
+    case 'xbow': return n((k) => XBOW.has(k)) >= 2;
+    case 'forest': return n((k) => UNITS[k].origin === 'forest') >= 2;
+    case 'mounted': return n((k) => !!UNITS[k].mounted) >= 1;
+    case 'thrown': return n((k) => UNITS[k].ammo !== undefined) >= 1;
+    case 'hero': return true;
+    default: return false;
+  }
+}
+
+/** n relics to choose among, by the given tier odds, all different; with `fit`, one of them suits the army if any can. */
+export function offer(army: Army, n: number, odds: number[], fit = false): RelicId[] {
+  const out: RelicId[] = [];
+  for (let i = 0; i < n; i++) { const r = draw(army, tierOf(army, odds), out); if (r) out.push(r); }
+  if (fit && out.length && !out.some((r) => fits(army, r) && RELICS[r].fit !== 'hero')) {
+    // swap the commonest card for one that suits the soldiers, of the same tier if there is one
+    const i = out.reduce((lo, r, j) => (RELICS[r].tier < RELICS[out[lo]].tier ? j : lo), 0);
+    const ok = (r: RelicId) => !owns(army, r) && !out.includes(r) && fits(army, r) && RELICS[r].fit !== 'hero';
+    const same = RELIC_LIST.filter((r) => ok(r) && RELICS[r].tier === RELICS[out[i]].tier);
+    const any = RELIC_LIST.filter((r) => ok(r) && RELICS[r].tier <= RELICS[out[i]].tier);
+    const pool = same.length ? same : any;
+    if (pool.length) out[i] = pool[Math.floor(army.rand() * pool.length)];
+  }
+  return out;
+}
+
+/** What a merchant or the ruins hold: decided when first looked at, then kept with the place. */
+export function wares(army: Army, place: Place): RelicId[] {
+  if (!place.wares) place.wares = place.event === 'merchant' ? offer(army, RELIC_DROP.merchantWares, RELIC_DROP.merchantTiers) : offer(army, 1, RELIC_DROP.ruinsTiers);
+  return place.wares;
+}
+
+/** Take a relic: most just sit in the pack, a few act at once. */
+export function take(army: Army, r: RelicId) {
+  if (owns(army, r)) return;
+  army.relics.push(r);
+  if (r === 'crownHelm') for (const h of army.heroes) h.level = Math.min(HERO_LEVEL.max, h.level + 2);
+  if (r === 'wagon') for (const row of army.route.rows) for (const p of row) if (p.type === 'village' && p.stock > 0) p.stock++;
+}
+
+/** Choose one of the elite's spoils (or none, with null). */
+export function choose(army: Army, r: RelicId | null) {
+  if (r && army.offer?.includes(r)) take(army, r);
+  army.offer = undefined;
 }
 /** Has the army beaten the last general of the last chapter? */
 export const campaignWon = (army: Army) => finished(army.route) && army.route.chapter >= CAMPAIGN.chapters;
@@ -154,7 +250,7 @@ export interface BattleResult {
   fallenHeroes: number[];
 }
 
-export interface Report { gold: number; newHero: boolean; levelUps: Hero[]; survivors: number; rescued: UnitKind | null }
+export interface Report { gold: number; newHero: boolean; levelUps: Hero[]; survivors: number; rescued: UnitKind | null; found: RelicId | null }
 
 /** Who an elite island may hold prisoner: a soldier one promotion up from any of the three peoples' recruits. */
 export const PRISONERS: UnitKind[] = Object.values(ORIGINS).flatMap((o) => PROMOTIONS[o.recruit] ?? []);
@@ -162,23 +258,29 @@ export const PRISONERS: UnitKind[] = Object.values(ORIGINS).flatMap((o) => PROMO
 /** Settle a battle: xp, gold, a hero for a fallen general, a freed prisoner for an elite island, and the next island. */
 export function settle(army: Army, res: BattleResult, boss: boolean, elite = false): Report {
   const kills = [...res.kills.values()].reduce((a, b) => a + b, 0);
-  const gold = (res.won ? CAMPAIGN.goldWin : 0) + kills * CAMPAIGN.goldPerKill;
-  army.gold += gold;
+  let gold = (res.won ? CAMPAIGN.goldWin + (owns(army, 'bell') ? RELIC_DROP.bellGold : 0) : 0) + kills * CAMPAIGN.goldPerKill;
+  if (owns(army, 'contract')) gold -= RELIC_DROP.contractGold; // the sellsword is paid, win or lose
+  if (res.won && elite && owns(army, 'ledger')) gold += RELIC_DROP.ledgerGold + (hasRoom(army) ? 0 : RELIC_DROP.ledgerNoRoom);
+  army.gold = Math.max(0, army.gold + gold);
   const survivors = res.won ? [...res.xp.keys()].filter((id) => !res.fallen.includes(id)) : [];
   for (const [id, xp] of res.xp) {
     const s = army.soldiers.find((x) => x.id === id);
-    if (s) s.xp += xp + (survivors.includes(id) ? CAMPAIGN.survivorXp : 0);
+    if (s) s.xp += Math.round((xp + (survivors.includes(id) ? CAMPAIGN.survivorXp : 0)) * (owns(army, 'journal') ? 1.2 : 1));
   }
   const levelUps: Hero[] = [];
   for (const h of army.heroes) {
     const fought = res.heroKills.has(h.id) || res.fallenHeroes.includes(h.id);
     if (!fought) continue;
-    if (gainXp(h, (res.heroKills.get(h.id) ?? 0) * HERO_LEVEL.xpPerKill + (res.won ? HERO_LEVEL.winXp : 0))) levelUps.push(h);
+    if (gainXp(h, Math.round(((res.heroKills.get(h.id) ?? 0) * HERO_LEVEL.xpPerKill + (res.won ? HERO_LEVEL.winXp : 0)) * (owns(army, 'seal') ? 1.4 : 1)))) levelUps.push(h);
   }
   const newHero = res.won && boss && heroesLeft(army).length > 0;
   // the prisoner joins if there is room (with none, it is set free and goes home)
   const rescued = res.won && elite && hasRoom(army) ? PRISONERS[Math.floor(army.rand() * PRISONERS.length)] : null;
   if (rescued) addRecruit(army, rescued);
+  // spoils: an elite's to choose from, now and then one from a plain island
+  let found: RelicId | null = null;
+  if (res.won && elite) army.offer = offer(army, RELIC_DROP.eliteOffer, army.route.row >= RELIC_DROP.lateRow ? RELIC_DROP.eliteTiersLate : RELIC_DROP.eliteTiers, true);
+  else if (res.won && !boss && army.rand() < RELIC_DROP.battle) { found = draw(army, tierOf(army, RELIC_DROP.battleTiers)); if (found) take(army, found); }
   if (res.won) army.island++;
-  return { gold, newHero, levelUps, survivors: survivors.length, rescued };
+  return { gold, newHero, levelUps, survivors: survivors.length, rescued, found };
 }

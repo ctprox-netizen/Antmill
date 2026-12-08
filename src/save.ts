@@ -23,7 +23,7 @@ export function load(store: Store): Saved | null {
     const s = JSON.parse(raw);
     if (s.format !== FORMAT || !s.army?.route) return null;
     // the run's random stream is not kept; a fresh one from where the run stands is just as good
-    return { at: s.at === 'here' ? 'here' : 'map', army: { ...s.army, rand: rng(s.army.seed * 31 + s.army.nextId) } };
+    return { at: s.at === 'here' ? 'here' : 'map', army: { relics: [], ...s.army, rand: rng(s.army.seed * 31 + s.army.nextId) } }; // a run saved before relics has none
   } catch {
     return null;
   }

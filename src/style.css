@@ -247,3 +247,34 @@ button:focus-visible { outline: 3px solid #ffd45c; outline-offset: 2px; }
 .coach-row button { min-height: 34px; padding: 4px 14px; }
 @media (max-height: 500px) { #coach { bottom: calc(max(6px, env(safe-area-inset-bottom)) + 58px); padding: 6px 10px; flex-direction: row; align-items: center; }
   #coach p { font-size: 13px; flex: 1; } .coach-row span { display: none; } }
+
+/* relics */
+.relics { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 10px; }
+.relic { --c: #7e8f99; display: flex; flex-direction: column; align-items: flex-start; gap: 3px; text-align: left; padding: 10px 12px; border-radius: 12px; border: 2px solid var(--c); background: #1d3442; color: inherit; font: inherit; }
+.relic.t2 { --c: #5fb0e8; }
+.relic.t3 { --c: #ffcf4a; background: #2b3240; box-shadow: 0 0 14px #ffcf4a55; }
+.relic .art, .relic-row .mini { border-radius: 10px; border: 2px solid var(--c); background: radial-gradient(circle at 50% 40%, #3d5d6e, #22404f); display: grid; place-items: center; }
+.relic.t3 .art, .relic-row .mini.t3 { background: radial-gradient(circle at 50% 40%, #6b5a2e, #3a2f1c); }
+.relic .art { width: 60px; height: 60px; margin-bottom: 4px; }
+.relic .art svg { width: 48px; height: 48px; }
+.relic .pip { color: var(--c); font-size: 11px; font-weight: 700; }
+.relic b { font-size: 15px; }
+.relic p { margin: 0; font-size: 12px; color: #cfdde5; line-height: 1.35; }
+.relic .cost, #relic-tip .cost { color: #ff9a8a; }
+.relic .fit { font-size: 11px; color: #ffd45c; }
+.relic .price { margin-top: 4px; color: #ffd45c; font-weight: 700; }
+.relic:disabled { opacity: .5; }
+.relic.sell { justify-content: center; }
+.found { display: flex; flex-direction: column; gap: 6px; max-width: 260px; }
+.relic-row { display: flex; gap: 5px; flex-wrap: wrap; }
+.relic-row .mini { --c: #7e8f99; width: 34px; height: 34px; padding: 0; pointer-events: auto; }
+.relic-row .mini.t2 { --c: #5fb0e8; }
+.relic-row .mini.t3 { --c: #ffcf4a; }
+.relic-row .mini svg { width: 26px; height: 26px; }
+#hud-relics { position: fixed; left: 12px; bottom: 76px; max-width: 45vw; }
+#relic-tip { position: fixed; z-index: 30; max-width: 260px; background: rgba(20, 36, 46, 0.97); border-radius: 10px; padding: 8px 12px; font-size: 13px; box-shadow: 0 4px 16px #0008; }
+#relic-tip p { margin: 3px 0 0; color: #cfdde5; }
+@media (max-height: 540px) {
+  .relic .art { width: 44px; height: 44px; } .relic .art svg { width: 36px; height: 36px; }
+  .relic { padding: 7px 9px; } .relic p { font-size: 11px; }
+}

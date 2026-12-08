@@ -41,6 +41,7 @@
       <li>장수는 직접 싸우며 레벨을 올리고, 2·3·4레벨에 고른 기술을 알아서 쓴다</li>
       <li>전장은 해안·평원·고개·숲·시가지. 높은 곳의 궁수는 더 멀리 쏘고, 건물과 숲 너머로는 쏠 수 없다</li>
       <li>병사는 싸우며 경험치를 얻어 승급한다. 출신(해안·산악·숲)마다 갈래가 다르다</li>
+      <li>유물: 전투에서 가끔 줍고, 정예를 이기면 셋 중 하나를 고르고, 행상인에게 산다. ◆ 1단계부터 ◆◆◆ 3단계까지, 높을수록 드물고 강하다</li>
       <li>갈래길 지도에서 길을 고른다: 전투, 정예(대장과 포로), 마을(고용), 야영지, 갈림길. 1장 끝의 망자 장군을 쓰러뜨리면 클리어</li>
     </ul>
     <footer><button id="howto-close" class="primary">닫기</button></footer>
@@ -72,10 +73,10 @@
   <section id="map" class="panel sheet" hidden aria-labelledby="map-title">
     <header>
       <h1 id="map-title"></h1>
-      <p class="hint">빛나는 곳 중 하나를 골라 나아갑니다. 파랑 전투, <b class="elite">빨강 정예</b>(대장이 이끄는 무리, 이기면 붙잡힌 병사 구출), 초록 마을(고용), 갈색 야영지, 보라 갈림길(사건), 끝의 해골은 망자 장군.</p>
+      <p class="hint">빛나는 곳 중 하나를 골라 나아갑니다. 파랑 전투, <b class="elite">빨강 정예</b>(대장이 이끄는 무리, 이기면 붙잡힌 병사 구출), 초록 마을(고용), 갈색 야영지, 보라 갈림길(사건·행상인), 끝의 해골은 망자 장군. 정예를 이기면 유물을 고른다.</p>
     </header>
     <div id="route" class="route"></div>
-    <footer><span id="map-gold"></span><button id="squads-btn">부대</button></footer>
+    <footer><span id="map-gold"></span><div id="map-relics" class="relic-row" hidden></div><button id="squads-btn">부대</button></footer>
   </section>
 
   <section id="village" class="panel sheet" hidden aria-labelledby="village-title">
@@ -106,11 +107,13 @@
       <button id="pause" class="chip" aria-label="일시정지">Ⅱ</button>
     </div>
     <div id="cards" class="cards"></div>
+    <div id="hud-relics" class="relic-row" hidden></div>
     <div id="boss-bar" hidden><b>망자 장군</b><i><span></span><em></em></i></div>
   </div>
 
   <div id="select-box" hidden></div>
   <div id="toast" role="status" aria-live="polite" hidden></div>
+  <div id="relic-tip" hidden></div>
   <div id="coach" class="panel" role="dialog" aria-live="polite" hidden>
     <p id="coach-text"></p>
     <div class="coach-row"><span id="coach-step"></span><button id="coach-skip">건너뛰기</button><button id="coach-next" class="primary" hidden></button></div>
