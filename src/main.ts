@@ -10,6 +10,9 @@ import { choices, finished, go, type Place } from './route.ts';
 import { order, result, startBattle, step, type Battle } from './battle.ts';
 import { Preview, View, kindColor, loadAssets, portrait } from './view.ts';
 import { forget, load, save, type At } from './save.ts';
+import { Sound } from './sound.ts';
+
+const sfx = new Sound();
 
 const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
 const canvas = $<HTMLCanvasElement>('game');
@@ -415,6 +418,7 @@ $('start').onclick = () => {
   $('pause').textContent = 'Ⅱ';
   select([]);
   renderCards();
+  if (!localStorage.getItem(COACH_KEY) && army.island === 1) coach(0);
 };
 
 // ---------- battle HUD: hero skills, select all, how many are selected ----------
@@ -464,9 +468,49 @@ function select(ids: number[]) {
   for (const id of ids) view.selected.add(id);
 }
 
+const muteLabel = () => { $('mute').textContent = '♪'; $('mute').setAttribute('aria-label', sfx.muted ? '소리 켜기' : '소리 끄기'); $('mute').classList.toggle('off', sfx.muted); };
+muteLabel();
+$('mute').onclick = () => { sfx.toggle(); muteLabel(); };
 $('pause').onclick = () => { paused = !paused; $('pause').textContent = paused ? '▶' : 'Ⅱ'; };
 $('rot-l').onclick = () => view.rotate(-1);
 $('rot-r').onclick = () => view.rotate(1);
+
+// ---------- the first island: a few steps on how to command, while the dead wait ----------
+const COACH_KEY = 'isles-coach';
+const coarse = matchMedia('(pointer: coarse)').matches;
+const COACH = [
+  coarse ? '손가락으로 끌어 아군을 상자로 묶으세요. 한 명만 고를 땐 그 병사를 탭' : '마우스로 끌어 아군을 상자로 묶으세요. 한 명만 고를 땐 그 병사를 클릭',
+  `땅을 ${coarse ? '탭' : '클릭'}하면 고른 병사들이 그리로 가 진을 칩니다. 근접은 앞줄, 사수는 뒷줄. 높은 언덕이 유리해요`,
+  coarse ? '두 손가락으로 끌면 화면이 움직이고, 벌리면 확대돼요' : '오른쪽 버튼으로 끌면 화면이 움직이고, 휠로 확대해요 (W·A·S·D도 돼요)',
+  '건너편 무덤에 안개가 끼면 곧 망자가 일어납니다. 병사와 장수는 알아서 싸우고, 장수 기술도 저절로 나가요',
+];
+let coachStep = -1; // -1: no guide showing
+const coachSaw = { ordered: false, looked: false };
+function coach(step: number) {
+  coachStep = step;
+  if (step === 0) { coachSaw.ordered = false; coachSaw.looked = false; }
+  $('coach').hidden = false;
+  $('coach-text').textContent = COACH[step];
+  $('coach-step').textContent = `${step + 1}/${COACH.length}`;
+  $('coach-next').hidden = step < COACH.length - 1;
+  $('coach-skip').hidden = step === COACH.length - 1;
+}
+function coachDone() {
+  coachStep = -1;
+  $('coach').hidden = true;
+  localStorage.setItem(COACH_KEY, '1');
+}
+/** Every frame of the first island: move the guide on once its step is done; the dead do not rise meanwhile. */
+function coachTick() {
+  if (coachStep < 0) return;
+  if (coachStep < COACH.length - 1) battle.nextWave = Math.max(battle.nextWave, battle.t + BATTLE.firstWave);
+  if (coachStep === 0 && view.selected.size) coach(1);
+  else if (coachStep === 1 && coachSaw.ordered) coach(2);
+  else if (coachStep === 2 && coachSaw.looked) coach(3);
+}
+$('coach-skip').onclick = coachDone;
+$('coach-next').onclick = coachDone;
+$('coach-again').onclick = () => { localStorage.removeItem(COACH_KEY); toast('다음 첫 섬에서 안내가 다시 나옵니다'); };
 
 function toast(text: string) {
   $('toast').textContent = text;
@@ -478,6 +522,7 @@ function toast(text: string) {
 // ---------- end of an island ----------
 function finish(won: boolean) {
   fighting = false;
+  if (coachStep >= 0) { coachStep = -1; $('coach').hidden = true; }
   const res = result(battle);
   const rep = settle(army, res, battle.boss, battle.elite);
   $('end-title').textContent = won ? `${battle.n}번째 섬의 망자를 쓸어냈다` : '군대가 쓰러졌다';
@@ -543,9 +588,10 @@ canvas.addEventListener('pointermove', (e) => {
     p.x = e.clientX; p.y = e.clientY;
     view.zoom(Math.hypot(a.x - b.x, a.y - b.y) / before);
     view.pan(dx / 2, dy / 2);
+    coachSaw.looked = true;
     return;
   }
-  if (panning) view.pan(e.clientX - p.x, e.clientY - p.y);
+  if (panning) { view.pan(e.clientX - p.x, e.clientY - p.y); coachSaw.looked = true; }
   else if (!twoFinger && fighting && Math.hypot(e.clientX - p.sx, e.clientY - p.sy) > 10) {
     boxing = true;
     Object.assign(box.style, { left: `${Math.min(p.sx, e.clientX)}px`, top: `${Math.min(p.sy, e.clientY)}px`,
@@ -564,7 +610,7 @@ canvas.addEventListener('pointerup', (e) => {
   tap(e.clientX, e.clientY);
 });
 canvas.addEventListener('pointercancel', (e) => { pointers.delete(e.pointerId); if (!pointers.size) { twoFinger = panning = boxing = false; box.hidden = true; } });
-canvas.addEventListener('wheel', (e) => { e.preventDefault(); view.zoom(e.deltaY < 0 ? 1.1 : 1 / 1.1); }, { passive: false });
+canvas.addEventListener('wheel', (e) => { e.preventDefault(); view.zoom(e.deltaY < 0 ? 1.1 : 1 / 1.1); coachSaw.looked = true; }, { passive: false });
 
 const allies = () => battle.units.filter((u) => u.side === 'ally' && !u.fallen);
 
@@ -583,6 +629,7 @@ function tap(x: number, y: number) {
   const hit = view.pick(x, y);
   if (!hit || !view.selected.size) return select([]);
   order(battle, [...view.selected], hit);
+  coachSaw.ordered = true;
   view.showMarker(hit.x, hit.z);
 }
 
@@ -603,7 +650,7 @@ addEventListener('blur', () => held.clear());
 function keyPan(real: number) {
   const v = 700 * real; // screen pixels per second
   const dx = (held.has('a') ? v : 0) - (held.has('d') ? v : 0), dy = (held.has('w') ? v : 0) - (held.has('s') ? v : 0);
-  if (dx || dy) view.pan(dx, dy);
+  if (dx || dy) { view.pan(dx, dy); coachSaw.looked = true; }
 }
 
 // ---------- loop ----------
@@ -623,6 +670,7 @@ function frame(now: number) {
     step(battle, real * scale);
     for (const e of battle.events) {
       if (e.type === 'fog') toast(battle.boss && e.last ? '무덤에 짙은 안개. 망자 장군이 온다' : '무덤에 안개가 낀다. 곧 망자가 일어난다');
+      sfx.event(e, battle);
       if (e.type === 'end') window.setTimeout(() => finish(e.won), 1500);
       if (e.type === 'boss') {
         if (e.move === 'charge' && !chargeTold) { chargeTold = true; toast('망자 장군이 사수에게 돌격한다! 창병으로 길을 막아라'); }
@@ -633,6 +681,7 @@ function frame(now: number) {
     }
     if ((hudTick -= real) <= 0) { updateHud(); hudTick = 0.1; }
     keyPan(real);
+    coachTick();
   }
   view.frame(real * (fighting ? scale : 1), real);
   if (!$('begin').hidden || !$('setup').hidden) preview.frame(real);
