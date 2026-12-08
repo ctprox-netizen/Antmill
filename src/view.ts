@@ -166,6 +166,7 @@ export class View {
   private makeUnit(u: Unit): UnitView {
     const fig = new Figure(u.kind, u.tier);
     const root = fig.root;
+    if (u.captain) root.scale.setScalar(1.3); // an elite band's captain stands a head taller
     const ringMat = new THREE.MeshBasicMaterial({ color: u.side === 'ally' ? ALLY : '#c04a4a', transparent: true, opacity: u.hero ? 0.9 : 0.5 });
     const ring = new THREE.Mesh(new THREE.RingGeometry(u.hero ? 0.4 : 0.3, u.hero ? 0.5 : 0.38, 16), ringMat);
     ring.rotation.x = -Math.PI / 2;

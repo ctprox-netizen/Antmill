@@ -64,6 +64,8 @@ button:focus-visible { outline: 3px solid #ffd45c; outline-offset: 2px; }
 .route line.ahead { stroke: #8fb0c2; }
 .route .place.elite circle { fill: #5a1a1e; stroke: #c9524a; }
 .route .place.village circle { fill: #2f5a3a; stroke: #6aa67a; }
+.route .place.camp circle { fill: #5a4a26; stroke: #c09a50; }
+.route .place.event circle { fill: #3e3460; stroke: #8f7ac8; }
 .route .place.boss circle { fill: #3a1418; stroke: #ffd45c; stroke-width: 4; }
 .route .place.boss text:not(.label) { font-size: 30px; }
 .route .place.open circle { stroke: #ffd45c; }
@@ -232,3 +234,5 @@ button:focus-visible { outline: 3px solid #ffd45c; outline-offset: 2px; }
 #boss-bar span { display: block; height: 100%; background: #b8322a; transition: width .2s; }
 #boss-bar em { position: absolute; left: 50%; top: 0; bottom: 0; width: 2px; background: #ffd45c; }
 #boss-bar.raged span { background: #e0602a; }
+#boss-bar.captain em { display: none; }
+#boss-bar.captain i { border-color: #c9524a; }

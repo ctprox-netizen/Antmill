@@ -1,9 +1,9 @@
 // Screens, input and the game loop.
-import { BATTLE, CAMPAIGN, FIELDS, FIELD_LIST, foeTiers, lineup, HERO_LEVEL, FOES, WAVES, ORIGINS, PERKS, PERK_LEVELS, HERO_PERKS, PROMOTIONS, ROUTE, UNITS, promoteXp, type Field, type Perk, type UnitKind } from './data.ts';
+import { BATTLE, CAMP, CAMPAIGN, ELITES, EVENTS, FIELDS, FIELD_LIST, foeTiers, lineup, HERO_LEVEL, FOES, WAVES, ORIGINS, PERKS, PERK_LEVELS, HERO_PERKS, PROMOTIONS, ROUTE, UNITS, promoteXp, type Field, type Perk, type UnitKind } from './data.ts';
 import { makeIsland } from './island.ts';
 import {
   HERO_POOL, campaignWon, canHire, heroPower, heroesLeft, hire, joinHero, learn, newArmy, nextChapter, perkChoice, promote, promotions,
-  rollStart, settle, type Army, type Hero,
+  rollStart, settle, canChoose, makeCamp, meet, type Army, type Hero,
 } from './army.ts';
 import { rng } from './hex.ts';
 import { choices, finished, go, type Place } from './route.ts';
@@ -207,7 +207,7 @@ $('reroll').onclick = () => { if (rerolls-- > 0) roll(); };
 $('go').onclick = () => { army = newArmy(draw.heroId, draw.kinds, runSeed); showMap(); };
 
 // ---------- the route map ----------
-const ICON = { battle: '⚔', elite: '⚔', village: '⌂', boss: '☠' } as const;
+const ICON = { battle: '⚔', elite: '⚔', village: '⌂', camp: '△', event: '?', boss: '☠' } as const;
 
 function showMap() {
   fighting = false;
@@ -242,12 +242,14 @@ function showMap() {
     if (ri < r.row || (ri === r.row && i !== r.col)) g.classList.add('past');
     if (ri < r.row && r.trail[ri] === i) g.classList.add('been');
     const name = p.type === 'village' ? `${ORIGINS[p.origin!].name} 마을` : p.type === 'boss' ? `망자 장군 · ${FIELDS[p.field!].name}`
-      : p.type === 'elite' ? `정예 · ${FIELDS[p.field!].name}` : FIELDS[p.field!].name;
+      : p.type === 'elite' ? `정예 · ${ELITES[p.elite!].name}` : p.type === 'camp' ? '야영지' : p.type === 'event' ? '갈림길' : FIELDS[p.field!].name;
     const rad = p.type === 'boss' ? 30 : p.type === 'elite' ? 21 : 18;
     g.innerHTML = `<title>${name}</title><circle cx="${x}" cy="${y}" r="${rad}"/><text x="${x}" y="${y}">${ICON[p.type]}</text>`;
     // the next places are named, with what rises there (the island number is certain only for them)
     if (reachable || p.type === 'boss') g.innerHTML += `<text class="label" x="${x}" y="${y + rad + 10}">${name}</text>`;
-    if (p.field && reachable) g.innerHTML += `<text class="foes" x="${x}" y="${y + rad + 21}">${foeLine(p.field, army.island, p.type === 'elite')}</text>`;
+    const below = p.type === 'elite' ? `${FIELDS[p.field!].name} · 대장 ${UNITS[ELITES[p.elite!].captain].name} · ${tierText(army.island, true)}`
+      : p.field ? foeLine(p.field, army.island) : null;
+    if (below && reachable) g.innerHTML += `<text class="foes" x="${x}" y="${y + rad + 21}">${below}</text>`;
     if (reachable) {
       g.setAttribute('tabindex', '0');
       g.setAttribute('role', 'button');
@@ -261,15 +263,17 @@ function showMap() {
   $('route').replaceChildren(svg);
 }
 
-const foeLine = (f: Field, n: number, elite = false) => {
+const tierText = (n: number, elite = false) => {
   const [lo, hi] = foeTiers(n).map((t) => Math.min(3, t + (elite ? 1 : 0)));
-  return `${lineup(f, n).join('·') || '망자'} · ${lo === hi ? lo : `${lo}~${hi}`}티어`;
+  return `${lo === hi ? lo : `${lo}~${hi}`}티어`;
 };
+const foeLine = (f: Field, n: number, elite = false) => `${lineup(f, n).join('·') || '망자'} · ${tierText(n, elite)}`;
 
 function enter(col: number) {
   const p = go(army.route, col);
   keep('here');
   if (p.type === 'village') showVillage(p);
+  else if (p.type === 'camp' || p.type === 'event') showStop(p);
   else showSetup(true);
 }
 
@@ -286,6 +290,21 @@ function showVillage(v: Place) {
     `${UNITS[o.recruit].name} 고용`, el('small', {}, `금 ${CAMPAIGN.hireCost}`));
   $('village-hire').replaceChildren(btn);
 }
+/** A camp or a meeting on the road: two choices, one to take. The village panel shows it. */
+function showStop(p: Place, said = '') {
+  show('village');
+  const ev = p.type === 'event' ? EVENTS[p.event!] : null;
+  $('village-title').textContent = ev ? ev.name : '야영지';
+  $('village-text').textContent = said || (ev ? ev.text : '망자의 기척이 없는 곳. 하룻밤 진을 친다.');
+  $('village-gold').textContent = `금 ${army.gold} · 병사 ${army.soldiers.length}/${CAMPAIGN.armySize}명`;
+  const options = ev ? ev.options : [`훈련: 병사 모두 경험치 +${CAMP.drillXp}`, `약탈품 정리: 금 +${CAMP.forageGold}`];
+  $('village-hire').replaceChildren(...(p.stock > 0 ? options.map((text, i) => {
+    const [head, tail] = text.split(': ');
+    const ok = p.type === 'camp' || canChoose(army, p, i as 0 | 1);
+    return el('button', { disabled: !ok, onclick: () => { const r = p.type === 'camp' ? makeCamp(army, p, i as 0 | 1) : meet(army, p, i as 0 | 1); keep(); showStop(p, `${head}. ${r}`); } },
+      head, el('small', {}, tail ?? ''));
+  }) : []));
+}
 $('leave').onclick = () => { if (finished(army.route)) nextChapter(army); showMap(); };
 
 // ---------- the army roster, promotions; before a battle or from the map ----------
@@ -295,7 +314,7 @@ function showSetup(battleNext: boolean) {
   picked = null;
   beforeBattle = battleNext;
   if (battleNext) {
-    battle = startBattle(makeIsland(islandSeed(), here()?.field ?? 'coast'), army, islandSeed(), here()?.type === 'boss', here()?.type === 'elite');
+    battle = startBattle(makeIsland(islandSeed(), here()?.field ?? 'coast'), army, islandSeed(), here()?.type === 'boss', here()?.elite ?? here()?.type === 'elite');
     view.show(battle);
   }
   show('setup');
@@ -336,7 +355,7 @@ function renderSetup() {
   const boss = here()?.type === 'boss', elite = here()?.type === 'elite';
   const warn = boss ? ' <span class="boss">· 망자 장군이 온다</span>' : elite ? ' <span class="boss">· 정예 망자 · 붙잡힌 병사가 있다</span>' : '';
   $('setup-title').innerHTML = beforeBattle
-    ? `${army.island}번째 섬 · ${FIELDS[here()!.field!].name}${warn}<small class="note">${FIELDS[here()!.field!].note} · 주력 ${foeLine(here()!.field!, army.island, elite)}</small>`
+    ? `${army.island}번째 섬 · ${FIELDS[here()!.field!].name}${warn}<small class="note">${elite && here()!.elite ? `${ELITES[here()!.elite!].name}: ${ELITES[here()!.elite!].note} · 대장 ${UNITS[ELITES[here()!.elite!].captain].name} · ${tierText(army.island, true)}` : `${FIELDS[here()!.field!].note} · 주력 ${foeLine(here()!.field!, army.island)}`}</small>`
     : '부대';
   $('gold').textContent = `금 ${army.gold} · 병사 ${army.soldiers.length}/${CAMPAIGN.armySize}`;
   $('start').hidden = !beforeBattle;
@@ -388,7 +407,7 @@ function renderSetup() {
 
 $('start').onclick = () => {
   chargeTold = false;
-  battle = startBattle(makeIsland(islandSeed(), here()?.field ?? 'coast'), army, islandSeed(), here()?.type === 'boss', here()?.type === 'elite');
+  battle = startBattle(makeIsland(islandSeed(), here()?.field ?? 'coast'), army, islandSeed(), here()?.type === 'boss', here()?.elite ?? here()?.type === 'elite');
   view.show(battle);
   show('hud');
   fighting = true;
@@ -420,10 +439,12 @@ function updateHud() {
   // still to fall: those up, and those yet to rise (a shaman's or the general's call adds to it)
   const left_ = foes.filter((u) => !u.fallen).length + b.waves.slice(b.wave).reduce((n, w) => n + w.length, 0);
   $('wave').textContent = `남은 망자 ${left_}/${Math.max(total, foes.length)}`;
-  const gen = foes.find((u) => u.gen && !u.fallen && u.rising <= 0);
+  const gen = foes.find((u) => (u.gen || u.captain) && !u.fallen && u.rising <= 0);
   $('boss-bar').hidden = !gen;
   if (gen) {
-    $('boss-bar').classList.toggle('raged', gen.gen!.raged);
+    $('boss-bar').querySelector('b')!.textContent = gen.gen ? '망자 장군' : `대장 · ${UNITS[gen.kind].name}`;
+    $('boss-bar').classList.toggle('raged', !!gen.gen?.raged);
+    $('boss-bar').classList.toggle('captain', !gen.gen);
     $('boss-bar').querySelector('span')!.style.width = `${(gen.hp / gen.maxHp) * 100}%`;
   }
   const left = b.waves.length - b.wave;

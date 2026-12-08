@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { linked, makeIsland, steps } from './island.ts';
-import { campaignWon, learn, perkChoice, newArmy, rollStart, heroPower, promote, settle, hire, joinHero, PRISONERS, type Army } from './army.ts';
+import { campaignWon, learn, perkChoice, newArmy, rollStart, heroPower, promote, settle, hire, joinHero, PRISONERS, makeCamp, meet, canChoose, promotions, type Army } from './army.ts';
 import { has, startBattle, step, result, tileAt, order, hurt, sight, type Battle, type Unit } from './battle.ts';
 import { DIRS, key, rng, toWorld } from './hex.ts';
 import { BATTLE, CAMPAIGN, GENERAL, FIELD_LIST, FIELDS, FOES, HERO_PERKS, PERKS, PERK_LEVELS, HERO_LEVEL, foeTier, foeTiers, lineup, ORIGINS, PROMOTIONS, ROUTE, UNITS, promoteXp, type Origin, type UnitKind } from './data.ts';
@@ -638,4 +638,39 @@ test('below half health the general throws away its shield, takes full damage, a
   const guards = () => b.units.filter((u) => u.side === 'enemy' && u.kind !== 'general').length;
   for (let i = 0; i < 1000; i++) step(b, 0.05);
   assert.equal(guards(), GENERAL.horns * GENERAL.hornGuards.length);
+});
+
+test('an elite band brings its own kinds and a much tougher captain in the last wave', () => {
+  const army = start('coast', 1, 8);
+  army.island = 4; // before shamans rise elsewhere
+  const b = startBattle(makeIsland(8, 'coast'), army, 8, false, 'ritual');
+  assert.equal(b.waves.at(-1)![b.captain], 'shaman');
+  assert.ok(b.waves.flat().filter((k) => k === 'shaman').length >= 2, 'a ritual has several shamans');
+  b.wave = b.waves.length - 1; b.nextWave = 0; step(b, 0.01);
+  const cap = b.units.find((u) => u.captain)!;
+  const plain = b.units.find((u) => u.side === 'enemy' && u.kind === cap.kind && !u.captain && u.tier === 3);
+  assert.ok(cap && cap.tier === 3 && cap.maxHp >= UNITS.shaman.hp * FOES.tierPower ** 2 * 2);
+  if (plain) assert.ok(cap.maxHp > plain.maxHp * 2);
+});
+
+test('a camp and a meeting each give one of their two choices, once', () => {
+  const army = start('coast', 1, 9);
+  const camp: Place = { type: 'camp', origin: null, field: null, stock: 1, lane: 0, next: [] };
+  const xp = army.soldiers.map((s) => s.xp);
+  makeCamp(army, camp, 0);
+  assert.deepEqual(army.soldiers.map((s) => s.xp), xp.map((x) => x + 25));
+  assert.throws(() => makeCamp(army, camp, 1));
+  const gold = army.gold;
+  meet(army, { type: 'event', origin: null, field: null, stock: 1, lane: 0, next: [], event: 'chapel' }, 1);
+  assert.equal(army.gold, gold + 70);
+  const ref: Place = { type: 'event', origin: null, field: null, stock: 1, lane: 0, next: [], event: 'refugees' };
+  army.gold = 10;
+  assert.ok(!canChoose(army, ref, 0), 'not without the gold');
+  army.gold = 40;
+  const n = army.soldiers.length;
+  meet(army, ref, 0);
+  assert.equal(army.soldiers.length, n + 1);
+  const arm: Place = { type: 'event', origin: null, field: null, stock: 1, lane: 0, next: [], event: 'armory' };
+  meet(army, arm, 0);
+  assert.ok(army.soldiers.some((s) => promotions(s).length > 0), 'someone can be promoted now');
 });
