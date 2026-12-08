@@ -4,7 +4,7 @@ import { linked, makeIsland, steps } from './island.ts';
 import { campaignWon, learn, perkChoice, newArmy, rollStart, heroPower, promote, settle, hire, joinHero, PRISONERS, type Army } from './army.ts';
 import { has, startBattle, step, result, tileAt, order, hurt, sight, type Battle, type Unit } from './battle.ts';
 import { DIRS, key, rng, toWorld } from './hex.ts';
-import { BATTLE, CAMPAIGN, FIELD_LIST, FIELDS, FOES, HERO_PERKS, PERKS, PERK_LEVELS, HERO_LEVEL, foeTier, foeTiers, lineup, ORIGINS, PROMOTIONS, ROUTE, UNITS, promoteXp, type Origin, type UnitKind } from './data.ts';
+import { BATTLE, CAMPAIGN, GENERAL, FIELD_LIST, FIELDS, FOES, HERO_PERKS, PERKS, PERK_LEVELS, HERO_LEVEL, foeTier, foeTiers, lineup, ORIGINS, PROMOTIONS, ROUTE, UNITS, promoteXp, type Origin, type UnitKind } from './data.ts';
 import { choices, go, type Place } from './route.ts';
 
 const start = (o: Origin, hero: number, seed: number) => newArmy(hero, Array(CAMPAIGN.startSoldiers).fill(ORIGINS[o].recruit), seed);
@@ -567,4 +567,75 @@ test('an elite island is a tier up, its number set by ROUTE.eliteCrowd, and winn
   assert.ok(rep.rescued && PRISONERS.includes(rep.rescued));
   assert.equal(army.soldiers.length, before + 1);
   assert.equal(settle(army, res, false, false).rescued, null);
+});
+
+/** A battle with only the general on the field, out of its grave, and the army's units as given. */
+function generalFight(seed: number) {
+  const army = start('coast', 1, seed);
+  const b = startBattle(makeIsland(seed), army, seed, true);
+  b.waves = [['general']]; b.tiers = [[2]]; b.wave = 0; b.nextWave = 0;
+  step(b, 0.01);
+  quiet(b);
+  const g = b.units.find((u) => u.kind === 'general')!;
+  g.rising = 0;
+  const allies = b.units.filter((u) => u.side === 'ally');
+  for (const u of allies) { u.stun = 1e9; u.post = null; u.march = false; }
+  return { b, g, allies };
+}
+const putAt = (b: Battle, u: Unit, x: number, z: number) => { u.x = x; u.z = z; u.tile = tileAt(b, x, z)!; };
+
+test('the general lifts its axe, then sweeps those in front, not those behind', () => {
+  const { b, g, allies } = generalFight(5);
+  const [front, back] = allies;
+  putAt(b, front, g.x, g.z + 1.2); putAt(b, back, g.x, g.z - 1.4);
+  for (const u of allies.slice(2)) u.fallen = true;
+  g.gen!.sweepAt = 0; g.gen!.chargeAt = Infinity;
+  const hp = [front.hp, back.hp];
+  step(b, 0.05);
+  assert.ok(g.gen!.windUntil > 0, 'winding up');
+  assert.equal(front.hp, hp[0], 'nothing lands during the windup');
+  g.facing = 0; g.gen!.windFacing = 0;
+  for (let i = 0; i < 25; i++) { putAt(b, front, g.x, g.z + 1.2); putAt(b, back, g.x, g.z - 1.4); step(b, 0.05); }
+  assert.ok(front.hp < hp[0], 'the one in front is cut');
+  assert.equal(back.hp, hp[1], 'the one behind is not');
+});
+
+test('the general charges the farthest shooter, and a spear in the way stops it', () => {
+  const { b, g, allies } = generalFight(6);
+  const [shooter, spear] = allies.filter((u) => !u.hero);
+  shooter.kind = 'crossbow'; spear.kind = 'spearman';
+  for (const u of allies) if (u !== shooter && u !== spear) u.fallen = true;
+  putAt(b, shooter, g.x, g.z + 6);
+  putAt(b, spear, g.x + 3, g.z + 3); // off to the side: not in the way
+  g.gen!.sweepAt = Infinity; g.gen!.chargeAt = 0;
+  step(b, 0.05);
+  assert.equal(g.gen!.charge, shooter);
+  const hp = shooter.hp;
+  for (let i = 0; i < 80 && g.gen!.charge; i++) step(b, 0.05);
+  assert.ok(shooter.hp < hp, 'rammed');
+  // again, with the spear standing between
+  shooter.hp = hp;
+  putAt(b, shooter, g.x, g.z + 4); putAt(b, spear, g.x, g.z + 2);
+  g.gen!.chargeAt = 0; g.stun = 0; g.cd = 9;
+  const ghp = g.hp;
+  for (let i = 0; i < 80 && (g.gen!.charge || g.gen!.chargeAt === 0); i++) step(b, 0.05);
+  assert.ok(g.hp < ghp && g.stun > 0, 'stopped on the spear');
+  assert.equal(shooter.hp, hp, 'never reached the shooter');
+});
+
+test('below half health the general throws away its shield, takes full damage, and twice calls its guard', () => {
+  const { b, g, allies } = generalFight(7);
+  for (const u of allies.slice(1)) u.fallen = true;
+  putAt(b, allies[0], g.x + 6, g.z); // out of reach of everything
+  g.gen!.sweepAt = Infinity; g.gen!.chargeAt = Infinity;
+  const by = allies[0];
+  const before = g.hp; hurt(b, g, 10, by, false); const shielded = before - g.hp;
+  g.hp = g.maxHp * 0.4;
+  step(b, 0.05);
+  assert.ok(g.gen!.raged);
+  const h = g.hp; hurt(b, g, 10, by, false);
+  assert.ok(h - g.hp > shielded, 'hurts more without the shield');
+  const guards = () => b.units.filter((u) => u.side === 'enemy' && u.kind !== 'general').length;
+  for (let i = 0; i < 1000; i++) step(b, 0.05);
+  assert.equal(guards(), GENERAL.horns * GENERAL.hornGuards.length);
 });

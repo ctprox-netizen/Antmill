@@ -387,6 +387,7 @@ function renderSetup() {
 }
 
 $('start').onclick = () => {
+  chargeTold = false;
   battle = startBattle(makeIsland(islandSeed(), here()?.field ?? 'coast'), army, islandSeed(), here()?.type === 'boss', here()?.type === 'elite');
   view.show(battle);
   show('hud');
@@ -416,7 +417,15 @@ function updateHud() {
   const b = battle;
   const foes = b.units.filter((u) => u.side === 'enemy');
   const total = b.waves.reduce((n, w) => n + w.length, 0);
-  $('wave').textContent = `남은 망자 ${total - foes.filter((u) => u.fallen).length}/${total}`;
+  // still to fall: those up, and those yet to rise (a shaman's or the general's call adds to it)
+  const left_ = foes.filter((u) => !u.fallen).length + b.waves.slice(b.wave).reduce((n, w) => n + w.length, 0);
+  $('wave').textContent = `남은 망자 ${left_}/${Math.max(total, foes.length)}`;
+  const gen = foes.find((u) => u.gen && !u.fallen && u.rising <= 0);
+  $('boss-bar').hidden = !gen;
+  if (gen) {
+    $('boss-bar').classList.toggle('raged', gen.gen!.raged);
+    $('boss-bar').querySelector('span')!.style.width = `${(gen.hp / gen.maxHp) * 100}%`;
+  }
   const left = b.waves.length - b.wave;
   $('isle').textContent = `${b.n}번째 섬 · ${FIELDS[b.island.field].name} · 웨이브 ${b.wave}/${b.waves.length}` + (left ? ` · 다음 ${Math.max(0, Math.ceil(b.nextWave - b.t))}초` : '');
   for (const card of $('cards').querySelectorAll<HTMLElement>('.card')) {
@@ -579,6 +588,7 @@ function keyPan(real: number) {
 // ---------- loop ----------
 let last = performance.now();
 let hudTick = 0;
+let chargeTold = false; // the general's first charge of a battle gets a word of advice
 function frame(now: number) {
   const real = Math.min(0.05, (now - last) / 1000);
   last = now;
@@ -593,6 +603,12 @@ function frame(now: number) {
     for (const e of battle.events) {
       if (e.type === 'fog') toast(battle.boss && e.last ? '무덤에 짙은 안개. 망자 장군이 온다' : '무덤에 안개가 낀다. 곧 망자가 일어난다');
       if (e.type === 'end') window.setTimeout(() => finish(e.won), 1500);
+      if (e.type === 'boss') {
+        if (e.move === 'charge' && !chargeTold) { chargeTold = true; toast('망자 장군이 사수에게 돌격한다! 창병으로 길을 막아라'); }
+        if (e.move === 'stopped') toast('창이 장군의 돌격을 막아냈다');
+        if (e.move === 'rage') toast('망자 장군이 방패를 내던졌다. 더 빨라졌지만 무방비다');
+        if (e.move === 'horn') toast('뿔나팔 소리. 장군의 친위대가 일어난다');
+      }
     }
     if ((hudTick -= real) <= 0) { updateHud(); hudTick = 0.1; }
     keyPan(real);

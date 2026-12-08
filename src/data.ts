@@ -155,6 +155,25 @@ export const FOES = {
   raiseRadius: 5,
   raiseHp: 0.6, // of its health
 };
+/** The general's moves: plain fighting craft, no sorcery. */
+export const GENERAL = {
+  sweepEvery: 8, // 휩쓸기: lifts the axe for `windup` seconds (a red fan on the ground), then cuts everyone in front
+  sweepEveryRaged: 6,
+  windup: 1,
+  sweepRadius: 2,
+  sweepArc: 0.5, // cos of half the fan: 120 degrees
+  sweepDmg: 1.6, // times its blow
+  chargeEvery: 12, // 돌격: runs at the farthest shooter in reach and rams it, unless a spear stands in the way
+  chargeFrom: 3, chargeRange: 8,
+  chargeSpeed: 2.6, // times its walk
+  chargeDmg: 2,
+  chargeTime: 4, // gives up after this long
+  rageAt: 0.5, // 방패를 버림: below half health, once: takes full damage but strikes faster
+  ragePace: 0.77,
+  hornEvery: 15, // 뿔나팔: after the shield goes, calls its guard from the nearest grave
+  hornFirst: 3, horns: 2, hornGuards: ['armoredSkel', 'shieldSkel'] as UnitKind[], hornTier: 3,
+};
+
 /** The tier of one of the dead on the nth island: 1 to 3, mixed on the islands in between. */
 export const foeTier = (n: number, rand: () => number) => {
   const x = Math.min(2, Math.max(0, (n - 3) / 3));
@@ -198,7 +217,7 @@ export const ROUTE = {
   villageShare: 0.24,
   villageStock: 4, // recruits a village can spare
   eliteCrowd: 0.85, // an elite island: one tier higher, and this many of the dead (its difficulty is tuned by number)
-  bossCrowd: 1.15, // the general's island: this many of the dead besides the general
+  bossCrowd: 1.1, // the general's island: this many of the dead besides the general
 };
 
 export type HeroKind = 'heroSword' | 'heroSpear' | 'heroGreat' | 'heroBow' | 'heroXbow';
