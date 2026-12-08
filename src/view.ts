@@ -105,8 +105,13 @@ export class View {
     const span = 12; // world units visible across the shorter side at zoom 1
     const a = w / h;
     Object.assign(this.camera, a > 1 ? { left: -span * a, right: span * a, top: span, bottom: -span } : { left: -span, right: span, top: span / a, bottom: -span / a });
+    const s = this.shift * (this.camera.right - this.camera.left); // the picture slides right, out from under a menu
+    this.camera.left -= s; this.camera.right -= s;
     this.camera.updateProjectionMatrix();
   }
+  private shift = 0;
+  /** Slide the picture right by this share of the screen's width (0: centred), e.g. to keep the title's battle clear of its menu. */
+  setShift(f: number) { this.shift = f; this.resize(); }
 
   rotate(dir: 1 | -1) { this.yawTarget += (dir * Math.PI) / 2; }
   /** Turn the camera smoothly by an angle (the title screen's slow drift). */

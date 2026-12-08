@@ -49,6 +49,7 @@ function show(id: (typeof SCREENS)[number]) {
   for (const s of SCREENS) $(s).hidden = s !== id;
   $('relic-tip').hidden = true;
   if (id !== 'title' && id !== 'settings' && id !== 'codex' && !(id === 'tree' && treeFromTitle)) demo = false;
+  if (id !== 'title' && id !== 'settings' && id !== 'codex' && id !== 'tree') view.setShift(0);
 }
 
 // ---------- title screen: a battle plays itself behind it while the camera drifts round ----------
@@ -66,7 +67,7 @@ function showTitle() {
   const field = FIELD_LIST[Math.floor(r() * FIELD_LIST.length)];
   battle = startSkirmish(makeIsland(seed, field), randomBand(seed), seed, SKIRMISH_EDGE);
   view.show(battle);
-  view.zoom(1.3);
+  view.zoom(1.15);
   demo = true;
   demoEnd = 0;
   const saved = load(localStorage);
@@ -74,6 +75,9 @@ function showTitle() {
   cont.hidden = !saved;
   if (saved) cont.querySelector('small')!.textContent = `${saved.army.route.chapter}장 · ${saved.army.island}번째 섬 · 병사 ${saved.army.soldiers.length}명`;
   show('title');
+  // the battle plays in the open space right of the menu
+  const menu = document.querySelector('.title-card')!.getBoundingClientRect();
+  view.setShift(Math.min(0.25, menu.right / innerWidth / 2));
 }
 $('version').textContent = `v${__VERSION__} · ${__BUILT__}`;
 $('new-run').onclick = () => { if (!load(localStorage) || confirm('진행 중인 원정을 버리고 새로 시작할까요?')) showBegin(); };
@@ -1065,6 +1069,13 @@ function frame(now: number) {
   if (demo) { // the title screen's battle: no toasts or results; a fresh one a little after it ends
     step(battle, real);
     view.orbit(real * 0.12);
+    // the camera drifts after the fight: the middle of everyone still standing
+    const up = battle.units.filter((u) => !u.fallen && u.rising <= 0);
+    if (up.length) {
+      const cx = up.reduce((a, u) => a + u.x, 0) / up.length, cz = up.reduce((a, u) => a + u.z, 0) / up.length;
+      const k = 1 - Math.exp(-real * 1.2);
+      view.focus.x += (cx - view.focus.x) * k; view.focus.z += (cz - view.focus.z) * k;
+    }
     if (battle.phase === 'over' && (demoEnd += real) > 3) showTitle();
   }
   if (fighting) {
