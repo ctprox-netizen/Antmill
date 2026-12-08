@@ -120,14 +120,15 @@ export const promoteCost = (from: UnitKind, to: UnitKind) => (finalKind(to) ? MA
 export const MASTERY = {
   fastXp: 40, // tier 2 to a tier-3 line end, instead of 60
   xp: 100, // more experience after that for the star
-  power: { guardsman: 1.3, javelineer: 2.1, axethrower: 2.1, arbalest: 1.25, repeater: 1.9, swordbow: 1.7, bladedancer: 1.4, horseArcher: 1.9 } as Partial<Record<UnitKind, number>>, // health and damage: the lines that fall off most get the most
+  power: { guardsman: 1.3, javelineer: 1.6, axethrower: 1.6, arbalest: 1.25, repeater: 1.9, swordbow: 1.7, bladedancer: 1.4, horseArcher: 1.9 } as Partial<Record<UnitKind, number>>, // health and damage: the lines that fall off most get the most
   def: 2, // and 방어력
   ammo: 4, // throwers: more to throw
   refill: 3, // and one picked up again every this many seconds
+  throwPace: 0.5, // and thrown this much quicker
   note: {
     guardsman: '호위 범위 2배, 대신 받는 피해 30%',
-    javelineer: '투창 +4, 3초마다 1자루 회수, 경직 1초',
-    axethrower: '도끼 +4, 3초마다 1자루 회수, 경직 1초',
+    javelineer: '투창 +4, 빨리 던짐, 3초마다 회수, 경직 1초',
+    axethrower: '도끼 +4, 빨리 던짐, 3초마다 회수, 경직 1초',
     arbalest: '볼트가 뒤의 적 하나 더 관통',
     repeater: '3발마다 1발 방어력 무시',
     swordbow: '근접 공격 +30%, 사거리 +1',

@@ -790,6 +790,7 @@ function pace(b: Battle, u: Unit, shoot: boolean) {
   if ((u.rallyUntil ?? 0) > b.t) m /= 1.3;
   if (u.gen?.raged) m *= GENERAL.ragePace; // two hands on the axe
   if (u.kind === 'berserker' && u.hp < u.maxHp * 0.5) m *= 0.7; // 분노
+  if (shoot && u.star && UNITS[u.kind].ammo !== undefined) m *= MASTERY.throwPace; // 숙련 투척병: quicker hands
   if (shoot && (u.burstUntil ?? 0) > b.t) m /= 3;
   if (u.side === 'ally' && XBOWS.has(u.kind) && aura(b, u, 'xbowDrill', 6)) m *= 0.85;
   if (shoot && soldier(u) && rel(b, 'arrows')) m *= 0.9;
