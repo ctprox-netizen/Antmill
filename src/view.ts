@@ -2,7 +2,7 @@
 import * as THREE from 'three';
 import { GLTFLoader, type GLTF } from 'three/addons/loaders/GLTFLoader.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { BATTLE, PERKS, UNITS, type UnitKind } from './data.ts';
+import { BATTLE, GENERAL, PERKS, UNITS, type UnitKind } from './data.ts';
 import { Figure } from './figure.ts';
 import { DIRS, TILE, fromWorld, key, ring, toWorld } from './hex.ts';
 import { linked, propAt, type Island, type Tile } from './island.ts';
@@ -51,6 +51,7 @@ export class View {
   private bolts: { mesh: THREE.Mesh; from: THREE.Vector3; to: THREE.Vector3; t: number }[] = [];
   private bits: { m: THREE.Mesh; v: THREE.Vector3; floor: number; life: number; max: number; size: number; spin: THREE.Vector3 }[] = [];
   private shake = 0;
+  private fans: { mesh: THREE.Mesh; u: Battle['units'][number]; t: number }[] = []; // the general's swing, marked on the ground while the axe goes up
   // health bars drawn as page elements over the canvas: crisp text at any zoom (allies; enemies get a thin line)
   private tags = new Map<string, { el: HTMLElement; fill: HTMLElement; text: HTMLElement; shown: string }>();
   private pops: { el: HTMLElement; v: UnitView; t: number }[] = []; // a hero's skill name, rising over its head for a moment
@@ -183,6 +184,14 @@ export class View {
     const b = this.b;
     if (!b) return;
     for (const e of b.events.splice(0)) this.onEvent(e);
+    for (const f of this.fans) {
+      f.t += dt;
+      const m = f.mesh.material as THREE.MeshBasicMaterial;
+      m.opacity = f.t < GENERAL.windup ? 0.3 + 0.35 * (f.t / GENERAL.windup) : Math.max(0, 0.65 - (f.t - GENERAL.windup) * 2.5);
+      f.mesh.position.set(f.u.x, f.mesh.position.y, f.u.z);
+    }
+    for (const f of this.fans.filter((f) => f.t > GENERAL.windup + 0.3 || f.u.fallen)) { this.scene.remove(f.mesh); f.mesh.geometry.dispose(); }
+    this.fans = this.fans.filter((f) => f.t <= GENERAL.windup + 0.3 && !f.u.fallen);
 
     for (const u of b.units) {
       let v = this.units.get(u.id);
@@ -403,6 +412,33 @@ export class View {
         break;
       }
       case 'fogLift': this.fogTarget = 0; break;
+      case 'boss': {
+        if (!v) break;
+        if (e.move === 'windup') {
+          const r = GENERAL.sweepRadius + BATTLE.unitRadius, half = Math.acos(GENERAL.sweepArc);
+          const geo = new THREE.CircleGeometry(r, 20, Math.PI / 2 - half, half * 2).rotateX(-Math.PI / 2); // a fan pointing -z
+          const mesh = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ color: '#e0322a', transparent: true, opacity: 0, depthWrite: false }));
+          mesh.rotation.y = (e.facing ?? 0) + Math.PI;
+          mesh.position.set(v.unit.x, v.y + 0.06, v.unit.z);
+          this.scene.add(mesh);
+          this.fans.push({ mesh, u: v.unit, t: 0 });
+          v.fig.play('cheer'); // the axe goes up
+        } else if (e.move === 'sweep') {
+          for (const f of this.fans.filter((f) => f.u === v.unit)) f.t = GENERAL.windup; // fade out now
+          v.fig.play('sweep');
+          this.shake = Math.max(this.shake, 0.2);
+          this.burst(v.root.position.clone().setY(v.y + 0.05), '#cdbf9a', 12, 2.4, null, 0.08, 0.6, v.y);
+        } else if (e.move === 'charge') {
+          this.burst(v.root.position.clone().setY(v.y + 0.05), '#cdbf9a', 8, 1.4, null, 0.08, 0.6, v.y);
+        } else if (e.move === 'stopped') {
+          this.shake = Math.max(this.shake, 0.2);
+          this.burst(v.root.position.clone().setY(v.y + 0.6), '#fff2b0', 10, 2.6, null, 0.05, 0.4, v.y);
+        } else if (e.move === 'rage') {
+          v.fig.dropShield();
+          this.burst(v.root.position.clone().setY(v.y + 0.5), '#5a3a20', 8, 2.0, null, 0.1, 1.2, v.y); // the shield in pieces
+        } else if (e.move === 'horn') v.fig.play('cheer');
+        break;
+      }
     }
   }
 

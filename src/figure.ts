@@ -392,6 +392,21 @@ export class Figure {
     this.knock = Math.max(this.knock, heavy ? 0.28 : 0.12);
     if (this.busy <= 0) this.play(this.shield && Math.random() < 0.6 ? 'guard' : 'hit');
   }
+  /** The general throws its shield away: the left arm is rebuilt bare, and the body no longer braces behind it. */
+  dropShield() {
+    if (!this.shield) return;
+    this.shield = false;
+    const key = `${this.kind}bare`;
+    let b = baked.get(key);
+    if (!b) { b = build({ ...this.spec, shield: undefined }); baked.set(key, b); }
+    for (const m of [...this.armL.children]) if (m instanceof THREE.Mesh) this.armL.remove(m);
+    for (const [geo, mat] of [[b.armL.solid, this.solid], [b.armL.cloth, this.cloth]] as const) {
+      if (!geo) continue;
+      const m = new THREE.Mesh(geo, mat);
+      m.castShadow = true;
+      this.armL.add(m);
+    }
+  }
   fall(crumble = false) { this.fell = 0; this.move = null; this.crumble = crumble; this.flash = 1; }
   climb() { this.rise = 0; }
   dispose() { this.solid.dispose(); this.cloth.dispose(); }

@@ -1,6 +1,6 @@
 // One island battle to the last man, simulated without any drawing. Every unit moves and fights on its own;
 // tiles only decide where you can walk (cliffs need a ramp) and how high you stand.
-import { BATTLE, CAMPAIGN, FIELDS, FOES, MELEE, PERKS, ROUTE, UNITS, WAVES, foeTier, wavesFor, type Perk, type UnitKind } from './data.ts';
+import { BATTLE, CAMPAIGN, FIELDS, FOES, GENERAL, MELEE, PERKS, ROUTE, UNITS, WAVES, foeTier, wavesFor, type Perk, type UnitKind } from './data.ts';
 import { dist, fromWorld, key, neighbours, rng, toWorld } from './hex.ts';
 import { linked, propAt, steps, walk, type Island, type Tile } from './island.ts';
 import { heroPower, type Army, type BattleResult } from './army.ts';
@@ -48,7 +48,16 @@ export interface Unit {
   tauntUntil?: number; // the dead: held on a 도발 hero till then
   braceUntil?: number; // a 도발 hero: braced behind its shield till then
   burn?: { until: number; dps: number; by: Unit; tick: number }; // 불화살
+  gen?: General; // the general's moves
 }
+
+/** What the general is up to: when each move comes round again, a swing being lifted, a charge under way. */
+export interface General {
+  sweepAt: number; windUntil: number; windFacing: number;
+  chargeAt: number; charge: Unit | null; chargeUntil: number;
+  raged: boolean; hornAt: number; horns: number;
+}
+export type GeneralMove = 'windup' | 'sweep' | 'charge' | 'stopped' | 'rage' | 'horn';
 
 
 export type BattleEvent =
@@ -58,6 +67,7 @@ export type BattleEvent =
   | { type: 'fall'; id: number }
   | { type: 'rise'; id: number }
   | { type: 'skill'; id: number } // a shaman calls up the dead
+  | { type: 'boss'; id: number; move: GeneralMove; facing?: number } // the general's moves
   | { type: 'perk'; id: number; perk: Perk } // a hero's auto skill fires
   | { type: 'fog'; tiles: string[]; last: boolean }
   | { type: 'fogLift' }
@@ -119,6 +129,7 @@ function rise(b: Battle) {
     const tier = b.tiers[b.wave][i];
     const u = addUnit(b, 'enemy', kind, g, false, 0, kind === 'general' ? (tier === 1 ? FOES.generalFirst : 1 + FOES.generalPerTier * (tier - 1)) : FOES.tierPower ** (tier - 1));
     u.tier = tier;
+    if (kind === 'general') u.gen = { sweepAt: b.t + 4, windUntil: 0, windFacing: 0, chargeAt: b.t + 6, charge: null, chargeUntil: 0, raged: false, hornAt: Infinity, horns: 0 };
     const a = i * 2.4, r = 0.3 + 0.25 * Math.sqrt(i);
     place(b, u, u.x + Math.cos(a) * r, u.z + Math.sin(a) * r);
     u.rising = 1.2;
@@ -279,10 +290,11 @@ function waves(b: Battle) {
 
 function act(b: Battle, u: Unit, dt: number) {
   if (u.rising > 0) { u.rising -= dt; return; }
-  if (u.stun > 0) { u.stun -= dt; return; }
+  if (u.stun > 0) { u.stun -= dt; if (u.gen) u.gen.windUntil = 0; return; } // a stunned general drops its swing
   if (u.perks) autos(b, u);
   u.cd -= dt;
   u.think -= dt;
+  if (u.gen && general(b, u, dt)) return;
   if (u.kind === 'shaman') callUp(b, u);
   if (u.ghost) u.ghost = Math.max(0, u.ghost - dt);
   // a foe just fell: look for the next one now, not after a pause spent walking off
@@ -597,6 +609,7 @@ function pace(b: Battle, u: Unit, shoot: boolean) {
   if (shoot && has(u, 'rapid')) m *= 0.75;
   if (has(u, 'quickLoad')) m *= 0.7;
   if ((u.stacksUntil ?? 0) > b.t) m /= 1 + 0.2 * (u.stacks ?? 0);
+  if (u.gen?.raged) m *= GENERAL.ragePace; // two hands on the axe
   if (shoot && (u.burstUntil ?? 0) > b.t) m /= 3;
   if (u.side === 'ally' && XBOWS.has(u.kind) && aura(b, u, 'xbowDrill', 6)) m *= 0.85;
   return m;
@@ -611,6 +624,103 @@ function might(b: Battle, u: Unit, shoot: boolean) {
   if (UNITS[u.kind].antiCharge && aura(b, u, 'spearWall', 4)) m *= 1.3;
   if (XBOWS.has(u.kind) && aura(b, u, 'xbowDrill', 6)) m *= 1.3;
   return m;
+}
+
+// ---------- the general ----------
+const genEvent = (b: Battle, u: Unit, move: GeneralMove) => b.events.push({ type: 'boss', id: u.id, move, facing: u.facing });
+const spearman = (b: Battle, x: Unit) => UNITS[x.kind].antiCharge || (x.side === 'ally' && !UNITS[x.kind].ranged && aura(b, x, 'spearLine', 4));
+
+/** The general's own moves, before its ordinary fighting. True while a move holds it (it does nothing else). */
+function general(b: Battle, u: Unit, dt: number): boolean {
+  const g = u.gen!, G = GENERAL;
+  if (!g.raged && u.hp < u.maxHp * G.rageAt) { g.raged = true; g.hornAt = b.t + G.hornFirst; genEvent(b, u, 'rage'); }
+  if (g.raged && g.horns < G.horns && b.t >= g.hornAt) { g.horns++; g.hornAt = b.t + G.hornEvery; horn(b, u); }
+  // 휩쓸기: the axe goes up, then comes round
+  if (g.windUntil) {
+    u.facing = g.windFacing;
+    if (b.t < g.windUntil) return true;
+    g.windUntil = 0;
+    sweep(b, u);
+    return true;
+  }
+  // 돌격: rams its mark, unless it runs onto a spear first
+  if (g.charge) {
+    const o = g.charge;
+    if (!alive(o) || b.t > g.chargeUntil) { g.charge = null; return false; }
+    const spear = b.units.find((x) => alive(x) && x.side !== u.side && x.rising <= 0 && spearman(b, x) && d2(u, x) <= 1.1);
+    if (spear) {
+      g.charge = null;
+      u.stun = BATTLE.chargeStun * 1.3;
+      hurt(b, u, UNITS[spear.kind].dmg * spear.power * BATTLE.spearVsChargeMul, spear, false);
+      genEvent(b, u, 'stopped');
+      return true;
+    }
+    if (d2(u, o) <= MELEE + BATTLE.unitRadius) {
+      g.charge = null;
+      u.cd = UNITS.general.cooldown;
+      u.facing = Math.atan2(o.x - u.x, o.z - u.z);
+      b.events.push({ type: 'attack', id: u.id, target: o.id });
+      hurt(b, o, UNITS.general.dmg * u.power * G.chargeDmg, u, false);
+      return true;
+    }
+    moveTo(b, u, o, dt * G.chargeSpeed);
+    return true;
+  }
+  const near = foesNear(b, u, G.sweepRadius + BATTLE.unitRadius);
+  if (b.t >= g.sweepAt && near.length) {
+    // face the thick of them
+    const cx = near.reduce((a, o) => a + o.x, 0) / near.length, cz = near.reduce((a, o) => a + o.z, 0) / near.length;
+    g.windFacing = u.facing = Math.atan2(cx - u.x, cz - u.z);
+    g.windUntil = b.t + G.windup;
+    g.sweepAt = b.t + G.windup + (g.raged ? G.sweepEveryRaged : G.sweepEvery);
+    genEvent(b, u, 'windup');
+    return true;
+  }
+  if (b.t >= g.chargeAt) {
+    g.chargeAt = b.t + 2; // nobody to charge: look again shortly
+    let mark: Unit | null = null;
+    for (const o of b.units) {
+      if (!alive(o) || o.side === u.side || !shooting(o, null)) continue;
+      const d = d2(u, o);
+      if (d >= G.chargeFrom && d <= G.chargeRange && (!mark || d > d2(u, mark))) mark = o;
+    }
+    if (mark) {
+      g.charge = mark;
+      g.chargeUntil = b.t + G.chargeTime;
+      g.chargeAt = b.t + G.chargeEvery;
+      u.facing = Math.atan2(mark.x - u.x, mark.z - u.z);
+      genEvent(b, u, 'charge');
+      return true;
+    }
+  }
+  return false;
+}
+
+function sweep(b: Battle, u: Unit) {
+  const G = GENERAL;
+  genEvent(b, u, 'sweep');
+  b.events.push({ type: 'attack', id: u.id, target: u.id });
+  for (const o of foesNear(b, u, G.sweepRadius + BATTLE.unitRadius)) {
+    if (Math.cos(Math.atan2(o.x - u.x, o.z - u.z) - u.facing) < G.sweepArc && d2(u, o) > 0.4) continue;
+    let dmg = UNITS.general.dmg * u.power * G.sweepDmg * (1 + Math.max(0, u.tile.h - o.tile.h) * BATTLE.heightDmg);
+    if (UNITS[o.kind].shield) dmg *= 0.5; // a shield takes the edge off
+    hurt(b, o, dmg, u, false);
+  }
+}
+
+/** 뿔나팔: the general's guard climbs out of the grave nearest to it. */
+function horn(b: Battle, u: Unit) {
+  const G = GENERAL, c = toWorld(b.island.camp);
+  const g = b.island.graves.reduce((best, t) => (d2(u, toWorld(t)) < d2(u, toWorld(best)) ? t : best));
+  genEvent(b, u, 'horn');
+  G.hornGuards.forEach((kind, i) => {
+    const n = addUnit(b, 'enemy', kind, g, false, 0, FOES.tierPower ** (G.hornTier - 1));
+    n.tier = G.hornTier;
+    place(b, n, n.x + Math.cos(i * 2.4) * 0.4, n.z + Math.sin(i * 2.4) * 0.4);
+    n.rising = 1.2;
+    n.facing = Math.atan2(c.x - n.x, c.z - n.z);
+    b.events.push({ type: 'rise', id: n.id });
+  });
 }
 
 /** A shaman calls one of the fallen dead nearby back up now and then, weaker, and only once each. */
@@ -643,7 +753,7 @@ function circle(b: Battle, u: Unit, o: Unit, dt: number) {
 export function hurt(b: Battle, o: Unit, dmg: number, by: Unit, ranged: boolean, plain = false) {
   const ot = UNITS[o.kind], bt = UNITS[by.kind];
   const pierce = has(by, 'bodkin') ? 1 : Math.max(bt.pierce ?? 0, has(by, 'armorSplit') ? 0.4 : 0);
-  const armor = 1 - (1 - (ot.armor ?? 1)) * (1 - pierce);
+  const armor = 1 - (1 - (o.gen?.raged ? 1 : ot.armor ?? 1)) * (1 - pierce); // a general without its shield takes it all
   dmg *= armor;
   if (bt.light) dmg *= armor; // light blades skid off armour
   if (ranged && ot.shield && !has(by, 'bodkin')) dmg *= ot.shield;
