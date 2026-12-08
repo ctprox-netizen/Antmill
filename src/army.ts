@@ -123,16 +123,16 @@ export function meet(army: Army, place: Place, choice: 0 | 1): string {
       if (choice === 1) return g(45);
       // the most seasoned soldier who can still be promoted, readied for it
       const s = army.soldiers.filter((x) => PROMOTIONS[x.kind]).sort((a, b) => b.xp - a.xp)[0];
-      if (!s) return `맞는 병사가 없어 고철로 팔았다. ${g(45)}`;
+      if (!s) return `승급할 병사 없음 · 고철 판매 ${g(45)}`;
       s.xp = Math.max(s.xp, promoteXp(s.kind));
-      return `${UNITS[s.kind].name} 하나가 바로 승급할 수 있다`;
+      return `${UNITS[s.kind].name} 1명 즉시 승급 가능`;
     }
     case 'refugees': {
       if (choice === 1) { for (const s of army.soldiers) s.xp += x(10); return `병사 모두 경험치 +${x(10)}`; }
       army.gold -= 30;
       const kind = ORIGINS[(Object.keys(ORIGINS) as Origin[])[Math.floor(army.rand() * 3)]].recruit;
       addRecruit(army, kind);
-      return `${UNITS[kind].name} 하나가 합류했다`;
+      return `${UNITS[kind].name} 영입`;
     }
     case 'chapel': {
       if (choice === 1) return g(70);
@@ -143,13 +143,13 @@ export function meet(army: Army, place: Place, choice: 0 | 1): string {
       const r = wares(army, place)[choice];
       army.gold -= price(r);
       take(army, r);
-      return `${RELICS[r].name}을(를) 샀다`;
+      return `${RELICS[r].name} 구매`;
     }
     case 'ruins': {
       if (choice === 1) return g(RELIC_DROP.ruinsGold);
       const r = wares(army, place)[0];
       take(army, r);
-      return `${RELICS[r].name}을(를) 챙겼다`;
+      return `${RELICS[r].name} 획득`;
     }
   }
 }
