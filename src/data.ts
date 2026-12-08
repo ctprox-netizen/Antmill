@@ -243,15 +243,15 @@ export const CAPTAIN = { power: 2 }; // health and damage, on top of tier 3
 export const CAMP = { drillXp: 25, forageGold: 50 };
 export type EventId = 'armory' | 'refugees' | 'chapel' | 'merchant' | 'ruins';
 export const EVENTS: Record<EventId, { name: string; text: string; options: [string, string] }> = {
-  armory: { name: '버려진 무기고', text: '녹슨 무기가 남아 있다.',
-    options: ['챙긴다: 병사 하나 바로 승급', '판다: 금 +45'] },
-  refugees: { name: '피난민 무리', text: '싸우겠다는 젊은이가 있다.',
-    options: ['금 30: 1티어 병사 합류', '식량 나눔: 병사 경험치 +10'] },
-  chapel: { name: '무너진 예배당', text: '헌금함이 남아 있다.',
-    options: ['쉰다: 장수 경험치 +60', '턴다: 금 +70'] },
+  armory: { name: '버려진 무기고', text: '녹슨 무기 더미',
+    options: ['챙기기: 병사 1명 즉시 승급', '팔기: 금 +45'] },
+  refugees: { name: '피난민 무리', text: '싸울 사람을 찾는 무리',
+    options: ['금 30: 1티어 병사 영입', '식량 나눔: 병사 경험치 +10'] },
+  chapel: { name: '무너진 예배당', text: '헌금함이 남은 폐허',
+    options: ['기도: 장수 경험치 +60', '털기: 금 +70'] },
   // the two below deal in relics: their options are written on the spot from the wares (main.ts)
-  merchant: { name: '떠돌이 행상인', text: '유물을 판다.', options: ['', ''] },
-  ruins: { name: '버려진 진지', text: '유물 하나가 남아 있다.', options: ['', '판다: 금 +50'] },
+  merchant: { name: '떠돌이 행상인', text: '유물 상점', options: ['', ''] },
+  ruins: { name: '버려진 진지', text: '남은 유물 1개', options: ['', '팔기: 금 +50'] },
 };
 export const EVENT_LIST = Object.keys(EVENTS) as EventId[];
 
