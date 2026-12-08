@@ -100,7 +100,7 @@ function renderCodex() {
   const stat = (st: (typeof UNITS)[UnitKind], p = 1) =>
     `체력 ${Math.round(st.hp * p)} · 공격 ${Math.round(st.dmg * p * 10) / 10} · ${st.ranged ? `사거리 ${st.range}` : '근접'}${st.armor ? ` · 받는 피해 ${Math.round(st.armor * 100)}%` : ''}`;
   if (codexTab === 'heroes') {
-    $('codex-hint').textContent = `3·6·9레벨에 오르면 두 기술 중 하나를 고른다. 레벨마다 체력·공격 +${Math.round(HERO_LEVEL.perLevel * 100)}%, 최대 ${HERO_LEVEL.max}레벨`;
+    $('codex-hint').textContent = `${PERK_LEVELS.join('·')}레벨에 오르면 두 기술 중 하나를 고른다. 레벨마다 체력·공격 +${Math.round(HERO_LEVEL.perLevel * 100)}%, 최대 ${HERO_LEVEL.max}레벨`;
     $('codex-body').replaceChildren(...HERO_POOL.map((h) => {
       const st = UNITS[h.kind];
       const opt = (p: Perk) => el('div', { className: 'opt' }, el('b', {}, `${PERKS[p].name}`, el('em', {}, PERKS[p].auto ? '자동' : '패시브')), el('small', {}, PERKS[p].note));
@@ -568,7 +568,7 @@ function finish(won: boolean) {
   );
   if (rep.rescued) $('end-body').append(el('p', { className: 'up' }, `붙잡혀 있던 ${UNITS[rep.rescued].name}을(를) 구해냈다. 부대에 합류한다`));
   else if (won && battle.elite) $('end-body').append(el('p', {}, '붙잡혀 있던 병사를 구했지만, 부대에 자리가 없어 고향으로 돌려보냈다'));
-  // a hero that reached 3, 6 or 9 chooses a skill here (or later, in the roster)
+  // a hero that reached a skill level chooses a skill here (or later, in the roster)
   for (const h of army.heroes) if (perkChoice(h)) {
     const box = el('div', { className: 'perk-box' });
     // saved with the rest after the battle; with a hero still to recruit, the save waits for that pick (it stands before the boss)

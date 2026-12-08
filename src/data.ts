@@ -67,7 +67,7 @@ export const UNITS: Record<UnitKind, UnitStats> = {
   horseArcher: { name: '숲 궁기병', tier: 3, origin: 'forest', mounted: true, ranged: true, hp: 50, dmg: 8, cooldown: 1.2, range: 6.5, speed: 4.2, note: '말 위에서 쏘며 달린다. 가장 빠른 병사. 비탈에서 느리다' },
   bladedancer: { name: '숲 쌍검병', light: true, tier: 3, origin: 'forest', hp: 52, dmg: 8, cooldown: 0.45, range: MELEE, speed: 3.4, note: '두 칼날이 멈추지 않는다. 갑옷 입은 적에게 약하다' },
   // 장수
-  // 장수: 무기 다섯 갈래. 3·6·9레벨에 갈래마다 정해진 두 기술 중 하나를 배운다 (PERKS)
+  // 장수: 무기 다섯 갈래. 2·3·4레벨에 갈래마다 정해진 두 기술 중 하나를 배운다 (PERKS)
   heroSword: { name: '검방패 장수', shield: 0.5, hp: 220, dmg: 13, cooldown: 1.1, range: MELEE + 0.1, speed: 2.3, note: '버티고 지킨다. 방패로 화살 피해 절반' },
   heroSpear: { name: '창 장수', antiCharge: true, hp: 160, dmg: 12, cooldown: 1.2, range: MELEE + 0.5, speed: 2.3, note: '길목을 막는다. 망자의 돌격을 멈춰 세운다' },
   heroGreat: { name: '양손검 장수', cleave: 1, hp: 170, dmg: 18, cooldown: 1.4, range: MELEE + 0.2, speed: 2.3, note: '앞에서 쓸어버린다. 옆의 적까지 함께 벤다' },
@@ -140,7 +140,7 @@ export const BATTLE = {
 /** Enemies per wave on the nth island fought (1-based). A boss island adds a general to its last wave. */
 export const WAVES = {
   base: [1, 2, 2], // gentle: a run starts with one hero and two recruits
-  growth: [0.5, 0.5, 0.5], // slow: the dead grow by tier (FOES) more than by number; a chapter has some 8 islands
+  growth: [0.6, 0.6, 0.6], // slow: the dead grow by tier (FOES) more than by number; a chapter has some 8 islands
   // from which island each kind of undead starts to rise (before that, its share goes to plain skeletons)
   from: { charger: 1, shieldSkel: 2, archerSkel: 3, armoredSkel: 4, spearSkel: 4, shaman: 5 } as Partial<Record<UnitKind, number>>,
 };
@@ -259,39 +259,39 @@ export type Perk =
 
 /** A hero's skills: always on (passive) or firing by itself when its moment comes (auto, with a cooldown). No buttons. */
 export const PERKS: Record<Perk, { name: string; auto?: number; note: string }> = {
-  block: { name: '막기', note: '앞에서 오는 근접 공격의 20%를 완전히 막는다' },
-  bash: { name: '방패 치기', auto: 8, note: '8초마다 붙어 있는 적을 방패로 쳐서 1초간 멈춘다' },
-  shieldDrill: { name: '방패 교관', note: '반경 4 안의 아군이 받는 화살 피해 -35%' },
-  taunt: { name: '도발', auto: 15, note: '15초마다 반경 4 안의 망자들이 4초간 장수만 노린다. 그동안 장수가 받는 피해 -30%' },
-  lastStand: { name: '최후의 저항', note: '체력이 30% 아래로 처음 떨어지면 6초간 받는 피해 -60% (전투마다 한 번)' },
-  guardian: { name: '수호자', note: '반경 3 안의 아군이 받는 피해의 15%를 대신 받는다 (장수 체력이 40% 아래면 쉰다)' },
-  longHaft: { name: '긴 자루', note: '사거리 +0.4, 새로 붙은 적에게 첫 타격 +50%' },
+  block: { name: '막기', note: '앞에서 오는 근접 공격의 45%를 완전히 막는다. 대신 발이 20% 느려진다' },
+  bash: { name: '방패 치기', auto: 5, note: '5초마다 붙어 있는 적을 방패로 쳐서 1.5초간 멈춘다' },
+  shieldDrill: { name: '방패 교관', note: '반경 4 안의 아군이 받는 화살 피해를 방패 든 병사 한 명당 15%씩 줄인다 (최대 60%)' },
+  taunt: { name: '도발', auto: 15, note: '15초마다 반경 6 안의 망자들이 4초간 장수만 노린다. 그동안 장수가 받는 피해 -50%' },
+  lastStand: { name: '최후의 저항', note: '쓰러질 일격을 한 번 버티고 체력 1로 남아, 5초간 어떤 피해도 받지 않는다 (전투마다 한 번)' },
+  guardian: { name: '수호자', note: '반경 3 안의 아군이 받는 피해의 30%를 대신 받는다. 대신 장수가 받는 피해 +10% (장수 체력이 40% 아래면 쉰다)' },
+  longHaft: { name: '긴 자루', note: '사거리 +0.4, 새로 붙은 적에게 첫 타격 두 배' },
   skewer: { name: '꿰뚫기', note: '찌르면 바로 뒤의 적도 60% 피해를 입는다' },
-  spearLine: { name: '창 대열', note: '반경 4 안의 아군 근접병도 망자의 돌격을 멈춰 세운다' },
-  riposte: { name: '찌르고 빠지기', auto: 6, note: '6초마다, 적이 바짝 붙으면 한 걸음 물러나며 두 배로 찌른다' },
-  spearWall: { name: '창벽', note: '반경 4 안의 창병 공격력 +30%, 장수가 받는 근접 피해 -20%' },
-  thrust: { name: '돌파 찌르기', auto: 12, note: '12초마다 앞쪽 일직선의 적 셋을 한 번에 찌른다 (150%)' },
-  wideSweep: { name: '넓게 베기', note: '함께 베는 적 +1 (둘까지)' },
+  spearLine: { name: '창 대열', note: '반경 6 안의 아군 근접병도 망자의 돌격을 멈춰 세운다. 멈춘 돌격병은 1초 더 서 있다' },
+  riposte: { name: '찌르고 빠지기', auto: 4, note: '4초마다, 적이 바짝 붙으면 한 걸음 물러나며 두 배로 찌른다' },
+  spearWall: { name: '창벽', note: '반경 4 안의 창병 공격력이 창병 한 명당 15%씩 오른다 (최대 60%). 장수가 받는 근접 피해 -20%' },
+  thrust: { name: '돌파 찌르기', auto: 12, note: '12초마다 앞쪽 일직선의 적 다섯까지 한 번에 찌른다 (두 배)' },
+  wideSweep: { name: '넓게 베기', note: '함께 베는 적 +2 (셋까지). 대신 휘두르는 간격이 15% 길어진다' },
   armorSplit: { name: '갑옷 쪼개기', note: '갑옷을 40% 무시하고, 방패 든 망자에게 피해 1.5배' },
-  whirl: { name: '휘돌려 베기', auto: 10, note: '주변에 적이 셋 이상이면 10초마다 한 바퀴 돌며 주변을 모두 벤다 (120%)' },
-  momentum: { name: '기세', note: '처치할 때마다 5초간 공격 속도 +20% (세 번까지 겹친다)' },
-  execute: { name: '마무리 일격', auto: 6, note: '6초마다, 체력 30% 아래인 적에게 세 배 피해' },
-  unyielding: { name: '물러서지 않음', note: '체력이 낮을수록 공격력 증가 (최대 +60%), 체력 절반 아래에선 밀려나지 않는다' },
-  farShot: { name: '멀리 쏘기', note: '사거리 +1.5, 높은 곳에서 쏠 때 보너스 두 배' },
-  rapid: { name: '속사', note: '공격 간격 -25%, 화살 피해 -10%' },
+  whirl: { name: '휘돌려 베기', auto: 7, note: '주변에 적이 셋 이상이면 7초마다 한 바퀴 돌며 주변을 모두 벤다 (120%)' },
+  momentum: { name: '함성', note: '장수가 적을 쓰러뜨리면 반경 4 안의 아군 근접병 공격 속도 +30% (5초)' },
+  execute: { name: '마무리 일격', note: '반경 5 안의 아군이 체력 30% 아래인 적을 치면 피해 1.5배' },
+  unyielding: { name: '물러서지 않음', note: '체력이 낮을수록 공격력 증가 (최대 +120%), 체력 절반 아래에선 밀려나지 않는다. 대신 받는 피해 +15%' },
+  farShot: { name: '멀리 쏘기', note: '사거리 +1.5, 높은 곳에서 쏠 때 보너스 두 배. 반경 5 안의 아군 사수 사거리 +1' },
+  rapid: { name: '속사', note: '공격 간격 -33%, 화살 피해 -10%' },
   volley: { name: '일제 사격 지휘', auto: 15, note: '15초마다 반경 6 안의 아군 사수들이 장수의 표적에 동시에 한 발씩 더 쏜다' },
-  fireArrow: { name: '불화살', auto: 12, note: '12초마다 불화살: 맞은 적과 바로 옆의 적이 3초간 탄다' },
-  burst: { name: '연사', auto: 20, note: '20초마다 3초 동안 쉬지 않고 쏜다 (간격 1/3)' },
-  marksman: { name: '명사수', note: '주술사와 궁수 망자를 먼저 노리고, 20% 확률로 두 배 피해' },
+  fireArrow: { name: '불화살', auto: 12, note: '12초마다 불화살: 맞은 적과 바로 옆의 적이 3초간 타고, 불이 곁의 적에게 한 번 더 옮겨붙는다' },
+  burst: { name: '연사', auto: 20, note: '20초마다 5초 동안 쉬지 않고 쏜다 (간격 1/3)' },
+  marksman: { name: '명사수', note: '장수와 반경 6 안의 아군 사수가 주술사와 궁수 망자를 먼저 노린다. 장수는 20% 확률로 두 배 피해' },
   bodkin: { name: '철촉 볼트', note: '갑옷을 모두 관통하고 방패도 무시한다' },
-  quickLoad: { name: '빠른 장전', note: '공격 간격 -30%' },
-  pierceBolt: { name: '꿰뚫는 볼트', auto: 10, note: '10초마다 볼트가 표적 뒤의 적 하나까지 꿰뚫는다' },
-  pavise: { name: '큰 방패', note: '받는 화살 피해 -60%, 적이 붙으면 물러나며 쏜다' },
-  sniper: { name: '장군 저격', auto: 15, note: '장군과 3티어 망자를 먼저 노리고, 15초마다 한 발에 세 배 피해' },
-  xbowDrill: { name: '쇠뇌 교관', note: '반경 6 안의 아군 석궁병 공격력 +30%, 장전 -15%' },
+  quickLoad: { name: '빠른 장전', note: '장수와 반경 6 안의 아군 석궁병 장전 -20%' },
+  pierceBolt: { name: '꿰뚫는 볼트', auto: 10, note: '10초마다 볼트가 표적 뒤의 적 하나까지 꿰뚫는다. 반경 6 안의 석궁병 볼트도 늘 뒤의 적을 60%로 꿰뚫는다' },
+  pavise: { name: '큰 방패', note: '받는 화살 피해 -60%, 적이 붙으면 물러나며 쏜다. 제자리에서 이어 쏘면 피해 +50%' },
+  sniper: { name: '장군 저격', auto: 10, note: '장군과 3티어 망자를 먼저 노리고, 10초마다 한 발에 다섯 배 피해' },
+  xbowDrill: { name: '쇠뇌 교관', note: '반경 6 안의 석궁병 공격력이 석궁병 한 명당 8%씩 오른다 (최대 60%), 장전 -15%' },
 };
-/** The two skills a hero of each weapon chooses between at levels 3, 6 and 9. */
-export const PERK_LEVELS = [3, 6, 9];
+/** The two skills a hero of each weapon chooses between at levels 2, 3 and 4. */
+export const PERK_LEVELS = [2, 3, 4]; // a hero ends chapter 1 at about level 3 to 5: all three skills come within it
 export const HERO_PERKS: Record<HeroKind, [Perk, Perk][]> = {
   heroSword: [['block', 'bash'], ['shieldDrill', 'taunt'], ['lastStand', 'guardian']],
   heroSpear: [['longHaft', 'skewer'], ['spearLine', 'riposte'], ['spearWall', 'thrust']],
@@ -320,7 +320,7 @@ export const CAMPAIGN = {
 export const HERO_LEVEL = {
   xpPerKill: 8,
   winXp: 20,
-  xpToNext: (level: number) => 40 * level, // about level 5 to 6 by the end of chapter 1; 9 is for later chapters
+  xpToNext: (level: number) => 40 * level, // about level 3 to 5 by the end of chapter 1
   perLevel: 0.08, // +8% health and damage per level above 1
   max: 10,
 };

@@ -44,7 +44,7 @@ export function rollStart(rand: () => number): { heroId: number; kinds: UnitKind
 }
 
 /** Health and damage multiplier from a hero's level. */
-/** The two skills a hero may learn now (it reached 3, 6 or 9 and has not chosen yet), or null. */
+/** The two skills a hero may learn now (it reached one of PERK_LEVELS and has not chosen yet), or null. */
 export const perkChoice = (h: Hero): [Perk, Perk] | null => {
   const slot = h.perks.length;
   return slot < PERK_LEVELS.length && h.level >= PERK_LEVELS[slot] ? HERO_PERKS[h.kind][slot] : null;

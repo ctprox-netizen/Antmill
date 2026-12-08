@@ -296,15 +296,17 @@ test('every field: battles end, and each field raises its own mix of the dead', 
       run(b, 900);
       assert.equal(b.phase, 'over', `${field} ${seed} never ended`);
     }
-  // a plain raises more chargers than a town, a town more armoured dead
+  // a plain raises more chargers than a town, a town more armoured dead (as a share: a plain raises more of everything)
   const count = (field: 'plain' | 'town', k: UnitKind) => {
-    let n = 0;
-    for (let seed = 1; seed <= 20; seed++) {
+    let n = 0, all = 0;
+    for (let seed = 1; seed <= 60; seed++) {
       const army = start('coast', 1, seed);
       army.island = 6;
-      n += startBattle(makeIsland(seed, field), army, seed).waves.flat().filter((x) => x === k).length;
+      const dead = startBattle(makeIsland(seed, field), army, seed).waves.flat();
+      n += dead.filter((x) => x === k).length;
+      all += dead.length;
     }
-    return n;
+    return n / all;
   };
   assert.ok(count('plain', 'charger') > count('town', 'charger'));
   assert.ok(count('town', 'armoredSkel') > count('plain', 'armoredSkel'));
@@ -422,15 +424,15 @@ test('the map tells what mostly rises on a field, only kinds already risen that 
   assert.deepEqual(lineup('pass', 9), ['방패', '궁수']);
 });
 
-test('a hero learns one of two skills of its weapon at levels 3, 6 and 9, and nothing else', () => {
+test('a hero learns one of two skills of its weapon at levels 2, 3 and 4, and nothing else', () => {
   const army = start('coast', 4, 2); // 미라, a spear
   const h = army.heroes[0];
   assert.equal(perkChoice(h), null);
-  h.level = 3;
+  h.level = PERK_LEVELS[0];
   assert.deepEqual(perkChoice(h), HERO_PERKS.heroSpear[0]);
   assert.throws(() => learn(h, 'bash'));
   learn(h, 'skewer');
-  assert.equal(perkChoice(h), null, 'nothing more until 6');
+  assert.equal(perkChoice(h), null, 'nothing more until the next');
   h.level = 10;
   learn(h, perkChoice(h)![0]);
   learn(h, perkChoice(h)![1]);
@@ -471,20 +473,24 @@ test('hero skills at work: arrows soften near a shield drill, a guardian shares 
   // the sword hero took block, shieldDrill, lastStand (the A of each)
   assert.ok(has(sword, 'shieldDrill') && has(sword, 'lastStand'));
   soldier.x = sword.x + 1; soldier.z = sword.z;
+  const shields = Math.min(0.6, 0.15 * b.units.filter((u) => !u.hero && u.side === 'ally' && !u.fallen && UNITS[u.kind].shield !== undefined).length);
   const before = soldier.hp;
   hurt(b, soldier, 10, foe, true);
-  assert.ok(Math.abs(before - soldier.hp - 10 * 0.65 * (soldier.tile.tree ? BATTLE.treeCover : 1)) < 1e-6, 'drilled against arrows');
+  assert.ok(Math.abs(before - soldier.hp - 10 * (1 - shields) * (soldier.tile.tree ? BATTLE.treeCover : 1)) < 1e-6, 'drilled against arrows, a tenth for each shield');
   soldier.x = sword.x + 30; // out of the drill
   const far = soldier.hp;
   hurt(b, soldier, 10, foe, true);
   assert.ok(far - soldier.hp > 9 * (soldier.tile.tree ? BATTLE.treeCover : 1));
-  // last stand: drop below 30% and the next blows hit far softer, once per battle
-  sword.hp = sword.maxHp * 0.35;
-  hurt(b, sword, sword.maxHp * 0.1 / (UNITS.heroSword.shield ?? 1), foe, true);
+  // last stand: a killing blow leaves it at 1, and nothing gets through for a while, once per battle
+  sword.hp = 20;
+  hurt(b, sword, 500, foe, false, true);
+  assert.equal(sword.hp, 1);
   assert.ok((sword.standUntil ?? 0) > b.t);
-  const held = sword.hp;
-  hurt(b, sword, 10, foe, false);
-  assert.ok(held - sword.hp <= 10 * 0.4 + 1e-6);
+  hurt(b, sword, 500, foe, false, true);
+  assert.equal(sword.hp, 1, 'untouchable while it stands');
+  b.t = sword.standUntil! + 1;
+  hurt(b, sword, 500, foe, false, true);
+  assert.ok(sword.fallen, 'only once');
   // guardian: the B of the sword hero's third pick
   const army2 = heroArmy(3, (i) => (i === 0 ? 1 : 0) as 0 | 1);
   const b2 = startBattle(makeIsland(3), army2, 3);
@@ -495,7 +501,7 @@ test('hero skills at work: arrows soften near a shield drill, a guardian shares 
     s2.x = g.x + 1; s2.z = g.z;
     const gh = g.hp, sh = s2.hp;
     hurt(b2, s2, 10, foe, false);
-    assert.ok(Math.abs(sh - s2.hp - 8.5) < 1e-6, 'soldier takes 85%');
+    assert.ok(Math.abs(sh - s2.hp - 7) < 1e-6, 'soldier takes 70%');
     assert.ok(g.hp < gh, 'guardian takes the rest');
   }
 });
