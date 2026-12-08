@@ -480,9 +480,10 @@ test('the map tells what mostly rises on a field, only kinds already risen that 
   assert.deepEqual(lineup('pass', 9), ['방패', '궁수']);
 });
 
-test('a hero learns one of two skills of its weapon at levels 2, 3 and 4, and nothing else', () => {
+test('a hero learns one of two skills of its weapon at levels 3, 5 and 7, and nothing else', () => {
   const army = start('coast', 4, 2); // 미라, a spear
   const h = army.heroes[0];
+  assert.deepEqual(PERK_LEVELS, [3, 5, 7]);
   assert.equal(perkChoice(h), null);
   h.level = PERK_LEVELS[0];
   assert.deepEqual(perkChoice(h), HERO_PERKS.heroSpear[0]);

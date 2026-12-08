@@ -67,7 +67,7 @@ export const UNITS: Record<UnitKind, UnitStats> = {
   horseArcher: { name: '숲 궁기병', tier: 3, origin: 'forest', mounted: true, ranged: true, hp: 50, dmg: 8, cooldown: 1.2, range: 6.5, speed: 4.2, note: '달리며 쏜다. 가장 빠르다' },
   bladedancer: { name: '숲 쌍검병', light: true, tier: 3, origin: 'forest', hp: 68, dmg: 8, cooldown: 0.45, range: MELEE, speed: 3.4, note: '쉴 새 없이 벤다. 갑옷에 약하다' },
   // 장수
-  // 장수: 무기 다섯 갈래. 2·3·4레벨에 갈래마다 정해진 두 기술 중 하나를 배운다 (PERKS)
+  // 장수: 무기 다섯 갈래. 3·5·7레벨에 갈래마다 정해진 두 기술 중 하나를 배운다 (PERKS)
   heroSword: { name: '검방패 장수', shield: 0.5, hp: 220, dmg: 13, cooldown: 1.1, range: MELEE + 0.1, speed: 2.3, note: '버티고 지킨다. 방패로 화살 피해 절반' },
   heroSpear: { name: '창 장수', antiCharge: true, hp: 160, dmg: 12, cooldown: 1.2, range: MELEE + 0.5, speed: 2.3, note: '길목을 막는다. 망자의 돌격을 멈춰 세운다' },
   heroGreat: { name: '양손검 장수', cleave: 1, hp: 170, dmg: 18, cooldown: 1.4, range: MELEE + 0.2, speed: 2.3, note: '앞에서 쓸어버린다. 옆의 적까지 함께 벤다' },
@@ -296,8 +296,8 @@ export const PERKS: Record<Perk, { name: string; auto?: number; note: string }> 
   sniper: { name: '장군 저격', auto: 10, note: '강적 우선, 10초마다 5배 한 발' },
   xbowDrill: { name: '쇠뇌 교관', note: '주변 석궁병 공격 +8% × 수, 장전 -15%' },
 };
-/** The two skills a hero of each weapon chooses between at levels 2, 3 and 4. */
-export const PERK_LEVELS = [2, 3, 4]; // a hero ends chapter 1 at about level 3 to 5: all three skills come within it
+/** The two skills a hero of each weapon chooses between at levels 3, 5 and 7. */
+export const PERK_LEVELS = [3, 5, 7]; // a hero ends chapter 1 at about level 3 to 5: one or two skills there, the third later
 export const HERO_PERKS: Record<HeroKind, [Perk, Perk][]> = {
   heroSword: [['block', 'bash'], ['shieldDrill', 'taunt'], ['lastStand', 'guardian']],
   heroSpear: [['longHaft', 'skewer'], ['spearLine', 'riposte'], ['spearWall', 'thrust']],
