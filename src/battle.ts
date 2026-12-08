@@ -1,6 +1,6 @@
 // One island battle to the last man, simulated without any drawing. Every unit moves and fights on its own;
 // tiles only decide where you can walk (cliffs need a ramp) and how high you stand.
-import { BATTLE, CAMPAIGN, CAPTAIN, ELITES, FIELDS, FOES, GENERAL, MELEE, PERKS, ROUTE, UNITS, WAVES, foeTier, wavesFor, type EliteKind, type Perk, type RelicId, type UnitKind } from './data.ts';
+import { BATTLE, CAMPAIGN, CAPTAIN, ELITES, FIELDS, FOES, GENERAL, MASTERY, MELEE, PERKS, ROUTE, UNITS, WAVES, foeTier, wavesFor, type EliteKind, type Perk, type RelicId, type UnitKind } from './data.ts';
 import { dist, fromWorld, key, neighbours, rng, toWorld } from './hex.ts';
 import { linked, propAt, steps, walk, type Island, type Tile } from './island.ts';
 import { heroPower, PRISONERS, type Army, type BattleResult } from './army.ts';
@@ -59,6 +59,10 @@ export interface Unit {
   captain?: boolean; // leads an elite band: much tougher
   movedAt?: number; // when it last took a step (a galloping rider is harder to hit)
   wheelUntil?: number; // a rider that just charged rides off till then, to come round and charge again
+  star?: boolean; // 숙련 ★ (MASTERY)
+  shots?: number; // 숙련 연노병: every third bolt goes through armour
+  bare?: boolean; // the blow being dealt ignores 방어력
+  refill?: number; // 숙련 투척병: when it next has one more to throw
 }
 
 /** What the general is up to: when each move comes round again, a swing being lifted, a charge under way. */
@@ -138,7 +142,7 @@ export function startBattle(island: Island, army: Army, seed: number, boss = fal
     u.perks = new Set(h.perks);
     if (rel(b, 'cloak')) u.hp = u.maxHp *= 1.15;
   }
-  for (const s of army.soldiers) addUnit(b, 'ally', s.kind, home, false, s.id);
+  for (const s of army.soldiers) { const u = addUnit(b, 'ally', s.kind, home, false, s.id, s.star ? MASTERY.power[s.kind] ?? 1.3 : 1); if (s.star) { u.star = true; if (u.ammo !== undefined) u.ammo += MASTERY.ammo; } }
   // 용병 계약서: a sellsword of the second tier for this fight only (no army id: it earns nothing and is not kept)
   if (rel(b, 'contract')) b.events.push({ type: 'relic', relic: 'contract', id: addUnit(b, 'ally', PRISONERS[Math.floor(b.rand() * PRISONERS.length)], home, false, -1).id });
   for (const u of b.units) {
@@ -274,7 +278,7 @@ const SHIELDED = (k: UnitKind) => UNITS[k].shield !== undefined;
 const SPEARS = (k: UnitKind) => !!UNITS[k].antiCharge;
 
 const XBOWS = new Set<UnitKind>(['crossbow', 'arbalest', 'repeater', 'heroXbow']);
-const rangeOf = (u: Unit) => UNITS[u.kind].range + (has(u, 'longHaft') ? 0.4 : 0) + (has(u, 'farShot') ? 1.5 : 0) + (u.farBonus ?? 0);
+const rangeOf = (u: Unit) => UNITS[u.kind].range + (u.star && u.kind === 'swordbow' ? 1 : 0) + (has(u, 'longHaft') ? 0.4 : 0) + (has(u, 'farShot') ? 1.5 : 0) + (u.farBonus ?? 0);
 const foesNear = (b: Battle, u: Unit, r: number) => b.units.filter((o) => alive(o) && o.side !== u.side && o.rising <= 0 && d2(u, o) <= r);
 
 /** The next foe behind o, seen from u, within `behind` of it. */
@@ -369,6 +373,7 @@ function act(b: Battle, u: Unit, dt: number) {
   if (u.perks) autos(b, u);
   u.cd -= dt;
   u.think -= dt;
+  if (u.star && u.ammo !== undefined && u.ammo < UNITS[u.kind].ammo! + MASTERY.ammo && b.t >= (u.refill ?? 0)) { if (u.refill !== undefined) u.ammo++; u.refill = b.t + MASTERY.refill; } // 숙련: picks its javelins back up
   if (u.gen && general(b, u, dt)) return;
   if (u.kind === 'shaman') callUp(b, u);
   if (u.ghost) u.ghost = Math.max(0, u.ghost - dt);
@@ -418,7 +423,7 @@ function act(b: Battle, u: Unit, dt: number) {
     return strike(b, u, foe);
   }
   // close in to fight hand to hand; an undead archer walks up until it can shoot
-  if (foe && (!shooting(u, foe) || u.side === 'enemy')) return moveTo(b, u, foe, dt);
+  if (foe && (!shooting(u, foe) || u.side === 'enemy' || UNITS[u.kind].ammo !== undefined)) return moveTo(b, u, foe, dt);
   // idle: nudges from neighbours are fine; only walk back once properly pushed out of place (no endless shuffling)
   // Back to the post at a walk that still fights (not a march): a new foe near the post turns it round on the spot
   if (u.side === 'ally') {
@@ -439,7 +444,7 @@ function look(b: Battle, u: Unit) {
     const w = b.units.find((o) => o.kind === 'ironwall' && alive(o) && o.side === 'ally' && d2(u, o) <= 3.5);
     if (w) { u.foe = w; return; }
   }
-  const st = { ...UNITS[u.kind], ranged: shooting(u, null) };
+  const st = { ...UNITS[u.kind], ranged: shooting(u, null) && UNITS[u.kind].ammo === undefined }; // a thrower seeks its foe like a fighter, then throws from where it stands
   const marching = u.side === 'ally' && u.march && !u.amove; // only what it can hit without stopping
   const spot = has(u, 'marksman') || (u.side === 'ally' && st.ranged && aura(b, u, 'marksman', 6)); // 명사수: its own eye, or the bow hero's call
   const anchor = u.side === 'ally' && u.post && !st.ranged && !u.march ? u.post : u; // on an 어택 땅 march: around where it stands
@@ -649,8 +654,9 @@ function solidsNear(b: Battle, x: number, z: number): { x: number; z: number; r:
 /** 명중 %: the attacker's 명중률 less the target's 회피 (a rider or charger in full gallop more), never under BATTLE.minHit. */
 export function hitChance(b: Battle, u: Unit, o: Unit, shoot: boolean) {
   const st = UNITS[u.kind], ot = UNITS[o.kind];
-  const acc = st.acc !== undefined && (shoot || !st.melee) ? st.acc : u.side === 'enemy' ? 90 : 95;
+  let acc = st.acc !== undefined && (shoot || !st.melee) ? st.acc : u.side === 'enemy' ? 90 : 95;
   if (shoot && st.trueAim) return acc;
+  if (shoot && u.star && u.kind === 'horseArcher' && b.t - (u.movedAt ?? -1) < 0.2) acc += 15; // 숙련: rides and shoots true
   let eva = ot.eva ?? 0;
   if ((ot.mounted || ot.charge) && b.t - (o.movedAt ?? -1) < 0.2) eva += BATTLE.moveEva;
   if (o.kind === 'berserker' && o.hp < o.maxHp * 0.5) eva += 15; // 분노
@@ -660,7 +666,7 @@ export function hitChance(b: Battle, u: Unit, o: Unit, shoot: boolean) {
 /** 방어력 of a unit: the dead in armour grow thicker with their tier; a general that threw its shield away has none. */
 export function defOf(o: Unit) {
   if (o.gen?.raged) return 0;
-  return (UNITS[o.kind].def ?? 0) + (o.kind === 'armoredSkel' ? o.tier - 1 : 0);
+  return (UNITS[o.kind].def ?? 0) + (o.kind === 'armoredSkel' ? o.tier - 1 : 0) + (o.star ? MASTERY.def : 0);
 }
 
 function strike(b: Battle, u: Unit, o: Unit) {
@@ -699,7 +705,13 @@ function strike(b: Battle, u: Unit, o: Unit) {
     dmg *= BATTLE.chargeHitMul * (u.side === 'ally' && rel(b, 'horseshoe') ? 1.3 : 1);
     if (u.side === 'ally' && st.mounted) u.wheelUntil = b.t + BATTLE.wheel; // ride off and come round again
   }
-  if (b.rand() * 100 >= hitChance(b, u, o, shoot)) { b.events.push({ type: 'miss', id: o.id, by: u.id }); return; }
+  if (b.rand() * 100 >= hitChance(b, u, o, shoot)) {
+    b.events.push({ type: 'miss', id: o.id, by: u.id });
+    if (o.star && o.kind === 'bladedancer' && !shoot && alive(o) && o.stun <= 0) { b.events.push({ type: 'attack', id: o.id, target: u.id }); hurt(b, u, UNITS.bladedancer.dmg * o.power, o, false); } // 숙련: a dodge answered at once
+    return;
+  }
+  if (shoot && u.star && u.kind === 'repeater') u.bare = ((u.shots = (u.shots ?? 0) + 1) % 3) === 0; // 숙련: every third bolt goes through
+  if (!shoot && u.star && u.kind === 'swordbow') dmg *= 1.3;
   // 돌파 찌르기: everyone in a line in front, not just the one
   if (!shoot && fire(b, u, 'thrust')) {
     const line = foesNear(b, u, rangeOf(u) + 1.6).filter((x) => x === o || Math.cos(Math.atan2(x.x - u.x, x.z - u.z) - u.facing) > 0.85);
@@ -707,7 +719,9 @@ function strike(b: Battle, u: Unit, o: Unit) {
     return;
   }
   hurt(b, o, dmg, u, shoot);
-  if (shoot && st.ammo !== undefined && alive(o) && !o.gen) o.stun = Math.max(o.stun, BATTLE.throwStun); // a javelin or thrown axe staggers
+  if (shoot && st.ammo !== undefined && alive(o) && !o.gen) o.stun = Math.max(o.stun, BATTLE.throwStun * (u.star ? 2 : 1));
+  u.bare = false;
+  if (shoot && u.star && u.kind === 'arbalest') { const x = behind(b, u, o, 3); if (x) hurt(b, x, dmg * 0.8, u, true); } // 숙련: one more through // a javelin or thrown axe staggers
   if (flame) for (const x of [o, ...foesNear(b, o, 1)]) if (alive(x)) x.burn = { until: b.t + burnFor(b), dps: 4 * u.power, by: u, tick: b.t + 0.5, spread: true };
   if (shoot && soldier(u) && rel(b, 'goldQuiver') && alive(o) && b.rand() < 0.25) { // 궁수대장의 화살통: two on the string
     b.events.push({ type: 'shoot', id: u.id, target: o.id }, { type: 'relic', relic: 'goldQuiver', id: u.id });
@@ -899,7 +913,7 @@ function circle(b: Battle, u: Unit, o: Unit, dt: number) {
 /** Damage o. `plain`: burning, or a share taken for someone else: nothing pushes back, blocks or answers it. */
 export function hurt(b: Battle, o: Unit, dmg: number, by: Unit, ranged: boolean, plain = false) {
   const ot = UNITS[o.kind], bt = UNITS[by.kind];
-  const pierce = has(by, 'bodkin') ? 1 : Math.max(bt.pierce ?? 0, has(by, 'armorSplit') ? 0.4 : 0, !ranged && soldier(by) && rel(b, 'hammer') ? 0.25 : 0);
+  const pierce = has(by, 'bodkin') || by.bare ? 1 : Math.max(bt.pierce ?? 0, has(by, 'armorSplit') ? 0.4 : 0, !ranged && soldier(by) && rel(b, 'hammer') ? 0.25 : 0);
   if (!plain) dmg = Math.max(dmg * BATTLE.defFloor, dmg - defOf(o) * (1 - pierce)); // 방어력: off every blow, a small one most of all
   if (ranged && ot.shield && !has(by, 'bodkin')) dmg *= ot.shield;
   if (ranged) o.grudge = by;
@@ -926,8 +940,8 @@ export function hurt(b: Battle, o: Unit, dmg: number, by: Unit, ranged: boolean,
     const g = b.units.find((h) => h.hero && alive(h) && h.side === o.side && has(h, 'guardian') && d2(h, o) <= 3 && h.hp >= h.maxHp * 0.4);
     if (g) { hurt(b, g, dmg * 0.3, by, ranged, true); dmg *= 0.7; }
     // 근위병 호위: one standing at its shoulder takes a share of the blow
-    const k = o.kind === 'guardsman' ? null : b.units.find((w) => w.kind === 'guardsman' && alive(w) && w.side === 'ally' && d2(w, o) <= 1.6 && w.hp >= w.maxHp * 0.3);
-    if (k) { hurt(b, k, dmg * BATTLE.guardShare, by, ranged, true); dmg *= 1 - BATTLE.guardShare; }
+    const k = o.kind === 'guardsman' ? null : b.units.find((w) => w.kind === 'guardsman' && alive(w) && w.side === 'ally' && d2(w, o) <= (w.star ? 3.2 : 1.6) && w.hp >= w.maxHp * 0.3);
+    if (k) { const share = k.star ? 0.3 : BATTLE.guardShare; hurt(b, k, dmg * share, by, ranged, true); dmg *= 1 - share; }
   }
   if (o.hp - dmg <= 0 && has(o, 'lastStand') && !o.stood) { // a blow that would end it, once a battle: it holds on at 1 and nothing gets through for 5s
     o.stood = true;
