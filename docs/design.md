@@ -143,3 +143,13 @@
 - 지도 아래 '메인' 버튼: 저장된 채로 메인으로, 이어하기로 돌아온다
 - 낮은 화면(폰 가로)에서는 지도가 패널 비율에 맞춰 넓어지고 칸이 커진다. 이름은 첫 탭에 지도 아래에 나오고, 한 번 더 누르면 출발
 - 활·석궁은 걸으면서 쏘지 않는다: 행군 중 사거리에 적이 들면 멈춰 한 발 쏘고 0.6초 뒤 다시 걷는다(BATTLE.marchHalt). 기마궁수만 달리며 쏜다
+
+## 0.68 중간 목표 섬
+
+Every chapter has one step (`GOAL.row`, after the halfway village) whose places pair up into three, one of each goal. Every way across the map passes through that step, so each run fights exactly one goal island per chapter, picked by the route.
+
+- **무덤 봉인 (seal)**: no waves. Every grave not yet shut sends a few of the dead at the start and every `sealEvery` seconds, until the island's usual count has come. An ally standing within `sealReach` of a grave, with no foe within `sealGuard`, shuts it after `sealTime` seconds. Won when every grave is shut and the last foe is down. Reward: a better chance at a relic.
+- **주술사 사냥 (hunt)**: three marked shamans (gold rings), stronger, wait by the graves behind the usual waves and call the fallen back up from further away. They stay back until an ally comes within `huntHome`. When the last one falls the rest of the dead crumble. Reward: gold.
+- **거점 사수 (hold)**: a chapel stands halfway between the camp and the graves. The dead go for it unless an ally is close, and lose the island if it falls. Reward: gold, and experience for survivors by how much of the chapel still stands.
+
+Each brings a few more of the dead than an ordinary island (`GOAL.crowd`), so it plays like a mid-chapter boss.

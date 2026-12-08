@@ -2,7 +2,7 @@
 import * as THREE from 'three';
 import { GLTFLoader, type GLTF } from 'three/addons/loaders/GLTFLoader.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { BATTLE, GENERAL, PERKS, UNITS, type UnitKind } from './data.ts';
+import { BATTLE, GENERAL, GOAL, PERKS, UNITS, type UnitKind } from './data.ts';
 import { Figure } from './figure.ts';
 import { DIRS, TILE, fromWorld, key, ring, toWorld } from './hex.ts';
 import { linked, propAt, type Island, type Tile } from './island.ts';
@@ -50,6 +50,7 @@ export class View {
   readonly scene = new THREE.Scene();
   readonly camera = new THREE.OrthographicCamera();
   private units = new Map<number, UnitView>();
+  private seals: { fill: THREE.Mesh; rim: THREE.Mesh; done: boolean }[] = []; // 무덤 봉인: a gold disc fills each grave as it is shut
   private ground: THREE.Mesh | null = null;
   private fog = new THREE.Group();
   private fogTarget = 0;
@@ -192,6 +193,16 @@ export class View {
     }
     this.ground = terrain(b.island);
     this.world.add(this.ground, rampPaths(b.island), ...scatter(b.island), ...buildings(b.island));
+    if (b.shrine) this.world.add(chapel(b.island, b.shrine));
+    this.seals = (b.seals ?? []).map((_, i) => {
+      const g = toWorld(b.island.graves[i]), y = groundAt(b.island, g.x, g.z) + 0.04;
+      const rim = new THREE.Mesh(new THREE.RingGeometry(GOAL.sealReach - 0.08, GOAL.sealReach, 40).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: GOLD, transparent: true, opacity: 0.7, depthWrite: false }));
+      const fill = new THREE.Mesh(new THREE.CircleGeometry(GOAL.sealReach - 0.08, 40).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: GOLD, transparent: true, opacity: 0.35, depthWrite: false }));
+      rim.position.set(g.x, y, g.z); fill.position.set(g.x, y + 0.005, g.z); fill.scale.setScalar(0.001);
+      rim.userData.noMirror = fill.userData.noMirror = true;
+      this.world.add(rim, fill);
+      return { rim, fill, done: false };
+    });
     // the island mirrored in a still, hazy sea: a flipped copy of the land below the water line, seen through it
     const above = [new THREE.Plane(new THREE.Vector3(0, 1, 0), -SEA_Y + 0.03)], below = [new THREE.Plane(new THREE.Vector3(0, -1, 0), SEA_Y - 0.03)];
     const mirror = new THREE.Group();
@@ -224,7 +235,8 @@ export class View {
     const ring = new THREE.Mesh(new THREE.RingGeometry(u.hero ? 0.4 : 0.3, u.hero ? 0.5 : 0.38, 16), ringMat);
     ring.rotation.x = -Math.PI / 2;
     ring.position.y = 0.03;
-    ring.visible = u.side === 'ally';
+    ring.visible = u.side === 'ally' || !!u.marked; // a marked shaman (주술사 사냥) wears a gold ring
+    if (u.marked) { ringMat.color.set(GOLD); ringMat.opacity = 0.95; }
     root.add(ring);
     this.scene.add(root);
     const v: UnitView = { unit: u, root, fig, ring, last: new THREE.Vector3(u.x, 0, u.z), gone: 0, y: groundAt(this.b!.island, u.x, u.z), speed: 0, running: false };
@@ -238,6 +250,12 @@ export class View {
     const b = this.b;
     if (!b) return;
     for (const e of b.events.splice(0)) this.onEvent(e);
+    this.seals.forEach((s, i) => { // a grave's disc grows as it is stood on, and settles to a still gold when shut
+      const f = Math.min(1, b.seals![i] / GOAL.sealTime);
+      s.fill.scale.setScalar(Math.max(0.001, f));
+      if (f >= 1 && !s.done) { s.done = true; (s.fill.material as THREE.MeshBasicMaterial).opacity = 0.6; (s.rim.material as THREE.MeshBasicMaterial).opacity = 1; }
+      else if (!s.done) (s.rim.material as THREE.MeshBasicMaterial).opacity = 0.45 + 0.3 * Math.sin(b.t * 4);
+    });
     for (const f of this.fans) {
       f.t += dt;
       const m = f.mesh.material as THREE.MeshBasicMaterial;
@@ -373,6 +391,8 @@ export class View {
       const w = cls === 'foe' ? 32 : cls.includes('hero') ? 56 : 46, h = cls === 'foe' ? 7 : 14;
       placed.push({ id, t, x: ((p.x + 1) / 2) * r.width, y: ((1 - p.y) / 2) * r.height, w, h });
     };
+    const sh = b.shrine;
+    if (sh) tag('shrine', 'hero shrine', sh.x, groundAt(b.island, sh.x, sh.z) + 2.1, sh.z, sh.hp, sh.max);
     for (const v of this.units.values()) {
       const u = v.unit;
       if (u.fallen || u.rising > 0 || u.hp >= u.maxHp) continue; // a full bar says nothing: hide it
@@ -440,6 +460,20 @@ export class View {
       }
       case 'skill': {
         v?.fig.play('cheer');
+        break;
+      }
+      case 'shrine': { // a blow on the chapel: dust off its wall
+        const by = b.units.find((u) => u.id === e.by), sh = b.shrine;
+        if (by) this.units.get(by.id)?.fig.attack();
+        if (sh && by) {
+          const y = groundAt(b.island, sh.x, sh.z), d = new THREE.Vector3(by.x - sh.x, 0, by.z - sh.z).normalize();
+          this.burst(new THREE.Vector3(sh.x, y + 0.5, sh.z).addScaledVector(d, 0.45), '#cdbf9a', 4, 1.4, d, 0.07, 0.4, y);
+        }
+        break;
+      }
+      case 'sealed': {
+        const g = toWorld(b.island.graves[e.grave]), y = groundAt(b.island, g.x, g.z);
+        this.burst(new THREE.Vector3(g.x, y + 0.3, g.z), '#ffcf4a', 16, 2.4, null, 0.08, 1.0, y);
         break;
       }
       case 'relic': {
@@ -751,6 +785,24 @@ function scatter(island: Island) {
 }
 
 /** Town houses on the wall tiles: a plastered box under a pitched roof, in a few colours, turned to the hex. */
+/** 거점 사수: a small stone chapel with a bell tower, on the tile it stands on. */
+function chapel(island: Island, at: { x: number; z: number }) {
+  const g = new THREE.Group(), y = groundAt(island, at.x, at.z);
+  const stone = new THREE.MeshLambertMaterial({ color: '#efe6d2', flatShading: true }), roofM = new THREE.MeshLambertMaterial({ color: '#8a93a8', flatShading: true });
+  const body = new THREE.Mesh(new THREE.BoxGeometry(0.9, 0.7, 1.3).translate(0, 0.35, 0), stone);
+  const roof = new THREE.Mesh(new THREE.CylinderGeometry(0.6, 0.6, 1.38, 3, 1, false, Math.PI / 2).rotateZ(Math.PI / 2).rotateY(Math.PI / 2).scale(1, 0.6, 1).translate(0, 0.7 + 0.18, 0), roofM);
+  const tower = new THREE.Mesh(new THREE.BoxGeometry(0.42, 1.25, 0.42).translate(0, 0.62, -0.5), stone);
+  const spire = new THREE.Mesh(new THREE.ConeGeometry(0.34, 0.55, 4).rotateY(Math.PI / 4).translate(0, 1.25 + 0.27, -0.5), roofM);
+  const gold = new THREE.MeshLambertMaterial({ color: GOLD });
+  const cross = [new THREE.BoxGeometry(0.04, 0.24, 0.04).translate(0, 1.92, -0.5), new THREE.BoxGeometry(0.15, 0.04, 0.04).translate(0, 1.96, -0.5)].map((x) => new THREE.Mesh(x, gold));
+  const door = new THREE.Mesh(new THREE.BoxGeometry(0.26, 0.38, 0.02).translate(0, 0.19, 0.66), new THREE.MeshLambertMaterial({ color: '#6b4f3a' }));
+  for (const m of [body, roof, tower, spire, door, ...cross]) { m.castShadow = m.receiveShadow = true; g.add(m); }
+  g.position.set(at.x, y, at.z);
+  g.scale.setScalar(TILE * 1.15);
+  g.userData.noMirror = true;
+  return g;
+}
+
 function buildings(island: Island) {
   const walls = [...island.tiles.values()].filter((t) => t.wall);
   if (!walls.length) return [];

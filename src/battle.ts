@@ -1,6 +1,6 @@
 // One island battle to the last man, simulated without any drawing. Every unit moves and fights on its own;
 // tiles only decide where you can walk (cliffs need a ramp) and how high you stand.
-import { BATTLE, CAMPAIGN, CAPTAIN, ELITES, FIELDS, FOES, GENERAL, MASTERY, MELEE, PERKS, ROUTE, UNITS, WAVES, foeTier, wavesFor, type EliteKind, type Perk, type RelicId, type UnitKind } from './data.ts';
+import { BATTLE, CAMPAIGN, CAPTAIN, ELITES, FIELDS, FOES, GENERAL, GOAL, type GoalKind, MASTERY, MELEE, PERKS, ROUTE, UNITS, WAVES, foeTier, wavesFor, type EliteKind, type Perk, type RelicId, type UnitKind } from './data.ts';
 import { dist, fromWorld, key, neighbours, rng, toWorld } from './hex.ts';
 import { linked, propAt, steps, walk, type Island, type Tile } from './island.ts';
 import { heroPower, PRISONERS, type Army, type BattleResult } from './army.ts';
@@ -17,6 +17,8 @@ export interface Unit {
   tile: Tile; // the tile under it
   post: { x: number; z: number } | null; // allies: where it was told to stand
   march: boolean; // allies: walking to a new post, not stopping to fight
+  marked?: boolean; // 주술사 사냥: one of the shamans to hunt
+  home?: { x: number; z: number }; // where a marked shaman waits
   amove?: boolean; // allies on a march that stop to fight whatever they meet (어택 땅), then walk on
   halt?: number; // a shooter on the march stands still until then, having stopped to shoot
   target?: Unit | null; // allies: a foe it was told to attack; it goes after that one until it falls
@@ -87,6 +89,8 @@ export type BattleEvent =
   | { type: 'relic'; relic: RelicId; id?: number } // a relic does its work at a moment worth showing (on someone, with id)
   | { type: 'fog'; tiles: string[]; last: boolean }
   | { type: 'fogLift' }
+  | { type: 'sealed'; grave: number } // 무덤 봉인: a grave is shut
+  | { type: 'shrine'; by: number } // 거점 사수: the dead strike the chapel
   | { type: 'end'; won: boolean };
 
 export interface Battle {
@@ -109,20 +113,26 @@ export interface Battle {
   rand: () => number;
   nextId: number;
   relics: Set<RelicId>; // the army's spoils at work in this fight
+  dt?: number; // the last step's length
   fury: number; // 피 묻은 깃발: allies fallen so far
   drumUntil: number; // 군악대 북: the army quickens until then
   hunt?: boolean; // a skirmish (the title screen): one host each, and both sides seek the other out to the last
+  goal?: GoalKind; // a goal island: won by its own task, not by putting down every wave
+  seals?: number[]; // 무덤 봉인: seconds stood on each grave so far (GOAL.sealTime shuts it)
+  pool?: [UnitKind, number][]; // 무덤 봉인: the dead still to come out of the graves, with their tiers
+  nextBatch?: number;
+  shrine?: { x: number; z: number; tile: Tile; hp: number; max: number }; // 거점 사수: the chapel
 }
 
 /** elite: true, or which kind of elite island (its own mix of the dead, and a captain in the last wave). */
-export function startBattle(island: Island, army: Army, seed: number, boss = false, elite: boolean | EliteKind = false): Battle {
+export function startBattle(island: Island, army: Army, seed: number, boss = false, elite: boolean | EliteKind = false, goal?: GoalKind): Battle {
   const kind = typeof elite === 'string' ? ELITES[elite] : null;
   const n = army.island;
   // each field has its own mix of the dead; a kind not risen yet this far in leaves its places to plain skeletons
   const mixRand = rng(seed * 31 + 7);
   // an elite band brings its own kinds, whether or not they have risen elsewhere yet
   const mix = (kind ? Object.entries(kind.mix) : Object.entries(FIELDS[island.field].mix).filter(([k]) => n >= (WAVES.from[k as UnitKind] ?? 1))) as [UnitKind, number][];
-  const waves = wavesFor(n).map((c) => Math.round(c * (FIELDS[island.field].crowd ?? 1) * (elite ? ROUTE.eliteCrowd : boss ? ROUTE.bossCrowd : 1))).map((count) => {
+  const waves = wavesFor(n).map((c) => Math.round(c * (FIELDS[island.field].crowd ?? 1) * (elite ? ROUTE.eliteCrowd : boss ? ROUTE.bossCrowd : goal ? GOAL.crowd[goal] : 1))).map((count) => {
     const kinds: UnitKind[] = [];
     for (const [k, share] of mix) for (let c = Math.floor(share * count + mixRand()); c > 0 && kinds.length < count; c--) kinds.push(k);
     while (kinds.length < count) kinds.push('skeleton');
@@ -154,7 +164,82 @@ export function startBattle(island: Island, army: Army, seed: number, boss = fal
     if (rel(b, 'horn') && st.ranged) u.highShot = true;
   }
   order(b, b.units.filter((u) => u.side === 'ally').map((u) => u.id), toWorld(home), true);
+  if (goal) setGoal(b, goal, mixRand);
   return b;
+}
+
+/** A goal island's own setup. */
+function setGoal(b: Battle, goal: GoalKind, r: () => number) {
+  b.goal = goal;
+  const graves = b.island.graves;
+  if (goal === 'seal') { // no waves: the dead keep coming out of every grave not yet shut, until the lot have come
+    b.seals = graves.map(() => 0);
+    b.pool = b.waves.flatMap((w, i) => w.map((k, j): [UnitKind, number] => [k, b.tiers[i][j]]));
+    b.waves = []; b.tiers = [];
+    b.nextBatch = 0;
+  }
+  if (goal === 'hunt') { // three shamans, marked, wait back at the graves behind the wall of the dead
+    const tier = Math.max(...b.tiers.flat(), 1);
+    for (let i = 0; i < 3; i++) {
+      const g = graves[i % graves.length], u = addUnit(b, 'enemy', 'shaman', g, false, 0, FOES.tierPower ** (tier - 1) * 1.5);
+      u.tier = tier; u.marked = true; u.home = toWorld(g);
+      place(b, u, u.x + Math.cos(i * 2.1) * 0.6 + (r() - 0.5) * 0.2, u.z + Math.sin(i * 2.1) * 0.6);
+    }
+  }
+  if (goal === 'hold') { // the chapel stands halfway between the camp and the graves
+    const c = toWorld(b.island.camp), gs = graves.map(toWorld);
+    const mid = { x: (c.x + gs.reduce((a, g) => a + g.x, 0) / gs.length) / 2, z: (c.z + gs.reduce((a, g) => a + g.z, 0) / gs.length) / 2 };
+    const tile = [...b.island.tiles.values()].filter((t) => !t.wall && !t.tree && t.ramp < 0 && t !== b.island.camp && !graves.includes(t))
+      .reduce((best, t) => (d2(toWorld(t), mid) < d2(toWorld(best), mid) ? t : best));
+    const max = Math.round(GOAL.shrineHp * (1 + 0.08 * (b.n - 1)));
+    b.shrine = { ...toWorld(tile), tile, hp: max, max };
+  }
+}
+
+/** How a goal island stands: done (won), lost, and a short line for the HUD. */
+export function goalState(b: Battle): { done: boolean; lost: boolean; text: string } {
+  const foes = b.units.filter((u) => alive(u) && u.side === 'enemy');
+  if (b.goal === 'seal') {
+    const shut = b.seals!.filter((s) => s >= GOAL.sealTime).length;
+    return { done: shut === b.seals!.length && !foes.length, lost: false, text: `✚ 봉인 ${shut}/${b.seals!.length}` };
+  }
+  if (b.goal === 'hunt') {
+    const left = b.units.filter((u) => u.marked && alive(u)).length;
+    return { done: left === 0, lost: false, text: `◎ 주술사 ${3 - left}/3` };
+  }
+  if (b.goal === 'hold') {
+    const sh = b.shrine!;
+    return { done: !foes.length && b.wave >= b.waves.length, lost: sh.hp <= 0, text: `♜ 성당 ${Math.ceil((100 * sh.hp) / sh.max)}%` };
+  }
+  return { done: false, lost: false, text: '' };
+}
+
+/** A goal island's work each step: graves to shut and the dead they send. */
+function goalStep(b: Battle) {
+  if (b.goal !== 'seal') return;
+  const graves = b.island.graves, c = toWorld(b.island.camp);
+  graves.forEach((t, i) => {
+    if (b.seals![i] >= GOAL.sealTime) return;
+    const g = toWorld(t);
+    const on = b.units.some((u) => alive(u) && u.side === 'ally' && d2(u, g) <= GOAL.sealReach);
+    const near = b.units.some((u) => alive(u) && u.side === 'enemy' && u.rising <= 0 && d2(u, g) <= GOAL.sealGuard);
+    if (on && !near && (b.seals![i] += b.dt!) >= GOAL.sealTime) b.events.push({ type: 'sealed', grave: i });
+  });
+  if (b.t < b.nextBatch! || !b.pool!.length) return;
+  const first = b.nextBatch === 0;
+  b.nextBatch = b.t + GOAL.sealEvery;
+  graves.forEach((t, i) => {
+    if (b.seals![i] >= GOAL.sealTime) return;
+    for (let k = 0, n = first ? GOAL.sealFirst + Math.floor(b.n / 4) : GOAL.sealBatch + Math.floor(b.n / 4); k < n && b.pool!.length; k++) {
+      const [kind, tier] = b.pool!.shift()!;
+      const u = addUnit(b, 'enemy', kind, t, false, 0, FOES.tierPower ** (tier - 1));
+      u.tier = tier;
+      place(b, u, u.x + Math.cos(k * 2.4) * 0.4, u.z + Math.sin(k * 2.4) * 0.4);
+      u.rising = 1.2;
+      u.facing = Math.atan2(c.x - u.x, c.z - u.z);
+      b.events.push({ type: 'rise', id: u.id });
+    }
+  });
 }
 
 /** Rough fighting worth of one unit: health times blows, a little more behind armour. */
@@ -357,13 +442,20 @@ const burnFor = (b: Battle) => (rel(b, 'pitch') ? 5 : 3);
 export function step(b: Battle, dt: number) {
   if (b.phase === 'over' || dt <= 0) return;
   b.t += dt;
+  b.dt = dt;
   waves(b);
+  goalStep(b);
   for (const u of b.units) if (alive(u)) { if (u.burn) burning(b, u); if (alive(u)) act(b, u, dt); }
   separate(b);
 
   const foes = b.units.some((u) => alive(u) && u.side === 'enemy');
-  if (!b.units.some((u) => alive(u) && u.side === 'ally')) end(b, false);
-  else if (!foes && b.wave >= b.waves.length) end(b, true);
+  const g = b.goal ? goalState(b) : null;
+  if (!b.units.some((u) => alive(u) && u.side === 'ally') || g?.lost) end(b, false);
+  else if (g ? g.done : !foes && b.wave >= b.waves.length) {
+    // 주술사 사냥: with the last marked shaman down the rest of the dead crumble
+    if (g) for (const u of b.units) if (alive(u) && u.side === 'enemy') { u.hp = 0; u.fallen = true; b.events.push({ type: 'fall', id: u.id }); }
+    end(b, true);
+  }
 }
 
 function end(b: Battle, won: boolean) {
@@ -395,6 +487,25 @@ function act(b: Battle, u: Unit, dt: number) {
   if (u.star && u.ammo !== undefined && u.ammo < UNITS[u.kind].ammo! + MASTERY.ammo && b.t >= (u.refill ?? 0)) { if (u.refill !== undefined) u.ammo++; u.refill = b.t + MASTERY.refill; } // 숙련: picks its javelins back up
   if (u.gen && general(b, u, dt)) return;
   if (u.kind === 'shaman') callUp(b, u);
+  // 주술사 사냥: a marked shaman keeps back by its grave unless the living come close
+  if (u.home && !b.units.some((o) => alive(o) && o.side === 'ally' && d2(u, o) <= GOAL.huntHome)) {
+    u.foe = null;
+    if (d2(u, u.home) > 0.5) moveTo(b, u, u.home, dt);
+    return;
+  }
+  // 거점 사수: the dead go for the chapel, turning only on the living that stand close
+  if (b.shrine && u.side === 'enemy' && !u.gen && u.kind !== 'shaman' && u.think <= 0) { u.think = 0.3; look(b, u); }
+  if (b.shrine && u.side === 'enemy' && !u.gen && u.kind !== 'shaman' && !(u.foe && alive(u.foe) && d2(u, u.foe) <= GOAL.shrineGuard)) {
+    const sh = b.shrine, reach = Math.max(GOAL.shrineReach, UNITS[u.kind].range ?? 0);
+    if (d2(u, sh) > reach) { u.foe = null; return moveTo(b, u, sh, dt); }
+    if (u.cd <= 0) {
+      u.cd = UNITS[u.kind].cooldown;
+      sh.hp = Math.max(0, sh.hp - UNITS[u.kind].dmg * u.power);
+      u.facing = Math.atan2(sh.x - u.x, sh.z - u.z);
+      b.events.push({ type: 'shrine', by: u.id });
+    }
+    return;
+  }
   if (u.ghost) u.ghost = Math.max(0, u.ghost - dt);
   // a foe just fell: look for the next one now, not after a pause spent walking off
   if (u.think <= 0 || (u.foe && !alive(u.foe))) {
@@ -912,7 +1023,7 @@ function horn(b: Battle, u: Unit) {
 /** A shaman calls one of the fallen dead nearby back up now and then, weaker, and only once each. */
 function callUp(b: Battle, u: Unit) {
   if (b.t < (u.calls ??= b.t + FOES.raiseEvery)) return;
-  const body = b.units.find((o) => o.fallen && o.side === 'enemy' && !o.raised && o.kind !== 'general' && o.kind !== 'shaman' && d2(u, o) <= FOES.raiseRadius);
+  const body = b.units.find((o) => o.fallen && o.side === 'enemy' && !o.raised && o.kind !== 'general' && o.kind !== 'shaman' && d2(u, o) <= (u.marked ? GOAL.huntRadius : FOES.raiseRadius));
   if (!body) return;
   u.calls = b.t + FOES.raiseEvery;
   body.raised = true;
@@ -1005,5 +1116,6 @@ export function result(b: Battle): BattleResult {
     heroKills: new Map(allies.filter((u) => u.hero).map((u) => [u.armyId, u.kills])),
     fallen: allies.filter((u) => u.fallen && !u.hero).map((u) => u.armyId),
     fallenHeroes: allies.filter((u) => u.fallen && u.hero).map((u) => u.armyId),
+    ...(b.shrine ? { shrine: b.shrine.hp / b.shrine.max } : {}),
   };
 }

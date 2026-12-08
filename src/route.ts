@@ -1,11 +1,11 @@
 // The route map of a chapter: paths that branch and meet across a grid of steps, left to right, ending at the general.
 // Pick one of the linked places in the next step. Pure.
-import { ELITE_LIST, EVENT_LIST, FIELD_LIST, ROUTE, type EliteKind, type EventId, type Field, type Origin, type RelicId } from './data.ts';
+import { ELITE_LIST, EVENT_LIST, FIELD_LIST, GOAL, GOAL_LIST, ROUTE, type EliteKind, type EventId, type Field, type GoalKind, type Origin, type RelicId } from './data.ts';
 import { rng } from './hex.ts';
 
-export type PlaceType = 'battle' | 'elite' | 'village' | 'camp' | 'event' | 'boss';
+export type PlaceType = 'battle' | 'elite' | 'village' | 'camp' | 'event' | 'goal' | 'boss';
 // stock: recruits a village can still spare, or 1 while a camp's or meeting's choice is still to make
-export interface Place { type: PlaceType; origin: Origin | null; field: Field | null; stock: number; lane: number; next: number[]; elite?: EliteKind; event?: EventId; wares?: RelicId[] }
+export interface Place { type: PlaceType; origin: Origin | null; field: Field | null; stock: number; lane: number; next: number[]; elite?: EliteKind; event?: EventId; goal?: GoalKind; wares?: RelicId[] }
 // rows[r]: the places of step r, top to bottom; row -1: not started; trail: the column picked at each step so far
 export interface Route { chapter: number; rows: Place[][]; row: number; col: number; trail: number[] }
 
@@ -15,10 +15,14 @@ export function makeRoute(seed: number, chapter: number): Route {
   const rand = rng(seed * 7919 + chapter);
   const steps = ROUTE.rows - 1; // the last row is the general alone
   // Several walkers cross the grid; each step goes up, across or down a lane without crossing an earlier path.
-  const at = [...Array(steps)].map(() => new Set<number>());
-  const links = [...Array(steps - 1)].map(() => new Set<string>()); // `${from}>${to}` between step c and c+1
+  let at: Set<number>[] = [], links: Set<string>[] = []; // links: `${from}>${to}` between step c and c+1
   const crosses = (c: number, a: number, b: number) =>
     [...links[c]].some((e) => { const [x, y] = e.split('>').map(Number); return (x < a && y > b) || (x > a && y < b); });
+  // the goal step must come out as three places (lanes paired: top, middle, bottom); draw again until it does
+  const third = (l: number) => Math.floor(l / 2) * 2 + 0.5;
+  for (let tries = 0; tries === 0 || (tries < 30 && new Set([...at[GOAL.row]].map(third)).size < 3); tries++) {
+  at = [...Array(steps)].map(() => new Set<number>());
+  links = [...Array(steps - 1)].map(() => new Set<string>());
   for (let w = 0; w < ROUTE.walkers; w++) {
     // the first two start apart, so the map never begins as a single lane
     let lane = w === 0 ? Math.floor(rand() * 2) : w === 1 ? ROUTE.lanes - 1 - Math.floor(rand() * 2) : Math.floor(rand() * ROUTE.lanes);
@@ -34,6 +38,12 @@ export function makeRoute(seed: number, chapter: number): Route {
       lane = to;
     }
   }
+  }
+  // the goal step: the lanes pair up into three places, and their ways in and out with them
+  const G = GOAL.row;
+  at[G] = new Set([...at[G]].map(third));
+  links[G - 1] = new Set([...links[G - 1]].map((e) => { const [a, b] = e.split('>').map(Number); return `${a}>${third(b)}`; }));
+  links[G] = new Set([...links[G]].map((e) => { const [a, b] = e.split('>').map(Number); return `${third(a)}>${b}`; }));
   const rows: Place[][] = at.map((s) => [...s].sort((a, b) => a - b).map((lane): Place =>
     ({ type: 'battle', origin: null, field: null, stock: 0, lane, next: [] })));
   rows.push([{ type: 'boss', origin: null, field: null, stock: 0, lane: (ROUTE.lanes - 1) / 2, next: [] }]);
@@ -54,6 +64,7 @@ export function makeRoute(seed: number, chapter: number): Route {
     const canElite = r >= ROUTE.eliteFrom && parents.every((q) => q.next.length > 1);
     let type: PlaceType = 'battle';
     if (ROUTE.restRows.includes(r)) type = 'village';
+    else if (r === G) type = 'goal';
     else if (r > 0) {
       type = canElite && rand() < ROUTE.eliteShare ? 'elite' : rand() < ROUTE.villageShare ? 'village'
         : rand() < ROUTE.campShare ? 'camp' : rand() < ROUTE.eventShare ? 'event' : 'battle';
@@ -68,6 +79,9 @@ export function makeRoute(seed: number, chapter: number): Route {
     else p.field = r === 0 ? 'coast' : FIELD_LIST[Math.floor(rand() * FIELD_LIST.length)];
     if (type === 'elite') p.elite = ELITE_LIST[Math.floor(rand() * ELITE_LIST.length)];
   });
+  // one of each goal, in a shuffled order
+  const goals = [...GOAL_LIST].sort(() => rand() - 0.5);
+  rows[G].forEach((p, i) => (p.goal = goals[i % goals.length]));
   // An elite is a choice: from any place, at least one way on avoids it.
   for (let r = 0; r < steps - 1; r++) for (const p of rows[r]) {
     const next = p.next.map((j) => rows[r + 1][j]);
