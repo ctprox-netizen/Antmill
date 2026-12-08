@@ -202,7 +202,7 @@ function unitCard(k: UnitKind, power = 1, sub?: string, pic = portrait(k)) {
 }
 
 // ---------- a unit's card: turning model on the left, stats beside it (begin and roster screens) ----------
-type Pick = { hero: Hero } | { kind: UnitKind; count?: number };
+type Pick = { hero: Hero } | { kind: UnitKind; count?: number; stars?: number }; // stars: how many of them are 숙련 ★
 
 function stage(into: string, p: Pick | null, extra: Node[] = []) {
   $(into).querySelector('.model')!.append(preview.canvas);
@@ -213,6 +213,9 @@ function stage(into: string, p: Pick | null, extra: Node[] = []) {
   preview.show(kind);
   const st = UNITS[kind], pow = h ? heroPower(h) : 1;
   const row = (k: string, v: string) => el('div', { className: 'stat' }, el('span', {}, k), el('b', {}, v));
+  // 숙련 ★ soldiers among them: their stronger numbers beside the plain ones
+  const stars = 'stars' in p ? p.stars ?? 0 : 0, sp = MASTERY.power[kind] ?? 1.3;
+  const starred = (v: number, up: (v: number) => number) => (stars ? `${v} · ★${up(v)}` : String(v));
   const title = h ? `${h.name}` : st.name;
   const sub = h
     ? `장수 · Lv ${h.level} · ${st.name}`
@@ -221,17 +224,17 @@ function stage(into: string, p: Pick | null, extra: Node[] = []) {
     el('h2', {}, title), el('p', { className: 'sub' }, sub),
     ...(h ? [el('div', { className: 'xp' }, el('i', { style: `width:${(h.xp / HERO_LEVEL.xpToNext(h.level)) * 100}%` })),
       el('p', { className: 'sub' }, `경험 ${h.xp}/${HERO_LEVEL.xpToNext(h.level)}`)] : []),
-    row('체력', String(Math.round(st.hp * pow))),
-    row('공격력', String(Math.round(st.dmg * pow * 10) / 10)),
+    ...extra, // promotions and 숙련 first: on a phone the stats below may run off the card
+    row('체력', starred(Math.round(st.hp * pow), (v) => Math.round(v * sp))),
+    row('공격력', starred(Math.round(st.dmg * pow * 10) / 10, (v) => Math.round(v * sp * 10) / 10)),
     row('공격 간격', `${st.cooldown}초`),
     row('사거리', st.ranged ? `${st.range} (원거리)` : '근접'),
     row('이동 속도', String(st.speed)),
-    row('방어력', String(st.def ?? 0)),
+    row('방어력', starred(st.def ?? 0, (v) => v + MASTERY.def)),
     row('명중률', `${st.acc ?? 95}%${st.trueAim ? ' (회피 무시)' : ''}`),
     row('회피', `${st.eva ?? 0}%`),
     el('p', { className: 'note' }, st.note),
     ...(h ? heroSkills(h) : []),
-    ...extra,
   );
 }
 
@@ -612,14 +615,14 @@ function renderSetup() {
   };
   rows.push(el('h3', {}, '장수', el('small', {}, ` ${army.heroes.length}명`)));
   for (const h of army.heroes)
-    line({ hero: h }, `★ ${h.name}`, `Lv ${h.level}${perkChoice(h) ? ' · 기술 선택!' : ''}`, !!picked && 'hero' in picked && picked.hero.id === h.id);
+    line({ hero: h }, h.name, `Lv ${h.level}${perkChoice(h) ? ' · 기술 선택!' : ''}`, !!picked && 'hero' in picked && picked.hero.id === h.id);
   rows.push(el('h3', {}, '병사', el('small', {}, ` ${army.soldiers.length}/${armyCap(army)}`)));
   const kinds = new Map<UnitKind, number>();
   for (const x of army.soldiers) kinds.set(x.kind, (kinds.get(x.kind) ?? 0) + 1);
   for (const [k, n] of [...kinds].sort((a, b) => (UNITS[a[0]].tier ?? 0) - (UNITS[b[0]].tier ?? 0))) {
     const ready = army.soldiers.filter((x) => x.kind === k && promotions(x).length).length;
     const stars = army.soldiers.filter((x) => x.kind === k && x.star).length;
-    line({ kind: k, count: n }, swatch(k, `${UNITS[k].tier}티어 ${UNITS[k].name}${stars ? ' ★' : ''}`), `×${n}${stars ? ` · ★${stars}` : ''}${ready ? ` · 승급 ${ready}` : ''}`, !!picked && 'kind' in picked && picked.kind === k);
+    line({ kind: k, count: n, stars }, swatch(k, `${UNITS[k].tier}티어 ${UNITS[k].name}`), `×${n}${stars ? ` · ★${stars}` : ''}${ready ? ` · 승급 ${ready}` : ''}`, !!picked && 'kind' in picked && picked.kind === k);
   }
   if (!army.soldiers.length) rows.push(el('p', { className: 'empty' }, '병사가 없습니다. 마을에서 고용하세요'));
   $('squads').replaceChildren(...rows);
@@ -627,7 +630,7 @@ function renderSetup() {
   // keep the selection pointing at something that still exists
   if (picked && 'kind' in picked) {
     const n = kinds.get(picked.kind) ?? 0;
-    picked = n ? { ...picked, count: n } : null;
+    picked = n ? { ...picked, count: n, stars: army.soldiers.filter((x) => x.kind === (picked as { kind: UnitKind }).kind && x.star).length } : null;
   }
   if (!picked && army.heroes.length) picked = { hero: army.heroes[0] };
   const extra: Node[] = [];
