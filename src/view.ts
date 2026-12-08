@@ -38,7 +38,11 @@ interface UnitView {
 const ALLY = new THREE.Color('#4f8fe6');
 const GOLD = new THREE.Color('#ffcf4a');
 /** World height of one terrain level. Tile meshes are one unit tall; we squash them so hills don't hide the fight. */
-export const LEVEL = 0.5;
+// The look: a small island of tall pale rock standing in a still, hazy sea, soft muted colours, figures in strong colour.
+export const LEVEL = 1.3; // world height of one terrain level
+const SHORE = 0.45; // how high even the lowest land stands out of the water
+const HAZE = new THREE.Color('#b7c4c0'); // sky, distance and the sea's far reaches
+const FIG = 1.4; // figures drawn larger than life, so they read with the whole island in view
 const SELECTED = new THREE.Color('#ffd45c');
 
 export class View {
@@ -70,14 +74,19 @@ export class View {
     this.renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
     this.renderer.shadowMap.enabled = true;
     this.renderer.shadowMap.type = THREE.PCFShadowMap;
-    this.scene.background = new THREE.Color('#9fd3e6');
-    this.scene.add(new THREE.HemisphereLight('#ffffff', '#7a8f6a', 1.5));
-    const sun = new THREE.DirectionalLight('#ffffff', 1.8);
+    this.renderer.localClippingEnabled = true; // for the island's reflection
+    this.renderer.toneMapping = THREE.NeutralToneMapping;
+    this.renderer.toneMappingExposure = 1.15;
+    this.scene.fog = new THREE.Fog(HAZE, 36, 72);
+    this.scene.background = HAZE;
+    this.scene.add(new THREE.HemisphereLight('#fff6ea', '#a49cb4', 2.2)); // a strong soft sky; shade turns a little violet
+    const sun = new THREE.DirectionalLight('#ffe9d2', 1.1);
     sun.position.set(-12, 24, 10);
     sun.castShadow = true;
     sun.shadow.mapSize.set(2048, 2048);
     Object.assign(sun.shadow.camera, { left: -28, right: 28, top: 28, bottom: -28, near: 1, far: 80 });
     sun.shadow.bias = -0.0005;
+    sun.shadow.radius = 6;
     this.scene.add(sun, this.world, this.fog);
     this.marker = new THREE.Mesh(new THREE.RingGeometry(0.7, 0.85, 6), new THREE.MeshBasicMaterial({ color: SELECTED, transparent: true }));
     this.marker.rotation.x = -Math.PI / 2;
@@ -91,7 +100,7 @@ export class View {
   resize() {
     const w = this.canvas.clientWidth, h = this.canvas.clientHeight;
     this.renderer.setSize(w, h, false);
-    const span = 9; // world units visible across the shorter side at zoom 1
+    const span = 12; // world units visible across the shorter side at zoom 1
     const a = w / h;
     Object.assign(this.camera, a > 1 ? { left: -span * a, right: span * a, top: span, bottom: -span } : { left: -span, right: span, top: span / a, bottom: -span / a });
     this.camera.updateProjectionMatrix();
@@ -134,6 +143,8 @@ export class View {
     this.assets[model].scene.traverse((o) => {
       if (!(o as THREE.Mesh).isMesh) return;
       const src = o as THREE.Mesh;
+      const mat = src.material as THREE.MeshStandardMaterial;
+      if (mat.color && !mat.userData.soft) { mat.userData.soft = true; mat.color.lerp(new THREE.Color('#e8e2d6'), 0.35); } // muted to sit with the pale rock
       const im = new THREE.InstancedMesh(src.geometry, src.material, placements.length);
       placements.forEach((p, i) => im.setMatrixAt(i, p.m.clone().multiply(src.matrixWorld)));
       im.castShadow = shadow.cast;
@@ -151,23 +162,57 @@ export class View {
       const p = propAt(t);
       props[(t.q * 7 + t.r * 13) % 3 === 0 ? 'rock' : (t.q + t.r) % 2 ? 'trees' : 'tree'].push(at(p.x, groundAt(b.island, p.x, p.z), p.z, t.q + t.r, 0.8));
     }
-    for (const [k, ms] of Object.entries(props)) this.instanced(k as ModelName, ms.map((m) => ({ m })), { cast: true, receive: true });
+    { // trees as round puffs; rocks from the model
+      const all = [...props.tree.map((m) => [m, 1] as const), ...props.trees.map((m) => [m, 3] as const)];
+      const crown = new THREE.InstancedMesh(new THREE.IcosahedronGeometry(0.34, 1), new THREE.MeshLambertMaterial({ color: '#8f9a62', flatShading: true }), all.length * 3);
+      const trunk = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.05, 0.07, 0.5, 5).translate(0, 0.25, 0), new THREE.MeshLambertMaterial({ color: '#7d6c5e' }), all.length * 3);
+      let n = 0;
+      const p = new THREE.Vector3(), q = new THREE.Quaternion(), sc = new THREE.Vector3();
+      for (const [m, k] of all) {
+        m.decompose(p, q, sc);
+        for (let i = 0; i < k; i++) {
+          const a = i * 2.1 + p.x, r = k > 1 ? 0.38 : 0, s = 1 - i * 0.12;
+          const x = p.x + Math.cos(a) * r, z = p.z + Math.sin(a) * r;
+          trunk.setMatrixAt(n, at(x, p.y, z, 0, s));
+          crown.setMatrixAt(n, at(x, p.y + 0.62 * s, z, a, s, s * 1.15));
+          n++;
+        }
+      }
+      crown.count = trunk.count = n;
+      crown.castShadow = trunk.castShadow = true; crown.receiveShadow = true;
+      this.world.add(crown, trunk);
+      this.instanced('rock', props.rock.map((m) => ({ m })), { cast: true, receive: true });
+    }
     this.ground = terrain(b.island);
     this.world.add(this.ground, ...scatter(b.island), ...buildings(b.island));
-    const sea = new THREE.Mesh(new THREE.CircleGeometry(200, 48), new THREE.MeshLambertMaterial({ color: '#3f8fb8', transparent: true, opacity: 0.82 }));
-    sea.rotation.x = -Math.PI / 2;
-    sea.position.y = SEA_Y;
-    sea.receiveShadow = true;
-    const floor = new THREE.Mesh(new THREE.CircleGeometry(200, 48), new THREE.MeshLambertMaterial({ color: DEEP }));
-    floor.rotation.x = -Math.PI / 2;
-    floor.position.y = -0.45; // below the ground mesh's deepest point, same colour, so its square edge can't be seen
-    this.world.add(sea, floor);
+    // the island mirrored in a still, hazy sea: a flipped copy of the land below the water line, seen through it
+    const above = [new THREE.Plane(new THREE.Vector3(0, 1, 0), -SEA_Y + 0.03)], below = [new THREE.Plane(new THREE.Vector3(0, -1, 0), SEA_Y - 0.03)];
+    const mirror = new THREE.Group();
+    for (const o of [...this.world.children]) {
+      if (o.userData.noMirror) continue;
+      const c = o.clone();
+      c.traverse((x) => {
+        const m = x as THREE.Mesh;
+        if (!m.isMesh) return;
+        const own = (mat: THREE.Material) => { mat.clippingPlanes = above; const k = mat.clone(); k.clippingPlanes = below; return k; };
+        m.material = Array.isArray(m.material) ? m.material.map(own) : own(m.material);
+        m.castShadow = false;
+      });
+      mirror.add(c);
+    }
+    mirror.scale.y = -1;
+    mirror.position.y = 2 * SEA_Y;
+    const still = new THREE.Mesh(new THREE.PlaneGeometry(400, 400), new THREE.MeshLambertMaterial({ color: SEA, transparent: true, opacity: 0.68 }));
+    still.rotation.x = -Math.PI / 2;
+    still.position.y = SEA_Y;
+    still.receiveShadow = true;
+    this.world.add(mirror, still);
   }
 
   private makeUnit(u: Unit): UnitView {
     const fig = new Figure(u.kind, u.tier);
     const root = fig.root;
-    if (u.captain) root.scale.setScalar(1.3); // an elite band's captain stands a head taller
+    root.scale.setScalar(u.captain ? FIG * 1.3 : FIG); // an elite band's captain stands a head taller
     const ringMat = new THREE.MeshBasicMaterial({ color: u.side === 'ally' ? ALLY : '#c04a4a', transparent: true, opacity: u.hero ? 0.9 : 0.5 });
     const ring = new THREE.Mesh(new THREE.RingGeometry(u.hero ? 0.4 : 0.3, u.hero ? 0.5 : 0.38, 16), ringMat);
     ring.rotation.x = -Math.PI / 2;
@@ -551,7 +596,7 @@ export class Preview {
 // hexagonal. Units stand on exactly the height the mesh shows, so they never sink into it.
 const SEA_LEVEL = -0.6; // in levels, what the sea floor near land counts as
 const SEA_Y = -0.2; // the water surface
-const DEEP = new THREE.Color('#2d6f93'); // sea floor, so the square edge of the ground mesh doesn't show through
+const SEA = new THREE.Color('#9fb3b0'); // still water; ground under it takes the same colour
 
 /** Terrain level (not world height) of the tile under a point; ramps rise across their tile. */
 function levelAt(island: Island, x: number, z: number) {
@@ -578,7 +623,8 @@ export function groundAt(island: Island, x: number, z: number) {
     sum += (cliff ? mine : levelAt(island, wx + dx, wz + dz)) * k;
     w += k;
   }
-  return (sum / w) * LEVEL;
+  const v = sum / w;
+  return v * LEVEL + SHORE * THREE.MathUtils.smoothstep(v, -0.35, -0.05); // land stands up out of the sea in a low wall
 }
 
 /** The same gentle sideways wobble everywhere, so tile edges never draw straight lines. */
@@ -616,10 +662,9 @@ function scatter(island: Island) {
   const blades = mergeGeometries([-0.5, 0, 0.5].map((a, i) =>
     new THREE.ConeGeometry(0.03, 0.15 - i * 0.02, 3).translate(0, 0.07, 0).rotateZ(a * 0.5).rotateY(i * 2.1)));
   const kinds = [
-    { geo: blades, colors: ['#6fa83c', '#7db848', '#5e9634'], size: [0.7, 1.1], per: 5 },
-    { geo: mergeGeometries([0, 1, 2].map((i) => new THREE.IcosahedronGeometry(0.05, 0).translate(Math.cos(i * 2.1) * 0.07, 0.05, Math.sin(i * 2.1) * 0.07))), colors: ['#f4f0e0', '#f2d04a', '#e88aa8', '#b8a0e8'], size: [0.8, 1.2], per: 1.5 },
-    { geo: new THREE.DodecahedronGeometry(0.08, 0).scale(1, 0.6, 1), colors: ['#a8a196', '#8f887c', '#bdb6aa'], size: [0.7, 1.6], per: 0.8 },
-    { geo: new THREE.IcosahedronGeometry(0.15, 0).scale(1, 0.7, 1).translate(0, 0.06, 0), colors: ['#5f9a38', '#4f8a30', '#6aa640'], size: [0.8, 1.3], per: 0.3 },
+        { geo: mergeGeometries([0, 1, 2].map((i) => new THREE.IcosahedronGeometry(0.05, 0).translate(Math.cos(i * 2.1) * 0.07, 0.05, Math.sin(i * 2.1) * 0.07))), colors: ['#f4f0e0', '#e8d48a', '#e0b0bc', '#c4b8dc'], size: [0.8, 1.2], per: 0.12 },
+    { geo: new THREE.DodecahedronGeometry(0.08, 0).scale(1, 0.6, 1), colors: ['#c8c0b4', '#b4ab9e', '#d4cdc2'], size: [0.7, 1.6], per: 0.15 },
+    { geo: new THREE.IcosahedronGeometry(0.15, 1).scale(1, 0.7, 1).translate(0, 0.06, 0), colors: ['#8a9466', '#7c875c', '#959e70'], size: [1.6, 2.6], per: 0.7 },
   ];
   const meshes: THREE.InstancedMesh[] = [];
   const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), up = new THREE.Vector3(0, 1, 0), col = new THREE.Color();
@@ -655,16 +700,23 @@ function buildings(island: Island) {
   if (!walls.length) return [];
   const body = new THREE.BoxGeometry(1.5, 1.1, 1.25).translate(0, 0.55, 0);
   const roof = new THREE.CylinderGeometry(0.9, 0.9, 1.62, 3, 1, false, Math.PI / 2).rotateZ(Math.PI / 2).scale(1, 0.75, 1).translate(0, 1.1 + 0.34, 0);
-  const walls3 = ['#e8dcc4', '#d9c7a6', '#efe6d6', '#cdb894'], roofs = ['#b4553c', '#8f4a3a', '#5e6f8a', '#a0663a'];
+  const walls3 = ['#eee6d6', '#e4d8c2', '#f2ece0', '#dccfb6'], roofs = ['#c47a66', '#a86f60', '#8a93a8', '#b98d6a'];
   const mk = (geo: THREE.BufferGeometry) => {
     const im = new THREE.InstancedMesh(geo, new THREE.MeshLambertMaterial({ flatShading: true }), walls.length);
     im.castShadow = im.receiveShadow = true;
+    im.userData.noMirror = true; // houses stand back from the water; their reflections only read as floating boxes
     return im;
   };
   const a = mk(body), r = mk(roof), m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), up = new THREE.Vector3(0, 1, 0), col = new THREE.Color();
   walls.forEach((t, i) => {
-    const { x, z } = toWorld(t), y = groundAt(island, x, z), h = ((t.q * 5 + t.r * 3) % 4 + 4) % 4;
-    const s = new THREE.Vector3(TILE, 0.9 + 0.25 * (h % 2), TILE);
+    let { x, z } = toWorld(t);
+    const h = ((t.q * 5 + t.r * 3) % 4 + 4) % 4;
+    // a house on the shore steps back from the edge and shrinks, so it never hangs out over the sea wall
+    const sea = DIRS.filter((d) => !island.tiles.has(key({ q: t.q + d.q, r: t.r + d.r })));
+    for (const d of sea) { const w = toWorld(d); x -= w.x * 0.12; z -= w.z * 0.12; }
+    const fit = sea.length ? 0.78 : 1;
+    const y = groundAt(island, x, z);
+    const s = new THREE.Vector3(TILE * fit, 0.9 + 0.25 * (h % 2), TILE * fit);
     m4.compose(new THREE.Vector3(x, y, z), q.setFromAxisAngle(up, (h % 3) * (Math.PI / 3)), s);
     a.setMatrixAt(i, m4); r.setMatrixAt(i, m4);
     a.setColorAt(i, col.set(walls3[h])); r.setColorAt(i, col.set(roofs[(h + t.q) & 3]));
@@ -684,22 +736,23 @@ function terrain(island: Island) {
   geo.computeVertexNormals();
   const nrm = geo.attributes.normal;
   const colors = new Float32Array(pos.count * 3);
-  const grass = new THREE.Color('#8fbf4f'), grass2 = new THREE.Color('#a9c95a'), rock = new THREE.Color('#9a8f80'), rockDark = new THREE.Color('#6f665b'), high = new THREE.Color('#e4f0a0'),
-    sand = new THREE.Color('#e2cf94'), dirt = new THREE.Color('#c9a36a'), cobble = new THREE.Color('#b5aa96'), dirtDark = new THREE.Color('#9c7a4a'), c = new THREE.Color();
+  const grass = new THREE.Color('#a3ae74'), grass2 = new THREE.Color('#b1b97e'), high = new THREE.Color('#d9d8b0'), sand = new THREE.Color('#ece0c2'), foam = new THREE.Color('#f4efe2'),
+    rockTop = new THREE.Color('#e6d8c6'), rockFoot = new THREE.Color('#9c94a6'), dirt = new THREE.Color('#cbb08c'), dirtDark = new THREE.Color('#a88f6c'), cobble = new THREE.Color('#cfc5b2'), c = new THREE.Color();
+  const rockAt = (y: number, x: number) => c.copy(rockFoot).lerp(rockTop, Math.min(1, (y - SEA_Y) / (LEVEL + SHORE))).multiplyScalar(0.96 + 0.04 * Math.sin(y * 30 + x * 2)); // pale at the lip, cool at the foot, faintly layered
   for (let i = 0; i < pos.count; i++) {
     const x = pos.getX(i), y = pos.getY(i), z = pos.getZ(i);
     c.copy(grass).lerp(grass2, 0.5 + 0.5 * Math.sin(x * 0.7) * Math.cos(z * 0.6));
-    c.lerp(high, Math.max(0, y / LEVEL) * 0.22); // higher ground a shade lighter, so levels read at a glance
+    c.lerp(high, Math.min(1, Math.max(0, (y - SHORE) / LEVEL)) * 0.22); // higher ground a shade lighter, so levels read at a glance
     if (y < SEA_Y + 0.17) c.copy(sand);
-    if (y < SEA_Y - 0.02) c.copy(sand).lerp(DEEP, Math.min(1, (SEA_Y - 0.02 - y) * 15));
     const ramp = rampAt(island, x, z);
     if (ramp !== null && y > SEA_Y + 0.17) { // a trodden dirt path with a step every so often, so ramps read at a glance
       const step = (((ramp + 1) * 1.6) % 1 + 1) % 1;
       c.copy(dirt).lerp(dirtDark, step < 0.4 ? 0.9 : 0.1 * Math.sin(x * 9 + z * 7));
     }
-    if (island.field === 'town' && y > SEA_Y + 0.17) c.lerp(cobble, 0.7 + 0.1 * Math.sin(x * 5) * Math.sin(z * 5)); // paved streets
-    if (onCliff(island, x, z)) c.copy(rock).lerp(rockDark, 0.5 + 0.5 * Math.sin(y * 40 + x * 2)); // layered rock face
-    else { const steep = 1 - nrm.getY(i); if (steep > 0.25) c.lerp(rock, Math.min(0.6, (steep - 0.25) * 3)); }
+    if (island.field === 'town' && y > SEA_Y + 0.17) c.lerp(cobble, 0.75 + 0.03 * Math.sin(x * 5) * Math.sin(z * 5)); // paved streets
+    if (onCliff(island, x, z) || nrm.getY(i) < 0.75) rockAt(y, x); // cliffs and the shore wall
+    if (y > SEA_Y - 0.06 && y < SEA_Y + 0.08) c.lerp(foam, 0.75); // a pale line where rock meets water
+    if (y <= SEA_Y - 0.06) c.copy(SEA);
     colors.set([c.r, c.g, c.b], i * 3);
   }
   geo.setAttribute('color', new THREE.BufferAttribute(colors, 3));
