@@ -1,6 +1,6 @@
 // One island battle to the last man, simulated without any drawing. Every unit moves and fights on its own;
 // tiles only decide where you can walk (cliffs need a ramp) and how high you stand.
-import { BATTLE, CAMPAIGN, FIELDS, FOES, GENERAL, MELEE, PERKS, ROUTE, UNITS, WAVES, foeTier, wavesFor, type Perk, type UnitKind } from './data.ts';
+import { BATTLE, CAMPAIGN, CAPTAIN, ELITES, FIELDS, FOES, GENERAL, MELEE, PERKS, ROUTE, UNITS, WAVES, foeTier, wavesFor, type EliteKind, type Perk, type UnitKind } from './data.ts';
 import { dist, fromWorld, key, neighbours, rng, toWorld } from './hex.ts';
 import { linked, propAt, steps, walk, type Island, type Tile } from './island.ts';
 import { heroPower, type Army, type BattleResult } from './army.ts';
@@ -49,6 +49,7 @@ export interface Unit {
   braceUntil?: number; // a 도발 hero: braced behind its shield till then
   burn?: { until: number; dps: number; by: Unit; tick: number }; // 불화살
   gen?: General; // the general's moves
+  captain?: boolean; // leads an elite band: much tougher
 }
 
 /** What the general is up to: when each move comes round again, a swing being lifted, a charge under way. */
@@ -78,6 +79,7 @@ export interface Battle {
   n: number; // which island of the run, from 1
   boss: boolean;
   elite: boolean; // more of the dead, a tier higher: they hold a prisoner
+  captain: number; // an elite band's leader: its place in the last wave, or -1
   waves: UnitKind[][];
   tiers: number[][]; // the tier of each in waves
   wave: number; // the next wave to rise
@@ -93,11 +95,14 @@ export interface Battle {
   nextId: number;
 }
 
-export function startBattle(island: Island, army: Army, seed: number, boss = false, elite = false): Battle {
+/** elite: true, or which kind of elite island (its own mix of the dead, and a captain in the last wave). */
+export function startBattle(island: Island, army: Army, seed: number, boss = false, elite: boolean | EliteKind = false): Battle {
+  const kind = typeof elite === 'string' ? ELITES[elite] : null;
   const n = army.island;
   // each field has its own mix of the dead; a kind not risen yet this far in leaves its places to plain skeletons
   const mixRand = rng(seed * 31 + 7);
-  const mix = Object.entries(FIELDS[island.field].mix).filter(([k]) => n >= (WAVES.from[k as UnitKind] ?? 1)) as [UnitKind, number][];
+  // an elite band brings its own kinds, whether or not they have risen elsewhere yet
+  const mix = (kind ? Object.entries(kind.mix) : Object.entries(FIELDS[island.field].mix).filter(([k]) => n >= (WAVES.from[k as UnitKind] ?? 1))) as [UnitKind, number][];
   const waves = wavesFor(n).map((c) => Math.round(c * (FIELDS[island.field].crowd ?? 1) * (elite ? ROUTE.eliteCrowd : boss ? ROUTE.bossCrowd : 1))).map((count) => {
     const kinds: UnitKind[] = [];
     for (const [k, share] of mix) for (let c = Math.floor(share * count + mixRand()); c > 0 && kinds.length < count; c--) kinds.push(k);
@@ -107,8 +112,9 @@ export function startBattle(island: Island, army: Army, seed: number, boss = fal
   });
   if (boss) waves[waves.length - 1].push('general');
   const tiers = waves.map((w) => w.map(() => Math.min(3, foeTier(n, mixRand) + (elite ? 1 : 0))));
+  if (kind) { waves[waves.length - 1].push(kind.captain); tiers[tiers.length - 1].push(3); }
   const b: Battle = {
-    island, n, boss, elite, waves, tiers, wave: 0, nextWave: BATTLE.firstWave, t: 0, units: [], phase: 'fight', fog: new Set(), fogUntil: Infinity,
+    island, n, boss, elite: !!elite, captain: kind ? waves[waves.length - 1].length - 1 : -1, waves, tiers, wave: 0, nextWave: BATTLE.firstWave, t: 0, units: [], phase: 'fight', fog: new Set(), fogUntil: Infinity,
     events: [], won: null, rand: rng(seed), nextId: 1,
   };
   // the army starts together at its camp; everyone fights, whoever fell last time too
@@ -127,8 +133,10 @@ function rise(b: Battle) {
   const g = b.island.graves[b.wave % b.island.graves.length], c = toWorld(b.island.camp);
   b.waves[b.wave].forEach((kind, i) => {
     const tier = b.tiers[b.wave][i];
-    const u = addUnit(b, 'enemy', kind, g, false, 0, kind === 'general' ? (tier === 1 ? FOES.generalFirst : 1 + FOES.generalPerTier * (tier - 1)) : FOES.tierPower ** (tier - 1));
+    const lead = b.wave === b.waves.length - 1 && i === b.captain;
+    const u = addUnit(b, 'enemy', kind, g, false, 0, kind === 'general' ? (tier === 1 ? FOES.generalFirst : 1 + FOES.generalPerTier * (tier - 1)) : FOES.tierPower ** (tier - 1) * (lead ? CAPTAIN.power : 1));
     u.tier = tier;
+    if (lead) u.captain = true;
     if (kind === 'general') u.gen = { sweepAt: b.t + 4, windUntil: 0, windFacing: 0, chargeAt: b.t + 6, charge: null, chargeUntil: 0, raged: false, hornAt: Infinity, horns: 0 };
     const a = i * 2.4, r = 0.3 + 0.25 * Math.sqrt(i);
     place(b, u, u.x + Math.cos(a) * r, u.z + Math.sin(a) * r);

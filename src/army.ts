@@ -1,5 +1,5 @@
 // The player's army between battles: soldiers, heroes, promotions, hiring, who died.
-import { CAMPAIGN, HERO_LEVEL, HERO_PERKS, ORIGINS, PERK_LEVELS, PROMOTIONS, UNITS, promoteXp, type HeroKind, type Origin, type Perk, type UnitKind } from './data.ts';
+import { CAMP, CAMPAIGN, HERO_LEVEL, HERO_PERKS, ORIGINS, PERK_LEVELS, PROMOTIONS, UNITS, promoteXp, type HeroKind, type Origin, type Perk, type UnitKind } from './data.ts';
 import { rng } from './hex.ts';
 import { finished, makeRoute, type Place, type Route } from './route.ts';
 
@@ -54,6 +54,14 @@ export function learn(h: Hero, p: Perk) {
   h.perks.push(p);
 }
 
+/** Add experience to a hero; true if it went up a level. */
+export function gainXp(h: Hero, xp: number) {
+  h.xp += xp;
+  let up = false;
+  while (h.level < HERO_LEVEL.max && h.xp >= HERO_LEVEL.xpToNext(h.level)) { h.xp -= HERO_LEVEL.xpToNext(h.level); h.level++; up = true; }
+  return up;
+}
+
 export const heroPower = (h: Hero) => 1 + (h.level - 1) * HERO_LEVEL.perLevel;
 
 export const hero = (army: Army, id: number) => army.heroes.find((h) => h.id === id)!;
@@ -83,6 +91,46 @@ export function hire(army: Army, village: Place): boolean {
   return true;
 }
 
+/** A camp: drill (every soldier learns some) or forage (gold). Once per camp. Returns what happened, for the screen. */
+export function makeCamp(army: Army, place: Place, choice: 0 | 1): string {
+  if (place.type !== 'camp' || place.stock <= 0) throw new Error('no camp');
+  place.stock = 0;
+  if (choice === 0) { for (const s of army.soldiers) s.xp += CAMP.drillXp; return `병사 모두 경험치 +${CAMP.drillXp}`; }
+  army.gold += CAMP.forageGold;
+  return `금 +${CAMP.forageGold}`;
+}
+
+/** Can this choice of a meeting on the road be taken now? (Taking in a refugee needs gold and room.) */
+export const canChoose = (army: Army, place: Place, choice: 0 | 1) =>
+  place.type === 'event' && place.stock > 0 && !(place.event === 'refugees' && choice === 0 && (army.gold < 30 || !hasRoom(army)));
+
+/** A meeting on the road: one of its two choices, once. Returns what happened, for the screen. */
+export function meet(army: Army, place: Place, choice: 0 | 1): string {
+  if (!canChoose(army, place, choice)) throw new Error('cannot choose that');
+  place.stock = 0;
+  switch (place.event!) {
+    case 'armory': {
+      if (choice === 1) { army.gold += 45; return '금 +45'; }
+      // the most seasoned soldier who can still be promoted, readied for it
+      const s = army.soldiers.filter((x) => PROMOTIONS[x.kind]).sort((a, b) => b.xp - a.xp)[0];
+      if (!s) { army.gold += 45; return '맞는 병사가 없어 고철로 팔았다. 금 +45'; }
+      s.xp = Math.max(s.xp, promoteXp(s.kind));
+      return `${UNITS[s.kind].name} 하나가 바로 승급할 수 있다`;
+    }
+    case 'refugees': {
+      if (choice === 1) { for (const s of army.soldiers) s.xp += 10; return '병사 모두 경험치 +10'; }
+      army.gold -= 30;
+      const kind = ORIGINS[(Object.keys(ORIGINS) as Origin[])[Math.floor(army.rand() * 3)]].recruit;
+      addRecruit(army, kind);
+      return `${UNITS[kind].name} 하나가 합류했다`;
+    }
+    case 'chapel': {
+      if (choice === 1) { army.gold += 70; return '금 +70'; }
+      const ups = army.heroes.filter((h) => gainXp(h, 60));
+      return `장수 경험치 +60${ups.length ? ` · ${ups.map((h) => `${h.name} 레벨 ${h.level}`).join(', ')}` : ''}`;
+    }
+  }
+}
 /** Has the army beaten the last general of the last chapter? */
 export const campaignWon = (army: Army) => finished(army.route) && army.route.chapter >= CAMPAIGN.chapters;
 
@@ -125,10 +173,7 @@ export function settle(army: Army, res: BattleResult, boss: boolean, elite = fal
   for (const h of army.heroes) {
     const fought = res.heroKills.has(h.id) || res.fallenHeroes.includes(h.id);
     if (!fought) continue;
-    h.xp += (res.heroKills.get(h.id) ?? 0) * HERO_LEVEL.xpPerKill + (res.won ? HERO_LEVEL.winXp : 0);
-    let up = false;
-    while (h.level < HERO_LEVEL.max && h.xp >= HERO_LEVEL.xpToNext(h.level)) { h.xp -= HERO_LEVEL.xpToNext(h.level); h.level++; up = true; }
-    if (up) levelUps.push(h);
+    if (gainXp(h, (res.heroKills.get(h.id) ?? 0) * HERO_LEVEL.xpPerKill + (res.won ? HERO_LEVEL.winXp : 0))) levelUps.push(h);
   }
   const newHero = res.won && boss && heroesLeft(army).length > 0;
   // the prisoner joins if there is room (with none, it is set free and goes home)

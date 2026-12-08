@@ -27,7 +27,10 @@ test('every place can be reached and leads on to the general', () => {
       if (i < ROUTE.eliteFrom) assert.ok(row.every((p) => p.type !== 'elite'));
       for (const p of row) {
         if (p.type === 'village') assert.ok(p.origin && p.stock > 0);
+        else if (p.type === 'camp') assert.equal(p.stock, 1);
+        else if (p.type === 'event') assert.ok(p.event && p.stock === 1);
         else assert.ok(p.field);
+        if (p.type === 'elite') assert.ok(p.elite); else assert.ok(!p.elite);
         if (i < r.rows.length - 1) assert.ok(p.next.length > 0, `seed ${seed} row ${i} dead end`);
         for (const j of p.next) assert.ok(j >= 0 && j < r.rows[i + 1].length);
       }
@@ -66,4 +69,10 @@ test('an elite can always be avoided', () => {
         assert.ok(p.next.some((j) => r.rows[r.rows.indexOf(row) + 1][j].type !== 'elite'), `seed ${seed} forced elite after ${i}`);
     }));
   }
+});
+
+test('maps hold camps and meetings too, now and then', () => {
+  let camps = 0, events = 0;
+  for (let seed = 1; seed <= 200; seed++) for (const p of makeRoute(seed, 1).rows.flat()) { if (p.type === 'camp') camps++; if (p.type === 'event') events++; }
+  assert.ok(camps / 200 >= 1 && events / 200 >= 1, `camps ${camps / 200}, events ${events / 200} per map`);
 });

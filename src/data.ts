@@ -212,13 +212,42 @@ export const ROUTE = {
   lanes: 6,
   walkers: 5, // paths drawn across the grid; where they meet, the map joins, where they part, it branches
   restRows: [5, 10], // every place in these steps is a village: one halfway, one before the general
-  eliteFrom: 3, // no elite in the first three steps
+  eliteFrom: 4, // no elite in the first four steps
   eliteShare: 0.5, // of the places an elite may stand on
   villageShare: 0.24,
   villageStock: 4, // recruits a village can spare
+  campShare: 0.1, eventShare: 0.12, // of the other places
   eliteCrowd: 0.85, // an elite island: one tier higher, and this many of the dead (its difficulty is tuned by number)
-  bossCrowd: 1.1, // the general's island: this many of the dead besides the general
+  bossCrowd: 1, // the general's island: this many of the dead besides the general
 };
+
+/** Elite islands each have a character: who rises there, and a captain who leads them (a tier 3 of that kind, much tougher). */
+export type EliteKind = 'shieldwall' | 'archers' | 'riders' | 'ritual';
+export const ELITES: Record<EliteKind, { name: string; note: string; mix: Partial<Record<UnitKind, number>>; captain: UnitKind }> = {
+  shieldwall: { name: '방패 대열', note: '방패와 창을 든 망자가 촘촘히 선다. 망치나 도끼로 깨뜨려라', captain: 'shieldSkel',
+    mix: { shieldSkel: 0.35, spearSkel: 0.25, armoredSkel: 0.15 } },
+  archers: { name: '활잡이 무리', note: '궁수 망자가 많다. 높은 곳을 잡고 방패로 막아라', captain: 'archerSkel',
+    mix: { archerSkel: 0.4, shieldSkel: 0.2, charger: 0.1 } },
+  riders: { name: '돌격대', note: '돌격 해골이 몰려온다. 창병을 앞에 세워라', captain: 'charger',
+    mix: { charger: 0.5, armoredSkel: 0.15, spearSkel: 0.05 } },
+  ritual: { name: '망자의 의식', note: '주술사가 여럿. 쓰러진 망자가 다시 일어나니 주술사부터 끊어라', captain: 'shaman',
+    mix: { shaman: 0.2, shieldSkel: 0.2, armoredSkel: 0.1 } },
+};
+export const ELITE_LIST = Object.keys(ELITES) as EliteKind[];
+export const CAPTAIN = { power: 2 }; // health and damage, on top of tier 3
+
+/** Quiet places on the route: a camp (pick one of two) and chance meetings (one of a few, two choices each). */
+export const CAMP = { drillXp: 25, forageGold: 50 };
+export type EventId = 'armory' | 'refugees' | 'chapel';
+export const EVENTS: Record<EventId, { name: string; text: string; options: [string, string] }> = {
+  armory: { name: '버려진 무기고', text: '망자에게 넘어간 성채의 무기고. 녹슬었지만 아직 쓸 만한 것이 남아 있다.',
+    options: ['쓸 만한 무기를 챙긴다: 경험이 가장 많은 병사 하나를 바로 승급할 수 있게', '고철로 팔아넘긴다: 금 +45'] },
+  refugees: { name: '피난민 무리', text: '망자를 피해 달아나던 사람들이 길가에 모여 있다. 젊은이 몇은 싸우겠다고 한다.',
+    options: ['금 30을 주고 한 명을 받아들인다: 무작위 1티어 병사 합류', '식량을 나눠준다: 병사 모두 경험치 +10'] },
+  chapel: { name: '무너진 예배당', text: '지붕이 내려앉은 예배당. 헌금함은 그대로다.',
+    options: ['하룻밤 묵으며 쉰다: 장수 경험치 +60', '헌금함을 턴다: 금 +70'] },
+};
+export const EVENT_LIST = Object.keys(EVENTS) as EventId[];
 
 export type HeroKind = 'heroSword' | 'heroSpear' | 'heroGreat' | 'heroBow' | 'heroXbow';
 export type Perk =
