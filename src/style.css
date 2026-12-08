@@ -48,6 +48,12 @@ button:focus-visible { outline: 3px solid var(--hi); outline-offset: 2px; }
 .choices button { text-align: left; padding: 10px 12px; border: 2px solid transparent; }
 .choices button[aria-checked="true"] { border-color: var(--hi); }
 .choices button small { display: block; color: var(--dim); font-size: 12px; margin-top: 2px; }
+#recruit > p { grid-column: 1 / -1; margin: 0; color: var(--hi); font-weight: 700; }
+@media (max-height: 500px) {
+  #recruit { grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); gap: 8px; }
+  #recruit button, .perk-pick button { padding: 6px 10px; }
+  .perk-pick button small { font-size: 11px; }
+}
 .boss { color: var(--danger); }
 .route { overflow: auto; min-height: 0; }
 /* the whole chapter at once: the map shrinks to the panel's height on short screens */
