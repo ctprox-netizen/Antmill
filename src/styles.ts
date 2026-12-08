@@ -179,7 +179,7 @@ export function diorama(r: THREE.WebGLRenderer, scene: THREE.Scene) {
       for (let i = 0; i < pos.count; i++) {
         const y = pos.getY(i);
         c.fromBufferAttribute(col as THREE.BufferAttribute, i);
-        soft(c, 0.36, 0.64);
+        soft(c, 0.6, 0.58);
         if (nrm.getY(i) < 0.75 && y > -0.2) c.copy(foot).lerp(top, Math.min(1, (y + 0.2) / 1.2)); // rock faces: pale at the lip, cool at the foot
         if (y > -0.26 && y < -0.12) c.lerp(foam, 0.75); // a pale ring where land meets water
         if (y <= -0.26) c.copy(sea).multiplyScalar(0.97);

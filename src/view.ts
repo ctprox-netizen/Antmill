@@ -39,6 +39,9 @@ const ALLY = new THREE.Color('#4f8fe6');
 const GOLD = new THREE.Color('#ffcf4a');
 /** World height of one terrain level. Tile meshes are one unit tall; we squash them so hills don't hide the fight. */
 export const LEVEL = 0.5;
+// Draft only: the soft diorama look (tall rock, whole island in view, mirrored in a still sea). Turned on by localStorage isles-dio=1.
+const DIO = typeof localStorage !== 'undefined' && localStorage.getItem('isles-dio') === '1';
+const HAZE = new THREE.Color('#b7c4c0');
 const SELECTED = new THREE.Color('#ffd45c');
 
 export class View {
@@ -71,6 +74,8 @@ export class View {
     this.renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
     this.renderer.shadowMap.enabled = true;
     this.renderer.shadowMap.type = THREE.PCFShadowMap;
+    this.renderer.localClippingEnabled = true;
+    if (DIO) this.scene.fog = new THREE.Fog(HAZE, 36, 72);
     this.scene.background = new THREE.Color('#9fd3e6');
     this.scene.add(new THREE.HemisphereLight('#ffffff', '#7a8f6a', 1.5));
     const sun = new THREE.DirectionalLight('#ffffff', 1.8);
@@ -92,7 +97,7 @@ export class View {
   resize() {
     const w = this.canvas.clientWidth, h = this.canvas.clientHeight;
     this.renderer.setSize(w, h, false);
-    const span = 9; // world units visible across the shorter side at zoom 1
+    const span = DIO ? 13 : 9; // world units visible across the shorter side at zoom 1
     const a = w / h;
     Object.assign(this.camera, a > 1 ? { left: -span * a, right: span * a, top: span, bottom: -span } : { left: -span, right: span, top: span / a, bottom: -span / a });
     this.camera.updateProjectionMatrix();
@@ -152,7 +157,27 @@ export class View {
       const p = propAt(t);
       props[(t.q * 7 + t.r * 13) % 3 === 0 ? 'rock' : (t.q + t.r) % 2 ? 'trees' : 'tree'].push(at(p.x, groundAt(b.island, p.x, p.z), p.z, t.q + t.r, 0.8));
     }
-    for (const [k, ms] of Object.entries(props)) this.instanced(k as ModelName, ms.map((m) => ({ m })), { cast: true, receive: true });
+    if (DIO) { // round puffs of trees instead of the modelled ones
+      const all = [...props.tree.map((m) => [m, 1] as const), ...props.trees.map((m) => [m, 3] as const)];
+      const crown = new THREE.InstancedMesh(new THREE.IcosahedronGeometry(0.34, 1), new THREE.MeshLambertMaterial({ color: '#8f9a62', flatShading: true }), all.length * 3);
+      const trunk = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.05, 0.07, 0.5, 5).translate(0, 0.25, 0), new THREE.MeshLambertMaterial({ color: '#7d6c5e' }), all.length * 3);
+      let n = 0;
+      const p = new THREE.Vector3(), q = new THREE.Quaternion(), sc = new THREE.Vector3();
+      for (const [m, k] of all) {
+        m.decompose(p, q, sc);
+        for (let i = 0; i < k; i++) {
+          const a = i * 2.1 + p.x, r = k > 1 ? 0.38 : 0, s = 1 - i * 0.12;
+          const x = p.x + Math.cos(a) * r, z = p.z + Math.sin(a) * r;
+          trunk.setMatrixAt(n, at(x, p.y, z, 0, s));
+          crown.setMatrixAt(n, at(x, p.y + 0.62 * s, z, a, s, s * 1.15));
+          n++;
+        }
+      }
+      crown.count = trunk.count = n;
+      crown.castShadow = trunk.castShadow = true; crown.receiveShadow = true;
+      this.world.add(crown, trunk);
+      this.instanced('rock', props.rock.map((m) => ({ m })), { cast: true, receive: true });
+    } else for (const [k, ms] of Object.entries(props)) this.instanced(k as ModelName, ms.map((m) => ({ m })), { cast: true, receive: true });
     this.ground = terrain(b.island);
     this.world.add(this.ground, ...scatter(b.island), ...buildings(b.island));
     const sea = new THREE.Mesh(new THREE.CircleGeometry(200, 48), new THREE.MeshLambertMaterial({ color: '#3f8fb8', transparent: true, opacity: 0.82 }));
@@ -162,7 +187,28 @@ export class View {
     const floor = new THREE.Mesh(new THREE.CircleGeometry(200, 48), new THREE.MeshLambertMaterial({ color: DEEP }));
     floor.rotation.x = -Math.PI / 2;
     floor.position.y = -0.45; // below the ground mesh's deepest point, same colour, so its square edge can't be seen
-    this.world.add(sea, floor);
+    if (!DIO) { this.world.add(sea, floor); return; }
+    // the island mirrored in a still, hazy sea: a flipped copy of the land below the water line, seen through it
+    const above = [new THREE.Plane(new THREE.Vector3(0, 1, 0), -SEA_Y + 0.03)], below = [new THREE.Plane(new THREE.Vector3(0, -1, 0), SEA_Y - 0.03)];
+    const mirror = new THREE.Group();
+    for (const o of [...this.world.children]) {
+      const c = o.clone();
+      c.traverse((x) => {
+        const m = x as THREE.Mesh;
+        if (!m.isMesh) return;
+        const own = (mat: THREE.Material) => { mat.clippingPlanes = above; const k = mat.clone(); k.clippingPlanes = below; return k; };
+        m.material = Array.isArray(m.material) ? m.material.map(own) : own(m.material);
+        m.castShadow = false;
+      });
+      mirror.add(c);
+    }
+    mirror.scale.y = -1;
+    mirror.position.y = 2 * SEA_Y;
+    const still = new THREE.Mesh(new THREE.PlaneGeometry(400, 400), new THREE.MeshLambertMaterial({ color: '#9fb3b0', transparent: true, opacity: 0.68 }));
+    still.rotation.x = -Math.PI / 2;
+    still.position.y = SEA_Y;
+    still.receiveShadow = true;
+    this.world.add(mirror, still);
   }
 
   private makeUnit(u: Unit): UnitView {
@@ -579,7 +625,8 @@ export function groundAt(island: Island, x: number, z: number) {
     sum += (cliff ? mine : levelAt(island, wx + dx, wz + dz)) * k;
     w += k;
   }
-  return (sum / w) * LEVEL;
+  const v = sum / w;
+  return DIO ? v * 1.3 + 0.45 * THREE.MathUtils.smoothstep(v, -0.35, -0.05) : v * LEVEL; // the diorama draft stands the land up out of the sea
 }
 
 /** The same gentle sideways wobble everywhere, so tile edges never draw straight lines. */
@@ -617,10 +664,10 @@ function scatter(island: Island) {
   const blades = mergeGeometries([-0.5, 0, 0.5].map((a, i) =>
     new THREE.ConeGeometry(0.03, 0.15 - i * 0.02, 3).translate(0, 0.07, 0).rotateZ(a * 0.5).rotateY(i * 2.1)));
   const kinds = [
-    { geo: blades, colors: ['#6fa83c', '#7db848', '#5e9634'], size: [0.7, 1.1], per: 5 },
-    { geo: mergeGeometries([0, 1, 2].map((i) => new THREE.IcosahedronGeometry(0.05, 0).translate(Math.cos(i * 2.1) * 0.07, 0.05, Math.sin(i * 2.1) * 0.07))), colors: ['#f4f0e0', '#f2d04a', '#e88aa8', '#b8a0e8'], size: [0.8, 1.2], per: 1.5 },
-    { geo: new THREE.DodecahedronGeometry(0.08, 0).scale(1, 0.6, 1), colors: ['#a8a196', '#8f887c', '#bdb6aa'], size: [0.7, 1.6], per: 0.8 },
-    { geo: new THREE.IcosahedronGeometry(0.15, 0).scale(1, 0.7, 1).translate(0, 0.06, 0), colors: ['#5f9a38', '#4f8a30', '#6aa640'], size: [0.8, 1.3], per: 0.3 },
+    { geo: blades, colors: ['#6fa83c', '#7db848', '#5e9634'], size: [0.7, 1.1], per: DIO ? 0 : 5 },
+    { geo: mergeGeometries([0, 1, 2].map((i) => new THREE.IcosahedronGeometry(0.05, 0).translate(Math.cos(i * 2.1) * 0.07, 0.05, Math.sin(i * 2.1) * 0.07))), colors: ['#f4f0e0', '#f2d04a', '#e88aa8', '#b8a0e8'], size: [0.8, 1.2], per: DIO ? 0.12 : 1.5 },
+    { geo: new THREE.DodecahedronGeometry(0.08, 0).scale(1, 0.6, 1), colors: ['#a8a196', '#8f887c', '#bdb6aa'], size: [0.7, 1.6], per: DIO ? 0.15 : 0.8 },
+    { geo: new THREE.IcosahedronGeometry(0.15, DIO ? 1 : 0).scale(1, 0.7, 1).translate(0, 0.06, 0), colors: DIO ? ['#8c9a5e', '#7e8c56', '#98a468'] : ['#5f9a38', '#4f8a30', '#6aa640'], size: DIO ? [1.6, 2.6] : [0.8, 1.3], per: DIO ? 0.7 : 0.3 },
   ];
   const meshes: THREE.InstancedMesh[] = [];
   const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), up = new THREE.Vector3(0, 1, 0), col = new THREE.Color();
@@ -690,7 +737,7 @@ function terrain(island: Island) {
   for (let i = 0; i < pos.count; i++) {
     const x = pos.getX(i), y = pos.getY(i), z = pos.getZ(i);
     c.copy(grass).lerp(grass2, 0.5 + 0.5 * Math.sin(x * 0.7) * Math.cos(z * 0.6));
-    c.lerp(high, Math.max(0, y / LEVEL) * 0.22); // higher ground a shade lighter, so levels read at a glance
+    c.lerp(high, Math.min(1, Math.max(0, DIO ? (y - 0.45) / 1.3 : y / LEVEL)) * 0.22); // higher ground a shade lighter, so levels read at a glance
     if (y < SEA_Y + 0.17) c.copy(sand);
     if (y < SEA_Y - 0.02) c.copy(sand).lerp(DEEP, Math.min(1, (SEA_Y - 0.02 - y) * 15));
     const ramp = rampAt(island, x, z);
