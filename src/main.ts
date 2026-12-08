@@ -1,5 +1,4 @@
 // Screens, input and the game loop.
-import { diorama, stylePass, type ArtStyle } from './styles';
 import { BATTLE, CAMP, CAMPAIGN, ELITES, EVENTS, FIELDS, FIELD_LIST, foeTiers, lineup, HERO_LEVEL, FOES, WAVES, ORIGINS, PERKS, PERK_LEVELS, HERO_PERKS, PROMOTIONS, RELICS, RELIC_DROP, RELIC_LIST, ROUTE, UNITS, promoteXp, type Field, type Perk, type RelicId, type UnitKind } from './data.ts';
 import { makeIsland } from './island.ts';
 import {
@@ -41,7 +40,7 @@ const preview = new Preview($<HTMLCanvasElement>('preview'));
 $('loading').hidden = true;
 addEventListener('resize', () => view.resize());
 view.resize();
-if (import.meta.env.DEV) Object.assign(window, { game: { get battle() { return battle; }, get army() { return army; }, view, step, order, style: (n?: ArtStyle) => { view.post = stylePass(n ?? 'none'); }, diorama: () => diorama((view as any).renderer, (view as any).scene) } });
+if (import.meta.env.DEV) Object.assign(window, { game: { get battle() { return battle; }, get army() { return army; }, view, step, order } });
 
 const SCREENS = ['title', 'settings', 'codex', 'begin', 'map', 'village', 'setup', 'tree', 'hud', 'end'] as const;
 function show(id: (typeof SCREENS)[number]) {
