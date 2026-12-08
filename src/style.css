@@ -33,6 +33,10 @@ button:focus-visible { outline: 3px solid var(--hi); outline-offset: 2px; }
 #toast { position: fixed; top: 56px; left: 50%; transform: translateX(-50%); background: var(--panel); padding: 8px 16px; border-radius: 999px; }
 #end-body ul { margin: 4px 0 10px; padding-left: 20px; }
 #end-body p { margin: 6px 0; }
+#end-body { overflow: auto; min-height: 0; display: grid; grid-template-columns: minmax(0, 1fr); gap: 0 20px; align-items: start; }
+#end-body .end-side:empty { display: none; }
+#end-body .found .relic { max-width: 320px; }
+@media (min-aspect-ratio: 3/2) { #end-body:has(.end-side:not(:empty)) { grid-template-columns: minmax(0, 1fr) minmax(0, 1.3fr); } #end-body .perk-box:first-child, #end-body .found:first-child { margin-top: 0; } }
 
 #turn { display: none; }
 @media (orientation: portrait) and (max-width: 700px) { #turn { display: block; z-index: 10; } }
@@ -54,7 +58,7 @@ button:focus-visible { outline: 3px solid var(--hi); outline-offset: 2px; }
 .route .place circle { fill: var(--btn); stroke: var(--line); stroke-width: 3; }
 .route .place text { fill: #fff; font-size: 22px; text-anchor: middle; dominant-baseline: central; pointer-events: none; }
 .route .place text.label { font-size: 12px; fill: var(--dim); }
-.route .place.open { cursor: pointer; }
+.route .place { cursor: pointer; }
 .route .place.open circle { stroke: var(--hi); fill: var(--btn2); animation: glow 1.2s ease-in-out infinite alternate; }
 .route .place.here circle { fill: var(--primary); stroke: var(--hi); }
 .route .place.past { opacity: 0.45; }
