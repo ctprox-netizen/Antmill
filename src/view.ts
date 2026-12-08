@@ -36,6 +36,7 @@ interface UnitView {
 }
 
 const ALLY = new THREE.Color('#4f8fe6');
+const GOLD = new THREE.Color('#ffcf4a');
 /** World height of one terrain level. Tile meshes are one unit tall; we squash them so hills don't hide the fight. */
 export const LEVEL = 0.5;
 const SELECTED = new THREE.Color('#ffd45c');
@@ -222,7 +223,9 @@ export class View {
 
       if (u.side === 'ally') {
         const sel = this.selected.has(u.id);
-        (v.ring.material as THREE.MeshBasicMaterial).color.copy(sel ? SELECTED : ALLY);
+        // gold: a sellsword, or a soldier in line under the king's banner
+        const gold = u.armyId === -1 || (u.inLine && !!this.b?.relics.has('royalBanner'));
+        (v.ring.material as THREE.MeshBasicMaterial).color.copy(sel ? SELECTED : gold ? GOLD : ALLY);
         (v.ring.material as THREE.MeshBasicMaterial).opacity = sel || u.hero ? 0.95 : 0.5;
         v.ring.scale.setScalar(u.inLine && !u.fallen ? 1.35 : 1); // 대열: a wider ring under those standing in line
       }
@@ -342,7 +345,7 @@ export class View {
 
   private onEvent(e: Battle['events'][number]) {
     const b = this.b!;
-    const v = 'id' in e ? this.units.get(e.id) : undefined;
+    const v = 'id' in e && e.id !== undefined ? this.units.get(e.id) : undefined;
     switch (e.type) {
       case 'attack': v?.fig.attack(); break;
       case 'shoot': {
@@ -383,6 +386,17 @@ export class View {
       }
       case 'skill': {
         v?.fig.play('cheer');
+        break;
+      }
+      case 'relic': {
+        if (!v) break;
+        const text = { goldQuiver: '두 발!', ballista: '관통!', contract: '용병' }[e.relic as string];
+        if (!text) break;
+        const el = document.createElement('div');
+        el.className = 'perk-pop relic-pop';
+        el.textContent = text;
+        this.overlay.append(el);
+        this.pops.push({ el, v, t: 0 });
         break;
       }
       case 'perk': {

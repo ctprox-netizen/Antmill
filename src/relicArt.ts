@@ -43,3 +43,9 @@ export const RELIC_ART: Record<RelicId, string> = {
  wagon:svg(`<path d="M8 22 Q32 6 56 22 V40 H8Z" fill="${P}" stroke="${PD}" stroke-width="2.5"/><path d="M20 14 V40 M32 10 V40 M44 14 V40" stroke="${PD}" stroke-width="2"/><rect x="6" y="38" width="52" height="8" fill="${W}" stroke="${WD}" stroke-width="2"/>${[18,46].map(x=>`<circle cx="${x}" cy="50" r="8" fill="${WD}" stroke="${K}" stroke-width="2"/><circle cx="${x}" cy="50" r="2" fill="${G}"/>`).join('')}`),
  ballista:svg(`<path d="M8 22 Q32 32 56 22" fill="none" stroke="${W}" stroke-width="5"/><path d="M8 22 L32 40 L56 22" fill="none" stroke="${P}" stroke-width="1.5"/><path d="M32 54 L32 8" stroke="${WD}" stroke-width="5"/><path d="M32 4 l-5 8 h10z" fill="${I}" stroke="${ID}" stroke-width="1.5"/><path d="M18 60 L32 46 L46 60" stroke="${WD}" stroke-width="4" fill="none"/><circle cx="32" cy="40" r="4" fill="${G}"/>`),
 };
+
+/** Marks on the route map for the meetings that deal in relics: a merchant's scales, the ruins' broken tower. */
+export const PLACE_ART = {
+  merchant: svg(`<path d="M32 10 V50" stroke="${G}" stroke-width="4"/><path d="M14 18 H50" stroke="${G}" stroke-width="4"/><path d="M14 18 L8 34 H20Z M50 18 L44 34 H56Z" fill="${G}" stroke="${GD}" stroke-width="2"/><path d="M22 54 H42" stroke="${G}" stroke-width="5"/>`),
+  ruins: svg(`<path d="M16 54 V22 L22 16 V24 L28 14 V22 L34 18 L38 26 L44 20 V54Z" fill="${S}" stroke="${ID}" stroke-width="3"/><rect x="26" y="38" width="10" height="16" rx="5" fill="${K}"/><path d="M10 54 H54" stroke="${ID}" stroke-width="4"/>`),
+};

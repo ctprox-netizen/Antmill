@@ -30,3 +30,15 @@ export function load(store: Store): Saved | null {
 }
 
 export const forget = (store: Store) => store.removeItem(KEY);
+
+// ---------- relics ever taken: kept apart from the run, for the codex ----------
+const SEEN = 'isles-relics-seen';
+/** How many times each relic has been taken, over every run on this device. */
+export function seenRelics(store: Pick<Storage, 'getItem'>): Record<string, number> {
+  try { return JSON.parse(store.getItem(SEEN) ?? '{}') ?? {}; } catch { return {}; }
+}
+export function noteRelic(store: Store, r: string) {
+  const seen = seenRelics(store);
+  seen[r] = (seen[r] ?? 0) + 1;
+  try { store.setItem(SEEN, JSON.stringify(seen)); } catch { /* storage full or blocked */ }
+}
