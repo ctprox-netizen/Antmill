@@ -111,6 +111,7 @@ export interface Battle {
   relics: Set<RelicId>; // the army's spoils at work in this fight
   fury: number; // 피 묻은 깃발: allies fallen so far
   drumUntil: number; // 군악대 북: the army quickens until then
+  hunt?: boolean; // a skirmish (the title screen): one host each, and both sides seek the other out to the last
 }
 
 /** elite: true, or which kind of elite island (its own mix of the dead, and a captain in the last wave). */
@@ -153,6 +154,24 @@ export function startBattle(island: Island, army: Army, seed: number, boss = fal
     if (rel(b, 'horn') && st.ranged) u.highShot = true;
   }
   order(b, b.units.filter((u) => u.side === 'ally').map((u) => u.id), toWorld(home), true);
+  return b;
+}
+
+/** Rough fighting worth of one unit: health times blows, a little more behind armour. */
+const worth = (k: UnitKind, power: number) => { const st = UNITS[k]; return Math.sqrt(st.hp * power * ((st.dmg * power) / st.cooldown) * (1 + (st.def ?? 0) * 0.08)); };
+
+/** A skirmish for the title screen: the army against one host of the dead of about the same worth, rising at once; each side hunts the other down. */
+export function startSkirmish(island: Island, army: Army, seed: number, edge = 1): Battle {
+  const b = startBattle(island, army, seed);
+  const r = rng(seed * 17 + 3);
+  const mine = b.units.reduce((a, u) => a + worth(u.kind, u.power), 0) * edge;
+  const kinds: UnitKind[] = ['skeleton', 'skeleton', 'charger', 'shieldSkel', 'archerSkel', 'armoredSkel', 'spearSkel', 'shaman'];
+  const host: UnitKind[] = [], tiers: number[] = [];
+  for (let theirs = 0; theirs < mine && host.length < 40;) {
+    const k = kinds[Math.floor(r() * kinds.length)], t = 1 + Math.floor(r() * 3);
+    host.push(k); tiers.push(t); theirs += worth(k, FOES.tierPower ** (t - 1));
+  }
+  Object.assign(b, { waves: [host], tiers: [tiers], captain: -1, nextWave: 0.5, hunt: true });
   return b;
 }
 
@@ -389,6 +408,11 @@ function act(b: Battle, u: Unit, dt: number) {
   if ((u.wheelUntil ?? 0) > b.t && u.foe && alive(u.foe)) {
     const f = u.foe, dx = u.x - f.x, dz = u.z - f.z, l = Math.hypot(dx, dz) || 1;
     return moveTo(b, u, { x: u.x + (dx / l) * 2, z: u.z + (dz / l) * 2 }, dt);
+  }
+  if (b.hunt && u.side === 'ally' && (!u.target || !alive(u.target)) && !(u.foe && alive(u.foe) && d2(u, u.foe) < 3)) { // a skirmish: go after the nearest of the dead
+    let n: Unit | null = null;
+    for (const o of b.units) if (alive(o) && o.side === 'enemy' && o.rising <= 0 && (!n || d2(u, o) < d2(u, n))) n = o;
+    u.target = n;
   }
   if (u.side === 'ally' && u.target) {
     const t = u.target;
