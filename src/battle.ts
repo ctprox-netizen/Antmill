@@ -88,7 +88,7 @@ export function startBattle(island: Island, army: Army, seed: number, boss = fal
   // each field has its own mix of the dead; a kind not risen yet this far in leaves its places to plain skeletons
   const mixRand = rng(seed * 31 + 7);
   const mix = Object.entries(FIELDS[island.field].mix).filter(([k]) => n >= (WAVES.from[k as UnitKind] ?? 1)) as [UnitKind, number][];
-  const waves = wavesFor(n).map((c) => Math.round(c * (FIELDS[island.field].crowd ?? 1) * (elite ? ROUTE.eliteCrowd : 1))).map((count) => {
+  const waves = wavesFor(n).map((c) => Math.round(c * (FIELDS[island.field].crowd ?? 1) * (elite ? ROUTE.eliteCrowd : boss ? ROUTE.bossCrowd : 1))).map((count) => {
     const kinds: UnitKind[] = [];
     for (const [k, share] of mix) for (let c = Math.floor(share * count + mixRand()); c > 0 && kinds.length < count; c--) kinds.push(k);
     while (kinds.length < count) kinds.push('skeleton');

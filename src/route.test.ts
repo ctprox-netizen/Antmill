@@ -57,3 +57,13 @@ test('walking the route only allows linked places, and keeps the trail', () => {
   assert.deepEqual(choices(r), []);
   assert.throws(() => go(r, 0));
 });
+
+test('an elite can always be avoided', () => {
+  for (let seed = 1; seed <= 200; seed++) {
+    const r = makeRoute(seed, 1);
+    r.rows.forEach((row) => row.forEach((p, i) => {
+      if (p.next.length && r.rows.indexOf(row) < r.rows.length - 1)
+        assert.ok(p.next.some((j) => r.rows[r.rows.indexOf(row) + 1][j].type !== 'elite'), `seed ${seed} forced elite after ${i}`);
+    }));
+  }
+});

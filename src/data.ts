@@ -194,10 +194,11 @@ export const ROUTE = {
   walkers: 5, // paths drawn across the grid; where they meet, the map joins, where they part, it branches
   restRows: [5, 10], // every place in these steps is a village: one halfway, one before the general
   eliteFrom: 3, // no elite in the first three steps
-  eliteShare: 0.18,
+  eliteShare: 0.5, // of the places an elite may stand on
   villageShare: 0.24,
   villageStock: 4, // recruits a village can spare
-  eliteCrowd: 1.3, // an elite island: this many more of the dead, one tier higher
+  eliteCrowd: 0.85, // an elite island: one tier higher, and this many of the dead (its difficulty is tuned by number)
+  bossCrowd: 1.15, // the general's island: this many of the dead besides the general
 };
 
 export type HeroKind = 'heroSword' | 'heroSpear' | 'heroGreat' | 'heroBow' | 'heroXbow';

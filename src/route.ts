@@ -47,21 +47,27 @@ export function makeRoute(seed: number, chapter: number): Route {
   // What each place is: a rest village at fixed steps; elsewhere fights, elites and villages, never two villages
   // or two elites in a row on any path.
   for (let r = 0; r < steps; r++) rows[r].forEach((p, i) => {
-    const before = r ? rows[r - 1].filter((q) => q.next.includes(i)).map((q) => q.type) : [];
+    const parents = r ? rows[r - 1].filter((q) => q.next.includes(i)) : [];
+    const before = parents.map((q) => q.type);
+    // an elite only where every way in had another way on
+    const canElite = r >= ROUTE.eliteFrom && parents.every((q) => q.next.length > 1);
     let type: PlaceType = 'battle';
     if (ROUTE.restRows.includes(r)) type = 'village';
-    else if (r > 0) for (let k = 0; k < 12; k++) {
-      const x = rand();
-      type = x < ROUTE.eliteShare && r >= ROUTE.eliteFrom ? 'elite' : x < ROUTE.eliteShare + ROUTE.villageShare ? 'village' : 'battle';
-      if (type !== 'battle' && before.includes(type)) continue;
-      if (type === 'village' && ROUTE.restRows.some((v) => Math.abs(v - r) === 1)) continue;
-      break;
+    else if (r > 0) {
+      type = canElite && rand() < ROUTE.eliteShare ? 'elite' : rand() < ROUTE.villageShare ? 'village' : 'battle';
+      if (type !== 'battle' && before.includes(type)) type = 'battle';
+      if (type === 'village' && ROUTE.restRows.some((v) => Math.abs(v - r) === 1)) type = 'battle';
     }
     p.type = type;
     if (type === 'village') { p.origin = ORIGIN_LIST[Math.floor(rand() * 3)]; p.stock = ROUTE.villageStock; }
     // the very first battle is always the familiar coast; after that any field
     else p.field = r === 0 ? 'coast' : FIELD_LIST[Math.floor(rand() * FIELD_LIST.length)];
   });
+  // An elite is a choice: from any place, at least one way on avoids it.
+  for (let r = 0; r < steps - 1; r++) for (const p of rows[r]) {
+    const next = p.next.map((j) => rows[r + 1][j]);
+    if (next.every((q) => q.type === 'elite')) next[0].type = 'battle';
+  }
   rows[steps][0].field = FIELD_LIST[Math.floor(rand() * FIELD_LIST.length)];
   return { chapter, rows, row: -1, col: 0, trail: [] };
 }
