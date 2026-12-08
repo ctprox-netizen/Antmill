@@ -184,7 +184,7 @@ export class View {
       this.instanced('rock', props.rock.map((m) => ({ m })), { cast: true, receive: true });
     }
     this.ground = terrain(b.island);
-    this.world.add(this.ground, ...scatter(b.island), ...buildings(b.island));
+    this.world.add(this.ground, rampPaths(b.island), ...scatter(b.island), ...buildings(b.island));
     // the island mirrored in a still, hazy sea: a flipped copy of the land below the water line, seen through it
     const above = [new THREE.Plane(new THREE.Vector3(0, 1, 0), -SEA_Y + 0.03)], below = [new THREE.Plane(new THREE.Vector3(0, -1, 0), SEA_Y - 0.03)];
     const mirror = new THREE.Group();
@@ -655,6 +655,35 @@ function rampAt(island: Island, x: number, z: number) {
   return ((wx - c.x) * d.x + (wz - c.z) * d.z) / (2 * TILE * TILE);
 }
 
+/** Each ramp gets a neat path laid over the grass: a straight band up the slope with clean edges and shallow steps. */
+function rampPaths(island: Island) {
+  const pos: number[] = [], col: number[] = [];
+  const light = new THREE.Color('#d8c4a0'), dark = new THREE.Color('#cab490');
+  const HALF = 0.42, LEN = TILE * 0.95, N = 10; // half width, half length along the slope, steps
+  for (const t of island.tiles.values()) {
+    if (t.ramp < 0) continue;
+    const c = toWorld(t), d = toWorld(DIRS[t.ramp]);
+    const len = Math.hypot(d.x, d.z), ax = d.x / len, az = d.z / len, sx = -az, sz = ax;
+    const pt = (u: number, v: number) => { const x = c.x + ax * u + sx * v, z = c.z + az * u + sz * v; return [x, groundAt(island, x, z) + 0.03, z]; };
+    for (let i = 0; i < N; i++) {
+      const u0 = -LEN + (2 * LEN * i) / N, u1 = -LEN + (2 * LEN * (i + 1)) / N;
+      const k = i % 2 ? light : dark;
+      for (const [v0, v1] of [[-HALF, 0], [0, HALF]]) {
+        const a = pt(u0, v0), b = pt(u1, v0), e = pt(u1, v1), f = pt(u0, v1);
+        pos.push(...a, ...e, ...b, ...a, ...f, ...e);
+        for (let j = 0; j < 6; j++) col.push(k.r, k.g, k.b);
+      }
+    }
+  }
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  geo.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
+  geo.computeVertexNormals();
+  const mesh = new THREE.Mesh(geo, new THREE.MeshLambertMaterial({ vertexColors: true, polygonOffset: true, polygonOffsetFactor: -2, side: THREE.DoubleSide }));
+  mesh.receiveShadow = true;
+  return mesh;
+}
+
 /** Small things on open grass (tufts, flowers, pebbles, bushes) so the flat ground isn't bare. Fixed per island. */
 function scatter(island: Island) {
   let seed = island.seed * 9301 + 49297;
@@ -737,19 +766,15 @@ function terrain(island: Island) {
   const nrm = geo.attributes.normal;
   const colors = new Float32Array(pos.count * 3);
   const grass = new THREE.Color('#a3ae74'), grass2 = new THREE.Color('#b1b97e'), high = new THREE.Color('#d9d8b0'), sand = new THREE.Color('#ece0c2'), foam = new THREE.Color('#f4efe2'),
-    rockTop = new THREE.Color('#e6d8c6'), rockFoot = new THREE.Color('#9c94a6'), dirt = new THREE.Color('#c6a87e'), cobble = new THREE.Color('#cfc5b2'), c = new THREE.Color();
+    rockTop = new THREE.Color('#e6d8c6'), rockFoot = new THREE.Color('#9c94a6'), cobble = new THREE.Color('#cfc5b2'), c = new THREE.Color();
   const rockAt = (y: number, x: number) => c.copy(rockFoot).lerp(rockTop, Math.min(1, (y - SEA_Y) / (LEVEL + SHORE))).multiplyScalar(0.96 + 0.04 * Math.sin(y * 30 + x * 2)); // pale at the lip, cool at the foot, faintly layered
   for (let i = 0; i < pos.count; i++) {
     const x = pos.getX(i), y = pos.getY(i), z = pos.getZ(i);
     c.copy(grass).lerp(grass2, 0.5 + 0.5 * Math.sin(x * 0.7) * Math.cos(z * 0.6));
     c.lerp(high, Math.min(1, Math.max(0, (y - SHORE) / LEVEL)) * 0.22); // higher ground a shade lighter, so levels read at a glance
     if (y < SEA_Y + 0.17) c.copy(sand);
-    const ramp = rampAt(island, x, z);
-    if (ramp !== null && y > SEA_Y + 0.17) { // a trodden dirt path with a step every so often, so ramps read at a glance
-      c.copy(dirt); // one flat colour
-    }
     if (island.field === 'town' && y > SEA_Y + 0.17) c.lerp(cobble, 0.75 + 0.03 * Math.sin(x * 5) * Math.sin(z * 5)); // paved streets
-    if (onCliff(island, x, z) || nrm.getY(i) < 0.75) rockAt(y, x); // cliffs and the shore wall
+    if (onCliff(island, x, z) || (nrm.getY(i) < 0.75 && rampAt(island, x, z) === null)) rockAt(y, x); // cliffs and the shore wall; a ramp's slope stays grass
     if (y > SEA_Y - 0.06 && y < SEA_Y + 0.08) c.lerp(foam, 0.75); // a pale line where rock meets water
     if (y <= SEA_Y - 0.06) c.copy(SEA);
     colors.set([c.r, c.g, c.b], i * 3);
