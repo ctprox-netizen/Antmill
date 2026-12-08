@@ -645,7 +645,7 @@ test('an elite band brings its own kinds and a much tougher captain in the last 
   army.island = 4; // before shamans rise elsewhere
   const b = startBattle(makeIsland(8, 'coast'), army, 8, false, 'ritual');
   assert.equal(b.waves.at(-1)![b.captain], 'shaman');
-  assert.ok(b.waves.flat().filter((k) => k === 'shaman').length >= 2, 'a ritual has several shamans');
+  assert.ok(b.waves.flat().filter((k) => k === 'shaman').length >= 2, 'a ritual has shamans besides its captain, before they rise elsewhere');
   b.wave = b.waves.length - 1; b.nextWave = 0; step(b, 0.01);
   const cap = b.units.find((u) => u.captain)!;
   const plain = b.units.find((u) => u.side === 'enemy' && u.kind === cap.kind && !u.captain && u.tier === 3);
