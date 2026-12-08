@@ -651,7 +651,7 @@ let tutorial = false;
 const coarse = matchMedia('(pointer: coarse)').matches;
 const COACH = [
   coarse ? '끌어서 아군 고르기' : '마우스로 끌어 아군 고르기',
-  `땅을 ${coarse ? '탭' : '클릭'}해 이동, 적을 눌러 공격. 언덕이 유리하다`,
+  `땅을 ${coarse ? '탭' : '클릭'}해 이동, 적을 눌러 공격. 카드를 끌어 놓아도 된다`,
   coarse ? '두 손가락: 이동·확대' : '오른쪽 끌기: 이동 · 휠: 확대',
   '안개가 끼면 망자가 온다. 근접끼리 붙어 서면 대열: 받는 피해 -30%',
 ];
