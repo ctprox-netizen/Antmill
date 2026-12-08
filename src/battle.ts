@@ -53,7 +53,6 @@ export interface Unit {
   lastHit?: number; // id of the foe it last struck (긴 자루: a fresh foe takes a harder first blow)
   stood?: boolean; standUntil?: number; // 최후의 저항
   highShot?: boolean; // 망루 나팔: its height bonus counts twice
-  inLine?: boolean; // 대열: a close-fighter shoulder to shoulder with another
   rallyUntil?: number; // 함성: a hero's kill nearby quickens its arm
   farBonus?: number; // 멀리 쏘기: range from a bow hero close by
   aimX?: number; aimZ?: number; // 큰 방패: where it last shot from
@@ -385,9 +384,6 @@ function aura(b: Battle, u: Unit, p: Perk, r: number) {
   return false;
 }
 
-/** 대열: another of its side who fights hand to hand stands at its shoulder. */
-const inLine = (b: Battle, u: Unit) =>
-  b.units.some((x) => x !== u && alive(x) && x.side === u.side && x.rising <= 0 && !UNITS[x.kind].ranged && d2(x, u) <= BATTLE.lineReach * (rel(b, 'royalBanner') ? 2 : 1));
 
 /** A commanding skill grows with the soldiers of its kind on the field: +10% a head, at most +60%. */
 const perHead = (b: Battle, side: Unit['side'], kind: (k: UnitKind) => boolean, each = 0.1) =>
@@ -527,7 +523,6 @@ function act(b: Battle, u: Unit, dt: number) {
   if (u.think <= 0 || (u.foe && !alive(u.foe))) {
     u.think = 0.25 + b.rand() * 0.1;
     if (u.side === 'ally' && !u.hero && UNITS[u.kind].ranged) u.farBonus = aura(b, u, 'farShot', 5) ? 1 : 0;
-    if (u.side === 'ally' && !u.hero && !UNITS[u.kind].ranged) u.inLine = u.form !== 'loose' && inLine(b, u); // 산개: no shoulder to lean on
     look(b, u);
   }
 
@@ -942,7 +937,7 @@ function might(b: Battle, u: Unit, shoot: boolean) {
   if (u.side !== 'ally') return m;
   if (rel(b, 'bloodFlag')) m *= 1 + 0.1 * Math.min(5, b.fury);
   if (soldier(u) && !shoot && !UNITS[u.kind].ranged && rel(b, 'whetstone')) m *= 1.08;
-  if (soldier(u) && UNITS[u.kind].antiCharge) m *= (rel(b, 'spearhead') ? 1.12 : 1) * (u.inLine && rel(b, 'coastFlag') ? 1.25 : 1);
+  if (soldier(u) && UNITS[u.kind].antiCharge) m *= (rel(b, 'spearhead') ? 1.12 : 1) * (u.form === 'wall' && rel(b, 'coastFlag') ? 1.25 : 1);
   if (UNITS[u.kind].antiCharge && aura(b, u, 'spearWall', 4)) m *= 1 + perHead(b, u.side, SPEARS, 0.15);
   if (XBOWS.has(u.kind) && aura(b, u, 'xbowDrill', 6)) m *= 1 + perHead(b, u.side, (k) => XBOWS.has(k), 0.08);
   return m;
@@ -1026,7 +1021,7 @@ function sweep(b: Battle, u: Unit) {
     if (Math.cos(Math.atan2(o.x - u.x, o.z - u.z) - u.facing) < G.sweepArc && d2(u, o) > 0.4) continue;
     let dmg = UNITS.general.dmg * u.power * G.sweepDmg * (1 + Math.max(0, u.tile.h - o.tile.h) * BATTLE.heightDmg);
     if (UNITS[o.kind].shield) dmg *= 0.5; // a shield takes the edge off
-    if (o.form === 'loose') dmg *= FORM.loose.area; // 산개: the sweep finds fewer of them
+    if (o.form === 'loose') dmg *= FORM.loose.area * (rel(b, 'royalBanner') ? 0.5 : 1); // 산개: the sweep finds fewer of them
     hurt(b, o, dmg, u, false);
   }
 }
@@ -1087,8 +1082,8 @@ export function hurt(b: Battle, o: Unit, dmg: number, by: Unit, ranged: boolean,
   if ((o.standUntil ?? 0) > b.t) dmg = 0; // 최후의 저항: nothing gets through
   if (has(o, 'guardian') || has(o, 'unyielding')) dmg *= has(o, 'guardian') ? 1.1 : 1.15; // the price of guarding others, of fighting on
   if ((o.braceUntil ?? 0) > b.t) dmg *= 0.5;
-  if (o.inLine) dmg *= rel(b, 'royalBanner') ? 0.55 : BATTLE.lineCut; // shoulder to shoulder, the blows glance off
-  if (o.form === 'wall') dmg *= ranged ? FORM.wall.arrows : FORM.wall.blows; // 방패벽
+  // 진형 (왕의 군기: what a formation guards against, it guards better)
+  if (o.form === 'wall') dmg *= (ranged ? FORM.wall.arrows : FORM.wall.blows) * (rel(b, 'royalBanner') ? 0.8 : 1); // 방패벽
   else if (o.form === 'wedge') dmg *= FORM.wedge.take;
   if ((o.dazeUntil ?? 0) > b.t) dmg *= MORALE.dazeTake; // 멈칫
   if (soldier(o)) { // the army's spoils that guard its soldiers

@@ -816,27 +816,6 @@ test('a camp and a meeting each give one of their two choices, once', () => {
   assert.ok(army.soldiers.some((s) => promotions(s).length > 0), 'someone can be promoted now');
 });
 
-test('대열: a close-fighter with another at its shoulder takes less, alone it takes it all', () => {
-  const army = start('mountain', 2, 7);
-  const b = startBattle(makeIsland(7), army, 7);
-  quiet(b);
-  const [a, c] = b.units.filter((u) => u.side === 'ally' && !u.hero && !UNITS[u.kind].ranged);
-  for (const u of b.units) if (u !== a && u !== c) u.fallen = true;
-  const foe: Unit = { ...a, id: 997, side: 'enemy', kind: 'skeleton', hero: false, armyId: 0, perks: undefined, x: a.x + 30 };
-  c.x = a.x + 0.8; c.z = a.z; a.think = 0;
-  step(b, 0.01);
-  assert.ok(a.inLine, 'in line');
-  let hp = a.hp;
-  hurt(b, a, 10, foe, false, true);
-  assert.ok(Math.abs(hp - a.hp - 10 * BATTLE.lineCut * (UNITS[a.kind].armor ?? 1)) < 1e-6);
-  c.x = a.x + 5; a.think = 0;
-  step(b, 0.01);
-  assert.ok(!a.inLine, 'alone');
-  hp = a.hp;
-  hurt(b, a, 10, foe, false, true);
-  assert.ok(Math.abs(hp - a.hp - 10 * (UNITS[a.kind].armor ?? 1)) < 1e-6);
-});
-
 /** A plain plan for a goal island: go shut the nearest open grave / go after the nearest marked shaman / hold by the chapel. */
 function goalPlan(b: Battle) {
   const ids = b.units.filter((u) => u.side === 'ally' && !u.fallen).map((u) => u.id);
@@ -890,7 +869,7 @@ test('진형: a shield wall takes fewer arrows and walks slower, a wedge hits it
   const foe = { ...w, id: 999, side: 'enemy', kind: 'archerSkel', form: undefined, hero: false } as Unit;
   setFormation(b, 'conscript', 'base');
   assert.ok(w.cd >= FORM.regroup);
-  for (const u of [w, o]) { u.hp = u.maxHp = 1000; u.inLine = false; }
+  for (const u of [w, o]) { u.hp = u.maxHp = 1000; }
   w.form = 'wall'; o.form = 'base';
   hurt(b, w, 20, foe, true); hurt(b, o, 20, foe, true);
   assert.ok(1000 - w.hp < (1000 - o.hp) * 0.7, 'the wall takes fewer arrows');

@@ -76,7 +76,6 @@ test('relics at work in battle: a canteen fills the melee, a sellsword joins, sh
   assert.ok(b.units.some((u) => u.armyId === -1));
   const foe = { ...sw(b), side: 'enemy' as const, kind: 'skeleton' as const, hero: false, id: 999 };
   const s1 = sw(plain), s2 = sw(b);
-  s1.inLine = s2.inLine = false;
   const h1 = s1.hp, h2 = s2.hp;
   hurt(plain, s1, 10, foe, false, true);
   hurt(b, s2, 10, foe, false, true);
