@@ -1,5 +1,5 @@
 // Screens, input and the game loop.
-import { BATTLE, CAMPAIGN, FIELDS, FIELD_LIST, foeTiers, lineup, HERO_LEVEL, FOES, WAVES, ORIGINS, PERKS, PERK_LEVELS, HERO_PERKS, PROMOTIONS, UNITS, promoteXp, type Field, type Perk, type UnitKind } from './data.ts';
+import { BATTLE, CAMPAIGN, FIELDS, FIELD_LIST, foeTiers, lineup, HERO_LEVEL, FOES, WAVES, ORIGINS, PERKS, PERK_LEVELS, HERO_PERKS, PROMOTIONS, ROUTE, UNITS, promoteXp, type Field, type Perk, type UnitKind } from './data.ts';
 import { makeIsland } from './island.ts';
 import {
   HERO_POOL, campaignWon, canHire, heroPower, heroesLeft, hire, joinHero, learn, newArmy, nextChapter, perkChoice, promote, promotions,
@@ -107,7 +107,7 @@ function renderCodex() {
     const power = (k: UnitKind, t: number) => (k === 'general' ? (t === 1 ? FOES.generalFirst : 1 + FOES.generalPerTier * (t - 1)) : FOES.tierPower ** (t - 1));
     $('codex-body').replaceChildren(...DEAD.map((k) => {
       const st = UNITS[k];
-      const from = k === 'general' ? '장군 칸 (3·6·9번째 줄)' : `${WAVES.from[k] ?? 1}번째 섬부터`;
+      const from = k === 'general' ? '장의 마지막 칸' : `${WAVES.from[k] ?? 1}번째 섬부터`;
       return el('div', { className: `entry dead${k === 'general' ? ' boss' : ''}` },
         el('div', { className: 'who' }, el('div', {}, el('b', {}, st.name), el('span', { className: 'cls' }, from), el('p', {}, st.note))),
         el('div', { className: 'tiers' }, ...[1, 2, 3].map((t) => el('div', { className: 'tier' },
@@ -207,8 +207,7 @@ $('reroll').onclick = () => { if (rerolls-- > 0) roll(); };
 $('go').onclick = () => { army = newArmy(draw.heroId, draw.kinds, runSeed); showMap(); };
 
 // ---------- the route map ----------
-const ICON = { battle: '⚔', village: '⌂', boss: '☠' } as const;
-const LABEL = { battle: '섬', village: '마을', boss: '망자 장군' } as const;
+const ICON = { battle: '⚔', elite: '⚔', village: '⌂', boss: '☠' } as const;
 
 function showMap() {
   fighting = false;
@@ -217,31 +216,38 @@ function showMap() {
   const r = army.route;
   $('map-title').textContent = `${r.chapter}장 · ${army.island}번째 섬을 향해`;
   $('map-gold').textContent = `금 ${army.gold} · 병사 ${army.soldiers.length}명`;
-  const W = 100, H = 84, cols = r.rows.length;
-  const pos = (row: number, i: number) => ({ x: 40 + row * W, y: 30 + ((i + 0.5) / r.rows[row].length) * H * 3 });
+  const W = 92, H = 70, cols = r.rows.length; // lanes far enough apart for two lines of label under a place
+  // steps left to right, lanes top to bottom; the general sits apart at the end
+  const pos = (row: number, i: number) => ({ x: 46 + row * W + (row === cols - 1 ? 24 : 0), y: 40 + r.rows[row][i].lane * H + (row % 2 ? 8 : -8) });
   const ns = 'http://www.w3.org/2000/svg';
   const svg = document.createElementNS(ns, 'svg');
-  svg.setAttribute('viewBox', `0 0 ${40 * 2 + (cols - 1) * W} ${H * 3 + 60}`);
+  svg.setAttribute('viewBox', `0 0 ${46 * 2 + (cols - 1) * W + 64} ${80 + (ROUTE.lanes - 1) * H + 24}`); // room for the general's name
   const open = new Set(choices(r));
+  const walked = (ri: number, i: number, j: number) => ri < r.row && r.trail[ri] === i && r.trail[ri + 1] === j;
   r.rows.forEach((row, ri) => row.forEach((p, i) => p.next.forEach((j) => {
     const a = pos(ri, i), b = pos(ri + 1, j);
     const line = document.createElementNS(ns, 'line');
     Object.entries({ x1: a.x, y1: a.y, x2: b.x, y2: b.y }).forEach(([k, v]) => line.setAttribute(k, String(v)));
-    if (ri < r.row && ri + 1 <= r.row) line.classList.add('walked');
+    if (walked(ri, i, j)) line.classList.add('walked');
+    else if (ri === r.row && i === r.col) line.classList.add('ahead');
     svg.append(line);
   })));
   r.rows.forEach((row, ri) => row.forEach((p, i) => {
     const { x, y } = pos(ri, i);
     const g = document.createElementNS(ns, 'g');
-    g.classList.add('place');
+    g.classList.add('place', p.type);
     const reachable = ri === r.row + 1 && open.has(i);
     if (reachable) g.classList.add('open');
     if (ri === r.row && i === r.col) g.classList.add('here');
-    if (ri <= r.row) g.classList.add('past');
-    const name = p.type === 'village' ? `${ORIGINS[p.origin!].name} 마을` : p.type === 'boss' ? `장군 · ${FIELDS[p.field!].name}` : FIELDS[p.field!].name;
-    g.innerHTML = `<circle cx="${x}" cy="${y}" r="22"/><text x="${x}" y="${y}">${ICON[p.type]}</text><text class="label" x="${x}" y="${y + 36}">${name}</text>`;
-    // what rises there: the next places only, where the island number is certain
-    if (p.field && ri === r.row + 1) g.innerHTML += `<text class="foes" x="${x}" y="${y + 50}">${foeLine(p.field, army.island)}</text>`;
+    if (ri < r.row || (ri === r.row && i !== r.col)) g.classList.add('past');
+    if (ri < r.row && r.trail[ri] === i) g.classList.add('been');
+    const name = p.type === 'village' ? `${ORIGINS[p.origin!].name} 마을` : p.type === 'boss' ? `망자 장군 · ${FIELDS[p.field!].name}`
+      : p.type === 'elite' ? `정예 · ${FIELDS[p.field!].name}` : FIELDS[p.field!].name;
+    const rad = p.type === 'boss' ? 30 : p.type === 'elite' ? 21 : 18;
+    g.innerHTML = `<title>${name}</title><circle cx="${x}" cy="${y}" r="${rad}"/><text x="${x}" y="${y}">${ICON[p.type]}</text>`;
+    // the next places are named, with what rises there (the island number is certain only for them)
+    if (reachable || p.type === 'boss') g.innerHTML += `<text class="label" x="${x}" y="${y + rad + 10}">${name}</text>`;
+    if (p.field && reachable) g.innerHTML += `<text class="foes" x="${x}" y="${y + rad + 21}">${foeLine(p.field, army.island, p.type === 'elite')}</text>`;
     if (reachable) {
       g.setAttribute('tabindex', '0');
       g.setAttribute('role', 'button');
@@ -255,8 +261,8 @@ function showMap() {
   $('route').replaceChildren(svg);
 }
 
-const foeLine = (f: Field, n: number) => {
-  const [lo, hi] = foeTiers(n);
+const foeLine = (f: Field, n: number, elite = false) => {
+  const [lo, hi] = foeTiers(n).map((t) => Math.min(3, t + (elite ? 1 : 0)));
   return `${lineup(f, n).join('·') || '망자'} · ${lo === hi ? lo : `${lo}~${hi}`}티어`;
 };
 
@@ -289,7 +295,7 @@ function showSetup(battleNext: boolean) {
   picked = null;
   beforeBattle = battleNext;
   if (battleNext) {
-    battle = startBattle(makeIsland(islandSeed(), here()?.field ?? 'coast'), army, islandSeed(), here()?.type === 'boss');
+    battle = startBattle(makeIsland(islandSeed(), here()?.field ?? 'coast'), army, islandSeed(), here()?.type === 'boss', here()?.type === 'elite');
     view.show(battle);
   }
   show('setup');
@@ -327,9 +333,10 @@ function renderTree() {
 
 let picked: Pick | null = null;
 function renderSetup() {
-  const boss = here()?.type === 'boss';
+  const boss = here()?.type === 'boss', elite = here()?.type === 'elite';
+  const warn = boss ? ' <span class="boss">· 망자 장군이 온다</span>' : elite ? ' <span class="boss">· 정예 망자 · 붙잡힌 병사가 있다</span>' : '';
   $('setup-title').innerHTML = beforeBattle
-    ? `${army.island}번째 섬 · ${FIELDS[here()!.field!].name}${boss ? ' <span class="boss">· 망자 장군이 온다</span>' : ''}<small class="note">${FIELDS[here()!.field!].note} · 주력 ${foeLine(here()!.field!, army.island)}</small>`
+    ? `${army.island}번째 섬 · ${FIELDS[here()!.field!].name}${warn}<small class="note">${FIELDS[here()!.field!].note} · 주력 ${foeLine(here()!.field!, army.island, elite)}</small>`
     : '부대';
   $('gold').textContent = `금 ${army.gold} · 병사 ${army.soldiers.length}/${CAMPAIGN.armySize}`;
   $('start').hidden = !beforeBattle;
@@ -380,7 +387,7 @@ function renderSetup() {
 }
 
 $('start').onclick = () => {
-  battle = startBattle(makeIsland(islandSeed(), here()?.field ?? 'coast'), army, islandSeed(), here()?.type === 'boss');
+  battle = startBattle(makeIsland(islandSeed(), here()?.field ?? 'coast'), army, islandSeed(), here()?.type === 'boss', here()?.type === 'elite');
   view.show(battle);
   show('hud');
   fighting = true;
@@ -442,13 +449,15 @@ function toast(text: string) {
 function finish(won: boolean) {
   fighting = false;
   const res = result(battle);
-  const rep = settle(army, res, battle.boss);
+  const rep = settle(army, res, battle.boss, battle.elite);
   $('end-title').textContent = won ? `${battle.n}번째 섬의 망자를 쓸어냈다` : '군대가 쓰러졌다';
   $('end-body').replaceChildren(
     el('p', {}, `금 +${rep.gold} (${won ? '승리, ' : ''}처치 ${[...res.kills.values()].reduce((a, b) => a + b, 0)}) · 가진 금 ${army.gold}`),
     el('p', {}, `병사 경험치 +${[...res.xp.values()].reduce((a, b) => a + b, 0)}` + (rep.survivors ? ` · 끝까지 버틴 병사 ${rep.survivors}명 각각 +${CAMPAIGN.survivorXp}` : '')),
     ...rep.levelUps.map((h) => el('p', { className: 'up' }, `${h.name} 레벨 ${h.level}!`)),
   );
+  if (rep.rescued) $('end-body').append(el('p', { className: 'up' }, `붙잡혀 있던 ${UNITS[rep.rescued].name}을(를) 구해냈다. 부대에 합류한다`));
+  else if (won && battle.elite) $('end-body').append(el('p', {}, '붙잡혀 있던 병사를 구했지만, 부대에 자리가 없어 고향으로 돌려보냈다'));
   // a hero that reached 3, 6 or 9 chooses a skill here (or later, in the roster)
   for (const h of army.heroes) if (perkChoice(h)) {
     const box = el('div', { className: 'perk-box' });

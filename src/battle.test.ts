@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { linked, makeIsland, steps } from './island.ts';
-import { campaignWon, learn, perkChoice, newArmy, rollStart, heroPower, promote, settle, hire, joinHero, type Army } from './army.ts';
+import { campaignWon, learn, perkChoice, newArmy, rollStart, heroPower, promote, settle, hire, joinHero, PRISONERS, type Army } from './army.ts';
 import { has, startBattle, step, result, tileAt, order, hurt, sight, type Battle, type Unit } from './battle.ts';
 import { DIRS, key, rng, toWorld } from './hex.ts';
 import { BATTLE, CAMPAIGN, FIELD_LIST, FIELDS, FOES, HERO_PERKS, PERKS, PERK_LEVELS, HERO_LEVEL, foeTier, foeTiers, lineup, ORIGINS, PROMOTIONS, UNITS, promoteXp, type Origin, type UnitKind } from './data.ts';
@@ -191,7 +191,7 @@ test('nobody dies for good, and nobody sits out: whoever fell fights in the next
   const army = start('coast', 1, 11);
   const [a] = army.soldiers;
   settle(army, { won: true, kills: new Map(), xp: new Map(), heroKills: new Map(), fallen: [a.id], fallenHeroes: [army.heroes[0].id] }, false);
-  assert.equal(army.soldiers.length, 2, 'still in the army');
+  assert.equal(army.soldiers.length, CAMPAIGN.startSoldiers, 'still in the army');
   const next = startBattle(makeIsland(11), army, 11);
   assert.ok(next.units.some((u) => !u.hero && u.armyId === a.id), 'fights again');
   assert.ok(next.units.some((u) => u.hero), 'the hero too');
@@ -552,3 +552,19 @@ test('after a kill, an ally turns on the next foe near its post instead of walki
   assert.equal(u.foe, tough, 'on the next foe');
 });
 const d2p = (a: { x: number; z: number }, p: { x: number; z: number }) => Math.hypot(a.x - p.x, a.z - p.z);
+
+test('an elite island is crowded and a tier up, and winning it frees a soldier', () => {
+  const army = newArmy(1, ['conscript'], 4);
+  army.island = 4;
+  const plain = startBattle(makeIsland(9, 'coast'), army, 9);
+  const elite = startBattle(makeIsland(9, 'coast'), army, 9, false, true);
+  const count = (b: typeof plain) => b.waves.flat().length;
+  assert.ok(count(elite) > count(plain));
+  assert.ok(Math.min(...elite.tiers.flat()) >= 2);
+  const before = army.soldiers.length;
+  const res = { won: true, kills: new Map(), xp: new Map(), heroKills: new Map(), fallen: [], fallenHeroes: [] };
+  const rep = settle(army, res, false, true);
+  assert.ok(rep.rescued && PRISONERS.includes(rep.rescued));
+  assert.equal(army.soldiers.length, before + 1);
+  assert.equal(settle(army, res, false, false).rescued, null);
+});

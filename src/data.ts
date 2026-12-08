@@ -81,7 +81,7 @@ export const UNITS: Record<UnitKind, UnitStats> = {
   charger: { name: '망자 돌격병', hp: 35, dmg: 8, cooldown: 1.2, range: MELEE, speed: 4.0, charge: true, note: '아주 빠르고 첫 타격 2배. 창병·창 대열에 막히면 멈추고 되받는다. 3티어는 달려올 때마다 돌격' },
   spearSkel: { name: '망자 창병', hp: 40, dmg: 7, cooldown: 1.4, range: MELEE + 0.4, speed: 1.5, antiCharge: true, note: '돌격을 멈춰 세운다: 우리 기병과 돌격의 천적' },
   shaman: { name: '망자 주술사', hp: 30, dmg: 4, cooldown: 1.8, range: 5, speed: 1.5, ranged: true, note: '뒤에서 저주를 쏘고, 6초마다 근처에 쓰러진 망자 하나를 체력 60%로 다시 일으킨다 (몸마다 한 번). 먼저 잡아야 할 표적' },
-  general: { name: '망자 장군', hp: 220, dmg: 16, cooldown: 1.8, range: MELEE + 0.3, speed: 1.4, armor: 0.8, note: '장군 칸 섬의 마지막 웨이브에 나온다. 받는 피해 80%, 큰 도끼에 맞으면 밀려난다. 쓰러뜨리면 장수 영입' },
+  general: { name: '망자 장군', hp: 220, dmg: 16, cooldown: 1.8, range: MELEE + 0.3, speed: 1.4, armor: 0.8, note: '장의 마지막 섬, 마지막 웨이브에 나온다. 받는 피해 80%, 큰 도끼에 맞으면 밀려난다. 쓰러뜨리면 장수 영입' },
 };
 
 export const ORIGINS: Record<Origin, { name: string; recruit: UnitKind; blurb: string }> = {
@@ -140,7 +140,7 @@ export const BATTLE = {
 /** Enemies per wave on the nth island fought (1-based). A boss island adds a general to its last wave. */
 export const WAVES = {
   base: [2, 2, 3], // gentle: a run starts with one hero and two recruits
-  growth: [1, 1, 1], // slow: the dead grow by tier (FOES) more than by number
+  growth: [0.7, 0.7, 0.7], // slow: the dead grow by tier (FOES) more than by number; a chapter has some 8 islands
   // from which island each kind of undead starts to rise (before that, its share goes to plain skeletons)
   from: { charger: 1, shieldSkel: 2, archerSkel: 3, armoredSkel: 4, spearSkel: 4, shaman: 5 } as Partial<Record<UnitKind, number>>,
 };
@@ -185,15 +185,19 @@ export const FIELDS: Record<Field, { name: string; note: string; trees: number; 
     mix: { charger: 0.1, shieldSkel: 0.2, archerSkel: 0.1, armoredSkel: 0.18, spearSkel: 0.1, shaman: 0.06 } },
 };
 export const FIELD_LIST = Object.keys(FIELDS) as Field[];
-export const wavesFor = (n: number) => WAVES.base.map((b, i) => b + (n - 1) * WAVES.growth[i]);
+export const wavesFor = (n: number) => WAVES.base.map((b, i) => b + (n - 1) * WAVES.growth[i]); // fractional: rounded per field
 
-/** The route map: rows of places to pick from, left to right. Boss rows hold one island everyone must pass. */
+/** The route map of a chapter: steps of places to pick from, left to right, then the general alone. */
 export const ROUTE = {
-  rows: 9,
-  bossRows: [2, 5, 8],
-  width: [2, 3], // places per ordinary row, min and max
-  villageShare: 0.35,
-  villageStock: 3, // recruits a village can spare
+  rows: 12, // 11 steps and the general
+  lanes: 6,
+  walkers: 5, // paths drawn across the grid; where they meet, the map joins, where they part, it branches
+  restRows: [5, 10], // every place in these steps is a village: one halfway, one before the general
+  eliteFrom: 3, // no elite in the first three steps
+  eliteShare: 0.18,
+  villageShare: 0.24,
+  villageStock: 4, // recruits a village can spare
+  eliteCrowd: 1.3, // an elite island: this many more of the dead, one tier higher
 };
 
 export type HeroKind = 'heroSword' | 'heroSpear' | 'heroGreat' | 'heroBow' | 'heroXbow';
@@ -250,7 +254,7 @@ export const HERO_PERKS: Record<HeroKind, [Perk, Perk][]> = {
 export const CAMPAIGN = {
   chapters: 1, // beat the last general of this chapter and the run is won (3 planned; only the first is built)
   armySize: 18, // soldiers; heroes come on top
-  startSoldiers: 2,
+  startSoldiers: 3, // a run has one hero until the chapter's general falls, so it starts with more soldiers
   startGold: 40, // enough for one hire at the first village
   rerolls: 3, // free re-draws of the starting hero and recruits
   // soldiers learn most from a kill, a little from any foe that falls near them, and survivors of a win learn some more

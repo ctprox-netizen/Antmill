@@ -7,7 +7,7 @@ export type At = 'map' | 'here';
 export interface Saved { army: Army; at: At }
 
 const KEY = 'isles-run';
-const FORMAT = 2; // 2: heroes by weapon, with skills
+const FORMAT = 3; // 2: heroes by weapon, with skills; 3: the branching chapter map
 
 type Store = Pick<Storage, 'getItem' | 'setItem' | 'removeItem'>;
 

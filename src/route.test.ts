@@ -1,17 +1,33 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { makeRoute, choices, go, finished } from './route.ts';
+import { makeRoute, choices, go, finished, type Route } from './route.ts';
 import { ROUTE } from './data.ts';
 
-test('every place can be reached and leads on to the end', () => {
+/** Every path from the start to the general, as lists of place types. */
+const paths = (r: Route) => {
+  const out: string[][] = [];
+  const walk = (row: number, i: number, acc: string[]) => {
+    const p = r.rows[row][i], here = [...acc, p.type];
+    if (row === r.rows.length - 1) out.push(here);
+    else p.next.forEach((j) => walk(row + 1, j, here));
+  };
+  r.rows[0].forEach((_, i) => walk(0, i, []));
+  return out;
+};
+
+test('every place can be reached and leads on to the general', () => {
   for (let seed = 1; seed <= 200; seed++) {
     const r = makeRoute(seed, 1);
     assert.equal(r.rows.length, ROUTE.rows);
+    assert.deepEqual(r.rows.at(-1)!.map((p) => p.type), ['boss']);
+    assert.ok(r.rows[0].length >= 2, `seed ${seed} starts with one choice`);
     r.rows.forEach((row, i) => {
-      if (ROUTE.bossRows.includes(i)) assert.deepEqual(row.map((p) => p.type), ['boss']);
-      if (i === 0) assert.ok(row.every((p) => p.type === 'battle'));
+      if (i === 0) assert.ok(row.every((p) => p.type === 'battle' && p.field === 'coast'));
+      if (ROUTE.restRows.includes(i)) assert.ok(row.every((p) => p.type === 'village'));
+      if (i < ROUTE.eliteFrom) assert.ok(row.every((p) => p.type !== 'elite'));
       for (const p of row) {
         if (p.type === 'village') assert.ok(p.origin && p.stock > 0);
+        else assert.ok(p.field);
         if (i < r.rows.length - 1) assert.ok(p.next.length > 0, `seed ${seed} row ${i} dead end`);
         for (const j of p.next) assert.ok(j >= 0 && j < r.rows[i + 1].length);
       }
@@ -20,10 +36,24 @@ test('every place can be reached and leads on to the end', () => {
   }
 });
 
-test('walking the route only allows linked places', () => {
+test('the map branches, and no path has two villages or two elites in a row', () => {
+  let elites = 0, branches = 0;
+  for (let seed = 1; seed <= 200; seed++) {
+    const r = makeRoute(seed, 1);
+    for (const path of paths(r)) for (let i = 1; i < path.length; i++)
+      if (path[i] === path[i - 1]) assert.ok(path[i] === 'battle', `seed ${seed}: ${path.join(' ')}`);
+    elites += r.rows.flat().filter((p) => p.type === 'elite').length;
+    branches += r.rows.flat().filter((p) => p.next.length > 1).length;
+  }
+  assert.ok(elites / 200 >= 2, `elites per map ${elites / 200}`);
+  assert.ok(branches / 200 >= 4, `forks per map ${branches / 200}`);
+});
+
+test('walking the route only allows linked places, and keeps the trail', () => {
   const r = makeRoute(3, 1);
   assert.deepEqual(choices(r), r.rows[0].map((_, i) => i));
   while (!finished(r)) go(r, choices(r)[0]);
+  assert.equal(r.trail.length, ROUTE.rows);
   assert.deepEqual(choices(r), []);
   assert.throws(() => go(r, 0));
 });

@@ -1,6 +1,6 @@
 // One island battle to the last man, simulated without any drawing. Every unit moves and fights on its own;
 // tiles only decide where you can walk (cliffs need a ramp) and how high you stand.
-import { BATTLE, CAMPAIGN, FIELDS, FOES, MELEE, PERKS, UNITS, WAVES, foeTier, wavesFor, type Perk, type UnitKind } from './data.ts';
+import { BATTLE, CAMPAIGN, FIELDS, FOES, MELEE, PERKS, ROUTE, UNITS, WAVES, foeTier, wavesFor, type Perk, type UnitKind } from './data.ts';
 import { dist, fromWorld, key, neighbours, rng, toWorld } from './hex.ts';
 import { linked, propAt, steps, walk, type Island, type Tile } from './island.ts';
 import { heroPower, type Army, type BattleResult } from './army.ts';
@@ -67,6 +67,7 @@ export interface Battle {
   island: Island;
   n: number; // which island of the run, from 1
   boss: boolean;
+  elite: boolean; // more of the dead, a tier higher: they hold a prisoner
   waves: UnitKind[][];
   tiers: number[][]; // the tier of each in waves
   wave: number; // the next wave to rise
@@ -82,12 +83,12 @@ export interface Battle {
   nextId: number;
 }
 
-export function startBattle(island: Island, army: Army, seed: number, boss = false): Battle {
+export function startBattle(island: Island, army: Army, seed: number, boss = false, elite = false): Battle {
   const n = army.island;
   // each field has its own mix of the dead; a kind not risen yet this far in leaves its places to plain skeletons
   const mixRand = rng(seed * 31 + 7);
   const mix = Object.entries(FIELDS[island.field].mix).filter(([k]) => n >= (WAVES.from[k as UnitKind] ?? 1)) as [UnitKind, number][];
-  const waves = wavesFor(n).map((c) => Math.round(c * (FIELDS[island.field].crowd ?? 1))).map((count) => {
+  const waves = wavesFor(n).map((c) => Math.round(c * (FIELDS[island.field].crowd ?? 1) * (elite ? ROUTE.eliteCrowd : 1))).map((count) => {
     const kinds: UnitKind[] = [];
     for (const [k, share] of mix) for (let c = Math.floor(share * count + mixRand()); c > 0 && kinds.length < count; c--) kinds.push(k);
     while (kinds.length < count) kinds.push('skeleton');
@@ -95,9 +96,9 @@ export function startBattle(island: Island, army: Army, seed: number, boss = fal
     return kinds;
   });
   if (boss) waves[waves.length - 1].push('general');
-  const tiers = waves.map((w) => w.map(() => foeTier(n, mixRand)));
+  const tiers = waves.map((w) => w.map(() => Math.min(3, foeTier(n, mixRand) + (elite ? 1 : 0))));
   const b: Battle = {
-    island, n, boss, waves, tiers, wave: 0, nextWave: BATTLE.firstWave, t: 0, units: [], phase: 'fight', fog: new Set(), fogUntil: Infinity,
+    island, n, boss, elite, waves, tiers, wave: 0, nextWave: BATTLE.firstWave, t: 0, units: [], phase: 'fight', fog: new Set(), fogUntil: Infinity,
     events: [], won: null, rand: rng(seed), nextId: 1,
   };
   // the army starts together at its camp; everyone fights, whoever fell last time too
