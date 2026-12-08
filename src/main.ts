@@ -1,8 +1,8 @@
 // Screens, input and the game loop.
-import { BATTLE, CAMP, CAMPAIGN, ELITES, EVENTS, FIELDS, FIELD_LIST, foeTiers, lineup, HERO_LEVEL, FOES, WAVES, ORIGINS, PERKS, PERK_LEVELS, HERO_PERKS, PROMOTIONS, RELICS, RELIC_DROP, RELIC_LIST, ROUTE, UNITS, promoteXp, type Field, type Perk, type RelicId, type UnitKind } from './data.ts';
+import { BATTLE, CAMP, CAMPAIGN, ELITES, EVENTS, FIELDS, FIELD_LIST, foeTiers, lineup, HERO_LEVEL, FOES, WAVES, ORIGINS, PERKS, PERK_LEVELS, HERO_PERKS, PROMOTIONS, RELICS, RELIC_DROP, RELIC_LIST, ROUTE, UNITS, MASTERY, finalKind, promoteCost, type Field, type Perk, type RelicId, type UnitKind } from './data.ts';
 import { makeIsland } from './island.ts';
 import {
-  HERO_POOL, campaignWon, canHire, heroPower, heroesLeft, hire, joinHero, learn, newArmy, nextChapter, perkChoice, promote, promotions,
+  HERO_POOL, campaignWon, canHire, heroPower, heroesLeft, hire, joinHero, learn, newArmy, nextChapter, perkChoice, promote, promotions, nextXp,
   rollStart, settle, canChoose, makeCamp, meet, type Army, type Hero, armyCap, choose, fits, hireCost, price, wares,
 } from './army.ts';
 import { PLACE_ART, RELIC_ART } from './relicArt.ts';
@@ -534,9 +534,9 @@ function treeOf(origin: keyof typeof ORIGINS): HTMLElement {
     const st = UNITS[k], mine = treeFromTitle ? [] : army.soldiers.filter((s) => s.kind === k);
     const ready = mine.some((s) => promotions(s).length);
     const card = el('button', { className: `tnode t${st.tier}${mine.length || treeFromTitle ? ' own' : ''}${ready ? ' ready' : ''}`, disabled: !mine.length && !treeFromTitle,
-      onclick: () => { if (!treeFromTitle) { picked = { kind: k, count: mine.length }; backToRoster(); } else { const n = document.querySelector('#codex .unit-note'); if (n) n.textContent = `${st.name} · 방어 ${st.def ?? 0} · 명중 ${st.acc ?? 95} · 회피 ${st.eva ?? 0} · ${st.note}`; } } },
-      el('img', { src: portrait(k), alt: '' }), el('b', {}, st.name.replace(/^\S+ /, '')), el('small', {}, `${st.tier}티어 · ${st.ranged ? '원거리' : '근접'}`),
-      ...(mine.length ? [el('i', {}, `×${mine.length}`)] : []));
+      onclick: () => { if (!treeFromTitle) { picked = { kind: k, count: mine.length }; backToRoster(); } else { const n = document.querySelector('#codex .unit-note'); if (n) n.textContent = `${st.name} · 방어 ${st.def ?? 0} · 명중 ${st.acc ?? 95} · 회피 ${st.eva ?? 0} · ${st.note}${finalKind(k) ? ` · 숙련 ★: ${MASTERY.note[k]}` : ''}`; } } },
+      el('img', { src: portrait(k), alt: '' }), el('b', {}, st.name.replace(/^\S+ /, '')), el('small', {}, `${st.tier}티어 · ${finalKind(k) ? '완성 ★' : st.ranged ? '원거리' : '근접'}`),
+      ...(mine.length ? [el('i', {}, `×${mine.length}`)] : []), ...(finalKind(k) ? [el('em', { className: 'fast' }, `승급 ${MASTERY.fastXp}`)] : []));
     card.title = st.note;
     const kids = PROMOTIONS[k] ?? [];
     return el('div', { className: 'br' }, card, ...(kids.length ? [el('div', { className: 'kids' }, ...kids.map(node))] : []));
@@ -575,7 +575,8 @@ function renderSetup() {
   for (const x of army.soldiers) kinds.set(x.kind, (kinds.get(x.kind) ?? 0) + 1);
   for (const [k, n] of [...kinds].sort((a, b) => (UNITS[a[0]].tier ?? 0) - (UNITS[b[0]].tier ?? 0))) {
     const ready = army.soldiers.filter((x) => x.kind === k && promotions(x).length).length;
-    line({ kind: k, count: n }, swatch(k, `${UNITS[k].tier}티어 ${UNITS[k].name}`), `×${n}${ready ? ` · 승급 ${ready}` : ''}`, !!picked && 'kind' in picked && picked.kind === k);
+    const stars = army.soldiers.filter((x) => x.kind === k && x.star).length;
+    line({ kind: k, count: n }, swatch(k, `${UNITS[k].tier}티어 ${UNITS[k].name}${stars ? ' ★' : ''}`), `×${n}${stars ? ` · ★${stars}` : ''}${ready ? ` · 승급 ${ready}` : ''}`, !!picked && 'kind' in picked && picked.kind === k);
   }
   if (!army.soldiers.length) rows.push(el('p', { className: 'empty' }, '병사가 없습니다. 마을에서 고용하세요'));
   $('squads').replaceChildren(...rows);
@@ -591,8 +592,12 @@ function renderSetup() {
     const kind = picked.kind;
     const mine = army.soldiers.filter((x) => x.kind === kind);
     const ready = mine.filter((x) => promotions(x).length);
-    if (PROMOTIONS[kind]) extra.push(el('p', { className: 'sub' }, `경험 ${Math.max(...mine.map((x) => x.xp))}/${promoteXp(kind)} · 승급: ${PROMOTIONS[kind]!.map((k) => UNITS[k].name).join(' / ')}`));
-    else extra.push(el('p', { className: 'sub' }, '최고 티어'));
+    if (PROMOTIONS[kind]) extra.push(el('p', { className: 'sub' }, `경험 ${Math.max(...mine.map((x) => x.xp))} · 승급: ${PROMOTIONS[kind]!.map((k) => `${UNITS[k].name} ${promoteCost(kind, k)}`).join(' / ')}`));
+    else if (finalKind(kind)) {
+      const stars = mine.filter((x) => x.star).length, rest = mine.filter((x) => !x.star);
+      extra.push(el('p', { className: 'sub' }, `숙련 ★ ${stars}/${mine.length}${rest.length ? ` · 경험 ${Math.max(...rest.map((x) => x.xp))}/${nextXp(rest[0])}` : ''}`),
+        el('p', { className: 'sub star-note' }, `★ 체력·공격 +${Math.round(((MASTERY.power[kind] ?? 1.3) - 1) * 100)}%, 방어 +${MASTERY.def} · ${MASTERY.note[kind]}`));
+    } else extra.push(el('p', { className: 'sub' }, '최고 티어'));
     if (ready.length) extra.push(el('div', { className: 'acts' }, ...promotions(ready[0]).map((to) =>
       el('button', { onclick: () => { promote(ready[0], to); keep(); picked = { kind: to }; renderSetup(); } }, `1명 ${UNITS[to].name}(으)로 승급`))));
   }
@@ -804,6 +809,7 @@ function finish(won: boolean) {
       ...rep.levelUps.map((h) => el('p', { className: 'up' }, `${h.name} 레벨 ${h.level}!`)),
       ...(won && fresh.size ? [el('p', { className: 'up promo' }, `승급 가능: ${[...fresh].map(([k, n]) => `${UNITS[k].name}${n > 1 ? ` ×${n}` : ''}`).join(', ')}`)] : []),
       ...(won && (fresh.size || waiting) ? [el('p', { className: 'sub' }, `'부대'에서 승급${waiting ? ` · 대기 ${waiting}명` : ''}`)] : []),
+      ...(rep.mastered.length ? [el('p', { className: 'up star' }, `숙련 ★ 달성: ${[...new Set(rep.mastered)].map((k) => `${UNITS[k].name}${rep.mastered.filter((x) => x === k).length > 1 ? ` ×${rep.mastered.filter((x) => x === k).length}` : ''}`).join(', ')}`)] : []),
       ...(rep.rescued ? [el('p', { className: 'up' }, `포로 구출: ${UNITS[rep.rescued].name} 합류`)] : won && battle.elite ? [el('p', {}, '포로 구출 · 자리 없어 귀환')] : []),
       ...(army.offer?.length ? [el('p', { className: 'up' }, '정예 전리품: 다음에 선택')] : []));
   });
@@ -927,13 +933,13 @@ function foeAt(x: number, y: number, reach = 44) {
 /** Order the selection to a screen point: attack the foe there, else walk there, hitting only what is in reach on the way.
  *  The same spot again straight away makes it an 어택 땅: they stop to fight what they meet, then walk on. False if it is off the island. */
 let lastGround = { x: 0, y: 0, t: -1e9 };
-function command(x: number, y: number) {
+function command(x: number, y: number, attackMove = false) {
   const foe = foeAt(x, y);
   if (foe) { attack(battle, [...view.selected], foe); view.showMarker(foe.x, foe.z, foe); lastGround.t = -1e9; }
   else {
     const hit = view.pick(x, y);
     if (!hit) return false;
-    const now = performance.now(), fight = now - lastGround.t < 350 && Math.hypot(x - lastGround.x, y - lastGround.y) < 40;
+    const now = performance.now(), fight = attackMove || (now - lastGround.t < 350 && Math.hypot(x - lastGround.x, y - lastGround.y) < 40);
     lastGround = fight ? { x, y, t: -1e9 } : { x, y, t: now };
     order(battle, [...view.selected], hit, false, fight);
     view.showMarker(hit.x, hit.z, undefined, !fight);
@@ -976,7 +982,7 @@ $('cards').addEventListener('pointerdown', (e) => {
     if (!dragging) return;
     dragging = false; justDragged = true;
     ghost.hidden = true; view.aim(null);
-    if (ev.type === 'pointerup' && !overCards(ev)) { const a = aim(ev); command(a.x, a.y); }
+    if (ev.type === 'pointerup' && !overCards(ev)) { const a = aim(ev); command(a.x, a.y, true); } // a card dropped on the ground: 어택 땅
   };
   c.addEventListener('pointermove', move); c.addEventListener('pointerup', up); c.addEventListener('pointercancel', up);
 });

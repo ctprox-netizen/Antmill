@@ -4,7 +4,7 @@ import { linked, makeIsland, steps } from './island.ts';
 import { campaignWon, learn, perkChoice, newArmy, rollStart, heroPower, promote, settle, hire, joinHero, PRISONERS, makeCamp, meet, canChoose, promotions, type Army } from './army.ts';
 import { attack, has, hitChance, startBattle, step, result, tileAt, order, hurt, sight, type Battle, type Unit } from './battle.ts';
 import { DIRS, key, rng, toWorld } from './hex.ts';
-import { BATTLE, CAMPAIGN, GENERAL, FIELD_LIST, FIELDS, FOES, HERO_PERKS, PERKS, PERK_LEVELS, HERO_LEVEL, foeTier, foeTiers, lineup, ORIGINS, PROMOTIONS, ROUTE, UNITS, promoteXp, type Origin, type UnitKind } from './data.ts';
+import { BATTLE, CAMPAIGN, GENERAL, FIELD_LIST, FIELDS, FOES, HERO_PERKS, PERKS, PERK_LEVELS, HERO_LEVEL, foeTier, foeTiers, lineup, ORIGINS, PROMOTIONS, ROUTE, UNITS, MASTERY, finalKind, promoteXp, type Origin, type UnitKind } from './data.ts';
 import { choices, go, type Place } from './route.ts';
 
 const start = (o: Origin, hero: number, seed: number) => newArmy(hero, Array(CAMPAIGN.startSoldiers).fill(ORIGINS[o].recruit), seed);
@@ -259,6 +259,27 @@ test('every origin: one recruit whose tree reaches tier 4; each step goes up one
   s.xp++;
   promote(s, 'pikeman');
   assert.equal(s.kind, 'pikeman');
+});
+
+test('a line that ends at tier 3 is reached sooner, and keeps learning into 숙련 ★: stronger, with its own edge', () => {
+  const army = start('coast', 1, 9);
+  const s = army.soldiers[0];
+  s.kind = 'swordsman'; s.xp = MASTERY.fastXp;
+  assert.deepEqual(promotions(s), ['guardsman', 'javelineer'], 'the tier-3 ends come at 40, the rider line still at 60');
+  promote(s, 'javelineer');
+  assert.equal(s.xp, 0);
+  const res = { won: true, kills: new Map(), xp: new Map([[s.id, MASTERY.xp + 5]]), heroKills: new Map(), fallen: [], fallenHeroes: [] };
+  const rep = settle(army, res, false);
+  assert.ok(s.star && rep.mastered.includes('javelineer'), 'mastered after the fight');
+  assert.ok(s.xp < MASTERY.xp);
+  assert.equal(settle(army, { ...res, xp: new Map([[s.id, 500]]) }, false).mastered.length, 0, 'only once');
+  // in battle: tougher, two more javelins
+  const b = startBattle(makeIsland(9), army, 9);
+  const u = b.units.find((x) => x.armyId === s.id && x.side === 'ally')!;
+  assert.ok(u.star && u.power === MASTERY.power.javelineer && u.maxHp === Math.round(UNITS.javelineer.hp * MASTERY.power) || u.maxHp > UNITS.javelineer.hp);
+  assert.equal(u.ammo, UNITS.javelineer.ammo! + MASTERY.ammo);
+  assert.ok(Object.keys(MASTERY.note).every((k) => finalKind(k as UnitKind)), 'every star note belongs to a line end');
+  assert.equal(Object.keys(UNITS).filter((k) => finalKind(k as UnitKind)).length, Object.keys(MASTERY.note).length, 'and every line end has one');
 });
 
 test('nobody dies for good, and nobody sits out: whoever fell fights in the next battle', () => {

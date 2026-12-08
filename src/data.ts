@@ -44,7 +44,7 @@ export const UNITS: Record<UnitKind, UnitStats> = {
   phalanx: { name: '해안 방진대장', shield: 0.5, tier: 4, origin: 'coast', hp: 190, dmg: 16, cooldown: 1.4, range: MELEE + 0.6, speed: 1.8, antiCharge: true, def: 6, note: '돌격 저지. 높은 방어, 화살 절반' },
   swordsman: { name: '해안 검방병', shield: 0.5, tier: 2, origin: 'coast', hp: 91, dmg: 9, cooldown: 1.0, range: MELEE, speed: 2.1, def: 3, eva: 10, note: '균형형 방패병. 화살 절반' },
   guardsman: { name: '해안 근위병', shield: 0.4, tier: 3, origin: 'coast', hp: 143, dmg: 12, cooldown: 1.0, range: MELEE, speed: 1.9, def: 5, eva: 5, note: '호위: 옆 아군 피해 20% 대신 받음' },
-  javelineer: { name: '해안 투창병', shield: 0.6, ammo: 5, pierce: 0.5, melee: { dmg: 12, cooldown: 1.1 }, tier: 3, origin: 'coast', hp: 85, dmg: 20, cooldown: 2.6, range: 4.5, speed: 2.2, ranged: true, def: 1, acc: 80, eva: 10, note: '투창 5자루: 맞으면 경직. 관통 50%' },
+  javelineer: { name: '해안 투창병', shield: 0.6, ammo: 5, closeIn: 1.4, pierce: 0.5, melee: { dmg: 12, cooldown: 1.1 }, tier: 3, origin: 'coast', hp: 85, dmg: 20, cooldown: 2.6, range: 4.5, speed: 2.2, ranged: true, def: 1, acc: 80, eva: 10, note: '투창 5자루: 맞으면 경직. 관통 50%' },
   crossbow: { name: '해안 석궁병', pierce: 0.5, tier: 2, origin: 'coast', hp: 35, dmg: 15, cooldown: 2.8, range: 8, speed: 2.0, ranged: true, acc: 90, eva: 5, note: '한 방이 강함. 관통 50%' },
   arbalest: { name: '해안 중석궁병', pierce: 0.7, tier: 3, origin: 'coast', hp: 40, dmg: 22, cooldown: 3.7, range: 10, speed: 1.9, ranged: true, def: 1, acc: 95, note: '최장 사거리, 관통 70%. 장전 느림' },
   lancer: { name: '해안 창기병', tier: 3, origin: 'coast', mounted: true, charge: true, hp: 108, dmg: 12, cooldown: 1.4, range: MELEE + 0.3, speed: 4.0, def: 3, eva: 10, note: '평지 돌격 2배, 빠지면 다시 돌격. 창병에 막힘' },
@@ -55,7 +55,7 @@ export const UNITS: Record<UnitKind, UnitStats> = {
   axeman: { name: '산악 도끼병', shieldBreak: 1.5, tier: 2, origin: 'mountain', hp: 91, dmg: 14, cooldown: 1.6, range: MELEE, speed: 1.8, def: 2, acc: 90, eva: 5, note: '크게 베기. 방패에 1.5배' },
   warlord: { name: '산악 양손도끼병', shieldBreak: 1.5, cleave: 2, tier: 3, origin: 'mountain', hp: 118, dmg: 20, cooldown: 2.0, range: MELEE + 0.2, speed: 1.8, def: 3, acc: 85, note: '앞의 적 셋 베기. 방패에 1.5배' },
   berserker: { name: '산악 광전사', shieldBreak: 1.5, tier: 4, origin: 'mountain', hp: 180, dmg: 18, cooldown: 0.9, range: MELEE, speed: 2.4, def: 3, acc: 90, eva: 15, note: '쌍도끼 연타. 체력 절반 아래: 분노' },
-  axethrower: { name: '산악 투척도끼병', shieldBreak: 1.5, ammo: 4, melee: { dmg: 13, cooldown: 1.4 }, tier: 3, origin: 'mountain', hp: 90, dmg: 18, cooldown: 2.2, range: 4, speed: 1.9, ranged: true, def: 1, acc: 75, eva: 10, note: '투척 도끼 4자루: 맞으면 경직. 방패에 1.5배' },
+  axethrower: { name: '산악 투척도끼병', shieldBreak: 1.5, ammo: 4, closeIn: 1.4, melee: { dmg: 13, cooldown: 1.4 }, tier: 3, origin: 'mountain', hp: 90, dmg: 18, cooldown: 2.2, range: 4, speed: 1.9, ranged: true, def: 1, acc: 75, eva: 10, note: '투척 도끼 4자루: 맞으면 경직. 방패에 1.5배' },
   shieldbearer: { name: '산악 방패병', shield: 0.5, tier: 2, origin: 'mountain', hp: 124, dmg: 6, cooldown: 1.4, range: MELEE, speed: 1.6, def: 4, note: '방패벽: 뒤 아군 화살 피해 -25%' },
   ironclad: { name: '산악 중갑병', shield: 0.45, tier: 3, origin: 'mountain', hp: 156, dmg: 9, cooldown: 1.4, range: MELEE, speed: 1.5, def: 6, note: '높은 방어력. 화살에 강함' },
   ironwall: { name: '산악 철벽수호병', shield: 0.35, tier: 4, origin: 'mountain', hp: 208, dmg: 11, cooldown: 1.4, range: MELEE, speed: 1.5, def: 8, note: '최고 방어력. 도발: 망자가 먼저 노림' },
@@ -112,6 +112,29 @@ export const PROMOTIONS: Partial<Record<UnitKind, UnitKind[]>> = {
 };
 /** Experience a soldier of this kind needs to be promoted. */
 export const promoteXp = (k: UnitKind) => [0, 20, 60, 140][UNITS[k].tier ?? 1];
+/** A kind whose line ends at tier 3: reached sooner, and it can still grow into 숙련 ★. */
+export const finalKind = (k: UnitKind) => UNITS[k].tier === 3 && !PROMOTIONS[k];
+/** What one step up costs: a line that ends at tier 3 is reached sooner. */
+export const promoteCost = (from: UnitKind, to: UnitKind) => (finalKind(to) ? MASTERY.fastXp : promoteXp(from));
+/** 숙련 ★: a soldier at the end of a tier-3 line that keeps learning. */
+export const MASTERY = {
+  fastXp: 40, // tier 2 to a tier-3 line end, instead of 60
+  xp: 100, // more experience after that for the star
+  power: { guardsman: 1.3, javelineer: 2.1, axethrower: 2.1, arbalest: 1.25, repeater: 1.9, swordbow: 1.7, bladedancer: 1.4, horseArcher: 1.9 } as Partial<Record<UnitKind, number>>, // health and damage: the lines that fall off most get the most
+  def: 2, // and 방어력
+  ammo: 4, // throwers: more to throw
+  refill: 3, // and one picked up again every this many seconds
+  note: {
+    guardsman: '호위 범위 2배, 대신 받는 피해 30%',
+    javelineer: '투창 +4, 3초마다 1자루 회수, 경직 1초',
+    axethrower: '도끼 +4, 3초마다 1자루 회수, 경직 1초',
+    arbalest: '볼트가 뒤의 적 하나 더 관통',
+    repeater: '3발마다 1발 방어력 무시',
+    swordbow: '근접 공격 +30%, 사거리 +1',
+    bladedancer: '피하면 바로 반격',
+    horseArcher: '달리며 쏠 때 명중 +15',
+  } as Partial<Record<UnitKind, string>>,
+};
 
 export const BATTLE = {
   lineReach: 1.3, // 대열: a foot soldier with another close-fighter this near stands in line

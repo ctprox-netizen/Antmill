@@ -1,9 +1,9 @@
 // The player's army between battles: soldiers, heroes, promotions, hiring, who died.
-import { CAMP, CAMPAIGN, HERO_LEVEL, HERO_PERKS, ORIGINS, PERK_LEVELS, PROMOTIONS, RELICS, RELIC_DROP, RELIC_LIST, UNITS, promoteXp, type HeroKind, type Origin, type Perk, type RelicFit, type RelicId, type RelicTier, type UnitKind } from './data.ts';
+import { CAMP, CAMPAIGN, HERO_LEVEL, HERO_PERKS, ORIGINS, PERK_LEVELS, PROMOTIONS, RELICS, RELIC_DROP, RELIC_LIST, UNITS, MASTERY, finalKind, promoteCost, promoteXp, type HeroKind, type Origin, type Perk, type RelicFit, type RelicId, type RelicTier, type UnitKind } from './data.ts';
 import { rng } from './hex.ts';
 import { finished, makeRoute, type Place, type Route } from './route.ts';
 
-export interface Soldier { id: number; kind: UnitKind; xp: number } // soldiers are nameless; the roster groups them by kind
+export interface Soldier { id: number; kind: UnitKind; xp: number; star?: boolean } // star: 숙련 ★ // soldiers are nameless; the roster groups them by kind
 export interface Hero { id: number; name: string; kind: HeroKind; level: number; xp: number; perks: Perk[] }
 export interface Army {
   heroes: Hero[];
@@ -68,7 +68,9 @@ export const heroPower = (h: Hero) => 1 + (h.level - 1) * HERO_LEVEL.perLevel;
 
 export const hero = (army: Army, id: number) => army.heroes.find((h) => h.id === id)!;
 export const heroesLeft = (army: Army) => HERO_POOL.filter((h) => !army.heroes.some((o) => o.id === h.id));
-export const promotions = (s: Soldier) => (s.xp >= promoteXp(s.kind) ? PROMOTIONS[s.kind] ?? [] : []);
+export const promotions = (s: Soldier) => (PROMOTIONS[s.kind] ?? []).filter((to) => s.xp >= promoteCost(s.kind, to));
+/** How far a soldier is from what comes next: a promotion, or the 숙련 ★ at the end of a tier-3 line. */
+export const nextXp = (s: Soldier) => (finalKind(s.kind) ? (s.star ? 0 : MASTERY.xp) : Math.min(...(PROMOTIONS[s.kind] ?? []).map((to) => promoteCost(s.kind, to))));
 /** How many soldiers the army may have: the 보급 마차 brings two more. */
 export const armyCap = (army: Army) => CAMPAIGN.armySize + (owns(army, 'wagon') ? 2 : 0);
 export const hasRoom = (army: Army) => army.soldiers.length < armyCap(army);
@@ -237,7 +239,7 @@ export function nextChapter(army: Army) {
 
 export function promote(s: Soldier, to: UnitKind) {
   if (!promotions(s).includes(to)) throw new Error(`${s.kind} cannot become ${to}`);
-  s.xp -= promoteXp(s.kind);
+  s.xp -= promoteCost(s.kind, to);
   s.kind = to;
 }
 
@@ -250,7 +252,7 @@ export interface BattleResult {
   fallenHeroes: number[];
 }
 
-export interface Report { gold: number; newHero: boolean; levelUps: Hero[]; survivors: number; rescued: UnitKind | null; found: RelicId | null }
+export interface Report { gold: number; newHero: boolean; levelUps: Hero[]; survivors: number; rescued: UnitKind | null; found: RelicId | null; mastered: UnitKind[] }
 
 /** Who an elite island may hold prisoner: a soldier one promotion up from any of the three peoples' recruits. */
 export const PRISONERS: UnitKind[] = Object.values(ORIGINS).flatMap((o) => PROMOTIONS[o.recruit] ?? []);
@@ -267,6 +269,9 @@ export function settle(army: Army, res: BattleResult, boss: boolean, elite = fal
     const s = army.soldiers.find((x) => x.id === id);
     if (s) s.xp += Math.round((xp + (survivors.includes(id) ? CAMPAIGN.survivorXp : 0)) * (owns(army, 'journal') ? 1.2 : 1));
   }
+  // 숙련 ★: the end of a tier-3 line keeps learning
+  const mastered: UnitKind[] = [];
+  for (const s of army.soldiers) if (finalKind(s.kind) && !s.star && s.xp >= MASTERY.xp) { s.star = true; s.xp -= MASTERY.xp; mastered.push(s.kind); }
   const levelUps: Hero[] = [];
   for (const h of army.heroes) {
     const fought = res.heroKills.has(h.id) || res.fallenHeroes.includes(h.id);
@@ -282,5 +287,5 @@ export function settle(army: Army, res: BattleResult, boss: boolean, elite = fal
   if (res.won && elite) army.offer = offer(army, RELIC_DROP.eliteOffer, army.route.row >= RELIC_DROP.lateRow ? RELIC_DROP.eliteTiersLate : RELIC_DROP.eliteTiers, true);
   else if (res.won && !boss && army.rand() < RELIC_DROP.battle) { found = draw(army, tierOf(army, RELIC_DROP.battleTiers)); if (found) take(army, found); }
   if (res.won) army.island++;
-  return { gold, newHero, levelUps, survivors: survivors.length, rescued, found };
+  return { gold, newHero, levelUps, survivors: survivors.length, rescued, found, mastered };
 }
