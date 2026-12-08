@@ -240,11 +240,15 @@ button:focus-visible { outline: 3px solid var(--hi); outline-offset: 2px; }
 
 /* short landscape screens (phones): the buttons go two by two so the card fits above the footer */
 @media (max-height: 540px) {
-  .title-card { top: 46%; transform: translateY(-50%); }
-  #title nav { display: grid; grid-template-columns: 1fr 1fr; width: min(420px, 52vw); gap: 8px; }
-  #title nav button { min-height: 40px; font-size: 15px; padding: 6px 12px; }
-  #title nav #continue:not([hidden]) { grid-column: 1 / -1; }
-  .title-foot { font-size: 11px; }
+  /* short landscape (phones): a slim column on the left, the battle in the open space beside it */
+  #title { background: linear-gradient(90deg, rgba(14, 26, 34, 0.78) 0%, rgba(14, 26, 34, 0.35) 26%, rgba(14, 26, 34, 0) 42%); }
+  .title-card { left: max(4vw, env(safe-area-inset-left)); top: 48%; transform: translateY(-50%); }
+  #title-name { font-size: clamp(30px, 13vh, 56px); }
+  .title-sub { margin: 2px 0 10px 3px; font-size: 12px; }
+  #title nav { width: 168px; gap: 6px; }
+  #title nav button { min-height: 32px; font-size: 14px; padding: 4px 12px; }
+  #title nav button small { font-size: 10px; margin-top: 0; }
+  .title-foot { font-size: 10px; left: max(4vw, env(safe-area-inset-left)); }
 }
 /* short screens: the map panel takes the full height, so the route shrinks to fit instead of scrolling */
 @media (max-height: 600px) { #map.sheet { height: calc(100% - 24px); } }
