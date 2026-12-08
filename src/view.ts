@@ -448,6 +448,15 @@ export class View {
         this.pops.push({ el, v, t: 0 });
         break;
       }
+      case 'miss': {
+        if (!v || this.pops.length > 10) break;
+        const el = document.createElement('div');
+        el.className = 'perk-pop miss-pop';
+        el.textContent = '빗나감';
+        this.overlay.append(el);
+        this.pops.push({ el, v, t: 0.5 });
+        break;
+      }
       case 'perk': {
         if (!v) break;
         const el = document.createElement('div');

@@ -326,6 +326,7 @@ button:focus-visible { outline: 3px solid var(--hi); outline-offset: 2px; }
 .relic-say svg { width: 26px; height: 26px; border-radius: 6px; background: var(--well); }
 @keyframes relic-say { 0% { opacity: 0; transform: translateY(6px); } 12% { opacity: 1; transform: none; } 80% { opacity: 1; } 100% { opacity: 0; } }
 .relic-pop { color: #ffe9a0; background: rgba(60, 40, 10, .85); }
+.miss-pop { background: none; color: #f2efe6; font-size: 11px; font-weight: 600; text-shadow: 0 1px 2px rgba(0,0,0,.8); }
 .hint b.shop { color: var(--hi); font-weight: 600; }
 
 /* ---------- looks: wood and brass, or parchment and ink (settings, html[data-ui]) ---------- */
