@@ -55,6 +55,7 @@ let demoEnd = 0;
 let treeFromTitle = false;
 function showTitle() {
   fighting = false;
+  tutorial = false;
   coachStep = -1;
   $('coach').hidden = true;
   treeFromTitle = false;
@@ -94,9 +95,7 @@ for (const b of $('ui-pick').querySelectorAll<HTMLElement>('button')) b.onclick 
   try { localStorage.setItem('isles-ui', b.dataset.ui!); } catch { /* storage blocked: this visit only */ }
   uiPick();
 };
-const coachState = () => { $('coach-state').textContent = coached() ? '첫 전투 안내를 봤다' : '다음 원정 첫 전투에서 안내'; };
-$('coach-again').onclick = () => { try { localStorage.removeItem('isles-coached'); } catch { /* blocked */ } coachState(); };
-$('settings-btn').onclick = () => { uiPick(); coachState(); show('settings'); };
+$('settings-btn').onclick = () => { uiPick(); show('settings'); };
 $('map-home').onclick = () => showTitle(); // the run is saved: 이어하기 brings it back
 $('settings-close').onclick = () => show('title');
 $('title-tree').onclick = () => { treeFromTitle = true; show('tree'); renderTree(); };
@@ -557,7 +556,6 @@ $('start').onclick = () => {
   setPaused(false);
   select([]);
   renderCards();
-  if (!coached() && army.island === 1) coach(0); // a run's first battle teaches the controls, once per device
 };
 
 // ---------- battle HUD: a card for each hero and each kind of soldier, select all, how many are selected ----------
@@ -608,7 +606,7 @@ function updateHud() {
     $('boss-bar').classList.toggle('captain', !gen.gen);
     $('boss-bar').querySelector('span')!.style.width = `${(gen.hp / gen.maxHp) * 100}%`;
   }
-  $('isle').querySelector('b')!.textContent = `${b.n}번째 섬 · ${FIELDS[b.island.field].name}`;
+  $('isle').querySelector('b')!.textContent = tutorial ? '튜토리얼' : `${b.n}번째 섬 · ${FIELDS[b.island.field].name}`;
   $('isle').querySelector('small')!.textContent = `웨이브 ${b.wave} / ${b.waves.length}`;
   for (const id of view.selected) if (b.units.find((u) => u.id === id)?.fallen) view.selected.delete(id);
   for (const c of $('cards').querySelectorAll<HTMLElement>('.uc[data-g]')) {
@@ -641,15 +639,48 @@ $('pause').onclick = () => setPaused(!paused);
 $('rot-l').onclick = () => view.rotate(-1);
 $('rot-r').onclick = () => view.rotate(1);
 
-// ---------- the first battle of a run teaches the controls, a step at a time, once per device ----------
-const coached = () => { try { return !!localStorage.getItem('isles-coached'); } catch { return true; } };
+// ---------- the tutorial (from the title): a small army on a quiet island, a few steps on how to command ----------
+// It has its own army and battle and never touches the saved run.
+let tutorial = false;
 const coarse = matchMedia('(pointer: coarse)').matches;
 const COACH = [
   coarse ? '끌어서 아군 고르기' : '마우스로 끌어 아군 고르기',
   `땅을 ${coarse ? '탭' : '클릭'}해 이동. 언덕이 유리하다`,
   coarse ? '두 손가락: 이동·확대' : '오른쪽 끌기: 이동 · 휠: 확대',
-  '안개가 끼면 망자가 온다. 웨이브를 모두 막아라',
+  '안개가 끼면 망자가 온다. 근접끼리 붙어 서면 대열: 받는 피해 -30%',
 ];
+function startTutorial() {
+  demo = false;
+  army = newArmy(2, ['conscript', 'conscript', 'highlander', 'woodsman'], 4242);
+  battle = startBattle(makeIsland(4242, 'coast'), army, 4242);
+  battle.waves = [['skeleton', 'skeleton'], ['skeleton', 'charger', 'skeleton']];
+  battle.tiers = battle.waves.map((w) => w.map(() => 1));
+  view.show(battle);
+  show('hud');
+  $('hud-relics').hidden = true;
+  tutorial = true;
+  fighting = true;
+  paused = false;
+  chargeTold = false;
+  setPaused(false);
+  select([]);
+  renderCards();
+  coach(0);
+}
+/** The tutorial battle is over: a word, and back to the title. */
+function tutorialEnd(won: boolean) {
+  fighting = false;
+  coachStep = COACH.length;
+  $('coach').hidden = false;
+  $('coach-text').textContent = won
+    ? '승리! 원정에서는 지도에서 길을 골라 망자 장군까지 간다'
+    : '패배. 근접은 앞, 사수는 뒤, 높은 곳에서';
+  $('coach-step').textContent = '';
+  $('coach-skip').hidden = true;
+  $('coach-next').hidden = false;
+  $('coach-next').textContent = '메인으로';
+}
+$('title-tutorial').onclick = startTutorial;
 let coachStep = -1; // -1: no guide showing
 const coachSaw = { ordered: false, looked: false };
 function coach(step: number) {
@@ -661,12 +692,12 @@ function coach(step: number) {
   $('coach-next').hidden = step < COACH.length - 1;
   $('coach-next').textContent = '싸우기';
   $('coach-skip').hidden = step === COACH.length - 1;
-  if (step === COACH.length - 1) try { localStorage.setItem('isles-coached', '1'); } catch { /* blocked */ }
 }
 function coachDone() {
+  const over = coachStep >= COACH.length;
   coachStep = -1;
   $('coach').hidden = true;
-  try { localStorage.setItem('isles-coached', '1'); } catch { /* blocked: it shows again next run */ }
+  if (over) { tutorial = false; showTitle(); }
 }
 /** Every frame of the first island: move the guide on once its step is done; the dead do not rise meanwhile. */
 function coachTick() {
@@ -843,7 +874,7 @@ function frame(now: number) {
       if (e.type === 'fog') toast(battle.boss && e.last ? '망자 장군이 온다' : '망자가 일어난다');
       sfx.event(e, battle);
       if (e.type === 'relic') relicAtWork(e.relic);
-      if (e.type === 'end') window.setTimeout(() => finish(e.won), 1500);
+      if (e.type === 'end') window.setTimeout(() => (tutorial ? tutorialEnd(e.won) : finish(e.won)), 1500);
       if (e.type === 'boss') {
         if (e.move === 'charge' && !chargeTold) { chargeTold = true; toast('장군 돌격! 창병으로 막아라'); }
         if (e.move === 'stopped') toast('돌격을 막았다');
