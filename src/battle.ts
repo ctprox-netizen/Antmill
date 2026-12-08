@@ -1,6 +1,6 @@
 // One island battle to the last man, simulated without any drawing. Every unit moves and fights on its own;
 // tiles only decide where you can walk (cliffs need a ramp) and how high you stand.
-import { BATTLE, CAMPAIGN, CAPTAIN, ELITES, FIELDS, FOES, GENERAL, GOAL, type GoalKind, MASTERY, MELEE, PERKS, ROUTE, UNITS, WAVES, foeTier, wavesFor, type EliteKind, type Perk, type RelicId, type UnitKind } from './data.ts';
+import { BATTLE, CAMPAIGN, CAPTAIN, ELITES, FIELDS, FOES, FORM, GENERAL, GOAL, MORALE, type Formation, type GoalKind, MASTERY, MELEE, PERKS, ROUTE, UNITS, WAVES, foeTier, wavesFor, type EliteKind, type Perk, type RelicId, type UnitKind } from './data.ts';
 import { dist, fromWorld, key, neighbours, rng, toWorld } from './hex.ts';
 import { linked, propAt, steps, walk, type Island, type Tile } from './island.ts';
 import { heroPower, PRISONERS, type Army, type BattleResult } from './army.ts';
@@ -17,6 +17,10 @@ export interface Unit {
   tile: Tile; // the tile under it
   post: { x: number; z: number } | null; // allies: where it was told to stand
   march: boolean; // allies: walking to a new post, not stopping to fight
+  form?: Formation; // 진형 (allies' soldiers)
+  leader?: boolean; // the dead: its wave's 우두머리; when it falls those of its wave close by stop short
+  wave?: number; // the dead: which wave it rose with
+  dazeUntil?: number; // the dead: stopped short (멈칫) and easier to hit until then
   marked?: boolean; // 주술사 사냥: one of the shamans to hunt
   home?: { x: number; z: number }; // where a marked shaman waits
   amove?: boolean; // allies on a march that stop to fight whatever they meet (어택 땅), then walk on
@@ -89,6 +93,8 @@ export type BattleEvent =
   | { type: 'relic'; relic: RelicId; id?: number } // a relic does its work at a moment worth showing (on someone, with id)
   | { type: 'fog'; tiles: string[]; last: boolean }
   | { type: 'fogLift' }
+  | { type: 'morale'; level: number } // 사기: 0 steady, 1 흔들림, 2 동요
+  | { type: 'daze'; id: number } // a leader down: this one stops short
   | { type: 'sealed'; grave: number } // 무덤 봉인: a grave is shut
   | { type: 'shrine'; by: number } // 거점 사수: the dead strike the chapel
   | { type: 'end'; won: boolean };
@@ -114,6 +120,7 @@ export interface Battle {
   nextId: number;
   relics: Set<RelicId>; // the army's spoils at work in this fight
   dt?: number; // the last step's length
+  morale: number; moraleMax: number; moraleLevel: number; // 사기
   fury: number; // 피 묻은 깃발: allies fallen so far
   drumUntil: number; // 군악대 북: the army quickens until then
   hunt?: boolean; // a skirmish (the title screen): one host each, and both sides seek the other out to the last
@@ -144,7 +151,7 @@ export function startBattle(island: Island, army: Army, seed: number, boss = fal
   if (kind) { waves[waves.length - 1].push(kind.captain); tiers[tiers.length - 1].push(3); }
   const b: Battle = {
     island, n, boss, elite: !!elite, captain: kind ? waves[waves.length - 1].length - 1 : -1, waves, tiers, wave: 0, nextWave: BATTLE.firstWave, t: 0, units: [], phase: 'fight', fog: new Set(), fogUntil: Infinity,
-    events: [], won: null, rand: rng(seed), nextId: 1, relics: new Set(army.relics ?? []), fury: 0, drumUntil: 0,
+    events: [], won: null, rand: rng(seed), nextId: 1, relics: new Set(army.relics ?? []), fury: 0, drumUntil: 0, morale: 0, moraleMax: 0, moraleLevel: 0,
   };
   // the army starts together at its camp; everyone fights, whoever fell last time too
   const home = island.camp;
@@ -164,6 +171,8 @@ export function startBattle(island: Island, army: Army, seed: number, boss = fal
     if (rel(b, 'horn') && st.ranged) u.highShot = true;
   }
   order(b, b.units.filter((u) => u.side === 'ally').map((u) => u.id), toWorld(home), true);
+  b.morale = b.moraleMax = MORALE.start + (rel(b, 'pennant') ? MORALE.pennant : 0);
+  for (const u of b.units) if (u.side === 'ally' && !u.hero) u.form = army.formation?.[u.kind] ?? 'base';
   if (goal) setGoal(b, goal, mixRand);
   return b;
 }
@@ -274,8 +283,13 @@ function rise(b: Battle) {
     place(b, u, u.x + Math.cos(a) * r, u.z + Math.sin(a) * r);
     u.rising = 1.2;
     u.facing = Math.atan2(c.x - u.x, c.z - u.z);
+    u.wave = b.wave;
     b.events.push({ type: 'rise', id: u.id });
   });
+  // the wave's 우두머리: a shaman if there is one, else the highest tier, else the toughest (never the general or a captain)
+  const risen = b.units.filter((u) => u.wave === b.wave && !u.gen && !u.captain);
+  const rank = (u: Unit) => (u.kind === 'shaman' ? 1e6 : 0) + u.tier * 1e3 + u.maxHp;
+  if (risen.length >= 2) risen.reduce((a, u) => (rank(u) > rank(a) ? u : a)).leader = true;
   b.wave++;
   if (rel(b, 'drum')) { b.drumUntil = b.t + 5; b.events.push({ type: 'relic', relic: 'drum' }); } // the drums beat as the dead climb out
   b.nextWave = b.t + BATTLE.waveEvery;
@@ -432,6 +446,7 @@ function burning(b: Battle, u: Unit) {
 function relicPace(b: Battle, u: Unit) {
   if (u.side !== 'ally') return 1;
   let m = rel(b, 'boots') ? 1.08 : 1;
+  if (u.form === 'wall') m *= FORM.wall.pace; else if (u.form === 'wedge') m *= FORM.wedge.pace; else if (u.form === 'loose') m *= FORM.loose.pace;
   if (b.t < b.drumUntil) m *= 1.3;
   if (soldier(u) && UNITS[u.kind].origin === 'forest' && rel(b, 'feather')) m *= 1.15;
   if (soldier(u) && !UNITS[u.kind].ranged && rel(b, 'mail')) m *= 0.85;
@@ -450,10 +465,11 @@ export function step(b: Battle, dt: number) {
 
   const foes = b.units.some((u) => alive(u) && u.side === 'enemy');
   const g = b.goal ? goalState(b) : null;
+  const genDown = b.boss && b.units.some((u) => u.gen && u.fallen); // the general down: the dead it held together fall apart
   if (!b.units.some((u) => alive(u) && u.side === 'ally') || g?.lost) end(b, false);
-  else if (g ? g.done : !foes && b.wave >= b.waves.length) {
+  else if (genDown || (g ? g.done : !foes && b.wave >= b.waves.length)) {
     // 주술사 사냥: with the last marked shaman down the rest of the dead crumble
-    if (g) for (const u of b.units) if (alive(u) && u.side === 'enemy') { u.hp = 0; u.fallen = true; b.events.push({ type: 'fall', id: u.id }); }
+    if (g || genDown) for (const u of b.units) if (alive(u) && u.side === 'enemy') { u.hp = 0; u.fallen = true; b.events.push({ type: 'fall', id: u.id }); }
     end(b, true);
   }
 }
@@ -511,10 +527,15 @@ function act(b: Battle, u: Unit, dt: number) {
   if (u.think <= 0 || (u.foe && !alive(u.foe))) {
     u.think = 0.25 + b.rand() * 0.1;
     if (u.side === 'ally' && !u.hero && UNITS[u.kind].ranged) u.farBonus = aura(b, u, 'farShot', 5) ? 1 : 0;
-    if (u.side === 'ally' && !u.hero && !UNITS[u.kind].ranged) u.inLine = inLine(b, u);
+    if (u.side === 'ally' && !u.hero && !UNITS[u.kind].ranged) u.inLine = u.form !== 'loose' && inLine(b, u); // 산개: no shoulder to lean on
     look(b, u);
   }
 
+  // 동요: a soldier badly hurt falls back to the camp, unless it has been told where to go
+  if (soldier(u) && u.side === 'ally' && fear(b, u) >= 2 && u.hp < u.maxHp * MORALE.breakHp && !u.target && !u.march) {
+    u.foe = null;
+    return moveTo(b, u, toWorld(b.island.camp), dt);
+  }
   // a rider that has just charged rides off a little, to come round and charge again
   if ((u.wheelUntil ?? 0) > b.t && u.foe && alive(u.foe)) {
     const f = u.foe, dx = u.x - f.x, dz = u.z - f.z, l = Math.hypot(dx, dz) || 1;
@@ -793,6 +814,7 @@ export function hitChance(b: Battle, u: Unit, o: Unit, shoot: boolean) {
   if (shoot && st.trueAim) return acc;
   if (shoot && u.star && u.kind === 'horseArcher' && b.t - (u.movedAt ?? -1) < 0.2) acc += 15; // 숙련: rides and shoots true
   let eva = ot.eva ?? 0;
+  if (shoot && o.form === 'loose') acc -= FORM.loose.aim; // 산개: few to aim at
   if ((ot.mounted || ot.charge) && b.t - (o.movedAt ?? -1) < 0.2) eva += BATTLE.moveEva;
   if (o.kind === 'berserker' && o.hp < o.maxHp * 0.5) eva += 15; // 분노
   return Math.max(BATTLE.minHit, acc - eva);
@@ -817,6 +839,7 @@ function strike(b: Battle, u: Unit, o: Unit) {
   if (shoot && u.ammo !== undefined) u.ammo--;
   let dmg = u.power * blow.dmg * (1 + Math.max(0, u.tile.h - o.tile.h) * BATTLE.heightDmg * (shoot && u.highShot ? 2 : 1)) * might(b, u, shoot);
   if (!shoot && has(u, 'longHaft') && u.lastHit !== o.id) dmg *= 2;
+  if (u.form === 'wedge' && u.lastHit !== o.id) dmg *= FORM.wedge.first; // 쐐기: the first blow on a fresh foe
   u.lastHit = o.id;
   if (shoot && has(u, 'marksman') && b.rand() < 0.2) dmg *= 2;
   if (o.hp < o.maxHp * 0.3 && u.side === 'ally' && aura(b, u, 'execute', 5)) dmg *= 1.5; // 마무리 일격: the whole band finishes the wounded
@@ -895,6 +918,8 @@ function strike(b: Battle, u: Unit, o: Unit) {
 /** How much faster than its kind's pace it strikes now (multiplier on the cooldown). */
 function pace(b: Battle, u: Unit, shoot: boolean) {
   let m = 1;
+  if (u.form === 'wall') m *= FORM.wall.cd;
+  if (u.side === 'ally' && fear(b, u) >= 1) m *= MORALE.shakenPace; // 흔들림
   if (shoot && has(u, 'rapid')) m *= 0.67;
   if (!shoot && has(u, 'wideSweep')) m *= 1.15; // a wider swing takes longer
   if (u.side === 'ally' && XBOWS.has(u.kind) && aura(b, u, 'quickLoad', 6)) m *= 0.8;
@@ -924,7 +949,7 @@ function might(b: Battle, u: Unit, shoot: boolean) {
 }
 
 // ---------- the general ----------
-const genEvent = (b: Battle, u: Unit, move: GeneralMove) => b.events.push({ type: 'boss', id: u.id, move, facing: u.facing });
+const genEvent = (b: Battle, u: Unit, move: GeneralMove) => { if (move === 'charge') shake(b, MORALE.charge); b.events.push({ type: 'boss', id: u.id, move, facing: u.facing }); };
 const spearman = (b: Battle, x: Unit) => UNITS[x.kind].antiCharge || (x.side === 'ally' && !UNITS[x.kind].ranged && aura(b, x, 'spearLine', 6));
 
 /** The general's own moves, before its ordinary fighting. True while a move holds it (it does nothing else). */
@@ -1001,6 +1026,7 @@ function sweep(b: Battle, u: Unit) {
     if (Math.cos(Math.atan2(o.x - u.x, o.z - u.z) - u.facing) < G.sweepArc && d2(u, o) > 0.4) continue;
     let dmg = UNITS.general.dmg * u.power * G.sweepDmg * (1 + Math.max(0, u.tile.h - o.tile.h) * BATTLE.heightDmg);
     if (UNITS[o.kind].shield) dmg *= 0.5; // a shield takes the edge off
+    if (o.form === 'loose') dmg *= FORM.loose.area; // 산개: the sweep finds fewer of them
     hurt(b, o, dmg, u, false);
   }
 }
@@ -1062,6 +1088,9 @@ export function hurt(b: Battle, o: Unit, dmg: number, by: Unit, ranged: boolean,
   if (has(o, 'guardian') || has(o, 'unyielding')) dmg *= has(o, 'guardian') ? 1.1 : 1.15; // the price of guarding others, of fighting on
   if ((o.braceUntil ?? 0) > b.t) dmg *= 0.5;
   if (o.inLine) dmg *= rel(b, 'royalBanner') ? 0.55 : BATTLE.lineCut; // shoulder to shoulder, the blows glance off
+  if (o.form === 'wall') dmg *= ranged ? FORM.wall.arrows : FORM.wall.blows; // 방패벽
+  else if (o.form === 'wedge') dmg *= FORM.wedge.take;
+  if ((o.dazeUntil ?? 0) > b.t) dmg *= MORALE.dazeTake; // 멈칫
   if (soldier(o)) { // the army's spoils that guard its soldiers
     if (ot.shield !== undefined) dmg *= (rel(b, 'strap') ? 0.9 : 1) * (rel(b, 'clanShield') ? 0.8 : 1);
     if (!ot.ranged && rel(b, 'mail')) dmg *= 0.8;
@@ -1103,7 +1132,44 @@ export function hurt(b: Battle, o: Unit, dmg: number, by: Unit, ranged: boolean,
       for (const a of b.units) if (!a.hero && alive(a) && a.side === by.side && !UNITS[a.kind].ranged && d2(a, by) <= 4) a.rallyUntil = b.t + 5;
     for (const a of b.units) if (a !== by && alive(a) && a.side === by.side && d2(a, o) <= CAMPAIGN.nearRadius) a.near++;
     b.events.push({ type: 'fall', id: o.id });
+    fell(b, o, by);
   }
+}
+
+/** 사기 and 붕괴: what a fall does to the hearts on both sides. */
+function fell(b: Battle, o: Unit, by: Unit) {
+  if (o.side === 'ally') { shake(b, o.hero ? MORALE.heroFalls : MORALE.soldierFalls); return; }
+  if (by.side !== 'ally') return;
+  const big = o.gen || o.captain, lead = o.leader || o.kind === 'shaman';
+  if (big) shake(b, MORALE.bossKill + (rel(b, 'trophy') ? MORALE.trophy : 0));
+  else if (lead) shake(b, MORALE.leaderKill + (rel(b, 'trophy') ? MORALE.trophy : 0));
+  else if (by.hero) shake(b, MORALE.heroKill);
+  // the dead falter: those of a leader's wave close by, or all of them when a captain falls
+  if (o.leader || o.captain)
+    for (const u of b.units) if (alive(u) && u.side === 'enemy' && !u.gen && !u.captain && u.rising <= 0 && (o.captain || (u.wave === o.wave && d2(u, o) <= MORALE.dazeReach))) {
+      u.stun = Math.max(u.stun, MORALE.daze);
+      u.dazeUntil = b.t + MORALE.daze;
+      b.events.push({ type: 'daze', id: u.id });
+    }
+}
+
+/** Move the army's 사기 (losses weigh less with the 기도서), and say when it crosses a line. */
+function shake(b: Battle, by: number) {
+  if (by < 0 && rel(b, 'psalter')) by *= MORALE.psalter;
+  b.morale = Math.max(0, Math.min(b.moraleMax, b.morale + by));
+  const level = b.morale <= MORALE.breaking ? 2 : b.morale <= MORALE.shaken ? 1 : 0;
+  if (level !== b.moraleLevel) { b.moraleLevel = level; b.events.push({ type: 'morale', level }); }
+}
+
+/** How hard the 사기 bites on one soldier: 0 not at all, 1 흔들림, 2 동요 (a step less near a hero; heroes never). */
+export function fear(b: Battle, u: Unit) {
+  if (u.hero || u.side !== 'ally' || !b.moraleLevel) return 0;
+  return Math.max(0, b.moraleLevel - (b.units.some((h) => h.hero && alive(h) && h.side === 'ally' && d2(h, u) <= MORALE.heroReach) ? 1 : 0));
+}
+
+/** Set the 진형 of every soldier of one kind; the ranks take a moment to re-form. */
+export function setFormation(b: Battle, kind: UnitKind, f: Formation) {
+  for (const u of b.units) if (u.side === 'ally' && !u.hero && u.kind === kind && u.form !== f) { u.form = f; u.cd = Math.max(u.cd, FORM.regroup); }
 }
 
 export function result(b: Battle): BattleResult {

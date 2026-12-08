@@ -1,14 +1,14 @@
 // Screens, input and the game loop.
-import { BATTLE, CAMP, CAMPAIGN, ELITES, EVENTS, GOALS, FIELDS, FIELD_LIST, foeTiers, lineup, HERO_LEVEL, FOES, WAVES, ORIGINS, PERKS, PERK_LEVELS, HERO_PERKS, PROMOTIONS, RELICS, RELIC_DROP, RELIC_LIST, ROUTE, UNITS, MASTERY, finalKind, promoteCost, type Field, type Perk, type RelicId, type UnitKind } from './data.ts';
+import { BATTLE, CAMP, CAMPAIGN, ELITES, EVENTS, FORMATIONS, FORMATION_LIST, GOALS, MORALE, REP, type Formation, type Origin, FIELDS, FIELD_LIST, foeTiers, lineup, HERO_LEVEL, FOES, WAVES, ORIGINS, PERKS, PERK_LEVELS, HERO_PERKS, PROMOTIONS, RELICS, RELIC_DROP, RELIC_LIST, ROUTE, UNITS, MASTERY, finalKind, promoteCost, type Field, type Perk, type RelicId, type UnitKind } from './data.ts';
 import { makeIsland } from './island.ts';
 import {
   HERO_POOL, campaignWon, canHire, heroPower, heroesLeft, hire, joinHero, learn, newArmy, nextChapter, perkChoice, promote, promotions, nextXp, randomBand,
-  rollStart, settle, canChoose, makeCamp, meet, type Army, type Hero, armyCap, choose, fits, hireCost, price, wares,
+  rollStart, settle, canChoose, makeCamp, meet, visit, hireVet, canHireVet, rankOf, type Army, type Hero, armyCap, choose, fits, hireCost, price, wares,
 } from './army.ts';
 import { PLACE_ART, RELIC_ART } from './relicArt.ts';
 import { rng } from './hex.ts';
 import { choices, finished, go, type Place } from './route.ts';
-import { attack, goalState, order, result, startBattle, startSkirmish, step, type Battle, type Unit } from './battle.ts';
+import { attack, goalState, order, result, setFormation, startBattle, startSkirmish, step, type Battle, type Unit } from './battle.ts';
 /** The title skirmish: how much more the dead host is worth than the band, for about even odds (found by simulation). */
 const SKIRMISH_EDGE = 1.45;
 import { Preview, View, kindColor, loadAssets, portrait } from './view.ts';
@@ -389,7 +389,7 @@ function showMap() {
       : p.field ? foeLine(p.field, army.island) : null;
     if (below && reachable && big === 1) g.innerHTML += `<text class="foes" x="${x}" y="${y + rad + 23 * big}">${below}</text>`;
     // what the place is, shown under the map when tapped (any place, so the icons can be learned)
-    const what = p.type === 'village' ? `병사 고용 (금 ${CAMPAIGN.hireCost})` : p.type === 'camp' ? `훈련(경험치 +${CAMP.drillXp}) 또는 금 +${CAMP.forageGold}`
+    const what = p.type === 'village' ? `${repText(p.origin!)} · 병사 고용 (금 ${hireCost(army, p.origin)})` : p.type === 'camp' ? `훈련(경험치 +${CAMP.drillXp}) 또는 금 +${CAMP.forageGold}`
       : p.event === 'merchant' ? '유물 상점' : p.event === 'ruins' ? '유물 1개: 획득 또는 판매' : p.type === 'event' ? '사건: 둘 중 하나 선택'
       : p.goal ? `${GOALS[p.goal].note} · 보상: ${GOALS[p.goal].reward}` : p.type === 'elite' ? `${below} · 이기면 2티어 병사 구출` : p.type === 'boss' ? `장의 끝 · ${below}` : below;
     const tell = () => {
@@ -421,7 +421,7 @@ const foeLine = (f: Field, n: number, elite = false) => `${lineup(f, n).join('·
 function enter(col: number) {
   const p = go(army.route, col);
   keep('here');
-  if (p.type === 'village') showVillage(p);
+  if (p.type === 'village') { visit(army, p); keep('here'); showVillage(p); }
   else if (p.type === 'camp' || p.type === 'event') showStop(p);
   else showSetup(true);
 }
@@ -429,15 +429,21 @@ function enter(col: number) {
 $('squads-btn').onclick = () => showSetup(false);
 
 // ---------- a village: hire its people ----------
+const people = (o: Origin) => ORIGINS[o].name.split(' ')[0];
+/** A people's regard, as the map and the village show it: 해안 호의 ★☆☆ */
+const repText = (o: Origin) => { const r = rankOf(army, o); return `${people(o)} ${REP.names[r]} ${'★'.repeat(r)}${'☆'.repeat(3 - r)}`; };
 function showVillage(v: Place) {
   show('village');
   const o = ORIGINS[v.origin!];
   $('village-title').textContent = `${o.name} 마을`;
-  $('village-text').textContent = `${UNITS[o.recruit].name} 고용 금 ${hireCost(army)} · 남은 ${v.stock}명`;
+  $('village-text').textContent = `${repText(v.origin!)} · ${UNITS[o.recruit].name} 고용 금 ${hireCost(army, v.origin)} · 남은 ${v.stock}명`;
   $('village-gold').textContent = `금 ${army.gold} · 병사 ${army.soldiers.length}/${armyCap(army)}명`;
   const btn = el('button', { onclick: () => { hire(army, v); keep(); showVillage(v); }, disabled: !canHire(army, v) },
-    `${UNITS[o.recruit].name} 고용`, el('small', {}, `금 ${hireCost(army)}`));
-  $('village-hire').replaceChildren(btn);
+    `${UNITS[o.recruit].name} 고용`, el('small', {}, `금 ${hireCost(army, v.origin)}`));
+  // 맹우: a seasoned soldier the village sends
+  const vet = v.vet ? [el('button', { onclick: () => { hireVet(army, v); keep(); showVillage(v); }, disabled: !canHireVet(army, v) },
+    `${UNITS[v.vet].name} 합류`, el('small', {}, `맹우 · 금 ${REP.vetCost}`))] : [];
+  $('village-hire').replaceChildren(btn, ...vet);
 }
 /** A camp or a meeting on the road: two choices, one to take. The village panel shows it. */
 function showStop(p: Place, said = '') {
@@ -601,7 +607,7 @@ function renderSetup() {
   const warn = boss ? ' <span class="boss">· 망자 장군이 온다</span>' : elite ? ' <span class="boss">· 정예</span>' : goal ? ` <span class="boss">· ${GOALS[goal].icon} ${GOALS[goal].name}</span>` : '';
   $('setup-title').innerHTML = beforeBattle
     ? `${army.island}번째 섬 · ${FIELDS[here()!.field!].name}${warn}<small class="note">${elite && here()!.elite ? `${ELITES[here()!.elite!].name}: ${ELITES[here()!.elite!].note} · 대장 ${UNITS[ELITES[here()!.elite!].captain].name} · ${tierText(army.island, true)}` : `${goal ? `${GOALS[goal].note} · ` : `${FIELDS[here()!.field!].note} · `}주력 ${foeLine(here()!.field!, army.island)}`}</small>`
-    : '부대';
+    : `부대<small class="note">평판 ${(Object.keys(ORIGINS) as Origin[]).map((o) => `${people(o)} ${REP.names[rankOf(army, o)]}`).join(' · ')}</small>`;
   $('gold').textContent = `금 ${army.gold} · 병사 ${army.soldiers.length}/${armyCap(army)}`;
   $('start').hidden = !beforeBattle;
   $('back').hidden = beforeBattle;
@@ -649,6 +655,12 @@ function renderSetup() {
       extra.push(el('p', { className: 'sub' }, `숙련 ★ ${stars}/${mine.length}${rest.length ? ` · 경험 ${Math.max(...rest.map((x) => x.xp))}/${nextXp(rest[0])}` : ''}`),
         el('p', { className: 'sub star-note' }, `★ 체력·공격 +${Math.round(((MASTERY.power[kind] ?? 1.3) - 1) * 100)}%, 방어 +${MASTERY.def} · ${MASTERY.note[kind]}`));
     } else extra.push(el('p', { className: 'sub' }, '최고 티어'));
+    const f = army.formation?.[kind] ?? 'base';
+    extra.push(el('div', { className: 'acts forms' }, ...FORMATION_LIST.map((x) => {
+      const b = el('button', { title: FORMATIONS[x].note, onclick: () => { (army.formation ??= {})[kind] = x; keep(); renderSetup(); } }, `${FORMATIONS[x].icon} ${FORMATIONS[x].name}`);
+      b.setAttribute('aria-pressed', String(x === f));
+      return b;
+    })), el('p', { className: 'sub' }, `진형: ${FORMATIONS[f].note}`));
     if (ready.length) extra.push(el('div', { className: 'acts' }, ...promotions(ready[0]).map((to) =>
       el('button', { onclick: () => { promote(ready[0], to); keep(); picked = { kind: to }; renderSetup(); } }, `1명 ${UNITS[to].name}(으)로 승급`))));
   }
@@ -678,7 +690,7 @@ function renderCards() {
     const c = el('button', { className: 'uc', onclick: () => select(cardUnits(g).filter((u) => !u.fallen).map((u) => u.id)) },
       el('img', { src: portrait(kind), alt: '' }), el('span', { className: name.length > 4 ? 'nm long' : 'nm' }, name), el('span', { className: 'hp' }, el('i')));
     if (lv) c.append(el('span', { className: 'lv' }, String(lv)));
-    else c.append(el('span', { className: 'n' }));
+    else c.append(el('span', { className: 'n' }), el('span', { className: 'fm' }));
     c.dataset.g = g;
     return c;
   };
@@ -707,6 +719,10 @@ function updateHud() {
   glass.style.setProperty('--p', `${Math.min(1, secs / BATTLE.waveEvery) * 100}%`);
   glass.querySelector('b')!.textContent = String(Math.ceil(secs));
   wave.querySelector('.skull b')!.textContent = String(left_);
+  const mor = wave.querySelector<HTMLElement>('.morale')!;
+  mor.querySelector('s')!.style.width = `${(b.morale / b.moraleMax) * 100}%`;
+  mor.className = `morale m${b.moraleLevel}`;
+  mor.title = `사기 ${Math.round(b.morale)}${b.moraleLevel === 2 ? ' · 동요' : b.moraleLevel === 1 ? ' · 흔들림' : ''}`;
   wave.title = `웨이브 ${b.wave}/${b.waves.length}` + (left ? ` · 다음 ${Math.ceil(secs)}초` : '') + ` · 남은 망자 ${left_}`;
   const gen = foes.find((u) => (u.gen || u.captain) && !u.fallen && u.rising <= 0);
   $('boss-bar').hidden = !gen;
@@ -722,6 +738,8 @@ function updateHud() {
   for (const id of view.selected) if (b.units.find((u) => u.id === id)?.fallen) view.selected.delete(id);
   for (const c of $('cards').querySelectorAll<HTMLElement>('.uc[data-g]')) {
     const us = cardUnits(c.dataset.g!);
+    const fm = c.querySelector('.fm');
+    if (fm) { const f = army.formation?.[c.dataset.g as UnitKind] ?? 'base'; fm.textContent = f === 'base' ? '' : FORMATIONS[f].icon; }
     const up = us.filter((u) => !u.fallen);
     c.classList.toggle('down', !up.length);
     c.setAttribute('aria-pressed', String(up.length > 0 && up.every((u) => view.selected.has(u.id))));
@@ -1012,10 +1030,13 @@ $('cards').addEventListener('pointerdown', (e) => {
   if (!c || !fighting) return;
   c.setPointerCapture(e.pointerId);
   const sx = e.clientX, sy = e.clientY, lift = e.pointerType === 'mouse' ? 0 : 48;
+  // held still a moment: the formation menu instead of a drag
+  const hold = e.button === 0 ? window.setTimeout(() => { if (!dragging && formMenu(c)) { justDragged = true; c.releasePointerCapture(e.pointerId); c.removeEventListener('pointermove', move); } }, 450) : 0;
   const aim = (ev: PointerEvent) => ({ x: ev.clientX, y: ev.clientY - lift });
   const overCards = (ev: PointerEvent) => ev.clientY > $('cards').getBoundingClientRect().top - 4;
   const move = (ev: PointerEvent) => {
     if (!dragging && Math.hypot(ev.clientX - sx, ev.clientY - sy) < 12) return;
+    clearTimeout(hold);
     if (!dragging) {
       dragging = true;
       select(cardGroup(c));
@@ -1031,6 +1052,7 @@ $('cards').addEventListener('pointerdown', (e) => {
     view.aim(foe ? { x: foe.x, z: foe.z, foe } : hit);
   };
   const up = (ev: PointerEvent) => {
+    clearTimeout(hold);
     c.removeEventListener('pointermove', move); c.removeEventListener('pointerup', up); c.removeEventListener('pointercancel', up);
     if (!dragging) return;
     dragging = false; justDragged = true;
@@ -1039,6 +1061,31 @@ $('cards').addEventListener('pointerdown', (e) => {
   };
   c.addEventListener('pointermove', move); c.addEventListener('pointerup', up); c.addEventListener('pointercancel', up);
 });
+$('cards').addEventListener('contextmenu', (e) => { const c = (e.target as HTMLElement).closest<HTMLElement>('.uc'); e.preventDefault(); if (c && fighting) formMenu(c); });
+/** 진형: four choices over a soldier card; the choice holds for the rest of the run. False for a hero's card or 전체. */
+function formMenu(c: HTMLElement): boolean {
+  const kind = c.dataset.g as UnitKind | undefined;
+  if (!kind || kind.startsWith('#')) return false;
+  const now = army.formation?.[kind] ?? 'base';
+  const menu = el('div', { id: 'form-menu' }, ...FORMATION_LIST.map((f: Formation) => {
+    const b = el('button', { onclick: (ev: Event) => {
+      ev.stopPropagation();
+      (army.formation ??= {})[kind] = f; keep();
+      setFormation(battle, kind, f);
+      menu.remove(); updateHud();
+      toast(`${UNITS[kind].name.replace(/^\S+ /, '')} ${FORMATIONS[f].name}`);
+    } }, el('b', {}, FORMATIONS[f].icon), el('span', {}, FORMATIONS[f].name), el('small', {}, FORMATIONS[f].note));
+    b.setAttribute('aria-pressed', String(f === now));
+    return b;
+  }));
+  document.getElementById('form-menu')?.remove();
+  const r = c.getBoundingClientRect();
+  menu.style.left = `${Math.max(8, Math.min(innerWidth - 228, r.left + r.width / 2 - 110))}px`;
+  menu.style.bottom = `${innerHeight - r.top + 8}px`;
+  document.body.append(menu);
+  setTimeout(() => addEventListener('pointerdown', (ev) => { if (!menu.contains(ev.target as Node)) menu.remove(); }, { once: true }), 0);
+  return true;
+}
 $('cards').addEventListener('click', (e) => { if (justDragged) { justDragged = false; e.stopPropagation(); e.preventDefault(); } }, true);
 
 // keyboard: WASD pans (held), Q/E rotate, Space pauses, Ctrl+A selects everyone, Esc clears
@@ -1086,6 +1133,7 @@ function frame(now: number) {
     step(battle, real * scale);
     for (const e of battle.events) {
       if (e.type === 'fog') toast(battle.boss && e.last ? '망자 장군 출현' : '망자 출현');
+      if (e.type === 'morale' && e.level) toast(e.level === 2 ? '동요! 부상병 후퇴' : '사기 저하');
       sfx.event(e, battle);
       if (e.type === 'relic') relicAtWork(e.relic);
       if (e.type === 'end') window.setTimeout(() => (tutorial ? tutorialEnd(e.won) : finish(e.won)), 1500);

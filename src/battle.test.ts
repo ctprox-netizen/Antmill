@@ -1,10 +1,10 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { linked, makeIsland, steps } from './island.ts';
-import { campaignWon, learn, perkChoice, newArmy, rollStart, heroPower, promote, settle, hire, joinHero, PRISONERS, makeCamp, meet, canChoose, promotions, randomBand, type Army } from './army.ts';
-import { attack, has, hitChance, startSkirmish, startBattle, step, result, tileAt, order, hurt, sight, type Battle, type Unit } from './battle.ts';
+import { campaignWon, learn, perkChoice, newArmy, rollStart, heroPower, promote, settle, hire, hireCost, rankOf, visit, hireVet, joinHero, PRISONERS, makeCamp, meet, canChoose, promotions, randomBand, type Army } from './army.ts';
+import { attack, fear, has, hitChance, setFormation, startSkirmish, startBattle, step, result, tileAt, order, hurt, sight, type Battle, type Unit } from './battle.ts';
 import { DIRS, key, rng, toWorld } from './hex.ts';
-import { BATTLE, CAMPAIGN, GENERAL, GOAL, FIELD_LIST, FIELDS, FOES, HERO_PERKS, PERKS, PERK_LEVELS, HERO_LEVEL, foeTier, foeTiers, lineup, ORIGINS, PROMOTIONS, ROUTE, UNITS, MASTERY, finalKind, promoteXp, type Origin, type UnitKind } from './data.ts';
+import { BATTLE, CAMPAIGN, FORM, GENERAL, GOAL, MORALE, REP, FIELD_LIST, FIELDS, FOES, HERO_PERKS, PERKS, PERK_LEVELS, HERO_LEVEL, foeTier, foeTiers, lineup, ORIGINS, PROMOTIONS, ROUTE, UNITS, MASTERY, finalKind, promoteXp, type Origin, type UnitKind } from './data.ts';
 import { choices, go, type Place } from './route.ts';
 
 const start = (o: Origin, hero: number, seed: number) => newArmy(hero, Array(CAMPAIGN.startSoldiers).fill(ORIGINS[o].recruit), seed);
@@ -879,4 +879,72 @@ test('거점 사수: the dead go for the chapel, and losing it loses the island'
   assert.equal(b.won, false);
   assert.equal(b.shrine!.hp, 0);
   assert.equal(result(b).shrine, 0);
+});
+
+test('진형: a shield wall takes fewer arrows and walks slower, a wedge hits its first blow harder, a change halts the ranks a moment', () => {
+  const army = start('coast', 1, 4);
+  army.formation = { conscript: 'wall' };
+  const b = startBattle(makeIsland(4), army, 4); quiet(b);
+  const [w, o] = b.units.filter((u) => u.side === 'ally' && !u.hero);
+  assert.equal(w.form, 'wall');
+  const foe = { ...w, id: 999, side: 'enemy', kind: 'archerSkel', form: undefined, hero: false } as Unit;
+  setFormation(b, 'conscript', 'base');
+  assert.ok(w.cd >= FORM.regroup);
+  for (const u of [w, o]) { u.hp = u.maxHp = 1000; u.inLine = false; }
+  w.form = 'wall'; o.form = 'base';
+  hurt(b, w, 20, foe, true); hurt(b, o, 20, foe, true);
+  assert.ok(1000 - w.hp < (1000 - o.hp) * 0.7, 'the wall takes fewer arrows');
+  o.form = 'wedge'; const before = o.hp; hurt(b, o, 20, foe, false);
+  assert.ok(before - o.hp > 20 - 1, 'a wedge takes more');
+});
+
+test('사기: falls bring it down to 흔들림 and 동요, a hero near steadies; a leader down stops its wave short; the general down ends it', () => {
+  const army = start('coast', 1, 5);
+  army.island = 6;
+  const b = startBattle(makeIsland(5), army, 5); quiet(b);
+  assert.equal(b.morale, MORALE.start);
+  const soldiers = b.units.filter((u) => u.side === 'ally' && !u.hero);
+  const by = { ...soldiers[0], id: 998, side: 'enemy', kind: 'skeleton' } as Unit;
+  for (let i = 0; i < 11; i++) { const s = soldiers[i % soldiers.length]; s.fallen = false; s.hp = 1; hurt(b, s, 50, by, false, true); }
+  assert.ok(b.morale <= MORALE.shaken && b.moraleLevel >= 1, `morale ${b.morale}`);
+  const hero = b.units.find((u) => u.hero)!;
+  const s = soldiers[0]; s.fallen = false; s.hp = 10; s.x = hero.x + 1; s.z = hero.z;
+  assert.equal(fear(b, s), b.moraleLevel - 1);
+  // the next wave rises: its leader falls and those close stop short
+  b.nextWave = 0; step(b, 0.01);
+  const lead = b.units.find((u) => u.leader)!;
+  assert.ok(lead);
+  for (const u of b.units) if (u.side === 'enemy') u.rising = 0;
+  hurt(b, lead, 1e6, hero, false, true);
+  const near = b.units.filter((u) => u.side === 'enemy' && !u.fallen && u.wave === lead.wave && Math.hypot(u.x - lead.x, u.z - lead.z) <= MORALE.dazeReach);
+  assert.ok(near.length && near.every((u) => (u.dazeUntil ?? 0) > b.t && u.stun > 0));
+  // a boss island: the general's fall ends the battle, whoever else still stands
+  const boss = startBattle(makeIsland(6), start('coast', 1, 6), 6, true);
+  boss.wave = boss.waves.length - 1; boss.nextWave = 0; step(boss, 0.01);
+  const gen = boss.units.find((u) => u.kind === 'general')!;
+  gen.rising = 0;
+  hurt(boss, gen, 1e7, boss.units.find((u) => u.hero)!, false, true);
+  step(boss, 0.05);
+  assert.equal(boss.won, true);
+  assert.ok(boss.units.every((u) => u.side === 'ally' || u.fallen));
+});
+
+test('출신 평판: hiring raises it (a win does not); 호의 hires cheaper, 신뢰 spares one more, 맹우 sends a seasoned soldier', () => {
+  const army = start('coast', 1, 7);
+  army.gold = 1000;
+  const v = (): Place => ({ type: 'village', origin: 'coast', field: null, stock: 2, lane: 0, next: [] });
+  assert.equal(hireCost(army, 'coast'), CAMPAIGN.hireCost);
+  for (let i = 0; i < 3; i++) hire(army, v());
+  assert.equal(rankOf(army, 'coast'), 1);
+  assert.equal(hireCost(army, 'coast'), CAMPAIGN.hireCost - REP.hireOff);
+  army.rep = { coast: REP.ranks[2] };
+  const a = v(); visit(army, a); assert.equal(a.stock, 3); visit(army, a); assert.equal(a.stock, 3, 'once per village');
+  army.rep = { coast: REP.ranks[3] };
+  const c = v(); visit(army, c);
+  assert.ok(c.vet && UNITS[c.vet].tier === 2 && UNITS[c.vet].origin === 'coast');
+  const n = army.soldiers.length; assert.ok(hireVet(army, c)); assert.equal(army.soldiers.length, n + 1); assert.equal(c.vet, undefined);
+  // a win alone does not move it
+  const r = start('forest', 1, 8);
+  settle(r, { ...result(startBattle(makeIsland(8), r, 8)), won: true, fallen: [] }, false);
+  assert.equal(r.rep, undefined);
 });
