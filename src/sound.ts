@@ -122,7 +122,7 @@ export class Sound {
       case 'hit': this.hit(e.dmg >= 20 && !e.ranged); break;
       case 'fall': if (u?.side === 'enemy') this.bones(); else this.fallAlly(); break;
       case 'rise': this.rise(); break;
-      case 'perk': this.perk(); break;
+      case 'perk': case 'relic': this.perk(); break;
       case 'fog': if (e.last && b.boss) this.drum(); break;
       case 'boss':
         if (e.move === 'windup') this.windup();

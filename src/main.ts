@@ -1,16 +1,16 @@
 // Screens, input and the game loop.
-import { BATTLE, CAMP, CAMPAIGN, ELITES, EVENTS, FIELDS, FIELD_LIST, foeTiers, lineup, HERO_LEVEL, FOES, WAVES, ORIGINS, PERKS, PERK_LEVELS, HERO_PERKS, PROMOTIONS, RELICS, RELIC_DROP, ROUTE, UNITS, promoteXp, type Field, type Perk, type RelicId, type UnitKind } from './data.ts';
+import { BATTLE, CAMP, CAMPAIGN, ELITES, EVENTS, FIELDS, FIELD_LIST, foeTiers, lineup, HERO_LEVEL, FOES, WAVES, ORIGINS, PERKS, PERK_LEVELS, HERO_PERKS, PROMOTIONS, RELICS, RELIC_DROP, RELIC_LIST, ROUTE, UNITS, promoteXp, type Field, type Perk, type RelicId, type UnitKind } from './data.ts';
 import { makeIsland } from './island.ts';
 import {
   HERO_POOL, campaignWon, canHire, heroPower, heroesLeft, hire, joinHero, learn, newArmy, nextChapter, perkChoice, promote, promotions,
   rollStart, settle, canChoose, makeCamp, meet, type Army, type Hero, armyCap, choose, fits, hireCost, price, wares,
 } from './army.ts';
-import { RELIC_ART } from './relicArt.ts';
+import { PLACE_ART, RELIC_ART } from './relicArt.ts';
 import { rng } from './hex.ts';
 import { choices, finished, go, type Place } from './route.ts';
 import { order, result, startBattle, step, type Battle } from './battle.ts';
 import { Preview, View, kindColor, loadAssets, portrait } from './view.ts';
-import { forget, load, save, type At } from './save.ts';
+import { forget, load, noteRelic, save, seenRelics, type At } from './save.ts';
 import { Sound } from './sound.ts';
 
 const sfx = new Sound();
@@ -95,14 +95,32 @@ $('title-codex').onclick = () => { show('codex'); renderCodex(); };
 $('codex-close').onclick = () => show('title');
 
 // ---------- the codex: every hero with its skill choices, every kind of the dead by tier ----------
-let codexTab: 'heroes' | 'dead' = 'heroes';
+let codexTab: 'heroes' | 'dead' | 'relics' = 'heroes';
 const DEAD: UnitKind[] = ['skeleton', 'charger', 'shieldSkel', 'archerSkel', 'armoredSkel', 'spearSkel', 'shaman', 'general'];
 function renderCodex() {
-  $('codex-tabs').replaceChildren(...([['heroes', '장수'], ['dead', '망자']] as const).map(([t, name]) =>
+  $('codex-tabs').replaceChildren(...([['heroes', '장수'], ['dead', '망자'], ['relics', '유물']] as const).map(([t, name]) =>
     el('button', { className: t === codexTab ? 'on' : '', onclick: () => { codexTab = t; renderCodex(); } }, name)));
   const stat = (st: (typeof UNITS)[UnitKind], p = 1) =>
     `체력 ${Math.round(st.hp * p)} · 공격 ${Math.round(st.dmg * p * 10) / 10} · ${st.ranged ? `사거리 ${st.range}` : '근접'}${st.armor ? ` · 받는 피해 ${Math.round(st.armor * 100)}%` : ''}`;
-  if (codexTab === 'heroes') {
+  $('codex-body').className = codexTab === 'relics' ? 'codex relic-book' : 'codex';
+  if (codexTab === 'relics') {
+    // every relic: those ever taken on this device show what they are, the rest only their shape
+    const seen = seenRelics(localStorage);
+    const found = RELIC_LIST.filter((r) => seen[r]).length;
+    $('codex-hint').textContent = `발견한 유물 ${found}/${RELIC_LIST.length} · 한 번이라도 챙긴 유물은 그림과 효과가 남는다`;
+    $('codex-body').replaceChildren(...([1, 2, 3] as const).flatMap((t) => {
+      const list = RELIC_LIST.filter((r) => RELICS[r].tier === t);
+      return [el('h3', {}, `${'◆'.repeat(t)} ${['', '흔한', '귀한', '전설의'][t]} 전리품 `, el('small', {}, `${list.filter((r) => seen[r]).length}/${list.length}`)),
+        ...list.map((r) => {
+          const n = seen[r] ?? 0, d = RELICS[r];
+          const art = el('div', { className: 'art' }); art.innerHTML = RELIC_ART[r];
+          return el('div', { className: `book t${t}${n ? '' : ' unseen'}` }, art, el('div', {},
+            el('b', {}, n ? d.name : '???'), el('p', {}, n ? d.note : '아직 손에 넣지 못했다'),
+            ...(n && d.cost ? [el('p', { className: 'cost' }, `대신 ${d.cost}`)] : []),
+            ...(n > 1 ? [el('span', { className: 'n' }, `${n}번 챙김`)] : [])));
+        })];
+    }));
+  } else if (codexTab === 'heroes') {
     $('codex-hint').textContent = `${PERK_LEVELS.join('·')}레벨에 오르면 두 기술 중 하나를 고른다. 레벨마다 체력·공격 +${Math.round(HERO_LEVEL.perLevel * 100)}%, 최대 ${HERO_LEVEL.max}레벨`;
     $('codex-body').replaceChildren(...HERO_POOL.map((h) => {
       const st = UNITS[h.kind];
@@ -252,9 +270,14 @@ function showMap() {
     if (ri < r.row || (ri === r.row && i !== r.col)) g.classList.add('past');
     if (ri < r.row && r.trail[ri] === i) g.classList.add('been');
     const name = p.type === 'village' ? `${ORIGINS[p.origin!].name} 마을` : p.type === 'boss' ? `망자 장군 · ${FIELDS[p.field!].name}`
-      : p.type === 'elite' ? `정예 · ${ELITES[p.elite!].name}` : p.type === 'camp' ? '야영지' : p.type === 'event' ? '갈림길' : FIELDS[p.field!].name;
+      : p.type === 'elite' ? `정예 · ${ELITES[p.elite!].name}` : p.type === 'camp' ? '야영지'
+      : p.event === 'merchant' ? '행상인' : p.event === 'ruins' ? '버려진 진지' : p.type === 'event' ? '갈림길' : FIELDS[p.field!].name;
     const rad = p.type === 'boss' ? 30 : p.type === 'elite' ? 21 : 18;
-    g.innerHTML = `<title>${name}</title><circle cx="${x}" cy="${y}" r="${rad}"/><text x="${x}" y="${y}">${ICON[p.type]}</text>`;
+    const shop = p.event === 'merchant' || p.event === 'ruins'; // the meetings that deal in relics are marked in gold, with a picture
+    if (shop) g.classList.add('shop');
+    g.innerHTML = `<title>${name}</title><circle cx="${x}" cy="${y}" r="${rad}"/>` + (shop
+      ? PLACE_ART[p.event as 'merchant' | 'ruins'].replace('<svg ', `<svg x="${x - 12}" y="${y - 12}" width="24" height="24" `)
+      : `<text x="${x}" y="${y}">${ICON[p.type]}</text>`);
     // the next places are named, with what rises there (the island number is certain only for them)
     if (reachable || p.type === 'boss') g.innerHTML += `<text class="label" x="${x}" y="${y + rad + 10}">${name}</text>`;
     const below = p.type === 'elite' ? `${FIELDS[p.field!].name} · 대장 ${UNITS[ELITES[p.elite!].captain].name} · ${tierText(army.island, true)}`
@@ -339,6 +362,7 @@ function relicRow(box: HTMLElement) {
   box.replaceChildren(...army.relics.map((r) => {
     const b = el('button', { className: `mini t${RELICS[r].tier}`, title: RELICS[r].name, ariaLabel: RELICS[r].name, onclick: (e: Event) => { e.stopPropagation(); relicTip(r, b); } });
     b.innerHTML = RELIC_ART[r];
+    b.dataset.r = r;
     return b;
   }));
   box.hidden = !army.relics.length;
@@ -355,6 +379,25 @@ function relicTip(r: RelicId, from: HTMLElement) {
 }
 addEventListener('pointerdown', () => { $('relic-tip').hidden = true; });
 
+/** A relic at work: its picture in the row lights up; the ones that act on the whole army say so (not too often). */
+const RELIC_SAYS: Partial<Record<RelicId, string>> = { drum: '5초간 이동 +30%', bloodFlag: '남은 아군 공격력 +10%', contract: '용병이 함께 싸운다' };
+const relicSaid = new Map<RelicId, number>();
+function relicAtWork(r: RelicId) {
+  const b = $('hud-relics').querySelector<HTMLElement>(`[data-r="${r}"]`);
+  if (!b) return;
+  b.classList.remove('glow'); void b.offsetWidth; b.classList.add('glow');
+  if (r === 'bloodFlag') b.dataset.n = `×${Math.min(5, battle.fury)}`;
+  const now = performance.now();
+  if (!RELIC_SAYS[r] || now - (relicSaid.get(r) ?? -1e9) < 3000) return;
+  relicSaid.set(r, now);
+  const pop = el('div', { className: 'relic-say' }); pop.innerHTML = RELIC_ART[r];
+  pop.append(`${RELICS[r].name} · ${r === 'bloodFlag' ? `남은 아군 공격력 +${10 * Math.min(5, battle.fury)}%` : RELIC_SAYS[r]}`);
+  const at = b.getBoundingClientRect();
+  pop.style.left = `${at.left}px`; pop.style.bottom = `${innerHeight - at.top + 8}px`;
+  document.body.append(pop);
+  window.setTimeout(() => pop.remove(), 2200);
+}
+
 /** An elite's spoils: one of three, or none. */
 let spoils = false;
 function showSpoils() {
@@ -365,7 +408,7 @@ function showSpoils() {
   $('village-gold').textContent = `금 ${army.gold} · 병사 ${army.soldiers.length}/${armyCap(army)}명 · 유물 ${army.relics.length}개`;
   $('village-hire').className = 'relics';
   $('village-hire').replaceChildren(...(army.offer ?? []).map((r) => relicCard(r, { fit: fits(army, r) && RELICS[r].fit !== 'hero', onclick: () => {
-    choose(army, r); spoils = false; $('leave').textContent = '떠나기'; keep('map'); toast(`${RELICS[r].name}을(를) 챙겼다`); showMap();
+    choose(army, r); noteRelic(localStorage, r); spoils = false; $('leave').textContent = '떠나기'; keep('map'); toast(`${RELICS[r].name}을(를) 챙겼다`); showMap();
   } })));
   $('leave').textContent = '고르지 않고 떠나기';
 }
@@ -376,7 +419,7 @@ function relicStop(p: Place, said: string) {
   $('village-gold').textContent = `금 ${army.gold} · 병사 ${army.soldiers.length}/${armyCap(army)}명 · 유물 ${army.relics.length}개`;
   $('village-hire').className = 'relics';
   if (p.stock <= 0) { $('village-text').textContent = said || EVENTS[p.event!].text; $('village-hire').replaceChildren(); return; }
-  const pick = (i: 0 | 1) => { const r = meet(army, p, i); keep(); showStop(p, r); };
+  const pick = (i: 0 | 1) => { const had = army.relics.length; const r = meet(army, p, i); if (army.relics.length > had) noteRelic(localStorage, army.relics[had]); keep(); showStop(p, r); };
   if (p.event === 'merchant')
     $('village-hire').replaceChildren(...ware.map((r, i) => relicCard(r, { price: price(r), fit: fits(army, r) && RELICS[r].fit !== 'hero', disabled: !canChoose(army, p, i as 0 | 1), onclick: () => pick(i as 0 | 1) })));
   else
@@ -639,6 +682,7 @@ function finish(won: boolean) {
     el('p', {}, `병사 경험치 +${[...res.xp.values()].reduce((a, b) => a + b, 0)}` + (rep.survivors ? ` · 끝까지 버틴 병사 ${rep.survivors}명 각각 +${CAMPAIGN.survivorXp}` : '')),
     ...rep.levelUps.map((h) => el('p', { className: 'up' }, `${h.name} 레벨 ${h.level}!`)),
   );
+  if (rep.found) noteRelic(localStorage, rep.found);
   if (rep.found) $('end-body').append(el('div', { className: 'found' }, el('p', { className: 'up' }, '전리품을 주웠다'), relicCard(rep.found)));
   if (army.offer?.length) $('end-body').append(el('p', { className: 'up' }, '무리의 대장이 지니던 물건이 남았다. 다음으로 넘어가 하나를 고르세요'));
   if (rep.rescued) $('end-body').append(el('p', { className: 'up' }, `붙잡혀 있던 ${UNITS[rep.rescued].name}을(를) 구해냈다. 부대에 합류한다`));
@@ -782,6 +826,7 @@ function frame(now: number) {
     for (const e of battle.events) {
       if (e.type === 'fog') toast(battle.boss && e.last ? '무덤에 짙은 안개. 망자 장군이 온다' : '무덤에 안개가 낀다. 곧 망자가 일어난다');
       sfx.event(e, battle);
+      if (e.type === 'relic') relicAtWork(e.relic);
       if (e.type === 'end') window.setTimeout(() => (tutorial ? tutorialEnd(e.won) : finish(e.won)), 1500);
       if (e.type === 'boss') {
         if (e.move === 'charge' && !chargeTold) { chargeTold = true; toast('망자 장군이 사수에게 돌격한다! 창병으로 길을 막아라'); }

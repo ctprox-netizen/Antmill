@@ -74,6 +74,7 @@ export type BattleEvent =
   | { type: 'skill'; id: number } // a shaman calls up the dead
   | { type: 'boss'; id: number; move: GeneralMove; facing?: number } // the general's moves
   | { type: 'perk'; id: number; perk: Perk } // a hero's auto skill fires
+  | { type: 'relic'; relic: RelicId; id?: number } // a relic does its work at a moment worth showing (on someone, with id)
   | { type: 'fog'; tiles: string[]; last: boolean }
   | { type: 'fogLift' }
   | { type: 'end'; won: boolean };
@@ -133,7 +134,7 @@ export function startBattle(island: Island, army: Army, seed: number, boss = fal
   }
   for (const s of army.soldiers) addUnit(b, 'ally', s.kind, home, false, s.id);
   // 용병 계약서: a sellsword of the second tier for this fight only (no army id: it earns nothing and is not kept)
-  if (rel(b, 'contract')) addUnit(b, 'ally', PRISONERS[Math.floor(b.rand() * PRISONERS.length)], home, false, -1);
+  if (rel(b, 'contract')) b.events.push({ type: 'relic', relic: 'contract', id: addUnit(b, 'ally', PRISONERS[Math.floor(b.rand() * PRISONERS.length)], home, false, -1).id });
   for (const u of b.units) {
     if (u.side !== 'ally' || u.hero) continue;
     const st = UNITS[u.kind];
@@ -162,7 +163,7 @@ function rise(b: Battle) {
     b.events.push({ type: 'rise', id: u.id });
   });
   b.wave++;
-  if (rel(b, 'drum')) b.drumUntil = b.t + 5; // the drums beat as the dead climb out
+  if (rel(b, 'drum')) { b.drumUntil = b.t + 5; b.events.push({ type: 'relic', relic: 'drum' }); } // the drums beat as the dead climb out
   b.nextWave = b.t + BATTLE.waveEvery;
   b.fogUntil = b.t + BATTLE.mistLingers;
 }
@@ -648,12 +649,13 @@ function strike(b: Battle, u: Unit, o: Unit) {
   hurt(b, o, dmg, u, shoot);
   if (flame) for (const x of [o, ...foesNear(b, o, 1)]) if (alive(x)) x.burn = { until: b.t + burnFor(b), dps: 4 * u.power, by: u, tick: b.t + 0.5, spread: true };
   if (shoot && soldier(u) && rel(b, 'goldQuiver') && alive(o) && b.rand() < 0.25) { // 궁수대장의 화살통: two on the string
-    b.events.push({ type: 'shoot', id: u.id, target: o.id });
+    b.events.push({ type: 'shoot', id: u.id, target: o.id }, { type: 'relic', relic: 'goldQuiver', id: u.id });
     hurt(b, o, dmg, u, true);
   }
   if (shoot && soldier(u) && XBOWS.has(u.kind) && rel(b, 'ballista')) { // 성벽 쇠뇌 부품: the bolt goes on through the whole line
     const hit = new Set([o]);
     for (let x = behind(b, u, o, 3); x && !hit.has(x); x = behind(b, u, x, 3)) { hit.add(x); hurt(b, x, dmg * 0.7, u, true); }
+    if (hit.size > 1) b.events.push({ type: 'relic', relic: 'ballista', id: u.id });
   }
   if (shoot && u.kind === 'archerSkel' && u.tier >= 3 && alive(o)) { // a second arrow on the same string
     b.events.push({ type: 'shoot', id: u.id, target: o.id });
@@ -880,7 +882,7 @@ export function hurt(b: Battle, o: Unit, dmg: number, by: Unit, ranged: boolean,
   if (o.hp <= 0 && !o.fallen) {
     o.hp = 0;
     o.fallen = true;
-    if (o.side === 'ally') b.fury++;
+    if (o.side === 'ally') { b.fury++; if (rel(b, 'bloodFlag') && b.fury <= 5) b.events.push({ type: 'relic', relic: 'bloodFlag' }); }
     by.kills++;
     if (has(by, 'momentum')) // 함성: the hero's kill fires up the blades around it
       for (const a of b.units) if (!a.hero && alive(a) && a.side === by.side && !UNITS[a.kind].ranged && d2(a, by) <= 4) a.rallyUntil = b.t + 5;

@@ -120,3 +120,21 @@ test('relics and a pending choice are saved; an older save without relics loads 
   store.set('isles-run', JSON.stringify(old));
   assert.deepEqual(load(s)!.army.relics, []);
 });
+
+test('relics at work say so: the drum as the dead rise, the sellsword at the start, the blood flag as allies fall', async () => {
+  const { step } = await import('./battle.ts');
+  const army = newArmy(2, ['conscript', 'conscript'], 11);
+  army.relics = ['drum', 'contract', 'bloodFlag'];
+  const b = startBattle(makeIsland(11), army, 11);
+  assert.ok(b.events.some((e) => e.type === 'relic' && e.relic === 'contract' && e.id !== undefined));
+  let drum = false, flag = false;
+  for (let t = 0; t < 400 && b.phase !== 'over'; t += 0.05) {
+    b.events.length = 0;
+    step(b, 0.05);
+    drum ||= b.events.some((e) => e.type === 'relic' && e.relic === 'drum');
+    flag ||= b.events.some((e) => e.type === 'relic' && e.relic === 'bloodFlag');
+    if (b.units.some((u) => u.side === 'ally' && u.fallen)) break;
+  }
+  assert.ok(drum, 'the drum beat');
+  if (b.units.some((u) => u.side === 'ally' && u.fallen)) assert.ok(flag, 'the flag counted a fallen ally');
+});

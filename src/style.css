@@ -278,3 +278,31 @@ button:focus-visible { outline: 3px solid #ffd45c; outline-offset: 2px; }
   .relic .art { width: 44px; height: 44px; } .relic .art svg { width: 36px; height: 36px; }
   .relic { padding: 7px 9px; } .relic p { font-size: 11px; }
 }
+
+/* relics: the codex page, the map marks, a relic at work */
+.codex.relic-book { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 8px; align-content: start; }
+.relic-book h3 { grid-column: 1 / -1; margin: 8px 0 0; font-size: 15px; }
+.relic-book h3 small { color: #9fb6c3; font-weight: 400; }
+.book { --c: #7e8f99; display: flex; gap: 8px; align-items: flex-start; background: #1d3442; border: 2px solid var(--c); border-radius: 10px; padding: 7px; }
+.book.t2 { --c: #5fb0e8; }
+.book.t3 { --c: #ffcf4a; background: #2b3240; }
+.book .art { flex: none; width: 44px; height: 44px; border-radius: 9px; border: 2px solid var(--c); background: radial-gradient(circle at 50% 40%, #3d5d6e, #22404f); display: grid; place-items: center; }
+.book .art svg { width: 36px; height: 36px; }
+.book b { font-size: 13px; display: block; }
+.book p { margin: 2px 0 0; font-size: 11px; color: #cfdde5; line-height: 1.3; }
+.book .cost { color: #ff9a8a; }
+.book .n { font-size: 10px; color: #ffd45c; }
+.book.unseen { --c: #3a4a54; background: #16262f; }
+.book.unseen .art svg { filter: brightness(0) opacity(.45); }
+.book.unseen b { color: #6f8794; }
+.book.unseen p { color: #56707d; }
+.route .place.shop circle { fill: #6a4a12; stroke: #ffd45c; }
+.relic-row .mini { position: relative; transition: transform .2s; }
+.relic-row .mini.glow { animation: relic-glow 1.2s ease-out; }
+@keyframes relic-glow { 0% { box-shadow: 0 0 0 3px #ffd45c, 0 0 18px #ffd45c; transform: scale(1.2); } 100% { box-shadow: none; transform: scale(1); } }
+.relic-row .mini[data-n]::after { content: attr(data-n); position: absolute; right: -6px; top: -7px; background: #c0392b; color: #fff; border-radius: 9px; font-size: 11px; padding: 0 5px; font-weight: 700; }
+.relic-say { position: fixed; z-index: 25; display: flex; align-items: center; gap: 6px; padding: 4px 10px 4px 4px; border-radius: 10px; background: rgba(40, 24, 10, .9); color: #ffd76a; font-weight: 700; font-size: 14px; box-shadow: 0 0 16px #ffcf4a88; pointer-events: none; animation: relic-say 2.2s ease-out forwards; }
+.relic-say svg { width: 26px; height: 26px; border-radius: 6px; background: #2a4656; }
+@keyframes relic-say { 0% { opacity: 0; transform: translateY(6px); } 12% { opacity: 1; transform: none; } 80% { opacity: 1; } 100% { opacity: 0; } }
+.relic-pop { color: #ffe9a0; background: rgba(60, 40, 10, .85); }
+.hint b.shop { color: #ffd45c; font-weight: 600; }
