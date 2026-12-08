@@ -153,3 +153,9 @@ Every chapter has one step (`GOAL.row`, after the halfway village) whose places 
 - **거점 사수 (hold)**: a chapel stands halfway between the camp and the graves. The dead go for it unless an ally is close, and lose the island if it falls. Reward: gold, and experience for survivors by how much of the chapel still stands.
 
 Each brings a few more of the dead than an ordinary island (`GOAL.crowd`), so it plays like a mid-chapter boss.
+
+## 0.69 템포와 초반 난이도
+
+- **Tempo**: battles run at `BATTLE.tempo` = 0.8 of real time (the title skirmish too). Wave timers and cooldowns are in battle time, so everything slows together.
+- **Early islands**: the waves start bigger and grow slower (`WAVES.base` [2,3,4], `growth` 0.5), so the first islands carry more of the dead while later ones stay about the same. A fresh hero starts at `HERO_LEVEL.start` = 85% health and damage and reaches full strength by level 3.
+- **Promotions**: tier 1→2 takes 40 xp, 2→3 takes 100, 3→4 takes 160, and a tier-3 line end takes 70. Survivors of a win get 10 xp. In a no-orders chapter sim, about a third of soldiers reach tier 2 after the first island, tier 3 comes around islands 4–5, and tier 4 is rare before the general.
