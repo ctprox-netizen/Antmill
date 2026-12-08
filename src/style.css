@@ -150,9 +150,9 @@ button:focus-visible { outline: 3px solid #ffd45c; outline-offset: 2px; }
   background: linear-gradient(90deg, rgba(14, 26, 34, 0.82) 0%, rgba(14, 26, 34, 0.45) 38%, rgba(14, 26, 34, 0) 62%); }
 #title > * { pointer-events: auto; }
 .title-card { position: absolute; left: max(6vw, env(safe-area-inset-left)); top: 50%; transform: translateY(-55%); }
-#title-name { margin: 0; font-size: clamp(56px, 11vw, 120px); letter-spacing: 0.08em; line-height: 1; color: #f3e6c4;
+#title-name { margin: 0; font-size: clamp(40px, min(11vw, 17vh), 120px); letter-spacing: 0.08em; line-height: 1; color: #f3e6c4;
   text-shadow: 0 3px 0 #7a4a1c, 0 8px 24px rgba(0, 0, 0, 0.55); }
-.title-sub { margin: 6px 0 26px 4px; font-size: clamp(16px, 2.4vw, 24px); color: #cfe0e6; letter-spacing: 0.3em; }
+.title-sub { margin: 6px 0 clamp(12px, 4vh, 26px) 4px; font-size: clamp(14px, min(2.4vw, 4vh), 24px); color: #cfe0e6; letter-spacing: 0.3em; }
 #title nav { display: flex; flex-direction: column; gap: 10px; width: 220px; }
 #title nav button { min-height: 48px; font-size: 17px; text-align: left; padding-left: 18px; }
 .title-foot { position: absolute; left: max(6vw, env(safe-area-inset-left)); right: 16px; bottom: max(10px, env(safe-area-inset-bottom));
@@ -199,4 +199,13 @@ button:focus-visible { outline: 3px solid #ffd45c; outline-offset: 2px; }
   .codex .who { width: 200px; } .codex .dead .who { width: 220px; }
   .codex .who img { width: 52px; height: 52px; } .codex .tier img { width: 60px; height: 60px; }
   .codex .who p { display: none; }
+}
+
+/* short landscape screens (phones): the buttons go two by two so the card fits above the footer */
+@media (max-height: 540px) {
+  .title-card { top: 46%; transform: translateY(-50%); }
+  #title nav { display: grid; grid-template-columns: 1fr 1fr; width: min(420px, 52vw); gap: 8px; }
+  #title nav button { min-height: 40px; font-size: 15px; padding: 6px 12px; }
+  #title nav #continue:not([hidden]) { grid-column: 1 / -1; }
+  .title-foot { font-size: 11px; }
 }
