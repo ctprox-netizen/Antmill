@@ -163,7 +163,7 @@ export class View {
       props[(t.q * 7 + t.r * 13) % 3 === 0 ? 'rock' : (t.q + t.r) % 2 ? 'trees' : 'tree'].push(at(p.x, groundAt(b.island, p.x, p.z), p.z, t.q + t.r, 0.8));
     }
     { // trees as round puffs; rocks from the model
-      const all = [...props.tree.map((m) => [m, 1] as const), ...props.trees.map((m) => [m, 3] as const)];
+      const all = [...props.tree.map((m) => [m, 1] as const), ...props.trees.map((m) => [m, 2] as const)];
       const crown = new THREE.InstancedMesh(new THREE.IcosahedronGeometry(0.34, 1), new THREE.MeshLambertMaterial({ color: '#8f9a62', flatShading: true }), all.length * 3);
       const trunk = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.05, 0.07, 0.5, 5).translate(0, 0.25, 0), new THREE.MeshLambertMaterial({ color: '#7d6c5e' }), all.length * 3);
       let n = 0;
@@ -664,7 +664,7 @@ function scatter(island: Island) {
   const kinds = [
         { geo: mergeGeometries([0, 1, 2].map((i) => new THREE.IcosahedronGeometry(0.05, 0).translate(Math.cos(i * 2.1) * 0.07, 0.05, Math.sin(i * 2.1) * 0.07))), colors: ['#f4f0e0', '#e8d48a', '#e0b0bc', '#c4b8dc'], size: [0.8, 1.2], per: 0.12 },
     { geo: new THREE.DodecahedronGeometry(0.08, 0).scale(1, 0.6, 1), colors: ['#c8c0b4', '#b4ab9e', '#d4cdc2'], size: [0.7, 1.6], per: 0.15 },
-    { geo: new THREE.IcosahedronGeometry(0.15, 1).scale(1, 0.7, 1).translate(0, 0.06, 0), colors: ['#8a9466', '#7c875c', '#959e70'], size: [1.6, 2.6], per: 0.7 },
+    { geo: new THREE.IcosahedronGeometry(0.15, 1).scale(1, 0.7, 1).translate(0, 0.06, 0), colors: ['#939d6c', '#8a9466', '#9aa374'], size: [1.6, 2.4], per: 0.12 },
   ];
   const meshes: THREE.InstancedMesh[] = [];
   const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), up = new THREE.Vector3(0, 1, 0), col = new THREE.Color();
@@ -737,7 +737,7 @@ function terrain(island: Island) {
   const nrm = geo.attributes.normal;
   const colors = new Float32Array(pos.count * 3);
   const grass = new THREE.Color('#a3ae74'), grass2 = new THREE.Color('#b1b97e'), high = new THREE.Color('#d9d8b0'), sand = new THREE.Color('#ece0c2'), foam = new THREE.Color('#f4efe2'),
-    rockTop = new THREE.Color('#e6d8c6'), rockFoot = new THREE.Color('#9c94a6'), dirt = new THREE.Color('#cbb08c'), dirtDark = new THREE.Color('#a88f6c'), cobble = new THREE.Color('#cfc5b2'), c = new THREE.Color();
+    rockTop = new THREE.Color('#e6d8c6'), rockFoot = new THREE.Color('#9c94a6'), dirt = new THREE.Color('#c6a87e'), cobble = new THREE.Color('#cfc5b2'), c = new THREE.Color();
   const rockAt = (y: number, x: number) => c.copy(rockFoot).lerp(rockTop, Math.min(1, (y - SEA_Y) / (LEVEL + SHORE))).multiplyScalar(0.96 + 0.04 * Math.sin(y * 30 + x * 2)); // pale at the lip, cool at the foot, faintly layered
   for (let i = 0; i < pos.count; i++) {
     const x = pos.getX(i), y = pos.getY(i), z = pos.getZ(i);
@@ -746,8 +746,7 @@ function terrain(island: Island) {
     if (y < SEA_Y + 0.17) c.copy(sand);
     const ramp = rampAt(island, x, z);
     if (ramp !== null && y > SEA_Y + 0.17) { // a trodden dirt path with a step every so often, so ramps read at a glance
-      const step = (((ramp + 1) * 1.6) % 1 + 1) % 1;
-      c.copy(dirt).lerp(dirtDark, step < 0.4 ? 0.9 : 0.1 * Math.sin(x * 9 + z * 7));
+      c.copy(dirt); // one flat colour
     }
     if (island.field === 'town' && y > SEA_Y + 0.17) c.lerp(cobble, 0.75 + 0.03 * Math.sin(x * 5) * Math.sin(z * 5)); // paved streets
     if (onCliff(island, x, z) || nrm.getY(i) < 0.75) rockAt(y, x); // cliffs and the shore wall
