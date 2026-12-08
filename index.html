@@ -9,7 +9,11 @@
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
   <meta name="theme-color" content="#1d3b4a" />
   <title>Isles</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Nanum+Myeongjo:wght@800&amp;display=swap" />
   <link rel="stylesheet" href="/src/style.css" />
+  <script>try { document.documentElement.dataset.ui = localStorage.getItem('isles-ui') === 'paper' ? 'paper' : 'wood'; } catch { document.documentElement.dataset.ui = 'wood'; }</script>
 </head>
 <body>
   <canvas id="game" aria-label="섬 전장"></canvas>
@@ -27,6 +31,7 @@
         <button id="title-tree">병종 트리</button>
         <button id="title-codex">장수 · 망자</button>
         <button id="howto-btn">하는 법</button>
+        <button id="settings-btn">설정</button>
       </nav>
     </div>
     <footer class="title-foot"><span id="version"></span><span>3D 모델 일부: KayKit (CC0)</span></footer>
@@ -35,16 +40,26 @@
   <section id="howto" class="panel sheet" hidden aria-labelledby="howto-title">
     <h1 id="howto-title">하는 법</h1>
     <ul class="howto">
-      <li>섬마다 무덤에서 망자가 웨이브로 일어나 몰려온다. 모든 웨이브를 쓰러뜨리면 승리, 아군이 모두 쓰러지면 패배</li>
-      <li>드래그로 병사를 골라 땅을 누르면 그리로 간다 (근접 앞줄, 원거리 뒷줄로 자동 대형). 두 손가락으로 화면 이동·확대</li>
-      <li>대열: 근접 병사는 옆에 다른 근접 아군이 붙어 있으면 받는 피해 -30% (발밑 고리가 커진다). 혼자 튀어나가지 않게 붙여 세우자</li>
-      <li>장수는 직접 싸우며 레벨을 올리고, 2·3·4레벨에 고른 기술을 알아서 쓴다</li>
-      <li>전장은 해안·평원·고개·숲·시가지. 높은 곳의 궁수는 더 멀리 쏘고, 건물과 숲 너머로는 쏠 수 없다</li>
-      <li>병사는 싸우며 경험치를 얻어 승급한다. 출신(해안·산악·숲)마다 갈래가 다르다</li>
-      <li>유물: 전투에서 가끔 줍고, 정예를 이기면 셋 중 하나를 고르고, 행상인에게 산다. ◆ 1단계부터 ◆◆◆ 3단계까지, 높을수록 드물고 강하다</li>
-      <li>갈래길 지도에서 길을 고른다: 전투, 정예(대장과 포로), 마을(고용), 야영지, 갈림길. 1장 끝의 망자 장군을 쓰러뜨리면 클리어</li>
+      <li>웨이브를 모두 막으면 승리, 아군이 전멸하면 패배</li>
+      <li>끌어서 고르고, 땅을 눌러 이동. 근접은 앞줄, 원거리는 뒷줄</li>
+      <li>대열: 근접끼리 붙어 서면 받는 피해 -30%</li>
+      <li>장수는 2·3·4레벨에 기술을 고른다</li>
+      <li>높은 곳의 궁수는 더 멀리 쏜다. 숲·건물 너머는 못 쏜다</li>
+      <li>병사는 경험치로 승급한다. 출신마다 갈래가 다르다</li>
+      <li>유물: 전투·정예·행상인에서 얻는다. ◆가 많을수록 강하다</li>
+      <li>지도에서 길을 골라 망자 장군까지 가면 클리어</li>
     </ul>
     <footer><button id="howto-close" class="primary">닫기</button></footer>
+  </section>
+
+  <section id="settings" class="panel sheet" hidden aria-labelledby="settings-title">
+    <h1 id="settings-title">설정</h1>
+    <h2 class="set-h">화면 스타일</h2>
+    <div id="ui-pick" class="ui-pick" role="radiogroup" aria-label="화면 스타일">
+      <button data-ui="wood" role="radio"><span class="swatch wood"><i></i><i></i><i></i></span><b>나무와 놋쇠</b><small>어두운 나무, 놋쇠 테두리</small></button>
+      <button data-ui="paper" role="radio"><span class="swatch paper"><i></i><i></i><i></i></span><b>양피지와 먹</b><small>밝은 종이, 먹 글씨</small></button>
+    </div>
+    <footer><button id="settings-close" class="primary">닫기</button></footer>
   </section>
 
   <section id="begin" class="panel sheet wide" hidden aria-labelledby="begin-title">
@@ -52,7 +67,7 @@
     <div class="roster">
       <div id="begin-stage" class="stage"><div class="model"></div><div class="stats"></div></div>
       <div class="list">
-        <p class="hint">장수 1명과 병사 2명이 함께 출발합니다. 마음에 들지 않으면 다시 뽑으세요.</p>
+        <p class="hint">장수 1명, 병사 2명으로 출발</p>
         <div id="draw" class="draw"></div>
       </div>
     </div>
@@ -67,13 +82,13 @@
   <section id="tree" class="panel sheet wide" hidden aria-labelledby="tree-title">
     <div class="tree-head"><h1 id="tree-title">병종 트리</h1><div id="tree-tabs" class="tabs"></div></div>
     <div id="tree-body" class="tree"></div>
-    <footer><span class="hint">숫자는 가진 병사 수, 노란 테두리는 지금 승급할 수 있는 병종. 가진 병종을 누르면 그 병종으로 돌아갑니다</span><button id="tree-close" class="primary">닫기</button></footer>
+    <footer><span class="hint">숫자: 병사 수 · 노란 테두리: 승급 가능</span><button id="tree-close" class="primary">닫기</button></footer>
   </section>
 
   <section id="map" class="panel sheet" hidden aria-labelledby="map-title">
     <header>
       <h1 id="map-title"></h1>
-      <p class="hint">빛나는 곳 중 하나를 골라 나아갑니다. 파랑 전투, <b class="elite">빨강 정예</b>(대장이 이끄는 무리, 이기면 붙잡힌 병사 구출), 초록 마을(고용), 갈색 야영지, 보라 갈림길(사건), <b class="shop">금색 행상인·버려진 진지(유물)</b>, 끝의 해골은 망자 장군. 정예를 이기면 유물을 고른다.</p>
+      <p class="hint"><b class="elite">빨강 정예</b>(유물·포로) · 초록 마을 · 갈색 야영지 · 보라 사건 · <b class="shop">금색 유물</b></p>
     </header>
     <div id="route" class="route"></div>
     <footer><span id="map-gold"></span><div id="map-relics" class="relic-row" hidden></div><button id="squads-btn">부대</button></footer>
@@ -98,14 +113,14 @@
   <div id="hud" hidden>
     <div id="bars"></div>
     <div class="top">
-      <span id="wave" class="chip"></span>
-      <span id="isle" class="chip"></span>
+      <div id="wave" class="plate"><span class="shields"></span><span class="glass"><b></b></span><span class="skull"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2C6.5 2 3 5.8 3 10.5c0 2.8 1.3 4.6 3 5.7V20h3v-2h2v2h2v-2h2v2h3v-3.8c1.7-1.1 3-2.9 3-5.7C21 5.8 17.5 2 12 2z" fill="currentColor"/><circle cx="8.5" cy="11" r="2.2" class="hole"/><circle cx="15.5" cy="11" r="2.2" class="hole"/></svg><b></b></span></div>
       <span class="spacer"></span>
-      <button id="rot-l" class="chip" aria-label="왼쪽으로 돌리기">⟲</button>
-      <button id="rot-r" class="chip" aria-label="오른쪽으로 돌리기">⟳</button>
-      <button id="mute" class="chip" aria-label="소리 끄기">♪</button>
-      <button id="pause" class="chip" aria-label="일시정지">Ⅱ</button>
+      <button id="rot-l" class="coin" aria-label="왼쪽으로 돌리기"><svg viewBox="0 0 24 24"><path d="M5 12a7 7 0 1 0 2.1-5" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/><path d="M3.5 3.5v5h5" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+      <button id="rot-r" class="coin" aria-label="오른쪽으로 돌리기"><svg viewBox="0 0 24 24"><path d="M19 12a7 7 0 1 1-2.1-5" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/><path d="M20.5 3.5v5h-5" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+      <button id="mute" class="coin" aria-label="소리 끄기"><svg viewBox="0 0 24 24"><path d="M3 9h4l7-4v14l-7-4H3z" fill="currentColor"/><path class="waves" d="M17 8.5a5 5 0 0 1 0 7M19.5 6a8.5 8.5 0 0 1 0 12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/><path class="cross" d="M17 9l5 6M22 9l-5 6" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg></button>
+      <button id="pause" class="coin" aria-label="일시정지"><svg viewBox="0 0 24 24"><g class="bars"><rect x="6" y="5" width="4" height="14" rx="1" fill="currentColor"/><rect x="14" y="5" width="4" height="14" rx="1" fill="currentColor"/></g><path class="play" d="M7 4.5v15l12-7.5z" fill="currentColor"/></svg></button>
     </div>
+    <div id="isle" class="ribbon"><b></b><small></small></div>
     <div id="cards" class="cards"></div>
     <div id="hud-relics" class="relic-row" hidden></div>
     <div id="boss-bar" hidden><b>망자 장군</b><i><span></span><em></em></i></div>
