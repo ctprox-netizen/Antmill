@@ -17,6 +17,7 @@ export interface Unit {
   tile: Tile; // the tile under it
   post: { x: number; z: number } | null; // allies: where it was told to stand
   march: boolean; // allies: walking to a new post, not stopping to fight
+  halt?: number; // a shooter on the march stands still until then, having stopped to shoot
   homing?: boolean; // allies: drifting back to their post after a fight, ready to take on the next foe
   foe: Unit | null;
   think: number; // seconds until it next looks around
@@ -365,9 +366,13 @@ function act(b: Battle, u: Unit, dt: number) {
 
   if (u.side === 'ally' && u.march) {
     if (d2(u, u.post!) < 0.3) u.march = false;
-    else { // keep walking, but hit whatever stands in reach on the way; a bow or crossbow needs its feet planted (horse archers excepted)
+    else { // keep walking, but hit whatever stands in reach on the way
+      const foe = u.foe && alive(u.foe) && u.cd <= 0 && inReach(u, u.foe, b) ? u.foe : null;
+      // a bow or crossbow is not loosed on the move: the shooter stops, shoots, and walks on (horse archers ride and shoot)
+      if (foe && shooting(u, foe) && u.kind !== 'horseArcher') { strike(b, u, foe); u.halt = b.t + BATTLE.marchHalt; return; }
+      if ((u.halt ?? 0) > b.t) return;
       moveTo(b, u, u.post!, dt);
-      if (u.foe && alive(u.foe) && u.cd <= 0 && inReach(u, u.foe, b) && (!shooting(u, u.foe) || u.kind === 'horseArcher')) strike(b, u, u.foe);
+      if (foe) strike(b, u, foe);
       return;
     }
   }

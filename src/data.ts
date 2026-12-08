@@ -114,6 +114,7 @@ export const promoteXp = (k: UnitKind) => [0, 20, 60, 140][UNITS[k].tier ?? 1];
 export const BATTLE = {
   lineReach: 1.3, // 대열: a foot soldier with another close-fighter this near stands in line
   lineCut: 0.7, // and takes this much of every blow
+  marchHalt: 0.6, // a bow on the march stops this long to loose a shot, then walks on
   islandRadius: 6,
   graves: 3, // the dead rise at this many graves on the far side, one wave after another
   treeRadius: 0.3, // trees and rocks stand off centre in their tile (island.ts propAt)
