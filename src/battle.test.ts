@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { linked, makeIsland, steps } from './island.ts';
 import { campaignWon, learn, perkChoice, newArmy, rollStart, heroPower, promote, settle, hire, joinHero, PRISONERS, makeCamp, meet, canChoose, promotions, type Army } from './army.ts';
-import { has, startBattle, step, result, tileAt, order, hurt, sight, type Battle, type Unit } from './battle.ts';
+import { attack, has, startBattle, step, result, tileAt, order, hurt, sight, type Battle, type Unit } from './battle.ts';
 import { DIRS, key, rng, toWorld } from './hex.ts';
 import { BATTLE, CAMPAIGN, GENERAL, FIELD_LIST, FIELDS, FOES, HERO_PERKS, PERKS, PERK_LEVELS, HERO_LEVEL, foeTier, foeTiers, lineup, ORIGINS, PROMOTIONS, ROUTE, UNITS, promoteXp, type Origin, type UnitKind } from './data.ts';
 import { choices, go, type Place } from './route.ts';
@@ -156,6 +156,30 @@ test('a bow on the march stops to shoot, then walks on; horse archers ride and s
     rising: 0, charged: false, cd: 1e9, think: 1e9, foe: null, post: null, march: false, route: null, stun: 1e9 });
   run(b, 12);
   assert.ok(!u.march, 'arrived in spite of the stops');
+});
+
+test('told to attack a foe, soldiers chase it past their post, fight it down, then hold where they stand', () => {
+  for (const kind of ['conscript', 'hunter'] as UnitKind[]) {
+    const army = newArmy(1, [kind], 7);
+    const b = startBattle(makeIsland(7), army, 7);
+    quiet(b);
+    const u = b.units.find((m) => m.side === 'ally' && !m.hero)!;
+    // a weak foe standing still, well beyond the distance anyone would chase on their own
+    const far = [...b.island.tiles.values()].filter((t) => !t.tree && !t.wall && t.ramp < 0 && t.h === u.tile.h)
+      .sort((p, q) => Math.hypot(toWorld(q).x - u.x, toWorld(q).z - u.z) - Math.hypot(toWorld(p).x - u.x, toWorld(p).z - u.z))[0];
+    const at = toWorld(far);
+    const foe: Unit = { ...u, id: 998, side: 'enemy', kind: 'skeleton', armyId: 0, hero: false, hp: 30, maxHp: 30, x: at.x, z: at.z, tile: far,
+      rising: 0, charged: false, cd: 1e9, think: 1e9, foe: null, post: null, march: false, route: null, stun: 1e9 };
+    b.units.push(foe);
+    assert.ok(Math.hypot(foe.x - u.x, foe.z - u.z) > BATTLE.aggro * 2, 'the foe starts far off');
+    attack(b, [u.id], foe);
+    run(b, 60);
+    assert.ok(foe.hp <= 0, `${kind} brought it down`);
+    assert.equal(u.target, null, 'the order is done once it falls');
+    const here = { x: u.x, z: u.z };
+    run(b, 3);
+    assert.ok(Math.hypot(u.x - here.x, u.z - here.z) < 0.7, `${kind} holds where the fight ended, not walking home`);
+  }
 });
 
 test('the starting draw, and heroes level up from kills and wins', () => {

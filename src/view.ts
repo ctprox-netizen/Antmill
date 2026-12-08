@@ -62,6 +62,7 @@ export class View {
   private pops: { el: HTMLElement; v: UnitView; t: number }[] = []; // a hero's skill name, rising over its head for a moment
   private marker: THREE.Mesh;
   private markerT = 0;
+  private markerOn: Unit | null = null;
   private world = new THREE.Group();
   private b: Battle | null = null;
   private yaw = Math.PI / 4;
@@ -88,7 +89,7 @@ export class View {
     sun.shadow.bias = -0.0005;
     sun.shadow.radius = 6;
     this.scene.add(sun, this.world, this.fog);
-    this.marker = new THREE.Mesh(new THREE.RingGeometry(0.7, 0.85, 6), new THREE.MeshBasicMaterial({ color: SELECTED, transparent: true }));
+    this.marker = new THREE.Mesh(new THREE.RingGeometry(0.2, 0.28, 24), new THREE.MeshBasicMaterial({ color: SELECTED, transparent: true, depthTest: false }));
     this.marker.rotation.x = -Math.PI / 2;
     this.marker.visible = false;
     this.scene.add(this.marker);
@@ -309,7 +310,9 @@ export class View {
 
     this.markerT -= real;
     this.marker.visible = this.markerT > 0;
-    (this.marker.material as THREE.MeshBasicMaterial).opacity = Math.min(1, this.markerT);
+    if (this.markerOn && this.marker.visible) this.marker.position.set(this.markerOn.x, groundAt(this.b!.island, this.markerOn.x, this.markerOn.z) + 0.06, this.markerOn.z);
+    (this.marker.material as THREE.MeshBasicMaterial).opacity = Math.min(1, this.markerT * 1.5);
+    this.marker.scale.setScalar(1 + Math.max(0, this.markerT - 0.6) * 2.5); // a small ring that tightens onto the spot
 
     this.yaw += (this.yawTarget - this.yaw) * Math.min(1, real * 8);
     const pitch = 0.6;
@@ -536,7 +539,10 @@ export class View {
     return { x: r.left + ((p.x + 1) / 2) * r.width, y: r.top + ((1 - p.y) / 2) * r.height };
   }
 
-  showMarker(x: number, z: number) {
+  /** A small ring where a move was ordered; red and riding on the foe for an attack order. */
+  showMarker(x: number, z: number, foe?: Unit) {
+    this.markerOn = foe ?? null;
+    (this.marker.material as THREE.MeshBasicMaterial).color.set(foe ? '#ff5a4a' : SELECTED);
     this.marker.position.set(x, groundAt(this.b!.island, x, z) + 0.06, z);
     this.markerT = 1.2;
   }
