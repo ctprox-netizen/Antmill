@@ -552,10 +552,10 @@ export class View {
   /** While a card is dragged: the ring sits where it would land (on a foe: red, on it), steady until let go. */
   aim(p: { x: number; z: number; foe?: Unit } | null) {
     this.aiming = !!p;
-    if (p) { this.showMarker(p.x, p.z, p.foe); this.markerT = 0.6; } else this.markerT = 0;
+    if (p) { this.showMarker(p.x, p.z, p.foe, !p.foe); this.markerT = 0.6; } else this.markerT = 0;
   }
 
-  /** A small ring where a move was ordered: orange for 어택 땅, white for a forced march, red and riding on the foe for an attack. */
+  /** A small ring where a move was ordered: orange for 어택 땅, white for a plain move, red and riding on the foe for an attack. */
   showMarker(x: number, z: number, foe?: Unit, force = false) {
     this.markerOn = foe ?? null;
     (this.marker.material as THREE.MeshBasicMaterial).color.set(foe ? '#ff5a4a' : force ? '#ffffff' : '#ffa53a');
