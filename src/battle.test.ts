@@ -126,6 +126,24 @@ test('selected units go to the point tapped, not the tile centre, and hit back o
   assert.ok(foe.hp < 35, 'hit while marching');
 });
 
+test('어택 땅: a march stops for a foe met on the way, fights it down, then walks on; a forced march leaves it be', () => {
+  for (const fight of [true, false]) {
+    const army = newArmy(1, ['conscript'], 7);
+    const b = startBattle(makeIsland(7), army, 7);
+    quiet(b);
+    const u = b.units.find((m) => m.side === 'ally' && !m.hero)!;
+    b.units = b.units.filter((m) => m === u || m.side !== 'ally'); // the hero would step in on its own
+    const far = [...b.island.tiles.values()].filter((t) => !t.tree && t.ramp < 0 && Math.hypot((t.q + t.r / 2) * 2 - u.x, t.r * Math.sqrt(3) - u.z) > 8).at(-1)!;
+    order(b, [u.id], { x: (far.q + far.r / 2) * 2, z: far.r * Math.sqrt(3) }, false, fight);
+    b.units.push({ ...u, id: 998, side: 'enemy', kind: 'skeleton', armyId: 0, hero: false, hp: 35, maxHp: 35, x: u.x + 2.5,
+      rising: 0, charged: false, cd: 1e9, think: 1e9, foe: null, post: null, march: false, route: null, stun: 1e9 });
+    const foe = b.units.at(-1)!;
+    run(b, 25);
+    assert.equal(foe.hp <= 0, fight, fight ? 'fought the foe it met' : 'a forced march leaves it standing');
+    assert.ok(!u.march && Math.hypot(u.x - u.post!.x, u.z - u.post!.z) < 0.8, 'got there all the same');
+  }
+});
+
 test('a bow on the march stops to shoot, then walks on; horse archers ride and shoot', () => {
   for (const kind of ['hunter', 'horseArcher'] as UnitKind[]) {
     const army = newArmy(1, [kind], 7);

@@ -546,10 +546,10 @@ export class View {
     if (p) { this.showMarker(p.x, p.z, p.foe); this.markerT = 0.6; } else this.markerT = 0;
   }
 
-  /** A small ring where a move was ordered; red and riding on the foe for an attack order. */
-  showMarker(x: number, z: number, foe?: Unit) {
+  /** A small ring where a move was ordered: orange for 어택 땅, white for a forced march, red and riding on the foe for an attack. */
+  showMarker(x: number, z: number, foe?: Unit, force = false) {
     this.markerOn = foe ?? null;
-    (this.marker.material as THREE.MeshBasicMaterial).color.set(foe ? '#ff5a4a' : SELECTED);
+    (this.marker.material as THREE.MeshBasicMaterial).color.set(foe ? '#ff5a4a' : force ? '#ffffff' : '#ffa53a');
     this.marker.position.set(x, groundAt(this.b!.island, x, z) + 0.06, z);
     this.markerT = 1.2;
   }
