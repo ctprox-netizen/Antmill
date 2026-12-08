@@ -191,18 +191,52 @@ const perkTag = (p: Perk) => `${PERKS[p].name} (${PERKS[p].auto ? '자동' : '�
 function heroSkills(h: Hero, chosen: () => void = () => { keep(); renderSetup(); }): Node[] {
   return [...h.perks.map((p) => el('p', { className: 'perk' }, el('b', {}, perkTag(p)), ` ${PERKS[p].note}`)), ...perkPick(h, chosen)];
 }
-function perkPick(h: Hero, chosen: () => void): Node[] {
+function perkPick(h: Hero, chosen: (p: Perk) => void): Node[] {
   const out: Node[] = [];
-  const tag = perkTag;
   const c = perkChoice(h);
   if (c) {
     out.push(el('p', { className: 'sub' }, `Lv ${PERK_LEVELS[h.perks.length]} 기술: 하나를 고르세요`));
-    out.push(el('div', { className: 'perk-pick' }, ...c.map((p) =>
-      el('button', { onclick: () => { learn(h, p); chosen(); } }, el('b', {}, tag(p)), el('small', {}, PERKS[p].note)))));
+    const cards = c.map((p) => el('button', { className: 'perk-card' }, el('span', { className: 'kind' }, PERKS[p].auto ? '자동' : '패시브'), el('b', {}, PERKS[p].name), el('small', {}, PERKS[p].note)));
+    const row = el('div', { className: 'perk-pick' }, ...cards);
+    // a tap marks one; 배우기 seals it, with a flash on the one taken
+    out.push(row, confirmPick(cards, '배우기', (i) => {
+      row.classList.add('sealed'); cards[i].classList.add('taken');
+      sfx.learned();
+      setTimeout(() => { learn(h, c[i]); chosen(c[i]); }, 650);
+    }));
   } else if (h.perks.length < PERK_LEVELS.length) {
     out.push(el('p', { className: 'sub' }, `Lv ${PERK_LEVELS[h.perks.length]}에 기술: ${HERO_PERKS[h.kind][h.perks.length].map((p) => PERKS[p].name).join(' / ')}`));
   }
   return out;
+}
+
+/** Choose by tapping a card, then a confirm button: nothing is taken on the first tap. */
+function confirmPick(cards: HTMLElement[], label: string, done: (i: number) => void) {
+  const ok = el('button', { className: 'primary confirm', disabled: true }, label);
+  let pick = -1;
+  cards.forEach((c, i) => c.addEventListener('click', () => {
+    if (ok.dataset.done) return;
+    pick = i;
+    cards.forEach((o, j) => { o.classList.toggle('picked', j === i); o.setAttribute('aria-pressed', String(j === i)); });
+    ok.disabled = false;
+  }));
+  ok.onclick = () => { if (pick < 0 || ok.dataset.done) return; ok.dataset.done = '1'; ok.disabled = true; done(pick); };
+  return el('div', { className: 'confirm-row' }, ok);
+}
+
+/** A find still wrapped: a ? to tap, which opens with a flash into the relic itself. */
+function sealedLoot(r: RelicId, opened: () => void = () => {}) {
+  const tier = RELICS[r].tier;
+  const wrap = el('div', { className: 'loot' });
+  const box = el('button', { className: `loot-box t${tier}`, ariaLabel: '전리품 열기' }, el('span', { className: 'q' }, '?'), el('small', {}, '눌러서 열기'));
+  box.onclick = () => {
+    if (box.classList.contains('opening')) return;
+    box.classList.add('opening');
+    sfx.reveal(tier);
+    setTimeout(() => { const card = relicCard(r); card.classList.add('revealed'); wrap.replaceChildren(el('div', { className: `burst t${tier}` }), card); opened(); }, 560);
+  };
+  wrap.append(box);
+  return wrap;
 }
 
 // ---------- start of a run: draw a hero and two soldiers ----------
@@ -433,9 +467,12 @@ function showSpoils() {
   $('village-text').textContent = '하나만 고른다.';
   $('village-gold').textContent = `금 ${army.gold} · 병사 ${army.soldiers.length}/${armyCap(army)}명 · 유물 ${army.relics.length}개`;
   $('village-hire').className = 'relics';
-  $('village-hire').replaceChildren(...(army.offer ?? []).map((r) => relicCard(r, { fit: fits(army, r) && RELICS[r].fit !== 'hero', onclick: () => {
+  const offer = army.offer ?? [];
+  const cards = offer.map((r) => relicCard(r, { fit: fits(army, r) && RELICS[r].fit !== 'hero', onclick: () => {} }));
+  $('village-hire').replaceChildren(...cards, confirmPick(cards, '챙기기', (i) => {
+    const r = offer[i];
     choose(army, r); noteRelic(localStorage, r); spoils = false; $('leave').textContent = '떠나기'; keep('map'); toast(`${RELICS[r].name}을(를) 챙겼다`); showMap();
-  } })));
+  }));
   $('leave').textContent = '고르지 않고 떠나기';
 }
 /** A merchant (buy one of two) or the ruins (take the one, or sell it). */
@@ -729,50 +766,71 @@ function finish(won: boolean) {
   if (coachStep >= 0) { coachStep = -1; $('coach').hidden = true; }
   const res = result(battle);
   const rep = settle(army, res, battle.boss, battle.elite);
-  $('end-title').textContent = !won ? '군대가 쓰러졌다' : battle.boss ? '망자 장군을 쓰러뜨렸다' : `${battle.n}번째 섬의 망자를 쓸어냈다`;
-  // what happened and the loot on the left; a rescue or a skill to choose on the right, so a wide short screen needs no scrolling
-  const side = el('div', { className: 'end-side' });
-  $('end-body').replaceChildren(el('div', { className: 'end-main' },
-    el('p', {}, `금 +${rep.gold} (${won ? '승리, ' : ''}처치 ${[...res.kills.values()].reduce((a, b) => a + b, 0)}) · 가진 금 ${army.gold}`),
-    el('p', {}, `병사 경험치 +${[...res.xp.values()].reduce((a, b) => a + b, 0)}` + (rep.survivors ? ` · 생존 ${rep.survivors}명 +${CAMPAIGN.survivorXp}` : '')),
-    ...rep.levelUps.map((h) => el('p', { className: 'up' }, `${h.name} 레벨 ${h.level}!`)),
-  ), side);
-  if (rep.found) noteRelic(localStorage, rep.found);
-  if (rep.found) $('end-body').firstElementChild!.append(el('div', { className: 'found' }, el('p', { className: 'up' }, '전리품을 주웠다'), relicCard(rep.found)));
-  if (army.offer?.length) side.append(el('p', { className: 'up' }, '전리품: 다음 화면에서 하나 고르기'));
-  if (rep.rescued) side.append(el('p', { className: 'up' }, `${UNITS[rep.rescued].name} 구출, 합류`));
-  else if (won && battle.elite) side.append(el('p', {}, '포로 구출 · 자리가 없어 돌려보냄'));
-  // a hero that reached a skill level chooses a skill here (or later, in the roster)
-  for (const h of army.heroes) if (perkChoice(h)) {
-    const box = el('div', { className: 'perk-box' });
-    // saved with the rest after the battle; with a hero still to recruit, the save waits for that pick (it stands before the boss)
-    const fill = () => box.replaceChildren(el('p', { className: 'up' }, `★ ${h.name}`), ...perkPick(h, () => { if (!rep.newHero) keep('map'); fill(); }));
-    fill();
-    side.append(box);
-  }
-  const next = $<HTMLButtonElement>('next');
+  const next = $<HTMLButtonElement>('next'), again = $<HTMLButtonElement>('again'), body = $('end-body'), title = $('end-title');
   const done = won && campaignWon(army);
   if (!won || done) drop();
   else if (!rep.newHero) keep('map'); // with a hero to pick, the save stays before the boss until the pick
-  if (done) {
-    $('end-title').textContent = `${army.route.chapter}장 클리어!`;
-    $('end-body').firstElementChild!.prepend(el('p', { className: 'up' }, `마지막 망자 장군이 쓰러졌다. 군도에 다시 아침이 온다. (섬 ${army.island - 1}곳, 장수 ${army.heroes.length}명, 병사 ${army.soldiers.length}명)`));
-  }
-  $('again').textContent = done ? '새로 시작' : '처음부터';
+  if (rep.found) noteRelic(localStorage, rep.found);
+  $('recruit').hidden = true;
+  // one small window at a time, in the middle of the screen: what happened, then the find, each skill, the new hero
+  const steps: (() => void)[] = [];
+  const page = (head: string, ...kids: Node[]) => { title.textContent = head; body.replaceChildren(...kids); body.classList.remove('enter'); void body.offsetWidth; body.classList.add('enter'); };
+  steps.push(() => {
+    const kills = [...res.kills.values()].reduce((a, b) => a + b, 0);
+    page(done ? `${army.route.chapter}장 클리어!` : !won ? '군대가 쓰러졌다' : battle.boss ? '망자 장군을 쓰러뜨렸다' : `${battle.n}번째 섬의 망자를 쓸어냈다`,
+      ...(done ? [el('p', { className: 'up' }, `마지막 망자 장군이 쓰러졌다. 군도에 다시 아침이 온다. (섬 ${army.island - 1}곳, 장수 ${army.heroes.length}명, 병사 ${army.soldiers.length}명)`)] : []),
+      el('div', { className: 'tally' },
+        el('span', {}, el('b', {}, `+${rep.gold}`), el('small', {}, '금')),
+        el('span', {}, el('b', {}, String(kills)), el('small', {}, '처치')),
+        el('span', {}, el('b', {}, `+${[...res.xp.values()].reduce((a, b) => a + b, 0)}`), el('small', {}, '경험치'))),
+      el('p', { className: 'sub' }, `가진 금 ${army.gold}` + (rep.survivors ? ` · 생존 ${rep.survivors}명 경험치 +${CAMPAIGN.survivorXp}` : '')),
+      ...rep.levelUps.map((h) => el('p', { className: 'up' }, `${h.name} 레벨 ${h.level}!`)),
+      ...(rep.rescued ? [el('p', { className: 'up' }, `${UNITS[rep.rescued].name} 구출, 합류`)] : won && battle.elite ? [el('p', {}, '포로 구출 · 자리가 없어 돌려보냄')] : []),
+      ...(army.offer?.length ? [el('p', { className: 'up' }, '정예의 전리품: 다음에 하나 고르기')] : []));
+  });
+  if (won && rep.found) steps.push(() => {
+    page('전리품을 주웠다', sealedLoot(rep.found!, () => { next.disabled = false; }));
+    next.disabled = true; // open it first
+  });
+  if (won) for (const h of army.heroes) if (perkChoice(h)) steps.push(() => {
+    const head = el('div', { className: 'perk-head' }, el('span', { className: 'halo' }, el('img', { src: portrait(h.kind), alt: '' })), el('div', {}, el('b', {}, h.name), el('span', {}, `레벨 ${h.level} · ${UNITS[h.kind].name}`)), el('em', {}, '레벨 업'));
+    const box = el('div', { className: 'perk-box' });
+    const fill = (got?: Perk) => box.replaceChildren(head, ...(got ? [el('p', { className: 'learned' }, `★ ${PERKS[got].name} 습득`)] : []),
+      ...perkPick(h, (p) => { if (!rep.newHero) keep('map'); fill(p); if (!perkChoice(h)) next.disabled = false; }));
+    fill();
+    page('기술을 배운다', box);
+    next.disabled = true; // learn first (a second level-up waits on the same page)
+  });
+  if (rep.newHero && !done) steps.push(() => {
+    const left = heroesLeft(army);
+    const cards = left.map((h) => el('button', { className: 'hero-card' }, el('img', { src: portrait(h.kind), alt: '' }), el('b', {}, h.name), el('small', {}, UNITS[h.kind].name)));
+    const grid = el('div', { className: 'choices recruit' }, ...cards);
+    page('함께할 장수', grid, confirmPick(cards, '함께 간다', (i) => {
+      joinHero(army, left[i].id); keep('map'); sfx.learned(); cards[i].classList.add('taken');
+      setTimeout(() => { grid.classList.add('sealed'); next.disabled = false; toast(`${left[i].name} 합류`); }, 500);
+    }));
+    next.disabled = true;
+  });
+  let at = 0;
+  const finalLabel = army.offer?.length ? '전리품 고르기' : '지도로';
+  endStep = () => {
+    if (at >= steps.length - 1) return false;
+    at++; steps[at]();
+    next.textContent = at === steps.length - 1 ? finalLabel : '다음';
+    again.hidden = true;
+    return true;
+  };
+  steps[0]();
+  again.textContent = done ? '새로 시작' : '처음부터';
+  again.hidden = won && !done;
   next.hidden = !won || done;
-  next.textContent = army.offer?.length ? '전리품 고르기' : '지도로';
-  const recruit = $('recruit');
-  recruit.hidden = !rep.newHero || done;
-  next.disabled = rep.newHero && !done;
-  if (rep.newHero && !done) {
-    recruit.replaceChildren(el('p', {}, '함께할 장수를 고르세요'), ...heroesLeft(army).map((h) =>
-      el('button', { onclick: () => { joinHero(army, h.id); keep('map'); recruit.hidden = true; next.disabled = false; } },
-        h.name, el('small', {}, UNITS[h.kind].name))));
-  }
+  next.disabled = false;
+  next.textContent = steps.length > 1 ? '다음' : finalLabel;
   show('end');
 }
 
-$('next').onclick = () => { if (army.offer?.length) return showSpoils(); if (finished(army.route)) nextChapter(army); showMap(); };
+let endStep = () => false;
+$('next').onclick = () => { if (endStep()) return; if (army.offer?.length) return showSpoils(); if (finished(army.route)) nextChapter(army); showMap(); };
 $('again').onclick = () => showTitle();
 
 // ---------- input (RTS) ----------
