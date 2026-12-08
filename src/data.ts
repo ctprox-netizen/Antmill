@@ -16,13 +16,15 @@ export interface UnitStats {
   range: number; // melee reach or shooting range
   speed: number;
   ranged?: boolean;
-  armor?: number; // damage taken multiplier
+  def?: number; // 방어력: taken off every blow (at least BATTLE.defFloor of it still gets through)
+  acc?: number; // 명중률 %: melee 95 (the dead 90), shooters their own
+  eva?: number; // 회피 %: taken off the attacker's 명중률
+  trueAim?: boolean; // 명궁: its shots ignore 회피
   antiCharge?: boolean;
   charge?: boolean;
   mounted?: boolean; // on horseback: fast, slowed on slopes; a mounted charge needs a run-up on flat ground
   shield?: number; // damage taken from arrows and thrown weapons, multiplier
-  pierce?: number; // share of the target's armour it ignores (crossbows, javelins)
-  light?: boolean; // quick light blades: armour counts twice against them
+  pierce?: number; // share of the target's 방어력 it ignores (crossbows, javelins)
   shieldBreak?: number; // axes: damage multiplier against shield bearers
   cleave?: number; // melee: also hits this many more foes in front, at 60%
   ammo?: number; // throwers: throws before closing in to fight hand to hand
@@ -36,52 +38,52 @@ export interface UnitStats {
 export const MELEE = 0.8;
 export const UNITS: Record<UnitKind, UnitStats> = {
   // 해안 도시: 창, 검방, 석궁. 갈래가 셋으로 넓게 퍼진다
-  conscript: { name: '해안 징집병', shield: 0.8, tier: 1, origin: 'coast', hp: 52, dmg: 6, cooldown: 1.2, range: MELEE, speed: 2.2, note: '창·방패 신병. 화살 조금 막음' },
-  spearman: { name: '해안 창병', tier: 2, origin: 'coast', hp: 78, dmg: 9, cooldown: 1.3, range: MELEE + 0.3, speed: 2.0, antiCharge: true, note: '돌격 저지, 반격 2배' },
-  pikeman: { name: '해안 장창병', tier: 3, origin: 'coast', hp: 98, dmg: 12, cooldown: 1.4, range: MELEE + 0.6, speed: 1.9, antiCharge: true, note: '최장 창. 뒷줄 공격, 돌격 관통' },
-  phalanx: { name: '해안 방진대장', shield: 0.5, tier: 4, origin: 'coast', hp: 156, dmg: 14, cooldown: 1.4, range: MELEE + 0.6, speed: 1.8, antiCharge: true, armor: 0.7, note: '돌격 저지. 피해 -30%, 화살 절반' },
-  swordsman: { name: '해안 검방병', shield: 0.5, tier: 2, origin: 'coast', hp: 91, dmg: 9, cooldown: 1.0, range: MELEE, speed: 2.1, armor: 0.85, note: '받는 피해 -15%, 화살 절반' },
-  guardsman: { name: '해안 근위병', shield: 0.4, tier: 3, origin: 'coast', hp: 143, dmg: 12, cooldown: 1.0, range: MELEE, speed: 1.9, armor: 0.6, note: '받는 피해 -40%, 화살 -60%' },
-  javelineer: { name: '해안 투창병', shield: 0.7, ammo: 4, pierce: 0.5, melee: { dmg: 9, cooldown: 1.1 }, tier: 3, origin: 'coast', hp: 65, dmg: 18, cooldown: 2.6, range: 4.5, speed: 2.2, ranged: true, note: '투창 4자루, 갑옷 절반 무시' },
-  crossbow: { name: '해안 석궁병', pierce: 0.5, tier: 2, origin: 'coast', hp: 35, dmg: 15, cooldown: 2.8, range: 8, speed: 2.0, ranged: true, note: '한 방이 강함. 갑옷 절반 무시' },
-  arbalest: { name: '해안 중석궁병', pierce: 0.7, tier: 3, origin: 'coast', hp: 40, dmg: 26, cooldown: 3.4, range: 10, speed: 1.9, ranged: true, note: '최장 사거리, 갑옷 70% 무시. 장전 느림' },
-  lancer: { name: '해안 창기병', tier: 3, origin: 'coast', mounted: true, charge: true, armor: 0.85, hp: 117, dmg: 12, cooldown: 1.4, range: MELEE + 0.3, speed: 4.0, note: '평지 돌격 첫 타 2배. 창병에 막힌다' },
-  knight: { name: '해안 중기병', tier: 4, origin: 'coast', mounted: true, charge: true, armor: 0.6, hp: 195, dmg: 16, cooldown: 1.4, range: MELEE + 0.3, speed: 3.6, note: '받는 피해 -40%, 평지 돌격 2배' },
-  repeater: { name: '해안 연노병', tier: 3, origin: 'coast', hp: 38, dmg: 8, cooldown: 1.0, range: 7, speed: 2.1, ranged: true, note: '작은 화살 연사' },
+  conscript: { name: '해안 징집병', shield: 0.8, tier: 1, origin: 'coast', hp: 52, dmg: 6, cooldown: 1.2, range: MELEE, speed: 2.2, def: 1, eva: 5, note: '창·방패 신병. 화살 조금 막음' },
+  spearman: { name: '해안 창병', tier: 2, origin: 'coast', hp: 78, dmg: 9, cooldown: 1.3, range: MELEE + 0.3, speed: 2.0, antiCharge: true, def: 2, eva: 5, note: '돌격 저지, 반격 2배' },
+  pikeman: { name: '해안 장창병', tier: 3, origin: 'coast', hp: 98, dmg: 12, cooldown: 1.4, range: MELEE + 0.6, speed: 1.9, antiCharge: true, def: 2, note: '최장 창. 뒷줄 공격, 돌격 관통' },
+  phalanx: { name: '해안 방진대장', shield: 0.5, tier: 4, origin: 'coast', hp: 190, dmg: 16, cooldown: 1.4, range: MELEE + 0.6, speed: 1.8, antiCharge: true, def: 6, note: '돌격 저지. 높은 방어, 화살 절반' },
+  swordsman: { name: '해안 검방병', shield: 0.5, tier: 2, origin: 'coast', hp: 91, dmg: 9, cooldown: 1.0, range: MELEE, speed: 2.1, def: 3, eva: 10, note: '균형형 방패병. 화살 절반' },
+  guardsman: { name: '해안 근위병', shield: 0.4, tier: 3, origin: 'coast', hp: 143, dmg: 12, cooldown: 1.0, range: MELEE, speed: 1.9, def: 5, eva: 5, note: '호위: 옆 아군 피해 20% 대신 받음' },
+  javelineer: { name: '해안 투창병', shield: 0.6, ammo: 5, pierce: 0.5, melee: { dmg: 12, cooldown: 1.1 }, tier: 3, origin: 'coast', hp: 85, dmg: 20, cooldown: 2.6, range: 4.5, speed: 2.2, ranged: true, def: 1, acc: 80, eva: 10, note: '투창 5자루: 맞으면 경직. 관통 50%' },
+  crossbow: { name: '해안 석궁병', pierce: 0.5, tier: 2, origin: 'coast', hp: 35, dmg: 15, cooldown: 2.8, range: 8, speed: 2.0, ranged: true, acc: 90, eva: 5, note: '한 방이 강함. 관통 50%' },
+  arbalest: { name: '해안 중석궁병', pierce: 0.7, tier: 3, origin: 'coast', hp: 40, dmg: 22, cooldown: 3.7, range: 10, speed: 1.9, ranged: true, def: 1, acc: 95, note: '최장 사거리, 관통 70%. 장전 느림' },
+  lancer: { name: '해안 창기병', tier: 3, origin: 'coast', mounted: true, charge: true, hp: 108, dmg: 12, cooldown: 1.4, range: MELEE + 0.3, speed: 4.0, def: 3, eva: 10, note: '평지 돌격 2배, 빠지면 다시 돌격. 창병에 막힘' },
+  knight: { name: '해안 중기병', tier: 4, origin: 'coast', mounted: true, charge: true, hp: 195, dmg: 16, cooldown: 1.4, range: MELEE + 0.3, speed: 3.6, def: 6, note: '높은 방어. 평지 돌격 2배, 다시 돌격' },
+  repeater: { name: '해안 연노병', tier: 3, origin: 'coast', hp: 50, dmg: 9, cooldown: 0.85, range: 7, speed: 2.1, ranged: true, acc: 70, eva: 5, note: '연사. 방어력 없는 적에 강함' },
   // 산악 부족: 도끼와 갑옷. 두 갈래가 길게 이어진다
-  highlander: { name: '산악 징집병', tier: 1, origin: 'mountain', hp: 72, dmg: 6, cooldown: 1.3, range: MELEE, speed: 1.8, note: '튼튼한 도끼 신병' },
-  axeman: { name: '산악 도끼병', shieldBreak: 1.5, tier: 2, origin: 'mountain', hp: 91, dmg: 14, cooldown: 1.6, range: MELEE, speed: 1.8, note: '크게 베기. 방패에 1.5배' },
-  warlord: { name: '산악 양손도끼병', shieldBreak: 1.5, cleave: 2, tier: 3, origin: 'mountain', hp: 130, dmg: 22, cooldown: 2.0, range: MELEE + 0.2, speed: 1.8, note: '앞의 적 셋 베기. 방패에 1.5배' },
-  berserker: { name: '산악 광전사', shieldBreak: 1.5, tier: 4, origin: 'mountain', hp: 162, dmg: 18, cooldown: 0.9, range: MELEE, speed: 2.4, note: '쌍도끼 연타. 방패에 1.5배' },
-  axethrower: { name: '산악 투척도끼병', shieldBreak: 1.5, ammo: 4, melee: { dmg: 11, cooldown: 1.4 }, tier: 3, origin: 'mountain', hp: 80, dmg: 16, cooldown: 2.2, range: 4, speed: 1.9, ranged: true, note: '투척 도끼 4자루, 방패에 1.5배' },
-  shieldbearer: { name: '산악 방패병', shield: 0.5, tier: 2, origin: 'mountain', hp: 124, dmg: 6, cooldown: 1.4, range: MELEE, speed: 1.6, armor: 0.6, note: '받는 피해 -40%, 화살 절반' },
-  ironclad: { name: '산악 중갑병', shield: 0.45, tier: 3, origin: 'mountain', hp: 156, dmg: 9, cooldown: 1.4, range: MELEE, speed: 1.5, armor: 0.5, note: '피해 -50%, 화살에 강함' },
-  ironwall: { name: '산악 철벽수호병', shield: 0.35, tier: 4, origin: 'mountain', hp: 208, dmg: 11, cooldown: 1.4, range: MELEE, speed: 1.5, armor: 0.4, note: '피해 -60%, 화살 거의 무효' },
+  highlander: { name: '산악 징집병', tier: 1, origin: 'mountain', hp: 72, dmg: 6, cooldown: 1.3, range: MELEE, speed: 1.8, def: 2, eva: 5, note: '튼튼한 도끼 신병' },
+  axeman: { name: '산악 도끼병', shieldBreak: 1.5, tier: 2, origin: 'mountain', hp: 91, dmg: 14, cooldown: 1.6, range: MELEE, speed: 1.8, def: 2, acc: 90, eva: 5, note: '크게 베기. 방패에 1.5배' },
+  warlord: { name: '산악 양손도끼병', shieldBreak: 1.5, cleave: 2, tier: 3, origin: 'mountain', hp: 118, dmg: 20, cooldown: 2.0, range: MELEE + 0.2, speed: 1.8, def: 3, acc: 85, note: '앞의 적 셋 베기. 방패에 1.5배' },
+  berserker: { name: '산악 광전사', shieldBreak: 1.5, tier: 4, origin: 'mountain', hp: 180, dmg: 18, cooldown: 0.9, range: MELEE, speed: 2.4, def: 3, acc: 90, eva: 15, note: '쌍도끼 연타. 체력 절반 아래: 분노' },
+  axethrower: { name: '산악 투척도끼병', shieldBreak: 1.5, ammo: 4, melee: { dmg: 13, cooldown: 1.4 }, tier: 3, origin: 'mountain', hp: 90, dmg: 18, cooldown: 2.2, range: 4, speed: 1.9, ranged: true, def: 1, acc: 75, eva: 10, note: '투척 도끼 4자루: 맞으면 경직. 방패에 1.5배' },
+  shieldbearer: { name: '산악 방패병', shield: 0.5, tier: 2, origin: 'mountain', hp: 124, dmg: 6, cooldown: 1.4, range: MELEE, speed: 1.6, def: 4, note: '방패벽: 뒤 아군 화살 피해 -25%' },
+  ironclad: { name: '산악 중갑병', shield: 0.45, tier: 3, origin: 'mountain', hp: 156, dmg: 9, cooldown: 1.4, range: MELEE, speed: 1.5, def: 6, note: '높은 방어력. 화살에 강함' },
+  ironwall: { name: '산악 철벽수호병', shield: 0.35, tier: 4, origin: 'mountain', hp: 208, dmg: 11, cooldown: 1.4, range: MELEE, speed: 1.5, def: 8, note: '최고 방어력. 도발: 망자가 먼저 노림' },
   // 숲 민족: 활과 칼. 빠르다
-  woodsman: { name: '숲 징집병', tier: 1, origin: 'forest', hp: 47, dmg: 6, cooldown: 1.0, range: MELEE, speed: 2.8, note: '빠른 단검 신병' },
-  hunter: { name: '숲 단궁병', tier: 2, origin: 'forest', hp: 30, dmg: 8, cooldown: 1.3, range: 6, speed: 2.8, ranged: true, note: '빠른 연사, 빠른 이동' },
-  longbow: { name: '숲 장궁병', tier: 3, origin: 'forest', hp: 34, dmg: 14, cooldown: 1.8, range: 9, speed: 2.8, ranged: true, note: '먼 사거리, 빠른 사격. 고지 추천' },
-  marksman: { name: '숲 명궁', tier: 4, origin: 'forest', hp: 45, dmg: 20, cooldown: 1.8, range: 10.5, speed: 2.9, ranged: true, note: '최장 사거리, 최고 명중' },
-  swordbow: { name: '숲 검활병', closeIn: 1.8, melee: { dmg: 10, cooldown: 0.9 }, tier: 3, origin: 'forest', hp: 55, dmg: 9, cooldown: 1.2, range: 6, speed: 3.0, ranged: true, note: '원거리는 활, 근접은 칼' },
-  skirmisher: { name: '숲 습격병', light: true, tier: 2, origin: 'forest', hp: 49, dmg: 6, cooldown: 0.6, range: MELEE, speed: 3.2, note: '최고 속도. 갑옷에 약함' },
-  horseArcher: { name: '숲 궁기병', tier: 3, origin: 'forest', mounted: true, ranged: true, hp: 50, dmg: 8, cooldown: 1.2, range: 6.5, speed: 4.2, note: '달리며 사격. 최고 속도' },
-  bladedancer: { name: '숲 쌍검병', light: true, tier: 3, origin: 'forest', hp: 68, dmg: 8, cooldown: 0.45, range: MELEE, speed: 3.4, note: '쉴 새 없는 연타. 갑옷에 약함' },
+  woodsman: { name: '숲 징집병', tier: 1, origin: 'forest', hp: 47, dmg: 6, cooldown: 1.0, range: MELEE, speed: 2.8, eva: 15, note: '빠른 단검 신병' },
+  hunter: { name: '숲 단궁병', tier: 2, origin: 'forest', hp: 30, dmg: 8, cooldown: 1.3, range: 6, speed: 2.8, ranged: true, acc: 80, eva: 15, note: '빠른 연사, 빠른 이동' },
+  longbow: { name: '숲 장궁병', tier: 3, origin: 'forest', hp: 34, dmg: 14, cooldown: 1.8, range: 9, speed: 2.8, ranged: true, acc: 85, eva: 15, note: '먼 사거리, 빠른 사격. 고지 추천' },
+  marksman: { name: '숲 명궁', trueAim: true, pierce: 0.3, tier: 4, origin: 'forest', hp: 45, dmg: 20, cooldown: 1.8, range: 10.5, speed: 2.9, ranged: true, def: 1, acc: 100, eva: 20, note: '회피 무시, 관통 30%. 최장 사거리' },
+  swordbow: { name: '숲 검활병', closeIn: 1.8, melee: { dmg: 11, cooldown: 0.9 }, tier: 3, origin: 'forest', hp: 62, dmg: 10, cooldown: 1.2, range: 6, speed: 3.0, ranged: true, def: 1, acc: 90, eva: 20, note: '원거리는 활, 근접은 칼' },
+  skirmisher: { name: '숲 습격병', tier: 2, origin: 'forest', hp: 49, dmg: 6, cooldown: 0.6, range: MELEE, speed: 3.2, eva: 30, note: '최고 회피, 빠름. 방어력에 약함' },
+  horseArcher: { name: '숲 궁기병', tier: 3, origin: 'forest', mounted: true, ranged: true, hp: 66, dmg: 10, cooldown: 1.2, range: 6.5, speed: 4.2, def: 1, acc: 85, eva: 25, note: '달리며 사격. 최고 속도' },
+  bladedancer: { name: '숲 쌍검병', tier: 3, origin: 'forest', hp: 68, dmg: 8, cooldown: 0.45, range: MELEE, speed: 3.4, def: 1, acc: 90, eva: 35, note: '높은 회피, 연타. 방어력에 약함' },
   // 장수
   // 장수: 무기 다섯 갈래. 3·5·7레벨에 갈래마다 정해진 두 기술 중 하나를 배운다 (PERKS)
-  heroSword: { name: '검방패 장수', shield: 0.5, hp: 220, dmg: 13, cooldown: 1.1, range: MELEE + 0.1, speed: 2.3, note: '버티기. 화살 피해 절반' },
-  heroSpear: { name: '창 장수', antiCharge: true, hp: 160, dmg: 12, cooldown: 1.2, range: MELEE + 0.5, speed: 2.3, note: '길목 차단. 돌격 저지' },
-  heroGreat: { name: '양손검 장수', cleave: 1, hp: 170, dmg: 18, cooldown: 1.4, range: MELEE + 0.2, speed: 2.3, note: '광역 베기. 옆 적까지' },
-  heroBow: { name: '장궁 장수', ranged: true, hp: 110, dmg: 12, cooldown: 1.3, range: 8, speed: 2.6, note: '원거리 저격. 빠른 이동' },
-  heroXbow: { name: '석궁 장수', ranged: true, pierce: 0.5, hp: 130, dmg: 20, cooldown: 2.4, range: 7, speed: 2.2, note: '관통 사격. 갑옷 절반 무시' },
+  heroSword: { name: '검방패 장수', shield: 0.5, hp: 220, dmg: 13, cooldown: 1.1, range: MELEE + 0.1, speed: 2.3, def: 4, eva: 5, note: '버티기. 화살 피해 절반' },
+  heroSpear: { name: '창 장수', antiCharge: true, hp: 160, dmg: 12, cooldown: 1.2, range: MELEE + 0.5, speed: 2.3, def: 3, eva: 5, note: '길목 차단. 돌격 저지' },
+  heroGreat: { name: '양손검 장수', cleave: 1, hp: 170, dmg: 18, cooldown: 1.4, range: MELEE + 0.2, speed: 2.3, def: 2, eva: 5, note: '광역 베기. 옆 적까지' },
+  heroBow: { name: '장궁 장수', ranged: true, hp: 110, dmg: 12, cooldown: 1.3, range: 8, speed: 2.6, acc: 90, eva: 10, note: '원거리 저격. 빠른 이동' },
+  heroXbow: { name: '석궁 장수', ranged: true, pierce: 0.5, hp: 130, dmg: 20, cooldown: 2.4, range: 7, speed: 2.2, def: 1, acc: 90, eva: 5, note: '관통 사격. 방어력 절반 무시' },
   // 망자
-  skeleton: { name: '망자 병사', hp: 35, dmg: 6, cooldown: 1.4, range: MELEE, speed: 1.6, note: '기본 망자' },
-  shieldSkel: { name: '방패 망자', hp: 45, dmg: 6, cooldown: 1.4, range: MELEE, speed: 1.5, shield: 0.4, note: '화살 피해 40%만. 도끼에 약함' },
-  archerSkel: { name: '망자 궁수', hp: 25, dmg: 6, cooldown: 2.0, range: 6, speed: 1.6, ranged: true, note: '사거리 6. 3티어는 2연발' },
-  armoredSkel: { name: '갑옷 망자', hp: 55, dmg: 8, cooldown: 1.5, range: MELEE, speed: 1.3, armor: 0.55, note: '피해 55%만. 석궁·투창에 약함' },
-  charger: { name: '망자 돌격병', hp: 35, dmg: 8, cooldown: 1.2, range: MELEE, speed: 4.0, charge: true, note: '빠름, 첫 타 2배. 창병에 막힘' },
-  spearSkel: { name: '망자 창병', hp: 40, dmg: 7, cooldown: 1.4, range: MELEE + 0.4, speed: 1.5, antiCharge: true, note: '돌격 저지. 기병의 천적' },
-  shaman: { name: '망자 주술사', hp: 30, dmg: 4, cooldown: 1.8, range: 5, speed: 1.5, ranged: true, note: '망자 부활. 최우선 처치' },
-  general: { name: '망자 장군', hp: 220, dmg: 16, cooldown: 1.8, range: MELEE + 0.3, speed: 1.4, armor: 0.8, note: '장 보스. 격파 시 장수 영입' },
+  skeleton: { name: '망자 병사', hp: 35, dmg: 6, cooldown: 1.4, range: MELEE, speed: 1.6, eva: 5, note: '기본 망자' },
+  shieldSkel: { name: '방패 망자', hp: 45, dmg: 6, cooldown: 1.4, range: MELEE, speed: 1.5, shield: 0.4, def: 2, note: '화살 피해 40%만. 도끼에 약함' },
+  archerSkel: { name: '망자 궁수', hp: 25, dmg: 6, cooldown: 2.0, range: 6, speed: 1.6, ranged: true, acc: 70, eva: 10, note: '사거리 6. 3티어는 2연발' },
+  armoredSkel: { name: '갑옷 망자', hp: 55, dmg: 8, cooldown: 1.5, range: MELEE, speed: 1.3, def: 4, note: '높은 방어력. 큰 한 방·관통에 약함' },
+  charger: { name: '망자 돌격병', hp: 35, dmg: 8, cooldown: 1.2, range: MELEE, speed: 4.0, charge: true, def: 1, eva: 15, note: '빠름, 첫 타 2배, 달릴 때 회피. 창병에 막힘' },
+  spearSkel: { name: '망자 창병', hp: 40, dmg: 7, cooldown: 1.4, range: MELEE + 0.4, speed: 1.5, antiCharge: true, def: 2, eva: 5, note: '돌격 저지. 기병의 천적' },
+  shaman: { name: '망자 주술사', hp: 30, dmg: 4, cooldown: 1.8, range: 5, speed: 1.5, ranged: true, acc: 70, eva: 25, note: '망자 부활, 높은 회피. 최우선 처치' },
+  general: { name: '망자 장군', hp: 220, dmg: 16, cooldown: 1.8, range: MELEE + 0.3, speed: 1.4, def: 6, note: '장 보스. 격파 시 장수 영입' },
 };
 
 export const ORIGINS: Record<Origin, { name: string; recruit: UnitKind; blurb: string }> = {
@@ -119,6 +121,13 @@ export const BATTLE = {
   graves: 3, // the dead rise at this many graves on the far side, one wave after another
   treeRadius: 0.3, // trees and rocks stand off centre in their tile (island.ts propAt)
   unitRadius: 0.27, // units push each other apart, so a narrow path holds only a few
+  defFloor: 0.3, // however thick the armour, this share of a blow still gets through
+  minHit: 10, // 명중 never drops below this %
+  moveEva: 15, // riders and chargers in full gallop are harder to hit
+  guardShare: 0.2, // 근위병 호위: share of a neighbour's blow it takes
+  wallCut: 0.75, // 방패벽: arrows on those just behind a shieldbearer
+  throwStun: 0.5, // a javelin or thrown axe staggers
+  wheel: 0.8, // seconds a rider rides off after a charge, to come round again
   heavyHit: 12, // a melee blow this hard shoves its target back
   knockback: 0.3,
   circleSpeed: 0.35, // how fast melee fighters edge round their foe between blows
@@ -278,7 +287,7 @@ export const PERKS: Record<Perk, { name: string; auto?: number; note: string }> 
   spearWall: { name: '창벽', note: '주변 창병 공격 +15% × 창병 수 (최대 60%)' },
   thrust: { name: '돌파 찌르기', auto: 12, note: '12초마다 일직선 5명 2배 찌르기' },
   wideSweep: { name: '넓게 베기', note: '셋까지 벤다. 공격 간격 +15%' },
-  armorSplit: { name: '갑옷 쪼개기', note: '갑옷 40% 무시, 방패에 1.5배' },
+  armorSplit: { name: '갑옷 쪼개기', note: '방어력 40% 무시, 방패에 1.5배' },
   whirl: { name: '휘돌려 베기', auto: 7, note: '적이 셋 이상이면 7초마다 회전 베기' },
   momentum: { name: '함성', note: '처치 시 주변 근접병 공격 속도 +30% (5초)' },
   execute: { name: '마무리 일격', note: '주변 아군: 체력 30% 아래 적에게 1.5배' },
@@ -289,7 +298,7 @@ export const PERKS: Record<Perk, { name: string; auto?: number; note: string }> 
   fireArrow: { name: '불화살', auto: 12, note: '12초마다 불화살, 옆으로 번진다' },
   burst: { name: '연사', auto: 20, note: '20초마다 5초 동안 쉬지 않고 쏜다 (간격 1/3)' },
   marksman: { name: '명사수', note: '주변 사수: 주술사·궁수 우선 사격' },
-  bodkin: { name: '철촉 볼트', note: '갑옷·방패 완전 관통' },
+  bodkin: { name: '철촉 볼트', note: '방어력·방패 완전 관통' },
   quickLoad: { name: '빠른 장전', note: '장수와 반경 6 안의 아군 석궁병 장전 -20%' },
   pierceBolt: { name: '꿰뚫는 볼트', auto: 10, note: '볼트 관통. 주변 석궁병도 60%로 관통' },
   pavise: { name: '큰 방패', note: '화살 피해 -60%. 제자리 연사 +50%' },
@@ -363,7 +372,7 @@ export const RELICS: Record<RelicId, { name: string; tier: RelicTier; note: stri
   drum: { tier: 1, name: '군악대 북', note: '웨이브가 일어날 때 5초간 아군 이동 +30%', fit: null },
   coastFlag: { tier: 2, name: '해안 연대 군기', note: '대열을 이룬 창병 공격력 +25%', fit: 'spear' },
   clanShield: { tier: 2, name: '산악 씨족 방패 문장', note: '방패 든 병사가 받는 피해 -20%', fit: 'shield' },
-  hammer: { tier: 2, name: '명장의 망치', note: '근접 병사의 공격이 갑옷을 25% 무시', fit: 'melee' },
+  hammer: { tier: 2, name: '명장의 망치', note: '근접 병사가 방어력 25% 무시', fit: 'melee' },
   ram: { tier: 2, name: '파성추 쇠머리', note: '방패 든 망자에게 피해 +50%', fit: null },
   horn: { tier: 2, name: '망루 나팔', note: '높은 곳에서 쏘는 보너스(사거리·피해) 두 배', fit: 'ranged' },
   mail: { tier: 2, name: '무거운 사슬 갑옷', note: '근접 병사가 받는 피해 -20%', cost: '근접 병사 이동 -15%', fit: 'melee' },

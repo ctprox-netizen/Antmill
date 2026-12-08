@@ -108,7 +108,7 @@ function renderCodex() {
   $('codex-tabs').replaceChildren(...([['units', '병종'], ['heroes', '장수'], ['dead', '망자'], ['relics', '유물']] as const).map(([t, name]) =>
     el('button', { className: t === codexTab ? 'on' : '', onclick: () => { codexTab = t; renderCodex(); } }, name)));
   const stat = (st: (typeof UNITS)[UnitKind], p = 1) =>
-    `체력 ${Math.round(st.hp * p)} · 공격 ${Math.round(st.dmg * p * 10) / 10} · ${st.ranged ? `사거리 ${st.range}` : '근접'}${st.armor ? ` · 받는 피해 ${Math.round(st.armor * 100)}%` : ''}`;
+    `체력 ${Math.round(st.hp * p)} · 공격 ${Math.round(st.dmg * p * 10) / 10} · ${st.ranged ? `사거리 ${st.range}` : '근접'}${st.def ? ` · 방어 ${st.def}` : ''}${st.eva ? ` · 회피 ${st.eva}` : ''}`;
   $('codex-body').className = codexTab === 'relics' ? 'codex relic-book' : 'codex';
   if (codexTab === 'units') {
     treeFromTitle = true;
@@ -183,7 +183,9 @@ function stage(into: string, p: Pick | null, extra: Node[] = []) {
     row('공격 간격', `${st.cooldown}초`),
     row('사거리', st.ranged ? `${st.range} (원거리)` : '근접'),
     row('이동 속도', String(st.speed)),
-    ...(st.armor ? [row('받는 피해', `${Math.round(st.armor * 100)}%`)] : []),
+    row('방어력', String(st.def ?? 0)),
+    row('명중률', `${st.acc ?? 95}%${st.trueAim ? ' (회피 무시)' : ''}`),
+    row('회피', `${st.eva ?? 0}%`),
     el('p', { className: 'note' }, st.note),
     ...(h ? heroSkills(h) : []),
     ...extra,
@@ -532,7 +534,7 @@ function treeOf(origin: keyof typeof ORIGINS): HTMLElement {
     const st = UNITS[k], mine = treeFromTitle ? [] : army.soldiers.filter((s) => s.kind === k);
     const ready = mine.some((s) => promotions(s).length);
     const card = el('button', { className: `tnode t${st.tier}${mine.length || treeFromTitle ? ' own' : ''}${ready ? ' ready' : ''}`, disabled: !mine.length && !treeFromTitle,
-      onclick: () => { if (!treeFromTitle) { picked = { kind: k, count: mine.length }; backToRoster(); } else { const n = document.querySelector('#codex .unit-note'); if (n) n.textContent = `${st.name} · ${st.note}`; } } },
+      onclick: () => { if (!treeFromTitle) { picked = { kind: k, count: mine.length }; backToRoster(); } else { const n = document.querySelector('#codex .unit-note'); if (n) n.textContent = `${st.name} · 방어 ${st.def ?? 0} · 명중 ${st.acc ?? 95} · 회피 ${st.eva ?? 0} · ${st.note}`; } } },
       el('img', { src: portrait(k), alt: '' }), el('b', {}, st.name.replace(/^\S+ /, '')), el('small', {}, `${st.tier}티어 · ${st.ranged ? '원거리' : '근접'}`),
       ...(mine.length ? [el('i', {}, `×${mine.length}`)] : []));
     card.title = st.note;

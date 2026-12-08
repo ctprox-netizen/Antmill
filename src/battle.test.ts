@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { linked, makeIsland, steps } from './island.ts';
 import { campaignWon, learn, perkChoice, newArmy, rollStart, heroPower, promote, settle, hire, joinHero, PRISONERS, makeCamp, meet, canChoose, promotions, type Army } from './army.ts';
-import { attack, has, startBattle, step, result, tileAt, order, hurt, sight, type Battle, type Unit } from './battle.ts';
+import { attack, has, hitChance, startBattle, step, result, tileAt, order, hurt, sight, type Battle, type Unit } from './battle.ts';
 import { DIRS, key, rng, toWorld } from './hex.ts';
 import { BATTLE, CAMPAIGN, GENERAL, FIELD_LIST, FIELDS, FOES, HERO_PERKS, PERKS, PERK_LEVELS, HERO_LEVEL, foeTier, foeTiers, lineup, ORIGINS, PROMOTIONS, ROUTE, UNITS, promoteXp, type Origin, type UnitKind } from './data.ts';
 import { choices, go, type Place } from './route.ts';
@@ -301,22 +301,48 @@ function duel(a: UnitKind, e: UnitKind, gap: number) {
   return { b, me, foe: b.units.at(-1)! as Unit };
 }
 
-test('branch rules: shields stop arrows, bolts pierce armour, light blades skid off it, axes break shields', () => {
+test('branch rules: 방어력 comes off every blow but a floor gets through, bolts pierce it, shields stop arrows, axes break shields', () => {
   const { b, me, foe } = duel('swordsman', 'skeleton', 1);
-  const took = (o: Unit, by: Unit, ranged: boolean) => { const hp = o.hp; hurt(b, o, 10, by, ranged); return Math.round((hp - o.hp) * 1e6) / 1e6; };
+  const took = (o: Unit, by: Unit, ranged: boolean, dmg = 10) => { const hp = o.hp; hurt(b, o, dmg, by, ranged); return Math.round((hp - o.hp) * 1e6) / 1e6; };
   const as = (u: Unit, k: UnitKind) => { u.kind = k; return u; };
-  assert.equal(took(me, as(foe, 'archerSkel'), true), Math.round(10 * 0.85 * 0.5 * 1e6) / 1e6, 'shield halves the arrow, armour still counts');
-  assert.equal(took(me, as(foe, 'skeleton'), false), Math.round(10 * 0.85 * 1e6) / 1e6, 'no shield effect up close');
-  assert.equal(took(as(foe, 'armoredSkel'), as(me, 'crossbow'), true), Math.round(10 * (1 - 0.45 * 0.5) * 1e6) / 1e6, 'a bolt ignores half the armour');
-  assert.equal(took(foe, as(me, 'skirmisher'), false), Math.round(10 * 0.55 * 0.55 * 1e6) / 1e6, 'a light blade meets the armour twice');
-  assert.equal(took(as(foe, 'shieldSkel'), as(me, 'axeman'), false), 10 * 1.5, 'an axe breaks a shield');
+  foe.tier = 1;
+  assert.equal(took(me, as(foe, 'archerSkel'), true), (10 - 3) * 0.5, 'shield halves the arrow, 방어력 still counts');
+  assert.equal(took(me, as(foe, 'skeleton'), false), 10 - 3, 'no shield effect up close');
+  assert.equal(took(as(foe, 'armoredSkel'), as(me, 'crossbow'), true), 10 - 4 * 0.5, 'a bolt goes through half the 방어력');
+  assert.equal(took(foe, as(me, 'skirmisher'), false), 10 - 4, 'a small blade meets it all');
+  assert.equal(took(foe, me, false, 4), 4 * BATTLE.defFloor, 'a blow smaller than the 방어력 still does a little');
+  foe.tier = 3;
+  assert.equal(took(foe, me, false), 10 - 6, 'the armoured dead grow thicker with their tier');
+  assert.equal(took(as(foe, 'shieldSkel'), as(me, 'axeman'), false), (10 - 2) * 1.5, 'an axe breaks a shield');
+});
+
+test('명중 and 회피: misses happen as often as the 명중률 less the 회피, a 명궁 never misses, a galloping rider is harder to hit', () => {
+  const { b, me, foe } = duel('hunter', 'shaman', 4);
+  assert.equal(hitChance(b, me, foe, true), 80 - 25);
+  assert.equal(hitChance(b, foe, me, true), 70 - 15);
+  me.kind = 'marksman';
+  assert.equal(hitChance(b, me, foe, true), 100, '명궁: 회피 무시');
+  me.kind = 'woodsman'; foe.kind = 'charger';
+  assert.equal(hitChance(b, me, foe, false), 95 - 15);
+  foe.movedAt = b.t;
+  assert.equal(hitChance(b, me, foe, false), 95 - 30, 'in full gallop');
+  me.kind = 'skirmisher'; foe.kind = 'skeleton';
+  assert.equal(hitChance(b, foe, me, false), 90 - 30);
+  // and in a fight, about that share of the blows miss
+  const d = duel('bladedancer', 'skeleton', 0.6);
+  d.foe.stun = 0; d.foe.cd = 0; d.me.hp = d.me.maxHp = 1e6;
+  let hit = 0, miss = 0;
+  for (let i = 0; i < 4000; i++) { step(d.b, 0.05); for (const e of d.b.events.splice(0)) if (e.by === d.foe.id) { if (e.type === 'miss') miss++; else if (e.type === 'hit') hit++; } }
+  const rate = miss / (hit + miss);
+  assert.ok(hit + miss > 100 && Math.abs(rate - 0.45) < 0.08, `missed ${Math.round(rate * 100)}%`);
 });
 
 test('a thrower throws its javelins, then closes in with the blade', () => {
   const { b, me } = duel('javelineer', 'skeleton', 3);
   const kinds: string[] = [];
-  for (let i = 0; i < 1200 && kinds.length < 6; i++) { step(b, 0.05); for (const e of b.events.splice(0)) if (e.type === 'shoot' || e.type === 'attack') kinds.push(e.type); }
-  assert.deepEqual(kinds.slice(0, 5), ['shoot', 'shoot', 'shoot', 'shoot', 'attack']);
+  const n = UNITS.javelineer.ammo!;
+  for (let i = 0; i < 1200 && kinds.length < n + 2; i++) { step(b, 0.05); for (const e of b.events.splice(0)) if (e.type === 'shoot' || e.type === 'attack') kinds.push(e.type); }
+  assert.deepEqual(kinds.slice(0, n + 1), [...Array(n).fill('shoot'), 'attack']);
   assert.equal(me.ammo, 0);
 });
 
@@ -339,16 +365,17 @@ test('a great axe cleaves the foes beside the one it hits', () => {
   void me;
 });
 
-test('a rider charges after a run-up on level ground, then fights at normal strength until it rides off again', () => {
+test('a rider charges after a run-up on level ground, rides off, and comes round to charge again', () => {
   const { b, me, foe } = duel('lancer', 'skeleton', 0);
   // put the foe 3 away on level ground, in whichever direction has some
   const spot = [...Array(24)].map((_, i) => ({ x: me.x + 3 * Math.sin(i / 4), z: me.z + 3 * Math.cos(i / 4) }))
     .find((p) => { const t = tileAt(b, p.x, p.z); return t && t.h === me.tile.h && t.ramp < 0 && !t.tree; })!;
   Object.assign(foe, spot, { tile: tileAt(b, spot.x, spot.z) });
   const blows: number[] = [];
-  for (let i = 0; i < 200 && blows.length < 2; i++) { step(b, 0.05); for (const e of b.events.splice(0)) if (e.type === 'hit' && e.by === me.id) blows.push(e.dmg); }
+  for (let i = 0; i < 400 && blows.length < 2; i++) { step(b, 0.05); for (const e of b.events.splice(0)) if (e.type === 'hit' && e.by === me.id) blows.push(e.dmg); }
   const plain = UNITS.lancer.dmg;
-  assert.deepEqual(blows.map((d) => Math.round(d)), [plain * 2, plain]);
+  assert.equal(Math.round(blows[0]), plain * 2, 'the first blow is a charge');
+  assert.equal(Math.round(blows[1]), plain * 2, 'it rides off and comes round to charge again');
 });
 
 test('the run is won at the end of the last chapter, and not before', () => {
@@ -542,7 +569,7 @@ test('hero skills at work: arrows soften near a shield drill, a guardian shares 
   const b = startBattle(makeIsland(3), army, 3);
   quiet(b);
   const sword = b.units.find((u) => u.kind === 'heroSword')!;
-  const soldier = b.units.find((u) => !u.hero && UNITS[u.kind].shield === undefined && !UNITS[u.kind].armor)!;
+  const soldier = b.units.find((u) => !u.hero && UNITS[u.kind].shield === undefined && !UNITS[u.kind].def)!;
   const foe: Unit = { ...soldier, id: 999, side: 'enemy', kind: 'archerSkel', hero: false, armyId: 0, perks: undefined, tier: 1, power: 1, x: soldier.x + 3 };
   b.units.push(foe);
   // the sword hero took block, shieldDrill, lastStand (the A of each)
@@ -571,7 +598,7 @@ test('hero skills at work: arrows soften near a shield drill, a guardian shares 
   const b2 = startBattle(makeIsland(3), army2, 3);
   quiet(b2);
   const g = b2.units.find((u) => u.kind === 'heroSword')!;
-  const s2 = b2.units.find((u) => !u.hero && !UNITS[u.kind].armor && UNITS[u.kind].shield === undefined)!;
+  const s2 = b2.units.find((u) => !u.hero && !UNITS[u.kind].def && UNITS[u.kind].shield === undefined)!;
   if (has(g, 'guardian')) {
     s2.x = g.x + 1; s2.z = g.z;
     const gh = g.hp, sh = s2.hp;
