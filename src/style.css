@@ -172,10 +172,6 @@ button:focus-visible { outline: 3px solid var(--hi); outline-offset: 2px; }
 #title nav button { min-height: 48px; font-size: 17px; text-align: left; padding-left: 18px; }
 .title-foot { position: absolute; left: max(6vw, env(safe-area-inset-left)); right: 16px; bottom: max(10px, env(safe-area-inset-bottom));
   display: flex; justify-content: space-between; font-size: 12px; color: rgba(230, 240, 245, 0.7); }
-#howto { left: 50%; top: 50%; transform: translate(-50%, -50%); width: min(640px, 92vw); max-height: 92vh; overflow: auto; padding: 18px 22px; }
-.howto { margin: 8px 0 14px; padding-left: 20px; line-height: 1.6; }
-.howto li { margin-bottom: 6px; }
-#howto footer { display: flex; justify-content: flex-end; }
 #title nav button small { display: block; font-size: 12px; font-weight: 400; opacity: .75; margin-top: 2px; }
 #title nav #continue:not([hidden]) + #new-run { background: var(--btn); color: inherit; }
 .route .place text.foes { font-size: 10px; fill: var(--danger); }
@@ -443,3 +439,14 @@ button.primary { background: var(--primary); border-color: var(--rim); }
 }
 [data-ui="paper"] .coin { border-radius: 50%; }
 .uc .nm.long { font-size: 11px; }
+/* a short screen: bigger marks and names on the map */
+.route svg.big .place text { font-size: 28px; }
+.route svg.big .place text.label { font-size: 16px; }
+.route svg.big .place text.foes { font-size: 13px; }
+.route svg.big .place.boss text:not(.label) { font-size: 38px; }
+.route .place.chosen circle { stroke: #fff; stroke-width: 5; animation: none; }
+#map-gold b { color: var(--ink); } #map-gold small { color: var(--dim); font-size: 12px; }
+.set-row { display: flex; align-items: center; gap: 10px; } .set-row span { color: var(--dim); font-size: 13px; margin-right: auto; }
+.route .place:focus { outline: none; }
+#coach { bottom: calc(max(10px, env(safe-area-inset-bottom)) + 118px); }
+@media (max-height: 500px) { #coach { bottom: calc(max(6px, env(safe-area-inset-bottom)) + 94px); } }
