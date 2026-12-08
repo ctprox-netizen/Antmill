@@ -680,3 +680,24 @@ test('a camp and a meeting each give one of their two choices, once', () => {
   meet(army, arm, 0);
   assert.ok(army.soldiers.some((s) => promotions(s).length > 0), 'someone can be promoted now');
 });
+
+test('대열: a close-fighter with another at its shoulder takes less, alone it takes it all', () => {
+  const army = start('mountain', 2, 7);
+  const b = startBattle(makeIsland(7), army, 7);
+  quiet(b);
+  const [a, c] = b.units.filter((u) => u.side === 'ally' && !u.hero && !UNITS[u.kind].ranged);
+  for (const u of b.units) if (u !== a && u !== c) u.fallen = true;
+  const foe: Unit = { ...a, id: 997, side: 'enemy', kind: 'skeleton', hero: false, armyId: 0, perks: undefined, x: a.x + 30 };
+  c.x = a.x + 0.8; c.z = a.z; a.think = 0;
+  step(b, 0.01);
+  assert.ok(a.inLine, 'in line');
+  let hp = a.hp;
+  hurt(b, a, 10, foe, false, true);
+  assert.ok(Math.abs(hp - a.hp - 10 * BATTLE.lineCut * (UNITS[a.kind].armor ?? 1)) < 1e-6);
+  c.x = a.x + 5; a.think = 0;
+  step(b, 0.01);
+  assert.ok(!a.inLine, 'alone');
+  hp = a.hp;
+  hurt(b, a, 10, foe, false, true);
+  assert.ok(Math.abs(hp - a.hp - 10 * (UNITS[a.kind].armor ?? 1)) < 1e-6);
+});
