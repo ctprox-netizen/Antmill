@@ -258,6 +258,46 @@ export const ROUTE = {
   bossCrowd: 1, // the general's island: this many of the dead besides the general
 };
 
+/** 진형: each kind of soldier holds one, chosen on its card (kept between islands). */
+export type Formation = 'base' | 'wall' | 'loose' | 'wedge';
+export const FORMATIONS: Record<Formation, { name: string; icon: string; note: string }> = {
+  base: { name: '기본', icon: '◇', note: '대열 보너스' },
+  wall: { name: '방패벽', icon: '▮', note: '화살 −40%, 근접 −10% · 느리고 공격 −20%' },
+  loose: { name: '산개', icon: '∴', note: '광역 −60%, 적 사격 명중 −25, 이동 +10% · 대열 없음' },
+  wedge: { name: '쐐기', icon: '▲', note: '이동 +15%, 첫 타 +30% · 받는 피해 +15%' },
+};
+export const FORMATION_LIST = Object.keys(FORMATIONS) as Formation[];
+export const FORM = {
+  wall: { pace: 0.6, cd: 1.25, arrows: 0.6, blows: 0.9 },
+  loose: { area: 0.4, aim: 25, pace: 1.1 },
+  wedge: { pace: 1.15, first: 1.3, take: 1.15 },
+  regroup: 1, // seconds without striking after a change, while the ranks re-form
+};
+
+/** 사기: the army's heart in a fight, 0..100. The dead have none; they fall apart when their leader goes down. */
+export const MORALE = {
+  start: 100,
+  soldierFalls: -6, heroFalls: -25, charge: -5,
+  leaderKill: 10, heroKill: 2, bossKill: 15,
+  shaken: 40, // 흔들림: blows come slower
+  shakenPace: 1.1,
+  breaking: 20, // 동요: the badly hurt fall back to camp unless told otherwise
+  breakHp: 0.3,
+  heroReach: 4, // near a hero a soldier feels it one step less
+  daze: 3, dazeReach: 4, dazeTake: 1.2, // a wave's leader down: those of its wave close by stop short, and are easier to hit
+  pennant: 20, // 부대 깃발: starts this much higher (above 100)
+  psalter: 0.7, // 기도서: losses weigh this much
+  trophy: 5, // 해골 전리품: more for every leader felled
+};
+
+/** 출신 평판: how each people thinks of the army, built up over a run. */
+export const REP = {
+  ranks: [0, 3, 6, 10], // 낯섦 · 호의 · 신뢰 · 맹우
+  names: ['낯섦', '호의', '신뢰', '맹우'],
+  hireOff: 10, // 호의: cheaper to hire
+  vetCost: 90, // 맹우: a tier-2 soldier at the village, for this
+};
+
 /** 중간 목표: one step of every chapter holds these three, one of each; whichever way is taken, one of them is fought. */
 export type GoalKind = 'seal' | 'hunt' | 'hold';
 export const GOALS: Record<GoalKind, { name: string; icon: string; note: string; reward: string }> = {
@@ -395,7 +435,7 @@ export type RelicId =
   | 'whetstone' | 'arrows' | 'strap' | 'spearhead' | 'crank' | 'feather' | 'horseshoe' | 'levy' | 'bell' | 'journal'
   | 'canteen' | 'boots' | 'marchMap' | 'shell' | 'cloak' | 'pitch' | 'javQuiver' | 'helm' | 'rope' | 'drum'
   | 'coastFlag' | 'clanShield' | 'hammer' | 'ram' | 'horn' | 'mail' | 'contract' | 'seal' | 'ledger' | 'bloodFlag'
-  | 'royalBanner' | 'goldQuiver' | 'crownHelm' | 'wagon' | 'ballista';
+  | 'royalBanner' | 'goldQuiver' | 'crownHelm' | 'wagon' | 'ballista' | 'pennant' | 'psalter' | 'trophy';
 /** fit: which soldiers it helps, so an elite's spoils can be sure to hold one for the army at hand (army.ts fits). */
 export type RelicFit = 'melee' | 'ranged' | 'shield' | 'spear' | 'xbow' | 'forest' | 'mounted' | 'thrown' | 'hero' | null;
 export const RELICS: Record<RelicId, { name: string; tier: RelicTier; note: string; cost?: string; fit: RelicFit }> = {
@@ -429,6 +469,9 @@ export const RELICS: Record<RelicId, { name: string; tier: RelicTier; note: stri
   seal: { tier: 2, name: '기사단 인장', note: '장수 경험치 +40%', fit: 'hero' },
   ledger: { tier: 2, name: '몸값 장부', note: '정예 승리 금 +30. 포로를 못 데려오면 금 +60', fit: null },
   bloodFlag: { tier: 2, name: '피 묻은 깃발', note: '아군이 쓰러질 때마다 공격 +10% (최대 50%)', fit: null },
+  pennant: { tier: 1, name: '부대 깃발', note: '전투 시작 사기 +20', fit: null },
+  psalter: { tier: 2, name: '낡은 기도서', note: '사기 하락 −30%', fit: null },
+  trophy: { tier: 2, name: '해골 전리품', note: '우두머리 처치 시 사기 +5 추가', fit: null },
   royalBanner: { tier: 3, name: '왕의 군기', note: '대열의 피해 감소 30% → 45%, 대열 거리 두 배', fit: 'melee' },
   goldQuiver: { tier: 3, name: '궁수대장의 화살통', note: '원거리 병사가 25% 확률로 한 번에 두 발', fit: 'ranged' },
   crownHelm: { tier: 3, name: '정복자의 투구', note: '장수 즉시 +2레벨, 체력·공격 +20%', fit: 'hero' },

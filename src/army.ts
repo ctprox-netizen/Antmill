@@ -1,5 +1,5 @@
 // The player's army between battles: soldiers, heroes, promotions, hiring, who died.
-import { CAMP, CAMPAIGN, GOAL, HERO_LEVEL, HERO_PERKS, ORIGINS, PERK_LEVELS, PROMOTIONS, RELICS, RELIC_DROP, RELIC_LIST, UNITS, MASTERY, finalKind, promoteCost, promoteXp, type GoalKind, type HeroKind, type Origin, type Perk, type RelicFit, type RelicId, type RelicTier, type UnitKind } from './data.ts';
+import { CAMP, CAMPAIGN, GOAL, HERO_LEVEL, REP, type Formation, HERO_PERKS, ORIGINS, PERK_LEVELS, PROMOTIONS, RELICS, RELIC_DROP, RELIC_LIST, UNITS, MASTERY, finalKind, promoteCost, promoteXp, type GoalKind, type HeroKind, type Origin, type Perk, type RelicFit, type RelicId, type RelicTier, type UnitKind } from './data.ts';
 import { rng } from './hex.ts';
 import { finished, makeRoute, type Place, type Route } from './route.ts';
 
@@ -16,6 +16,8 @@ export interface Army {
   rand: () => number;
   relics: RelicId[];
   offer?: RelicId[]; // an elite's spoils, still to choose from (kept in the save, so a reload does not lose them)
+  formation?: Partial<Record<UnitKind, Formation>>; // 진형 each kind of soldier holds
+  rep?: Partial<Record<Origin, number>>; // 출신 평판
 }
 
 export const HERO_POOL: Omit<Hero, 'level' | 'xp' | 'perks'>[] = [
@@ -98,14 +100,44 @@ function addRecruit(army: Army, kind: UnitKind) {
 }
 
 /** Hire one recruit from a village, if it has any left and the army has gold and room. */
-export const hireCost = (army: Army) => CAMPAIGN.hireCost - (owns(army, 'levy') ? RELIC_DROP.levyOff : 0);
+export const hireCost = (army: Army, origin?: Origin | null) =>
+  CAMPAIGN.hireCost - (owns(army, 'levy') ? RELIC_DROP.levyOff : 0) - (origin && rankOf(army, origin) >= 1 ? REP.hireOff : 0);
 export const canHire = (army: Army, village: Place) =>
-  village.type === 'village' && village.stock > 0 && army.gold >= hireCost(army) && hasRoom(army);
+  village.type === 'village' && village.stock > 0 && army.gold >= hireCost(army, village.origin) && hasRoom(army);
 export function hire(army: Army, village: Place): boolean {
   if (!canHire(army, village)) return false;
-  army.gold -= hireCost(army);
+  army.gold -= hireCost(army, village.origin);
   village.stock--;
   addRecruit(army, ORIGINS[village.origin!].recruit);
+  gainRep(army, village.origin!, 1);
+  return true;
+}
+
+// ---------- 출신 평판 ----------
+export const repOf = (army: Army, o: Origin) => army.rep?.[o] ?? 0;
+/** 0 낯섦, 1 호의, 2 신뢰, 3 맹우 */
+export const rankOf = (army: Army, o: Origin) => REP.ranks.filter((r) => repOf(army, o) >= r).length - 1;
+/** Add to a people's regard; true if it reached a new rank. */
+export function gainRep(army: Army, o: Origin, n: number): boolean {
+  const before = rankOf(army, o);
+  (army.rep ??= {})[o] = repOf(army, o) + n;
+  return rankOf(army, o) > before;
+}
+/** Coming into a village: trusted, it spares one more; sworn, it sends a seasoned soldier too (once per village). */
+export function visit(army: Army, v: Place) {
+  if (v.type !== 'village' || v.welcomed) return;
+  v.welcomed = true;
+  const rank = rankOf(army, v.origin!);
+  if (rank >= 2) v.stock++;
+  if (rank >= 3) { const up = PROMOTIONS[ORIGINS[v.origin!].recruit] ?? []; if (up.length) v.vet = up[Math.floor(army.rand() * up.length)]; }
+}
+export const canHireVet = (army: Army, v: Place) => !!v.vet && army.gold >= REP.vetCost && hasRoom(army);
+export function hireVet(army: Army, v: Place): boolean {
+  if (!canHireVet(army, v)) return false;
+  army.gold -= REP.vetCost;
+  addRecruit(army, v.vet!);
+  delete v.vet;
+  gainRep(army, v.origin!, 1);
   return true;
 }
 
@@ -143,8 +175,9 @@ export function meet(army: Army, place: Place, choice: 0 | 1): string {
     case 'refugees': {
       if (choice === 1) { for (const s of army.soldiers) s.xp += x(10); return `병사 모두 경험치 +${x(10)}`; }
       army.gold -= 30;
-      const kind = ORIGINS[(Object.keys(ORIGINS) as Origin[])[Math.floor(army.rand() * 3)]].recruit;
+      const from = (Object.keys(ORIGINS) as Origin[])[Math.floor(army.rand() * 3)], kind = ORIGINS[from].recruit;
       addRecruit(army, kind);
+      gainRep(army, from, 2); // word of it gets home
       return `${UNITS[kind].name} 영입`;
     }
     case 'chapel': {

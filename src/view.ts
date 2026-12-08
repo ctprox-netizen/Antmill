@@ -399,6 +399,24 @@ export class View {
       if (u.side === 'enemy') tag(`u${u.id}`, 'foe', u.x, v.y + (u.kind === 'general' ? 1.35 : 0.9), u.z, u.hp, Math.round(u.maxHp));
       else tag(`u${u.id}`, u.hero ? 'hero' : this.selected.has(u.id) ? 'sel' : '', u.x, v.y + (u.hero ? 1.15 : 0.95) + (UNITS[u.kind].mounted ? 0.6 : 0), u.z, u.hp, Math.round(u.maxHp));
     }
+    // a wave's 우두머리 (붕괴): a gold skull over its head
+    for (const v of this.units.values()) {
+      const u = v.unit;
+      if (!u.leader || u.fallen || u.rising > 0) continue;
+      const p = new THREE.Vector3(u.x, v.y + 1.3, u.z).project(this.camera);
+      if (p.z > 1) continue;
+      const id = `l${u.id}`;
+      seen.add(id);
+      let t = this.tags.get(id);
+      if (!t) {
+        const el = document.createElement('div'), fill = document.createElement('i'), text = document.createElement('span');
+        el.className = 'hb lead'; text.textContent = '☠'; el.append(text);
+        this.overlay.append(el);
+        t = { el, fill, text, shown: '' };
+        this.tags.set(id, t);
+      }
+      t.el.style.transform = `translate(${((p.x + 1) / 2) * r.width}px, ${((1 - p.y) / 2) * r.height}px)`;
+    }
     // declutter: from the bottom of the screen up, lift each bar above any already placed bar it would cover
     // (rows are coarse and ties go by id, so two bars at about the same height don't trade places every frame)
     placed.sort((p, q) => Math.round(q.y / 10) - Math.round(p.y / 10) || (p.id < q.id ? -1 : 1));
@@ -485,6 +503,15 @@ export class View {
         el.textContent = text;
         this.overlay.append(el);
         this.pops.push({ el, v, t: 0 });
+        break;
+      }
+      case 'daze': { // a leader down: this one stops short
+        if (!v || this.pops.length > 14) break;
+        const el = document.createElement('div');
+        el.className = 'perk-pop miss-pop';
+        el.textContent = '멈칫';
+        this.overlay.append(el);
+        this.pops.push({ el, v, t: 0.4 });
         break;
       }
       case 'miss': {

@@ -11,8 +11,8 @@ import type { Place } from './route.ts';
 const won = { won: true, kills: new Map(), xp: new Map(), heroKills: new Map(), fallen: [], fallenHeroes: [] };
 const tiers = (t: number) => RELIC_LIST.filter((r) => RELICS[r].tier === t).length;
 
-test('35 relics: 20 common, 10 rare, 5 legendary, every one with a picture', () => {
-  assert.deepEqual([tiers(1), tiers(2), tiers(3)], [20, 10, 5]);
+test('38 relics: 21 common, 12 rare, 5 legendary, every one with a picture', () => {
+  assert.deepEqual([tiers(1), tiers(2), tiers(3)], [21, 12, 5]);
   for (const r of RELIC_LIST) assert.ok(RELIC_ART[r]?.startsWith('<svg'), r);
   assert.ok(EVENTS.merchant && EVENTS.ruins);
 });

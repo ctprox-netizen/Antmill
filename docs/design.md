@@ -159,3 +159,20 @@ Each brings a few more of the dead than an ordinary island (`GOAL.crowd`), so it
 - **Tempo**: battles run at `BATTLE.tempo` = 0.8 of real time (the title skirmish too). Wave timers and cooldowns are in battle time, so everything slows together.
 - **Early islands**: the waves start bigger and grow slower (`WAVES.base` [2,3,4], `growth` 0.5), so the first islands carry more of the dead while later ones stay about the same. A fresh hero starts at `HERO_LEVEL.start` = 85% health and damage and reaches full strength by level 3.
 - **Promotions**: tier 1→2 takes 40 xp, 2→3 takes 100, 3→4 takes 160, and a tier-3 line end takes 70. Survivors of a win get 10 xp. In a no-orders chapter sim, about a third of soldiers reach tier 2 after the first island, tier 3 comes around islands 4–5, and tier 4 is rare before the general.
+
+## 0.70 진형 · 사기 · 출신 평판
+
+- **진형** (`FORMATIONS`, `FORM`): each kind of soldier holds one, set by holding (or right-clicking) its battle card or from the roster. The choice is kept in `army.formation`. A change stops that kind from striking for `FORM.regroup` seconds.
+  - 방패벽: arrows ×0.6, blows ×0.9, slower, strikes slower.
+  - 산개: area blows (the general's sweep) ×0.4, the dead shoot at it with 25 less accuracy, a little faster, never 대열.
+  - 쐐기: faster, first blow on a fresh foe ×1.3, takes ×1.15.
+  - In a no-orders sim, 방패벽 does best on plain islands and 산개 does best against the general.
+- **사기** (`MORALE`): the army's, 0..100 per battle.
+  - Falls bring it down; felling leaders, captains and the general brings it up.
+  - At 40 or below (흔들림) blows come 10% slower. At 20 or below (동요) soldiers under 30% health fall back to camp unless ordered. Near a hero a soldier feels it one step less.
+- **붕괴**: each wave has a 우두머리 (a gold skull). When it falls, its wave's dead within 4 stop short for 3 s and take 20% more. A captain's fall does this to all the dead, and the general's fall ends the battle.
+- **출신 평판** (`REP`, `army.rep`): per people, raised by hiring there (+1) and the refugees (+2). Surviving a win does not raise it.
+  - 호의 (3): hiring costs 10 gold less.
+  - 신뢰 (6): a village spares one more recruit.
+  - 맹우 (10): a tier-2 soldier joins for 90 gold.
+- New relics: 부대 깃발 (morale starts +20), 낡은 기도서 (losses −30%), 해골 전리품 (+5 more per leader).
