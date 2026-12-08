@@ -139,8 +139,8 @@ export const BATTLE = {
 
 /** Enemies per wave on the nth island fought (1-based). A boss island adds a general to its last wave. */
 export const WAVES = {
-  base: [2, 2, 3], // gentle: a run starts with one hero and two recruits
-  growth: [0.7, 0.7, 0.7], // slow: the dead grow by tier (FOES) more than by number; a chapter has some 8 islands
+  base: [1, 2, 2], // gentle: a run starts with one hero and two recruits
+  growth: [0.5, 0.5, 0.5], // slow: the dead grow by tier (FOES) more than by number; a chapter has some 8 islands
   // from which island each kind of undead starts to rise (before that, its share goes to plain skeletons)
   from: { charger: 1, shieldSkel: 2, archerSkel: 3, armoredSkel: 4, spearSkel: 4, shaman: 5 } as Partial<Record<UnitKind, number>>,
 };
@@ -215,7 +215,7 @@ export const ROUTE = {
   eliteFrom: 4, // no elite in the first four steps
   eliteShare: 0.5, // of the places an elite may stand on
   villageShare: 0.24,
-  villageStock: 4, // recruits a village can spare
+  villageStock: 2, // recruits a village can spare
   campShare: 0.1, eventShare: 0.12, // of the other places
   eliteCrowd: 0.85, // an elite island: one tier higher, and this many of the dead (its difficulty is tuned by number)
   bossCrowd: 1, // the general's island: this many of the dead besides the general
@@ -231,7 +231,7 @@ export const ELITES: Record<EliteKind, { name: string; note: string; mix: Partia
   riders: { name: '돌격대', note: '돌격 해골이 몰려온다. 창병을 앞에 세워라', captain: 'charger',
     mix: { charger: 0.5, armoredSkel: 0.15, spearSkel: 0.05 } },
   ritual: { name: '망자의 의식', note: '주술사가 여럿. 쓰러진 망자가 다시 일어나니 주술사부터 끊어라', captain: 'shaman',
-    mix: { shaman: 0.2, shieldSkel: 0.2, armoredSkel: 0.1 } },
+    mix: { shaman: 0.3, shieldSkel: 0.2, armoredSkel: 0.1 } },
 };
 export const ELITE_LIST = Object.keys(ELITES) as EliteKind[];
 export const CAPTAIN = { power: 2 }; // health and damage, on top of tier 3
@@ -302,9 +302,9 @@ export const HERO_PERKS: Record<HeroKind, [Perk, Perk][]> = {
 
 export const CAMPAIGN = {
   chapters: 1, // beat the last general of this chapter and the run is won (3 planned; only the first is built)
-  armySize: 18, // soldiers; heroes come on top
-  startSoldiers: 3, // a run has one hero until the chapter's general falls, so it starts with more soldiers
-  startGold: 40, // enough for one hire at the first village
+  armySize: 9, // soldiers; heroes come on top. A small band: every soldier counts
+  startSoldiers: 2,
+  startGold: 55, // enough for one hire at the first village
   rerolls: 3, // free re-draws of the starting hero and recruits
   // soldiers learn most from a kill, a little from any foe that falls near them, and survivors of a win learn some more
   xpPerKill: 10,
@@ -313,7 +313,7 @@ export const CAMPAIGN = {
   survivorXp: 20,
   goldWin: 45, // for clearing an island
   goldPerKill: 3,
-  hireCost: 40,
+  hireCost: 55,
 };
 
 /** Heroes level up from their own kills and from every island won. */
