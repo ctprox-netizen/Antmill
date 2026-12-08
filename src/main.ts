@@ -8,7 +8,7 @@ import {
 import { PLACE_ART, RELIC_ART } from './relicArt.ts';
 import { rng } from './hex.ts';
 import { choices, finished, go, type Place } from './route.ts';
-import { order, result, startBattle, step, type Battle } from './battle.ts';
+import { attack, order, result, startBattle, step, type Battle } from './battle.ts';
 import { Preview, View, kindColor, loadAssets, portrait } from './view.ts';
 import { forget, load, noteRelic, save, seenRelics, type At } from './save.ts';
 import { Sound } from './sound.ts';
@@ -651,7 +651,7 @@ let tutorial = false;
 const coarse = matchMedia('(pointer: coarse)').matches;
 const COACH = [
   coarse ? '끌어서 아군 고르기' : '마우스로 끌어 아군 고르기',
-  `땅을 ${coarse ? '탭' : '클릭'}해 이동. 언덕이 유리하다`,
+  `땅을 ${coarse ? '탭' : '클릭'}해 이동, 적을 눌러 공격. 언덕이 유리하다`,
   coarse ? '두 손가락: 이동·확대' : '오른쪽 끌기: 이동 · 휠: 확대',
   '안개가 끼면 망자가 온다. 근접끼리 붙어 서면 대열: 받는 피해 -30%',
 ];
@@ -836,6 +836,12 @@ function tap(x: number, y: number) {
   let best: number | null = null, bd = 28;
   for (const u of allies()) { const s = view.screenOf(u); const d = Math.hypot(s.x - x, s.y - y); if (d < bd) { bd = d; best = u.id; } }
   if (best !== null) return select([best]);
+  // a foe under the finger, with someone selected: go and fight that one
+  if (view.selected.size) {
+    let foe: Battle['units'][number] | null = null, fd = 32;
+    for (const u of battle.units) if (u.side === 'enemy' && u.hp > 0 && !u.fallen && u.rising <= 0) { const s = view.screenOf(u); const d = Math.hypot(s.x - x, s.y - y); if (d < fd) { fd = d; foe = u; } }
+    if (foe) { attack(battle, [...view.selected], foe); coachSaw.ordered = true; view.showMarker(foe.x, foe.z, foe); return; }
+  }
   const hit = view.pick(x, y);
   if (!hit || !view.selected.size) return select([]);
   order(battle, [...view.selected], hit);

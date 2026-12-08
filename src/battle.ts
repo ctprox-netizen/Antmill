@@ -18,6 +18,7 @@ export interface Unit {
   post: { x: number; z: number } | null; // allies: where it was told to stand
   march: boolean; // allies: walking to a new post, not stopping to fight
   halt?: number; // a shooter on the march stands still until then, having stopped to shoot
+  target?: Unit | null; // allies: a foe it was told to attack; it goes after that one until it falls
   homing?: boolean; // allies: drifting back to their post after a fight, ready to take on the next foe
   foe: Unit | null;
   think: number; // seconds until it next looks around
@@ -216,7 +217,17 @@ export function order(b: Battle, ids: number[], c: { x: number; z: number }, ins
     u.march = !instant;
     u.homing = false;
     u.foe = null;
+    u.target = null;
     if (instant) { u.x = u.post!.x; u.z = u.post!.z; u.tile = tileAt(b, u.x, u.z)!; u.facing = Math.atan2(fx, fz); }
+  }
+}
+
+/** Send allies after one foe: they chase it (around cliffs too) and fight it till it falls, then hold where they stand. */
+export function attack(b: Battle, ids: number[], foe: Unit) {
+  if (!alive(foe) || foe.side !== 'enemy') return;
+  for (const u of b.units) {
+    if (!ids.includes(u.id) || !alive(u) || u.side !== 'ally') continue;
+    u.target = foe; u.foe = foe; u.march = false; u.homing = false; u.halt = 0;
   }
 }
 
@@ -364,6 +375,15 @@ function act(b: Battle, u: Unit, dt: number) {
     look(b, u);
   }
 
+  if (u.side === 'ally' && u.target) {
+    const t = u.target;
+    if (!alive(t)) { u.target = null; u.post = offObstacles(b, { x: u.x, z: u.z }); u.homing = false; } // done: hold here
+    else {
+      u.foe = t;
+      if (inReach(u, t, b)) { if (!shooting(u, t) && u.cd > 0.3) circle(b, u, t, dt); return strike(b, u, t); }
+      return moveTo(b, u, t, dt);
+    }
+  }
   if (u.side === 'ally' && u.march) {
     if (d2(u, u.post!) < 0.3) u.march = false;
     else { // keep walking, but hit whatever stands in reach on the way
