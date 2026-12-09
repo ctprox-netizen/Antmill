@@ -157,6 +157,8 @@ button:focus-visible { outline: 3px solid var(--hi); outline-offset: 2px; }
 .list .sol i { position: absolute; right: -3px; bottom: -5px; font-size: 10px; font-style: normal; font-weight: 800; line-height: 13px; background: rgba(0,0,0,.75); color: #ffe8b0; border-radius: 4px; padding: 0 3px; }
 .list .sol .up { position: absolute; left: -4px; top: -6px; font-size: 12px; color: #8fe05f; text-shadow: 0 1px 2px #000; }
 .squad-hint { color: var(--hi) !important; }
+.list .sol.hero { border-color: #c0392b; } .list .sol.hero i { background: #a8281c; color: #fff; }
+.acts.hero-squad button[aria-pressed="true"] { border-color: var(--hi); color: var(--hi); }
 
 /* health bars over allies and enemies (positioned by view.ts) */
 #bars { position: absolute; inset: 0; overflow: hidden; }
