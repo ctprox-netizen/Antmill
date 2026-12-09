@@ -171,7 +171,8 @@ export function startBattle(island: Island, army: Army, seed: number, boss = fal
   }
   order(b, b.units.filter((u) => u.side === 'ally').map((u) => u.id), toWorld(home), true);
   b.morale = b.moraleMax = MORALE.start + (rel(b, 'pennant') ? MORALE.pennant : 0);
-  for (const u of b.units) if (u.side === 'ally' && !u.hero) u.form = army.formation?.[u.kind] ?? 'base';
+  for (const u of b.units) if (u.side === 'ally') // 진형: each keeps its own (a sellsword, or an older save's soldier, by kind)
+    u.form = (u.hero ? army.heroes.find((h) => h.id === u.armyId)?.form : army.soldiers.find((s) => s.id === u.armyId)?.form) ?? (u.hero ? undefined : army.formation?.[u.kind]) ?? 'base';
   if (goal) setGoal(b, goal, mixRand);
   return b;
 }
@@ -1162,9 +1163,9 @@ export function fear(b: Battle, u: Unit) {
   return Math.max(0, b.moraleLevel - (b.units.some((h) => h.hero && alive(h) && h.side === 'ally' && d2(h, u) <= MORALE.heroReach) ? 1 : 0));
 }
 
-/** Set the 진형 of every soldier of one kind; the ranks take a moment to re-form. */
-export function setFormation(b: Battle, kind: UnitKind, f: Formation) {
-  for (const u of b.units) if (u.side === 'ally' && !u.hero && u.kind === kind && u.form !== f) { u.form = f; u.cd = Math.max(u.cd, FORM.regroup); }
+/** Set the 진형 of some allies; the ranks take a moment to re-form. */
+export function setFormation(b: Battle, ids: number[], f: Formation) {
+  for (const u of b.units) if (u.side === 'ally' && ids.includes(u.id) && u.form !== f) { u.form = f; u.cd = Math.max(u.cd, FORM.regroup); }
 }
 
 export function result(b: Battle): BattleResult {

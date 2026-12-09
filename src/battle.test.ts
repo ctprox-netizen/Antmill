@@ -862,13 +862,14 @@ test('거점 사수: the dead go for the chapel, and losing it loses the island'
 
 test('진형: a shield wall takes fewer arrows and walks slower, a wedge hits its first blow harder, a change halts the ranks a moment', () => {
   const army = start('coast', 1, 4);
-  army.formation = { conscript: 'wall' };
+  army.soldiers[0].form = 'wall'; army.soldiers[1].form = 'loose';
   const b = startBattle(makeIsland(4), army, 4); quiet(b);
   const [w, o] = b.units.filter((u) => u.side === 'ally' && !u.hero);
-  assert.equal(w.form, 'wall');
+  assert.equal(w.form, 'wall'); assert.equal(o.form, 'loose'); // each soldier keeps its own
+  assert.equal(b.units.find((u) => u.hero)!.form, 'base');
   const foe = { ...w, id: 999, side: 'enemy', kind: 'archerSkel', form: undefined, hero: false } as Unit;
-  setFormation(b, 'conscript', 'base');
-  assert.ok(w.cd >= FORM.regroup);
+  setFormation(b, [w.id], 'base');
+  assert.ok(w.cd >= FORM.regroup && w.form === 'base' && o.form === 'loose');
   for (const u of [w, o]) { u.hp = u.maxHp = 1000; }
   w.form = 'wall'; o.form = 'base';
   hurt(b, w, 20, foe, true); hurt(b, o, 20, foe, true);

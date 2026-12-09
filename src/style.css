@@ -595,3 +595,13 @@ button.primary { background: var(--primary); border-color: var(--rim); }
 .acts.forms button[aria-pressed="true"] { border-color: var(--hi); color: var(--hi); }
 .hb.lead { width: 16px; height: 16px; margin: -8px 0 0 -8px; background: none; border: 0; overflow: visible; }
 .hb.lead span { font-size: 14px; line-height: 16px; color: #ffcf4a; }
+/* a short (landscape phone) screen: the formation menu goes wide and low, clear of the island's banner */
+@media (max-height: 440px) {
+  #form-menu { width: 330px; gap: 3px; padding: 5px; }
+  #form-menu button { padding: 3px 8px; }
+  #form-menu span { font-size: 12px; } #form-menu small { font-size: 10px; white-space: nowrap; }
+}
+/* the 진형 button: for whoever is selected */
+.uc.form-btn .fi { font-size: 22px; line-height: 1; color: var(--hi); margin-top: 6px; }
+.uc.form-btn small { font-size: 10px; opacity: .8; }
+.uc.form-btn.off { opacity: .55; }

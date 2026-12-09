@@ -3,8 +3,8 @@ import { CAMP, CAMPAIGN, GOAL, HERO_LEVEL, REP, type Formation, HERO_PERKS, ORIG
 import { rng } from './hex.ts';
 import { finished, makeRoute, type Place, type Route } from './route.ts';
 
-export interface Soldier { id: number; kind: UnitKind; xp: number; star?: boolean } // star: 숙련 ★ // soldiers are nameless; the roster groups them by kind
-export interface Hero { id: number; name: string; kind: HeroKind; level: number; xp: number; perks: Perk[] }
+export interface Soldier { id: number; kind: UnitKind; xp: number; star?: boolean; form?: Formation } // star: 숙련 ★ // soldiers are nameless; the roster groups them by kind
+export interface Hero { id: number; name: string; kind: HeroKind; level: number; xp: number; perks: Perk[]; form?: Formation }
 export interface Army {
   heroes: Hero[];
   soldiers: Soldier[];
@@ -16,7 +16,7 @@ export interface Army {
   rand: () => number;
   relics: RelicId[];
   offer?: RelicId[]; // an elite's spoils, still to choose from (kept in the save, so a reload does not lose them)
-  formation?: Partial<Record<UnitKind, Formation>>; // 진형 each kind of soldier holds
+  formation?: Partial<Record<UnitKind, Formation>>; // 진형 by kind: only in 0.70–0.71 saves (each soldier and hero now holds its own)
   rep?: Partial<Record<Origin, number>>; // 출신 평판
 }
 

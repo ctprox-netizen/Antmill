@@ -185,3 +185,11 @@ Each brings a few more of the dead than an ordinary island (`GOAL.crowd`), so it
 - 왕의 군기: 방패벽 takes a further ×0.8, and 산개 takes half again from area blows.
 - The battle ring under a soldier no longer widens. The tutorial's last step points at the formation menu.
 - No-orders sims got a little harder (island 3: 22/30 → 16/30 wins for a fresh army).
+
+## 0.72 진형 버튼
+
+The formation is set with a 진형 button beside 전체 in the battle cards, for whoever is selected (heroes too), instead of holding a card.
+- Each soldier and hero keeps its own (`Soldier.form`, `Hero.form`), for the rest of the run. A 0.70–0.71 save's per-kind choice is used until one is set.
+- The button shows the shared formation of the selection (± if mixed). It is dimmed with nothing selected, and says 먼저 아군을 고르세요.
+- A soldier card shows an icon when everyone on it shares a formation other than 기본. The roster's four buttons set every soldier of that kind.
+- On a short screen the menu goes wide so each choice keeps to two lines.
