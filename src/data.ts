@@ -257,18 +257,19 @@ export const ROUTE = {
 };
 
 /** 진형: only the shape a group stands in when ordered somewhere; no effect on how hard anyone fights. Each soldier and hero keeps its own. */
-export type Formation = 'base' | 'wall' | 'loose' | 'wedge';
+export type Formation = 'base' | 'square' | 'wall' | 'loose' | 'wedge';
 export const FORMATIONS: Record<Formation, { name: string; icon: string }> = {
-  base: { name: '기본', icon: '◇' }, // blades in front, heroes, then shooters, five abreast
+  base: { name: '자유', icon: '○' }, // no formation: each keeps where it stands in the group, drawn in close
+  square: { name: '사각', icon: '■' }, // a tight square: blades in front, heroes, then shooters
   wall: { name: '방패벽', icon: '▬' }, // one long front, two ranks at most
-  loose: { name: '산개', icon: '∴' }, // spread wide apart
-  wedge: { name: '쐐기', icon: '▲' }, // a point toward the foe
+  loose: { name: '산개', icon: '∴' }, // spread wide apart, every other row half a step over
+  wedge: { name: '쐐기', icon: '▲' }, // an open ∧: a point toward the foe, two wings trailing back
 };
 export const FORMATION_LIST = Object.keys(FORMATIONS) as Formation[];
 export const FORM = {
-  gap: 0.62, rank: 0.62, // side by side, rank behind rank (방패벽, 쐐기)
-  wedgeGap: 0.85, // 쐐기: side by side, a little wider so the point shows
-  looseGap: 1.5, // 산개: this far apart each way
+  gap: 0.62, rank: 0.62, // side by side, rank behind rank (사각, 방패벽, 쐐기's wings)
+  looseGap: 1.5, // 산개: this far apart side to side, a little less front to back
+  freeReach: 2.6, // 자유: a group spread wider than this is drawn in to it
 };
 
 /** 사기: the army's heart in a fight, 0..100. The dead have none; they fall apart when their leader goes down. */
