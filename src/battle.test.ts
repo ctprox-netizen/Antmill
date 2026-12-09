@@ -867,7 +867,7 @@ test('진형: only the shape changes; a wall stands wide and shallow, 산개 far
   army.soldiers[0].form = 'loose';
   const b = startBattle(makeIsland(4), army, 4); quiet(b);
   const ids = b.units.filter((u) => u.side === 'ally').map((u) => u.id);
-  assert.equal(b.units.find((u) => u.armyId === army.soldiers[0].id)!.form, 'loose', 'each keeps its own');
+  assert.equal(b.units.find((u) => u.armyId === army.soldiers[0].id)!.form, 'base', 'every fight starts 자유, whatever was kept before');
   // the same blow lands the same whatever the formation
   const [a, c] = b.units.filter((u) => u.side === 'ally' && !u.hero);
   const foe = { ...a, id: 999, side: 'enemy', kind: 'archerSkel', hero: false } as Unit;

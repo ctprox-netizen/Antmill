@@ -655,12 +655,6 @@ function renderSetup() {
       extra.push(el('p', { className: 'sub' }, `숙련 ★ ${stars}/${mine.length}${rest.length ? ` · 경험 ${Math.max(...rest.map((x) => x.xp))}/${nextXp(rest[0])}` : ''}`),
         el('p', { className: 'sub star-note' }, `★ 체력·공격 +${Math.round(((MASTERY.power[kind] ?? 1.3) - 1) * 100)}%, 방어 +${MASTERY.def} · ${MASTERY.note[kind]}`));
     } else extra.push(el('p', { className: 'sub' }, '최고 티어'));
-    const forms = new Set(mine.map(formOf)), f = forms.size === 1 ? [...forms][0] : null; // null: mixed
-    extra.push(el('div', { className: 'acts forms' }, ...FORMATION_LIST.map((x) => {
-      const b = el('button', { onclick: () => { for (const s of mine) s.form = x; keep(); renderSetup(); } }, `${FORMATIONS[x].icon} ${FORMATIONS[x].name}`);
-      b.setAttribute('aria-pressed', String(x === f));
-      return b;
-    })), ...(f ? [] : [el('p', { className: 'sub' }, '진형: 섞임')]));
     if (ready.length) extra.push(el('div', { className: 'acts' }, ...promotions(ready[0]).map((to) =>
       el('button', { onclick: () => { promote(ready[0], to); keep(); picked = { kind: to }; renderSetup(); } }, `1명 ${UNITS[to].name}(으)로 승급`))));
   }
@@ -1064,9 +1058,7 @@ function selectedForm(): Formation | null {
   const fs = new Set(battle.units.filter((u) => view.selected.has(u.id) && !u.fallen).map((u) => u.form ?? 'base'));
   return fs.size === 1 ? [...fs][0] : null;
 }
-/** A unit's 진형 as the roster keeps it. */
-const formOf = (s: { form?: Formation; kind: UnitKind }) => s.form ?? army.formation?.[s.kind] ?? 'base';
-/** 진형: four choices over the 진형 button, for whoever is selected; each keeps it for the rest of the run. */
+/** 진형: the choices over the 진형 button, for whoever is selected; for this fight only (each fight starts 자유). */
 function formMenu() {
   if (document.getElementById('form-menu')) { document.getElementById('form-menu')!.remove(); return; }
   const ids = battle.units.filter((u) => view.selected.has(u.id) && !u.fallen && u.side === 'ally').map((u) => u.id);
@@ -1076,11 +1068,6 @@ function formMenu() {
     const b = el('button', { onclick: (ev: Event) => {
       ev.stopPropagation();
       setFormation(battle, ids, f);
-      for (const u of battle.units.filter((x) => ids.includes(x.id))) { // kept for the next islands
-        const keepIn = u.hero ? army.heroes.find((h) => h.id === u.armyId) : army.soldiers.find((s) => s.id === u.armyId);
-        if (keepIn) keepIn.form = f;
-      }
-      keep();
       menu.remove(); updateHud();
       toast(`${ids.length}명 ${FORMATIONS[f].name}`);
     } }, el('b', {}, FORMATIONS[f].icon), el('span', {}, FORMATIONS[f].name));
