@@ -447,7 +447,7 @@ test('every field: battles end, and each field raises its own mix of the dead', 
   assert.ok(FIELDS.forest.trees > FIELDS.plain.trees);
 });
 
-test('a building blocks a shot, so does a stand of trees; one tree does not, and trees soak up arrows', () => {
+test('a building blocks a shot, so do a cliff and a stand of trees; one tree does not, and trees soak up arrows', () => {
   const { b, me, foe } = duel('crossbow', 'skeleton', 3);
   // stand them four tiles apart in a straight line, so three tiles lie between
   const line = [...b.island.tiles.values()].flatMap((t) => DIRS.map((d) => [0, 1, 2, 3, 4].map((k) => b.island.tiles.get(key({ q: t.q + d.q * k, r: t.r + d.r * k })))))
@@ -455,7 +455,7 @@ test('a building blocks a shot, so does a stand of trees; one tree does not, and
   const put = (u: Unit, t: (typeof line)[number]) => { const c = toWorld(t); u.x = c.x; u.z = c.z; u.tile = t; };
   put(me, line[0]); put(foe, line[4]);
   const mid = line[2];
-  const clear = () => { for (const t of b.island.tiles.values()) { t.wall = false; t.tree = false; } };
+  const clear = () => { for (const t of b.island.tiles.values()) { t.wall = false; t.tree = false; t.h = 0; } };
   clear();
   assert.ok(sight(b, me, foe), 'open ground');
   mid.wall = true;
@@ -465,6 +465,13 @@ test('a building blocks a shot, so does a stand of trees; one tree does not, and
   assert.ok(sight(b, me, foe), 'one tree');
   line[1].tree = line[3].tree = true;
   assert.ok(!sight(b, me, foe), 'a wood');
+  clear();
+  mid.h = 1;
+  assert.ok(!sight(b, me, foe), 'a cliff higher than both');
+  me.tile.h = 1;
+  assert.ok(sight(b, me, foe), 'shooting down from the top');
+  me.tile.h = 0; foe.tile.h = 1;
+  assert.ok(sight(b, me, foe), 'shooting up at the top');
   clear();
   foe.hp = 1000; hurt(b, foe, 10, me, true);
   const open = 1000 - foe.hp;
