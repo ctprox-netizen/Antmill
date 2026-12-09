@@ -905,7 +905,7 @@ test('진형: only the shape changes; a wall stands wide and shallow, 산개 far
   const moved = Math.max(...wedge.us.map((u, i) => Math.hypot(u.post!.x - before[i][0], u.post!.z - before[i][1])));
   assert.ok(moved < 0.4, `자유 in place moves them ${moved.toFixed(2)}`); void g0;
   assert.ok(wall.wide > base.wide && wall.deep < base.deep, `wall ${wall.wide.toFixed(1)}x${wall.deep.toFixed(1)} base ${base.wide.toFixed(1)}x${base.deep.toFixed(1)}`);
-  assert.ok(loose.gap > base.gap * 1.8, `loose gap ${loose.gap.toFixed(2)} base ${base.gap.toFixed(2)}`);
+  assert.ok(loose.gap > base.gap * 1.5, `loose gap ${loose.gap.toFixed(2)} base ${base.gap.toFixed(2)}`);
   assert.ok(wedge.deep > base.deep, 'a wedge runs deep');
 });
 

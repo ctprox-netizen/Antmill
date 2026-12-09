@@ -47,7 +47,7 @@ export interface Unit {
   facing: number; // radians, 0 = +z
   route: { goal: string; from: Tile; path: Tile[] } | null;
   prog?: { x: number; z: number; t: number }; // where it was when it last checked it was getting anywhere
-  ghost?: number; // seconds of ignoring trees and cliff margins, to get unstuck
+  ghost?: number; // seconds of slipping past trees, to get unstuck
   ammo?: number; // throwers: throws left
   run?: number; // riders: distance galloped since the last blow
   grudge?: Unit; // whoever last shot it: a fighter with nothing else to do goes after them
@@ -486,6 +486,7 @@ export function step(b: Battle, dt: number) {
   // each body's own speed this step (walking and sliding), taken before bodies are pushed apart, so the pushing is not mistaken for speed
   const pace = new Map(b.units.map((u) => { const p = was.get(u); return [u, p ? [(u.x - p[0]) / dt, (u.z - p[1]) / dt] as const : [0, 0] as const]; }));
   separate(b, pace);
+  for (const u of b.units) if (alive(u)) unwedge(b, u);
 
   const foes = b.units.some((u) => alive(u) && u.side === 'enemy');
   const g = b.goal ? goalState(b) : null;
@@ -706,7 +707,7 @@ function moveTo(b: Battle, u: Unit, to: { x: number; z: number }, dt: number) {
     // Heading straight for the next tile would clip a third tile (round a cliff corner): go via our own centre.
     for (let f = 0.1; f < 1; f += 0.1) {
       const px = u.x + (aim.x - u.x) * f, pz = u.z + (aim.z - u.z) * f, probe = tileAt(b, px, pz);
-      if ((probe !== u.tile && probe !== next) || (!ghost && !clearOfCliffs(b, probe, px, pz))) { aim = toWorld(u.tile); break; }
+      if ((probe !== u.tile && probe !== next) || !clearOfCliffs(b, probe, px, pz)) { aim = toWorld(u.tile); break; }
     }
   }
   let dx = aim.x - u.x, dz = aim.z - u.z;
@@ -733,15 +734,33 @@ function moveTo(b: Battle, u: Unit, to: { x: number; z: number }, dt: number) {
   }
 }
 
-const EDGE = BATTLE.unitRadius * 0.8;
+const EDGE = BATTLE.unitRadius + 0.04; // the drawn body, so it never sinks into a cliff face
 
 /** Standing at a point on tile t keeps the body off higher ground it cannot climb (no sinking into a cliff wall). */
 function clearOfCliffs(b: Battle, t: Tile, px: number, pz: number) {
-  for (let a = 0; a < 6; a++) {
-    const o = tileAt(b, px + Math.cos(a + 0.5) * EDGE, pz + Math.sin(a + 0.5) * EDGE);
+  for (let a = 0; a < 12; a++) {
+    const o = tileAt(b, px + Math.cos(a * 0.5236) * EDGE, pz + Math.sin(a * 0.5236) * EDGE);
     if (o && o !== t && (o.h > t.h || o.wall) && !linked(t, o)) return false;
   }
   return true;
+}
+
+/** The nearest spot on the way to the middle of tile t where a body stands clear of its cliff faces. */
+function clearSpot(b: Battle, t: Tile, p: { x: number; z: number }) {
+  if (clearOfCliffs(b, t, p.x, p.z)) return p;
+  const c = toWorld(t);
+  for (let f = 0.1; f < 1; f += 0.1) {
+    const q = { x: p.x + (c.x - p.x) * f, z: p.z + (c.z - p.z) * f };
+    if (clearOfCliffs(b, t, q.x, q.z)) return q;
+  }
+  return { x: c.x, z: c.z };
+}
+
+/** A body inside a cliff face (set down there, or squeezed in) steps out toward the middle of its tile. */
+function unwedge(b: Battle, u: Unit) {
+  if (!u.tile) return;
+  const q = clearSpot(b, u.tile, u);
+  u.x = q.x; u.z = q.z;
 }
 
 /** Move a unit to a point if it may stand there (on the island, not across a cliff); otherwise slide along the edge. */
@@ -749,7 +768,7 @@ export function place(b: Battle, u: Unit, x: number, z: number) {
   const ok = (px: number, pz: number) => {
     const t = tileAt(b, px, pz);
     if (!t || (t !== u.tile && !linked(u.tile, t))) return null;
-    return u.ghost || clearOfCliffs(b, t, px, pz) ? t : null;
+    return clearOfCliffs(b, t, px, pz) ? t : null;
   };
   for (const [px, pz] of [[x, z], [x, u.z], [u.x, z]]) {
     const t = ok(px, pz);
@@ -803,7 +822,7 @@ function separate(b: Battle, pace?: Map<Unit, readonly [number, number]>) {
   const r = BATTLE.unitRadius * 2;
   const live = b.units.filter((u) => alive(u) && u.rising <= 0);
   const firm = new Map(live.map((u) => [u, u.foe && alive(u.foe) && inReach(u, u.foe, b) ? BATTLE.engagedGive : 0.65]));
-  for (let i = 0; i < live.length; i++) {
+  for (let pass = 0; pass < 2; pass++) for (let i = 0; i < live.length; i++) { // a second pass for pairs a cliff kept from parting
     const a = live[i];
     for (let j = i + 1; j < live.length; j++) {
       const o = live[j];
@@ -811,7 +830,7 @@ function separate(b: Battle, pace?: Map<Unit, readonly [number, number]>) {
       const d = Math.hypot(dx, dz);
       if (d >= r) continue;
       const nx = d ? dx / d : 1, nz = d ? dz / d : 0;
-      if (pace) { // a collision: the closing speed along the line between them, own walking counted only against the other side
+      if (pace && !pass) { // a collision: the closing speed along the line between them, own walking counted only against the other side
         const vel = (u: Unit, other: Unit) => (u.side !== other.side ? pace.get(u) ?? [0, 0] : [u.kv?.x ?? 0, u.kv?.z ?? 0]);
         const va = vel(a, o), vo = vel(o, a), close = (va[0] - vo[0]) * nx + (va[1] - vo[1]) * nz;
         if (close > BATTLE.bumpSpeed) {
@@ -822,8 +841,10 @@ function separate(b: Battle, pace?: Map<Unit, readonly [number, number]>) {
         }
       }
       const overlap = r - d, wa = firm.get(a)!, wo = firm.get(o)!, sum = wa + wo;
+      const ax = a.x, az = a.z;
       place(b, a, a.x - nx * overlap * (wa / sum), a.z - nz * overlap * (wa / sum));
-      place(b, o, o.x + nx * overlap * (wo / sum), o.z + nz * overlap * (wo / sum));
+      const left = overlap - ((ax - a.x) * nx + (az - a.z) * nz); // what a could not give, o gives
+      place(b, o, o.x + nx * left, o.z + nz * left);
     }
     for (const c of a.ghost ? [] : solidsNear(b, a.x, a.z)) {
       const dx = a.x - c.x, dz = a.z - c.z, d = Math.hypot(dx, dz);
@@ -870,7 +891,8 @@ function offObstacles(b: Battle, p: { x: number; z: number }) {
       if (t && qt && (qt === t || linked(t, qt)) && clearOfCliffs(b, qt, q.x, q.z)) { p = q; break; }
     }
   }
-  return p;
+  const at = tileAt(b, p.x, p.z);
+  return at ? clearSpot(b, at, p) : p; // nor told to stand inside a cliff face
 }
 
 /** Solid things a body at this point could bump into: the tree or rock on its tile. */

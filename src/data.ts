@@ -143,7 +143,7 @@ export const BATTLE = {
   islandRadius: 6,
   graves: 3, // the dead rise at this many graves on the far side, one wave after another
   treeRadius: 0.3, // trees and rocks stand off centre in their tile (island.ts propAt)
-  unitRadius: 0.27, // units push each other apart, so a narrow path holds only a few
+  unitRadius: 0.36, // units push each other apart, so a narrow path holds only a few
   defFloor: 0.3, // however thick the armour, this share of a blow still gets through
   minHit: 10, // 명중 never drops below this %
   moveEva: 15, // riders and chargers in full gallop are harder to hit
@@ -203,7 +203,7 @@ export const MASS: Partial<Record<UnitKind, number>> = {
 export const FOES = {
   tierPower: 1.25, // health and damage, per tier above the first
   count: 0.8, // how many of the dead rise, against the plan (fewer, but each stronger: see might)
-  might: 1.25, // health and damage of every one of the dead but the general
+  might: 1.15, // health and damage of every one of the dead but the general
   // tier 3 archers loose two arrows at once; tier 3 chargers charge again after every run-up
   generalFirst: 0.7,
   generalPerTier: 0.15, // a general grows slower than its troops: it is already the strongest on the field // the general's health and damage while the dead are still tier 1 (the run's first boss)
@@ -288,9 +288,9 @@ export const FORMATIONS: Record<Formation, { name: string; icon: string }> = {
 };
 export const FORMATION_LIST = Object.keys(FORMATIONS) as Formation[];
 export const FORM = {
-  gap: 0.62, rank: 0.62, // side by side, rank behind rank (사각, 방패벽, 쐐기's wings)
-  looseGap: 1.5, // 산개: this far apart side to side, a little less front to back
-  freeReach: 2.6, // 자유: a group spread wider than this is drawn in to it
+  gap: 0.78, rank: 0.78, // side by side, rank behind rank (사각, 방패벽, 쐐기's wings)
+  looseGap: 2.0, // 산개: this far apart side to side, a little less front to back
+  freeReach: 3.3, // 자유: a group spread wider than this is drawn in to it
 };
 
 /** 사기: the army's heart in a fight, 0..100. The dead have none; they fall apart when their leader goes down. */
