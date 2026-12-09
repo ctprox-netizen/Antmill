@@ -655,12 +655,12 @@ function renderSetup() {
       extra.push(el('p', { className: 'sub' }, `숙련 ★ ${stars}/${mine.length}${rest.length ? ` · 경험 ${Math.max(...rest.map((x) => x.xp))}/${nextXp(rest[0])}` : ''}`),
         el('p', { className: 'sub star-note' }, `★ 체력·공격 +${Math.round(((MASTERY.power[kind] ?? 1.3) - 1) * 100)}%, 방어 +${MASTERY.def} · ${MASTERY.note[kind]}`));
     } else extra.push(el('p', { className: 'sub' }, '최고 티어'));
-    const f = army.formation?.[kind] ?? 'base';
+    const forms = new Set(mine.map(formOf)), f = forms.size === 1 ? [...forms][0] : null; // null: mixed
     extra.push(el('div', { className: 'acts forms' }, ...FORMATION_LIST.map((x) => {
-      const b = el('button', { title: FORMATIONS[x].note, onclick: () => { (army.formation ??= {})[kind] = x; keep(); renderSetup(); } }, `${FORMATIONS[x].icon} ${FORMATIONS[x].name}`);
+      const b = el('button', { title: FORMATIONS[x].note, onclick: () => { for (const s of mine) s.form = x; keep(); renderSetup(); } }, `${FORMATIONS[x].icon} ${FORMATIONS[x].name}`);
       b.setAttribute('aria-pressed', String(x === f));
       return b;
-    })), el('p', { className: 'sub' }, `진형: ${FORMATIONS[f].note}`));
+    })), el('p', { className: 'sub' }, f ? `진형: ${FORMATIONS[f].note}` : '진형: 섞임'));
     if (ready.length) extra.push(el('div', { className: 'acts' }, ...promotions(ready[0]).map((to) =>
       el('button', { onclick: () => { promote(ready[0], to); keep(); picked = { kind: to }; renderSetup(); } }, `1명 ${UNITS[to].name}(으)로 승급`))));
   }
@@ -697,6 +697,7 @@ function renderCards() {
   $('cards').replaceChildren(
     el('button', { className: 'uc all', onclick: () => select(battle.units.filter((u) => u.side === 'ally' && !u.fallen).map((u) => u.id)) },
       el('span', { className: 'ic' }), el('span', { className: 'nm' }, '전체'), el('small', { id: 'sel-count' })),
+    el('button', { className: 'uc form-btn', id: 'form-btn', onclick: () => formMenu() }, el('b', { className: 'fi' }, '◇'), el('span', { className: 'nm' }, '진형'), el('small', {}, '고른 유닛')),
     ...allies.filter((u) => u.hero).map((u) => { const h = army.heroes.find((x) => x.id === u.armyId)!; return card(`#${u.id}`, u.kind, h.name, h.level); }),
     // the short name (징집병) unless two kinds share it, as each origin's recruits do
     ...kinds.map((k) => { const short = (x: UnitKind) => UNITS[x].name.replace(/^\S+ /, ''); return card(k, k, kinds.some((o) => o !== k && short(o) === short(k)) ? UNITS[k].name : short(k)); }),
@@ -739,7 +740,7 @@ function updateHud() {
   for (const c of $('cards').querySelectorAll<HTMLElement>('.uc[data-g]')) {
     const us = cardUnits(c.dataset.g!);
     const fm = c.querySelector('.fm');
-    if (fm) { const f = army.formation?.[c.dataset.g as UnitKind] ?? 'base'; fm.textContent = f === 'base' ? '' : FORMATIONS[f].icon; }
+    if (fm) { const fs = new Set(us.filter((u) => !u.fallen).map((u) => u.form)); const f = fs.size === 1 ? [...fs][0] : null; fm.textContent = f && f !== 'base' ? FORMATIONS[f].icon : ''; }
     const up = us.filter((u) => !u.fallen);
     c.classList.toggle('down', !up.length);
     c.setAttribute('aria-pressed', String(up.length > 0 && up.every((u) => view.selected.has(u.id))));
@@ -749,6 +750,7 @@ function updateHud() {
   }
   const alive = b.units.filter((u) => u.side === 'ally' && !u.fallen).length;
   $('sel-count').textContent = view.selected.size ? `${view.selected.size}명 선택` : `${alive}명`;
+  { const f = selectedForm(); $('form-btn').querySelector('.fi')!.textContent = f ? FORMATIONS[f].icon : view.selected.size ? '±' : '◇'; $('form-btn').classList.toggle('off', !view.selected.size); }
 }
 
 function select(ids: number[]) {
@@ -776,7 +778,7 @@ const COACH = [
   coarse ? '끌어서 아군 고르기' : '마우스로 끌어 아군 고르기',
   `${coarse ? '탭' : '클릭'}: 땅 = 이동 · 두 번 = 어택 땅 · 적 = 공격`,
   coarse ? '두 손가락: 이동·확대' : '오른쪽 끌기: 이동 · 휠: 확대',
-  `안개 = 망자 출현 · 카드 ${coarse ? '길게 누르기' : '우클릭'} = 진형`,
+  '안개 = 망자 출현 · 고르고 진형 버튼 = 진형 변경',
 ];
 function startTutorial() {
   demo = false;
@@ -1027,16 +1029,13 @@ document.body.append(ghost);
 const cardGroup = (c: HTMLElement) => (c.classList.contains('all') ? allies() : cardUnits(c.dataset.g!).filter((u) => !u.fallen)).map((u) => u.id);
 $('cards').addEventListener('pointerdown', (e) => {
   const c = (e.target as HTMLElement).closest<HTMLElement>('.uc');
-  if (!c || !fighting) return;
+  if (!c || !fighting || c.id === 'form-btn') return;
   c.setPointerCapture(e.pointerId);
   const sx = e.clientX, sy = e.clientY, lift = e.pointerType === 'mouse' ? 0 : 48;
-  // held still a moment: the formation menu instead of a drag
-  const hold = e.button === 0 ? window.setTimeout(() => { if (!dragging && formMenu(c)) { justDragged = true; c.releasePointerCapture(e.pointerId); c.removeEventListener('pointermove', move); } }, 450) : 0;
   const aim = (ev: PointerEvent) => ({ x: ev.clientX, y: ev.clientY - lift });
   const overCards = (ev: PointerEvent) => ev.clientY > $('cards').getBoundingClientRect().top - 4;
   const move = (ev: PointerEvent) => {
     if (!dragging && Math.hypot(ev.clientX - sx, ev.clientY - sy) < 12) return;
-    clearTimeout(hold);
     if (!dragging) {
       dragging = true;
       select(cardGroup(c));
@@ -1052,7 +1051,6 @@ $('cards').addEventListener('pointerdown', (e) => {
     view.aim(foe ? { x: foe.x, z: foe.z, foe } : hit);
   };
   const up = (ev: PointerEvent) => {
-    clearTimeout(hold);
     c.removeEventListener('pointermove', move); c.removeEventListener('pointerup', up); c.removeEventListener('pointercancel', up);
     if (!dragging) return;
     dragging = false; justDragged = true;
@@ -1061,30 +1059,40 @@ $('cards').addEventListener('pointerdown', (e) => {
   };
   c.addEventListener('pointermove', move); c.addEventListener('pointerup', up); c.addEventListener('pointercancel', up);
 });
-$('cards').addEventListener('contextmenu', (e) => { const c = (e.target as HTMLElement).closest<HTMLElement>('.uc'); e.preventDefault(); if (c && fighting) formMenu(c); });
-/** 진형: four choices over a soldier card; the choice holds for the rest of the run. False for a hero's card or 전체. */
-function formMenu(c: HTMLElement): boolean {
-  const kind = c.dataset.g as UnitKind | undefined;
-  if (!kind || kind.startsWith('#')) return false;
-  const now = army.formation?.[kind] ?? 'base';
+/** The 진형 shared by every selected ally still standing, or null if none is selected or they differ. */
+function selectedForm(): Formation | null {
+  const fs = new Set(battle.units.filter((u) => view.selected.has(u.id) && !u.fallen).map((u) => u.form ?? 'base'));
+  return fs.size === 1 ? [...fs][0] : null;
+}
+/** A unit's 진형 as the roster keeps it. */
+const formOf = (s: { form?: Formation; kind: UnitKind }) => s.form ?? army.formation?.[s.kind] ?? 'base';
+/** 진형: four choices over the 진형 button, for whoever is selected; each keeps it for the rest of the run. */
+function formMenu() {
+  if (document.getElementById('form-menu')) { document.getElementById('form-menu')!.remove(); return; }
+  const ids = battle.units.filter((u) => view.selected.has(u.id) && !u.fallen && u.side === 'ally').map((u) => u.id);
+  if (!ids.length) { toast('먼저 아군을 고르세요'); return; }
+  const now = selectedForm();
   const menu = el('div', { id: 'form-menu' }, ...FORMATION_LIST.map((f: Formation) => {
     const b = el('button', { onclick: (ev: Event) => {
       ev.stopPropagation();
-      (army.formation ??= {})[kind] = f; keep();
-      setFormation(battle, kind, f);
+      setFormation(battle, ids, f);
+      for (const u of battle.units.filter((x) => ids.includes(x.id))) { // kept for the next islands
+        const keepIn = u.hero ? army.heroes.find((h) => h.id === u.armyId) : army.soldiers.find((s) => s.id === u.armyId);
+        if (keepIn) keepIn.form = f;
+      }
+      keep();
       menu.remove(); updateHud();
-      toast(`${UNITS[kind].name.replace(/^\S+ /, '')} ${FORMATIONS[f].name}`);
+      toast(`${ids.length}명 ${FORMATIONS[f].name}`);
     } }, el('b', {}, FORMATIONS[f].icon), el('span', {}, FORMATIONS[f].name), el('small', {}, FORMATIONS[f].note));
     b.setAttribute('aria-pressed', String(f === now));
     return b;
   }));
-  document.getElementById('form-menu')?.remove();
-  const r = c.getBoundingClientRect();
-  menu.style.left = `${Math.max(8, Math.min(innerWidth - 228, r.left + r.width / 2 - 110))}px`;
+  const r = $('form-btn').getBoundingClientRect();
   menu.style.bottom = `${innerHeight - r.top + 8}px`;
   document.body.append(menu);
-  setTimeout(() => addEventListener('pointerdown', (ev) => { if (!menu.contains(ev.target as Node)) menu.remove(); }, { once: true }), 0);
-  return true;
+  const w = menu.offsetWidth; // wider on a short screen, so each choice keeps to two lines
+  menu.style.left = `${Math.max(8, Math.min(innerWidth - w - 8, r.left + r.width / 2 - w / 2))}px`;
+  setTimeout(() => addEventListener('pointerdown', (ev) => { if (!menu.contains(ev.target as Node) && ev.target !== $('form-btn') && !$('form-btn').contains(ev.target as Node)) menu.remove(); }, { once: true }), 0);
 }
 $('cards').addEventListener('click', (e) => { if (justDragged) { justDragged = false; e.stopPropagation(); e.preventDefault(); } }, true);
 
