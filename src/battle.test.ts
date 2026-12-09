@@ -860,7 +860,7 @@ test('거점 사수: the dead go for the chapel, and losing it loses the island'
   assert.equal(result(b).shrine, 0);
 });
 
-test('진형: only the shape changes; a wall stands wide and shallow, 산개 far apart, 쐐기 with a point toward the foe', () => {
+test('진형: only the shape changes; a wall stands wide and shallow, 산개 far apart, 쐐기 an open ∧, 자유 keeps where each stands', () => {
   const army = start('coast', 1, 4);
   army.gold = 1000;
   while (army.soldiers.length < 9 && hire(army, village('coast')));
@@ -875,7 +875,7 @@ test('진형: only the shape changes; a wall stands wide and shallow, 산개 far
   hurt(b, a, 20, foe, true); hurt(b, c, 20, foe, true);
   assert.equal(a.hp, c.hp);
   // the shape, measured across (side to side) and along (front to back) the line facing the graves
-  const shape = (f: 'base' | 'wall' | 'loose' | 'wedge') => {
+  const shape = (f: 'base' | 'square' | 'wall' | 'loose' | 'wedge') => {
     setFormation(b, ids, f);
     const us = b.units.filter((u) => ids.includes(u.id)), mid = { x: us.reduce((s, u) => s + u.post!.x, 0) / us.length, z: us.reduce((s, u) => s + u.post!.z, 0) / us.length };
     const g = toWorld(b.island.graves[0]), l = Math.hypot(g.x - mid.x, g.z - mid.z), fx = (g.x - mid.x) / l, fz = (g.z - mid.z) / l;
@@ -883,8 +883,20 @@ test('진형: only the shape changes; a wall stands wide and shallow, 산개 far
     const gaps = us.map((u) => Math.min(...us.filter((o) => o !== u).map((o) => Math.hypot(u.post!.x - o.post!.x, u.post!.z - o.post!.z))));
     return { wide: Math.max(...across) - Math.min(...across), deep: Math.max(...along) - Math.min(...along), gap: gaps.reduce((s, x) => s + x, 0) / gaps.length, us };
   };
-  const base = shape('base'), wall = shape('wall'), loose = shape('loose'), wedge = shape('wedge');
+  const base = shape('square'), wall = shape('wall'), loose = shape('loose'), wedge = shape('wedge');
   assert.ok(wedge.us.every((u) => u.form === 'wedge' && u.march), 'everyone takes the last one chosen and forms up');
+  // the wedge is open: nobody stands on the middle line but the point and the heroes
+  { const mid = { x: wedge.us.reduce((s, u) => s + u.post!.x, 0) / wedge.us.length, z: wedge.us.reduce((s, u) => s + u.post!.z, 0) / wedge.us.length };
+    const g = toWorld(b.island.graves[0]), l = Math.hypot(g.x - mid.x, g.z - mid.z), fx = (g.x - mid.x) / l, fz = (g.z - mid.z) / l;
+    const onLine = wedge.us.filter((u) => !u.hero && Math.abs((u.post!.x - mid.x) * -fz + (u.post!.z - mid.z) * fx) < 0.2);
+    assert.ok(onLine.length <= 1, `on the middle line: ${onLine.length}`); }
+  // 자유: no shape; where they stand now, each keeps its place in the group
+  for (const u of wedge.us) { u.x = u.post!.x; u.z = u.post!.z; }
+  const before = wedge.us.map((u) => [u.x, u.z]);
+  const g0 = toWorld(b.island.graves[0]);
+  setFormation(b, ids, 'base');
+  const moved = Math.max(...wedge.us.map((u, i) => Math.hypot(u.post!.x - before[i][0], u.post!.z - before[i][1])));
+  assert.ok(moved < 0.4, `자유 in place moves them ${moved.toFixed(2)}`); void g0;
   assert.ok(wall.wide > base.wide && wall.deep < base.deep, `wall ${wall.wide.toFixed(1)}x${wall.deep.toFixed(1)} base ${base.wide.toFixed(1)}x${base.deep.toFixed(1)}`);
   assert.ok(loose.gap > base.gap * 1.8, `loose gap ${loose.gap.toFixed(2)} base ${base.gap.toFixed(2)}`);
   assert.ok(wedge.deep > base.deep, 'a wedge runs deep');

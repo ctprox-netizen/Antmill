@@ -339,23 +339,20 @@ export function order(b: Battle, ids: number[], c: { x: number; z: number }, ins
   if (shape === 'wall') { // 방패벽: one long front, a second rank behind only past a dozen
     const W = all.length <= 12 ? all.length : Math.ceil(all.length / 2);
     all.forEach((u, i) => { const row = Math.floor(i / W), inRow = Math.min(W, all.length - row * W); put(u, 0.3 - row * FORM.rank, ((i % W) - (inRow - 1) / 2) * FORM.gap); });
-  } else if (shape === 'loose') { // 산개: a wide, open grid
+  } else if (shape === 'loose') { // 산개: a wide, open grid, every other row half a step over
+    const W = Math.ceil(Math.sqrt(all.length * 1.5)), rows = Math.ceil(all.length / W), dz = FORM.looseGap * 0.85;
+    all.forEach((u, i) => { const row = Math.floor(i / W), inRow = Math.min(W, all.length - row * W); put(u, ((rows - 1) / 2 - row) * dz, ((i % W) - (inRow - 1) / 2 + (row % 2 ? 0.5 : 0)) * FORM.looseGap); });
+  } else if (shape === 'wedge') { // 쐐기: an open ∧ — one at the point, the wings trailing back left and right; heroes inside, behind the point
+    const hs = all.filter((u) => u.hero), rest = all.filter((u) => !u.hero), arm = Math.ceil((rest.length - 1) / 2), top = arm * FORM.rank / 2;
+    rest.forEach((u, i) => { const k = Math.ceil(i / 2), s = i === 0 ? 0 : i % 2 ? -1 : 1; put(u, top - k * FORM.rank, s * k * FORM.gap); });
+    hs.forEach((u, j) => put(u, top - (1.3 + j) * FORM.rank, 0));
+  } else if (shape === 'square') { // 사각: a tight square, blades in front, heroes, then shooters
     const W = Math.ceil(Math.sqrt(all.length)), rows = Math.ceil(all.length / W);
-    all.forEach((u, i) => { const row = Math.floor(i / W), inRow = Math.min(W, all.length - row * W); put(u, ((rows - 1) / 2 - row) * FORM.looseGap, ((i % W) - (inRow - 1) / 2) * FORM.looseGap); });
-  } else if (shape === 'wedge') { // 쐐기: one at the point, two behind, three behind them...
-    let row = 0, inRow = 0;
-    const rows: Unit[][] = [];
-    for (const u of all) { (rows[row] ??= []).push(u); if (++inRow > row) { row++; inRow = 0; } }
-    rows.forEach((r, ri) => r.forEach((u, i) => put(u, (rows.length - 1) * FORM.rank / 2 - ri * FORM.rank, (i - (r.length - 1) / 2) * FORM.wedgeGap)));
-  } else { // 기본: blades in front, heroes, then shooters, five abreast
-    const line = (list: Unit[], ahead: number) => list.forEach((u, i) => {
-      const W = 5, row = Math.floor(i / W), inRow = Math.min(W, list.length - row * W);
-      put(u, ahead - row * 0.55, ((i % W) - (inRow - 1) / 2) * 0.6);
-    });
-    const back = (n: number) => Math.ceil(n / 5) * 0.55;
-    line(melee, melee.length > 1 ? 0.5 : 0);
-    line(heroes, melee.length > 1 ? 0.5 - back(melee.length) : 0);
-    line(ranged, (melee.length > 1 ? 0.5 : 0) - back(melee.length) - back(heroes.length));
+    all.forEach((u, i) => { const row = Math.floor(i / W), inRow = Math.min(W, all.length - row * W); put(u, ((rows - 1) / 2 - row) * FORM.rank, ((i % W) - (inRow - 1) / 2) * FORM.gap); });
+  } else { // 자유: no formation; each keeps its place in the group, a straggling one drawn in
+    const mx = members.reduce((a, u) => a + u.x, 0) / members.length, mz = members.reduce((a, u) => a + u.z, 0) / members.length;
+    const reach = Math.max(...members.map((u) => Math.hypot(u.x - mx, u.z - mz))), k = reach > FORM.freeReach ? FORM.freeReach / reach : 1;
+    for (const u of members) { const ox = (u.x - mx) * k, oz = (u.z - mz) * k; put(u, ox * fx + oz * fz, ox * px + oz * pz); }
   }
   spreadPosts(b, members, to);
   for (const u of members) {
