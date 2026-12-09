@@ -630,3 +630,11 @@ button.primary { background: var(--primary); border-color: var(--rim); }
 /* 상성: a matchup won, called out bigger than a miss */
 .perk-pop.counter-pop { font-size: 15px; font-weight: 900; color: #ffd24a; border: 1px solid #d9a441; text-shadow: 0 1px 0 #000; }
 [data-ui="paper"] .perk-pop.counter-pop { color: #a3210f; border-color: #a3210f; }
+/* 부상 · 전사 · 출전 */
+.sol.hurt img { filter: saturate(.4) brightness(.85); }
+.sol .wound { position: absolute; left: 50%; bottom: -5px; transform: translateX(-50%); padding: 0 3px; border-radius: 4px; background: #a3210f; color: #fff; font-size: 9px; line-height: 12px; font-weight: 800; white-space: nowrap; }
+.wound-t { color: #ff8a6e; }
+p.dead { color: #ff5a4a; font-weight: 800; }
+h3 small.over { color: #ff5a4a; font-weight: 800; }
+.list .squad.bench { opacity: .85; border: 2px dashed #6b5537; }
+.hb.hut { border-color: #b08a4a; }

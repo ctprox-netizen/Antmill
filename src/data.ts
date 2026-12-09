@@ -250,19 +250,21 @@ const BANE: Partial<Record<UnitKind, string>> = { charger: '창', shieldSkel: '�
 /** Kinds of battlefield. Each shapes the ground and which of the dead rise there (share of a wave; the rest are skeletons). */
 export type Field = 'coast' | 'plain' | 'pass' | 'forest' | 'town';
 // crowd: how many more of the dead rise there (open ground favours the army's shooters, so the plain gets more)
-export const FIELDS: Record<Field, { name: string; note: string; trees: number; crowd?: number; mix: Partial<Record<UnitKind, number>> }> = {
+export const FIELDS: Record<Field, { name: string; note: string; trees: number; crowd?: number; muster?: number; mix: Partial<Record<UnitKind, number>> }> = {
   coast: { name: '해안', note: '언덕과 해안. 고지 확보', trees: 0.12,
     mix: { charger: 0.25, shieldSkel: 0.2, archerSkel: 0.15, armoredSkel: 0.12, spearSkel: 0.1, shaman: 0.05 } },
-  plain: { name: '평원', note: '기병 유리. 돌격 망자 많음', trees: 0.04, crowd: 1.15,
+  plain: { name: '평원', note: '기병 유리. 돌격 망자 많음', trees: 0.04, crowd: 1.15, muster: 1,
     mix: { charger: 0.45, shieldSkel: 0.1, archerSkel: 0.15, armoredSkel: 0.15, spearSkel: 0.1, shaman: 0.05 } },
-  pass: { name: '고개', note: '좁은 길목. 방패·궁수 망자 많음', trees: 0.08,
+  pass: { name: '고개', note: '좁은 길목. 방패·궁수 망자 많음', trees: 0.08, muster: -1,
     mix: { charger: 0.1, shieldSkel: 0.25, archerSkel: 0.15, armoredSkel: 0.08, spearSkel: 0.1, shaman: 0.06 } },
   forest: { name: '숲', note: '나무가 화살 차단', trees: 0.65,
     mix: { charger: 0.2, shieldSkel: 0.15, archerSkel: 0.05, armoredSkel: 0.1, spearSkel: 0.05, shaman: 0.1 } },
-  town: { name: '시가지', note: '골목전. 갑옷 망자 많음', trees: 0.03,
+  town: { name: '시가지', note: '골목전. 갑옷 망자 많음', trees: 0.03, muster: -1,
     mix: { charger: 0.1, shieldSkel: 0.2, archerSkel: 0.1, armoredSkel: 0.18, spearSkel: 0.1, shaman: 0.06 } },
 };
 export const FIELD_LIST = Object.keys(FIELDS) as Field[];
+/** 출전: how many soldiers a field takes (open ground more, narrow less) */
+export const musterFor = (f: Field) => CAMPAIGN.muster + (FIELDS[f].muster ?? 0);
 export const wavesFor = (n: number) => WAVES.base.map((b, i) => b + (n - 1) * WAVES.growth[i]); // fractional: rounded per field
 
 /** The route map of a chapter: steps of places to pick from, left to right, then the general alone. */
@@ -274,7 +276,7 @@ export const ROUTE = {
   eliteFrom: 4, // no elite in the first four steps
   eliteShare: 0.5, // of the places an elite may stand on
   villageShare: 0.24,
-  villageStock: 2, // recruits a village can spare
+  villageStock: 3, // recruits a village can spare
   campShare: 0.1, eventShare: 0.12, // of the other places
   eliteCrowd: 0.85, // an elite island: one tier higher, and this many of the dead (its difficulty is tuned by number)
   bossCrowd: 1, // the general's island: this many of the dead besides the general
@@ -325,6 +327,15 @@ export const GOALS: Record<GoalKind, { name: string; icon: string; note: string;
   hold: { name: '거점 사수', icon: '♜', note: '성당을 지켜라', reward: '금 +30, 경험치 보너스' },
 };
 export const GOAL_LIST = Object.keys(GOALS) as GoalKind[];
+/** 오두막: the island's few homes. The dead turn aside to burn one near them; each still standing at a win pays. */
+export const HUTS = {
+  count: [2, 3], // how many an ordinary island has (an elite's too; not a goal island, not the general's)
+  hp: 110, // on the first island, a little more further in
+  pull: 4, // the dead go for a hut this close, when no one living is closer
+  gold: 10, // for each hut standing at a win
+  radius: 0.5, // its walls: bodies go round
+};
+
 export const GOAL = {
   row: 7, // the step that holds the three (after the halfway village)
   sealTime: 6, // seconds an ally must stand on a grave with no foe close to seal it
@@ -439,7 +450,9 @@ export const HERO_PERKS: Record<HeroKind, [Perk, Perk][]> = {
 
 export const CAMPAIGN = {
   chapters: 1, // beat the last general of this chapter and the run is won (3 planned; only the first is built)
-  armySize: 9, // soldiers; heroes come on top. A small band: every soldier counts
+  armySize: 14, // soldiers kept; heroes come on top
+  muster: 7, // soldiers that go into one fight (the rest wait at camp); FIELDS[f].muster moves it per field
+  injury: 0.75, // 부상: one who fell fights the next island at this much health and damage; falling again while hurt is death
   startSoldiers: 2,
   startGold: 55, // enough for one hire at the first village
   rerolls: 3, // free re-draws of the starting hero and recruits
@@ -448,9 +461,9 @@ export const CAMPAIGN = {
   xpNear: 0.5,
   nearRadius: 5,
   survivorXp: 10,
-  goldWin: 45, // for clearing an island
+  goldWin: 30, // for clearing an island (each hut still standing pays HUTS.gold on top)
   goldPerKill: 3,
-  hireCost: 55,
+  hireCost: 45,
 };
 
 /** Heroes level up from their own kills and from every island won. */

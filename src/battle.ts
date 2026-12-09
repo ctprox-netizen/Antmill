@@ -1,9 +1,11 @@
 // One island battle to the last man, simulated without any drawing. Every unit moves and fights on its own;
 // tiles only decide where you can walk (cliffs need a ramp) and how high you stand.
-import { MASS, BATTLE, CAMPAIGN, CAPTAIN, ELITES, FIELDS, FOES, FORM, GENERAL, GOAL, MORALE, type Formation, type GoalKind, MASTERY, MELEE, PERKS, ROUTE, UNITS, WAVES, foeTier, wavesFor, type EliteKind, type Perk, type RelicId, type UnitKind } from './data.ts';
+import { MASS, BATTLE, CAMPAIGN, CAPTAIN, ELITES, FIELDS, FOES, FORM, GENERAL, GOAL, HUTS, MORALE, type Formation, type GoalKind, MASTERY, MELEE, PERKS, ROUTE, UNITS, WAVES, foeTier, wavesFor, type EliteKind, type Perk, type RelicId, type UnitKind } from './data.ts';
 import { dist, fromWorld, key, neighbours, rng, toWorld } from './hex.ts';
 import { linked, propAt, steps, walk, type Island, type Tile } from './island.ts';
 import { heroPower, PRISONERS, type Army, type BattleResult } from './army.ts';
+
+export interface Hut { x: number; z: number; tile: Tile; hp: number; max: number }
 
 export interface Unit {
   id: number;
@@ -43,6 +45,7 @@ export interface Unit {
   power: number; // health and damage multiplier (hero level, or the tier of one of the dead)
   tier: number; // the dead: 1 to 3; allies 0
   raised?: boolean; // a fallen body a shaman already called back up
+  hut?: number; // 오두막: the one of b.huts it is out to burn
   sea?: boolean; // off the shore: the dead sink (shoved or thrown), a living soldier swims back to camp and sits the fight out
   calls?: number; // shamans: when it may call up the next body
   facing: number; // radians, 0 = +z
@@ -104,6 +107,7 @@ export type BattleEvent =
   | { type: 'daze'; id: number } // a leader down: this one stops short
   | { type: 'sealed'; grave: number } // 무덤 봉인: a grave is shut
   | { type: 'shrine'; by: number } // 거점 사수: the dead strike the chapel
+  | { type: 'hut'; by: number; hut: number; burnt: boolean } // a blow on a hut; burnt when it falls
   | { type: 'end'; won: boolean };
 
 export interface Battle {
@@ -136,6 +140,7 @@ export interface Battle {
   pool?: [UnitKind, number][]; // 무덤 봉인: the dead still to come out of the graves, with their tiers
   nextBatch?: number;
   shrine?: { x: number; z: number; tile: Tile; hp: number; max: number }; // 거점 사수: the chapel
+  huts?: Hut[]; // 오두막
 }
 
 /** elite: true, or which kind of elite island (its own mix of the dead, and a captain in the last wave). */
@@ -160,14 +165,14 @@ export function startBattle(island: Island, army: Army, seed: number, boss = fal
     island, n, boss, elite: !!elite, captain: kind ? waves[waves.length - 1].length - 1 : -1, waves, tiers, wave: 0, nextWave: BATTLE.firstWave, t: 0, units: [], phase: 'fight', fog: new Set(), fogUntil: Infinity,
     events: [], won: null, rand: rng(seed), nextId: 1, relics: new Set(army.relics ?? []), fury: 0, drumUntil: 0, morale: 0, moraleMax: 0, moraleLevel: 0,
   };
-  // the army starts together at its camp; everyone fights, whoever fell last time too
+  // the army starts together at its camp: the heroes and the soldiers mustered (대기 stays behind); the hurt at CAMPAIGN.injury
   const home = island.camp;
   for (const h of army.heroes) {
-    const u = addUnit(b, 'ally', h.kind, home, true, h.id, heroPower(h) * (rel(b, 'crownHelm') ? 1.2 : 1));
+    const u = addUnit(b, 'ally', h.kind, home, true, h.id, heroPower(h) * (rel(b, 'crownHelm') ? 1.2 : 1) * (h.hurt ? CAMPAIGN.injury : 1));
     u.perks = new Set(h.perks);
     if (rel(b, 'cloak')) u.hp = u.maxHp *= 1.15;
   }
-  for (const s of army.soldiers) { const u = addUnit(b, 'ally', s.kind, home, false, s.id, s.star ? MASTERY.power[s.kind] ?? 1.3 : 1); if (s.star) { u.star = true; if (u.ammo !== undefined) u.ammo += MASTERY.ammo; } }
+  for (const s of army.soldiers.filter((x) => (x.squad ?? 1) > 0)) { const u = addUnit(b, 'ally', s.kind, home, false, s.id, (s.star ? MASTERY.power[s.kind] ?? 1.3 : 1) * (s.hurt ? CAMPAIGN.injury : 1)); if (s.star) { u.star = true; if (u.ammo !== undefined) u.ammo += MASTERY.ammo; } }
   // 용병 계약서: a sellsword of the second tier for this fight only (no army id: it earns nothing and is not kept)
   if (rel(b, 'contract')) b.events.push({ type: 'relic', relic: 'contract', id: addUnit(b, 'ally', PRISONERS[Math.floor(b.rand() * PRISONERS.length)], home, false, -1).id });
   for (const u of b.units) {
@@ -185,7 +190,23 @@ export function startBattle(island: Island, army: Army, seed: number, boss = fal
   order(b, b.units.filter((u) => u.side === 'ally').map((u) => u.id), toWorld(home), true);
   b.morale = b.moraleMax = MORALE.start + (rel(b, 'pennant') ? MORALE.pennant : 0);
   if (goal) setGoal(b, goal, mixRand);
+  else if (!boss) setHuts(b, mixRand);
   return b;
+}
+
+/** 오두막: a few homes between the camp and the graves, apart from each other. */
+function setHuts(b: Battle, r: () => number) {
+  const { camp, graves } = b.island, n = HUTS.count[0] + Math.floor(r() * (HUTS.count[1] - HUTS.count[0] + 1));
+  const ok = [...b.island.tiles.values()].filter((t) => !t.wall && !t.tree && t.ramp < 0 && dist(t, camp) >= 3 && graves.every((g) => dist(t, g) >= 2));
+  const max = Math.round(HUTS.hp * (1 + 0.08 * (b.n - 1)));
+  b.huts = [];
+  for (let i = 0; i < n && ok.length; i++) {
+    const far = ok.filter((t) => b.huts!.every((h) => dist(t, h.tile) >= 3));
+    const from = far.length ? far : ok;
+    const t = from[Math.floor(r() * from.length)];
+    ok.splice(ok.indexOf(t), 1);
+    b.huts.push({ ...toWorld(t), tile: t, hp: max, max });
+  }
 }
 
 /** A goal island's own setup. */
@@ -529,6 +550,27 @@ function act(b: Battle, u: Unit, dt: number) {
     u.foe = null;
     if (d2(u, u.home) > 0.5) moveTo(b, u, u.home, dt);
     return;
+  }
+  // 오두막: one of the dead with a hut close and no one living closer turns aside to burn it
+  if (b.huts && u.side === 'enemy' && !u.gen && !UNITS[u.kind].ranged && u.rising <= 0) {
+    if (u.think <= 0) {
+      const near = b.huts.filter((h) => h.hp > 0 && d2(u, h) <= HUTS.pull).sort((p, q) => d2(u, p) - d2(u, q))[0];
+      const living = b.units.filter((o) => alive(o) && o.side === 'ally').reduce((m, o) => Math.min(m, d2(u, o)), Infinity);
+      u.hut = near && d2(u, near) + 0.5 < living ? b.huts.indexOf(near) : undefined;
+    }
+    const h = u.hut !== undefined ? b.huts[u.hut] : undefined;
+    if (h && h.hp > 0 && !(u.foe && alive(u.foe) && d2(u, u.foe) <= GOAL.shrineGuard)) {
+      if (u.think <= 0) u.think = 0.4;
+      if (d2(u, h) > GOAL.shrineReach) { u.foe = null; return moveTo(b, u, h, dt); }
+      if (u.cd <= 0) {
+        u.cd = UNITS[u.kind].cooldown;
+        h.hp = Math.max(0, h.hp - UNITS[u.kind].dmg * u.power);
+        u.facing = Math.atan2(h.x - u.x, h.z - u.z);
+        b.events.push({ type: 'hut', by: u.id, hut: u.hut!, burnt: h.hp <= 0 });
+        if (h.hp <= 0) u.hut = undefined;
+      }
+      return;
+    }
   }
   // 거점 사수: the dead go for the chapel, turning only on the living that stand close
   if (b.shrine && u.side === 'enemy' && !u.gen && u.kind !== 'shaman' && u.think <= 0) { u.think = 0.3; look(b, u); }
@@ -904,8 +946,8 @@ function offObstacles(b: Battle, p: { x: number; z: number }) {
 
 /** Solid things a body at this point could bump into: the tree or rock on its tile. */
 function solidsNear(b: Battle, x: number, z: number): { x: number; z: number; r: number }[] {
-  const t = tileAt(b, x, z);
-  return t?.tree ? [{ ...propAt(t), r: BATTLE.treeRadius }] : [];
+  const t = tileAt(b, x, z), hut = b.huts?.find((h) => h.tile === t && h.hp > 0);
+  return t?.tree ? [{ ...propAt(t), r: BATTLE.treeRadius }] : hut ? [{ x: hut.x, z: hut.z, r: HUTS.radius }] : [];
 }
 
 /** 명중 %: the attacker's 명중률 less the target's 회피 (a rider or charger in full gallop more), never under BATTLE.minHit. */
@@ -1298,5 +1340,6 @@ export function result(b: Battle): BattleResult {
     fallen: allies.filter((u) => u.fallen && !u.hero && !(u.sea && u.hp > 0)).map((u) => u.armyId), // a swimmer lived
     fallenHeroes: allies.filter((u) => u.fallen && u.hero).map((u) => u.armyId),
     ...(b.shrine ? { shrine: b.shrine.hp / b.shrine.max } : {}),
+    ...(b.huts?.length ? { huts: [b.huts.filter((h) => h.hp > 0).length, b.huts.length] as [number, number] } : {}),
   };
 }

@@ -69,6 +69,7 @@ export class View {
   private stopCool = 0;
   private fans: { mesh: THREE.Mesh; u: Battle['units'][number]; t: number }[] = []; // the general's swing, marked on the ground while the axe goes up
   // health bars drawn as page elements over the canvas: crisp text at any zoom (allies; enemies get a thin line)
+  private huts: THREE.Group[] = []; // 오두막, by b.huts index
   private called = new Map<string, number>(); // 상성 callouts: when each unit last had each word
   private clock = 0;
   private tags = new Map<string, { el: HTMLElement; fill: HTMLElement; text: HTMLElement; shown: string }>();
@@ -207,6 +208,7 @@ export class View {
     this.ground = terrain(b.island);
     this.world.add(this.ground, rampPaths(b.island), ...scatter(b.island), ...buildings(b.island));
     if (b.shrine) this.world.add(chapel(b.island, b.shrine));
+    this.huts = (b.huts ?? []).map((h) => { const g = hut(b.island, h); this.world.add(g); return g; });
     this.seals = (b.seals ?? []).map((_, i) => {
       const g = toWorld(b.island.graves[i]), y = groundAt(b.island, g.x, g.z) + 0.04;
       const rim = new THREE.Mesh(new THREE.RingGeometry(GOAL.sealReach - 0.08, GOAL.sealReach, 40).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: GOLD, transparent: true, opacity: 0.7, depthWrite: false }));
@@ -427,6 +429,7 @@ export class View {
     };
     const sh = b.shrine;
     if (sh) tag('shrine', 'hero shrine', sh.x, groundAt(b.island, sh.x, sh.z) + 2.1, sh.z, sh.hp, sh.max);
+    b.huts?.forEach((h, i) => { if (h.hp > 0 && h.hp < h.max) tag(`hut${i}`, 'hut', h.x, groundAt(b.island, h.x, h.z) + 1.5, h.z, h.hp, h.max); });
     for (const v of this.units.values()) {
       const u = v.unit;
       if (u.fallen || u.rising > 0 || u.hp >= u.maxHp) continue; // a full bar says nothing: hide it
@@ -633,6 +636,22 @@ export class View {
         if (sh && by) {
           const y = groundAt(b.island, sh.x, sh.z), d = new THREE.Vector3(by.x - sh.x, 0, by.z - sh.z).normalize();
           this.burst(new THREE.Vector3(sh.x, y + 0.5, sh.z).addScaledVector(d, 0.45), '#cdbf9a', 4, 1.4, d, 0.07, 0.4, y);
+        }
+        break;
+      }
+      case 'hut': { // a blow on a hut: splinters; burnt, it falls in, smoking
+        const by = b.units.find((u) => u.id === e.by), h = b.huts?.[e.hut], g = this.huts[e.hut];
+        if (by) this.units.get(by.id)?.fig.attack();
+        if (!h) break;
+        const y = groundAt(b.island, h.x, h.z);
+        if (by) { const d = new THREE.Vector3(by.x - h.x, 0, by.z - h.z).normalize(); this.burst(new THREE.Vector3(h.x, y + 0.4, h.z).addScaledVector(d, 0.4), '#a8835a', 4, 1.3, d, 0.07, 0.4, y); }
+        if (e.burnt && g) {
+          g.traverse((m) => { if (m instanceof THREE.Mesh) m.material = BURNT; });
+          g.children[1]?.scale.set(1, 0.3, 1); // the roof falls in
+          g.scale.y *= 0.7;
+          this.burst(new THREE.Vector3(h.x, y + 0.6, h.z), '#3a3330', 14, 1.6, new THREE.Vector3(0, 1, 0), 0.12, 1.4, y);
+          this.burst(new THREE.Vector3(h.x, y + 0.5, h.z), '#ff8a3a', 8, 1.8, new THREE.Vector3(0, 1, 0), 0.07, 0.6, y);
+          this.shake = Math.max(this.shake, 0.06);
         }
         break;
       }
@@ -988,6 +1007,22 @@ function scatter(island: Island) {
 
 /** Town houses on the wall tiles: a plastered box under a pitched roof, in a few colours, turned to the hex. */
 /** 거점 사수: a small stone chapel with a bell tower, on the tile it stands on. */
+const BURNT = new THREE.MeshLambertMaterial({ color: '#3b3430', flatShading: true });
+/** 오두막: a small thatched home, the island's people */
+function hut(island: Island, at: { x: number; z: number }) {
+  const g = new THREE.Group(), y = groundAt(island, at.x, at.z);
+  const wall = new THREE.MeshLambertMaterial({ color: '#d9c7a4', flatShading: true }), thatch = new THREE.MeshLambertMaterial({ color: '#b08a4a', flatShading: true });
+  const body = new THREE.Mesh(new THREE.BoxGeometry(0.62, 0.42, 0.5).translate(0, 0.21, 0), wall);
+  const roof = new THREE.Mesh(new THREE.ConeGeometry(0.5, 0.42, 4).rotateY(Math.PI / 4).scale(1.05, 1, 0.85).translate(0, 0.42 + 0.21, 0), thatch);
+  const door = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.26, 0.02).translate(0, 0.13, 0.26), new THREE.MeshLambertMaterial({ color: '#6b4f3a' }));
+  for (const m of [body, roof, door]) { m.castShadow = m.receiveShadow = true; g.add(m); }
+  g.position.set(at.x, y, at.z);
+  g.rotation.y = (at.x * 7.3 + at.z * 3.1) % (Math.PI * 2);
+  g.scale.setScalar(TILE * 0.95);
+  g.userData.noMirror = true;
+  return g;
+}
+
 function chapel(island: Island, at: { x: number; z: number }) {
   const g = new THREE.Group(), y = groundAt(island, at.x, at.z);
   const stone = new THREE.MeshLambertMaterial({ color: '#efe6d2', flatShading: true }), roofM = new THREE.MeshLambertMaterial({ color: '#8a93a8', flatShading: true });
