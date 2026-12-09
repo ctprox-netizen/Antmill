@@ -61,6 +61,32 @@ export const kindColor = (k: UnitKind) => SPECS[k].cape ?? null;
 
 const SHOULDER_R = new THREE.Vector3(0.3, 0.62, 0), SHOULDER_L = new THREE.Vector3(-0.3, 0.62, 0);
 
+/** A sculpted model that stands in for a kind's built figure: body and two arms, each arm hung from its shoulder. */
+interface Model { body: THREE.BufferGeometry; armR: THREE.BufferGeometry; armL: THREE.BufferGeometry; shR: THREE.Vector3; shL: THREE.Vector3; map: THREE.Texture | null }
+const models = new Map<UnitKind, Model>();
+/** Use a loaded model (nodes named body, armR, armL; each arm's node sits at its shoulder) for every figure of this kind. */
+export function setUnitModel(kind: UnitKind, scene: THREE.Object3D) {
+  scene.updateMatrixWorld(true);
+  // each part's node carries its shoulder in extras.pivot; the geometry is baked out of the (quantized) node transform, around that point
+  const part = (name: string) => {
+    const node = scene.getObjectByName(name);
+    let mesh: THREE.Mesh | undefined;
+    node?.traverse((o) => { if (!mesh && o instanceof THREE.Mesh) mesh = o; });
+    if (!node || !mesh) throw new Error(`model for ${kind} has no ${name}`);
+    const pivot = new THREE.Vector3().fromArray((node.userData.pivot as number[] | undefined) ?? [0, 0, 0]);
+    const geo = mesh.geometry.clone();
+    for (const name of ['position', 'normal'] as const) { // quantized to small ints: widen to floats before moving them
+      const a = geo.getAttribute(name), f = new Float32Array(a.count * 3);
+      for (let i = 0; i < a.count; i++) { f[i * 3] = a.getX(i); f[i * 3 + 1] = a.getY(i); f[i * 3 + 2] = a.getZ(i); }
+      geo.setAttribute(name, new THREE.BufferAttribute(f, 3));
+    }
+    geo.applyMatrix4(mesh.matrixWorld).translate(-pivot.x, -pivot.y, -pivot.z);
+    return { geo, pivot, mat: mesh.material as THREE.MeshStandardMaterial };
+  };
+  const b = part('body'), r = part('armR'), l = part('armL');
+  models.set(kind, { body: b.geo, armR: r.geo, armL: l.geo, shR: r.pivot, shL: l.pivot, map: b.mat.map });
+}
+
 // ---------- building: plain meshes first, then baked into one vertex-coloured mesh per moving part ----------
 function shape(parent: THREE.Object3D, g: THREE.BufferGeometry, c: string, x = 0, y = 0, z = 0, cloth = false) {
   const m = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ color: c, side: cloth ? THREE.DoubleSide : THREE.FrontSide }));
@@ -322,12 +348,15 @@ export class Figure {
   private horse: THREE.Group | null = null;
   private seat = 0;
   private legs: THREE.Group[] = [];
-  private solid = new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true });
+  private solid: THREE.MeshLambertMaterial;
   private cloth = new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true, side: THREE.DoubleSide });
   private spec: Spec;
   private ranged: boolean;
   private stabber: boolean;
   private shield: boolean;
+  private shR = SHOULDER_R;
+  private shL = SHOULDER_L;
+  private sculpted = false;
   // every soldier keeps its own rhythm, so a line of them never moves in step
   private tempo = 0.85 + Math.random() * 0.3;
   private seed = Math.random() * 100;
@@ -347,15 +376,28 @@ export class Figure {
     this.spec = foeSpec(kind, tier);
     // a hero's colour: its cloak and trim (the first look is the red every hero once wore)
     if (look && kind.startsWith('hero')) { const c = HERO_LOOKS[look % HERO_LOOKS.length].color; this.spec = { ...this.spec, trim: c, cape: c, plume: c }; }
-    const id = `${kind}${tier}${look ? `L${look}` : ''}`;
-    let b = baked.get(id);
-    if (!b) { b = build(this.spec); baked.set(id, b); }
-    for (const [part, into] of [[b.body, this.body], [b.armR, this.armR], [b.armL, this.armL]] as const) {
-      for (const [geo, mat] of [[part.solid, this.solid], [part.cloth, this.cloth]] as const) {
-        if (!geo) continue;
-        const m = new THREE.Mesh(geo, mat);
+    const model = models.get(kind);
+    if (model) {
+      this.sculpted = true;
+      this.solid = new THREE.MeshLambertMaterial({ map: model.map });
+      this.shR = model.shR; this.shL = model.shL;
+      for (const [geo, into] of [[model.body, this.body], [model.armR, this.armR], [model.armL, this.armL]] as const) {
+        const m = new THREE.Mesh(geo, this.solid);
         m.castShadow = true;
         into.add(m);
+      }
+    } else {
+      this.solid = new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true });
+      const id = `${kind}${tier}${look ? `L${look}` : ''}`;
+      let b = baked.get(id);
+      if (!b) { b = build(this.spec); baked.set(id, b); }
+      for (const [part, into] of [[b.body, this.body], [b.armR, this.armR], [b.armL, this.armL]] as const) {
+        for (const [geo, mat] of [[part.solid, this.solid], [part.cloth, this.cloth]] as const) {
+          if (!geo) continue;
+          const m = new THREE.Mesh(geo, mat);
+          m.castShadow = true;
+          into.add(m);
+        }
       }
     }
     this.armR.rotation.order = 'YXZ'; // tip the weapon forward first, then swing it round the body
@@ -401,7 +443,7 @@ export class Figure {
   }
   /** The general throws its shield away: the left arm is rebuilt bare, and the body no longer braces behind it. */
   dropShield() {
-    if (!this.shield) return;
+    if (!this.shield || this.sculpted) return;
     this.shield = false;
     const key = `${this.kind}bare`;
     let b = baked.get(key);
@@ -426,8 +468,8 @@ export class Figure {
     body.position.set(0, seat, 0);
     body.rotation.set(0, 0, 0);
     if (this.horse) { this.horse.position.set(0, 0, 0); this.horse.rotation.set(0, 0, 0); for (const l of this.legs) l.rotation.x = 0; }
-    armR.position.copy(SHOULDER_R); armR.rotation.set(0, 0, 0);
-    armL.position.copy(SHOULDER_L); armL.rotation.set(0, 0, 0);
+    armR.position.copy(this.shR); armR.rotation.set(0, 0, 0);
+    armL.position.copy(this.shL); armL.rotation.set(0, 0, 0);
 
     this.flash = Math.max(0, this.flash - dt * 6);
     this.solid.emissive.setScalar(this.flash * 0.7);
