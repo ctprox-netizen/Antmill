@@ -657,10 +657,10 @@ function renderSetup() {
     } else extra.push(el('p', { className: 'sub' }, '최고 티어'));
     const forms = new Set(mine.map(formOf)), f = forms.size === 1 ? [...forms][0] : null; // null: mixed
     extra.push(el('div', { className: 'acts forms' }, ...FORMATION_LIST.map((x) => {
-      const b = el('button', { title: FORMATIONS[x].note, onclick: () => { for (const s of mine) s.form = x; keep(); renderSetup(); } }, `${FORMATIONS[x].icon} ${FORMATIONS[x].name}`);
+      const b = el('button', { onclick: () => { for (const s of mine) s.form = x; keep(); renderSetup(); } }, `${FORMATIONS[x].icon} ${FORMATIONS[x].name}`);
       b.setAttribute('aria-pressed', String(x === f));
       return b;
-    })), el('p', { className: 'sub' }, f ? `진형: ${FORMATIONS[f].note}` : '진형: 섞임'));
+    })), ...(f ? [] : [el('p', { className: 'sub' }, '진형: 섞임')]));
     if (ready.length) extra.push(el('div', { className: 'acts' }, ...promotions(ready[0]).map((to) =>
       el('button', { onclick: () => { promote(ready[0], to); keep(); picked = { kind: to }; renderSetup(); } }, `1명 ${UNITS[to].name}(으)로 승급`))));
   }
@@ -1083,7 +1083,7 @@ function formMenu() {
       keep();
       menu.remove(); updateHud();
       toast(`${ids.length}명 ${FORMATIONS[f].name}`);
-    } }, el('b', {}, FORMATIONS[f].icon), el('span', {}, FORMATIONS[f].name), el('small', {}, FORMATIONS[f].note));
+    } }, el('b', {}, FORMATIONS[f].icon), el('span', {}, FORMATIONS[f].name));
     b.setAttribute('aria-pressed', String(f === now));
     return b;
   }));

@@ -169,10 +169,10 @@ export function startBattle(island: Island, army: Army, seed: number, boss = fal
     if (rel(b, 'javQuiver') && u.ammo !== undefined) u.ammo++;
     if (rel(b, 'horn') && st.ranged) u.highShot = true;
   }
-  order(b, b.units.filter((u) => u.side === 'ally').map((u) => u.id), toWorld(home), true);
-  b.morale = b.moraleMax = MORALE.start + (rel(b, 'pennant') ? MORALE.pennant : 0);
   for (const u of b.units) if (u.side === 'ally') // 진형: each keeps its own (a sellsword, or an older save's soldier, by kind)
     u.form = (u.hero ? army.heroes.find((h) => h.id === u.armyId)?.form : army.soldiers.find((s) => s.id === u.armyId)?.form) ?? (u.hero ? undefined : army.formation?.[u.kind]) ?? 'base';
+  order(b, b.units.filter((u) => u.side === 'ally').map((u) => u.id), toWorld(home), true);
+  b.morale = b.moraleMax = MORALE.start + (rel(b, 'pennant') ? MORALE.pennant : 0);
   if (goal) setGoal(b, goal, mixRand);
   return b;
 }
@@ -323,21 +323,40 @@ export function order(b: Battle, ids: number[], c: { x: number; z: number }, ins
   const fl = Math.hypot(fx, fz) || 1;
   fx /= fl; fz /= fl;
   const px = -fz, pz = fx;
-  const line = (list: Unit[], ahead: number) => list.forEach((u, i) => {
-    const W = 5, row = Math.floor(i / W), inRow = Math.min(W, list.length - row * W), col = (i % W) - (inRow - 1) / 2;
-    let p = { x: c.x + fx * (ahead - row * 0.55) + px * col * 0.6, z: c.z + fz * (ahead - row * 0.55) + pz * col * 0.6 };
-    const t = tileAt(b, p.x, p.z);
-    if (!t || (t !== to && !linked(t, to))) {
-      p = { x: c.x + (b.rand() - 0.5) * 0.6, z: c.z + (b.rand() - 0.5) * 0.6 };
-      if (tileAt(b, p.x, p.z) !== to) p = { ...c };
+  // a spot ahead (toward the threat) and to the side of the point; one that falls off this level of ground is pulled in toward the point
+  const ground = (t: Tile | undefined) => !!t && !t.wall && (t === to || linked(t, to) || (dist(t, to) === 2 && t.h === to.h));
+  const put = (u: Unit, ahead: number, side: number) => {
+    for (const k of [1, 0.7, 0.45, 0.2]) {
+      const p = { x: c.x + (fx * ahead + px * side) * k, z: c.z + (fz * ahead + pz * side) * k };
+      if (ground(tileAt(b, p.x, p.z))) { u.post = offObstacles(b, p); return; }
     }
-    u.post = offObstacles(b, p);
-  });
+    u.post = offObstacles(b, { ...c });
+  };
   const melee = members.filter((u) => !u.hero && !UNITS[u.kind].ranged), heroes = members.filter((u) => u.hero);
-  const back = (n: number) => Math.ceil(n / 5) * 0.55;
-  line(melee, melee.length > 1 ? 0.5 : 0);
-  line(heroes, melee.length > 1 ? 0.5 - back(melee.length) : 0);
-  line(members.filter((u) => UNITS[u.kind].ranged), (melee.length > 1 ? 0.5 : 0) - back(melee.length) - back(heroes.length));
+  const ranged = members.filter((u) => !u.hero && UNITS[u.kind].ranged);
+  const all = [...melee, ...heroes, ...ranged]; // the front first
+  const shape = groupForm(members);
+  if (shape === 'wall') { // 방패벽: one long front, a second rank behind only past a dozen
+    const W = all.length <= 12 ? all.length : Math.ceil(all.length / 2);
+    all.forEach((u, i) => { const row = Math.floor(i / W), inRow = Math.min(W, all.length - row * W); put(u, 0.3 - row * FORM.rank, ((i % W) - (inRow - 1) / 2) * FORM.gap); });
+  } else if (shape === 'loose') { // 산개: a wide, open grid
+    const W = Math.ceil(Math.sqrt(all.length)), rows = Math.ceil(all.length / W);
+    all.forEach((u, i) => { const row = Math.floor(i / W), inRow = Math.min(W, all.length - row * W); put(u, ((rows - 1) / 2 - row) * FORM.looseGap, ((i % W) - (inRow - 1) / 2) * FORM.looseGap); });
+  } else if (shape === 'wedge') { // 쐐기: one at the point, two behind, three behind them...
+    let row = 0, inRow = 0;
+    const rows: Unit[][] = [];
+    for (const u of all) { (rows[row] ??= []).push(u); if (++inRow > row) { row++; inRow = 0; } }
+    rows.forEach((r, ri) => r.forEach((u, i) => put(u, (rows.length - 1) * FORM.rank / 2 - ri * FORM.rank, (i - (r.length - 1) / 2) * FORM.wedgeGap)));
+  } else { // 기본: blades in front, heroes, then shooters, five abreast
+    const line = (list: Unit[], ahead: number) => list.forEach((u, i) => {
+      const W = 5, row = Math.floor(i / W), inRow = Math.min(W, list.length - row * W);
+      put(u, ahead - row * 0.55, ((i % W) - (inRow - 1) / 2) * 0.6);
+    });
+    const back = (n: number) => Math.ceil(n / 5) * 0.55;
+    line(melee, melee.length > 1 ? 0.5 : 0);
+    line(heroes, melee.length > 1 ? 0.5 - back(melee.length) : 0);
+    line(ranged, (melee.length > 1 ? 0.5 : 0) - back(melee.length) - back(heroes.length));
+  }
   spreadPosts(b, members, to);
   for (const u of members) {
     u.march = !instant;
@@ -443,7 +462,6 @@ function burning(b: Battle, u: Unit) {
 function relicPace(b: Battle, u: Unit) {
   if (u.side !== 'ally') return 1;
   let m = rel(b, 'boots') ? 1.08 : 1;
-  if (u.form === 'wall') m *= FORM.wall.pace; else if (u.form === 'wedge') m *= FORM.wedge.pace; else if (u.form === 'loose') m *= FORM.loose.pace;
   if (b.t < b.drumUntil) m *= 1.3;
   if (soldier(u) && UNITS[u.kind].origin === 'forest' && rel(b, 'feather')) m *= 1.15;
   if (soldier(u) && !UNITS[u.kind].ranged && rel(b, 'mail')) m *= 0.85;
@@ -810,7 +828,6 @@ export function hitChance(b: Battle, u: Unit, o: Unit, shoot: boolean) {
   if (shoot && st.trueAim) return acc;
   if (shoot && u.star && u.kind === 'horseArcher' && b.t - (u.movedAt ?? -1) < 0.2) acc += 15; // 숙련: rides and shoots true
   let eva = ot.eva ?? 0;
-  if (shoot && o.form === 'loose') acc -= FORM.loose.aim; // 산개: few to aim at
   if ((ot.mounted || ot.charge) && b.t - (o.movedAt ?? -1) < 0.2) eva += BATTLE.moveEva;
   if (o.kind === 'berserker' && o.hp < o.maxHp * 0.5) eva += 15; // 분노
   return Math.max(BATTLE.minHit, acc - eva);
@@ -835,7 +852,6 @@ function strike(b: Battle, u: Unit, o: Unit) {
   if (shoot && u.ammo !== undefined) u.ammo--;
   let dmg = u.power * blow.dmg * (1 + Math.max(0, u.tile.h - o.tile.h) * BATTLE.heightDmg * (shoot && u.highShot ? 2 : 1)) * might(b, u, shoot);
   if (!shoot && has(u, 'longHaft') && u.lastHit !== o.id) dmg *= 2;
-  if (u.form === 'wedge' && u.lastHit !== o.id) dmg *= FORM.wedge.first; // 쐐기: the first blow on a fresh foe
   u.lastHit = o.id;
   if (shoot && has(u, 'marksman') && b.rand() < 0.2) dmg *= 2;
   if (o.hp < o.maxHp * 0.3 && u.side === 'ally' && aura(b, u, 'execute', 5)) dmg *= 1.5; // 마무리 일격: the whole band finishes the wounded
@@ -914,7 +930,6 @@ function strike(b: Battle, u: Unit, o: Unit) {
 /** How much faster than its kind's pace it strikes now (multiplier on the cooldown). */
 function pace(b: Battle, u: Unit, shoot: boolean) {
   let m = 1;
-  if (u.form === 'wall') m *= FORM.wall.cd;
   if (u.side === 'ally' && fear(b, u) >= 1) m *= MORALE.shakenPace; // 흔들림
   if (shoot && has(u, 'rapid')) m *= 0.67;
   if (!shoot && has(u, 'wideSweep')) m *= 1.15; // a wider swing takes longer
@@ -938,7 +953,7 @@ function might(b: Battle, u: Unit, shoot: boolean) {
   if (u.side !== 'ally') return m;
   if (rel(b, 'bloodFlag')) m *= 1 + 0.1 * Math.min(5, b.fury);
   if (soldier(u) && !shoot && !UNITS[u.kind].ranged && rel(b, 'whetstone')) m *= 1.08;
-  if (soldier(u) && UNITS[u.kind].antiCharge) m *= (rel(b, 'spearhead') ? 1.12 : 1) * (u.form === 'wall' && rel(b, 'coastFlag') ? 1.25 : 1);
+  if (soldier(u) && UNITS[u.kind].antiCharge) m *= (rel(b, 'spearhead') ? 1.12 : 1) * (rel(b, 'coastFlag') ? 1.2 : 1);
   if (UNITS[u.kind].antiCharge && aura(b, u, 'spearWall', 4)) m *= 1 + perHead(b, u.side, SPEARS, 0.15);
   if (XBOWS.has(u.kind) && aura(b, u, 'xbowDrill', 6)) m *= 1 + perHead(b, u.side, (k) => XBOWS.has(k), 0.08);
   return m;
@@ -1022,7 +1037,6 @@ function sweep(b: Battle, u: Unit) {
     if (Math.cos(Math.atan2(o.x - u.x, o.z - u.z) - u.facing) < G.sweepArc && d2(u, o) > 0.4) continue;
     let dmg = UNITS.general.dmg * u.power * G.sweepDmg * (1 + Math.max(0, u.tile.h - o.tile.h) * BATTLE.heightDmg);
     if (UNITS[o.kind].shield) dmg *= 0.5; // a shield takes the edge off
-    if (o.form === 'loose') dmg *= FORM.loose.area * (rel(b, 'royalBanner') ? 0.5 : 1); // 산개: the sweep finds fewer of them
     hurt(b, o, dmg, u, false);
   }
 }
@@ -1083,13 +1097,11 @@ export function hurt(b: Battle, o: Unit, dmg: number, by: Unit, ranged: boolean,
   if ((o.standUntil ?? 0) > b.t) dmg = 0; // 최후의 저항: nothing gets through
   if (has(o, 'guardian') || has(o, 'unyielding')) dmg *= has(o, 'guardian') ? 1.1 : 1.15; // the price of guarding others, of fighting on
   if ((o.braceUntil ?? 0) > b.t) dmg *= 0.5;
-  // 진형 (왕의 군기: what a formation guards against, it guards better)
-  if (o.form === 'wall') dmg *= (ranged ? FORM.wall.arrows : FORM.wall.blows) * (rel(b, 'royalBanner') ? 0.8 : 1); // 방패벽
-  else if (o.form === 'wedge') dmg *= FORM.wedge.take;
   if ((o.dazeUntil ?? 0) > b.t) dmg *= MORALE.dazeTake; // 멈칫
   if (soldier(o)) { // the army's spoils that guard its soldiers
     if (ot.shield !== undefined) dmg *= (rel(b, 'strap') ? 0.9 : 1) * (rel(b, 'clanShield') ? 0.8 : 1);
     if (!ot.ranged && rel(b, 'mail')) dmg *= 0.8;
+    if (rel(b, 'royalBanner')) dmg *= 0.85;
   }
   if (ranged && o.side === 'ally' && rel(b, 'helm')) dmg *= 0.92;
   // 방패벽: a shieldbearer close by takes the arrows meant for those behind it
@@ -1163,9 +1175,22 @@ export function fear(b: Battle, u: Unit) {
   return Math.max(0, b.moraleLevel - (b.units.some((h) => h.hero && alive(h) && h.side === 'ally' && d2(h, u) <= MORALE.heroReach) ? 1 : 0));
 }
 
-/** Set the 진형 of some allies; the ranks take a moment to re-form. */
+/** Set the 진형 of some allies, and have them form it up where they stand now. */
 export function setFormation(b: Battle, ids: number[], f: Formation) {
-  for (const u of b.units) if (u.side === 'ally' && ids.includes(u.id) && u.form !== f) { u.form = f; u.cd = Math.max(u.cd, FORM.regroup); }
+  const us = b.units.filter((u) => u.side === 'ally' && ids.includes(u.id) && alive(u));
+  if (!us.length) return;
+  for (const u of us) u.form = f;
+  // where they stand: their middle, or the nearest of them to it when the middle is off the island
+  const mid = { x: us.reduce((a, u) => a + u.x, 0) / us.length, z: us.reduce((a, u) => a + u.z, 0) / us.length };
+  const at = tileAt(b, mid.x, mid.z) && !tileAt(b, mid.x, mid.z)!.wall ? mid : us.reduce((a, u) => (d2(u, mid) < d2(a, mid) ? u : a));
+  order(b, us.map((u) => u.id), { x: at.x, z: at.z });
+}
+
+/** The shape a group takes: the one most of them keep. */
+function groupForm(us: Unit[]): Formation {
+  const n = new Map<Formation, number>();
+  for (const u of us) n.set(u.form ?? 'base', (n.get(u.form ?? 'base') ?? 0) + 1);
+  return [...n].sort((a, c) => c[1] - a[1])[0][0];
 }
 
 export function result(b: Battle): BattleResult {

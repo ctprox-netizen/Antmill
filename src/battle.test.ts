@@ -4,7 +4,7 @@ import { linked, makeIsland, steps } from './island.ts';
 import { campaignWon, learn, perkChoice, newArmy, rollStart, heroPower, promote, settle, hire, hireCost, rankOf, visit, hireVet, joinHero, PRISONERS, makeCamp, meet, canChoose, promotions, randomBand, type Army } from './army.ts';
 import { attack, fear, has, hitChance, setFormation, startSkirmish, startBattle, step, result, tileAt, order, hurt, sight, type Battle, type Unit } from './battle.ts';
 import { DIRS, key, rng, toWorld } from './hex.ts';
-import { BATTLE, CAMPAIGN, FORM, GENERAL, GOAL, MORALE, REP, FIELD_LIST, FIELDS, FOES, HERO_PERKS, PERKS, PERK_LEVELS, HERO_LEVEL, foeTier, foeTiers, lineup, ORIGINS, PROMOTIONS, ROUTE, UNITS, MASTERY, finalKind, promoteXp, type Origin, type UnitKind } from './data.ts';
+import { BATTLE, CAMPAIGN, GENERAL, GOAL, MORALE, REP, FIELD_LIST, FIELDS, FOES, HERO_PERKS, PERKS, PERK_LEVELS, HERO_LEVEL, foeTier, foeTiers, lineup, ORIGINS, PROMOTIONS, ROUTE, UNITS, MASTERY, finalKind, promoteXp, type Origin, type UnitKind } from './data.ts';
 import { choices, go, type Place } from './route.ts';
 
 const start = (o: Origin, hero: number, seed: number) => newArmy(hero, Array(CAMPAIGN.startSoldiers).fill(ORIGINS[o].recruit), seed);
@@ -860,22 +860,34 @@ test('거점 사수: the dead go for the chapel, and losing it loses the island'
   assert.equal(result(b).shrine, 0);
 });
 
-test('진형: a shield wall takes fewer arrows and walks slower, a wedge hits its first blow harder, a change halts the ranks a moment', () => {
+test('진형: only the shape changes; a wall stands wide and shallow, 산개 far apart, 쐐기 with a point toward the foe', () => {
   const army = start('coast', 1, 4);
-  army.soldiers[0].form = 'wall'; army.soldiers[1].form = 'loose';
+  army.gold = 1000;
+  while (army.soldiers.length < 9 && hire(army, village('coast')));
+  army.soldiers[0].form = 'loose';
   const b = startBattle(makeIsland(4), army, 4); quiet(b);
-  const [w, o] = b.units.filter((u) => u.side === 'ally' && !u.hero);
-  assert.equal(w.form, 'wall'); assert.equal(o.form, 'loose'); // each soldier keeps its own
-  assert.equal(b.units.find((u) => u.hero)!.form, 'base');
-  const foe = { ...w, id: 999, side: 'enemy', kind: 'archerSkel', form: undefined, hero: false } as Unit;
-  setFormation(b, [w.id], 'base');
-  assert.ok(w.cd >= FORM.regroup && w.form === 'base' && o.form === 'loose');
-  for (const u of [w, o]) { u.hp = u.maxHp = 1000; }
-  w.form = 'wall'; o.form = 'base';
-  hurt(b, w, 20, foe, true); hurt(b, o, 20, foe, true);
-  assert.ok(1000 - w.hp < (1000 - o.hp) * 0.7, 'the wall takes fewer arrows');
-  o.form = 'wedge'; const before = o.hp; hurt(b, o, 20, foe, false);
-  assert.ok(before - o.hp > 20 - 1, 'a wedge takes more');
+  const ids = b.units.filter((u) => u.side === 'ally').map((u) => u.id);
+  assert.equal(b.units.find((u) => u.armyId === army.soldiers[0].id)!.form, 'loose', 'each keeps its own');
+  // the same blow lands the same whatever the formation
+  const [a, c] = b.units.filter((u) => u.side === 'ally' && !u.hero);
+  const foe = { ...a, id: 999, side: 'enemy', kind: 'archerSkel', hero: false } as Unit;
+  a.form = 'wall'; c.form = 'base'; a.hp = c.hp = a.maxHp = c.maxHp = 1000;
+  hurt(b, a, 20, foe, true); hurt(b, c, 20, foe, true);
+  assert.equal(a.hp, c.hp);
+  // the shape, measured across (side to side) and along (front to back) the line facing the graves
+  const shape = (f: 'base' | 'wall' | 'loose' | 'wedge') => {
+    setFormation(b, ids, f);
+    const us = b.units.filter((u) => ids.includes(u.id)), mid = { x: us.reduce((s, u) => s + u.post!.x, 0) / us.length, z: us.reduce((s, u) => s + u.post!.z, 0) / us.length };
+    const g = toWorld(b.island.graves[0]), l = Math.hypot(g.x - mid.x, g.z - mid.z), fx = (g.x - mid.x) / l, fz = (g.z - mid.z) / l;
+    const along = us.map((u) => (u.post!.x - mid.x) * fx + (u.post!.z - mid.z) * fz), across = us.map((u) => (u.post!.x - mid.x) * -fz + (u.post!.z - mid.z) * fx);
+    const gaps = us.map((u) => Math.min(...us.filter((o) => o !== u).map((o) => Math.hypot(u.post!.x - o.post!.x, u.post!.z - o.post!.z))));
+    return { wide: Math.max(...across) - Math.min(...across), deep: Math.max(...along) - Math.min(...along), gap: gaps.reduce((s, x) => s + x, 0) / gaps.length, us };
+  };
+  const base = shape('base'), wall = shape('wall'), loose = shape('loose'), wedge = shape('wedge');
+  assert.ok(wedge.us.every((u) => u.form === 'wedge' && u.march), 'everyone takes the last one chosen and forms up');
+  assert.ok(wall.wide > base.wide && wall.deep < base.deep, `wall ${wall.wide.toFixed(1)}x${wall.deep.toFixed(1)} base ${base.wide.toFixed(1)}x${base.deep.toFixed(1)}`);
+  assert.ok(loose.gap > base.gap * 1.8, `loose gap ${loose.gap.toFixed(2)} base ${base.gap.toFixed(2)}`);
+  assert.ok(wedge.deep > base.deep, 'a wedge runs deep');
 });
 
 test('사기: falls bring it down to 흔들림 and 동요, a hero near steadies; a leader down stops its wave short; the general down ends it', () => {

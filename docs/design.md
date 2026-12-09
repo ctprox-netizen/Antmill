@@ -193,3 +193,12 @@ The formation is set with a 진형 button beside 전체 in the battle cards, for
 - The button shows the shared formation of the selection (± if mixed). It is dimmed with nothing selected, and says 먼저 아군을 고르세요.
 - A soldier card shows an icon when everyone on it shares a formation other than 기본. The roster's four buttons set every soldier of that kind.
 - On a short screen the menu goes wide so each choice keeps to two lines.
+
+## 0.73 진형은 모양만
+
+- 진형 효과를 모두 뺐다. 기본·방패벽·산개·쐐기는 서는 모양만 다르고 싸우는 힘은 같다. 버튼에도 효과 글이 없다.
+- 진형을 고르면 고른 유닛이 그 자리에서 바로 새 모양으로 걸어가 선다. 이후 이동 명령도 그 모양을 지킨다.
+  - 방패벽: 12명까지 한 줄로 길게, 넘으면 두 줄.
+  - 산개: 1.5 간격의 넓은 격자.
+  - 쐐기: 1·2·3… 줄, 꼭짓점이 적 쪽.
+- 진형에 묶였던 유물은 따로 섰다: 해안 연대 군기 = 창병 공격력 +20%, 왕의 군기 = 병사가 받는 피해 −15%.
