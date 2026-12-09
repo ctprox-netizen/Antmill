@@ -3,12 +3,12 @@ import * as THREE from 'three';
 import { GLTFLoader, type GLTF } from 'three/addons/loaders/GLTFLoader.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { BATTLE, GENERAL, GOAL, PERKS, UNITS, type UnitKind } from './data.ts';
-import { Figure } from './figure.ts';
+import { Figure, setUnitModel } from './figure.ts';
 import { DIRS, TILE, fromWorld, key, ring, toWorld } from './hex.ts';
 import { linked, propAt, type Island, type Tile } from './island.ts';
 import type { Battle, Unit } from './battle.ts';
 
-const MODELS = ['trees', 'tree', 'rock'] as const;
+const MODELS = ['trees', 'tree', 'rock', 'conscript'] as const;
 type ModelName = (typeof MODELS)[number];
 export type Assets = Record<ModelName, GLTF>;
 
@@ -20,7 +20,9 @@ export async function loadAssets(onProgress: (done: number, total: number) => vo
     onProgress(++done, MODELS.length);
     return [m, g] as const;
   }));
-  return Object.fromEntries(entries) as Assets;
+  const assets = Object.fromEntries(entries) as Assets;
+  setUnitModel('conscript', assets.conscript.scene);
+  return assets;
 }
 
 interface UnitView {
