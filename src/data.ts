@@ -153,7 +153,17 @@ export const BATTLE = {
   wheel: 0.8, // seconds a rider rides off after a charge, to come round again
   heavyHit: 12, // a melee blow this hard shoves its target back
   knockback: 0.3,
-  circleSpeed: 0.35, // how fast melee fighters edge round their foe between blows
+  friction: 7, // a shoved body slides: its speed falls off this fast (so a shove of speed v carries v / friction)
+  bumpSpeed: 2.2, // bodies meeting faster than this knock each other on (a rider at the gallop, a body sent flying)
+  bounce: 0.2, // how much of a knock comes back
+  dropSpeed: 1.2, // shoved over a drop at least this fast, a body goes over the edge (a cliff down, never up)
+  dropDmg: 0.12, // ...and takes this share of its health per level it falls
+  dropStun: 0.8, // ...and lies stunned this long
+  maxShove: 7, // the fastest any shove can be: a slide of at most 1 (maxShove / friction)
+  launch: 0.9, // how far a killing blow throws the body (for a heavy blow on a body of mass 1)
+  launchMax: 2.2,
+  homerun: { ratio: 2, fly: 5.5, maxMass: 1 }, // 홈런: a hand-to-hand kill this many heavy hits hard sends a light body sailing (about one kill in 25)
+  engagedGive: 0.15, // how easily a fighter at its foe is shoved by its neighbours (0.65 when not fighting): it holds its ground
   retarget: 1, // a chaser switches to another foe only if that one is this much closer
   aggro: 6, // how far an enemy notices allies; how far an ally strays from its post to fight
   slowMo: 0.2,
@@ -181,8 +191,19 @@ export const WAVES = {
 };
 
 /** The dead grow stronger the further the run goes: tier 1 on the first islands, 2 from the 4th, 3 by the 9th. */
+/** 무게: how far a blow or a collision sends a body. Default 1. Bones fly; armour, shields and horses hold. */
+export const MASS: Partial<Record<UnitKind, number>> = {
+  skeleton: 0.75, archerSkel: 0.7, shaman: 0.7, charger: 0.85, spearSkel: 1.1, shieldSkel: 1.3, armoredSkel: 1.5, general: 4,
+  conscript: 0.9, javelineer: 0.85, crossbow: 0.85, arbalest: 0.9, repeater: 0.85, axethrower: 0.85, woodsman: 0.9, hunter: 0.8, longbow: 0.8, marksman: 0.8, skirmisher: 0.8,
+  guardsman: 1.3, phalanx: 1.4, shieldbearer: 1.4, ironclad: 1.6, ironwall: 1.8, warlord: 1.4,
+  lancer: 2, knight: 2.3, horseArcher: 1.8,
+  heroSword: 1.4, heroSpear: 1.4, heroGreat: 1.5, heroBow: 1.3, heroXbow: 1.3,
+};
+
 export const FOES = {
   tierPower: 1.25, // health and damage, per tier above the first
+  count: 0.8, // how many of the dead rise, against the plan (fewer, but each stronger: see might)
+  might: 1.25, // health and damage of every one of the dead but the general
   // tier 3 archers loose two arrows at once; tier 3 chargers charge again after every run-up
   generalFirst: 0.7,
   generalPerTier: 0.15, // a general grows slower than its troops: it is already the strongest on the field // the general's health and damage while the dead are still tier 1 (the run's first boss)

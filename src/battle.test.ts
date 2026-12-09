@@ -530,7 +530,7 @@ test('the dead come in higher tiers further on: tier 1 at first, mixed in betwee
   step(b, 0.05);
   const foe = b.units.find((u) => u.side === 'enemy')!;
   assert.equal(foe.tier, 3);
-  assert.ok(Math.abs(foe.maxHp - UNITS[foe.kind].hp * FOES.tierPower ** 2) < 1e-6);
+  assert.ok(Math.abs(foe.maxHp - UNITS[foe.kind].hp * FOES.tierPower ** 2 * FOES.might) < 1e-6);
 });
 
 test('a shaman calls a fallen body back up, weaker, once', () => {
@@ -1001,4 +1001,30 @@ test('출신 평판: hiring raises it (a win does not); 호의 hires cheaper, �
   const r = start('forest', 1, 8);
   settle(r, { ...result(startBattle(makeIsland(8), r, 8)), won: true, fallen: [] }, false);
   assert.equal(r.rep, undefined);
+});
+
+test('shoved hard over a cliff edge, a body falls to the ground below, hurt by the drop and stunned; never shoved up one', () => {
+  const { b, me, foe } = duel('swordsman', 'skeleton', 1);
+  me.stun = 1e9;
+  const tiles = [...b.island.tiles.values()];
+  let hi: (typeof tiles)[number] | undefined, lo: (typeof tiles)[number] | undefined;
+  for (const t of tiles) for (const d of DIRS) { const n = b.island.tiles.get(key({ q: t.q + d.q, r: t.r + d.r })); if (!hi && n && !t.wall && !n.wall && n.h < t.h && !linked(t, n)) { hi = t; lo = n; } }
+  assert.ok(hi && lo, 'a cliff on the island');
+  const a = toWorld(hi!), c = toWorld(lo!), l = Math.hypot(c.x - a.x, c.z - a.z), dx = (c.x - a.x) / l, dz = (c.z - a.z) / l;
+  const put = (kx: number) => { foe.x = a.x + dx * l * kx; foe.z = a.z + dz * l * kx; foe.tile = hi!; foe.stun = 0; };
+  // gently: it stops at the edge
+  put(0.4); foe.kv = { x: dx * 1, z: dz * 1 };
+  for (let i = 0; i < 20; i++) step(b, 0.05);
+  assert.equal(foe.tile, hi, 'a slow shove stops at the edge');
+  // hard: over it goes
+  put(0.4); foe.kv = { x: dx * 6, z: dz * 6 };
+  const hp = foe.hp;
+  for (let i = 0; i < 6; i++) step(b, 0.05);
+  assert.equal(foe.tile, lo, 'over the edge');
+  assert.ok(Math.abs(hp - foe.hp - foe.maxHp * BATTLE.dropDmg * (hi!.h - lo!.h)) < 1e-6, 'hurt by the drop, per level');
+  assert.ok(foe.stun > 0, 'stunned');
+  // and never up: from below, shoved at the cliff face, it stays below
+  foe.x = c.x - dx * l * 0.4; foe.z = c.z - dz * l * 0.4; foe.tile = lo!; foe.kv = { x: -dx * 6, z: -dz * 6 }; foe.stun = 1e9;
+  for (let i = 0; i < 6; i++) step(b, 0.05);
+  assert.equal(foe.tile, lo, 'no climbing by shove');
 });

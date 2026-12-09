@@ -312,6 +312,8 @@ const ease = (k: number) => k * k * (3 - 2 * k);
 const clamp01 = (k: number) => Math.min(1, Math.max(0, k));
 
 /** One unit's body: put `root` in the scene, call `update` every frame. */
+const LUNGE = { time: 0.32, reach: 0.18 }; // a hand-to-hand blow: how long the step in and back takes, and how far
+
 export class Figure {
   readonly root = new THREE.Group();
   private body = new THREE.Group();
@@ -336,6 +338,7 @@ export class Figure {
   private t = 0;
   private flash = 0;
   private knock = 0; // how far a blow has shoved the body back, settling to 0
+  private lunge = -1; // seconds into a step in with a blow, or -1
   private fell = -1; // seconds since falling, or -1
   private crumble = false;
   private rise = -1; // seconds into climbing out of the ground, or -1
@@ -388,6 +391,7 @@ export class Figure {
   /** A hand-to-hand blow: thrust or one of the swings, mixed so no two look alike. (Shots play 'shoot'.) */
   attack() {
     this.play(this.stabber ? (Math.random() < 0.8 ? 'stab' : 'sweep') : SWINGS[Math.floor(Math.random() * SWINGS.length)]);
+    this.lunge = 0; // step in with the blow and back
   }
   /** Took a blow: flash, get shoved back, and flinch or (with a shield) brace behind it. */
   hurt(heavy: boolean) {
@@ -430,6 +434,11 @@ export class Figure {
     this.cloth.emissive.setScalar(this.flash * 0.7);
     this.knock *= Math.exp(-dt * 7);
     body.position.z -= this.knock;
+    if (this.lunge >= 0) {
+      this.lunge += dt;
+      if (this.lunge < LUNGE.time) body.position.z += Math.sin((Math.PI * this.lunge) / LUNGE.time) * LUNGE.reach;
+      else this.lunge = -1;
+    }
 
     if (this.fell >= 0) {
       this.fell += dt;

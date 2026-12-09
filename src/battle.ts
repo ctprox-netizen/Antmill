@@ -1,6 +1,6 @@
 // One island battle to the last man, simulated without any drawing. Every unit moves and fights on its own;
 // tiles only decide where you can walk (cliffs need a ramp) and how high you stand.
-import { BATTLE, CAMPAIGN, CAPTAIN, ELITES, FIELDS, FOES, FORM, GENERAL, GOAL, MORALE, type Formation, type GoalKind, MASTERY, MELEE, PERKS, ROUTE, UNITS, WAVES, foeTier, wavesFor, type EliteKind, type Perk, type RelicId, type UnitKind } from './data.ts';
+import { MASS, BATTLE, CAMPAIGN, CAPTAIN, ELITES, FIELDS, FOES, FORM, GENERAL, GOAL, MORALE, type Formation, type GoalKind, MASTERY, MELEE, PERKS, ROUTE, UNITS, WAVES, foeTier, wavesFor, type EliteKind, type Perk, type RelicId, type UnitKind } from './data.ts';
 import { dist, fromWorld, key, neighbours, rng, toWorld } from './hex.ts';
 import { linked, propAt, steps, walk, type Island, type Tile } from './island.ts';
 import { heroPower, PRISONERS, type Army, type BattleResult } from './army.ts';
@@ -35,6 +35,8 @@ export interface Unit {
   stun: number;
   rising: number; // enemies: seconds left climbing out of the grave
   charged: boolean; // chargers: already spent the first blow
+  kv?: { x: number; z: number }; // a shove's speed, sliding off with BATTLE.friction
+  shover?: Unit; // who gave it that shove (a fall off a cliff is their kill)
   fallen: boolean;
   kills: number;
   near: number; // foes that fell close by to someone else's blow, for experience
@@ -85,10 +87,11 @@ export type BattleEvent =
   | { type: 'attack'; id: number; target: number }
   | { type: 'shoot'; id: number; target: number; fire?: boolean }
   | { type: 'hit'; id: number; by: number; dmg: number; ranged: boolean }
-  | { type: 'fall'; id: number }
+  | { type: 'fall'; id: number; fly?: number; homer?: boolean } // fly: how far the body was thrown; homer: a 홈런
   | { type: 'miss'; id: number; by: number }
   | { type: 'rise'; id: number }
   | { type: 'skill'; id: number } // a shaman calls up the dead
+  | { type: 'drop'; id: number; levels: number } // shoved off a cliff
   | { type: 'boss'; id: number; move: GeneralMove; facing?: number } // the general's moves
   | { type: 'perk'; id: number; perk: Perk } // a hero's auto skill fires
   | { type: 'relic'; relic: RelicId; id?: number } // a relic does its work at a moment worth showing (on someone, with id)
@@ -140,7 +143,7 @@ export function startBattle(island: Island, army: Army, seed: number, boss = fal
   const mixRand = rng(seed * 31 + 7);
   // an elite band brings its own kinds, whether or not they have risen elsewhere yet
   const mix = (kind ? Object.entries(kind.mix) : Object.entries(FIELDS[island.field].mix).filter(([k]) => n >= (WAVES.from[k as UnitKind] ?? 1))) as [UnitKind, number][];
-  const waves = wavesFor(n).map((c) => Math.round(c * (FIELDS[island.field].crowd ?? 1) * (elite ? ROUTE.eliteCrowd : boss ? ROUTE.bossCrowd : goal ? GOAL.crowd[goal] : 1))).map((count) => {
+  const waves = wavesFor(n).map((c) => Math.max(1, Math.round(c * FOES.count * (FIELDS[island.field].crowd ?? 1) * (elite ? ROUTE.eliteCrowd : boss ? ROUTE.bossCrowd : goal ? GOAL.crowd[goal] : 1)))).map((count) => {
     const kinds: UnitKind[] = [];
     for (const [k, share] of mix) for (let c = Math.floor(share * count + mixRand()); c > 0 && kinds.length < count; c--) kinds.push(k);
     while (kinds.length < count) kinds.push('skeleton');
@@ -195,7 +198,7 @@ function setGoal(b: Battle, goal: GoalKind, r: () => number) {
   if (goal === 'hunt') { // three shamans, marked, wait back at the graves behind the wall of the dead
     const tier = Math.max(...b.tiers.flat(), 1);
     for (let i = 0; i < 3; i++) {
-      const g = graves[i % graves.length], u = addUnit(b, 'enemy', 'shaman', g, false, 0, FOES.tierPower ** (tier - 1) * 1.5);
+      const g = graves[i % graves.length], u = addUnit(b, 'enemy', 'shaman', g, false, 0, FOES.tierPower ** (tier - 1) * 1.5 * FOES.might);
       u.tier = tier; u.marked = true; u.home = toWorld(g);
       place(b, u, u.x + Math.cos(i * 2.1) * 0.6 + (r() - 0.5) * 0.2, u.z + Math.sin(i * 2.1) * 0.6);
     }
@@ -268,7 +271,7 @@ export function startSkirmish(island: Island, army: Army, seed: number, edge = 1
   const host: UnitKind[] = [], tiers: number[] = [];
   for (let theirs = 0; theirs < mine && host.length < 40;) {
     const k = kinds[Math.floor(r() * kinds.length)], t = 1 + Math.floor(r() * 3);
-    host.push(k); tiers.push(t); theirs += worth(k, FOES.tierPower ** (t - 1));
+    host.push(k); tiers.push(t); theirs += worth(k, FOES.tierPower ** (t - 1) * FOES.might);
   }
   Object.assign(b, { waves: [host], tiers: [tiers], captain: -1, nextWave: 0.5, hunt: true });
   return b;
@@ -280,7 +283,7 @@ function rise(b: Battle) {
   b.waves[b.wave].forEach((kind, i) => {
     const tier = b.tiers[b.wave][i];
     const lead = b.wave === b.waves.length - 1 && i === b.captain;
-    const u = addUnit(b, 'enemy', kind, g, false, 0, kind === 'general' ? (tier === 1 ? FOES.generalFirst : 1 + FOES.generalPerTier * (tier - 1)) : FOES.tierPower ** (tier - 1) * (lead ? CAPTAIN.power : 1));
+    const u = addUnit(b, 'enemy', kind, g, false, 0, kind === 'general' ? (tier === 1 ? FOES.generalFirst : 1 + FOES.generalPerTier * (tier - 1)) : FOES.tierPower ** (tier - 1) * FOES.might * (lead ? CAPTAIN.power : 1));
     u.tier = tier;
     if (lead) u.captain = true;
     if (kind === 'general') u.gen = { sweepAt: b.t + 4, windUntil: 0, windFacing: 0, chargeAt: b.t + 6, charge: null, chargeUntil: 0, raged: false, hornAt: Infinity, horns: 0 };
@@ -477,8 +480,12 @@ export function step(b: Battle, dt: number) {
   b.dt = dt;
   waves(b);
   goalStep(b);
+  const was = new Map(b.units.map((u) => [u, [u.x, u.z] as const]));
   for (const u of b.units) if (alive(u)) { if (u.burn) burning(b, u); if (alive(u)) act(b, u, dt); }
-  separate(b);
+  drift(b, dt);
+  // each body's own speed this step (walking and sliding), taken before bodies are pushed apart, so the pushing is not mistaken for speed
+  const pace = new Map(b.units.map((u) => { const p = was.get(u); return [u, p ? [(u.x - p[0]) / dt, (u.z - p[1]) / dt] as const : [0, 0] as const]; }));
+  separate(b, pace);
 
   const foes = b.units.some((u) => alive(u) && u.side === 'enemy');
   const g = b.goal ? goalState(b) : null;
@@ -567,7 +574,7 @@ function act(b: Battle, u: Unit, dt: number) {
     if (!alive(t)) { u.target = null; u.post = offObstacles(b, { x: u.x, z: u.z }); u.homing = false; } // done: hold here
     else {
       u.foe = t;
-      if (inReach(u, t, b)) { if (!shooting(u, t) && u.cd > 0.3) circle(b, u, t, dt); return strike(b, u, t); }
+      if (inReach(u, t, b)) return strike(b, u, t);
       return moveTo(b, u, t, dt);
     }
   }
@@ -590,10 +597,7 @@ function act(b: Battle, u: Unit, dt: number) {
     const dx = u.x - foe.x, dz = u.z - foe.z, l = Math.hypot(dx, dz) || 1;
     return moveTo(b, u, { x: u.x + (dx / l) * 1.5, z: u.z + (dz / l) * 1.5 }, dt);
   }
-  if (foe && inReach(u, foe, b)) {
-    if (!shooting(u, foe) && u.cd > 0.3) circle(b, u, foe, dt);
-    return strike(b, u, foe);
-  }
+  if (foe && inReach(u, foe, b)) return strike(b, u, foe);
   // close in to fight hand to hand; an undead archer walks up until it can shoot
   if (foe && (!shooting(u, foe) || u.side === 'enemy' || UNITS[u.kind].ammo !== undefined)) return moveTo(b, u, foe, dt);
   // idle: nudges from neighbours are fine; only walk back once properly pushed out of place (no endless shuffling)
@@ -753,11 +757,52 @@ export function place(b: Battle, u: Unit, x: number, z: number) {
   }
 }
 
-/** Units push each other apart, and off trees. A unit busy fighting gives less ground. */
-function separate(b: Battle) {
+const massOf = (u: Unit) => MASS[u.kind] ?? 1;
+
+/** Give a body a shove: speed along (dx, dz), so it slides `dist` (for mass 1) before friction stops it. */
+function shove(u: Unit, dx: number, dz: number, dist: number, by?: Unit) {
+  if (by) u.shover = by;
+  const l = Math.hypot(dx, dz) || 1, v = (dist * BATTLE.friction) / massOf(u);
+  u.kv = capKv({ x: (u.kv?.x ?? 0) + (dx / l) * v, z: (u.kv?.z ?? 0) + (dz / l) * v });
+}
+
+/** No shove faster than BATTLE.maxShove (a slide of at most maxShove / friction). */
+function capKv(v: { x: number; z: number }) {
+  const s = Math.hypot(v.x, v.z);
+  return s > BATTLE.maxShove ? { x: (v.x / s) * BATTLE.maxShove, z: (v.z / s) * BATTLE.maxShove } : v;
+}
+
+/** Shoved bodies slide and slow; a cliff or the shore stops them dead. */
+function drift(b: Battle, dt: number) {
+  const k = Math.exp(-BATTLE.friction * dt);
+  for (const u of b.units) {
+    if (!u.kv || !alive(u)) continue;
+    const x = u.x, z = u.z, nx = u.x + u.kv.x * dt, nz = u.z + u.kv.z * dt;
+    // shoved hard over a drop: over the edge it goes, and it hurts (a climb up is never made this way)
+    const t = tileAt(b, nx, nz);
+    if (t && t !== u.tile && t.h < u.tile.h && !t.wall && !linked(u.tile, t) && Math.hypot(u.kv.x, u.kv.z) >= BATTLE.dropSpeed) {
+      const levels = u.tile.h - t.h;
+      u.x = nx; u.z = nz; u.tile = t; u.route = null;
+      u.stun = Math.max(u.stun, BATTLE.dropStun);
+      u.kv.x *= 0.4; u.kv.z *= 0.4;
+      b.events.push({ type: 'drop', id: u.id, levels });
+      hurt(b, u, u.maxHp * BATTLE.dropDmg * levels, u.shover && alive(u.shover) ? u.shover : u, false, true);
+      continue;
+    }
+    place(b, u, nx, nz);
+    if (u.x === x) u.kv.x = 0;
+    if (u.z === z) u.kv.z = 0;
+    u.kv.x *= k; u.kv.z *= k;
+    if (Math.hypot(u.kv.x, u.kv.z) < 0.05) u.kv = undefined;
+  }
+}
+
+/** Units push each other apart, and off trees. A unit busy fighting gives less ground.
+ *  Bodies meeting fast (a shove, a rider at the gallop into the other side) knock each other on, by weight. */
+function separate(b: Battle, pace?: Map<Unit, readonly [number, number]>) {
   const r = BATTLE.unitRadius * 2;
   const live = b.units.filter((u) => alive(u) && u.rising <= 0);
-  const firm = new Map(live.map((u) => [u, u.foe && alive(u.foe) && inReach(u, u.foe, b) ? 0.35 : 0.65]));
+  const firm = new Map(live.map((u) => [u, u.foe && alive(u.foe) && inReach(u, u.foe, b) ? BATTLE.engagedGive : 0.65]));
   for (let i = 0; i < live.length; i++) {
     const a = live[i];
     for (let j = i + 1; j < live.length; j++) {
@@ -766,6 +811,16 @@ function separate(b: Battle) {
       const d = Math.hypot(dx, dz);
       if (d >= r) continue;
       const nx = d ? dx / d : 1, nz = d ? dz / d : 0;
+      if (pace) { // a collision: the closing speed along the line between them, own walking counted only against the other side
+        const vel = (u: Unit, other: Unit) => (u.side !== other.side ? pace.get(u) ?? [0, 0] : [u.kv?.x ?? 0, u.kv?.z ?? 0]);
+        const va = vel(a, o), vo = vel(o, a), close = (va[0] - vo[0]) * nx + (va[1] - vo[1]) * nz;
+        if (close > BATTLE.bumpSpeed) {
+          const ma = massOf(a), mo = massOf(o), j = (close * (1 + BATTLE.bounce)) / (1 / ma + 1 / mo) / 2;
+          a.shover = o; o.shover = a;
+          a.kv = capKv({ x: (a.kv?.x ?? 0) - (nx * j) / ma, z: (a.kv?.z ?? 0) - (nz * j) / ma });
+          o.kv = capKv({ x: (o.kv?.x ?? 0) + (nx * j) / mo, z: (o.kv?.z ?? 0) + (nz * j) / mo });
+        }
+      }
       const overlap = r - d, wa = firm.get(a)!, wo = firm.get(o)!, sum = wa + wo;
       place(b, a, a.x - nx * overlap * (wa / sum), a.z - nz * overlap * (wa / sum));
       place(b, o, o.x + nx * overlap * (wo / sum), o.z + nz * overlap * (wo / sum));
@@ -1050,7 +1105,7 @@ function horn(b: Battle, u: Unit) {
   const g = b.island.graves.reduce((best, t) => (d2(u, toWorld(t)) < d2(u, toWorld(best)) ? t : best));
   genEvent(b, u, 'horn');
   G.hornGuards.forEach((kind, i) => {
-    const n = addUnit(b, 'enemy', kind, g, false, 0, FOES.tierPower ** (G.hornTier - 1));
+    const n = addUnit(b, 'enemy', kind, g, false, 0, FOES.tierPower ** (G.hornTier - 1) * FOES.might);
     n.tier = G.hornTier;
     place(b, n, n.x + Math.cos(i * 2.4) * 0.4, n.z + Math.sin(i * 2.4) * 0.4);
     n.rising = 1.2;
@@ -1077,13 +1132,6 @@ function callUp(b: Battle, u: Unit) {
   b.events.push({ type: 'skill', id: u.id });
 }
 
-/** Between blows, a melee fighter edges round its foe instead of standing still. Odd ids circle one way, even the other. */
-function circle(b: Battle, u: Unit, o: Unit, dt: number) {
-  const dx = u.x - o.x, dz = u.z - o.z, r = Math.hypot(dx, dz);
-  if (r < 0.2) return;
-  const a = Math.atan2(dx, dz) + ((u.id % 2 ? 1 : -1) * BATTLE.circleSpeed * dt) / r;
-  place(b, u, o.x + Math.sin(a) * r, o.z + Math.cos(a) * r);
-}
 
 /** Damage o. `plain`: burning, or a share taken for someone else: nothing pushes back, blocks or answers it. */
 export function hurt(b: Battle, o: Unit, dmg: number, by: Unit, ranged: boolean, plain = false) {
@@ -1127,13 +1175,10 @@ export function hurt(b: Battle, o: Unit, dmg: number, by: Unit, ranged: boolean,
   }
   o.hp -= dmg;
   b.events.push({ type: 'hit', id: o.id, by: by.id, dmg, ranged });
-  // a heavy melee blow shoves the target back (less if armoured); place() keeps it off cliffs
+  // a heavy melee blow sends the target sliding back, by its weight; drift() keeps it off cliffs
   const firm = has(o, 'unyielding') && o.hp < o.maxHp * 0.5;
-  if (!plain && !firm && o.hp > 0 && !ranged && dmg >= BATTLE.heavyHit) {
-    const dx = o.x - by.x, dz = o.z - by.z, l = Math.hypot(dx, dz) || 1;
-    const push = BATTLE.knockback * Math.min(1.5, dmg / BATTLE.heavyHit) * Math.max(0.4, 1 - defOf(o) * 0.08);
-    place(b, o, o.x + (dx / l) * push, o.z + (dz / l) * push);
-  }
+  if (!plain && !firm && o.hp > 0 && !ranged && dmg >= BATTLE.heavyHit)
+    shove(o, o.x - by.x, o.z - by.z, BATTLE.knockback * Math.min(1.5, dmg / BATTLE.heavyHit), by);
   if (o.hp <= 0 && !o.fallen) {
     o.hp = 0;
     o.fallen = true;
@@ -1142,7 +1187,14 @@ export function hurt(b: Battle, o: Unit, dmg: number, by: Unit, ranged: boolean,
     if (has(by, 'momentum')) // 함성: the hero's kill fires up the blades around it
       for (const a of b.units) if (!a.hero && alive(a) && a.side === by.side && !UNITS[a.kind].ranged && d2(a, by) <= 4) a.rallyUntil = b.t + 5;
     for (const a of b.units) if (a !== by && alive(a) && a.side === by.side && d2(a, o) <= CAMPAIGN.nearRadius) a.near++;
-    b.events.push({ type: 'fall', id: o.id });
+    // the killing blow throws the body: further for a heavy blow and a light body, a little for an arrow
+    const dx = o.x - by.x, dz = o.z - by.z, l = Math.hypot(dx, dz) || 1;
+    const H = BATTLE.homerun, homer = !ranged && dmg >= BATTLE.heavyHit * H.ratio && massOf(o) <= H.maxMass;
+    const fly = (0.75 + 0.5 * b.rand()) * (homer ? H.fly : Math.min(BATTLE.launchMax, (BATTLE.launch * Math.min(2.5, Math.max(0.3, dmg / BATTLE.heavyHit)) * (ranged ? 0.35 : 1)) / massOf(o)));
+    o.kv = undefined;
+    const x0 = o.x, z0 = o.z;
+    for (let s = 0.3; s < fly + 0.3; s += 0.3) place(b, o, x0 + (dx / l) * Math.min(s, fly), z0 + (dz / l) * Math.min(s, fly)); // tile by tile, stopped by a cliff or the shore
+    b.events.push({ type: 'fall', id: o.id, fly: Math.hypot(o.x - x0, o.z - z0), ...(homer ? { homer: true } : {}) });
     fell(b, o, by);
   }
 }
