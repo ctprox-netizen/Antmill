@@ -62,14 +62,16 @@ export const kindColor = (k: UnitKind) => SPECS[k].cape ?? null;
 const SHOULDER_R = new THREE.Vector3(0.3, 0.62, 0), SHOULDER_L = new THREE.Vector3(-0.3, 0.62, 0);
 
 /** A sculpted model that stands in for a kind's built figure: body and two arms, each arm hung from its shoulder. */
-interface Model { body: THREE.BufferGeometry; armR: THREE.BufferGeometry; armL: THREE.BufferGeometry; shR: THREE.Vector3; shL: THREE.Vector3; map: THREE.Texture | null }
+interface Limb { geo: THREE.BufferGeometry; pivot: THREE.Vector3 }
+interface Model { body: THREE.BufferGeometry; armR: THREE.BufferGeometry; armL: THREE.BufferGeometry; shR: THREE.Vector3; shL: THREE.Vector3; map: THREE.Texture | null; legs: Limb[] }
 const models = new Map<UnitKind, Model>();
-/** Use a loaded model (nodes named body, armR, armL; each arm's node sits at its shoulder) for every figure of this kind. */
+/** Use a loaded model (nodes named body, armR, armL and optionally legR, legL; each limb's node sits at its joint) for every figure of this kind. */
 export function setUnitModel(kind: UnitKind, scene: THREE.Object3D) {
   scene.updateMatrixWorld(true);
   // each part's node carries its shoulder in extras.pivot; the geometry is baked out of the (quantized) node transform, around that point
   const part = (name: string) => {
     const node = scene.getObjectByName(name);
+    if (!node && name.startsWith('leg')) return null;
     let mesh: THREE.Mesh | undefined;
     node?.traverse((o) => { if (!mesh && o instanceof THREE.Mesh) mesh = o; });
     if (!node || !mesh) throw new Error(`model for ${kind} has no ${name}`);
@@ -84,7 +86,8 @@ export function setUnitModel(kind: UnitKind, scene: THREE.Object3D) {
     return { geo, pivot, mat: mesh.material as THREE.MeshStandardMaterial };
   };
   const b = part('body'), r = part('armR'), l = part('armL');
-  models.set(kind, { body: b.geo, armR: r.geo, armL: l.geo, shR: r.pivot, shL: l.pivot, map: b.mat.map });
+  const legs = [part('legR'), part('legL')].filter((p) => !!p).map((p) => ({ geo: p.geo, pivot: p.pivot }));
+  models.set(kind, { body: b!.geo, armR: r!.geo, armL: l!.geo, shR: r!.pivot, shL: l!.pivot, map: b!.mat.map, legs });
 }
 
 // ---------- building: plain meshes first, then baked into one vertex-coloured mesh per moving part ----------
@@ -357,6 +360,7 @@ export class Figure {
   private shR = SHOULDER_R;
   private shL = SHOULDER_L;
   private sculpted = false;
+  private legsAt: { leg: THREE.Group; hip: THREE.Vector3 }[] = []; // a model's own legs: right, then left
   // every soldier keeps its own rhythm, so a line of them never moves in step
   private tempo = 0.85 + Math.random() * 0.3;
   private seed = Math.random() * 100;
@@ -385,6 +389,12 @@ export class Figure {
         const m = new THREE.Mesh(geo, this.solid);
         m.castShadow = true;
         into.add(m);
+      }
+      for (const l of model.legs) {
+        const leg = new THREE.Group(), m = new THREE.Mesh(l.geo, this.solid);
+        m.castShadow = true;
+        leg.add(m); leg.position.copy(l.pivot); this.body.add(leg);
+        this.legsAt.push({ leg, hip: l.pivot });
       }
     } else {
       this.solid = new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true });
@@ -470,6 +480,7 @@ export class Figure {
     if (this.horse) { this.horse.position.set(0, 0, 0); this.horse.rotation.set(0, 0, 0); for (const l of this.legs) l.rotation.x = 0; }
     armR.position.copy(this.shR); armR.rotation.set(0, 0, 0);
     armL.position.copy(this.shL); armL.rotation.set(0, 0, 0);
+    for (const { leg, hip } of this.legsAt) { leg.position.copy(hip); leg.rotation.set(0, 0, 0); }
 
     this.flash = Math.max(0, this.flash - dt * 6);
     this.solid.emissive.setScalar(this.flash * 0.7);
@@ -526,6 +537,8 @@ export class Figure {
       body.rotation.x = 0.12;
       armR.rotation.x = -Math.sin(this.phase) * 0.25;
       armL.rotation.x = Math.sin(this.phase) * 0.25;
+      // legs stride against the arms: the right leg back as the right arm comes forward
+      this.legsAt.forEach(({ leg }, i) => { leg.rotation.x = (i ? -1 : 1) * Math.sin(this.phase) * 0.55; });
     } else this.phase = 0; // standing still means standing still: no idle sway
 
     // fighting stance: knees bent, weight shifting foot to foot, weapon up and ready
