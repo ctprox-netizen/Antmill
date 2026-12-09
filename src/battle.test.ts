@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { linked, makeIsland, steps } from './island.ts';
-import { heroFace, offeredFace, nextHeroSquad, nextSquad, squadOf, SQUADS, campaignWon, learn, perkChoice, newArmy, rollStart, heroPower, promote, settle, hire, hireCost, rankOf, visit, hireVet, joinHero, PRISONERS, makeCamp, meet, canChoose, promotions, randomBand, type Army } from './army.ts';
+import { heroFace, offeredFace, nextHeroSquad, nextSquad, squadOf, SQUADS, campaignWon, learn, perkChoice, newArmy, rollStart, heroPower, promote, settle, hire, hireCost, rankOf, joinHero, PRISONERS, makeCamp, meet, canChoose, promotions, randomBand, type Army } from './army.ts';
 import { attack, fear, has, hitChance, setFormation, startSkirmish, startBattle, step, result, tileAt, order, hurt, sight, type Battle, type Unit } from './battle.ts';
 import { DIRS, key, rng, toWorld } from './hex.ts';
 import { HERO_LOOKS, HERO_NAMES, BATTLE, CAMPAIGN, GENERAL, GOAL, MORALE, REP, FIELD_LIST, FIELDS, FOES, HERO_PERKS, PERKS, PERK_LEVELS, HERO_LEVEL, foeTier, foeTiers, lineup, ORIGINS, PROMOTIONS, ROUTE, UNITS, MASTERY, finalKind, promoteXp, type Origin, type UnitKind } from './data.ts';
@@ -402,7 +402,8 @@ test('a rider charges after a run-up on level ground, rides off, and comes round
   const { b, me, foe } = duel('lancer', 'skeleton', 0);
   // put the foe 3 away on level ground, in whichever direction has some
   const spot = [...Array(24)].map((_, i) => ({ x: me.x + 3 * Math.sin(i / 4), z: me.z + 3 * Math.cos(i / 4) }))
-    .find((p) => { const t = tileAt(b, p.x, p.z); return t && t.h === me.tile.h && t.ramp < 0 && !t.tree; })!;
+    .find((p) => { const t = tileAt(b, p.x, p.z); return t && t.h === me.tile.h && t.ramp < 0 && !t.tree
+      && [...Array(12)].every((_, k) => tileAt(b, p.x + 2.5 * Math.sin(k / 2), p.z + 2.5 * Math.cos(k / 2))); })!; // away from the shore: a charge could send it into the sea
   Object.assign(foe, spot, { tile: tileAt(b, spot.x, spot.z) });
   const blows: number[] = [];
   for (let i = 0; i < 400 && blows.length < 2; i++) { step(b, 0.05); for (const e of b.events.splice(0)) if (e.type === 'hit' && e.by === me.id) blows.push(e.dmg); }
@@ -559,10 +560,10 @@ test('a shaman calls a fallen body back up, weaker, once', () => {
   assert.equal(b.units.filter((u) => u.kind === 'skeleton' && !u.fallen).length, 0, 'once only');
 });
 
-test('the map tells what mostly rises on a field, only kinds already risen that far in', () => {
+test('the map tells what mostly rises on a field, only kinds already risen that far in, and what beats each', () => {
   for (const f of FIELD_LIST) assert.ok(lineup(f, 1).length >= 1);
-  assert.deepEqual(lineup('pass', 1), ['돌격']);
-  assert.deepEqual(lineup('pass', 9), ['방패', '궁수']);
+  assert.deepEqual(lineup('pass', 1), ['돌격(창)']);
+  assert.deepEqual(lineup('pass', 9), ['방패(도끼)', '궁수(방패)']);
 });
 
 test('a hero learns one of two skills of its weapon at levels 3, 5 and 7, and nothing else', () => {
@@ -867,7 +868,7 @@ test('거점 사수: the dead go for the chapel, and losing it loses the island'
   assert.equal(result(b).shrine, 0);
 });
 
-test('진형: only the shape changes; a wall stands wide and shallow, 산개 far apart, 쐐기 an open ∧, 자유 keeps where each stands', () => {
+test('진형: only the shape changes; a wall stands wide and shallow, 산개 far apart, 자유 keeps where each stands', () => {
   const army = start('coast', 1, 4);
   army.gold = 1000;
   while (army.soldiers.length < 9 && hire(army, village('coast')));
@@ -882,7 +883,7 @@ test('진형: only the shape changes; a wall stands wide and shallow, 산개 far
   hurt(b, a, 20, foe, true); hurt(b, c, 20, foe, true);
   assert.equal(a.hp, c.hp);
   // the shape, measured across (side to side) and along (front to back) the line facing the graves
-  const shape = (f: 'base' | 'square' | 'wall' | 'loose' | 'wedge') => {
+  const shape = (f: 'base' | 'wall' | 'loose') => {
     setFormation(b, ids, f);
     const us = b.units.filter((u) => ids.includes(u.id)), mid = { x: us.reduce((s, u) => s + u.post!.x, 0) / us.length, z: us.reduce((s, u) => s + u.post!.z, 0) / us.length };
     const g = toWorld(b.island.graves[0]), l = Math.hypot(g.x - mid.x, g.z - mid.z), fx = (g.x - mid.x) / l, fz = (g.z - mid.z) / l;
@@ -890,23 +891,17 @@ test('진형: only the shape changes; a wall stands wide and shallow, 산개 far
     const gaps = us.map((u) => Math.min(...us.filter((o) => o !== u).map((o) => Math.hypot(u.post!.x - o.post!.x, u.post!.z - o.post!.z))));
     return { wide: Math.max(...across) - Math.min(...across), deep: Math.max(...along) - Math.min(...along), gap: gaps.reduce((s, x) => s + x, 0) / gaps.length, us };
   };
-  const base = shape('square'), wall = shape('wall'), loose = shape('loose'), wedge = shape('wedge');
-  assert.ok(wedge.us.every((u) => u.form === 'wedge' && u.march), 'everyone takes the last one chosen and forms up');
-  // the wedge is open: nobody stands on the middle line but the point and the heroes
-  { const mid = { x: wedge.us.reduce((s, u) => s + u.post!.x, 0) / wedge.us.length, z: wedge.us.reduce((s, u) => s + u.post!.z, 0) / wedge.us.length };
-    const g = toWorld(b.island.graves[0]), l = Math.hypot(g.x - mid.x, g.z - mid.z), fx = (g.x - mid.x) / l, fz = (g.z - mid.z) / l;
-    const onLine = wedge.us.filter((u) => !u.hero && Math.abs((u.post!.x - mid.x) * -fz + (u.post!.z - mid.z) * fx) < 0.2);
-    assert.ok(onLine.length <= 1, `on the middle line: ${onLine.length}`); }
+  const wall = shape('wall'), loose = shape('loose');
+  assert.ok(loose.us.every((u) => u.form === 'loose' && u.march), 'everyone takes the last one chosen and forms up');
   // 자유: no shape; where they stand now, each keeps its place in the group
-  for (const u of wedge.us) { u.x = u.post!.x; u.z = u.post!.z; }
-  const before = wedge.us.map((u) => [u.x, u.z]);
+  for (const u of loose.us) { u.x = u.post!.x; u.z = u.post!.z; }
+  const before = loose.us.map((u) => [u.x, u.z]);
   const g0 = toWorld(b.island.graves[0]);
   setFormation(b, ids, 'base');
-  const moved = Math.max(...wedge.us.map((u, i) => Math.hypot(u.post!.x - before[i][0], u.post!.z - before[i][1])));
+  const moved = Math.max(...loose.us.map((u, i) => Math.hypot(u.post!.x - before[i][0], u.post!.z - before[i][1])));
   assert.ok(moved < 0.4, `자유 in place moves them ${moved.toFixed(2)}`); void g0;
-  assert.ok(wall.wide > base.wide && wall.deep < base.deep, `wall ${wall.wide.toFixed(1)}x${wall.deep.toFixed(1)} base ${base.wide.toFixed(1)}x${base.deep.toFixed(1)}`);
-  assert.ok(loose.gap > base.gap * 1.5, `loose gap ${loose.gap.toFixed(2)} base ${base.gap.toFixed(2)}`);
-  assert.ok(wedge.deep > base.deep, 'a wedge runs deep');
+  assert.ok(wall.wide > wall.deep * 2 && wall.deep < loose.deep, `wall ${wall.wide.toFixed(1)}x${wall.deep.toFixed(1)} loose ${loose.wide.toFixed(1)}x${loose.deep.toFixed(1)}`);
+  assert.ok(loose.gap > wall.gap * 1.5, `loose gap ${loose.gap.toFixed(2)} wall ${wall.gap.toFixed(2)}`);
 });
 
 test('부대: a new soldier joins 1부대, moves on 1→2→3→1, and stands in its squad in the fight; a hero only if put in one', () => {
@@ -983,7 +978,7 @@ test('사기: falls bring it down to 흔들림 and 동요, a hero near steadies;
   assert.ok(boss.units.every((u) => u.side === 'ally' || u.fallen));
 });
 
-test('출신 평판: hiring raises it (a win does not); 호의 hires cheaper, 신뢰 spares one more, 맹우 sends a seasoned soldier', () => {
+test('출신 평판: hiring raises it (a win does not); 호의 hires cheaper', () => {
   const army = start('coast', 1, 7);
   army.gold = 1000;
   const v = (): Place => ({ type: 'village', origin: 'coast', field: null, stock: 2, lane: 0, next: [] });
@@ -991,16 +986,36 @@ test('출신 평판: hiring raises it (a win does not); 호의 hires cheaper, �
   for (let i = 0; i < 3; i++) hire(army, v());
   assert.equal(rankOf(army, 'coast'), 1);
   assert.equal(hireCost(army, 'coast'), CAMPAIGN.hireCost - REP.hireOff);
-  army.rep = { coast: REP.ranks[2] };
-  const a = v(); visit(army, a); assert.equal(a.stock, 3); visit(army, a); assert.equal(a.stock, 3, 'once per village');
-  army.rep = { coast: REP.ranks[3] };
-  const c = v(); visit(army, c);
-  assert.ok(c.vet && UNITS[c.vet].tier === 2 && UNITS[c.vet].origin === 'coast');
-  const n = army.soldiers.length; assert.ok(hireVet(army, c)); assert.equal(army.soldiers.length, n + 1); assert.equal(c.vet, undefined);
   // a win alone does not move it
   const r = start('forest', 1, 8);
   settle(r, { ...result(startBattle(makeIsland(8), r, 8)), won: true, fallen: [] }, false);
   assert.equal(r.rep, undefined);
+});
+
+test('shoved hard off the shore: one of the dead sinks for good (a kill), a soldier swims back and sits the fight out', () => {
+  const { b, me, foe } = duel('swordsman', 'skeleton', 1);
+  me.stun = 1e9; foe.stun = 1e9;
+  const tiles = [...b.island.tiles.values()];
+  let edge: (typeof tiles)[number] | undefined, out: { q: number; r: number } | undefined;
+  for (const t of tiles) for (const d of DIRS) { const n = { q: t.q + d.q, r: t.r + d.r }; if (!edge && !t.wall && !t.tree && !b.island.tiles.has(key(n))) { edge = t; out = n; } }
+  assert.ok(edge && out, 'a shore');
+  const a = toWorld(edge!), c = toWorld(out!), l = Math.hypot(c.x - a.x, c.z - a.z), dx = (c.x - a.x) / l, dz = (c.z - a.z) / l;
+  const put = (u: Unit, v: number) => { u.x = a.x + dx * l * 0.4; u.z = a.z + dz * l * 0.4; u.tile = edge!; u.kv = { x: dx * v, z: dz * v }; u.shover = me; };
+  put(foe, 1);
+  for (let i = 0; i < 20; i++) step(b, 0.05);
+  assert.ok(!foe.fallen && foe.tile === edge, 'a slow shove stops at the water');
+  const kills = me.kills;
+  put(foe, 6);
+  for (let i = 0; i < 6; i++) step(b, 0.05);
+  assert.ok(foe.fallen && foe.sea && foe.raised, 'sunk, past raising');
+  assert.equal(me.kills, kills + 1, 'a kill for the shove');
+  // a soldier: out of the fight, but it lived
+  const ally = b.units.find((u) => u.side === 'ally' && u !== me && !u.hero)!;
+  ally.fallen = false; ally.stun = 1e9; const hp = ally.hp;
+  put(ally, 6); ally.shover = foe;
+  for (let i = 0; i < 6; i++) step(b, 0.05);
+  assert.ok(ally.fallen && ally.sea && ally.hp === hp, 'swam off, unhurt');
+  assert.ok(!result(b).fallen.includes(ally.armyId), 'not counted among the fallen');
 });
 
 test('shoved hard over a cliff edge, a body falls to the ground below, hurt by the drop and stunned; never shoved up one', () => {

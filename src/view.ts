@@ -35,6 +35,7 @@ interface UnitView {
   running: boolean;
   fallV?: number; // falling speed, when it went over an edge
   body?: Body; // thrown by the killing blow: flies, bounces, rolls to a stop, lies a while, then goes
+  sea?: { vel: THREE.Vector3; wet: boolean }; // shoved off the shore: an arc out over the water, a splash, then under
 }
 
 const ALLY = new THREE.Color('#4f8fe6');
@@ -68,6 +69,8 @@ export class View {
   private stopCool = 0;
   private fans: { mesh: THREE.Mesh; u: Battle['units'][number]; t: number }[] = []; // the general's swing, marked on the ground while the axe goes up
   // health bars drawn as page elements over the canvas: crisp text at any zoom (allies; enemies get a thin line)
+  private called = new Map<string, number>(); // 상성 callouts: when each unit last had each word
+  private clock = 0;
   private tags = new Map<string, { el: HTMLElement; fill: HTMLElement; text: HTMLElement; shown: string }>();
   private pops: { el: HTMLElement; v: UnitView; t: number }[] = []; // a hero's skill name, rising over its head for a moment
   private marker: THREE.Mesh;
@@ -148,6 +151,7 @@ export class View {
     for (const p of this.bits) this.scene.remove(p.m);
     this.bits = [];
     this.overlay.replaceChildren();
+    this.called.clear();
     this.tags.clear();
     this.ground = null;
     this.focus.set(0, 0, 0);
@@ -269,6 +273,7 @@ export class View {
   }
 
   frame(dt: number, real = dt) {
+    this.clock += real;
     const b = this.b;
     if (!b) return;
     for (const e of b.events.splice(0)) this.onEvent(e);
@@ -292,6 +297,7 @@ export class View {
       if (!v) { v = this.makeUnit(u); this.units.set(u.id, v); }
       if (u.fallen) {
         if (!v.root.visible) continue; // gone from the field: nothing left to move or draw
+        if (v.sea) { this.overboard(v, dt); continue; }
         if (v.body) this.tumble(v, dt);
         v.fig.update(dt, false);
         v.ring.visible = false;
@@ -459,7 +465,36 @@ export class View {
       done.push(p);
       p.t.el.style.transform = `translate(${p.x}px, ${p.y}px)`;
     }
+    this.waveWarn(b, r, seen);
     for (const [id, t] of this.tags) if (!seen.has(id)) { t.el.remove(); this.tags.delete(id); }
+  }
+
+  /** The next wave, well before its mist: which grave, how many, how long. Held to the screen's edge (with an arrow) when the grave is out of view. */
+  private waveWarn(b: Battle, r: DOMRect, seen: Set<string>) {
+    if (b.phase !== 'fight' || b.hunt || b.wave >= b.waves.length) return;
+    const left = b.nextWave - b.t;
+    if (left > BATTLE.waveNotice || left < 0) return;
+    const g = toWorld(b.island.graves[b.wave % b.island.graves.length]);
+    const p = new THREE.Vector3(g.x, groundAt(b.island, g.x, g.z) + 1.6, g.z).project(this.camera);
+    let x = ((p.x + 1) / 2) * r.width, y = ((1 - p.y) / 2) * r.height;
+    if (p.z > 1) { x = r.width - x; y = r.height - y; } // behind the camera: the other way
+    const mx = 46, top = 78, bottom = r.height - 120;
+    const cx = Math.min(r.width - mx, Math.max(mx, x)), cy = Math.min(bottom, Math.max(top, y)), off = cx !== x || cy !== y || p.z > 1;
+    seen.add('wave');
+    let t = this.tags.get('wave');
+    if (!t) {
+      const el = document.createElement('div'), fill = document.createElement('i'), text = document.createElement('span');
+      el.className = 'wave-warn'; el.append(fill, text);
+      this.overlay.append(el);
+      t = { el, fill, text, shown: '' };
+      this.tags.set('wave', t);
+    }
+    const now = `망자 ${b.waves[b.wave].length} · ${Math.ceil(left)}초`;
+    if (now !== t.shown) { t.shown = now; t.text.textContent = now; }
+    t.fill.textContent = off ? '➤' : '▼';
+    t.fill.style.transform = off ? `rotate(${Math.atan2(y - cy, x - cx)}rad)` : '';
+    t.el.classList.toggle('soon', left <= BATTLE.waveWarning);
+    t.el.style.transform = `translate(${cx}px, ${cy}px) translate(-50%, -50%)`;
   }
 
 
@@ -553,6 +588,7 @@ export class View {
         if (!v) break;
         const enemy = v.unit.side === 'enemy';
         const fly = e.fly ?? 0;
+        if (v.sea) { v.fig.fall(false); break; } // into the sea: limp, no heap of bones
         if (fly > 0.05) { // thrown: it goes down limp now and falls apart only once it has come to rest
           v.fig.fall(false);
           this.throwBody(v, fly, !!e.homer);
@@ -562,6 +598,21 @@ export class View {
         const at = v.root.position.clone().setY(v.y + 0.4);
         if (enemy) this.burst(at, '#ede6d6', 10, 2.0, null, 0.09, 1.6, v.y); // the skeleton falls apart into bones
         else this.burst(at.setY(v.y + 0.05), '#cdbf9a', 6, 1.0, null, 0.08, 0.6, v.y);
+        break;
+      }
+      case 'sea': { // off the shore: out over the water, a splash; a soldier swims for the camp
+        if (!v) break;
+        const p = v.root.position, dx = v.unit.x - p.x, dz = v.unit.z - p.z, l = Math.hypot(dx, dz) || 1;
+        v.body = undefined;
+        v.sea = { vel: new THREE.Vector3((dx / l) * 2.2, 3.2, (dz / l) * 2.2), wet: false };
+        v.fig.hurt(true);
+        if (v.unit.side === 'ally') {
+          const el = document.createElement('div');
+          el.className = 'perk-pop miss-pop';
+          el.textContent = '헤엄쳐 귀환';
+          this.overlay.append(el);
+          this.pops.push({ el, v, t: 0 });
+        } else this.shake = Math.max(this.shake, 0.08);
         break;
       }
       case 'drop': { // shoved off a cliff: it drops (the body eases down to the lower ground), lands with a thump of dust
@@ -608,6 +659,18 @@ export class View {
         el.textContent = '멈칫';
         this.overlay.append(el);
         this.pops.push({ el, v, t: 0.4 });
+        break;
+      }
+      case 'counter': { // 상성: called out, but not every blow of it
+        if (!v || this.pops.length > 12) break;
+        const k = `${e.id}${e.word}`, last = this.called.get(k) ?? -9;
+        if (this.clock - last < 3) break;
+        this.called.set(k, this.clock);
+        const el = document.createElement('div');
+        el.className = 'perk-pop counter-pop';
+        el.textContent = e.word;
+        this.overlay.append(el);
+        this.pops.push({ el, v, t: 0.1 });
         break;
       }
       case 'miss': {
@@ -679,6 +742,20 @@ export class View {
   }
 
   /** Little flying chips: sparks, dust, bones. Thrown outward (and along `dir` if given), they fall, bounce and shrink away. */
+  /** A body over the shore's edge: it arcs out, splashes on the water and goes under. */
+  private overboard(v: UnitView, dt: number) {
+    const s = v.sea!, p = v.root.position;
+    p.addScaledVector(s.vel, dt);
+    s.vel.y -= BODY.g * dt;
+    v.root.rotation.x += dt * 2.5;
+    if (!s.wet && p.y < SEA_Y) {
+      s.wet = true;
+      s.vel.set(0, -0.7, 0);
+      this.burst(new THREE.Vector3(p.x, SEA_Y + 0.02, p.z), '#eef6f4', 14, 2.2, new THREE.Vector3(0, 1, 0), 0.08, 0.6, SEA_Y);
+    }
+    if (p.y < SEA_Y - 1.6) { this.scene.remove(v.root); v.root.visible = false; }
+  }
+
   private burst(at: THREE.Vector3, color: string, n: number, speed: number, dir: THREE.Vector3 | null, size: number, life: number, floor: number) {
     let mat = BIT_MATS.get(color);
     if (!mat) { mat = new THREE.MeshLambertMaterial({ color, emissive: color === '#fff2b0' ? '#ffb030' : '#000000' }); BIT_MATS.set(color, mat); }

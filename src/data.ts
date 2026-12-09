@@ -156,7 +156,7 @@ export const BATTLE = {
   friction: 7, // a shoved body slides: its speed falls off this fast (so a shove of speed v carries v / friction)
   bumpSpeed: 2.2, // bodies meeting faster than this knock each other on (a rider at the gallop, a body sent flying)
   bounce: 0.2, // how much of a knock comes back
-  dropSpeed: 1.2, // shoved over a drop at least this fast, a body goes over the edge (a cliff down, never up)
+  dropSpeed: 1.2, seaSpeed: 0.8, // shoved over a drop at least this fast, a body goes over the edge (a cliff down, never up)
   dropDmg: 0.12, // ...and takes this share of its health per level it falls
   dropStun: 0.8, // ...and lies stunned this long
   maxShove: 7, // the fastest any shove can be: a slide of at most 1 (maxShove / friction)
@@ -170,6 +170,7 @@ export const BATTLE = {
   firstWave: 5, // seconds before the first wave rises
   waveEvery: 16, // seconds between waves (sooner once a wave is all down)
   waveWarning: 3, // mist gathers on the grave this long before its wave rises
+  waveNotice: 10, // the next wave's grave and count show this long before it rises
   mistLingers: 3, // and hangs about this long after
   chargeHitMul: 2, // a charger's first blow (riders: every blow after a run-up on flat ground)
   chargeRun: 1.5, // how far a rider must gallop since its last blow to charge again
@@ -242,7 +243,9 @@ const SHORT: Partial<Record<UnitKind, string>> = { charger: '돌격', shieldSkel
 /** What a field's dead mostly are on the nth island, for the map: its two biggest shares already risen. */
 export const lineup = (field: Field, n: number) =>
   (Object.entries(FIELDS[field].mix) as [UnitKind, number][])
-    .filter(([k]) => n >= (WAVES.from[k] ?? 1)).sort((a, b) => b[1] - a[1]).slice(0, 2).map(([k]) => SHORT[k]!);
+    .filter(([k]) => n >= (WAVES.from[k] ?? 1)).sort((a, b) => b[1] - a[1]).slice(0, 2).map(([k]) => `${SHORT[k]}(${BANE[k]})`);
+/** 상성: what beats each of the dead, as the map and the muster show it beside them */
+const BANE: Partial<Record<UnitKind, string>> = { charger: '창', shieldSkel: '도끼', archerSkel: '방패', armoredSkel: '석궁', spearSkel: '활', shaman: '기병' };
 
 /** Kinds of battlefield. Each shapes the ground and which of the dead rise there (share of a wave; the rest are skeletons). */
 export type Field = 'coast' | 'plain' | 'pass' | 'forest' | 'town';
@@ -278,17 +281,15 @@ export const ROUTE = {
 };
 
 /** 진형: only the shape a group stands in when ordered somewhere; no effect on how hard anyone fights. Each soldier and hero keeps its own. */
-export type Formation = 'base' | 'square' | 'wall' | 'loose' | 'wedge';
+export type Formation = 'base' | 'wall' | 'loose';
 export const FORMATIONS: Record<Formation, { name: string; icon: string }> = {
   base: { name: '자유', icon: '○' }, // no formation: each keeps where it stands in the group, drawn in close
-  square: { name: '사각', icon: '■' }, // a tight square: blades in front, heroes, then shooters
   wall: { name: '방패벽', icon: '▬' }, // one long front, two ranks at most
   loose: { name: '산개', icon: '∴' }, // spread wide apart, every other row half a step over
-  wedge: { name: '쐐기', icon: '▲' }, // an open ∧: a point toward the foe, two wings trailing back
 };
 export const FORMATION_LIST = Object.keys(FORMATIONS) as Formation[];
 export const FORM = {
-  gap: 0.78, rank: 0.78, // side by side, rank behind rank (사각, 방패벽, 쐐기's wings)
+  gap: 0.78, rank: 0.78, // 방패벽: side by side, rank behind rank
   looseGap: 2.0, // 산개: this far apart side to side, a little less front to back
   freeReach: 3.3, // 자유: a group spread wider than this is drawn in to it
 };
@@ -311,10 +312,9 @@ export const MORALE = {
 
 /** 출신 평판: how each people thinks of the army, built up over a run. */
 export const REP = {
-  ranks: [0, 3, 6, 10], // 낯섦 · 호의 · 신뢰 · 맹우
-  names: ['낯섦', '호의', '신뢰', '맹우'],
+  ranks: [0, 3], // 낯섦 · 호의
+  names: ['낯섦', '호의'],
   hireOff: 10, // 호의: cheaper to hire
-  vetCost: 90, // 맹우: a tier-2 soldier at the village, for this
 };
 
 /** 중간 목표: one step of every chapter holds these three, one of each; whichever way is taken, one of them is fought. */

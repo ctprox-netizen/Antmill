@@ -132,30 +132,13 @@ export function hire(army: Army, village: Place): boolean {
 
 // ---------- 출신 평판 ----------
 export const repOf = (army: Army, o: Origin) => army.rep?.[o] ?? 0;
-/** 0 낯섦, 1 호의, 2 신뢰, 3 맹우 */
+/** 0 낯섦, 1 호의 */
 export const rankOf = (army: Army, o: Origin) => REP.ranks.filter((r) => repOf(army, o) >= r).length - 1;
 /** Add to a people's regard; true if it reached a new rank. */
 export function gainRep(army: Army, o: Origin, n: number): boolean {
   const before = rankOf(army, o);
   (army.rep ??= {})[o] = repOf(army, o) + n;
   return rankOf(army, o) > before;
-}
-/** Coming into a village: trusted, it spares one more; sworn, it sends a seasoned soldier too (once per village). */
-export function visit(army: Army, v: Place) {
-  if (v.type !== 'village' || v.welcomed) return;
-  v.welcomed = true;
-  const rank = rankOf(army, v.origin!);
-  if (rank >= 2) v.stock++;
-  if (rank >= 3) { const up = PROMOTIONS[ORIGINS[v.origin!].recruit] ?? []; if (up.length) v.vet = up[Math.floor(army.rand() * up.length)]; }
-}
-export const canHireVet = (army: Army, v: Place) => !!v.vet && army.gold >= REP.vetCost && hasRoom(army);
-export function hireVet(army: Army, v: Place): boolean {
-  if (!canHireVet(army, v)) return false;
-  army.gold -= REP.vetCost;
-  addRecruit(army, v.vet!);
-  delete v.vet;
-  gainRep(army, v.origin!, 1);
-  return true;
 }
 
 /** A camp: drill (every soldier learns some) or forage (gold). Once per camp. Returns what happened, for the screen. */

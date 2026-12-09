@@ -3,7 +3,7 @@ import { HERO_LOOKS, BATTLE, CAMP, CAMPAIGN, ELITES, EVENTS, FORMATIONS, FORMATI
 import { makeIsland } from './island.ts';
 import {
   HERO_POOL, campaignWon, canHire, heroPower, heroesLeft, hire, joinHero, learn, newArmy, nextChapter, perkChoice, promote, promotions, nextXp, randomBand,
-  rollStart, settle, canChoose, makeCamp, meet, visit, hireVet, canHireVet, rankOf, type Army, type Hero, armyCap, choose, fits, hireCost, price, wares,
+  rollStart, settle, canChoose, makeCamp, meet, rankOf, type Army, type Hero, armyCap, choose, fits, hireCost, price, wares,
   SQUADS, squadOf, nextSquad, nextHeroSquad, offeredFace,
 } from './army.ts';
 import { PLACE_ART, RELIC_ART } from './relicArt.ts';
@@ -422,7 +422,7 @@ const foeLine = (f: Field, n: number, elite = false) => `${lineup(f, n).join('·
 function enter(col: number) {
   const p = go(army.route, col);
   keep('here');
-  if (p.type === 'village') { visit(army, p); keep('here'); showVillage(p); }
+  if (p.type === 'village') { keep('here'); showVillage(p); }
   else if (p.type === 'camp' || p.type === 'event') showStop(p);
   else showSetup(true);
 }
@@ -432,7 +432,7 @@ $('squads-btn').onclick = () => showSetup(false);
 // ---------- a village: hire its people ----------
 const people = (o: Origin) => ORIGINS[o].name.split(' ')[0];
 /** A people's regard, as the map and the village show it: 해안 호의 ★☆☆ */
-const repText = (o: Origin) => { const r = rankOf(army, o); return `${people(o)} ${REP.names[r]} ${'★'.repeat(r)}${'☆'.repeat(3 - r)}`; };
+const repText = (o: Origin) => `${people(o)} ${REP.names[rankOf(army, o)]}`;
 function showVillage(v: Place) {
   show('village');
   const o = ORIGINS[v.origin!];
@@ -441,10 +441,7 @@ function showVillage(v: Place) {
   $('village-gold').textContent = `금 ${army.gold} · 병사 ${army.soldiers.length}/${armyCap(army)}명`;
   const btn = el('button', { onclick: () => { hire(army, v); keep(); showVillage(v); }, disabled: !canHire(army, v) },
     `${UNITS[o.recruit].name} 고용`, el('small', {}, `금 ${hireCost(army, v.origin)}`));
-  // 맹우: a seasoned soldier the village sends
-  const vet = v.vet ? [el('button', { onclick: () => { hireVet(army, v); keep(); showVillage(v); }, disabled: !canHireVet(army, v) },
-    `${UNITS[v.vet].name} 합류`, el('small', {}, `맹우 · 금 ${REP.vetCost}`))] : [];
-  $('village-hire').replaceChildren(btn, ...vet);
+  $('village-hire').replaceChildren(btn);
 }
 /** A camp or a meeting on the road: two choices, one to take. The village panel shows it. */
 function showStop(p: Place, said = '') {
