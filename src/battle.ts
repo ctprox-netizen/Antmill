@@ -169,8 +169,7 @@ export function startBattle(island: Island, army: Army, seed: number, boss = fal
     if (rel(b, 'javQuiver') && u.ammo !== undefined) u.ammo++;
     if (rel(b, 'horn') && st.ranged) u.highShot = true;
   }
-  for (const u of b.units) if (u.side === 'ally') // 진형: each keeps its own (a sellsword, or an older save's soldier, by kind)
-    u.form = (u.hero ? army.heroes.find((h) => h.id === u.armyId)?.form : army.soldiers.find((s) => s.id === u.armyId)?.form) ?? (u.hero ? undefined : army.formation?.[u.kind]) ?? 'base';
+  for (const u of b.units) if (u.side === 'ally') u.form = 'base'; // 진형 is chosen in the fight only: every fight starts 자유
   order(b, b.units.filter((u) => u.side === 'ally').map((u) => u.id), toWorld(home), true);
   b.morale = b.moraleMax = MORALE.start + (rel(b, 'pennant') ? MORALE.pennant : 0);
   if (goal) setGoal(b, goal, mixRand);
