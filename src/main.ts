@@ -4,7 +4,7 @@ import { makeIsland } from './island.ts';
 import {
   HERO_POOL, campaignWon, canHire, heroPower, heroesLeft, hire, joinHero, learn, newArmy, nextChapter, perkChoice, promote, promotions, nextXp, randomBand,
   rollStart, settle, canChoose, makeCamp, meet, visit, hireVet, canHireVet, rankOf, type Army, type Hero, armyCap, choose, fits, hireCost, price, wares,
-  SQUADS, squadOf, nextSquad, nextHeroSquad,
+  SQUADS, squadOf, nextSquad, nextHeroSquad, offeredFace,
 } from './army.ts';
 import { PLACE_ART, RELIC_ART } from './relicArt.ts';
 import { rng } from './hex.ts';
@@ -215,7 +215,7 @@ function stage(into: string, p: Pick | null, extra: Node[] = []) {
   if (!p) return box.replaceChildren(el('p', { className: 'hint' }, '목록에서 병사를 고르세요'));
   const h = 'hero' in p ? p.hero : null;
   const kind = h ? h.kind : (p as { kind: UnitKind }).kind;
-  preview.show(kind);
+  preview.show(kind, h?.look ?? 0);
   const st = UNITS[kind], pow = h ? heroPower(h) : 1;
   const row = (k: string, v: string) => el('div', { className: 'stat' }, el('span', {}, k), el('b', {}, v));
   // 숙련 ★ soldiers among them: their stronger numbers beside the plain ones
@@ -297,7 +297,7 @@ function sealedLoot(r: RelicId, opened: () => void = () => {}) {
 }
 
 // ---------- start of a run: draw a hero and two soldiers ----------
-let draw: { heroId: number; kinds: UnitKind[] };
+let draw: ReturnType<typeof rollStart>;
 let rerolls = 0;
 let drawRand = rng(1);
 function showBegin() {
@@ -311,7 +311,7 @@ function showBegin() {
 
 function roll() {
   draw = rollStart(drawRand);
-  const h: Hero = { ...HERO_POOL.find((x) => x.id === draw.heroId)!, level: 1, xp: 0, perks: [] };
+  const h: Hero = { ...HERO_POOL.find((x) => x.id === draw.heroId)!, ...draw.face, level: 1, xp: 0, perks: [] };
   const cards: { pick: Pick; title: string; sub: string; elite: boolean }[] = [
     { pick: { hero: h }, title: h.name, sub: `장수 · ${UNITS[h.kind].name}`, elite: true },
     ...draw.kinds.map((k) => ({ pick: { kind: k }, title: UNITS[k].name, sub: `${UNITS[k].tier}티어`, elite: UNITS[k].tier === 2 })),
@@ -330,7 +330,7 @@ function roll() {
   $<HTMLButtonElement>('reroll').disabled = rerolls <= 0;
 }
 $('reroll').onclick = () => { if (rerolls-- > 0) roll(); };
-$('go').onclick = () => { army = newArmy(draw.heroId, draw.kinds, runSeed); showMap(); };
+$('go').onclick = () => { army = newArmy(draw.heroId, draw.kinds, runSeed, draw.face); showMap(); };
 
 // ---------- the route map ----------
 const ICON = { battle: '⚔', elite: '⚔', village: '⌂', camp: '△', event: '?', goal: '', boss: '☠' } as const;
@@ -636,7 +636,7 @@ function renderSetup() {
   const pickedHero = picked && 'hero' in picked ? picked.hero.id : undefined;
   const heroChip = (h: Hero) => {
     const c = el('button', { className: 'sol hero', title: h.name, onclick: () => { if (pickedHero === h.id) nextHeroSquad(h), keep(); else picked = { hero: h }; renderSetup(); } },
-      el('img', { src: portrait(h.kind), alt: '' }), el('i', {}, '장'));
+      el('img', { src: portrait(h.kind, 0, 2.4, h.look), alt: '' }), el('i', {}, '장'));
     c.setAttribute('aria-pressed', String(pickedHero === h.id));
     return c;
   };
@@ -714,9 +714,9 @@ $('start').onclick = () => {
 const cardUnits = (g: string) => battle.units.filter((u) => u.side === 'ally' && (g.startsWith('#') ? u.id === Number(g.slice(1)) : u.squad === Number(g.slice(1))));
 function renderCards() {
   const allies = battle.units.filter((u) => u.side === 'ally');
-  const card = (g: string, kind: UnitKind, name: string, lv?: number) => {
+  const card = (g: string, kind: UnitKind, name: string, lv?: number, look = 0) => {
     const c = el('button', { className: 'uc', onclick: () => select(cardUnits(g).filter((u) => !u.fallen).map((u) => u.id)) },
-      el('img', { src: portrait(kind), alt: '' }), el('span', { className: name.length > 4 ? 'nm long' : 'nm' }, name), el('span', { className: 'hp' }, el('i')));
+      el('img', { src: portrait(kind, 0, 2.4, look), alt: '' }), el('span', { className: name.length > 4 ? 'nm long' : 'nm' }, name), el('span', { className: 'hp' }, el('i')));
     if (lv) c.append(el('span', { className: 'lv' }, String(lv)));
     else c.append(el('span', { className: 'n' }), el('span', { className: 'fm' }));
     c.dataset.g = g;
@@ -726,13 +726,13 @@ function renderCards() {
     el('button', { className: 'uc form-btn', id: 'form-btn', onclick: () => formMenu() }, el('b', { className: 'fi' }, '◇'), el('span', { className: 'nm' }, '진형'), el('small', {}, '고른 유닛')),
     el('button', { className: 'uc all', onclick: () => select(battle.units.filter((u) => u.side === 'ally' && !u.fallen).map((u) => u.id)) },
       el('span', { className: 'ic' }), el('span', { className: 'nm' }, '전체'), el('small', { id: 'sel-count' })),
-    ...allies.filter((u) => u.hero).map((u) => { const h = army.heroes.find((x) => x.id === u.armyId)!; return card(`#${u.id}`, u.kind, h.name, h.level); }),
+    ...allies.filter((u) => u.hero).map((u) => { const h = army.heroes.find((x) => x.id === u.armyId)!; return card(`#${u.id}`, u.kind, h.name, h.level, h.look); }),
     // a card for each squad with anyone in it, showing the kind most of it is
     ...Array.from({ length: SQUADS }, (_, i) => i + 1).flatMap((q) => {
       const us = allies.filter((u) => u.squad === q);
       if (!us.length) return [];
       const n = new Map<UnitKind, number>(); for (const u of us.filter((x) => !x.hero)) n.set(u.kind, (n.get(u.kind) ?? 0) + 1);
-      return [card(`q${q}`, n.size ? [...n].sort((a, c) => c[1] - a[1])[0][0] : us[0].kind, `${q}부대`)];
+      return [card(`q${q}`, n.size ? [...n].sort((a, c) => c[1] - a[1])[0][0] : us[0].kind, `${q}부대`, undefined, n.size ? 0 : us[0].look)];
     }),
   );
 }
@@ -924,7 +924,7 @@ function finish(won: boolean) {
     next.disabled = true; // open it first
   });
   if (won) for (const h of army.heroes) if (perkChoice(h)) steps.push(() => {
-    const head = el('div', { className: 'perk-head' }, el('span', { className: 'halo' }, el('img', { src: portrait(h.kind), alt: '' })), el('div', {}, el('b', {}, h.name), el('span', {}, `레벨 ${h.level} · ${UNITS[h.kind].name}`)), el('em', {}, '레벨 업'));
+    const head = el('div', { className: 'perk-head' }, el('span', { className: 'halo' }, el('img', { src: portrait(h.kind, 0, 2.4, h.look), alt: '' })), el('div', {}, el('b', {}, h.name), el('span', {}, `레벨 ${h.level} · ${UNITS[h.kind].name}`)), el('em', {}, '레벨 업'));
     const box = el('div', { className: 'perk-box' });
     const fill = (got?: Perk) => box.replaceChildren(head, ...(got ? [el('p', { className: 'learned' }, `★ ${PERKS[got].name} 습득`)] : []),
       ...perkPick(h, (p) => { if (!rep.newHero) keep('map'); fill(p); if (!perkChoice(h)) next.disabled = false; }));
@@ -933,11 +933,11 @@ function finish(won: boolean) {
     next.disabled = true; // learn first (a second level-up waits on the same page)
   });
   if (rep.newHero && !done) steps.push(() => {
-    const left = heroesLeft(army);
-    const cards = left.map((h) => el('button', { className: 'hero-card' }, el('img', { src: portrait(h.kind), alt: '' }), el('b', {}, h.name), el('small', {}, UNITS[h.kind].name)));
+    const left = heroesLeft(army).map((h) => ({ ...h, ...offeredFace(army, h.id) })); // each comes under its own name and colour
+    const cards = left.map((h) => el('button', { className: 'hero-card' }, el('img', { src: portrait(h.kind, 0, 2.4, h.look), alt: '' }), el('b', {}, h.name), el('small', {}, UNITS[h.kind].name)));
     const grid = el('div', { className: 'choices recruit' }, ...cards);
     page('장수 영입', grid, confirmPick(cards, '영입', (i) => {
-      joinHero(army, left[i].id); keep('map'); sfx.learned(); cards[i].classList.add('taken');
+      joinHero(army, left[i].id, { name: left[i].name, look: left[i].look }); keep('map'); sfx.learned(); cards[i].classList.add('taken');
       setTimeout(() => { grid.classList.add('sealed'); next.disabled = false; toast(`${left[i].name} 합류`); }, 500);
     }));
     next.disabled = true;

@@ -3,12 +3,12 @@
 // its arm in code. Each kind's shapes are baked once into three meshes (body, right arm, left arm) that every unit shares.
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { UNITS, type UnitKind } from './data.ts';
+import { HERO_LOOKS, UNITS, type UnitKind } from './data.ts';
 
 const GOLD = '#e8c14a', STEEL = '#c9ced6', DARK = '#2a2830', WOOD = '#7a5532', SKIN = '#e9c7a0', BONE = '#ede6d6';
 type Helm = 'kettle' | 'great' | 'crest' | 'fur' | 'horned' | 'hood' | 'cap' | 'skull' | 'crown' | 'bare';
 type Weapon = 'staff' | 'javelins' | 'swordbow' | 'spear' | 'pike' | 'axe' | 'bigaxe' | 'axes' | 'dagger' | 'daggers' | 'bow' | 'longbow' | 'crossbow' | 'sword' | 'greatsword';
-interface Spec { body: string; trim: string; helm: Helm; weapon: Weapon; shield?: 'kite' | 'round' | 'tower' | 'spiked'; cape?: string; gold?: boolean; size: number; horse?: string; barding?: boolean }
+interface Spec { body: string; trim: string; helm: Helm; weapon: Weapon; shield?: 'kite' | 'round' | 'tower' | 'spiked'; cape?: string; gold?: boolean; size: number; horse?: string; barding?: boolean; plume?: string }
 
 // coast: blue, steel helmets, spears and crossbows / mountain: red-brown, beards, axes / forest: green-purple, hoods, bows and knives
 const SPECS: Record<UnitKind, Spec> = {
@@ -98,7 +98,7 @@ function build(s: Spec) {
     case 'crest': // great helm with a low ridge front to back, no feathers
       visor(metal);
       shape(head, new THREE.ConeGeometry(0.21, 0.12, 8), metal, 0, 0.24);
-      shape(head, new THREE.BoxGeometry(0.05, 0.12, 0.4), '#c0302a', 0, 0.28);
+      shape(head, new THREE.BoxGeometry(0.05, 0.12, 0.4), s.plume ?? '#c0302a', 0, 0.28);
       break;
     case 'crown':
       visor(STEEL);
@@ -340,10 +340,13 @@ export class Figure {
   private crumble = false;
   private rise = -1; // seconds into climbing out of the ground, or -1
 
-  constructor(readonly kind: UnitKind, tier = 0) {
+  constructor(readonly kind: UnitKind, tier = 0, look = 0) {
     this.spec = foeSpec(kind, tier);
-    let b = baked.get(`${kind}${tier}`);
-    if (!b) { b = build(this.spec); baked.set(`${kind}${tier}`, b); }
+    // a hero's colour: its cloak and trim (the first look is the red every hero once wore)
+    if (look && kind.startsWith('hero')) { const c = HERO_LOOKS[look % HERO_LOOKS.length].color; this.spec = { ...this.spec, trim: c, cape: c, plume: c }; }
+    const id = `${kind}${tier}${look ? `L${look}` : ''}`;
+    let b = baked.get(id);
+    if (!b) { b = build(this.spec); baked.set(id, b); }
     for (const [part, into] of [[b.body, this.body], [b.armR, this.armR], [b.armL, this.armL]] as const) {
       for (const [geo, mat] of [[part.solid, this.solid], [part.cloth, this.cloth]] as const) {
         if (!geo) continue;
