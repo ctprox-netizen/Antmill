@@ -1,10 +1,10 @@
 // The player's army between battles: soldiers, heroes, promotions, hiring, who died.
-import { HERO_LOOKS, HERO_NAMES, CAMP, CAMPAIGN, GOAL, HERO_LEVEL, REP, type Formation, HERO_PERKS, ORIGINS, PERK_LEVELS, PROMOTIONS, RELICS, RELIC_DROP, RELIC_LIST, UNITS, MASTERY, finalKind, promoteCost, promoteXp, type GoalKind, type HeroKind, type Origin, type Perk, type RelicFit, type RelicId, type RelicTier, type UnitKind } from './data.ts';
+import { HERO_LOOKS, HERO_NAMES, CAMP, CAMPAIGN, GOAL, HUTS, HERO_LEVEL, REP, type Formation, HERO_PERKS, ORIGINS, PERK_LEVELS, PROMOTIONS, RELICS, RELIC_DROP, RELIC_LIST, UNITS, MASTERY, finalKind, promoteCost, promoteXp, type GoalKind, type HeroKind, type Origin, type Perk, type RelicFit, type RelicId, type RelicTier, type UnitKind } from './data.ts';
 import { rng } from './hex.ts';
 import { finished, makeRoute, type Place, type Route } from './route.ts';
 
-export interface Soldier { id: number; kind: UnitKind; xp: number; star?: boolean; form?: Formation; squad?: number } // star: 숙련 ★; squad: 부대 1..SQUADS (none: 1부대) // soldiers are nameless
-export interface Hero { id: number; name: string; kind: HeroKind; level: number; xp: number; perks: Perk[]; form?: Formation; squad?: number; look?: number } // squad: 0/none = 따로; look: HERO_LOOKS index (none: 0)
+export interface Soldier { id: number; kind: UnitKind; xp: number; star?: boolean; form?: Formation; squad?: number; hurt?: boolean } // star: 숙련 ★; squad: 부대 1..SQUADS, 0 대기 (none: 1부대); hurt: 부상 // soldiers are nameless
+export interface Hero { id: number; name: string; kind: HeroKind; level: number; xp: number; perks: Perk[]; form?: Formation; squad?: number; look?: number; hurt?: boolean } // squad: 0/none = 따로; look: HERO_LOOKS index (none: 0)
 export interface Army {
   heroes: Hero[];
   soldiers: Soldier[];
@@ -107,12 +107,14 @@ export function joinHero(army: Army, id: number, face: HeroFace = offeredFace(ar
 export const SQUADS = 3;
 export const squadOf = (s: Soldier) => s.squad ?? 1;
 /** Move a soldier on to the next squad (1→2→3→1). */
-export function nextSquad(s: Soldier) { s.squad = (squadOf(s) % SQUADS) + 1; }
+export function nextSquad(s: Soldier) { s.squad = (squadOf(s) + 1) % (SQUADS + 1); } // 1→2→3→대기→1
+/** 출전: soldiers not waiting at camp. */
+export const mustered = (army: Army) => army.soldiers.filter((s) => squadOf(s) > 0);
 /** A hero stands apart (0) or in a squad: 따로→1→2→3→따로. */
 export function nextHeroSquad(h: Hero) { h.squad = ((h.squad ?? 0) + 1) % (SQUADS + 1); }
 
 function addRecruit(army: Army, kind: UnitKind) {
-  const s: Soldier = { id: army.nextId++, kind, xp: 0 };
+  const s: Soldier = { id: army.nextId++, kind, xp: 0, ...(mustered(army).length >= CAMPAIGN.muster ? { squad: 0 } : {}) }; // a full muster: it waits at camp
   army.soldiers.push(s);
 }
 
@@ -295,9 +297,10 @@ export interface BattleResult {
   fallen: number[]; // soldier ids that went down
   fallenHeroes: number[];
   shrine?: number; // 거점 사수: how much of the chapel still stands, 0..1
+  huts?: [number, number]; // 오두막: standing, of how many
 }
 
-export interface Report { gold: number; newHero: boolean; levelUps: Hero[]; survivors: number; rescued: UnitKind | null; found: RelicId | null; mastered: UnitKind[]; bonus: string | null }
+export interface Report { gold: number; newHero: boolean; levelUps: Hero[]; survivors: number; rescued: UnitKind | null; found: RelicId | null; mastered: UnitKind[]; bonus: string | null; injured: string[]; dead: UnitKind[]; huts?: [number, number] }
 
 /** Who an elite island may hold prisoner: a soldier one promotion up from any of the three peoples' recruits. */
 export const PRISONERS: UnitKind[] = Object.values(ORIGINS).flatMap((o) => PROMOTIONS[o.recruit] ?? []);
@@ -311,12 +314,24 @@ export function settle(army: Army, res: BattleResult, boss: boolean, elite = fal
   const holdXp = res.won && goal === 'hold' ? Math.round(GOAL.holdXp * (res.shrine ?? 1)) : 0;
   const goalGold = !res.won ? 0 : goal === 'hunt' ? GOAL.huntGold : goal === 'hold' ? GOAL.holdGold : 0;
   gold += goalGold;
+  const hutGold = res.won && res.huts ? res.huts[0] * HUTS.gold : 0;
+  gold += hutGold;
   if (res.won && elite && owns(army, 'ledger')) gold += RELIC_DROP.ledgerGold + (hasRoom(army) ? 0 : RELIC_DROP.ledgerNoRoom);
   army.gold = Math.max(0, army.gold + gold);
   const survivors = res.won ? [...res.xp.keys()].filter((id) => !res.fallen.includes(id)) : [];
   for (const [id, xp] of res.xp) {
     const s = army.soldiers.find((x) => x.id === id);
     if (s) s.xp += Math.round((xp + (survivors.includes(id) ? CAMPAIGN.survivorXp + holdXp : 0)) * (owns(army, 'journal') ? 1.2 : 1));
+  }
+  // 부상: one who fell is hurt for the next island; one who falls while hurt is gone for good. An island passed heals the rest.
+  const injured: string[] = [], dead: UnitKind[] = [];
+  for (const s of [...army.soldiers]) {
+    if (res.fallen.includes(s.id)) {
+      if (s.hurt) { army.soldiers.splice(army.soldiers.indexOf(s), 1); dead.push(s.kind); } else { s.hurt = true; injured.push(UNITS[s.kind].name); }
+    } else s.hurt = false;
+  }
+  for (const h of army.heroes) { // a hero is only ever hurt
+    if (res.fallenHeroes.includes(h.id)) { h.hurt = true; injured.push(h.name); } else h.hurt = false;
   }
   // 숙련 ★: the end of a tier-3 line keeps learning
   const mastered: UnitKind[] = [];
@@ -337,5 +352,5 @@ export function settle(army: Army, res: BattleResult, boss: boolean, elite = fal
   else if (res.won && !boss && army.rand() < RELIC_DROP.battle + (goal === 'seal' ? GOAL.sealRelic : 0)) { found = draw(army, tierOf(army, RELIC_DROP.battleTiers)); if (found) take(army, found); }
   if (res.won) army.island++;
   const bonus = !res.won || !goal ? null : goal === 'seal' ? '봉인 완료' : goal === 'hunt' ? `주술사 현상금 +${goalGold}금` : `성당 수호 +${goalGold}금 · 생존자 경험치 +${holdXp}`;
-  return { gold, newHero, levelUps, survivors: survivors.length, rescued, found, mastered, bonus };
+  return { gold, newHero, levelUps, survivors: survivors.length, rescued, found, mastered, bonus, injured, dead, huts: res.won ? res.huts : undefined };
 }

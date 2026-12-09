@@ -1,10 +1,10 @@
 // Screens, input and the game loop.
-import { HERO_LOOKS, BATTLE, CAMP, CAMPAIGN, ELITES, EVENTS, FORMATIONS, FORMATION_LIST, GOALS, MORALE, REP, type Formation, type Origin, FIELDS, FIELD_LIST, foeTiers, lineup, HERO_LEVEL, FOES, WAVES, ORIGINS, PERKS, PERK_LEVELS, HERO_PERKS, PROMOTIONS, RELICS, RELIC_DROP, RELIC_LIST, ROUTE, UNITS, MASTERY, finalKind, promoteCost, type Field, type Perk, type RelicId, type UnitKind } from './data.ts';
+import { HERO_LOOKS, BATTLE, CAMP, CAMPAIGN, HUTS, ELITES, EVENTS, FORMATIONS, FORMATION_LIST, GOALS, MORALE, REP, type Formation, type Origin, FIELDS, FIELD_LIST, musterFor, foeTiers, lineup, HERO_LEVEL, FOES, WAVES, ORIGINS, PERKS, PERK_LEVELS, HERO_PERKS, PROMOTIONS, RELICS, RELIC_DROP, RELIC_LIST, ROUTE, UNITS, MASTERY, finalKind, promoteCost, type Field, type Perk, type RelicId, type UnitKind } from './data.ts';
 import { makeIsland } from './island.ts';
 import {
   HERO_POOL, campaignWon, canHire, heroPower, heroesLeft, hire, joinHero, learn, newArmy, nextChapter, perkChoice, promote, promotions, nextXp, randomBand,
   rollStart, settle, canChoose, makeCamp, meet, rankOf, type Army, type Hero, armyCap, choose, fits, hireCost, price, wares,
-  SQUADS, squadOf, nextSquad, nextHeroSquad, offeredFace,
+  SQUADS, squadOf, nextSquad, nextHeroSquad, offeredFace, mustered,
 } from './army.ts';
 import { PLACE_ART, RELIC_ART } from './relicArt.ts';
 import { rng } from './hex.ts';
@@ -608,6 +608,9 @@ function renderSetup() {
     : `부대<small class="note">평판 ${(Object.keys(ORIGINS) as Origin[]).map((o) => `${people(o)} ${REP.names[rankOf(army, o)]}`).join(' · ')}</small>`;
   $('gold').textContent = `금 ${army.gold} · 병사 ${army.soldiers.length}/${armyCap(army)}`;
   $('start').hidden = !beforeBattle;
+  const cap = beforeBattle ? musterFor(here()?.field ?? 'coast') : CAMPAIGN.muster, going = mustered(army).length;
+  ($('start') as HTMLButtonElement).disabled = beforeBattle && going > cap;
+  $('start').textContent = beforeBattle && going > cap ? `출전 ${going}/${cap} · 대기로` : '전투 시작';
   $('back').hidden = beforeBattle;
 
   const rows: HTMLElement[] = [];
@@ -626,11 +629,11 @@ function renderSetup() {
   { // the heroes in a grid of their own (two abreast on a phone), each with a dot of its colour
     const at = rows.length;
     for (const h of army.heroes)
-      line({ hero: h }, (() => { const dot = el('i', { className: 'dot' }); dot.style.background = HERO_LOOKS[h.look ?? 0].color; return el('span', {}, dot, h.name); })(), el('span', {}, el('span', { className: 'lv' }, 'Lv '), `${h.level}${h.squad ? ` · ${h.squad}부대` : ''}`, perkChoice(h) ? el('span', {}, el('span', { className: 'lv' }, ' · 기술'), '!') : ''), !!picked && 'hero' in picked && picked.hero.id === h.id);
+      line({ hero: h }, (() => { const dot = el('i', { className: 'dot' }); dot.style.background = HERO_LOOKS[h.look ?? 0].color; return el('span', {}, dot, h.name); })(), el('span', {}, el('span', { className: 'lv' }, 'Lv '), `${h.level}${h.squad ? ` · ${h.squad}부대` : ''}`, h.hurt ? el('span', { className: 'wound-t' }, ' · 부상') : '', perkChoice(h) ? el('span', {}, el('span', { className: 'lv' }, ' · 기술'), '!') : ''), !!picked && 'hero' in picked && picked.hero.id === h.id);
     rows.push(el('div', { className: 'hero-lines' }, ...rows.splice(at)));
   }
   // 편성: each soldier is a chip in its squad; tap to pick it, tap it again to move it on to the next squad
-  rows.push(el('h3', {}, '편성', el('small', {}, ` 병사 ${army.soldiers.length}/${armyCap(army)}`)));
+  rows.push(el('h3', {}, '편성', el('small', { className: going > cap ? 'over' : '' }, ` 출전 ${going}/${cap}`), el('small', {}, ` · 병사 ${army.soldiers.length}/${armyCap(army)}`)));
   const kinds = new Map<UnitKind, number>();
   for (const x of army.soldiers) kinds.set(x.kind, (kinds.get(x.kind) ?? 0) + 1);
   const pickedId = picked && 'soldier' in picked ? picked.soldier : undefined;
@@ -641,8 +644,8 @@ function renderSetup() {
     c.setAttribute('aria-pressed', String(pickedHero === h.id));
     return c;
   };
-  if (army.soldiers.length || army.heroes.some((h) => h.squad)) for (let q = 1; q <= SQUADS; q++) {
-    const heroes = army.heroes.filter((h) => h.squad === q);
+  if (army.soldiers.length || army.heroes.some((h) => h.squad)) for (const q of [...Array.from({ length: SQUADS }, (_, i) => i + 1), 0]) {
+    const heroes = q ? army.heroes.filter((h) => h.squad === q) : [];
     const mine = army.soldiers.filter((x) => squadOf(x) === q).sort((a, c) => (UNITS[a.kind].tier ?? 0) - (UNITS[c.kind].tier ?? 0) || a.kind.localeCompare(c.kind));
     const chips = mine.map((x) => {
       const c = el('button', { className: 'sol', title: UNITS[x.kind].name, onclick: () => {
@@ -651,11 +654,13 @@ function renderSetup() {
         renderSetup();
       } }, el('img', { src: portrait(x.kind), alt: '' }), el('i', {}, `${UNITS[x.kind].tier ?? ''}${x.star ? '★' : ''}`));
       if (promotions(x).length) c.append(el('b', { className: 'up' }, '↑'));
+      if (x.hurt) { c.classList.add('hurt'); c.append(el('b', { className: 'wound' }, '부상')); }
       c.setAttribute('aria-pressed', String(pickedId === x.id));
       return c;
     });
     const n = mine.length + heroes.length;
-    rows.push(el('div', { className: `squad${mine.some((x) => x.id === pickedId) || heroes.some((h) => h.id === pickedHero) ? ' on' : ''}` }, el('b', {}, `${q}부대`, el('small', {}, n ? ` ${n}명` : ' 비어 있음')), el('div', { className: 'chips' }, ...heroes.map(heroChip), ...chips)));
+    if (!q && !n) continue; // 대기: shown only when someone waits
+    rows.push(el('div', { className: `squad${q ? '' : ' bench'}${mine.some((x) => x.id === pickedId) || heroes.some((h) => h.id === pickedHero) ? ' on' : ''}` }, el('b', {}, q ? `${q}부대` : '대기', el('small', {}, n ? ` ${n}명` : ' 비어 있음')), el('div', { className: 'chips' }, ...heroes.map(heroChip), ...chips)));
   }
   if (!army.soldiers.length) rows.push(el('p', { className: 'empty' }, '병사가 없습니다. 마을에서 고용하세요'));
   $('squads').replaceChildren(...rows);
@@ -685,7 +690,9 @@ function renderSetup() {
     const who = one && promotions(one).length ? one : ready[0];
     if (who) extra.push(el('div', { className: 'acts' }, ...promotions(who).map((to) =>
       el('button', { onclick: () => { promote(who, to); keep(); picked = { kind: to, soldier: who.id }; renderSetup(); } }, `1명 ${UNITS[to].name}(으)로 승급`))));
-    if (one) extra.push(el('p', { className: 'sub squad-hint' }, `${squadOf(one)}부대 · 한 번 더 누르면 ${(squadOf(one) % SQUADS) + 1}부대로`));
+    const sname = (q: number) => (q ? `${q}부대` : '대기');
+    if (one?.hurt) extra.push(el('p', { className: 'sub wound-t' }, `부상: 다음 섬 체력·공격 ${Math.round(CAMPAIGN.injury * 100)}% · 또 쓰러지면 전사`));
+    if (one) extra.push(el('p', { className: 'sub squad-hint' }, `${sname(squadOf(one))} · 한 번 더 누르면 ${sname((squadOf(one) + 1) % (SQUADS + 1))}(으)로`));
   } else if (picked && 'hero' in picked) { // a hero stands apart or goes into a squad
     const h = picked.hero;
     extra.push(el('div', { className: 'acts hero-squad' }, ...Array.from({ length: SQUADS + 1 }, (_, q) => {
@@ -917,6 +924,9 @@ function finish(won: boolean) {
       ...(won && fresh.size ? [el('p', { className: 'up promo' }, `승급 가능: ${[...fresh].map(([k, n]) => `${UNITS[k].name}${n > 1 ? ` ×${n}` : ''}`).join(', ')}`)] : []),
       ...(won && (fresh.size || waiting) ? [el('p', { className: 'sub' }, `'부대'에서 승급${waiting ? ` · 대기 ${waiting}명` : ''}`)] : []),
       ...(rep.mastered.length ? [el('p', { className: 'up star' }, `숙련 ★ 달성: ${[...new Set(rep.mastered)].map((k) => `${UNITS[k].name}${rep.mastered.filter((x) => x === k).length > 1 ? ` ×${rep.mastered.filter((x) => x === k).length}` : ''}`).join(', ')}`)] : []),
+      ...(rep.huts ? [el('p', { className: rep.huts[0] === rep.huts[1] ? 'up' : '' }, `오두막 ${rep.huts[0]}/${rep.huts[1]} 지킴 · 금 +${rep.huts[0] * HUTS.gold}`)] : []),
+      ...(won && rep.dead.length ? [el('p', { className: 'dead' }, `전사: ${rep.dead.map((k) => UNITS[k].name).join(', ')}`)] : []),
+      ...(won && rep.injured.length ? [el('p', { className: 'wound-t' }, `부상 ${rep.injured.length}명: ${rep.injured.join(', ')} · 다음 섬 ${Math.round(CAMPAIGN.injury * 100)}%`)] : []),
       ...(rep.rescued ? [el('p', { className: 'up' }, `포로 구출: ${UNITS[rep.rescued].name} 합류`)] : won && battle.elite ? [el('p', {}, '포로 구출 · 자리 없어 귀환')] : []),
       ...(army.offer?.length ? [el('p', { className: 'up' }, '정예 전리품: 다음에 선택')] : []));
   });
