@@ -649,14 +649,15 @@ function hops(b: Battle, from: Tile, n: number) {
   return seen;
 }
 
-/** Can a shot fly from u to o? Any building in between stops it, and so does a stand of trees (sightTrees wooded tiles). */
+/** Can a shot fly from u to o? Any building in between stops it, so does ground higher than both ends (a cliff), and a stand of trees (sightTrees wooded tiles). */
 export function sight(b: Battle, u: { x: number; z: number; tile: Tile }, o: { x: number; z: number; tile: Tile }) {
-  const d = d2(u, o), n = Math.ceil(d / 0.4);
+  const d = d2(u, o), n = Math.ceil(d / 0.2); // fine enough not to skip a cliff's corner
+  const top = Math.max(u.tile.h, o.tile.h);
   const woods = new Set<Tile>();
   for (let i = 1; i < n; i++) {
     const t = tileAt(b, u.x + ((o.x - u.x) * i) / n, u.z + ((o.z - u.z) * i) / n);
     if (!t || t === u.tile || t === o.tile) continue;
-    if (t.wall) return false;
+    if (t.wall || t.h > top) return false;
     if (t.tree) woods.add(t);
   }
   return woods.size < BATTLE.sightTrees;
