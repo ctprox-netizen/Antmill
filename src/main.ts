@@ -4,6 +4,7 @@ import { makeIsland } from './island.ts';
 import {
   HERO_POOL, campaignWon, canHire, heroPower, heroesLeft, hire, joinHero, learn, newArmy, nextChapter, perkChoice, promote, promotions, nextXp, randomBand,
   rollStart, settle, canChoose, makeCamp, meet, visit, hireVet, canHireVet, rankOf, type Army, type Hero, armyCap, choose, fits, hireCost, price, wares,
+  SQUADS, squadOf, nextSquad,
 } from './army.ts';
 import { PLACE_ART, RELIC_ART } from './relicArt.ts';
 import { rng } from './hex.ts';
@@ -206,7 +207,7 @@ function unitCard(k: UnitKind, power = 1, sub?: string, pic = portrait(k)) {
 }
 
 // ---------- a unit's card: turning model on the left, stats beside it (begin and roster screens) ----------
-type Pick = { hero: Hero } | { kind: UnitKind; count?: number; stars?: number }; // stars: how many of them are 숙련 ★
+type Pick = { hero: Hero } | { kind: UnitKind; count?: number; stars?: number; soldier?: number }; // stars: how many of them are 숙련 ★; soldier: the one picked in 편성
 
 function stage(into: string, p: Pick | null, extra: Node[] = []) {
   $(into).querySelector('.model')!.append(preview.canvas);
@@ -627,18 +628,33 @@ function renderSetup() {
   rows.push(el('h3', {}, '장수', el('small', {}, ` ${army.heroes.length}명`)));
   for (const h of army.heroes)
     line({ hero: h }, h.name, `Lv ${h.level}${perkChoice(h) ? ' · 기술 선택!' : ''}`, !!picked && 'hero' in picked && picked.hero.id === h.id);
-  rows.push(el('h3', {}, '병사', el('small', {}, ` ${army.soldiers.length}/${armyCap(army)}`)));
+  // 편성: each soldier is a chip in its squad; tap to pick it, tap it again to move it on to the next squad
+  rows.push(el('h3', {}, '편성', el('small', {}, ` 병사 ${army.soldiers.length}/${armyCap(army)}`)));
   const kinds = new Map<UnitKind, number>();
   for (const x of army.soldiers) kinds.set(x.kind, (kinds.get(x.kind) ?? 0) + 1);
-  for (const [k, n] of [...kinds].sort((a, b) => (UNITS[a[0]].tier ?? 0) - (UNITS[b[0]].tier ?? 0))) {
-    const ready = army.soldiers.filter((x) => x.kind === k && promotions(x).length).length;
-    const stars = army.soldiers.filter((x) => x.kind === k && x.star).length;
-    line({ kind: k, count: n, stars }, swatch(k, `${UNITS[k].tier}티어 ${UNITS[k].name}`), `×${n}${stars ? ` · ★${stars}` : ''}${ready ? ` · 승급 ${ready}` : ''}`, !!picked && 'kind' in picked && picked.kind === k);
+  const pickedId = picked && 'soldier' in picked ? picked.soldier : undefined;
+  if (army.soldiers.length) for (let q = 1; q <= SQUADS; q++) {
+    const mine = army.soldiers.filter((x) => squadOf(x) === q).sort((a, c) => (UNITS[a.kind].tier ?? 0) - (UNITS[c.kind].tier ?? 0) || a.kind.localeCompare(c.kind));
+    const chips = mine.map((x) => {
+      const c = el('button', { className: 'sol', title: UNITS[x.kind].name, onclick: () => {
+        if (pickedId === x.id) nextSquad(x), keep();
+        else picked = { kind: x.kind, soldier: x.id };
+        renderSetup();
+      } }, el('img', { src: portrait(x.kind), alt: '' }), el('i', {}, `${UNITS[x.kind].tier ?? ''}${x.star ? '★' : ''}`));
+      if (promotions(x).length) c.append(el('b', { className: 'up' }, '↑'));
+      c.setAttribute('aria-pressed', String(pickedId === x.id));
+      return c;
+    });
+    rows.push(el('div', { className: `squad${mine.some((x) => x.id === pickedId) ? ' on' : ''}` }, el('b', {}, `${q}부대`, el('small', {}, mine.length ? ` ${mine.length}명` : ' 비어 있음')), el('div', { className: 'chips' }, ...chips)));
   }
   if (!army.soldiers.length) rows.push(el('p', { className: 'empty' }, '병사가 없습니다. 마을에서 고용하세요'));
   $('squads').replaceChildren(...rows);
 
   // keep the selection pointing at something that still exists
+  if (picked && 'soldier' in picked && picked.soldier !== undefined) { // a promotion changes its kind; a fall takes it away
+    const x = army.soldiers.find((o) => o.id === (picked as { soldier: number }).soldier);
+    picked = x ? { kind: x.kind, soldier: x.id } : null;
+  }
   if (picked && 'kind' in picked) {
     const n = kinds.get(picked.kind) ?? 0;
     picked = n ? { ...picked, count: n, stars: army.soldiers.filter((x) => x.kind === (picked as { kind: UnitKind }).kind && x.star).length } : null;
@@ -655,8 +671,11 @@ function renderSetup() {
       extra.push(el('p', { className: 'sub' }, `숙련 ★ ${stars}/${mine.length}${rest.length ? ` · 경험 ${Math.max(...rest.map((x) => x.xp))}/${nextXp(rest[0])}` : ''}`),
         el('p', { className: 'sub star-note' }, `★ 체력·공격 +${Math.round(((MASTERY.power[kind] ?? 1.3) - 1) * 100)}%, 방어 +${MASTERY.def} · ${MASTERY.note[kind]}`));
     } else extra.push(el('p', { className: 'sub' }, '최고 티어'));
-    if (ready.length) extra.push(el('div', { className: 'acts' }, ...promotions(ready[0]).map((to) =>
-      el('button', { onclick: () => { promote(ready[0], to); keep(); picked = { kind: to }; renderSetup(); } }, `1명 ${UNITS[to].name}(으)로 승급`))));
+    const one = army.soldiers.find((x) => picked && 'soldier' in picked && x.id === picked.soldier);
+    const who = one && promotions(one).length ? one : ready[0];
+    if (who) extra.push(el('div', { className: 'acts' }, ...promotions(who).map((to) =>
+      el('button', { onclick: () => { promote(who, to); keep(); picked = { kind: to, soldier: who.id }; renderSetup(); } }, `1명 ${UNITS[to].name}(으)로 승급`))));
+    if (one) extra.push(el('p', { className: 'sub squad-hint' }, `${squadOf(one)}부대 · 한 번 더 누르면 ${(squadOf(one) % SQUADS) + 1}부대로`));
   }
   stage('setup-stage', picked, extra);
 }
@@ -674,12 +693,11 @@ $('start').onclick = () => {
   renderCards();
 };
 
-// ---------- battle HUD: a card for each hero and each kind of soldier, select all, how many are selected ----------
-/** Who a card stands for: a hero by id, or every soldier of one kind. */
-const cardUnits = (g: string) => battle.units.filter((u) => u.side === 'ally' && (g.startsWith('#') ? u.id === Number(g.slice(1)) : !u.hero && u.kind === g));
+// ---------- battle HUD: a card for each hero and each 부대, select all, how many are selected ----------
+/** Who a card stands for: a hero by id (#7), or every soldier of one squad (q2). */
+const cardUnits = (g: string) => battle.units.filter((u) => u.side === 'ally' && (g.startsWith('#') ? u.id === Number(g.slice(1)) : !u.hero && (u.squad ?? 1) === Number(g.slice(1))));
 function renderCards() {
   const allies = battle.units.filter((u) => u.side === 'ally');
-  const kinds = [...new Set(allies.filter((u) => !u.hero).map((u) => u.kind))];
   const card = (g: string, kind: UnitKind, name: string, lv?: number) => {
     const c = el('button', { className: 'uc', onclick: () => select(cardUnits(g).filter((u) => !u.fallen).map((u) => u.id)) },
       el('img', { src: portrait(kind), alt: '' }), el('span', { className: name.length > 4 ? 'nm long' : 'nm' }, name), el('span', { className: 'hp' }, el('i')));
@@ -693,8 +711,13 @@ function renderCards() {
       el('span', { className: 'ic' }), el('span', { className: 'nm' }, '전체'), el('small', { id: 'sel-count' })),
     el('button', { className: 'uc form-btn', id: 'form-btn', onclick: () => formMenu() }, el('b', { className: 'fi' }, '◇'), el('span', { className: 'nm' }, '진형'), el('small', {}, '고른 유닛')),
     ...allies.filter((u) => u.hero).map((u) => { const h = army.heroes.find((x) => x.id === u.armyId)!; return card(`#${u.id}`, u.kind, h.name, h.level); }),
-    // the short name (징집병) unless two kinds share it, as each origin's recruits do
-    ...kinds.map((k) => { const short = (x: UnitKind) => UNITS[x].name.replace(/^\S+ /, ''); return card(k, k, kinds.some((o) => o !== k && short(o) === short(k)) ? UNITS[k].name : short(k)); }),
+    // a card for each squad with anyone in it, showing the kind most of it is
+    ...Array.from({ length: SQUADS }, (_, i) => i + 1).flatMap((q) => {
+      const us = allies.filter((u) => !u.hero && (u.squad ?? 1) === q);
+      if (!us.length) return [];
+      const n = new Map<UnitKind, number>(); for (const u of us) n.set(u.kind, (n.get(u.kind) ?? 0) + 1);
+      return [card(`q${q}`, [...n].sort((a, c) => c[1] - a[1])[0][0], `${q}부대`)];
+    }),
   );
 }
 
