@@ -33,6 +33,8 @@ interface UnitView {
   y: number;
   speed: number; // smoothed ground speed, so a shove doesn't flick the run animation on and off
   running: boolean;
+  fallV?: number; // falling speed, when it went over an edge
+  body?: Body; // thrown by the killing blow: flies, bounces, rolls to a stop, lies a while, then goes
 }
 
 const ALLY = new THREE.Color('#4f8fe6');
@@ -44,6 +46,11 @@ const SHORE = 0.45; // how high even the lowest land stands out of the water
 const HAZE = new THREE.Color('#b7c4c0'); // sky, distance and the sea's far reaches
 const FIG = 1.4; // figures drawn larger than life, so they read with the whole island in view
 const SELECTED = new THREE.Color('#ffd45c');
+/** 히트스톱 (seconds): a crushing blow, a body sent flying this far; and the least gap between two holds. */
+/** A thrown body: gravity, how much of a bounce comes back, how fast rolling dies away on the ground; when it falls apart, sinks and goes (seconds at rest). */
+const BODY = { g: 14, bounce: 0.35, roll: 3.2, crumbleAt: 1.2, sinkAt: 3.5, goneAt: 5 };
+interface Body { pos: THREE.Vector3; vel: THREE.Vector3; ang: THREE.Vector3; rest: number; homer: boolean; crumbled: boolean }
+const HITSTOP = { heavy: 0.06, kill: 0.09, homer: 0.13, killFly: 0.9, gap: 0.25 };
 
 export class View {
   readonly renderer: THREE.WebGLRenderer;
@@ -57,6 +64,8 @@ export class View {
   private bolts: { mesh: THREE.Mesh; from: THREE.Vector3; to: THREE.Vector3; t: number }[] = [];
   private bits: { m: THREE.Mesh; v: THREE.Vector3; floor: number; life: number; max: number; size: number; spin: THREE.Vector3 }[] = [];
   private shake = 0;
+  private stop = 0; // 히트스톱: the fight holds still this long after a crushing blow
+  private stopCool = 0;
   private fans: { mesh: THREE.Mesh; u: Battle['units'][number]; t: number }[] = []; // the general's swing, marked on the ground while the axe goes up
   // health bars drawn as page elements over the canvas: crisp text at any zoom (allies; enemies get a thin line)
   private tags = new Map<string, { el: HTMLElement; fill: HTMLElement; text: HTMLElement; shown: string }>();
@@ -246,6 +255,19 @@ export class View {
   }
 
   /** Advance animations and sync everything to the simulation. */
+  /** 히트스톱: is the fight holding still this frame? (Counts the hold down.) */
+  stopping(real: number) {
+    this.stopCool -= real;
+    if (this.stop <= 0) return false;
+    this.stop -= real;
+    return true;
+  }
+  private hitstop(t: number, always = false) {
+    if (this.stopCool > 0 && !always) return;
+    this.stop = t;
+    this.stopCool = t + HITSTOP.gap;
+  }
+
   frame(dt: number, real = dt) {
     const b = this.b;
     if (!b) return;
@@ -269,15 +291,21 @@ export class View {
       let v = this.units.get(u.id);
       if (!v) { v = this.makeUnit(u); this.units.set(u.id, v); }
       if (u.fallen) {
+        if (v.body) this.tumble(v, dt);
         v.fig.update(dt, false);
-        v.gone += dt;
         v.ring.visible = false;
-        if (v.gone > 3) v.root.position.y -= dt * 0.4;
-        if (v.gone > 5) { this.scene.remove(v.root); v.root.visible = false; }
+        const lying = v.body ? v.body.rest : (v.gone += dt); // a thrown body's clock starts once it comes to rest
+        if (v.body && v.body.rest >= BODY.crumbleAt && !v.body.crumbled) { v.body.crumbled = true; if (v.unit.side === 'enemy') v.fig.fall(true); }
+        if (lying > BODY.sinkAt) v.root.position.y -= dt * 0.4;
+        if (lying > BODY.goneAt || v.root.position.y < -3) { this.scene.remove(v.root); v.root.visible = false; }
         continue;
       }
       const target = groundAt(b.island, u.x, u.z);
-      v.y += (target - v.y) * Math.min(1, dt * 12);
+      if (target < v.y - 0.3 || (v.fallV ?? 0) > 0) { // a drop (off a cliff): it falls, it doesn't glide
+        v.fallV = (v.fallV ?? 0) + BODY.g * dt;
+        v.y = Math.max(target, v.y - v.fallV * dt);
+        if (v.y <= target) v.fallV = 0;
+      } else v.y += (target - v.y) * Math.min(1, dt * 12);
       v.root.position.set(u.x, v.y, u.z);
       let dyaw = u.facing - v.root.rotation.y;
       dyaw = Math.atan2(Math.sin(dyaw), Math.cos(dyaw));
@@ -434,6 +462,60 @@ export class View {
   }
 
 
+  /** Throw a fallen body away from where its killer stood: a random share of `fly` in the air, the rest rolling, a random spin. */
+  private throwBody(v: UnitView, fly: number, homer: boolean) {
+    const u = v.unit, R = Math.random;
+    const dir = new THREE.Vector3(u.x - v.root.position.x, 0, u.z - v.root.position.z); // the battle has already moved it to where it lands
+    if (dir.lengthSq() < 0.0025) dir.set(-Math.sin(u.facing), 0, -Math.cos(u.facing)); // straight back from its foe
+    dir.normalize().applyAxisAngle(new THREE.Vector3(0, 1, 0), (R() - 0.5) * 0.6);
+    const dist = fly * (0.6 + 0.8 * R());
+    const vy = homer ? 6.5 + 2 * R() : 1.6 + 1.1 * Math.min(fly, 2) * (0.7 + 0.6 * R());
+    const air = (2 * vy) / BODY.g, vh = (dist * 0.7) / air;
+    const ang = new THREE.Vector3(R() - 0.5, R() - 0.5, R() - 0.5).normalize().multiplyScalar(homer ? 10 + 6 * R() : 2 + 2.5 * Math.min(fly, 2) * R());
+    v.body = { pos: v.root.position.clone(), vel: dir.multiplyScalar(vh).setY(vy), ang, rest: -1, homer, crumbled: false };
+  }
+
+  /** One step of a thrown body: fly, hit a cliff face and drop, bounce, roll to a stop, then settle flat on its back. */
+  private tumble(v: UnitView, dt: number) {
+    const b = this.b!, p = v.body!, island = b.island;
+    if (p.rest >= 0) { // at rest: ease upright (the figure itself lies down), keeping its heading
+      p.rest += dt;
+      const fwd = new THREE.Vector3(0, 0, 1).applyQuaternion(v.root.quaternion);
+      const flat = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), Math.atan2(fwd.x, fwd.z));
+      v.root.quaternion.slerp(flat, Math.min(1, dt * 8));
+      return;
+    }
+    for (let left = dt; left > 1e-4; left -= 1 / 60) {
+      const h = Math.min(left, 1 / 60);
+      p.vel.y -= BODY.g * h;
+      const nx = p.pos.x + p.vel.x * h, nz = p.pos.z + p.vel.z * h;
+      const gNow = groundAt(island, p.pos.x, p.pos.z), gNext = groundAt(island, nx, nz);
+      if (gNext > gNow + 0.3 && gNext > p.pos.y) { p.vel.x *= -0.3; p.vel.z *= -0.3; } // a cliff face: it bounces off
+      else { p.pos.x = nx; p.pos.z = nz; }
+      p.pos.y += p.vel.y * h;
+      const g = groundAt(island, p.pos.x, p.pos.z);
+      let ground = false;
+      if (p.pos.y <= g) {
+        p.pos.y = g;
+        if (p.vel.y < -1.5) { // a bounce: it loses most of its height and some of its run and spin
+          if (p.vel.y < -4) this.burst(p.pos.clone().setY(g + 0.1), p.homer ? '#ede6d6' : '#cdbf9a', p.homer ? 8 : 4, 1.4, null, 0.08, 0.8, g);
+          p.vel.y = -p.vel.y * BODY.bounce; p.vel.x *= 0.7; p.vel.z *= 0.7; p.ang.multiplyScalar(0.6);
+        } else { p.vel.y = 0; ground = true; }
+      }
+      if (ground) { // rolling: the run dies away, and the spin follows the roll
+        const k = Math.exp(-BODY.roll * h);
+        p.vel.x *= k; p.vel.z *= k;
+        const roll = new THREE.Vector3(p.vel.z, 0, -p.vel.x).multiplyScalar(1 / 0.25);
+        p.ang.lerp(roll, 1 - Math.exp(-6 * h));
+        if (Math.hypot(p.vel.x, p.vel.z) < 0.12) { p.rest = 0; break; }
+      }
+      const w = p.ang.length();
+      if (w > 1e-3) v.root.quaternion.premultiply(new THREE.Quaternion().setFromAxisAngle(p.ang.clone().divideScalar(w), w * h));
+      if (p.pos.y < -3) break; // gone over the edge into the sea
+    }
+    v.root.position.copy(p.pos);
+  }
+
   private onEvent(e: Battle['events'][number]) {
     const b = this.b!;
     const v = 'id' in e && e.id !== undefined ? this.units.get(e.id) : undefined;
@@ -462,17 +544,31 @@ export class View {
         this.burst(at, '#fff2b0', heavy ? 7 : 4, 2.2, away, 0.05, 0.3, v.y); // sparks
         if (heavy) {
           this.burst(v.root.position.clone().setY(v.y + 0.05), '#cdbf9a', 5, 1.2, away, 0.08, 0.5, v.y); // dust kicked up
-          if (by && (by.hero || by.kind === 'general' || e.dmg >= 20)) this.shake = Math.max(this.shake, 0.12);
+          if (by && (by.hero || by.kind === 'general' || e.dmg >= 20)) { this.shake = Math.max(this.shake, 0.12); this.hitstop(HITSTOP.heavy); }
         }
         break;
       }
       case 'fall': {
         if (!v) break;
         const enemy = v.unit.side === 'enemy';
-        v.fig.fall(enemy);
+        const fly = e.fly ?? 0;
+        if (fly > 0.05) { // thrown: it goes down limp now and falls apart only once it has come to rest
+          v.fig.fall(false);
+          this.throwBody(v, fly, !!e.homer);
+        } else v.fig.fall(enemy);
+        if (e.homer) { this.hitstop(HITSTOP.homer, true); this.shake = Math.max(this.shake, 0.18); }
+        else if (enemy && fly >= HITSTOP.killFly) { this.hitstop(HITSTOP.kill); this.shake = Math.max(this.shake, 0.08); }
         const at = v.root.position.clone().setY(v.y + 0.4);
         if (enemy) this.burst(at, '#ede6d6', 10, 2.0, null, 0.09, 1.6, v.y); // the skeleton falls apart into bones
         else this.burst(at.setY(v.y + 0.05), '#cdbf9a', 6, 1.0, null, 0.08, 0.6, v.y);
+        break;
+      }
+      case 'drop': { // shoved off a cliff: it drops (the body eases down to the lower ground), lands with a thump of dust
+        if (!v) break;
+        v.fig.hurt(true);
+        const g = groundAt(b.island, v.unit.x, v.unit.z);
+        this.burst(new THREE.Vector3(v.unit.x, g + 0.05, v.unit.z), '#cdbf9a', 6 + 3 * e.levels, 1.4, null, 0.09, 0.7, g);
+        this.shake = Math.max(this.shake, 0.06 * e.levels);
         break;
       }
       case 'skill': {
