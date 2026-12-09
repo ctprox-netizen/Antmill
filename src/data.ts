@@ -266,7 +266,8 @@ export const FORMATIONS: Record<Formation, { name: string; icon: string }> = {
 };
 export const FORMATION_LIST = Object.keys(FORMATIONS) as Formation[];
 export const FORM = {
-  gap: 0.62, rank: 0.58, // side by side, rank behind rank (방패벽, 쐐기)
+  gap: 0.62, rank: 0.62, // side by side, rank behind rank (방패벽, 쐐기)
+  wedgeGap: 0.85, // 쐐기: side by side, a little wider so the point shows
   looseGap: 1.5, // 산개: this far apart each way
 };
 
