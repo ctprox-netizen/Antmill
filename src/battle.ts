@@ -43,6 +43,7 @@ export interface Unit {
   power: number; // health and damage multiplier (hero level, or the tier of one of the dead)
   tier: number; // the dead: 1 to 3; allies 0
   raised?: boolean; // a fallen body a shaman already called back up
+  sea?: boolean; // off the shore: the dead sink (shoved or thrown), a living soldier swims back to camp and sits the fight out
   calls?: number; // shamans: when it may call up the next body
   facing: number; // radians, 0 = +z
   route: { goal: string; from: Tile; path: Tile[] } | null;
@@ -91,7 +92,9 @@ export type BattleEvent =
   | { type: 'miss'; id: number; by: number }
   | { type: 'rise'; id: number }
   | { type: 'skill'; id: number } // a shaman calls up the dead
-  | { type: 'drop'; id: number; levels: number } // shoved off a cliff
+  | { type: 'drop'; id: number; levels: number }
+  | { type: 'sea'; id: number }
+  | { type: 'counter'; id: number; word: string } // 상성: a matchup won, called out over the one it beat // shoved off a cliff
   | { type: 'boss'; id: number; move: GeneralMove; facing?: number } // the general's moves
   | { type: 'perk'; id: number; perk: Perk } // a hero's auto skill fires
   | { type: 'relic'; relic: RelicId; id?: number } // a relic does its work at a moment worth showing (on someone, with id)
@@ -350,13 +353,6 @@ export function order(b: Battle, ids: number[], c: { x: number; z: number }, ins
   } else if (shape === 'loose') { // 산개: a wide, open grid, every other row half a step over
     const W = Math.ceil(Math.sqrt(all.length * 1.5)), rows = Math.ceil(all.length / W), dz = FORM.looseGap * 0.85;
     all.forEach((u, i) => { const row = Math.floor(i / W), inRow = Math.min(W, all.length - row * W); put(u, ((rows - 1) / 2 - row) * dz, ((i % W) - (inRow - 1) / 2 + (row % 2 ? 0.5 : 0)) * FORM.looseGap); });
-  } else if (shape === 'wedge') { // 쐐기: an open ∧ — one at the point, the wings trailing back left and right; heroes inside, behind the point
-    const hs = all.filter((u) => u.hero), rest = all.filter((u) => !u.hero), arm = Math.ceil((rest.length - 1) / 2), top = arm * FORM.rank / 2;
-    rest.forEach((u, i) => { const k = Math.ceil(i / 2), s = i === 0 ? 0 : i % 2 ? -1 : 1; put(u, top - k * FORM.rank, s * k * FORM.gap); });
-    hs.forEach((u, j) => put(u, top - (1.3 + j) * FORM.rank, 0));
-  } else if (shape === 'square') { // 사각: a tight square, blades in front, heroes, then shooters
-    const W = Math.ceil(Math.sqrt(all.length)), rows = Math.ceil(all.length / W);
-    all.forEach((u, i) => { const row = Math.floor(i / W), inRow = Math.min(W, all.length - row * W); put(u, ((rows - 1) / 2 - row) * FORM.rank, ((i % W) - (inRow - 1) / 2) * FORM.gap); });
   } else { // 자유: no formation; each keeps its place in the group, a straggling one drawn in
     const mx = members.reduce((a, u) => a + u.x, 0) / members.length, mz = members.reduce((a, u) => a + u.z, 0) / members.length;
     const reach = Math.max(...members.map((u) => Math.hypot(u.x - mx, u.z - mz))), k = reach > FORM.freeReach ? FORM.freeReach / reach : 1;
@@ -792,6 +788,15 @@ function capKv(v: { x: number; z: number }) {
 }
 
 /** Shoved bodies slide and slow; a cliff or the shore stops them dead. */
+/** Off the shore: one of the dead sinks for good (a kill for whoever shoved it); a soldier swims back to camp, out of this fight. */
+function overboard(b: Battle, u: Unit, x: number, z: number) {
+  u.x = x; u.z = z; u.kv = undefined; u.sea = true; u.route = null;
+  b.events.push({ type: 'sea', id: u.id });
+  if (u.side === 'enemy') { u.raised = true; hurt(b, u, u.hp, u.shover && alive(u.shover) ? u.shover : u, false, true); return; }
+  u.fallen = true;
+  fell(b, u, u.shover ?? u);
+}
+
 function drift(b: Battle, dt: number) {
   const k = Math.exp(-BATTLE.friction * dt);
   for (const u of b.units) {
@@ -808,6 +813,8 @@ function drift(b: Battle, dt: number) {
       hurt(b, u, u.maxHp * BATTLE.dropDmg * levels, u.shover && alive(u.shover) ? u.shover : u, false, true);
       continue;
     }
+    // shoved hard off the shore: into the sea
+    if (!t && Math.hypot(u.kv.x, u.kv.z) >= BATTLE.seaSpeed && !u.gen) { overboard(b, u, nx, nz); continue; }
     place(b, u, nx, nz);
     if (u.x === x) u.kv.x = 0;
     if (u.z === z) u.kv.z = 0;
@@ -949,10 +956,12 @@ function strike(b: Battle, u: Unit, o: Unit) {
     u.charged = true;
     if (UNITS[o.kind].antiCharge || (o.side === 'ally' && !UNITS[o.kind].ranged && aura(b, o, 'spearLine', 6))) {
       u.stun = BATTLE.chargeStun + (o.side === 'ally' && aura(b, o, 'spearLine', 6) ? 1 : 0); // 창 대열: held a moment longer
+      b.events.push({ type: 'counter', id: u.id, word: '저지!' });
       hurt(b, u, UNITS[o.kind].dmg * o.power * BATTLE.spearVsChargeMul, o, false);
       return;
     }
     dmg *= BATTLE.chargeHitMul * (u.side === 'ally' && rel(b, 'horseshoe') ? 1.3 : 1);
+    if (u.side === 'ally') b.events.push({ type: 'counter', id: o.id, word: '돌격!' });
     if (u.side === 'ally' && st.mounted) u.wheelUntil = b.t + BATTLE.wheel; // ride off and come round again
   }
   if (b.rand() * 100 >= hitChance(b, u, o, shoot)) {
@@ -1163,7 +1172,11 @@ export function hurt(b: Battle, o: Unit, dmg: number, by: Unit, ranged: boolean,
   if (ranged && ot.shield && !has(by, 'bodkin')) dmg *= ot.shield;
   if (ranged) o.grudge = by;
   if (ranged && o.tile.tree) dmg *= BATTLE.treeCover; // the trees take some of the arrows
-  if (!ranged && ot.shield) dmg *= bt.shieldBreak ?? (has(by, 'armorSplit') ? 1.5 : 1);
+  if (!ranged && ot.shield) {
+    const k = bt.shieldBreak ?? (has(by, 'armorSplit') ? 1.5 : 1);
+    dmg *= k;
+    if (k > 1 && by.side === 'ally') b.events.push({ type: 'counter', id: o.id, word: '방패 깨기' });
+  }
   if (ranged && has(o, 'pavise')) dmg *= 0.4;
   if (ranged && o.side === 'ally' && aura(b, o, 'shieldDrill', 4)) dmg *= 1 - perHead(b, o.side, SHIELDED, 0.15);
   if (!ranged && has(o, 'spearWall')) dmg *= 0.8;
@@ -1212,10 +1225,14 @@ export function hurt(b: Battle, o: Unit, dmg: number, by: Unit, ranged: boolean,
     // the killing blow throws the body: further for a heavy blow and a light body, a little for an arrow
     const dx = o.x - by.x, dz = o.z - by.z, l = Math.hypot(dx, dz) || 1;
     const H = BATTLE.homerun, homer = !ranged && dmg >= BATTLE.heavyHit * H.ratio && massOf(o) <= H.maxMass;
-    const fly = (0.75 + 0.5 * b.rand()) * (homer ? H.fly : Math.min(BATTLE.launchMax, (BATTLE.launch * Math.min(2.5, Math.max(0.3, dmg / BATTLE.heavyHit)) * (ranged ? 0.35 : 1)) / massOf(o)));
+    const fly = o.sea ? 0 : (0.75 + 0.5 * b.rand()) * (homer ? H.fly : Math.min(BATTLE.launchMax, (BATTLE.launch * Math.min(2.5, Math.max(0.3, dmg / BATTLE.heavyHit)) * (ranged ? 0.35 : 1)) / massOf(o)));
     o.kv = undefined;
     const x0 = o.x, z0 = o.z;
-    for (let s = 0.3; s < fly + 0.3; s += 0.3) place(b, o, x0 + (dx / l) * Math.min(s, fly), z0 + (dz / l) * Math.min(s, fly)); // tile by tile, stopped by a cliff or the shore
+    for (let s = 0.3; s < fly + 0.3; s += 0.3) {
+      const px = x0 + (dx / l) * Math.min(s, fly), pz = z0 + (dz / l) * Math.min(s, fly);
+      if (!tileAt(b, px, pz)) { o.x = px; o.z = pz; o.sea = true; o.raised = true; b.events.push({ type: 'sea', id: o.id }); break; } // over the shore: into the sea
+      place(b, o, px, pz); // tile by tile, stopped by a cliff
+    }
     b.events.push({ type: 'fall', id: o.id, fly: Math.hypot(o.x - x0, o.z - z0), ...(homer ? { homer: true } : {}) });
     fell(b, o, by);
   }
@@ -1278,7 +1295,7 @@ export function result(b: Battle): BattleResult {
     xp: new Map(allies.filter((u) => !u.hero).map((u) => [u.armyId,
       Math.round(u.kills * CAMPAIGN.xpPerKill + u.near * CAMPAIGN.xpNear)])),
     heroKills: new Map(allies.filter((u) => u.hero).map((u) => [u.armyId, u.kills])),
-    fallen: allies.filter((u) => u.fallen && !u.hero).map((u) => u.armyId),
+    fallen: allies.filter((u) => u.fallen && !u.hero && !(u.sea && u.hp > 0)).map((u) => u.armyId), // a swimmer lived
     fallenHeroes: allies.filter((u) => u.fallen && u.hero).map((u) => u.armyId),
     ...(b.shrine ? { shrine: b.shrine.hp / b.shrine.max } : {}),
   };
