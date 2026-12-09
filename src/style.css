@@ -139,12 +139,15 @@ button:focus-visible { outline: 3px solid var(--hi); outline-offset: 2px; }
   .stats .stat { padding: 1px 0; font-size: 13px; }
   .stats h2 { font-size: 16px; }
   .card-draw { padding: 8px 10px; }
+  .list .hero-lines { grid-template-columns: 1fr 1fr; } /* five heroes still leave room for 편성 */
+  .list .line.hero { min-height: 30px; padding: 3px 8px; font-size: 14px; } .list .line.hero small { font-size: 11px; white-space: nowrap; }
 }
 #select-box { position: fixed; border: 2px solid #ffd45c; background: rgba(255, 212, 92, 0.15); pointer-events: none; border-radius: 4px; }
 .cards .chip { pointer-events: auto; }
 .cards .count { color: var(--dim); font-size: 13px; }
 .card .pick[aria-pressed="true"] { color: var(--hi); }
 .list .line .dot { display: inline-block; width: 12px; height: 12px; border-radius: 50%; margin-right: 8px; vertical-align: -1px; border: 2px solid rgba(255,255,255,.6); }
+.list .hero-lines { display: grid; gap: 4px; flex-shrink: 0; }
 .list .line .dot.none { background: transparent; border-style: dashed; }
 /* 편성: a box for each squad, a chip for each soldier */
 .list .squad { flex-shrink: 0; background: var(--well); border: 2px solid transparent; border-radius: 10px; padding: 5px 8px 7px; }
