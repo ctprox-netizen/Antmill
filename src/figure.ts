@@ -531,10 +531,12 @@ export class Figure {
       body.rotation.x = 0.1 + Math.sin(p) * 0.05;
     } else if (running) {
       // a waddling trot: hop on each step, rock side to side, lean in, arms swinging
+      // (a figure with its own legs walks on them: only a slight rise on each step and a little sway)
       this.phase += dt * 11 * this.tempo;
-      body.position.y += Math.abs(Math.sin(this.phase)) * 0.07;
-      body.rotation.z = Math.sin(this.phase) * 0.07;
-      body.rotation.x = 0.12;
+      const legged = this.legsAt.length > 0;
+      body.position.y += Math.abs(Math.sin(this.phase)) * (legged ? 0.015 : 0.07);
+      body.rotation.z = Math.sin(this.phase) * (legged ? 0.025 : 0.07);
+      body.rotation.x = legged ? 0.06 : 0.12;
       armR.rotation.x = -Math.sin(this.phase) * 0.25;
       armL.rotation.x = Math.sin(this.phase) * 0.25;
       // legs stride against the arms: the right leg back as the right arm comes forward
