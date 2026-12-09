@@ -1,10 +1,10 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { linked, makeIsland, steps } from './island.ts';
-import { nextHeroSquad, nextSquad, squadOf, SQUADS, campaignWon, learn, perkChoice, newArmy, rollStart, heroPower, promote, settle, hire, hireCost, rankOf, visit, hireVet, joinHero, PRISONERS, makeCamp, meet, canChoose, promotions, randomBand, type Army } from './army.ts';
+import { heroFace, offeredFace, nextHeroSquad, nextSquad, squadOf, SQUADS, campaignWon, learn, perkChoice, newArmy, rollStart, heroPower, promote, settle, hire, hireCost, rankOf, visit, hireVet, joinHero, PRISONERS, makeCamp, meet, canChoose, promotions, randomBand, type Army } from './army.ts';
 import { attack, fear, has, hitChance, setFormation, startSkirmish, startBattle, step, result, tileAt, order, hurt, sight, type Battle, type Unit } from './battle.ts';
 import { DIRS, key, rng, toWorld } from './hex.ts';
-import { BATTLE, CAMPAIGN, GENERAL, GOAL, MORALE, REP, FIELD_LIST, FIELDS, FOES, HERO_PERKS, PERKS, PERK_LEVELS, HERO_LEVEL, foeTier, foeTiers, lineup, ORIGINS, PROMOTIONS, ROUTE, UNITS, MASTERY, finalKind, promoteXp, type Origin, type UnitKind } from './data.ts';
+import { HERO_LOOKS, HERO_NAMES, BATTLE, CAMPAIGN, GENERAL, GOAL, MORALE, REP, FIELD_LIST, FIELDS, FOES, HERO_PERKS, PERKS, PERK_LEVELS, HERO_LEVEL, foeTier, foeTiers, lineup, ORIGINS, PROMOTIONS, ROUTE, UNITS, MASTERY, finalKind, promoteXp, type Origin, type UnitKind } from './data.ts';
 import { choices, go, type Place } from './route.ts';
 
 const start = (o: Origin, hero: number, seed: number) => newArmy(hero, Array(CAMPAIGN.startSoldiers).fill(ORIGINS[o].recruit), seed);
@@ -923,6 +923,26 @@ test('부대: a new soldier joins 1부대, moves on 1→2→3→1, and stands in
   nextHeroSquad(h); nextHeroSquad(h);
   const b2 = startBattle(makeIsland(4), army, 4);
   assert.equal(b2.units.find((u) => u.hero && u.armyId === h.id)!.squad, 2);
+});
+
+test('장수: each kind comes under one of five names and five colours, drawn when it joins; the fight wears the colour', () => {
+  const names = new Map<number, Set<string>>(), looks = new Map<number, Set<number>>();
+  for (let seed = 1; seed <= 200; seed++) for (const id of [1, 2, 3, 4, 5]) {
+    const a = newArmy(id, ['conscript'], seed), h = a.heroes[0];
+    assert.ok(HERO_NAMES[h.kind].includes(h.name), h.name);
+    (names.get(id) ?? names.set(id, new Set()).get(id)!).add(h.name);
+    (looks.get(id) ?? looks.set(id, new Set()).get(id)!).add(h.look!);
+  }
+  for (const id of [1, 2, 3, 4, 5]) { assert.equal(names.get(id)!.size, 5, `names of ${id}`); assert.equal(looks.get(id)!.size, HERO_LOOKS.length, `looks of ${id}`); }
+  // one drawn for the start screen is the one that joins
+  const face = heroFace(3, rng(9)), army = newArmy(3, ['conscript'], 1, face);
+  assert.deepEqual({ name: army.heroes[0].name, look: army.heroes[0].look }, face);
+  // one offered after a boss is the one that joins, and the fight shows its colour
+  const offer = offeredFace(army, 4); joinHero(army, 4, offer);
+  const h = army.heroes.find((x) => x.id === 4)!;
+  assert.equal(h.name, offer.name);
+  const b = startBattle(makeIsland(1), army, 1);
+  assert.equal(b.units.find((u) => u.hero && u.armyId === 4)!.look, offer.look);
 });
 
 test('사기: falls bring it down to 흔들림 and 동요, a hero near steadies; a leader down stops its wave short; the general down ends it', () => {

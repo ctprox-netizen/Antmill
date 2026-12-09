@@ -351,6 +351,21 @@ export const EVENTS: Record<EventId, { name: string; text: string; options: [str
 export const EVENT_LIST = Object.keys(EVENTS) as EventId[];
 
 export type HeroKind = 'heroSword' | 'heroSpear' | 'heroGreat' | 'heroBow' | 'heroXbow';
+/** Each kind of hero comes under one of five names and in one of five colours (cloak and trim), drawn when it joins. */
+export const HERO_NAMES: Record<HeroKind, string[]> = {
+  heroGreat: ['바르크', '고드릭', '하랄', '브란', '울릭'],
+  heroSword: ['엘린', '이졸데', '세실', '마틸다', '로웨나'],
+  heroBow: ['카이', '로빈', '에드릭', '알윈', '윌림'],
+  heroSpear: ['미라', '오스윈', '브리타', '레오나', '군터'],
+  heroXbow: ['로탄', '베른', '지그', '오도', '헤드윅'],
+};
+export const HERO_LOOKS = [
+  { name: '진홍', color: '#d8342c' },
+  { name: '청람', color: '#2f5fc0' },
+  { name: '녹청', color: '#2f8a6a' },
+  { name: '자주', color: '#8a3cb0' },
+  { name: '흑철', color: '#3a3a44' },
+];
 export type Perk =
   | 'block' | 'bash' | 'shieldDrill' | 'taunt' | 'lastStand' | 'guardian'
   | 'longHaft' | 'skewer' | 'spearLine' | 'riposte' | 'spearWall' | 'thrust'

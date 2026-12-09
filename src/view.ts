@@ -228,7 +228,7 @@ export class View {
   }
 
   private makeUnit(u: Unit): UnitView {
-    const fig = new Figure(u.kind, u.tier);
+    const fig = new Figure(u.kind, u.tier, u.look);
     const root = fig.root;
     root.scale.setScalar(u.captain ? FIG * 1.3 : FIG); // an elite band's captain stands a head taller
     const ringMat = new THREE.MeshBasicMaterial({ color: u.side === 'ally' ? ALLY : '#c04a4a', transparent: true, opacity: u.hero ? 0.9 : 0.5 });
@@ -636,6 +636,7 @@ export class Preview {
   private camera = new THREE.PerspectiveCamera(30, 1, 0.1, 50);
   private model: Figure | null = null;
   private kind: UnitKind | null = null;
+  private look = 0;
   private turn = 0.6;
 
   constructor(readonly canvas: HTMLCanvasElement) {
@@ -652,11 +653,12 @@ export class Preview {
     this.camera.lookAt(0, 0.78, 0);
   }
 
-  show(kind: UnitKind) {
-    if (kind === this.kind) return;
+  show(kind: UnitKind, look = 0) {
+    if (kind === this.kind && look === this.look) return;
     if (this.model) this.scene.remove(this.model.root);
     this.kind = kind;
-    this.model = new Figure(kind);
+    this.look = look;
+    this.model = new Figure(kind, 0, look);
     this.model.root.scale.setScalar(1.45);
     this.model.root.rotation.y = this.turn;
     this.scene.add(this.model.root);
@@ -896,8 +898,8 @@ export { kindColor } from './figure.ts';
 // small still pictures of each kind, for the tree screen; drawn once on a renderer of their own
 let still: { r: THREE.WebGLRenderer; scene: THREE.Scene; cam: THREE.PerspectiveCamera } | null = null;
 const stills = new Map<string, string>();
-export function portrait(kind: UnitKind, tier = 0, scale = 2.4): string {
-  const id = `${kind}${tier}${scale}`;
+export function portrait(kind: UnitKind, tier = 0, scale = 2.4, look = 0): string {
+  const id = `${kind}${tier}${scale}${look ? `L${look}` : ''}`;
   const hit = stills.get(id);
   if (hit) return hit;
   if (!still) {
@@ -913,7 +915,7 @@ export function portrait(kind: UnitKind, tier = 0, scale = 2.4): string {
     cam.lookAt(0, 1.15, 0);
     still = { r, scene, cam };
   }
-  const f = new Figure(kind, tier);
+  const f = new Figure(kind, tier, look);
   f.root.scale.setScalar(scale);
   f.root.rotation.y = 0.5;
   f.update(0, false);

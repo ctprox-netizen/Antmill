@@ -19,6 +19,7 @@ export interface Unit {
   march: boolean; // allies: walking to a new post, not stopping to fight
   form?: Formation; // 진형 (allies' soldiers)
   squad?: number; // 부대 (allies: every soldier, a hero only if put in one)
+  look?: number; // a hero's colour (HERO_LOOKS)
   leader?: boolean; // the dead: its wave's 우두머리; when it falls those of its wave close by stop short
   wave?: number; // the dead: which wave it rose with
   dazeUntil?: number; // the dead: stopped short (멈칫) and easier to hit until then
@@ -173,6 +174,7 @@ export function startBattle(island: Island, army: Army, seed: number, boss = fal
   for (const u of b.units) if (u.side === 'ally') {
     u.form = 'base'; // 진형 is chosen in the fight only: every fight starts 자유
     u.squad = u.hero ? army.heroes.find((h) => h.id === u.armyId)?.squad || undefined : army.soldiers.find((s) => s.id === u.armyId)?.squad ?? 1;
+    if (u.hero) u.look = army.heroes.find((h) => h.id === u.armyId)?.look;
   }
   order(b, b.units.filter((u) => u.side === 'ally').map((u) => u.id), toWorld(home), true);
   b.morale = b.moraleMax = MORALE.start + (rel(b, 'pennant') ? MORALE.pennant : 0);

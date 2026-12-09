@@ -1,10 +1,10 @@
 // The player's army between battles: soldiers, heroes, promotions, hiring, who died.
-import { CAMP, CAMPAIGN, GOAL, HERO_LEVEL, REP, type Formation, HERO_PERKS, ORIGINS, PERK_LEVELS, PROMOTIONS, RELICS, RELIC_DROP, RELIC_LIST, UNITS, MASTERY, finalKind, promoteCost, promoteXp, type GoalKind, type HeroKind, type Origin, type Perk, type RelicFit, type RelicId, type RelicTier, type UnitKind } from './data.ts';
+import { HERO_LOOKS, HERO_NAMES, CAMP, CAMPAIGN, GOAL, HERO_LEVEL, REP, type Formation, HERO_PERKS, ORIGINS, PERK_LEVELS, PROMOTIONS, RELICS, RELIC_DROP, RELIC_LIST, UNITS, MASTERY, finalKind, promoteCost, promoteXp, type GoalKind, type HeroKind, type Origin, type Perk, type RelicFit, type RelicId, type RelicTier, type UnitKind } from './data.ts';
 import { rng } from './hex.ts';
 import { finished, makeRoute, type Place, type Route } from './route.ts';
 
 export interface Soldier { id: number; kind: UnitKind; xp: number; star?: boolean; form?: Formation; squad?: number } // star: 숙련 ★; squad: 부대 1..SQUADS (none: 1부대) // soldiers are nameless
-export interface Hero { id: number; name: string; kind: HeroKind; level: number; xp: number; perks: Perk[]; form?: Formation; squad?: number } // squad: 0/none = 따로
+export interface Hero { id: number; name: string; kind: HeroKind; level: number; xp: number; perks: Perk[]; form?: Formation; squad?: number; look?: number } // squad: 0/none = 따로; look: HERO_LOOKS index (none: 0)
 export interface Army {
   heroes: Hero[];
   soldiers: Soldier[];
@@ -28,6 +28,15 @@ export const HERO_POOL: Omit<Hero, 'level' | 'xp' | 'perks'>[] = [
   { id: 5, name: '로탄', kind: 'heroXbow' },
 ];
 
+/** A hero's face: one of its kind's five names and one of the five colours. */
+export type HeroFace = { name: string; look: number };
+export function heroFace(id: number, rand: () => number): HeroFace {
+  const kind = HERO_POOL.find((h) => h.id === id)!.kind, names = HERO_NAMES[kind];
+  return { name: names[Math.floor(rand() * names.length)], look: Math.floor(rand() * HERO_LOOKS.length) };
+}
+/** The face a hero shows when it is offered to this army: fixed for the army and the island, so a reload shows the same. */
+export const offeredFace = (army: Army, id: number) => heroFace(id, rng(army.seed * 31 + id * 7 + army.island * 101));
+
 /** A random band for the title screen's skirmish: a seasoned hero and a handful of promoted soldiers from all three peoples. */
 export function randomBand(seed: number): Army {
   const r = rng(seed * 13 + 5);
@@ -40,22 +49,22 @@ export function randomBand(seed: number): Army {
 }
 
 /** A run starts with soldiers of these kinds (e.g. from rollStart). */
-export function newArmy(heroId: number, kinds: UnitKind[], seed: number): Army {
+export function newArmy(heroId: number, kinds: UnitKind[], seed: number, face?: HeroFace): Army {
   const army: Army = {
     heroes: [], soldiers: [],
     gold: CAMPAIGN.startGold, island: 1, route: makeRoute(seed, 1), seed, nextId: 100, rand: rng(seed), relics: [],
   };
-  joinHero(army, heroId);
+  joinHero(army, heroId, face ?? offeredFace(army, heroId));
   for (const k of kinds) addRecruit(army, k);
   return army;
 }
 
 /** The starting draw: one hero and CAMPAIGN.startSoldiers recruits (tier 1) of any origin. */
-export function rollStart(rand: () => number): { heroId: number; kinds: UnitKind[] } {
+export function rollStart(rand: () => number): { heroId: number; kinds: UnitKind[]; face: HeroFace } {
   const pick = <T>(xs: readonly T[]) => xs[Math.floor(rand() * xs.length)];
   const heroId = pick(HERO_POOL).id;
   const kinds = [...Array(CAMPAIGN.startSoldiers)].map(() => ORIGINS[pick(Object.keys(ORIGINS) as Origin[])].recruit);
-  return { heroId, kinds };
+  return { heroId, kinds, face: heroFace(heroId, rand) };
 }
 
 /** Health and damage multiplier from a hero's level. */
@@ -88,10 +97,10 @@ export const nextXp = (s: Soldier) => (finalKind(s.kind) ? (s.star ? 0 : MASTERY
 export const armyCap = (army: Army) => CAMPAIGN.armySize + (owns(army, 'wagon') ? 2 : 0);
 export const hasRoom = (army: Army) => army.soldiers.length < armyCap(army);
 
-export function joinHero(army: Army, id: number) {
+export function joinHero(army: Army, id: number, face: HeroFace = offeredFace(army, id)) {
   const h = HERO_POOL.find((x) => x.id === id);
   if (!h || army.heroes.some((x) => x.id === id)) throw new Error(`hero ${id}`);
-  army.heroes.push({ ...h, level: 1, xp: 0, perks: [] });
+  army.heroes.push({ ...h, ...face, level: 1, xp: 0, perks: [] });
 }
 
 /** 부대: soldiers are formed into this many squads before a fight; heroes stand apart. */
