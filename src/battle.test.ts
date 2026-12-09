@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { linked, makeIsland, steps } from './island.ts';
-import { campaignWon, learn, perkChoice, newArmy, rollStart, heroPower, promote, settle, hire, hireCost, rankOf, visit, hireVet, joinHero, PRISONERS, makeCamp, meet, canChoose, promotions, randomBand, type Army } from './army.ts';
+import { nextSquad, squadOf, SQUADS, campaignWon, learn, perkChoice, newArmy, rollStart, heroPower, promote, settle, hire, hireCost, rankOf, visit, hireVet, joinHero, PRISONERS, makeCamp, meet, canChoose, promotions, randomBand, type Army } from './army.ts';
 import { attack, fear, has, hitChance, setFormation, startSkirmish, startBattle, step, result, tileAt, order, hurt, sight, type Battle, type Unit } from './battle.ts';
 import { DIRS, key, rng, toWorld } from './hex.ts';
 import { BATTLE, CAMPAIGN, GENERAL, GOAL, MORALE, REP, FIELD_LIST, FIELDS, FOES, HERO_PERKS, PERKS, PERK_LEVELS, HERO_LEVEL, foeTier, foeTiers, lineup, ORIGINS, PROMOTIONS, ROUTE, UNITS, MASTERY, finalKind, promoteXp, type Origin, type UnitKind } from './data.ts';
@@ -900,6 +900,22 @@ test('진형: only the shape changes; a wall stands wide and shallow, 산개 far
   assert.ok(wall.wide > base.wide && wall.deep < base.deep, `wall ${wall.wide.toFixed(1)}x${wall.deep.toFixed(1)} base ${base.wide.toFixed(1)}x${base.deep.toFixed(1)}`);
   assert.ok(loose.gap > base.gap * 1.8, `loose gap ${loose.gap.toFixed(2)} base ${base.gap.toFixed(2)}`);
   assert.ok(wedge.deep > base.deep, 'a wedge runs deep');
+});
+
+test('부대: a new soldier joins 1부대, moves on 1→2→3→1, and stands in its squad in the fight; heroes in none', () => {
+  const army = start('coast', 1, 4);
+  army.gold = 1000;
+  while (army.soldiers.length < 6 && hire(army, village('coast')));
+  const [a, c] = army.soldiers;
+  assert.equal(squadOf(a), 1);
+  nextSquad(a); assert.equal(squadOf(a), 2);
+  nextSquad(c); nextSquad(c); assert.equal(squadOf(c), 3);
+  nextSquad(c); assert.equal(squadOf(c), 1, `back round after ${SQUADS}`);
+  nextSquad(c); nextSquad(c);
+  const b = startBattle(makeIsland(4), army, 4);
+  const sq = (id: number) => b.units.find((u) => u.armyId === id && !u.hero)!.squad;
+  assert.equal(sq(a.id), 2); assert.equal(sq(c.id), 3); assert.equal(sq(army.soldiers[2].id), 1);
+  assert.ok(b.units.filter((u) => u.hero).every((u) => u.squad === undefined));
 });
 
 test('사기: falls bring it down to 흔들림 and 동요, a hero near steadies; a leader down stops its wave short; the general down ends it', () => {

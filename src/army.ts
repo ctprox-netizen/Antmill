@@ -3,7 +3,7 @@ import { CAMP, CAMPAIGN, GOAL, HERO_LEVEL, REP, type Formation, HERO_PERKS, ORIG
 import { rng } from './hex.ts';
 import { finished, makeRoute, type Place, type Route } from './route.ts';
 
-export interface Soldier { id: number; kind: UnitKind; xp: number; star?: boolean; form?: Formation } // star: 숙련 ★ // soldiers are nameless; the roster groups them by kind
+export interface Soldier { id: number; kind: UnitKind; xp: number; star?: boolean; form?: Formation; squad?: number } // star: 숙련 ★; squad: 부대 1..SQUADS (none: 1부대) // soldiers are nameless
 export interface Hero { id: number; name: string; kind: HeroKind; level: number; xp: number; perks: Perk[]; form?: Formation }
 export interface Army {
   heroes: Hero[];
@@ -93,6 +93,12 @@ export function joinHero(army: Army, id: number) {
   if (!h || army.heroes.some((x) => x.id === id)) throw new Error(`hero ${id}`);
   army.heroes.push({ ...h, level: 1, xp: 0, perks: [] });
 }
+
+/** 부대: soldiers are formed into this many squads before a fight; heroes stand apart. */
+export const SQUADS = 3;
+export const squadOf = (s: Soldier) => s.squad ?? 1;
+/** Move a soldier on to the next squad (1→2→3→1). */
+export function nextSquad(s: Soldier) { s.squad = (squadOf(s) % SQUADS) + 1; }
 
 function addRecruit(army: Army, kind: UnitKind) {
   const s: Soldier = { id: army.nextId++, kind, xp: 0 };
