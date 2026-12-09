@@ -291,6 +291,7 @@ export class View {
       let v = this.units.get(u.id);
       if (!v) { v = this.makeUnit(u); this.units.set(u.id, v); }
       if (u.fallen) {
+        if (!v.root.visible) continue; // gone from the field: nothing left to move or draw
         if (v.body) this.tumble(v, dt);
         v.fig.update(dt, false);
         v.ring.visible = false;
