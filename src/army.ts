@@ -4,7 +4,7 @@ import { rng } from './hex.ts';
 import { finished, makeRoute, type Place, type Route } from './route.ts';
 
 export interface Soldier { id: number; kind: UnitKind; xp: number; star?: boolean; form?: Formation; squad?: number } // star: 숙련 ★; squad: 부대 1..SQUADS (none: 1부대) // soldiers are nameless
-export interface Hero { id: number; name: string; kind: HeroKind; level: number; xp: number; perks: Perk[]; form?: Formation }
+export interface Hero { id: number; name: string; kind: HeroKind; level: number; xp: number; perks: Perk[]; form?: Formation; squad?: number } // squad: 0/none = 따로
 export interface Army {
   heroes: Hero[];
   soldiers: Soldier[];
@@ -99,6 +99,8 @@ export const SQUADS = 3;
 export const squadOf = (s: Soldier) => s.squad ?? 1;
 /** Move a soldier on to the next squad (1→2→3→1). */
 export function nextSquad(s: Soldier) { s.squad = (squadOf(s) % SQUADS) + 1; }
+/** A hero stands apart (0) or in a squad: 따로→1→2→3→따로. */
+export function nextHeroSquad(h: Hero) { h.squad = ((h.squad ?? 0) + 1) % (SQUADS + 1); }
 
 function addRecruit(army: Army, kind: UnitKind) {
   const s: Soldier = { id: army.nextId++, kind, xp: 0 };

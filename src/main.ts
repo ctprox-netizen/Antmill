@@ -4,7 +4,7 @@ import { makeIsland } from './island.ts';
 import {
   HERO_POOL, campaignWon, canHire, heroPower, heroesLeft, hire, joinHero, learn, newArmy, nextChapter, perkChoice, promote, promotions, nextXp, randomBand,
   rollStart, settle, canChoose, makeCamp, meet, visit, hireVet, canHireVet, rankOf, type Army, type Hero, armyCap, choose, fits, hireCost, price, wares,
-  SQUADS, squadOf, nextSquad,
+  SQUADS, squadOf, nextSquad, nextHeroSquad,
 } from './army.ts';
 import { PLACE_ART, RELIC_ART } from './relicArt.ts';
 import { rng } from './hex.ts';
@@ -627,13 +627,21 @@ function renderSetup() {
   };
   rows.push(el('h3', {}, '장수', el('small', {}, ` ${army.heroes.length}명`)));
   for (const h of army.heroes)
-    line({ hero: h }, h.name, `Lv ${h.level}${perkChoice(h) ? ' · 기술 선택!' : ''}`, !!picked && 'hero' in picked && picked.hero.id === h.id);
+    line({ hero: h }, h.name, `Lv ${h.level}${h.squad ? ` · ${h.squad}부대` : ''}${perkChoice(h) ? ' · 기술 선택!' : ''}`, !!picked && 'hero' in picked && picked.hero.id === h.id);
   // 편성: each soldier is a chip in its squad; tap to pick it, tap it again to move it on to the next squad
   rows.push(el('h3', {}, '편성', el('small', {}, ` 병사 ${army.soldiers.length}/${armyCap(army)}`)));
   const kinds = new Map<UnitKind, number>();
   for (const x of army.soldiers) kinds.set(x.kind, (kinds.get(x.kind) ?? 0) + 1);
   const pickedId = picked && 'soldier' in picked ? picked.soldier : undefined;
-  if (army.soldiers.length) for (let q = 1; q <= SQUADS; q++) {
+  const pickedHero = picked && 'hero' in picked ? picked.hero.id : undefined;
+  const heroChip = (h: Hero) => {
+    const c = el('button', { className: 'sol hero', title: h.name, onclick: () => { if (pickedHero === h.id) nextHeroSquad(h), keep(); else picked = { hero: h }; renderSetup(); } },
+      el('img', { src: portrait(h.kind), alt: '' }), el('i', {}, '장'));
+    c.setAttribute('aria-pressed', String(pickedHero === h.id));
+    return c;
+  };
+  if (army.soldiers.length || army.heroes.some((h) => h.squad)) for (let q = 1; q <= SQUADS; q++) {
+    const heroes = army.heroes.filter((h) => h.squad === q);
     const mine = army.soldiers.filter((x) => squadOf(x) === q).sort((a, c) => (UNITS[a.kind].tier ?? 0) - (UNITS[c.kind].tier ?? 0) || a.kind.localeCompare(c.kind));
     const chips = mine.map((x) => {
       const c = el('button', { className: 'sol', title: UNITS[x.kind].name, onclick: () => {
@@ -645,7 +653,8 @@ function renderSetup() {
       c.setAttribute('aria-pressed', String(pickedId === x.id));
       return c;
     });
-    rows.push(el('div', { className: `squad${mine.some((x) => x.id === pickedId) ? ' on' : ''}` }, el('b', {}, `${q}부대`, el('small', {}, mine.length ? ` ${mine.length}명` : ' 비어 있음')), el('div', { className: 'chips' }, ...chips)));
+    const n = mine.length + heroes.length;
+    rows.push(el('div', { className: `squad${mine.some((x) => x.id === pickedId) || heroes.some((h) => h.id === pickedHero) ? ' on' : ''}` }, el('b', {}, `${q}부대`, el('small', {}, n ? ` ${n}명` : ' 비어 있음')), el('div', { className: 'chips' }, ...heroes.map(heroChip), ...chips)));
   }
   if (!army.soldiers.length) rows.push(el('p', { className: 'empty' }, '병사가 없습니다. 마을에서 고용하세요'));
   $('squads').replaceChildren(...rows);
@@ -676,6 +685,13 @@ function renderSetup() {
     if (who) extra.push(el('div', { className: 'acts' }, ...promotions(who).map((to) =>
       el('button', { onclick: () => { promote(who, to); keep(); picked = { kind: to, soldier: who.id }; renderSetup(); } }, `1명 ${UNITS[to].name}(으)로 승급`))));
     if (one) extra.push(el('p', { className: 'sub squad-hint' }, `${squadOf(one)}부대 · 한 번 더 누르면 ${(squadOf(one) % SQUADS) + 1}부대로`));
+  } else if (picked && 'hero' in picked) { // a hero stands apart or goes into a squad
+    const h = picked.hero;
+    extra.push(el('div', { className: 'acts hero-squad' }, ...Array.from({ length: SQUADS + 1 }, (_, q) => {
+      const b = el('button', { onclick: () => { h.squad = q; keep(); renderSetup(); } }, q ? `${q}부대` : '따로');
+      b.setAttribute('aria-pressed', String((h.squad ?? 0) === q));
+      return b;
+    })));
   }
   stage('setup-stage', picked, extra);
 }
@@ -695,7 +711,7 @@ $('start').onclick = () => {
 
 // ---------- battle HUD: a card for each hero and each 부대, select all, how many are selected ----------
 /** Who a card stands for: a hero by id (#7), or every soldier of one squad (q2). */
-const cardUnits = (g: string) => battle.units.filter((u) => u.side === 'ally' && (g.startsWith('#') ? u.id === Number(g.slice(1)) : !u.hero && (u.squad ?? 1) === Number(g.slice(1))));
+const cardUnits = (g: string) => battle.units.filter((u) => u.side === 'ally' && (g.startsWith('#') ? u.id === Number(g.slice(1)) : u.squad === Number(g.slice(1))));
 function renderCards() {
   const allies = battle.units.filter((u) => u.side === 'ally');
   const card = (g: string, kind: UnitKind, name: string, lv?: number) => {
@@ -707,16 +723,16 @@ function renderCards() {
     return c;
   };
   $('cards').replaceChildren(
+    el('button', { className: 'uc form-btn', id: 'form-btn', onclick: () => formMenu() }, el('b', { className: 'fi' }, '◇'), el('span', { className: 'nm' }, '진형'), el('small', {}, '고른 유닛')),
     el('button', { className: 'uc all', onclick: () => select(battle.units.filter((u) => u.side === 'ally' && !u.fallen).map((u) => u.id)) },
       el('span', { className: 'ic' }), el('span', { className: 'nm' }, '전체'), el('small', { id: 'sel-count' })),
-    el('button', { className: 'uc form-btn', id: 'form-btn', onclick: () => formMenu() }, el('b', { className: 'fi' }, '◇'), el('span', { className: 'nm' }, '진형'), el('small', {}, '고른 유닛')),
     ...allies.filter((u) => u.hero).map((u) => { const h = army.heroes.find((x) => x.id === u.armyId)!; return card(`#${u.id}`, u.kind, h.name, h.level); }),
     // a card for each squad with anyone in it, showing the kind most of it is
     ...Array.from({ length: SQUADS }, (_, i) => i + 1).flatMap((q) => {
-      const us = allies.filter((u) => !u.hero && (u.squad ?? 1) === q);
+      const us = allies.filter((u) => u.squad === q);
       if (!us.length) return [];
-      const n = new Map<UnitKind, number>(); for (const u of us) n.set(u.kind, (n.get(u.kind) ?? 0) + 1);
-      return [card(`q${q}`, [...n].sort((a, c) => c[1] - a[1])[0][0], `${q}부대`)];
+      const n = new Map<UnitKind, number>(); for (const u of us.filter((x) => !x.hero)) n.set(u.kind, (n.get(u.kind) ?? 0) + 1);
+      return [card(`q${q}`, n.size ? [...n].sort((a, c) => c[1] - a[1])[0][0] : us[0].kind, `${q}부대`)];
     }),
   );
 }
