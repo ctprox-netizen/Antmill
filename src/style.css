@@ -139,8 +139,11 @@ button:focus-visible { outline: 3px solid var(--hi); outline-offset: 2px; }
   .stats .stat { padding: 1px 0; font-size: 13px; }
   .stats h2 { font-size: 16px; }
   .card-draw { padding: 8px 10px; }
-  .list .hero-lines { grid-template-columns: 1fr 1fr; } /* five heroes still leave room for 편성 */
-  .list .line.hero { min-height: 30px; padding: 3px 8px; font-size: 14px; } .list .line.hero small { font-size: 11px; white-space: nowrap; }
+  .list .hero-lines { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); } /* five heroes still leave room for 편성 */
+  .list .line.hero { min-height: 30px; padding: 3px 8px; font-size: 14px; } .list .line.hero small { font-size: 11px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+  .list .line.hero > span:first-child { white-space: nowrap; flex-shrink: 0; margin-right: 6px; }
+  .list .line.hero .lv { display: none; }
+  .list .hero-lines > .line:only-child { grid-column: 1 / -1; }
 }
 #select-box { position: fixed; border: 2px solid #ffd45c; background: rgba(255, 212, 92, 0.15); pointer-events: none; border-radius: 4px; }
 .cards .chip { pointer-events: auto; }

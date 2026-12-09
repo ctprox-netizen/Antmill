@@ -620,7 +620,7 @@ function renderSetup() {
     if (c) dot.style.background = c; else dot.classList.add('none');
     return el('span', {}, dot, text);
   };
-  const line = (p: Pick, label: string | Node, sub: string, on: boolean) => {
+  const line = (p: Pick, label: string | Node, sub: string | Node, on: boolean) => {
     const b = el('button', { className: 'hero' in p ? 'line hero' : 'line', onclick: () => { picked = p; renderSetup(); } }, el('span', {}, label), el('small', {}, sub));
     b.setAttribute('aria-pressed', String(on));
     rows.push(b);
@@ -629,7 +629,7 @@ function renderSetup() {
   { // the heroes in a grid of their own (two abreast on a phone), each with a dot of its colour
     const at = rows.length;
     for (const h of army.heroes)
-      line({ hero: h }, (() => { const dot = el('i', { className: 'dot' }); dot.style.background = HERO_LOOKS[h.look ?? 0].color; return el('span', {}, dot, h.name); })(), `Lv ${h.level}${h.squad ? ` · ${h.squad}부대` : ''}${perkChoice(h) ? ' · 기술!' : ''}`, !!picked && 'hero' in picked && picked.hero.id === h.id);
+      line({ hero: h }, (() => { const dot = el('i', { className: 'dot' }); dot.style.background = HERO_LOOKS[h.look ?? 0].color; return el('span', {}, dot, h.name); })(), el('span', {}, el('span', { className: 'lv' }, 'Lv '), `${h.level}${h.squad ? ` · ${h.squad}부대` : ''}`, perkChoice(h) ? el('span', {}, el('span', { className: 'lv' }, ' · 기술'), '!') : ''), !!picked && 'hero' in picked && picked.hero.id === h.id);
     rows.push(el('div', { className: 'hero-lines' }, ...rows.splice(at)));
   }
   // 편성: each soldier is a chip in its squad; tap to pick it, tap it again to move it on to the next squad
