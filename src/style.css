@@ -656,7 +656,7 @@ body:has(#share:not([hidden])) #turn { display: none !important; }
 .test-rows { display: flex; flex-direction: column; gap: 6px; }
 .test-row { display: flex; align-items: center; gap: 4px; }
 .test-row select { flex: 1; min-width: 0; min-height: 36px; font: inherit; font-size: 14px; border-radius: 8px; padding: 0 4px; }
-.test-row select.tier { flex: 0 0 64px; }
+.test-row .tier { flex: 0 0 64px; }
 .test-row button { min-height: 36px; min-width: 36px; padding: 0; font-size: 18px; }
 .test-row button.del { font-size: 14px; opacity: .8; }
 .test-row b { min-width: 24px; text-align: center; }
