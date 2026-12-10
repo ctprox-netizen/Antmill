@@ -61,33 +61,66 @@ export const kindColor = (k: UnitKind) => SPECS[k].cape ?? null;
 
 const SHOULDER_R = new THREE.Vector3(0.3, 0.62, 0), SHOULDER_L = new THREE.Vector3(-0.3, 0.62, 0);
 
-/** A sculpted model that stands in for a kind's built figure: body and two arms, each arm hung from its shoulder. */
-interface Limb { geo: THREE.BufferGeometry; pivot: THREE.Vector3 }
-interface Model { body: THREE.BufferGeometry; armR: THREE.BufferGeometry; armL: THREE.BufferGeometry; shR: THREE.Vector3; shL: THREE.Vector3; map: THREE.Texture | null; legs: Limb[] }
+/**
+ * A sculpted model that stands in for a kind's built figure. Every part hangs from its own joint: arms from the
+ * shoulders, legs from the hips, the weapon from the hand (or, held in both hands, from the body), and a rider's body
+ * from the saddle. Joints of body parts are kept relative to the body's own; the horse's are in the figure's space.
+ */
+interface Limb { geo: THREE.BufferGeometry; at: THREE.Vector3 }
+interface Model {
+  map: THREE.Texture | null;
+  body: Limb; armR: Limb; armL: Limb; legs: Limb[]; weapon: Limb | null;
+  twoHanded: boolean; // a crossbow: carried in both hands, so it hangs from the body and not the right arm
+  aim: number; // how far to turn the two-handed weapon about y to point it ahead
+  horse: Limb | null; hooves: Limb[]; // front right, front left, back right, back left
+}
 const models = new Map<UnitKind, Model>();
-/** Use a loaded model (nodes named body, armR, armL and optionally legR, legL; each limb's node sits at its joint) for every figure of this kind. */
+/** Use a loaded model (nodes body, armR, armL; optional legR, legL, weapon, horse, hleg00/01/20/21; each node's extras.pivot is its joint) for every figure of this kind. */
 export function setUnitModel(kind: UnitKind, scene: THREE.Object3D) {
   scene.updateMatrixWorld(true);
-  // each part's node carries its shoulder in extras.pivot; the geometry is baked out of the (quantized) node transform, around that point
-  const part = (name: string) => {
+  let map: THREE.Texture | null = null;
+  const part = (name: string): Limb | null => {
     const node = scene.getObjectByName(name);
-    if (!node && name.startsWith('leg')) return null;
+    if (!node) return null;
     let mesh: THREE.Mesh | undefined;
-    node?.traverse((o) => { if (!mesh && o instanceof THREE.Mesh) mesh = o; });
-    if (!node || !mesh) throw new Error(`model for ${kind} has no ${name}`);
-    const pivot = new THREE.Vector3().fromArray((node.userData.pivot as number[] | undefined) ?? [0, 0, 0]);
+    node.traverse((o) => { if (!mesh && o instanceof THREE.Mesh) mesh = o; });
+    if (!mesh) return null;
+    map ??= (mesh.material as THREE.MeshStandardMaterial).map;
+    const at = new THREE.Vector3().fromArray((node.userData.pivot as number[] | undefined) ?? [0, 0, 0]);
     const geo = mesh.geometry.clone();
-    for (const name of ['position', 'normal'] as const) { // quantized to small ints: widen to floats before moving them
-      const a = geo.getAttribute(name), f = new Float32Array(a.count * 3);
+    for (const n of ['position', 'normal'] as const) { // quantized to small ints: widen to floats before moving them
+      const a = geo.getAttribute(n), f = new Float32Array(a.count * 3);
       for (let i = 0; i < a.count; i++) { f[i * 3] = a.getX(i); f[i * 3 + 1] = a.getY(i); f[i * 3 + 2] = a.getZ(i); }
-      geo.setAttribute(name, new THREE.BufferAttribute(f, 3));
+      geo.setAttribute(n, new THREE.BufferAttribute(f, 3));
     }
-    geo.applyMatrix4(mesh.matrixWorld).translate(-pivot.x, -pivot.y, -pivot.z);
-    return { geo, pivot, mat: mesh.material as THREE.MeshStandardMaterial };
+    geo.applyMatrix4(mesh.matrixWorld).translate(-at.x, -at.y, -at.z);
+    return { geo, at };
   };
-  const b = part('body'), r = part('armR'), l = part('armL');
-  const legs = [part('legR'), part('legL')].filter((p) => !!p).map((p) => ({ geo: p.geo, pivot: p.pivot }));
-  models.set(kind, { body: b!.geo, armR: r!.geo, armL: l!.geo, shR: r!.pivot, shL: l!.pivot, map: b!.mat.map, legs });
+  const body = part('body'), armR = part('armR'), armL = part('armL');
+  if (!body || !armR || !armL) throw new Error(`model for ${kind} needs body, armR and armL`);
+  // body parts' joints, relative to the body's
+  const rel = (l: Limb | null) => l && { geo: l.geo, at: l.at.clone().sub(body.at) };
+  const twoHanded = SPECS[kind].weapon === 'crossbow';
+  const weapon = part('weapon');
+  let aim = 0;
+  if (weapon && twoHanded) { // the stock's long axis, pointed bow end first: the end that spreads wider across
+    const p = weapon.geo.getAttribute('position');
+    let xx = 0, xz = 0, zz = 0;
+    for (let i = 0; i < p.count; i++) { const x = p.getX(i), z = p.getZ(i); xx += x * x; xz += x * z; zz += z * z; }
+    const th = 0.5 * Math.atan2(2 * xz, xx - zz), ax = Math.cos(th), az = Math.sin(th);
+    let far = 0, near = 0;
+    for (let i = 0; i < p.count; i++) { const x = p.getX(i), z = p.getZ(i), t = x * ax + z * az, w = Math.abs(-x * az + z * ax); if (t > 0) far = Math.max(far, w); else near = Math.max(near, w); }
+    const dx = far >= near ? ax : -ax, dz = far >= near ? az : -az;
+    aim = -Math.atan2(dx, dz);
+    if (scene.getObjectByName('weapon')?.userData.flip) aim += Math.PI; // the model says its guess points it backwards
+  }
+  models.set(kind, {
+    map,
+    body: { geo: body.geo, at: body.at }, armR: rel(armR)!, armL: rel(armL)!,
+    legs: [part('legR'), part('legL')].filter((l) => !!l).map((l) => rel(l)!),
+    weapon: rel(weapon), twoHanded, aim,
+    horse: part('horse'), hooves: ['hleg01', 'hleg00', 'hleg21', 'hleg20'].map(part).filter((l) => !!l),
+  });
 }
 
 // ---------- building: plain meshes first, then baked into one vertex-coloured mesh per moving part ----------
@@ -361,6 +394,13 @@ export class Figure {
   private shL = SHOULDER_L;
   private sculpted = false;
   private legsAt: { leg: THREE.Group; hip: THREE.Vector3 }[] = []; // a model's own legs: right, then left
+  private bodyAt = new THREE.Vector3(); // a model's body joint (a rider's saddle), in figure units
+  private weapon: THREE.Group | null = null; // a model's weapon, on its own so it can turn in the hand, be thrown or put away
+  private weaponAt = new THREE.Vector3();
+  private twoHanded = false;
+  private aimYaw = 0;
+  private aim = 0; // 0..1: a crossbow raised to the shoulder
+  private thrown = 0; // seconds the javelin in hand stays gone after a throw
   // every soldier keeps its own rhythm, so a line of them never moves in step
   private tempo = 0.85 + Math.random() * 0.3;
   private seed = Math.random() * 100;
@@ -384,17 +424,31 @@ export class Figure {
     if (model) {
       this.sculpted = true;
       this.solid = new THREE.MeshLambertMaterial({ map: model.map });
-      this.shR = model.shR; this.shL = model.shL;
-      for (const [geo, into] of [[model.body, this.body], [model.armR, this.armR], [model.armL, this.armL]] as const) {
-        const m = new THREE.Mesh(geo, this.solid);
-        m.castShadow = true;
-        into.add(m);
-      }
+      const mesh = (geo: THREE.BufferGeometry, into: THREE.Object3D) => { const m = new THREE.Mesh(geo, this.solid); m.castShadow = true; into.add(m); };
+      mesh(model.body.geo, this.body); mesh(model.armR.geo, this.armR); mesh(model.armL.geo, this.armL);
+      this.bodyAt = model.body.at;
+      this.shR = model.armR.at; this.shL = model.armL.at;
       for (const l of model.legs) {
-        const leg = new THREE.Group(), m = new THREE.Mesh(l.geo, this.solid);
-        m.castShadow = true;
-        leg.add(m); leg.position.copy(l.pivot); this.body.add(leg);
-        this.legsAt.push({ leg, hip: l.pivot });
+        const leg = new THREE.Group();
+        mesh(l.geo, leg); this.body.add(leg);
+        this.legsAt.push({ leg, hip: l.at });
+      }
+      if (model.weapon) {
+        const w = new THREE.Group();
+        mesh(model.weapon.geo, w);
+        this.twoHanded = model.twoHanded; this.aimYaw = model.aim;
+        // held in one hand it rides on the arm (its joint relative to the shoulder); in two, on the body
+        this.weaponAt = this.twoHanded ? model.weapon.at.clone() : model.weapon.at.clone().sub(model.armR.at);
+        (this.twoHanded ? this.body : this.armR).add(w);
+        this.weapon = w;
+      }
+      if (model.horse) {
+        const horse = new THREE.Group();
+        mesh(model.horse.geo, horse);
+        for (const l of model.hooves) { const g = new THREE.Group(); g.position.copy(l.at); mesh(l.geo, g); horse.add(g); this.legs.push(g); }
+        horse.scale.setScalar(this.spec.size * 0.85);
+        this.root.add(horse);
+        this.horse = horse;
       }
     } else {
       this.solid = new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true });
@@ -413,7 +467,7 @@ export class Figure {
     this.armR.rotation.order = 'YXZ'; // tip the weapon forward first, then swing it round the body
     this.body.add(this.armR, this.armL);
     this.root.add(this.body);
-    if (this.spec.horse) {
+    if (this.spec.horse && !this.horse) {
       let h = horses.get(kind);
       if (!h) { h = buildHorse(this.spec); horses.set(kind, h); }
       const horse = new THREE.Group();
@@ -474,13 +528,15 @@ export class Figure {
     const { body, armR, armL } = this;
     const size = this.spec.size * 0.85;
     let sy = 1, sxz = 1;
-    const seat = this.horse ? this.seat * this.spec.size * 1.15 : 0;
-    body.position.set(0, seat, 0);
+    const at = this.bodyAt;
+    const seat = this.sculpted ? at.y * size : this.horse ? this.seat * this.spec.size * 1.15 : 0;
+    body.position.set(at.x * size, seat, at.z * size);
     body.rotation.set(0, 0, 0);
     if (this.horse) { this.horse.position.set(0, 0, 0); this.horse.rotation.set(0, 0, 0); for (const l of this.legs) l.rotation.x = 0; }
     armR.position.copy(this.shR); armR.rotation.set(0, 0, 0);
     armL.position.copy(this.shL); armL.rotation.set(0, 0, 0);
     for (const { leg, hip } of this.legsAt) { leg.position.copy(hip); leg.rotation.set(0, 0, 0); }
+    if (this.weapon) { this.weapon.position.copy(this.weaponAt); this.weapon.rotation.set(0, 0, 0); }
 
     this.flash = Math.max(0, this.flash - dt * 6);
     this.solid.emissive.setScalar(this.flash * 0.7);
@@ -492,6 +548,7 @@ export class Figure {
       if (this.lunge < LUNGE.time) body.position.z += Math.sin((Math.PI * this.lunge) / LUNGE.time) * LUNGE.reach;
       else this.lunge = -1;
     }
+    if (this.horse) this.horse.position.z = body.position.z - at.z * size; // the horse goes with the rider's lunge and knock
 
     if (this.fell >= 0) {
       this.fell += dt;
@@ -624,6 +681,40 @@ export class Figure {
       }
       if (k >= 1) this.move = null;
     }
+    if (this.weapon) this.poseWeapon(dt);
     body.scale.set(size * sxz, size * sy, size * sxz);
+  }
+
+  /** A model's weapon: the moves above tip the right arm as if the weapon stood up from a hand held out in front. */
+  private poseWeapon(dt: number) {
+    const { armR, armL } = this, w = this.weapon!;
+    const k = this.move ? clamp01((this.t * this.tempo) / LENGTH[this.move]) : 0;
+    const wind = k < 0.35 ? ease(k / 0.35) : 1 - ease(clamp01((k - 0.35) / 0.15));
+    const strike = k < 0.35 ? 0 : k < 0.6 ? ease((k - 0.35) / 0.25) : 1 - ease((k - 0.6) / 0.4);
+    if (this.twoHanded) {
+      // a crossbow comes up to the shoulder, pointed ahead, while fighting and through each shot; the bolt kicks it back
+      const shooting = this.move === 'shoot';
+      this.aim += (Math.max(this.stance, shooting ? 1 : 0) - this.aim) * Math.min(1, dt * 8);
+      const a = ease(this.aim);
+      armR.rotation.x = armR.rotation.x * (1 - a) - 0.7 * a;
+      armL.rotation.x = armL.rotation.x * (1 - a) - 0.7 * a;
+      w.rotation.y = this.aimYaw * a;
+      w.position.y += 0.16 * a;
+      w.position.z += 0.12 * a;
+      if (shooting) { w.position.z -= 0.07 * strike; w.rotation.x = -0.18 * strike; }
+      return;
+    }
+    // the arm hangs at the side: reach forward with it and turn the weapon in the hand for the rest of the tilt
+    let tilt = armR.rotation.x, arm = tilt > 0 ? -0.6 * tilt : 1.2 * tilt;
+    if (this.move === 'shoot' && this.spec.weapon === 'javelins') {
+      // a throw: drawn back over the shoulder, then the arm comes through and lets go
+      arm = -2.6 * wind - 1.0 * strike;
+      tilt = 1.25;
+      if (k > 0.5 && this.thrown <= 0) this.thrown = 0.7;
+    }
+    armR.rotation.x = arm;
+    w.rotation.x = tilt - arm;
+    this.thrown = Math.max(0, this.thrown - dt);
+    w.visible = this.thrown <= 0;
   }
 }

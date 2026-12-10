@@ -1,6 +1,7 @@
 // Draws a battle with Three.js: island ground, units, grave mist. Reads the simulation, never changes it.
 import * as THREE from 'three';
 import { GLTFLoader, type GLTF } from 'three/addons/loaders/GLTFLoader.js';
+import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { BATTLE, GENERAL, GOAL, PERKS, UNITS, type UnitKind } from './data.ts';
 import { Figure, setUnitModel } from './figure.ts';
@@ -8,21 +9,28 @@ import { DIRS, TILE, fromWorld, key, ring, toWorld } from './hex.ts';
 import { linked, propAt, type Island, type Tile } from './island.ts';
 import type { Battle, Unit } from './battle.ts';
 
-const MODELS = ['trees', 'tree', 'rock', 'conscript'] as const;
+const MODELS = ['trees', 'tree', 'rock'] as const;
+// sculpted soldiers (public/models/units/<kind>.glb): these kinds are drawn from them instead of built shapes
+const UNIT_MODELS: UnitKind[] = ['conscript', 'spearman', 'pikeman', 'phalanx', 'swordsman', 'guardsman', 'javelineer', 'crossbow', 'arbalest', 'repeater', 'lancer', 'knight'];
 type ModelName = (typeof MODELS)[number];
 export type Assets = Record<ModelName, GLTF>;
 
 export async function loadAssets(onProgress: (done: number, total: number) => void): Promise<Assets> {
   const loader = new GLTFLoader();
+  loader.setMeshoptDecoder(MeshoptDecoder);
   let done = 0;
+  const total = MODELS.length + UNIT_MODELS.length;
   const entries = await Promise.all(MODELS.map(async (m) => {
     const g = await loader.loadAsync(`${import.meta.env.BASE_URL}models/${m}.glb`);
-    onProgress(++done, MODELS.length);
+    onProgress(++done, total);
     return [m, g] as const;
   }));
-  const assets = Object.fromEntries(entries) as Assets;
-  setUnitModel('conscript', assets.conscript.scene);
-  return assets;
+  await Promise.all(UNIT_MODELS.map(async (k) => {
+    const g = await loader.loadAsync(`${import.meta.env.BASE_URL}models/units/${k}.glb`);
+    setUnitModel(k, g.scene);
+    onProgress(++done, total);
+  }));
+  return Object.fromEntries(entries) as Assets;
 }
 
 interface UnitView {
