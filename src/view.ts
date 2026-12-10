@@ -304,6 +304,9 @@ export class View {
     for (const f of this.fans.filter((f) => f.t > GENERAL.windup + 0.3 || f.u.fallen)) { this.scene.remove(f.mesh); f.mesh.geometry.dispose(); }
     this.fans = this.fans.filter((f) => f.t <= GENERAL.windup + 0.3 && !f.u.fallen);
 
+    // who stands where, for the waiting ones to watch the nearest foe
+    const up = b.units.filter((o) => !o.fallen && o.rising <= 0);
+    const waveSoon = b.wave < b.waves.length && b.t >= b.nextWave - BATTLE.waveWarning;
     for (const u of b.units) {
       let v = this.units.get(u.id);
       if (!v) { v = this.makeUnit(u); this.units.set(u.id, v); }
@@ -326,9 +329,14 @@ export class View {
         if (v.y <= target) v.fallV = 0;
       } else v.y += (target - v.y) * Math.min(1, dt * 12);
       v.root.position.set(u.x, v.y, u.z);
-      let dyaw = u.facing - v.root.rotation.y;
+      // the nearest foe: near enough (or a wave about to rise) and it stands ready; standing still, it turns to watch it
+      let near: Unit | null = null, nd = Infinity;
+      for (const o of up) if (o.side !== u.side) { const d = Math.hypot(o.x - u.x, o.z - u.z); if (d < nd) { nd = d; near = o; } }
+      v.fig.alert = nd < 9 || (waveSoon && u.side === 'ally') ? 1 : 0;
+      const watching = !v.running && near && nd < 12 && !(u.foe && !u.foe.fallen);
+      let dyaw = (watching ? Math.atan2(near!.x - u.x, near!.z - u.z) : u.facing) - v.root.rotation.y;
       dyaw = Math.atan2(Math.sin(dyaw), Math.cos(dyaw));
-      v.root.rotation.y += dyaw * Math.min(1, dt * 10);
+      v.root.rotation.y += dyaw * Math.min(1, dt * (watching ? 3 : 10));
       if (dt > 0) {
         v.speed += (Math.hypot(u.x - v.last.x, u.z - v.last.z) / dt - v.speed) * Math.min(1, dt * 8);
         v.running = v.speed > (v.running ? 0.35 : 0.8);
