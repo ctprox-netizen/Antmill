@@ -322,7 +322,7 @@ export class View {
         if (lying > BODY.goneAt || v.root.position.y < -3) { this.scene.remove(v.root); v.root.visible = false; }
         continue;
       }
-      const target = groundAt(b.island, u.x, u.z);
+      const target = u.tile ? standAt(b.island, u.x, u.z, u.tile) : groundAt(b.island, u.x, u.z);
       if (target < v.y - 0.3 || (v.fallV ?? 0) > 0) { // a drop (off a cliff): it falls, it doesn't glide
         v.fallV = (v.fallV ?? 0) + BODY.g * dt;
         v.y = Math.max(target, v.y - v.fallV * dt);
@@ -911,9 +911,12 @@ function levelAt(island: Island, x: number, z: number) {
 const BLUR = [[0, 0, 2], ...[...Array(6)].map((_, i) => [Math.cos(i * 1.047 + 0.3) * 0.38 * TILE, Math.sin(i * 1.047 + 0.3) * 0.38 * TILE, 1])];
 
 /** World height of the drawn ground at a point. */
-export function groundAt(island: Island, x: number, z: number) {
-  const [wx, wz] = wobble(island, x, z);
-  const here = island.tiles.get(key(fromWorld(wx, wz)));
+export function groundAt(island: Island, x: number, z: number, on?: Tile) {
+  let [wx, wz] = wobble(island, x, z);
+  let here = island.tiles.get(key(fromWorld(wx, wz)));
+  // a unit at the lip of a drop stands on its own tile: the wobble must not tip it onto the ground below (or the sea),
+  // or it would sink and pop back up as it walks along the edge
+  if (on && here !== on && (!here || (here.h !== on.h && !linked(here, on)))) { wx = x; wz = z; here = island.tiles.get(key(fromWorld(wx, wz))); }
   const mine = levelAt(island, wx, wz);
   let sum = 0, w = 0;
   for (const [dx, dz, k] of BLUR) {
@@ -925,6 +928,25 @@ export function groundAt(island: Island, x: number, z: number) {
   }
   const v = sum / w;
   return v * LEVEL + SHORE * THREE.MathUtils.smoothstep(v, -0.35, -0.05); // land stands up out of the sea in a low wall
+}
+
+const MESH = { half: 17 * TILE, cell: (34 * TILE) / Math.round(170 * TILE) }; // the ground mesh's grid (terrain())
+/** Where a unit's feet go: on the drawn ground itself, read between the mesh's grid points so it never steps up or
+ * down in jumps as it walks; a grid point across a cliff from the unit's own tile counts at the unit's own height,
+ * so at the lip of a drop it neither sinks down the face nor is lifted toward the plateau above. */
+export function standAt(island: Island, x: number, z: number, on: Tile) {
+  const gx = (x + MESH.half) / MESH.cell, gz = (z + MESH.half) / MESH.cell;
+  const ix = Math.floor(gx), iz = Math.floor(gz), fx = gx - ix, fz = gz - iz;
+  let own: number | null = null;
+  const h = (i: number, j: number) => {
+    const cx = -MESH.half + i * MESH.cell, cz = -MESH.half + j * MESH.cell;
+    const [wx, wz] = wobble(island, cx, cz);
+    const t = island.tiles.get(key(fromWorld(wx, wz)));
+    if (t !== on && (!t || (t.h !== on.h && !linked(t, on)))) return (own ??= groundAt(island, x, z, on));
+    return groundAt(island, cx, cz);
+  };
+  const a = h(ix, iz), b = h(ix + 1, iz), c = h(ix, iz + 1), d = h(ix + 1, iz + 1);
+  return (a * (1 - fx) + b * fx) * (1 - fz) + (c * (1 - fx) + d * fx) * fz;
 }
 
 /** The same gentle sideways wobble everywhere, so tile edges never draw straight lines. */
