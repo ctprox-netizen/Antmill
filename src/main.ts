@@ -1,6 +1,6 @@
 // Screens, input and the game loop.
 import qrcode from 'qrcode-generator';
-import { HERO_LOOKS, BATTLE, CAMP, CAMPAIGN, HUTS, ELITES, EVENTS, FORMATIONS, FORMATION_LIST, GOALS, MORALE, REP, type Formation, type Origin, FIELDS, FIELD_LIST, musterFor, foeTiers, lineup, HERO_LEVEL, FOES, WAVES, ORIGINS, PERKS, PERK_LEVELS, HERO_PERKS, PROMOTIONS, RELICS, RELIC_DROP, RELIC_LIST, ROUTE, UNITS, MASTERY, finalKind, promoteCost, type Field, type Perk, type RelicId, type UnitKind } from './data.ts';
+import { HERO_LOOKS, BATTLE, COUNTERS, SHORT, type GoalKind, CAMP, CAMPAIGN, HUTS, ELITES, EVENTS, FORMATIONS, FORMATION_LIST, GOALS, MORALE, REP, type Formation, type Origin, FIELDS, FIELD_LIST, musterFor, foeTiers, lineup, HERO_LEVEL, FOES, WAVES, ORIGINS, PERKS, PERK_LEVELS, HERO_PERKS, PROMOTIONS, RELICS, RELIC_DROP, RELIC_LIST, ROUTE, UNITS, MASTERY, finalKind, promoteCost, type Field, type Perk, type RelicId, type UnitKind } from './data.ts';
 import { makeIsland } from './island.ts';
 import {
   HERO_POOL, campaignWon, canHire, heroPower, heroesLeft, hire, joinHero, learn, newArmy, nextChapter, perkChoice, promote, promotions, nextXp, randomBand,
@@ -10,7 +10,7 @@ import {
 import { PLACE_ART, RELIC_ART } from './relicArt.ts';
 import { rng } from './hex.ts';
 import { choices, finished, go, type Place } from './route.ts';
-import { attack, goalState, order, result, setFormation, startBattle, startSkirmish, step, type Battle, type Unit } from './battle.ts';
+import { attack, goalState, hostFor, type Host, order, result, setFormation, startBattle, startSkirmish, step, type Battle, type Unit } from './battle.ts';
 /** The title skirmish: how much more the dead host is worth than the band, for about even odds (found by simulation). */
 const SKIRMISH_EDGE = 1.45;
 import { Preview, View, kindColor, loadAssets, portrait } from './view.ts';
@@ -181,6 +181,33 @@ function renderCodex() {
   $('codex-body').scrollTop = 0;
 }
 const here = (): Place | null => (army.route.row < 0 ? null : army.route.rows[army.route.row][army.route.col]);
+/** The dead a place on the map will send, fixed from the start: scouted at the fork, met in the fight. */
+const hostAt = (row: number, col: number): Host | null => {
+  const p = army.route.rows[row]?.[col];
+  if (!p?.field || !['battle', 'elite', 'goal', 'boss'].includes(p.type)) return null;
+  return hostFor(p.field, army.island, runSeed * 97 + 1009 * (row + 1) + 31 * col + army.route.chapter * 7, p.type === 'boss', p.elite ?? p.type === 'elite', p.goal);
+};
+const hostHere = () => (army.route.row < 0 ? null : hostAt(army.route.row, army.route.col));
+/** Every kind in it, most first: "돌격 4·방패 2·병사 3". */
+const hostCount = (h: Host) => {
+  const n = new Map<UnitKind, number>();
+  for (const k of h.waves.flat()) n.set(k, (n.get(k) ?? 0) + 1);
+  return [...n].sort((a, b) => b[1] - a[1]);
+};
+const hostTiers = (h: Host) => { const t = h.tiers.flat(); const lo = Math.min(...t), hi = Math.max(...t); return `${lo === hi ? lo : `${lo}~${hi}`}티어`; };
+const deadName = (k: UnitKind) => SHORT[k] ?? UNITS[k].name;
+const hostShort = (h: Host) => `${hostCount(h).map(([k, c]) => `${deadName(k)} ${c}`).join('·')} · ${hostTiers(h)}`;
+/** The whole host: each wave, how strong, and what beats what. */
+const hostFull = (h: Host, goal?: GoalKind) => {
+  const waves = h.waves.map((w, i) => {
+    const n = new Map<string, number>();
+    w.forEach((k, j) => { const key = `${deadName(k)}${h.tiers[i][j] > 1 ? `(${h.tiers[i][j]})` : ''}`; n.set(key, (n.get(key) ?? 0) + 1); });
+    return `${i + 1}진 ${[...n].map(([k, c]) => `${k} ${c}`).join(' ')}`;
+  });
+  const extra = goal === 'hunt' ? ['표적 주술사 3'] : [];
+  return `<span class="host">${[...waves, ...extra].join(' / ')}</span><span class="host">상성 ${hostBanes(h)} · 괄호는 티어</span>`;
+};
+const hostBanes = (h: Host) => hostCount(h).filter(([k]) => COUNTERS[k]).map(([k]) => `${deadName(k)}→${COUNTERS[k]!.bane}${COUNTERS[k]!.prey ? `(${COUNTERS[k]!.prey}에 강함)` : ''}`).join(' · ') || '없음';
 
 /** What a kind's stats do, one short line each. */
 function traitsOf(k: UnitKind): string[] {
@@ -406,17 +433,20 @@ function showMap() {
     // the next places are named, with what rises there (the island number is certain only for them)
     // on a short screen the names would run into each other: a first tap shows them below the map instead
     if ((reachable && big === 1) || p.type === 'boss') g.innerHTML += `<text class="label" x="${x}" y="${y + rad + 10 * big}">${name}</text>`;
-    const below = p.type === 'elite' ? `${FIELDS[p.field!].name} · 대장 ${UNITS[ELITES[p.elite!].captain].name} · ${tierText(army.island, true)}`
+    // the next places are scouted: their whole host is known (the island number is certain only for them)
+    const host = reachable ? hostAt(ri, i) : null;
+    const below = host ? hostShort(host) : p.type === 'elite' ? `${FIELDS[p.field!].name} · 대장 ${UNITS[ELITES[p.elite!].captain].name} · ${tierText(army.island, true)}`
       : p.field ? foeLine(p.field, army.island) : null;
     if (below && reachable && big === 1) g.innerHTML += `<text class="foes" x="${x}" y="${y + rad + 23 * big}">${below}</text>`;
     // what the place is, shown under the map when tapped (any place, so the icons can be learned)
     const what = p.type === 'village' ? `${repText(p.origin!)} · 병사 고용 (금 ${hireCost(army, p.origin)})` : p.type === 'camp' ? `훈련(경험치 +${CAMP.drillXp}) 또는 금 +${CAMP.forageGold}`
       : p.event === 'merchant' ? '유물 상점' : p.event === 'ruins' ? '유물 1개: 획득 또는 판매' : p.type === 'event' ? '사건: 둘 중 하나 선택'
-      : p.goal ? `${GOALS[p.goal].note} · 보상: ${GOALS[p.goal].reward}` : p.type === 'elite' ? `${below} · 이기면 2티어 병사 구출` : p.type === 'boss' ? `장의 끝 · ${below}` : below;
+      : p.goal ? `${GOALS[p.goal].note} · 보상: ${GOALS[p.goal].reward}` : p.type === 'elite' ? `${ELITES[p.elite!].name} · 대장 ${UNITS[ELITES[p.elite!].captain].name} · 이기면 2티어 병사 구출` : p.type === 'boss' ? `장의 끝 · ${below}` : below;
+    const scout = host ? hostFull(host, p.goal) : '';
     const tell = () => {
       for (const o of svg.querySelectorAll('.chosen')) o.classList.remove('chosen');
       g.classList.add('chosen');
-      $('map-gold').innerHTML = `<b>${name}</b>${what ? ` · ${what}` : ''}${reachable ? ' <small>· 다시 누르면 출발</small>' : ''}`;
+      $('map-gold').innerHTML = `<b>${name}</b>${what ? ` · ${what}` : ''}${reachable ? ' <small>· 다시 누르면 출발</small>' : ''}${scout}`;
     };
     g.addEventListener('click', () => {
       if (reachable && (big === 1 || g.classList.contains('chosen'))) return enter(i);
@@ -577,7 +607,7 @@ function showSetup(battleNext: boolean) {
   picked = null;
   beforeBattle = battleNext;
   if (battleNext) {
-    battle = startBattle(makeIsland(islandSeed(), here()?.field ?? 'coast'), army, islandSeed(), here()?.type === 'boss', here()?.elite ?? here()?.type === 'elite', here()?.goal);
+    battle = startBattle(makeIsland(islandSeed(), here()?.field ?? 'coast'), army, islandSeed(), here()?.type === 'boss', here()?.elite ?? here()?.type === 'elite', here()?.goal, hostHere() ?? undefined);
     view.show(battle);
   }
   show('setup');
@@ -624,7 +654,7 @@ function renderSetup() {
   const goal = here()?.goal;
   const warn = boss ? ' <span class="boss">· 망자 장군이 온다</span>' : elite ? ' <span class="boss">· 정예</span>' : goal ? ` <span class="boss">· ${GOALS[goal].icon} ${GOALS[goal].name}</span>` : '';
   $('setup-title').innerHTML = beforeBattle
-    ? `${army.island}번째 섬 · ${FIELDS[here()!.field!].name}${warn}<small class="note">${elite && here()!.elite ? `${ELITES[here()!.elite!].name}: ${ELITES[here()!.elite!].note} · 대장 ${UNITS[ELITES[here()!.elite!].captain].name} · ${tierText(army.island, true)}` : `${goal ? `${GOALS[goal].note} · ` : `${FIELDS[here()!.field!].note} · `}주력 ${foeLine(here()!.field!, army.island)}`}</small>`
+    ? `${army.island}번째 섬 · ${FIELDS[here()!.field!].name}${warn}<small class="note">${elite && here()!.elite ? `${ELITES[here()!.elite!].name}: ${ELITES[here()!.elite!].note} · 대장 ${UNITS[ELITES[here()!.elite!].captain].name} · ${tierText(army.island, true)}` : `${goal ? `${GOALS[goal].note} · ` : `${FIELDS[here()!.field!].note}`}`}${hostHere() ? `<span class="host">망자 ${hostShort(hostHere()!)} · 상성 ${hostBanes(hostHere()!)}</span>` : ''}</small>`
     : `부대<small class="note">평판 ${(Object.keys(ORIGINS) as Origin[]).map((o) => `${people(o)} ${REP.names[rankOf(army, o)]}`).join(' · ')}</small>`;
   $('gold').textContent = `금 ${army.gold} · 병사 ${army.soldiers.length}/${armyCap(army)}`;
   $('start').hidden = !beforeBattle;
@@ -726,7 +756,7 @@ function renderSetup() {
 
 $('start').onclick = () => {
   chargeTold = false;
-  battle = startBattle(makeIsland(islandSeed(), here()?.field ?? 'coast'), army, islandSeed(), here()?.type === 'boss', here()?.elite ?? here()?.type === 'elite', here()?.goal);
+  battle = startBattle(makeIsland(islandSeed(), here()?.field ?? 'coast'), army, islandSeed(), here()?.type === 'boss', here()?.elite ?? here()?.type === 'elite', here()?.goal, hostHere() ?? undefined);
   view.show(battle);
   show('hud');
   relicRow($('hud-relics'));

@@ -663,3 +663,6 @@ body:has(#share:not([hidden])) #turn { display: none !important; }
 .test-add { min-height: 36px; font-size: 14px; }
 #test-result { font-size: 14px; }
 #test-quit { pointer-events: auto; min-height: 40px; padding: 0 14px; font-size: 14px; }
+/* 정찰: the scouted host of a place, wave by wave, under its name */
+#map-gold .host, #setup-title .host { display: block; font-size: 12px; line-height: 1.35; color: var(--dim); margin-top: 2px; }
+#map-gold .host:first-of-type, #setup-title .host:first-of-type { color: var(--danger); }

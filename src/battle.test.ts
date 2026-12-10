@@ -2,9 +2,9 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { linked, makeIsland, steps } from './island.ts';
 import { heroFace, offeredFace, nextHeroSquad, nextSquad, squadOf, SQUADS, campaignWon, learn, perkChoice, newArmy, rollStart, heroPower, promote, settle, hire, hireCost, rankOf, joinHero, PRISONERS, makeCamp, meet, canChoose, promotions, randomBand, type Army } from './army.ts';
-import { attack, fear, has, hitChance, setFormation, startSkirmish, startBattle, step, result, tileAt, order, hurt, sight, type Battle, type Unit } from './battle.ts';
+import { attack, fear, has, hostFor, hitChance, setFormation, startSkirmish, startBattle, step, result, tileAt, order, hurt, sight, type Battle, type Unit } from './battle.ts';
 import { DIRS, key, rng, toWorld } from './hex.ts';
-import { HERO_LOOKS, HERO_NAMES, BATTLE, HUTS, CAMPAIGN, GENERAL, GOAL, MORALE, REP, FIELD_LIST, FIELDS, FOES, HERO_PERKS, PERKS, PERK_LEVELS, HERO_LEVEL, foeTier, foeTiers, lineup, ORIGINS, PROMOTIONS, ROUTE, UNITS, MASTERY, finalKind, promoteXp, type Origin, type UnitKind } from './data.ts';
+import { HERO_LOOKS, HERO_NAMES, COUNTERS, BATTLE, HUTS, CAMPAIGN, GENERAL, GOAL, MORALE, REP, FIELD_LIST, FIELDS, FOES, HERO_PERKS, PERKS, PERK_LEVELS, HERO_LEVEL, foeTier, foeTiers, lineup, ORIGINS, PROMOTIONS, ROUTE, UNITS, MASTERY, finalKind, promoteXp, type Origin, type UnitKind } from './data.ts';
 import { choices, go, type Place } from './route.ts';
 
 const start = (o: Origin, hero: number, seed: number) => newArmy(hero, Array(CAMPAIGN.startSoldiers).fill(ORIGINS[o].recruit), seed);
@@ -341,12 +341,12 @@ test('branch rules: 방어력 comes off every blow but a floor gets through, bol
   foe.tier = 1;
   assert.equal(took(me, as(foe, 'archerSkel'), true), (10 - 3) * 0.5, 'shield halves the arrow, 방어력 still counts');
   assert.equal(took(me, as(foe, 'skeleton'), false), 10 - 3, 'no shield effect up close');
-  assert.equal(took(as(foe, 'armoredSkel'), as(me, 'crossbow'), true), 10 - 4 * 0.5, 'a bolt goes through half the 방어력');
+  assert.equal(took(as(foe, 'armoredSkel'), as(me, 'crossbow'), true), 10 * COUNTERS.armoredSkel!.mul - 4 * 0.5, 'a bolt goes through half the 방어력 (and is the bane of armour)');
   assert.equal(took(foe, as(me, 'skirmisher'), false), 10 - 4, 'a small blade meets it all');
   assert.equal(took(foe, me, false, 4), 4 * BATTLE.defFloor, 'a blow smaller than the 방어력 still does a little');
   foe.tier = 3;
   assert.equal(took(foe, me, false), 10 - 6, 'the armoured dead grow thicker with their tier');
-  assert.equal(took(as(foe, 'shieldSkel'), as(me, 'axeman'), false), (10 - 2) * 1.5, 'an axe breaks a shield');
+  assert.equal(took(as(foe, 'shieldSkel'), as(me, 'axeman'), false), (10 * COUNTERS.shieldSkel!.mul - 2) * 1.5, 'an axe breaks a shield');
 });
 
 test('명중 and 회피: misses happen as often as the 명중률 less the 회피, a 명궁 never misses, a galloping rider is harder to hit', () => {
@@ -563,7 +563,32 @@ test('a shaman calls a fallen body back up, weaker, once', () => {
 test('the map tells what mostly rises on a field, only kinds already risen that far in, and what beats each', () => {
   for (const f of FIELD_LIST) assert.ok(lineup(f, 1).length >= 1);
   assert.deepEqual(lineup('pass', 1), ['돌격(창)']);
-  assert.deepEqual(lineup('pass', 9), ['방패(도끼)', '궁수(방패)']);
+  assert.deepEqual(lineup('pass', 9), ['방패(도끼·기병)', '궁수(기병·방패)']);
+});
+
+test('정찰: the host a place sends is fixed before the fight, the fight brings exactly it, and islands lean different ways', () => {
+  const h = hostFor('coast', 6, 77);
+  assert.deepEqual(hostFor('coast', 6, 77), h, 'the same place scouts the same every time');
+  const army = start('coast', 1, 3); army.island = 6;
+  const b = startBattle(makeIsland(5), army, 5, false, false, undefined, h);
+  assert.deepEqual(b.waves, h.waves); assert.deepEqual(b.tiers, h.tiers);
+  b.waves[0].pop();
+  assert.notDeepEqual(b.waves, h.waves, 'the fight has its own copy');
+  // which kind leads (most of, bar plain skeletons) varies from island to island of one field
+  const lead = (s: number) => { const n = new Map<string, number>(); for (const k of hostFor('plain', 8, s).waves.flat()) if (k !== 'skeleton') n.set(k, (n.get(k) ?? 0) + 1); return [...n].sort((a, b) => b[1] - a[1])[0]?.[0]; };
+  assert.ok(new Set([...Array(30)].map((_, s) => lead(s))).size >= 4, 'many leads on one field');
+});
+
+test('상성: a bane hits its dead harder, the dead hit their prey harder, others plainly', () => {
+  const { b, me, foe } = duel('spearman', 'charger', 1);
+  const took = (o: Unit, by: Unit, ranged: boolean) => { const hp = o.hp; hurt(b, o, 10, by, ranged); return Math.round((hp - o.hp) * 1e6) / 1e6; };
+  const as = (u: Unit, k: UnitKind) => { u.kind = k; return u; };
+  foe.tier = 1;
+  assert.equal(took(as(foe, 'charger'), as(me, 'spearman'), false), 10 * COUNTERS.charger!.mul - 1, 'a spear on a charger');
+  assert.equal(took(foe, as(me, 'swordsman'), false), 10 - 1, 'a sword on a charger: plain');
+  assert.equal(took(as(me, 'crossbow'), as(foe, 'charger'), false), 10 * COUNTERS.charger!.preyMul!, 'a charger on a shooter');
+  assert.equal(took(as(me, 'lancer'), as(foe, 'spearSkel'), false), 10 * COUNTERS.spearSkel!.preyMul! - 3, 'a dead spear on a rider');
+  assert.equal(took(as(foe, 'shaman'), as(me, 'lancer'), false), 10 * COUNTERS.shaman!.mul, 'a rider on a shaman');
 });
 
 test('a hero learns one of two skills of its weapon at levels 3, 5 and 7, and nothing else', () => {
