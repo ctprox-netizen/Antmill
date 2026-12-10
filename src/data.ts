@@ -243,6 +243,8 @@ export const foeTier = (n: number, rand: () => number) => {
 /** The tiers the dead can come in on the nth island, lowest and highest. */
 export const foeTiers = (n: number): [number, number] => [foeTier(n, () => 1), foeTier(n, () => 0)];
 
+/** Direct fire: crossbows and throwers shoot flat and need a clear line from eye to target; bows loose high and can drop a shot over a rise. */
+export const DIRECT_FIRE: ReadonlySet<UnitKind> = new Set<UnitKind>(['crossbow', 'arbalest', 'repeater', 'javelineer', 'axethrower', 'heroXbow']);
 export const SHORT: Partial<Record<UnitKind, string>> = { skeleton: '병사', charger: '돌격', shieldSkel: '방패', archerSkel: '궁수', armoredSkel: '갑옷', spearSkel: '창병', shaman: '주술사', general: '장군' };
 /** What a field's dead mostly are on the nth island, by the field's own table: its two biggest shares already risen. */
 export const lineup = (field: Field, n: number) =>

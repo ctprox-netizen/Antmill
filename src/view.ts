@@ -3,7 +3,7 @@ import * as THREE from 'three';
 import { GLTFLoader, type GLTF } from 'three/addons/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { BATTLE, GENERAL, GOAL, PERKS, UNITS, type UnitKind } from './data.ts';
+import { BATTLE, DIRECT_FIRE, GENERAL, GOAL, PERKS, UNITS, type UnitKind } from './data.ts';
 import { Figure, setUnitModel } from './figure.ts';
 import { DIRS, TILE, fromWorld, key, ring, toWorld } from './hex.ts';
 import { linked, propAt, type Island, type Tile } from './island.ts';
@@ -72,7 +72,7 @@ export class View {
   private ground: THREE.Mesh | null = null;
   private fog = new THREE.Group();
   private fogTarget = 0;
-  private bolts: { mesh: THREE.Mesh; from: THREE.Vector3; to: THREE.Vector3; t: number }[] = [];
+  private bolts: { mesh: THREE.Mesh; from: THREE.Vector3; to: THREE.Vector3; t: number; arc: number; dur: number }[] = [];
   private bits: { m: THREE.Mesh; v: THREE.Vector3; floor: number; life: number; max: number; size: number; spin: THREE.Vector3 }[] = [];
   private shake = 0;
   private stop = 0; // 히트스톱: the fight holds still this long after a crushing blow
@@ -368,9 +368,11 @@ export class View {
     if (level < 0.01 && this.fogTarget === 0) this.fog.clear();
 
     for (const bolt of this.bolts) {
-      bolt.t += dt / 0.25;
-      bolt.mesh.position.lerpVectors(bolt.from, bolt.to, Math.min(1, bolt.t));
-      bolt.mesh.lookAt(bolt.to);
+      bolt.t += dt / bolt.dur;
+      const at = (k: number) => new THREE.Vector3().lerpVectors(bolt.from, bolt.to, k).setY(bolt.from.y + (bolt.to.y - bolt.from.y) * k + bolt.arc * 4 * k * (1 - k));
+      const k = Math.min(1, bolt.t);
+      bolt.mesh.position.copy(at(k));
+      bolt.mesh.lookAt(at(Math.min(1.02, k + 0.02))); // nose along the flight
       if (bolt.t >= 1) this.scene.remove(bolt.mesh);
     }
     this.bolts = this.bolts.filter((x) => x.t < 1);
@@ -583,10 +585,18 @@ export class View {
         const t = b.units.find((u) => u.id === e.target);
         if (v && t) {
           const mesh = new THREE.Mesh(new THREE.CylinderGeometry(0.02, 0.02, 0.4, 4).rotateX(Math.PI / 2), new THREE.MeshBasicMaterial({ color: v.unit.kind === 'shaman' ? '#7cf0b0' : e.fire ? '#ff8a2a' : '#3b2a1a' }));
-          const from = v.root.position.clone().setY(v.y + 0.5), to = new THREE.Vector3(t.x, groundAt(b.island, t.x, t.z) + 0.4, t.z);
+          const from = v.root.position.clone().setY(v.y + 0.5), to = new THREE.Vector3(t.x, (this.units.get(t.id)?.y ?? groundAt(b.island, t.x, t.z)) + 0.4, t.z);
+          // a bolt or a throw flies nearly flat; an arrow is loosed high and drops in; either way it clears the ground between
+          const d = Math.hypot(to.x - from.x, to.z - from.z), flat = DIRECT_FIRE.has(v.unit.kind);
+          let arc = flat ? 0.05 + 0.02 * d : Math.min(2.4, 0.3 + 0.2 * d);
+          for (let i = 1; i < 12; i++) {
+            const k = i / 12, gx = from.x + (to.x - from.x) * k, gz = from.z + (to.z - from.z) * k;
+            const need = groundAt(b.island, gx, gz) + 0.2 - (from.y + (to.y - from.y) * k);
+            if (need > 0) arc = Math.max(arc, need / (4 * k * (1 - k)));
+          }
           mesh.position.copy(from);
           this.scene.add(mesh);
-          this.bolts.push({ mesh, from, to, t: 0 });
+          this.bolts.push({ mesh, from, to, t: 0, arc, dur: (flat ? 0.2 : 0.3) + d * (flat ? 0.015 : 0.03) });
         }
         break;
       }
