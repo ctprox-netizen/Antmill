@@ -77,6 +77,34 @@ interface Model {
   head: Limb | null; hhead: Limb | null;
 }
 const models = new Map<UnitKind, Model>();
+/**
+ * Hang a one-handed weapon from the point on its shaft nearest the hand (the bottom of the right arm), so that
+ * however the arm and weapon turn, the shaft stays in the fist. Both limbs' joints are still in the model's space.
+ */
+function gripAtHand(weapon: Limb, arm: Limb) {
+  const ap = arm.geo.getAttribute('position');
+  let lo = Infinity;
+  for (let i = 0; i < ap.count; i++) lo = Math.min(lo, ap.getY(i));
+  const hand = new THREE.Vector3();
+  let n = 0;
+  for (let i = 0; i < ap.count; i++) if (ap.getY(i) < lo + 0.06) { hand.x += ap.getX(i); hand.y += ap.getY(i); hand.z += ap.getZ(i); n++; }
+  hand.divideScalar(n).add(arm.at).sub(weapon.at); // in the weapon's frame
+  // the shaft: the weapon's long axis through its middle
+  const wp = weapon.geo.getAttribute('position'), c = new THREE.Vector3();
+  for (let i = 0; i < wp.count; i++) c.add(new THREE.Vector3(wp.getX(i), wp.getY(i), wp.getZ(i)));
+  c.divideScalar(wp.count);
+  const C = [0, 0, 0, 0, 0, 0, 0, 0, 0], d = new THREE.Vector3();
+  for (let i = 0; i < wp.count; i++) {
+    d.set(wp.getX(i), wp.getY(i), wp.getZ(i)).sub(c);
+    const v = [d.x, d.y, d.z];
+    for (let r = 0; r < 3; r++) for (let q = 0; q < 3; q++) C[r * 3 + q] += v[r] * v[q];
+  }
+  const ax = new THREE.Vector3(0, 1, 0);
+  for (let it = 0; it < 30; it++) ax.set(C[0] * ax.x + C[1] * ax.y + C[2] * ax.z, C[3] * ax.x + C[4] * ax.y + C[5] * ax.z, C[6] * ax.x + C[7] * ax.y + C[8] * ax.z).normalize();
+  const grip = c.clone().addScaledVector(ax, hand.clone().sub(c).dot(ax));
+  weapon.geo.translate(-grip.x, -grip.y, -grip.z);
+  weapon.at.add(grip);
+}
 /** Use a loaded model (nodes body, armR, armL; optional head, legR, legL, weapon, horse, hhead, hleg00/01/20/21; each node's extras.pivot is its joint) for every figure of this kind. */
 export function setUnitModel(kind: UnitKind, scene: THREE.Object3D) {
   scene.updateMatrixWorld(true);
@@ -116,6 +144,7 @@ export function setUnitModel(kind: UnitKind, scene: THREE.Object3D) {
     aim = -Math.atan2(dx, dz);
     if (scene.getObjectByName('weapon')?.userData.flip) aim += Math.PI; // the model says its guess points it backwards
   }
+  if (weapon && !twoHanded) gripAtHand(weapon, armR);
   models.set(kind, {
     map,
     body: { geo: body.geo, at: body.at }, armR: rel(armR)!, armL: rel(armL)!,
@@ -436,7 +465,8 @@ export class Figure {
     const model = models.get(kind);
     if (model) {
       this.sculpted = true;
-      this.solid = new THREE.MeshLambertMaterial({ map: model.map });
+      // both sides: where a turned head or a nodding horse's neck opens a crack at a cut, it shows the inside and not the ground
+      this.solid = new THREE.MeshLambertMaterial({ map: model.map, side: THREE.DoubleSide });
       const mesh = (geo: THREE.BufferGeometry, into: THREE.Object3D) => { const m = new THREE.Mesh(geo, this.solid); m.castShadow = true; into.add(m); };
       mesh(model.body.geo, this.body); mesh(model.armR.geo, this.armR); mesh(model.armL.geo, this.armL);
       this.bodyAt = model.body.at;
@@ -521,7 +551,9 @@ export class Figure {
   }
   /** A hand-to-hand blow: thrust or one of the swings, mixed so no two look alike. (Shots play 'shoot'.) */
   attack() {
-    this.play(this.stabber ? (Math.random() < 0.8 ? 'stab' : 'sweep') : SWINGS[Math.floor(Math.random() * SWINGS.length)]);
+    // a model on horseback only thrusts its lance, and a model with a crossbow drives in with it held up: no swings
+    const thrustOnly = this.sculpted && (!!this.horse || this.twoHanded);
+    this.play(thrustOnly ? 'stab' : this.stabber ? (Math.random() < 0.8 ? 'stab' : 'sweep') : SWINGS[Math.floor(Math.random() * SWINGS.length)]);
     this.lunge = 0; // step in with the blow and back
   }
   /** Took a blow: flash, get shoved back, and flinch or (with a shield) brace behind it. */
@@ -577,7 +609,6 @@ export class Figure {
       if (this.lunge < LUNGE.time) body.position.z += Math.sin((Math.PI * this.lunge) / LUNGE.time) * LUNGE.reach;
       else this.lunge = -1;
     }
-    if (this.horse) this.horse.position.z = body.position.z - at.z * size; // the horse goes with the rider's lunge and knock
 
     if (this.fell >= 0) {
       this.fell += dt;
@@ -726,7 +757,8 @@ export class Figure {
           break;
         case 'stab': // level the spear, draw back, thrust with the whole body
           armR.rotation.x = 1.3 * Math.min(1, k * 4) * (1 - ease(clamp01((k - 0.7) / 0.3)));
-          armR.position.z += -0.12 * wind + 0.38 * strike;
+          if (this.sculpted) body.position.z += 0.16 * strike - 0.05 * wind; // a model's arm stays on its shoulder: the body carries the thrust (the arm reaches in poseWeapon)
+          else armR.position.z += -0.12 * wind + 0.38 * strike;
           body.position.z += 0.2 * strike - 0.05 * wind;
           body.rotation.x += 0.14 * strike;
           if (head) head.rotation.x += 0.14 * strike;
@@ -768,6 +800,7 @@ export class Figure {
       }
       if (k >= 1) this.move = null;
     }
+    if (this.horse) this.horse.position.z = body.position.z - at.z * size; // the horse goes with the rider's lunge, knock and thrust
     if (this.weapon) this.poseWeapon(dt);
     body.scale.set(size * sxz, size * sy, size * sxz);
   }
@@ -780,8 +813,9 @@ export class Figure {
     const strike = k < 0.35 ? 0 : k < 0.6 ? ease((k - 0.35) / 0.25) : 1 - ease((k - 0.6) / 0.4);
     if (this.twoHanded) {
       // a crossbow comes up to the shoulder, pointed ahead, while fighting and through each shot; the bolt kicks it back
-      const shooting = this.move === 'shoot';
-      this.aim += (Math.max(this.stance, shooting ? 1 : 0) - this.aim) * Math.min(1, dt * 8);
+      const shooting = this.move === 'shoot', blow = !!this.move && this.move !== 'hit' && this.move !== 'cheer';
+      this.aim += (Math.max(this.stance, shooting || blow ? 1 : 0) - this.aim) * Math.min(1, dt * 8);
+      armR.rotation.y = 0;
       const a = ease(this.aim);
       armR.rotation.x = armR.rotation.x * (1 - a) - 0.7 * a;
       armL.rotation.x = armL.rotation.x * (1 - a) - 0.7 * a;
@@ -798,6 +832,9 @@ export class Figure {
       arm = -2.6 * wind - 1.0 * strike;
       tilt = 1.25;
       if (k > 0.5 && this.thrown <= 0) this.thrown = 0.7;
+    } else if (this.move === 'stab') {
+      // a thrust: the arm draws back, then reaches out from the shoulder, the shaft kept level in the hand
+      arm += 0.35 * wind - 0.55 * strike;
     }
     armR.rotation.x = arm;
     w.rotation.x = tilt - arm;
