@@ -77,6 +77,7 @@ interface Model {
   head: Limb | null; hhead: Limb | null;
 }
 const models = new Map<UnitKind, Model>();
+const MODEL_SIZE = 0.8; // every sculpted foot soldier's size
 /**
  * Hang a one-handed weapon from the point on its shaft nearest the hand (the bottom of the right arm), so that
  * however the arm and weapon turn, the shaft stays in the fist. Both limbs' joints are still in the model's space.
@@ -464,6 +465,9 @@ export class Figure {
     if (look && kind.startsWith('hero')) { const c = HERO_LOOKS[look % HERO_LOOKS.length].color; this.spec = { ...this.spec, trim: c, cape: c, plume: c }; }
     const model = models.get(kind);
     if (model) {
+      // sculpted soldiers are all one man's height: rank shows in kit, not stature (a rider is already sized to match;
+      // a foe's rank still adds its own few percent)
+      if (!model.horse) this.spec = { ...this.spec, size: (this.spec.size / SPECS[kind].size) * MODEL_SIZE };
       this.sculpted = true;
       // both sides: where a turned head or a nodding horse's neck opens a crack at a cut, it shows the inside and not the ground
       this.solid = new THREE.MeshLambertMaterial({ map: model.map, side: THREE.DoubleSide });
