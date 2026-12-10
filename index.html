@@ -94,12 +94,9 @@
   </section>
 
   <section id="map" class="panel sheet" hidden aria-labelledby="map-title">
-    <header>
-      <h1 id="map-title"></h1>
-      <p class="hint"><b class="elite">빨강 정예</b>(유물·포로) · 초록 마을 · 갈색 야영지 · 보라 사건 · <b class="shop">금색 유물</b></p>
-    </header>
+    <header><h1 id="map-title" class="plaque"></h1></header>
     <div id="route" class="route"></div>
-    <footer><button id="map-home">메인</button><span id="map-gold"></span><div id="map-relics" class="relic-row" hidden></div><button id="squads-btn">부대</button></footer>
+    <footer><button id="map-home" class="plate-btn">메인</button><div class="purse-row"><span id="map-stats" class="purse"></span><p id="map-gold" class="map-info" hidden></p><div id="map-relics" class="relic-row" hidden></div></div><button id="squads-btn" class="plate-btn">부대</button></footer>
   </section>
 
   <section id="village" class="panel sheet" hidden aria-labelledby="village-title">
@@ -112,10 +109,10 @@
   <section id="setup" class="panel sheet wide" hidden aria-labelledby="setup-title">
     <h1 id="setup-title"></h1>
     <div class="roster">
-      <div id="setup-stage" class="stage"><div class="model"></div><div class="stats"></div></div>
+      <div id="setup-stage" class="stage"><div class="model"><div class="hero-row"></div></div><div class="stats"></div></div>
       <div id="squads" class="list"></div>
     </div>
-    <footer><span id="gold"></span><button id="tree-btn">병종 트리</button><button id="back">지도로</button><button id="start" class="primary">전투 시작</button></footer>
+    <footer><span id="gold" class="purse-line"></span><button id="tree-btn" class="plate-btn">병종 트리</button><button id="back" class="plate-btn">지도로</button><button id="start" class="primary">전투 시작</button></footer>
   </section>
 
   <div id="hud" hidden>
@@ -144,10 +141,11 @@
   </div>
 
   <section id="end" class="panel sheet" hidden aria-labelledby="end-title">
+    <div id="end-crest" aria-hidden="true" hidden></div>
     <h1 id="end-title"></h1>
     <div id="end-body"></div>
     <div id="recruit" class="choices" hidden></div>
-    <footer><button id="again">처음부터</button><button id="next" class="primary">지도로</button></footer>
+    <footer><button id="retry" class="primary" hidden>재도전</button><button id="again">처음부터</button><button id="give-up" hidden>포기하기</button><button id="next" class="primary">지도로</button></footer>
   </section>
 
   <canvas id="preview" aria-hidden="true"></canvas>
