@@ -547,7 +547,7 @@ test('a shaman calls a fallen body back up, weaker, once', () => {
     return u;
   };
   const body = add('skeleton', true, 0.3);
-  const shaman = add('shaman', false, 0);
+  const shaman = add('shaman', false, 3); // out of the ally's reach: struck, it could not chant
   shaman.calls = 0; // ready now
   step(b, 0.05);
   const up = b.units.filter((u) => u.kind === 'skeleton' && !u.fallen);
@@ -558,6 +558,34 @@ test('a shaman calls a fallen body back up, weaker, once', () => {
   shaman.calls = 0;
   step(b, 0.05);
   assert.equal(b.units.filter((u) => u.kind === 'skeleton' && !u.fallen).length, 0, 'once only');
+});
+
+test('a struck shaman cannot raise for a while, and those it raised fall with it', () => {
+  const army = start('coast', 1, 6);
+  const b = startBattle(makeIsland(6), army, 6);
+  quiet(b);
+  const ally = b.units[0];
+  for (const u of b.units) if (u !== ally) u.fallen = true;
+  const add = (kind: UnitKind, fallen: boolean, dx: number): Unit => {
+    const u: Unit = { ...ally, id: b.nextId++, side: 'enemy', kind, hero: false, armyId: 0, hp: fallen ? 0 : UNITS[kind].hp, maxHp: UNITS[kind].hp,
+      x: ally.x + dx, fallen, tier: 1, power: 1, rising: 0, cd: 0, think: 0, foe: null, post: null, march: false, route: null };
+    b.units.push(u);
+    return u;
+  };
+  add('skeleton', true, 3.3); add('skeleton', true, 3.6);
+  const shaman = add('shaman', false, 3);
+  shaman.hp = shaman.maxHp = 1000;
+  hurt(b, shaman, 1, ally, true);
+  shaman.calls = 0;
+  step(b, 0.05);
+  assert.equal(b.units.filter((u) => u.kind === 'skeleton' && !u.fallen).length, 0, 'struck: no raise');
+  b.t += FOES.raiseHush;
+  shaman.calls = 0;
+  step(b, 0.05);
+  const up = b.units.filter((u) => u.kind === 'skeleton' && !u.fallen);
+  assert.equal(up.length, 1, 'raises again once the hush is over');
+  hurt(b, shaman, 5000, ally, true);
+  assert.ok(shaman.fallen && up[0].fallen, 'the raised fall with their shaman');
 });
 
 test('the map tells what mostly rises on a field, only kinds already risen that far in, and what beats each', () => {

@@ -82,7 +82,7 @@ export const UNITS: Record<UnitKind, UnitStats> = {
   armoredSkel: { name: '갑옷 망자', hp: 55, dmg: 8, cooldown: 1.5, range: MELEE, speed: 1.3, def: 4, note: '높은 방어력. 큰 한 방·관통에 약함' },
   charger: { name: '망자 돌격병', hp: 35, dmg: 8, cooldown: 1.2, range: MELEE, speed: 4.0, charge: true, def: 1, eva: 15, note: '빠름, 첫 타 2배, 달릴 때 회피. 창병에 막힘' },
   spearSkel: { name: '망자 창병', hp: 40, dmg: 7, cooldown: 1.4, range: MELEE + 0.4, speed: 1.5, antiCharge: true, def: 2, eva: 5, note: '돌격 저지. 기병의 천적' },
-  shaman: { name: '망자 주술사', hp: 30, dmg: 4, cooldown: 1.8, range: 5, speed: 1.5, ranged: true, acc: 70, eva: 25, note: '망자 부활, 높은 회피. 최우선 처치' },
+  shaman: { name: '망자 주술사', hp: 30, dmg: 4, cooldown: 1.8, range: 5, speed: 1.5, ranged: true, acc: 70, eva: 25, note: '망자 부활. 맞으면 3초 멈춤, 쓰러지면 되살린 망자도 쓰러짐' },
   general: { name: '망자 장군', hp: 220, dmg: 16, cooldown: 1.8, range: MELEE + 0.3, speed: 1.4, def: 6, note: '장 보스. 격파 시 장수 영입' },
 };
 
@@ -214,6 +214,7 @@ export const FOES = {
   raiseEvery: 6, // a shaman calls one of the fallen dead back up this often
   raiseRadius: 5,
   raiseHp: 0.6, // of its health
+  raiseHush: 3, // seconds a struck shaman cannot raise (shoot it to keep the dead down); its raised fall with it
 };
 /** The general's moves: plain fighting craft, no sorcery. */
 export const GENERAL = {
@@ -345,7 +346,7 @@ export const REP = {
 export type GoalKind = 'seal' | 'hunt' | 'hold';
 export const GOALS: Record<GoalKind, { name: string; icon: string; note: string; reward: string }> = {
   seal: { name: '무덤 봉인', icon: '✚', note: '무덤 위에 서서 모두 봉인', reward: '유물 확률 +15%' },
-  hunt: { name: '주술사 사냥', icon: '◎', note: '숨은 주술사 3명 처치', reward: '금 +40' },
+  hunt: { name: '주술사 사냥', icon: '◎', note: '숨은 주술사 3명 처치. 맞히면 부활 멈춤', reward: '금 +40' },
   hold: { name: '거점 사수', icon: '♜', note: '성당을 지켜라', reward: '금 +30, 경험치 보너스' },
 };
 export const GOAL_LIST = Object.keys(GOALS) as GoalKind[];
@@ -365,7 +366,6 @@ export const GOAL = {
   sealEvery: 10, // an unsealed grave sends more of the dead this often
   sealFirst: 3, sealBatch: 2, // at each grave at first, then each time (more further in)
   crowd: { seal: 1.2, hunt: 1.25, hold: 1.3 } as Record<GoalKind, number>, // the dead, as a share of an ordinary island's (a step harder: a mid-chapter boss)
-  huntRadius: 11, // how far a hidden shaman reaches to call the fallen back up
   huntHome: 6, // a hidden shaman stays by its grave unless an ally comes this close
   shrineHp: 600, // the chapel's health on the first island, a little more further in
   shrineReach: 1.5, // how close the dead must come to strike the chapel

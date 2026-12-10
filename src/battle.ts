@@ -26,6 +26,8 @@ export interface Unit {
   wave?: number; // the dead: which wave it rose with
   dazeUntil?: number; // the dead: stopped short (멈칫) and easier to hit until then
   marked?: boolean; // 주술사 사냥: one of the shamans to hunt
+  raisedBy?: number; // the shaman that called it back up: it falls again when that shaman does
+  hushUntil?: number; // a shaman struck lately cannot raise till then
   home?: { x: number; z: number }; // where a marked shaman waits
   amove?: boolean; // allies on a march that stop to fight whatever they meet (어택 땅), then walk on
   halt?: number; // a shooter on the march stands still until then, having stopped to shoot
@@ -1212,8 +1214,8 @@ function horn(b: Battle, u: Unit) {
 
 /** A shaman calls one of the fallen dead nearby back up now and then, weaker, and only once each. */
 function callUp(b: Battle, u: Unit) {
-  if (b.t < (u.calls ??= b.t + FOES.raiseEvery)) return;
-  const body = b.units.find((o) => o.fallen && o.side === u.side && !o.raised && !o.hero && o.kind !== 'general' && o.kind !== 'shaman' && d2(u, o) <= (u.marked ? GOAL.huntRadius : FOES.raiseRadius));
+  if (b.t < (u.calls ??= b.t + FOES.raiseEvery) || (u.hushUntil ?? 0) > b.t) return; // struck: the chant breaks off
+  const body = b.units.find((o) => o.fallen && o.side === u.side && !o.raised && !o.hero && o.kind !== 'general' && o.kind !== 'shaman' && d2(u, o) <= FOES.raiseRadius);
   if (!body) return;
   u.calls = b.t + FOES.raiseEvery;
   body.raised = true;
@@ -1221,6 +1223,7 @@ function callUp(b: Battle, u: Unit) {
   n.tier = body.tier;
   if (u.side === 'ally') { n.squad = u.squad; n.form = 'base'; } // (only in a test fight: it raises our own fallen)
   n.raised = true;
+  n.raisedBy = u.id;
   n.hp = n.maxHp * FOES.raiseHp;
   place(b, n, body.x, body.z);
   n.rising = 1.2;
@@ -1285,9 +1288,12 @@ export function hurt(b: Battle, o: Unit, dmg: number, by: Unit, ranged: boolean,
   const firm = has(o, 'unyielding') && o.hp < o.maxHp * 0.5;
   if (!plain && !firm && o.hp > 0 && !ranged && dmg >= BATTLE.heavyHit)
     shove(o, o.x - by.x, o.z - by.z, BATTLE.knockback * Math.min(1.5, dmg / BATTLE.heavyHit), by);
+  if (o.kind === 'shaman' && by.side !== o.side && dmg > 0) o.hushUntil = b.t + FOES.raiseHush;
   if (o.hp <= 0 && !o.fallen) {
     o.hp = 0;
     o.fallen = true;
+    // a shaman down: those it called back up fall with it, for good
+    if (o.kind === 'shaman') for (const r of b.units) if (r.raisedBy === o.id && alive(r)) { r.hp = 0; r.fallen = true; b.events.push({ type: 'fall', id: r.id }); }
     if (o.side === 'ally') { b.fury++; if (rel(b, 'bloodFlag') && b.fury <= 5) b.events.push({ type: 'relic', relic: 'bloodFlag' }); }
     by.kills++;
     if (has(by, 'momentum')) // 함성: the hero's kill fires up the blades around it
