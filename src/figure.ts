@@ -305,14 +305,18 @@ function build(s: Spec) {
   }
 
   // cape from tier 2; under a hood it is a cloak round the body instead
+  // (the cape hangs from its own pivot at the shoulders, so it can stir in the wind and stream out behind a run)
+  let cape: ReturnType<typeof bake> | null = null;
   if (s.cape && s.helm !== 'hood') {
-    const c = shape(body, new THREE.PlaneGeometry(0.5, 0.75), s.cape, 0, 0.45, -0.3, true);
+    const g = new THREE.Group();
+    const c = shape(g, new THREE.PlaneGeometry(0.5, 0.75), s.cape, 0, -0.375, 0, true);
+    if (s.gold) shape(g, new THREE.BoxGeometry(0.52, 0.05, 0.03), GOLD, 0, -0.735, -0.05);
     c.rotation.x = 0.12;
-    if (s.gold) shape(body, new THREE.BoxGeometry(0.52, 0.05, 0.03), GOLD, 0, 0.09, -0.35);
+    cape = bake(g);
   } else if (s.cape) {
     shape(body, new THREE.ConeGeometry(0.36, 0.8, 8, 1, true), s.cape, 0, 0.45, -0.04, true);
   }
-  return { body: bake(body), armR: bake(armR), armL: bake(armL) };
+  return { body: bake(body), armR: bake(armR), armL: bake(armL), cape };
 }
 
 /** How a horse is shaped. Legs tuck into the body; the seat and hips follow from these. */
@@ -407,7 +411,12 @@ const ease = (k: number) => k * k * (3 - 2 * k);
 const clamp01 = (k: number) => Math.min(1, Math.max(0, k));
 
 /** One unit's body: put `root` in the scene, call `update` every frame. */
-const LUNGE = { time: 0.32, reach: 0.18 }; // a hand-to-hand blow: how long the step in and back takes, and how far
+const LUNGE = { time: 0.32, reach: 0.18 };
+const CAPE_TOP = 0.825; // where a cape hangs from, in body units
+/** Small things a soldier does while it waits: plant the spear, rest the blade on the shoulder, settle the shield,
+ * try the bowstring, look over the crossbow, glance back, stretch, shift its feet (a horse paws the ground). */
+type Fidget = 'plant' | 'shoulder' | 'shield' | 'string' | 'check' | 'lookback' | 'stretch' | 'shuffle';
+const FIDGET_LEN: Record<Fidget, number> = { plant: 1.1, shoulder: 2.4, shield: 1.1, string: 1.7, check: 1.8, lookback: 1.9, stretch: 1.7, shuffle: 1.0 }; // a hand-to-hand blow: how long the step in and back takes, and how far
 
 export class Figure {
   readonly root = new THREE.Group();
@@ -442,6 +451,13 @@ export class Figure {
   private look = 0; // where the head is turned, easing toward lookTo
   private lookTo = 0;
   private lookIn = 1 + Math.random() * 3; // seconds until the next glance
+  /** Set by the view each frame: 1 when a foe is near or a wave is about to rise, so it stands ready; 0 at ease. */
+  alert = 0;
+  private ready = 0; // eases toward alert
+  private cape: THREE.Group | null = null;
+  private fidgets: Fidget[] = [];
+  private fidget: { kind: Fidget; t: number; side: number } | null = null;
+  private fidgetIn = 2 + Math.random() * 10;
   private toss = -1; // seconds into a horse's toss of its head, or -1
   private tossIn = 3 + Math.random() * 6;
   // every soldier keeps its own rhythm, so a line of them never moves in step
@@ -514,7 +530,8 @@ export class Figure {
       const id = `${kind}${tier}${look ? `L${look}` : ''}`;
       let b = baked.get(id);
       if (!b) { b = build(this.spec); baked.set(id, b); }
-      for (const [part, into] of [[b.body, this.body], [b.armR, this.armR], [b.armL, this.armL]] as const) {
+      if (b.cape) { this.cape = new THREE.Group(); this.cape.position.set(0, CAPE_TOP, -0.3); this.body.add(this.cape); }
+      for (const [part, into] of [[b.body, this.body], [b.armR, this.armR], [b.armL, this.armL], ...(b.cape && this.cape ? [[b.cape, this.cape] as const] : [])] as const) {
         for (const [geo, mat] of [[part.solid, this.solid], [part.cloth, this.cloth]] as const) {
           if (!geo) continue;
           const m = new THREE.Mesh(geo, mat);
@@ -543,6 +560,17 @@ export class Figure {
     this.ranged = !!UNITS[kind].ranged;
     this.stabber = this.spec.weapon === 'spear' || this.spec.weapon === 'pike' || this.spec.weapon === 'javelins';
     this.shield = !!this.spec.shield;
+    { // what this one fidgets with, by what it carries
+      const w = this.spec.weapon, dead = this.spec.helm === 'skull' || kind === 'skeleton' || kind.endsWith('Skel');
+      const f: Fidget[] = ['lookback', 'shuffle'];
+      if (!dead && !this.spec.horse) f.push('stretch');
+      if (w === 'spear' || w === 'pike' || w === 'staff') f.push('plant');
+      if (w === 'sword' || w === 'axe' || w === 'bigaxe' || w === 'greatsword' || w === 'axes' || w === 'dagger' || w === 'daggers') f.push('shoulder');
+      if (this.shield) f.push('shield');
+      if (w === 'bow' || w === 'longbow' || w === 'swordbow') f.push('string');
+      if (w === 'crossbow') f.push('check');
+      this.fidgets = f;
+    }
   }
 
   /** Seconds the current one-shot move still owns the body. */
@@ -678,12 +706,20 @@ export class Figure {
       }
     } else {
       this.phase = 0;
-      if (this.sculpted) { // standing: breathing, the arms easing with it
-        const b = Math.sin(this.life * 2.1 + this.seed);
-        sy *= 1 + b * 0.012 * (1 - this.stance);
-        armL.rotation.z = -0.03 - b * 0.03; armR.rotation.z = 0.03 + b * 0.03;
-        if (head) head.rotation.x = -b * 0.03;
-      }
+      // standing: breathing, the weight going from foot to foot, the hips turning a little, the arms easing with it;
+      // big enough to read from the battle camera, each on its own clock so a line never moves as one
+      const calm = 1 - this.stance, T = this.life * this.tempo, sd = this.seed, mount = this.horse ? 0.3 : 1;
+      const b = Math.sin(T * 1.9 + sd), w = Math.sin(T * 0.55 + sd * 1.7);
+      sy *= 1 + b * 0.025 * calm;
+      body.position.y += b * 0.008 * calm;
+      const shift = w * 0.03 * calm * mount;
+      body.position.x += shift;
+      body.rotation.z += w * 0.04 * calm * mount;
+      body.rotation.y += Math.sin(T * 0.37 + sd * 2.3) * 0.08 * calm;
+      for (const { leg } of this.legsAt) { leg.rotation.z -= w * 0.04 * calm * mount; leg.position.x -= shift / size; } // the feet stay put
+      armL.rotation.z += (-0.04 - b * 0.05) * calm; armR.rotation.z += (0.04 + b * 0.05) * calm;
+      armR.rotation.x += Math.sin(T * 0.8 + sd) * 0.07 * calm;
+      if (head) head.rotation.x += -b * 0.04 * calm;
     }
 
     // the head glances about now and then while standing; ahead when moving or fighting
@@ -693,7 +729,7 @@ export class Figure {
         this.lookIn = 1.5 + Math.random() * 3.5;
         this.lookTo = Math.random() < 0.35 ? 0 : (Math.random() - 0.5) * 1.1;
       }
-      const to = running || fighting ? 0 : this.lookTo;
+      const to = running || fighting || this.ready > 0.5 ? 0 : this.lookTo; // ready: eyes on the foe
       this.look += (to - this.look) * Math.min(1, dt * 5);
       head.rotation.y += this.look;
     }
@@ -726,6 +762,28 @@ export class Figure {
       if (this.shield) armL.position.z += st * 0.06;
       if (head) { head.rotation.x += st * 0.1; head.rotation.y -= st * Math.sin(f * 0.9 + s) * 0.14; } // eyes on the foe
       if (hh) hh.rotation.x += st * Math.sin(f * 2.4 + s) * 0.1;
+    }
+
+    // ready, not yet fighting: knees bent, weapon and shield up, bouncing lightly; at ease the weapon leans back
+    this.ready += ((!running && !fighting ? this.alert : 0) - this.ready) * Math.min(1, dt * 2.5);
+    {
+      const r = this.ready * (1 - this.stance), sd = this.seed;
+      if (r > 0.01) {
+        body.position.y += r * (-0.025 + Math.abs(Math.sin(this.life * 3.2 + sd)) * 0.012);
+        body.rotation.x += r * 0.07;
+        if (!this.ranged) armR.rotation.x += r * 0.3;
+        armL.rotation.x += r * (this.shield ? 0.22 : this.ranged ? 0.25 : 0.1);
+        if (this.shield) armL.position.z += r * 0.04;
+        if (head) head.rotation.x += r * 0.06;
+      }
+      if (!this.ranged && !running) armR.rotation.x -= (1 - this.ready) * (1 - this.stance) * 0.12;
+    }
+    this.fidgetPose(dt, running, fighting, sy);
+    sy = this.fidgetSy;
+    if (this.cape) { // the cape stirs while standing and streams out behind a run
+      const T = this.life * this.tempo;
+      this.cape.rotation.x = running ? 0.55 + Math.sin(this.phase * 2) * 0.1 : 0.05 + Math.sin(T * 1.3 + this.seed) * 0.07 + Math.sin(T * 2.9 + this.seed * 2) * 0.04 + this.stance * 0.08;
+      this.cape.rotation.z = Math.sin(T * 0.9 + this.seed) * 0.05;
     }
 
     if (this.move) {
@@ -809,6 +867,75 @@ export class Figure {
     body.scale.set(size * sxz, size * sy, size * sxz);
   }
 
+  private fidgetSy = 1;
+  /** Now and then, while it waits at ease, one small thing: its own kind of fidget, a second or two long. */
+  private fidgetPose(dt: number, running: boolean, fighting: boolean, sy: number) {
+    this.fidgetSy = sy;
+    const idle = !running && !fighting && !this.move && this.ready < 0.3 && this.rise < 0 && this.fell < 0;
+    if (!this.fidget) {
+      if (!idle || (this.fidgetIn -= dt) > 0) return;
+      this.fidgetIn = 5 + Math.random() * 10;
+      this.fidget = { kind: this.fidgets[Math.floor(Math.random() * this.fidgets.length)], t: 0, side: Math.random() < 0.5 ? -1 : 1 };
+    }
+    const f = this.fidget;
+    f.t += dt * (idle ? 1 : 4); // called away: it finishes quickly
+    const k = clamp01(f.t / FIDGET_LEN[f.kind]);
+    if (k >= 1) { this.fidget = null; return; }
+    const g = Math.sin(Math.PI * k); // in and out
+    const hold = ease(clamp01(k / 0.25)) * (1 - ease(clamp01((k - 0.75) / 0.25))); // in, a while, out
+    const { body, armR, armL } = this, head = this.head;
+    switch (f.kind) {
+      case 'plant': { // lift the shaft and thump it down
+        const up = k < 0.6 ? ease(k / 0.6) : 1 - ease(clamp01((k - 0.6) / 0.12));
+        armR.position.y += 0.07 * up;
+        armR.rotation.x -= 0.15 * up;
+        if (k > 0.72 && k < 0.92) body.position.y -= 0.02 * Math.sin((Math.PI * (k - 0.72)) / 0.2);
+        break;
+      }
+      case 'shoulder': // the blade rests on the shoulder a moment
+        armR.rotation.x -= 0.75 * hold;
+        armR.rotation.z += 0.15 * hold;
+        if (head) head.rotation.y += 0.2 * hold * f.side;
+        break;
+      case 'shield': // shift the shield on the arm
+        armL.position.z += 0.07 * g;
+        armL.rotation.x += 0.25 * g;
+        armL.rotation.y += 0.3 * Math.sin(Math.PI * 2 * k) * g;
+        body.rotation.y -= 0.1 * g;
+        break;
+      case 'string': // raise the bow and try the string
+        armL.rotation.x += 0.7 * hold;
+        armR.rotation.x += 0.5 * hold;
+        armR.position.z -= 0.07 * hold * Math.abs(Math.sin(k * Math.PI * 4));
+        if (head) head.rotation.y -= 0.2 * hold;
+        break;
+      case 'check': // lift the crossbow and look it over (poseWeapon raises it)
+        if (head) head.rotation.x += 0.15 * hold;
+        break;
+      case 'lookback': // a look over the shoulder
+        if (head) head.rotation.y += 1.0 * hold * f.side;
+        body.rotation.y += 0.35 * hold * f.side;
+        break;
+      case 'stretch':
+        body.rotation.x -= 0.14 * hold;
+        armL.rotation.z -= 0.35 * hold; armR.rotation.z += 0.35 * hold;
+        if (head) head.rotation.x -= 0.25 * hold;
+        this.fidgetSy = sy * (1 + 0.03 * hold);
+        break;
+      case 'shuffle': // a half step in place, a little turn; a horse paws the ground
+        if (this.horse && this.legs.length) {
+          this.legs[0].rotation.x = -0.7 * Math.abs(Math.sin(k * Math.PI * 3)) * g;
+          if (this.hhead) this.hhead.rotation.x += 0.15 * g;
+        } else {
+          this.legsAt.forEach(({ leg }, i) => { const half = i ? clamp01(k * 2 - 1) : clamp01(k * 2); leg.rotation.x -= 0.4 * Math.sin(Math.PI * half); });
+          body.position.y += 0.015 * Math.abs(Math.sin(Math.PI * 2 * k));
+          body.rotation.y += 0.25 * g * f.side;
+        }
+        break;
+    }
+  }
+  private get checking() { return this.fidget?.kind === 'check' ? Math.sin(Math.PI * clamp01(this.fidget.t / FIDGET_LEN.check)) : 0; }
+
   /** A model's weapon: the moves above tip the right arm as if the weapon stood up from a hand held out in front. */
   private poseWeapon(dt: number) {
     const { armR, armL } = this, w = this.weapon!;
@@ -818,7 +945,7 @@ export class Figure {
     if (this.twoHanded) {
       // a crossbow comes up to the shoulder, pointed ahead, while fighting and through each shot; the bolt kicks it back
       const shooting = this.move === 'shoot', blow = !!this.move && this.move !== 'hit' && this.move !== 'cheer';
-      this.aim += (Math.max(this.stance, shooting || blow ? 1 : 0) - this.aim) * Math.min(1, dt * 8);
+      this.aim += (Math.max(this.stance, this.ready * 0.45, this.checking * 0.7, shooting || blow ? 1 : 0) - this.aim) * Math.min(1, dt * 8);
       armR.rotation.y = 0;
       const a = ease(this.aim);
       armR.rotation.x = armR.rotation.x * (1 - a) - 0.7 * a;
@@ -827,6 +954,7 @@ export class Figure {
       w.position.y += 0.16 * a;
       w.position.z += 0.12 * a;
       if (shooting) { w.position.z -= 0.07 * strike; w.rotation.x = -0.18 * strike; }
+      w.rotation.z = 0.35 * Math.sin(Math.PI * 2 * clamp01((this.fidget?.t ?? 0) / FIDGET_LEN.check)) * this.checking; // turned in the hands, looked over
       return;
     }
     // the arm hangs at the side: reach forward with it and turn the weapon in the hand for the rest of the tilt
