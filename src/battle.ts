@@ -141,6 +141,7 @@ export interface Battle {
   nextBatch?: number;
   shrine?: { x: number; z: number; tile: Tile; hp: number; max: number }; // 거점 사수: the chapel
   huts?: Hut[]; // 오두막
+  powers?: (number | undefined)[][]; // 테스트 전투: a strength for some in waves, in place of the dead's own (a soldier on their side fights as itself)
 }
 
 /** elite: true, or which kind of elite island (its own mix of the dead, and a captain in the last wave). */
@@ -307,7 +308,7 @@ function rise(b: Battle) {
   b.waves[b.wave].forEach((kind, i) => {
     const tier = b.tiers[b.wave][i];
     const lead = b.wave === b.waves.length - 1 && i === b.captain;
-    const u = addUnit(b, 'enemy', kind, g, false, 0, kind === 'general' ? (tier === 1 ? FOES.generalFirst : 1 + FOES.generalPerTier * (tier - 1)) : FOES.tierPower ** (tier - 1) * FOES.might * (lead ? CAPTAIN.power : 1));
+    const u = addUnit(b, 'enemy', kind, g, false, 0, b.powers?.[b.wave]?.[i] ?? (kind === 'general' ? (tier === 1 ? FOES.generalFirst : 1 + FOES.generalPerTier * (tier - 1)) : FOES.tierPower ** (tier - 1) * FOES.might * (lead ? CAPTAIN.power : 1)));
     u.tier = tier;
     if (lead) u.captain = true;
     if (kind === 'general') u.gen = { sweepAt: b.t + 4, windUntil: 0, windFacing: 0, chargeAt: b.t + 6, charge: null, chargeUntil: 0, raged: false, hornAt: Infinity, horns: 0 };
@@ -1190,12 +1191,13 @@ function horn(b: Battle, u: Unit) {
 /** A shaman calls one of the fallen dead nearby back up now and then, weaker, and only once each. */
 function callUp(b: Battle, u: Unit) {
   if (b.t < (u.calls ??= b.t + FOES.raiseEvery)) return;
-  const body = b.units.find((o) => o.fallen && o.side === 'enemy' && !o.raised && o.kind !== 'general' && o.kind !== 'shaman' && d2(u, o) <= (u.marked ? GOAL.huntRadius : FOES.raiseRadius));
+  const body = b.units.find((o) => o.fallen && o.side === u.side && !o.raised && !o.hero && o.kind !== 'general' && o.kind !== 'shaman' && d2(u, o) <= (u.marked ? GOAL.huntRadius : FOES.raiseRadius));
   if (!body) return;
   u.calls = b.t + FOES.raiseEvery;
   body.raised = true;
-  const n = addUnit(b, 'enemy', body.kind, body.tile, false, 0, body.power);
+  const n = addUnit(b, u.side, body.kind, body.tile, false, 0, body.power);
   n.tier = body.tier;
+  if (u.side === 'ally') { n.squad = u.squad; n.form = 'base'; } // (only in a test fight: it raises our own fallen)
   n.raised = true;
   n.hp = n.maxHp * FOES.raiseHp;
   place(b, n, body.x, body.z);

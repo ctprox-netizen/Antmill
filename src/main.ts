@@ -874,52 +874,70 @@ function tutorialEnd(won: boolean) {
 }
 $('title-tutorial').onclick = startTutorial;
 
-// ---------- 테스트 전투: both sides set by hand, for trying the balance; nothing is kept but the setup ----------
-type TestSetup = { ally: [UnitKind, number][]; foe: [UnitKind, number, number][] }; // foe: kind, tier, count
-const ALLY_KINDS = (Object.keys(UNITS) as UnitKind[]).filter((k) => UNITS[k].origin);
-const FOE_KINDS: UnitKind[] = ['skeleton', 'shieldSkel', 'archerSkel', 'armoredSkel', 'charger', 'spearSkel', 'shaman', 'general'];
+// ---------- 테스트 전투: both sides set by hand from every kind in the codex, for trying the balance; nothing is kept but the setup ----------
+type TestRow = [UnitKind, number, number]; // kind, tier (the dead only), count
+type TestSetup = { ally: TestRow[]; foe: TestRow[] };
+const TEST_GROUPS: [string, UnitKind[]][] = [
+  ...(Object.keys(ORIGINS) as Origin[]).map((o): [string, UnitKind[]] => [ORIGINS[o].name, (Object.keys(UNITS) as UnitKind[]).filter((k) => UNITS[k].origin === o)]),
+  ['장수', (Object.keys(UNITS) as UnitKind[]).filter((k) => k.startsWith('hero'))],
+  ['망자', DEAD],
+];
 const TEST_KEY = 'isles-test';
 let testSetup: TestSetup = (() => {
-  try { const t = JSON.parse(localStorage.getItem(TEST_KEY) ?? ''); if (t?.ally && t?.foe) return t; } catch { /* none yet */ }
-  return { ally: [['conscript', 6], ['crossbow', 3]], foe: [['skeleton', 1, 8], ['archerSkel', 1, 3]] };
+  try {
+    const t = JSON.parse(localStorage.getItem(TEST_KEY) ?? '');
+    // an older setup kept the allies as [kind, count]
+    if (t?.ally && t?.foe) return { ally: t.ally.map((r: (string | number)[]) => (r.length === 2 ? [r[0], 1, r[1]] : r)), foe: t.foe };
+  } catch { /* none yet */ }
+  return { ally: [['conscript', 1, 6], ['crossbow', 1, 3]], foe: [['skeleton', 1, 8], ['archerSkel', 1, 3]] };
 })();
+/** How strong one of the dead is at a tier: as when it rises on an island (the general by its own rule). */
+const deadPower = (k: UnitKind, tier: number) => (k === 'general' ? (tier === 1 ? FOES.generalFirst : 1 + FOES.generalPerTier * (tier - 1)) : FOES.tierPower ** (tier - 1) * FOES.might);
 let testing = false;
 function renderTest() {
   localStorage.setItem(TEST_KEY, JSON.stringify(testSetup));
-  const row = (list: (string | number)[][], i: number, kinds: UnitKind[], foe: boolean) => {
-    const r = list[i], n = foe ? 2 : 1;
-    const kind = el('select', { onchange: () => { r[0] = kind.value; renderTest(); } }, ...kinds.map((k) => el('option', { value: k, selected: k === r[0] }, UNITS[k].name)));
+  const row = (list: TestRow[], i: number) => {
+    const r = list[i];
+    const kind = el('select', { onchange: () => { r[0] = kind.value as UnitKind; renderTest(); } },
+      ...TEST_GROUPS.map(([name, ks]) => el('optgroup', { label: name }, ...ks.map((k) => el('option', { value: k, selected: k === r[0] }, UNITS[k].name)))));
     const bits: Node[] = [kind];
-    if (foe) {
+    if (DEAD.includes(r[0])) {
       const tier = el('select', { className: 'tier', onchange: () => { r[1] = Number(tier.value); renderTest(); } }, ...[1, 2, 3].map((t) => el('option', { value: String(t), selected: t === r[1] }, `${t}단계`)));
       bits.push(tier);
-    }
-    const step = (d: number) => () => { r[n] = Math.max(1, Math.min(30, Number(r[n]) + d)); renderTest(); };
-    bits.push(el('button', { onclick: step(-1) }, '−'), el('b', {}, String(r[n])), el('button', { onclick: step(1) }, '+'),
+    } else bits.push(el('span', { className: 'tier' }));
+    const step = (d: number) => () => { r[2] = Math.max(1, Math.min(30, r[2] + d)); renderTest(); };
+    bits.push(el('button', { onclick: step(-1) }, '−'), el('b', {}, String(r[2])), el('button', { onclick: step(1) }, '+'),
       el('button', { className: 'del', onclick: () => { list.splice(i, 1); renderTest(); } }, '✕'));
     return el('div', { className: 'test-row' }, ...bits);
   };
-  $('test-ally').replaceChildren(...testSetup.ally.map((_, i) => row(testSetup.ally, i, ALLY_KINDS, false)));
-  $('test-foe').replaceChildren(...testSetup.foe.map((_, i) => row(testSetup.foe, i, FOE_KINDS, true)));
-  const ok = testSetup.ally.length > 0 && testSetup.foe.length > 0;
-  $<HTMLButtonElement>('test-go').disabled = !ok;
+  $('test-ally').replaceChildren(...testSetup.ally.map((_, i) => row(testSetup.ally, i)));
+  $('test-foe').replaceChildren(...testSetup.foe.map((_, i) => row(testSetup.foe, i)));
+  $<HTMLButtonElement>('test-go').disabled = !testSetup.ally.length || !testSetup.foe.length;
 }
 $('title-test').onclick = () => { $('test-result').textContent = ''; renderTest(); show('test'); };
 $('test-close').onclick = () => showTitle();
-$('test-add-ally').onclick = () => { testSetup.ally.push([testSetup.ally.at(-1)?.[0] ?? 'conscript', 3]); renderTest(); };
-$('test-add-foe').onclick = () => { testSetup.foe.push([testSetup.foe.at(-1)?.[0] ?? 'skeleton', testSetup.foe.at(-1)?.[1] ?? 1, 3]); renderTest(); };
+const addRow = (list: TestRow[], fallback: UnitKind) => { const l = list.at(-1); list.push([l?.[0] ?? fallback, l?.[1] ?? 1, 3]); renderTest(); };
+$('test-add-ally').onclick = () => addRow(testSetup.ally, 'conscript');
+$('test-add-foe').onclick = () => addRow(testSetup.foe, 'skeleton');
 $('test-go').onclick = startTest;
 function startTest() {
   demo = false;
   const seed = 1000 + Math.floor(Math.random() * 9000);
   army = newArmy(1, [], seed);
   army.heroes = [];
-  // each row of the allies is its own 부대 (from the third on, all in 3부대)
-  army.soldiers = testSetup.ally.flatMap(([kind, n], i) => [...Array(n)].map(() => ({ id: army.nextId++, kind, xp: 0, squad: Math.min(3, i + 1) })));
+  // each row of the allies is its own 부대 (from the third on, all in 3부대); a commander here is a plain soldier of its kind
+  const tierOf = new Map<number, number>();
+  army.soldiers = testSetup.ally.flatMap(([kind, tier, n], i) => [...Array(n)].map(() => { const id = army.nextId++; tierOf.set(id, tier); return { id, kind, xp: 0, squad: Math.min(3, i + 1) }; }));
   battle = startBattle(makeIsland(4242, 'coast'), army, seed);
-  const host: UnitKind[] = [], tiers: number[] = [];
-  for (const [kind, tier, n] of testSetup.foe) for (let i = 0; i < n; i++) { host.push(kind); tiers.push(tier); }
-  Object.assign(battle, { waves: [host], tiers: [tiers], captain: -1, nextWave: 1, hunt: true, huts: undefined });
+  // the dead on our side: as strong as they would rise at that tier
+  for (const u of battle.units) if (u.side === 'ally' && DEAD.includes(u.kind)) {
+    u.tier = tierOf.get(u.armyId) ?? 1;
+    u.power = deadPower(u.kind, u.tier);
+    u.hp = u.maxHp = UNITS[u.kind].hp * u.power;
+  }
+  const host: UnitKind[] = [], tiers: number[] = [], powers: (number | undefined)[] = [];
+  for (const [kind, tier, n] of testSetup.foe) for (let i = 0; i < n; i++) { host.push(kind); tiers.push(DEAD.includes(kind) ? tier : 1); powers.push(DEAD.includes(kind) ? undefined : 1); }
+  Object.assign(battle, { waves: [host], tiers: [tiers], powers: [powers], captain: -1, nextWave: 1, hunt: true, huts: undefined });
   view.show(battle);
   show('hud');
   $('hud-relics').hidden = true;
@@ -941,7 +959,7 @@ function testEnd(won: boolean | null) {
     const us = battle.units.filter((u) => u.side === s), yet = s === 'enemy' ? battle.waves.slice(battle.wave).flat().length : 0; // not risen yet: still standing
     return `${us.filter((u) => !u.fallen).length + yet}/${us.length + yet}`;
   };
-  $('test-result').textContent = `${won === null ? '중단' : won ? '아군 승리' : '망자 승리'} · 아군 ${side('ally')} · 망자 ${side('enemy')} · ${Math.round(battle.t)}초`;
+  $('test-result').textContent = `${won === null ? '중단' : won ? '아군 승리' : '망자 측 승리'} · 아군 ${side('ally')} · 상대 ${side('enemy')} · ${Math.round(battle.t)}초`;
   renderTest();
   show('test');
 }
