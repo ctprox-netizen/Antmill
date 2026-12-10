@@ -1,4 +1,5 @@
 // Screens, input and the game loop.
+import qrcode from 'qrcode-generator';
 import { HERO_LOOKS, BATTLE, CAMP, CAMPAIGN, HUTS, ELITES, EVENTS, FORMATIONS, FORMATION_LIST, GOALS, MORALE, REP, type Formation, type Origin, FIELDS, FIELD_LIST, musterFor, foeTiers, lineup, HERO_LEVEL, FOES, WAVES, ORIGINS, PERKS, PERK_LEVELS, HERO_PERKS, PROMOTIONS, RELICS, RELIC_DROP, RELIC_LIST, ROUTE, UNITS, MASTERY, finalKind, promoteCost, type Field, type Perk, type RelicId, type UnitKind } from './data.ts';
 import { makeIsland } from './island.ts';
 import {
@@ -45,12 +46,12 @@ addEventListener('resize', () => view.resize());
 view.resize();
 if (import.meta.env.DEV) Object.assign(window, { game: { get battle() { return battle; }, get army() { return army; }, view, step, order } });
 
-const SCREENS = ['title', 'settings', 'codex', 'begin', 'map', 'village', 'setup', 'tree', 'hud', 'end'] as const;
+const SCREENS = ['title', 'settings', 'share', 'codex', 'begin', 'map', 'village', 'setup', 'tree', 'hud', 'end'] as const;
 function show(id: (typeof SCREENS)[number]) {
   for (const s of SCREENS) $(s).hidden = s !== id;
   $('relic-tip').hidden = true;
-  if (id !== 'title' && id !== 'settings' && id !== 'codex' && !(id === 'tree' && treeFromTitle)) demo = false;
-  if (id !== 'title' && id !== 'settings' && id !== 'codex' && id !== 'tree') view.setShift(0);
+  if (id !== 'title' && id !== 'settings' && id !== 'share' && id !== 'codex' && !(id === 'tree' && treeFromTitle)) demo = false;
+  if (id !== 'title' && id !== 'settings' && id !== 'share' && id !== 'codex' && id !== 'tree') view.setShift(0);
 }
 
 // ---------- title screen: a battle plays itself behind it while the camera drifts round ----------
@@ -102,6 +103,25 @@ for (const b of $('ui-pick').querySelectorAll<HTMLElement>('button')) b.onclick 
 $('settings-btn').onclick = () => { uiPick(); show('settings'); };
 $('map-home').onclick = () => showTitle(); // the run is saved: 이어하기 brings it back
 $('settings-close').onclick = () => show('title');
+// share: a QR code of this page's address, to open the game on another phone
+const shareUrl = location.origin + location.pathname;
+$('share-btn').onclick = () => {
+  if (!$('share-qr').firstChild) {
+    const qr = qrcode(0, 'M');
+    qr.addData(shareUrl);
+    qr.make();
+    $('share-qr').innerHTML = qr.createSvgTag({ cellSize: 6, margin: 2, scalable: true });
+    $('share-url').textContent = shareUrl;
+  }
+  show('share');
+};
+$('share-copy').onclick = async () => {
+  try {
+    if (navigator.share) await navigator.share({ title: 'ISLES', url: shareUrl });
+    else { await navigator.clipboard.writeText(shareUrl); toast('링크 복사됨'); }
+  } catch { /* cancelled */ }
+};
+$('share-close').onclick = () => show('title');
 $('title-codex').onclick = () => { show('codex'); renderCodex(); };
 $('codex-close').onclick = () => show('title');
 

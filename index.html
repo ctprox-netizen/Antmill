@@ -32,9 +32,18 @@
         <button id="settings-btn">설정</button>
       </nav>
     </div>
+    <button id="share-btn" class="title-share" aria-label="공유">공유</button>
     <footer class="title-foot"><span id="version"></span><span>3D 모델 일부: KayKit (CC0)</span></footer>
   </section>
 
+
+  <section id="share" class="panel sheet share" hidden aria-labelledby="share-title">
+    <h1 id="share-title">함께 하기</h1>
+    <p class="hint">휴대폰 카메라로 비추면 바로 열린다</p>
+    <div id="share-qr" class="share-qr"></div>
+    <p id="share-url" class="share-url"></p>
+    <footer><button id="share-copy">링크 복사</button><button id="share-close" class="primary">닫기</button></footer>
+  </section>
 
   <section id="settings" class="panel sheet" hidden aria-labelledby="settings-title">
     <h1 id="settings-title">설정</h1>
