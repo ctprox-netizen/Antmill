@@ -64,7 +64,8 @@ const SHOULDER_R = new THREE.Vector3(0.3, 0.62, 0), SHOULDER_L = new THREE.Vecto
 /**
  * A sculpted model that stands in for a kind's built figure. Every part hangs from its own joint: arms from the
  * shoulders, legs from the hips, the weapon from the hand (or, held in both hands, from the body), and a rider's body
- * from the saddle. Joints of body parts are kept relative to the body's own; the horse's are in the figure's space.
+ * from the saddle, the head from the neck and the horse's head from its chest. Joints of body parts are kept relative
+ * to the body's own; the horse's are in the figure's space.
  */
 interface Limb { geo: THREE.BufferGeometry; at: THREE.Vector3 }
 interface Model {
@@ -73,9 +74,10 @@ interface Model {
   twoHanded: boolean; // a crossbow: carried in both hands, so it hangs from the body and not the right arm
   aim: number; // how far to turn the two-handed weapon about y to point it ahead
   horse: Limb | null; hooves: Limb[]; // front right, front left, back right, back left
+  head: Limb | null; hhead: Limb | null;
 }
 const models = new Map<UnitKind, Model>();
-/** Use a loaded model (nodes body, armR, armL; optional legR, legL, weapon, horse, hleg00/01/20/21; each node's extras.pivot is its joint) for every figure of this kind. */
+/** Use a loaded model (nodes body, armR, armL; optional head, legR, legL, weapon, horse, hhead, hleg00/01/20/21; each node's extras.pivot is its joint) for every figure of this kind. */
 export function setUnitModel(kind: UnitKind, scene: THREE.Object3D) {
   scene.updateMatrixWorld(true);
   let map: THREE.Texture | null = null;
@@ -120,6 +122,7 @@ export function setUnitModel(kind: UnitKind, scene: THREE.Object3D) {
     legs: [part('legR'), part('legL')].filter((l) => !!l).map((l) => rel(l)!),
     weapon: rel(weapon), twoHanded, aim,
     horse: part('horse'), hooves: ['hleg01', 'hleg00', 'hleg21', 'hleg20'].map(part).filter((l) => !!l),
+    head: rel(part('head')), hhead: part('hhead'),
   });
 }
 
@@ -401,6 +404,16 @@ export class Figure {
   private aimYaw = 0;
   private aim = 0; // 0..1: a crossbow raised to the shoulder
   private thrown = 0; // seconds the javelin in hand stays gone after a throw
+  private head: THREE.Group | null = null; // a model's head, on the neck
+  private headAt = new THREE.Vector3();
+  private hhead: THREE.Group | null = null; // a model horse's head and neck
+  private hheadAt = new THREE.Vector3();
+  private life = Math.random() * 10; // seconds alive, for breathing and the like
+  private look = 0; // where the head is turned, easing toward lookTo
+  private lookTo = 0;
+  private lookIn = 1 + Math.random() * 3; // seconds until the next glance
+  private toss = -1; // seconds into a horse's toss of its head, or -1
+  private tossIn = 3 + Math.random() * 6;
   // every soldier keeps its own rhythm, so a line of them never moves in step
   private tempo = 0.85 + Math.random() * 0.3;
   private seed = Math.random() * 100;
@@ -442,9 +455,21 @@ export class Figure {
         (this.twoHanded ? this.body : this.armR).add(w);
         this.weapon = w;
       }
+      if (model.head) {
+        this.head = new THREE.Group();
+        mesh(model.head.geo, this.head);
+        this.headAt = model.head.at;
+        this.body.add(this.head);
+      }
       if (model.horse) {
         const horse = new THREE.Group();
         mesh(model.horse.geo, horse);
+        if (model.hhead) {
+          this.hhead = new THREE.Group();
+          mesh(model.hhead.geo, this.hhead);
+          this.hheadAt = model.hhead.at;
+          horse.add(this.hhead);
+        }
         for (const l of model.hooves) { const g = new THREE.Group(); g.position.copy(l.at); mesh(l.geo, g); horse.add(g); this.legs.push(g); }
         horse.scale.setScalar(this.spec.size * 0.85);
         this.root.add(horse);
@@ -537,6 +562,10 @@ export class Figure {
     armL.position.copy(this.shL); armL.rotation.set(0, 0, 0);
     for (const { leg, hip } of this.legsAt) { leg.position.copy(hip); leg.rotation.set(0, 0, 0); }
     if (this.weapon) { this.weapon.position.copy(this.weaponAt); this.weapon.rotation.set(0, 0, 0); }
+    const head = this.head, hh = this.hhead;
+    if (head) { head.position.copy(this.headAt); head.rotation.set(0, 0, 0); }
+    if (hh) { hh.position.copy(this.hheadAt); hh.rotation.set(0, 0, 0); }
+    this.life += dt;
 
     this.flash = Math.max(0, this.flash - dt * 6);
     this.solid.emissive.setScalar(this.flash * 0.7);
@@ -566,6 +595,9 @@ export class Figure {
         body.rotation.x = -(Math.PI / 2) * ease(clamp01(this.fell / 0.5));
         body.position.y += 0.12 * Math.sin(Math.PI * clamp01(this.fell / 0.5)); // a little bounce as it goes down
         armR.rotation.x = armL.rotation.x = -0.6;
+        const k = ease(clamp01(this.fell / 0.5));
+        if (head) { head.rotation.x = 0.5 * k; head.rotation.z = 0.35 * k * Math.sign(Math.sin(this.seed)); }
+        if (hh) hh.rotation.x = 0.6 * k;
       }
       body.scale.set(size * sxz, size * sy, size * sxz);
       return;
@@ -575,6 +607,7 @@ export class Figure {
       const k = clamp01(this.rise / 1.2);
       body.position.y = -1.1 * (1 - ease(k));
       body.rotation.z = Math.sin(this.rise * 18) * 0.12 * (1 - k); // shakes itself loose of the earth
+      if (head) head.rotation.y = Math.sin(this.rise * 14) * 0.3 * (1 - k);
       if (k >= 1) this.rise = -1;
     }
     if (running && this.horse) {
@@ -586,6 +619,8 @@ export class Figure {
       this.horse.position.y = Math.abs(Math.sin(p)) * 0.06;
       body.position.y += Math.abs(Math.sin(p)) * 0.06;
       body.rotation.x = 0.1 + Math.sin(p) * 0.05;
+      if (hh) hh.rotation.x = Math.sin(p + 0.8) * 0.16; // the neck pumps against the rock of the body
+      if (head) head.rotation.x = -body.rotation.x * 0.6; // the rider keeps eyes ahead
     } else if (running) {
       // a waddling trot: hop on each step, rock side to side, lean in, arms swinging
       // (a figure with its own legs walks on them: only a slight rise on each step and a little sway)
@@ -595,10 +630,50 @@ export class Figure {
       body.rotation.z = Math.sin(this.phase) * (legged ? 0.025 : 0.07);
       body.rotation.x = legged ? 0.06 : 0.12;
       armR.rotation.x = -Math.sin(this.phase) * 0.25;
-      armL.rotation.x = Math.sin(this.phase) * 0.25;
+      armL.rotation.x = Math.sin(this.phase) * (legged ? 0.45 : 0.25);
       // legs stride against the arms: the right leg back as the right arm comes forward
       this.legsAt.forEach(({ leg }, i) => { leg.rotation.x = (i ? -1 : 1) * Math.sin(this.phase) * 0.55; });
-    } else this.phase = 0; // standing still means standing still: no idle sway
+      if (legged) {
+        body.rotation.y = Math.sin(this.phase) * 0.12; // the hips turn with each stride
+        armL.rotation.z = -0.08; armR.rotation.z = 0.08; // arms clear of the body
+      }
+      if (head) { // the head stays level and looking ahead, nodding a little with the steps
+        head.rotation.y = -body.rotation.y * 0.8;
+        head.rotation.x = -body.rotation.x * 0.7 + Math.sin(this.phase * 2) * 0.04;
+      }
+    } else {
+      this.phase = 0;
+      if (this.sculpted) { // standing: breathing, the arms easing with it
+        const b = Math.sin(this.life * 2.1 + this.seed);
+        sy *= 1 + b * 0.012 * (1 - this.stance);
+        armL.rotation.z = -0.03 - b * 0.03; armR.rotation.z = 0.03 + b * 0.03;
+        if (head) head.rotation.x = -b * 0.03;
+      }
+    }
+
+    // the head glances about now and then while standing; ahead when moving or fighting
+    if (head) {
+      this.lookIn -= dt;
+      if (this.lookIn <= 0) {
+        this.lookIn = 1.5 + Math.random() * 3.5;
+        this.lookTo = Math.random() < 0.35 ? 0 : (Math.random() - 0.5) * 1.1;
+      }
+      const to = running || fighting ? 0 : this.lookTo;
+      this.look += (to - this.look) * Math.min(1, dt * 5);
+      head.rotation.y += this.look;
+    }
+    // a standing horse tosses its head now and then
+    if (hh && !running) {
+      hh.rotation.x = Math.sin(this.life * 1.3 + this.seed) * 0.04;
+      if (this.toss < 0 && (this.tossIn -= dt) <= 0) { this.toss = 0; this.tossIn = 4 + Math.random() * 7; }
+      if (this.toss >= 0) {
+        this.toss += dt;
+        const k = clamp01(this.toss / 0.8);
+        hh.rotation.x -= 0.25 * Math.sin(Math.PI * k);
+        hh.rotation.y = Math.sin(k * Math.PI * 3) * 0.18 * (1 - k);
+        if (k >= 1) this.toss = -1;
+      }
+    }
 
     // fighting stance: knees bent, weight shifting foot to foot, weapon up and ready
     this.stance += ((fighting && !running ? 1 : 0) - this.stance) * Math.min(1, dt * 6);
@@ -614,6 +689,8 @@ export class Figure {
       if (!this.ranged) armR.rotation.x += st * (0.35 + Math.sin(f * 3 + s) * 0.08);
       armL.rotation.x += st * (this.shield ? 0.25 : 0.15);
       if (this.shield) armL.position.z += st * 0.06;
+      if (head) { head.rotation.x += st * 0.1; head.rotation.y -= st * Math.sin(f * 0.9 + s) * 0.14; } // eyes on the foe
+      if (hh) hh.rotation.x += st * Math.sin(f * 2.4 + s) * 0.1;
     }
 
     if (this.move) {
@@ -628,12 +705,14 @@ export class Figure {
           armR.rotation.x = -1.1 * wind + 1.6 * strike;
           body.position.z += 0.26 * strike - 0.06 * wind;
           body.rotation.x += 0.2 * strike - 0.1 * wind;
+          if (head) head.rotation.x += 0.22 * strike - 0.12 * wind;
           squash();
           break;
         case 'sweep': // weapon level, swung across the body with a twist of the hips
           armR.rotation.x = 1.35 * Math.min(1, k * 4) * (1 - ease(clamp01((k - 0.75) / 0.25)));
           armR.rotation.y = 1.1 * wind - 1.4 * strike;
           body.rotation.y += 0.45 * wind - 0.55 * strike;
+          if (head) head.rotation.y -= (0.45 * wind - 0.55 * strike) * 0.6;
           body.position.z += 0.18 * strike;
           squash();
           break;
@@ -642,6 +721,7 @@ export class Figure {
           body.position.y += 0.09 * strike - 0.04 * wind;
           body.position.z += 0.2 * strike;
           body.rotation.x += 0.15 * wind - 0.1 * strike;
+          if (head) head.rotation.x += 0.1 * wind - 0.18 * strike;
           squash();
           break;
         case 'stab': // level the spear, draw back, thrust with the whole body
@@ -649,29 +729,36 @@ export class Figure {
           armR.position.z += -0.12 * wind + 0.38 * strike;
           body.position.z += 0.2 * strike - 0.05 * wind;
           body.rotation.x += 0.14 * strike;
+          if (head) head.rotation.x += 0.14 * strike;
           squash();
           break;
         case 'shoot':
           body.rotation.x -= 0.14 * Math.sin(Math.PI * k);
           body.position.z -= 0.08 * strike;
           armL.rotation.x = armR.rotation.x = 0.5 * Math.sin(Math.PI * Math.min(1, k * 1.5));
+          if (head) head.rotation.x += 0.14 * Math.sin(Math.PI * k) - 0.12 * strike; // sighting, then the kick
           break;
         case 'hit':
           body.rotation.x -= 0.35 * (1 - ease(k));
           body.rotation.z += 0.15 * (1 - ease(k)) * Math.sin(this.seed);
           sy *= 1 - 0.08 * (1 - k);
+          if (head) { head.rotation.x -= 0.3 * (1 - ease(k)); head.rotation.z += 0.2 * (1 - ease(k)) * Math.sin(this.seed * 3); }
+          if (hh) hh.rotation.x -= 0.35 * (1 - ease(k));
           break;
         case 'guard': { // shield up and forward, crouched behind it
           const g = Math.sin(Math.PI * k);
           armL.position.z += 0.16 * g; armL.position.y += 0.1 * g; armL.position.x += 0.14 * g;
           body.position.y -= 0.05 * g;
           body.rotation.x += 0.1 * g;
+          if (head) head.rotation.x += 0.18 * g; // ducked behind the rim
           break;
         }
         case 'cheer':
           body.position.y += Math.abs(Math.sin(k * Math.PI * 2)) * 0.22;
           armR.rotation.x = -0.6 * Math.sin(Math.PI * k);
           armR.position.y += 0.25 * Math.sin(Math.PI * k);
+          if (head) head.rotation.x -= 0.35 * Math.sin(Math.PI * k);
+          if (hh) hh.rotation.x -= 0.3 * Math.sin(Math.PI * k);
           break;
         case 'block':
           body.position.y -= 0.06 * Math.sin(Math.PI * k);
