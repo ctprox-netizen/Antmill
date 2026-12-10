@@ -419,6 +419,8 @@ button.primary { background: var(--primary); border-color: var(--rim); }
 .swatch.paper { background: linear-gradient(#efe2c3, #e2cfa5); border: 1.5px solid #6b5537; }
 .swatch.paper i:nth-child(1) { background: #a3271c; } .swatch.paper i:nth-child(2) { background: #2b2118; } .swatch.paper i:nth-child(3) { background: #2f6a9a; }
 @media (max-width: 560px) { .ui-pick { grid-template-columns: 1fr; } }
+#settings { overflow-y: auto; }
+@media (max-height: 480px) { .ui-pick button { padding: 8px 12px; } .swatch { height: 34px; padding: 6px; } }
 
 /* battle HUD: a plate of wave shields, the countdown and the dead left; the island on a ribbon; coin buttons; unit cards */
 .plate { pointer-events: auto; display: flex; align-items: center; gap: 10px; padding: 5px 12px 5px 8px; background: var(--wood); border: var(--frame); box-shadow: var(--frame-shadow); border-radius: 10px; }
