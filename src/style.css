@@ -648,3 +648,18 @@ h3 small.over { color: #ff5a4a; font-weight: 800; }
 .share footer { align-self: stretch; }
 /* the QR code is shown to someone else: no "turn your phone" over it */
 body:has(#share:not([hidden])) #turn { display: none !important; }
+
+/* 테스트 전투: two lists of rows, each a kind (and the dead's tier) and how many */
+.test-cols { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; overflow: auto; min-height: 0; flex: 1; }
+.test-side { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+.test-side .set-h { margin: 0; }
+.test-rows { display: flex; flex-direction: column; gap: 6px; }
+.test-row { display: flex; align-items: center; gap: 4px; }
+.test-row select { flex: 1; min-width: 0; min-height: 36px; font: inherit; font-size: 14px; border-radius: 8px; padding: 0 4px; }
+.test-row select.tier { flex: 0 0 64px; }
+.test-row button { min-height: 36px; min-width: 36px; padding: 0; font-size: 18px; }
+.test-row button.del { font-size: 14px; opacity: .8; }
+.test-row b { min-width: 24px; text-align: center; }
+.test-add { min-height: 36px; font-size: 14px; }
+#test-result { font-size: 14px; }
+#test-quit { pointer-events: auto; min-height: 40px; padding: 0 14px; font-size: 14px; }

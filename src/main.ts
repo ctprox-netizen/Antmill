@@ -46,11 +46,11 @@ addEventListener('resize', () => view.resize());
 view.resize();
 if (import.meta.env.DEV) Object.assign(window, { game: { get battle() { return battle; }, get army() { return army; }, view, step, order } });
 
-const SCREENS = ['title', 'settings', 'share', 'codex', 'begin', 'map', 'village', 'setup', 'tree', 'hud', 'end'] as const;
+const SCREENS = ['title', 'settings', 'share', 'test', 'codex', 'begin', 'map', 'village', 'setup', 'tree', 'hud', 'end'] as const;
 function show(id: (typeof SCREENS)[number]) {
   for (const s of SCREENS) $(s).hidden = s !== id;
   $('relic-tip').hidden = true;
-  if (id !== 'title' && id !== 'settings' && id !== 'share' && id !== 'codex' && !(id === 'tree' && treeFromTitle)) demo = false;
+  if (id !== 'title' && id !== 'settings' && id !== 'share' && id !== 'test' && id !== 'codex' && !(id === 'tree' && treeFromTitle)) demo = false;
   if (id !== 'title' && id !== 'settings' && id !== 'share' && id !== 'codex' && id !== 'tree') view.setShift(0);
 }
 
@@ -795,7 +795,7 @@ function updateHud() {
     $('boss-bar').querySelector('span')!.style.width = `${(gen.hp / gen.maxHp) * 100}%`;
   }
   // a goal island shows how the task stands in the banner itself (the small line is hidden on a phone)
-  $('isle').querySelector('b')!.textContent = tutorial ? '튜토리얼' : `${b.n}번째 섬 · ${b.goal ? goalState(b).text : FIELDS[b.island.field].name}`;
+  $('isle').querySelector('b')!.textContent = testing ? '테스트 전투' : tutorial ? '튜토리얼' : `${b.n}번째 섬 · ${b.goal ? goalState(b).text : FIELDS[b.island.field].name}`;
   $('isle').querySelector('small')!.textContent = b.goal ? GOALS[b.goal].note : `웨이브 ${b.wave} / ${b.waves.length}`;
   for (const id of view.selected) if (b.units.find((u) => u.id === id)?.fallen) view.selected.delete(id);
   for (const c of $('cards').querySelectorAll<HTMLElement>('.uc[data-g]')) {
@@ -873,6 +873,79 @@ function tutorialEnd(won: boolean) {
   $('coach-next').textContent = '메인으로';
 }
 $('title-tutorial').onclick = startTutorial;
+
+// ---------- 테스트 전투: both sides set by hand, for trying the balance; nothing is kept but the setup ----------
+type TestSetup = { ally: [UnitKind, number][]; foe: [UnitKind, number, number][] }; // foe: kind, tier, count
+const ALLY_KINDS = (Object.keys(UNITS) as UnitKind[]).filter((k) => UNITS[k].origin);
+const FOE_KINDS: UnitKind[] = ['skeleton', 'shieldSkel', 'archerSkel', 'armoredSkel', 'charger', 'spearSkel', 'shaman', 'general'];
+const TEST_KEY = 'isles-test';
+let testSetup: TestSetup = (() => {
+  try { const t = JSON.parse(localStorage.getItem(TEST_KEY) ?? ''); if (t?.ally && t?.foe) return t; } catch { /* none yet */ }
+  return { ally: [['conscript', 6], ['crossbow', 3]], foe: [['skeleton', 1, 8], ['archerSkel', 1, 3]] };
+})();
+let testing = false;
+function renderTest() {
+  localStorage.setItem(TEST_KEY, JSON.stringify(testSetup));
+  const row = (list: (string | number)[][], i: number, kinds: UnitKind[], foe: boolean) => {
+    const r = list[i], n = foe ? 2 : 1;
+    const kind = el('select', { onchange: () => { r[0] = kind.value; renderTest(); } }, ...kinds.map((k) => el('option', { value: k, selected: k === r[0] }, UNITS[k].name)));
+    const bits: Node[] = [kind];
+    if (foe) {
+      const tier = el('select', { className: 'tier', onchange: () => { r[1] = Number(tier.value); renderTest(); } }, ...[1, 2, 3].map((t) => el('option', { value: String(t), selected: t === r[1] }, `${t}단계`)));
+      bits.push(tier);
+    }
+    const step = (d: number) => () => { r[n] = Math.max(1, Math.min(30, Number(r[n]) + d)); renderTest(); };
+    bits.push(el('button', { onclick: step(-1) }, '−'), el('b', {}, String(r[n])), el('button', { onclick: step(1) }, '+'),
+      el('button', { className: 'del', onclick: () => { list.splice(i, 1); renderTest(); } }, '✕'));
+    return el('div', { className: 'test-row' }, ...bits);
+  };
+  $('test-ally').replaceChildren(...testSetup.ally.map((_, i) => row(testSetup.ally, i, ALLY_KINDS, false)));
+  $('test-foe').replaceChildren(...testSetup.foe.map((_, i) => row(testSetup.foe, i, FOE_KINDS, true)));
+  const ok = testSetup.ally.length > 0 && testSetup.foe.length > 0;
+  $<HTMLButtonElement>('test-go').disabled = !ok;
+}
+$('title-test').onclick = () => { $('test-result').textContent = ''; renderTest(); show('test'); };
+$('test-close').onclick = () => showTitle();
+$('test-add-ally').onclick = () => { testSetup.ally.push([testSetup.ally.at(-1)?.[0] ?? 'conscript', 3]); renderTest(); };
+$('test-add-foe').onclick = () => { testSetup.foe.push([testSetup.foe.at(-1)?.[0] ?? 'skeleton', testSetup.foe.at(-1)?.[1] ?? 1, 3]); renderTest(); };
+$('test-go').onclick = startTest;
+function startTest() {
+  demo = false;
+  const seed = 1000 + Math.floor(Math.random() * 9000);
+  army = newArmy(1, [], seed);
+  army.heroes = [];
+  // each row of the allies is its own 부대 (from the third on, all in 3부대)
+  army.soldiers = testSetup.ally.flatMap(([kind, n], i) => [...Array(n)].map(() => ({ id: army.nextId++, kind, xp: 0, squad: Math.min(3, i + 1) })));
+  battle = startBattle(makeIsland(4242, 'coast'), army, seed);
+  const host: UnitKind[] = [], tiers: number[] = [];
+  for (const [kind, tier, n] of testSetup.foe) for (let i = 0; i < n; i++) { host.push(kind); tiers.push(tier); }
+  Object.assign(battle, { waves: [host], tiers: [tiers], captain: -1, nextWave: 1, hunt: true, huts: undefined });
+  view.show(battle);
+  show('hud');
+  $('hud-relics').hidden = true;
+  $('test-quit').hidden = false;
+  testing = true;
+  fighting = true;
+  paused = false;
+  chargeTold = false;
+  setPaused(false);
+  select([]);
+  renderCards();
+}
+/** Back to the setup, with how it went. */
+function testEnd(won: boolean | null) {
+  fighting = false;
+  testing = false;
+  $('test-quit').hidden = true;
+  const side = (s: 'ally' | 'enemy') => {
+    const us = battle.units.filter((u) => u.side === s), yet = s === 'enemy' ? battle.waves.slice(battle.wave).flat().length : 0; // not risen yet: still standing
+    return `${us.filter((u) => !u.fallen).length + yet}/${us.length + yet}`;
+  };
+  $('test-result').textContent = `${won === null ? '중단' : won ? '아군 승리' : '망자 승리'} · 아군 ${side('ally')} · 망자 ${side('enemy')} · ${Math.round(battle.t)}초`;
+  renderTest();
+  show('test');
+}
+$('test-quit').onclick = () => testEnd(null);
 let coachStep = -1; // -1: no guide showing
 const coachSaw = { ordered: false, looked: false };
 function coach(step: number) {
@@ -1202,7 +1275,10 @@ function frame(now: number) {
       if (e.type === 'morale' && e.level) toast(e.level === 2 ? '동요! 부상병 후퇴' : '사기 저하');
       sfx.event(e, battle);
       if (e.type === 'relic') relicAtWork(e.relic);
-      if (e.type === 'end') window.setTimeout(() => (tutorial ? tutorialEnd(e.won) : finish(e.won)), 1500);
+      if (e.type === 'end') {
+        const test = testing; // a test fight never reaches finish(): it would settle (and save) the made-up army
+        window.setTimeout(() => (test ? testing && testEnd(e.won) : tutorial ? tutorialEnd(e.won) : finish(e.won)), 1500);
+      }
       if (e.type === 'boss') {
         if (e.move === 'charge' && !chargeTold) { chargeTold = true; toast('장군 돌격! 창병으로 저지'); }
         if (e.move === 'stopped') toast('돌격 저지');
