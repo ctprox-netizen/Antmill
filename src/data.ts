@@ -47,7 +47,7 @@ export const UNITS: Record<UnitKind, UnitStats> = {
   javelineer: { name: '해안 투창병', shield: 0.6, ammo: 5, closeIn: 1.4, pierce: 0.5, melee: { dmg: 12, cooldown: 1.1 }, tier: 3, origin: 'coast', hp: 85, dmg: 20, cooldown: 2.6, range: 4.5, speed: 2.2, ranged: true, def: 1, acc: 80, eva: 10, note: '투창 5자루: 맞으면 경직. 관통 50%' },
   crossbow: { name: '해안 석궁병', pierce: 0.5, tier: 2, origin: 'coast', hp: 35, dmg: 15, cooldown: 2.8, range: 8, speed: 2.0, ranged: true, acc: 90, eva: 5, note: '한 방이 강함. 관통 50%' },
   arbalest: { name: '해안 중석궁병', pierce: 0.7, tier: 3, origin: 'coast', hp: 40, dmg: 22, cooldown: 3.7, range: 10, speed: 1.9, ranged: true, def: 1, acc: 95, note: '최장 사거리, 관통 70%. 장전 느림' },
-  lancer: { name: '해안 창기병', tier: 3, origin: 'coast', mounted: true, charge: true, hp: 108, dmg: 12, cooldown: 1.4, range: MELEE + 0.3, speed: 4.0, def: 3, eva: 10, note: '평지 돌격 2배, 빠지면 다시 돌격. 창병에 막힘' },
+  lancer: { name: '해안 창기병', tier: 3, origin: 'coast', mounted: true, charge: true, hp: 95, dmg: 12, cooldown: 1.4, range: MELEE + 0.3, speed: 4.0, def: 3, eva: 10, note: '평지 돌격 2배, 빠지면 다시 돌격. 창병에 막힘' },
   knight: { name: '해안 중기병', tier: 4, origin: 'coast', mounted: true, charge: true, hp: 195, dmg: 16, cooldown: 1.4, range: MELEE + 0.3, speed: 3.6, def: 6, note: '높은 방어. 평지 돌격 2배, 다시 돌격' },
   repeater: { name: '해안 연노병', tier: 3, origin: 'coast', hp: 50, dmg: 9, cooldown: 0.85, range: 7, speed: 2.1, ranged: true, acc: 70, eva: 5, note: '연사. 방어력 없는 적에 강함' },
   // 산악 부족: 도끼와 갑옷. 두 갈래가 길게 이어진다
@@ -208,6 +208,9 @@ export const FOES = {
   // tier 3 archers loose two arrows at once; tier 3 chargers charge again after every run-up
   generalFirst: 0.7,
   generalPerTier: 0.15, // a general grows slower than its troops: it is already the strongest on the field // the general's health and damage while the dead are still tier 1 (the run's first boss)
+  // each island leans its own way: one kind leads (+lead to its share), the others are scaled by a random factor in sway
+  lead: 0.3,
+  sway: [0.4, 1.4] as [number, number],
   raiseEvery: 6, // a shaman calls one of the fallen dead back up this often
   raiseRadius: 5,
   raiseHp: 0.6, // of its health
@@ -239,13 +242,32 @@ export const foeTier = (n: number, rand: () => number) => {
 /** The tiers the dead can come in on the nth island, lowest and highest. */
 export const foeTiers = (n: number): [number, number] => [foeTier(n, () => 1), foeTier(n, () => 0)];
 
-const SHORT: Partial<Record<UnitKind, string>> = { charger: '돌격', shieldSkel: '방패', archerSkel: '궁수', armoredSkel: '갑옷', spearSkel: '창병', shaman: '주술사' };
-/** What a field's dead mostly are on the nth island, for the map: its two biggest shares already risen. */
+export const SHORT: Partial<Record<UnitKind, string>> = { skeleton: '병사', charger: '돌격', shieldSkel: '방패', archerSkel: '궁수', armoredSkel: '갑옷', spearSkel: '창병', shaman: '주술사', general: '장군' };
+/** What a field's dead mostly are on the nth island, by the field's own table: its two biggest shares already risen. */
 export const lineup = (field: Field, n: number) =>
   (Object.entries(FIELDS[field].mix) as [UnitKind, number][])
     .filter(([k]) => n >= (WAVES.from[k] ?? 1)).sort((a, b) => b[1] - a[1]).slice(0, 2).map(([k]) => `${SHORT[k]}(${BANE[k]})`);
-/** 상성: what beats each of the dead, as the map and the muster show it beside them */
-const BANE: Partial<Record<UnitKind, string>> = { charger: '창', shieldSkel: '도끼', archerSkel: '방패', armoredSkel: '석궁', spearSkel: '활', shaman: '기병' };
+
+// 상성 groups of the army (heroes included)
+const isSpear = (k: UnitKind) => !!UNITS[k].antiCharge;
+const isAxe = (k: UnitKind) => !!UNITS[k].shieldBreak;
+const isRider = (k: UnitKind) => !!UNITS[k].mounted;
+const isBolt = (k: UnitKind) => ['crossbow', 'arbalest', 'javelineer', 'heroXbow', 'axethrower'].includes(k); // heavy shot: bolts, javelins, axes
+const isBow = (k: UnitKind) => ['hunter', 'longbow', 'marksman', 'swordbow', 'horseArcher', 'heroBow', 'repeater'].includes(k); // quick shot: bows and the repeater
+const isShooter = (k: UnitKind) => !!UNITS[k].ranged && !k.startsWith('hero');
+/**
+ * 상성: each of the dead has its bane, whose blows on it count `mul` times; some have a prey, whom their own blows
+ * on count `preyMul` times. Shields against arrows, axes against shields and spears against a charge work on top.
+ */
+export const COUNTERS: Partial<Record<UnitKind, { bane: string; hits: (k: UnitKind) => boolean; mul: number; prey?: string; preys?: (k: UnitKind) => boolean; preyMul?: number }>> = {
+  charger: { bane: '창', hits: isSpear, mul: 2.2, prey: '원거리', preys: isShooter, preyMul: 1.6 },
+  shieldSkel: { bane: '도끼·기병', hits: (k) => isAxe(k) || isRider(k), mul: 1.6 },
+  archerSkel: { bane: '기병·방패', hits: isRider, mul: 1.8 },
+  armoredSkel: { bane: '석궁·투척', hits: isBolt, mul: 2.2 },
+  spearSkel: { bane: '활·연노', hits: isBow, mul: 2.2, prey: '기병', preys: isRider, preyMul: 2 },
+  shaman: { bane: '기병', hits: isRider, mul: 2 },
+};
+const BANE: Partial<Record<UnitKind, string>> = Object.fromEntries(Object.entries(COUNTERS).map(([k, c]) => [k, c!.bane]));
 
 /** Kinds of battlefield. Each shapes the ground and which of the dead rise there (share of a wave; the rest are skeletons). */
 export type Field = 'coast' | 'plain' | 'pass' | 'forest' | 'town';

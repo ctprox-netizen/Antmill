@@ -1,6 +1,6 @@
 // One island battle to the last man, simulated without any drawing. Every unit moves and fights on its own;
 // tiles only decide where you can walk (cliffs need a ramp) and how high you stand.
-import { MASS, BATTLE, CAMPAIGN, CAPTAIN, ELITES, FIELDS, FOES, FORM, GENERAL, GOAL, HUTS, MORALE, type Formation, type GoalKind, MASTERY, MELEE, PERKS, ROUTE, UNITS, WAVES, foeTier, wavesFor, type EliteKind, type Perk, type RelicId, type UnitKind } from './data.ts';
+import { MASS, BATTLE, COUNTERS, CAMPAIGN, CAPTAIN, ELITES, FIELDS, FOES, FORM, GENERAL, GOAL, HUTS, MORALE, type Formation, type GoalKind, MASTERY, MELEE, PERKS, ROUTE, UNITS, WAVES, foeTier, wavesFor, type EliteKind, type Field, type Perk, type RelicId, type UnitKind } from './data.ts';
 import { dist, fromWorld, key, neighbours, rng, toWorld } from './hex.ts';
 import { linked, propAt, steps, walk, type Island, type Tile } from './island.ts';
 import { heroPower, PRISONERS, type Army, type BattleResult } from './army.ts';
@@ -145,14 +145,24 @@ export interface Battle {
 }
 
 /** elite: true, or which kind of elite island (its own mix of the dead, and a captain in the last wave). */
-export function startBattle(island: Island, army: Army, seed: number, boss = false, elite: boolean | EliteKind = false, goal?: GoalKind): Battle {
+/** The dead an island will send, decided before the army sets out: what the map scouts and the fight then brings. */
+export interface Host { waves: UnitKind[][]; tiers: number[][] }
+/**
+ * Who rises on the nth island of a field. Each island leans its own way: one kind of the dead leads (its share
+ * raised by FOES.lead) and the rest are shuffled about (×FOES.sway), so no two islands ask for the same answer.
+ * An elite band brings its own kinds, whether or not they have risen elsewhere yet.
+ */
+export function hostFor(field: Field, n: number, seed: number, boss = false, elite: boolean | EliteKind = false, goal?: GoalKind): Host {
   const kind = typeof elite === 'string' ? ELITES[elite] : null;
-  const n = army.island;
-  // each field has its own mix of the dead; a kind not risen yet this far in leaves its places to plain skeletons
   const mixRand = rng(seed * 31 + 7);
-  // an elite band brings its own kinds, whether or not they have risen elsewhere yet
-  const mix = (kind ? Object.entries(kind.mix) : Object.entries(FIELDS[island.field].mix).filter(([k]) => n >= (WAVES.from[k as UnitKind] ?? 1))) as [UnitKind, number][];
-  const waves = wavesFor(n).map((c) => Math.max(1, Math.round(c * FOES.count * (FIELDS[island.field].crowd ?? 1) * (elite ? ROUTE.eliteCrowd : boss ? ROUTE.bossCrowd : goal ? GOAL.crowd[goal] : 1)))).map((count) => {
+  let mix = (kind ? Object.entries(kind.mix) : Object.entries(FIELDS[field].mix).filter(([k]) => n >= (WAVES.from[k as UnitKind] ?? 1))) as [UnitKind, number][];
+  if (!kind && mix.length) {
+    const total = mix.reduce((a, [, v]) => a + v, 0), lead = Math.floor(mixRand() * mix.length);
+    mix = mix.map(([k, v], i): [UnitKind, number] => [k, v * (FOES.sway[0] + mixRand() * (FOES.sway[1] - FOES.sway[0])) + (i === lead ? FOES.lead : 0)]);
+    const now = mix.reduce((a, [, v]) => a + v, 0);
+    mix = mix.map(([k, v]): [UnitKind, number] => [k, (v * Math.min(1, total + FOES.lead / 2)) / now]);
+  }
+  const waves = wavesFor(n).map((c) => Math.max(1, Math.round(c * FOES.count * (FIELDS[field].crowd ?? 1) * (elite ? ROUTE.eliteCrowd : boss ? ROUTE.bossCrowd : goal ? GOAL.crowd[goal] : 1)))).map((count) => {
     const kinds: UnitKind[] = [];
     for (const [k, share] of mix) for (let c = Math.floor(share * count + mixRand()); c > 0 && kinds.length < count; c--) kinds.push(k);
     while (kinds.length < count) kinds.push('skeleton');
@@ -162,6 +172,15 @@ export function startBattle(island: Island, army: Army, seed: number, boss = fal
   if (boss) waves[waves.length - 1].push('general');
   const tiers = waves.map((w) => w.map(() => Math.min(3, foeTier(n, mixRand) + (elite ? 1 : 0))));
   if (kind) { waves[waves.length - 1].push(kind.captain); tiers[tiers.length - 1].push(3); }
+  return { waves, tiers };
+}
+
+/** `host`: the dead as scouted (hostFor); by default drawn from the seed. */
+export function startBattle(island: Island, army: Army, seed: number, boss = false, elite: boolean | EliteKind = false, goal?: GoalKind, host?: Host): Battle {
+  const kind = typeof elite === 'string' ? ELITES[elite] : null;
+  const n = army.island;
+  const { waves, tiers } = host ? structuredClone(host) : hostFor(island.field, n, seed, boss, elite, goal);
+  const mixRand = rng(seed * 31 + 11); // the huts and a goal's own setup
   const b: Battle = {
     island, n, boss, elite: !!elite, captain: kind ? waves[waves.length - 1].length - 1 : -1, waves, tiers, wave: 0, nextWave: BATTLE.firstWave, t: 0, units: [], phase: 'fight', fog: new Set(), fogUntil: Infinity,
     events: [], won: null, rand: rng(seed), nextId: 1, relics: new Set(army.relics ?? []), fury: 0, drumUntil: 0, morale: 0, moraleMax: 0, moraleLevel: 0,
@@ -198,7 +217,10 @@ export function startBattle(island: Island, army: Army, seed: number, boss = fal
 /** 오두막: a few homes between the camp and the graves, apart from each other. */
 function setHuts(b: Battle, r: () => number) {
   const { camp, graves } = b.island, n = HUTS.count[0] + Math.floor(r() * (HUTS.count[1] - HUTS.count[0] + 1));
-  const ok = [...b.island.tiles.values()].filter((t) => !t.wall && !t.tree && t.ramp < 0 && dist(t, camp) >= 3 && graves.every((g) => dist(t, g) >= 2));
+  // only ground that can be walked to from the camp: a hut no one can reach would draw the dead on forever
+  const reach = new Set<Tile>([camp]), todo = [camp];
+  while (todo.length) for (const m of steps(b.island, todo.pop()!)) if (!reach.has(m)) { reach.add(m); todo.push(m); }
+  const ok = [...reach].filter((t) => !t.wall && !t.tree && t.ramp < 0 && dist(t, camp) >= 3 && graves.every((g) => dist(t, g) >= 2));
   const max = Math.round(HUTS.hp * (1 + 0.08 * (b.n - 1)));
   b.huts = [];
   for (let i = 0; i < n && ok.length; i++) {
@@ -1211,6 +1233,11 @@ function callUp(b: Battle, u: Unit) {
 /** Damage o. `plain`: burning, or a share taken for someone else: nothing pushes back, blocks or answers it. */
 export function hurt(b: Battle, o: Unit, dmg: number, by: Unit, ranged: boolean, plain = false) {
   const ot = UNITS[o.kind], bt = UNITS[by.kind];
+  if (!plain && by.side !== o.side) { // 상성 (COUNTERS): a bane's blow on the dead it beats, the dead's blow on its prey
+    const bane = by.side === 'ally' ? COUNTERS[o.kind] : undefined, hunter = by.side === 'enemy' ? COUNTERS[by.kind] : undefined;
+    if (bane?.hits(by.kind)) { dmg *= bane.mul; b.events.push({ type: 'counter', id: o.id, word: '상성!' }); }
+    if (hunter?.preys?.(o.kind)) dmg *= hunter.preyMul ?? 1;
+  }
   const pierce = has(by, 'bodkin') || by.bare ? 1 : Math.max(bt.pierce ?? 0, has(by, 'armorSplit') ? 0.4 : 0, !ranged && soldier(by) && rel(b, 'hammer') ? 0.25 : 0);
   if (!plain) dmg = Math.max(dmg * BATTLE.defFloor, dmg - defOf(o) * (1 - pierce)); // 방어력: off every blow, a small one most of all
   if (ranged && ot.shield && !has(by, 'bodkin')) dmg *= ot.shield;
