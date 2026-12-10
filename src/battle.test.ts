@@ -469,10 +469,24 @@ test('a building blocks a shot, so do a cliff and a stand of trees; one tree doe
   clear();
   mid.h = 1;
   assert.ok(!sight(b, me, foe), 'a cliff higher than both');
+  // a bow lofts its arrow over a ridge no higher than itself; a crossbow shoots flat and the ridge is in the way
   me.tile.h = 1;
-  assert.ok(sight(b, me, foe), 'shooting down from the top');
+  assert.ok(!sight(b, me, foe), 'a crossbow: the ridge hides the foe below');
+  me.kind = 'hunter';
+  assert.ok(sight(b, me, foe), 'a bow shooting down from the top');
   me.tile.h = 0; foe.tile.h = 1;
-  assert.ok(sight(b, me, foe), 'shooting up at the top');
+  assert.ok(sight(b, me, foe), 'a bow shooting up at the top');
+  me.kind = 'crossbow';
+  // flat ground up to a plateau: a crossbow hits a foe standing at its lip, not one well back from it
+  clear(); line[3].h = line[4].h = 1; put(me, line[2]); // a step short of the cliff
+  const lip = toWorld(line[3]), back = toWorld(line[4]), near = toWorld(line[2]);
+  foe.tile = line[3]; foe.x = lip.x + (near.x - lip.x) * 0.45; foe.z = lip.z + (near.z - lip.z) * 0.45;
+  assert.ok(sight(b, me, foe), 'a crossbow: a foe at the lip');
+  foe.tile = line[4]; foe.x = back.x; foe.z = back.z;
+  assert.ok(!sight(b, me, foe), 'a crossbow: a foe well back on the plateau');
+  me.kind = 'hunter';
+  assert.ok(sight(b, me, foe), 'a bow: the same foe');
+  me.kind = 'crossbow'; put(me, line[0]);
   clear();
   foe.hp = 1000; hurt(b, foe, 10, me, true);
   const open = 1000 - foe.hp;

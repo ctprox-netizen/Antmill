@@ -1,7 +1,7 @@
 // One island battle to the last man, simulated without any drawing. Every unit moves and fights on its own;
 // tiles only decide where you can walk (cliffs need a ramp) and how high you stand.
-import { MASS, BATTLE, COUNTERS, CAMPAIGN, CAPTAIN, ELITES, FIELDS, FOES, FORM, GENERAL, GOAL, HUTS, MORALE, type Formation, type GoalKind, MASTERY, MELEE, PERKS, ROUTE, UNITS, WAVES, foeTier, wavesFor, type EliteKind, type Field, type Perk, type RelicId, type UnitKind } from './data.ts';
-import { dist, fromWorld, key, neighbours, rng, toWorld } from './hex.ts';
+import { MASS, BATTLE, COUNTERS, CAMPAIGN, CAPTAIN, ELITES, FIELDS, FOES, FORM, GENERAL, GOAL, HUTS, MORALE, type Formation, type GoalKind, MASTERY, MELEE, PERKS, ROUTE, UNITS, WAVES, DIRECT_FIRE, foeTier, wavesFor, type EliteKind, type Field, type Perk, type RelicId, type UnitKind } from './data.ts';
+import { DIRS, TILE, dist, fromWorld, key, neighbours, rng, toWorld } from './hex.ts';
 import { linked, propAt, steps, walk, type Island, type Tile } from './island.ts';
 import { heroPower, PRISONERS, type Army, type BattleResult } from './army.ts';
 
@@ -717,10 +717,27 @@ function hops(b: Battle, from: Tile, n: number) {
   return seen;
 }
 
-/** Can a shot fly from u to o? Any building in between stops it, so does ground higher than both ends (a cliff), and a stand of trees (sightTrees wooded tiles). */
-export function sight(b: Battle, u: { x: number; z: number; tile: Tile }, o: { x: number; z: number; tile: Tile }) {
+/** Ground level (in levels) under a point; a ramp rises across its tile. */
+function levelOf(b: Battle, x: number, z: number) {
+  const t = tileAt(b, x, z);
+  if (!t) return -1;
+  if (t.ramp < 0) return t.h;
+  const c = toWorld(t), d = toWorld(DIRS[t.ramp]);
+  const along = ((x - c.x) * d.x + (z - c.z) * d.z) / (2 * TILE * TILE);
+  return t.h + Math.min(1, Math.max(0, (along + 1) * 0.6));
+}
+const EYE = 0.8, CHEST = 0.4; // in levels: where a flat shot leaves from and where it must reach
+
+/** Can a shot fly from u to o? Any building in between stops it, so does ground higher than both ends (a cliff), and a stand of trees (sightTrees wooded tiles).
+ * Direct fire (DIRECT_FIRE) also needs the straight line from eye to chest clear of the ground: from below a plateau only its lip can be hit,
+ * and from its top not the foot of the cliff. A bow lofts its arrow over such ground. */
+export function sight(b: Battle, u: { x: number; z: number; tile: Tile; kind?: UnitKind }, o: { x: number; z: number; tile: Tile }) {
   const d = d2(u, o), n = Math.ceil(d / 0.2); // fine enough not to skip a cliff's corner
   const top = Math.max(u.tile.h, o.tile.h);
+  if (u.kind && DIRECT_FIRE.has(u.kind)) {
+    const y0 = levelOf(b, u.x, u.z) + EYE, y1 = levelOf(b, o.x, o.z) + CHEST;
+    for (let i = 1; i < n; i++) if (levelOf(b, u.x + ((o.x - u.x) * i) / n, u.z + ((o.z - u.z) * i) / n) > y0 + ((y1 - y0) * i) / n) return false;
+  }
   const woods = new Set<Tile>();
   for (let i = 1; i < n; i++) {
     const t = tileAt(b, u.x + ((o.x - u.x) * i) / n, u.z + ((o.z - u.z) * i) / n);
