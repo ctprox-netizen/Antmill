@@ -100,7 +100,16 @@ for (const b of $('ui-pick').querySelectorAll<HTMLElement>('button')) b.onclick 
   try { localStorage.setItem('isles-ui', b.dataset.ui!); } catch { /* storage blocked: this visit only */ }
   uiPick();
 };
-$('settings-btn').onclick = () => { uiPick(); show('settings'); };
+// settings: what one finger (or the left mouse) dragging across the field does: move the view (default) or box-select
+type DragMode = 'pan' | 'box';
+let dragMode: DragMode = (() => { try { return localStorage.getItem('isles-drag') === 'box' ? 'box' : 'pan'; } catch { return 'pan'; } })();
+const dragPick = () => { for (const b of $('drag-pick').querySelectorAll<HTMLElement>('button')) b.setAttribute('aria-checked', String(b.dataset.drag === dragMode)); };
+for (const b of $('drag-pick').querySelectorAll<HTMLElement>('button')) b.onclick = () => {
+  dragMode = b.dataset.drag as DragMode;
+  try { localStorage.setItem('isles-drag', dragMode); } catch { /* storage blocked: this visit only */ }
+  dragPick();
+};
+$('settings-btn').onclick = () => { uiPick(); dragPick(); show('settings'); };
 $('map-home').onclick = () => showTitle(); // the run is saved: 이어하기 brings it back
 $('settings-close').onclick = () => show('title');
 // share: a QR code of this page's address, to open the game on another phone
@@ -865,12 +874,19 @@ $('rot-r').onclick = () => view.rotate(1);
 // It has its own army and battle and never touches the saved run.
 let tutorial = false;
 const coarse = matchMedia('(pointer: coarse)').matches;
-const COACH = [
-  coarse ? '끌어서 아군 고르기' : '마우스로 끌어 아군 고르기',
-  `${coarse ? '탭' : '클릭'}: 땅 = 이동 · 두 번 = 어택 땅 · 적 = 공격`,
-  coarse ? '두 손가락: 이동·확대' : '오른쪽 끌기: 이동 · 휠: 확대',
-  '안개 = 망자 출현 · 고르고 진형 버튼 = 진형 변경',
-];
+// the guide's words follow the drag setting (the first and third steps)
+const COACH = {
+  get length() { return 4; },
+  at(i: number) {
+    const box = dragMode === 'box';
+    return [
+      box ? (coarse ? '끌어서 아군 고르기' : '마우스로 끌어 아군 고르기') : `아군이나 아래 부대 카드를 ${coarse ? '탭' : '클릭'}해 고르기`,
+      `${coarse ? '탭' : '클릭'}: 땅 = 이동 · 두 번 = 어택 땅 · 적 = 공격`,
+      box ? (coarse ? '두 손가락: 이동·확대' : '오른쪽 끌기: 이동 · 휠: 확대') : (coarse ? '끌기: 화면 이동 · 두 손가락: 확대' : '끌기: 화면 이동 · 휠: 확대'),
+      '안개 = 망자 출현 · 고르고 진형 버튼 = 진형 변경',
+    ][i];
+  },
+};
 function startTutorial() {
   demo = false;
   army = newArmy(2, ['conscript', 'conscript', 'highlander', 'woodsman'], 4242);
@@ -1000,7 +1016,7 @@ function coach(step: number) {
   coachStep = step;
   if (step === 0) { coachSaw.ordered = false; coachSaw.looked = false; }
   $('coach').hidden = false;
-  $('coach-text').textContent = COACH[step];
+  $('coach-text').textContent = COACH.at(step);
   $('coach-step').textContent = `${step + 1}/${COACH.length}`;
   $('coach-next').hidden = step < COACH.length - 1;
   $('coach-next').textContent = '싸우기';
@@ -1117,8 +1133,8 @@ $('next').onclick = () => { if (endStep()) return; if (army.offer?.length) retur
 $('again').onclick = () => showTitle();
 
 // ---------- input (RTS) ----------
-// one finger / left mouse: drag a box to select allies, tap an ally to select it, tap the ground to send the selection
-// two fingers / right mouse: pan; pinch or wheel: zoom
+// one finger / left mouse: tap an ally to select it, tap the ground to send the selection; a drag moves the view, or
+// (with the setting) draws a box to select allies. two fingers / right mouse: pan; pinch or wheel: zoom
 const pointers = new Map<number, { x: number; y: number; sx: number; sy: number }>();
 let twoFinger = false, panning = false, boxing = false;
 const box = $('select-box');
@@ -1142,8 +1158,9 @@ canvas.addEventListener('pointermove', (e) => {
     coachSaw.looked = true;
     return;
   }
+  if (!panning && !twoFinger && !boxing && dragMode === 'pan' && Math.hypot(e.clientX - p.sx, e.clientY - p.sy) > 10) panning = true; // a drag past a tap: the view follows
   if (panning) { view.pan(e.clientX - p.x, e.clientY - p.y); coachSaw.looked = true; }
-  else if (!twoFinger && fighting && Math.hypot(e.clientX - p.sx, e.clientY - p.sy) > 10) {
+  else if (!twoFinger && fighting && dragMode === 'box' && Math.hypot(e.clientX - p.sx, e.clientY - p.sy) > 10) {
     boxing = true;
     Object.assign(box.style, { left: `${Math.min(p.sx, e.clientX)}px`, top: `${Math.min(p.sy, e.clientY)}px`,
       width: `${Math.abs(e.clientX - p.sx)}px`, height: `${Math.abs(e.clientY - p.sy)}px` });
