@@ -478,20 +478,27 @@ function showMap() {
     const below = host ? hostShort(host) : p.type === 'elite' ? `${FIELDS[p.field!].name} · 대장 ${UNITS[ELITES[p.elite!].captain].name} · ${tierText(army.island, true)}`
       : p.field ? foeLine(p.field, army.island) : null;
     if (below && reachable && big === 1) g.innerHTML += `<text class="foes" x="${x}" y="${y + rad + 23 * big}">${below}</text>`;
-    // what the place is, shown under the map when tapped (any place, so the icons can be learned)
-    const what = p.type === 'village' ? `${repText(p.origin!)} · 병사 고용 (금 ${hireCost(army, p.origin)})` : p.type === 'camp' ? `훈련(경험치 +${CAMP.drillXp}) 또는 금 +${CAMP.forageGold}`
-      : p.event === 'merchant' ? '유물 상점' : p.event === 'ruins' ? '유물 1개: 획득 또는 판매' : p.type === 'event' ? '사건: 둘 중 하나 선택'
-      : p.goal ? `${GOALS[p.goal].note} · 보상: ${GOALS[p.goal].reward}` : p.type === 'elite' ? `${ELITES[p.elite!].name} · 대장 ${UNITS[ELITES[p.elite!].captain].name} · 이기면 2티어 병사 구출` : p.type === 'boss' ? `장의 끝 · ${below}` : below;
-    const scout = host ? hostBane(host) : ''; // the map tells only what decides the pick; the whole host is on the sortie screen
+    // The footer is deliberately minimal: place name, enemy unit portraits, and the move action.
     const tell = () => {
       for (const o of svg.querySelectorAll('.chosen')) o.classList.remove('chosen');
       g.classList.add('chosen');
       $('map-gold').hidden = false;
       $('map-stats').hidden = true;
       $('map-relics').hidden = true;
-      $('map-gold').innerHTML = `<div class="map-place-copy"><b>${name}</b><small>${what || '탐험 지점'}${scout ? ` · ${scout}` : ''}</small></div>${reachable ? '<button type="button" class="map-move">이동하기 <span>→</span></button>' : '<small class="map-locked-note">아직 이동할 수 없는 지점</small>'}`;
-      const move = $('map-gold').querySelector<HTMLButtonElement>('.map-move');
-      if (move) move.onclick = () => enter(i);
+      const nameplate = el('div', { className: 'map-place-copy' }, el('b', {}, name));
+      const models = el('div', { className: 'map-host-models', ariaLabel: '출전 병종' });
+      if (host) for (const [kind, count] of hostCount(host)) {
+        const model = el('div', { className: 'map-host-model', title: `${UNITS[kind].name} ${count}명` },
+          el('img', { src: portrait(kind, 0, 2.4), alt: UNITS[kind].name }));
+        if (count > 1) model.append(el('small', {}, String(count)));
+        models.append(model);
+      }
+      $('map-gold').replaceChildren(nameplate, models);
+      if (reachable) {
+        const move = el('button', { type: 'button', className: 'map-move' }, '이동하기 ', el('span', {}, '→'));
+        move.onclick = () => enter(i);
+        $('map-gold').append(move);
+      }
     };
     g.addEventListener('click', tell);
     g.setAttribute('tabindex', '0');
