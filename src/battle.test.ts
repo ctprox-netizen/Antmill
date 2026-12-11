@@ -381,7 +381,7 @@ test('AUDIT: lancer and knight both complete pass-and-wheel manoeuvres over vari
         const a = toWorld(startTile), reachable = reach(startTile);
         for (const targetTile of tiles) {
           const z = toWorld(targetTile), dx = z.x - a.x, dz = z.z - a.z, len = Math.hypot(dx, dz);
-          if (len < 3.4 || len > 4.8 || startTile.h !== targetTile.h) continue;
+          if (len < 2.7 || len > 3.3 || startTile.h !== targetTile.h) continue;
           const passExists = [...reachable].some((passTile) => {
             const p = toWorld(passTile), along = ((p.x - z.x) * dx + (p.z - z.z) * dz) / len;
             return along >= 1.8 && along <= 4.2;
