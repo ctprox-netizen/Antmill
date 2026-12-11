@@ -658,7 +658,7 @@ function act(b: Battle, u: Unit, dt: number) {
           if (value < score) { score = value; best = p; }
         }
         if (best) {
-          u.wheelPhase = 'turn'; u.wheelX = best.x; u.wheelZ = best.z; u.wheelUntil = b.t + 5.0;
+          u.wheelPhase = 'turn'; u.wheelX = best.x; u.wheelZ = best.z; u.wheelUntil = b.t + 3.0;
         } else { u.wheelPhase = undefined; u.wheelTarget = undefined; u.wheelUntil = 0; u.run = 0; }
       }
     } else {
@@ -1146,7 +1146,7 @@ function strike(b: Battle, u: Unit, o: Unit) {
       }
       if (pass) {
         u.wheelPhase = 'pass'; u.wheelTarget = o.id; u.wheelX = pass.x; u.wheelZ = pass.z;
-        u.wheelUntil = b.t + 5.0;
+        u.wheelUntil = b.t + 3.0;
       }
     }
   }
