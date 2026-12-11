@@ -140,7 +140,7 @@ export const MASTERY = {
 export const BATTLE = {
   tempo: 0.8, // battles play at this share of real time: a calmer pace to read and order
   marchHalt: 0.6, // a bow on the march stops this long to loose a shot, then walks on
-  islandRadius: 6,
+  islandRadius: 8,
   graves: 3, // the dead rise at this many graves on the far side, one wave after another
   treeRadius: 0.3, // trees and rocks stand off centre in their tile (island.ts propAt)
   unitRadius: 0.36, // units push each other apart, so a narrow path holds only a few
@@ -273,13 +273,17 @@ export const COUNTERS: Partial<Record<UnitKind, { bane: string; hits: (k: UnitKi
 const BANE: Partial<Record<UnitKind, string>> = Object.fromEntries(Object.entries(COUNTERS).map(([k, c]) => [k, c!.bane]));
 
 /** Kinds of battlefield. Each shapes the ground and which of the dead rise there (share of a wave; the rest are skeletons). */
-export type Field = 'coast' | 'plain' | 'pass' | 'forest' | 'town';
+export type Field = 'coast' | 'plain' | 'openfield' | 'meadow' | 'pass' | 'forest' | 'town';
 // crowd: how many more of the dead rise there (open ground favours the army's shooters, so the plain gets more)
 export const FIELDS: Record<Field, { name: string; note: string; trees: number; crowd?: number; muster?: number; mix: Partial<Record<UnitKind, number>> }> = {
   coast: { name: '해안', note: '언덕과 해안. 고지 확보', trees: 0.12,
     mix: { charger: 0.25, shieldSkel: 0.2, archerSkel: 0.15, armoredSkel: 0.12, spearSkel: 0.1, shaman: 0.05 } },
-  plain: { name: '평원', note: '기병 유리. 돌격 망자 많음', trees: 0.04, crowd: 1.15, muster: 1,
+  plain: { name: '평원', note: '넓고 평탄한 땅. 기병 돌격에 유리', trees: 0.04, crowd: 1.15, muster: 1,
     mix: { charger: 0.45, shieldSkel: 0.1, archerSkel: 0.15, armoredSkel: 0.15, spearSkel: 0.1, shaman: 0.05 } },
+  openfield: { name: '대초원', note: '언덕 없는 완전한 개활지. 기병 최적', trees: 0.01, crowd: 1.2, muster: 1,
+    mix: { charger: 0.4, shieldSkel: 0.12, archerSkel: 0.15, armoredSkel: 0.15, spearSkel: 0.1, shaman: 0.08 } },
+  meadow: { name: '구릉 초원', note: '완만한 낮은 구릉과 넓은 초지', trees: 0.08, crowd: 1.05,
+    mix: { charger: 0.3, shieldSkel: 0.15, archerSkel: 0.15, armoredSkel: 0.15, spearSkel: 0.1, shaman: 0.08 } },
   pass: { name: '고개', note: '좁은 길목. 방패·궁수 망자 많음', trees: 0.08, muster: -1,
     mix: { charger: 0.1, shieldSkel: 0.25, archerSkel: 0.15, armoredSkel: 0.08, spearSkel: 0.1, shaman: 0.06 } },
   forest: { name: '숲', note: '나무가 화살 차단', trees: 0.65,
