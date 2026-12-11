@@ -1121,7 +1121,7 @@ function finish(won: boolean) {
   steps.push(() => {
     if (!won) return page(battle.shrine && battle.shrine.hp <= 0 ? '성당 함락' : '패배',
       el('p', { className: 'lost' }, beforeFight ? '병력은 싸움 전 그대로 남는다' : '원정이 끝났다'));
-    const kills = [...res.kills.values()].reduce((a, b) => a + b, 0);
+    const kills = [...res.kills.values(), ...res.heroKills.values()].reduce((a, b) => a + b, 0);
     const prize = (cls: string, art: string, n: string, label: string) =>
       el('div', { className: `prize ${cls}` }, el('span', { className: 'art', innerHTML: art }), el('b', {}, n), el('small', {}, label));
     const line = (cls: string, ...kids: (Node | string)[]) => el('p', { className: cls }, ...kids);
