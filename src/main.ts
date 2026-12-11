@@ -380,7 +380,7 @@ function roll() {
   $('draw').replaceChildren(...cards.map((c, i) => {
     const isHero = 'hero' in c.pick;
     const role = isHero ? '시작 장수' : `병사 후보 ${i}`;
-    const tier = isHero ? '지휘관 · Lv 1' : `${UNITS[c.pick.kind].tier}티어 병사`;
+    const tier = isHero ? '지휘관 · Lv 1' : c.sub;
     const b = el('button', { className: `card-draw${c.elite ? ' elite' : ''}`, onclick: () => pickCard(i), 'aria-pressed': 'false' },
       el('span', { className: 'draw-role' }, role),
       el('span', { className: 'draw-copy' }, el('b', {}, c.title), el('small', {}, c.sub)),
