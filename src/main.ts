@@ -274,14 +274,14 @@ function stage(into: string, p: Pick | null, extra: Node[] = []) {
   // 숙련 ★ soldiers among them: their stronger numbers beside the plain ones
   const stars = 'stars' in p ? p.stars ?? 0 : 0, sp = MASTERY.power[kind] ?? 1.3;
   const starred = (v: number, up: (v: number) => number) => (stars ? `${v} · ★${up(v)}` : String(v));
-  const title = h ? `${h.name}` : st.name;
-  const sub = h
-    ? `장수 · Lv ${h.level} · ${st.name}`
-    : `${ORIGINS[st.origin!].name} ${st.tier}티어${'count' in p && p.count ? ` · ${p.count}명` : ''}`;
+  // a hero: its kind beside its name, and how far to the next level under the model
+  const model = $(into).querySelector('.model')!;
+  model.querySelector('.model-xp')?.remove();
+  if (h) model.append(el('div', { className: 'model-xp' }, el('div', { className: 'xp-row' }, el('span', {}, `Lv ${h.level}`), el('span', {}, `${h.xp} / ${HERO_LEVEL.xpToNext(h.level)} XP`)),
+    el('div', { className: 'xp' }, el('i', { style: `width:${(h.xp / HERO_LEVEL.xpToNext(h.level)) * 100}%` }))));
   box.replaceChildren(
-    el('h2', {}, title), el('p', { className: 'sub' }, sub),
-    ...(h ? [el('div', { className: 'xp-row' }, el('span', {}, '경험치'), el('span', {}, `${h.xp} / ${HERO_LEVEL.xpToNext(h.level)} XP`)),
-      el('div', { className: 'xp' }, el('i', { style: `width:${(h.xp / HERO_LEVEL.xpToNext(h.level)) * 100}%` }))] : []),
+    ...(h ? [el('h2', {}, h.name, el('small', { className: 'kind' }, st.name))]
+      : [el('h2', {}, st.name), el('p', { className: 'sub' }, `${ORIGINS[st.origin!].name} ${st.tier}티어${'count' in p && p.count ? ` · ${p.count}명` : ''}`)]),
     ...extra, // promotions and 숙련 first: on a phone the stats below may run off the card
     row('체력', starred(Math.round(st.hp * pow), (v) => Math.round(v * sp)), 'heart'),
     row('공격력', starred(Math.round(st.dmg * pow * 10) / 10, (v) => Math.round(v * sp * 10) / 10), 'sword'),
@@ -685,6 +685,7 @@ function treeOf(origin: keyof typeof ORIGINS): HTMLElement {
 
 let picked: Pick | null = null;
 let squadTab = 1; // the 부대 open in the roster
+const JOIN = document.createComment('join'); // marks a roster card whose corner button joins rather than leaves
 function renderSetup() {
   const boss = here()?.type === 'boss', elite = here()?.type === 'elite';
   const goal = here()?.goal;
@@ -716,14 +717,23 @@ function renderSetup() {
     return b;
   }));
   const card = (img: string, lv: string, name: string, on: boolean, pick: () => void, back: () => void, ...marks: Node[]) => {
-    const c = el('div', { className: `slot${on ? ' on' : ''}`, role: 'button', tabIndex: 0, title: name, onclick: pick },
+    const join = marks[0] === JOIN; // a hero outside this 부대: its corner button puts it in
+    if (join) marks = marks.slice(1);
+    const c = el('div', { className: `slot${on ? ' on' : ''}${join ? ' off' : ''}`, role: 'button', tabIndex: 0, title: name, onclick: pick },
       el('span', { className: 'face' }, el('img', { src: img, alt: '' }), el('i', {}, lv)), el('b', {}, name), ...marks,
-      el('button', { className: 'minus', ariaLabel: `${name} 대기로`, innerHTML: icon('minus'), onclick: (e: Event) => { e.stopPropagation(); back(); keep(); renderSetup(); } }));
+      el('button', { className: `minus${join ? ' plus' : ''}`, ariaLabel: join ? `${name} 참가` : `${name} 빼기`, innerHTML: icon(join ? 'plus' : 'minus'), onclick: (e: Event) => { e.stopPropagation(); back(); keep(); renderSetup(); } }));
     c.addEventListener('keydown', (e) => { if (e.key === 'Enter') pick(); });
     return c;
   };
-  const heroCards = army.heroes.filter((h) => h.squad === squadTab).map((h) => card(portrait(h.kind, 0, 2.4, h.look), `Lv.${h.level}`, h.name, pickedHero === h.id,
-    () => { picked = { hero: h }; renderSetup(); }, () => { h.squad = 0; }, ...(h.hurt ? [el('em', { className: 'wound' }, '부상')] : [])));
+  // every hero has a card here: one tap on its corner button puts it into this 부대, the same button takes it out again
+  const heroCard = (h: Hero) => {
+    const inIt = h.squad === squadTab, other = !inIt && (h.squad ?? 0) > 0 ? [el('em', {}, `${h.squad}부대`)] : [];
+    return card(portrait(h.kind, 0, 2.4, h.look), `Lv.${h.level}`, h.name, pickedHero === h.id,
+      () => { picked = { hero: h }; renderSetup(); }, () => { h.squad = inIt ? 0 : squadTab; picked = { hero: h }; },
+      ...(inIt ? [] : [JOIN]), ...other, ...(h.hurt ? [el('em', { className: 'wound' }, '부상')] : []));
+  };
+  const heroCards = army.heroes.filter((h) => h.squad === squadTab).map(heroCard);
+  const heroOut = army.heroes.filter((h) => h.squad !== squadTab).map(heroCard);
   const mine = inSquad(squadTab).sort((a, c) => (UNITS[c.kind].tier ?? 0) - (UNITS[a.kind].tier ?? 0) || a.kind.localeCompare(c.kind));
   const soldierCards = mine.map((x) => card(face(x.kind), `${UNITS[x.kind].tier ?? ''}티어${x.star ? '★' : ''}`, short(x.kind), pickedId === x.id,
     () => { picked = { kind: x.kind, soldier: x.id }; renderSetup(); }, () => { x.squad = 0; },
@@ -737,7 +747,7 @@ function renderSetup() {
   } }, el('span', { innerHTML: icon('plus') }), el('small', {}, '병사 추가')));
   const n = heroCards.length + soldierCards.length;
   const sortie = el('div', { className: 'sortie' }, el('h4', {}, el('span', {}, `${squadTab}부대 출전 (${n})`), el('small', { className: going > cap ? 'over' : '' }, `전체 ${going}/${cap}`)),
-    el('div', { className: 'slots' }, ...heroCards, ...soldierCards, ...adds, ...(n || adds.length ? [] : [el('p', { className: 'empty' }, bench.length ? '' : '대기 병력이 없다')])));
+    el('div', { className: 'slots' }, ...heroCards, ...soldierCards, ...adds, ...heroOut, ...(n || adds.length ? [] : [el('p', { className: 'empty' }, bench.length ? '' : '대기 병력이 없다')])));
   // camp: a row for each kind waiting, the hurt last within it
   const waiting = new Map<UnitKind, typeof bench>();
   for (const x of bench) waiting.set(x.kind, [...(waiting.get(x.kind) ?? []), x]);
@@ -786,13 +796,6 @@ function renderSetup() {
     if (who) extra.push(el('div', { className: 'acts' }, ...promotions(who).map((to) =>
       el('button', { onclick: () => { promote(who, to); keep(); picked = { kind: to, soldier: who.id }; renderSetup(); } }, `1명 ${UNITS[to].name}(으)로 승급`))));
     if (one?.hurt) extra.push(el('p', { className: 'sub wound-t' }, `부상: 다음 섬 체력·공격 ${Math.round(CAMPAIGN.injury * 100)}% · 또 쓰러지면 전사`));
-  } else if (picked && 'hero' in picked) { // a hero stands apart or goes into a squad
-    const h = picked.hero;
-    extra.push(el('div', { className: 'acts hero-squad' }, ...Array.from({ length: SQUADS + 1 }, (_, q) => {
-      const b = el('button', { onclick: () => { h.squad = q; keep(); renderSetup(); } }, q ? `${q}부대` : '따로');
-      b.setAttribute('aria-pressed', String((h.squad ?? 0) === q));
-      return b;
-    })));
   }
   stage('setup-stage', picked, extra);
 }
