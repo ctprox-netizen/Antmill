@@ -74,6 +74,7 @@ export interface Unit {
   captain?: boolean; // leads an elite band: much tougher
   movedAt?: number; // when it last took a step (a galloping rider is harder to hit)
   wheelUntil?: number; // a rider that just charged rides off till then, to come round and charge again
+  kiteX?: number; kiteZ?: number; kiteUntil?: number; kiteTarget?: number; kiteDir?: number; // horse archer: a short-lived orbit point, refreshed as it rides round its mark
   star?: boolean; // 숙련 ★ (MASTERY)
   shots?: number; // 숙련 연노병: every third bolt goes through armour
   bare?: boolean; // the blow being dealt ignores 방어력
@@ -626,7 +627,8 @@ function act(b: Battle, u: Unit, dt: number) {
   // a rider that has just charged rides off a little, to come round and charge again
   if ((u.wheelUntil ?? 0) > b.t && u.foe && alive(u.foe)) {
     const f = u.foe, dx = u.x - f.x, dz = u.z - f.z, l = Math.hypot(dx, dz) || 1;
-    return moveTo(b, u, { x: u.x + (dx / l) * 2, z: u.z + (dz / l) * 2 }, dt);
+    // Carry the charge through and clear the melee scrum before turning back in.
+    return moveTo(b, u, { x: u.x + (dx / l) * 3.2, z: u.z + (dz / l) * 3.2 }, dt);
   }
   if (b.hunt && u.side === 'ally' && (!u.target || !alive(u.target)) && !(u.foe && alive(u.foe) && d2(u, u.foe) < 3)) { // a skirmish: go after the nearest of the dead
     let n: Unit | null = null;
@@ -656,6 +658,41 @@ function act(b: Battle, u: Unit, dt: number) {
     }
   }
   const foe = u.foe && alive(u.foe) ? u.foe : null;
+  // 궁기병: keep moving around the mark instead of standing in a firing line.
+  // A direct player order (march/target) always takes precedence over this autonomous kiting.
+  if (u.side === 'ally' && u.kind === 'horseArcher' && foe && !u.march && !u.target) {
+    const threat = foesNear(b, u, 3.2).filter((x) => x.side !== u.side);
+    const close = threat.length > 0 || d2(u, foe) < 3.2;
+    if (u.kiteTarget !== foe.id || b.t >= (u.kiteUntil ?? 0) || (u.kiteX !== undefined && d2(u, { x: u.kiteX, z: u.kiteZ ?? 0 }) < 0.55)) {
+      const dir = u.kiteDir ?? (u.id % 2 ? 1 : -1);
+      const candidates = [...hops(b, u.tile, 5)].filter((t) => t !== u.tile && !t.tree && !t.wall);
+      let best: { x: number; z: number } | null = null, bestScore = Infinity;
+      for (const tile of candidates) {
+        const p = toWorld(tile), range = d2(p, foe);
+        if (range < 3.3 || range > 6.2) continue;
+        const enemies = b.units.filter((x) => alive(x) && x.side !== u.side && x.rising <= 0);
+        const nearest = enemies.reduce((m, x) => Math.min(m, d2(p, x)), Infinity);
+        const cross = (p.x - foe.x) * (u.z - foe.z) - (p.z - foe.z) * (u.x - foe.x);
+        const desired = close ? 5.4 : 4.7;
+        // Prefer a safe firing distance and a consistent clockwise/counter-clockwise orbit.
+        const score = Math.abs(range - desired) * 2 + Math.max(0, 3.0 - nearest) * 5
+          - Math.sign(cross || dir) * dir * 0.18 - (tile === u.tile ? 0.15 : 0);
+        if (score < bestScore) { bestScore = score; best = p; }
+      }
+      if (best) {
+        u.kiteX = best.x; u.kiteZ = best.z; u.kiteUntil = b.t + 1.0;
+        u.kiteTarget = foe.id; u.kiteDir = -dir;
+      } else if (close) {
+        const dx = u.x - foe.x, dz = u.z - foe.z, len = Math.hypot(dx, dz) || 1;
+        u.kiteX = u.x + dx / len * 4; u.kiteZ = u.z + dz / len * 4; u.kiteUntil = b.t + 0.7;
+      }
+    }
+    if (u.kiteX !== undefined && u.kiteZ !== undefined && d2(u, { x: u.kiteX, z: u.kiteZ }) > 0.35) {
+      moveTo(b, u, { x: u.kiteX, z: u.kiteZ }, dt);
+      if (u.cd <= 0 && shooting(u, foe) && d2(u, foe) <= bowReach(u, foe) && sight(b, u, foe)) strike(b, u, foe);
+      return;
+    }
+  }
   // 큰 방패: a crossbowman with a foe at its elbow backs off while it reloads
   if (foe && has(u, 'pavise') && u.cd > 0 && d2(u, foe) < 1.1) {
     const dx = u.x - foe.x, dz = u.z - foe.z, l = Math.hypot(dx, dz) || 1;
@@ -1046,7 +1083,7 @@ function strike(b: Battle, u: Unit, o: Unit) {
     }
     dmg *= BATTLE.chargeHitMul * (u.side === 'ally' && rel(b, 'horseshoe') ? 1.3 : 1);
     if (u.side === 'ally') b.events.push({ type: 'counter', id: o.id, word: '돌격!' });
-    if (u.side === 'ally' && st.mounted) u.wheelUntil = b.t + BATTLE.wheel; // ride off and come round again
+    if (u.side === 'ally' && st.mounted) u.wheelUntil = b.t + Math.max(BATTLE.wheel, 1.05); // ride off and come round again
   }
   if (b.rand() * 100 >= hitChance(b, u, o, shoot)) {
     b.events.push({ type: 'miss', id: o.id, by: u.id });
