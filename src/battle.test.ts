@@ -363,6 +363,34 @@ test('AUDIT: cavalry matchup samples and horse-archer spacing', () => {
   }
 });
  
+test('AUDIT: lancer and knight both complete pass-and-wheel manoeuvres over varied deterministic seeds', () => {
+  for (const kind of ['lancer', 'knight'] as UnitKind[]) {
+    let pass = 0, turn = 0, completed = 0, legal = 0;
+    for (let seed = 1; seed <= 24; seed++) {
+      const { b, me, foe } = duel(kind, 'skeleton', 4);
+      b.rand = rng(seed);
+      me.hp = me.maxHp = UNITS[kind].hp; me.stun = 0; me.cd = 0; me.think = 0;
+      foe.hp = foe.maxHp = 1e6; foe.stun = 1e9; foe.cd = 1e9; foe.think = 1e9;
+      let sawPass = false, sawTurn = false, sawComplete = false;
+      for (let i = 0; i < 2400 && !me.fallen; i++) {
+        step(b, 0.05);
+        if (me.wheelPhase === 'pass') sawPass = true;
+        if (me.wheelPhase === 'turn') sawTurn = true;
+        if (sawTurn && !me.wheelPhase) sawComplete = true;
+        const tile = tileAt(b, me.x, me.z);
+        if (tile && tile === me.tile && !tile.wall && !tile.tree) legal++;
+      }
+      if (sawPass) pass++;
+      if (sawTurn) turn++;
+      if (sawComplete) completed++;
+    }
+    console.log('CAVALRY_MANOEUVRE_AUDIT', kind, JSON.stringify({ pass, turn, completed, legalTiles: legal }));
+    assert.ok(pass >= 20, `${kind}: pass phase seen in ${pass}/24 seeded duels`);
+    assert.ok(turn >= 20, `${kind}: flank turn phase seen in ${turn}/24 seeded duels`);
+    assert.ok(completed >= 18, `${kind}: pass-and-wheel completed in ${completed}/24 seeded duels`);
+  }
+});
+
 test('branch rules: 방어력 comes off every blow but a floor gets through, bolts pierce it, shields stop arrows, axes break shields', () => {
   const { b, me, foe } = duel('swordsman', 'skeleton', 1);
   const took = (o: Unit, by: Unit, ranged: boolean, dmg = 10) => { const hp = o.hp; hurt(b, o, dmg, by, ranged); return Math.round((hp - o.hp) * 1e6) / 1e6; };
