@@ -1123,12 +1123,12 @@ function strike(b: Battle, u: Unit, o: Unit) {
     if (u.side === 'ally' && st.mounted && u.kind !== 'horseArcher') {
       // The pass destination is beyond the struck foe, in the actual direction of travel.
       const dx = o.x - u.x, dz = o.z - u.z, len = Math.hypot(dx, dz) || 1;
-      const candidates = [...hops(b, u.tile, 5)].filter((tile) => !tile.tree && !tile.wall);
+      const candidates = [...hops(b, u.tile, 7)].filter((tile) => !tile.tree && !tile.wall);
       let pass: { x: number; z: number } | null = null, best = Infinity;
       for (const tile of candidates) {
         const p = toWorld(tile), along = (p.x - o.x) * dx / len + (p.z - o.z) * dz / len;
         const lateral = Math.abs((p.x - o.x) * (-dz / len) + (p.z - o.z) * (dx / len));
-        if (along < 2.0 || along > 4.2) continue;
+        if (along < 1.8 || along > 4.2) continue;
         const score = Math.abs(along - 3.0) + lateral * 1.8;
         if (score < best) { best = score; pass = p; }
       }
