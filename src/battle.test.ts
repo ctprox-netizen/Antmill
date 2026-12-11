@@ -518,9 +518,10 @@ test('cavalry abandons a blocked pass lane, resumes attacking, and can charge ag
   // Simulate a pass waypoint that remained unreachable until its timeout.
   me.wheelPhase = 'pass'; me.wheelTarget = foe.id;
   me.wheelX = me.x + 20; me.wheelZ = me.z + 20; me.wheelUntil = b.t - 0.1;
-  for (let i = 0; i < 40; i++) step(b, 0.05);
+  step(b, 0.05); // inspect immediately after the expired waypoint is processed, before a later charge can start a new one
   assert.equal(me.wheelPhase, undefined, 'stale pass state is cleared');
   assert.equal(me.wheelTarget, undefined, 'stale target waypoint is cleared');
+  for (let i = 0; i < 39; i++) step(b, 0.05);
   assert.ok(Math.hypot(me.x - foe.x, me.z - foe.z) < before, 'normal pursuit resumes instead of idling');
   // A fresh charge still creates a new pass manoeuvre once a valid lane exists.
   const open = duel('lancer', 'skeleton', 0);
