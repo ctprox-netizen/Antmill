@@ -697,21 +697,21 @@ function act(b: Battle, u: Unit, dt: number) {
     const needsFlee = close && (!kitePoint || plannedGap < currentGap + 1.0);
     if (u.kiteTarget !== foe.id || b.t >= (u.kiteUntil ?? 0) || needsFlee || (kitePoint && d2(u, kitePoint) < 0.55)) {
       const dir = u.kiteDir ?? (u.id % 2 ? 1 : -1);
-      const candidates = [...hops(b, u.tile, 5)].filter((tile) => tile !== u.tile && !tile.tree && !tile.wall);
+      const fastThreat = enemies.some((x) => (UNITS[x.kind].mounted || UNITS[x.kind].speed >= 3.5) && d2(u, x) < 6.5);
+      const candidates = [...hops(b, u.tile, 6)].filter((tile) => tile !== u.tile && !tile.tree && !tile.wall);
       let best: { x: number; z: number } | null = null, bestScore = Infinity;
       for (const tile of candidates) {
         const p = toWorld(tile), range = d2(p, foe);
-        if (range < 3.8 || range > 6.8) continue;
+        if (range < (fastThreat ? 5.2 : 3.8) || range > 7.5) continue;
         const nearest = enemies.reduce((m, x) => Math.min(m, d2(p, x)), Infinity);
         const danger = enemies.reduce((sum, x) => {
-          const gap = d2(p, x);
-          return sum + Math.max(0, 4.4 - gap) ** 2 * (UNITS[x.kind].mounted || UNITS[x.kind].speed >= 3.5 ? 1.5 : 1);
+          const gap = d2(p, x), fast = UNITS[x.kind].mounted || UNITS[x.kind].speed >= 3.5;
+          return sum + Math.max(0, (fast ? 5.2 : 4.4) - gap) ** 2 * (fast ? 2.2 : 1);
         }, 0);
         const cross = (p.x - foe.x) * (u.z - foe.z) - (p.z - foe.z) * (u.x - foe.x);
-        const desired = close ? 6.1 : 5.3;
-        // Evaluate the whole threat field, not just the selected target. Penalise being surrounded.
-        const score = Math.abs(range - desired) * 1.7 + danger * 1.8
-          + Math.max(0, 3.2 - nearest) * 3
+        const desired = fastThreat ? 6.8 : close ? 6.1 : 5.3;
+        const score = Math.abs(range - desired) * 1.7 + danger * 2.2
+          + Math.max(0, (fastThreat ? 4.8 : 3.2) - nearest) * 4
           - Math.sign(cross || dir) * dir * 0.2;
         if (score < bestScore) { bestScore = score; best = p; }
       }
