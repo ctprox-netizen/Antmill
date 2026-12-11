@@ -1108,3 +1108,33 @@ svg.ic { width: 1.2em; height: 1.2em; vertical-align: -0.24em; margin-right: .3e
 .shop-soldout{grid-column:1/-1;color:var(--dim);text-align:center}#village.merchant-shop footer{flex-shrink:0}
 @media(max-width:650px){#village.merchant-shop{padding:11px;gap:6px}#village-hire.merchant-market{grid-template-columns:minmax(86px,.55fr) minmax(0,1fr) minmax(118px,1fr);gap:5px}.merchant-vendor{padding:5px}.merchant-canopy{height:26px}.merchant-person{transform:translateX(-50%) scale(.72);transform-origin:top center;top:40px}.merchant-counter{bottom:36px}.merchant-greeting{font-size:11px}.merchant-vendor small{font-size:8px}.merchant-goods{gap:5px;padding:5px}.merchant-item{min-height:128px;padding:5px 2px;gap:3px}.merchant-item .art{width:48px;height:48px}.merchant-item .art svg{width:39px;height:39px}.merchant-item b,.merchant-item small{font-size:10px}.merchant-detail{padding:7px 5px;gap:4px}.merchant-relic-art{width:58px;height:58px}.merchant-relic-art svg{width:45px;height:45px}.merchant-detail h2{font-size:13px}.merchant-detail p{font-size:10px}.merchant-price{font-size:9px;padding-top:4px}.merchant-price b{font-size:11px}.merchant-buy{min-height:34px;padding:5px;font-size:11px}}
 @media(max-height:500px){#village.merchant-shop{padding:8px 12px;gap:5px}.merchant-person{transform:translateX(-50%) scale(.68);transform-origin:top center}.merchant-item{min-height:112px}.merchant-item .art{width:48px;height:48px}.merchant-relic-art{width:54px;height:54px}.merchant-detail{gap:3px;padding:6px}}
+
+/* Keep the campaign map geometry stable while the selected-place description changes. */
+#map footer .purse-row { position:relative; min-height:52px; align-items:center; }
+#map-gold.map-info {
+  position:absolute;
+  z-index:3;
+  inset:50% 0 auto;
+  transform:translateY(-50%);
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  width:100%;
+  height:52px;
+  min-height:52px;
+  max-height:52px;
+  margin:0;
+  overflow:hidden;
+  box-sizing:border-box;
+}
+#map-gold .map-place-copy { flex:1; min-width:0; overflow:hidden; }
+#map-gold .map-place-copy small {
+  display:-webkit-box;
+  -webkit-box-orient:vertical;
+  -webkit-line-clamp:2;
+  overflow:hidden;
+  line-height:1.25;
+  overflow-wrap:anywhere;
+}
+#map-stats[hidden] { display:inline-flex; visibility:hidden; }
+#map-relics[hidden] { display:none !important; }
