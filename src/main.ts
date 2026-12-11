@@ -760,6 +760,7 @@ function openPromotion(soldier: Soldier) {
   };
   const statRow = (label: string, a: number, b: number) => el('div', { className: 'promo-stat' }, el('span', {}, label), el('b', {}, fmt(a)), delta(a, b));
   const render = () => {
+    const previousScrollTop = promotionOverlay.querySelector('.promotion-dialog')?.scrollTop ?? 0;
     const next = UNITS[target];
     const cards = options.map((k) => {
       const u = UNITS[k];
@@ -785,6 +786,7 @@ function openPromotion(soldier: Soldier) {
           const to = target; promote(soldier, to); keep(); picked = { kind: to, soldier: soldier.id }; closePromotion(); sfx.learned(); renderSetup();
         } }, '이 병종으로 승급')));
     promotionOverlay.replaceChildren(body);
+    body.scrollTop = previousScrollTop;
   };
   render();
   promotionOverlay.hidden = false;
