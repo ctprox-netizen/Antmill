@@ -525,13 +525,45 @@ const people = (o: Origin) => ORIGINS[o].name.split(' ')[0];
 const repText = (o: Origin) => `${people(o)} ${REP.names[rankOf(army, o)]}`;
 function showVillage(v: Place) {
   show('village');
-  const o = ORIGINS[v.origin!];
-  $('village-title').textContent = `${o.name} 마을`;
-  $('village-text').textContent = `${repText(v.origin!)} · ${UNITS[o.recruit].name} 고용 금 ${hireCost(army, v.origin)} · 남은 ${v.stock}명`;
-  $('village-gold').textContent = `금 ${army.gold} · 병사 ${army.soldiers.length}/${armyCap(army)}명`;
-  const btn = el('button', { onclick: () => { hire(army, v); keep(); showVillage(v); }, disabled: !canHire(army, v) },
-    `${UNITS[o.recruit].name} 고용`, el('small', {}, `금 ${hireCost(army, v.origin)}`));
-  $('village-hire').replaceChildren(btn);
+  $('village').classList.add('village-recruit');
+  const o = ORIGINS[v.origin!], kind = o.recruit, unit = UNITS[kind];
+  const cost = hireCost(army, v.origin);
+  const room = army.soldiers.length < armyCap(army);
+  const affordable = army.gold >= cost;
+  const available = v.stock > 0 && room && affordable;
+  const reason = v.stock <= 0 ? '모집 인원이 모두 소진되었습니다.'
+    : !room ? '부대 정원이 가득 찼습니다.'
+    : !affordable ? `금화가 부족합니다. ${cost - army.gold} 더 필요합니다.` : '초상화를 선택하고 병사를 고용하세요.';
+  $('village-title').textContent = `${o.name} 마을 · 병사 모집`;
+  $('village-text').textContent = `${repText(v.origin!)} · 모집 가능 ${v.stock}명`;
+  $('village-gold').textContent = `보유 금화 ${army.gold} · 부대 ${army.soldiers.length}/${armyCap(army)}명`;
+  $('village-hire').className = 'recruit-layout';
+  const card = el('button', { className: 'recruit-card selected', type: 'button', 'aria-pressed': 'true' },
+    el('img', { className: 'recruit-portrait', src: portrait(kind, unit.tier ?? 1), alt: unit.name }),
+    el('span', { className: 'recruit-card-name' }, unit.name),
+    el('span', { className: 'recruit-card-cost' }, `금 ${cost}`),
+    el('span', { className: 'recruit-card-stock' }, `모집 가능 ${v.stock}명`));
+  const detail = el('div', { className: 'recruit-detail' },
+    el('div', { className: 'recruit-detail-head' },
+      el('div', {}, el('small', {}, '선택한 병종'), el('h2', {}, unit.name)),
+      el('span', { className: 'recruit-tier' }, `티어 ${unit.tier ?? 1}`)),
+    el('p', { className: 'recruit-note' }, unit.note),
+    el('div', { className: 'recruit-stats' },
+      ...[['체력', unit.hp], ['공격력', unit.dmg], ['공격 간격', `${unit.cooldown}초`], ['이동 속도', unit.speed], ['방어력', unit.def ?? 0]].map(([label, value]) =>
+        el('div', { className: 'recruit-stat' }, el('span', {}, String(label)), el('b', {}, String(value))))),
+    el('div', { className: 'recruit-detail-foot' },
+      el('span', { className: 'recruit-total' }, `총 비용  금 ${cost}`),
+      el('button', { className: 'primary recruit-hire', type: 'button', disabled: !available,
+        onclick: () => { if (hire(army, v)) { keep(); showVillage(v); } } }, '고용하기')));
+  card.onclick = () => {
+    card.classList.add('selected');
+    card.setAttribute('aria-pressed', 'true');
+    detail.classList.add('revealed');
+  };
+  $('village-hire').replaceChildren(
+    el('div', { className: 'recruit-grid-wrap' }, el('h2', {}, '모집 가능한 병사'), el('div', { className: 'recruit-grid' }, card)),
+    detail,
+    el('p', { className: 'recruit-message', role: 'status' }, reason));
 }
 /** A camp or a meeting on the road: two choices, one to take. The village panel shows it. */
 function showStop(p: Place, said = '') {
