@@ -73,7 +73,8 @@ export interface Unit {
   gen?: General; // the general's moves
   captain?: boolean; // leads an elite band: much tougher
   movedAt?: number; // when it last took a step (a galloping rider is harder to hit)
-  wheelUntil?: number; // a rider that just charged rides off till then, to come round and charge again
+  wheelUntil?: number; // deadline for a cavalry pass/turn manoeuvre
+  wheelPhase?: 'pass' | 'turn'; wheelX?: number; wheelZ?: number; wheelTarget?: number; // explicit charge-through and flank-turn waypoints
   kiteX?: number; kiteZ?: number; kiteUntil?: number; kiteTarget?: number; kiteDir?: number; // horse archer: a short-lived orbit point, refreshed as it rides round its mark
   star?: boolean; // 숙련 ★ (MASTERY)
   shots?: number; // 숙련 연노병: every third bolt goes through armour
@@ -624,11 +625,36 @@ function act(b: Battle, u: Unit, dt: number) {
     u.foe = null;
     return moveTo(b, u, toWorld(b.island.camp), dt);
   }
-  // a rider that has just charged rides off a little, to come round and charge again
-  if ((u.wheelUntil ?? 0) > b.t && u.foe && alive(u.foe)) {
-    const f = u.foe, dx = u.x - f.x, dz = u.z - f.z, l = Math.hypot(dx, dz) || 1;
-    // Carry the charge through and clear the melee scrum before turning back in.
-    return moveTo(b, u, { x: u.x + (dx / l) * 3.2, z: u.z + (dz / l) * 3.2 }, dt);
+  // Cavalry executes a visible two-part manoeuvre: pass beyond the target, then wheel around its flank.
+  // Player-issued march/attack orders are handled above and therefore always override this routine.
+  if (u.wheelPhase && u.wheelTarget !== undefined) {
+    const mark = b.units.find((x) => x.id === u.wheelTarget && alive(x));
+    if (!mark) { u.wheelPhase = undefined; u.wheelTarget = undefined; u.wheelUntil = 0; }
+    else if (u.wheelPhase === 'pass') {
+      const pass = { x: u.wheelX ?? mark.x, z: u.wheelZ ?? mark.z };
+      if (d2(u, pass) > 0.55 && b.t < (u.wheelUntil ?? 0)) { moveTo(b, u, pass, dt); return; }
+      // Pick a reachable flank position on the same walkable land, not a blind point beyond a cliff or shoreline.
+      const dx = u.x - mark.x, dz = u.z - mark.z, len = Math.hypot(dx, dz) || 1;
+      const side = u.id % 2 ? 1 : -1;
+      const candidates = [...hops(b, u.tile, 5)].filter((tile) => !tile.tree && !tile.wall);
+      let best: { x: number; z: number } | null = null, score = Infinity;
+      for (const tile of candidates) {
+        const p = toWorld(tile), gap = d2(p, mark);
+        if (gap < 2.8 || gap > 4.8) continue;
+        const along = (p.x - mark.x) * dx / len + (p.z - mark.z) * dz / len;
+        const cross = (p.x - mark.x) * (-dz / len) + (p.z - mark.z) * (dx / len);
+        const value = Math.abs(along) * 0.8 + Math.abs(Math.abs(cross) - 3.4) * 1.5 - Math.sign(cross || side) * side * 0.2;
+        if (value < score) { score = value; best = p; }
+      }
+      if (best) {
+        u.wheelPhase = 'turn'; u.wheelX = best.x; u.wheelZ = best.z; u.wheelUntil = b.t + 2.0;
+      } else { u.wheelPhase = undefined; u.wheelTarget = undefined; u.wheelUntil = 0; u.run = 0; }
+    } else {
+      const turn = { x: u.wheelX ?? mark.x, z: u.wheelZ ?? mark.z };
+      if (d2(u, turn) > 0.55 && b.t < (u.wheelUntil ?? 0)) { moveTo(b, u, turn, dt); return; }
+      u.wheelPhase = undefined; u.wheelTarget = undefined; u.wheelUntil = 0; u.run = 0;
+      u.kiteX = u.kiteZ = undefined;
+    }
   }
   if (b.hunt && u.side === 'ally' && (!u.target || !alive(u.target)) && !(u.foe && alive(u.foe) && d2(u, u.foe) < 3)) { // a skirmish: go after the nearest of the dead
     let n: Unit | null = null;
@@ -661,35 +687,41 @@ function act(b: Battle, u: Unit, dt: number) {
   // 궁기병: keep moving around the mark instead of standing in a firing line.
   // A direct player order (march/target) always takes precedence over this autonomous kiting.
   if (u.side === 'ally' && u.kind === 'horseArcher' && foe && !u.march && !u.target) {
-    const threat = foesNear(b, u, 4.4);
-    const close = threat.length > 0 || d2(u, foe) < 4.4;
-    // If the foe has closed in while we were following an old orbit point, refresh it
-    // immediately unless that point still clearly opens the gap.
+    const enemies = b.units.filter((x) => alive(x) && x.side !== u.side && x.rising <= 0);
+    const close = enemies.some((x) => d2(u, x) < 4.5);
     const kitePoint = u.kiteX === undefined ? null : { x: u.kiteX, z: u.kiteZ ?? 0 };
     const currentGap = d2(u, foe), plannedGap = kitePoint ? d2(kitePoint, foe) : -Infinity;
-    const needsFlee = close && (!kitePoint || plannedGap < currentGap + 0.75);
+    const needsFlee = close && (!kitePoint || plannedGap < currentGap + 1.0);
     if (u.kiteTarget !== foe.id || b.t >= (u.kiteUntil ?? 0) || needsFlee || (kitePoint && d2(u, kitePoint) < 0.55)) {
       const dir = u.kiteDir ?? (u.id % 2 ? 1 : -1);
-      const candidates = [...hops(b, u.tile, 5)].filter((t) => t !== u.tile && !t.tree && !t.wall);
+      const candidates = [...hops(b, u.tile, 5)].filter((tile) => tile !== u.tile && !tile.tree && !tile.wall);
       let best: { x: number; z: number } | null = null, bestScore = Infinity;
       for (const tile of candidates) {
         const p = toWorld(tile), range = d2(p, foe);
-        if (range < 3.3 || range > 6.2) continue;
-        const enemies = b.units.filter((x) => alive(x) && x.side !== u.side && x.rising <= 0);
+        if (range < 3.8 || range > 6.8) continue;
         const nearest = enemies.reduce((m, x) => Math.min(m, d2(p, x)), Infinity);
+        const danger = enemies.reduce((sum, x) => {
+          const gap = d2(p, x);
+          return sum + Math.max(0, 4.4 - gap) ** 2 * (UNITS[x.kind].mounted || UNITS[x.kind].speed >= 3.5 ? 1.5 : 1);
+        }, 0);
         const cross = (p.x - foe.x) * (u.z - foe.z) - (p.z - foe.z) * (u.x - foe.x);
-        const desired = close ? 5.8 : 5.0;
-        // Prefer a safe firing distance and a consistent clockwise/counter-clockwise orbit.
-        const score = Math.abs(range - desired) * 2 + Math.max(0, 3.0 - nearest) * 5
-          - Math.sign(cross || dir) * dir * 0.18 - (tile === u.tile ? 0.15 : 0);
+        const desired = close ? 6.1 : 5.3;
+        // Evaluate the whole threat field, not just the selected target. Penalise being surrounded.
+        const score = Math.abs(range - desired) * 1.7 + danger * 1.8
+          + Math.max(0, 3.2 - nearest) * 3
+          - Math.sign(cross || dir) * dir * 0.2;
         if (score < bestScore) { bestScore = score; best = p; }
       }
       if (best) {
-        u.kiteX = best.x; u.kiteZ = best.z; u.kiteUntil = b.t + 1.0;
+        u.kiteX = best.x; u.kiteZ = best.z; u.kiteUntil = b.t + (close ? 0.55 : 0.9);
         u.kiteTarget = foe.id; u.kiteDir = -dir;
       } else if (close) {
-        const dx = u.x - foe.x, dz = u.z - foe.z, len = Math.hypot(dx, dz) || 1;
-        u.kiteX = u.x + dx / len * 4; u.kiteZ = u.z + dz / len * 4; u.kiteUntil = b.t + 0.7;
+        // No safe firing tile nearby: retreat toward the nearest allied group rather than deeper into the enemy pack.
+        const friends = b.units.filter((x) => alive(x) && x.side === u.side && x !== u);
+        const anchor = friends.sort((a, c) => d2(u, a) - d2(u, c))[0];
+        const ax = anchor ? anchor.x - u.x : u.x - foe.x, az = anchor ? anchor.z - u.z : u.z - foe.z;
+        const len = Math.hypot(ax, az) || 1;
+        u.kiteX = u.x + ax / len * 3.5; u.kiteZ = u.z + az / len * 3.5; u.kiteUntil = b.t + 0.45;
       }
     }
     if (u.kiteX !== undefined && u.kiteZ !== undefined && d2(u, { x: u.kiteX, z: u.kiteZ }) > 0.35) {
@@ -1088,7 +1120,23 @@ function strike(b: Battle, u: Unit, o: Unit) {
     }
     dmg *= BATTLE.chargeHitMul * (u.side === 'ally' && rel(b, 'horseshoe') ? 1.3 : 1);
     if (u.side === 'ally') b.events.push({ type: 'counter', id: o.id, word: '돌격!' });
-    if (u.side === 'ally' && st.mounted) u.wheelUntil = b.t + Math.max(BATTLE.wheel, 1.05); // ride off and come round again
+    if (u.side === 'ally' && st.mounted && u.kind !== 'horseArcher') {
+      // The pass destination is beyond the struck foe, in the actual direction of travel.
+      const dx = o.x - u.x, dz = o.z - u.z, len = Math.hypot(dx, dz) || 1;
+      const candidates = [...hops(b, u.tile, 5)].filter((tile) => !tile.tree && !tile.wall);
+      let pass: { x: number; z: number } | null = null, best = Infinity;
+      for (const tile of candidates) {
+        const p = toWorld(tile), along = (p.x - o.x) * dx / len + (p.z - o.z) * dz / len;
+        const lateral = Math.abs((p.x - o.x) * (-dz / len) + (p.z - o.z) * (dx / len));
+        if (along < 2.0 || along > 4.2) continue;
+        const score = Math.abs(along - 3.0) + lateral * 1.8;
+        if (score < best) { best = score; pass = p; }
+      }
+      if (pass) {
+        u.wheelPhase = 'pass'; u.wheelTarget = o.id; u.wheelX = pass.x; u.wheelZ = pass.z;
+        u.wheelUntil = b.t + 2.2;
+      }
+    }
   }
   if (b.rand() * 100 >= hitChance(b, u, o, shoot)) {
     b.events.push({ type: 'miss', id: o.id, by: u.id });
