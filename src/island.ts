@@ -41,7 +41,7 @@ export function makeIsland(seed: number, field: Field = 'coast'): Island {
   }
   for (const t of tiles.values()) t.coast = neighbours(t).some((n) => !tiles.has(key(n)));
 
-  // Ground by field: hills on the coast and in the forest, one low rise on the plain, a valley between ridges for a pass,
+  // Ground by field: hills on the coast and in the forest, gentle low rolls in the meadow, a valley between ridges for a pass,
   // flat streets in a town. Never steeper than one level per step (smoothed below).
   const inland = [...tiles.values()].filter((t) => !t.coast);
   const blob = (top: number, size: number) => {
@@ -50,7 +50,7 @@ export function makeIsland(seed: number, field: Field = 'coast'): Island {
   };
   let valley: Tile[] = [];
   if (field === 'coast' || field === 'forest') for (let i = 1 + Math.floor(rand() * 2); i > 0; i--) blob(2, 1);
-  if (field === 'plain') blob(1, 0);
+  if (field === 'meadow') blob(1, 1);
   if (field === 'pass') {
     // ridges everywhere, even down to the sea, with one winding valley cut from rim to rim
     for (const t of tiles.values()) t.h = 2;

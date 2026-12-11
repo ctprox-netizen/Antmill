@@ -25,3 +25,24 @@ test('every island is one walkable piece with hills, a coast, a camp and graves 
     assert.ok([isl.camp, ...isl.graves].every((t) => !t.wall && !t.tree), `${field} ${seed}: camp or grave blocked`);
   }
 });
+
+
+test('the expanded openfield is broad, completely flat and free of ramps', () => {
+  for (let seed = 1; seed <= 120; seed++) {
+    const isl = makeIsland(seed, 'openfield');
+    const tiles = [...isl.tiles.values()];
+    assert.ok(tiles.length >= 100, `openfield ${seed}: only ${tiles.length} tiles`);
+    assert.ok(tiles.every((t) => t.h === 0 && t.ramp < 0), `openfield ${seed}: unexpected hill or ramp`);
+    assert.ok(tiles.filter((t) => !t.coast).length >= 70, `openfield ${seed}: too little inland ground`);
+  }
+});
+
+test('meadow uses low gentle hills rather than tall ridges', () => {
+  for (let seed = 1; seed <= 120; seed++) {
+    const isl = makeIsland(seed, 'meadow');
+    const tiles = [...isl.tiles.values()];
+    assert.ok(tiles.length >= 100, `meadow ${seed}: only ${tiles.length} tiles`);
+    assert.ok(Math.max(...tiles.map((t) => t.h)) <= 1, `meadow ${seed}: hill too high`);
+    assert.ok(tiles.some((t) => t.h === 1), `meadow ${seed}: no gentle rise`);
+  }
+});

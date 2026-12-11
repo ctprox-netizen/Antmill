@@ -990,23 +990,25 @@ function rampAt(island: Island, x: number, z: number) {
   return ((wx - c.x) * d.x + (wz - c.z) * d.z) / (2 * TILE * TILE);
 }
 
-/** Each ramp gets a neat path laid over the grass: a straight band up the slope with clean edges and shallow steps. */
+/** A single clean, continuous earth path across each ramp; no checkerboard or broken stair marks. */
 function rampPaths(island: Island) {
   const pos: number[] = [], col: number[] = [];
-  const light = new THREE.Color('#d8c4a0'), dark = new THREE.Color('#cab490');
-  const HALF = 0.42, LEN = TILE * 0.95, N = 10; // half width, half length along the slope, steps
+  const centre = new THREE.Color('#c7b28d'), edge = new THREE.Color('#a99678');
+  const HALF = 0.39, LEN = TILE * 0.9, N = 12;
   for (const t of island.tiles.values()) {
     if (t.ramp < 0) continue;
     const c = toWorld(t), d = toWorld(DIRS[t.ramp]);
     const len = Math.hypot(d.x, d.z), ax = d.x / len, az = d.z / len, sx = -az, sz = ax;
-    const pt = (u: number, v: number) => { const x = c.x + ax * u + sx * v, z = c.z + az * u + sz * v; return [x, groundAt(island, x, z) + 0.03, z]; };
+    const pt = (u: number, v: number) => {
+      const x = c.x + ax * u + sx * v, z = c.z + az * u + sz * v;
+      return [x, groundAt(island, x, z) + 0.035, z];
+    };
     for (let i = 0; i < N; i++) {
       const u0 = -LEN + (2 * LEN * i) / N, u1 = -LEN + (2 * LEN * (i + 1)) / N;
-      const k = i % 2 ? light : dark;
-      for (const [v0, v1] of [[-HALF, 0], [0, HALF]]) {
+      for (const [v0, v1, shade] of [[-HALF, -HALF + 0.045, edge], [-HALF + 0.045, HALF - 0.045, centre], [HALF - 0.045, HALF, edge]] as const) {
         const a = pt(u0, v0), b = pt(u1, v0), e = pt(u1, v1), f = pt(u0, v1);
         pos.push(...a, ...e, ...b, ...a, ...f, ...e);
-        for (let j = 0; j < 6; j++) col.push(k.r, k.g, k.b);
+        for (let j = 0; j < 6; j++) col.push(shade.r, shade.g, shade.b);
       }
     }
   }
