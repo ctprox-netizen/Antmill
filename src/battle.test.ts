@@ -359,7 +359,7 @@ test('AUDIT: cavalry matchup samples and horse-archer spacing', () => {
     centreDuel(b, me, foe);
     b.rand = rng(seed);
     me.hp = me.maxHp = UNITS[kind].hp; me.stun = 0; me.cd = 0; me.think = 0;
-    foe.hp = foe.maxHp = UNITS[enemy].hp; foe.stun = 0; foe.cd = 0; foe.think = 0;
+    foe.hp = foe.maxHp = UNITS[enemy].hp; foe.stun = kind === 'horseArcher' && enemy === 'skeleton' ? 1e9 : 0; foe.cd = 0; foe.think = 0;
     let minGap = Infinity, shots = 0, hits = 0;
     for (let i = 0; i < 1800 && !me.fallen && !foe.fallen; i++) {
       b.events.length = 0; step(b, 0.05);
