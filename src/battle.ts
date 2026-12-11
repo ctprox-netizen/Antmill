@@ -635,23 +635,32 @@ function act(b: Battle, u: Unit, dt: number) {
     if (!mark) { u.wheelPhase = undefined; u.wheelTarget = undefined; u.wheelUntil = 0; }
     else if (u.wheelPhase === 'pass') {
       const pass = { x: u.wheelX ?? mark.x, z: u.wheelZ ?? mark.z };
-      if (d2(u, pass) > 0.55 && b.t < (u.wheelUntil ?? 0)) { moveTo(b, u, pass, dt); return; }
-      // Pick a reachable flank position on the same walkable land, not a blind point beyond a cliff or shoreline.
-      const dx = u.x - mark.x, dz = u.z - mark.z, len = Math.hypot(dx, dz) || 1;
-      const side = u.id % 2 ? 1 : -1;
-      const candidates = [...hops(b, u.tile, 7)].filter((tile) => !tile.tree && !tile.wall);
-      let best: { x: number; z: number } | null = null, score = Infinity;
-      for (const tile of candidates) {
-        const p = toWorld(tile), gap = d2(p, mark);
-        if (gap < 2.8 || gap > 4.8) continue;
-        const along = (p.x - mark.x) * dx / len + (p.z - mark.z) * dz / len;
-        const cross = (p.x - mark.x) * (-dz / len) + (p.z - mark.z) * (dx / len);
-        const value = Math.abs(along) * 0.8 + Math.abs(Math.abs(cross) - 3.4) * 1.5 - Math.sign(cross || side) * side * 0.2;
-        if (value < score) { score = value; best = p; }
+      const passGap = d2(u, pass);
+      if (passGap > 0.55 && b.t < (u.wheelUntil ?? 0)) { moveTo(b, u, pass, dt); return; }
+      // If a packed enemy line or allied traffic blocks the lane, abandon this attempt cleanly.
+      // Normal target pursuit resumes below; every later mounted charge evaluates a fresh pass lane,
+      // so a gap that opens in the formation is used on the next charge instead of leaving a stale waypoint.
+      if (passGap > 0.55) {
+        u.wheelPhase = undefined; u.wheelTarget = undefined; u.wheelUntil = 0;
+        u.wheelX = u.wheelZ = undefined; u.run = 0; u.think = 0;
+      } else {
+        // Pick a reachable flank position on the same walkable land, not a blind point beyond a cliff or shoreline.
+        const dx = u.x - mark.x, dz = u.z - mark.z, len = Math.hypot(dx, dz) || 1;
+        const side = u.id % 2 ? 1 : -1;
+        const candidates = [...hops(b, u.tile, 7)].filter((tile) => !tile.tree && !tile.wall);
+        let best: { x: number; z: number } | null = null, score = Infinity;
+        for (const tile of candidates) {
+          const p = toWorld(tile), gap = d2(p, mark);
+          if (gap < 2.8 || gap > 4.8) continue;
+          const along = (p.x - mark.x) * dx / len + (p.z - mark.z) * dz / len;
+          const cross = (p.x - mark.x) * (-dz / len) + (p.z - mark.z) * (dx / len);
+          const value = Math.abs(along) * 0.8 + Math.abs(Math.abs(cross) - 3.4) * 1.5 - Math.sign(cross || side) * side * 0.2;
+          if (value < score) { score = value; best = p; }
+        }
+        if (best) {
+          u.wheelPhase = 'turn'; u.wheelX = best.x; u.wheelZ = best.z; u.wheelUntil = b.t + 5.0;
+        } else { u.wheelPhase = undefined; u.wheelTarget = undefined; u.wheelUntil = 0; u.run = 0; }
       }
-      if (best) {
-        u.wheelPhase = 'turn'; u.wheelX = best.x; u.wheelZ = best.z; u.wheelUntil = b.t + 5.0;
-      } else { u.wheelPhase = undefined; u.wheelTarget = undefined; u.wheelUntil = 0; u.run = 0; }
     } else {
       const turn = { x: u.wheelX ?? mark.x, z: u.wheelZ ?? mark.z };
       if (d2(u, turn) > 0.55 && b.t < (u.wheelUntil ?? 0)) { moveTo(b, u, turn, dt); return; }
