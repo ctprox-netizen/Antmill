@@ -1021,3 +1021,57 @@ svg.ic { width: 1.2em; height: 1.2em; vertical-align: -0.24em; margin-right: .3e
   #map-gold .map-locked-note { white-space:normal; text-align:right; max-width:82px; }
   #map-title b { font-size:17px; }
 }
+
+
+/* Village recruitment: portrait selection on the left, compact unit details on the right. */
+#village.village-recruit { width:calc(100% - 24px); max-width:900px; max-height:calc(100% - 20px); gap:9px; }
+#village.village-recruit #village-text { margin:0; color:var(--dim); font-size:13px; }
+#village.village-recruit #village-hire.recruit-layout { display:grid; grid-template-columns:minmax(0,1.05fr) minmax(0,1fr); grid-template-rows:minmax(0,1fr) auto; gap:12px; min-height:0; }
+.recruit-grid-wrap,.recruit-detail { min-width:0; min-height:0; padding:12px; border:1px solid var(--line); border-radius:11px; background:var(--well); }
+.recruit-grid-wrap h2 { margin:0 0 9px; font-size:14px; color:var(--hi); }
+.recruit-grid { display:grid; grid-template-columns:repeat(auto-fill,minmax(112px,1fr)); gap:9px; align-content:start; }
+.recruit-card { min-width:0; min-height:150px; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:4px; padding:8px 6px; border:1px solid var(--line2); border-radius:9px; background:var(--btn); }
+.recruit-card.selected { border:2px solid var(--hi); box-shadow:0 0 0 2px color-mix(in srgb,var(--hi) 20%,transparent),0 0 12px color-mix(in srgb,var(--hi) 35%,transparent); }
+.recruit-portrait { display:block; width:min(100%,112px); height:92px; object-fit:contain; filter:drop-shadow(0 4px 4px rgba(0,0,0,.35)); }
+.recruit-card-name { font-weight:800; font-size:13px; text-align:center; }
+.recruit-card-cost { color:var(--hi); font-weight:800; font-size:12px; }
+.recruit-card-stock { color:var(--dim); font-size:10px; }
+.recruit-detail { display:flex; flex-direction:column; gap:8px; }
+.recruit-detail-head { display:flex; align-items:center; justify-content:space-between; gap:8px; }
+.recruit-detail-head small { color:var(--dim); font-size:11px; }
+.recruit-detail-head h2 { margin:1px 0 0; font-size:19px; color:var(--title-ink); }
+.recruit-tier { flex:0 0 auto; padding:3px 8px; border:1px solid var(--line); border-radius:20px; color:var(--hi); font-size:11px; }
+.recruit-note { margin:0; color:var(--dim); font-size:12px; }
+.recruit-stats { display:grid; grid-template-columns:1fr 1fr; gap:4px 12px; }
+.recruit-stat { display:flex; justify-content:space-between; gap:6px; padding:4px 0; border-bottom:1px solid var(--line2); font-size:12px; }
+.recruit-stat span { color:var(--dim); }
+.recruit-detail-foot { display:flex; align-items:center; justify-content:space-between; gap:8px; margin-top:auto; padding-top:7px; border-top:1px solid var(--line2); }
+.recruit-total { color:var(--hi); font-weight:800; font-size:13px; }
+.recruit-hire { min-width:116px; min-height:42px; }
+.recruit-message { grid-column:1/-1; margin:0; min-height:16px; color:var(--dim); font-size:11px; text-align:right; }
+#village.village-recruit footer { flex-shrink:0; }
+@media(max-width:600px) {
+  #village.village-recruit { padding:12px; gap:7px; }
+  #village.village-recruit h1 { font-size:17px; }
+  #village.village-recruit #village-hire.recruit-layout { grid-template-columns:minmax(0,.85fr) minmax(0,1.15fr); gap:7px; }
+  .recruit-grid-wrap,.recruit-detail { padding:8px; }
+  .recruit-grid { grid-template-columns:1fr; gap:6px; }
+  .recruit-card { min-height:126px; padding:5px; }
+  .recruit-portrait { height:76px; width:90px; }
+  .recruit-card-name { font-size:11px; }
+  .recruit-detail-head h2 { font-size:16px; }
+  .recruit-stats { grid-template-columns:1fr; gap:1px; }
+  .recruit-stat { font-size:11px; padding:3px 0; }
+  .recruit-hire { min-width:96px; padding:6px 9px; font-size:12px; }
+  .recruit-total { font-size:11px; }
+  #village.village-recruit footer { gap:6px; }
+  #village.village-recruit #village-gold { font-size:11px; }
+}
+@media(max-height:520px) and (orientation:landscape) {
+  #village.village-recruit { padding:9px 12px; gap:5px; }
+  .recruit-card { min-height:112px; }
+  .recruit-portrait { height:64px; }
+  .recruit-detail { gap:4px; padding:8px; }
+  .recruit-detail-head h2 { font-size:15px; }
+  .recruit-note,.recruit-stat { font-size:10px; }
+}
