@@ -334,6 +334,32 @@ function duel(a: UnitKind, e: UnitKind, gap: number) {
   return { b, me, foe: b.units.at(-1)! as Unit };
 }
 
+test('AUDIT: cavalry matchup samples and horse-archer spacing', () => {
+  const sample = (kind: UnitKind, enemy: UnitKind, seed: number) => {
+    const { b, me, foe } = duel(kind, enemy, 4);
+    b.rand = rng(seed);
+    me.hp = me.maxHp = UNITS[kind].hp; me.stun = 0; me.cd = 0; me.think = 0;
+    foe.hp = foe.maxHp = UNITS[enemy].hp; foe.stun = 0; foe.cd = 0; foe.think = 0;
+    let minGap = Infinity, shots = 0, hits = 0;
+    for (let i = 0; i < 1800 && !me.fallen && !foe.fallen; i++) {
+      b.events.length = 0; step(b, 0.05);
+      minGap = Math.min(minGap, Math.hypot(me.x - foe.x, me.z - foe.z));
+      for (const e of b.events) if (e.id === me.id && e.type === 'shoot') shots++; else if (e.type === 'hit' && e.by === me.id) hits++;
+    }
+    return { win: foe.fallen && !me.fallen, loss: me.fallen, minGap, shots, hits, meHp: me.hp, foeHp: foe.hp };
+  };
+  for (const [kind, enemy] of [['horseArcher','skeleton'],['horseArcher','charger'],['hunter','skeleton'],['lancer','skeleton']] as [UnitKind,UnitKind][]) {
+    const rows = Array.from({length:24}, (_,i)=>sample(kind,enemy,i+1));
+    console.log('CAVALRY_AUDIT', kind, 'vs', enemy, JSON.stringify({
+      wins: rows.filter(x=>x.win).length, losses: rows.filter(x=>x.loss).length,
+      draws: rows.filter(x=>!x.win&&!x.loss).length,
+      meanShots: rows.reduce((a,x)=>a+x.shots,0)/rows.length,
+      meanHits: rows.reduce((a,x)=>a+x.hits,0)/rows.length,
+      meanMinGap: rows.reduce((a,x)=>a+x.minGap,0)/rows.length
+    }));
+  }
+});
+ 
 test('branch rules: 방어력 comes off every blow but a floor gets through, bolts pierce it, shields stop arrows, axes break shields', () => {
   const { b, me, foe } = duel('swordsman', 'skeleton', 1);
   const took = (o: Unit, by: Unit, ranged: boolean, dmg = 10) => { const hp = o.hp; hurt(b, o, dmg, by, ranged); return Math.round((hp - o.hp) * 1e6) / 1e6; };
