@@ -736,22 +736,22 @@ function renderSetup() {
       () => { picked = { hero: h }; renderSetup(); }, () => { h.squad = inIt ? 0 : squadTab; picked = { hero: h }; },
       ...(inIt ? [] : [JOIN]), ...other, ...(h.hurt ? [el('em', { className: 'wound' }, '부상')] : []));
   };
-  const heroCards = army.heroes.filter((h) => h.squad === squadTab).map(heroCard);
-  const heroOut = army.heroes.filter((h) => h.squad !== squadTab).map(heroCard);
+  // in or out, each hero keeps its own place in the row (after the soldiers), so a tap never moves the card under the finger
+  const heroCards = army.heroes.map(heroCard), heroIn = army.heroes.filter((h) => h.squad === squadTab).length;
   const mine = inSquad(squadTab).sort((a, c) => (UNITS[c.kind].tier ?? 0) - (UNITS[a.kind].tier ?? 0) || a.kind.localeCompare(c.kind));
   const soldierCards = mine.map((x) => card(face(x.kind), `${UNITS[x.kind].tier ?? ''}티어${x.star ? '★' : ''}`, short(x.kind), pickedId === x.id,
     () => { picked = { kind: x.kind, soldier: x.id }; renderSetup(); }, () => { x.squad = 0; },
     ...(promotions(x).length ? [el('em', { className: 'up' }, '승급')] : []), ...(x.hurt ? [el('em', { className: 'wound' }, '부상')] : [])));
   const bench = inSquad(0);
   const room = Math.max(0, cap - going);
-  const open = Math.min(room, Math.max(1, 4 - heroCards.length - soldierCards.length));
+  const open = Math.min(room, Math.max(1, 4 - heroIn - soldierCards.length));
   const adds = Array.from({ length: bench.length ? open : 0 }, () => el('button', { className: 'slot add', onclick: () => {
     const row = $('squads').querySelector('.bench');
     row?.classList.remove('flash'); void (row as HTMLElement | null)?.offsetWidth; row?.classList.add('flash');
   } }, el('span', { innerHTML: icon('plus') }), el('small', {}, '병사 추가')));
-  const n = heroCards.length + soldierCards.length;
+  const n = heroIn + soldierCards.length;
   const sortie = el('div', { className: 'sortie' }, el('h4', {}, el('span', {}, `${squadTab}부대 출전 (${n})`), el('small', { className: going > cap ? 'over' : '' }, `전체 ${going}/${cap}`)),
-    el('div', { className: 'slots' }, ...heroCards, ...soldierCards, ...adds, ...heroOut, ...(n || adds.length ? [] : [el('p', { className: 'empty' }, bench.length ? '' : '대기 병력이 없다')])));
+    el('div', { className: 'slots' }, ...soldierCards, ...heroCards, ...adds, ...(n || adds.length ? [] : [el('p', { className: 'empty' }, bench.length ? '' : '대기 병력이 없다')])));
   // camp: a row for each kind waiting, the hurt last within it
   const waiting = new Map<UnitKind, typeof bench>();
   for (const x of bench) waiting.set(x.kind, [...(waiting.get(x.kind) ?? []), x]);
