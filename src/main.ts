@@ -5,7 +5,7 @@ import { makeIsland } from './island.ts';
 import {
   HERO_POOL, campaignWon, canHire, heroPower, heroesLeft, hire, joinHero, learn, newArmy, nextChapter, perkChoice, promote, promotions, nextXp, randomBand,
   rollStart, settle, canChoose, makeCamp, meet, rankOf, type Army, type Hero, armyCap, choose, fits, hireCost, price, wares,
-  SQUADS, squadOf, nextSquad, nextHeroSquad, offeredFace, mustered,
+  SQUADS, squadOf, nextSquad, nextHeroSquad, offeredFace, mustered, type Soldier,
 } from './army.ts';
 import { PLACE_ART, RELIC_ART } from './relicArt.ts';
 import { ICONS, PRIZE_ART, icon, iconAt, type IconName } from './icons.ts';
@@ -743,6 +743,53 @@ function treeOf(origin: keyof typeof ORIGINS): HTMLElement {
 let picked: Pick | null = null;
 let squadTab = 1; // the 부대 open in the roster
 const JOIN = document.createComment('join'); // marks a roster card whose corner button joins rather than leaves
+// ---------- a proper promotion ceremony: choose a branch, compare it, then confirm ----------
+const promotionOverlay = el('div', { className: 'promotion-overlay', hidden: true, role: 'dialog', ariaModal: 'true', ariaLabel: '병종 승급' });
+document.body.append(promotionOverlay);
+function closePromotion() { promotionOverlay.hidden = true; promotionOverlay.replaceChildren(); }
+promotionOverlay.addEventListener('click', (e) => { if (e.target === promotionOverlay) closePromotion(); });
+function openPromotion(soldier: Soldier) {
+  const options = promotions(soldier);
+  if (!options.length) return;
+  let target = options[0];
+  const current = UNITS[soldier.kind];
+  const fmt = (n: number) => Number.isInteger(n) ? String(n) : n.toFixed(1);
+  const delta = (a: number, b: number) => {
+    const d = b - a;
+    return el('span', { className: d > 0 ? 'up' : d < 0 ? 'down' : 'same' }, d > 0 ? `+${fmt(d)}` : d < 0 ? fmt(d) : '—');
+  };
+  const statRow = (label: string, a: number, b: number) => el('div', { className: 'promo-stat' }, el('span', {}, label), el('b', {}, fmt(a)), delta(a, b));
+  const render = () => {
+    const next = UNITS[target];
+    const cards = options.map((k) => {
+      const u = UNITS[k];
+      const tags = [u.mounted ? '기병' : '', u.ranged ? '원거리' : '근접', u.antiCharge ? '돌격 저지' : '', u.charge ? '돌격' : '', u.shield !== undefined && u.shield < 1 ? '방패' : ''].filter(Boolean);
+      const b = el('button', { className: `promo-option${k === target ? ' selected' : ''}`, type: 'button', 'aria-pressed': String(k === target), onclick: () => { target = k; render(); } },
+        el('img', { src: portrait(k, 0, u.mounted ? 2.4 : 3.3), alt: '' }),
+        el('span', { className: 'promo-option-copy' }, el('b', {}, u.name), el('small', {}, tags.join(' · ')), el('span', { className: 'promo-option-note' }, u.note)),
+        el('span', { className: 'promo-check' }, k === target ? '선택됨' : '선택'));
+      return b;
+    });
+    const body = el('div', { className: 'promotion-dialog' },
+      el('header', { className: 'promo-head' }, el('div', { className: 'promo-kicker' }, '전장의 성장 · 병종 승급'), el('h2', {}, '어떤 병사로 성장시킬까요?'), el('p', {}, `${current.name} · 경험치 ${soldier.xp} · 승급 조건 충족`)),
+      el('div', { className: 'promo-current' }, el('img', { src: portrait(soldier.kind, 0, current.mounted ? 2.4 : 3.3), alt: '' }), el('div', {}, el('small', {}, '현재 병종'), el('b', {}, current.name), el('span', {}, current.note))),
+      el('div', { className: 'promo-choices' }, ...cards),
+      el('section', { className: 'promo-preview' }, el('div', { className: 'promo-preview-title' }, el('span', {}, '승급 후 능력 변화'), el('b', {}, next.name)),
+        el('div', { className: 'promo-stats' }, statRow('체력', current.hp, next.hp), statRow('공격력', current.dmg, next.dmg), statRow('방어력', current.def ?? 0, next.def ?? 0), statRow('이동 속도', current.speed, next.speed), statRow('사거리', current.range, next.range)),
+        el('p', { className: 'promo-special' }, next.note),
+        ...traitsOf(target).map((t) => el('p', { className: 'promo-trait' }, '◆ ', t))),
+      el('footer', { className: 'promo-actions' }, el('span', { className: 'promo-cost' }, `필요 경험치 ${promoteCost(soldier.kind, target)} · 승급 후 남은 경험치 ${soldier.xp - promoteCost(soldier.kind, target)}`),
+        el('button', { type: 'button', className: 'promo-cancel', onclick: closePromotion }, '나중에'),
+        el('button', { type: 'button', className: 'primary promo-confirm', onclick: () => {
+          if (!promotions(soldier).includes(target)) return closePromotion();
+          const to = target; promote(soldier, to); keep(); picked = { kind: to, soldier: soldier.id }; closePromotion(); sfx.learned(); renderSetup();
+        } }, '이 병종으로 승급')));
+    promotionOverlay.replaceChildren(body);
+  };
+  render();
+  promotionOverlay.hidden = false;
+}
+
 function renderSetup() {
   const boss = here()?.type === 'boss', elite = here()?.type === 'elite';
   const goal = here()?.goal;
@@ -850,8 +897,7 @@ function renderSetup() {
     } else extra.push(el('p', { className: 'sub' }, '최고 티어'));
     const one = army.soldiers.find((x) => picked && 'soldier' in picked && x.id === picked.soldier);
     const who = one && promotions(one).length ? one : ready[0];
-    if (who) extra.push(el('div', { className: 'acts' }, ...promotions(who).map((to) =>
-      el('button', { onclick: () => { promote(who, to); keep(); picked = { kind: to, soldier: who.id }; renderSetup(); } }, `1명 ${UNITS[to].name}(으)로 승급`))));
+    if (who) extra.push(el('div', { className: 'acts promo-entry' }, el('button', { className: 'primary', onclick: () => openPromotion(who) }, `✦ 승급 경로 선택 · ${promotions(who).length}가지`)));
     if (one?.hurt) extra.push(el('p', { className: 'sub wound-t' }, `부상: 다음 섬 체력·공격 ${Math.round(CAMPAIGN.injury * 100)}% · 또 쓰러지면 전사`));
   }
   stage('setup-stage', picked, extra);
