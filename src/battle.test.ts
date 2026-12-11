@@ -138,7 +138,7 @@ test('어택 땅: a march stops for a foe met on the way, fights it down, then w
     b.units.push({ ...u, id: 998, side: 'enemy', kind: 'skeleton', armyId: 0, hero: false, hp: 35, maxHp: 35, x: u.x + 2.5,
       rising: 0, charged: false, cd: 1e9, think: 1e9, foe: null, post: null, march: false, route: null, stun: 1e9 });
     const foe = b.units.at(-1)!;
-    run(b, 25);
+    run(b, 45);
     assert.equal(foe.hp <= 0, fight, fight ? 'fought the foe it met' : 'a forced march leaves it standing');
     assert.ok(!u.march && Math.hypot(u.x - u.post!.x, u.z - u.post!.z) < 0.8, 'got there all the same');
   }
@@ -334,9 +334,24 @@ function duel(a: UnitKind, e: UnitKind, gap: number, seed = 5) {
   return { b, me, foe: b.units.at(-1)! as Unit };
 }
 
+/** Put a test duel in the broad, flat middle of the larger maps rather than at the camp near the shore. */
+function centreDuel(b: Battle, me: Unit, foe: Unit) {
+  const centre = [...b.island.tiles.values()]
+    .filter((t) => !t.coast && !t.wall && !t.tree && t.h === 0 && t.ramp < 0)
+    .sort((a, z) => Math.hypot(a.q + a.r / 2, a.r * Math.sqrt(3)) - Math.hypot(z.q + z.r / 2, z.r * Math.sqrt(3)))[0];
+  assert.ok(centre, 'a flat central tile exists');
+  const p = toWorld(centre);
+  Object.assign(me, { x: p.x, z: p.z, tile: centre });
+  const target = { x: p.x + 4, z: p.z };
+  const tile = tileAt(b, target.x, target.z);
+  assert.ok(tile && tile.h === centre.h && tile.ramp < 0 && !tile.tree && !tile.wall, 'a clear central approach exists');
+  Object.assign(foe, { ...target, tile });
+}
+
 test('AUDIT: cavalry matchup samples and horse-archer spacing', () => {
   const sample = (kind: UnitKind, enemy: UnitKind, seed: number) => {
     const { b, me, foe } = duel(kind, enemy, 4);
+    centreDuel(b, me, foe);
     b.rand = rng(seed);
     me.hp = me.maxHp = UNITS[kind].hp; me.stun = 0; me.cd = 0; me.think = 0;
     foe.hp = foe.maxHp = UNITS[enemy].hp; foe.stun = 0; foe.cd = 0; foe.think = 0;
@@ -481,6 +496,7 @@ test('a great axe cleaves the foes beside the one it hits', () => {
 
 test('a rider charges after a run-up on level ground, rides off, and comes round to charge again', () => {
   const { b, me, foe } = duel('lancer', 'skeleton', 0);
+  centreDuel(b, me, foe);
   // put the foe 3 away on level ground, in whichever direction has some
   const spot = [...Array(24)].map((_, i) => ({ x: me.x + 3 * Math.sin(i / 4), z: me.z + 3 * Math.cos(i / 4) }))
     .find((p) => { const t = tileAt(b, p.x, p.z); return t && t.h === me.tile.h && t.ramp < 0 && !t.tree
@@ -495,6 +511,7 @@ test('a rider charges after a run-up on level ground, rides off, and comes round
 
 test('cavalry abandons a blocked pass lane, resumes attacking, and can charge again when space opens', () => {
   const { b, me, foe } = duel('lancer', 'skeleton', 4);
+  centreDuel(b, me, foe);
   me.target = foe; me.foe = foe; me.stun = 0; me.think = 0;
   foe.stun = 1e9; foe.cd = 9;
   const before = Math.hypot(me.x - foe.x, me.z - foe.z);
@@ -507,6 +524,7 @@ test('cavalry abandons a blocked pass lane, resumes attacking, and can charge ag
   assert.ok(Math.hypot(me.x - foe.x, me.z - foe.z) < before, 'normal pursuit resumes instead of idling');
   // A fresh charge still creates a new pass manoeuvre once a valid lane exists.
   const open = duel('lancer', 'skeleton', 0);
+  centreDuel(open.b, open.me, open.foe);
   const spot = [...Array(48)].map((_, i) => ({ x: open.me.x + 3.2 * Math.sin(i / 6), z: open.me.z + 3.2 * Math.cos(i / 6) }))
     .find((p) => { const tile = tileAt(open.b, p.x, p.z); return tile && tile.h === open.me.tile.h && tile.ramp < 0 && !tile.tree && !tile.wall; });
   assert.ok(spot, 'find an open level approach');
@@ -521,6 +539,7 @@ test('cavalry abandons a blocked pass lane, resumes attacking, and can charge ag
 
 test('cavalry charge-through chooses a reachable waypoint beyond the struck target', () => {
   const { b, me, foe } = duel('lancer', 'skeleton', 0);
+  centreDuel(b, me, foe);
   const spot = [...Array(48)].map((_, i) => ({ x: me.x + 3.2 * Math.sin(i / 6), z: me.z + 3.2 * Math.cos(i / 6) }))
     .find((p) => { const tile = tileAt(b, p.x, p.z); return tile && tile.h === me.tile.h && tile.ramp < 0 && !tile.tree && !tile.wall; });
   assert.ok(spot, 'find level ground for a charge');
@@ -943,6 +962,9 @@ function generalFight(seed: number) {
   step(b, 0.01);
   quiet(b);
   const g = b.units.find((u) => u.kind === 'general')!;
+  const centre = [...b.island.tiles.values()].filter((t) => !t.coast && !t.wall && !t.tree && t.h === 0 && t.ramp < 0)
+    .sort((a, z) => Math.hypot(a.q + a.r / 2, a.r * Math.sqrt(3)) - Math.hypot(z.q + z.r / 2, z.r * Math.sqrt(3)))[0]!;
+  const cp = toWorld(centre); g.x = cp.x; g.z = cp.z; g.tile = centre;
   g.rising = 0;
   const allies = b.units.filter((u) => u.side === 'ally');
   for (const u of allies) { u.stun = 1e9; u.post = null; u.march = false; }
