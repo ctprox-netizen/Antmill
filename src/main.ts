@@ -379,11 +379,12 @@ function roll() {
   };
   $('draw').replaceChildren(...cards.map((c, i) => {
     const isHero = 'hero' in c.pick;
+    const kind = isHero ? c.pick.hero.kind : c.pick.kind;
     const role = isHero ? '시작 장수' : `병사 후보 ${i}`;
-    const tier = isHero ? '지휘관 · Lv 1' : c.sub;
+    const tier = isHero ? '장수 · Lv 1' : c.sub;
     const b = el('button', { className: `card-draw${c.elite ? ' elite' : ''}`, onclick: () => pickCard(i), 'aria-pressed': 'false' },
       el('span', { className: 'draw-role' }, role),
-      el('span', { className: 'draw-copy' }, el('b', {}, c.title), el('small', {}, c.sub)),
+      el('span', { className: 'draw-unit-face' }, el('img', { src: portrait(kind, 0, UNITS[kind].mounted ? 2.4 : 3.3), alt: '' })),
       el('span', { className: 'draw-tier' }, tier),
       el('span', { className: 'draw-check' }, '선택'));
     b.style.animationDelay = `${i * 0.12}s`;
