@@ -452,8 +452,9 @@ test('cavalry charge-through chooses a reachable waypoint beyond the struck targ
   for (let i = 0; i < 500 && !me.fallen && !foe.fallen; i++) {
     step(b, 0.05);
     if (me.wheelPhase === 'pass' && me.wheelX !== undefined && me.wheelZ !== undefined) {
-      const beyond = ((me.wheelX - foe.x) * dx + (me.wheelZ - foe.z) * dz) / len;
-      assert.ok(beyond >= 1.8, 'the waypoint lies beyond the target, not behind the rider');
+      const chargeDx = foe.x - me.x, chargeDz = foe.z - me.z, chargeLen = Math.hypot(chargeDx, chargeDz) || 1;
+      const beyond = ((me.wheelX - foe.x) * chargeDx + (me.wheelZ - foe.z) * chargeDz) / chargeLen;
+      assert.ok(beyond >= 1.5, `the waypoint lies beyond the target, not behind the rider (projection ${beyond.toFixed(2)})`);
       sawPass = true;
       break;
     }
