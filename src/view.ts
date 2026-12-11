@@ -165,7 +165,11 @@ export class View {
     this.called.clear();
     this.tags.clear();
     this.ground = null;
-    this.focus.set(0, 0, 0);
+    // Begin every battle at the army's actual spawn point, with a modest 50% zoom-in.
+    const camp = toWorld(b.island.camp);
+    this.focus.set(camp.x, 0, camp.z);
+    this.camera.zoom = 1.5;
+    this.camera.updateProjectionMatrix();
     this.buildIsland(b);
   }
 
