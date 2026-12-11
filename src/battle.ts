@@ -224,7 +224,7 @@ function setHuts(b: Battle, r: () => number) {
   // Keep every home reachable, but favour a compact cluster around the camp so the army can defend them.
   const reach = new Set<Tile>([camp]), todo = [camp];
   while (todo.length) for (const m of steps(b.island, todo.pop()!)) if (!reach.has(m)) { reach.add(m); todo.push(m); }
-  const ok = [...reach].filter((t) => !t.wall && !t.tree && t.ramp < 0 && dist(t, camp) >= 3 && dist(t, camp) <= 6 && graves.every((g) => dist(t, g) >= 2));
+  const ok = [...reach].filter((t) => !t.wall && !t.tree && t.ramp < 0 && dist(t, camp) >= 4 && dist(t, camp) <= 7 && graves.every((g) => dist(t, g) >= 2));
   const max = Math.round(HUTS.hp * (1 + 0.08 * (b.n - 1)));
   b.huts = [];
   for (let i = 0; i < n && ok.length; i++) {
