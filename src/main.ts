@@ -379,7 +379,7 @@ function roll() {
   };
   $('draw').replaceChildren(...cards.map((c, i) => {
     const isHero = 'hero' in c.pick;
-    const kind = isHero ? c.pick.hero.kind : c.pick.kind;
+    const kind: UnitKind = 'hero' in c.pick ? c.pick.hero.kind : c.pick.kind;
     const role = isHero ? '시작 장수' : `병사 후보 ${i}`;
     const tier = isHero ? '장수 · Lv 1' : c.sub;
     const b = el('button', { className: `card-draw${c.elite ? ' elite' : ''}`, onclick: () => pickCard(i), 'aria-pressed': 'false' },
