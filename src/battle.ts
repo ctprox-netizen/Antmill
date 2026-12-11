@@ -665,7 +665,7 @@ function act(b: Battle, u: Unit, dt: number) {
     const close = threat.length > 0 || d2(u, foe) < 3.2;
     if (u.kiteTarget !== foe.id || b.t >= (u.kiteUntil ?? 0) || (u.kiteX !== undefined && d2(u, { x: u.kiteX, z: u.kiteZ ?? 0 }) < 0.55)) {
       const dir = u.kiteDir ?? (u.id % 2 ? 1 : -1);
-      const candidates = [...hops(b, u.tile, 5)].filter((t) => !t.tree && !t.wall);
+      const candidates = [...hops(b, u.tile, 5)].filter((t) => t !== u.tile && !t.tree && !t.wall);
       let best: { x: number; z: number } | null = null, bestScore = Infinity;
       for (const tile of candidates) {
         const p = toWorld(tile), range = d2(p, foe);
