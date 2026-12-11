@@ -37,7 +37,7 @@ test('battles end, and nobody walks into the sea or over a cliff', () => {
     for (let seed = 1; seed <= 8; seed++) {
       const army = veteranArmy(origin, seed);
       army.island = 1 + (seed % 4);
-      const b = startBattle(makeIsland(seed, field), army, seed);
+      const b = startBattle(makeIsland(seed), army, seed);
       const was = new Map(b.units.map((u) => [u, u.tile]));
       run(b, 900, (b) => {
         for (const u of b.units) {
@@ -325,7 +325,7 @@ test('a chaser turns on a foe that is clearly closer, but not one only slightly 
 /** A quiet battle with one ally of `a` and one enemy of `e` standing `gap` apart. */
 function duel(a: UnitKind, e: UnitKind, gap: number, seed = 5, field: 'coast' | 'openfield' = 'coast') {
   const army = start('coast', 1, seed);
-  const b = startBattle(makeIsland(seed), army, seed);
+  const b = startBattle(makeIsland(seed, field), army, seed);
   quiet(b);
   const [me] = b.units.filter((u) => !u.hero);
   for (const u of b.units) if (u !== me) u.fallen = true;
