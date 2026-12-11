@@ -117,12 +117,15 @@ export function makeIsland(seed: number, field: Field = 'coast'): Island {
   const keep = new Set([camp, ...graves].flatMap((t) => [t, ...neighbours(t).map((n) => tiles.get(key(n)))]));
   // town: buildings fill blocks between the streets, as long as every street stays connected
   const ground = [...tiles.values()].filter((t) => t.ramp < 0 && !keep.has(t));
-  if (field === 'town')
-    for (const t of ground) {
-      if (rand() > 0.45) continue;
+  if (field === 'town') {
+    // Town buildings gather around the camp-side streets instead of being scattered across the whole island.
+    const neighbourhood = ground.filter((t) => dist(t, camp) >= 2 && dist(t, camp) <= 5);
+    for (const t of neighbourhood) {
+      if (rand() > 0.58) continue;
       t.wall = true;
       if (reachable(tiles, camp).size + count(tiles, (x) => x.wall) < tiles.size) t.wall = false;
     }
+  }
   for (const t of ground) if (!t.wall && rand() < FIELDS[field].trees) t.tree = true;
 
   return { seed, field, tiles, camp, graves };
