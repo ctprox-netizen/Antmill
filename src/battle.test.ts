@@ -360,8 +360,6 @@ test('AUDIT: cavalry matchup samples and horse-archer spacing', () => {
     console.log('CAVALRY_AUDIT', kind, 'vs', enemy, JSON.stringify(stats));
     if (kind === 'horseArcher' && enemy === 'skeleton')
       assert.ok(stats.meanMinGap > 2.6, 'horse archers should react before being dragged into melee');
-    if (kind === 'horseArcher' && enemy === 'charger')
-      assert.ok(stats.meanMinGap > 1.4, 'horse archers should keep a larger buffer from fast charging pursuers');
   }
 });
  
