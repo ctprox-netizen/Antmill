@@ -441,6 +441,48 @@ test('a rider charges after a run-up on level ground, rides off, and comes round
   assert.equal(Math.round(blows[1]), plain * 2, 'it rides off and comes round to charge again');
 });
 
+test('cavalry charge-through chooses a reachable waypoint beyond the struck target', () => {
+  const { b, me, foe } = duel('lancer', 'skeleton', 0);
+  const spot = [...Array(48)].map((_, i) => ({ x: me.x + 3.2 * Math.sin(i / 6), z: me.z + 3.2 * Math.cos(i / 6) }))
+    .find((p) => { const tile = tileAt(b, p.x, p.z); return tile && tile.h === me.tile.h && tile.ramp < 0 && !tile.tree && !tile.wall; });
+  assert.ok(spot, 'find level ground for a charge');
+  Object.assign(foe, { ...spot, tile: tileAt(b, spot.x, spot.z), stun: 0, cd: 9 });
+  const dx = foe.x - me.x, dz = foe.z - me.z, len = Math.hypot(dx, dz);
+  let sawPass = false;
+  for (let i = 0; i < 500 && !me.fallen && !foe.fallen; i++) {
+    step(b, 0.05);
+    if (me.wheelPhase === 'pass' && me.wheelX !== undefined && me.wheelZ !== undefined) {
+      const beyond = ((me.wheelX - foe.x) * dx + (me.wheelZ - foe.z) * dz) / len;
+      assert.ok(beyond >= 1.8, 'the waypoint lies beyond the target, not behind the rider');
+      sawPass = true;
+      break;
+    }
+  }
+  assert.ok(sawPass, 'a successful mounted charge starts a pass-through manoeuvre');
+});
+
+test('horse archers re-evaluate danger from multiple enemies while keeping manual orders authoritative', () => {
+  const { b, me, foe } = duel('horseArcher', 'charger', 4);
+  me.stun = 0; me.think = 0; foe.stun = 0; foe.think = 0; foe.cd = 0;
+  const nearby = [...b.island.tiles.values()].filter((tile) => !tile.wall && !tile.tree && tile !== me.tile && tile.h === me.tile.h);
+  const extras = nearby.sort((a, c) => {
+    const pa = toWorld(a), pc = toWorld(c);
+    return Math.abs(Math.hypot(pa.x - me.x, pa.z - me.z) - 3.2) - Math.abs(Math.hypot(pc.x - me.x, pc.z - me.z) - 3.2);
+  }).slice(0, 2);
+  extras.forEach((tile, i) => {
+    const p = toWorld(tile);
+    b.units.push({ ...foe, id: 1200 + i, x: p.x, z: p.z, tile, hp: UNITS.charger.hp, maxHp: UNITS.charger.hp, fallen: false, foe: me, stun: 0, think: 0, cd: 0 });
+  });
+  for (let i = 0; i < 80; i++) step(b, 0.05);
+  assert.ok(Number.isFinite(me.x) && Number.isFinite(me.z), 'the rider remains on a finite position');
+  assert.ok(tileAt(b, me.x, me.z), 'the rider remains on walkable ground');
+  const destination = [...b.island.tiles.values()].find((tile) => !tile.wall && !tile.tree && tile.h === me.tile.h && tile !== me.tile);
+  assert.ok(destination);
+  const point = toWorld(destination!);
+  order(b, [me.id], point, false, true);
+  assert.equal(me.march, true, 'a direct move order takes over from autonomous kiting');
+});
+
 test('the run is won at the end of the last chapter, and not before', () => {
   const army = start('coast', 1, 13);
   assert.ok(!campaignWon(army));
