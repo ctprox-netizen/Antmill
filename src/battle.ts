@@ -661,9 +661,14 @@ function act(b: Battle, u: Unit, dt: number) {
   // 궁기병: keep moving around the mark instead of standing in a firing line.
   // A direct player order (march/target) always takes precedence over this autonomous kiting.
   if (u.side === 'ally' && u.kind === 'horseArcher' && foe && !u.march && !u.target) {
-    const threat = foesNear(b, u, 3.2).filter((x) => x.side !== u.side);
-    const close = threat.length > 0 || d2(u, foe) < 3.2;
-    if (u.kiteTarget !== foe.id || b.t >= (u.kiteUntil ?? 0) || (u.kiteX !== undefined && d2(u, { x: u.kiteX, z: u.kiteZ ?? 0 }) < 0.55)) {
+    const threat = foesNear(b, u, 4.4);
+    const close = threat.length > 0 || d2(u, foe) < 4.4;
+    // If the foe has closed in while we were following an old orbit point, refresh it
+    // immediately unless that point still clearly opens the gap.
+    const kitePoint = u.kiteX === undefined ? null : { x: u.kiteX, z: u.kiteZ ?? 0 };
+    const currentGap = d2(u, foe), plannedGap = kitePoint ? d2(kitePoint, foe) : -Infinity;
+    const needsFlee = close && (!kitePoint || plannedGap < currentGap + 0.75);
+    if (u.kiteTarget !== foe.id || b.t >= (u.kiteUntil ?? 0) || needsFlee || (kitePoint && d2(u, kitePoint) < 0.55)) {
       const dir = u.kiteDir ?? (u.id % 2 ? 1 : -1);
       const candidates = [...hops(b, u.tile, 5)].filter((t) => t !== u.tile && !t.tree && !t.wall);
       let best: { x: number; z: number } | null = null, bestScore = Infinity;
@@ -673,7 +678,7 @@ function act(b: Battle, u: Unit, dt: number) {
         const enemies = b.units.filter((x) => alive(x) && x.side !== u.side && x.rising <= 0);
         const nearest = enemies.reduce((m, x) => Math.min(m, d2(p, x)), Infinity);
         const cross = (p.x - foe.x) * (u.z - foe.z) - (p.z - foe.z) * (u.x - foe.x);
-        const desired = close ? 5.4 : 4.7;
+        const desired = close ? 5.8 : 5.0;
         // Prefer a safe firing distance and a consistent clockwise/counter-clockwise orbit.
         const score = Math.abs(range - desired) * 2 + Math.max(0, 3.0 - nearest) * 5
           - Math.sign(cross || dir) * dir * 0.18 - (tile === u.tile ? 0.15 : 0);
