@@ -350,13 +350,16 @@ test('AUDIT: cavalry matchup samples and horse-archer spacing', () => {
   };
   for (const [kind, enemy] of [['horseArcher','skeleton'],['horseArcher','charger'],['hunter','skeleton'],['lancer','skeleton']] as [UnitKind,UnitKind][]) {
     const rows = Array.from({length:24}, (_,i)=>sample(kind,enemy,i+1));
-    console.log('CAVALRY_AUDIT', kind, 'vs', enemy, JSON.stringify({
+    const stats = {
       wins: rows.filter(x=>x.win).length, losses: rows.filter(x=>x.loss).length,
       draws: rows.filter(x=>!x.win&&!x.loss).length,
       meanShots: rows.reduce((a,x)=>a+x.shots,0)/rows.length,
       meanHits: rows.reduce((a,x)=>a+x.hits,0)/rows.length,
       meanMinGap: rows.reduce((a,x)=>a+x.minGap,0)/rows.length
-    }));
+    };
+    console.log('CAVALRY_AUDIT', kind, 'vs', enemy, JSON.stringify(stats));
+    if (kind === 'horseArcher' && enemy === 'skeleton')
+      assert.ok(stats.meanMinGap > 2.6, 'horse archers should react before being dragged into melee');
   }
 });
  
