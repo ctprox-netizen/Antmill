@@ -34,6 +34,9 @@ jobs:
         with:
           name: github-pages-${{ github.run_id }}-${{ github.run_attempt }}
           path: dist
+      # GitHub's artifact metadata can lag behind the successful upload by a few seconds.
+      - name: Wait for Pages artifact metadata
+        run: sleep 20
       - id: deploy
         uses: actions/deploy-pages@v4
         with:
