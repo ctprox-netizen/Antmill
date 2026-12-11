@@ -929,3 +929,63 @@ svg.ic { width: 1.2em; height: 1.2em; vertical-align: -0.24em; margin-right: .3e
  #begin .card-draw { min-height:64px; padding:6px 9px; } #begin .list > .hint { padding:6px 10px; }
  #begin footer button { min-height:38px; padding:5px 16px; }
 }
+
+/* Initial draft: subdued medieval wood, parchment and brass; compact one-screen layout. */
+#begin.begin-light {
+  --ink:#eadbb8; --dim:#b9a783; --faint:#8d7b5d; --panel:#352719; --well:#2a2017;
+  --well-on:#493522; --line:#715535; --line2:rgba(197,160,98,.22); --rim:#9b7135;
+  --btn:#493522; --btn2:#806039; --primary:#d5a84d; --on-primary:#24170b; --hi:#c49a4d; --note:#d6b36b;
+  color:#eadbb8; background:linear-gradient(145deg,#493522,#2d2117 62%,#241a13);
+  border:3px solid #b88b3f;
+  box-shadow:0 12px 34px rgba(0,0,0,.42),inset 0 0 0 1px rgba(255,224,159,.16);
+}
+#begin.begin-light h1 { color:#f0d89e; text-shadow:0 2px 3px #170f09; }
+#begin .roster { grid-template-columns:minmax(0,1.08fr) minmax(0,.92fr); gap:10px; }
+#begin .stage { grid-template-columns:minmax(0,.92fr) minmax(0,1.08fr); background:linear-gradient(135deg,#3a2a1c,#2b2017); border:1px solid #785b37; padding:8px; gap:8px; }
+#begin .stage .model { background:radial-gradient(circle at 50% 64%,#52717a 0%,#294653 58%,#182a31 100%); border:1px solid #80623b; box-shadow:inset 0 0 22px rgba(0,0,0,.35); }
+#begin .stage .stats { padding:3px 5px; color:#eadbb8; }
+#begin .stats h2 { color:#f0d89e; }
+#begin .stats .sub, #begin .stats .stat span { color:#b9a783; }
+#begin .stats .stat { border-color:rgba(197,160,98,.22); padding:3px 0; }
+#begin .stats .stat b { color:#f0e4c7; }
+#begin .stats .note { color:#d6b36b; }
+#begin .model-xp .xp-row { color:#eadbb8; }
+#begin .list { gap:7px; }
+#begin .list > .hint { margin:0 0 1px; padding:7px 10px; color:#f0d89e; background:linear-gradient(90deg,#60472b,#493522); border:1px solid #806039; border-radius:8px; }
+#begin .draw { gap:7px; }
+#begin .card-draw {
+  display:grid; grid-template-columns:38px minmax(0,1fr) auto; grid-template-rows:auto 1fr;
+  align-items:center; gap:2px 10px; min-height:76px; padding:7px 10px;
+  border:1.5px solid #806039; border-radius:9px;
+  color:#eadbb8; background:linear-gradient(110deg,#403020,#302319);
+  box-shadow:inset 0 1px 0 rgba(255,225,160,.07),0 2px 5px rgba(0,0,0,.18);
+}
+#begin .card-draw.elite { border-color:#a98b55; background:linear-gradient(110deg,#4a3b2b,#36291f); }
+#begin .card-draw[aria-pressed="true"] { border:2px solid #e0b957; background:linear-gradient(110deg,#594328,#42301e); box-shadow:0 0 0 1px rgba(224,185,87,.18),inset 0 0 14px rgba(224,185,87,.1); }
+#begin .draw-role { grid-column:2; grid-row:1; color:#c9ad78; font-size:11px; font-weight:800; }
+#begin .draw-unit-face { grid-column:1; grid-row:1 / span 2; width:38px; height:48px; display:grid; place-items:center; border-radius:6px; background:radial-gradient(circle at 50% 45%,#536b70,#253a3d); border:1px solid #806039; overflow:hidden; }
+#begin .draw-unit-face img { width:100%; height:100%; object-fit:contain; }
+#begin .draw-tier { grid-column:2; grid-row:2; justify-self:start; align-self:center; padding:2px 0; color:#eadbb8; font-size:13px; font-weight:750; white-space:nowrap; background:none; }
+#begin .draw-check { grid-column:3; grid-row:1 / span 2; display:none; color:#f0d89e; font-size:11px; font-weight:800; }
+#begin .card-draw[aria-pressed="true"] .draw-check { display:block; }
+#begin footer { padding-top:0; flex-shrink:0; }
+#begin footer button { min-height:40px; border-radius:8px; padding:6px 18px; font-weight:800; }
+#begin #reroll { background:linear-gradient(#57432d,#3c2b1c); border:1px solid #9b7848; color:#eadbb8; }
+#begin #go { min-width:100px; background:linear-gradient(#f1d27d,#c18b32); color:#2b1c0c; border:1px solid #e0bb62; box-shadow:0 2px 0 #805b25,0 4px 9px rgba(0,0,0,.25); }
+#begin.sheet.wide { height:min(calc(100% - 20px), calc(100dvh - 20px)); max-height:calc(100dvh - 20px); padding:14px 16px 12px; gap:7px; }
+#begin .roster { flex:1; min-height:0; }
+@media (max-height:700px) {
+  #begin.sheet.wide { padding:10px 14px 8px; gap:5px; }
+  #begin.begin-light h1 { font-size:22px; padding:0 0 2px; }
+  #begin .roster { gap:8px; }
+  #begin .stage { padding:6px; gap:6px; }
+  #begin .stats .stat { padding:2px 0; font-size:13px; }
+  #begin .stats .sub { margin:1px 0 3px; }
+  #begin .card-draw { min-height:65px; padding:5px 8px; }
+  #begin .draw-unit-face { width:34px; height:42px; }
+  #begin footer button { min-height:36px; padding:4px 15px; }
+}
+@media (max-width:720px) {
+  #begin .roster { grid-template-columns:minmax(0,1fr) minmax(0,.95fr); }
+  #begin .stage { grid-template-columns:minmax(0,.85fr) minmax(0,1.15fr); }
+}
