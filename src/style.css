@@ -1075,3 +1075,36 @@ svg.ic { width: 1.2em; height: 1.2em; vertical-align: -0.24em; margin-right: .3e
   .recruit-detail-head h2 { font-size:15px; }
   .recruit-note,.recruit-stat { font-size:10px; }
 }
+
+/* Merchant stall shop: illustrated roadside stall, selectable relics and details. */
+#village.merchant-shop{width:calc(100% - 20px);max-width:980px;max-height:calc(100% - 20px);gap:8px}
+#village.merchant-shop #village-title{font-size:22px;color:var(--title-ink)}
+#village.merchant-shop #village-text{margin:0;color:var(--dim);font-size:13px}
+#village-hire.merchant-market{display:grid;grid-template-columns:minmax(145px,.78fr) minmax(190px,1fr) minmax(210px,1.08fr);gap:10px;min-height:0;align-items:stretch}
+.merchant-vendor,.merchant-goods,.merchant-detail{position:relative;min-width:0;min-height:0;border:1px solid var(--line);border-radius:12px;background:linear-gradient(155deg,#493522,#241a13 80%);overflow:hidden}
+.merchant-vendor{display:flex;flex-direction:column;align-items:center;justify-content:flex-end;padding:10px;color:#f0d8a4;text-align:center}
+.merchant-canopy{position:absolute;top:8px;left:4%;width:92%;height:38px;display:flex;overflow:hidden;border:2px solid #a17a43;border-radius:6px 6px 2px 2px;background:#563b25;box-shadow:0 4px 8px #0008}
+.merchant-canopy i{flex:1;border-right:1px solid #8e6839;background:linear-gradient(90deg,#8e6136,#c09a5b 50%,#76502e)}
+.merchant-canopy i:nth-child(even){background:linear-gradient(90deg,#493d31,#78664c 50%,#3c3027)}
+.merchant-lantern{position:absolute;top:48px;left:12px;width:12px;height:28px;border:2px solid #b58a45;border-radius:5px;background:#f6c86a;box-shadow:0 0 18px #ffc65b}
+.merchant-person{position:absolute;top:52px;left:50%;transform:translateX(-50%);width:100px;height:132px}
+.merchant-hood{position:absolute;left:20px;top:0;width:62px;height:70px;border-radius:48% 48% 35% 35%;background:linear-gradient(130deg,#94724a,#473322 70%);border:2px solid #b18b54}
+.merchant-face{position:absolute;z-index:1;left:33px;top:23px;width:37px;height:47px;border-radius:45% 45% 48% 48%;background:linear-gradient(110deg,#d0a16c,#8a5d3c);box-shadow:inset -5px -2px 0 #68452e}
+.merchant-face b{position:absolute;left:8px;top:13px;width:4px;height:3px;border-radius:50%;background:#241a13;box-shadow:15px 0 #241a13}
+.merchant-face i{position:absolute;left:7px;bottom:0;width:25px;height:15px;border-radius:0 0 12px 12px;background:#4b3024}
+.merchant-cloak{position:absolute;left:5px;top:60px;width:90px;height:70px;border-radius:42px 42px 8px 8px;background:linear-gradient(100deg,#755234,#34261c 60%,#8c6740);border:2px solid #a17a43}
+.merchant-counter{position:absolute;bottom:43px;left:0;right:0;height:22px;border-top:3px solid #bd9250;background:repeating-linear-gradient(90deg,#6e4829 0 18px,#50331f 18px 22px);box-shadow:0 -5px 12px #0008}
+.merchant-greeting{z-index:1;font-size:14px}.merchant-vendor small{z-index:1;color:#c7ad7d;font-size:10px}
+.merchant-goods{display:grid;grid-template-columns:1fr 1fr;gap:8px;align-content:center;padding:9px;background:linear-gradient(145deg,#33251a,#211811)}
+.merchant-item{min-width:0;min-height:160px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:5px;padding:8px 5px;border:1px solid var(--line2);border-radius:9px;background:linear-gradient(160deg,#55402b,#2d2117);color:inherit;font:inherit}
+.merchant-item.selected{border:2px solid var(--hi);box-shadow:0 0 14px #d6a34b55,inset 0 0 12px #d6a34b20}
+.merchant-item .art{width:72px;height:72px;display:grid;place-items:center;border:1px solid #a77e42;border-radius:50%;background:radial-gradient(circle,#80633a,#302318 72%)}
+.merchant-item .art svg{width:58px;height:58px}.merchant-item b{font-size:12px;text-align:center}.merchant-item small{color:var(--hi);font-weight:800}.merchant-item span{color:var(--dim);font-size:10px}
+.merchant-detail{display:flex;flex-direction:column;align-items:center;gap:7px;padding:12px;text-align:center;background:linear-gradient(160deg,#493522,#261b13)}
+.merchant-detail>small{color:#c6aa78;font-size:10px}.merchant-relic-art{width:88px;height:88px;display:grid;place-items:center;border:2px solid #a77e42;border-radius:12px;background:radial-gradient(circle,#8b6b3d,#302318 72%);box-shadow:0 5px 12px #0007}
+.merchant-relic-art svg{width:70px;height:70px}.merchant-rarity{font-size:10px;color:#d1b36f}.merchant-detail h2{margin:0;font-size:17px;color:var(--title-ink)}
+.merchant-detail p{margin:0;color:#e0d0b2;font-size:12px;line-height:1.4}.merchant-detail .merchant-drawback{color:#d99b83;font-size:10px}.merchant-fit{color:#9dc78b;font-size:10px}
+.merchant-price{width:100%;display:flex;justify-content:space-between;align-items:center;margin-top:auto;padding-top:8px;border-top:1px solid var(--line);color:#c9b184;font-size:11px}.merchant-price b{color:var(--hi);font-size:15px}.merchant-buy{width:100%;min-height:42px}.merchant-buy:disabled{opacity:.45}
+.shop-soldout{grid-column:1/-1;color:var(--dim);text-align:center}#village.merchant-shop footer{flex-shrink:0}
+@media(max-width:650px){#village.merchant-shop{padding:11px;gap:6px}#village-hire.merchant-market{grid-template-columns:minmax(86px,.55fr) minmax(0,1fr) minmax(118px,1fr);gap:5px}.merchant-vendor{padding:5px}.merchant-canopy{height:26px}.merchant-person{transform:translateX(-50%) scale(.72);transform-origin:top center;top:40px}.merchant-counter{bottom:36px}.merchant-greeting{font-size:11px}.merchant-vendor small{font-size:8px}.merchant-goods{gap:5px;padding:5px}.merchant-item{min-height:128px;padding:5px 2px;gap:3px}.merchant-item .art{width:48px;height:48px}.merchant-item .art svg{width:39px;height:39px}.merchant-item b,.merchant-item small{font-size:10px}.merchant-detail{padding:7px 5px;gap:4px}.merchant-relic-art{width:58px;height:58px}.merchant-relic-art svg{width:45px;height:45px}.merchant-detail h2{font-size:13px}.merchant-detail p{font-size:10px}.merchant-price{font-size:9px;padding-top:4px}.merchant-price b{font-size:11px}.merchant-buy{min-height:34px;padding:5px;font-size:11px}}
+@media(max-height:500px){#village.merchant-shop{padding:8px 12px;gap:5px}.merchant-person{transform:translateX(-50%) scale(.68);transform-origin:top center}.merchant-item{min-height:112px}.merchant-item .art{width:48px;height:48px}.merchant-relic-art{width:54px;height:54px}.merchant-detail{gap:3px;padding:6px}}
