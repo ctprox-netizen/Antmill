@@ -860,6 +860,7 @@ function renderSetup() {
 $('start').onclick = () => {
   chargeTold = false;
   beforeFight = freeze(army);
+  $('retreat-flag').hidden = false;
   battle = startBattle(makeIsland(islandSeed(), here()?.field ?? 'coast'), army, islandSeed(), here()?.type === 'boss', here()?.elite ?? here()?.type === 'elite', here()?.goal, hostHere() ?? undefined);
   view.show(battle);
   show('hud');
@@ -983,6 +984,7 @@ const COACH = {
   },
 };
 function startTutorial() {
+  $('retreat-flag').hidden = true;
   demo = false;
   army = newArmy(2, ['conscript', 'conscript', 'highlander', 'woodsman'], 4242);
   battle = startBattle(makeIsland(4242, 'coast'), army, 4242);
@@ -1083,6 +1085,7 @@ function startTest() {
   show('hud');
   $('hud-relics').hidden = true;
   $('test-quit').hidden = false;
+  $('retreat-flag').hidden = true;
   testing = true;
   fighting = true;
   paused = false;
@@ -1105,6 +1108,53 @@ function testEnd(won: boolean | null) {
   show('test');
 }
 $('test-quit').onclick = () => testEnd(null);
+
+// Campaign retreat flag: pause first, then choose a safe destination.
+let retreatWasPaused = false;
+const retreatMenu = $('retreat-menu');
+$('retreat-flag').onclick = () => {
+  if (!fighting || testing || tutorial) return;
+  retreatWasPaused = paused;
+  setPaused(true);
+  retreatMenu.hidden = false;
+};
+$('retreat-cancel').onclick = () => {
+  retreatMenu.hidden = true;
+  setPaused(retreatWasPaused);
+};
+$('retreat-restart').onclick = () => {
+  if (!beforeFight) return;
+  army = thaw(beforeFight);
+  chargeTold = false;
+  battle = startBattle(makeIsland(islandSeed(), here()?.field ?? 'coast'), army, islandSeed(), here()?.type === 'boss', here()?.elite ?? here()?.type === 'elite', here()?.goal, hostHere() ?? undefined);
+  view.show(battle);
+  retreatMenu.hidden = true;
+  show('hud');
+  relicRow($('hud-relics'));
+  fighting = true;
+  setPaused(false);
+  select([]);
+  renderCards();
+  updateHud();
+};
+$('retreat-map').onclick = () => {
+  if (beforeFight) army = thaw(beforeFight);
+  retreatMenu.hidden = true;
+  fighting = false;
+  setPaused(false);
+  showMap();
+};
+$('retreat-title').onclick = () => {
+  if (beforeFight) army = thaw(beforeFight);
+  retreatMenu.hidden = true;
+  fighting = false;
+  setPaused(false);
+  keep('here');
+  showTitle();
+};
+addEventListener('keydown', (e) => {
+  if (e.key === 'Escape' && !retreatMenu.hidden) $('retreat-cancel').click();
+});
 let coachStep = -1; // -1: no guide showing
 const coachSaw = { ordered: false, looked: false };
 function coach(step: number) {
