@@ -323,9 +323,9 @@ test('a chaser turns on a foe that is clearly closer, but not one only slightly 
 });
 
 /** A quiet battle with one ally of `a` and one enemy of `e` standing `gap` apart. */
-function duel(a: UnitKind, e: UnitKind, gap: number, seed = 5) {
+function duel(a: UnitKind, e: UnitKind, gap: number, seed = 5, field: 'coast' | 'openfield' = 'coast') {
   const army = start('coast', 1, seed);
-  const b = startBattle(makeIsland(seed), army, seed);
+  const b = startBattle(makeIsland(seed, field), army, seed);
   quiet(b);
   const [me] = b.units.filter((u) => !u.hero);
   for (const u of b.units) if (u !== me) u.fallen = true;
@@ -355,7 +355,7 @@ function centreDuel(b: Battle, me: Unit, foe: Unit) {
 }
 test('AUDIT: cavalry matchup samples and horse-archer spacing', () => {
   const sample = (kind: UnitKind, enemy: UnitKind, seed: number) => {
-    const { b, me, foe } = duel(kind, enemy, 4);
+    const { b, me, foe } = duel(kind, enemy, 4, 5, 'openfield');
     centreDuel(b, me, foe);
     b.rand = rng(seed);
     me.hp = me.maxHp = UNITS[kind].hp; me.stun = 0; me.cd = 0; me.think = 0;
