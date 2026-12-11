@@ -888,9 +888,12 @@ export class Preview {
   frame(dt: number) {
     const w = this.canvas.clientWidth, h = this.canvas.clientHeight;
     if (!w || !h || !this.model) return;
-    if (this.canvas.width !== Math.floor(w * this.renderer.getPixelRatio())) {
+    const px = this.renderer.getPixelRatio();
+    if (this.canvas.width !== Math.floor(w * px) || this.canvas.height !== Math.floor(h * px)) {
       this.renderer.setSize(w, h, false);
       this.camera.aspect = w / h;
+      // a tall, narrow box widens the view so the figure and its base still fit side to side
+      this.camera.fov = (2 * Math.atan(Math.max(Math.tan(Math.PI / 12), Math.tan(Math.PI / 18) / this.camera.aspect)) * 180) / Math.PI;
       this.camera.updateProjectionMatrix();
     }
     this.turn += dt * 0.7;
