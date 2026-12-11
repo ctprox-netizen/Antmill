@@ -413,6 +413,9 @@ export function order(b: Battle, ids: number[], c: { x: number; z: number }, ins
     u.homing = false;
     u.foe = null;
     u.target = null;
+    // A fresh player order cancels any autonomous cavalry manoeuvre immediately.
+    u.kiteX = u.kiteZ = undefined; u.kiteUntil = 0; u.kiteTarget = undefined;
+    u.wheelPhase = undefined; u.wheelTarget = undefined; u.wheelUntil = 0;
     if (instant) { u.x = u.post!.x; u.z = u.post!.z; u.tile = tileAt(b, u.x, u.z)!; u.facing = Math.atan2(fx, fz); }
   }
 }
