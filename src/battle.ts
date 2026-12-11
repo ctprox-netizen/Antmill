@@ -218,25 +218,23 @@ export function startBattle(island: Island, army: Army, seed: number, boss = fal
   return b;
 }
 
-/** 오두막: homes form a defensible neighbourhood close to the army's camp. */
+/** 오두막: a few homes between the camp and the graves, apart from each other. */
 function setHuts(b: Battle, r: () => number) {
   const { camp, graves } = b.island, n = HUTS.count[0] + Math.floor(r() * (HUTS.count[1] - HUTS.count[0] + 1));
-  // Keep every home reachable, but favour a compact cluster around the camp so the army can defend them.
+  // Only place huts on ground reachable from camp; keep a clear gap between homes.
   const reach = new Set<Tile>([camp]), todo = [camp];
   while (todo.length) for (const m of steps(b.island, todo.pop()!)) if (!reach.has(m)) { reach.add(m); todo.push(m); }
-  const ok = [...reach].filter((t) => !t.wall && !t.tree && t.ramp < 0 && dist(t, camp) >= 4 && dist(t, camp) <= 7 && graves.every((g) => dist(t, g) >= 2));
+  const ok = [...reach].filter((t) => !t.wall && !t.tree && t.ramp < 0 && dist(t, camp) >= 3 && graves.every((g) => dist(t, g) >= 2));
   const max = Math.round(HUTS.hp * (1 + 0.08 * (b.n - 1)));
   b.huts = [];
   for (let i = 0; i < n && ok.length; i++) {
-    // Prefer tiles near homes already placed; allow adjacent homes so they read as a small settlement.
-    const near = b.huts!.length ? ok.filter((t) => b.huts!.some((h) => dist(t, h.tile) <= 3)) : ok;
-    const pool = near.length ? near : ok;
-    const t = pool[Math.floor(r() * pool.length)];
+    const far = ok.filter((t) => b.huts!.every((h) => dist(t, h.tile) >= 3));
+    const from = far.length ? far : ok;
+    const t = from[Math.floor(r() * from.length)];
     ok.splice(ok.indexOf(t), 1);
     b.huts.push({ ...toWorld(t), tile: t, hp: max, max });
   }
 }
-
 /** A goal island's own setup. */
 function setGoal(b: Battle, goal: GoalKind, r: () => number) {
   b.goal = goal;
