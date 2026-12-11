@@ -525,6 +525,7 @@ const people = (o: Origin) => ORIGINS[o].name.split(' ')[0];
 const repText = (o: Origin) => `${people(o)} ${REP.names[rankOf(army, o)]}`;
 function showVillage(v: Place) {
   show('village');
+  $('village').classList.remove('merchant-shop');
   $('village').classList.add('village-recruit');
   const o = ORIGINS[v.origin!], kind = o.recruit, unit = UNITS[kind];
   const cost = hireCost(army, v.origin);
