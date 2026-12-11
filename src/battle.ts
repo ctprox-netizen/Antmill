@@ -639,7 +639,7 @@ function act(b: Battle, u: Unit, dt: number) {
       // Pick a reachable flank position on the same walkable land, not a blind point beyond a cliff or shoreline.
       const dx = u.x - mark.x, dz = u.z - mark.z, len = Math.hypot(dx, dz) || 1;
       const side = u.id % 2 ? 1 : -1;
-      const candidates = [...hops(b, u.tile, 5)].filter((tile) => !tile.tree && !tile.wall);
+      const candidates = [...hops(b, u.tile, 7)].filter((tile) => !tile.tree && !tile.wall);
       let best: { x: number; z: number } | null = null, score = Infinity;
       for (const tile of candidates) {
         const p = toWorld(tile), gap = d2(p, mark);
@@ -650,7 +650,7 @@ function act(b: Battle, u: Unit, dt: number) {
         if (value < score) { score = value; best = p; }
       }
       if (best) {
-        u.wheelPhase = 'turn'; u.wheelX = best.x; u.wheelZ = best.z; u.wheelUntil = b.t + 2.0;
+        u.wheelPhase = 'turn'; u.wheelX = best.x; u.wheelZ = best.z; u.wheelUntil = b.t + 5.0;
       } else { u.wheelPhase = undefined; u.wheelTarget = undefined; u.wheelUntil = 0; u.run = 0; }
     } else {
       const turn = { x: u.wheelX ?? mark.x, z: u.wheelZ ?? mark.z };
@@ -1137,7 +1137,7 @@ function strike(b: Battle, u: Unit, o: Unit) {
       }
       if (pass) {
         u.wheelPhase = 'pass'; u.wheelTarget = o.id; u.wheelX = pass.x; u.wheelZ = pass.z;
-        u.wheelUntil = b.t + 2.2;
+        u.wheelUntil = b.t + 5.0;
       }
     }
   }
