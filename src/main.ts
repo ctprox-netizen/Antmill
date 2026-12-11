@@ -568,6 +568,7 @@ function showVillage(v: Place) {
 /** A camp or a meeting on the road: two choices, one to take. The village panel shows it. */
 function showStop(p: Place, said = '') {
   show('village');
+  $('village').classList.remove('village-recruit');
   const ev = p.type === 'event' ? EVENTS[p.event!] : null;
   $('village-title').textContent = ev ? ev.name : '야영지';
   $('village-text').textContent = said || (ev ? ev.text : '휴식: 하나 선택');
@@ -662,14 +663,32 @@ function relicStop(p: Place, said: string) {
   const ware = wares(army, p);
   keep();
   $('village-gold').textContent = `금 ${army.gold} · 병사 ${army.soldiers.length}/${armyCap(army)}명 · 유물 ${army.relics.length}개`;
-  $('village-hire').className = 'relics';
-  if (p.stock <= 0) { $('village-text').textContent = said || EVENTS[p.event!].text; $('village-hire').replaceChildren(); return; }
+  if (p.stock <= 0) { $('village-text').textContent = said || EVENTS[p.event!].text; $('village-hire').className = 'relics'; $('village-hire').replaceChildren(el('p', { className: 'shop-soldout' }, '오늘의 거래는 모두 끝났습니다.')); return; }
   const pick = (i: 0 | 1) => { const had = army.relics.length; const r = meet(army, p, i); if (army.relics.length > had) noteRelic(localStorage, army.relics[had]); keep(); showStop(p, r); };
-  if (p.event === 'merchant')
-    $('village-hire').replaceChildren(...ware.map((r, i) => relicCard(r, { price: price(r), fit: fits(army, r) && RELICS[r].fit !== 'hero', disabled: !canChoose(army, p, i as 0 | 1), onclick: () => pick(i as 0 | 1) })));
-  else
-    $('village-hire').replaceChildren(...(ware[0] ? [relicCard(ware[0], { fit: fits(army, ware[0]) && RELICS[ware[0]].fit !== 'hero', onclick: () => pick(0) })] : []),
-      el('button', { className: 'relic sell', onclick: () => pick(1) }, el('b', {}, '내다 판다'), el('p', {}, `금 +${RELIC_DROP.ruinsGold}`)));
+  if (p.event === 'merchant') {
+    $('village').classList.add('merchant-shop');
+    $('village-title').textContent = '떠돌이 상인';
+    $('village-text').textContent = said || '먼 길을 오셨군. 쓸 만한 물건을 골라 보시오.';
+    $('village-hire').className = 'merchant-market';
+    let selected: 0 | 1 = 0;
+    const vendor = el('div', { className: 'merchant-vendor' });
+    vendor.innerHTML = '<div class="merchant-lantern"></div><div class="merchant-canopy"><i></i><i></i><i></i><i></i><i></i></div><div class="merchant-person"><div class="merchant-hood"></div><div class="merchant-face"><b></b><i></i></div><div class="merchant-cloak"></div></div><div class="merchant-counter"></div>';
+    vendor.append(el('b', { className: 'merchant-greeting' }, '떠돌이 상인'), el('small', {}, '희귀한 물건을 찾으십니까?'));
+    const cards = el('div', { className: 'merchant-goods' });
+    const detail = el('div', { className: 'merchant-detail' });
+    const refreshDetail = () => {
+      const r = ware[selected], d = RELICS[r], cost = price(r), canBuy = canChoose(army, p, selected);
+      const art = el('div', { className: 'merchant-relic-art' }); art.innerHTML = RELIC_ART[r];
+      detail.replaceChildren(el('small', {}, '상인이 추천하는 물품'), art, el('span', { className: 'merchant-rarity' }, '◆'.repeat(d.tier) + ' ' + (d.tier === 3 ? '전설' : d.tier === 2 ? '희귀' : '일반')), el('h2', {}, d.name), el('p', {}, d.note), ...(d.cost ? [el('p', { className: 'merchant-drawback' }, '단점 · ' + d.cost)] : []), ...(fits(army, r) && d.fit !== 'hero' ? [el('span', { className: 'merchant-fit' }, '✓ 현재 부대와 잘 맞는 유물')] : []), el('div', { className: 'merchant-price' }, el('span', {}, '판매 가격'), el('b', {}, '◉ ' + cost + ' 금')), el('button', { className: 'primary merchant-buy', type: 'button', disabled: !canBuy, onclick: () => pick(selected) }, canBuy ? '구매하기' : army.gold < cost ? '금화 부족' : '구매 불가'));
+      cards.querySelectorAll<HTMLButtonElement>('.merchant-item').forEach((card, i) => { card.classList.toggle('selected', i === selected); card.setAttribute('aria-pressed', String(i === selected)); });
+    };
+    ware.forEach((r, i) => { const d = RELICS[r], art = el('div', { className: 'art' }); art.innerHTML = RELIC_ART[r]; cards.append(el('button', { className: 'merchant-item', type: 'button', onclick: () => { selected = i as 0 | 1; refreshDetail(); } }, art, el('b', {}, d.name), el('small', {}, '금 ' + price(r)), el('span', {}, fits(army, r) && d.fit !== 'hero' ? '부대 추천' : '티어 ' + d.tier))); });
+    $('village-hire').replaceChildren(vendor, cards, detail); refreshDetail();
+    $('village-gold').textContent = `보유 금화 ${army.gold} · 부대 ${army.soldiers.length}/${armyCap(army)}명 · 유물 ${army.relics.length}개`;
+  } else {
+    $('village').classList.remove('merchant-shop'); $('village-hire').className = 'relics';
+    $('village-hire').replaceChildren(...(ware[0] ? [relicCard(ware[0], { fit: fits(army, ware[0]) && RELICS[ware[0]].fit !== 'hero', onclick: () => pick(0) })] : []), el('button', { className: 'relic sell', onclick: () => pick(1) }, el('b', {}, '내다 판다'), el('p', {}, `금 +${RELIC_DROP.ruinsGold}`)));
+  }
 }
 
 // ---------- the army roster, promotions; before a battle or from the map ----------
