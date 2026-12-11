@@ -211,16 +211,8 @@ const hostCount = (h: Host) => {
 const hostTiers = (h: Host) => { const t = h.tiers.flat(); const lo = Math.min(...t), hi = Math.max(...t); return `${lo === hi ? lo : `${lo}~${hi}`}티어`; };
 const deadName = (k: UnitKind) => SHORT[k] ?? UNITS[k].name;
 const hostShort = (h: Host) => `${hostCount(h).map(([k, c]) => `${deadName(k)} ${c}`).join('·')} · ${hostTiers(h)}`;
-/** The whole host: each wave, how strong, and what beats what. */
-const hostFull = (h: Host, goal?: GoalKind) => {
-  const waves = h.waves.map((w, i) => {
-    const n = new Map<string, number>();
-    w.forEach((k, j) => { const key = `${deadName(k)}${h.tiers[i][j] > 1 ? `(${h.tiers[i][j]})` : ''}`; n.set(key, (n.get(key) ?? 0) + 1); });
-    return `${i + 1}진 ${[...n].map(([k, c]) => `${k} ${c}`).join(' ')}`;
-  });
-  const extra = goal === 'hunt' ? ['표적 주술사 3'] : [];
-  return `<span class="host">${[...waves, ...extra].join(' / ')}</span><span class="host">상성 ${hostBanes(h)} · 괄호는 티어</span>`;
-};
+/** The weak spots of a host, in a word each: 돌격→창 */
+const hostBane = (h: Host) => { const t = hostCount(h).filter(([k]) => COUNTERS[k]).map(([k]) => `${deadName(k)}→${COUNTERS[k]!.bane}`); return t.length ? ` · 상성 ${t.join(', ')}` : ''; };
 const hostBanes = (h: Host) => hostCount(h).filter(([k]) => COUNTERS[k]).map(([k]) => `${deadName(k)}→${COUNTERS[k]!.bane}${COUNTERS[k]!.prey ? `(${COUNTERS[k]!.prey}에 강함)` : ''}`).join(' · ') || '없음';
 
 /** What a kind's stats do, one short line each. */
@@ -477,13 +469,13 @@ function showMap() {
     const what = p.type === 'village' ? `${repText(p.origin!)} · 병사 고용 (금 ${hireCost(army, p.origin)})` : p.type === 'camp' ? `훈련(경험치 +${CAMP.drillXp}) 또는 금 +${CAMP.forageGold}`
       : p.event === 'merchant' ? '유물 상점' : p.event === 'ruins' ? '유물 1개: 획득 또는 판매' : p.type === 'event' ? '사건: 둘 중 하나 선택'
       : p.goal ? `${GOALS[p.goal].note} · 보상: ${GOALS[p.goal].reward}` : p.type === 'elite' ? `${ELITES[p.elite!].name} · 대장 ${UNITS[ELITES[p.elite!].captain].name} · 이기면 2티어 병사 구출` : p.type === 'boss' ? `장의 끝 · ${below}` : below;
-    const scout = host ? hostFull(host, p.goal) : '';
+    const scout = host ? hostBane(host) : ''; // the map tells only what decides the pick; the whole host is on the sortie screen
     const tell = () => {
       for (const o of svg.querySelectorAll('.chosen')) o.classList.remove('chosen');
       g.classList.add('chosen');
       $('map-gold').hidden = false;
       $('map-stats').hidden = true;
-      $('map-gold').innerHTML = `<b>${name}</b>${what ? ` · ${what}` : ''}${reachable ? ' <small>· 다시 누르면 출발</small>' : ''}${scout}`;
+      $('map-gold').innerHTML = `<b>${name}</b>${what ? ` · ${what}` : ''}${scout}${reachable ? ' <small>· 다시 눌러 출발</small>' : ''}`;
       // laid over the map, never under the footer (the map would shrink): on the half away from the tapped place
       const box = $('route').getBoundingClientRect(), sheet = $('map').getBoundingClientRect(), at = g.getBoundingClientRect(), info = $('map-gold').style;
       const low = at.top + at.height / 2 > box.top + box.height / 2;
