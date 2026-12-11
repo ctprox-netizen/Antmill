@@ -484,6 +484,12 @@ function showMap() {
       $('map-gold').hidden = false;
       $('map-stats').hidden = true;
       $('map-gold').innerHTML = `<b>${name}</b>${what ? ` · ${what}` : ''}${reachable ? ' <small>· 다시 누르면 출발</small>' : ''}${scout}`;
+      // laid over the map, never under the footer (the map would shrink): on the half away from the tapped place
+      const box = $('route').getBoundingClientRect(), sheet = $('map').getBoundingClientRect(), at = g.getBoundingClientRect(), info = $('map-gold').style;
+      const low = at.top + at.height / 2 > box.top + box.height / 2;
+      info.left = `${box.left - sheet.left + 6}px`; info.width = `${box.width - 12}px`; info.maxHeight = `${box.height - 12}px`;
+      info.top = low ? `${box.top - sheet.top + 6}px` : '';
+      info.bottom = low ? '' : `${sheet.bottom - box.bottom + 6}px`;
     };
     g.addEventListener('click', () => {
       if (reachable && (big === 1 || g.classList.contains('chosen'))) return enter(i);
