@@ -369,8 +369,33 @@ test('AUDIT: lancer and knight both complete pass-and-wheel manoeuvres over vari
     for (let seed = 1; seed <= 24; seed++) {
       const { b, me, foe } = duel(kind, 'skeleton', 4);
       b.rand = rng(seed);
-      me.hp = me.maxHp = UNITS[kind].hp; me.stun = 0; me.cd = 0; me.think = 0;
-      foe.hp = foe.maxHp = 1e6; foe.stun = 1e9; foe.cd = 1e9; foe.think = 1e9;
+      // The generic duel helper offsets x without updating the target tile. For a mounted charge,
+      // place both units on real, level tiles and prove a pass tile is reachable beyond the target.
+      const tiles = [...b.island.tiles.values()].filter((tile) => !tile.wall && !tile.tree && tile.ramp < 0);
+      const reach = (from: typeof tiles[number]) => {
+        const seen = new Set([from]); let edge = [from];
+        for (let n = 0; n < 7; n++) edge = edge.flatMap((tile) => steps(b.island, tile).filter((next) => !seen.has(next) && seen.add(next)));
+        return seen;
+      };
+      let setup: { start: typeof tiles[number]; target: typeof tiles[number] } | undefined;
+      for (const startTile of tiles) {
+        const a = toWorld(startTile), reachable = reach(startTile);
+        for (const targetTile of tiles) {
+          const z = toWorld(targetTile), dx = z.x - a.x, dz = z.z - a.z, len = Math.hypot(dx, dz);
+          if (len < 3.4 || len > 4.8 || startTile.h !== targetTile.h) continue;
+          const passExists = [...reachable].some((passTile) => {
+            const p = toWorld(passTile), along = ((p.x - z.x) * dx + (p.z - z.z) * dz) / len;
+            const lateral = Math.abs((p.x - z.x) * (-dz / len) + (p.z - z.z) * (dx / len));
+            return along >= 1.8 && along <= 4.2 && lateral < 1.2;
+          });
+          if (passExists) { setup = { start: startTile, target: targetTile }; break; }
+        }
+        if (setup) break;
+      }
+      assert.ok(setup, `${kind}: found level start, target and reachable pass lane`);
+      const startAt = toWorld(setup!.start), targetAt = toWorld(setup!.target);
+      Object.assign(me, { x: startAt.x, z: startAt.z, tile: setup!.start, hp: UNITS[kind].hp, maxHp: UNITS[kind].hp, stun: 0, cd: 0, think: 0, run: 0, foe: null, target: null, post: null, march: false });
+      Object.assign(foe, { x: targetAt.x, z: targetAt.z, tile: setup!.target, hp: 1e6, maxHp: 1e6, stun: 1e9, cd: 1e9, think: 1e9 });
       let sawPass = false, sawTurn = false, sawComplete = false;
       for (let i = 0; i < 2400 && !me.fallen; i++) {
         step(b, 0.05);
