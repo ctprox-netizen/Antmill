@@ -307,7 +307,7 @@ export const PRISONERS: UnitKind[] = Object.values(ORIGINS).flatMap((o) => PROMO
 
 /** Settle a battle: xp, gold, a hero for a fallen general, a freed prisoner for an elite island, and the next island. */
 export function settle(army: Army, res: BattleResult, boss: boolean, elite = false, goal?: GoalKind): Report {
-  const kills = [...res.kills.values()].reduce((a, b) => a + b, 0);
+  const kills = [...res.kills.values(), ...res.heroKills.values()].reduce((a, b) => a + b, 0);
   let gold = (res.won ? CAMPAIGN.goldWin + (owns(army, 'bell') ? RELIC_DROP.bellGold : 0) : 0) + kills * CAMPAIGN.goldPerKill;
   if (owns(army, 'contract')) gold -= RELIC_DROP.contractGold; // the sellsword is paid, win or lose
   // a goal island's own reward
