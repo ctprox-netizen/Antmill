@@ -336,18 +336,23 @@ function duel(a: UnitKind, e: UnitKind, gap: number, seed = 5) {
 
 /** Put a test duel in the broad, flat middle of the larger maps rather than at the camp near the shore. */
 function centreDuel(b: Battle, me: Unit, foe: Unit) {
-  const centre = [...b.island.tiles.values()]
+  const centres = [...b.island.tiles.values()]
     .filter((t) => !t.coast && !t.wall && !t.tree && t.h === 0 && t.ramp < 0)
-    .sort((a, z) => Math.hypot(a.q + a.r / 2, a.r * Math.sqrt(3)) - Math.hypot(z.q + z.r / 2, z.r * Math.sqrt(3)))[0];
-  assert.ok(centre, 'a flat central tile exists');
-  const p = toWorld(centre);
-  Object.assign(me, { x: p.x, z: p.z, tile: centre });
-  const target = { x: p.x + 4, z: p.z };
-  const tile = tileAt(b, target.x, target.z);
-  assert.ok(tile && tile.h === centre.h && tile.ramp < 0 && !tile.tree && !tile.wall, 'a clear central approach exists');
-  Object.assign(foe, { ...target, tile });
+    .sort((a, z) => Math.hypot(a.q + a.r / 2, a.r * Math.sqrt(3)) - Math.hypot(z.q + z.r / 2, z.r * Math.sqrt(3)));
+  for (const centre of centres) {
+    const p = toWorld(centre);
+    for (let i = 0; i < 48; i++) {
+      const angle = i * Math.PI * 2 / 48;
+      const target = { x: p.x + 4 * Math.cos(angle), z: p.z + 4 * Math.sin(angle) };
+      const tile = tileAt(b, target.x, target.z);
+      if (!tile || tile.h !== centre.h || tile.ramp >= 0 || tile.tree || tile.wall) continue;
+      Object.assign(me, { x: p.x, z: p.z, tile: centre });
+      Object.assign(foe, { ...target, tile });
+      return;
+    }
+  }
+  assert.fail('a clear central approach exists');
 }
-
 test('AUDIT: cavalry matchup samples and horse-archer spacing', () => {
   const sample = (kind: UnitKind, enemy: UnitKind, seed: number) => {
     const { b, me, foe } = duel(kind, enemy, 4);
