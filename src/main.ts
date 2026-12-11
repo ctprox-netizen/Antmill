@@ -148,11 +148,15 @@ function renderCodex() {
   const stat = (st: (typeof UNITS)[UnitKind], p = 1) =>
     `체력 ${Math.round(st.hp * p)} · 공격 ${Math.round(st.dmg * p * 10) / 10} · ${st.ranged ? `사거리 ${st.range}` : '근접'}${st.def ? ` · 방어 ${st.def}` : ''}${st.eva ? ` · 회피 ${st.eva}` : ''}`;
   $('codex-body').className = codexTab === 'relics' ? 'codex relic-book' : 'codex';
+  $('codex-sub').hidden = true;
   if (codexTab === 'units') {
     treeFromTitle = true;
-    $('codex-hint').textContent = '';
+    // the peoples sit in the head and the hint in the foot, so the tree gets the height between
+    $('codex-hint').textContent = '병종을 눌러 자세히 보기';
     $('codex-body').className = 'codex units';
-    $('codex-body').replaceChildren(el('div', { className: 'tabs sub' }, ...originTabs(renderCodex)), el('p', { className: 'unit-note' }, '병종을 눌러 자세히 보기'), el('div', { className: 'tree' }, treeOf(treeOrigin)));
+    $('codex-sub').hidden = false;
+    $('codex-sub').replaceChildren(...originTabs(renderCodex));
+    $('codex-body').replaceChildren(el('div', { className: 'tree' }, treeOf(treeOrigin)));
   } else if (codexTab === 'relics') {
     // every relic: those ever taken on this device show what they are, the rest only their shape
     const seen = seenRelics(localStorage);
