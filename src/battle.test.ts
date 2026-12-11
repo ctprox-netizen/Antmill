@@ -37,7 +37,7 @@ test('battles end, and nobody walks into the sea or over a cliff', () => {
     for (let seed = 1; seed <= 8; seed++) {
       const army = veteranArmy(origin, seed);
       army.island = 1 + (seed % 4);
-      const b = startBattle(makeIsland(seed), army, seed);
+      const b = startBattle(makeIsland(seed, field), army, seed);
       const was = new Map(b.units.map((u) => [u, u.tile]));
       run(b, 900, (b) => {
         for (const u of b.units) {
@@ -323,7 +323,7 @@ test('a chaser turns on a foe that is clearly closer, but not one only slightly 
 });
 
 /** A quiet battle with one ally of `a` and one enemy of `e` standing `gap` apart. */
-function duel(a: UnitKind, e: UnitKind, gap: number, seed = 5) {
+function duel(a: UnitKind, e: UnitKind, gap: number, seed = 5, field: 'coast' | 'openfield' = 'coast') {
   const army = start('coast', 1, seed);
   const b = startBattle(makeIsland(seed), army, seed);
   quiet(b);
@@ -355,7 +355,7 @@ function centreDuel(b: Battle, me: Unit, foe: Unit) {
 }
 test('AUDIT: cavalry matchup samples and horse-archer spacing', () => {
   const sample = (kind: UnitKind, enemy: UnitKind, seed: number) => {
-    const { b, me, foe } = duel(kind, enemy, 4);
+    const { b, me, foe } = duel(kind, enemy, 4, 5, 'openfield');
     centreDuel(b, me, foe);
     b.rand = rng(seed);
     me.hp = me.maxHp = UNITS[kind].hp; me.stun = 0; me.cd = 0; me.think = 0;
