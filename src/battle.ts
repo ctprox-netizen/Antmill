@@ -584,7 +584,7 @@ function act(b: Battle, u: Unit, dt: number) {
   }
   // 오두막: one of the dead with a hut close and no one living closer turns aside to burn it
   if (b.huts && u.side === 'enemy' && !u.gen && !UNITS[u.kind].ranged && u.rising <= 0) {
-    if (u.think <= 0) {
+    if (u.think <= 0 && (u.hut === undefined || !b.huts[u.hut] || b.huts[u.hut].hp <= 0)) {
       const near = b.huts.filter((h) => h.hp > 0 && d2(u, h) <= HUTS.pull).sort((p, q) => d2(u, p) - d2(u, q))[0];
       const living = b.units.filter((o) => alive(o) && o.side === 'ally').reduce((m, o) => Math.min(m, d2(u, o)), Infinity);
       u.hut = near && d2(u, near) + 0.5 < living ? b.huts.indexOf(near) : undefined;
