@@ -493,6 +493,32 @@ test('a rider charges after a run-up on level ground, rides off, and comes round
   assert.equal(Math.round(blows[1]), plain * 2, 'it rides off and comes round to charge again');
 });
 
+test('cavalry abandons a blocked pass lane, resumes attacking, and can charge again when space opens', () => {
+  const { b, me, foe } = duel('lancer', 'skeleton', 4);
+  me.target = foe; me.foe = foe; me.stun = 0; me.think = 0;
+  foe.stun = 1e9; foe.cd = 9;
+  const before = Math.hypot(me.x - foe.x, me.z - foe.z);
+  // Simulate a pass waypoint that remained unreachable until its timeout.
+  me.wheelPhase = 'pass'; me.wheelTarget = foe.id;
+  me.wheelX = me.x + 20; me.wheelZ = me.z + 20; me.wheelUntil = b.t - 0.1;
+  for (let i = 0; i < 40; i++) step(b, 0.05);
+  assert.equal(me.wheelPhase, undefined, 'stale pass state is cleared');
+  assert.equal(me.wheelTarget, undefined, 'stale target waypoint is cleared');
+  assert.ok(Math.hypot(me.x - foe.x, me.z - foe.z) < before, 'normal pursuit resumes instead of idling');
+  // A fresh charge still creates a new pass manoeuvre once a valid lane exists.
+  const open = duel('lancer', 'skeleton', 0);
+  const spot = [...Array(48)].map((_, i) => ({ x: open.me.x + 3.2 * Math.sin(i / 6), z: open.me.z + 3.2 * Math.cos(i / 6) }))
+    .find((p) => { const tile = tileAt(open.b, p.x, p.z); return tile && tile.h === open.me.tile.h && tile.ramp < 0 && !tile.tree && !tile.wall; });
+  assert.ok(spot, 'find an open level approach');
+  Object.assign(open.foe, { ...spot, tile: tileAt(open.b, spot!.x, spot!.z), stun: 1e9, cd: 9 });
+  let sawPass = false;
+  for (let i = 0; i < 500 && !open.me.fallen && !open.foe.fallen; i++) {
+    step(open.b, 0.05);
+    if (open.me.wheelPhase === 'pass') { sawPass = true; break; }
+  }
+  assert.ok(sawPass, 'a later open lane is used for a fresh charge-through');
+});
+
 test('cavalry charge-through chooses a reachable waypoint beyond the struck target', () => {
   const { b, me, foe } = duel('lancer', 'skeleton', 0);
   const spot = [...Array(48)].map((_, i) => ({ x: me.x + 3.2 * Math.sin(i / 6), z: me.z + 3.2 * Math.cos(i / 6) }))
