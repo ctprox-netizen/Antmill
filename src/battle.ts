@@ -697,21 +697,21 @@ function act(b: Battle, u: Unit, dt: number) {
     const needsFlee = close && (!kitePoint || plannedGap < currentGap + 1.0);
     if (u.kiteTarget !== foe.id || b.t >= (u.kiteUntil ?? 0) || needsFlee || (kitePoint && d2(u, kitePoint) < 0.55)) {
       const dir = u.kiteDir ?? (u.id % 2 ? 1 : -1);
-      const fastThreat = enemies.some((x) => (UNITS[x.kind].mounted || UNITS[x.kind].speed >= 3.5) && d2(u, x) < 6.5);
-      const candidates = [...hops(b, u.tile, 6)].filter((tile) => tile !== u.tile && !tile.tree && !tile.wall);
+      const candidates = [...hops(b, u.tile, 5)].filter((tile) => tile !== u.tile && !tile.tree && !tile.wall);
       let best: { x: number; z: number } | null = null, bestScore = Infinity;
       for (const tile of candidates) {
         const p = toWorld(tile), range = d2(p, foe);
-        if (range < (fastThreat ? 5.2 : 3.8) || range > 7.5) continue;
+        if (range < 3.8 || range > 6.8) continue;
         const nearest = enemies.reduce((m, x) => Math.min(m, d2(p, x)), Infinity);
         const danger = enemies.reduce((sum, x) => {
-          const gap = d2(p, x), fast = UNITS[x.kind].mounted || UNITS[x.kind].speed >= 3.5;
-          return sum + Math.max(0, (fast ? 5.2 : 4.4) - gap) ** 2 * (fast ? 2.2 : 1);
+          const gap = d2(p, x);
+          return sum + Math.max(0, 4.4 - gap) ** 2 * (UNITS[x.kind].mounted || UNITS[x.kind].speed >= 3.5 ? 1.5 : 1);
         }, 0);
         const cross = (p.x - foe.x) * (u.z - foe.z) - (p.z - foe.z) * (u.x - foe.x);
-        const desired = fastThreat ? 6.8 : close ? 6.1 : 5.3;
-        const score = Math.abs(range - desired) * 1.7 + danger * 2.2
-          + Math.max(0, (fastThreat ? 4.8 : 3.2) - nearest) * 4
+        const desired = close ? 6.1 : 5.3;
+        // Evaluate the whole threat field, not just the selected target. Penalise being surrounded.
+        const score = Math.abs(range - desired) * 1.7 + danger * 1.8
+          + Math.max(0, 3.2 - nearest) * 3
           - Math.sign(cross || dir) * dir * 0.2;
         if (score < bestScore) { bestScore = score; best = p; }
       }
@@ -871,9 +871,7 @@ function moveTo(b: Battle, u: Unit, to: { x: number; z: number }, dt: number) {
   const d = Math.hypot(dx, dz);
   if (d < 0.01) return;
   const st = UNITS[u.kind];
-  // A horse archer briefly spends its gallop to escape a fast pursuer; normal travel speed is unchanged.
-  const kiteGallop = u.side === 'ally' && u.kind === 'horseArcher' && u.kiteTarget !== undefined && b.t < (u.kiteUntil ?? 0) ? 1.18 : 1;
-  const v = Math.min(d, (has(u, 'block') ? 0.8 : 1) * relicPace(b, u) * st.speed * kiteGallop * (st.mounted && u.tile.ramp >= 0 && !(u.side === 'ally' && rel(b, 'rope')) ? BATTLE.slopeSlow : 1) * dt);
+  const v = Math.min(d, (has(u, 'block') ? 0.8 : 1) * relicPace(b, u) * st.speed * (st.mounted && u.tile.ramp >= 0 && !(u.side === 'ally' && rel(b, 'rope')) ? BATTLE.slopeSlow : 1) * dt);
   // a tree in the way: walk around it instead of into it
   for (const o of ghost ? [] : [...solidsNear(b, u.x, u.z), ...solidsNear(b, u.x + (dx / d) * 0.6, u.z + (dz / d) * 0.6)]) {
     const ox = o.x - u.x, oz = o.z - u.z, od = Math.hypot(ox, oz);
