@@ -449,6 +449,7 @@ function showMap() {
     g.classList.add('place', p.type);
     const reachable = ri === r.row + 1 && open.has(i);
     if (reachable) g.classList.add('open');
+    else if (ri > r.row + 1 || (ri === r.row + 1 && !open.has(i))) g.classList.add('locked');
     if (ri === r.row && i === r.col) g.classList.add('here');
     if (ri < r.row || (ri === r.row && i !== r.col)) g.classList.add('past');
     if (ri < r.row && r.trail[ri] === i) g.classList.add('been');
@@ -487,24 +488,16 @@ function showMap() {
       g.classList.add('chosen');
       $('map-gold').hidden = false;
       $('map-stats').hidden = true;
-      $('map-gold').innerHTML = `<b>${name}</b>${what ? ` · ${what}` : ''}${scout}${reachable ? ' <small>· 다시 눌러 출발</small>' : ''}`;
-      // laid over the map, never under the footer (the map would shrink): on the half away from the tapped place
-      const box = $('route').getBoundingClientRect(), sheet = $('map').getBoundingClientRect(), at = g.getBoundingClientRect(), info = $('map-gold').style;
-      const low = at.top + at.height / 2 > box.top + box.height / 2;
-      info.left = `${box.left - sheet.left + 6}px`; info.width = `${box.width - 12}px`; info.maxHeight = `${box.height - 12}px`;
-      info.top = low ? `${box.top - sheet.top + 6}px` : '';
-      info.bottom = low ? '' : `${sheet.bottom - box.bottom + 6}px`;
+      $('map-relics').hidden = true;
+      $('map-gold').innerHTML = `<div class="map-place-copy"><b>${name}</b><small>${what || '탐험 지점'}${scout ? ` · ${scout}` : ''}</small></div>${reachable ? '<button type="button" class="map-move">이동하기 <span>→</span></button>' : '<small class="map-locked-note">아직 이동할 수 없는 지점</small>'}`;
+      const move = $('map-gold').querySelector<HTMLButtonElement>('.map-move');
+      if (move) move.onclick = () => enter(i);
     };
-    g.addEventListener('click', () => {
-      if (reachable && (big === 1 || g.classList.contains('chosen'))) return enter(i);
-      tell();
-    });
-    if (reachable) {
-      g.setAttribute('tabindex', '0');
-      g.setAttribute('role', 'button');
-      g.setAttribute('aria-label', name);
-      g.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') enter(i); });
-    }
+    g.addEventListener('click', tell);
+    g.setAttribute('tabindex', '0');
+    g.setAttribute('role', 'button');
+    g.setAttribute('aria-label', name);
+    g.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); tell(); } });
     svg.append(g);
   }));
   $('route').replaceChildren(svg);

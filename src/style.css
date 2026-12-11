@@ -989,3 +989,35 @@ svg.ic { width: 1.2em; height: 1.2em; vertical-align: -0.24em; margin-right: .3e
   #begin .roster { grid-template-columns:minmax(0,1fr) minmax(0,.95fr); }
   #begin .stage { grid-template-columns:minmax(0,.85fr) minmax(0,1.15fr); }
 }
+
+/* Campaign map: readable node states and a fixed, compact destination panel. */
+.route .place.locked { opacity:.48; filter:saturate(.62); }
+.route .place.past:not(.been) { opacity:.32; filter:saturate(.55); }
+.route .place.been { opacity:.72; }
+.route .place.here circle.rim { stroke:#f5d98a; stroke-width:3.5; filter:drop-shadow(0 0 3px rgba(255,211,105,.7)); }
+.route .place.open circle.rim { stroke:#ffe39a; stroke-width:3; filter:drop-shadow(0 0 2px rgba(255,211,105,.55)); }
+.route .place.chosen circle.rim { stroke:#fff1bd; stroke-width:4.5; filter:drop-shadow(0 0 5px rgba(255,220,130,.9)); }
+.route .place:focus-visible circle.rim { stroke:#fff1bd; stroke-width:4.5; }
+#map footer .purse-row { flex:1; min-width:0; justify-content:center; }
+#map-gold.map-info { position:static; display:flex; align-items:center; justify-content:space-between; gap:12px; width:100%; max-height:none; min-height:48px; padding:7px 12px; text-align:left; pointer-events:auto; }
+#map-gold[hidden] { display:none; }
+[data-ui="wood"] #map-gold.map-info { background:linear-gradient(180deg,#4a3523,#302116); border:1px solid #9a7139; box-shadow:inset 0 1px 0 rgba(255,222,157,.12),0 2px 5px rgba(0,0,0,.3); color:#f0dfbd; }
+#map-gold .map-place-copy { display:flex; flex-direction:column; gap:2px; min-width:0; }
+#map-gold .map-place-copy b { color:#f2d99f; font:800 14px 'Nanum Myeongjo','Noto Serif KR',serif; }
+#map-gold .map-place-copy small { color:#c6b18c; font:600 11px/1.35 system-ui,sans-serif; overflow-wrap:anywhere; }
+#map-gold .map-move { flex:0 0 auto; min-height:36px; padding:5px 14px; border:1px solid #d4ad5d; border-radius:7px; color:#2a1a0b; background:linear-gradient(#f1d17b,#c18b35); font-weight:900; box-shadow:0 2px 0 #805b25; }
+#map-gold .map-move span { padding-left:5px; }
+#map-gold .map-locked-note { flex:0 0 auto; color:#9b896b; font-size:10px; white-space:nowrap; }
+#map header { flex-shrink:0; }
+#map-title.plaque { padding:5px 24px 6px 18px; }
+#map-title b { font-size:19px; }
+#map-title small { font-size:12px; }
+#map footer { gap:10px; flex-shrink:0; }
+@media (max-width:600px) {
+  #map-gold.map-info { gap:7px; padding:6px 8px; }
+  #map-gold .map-place-copy b { font-size:12px; }
+  #map-gold .map-place-copy small { font-size:10px; }
+  #map-gold .map-move { min-height:34px; padding:4px 10px; font-size:12px; }
+  #map-gold .map-locked-note { white-space:normal; text-align:right; max-width:82px; }
+  #map-title b { font-size:17px; }
+}
