@@ -782,6 +782,7 @@ function showVillage(v: Place) {
   show('village');
   $('village').classList.remove('merchant-shop', 'ruins-encounter', 'camp-encounter', 'event-layout', 'village-theme--forest', 'village-theme--coast', 'village-theme--mountain');
   $('village').classList.add('village-recruit', `village-theme--${v.origin!}`);
+  $('village').style.setProperty('--village-bg-image', `url("${import.meta.env.BASE_URL}assets/village-${v.origin!}.svg")`);
   const o = ORIGINS[v.origin!], kind = o.recruit, unit = UNITS[kind];
   const cost = hireCost(army, v.origin);
   const room = army.soldiers.length < armyCap(army);
@@ -1026,7 +1027,7 @@ function relicStop(p: Place, said: string) {
       $('village').classList.add('merchant-shop');
       $('village-title').textContent = '떠돌이 상인';
       $('village-hire').className = 'merchant-closed';
-      const art = el('img', { className: 'merchant-closed-art', src: `${import.meta.env.BASE_URL}assets/trader-stall.webp`, alt: '떠돌이 상인의 노점' });
+      const art = el('img', { className: 'merchant-closed-art', src: `${import.meta.env.BASE_URL}assets/trader-stall.svg`, alt: '떠돌이 상인의 노점' });
       $('village-hire').replaceChildren(art,
         el('div', { className: 'merchant-closed-copy' },
           el('b', {}, '오늘의 거래는 끝났습니다'),
@@ -1042,7 +1043,7 @@ function relicStop(p: Place, said: string) {
     $('village-hire').className = 'merchant-market';
     let selected: 0 | 1 = 0;
     const vendor = el('div', { className: 'merchant-vendor' });
-    vendor.innerHTML = `<img class="merchant-illustration" src="${import.meta.env.BASE_URL}assets/trader-stall.webp" alt="" loading="lazy" decoding="async">`;
+    vendor.innerHTML = `<img class="merchant-illustration" src="${import.meta.env.BASE_URL}assets/trader-stall.svg" alt="" loading="lazy" decoding="async">`;
     vendor.append(el('b', { className: 'merchant-greeting' }, '떠돌이 상인'), el('small', {}, '희귀한 물건을 찾으십니까?'));
     const cards = el('div', { className: 'merchant-goods' });
     const detail = el('div', { className: 'merchant-detail' });
