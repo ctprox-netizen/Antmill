@@ -1578,3 +1578,24 @@ svg.ic { width: 1.2em; height: 1.2em; vertical-align: -0.24em; margin-right: .3e
 .map-unit-tooltip-wrap .unit-card .grid { grid-template-columns:repeat(2,minmax(0,1fr)); gap:1px 8px; }
 .map-unit-tooltip-wrap .unit-card .path,
 .map-unit-tooltip-wrap .unit-card .close { font-size:9px; }
+
+
+/* Override the former full-screen modal rules for this anchored tooltip. */
+.unit-card-wrap.map-unit-tooltip-wrap {
+  position:fixed !important; inset:auto !important; z-index:10020;
+  display:block; width:auto; height:auto; padding:0; margin:0;
+  background:transparent; border:0; border-radius:0; pointer-events:auto;
+}
+.unit-card-wrap.map-unit-tooltip-wrap::before {
+  content:""; position:absolute; left:50%; top:-7px; width:12px; height:12px;
+  background:var(--wood); border-left:1px solid var(--rim); border-top:1px solid var(--rim);
+  transform:translateX(-50%) rotate(45deg);
+}
+.unit-card-wrap.map-unit-tooltip-wrap.map-unit-tooltip-above::before {
+  top:auto; bottom:-7px; border:0; border-right:1px solid var(--rim); border-bottom:1px solid var(--rim);
+}
+.unit-card-wrap.map-unit-tooltip-wrap .unit-card {
+  position:relative; width:min(270px,calc(100vw - 20px)); max-height:min(58vh,360px);
+  overflow-y:auto; padding:8px 10px; border:1px solid var(--rim);
+  border-radius:10px; box-shadow:0 5px 18px #0009;
+}
