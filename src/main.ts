@@ -66,20 +66,23 @@ function show(id: (typeof SCREENS)[number]) {
 let demo = false;
 let demoEnd = 0;
 let treeFromTitle = false;
-function showTitle() {
-  fighting = false;
-  tutorial = false;
-  coachStep = -1;
-  $('coach').hidden = true;
-  treeFromTitle = false;
+function startTitleDemoBattle() {
   const seed = Date.now() % 100000, r = rng(seed);
-  // a skirmish of about even odds: a random band against a host of the dead of the same worth, hunting each other to the last
+  // Decorative title-screen skirmish only. It never changes the active campaign or screen.
   const field = FIELD_LIST[Math.floor(r() * FIELD_LIST.length)];
   battle = startSkirmish(makeIsland(seed, field), randomBand(seed), seed, SKIRMISH_EDGE);
   view.show(battle);
   view.zoom(1.15);
   demo = true;
   demoEnd = 0;
+}
+function showTitle() {
+  fighting = false;
+  tutorial = false;
+  coachStep = -1;
+  $('coach').hidden = true;
+  treeFromTitle = false;
+  startTitleDemoBattle();
   const saved = load(localStorage);
   const cont = $<HTMLButtonElement>('continue');
   cont.hidden = !saved;
@@ -2052,7 +2055,7 @@ function frame(now: number) {
       const k = 1 - Math.exp(-real * 1.2);
       view.focus.x += (cx - view.focus.x) * k; view.focus.z += (cz - view.focus.z) * k;
     }
-    if (battle.phase === 'over' && (demoEnd += real) > 3) showTitle();
+    if (battle.phase === 'over' && (demoEnd += real) > 3) startTitleDemoBattle();
   }
   if (fighting) {
     step(battle, real * scale);
