@@ -456,85 +456,33 @@ test('foot archers hold their assigned position instead of autonomously retreati
   assert.equal(me.z, z, 'the archer holds its assigned depth position');
 });
 
-test('AUDIT: cavalry matchup samples and horse-archer spacing', () => {
-  const sample = (kind: UnitKind, enemy: UnitKind, seed: number) => {
-    const { b, me, foe } = duel(kind, enemy, 4, 5, 'openfield');
+test('allied ranged troops hold their ground unless the player orders them to move', () => {
+  for (const kind of ['horseArcher', 'hunter', 'crossbow', 'javelineer', 'arbalest', 'heroBow'] as UnitKind[]) {
+    const { b, me, foe } = duel(kind, 'skeleton', 4, 21, 'openfield');
     centreDuel(b, me, foe);
-    b.rand = rng(seed);
-    me.hp = me.maxHp = UNITS[kind].hp; me.stun = 0; me.cd = 0; me.think = 0;
-    foe.hp = foe.maxHp = UNITS[enemy].hp; foe.stun = kind === 'horseArcher' && enemy === 'skeleton' ? 1e9 : 0; foe.cd = 0; foe.think = 0;
-    let minGap = Infinity, shots = 0, hits = 0;
-    for (let i = 0; i < 1800 && !me.fallen && !foe.fallen; i++) {
-      b.events.length = 0; step(b, 0.05);
-      minGap = Math.min(minGap, Math.hypot(me.x - foe.x, me.z - foe.z));
-      for (const e of b.events) if (e.id === me.id && e.type === 'shoot') shots++; else if (e.type === 'hit' && e.by === me.id) hits++;
-    }
-    return { win: foe.fallen && !me.fallen, loss: me.fallen, minGap, shots, hits, meHp: me.hp, foeHp: foe.hp };
-  };
-  for (const [kind, enemy] of [['horseArcher','skeleton'],['horseArcher','charger'],['hunter','skeleton'],['lancer','skeleton']] as [UnitKind,UnitKind][]) {
-    const rows = Array.from({length:24}, (_,i)=>sample(kind,enemy,i+1));
-    const stats = {
-      wins: rows.filter(x=>x.win).length, losses: rows.filter(x=>x.loss).length,
-      draws: rows.filter(x=>!x.win&&!x.loss).length,
-      meanShots: rows.reduce((a,x)=>a+x.shots,0)/rows.length,
-      meanHits: rows.reduce((a,x)=>a+x.hits,0)/rows.length,
-      meanMinGap: rows.reduce((a,x)=>a+x.minGap,0)/rows.length
-    };
-    console.log('CAVALRY_AUDIT', kind, 'vs', enemy, JSON.stringify(stats));
-    if (kind === 'horseArcher' && enemy === 'skeleton')
-      assert.ok(stats.meanMinGap > 2.6, 'horse archers should react before being dragged into melee');
+    foe.stun = 1e9; foe.cd = 9; me.stun = 0; me.think = 0; me.cd = 0;
+    const x = me.x, z = me.z;
+    for (let i = 0; i < 40; i++) step(b, 0.05);
+    assert.ok(Math.hypot(me.x - x, me.z - z) < 0.02, `${kind} stays put while it can attack from range`);
+    assert.equal(me.kiteX, undefined);
+    order(b, [me.id], { x: x + 3, z });
+    assert.equal(me.march, true, `${kind} accepts a player move order`);
   }
 });
- 
-test('AUDIT: lancer and knight both complete pass-and-wheel manoeuvres over varied deterministic maps', () => {
+
+test('lancers and knights do not chase or wheel without player orders', () => {
   for (const kind of ['lancer', 'knight'] as UnitKind[]) {
-    let samples = 0, pass = 0, turn = 0, completed = 0;
-    for (let mapSeed = 1; mapSeed <= 160 && samples < 24; mapSeed++) {
-      const { b, me, foe } = duel(kind, 'skeleton', 4, mapSeed);
-      // The pass lane depends on island geometry. Only count maps where a real, level approach
-      // and a walkable tile beyond the target exist within the same seven-hop search as the AI.
-      const tiles = [...b.island.tiles.values()].filter((tile) => !tile.wall && !tile.tree && tile.ramp < 0);
-      const reach = (from: typeof tiles[number]) => {
-        const seen = new Set([from]); let edge = [from];
-        for (let n = 0; n < 7; n++) edge = edge.flatMap((tile) => steps(b.island, tile).filter((next) => !seen.has(next) && seen.add(next)));
-        return seen;
-      };
-      let setup: { start: typeof tiles[number]; target: typeof tiles[number] } | undefined;
-      for (const startTile of tiles) {
-        const a = toWorld(startTile), reachable = reach(startTile);
-        for (const targetTile of tiles) {
-          const z = toWorld(targetTile), dx = z.x - a.x, dz = z.z - a.z, len = Math.hypot(dx, dz);
-          if (len < 2.7 || len > 3.3 || startTile.h !== targetTile.h) continue;
-          const passExists = [...reachable].some((passTile) => {
-            const p = toWorld(passTile), along = ((p.x - z.x) * dx + (p.z - z.z) * dz) / len;
-            return along >= 1.8 && along <= 4.2;
-          });
-          if (passExists) { setup = { start: startTile, target: targetTile }; break; }
-        }
-        if (setup) break;
-      }
-      if (!setup) continue;
-      samples++;
-      const startAt = toWorld(setup.start), targetAt = toWorld(setup.target);
-      b.rand = rng(mapSeed);
-      Object.assign(me, { x: startAt.x, z: startAt.z, tile: setup.start, hp: UNITS[kind].hp, maxHp: UNITS[kind].hp, stun: 0, cd: 0, think: 0, run: 0, foe: null, target: null, post: null, march: false });
-      Object.assign(foe, { x: targetAt.x, z: targetAt.z, tile: setup.target, hp: 1e6, maxHp: 1e6, stun: 1e9, cd: 1e9, think: 1e9 });
-      let sawPass = false, sawTurn = false, sawComplete = false;
-      for (let i = 0; i < 2400 && !me.fallen; i++) {
-        step(b, 0.05);
-        if (me.wheelPhase === 'pass') sawPass = true;
-        if (me.wheelPhase === 'turn') sawTurn = true;
-        if (sawTurn && !me.wheelPhase) sawComplete = true;
-      }
-      if (sawPass) pass++;
-      if (sawTurn) turn++;
-      if (sawComplete) completed++;
-    }
-    console.log('CAVALRY_MANOEUVRE_AUDIT', kind, JSON.stringify({ samples, pass, turn, completed }));
-    assert.ok(samples >= 12, `${kind}: enough real map lanes found (${samples})`);
-    assert.ok(pass >= Math.floor(samples * 0.8), `${kind}: pass phase in ${pass}/${samples}`);
-    assert.ok(turn >= Math.floor(samples * 0.8), `${kind}: flank turn in ${turn}/${samples}`);
-    assert.ok(completed >= Math.floor(samples * 0.7), `${kind}: manoeuvre completed in ${completed}/${samples}`);
+    const { b, me, foe } = duel(kind, 'skeleton', 4, 31, 'openfield');
+    centreDuel(b, me, foe);
+    foe.stun = 1e9; foe.cd = 9; me.stun = 0; me.think = 0;
+    const x = me.x, z = me.z;
+    for (let i = 0; i < 40; i++) step(b, 0.05);
+    assert.ok(Math.hypot(me.x - x, me.z - z) < 0.02, `${kind} holds its position`);
+    assert.equal(me.wheelPhase, undefined);
+    attack(b, [me.id], foe);
+    assert.equal(me.target, foe, 'an explicit attack order starts the charge');
+    for (let i = 0; i < 20 && Math.hypot(me.x - x, me.z - z) < 0.5; i++) step(b, 0.05);
+    assert.ok(Math.hypot(me.x - x, me.z - z) > 0.5, `${kind} moves only after the explicit order`);
   }
 });
 
@@ -602,7 +550,7 @@ test('a great axe cleaves the foes beside the one it hits', () => {
   void me;
 });
 
-test('a rider charges after a run-up on level ground, rides off, and comes round to charge again', () => {
+test('a player-ordered rider gets a stronger first blow after a run-up, without an automatic second pass', () => {
   const { b, me, foe } = duel('lancer', 'skeleton', 0);
   centreDuel(b, me, foe);
   // put the foe 3 away on level ground, in whichever direction has some
@@ -611,84 +559,12 @@ test('a rider charges after a run-up on level ground, rides off, and comes round
       && [...Array(12)].every((_, k) => { const q = tileAt(b, p.x + 2.5 * Math.sin(k / 2), p.z + 2.5 * Math.cos(k / 2)); return q && q.h === me.tile.h && q.ramp < 0 && !q.tree; })
       && [...Array(12)].every((_, k) => { const f = (k + 1) / 13, q = tileAt(b, me.x + (p.x - me.x) * f, me.z + (p.z - me.z) * f); return q && q.h === me.tile.h && q.ramp < 0 && !q.tree; }); })!; // away from the shore: a charge could send it into the sea
   Object.assign(foe, spot, { tile: tileAt(b, spot.x, spot.z) });
+  attack(b, [me.id], foe);
   const blows: number[] = [];
   for (let i = 0; i < 400 && blows.length < 2; i++) { step(b, 0.05); for (const e of b.events.splice(0)) if (e.type === 'hit' && e.by === me.id) blows.push(e.dmg); }
   const plain = UNITS.lancer.dmg;
   assert.equal(Math.round(blows[0]), plain * 2, 'the first blow is a charge');
-  assert.equal(Math.round(blows[1]), plain * 2, 'it rides off and comes round to charge again');
-});
-
-test('cavalry abandons a blocked pass lane, resumes attacking, and can charge again when space opens', () => {
-  const { b, me, foe } = duel('lancer', 'skeleton', 4);
-  centreDuel(b, me, foe);
-  me.target = foe; me.foe = foe; me.stun = 0; me.think = 0;
-  foe.stun = 1e9; foe.cd = 9;
-  const before = Math.hypot(me.x - foe.x, me.z - foe.z);
-  // Simulate a pass waypoint that remained unreachable until its timeout.
-  me.wheelPhase = 'pass'; me.wheelTarget = foe.id;
-  me.wheelX = me.x + 20; me.wheelZ = me.z + 20; me.wheelUntil = b.t - 0.1;
-  step(b, 0.05); // inspect immediately after the expired waypoint is processed, before a later charge can start a new one
-  assert.equal(me.wheelPhase, undefined, 'stale pass state is cleared');
-  assert.equal(me.wheelTarget, undefined, 'stale target waypoint is cleared');
-  for (let i = 0; i < 39; i++) step(b, 0.05);
-  assert.ok(Math.hypot(me.x - foe.x, me.z - foe.z) < before, 'normal pursuit resumes instead of idling');
-  // A fresh charge still creates a new pass manoeuvre once a valid lane exists.
-  const open = duel('lancer', 'skeleton', 0);
-  centreDuel(open.b, open.me, open.foe);
-  const spot = [...Array(48)].map((_, i) => ({ x: open.me.x + 3.2 * Math.sin(i / 6), z: open.me.z + 3.2 * Math.cos(i / 6) }))
-    .find((p) => { const tile = tileAt(open.b, p.x, p.z); return tile && tile.h === open.me.tile.h && tile.ramp < 0 && !tile.tree && !tile.wall; });
-  assert.ok(spot, 'find an open level approach');
-  Object.assign(open.foe, { ...spot, tile: tileAt(open.b, spot!.x, spot!.z), stun: 1e9, cd: 9 });
-  let sawPass = false;
-  for (let i = 0; i < 500 && !open.me.fallen && !open.foe.fallen; i++) {
-    step(open.b, 0.05);
-    if (open.me.wheelPhase === 'pass') { sawPass = true; break; }
-  }
-  assert.ok(sawPass, 'a later open lane is used for a fresh charge-through');
-});
-
-test('cavalry charge-through chooses a reachable waypoint beyond the struck target', () => {
-  const { b, me, foe } = duel('lancer', 'skeleton', 0);
-  centreDuel(b, me, foe);
-  const spot = [...Array(48)].map((_, i) => ({ x: me.x + 3.2 * Math.sin(i / 6), z: me.z + 3.2 * Math.cos(i / 6) }))
-    .find((p) => { const tile = tileAt(b, p.x, p.z); return tile && tile.h === me.tile.h && tile.ramp < 0 && !tile.tree && !tile.wall; });
-  assert.ok(spot, 'find level ground for a charge');
-  Object.assign(foe, { ...spot, tile: tileAt(b, spot.x, spot.z), stun: 1e9, cd: 9 });
-  const dx = foe.x - me.x, dz = foe.z - me.z, len = Math.hypot(dx, dz);
-  let sawPass = false;
-  for (let i = 0; i < 500 && !me.fallen && !foe.fallen; i++) {
-    step(b, 0.05);
-    if (me.wheelPhase === 'pass' && me.wheelX !== undefined && me.wheelZ !== undefined) {
-      const chargeDx = foe.x - me.x, chargeDz = foe.z - me.z, chargeLen = Math.hypot(chargeDx, chargeDz) || 1;
-      const beyond = ((me.wheelX - foe.x) * chargeDx + (me.wheelZ - foe.z) * chargeDz) / chargeLen;
-      assert.ok(beyond >= 1.5, `the waypoint lies beyond the target, not behind the rider (projection ${beyond.toFixed(2)})`);
-      sawPass = true;
-      break;
-    }
-  }
-  assert.ok(sawPass, 'a successful mounted charge starts a pass-through manoeuvre');
-});
-
-test('horse archers re-evaluate danger from multiple enemies while keeping manual orders authoritative', () => {
-  const { b, me, foe } = duel('horseArcher', 'charger', 4);
-  me.stun = 0; me.think = 0; foe.stun = 1e9; foe.think = 0; foe.cd = 9;
-  const nearby = [...b.island.tiles.values()].filter((tile) => !tile.wall && !tile.tree && tile !== me.tile && tile.h === me.tile.h);
-  const extras = nearby.sort((a, c) => {
-    const pa = toWorld(a), pc = toWorld(c);
-    return Math.abs(Math.hypot(pa.x - me.x, pa.z - me.z) - 3.2) - Math.abs(Math.hypot(pc.x - me.x, pc.z - me.z) - 3.2);
-  }).slice(0, 2);
-  extras.forEach((tile, i) => {
-    const p = toWorld(tile);
-    b.units.push({ ...foe, id: 1200 + i, x: p.x, z: p.z, tile, hp: UNITS.charger.hp, maxHp: UNITS.charger.hp, fallen: false, foe: me, stun: 0, think: 0, cd: 0 });
-  });
-  for (let i = 0; i < 80; i++) step(b, 0.05);
-  assert.ok(Number.isFinite(me.x) && Number.isFinite(me.z), 'the rider remains on a finite position');
-  assert.ok(tileAt(b, me.x, me.z), 'the rider remains on walkable ground');
-  me.fallen = false; me.stun = 1e9;
-  const point = toWorld(me.tile);
-  order(b, [me.id], point, false, true);
-  assert.equal(me.march, true, 'a direct move order takes over from autonomous kiting');
-  assert.equal(me.kiteX, undefined, 'manual order clears the autonomous kite waypoint');
+  assert.equal(Math.round(blows[1]), plain, 'without another player-directed run-up, the next blow is ordinary');
 });
 
 test('the run is won at the end of the last chapter, and not before', () => {
