@@ -18,7 +18,7 @@ export interface Island {
   graves: Tile[]; // where the waves of the dead rise, across the island from the camp
 }
 
-export function makeIsland(seed: number, field: Field = 'coast'): Island {
+export function makeIsland(seed: number, field: Field = 'coast', closeOpening = false): Island {
   const rand = rng(seed);
   const R = BATTLE.islandRadius;
   const land = new Set<string>();
@@ -109,8 +109,12 @@ export function makeIsland(seed: number, field: Field = 'coast'): Island {
   // as far as it goes: a long walk, well across the island as the crow flies, and the graves apart
   // a pass: the dead come up the valley floor from its far end, not down off the ridges (the high ground is the army's to take)
   const floor = field === 'pass' ? byFar.filter((t) => t.h === 0) : [];
+  // The first three fights are more immediate; later islands retain the long cross-island approach.
+  const graveSpacing: readonly (readonly [number, number])[] = closeOpening
+    ? [[4, 2], [3, 1]]
+    : [[6, 4], [5, 3], [4, 2], [4, 1], [3, 1]];
   for (const pool of [floor, byFar])
-  for (const [away, gap] of [[6, 4], [5, 3], [4, 2], [4, 1], [3, 1]])
+  for (const [away, gap] of graveSpacing)
     for (const t of pool)
       if (graves.length < BATTLE.graves && far.get(t)! >= 4 && dist(t, camp) >= away && graves.every((o) => dist(o, t) >= gap) && !graves.includes(t)) graves.push(t);
   if (!graves.length) graves.push(byFar[0] ?? camp);
