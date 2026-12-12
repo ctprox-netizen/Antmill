@@ -8,7 +8,8 @@ export default defineConfig({
   define: { __VERSION__: JSON.stringify(version), __BUILT__: JSON.stringify(new Date().toISOString().slice(0, 10)) },
   plugins: [
     VitePWA({
-      registerType: 'autoUpdate',
+      registerType: 'prompt',
+      injectRegister: null,
       workbox: { globPatterns: ['**/*.{js,css,html,glb,png}'], maximumFileSizeToCacheInBytes: 5_000_000 },
       manifest: {
         name: 'Isles',
