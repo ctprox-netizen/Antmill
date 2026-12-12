@@ -1481,3 +1481,13 @@ svg.ic { width: 1.2em; height: 1.2em; vertical-align: -0.24em; margin-right: .3e
   #begin .draw-unit-face { min-height:44px; }
   #begin .draw-copy { gap:2px; }
 }
+
+
+/* Enemy portraits on the campaign map open the compact unit-information card. */
+#map-gold .map-host-model {
+  appearance:none; -webkit-appearance:none; border:0; padding:0; margin:0;
+  color:inherit; background:transparent; cursor:pointer; touch-action:manipulation;
+  border-radius:6px;
+}
+#map-gold .map-host-model:focus-visible { outline:2px solid #f4d17a; outline-offset:2px; }
+#map-gold .map-host-model:active { transform:scale(.94); }

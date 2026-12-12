@@ -608,9 +608,16 @@ function showMap() {
       const nameplate = el('div', { className: 'map-place-copy' }, el('b', {}, name), el('small', {}, detailLine));
       const models = el('div', { className: 'map-host-models', ariaLabel: '출전 병종' });
       if (host) for (const [kind, count] of hostCount(host)) {
-        const model = el('div', { className: 'map-host-model', title: `${UNITS[kind].name} ${count}명` },
+        const members = host.waves.flatMap((wave, wi) => wave.map((k, i) => k === kind ? { tier: host.tiers[wi][i] } : null).filter((x): x is { tier: number } => !!x));
+        const tier = Math.max(1, ...members.map((x) => x.tier));
+        const power = kind === 'general'
+          ? (tier === 1 ? FOES.generalFirst : 1 + FOES.generalPerTier * (tier - 1))
+          : FOES.tierPower ** (tier - 1) * FOES.might;
+        const tierLabel = members.every((x) => x.tier === tier) ? `${tier}티어` : `${Math.min(...members.map((x) => x.tier))}~${tier}티어`;
+        const model = el('button', { type: 'button', className: 'map-host-model', title: `${UNITS[kind].name} 정보 보기`, ariaLabel: `${UNITS[kind].name} ${count}명 정보 보기` },
           el('img', { src: portrait(kind, 0, 2.4), alt: UNITS[kind].name }));
         if (count > 1) model.append(el('small', {}, String(count)));
+        model.onclick = (event: Event) => { event.stopPropagation(); unitCard(kind, power, `망자 · ${count}명 · ${tierLabel}`, portrait(kind, tier, 2.4)); };
         models.append(model);
       }
       $('map-gold').replaceChildren(nameplate, models);
@@ -832,7 +839,7 @@ function showSetup(battleNext: boolean) {
   picked = null;
   beforeBattle = battleNext;
   if (battleNext) {
-    battle = startBattle(makeIsland(islandSeed(), here()?.field ?? 'coast'), army, islandSeed(), here()?.type === 'boss', here()?.elite ?? here()?.type === 'elite', here()?.goal, hostHere() ?? undefined);
+    battle = startBattle(makeIsland(islandSeed(), here()?.field ?? 'coast', army.island <= 3), army, islandSeed(), here()?.type === 'boss', here()?.elite ?? here()?.type === 'elite', here()?.goal, hostHere() ?? undefined);
     view.show(battle);
   }
   show('setup');
@@ -1042,7 +1049,7 @@ $('start').onclick = () => {
   chargeTold = false;
   beforeFight = freeze(army);
   $('retreat-flag').hidden = false;
-  battle = startBattle(makeIsland(islandSeed(), here()?.field ?? 'coast'), army, islandSeed(), here()?.type === 'boss', here()?.elite ?? here()?.type === 'elite', here()?.goal, hostHere() ?? undefined);
+  battle = startBattle(makeIsland(islandSeed(), here()?.field ?? 'coast', army.island <= 3), army, islandSeed(), here()?.type === 'boss', here()?.elite ?? here()?.type === 'elite', here()?.goal, hostHere() ?? undefined);
   view.show(battle);
   show('hud');
   relicRow($('hud-relics'));
@@ -1307,7 +1314,7 @@ $('retreat-restart').onclick = () => {
   if (!beforeFight) return;
   army = thaw(beforeFight);
   chargeTold = false;
-  battle = startBattle(makeIsland(islandSeed(), here()?.field ?? 'coast'), army, islandSeed(), here()?.type === 'boss', here()?.elite ?? here()?.type === 'elite', here()?.goal, hostHere() ?? undefined);
+  battle = startBattle(makeIsland(islandSeed(), here()?.field ?? 'coast', army.island <= 3), army, islandSeed(), here()?.type === 'boss', here()?.elite ?? here()?.type === 'elite', here()?.goal, hostHere() ?? undefined);
   view.show(battle);
   retreatMenu.hidden = true;
   show('hud');
