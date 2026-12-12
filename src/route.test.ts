@@ -1,8 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { makeRoute, choices, go, finished, type Route } from './route.ts';
-import { GOAL } from './data.ts';
-import { ROUTE } from './data.ts';
+import { GOAL, ROUTE, WAVES, wavesFor } from './data.ts';
 
 /** Every path from the start to the general, as lists of place types. */
 const paths = (r: Route) => {
@@ -93,4 +92,12 @@ test('one step of every chapter holds the three goal islands, one of each, and e
     const reached = new Set(row.flatMap((p) => p.next));
     assert.equal(reached.size, r.rows[GOAL.row + 1].length);
   }
+});
+
+
+test('the opening gives a three-recruit army breathing room, then enemy numbers catch up by island seven', () => {
+  assert.deepEqual(WAVES.base, [1, 2, 3]);
+  assert.deepEqual(wavesFor(1), [1, 2, 3]);
+  assert.deepEqual(wavesFor(7), [4.9, 5.9, 6.9]);
+  assert.deepEqual(ROUTE.restRows, [3, 8], 'first guaranteed village is the fourth route step');
 });
