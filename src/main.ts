@@ -366,14 +366,18 @@ function unitCard(k: UnitKind, power = 1, sub?: string, pic = portrait(k), targe
     wrap.style.position = 'fixed';
     wrap.style.inset = 'auto';
     const card = wrap.querySelector<HTMLElement>('.unit-card')!;
-    card.addEventListener('click', (event) => event.stopPropagation());
+    // A tap anywhere on the compact card closes it; the wrapper also closes on outside taps.
+    card.addEventListener('click', () => wrap.remove());
     wrap.addEventListener('click', () => wrap.remove());
     target.append(wrap);
+    // Measure only after insertion so mobile layout has produced the real card dimensions.
     const r = card.getBoundingClientRect();
     const margin = 8;
-    const left = Math.max(margin, Math.min(window.innerWidth - r.width - margin, anchor.x - r.width / 2));
+    const viewportWidth = document.documentElement.clientWidth || window.innerWidth;
+    const viewportHeight = document.documentElement.clientHeight || window.innerHeight;
+    const left = Math.max(margin, Math.min(viewportWidth - r.width - margin, anchor.x - r.width / 2));
     const below = anchor.y + 12;
-    const opensBelow = below + r.height <= window.innerHeight - margin;
+    const opensBelow = below + r.height <= viewportHeight - margin;
     const top = opensBelow ? below : Math.max(margin, anchor.y - r.height - 12);
     if (!opensBelow) wrap.classList.add('map-unit-tooltip-above');
     wrap.style.left = `${left}px`;
@@ -650,7 +654,7 @@ function showMap() {
         const model = el('button', { type: 'button', className: 'map-host-model', title: `${UNITS[kind].name} 정보 보기`, ariaLabel: `${UNITS[kind].name} ${count}명 정보 보기` },
           el('img', { src: portrait(kind, 0, 2.4), alt: UNITS[kind].name }));
         if (count > 1) model.append(el('small', {}, String(count)));
-        model.onclick = (event: MouseEvent) => { event.stopPropagation(); document.querySelector('.map-unit-tooltip-wrap')?.remove(); unitCard(kind, power, `망자 · ${count}명 · ${tierLabel}`, portrait(kind, tier, 2.4), document.body, { x: event.clientX, y: event.clientY }); };
+        model.onclick = (event: MouseEvent) => { event.stopPropagation(); document.querySelector('.map-unit-tooltip-wrap')?.remove(); const rect = model.getBoundingClientRect(); const x = event.clientX > 0 ? event.clientX : rect.left + rect.width / 2; const y = event.clientY > 0 ? event.clientY : rect.top + rect.height / 2; unitCard(kind, power, `망자 · ${count}명 · ${tierLabel}`, portrait(kind, tier, 2.4), document.body, { x, y }); };
         models.append(model);
       }
       $('map-gold').replaceChildren(nameplate, models);
