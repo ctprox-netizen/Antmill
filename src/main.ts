@@ -11,7 +11,7 @@ import {
 import { PLACE_ART, RELIC_ART } from './relicArt.ts';
 import { ICONS, PRIZE_ART, icon, iconAt, type IconName } from './icons.ts';
 import { rng } from './hex.ts';
-import { choices, finished, go, type Place } from './route.ts';
+import { choices, finished, go, routeStage, type Place } from './route.ts';
 import { attack, goalState, hostFor, type Host, order, result, setFormation, startBattle, startSkirmish, step, type Battle, type Unit } from './battle.ts';
 /** The title skirmish: how much more the dead host is worth than the band, for about even odds (found by simulation). */
 const SKIRMISH_EDGE = 1.45;
@@ -306,7 +306,7 @@ const here = (): Place | null => (army.route.row < 0 ? null : army.route.rows[ar
 const hostAt = (row: number, col: number): Host | null => {
   const p = army.route.rows[row]?.[col];
   if (!p?.field || !['battle', 'elite', 'goal', 'boss'].includes(p.type)) return null;
-  return hostFor(p.field, army.island, runSeed * 97 + 1009 * (row + 1) + 31 * col + army.route.chapter * 7, p.type === 'boss', p.elite ?? p.type === 'elite', p.goal);
+  return hostFor(p.field, routeStage({ chapter: army.route.chapter, row }), runSeed * 97 + 1009 * (row + 1) + 31 * col + army.route.chapter * 7, p.type === 'boss', p.elite ?? p.type === 'elite', p.goal);
 };
 const hostHere = () => (army.route.row < 0 ? null : hostAt(army.route.row, army.route.col));
 /** Every kind in it, most first: "돌격 4·방패 2·병사 3". */
@@ -877,7 +877,7 @@ function showSetup(battleNext: boolean) {
   picked = null;
   beforeBattle = battleNext;
   if (battleNext) {
-    battle = startBattle(makeIsland(islandSeed(), here()?.field ?? 'coast', army.island <= 3), army, islandSeed(), here()?.type === 'boss', here()?.elite ?? here()?.type === 'elite', here()?.goal, hostHere() ?? undefined);
+    battle = startBattle(makeIsland(islandSeed(), here()?.field ?? 'coast', routeStage(army.route) <= 3), army, islandSeed(), here()?.type === 'boss', here()?.elite ?? here()?.type === 'elite', here()?.goal, hostHere() ?? undefined);
     view.show(battle);
   }
   show('setup');
@@ -975,7 +975,7 @@ function renderSetup() {
   const goal = here()?.goal;
   const warn = boss ? ' <span class="boss">· 망자 장군이 온다</span>' : elite ? ' <span class="boss">· 정예</span>' : goal ? ` <span class="boss">· ${GOALS[goal].icon} ${GOALS[goal].name}</span>` : '';
   $('setup-title').innerHTML = beforeBattle
-    ? `<span class="plaque">${army.island}번째 섬 · ${FIELDS[here()!.field!].name}${warn}</span><small class="note">${elite && here()!.elite ? `${ELITES[here()!.elite!].name}: ${ELITES[here()!.elite!].note} · 대장 ${UNITS[ELITES[here()!.elite!].captain].name} · ${tierText(army.island, true)}` : `${goal ? `${GOALS[goal].note} · ` : `${FIELDS[here()!.field!].note}`}`}${hostHere() ? `<span class="host">망자 ${hostShort(hostHere()!)} · 상성 ${hostBanes(hostHere()!)}</span>` : ''}</small>`
+    ? `<span class="plaque">${army.island}번째 섬 · ${FIELDS[here()!.field!].name}${warn}</span><small class="note">${elite && here()!.elite ? `${ELITES[here()!.elite!].name}: ${ELITES[here()!.elite!].note} · 대장 ${UNITS[ELITES[here()!.elite!].captain].name} · ${tierText(routeStage(army.route), true)}` : `${goal ? `${GOALS[goal].note} · ` : `${FIELDS[here()!.field!].note}`}`}${hostHere() ? `<span class="host">망자 ${hostShort(hostHere()!)} · 상성 ${hostBanes(hostHere()!)}</span>` : ''}</small>`
     : `<span class="plaque">부대</span><small class="note">평판 ${(Object.keys(ORIGINS) as Origin[]).map((o) => `${people(o)} ${REP.names[rankOf(army, o)]}`).join(' · ')}</small>`;
   $('gold').innerHTML = `<span>${icon('coin')}금 ${army.gold}</span> · <span>${icon('helmet')}병사 ${army.soldiers.length}/${armyCap(army)}</span> · <span>${icon('relic')}유물 ${army.relics.length}개</span>`;
   $('start').hidden = !beforeBattle;

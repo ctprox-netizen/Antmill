@@ -4,6 +4,7 @@ import { MASS, BATTLE, COUNTERS, CAMPAIGN, CAPTAIN, ELITES, FIELDS, FOES, FORM, 
 import { DIRS, TILE, dist, fromWorld, key, neighbours, rng, toWorld } from './hex.ts';
 import { linked, propAt, steps, walk, type Island, type Tile } from './island.ts';
 import { heroPower, PRISONERS, type Army, type BattleResult } from './army.ts';
+import { routeStage } from './route.ts';
 
 export interface Hut { x: number; z: number; tile: Tile; hp: number; max: number }
 
@@ -182,7 +183,7 @@ export function hostFor(field: Field, n: number, seed: number, boss = false, eli
 /** `host`: the dead as scouted (hostFor); by default drawn from the seed. */
 export function startBattle(island: Island, army: Army, seed: number, boss = false, elite: boolean | EliteKind = false, goal?: GoalKind, host?: Host): Battle {
   const kind = typeof elite === 'string' ? ELITES[elite] : null;
-  const n = army.island;
+  const n = routeStage(army.route);
   const { waves, tiers } = host ? structuredClone(host) : hostFor(island.field, n, seed, boss, elite, goal);
   const mixRand = rng(seed * 31 + 11); // the huts and a goal's own setup
   const b: Battle = {
