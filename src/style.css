@@ -194,19 +194,35 @@ button:focus-visible { outline: 3px solid var(--hi); outline-offset: 2px; }
 #setup-title .note { display: block; font-size: 0.6em; font-weight: normal; opacity: 0.8; margin-top: 2px; }
 
 /* title screen: over a battle that plays itself */
+/* Title: a quiet, parchment-and-brass command panel; the live battlefield remains visible. */
 #title { position: fixed; inset: 0; pointer-events: none;
-  background: linear-gradient(90deg, rgba(14, 26, 34, 0.82) 0%, rgba(14, 26, 34, 0.45) 38%, rgba(14, 26, 34, 0) 62%); }
+  background: linear-gradient(90deg, rgba(11, 20, 25, .78) 0%, rgba(15, 25, 29, .46) 34%, rgba(15, 25, 29, .08) 64%, transparent 100%); }
 #title > * { pointer-events: auto; }
-.title-card { position: absolute; left: max(6vw, env(safe-area-inset-left)); top: 50%; transform: translateY(-55%); }
-#title-name { margin: 0; font-size: clamp(40px, min(11vw, 17vh), 120px); letter-spacing: 0.08em; line-height: 1; color: #f3e6c4;
-  text-shadow: 0 3px 0 #7a4a1c, 0 8px 24px rgba(0, 0, 0, 0.55); }
-.title-sub { margin: 6px 0 clamp(12px, 4vh, 26px) 4px; font-size: clamp(14px, min(2.4vw, 4vh), 24px); color: var(--dim); letter-spacing: 0.3em; }
-#title nav { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; width: min(540px, 86vw); }
-#title nav button { min-height: 48px; min-width: 0; font-size: 16px; text-align: center; padding: 5px 8px; white-space: nowrap; }
-.title-foot { position: absolute; left: max(6vw, env(safe-area-inset-left)); right: 16px; bottom: max(10px, env(safe-area-inset-bottom));
-  display: flex; justify-content: space-between; font-size: 12px; color: rgba(230, 240, 245, 0.7); }
-#title nav button small { display: block; font-size: 12px; font-weight: 400; opacity: .75; margin-top: 2px; }
-#title nav #continue:not([hidden]) + #new-run { background: var(--btn); color: inherit; }
+.title-card { position: absolute; left: max(4.5vw, env(safe-area-inset-left)); top: 50%; transform: translateY(-50%);
+  width: clamp(270px, 30vw, 390px); padding: clamp(18px, 2.4vw, 30px);
+  border: 1px solid rgba(218, 184, 116, .68); border-radius: 5px;
+  background: linear-gradient(145deg, rgba(37, 32, 25, .94), rgba(20, 29, 32, .92));
+  box-shadow: 0 16px 44px rgba(0,0,0,.42), inset 0 0 0 4px rgba(218,184,116,.08), inset 0 1px rgba(255,239,197,.18); }
+.title-card::before { content: "THE AGE OF THE ISLES"; display: block; margin-bottom: 8px; color: #c9a96b;
+  font: 700 10px/1.2 system-ui, sans-serif; letter-spacing: .28em; }
+.title-card::after { content: ""; position: absolute; left: 22px; right: 22px; top: 0; height: 2px;
+  background: linear-gradient(90deg, transparent, #e1c27f, transparent); }
+#title-name { margin: 0; font: 800 clamp(42px, 6vw, 76px)/.98 'Nanum Myeongjo', Georgia, serif; letter-spacing: .015em; color: #f0dfb6;
+  text-shadow: 0 2px 0 #684321, 0 5px 18px rgba(0,0,0,.65); }
+.title-sub { margin: 8px 0 20px 3px; color: #cbb98e; font-size: 13px; letter-spacing: .22em; }
+#title nav { display: flex; flex-direction: column; gap: 7px; width: 100%; }
+#title nav button { position: relative; min-height: 43px; min-width: 0; padding: 8px 14px; border: 1px solid rgba(218,184,116,.28);
+  border-radius: 3px; background: linear-gradient(180deg, rgba(103,83,56,.72), rgba(57,48,37,.92)); color: #eadfc6;
+  font-size: 15px; font-weight: 650; text-align: left; letter-spacing: .02em; box-shadow: inset 0 1px rgba(255,255,255,.08); }
+#title nav button::after { content: "›"; float: right; color: #c9a96b; font-size: 20px; line-height: 18px; }
+#title nav button.primary { border-color: #d9b66d; background: linear-gradient(180deg, #d7b66f, #a77c3d); color: #2d251b;
+  box-shadow: inset 0 1px rgba(255,244,207,.55), 0 3px 10px rgba(0,0,0,.2); }
+#title nav button.primary::after { color: #4d351b; }
+#title nav button:active { transform: translateY(1px); filter: brightness(1.08); }
+#title nav button small { display: inline; margin-left: 8px; color: inherit; font-size: 10px; font-weight: 400; opacity: .72; }
+#title nav #continue:not([hidden]) + #new-run { background: linear-gradient(180deg, rgba(103,83,56,.72), rgba(57,48,37,.92)); color: #eadfc6; }
+.title-foot { position: absolute; left: max(4.5vw, env(safe-area-inset-left)); right: 18px; bottom: max(10px, env(safe-area-inset-bottom));
+  display: flex; justify-content: space-between; gap: 12px; font-size: 10px; color: rgba(239,226,196,.66); text-shadow: 0 1px 3px #000; }
 .route .place text.foes { font-size: 10px; fill: var(--danger); }
 .perk-pop { position: absolute; left: 0; top: 0; padding: 2px 8px; border-radius: 6px; background: rgba(40, 24, 10, .8); color: var(--hi); font-size: 13px; font-weight: 700; white-space: nowrap; pointer-events: none; }
 .perk { font-size: 13px; color: var(--dim); margin: 4px 0; }
@@ -247,15 +263,16 @@ button:focus-visible { outline: 3px solid var(--hi); outline-offset: 2px; }
 
 /* short landscape screens (phones): the buttons go two by two so the card fits above the footer */
 @media (max-height: 540px) {
-  /* short landscape (phones): a slim column on the left, the battle in the open space beside it */
-  #title { background: linear-gradient(90deg, rgba(14, 26, 34, 0.78) 0%, rgba(14, 26, 34, 0.35) 26%, rgba(14, 26, 34, 0) 42%); }
-  .title-card { left: max(4vw, env(safe-area-inset-left)); top: 48%; transform: translateY(-50%); }
-  #title-name { font-size: clamp(30px, 13vh, 56px); }
-  .title-sub { margin: 2px 0 10px 3px; font-size: 12px; }
-  #title nav { grid-template-columns: repeat(3, minmax(0, 1fr)); width: min(420px, 88vw); gap: 6px; }
-  #title nav button { min-height: 36px; font-size: 13px; padding: 4px 5px; }
-  #title nav button small { font-size: 10px; margin-top: 0; }
-  .title-foot { font-size: 10px; left: max(4vw, env(safe-area-inset-left)); }
+  #title { background: linear-gradient(90deg, rgba(11,20,25,.88) 0%, rgba(15,25,29,.48) 38%, rgba(15,25,29,.04) 72%); }
+  .title-card { left: max(3vw, env(safe-area-inset-left)); width: clamp(218px, 31vw, 290px); padding: 12px 15px; }
+  .title-card::before { margin-bottom: 4px; font-size: 8px; }
+  #title-name { font-size: clamp(34px, 10vh, 48px); }
+  .title-sub { margin: 4px 0 9px 2px; font-size: 10px; letter-spacing: .18em; }
+  #title nav { display: flex; flex-direction: column; gap: 4px; }
+  #title nav button { min-height: 31px; padding: 4px 10px; font-size: 12px; }
+  #title nav button::after { font-size: 16px; line-height: 15px; }
+  #title nav button small { font-size: 9px; }
+  .title-foot { left: max(3vw, env(safe-area-inset-left)); font-size: 9px; }
 }
 /* short screens: the map panel takes the full height, so the route shrinks to fit instead of scrolling */
 @media (max-height: 600px) { #map.sheet { height: calc(100% - 24px); } }
