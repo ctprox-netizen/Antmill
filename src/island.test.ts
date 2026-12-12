@@ -34,7 +34,6 @@ test('marshes have substantially more mud, while passes and coasts expose boulde
     const mudCount = (isl: ReturnType<typeof makeIsland>) => [...isl.tiles.values()].filter((t) => t.mud).length;
     const rockCount = (isl: ReturnType<typeof makeIsland>) => [...isl.tiles.values()].filter((t) => t.rock).length;
     assert.ok(mudCount(marsh) > mudCount(meadow), `marsh ${seed}: should have more mud than meadow`);
-    assert.ok(rockCount(pass) >= 0 && rockCount(coast) >= 0, `rock counts should be valid for seed ${seed}`);
     assert.ok([...marsh.tiles.values()].every((t) => !t.rock), `marsh ${seed}: unexpected boulders`);
     passRocks += rockCount(pass); coastRocks += rockCount(coast);
   }
