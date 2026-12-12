@@ -982,7 +982,7 @@ function relicStop(p: Place, said: string) {
     $('village-hire').className = 'merchant-market';
     let selected: 0 | 1 = 0;
     const vendor = el('div', { className: 'merchant-vendor' });
-    vendor.innerHTML = '<div class="merchant-lantern"></div><div class="merchant-canopy"><i></i><i></i><i></i><i></i><i></i></div><div class="merchant-person"><div class="merchant-hood"></div><div class="merchant-face"><b></b><i></i></div><div class="merchant-cloak"></div></div><div class="merchant-counter"></div>';
+    vendor.innerHTML = '<img class="merchant-vendor-art" src="/assets/trader-stall.webp" alt="밤하늘 아래 떠돌이 상인의 노점" decoding="async" fetchpriority="high"><div class="merchant-vendor-plaque"><b>떠돌이 상인</b><small>먼 길의 진귀한 물건</small></div>';
     vendor.append(el('b', { className: 'merchant-greeting' }, '떠돌이 상인'), el('small', {}, '희귀한 물건을 찾으십니까?'));
     const cards = el('div', { className: 'merchant-goods' });
     const detail = el('div', { className: 'merchant-detail' });
