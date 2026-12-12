@@ -749,7 +749,13 @@ function act(b: Battle, u: Unit, dt: number) {
   }
   if (foe && inReach(u, foe, b)) return strike(b, u, foe);
   // close in to fight hand to hand; an undead archer walks up until it can shoot
-  if (foe && (!shooting(u, foe) || u.side === 'enemy' || UNITS[u.kind].ammo !== undefined)) return moveTo(b, u, foe, dt);
+  if (foe && (!shooting(u, foe) || u.side === 'enemy' || UNITS[u.kind].ammo !== undefined)) {
+    const st = UNITS[u.kind];
+    // Foot melee units take stable, evenly distributed approach lanes around a shared target.
+    // Riders keep their direct line so charge-through and wheel manoeuvres remain untouched.
+    const aim = !shooting(u, foe) && !st.mounted && !st.charge ? meleeApproachPoint(u, foe, st.range ?? 0) : foe;
+    return moveTo(b, u, aim, dt);
+  }
   // idle: nudges from neighbours are fine; only walk back once properly pushed out of place (no endless shuffling)
   // Back to the post at a walk that still fights (not a march): a new foe near the post turns it round on the spot
   if (u.side === 'ally') {
@@ -848,6 +854,14 @@ const reach = (u: Unit, o: Unit) => (shooting(u, o) ? bowReach(u, o) : UNITS[u.k
 function inReach(u: Unit, o: Unit, b: Battle) {
   if (shooting(u, o)) return d2(u, o) <= reach(u, o) && sight(b, u, o);
   return d2(u, o) <= reach(u, o) + BATTLE.unitRadius && (u.tile === o.tile || linked(u.tile, o.tile));
+}
+
+/** A deterministic attack lane around a target, so a crowd does not all path into its centre. */
+export function meleeApproachPoint(unit: Pick<Unit, 'id'>, target: Pick<Unit, 'id' | 'x' | 'z'>, reach: number) {
+  // The golden-angle spacing spreads successive soldiers around the target without a shared squad-wide phase.
+  const angle = (((unit.id * 0.6180339887498949 + target.id * 0.4142135623730951) % 1) + 1) % 1 * Math.PI * 2;
+  const gap = Math.max(0.65, reach + BATTLE.unitRadius * 0.75);
+  return { x: target.x + Math.cos(angle) * gap, z: target.z + Math.sin(angle) * gap };
 }
 
 /** Walk toward a point: straight when the way is open, else tile by tile. */
