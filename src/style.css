@@ -2410,3 +2410,93 @@ svg.ic { width: 1.2em; height: 1.2em; vertical-align: -0.24em; margin-right: .3e
   .promo-cost { font-size: 8px; }
   .promo-cancel, .promo-confirm { min-height: 28px; }
 }
+
+
+/* Promotion dialog readability: preserve comfortable type on phones, including landscape. */
+.promotion-dialog { gap: 8px; padding: 12px 14px; }
+.promo-head { text-align: left; padding-bottom: 8px; }
+.promo-kicker { font-size: 11px; letter-spacing: .08em; }
+.promo-head h2 { font-size: clamp(18px, 2.4vw, 22px); line-height: 1.2; }
+.promo-head p { font-size: 12px; line-height: 1.35; }
+.promo-content { gap: 8px; }
+.promo-choices { gap: 8px; }
+.promo-option { grid-template-columns: 40px minmax(0,1fr); min-height: 70px; padding: 6px; gap: 3px 6px; }
+.promo-option.selected { padding: 5px; }
+.promo-option img { width: 36px; height: 48px; }
+.promo-option-copy { gap: 3px; }
+.promo-option-copy b { font-size: 13px; line-height: 1.25; overflow-wrap: break-word; }
+.promo-option-copy small { font-size: 10px; line-height: 1.25; }
+.promo-check { font-size: 10px; }
+.promo-preview { padding: 8px 9px; }
+.promo-preview-title { font-size: 13px; margin-bottom: 6px; align-items: baseline; }
+.promo-stats { gap: 5px; }
+.promo-stat { padding: 5px 2px; }
+.promo-stat span:first-child { font-size: 11px; line-height: 1.2; }
+.promo-stat b { font-size: 14px; line-height: 1.2; }
+.promo-stat .up, .promo-stat .down, .promo-stat .same { font-size: 11px; }
+.promo-special, .promo-trait { font-size: 11px; line-height: 1.3; margin-top: 5px; overflow-wrap: break-word; }
+.promo-cost { font-size: 11px; line-height: 1.3; }
+.promo-actions { gap: 8px; margin-top: 2px; padding-top: 8px; }
+.promo-cancel, .promo-confirm { min-height: 42px; padding: 7px 12px; font-size: 13px; }
+
+@media (max-width: 600px) {
+  .promotion-dialog { padding: 9px; gap: 7px; }
+  .promo-head { padding-bottom: 6px; }
+  .promo-head h2 { font-size: 18px; }
+  .promo-head p { font-size: 11px; }
+  .promo-content { gap: 7px; }
+  .promo-choices { gap: 5px; }
+  .promo-option { grid-template-columns: 30px minmax(0,1fr); min-height: 64px; padding: 4px; gap: 2px 4px; }
+  .promo-option.selected { padding: 3px; }
+  .promo-option img { width: 28px; height: 40px; }
+  .promo-option-copy b { font-size: 12px; line-height: 1.2; }
+  .promo-option-copy small { font-size: 9px; line-height: 1.2; }
+  .promo-check { font-size: 9px; }
+  .promo-preview { padding: 7px; }
+  .promo-preview-title { font-size: 12px; }
+  .promo-stat span:first-child { font-size: 10px; }
+  .promo-stat b { font-size: 12px; }
+  .promo-stat .up, .promo-stat .down, .promo-stat .same { font-size: 10px; }
+  .promo-special, .promo-trait { font-size: 10.5px; line-height: 1.25; }
+  .promo-cost { font-size: 10.5px; }
+  .promo-cancel, .promo-confirm { min-height: 40px; font-size: 12px; }
+}
+
+/* Short landscape: reorganize spacing, never shrink text to unreadable sizes. */
+@media (max-height: 650px) {
+  .promotion-overlay { padding: 4px 6px; }
+  .promotion-dialog { padding: 7px 10px; gap: 5px; max-height: calc(100dvh - 8px); }
+  .promo-head { padding-bottom: 4px; }
+  .promo-kicker { font-size: 10px; }
+  .promo-head h2 { font-size: 17px; margin: 1px 0; }
+  .promo-head p { font-size: 11px; }
+  .promo-content { gap: 5px; }
+  .promo-choices { gap: 5px; }
+  .promo-option { min-height: 58px; grid-template-columns: 30px minmax(0,1fr); padding: 3px; }
+  .promo-option img { width: 27px; height: 37px; }
+  .promo-option-copy b { font-size: 12px; }
+  .promo-option-copy small { font-size: 9px; }
+  .promo-check { font-size: 9px; }
+  .promo-preview { padding: 5px 7px; }
+  .promo-preview-title { font-size: 12px; margin-bottom: 3px; }
+  .promo-stat { padding: 3px 1px; }
+  .promo-stat span:first-child { font-size: 10px; }
+  .promo-stat b { font-size: 12px; }
+  .promo-stat .up, .promo-stat .down, .promo-stat .same { font-size: 10px; }
+  .promo-special, .promo-trait { font-size: 10px; line-height: 1.2; margin-top: 3px; }
+  .promo-actions { margin-top: 1px; padding-top: 5px; gap: 5px; }
+  .promo-cost { font-size: 10px; }
+  .promo-cancel, .promo-confirm { min-height: 36px; font-size: 12px; }
+}
+@media (max-height: 420px) {
+  .promotion-dialog { padding: 5px 8px; gap: 4px; }
+  .promo-head h2 { font-size: 16px; }
+  .promo-head p { font-size: 10px; }
+  .promo-option { min-height: 52px; }
+  .promo-option-copy b { font-size: 11px; }
+  .promo-option-copy small { font-size: 9px; }
+  .promo-stat span:first-child { font-size: 9px; }
+  .promo-stat b { font-size: 11px; }
+  .promo-special, .promo-trait { font-size: 9.5px; line-height: 1.15; }
+  .promo-cancel, .promo-confirm { min-height: 34px; }
+}
