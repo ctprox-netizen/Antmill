@@ -3820,6 +3820,11 @@ button { font-weight: 600; letter-spacing: -0.02em; }
 }
 
 /* Individual equipment panel */
+.village-equipment-shop-entry { display:flex; align-items:center; gap:12px; width:min(100%,680px); margin:14px auto 0; padding:13px 16px; border:1px solid #9b7848; border-radius:10px; background:linear-gradient(120deg,#3b2c1d,#241b13); color:#eadbb8; text-align:left; }
+.village-equipment-shop-entry > span:first-child { font-size:24px; }
+.village-equipment-shop-entry > span:nth-child(2) { display:flex; flex:1; flex-direction:column; gap:3px; }
+.village-equipment-shop-entry small { color:#c5b18a; font-size:11px; }
+.village-equipment-shop-entry > span:last-child { font-size:24px; }
 .equipment-dialog { width:min(760px,calc(100vw - 24px)); max-height:min(86dvh,760px); overflow:auto; padding:16px; border:2px solid #9b7848; border-radius:12px; background:linear-gradient(145deg,#3a2b1d,#211a14); color:#eadbb8; box-shadow:0 18px 60px #000b; }
 .equipment-dialog h2 { margin:0 0 5px; color:#f0d89e; }
 .equipment-dialog .equipment-list { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:7px; margin:12px 0; }
