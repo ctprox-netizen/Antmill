@@ -147,7 +147,7 @@ function runCampaign(seed: number) {
 }
 
 test('AUDIT: complete chapter-one campaign progression, recruitment, promotions and final general', () => {
-  const runs = Array.from({ length: 20 }, (_, i) => runCampaign(i + 1));
+  const runs = Array.from({ length: 100 }, (_, i) => runCampaign(i + 1));
   const reached = runs.filter((r) => r.reachedBoss);
   const bossWins = runs.filter((r) => r.bossWon);
   const avg = (xs: number[]) => xs.length ? Math.round(xs.reduce((a, b) => a + b, 0) / xs.length * 100) / 100 : 0;
@@ -174,6 +174,6 @@ test('AUDIT: complete chapter-one campaign progression, recruitment, promotions 
     lossesByIsland: runs.filter((r) => r.lossAtIsland !== null).reduce((acc, r) => { const k = String(r.lossAtIsland); acc[k] = (acc[k] ?? 0) + 1; return acc; }, {} as Record<string, number>),
     runs,
   }));
-  assert.equal(runs.length, 20);
+  assert.equal(runs.length, 100);
   assert.ok(runs.every((r) => r.battles > 0), 'every seeded run enters at least one battle');
 });

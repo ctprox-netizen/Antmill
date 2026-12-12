@@ -206,8 +206,8 @@ export const FOES = {
   count: 0.8, // how many of the dead rise, against the plan (fewer, but each stronger: see might)
   might: 1.15, // health and damage of every one of the dead but the general
   // tier 3 archers loose two arrows at once; tier 3 chargers charge again after every run-up
-  generalFirst: 0.7,
-  generalPerTier: 0.15, // a general grows slower than its troops: it is already the strongest on the field // the general's health and damage while the dead are still tier 1 (the run's first boss)
+  generalFirst: 0.9,
+  generalPerTier: 0.08, // a general grows slower than its troops: it is already the strongest on the field // the general's health and damage while the dead are still tier 1 (the run's first boss)
   // each island leans its own way: one kind leads (+lead to its share), the others are scaled by a random factor in sway
   lead: 0.3,
   sway: [0.4, 1.4] as [number, number],
@@ -232,7 +232,7 @@ export const GENERAL = {
   rageAt: 0.5, // 방패를 버림: below half health, once: takes full damage but strikes faster
   ragePace: 0.77,
   hornEvery: 15, // 뿔나팔: after the shield goes, calls its guard from the nearest grave
-  hornFirst: 3, horns: 2, hornGuards: ['armoredSkel', 'shieldSkel'] as UnitKind[], hornTier: 2, // elite reinforcements, but not a full tier above the chapter's main host
+  hornFirst: 3, horns: 1, hornGuards: ['armoredSkel', 'shieldSkel'] as UnitKind[], hornTier: 2, // elite reinforcements, but not a full tier above the chapter's main host
 };
 
 /** The tier of one of the dead on the nth island: 1 to 3, mixed on the islands in between. */
@@ -307,10 +307,10 @@ export const ROUTE = {
   eliteFrom: 3, // elites can appear from the fourth step
   eliteShare: 0.24, // weighted encounter pool: elites are rarer but still a deliberate risk
   villageShare: 0.08,
-  villageStock: 3, // recruits a village can spare
+  villageStock: 4, // recruits a village can spare; a village is a meaningful recovery stop
   campShare: 0.18, eventShare: 0.18, // more recovery and story stops offset two fewer route stages
   eliteCrowd: 0.85, // an elite island: one tier higher, and this many of the dead (its difficulty is tuned by number)
-  bossCrowd: 1.08, // slightly denser final guard to preserve the climax in a shorter chapter
+  bossCrowd: 0.92, // fewer escorts: the general, not a wall of lesser dead, is the climax
 };
 
 /** 진형: only the shape a group stands in when ordered somewhere; no effect on how hard anyone fights. Each soldier and hero keeps its own. */
