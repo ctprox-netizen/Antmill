@@ -391,7 +391,7 @@ export class View {
     // For arrows and other ranged kills, frame the impact itself; centring the
     // midpoint to a distant archer pulls the close-up away from the actual finish.
     const ranged = this.b?.units.find((u) => u.id === byId);
-    const isRanged = ranged ? UNITS[ranged.unit.kind].ranged : false;
+    const isRanged = ranged ? UNITS[ranged.kind].ranged : false;
     const focusX = isRanged ? z.x : (a.x + z.x) * 0.5;
     const focusZ = isRanged ? z.z : (a.z + z.z) * 0.5;
     this.finisher = {
