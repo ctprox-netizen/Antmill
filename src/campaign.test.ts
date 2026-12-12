@@ -50,10 +50,12 @@ function promoteReady(army: Army) {
   return count;
 }
 
-function resolvePlace(army: Army, place: ReturnType<typeof go>, seed: number) {
+type PlaceResult = { isBattle: false; won: true; promotions: number } | { isBattle: true; won: boolean; boss: boolean; timeout: boolean; report: ReturnType<typeof settle>; promotions: number; sim: Battle };
+
+function resolvePlace(army: Army, place: ReturnType<typeof go>, seed: number): PlaceResult {
   if (place.type === 'village') {
     while (canHire(army, place)) hire(army, place);
-    return { battle: false, won: true, promotions: promoteReady(army) };
+    return { isBattle: false, won: true, promotions: promoteReady(army) };
   }
   if (place.type === 'camp') {
     makeCamp(army, place, 0); // drill the full roster
@@ -78,13 +80,13 @@ function resolvePlace(army: Army, place: ReturnType<typeof go>, seed: number) {
   }
   if (army.offer?.length) chooseRelic(army, army.offer[0]);
   const promotions = res.won ? promoteReady(army) : 0;
-  return { battle: true, won: res.won, boss, timeout: battle.phase !== 'over', report, promotions, battle };
+  return { isBattle: true, won: res.won, boss, timeout: battle.phase !== 'over', report, promotions, sim: battle };
 }
 
 function runCampaign(seed: number) {
   const start = rollStart(rng(seed * 101 + 3));
   const army = newArmy(start.heroId, start.kinds, seed, start.face);
-  let battles = 0, wins = 0, promotionsTotal = 0, timeout = 0, bossResult: ReturnType<typeof resolvePlace> | null = null;
+  let battles = 0, wins = 0, promotionsTotal = 0, timeout = 0, bossResult: Extract<PlaceResult, { isBattle: true }> | null = null;
   let bossEntry: Record<string, unknown> | null = null;
   let eliteCount = 0, villageHires = 0;
   while (!finished(army.route)) {
@@ -118,14 +120,14 @@ function runCampaign(seed: number) {
     const out = resolvePlace(army, place, seed * 100 + army.route.row * 7 + col);
     promotionsTotal += out.promotions;
     villageHires += Math.max(0, army.soldiers.length - before);
-    if (!out.battle) continue;
+    if (!out.isBattle) continue;
     battles++;
     if (out.won) wins++;
     if (out.timeout) timeout++;
     if (out.boss) bossResult = out;
     if (!out.won) break;
   }
-  const boss = bossResult?.battle;
+  const boss = bossResult?.sim;
   return {
     seed, reachedBoss: !!bossEntry, bossWon: !!bossResult?.won, battles, wins, timeout,
     promotionsTotal, eliteCount, villageHires, bossEntry,
