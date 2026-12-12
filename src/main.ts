@@ -751,8 +751,8 @@ const people = (o: Origin) => ORIGINS[o].name.split(' ')[0];
 const repText = (o: Origin) => `${people(o)} ${REP.names[rankOf(army, o)]}`;
 function showVillage(v: Place) {
   show('village');
-  $('village').classList.remove('merchant-shop', 'ruins-encounter');
-  $('village').classList.add('village-recruit');
+  $('village').classList.remove('merchant-shop', 'ruins-encounter', 'camp-encounter', 'event-layout', 'village-theme--forest', 'village-theme--coast', 'village-theme--mountain');
+  $('village').classList.add('village-recruit', `village-theme--${v.origin!}`);
   const o = ORIGINS[v.origin!], kind = o.recruit, unit = UNITS[kind];
   const cost = hireCost(army, v.origin);
   const room = army.soldiers.length < armyCap(army);
