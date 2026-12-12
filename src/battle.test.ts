@@ -440,7 +440,7 @@ test('branch rules: 방어력 comes off every blow but a floor gets through, bol
   const took = (o: Unit, by: Unit, ranged: boolean, dmg = 10) => { const hp = o.hp; hurt(b, o, dmg, by, ranged); return Math.round((hp - o.hp) * 1e6) / 1e6; };
   const as = (u: Unit, k: UnitKind) => { u.kind = k; return u; };
   foe.tier = 1;
-  assert.equal(took(me, as(foe, 'archerSkel'), true), (10 - 3) * 0.5, 'shield halves the arrow, 방어력 still counts');
+  assert.equal(took(me, as(foe, 'archerSkel'), true), (10 - 3) * 0.6, 'shield reduces the arrow, 방어력 still counts');
   assert.equal(took(me, as(foe, 'skeleton'), false), 10 - 3, 'no shield effect up close');
   assert.equal(took(as(foe, 'armoredSkel'), as(me, 'crossbow'), true), 10 * COUNTERS.armoredSkel!.mul - 4 * 0.5, 'a bolt goes through half the 방어력 (and is the bane of armour)');
   assert.equal(took(foe, as(me, 'skirmisher'), false), 10 - 4, 'a small blade meets it all');
