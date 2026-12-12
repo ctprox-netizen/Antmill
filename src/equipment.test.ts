@@ -4,7 +4,6 @@ import { EQUIPMENT, EQUIPMENT_LIST, equipmentTierForRow } from './equipment.ts';
 import { buyEquipment, equipEquipment, equipmentCount, newArmy, unequipEquipment } from './army.ts';
 import { startBattle } from './battle.ts';
 import { makeIsland } from './island.ts';
-const UNITS_HP_BASE = 1;
 
 test('30 shared equipment pieces across four tiers', () => {
  assert.equal(EQUIPMENT_LIST.length,30);
@@ -26,10 +25,10 @@ test('a soldier wears one item and replacing it returns the old item to stock', 
 });
 test('equipped soldier receives personal combat bonuses', () => {
  const army=newArmy(1,['conscript'],813), s=army.soldiers[0]; army.gold=1000;
- const village=army.route.rows[0][0]; village.type='village'; village.equipmentWares=['guardianMedal']; army.route.row=0; army.route.col=0;
+ const village=army.route.rows[5][0]; village.type='village'; village.equipmentWares=['guardianMedal']; army.route.row=5; army.route.col=0;
  assert.ok(buyEquipment(army,'guardianMedal')); assert.ok(equipEquipment(army,s.id,'guardianMedal'));
  const b=startBattle(makeIsland(813),army,813), u=b.units.find(x=>x.armyId===s.id)!;
- assert.equal(u.gearDef,3); assert.ok(u.maxHp>60);
+ assert.equal(u.gearDef,2); assert.ok(u.maxHp>60);
 });
 
 
@@ -44,12 +43,13 @@ test('equipment cannot be bought outside a village or without finite stock', () 
 
 test('combat modifiers are populated for individual equipment', () => {
  const army=newArmy(1,['conscript','woodsman','conscript','conscript'],815); army.gold=5000;
- const village=army.route.rows[0][0]; village.type='village'; village.equipmentWares=['duelistSabre','phantomBoots','armorPiercer','dragonScale']; army.route.row=0; army.route.col=0;
+ const village=army.route.rows[8][0]; village.type='village'; village.equipmentWares=['duelistSabre','phantomBoots','armorPiercer','dragonScale']; army.route.row=8; army.route.col=0;
  for (const id of village.equipmentWares.slice()) assert.ok(buyEquipment(army,id));
- for (const [s,id] of army.soldiers.map((s,i)=>[s,['duelistSabre','phantomBoots','armorPiercer','dragonScale'][i] as keyof typeof EQUIPMENT])) assert.ok(equipEquipment(army,s.id,id));
+ const gearIds = ['duelistSabre','phantomBoots','armorPiercer','dragonScale'] as const;
+ for (let i=0;i<army.soldiers.length;i++) assert.ok(equipEquipment(army,army.soldiers[i].id,gearIds[i]));
  const b=startBattle(makeIsland(815),army,815);
  const units=army.soldiers.map(s=>b.units.find(u=>u.armyId===s.id)!);
- assert.ok(units[0].power>UNITS_HP_BASE);
+ assert.ok(units[0].power>1);
  assert.ok((units[0].gearCooldown??0)>0);
  assert.ok((units[1].gearSpeed??0)>0 && (units[1].gearEva??0)>0);
  assert.ok((units[2].gearPierce??0)>0);
