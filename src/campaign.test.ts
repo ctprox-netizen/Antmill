@@ -95,7 +95,7 @@ function runCampaign(seed: number) {
   const army = newArmy(start.heroId, start.kinds, seed, start.face);
   let battles = 0, wins = 0, promotionsTotal = 0, timeout = 0, bossResult: Extract<PlaceResult, { isBattle: true }> | null = null;
   let bossEntry: Record<string, unknown> | null = null;
-  let eliteCount = 0, villageHires = 0;
+  let eliteCount = 0, villageHires = 0, lossAtIsland: number | null = null, casualtiesAtLoss = 0;
   while (!finished(army.route)) {
     const available = routeChoices(army.route);
     const nextRow = army.route.rows[army.route.row + 1];
@@ -132,12 +132,12 @@ function runCampaign(seed: number) {
     if (out.won) wins++;
     if (out.timeout) timeout++;
     if (out.boss) bossResult = out;
-    if (!out.won) break;
+    if (!out.won) { lossAtIsland = army.island; casualtiesAtLoss = out.report.injured.length + out.report.dead.length; break; }
   }
   const boss = bossResult?.sim;
   return {
     seed, reachedBoss: !!bossEntry, bossWon: !!bossResult?.won, battles, wins, timeout,
-    promotionsTotal, eliteCount, villageHires, bossEntry,
+    lossAtIsland, casualtiesAtLoss, promotionsTotal, eliteCount, villageHires, bossEntry,
     bossTier: boss?.tiers.at(-1)?.at(-1) ?? null,
     bossHp: boss?.units.find((u) => u.kind === 'general')?.maxHp ?? null,
     bossGuards: boss?.units.filter((u) => u.side === 'enemy' && (u.kind === 'armoredSkel' || u.kind === 'shieldSkel')).length ?? null,
@@ -146,7 +146,7 @@ function runCampaign(seed: number) {
 }
 
 test('AUDIT: complete chapter-one campaign progression, recruitment, promotions and final general', () => {
-  const runs = Array.from({ length: 12 }, (_, i) => runCampaign(i + 1));
+  const runs = Array.from({ length: 20 }, (_, i) => runCampaign(i + 1));
   const reached = runs.filter((r) => r.reachedBoss);
   const bossWins = runs.filter((r) => r.bossWon);
   const avg = (xs: number[]) => xs.length ? Math.round(xs.reduce((a, b) => a + b, 0) / xs.length * 100) / 100 : 0;
@@ -170,8 +170,9 @@ test('AUDIT: complete chapter-one campaign progression, recruitment, promotions 
     averageBossHp: avg(reached.map((r) => Number(r.bossHp ?? 0))),
     averageBossSurvivors: avg(bossWins.map((r) => Number(r.survivorsAtEnd ?? 0))),
     timeouts: runs.reduce((n, r) => n + r.timeout, 0),
+    lossesByIsland: runs.filter((r) => r.lossAtIsland !== null).reduce((acc, r) => { const k = String(r.lossAtIsland); acc[k] = (acc[k] ?? 0) + 1; return acc; }, {} as Record<string, number>),
     runs,
   }));
-  assert.equal(runs.length, 12);
+  assert.equal(runs.length, 20);
   assert.ok(runs.every((r) => r.battles > 0), 'every seeded run enters at least one battle');
 });
