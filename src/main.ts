@@ -663,7 +663,8 @@ function showMap() {
     const villageArt = `<g class="village-art"><path d="M${x-15*big} ${y-1*big}l15 ${-13*big} 15 13v17h-30z"/><path d="M${x-5*big} ${y+16*big}v-11h10v11"/><path d="M${x+8*big} ${y-8*big}v-10h5v14"/></g>`;
     const campArt = `<g class="camp-art"><path d="M${x-17*big} ${y+14*big}l17 ${-27*big} 17 27z"/><path d="M${x} ${y+14*big}v-13l-7 13"/></g>`;
     const nodeShape = `<polygon class="node-rim" points="${corners}"/><polygon class="node-face" points="${Array.from({ length: 6 }, (_, k) => { const a = Math.PI / 3 * k - Math.PI / 2; return `${(x + Math.cos(a) * (rad - 4 * big)).toFixed(1)},${(y + Math.sin(a) * (rad - 4 * big)).toFixed(1)}`; }).join(' ')}"/>`;
-    g.innerHTML = `<title>${name}</title>${spikes}${nodeShape}` + (been
+    const waxSeal = p.type === 'boss' ? `<g class="wax-seal" transform="translate(${x} ${y})"><path d="${Array.from({length:24},(_,k)=>{const a=k*Math.PI/12-Math.PI/2,d=k%2?43:48;return `${k?'L':'M'}${(Math.cos(a)*d).toFixed(1)} ${(Math.sin(a)*d).toFixed(1)}`;}).join('')}z"/><circle r="39"/><circle r="34"/><path d="M-19 -5q19 -25 38 0q-19 25 -38 0z M-13 17h26"/></g>` : '';
+    g.innerHTML = `<title>${name}</title>${waxSeal}${spikes}${nodeShape}` + (been
       ? iconAt('check', x, y, rad * 1.35)
       : p.type === 'boss' ? iconAt('bones', x, y + rad * 0.12, rad * 1.7) + iconAt('skull', x, y - rad * 0.08, rad * 1.35)
       : firstLanding ? landingArt
