@@ -1763,8 +1763,9 @@ canvas.addEventListener('pointermove', (e) => {
   const moved = Math.hypot(e.clientX - p.sx, e.clientY - p.sy) > 10;
   if (p.pointerType === 'mouse' && p.button === 0 && !twoFinger && fighting && moved) boxing = true;
   else if (p.pointerType !== 'mouse' && !panning && !twoFinger && !boxing && dragMode === 'pan' && moved) panning = true; // touch drag follows the view when pan is selected
+  else if (p.pointerType !== 'mouse' && !twoFinger && fighting && dragMode === 'box' && moved) boxing = true;
   if (panning) { view.pan(e.clientX - p.x, e.clientY - p.y); coachSaw.looked = true; }
-  else if (!twoFinger && boxing && p.pointerType === 'mouse' && p.button === 0) {
+  else if (!twoFinger && boxing) {
     boxing = true;
     Object.assign(box.style, { left: `${Math.min(p.sx, e.clientX)}px`, top: `${Math.min(p.sy, e.clientY)}px`,
       width: `${Math.abs(e.clientX - p.sx)}px`, height: `${Math.abs(e.clientY - p.sy)}px` });
