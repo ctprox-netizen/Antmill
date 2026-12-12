@@ -531,9 +531,6 @@ function showMap() {
     g.innerHTML += `<text class="label" x="${x}" y="${labelY}">${nodeLabel}</text>`;
     // the next places are scouted: their whole host is known (the island number is certain only for them)
     const host = reachable ? hostAt(ri, i) : null;
-    const below = host ? hostShort(host) : p.type === 'elite' ? `${FIELDS[p.field!].name} · 대장 ${UNITS[ELITES[p.elite!].captain].name} · ${tierText(army.island, true)}`
-      : p.field ? foeLine(p.field, army.island) : null;
-    if (below && reachable && big === 1) g.innerHTML += `<text class="foes" x="${x}" y="${y + rad + 23 * big}">${below}</text>`;
     // The footer is deliberately minimal: place name, enemy unit portraits, and the move action.
     const tell = () => {
       for (const o of svg.querySelectorAll('.chosen')) o.classList.remove('chosen');
