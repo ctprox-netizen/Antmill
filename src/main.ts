@@ -1146,7 +1146,7 @@ function treeOf(origin: keyof typeof ORIGINS): HTMLElement {
       }
     },
       el('img', { src: portrait(k), alt: '' }),
-      el('b', {}, st.name.replace(/^\\S+ /, '')),
+      el('b', {}, st.name.replace(/^\S+ /, '')),
       el('small', {}, `${st.tier}티어 · ${finalKind(k) ? '완성 ★' : st.ranged ? '원거리' : '근접'}`),
       ...(mine.length ? [el('i', {}, `×${mine.length}`)] : []),
       ...(locked ? [el('em', { className: 'xp-locked-label' }, `경험치 ${Math.max(0, ...sources.map((s) => s.xp))}/${cost}`)] : []),
