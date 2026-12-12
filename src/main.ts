@@ -375,11 +375,10 @@ function unitCard(k: UnitKind, power = 1, sub?: string, pic = portrait(k), targe
     const margin = 8;
     const viewportWidth = document.documentElement.clientWidth || window.innerWidth;
     const viewportHeight = document.documentElement.clientHeight || window.innerHeight;
+    // Always place the information card above the clicked model, using the model's top edge.
     const left = Math.max(margin, Math.min(viewportWidth - r.width - margin, anchor.x - r.width / 2));
-    const below = anchor.y + 12;
-    const opensBelow = below + r.height <= viewportHeight - margin;
-    const top = opensBelow ? below : Math.max(margin, anchor.y - r.height - 12);
-    if (!opensBelow) wrap.classList.add('map-unit-tooltip-above');
+    const top = anchor.y - r.height - 10; // Never drop the card over the model; clip only if the model is at the very top edge.
+    wrap.classList.add('map-unit-tooltip-above');
     wrap.style.left = `${left}px`;
     wrap.style.top = `${top}px`;
   } else {
@@ -654,7 +653,7 @@ function showMap() {
         const model = el('button', { type: 'button', className: 'map-host-model', title: `${UNITS[kind].name} 정보 보기`, ariaLabel: `${UNITS[kind].name} ${count}명 정보 보기` },
           el('img', { src: portrait(kind, 0, 2.4), alt: UNITS[kind].name }));
         if (count > 1) model.append(el('small', {}, String(count)));
-        model.onclick = (event: MouseEvent) => { event.stopPropagation(); document.querySelector('.map-unit-tooltip-wrap')?.remove(); const rect = model.getBoundingClientRect(); const x = event.clientX > 0 ? event.clientX : rect.left + rect.width / 2; const y = event.clientY > 0 ? event.clientY : rect.top + rect.height / 2; unitCard(kind, power, `망자 · ${count}명 · ${tierLabel}`, portrait(kind, tier, 2.4), document.body, { x, y }); };
+        model.onclick = (event: MouseEvent) => { event.stopPropagation(); document.querySelector('.map-unit-tooltip-wrap')?.remove(); const rect = model.getBoundingClientRect(); const x = rect.left + rect.width / 2; const y = rect.top; unitCard(kind, power, `망자 · ${count}명 · ${tierLabel}`, portrait(kind, tier, 2.4), document.body, { x, y }); };
         models.append(model);
       }
       $('map-gold').replaceChildren(nameplate, models);

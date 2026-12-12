@@ -1593,10 +1593,20 @@ svg.ic { width: 1.2em; height: 1.2em; vertical-align: -0.24em; margin-right: .3e
   top:auto; bottom:-7px; border:0; border-right:1px solid var(--rim); border-bottom:1px solid var(--rim);
 }
 .unit-card-wrap.map-unit-tooltip-wrap .unit-card {
-  position:relative; width:min(220px,calc(100vw - 20px)); max-height:min(44vh,220px);
-  overflow-y:auto; overscroll-behavior:contain; padding:6px 8px; border:1px solid var(--rim);
-  border-radius:9px; box-shadow:0 5px 16px #0009;
+  position:relative; box-sizing:border-box; width:min(110px,calc(50vw - 10px)); max-height:min(22vh,110px);
+  overflow-y:auto; overscroll-behavior:contain; padding:3px 4px; border:1px solid var(--rim);
+  border-radius:7px; box-shadow:0 3px 9px #0009;
 }
+.unit-card-wrap.map-unit-tooltip-wrap .unit-card .head { gap:3px; }
+.unit-card-wrap.map-unit-tooltip-wrap .unit-card .head img { width:21px; height:21px; }
+.unit-card-wrap.map-unit-tooltip-wrap .unit-card .head b { font-size:7px; line-height:1.15; }
+.unit-card-wrap.map-unit-tooltip-wrap .unit-card .head small,
+.unit-card-wrap.map-unit-tooltip-wrap .unit-card .note,
+.unit-card-wrap.map-unit-tooltip-wrap .unit-card .stat,
+.unit-card-wrap.map-unit-tooltip-wrap .unit-card .trait { font-size:6px; line-height:1.2; }
+.unit-card-wrap.map-unit-tooltip-wrap .unit-card .grid { grid-template-columns:repeat(2,minmax(0,1fr)); gap:0 2px; }
+.unit-card-wrap.map-unit-tooltip-wrap .unit-card .path,
+.unit-card-wrap.map-unit-tooltip-wrap .unit-card .close { font-size:6px; }
 
 
 /* Title menu: retain the two-column layout while reducing button widths to about 70%. */
