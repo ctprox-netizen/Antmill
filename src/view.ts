@@ -74,6 +74,8 @@ export class View {
   private fogTarget = 0;
   private bolts: { mesh: THREE.Mesh; from: THREE.Vector3; to: THREE.Vector3; t: number; arc: number; dur: number }[] = [];
   private bits: { m: THREE.Mesh; v: THREE.Vector3; floor: number; life: number; max: number; size: number; spin: THREE.Vector3 }[] = [];
+  private trails: { mesh: THREE.Mesh; life: number; max: number }[] = [];
+  private audio: AudioContext | null = null;
   private dusts: { mesh: THREE.Mesh; velocity: THREE.Vector3; life: number; max: number; floor: number }[] = [];
   private dustClock = 0;
   private dustCursor = 0;
@@ -164,6 +166,8 @@ export class View {
     this.pops = [];
     for (const p of this.bits) this.scene.remove(p.m);
     this.bits = [];
+    for (const p of this.trails) { this.scene.remove(p.mesh); p.mesh.geometry.dispose(); p.mesh.material.dispose(); }
+    this.trails = [];
     for (const p of this.dusts) { this.scene.remove(p.mesh); (p.mesh.material as THREE.Material).dispose(); }
     this.dusts = [];
     this.dustClock = 0;
@@ -425,6 +429,14 @@ export class View {
     }
     this.bolts = this.bolts.filter((x) => x.t < 1);
 
+    for (const p of this.trails) {
+      p.life += dt;
+      const material = p.mesh.material as THREE.MeshBasicMaterial;
+      material.opacity = Math.max(0, 1 - p.life / p.max) * (p.max > 0.18 ? 0.82 : 0.68);
+      if (p.life >= p.max) { this.scene.remove(p.mesh); p.mesh.geometry.dispose(); material.dispose(); }
+    }
+    this.trails = this.trails.filter((p) => p.life < p.max);
+
     for (const p of this.bits) {
       p.life += dt;
       p.v.y -= 9 * dt;
@@ -623,13 +635,84 @@ export class View {
     v.root.position.copy(p.pos);
   }
 
+  /** A short, weapon-shaped streak: a thrust for polearms and a curved cut for hand weapons. */
+  private weaponTrail(by: Unit, target: Unit) {
+    const stats = UNITS[by.kind];
+    if (stats.ranged) return;
+    const source = this.units.get(by.id), victim = this.units.get(target.id);
+    const from = new THREE.Vector3(by.x, (source?.y ?? groundAt(this.b!.island, by.x, by.z)) + 0.48, by.z);
+    const to = new THREE.Vector3(target.x, (victim?.y ?? groundAt(this.b!.island, target.x, target.z)) + 0.48, target.z);
+    const direction = to.clone().sub(from); direction.y *= 0.15;
+    const length = direction.length();
+    if (length < 0.05) return;
+    const mounted = !!stats.charge || !!stats.mounted || by.kind === 'lancer' || by.kind === 'knight';
+    const spear = by.kind.toLowerCase().includes('spear') || by.kind.toLowerCase().includes('pike') || by.kind === 'lancer' || by.kind === 'heroSpear';
+    const color = mounted ? '#e7d0a0' : spear ? '#d9e5d2' : '#f3dfae';
+    const material = new THREE.MeshBasicMaterial({ color, transparent: true, opacity: mounted ? 0.82 : 0.68, depthWrite: false });
+    let geometry: THREE.BufferGeometry;
+    if (mounted || spear) {
+      const reach = Math.min(length, mounted ? 1.05 : 0.78);
+      geometry = new THREE.CylinderGeometry(mounted ? 0.045 : 0.026, 0.008, reach, 5);
+      const mesh = new THREE.Mesh(geometry, material);
+      mesh.position.copy(from).addScaledVector(direction.normalize(), reach * 0.5);
+      mesh.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), direction.normalize());
+      this.scene.add(mesh);
+      this.trails.push({ mesh, life: 0, max: mounted ? 0.2 : 0.14 });
+      return;
+    }
+    const forward = direction.normalize(), side = new THREE.Vector3(forward.z, 0, -forward.x);
+    const mid = from.clone().lerp(to, 0.52);
+    const points = [
+      from.clone().lerp(mid, 0.25).addScaledVector(side, -0.22),
+      mid.clone().addScaledVector(side, -0.12).add(new THREE.Vector3(0, 0.18, 0)),
+      mid.clone().addScaledVector(side, 0.2).add(new THREE.Vector3(0, 0.22, 0)),
+      to.clone().addScaledVector(side, 0.12)
+    ];
+    geometry = new THREE.TubeGeometry(new THREE.CatmullRomCurve3(points), 9, stats.shieldBreak ? 0.042 : 0.026, 4, false);
+    const mesh = new THREE.Mesh(geometry, material);
+    this.scene.add(mesh);
+    this.trails.push({ mesh, life: 0, max: 0.17 });
+  }
+
+  /** Small synthesized sounds keep the battlefield audible without loading large audio files. */
+  private combatSound(by?: Unit, target?: Unit, ranged = false, heavy = false, impact = false) {
+    try {
+      const Ctx = window.AudioContext;
+      if (!Ctx) return;
+      this.audio ??= new Ctx();
+      const ctx = this.audio;
+      if (ctx.state === 'suspended') void ctx.resume().catch(() => {});
+      const now = ctx.currentTime;
+      const mounted = !!by && (!!UNITS[by.kind].charge || !!UNITS[by.kind].mounted || by.kind === 'lancer');
+      const shield = !!target && !!UNITS[target.kind].shield && !ranged;
+      const blunt = !!by && (by.kind.toLowerCase().includes('great') || by.kind.toLowerCase().includes('axe') || by.kind.toLowerCase().includes('mace') || by.kind === 'general');
+      const base = mounted ? 82 : shield ? 720 : blunt ? 115 : ranged ? 260 : 390;
+      const osc = ctx.createOscillator(), gain = ctx.createGain(), filter = ctx.createBiquadFilter();
+      osc.type = shield ? 'triangle' : blunt || mounted ? 'sine' : 'sawtooth';
+      osc.frequency.setValueAtTime(impact ? base : base * 1.7, now);
+      osc.frequency.exponentialRampToValueAtTime(Math.max(38, base * (impact ? 0.48 : 0.62)), now + (impact ? 0.12 : 0.075));
+      filter.type = 'lowpass'; filter.frequency.setValueAtTime(shield ? 2600 : 1400, now);
+      gain.gain.setValueAtTime(0.0001, now);
+      gain.gain.exponentialRampToValueAtTime(impact ? (mounted ? 0.055 : heavy ? 0.035 : 0.018) : 0.006, now + 0.008);
+      gain.gain.exponentialRampToValueAtTime(0.0001, now + (impact ? (mounted ? 0.24 : 0.15) : 0.09));
+      osc.connect(filter); filter.connect(gain); gain.connect(ctx.destination);
+      osc.start(now); osc.stop(now + (impact ? 0.26 : 0.1));
+    } catch { /* Audio is optional; combat visuals must work when sound is unavailable. */ }
+  }
+
   private onEvent(e: Battle['events'][number]) {
     const b = this.b!;
     const v = 'id' in e && e.id !== undefined ? this.units.get(e.id) : undefined;
     switch (e.type) {
-      case 'attack': v?.fig.attack(); break;
+      case 'attack': {
+        v?.fig.attack();
+        const target = b.units.find((u) => u.id === e.target);
+        if (v && target) { this.weaponTrail(v.unit, target); this.combatSound(v.unit, target, false, false, false); }
+        break;
+      }
       case 'shoot': {
         v?.fig.play('shoot');
+        this.combatSound(v?.unit, b.units.find((u) => u.id === e.target), true, false, false);
         const t = b.units.find((u) => u.id === e.target);
         if (v && t) {
           const mesh = new THREE.Mesh(new THREE.CylinderGeometry(0.02, 0.02, 0.4, 4).rotateX(Math.PI / 2), new THREE.MeshBasicMaterial({ color: v.unit.kind === 'shaman' ? '#7cf0b0' : e.fire ? '#ff8a2a' : '#3b2a1a' }));
@@ -651,15 +734,28 @@ export class View {
       case 'hit': {
         if (!v) break;
         const by = b.units.find((u) => u.id === e.by);
-        const heavy = e.dmg >= BATTLE.heavyHit && !e.ranged;
-        v.fig.hurt(heavy);
-        const at = v.root.position.clone().setY(v.y + 0.45);
+        if (e.dmg <= 0) break; // blocked/negated blows do not play a hit reaction
+        const attacker = by ? UNITS[by.kind] : undefined;
+        const defender = UNITS[v.unit.kind];
+        const mounted = !!attacker && (!!attacker.charge || !!attacker.mounted || by?.kind === 'lancer');
+        const heavy = !e.ranged && (e.dmg >= BATTLE.heavyHit || mounted);
+        const shieldClash = !!defender.shield && !e.ranged;
+        v.fig.hurt(heavy, e.ranged);
+        const at = v.root.position.clone().setY(v.y + (e.ranged ? 0.52 : 0.45));
         const away = by ? new THREE.Vector3(v.unit.x - by.x, 0, v.unit.z - by.z).normalize() : new THREE.Vector3();
         if (by) at.addScaledVector(away, -0.15);
-        this.burst(at, '#fff2b0', heavy ? 7 : 4, 2.2, away, 0.05, 0.3, v.y); // sparks
+        const sparkColor = e.ranged ? '#d9e5d2' : shieldClash ? '#f2d18a' : '#fff2b0';
+        this.burst(at, sparkColor, mounted ? 12 : heavy ? 9 : shieldClash ? 7 : 4, mounted ? 3.1 : 2.2, away, 0.05, mounted ? 0.42 : 0.3, v.y); // impact sparks
+        this.combatSound(by, v.unit, e.ranged, heavy, true);
         if (heavy) {
-          this.burst(v.root.position.clone().setY(v.y + 0.05), '#cdbf9a', 5, 1.2, away, 0.08, 0.5, v.y); // dust kicked up
-          if (by && (by.hero || by.kind === 'general' || e.dmg >= 20)) { this.shake = Math.max(this.shake, 0.12); this.hitstop(HITSTOP.heavy); }
+          const dustColor = mounted ? '#b9a17b' : '#cdbf9a';
+          this.burst(v.root.position.clone().setY(v.y + 0.05), dustColor, mounted ? 12 : 7, mounted ? 2.0 : 1.2, away, 0.08, mounted ? 0.7 : 0.5, v.y);
+          if (by && (mounted || by.hero || by.kind === 'general' || e.dmg >= 20)) {
+            this.shake = Math.max(this.shake, mounted ? 0.2 : 0.14);
+            this.hitstop(mounted ? HITSTOP.heavy * 1.5 : HITSTOP.heavy);
+          }
+        } else if (shieldClash) {
+          this.burst(at, '#d7dce0', 3, 1.2, away, 0.035, 0.2, v.y);
         }
         break;
       }
