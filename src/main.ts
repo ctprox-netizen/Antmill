@@ -918,17 +918,31 @@ function relicAtWork(r: RelicId) {
 let spoils = false;
 function showSpoils() {
   show('village');
+  $('village').classList.remove('village-recruit', 'merchant-shop', 'ruins-encounter', 'camp-encounter', 'event-layout');
+  $('village').classList.add('elite-spoils');
   spoils = true;
   $('village-title').textContent = '정예 격파 · 전리품';
-  $('village-text').textContent = '하나 선택';
+  $('village-text').textContent = '전장을 수습하고 남겨진 유물을 선택합니다.';
   $('village-gold').textContent = `금 ${army.gold} · 병사 ${army.soldiers.length}/${armyCap(army)}명 · 유물 ${army.relics.length}개`;
-  $('village-hire').className = 'relics';
+  $('village-hire').className = 'spoils-layout';
   const offer = army.offer ?? [];
+  const scene = el('div', { className: 'spoils-scene', ariaHidden: 'true' },
+    el('span', { className: 'spoils-smoke' }),
+    el('span', { className: 'spoils-banner' }, '⚑'),
+    el('span', { className: 'spoils-weapon' }),
+    el('span', { className: 'spoils-ground' }),
+    el('span', { className: 'spoils-caption' }, 'VICTORY · THE SPOILS OF WAR'));
+  const heading = el('div', { className: 'spoils-heading' },
+    el('small', {}, '정예 부대 격파'),
+    el('b', {}, '전리품을 하나 선택하세요'),
+    el('span', {}, '선택한 유물은 즉시 부대에 적용됩니다.'));
   const cards = offer.map((r) => relicCard(r, { fit: fits(army, r) && RELICS[r].fit !== 'hero', onclick: () => {} }));
-  $('village-hire').replaceChildren(...cards, confirmPick(cards, '챙기기', (i) => {
+  const cardRow = el('div', { className: 'spoils-cards' }, ...cards);
+  const confirm = confirmPick(cards, '전리품 챙기기', (i) => {
     const r = offer[i];
     choose(army, r); noteRelic(localStorage, r); spoils = false; $('leave').textContent = '떠나기'; keep('map'); toast(`${RELICS[r].name} 획득`); showMap();
-  }));
+  });
+  $('village-hire').replaceChildren(scene, heading, cardRow, confirm);
   $('leave').textContent = '건너뛰기';
 }
 /** A merchant (buy one of two) or the ruins (take the one, or sell it). */
