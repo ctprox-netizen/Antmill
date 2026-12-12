@@ -621,8 +621,11 @@ export class Figure {
     this.root.traverse((object) => {
       if (!(object instanceof THREE.Mesh)) return;
       let parent: THREE.Object3D | null = object;
-      while (parent && parent !== weapon) parent = parent.parent;
-      if (weapon && parent === weapon) return;
+      while (parent && parent !== weapon && parent !== this.armR) parent = parent.parent;
+      // Procedural heroes bake their weapon into the right-arm mesh. In the preview,
+      // a long pike was therefore counted as body height and shrank the entire spear hero.
+      // Use the shared body silhouette for hero sizing; keep the weapon visible in the render.
+      if ((weapon && parent === weapon) || (!this.sculpted && this.kind.startsWith('hero') && parent === this.armR)) return;
       bounds.union(new THREE.Box3().setFromObject(object));
     });
     return bounds;
