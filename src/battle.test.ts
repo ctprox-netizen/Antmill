@@ -697,7 +697,11 @@ test('horse archers re-evaluate danger from multiple enemies while keeping manua
 test('the run is won at the end of the last chapter, and not before', () => {
   const army = start('coast', 1, 13);
   assert.ok(!campaignWon(army));
-  while (army.route.row < army.route.rows.length - 2) go(army.route, choices(army.route)[0]);
+  while (army.route.row < army.route.rows.length - 2) {
+    go(army.route, choices(army.route)[0]);
+    const current = army.route.rows[army.route.row][army.route.col];
+    if (current.type === 'battle' || current.type === 'elite' || current.type === 'goal' || current.type === 'boss') current.cleared = true; // this route-only test treats each encounter as won
+  }
   assert.ok(!campaignWon(army), 'one row short');
   go(army.route, choices(army.route)[0]);
   assert.equal(army.route.chapter, CAMPAIGN.chapters);
