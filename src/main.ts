@@ -522,10 +522,11 @@ function roll() {
     const tier = isHero ? `${UNITS[kind].name} · Lv 1` : `${c.sub} · ${UNITS[kind].ranged ? '원거리' : UNITS[kind].mounted ? '기병' : '근접'}`;
     const b = el('button', { className: `card-draw${c.elite ? ' elite' : ''}`, onclick: () => pickCard(i), 'aria-pressed': 'false' },
       el('span', { className: 'draw-unit-face' }, el('img', { src: portrait(kind, 0, UNITS[kind].mounted ? 2.4 : 3.3), alt: '' })),
-      el('span', { className: 'draw-copy' },
+      el('div', { className: 'draw-copy' },
         el('small', { className: 'draw-role' }, role),
-        el('b', {}, c.title),
-        el('small', { className: 'draw-unit-type' }, tier)),
+        el('div', { className: 'draw-identity' },
+          el('b', { className: 'draw-hero-name' }, c.title),
+          el('small', { className: 'draw-unit-type' }, tier))),
       el('span', { className: 'draw-check' }, '선택됨'));
     b.style.animationDelay = `${i * 0.12}s`;
     return b;
