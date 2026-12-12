@@ -1318,3 +1318,36 @@ svg.ic { width: 1.2em; height: 1.2em; vertical-align: -0.24em; margin-right: .3e
   #begin footer button { padding:5px 9px; font-size:12px; }
   #begin #go { min-width:0; }
 }
+
+
+/* Scoutable campaign map: future nodes remain fully legible before they become reachable. */
+.route .place.locked,
+.route .place.past:not(.been),
+.route .place.been { opacity:1 !important; filter:none !important; }
+.route .place.locked .node-rim { stroke:#bca77e; stroke-width:2.2; stroke-dasharray:2.5 2; }
+.route .place.locked .node-face { filter:brightness(1.13) saturate(1.12); }
+.route .place.open .node-rim { stroke:#fff0a6; stroke-width:4; filter:drop-shadow(0 0 5px rgba(255,218,115,.95)); }
+.route .place.here .node-rim,
+.route .place.chosen .node-rim { stroke:#fff; stroke-width:4.5; filter:drop-shadow(0 0 6px rgba(255,230,160,.95)); }
+.route > svg > path { stroke:#e0c48b; stroke-width:3.2; stroke-dasharray:4 5; opacity:.9; }
+.route > svg > path.walked { stroke:#fff0a0; stroke-width:5; opacity:1; }
+.route > svg > path.ahead { stroke:#fff0a0; stroke-width:4.5; opacity:1; }
+.map-legend { display:flex; align-items:center; gap:6px; flex-wrap:nowrap; overflow-x:auto; scrollbar-width:thin; padding:5px 8px; min-height:34px; box-sizing:border-box; }
+.legend-chip { display:inline-flex; align-items:center; gap:4px; flex:0 0 auto; padding:3px 7px; border-radius:6px; border:1px solid rgba(225,198,145,.48); background:rgba(35,27,18,.76); color:#f3e4c3; font:700 11px/1.2 system-ui,sans-serif; white-space:nowrap; }
+.legend-chip i { width:8px; height:8px; border-radius:2px; background:#a78b61; box-shadow:0 0 0 1px #20170f; }
+.legend-chip small { color:#ffe09a; font-size:10px; }
+.legend-chip.landing i { background:#ffe08b; }
+.legend-chip.battle i { background:#b6a17b; }
+.legend-chip.elite i { background:#d47d53; }
+.legend-chip.village i { background:#9cbd8a; }
+.legend-chip.camp i { background:#c7a46a; }
+.legend-chip.event i { background:#a49ad4; }
+.legend-chip.goal i { background:#e8d59a; }
+.legend-chip.boss i { background:#e27a72; }
+.legend-note { flex:0 0 auto; color:#e4d0a9; font:600 10px/1.2 system-ui,sans-serif; padding:0 5px; white-space:nowrap; }
+[data-ui="wood"] .map-legend { background:linear-gradient(180deg,rgba(57,42,27,.92),rgba(39,29,20,.92)); border:1px solid rgba(180,137,65,.48); border-radius:7px; }
+@media(max-width:600px) {
+  .map-legend { gap:4px; padding:4px 5px; min-height:30px; }
+  .legend-chip { padding:3px 5px; font-size:10px; }
+  .legend-note { font-size:9px; }
+}
