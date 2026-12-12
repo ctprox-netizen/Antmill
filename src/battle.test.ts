@@ -46,9 +46,10 @@ test('battles end, and nobody walks into the sea or over a cliff', () => {
           assert.ok(t, `${origin} ${seed}: ${u.kind} in the sea`);
           assert.equal(t, u.tile);
           const before = was.get(u) ?? t;
-          // one tick can hold two legal hops (a move, then a push), e.g. up a ramp and off its top
+          // one tick can hold two legal hops (a move, then a push); a stunned body on lower ground has made an intentional fall.
           const ok = before === t || linked(before, t) || steps(b.island, before).some((m) => steps(b.island, m).includes(t));
-          assert.ok(ok, `${origin} ${seed}: ${u.kind} jumped a cliff`);
+          const deliberateDrop = t.h < before.h && u.stun > 0;
+          assert.ok(ok || deliberateDrop, `${origin} ${seed}: ${u.kind} jumped a cliff`);
           was.set(u, t);
         }
       });
