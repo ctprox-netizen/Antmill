@@ -303,10 +303,10 @@ export const ROUTE = {
   walkers: 5, // paths drawn across the grid; where they meet, the map joins, where they part, it branches
   restRows: [4, 8], // fifth step: halfway village; ninth: final village before the general
   eliteFrom: 3, // elites can appear from the fourth step
-  eliteShare: 0.5, // of the places an elite may stand on
-  villageShare: 0.24,
+  eliteShare: 0.24, // weighted encounter pool: elites are rarer but still a deliberate risk
+  villageShare: 0.18,
   villageStock: 3, // recruits a village can spare
-  campShare: 0.1, eventShare: 0.12, // of the other places
+  campShare: 0.18, eventShare: 0.18, // more recovery and story stops offset two fewer route stages
   eliteCrowd: 0.85, // an elite island: one tier higher, and this many of the dead (its difficulty is tuned by number)
   bossCrowd: 1.08, // slightly denser final guard to preserve the climax in a shorter chapter
 };
