@@ -89,6 +89,70 @@ test('a boss island has a general in its last wave', () => {
   assert.ok(!b.waves[0].includes('general'));
 });
 
+test('infantry roles: spears intercept cavalry, shields guard their post, mobile melee finds gaps', () => {
+  // Spears select a farther charging cavalryman over a closer ordinary foot soldier.
+  {
+    const army = newArmy(1, ['conscript'], 83);
+    const b = startBattle(makeIsland(83), army, 83); quiet(b);
+    const u = b.units.find((x) => x.side === 'ally' && !x.hero)!;
+    u.kind = 'spearman'; u.hp = u.maxHp = UNITS.spearman.hp; u.think = 0; u.cd = 1e9; u.foe = null; u.post = { x: u.x, z: u.z };
+    const makeFoe = (id: number, kind: UnitKind, dx: number, dz: number) => ({ ...u, id, side: 'enemy' as const, kind, armyId: 0, hero: false,
+      hp: UNITS[kind].hp, maxHp: UNITS[kind].hp, x: u.x + dx, z: u.z + dz, tile: tileAt(b, u.x + dx, u.z + dz)!, post: null,
+      foe: null, target: null, think: 1e9, cd: 1e9, stun: 1e9, rising: 0, march: false, route: null });
+    const foot = makeFoe(901, 'skeleton', 2.0, 0);
+    const horse = makeFoe(902, 'charger', 2.7, 0.1);
+    b.units = [u, foot, horse];
+    step(b, 0.01);
+    assert.equal(u.foe?.id, horse.id);
+  }
+  // Shielded troops prefer the enemy pressing their assigned line, even if another is slightly closer to the body.
+  {
+    const army = newArmy(1, ['conscript'], 84);
+    const b = startBattle(makeIsland(84), army, 84); quiet(b);
+    const u = b.units.find((x) => x.side === 'ally' && !x.hero)!;
+    u.kind = 'shieldbearer'; u.hp = u.maxHp = UNITS.shieldbearer.hp;
+    u.post = { x: u.x - 1, z: u.z }; u.think = 0; u.cd = 1e9; u.foe = null;
+    const add = (id: number, x: number) => b.units.push({ ...u, id, side: 'enemy', kind: 'skeleton', armyId: 0, hero: false,
+      hp: UNITS.skeleton.hp, maxHp: UNITS.skeleton.hp, x, tile: tileAt(b, x, u.z)!, post: null, foe: null, target: null,
+      think: 1e9, cd: 1e9, stun: 1e9, rising: 0, march: false, route: null });
+    add(903, u.x + 1.65);
+    add(904, u.x - 1.9);
+    const preferred = b.units[2];
+    step(b, 0.01);
+    assert.equal(u.foe?.id, preferred.id);
+  }
+  // Mobile melee prefers a back-line archer and an exposed target over an already-engaged front-line foe.
+  {
+    const army = newArmy(1, ['conscript'], 85);
+    const b = startBattle(makeIsland(85), army, 85); quiet(b);
+    const u = b.units.find((x) => x.side === 'ally' && !x.hero)!;
+    u.kind = 'woodsman'; u.hp = u.maxHp = UNITS.woodsman.hp; u.post = { x: u.x, z: u.z }; u.think = 0; u.cd = 1e9;
+    const makeFoe = (id: number, kind: UnitKind, dx: number, dz = 0) => ({ ...u, id, side: 'enemy' as const, kind, armyId: 0, hero: false,
+      hp: UNITS[kind].hp, maxHp: UNITS[kind].hp, x: u.x + dx, z: u.z + dz, tile: tileAt(b, u.x + dx, u.z + dz)!, post: null,
+      foe: null, target: null, think: 1e9, cd: 1e9, stun: 1e9, rising: 0, march: false, route: null });
+    const front = makeFoe(905, 'skeleton', 1.9);
+    const archer = makeFoe(906, 'archerSkel', 2.45, 0.1);
+    const pressure = { ...u, id: 907, x: front.x - 0.25, z: front.z, tile: tileAt(b, front.x - 0.25, front.z)!, think: 1e9, cd: 1e9, stun: 1e9 };
+    b.units = [u, front, archer, pressure];
+    step(b, 0.01);
+    assert.equal(u.foe?.id, archer.id);
+  }
+  // A direct player target is never replaced by the automatic role preference.
+  {
+    const army = newArmy(1, ['conscript'], 86);
+    const b = startBattle(makeIsland(86), army, 86); quiet(b);
+    const u = b.units.find((x) => x.side === 'ally' && !x.hero)!;
+    u.kind = 'spearman'; u.hp = u.maxHp = UNITS.spearman.hp; u.think = 0; u.cd = 1e9; u.post = { x: u.x, z: u.z };
+    const target = { ...u, id: 908, side: 'enemy' as const, kind: 'skeleton' as UnitKind, armyId: 0, hero: false,
+      hp: UNITS.skeleton.hp, maxHp: UNITS.skeleton.hp, x: u.x + 2.1, tile: tileAt(b, u.x + 2.1, u.z)!, post: null, think: 1e9, cd: 1e9, stun: 1e9 };
+    const tempting = { ...target, id: 909, kind: 'charger' as UnitKind, x: u.x + 2.2, tile: tileAt(b, u.x + 2.2, u.z)! };
+    b.units = [u, target, tempting];
+    u.target = target; u.foe = target;
+    step(b, 0.01);
+    assert.equal(u.foe?.id, target.id);
+  }
+});
+
 test('a charger that runs into a spearman is stopped and hurt', () => {
   const army = start('coast', 1, 3);
   const b = startBattle(makeIsland(3), army, 3);
