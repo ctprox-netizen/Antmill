@@ -1,7 +1,7 @@
 // The player's army between battles: soldiers, heroes, promotions, hiring, who died.
 import { HERO_LOOKS, HERO_NAMES, CAMP, CAMPAIGN, GOAL, HUTS, HERO_LEVEL, REP, type Formation, HERO_PERKS, ORIGINS, PERK_LEVELS, PROMOTIONS, RELICS, RELIC_DROP, RELIC_LIST, UNITS, MASTERY, finalKind, promoteCost, promoteXp, type GoalKind, type HeroKind, type Origin, type Perk, type RelicFit, type RelicId, type RelicTier, type UnitKind } from './data.ts';
 import { rng } from './hex.ts';
-import { EQUIPMENT, drawEquipment, rollEquipmentReward, type EquipmentId } from './equipment.ts';
+import { EQUIPMENT, rollEquipmentReward, type EquipmentId } from './equipment.ts';
 import { finished, makeRoute, type Place, type Route } from './route.ts';
 
 export interface Soldier { id: number; kind: UnitKind; xp: number; star?: boolean; form?: Formation; squad?: number; hurt?: boolean; equipment?: EquipmentId } // star: 숙련 ★; squad: 부대 1..SQUADS, 0 대기 (none: 1부대); hurt: 부상 // soldiers are nameless
