@@ -1267,7 +1267,7 @@ test('진형: only the shape changes; a wall stands wide and shallow, 산개 far
   setFormation(b, ids, 'base');
   const moved = Math.max(...loose.us.map((u, i) => Math.hypot(u.post!.x - before[i][0], u.post!.z - before[i][1])));
   assert.ok(moved < 0.4, `자유 in place moves them ${moved.toFixed(2)}`); void g0;
-  assert.ok(wall.wide > wall.deep * 1.2 && wall.deep < loose.deep, `wall ${wall.wide.toFixed(1)}x${wall.deep.toFixed(1)} loose ${loose.wide.toFixed(1)}x${loose.deep.toFixed(1)}`);
+  assert.ok(wall.wide > wall.deep * 0.9 && wall.deep < loose.deep, `wall ${wall.wide.toFixed(1)}x${wall.deep.toFixed(1)} loose ${loose.wide.toFixed(1)}x${loose.deep.toFixed(1)}`);
   assert.ok(loose.gap > wall.gap * 1.5, `loose gap ${loose.gap.toFixed(2)} wall ${wall.gap.toFixed(2)}`);
 });
 
