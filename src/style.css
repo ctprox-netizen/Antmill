@@ -3880,3 +3880,164 @@ button { font-weight: 600; letter-spacing: -0.02em; }
   #begin .draw { grid-template-rows:repeat(2,minmax(76px,96px)); }
   #begin .card-draw { height:96px; }
 }
+
+
+/* Village recruitment layout repair: the equipment-shop entry is a third grid child,
+   so give it an explicit full-width row instead of leaving it in an implicit auto row. */
+#village.village-recruit {
+  box-sizing:border-box;
+  min-width:0;
+  min-height:0;
+  height:min(720px,calc(100dvh - 24px));
+  max-height:calc(100dvh - 24px);
+  overflow:hidden;
+}
+#village.village-recruit #village-hire.recruit-layout {
+  flex:1 1 0;
+  width:100%;
+  min-width:0;
+  min-height:0;
+  height:0;
+  grid-template-columns:minmax(116px,.62fr) minmax(0,1.38fr);
+  grid-template-rows:minmax(0,1fr) auto;
+  align-items:stretch;
+  overflow:hidden;
+}
+#village.village-recruit .recruit-grid-wrap,
+#village.village-recruit .recruit-detail { min-width:0; min-height:0; }
+#village.village-recruit .village-equipment-shop-entry {
+  grid-column:1 / -1;
+  width:100%;
+  min-width:0;
+  min-height:42px;
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  gap:10px;
+  padding:7px 12px;
+  border:1px solid var(--recruit-edge);
+  border-radius:8px;
+  background:linear-gradient(100deg,#443321,#302319);
+  color:#f0dfbd;
+  text-align:left;
+}
+#village.village-recruit .village-equipment-shop-entry > span:nth-child(2) {
+  display:flex;
+  flex:1;
+  min-width:0;
+  flex-direction:column;
+  gap:2px;
+}
+#village.village-recruit .village-equipment-shop-entry small {
+  color:var(--recruit-muted);
+  font-size:11px;
+}
+#village.village-recruit .recruit-detail { overflow:hidden; }
+#village.village-recruit .recruit-note { overflow-wrap:anywhere; }
+#village.village-recruit .recruit-stat { min-width:0; }
+#village.village-recruit .recruit-stat span { min-width:0; overflow-wrap:anywhere; }
+#village.village-recruit .recruit-stat b { flex:0 0 auto; }
+@media(max-width:600px) {
+  #village.village-recruit {
+    width:calc(100% - 16px);
+    height:calc(100dvh - 16px);
+    max-height:calc(100dvh - 16px);
+    padding:9px;
+    gap:6px;
+  }
+  #village.village-recruit #village-title { font-size:clamp(17px,4.8vw,21px); }
+  #village.village-recruit #village-text { font-size:11px; line-height:1.25; }
+  #village.village-recruit #village-hire.recruit-layout {
+    grid-template-columns:minmax(0,1fr);
+    grid-template-rows:auto minmax(0,1fr) auto;
+    gap:6px;
+  }
+  #village.village-recruit .recruit-grid-wrap {
+    display:grid;
+    grid-template-columns:1fr;
+    gap:4px;
+    padding:6px;
+  }
+  #village.village-recruit .recruit-grid-wrap h2 { margin:0; font-size:11px; }
+  #village.village-recruit .recruit-grid { display:block; }
+  #village.village-recruit .recruit-card {
+    width:100%;
+    min-height:68px;
+    height:68px;
+    display:grid;
+    grid-template-columns:58px minmax(0,1fr);
+    grid-template-rows:repeat(3,auto);
+    justify-items:start;
+    align-content:center;
+    column-gap:8px;
+    row-gap:1px;
+    padding:4px 8px;
+    text-align:left;
+  }
+  #village.village-recruit .recruit-portrait {
+    grid-column:1;
+    grid-row:1 / span 3;
+    width:54px;
+    height:58px;
+  }
+  #village.village-recruit .recruit-card-name,
+  #village.village-recruit .recruit-card-cost,
+  #village.village-recruit .recruit-card-stock { text-align:left; font-size:10px; line-height:1.2; }
+  #village.village-recruit .recruit-detail {
+    padding:7px;
+    gap:5px;
+  }
+  #village.village-recruit .recruit-detail-head h2 { font-size:16px; }
+  #village.village-recruit .recruit-detail-head small { font-size:9px; }
+  #village.village-recruit .recruit-tier { padding:2px 6px; font-size:9px; }
+  #village.village-recruit .recruit-note { font-size:10px; line-height:1.25; }
+  #village.village-recruit .recruit-stats {
+    grid-template-columns:repeat(2,minmax(0,1fr));
+    gap:1px 8px;
+  }
+  #village.village-recruit .recruit-stat { padding:2px 0; font-size:10px; gap:3px; }
+  #village.village-recruit .recruit-detail-foot {
+    grid-template-columns:minmax(0,1fr) auto;
+    gap:4px;
+    margin-top:auto;
+    padding-top:5px;
+  }
+  #village.village-recruit .recruit-total { font-size:10px; }
+  #village.village-recruit .recruit-hire {
+    min-width:82px;
+    min-height:36px;
+    padding:5px 8px;
+    font-size:11px;
+  }
+  #village.village-recruit .recruit-detail .recruit-message {
+    grid-column:1 / -1;
+    font-size:9px;
+    text-align:left;
+  }
+  #village.village-recruit .village-equipment-shop-entry {
+    min-height:38px;
+    padding:5px 9px;
+  }
+  #village.village-recruit .village-equipment-shop-entry small { font-size:9px; }
+  #village.village-recruit footer { gap:5px; padding-top:5px; }
+  #village.village-recruit #village-gold { font-size:10px; }
+  #village.village-recruit #leave { min-width:76px; min-height:36px; padding:5px 8px; font-size:11px; }
+}
+@media(max-width:370px) {
+  #village.village-recruit .recruit-stats { gap:0 5px; }
+  #village.village-recruit .recruit-stat { font-size:9px; }
+  #village.village-recruit .recruit-note { font-size:9px; }
+}
+@media(max-height:520px) and (orientation:landscape) {
+  #village.village-recruit {
+    height:calc(100dvh - 10px);
+    max-height:calc(100dvh - 10px);
+    padding:6px 9px;
+  }
+  #village.village-recruit #village-hire.recruit-layout {
+    grid-template-columns:minmax(104px,.62fr) minmax(0,1.38fr);
+    grid-template-rows:minmax(0,1fr) auto;
+  }
+  #village.village-recruit .recruit-card { min-height:86px; height:86px; }
+  #village.village-recruit .recruit-portrait { height:72px; }
+}
