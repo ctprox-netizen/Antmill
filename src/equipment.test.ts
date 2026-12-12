@@ -50,8 +50,8 @@ test('combat modifiers are populated for individual equipment', () => {
  for (let i=0;i<army.soldiers.length;i++) assert.ok(equipEquipment(army,army.soldiers[i].id,gearIds[i]));
  const b=startBattle(makeIsland(815),army,815);
  const units=army.soldiers.map(s=>b.units.find(u=>u.armyId===s.id)!);
- assert.ok(units[0].power>1);
- assert.ok((units[0].gearCooldown??0)>0);
+ assert.ok((units[0].gearDmgFlat??0)>0);
+ assert.ok((units[0].gearCooldownFlat??0)>0);
  assert.ok((units[1].gearSpeed??0)>0 && (units[1].gearEva??0)>0);
  assert.ok((units[2].gearPierce??0)>0);
  assert.equal(units[3].gearDef,2); assert.equal(units[3].gearShield,.90);
@@ -77,4 +77,15 @@ test('generated village shops have three finite offers within the unlocked tier'
   assert.equal(new Set(place.equipmentWares).size,3);
   for(const id of place.equipmentWares??[]) assert.ok(EQUIPMENT[id].tier<=equipmentTierForRow(index));
  }));
+});
+
+
+test('common and advanced-common gear use flat bonuses; only selected tier 3–4 gear scales', () => {
+ for (const id of EQUIPMENT_LIST.filter(id=>EQUIPMENT[id].tier<=2)) {
+  const s=EQUIPMENT[id].stats;
+  assert.equal(s.hp,undefined, id); assert.equal(s.dmg,undefined, id); assert.equal(s.speed,undefined, id); assert.equal(s.cooldown,undefined, id);
+ }
+ assert.equal(EQUIPMENT.leatherVest.stats.hpFlat,8);
+ assert.equal(EQUIPMENT.whetstone.stats.dmgFlat,1);
+ assert.ok(EQUIPMENT.executionerEdge.stats.dmg && EQUIPMENT.executionerEdge.tier>=3);
 });
