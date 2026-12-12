@@ -1607,10 +1607,24 @@ svg.ic { width: 1.2em; height: 1.2em; vertical-align: -0.24em; margin-right: .3e
   gap: 5px;
 }
 #title nav button {
+  box-sizing: border-box;
   min-width: 0;
+  max-width: 100%;
   min-height: 38px;
   padding: 4px 3px;
   font-size: 12px;
+  line-height: 1.15;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  word-break: keep-all;
+}
+#title nav button small {
+  display: block;
+  max-width: 100%;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  word-break: keep-all;
+  line-height: 1.15;
 }
 #title nav button small { font-size: 9px; margin-top: 0; }
 .title-update { width: min(126px, 36.4vw); margin-top: 6px; }
