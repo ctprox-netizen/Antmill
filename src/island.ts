@@ -124,7 +124,7 @@ export function makeIsland(seed: number, field: Field = 'coast', closeOpening = 
   const ground = [...tiles.values()].filter((t) => t.ramp < 0 && !keep.has(t));
   if (field === 'town')
     for (const t of ground) {
-      if (rand() > 0.45) continue;
+      if (rand() > 0.315) continue; // 30% fewer town buildings than the previous 45% fill rate
       t.wall = true;
       if (reachable(tiles, camp).size + count(tiles, (x) => x.wall) < tiles.size) t.wall = false;
     }
