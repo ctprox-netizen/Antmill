@@ -1,9 +1,10 @@
 // The player's army between battles: soldiers, heroes, promotions, hiring, who died.
 import { HERO_LOOKS, HERO_NAMES, CAMP, CAMPAIGN, GOAL, HUTS, HERO_LEVEL, REP, type Formation, HERO_PERKS, ORIGINS, PERK_LEVELS, PROMOTIONS, RELICS, RELIC_DROP, RELIC_LIST, UNITS, MASTERY, finalKind, promoteCost, promoteXp, type GoalKind, type HeroKind, type Origin, type Perk, type RelicFit, type RelicId, type RelicTier, type UnitKind } from './data.ts';
 import { rng } from './hex.ts';
+import { EQUIPMENT, drawEquipment, type EquipmentId } from './equipment.ts';
 import { finished, makeRoute, type Place, type Route } from './route.ts';
 
-export interface Soldier { id: number; kind: UnitKind; xp: number; star?: boolean; form?: Formation; squad?: number; hurt?: boolean } // star: 숙련 ★; squad: 부대 1..SQUADS, 0 대기 (none: 1부대); hurt: 부상 // soldiers are nameless
+export interface Soldier { id: number; kind: UnitKind; xp: number; star?: boolean; form?: Formation; squad?: number; hurt?: boolean; equipment?: EquipmentId } // star: 숙련 ★; squad: 부대 1..SQUADS, 0 대기 (none: 1부대); hurt: 부상 // soldiers are nameless
 export interface Hero { id: number; name: string; kind: HeroKind; level: number; xp: number; perks: Perk[]; form?: Formation; squad?: number; look?: number; hurt?: boolean } // squad: 0/none = 따로; look: HERO_LOOKS index (none: 0)
 export interface Army {
   heroes: Hero[];
@@ -15,6 +16,7 @@ export interface Army {
   nextId: number;
   rand: () => number;
   relics: RelicId[];
+  equipmentInventory?: Partial<Record<EquipmentId, number>>;
   offer?: RelicId[]; // an elite's spoils, still to choose from (kept in the save, so a reload does not lose them)
   formation?: Partial<Record<UnitKind, Formation>>; // 진형 by kind: only in 0.70–0.71 saves (each soldier and hero now holds its own)
   rep?: Partial<Record<Origin, number>>; // 출신 평판
@@ -52,7 +54,7 @@ export function randomBand(seed: number): Army {
 export function newArmy(heroId: number, kinds: UnitKind[], seed: number, face?: HeroFace): Army {
   const army: Army = {
     heroes: [], soldiers: [],
-    gold: CAMPAIGN.startGold, island: 1, route: makeRoute(seed, 1), seed, nextId: 100, rand: rng(seed), relics: [],
+    gold: CAMPAIGN.startGold, island: 1, route: makeRoute(seed, 1), seed, nextId: 100, rand: rng(seed), relics: [], equipmentInventory: {},
   };
   joinHero(army, heroId, face ?? offeredFace(army, heroId));
   for (const k of kinds) addRecruit(army, k);
@@ -283,6 +285,11 @@ export function nextChapter(army: Army) {
   army.route = makeRoute(army.seed, army.route.chapter + 1);
 }
 
+
+export const equipmentCount = (army: Army, id: EquipmentId) => army.equipmentInventory?.[id] ?? 0;
+export function buyEquipment(army: Army, id: EquipmentId): boolean { const cost=EQUIPMENT[id].price; if(army.gold<cost)return false; army.gold-=cost; const stock=army.equipmentInventory??={}; stock[id]=(stock[id]??0)+1; return true; }
+export function equipEquipment(army: Army, soldierId: number, id: EquipmentId): boolean { const soldier=army.soldiers.find(s=>s.id===soldierId); if(!soldier||equipmentCount(army,id)<1)return false; const stock=army.equipmentInventory??={}; stock[id]=(stock[id]??0)-1; if(stock[id]<=0)delete stock[id]; if(soldier.equipment)stock[soldier.equipment]=(stock[soldier.equipment]??0)+1; soldier.equipment=id; return true; }
+export function unequipEquipment(army: Army, soldierId: number): boolean { const soldier=army.soldiers.find(s=>s.id===soldierId); if(!soldier?.equipment)return false; const stock=army.equipmentInventory??={}; stock[soldier.equipment]=(stock[soldier.equipment]??0)+1; delete soldier.equipment; return true; }
 export function promote(s: Soldier, to: UnitKind) {
   if (!promotions(s).includes(to)) throw new Error(`${s.kind} cannot become ${to}`);
   s.xp -= promoteCost(s.kind, to);
@@ -300,7 +307,7 @@ export interface BattleResult {
   huts?: [number, number]; // 오두막: standing, of how many
 }
 
-export interface Report { gold: number; newHero: boolean; levelUps: Hero[]; survivors: number; rescued: UnitKind | null; found: RelicId | null; mastered: UnitKind[]; bonus: string | null; injured: string[]; dead: UnitKind[]; huts?: [number, number] }
+export interface Report { gold: number; newHero: boolean; levelUps: Hero[]; survivors: number; rescued: UnitKind | null; found: RelicId | null; foundEquipment: EquipmentId | null; mastered: UnitKind[]; bonus: string | null; injured: string[]; dead: UnitKind[]; huts?: [number, number] }
 
 /** Who an elite island may hold prisoner: a soldier one promotion up from any of the three peoples' recruits. */
 export const PRISONERS: UnitKind[] = Object.values(ORIGINS).flatMap((o) => PROMOTIONS[o.recruit] ?? []);
@@ -327,7 +334,7 @@ export function settle(army: Army, res: BattleResult, boss: boolean, elite = fal
   const injured: string[] = [], dead: UnitKind[] = [];
   for (const s of [...army.soldiers]) {
     if (res.fallen.includes(s.id)) {
-      if (s.hurt) { army.soldiers.splice(army.soldiers.indexOf(s), 1); dead.push(s.kind); } else { s.hurt = true; injured.push(UNITS[s.kind].name); }
+      if (s.hurt) { if(s.equipment){const stock=army.equipmentInventory??={};stock[s.equipment]=(stock[s.equipment]??0)+1;} army.soldiers.splice(army.soldiers.indexOf(s), 1); dead.push(s.kind); } else { s.hurt = true; injured.push(UNITS[s.kind].name); }
     } else s.hurt = false;
   }
   for (const h of army.heroes) { // a hero is only ever hurt
@@ -348,9 +355,11 @@ export function settle(army: Army, res: BattleResult, boss: boolean, elite = fal
   if (rescued) addRecruit(army, rescued);
   // spoils: an elite's to choose from, now and then one from a plain island
   let found: RelicId | null = null;
-  if (res.won && elite) army.offer = offer(army, RELIC_DROP.eliteOffer, army.route.row >= RELIC_DROP.lateRow ? RELIC_DROP.eliteTiersLate : RELIC_DROP.eliteTiers, true);
+  let foundEquipment: EquipmentId | null = null;
+  if (res.won && elite) { army.offer = offer(army, RELIC_DROP.eliteOffer, army.route.row >= RELIC_DROP.lateRow ? RELIC_DROP.eliteTiersLate : RELIC_DROP.eliteTiers, true); if(army.rand()<.55){foundEquipment=drawEquipment(army.rand,army.route.row>=8?4:army.route.row>=5?3:2);const stock=army.equipmentInventory??={};stock[foundEquipment]=(stock[foundEquipment]??0)+1;} }
   else if (res.won && !boss && army.rand() < RELIC_DROP.battle + (goal === 'seal' ? GOAL.sealRelic : 0)) { found = draw(army, tierOf(army, RELIC_DROP.battleTiers)); if (found) take(army, found); }
+  if(res.won&&!foundEquipment&&!boss&&army.rand()<.16){foundEquipment=drawEquipment(army.rand,army.route.row>=8?4:army.route.row>=5?3:2);const stock=army.equipmentInventory??={};stock[foundEquipment]=(stock[foundEquipment]??0)+1;}
   if (res.won) army.island++;
   const bonus = !res.won || !goal ? null : goal === 'seal' ? '봉인 완료' : goal === 'hunt' ? `주술사 현상금 +${goalGold}금` : `성당 수호 +${goalGold}금 · 생존자 경험치 +${holdXp}`;
-  return { gold, newHero, levelUps, survivors: survivors.length, rescued, found, mastered, bonus, injured, dead, huts: res.won ? res.huts : undefined };
+  return { gold, newHero, levelUps, survivors: survivors.length, rescued, found, foundEquipment, mastered, bonus, injured, dead, huts: res.won ? res.huts : undefined };
 }
