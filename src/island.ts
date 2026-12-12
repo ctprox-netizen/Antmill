@@ -113,7 +113,8 @@ export function makeIsland(seed: number, field: Field = 'coast', closeOpening = 
   const graveSpacing: readonly (readonly [number, number])[] = closeOpening
     ? [[4, 2], [3, 1]]
     : [[6, 4], [5, 3], [4, 2], [4, 1], [3, 1]];
-  for (const pool of [floor, byFar])
+  const gravePools = closeOpening ? [floor.slice().reverse(), byFar.slice().reverse()] : [floor, byFar];
+  for (const pool of gravePools)
   for (const [away, gap] of graveSpacing)
     for (const t of pool)
       if (graves.length < BATTLE.graves && far.get(t)! >= 4 && dist(t, camp) >= away && graves.every((o) => dist(o, t) >= gap) && !graves.includes(t)) graves.push(t);
