@@ -7,6 +7,7 @@ export interface Tile extends Hex {
   ramp: number; // -1, or the direction (DIRS index) of the higher neighbour this ramp climbs to
   coast: boolean; // touching the sea (level 0, except along a pass's ridges)
   tree: boolean;
+  mud?: boolean; // soft wet ground: slows movement, especially mounted units
   wall: boolean; // a building: nobody walks or shoots through it
 }
 
@@ -129,6 +130,19 @@ export function makeIsland(seed: number, field: Field = 'coast', closeOpening = 
       if (reachable(tiles, camp).size + count(tiles, (x) => x.wall) < tiles.size) t.wall = false;
     }
   for (const t of ground) if (!t.wall && rand() < FIELDS[field].trees) t.tree = true;
+
+  // Small, deterministic wet patches on low ground. Keep them away from the camp,
+  // graves and buildings so the opening remains fair and routes stay readable.
+  const wet = ground.filter((t) => t.h === 0 && !t.wall && !t.tree && !keep.has(t));
+  const mudCentres: Tile[] = [];
+  for (let i = 0; i < 2 && wet.length; i++) {
+    const centre = wet.splice(Math.floor(rand() * wet.length), 1)[0];
+    mudCentres.push(centre);
+  }
+  for (const t of ground) {
+    if (t.h !== 0 || t.wall || t.tree || keep.has(t)) continue;
+    if (mudCentres.some((c) => dist(c, t) <= 1) && rand() < 0.82) t.mud = true;
+  }
 
   return { seed, field, tiles, camp, graves };
 }
