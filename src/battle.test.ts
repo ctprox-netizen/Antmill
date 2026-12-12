@@ -896,11 +896,15 @@ test('hero skills at work: arrows soften near a shield drill, a guardian shares 
   quiet(b);
   const sword = b.units.find((u) => u.kind === 'heroSword')!;
   const soldier = b.units.find((u) => u.side === 'ally' && !u.hero)!;
+  // Make the damage recipient deterministic: no armour/mastery and no nearby shield wall.
+  soldier.kind = 'crossbow'; soldier.hp = soldier.maxHp = UNITS.crossbow.hp;
+  soldier.star = false; soldier.perks = undefined; soldier.x = sword.x + 1; soldier.z = sword.z;
+  for (const shield of b.units.filter((u) => u.side === 'ally' && !u.hero && UNITS[u.kind].shield !== undefined))
+    shield.x = sword.x + 12;
   const foe: Unit = { ...soldier, id: 999, side: 'enemy', kind: 'archerSkel', hero: false, armyId: 0, perks: undefined, tier: 1, power: 1, x: soldier.x + 3 };
   b.units.push(foe);
   // the sword hero took block, shieldDrill, lastStand (the A of each)
   assert.ok(has(sword, 'shieldDrill') && has(sword, 'lastStand'));
-  soldier.x = sword.x + 1; soldier.z = sword.z;
   const shields = Math.min(0.6, 0.15 * b.units.filter((u) => !u.hero && u.side === 'ally' && !u.fallen && UNITS[u.kind].shield !== undefined).length);
   const before = soldier.hp;
   hurt(b, soldier, 10, foe, true);
