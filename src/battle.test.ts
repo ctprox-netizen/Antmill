@@ -1424,6 +1424,7 @@ test('melee attackers fan into stable lanes around a shared target', () => {
   assert.ok(gaps.every((gap) => gap > 0.2), 'attackers receive distinct approach directions');
   assert.ok(gaps.every((gap) => gap < 1.2), 'lanes remain evenly distributed rather than clumping on one side');
   const radius = Math.hypot(points[0].x - target.x, points[0].z - target.z);
+  assert.ok(radius <= 0.5 + BATTLE.unitRadius, 'the lane point must remain inside melee reach');
   assert.ok(points.every((p) => Math.abs(Math.hypot(p.x - target.x, p.z - target.z) - radius) < 1e-9));
   assert.deepEqual(meleeApproachPoint({ id: 3 }, target, 0.5), meleeApproachPoint({ id: 3 }, target, 0.5), 'a unit keeps its lane while chasing');
 });
