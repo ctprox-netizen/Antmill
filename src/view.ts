@@ -83,6 +83,7 @@ export class View {
   private shake = 0;
   private stop = 0; // 히트스톱: the fight holds still this long after a crushing blow
   private stopCool = 0;
+  private finisher: { t: number; fromFocus: THREE.Vector3; toFocus: THREE.Vector3; fromZoom: number; toZoom: number; el: HTMLDivElement } | null = null;
   private fans: { mesh: THREE.Mesh; u: Battle['units'][number]; t: number }[] = []; // the general's swing, marked on the ground while the axe goes up
   // health bars drawn as page elements over the canvas: crisp text at any zoom (allies; enemies get a thin line)
   private huts: THREE.Group[] = []; // 오두막, by b.huts index
@@ -174,6 +175,8 @@ export class View {
     this.shake = 0;
     this.stop = 0;
     this.stopCool = 0;
+    this.finisher?.el.remove();
+    this.finisher = null;
     this.markerT = 0;
     this.markerOn = null;
     this.marker.visible = false;
@@ -372,6 +375,32 @@ export class View {
     return v;
   }
 
+  /** Time scale used for the final enemy's finishing-blow cinematic. */
+  get finisherScale() { return this.finisher && this.finisher.t < 1.02 ? 0.22 : 1; }
+
+  /** A short, one-shot close-up on the killing blow that ends the battle. */
+  playFinisher(byId: number, targetId: number) {
+    if (this.finisher) return;
+    const by = this.units.get(byId), target = this.units.get(targetId);
+    if (!by || !target) return;
+    const el = document.createElement('div');
+    el.className = 'finisher-banner';
+    el.textContent = '마무리';
+    this.overlay.append(el);
+    const a = by.root.position, z = target.root.position;
+    this.finisher = {
+      t: 0,
+      fromFocus: this.focus.clone(),
+      toFocus: new THREE.Vector3((a.x + z.x) * 0.5, 0, (a.z + z.z) * 0.5),
+      fromZoom: this.camera.zoom,
+      toZoom: Math.min(3.2, this.camera.zoom * 1.55),
+      el,
+    };
+    this.shake = Math.max(this.shake, 0.38);
+    this.hitstop(0.045);
+    this.burst(z.clone().setY(target.position.y + 0.45), '#f4d18a', 18, 2.8, null, 0.06, 0.55, target.position.y);
+  }
+
   /** Advance animations and sync everything to the simulation. */
   /** 히트스톱: is the fight holding still this frame? (Counts the hold down.) */
   stopping(real: number) {
@@ -549,6 +578,7 @@ export class View {
     (this.marker.material as THREE.MeshBasicMaterial).opacity = Math.min(1, this.markerT * 1.5);
     this.marker.scale.setScalar(1 + Math.max(0, this.markerT - 0.6) * 2.5); // a small ring that tightens onto the spot
 
+    this.updateFinisher(real);
     this.yaw += (this.yawTarget - this.yaw) * Math.min(1, real * 8);
     const pitch = 0.6;
     const offset = new THREE.Vector3(Math.sin(this.yaw) * Math.cos(pitch), Math.sin(pitch), Math.cos(this.yaw) * Math.cos(pitch)).multiplyScalar(40);
@@ -561,6 +591,21 @@ export class View {
     this.camera.lookAt(this.focus);
     this.renderer.render(this.scene, this.camera);
     this.drawTags();
+  }
+
+  private updateFinisher(real: number) {
+    const f = this.finisher;
+    if (!f) return;
+    f.t += real;
+    const smooth = (x: number) => { const t = THREE.MathUtils.clamp(x, 0, 1); return t * t * (3 - 2 * t); };
+    const approach = smooth(f.t / 0.22);
+    const returnT = smooth((f.t - 1.02) / 0.38);
+    this.focus.copy(f.fromFocus).lerp(f.toFocus, approach).lerp(f.fromFocus, returnT);
+    this.camera.zoom = THREE.MathUtils.lerp(THREE.MathUtils.lerp(f.fromZoom, f.toZoom, approach), f.fromZoom, returnT);
+    this.camera.updateProjectionMatrix();
+    f.el.style.opacity = String(Math.min(1, f.t / 0.12, Math.max(0, (1.42 - f.t) / 0.2)));
+    f.el.style.transform = 'translate(-50%, ' + (-8 * (1 - approach)) + 'px) scale(' + (0.92 + 0.08 * approach) + ')';
+    if (f.t >= 1.42) { f.el.remove(); this.finisher = null; }
   }
 
   /** Health bars: with numbers over hurt allies, a thin red line over hurt enemies. Bars that would overlap are stacked upward. */
