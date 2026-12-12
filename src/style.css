@@ -1286,9 +1286,9 @@ svg.ic { width: 1.2em; height: 1.2em; vertical-align: -0.24em; margin-right: .3e
     repeating-radial-gradient(ellipse at 78% 58%,transparent 0 28px,rgba(225,207,157,.18) 29px 30px,transparent 31px 52px);
 }
 .route svg { position:relative; z-index:1; overflow:visible; }
-.route path { fill:none; stroke:#b99a62; stroke-width:3; stroke-dasharray:3 7; stroke-linecap:round; opacity:.78; }
-.route path.walked { stroke:#ffe08a; stroke-width:5; stroke-dasharray:none; opacity:1; filter:drop-shadow(0 0 4px #d99b37); }
-.route path.ahead { stroke:#ffe08a; stroke-width:4; stroke-dasharray:7 5; opacity:1; }
+.route > svg > path { fill:none; stroke:#b99a62; stroke-width:3; stroke-dasharray:3 7; stroke-linecap:round; opacity:.78; }
+.route > svg > path.walked { stroke:#ffe08a; stroke-width:5; stroke-dasharray:none; opacity:1; filter:drop-shadow(0 0 4px #d99b37); }
+.route > svg > path.ahead { stroke:#ffe08a; stroke-width:4; stroke-dasharray:7 5; opacity:1; }
 .route .place .node-rim { fill:#c49a50; stroke:#3a2815; stroke-width:2.5; filter:drop-shadow(0 3px 3px rgba(0,0,0,.55)); }
 .route .place .node-face { fill:url(#mf-battle); stroke:rgba(255,226,160,.65); stroke-width:1.2; }
 .route .place.village .node-face { fill:url(#mf-village); }
