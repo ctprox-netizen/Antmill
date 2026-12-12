@@ -2141,3 +2141,68 @@ svg.ic { width: 1.2em; height: 1.2em; vertical-align: -0.24em; margin-right: .3e
 }
 
 .ruins-empty { grid-column:1/-1; }
+
+
+/* Night camp: a dedicated rest-stop scene, visually related to the abandoned outpost. */
+#village.camp-encounter { width:calc(100% - 20px); max-width:760px; max-height:calc(100% - 18px); gap:7px; }
+#village.camp-encounter #village-title { color:var(--title-ink); font-size:22px; }
+#village.camp-encounter #village-text { margin:0; color:var(--dim); font-size:12px; line-height:1.35; min-height:2.7em; max-height:2.7em; overflow:hidden; }
+#village-hire.camp-layout { display:flex; flex-direction:column; gap:9px; min-height:0; }
+.camp-scene { position:relative; flex:0 0 auto; height:clamp(116px,21vh,166px); min-height:116px; overflow:hidden; border:1px solid #80613a; border-radius:10px; background:linear-gradient(180deg,#202b37 0%,#46505a 52%,#55412e 53%,#29221b 100%); box-shadow:inset 0 0 34px #090e17aa; }
+.camp-sky { position:absolute; inset:0 0 43% 0; opacity:.35; background:radial-gradient(circle at 18% 28%,#e8d8b5 0 1px,transparent 2px),radial-gradient(circle at 72% 22%,#e8d8b5 0 1px,transparent 2px),radial-gradient(circle at 45% 16%,#e8d8b5 0 1px,transparent 2px),radial-gradient(circle at 86% 38%,#e8d8b5 0 1px,transparent 2px); }
+.camp-moon { position:absolute; top:12px; right:13%; width:27px; height:27px; border-radius:50%; background:#d9c79d; box-shadow:0 0 22px #d9c79d66; }
+.camp-tent { position:absolute; z-index:1; bottom:26px; display:block; width:27%; height:66px; background:linear-gradient(120deg,#756044,#b19362 50%,#4b3b2a); border:2px solid #30271d; clip-path:polygon(50% 0,100% 100%,0 100%); filter:drop-shadow(0 4px 3px #0008); }
+.camp-tent:before { content:""; position:absolute; left:48%; top:38%; width:3px; height:62%; background:#3a2b1d; }
+.camp-tent i { position:absolute; left:38%; bottom:0; width:24%; height:42%; background:#30261c; clip-path:polygon(50% 0,100% 100%,0 100%); }
+.camp-tent b { position:absolute; left:50%; top:0; width:2px; height:100%; background:#d2b27b; }
+.camp-tent.tent-left { left:8%; transform:scale(.88); transform-origin:bottom center; }
+.camp-tent.tent-right { right:8%; transform:scale(.72); transform-origin:bottom center; filter:brightness(.78) drop-shadow(0 4px 3px #0008); }
+.camp-crate { position:absolute; z-index:2; left:30%; bottom:28px; width:25px; height:20px; border:2px solid #38291b; border-radius:2px; background:repeating-linear-gradient(90deg,#795333 0 6px,#a37a4a 7px 9px); transform:rotate(-5deg); }
+.camp-firewood { position:absolute; z-index:3; left:50%; bottom:23px; width:48px; height:12px; transform:translateX(-50%); border-radius:8px; background:linear-gradient(180deg,#c08a4d,#4b2b19); box-shadow:0 0 8px #e28c36; }
+.camp-firewood:before,.camp-firewood:after { content:""; position:absolute; top:3px; left:5px; width:38px; height:6px; border-radius:5px; background:#5a351f; transform:rotate(23deg); }
+.camp-firewood:after { transform:rotate(-23deg); }
+.camp-flame { position:absolute; z-index:4; left:50%; bottom:30px; width:23px; height:37px; transform:translateX(-50%); background:linear-gradient(180deg,#f7d78b 0%,#e78b37 52%,#a94325 100%); clip-path:polygon(50% 0,66% 35%,100% 67%,77% 100%,23% 100%,0 67%,35% 36%); filter:drop-shadow(0 0 9px #f0a54b); }
+.camp-flame:after { content:""; position:absolute; left:7px; bottom:0; width:9px; height:21px; background:#fff0b3; clip-path:polygon(50% 0,100% 65%,80% 100%,20% 100%,0 65%); }
+.camp-ground { position:absolute; left:-3%; right:-3%; bottom:-25px; height:48px; border-radius:50% 50% 0 0; border-top:2px solid #9c7950; background:linear-gradient(180deg,#675039,#30251c); }
+.camp-scene-caption { position:absolute; z-index:5; left:10px; bottom:7px; color:#e0c99c; font-size:8px; letter-spacing:.14em; text-shadow:0 1px 3px #000; }
+.camp-brief { display:flex; justify-content:space-between; align-items:center; gap:8px; padding:7px 10px; border:1px solid #725735; border-radius:8px; background:linear-gradient(90deg,#3c2e20,#292118); color:#cbb58e; font-size:10px; }
+.camp-brief b { color:#f0d8a4; font-size:10px; text-align:right; }
+.camp-actions { display:grid; grid-template-columns:1fr 1fr; gap:9px; min-height:0; }
+.camp-action { display:grid; grid-template-columns:42px minmax(0,1fr) auto 12px; align-items:center; gap:8px; min-width:0; min-height:88px; padding:10px; border:1px solid #8a6a40; border-radius:10px; background:linear-gradient(145deg,#493522,#292016); color:#ead9b8; text-align:left; }
+.camp-action:active { transform:translateY(1px); }
+.camp-action-icon { display:grid; place-items:center; width:40px; height:40px; border:1px solid #a77e42; border-radius:50%; background:#211a12; color:#e0bf78; font-size:19px; }
+.camp-action-copy { display:flex; min-width:0; flex-direction:column; gap:4px; }
+.camp-action-copy small { color:#c6aa78; font-size:8px; letter-spacing:.1em; }
+.camp-action-copy b { color:#f0d8a4; font-size:12px; }
+.camp-action-copy span { color:#c9b99b; font-size:9px; line-height:1.35; }
+.camp-reward { color:#e3c37d; font-size:11px; font-weight:800; white-space:nowrap; }
+.camp-action-arrow { color:#c49a58; font-size:21px; }
+.camp-forage { background:linear-gradient(145deg,#3b3428,#211d17); border-color:#75664a; }
+.camp-complete { display:flex; align-items:center; gap:12px; min-height:70px; padding:12px; border:1px solid #87663d; border-radius:10px; background:linear-gradient(145deg,#493522,#292016); color:#ead9b8; }
+.camp-complete-mark { display:grid; place-items:center; flex:0 0 34px; height:34px; border:1px solid #9db17b; border-radius:50%; color:#b9d39b; font-size:18px; }
+.camp-complete b { color:#f0d8a4; font-size:13px; }
+.camp-complete p { margin:4px 0 0; color:#c9b184; font-size:10px; line-height:1.4; }
+#village.camp-encounter footer { flex-shrink:0; }
+@media(max-width:650px) {
+ #village.camp-encounter { padding:11px; gap:6px; }
+ #village.camp-encounter #village-title { font-size:18px; }
+ #village-hire.camp-layout { gap:7px; }
+ .camp-scene { height:clamp(100px,17vh,124px); min-height:100px; }
+ .camp-actions { gap:6px; }
+ .camp-action { grid-template-columns:30px minmax(0,1fr); grid-template-rows:auto auto; gap:5px; min-height:82px; padding:7px; }
+ .camp-action-icon { width:29px; height:29px; font-size:14px; grid-row:1/3; }
+ .camp-action-copy { grid-column:2; }
+ .camp-action-copy b { font-size:10px; }
+ .camp-action-copy span { font-size:8px; }
+ .camp-action-copy small { font-size:7px; }
+ .camp-reward { grid-column:2; font-size:10px; }
+ .camp-action-arrow { display:none; }
+ .camp-brief { align-items:flex-start; flex-direction:column; gap:3px; }
+ .camp-brief b { text-align:left; }
+}
+@media(max-height:520px) and (orientation:landscape) {
+ #village.camp-encounter { padding:8px 12px; gap:4px; }
+ .camp-scene { height:72px; min-height:72px; }
+ .camp-action { min-height:60px; padding:6px; }
+ .camp-action-icon { width:30px; height:30px; }
+}
