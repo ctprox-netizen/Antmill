@@ -1207,6 +1207,13 @@ export class Preview {
     this.camera.lookAt(0, 0.78, 0);
   }
 
+  // Reparenting the shared preview canvas between screens can leave a stale WebGL drawing buffer.
+  // Invalidate its size so the next animation frame rebuilds the buffer for the new slot.
+  refresh() {
+    this.renderer.setSize(1, 1, false);
+    this.fit();
+  }
+
   show(kind: UnitKind, look = 0) {
     if (kind === this.kind && look === this.look) return;
     if (this.model) this.scene.remove(this.model.root);
