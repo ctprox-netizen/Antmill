@@ -9,7 +9,7 @@ import {
   SQUADS, squadOf, nextSquad, nextHeroSquad, offeredFace, mustered, type Soldier, buyEquipment, equipEquipment, unequipEquipment,
 } from './army.ts';
 import { PLACE_ART, RELIC_ART } from './relicArt.ts';
-import { EQUIPMENT, EQUIPMENT_LIST, EQUIPMENT_TIER_NAME, equipmentTierForRow } from './equipment.ts';
+import { EQUIPMENT, EQUIPMENT_LIST, EQUIPMENT_TIER_NAME, equipmentTierForRow, type EquipmentStats } from './equipment.ts';
 import { ICONS, PRIZE_ART, icon, iconAt, type IconName } from './icons.ts';
 import { rng } from './hex.ts';
 import { choices, finished, go, isCombatPlace, routeStage, type Place } from './route.ts';
@@ -359,7 +359,7 @@ function renderCodex() {
         el('h3', { className: 'equipment-book-heading' }, `${'◆'.repeat(tier)} ${EQUIPMENT_TIER_NAME[tier]} 장비`, el('small', {}, `${items.length}종`)),
         ...items.map((id) => {
           const item = EQUIPMENT[id];
-          const s = item.stats;
+          const s: EquipmentStats = item.stats;
           const effects = [
             ...(s.hpFlat !== undefined ? [`체력 ${s.hpFlat > 0 ? '+' : ''}${s.hpFlat}`] : []),
             ...(s.dmgFlat !== undefined ? [`공격력 ${s.dmgFlat > 0 ? '+' : ''}${s.dmgFlat}`] : []),
