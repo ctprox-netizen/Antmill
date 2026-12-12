@@ -806,7 +806,8 @@ function targetScore(b: Battle, u: Unit, o: Unit, d: number, anchor: { x: number
   const mark = (spot && (o.kind === 'shaman' || o.kind === 'archerSkel')) || (has(u, 'sniper') && (o.kind === 'general' || o.tier >= 3));
   let score = d * (mark ? 0.4 : 1);
   if (u.side === 'ally' && soldier(u) && !st.ranged && !marching && !u.target && !UNITS[u.kind].mounted) {
-    if (SHIELDED(u.kind)) {
+    if (SPEARS(u.kind) && (UNITS[o.kind].mounted || UNITS[o.kind].charge)) score *= 0.48;
+    else if (SHIELDED(u.kind)) {
       const postGap = d2(anchor, o);
       const threatensShooter = b.units.some((x) => alive(x) && x.side === u.side && UNITS[x.kind].ranged && d2(x, o) <= 3.2);
       score = d * 0.72 + postGap * 0.28;
