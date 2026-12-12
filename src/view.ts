@@ -160,6 +160,7 @@ export class View {
     this.b = b;
     this.disposeWorld();
     this.clearFog();
+    this.fogTarget = 0;
     for (const v of this.units.values()) {
       this.scene.remove(v.root);
       v.fig.dispose();
@@ -168,6 +169,14 @@ export class View {
     }
     this.clearFans();
     this.units.clear();
+    this.selected.clear();
+    this.shake = 0;
+    this.stop = 0;
+    this.stopCool = 0;
+    this.markerT = 0;
+    this.markerOn = null;
+    this.marker.visible = false;
+    this.aiming = false;
     for (const p of this.pops) p.el.remove();
     this.pops = [];
     for (const p of this.bits) this.scene.remove(p.m);
