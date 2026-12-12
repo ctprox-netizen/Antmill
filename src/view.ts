@@ -376,7 +376,7 @@ export class View {
   }
 
   /** Time scale used for the final enemy's finishing-blow cinematic. */
-  get finisherScale() { return this.finisher && this.finisher.t < 1.02 ? 0.22 : 1; }
+  get finisherScale() { return this.finisher && this.finisher.t < 2.5 ? 0.22 : 1; }
 
   /** A short, one-shot close-up on the killing blow that ends the battle. */
   playFinisher(byId: number, targetId: number) {
@@ -608,13 +608,13 @@ export class View {
     f.t += real;
     const smooth = (x: number) => { const t = THREE.MathUtils.clamp(x, 0, 1); return t * t * (3 - 2 * t); };
     const approach = smooth(f.t / 0.22);
-    const returnT = smooth((f.t - 1.02) / 0.38);
+    const returnT = smooth((f.t - 2.85) / 0.5);
     this.focus.copy(f.fromFocus).lerp(f.toFocus, approach).lerp(f.fromFocus, returnT);
     this.camera.zoom = THREE.MathUtils.lerp(THREE.MathUtils.lerp(f.fromZoom, f.toZoom, approach), f.fromZoom, returnT);
     this.camera.updateProjectionMatrix();
-    f.el.style.opacity = String(Math.min(1, f.t / 0.12, Math.max(0, (1.42 - f.t) / 0.2)));
+    f.el.style.opacity = String(Math.min(1, f.t / 0.12, Math.max(0, (3.55 - f.t) / 0.25)));
     f.el.style.transform = 'translate(-50%, ' + (-8 * (1 - approach)) + 'px) scale(' + (0.92 + 0.08 * approach) + ')';
-    if (f.t >= 1.42) { f.el.remove(); this.finisher = null; }
+    if (f.t >= 3.35) { f.el.remove(); this.finisher = null; }
   }
 
   /** Health bars: with numbers over hurt allies, a thin red line over hurt enemies. Bars that would overlap are stacked upward. */
