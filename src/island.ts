@@ -96,6 +96,24 @@ export function makeIsland(seed: number, field: Field = 'coast', closeOpening = 
     lo.ramp = d;
   }
 
+  // Add up to three optional secondary slopes after the island is connected.
+  const extraRampCount = Math.floor(rand() * 4);
+  for (let i = 0; i < extraRampCount; i++) {
+    const candidates: [Tile, number][] = [];
+    for (const low of tiles.values()) {
+      if (low.ramp >= 0 || low.wall) continue;
+      DIRS.forEach((dir, index) => {
+        const high = tiles.get(key(add(low, dir)));
+        if (high && high.h === low.h + 1 && !high.wall && high.ramp < 0) candidates.push([low, index]);
+      });
+    }
+    const spaced = candidates.filter(([low]) => [...tiles.values()].every((t) => t.ramp < 0 || dist(t, low) >= 3));
+    const pool = spaced.length ? spaced : candidates;
+    if (!pool.length) break;
+    const [low, direction] = pool[Math.floor(rand() * pool.length)];
+    low.ramp = direction;
+  }
+
   // The army starts on open inland ground; the dead rise in waves on the far side, a walk away and apart from each other.
   const open = [...tiles.values()].filter((t) => (!t.coast || field === 'pass') && t.ramp < 0);
   const rim = field === 'pass' ? valley.slice(0, 3).filter((t) => t.ramp < 0) : open.filter((t) => dist(t, { q: 0, r: 0 }) >= R - 2);
