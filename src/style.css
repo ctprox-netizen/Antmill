@@ -2206,3 +2206,121 @@ svg.ic { width: 1.2em; height: 1.2em; vertical-align: -0.24em; margin-right: .3e
  .camp-action { min-height:60px; padding:6px; }
  .camp-action-icon { width:30px; height:30px; }
 }
+
+
+/* Distinct illustrated road encounters: armory, refugees and ruined chapel. */
+#village.event-layout { width:min(650px,calc(100% - 28px)); max-height:calc(100dvh - 24px); gap:8px; }
+#village.event-layout #village-title { font-size:clamp(17px,3vw,22px); }
+#village.event-layout #village-text { margin:0; font-size:11px; line-height:1.35; }
+#village-hire.event-layout { display:grid; grid-template-columns:minmax(0,1fr) minmax(0,.86fr); grid-template-rows:auto auto; gap:8px; min-height:0; }
+.event-scene { position:relative; grid-column:1/-1; height:clamp(112px,19vh,154px); min-height:100px; overflow:hidden; border:1px solid #80613a; border-radius:10px; background:linear-gradient(180deg,#26303a 0%,#69716c 58%,#574431 59%,#282119 100%); box-shadow:inset 0 0 28px #090b0c99; }
+.event-scene-sky { position:absolute; inset:0 0 40%; background:radial-gradient(circle at 78% 25%,#e4d3a7 0 13px,transparent 14px),radial-gradient(circle at 16% 24%,#e9dfc5 0 1px,transparent 2px),radial-gradient(circle at 34% 18%,#e9dfc5 0 1px,transparent 2px); opacity:.7; }
+.event-scene-structure { position:absolute; left:15%; bottom:24px; width:70%; height:72px; background:linear-gradient(90deg,#4b4032,#887557 45%,#39342c); border:2px solid #30271e; box-shadow:inset 0 0 0 3px #c0a47533; }
+.event-scene-structure:before,.event-scene-structure:after { content:""; position:absolute; top:-13px; height:15px; background:#62513b; border:2px solid #30271e; }
+.event-scene-structure:before { left:5%; width:34%; }
+.event-scene-structure:after { right:4%; width:26%; }
+.event-scene-object { position:absolute; z-index:2; left:48%; bottom:26px; width:38px; height:42px; border:2px solid #30251b; background:linear-gradient(135deg,#a77b48,#49321f); box-shadow:0 3px 8px #0008; }
+.event-scene-ground { position:absolute; left:-3%; right:-3%; bottom:-22px; height:48px; border-radius:50% 50% 0 0; border-top:2px solid #9c7950; background:linear-gradient(180deg,#675039,#30251c); }
+.event-scene-caption { position:absolute; z-index:4; left:10px; bottom:7px; color:#e0c99c; font-size:8px; letter-spacing:.15em; text-shadow:0 1px 3px #000; }
+#village.event-armory .event-scene { background:linear-gradient(180deg,#3a4145,#827b68 56%,#58432c 57%,#292119); }
+#village.event-armory .event-scene-structure { left:8%; width:84%; height:54px; bottom:27px; transform:skewY(-2deg); }
+#village.event-armory .event-scene-object { width:58px; height:12px; left:42%; bottom:42px; transform:rotate(-12deg); background:linear-gradient(#c5a56e,#624629); box-shadow:0 8px 0 -3px #30251b,0 16px 0 -4px #b18b56; }
+#village.event-refugees .event-scene { background:linear-gradient(180deg,#293745,#7b776c 57%,#5b4732 58%,#292119); }
+#village.event-refugees .event-scene-structure { left:12%; width:30%; height:54px; border-radius:50% 50% 0 0; }
+#village.event-refugees .event-scene-object { left:57%; width:22px; height:34px; border-radius:45% 45% 4px 4px; background:linear-gradient(90deg,#4a3025,#a2764e,#4a3025); }
+#village.event-chapel .event-scene { background:linear-gradient(180deg,#303744,#777b77 57%,#55412f 58%,#282119); }
+#village.event-chapel .event-scene-structure { left:27%; width:46%; height:88px; bottom:20px; clip-path:polygon(50% 0,100% 35%,100% 100%,0 100%,0 35%); }
+#village.event-chapel .event-scene-structure:before { left:43%; top:17px; width:14%; height:45px; background:#28251f; }
+#village.event-chapel .event-scene-object { left:48%; bottom:25px; width:22px; height:26px; border-radius:50% 50% 3px 3px; background:#b79a67; }
+.event-scene-copy { display:flex; min-width:0; flex-direction:column; justify-content:center; gap:5px; padding:10px; border:1px solid #725735; border-radius:9px; background:linear-gradient(145deg,#3c2e20,#241b14); color:#ead9b8; }
+.event-scene-copy small { color:#d0ad70; font-size:9px; }
+.event-scene-copy b { color:#f0d8a4; font-size:13px; line-height:1.3; }
+.event-scene-copy span { color:#c9b99b; font-size:10px; line-height:1.4; }
+.event-actions { display:flex; flex-direction:column; justify-content:center; gap:7px; min-width:0; }
+.event-choice { display:grid; grid-template-columns:30px minmax(0,1fr) 12px; align-items:center; gap:7px; min-width:0; min-height:58px; padding:8px; border:1px solid #8a6a40; border-radius:9px; background:linear-gradient(145deg,#493522,#292016); color:#ead9b8; text-align:left; }
+.event-choice:disabled { opacity:.42; }
+.event-choice-mark { display:grid; place-items:center; width:28px; height:28px; border:1px solid #a77e42; border-radius:50%; color:#e0bf78; background:#211a12; }
+.event-choice b,.event-choice small { display:block; }
+.event-choice b { color:#f0d8a4; font-size:11px; }
+.event-choice small { margin-top:3px; color:#c9b184; font-size:9px; line-height:1.3; }
+.event-choice-arrow { color:#c49a58; font-size:20px; }
+.event-choice-2 { background:linear-gradient(145deg,#3b3428,#211d17); border-color:#75664a; }
+.event-spent { grid-column:1/-1; padding:14px; text-align:center; border:1px solid #725735; border-radius:9px; background:#2d241a; color:#c9b184; font-size:11px; }
+@media(max-width:560px) {
+ #village.event-layout { padding:11px; gap:6px; }
+ #village-hire.event-layout { grid-template-columns:minmax(0,1fr) minmax(0,.9fr); gap:6px; }
+ .event-scene { height:clamp(88px,15vh,112px); min-height:88px; }
+ .event-scene-copy { padding:7px; gap:4px; }
+ .event-scene-copy b { font-size:11px; }
+ .event-scene-copy span { font-size:9px; }
+ .event-choice { grid-template-columns:24px minmax(0,1fr) 8px; gap:5px; min-height:54px; padding:6px; }
+ .event-choice-mark { width:23px; height:23px; font-size:11px; }
+ .event-choice b { font-size:10px; }
+ .event-choice small { font-size:8px; }
+}
+@media(max-height:520px) and (orientation:landscape) {
+ #village.event-layout { padding:7px 10px; gap:4px; }
+ .event-scene { height:68px; min-height:68px; }
+ .event-scene-copy { padding:6px; }
+ .event-choice { min-height:44px; padding:5px; }
+}
+
+/* Promotion is a floating decision panel, not a full-screen page. */
+.promotion-overlay { padding:12px; background:rgba(9,13,16,.62); backdrop-filter:blur(3px); }
+.promotion-dialog { width:min(560px,88vw); max-height:min(76dvh,620px); overflow:hidden; padding:9px 11px; border-radius:11px; }
+.promo-head { padding-bottom:5px; }
+.promo-head h2 { font-size:17px; }
+.promo-head p { font-size:9px; }
+.promo-current { min-height:42px; margin:5px 0; padding:3px 7px; gap:7px; }
+.promo-current img { flex-basis:36px; width:36px; height:38px; }
+.promo-current b { font-size:12px; }
+.promo-current span { font-size:9px; display:-webkit-box; -webkit-line-clamp:1; -webkit-box-orient:vertical; overflow:hidden; }
+.promo-choices { gap:5px; }
+.promo-option { grid-template-columns:38px minmax(0,1fr); min-height:62px; padding:4px; gap:2px 4px; }
+.promo-option.selected { padding:3px; }
+.promo-option img { width:38px; height:48px; }
+.promo-option-copy b { font-size:10px; }
+.promo-option-copy small,.promo-option-note { font-size:8px; }
+.promo-option-note { -webkit-line-clamp:1; }
+.promo-check { font-size:8px; }
+.promo-preview { margin-top:5px; padding:5px 7px; }
+.promo-stat { padding:3px 1px; }
+.promo-stat span:first-child { font-size:8px; }
+.promo-stat b { font-size:10px; }
+.promo-stat .up,.promo-stat .down,.promo-stat .same { font-size:8px; }
+.promo-special,.promo-trait { margin-top:2px; font-size:8px; line-height:1.2; }
+.promo-actions { margin-top:5px; gap:5px; }
+.promo-cost { flex:1 1 auto; font-size:8px; }
+.promo-cancel,.promo-confirm { min-height:31px; padding:4px 8px; font-size:10px; }
+@media(max-width:600px) {
+ .promotion-overlay { padding:10px; }
+ .promotion-dialog { width:min(520px,calc(100vw - 24px)); max-height:74dvh; padding:7px; }
+ .promo-current { min-height:38px; margin:4px 0; }
+ .promo-current img { height:34px; }
+ .promo-choices { gap:4px; }
+ .promo-option { grid-template-columns:31px minmax(0,1fr); min-height:54px; }
+ .promo-option img { width:31px; height:42px; }
+ .promo-option-copy b { font-size:9px; }
+ .promo-option-copy small,.promo-option-note { font-size:7px; }
+ .promo-preview { margin-top:4px; padding:4px; }
+ .promo-stat b { font-size:9px; }
+ .promo-special,.promo-trait { font-size:7px; }
+ .promo-actions { gap:4px; }
+ .promo-cost { flex-basis:100%; }
+}
+@media(max-width:370px) {
+ .promo-choices { grid-template-columns:1fr; grid-template-rows:repeat(3,minmax(0,1fr)); }
+ .promo-option { min-height:42px; grid-template-columns:28px minmax(0,1fr); }
+ .promo-option img { width:27px; height:34px; }
+ .promo-option-note { display:none; }
+ .promo-preview .promo-stats { grid-template-columns:repeat(5,minmax(0,1fr)); }
+}
+
+/* Availability text only appears when hiring is blocked; never floats beside a valid hire action. */
+#village.village-recruit .recruit-detail-foot { grid-template-columns:minmax(0,1fr) auto; }
+#village.village-recruit .recruit-message { grid-column:1/-1; justify-self:stretch; padding:5px 7px; border-radius:5px; background:#8b553022; color:#d7b38c; text-align:left; overflow-wrap:anywhere; }
+#village.village-recruit .recruit-detail-foot:not(:has(.recruit-message)) { grid-template-columns:minmax(0,1fr) auto; }
+@media(max-width:600px) {
+ #village.village-recruit .recruit-detail-foot { grid-template-columns:minmax(0,1fr) auto; }
+ #village.village-recruit .recruit-detail .recruit-message { font-size:9px; }
+}
