@@ -3837,3 +3837,46 @@ button { font-weight: 600; letter-spacing: -0.02em; }
 .equipment-manage-row { display:flex; align-items:center; justify-content:space-between; gap:8px; margin-top:8px; }
 .equipment-mark { background:#8a6a35 !important; }
 @media(max-width:560px) { .equipment-dialog { padding:11px; } .equipment-dialog .equipment-list { grid-template-columns:1fr; } .equipment-item { padding:8px; } }
+
+
+/* Mobile map nodes: enlarge the icon and the polygon hit target together. */
+@media (pointer: coarse) {
+  .route .place { cursor:pointer; }
+  .route .place:active .node-rim { filter:brightness(1.25); }
+}
+
+/* Landing roster: compact, balanced cards with all stats visible at once. */
+#begin .roster { grid-template-columns:minmax(0,1.02fr) minmax(0,.98fr); gap:10px; }
+#begin .stage { grid-template-columns:minmax(0,.82fr) minmax(0,1.18fr); min-height:0; }
+#begin .stage .stats { overflow:hidden; display:flex; flex-direction:column; justify-content:flex-start; }
+#begin .stage .stats .stat { flex:0 0 auto; padding:2px 0; line-height:1.2; font-size:clamp(11px,1vw,14px); }
+#begin .stage .stats .note { margin:4px 0 0; font-size:clamp(9px,.82vw,11px); line-height:1.25; }
+#begin .stage-identity { min-height:0; margin-bottom:2px; }
+#begin .stage-identity h2 { font-size:clamp(15px,1.35vw,20px); line-height:1.15; }
+#begin .stage-identity .sub { min-height:0; margin:2px 0 3px; font-size:clamp(10px,.9vw,12px); }
+#begin .draw { flex:0 0 auto; grid-template-rows:repeat(2,minmax(88px,112px)); align-content:center; gap:8px; }
+#begin .card-draw { height:112px; padding:8px; grid-template-columns:58px minmax(0,1fr); column-gap:8px; }
+#begin .card-draw .draw-unit-face { width:58px; height:76px; min-height:0; max-height:none; }
+#begin .card-draw .draw-unit-face img { display:block; width:100%; height:100%; object-fit:contain; object-position:center; }
+#begin .draw-copy { gap:4px; }
+#begin .draw-copy .draw-role { font-size:10px; }
+#begin .draw-copy .draw-hero-name { font-size:clamp(12px,1.05vw,15px); line-height:1.18; }
+#begin .draw-copy .draw-unit-type { font-size:10px; line-height:1.2; }
+#begin .draw-check { top:4px; right:5px; padding:1px 4px; font-size:8px; }
+@media (max-width:720px) {
+  #begin .roster { grid-template-columns:minmax(0,1fr) minmax(0,.95fr); gap:6px; }
+  #begin .stage { grid-template-columns:minmax(0,.76fr) minmax(0,1.24fr); padding:5px; gap:5px; }
+  #begin .stage .stats .stat { padding:2px 0; font-size:10px; }
+  #begin .stage .stats .note { font-size:9px; }
+  #begin .draw { grid-template-rows:repeat(2,minmax(68px,88px)); gap:5px; }
+  #begin .card-draw { height:88px; grid-template-columns:42px minmax(0,1fr); column-gap:5px; padding:5px; }
+  #begin .card-draw .draw-unit-face { width:42px; height:58px; }
+  #begin .draw-copy { gap:2px; }
+  #begin .draw-copy .draw-role, #begin .draw-copy .draw-unit-type { font-size:8px; }
+  #begin .draw-copy .draw-hero-name { font-size:11px; }
+}
+@media (max-height:700px) {
+  #begin .stage .stats .stat { padding:1px 0; }
+  #begin .draw { grid-template-rows:repeat(2,minmax(76px,96px)); }
+  #begin .card-draw { height:96px; }
+}
