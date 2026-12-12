@@ -74,6 +74,9 @@ export class View {
   private fogTarget = 0;
   private bolts: { mesh: THREE.Mesh; from: THREE.Vector3; to: THREE.Vector3; t: number; arc: number; dur: number }[] = [];
   private bits: { m: THREE.Mesh; v: THREE.Vector3; floor: number; life: number; max: number; size: number; spin: THREE.Vector3 }[] = [];
+  private dusts: { mesh: THREE.Mesh; velocity: THREE.Vector3; life: number; max: number; floor: number }[] = [];
+  private dustClock = 0;
+  private dustCursor = 0;
   private shake = 0;
   private stop = 0; // 히트스톱: the fight holds still this long after a crushing blow
   private stopCool = 0;
@@ -161,6 +164,10 @@ export class View {
     this.pops = [];
     for (const p of this.bits) this.scene.remove(p.m);
     this.bits = [];
+    for (const p of this.dusts) { this.scene.remove(p.mesh); (p.mesh.material as THREE.Material).dispose(); }
+    this.dusts = [];
+    this.dustClock = 0;
+    this.dustCursor = 0;
     this.overlay.replaceChildren();
     this.called.clear();
     this.tags.clear();
@@ -360,6 +367,41 @@ export class View {
         (v.ring.material as THREE.MeshBasicMaterial).opacity = sel || u.hero ? 0.95 : 0.5;
       }
     }
+
+    // Running ranks kick up a little earth. Stagger the puffs so a large army stays cheap on mobile.
+    this.dustClock += dt;
+    if (this.dustClock >= 0.14) {
+      this.dustClock %= 0.14;
+      const movers = [...this.units.values()].filter((v) => !v.unit.fallen && v.running && v.speed > 1.4);
+      if (movers.length) {
+        const count = Math.min(5, movers.length, Math.max(0, 42 - this.dusts.length));
+        for (let i = 0; i < count; i++) {
+          const v = movers[(this.dustCursor + i) % movers.length], u = v.unit;
+          const back = new THREE.Vector3(-Math.sin(u.facing), 0, -Math.cos(u.facing));
+          const at = new THREE.Vector3(u.x, v.y + 0.045, u.z).addScaledVector(back, 0.22);
+          const material = new THREE.MeshBasicMaterial({ color: '#bca889', transparent: true, opacity: 0.24, depthWrite: false });
+          const mesh = new THREE.Mesh(DUST_GEO, material);
+          mesh.position.copy(at);
+          mesh.scale.set(0.55, 0.32, 0.55);
+          this.scene.add(mesh);
+          const drift = back.clone().multiplyScalar(0.25 + Math.random() * 0.2);
+          drift.x += (Math.random() - 0.5) * 0.25;
+          drift.z += (Math.random() - 0.5) * 0.25;
+          this.dusts.push({ mesh, velocity: drift, life: 0, max: 0.48 + Math.random() * 0.22, floor: v.y });
+        }
+        this.dustCursor = (this.dustCursor + count) % movers.length;
+      }
+    }
+    for (const p of this.dusts) {
+      p.life += dt;
+      p.mesh.position.addScaledVector(p.velocity, dt);
+      p.mesh.position.y = p.floor + 0.045 + Math.sin(p.life * 8) * 0.018;
+      const k = Math.min(1, p.life / p.max);
+      p.mesh.scale.set(0.55 + k * 0.85, 0.32 + k * 0.28, 0.55 + k * 0.85);
+      (p.mesh.material as THREE.MeshBasicMaterial).opacity = 0.24 * (1 - k);
+      if (p.life >= p.max) { this.scene.remove(p.mesh); (p.mesh.material as THREE.Material).dispose(); }
+    }
+    this.dusts = this.dusts.filter((p) => p.life < p.max);
 
     // fog drifts in and out
     const f = this.fog.userData.level ?? 0;
@@ -1073,7 +1115,8 @@ function scatter(island: Island) {
   const blades = mergeGeometries([-0.5, 0, 0.5].map((a, i) =>
     new THREE.ConeGeometry(0.03, 0.15 - i * 0.02, 3).translate(0, 0.07, 0).rotateZ(a * 0.5).rotateY(i * 2.1)));
   const kinds = [
-        { geo: mergeGeometries([0, 1, 2].map((i) => new THREE.IcosahedronGeometry(0.05, 0).translate(Math.cos(i * 2.1) * 0.07, 0.05, Math.sin(i * 2.1) * 0.07))), colors: ['#f4f0e0', '#e8d48a', '#e0b0bc', '#c4b8dc'], size: [0.8, 1.2], per: 0.12 },
+    { geo: blades, colors: ['#718653', '#82945d', '#9ba56b', '#a8a56f'], size: [0.8, 1.55], per: 0.42 },
+    { geo: mergeGeometries([0, 1, 2].map((i) => new THREE.IcosahedronGeometry(0.05, 0).translate(Math.cos(i * 2.1) * 0.07, 0.05, Math.sin(i * 2.1) * 0.07))), colors: ['#f4f0e0', '#e8d48a', '#e0b0bc', '#c4b8dc'], size: [0.8, 1.2], per: 0.12 },
     { geo: new THREE.DodecahedronGeometry(0.08, 0).scale(1, 0.6, 1), colors: ['#c8c0b4', '#b4ab9e', '#d4cdc2'], size: [0.7, 1.6], per: 0.15 },
     { geo: new THREE.IcosahedronGeometry(0.15, 1).scale(1, 0.7, 1).translate(0, 0.06, 0), colors: ['#939d6c', '#8a9466', '#9aa374'], size: [1.6, 2.4], per: 0.12 },
   ];
@@ -1181,12 +1224,17 @@ function terrain(island: Island) {
   geo.computeVertexNormals();
   const nrm = geo.attributes.normal;
   const colors = new Float32Array(pos.count * 3);
-  const grass = new THREE.Color('#a3ae74'), grass2 = new THREE.Color('#b1b97e'), high = new THREE.Color('#d9d8b0'), sand = new THREE.Color('#ece0c2'), foam = new THREE.Color('#f4efe2'),
-    rockTop = new THREE.Color('#e6d8c6'), rockFoot = new THREE.Color('#9c94a6'), cobble = new THREE.Color('#cfc5b2'), c = new THREE.Color();
+  const grass = new THREE.Color('#899765'), grass2 = new THREE.Color('#aab17a'), darkGrass = new THREE.Color('#65794f'), high = new THREE.Color('#d0cba7'), sand = new THREE.Color('#d9c49a'), dirt = new THREE.Color('#9b805e'), foam = new THREE.Color('#eee8d9'),
+    rockTop = new THREE.Color('#e0d2bd'), rockFoot = new THREE.Color('#8e8990'), cobble = new THREE.Color('#bdb29e'), c = new THREE.Color();
   const rockAt = (y: number, x: number) => c.copy(rockFoot).lerp(rockTop, Math.min(1, (y - SEA_Y) / (LEVEL + SHORE))).multiplyScalar(0.96 + 0.04 * Math.sin(y * 30 + x * 2)); // pale at the lip, cool at the foot, faintly layered
   for (let i = 0; i < pos.count; i++) {
     const x = pos.getX(i), y = pos.getY(i), z = pos.getZ(i);
-    c.copy(grass).lerp(grass2, 0.5 + 0.5 * Math.sin(x * 0.7) * Math.cos(z * 0.6));
+    const broad = 0.5 + 0.5 * Math.sin(x * 0.34 + Math.sin(z * 0.21) * 1.7 + island.seed * 0.07) * Math.cos(z * 0.29 - x * 0.13);
+    c.copy(grass).lerp(grass2, 0.35 + 0.45 * broad);
+    const scrub = 0.5 + 0.5 * Math.sin(x * 0.82 + Math.cos(z * 0.57) * 2.1) * Math.cos(z * 0.76 + island.seed * 0.11);
+    c.lerp(darkGrass, THREE.MathUtils.smoothstep(scrub, 0.62, 0.96) * 0.52); // irregular darker scrub patches, not a repeating tile pattern
+    const track = Math.abs(Math.sin(x * 0.23 + Math.sin(z * 0.16 + island.seed) * 1.8));
+    c.lerp(dirt, (1 - THREE.MathUtils.smoothstep(track, 0.015, 0.12)) * 0.38); // faint worn paths through the grass
     c.lerp(high, Math.min(1, Math.max(0, (y - SHORE) / LEVEL)) * 0.22); // higher ground a shade lighter, so levels read at a glance
     if (y < SEA_Y + 0.17) c.copy(sand);
     if (island.field === 'town' && y > SEA_Y + 0.17) c.lerp(cobble, 0.75 + 0.03 * Math.sin(x * 5) * Math.sin(z * 5)); // paved streets
@@ -1241,4 +1289,5 @@ export function portrait(kind: UnitKind, tier = 0, scale = 2.4, look = 0): strin
   return url;
 }
 const BIT = new THREE.BoxGeometry(1, 1, 1);
+const DUST_GEO = new THREE.IcosahedronGeometry(0.12, 1);
 const BIT_MATS = new Map<string, THREE.Material>();
