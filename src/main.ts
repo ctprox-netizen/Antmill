@@ -154,7 +154,18 @@ let updateAvailable = false;
 let updateBusy = false;
 const updateButton = $<HTMLButtonElement>('update-check');
 const updateStatus = $('update-status');
-const updateStatusText = (message: string) => { updateStatus.textContent = message; };
+let updateStatusTimer: number | undefined;
+const updateStatusText = (message: string) => {
+  if (updateStatusTimer !== undefined) window.clearTimeout(updateStatusTimer);
+  updateStatus.textContent = message;
+  updateStatusTimer = undefined;
+  if (message) {
+    updateStatusTimer = window.setTimeout(() => {
+      updateStatus.textContent = '';
+      updateStatusTimer = undefined;
+    }, 1000);
+  }
+};
 const offerUpdate = () => {
   updateAvailable = true;
   updateStatusText('새 버전이 준비됐습니다. 진행 상황은 자동 저장 후 적용됩니다.');
