@@ -19,12 +19,15 @@ const paths = (r: Route) => {
 test('every place can be reached and leads on to the general', () => {
   for (let seed = 1; seed <= 200; seed++) {
     const r = makeRoute(seed, 1);
+    assert.equal(r.rows.length, 10, 'chapter has at most ten rows including the general');
     assert.equal(r.rows.length, ROUTE.rows);
     assert.deepEqual(r.rows.at(-1)!.map((p) => p.type), ['boss']);
     assert.ok(r.rows[0].length >= 2, `seed ${seed} starts with one choice`);
     r.rows.forEach((row, i) => {
       if (i === 0) assert.ok(row.every((p) => p.type === 'battle' && p.field === 'coast'));
       if (ROUTE.restRows.includes(i)) assert.ok(row.every((p) => p.type === 'village'));
+      if (i === GOAL.row) assert.ok(row.every((p) => p.type === 'goal'));
+      if (i === r.rows.length - 1) assert.deepEqual(row.map((p) => p.type), ['boss']);
       if (i < ROUTE.eliteFrom) assert.ok(row.every((p) => p.type !== 'elite'));
       for (const p of row) {
         if (p.type === 'village') assert.ok(p.origin && p.stock > 0);
