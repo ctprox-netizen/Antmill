@@ -3053,3 +3053,128 @@ button { font-weight: 600; letter-spacing: -0.02em; }
   #map .purse-row > .purse { gap:3px 4px; font-size:9px; }
   #map #map-relics { width:20vw; max-width:20vw; }
 }
+
+
+/* Victory report: field parchment, timber/brass frame, wax-sealed ribbon. */
+#end.won {
+  width:min(620px,calc(100% - 24px));
+  max-width:620px;
+  max-height:calc(100dvh - 28px);
+  margin-top:22px;
+  padding:48px 20px 16px;
+  gap:10px;
+  overflow:visible;
+  color:#49351f;
+  border:7px solid #69472a;
+  border-radius:10px;
+  background:
+    linear-gradient(135deg,rgba(255,255,255,.34),transparent 28%),
+    repeating-linear-gradient(0deg,rgba(117,79,38,.035) 0 1px,transparent 1px 5px),
+    linear-gradient(135deg,#e8d5ae,#f5e8c9 48%,#dfc69a);
+  box-shadow:inset 0 0 0 2px #c49a5c,inset 0 0 0 5px #6c4a2d,inset 0 0 24px rgba(91,57,24,.22),0 12px 34px rgba(0,0,0,.48);
+}
+#end.won::before {
+  content:""; position:absolute; inset:7px; border:1px solid rgba(117,78,39,.55);
+  border-radius:4px; pointer-events:none;
+}
+#end.won #end-crest {
+  top:-62px; width:190px; opacity:.68;
+  filter:drop-shadow(0 2px 2px rgba(42,26,12,.4));
+}
+#end.won h1 {
+  top:-17px; left:50%; z-index:2;
+  min-width:min(72%,360px); padding:9px 34px 10px 48px;
+  border:2px solid #76502b; border-radius:5px;
+  color:#4a3019; font:900 clamp(17px,2.5vw,23px)/1.2 Georgia,serif;
+  background:linear-gradient(180deg,#f7e7c3,#dfbd80 55%,#c69a5c);
+  box-shadow:inset 0 1px rgba(255,255,255,.75),0 3px 6px rgba(55,34,17,.35);
+  clip-path:none; text-shadow:0 1px rgba(255,255,255,.65);
+}
+#end.won h1::before {
+  content:""; position:absolute; left:-17px; top:50%; width:35px; height:35px;
+  transform:translateY(-50%) rotate(-12deg); border-radius:50%;
+  border:2px solid #651d20;
+  background:radial-gradient(circle at 35% 28%,#d76a59 0 9%,#a52f30 38%,#741d24 78%,#4c171a);
+  box-shadow:0 2px 4px rgba(45,22,12,.5),inset 0 1px 3px rgba(255,220,190,.6);
+}
+#end.won h1::after {
+  content:""; position:absolute; left:-5px; top:calc(50% + 10px); width:12px; height:18px;
+  background:linear-gradient(90deg,#711b20,#b83c35,#6d1b20);
+  clip-path:polygon(0 0,100% 0,80% 100%,42% 72%,0 100%);
+}
+#end.won #end-body { overflow:visible; padding:0 2px 2px; min-height:0; }
+#end.won #end-body.enter { animation:rise .35s ease-out both; }
+#end.won .prizes { gap:10px; margin:4px 0 0; }
+#end.won .prize {
+  min-width:0; min-height:142px; padding:10px 6px 9px;
+  border:2px solid #78552e; border-radius:7px;
+  color:#49331d;
+  background:linear-gradient(145deg,#f4e4bd,#ddc18d 55%,#c5a16a);
+  box-shadow:inset 0 0 0 2px rgba(255,246,218,.72),inset 0 0 16px rgba(101,67,30,.18),0 3px 5px rgba(62,39,17,.28);
+}
+#end.won .prize::before {
+  inset:4px; border:1px solid rgba(111,75,36,.42); border-radius:4px;
+  background:radial-gradient(circle at 5px 5px,#f8e8bd 0 2px,transparent 2.7px),
+    radial-gradient(circle at calc(100% - 5px) 5px,#f8e8bd 0 2px,transparent 2.7px),
+    radial-gradient(circle at 5px calc(100% - 5px),#f8e8bd 0 2px,transparent 2.7px),
+    radial-gradient(circle at calc(100% - 5px) calc(100% - 5px),#f8e8bd 0 2px,transparent 2.7px);
+}
+#end.won .prize.gold { background:linear-gradient(145deg,#f6e6b6,#dfbd78 58%,#b88b49); }
+#end.won .prize.kills { background:linear-gradient(145deg,#e7c9ad,#b87558 58%,#814632); }
+#end.won .prize.xp { background:linear-gradient(145deg,#d7dfd0,#91a58d 58%,#607b6b); }
+#end.won .prize .art svg { width:clamp(44px,7vw,62px); height:clamp(42px,7vw,56px); }
+#end.won .prize b {
+  color:#493018; font-size:clamp(27px,4vw,35px);
+  -webkit-text-stroke:0; text-shadow:0 1px rgba(255,255,255,.6);
+}
+#end.won .prize.gold b { color:#694312; }
+#end.won .prize.kills b { color:#54251b; }
+#end.won .prize.xp b { color:#294b43; }
+#end.won .prize small { color:#49351f; font-size:clamp(10px,1.5vw,13px); font-weight:850; }
+#end.won .scroll {
+  display:flex; flex-direction:column; justify-content:center; gap:3px;
+  min-height:62px; margin:0; padding:9px 13px;
+  border:1px solid #9b7748; border-radius:5px;
+  color:#49351f;
+  background:linear-gradient(180deg,#f8edcf,#ead8b1 55%,#dfc89e);
+  box-shadow:inset 0 0 0 2px rgba(255,250,228,.65),inset 0 0 12px rgba(118,81,39,.15),0 2px 4px rgba(70,44,20,.18);
+}
+#end.won .scroll p { margin:2px 0; font-size:clamp(11px,1.5vw,13px); line-height:1.35; overflow-wrap:anywhere; }
+#end.won .scroll .sub { color:#4b3824; font-weight:750; }
+#end.won .scroll .up { color:#75501f; font-weight:800; }
+#end.won .scroll .hut svg.ic { color:#644326; }
+#end.won footer { position:relative; z-index:2; flex-shrink:0; padding-top:2px; }
+#end.won footer button.primary {
+  min-width:150px; min-height:44px; padding:9px 32px;
+  border:2px solid #765027; border-radius:7px;
+  color:#452b14; font-weight:900;
+  background:linear-gradient(180deg,#f8e5ae,#dfb968 55%,#bd8738);
+  box-shadow:inset 0 1px rgba(255,255,255,.8),inset 0 -2px rgba(112,70,24,.22),0 3px 5px rgba(59,37,17,.3);
+  text-shadow:0 1px rgba(255,255,255,.6);
+}
+#end.won footer button.primary:active { transform:translateY(1px); filter:brightness(.96); }
+@media(max-width:560px) {
+  #end.won { width:calc(100% - 18px); max-height:calc(100dvh - 18px); padding:42px 11px 12px; gap:8px; border-width:5px; }
+  #end.won #end-crest { width:150px; top:-48px; }
+  #end.won h1 { top:-14px; min-width:74%; padding:8px 18px 8px 36px; font-size:clamp(15px,4vw,19px); }
+  #end.won h1::before { left:-13px; width:29px; height:29px; }
+  #end.won h1::after { left:-3px; top:calc(50% + 8px); width:10px; height:14px; }
+  #end.won .prizes { gap:5px; }
+  #end.won .prize { min-height:116px; padding:7px 3px; }
+  #end.won .prize .art svg { width:42px; height:40px; }
+  #end.won .prize b { font-size:clamp(23px,7vw,29px); }
+  #end.won .prize small { font-size:10px; }
+  #end.won .scroll { padding:7px 8px; }
+  #end.won .scroll p { font-size:11px; }
+  #end.won footer button.primary { min-width:138px; min-height:44px; }
+}
+@media(max-height:560px) {
+  #end.won { padding-top:37px; margin-top:18px; gap:6px; }
+  #end.won #end-crest { width:130px; top:-43px; }
+  #end.won h1 { top:-13px; padding-top:6px; padding-bottom:6px; }
+  #end.won .prize { min-height:94px; padding:5px 4px; }
+  #end.won .prize .art svg { width:36px; height:34px; }
+  #end.won .prize b { font-size:25px; }
+  #end.won .scroll { min-height:48px; padding:5px 8px; }
+  #end.won .scroll p { margin:1px 0; font-size:10px; }
+}
