@@ -1320,6 +1320,37 @@ svg.ic { width: 1.2em; height: 1.2em; vertical-align: -0.24em; margin-right: .3e
 }
 
 
+/* Full-width campaign map: each node advertises its role without requiring a tap. */
+.route { overflow:hidden; }
+.route svg { width:100%; height:100%; }
+.route .place .label {
+  fill:#f7e8c8; stroke:#21170f; stroke-width:3.2px; paint-order:stroke;
+  font:800 11px/1 system-ui,sans-serif; letter-spacing:-.03em;
+  text-anchor:middle; dominant-baseline:middle; pointer-events:none;
+}
+.route .place .node-rim { stroke-width:3; }
+.route .place.battle .node-rim { fill:#a78a5d; stroke:#3b2a18; }
+.route .place.elite .node-rim { fill:#b95a4d; stroke:#541d1a; }
+.route .place.village .node-rim { fill:#7ca56e; stroke:#274a2d; }
+.route .place.camp .node-rim { fill:#bd9852; stroke:#59401d; }
+.route .place.event .node-rim { fill:#9284c5; stroke:#39305f; }
+.route .place.goal .node-rim { fill:#d7c38b; stroke:#5a4824; }
+.route .place.boss .node-rim { fill:#bd514b; stroke:#3f1013; }
+.route .place.locked .node-rim { stroke-dasharray:none; }
+.route .place.locked .node-face { filter:none; }
+.route > svg > path { stroke:#c6a879; stroke-width:3.5; stroke-dasharray:5 5; opacity:.92; }
+.route > svg > path.ahead { stroke:#ffe18a; stroke-width:5; stroke-dasharray:8 4; }
+.route > svg > path.walked { stroke:#fff0a0; stroke-width:5.5; filter:drop-shadow(0 0 4px #d99b37); }
+#begin .draw-copy { grid-column:2; grid-row:1 / span 2; display:flex; flex-direction:column; gap:3px; min-width:0; }
+#begin .draw-copy b { color:#f4e3c1; font-size:14px; line-height:1.2; overflow-wrap:anywhere; }
+#begin .draw-copy small { color:#c9b58e; font-size:10px; line-height:1.25; }
+#begin .card-draw[aria-pressed="true"] .draw-copy b { color:#ffe39a; }
+@media(max-width:720px) {
+  .route .place .label { font-size:10px; stroke-width:2.7px; }
+  #begin .draw-copy b { font-size:12px; }
+  #begin .draw-copy small { font-size:9px; }
+}
+
 /* Scoutable campaign map: future nodes remain fully legible before they become reachable. */
 .route .place.locked,
 .route .place.past:not(.been),
