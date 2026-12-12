@@ -22,7 +22,7 @@ test('every island is one walkable piece with hills, a coast, a camp and graves 
     assert.ok(isl.graves.every((g, i) => isl.graves.every((o, j) => i === j || dist(g, o) >= 1)), `${field} ${seed}: graves on top of each other`);
     assert.ok(tiles.length >= 50, `${field} ${seed}: only ${tiles.length} tiles`);
     assert.ok(field === 'pass' || tiles.every((t) => !t.coast || t.h === 0));
-    assert.ok([isl.camp, ...isl.graves].every((t) => !t.wall && !t.tree), `${field} ${seed}: camp or grave blocked`);
+    assert.ok([isl.camp, ...isl.graves].every((t) => !t.wall && !t.tree && !t.rock && !t.mud), `${field} ${seed}: camp or grave blocked`);
   }
 });
 
