@@ -2043,3 +2043,35 @@ svg.ic { width: 1.2em; height: 1.2em; vertical-align: -0.24em; margin-right: .3e
   line-height:1.2;
   font-weight:600;
 }
+
+
+/* In-game confirmation for abandoning the current expedition. */
+.game-confirm-overlay {
+  position:fixed; inset:0; z-index:20000; display:grid; place-items:center;
+  padding:max(16px,env(safe-area-inset-top)) 16px max(16px,env(safe-area-inset-bottom));
+  background:rgba(8,12,14,.76); backdrop-filter:blur(3px);
+}
+.game-confirm-dialog {
+  width:min(360px,100%); box-sizing:border-box; padding:22px 20px 18px;
+  text-align:center; color:var(--ink); background:var(--wood);
+  border:2px solid var(--rim); border-radius:13px;
+  box-shadow:0 16px 48px rgba(0,0,0,.6),inset 0 0 0 2px rgba(255,220,150,.08);
+  animation:rise .18s ease-out both;
+}
+.game-confirm-crest {
+  width:48px; height:48px; margin:0 auto 9px; display:grid; place-items:center;
+  border:1.5px solid var(--rim); border-radius:50%; color:var(--hi);
+  background:var(--well); font-size:24px; text-shadow:0 2px 4px #0008;
+}
+.game-confirm-kicker { color:var(--hi); font-size:9px; font-weight:800; letter-spacing:.16em; }
+.game-confirm-dialog h2 { margin:5px 0 8px; color:var(--title-ink); font:800 19px 'Nanum Myeongjo','Noto Serif KR',serif; }
+.game-confirm-dialog p { margin:0 auto 18px; max-width:290px; color:var(--dim); font-size:13px; line-height:1.6; }
+.game-confirm-actions { display:flex; gap:9px; }
+.game-confirm-actions button { flex:1; min-height:42px; padding:8px 10px; }
+.game-confirm-actions .game-confirm-accept { font-weight:800; }
+[data-ui="paper"] .game-confirm-dialog { border-radius:3px; outline:1px solid var(--rim); outline-offset:-7px; }
+@media(max-width:420px) {
+  .game-confirm-dialog { padding:19px 15px 15px; }
+  .game-confirm-dialog h2 { font-size:17px; }
+  .game-confirm-actions button { min-height:40px; font-size:12px; }
+}
