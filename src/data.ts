@@ -41,10 +41,10 @@ export const UNITS: Record<UnitKind, UnitStats> = {
   conscript: { name: '해안 징집병', shield: 0.8, tier: 1, origin: 'coast', hp: 60, dmg: 7, cooldown: 1.2, range: MELEE, speed: 2.2, def: 1, eva: 5, note: '창·방패 신병. 화살 조금 막음' },
   spearman: { name: '해안 창병', tier: 2, origin: 'coast', hp: 88, dmg: 10, cooldown: 1.3, range: MELEE + 0.3, speed: 2.0, antiCharge: true, def: 2, eva: 5, note: '돌격 저지, 반격 2배' },
   pikeman: { name: '해안 장창병', tier: 3, origin: 'coast', hp: 112, dmg: 13, cooldown: 1.4, range: MELEE + 0.6, speed: 1.9, antiCharge: true, def: 2, note: '최장 창. 뒷줄 공격, 돌격 관통' },
-  phalanx: { name: '해안 방진대장', shield: 0.55, tier: 4, origin: 'coast', hp: 175, dmg: 14, cooldown: 1.4, range: MELEE + 0.6, speed: 1.8, antiCharge: true, def: 6, note: '돌격 저지. 높은 방어, 화살 절반' },
-  swordsman: { name: '해안 검방병', shield: 0.6, tier: 2, origin: 'coast', hp: 100, dmg: 10, cooldown: 1.0, range: MELEE, speed: 2.1, def: 3, eva: 10, note: '균형형 방패병. 화살 절반' },
+  phalanx: { name: '해안 방진대장', shield: 0.55, tier: 4, origin: 'coast', hp: 175, dmg: 14, cooldown: 1.4, range: MELEE + 0.6, speed: 1.8, antiCharge: true, def: 6, note: '돌격 저지. 높은 방어, 화살 피해 55%' },
+  swordsman: { name: '해안 검방병', shield: 0.6, tier: 2, origin: 'coast', hp: 100, dmg: 10, cooldown: 1.0, range: MELEE, speed: 2.1, def: 3, eva: 10, note: '균형형 방패병. 화살 피해 60%' },
   guardsman: { name: '해안 근위병', shield: 0.45, tier: 3, origin: 'coast', hp: 132, dmg: 11, cooldown: 1.0, range: MELEE, speed: 1.9, def: 5, eva: 5, note: '호위: 옆 아군 피해 20% 대신 받음' },
-  javelineer: { name: '해안 투창병', shield: 0.6, ammo: 4, closeIn: 1.4, pierce: 0.5, melee: { dmg: 12, cooldown: 1.1 }, tier: 3, origin: 'coast', hp: 92, dmg: 17, cooldown: 2.5, range: 4.5, speed: 2.2, ranged: true, def: 1, acc: 80, eva: 10, note: '투창 5자루: 맞으면 경직. 관통 50%' },
+  javelineer: { name: '해안 투창병', shield: 0.6, ammo: 4, closeIn: 1.4, pierce: 0.5, melee: { dmg: 12, cooldown: 1.1 }, tier: 3, origin: 'coast', hp: 92, dmg: 17, cooldown: 2.5, range: 4.5, speed: 2.2, ranged: true, def: 1, acc: 80, eva: 10, note: '투창 4자루: 맞으면 경직. 관통 50%' },
   crossbow: { name: '해안 석궁병', pierce: 0.5, tier: 2, origin: 'coast', hp: 42, dmg: 14, cooldown: 2.7, range: 8, speed: 2.0, ranged: true, acc: 90, eva: 5, note: '한 방이 강함. 관통 50%' },
   arbalest: { name: '해안 중석궁병', pierce: 0.7, tier: 3, origin: 'coast', hp: 46, dmg: 20, cooldown: 3.6, range: 10, speed: 1.9, ranged: true, def: 1, acc: 95, note: '최장 사거리, 관통 70%. 장전 느림' },
   lancer: { name: '해안 창기병', tier: 3, origin: 'coast', mounted: true, charge: true, hp: 105, dmg: 13, cooldown: 1.4, range: MELEE + 0.3, speed: 4.0, def: 3, eva: 10, note: '평지 돌격 2배, 빠지면 다시 돌격. 창병에 막힘' },
@@ -70,7 +70,7 @@ export const UNITS: Record<UnitKind, UnitStats> = {
   bladedancer: { name: '숲 쌍검병', tier: 3, origin: 'forest', hp: 75, dmg: 8, cooldown: 0.5, range: MELEE, speed: 3.4, def: 1, acc: 90, eva: 35, note: '높은 회피, 연타. 방어력에 약함' },
   // 장수
   // 장수: 무기 다섯 갈래. 3·5·7레벨에 갈래마다 정해진 두 기술 중 하나를 배운다 (PERKS)
-  heroSword: { name: '검방패 장수', shield: 0.6, hp: 175, dmg: 11, cooldown: 1.15, range: MELEE + 0.1, speed: 2.3, def: 2, eva: 5, note: '버티기. 화살 피해 절반' },
+  heroSword: { name: '검방패 장수', shield: 0.6, hp: 175, dmg: 11, cooldown: 1.15, range: MELEE + 0.1, speed: 2.3, def: 2, eva: 5, note: '버티기. 화살 피해 60%' },
   heroSpear: { name: '창 장수', antiCharge: true, hp: 145, dmg: 11, cooldown: 1.25, range: MELEE + 0.5, speed: 2.3, def: 2, eva: 5, note: '길목 차단. 돌격 저지' },
   heroGreat: { name: '양손검 장수', cleave: 1, hp: 150, dmg: 16, cooldown: 1.5, range: MELEE + 0.2, speed: 2.3, def: 2, eva: 5, note: '광역 베기. 옆 적까지' },
   heroBow: { name: '장궁 장수', ranged: true, hp: 105, dmg: 10, cooldown: 1.45, range: 8, speed: 2.6, acc: 90, eva: 10, note: '원거리 저격. 빠른 이동' },
