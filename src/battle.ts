@@ -747,6 +747,39 @@ function act(b: Battle, u: Unit, dt: number) {
     const dx = u.x - foe.x, dz = u.z - foe.z, l = Math.hypot(dx, dz) || 1;
     return moveTo(b, u, { x: u.x + (dx / l) * 1.5, z: u.z + (dz / l) * 1.5 }, dt);
   }
+  // Foot archers fall back to a clear firing position when an enemy breaks through.
+  // Manual march/attack orders and hybrid throwers keep their existing behaviour.
+  if (u.side === 'ally' && !u.march && !u.target && !UNITS[u.kind].mounted
+    && UNITS[u.kind].ranged && UNITS[u.kind].ammo === undefined && !UNITS[u.kind].closeIn
+    && foe && b.units.some((x) => alive(x) && x.side !== u.side && x.rising <= 0 && d2(u, x) < 3.5)) {
+    const current = u.kiteTarget === foe.id && u.kiteX !== undefined
+      ? { x: u.kiteX, z: u.kiteZ ?? 0 } : null;
+    if (!current || b.t >= (u.kiteUntil ?? 0) || d2(u, current) < 0.5) {
+      const range = bowReach(u, foe), desired = Math.max(3.8, range * 0.72);
+      const enemies = b.units.filter((x) => alive(x) && x.side !== u.side && x.rising <= 0);
+      let best: { x: number; z: number } | null = null, bestScore = Infinity;
+      for (const tile of hops(b, u.tile, 3)) {
+        if (tile === u.tile || tile.tree || tile.wall) continue;
+        const p = toWorld(tile), gap = d2(p, foe);
+        const candidate = { ...u, x: p.x, z: p.z, tile };
+        if (gap < 3.2 || gap > bowReach(candidate, foe) || !sight(b, candidate, foe)) continue;
+        const danger = enemies.reduce((sum, x) => sum + Math.max(0, 4.2 - d2(p, x)) ** 2, 0);
+        const cohesion = u.post ? d2(p, u.post) * 0.18 : 0;
+        const score = Math.abs(gap - desired) * 1.7 + danger * 1.5 + cohesion + d2(u, p) * 0.15;
+        if (score < bestScore) { bestScore = score; best = p; }
+      }
+      if (best) {
+        u.kiteX = best.x; u.kiteZ = best.z; u.kiteUntil = b.t + 0.8; u.kiteTarget = foe.id;
+      } else {
+        u.kiteX = u.kiteZ = undefined; u.kiteTarget = undefined;
+      }
+    }
+    if (u.kiteX !== undefined && u.kiteZ !== undefined && d2(u, { x: u.kiteX, z: u.kiteZ }) > 0.35) {
+      moveTo(b, u, { x: u.kiteX, z: u.kiteZ }, dt);
+      if (u.cd <= 0 && shooting(u, foe) && d2(u, foe) <= bowReach(u, foe) && sight(b, u, foe)) strike(b, u, foe);
+      return;
+    }
+  }
   if (foe && inReach(u, foe, b)) return strike(b, u, foe);
   // close in to fight hand to hand; an undead archer walks up until it can shoot
   if (foe && (!shooting(u, foe) || u.side === 'enemy' || UNITS[u.kind].ammo !== undefined))

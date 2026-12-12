@@ -377,6 +377,22 @@ function centreDuel(b: Battle, me: Unit, foe: Unit) {
   }
   assert.fail('a clear central approach exists');
 }
+test('foot archers reposition to a safer firing lane when enemies close in, but respect manual orders', () => {
+  const { b, me, foe } = duel('hunter', 'skeleton', 2.6, 12, 'openfield');
+  centreDuel(b, me, foe);
+  me.think = 0; me.cd = 0; foe.stun = 1e9;
+  step(b, 0.05);
+  assert.equal(me.kiteTarget, foe.id, 'the archer selects a retreat lane around the nearby threat');
+  assert.ok(me.kiteX !== undefined && me.kiteZ !== undefined, 'a safe firing point is selected');
+  assert.ok(Math.hypot(me.x - foe.x, me.z - foe.z) > 2.6, 'the archer moves away instead of standing in melee range');
+
+  const ordered = duel('hunter', 'skeleton', 2.6, 13, 'openfield');
+  centreDuel(ordered.b, ordered.me, ordered.foe);
+  ordered.me.target = ordered.foe; ordered.me.think = 0; ordered.foe.stun = 1e9;
+  step(ordered.b, 0.05);
+  assert.equal(ordered.me.kiteX, undefined, 'a direct attack order takes priority over autonomous retreat');
+});
+
 test('AUDIT: cavalry matchup samples and horse-archer spacing', () => {
   const sample = (kind: UnitKind, enemy: UnitKind, seed: number) => {
     const { b, me, foe } = duel(kind, enemy, 4, 5, 'openfield');
