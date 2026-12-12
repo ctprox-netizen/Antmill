@@ -754,7 +754,7 @@ function act(b: Battle, u: Unit, dt: number) {
     && foe && b.units.some((x) => alive(x) && x.side !== u.side && x.rising <= 0 && d2(u, x) < 3.5)) {
     const current = u.kiteTarget === foe.id && u.kiteX !== undefined
       ? { x: u.kiteX, z: u.kiteZ ?? 0 } : null;
-    if (!current || b.t >= (u.kiteUntil ?? 0) || d2(u, current) < 0.5) {
+    if (!current || b.t >= (u.kiteUntil ?? 0)) {
       const range = bowReach(u, foe), desired = Math.max(3.8, range * 0.72);
       const enemies = b.units.filter((x) => alive(x) && x.side !== u.side && x.rising <= 0);
       let best: { x: number; z: number } | null = null, bestScore = Infinity;
