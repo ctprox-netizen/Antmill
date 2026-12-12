@@ -7,7 +7,7 @@ export interface Tile extends Hex {
   ramp: number; // -1, or the direction (DIRS index) of the higher neighbour this ramp climbs to
   coast: boolean; // touching the sea (level 0, except along a pass's ridges)
   tree: boolean;
-  rock?: boolean; // exposed boulders: physical cover and a small movement obstacle
+  rock?: boolean; // exposed boulders: visual landmarks that apply a small tile-level movement penalty
   mud?: boolean; // soft wet ground: slows movement, especially mounted units
   wall: boolean; // a building: nobody walks or shoots through it
 }

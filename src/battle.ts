@@ -1132,7 +1132,7 @@ function offObstacles(b: Battle, p: { x: number; z: number }) {
   return at ? clearSpot(b, at, p) : p; // nor told to stand inside a cliff face
 }
 
-/** Solid things a body at this point could bump into: the tree or rock on its tile. */
+/** Solid things a body at this point could bump into: the tree or hut on its tile. Boulders are visual and slow their tile, but do not block movement. */
 function solidsNear(b: Battle, x: number, z: number): { x: number; z: number; r: number }[] {
   const t = tileAt(b, x, z), hut = b.huts?.find((h) => h.tile === t && h.hp > 0);
   return t?.tree ? [{ ...propAt(t), r: BATTLE.treeRadius }]
