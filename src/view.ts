@@ -904,23 +904,27 @@ export class Preview {
     this.model = new Figure(kind, 0, look);
     // Normalize every preview figure to the same visible standing height. Different meshes
     // (especially mounted and polearm units) otherwise appear at noticeably different scales.
-    this.model.root.scale.setScalar(1.45);
+    this.model.root.scale.setScalar(1);
     this.model.root.updateMatrixWorld(true);
     const bounds = new THREE.Box3().setFromObject(this.model.root);
     const height = Math.max(0.01, bounds.max.y - bounds.min.y);
-    this.model.root.scale.multiplyScalar(2.05 / height);
+    this.model.root.scale.setScalar(2.05 / height);
+    this.model.root.updateMatrixWorld(true);
+    const grounded = new THREE.Box3().setFromObject(this.model.root);
+    // Every figure's feet sit exactly on the same pedestal top (y = 0).
+    this.model.root.position.y = -grounded.min.y;
     this.model.root.rotation.y = this.turn;
     this.scene.add(this.model.root);
     this.fit();
   }
 
   private fit() {
-    if (!this.model) return;
-    const baseBounds = new THREE.Box3(
-      new THREE.Vector3(-0.85, -0.12, -0.85),
-      new THREE.Vector3(0.85, 0, 0.85),
-    );
-    fitFigureCamera(this.camera, this.model.root, this.canvas.clientWidth / Math.max(1, this.canvas.clientHeight), 1.22, 1, baseBounds);
+    // Keep one camera distance for every unit. Per-model auto-fitting made wide/tall meshes
+    // appear at different apparent sizes even after normalizing their world-space height.
+    this.camera.aspect = this.canvas.clientWidth / Math.max(1, this.canvas.clientHeight);
+    this.camera.position.set(0, 1.2, 6.2);
+    this.camera.lookAt(0, 1.0, 0);
+    this.camera.updateProjectionMatrix();
   }
 
   frame(dt: number) {

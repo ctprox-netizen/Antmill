@@ -1538,3 +1538,14 @@ svg.ic { width: 1.2em; height: 1.2em; vertical-align: -0.24em; margin-right: .3e
   .title-update #update-status { display:none; }
   .title-update #update-check { min-height:32px; padding:4px 10px; }
 }
+
+
+/* Map enemy-unit details are shown above the whole game, not inside the hidden codex screen. */
+.unit-card-wrap[style*="position: fixed"] {
+  position:fixed; inset:0; z-index:10000; border-radius:0;
+  padding:12px; pointer-events:auto;
+}
+.unit-card-wrap[style*="position: fixed"] .unit-card {
+  max-height:min(88dvh,560px); overflow-y:auto; overscroll-behavior:contain;
+  width:min(420px,94vw);
+}

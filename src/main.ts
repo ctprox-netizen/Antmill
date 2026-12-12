@@ -324,7 +324,7 @@ function traitsOf(k: UnitKind): string[] {
 }
 
 /** A unit's full card over the codex: stats, what they do, where it comes from and leads to. Tap anywhere to close. */
-function unitCard(k: UnitKind, power = 1, sub?: string, pic = portrait(k)) {
+function unitCard(k: UnitKind, power = 1, sub?: string, pic = portrait(k), target: HTMLElement = $('codex')) {
   const st = UNITS[k];
   const row = (name: string, v: string) => el('div', { className: 'stat' }, el('span', {}, name), el('b', {}, v));
   const r1 = (n: number) => String(Math.round(n * 10) / 10);
@@ -348,7 +348,8 @@ function unitCard(k: UnitKind, power = 1, sub?: string, pic = portrait(k)) {
       ...(finalKind(k) ? [el('p', { className: 'trait star' }, `숙련 ★ (경험 ${MASTERY.xp}): 체력·공격 +${Math.round(((MASTERY.power[k] ?? 1.3) - 1) * 100)}%, 방어 +${MASTERY.def} · ${MASTERY.note[k]}`)] : []),
       ...path.map((t) => el('p', { className: 'path' }, t)),
       el('small', { className: 'close' }, '눌러서 닫기')));
-  $('codex').append(wrap);
+  if (target === document.body) wrap.style.position = 'fixed';
+  target.append(wrap);
 }
 
 // ---------- a unit's card: turning model on the left, stats beside it (begin and roster screens) ----------
@@ -617,7 +618,7 @@ function showMap() {
         const model = el('button', { type: 'button', className: 'map-host-model', title: `${UNITS[kind].name} 정보 보기`, ariaLabel: `${UNITS[kind].name} ${count}명 정보 보기` },
           el('img', { src: portrait(kind, 0, 2.4), alt: UNITS[kind].name }));
         if (count > 1) model.append(el('small', {}, String(count)));
-        model.onclick = (event: Event) => { event.stopPropagation(); unitCard(kind, power, `망자 · ${count}명 · ${tierLabel}`, portrait(kind, tier, 2.4)); };
+        model.onclick = (event: Event) => { event.stopPropagation(); unitCard(kind, power, `망자 · ${count}명 · ${tierLabel}`, portrait(kind, tier, 2.4), document.body); };
         models.append(model);
       }
       $('map-gold').replaceChildren(nameplate, models);
