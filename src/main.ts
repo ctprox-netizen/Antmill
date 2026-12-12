@@ -337,7 +337,7 @@ function traitsOf(k: UnitKind): string[] {
 }
 
 /** A unit's full card over the codex: stats, what they do, where it comes from and leads to. Tap anywhere to close. */
-function unitCard(k: UnitKind, power = 1, sub?: string, pic = portrait(k), target: HTMLElement = $('codex'), anchor?: HTMLElement) {
+function unitCard(k: UnitKind, power = 1, sub?: string, pic = portrait(k), target: HTMLElement = $('codex'), anchor?: { x: number; y: number }) {
   const st = UNITS[k];
   const row = (name: string, v: string) => el('div', { className: 'stat' }, el('span', {}, name), el('b', {}, v));
   const r1 = (n: number) => String(Math.round(n * 10) / 10);
@@ -363,21 +363,21 @@ function unitCard(k: UnitKind, power = 1, sub?: string, pic = portrait(k), targe
       el('small', { className: 'close' }, '눌러서 닫기')));
   if (target === document.body && anchor) {
     wrap.classList.add('map-unit-tooltip-wrap');
+    wrap.style.position = 'fixed';
+    wrap.style.inset = 'auto';
     const card = wrap.querySelector<HTMLElement>('.unit-card')!;
     card.addEventListener('click', (event) => event.stopPropagation());
     wrap.addEventListener('click', () => wrap.remove());
     target.append(wrap);
-    const a = anchor.getBoundingClientRect();
     const r = card.getBoundingClientRect();
-    const margin = 10;
-    const left = Math.max(margin, Math.min(window.innerWidth - r.width - margin, a.left + a.width / 2 - r.width / 2));
-    const below = a.bottom + 8;
+    const margin = 8;
+    const left = Math.max(margin, Math.min(window.innerWidth - r.width - margin, anchor.x - r.width / 2));
+    const below = anchor.y + 12;
     const opensBelow = below + r.height <= window.innerHeight - margin;
-    const top = opensBelow ? below : Math.max(margin, a.top - r.height - 8);
+    const top = opensBelow ? below : Math.max(margin, anchor.y - r.height - 12);
     if (!opensBelow) wrap.classList.add('map-unit-tooltip-above');
     wrap.style.left = `${left}px`;
     wrap.style.top = `${top}px`;
-    wrap.style.position = 'fixed';
   } else {
     if (target === document.body) wrap.style.position = 'fixed';
     target.append(wrap);
@@ -650,7 +650,7 @@ function showMap() {
         const model = el('button', { type: 'button', className: 'map-host-model', title: `${UNITS[kind].name} 정보 보기`, ariaLabel: `${UNITS[kind].name} ${count}명 정보 보기` },
           el('img', { src: portrait(kind, 0, 2.4), alt: UNITS[kind].name }));
         if (count > 1) model.append(el('small', {}, String(count)));
-        model.onclick = (event: Event) => { event.stopPropagation(); document.querySelector('.map-unit-tooltip-wrap')?.remove(); unitCard(kind, power, `망자 · ${count}명 · ${tierLabel}`, portrait(kind, tier, 2.4), document.body, model); };
+        model.onclick = (event: MouseEvent) => { event.stopPropagation(); document.querySelector('.map-unit-tooltip-wrap')?.remove(); unitCard(kind, power, `망자 · ${count}명 · ${tierLabel}`, portrait(kind, tier, 2.4), document.body, { x: event.clientX, y: event.clientY }); };
         models.append(model);
       }
       $('map-gold').replaceChildren(nameplate, models);
