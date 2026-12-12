@@ -158,9 +158,15 @@ export class View {
 
   show(b: Battle) {
     this.b = b;
-    this.world.clear();
-    this.fog.clear();
-    for (const v of this.units.values()) { this.scene.remove(v.root); v.fig.dispose(); }
+    this.disposeWorld();
+    this.clearFog();
+    for (const v of this.units.values()) {
+      this.scene.remove(v.root);
+      v.fig.dispose();
+      v.ring.geometry.dispose();
+      (v.ring.material as THREE.Material).dispose();
+    }
+    this.clearFans();
     this.units.clear();
     for (const p of this.pops) p.el.remove();
     this.pops = [];
@@ -190,6 +196,67 @@ export class View {
     this.camera.zoom = 1.5;
     this.camera.updateProjectionMatrix();
     this.buildIsland(b);
+  }
+
+  /** Dispose per-battle world resources without touching geometry/materials owned by loaded GLTF assets. */
+  private disposeWorld() {
+    const sharedGeometry = new Set<THREE.BufferGeometry>();
+    const sharedMaterials = new Set<THREE.Material>();
+    for (const asset of Object.values(this.assets)) {
+      asset.scene.traverse((object) => {
+        const mesh = object as THREE.Mesh;
+        if (!mesh.isMesh) return;
+        sharedGeometry.add(mesh.geometry);
+        const materials = Array.isArray(mesh.material) ? mesh.material : [mesh.material];
+        for (const material of materials) sharedMaterials.add(material);
+      });
+    }
+
+    const geometries = new Set<THREE.BufferGeometry>();
+    const materials = new Set<THREE.Material>();
+    const instanced: THREE.InstancedMesh[] = [];
+    this.world.traverse((object) => {
+      const mesh = object as THREE.Mesh;
+      if (!mesh.isMesh) return;
+      if (!sharedGeometry.has(mesh.geometry)) geometries.add(mesh.geometry);
+      const ownMaterials = Array.isArray(mesh.material) ? mesh.material : [mesh.material];
+      for (const material of ownMaterials) if (!sharedMaterials.has(material)) materials.add(material);
+      if (mesh instanceof THREE.InstancedMesh) instanced.push(mesh);
+    });
+    this.world.clear();
+    for (const mesh of instanced) mesh.dispose();
+    for (const geometry of geometries) geometry.dispose();
+    for (const material of materials) material.dispose();
+    this.ground = null;
+    this.huts = [];
+    this.seals = [];
+  }
+
+  /** Fog meshes share one geometry per wave but own their materials. */
+  private clearFog() {
+    const geometries = new Set<THREE.BufferGeometry>();
+    const materials = new Set<THREE.Material>();
+    this.fog.traverse((object) => {
+      const mesh = object as THREE.Mesh;
+      if (!mesh.isMesh) return;
+      geometries.add(mesh.geometry);
+      const ownMaterials = Array.isArray(mesh.material) ? mesh.material : [mesh.material];
+      for (const material of ownMaterials) materials.add(material);
+    });
+    this.fog.clear();
+    for (const geometry of geometries) geometry.dispose();
+    for (const material of materials) material.dispose();
+    this.fog.userData.level = 0;
+  }
+
+  private clearFans() {
+    for (const fan of this.fans) {
+      this.scene.remove(fan.mesh);
+      fan.mesh.geometry.dispose();
+      const materials = Array.isArray(fan.mesh.material) ? fan.mesh.material : [fan.mesh.material];
+      for (const material of materials) material.dispose();
+    }
+    this.fans = [];
   }
 
   private instanced(model: ModelName, placements: { m: THREE.Matrix4 }[], shadow = { cast: false, receive: true }) {
@@ -326,7 +393,12 @@ export class View {
       m.opacity = f.t < GENERAL.windup ? 0.3 + 0.35 * (f.t / GENERAL.windup) : Math.max(0, 0.65 - (f.t - GENERAL.windup) * 2.5);
       f.mesh.position.set(f.u.x, f.mesh.position.y, f.u.z);
     }
-    for (const f of this.fans.filter((f) => f.t > GENERAL.windup + 0.3 || f.u.fallen)) { this.scene.remove(f.mesh); f.mesh.geometry.dispose(); }
+    for (const f of this.fans.filter((f) => f.t > GENERAL.windup + 0.3 || f.u.fallen)) {
+      this.scene.remove(f.mesh);
+      f.mesh.geometry.dispose();
+      const materials = Array.isArray(f.mesh.material) ? f.mesh.material : [f.mesh.material];
+      for (const material of materials) material.dispose();
+    }
     this.fans = this.fans.filter((f) => f.t <= GENERAL.windup + 0.3 && !f.u.fallen);
 
     // who stands where, for the waiting ones to watch the nearest foe
@@ -425,7 +497,7 @@ export class View {
       m.position.y = m.userData.y + Math.sin(b.t * 0.8 + i) * 0.15;
       m.rotation.y += dt * 0.1 * ((i % 2) - 0.5);
     });
-    if (level < 0.01 && this.fogTarget === 0) this.fog.clear();
+    if (level < 0.01 && this.fogTarget === 0 && this.fog.children.length) this.clearFog();
 
     for (const bolt of this.bolts) {
       bolt.t += dt / bolt.dur;
@@ -907,8 +979,7 @@ export class View {
         break;
       }
       case 'fog': {
-        this.fog.clear();
-        this.fog.userData.level = 0;
+        this.clearFog();
         const geo = new THREE.IcosahedronGeometry(1, 0);
         for (const k of e.tiles) {
           const [q, r] = k.split(',').map(Number);
