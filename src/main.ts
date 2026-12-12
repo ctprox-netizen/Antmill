@@ -351,37 +351,67 @@ function renderCodex() {
         })];
     }));
   } else if (codexTab === 'equipment') {
-    $('codex-hint').textContent = `전체 장비 ${EQUIPMENT_LIST.length}종 · 등급별 능력치`;
-    $('codex-body').replaceChildren(...([1, 2, 3, 4] as const).flatMap((tier) => {
-      const items = EQUIPMENT_LIST.filter((id) => EQUIPMENT[id].tier === tier);
-      if (!items.length) return [];
-      return [
-        el('h3', { className: 'equipment-book-heading' }, `${'◆'.repeat(tier)} ${EQUIPMENT_TIER_NAME[tier]} 장비`, el('small', {}, `${items.length}종`)),
-        ...items.map((id) => {
-          const item = EQUIPMENT[id];
-          const s: EquipmentStats = item.stats;
-          const effects = [
-            ...(s.hpFlat !== undefined ? [`체력 ${s.hpFlat > 0 ? '+' : ''}${s.hpFlat}`] : []),
-            ...(s.dmgFlat !== undefined ? [`공격력 ${s.dmgFlat > 0 ? '+' : ''}${s.dmgFlat}`] : []),
-            ...(s.speedFlat !== undefined ? [`이동 속도 ${s.speedFlat > 0 ? '+' : ''}${s.speedFlat}`] : []),
-            ...(s.cooldownFlat !== undefined ? [`공격 간격 ${s.cooldownFlat > 0 ? '-' : '+'}${Math.abs(s.cooldownFlat).toFixed(2)}초`] : []),
-            ...(s.hp !== undefined ? [`체력 ${Math.round(s.hp * 100)}%`] : []),
-            ...(s.dmg !== undefined ? [`공격력 ${Math.round(s.dmg * 100)}%`] : []),
-            ...(s.speed !== undefined ? [`이동 속도 ${Math.round(s.speed * 100)}%`] : []),
-            ...(s.def !== undefined ? [`방어력 +${s.def}`] : []),
-            ...(s.pierce !== undefined ? [`관통 +${Math.round(s.pierce * 100)}%p`] : []),
-            ...(s.eva !== undefined ? [`회피 +${s.eva}%p`] : []),
-            ...(s.shield !== undefined ? [`원거리 피해 ${Math.round((1 - s.shield) * 100)}% 감소`] : []),
-          ];
-          return el('article', { className: `equipment-book-card tier-${tier}` },
-            el('div', { className: 'equipment-book-top' },
-              el('span', { className: `tier tier-${tier}` }, EQUIPMENT_TIER_NAME[tier]),
-              el('b', {}, item.name),
-              el('span', { className: 'equipment-book-price' }, `금화 ${item.price}`)),
-            el('p', { className: 'equipment-book-note' }, item.note),
-            el('div', { className: 'equipment-book-effects' }, ...effects.map((effect) => el('span', {}, effect))));
-        })
-      ];
+    $('codex-hint').textContent = `전체 장비 ${EQUIPMENT_LIST.length}종 · 아이콘을 눌러 자세히 보기`;
+    const iconFiles: Record<string, string> = {
+      leatherVest:'tough_leather_vest', whetstone:'battlefield_whetstone', ironCap:'iron_helmet',
+      swiftBoots:'light_marching_boots', gripGloves:'leather_glove', luckyCharm:'protective_knot',
+      barbedHead:'serrated_piercing_head', shieldStrap:'reinforced_shield_strap', fieldRations:'battle_rations',
+      paddedCoat:'quilted_coat', balanceGrip:'balanced_grip', warPaint:'war_paint',
+      chainShirt:'chainmail_shirt', temperedBlade:'tempered_blade', warBoots:'military_boots',
+      crankHandle:'precision_loading_grip', steelPoint:'steel_piercing_head', reinforcedBuckler:'reinforced_buckler',
+      duelistWraps:'duelist_bracer', rangerGreaves:'tracker_greaves', bloodOath:'blood_oath',
+      plateCoat:'plate_breastplate', executionerEdge:'executioner_blade', windCloak:'wind_cloak',
+      armorPiercer:'armor_shattering_head', guardianMedal:'guardian_medal', duelistSabre:'master_duelist_sword',
+      dragonScale:'dragon_scale_armor', kingslayer:'kingslayer_sword', phantomBoots:'phantom_cavalry_boots',
+    };
+    const effectsFor = (s: EquipmentStats) => [
+      ...(s.hpFlat !== undefined ? [`체력 ${s.hpFlat > 0 ? '+' : ''}${s.hpFlat}`] : []),
+      ...(s.dmgFlat !== undefined ? [`공격력 ${s.dmgFlat > 0 ? '+' : ''}${s.dmgFlat}`] : []),
+      ...(s.speedFlat !== undefined ? [`이동 속도 ${s.speedFlat > 0 ? '+' : ''}${s.speedFlat}`] : []),
+      ...(s.cooldownFlat !== undefined ? [`공격 간격 ${s.cooldownFlat > 0 ? '-' : '+'}${Math.abs(s.cooldownFlat).toFixed(2)}초`] : []),
+      ...(s.hp !== undefined ? [`체력 ${Math.round(s.hp * 100)}%`] : []),
+      ...(s.dmg !== undefined ? [`공격력 ${Math.round(s.dmg * 100)}%`] : []),
+      ...(s.speed !== undefined ? [`이동 속도 ${Math.round(s.speed * 100)}%`] : []),
+      ...(s.def !== undefined ? [`방어력 +${s.def}`] : []),
+      ...(s.pierce !== undefined ? [`관통 +${Math.round(s.pierce * 100)}%p`] : []),
+      ...(s.eva !== undefined ? [`회피 +${s.eva}%p`] : []),
+      ...(s.shield !== undefined ? [`원거리 피해 ${Math.round((1 - s.shield) * 100)}% 감소`] : []),
+    ];
+    const openEquipmentDetail = (id: typeof EQUIPMENT_LIST[number]) => {
+      const item = EQUIPMENT[id], index = EQUIPMENT_LIST.indexOf(id);
+      const overlay = el('div', { className: 'equipment-detail-overlay', role: 'presentation' });
+      const icon = el('div', { className: `equipment-icon tier-${item.tier}`, ariaHidden: 'true',
+        style: { backgroundPosition: `${-(index % 6) * 48}px ${-Math.floor(index / 6) * 48}px` } });
+      const detail = el('section', { className: 'equipment-detail-dialog', role: 'dialog', ariaModal: 'true', ariaLabel: item.name });
+      const close = () => { overlay.remove(); document.removeEventListener('keydown', onKey); };
+      const onKey = (event: KeyboardEvent) => { if (event.key === 'Escape') close(); };
+      const closeButton = el('button', { type: 'button', className: 'equipment-detail-close', ariaLabel: '상세정보 닫기', onclick: close }, '×');
+      detail.append(
+        el('header', { className: 'equipment-detail-head' }, icon,
+          el('div', { className: 'equipment-detail-title' },
+            el('span', { className: `equipment-detail-tier tier-${item.tier}` }, EQUIPMENT_TIER_NAME[item.tier]),
+            el('h2', {}, item.name),
+            el('small', {}, `금화 ${item.price}`)),
+          closeButton),
+        el('p', { className: 'equipment-detail-note' }, item.note),
+        el('div', { className: 'equipment-detail-effects' }, ...effectsFor(item.stats).map((effect) => el('span', {}, effect))),
+      );
+      overlay.append(detail);
+      overlay.addEventListener('click', (event) => { if (event.target === overlay) close(); });
+      document.addEventListener('keydown', onKey);
+      document.body.append(overlay);
+      closeButton.focus();
+    };
+    $('codex-body').className = 'codex equipment-icon-book';
+    $('codex-body').replaceChildren(...EQUIPMENT_LIST.map((id, index) => {
+      const item = EQUIPMENT[id];
+      const tile = el('button', { type: 'button', className: `equipment-icon-tile tier-${item.tier}`,
+        ariaLabel: `${item.name} · ${EQUIPMENT_TIER_NAME[item.tier]}`,
+        title: `${item.name} · ${EQUIPMENT_TIER_NAME[item.tier]}`,
+        onclick: () => openEquipmentDetail(id) });
+      tile.append(el('span', { className: 'equipment-icon', ariaHidden: 'true',
+        style: { backgroundPosition: `${-(index % 6) * 48}px ${-Math.floor(index / 6) * 48}px` } }));
+      return tile;
     }));
   } else if (codexTab === 'heroes') {
     $('codex-hint').textContent = `기술: ${PERK_LEVELS.join('·')}레벨 · 레벨당 체력·공격 +${Math.round(HERO_LEVEL.perLevel * 100)}%`;
