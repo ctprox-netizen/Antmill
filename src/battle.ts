@@ -880,7 +880,11 @@ function moveTo(b: Battle, u: Unit, to: { x: number; z: number }, dt: number) {
   const d = Math.hypot(dx, dz);
   if (d < 0.01) return;
   const st = UNITS[u.kind];
-  const v = Math.min(d, (has(u, 'block') ? 0.8 : 1) * relicPace(b, u) * st.speed * (st.mounted && u.tile.ramp >= 0 && !(u.side === 'ally' && rel(b, 'rope')) ? BATTLE.slopeSlow : 1) * dt);
+  // Ground conditions affect actual movement, not just the terrain's appearance.
+  // Mud is especially punishing for horses; woodland slows every formation slightly.
+  const groundPace = (u.tile.mud ? (st.mounted ? 0.58 : 0.8) : 1)
+    * (u.tile.tree ? (st.mounted ? 0.78 : 0.92) : 1);
+  const v = Math.min(d, (has(u, 'block') ? 0.8 : 1) * relicPace(b, u) * st.speed * groundPace * (st.mounted && u.tile.ramp >= 0 && !(u.side === 'ally' && rel(b, 'rope')) ? BATTLE.slopeSlow : 1) * dt);
   // a tree in the way: walk around it instead of into it
   for (const o of ghost ? [] : [...solidsNear(b, u.x, u.z), ...solidsNear(b, u.x + (dx / d) * 0.6, u.z + (dz / d) * 0.6)]) {
     const ox = o.x - u.x, oz = o.z - u.z, od = Math.hypot(ox, oz);
