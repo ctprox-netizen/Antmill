@@ -1,6 +1,6 @@
 // One island battle to the last man, simulated without any drawing. Every unit moves and fights on its own;
 // tiles only decide where you can walk (cliffs need a ramp) and how high you stand.
-import { MASS, BATTLE, COUNTERS, CAMPAIGN, CAPTAIN, ELITES, FIELDS, FOES, FORM, GENERAL, GOAL, HUTS, MORALE, type Formation, type GoalKind, MASTERY, MELEE, PERKS, ROUTE, UNITS, WAVES, DIRECT_FIRE, foeTier, wavesFor, type EliteKind, type Field, type Perk, type RelicId, type UnitKind } from './data.ts';
+import { MASS, BATTLE, COUNTERS, CAMPAIGN, CAPTAIN, ELITES, FIELDS, FOES, FORM, GENERAL, GOAL, HUTS, MORALE, type Formation, type GoalKind, MASTERY, MELEE, PERKS, ROUTE, UNITS, WAVES, DIRECT_FIRE, foeTier, wavesFor, type EliteKind, type Field, type Perk, type RelicId, type UnitKind, type UnitStats } from './data.ts';
 import { DIRS, TILE, dist, fromWorld, key, neighbours, rng, toWorld } from './hex.ts';
 import { linked, propAt, steps, walk, type Island, type Tile } from './island.ts';
 import { heroPower, PRISONERS, type Army, type BattleResult } from './army.ts';
@@ -798,6 +798,28 @@ function act(b: Battle, u: Unit, dt: number) {
 }
 
 /** Pick a target: the closest foe in range (shooters) or within the leash (everyone else). */
+function targetScore(b: Battle, u: Unit, o: Unit, d: number, anchor: { x: number; z: number }, st: UnitStats, marching: boolean) {
+  const spot = has(u, 'marksman') || (u.side === 'ally' && st.ranged && aura(b, u, 'marksman', 6));
+  const mark = (spot && (o.kind === 'shaman' || o.kind === 'archerSkel')) || (has(u, 'sniper') && (o.kind === 'general' || o.tier >= 3));
+  let score = d * (mark ? 0.4 : 1);
+  if (u.side === 'ally' && soldier(u) && !st.ranged && !marching && !u.target && !UNITS[u.kind].mounted) {
+    if (SPEARS(u.kind) && (UNITS[o.kind].mounted || UNITS[o.kind].charge)) score *= 0.48;
+    else if (SHIELDED(u.kind)) {
+      const postGap = d2(anchor, o);
+      const threatensShooter = b.units.some((x) => alive(x) && x.side === u.side && UNITS[x.kind].ranged && d2(x, o) <= 3.2);
+      score = d * 0.72 + postGap * 0.28;
+      if (threatensShooter) score *= 0.82;
+    } else {
+      const pressure = b.units.filter((x) => x !== u && alive(x) && x.side === u.side
+        && !UNITS[x.kind].ranged && !UNITS[x.kind].mounted && d2(x, o) <= 1.8).length;
+      if (UNITS[o.kind].ranged) score *= 0.72;
+      score *= pressure === 0 ? 0.78 : 1 + Math.min(0.28, pressure * 0.07);
+      if (o.hp / o.maxHp < 0.45) score *= 0.9;
+    }
+  }
+  return score;
+}
+
 function look(b: Battle, u: Unit) {
   if ((u.tauntUntil ?? 0) > b.t && u.foe && alive(u.foe)) return; // held by a 도발
   if (u.side === 'enemy' && !u.gen && !UNITS[u.kind].ranged) { // 철벽수호병: the dead close by go for it first
@@ -818,14 +840,13 @@ function look(b: Battle, u: Unit) {
     if (!alive(o) || o.side === u.side || o.rising > 0) continue;
     const d = d2(u, o);
     const ok = st.ranged ? d <= bowReach(u, o) && sight(b, u, o) : marching ? inReach(u, o, b) : d2(anchor, o) <= BATTLE.aggro && near!.has(o.tile);
-    // 명사수 and 장군 저격 pick their marks first
-    const mark = (spot && (o.kind === 'shaman' || o.kind === 'archerSkel')) || (has(u, 'sniper') && (o.kind === 'general' || o.tier >= 3));
-    if (ok && d * (mark ? 0.4 : 1) < bd) { best = o; bd = d * (mark ? 0.4 : 1); }
+    const score = targetScore(b, u, o, d, anchor, st, marching);
+    if (ok && score < bd) { best = o; bd = score; }
   }
   // shot at from beyond its leash with nothing closer to fight: go and get the shooter
   if (!best && !st.ranged && !marching && u.grudge && alive(u.grudge) && d2(u, u.grudge) <= BATTLE.aggro * 2) { best = u.grudge; bd = d2(u, best); }
   // stay on the current foe unless someone else is clearly closer (the margin stops it flipping between two)
-  if (keep && !(best && best !== cur && bd < d2(u, cur!) - BATTLE.retarget)) return;
+  if (keep && !(best && best !== cur && bd < targetScore(b, u, cur!, d2(u, cur!), anchor, st, marching) - BATTLE.retarget)) return;
   u.foe = best;
 }
 
