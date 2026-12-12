@@ -32,6 +32,31 @@ function run(b: Battle, seconds: number, each?: (b: Battle) => void) {
   for (let t = 0; t < seconds && b.phase !== 'over'; t += 0.05) { step(b, 0.05); each?.(b); }
 }
 
+
+test('신규 병종은 각 부족의 승급 갈래에 연결되고 전투 능력치가 정의되어 있다', () => {
+  const branches: [UnitKind, UnitKind[]][] = [
+    ['crossbow', ['arbalest', 'repeater', 'paviseGuard']],
+    ['highlander', ['axeman', 'shieldbearer', 'slinger']],
+    ['slinger', ['stoneSlinger']],
+    ['axeman', ['warlord', 'axethrower', 'hammerer']],
+    ['hammerer', ['armorBreaker']],
+    ['woodsman', ['hunter', 'skirmisher', 'forestWarrior']],
+    ['forestWarrior', ['greatsword']],
+    ['greatsword', ['forestGuardian']],
+  ];
+  for (const [from, expected] of branches) assert.deepEqual(PROMOTIONS[from], expected);
+  const added: UnitKind[] = ['paviseGuard', 'hammerer', 'armorBreaker', 'slinger', 'stoneSlinger', 'forestWarrior', 'greatsword', 'forestGuardian'];
+  for (const kind of added) {
+    assert.ok(UNITS[kind].hp > 0 && UNITS[kind].dmg > 0, kind);
+    assert.ok(UNITS[kind].tier && UNITS[kind].origin, kind);
+  }
+  assert.equal(UNITS.paviseGuard.shield, 0.45);
+  assert.equal(UNITS.hammerer.pierce, 0.4);
+  assert.equal(UNITS.armorBreaker.pierce, 0.7);
+  assert.equal(UNITS.greatsword.cleave, 2);
+  assert.equal(UNITS.forestGuardian.cleave, 3);
+});
+
 test('전투 난도는 승리 횟수가 아니라 노드 진행도에 맞춰 오른다', () => {
   const army = start('coast', 1, 41);
   army.island = 30; // 전투를 많이 이겼더라도 현재 노드가 기준
