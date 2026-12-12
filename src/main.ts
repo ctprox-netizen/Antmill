@@ -117,9 +117,8 @@ for (const b of $('drag-pick').querySelectorAll<HTMLElement>('button')) b.onclic
 };
 $('settings-btn').onclick = () => { uiPick(); dragPick(); show('settings'); };
 $('map-home').onclick = () => showTitle(); // the run is saved: 이어하기 brings it back
-// Manual, safe PWA updates: keep a new worker waiting until the player confirms.
+// Reliable manual PWA updates: explicitly activate the waiting worker, then reload on controller change.
 let swRegistration: ServiceWorkerRegistration | undefined;
-let applyServiceWorkerUpdate: ((reloadPage?: boolean) => Promise<void>) | undefined;
 let updateAvailable = false;
 let updateBusy = false;
 const updateButton = $<HTMLButtonElement>('update-check');
@@ -127,78 +126,93 @@ const updateStatus = $('update-status');
 const updateStatusText = (message: string) => { updateStatus.textContent = message; };
 const offerUpdate = () => {
   updateAvailable = true;
-  updateStatusText('새 버전이 준비됐습니다. 진행 상황은 저장한 뒤 적용됩니다.');
+  updateStatusText('새 버전이 준비됐습니다. 진행 상황은 자동 저장 후 적용됩니다.');
   updateButton.textContent = '새 버전 적용하기';
   updateButton.disabled = false;
 };
-applyServiceWorkerUpdate = registerSW({
+registerSW({
   immediate: true,
   onNeedRefresh: offerUpdate,
   onOfflineReady: () => updateStatusText('오프라인에서도 실행할 수 있도록 준비됐습니다.'),
   onRegisteredSW: (_url, registration) => {
-    if (registration) swRegistration = registration;
+    if (registration) {
+      swRegistration = registration;
+      if (registration.waiting) offerUpdate();
+    }
     if (!updateAvailable) updateStatusText('');
   },
   onRegisterError: () => updateStatusText('업데이트 확인 기능을 시작하지 못했습니다. 브라우저를 다시 열어 주세요.'),
 });
+
+function activateWaitingWorker(registration: ServiceWorkerRegistration) {
+  const waiting = registration.waiting;
+  if (!waiting) return false;
+  updateStatusText('새 버전을 적용하고 게임을 다시 시작합니다…');
+  updateButton.disabled = true;
+  let reloading = false;
+  const reload = () => {
+    if (reloading) return;
+    reloading = true;
+    location.reload();
+  };
+  navigator.serviceWorker.addEventListener('controllerchange', reload, { once: true });
+  // Fallback for browsers that do not dispatch controllerchange as expected.
+  window.setTimeout(reload, 8000);
+  waiting.postMessage({ type: 'SKIP_WAITING' });
+  return true;
+}
+
 async function checkOrApplyGameUpdate() {
   if (updateBusy) return;
   updateBusy = true;
   updateButton.disabled = true;
   try {
-    if (updateAvailable) {
-      updateStatusText('최신 파일을 적용하고 게임을 다시 시작합니다…');
-      await applyServiceWorkerUpdate?.(true);
-      return;
+    let registration = swRegistration;
+    if (!registration) {
+      updateStatusText('업데이트 기능을 준비하고 있습니다…');
+      await new Promise((resolve) => window.setTimeout(resolve, 1200));
+      registration = swRegistration;
     }
-    updateStatusText('최신 버전을 확인하고 있습니다…');
-    if (!swRegistration) await new Promise((resolve) => setTimeout(resolve, 900));
-    const registration = swRegistration;
     if (!registration) {
       updateStatusText('업데이트 확인 준비 중입니다. 잠시 후 다시 눌러 주세요.');
       return;
     }
-    let worker = registration.installing;
-    let foundNewWorker = false;
-    let finishWait: (() => void) | undefined;
-    const installed = new Promise<void>((resolve) => {
-      let finished = false;
-      const finish = () => { if (!finished) { finished = true; clearTimeout(timer); resolve(); } };
-      finishWait = finish;
-      const watch = (candidate: ServiceWorker | null) => {
-        if (!candidate) return;
-        worker = candidate;
-        candidate.addEventListener('statechange', () => {
-          if (candidate.state === 'installed' && !!navigator.serviceWorker.controller) { foundNewWorker = true; finish(); }
-          if (candidate.state === 'redundant') finish();
-        });
-      };
-      const timer = setTimeout(finish, 18000);
-      registration.addEventListener('updatefound', () => watch(registration.installing), { once: true });
-      watch(worker);
-    });
+
+    // A worker already waiting means the button is the explicit apply action.
+    if (registration.waiting && activateWaitingWorker(registration)) return;
+
+    updateAvailable = false;
+    updateStatusText('최신 버전을 확인하고 있습니다…');
     await registration.update();
-    if (registration.waiting || updateAvailable) {
+
+    let installing = registration.installing;
+    if (registration.waiting) {
       offerUpdate();
-      updateBusy = false;
-      await applyServiceWorkerUpdate?.(true);
-      return;
+      if (activateWaitingWorker(registration)) return;
     }
-    if (registration.installing) await installed;
-    else finishWait?.();
-    if (registration.waiting || updateAvailable || foundNewWorker) {
+    if (installing) {
+      await new Promise<void>((resolve) => {
+        let done = false;
+        const finish = () => { if (!done) { done = true; window.clearTimeout(timer); resolve(); } };
+        const timer = window.setTimeout(finish, 20000);
+        installing!.addEventListener('statechange', () => {
+          if (installing!.state === 'installed' || installing!.state === 'redundant') finish();
+        });
+        if (installing!.state === 'installed' || installing!.state === 'redundant') finish();
+      });
+    }
+    if (registration.waiting) {
       offerUpdate();
-      updateBusy = false;
-      await applyServiceWorkerUpdate?.(true);
-      return;
+      if (activateWaitingWorker(registration)) return;
     }
     updateStatusText('현재 최신 버전입니다.');
     updateButton.textContent = '업데이트 다시 확인';
   } catch {
     updateStatusText('업데이트 확인에 실패했습니다. 인터넷 연결을 확인하고 다시 시도해 주세요.');
+    updateButton.textContent = '업데이트 다시 확인';
   } finally {
     updateBusy = false;
-    if (document.visibilityState === 'visible') updateButton.disabled = false;
+    if (!updateAvailable && document.visibilityState === 'visible') updateButton.disabled = false;
   }
 }
 updateButton.onclick = () => { void checkOrApplyGameUpdate(); };
