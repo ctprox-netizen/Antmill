@@ -9,7 +9,7 @@ import {
   SQUADS, squadOf, nextSquad, nextHeroSquad, offeredFace, mustered, type Soldier, buyEquipment, equipEquipment, unequipEquipment,
 } from './army.ts';
 import { PLACE_ART, RELIC_ART } from './relicArt.ts';
-import { EQUIPMENT, EQUIPMENT_LIST, EQUIPMENT_TIER_NAME } from './equipment.ts';
+import { EQUIPMENT, EQUIPMENT_LIST, EQUIPMENT_TIER_NAME, equipmentTierForRow } from './equipment.ts';
 import { ICONS, PRIZE_ART, icon, iconAt, type IconName } from './icons.ts';
 import { rng } from './hex.ts';
 import { choices, finished, go, isCombatPlace, routeStage, type Place } from './route.ts';
@@ -791,7 +791,15 @@ $('squads-btn').onclick = () => showSetup(false);
 const people = (o: Origin) => ORIGINS[o].name.split(' ')[0];
 /** A people's regard, as the map and the village show it: 해안 호의 ★☆☆ */
 const repText = (o: Origin) => `${people(o)} ${REP.names[rankOf(army, o)]}`;
+function ensureVillageEquipmentStock(v: Place) {
+ if (v.equipmentWares) return;
+ const pool = EQUIPMENT_LIST.filter((id) => EQUIPMENT[id].tier <= equipmentTierForRow(army.route.row));
+ v.equipmentWares = [];
+ while (v.equipmentWares.length < Math.min(3, pool.length)) { const id = pool[Math.floor(army.rand() * pool.length)]; if (!v.equipmentWares.includes(id)) v.equipmentWares.push(id); }
+ keep('here');
+}
 function showVillage(v: Place) {
+  ensureVillageEquipmentStock(v);
   show('village');
   $('village').classList.remove('merchant-shop', 'ruins-encounter', 'camp-encounter', 'event-layout', 'village-theme--forest', 'village-theme--coast', 'village-theme--mountain');
   $('village').classList.add('village-recruit', `village-theme--${v.origin!}`);
@@ -831,9 +839,11 @@ function showVillage(v: Place) {
     card.setAttribute('aria-pressed', 'true');
     detail.classList.add('revealed');
   };
+  const equipmentShop = el('button', { className: 'village-equipment-shop-entry', type: 'button', onclick: () => openEquipmentShop(v) },
+    el('span', {}, '⚒'), el('span', {}, el('b', {}, '장비 상점'), el('small', {}, `개별 병사 장비 · 남은 재고 ${v.equipmentWares?.length ?? 0}개`)), el('span', {}, '›'));
   $('village-hire').replaceChildren(
     el('div', { className: 'recruit-grid-wrap' }, el('h2', {}, '모집 병종'), el('div', { className: 'recruit-grid' }, card)),
-    detail);
+    detail, equipmentShop);
 }
 /** A camp or a meeting on the road: two choices, one to take. The village panel shows it. */
 function showStop(p: Place, said = '') {
@@ -1176,6 +1186,24 @@ let picked: Pick | null = null;
 // Individual equipment: one shared item per soldier; effects are personal only.
 const equipmentOverlay = el('div', { className: 'promotion-overlay equipment-overlay', hidden: true, role: 'dialog', ariaModal: 'true', ariaLabel: '병사 장비' });
 document.body.append(equipmentOverlay);
+function openEquipmentShop(v: Place) {
+ const render = () => {
+  const wares = v.equipmentWares ?? [];
+  const list = el('div', { className: 'equipment-list' });
+  if (!wares.length) list.append(el('p', { className: 'sub' }, '이 마을의 장비 재고가 모두 소진되었습니다.'));
+  for (const id of wares) {
+   const item = EQUIPMENT[id];
+   list.append(el('button', { type: 'button', className: 'equipment-item', onclick: () => {
+    if (!buyEquipment(army, id)) { toast(army.gold < item.price ? '금화가 부족합니다.' : '이 장비는 이 마을에서 구매할 수 없습니다.'); return; }
+    keep('here'); $('village-gold').textContent = `보유 금화 ${army.gold} · 부대 ${army.soldiers.length}/${armyCap(army)}명`;
+    render();
+   } }, el('span', { className: 'tier tier-' + item.tier }, EQUIPMENT_TIER_NAME[item.tier] + ' · 금 ' + item.price), el('b', {}, item.name), el('small', {}, item.note), el('small', {}, '구매하면 공용 장비 보관함에 추가')));
+  }
+  const close = el('button', { className: 'plate-btn', type: 'button', onclick: () => { equipmentOverlay.hidden = true; } }, '닫기');
+  equipmentOverlay.replaceChildren(el('div', { className: 'equipment-dialog' }, el('h2', {}, '마을 장비 상점'), el('p', { className: 'sub' }, `한정 재고 · 보유 금화 ${army.gold} · 구매한 장비는 병사별로 장착할 수 있습니다.`), list, el('div', { className: 'equipment-actions' }, close)));
+ };
+ render(); equipmentOverlay.hidden = false;
+}
 function openEquipment(soldier: Soldier) {
  const render = () => {
   const equipped = soldier.equipment, stock = army.equipmentInventory ?? {};
@@ -1187,10 +1215,9 @@ function openEquipment(soldier: Soldier) {
    list.append(el('button', { type: 'button', className: 'equipment-item' + (isOn ? ' selected' : ''), onclick: () => {
     if (isOn) unequipEquipment(army, soldier.id);
     else if (count > 0) equipEquipment(army, soldier.id, id);
-    else if (buyEquipment(army, id)) equipEquipment(army, soldier.id, id);
-    else { toast('금화가 부족합니다.'); return; }
+    else { toast('장비 상점에서 먼저 구매해 주세요.'); return; }
     keep(); renderSetup(); render();
-   } }, el('span', { className: 'tier tier-' + item.tier }, EQUIPMENT_TIER_NAME[item.tier] + ' · 금 ' + item.price), el('b', {}, item.name), el('small', {}, item.note), el('small', {}, isOn ? '착용 중 · 눌러서 해제' : count ? '보유 ' + count + '개 · 눌러서 착용' : '미보유 · 구매 후 착용')));
+   } }, el('span', { className: 'tier tier-' + item.tier }, EQUIPMENT_TIER_NAME[item.tier] + ' · 금 ' + item.price), el('b', {}, item.name), el('small', {}, item.note), el('small', {}, isOn ? '착용 중 · 눌러서 해제' : count ? '보유 ' + count + '개 · 눌러서 착용' : '미보유 · 마을 상점에서 구매')));
   }
   const close = el('button', { className: 'plate-btn', type: 'button', onclick: () => { equipmentOverlay.hidden = true; } }, '닫기');
   equipmentOverlay.replaceChildren(el('div', { className: 'equipment-dialog' }, title, subtitle, list, el('div', { className: 'equipment-actions' }, close)));
