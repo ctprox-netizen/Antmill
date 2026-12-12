@@ -20,7 +20,7 @@ export function makeRoute(seed: number, chapter: number): Route {
     [...links[c]].some((e) => { const [x, y] = e.split('>').map(Number); return (x < a && y > b) || (x > a && y < b); });
   // the goal step must come out as three places (lanes paired: top, middle, bottom); draw again until it does
   const third = (l: number) => Math.floor(l / 2) * 2 + 0.5;
-  for (let tries = 0; tries === 0 || (tries < 30 && new Set([...at[GOAL.row]].map(third)).size < 3); tries++) {
+  for (let tries = 0; tries === 0 || (tries < 100 && new Set([...at[GOAL.row]].map(third)).size < 3); tries++) {
   at = [...Array(steps)].map(() => new Set<number>());
   links = [...Array(steps - 1)].map(() => new Set<string>());
   for (let w = 0; w < ROUTE.walkers; w++) {
@@ -39,6 +39,7 @@ export function makeRoute(seed: number, chapter: number): Route {
     }
   }
   }
+  if (new Set([...at[GOAL.row]].map(third)).size < 3) throw new Error('could not build all three goal paths');
   // the goal step: the lanes pair up into three places, and their ways in and out with them
   const G = GOAL.row;
   at[G] = new Set([...at[G]].map(third));
@@ -66,8 +67,14 @@ export function makeRoute(seed: number, chapter: number): Route {
     if (ROUTE.restRows.includes(r)) type = 'village';
     else if (r === G) type = 'goal';
     else if (r > 0) {
-      type = canElite && rand() < ROUTE.eliteShare ? 'elite' : rand() < ROUTE.villageShare ? 'village'
-        : rand() < ROUTE.campShare ? 'camp' : rand() < ROUTE.eventShare ? 'event' : 'battle';
+      // Draw from one weighted pool. The old chained rolls made camps/events much rarer
+      // than their settings suggested; these weights keep the shorter chapter varied.
+      const roll = rand(), eliteWeight = canElite ? ROUTE.eliteShare : 0;
+      const villageEnd = eliteWeight + ROUTE.villageShare;
+      const campEnd = villageEnd + ROUTE.campShare;
+      const eventEnd = campEnd + ROUTE.eventShare;
+      type = roll < eliteWeight ? 'elite' : roll < villageEnd ? 'village'
+        : roll < campEnd ? 'camp' : roll < eventEnd ? 'event' : 'battle';
       if (type !== 'battle' && before.includes(type)) type = 'battle';
       if (type === 'village' && ROUTE.restRows.some((v) => Math.abs(v - r) === 1)) type = 'battle';
     }
