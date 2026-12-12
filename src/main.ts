@@ -88,7 +88,6 @@ function showTitle() {
   view.setShift(Math.min(0.25, menu.right / innerWidth / 2));
 }
 $('version').textContent = `v${__VERSION__} · ${__BUILT__}`;
-$('update-version').textContent = `현재 버전 v${__VERSION__}`;
 $('new-run').onclick = () => { if (!load(localStorage) || confirm('진행 중인 원정을 버리고 새로 시작할까요?')) startNewMap(); };
 $('continue').onclick = () => {
   const saved = load(localStorage);
@@ -138,7 +137,7 @@ applyServiceWorkerUpdate = registerSW({
   onOfflineReady: () => updateStatusText('오프라인에서도 실행할 수 있도록 준비됐습니다.'),
   onRegisteredSW: (_url, registration) => {
     if (registration) swRegistration = registration;
-    if (!updateAvailable) updateStatusText('업데이트를 직접 확인할 수 있습니다.');
+    if (!updateAvailable) updateStatusText('');
   },
   onRegisterError: () => updateStatusText('업데이트 확인 기능을 시작하지 못했습니다. 브라우저를 다시 열어 주세요.'),
 });
