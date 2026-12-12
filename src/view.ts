@@ -1320,7 +1320,7 @@ function terrain(island: Island) {
   geo.computeVertexNormals();
   const nrm = geo.attributes.normal;
   const colors = new Float32Array(pos.count * 3);
-  const grass = new THREE.Color('#899765'), grass2 = new THREE.Color('#aab17a'), darkGrass = new THREE.Color('#65794f'), high = new THREE.Color('#d0cba7'), sand = new THREE.Color('#d9c49a'), dirt = new THREE.Color('#9b805e'), foam = new THREE.Color('#eee8d9'),
+  const grass = new THREE.Color('#899765'), grass2 = new THREE.Color('#aab17a'), darkGrass = new THREE.Color('#65794f'), high = new THREE.Color('#d0cba7'), sand = new THREE.Color('#d9c49a'), dirt = new THREE.Color('#9b805e'), mud = new THREE.Color('#51483d'), foam = new THREE.Color('#eee8d9'),
     rockTop = new THREE.Color('#e0d2bd'), rockFoot = new THREE.Color('#8e8990'), cobble = new THREE.Color('#bdb29e'), c = new THREE.Color();
   const rockAt = (y: number, x: number) => c.copy(rockFoot).lerp(rockTop, Math.min(1, (y - SEA_Y) / (LEVEL + SHORE))).multiplyScalar(0.96 + 0.04 * Math.sin(y * 30 + x * 2)); // pale at the lip, cool at the foot, faintly layered
   for (let i = 0; i < pos.count; i++) {
