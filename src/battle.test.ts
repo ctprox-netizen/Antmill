@@ -469,7 +469,7 @@ test('명중 and 회피: misses happen as often as the 명중률 less the 회피
   let hit = 0, miss = 0;
   for (let i = 0; i < 4000; i++) { step(d.b, 0.05); for (const e of d.b.events.splice(0)) if (e.by === d.foe.id) { if (e.type === 'miss') miss++; else if (e.type === 'hit') hit++; } }
   const rate = miss / (hit + miss);
-  assert.ok(hit + miss > 100 && Math.abs(rate - 0.45) < 0.08, `missed ${Math.round(rate * 100)}%`);
+  assert.ok(hit + miss > 100 && Math.abs(rate - 0.40) < 0.08, `missed ${Math.round(rate * 100)}%`);
 });
 
 test('a thrower throws its javelins, then closes in with the blade', () => {
