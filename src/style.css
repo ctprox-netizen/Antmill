@@ -3494,3 +3494,40 @@ button { font-weight: 600; letter-spacing: -0.02em; }
   text-shadow:0 3px 5px #160f09,0 0 22px #e9b95acc,0 0 48px #e9b95a66;
   opacity:0; white-space:nowrap; transition:opacity .08s linear;
 }
+
+
+/* Final polish: hide the end-report scrollbar without disabling touch scrolling. */
+#end-body {
+  scrollbar-width:none;
+  -ms-overflow-style:none;
+}
+#end-body::-webkit-scrollbar { display:none; width:0; height:0; }
+
+/* Merchant palette: keep item labels dark on the parchment cards. */
+#village.merchant-shop .merchant-item b { color:#3d2b1b; }
+#village.merchant-shop .merchant-item small { color:#68451f; }
+#village.merchant-shop .merchant-item span { color:#66533d; }
+#village.merchant-shop .merchant-item.selected b,
+#village.merchant-shop .merchant-item.selected small,
+#village.merchant-shop .merchant-item.selected span { color:#4a2e12; }
+
+/* A tidy, deliberate layout after the merchant has sold the last item. */
+#village-hire.merchant-closed {
+  display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1fr);
+  align-items:center; gap:14px; min-height:0; padding:10px;
+  border:1px solid #a9824b; border-radius:12px;
+  background:linear-gradient(145deg,#f2e2bf,#d9bd8e);
+  color:#49331e;
+}
+.merchant-closed-art {
+  display:block; width:100%; max-height:220px; aspect-ratio:16/9;
+  object-fit:cover; border:1px solid #a9824b; border-radius:8px;
+}
+.merchant-closed-copy { min-width:0; text-align:center; padding:12px; }
+.merchant-closed-copy b { display:block; color:#493018; font-size:clamp(15px,2vw,20px); line-height:1.35; }
+.merchant-closed-copy p { margin:8px 0 0; color:#695337; font-size:clamp(12px,1.5vw,14px); line-height:1.5; overflow-wrap:anywhere; }
+@media(max-width:560px) {
+  #village-hire.merchant-closed { grid-template-columns:1fr; gap:8px; padding:8px; }
+  .merchant-closed-art { max-height:145px; }
+  .merchant-closed-copy { padding:5px 8px 8px; }
+}
