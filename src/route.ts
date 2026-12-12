@@ -9,9 +9,12 @@ export interface Place { type: PlaceType; origin: Origin | null; field: Field | 
 // rows[r]: the places of step r, top to bottom; row -1: not started; trail: the column picked at each step so far
 export interface Route { chapter: number; rows: Place[][]; row: number; col: number; trail: number[] }
 
-/** Difficulty follows the map position, never the number of battles won. The general is the tenth step. */
-export const routeStage = (route: Pick<Route, 'chapter' | 'row'>): number =>
-  Math.max(1, (route.chapter - 1) * ROUTE.rows + route.row + 1);
+/** Difficulty follows map progress, not wins; fixed recruiting villages grant a rest step without adding enemy strength. */
+export const routeStage = (route: Pick<Route, 'chapter' | 'row'>): number => {
+  const restBefore = ROUTE.restRows.filter((restRow) => restRow < route.row).length;
+  const fightingSteps = ROUTE.rows - ROUTE.restRows.length;
+  return Math.max(1, (route.chapter - 1) * fightingSteps + route.row + 1 - restBefore);
+};
 
 const ORIGIN_LIST: Origin[] = ['coast', 'mountain', 'forest'];
 
