@@ -723,7 +723,7 @@ test('the dead come in higher tiers further on: tier 1 at first, mixed in betwee
   assert.deepEqual(foeTiers(1), [1, 1]);
   assert.deepEqual(foeTiers(3), [1, 1]);
   assert.deepEqual(foeTiers(5), [1, 2]);
-  assert.deepEqual(foeTiers(6), [2, 2]);
+  assert.deepEqual(foeTiers(6), [2, 3]);
   assert.deepEqual(foeTiers(9), [3, 3]);
   const r = rng(5);
   for (let n = 1; n <= 12; n++) for (let i = 0; i < 50; i++) { const t = foeTier(n, r); assert.ok(t >= foeTiers(n)[0] && t <= foeTiers(n)[1]); }
