@@ -925,6 +925,8 @@ test('hero skills at work: arrows soften near a shield drill, a guardian shares 
   quiet(b2);
   const g = b2.units.find((u) => u.kind === 'heroSword')!;
   const s2 = b2.units.find((u) => u.side === 'ally' && !u.hero)!;
+  // Use a known unarmoured test target so this assertion isolates the guardian's 30% share.
+  s2.kind = 'crossbow'; s2.hp = s2.maxHp = UNITS.crossbow.hp;
   if (has(g, 'guardian')) {
     s2.x = g.x + 1; s2.z = g.z;
     const gh = g.hp, sh = s2.hp;
