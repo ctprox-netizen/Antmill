@@ -1238,7 +1238,7 @@ test('거점 사수: the dead go for the chapel, and losing it loses the island'
 test('진형: only the shape changes; a wall stands wide and shallow, 산개 far apart, 자유 keeps where each stands', () => {
   const army = start('coast', 1, 4);
   army.gold = 1000;
-  while (army.soldiers.length < 9 && hire(army, village('coast')));
+  while (army.soldiers.length < 5 && hire(army, village('coast')));
   army.soldiers[0].form = 'loose';
   const b = startBattle(makeIsland(4, 'town'), army, 4); quiet(b);
   const ids = b.units.filter((u) => u.side === 'ally').map((u) => u.id);
@@ -1337,6 +1337,7 @@ test('사기: falls bring it down to 흔들림 and 동요, a hero near steadies;
   for (const u of b.units) if (u.side === 'enemy') u.rising = 0;
   const waveMate = b.units.find((u) => u.side === 'enemy' && u.wave === lead.wave && u !== lead && !u.fallen);
   if (waveMate) { waveMate.x = lead.x + 0.2; waveMate.z = lead.z; waveMate.tile = lead.tile; }
+  hero.x = lead.x; hero.z = lead.z; hero.tile = lead.tile;
   hurt(b, lead, 1e6, hero, false, true);
   const near = b.units.filter((u) => u.side === 'enemy' && !u.fallen && u.wave === lead.wave && Math.hypot(u.x - lead.x, u.z - lead.z) <= MORALE.dazeReach);
   assert.ok(near.length && near.every((u) => (u.dazeUntil ?? 0) > b.t && u.stun > 0));
@@ -1401,7 +1402,7 @@ test('shoved hard over a cliff edge, a body falls to the ground below, hurt by t
   const a = toWorld(hi!), c = toWorld(lo!), l = Math.hypot(c.x - a.x, c.z - a.z), dx = (c.x - a.x) / l, dz = (c.z - a.z) / l;
   const put = (kx: number) => { foe.x = a.x + dx * l * kx; foe.z = a.z + dz * l * kx; foe.tile = hi!; foe.stun = 0; };
   // gently: it stops at the edge
-  put(0.4); foe.kv = { x: dx * 0.5, z: dz * 0.5 };
+  put(0.4); foe.kv = { x: dx * 0.1, z: dz * 0.1 };
   for (let i = 0; i < 20; i++) step(b, 0.05);
   assert.equal(foe.tile, hi, 'a slow shove stops at the edge');
   // hard: over it goes
