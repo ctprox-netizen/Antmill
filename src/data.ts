@@ -132,7 +132,7 @@ export const promoteCost = (from: UnitKind, to: UnitKind) => (finalKind(to) ? MA
 export const MASTERY = {
   fastXp: 70, // tier 2 to a tier-3 line end, instead of 100
   xp: 100, // more experience after that for the star
-  power: { guardsman: 1.2, javelineer: 1.4, axethrower: 1.4, arbalest: 1.2, repeater: 1.45, swordbow: 1.35, bladedancer: 1.25, horseArcher: 1.4, paviseGuard: 1.2, slinger: 1.2, stoneSlinger: 1.25 } as Partial<Record<UnitKind, number>>, // health and damage: the lines that fall off most get the most
+  power: { guardsman: 1.2, javelineer: 1.4, axethrower: 1.4, arbalest: 1.2, repeater: 1.45, swordbow: 1.35, bladedancer: 1.25, horseArcher: 1.4, paviseGuard: 1.2, stoneSlinger: 1.25 } as Partial<Record<UnitKind, number>>, // health and damage: the lines that fall off most get the most
   def: 2, // and 방어력
   ammo: 4, // throwers: more to throw
   refill: 3, // and one picked up again every this many seconds
@@ -147,7 +147,6 @@ export const MASTERY = {
     bladedancer: '피하면 바로 반격',
     horseArcher: '달리며 쏠 때 명중 +15',
     paviseGuard: '정지 사격 시 화살 피해 추가 감소',
-    slinger: '돌 +2, 투척 속도 증가',
     stoneSlinger: '돌 +2, 투척 속도 증가, 경직 강화',
   } as Partial<Record<UnitKind, string>>,
 };

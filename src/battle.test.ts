@@ -895,7 +895,7 @@ test('hero skills at work: arrows soften near a shield drill, a guardian shares 
   const b = startBattle(makeIsland(3), army, 3);
   quiet(b);
   const sword = b.units.find((u) => u.kind === 'heroSword')!;
-  const soldier = b.units.find((u) => !u.hero && UNITS[u.kind].shield === undefined && !UNITS[u.kind].def)!;
+  const soldier = b.units.find((u) => u.side === 'ally' && !u.hero)!;
   const foe: Unit = { ...soldier, id: 999, side: 'enemy', kind: 'archerSkel', hero: false, armyId: 0, perks: undefined, tier: 1, power: 1, x: soldier.x + 3 };
   b.units.push(foe);
   // the sword hero took block, shieldDrill, lastStand (the A of each)
@@ -924,7 +924,9 @@ test('hero skills at work: arrows soften near a shield drill, a guardian shares 
   const b2 = startBattle(makeIsland(3), army2, 3);
   quiet(b2);
   const g = b2.units.find((u) => u.kind === 'heroSword')!;
-  const s2 = b2.units.find((u) => !u.hero && !UNITS[u.kind].def && UNITS[u.kind].shield === undefined)!;
+  const s2 = b2.units.find((u) => u.side === 'ally' && !u.hero)!;
+  // Use a known unarmoured test target so this assertion isolates the guardian's 30% share.
+  s2.kind = 'crossbow'; s2.hp = s2.maxHp = UNITS.crossbow.hp;
   if (has(g, 'guardian')) {
     s2.x = g.x + 1; s2.z = g.z;
     const gh = g.hp, sh = s2.hp;
