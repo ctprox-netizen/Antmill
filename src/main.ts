@@ -964,14 +964,23 @@ function relicStop(p: Place, said: string) {
   $('village-gold').textContent = `금 ${army.gold} · 병사 ${army.soldiers.length}/${armyCap(army)}명 · 유물 ${army.relics.length}개`;
   if (p.stock <= 0) {
     $('village-text').textContent = said || EVENTS[p.event!].text;
-    $('village-hire').className = p.event === 'ruins' ? 'ruins-layout' : 'relics';
     if (p.event === 'ruins') {
+      $('village-hire').className = 'ruins-layout';
       $('village').classList.add('ruins-encounter');
       $('village-hire').replaceChildren(
         el('div', { className: 'ruins-scene', 'aria-hidden': 'true' }, el('span', { className: 'ruins-sun' }), el('span', { className: 'ruins-wall wall-a' }), el('span', { className: 'ruins-wall wall-b' }), el('span', { className: 'ruins-banner' }, '⚑'), el('span', { className: 'ruins-ground' })),
         el('div', { className: 'ruins-empty' }, el('b', {}, '수색을 마친 진지'), el('p', {}, '남아 있던 유물과 보급품은 이미 챙겼습니다.'))
       );
-    } else $('village-hire').replaceChildren(el('p', { className: 'shop-soldout' }, '오늘의 거래는 모두 끝났습니다.'));
+    } else {
+      $('village').classList.add('merchant-shop');
+      $('village-title').textContent = '떠돌이 상인';
+      $('village-hire').className = 'merchant-closed';
+      const art = el('img', { className: 'merchant-closed-art', src: `${import.meta.env.BASE_URL}assets/trader-stall.webp`, alt: '떠돌이 상인의 노점' });
+      $('village-hire').replaceChildren(art,
+        el('div', { className: 'merchant-closed-copy' },
+          el('b', {}, '오늘의 거래는 끝났습니다'),
+          el('p', {}, '상인은 남은 물건을 정리하고 다음 여정을 떠날 준비를 합니다.')));
+    }
     return;
   }
   const pick = (i: 0 | 1) => { const had = army.relics.length; const r = meet(army, p, i); if (army.relics.length > had) noteRelic(localStorage, army.relics[had]); keep(); showStop(p, r); };
@@ -982,7 +991,7 @@ function relicStop(p: Place, said: string) {
     $('village-hire').className = 'merchant-market';
     let selected: 0 | 1 = 0;
     const vendor = el('div', { className: 'merchant-vendor' });
-    vendor.innerHTML = '<img class="merchant-illustration" src="/assets/trader-stall.webp" alt="" loading="lazy" decoding="async">';
+    vendor.innerHTML = `<img class="merchant-illustration" src="${import.meta.env.BASE_URL}assets/trader-stall.webp" alt="" loading="lazy" decoding="async">`;
     vendor.append(el('b', { className: 'merchant-greeting' }, '떠돌이 상인'), el('small', {}, '희귀한 물건을 찾으십니까?'));
     const cards = el('div', { className: 'merchant-goods' });
     const detail = el('div', { className: 'merchant-detail' });
