@@ -46,3 +46,16 @@ test('meadow uses low gentle hills rather than tall ridges', () => {
     assert.ok(tiles.some((t) => t.h === 1), `meadow ${seed}: no gentle rise`);
   }
 });
+
+
+test('the first three fights bring graves closer without changing later island layouts', () => {
+  for (const field of FIELD_LIST) for (let seed = 1; seed <= 120; seed++) {
+    const normal = makeIsland(seed, field);
+    const opening = makeIsland(seed, field, true);
+    assert.equal(opening.graves.length, BATTLE.graves);
+    assert.ok(opening.graves.every((g) => dist(g, opening.camp) >= 3), `${field} ${seed}: grave too close`);
+    assert.ok(opening.graves.every((g) => (walk(opening, opening.camp, (x) => x === g)?.length ?? 0) >= 4), `${field} ${seed}: grave path too short`);
+    assert.ok(opening.graves.some((g) => dist(g, opening.camp) <= 5), `${field} ${seed}: no closer opening grave`);
+    assert.deepEqual(normal, makeIsland(seed, field), 'default island generation remains deterministic');
+  }
+});
