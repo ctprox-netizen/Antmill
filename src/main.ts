@@ -90,7 +90,37 @@ function showTitle() {
   view.setShift(Math.min(0.25, menu.right / innerWidth / 2));
 }
 $('version').textContent = `v${__VERSION__} · ${__BUILT__}`;
-$('new-run').onclick = () => { if (!load(localStorage) || confirm('진행 중인 원정을 버리고 새로 시작할까요?')) startNewMap(); };
+function confirmNewExpedition(): Promise<boolean> {
+  return new Promise((resolve) => {
+    const overlay = el('div', { className: 'game-confirm-overlay' });
+    const dialog = el('section', { className: 'game-confirm-dialog', role: 'dialog', ariaModal: 'true', ariaLabel: '새 원정 확인' });
+    const crest = el('div', { className: 'game-confirm-crest', ariaHidden: 'true' }, '⚔');
+    const kicker = el('small', { className: 'game-confirm-kicker' }, 'EXPEDITION ORDERS');
+    const title = el('h2', {}, '새 원정을 시작할까요?');
+    const message = el('p', {}, '진행 중인 원정은 사라집니다. 지금까지의 여정은 되돌릴 수 없습니다.');
+    const actions = el('div', { className: 'game-confirm-actions' });
+    const cancel = el('button', { type: 'button', className: 'game-confirm-cancel' }, '돌아가기');
+    const accept = el('button', { type: 'button', className: 'primary game-confirm-accept' }, '새 원정 시작');
+    let settled = false;
+    const finish = (answer: boolean) => {
+      if (settled) return;
+      settled = true;
+      overlay.remove();
+      resolve(answer);
+    };
+    cancel.onclick = () => finish(false);
+    accept.onclick = () => finish(true);
+    overlay.addEventListener('click', (event) => { if (event.target === overlay) finish(false); });
+    dialog.append(crest, kicker, title, message, actions);
+    actions.append(cancel, accept);
+    overlay.append(dialog);
+    document.body.append(overlay);
+    accept.focus();
+  });
+}
+$('new-run').onclick = async () => {
+  if (!load(localStorage) || await confirmNewExpedition()) startNewMap();
+};
 $('continue').onclick = () => {
   const saved = load(localStorage);
   if (!saved) return showTitle();
