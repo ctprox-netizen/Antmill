@@ -1640,3 +1640,15 @@ svg.ic { width: 1.2em; height: 1.2em; vertical-align: -0.24em; margin-right: .3e
   .title-update { width: min(126px, 36.4vw); margin-top: 5px; }
   .title-update #update-check { min-height: 34px; font-size: 12px; }
 }
+
+/* Keep the map popup genuinely compact on phones; its position follows the exact tap point. */
+.unit-card-wrap.map-unit-tooltip-wrap .unit-card .head { gap:5px; }
+.unit-card-wrap.map-unit-tooltip-wrap .unit-card .head img { width:34px; height:34px; }
+.unit-card-wrap.map-unit-tooltip-wrap .unit-card .head b { font-size:12px; }
+.unit-card-wrap.map-unit-tooltip-wrap .unit-card .head small,
+.unit-card-wrap.map-unit-tooltip-wrap .unit-card .note,
+.unit-card-wrap.map-unit-tooltip-wrap .unit-card .stat,
+.unit-card-wrap.map-unit-tooltip-wrap .unit-card .trait { font-size:9px; }
+.unit-card-wrap.map-unit-tooltip-wrap .unit-card .grid { grid-template-columns:repeat(2,minmax(0,1fr)); gap:1px 5px; }
+.unit-card-wrap.map-unit-tooltip-wrap .unit-card .path,
+.unit-card-wrap.map-unit-tooltip-wrap .unit-card .close { font-size:8px; }
