@@ -3378,19 +3378,19 @@ button { font-weight: 600; letter-spacing: -0.02em; }
   border-radius:8px;
 }
 #village.village-recruit.village-theme--forest {
-  --village-bg-image:url('/assets/village-forest.webp');
+  --village-bg-image:url('/assets/village-forest.svg');
   --recruit-accent:#b8c77b;
   --recruit-edge:#687548;
   --well:rgba(31,43,29,.84);
 }
 #village.village-recruit.village-theme--coast {
-  --village-bg-image:url('/assets/village-coast.webp');
+  --village-bg-image:url('/assets/village-coast.svg');
   --recruit-accent:#a8d1d1;
   --recruit-edge:#6b9290;
   --well:rgba(26,47,52,.86);
 }
 #village.village-recruit.village-theme--mountain {
-  --village-bg-image:url('/assets/village-mountain.webp');
+  --village-bg-image:url('/assets/village-mountain.svg');
   --recruit-accent:#d6ae7d;
   --recruit-edge:#96704c;
   --well:rgba(48,39,31,.87);
