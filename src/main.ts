@@ -83,7 +83,6 @@ function showTitle() {
   const saved = load(localStorage);
   const cont = $<HTMLButtonElement>('continue');
   cont.hidden = !saved;
-  if (saved) cont.querySelector('small')!.textContent = `${saved.army.route.chapter}장 · ${saved.army.island}번째 섬 · 병사 ${saved.army.soldiers.length}명`;
   show('title');
   // the battle plays in the open space right of the menu
   const menu = document.querySelector('.title-card')!.getBoundingClientRect();
