@@ -1385,18 +1385,18 @@ export function hurt(b: Battle, o: Unit, dmg: number, by: Unit, ranged: boolean,
   // 방패벽: a shieldbearer close by takes the arrows meant for those behind it
   if (ranged && o.side === 'ally' && o.kind !== 'shieldbearer' && b.units.some((w) => w.kind === 'shieldbearer' && alive(w) && w.side === 'ally' && d2(w, o) <= 1.8)) dmg *= BATTLE.wallCut;
   if (by.side === 'ally' && o.side === 'enemy' && ot.shield !== undefined && rel(b, 'ram')) dmg *= 1.5;
-  if (!plain && !ranged && has(o, 'block') && Math.cos(Math.atan2(by.x - o.x, by.z - o.z) - o.facing) > 0 && b.rand() < 0.45) dmg = 0;
+  if (!plain && !ranged && has(o, 'block') && Math.cos(Math.atan2(by.x - o.x, by.z - o.z) - o.facing) > 0 && b.rand() < 0.3) dmg = 0;
   // 수호자: a hero close by takes near a third of a soldier's blow
   if (!plain && o.side === 'ally' && !o.hero) {
     const g = b.units.find((h) => h.hero && alive(h) && h.side === o.side && has(h, 'guardian') && d2(h, o) <= 3 && h.hp >= h.maxHp * 0.4);
-    if (g) { hurt(b, g, dmg * 0.3, by, ranged, true); dmg *= 0.7; }
+    if (g) { hurt(b, g, dmg * 0.25, by, ranged, true); dmg *= 0.75; }
     // 근위병 호위: one standing at its shoulder takes a share of the blow
     const k = o.kind === 'guardsman' ? null : b.units.find((w) => w.kind === 'guardsman' && alive(w) && w.side === 'ally' && d2(w, o) <= (w.star ? 3.2 : 1.6) && w.hp >= w.maxHp * 0.3);
     if (k) { const share = k.star ? 0.3 : BATTLE.guardShare; hurt(b, k, dmg * share, by, ranged, true); dmg *= 1 - share; }
   }
   if (o.hp - dmg <= 0 && has(o, 'lastStand') && !o.stood) { // a blow that would end it, once a battle: it holds on at 1 and nothing gets through for 5s
     o.stood = true;
-    o.standUntil = b.t + 5;
+    o.standUntil = b.t + 3;
     dmg = Math.max(0, o.hp - 1);
     b.events.push({ type: 'perk', id: o.id, perk: 'lastStand' });
   }
