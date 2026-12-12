@@ -1971,7 +1971,6 @@ function frame(now: number) {
       if (e.type === 'morale' && e.level) toast(e.level === 2 ? '동요! 부상병 후퇴' : '사기 저하');
       sfx.event(e, battle);
       if (e.type === 'relic') relicAtWork(e.relic);
-      if (e.type === 'finisher') view.playFinisher(e.by, e.id);
       if (e.type === 'end') {
         const test = testing; // a test fight never reaches finish(): it would settle (and save) the made-up army
         window.setTimeout(() => (test ? testing && testEnd(e.won) : tutorial ? tutorialEnd(e.won) : finish(e.won)), 1500);
