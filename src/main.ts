@@ -1184,7 +1184,11 @@ function renderSetup() {
   };
   // in or out, each hero keeps its own place in the row (after the soldiers), so a tap never moves the card under the finger
   const heroCards = army.heroes.map(heroCard), heroIn = army.heroes.filter((h) => h.squad === squadTab).length;
-  const mine = inSquad(squadTab).sort((a, c) => (UNITS[c.kind].tier ?? 0) - (UNITS[a.kind].tier ?? 0) || a.kind.localeCompare(c.kind));
+  // 승급 가능한 병사를 부대 카드 맨 앞에 두고, 나머지는 기존 티어 순서를 유지한다.
+  const mine = inSquad(squadTab).sort((a, c) =>
+    Number(!!promotions(c).length) - Number(!!promotions(a).length) ||
+    (UNITS[c.kind].tier ?? 0) - (UNITS[a.kind].tier ?? 0) ||
+    a.kind.localeCompare(c.kind) || a.id - c.id);
   const soldierCards = mine.map((x) => card(face(x.kind), `${UNITS[x.kind].tier ?? ''}티어${x.star ? '★' : ''}`, short(x.kind), pickedId === x.id,
     () => { picked = { kind: x.kind, soldier: x.id }; renderSetup(); }, () => { x.squad = 0; },
     ...(promotions(x).length ? [el('em', { className: 'up' }, '승급')] : []), ...(x.hurt ? [el('em', { className: 'wound' }, '부상')] : [])));
@@ -1201,10 +1205,17 @@ function renderSetup() {
   // camp: a row for each kind waiting, the hurt last within it
   const waiting = new Map<UnitKind, typeof bench>();
   for (const x of bench) waiting.set(x.kind, [...(waiting.get(x.kind) ?? []), x]);
-  const items = [...waiting].sort(([a], [c]) => (UNITS[c].tier ?? 0) - (UNITS[a].tier ?? 0) || a.localeCompare(c)).map(([k, xs]) => {
-    const best = [...xs].sort((a, c) => Number(!!a.hurt) - Number(!!c.hurt) || Number(!!c.star) - Number(!!a.star) || c.xp - a.xp)[0];
-    const it = el('div', { className: `b-item${pickedKind === k && !pickedId ? ' on' : ''}`, onclick: () => { picked = { kind: k }; renderSetup(); } },
-      el('img', { src: face(k), alt: '' }), el('span', {}, el('b', {}, short(k)), el('small', {}, `${UNITS[k].tier}티어 · 대기 ${xs.length}`)),
+  const items = [...waiting].sort(([a, ax], [c, cx]) =>
+    Number(cx.some((x) => promotions(x).length)) - Number(ax.some((x) => promotions(x).length)) ||
+    (UNITS[c].tier ?? 0) - (UNITS[a].tier ?? 0) || a.localeCompare(c)).map(([k, xs]) => {
+    // 승급 가능 병사를 우선 배치 대상으로 선택하고, 그 다음 부상·별·경험치를 고려한다.
+    const best = [...xs].sort((a, c) =>
+      Number(!!promotions(c).length) - Number(!!promotions(a).length) ||
+      Number(!!a.hurt) - Number(!!c.hurt) ||
+      Number(!!c.star) - Number(!!a.star) || c.xp - a.xp)[0];
+    const ready = xs.some((x) => promotions(x).length);
+    const it = el('div', { className: `b-item${pickedKind === k && !pickedId ? ' on' : ''}${ready ? ' promotion-ready' : ''}`, onclick: () => { picked = { kind: k }; renderSetup(); } },
+      el('img', { src: face(k), alt: '' }), el('span', {}, el('b', {}, short(k)), el('small', {}, `${UNITS[k].tier}티어 · 대기 ${xs.length}${ready ? ' · 승급 가능' : ''}`)),
       el('button', { className: 'primary', disabled: room <= 0, onclick: (e: Event) => { e.stopPropagation(); best.squad = squadTab; keep(); picked = { kind: k, soldier: best.id }; renderSetup(); } }, '배치 +'));
     return it;
   });
