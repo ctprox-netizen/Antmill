@@ -224,7 +224,6 @@ button:focus-visible { outline: 3px solid var(--hi); outline-offset: 2px; }
   box-shadow: inset 0 1px rgba(255,244,207,.55), 0 3px 10px rgba(0,0,0,.2); }
 #title nav button.primary::after { color: #4d351b; }
 #title nav button:active { transform: translateY(1px); filter: brightness(1.08); }
-#title nav button small { display: inline; margin-left: 8px; color: inherit; font-size: 10px; font-weight: 400; opacity: .72; }
 #title nav #continue:not([hidden]) + #new-run { background: linear-gradient(180deg, rgba(103,83,56,.72), rgba(57,48,37,.92)); color: #eadfc6; }
 .title-foot { position: absolute; left: max(4.5vw, env(safe-area-inset-left)); right: 18px; bottom: max(10px, env(safe-area-inset-bottom));
   display: flex; justify-content: space-between; gap: 12px; font-size: 10px; color: rgba(239,226,196,.66); text-shadow: 0 1px 3px #000; }
@@ -2578,31 +2577,3 @@ button { font-weight: 600; letter-spacing: -0.02em; }
 }
 
 /* Continue button: keep the save summary and label on one clean baseline. */
-#title nav #continue:not([hidden]) {
-  display: flex;
-  align-items: center;
-  justify-content: flex-start;
-  gap: 10px;
-  line-height: 1.35;
-  text-align: left;
-  padding-right: 38px;
-}
-#title nav #continue:not([hidden]) small {
-  display: block;
-  flex: 0 1 auto;
-  min-width: 0;
-  margin: 0 0 0 auto;
-  font-size: 11px;
-  line-height: 1.25;
-  white-space: nowrap;
-  text-align: right;
-  opacity: .82;
-}
-#title nav #continue:not([hidden])::after {
-  position: absolute;
-  right: 13px;
-  top: 50%;
-  float: none;
-  transform: translateY(-50%);
-  line-height: 1;
-}
