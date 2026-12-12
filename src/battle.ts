@@ -753,8 +753,11 @@ function act(b: Battle, u: Unit, dt: number) {
     const st = UNITS[u.kind];
     // Foot melee units take stable, evenly distributed approach lanes around a shared target.
     // Riders keep their direct line so charge-through and wheel manoeuvres remain untouched.
-    const meleeReach = st.melee?.range ?? st.range ?? 0;
-    const aim = !shooting(u, foe) && !st.mounted && !st.charge ? meleeApproachPoint(u, foe, meleeReach) : foe;
+    const meleeReach = st.melee?.range ?? (st.ranged ? MELEE : st.range ?? 0);
+    // Use the distributed lane while closing in, then finish the last short step directly.
+    // This keeps attackers spread out without leaving them on a neighbouring, non-adjacent hex.
+    const useLane = !shooting(u, foe) && !st.mounted && !st.charge && d2(u, foe) > meleeReach + BATTLE.unitRadius * 0.6;
+    const aim = useLane ? meleeApproachPoint(u, foe, meleeReach) : foe;
     return moveTo(b, u, aim, dt);
   }
   // idle: nudges from neighbours are fine; only walk back once properly pushed out of place (no endless shuffling)
