@@ -807,10 +807,23 @@ export class Figure {
       body.rotation.z += st * Math.sin(f * 1.4 + s) * -0.05;
       body.rotation.x += st * 0.08;
       sy *= 1 - st * 0.04;
-      if (!this.ranged) armR.rotation.x += st * (0.35 + Math.sin(f * 3 + s) * 0.08);
-      armL.rotation.x += st * (this.shield ? 0.25 : 0.15);
-      if (this.shield) armL.position.z += st * 0.06;
-      if (head) { head.rotation.x += st * 0.1; head.rotation.y -= st * Math.sin(f * 0.9 + s) * 0.14; } // eyes on the foe
+      const weapon = this.spec.weapon;
+      const heavy = weapon === 'axe' || weapon === 'bigaxe' || weapon === 'axes' || weapon === 'greatsword';
+      const polearm = weapon === 'spear' || weapon === 'pike' || weapon === 'staff';
+      if (!this.ranged) {
+        // Polearms stay extended to control distance; heavy weapons sit lower and load the rear shoulder.
+        armR.rotation.x += st * (polearm ? 0.22 : heavy ? 0.12 : 0.35 + Math.sin(f * 3 + s) * 0.08);
+        if (polearm) armR.position.z += st * 0.035;
+        if (heavy) { body.rotation.x += st * 0.045; body.position.y -= st * 0.012; }
+      } else if (weapon === 'bow' || weapon === 'longbow' || weapon === 'swordbow') {
+        // Archers keep the bow arm forward and the drawing hand back, rather than using a melee guard.
+        armL.rotation.x += st * 0.28;
+        armR.rotation.x -= st * (weapon === 'longbow' ? 0.2 : 0.14);
+        body.rotation.x -= st * 0.035;
+      }
+      armL.rotation.x += st * (this.shield ? 0.25 : this.ranged ? 0.08 : 0.15);
+      if (this.shield) { armL.position.z += st * 0.06; armL.position.y += st * 0.025; }
+      if (head) { head.rotation.x += st * (heavy ? 0.07 : 0.1); head.rotation.y -= st * Math.sin(f * 0.9 + s) * 0.14; } // eyes on the foe
       if (hh) hh.rotation.x += st * Math.sin(f * 2.4 + s) * 0.1;
     }
 
@@ -930,27 +943,45 @@ export class Figure {
           sxz *= 1 + 0.05 * wind;
           break;
         }
-        case 'shoot':
-          body.rotation.x -= 0.14 * Math.sin(Math.PI * k);
-          body.position.z -= 0.08 * strike;
-          armL.rotation.x = armR.rotation.x = 0.5 * Math.sin(Math.PI * Math.min(1, k * 1.5));
+        case 'shoot': {
+          const crossbow = this.spec.weapon === 'crossbow';
+          const long = this.spec.weapon === 'longbow';
+          body.rotation.x -= (crossbow ? 0.1 : 0.14) * Math.sin(Math.PI * k);
+          body.position.z -= (crossbow ? 0.045 : 0.08) * strike;
+          if (crossbow) {
+            // Settle the stock against the shoulder; the release is a compact mechanical kick.
+            armL.rotation.x = armR.rotation.x = 0.42 + 0.08 * Math.sin(Math.PI * k);
+            body.rotation.y += 0.035 * strike;
+          } else {
+            // Bow arm stays extended while the drawing arm pulls back, then both soften on release.
+            armL.rotation.x = 0.22 + 0.18 * Math.sin(Math.PI * k);
+            armR.rotation.x = -0.18 - (long ? 0.34 : 0.24) * Math.sin(Math.PI * k);
+            armR.rotation.y = 0.12 * wind - 0.08 * strike;
+            body.rotation.y += -0.12 * wind + 0.16 * strike;
+          }
           if (head) head.rotation.x += 0.14 * Math.sin(Math.PI * k) - 0.12 * strike;
           break;
-        case 'shootBrace': // lower the centre of gravity, brace the bow and release with a small recoil
+        }
+        case 'shootBrace': { // lower and brace; longbows draw farther, crossbows stay compact
+          const crossbow = this.spec.weapon === 'crossbow';
           body.position.y -= 0.075 * Math.sin(Math.PI * k);
           body.rotation.x -= 0.12 * wind;
-          armL.rotation.x = 0.42 + 0.18 * Math.sin(Math.PI * k);
-          armR.rotation.x = 0.38 + 0.2 * Math.sin(Math.PI * k);
-          body.position.z -= 0.1 * strike;
+          armL.rotation.x = crossbow ? 0.42 + 0.08 * Math.sin(Math.PI * k) : 0.24 + 0.2 * Math.sin(Math.PI * k);
+          armR.rotation.x = crossbow ? 0.42 + 0.08 * Math.sin(Math.PI * k) : -0.18 - (this.spec.weapon === 'longbow' ? 0.38 : 0.28) * Math.sin(Math.PI * k);
+          body.position.z -= (crossbow ? 0.05 : 0.1) * strike;
           if (head) head.rotation.x += 0.08 * wind - 0.15 * strike;
           break;
-        case 'shootTwist': // turn the shoulders to aim, then unwind through the release
+        }
+        case 'shootTwist': { // rotate the archer's shoulders into the shot; a crossbow pivots as one braced unit
+          const crossbow = this.spec.weapon === 'crossbow';
           body.rotation.y += -0.34 * wind + 0.46 * strike;
-          armL.rotation.x = armR.rotation.x = 0.36 + 0.18 * Math.sin(Math.PI * k);
-          armR.rotation.y = 0.28 * wind - 0.18 * strike;
+          armL.rotation.x = crossbow ? 0.4 : 0.22 + 0.16 * Math.sin(Math.PI * k);
+          armR.rotation.x = crossbow ? 0.4 : -0.16 - 0.26 * Math.sin(Math.PI * k);
+          armR.rotation.y = crossbow ? 0 : 0.28 * wind - 0.18 * strike;
           if (head) head.rotation.y += 0.2 * wind - 0.28 * strike;
           body.position.z -= 0.06 * strike;
           break;
+        }
         case 'hit':
           body.rotation.x -= 0.35 * (1 - ease(k));
           body.rotation.z += 0.15 * (1 - ease(k)) * Math.sin(this.seed);
