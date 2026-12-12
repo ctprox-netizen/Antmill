@@ -6,9 +6,10 @@ import { makeIsland } from './island.ts';
 import {
   HERO_POOL, campaignWon, canHire, heroPower, heroesLeft, hire, joinHero, learn, newArmy, nextChapter, perkChoice, promote, promotions, nextXp, randomBand,
   rollStart, settle, canChoose, makeCamp, meet, rankOf, type Army, type Hero, armyCap, choose, fits, hireCost, price, wares,
-  SQUADS, squadOf, nextSquad, nextHeroSquad, offeredFace, mustered, type Soldier,
+  SQUADS, squadOf, nextSquad, nextHeroSquad, offeredFace, mustered, type Soldier, buyEquipment, equipEquipment, unequipEquipment,
 } from './army.ts';
 import { PLACE_ART, RELIC_ART } from './relicArt.ts';
+import { EQUIPMENT, EQUIPMENT_LIST, EQUIPMENT_TIER_NAME } from './equipment.ts';
 import { ICONS, PRIZE_ART, icon, iconAt, type IconName } from './icons.ts';
 import { rng } from './hex.ts';
 import { choices, finished, go, isCombatPlace, routeStage, type Place } from './route.ts';
@@ -1172,6 +1173,31 @@ function treeOf(origin: keyof typeof ORIGINS): HTMLElement {
 }
 
 let picked: Pick | null = null;
+// Individual equipment: one shared item per soldier; effects are personal only.
+const equipmentOverlay = el('div', { className: 'promotion-overlay equipment-overlay', hidden: true, role: 'dialog', ariaModal: 'true', ariaLabel: '병사 장비' });
+document.body.append(equipmentOverlay);
+function openEquipment(soldier: Soldier) {
+ const render = () => {
+  const equipped = soldier.equipment, stock = army.equipmentInventory ?? {};
+  const title = el('h2', {}, '병사 장비');
+  const subtitle = el('p', { className: 'sub' }, UNITS[soldier.kind].name + ' · 장착 ' + (equipped ? EQUIPMENT[equipped].name : '없음') + ' · 보유 금화 ' + army.gold);
+  const list = el('div', { className: 'equipment-list' });
+  for (const id of EQUIPMENT_LIST) {
+   const item = EQUIPMENT[id], count = stock[id] ?? 0, isOn = equipped === id;
+   list.append(el('button', { type: 'button', className: 'equipment-item' + (isOn ? ' selected' : ''), onclick: () => {
+    if (isOn) unequipEquipment(army, soldier.id);
+    else if (count > 0) equipEquipment(army, soldier.id, id);
+    else if (buyEquipment(army, id)) equipEquipment(army, soldier.id, id);
+    else { toast('금화가 부족합니다.'); return; }
+    keep(); renderSetup(); render();
+   } }, el('span', { className: 'tier tier-' + item.tier }, EQUIPMENT_TIER_NAME[item.tier] + ' · 금 ' + item.price), el('b', {}, item.name), el('small', {}, item.note), el('small', {}, isOn ? '착용 중 · 눌러서 해제' : count ? '보유 ' + count + '개 · 눌러서 착용' : '미보유 · 구매 후 착용')));
+  }
+  const close = el('button', { className: 'plate-btn', type: 'button', onclick: () => { equipmentOverlay.hidden = true; } }, '닫기');
+  equipmentOverlay.replaceChildren(el('div', { className: 'equipment-dialog' }, title, subtitle, list, el('div', { className: 'equipment-actions' }, close)));
+ };
+ render(); equipmentOverlay.hidden = false;
+}
+equipmentOverlay.addEventListener('click', (e) => { if (e.target === equipmentOverlay) equipmentOverlay.hidden = true; });
 let squadTab = 1; // the 부대 open in the roster
 const JOIN = document.createComment('join'); // marks a roster card whose corner button joins rather than leaves
 // ---------- a proper promotion ceremony: choose a branch, compare it, then confirm ----------
@@ -1282,7 +1308,7 @@ function renderSetup() {
   const soldierCards = mine.map((x) => card(face(x.kind), `${UNITS[x.kind].tier ?? ''}티어${x.star ? '★' : ''}`, short(x.kind), pickedId === x.id,
     () => { picked = { kind: x.kind, soldier: x.id }; renderSetup(); }, () => { x.squad = 0; },
     ...(promotions(x).length ? [el('button', { className: 'slot-promote', type: 'button', onclick: (e: Event) => { e.stopPropagation(); openPromotion(x); } }, '승급')] : []),
-    ...(x.hurt ? [el('em', { className: 'wound' }, '부상')] : [])));
+    ...(x.hurt ? [el('em', { className: 'wound' }, '부상')] : []), ...(x.equipment ? [el('em', { className: 'equipment-mark' }, '장비')] : [])));
   const bench = inSquad(0);
   const room = Math.max(0, cap - going);
   const open = Math.min(room, Math.max(1, 4 - heroIn - soldierCards.length));
@@ -1344,6 +1370,7 @@ function renderSetup() {
     } else extra.push(el('p', { className: 'sub' }, '최고 티어'));
     const one = army.soldiers.find((x) => picked && 'soldier' in picked && x.id === picked.soldier);
     if (one?.hurt) extra.push(el('p', { className: 'sub wound-t' }, `부상: 다음 섬 체력·공격 ${Math.round(CAMPAIGN.injury * 100)}% · 또 쓰러지면 전사`));
+    if (one) extra.push(el('div', { className: 'equipment-manage-row' }, el('span', { className: 'sub' }, one.equipment ? '장비: ' + EQUIPMENT[one.equipment].name : '장비: 미착용'), el('button', { className: 'plate-btn', type: 'button', onclick: () => openEquipment(one) }, '장비 관리')));
   }
   stage('setup-stage', picked, extra);
 }
@@ -1750,6 +1777,7 @@ function finish(won: boolean) {
         ...(done ? [line('up', `섬 ${army.island - 1}곳 · 장수 ${army.heroes.length}명 · 병사 ${army.soldiers.length}명`)] : []),
         line('sub', `보유 금: ${army.gold}` + (rep.survivors ? ` · 생존 병사 ${rep.survivors}명 보너스 경험치 +${CAMPAIGN.survivorXp}` : '')),
         ...(rep.bonus ? [line('up', rep.bonus)] : []),
+        ...(rep.foundEquipment ? [line('up', '장비 획득: ' + EQUIPMENT[rep.foundEquipment].name + ' · ' + EQUIPMENT_TIER_NAME[EQUIPMENT[rep.foundEquipment].tier])] : []),
         ...rep.levelUps.map((h) => el('p', { className: 'lvup' }, el('img', { src: portrait(h.kind, 0, 2.4, h.look), alt: '' }), el('span', {}, `★ ${h.name} 레벨 ${h.level} 달성! ★`), el('i', {}, String(h.level)))),
         ...(fresh.size ? [line('up promo', `승급 가능: ${[...fresh].map(([k, n]) => `${UNITS[k].name}${n > 1 ? ` ×${n}` : ''}`).join(', ')}`)] : []),
         ...(fresh.size || waiting ? [line('sub', `'부대'에서 승급${waiting ? ` · 대기 ${waiting}명` : ''}`)] : []),

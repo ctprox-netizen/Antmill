@@ -5,6 +5,7 @@ import { DIRS, TILE, dist, fromWorld, key, neighbours, rng, toWorld } from './he
 import { linked, propAt, steps, walk, type Island, type Tile } from './island.ts';
 import { heroPower, PRISONERS, type Army, type BattleResult } from './army.ts';
 import { routeStage } from './route.ts';
+import { EQUIPMENT, type EquipmentId } from './equipment.ts';
 
 export interface Hut { x: number; z: number; tile: Tile; hp: number; max: number }
 
@@ -56,6 +57,7 @@ export interface Unit {
   prog?: { x: number; z: number; t: number }; // where it was when it last checked it was getting anywhere
   ghost?: number; // seconds of slipping past trees, to get unstuck
   ammo?: number; // throwers: throws left
+  gearDef?: number; gearSpeed?: number; gearCooldown?: number; gearPierce?: number; gearShield?: number; gearEva?: number;
   run?: number; // riders: distance galloped since the last blow
   grudge?: Unit; // whoever last shot it: a fighter with nothing else to do goes after them
   // heroes' skills and what they leave behind
@@ -200,7 +202,7 @@ export function startBattle(island: Island, army: Army, seed: number, boss = fal
     u.perks = new Set(h.perks);
     if (rel(b, 'cloak')) u.hp = u.maxHp *= 1.15;
   }
-  for (const s of army.soldiers.filter((x) => (x.squad ?? 1) > 0)) { const u = addUnit(b, 'ally', s.kind, home, false, s.id, (s.star ? MASTERY.power[s.kind] ?? 1.3 : 1) * (s.hurt ? CAMPAIGN.injury : 1)); if (s.star) { u.star = true; if (u.ammo !== undefined) u.ammo += MASTERY.ammo; } }
+  for (const s of army.soldiers.filter((x) => (x.squad ?? 1) > 0)) { const u = addUnit(b, 'ally', s.kind, home, false, s.id, (s.star ? MASTERY.power[s.kind] ?? 1.3 : 1) * (s.hurt ? CAMPAIGN.injury : 1), s.equipment); if (s.star) { u.star = true; if (u.ammo !== undefined) u.ammo += MASTERY.ammo; } }
   // 용병 계약서: a sellsword of the second tier for this fight only (no army id: it earns nothing and is not kept)
   if (rel(b, 'contract')) b.events.push({ type: 'relic', relic: 'contract', id: addUnit(b, 'ally', PRISONERS[Math.floor(b.rand() * PRISONERS.length)], home, false, -1).id });
   for (const u of b.units) {
@@ -358,13 +360,14 @@ function rise(b: Battle) {
   b.fogUntil = b.t + BATTLE.mistLingers;
 }
 
-function addUnit(b: Battle, side: Unit['side'], kind: UnitKind, tile: Tile, hero: boolean, armyId: number, power = 1): Unit {
+function addUnit(b: Battle, side: Unit['side'], kind: UnitKind, tile: Tile, hero: boolean, armyId: number, power = 1, equipment?: EquipmentId): Unit {
   const st = UNITS[kind];
   const c = toWorld(tile);
+  const gear = equipment ? EQUIPMENT[equipment].stats : undefined;
   const u: Unit = {
-    id: b.nextId++, side, kind, hero, armyId, hp: st.hp * power, maxHp: st.hp * power, x: c.x, z: c.z, tile, post: null,
-    march: false, foe: null, think: 0, cd: 0, stun: 0, rising: 0, charged: false, fallen: false, kills: 0, near: 0, power, tier: 0, facing: 0, route: null,
-    ammo: st.ammo,
+    id: b.nextId++, side, kind, hero, armyId, hp: st.hp * power * (1 + (gear?.hp ?? 0)), maxHp: st.hp * power * (1 + (gear?.hp ?? 0)), x: c.x, z: c.z, tile, post: null,
+    march: false, foe: null, think: 0, cd: 0, stun: 0, rising: 0, charged: false, fallen: false, kills: 0, near: 0, power: power * (1 + (gear?.dmg ?? 0)), tier: 0, facing: 0, route: null,
+    ammo: st.ammo, gearDef: gear?.def, gearSpeed: gear?.speed, gearCooldown: gear?.cooldown, gearPierce: gear?.pierce, gearShield: gear?.shield, gearEva: gear?.eva,
   };
   b.units.push(u);
   return u;
@@ -828,7 +831,7 @@ function moveTo(b: Battle, u: Unit, to: { x: number; z: number }, dt: number) {
   const groundPace = (u.tile.mud ? (st.mounted ? 0.58 : 0.8) : 1)
     * (u.tile.tree ? (st.mounted ? 0.78 : 0.92) : 1)
     * (u.tile.rock ? (st.mounted ? 0.84 : 0.93) : 1);
-  const v = Math.min(d, (has(u, 'block') ? 0.8 : 1) * relicPace(b, u) * st.speed * groundPace * (st.mounted && u.tile.ramp >= 0 && !(u.side === 'ally' && rel(b, 'rope')) ? BATTLE.slopeSlow : 1) * dt);
+  const v = Math.min(d, (has(u, 'block') ? 0.8 : 1) * relicPace(b, u) * st.speed * (1 + (u.gearSpeed ?? 0)) * groundPace * (st.mounted && u.tile.ramp >= 0 && !(u.side === 'ally' && rel(b, 'rope')) ? BATTLE.slopeSlow : 1) * dt);
   // a tree in the way: walk around it instead of into it
   for (const o of ghost ? [] : [...solidsNear(b, u.x, u.z), ...solidsNear(b, u.x + (dx / d) * 0.6, u.z + (dz / d) * 0.6)]) {
     const ox = o.x - u.x, oz = o.z - u.z, od = Math.hypot(ox, oz);
@@ -1033,7 +1036,7 @@ export function hitChance(b: Battle, u: Unit, o: Unit, shoot: boolean) {
   let acc = st.acc !== undefined && (shoot || !st.melee) ? st.acc : u.side === 'enemy' ? 90 : 95;
   if (shoot && st.trueAim) return acc;
   if (shoot && u.star && u.kind === 'horseArcher' && b.t - (u.movedAt ?? -1) < 0.2) acc += 15; // 숙련: rides and shoots true
-  let eva = ot.eva ?? 0;
+  let eva = (ot.eva ?? 0) + (o.gearEva ?? 0);
   if ((ot.mounted || ot.charge) && b.t - (o.movedAt ?? -1) < 0.2) eva += BATTLE.moveEva;
   if (o.kind === 'berserker' && o.hp < o.maxHp * 0.5) eva += 15; // 분노
   return Math.max(BATTLE.minHit, acc - eva);
@@ -1042,7 +1045,7 @@ export function hitChance(b: Battle, u: Unit, o: Unit, shoot: boolean) {
 /** 방어력 of a unit: the dead in armour grow thicker with their tier; a general that threw its shield away has none. */
 export function defOf(o: Unit) {
   if (o.gen?.raged) return 0;
-  return (UNITS[o.kind].def ?? 0) + (o.kind === 'armoredSkel' ? o.tier - 1 : 0) + (o.star ? MASTERY.def : 0);
+  return (UNITS[o.kind].def ?? 0) + (o.gearDef ?? 0) + (o.kind === 'armoredSkel' ? o.tier - 1 : 0) + (o.star ? MASTERY.def : 0);
 }
 
 function strike(b: Battle, u: Unit, o: Unit) {
@@ -1052,7 +1055,7 @@ function strike(b: Battle, u: Unit, o: Unit) {
   const shoot = shooting(u, o);
   const blow = !shoot && st.melee ? st.melee : st; // a thrower or archer fighting hand to hand
   if (shoot && has(u, 'burst') && fire(b, u, 'burst')) u.burstUntil = b.t + 5;
-  u.cd = blow.cooldown * (0.9 + b.rand() * 0.2) * pace(b, u, shoot);
+  u.cd = blow.cooldown * (1 - (u.gearCooldown ?? 0)) * (0.9 + b.rand() * 0.2) * pace(b, u, shoot);
   const flame = shoot && fire(b, u, 'fireArrow');
   const shotEvent: Extract<BattleEvent, { type: 'shoot' }> | null = shoot ? { type: 'shoot', id: u.id, target: o.id, ...(flame ? { fire: true } : {}) } : null;
   b.events.push(shotEvent ?? { type: 'attack', id: u.id, target: o.id });
@@ -1295,9 +1298,9 @@ export function hurt(b: Battle, o: Unit, dmg: number, by: Unit, ranged: boolean,
     if (bane?.hits(by.kind)) { dmg *= bane.mul; b.events.push({ type: 'counter', id: o.id, word: '상성!' }); }
     if (hunter?.preys?.(o.kind)) dmg *= hunter.preyMul ?? 1;
   }
-  const pierce = has(by, 'bodkin') || by.bare ? 1 : Math.max(bt.pierce ?? 0, has(by, 'armorSplit') ? 0.4 : 0, !ranged && soldier(by) && rel(b, 'hammer') ? 0.25 : 0);
+  const pierce = has(by, 'bodkin') || by.bare ? 1 : Math.max(Math.min(1, (bt.pierce ?? 0) + (by.gearPierce ?? 0)), has(by, 'armorSplit') ? 0.4 : 0, !ranged && soldier(by) && rel(b, 'hammer') ? 0.25 : 0);
   if (!plain) dmg = Math.max(dmg * BATTLE.defFloor, dmg - defOf(o) * (1 - pierce)); // 방어력: off every blow, a small one most of all
-  if (ranged && ot.shield && !has(by, 'bodkin')) dmg *= ot.shield;
+  if (ranged && !has(by, 'bodkin')) dmg *= (ot.shield ?? 1) * (o.gearShield ?? 1);
   if (ranged) o.grudge = by;
   if (ranged && o.tile.tree) dmg *= BATTLE.treeCover; // the trees take some of the arrows
   if (!ranged && ot.shield) {
