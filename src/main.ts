@@ -649,6 +649,8 @@ function showMap() {
   const VW = 40 * 2 + (cols - 1) * W + 52;
   const H = box.height > 0 ? Math.max(54, Math.min(76, (VW * box.height / box.width - 120) / (ROUTE.lanes - 1))) : 64;
   const big = 1;
+  // Larger node artwork and hit targets on touch screens; desktop keeps the original scale.
+  const touchScale = matchMedia('(pointer: coarse)').matches ? 1.22 : 1;
   // steps left to right, lanes top to bottom; the general sits apart at the end
   const pos = (row: number, i: number) => ({ x: 40 + row * W + (row === cols - 1 ? 24 : 0), y: 48 + r.rows[row][i].lane * H + (row % 2 ? 7 : -7) });
   const ns = 'http://www.w3.org/2000/svg';
