@@ -11,7 +11,7 @@ import {
 import { PLACE_ART, RELIC_ART } from './relicArt.ts';
 import { ICONS, PRIZE_ART, icon, iconAt, type IconName } from './icons.ts';
 import { rng } from './hex.ts';
-import { choices, finished, go, routeStage, type Place } from './route.ts';
+import { choices, finished, go, isCombatPlace, routeStage, type Place } from './route.ts';
 import { attack, goalState, hostFor, type Host, order, result, setFormation, startBattle, startSkirmish, step, type Battle, type Unit } from './battle.ts';
 /** The title skirmish: how much more the dead host is worth than the band, for about even odds (found by simulation). */
 const SKIRMISH_EDGE = 1.45;
@@ -652,7 +652,7 @@ function showMap() {
     const shop = p.event === 'merchant' || p.event === 'ruins'; // the meetings that deal in relics are marked in gold, with a picture
     if (shop) g.classList.add('shop');
     if (p.goal) g.classList.add('goal');
-    const been = ri < r.row && r.trail[ri] === i || (ri === r.row && i === r.col && ri >= 0);
+    const been = ri < r.row && r.trail[ri] === i || (current && (!isCombatPlace(p) || !!p.cleared));
     // a coin: a gold rim round a face of the place's colour, the picture on it; where the army has been, a tick
     const face = been ? 'been' : p.goal ? 'goal' : shop ? 'shop' : p.type;
     const corners = Array.from({ length: 6 }, (_, k) => { const a = Math.PI / 3 * k - Math.PI / 2; return `${(x + Math.cos(a) * rad).toFixed(1)},${(y + Math.sin(a) * rad).toFixed(1)}`; }).join(' ');
@@ -676,7 +676,8 @@ function showMap() {
       : p.type === 'elite' ? '정예' : p.type === 'village' ? '마을' : p.type === 'camp' ? '야영지'
       : p.type === 'event' ? (p.event === 'merchant' ? '행상인' : p.event === 'ruins' ? '폐허' : '사건') : '전투';
     // the next places are scouted: their whole host is known (the island number is certain only for them)
-    const host = reachable ? hostAt(ri, i) : null;
+    const current = ri === r.row && i === r.col;
+    const host = reachable || (current && isCombatPlace(p) && !p.cleared) ? hostAt(ri, i) : null;
     // The footer is deliberately minimal: place name, enemy unit portraits, and the move action.
     const tell = () => {
       for (const o of svg.querySelectorAll('.chosen')) o.classList.remove('chosen');
@@ -701,7 +702,11 @@ function showMap() {
         models.append(model);
       }
       $('map-gold').replaceChildren(nameplate, models);
-      if (reachable && !army.heroes.length && r.row < 0) {
+      if (current && isCombatPlace(p) && !p.cleared) {
+        const resume = el('button', { type: 'button', className: 'map-move' }, '전투 준비 ', el('span', {}, '→'));
+        resume.onclick = () => showSetup(true);
+        $('map-gold').append(resume);
+      } else if (reachable && !army.heroes.length && r.row < 0) {
         const recruit = el('button', { type: 'button', className: 'map-move' }, '이 거점에서 편성 ', el('span', {}, '→'));
         recruit.onclick = () => { pendingStartCol = i; showBegin(); };
         $('map-gold').append(recruit);
@@ -1618,6 +1623,9 @@ function toast(text: string) {
 // ---------- end of an island ----------
 function finish(won: boolean) {
   fighting = false;
+  // A route node is complete only after its encounter is actually won.
+  const completedPlace = here();
+  if (won && completedPlace && isCombatPlace(completedPlace)) completedPlace.cleared = true;
   if (coachStep >= 0) { coachStep = -1; $('coach').hidden = true; }
   const res = result(battle);
   const readyBefore = new Set(army.soldiers.filter((x) => promotions(x).length));
