@@ -59,14 +59,14 @@ function resolvePlace(army: Army, place: ReturnType<typeof go>, seed: number): P
   }
   if (place.type === 'camp') {
     makeCamp(army, place, 0); // drill the full roster
-    return { battle: false, won: true, promotions: promoteReady(army) };
+    return { isBattle: false, won: true, promotions: promoteReady(army) };
   }
   if (place.type === 'event') {
     let choice: 0 | 1 = 0;
     if (place.event === 'refugees' && (army.gold < 30 || army.soldiers.length >= CAMPAIGN.armySize)) choice = 1;
     if (place.event === 'merchant' && !canChoose(army, place, 0)) choice = 1;
     if (canChoose(army, place, choice)) meet(army, place, choice);
-    return { battle: false, won: true, promotions: promoteReady(army) };
+    return { isBattle: false, won: true, promotions: promoteReady(army) };
   }
 
   const boss = place.type === 'boss';
@@ -119,7 +119,7 @@ function runCampaign(seed: number) {
     if (place.type === 'elite') eliteCount++;
     const out = resolvePlace(army, place, seed * 100 + army.route.row * 7 + col);
     promotionsTotal += out.promotions;
-    villageHires += Math.max(0, army.soldiers.length - before);
+    if (place.type === 'village') villageHires += Math.max(0, army.soldiers.length - before);
     if (!out.isBattle) continue;
     battles++;
     if (out.won) wins++;
