@@ -1203,7 +1203,9 @@ export function portrait(kind: UnitKind, tier = 0, scale = 2.4, look = 0): strin
     const key = new THREE.DirectionalLight('#ffffff', 2);
     key.position.set(2, 4, 3);
     scene.add(key);
-    const cam = new THREE.PerspectiveCamera(30, 1, 0.01, 100);
+    // Portraits are shown in compact UI slots; use a wider lens so fitting the full figure
+    // does not leave excessive empty space around it.
+    const cam = new THREE.PerspectiveCamera(42, 1, 0.01, 100);
     cam.position.set(0, 1, 8);
     still = { r, scene, cam };
   }
@@ -1212,8 +1214,9 @@ export function portrait(kind: UnitKind, tier = 0, scale = 2.4, look = 0): strin
   f.root.rotation.y = 0.5;
   f.update(0, false);
   still.scene.add(f.root);
-  // Preserve the old relative scale choices while fitting the largest portrait size safely inside the square.
-  fitFigureCamera(still.cam, f.root, 1, 1.24, 3.3 / scale);
+  // The model is already scaled in world space. Do not multiply its bounds by a second
+  // reference scale: that pushed compact portraits much too far from the camera.
+  fitFigureCamera(still.cam, f.root, 1, 1.08, 1);
   still.r.render(still.scene, still.cam);
   still.scene.remove(f.root);
   f.dispose();
