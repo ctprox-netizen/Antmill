@@ -5,7 +5,7 @@ import { rng } from './hex.ts';
 
 export type PlaceType = 'battle' | 'elite' | 'village' | 'camp' | 'event' | 'goal' | 'boss';
 // stock: recruits a village can still spare, or 1 while a camp's or meeting's choice is still to make
-export interface Place { type: PlaceType; origin: Origin | null; field: Field | null; stock: number; lane: number; next: number[]; elite?: EliteKind; event?: EventId; goal?: GoalKind; wares?: RelicId[] }
+export interface Place { type: PlaceType; origin: Origin | null; field: Field | null; stock: number; lane: number; next: number[]; elite?: EliteKind; event?: EventId; goal?: GoalKind; wares?: RelicId[]; cleared?: boolean }
 // rows[r]: the places of step r, top to bottom; row -1: not started; trail: the column picked at each step so far
 export interface Route { chapter: number; rows: Place[][]; row: number; col: number; trail: number[] }
 
@@ -106,8 +106,16 @@ export function makeRoute(seed: number, chapter: number): Route {
 }
 
 /** Which places in the next row can be chosen now. */
-export const choices = (route: Route): number[] =>
-  route.row < 0 ? route.rows[0].map((_, i) => i) : route.row >= route.rows.length - 1 ? [] : route.rows[route.row][route.col].next;
+export const isCombatPlace = (place: Pick<Place, 'type'>): boolean => ['battle', 'elite', 'goal', 'boss'].includes(place.type);
+
+export const choices = (route: Route): number[] => {
+  if (route.row < 0) return route.rows[0].map((_, i) => i);
+  if (route.row >= route.rows.length - 1) return [];
+  const current = route.rows[route.row][route.col];
+  // Never let the player advance past an encounter they have not won.
+  if (isCombatPlace(current) && !current.cleared) return [];
+  return current.next;
+};
 
 export function go(route: Route, col: number): Place {
   if (!choices(route).includes(col)) throw new Error(`cannot go to ${col}`);

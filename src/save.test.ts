@@ -10,6 +10,7 @@ test('a run survives saving and loading', () => {
   const store = memory();
   const army = newArmy(1, ['conscript', 'woodsman'], 42);
   go(army.route, 0);
+  army.route.rows[army.route.row][army.route.col].cleared = true;
   army.gold = 77;
   army.soldiers[0].xp = 999;
   promote(army.soldiers[0], promotions(army.soldiers[0])[0]);
