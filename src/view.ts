@@ -854,6 +854,24 @@ export class View {
   }
 }
 
+/** Frame a complete figure inside a preview viewport, accounting for its actual model bounds and viewport shape. */
+function fitFigureCamera(camera: THREE.PerspectiveCamera, object: THREE.Object3D, aspect: number, margin = 1.18, referenceScale = 1, extraBounds?: THREE.Box3) {
+  object.updateMatrixWorld(true);
+  const bounds = new THREE.Box3().setFromObject(object);
+  if (extraBounds) bounds.union(extraBounds);
+  const sphere = bounds.getBoundingSphere(new THREE.Sphere());
+  const verticalHalfFov = THREE.MathUtils.degToRad(camera.fov) / 2;
+  const aspectFactor = Math.min(1, Math.max(0.1, aspect));
+  const limitingHalfFov = Math.atan(Math.tan(verticalHalfFov) * aspectFactor);
+  const distance = (sphere.radius * referenceScale * margin) / Math.sin(limitingHalfFov);
+  camera.aspect = aspect;
+  camera.position.set(sphere.center.x, sphere.center.y, sphere.center.z + distance);
+  camera.near = Math.max(0.01, distance - sphere.radius * referenceScale * 2);
+  camera.far = distance + sphere.radius * referenceScale * 3;
+  camera.lookAt(sphere.center);
+  camera.updateProjectionMatrix();
+}
+
 /** One unit turning slowly on a pedestal, for the roster and the starting draw. Draws into its own canvas. */
 export class Preview {
   private renderer: THREE.WebGLRenderer;
@@ -887,6 +905,16 @@ export class Preview {
     this.model.root.scale.setScalar(1.45);
     this.model.root.rotation.y = this.turn;
     this.scene.add(this.model.root);
+    this.fit();
+  }
+
+  private fit() {
+    if (!this.model) return;
+    const baseBounds = new THREE.Box3(
+      new THREE.Vector3(-0.85, -0.12, -0.85),
+      new THREE.Vector3(0.85, 0, 0.85),
+    );
+    fitFigureCamera(this.camera, this.model.root, this.canvas.clientWidth / Math.max(1, this.canvas.clientHeight), 1.22, 1, baseBounds);
   }
 
   frame(dt: number) {
@@ -895,10 +923,7 @@ export class Preview {
     const px = this.renderer.getPixelRatio();
     if (this.canvas.width !== Math.floor(w * px) || this.canvas.height !== Math.floor(h * px)) {
       this.renderer.setSize(w, h, false);
-      this.camera.aspect = w / h;
-      // a tall, narrow box widens the view so the figure and its base still fit side to side
-      this.camera.fov = (2 * Math.atan(Math.max(Math.tan(Math.PI / 12), Math.tan(Math.PI / 18) / this.camera.aspect)) * 180) / Math.PI;
-      this.camera.updateProjectionMatrix();
+      this.fit();
     }
     this.turn += dt * 0.7;
     this.model.root.rotation.y = this.turn;
@@ -1178,9 +1203,8 @@ export function portrait(kind: UnitKind, tier = 0, scale = 2.4, look = 0): strin
     const key = new THREE.DirectionalLight('#ffffff', 2);
     key.position.set(2, 4, 3);
     scene.add(key);
-    const cam = new THREE.PerspectiveCamera(30, 1, 0.1, 50);
-    cam.position.set(0, 2.2, 5.6);
-    cam.lookAt(0, 1.15, 0);
+    const cam = new THREE.PerspectiveCamera(30, 1, 0.01, 100);
+    cam.position.set(0, 1, 8);
     still = { r, scene, cam };
   }
   const f = new Figure(kind, tier, look);
@@ -1188,6 +1212,8 @@ export function portrait(kind: UnitKind, tier = 0, scale = 2.4, look = 0): strin
   f.root.rotation.y = 0.5;
   f.update(0, false);
   still.scene.add(f.root);
+  // Preserve the old relative scale choices while fitting the largest portrait size safely inside the square.
+  fitFigureCamera(still.cam, f.root, 1, 1.24, 3.3 / scale);
   still.r.render(still.scene, still.cam);
   still.scene.remove(f.root);
   f.dispose();
