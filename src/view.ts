@@ -166,7 +166,7 @@ export class View {
     this.pops = [];
     for (const p of this.bits) this.scene.remove(p.m);
     this.bits = [];
-    for (const p of this.trails) { this.scene.remove(p.mesh); p.mesh.geometry.dispose(); p.mesh.material.dispose(); }
+    for (const p of this.trails) { this.scene.remove(p.mesh); p.mesh.geometry.dispose(); (p.mesh.material as THREE.Material).dispose(); }
     this.trails = [];
     for (const p of this.dusts) { this.scene.remove(p.mesh); (p.mesh.material as THREE.Material).dispose(); }
     this.dusts = [];
