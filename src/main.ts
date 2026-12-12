@@ -54,6 +54,8 @@ if (import.meta.env.DEV) Object.assign(window, { game: { get battle() { return b
 
 const SCREENS = ['title', 'settings', 'share', 'test', 'codex', 'begin', 'map', 'village', 'setup', 'tree', 'hud', 'end'] as const;
 function show(id: (typeof SCREENS)[number]) {
+  // Map unit details are anchored to a map model, so never carry them across screens.
+  document.querySelectorAll('.map-unit-tooltip-wrap').forEach((node) => node.remove());
   for (const s of SCREENS) $(s).hidden = s !== id;
   $('relic-tip').hidden = true;
   if (id !== 'title' && id !== 'settings' && id !== 'share' && id !== 'test' && id !== 'codex' && !(id === 'tree' && treeFromTitle)) demo = false;
