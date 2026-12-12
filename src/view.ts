@@ -73,7 +73,7 @@ export class View {
   private ground: THREE.Mesh | null = null;
   private fog = new THREE.Group();
   private fogTarget = 0;
-  private bolts: { mesh: THREE.Mesh; from: THREE.Vector3; to: THREE.Vector3; t: number; arc: number; dur: number }[] = [];
+  private bolts: { mesh: THREE.Mesh; from: THREE.Vector3; to: THREE.Vector3; t: number; arc: number; dur: number; shooterId: number; targetId: number; finisherCandidate?: boolean; finisher?: boolean }[] = [];
   private bits: { m: THREE.Mesh; v: THREE.Vector3; floor: number; life: number; max: number; size: number; spin: THREE.Vector3 }[] = [];
   private trails: { mesh: THREE.Mesh; life: number; max: number }[] = [];
   private audio: AudioContext | null = null;
@@ -544,7 +544,12 @@ export class View {
       const k = Math.min(1, bolt.t);
       bolt.mesh.position.copy(at(k));
       bolt.mesh.lookAt(at(Math.min(1.02, k + 0.02))); // nose along the flight
+      if (bolt.finisher && !this.finisher) {
+        this.focus.lerp(bolt.mesh.position, 1 - Math.exp(-dt * 9));
+        this.camera.zoom = THREE.MathUtils.lerp(this.camera.zoom, 2.8, 1 - Math.exp(-dt * 5));
+      }
       if (bolt.t >= 1) {
+        if (bolt.finisher) this.playFinisher(bolt.shooterId, bolt.targetId);
         this.scene.remove(bolt.mesh);
         bolt.mesh.geometry.dispose();
         const materials = Array.isArray(bolt.mesh.material) ? bolt.mesh.material : [bolt.mesh.material];
@@ -855,14 +860,14 @@ export class View {
         break;
       }
       case 'finisherAim': {
-        const shooter = this.units.get(e.id), target = this.units.get(e.target);
-        if (shooter && target && !this.finisher) {
-          const midpoint = new THREE.Vector3((shooter.unit.x + target.unit.x) * 0.5, 0, (shooter.unit.z + target.unit.z) * 0.5);
-          this.focus.lerp(midpoint, 0.72);
-          this.camera.zoom = Math.min(2.6, this.camera.zoom * 1.22);
-          this.camera.updateProjectionMatrix();
-          this.shake = Math.max(this.shake, 0.12);
-        }
+        break; // Kept for old saved/replayed event streams; never move the camera at shot launch.
+      }
+      case 'finisher': {
+        if (e.ranged) {
+          const bolt = [...this.bolts].reverse().find((x) => x.shooterId === e.by && x.targetId === e.id);
+          if (bolt) bolt.finisher = true;
+          else this.playFinisher(e.by, e.id);
+        } else this.playFinisher(e.by, e.id);
         break;
       }
       case 'shoot': {
@@ -882,7 +887,7 @@ export class View {
           }
           mesh.position.copy(from);
           this.scene.add(mesh);
-          this.bolts.push({ mesh, from, to, t: 0, arc, dur: (flat ? 0.2 : 0.3) + d * (flat ? 0.015 : 0.03) });
+          this.bolts.push({ mesh, from, to, t: 0, arc, dur: (flat ? 0.2 : 0.3) + d * (flat ? 0.015 : 0.03), shooterId: e.id, targetId: e.target, finisherCandidate: !!e.finisherCandidate });
         }
         break;
       }

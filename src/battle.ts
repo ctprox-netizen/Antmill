@@ -94,11 +94,11 @@ export type GeneralMove = 'windup' | 'sweep' | 'charge' | 'stopped' | 'rage' | '
 
 export type BattleEvent =
   | { type: 'attack'; id: number; target: number }
-  | { type: 'shoot'; id: number; target: number; fire?: boolean }
+  | { type: 'shoot'; id: number; target: number; fire?: boolean; finisherCandidate?: boolean }
   | { type: 'finisherAim'; id: number; target: number }
   | { type: 'hit'; id: number; by: number; dmg: number; ranged: boolean }
   | { type: 'fall'; id: number; fly?: number; homer?: boolean } // fly: how far the body was thrown; homer: a 홈런
-  | { type: 'finisher'; id: number; by: number } // the final blow: a close-up before the battle ends
+  | { type: 'finisher'; id: number; by: number; ranged?: boolean } // the final blow: a close-up before the battle ends
   | { type: 'miss'; id: number; by: number }
   | { type: 'rise'; id: number }
   | { type: 'skill'; id: number } // a shaman calls up the dead
@@ -1169,8 +1169,8 @@ function strike(b: Battle, u: Unit, o: Unit) {
   if (shoot && has(u, 'burst') && fire(b, u, 'burst')) u.burstUntil = b.t + 5;
   u.cd = blow.cooldown * (0.9 + b.rand() * 0.2) * pace(b, u, shoot);
   const flame = shoot && fire(b, u, 'fireArrow');
-  b.events.push(shoot ? { type: 'shoot', id: u.id, target: o.id, ...(flame ? { fire: true } : {}) } : { type: 'attack', id: u.id, target: o.id });
-  if (shoot && o.side === 'enemy' && b.units.filter((x) => alive(x) && x.side === 'enemy').length === 1) b.events.push({ type: 'finisherAim', id: u.id, target: o.id });
+  const shotEvent = shoot ? { type: 'shoot' as const, id: u.id, target: o.id, ...(flame ? { fire: true } : {}) } : null;
+  b.events.push(shotEvent ?? { type: 'attack', id: u.id, target: o.id });
   if (shoot && u.ammo !== undefined) u.ammo--;
   let dmg = u.power * blow.dmg * (1 + Math.max(0, u.tile.h - o.tile.h) * BATTLE.heightDmg * (shoot && u.highShot ? 2 : 1)) * might(b, u, shoot);
   if (!shoot && has(u, 'longHaft') && u.lastHit !== o.id) dmg *= 2;
@@ -1178,6 +1178,8 @@ function strike(b: Battle, u: Unit, o: Unit) {
   if (shoot && has(u, 'marksman') && b.rand() < 0.2) dmg *= 2;
   if (o.hp < o.maxHp * 0.3 && u.side === 'ally' && aura(b, u, 'execute', 5)) dmg *= 1.5; // 마무리 일격: the whole band finishes the wounded
   if (shoot && fire(b, u, 'sniper')) dmg *= 5;
+  // Predict a likely final arrow before its visual flight; the actual kill event below is still required to trigger the camera.
+  if (shotEvent && o.side === 'enemy' && b.units.filter((x) => alive(x) && x.side === 'enemy').length === 1 && dmg >= o.hp) shotEvent.finisherCandidate = true;
   if (shoot && has(u, 'pavise')) { // 큰 방패: planted behind the shield, it aims true
     if (u.aimX !== undefined && Math.hypot(u.x - u.aimX, u.z - (u.aimZ ?? 0)) < 0.2) dmg *= 1.5;
     u.aimX = u.x; u.aimZ = u.z;
@@ -1492,7 +1494,7 @@ export function hurt(b: Battle, o: Unit, dmg: number, by: Unit, ranged: boolean,
     if (o.side === 'enemy' && by.side === 'ally') {
       const remaining = b.units.some((u) => u.side === 'enemy' && alive(u));
       const huntComplete = b.goal === 'hunt' && !!o.marked && !b.units.some((u) => u !== o && u.side === 'enemy' && u.marked && alive(u));
-      if (!remaining || huntComplete || (b.boss && !!o.gen)) b.events.push({ type: 'finisher', id: o.id, by: by.id });
+      if (!remaining || huntComplete || (b.boss && !!o.gen)) b.events.push({ type: 'finisher', id: o.id, by: by.id, ranged });
     }
     // a shaman down: those it called back up fall with it, for good
     if (o.kind === 'shaman') for (const r of b.units) if (r.raisedBy === o.id && alive(r)) { r.hp = 0; r.fallen = true; b.events.push({ type: 'fall', id: r.id }); }
