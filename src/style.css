@@ -1597,3 +1597,30 @@ svg.ic { width: 1.2em; height: 1.2em; vertical-align: -0.24em; margin-right: .3e
   overflow-y:auto; padding:8px 10px; border:1px solid var(--rim);
   border-radius:10px; box-shadow:0 5px 18px #0009;
 }
+
+
+/* Title menu: keep the six actions in two compact rows on the left. */
+#title nav {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  width: min(286px, 68vw);
+  gap: 5px;
+}
+#title nav button {
+  min-height: 38px;
+  padding: 4px 5px;
+  font-size: 13px;
+}
+#title nav button small { font-size: 9px; margin-top: 0; }
+.title-update { width: min(220px, 58vw); margin-top: 6px; }
+.title-update #update-check {
+  min-height: 38px;
+  padding: 4px 10px;
+  font-size: 14px;
+  text-align: left;
+}
+@media (max-height: 540px) {
+  #title nav { width: min(286px, 68vw); gap: 5px; }
+  #title nav button { min-height: 34px; font-size: 12px; }
+  .title-update { width: min(220px, 58vw); margin-top: 5px; }
+  .title-update #update-check { min-height: 34px; font-size: 13px; }
+}
