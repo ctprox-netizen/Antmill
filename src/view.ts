@@ -904,15 +904,19 @@ export class Preview {
     this.model = new Figure(kind, 0, look);
     // Normalize every preview figure to the same visible standing height. Different meshes
     // (especially mounted and polearm units) otherwise appear at noticeably different scales.
+    // Reset procedural/sculpted joints before measuring so every preview starts from its neutral pose.
     this.model.root.scale.setScalar(1);
+    this.model.root.position.set(0, 0, 0);
+    this.model.update(0, false);
     this.model.root.updateMatrixWorld(true);
-    const bounds = new THREE.Box3().setFromObject(this.model.root);
+    // Measure the figure itself, not its weapon: spear tips and banners must not affect scale.
+    const bounds = this.model.previewBounds();
     const height = Math.max(0.01, bounds.max.y - bounds.min.y);
     this.model.root.scale.setScalar(2.05 / height);
+    this.model.update(0, false);
     this.model.root.updateMatrixWorld(true);
-    const grounded = new THREE.Box3().setFromObject(this.model.root);
-    // Every figure's feet sit exactly on the same pedestal top (y = 0).
-    this.model.root.position.y = -grounded.min.y;
+    // Align actual boot/hoof geometry to the pedestal. Do not use the lowest point of the whole model.
+    this.model.root.position.y = -this.model.previewFootY();
     this.model.root.rotation.y = this.turn;
     this.scene.add(this.model.root);
     this.fit();
