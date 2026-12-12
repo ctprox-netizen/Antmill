@@ -1,9 +1,9 @@
 // Every balance number lives here. Distances are in world units (a hex tile is 2 across), times in seconds.
 export type Origin = 'coast' | 'mountain' | 'forest';
 export type UnitKind =
-  | 'conscript' | 'spearman' | 'pikeman' | 'phalanx' | 'swordsman' | 'guardsman' | 'javelineer' | 'crossbow' | 'arbalest' | 'repeater'
-  | 'highlander' | 'axeman' | 'warlord' | 'berserker' | 'axethrower' | 'shieldbearer' | 'ironclad' | 'ironwall'
-  | 'woodsman' | 'hunter' | 'longbow' | 'marksman' | 'swordbow' | 'skirmisher' | 'bladedancer' | 'horseArcher'
+  | 'conscript' | 'spearman' | 'pikeman' | 'phalanx' | 'swordsman' | 'guardsman' | 'javelineer' | 'crossbow' | 'arbalest' | 'repeater' | 'paviseGuard'
+  | 'highlander' | 'axeman' | 'warlord' | 'berserker' | 'axethrower' | 'shieldbearer' | 'ironclad' | 'ironwall' | 'hammerer' | 'armorBreaker' | 'slinger' | 'stoneSlinger'
+  | 'woodsman' | 'hunter' | 'longbow' | 'marksman' | 'swordbow' | 'skirmisher' | 'bladedancer' | 'horseArcher' | 'forestWarrior' | 'greatsword' | 'forestGuardian'
   | 'lancer' | 'knight'
   | 'heroSword' | 'heroSpear' | 'heroGreat' | 'heroBow' | 'heroXbow'
   | 'skeleton' | 'charger' | 'shieldSkel' | 'archerSkel' | 'armoredSkel' | 'spearSkel' | 'shaman' | 'general';
@@ -50,6 +50,7 @@ export const UNITS: Record<UnitKind, UnitStats> = {
   lancer: { name: '해안 창기병', tier: 3, origin: 'coast', mounted: true, charge: true, hp: 105, dmg: 13, cooldown: 1.4, range: MELEE + 0.3, speed: 4.0, def: 3, eva: 10, note: '평지 돌격 2배, 빠지면 다시 돌격. 창병에 막힘' },
   knight: { name: '해안 중기병', tier: 4, origin: 'coast', mounted: true, charge: true, hp: 180, dmg: 15, cooldown: 1.4, range: MELEE + 0.3, speed: 3.6, def: 6, note: '높은 방어. 평지 돌격 2배, 다시 돌격' },
   repeater: { name: '해안 연노병', tier: 3, origin: 'coast', hp: 55, dmg: 8, cooldown: 0.95, range: 7, speed: 2.1, ranged: true, acc: 70, eva: 5, note: '연사. 방어력 없는 적에 강함' },
+  paviseGuard: { name: '해안 방패 석궁병', tier: 3, origin: 'coast', hp: 82, dmg: 12, cooldown: 2.8, range: 7.5, speed: 1.55, ranged: true, shield: 0.45, def: 3, acc: 86, note: '큰 방패로 화살 피해 감소. 느리지만 잘 버팀' },
   // 산악 부족: 도끼와 갑옷. 두 갈래가 길게 이어진다
   highlander: { name: '산악 징집병', tier: 1, origin: 'mountain', hp: 80, dmg: 7, cooldown: 1.3, range: MELEE, speed: 1.8, def: 2, eva: 5, note: '튼튼한 도끼 신병' },
   axeman: { name: '산악 도끼병', shieldBreak: 1.5, tier: 2, origin: 'mountain', hp: 100, dmg: 15, cooldown: 1.6, range: MELEE, speed: 1.8, def: 2, acc: 90, eva: 5, note: '크게 베기. 방패에 1.5배' },
@@ -59,6 +60,10 @@ export const UNITS: Record<UnitKind, UnitStats> = {
   shieldbearer: { name: '산악 방패병', shield: 0.55, tier: 2, origin: 'mountain', hp: 120, dmg: 7, cooldown: 1.4, range: MELEE, speed: 1.6, def: 4, note: '방패벽: 뒤 아군 화살 피해 -25%' },
   ironclad: { name: '산악 중갑병', shield: 0.5, tier: 3, origin: 'mountain', hp: 145, dmg: 9, cooldown: 1.4, range: MELEE, speed: 1.5, def: 6, note: '높은 방어력. 화살에 강함' },
   ironwall: { name: '산악 철벽수호병', shield: 0.4, tier: 4, origin: 'mountain', hp: 175, dmg: 10, cooldown: 1.4, range: MELEE, speed: 1.5, def: 7, note: '최고 방어력. 도발: 망자가 먼저 노림' },
+  hammerer: { name: '산악 전투망치병', pierce: 0.4, tier: 3, origin: 'mountain', hp: 138, dmg: 21, cooldown: 2.0, range: MELEE + 0.15, speed: 1.55, def: 4, note: '느리지만 강한 일격. 방어력 40% 무시' },
+  armorBreaker: { name: '산악 갑옷 파쇄병', pierce: 0.7, tier: 4, origin: 'mountain', hp: 165, dmg: 25, cooldown: 2.2, range: MELEE + 0.2, speed: 1.45, def: 5, note: '중장갑 적 제압. 방어력 70% 무시' },
+  slinger: { name: '산악 투석병', ammo: 4, closeIn: 1.5, melee: { dmg: 10, cooldown: 1.5 }, tier: 2, origin: 'mountain', hp: 76, dmg: 11, cooldown: 2.0, range: 5.5, speed: 1.85, ranged: true, def: 1, acc: 78, note: '돌 4발 투척. 원거리 견제 후 근접전' },
+  stoneSlinger: { name: '산악 강철 투석병', ammo: 5, closeIn: 1.5, melee: { dmg: 12, cooldown: 1.4 }, tier: 3, origin: 'mountain', hp: 92, dmg: 16, cooldown: 2.2, range: 6.5, speed: 1.9, ranged: true, def: 2, acc: 84, note: '무거운 돌 5발. 강한 피해와 경직' },
   // 숲 민족: 활과 칼. 빠르다
   woodsman: { name: '숲 징집병', tier: 1, origin: 'forest', hp: 56, dmg: 7, cooldown: 1.0, range: MELEE, speed: 2.8, eva: 15, note: '빠른 단검 신병' },
   hunter: { name: '숲 단궁병', tier: 2, origin: 'forest', hp: 38, dmg: 7, cooldown: 1.25, range: 6, speed: 2.8, ranged: true, acc: 80, eva: 15, note: '빠른 연사, 빠른 이동' },
@@ -68,6 +73,9 @@ export const UNITS: Record<UnitKind, UnitStats> = {
   skirmisher: { name: '숲 습격병', tier: 2, origin: 'forest', hp: 57, dmg: 7, cooldown: 0.65, range: MELEE, speed: 3.2, eva: 30, note: '최고 회피, 빠름. 방어력에 약함' },
   horseArcher: { name: '숲 궁기병', tier: 3, origin: 'forest', mounted: true, ranged: true, hp: 74, dmg: 8, cooldown: 1.5, range: 6.5, speed: 4.2, def: 1, acc: 85, eva: 20, note: '달리며 사격. 최고 속도' },
   bladedancer: { name: '숲 쌍검병', tier: 3, origin: 'forest', hp: 75, dmg: 8, cooldown: 0.58, range: MELEE, speed: 3.4, def: 1, acc: 90, eva: 30, note: '높은 회피, 연타. 방어력에 약함' },
+  forestWarrior: { name: '숲의 전사', tier: 2, origin: 'forest', hp: 88, dmg: 11, cooldown: 1.15, range: MELEE, speed: 2.8, def: 2, eva: 18, note: '빠른 기동력과 균형 잡힌 근접 전투' },
+  greatsword: { name: '숲 대검병', tier: 3, origin: 'forest', hp: 112, dmg: 18, cooldown: 1.8, range: MELEE + 0.25, speed: 2.35, def: 2, cleave: 2, note: '넓게 휘둘러 전방의 적 여럿 공격' },
+  forestGuardian: { name: '숲의 수호자', tier: 4, origin: 'forest', hp: 148, dmg: 22, cooldown: 1.75, range: MELEE + 0.3, speed: 2.25, def: 4, cleave: 3, note: '넓은 범위의 강력한 베기. 다수전에 강함' },
   // 장수
   // 장수: 무기 다섯 갈래. 3·5·7레벨에 갈래마다 정해진 두 기술 중 하나를 배운다 (PERKS)
   heroSword: { name: '검방패 장수', shield: 0.6, hp: 175, dmg: 11, cooldown: 1.15, range: MELEE + 0.1, speed: 2.3, def: 2, eva: 5, note: '버티기. 화살 피해 60%' },
@@ -99,16 +107,20 @@ export const PROMOTIONS: Partial<Record<UnitKind, UnitKind[]>> = {
   pikeman: ['phalanx'],
   swordsman: ['guardsman', 'javelineer', 'lancer'],
   lancer: ['knight'],
-  crossbow: ['arbalest', 'repeater'],
-  highlander: ['axeman', 'shieldbearer'],
-  axeman: ['warlord', 'axethrower'],
+  crossbow: ['arbalest', 'repeater', 'paviseGuard'],
+  highlander: ['axeman', 'shieldbearer', 'slinger'],
+  axeman: ['warlord', 'axethrower', 'hammerer'],
   warlord: ['berserker'],
   shieldbearer: ['ironclad'],
   ironclad: ['ironwall'],
-  woodsman: ['hunter', 'skirmisher'],
+  slinger: ['stoneSlinger'],
+  hammerer: ['armorBreaker'],
+  woodsman: ['hunter', 'skirmisher', 'forestWarrior'],
   hunter: ['longbow', 'swordbow'],
   longbow: ['marksman'],
   skirmisher: ['bladedancer', 'horseArcher'],
+  forestWarrior: ['greatsword'],
+  greatsword: ['forestGuardian'],
 };
 /** Experience a soldier of this kind needs to be promoted. */
 export const promoteXp = (k: UnitKind) => [0, 40, 100, 160][UNITS[k].tier ?? 1];
@@ -120,7 +132,7 @@ export const promoteCost = (from: UnitKind, to: UnitKind) => (finalKind(to) ? MA
 export const MASTERY = {
   fastXp: 70, // tier 2 to a tier-3 line end, instead of 100
   xp: 100, // more experience after that for the star
-  power: { guardsman: 1.2, javelineer: 1.4, axethrower: 1.4, arbalest: 1.2, repeater: 1.45, swordbow: 1.35, bladedancer: 1.25, horseArcher: 1.4 } as Partial<Record<UnitKind, number>>, // health and damage: the lines that fall off most get the most
+  power: { guardsman: 1.2, javelineer: 1.4, axethrower: 1.4, arbalest: 1.2, repeater: 1.45, swordbow: 1.35, bladedancer: 1.25, horseArcher: 1.4, paviseGuard: 1.2, slinger: 1.2, stoneSlinger: 1.25 } as Partial<Record<UnitKind, number>>, // health and damage: the lines that fall off most get the most
   def: 2, // and 방어력
   ammo: 4, // throwers: more to throw
   refill: 3, // and one picked up again every this many seconds
@@ -134,6 +146,9 @@ export const MASTERY = {
     swordbow: '근접 공격 +30%, 사거리 +1',
     bladedancer: '피하면 바로 반격',
     horseArcher: '달리며 쏠 때 명중 +15',
+    paviseGuard: '정지 사격 시 화살 피해 추가 감소',
+    slinger: '돌 +2, 투척 속도 증가',
+    stoneSlinger: '돌 +2, 투척 속도 증가, 경직 강화',
   } as Partial<Record<UnitKind, string>>,
 };
 
@@ -195,7 +210,7 @@ export const WAVES = {
 /** 무게: how far a blow or a collision sends a body. Default 1. Bones fly; armour, shields and horses hold. */
 export const MASS: Partial<Record<UnitKind, number>> = {
   skeleton: 0.75, archerSkel: 0.7, shaman: 0.7, charger: 0.85, spearSkel: 1.1, shieldSkel: 1.3, armoredSkel: 1.5, general: 4,
-  conscript: 0.9, javelineer: 0.85, crossbow: 0.85, arbalest: 0.9, repeater: 0.85, axethrower: 0.85, woodsman: 0.9, hunter: 0.8, longbow: 0.8, marksman: 0.8, skirmisher: 0.8,
+  conscript: 0.9, javelineer: 0.85, crossbow: 0.85, arbalest: 0.9, repeater: 0.85, paviseGuard: 1.1, axethrower: 0.85, slinger: 0.85, stoneSlinger: 0.9, hammerer: 1.4, armorBreaker: 1.6, woodsman: 0.9, hunter: 0.8, longbow: 0.8, marksman: 0.8, skirmisher: 0.8,
   guardsman: 1.3, phalanx: 1.4, shieldbearer: 1.4, ironclad: 1.6, ironwall: 1.8, warlord: 1.4,
   lancer: 2, knight: 2.3, horseArcher: 1.8,
   heroSword: 1.4, heroSpear: 1.4, heroGreat: 1.5, heroBow: 1.3, heroXbow: 1.3,
@@ -244,7 +259,7 @@ export const foeTier = (n: number, rand: () => number) => {
 export const foeTiers = (n: number): [number, number] => [foeTier(n, () => 1), foeTier(n, () => 0)];
 
 /** Direct fire: crossbows and throwers shoot flat and need a clear line from eye to target; bows loose high and can drop a shot over a rise. */
-export const DIRECT_FIRE: ReadonlySet<UnitKind> = new Set<UnitKind>(['crossbow', 'arbalest', 'repeater', 'javelineer', 'axethrower', 'heroXbow']);
+export const DIRECT_FIRE: ReadonlySet<UnitKind> = new Set<UnitKind>(['crossbow', 'arbalest', 'repeater', 'javelineer', 'axethrower', 'slinger', 'stoneSlinger', 'heroXbow']);
 export const SHORT: Partial<Record<UnitKind, string>> = { skeleton: '병사', charger: '돌격', shieldSkel: '방패', archerSkel: '궁수', armoredSkel: '갑옷', spearSkel: '창병', shaman: '주술사', general: '장군' };
 /** What a field's dead mostly are on the nth island, by the field's own table: its two biggest shares already risen. */
 export const lineup = (field: Field, n: number) =>
@@ -255,7 +270,7 @@ export const lineup = (field: Field, n: number) =>
 const isSpear = (k: UnitKind) => !!UNITS[k].antiCharge;
 const isAxe = (k: UnitKind) => !!UNITS[k].shieldBreak;
 const isRider = (k: UnitKind) => !!UNITS[k].mounted;
-const isBolt = (k: UnitKind) => ['crossbow', 'arbalest', 'javelineer', 'heroXbow', 'axethrower'].includes(k); // heavy shot: bolts, javelins, axes
+const isBolt = (k: UnitKind) => ['crossbow', 'arbalest', 'javelineer', 'heroXbow', 'axethrower', 'slinger', 'stoneSlinger'].includes(k); // heavy shot: bolts, javelins, axes
 const isBow = (k: UnitKind) => ['hunter', 'longbow', 'marksman', 'swordbow', 'horseArcher', 'heroBow', 'repeater'].includes(k); // quick shot: bows and the repeater
 const isShooter = (k: UnitKind) => !!UNITS[k].ranged && !k.startsWith('hero');
 /**
