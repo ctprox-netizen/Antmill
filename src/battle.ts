@@ -1348,7 +1348,6 @@ export function hurt(b: Battle, o: Unit, dmg: number, by: Unit, ranged: boolean,
     o.fallen = true;
     if (o.side === 'enemy' && by.side === 'ally') {
       const remaining = b.units.some((u) => u.side === 'enemy' && alive(u));
-      const huntComplete = b.goal === 'hunt' && !!o.marked && !b.units.some((u) => u !== o && u.side === 'enemy' && u.marked && alive(u));
       if (!b.goal && ((!remaining && b.wave >= b.waves.length) || (b.boss && !!o.gen))) b.events.push({ type: 'finisher', id: o.id, by: by.id, ranged });
     }
     // a shaman down: those it called back up fall with it, for good
