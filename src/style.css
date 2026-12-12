@@ -1549,3 +1549,32 @@ svg.ic { width: 1.2em; height: 1.2em; vertical-align: -0.24em; margin-right: .3e
   max-height:min(88dvh,560px); overflow-y:auto; overscroll-behavior:contain;
   width:min(420px,94vw);
 }
+
+
+/* Small speech-bubble style enemy-unit tooltip anchored to the tapped map portrait. */
+.map-unit-tooltip-wrap {
+  position:fixed !important; inset:auto !important; z-index:10020;
+  display:block; width:auto; height:auto; padding:0; margin:0;
+  background:transparent; border:0; border-radius:0; pointer-events:auto;
+}
+.map-unit-tooltip-wrap::before {
+  content:""; position:absolute; left:50%; top:-7px; width:12px; height:12px;
+  background:var(--wood); border-left:1px solid var(--rim); border-top:1px solid var(--rim);
+  transform:translateX(-50%) rotate(45deg);
+}
+.map-unit-tooltip-wrap .unit-card {
+  position:relative; width:min(270px,calc(100vw - 20px)); max-height:min(58vh,360px);
+  overflow-y:auto; padding:8px 10px; border:1px solid var(--rim);
+  border-radius:10px; box-shadow:0 5px 18px #0009;
+  animation:card-in .12s ease-out;
+}
+.map-unit-tooltip-wrap .unit-card .head { gap:7px; }
+.map-unit-tooltip-wrap .unit-card .head img { width:42px; height:42px; }
+.map-unit-tooltip-wrap .unit-card .head b { font-size:14px; }
+.map-unit-tooltip-wrap .unit-card .head small,
+.map-unit-tooltip-wrap .unit-card .note,
+.map-unit-tooltip-wrap .unit-card .stat,
+.map-unit-tooltip-wrap .unit-card .trait { font-size:10px; }
+.map-unit-tooltip-wrap .unit-card .grid { grid-template-columns:repeat(2,minmax(0,1fr)); gap:1px 8px; }
+.map-unit-tooltip-wrap .unit-card .path,
+.map-unit-tooltip-wrap .unit-card .close { font-size:9px; }
