@@ -3531,3 +3531,35 @@ button { font-weight: 600; letter-spacing: -0.02em; }
   .merchant-closed-art { max-height:145px; }
   .merchant-closed-copy { padding:5px 8px 8px; }
 }
+
+
+/* Camp: keep the illustration and controls inside the modal on every viewport. */
+#village.camp-encounter { box-sizing:border-box; min-height:0; overflow:hidden; }
+#village-hire.camp-layout { min-height:0; overflow-y:auto; overflow-x:hidden; scrollbar-width:none; -ms-overflow-style:none; }
+#village-hire.camp-layout::-webkit-scrollbar { display:none; width:0; height:0; }
+#village.camp-encounter .camp-scene { max-height:clamp(105px,24vh,205px); }
+#village.camp-encounter .camp-action.selected {
+  border-color:#5b3817; background:linear-gradient(145deg,#f8edcf,#d7b36e);
+  box-shadow:inset 0 0 0 2px #fff4d1,0 0 0 2px #a87932,0 4px 9px #51371855;
+}
+#village.camp-encounter .camp-proceed {
+  flex:0 0 auto; width:min(320px,100%); min-height:44px; align-self:center;
+  padding:9px 20px; border:2px solid #76512b; border-radius:6px;
+  color:#493019; font-weight:900;
+  background:linear-gradient(180deg,#f7e7bb,#dfbd7a 58%,#bd8c46);
+  box-shadow:inset 0 1px rgba(255,255,255,.8),0 3px 5px rgba(59,37,17,.25);
+}
+#village.camp-encounter .camp-proceed:disabled { opacity:.48; filter:grayscale(.35); }
+@media(max-width:560px) {
+  #village.camp-encounter { max-height:calc(100dvh - 12px); }
+  #village.camp-encounter .camp-scene { height:clamp(95px,18vh,145px); }
+}
+
+/* The loot-choice screen is deliberately fixed-height: no visible scrollbar or clipped cards. */
+#village.elite-spoils { overflow:hidden; }
+#village-hire.spoils-layout {
+  min-height:0; overflow-x:hidden; overflow-y:hidden;
+  scrollbar-width:none; -ms-overflow-style:none;
+}
+#village-hire.spoils-layout::-webkit-scrollbar { display:none; width:0; height:0; }
+#village-hire.spoils-layout .spoils-cards { min-height:0; overflow:visible; }

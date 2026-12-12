@@ -809,7 +809,7 @@ function showStop(p: Place, said = '') {
     const scene = el('div', { className: 'camp-scene' },
       el('img', {
         className: 'camp-illustration',
-        src: '/assets/camp-night.webp',
+        src: `${import.meta.env.BASE_URL}assets/camp-night.webp`,
         alt: '달빛 아래 천막 두 동과 중앙 모닥불이 있는 야영지'
       })
     );
@@ -819,8 +819,9 @@ function showStop(p: Place, said = '') {
           el('div', {}, el('b', {}, '야영 준비 완료'), el('p', {}, said || '병사들은 휴식을 마치고 다시 행군할 준비를 마쳤습니다.'))));
       return;
     }
-    const drill = el('button', { className: 'camp-action camp-drill', type: 'button',
-      onclick: () => { const r = makeCamp(army, p, 0); keep(); showStop(p, `훈련 완료 · ${r}`); } },
+    let selectedCampAction: 0 | 1 | null = null;
+    const drill = el('button', { className: 'camp-action camp-drill', type: 'button', 'aria-pressed': 'false',
+      onclick: () => selectCampAction(0) },
       el('span', { className: 'camp-action-icon', ariaHidden: 'true' }, '⚔'),
       el('span', { className: 'camp-action-copy' },
         el('small', {}, '훈련 · DRILL'),
@@ -828,8 +829,8 @@ function showStop(p: Place, said = '') {
         el('span', {}, '모든 병사의 전투 경험을 끌어올립니다.')),
       el('span', { className: 'camp-reward' }, `EXP +${CAMP.drillXp}`),
       el('span', { className: 'camp-action-arrow' }, '›'));
-    const forage = el('button', { className: 'camp-action camp-forage', type: 'button',
-      onclick: () => { const r = makeCamp(army, p, 1); keep(); showStop(p, `물자 정리 완료 · ${r}`); } },
+    const forage = el('button', { className: 'camp-action camp-forage', type: 'button', 'aria-pressed': 'false',
+      onclick: () => selectCampAction(1) },
       el('span', { className: 'camp-action-icon', ariaHidden: 'true' }, '◉'),
       el('span', { className: 'camp-action-copy' },
         el('small', {}, '보급 · FORAGE'),
@@ -837,11 +838,29 @@ function showStop(p: Place, said = '') {
         el('span', {}, '남은 식량과 장비를 모아 금화로 바꿉니다.')),
       el('span', { className: 'camp-reward' }, `금 +${CAMP.forageGold}`),
       el('span', { className: 'camp-action-arrow' }, '›'));
+    const proceed = el('button', { className: 'camp-proceed', type: 'button', disabled: true,
+      onclick: () => {
+        if (selectedCampAction === null) return;
+        const action = selectedCampAction;
+        const r = makeCamp(army, p, action);
+        keep();
+        showStop(p, `${action === 0 ? '훈련 완료' : '물자 정리 완료'} · ${r}`);
+      } }, '선택한 활동 진행');
+    function selectCampAction(action: 0 | 1) {
+      selectedCampAction = action;
+      for (const [button, index] of [[drill, 0], [forage, 1]] as const) {
+        button.classList.toggle('selected', index === action);
+        button.setAttribute('aria-pressed', String(index === action));
+      }
+      proceed.disabled = false;
+      proceed.textContent = action === 0 ? '훈련 진행' : '보급 진행';
+    }
     $('village-hire').replaceChildren(scene,
       el('div', { className: 'camp-brief' },
-        el('span', {}, '야영 중 선택할 수 있는 활동'),
-        el('b', {}, '한 가지 활동을 마치면 야영이 종료됩니다.')),
-      el('div', { className: 'camp-actions' }, drill, forage));
+        el('span', {}, '활동을 하나 선택하세요'),
+        el('b', {}, '선택 후 아래 진행 버튼을 눌러야 야영이 종료됩니다.')),
+      el('div', { className: 'camp-actions' }, drill, forage),
+      proceed);
     return;
   }
   const options = ev ? ev.options : [];
