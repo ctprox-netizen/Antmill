@@ -1346,6 +1346,8 @@ function select(ids: number[]) {
   for (const id of ids) view.selected.add(id);
 }
 
+$('keyboard-help').addEventListener('click', () => toast('전투 단축키: WASD 이동 · Q/E 회전 · 마우스 휠 확대/축소 · 1~9 부대 선택 · Ctrl+A 전체 선택 · Space 일시정지 · Esc 선택 해제'));
+
 const muteLabel = () => { $('mute').setAttribute('aria-label', sfx.muted ? '소리 켜기' : '소리 끄기'); $('mute').classList.toggle('off', sfx.muted); };
 muteLabel();
 $('mute').onclick = () => { sfx.toggle(); muteLabel(); };
