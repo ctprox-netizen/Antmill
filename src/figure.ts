@@ -589,6 +589,8 @@ export class Figure {
     this.lunge = 0; // step in with the blow and back
   }
   /** Took a blow: flash, get shoved back, and flinch or (with a shield) brace behind it. */
+  /** A nearby collision rattles the line without applying damage or a gameplay stun. */
+  jolt() { this.knock = Math.max(this.knock, 0.075); }
   hurt(heavy: boolean, ranged = false) {
     this.flash = ranged ? 0.72 : 1;
     this.knock = Math.max(this.knock, heavy ? 0.38 : ranged ? 0.1 : 0.17);
