@@ -1279,13 +1279,26 @@ svg.ic { width: 1.2em; height: 1.2em; vertical-align: -0.24em; margin-right: .3e
   .promo-cancel, .promo-confirm { min-height: 30px; font-size: 10px; }
 }
 @media (max-height: 560px) {
-  .promotion-dialog { padding: 6px 9px; }
-  .promo-current { min-height: 42px; margin: 4px 0; }
-  .promo-current img { height: 38px; }
-  .promo-option { min-height: 62px; }
-  .promo-option img { height: 46px; }
-  .promo-preview { margin-top: 4px; padding: 4px 7px; }
-  .promo-actions { margin-top: 4px; }
+  .promotion-dialog { padding: 4px 7px; }
+  .promo-head { padding-bottom: 3px; }
+  .promo-head h2 { font-size: 14px; margin: 1px 0; }
+  .promo-head p { font-size: 8px; }
+  .promo-choices { gap: 3px; }
+  .promo-option { min-height: 40px; grid-template-columns: 24px minmax(0, 1fr); padding: 2px; gap: 1px 3px; }
+  .promo-option img { width: 24px; height: 32px; }
+  .promo-option-copy b { font-size: 8px; }
+  .promo-option-copy small { font-size: 6px; }
+  .promo-check { font-size: 6px; }
+  .promo-preview { margin-top: 0; padding: 3px 4px; }
+  .promo-preview-title { margin-bottom: 2px; font-size: 9px; }
+  .promo-stat { padding: 1px; }
+  .promo-stat span:first-child { font-size: 7px; }
+  .promo-stat b { font-size: 8px; }
+  .promo-stat .up, .promo-stat .down, .promo-stat .same { font-size: 7px; }
+  .promo-special, .promo-trait { margin-top: 1px; font-size: 6px; }
+  .promo-actions { margin-top: 2px; padding-top: 2px; gap: 3px; }
+  .promo-cost { font-size: 7px; }
+  .promo-cancel, .promo-confirm { min-height: 25px; font-size: 9px; }
 }
 
 
