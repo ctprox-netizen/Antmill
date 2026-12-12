@@ -1137,7 +1137,8 @@ function renderSetup() {
   const cap = beforeBattle ? musterFor(here()?.field ?? 'coast') : CAMPAIGN.muster, going = mustered(army).length;
   ($('start') as HTMLButtonElement).disabled = beforeBattle && going > cap;
   $('start').innerHTML = beforeBattle && going > cap ? `출전 ${going}/${cap} · 대기로` : `${icon('swords')}전투 시작`;
-  $('back').hidden = beforeBattle;
+  $('back').hidden = false;
+  $('back').textContent = beforeBattle ? '지도 돌아가기' : '지도로';
 
   // the roster as cards: a tab for each 부대, its soldiers (and heroes) as cards with a − to send them back,
   // and below, who waits at camp, a kind at a time with 배치 + to put one into the open 부대
