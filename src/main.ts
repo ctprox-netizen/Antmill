@@ -846,7 +846,7 @@ function showStop(p: Place, said = '') {
         keep();
         showStop(p, `${action === 0 ? '훈련 완료' : '물자 정리 완료'} · ${r}`);
       } }, '선택한 활동 진행');
-    const selectCampAction = (action: 0 | 1) => {
+    function selectCampAction(action: 0 | 1) {
       selectedCampAction = action;
       for (const [button, index] of [[drill, 0], [forage, 1]] as const) {
         button.classList.toggle('selected', index === action);
@@ -854,7 +854,7 @@ function showStop(p: Place, said = '') {
       }
       proceed.disabled = false;
       proceed.textContent = action === 0 ? '훈련 진행' : '보급 진행';
-    };
+    }
     $('village-hire').replaceChildren(scene,
       el('div', { className: 'camp-brief' },
         el('span', {}, '활동을 하나 선택하세요'),
