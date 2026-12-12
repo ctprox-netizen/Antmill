@@ -1346,6 +1346,8 @@ function select(ids: number[]) {
   for (const id of ids) view.selected.add(id);
 }
 
+$('keyboard-help').addEventListener('click', () => toast('전투 단축키: WASD 이동 · Q/E 회전 · 마우스 휠 확대/축소 · 1~9 부대 선택 · Ctrl+A 전체 선택 · Space 일시정지 · Esc 선택 해제'));
+
 const muteLabel = () => { $('mute').setAttribute('aria-label', sfx.muted ? '소리 켜기' : '소리 끄기'); $('mute').classList.toggle('off', sfx.muted); };
 muteLabel();
 $('mute').onclick = () => { sfx.toggle(); muteLabel(); };
@@ -1872,17 +1874,28 @@ function formMenu() {
 }
 $('cards').addEventListener('click', (e) => { if (justDragged) { justDragged = false; e.stopPropagation(); e.preventDefault(); } }, true);
 
-// keyboard: WASD pans (held), Q/E rotate, Space pauses, Ctrl+A selects everyone, Esc clears
+// Keyboard controls for desktop RTS play.
 const held = new Set<string>();
 addEventListener('keydown', (e) => {
   if (!fighting) return;
+  const target = e.target as HTMLElement | null;
+  if (target && (target.isContentEditable || ['INPUT','TEXTAREA','SELECT'].includes(target.tagName))) return;
   const k = e.key.toLowerCase();
-  if ((e.ctrlKey || e.metaKey) && k === 'a') { e.preventDefault(); select(allies().map((u) => u.id)); }
-  else if ('wasd'.includes(k) && k.length === 1) held.add(k);
-  else if (e.key === ' ') $('pause').click();
+  if ((e.ctrlKey || e.metaKey) && k === 'a') { e.preventDefault(); select(allies().map((u) => u.id)); return; }
+  if ('wasd'.includes(k) && k.length === 1) { held.add(k); return; }
+  if (e.repeat) return;
+  if (e.key === ' ') { e.preventDefault(); $('pause').click(); }
   else if (k === 'q') view.rotate(-1);
   else if (k === 'e') view.rotate(1);
   else if (e.key === 'Escape') select([]);
+  else if (k === '+' || k === '=') view.zoom(1.12);
+  else if (k === '-' || k === '_') view.zoom(1 / 1.12);
+  else if (k === '?') toast('전투 단축키: WASD 이동 · Q/E 회전 · 마우스 휠 확대/축소 · 1~9 부대 선택 · Ctrl+A 전체 선택 · Space 일시정지 · Esc 선택 해제');
+  else if (/^[1-9]$/.test(k)) {
+    const cards = [...$('cards').querySelectorAll<HTMLElement>('.uc:not(.form-btn)')];
+    const card = cards[Number(k) - 1];
+    if (card) select(cardGroup(card));
+  }
 });
 addEventListener('keyup', (e) => held.delete(e.key.toLowerCase()));
 addEventListener('blur', () => held.clear());
