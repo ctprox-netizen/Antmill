@@ -481,7 +481,7 @@ export const CAMPAIGN = {
   armySize: 14, // soldiers kept; heroes come on top
   muster: 7, // soldiers that go into one fight (the rest wait at camp); FIELDS[f].muster moves it per field
   injury: 0.75, // 부상: one who fell fights the next island at this much health and damage; falling again while hurt is death
-  startSoldiers: 2,
+  startSoldiers: 3,
   startGold: 55, // enough for one hire at the first village
   rerolls: 3, // free re-draws of the starting hero and recruits
   // soldiers learn most from a kill, a little from any foe that falls near them, and survivors of a win learn some more
