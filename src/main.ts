@@ -1238,6 +1238,7 @@ function tutorialEnd(won: boolean) {
     : '패배. 근접은 앞, 사수는 뒤, 높은 곳에서';
   $('coach-step').textContent = '';
   $('coach-skip').hidden = true;
+  $('coach-exit').hidden = true;
   $('coach-next').hidden = false;
   $('coach-next').textContent = '메인으로';
 }
@@ -1387,6 +1388,7 @@ function coach(step: number) {
   coachStep = step;
   if (step === 0) { coachSaw.ordered = false; coachSaw.looked = false; }
   $('coach').hidden = false;
+  $('coach-exit').hidden = false;
   $('coach-text').textContent = COACH.at(step);
   $('coach-step').textContent = `${step + 1}/${COACH.length}`;
   $('coach-next').hidden = step < COACH.length - 1;
@@ -1409,6 +1411,14 @@ function coachTick() {
 }
 $('coach-skip').onclick = coachDone;
 $('coach-next').onclick = coachDone;
+$('coach-exit').onclick = () => {
+  if (!tutorial) return;
+  // Leave the practice battle immediately without saving or changing the campaign.
+  tutorial = false;
+  coachStep = -1;
+  $('coach').hidden = true;
+  showTitle();
+};
 
 function toast(text: string) {
   $('toast').textContent = text;
