@@ -876,7 +876,7 @@ function relicStop(p: Place, said: string) {
   $('village-gold').textContent = `금 ${army.gold} · 병사 ${army.soldiers.length}/${armyCap(army)}명 · 유물 ${army.relics.length}개`;
   if (p.stock <= 0) {
     $('village-text').textContent = said || EVENTS[p.event!].text;
-    $('village-hire').className = 'relics';
+    $('village-hire').className = p.event === 'ruins' ? 'ruins-layout' : 'relics';
     if (p.event === 'ruins') {
       $('village').classList.add('ruins-encounter');
       $('village-hire').replaceChildren(
