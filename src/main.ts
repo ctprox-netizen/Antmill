@@ -467,6 +467,7 @@ type Pick = { hero: Hero } | { kind: UnitKind; count?: number; stars?: number; s
 
 function stage(into: string, p: Pick | null, extra: Node[] = []) {
   $(into).querySelector('.model')!.append(preview.canvas);
+  preview.refresh();
   const box = $(into).querySelector('.stats')!;
   if (!p) return box.replaceChildren(el('p', { className: 'hint' }, '목록에서 병사를 고르세요'));
   const h = 'hero' in p ? p.hero : null;
@@ -683,7 +684,7 @@ function showMap() {
       : p.event === 'merchant' ? '행상인' : p.event === 'ruins' ? '버려진 진지' : p.type === 'event' ? '갈림길' : FIELDS[p.field!].name;
     const firstLanding = r.row < 0 && ri === 0;
     if (firstLanding) g.classList.add('landing');
-    const rad = (p.type === 'boss' ? 34 : firstLanding ? 27 : p.type === 'elite' || p.goal ? 25 : 23) * big;
+    const rad = (p.type === 'boss' ? 34 : firstLanding ? 27 : p.type === 'elite' || p.goal ? 25 : 23) * big * touchScale;
     const shop = p.event === 'merchant' || p.event === 'ruins'; // the meetings that deal in relics are marked in gold, with a picture
     if (shop) g.classList.add('shop');
     if (p.goal) g.classList.add('goal');
