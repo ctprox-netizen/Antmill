@@ -380,6 +380,7 @@ function centreDuel(b: Battle, me: Unit, foe: Unit) {
 test('foot archers reposition to a safer firing lane when enemies close in, but respect manual orders', () => {
   const { b, me, foe } = duel('hunter', 'skeleton', 2.6, 12, 'openfield');
   centreDuel(b, me, foe);
+  foe.x = me.x + 2.6; foe.z = me.z; foe.tile = me.tile;
   me.think = 0; me.cd = 0; foe.stun = 1e9;
   step(b, 0.05);
   assert.equal(me.kiteTarget, foe.id, 'the archer selects a retreat lane around the nearby threat');
@@ -388,6 +389,7 @@ test('foot archers reposition to a safer firing lane when enemies close in, but 
 
   const ordered = duel('hunter', 'skeleton', 2.6, 13, 'openfield');
   centreDuel(ordered.b, ordered.me, ordered.foe);
+  ordered.foe.x = ordered.me.x + 2.6; ordered.foe.z = ordered.me.z; ordered.foe.tile = ordered.me.tile;
   ordered.me.target = ordered.foe; ordered.me.think = 0; ordered.foe.stun = 1e9;
   step(ordered.b, 0.05);
   assert.equal(ordered.me.kiteX, undefined, 'a direct attack order takes priority over autonomous retreat');
