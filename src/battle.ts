@@ -1140,6 +1140,19 @@ function strike(b: Battle, u: Unit, o: Unit) {
         const p = toWorld(tile), along = (p.x - o.x) * dx / len + (p.z - o.z) * dz / len;
         const lateral = Math.abs((p.x - o.x) * (-dz / len) + (p.z - o.z) * (dx / len));
         if (along < 1.8 || along > 4.2) continue;
+        // Never plan a pass through a packed enemy line. Ignore the foe just struck,
+        // but reject a lane crossed by another enemy or a landing point surrounded by foes.
+        const crossed = b.units.some((enemy) => {
+          if (!alive(enemy) || enemy.side !== 'enemy' || enemy === o || enemy.rising > 0) return false;
+          const ex = enemy.x - u.x, ez = enemy.z - u.z;
+          const projection = ex * dx / len + ez * dz / len;
+          const offset = Math.abs(ex * (-dz / len) + ez * (dx / len));
+          return projection > 0.55 && projection < along + 0.35 && offset < 1.35;
+        });
+        if (crossed) continue;
+        const landingThreats = b.units.filter((enemy) =>
+          alive(enemy) && enemy.side === 'enemy' && enemy !== o && enemy.rising <= 0 && d2(p, enemy) < 2.7).length;
+        if (landingThreats >= 2) continue;
         const score = Math.abs(along - 3.0) + lateral * 1.8;
         if (score < best) { best = score; pass = p; }
       }
