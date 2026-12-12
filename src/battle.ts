@@ -5,7 +5,7 @@ import { DIRS, TILE, dist, fromWorld, key, neighbours, rng, toWorld } from './he
 import { linked, propAt, steps, walk, type Island, type Tile } from './island.ts';
 import { heroPower, PRISONERS, type Army, type BattleResult } from './army.ts';
 import { routeStage } from './route.ts';
-import { EQUIPMENT, type EquipmentId } from './equipment.ts';
+import { EQUIPMENT, type EquipmentId, type EquipmentStats } from './equipment.ts';
 
 export interface Hut { x: number; z: number; tile: Tile; hp: number; max: number }
 
@@ -363,7 +363,7 @@ function rise(b: Battle) {
 function addUnit(b: Battle, side: Unit['side'], kind: UnitKind, tile: Tile, hero: boolean, armyId: number, power = 1, equipment?: EquipmentId): Unit {
   const st = UNITS[kind];
   const c = toWorld(tile);
-  const gear = equipment ? EQUIPMENT[equipment].stats : undefined;
+  const gear: EquipmentStats | undefined = equipment ? EQUIPMENT[equipment].stats : undefined;
   const u: Unit = {
     id: b.nextId++, side, kind, hero, armyId, hp: st.hp * power * (1 + (gear?.hp ?? 0)), maxHp: st.hp * power * (1 + (gear?.hp ?? 0)), x: c.x, z: c.z, tile, post: null,
     march: false, foe: null, think: 0, cd: 0, stun: 0, rising: 0, charged: false, fallen: false, kills: 0, near: 0, power: power * (1 + (gear?.dmg ?? 0)), tier: 0, facing: 0, route: null,
