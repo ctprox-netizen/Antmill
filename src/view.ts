@@ -902,7 +902,13 @@ export class Preview {
     this.kind = kind;
     this.look = look;
     this.model = new Figure(kind, 0, look);
+    // Normalize every preview figure to the same visible standing height. Different meshes
+    // (especially mounted and polearm units) otherwise appear at noticeably different scales.
     this.model.root.scale.setScalar(1.45);
+    this.model.root.updateMatrixWorld(true);
+    const bounds = new THREE.Box3().setFromObject(this.model.root);
+    const height = Math.max(0.01, bounds.max.y - bounds.min.y);
+    this.model.root.scale.multiplyScalar(2.05 / height);
     this.model.root.rotation.y = this.turn;
     this.scene.add(this.model.root);
     this.fit();
