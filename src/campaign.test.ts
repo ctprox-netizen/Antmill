@@ -125,6 +125,7 @@ function runCampaign(seed: number) {
     }
     if (place.type === 'elite') eliteCount++;
     const out = resolvePlace(army, place, seed * 100 + army.route.row * 7 + col);
+    if (!out.isBattle || out.won) place.cleared = true; // advance only after a non-combat stop or a simulated victory
     promotionsTotal += out.promotions;
     if (place.type === 'village') villageHires += Math.max(0, army.soldiers.length - before);
     if (!out.isBattle) continue;
