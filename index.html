@@ -35,6 +35,11 @@
     </div>
     <button id="share-btn" class="title-share" aria-label="공유">공유</button>
     <footer class="title-foot"><span id="version"></span><span>3D 모델 일부: KayKit (CC0)</span></footer>
+    <div class="title-update">
+      <span id="update-version">현재 버전 v${__VERSION__}</span>
+      <p id="update-status" role="status" aria-live="polite">업데이트 확인 기능을 준비하고 있습니다…</p>
+      <button id="update-check" class="primary" type="button">업데이트 확인</button>
+    </div>
   </section>
 
 
@@ -61,12 +66,6 @@
     <div id="ui-pick" class="ui-pick" role="radiogroup" aria-label="화면 스타일">
       <button data-ui="wood" role="radio"><span class="swatch wood"><i></i><i></i><i></i></span><b>나무와 놋쇠</b><small>어두운 나무, 놋쇠 테두리</small></button>
       <button data-ui="paper" role="radio"><span class="swatch paper"><i></i><i></i><i></i></span><b>양피지와 먹</b><small>밝은 종이, 먹 글씨</small></button>
-    </div>
-    <h2 class="set-h">게임 업데이트</h2>
-    <div class="update-panel">
-      <div class="update-meta"><b id="update-version">현재 버전 v${__VERSION__}</b><small>새 버전은 확인 후 직접 적용합니다.</small></div>
-      <p id="update-status" role="status" aria-live="polite">업데이트 확인 기능을 준비하고 있습니다…</p>
-      <button id="update-check" class="primary" type="button">업데이트 확인</button>
     </div>
     <h2 class="set-h">화면 끌기</h2>
     <div id="drag-pick" class="ui-pick" role="radiogroup" aria-label="화면 끌기">
