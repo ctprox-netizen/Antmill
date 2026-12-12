@@ -352,18 +352,6 @@ function renderCodex() {
     }));
   } else if (codexTab === 'equipment') {
     $('codex-hint').textContent = `전체 장비 ${EQUIPMENT_LIST.length}종 · 아이콘을 눌러 자세히 보기`;
-    const iconFiles: Record<string, string> = {
-      leatherVest:'tough_leather_vest', whetstone:'battlefield_whetstone', ironCap:'iron_helmet',
-      swiftBoots:'light_marching_boots', gripGloves:'leather_glove', luckyCharm:'protective_knot',
-      barbedHead:'serrated_piercing_head', shieldStrap:'reinforced_shield_strap', fieldRations:'battle_rations',
-      paddedCoat:'quilted_coat', balanceGrip:'balanced_grip', warPaint:'war_paint',
-      chainShirt:'chainmail_shirt', temperedBlade:'tempered_blade', warBoots:'military_boots',
-      crankHandle:'precision_loading_grip', steelPoint:'steel_piercing_head', reinforcedBuckler:'reinforced_buckler',
-      duelistWraps:'duelist_bracer', rangerGreaves:'tracker_greaves', bloodOath:'blood_oath',
-      plateCoat:'plate_breastplate', executionerEdge:'executioner_blade', windCloak:'wind_cloak',
-      armorPiercer:'armor_shattering_head', guardianMedal:'guardian_medal', duelistSabre:'master_duelist_sword',
-      dragonScale:'dragon_scale_armor', kingslayer:'kingslayer_sword', phantomBoots:'phantom_cavalry_boots',
-    };
     const effectsFor = (s: EquipmentStats) => [
       ...(s.hpFlat !== undefined ? [`체력 ${s.hpFlat > 0 ? '+' : ''}${s.hpFlat}`] : []),
       ...(s.dmgFlat !== undefined ? [`공격력 ${s.dmgFlat > 0 ? '+' : ''}${s.dmgFlat}`] : []),
