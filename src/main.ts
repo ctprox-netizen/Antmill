@@ -478,9 +478,11 @@ function stage(into: string, p: Pick | null, extra: Node[] = []) {
   model.querySelector('.model-xp')?.remove();
   if (h) model.append(el('div', { className: 'model-xp' }, el('div', { className: 'xp-row' }, el('span', {}, `Lv ${h.level}`), el('span', {}, `${h.xp} / ${HERO_LEVEL.xpToNext(h.level)} XP`)),
     el('div', { className: 'xp' }, el('i', { style: `width:${(h.xp / HERO_LEVEL.xpToNext(h.level)) * 100}%` }))));
+  const identity = el('div', { className: 'stage-identity' },
+    el('h2', { className: h ? 'hero-heading' : '' }, h ? h.name : st.name),
+    el('p', { className: 'sub' }, h ? st.name : `${ORIGINS[st.origin!].name} ${st.tier}티어${'count' in p && p.count ? ` · ${p.count}명` : ''}`));
   box.replaceChildren(
-    ...(h ? [el('h2', { className: 'hero-heading' }, el('span', { className: 'hero-name' }, h.name), el('small', { className: 'kind hero-kind' }, st.name))]
-      : [el('h2', {}, st.name), el('p', { className: 'sub' }, `${ORIGINS[st.origin!].name} ${st.tier}티어${'count' in p && p.count ? ` · ${p.count}명` : ''}`)]),
+    identity,
     ...extra, // promotions and 숙련 first: on a phone the stats below may run off the card
     row('체력', starred(Math.round(st.hp * pow), (v) => Math.round(v * sp)), 'heart'),
     row('공격력', starred(Math.round(st.dmg * pow * 10) / 10, (v) => Math.round(v * sp * 10) / 10), 'sword'),
@@ -550,7 +552,6 @@ function sealedLoot(r: RelicId, opened: () => void = () => {}) {
 
 // ---------- a new run begins on the map; the first chosen landing site opens recruitment ----------
 let draw: ReturnType<typeof rollStart>;
-let rerolls = 0;
 let drawRand = rng(1);
 let pendingStartCol = -1;
 function startNewMap() {
@@ -566,10 +567,9 @@ function startNewMap() {
 function showBegin() {
   fighting = false;
   drawRand = rng(runSeed);
-  rerolls = CAMPAIGN.rerolls;
   roll();
   $('begin-title').textContent = `상륙 전 부대 편성 · ${army.route.rows[0][pendingStartCol]?.field ? FIELDS[army.route.rows[0][pendingStartCol].field!].name : '해안'} 지역`;
-  $('begin-hint').textContent = `장수 1명과 병사 ${CAMPAIGN.startSoldiers}명으로 출발합니다. 카드를 눌러 능력치를 확인하고, 다시 뽑기로 전체 조합을 바꿀 수 있습니다.`;
+  $('begin-hint').textContent = `장수 1명과 병사 ${CAMPAIGN.startSoldiers}명으로 출발합니다. 카드를 눌러 능력치를 확인하고, 다시 뽑기는 횟수 제한 없이 이용할 수 있습니다.`;
   show('begin');
 }
 
@@ -602,10 +602,10 @@ function roll() {
     return b;
   }));
   pickCard(0);
-  $('reroll').textContent = `다시 뽑기 (${rerolls})`;
-  $<HTMLButtonElement>('reroll').disabled = rerolls <= 0;
+  $('reroll').textContent = '다시 뽑기 ↻';
+  $<HTMLButtonElement>('reroll').disabled = false;
 }
-$('reroll').onclick = () => { if (rerolls-- > 0) roll(); };
+$('reroll').onclick = () => roll();
 $('begin-back').onclick = () => { pendingStartCol = -1; showMap(); };
 $('go').onclick = () => {
   if (pendingStartCol < 0) return;
@@ -666,6 +666,7 @@ function showMap() {
     const { x, y } = pos(ri, i);
     const g = document.createElementNS(ns, 'g');
     g.classList.add('place', p.type);
+    if (p.type === 'village' && p.origin) g.classList.add(`origin-${p.origin}`);
     const reachable = ri === r.row + 1 && open.has(i);
     if (reachable) g.classList.add('open');
     else if (ri > r.row + 1 || (ri === r.row + 1 && !open.has(i))) g.classList.add('locked');
@@ -709,7 +710,15 @@ function showMap() {
     // the next places are scouted: their whole host is known (the island number is certain only for them)
     const host = reachable || (current && isCombatPlace(p) && !p.cleared) ? hostAt(ri, i) : null;
     // The footer is deliberately minimal: place name, enemy unit portraits, and the move action.
+    const activate = () => {
+      if (current && isCombatPlace(p) && !p.cleared) { showSetup(true); return; }
+      if (!reachable) return;
+      if (!army.heroes.length && r.row < 0) { pendingStartCol = i; showBegin(); }
+      else enter(i);
+    };
     const tell = () => {
+      // First click selects and reveals the destination; clicking that same node again enters it.
+      if (g.classList.contains('chosen')) { activate(); return; }
       for (const o of svg.querySelectorAll('.chosen')) o.classList.remove('chosen');
       g.classList.add('chosen');
       $('map-gold').hidden = false;
@@ -1269,7 +1278,8 @@ function renderSetup() {
     a.kind.localeCompare(c.kind) || a.id - c.id);
   const soldierCards = mine.map((x) => card(face(x.kind), `${UNITS[x.kind].tier ?? ''}티어${x.star ? '★' : ''}`, short(x.kind), pickedId === x.id,
     () => { picked = { kind: x.kind, soldier: x.id }; renderSetup(); }, () => { x.squad = 0; },
-    ...(promotions(x).length ? [el('em', { className: 'up' }, '승급')] : []), ...(x.hurt ? [el('em', { className: 'wound' }, '부상')] : [])));
+    ...(promotions(x).length ? [el('button', { className: 'slot-promote', type: 'button', onclick: (e: Event) => { e.stopPropagation(); openPromotion(x); } }, '승급')] : []),
+    ...(x.hurt ? [el('em', { className: 'wound' }, '부상')] : [])));
   const bench = inSquad(0);
   const room = Math.max(0, cap - going);
   const open = Math.min(room, Math.max(1, 4 - heroIn - soldierCards.length));
@@ -1323,7 +1333,6 @@ function renderSetup() {
   if (picked && 'kind' in picked) {
     const kind = picked.kind;
     const mine = army.soldiers.filter((x) => x.kind === kind);
-    const ready = mine.filter((x) => promotions(x).length);
     if (PROMOTIONS[kind]) extra.push(el('p', { className: 'sub' }, `경험 ${Math.max(...mine.map((x) => x.xp))} · 승급: ${PROMOTIONS[kind]!.map((k) => `${UNITS[k].name} ${promoteCost(kind, k)}`).join(' / ')}`));
     else if (finalKind(kind)) {
       const stars = mine.filter((x) => x.star).length, rest = mine.filter((x) => !x.star);
@@ -1331,8 +1340,6 @@ function renderSetup() {
         el('p', { className: 'sub star-note' }, `★ 체력·공격 +${Math.round(((MASTERY.power[kind] ?? 1.3) - 1) * 100)}%, 방어 +${MASTERY.def} · ${MASTERY.note[kind]}`));
     } else extra.push(el('p', { className: 'sub' }, '최고 티어'));
     const one = army.soldiers.find((x) => picked && 'soldier' in picked && x.id === picked.soldier);
-    const who = one && promotions(one).length ? one : ready[0];
-    if (who) extra.push(el('div', { className: 'acts promo-entry' }, el('button', { className: 'primary', onclick: () => openPromotion(who) }, `✦ 승급 경로 선택 · ${promotions(who).length}가지`)));
     if (one?.hurt) extra.push(el('p', { className: 'sub wound-t' }, `부상: 다음 섬 체력·공격 ${Math.round(CAMPAIGN.injury * 100)}% · 또 쓰러지면 전사`));
   }
   stage('setup-stage', picked, extra);
