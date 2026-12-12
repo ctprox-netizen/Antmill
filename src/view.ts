@@ -205,20 +205,20 @@ export class View {
       new THREE.Matrix4().compose(new THREE.Vector3(x, y, z), new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), rotY), new THREE.Vector3(s, sy, s));
     const props: Record<'trees' | 'tree' | 'rock', THREE.Matrix4[]> = { trees: [], tree: [], rock: [] };
     for (const t of b.island.tiles.values()) {
-      if (!t.tree) continue;
-      const p = propAt(t);
-      props[(t.q * 7 + t.r * 13) % 3 === 0 ? 'rock' : (t.q + t.r) % 2 ? 'trees' : 'tree'].push(at(p.x, groundAt(b.island, p.x, p.z), p.z, t.q + t.r, 0.8));
+      const p = propAt(t), m = at(p.x, groundAt(b.island, p.x, p.z), p.z, t.q + t.r, b.island.field === 'forest' ? 0.9 : 0.8);
+      if (t.tree) props[(t.q + t.r) % 2 ? 'trees' : 'tree'].push(m);
+      if (t.rock) props.rock.push(m);
     }
     { // trees as round puffs; rocks from the model
       const all = [...props.tree.map((m) => [m, 1] as const), ...props.trees.map((m) => [m, 2] as const)];
-      const crown = new THREE.InstancedMesh(new THREE.IcosahedronGeometry(0.34, 1), new THREE.MeshLambertMaterial({ color: '#8f9a62', flatShading: true }), all.length * 3);
+      const crown = new THREE.InstancedMesh(new THREE.IcosahedronGeometry(0.34, 1), new THREE.MeshLambertMaterial({ color: b.island.field === 'forest' ? '#718653' : '#8f9a62', flatShading: true }), all.length * 3);
       const trunk = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.05, 0.07, 0.5, 5).translate(0, 0.25, 0), new THREE.MeshLambertMaterial({ color: '#7d6c5e' }), all.length * 3);
       let n = 0;
       const p = new THREE.Vector3(), q = new THREE.Quaternion(), sc = new THREE.Vector3();
       for (const [m, k] of all) {
         m.decompose(p, q, sc);
         for (let i = 0; i < k; i++) {
-          const a = i * 2.1 + p.x, r = k > 1 ? 0.38 : 0, s = 1 - i * 0.12;
+          const a = i * 2.1 + p.x, r = k > 1 ? 0.38 : 0, s = (1 - i * 0.12) * (b.island.field === 'forest' ? 1.12 : 1);
           const x = p.x + Math.cos(a) * r, z = p.z + Math.sin(a) * r;
           trunk.setMatrixAt(n, at(x, p.y, z, 0, s));
           crown.setMatrixAt(n, at(x, p.y + 0.62 * s, z, a, s, s * 1.15));
@@ -231,7 +231,7 @@ export class View {
       this.instanced('rock', props.rock.map((m) => ({ m })), { cast: true, receive: true });
     }
     this.ground = terrain(b.island);
-    this.world.add(this.ground, rampPaths(b.island), ...scatter(b.island), ...buildings(b.island));
+    this.world.add(this.ground, rampPaths(b.island), ...scatter(b.island), mudPools(b.island), ...buildings(b.island));
     if (b.shrine) this.world.add(chapel(b.island, b.shrine));
     this.huts = (b.huts ?? []).map((h) => { const g = hut(b.island, h); this.world.add(g); return g; });
     this.seals = (b.seals ?? []).map((_, i) => {
@@ -1319,6 +1319,23 @@ function buildings(island: Island) {
   return [a, r];
 }
 
+function mudPools(island: Island) {
+  const wet = [...island.tiles.values()].filter((t) => t.mud);
+  if (!wet.length) return new THREE.Group();
+  const geo = new THREE.CircleGeometry(1, 7).rotateX(-Math.PI / 2);
+  const mat = new THREE.MeshLambertMaterial({ color: '#71877c', transparent: true, opacity: island.field === 'marsh' ? 0.38 : 0.22, depthWrite: false, side: THREE.DoubleSide });
+  const pools = new THREE.InstancedMesh(geo, mat, wet.length);
+  const m = new THREE.Matrix4(), q = new THREE.Quaternion(), up = new THREE.Vector3(0, 1, 0);
+  wet.forEach((t, i) => {
+    const p = toWorld(t), angle = ((t.q * 7 + t.r * 13) % 6) * Math.PI / 6;
+    const scale = island.field === 'marsh' ? 0.48 : 0.34;
+    m.compose(new THREE.Vector3(p.x, groundAt(island, p.x, p.z) + 0.025, p.z), q.setFromAxisAngle(up, angle), new THREE.Vector3(scale * TILE, 1, scale * TILE * 0.62));
+    pools.setMatrixAt(i, m);
+  });
+  pools.receiveShadow = true;
+  return pools;
+}
+
 function terrain(island: Island) {
   const size = 34 * TILE, seg = Math.round(170 * TILE);
   const geo = new THREE.PlaneGeometry(size, size, seg, seg).rotateX(-Math.PI / 2);
@@ -1331,7 +1348,7 @@ function terrain(island: Island) {
   geo.computeVertexNormals();
   const nrm = geo.attributes.normal;
   const colors = new Float32Array(pos.count * 3);
-  const grass = new THREE.Color('#899765'), grass2 = new THREE.Color('#aab17a'), darkGrass = new THREE.Color('#65794f'), high = new THREE.Color('#d0cba7'), sand = new THREE.Color('#d9c49a'), dirt = new THREE.Color('#9b805e'), mud = new THREE.Color('#51483d'), foam = new THREE.Color('#eee8d9'),
+  const grass = new THREE.Color(island.field === 'forest' ? '#718354' : island.field === 'marsh' ? '#71836a' : island.field === 'pass' ? '#88886f' : island.field === 'meadow' ? '#9aa66d' : island.field === 'openfield' ? '#9aa66e' : '#899765'), grass2 = new THREE.Color(island.field === 'forest' ? '#8c9a62' : island.field === 'marsh' ? '#8b9872' : island.field === 'pass' ? '#a4a080' : island.field === 'meadow' ? '#b7b97b' : island.field === 'openfield' ? '#b8bd7e' : '#aab17a'), darkGrass = new THREE.Color(island.field === 'forest' ? '#4e6748' : island.field === 'marsh' ? '#526d58' : '#65794f'), high = new THREE.Color('#d0cba7'), sand = new THREE.Color('#d9c49a'), dirt = new THREE.Color('#9b805e'), mud = new THREE.Color('#51483d'), foam = new THREE.Color('#eee8d9'),
     rockTop = new THREE.Color('#e0d2bd'), rockFoot = new THREE.Color('#8e8990'), cobble = new THREE.Color('#bdb29e'), c = new THREE.Color();
   const rockAt = (y: number, x: number) => c.copy(rockFoot).lerp(rockTop, Math.min(1, (y - SEA_Y) / (LEVEL + SHORE))).multiplyScalar(0.96 + 0.04 * Math.sin(y * 30 + x * 2)); // pale at the lip, cool at the foot, faintly layered
   for (let i = 0; i < pos.count; i++) {
@@ -1343,7 +1360,8 @@ function terrain(island: Island) {
     c.lerp(darkGrass, THREE.MathUtils.smoothstep(scrub, 0.62, 0.96) * 0.52); // irregular darker scrub patches, not a repeating tile pattern
     const track = Math.abs(Math.sin(x * 0.23 + Math.sin(z * 0.16 + island.seed) * 1.8));
     c.lerp(dirt, (1 - THREE.MathUtils.smoothstep(track, 0.015, 0.12)) * 0.38); // faint worn paths through the grass
-    if (tile?.mud) c.lerp(mud, 0.72); // the dark wet patch is the same tile that slows units
+    if (tile?.mud) c.lerp(mud, island.field === 'marsh' ? 0.86 : 0.72); // the dark wet patch is the same tile that slows units
+    if (tile?.rock) c.lerp(dirt, island.field === 'pass' ? 0.62 : 0.35); // exposed stone around the boulder
     c.lerp(high, Math.min(1, Math.max(0, (y - SHORE) / LEVEL)) * 0.22); // higher ground a shade lighter, so levels read at a glance
     if (y < SEA_Y + 0.17) c.copy(sand);
     if (island.field === 'town' && y > SEA_Y + 0.17) c.lerp(cobble, 0.75 + 0.03 * Math.sin(x * 5) * Math.sin(z * 5)); // paved streets
