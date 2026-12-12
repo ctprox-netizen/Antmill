@@ -2696,3 +2696,6 @@ button { font-weight: 600; letter-spacing: -0.02em; }
   .uc { width:78px; }
   .uc img { width:52px; height:52px; margin-top:-19px; }
 }
+
+#keyboard-help { display:none; font-weight:800; font-family:system-ui,sans-serif; }
+@media (min-width:900px) and (pointer:fine) { #keyboard-help { display:inline-grid; place-items:center; font-size:17px; } }
