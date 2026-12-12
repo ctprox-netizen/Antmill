@@ -1229,12 +1229,14 @@ function terrain(island: Island) {
   const rockAt = (y: number, x: number) => c.copy(rockFoot).lerp(rockTop, Math.min(1, (y - SEA_Y) / (LEVEL + SHORE))).multiplyScalar(0.96 + 0.04 * Math.sin(y * 30 + x * 2)); // pale at the lip, cool at the foot, faintly layered
   for (let i = 0; i < pos.count; i++) {
     const x = pos.getX(i), y = pos.getY(i), z = pos.getZ(i);
+    const tile = island.tiles.get(key(fromWorld({ x, z })));
     const broad = 0.5 + 0.5 * Math.sin(x * 0.34 + Math.sin(z * 0.21) * 1.7 + island.seed * 0.07) * Math.cos(z * 0.29 - x * 0.13);
     c.copy(grass).lerp(grass2, 0.35 + 0.45 * broad);
     const scrub = 0.5 + 0.5 * Math.sin(x * 0.82 + Math.cos(z * 0.57) * 2.1) * Math.cos(z * 0.76 + island.seed * 0.11);
     c.lerp(darkGrass, THREE.MathUtils.smoothstep(scrub, 0.62, 0.96) * 0.52); // irregular darker scrub patches, not a repeating tile pattern
     const track = Math.abs(Math.sin(x * 0.23 + Math.sin(z * 0.16 + island.seed) * 1.8));
     c.lerp(dirt, (1 - THREE.MathUtils.smoothstep(track, 0.015, 0.12)) * 0.38); // faint worn paths through the grass
+    if (tile?.mud) c.lerp(mud, 0.72); // the dark wet patch is the same tile that slows units
     c.lerp(high, Math.min(1, Math.max(0, (y - SHORE) / LEVEL)) * 0.22); // higher ground a shade lighter, so levels read at a glance
     if (y < SEA_Y + 0.17) c.copy(sand);
     if (island.field === 'town' && y > SEA_Y + 0.17) c.lerp(cobble, 0.75 + 0.03 * Math.sin(x * 5) * Math.sin(z * 5)); // paved streets
