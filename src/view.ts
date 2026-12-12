@@ -754,6 +754,11 @@ export class View {
             this.shake = Math.max(this.shake, mounted ? 0.2 : 0.14);
             this.hitstop(mounted ? HITSTOP.heavy * 1.5 : HITSTOP.heavy);
           }
+          // The shock travels into the nearby rank as a brief visual rattle, not extra damage.
+          if (mounted) for (const nearby of this.units.values()) {
+            if (nearby.unit.id !== v.unit.id && nearby.unit.id !== by?.id && !nearby.unit.fallen &&
+                Math.hypot(nearby.unit.x - v.unit.x, nearby.unit.z - v.unit.z) < 1.45) nearby.fig.jolt();
+          }
         } else if (shieldClash) {
           this.burst(at, '#d7dce0', 3, 1.2, away, 0.035, 0.2, v.y);
         }
