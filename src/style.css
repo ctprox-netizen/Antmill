@@ -1243,7 +1243,7 @@ svg.ic { width: 1.2em; height: 1.2em; vertical-align: -0.24em; margin-right: .3e
 .promo-stat .up { color: #8fdb82; font-size: 10px; font-weight: 800; }
 .promo-stat .down { color: #e99a78; font-size: 10px; font-weight: 800; }
 .promo-stat .same { color: var(--dim); font-size: 10px; }
-.promo-special, .promo-trait { margin: 3px 0 0; font-size: 8px; line-height: 1.15; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.promo-special, .promo-trait { margin: 3px 0 0; font-size: 8px; line-height: 1.15; white-space: normal; overflow: visible; text-overflow: clip; overflow-wrap: anywhere; }
 .promo-special { color: #f0d18a; font-weight: 800; }
 [data-ui="paper"] .promo-special { color: #76501d; }
 .promo-trait { color: var(--dim); }
@@ -1274,7 +1274,7 @@ svg.ic { width: 1.2em; height: 1.2em; vertical-align: -0.24em; margin-right: .3e
   .promo-stat span:first-child { font-size: 8px; }
   .promo-stat b { font-size: 10px; }
   .promo-stat .up, .promo-stat .down, .promo-stat .same { font-size: 9px; }
-  .promo-special, .promo-trait { font-size: 8px; }
+  .promo-special, .promo-trait { font-size: 7px; line-height: 1.1; }
   .promo-actions { margin-top: 3px; gap: 4px; padding-top: 3px; }
   .promo-cancel, .promo-confirm { min-height: 30px; font-size: 10px; }
 }
@@ -1295,7 +1295,7 @@ svg.ic { width: 1.2em; height: 1.2em; vertical-align: -0.24em; margin-right: .3e
   .promo-stat span:first-child { font-size: 7px; }
   .promo-stat b { font-size: 8px; }
   .promo-stat .up, .promo-stat .down, .promo-stat .same { font-size: 7px; }
-  .promo-special, .promo-trait { margin-top: 1px; font-size: 6px; }
+  .promo-special, .promo-trait { margin-top: 1px; font-size: 6px; line-height: 1.05; }
   .promo-actions { margin-top: 2px; padding-top: 2px; gap: 3px; }
   .promo-cost { font-size: 7px; }
   .promo-cancel, .promo-confirm { min-height: 25px; font-size: 9px; }
