@@ -2,10 +2,11 @@
 // Pick one of the linked places in the next step. Pure.
 import { ELITE_LIST, EVENT_LIST, FIELD_LIST, GOAL, GOAL_LIST, ROUTE, type EliteKind, type EventId, type Field, type GoalKind, type Origin, type RelicId, type UnitKind } from './data.ts';
 import { rng } from './hex.ts';
+import { EQUIPMENT, EQUIPMENT_LIST, equipmentTierForRow, type EquipmentId } from './equipment.ts';
 
 export type PlaceType = 'battle' | 'elite' | 'village' | 'camp' | 'event' | 'goal' | 'boss';
 // stock: recruits a village can still spare, or 1 while a camp's or meeting's choice is still to make
-export interface Place { type: PlaceType; origin: Origin | null; field: Field | null; stock: number; lane: number; next: number[]; elite?: EliteKind; event?: EventId; goal?: GoalKind; wares?: RelicId[]; cleared?: boolean }
+export interface Place { type: PlaceType; origin: Origin | null; field: Field | null; stock: number; lane: number; next: number[]; elite?: EliteKind; event?: EventId; goal?: GoalKind; wares?: RelicId[]; equipmentWares?: EquipmentId[]; cleared?: boolean }
 // rows[r]: the places of step r, top to bottom; row -1: not started; trail: the column picked at each step so far
 export interface Route { chapter: number; rows: Place[][]; row: number; col: number; trail: number[] }
 
@@ -86,7 +87,7 @@ export function makeRoute(seed: number, chapter: number): Route {
       if (type === 'village' && ROUTE.restRows.some((v) => Math.abs(v - r) === 1)) type = 'battle';
     }
     p.type = type;
-    if (type === 'village') { p.origin = ORIGIN_LIST[Math.floor(rand() * 3)]; p.stock = ROUTE.villageStock; }
+    if (type === 'village') { p.origin = ORIGIN_LIST[Math.floor(rand() * 3)]; p.stock = ROUTE.villageStock; const pool = EQUIPMENT_LIST.filter((id) => EQUIPMENT[id].tier <= equipmentTierForRow(r)); p.equipmentWares = []; while (p.equipmentWares.length < Math.min(3, pool.length)) { const id = pool[Math.floor(rand() * pool.length)]; if (!p.equipmentWares.includes(id)) p.equipmentWares.push(id); } }
     else if (type === 'camp') p.stock = 1;
     else if (type === 'event') { p.stock = 1; p.event = EVENT_LIST[Math.floor(rand() * EVENT_LIST.length)]; }
     // the very first battle is always the familiar coast; after that any field
