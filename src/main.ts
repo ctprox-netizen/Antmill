@@ -410,7 +410,7 @@ function stage(into: string, p: Pick | null, extra: Node[] = []) {
   if (h) model.append(el('div', { className: 'model-xp' }, el('div', { className: 'xp-row' }, el('span', {}, `Lv ${h.level}`), el('span', {}, `${h.xp} / ${HERO_LEVEL.xpToNext(h.level)} XP`)),
     el('div', { className: 'xp' }, el('i', { style: `width:${(h.xp / HERO_LEVEL.xpToNext(h.level)) * 100}%` }))));
   box.replaceChildren(
-    ...(h ? [el('h2', {}, h.name, el('small', { className: 'kind' }, st.name))]
+    ...(h ? [el('h2', { className: 'hero-heading' }, el('span', { className: 'hero-name' }, h.name), el('small', { className: 'kind hero-kind' }, st.name))]
       : [el('h2', {}, st.name), el('p', { className: 'sub' }, `${ORIGINS[st.origin!].name} ${st.tier}티어${'count' in p && p.count ? ` · ${p.count}명` : ''}`)]),
     ...extra, // promotions and 숙련 first: on a phone the stats below may run off the card
     row('체력', starred(Math.round(st.hp * pow), (v) => Math.round(v * sp)), 'heart'),
