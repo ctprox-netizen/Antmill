@@ -735,7 +735,7 @@ const people = (o: Origin) => ORIGINS[o].name.split(' ')[0];
 const repText = (o: Origin) => `${people(o)} ${REP.names[rankOf(army, o)]}`;
 function showVillage(v: Place) {
   show('village');
-  $('village').classList.remove('merchant-shop');
+  $('village').classList.remove('merchant-shop', 'ruins-encounter');
   $('village').classList.add('village-recruit');
   const o = ORIGINS[v.origin!], kind = o.recruit, unit = UNITS[kind];
   const cost = hireCost(army, v.origin);
@@ -779,7 +779,7 @@ function showVillage(v: Place) {
 /** A camp or a meeting on the road: two choices, one to take. The village panel shows it. */
 function showStop(p: Place, said = '') {
   show('village');
-  $('village').classList.remove('village-recruit');
+  $('village').classList.remove('village-recruit', 'merchant-shop', 'ruins-encounter');
   const ev = p.type === 'event' ? EVENTS[p.event!] : null;
   $('village-title').textContent = ev ? ev.name : '야영지';
   $('village-text').textContent = said || (ev ? ev.text : '휴식: 하나 선택');
@@ -874,7 +874,18 @@ function relicStop(p: Place, said: string) {
   const ware = wares(army, p);
   keep();
   $('village-gold').textContent = `금 ${army.gold} · 병사 ${army.soldiers.length}/${armyCap(army)}명 · 유물 ${army.relics.length}개`;
-  if (p.stock <= 0) { $('village-text').textContent = said || EVENTS[p.event!].text; $('village-hire').className = 'relics'; $('village-hire').replaceChildren(el('p', { className: 'shop-soldout' }, '오늘의 거래는 모두 끝났습니다.')); return; }
+  if (p.stock <= 0) {
+    $('village-text').textContent = said || EVENTS[p.event!].text;
+    $('village-hire').className = 'relics';
+    if (p.event === 'ruins') {
+      $('village').classList.add('ruins-encounter');
+      $('village-hire').replaceChildren(
+        el('div', { className: 'ruins-scene', 'aria-hidden': 'true' }, el('span', { className: 'ruins-sun' }), el('span', { className: 'ruins-wall wall-a' }), el('span', { className: 'ruins-wall wall-b' }), el('span', { className: 'ruins-banner' }, '⚑'), el('span', { className: 'ruins-ground' })),
+        el('div', { className: 'ruins-empty' }, el('b', {}, '수색을 마친 진지'), el('p', {}, '남아 있던 유물과 보급품은 이미 챙겼습니다.'))
+      );
+    } else $('village-hire').replaceChildren(el('p', { className: 'shop-soldout' }, '오늘의 거래는 모두 끝났습니다.'));
+    return;
+  }
   const pick = (i: 0 | 1) => { const had = army.relics.length; const r = meet(army, p, i); if (army.relics.length > had) noteRelic(localStorage, army.relics[had]); keep(); showStop(p, r); };
   if (p.event === 'merchant') {
     $('village').classList.add('merchant-shop');
@@ -897,8 +908,42 @@ function relicStop(p: Place, said: string) {
     $('village-hire').replaceChildren(vendor, cards, detail); refreshDetail();
     $('village-gold').textContent = `보유 금화 ${army.gold} · 부대 ${army.soldiers.length}/${armyCap(army)}명 · 유물 ${army.relics.length}개`;
   } else {
-    $('village').classList.remove('merchant-shop'); $('village-hire').className = 'relics';
-    $('village-hire').replaceChildren(...(ware[0] ? [relicCard(ware[0], { fit: fits(army, ware[0]) && RELICS[ware[0]].fit !== 'hero', onclick: () => pick(0) })] : []), el('button', { className: 'relic sell', onclick: () => pick(1) }, el('b', {}, '내다 판다'), el('p', {}, `금 +${RELIC_DROP.ruinsGold}`)));
+    $('village').classList.remove('merchant-shop');
+    $('village').classList.add('ruins-encounter');
+    $('village-title').textContent = '버려진 진지';
+    $('village-text').textContent = said || '무너진 성벽 안쪽에서 아직 쓸 만한 물건을 발견했습니다.';
+    $('village-hire').className = 'ruins-layout';
+    const r = ware[0], d = r ? RELICS[r] : null;
+    const art = el('div', { className: 'ruins-relic-art' });
+    if (r) art.innerHTML = RELIC_ART[r];
+    const discovery = el('div', { className: 'ruins-discovery' },
+      el('small', {}, '폐허 속에서 발견한 유물'),
+      art,
+      el('span', { className: 'ruins-rarity' }, d ? '◆'.repeat(d.tier) + ' ' + (d.tier === 3 ? '전설의 유물' : d.tier === 2 ? '희귀한 유물' : '일반 유물') : '수색 결과'),
+      el('h2', {}, d?.name ?? '발견된 유물'),
+      el('p', {}, d?.note ?? '오래된 보급품이 남아 있습니다.'),
+      ...(d?.cost ? [el('p', { className: 'ruins-drawback' }, '단점 · ' + d.cost)] : []),
+      ...(r && fits(army, r) && d?.fit !== 'hero' ? [el('span', { className: 'ruins-fit' }, '✓ 현재 부대와 잘 맞는 유물')] : [])
+    );
+    const actions = el('div', { className: 'ruins-actions' },
+      el('button', { className: 'ruins-choice ruins-take', type: 'button', disabled: !r || !canChoose(army, p, 0), onclick: () => pick(0) },
+        el('span', { className: 'ruins-choice-icon' }, '✦'),
+        el('span', {}, el('b', {}, '유물 챙기기'), el('small', {}, '발견한 유물을 부대에 추가')),
+        el('span', { className: 'ruins-choice-arrow' }, '›')),
+      el('button', { className: 'ruins-choice ruins-sell', type: 'button', disabled: !canChoose(army, p, 1), onclick: () => pick(1) },
+        el('span', { className: 'ruins-choice-icon' }, '◉'),
+        el('span', {}, el('b', {}, '보급품 처분'), el('small', {}, `남은 물자를 팔아 금 +${RELIC_DROP.ruinsGold}`)),
+        el('span', { className: 'ruins-choice-arrow' }, '›'))
+    );
+    const scene = el('div', { className: 'ruins-scene', 'aria-hidden': 'true' },
+      el('span', { className: 'ruins-sun' }),
+      el('span', { className: 'ruins-wall wall-a' }),
+      el('span', { className: 'ruins-wall wall-b' }),
+      el('span', { className: 'ruins-banner' }, '⚑'),
+      el('span', { className: 'ruins-ground' }),
+      el('span', { className: 'ruins-caption' }, 'ABANDONED OUTPOST')
+    );
+    $('village-hire').replaceChildren(scene, discovery, actions);
   }
 }
 
