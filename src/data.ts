@@ -232,7 +232,7 @@ export const GENERAL = {
   rageAt: 0.5, // 방패를 버림: below half health, once: takes full damage but strikes faster
   ragePace: 0.77,
   hornEvery: 15, // 뿔나팔: after the shield goes, calls its guard from the nearest grave
-  hornFirst: 3, horns: 2, hornGuards: ['armoredSkel', 'shieldSkel'] as UnitKind[], hornTier: 3,
+  hornFirst: 3, horns: 2, hornGuards: ['armoredSkel', 'shieldSkel'] as UnitKind[], hornTier: 2, // elite reinforcements, but not a full tier above the chapter's main host
 };
 
 /** The tier of one of the dead on the nth island: 1 to 3, mixed on the islands in between. */
