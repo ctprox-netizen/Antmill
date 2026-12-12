@@ -439,13 +439,13 @@ function showMap() {
   // Reconnaissance legend: show the full chapter's encounter mix without tapping every node.
   const legendKinds = [
     { key: 'landing', label: '상륙지', test: (p: Place, ri: number) => r.row < 0 && ri === 0 },
-    { key: 'battle', label: '전투', test: (p: Place) => p.type === 'battle' && !p.goal },
-    { key: 'elite', label: '정예', test: (p: Place) => p.type === 'elite' },
-    { key: 'village', label: '마을', test: (p: Place) => p.type === 'village' },
-    { key: 'camp', label: '야영지', test: (p: Place) => p.type === 'camp' },
-    { key: 'event', label: '사건', test: (p: Place) => p.type === 'event' },
-    { key: 'goal', label: '목표', test: (p: Place) => !!p.goal },
-    { key: 'boss', label: '장군', test: (p: Place) => p.type === 'boss' },
+    { key: 'battle', label: '전투', test: (p: Place, ri: number) => p.type === 'battle' && !p.goal },
+    { key: 'elite', label: '정예', test: (p: Place, ri: number) => p.type === 'elite' },
+    { key: 'village', label: '마을', test: (p: Place, ri: number) => p.type === 'village' },
+    { key: 'camp', label: '야영지', test: (p: Place, ri: number) => p.type === 'camp' },
+    { key: 'event', label: '사건', test: (p: Place, ri: number) => p.type === 'event' },
+    { key: 'goal', label: '목표', test: (p: Place, ri: number) => !!p.goal },
+    { key: 'boss', label: '장군', test: (p: Place, ri: number) => p.type === 'boss' },
   ];
   const legend = $('map-legend');
   legend.replaceChildren();
