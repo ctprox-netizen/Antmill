@@ -57,7 +57,7 @@ export interface Unit {
   prog?: { x: number; z: number; t: number }; // where it was when it last checked it was getting anywhere
   ghost?: number; // seconds of slipping past trees, to get unstuck
   ammo?: number; // throwers: throws left
-  gearDef?: number; gearSpeed?: number; gearCooldown?: number; gearPierce?: number; gearShield?: number; gearEva?: number;
+  gearDef?: number; gearSpeed?: number; gearCooldown?: number; gearPierce?: number; gearShield?: number; gearEva?: number; gearHpFlat?: number; gearDmgFlat?: number; gearSpeedFlat?: number; gearCooldownFlat?: number;
   run?: number; // riders: distance galloped since the last blow
   grudge?: Unit; // whoever last shot it: a fighter with nothing else to do goes after them
   // heroes' skills and what they leave behind
@@ -365,9 +365,9 @@ function addUnit(b: Battle, side: Unit['side'], kind: UnitKind, tile: Tile, hero
   const c = toWorld(tile);
   const gear: EquipmentStats | undefined = equipment ? EQUIPMENT[equipment].stats : undefined;
   const u: Unit = {
-    id: b.nextId++, side, kind, hero, armyId, hp: st.hp * power * (1 + (gear?.hp ?? 0)), maxHp: st.hp * power * (1 + (gear?.hp ?? 0)), x: c.x, z: c.z, tile, post: null,
+    id: b.nextId++, side, kind, hero, armyId, hp: st.hp * power * (1 + (gear?.hp ?? 0)) + (gear?.hpFlat ?? 0), maxHp: st.hp * power * (1 + (gear?.hp ?? 0)) + (gear?.hpFlat ?? 0), x: c.x, z: c.z, tile, post: null,
     march: false, foe: null, think: 0, cd: 0, stun: 0, rising: 0, charged: false, fallen: false, kills: 0, near: 0, power: power * (1 + (gear?.dmg ?? 0)), tier: 0, facing: 0, route: null,
-    ammo: st.ammo, gearDef: gear?.def, gearSpeed: gear?.speed, gearCooldown: gear?.cooldown, gearPierce: gear?.pierce, gearShield: gear?.shield, gearEva: gear?.eva,
+    ammo: st.ammo, gearDef: gear?.def, gearSpeed: gear?.speed, gearCooldown: gear?.cooldown, gearPierce: gear?.pierce, gearShield: gear?.shield, gearEva: gear?.eva, gearHpFlat: gear?.hpFlat, gearDmgFlat: gear?.dmgFlat, gearSpeedFlat: gear?.speedFlat, gearCooldownFlat: gear?.cooldownFlat,
   };
   b.units.push(u);
   return u;
@@ -831,7 +831,7 @@ function moveTo(b: Battle, u: Unit, to: { x: number; z: number }, dt: number) {
   const groundPace = (u.tile.mud ? (st.mounted ? 0.58 : 0.8) : 1)
     * (u.tile.tree ? (st.mounted ? 0.78 : 0.92) : 1)
     * (u.tile.rock ? (st.mounted ? 0.84 : 0.93) : 1);
-  const v = Math.min(d, (has(u, 'block') ? 0.8 : 1) * relicPace(b, u) * st.speed * (1 + (u.gearSpeed ?? 0)) * groundPace * (st.mounted && u.tile.ramp >= 0 && !(u.side === 'ally' && rel(b, 'rope')) ? BATTLE.slopeSlow : 1) * dt);
+  const v = Math.min(d, (has(u, 'block') ? 0.8 : 1) * relicPace(b, u) * (st.speed * (1 + (u.gearSpeed ?? 0)) + (u.gearSpeedFlat ?? 0)) * groundPace * (st.mounted && u.tile.ramp >= 0 && !(u.side === 'ally' && rel(b, 'rope')) ? BATTLE.slopeSlow : 1) * dt);
   // a tree in the way: walk around it instead of into it
   for (const o of ghost ? [] : [...solidsNear(b, u.x, u.z), ...solidsNear(b, u.x + (dx / d) * 0.6, u.z + (dz / d) * 0.6)]) {
     const ox = o.x - u.x, oz = o.z - u.z, od = Math.hypot(ox, oz);
@@ -1055,12 +1055,12 @@ function strike(b: Battle, u: Unit, o: Unit) {
   const shoot = shooting(u, o);
   const blow = !shoot && st.melee ? st.melee : st; // a thrower or archer fighting hand to hand
   if (shoot && has(u, 'burst') && fire(b, u, 'burst')) u.burstUntil = b.t + 5;
-  u.cd = blow.cooldown * (1 - (u.gearCooldown ?? 0)) * (0.9 + b.rand() * 0.2) * pace(b, u, shoot);
+  u.cd = Math.max(0.25, blow.cooldown * (1 - (u.gearCooldown ?? 0)) - (u.gearCooldownFlat ?? 0)) * (0.9 + b.rand() * 0.2) * pace(b, u, shoot);
   const flame = shoot && fire(b, u, 'fireArrow');
   const shotEvent: Extract<BattleEvent, { type: 'shoot' }> | null = shoot ? { type: 'shoot', id: u.id, target: o.id, ...(flame ? { fire: true } : {}) } : null;
   b.events.push(shotEvent ?? { type: 'attack', id: u.id, target: o.id });
   if (shoot && u.ammo !== undefined) u.ammo--;
-  let dmg = u.power * blow.dmg * (1 + Math.max(0, u.tile.h - o.tile.h) * BATTLE.heightDmg * (shoot && u.highShot ? 2 : 1)) * might(b, u, shoot);
+  let dmg = (u.power * blow.dmg + (u.gearDmgFlat ?? 0)) * (1 + Math.max(0, u.tile.h - o.tile.h) * BATTLE.heightDmg * (shoot && u.highShot ? 2 : 1)) * might(b, u, shoot);
   if (!shoot && has(u, 'longHaft') && u.lastHit !== o.id) dmg *= 2;
   u.lastHit = o.id;
   if (shoot && has(u, 'marksman') && b.rand() < 0.2) dmg *= 2;
