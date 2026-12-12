@@ -398,7 +398,7 @@ export class View {
     };
     this.shake = Math.max(this.shake, 0.38);
     this.hitstop(0.045);
-    this.burst(z.clone().setY(target.position.y + 0.45), '#f4d18a', 18, 2.8, null, 0.06, 0.55, target.position.y);
+    this.burst(z.clone().setY(target.y + 0.45), '#f4d18a', 18, 2.8, null, 0.06, 0.55, target.y);
   }
 
   /** Advance animations and sync everything to the simulation. */
