@@ -298,17 +298,17 @@ export const wavesFor = (n: number) => WAVES.base.map((b, i) => b + (n - 1) * WA
 
 /** The route map of a chapter: steps of places to pick from, left to right, then the general alone. */
 export const ROUTE = {
-  rows: 12, // 11 steps and the general
+  rows: 10, // 9 selectable steps and the general
   lanes: 6,
   walkers: 5, // paths drawn across the grid; where they meet, the map joins, where they part, it branches
-  restRows: [5, 10], // every place in these steps is a village: one halfway, one before the general
-  eliteFrom: 4, // no elite in the first four steps
+  restRows: [4, 8], // fifth step: halfway village; ninth: final village before the general
+  eliteFrom: 3, // elites can appear from the fourth step
   eliteShare: 0.5, // of the places an elite may stand on
   villageShare: 0.24,
   villageStock: 3, // recruits a village can spare
   campShare: 0.1, eventShare: 0.12, // of the other places
   eliteCrowd: 0.85, // an elite island: one tier higher, and this many of the dead (its difficulty is tuned by number)
-  bossCrowd: 1, // the general's island: this many of the dead besides the general
+  bossCrowd: 1.08, // slightly denser final guard to preserve the climax in a shorter chapter
 };
 
 /** 진형: only the shape a group stands in when ordered somewhere; no effect on how hard anyone fights. Each soldier and hero keeps its own. */
@@ -366,7 +366,7 @@ export const HUTS = {
 };
 
 export const GOAL = {
-  row: 7, // the step that holds the three (after the halfway village)
+  row: 6, // the seventh step: one battle after the halfway village
   sealTime: 6, // seconds an ally must stand on a grave with no foe close to seal it
   sealReach: 1.6, sealGuard: 3, // how close the ally, how far the dead must be
   sealEvery: 10, // an unsealed grave sends more of the dead this often
