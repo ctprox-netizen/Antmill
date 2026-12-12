@@ -1229,7 +1229,7 @@ function terrain(island: Island) {
   const rockAt = (y: number, x: number) => c.copy(rockFoot).lerp(rockTop, Math.min(1, (y - SEA_Y) / (LEVEL + SHORE))).multiplyScalar(0.96 + 0.04 * Math.sin(y * 30 + x * 2)); // pale at the lip, cool at the foot, faintly layered
   for (let i = 0; i < pos.count; i++) {
     const x = pos.getX(i), y = pos.getY(i), z = pos.getZ(i);
-    const tile = island.tiles.get(key(fromWorld({ x, z })));
+    const tile = island.tiles.get(key(fromWorld(x, z)));
     const broad = 0.5 + 0.5 * Math.sin(x * 0.34 + Math.sin(z * 0.21) * 1.7 + island.seed * 0.07) * Math.cos(z * 0.29 - x * 0.13);
     c.copy(grass).lerp(grass2, 0.35 + 0.45 * broad);
     const scrub = 0.5 + 0.5 * Math.sin(x * 0.82 + Math.cos(z * 0.57) * 2.1) * Math.cos(z * 0.76 + island.seed * 0.11);
