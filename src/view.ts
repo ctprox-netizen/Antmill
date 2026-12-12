@@ -166,6 +166,14 @@ export class View {
     this.pops = [];
     for (const p of this.bits) this.scene.remove(p.m);
     this.bits = [];
+    // Projectiles live in the scene (not the battle world): remove and dispose them on every battle reset.
+    for (const bolt of this.bolts) {
+      this.scene.remove(bolt.mesh);
+      bolt.mesh.geometry.dispose();
+      const materials = Array.isArray(bolt.mesh.material) ? bolt.mesh.material : [bolt.mesh.material];
+      for (const material of materials) material.dispose();
+    }
+    this.bolts = [];
     for (const p of this.trails) { this.scene.remove(p.mesh); p.mesh.geometry.dispose(); (p.mesh.material as THREE.Material).dispose(); }
     this.trails = [];
     for (const p of this.dusts) { this.scene.remove(p.mesh); (p.mesh.material as THREE.Material).dispose(); }
@@ -425,7 +433,12 @@ export class View {
       const k = Math.min(1, bolt.t);
       bolt.mesh.position.copy(at(k));
       bolt.mesh.lookAt(at(Math.min(1.02, k + 0.02))); // nose along the flight
-      if (bolt.t >= 1) this.scene.remove(bolt.mesh);
+      if (bolt.t >= 1) {
+        this.scene.remove(bolt.mesh);
+        bolt.mesh.geometry.dispose();
+        const materials = Array.isArray(bolt.mesh.material) ? bolt.mesh.material : [bolt.mesh.material];
+        for (const material of materials) material.dispose();
+      }
     }
     this.bolts = this.bolts.filter((x) => x.t < 1);
 
