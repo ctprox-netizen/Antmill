@@ -838,8 +838,10 @@ function showStop(p: Place, said = '') {
     const scene = el('div', { className: 'camp-scene' },
       el('img', {
         className: 'camp-illustration',
-        src: `${import.meta.env.BASE_URL}assets/camp-night.webp`,
-        alt: '달빛 아래 천막 두 동과 중앙 모닥불이 있는 야영지'
+        src: `${import.meta.env.BASE_URL}assets/camp-night.svg`,
+        alt: '달빛 아래 천막 두 동과 중앙 모닥불이 있는 야영지',
+        loading: 'eager',
+        decoding: 'async'
       })
     );
     if (p.stock <= 0) {
@@ -883,6 +885,7 @@ function showStop(p: Place, said = '') {
       }
       proceed.disabled = false;
       proceed.textContent = action === 0 ? '훈련 진행' : '보급 진행';
+      (action === 0 ? forage : drill).blur();
     }
     $('village-hire').replaceChildren(scene,
       el('div', { className: 'camp-brief' },
@@ -1126,16 +1129,31 @@ const originTabs = (redo: () => void) => (Object.keys(ORIGINS) as (keyof typeof 
   el('button', { className: o === treeOrigin ? 'on' : '', onclick: () => { treeOrigin = o; redo(); } }, ORIGINS[o].name));
 /** One origin's promotion tree. From the title (the codex) a tap tells what a kind does; in a run it picks that kind in the roster. */
 function treeOf(origin: keyof typeof ORIGINS): HTMLElement {
-  const node = (k: UnitKind): HTMLElement => {
+  const node = (k: UnitKind, from?: UnitKind): HTMLElement => {
     const st = UNITS[k], mine = treeFromTitle ? [] : army.soldiers.filter((s) => s.kind === k);
+    const sources = !treeFromTitle && from ? army.soldiers.filter((s) => s.kind === from) : [];
+    const cost = from ? promoteCost(from, k) : 0;
+    const eligible = sources.filter((s) => s.xp >= cost).sort((a, b) => b.xp - a.xp);
     const ready = mine.some((s) => promotions(s).length);
-    const card = el('button', { className: `tnode t${st.tier}${mine.length || treeFromTitle ? ' own' : ''}${ready ? ' ready' : ''}`, disabled: !mine.length && !treeFromTitle,
-      onclick: () => { if (!treeFromTitle) { picked = { kind: k, count: mine.length }; backToRoster(); } else { unitCard(k); } } },
-      el('img', { src: portrait(k), alt: '' }), el('b', {}, st.name.replace(/^\S+ /, '')), el('small', {}, `${st.tier}티어 · ${finalKind(k) ? '완성 ★' : st.ranged ? '원거리' : '근접'}`),
-      ...(mine.length ? [el('i', {}, `×${mine.length}`)] : []), ...(finalKind(k) ? [el('em', { className: 'fast' }, `승급 ${MASTERY.fastXp}`)] : []));
-    card.title = st.note;
+    const locked = !treeFromTitle && !mine.length && sources.length > 0 && !eligible.length;
+    const card = el('button', {
+      className: `tnode t${st.tier}${mine.length || treeFromTitle ? ' own' : ''}${ready ? ' ready' : ''}${locked ? ' xp-locked' : ''}${eligible.length ? ' branch-ready' : ''}`,
+      disabled: !mine.length && !treeFromTitle && !eligible.length,
+      onclick: () => {
+        if (treeFromTitle) unitCard(k);
+        else if (mine.length) { picked = { kind: k, count: mine.length }; backToRoster(); }
+        else if (eligible[0]) openPromotion(eligible[0]);
+      }
+    },
+      el('img', { src: portrait(k), alt: '' }),
+      el('b', {}, st.name.replace(/^\\S+ /, '')),
+      el('small', {}, `${st.tier}티어 · ${finalKind(k) ? '완성 ★' : st.ranged ? '원거리' : '근접'}`),
+      ...(mine.length ? [el('i', {}, `×${mine.length}`)] : []),
+      ...(locked ? [el('em', { className: 'xp-locked-label' }, `경험치 ${Math.max(0, ...sources.map((s) => s.xp))}/${cost}`)] : []),
+      ...(finalKind(k) ? [el('em', { className: 'fast' }, `승급 ${MASTERY.fastXp}`)] : []));
+    card.title = locked ? `${UNITS[from!].name} 경험치 부족: ${Math.max(0, ...sources.map((s) => s.xp))}/${cost}` : st.note;
     const kids = PROMOTIONS[k] ?? [];
-    return el('div', { className: 'br' }, card, ...(kids.length ? [el('div', { className: 'kids' }, ...kids.map(node))] : []));
+    return el('div', { className: 'br' }, card, ...(kids.length ? [el('div', { className: 'kids' }, ...kids.map((child) => node(child, k)))] : []));
   };
   return node(ORIGINS[origin].recruit);
 }
@@ -1668,10 +1686,15 @@ $('coach-exit').onclick = () => {
 };
 
 function toast(text: string) {
-  $('toast').textContent = text;
-  $('toast').hidden = false;
+  const notice = $('toast');
+  notice.textContent = text;
+  notice.classList.toggle('battle-toast', fighting);
+  notice.hidden = false;
   clearTimeout(toastTimer);
-  toastTimer = window.setTimeout(() => ($('toast').hidden = true), 2500);
+  toastTimer = window.setTimeout(() => {
+    notice.hidden = true;
+    notice.classList.remove('battle-toast');
+  }, 2500);
 }
 
 // ---------- end of an island ----------
