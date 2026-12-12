@@ -2,6 +2,7 @@
 const S = 'fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"';
 export const ICONS = {
   swords: `<g ${S} stroke-width="2.2"><path d="M5 5l11 11M19 5L8 16"/><path d="M13 17.5l4.5-4.5M6.5 13l4.5 4.5" stroke-width="2.4"/><path d="M16.5 16.5l3 3M7.5 16.5l-3 3" stroke-width="2.8"/></g>`,
+  shield: `<path d="M12 2.8l8 3v5.6c0 5.1-3.3 8.5-8 10.2-4.7-1.7-8-5.1-8-10.2V5.8z" fill="currentColor" stroke="#24180f" stroke-width="1.4" stroke-linejoin="round"/><path d="M12 5.5v12" stroke="#ffffff88" stroke-width="1.2"/>`,
   house: `<path d="M3.5 11.5L12 4l8.5 7.5" ${S} stroke-width="2.2"/><path d="M6 11v9h4.5v-5h3v5H18v-9l-6-5.2z" fill="currentColor"/>`,
   tent: `<path d="M12 4L3 20h18z" ${S} stroke-width="2.2"/><path d="M12 11.5L9 20h6z" fill="currentColor"/>`,
   ask: `<path d="M9 9a3 3 0 1 1 4.2 2.8C12.4 12.3 12 13 12 14.2" ${S} stroke-width="2.6"/><circle cx="12" cy="18.3" r="1.6" fill="currentColor"/>`,
