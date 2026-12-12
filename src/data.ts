@@ -191,7 +191,7 @@ export const WAVES = {
   from: { charger: 1, shieldSkel: 2, archerSkel: 3, armoredSkel: 4, spearSkel: 4, shaman: 5 } as Partial<Record<UnitKind, number>>,
 };
 
-/** The dead grow stronger the further the run goes: tier 1 on the first islands, 2 from the 4th, 3 by the 9th. */
+/** The dead grow stronger smoothly: tier 1 early, tier 2 becomes standard by island 6, tier 3 by island 8. */
 /** 무게: how far a blow or a collision sends a body. Default 1. Bones fly; armour, shields and horses hold. */
 export const MASS: Partial<Record<UnitKind, number>> = {
   skeleton: 0.75, archerSkel: 0.7, shaman: 0.7, charger: 0.85, spearSkel: 1.1, shieldSkel: 1.3, armoredSkel: 1.5, general: 4,
@@ -203,7 +203,7 @@ export const MASS: Partial<Record<UnitKind, number>> = {
 
 export const FOES = {
   tierPower: 1.25, // health and damage, per tier above the first
-  count: 0.8, // how many of the dead rise, against the plan (fewer, but each stronger: see might)
+  count: 0.9, // more bodies reach the field; later islands also gain stronger tiers
   might: 1.15, // health and damage of every one of the dead but the general
   // tier 3 archers loose two arrows at once; tier 3 chargers charge again after every run-up
   generalFirst: 0.9,
@@ -237,7 +237,7 @@ export const GENERAL = {
 
 /** The tier of one of the dead on the nth island: 1 to 3, mixed on the islands in between. */
 export const foeTier = (n: number, rand: () => number) => {
-  const x = Math.min(2, Math.max(0, (n - 3) / 3));
+  const x = Math.min(2, Math.max(0, (n - 3) / 2.5));
   return Math.min(3, 1 + Math.floor(x) + (rand() < x - Math.floor(x) ? 1 : 0));
 };
 /** The tiers the dead can come in on the nth island, lowest and highest. */

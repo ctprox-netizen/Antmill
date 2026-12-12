@@ -52,6 +52,10 @@ test('전투 난도는 승리 횟수가 아니라 노드 진행도에 맞춰 오
   const averageTier = (host: typeof early) => host.tiers.flat().reduce((sum, tier) => sum + tier, 0) / host.tiers.flat().length;
   assert.ok(count(late) > count(early), 'later nodes field more enemies');
   assert.ok(averageTier(late) > averageTier(early), 'later nodes field higher-tier enemies');
+  assert.deepEqual(foeTiers(3), [1, 1], 'the opening stays entirely tier 1');
+  assert.deepEqual(foeTiers(4), [1, 2], 'tier 2 begins appearing after the opening');
+  assert.deepEqual(foeTiers(6), [2, 3], 'tier 2 is established by the middle');
+  assert.deepEqual(foeTiers(8), [3, 3], 'tier 3 is established before the final boss');
 });
 
 test('battles end, and nobody walks into the sea or over a cliff', () => {
