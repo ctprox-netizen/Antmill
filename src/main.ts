@@ -88,6 +88,7 @@ function showTitle() {
   view.setShift(Math.min(0.25, menu.right / innerWidth / 2));
 }
 $('version').textContent = `v${__VERSION__} · ${__BUILT__}`;
+$('update-version').textContent = `현재 버전 v${__VERSION__}`;
 $('new-run').onclick = () => { if (!load(localStorage) || confirm('진행 중인 원정을 버리고 새로 시작할까요?')) startNewMap(); };
 $('continue').onclick = () => {
   const saved = load(localStorage);
