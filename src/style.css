@@ -1599,10 +1599,11 @@ svg.ic { width: 1.2em; height: 1.2em; vertical-align: -0.24em; margin-right: .3e
 }
 
 
-/* Title menu: keep the six actions in two compact rows on the left. */
+/* Title menu: two vertical columns, three rows, compact and left-aligned. */
 #title nav {
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  width: min(286px, 68vw);
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-auto-flow: row;
+  width: min(230px, 62vw);
   gap: 5px;
 }
 #title nav button {
@@ -1611,7 +1612,7 @@ svg.ic { width: 1.2em; height: 1.2em; vertical-align: -0.24em; margin-right: .3e
   font-size: 13px;
 }
 #title nav button small { font-size: 9px; margin-top: 0; }
-.title-update { width: min(220px, 58vw); margin-top: 6px; }
+.title-update { width: min(180px, 52vw); margin-top: 6px; }
 .title-update #update-check {
   min-height: 38px;
   padding: 4px 10px;
@@ -1619,8 +1620,8 @@ svg.ic { width: 1.2em; height: 1.2em; vertical-align: -0.24em; margin-right: .3e
   text-align: left;
 }
 @media (max-height: 540px) {
-  #title nav { width: min(286px, 68vw); gap: 5px; }
+  #title nav { width: min(230px, 62vw); gap: 5px; }
   #title nav button { min-height: 34px; font-size: 12px; }
-  .title-update { width: min(220px, 58vw); margin-top: 5px; }
+  .title-update { width: min(180px, 52vw); margin-top: 5px; }
   .title-update #update-check { min-height: 34px; font-size: 13px; }
 }
