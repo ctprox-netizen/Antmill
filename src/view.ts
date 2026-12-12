@@ -393,7 +393,7 @@ export class View {
       fromFocus: this.focus.clone(),
       toFocus: new THREE.Vector3((a.x + z.x) * 0.5, 0, (a.z + z.z) * 0.5),
       fromZoom: this.camera.zoom,
-      toZoom: Math.min(3.2, this.camera.zoom * 1.55),
+      toZoom: Math.min(4.4, this.camera.zoom * 1.9),
       el,
     };
     this.shake = Math.max(this.shake, 0.38);

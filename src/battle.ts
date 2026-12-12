@@ -1495,7 +1495,7 @@ export function hurt(b: Battle, o: Unit, dmg: number, by: Unit, ranged: boolean,
     if (o.side === 'enemy' && by.side === 'ally') {
       const remaining = b.units.some((u) => u.side === 'enemy' && alive(u));
       const huntComplete = b.goal === 'hunt' && !!o.marked && !b.units.some((u) => u !== o && u.side === 'enemy' && u.marked && alive(u));
-      if (!remaining || huntComplete || (b.boss && !!o.gen)) b.events.push({ type: 'finisher', id: o.id, by: by.id, ranged });
+      if ((!remaining && b.wave >= b.waves.length) || huntComplete || (b.boss && !!o.gen)) b.events.push({ type: 'finisher', id: o.id, by: by.id, ranged });
     }
     // a shaman down: those it called back up fall with it, for good
     if (o.kind === 'shaman') for (const r of b.units) if (r.raisedBy === o.id && alive(r)) { r.hp = 0; r.fallen = true; b.events.push({ type: 'fall', id: r.id }); }
