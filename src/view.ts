@@ -388,12 +388,18 @@ export class View {
     el.textContent = '마무리';
     this.overlay.append(el);
     const a = by.root.position, z = target.root.position;
+    // For arrows and other ranged kills, frame the impact itself; centring the
+    // midpoint to a distant archer pulls the close-up away from the actual finish.
+    const ranged = this.b?.units.find((u) => u.id === byId);
+    const isRanged = ranged ? UNITS[ranged.kind].ranged : false;
+    const focusX = isRanged ? z.x : (a.x + z.x) * 0.5;
+    const focusZ = isRanged ? z.z : (a.z + z.z) * 0.5;
     this.finisher = {
       t: 0,
       fromFocus: this.focus.clone(),
-      toFocus: new THREE.Vector3((a.x + z.x) * 0.5, 0, (a.z + z.z) * 0.5),
+      toFocus: new THREE.Vector3(focusX, 0, focusZ),
       fromZoom: this.camera.zoom,
-      toZoom: Math.min(4.4, this.camera.zoom * 1.9),
+      toZoom: Math.min(3.2, Math.max(2.2, this.camera.zoom * 1.45)),
       el,
     };
     this.shake = Math.max(this.shake, 0.38);
@@ -544,10 +550,8 @@ export class View {
       const k = Math.min(1, bolt.t);
       bolt.mesh.position.copy(at(k));
       bolt.mesh.lookAt(at(Math.min(1.02, k + 0.02))); // nose along the flight
-      if (bolt.finisher && !this.finisher) {
-        this.focus.lerp(bolt.mesh.position, 1 - Math.exp(-dt * 9));
-        this.camera.zoom = THREE.MathUtils.lerp(this.camera.zoom, 2.8, 1 - Math.exp(-dt * 5));
-      }
+      // Keep the battle camera steady during the arrow flight. The finisher
+      // camera starts only on impact and frames the actual defeated target.
       if (bolt.t >= 1) {
         if (bolt.finisher) this.playFinisher(bolt.shooterId, bolt.targetId);
         this.scene.remove(bolt.mesh);

@@ -89,6 +89,35 @@ function showTitle() {
   view.setShift(Math.min(0.25, menu.right / innerWidth / 2));
 }
 $('version').textContent = `v${__VERSION__} · ${__BUILT__}`;
+function confirmAbandonExpedition(): Promise<boolean> {
+  return new Promise((resolve) => {
+    const overlay = el('div', { className: 'game-confirm-overlay' });
+    const dialog = el('section', { className: 'game-confirm-dialog', role: 'dialog', ariaModal: 'true', ariaLabel: '원정 포기 확인' });
+    const crest = el('div', { className: 'game-confirm-crest', ariaHidden: 'true' }, '⚑');
+    const kicker = el('small', { className: 'game-confirm-kicker' }, 'RETREAT ORDERS');
+    const title = el('h2', {}, '원정을 포기할까요?');
+    const message = el('p', {}, '지금까지의 원정 기록과 진행 상황이 사라집니다. 정말 물러나시겠습니까?');
+    const actions = el('div', { className: 'game-confirm-actions' });
+    const cancel = el('button', { type: 'button', className: 'game-confirm-cancel' }, '계속 원정하기');
+    const accept = el('button', { type: 'button', className: 'primary game-confirm-accept' }, '원정 포기');
+    let settled = false;
+    const finish = (answer: boolean) => {
+      if (settled) return;
+      settled = true;
+      overlay.remove();
+      resolve(answer);
+    };
+    cancel.onclick = () => finish(false);
+    accept.onclick = () => finish(true);
+    overlay.addEventListener('click', (event) => { if (event.target === overlay) finish(false); });
+    dialog.append(crest, kicker, title, message, actions);
+    actions.append(cancel, accept);
+    overlay.append(dialog);
+    document.body.append(overlay);
+    cancel.focus();
+  });
+}
+
 function confirmNewExpedition(): Promise<boolean> {
   return new Promise((resolve) => {
     const overlay = el('div', { className: 'game-confirm-overlay' });
@@ -1751,7 +1780,9 @@ let endStep = () => false;
 $('next').onclick = () => { if (endStep()) return; if (army.offer?.length) return showSpoils(); if (finished(army.route)) nextChapter(army); showMap(); };
 $('again').onclick = () => showTitle(); // after a loss the run is kept at the place: 이어하기 brings the fight back
 $('retry').onclick = () => showSetup(true);
-$('give-up').onclick = () => { if (confirm('원정을 포기할까요? 이 원정은 사라집니다.')) { drop(); showTitle(); } };
+$('give-up').onclick = async () => {
+  if (await confirmAbandonExpedition()) { drop(); showTitle(); }
+};
 /** The banner's crest after a win: a shield between two wings. */
 const CREST = `<svg viewBox="0 0 200 90"><g fill="url(#cg)" stroke="#8a5e1a" stroke-width="1.6">
   ${[0, 1].map((m) => `<g transform="${m ? 'translate(200 0) scale(-1 1)' : ''}"><path d="M78 52C58 50 30 40 8 14c10 4 18 5 26 4-4-3-7-6-9-10 12 6 24 8 34 8-3-3-5-6-6-9 12 8 22 12 31 13z"/><path d="M80 60C60 62 38 58 18 44c10 1 18 0 25-2-3-1-6-3-8-5 14 3 28 3 40 0z"/></g>`).join('')}
