@@ -528,6 +528,33 @@ function roll() {
           el('b', { className: 'draw-hero-name' }, c.title),
           el('small', { className: 'draw-unit-type' }, tier))),
       el('span', { className: 'draw-check' }, '선택됨'));
+    // Apply the two-line identity layout inline so accumulated/late-loaded card CSS
+    // cannot put the hero name and troop type back onto one row.
+    const copy = b.querySelector('.draw-copy') as HTMLElement | null;
+    const identity = b.querySelector('.draw-identity') as HTMLElement | null;
+    const heroName = b.querySelector('.draw-hero-name') as HTMLElement | null;
+    const unitType = b.querySelector('.draw-unit-type') as HTMLElement | null;
+    if (copy) {
+      copy.style.setProperty('display', 'flex', 'important');
+      copy.style.setProperty('flex-direction', 'column', 'important');
+      copy.style.setProperty('align-items', 'flex-start', 'important');
+    }
+    if (identity) {
+      identity.style.setProperty('display', 'flex', 'important');
+      identity.style.setProperty('flex-direction', 'column', 'important');
+      identity.style.setProperty('align-items', 'flex-start', 'important');
+      identity.style.setProperty('width', '100%', 'important');
+    }
+    for (const line of [heroName, unitType]) {
+      if (line) {
+        line.style.setProperty('display', 'block', 'important');
+        line.style.setProperty('position', 'static', 'important');
+        line.style.setProperty('float', 'none', 'important');
+        line.style.setProperty('width', '100%', 'important');
+        line.style.setProperty('grid-column', 'auto', 'important');
+        line.style.setProperty('grid-row', 'auto', 'important');
+      }
+    }
     b.style.animationDelay = `${i * 0.12}s`;
     return b;
   }));
