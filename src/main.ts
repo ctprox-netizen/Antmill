@@ -467,6 +467,7 @@ type Pick = { hero: Hero } | { kind: UnitKind; count?: number; stars?: number; s
 
 function stage(into: string, p: Pick | null, extra: Node[] = []) {
   $(into).querySelector('.model')!.append(preview.canvas);
+  preview.refresh();
   const box = $(into).querySelector('.stats')!;
   if (!p) return box.replaceChildren(el('p', { className: 'hint' }, '목록에서 병사를 고르세요'));
   const h = 'hero' in p ? p.hero : null;
