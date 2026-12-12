@@ -3273,3 +3273,111 @@ button { font-weight: 600; letter-spacing: -0.02em; }
   #village.camp-encounter .camp-scene { height:clamp(105px,23vh,145px); }
   #village.camp-encounter .camp-action { min-height:60px; }
 }
+
+
+/* Merchant encounter: illustrated trader stall with the campaign parchment/brass language. */
+#village.merchant-shop {
+  width: min(1000px, calc(100% - 24px));
+  max-height: calc(100% - 24px);
+  padding: 18px;
+  gap: 9px;
+  border: 2px solid #9a713b;
+  border-radius: 14px;
+  background:
+    radial-gradient(ellipse at 50% 0%, rgba(255,246,216,.92), transparent 58%),
+    repeating-linear-gradient(0deg, rgba(111,75,36,.035) 0 1px, transparent 1px 5px),
+    linear-gradient(145deg,#ead8b2,#d8bd8d 52%,#c9a878);
+  box-shadow: inset 0 0 0 3px rgba(255,244,211,.55), inset 0 0 28px rgba(91,55,22,.22), 0 14px 40px #090704aa;
+}
+#village.merchant-shop #village-title {
+  color:#392817; text-shadow:0 1px #fff0cf; font-size:23px; letter-spacing:.03em;
+}
+#village.merchant-shop #village-text { color:#5b452c; font-size:13px; margin:0; }
+#village-hire.merchant-market {
+  grid-template-columns:minmax(0,1.12fr) minmax(190px,.92fr) minmax(210px,1fr);
+  gap:10px;
+}
+.merchant-vendor,.merchant-goods,.merchant-detail {
+  border:1px solid #9a713b;
+  border-radius:9px;
+  background:linear-gradient(145deg,#f5e8c9,#dfc79c 72%,#cdb184);
+  box-shadow:inset 0 0 0 2px rgba(255,248,224,.62), inset 0 0 18px rgba(100,66,31,.16), 0 3px 8px #4c321c33;
+}
+.merchant-vendor { padding:0; background:#26302a; }
+.merchant-vendor-art {
+  position:absolute; inset:0; display:block; width:100%; height:100%;
+  object-fit:contain; object-position:center; background:linear-gradient(180deg,#192536,#38402c);
+}
+.merchant-vendor-plaque {
+  position:relative; z-index:1; width:calc(100% - 18px); margin: auto 9px 9px;
+  display:flex; flex-direction:column; align-items:center; gap:2px; padding:7px 8px;
+  border:1px solid #a67b3d; border-radius:5px;
+  color:#382515; background:linear-gradient(180deg,#f5e5bf,#d7b77d);
+  box-shadow:0 2px 7px #160d0780,inset 0 0 0 1px #fff1cf;
+  text-shadow:0 1px #fff0ca;
+}
+.merchant-vendor-plaque b {font-size:14px}
+.merchant-vendor-plaque small {font-size:10px;color:#725333}
+.merchant-goods { background:linear-gradient(150deg,#f2e4c4,#d8c094); padding:9px; }
+.merchant-item {
+  color:#382818; border:1px solid #a17a43; border-radius:7px;
+  background:linear-gradient(160deg,#fff2d4,#e0c18a 75%,#c9a56d);
+  box-shadow:inset 0 0 0 2px rgba(255,249,228,.58),0 2px 4px #68451f33;
+}
+.merchant-item.selected {
+  border:2px solid #8b5b1e; background:linear-gradient(160deg,#fff4d6,#e7c47e);
+  box-shadow:inset 0 0 0 1px #fff2c8,0 0 0 2px #c58d39,0 3px 9px #67431655;
+}
+.merchant-item .art,.merchant-relic-art {
+  border:1px solid #a47a3f;
+  background:radial-gradient(circle,#f8e5b3,#c9a56a 72%);
+  box-shadow:inset 0 0 0 2px #fff0cc,0 2px 5px #63431f44;
+}
+.merchant-item b { color:#392817; }
+.merchant-item small,.merchant-price b { color:#87551c; }
+.merchant-item span,.merchant-price { color:#705638; }
+.merchant-detail { color:#3a2919; background:linear-gradient(155deg,#f6e9cc,#dfc69a); }
+.merchant-detail>small,.merchant-detail p { color:#60482c; }
+.merchant-detail h2 { color:#382515; }
+.merchant-rarity { color:#80531d; }
+.merchant-detail .merchant-drawback { color:#994c32; }
+.merchant-fit { color:#41633a; }
+.merchant-price { border-top:1px solid #b99a68; }
+.merchant-buy { min-height:46px; border:1px solid #80551f; color:#38220d;
+  background:linear-gradient(180deg,#f9df9b,#d6a64e 58%,#ad762c);
+  box-shadow:inset 0 1px #fff0bf,0 2px 5px #4b2e1755; font-weight:900;
+}
+.merchant-buy:disabled { filter:grayscale(.65); opacity:.55; }
+#village.merchant-shop footer {
+  flex-shrink:0; gap:10px; padding-top:8px; border-top:1px solid #b99a68;
+  color:#46321d;
+}
+#village.merchant-shop #village-gold {
+  min-width:0; color:#4e3923; font-weight:800; font-size:13px; line-height:1.35;
+}
+#village.merchant-shop #leave {
+  min-height:44px; min-width:104px; padding:8px 20px;
+  border:1px solid #80551f; color:#38220d;
+  background:linear-gradient(180deg,#f9df9b,#d6a64e 58%,#ad762c);
+  box-shadow:inset 0 1px #fff0bf,0 2px 5px #4b2e1755;
+}
+@media(max-width:700px) {
+  #village.merchant-shop { padding:11px; gap:6px; }
+  #village-hire.merchant-market { grid-template-columns:minmax(0,1fr) minmax(0,1fr); grid-template-rows:minmax(112px,.82fr) minmax(0,1.18fr); }
+  .merchant-vendor { grid-column:1/-1; min-height:112px; }
+  .merchant-vendor-art { object-fit:cover; object-position:center 54%; }
+  .merchant-vendor-plaque { width:auto; margin:0 7px 7px auto; padding:5px 9px; }
+  .merchant-vendor-plaque b {font-size:12px}
+  .merchant-vendor-plaque small {font-size:9px}
+  .merchant-goods,.merchant-detail { min-height:0; }
+  .merchant-item { min-height:116px; }
+  #village.merchant-shop footer { align-items:center; }
+  #village.merchant-shop #village-gold { font-size:11px; }
+  #village.merchant-shop #leave { min-width:86px; min-height:42px; padding:7px 13px; }
+}
+@media(max-height:560px) {
+  #village.merchant-shop { padding:8px 12px; gap:5px; }
+  #village-hire.merchant-market { min-height:0; }
+  .merchant-item { min-height:100px; }
+  .merchant-vendor-plaque { padding:4px 8px; }
+}
