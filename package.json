@@ -1,6 +1,6 @@
 {
   "name": "isles",
-  "version": "0.90.26",
+  "version": "0.90.27",
   "scripts": {
     "dev": "vite",
     "build": "tsc --noEmit && vite build",
