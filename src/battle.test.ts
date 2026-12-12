@@ -112,6 +112,7 @@ test('infantry roles: spears intercept cavalry, shields guard their post, mobile
     const u = b.units.find((x) => x.side === 'ally' && !x.hero)!;
     u.kind = 'shieldbearer'; u.hp = u.maxHp = UNITS.shieldbearer.hp;
     u.post = { x: u.x - 1, z: u.z }; u.think = 0; u.cd = 1e9; u.foe = null;
+    b.units = [u];
     const add = (id: number, x: number) => b.units.push({ ...u, id, side: 'enemy', kind: 'skeleton', armyId: 0, hero: false,
       hp: UNITS.skeleton.hp, maxHp: UNITS.skeleton.hp, x, tile: tileAt(b, x, u.z)!, post: null, foe: null, target: null,
       think: 1e9, cd: 1e9, stun: 1e9, rising: 0, march: false, route: null });
