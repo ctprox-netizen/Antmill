@@ -1,0 +1,56 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1600 900" role="img" aria-labelledby="title desc">
+<title id="title">Moonlit medieval camp</title><desc id="desc">A quiet medieval army camp at night, with canvas tents, a warm campfire, bedrolls, distant hills and a starry sky.</desc>
+<defs>
+ <linearGradient id="sky" x2="0" y2="1"><stop stop-color="#101c31"/><stop offset=".55" stop-color="#28384a"/><stop offset="1" stop-color="#78604a"/></linearGradient>
+ <linearGradient id="ground" x2="0" y2="1"><stop stop-color="#65513b"/><stop offset="1" stop-color="#211d1a"/></linearGradient>
+ <linearGradient id="canvas" x2="1" y2="1"><stop stop-color="#d0b987"/><stop offset=".5" stop-color="#8f744c"/><stop offset="1" stop-color="#55452f"/></linearGradient>
+ <radialGradient id="glow"><stop stop-color="#ffd98a" stop-opacity=".9"/><stop offset=".35" stop-color="#f59b42" stop-opacity=".38"/><stop offset="1" stop-color="#f59b42" stop-opacity="0"/></radialGradient>
+ <linearGradient id="fire" x2="0" y2="1"><stop stop-color="#fff1b0"/><stop offset=".35" stop-color="#ffb344"/><stop offset="1" stop-color="#b83b1e"/></linearGradient>
+ <filter id="soft"><feGaussianBlur stdDeviation="20"/></filter>
+ <filter id="shadow"><feGaussianBlur stdDeviation="9"/></filter>
+</defs>
+<rect width="1600" height="900" fill="url(#sky)"/>
+<circle cx="1280" cy="150" r="72" fill="#e8dfc4" opacity=".88"/><circle cx="1305" cy="128" r="72" fill="#1a293c"/>
+<g fill="#f3e6c5" opacity=".8"><circle cx="160" cy="120" r="3"/><circle cx="330" cy="210" r="2"/><circle cx="510" cy="95" r="3"/><circle cx="720" cy="170" r="2"/><circle cx="920" cy="85" r="2"/><circle cx="1080" cy="235" r="3"/><circle cx="1450" cy="280" r="2"/><circle cx="1510" cy="90" r="2"/><circle cx="80" cy="310" r="2"/></g>
+<path d="M0 520 180 420 320 485 510 360 690 500 900 390 1080 500 1260 365 1450 480 1600 390V900H0Z" fill="#25313a"/>
+<path d="M0 590 190 500 360 570 560 455 760 580 960 470 1180 575 1400 470 1600 560V900H0Z" fill="#354039"/>
+<ellipse cx="800" cy="700" rx="780" ry="170" fill="#1a1b19" opacity=".45" filter="url(#shadow)"/>
+<path d="M0 610 Q360 540 700 625T1600 600V900H0Z" fill="url(#ground)"/>
+<path d="M0 720Q350 665 650 720T1200 710T1600 700V900H0Z" fill="#30271f" opacity=".6"/>
+<!-- left tent -->
+<g transform="translate(155 390)">
+ <ellipse cx="225" cy="380" rx="260" ry="38" fill="#111614" opacity=".45"/>
+ <path d="M0 365 205 10 430 365Z" fill="url(#canvas)" stroke="#30271f" stroke-width="13"/>
+ <path d="M205 10 222 365H0Z" fill="#d2bd91" opacity=".32"/>
+ <path d="M205 10 430 365H222Z" fill="#40372a" opacity=".48"/>
+ <path d="M158 365 205 214 257 365Z" fill="#211d18" stroke="#59452e" stroke-width="8"/>
+ <path d="M205 10V365" stroke="#e1c99a" stroke-width="8" opacity=".7"/>
+ <path d="M-5 365H435" stroke="#2b241c" stroke-width="17"/>
+ <path d="M12 350 205 22 418 350" fill="none" stroke="#d9c397" stroke-width="5" opacity=".6"/>
+</g>
+<!-- right tent -->
+<g transform="translate(1080 435) scale(.82)">
+ <ellipse cx="220" cy="345" rx="250" ry="32" fill="#111614" opacity=".42"/>
+ <path d="M0 335 205 12 430 335Z" fill="#90764f" stroke="#2d261d" stroke-width="14"/>
+ <path d="M205 12 220 335H0Z" fill="#c5ae80" opacity=".35"/>
+ <path d="M205 12 430 335H220Z" fill="#40372a" opacity=".5"/>
+ <path d="M160 335 205 210 260 335Z" fill="#211d18" stroke="#5b472f" stroke-width="8"/>
+ <path d="M205 12V335" stroke="#d9c397" stroke-width="7" opacity=".65"/>
+ <path d="M-5 335H435" stroke="#2b241c" stroke-width="16"/>
+</g>
+<!-- campfire light and stones -->
+<ellipse cx="800" cy="700" rx="330" ry="205" fill="url(#glow)" filter="url(#soft)"/>
+<ellipse cx="800" cy="716" rx="145" ry="32" fill="#171614" opacity=".8"/>
+<g fill="#62594a" stroke="#29251f" stroke-width="8"><ellipse cx="680" cy="720" rx="31" ry="18"/><ellipse cx="735" cy="744" rx="35" ry="17"/><ellipse cx="815" cy="748" rx="38" ry="18"/><ellipse cx="885" cy="720" rx="31" ry="18"/><ellipse cx="920" cy="690" rx="26" ry="16"/><ellipse cx="700" cy="680" rx="24" ry="15"/></g>
+<path d="M750 724 850 688M758 688 850 728" stroke="#493020" stroke-width="18" stroke-linecap="round"/>
+<path d="M770 718Q720 655 785 600Q785 653 811 628Q850 570 842 650Q895 685 824 724Z" fill="url(#fire)"/>
+<path d="M790 710Q775 664 811 630Q806 673 829 680Q835 705 814 718Z" fill="#fff0b1"/>
+<!-- bedrolls and packs -->
+<g><path d="M390 770q50-40 105 0l-10 35h-95Z" fill="#746045" stroke="#30251c" stroke-width="7"/><rect x="1180" y="755" width="112" height="62" rx="18" fill="#65533a" stroke="#2b241c" stroke-width="8"/><path d="M1190 770h92" stroke="#b59a68" stroke-width="8"/></g>
+<!-- silhouettes of resting soldiers -->
+<g fill="#171c1d"><path d="M545 700q-10-58 22-78 28-10 45 24l-8 62Z"/><circle cx="574" cy="606" r="24"/><path d="M525 696q-28 16-42 48h124q-14-35-43-48Z"/><path d="M1005 697q-4-48 25-68 29-10 45 24l-4 58Z"/><circle cx="1035" cy="615" r="22"/><path d="M984 701q-20 14-36 43h120q-15-34-42-43Z"/></g>
+<g fill="#d49a52" opacity=".5"><circle cx="565" cy="644" r="5"/><circle cx="1027" cy="651" r="5"/></g>
+<!-- foreground grass -->
+<g stroke="#9a8056" stroke-width="5" stroke-linecap="round" opacity=".6"><path d="M70 850l-12-45m12 45 17-38m132 55-6-40m6 40 18-32m110 40-12-42m12 42 21-35m1030 40-12-48m12 48 20-37m135 42-8-42m8 42 18-34m110 39-14-45m14 45 22-33"/></g>
+<rect x="0" y="0" width="1600" height="900" fill="none" stroke="#d7bc85" stroke-opacity=".15" stroke-width="8"/>
+</svg>
