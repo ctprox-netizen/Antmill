@@ -377,7 +377,7 @@ function unitCard(k: UnitKind, power = 1, sub?: string, pic = portrait(k), targe
     const viewportHeight = document.documentElement.clientHeight || window.innerHeight;
     // Always place the information card above the clicked model, using the model's top edge.
     const left = Math.max(margin, Math.min(viewportWidth - r.width - margin, anchor.x - r.width / 2));
-    const top = Math.max(margin, anchor.y - r.height - 10);
+    const top = anchor.y - r.height - 10; // Never drop the card over the model; clip only if the model is at the very top edge.
     wrap.classList.add('map-unit-tooltip-above');
     wrap.style.left = `${left}px`;
     wrap.style.top = `${top}px`;
