@@ -7,6 +7,7 @@ export interface Tile extends Hex {
   ramp: number; // -1, or the direction (DIRS index) of the higher neighbour this ramp climbs to
   coast: boolean; // touching the sea (level 0, except along a pass's ridges)
   tree: boolean;
+  rock?: boolean; // exposed boulders: physical cover and a small movement obstacle
   mud?: boolean; // soft wet ground: slows movement, especially mounted units
   wall: boolean; // a building: nobody walks or shoots through it
 }
@@ -51,7 +52,7 @@ export function makeIsland(seed: number, field: Field = 'coast', closeOpening = 
   };
   let valley: Tile[] = [];
   if (field === 'coast' || field === 'forest') for (let i = 1 + Math.floor(rand() * 2); i > 0; i--) blob(2, 1);
-  if (field === 'meadow') blob(1, 1);
+  if (field === 'meadow' || field === 'marsh') blob(1, 1);
   if (field === 'pass') {
     // ridges everywhere, even down to the sea, with one winding valley cut from rim to rim
     for (const t of tiles.values()) t.h = 2;
@@ -135,13 +136,24 @@ export function makeIsland(seed: number, field: Field = 'coast', closeOpening = 
   // graves and buildings so the opening remains fair and routes stay readable.
   const wet = ground.filter((t) => t.h === 0 && !t.wall && !t.tree && !keep.has(t));
   const mudCentres: Tile[] = [];
-  for (let i = 0; i < 2 && wet.length; i++) {
+  const mudCount = field === 'marsh' ? 9 : field === 'meadow' ? 3 : field === 'forest' || field === 'coast' ? 1 : 0;
+  for (let i = 0; i < mudCount && wet.length; i++) {
     const centre = wet.splice(Math.floor(rand() * wet.length), 1)[0];
     mudCentres.push(centre);
   }
   for (const t of ground) {
     if (t.h !== 0 || t.wall || t.tree || keep.has(t)) continue;
-    if (mudCentres.some((c) => dist(c, t) <= 1) && rand() < 0.82) t.mud = true;
+    const radius = field === 'marsh' ? 2 : 1;
+    const chance = field === 'marsh' ? 0.94 : 0.82;
+    if (mudCentres.some((c) => dist(c, t) <= radius) && rand() < chance) t.mud = true;
+  }
+
+  // Exposed boulders distinguish rocky coasts and passes from wooded obstacles.
+  // They are kept off the camp/grave approaches and do not close an entire hex tile.
+  const rockChance = field === 'pass' ? 0.16 : field === 'coast' ? 0.075 : field === 'meadow' ? 0.025 : 0;
+  for (const t of ground) {
+    if (t.coast || t.wall || t.tree || t.mud || keep.has(t) || (field === 'pass' && t.h < 1)) continue;
+    if (rand() < rockChance) t.rock = true;
   }
 
   return { seed, field, tiles, camp, graves };
