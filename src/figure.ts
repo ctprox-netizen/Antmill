@@ -593,8 +593,8 @@ export class Figure {
     let options: Move[];
     if (this.horse && !this.ranged) options = ['stab', 'lanceDrive', 'lanceSweep'];
     else if (this.spec.weapon === 'spear' || this.spec.weapon === 'pike') options = ['stab', 'deepStab', 'spearSweep'];
-    else if (['axe', 'bigaxe', 'axes'].includes(this.spec.weapon)) options = ['chop', 'sweep', 'heavySpin'];
-    else if (this.twoHanded) options = ['stab', 'deepStab', 'spearSweep'];
+    else if (['axe', 'bigaxe', 'axes', 'greatsword'].includes(this.spec.weapon)) options = ['chop', 'sweep', 'heavySpin'];
+    else if (this.twoHanded) options = ['chop', 'sweep', 'upper'];
     else if (this.stabber) options = ['stab', 'deepStab', 'spearSweep'];
     else options = SWINGS;
     this.play(this.chooseAttack(options));
@@ -602,6 +602,8 @@ export class Figure {
   }
   /** Ranged units use three distinct draw, brace and release motions. */
   shoot() {
+    // A thrown javelin must keep its release frame; bow and crossbow users can vary their draw.
+    if (this.spec.weapon === 'javelins') { this.play('shoot'); return; }
     this.play(this.chooseAttack(['shoot', 'shootBrace', 'shootTwist']));
   }
   get attackStyle(): Move | null { return this.move; }
@@ -837,88 +839,93 @@ export class Figure {
     if (this.move) {
       this.t += dt;
       const k = clamp01((this.t * this.tempo) / LENGTH[this.move]);
-      // anticipation, then the blow: wind rises 0..0.35 and lets go by 0.5; strike lands 0.35..0.6 and eases back
-      const wind = k < 0.35 ? ease(k / 0.35) : 1 - ease(clamp01((k - 0.35) / 0.15));
-      const strike = k < 0.35 ? 0 : k < 0.6 ? ease((k - 0.35) / 0.25) : 1 - ease((k - 0.6) / 0.4);
-      const squash = () => { sy *= 1 - 0.1 * wind + 0.09 * strike; sxz *= 1 + 0.06 * wind - 0.03 * strike; };
+      // Five readable beats within the existing move duration: load, accelerate, impact, follow-through, recover.
+      const wind = ease(clamp01(k / 0.28)) * (1 - ease(clamp01((k - 0.3) / 0.12)));
+      const strike = ease(clamp01((k - 0.28) / 0.2)) * (1 - ease(clamp01((k - 0.58) / 0.14)));
+      const follow = ease(clamp01((k - 0.48) / 0.14)) * (1 - ease(clamp01((k - 0.82) / 0.18)));
+      const recover = ease(clamp01((k - 0.76) / 0.24));
+      const squash = () => { sy *= 1 - 0.1 * wind + 0.09 * strike + 0.025 * follow; sxz *= 1 + 0.06 * wind - 0.03 * strike; };
       switch (this.move) {
-        case 'chop': // overhead, stepping into it
-          armR.rotation.x = -1.1 * wind + 1.6 * strike;
-          body.position.z += 0.26 * strike - 0.06 * wind;
-          body.rotation.x += 0.2 * strike - 0.1 * wind;
-          if (head) head.rotation.x += 0.22 * strike - 0.12 * wind;
+        case 'chop': // lift high, drop through the target, then let the heavy blade carry past the body
+          armR.rotation.x = -1.1 * wind + 1.6 * strike - 0.22 * follow;
+          armR.rotation.z += 0.08 * follow;
+          body.position.z += 0.26 * strike + 0.07 * follow - 0.06 * wind;
+          body.rotation.x += 0.2 * strike - 0.1 * wind - 0.07 * follow;
+          body.rotation.y -= 0.12 * follow;
+          if (head) head.rotation.x += 0.22 * strike - 0.12 * wind - 0.05 * follow;
           squash();
           break;
-        case 'sweep': // weapon level, swung across the body with a twist of the hips
-          armR.rotation.x = 1.35 * Math.min(1, k * 4) * (1 - ease(clamp01((k - 0.75) / 0.25)));
-          armR.rotation.y = 1.1 * wind - 1.4 * strike;
-          body.rotation.y += 0.45 * wind - 0.55 * strike;
-          if (head) head.rotation.y -= (0.45 * wind - 0.55 * strike) * 0.6;
-          body.position.z += 0.18 * strike;
+        case 'sweep': // hips lead the cut; shoulders and blade continue a fraction after the torso
+          armR.rotation.x = 1.35 * Math.min(1, k * 4) * (1 - ease(clamp01((k - 0.75) / 0.25))) - 0.12 * follow;
+          armR.rotation.y = 1.1 * wind - 1.4 * strike - 0.18 * follow;
+          body.rotation.y += 0.45 * wind - 0.55 * strike + 0.16 * follow;
+          body.rotation.z += 0.045 * follow;
+          if (head) head.rotation.y -= (0.45 * wind - 0.55 * strike) * 0.6 + 0.08 * follow;
+          body.position.z += 0.18 * strike + 0.045 * follow;
           squash();
           break;
-        case 'upper': // from low and behind, up and through, rising on the toes
-          armR.rotation.x = 2.2 * wind - 0.5 * strike;
-          body.position.y += 0.09 * strike - 0.04 * wind;
-          body.position.z += 0.2 * strike;
-          body.rotation.x += 0.15 * wind - 0.1 * strike;
-          if (head) head.rotation.x += 0.1 * wind - 0.18 * strike;
+        case 'upper': // rise from the legs, carry the blade upward, then settle the shoulders
+          armR.rotation.x = 2.2 * wind - 0.5 * strike - 0.16 * follow;
+          body.position.y += 0.09 * strike + 0.025 * follow - 0.04 * wind;
+          body.position.z += 0.2 * strike + 0.04 * follow;
+          body.rotation.x += 0.15 * wind - 0.1 * strike - 0.06 * follow;
+          if (head) head.rotation.x += 0.1 * wind - 0.18 * strike - 0.04 * follow;
           squash();
           break;
-        case 'stab': // level the spear, draw back, thrust with the whole body
-          armR.rotation.x = 1.3 * Math.min(1, k * 4) * (1 - ease(clamp01((k - 0.7) / 0.3)));
-          if (this.sculpted) body.position.z += 0.16 * strike - 0.05 * wind; // a model's arm stays on its shoulder: the body carries the thrust (the arm reaches in poseWeapon)
-          else armR.position.z += -0.12 * wind + 0.38 * strike;
-          body.position.z += 0.2 * strike - 0.05 * wind;
-          body.rotation.x += 0.14 * strike;
-          if (head) head.rotation.x += 0.14 * strike;
+        case 'stab': // draw the point back, drive from the rear foot, then absorb the extension
+          armR.rotation.x = 1.3 * Math.min(1, k * 4) * (1 - ease(clamp01((k - 0.7) / 0.3))) - 0.1 * follow;
+          if (this.sculpted) body.position.z += 0.16 * strike - 0.05 * wind;
+          else armR.position.z += -0.12 * wind + 0.38 * strike - 0.04 * follow;
+          body.position.z += 0.2 * strike + 0.04 * follow - 0.05 * wind;
+          body.rotation.x += 0.14 * strike - 0.055 * follow;
+          if (head) head.rotation.x += 0.14 * strike - 0.04 * follow;
           squash();
           break;
         case 'deepStab': // pull the point back, sink the hips, then drive forward off the rear foot
-          armR.rotation.x = 0.95 * wind - 0.82 * strike;
-          armR.position.z += -0.08 * wind + 0.18 * strike;
-          body.position.z += 0.32 * strike - 0.07 * wind;
+          armR.rotation.x = 0.95 * wind - 0.82 * strike - 0.12 * follow;
+          armR.position.z += -0.08 * wind + 0.18 * strike - 0.035 * follow;
+          body.position.z += 0.32 * strike + 0.055 * follow - 0.07 * wind;
           body.position.y -= 0.045 * wind;
-          body.rotation.x += 0.2 * strike - 0.06 * wind;
+          body.rotation.x += 0.2 * strike - 0.06 * wind - 0.07 * follow;
           if (this.legsAt[0]) this.legsAt[0].leg.rotation.x -= 0.28 * strike;
           if (this.legsAt[1]) this.legsAt[1].leg.rotation.x += 0.18 * wind;
           if (head) head.rotation.x += 0.16 * strike;
           squash();
           break;
         case 'spearSweep': // turn the hips first, then sweep the shaft across the front
-          armR.rotation.x = 0.75 * wind + 0.35 * strike;
-          armR.rotation.y = 0.85 * wind - 1.15 * strike;
-          body.rotation.y += -0.38 * wind + 0.72 * strike;
-          body.position.z += 0.12 * strike;
-          if (head) head.rotation.y += 0.3 * wind - 0.48 * strike;
+          armR.rotation.x = 0.75 * wind + 0.35 * strike - 0.1 * follow;
+          armR.rotation.y = 0.85 * wind - 1.15 * strike - 0.16 * follow;
+          body.rotation.y += -0.38 * wind + 0.72 * strike - 0.14 * follow;
+          body.position.z += 0.12 * strike + 0.035 * follow;
+          if (head) head.rotation.y += 0.3 * wind - 0.48 * strike + 0.07 * follow;
           squash();
           break;
         case 'lanceDrive': // rider folds low and drives the lance with the horse's forward momentum
-          armR.rotation.x = 0.72 * wind - 0.62 * strike;
-          body.position.z += 0.34 * strike - 0.08 * wind;
-          body.rotation.x += 0.28 * strike - 0.12 * wind;
+          armR.rotation.x = 0.72 * wind - 0.62 * strike - 0.12 * follow;
+          body.position.z += 0.34 * strike + 0.055 * follow - 0.08 * wind;
+          body.rotation.x += 0.28 * strike - 0.12 * wind - 0.07 * follow;
           body.position.y -= 0.045 * strike;
           if (head) head.rotation.x += 0.2 * strike - 0.08 * wind;
           if (hh) hh.rotation.x -= 0.12 * strike;
           squash();
           break;
         case 'lanceSweep': // a mounted side pass: the rider twists across the saddle without losing the lance grip
-          armR.rotation.x = 0.55 * wind + 0.22 * strike;
-          armR.rotation.y = 0.95 * wind - 1.25 * strike;
-          body.rotation.y += -0.5 * wind + 0.82 * strike;
-          body.rotation.x += 0.12 * strike;
-          if (head) head.rotation.y -= 0.42 * strike;
+          armR.rotation.x = 0.55 * wind + 0.22 * strike - 0.12 * follow;
+          armR.rotation.y = 0.95 * wind - 1.25 * strike - 0.18 * follow;
+          body.rotation.y += -0.5 * wind + 0.82 * strike - 0.16 * follow;
+          body.rotation.x += 0.12 * strike - 0.05 * follow;
+          if (head) head.rotation.y -= 0.42 * strike + 0.07 * follow;
           if (hh) hh.rotation.y += 0.18 * strike;
           squash();
           break;
         case 'heavySpin': { // heavy weapon: broad wind-up, hips lead, then a weighty follow-through
           const follow = Math.sin(Math.PI * clamp01((k - 0.48) / 0.52));
-          armR.rotation.x = -0.8 * wind + 1.2 * strike;
-          armR.rotation.y = 1.0 * wind - 1.55 * strike;
-          body.rotation.y += -0.62 * wind + 0.95 * strike;
-          body.rotation.x += 0.18 * strike;
-          body.position.z += 0.16 * strike;
-          if (head) head.rotation.y -= 0.35 * strike;
+          armR.rotation.x = -0.8 * wind + 1.2 * strike - 0.28 * follow;
+          armR.rotation.y = 1.0 * wind - 1.55 * strike - 0.24 * follow;
+          body.rotation.y += -0.62 * wind + 0.95 * strike + 0.2 * follow;
+          body.rotation.x += 0.18 * strike - 0.08 * follow;
+          body.position.z += 0.16 * strike + 0.055 * follow;
+          if (head) head.rotation.y -= 0.35 * strike + 0.08 * follow;
           sy *= 1 - 0.07 * wind + 0.04 * follow;
           sxz *= 1 + 0.05 * wind;
           break;
@@ -971,6 +978,22 @@ export class Figure {
           armL.position.z += 0.15 * Math.sin(Math.PI * k);
           armL.position.x += 0.12 * Math.sin(Math.PI * k);
           break;
+      }
+      // Feet catch up after the upper body: a short planted step and a small counter-shift sell the weight.
+      if (this.legsAt.length && !this.ranged) {
+        this.legsAt.forEach(({ leg }, i) => {
+          const lead = i === 0 ? 1 : -0.62;
+          leg.rotation.x += lead * (0.16 * strike - 0.07 * follow) + (i === 0 ? -0.035 : 0.025) * recover;
+        });
+      }
+      if (this.horse && !this.ranged) {
+        this.horse.rotation.x += 0.035 * wind - 0.075 * strike + 0.035 * follow;
+        this.horse.position.y += 0.018 * strike;
+      }
+      // Recovery is deliberately soft; it eases the weapon arm and shoulders back rather than snapping at k=1.
+      if (recover > 0 && this.move !== 'hit' && this.move !== 'guard') {
+        armR.rotation.z += 0.035 * Math.sin(Math.PI * recover);
+        body.rotation.z += 0.018 * Math.sin(Math.PI * recover) * Math.sign(this.seed || 1);
       }
       if (k >= 1) this.move = null;
     }
@@ -1052,8 +1075,9 @@ export class Figure {
   private poseWeapon(dt: number) {
     const { armR, armL } = this, w = this.weapon!;
     const k = this.move ? clamp01((this.t * this.tempo) / LENGTH[this.move]) : 0;
-    const wind = k < 0.35 ? ease(k / 0.35) : 1 - ease(clamp01((k - 0.35) / 0.15));
-    const strike = k < 0.35 ? 0 : k < 0.6 ? ease((k - 0.35) / 0.25) : 1 - ease((k - 0.6) / 0.4);
+    const wind = ease(clamp01(k / 0.28)) * (1 - ease(clamp01((k - 0.3) / 0.12)));
+    const strike = ease(clamp01((k - 0.28) / 0.2)) * (1 - ease(clamp01((k - 0.58) / 0.14)));
+    const follow = ease(clamp01((k - 0.48) / 0.14)) * (1 - ease(clamp01((k - 0.82) / 0.18)));
     if (this.twoHanded) {
       // a crossbow comes up to the shoulder, pointed ahead, while fighting and through each shot; the bolt kicks it back
       const shooting = this.move === 'shoot' || this.move === 'shootBrace' || this.move === 'shootTwist', blow = !!this.move && this.move !== 'hit' && this.move !== 'cheer';
@@ -1073,15 +1097,15 @@ export class Figure {
     let tilt = armR.rotation.x, arm = tilt > 0 ? -0.6 * tilt : 1.2 * tilt;
     if (this.move === 'shoot' && this.spec.weapon === 'javelins') {
       // a throw: drawn back over the shoulder, then the arm comes through and lets go
-      arm = -2.6 * wind - 1.0 * strike;
+      arm = -2.6 * wind - 1.0 * strike - 0.2 * follow;
       tilt = 1.25;
       if (k > 0.5 && this.thrown <= 0) this.thrown = 0.7;
     } else if (this.move === 'stab' || this.move === 'deepStab' || this.move === 'lanceDrive') {
       // a thrust: draw the weapon back, then drive it level through the shoulder and torso
-      arm += (this.move === 'lanceDrive' ? 0.28 : 0.35) * wind - 0.55 * strike;
+      arm += (this.move === 'lanceDrive' ? 0.28 : 0.35) * wind - 0.55 * strike - 0.08 * follow;
     } else if (this.move === 'spearSweep' || this.move === 'lanceSweep') {
-      arm += 0.22 * wind - 0.38 * strike;
-      w.rotation.y = this.move === 'lanceSweep' ? -0.7 * strike : -0.55 * strike;
+      arm += 0.22 * wind - 0.38 * strike - 0.08 * follow;
+      w.rotation.y = this.move === 'lanceSweep' ? -0.7 * strike - 0.12 * follow : -0.55 * strike - 0.1 * follow;
     }
     armR.rotation.x = arm;
     w.rotation.x = tilt - arm;
