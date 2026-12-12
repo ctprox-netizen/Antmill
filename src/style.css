@@ -2577,3 +2577,31 @@ button { font-weight: 600; letter-spacing: -0.02em; }
 }
 
 /* Continue button: keep the save summary and label on one clean baseline. */
+
+
+/* The title screen must never scroll when update feedback appears. */
+#title .title-card {
+  max-height: none;
+  overflow: visible;
+}
+#title .title-update { position: relative; }
+#title .title-update #update-status:not(:empty) {
+  position: fixed;
+  z-index: 1200;
+  left: 50%;
+  bottom: max(38px, calc(env(safe-area-inset-bottom) + 30px));
+  transform: translateX(-50%);
+  box-sizing: border-box;
+  width: min(320px, calc(100vw - 28px));
+  padding: 10px 12px;
+  border: 1px solid #9b7948;
+  border-radius: 8px;
+  background: rgba(35, 29, 22, .97);
+  color: #f0dfbd;
+  font-size: 13px;
+  line-height: 1.4;
+  text-align: center;
+  overflow-wrap: anywhere;
+  box-shadow: 0 5px 18px #0009;
+  pointer-events: none;
+}
