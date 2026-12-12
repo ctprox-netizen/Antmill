@@ -1371,10 +1371,9 @@ test('AUDIT: chapter-one heroes and full troop roster, deterministic duel sample
     }));
   }
   const roster: UnitKind[] = Object.entries(UNITS).filter(([,v])=>!!v.tier).map(([k])=>k as UnitKind);
-  for (const kind of roster) {
-    const enemy: UnitKind = 'skeleton';
+  for (const kind of roster) for (const enemy of ['skeleton','armoredSkel','charger'] as UnitKind[]) {
     const rows = Array.from({length:6}, (_,i)=>sample(kind, enemy, i+11));
-    console.log('TROOP_MATCHUP_AUDIT', kind, JSON.stringify({
+    console.log('TROOP_MATCHUP_AUDIT', kind, 'vs', enemy, JSON.stringify({
       wins: rows.filter(x=>x.win).length, losses: rows.filter(x=>x.loss).length, draws: rows.filter(x=>x.draw).length,
       meanAttacks: rows.reduce((s,x)=>s+x.attacks,0)/rows.length,
       meanHpLeft: rows.reduce((s,x)=>s+x.hpLeft,0)/rows.length
