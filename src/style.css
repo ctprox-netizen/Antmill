@@ -1,4 +1,9 @@
 * { box-sizing: border-box; }
+/* Prevent Android/Chromium's default blue flash when tapping game controls. */
+:where(button, a, input, select, textarea, [role="button"], [role="radio"], [role="tab"], [role="option"], .place) {
+  -webkit-tap-highlight-color: transparent;
+}
+
 html, body { margin: 0; height: 100%; overflow: hidden; background: #1d3b4a; color: var(--ink);
   font: 15px/1.4 system-ui, -apple-system, 'Apple SD Gothic Neo', 'Noto Sans KR', sans-serif; touch-action: none; user-select: none; -webkit-user-select: none; }
 #game { position: fixed; inset: 0; width: 100%; height: 100%; display: block; }
