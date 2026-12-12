@@ -744,7 +744,8 @@ export class View {
         const mounted = !!attacker && (!!attacker.charge || !!attacker.mounted || by?.kind === 'lancer');
         const heavy = !e.ranged && (e.dmg >= BATTLE.heavyHit || mounted);
         const shieldClash = !!defender.shield && !e.ranged;
-        v.fig.hurt(heavy, e.ranged);
+        const side = by ? (by.x - v.unit.x) * Math.cos(v.root.rotation.y) - (by.z - v.unit.z) * Math.sin(v.root.rotation.y) : 0;
+        v.fig.hurt(heavy, e.ranged, side);
         const at = v.root.position.clone().setY(v.y + (e.ranged ? 0.52 : 0.45));
         const away = by ? new THREE.Vector3(v.unit.x - by.x, 0, v.unit.z - by.z).normalize() : new THREE.Vector3();
         if (by) at.addScaledVector(away, -0.15);
@@ -875,6 +876,7 @@ export class View {
       }
       case 'miss': {
         if (!v || this.pops.length > 10) break;
+        v.fig.evade();
         const el = document.createElement('div');
         el.className = 'perk-pop miss-pop';
         el.textContent = '빗나감';
