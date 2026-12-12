@@ -369,11 +369,11 @@ export const HUTS = {
 
 export const GOAL = {
   row: 6, // the seventh step: the chapter's special objective after the early village
-  sealTime: 6, // seconds an ally must stand on a grave with no foe close to seal it
-  sealReach: 1.6, sealGuard: 3, // how close the ally, how far the dead must be
-  sealEvery: 10, // an unsealed grave sends more of the dead this often
-  sealFirst: 3, sealBatch: 2, // at each grave at first, then each time (more further in)
-  crowd: { seal: 1.2, hunt: 1.25, hold: 1.3 } as Record<GoalKind, number>, // the dead, as a share of an ordinary island's (a step harder: a mid-chapter boss)
+  sealTime: 5, // seconds an ally must stand on a grave with no foe close to seal it
+  sealReach: 1.8, sealGuard: 2.5, // a little more forgiving to occupy; nearby enemies still contest it
+  sealEvery: 12, // slower reinforcements give the army time to clear a grave
+  sealFirst: 1, sealBatch: 1, // smaller groups at each grave; later islands still add pressure
+  crowd: { seal: 1.0, hunt: 1.05, hold: 1.1 } as Record<GoalKind, number>, // objective islands stay near ordinary battle density
   huntHome: 6, // a hidden shaman stays by its grave unless an ally comes this close
   shrineHp: 600, // the chapel's health on the first island, a little more further in
   shrineReach: 1.5, // how close the dead must come to strike the chapel
