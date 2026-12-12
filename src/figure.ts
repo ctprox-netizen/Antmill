@@ -613,6 +613,31 @@ export class Figure {
   climb() { this.rise = 0; }
   dispose() { this.solid.dispose(); this.cloth.dispose(); }
 
+  /** Bounds of the visible figure, excluding its weapon so long shafts do not change scale. */
+  previewBounds() {
+    this.root.updateMatrixWorld(true);
+    const bounds = new THREE.Box3();
+    const weapon = this.weapon;
+    this.root.traverse((object) => {
+      if (!(object instanceof THREE.Mesh)) return;
+      let parent: THREE.Object3D | null = object;
+      while (parent && parent !== weapon) parent = parent.parent;
+      if (weapon && parent === weapon) return;
+      bounds.union(new THREE.Box3().setFromObject(object));
+    });
+    return bounds;
+  }
+
+  /** Actual ground contact: hooves for riders, leg meshes for infantry, body base as fallback. */
+  previewFootY() {
+    this.root.updateMatrixWorld(true);
+    const contact = this.horse ?? (this.legsAt.length ? null : this.body);
+    const bounds = new THREE.Box3();
+    if (contact) return bounds.setFromObject(contact).min.y;
+    for (const { leg } of this.legsAt) bounds.union(new THREE.Box3().setFromObject(leg));
+    return bounds.isEmpty() ? this.previewBounds().min.y : bounds.min.y;
+  }
+
   update(dt: number, running: boolean, fighting = false) {
     const { body, armR, armL } = this;
     const size = this.spec.size * 0.85;
