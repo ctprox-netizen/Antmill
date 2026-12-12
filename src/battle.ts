@@ -169,7 +169,7 @@ export function hostFor(field: Field, n: number, seed: number, boss = false, eli
     const now = mix.reduce((a, [, v]) => a + v, 0);
     mix = mix.map(([k, v]): [UnitKind, number] => [k, (v * Math.min(1, total + FOES.lead / 2)) / now]);
   }
-  const stageCrowd = n <= 2 ? 1 : n <= 4 ? 0.85 : n <= 6 ? 0.8 : 0.9; // ease the mid-chapter spike; late fights recover some pressure
+  const stageCrowd = n <= 2 ? 1 : n <= 4 ? 0.9 : n <= 6 ? 0.95 : 1; // keep the opening readable, then steadily restore full enemy numbers
   const waves = wavesFor(n).map((c) => Math.max(1, Math.round(c * FOES.count * stageCrowd * (FIELDS[field].crowd ?? 1) * (elite ? ROUTE.eliteCrowd : boss ? ROUTE.bossCrowd : goal ? GOAL.crowd[goal] : 1)))).map((count) => {
     const kinds: UnitKind[] = [];
     for (const [k, share] of mix) for (let c = Math.floor(share * count + mixRand()); c > 0 && kinds.length < count; c--) kinds.push(k);
