@@ -1503,3 +1503,15 @@ test('AUDIT: chapter-one heroes and full troop roster, deterministic duel sample
 });
 
 
+
+
+test('궁수 계열의 기본 화력과 고지대 추가 피해가 조정되어 있다', () => {
+  assert.equal(UNITS.hunter.dmg, 7);
+  assert.equal(UNITS.longbow.dmg, 11);
+  assert.equal(UNITS.marksman.dmg, 15);
+  assert.equal(UNITS.horseArcher.dmg, 8);
+  assert.equal(UNITS.horseArcher.cooldown, 1.5);
+  assert.equal(UNITS.heroBow.dmg, 9);
+  assert.equal(BATTLE.heightDmg, 0.15);
+  assert.ok(UNITS.marksman.dmg / UNITS.marksman.cooldown > UNITS.longbow.dmg / UNITS.longbow.cooldown, '명궁은 여전히 상위 궁수의 화력을 가져야 한다');
+});
