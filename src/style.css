@@ -406,6 +406,19 @@ button.primary { background: var(--primary); border-color: var(--rim); }
 .swatch.paper { background: linear-gradient(#efe2c3, #e2cfa5); border: 1.5px solid #6b5537; }
 .swatch.paper i:nth-child(1) { background: #a3271c; } .swatch.paper i:nth-child(2) { background: #2b2118; } .swatch.paper i:nth-child(3) { background: #2f6a9a; }
 @media (max-width: 560px) { .ui-pick { grid-template-columns: 1fr; } }
+.update-panel { display:grid; grid-template-columns:minmax(0,1fr) auto; gap:8px 12px; align-items:center; padding:12px; border:1px solid var(--rim); border-radius:12px; background:var(--wood); }
+.update-meta { display:flex; flex-direction:column; gap:3px; min-width:0; }
+.update-meta b { font-size:14px; }
+.update-meta small, #update-status { color:var(--dim); font-size:12px; }
+#update-status { grid-column:1; margin:0; line-height:1.35; }
+#update-check { grid-column:2; grid-row:1 / span 2; min-width:132px; white-space:nowrap; }
+#update-check:disabled { opacity:.65; }
+@media(max-width:520px) {
+  .update-panel { grid-template-columns:1fr; }
+  #update-status, #update-check { grid-column:1; grid-row:auto; }
+  #update-check { width:100%; }
+}
+
 #settings { overflow-y: auto; }
 @media (max-height: 480px) { .ui-pick button { padding: 8px 12px; } .swatch { height: 34px; padding: 6px; } }
 
