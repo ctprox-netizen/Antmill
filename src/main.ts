@@ -1380,15 +1380,15 @@ $('rot-r').onclick = () => view.rotate(1);
 // It has its own army and battle and never touches the saved run.
 let tutorial = false;
 const coarse = matchMedia('(pointer: coarse)').matches;
-// the guide's words follow the drag setting (the first and third steps)
+// Desktop uses fixed RTS mouse controls; the drag setting only changes touch controls.
 const COACH = {
   get length() { return 4; },
   at(i: number) {
-    const box = dragMode === 'box';
+    const box = coarse && dragMode === 'box';
     return [
-      box ? (coarse ? '끌어서 아군 고르기' : '마우스로 끌어 아군 고르기') : `아군이나 아래 부대 카드를 ${coarse ? '탭' : '클릭'}해 고르기`,
-      `${coarse ? '탭' : '클릭'}: 땅 = 이동 · 두 번 = 어택 땅 · 적 = 공격`,
-      box ? (coarse ? '두 손가락: 이동·확대' : '오른쪽 끌기: 이동 · 휠: 확대') : (coarse ? '끌기: 화면 이동 · 두 손가락: 확대' : '끌기: 화면 이동 · 휠: 확대'),
+      coarse ? (box ? '끌어서 아군 고르기' : '아군이나 아래 부대 카드 탭해 고르기') : '좌클릭 드래그: 아군 선택',
+      coarse ? '탭: 땅 = 이동 · 두 번 = 어택 땅 · 적 = 공격' : '우클릭: 이동 · 적 우클릭: 공격',
+      coarse ? (box ? '두 손가락: 이동·확대' : '끌기: 화면 이동 · 두 손가락: 확대') : '휠: 확대 · WASD: 화면 이동 · 가운데 버튼 드래그: 화면 이동',
       '안개 = 망자 출현 · 고르고 진형 버튼 = 진형 변경',
     ][i];
   },
@@ -1735,17 +1735,17 @@ const CREST = `<svg viewBox="0 0 200 90"><g fill="url(#cg)" stroke="#8a5e1a" str
   <defs><linearGradient id="cg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fbe39a"/><stop offset="1" stop-color="#d29a34"/></linearGradient></defs></svg>`;
 
 // ---------- input (RTS) ----------
-// one finger / left mouse: tap an ally to select it, tap the ground to send the selection; a drag moves the view, or
-// (with the setting) draws a box to select allies. two fingers / right mouse: pan; pinch or wheel: zoom
-const pointers = new Map<number, { x: number; y: number; sx: number; sy: number }>();
+// Desktop: left click/drag selects; right click issues move/attack orders; middle drag pans; wheel zooms.
+// Touch: retain the mobile tap/drag settings and two-finger pan/zoom.
+const pointers = new Map<number, { x: number; y: number; sx: number; sy: number; button: number; pointerType: string }>();
 let twoFinger = false, panning = false, boxing = false;
 const box = $('select-box');
 canvas.addEventListener('contextmenu', (e) => e.preventDefault());
 canvas.addEventListener('pointerdown', (e) => {
   canvas.setPointerCapture(e.pointerId);
-  pointers.set(e.pointerId, { x: e.clientX, y: e.clientY, sx: e.clientX, sy: e.clientY });
+  pointers.set(e.pointerId, { x: e.clientX, y: e.clientY, sx: e.clientX, sy: e.clientY, button: e.button, pointerType: e.pointerType });
   if (pointers.size > 1) { twoFinger = true; boxing = false; box.hidden = true; }
-  panning = e.pointerType === 'mouse' && e.button !== 0;
+  panning = e.pointerType === 'mouse' && e.button === 1;
 });
 canvas.addEventListener('pointermove', (e) => {
   const p = pointers.get(e.pointerId);
@@ -1760,9 +1760,11 @@ canvas.addEventListener('pointermove', (e) => {
     coachSaw.looked = true;
     return;
   }
-  if (!panning && !twoFinger && !boxing && dragMode === 'pan' && Math.hypot(e.clientX - p.sx, e.clientY - p.sy) > 10) panning = true; // a drag past a tap: the view follows
+  const moved = Math.hypot(e.clientX - p.sx, e.clientY - p.sy) > 10;
+  if (p.pointerType === 'mouse' && p.button === 0 && !twoFinger && fighting && moved) boxing = true;
+  else if (p.pointerType !== 'mouse' && !panning && !twoFinger && !boxing && dragMode === 'pan' && moved) panning = true; // touch drag follows the view when pan is selected
   if (panning) { view.pan(e.clientX - p.x, e.clientY - p.y); coachSaw.looked = true; }
-  else if (!twoFinger && fighting && dragMode === 'box' && Math.hypot(e.clientX - p.sx, e.clientY - p.sy) > 10) {
+  else if (!twoFinger && boxing && p.pointerType === 'mouse' && p.button === 0) {
     boxing = true;
     Object.assign(box.style, { left: `${Math.min(p.sx, e.clientX)}px`, top: `${Math.min(p.sy, e.clientY)}px`,
       width: `${Math.abs(e.clientX - p.sx)}px`, height: `${Math.abs(e.clientY - p.sy)}px` });
@@ -1776,6 +1778,15 @@ canvas.addEventListener('pointerup', (e) => {
   const wasTwo = twoFinger, wasPan = panning, wasBox = boxing;
   if (!pointers.size) { twoFinger = false; panning = false; boxing = false; box.hidden = true; }
   if (!p || wasTwo || wasPan) return;
+  if (p.pointerType === 'mouse') {
+    if (p.button === 2) { if (fighting && view.selected.size) command(e.clientX, e.clientY); return; }
+    if (p.button === 0) {
+      if (wasBox) boxSelect(p.sx, p.sy, e.clientX, e.clientY);
+      else selectAt(e.clientX, e.clientY);
+      return;
+    }
+    return;
+  }
   if (wasBox) return boxSelect(p.sx, p.sy, e.clientX, e.clientY);
   tap(e.clientX, e.clientY);
 });
@@ -1790,9 +1801,16 @@ function boxSelect(x0: number, y0: number, x1: number, y1: number) {
   select(allies().filter((u) => { const s = view.screenOf(u); return s.x >= l && s.x <= r && s.y >= t && s.y <= b; }).map((u) => u.id));
 }
 
+function selectAt(x: number, y: number) {
+  if (!fighting) return;
+  // Left-click is selection only on desktop: clicking an ally selects it, empty ground clears selection.
+  let best: number | null = null, bd = 28;
+  for (const u of allies()) { const s = view.screenOf(u); const d = Math.hypot(s.x - x, s.y - y); if (d < bd) { bd = d; best = u.id; } }
+  select(best === null ? [] : [best]);
+}
+
 function tap(x: number, y: number) {
   if (!fighting) return;
-  // an ally under the finger? select just that one
   let best: number | null = null, bd = 28;
   for (const u of allies()) { const s = view.screenOf(u); const d = Math.hypot(s.x - x, s.y - y); if (d < bd) { bd = d; best = u.id; } }
   if (best !== null) return select([best]);
