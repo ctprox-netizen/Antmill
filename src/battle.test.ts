@@ -1340,3 +1340,44 @@ test('오두막: an island has two or three; one of the dead with a hut close an
   assert.equal(army.gold - gold, rep.gold);
   assert.ok(rep.gold >= CAMPAIGN.goldWin + (b.huts!.length - 1) * HUTS.gold);
 });
+
+
+test('AUDIT: chapter-one heroes and full troop roster, deterministic duel samples', () => {
+  const sample = (kind: UnitKind, enemy: UnitKind, seed: number, hero = false) => {
+    const { b, me, foe } = duel(kind, enemy, 4, seed, 'openfield');
+    centreDuel(b, me, foe);
+    b.rand = rng(seed * 97 + kind.length * 13 + enemy.length);
+    Object.assign(me, { kind, hero, power: hero ? 0.78 : 1, hp: UNITS[kind].hp * (hero ? 0.78 : 1), maxHp: UNITS[kind].hp * (hero ? 0.78 : 1), stun: 0, cd: 0, think: 0, foe: null, target: null, post: null, march: false });
+    Object.assign(foe, { hero: false, kind: enemy, hp: UNITS[enemy].hp, maxHp: UNITS[enemy].hp, stun: 0, cd: 0, think: 0, foe: null });
+    let hits = 0, attacks = 0;
+    for (let i = 0; i < 1200 && !me.fallen && !foe.fallen; i++) {
+      b.events.length = 0; step(b, 0.05);
+      for (const e of b.events) {
+        if ((e.type === 'attack' || e.type === 'shoot') && e.id === me.id) attacks++;
+        if (e.type === 'hit' && e.by === me.id) hits++;
+      }
+    }
+    return { win: foe.fallen && !me.fallen, loss: me.fallen, draw: !foe.fallen && !me.fallen, attacks, hits, hpLeft: Math.max(0, me.hp), foeHp: Math.max(0, foe.hp) };
+  };
+  const heroes: UnitKind[] = ['heroSword','heroSpear','heroGreat','heroBow','heroXbow'];
+  const counters: UnitKind[] = ['skeleton','armoredSkel','charger'];
+  for (const kind of heroes) for (const enemy of counters) {
+    const rows = Array.from({length:8}, (_,i)=>sample(kind, enemy, i+1, true));
+    console.log('HERO_MATCHUP_AUDIT', kind, 'vs', enemy, JSON.stringify({
+      wins: rows.filter(x=>x.win).length, losses: rows.filter(x=>x.loss).length, draws: rows.filter(x=>x.draw).length,
+      meanAttacks: rows.reduce((s,x)=>s+x.attacks,0)/rows.length,
+      meanHpLeft: rows.reduce((s,x)=>s+x.hpLeft,0)/rows.length,
+      meanFoeHp: rows.reduce((s,x)=>s+x.foeHp,0)/rows.length
+    }));
+  }
+  const roster: UnitKind[] = Object.entries(UNITS).filter(([,v])=>!!v.tier).map(([k])=>k as UnitKind);
+  for (const kind of roster) {
+    const enemy: UnitKind = 'skeleton';
+    const rows = Array.from({length:6}, (_,i)=>sample(kind, enemy, i+11));
+    console.log('TROOP_MATCHUP_AUDIT', kind, JSON.stringify({
+      wins: rows.filter(x=>x.win).length, losses: rows.filter(x=>x.loss).length, draws: rows.filter(x=>x.draw).length,
+      meanAttacks: rows.reduce((s,x)=>s+x.attacks,0)/rows.length,
+      meanHpLeft: rows.reduce((s,x)=>s+x.hpLeft,0)/rows.length
+    }));
+  }
+});
