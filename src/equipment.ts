@@ -12,6 +12,10 @@ export type EquipmentId = keyof typeof EQUIPMENT;
 export const EQUIPMENT_LIST = Object.keys(EQUIPMENT) as EquipmentId[];
 export const EQUIPMENT_TIER_NAME: Record<EquipmentTier,string> = {1:'일반',2:'고급',3:'희귀',4:'전설'};
 export function equipmentTierForRow(row:number):EquipmentTier { return row>=8?4:row>=5?3:2; }
+export function rollEquipmentReward(rand:()=>number,maxTier:EquipmentTier,elite:boolean,boss:boolean):EquipmentId|null {
+ if (boss || rand() >= (elite ? .55 : .16)) return null;
+ return drawEquipment(rand,maxTier);
+}
 export function drawEquipment(rand:()=>number,maxTier:EquipmentTier=4):EquipmentId {
  const weights=maxTier===1?[1,0,0,0]:maxTier===2?[.72,.28,0,0]:maxTier===3?[.52,.34,.14,0]:[.43,.32,.19,.06];
  const roll=rand(); const tier=(roll<weights[0]?1:roll<weights[0]+weights[1]?2:roll<weights[0]+weights[1]+weights[2]?3:4) as EquipmentTier;
