@@ -1030,9 +1030,11 @@ test('below half health the general throws away its shield, takes full damage, a
   assert.ok(g.gen!.raged);
   const h = g.hp; hurt(b, g, 10, by, false);
   assert.ok(h - g.hp > shielded, 'hurts more without the shield');
-  const guards = () => b.units.filter((u) => u.side === 'enemy' && u.kind !== 'general').length;
+  const guards = () => b.units.filter((u) => u.side === 'enemy' && u.kind !== 'general');
   for (let i = 0; i < 1000; i++) step(b, 0.05);
-  assert.equal(guards(), GENERAL.horns * GENERAL.hornGuards.length);
+  assert.equal(guards().length, GENERAL.horns * GENERAL.hornGuards.length);
+  assert.ok(guards().every((u) => u.tier === GENERAL.hornTier), 'reinforcements use the tuned guard tier');
+  assert.ok(guards().every((u) => Math.abs(u.power - FOES.tierPower ** (GENERAL.hornTier - 1) * FOES.might) < 1e-9));
 });
 
 test('an elite band brings its own kinds and a much tougher captain in the last wave', () => {
