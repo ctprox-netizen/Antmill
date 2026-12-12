@@ -3485,3 +3485,13 @@ button { font-weight: 600; letter-spacing: -0.02em; }
   #village.village-recruit .recruit-detail-head h2 { font-size:14px; }
   #village.village-recruit .recruit-stat { font-size:10px; }
 }
+
+/* Final enemy: brief battlefield close-up and finishing-blow title. */
+.finisher-banner {
+  position:absolute; z-index:40; left:50%; top:22%; transform:translate(-50%,0); pointer-events:none;
+  padding:10px 30px 12px; border:1px solid #e7c77e; border-radius:7px; color:#fff0c8;
+  background:linear-gradient(180deg,#69482bdc,#241a13ee); box-shadow:0 0 0 2px #3b281b99,inset 0 1px #fff5,0 8px 24px #0009;
+  font-family:serif; font-size:clamp(25px,5vw,42px); font-weight:900; letter-spacing:.22em;
+  text-shadow:0 2px 2px #25170e,0 0 16px #e9b95a99; opacity:0; white-space:nowrap; transition:opacity .08s linear;
+}
+@media(max-width:600px) { .finisher-banner { top:19%; padding:8px 23px 10px; } }
