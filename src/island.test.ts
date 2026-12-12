@@ -63,3 +63,16 @@ test('the first three fights bring graves closer without changing later island l
   }
   assert.ok(closerLayouts > 0, 'opening layouts should bring at least some enemy spawns closer');
 });
+
+
+test('wet lowland patches are deterministic and never block the camp or grave approaches', () => {
+  for (const field of FIELD_LIST) for (let seed = 1; seed <= 40; seed++) {
+    const a = makeIsland(seed, field), b = makeIsland(seed, field);
+    assert.deepEqual(
+      [...a.tiles.values()].filter((x) => x.mud).map(key),
+      [...b.tiles.values()].filter((x) => x.mud).map(key),
+      field + ' ' + seed + ': mud layout must be deterministic',
+    );
+    assert.ok([a.camp, ...a.graves].every((x) => !x.mud), field + ' ' + seed + ': camp or grave marked muddy');
+  }
+});
