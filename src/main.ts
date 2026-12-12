@@ -1362,7 +1362,7 @@ function select(ids: number[]) {
   for (const id of ids) view.selected.add(id);
 }
 
-$('keyboard-help').addEventListener('click', () => toast('전투 단축키: WASD 이동 · Q/E 회전 · 마우스 휠 확대/축소 · 1~9 부대 선택 · Ctrl+A 전체 선택 · Space 일시정지 · Esc 선택 해제'));
+$('keyboard-help').addEventListener('click', () => toast('전투 단축키: WASD 이동 · Q/E 회전 · 마우스 휠 확대/축소 · ~ 전체 선택 · 숫자 1~9 각 부대 선택 · Ctrl+A 전체 선택 · Space 일시정지 · Esc 선택 해제'));
 
 const muteLabel = () => { $('mute').setAttribute('aria-label', sfx.muted ? '소리 켜기' : '소리 끄기'); $('mute').classList.toggle('off', sfx.muted); };
 muteLabel();
@@ -1919,6 +1919,7 @@ addEventListener('keydown', (e) => {
   const target = e.target as HTMLElement | null;
   if (target && (target.isContentEditable || ['INPUT','TEXTAREA','SELECT'].includes(target.tagName))) return;
   const k = e.key.toLowerCase();
+  if (e.code === 'Backquote') { e.preventDefault(); select(allies().map((u) => u.id)); return; } // 물결표 키(숫자 1 왼쪽): 전체 부대
   if ((e.ctrlKey || e.metaKey) && k === 'a') { e.preventDefault(); select(allies().map((u) => u.id)); return; }
   if ('wasd'.includes(k) && k.length === 1) { held.add(k); return; }
   if (e.repeat) return;
@@ -1930,9 +1931,10 @@ addEventListener('keydown', (e) => {
   else if (k === '-' || k === '_') view.zoom(1 / 1.12);
   else if (k === '?') toast('전투 단축키: WASD 이동 · Q/E 회전 · 마우스 휠 확대/축소 · 1~9 부대 선택 · Ctrl+A 전체 선택 · Space 일시정지 · Esc 선택 해제');
   else if (/^[1-9]$/.test(k)) {
-    const cards = [...$('cards').querySelectorAll<HTMLElement>('.uc:not(.form-btn)')];
-    const card = cards[Number(k) - 1];
-    if (card) select(cardGroup(card));
+    // 숫자 1~9는 장수/전체 카드가 아니라 해당 번호의 부대만 선택한다.
+    const squad = $('cards').querySelector<HTMLElement>(`.uc[data-g="q${k}"]`);
+    if (squad) select(cardGroup(squad));
+    else select([]);
   }
 });
 addEventListener('keyup', (e) => held.delete(e.key.toLowerCase()));
