@@ -3004,3 +3004,52 @@ button { font-weight: 600; letter-spacing: -0.02em; }
   #map footer { padding:5px 7px; }
   #map .plate-btn { min-height:36px; }
 }
+
+
+/* Keep the campaign-map footer stable when the army collects many relics.
+   Relics stay reachable in a single horizontal strip instead of growing the
+   footer vertically and forcing the map panel to scroll. */
+#map .purse-row {
+  min-width:0;
+  min-height:46px;
+  max-height:50px;
+  flex-wrap:nowrap;
+  overflow:hidden;
+}
+#map .purse-row > .purse {
+  flex:0 1 auto;
+  min-width:0;
+  flex-wrap:nowrap;
+  white-space:nowrap;
+  gap:6px 10px;
+}
+#map #map-relics {
+  display:flex;
+  flex:0 1 auto;
+  align-items:center;
+  align-content:center;
+  flex-wrap:nowrap;
+  gap:4px;
+  width:min(30vw,220px);
+  max-width:30vw;
+  min-width:0;
+  height:36px;
+  max-height:36px;
+  overflow-x:auto;
+  overflow-y:hidden;
+  white-space:nowrap;
+  scrollbar-width:none;
+  overscroll-behavior-x:contain;
+}
+#map #map-relics::-webkit-scrollbar { display:none; }
+#map #map-relics .mini { flex:0 0 30px; width:30px; height:30px; }
+@media(max-width:620px) {
+  #map .purse-row { min-height:42px; max-height:46px; gap:3px; }
+  #map .purse-row > .purse { gap:4px 6px; font-size:clamp(9px,2.5vw,12px); }
+  #map #map-relics { width:min(24vw,112px); max-width:24vw; height:32px; max-height:32px; gap:3px; }
+  #map #map-relics .mini { flex-basis:26px; width:26px; height:26px; min-height:26px; }
+}
+@media(max-width:380px) {
+  #map .purse-row > .purse { gap:3px 4px; font-size:9px; }
+  #map #map-relics { width:20vw; max-width:20vw; }
+}
