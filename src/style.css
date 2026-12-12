@@ -2576,3 +2576,33 @@ button { font-weight: 600; letter-spacing: -0.02em; }
   .sheet .hint { font-size: 14px; }
   #title nav button { min-height: 46px; font-size: 16px; }
 }
+
+/* Continue button: keep the save summary and label on one clean baseline. */
+#title nav #continue:not([hidden]) {
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 10px;
+  line-height: 1.35;
+  text-align: left;
+  padding-right: 38px;
+}
+#title nav #continue:not([hidden]) small {
+  display: block;
+  flex: 0 1 auto;
+  min-width: 0;
+  margin: 0 0 0 auto;
+  font-size: 11px;
+  line-height: 1.25;
+  white-space: nowrap;
+  text-align: right;
+  opacity: .82;
+}
+#title nav #continue:not([hidden])::after {
+  position: absolute;
+  right: 13px;
+  top: 50%;
+  float: none;
+  transform: translateY(-50%);
+  line-height: 1;
+}
