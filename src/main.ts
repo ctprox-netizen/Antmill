@@ -1270,6 +1270,11 @@ function renderTest() {
   const fieldPick = $<HTMLSelectElement>('test-field');
   fieldPick.replaceChildren(...FIELD_LIST.map((f) => el('option', { value: f, selected: f === testSetup.field }, FIELDS[f].name)));
   $('test-field-note').textContent = FIELDS[testSetup.field].note;
+  fieldPick.onchange = () => {
+    testSetup.field = fieldPick.value as Field;
+    $('test-field-note').textContent = FIELDS[testSetup.field].note;
+    localStorage.setItem(TEST_KEY, JSON.stringify(testSetup));
+  };
   const row = (list: TestRow[], i: number) => {
     const r = list[i];
     const kind = el('select', { onchange: () => { r[0] = kind.value as UnitKind; renderTest(); } },
