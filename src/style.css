@@ -1939,3 +1939,12 @@ svg.ic { width: 1.2em; height: 1.2em; vertical-align: -0.24em; margin-right: .3e
   #title nav { grid-template-columns: 1fr 1fr; gap: 4px; }
   #title nav button { padding-inline: 6px; font-size: 10px; }
 }
+
+
+/* Keep a clear exit available throughout the tutorial. */
+#coach-exit {
+  border-color: rgba(190, 145, 95, .65);
+  color: var(--ink, #ead9bd);
+  white-space: nowrap;
+}
+#coach-exit:active { transform: translateY(1px); }
