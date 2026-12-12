@@ -436,6 +436,26 @@ function showMap() {
   const done = Math.max(0, Math.min(1, (r.row + 1) / r.rows.length)) * 100;
   $('map-title').innerHTML = `<b>제 ${r.chapter} 장 · ${CHAPTER_NAMES[r.chapter - 1] ?? '망자의 바다'}</b><small>다음 목적지: ${army.island}번째 섬<span class="trek"><i style="width:${done}%"></i><em style="left:${done}%">${icon('star')}</em></span></small>`;
   $('map-stats').innerHTML = purse();
+  // Reconnaissance legend: show the full chapter's encounter mix without tapping every node.
+  const legendKinds = [
+    { key: 'landing', label: '상륙지', test: (p: Place, ri: number) => r.row < 0 && ri === 0 },
+    { key: 'battle', label: '전투', test: (p: Place) => p.type === 'battle' && !p.goal },
+    { key: 'elite', label: '정예', test: (p: Place) => p.type === 'elite' },
+    { key: 'village', label: '마을', test: (p: Place) => p.type === 'village' },
+    { key: 'camp', label: '야영지', test: (p: Place) => p.type === 'camp' },
+    { key: 'event', label: '사건', test: (p: Place) => p.type === 'event' },
+    { key: 'goal', label: '목표', test: (p: Place) => !!p.goal },
+    { key: 'boss', label: '장군', test: (p: Place) => p.type === 'boss' },
+  ];
+  const legend = $('map-legend');
+  legend.replaceChildren();
+  for (const item of legendKinds) {
+    const count = r.rows.reduce((sum, row, ri) => sum + row.filter(p => item.test(p, ri)).length, 0);
+    if (!count) continue;
+    const chip = el('span', { className: `legend-chip ${item.key}` }, el('i', {}, ''), el('b', {}, item.label), el('small', {}, String(count)));
+    legend.append(chip);
+  }
+  legend.append(el('span', { className: 'legend-note' }, '황금 테두리 = 지금 선택 가능 · 나머지 = 이후 경로'));
   $('map-gold').hidden = true; // a tapped place is told here, in the purse's stead
   $('map-stats').hidden = false;
   relicRow($('map-relics'));
