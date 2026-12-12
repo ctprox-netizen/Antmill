@@ -647,10 +647,13 @@ export class View {
     if (length < 0.05) return;
     const mounted = !!stats.charge || !!stats.mounted || by.kind === 'lancer' || by.kind === 'knight';
     const spear = by.kind.toLowerCase().includes('spear') || by.kind.toLowerCase().includes('pike') || by.kind === 'lancer' || by.kind === 'heroSpear';
+    const style = source?.fig.attackStyle;
+    const thrust = style ? ['stab', 'deepStab', 'lanceDrive'].includes(style) : mounted || spear;
+    const heavy = style === 'heavySpin';
     const color = mounted ? '#e7d0a0' : spear ? '#d9e5d2' : '#f3dfae';
     const material = new THREE.MeshBasicMaterial({ color, transparent: true, opacity: mounted ? 0.82 : 0.68, depthWrite: false });
     let geometry: THREE.BufferGeometry;
-    if (mounted || spear) {
+    if (thrust) {
       const reach = Math.min(length, mounted ? 1.05 : 0.78);
       geometry = new THREE.CylinderGeometry(mounted ? 0.045 : 0.026, 0.008, reach, 5);
       const mesh = new THREE.Mesh(geometry, material);
@@ -662,13 +665,14 @@ export class View {
     }
     const forward = direction.normalize(), side = new THREE.Vector3(forward.z, 0, -forward.x);
     const mid = from.clone().lerp(to, 0.52);
+    const spread = heavy ? 0.34 : style === 'lanceSweep' ? 0.3 : 0.22;
     const points = [
-      from.clone().lerp(mid, 0.25).addScaledVector(side, -0.22),
-      mid.clone().addScaledVector(side, -0.12).add(new THREE.Vector3(0, 0.18, 0)),
-      mid.clone().addScaledVector(side, 0.2).add(new THREE.Vector3(0, 0.22, 0)),
-      to.clone().addScaledVector(side, 0.12)
+      from.clone().lerp(mid, 0.25).addScaledVector(side, -spread),
+      mid.clone().addScaledVector(side, -spread * 0.55).add(new THREE.Vector3(0, heavy ? 0.28 : 0.18, 0)),
+      mid.clone().addScaledVector(side, spread * 0.9).add(new THREE.Vector3(0, heavy ? 0.3 : 0.22, 0)),
+      to.clone().addScaledVector(side, spread * 0.55)
     ];
-    geometry = new THREE.TubeGeometry(new THREE.CatmullRomCurve3(points), 9, stats.shieldBreak ? 0.042 : 0.026, 4, false);
+    geometry = new THREE.TubeGeometry(new THREE.CatmullRomCurve3(points), 9, heavy ? 0.045 : stats.shieldBreak ? 0.042 : 0.026, 4, false);
     const mesh = new THREE.Mesh(geometry, material);
     this.scene.add(mesh);
     this.trails.push({ mesh, life: 0, max: 0.17 });
@@ -711,7 +715,7 @@ export class View {
         break;
       }
       case 'shoot': {
-        v?.fig.play('shoot');
+        v?.fig.shoot();
         this.combatSound(v?.unit, b.units.find((u) => u.id === e.target), true, false, false);
         const t = b.units.find((u) => u.id === e.target);
         if (v && t) {
