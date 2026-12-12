@@ -22,7 +22,20 @@ test('every island is one walkable piece with hills, a coast, a camp and graves 
     assert.ok(isl.graves.every((g, i) => isl.graves.every((o, j) => i === j || dist(g, o) >= 1)), `${field} ${seed}: graves on top of each other`);
     assert.ok(tiles.length >= 50, `${field} ${seed}: only ${tiles.length} tiles`);
     assert.ok(field === 'pass' || tiles.every((t) => !t.coast || t.h === 0));
-    assert.ok([isl.camp, ...isl.graves].every((t) => !t.wall && !t.tree), `${field} ${seed}: camp or grave blocked`);
+    assert.ok([isl.camp, ...isl.graves].every((t) => !t.wall && !t.tree && !t.rock && !t.mud), `${field} ${seed}: camp or grave blocked`);
+  }
+});
+
+test('marshes have substantially more mud, while passes and coasts expose boulders', () => {
+  for (let seed = 1; seed <= 40; seed++) {
+    const marsh = makeIsland(seed, 'marsh'), meadow = makeIsland(seed, 'meadow');
+    const pass = makeIsland(seed, 'pass'), coast = makeIsland(seed, 'coast');
+    const mudCount = (isl: ReturnType<typeof makeIsland>) => [...isl.tiles.values()].filter((t) => t.mud).length;
+    const rockCount = (isl: ReturnType<typeof makeIsland>) => [...isl.tiles.values()].filter((t) => t.rock).length;
+    assert.ok(mudCount(marsh) > mudCount(meadow), `marsh ${seed}: should have more mud than meadow`);
+    assert.ok(rockCount(pass) > 0, `pass ${seed}: expected exposed rocks`);
+    assert.ok(rockCount(coast) > 0, `coast ${seed}: expected coastal boulders`);
+    assert.ok([...marsh.tiles.values()].every((t) => !t.rock), `marsh ${seed}: unexpected boulders`);
   }
 });
 
@@ -73,6 +86,6 @@ test('wet lowland patches are deterministic and never block the camp or grave ap
       [...b.tiles.values()].filter((x) => x.mud).map(key),
       field + ' ' + seed + ': mud layout must be deterministic',
     );
-    assert.ok([a.camp, ...a.graves].every((x) => !x.mud), field + ' ' + seed + ': camp or grave marked muddy');
+    assert.ok([a.camp, ...a.graves].every((x) => !x.mud && !x.rock), field + ' ' + seed + ': camp or grave marked with a terrain obstacle');
   }
 });

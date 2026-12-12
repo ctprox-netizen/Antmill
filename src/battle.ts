@@ -753,7 +753,8 @@ function act(b: Battle, u: Unit, dt: number) {
     const st = UNITS[u.kind];
     // Foot melee units take stable, evenly distributed approach lanes around a shared target.
     // Riders keep their direct line so charge-through and wheel manoeuvres remain untouched.
-    const aim = !shooting(u, foe) && !st.mounted && !st.charge ? meleeApproachPoint(u, foe, st.range ?? 0) : foe;
+    const meleeReach = st.melee?.range ?? st.range ?? 0;
+    const aim = !shooting(u, foe) && !st.mounted && !st.charge ? meleeApproachPoint(u, foe, meleeReach) : foe;
     return moveTo(b, u, aim, dt);
   }
   // idle: nudges from neighbours are fine; only walk back once properly pushed out of place (no endless shuffling)
@@ -834,7 +835,7 @@ export function sight(b: Battle, u: { x: number; z: number; tile: Tile; kind?: U
   for (let i = 1; i < n; i++) {
     const t = tileAt(b, u.x + ((o.x - u.x) * i) / n, u.z + ((o.z - u.z) * i) / n);
     if (!t || t === u.tile || t === o.tile) continue;
-    if (t.wall || t.h > top) return false;
+    if (t.wall || t.rock || t.h > top) return false;
     if (t.tree) woods.add(t);
   }
   return woods.size < BATTLE.sightTrees;
@@ -860,7 +861,8 @@ function inReach(u: Unit, o: Unit, b: Battle) {
 export function meleeApproachPoint(unit: Pick<Unit, 'id'>, target: Pick<Unit, 'id' | 'x' | 'z'>, reach: number) {
   // The golden-angle spacing spreads successive soldiers around the target without a shared squad-wide phase.
   const angle = (((unit.id * 0.6180339887498949 + target.id * 0.4142135623730951) % 1) + 1) % 1 * Math.PI * 2;
-  const gap = Math.max(0.65, reach + BATTLE.unitRadius * 0.75);
+  // Stop inside the actual melee envelope; a wider ring can leave units stranded just out of reach.
+  const gap = Math.max(0.25, reach + BATTLE.unitRadius * 0.2);
   return { x: target.x + Math.cos(angle) * gap, z: target.z + Math.sin(angle) * gap };
 }
 
@@ -897,7 +899,8 @@ function moveTo(b: Battle, u: Unit, to: { x: number; z: number }, dt: number) {
   // Ground conditions affect actual movement, not just the terrain's appearance.
   // Mud is especially punishing for horses; woodland slows every formation slightly.
   const groundPace = (u.tile.mud ? (st.mounted ? 0.58 : 0.8) : 1)
-    * (u.tile.tree ? (st.mounted ? 0.78 : 0.92) : 1);
+    * (u.tile.tree ? (st.mounted ? 0.78 : 0.92) : 1)
+    * (u.tile.rock ? (st.mounted ? 0.84 : 0.93) : 1);
   const v = Math.min(d, (has(u, 'block') ? 0.8 : 1) * relicPace(b, u) * st.speed * groundPace * (st.mounted && u.tile.ramp >= 0 && !(u.side === 'ally' && rel(b, 'rope')) ? BATTLE.slopeSlow : 1) * dt);
   // a tree in the way: walk around it instead of into it
   for (const o of ghost ? [] : [...solidsNear(b, u.x, u.z), ...solidsNear(b, u.x + (dx / d) * 0.6, u.z + (dz / d) * 0.6)]) {
@@ -1093,7 +1096,9 @@ function offObstacles(b: Battle, p: { x: number; z: number }) {
 /** Solid things a body at this point could bump into: the tree or rock on its tile. */
 function solidsNear(b: Battle, x: number, z: number): { x: number; z: number; r: number }[] {
   const t = tileAt(b, x, z), hut = b.huts?.find((h) => h.tile === t && h.hp > 0);
-  return t?.tree ? [{ ...propAt(t), r: BATTLE.treeRadius }] : hut ? [{ x: hut.x, z: hut.z, r: HUTS.radius }] : [];
+  return t?.tree ? [{ ...propAt(t), r: BATTLE.treeRadius }]
+    : t?.rock ? [{ ...propAt(t), r: BATTLE.treeRadius * 0.9 }]
+    : hut ? [{ x: hut.x, z: hut.z, r: HUTS.radius }] : [];
 }
 
 /** 명중 %: the attacker's 명중률 less the target's 회피 (a rider or charger in full gallop more), never under BATTLE.minHit. */
