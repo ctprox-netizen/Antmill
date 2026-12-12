@@ -95,6 +95,7 @@ export type GeneralMove = 'windup' | 'sweep' | 'charge' | 'stopped' | 'rage' | '
 export type BattleEvent =
   | { type: 'attack'; id: number; target: number }
   | { type: 'shoot'; id: number; target: number; fire?: boolean }
+  | { type: 'finisherAim'; id: number; target: number }
   | { type: 'hit'; id: number; by: number; dmg: number; ranged: boolean }
   | { type: 'fall'; id: number; fly?: number; homer?: boolean } // fly: how far the body was thrown; homer: a 홈런
   | { type: 'finisher'; id: number; by: number } // the final blow: a close-up before the battle ends
@@ -805,7 +806,7 @@ function targetScore(b: Battle, u: Unit, o: Unit, d: number, anchor: { x: number
   const mark = (spot && (o.kind === 'shaman' || o.kind === 'archerSkel')) || (has(u, 'sniper') && (o.kind === 'general' || o.tier >= 3));
   let score = d * (mark ? 0.4 : 1);
   if (u.side === 'ally' && soldier(u) && !st.ranged && !marching && !u.target && !UNITS[u.kind].mounted) {
-    if (SPEARS(u.kind) && (UNITS[o.kind].mounted || UNITS[o.kind].charge)) score *= 0.48;
+    if (SPEARS(u.kind)) { /* nearest first-contact enemy; no cavalry priority */ }
     else if (SHIELDED(u.kind)) {
       const postGap = d2(anchor, o);
       const threatensShooter = b.units.some((x) => alive(x) && x.side === u.side && UNITS[x.kind].ranged && d2(x, o) <= 3.2);
@@ -824,6 +825,7 @@ function targetScore(b: Battle, u: Unit, o: Unit, d: number, anchor: { x: number
 
 function look(b: Battle, u: Unit) {
   if ((u.tauntUntil ?? 0) > b.t && u.foe && alive(u.foe)) return; // held by a 도발
+  if (u.side === 'ally' && soldier(u) && SPEARS(u.kind) && u.foe && alive(u.foe)) return; // spearmen hold their first-contact target
   if (u.side === 'enemy' && !u.gen && !UNITS[u.kind].ranged) { // 철벽수호병: the dead close by go for it first
     const w = b.units.find((o) => o.kind === 'ironwall' && alive(o) && o.side === 'ally' && d2(u, o) <= 3.5);
     if (w) { u.foe = w; return; }
@@ -1169,6 +1171,7 @@ function strike(b: Battle, u: Unit, o: Unit) {
   u.cd = blow.cooldown * (0.9 + b.rand() * 0.2) * pace(b, u, shoot);
   const flame = shoot && fire(b, u, 'fireArrow');
   b.events.push(shoot ? { type: 'shoot', id: u.id, target: o.id, ...(flame ? { fire: true } : {}) } : { type: 'attack', id: u.id, target: o.id });
+  if (shoot && o.side === 'enemy' && b.units.filter((x) => alive(x) && x.side === 'enemy').length === 1) b.events.push({ type: 'finisherAim', id: u.id, target: o.id });
   if (shoot && u.ammo !== undefined) u.ammo--;
   let dmg = u.power * blow.dmg * (1 + Math.max(0, u.tile.h - o.tile.h) * BATTLE.heightDmg * (shoot && u.highShot ? 2 : 1)) * might(b, u, shoot);
   if (!shoot && has(u, 'longHaft') && u.lastHit !== o.id) dmg *= 2;
