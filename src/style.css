@@ -1551,7 +1551,7 @@ svg.ic { width: 1.2em; height: 1.2em; vertical-align: -0.24em; margin-right: .3e
 
 /* Small speech-bubble style enemy-unit tooltip anchored to the tapped map portrait. */
 .map-unit-tooltip-wrap {
-  position:fixed !important; inset:auto !important; z-index:10020;
+  position:fixed !important; inset:auto; z-index:10020;
   display:block; width:auto; height:auto; padding:0; margin:0;
   background:transparent; border:0; border-radius:0; pointer-events:auto;
 }
@@ -1580,7 +1580,7 @@ svg.ic { width: 1.2em; height: 1.2em; vertical-align: -0.24em; margin-right: .3e
 
 /* Override the former full-screen modal rules for this anchored tooltip. */
 .unit-card-wrap.map-unit-tooltip-wrap {
-  position:fixed !important; inset:auto !important; z-index:10020;
+  position:fixed !important; inset:auto; z-index:10020;
   display:block; width:auto; height:auto; padding:0; margin:0;
   background:transparent; border:0; border-radius:0; pointer-events:auto;
 }
