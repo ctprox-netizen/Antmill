@@ -87,7 +87,7 @@ function showTitle() {
   view.setShift(Math.min(0.25, menu.right / innerWidth / 2));
 }
 $('version').textContent = `v${__VERSION__} · ${__BUILT__}`;
-$('new-run').onclick = () => { if (!load(localStorage) || confirm('진행 중인 원정을 버리고 새로 시작할까요?')) showBegin(); };
+$('new-run').onclick = () => { if (!load(localStorage) || confirm('진행 중인 원정을 버리고 새로 시작할까요?')) startNewMap(); };
 $('continue').onclick = () => {
   const saved = load(localStorage);
   if (!saved) return showTitle();
@@ -353,16 +353,28 @@ function sealedLoot(r: RelicId, opened: () => void = () => {}) {
   return wrap;
 }
 
-// ---------- start of a run: draw a hero and two soldiers ----------
+// ---------- a new run begins on the map; the first chosen landing site opens recruitment ----------
 let draw: ReturnType<typeof rollStart>;
 let rerolls = 0;
 let drawRand = rng(1);
-function showBegin() {
+let pendingStartCol = -1;
+function startNewMap() {
   fighting = false;
   runSeed = Date.now() % 100000;
+  army = newArmy(1, [], runSeed);
+  // The commander and recruits are deliberately not chosen until a landing site is selected.
+  army.heroes = [];
+  army.soldiers = [];
+  pendingStartCol = -1;
+  showMap();
+}
+function showBegin() {
+  fighting = false;
   drawRand = rng(runSeed);
   rerolls = CAMPAIGN.rerolls;
   roll();
+  $('begin-title').textContent = `출발 거점 편성 · ${army.route.rows[0][pendingStartCol]?.field ? FIELDS[army.route.rows[0][pendingStartCol].field!].name : '해안'} 지역`;
+  $('begin-hint').textContent = `선택한 거점에서 장수 1명과 병사 ${CAMPAIGN.startSoldiers}명을 모집합니다.`;
   show('begin');
 }
 
@@ -395,7 +407,14 @@ function roll() {
   $<HTMLButtonElement>('reroll').disabled = rerolls <= 0;
 }
 $('reroll').onclick = () => { if (rerolls-- > 0) roll(); };
-$('go').onclick = () => { army = newArmy(draw.heroId, draw.kinds, runSeed, draw.face); showMap(); };
+$('begin-back').onclick = () => { pendingStartCol = -1; showMap(); };
+$('go').onclick = () => {
+  if (pendingStartCol < 0) return;
+  army = newArmy(draw.heroId, draw.kinds, runSeed, draw.face);
+  const first = pendingStartCol;
+  pendingStartCol = -1;
+  enter(first);
+};
 
 // ---------- the route map ----------
 const ICON: Record<Place['type'], IconName> = { battle: 'swords', elite: 'swords', village: 'house', camp: 'tent', event: 'ask', goal: 'swords', boss: 'skull' };
@@ -420,14 +439,14 @@ function showMap() {
   $('map-gold').hidden = true; // a tapped place is told here, in the purse's stead
   $('map-stats').hidden = false;
   relicRow($('map-relics'));
-  const W = 92, cols = r.rows.length;
+  const W = 100, cols = r.rows.length;
   // lanes squeeze to the panel's shape so the map fills its width (a landscape phone is short); places grow there
   const box = $('route').getBoundingClientRect();
   const VW = 46 * 2 + (cols - 1) * W + 64;
   const H = box.height > 0 ? Math.max(52, Math.min(70, (VW * box.height / box.width - 104) / (ROUTE.lanes - 1))) : 70;
   const big = box.height > 0 && box.height < 420 ? 1.3 : 1;
   // steps left to right, lanes top to bottom; the general sits apart at the end
-  const pos = (row: number, i: number) => ({ x: 46 + row * W + (row === cols - 1 ? 24 : 0), y: 40 + r.rows[row][i].lane * H + (row % 2 ? 8 : -8) });
+  const pos = (row: number, i: number) => ({ x: 48 + row * W + (row === cols - 1 ? 28 : 0), y: 42 + r.rows[row][i].lane * H + (row % 2 ? 9 : -9) });
   const ns = 'http://www.w3.org/2000/svg';
   const svg = document.createElementNS(ns, 'svg');
   svg.setAttribute('viewBox', `0 0 ${VW} ${80 + (ROUTE.lanes - 1) * H + 24}`);
@@ -437,8 +456,9 @@ function showMap() {
   const walked = (ri: number, i: number, j: number) => ri < r.row && r.trail[ri] === i && r.trail[ri + 1] === j;
   r.rows.forEach((row, ri) => row.forEach((p, i) => p.next.forEach((j) => {
     const a = pos(ri, i), b = pos(ri + 1, j);
-    const line = document.createElementNS(ns, 'line');
-    Object.entries({ x1: a.x, y1: a.y, x2: b.x, y2: b.y }).forEach(([k, v]) => line.setAttribute(k, String(v)));
+    const line = document.createElementNS(ns, 'path');
+    const bend = (b.x - a.x) * 0.48;
+    line.setAttribute('d', `M${a.x},${a.y} C${a.x + bend},${a.y} ${b.x - bend},${b.y} ${b.x},${b.y}`);
     if (walked(ri, i, j)) line.classList.add('walked');
     else if (ri === r.row && i === r.col) line.classList.add('ahead');
     svg.append(line);
@@ -456,19 +476,30 @@ function showMap() {
     const name = r.row < 0 && ri === 0 ? `${FIELDS[p.field!].name} 상륙지` : p.type === 'village' ? `${ORIGINS[p.origin!].name} 마을` : p.type === 'boss' ? `망자 장군 · ${FIELDS[p.field!].name}`
       : p.type === 'elite' ? `정예 · ${ELITES[p.elite!].name}` : p.type === 'camp' ? '야영지' : p.goal ? GOALS[p.goal].name
       : p.event === 'merchant' ? '행상인' : p.event === 'ruins' ? '버려진 진지' : p.type === 'event' ? '갈림길' : FIELDS[p.field!].name;
-    const rad = (p.type === 'boss' ? 30 : p.type === 'elite' || p.goal ? 22 : 20) * big;
+    const firstLanding = r.row < 0 && ri === 0;
+    if (firstLanding) g.classList.add('landing');
+    const rad = (p.type === 'boss' ? 32 : firstLanding ? 25 : p.type === 'elite' || p.goal ? 23 : 21) * big;
     const shop = p.event === 'merchant' || p.event === 'ruins'; // the meetings that deal in relics are marked in gold, with a picture
     if (shop) g.classList.add('shop');
     if (p.goal) g.classList.add('goal');
     const been = ri < r.row && r.trail[ri] === i || (ri === r.row && i === r.col && ri >= 0);
     // a coin: a gold rim round a face of the place's colour, the picture on it; where the army has been, a tick
     const face = been ? 'been' : p.goal ? 'goal' : shop ? 'shop' : p.type;
+    const corners = Array.from({ length: 6 }, (_, k) => { const a = Math.PI / 3 * k - Math.PI / 2; return `${(x + Math.cos(a) * rad).toFixed(1)},${(y + Math.sin(a) * rad).toFixed(1)}`; }).join(' ');
     const spikes = p.type === 'boss' ? `<path class="spikes" d="${Array.from({ length: 16 }, (_, k) => { const a = (k / 16) * Math.PI * 2 - Math.PI / 2, d = rad * (k % 4 === 0 ? 1.42 : k % 2 ? 1.02 : 1.2); return `${k ? 'L' : 'M'}${(x + Math.cos(a) * d).toFixed(1)} ${(y + Math.sin(a) * d).toFixed(1)}`; }).join('')}z"/>` : '';
-    g.innerHTML = `<title>${name}</title>${spikes}<circle class="rim" cx="${x}" cy="${y}" r="${rad}" fill="url(#mf-rim)"/><circle class="face" cx="${x}" cy="${y}" r="${rad - 3.5 * big}" fill="url(#mf-${face})"/>` + (been
-      ? iconAt('check', x, y, rad * 1.4)
-      : shop ? PLACE_ART[p.event as 'merchant' | 'ruins'].replace('<svg ', `<svg x="${x - 12 * big}" y="${y - 12 * big}" width="${24 * big}" height="${24 * big}" `)
+    const iconName = p.goal ? GOAL_ICON[p.goal] : ICON[p.type];
+    const landingArt = `<g class="landing-art"><path d="M${x-13*big} ${y+5*big}l13 ${-17*big} 13 ${17*big}v13h-26z"/><path d="M${x-6*big} ${y+18*big}v-10h12v10"/><path d="M${x-17*big} ${y+6*big}h34"/></g>`;
+    const villageArt = `<g class="village-art"><path d="M${x-15*big} ${y-1*big}l15 ${-13*big} 15 13v17h-30z"/><path d="M${x-5*big} ${y+16*big}v-11h10v11"/><path d="M${x+8*big} ${y-8*big}v-10h5v14"/></g>`;
+    const campArt = `<g class="camp-art"><path d="M${x-17*big} ${y+14*big}l17 ${-27*big} 17 27z"/><path d="M${x} ${y+14*big}v-13l-7 13"/></g>`;
+    const nodeShape = `<polygon class="node-rim" points="${corners}"/><polygon class="node-face" points="${Array.from({ length: 6 }, (_, k) => { const a = Math.PI / 3 * k - Math.PI / 2; return `${(x + Math.cos(a) * (rad - 4 * big)).toFixed(1)},${(y + Math.sin(a) * (rad - 4 * big)).toFixed(1)}`; }).join(' ')}"/>`;
+    g.innerHTML = `<title>${name}</title>${spikes}${nodeShape}` + (been
+      ? iconAt('check', x, y, rad * 1.35)
       : p.type === 'boss' ? iconAt('bones', x, y + rad * 0.12, rad * 1.7) + iconAt('skull', x, y - rad * 0.08, rad * 1.35)
-      : iconAt(p.goal ? GOAL_ICON[p.goal] : ICON[p.type], x, y, rad * 1.5));
+      : firstLanding ? landingArt
+      : p.type === 'village' ? villageArt
+      : p.type === 'camp' ? campArt
+      : shop ? PLACE_ART[p.event as 'merchant' | 'ruins'].replace('<svg ', `<svg x="${x - 12 * big}" y="${y - 12 * big}" width="${24 * big}" height="${24 * big}" `)
+      : iconAt(iconName, x, y, rad * 1.35));
     if (reachable) g.setAttribute('filter', 'url(#mglow)');
     // the next places are named, with what rises there (the island number is certain only for them)
     // on a short screen the names would run into each other: a first tap shows them below the map instead
@@ -494,7 +525,11 @@ function showMap() {
         models.append(model);
       }
       $('map-gold').replaceChildren(nameplate, models);
-      if (reachable) {
+      if (reachable && !army.heroes.length && r.row < 0) {
+        const recruit = el('button', { type: 'button', className: 'map-move' }, '이 거점에서 편성 ', el('span', {}, '→'));
+        recruit.onclick = () => { pendingStartCol = i; showBegin(); };
+        $('map-gold').append(recruit);
+      } else if (reachable) {
         const move = el('button', { type: 'button', className: 'map-move' }, '이동하기 ', el('span', {}, '→'));
         move.onclick = () => enter(i);
         $('map-gold').append(move);
