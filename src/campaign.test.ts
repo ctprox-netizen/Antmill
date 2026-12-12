@@ -25,9 +25,16 @@ function goalPlan(b: Battle) {
 }
 
 function runBattle(b: Battle, seconds = 900) {
+  let orderedWave = 0;
   for (let t = 0; t < seconds && b.phase !== 'over'; t += 0.05) {
     step(b, 0.05);
     if (b.goal) goalPlan(b);
+    else if (b.wave > orderedWave) {
+      // A simple active-player baseline: attack-move the whole force to each newly risen wave.
+      const ids = b.units.filter((u) => u.side === 'ally' && !u.fallen).map((u) => u.id);
+      order(b, ids, toWorld(b.island.graves[(b.wave - 1) % b.island.graves.length]), false, true);
+      orderedWave = b.wave;
+    }
   }
 }
 
