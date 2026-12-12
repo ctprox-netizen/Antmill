@@ -61,7 +61,8 @@ const SELECTED = new THREE.Color('#ffd45c');
 /** A thrown body: gravity, how much of a bounce comes back, how fast rolling dies away on the ground; when it falls apart, sinks and goes (seconds at rest). */
 const BODY = { g: 14, bounce: 0.35, roll: 3.2, crumbleAt: 1.2, sinkAt: 3.5, goneAt: 5 };
 interface Body { pos: THREE.Vector3; vel: THREE.Vector3; ang: THREE.Vector3; rest: number; homer: boolean; crumbled: boolean }
-const HITSTOP = { heavy: 0.06, kill: 0.09, homer: 0.13, killFly: 0.9, gap: 0.25 };
+// Keep the impact readable without repeatedly freezing the whole battle.
+const HITSTOP = { heavy: 0.025, kill: 0.045, homer: 0.065, killFly: 1.2, gap: 0.65 };
 
 export class View {
   readonly renderer: THREE.WebGLRenderer;
@@ -379,8 +380,8 @@ export class View {
     this.stop -= real;
     return true;
   }
-  private hitstop(t: number, always = false) {
-    if (this.stopCool > 0 && !always) return;
+  private hitstop(t: number) {
+    if (this.stopCool > 0) return;
     this.stop = t;
     this.stopCool = t + HITSTOP.gap;
   }
@@ -849,8 +850,9 @@ export class View {
         if (heavy) {
           const dustColor = mounted ? '#b9a17b' : '#cdbf9a';
           this.burst(v.root.position.clone().setY(v.y + 0.05), dustColor, mounted ? 12 : 7, mounted ? 2.0 : 1.2, away, 0.08, mounted ? 0.7 : 0.5, v.y);
-          if (by && (mounted || by.hero || by.kind === 'general' || e.dmg >= 20)) {
-            this.shake = Math.max(this.shake, mounted ? 0.2 : 0.14);
+          if (by && (mounted || e.dmg >= 24)) {
+            // Ordinary hero/general hits still get their impact animation, but do not halt the whole field.
+            this.shake = Math.max(this.shake, mounted ? 0.18 : 0.1);
             this.hitstop(mounted ? HITSTOP.heavy * 1.5 : HITSTOP.heavy);
           }
           // The shock travels into the nearby rank as a brief visual rattle, not extra damage.
@@ -872,7 +874,7 @@ export class View {
           v.fig.fall(false);
           this.throwBody(v, fly, !!e.homer);
         } else v.fig.fall(enemy);
-        if (e.homer) { this.hitstop(HITSTOP.homer, true); this.shake = Math.max(this.shake, 0.18); }
+        if (e.homer) { this.hitstop(HITSTOP.homer); this.shake = Math.max(this.shake, 0.16); }
         else if (enemy && fly >= HITSTOP.killFly) { this.hitstop(HITSTOP.kill); this.shake = Math.max(this.shake, 0.08); }
         const at = v.root.position.clone().setY(v.y + 0.4);
         if (enemy) this.burst(at, '#ede6d6', 10, 2.0, null, 0.09, 1.6, v.y); // the skeleton falls apart into bones
