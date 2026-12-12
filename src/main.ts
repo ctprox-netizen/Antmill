@@ -316,14 +316,14 @@ $('title-codex').onclick = () => { show('codex'); renderCodex(); };
 $('codex-close').onclick = () => show('title');
 
 // ---------- the codex: every hero with its skill choices, every kind of the dead by tier ----------
-let codexTab: 'units' | 'heroes' | 'dead' | 'relics' = 'units';
+let codexTab: 'units' | 'heroes' | 'dead' | 'relics' | 'equipment' = 'units';
 const DEAD: UnitKind[] = ['skeleton', 'charger', 'shieldSkel', 'archerSkel', 'armoredSkel', 'spearSkel', 'shaman', 'general'];
 function renderCodex() {
-  $('codex-tabs').replaceChildren(...([['units', '병종'], ['heroes', '장수'], ['dead', '망자'], ['relics', '유물']] as const).map(([t, name]) =>
+  $('codex-tabs').replaceChildren(...([['units', '병종'], ['heroes', '장수'], ['dead', '망자'], ['relics', '유물'], ['equipment', '장비']] as const).map(([t, name]) =>
     el('button', { className: t === codexTab ? 'on' : '', onclick: () => { codexTab = t; renderCodex(); } }, name)));
   const stat = (st: (typeof UNITS)[UnitKind], p = 1) =>
     `체력 ${Math.round(st.hp * p)} · 공격 ${Math.round(st.dmg * p * 10) / 10} · ${st.ranged ? `사거리 ${st.range}` : '근접'}${st.def ? ` · 방어 ${st.def}` : ''}${st.eva ? ` · 회피 ${st.eva}` : ''}`;
-  $('codex-body').className = codexTab === 'relics' ? 'codex relic-book' : 'codex';
+  $('codex-body').className = codexTab === 'relics' ? 'codex relic-book' : codexTab === 'equipment' ? 'codex equipment-book' : 'codex';
   $('codex-sub').hidden = true;
   if (codexTab === 'units') {
     treeFromTitle = true;
@@ -349,6 +349,39 @@ function renderCodex() {
             ...(n && d.cost ? [el('p', { className: 'cost' }, `대신 ${d.cost}`)] : []),
             ...(n > 1 ? [el('span', { className: 'n' }, `${n}번 챙김`)] : [])));
         })];
+    }));
+  } else if (codexTab === 'equipment') {
+    $('codex-hint').textContent = `전체 장비 ${EQUIPMENT_LIST.length}종 · 등급별 능력치`;
+    $('codex-body').replaceChildren(...([1, 2, 3, 4] as const).flatMap((tier) => {
+      const items = EQUIPMENT_LIST.filter((id) => EQUIPMENT[id].tier === tier);
+      if (!items.length) return [];
+      return [
+        el('h3', { className: 'equipment-book-heading' }, `${'◆'.repeat(tier)} ${EQUIPMENT_TIER_NAME[tier]} 장비`, el('small', {}, `${items.length}종`)),
+        ...items.map((id) => {
+          const item = EQUIPMENT[id];
+          const s = item.stats;
+          const effects = [
+            ...(s.hpFlat !== undefined ? [`체력 ${s.hpFlat > 0 ? '+' : ''}${s.hpFlat}`] : []),
+            ...(s.dmgFlat !== undefined ? [`공격력 ${s.dmgFlat > 0 ? '+' : ''}${s.dmgFlat}`] : []),
+            ...(s.speedFlat !== undefined ? [`이동 속도 ${s.speedFlat > 0 ? '+' : ''}${s.speedFlat}`] : []),
+            ...(s.cooldownFlat !== undefined ? [`공격 간격 ${s.cooldownFlat > 0 ? '-' : '+'}${Math.abs(s.cooldownFlat).toFixed(2)}초`] : []),
+            ...(s.hp !== undefined ? [`체력 ${Math.round(s.hp * 100)}%`] : []),
+            ...(s.dmg !== undefined ? [`공격력 ${Math.round(s.dmg * 100)}%`] : []),
+            ...(s.speed !== undefined ? [`이동 속도 ${Math.round(s.speed * 100)}%`] : []),
+            ...(s.def !== undefined ? [`방어력 +${s.def}`] : []),
+            ...(s.pierce !== undefined ? [`관통 +${Math.round(s.pierce * 100)}%p`] : []),
+            ...(s.eva !== undefined ? [`회피 +${s.eva}%p`] : []),
+            ...(s.shield !== undefined ? [`원거리 피해 ${Math.round((1 - s.shield) * 100)}% 감소`] : []),
+          ];
+          return el('article', { className: `equipment-book-card tier-${tier}` },
+            el('div', { className: 'equipment-book-top' },
+              el('span', { className: `tier tier-${tier}` }, EQUIPMENT_TIER_NAME[tier]),
+              el('b', {}, item.name),
+              el('span', { className: 'equipment-book-price' }, `금화 ${item.price}`)),
+            el('p', { className: 'equipment-book-note' }, item.note),
+            el('div', { className: 'equipment-book-effects' }, ...effects.map((effect) => el('span', {}, effect))));
+        })
+      ];
     }));
   } else if (codexTab === 'heroes') {
     $('codex-hint').textContent = `기술: ${PERK_LEVELS.join('·')}레벨 · 레벨당 체력·공격 +${Math.round(HERO_LEVEL.perLevel * 100)}%`;
