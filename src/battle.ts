@@ -466,7 +466,7 @@ const perHead = (b: Battle, side: Unit['side'], kind: (k: UnitKind) => boolean, 
 const SHIELDED = (k: UnitKind) => UNITS[k].shield !== undefined;
 const SPEARS = (k: UnitKind) => !!UNITS[k].antiCharge;
 
-const XBOWS = new Set<UnitKind>(['crossbow', 'arbalest', 'repeater', 'heroXbow']);
+const XBOWS = new Set<UnitKind>(['crossbow', 'arbalest', 'repeater', 'paviseGuard', 'heroXbow']);
 const rangeOf = (u: Unit) => UNITS[u.kind].range + (u.star && u.kind === 'swordbow' ? 1 : 0) + (has(u, 'longHaft') ? 0.4 : 0) + (has(u, 'farShot') ? 1.5 : 0) + (u.farBonus ?? 0);
 const foesNear = (b: Battle, u: Unit, r: number) => b.units.filter((o) => alive(o) && o.side !== u.side && o.rising <= 0 && d2(u, o) <= r);
 
