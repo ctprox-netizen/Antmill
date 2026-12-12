@@ -2606,3 +2606,56 @@ button { font-weight: 600; letter-spacing: -0.02em; }
   box-shadow: 0 5px 18px #0009;
   pointer-events: none;
 }
+
+
+/* Merchant encounter: stack the stall, offers and selected relic on narrow screens.
+   Keep the modal frame and footer stable; only the encounter content may scroll. */
+#village.merchant-shop { box-sizing:border-box; width:min(980px,calc(100% - 20px)); max-height:calc(100dvh - 20px); min-height:0; }
+#village.merchant-shop #village-hire.merchant-market { flex:1 1 auto; min-height:0; }
+#village.merchant-shop .merchant-item b { font-size:13px; line-height:1.3; overflow-wrap:anywhere; }
+#village.merchant-shop .merchant-item small { font-size:12px; line-height:1.25; }
+#village.merchant-shop .merchant-item span { font-size:11px; line-height:1.25; }
+#village.merchant-shop .merchant-detail>small,#village.merchant-shop .merchant-rarity,#village.merchant-shop .merchant-fit { font-size:12px; line-height:1.3; }
+#village.merchant-shop .merchant-detail p { font-size:13px; line-height:1.45; overflow-wrap:anywhere; }
+#village.merchant-shop .merchant-detail .merchant-drawback { font-size:12px; }
+#village.merchant-shop .merchant-price { font-size:12px; }
+#village.merchant-shop .merchant-price b { font-size:16px; }
+#village.merchant-shop .merchant-buy { min-height:42px; font-size:15px; }
+@media(max-width:650px) {
+  #village.merchant-shop { width:calc(100% - 16px); max-height:calc(100dvh - 16px); padding:10px; gap:7px; }
+  #village.merchant-shop #village-title { font-size:20px; line-height:1.25; text-align:center; }
+  #village.merchant-shop #village-text { font-size:13px; line-height:1.4; text-align:center; }
+  #village-hire.merchant-market { display:flex; flex-direction:column; gap:7px; overflow-x:hidden; overflow-y:auto; overscroll-behavior:contain; padding:0 2px 3px; }
+  #village-hire.merchant-market .merchant-vendor { flex:0 0 104px; min-height:104px; width:100%; box-sizing:border-box; }
+  #village-hire.merchant-market .merchant-canopy { top:5px; height:24px; }
+  #village-hire.merchant-market .merchant-person { top:31px; transform:translateX(-50%) scale(.58); transform-origin:top center; }
+  #village-hire.merchant-market .merchant-counter { bottom:29px; height:17px; }
+  #village-hire.merchant-market .merchant-greeting { font-size:13px; }
+  #village-hire.merchant-market .merchant-vendor small { font-size:11px; }
+  #village-hire.merchant-market .merchant-goods { flex:0 0 auto; width:100%; box-sizing:border-box; grid-template-columns:repeat(2,minmax(0,1fr)); align-content:stretch; gap:7px; padding:7px; }
+  #village-hire.merchant-market .merchant-item { min-width:0; min-height:122px; padding:7px 5px; gap:4px; }
+  #village-hire.merchant-market .merchant-item .art { width:54px; height:54px; flex:0 0 54px; }
+  #village-hire.merchant-market .merchant-item .art svg { width:44px; height:44px; }
+  #village-hire.merchant-market .merchant-item b,#village-hire.merchant-market .merchant-item small { font-size:12px; }
+  #village-hire.merchant-market .merchant-item span { font-size:11px; }
+  #village-hire.merchant-market .merchant-detail { flex:0 0 auto; width:100%; box-sizing:border-box; display:grid; grid-template-columns:64px minmax(0,1fr); grid-template-areas:"eyebrow eyebrow" "art rarity" "art name" "art note" "fit fit" "price price" "buy buy"; justify-items:stretch; align-items:center; gap:5px 9px; padding:10px; text-align:left; }
+  #village-hire.merchant-market .merchant-detail>small { grid-area:eyebrow; text-align:center; }
+  #village-hire.merchant-market .merchant-relic-art { grid-area:art; width:60px; height:60px; box-sizing:border-box; align-self:center; }
+  #village-hire.merchant-market .merchant-relic-art svg { width:48px; height:48px; }
+  #village-hire.merchant-market .merchant-rarity { grid-area:rarity; }
+  #village-hire.merchant-market .merchant-detail h2 { grid-area:name; font-size:16px; line-height:1.3; overflow-wrap:anywhere; }
+  #village-hire.merchant-market .merchant-detail p { grid-area:note; font-size:13px; line-height:1.4; }
+  #village-hire.merchant-market .merchant-detail .merchant-drawback { grid-area:fit; font-size:12px; }
+  #village-hire.merchant-market .merchant-fit { grid-area:fit; }
+  #village-hire.merchant-market .merchant-price { grid-area:price; margin-top:2px; padding-top:7px; }
+  #village-hire.merchant-market .merchant-buy { grid-area:buy; min-height:42px; font-size:15px; }
+  #village.merchant-shop footer { flex:0 0 auto; gap:8px; }
+  #village.merchant-shop #village-gold { font-size:12px; line-height:1.35; }
+}
+@media(max-height:500px) and (max-width:650px) {
+  #village.merchant-shop { max-height:calc(100dvh - 10px); padding:7px; }
+  #village-hire.merchant-market .merchant-vendor { flex-basis:78px; min-height:78px; }
+  #village-hire.merchant-market .merchant-goods { gap:5px; padding:5px; }
+  #village-hire.merchant-market .merchant-item { min-height:104px; }
+  #village-hire.merchant-market .merchant-detail { gap:4px 8px; padding:7px; }
+}
