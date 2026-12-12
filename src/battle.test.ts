@@ -1348,7 +1348,7 @@ test('AUDIT: chapter-one heroes and full troop roster, deterministic duel sample
     centreDuel(b, me, foe);
     b.rand = rng(seed * 97 + kind.length * 13 + enemy.length);
     Object.assign(me, { kind, hero, power: hero ? 0.78 : 1, hp: UNITS[kind].hp * (hero ? 0.78 : 1), maxHp: UNITS[kind].hp * (hero ? 0.78 : 1), stun: 0, cd: 0, think: 0, foe: null, target: null, post: null, march: false });
-    Object.assign(foe, { kind: enemy, hp: UNITS[enemy].hp, maxHp: UNITS[enemy].hp, stun: 0, cd: 0, think: 0, foe: null });
+    Object.assign(foe, { hero: false, kind: enemy, hp: UNITS[enemy].hp, maxHp: UNITS[enemy].hp, stun: 0, cd: 0, think: 0, foe: null });
     let hits = 0, attacks = 0;
     for (let i = 0; i < 1200 && !me.fallen && !foe.fallen; i++) {
       b.events.length = 0; step(b, 0.05);
