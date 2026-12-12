@@ -231,8 +231,8 @@ button:focus-visible { outline: 3px solid var(--hi); outline-offset: 2px; }
 .perk-pop { position: absolute; left: 0; top: 0; padding: 2px 8px; border-radius: 6px; background: rgba(40, 24, 10, .8); color: var(--hi); font-size: 13px; font-weight: 700; white-space: nowrap; pointer-events: none; }
 .perk { font-size: 13px; color: var(--dim); margin: 4px 0; }
 .perk b { color: var(--hi); }
-.perk-pick { display: flex; gap: 8px; margin-top: 6px; }
-.perk-pick button { flex: 1; display: flex; flex-direction: column; align-items: flex-start; text-align: left; gap: 4px; padding: 10px; }
+.perk-pick { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; margin-top: 6px; width: 100%; min-width: 0; }
+.perk-pick button { min-width: 0; width: 100%; box-sizing: border-box; display: flex; flex-direction: column; align-items: flex-start; text-align: left; gap: 4px; padding: 10px; white-space: normal; overflow-wrap: anywhere; }
 .perk-pick button small { font-size: 12px; font-weight: 400; color: var(--dim); }
 .perk-box { margin-top: 10px; }
 /* codex */
@@ -2810,13 +2810,13 @@ button { font-weight: 600; letter-spacing: -0.02em; }
   #setup-stage .hero-row { transform:scale(.82); transform-origin:top left; }
   #setup-stage .stats { min-width:0; }
   #setup-stage .stats .perk-pick {
-    display:flex; flex-wrap:nowrap; align-items:stretch; gap:8px;
-    max-width:100%; overflow-x:auto; overflow-y:hidden;
-    padding:4px 3px 10px; scrollbar-width:thin;
+    display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); align-items:stretch; gap:8px;
+    width:100%; max-width:100%; min-width:0; overflow:visible;
+    padding:4px 3px 6px;
   }
   #setup-stage .stats .perk-pick .perk-card {
-    flex:0 0 clamp(150px,13vw,190px); min-width:0; min-height:104px;
-    padding:10px 11px; white-space:normal;
+    width:100%; min-width:0; min-height:104px; box-sizing:border-box;
+    padding:10px 11px; white-space:normal; overflow-wrap:anywhere;
   }
   #setup-stage .stats .perk-pick .perk-card b { font-size:14px; line-height:1.35; }
   #setup-stage .stats .perk-pick .perk-card small { font-size:12px; line-height:1.4; }
