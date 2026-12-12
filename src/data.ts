@@ -61,19 +61,19 @@ export const UNITS: Record<UnitKind, UnitStats> = {
   ironwall: { name: '산악 철벽수호병', shield: 0.4, tier: 4, origin: 'mountain', hp: 175, dmg: 10, cooldown: 1.4, range: MELEE, speed: 1.5, def: 7, note: '최고 방어력. 도발: 망자가 먼저 노림' },
   // 숲 민족: 활과 칼. 빠르다
   woodsman: { name: '숲 징집병', tier: 1, origin: 'forest', hp: 56, dmg: 7, cooldown: 1.0, range: MELEE, speed: 2.8, eva: 15, note: '빠른 단검 신병' },
-  hunter: { name: '숲 단궁병', tier: 2, origin: 'forest', hp: 38, dmg: 8, cooldown: 1.25, range: 6, speed: 2.8, ranged: true, acc: 80, eva: 15, note: '빠른 연사, 빠른 이동' },
-  longbow: { name: '숲 장궁병', tier: 3, origin: 'forest', hp: 42, dmg: 13, cooldown: 1.9, range: 9, speed: 2.8, ranged: true, acc: 85, eva: 15, note: '먼 사거리, 빠른 사격. 고지 추천' },
-  marksman: { name: '숲 명궁', trueAim: true, pierce: 0.3, tier: 4, origin: 'forest', hp: 50, dmg: 18, cooldown: 2.0, range: 10.5, speed: 2.9, ranged: true, def: 1, acc: 100, eva: 20, note: '회피 무시, 관통 30%. 최장 사거리' },
+  hunter: { name: '숲 단궁병', tier: 2, origin: 'forest', hp: 38, dmg: 7, cooldown: 1.25, range: 6, speed: 2.8, ranged: true, acc: 80, eva: 15, note: '빠른 연사, 빠른 이동' },
+  longbow: { name: '숲 장궁병', tier: 3, origin: 'forest', hp: 42, dmg: 11, cooldown: 1.9, range: 9, speed: 2.8, ranged: true, acc: 85, eva: 15, note: '먼 사거리, 빠른 사격. 고지 추천' },
+  marksman: { name: '숲 명궁', trueAim: true, pierce: 0.3, tier: 4, origin: 'forest', hp: 50, dmg: 15, cooldown: 2.0, range: 10.5, speed: 2.9, ranged: true, def: 1, acc: 100, eva: 20, note: '회피 무시, 관통 30%. 최장 사거리' },
   swordbow: { name: '숲 검활병', closeIn: 1.8, melee: { dmg: 12, cooldown: 0.95 }, tier: 3, origin: 'forest', hp: 72, dmg: 11, cooldown: 1.2, range: 6, speed: 3.0, ranged: true, def: 1, acc: 90, eva: 20, note: '원거리는 활, 근접은 칼' },
   skirmisher: { name: '숲 습격병', tier: 2, origin: 'forest', hp: 57, dmg: 7, cooldown: 0.65, range: MELEE, speed: 3.2, eva: 30, note: '최고 회피, 빠름. 방어력에 약함' },
-  horseArcher: { name: '숲 궁기병', tier: 3, origin: 'forest', mounted: true, ranged: true, hp: 74, dmg: 10, cooldown: 1.3, range: 6.5, speed: 4.2, def: 1, acc: 85, eva: 20, note: '달리며 사격. 최고 속도' },
+  horseArcher: { name: '숲 궁기병', tier: 3, origin: 'forest', mounted: true, ranged: true, hp: 74, dmg: 8, cooldown: 1.5, range: 6.5, speed: 4.2, def: 1, acc: 85, eva: 20, note: '달리며 사격. 최고 속도' },
   bladedancer: { name: '숲 쌍검병', tier: 3, origin: 'forest', hp: 75, dmg: 8, cooldown: 0.58, range: MELEE, speed: 3.4, def: 1, acc: 90, eva: 30, note: '높은 회피, 연타. 방어력에 약함' },
   // 장수
   // 장수: 무기 다섯 갈래. 3·5·7레벨에 갈래마다 정해진 두 기술 중 하나를 배운다 (PERKS)
   heroSword: { name: '검방패 장수', shield: 0.6, hp: 175, dmg: 11, cooldown: 1.15, range: MELEE + 0.1, speed: 2.3, def: 2, eva: 5, note: '버티기. 화살 피해 60%' },
   heroSpear: { name: '창 장수', antiCharge: true, hp: 145, dmg: 11, cooldown: 1.25, range: MELEE + 0.5, speed: 2.3, def: 2, eva: 5, note: '길목 차단. 돌격 저지' },
   heroGreat: { name: '양손검 장수', cleave: 1, hp: 150, dmg: 15, cooldown: 1.5, range: MELEE + 0.2, speed: 2.3, def: 2, eva: 5, note: '광역 베기. 옆 적까지' },
-  heroBow: { name: '장궁 장수', ranged: true, hp: 105, dmg: 10, cooldown: 1.45, range: 8, speed: 2.6, acc: 90, eva: 10, note: '원거리 저격. 빠른 이동' },
+  heroBow: { name: '장궁 장수', ranged: true, hp: 105, dmg: 9, cooldown: 1.45, range: 8, speed: 2.6, acc: 90, eva: 10, note: '원거리 저격. 빠른 이동' },
   heroXbow: { name: '석궁 장수', ranged: true, pierce: 0.5, hp: 120, dmg: 17, cooldown: 2.7, range: 7, speed: 2.2, def: 1, acc: 90, eva: 5, note: '관통 사격. 방어력 절반 무시' },
   // 망자
   skeleton: { name: '망자 병사', hp: 35, dmg: 6, cooldown: 1.4, range: MELEE, speed: 1.6, eva: 5, note: '기본 망자' },
@@ -178,7 +178,7 @@ export const BATTLE = {
   chargeStun: 1.5, // ...unless it runs into a spearman
   spearVsChargeMul: 2,
   heightRange: 2, // extra range per level a shooter stands above its target
-  heightDmg: 0.25, // extra damage per level above
+  heightDmg: 0.15, // extra damage per level above
   treeCover: 0.6, // arrows that hit someone among trees do this much
   sightTrees: 2, // a shot is blocked by this many wooded tiles in between (any building blocks it)
 };
