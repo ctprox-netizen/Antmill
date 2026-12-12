@@ -4,6 +4,7 @@ import { EQUIPMENT, EQUIPMENT_LIST, equipmentTierForRow, rollEquipmentReward } f
 import { buyEquipment, equipEquipment, equipmentCount, newArmy, unequipEquipment } from './army.ts';
 import { startBattle } from './battle.ts';
 import { makeIsland } from './island.ts';
+import { makeRoute } from './route.ts';
 
 test('30 shared equipment pieces across four tiers', () => {
  assert.equal(EQUIPMENT_LIST.length,30);
@@ -35,7 +36,7 @@ test('equipped soldier receives personal combat bonuses', () => {
 test('equipment cannot be bought outside a village or without finite stock', () => {
  const army=newArmy(1,['conscript'],814); army.gold=1000;
  assert.equal(buyEquipment(army,'whetstone'),false);
- const village=army.route.rows[0][0]; village.type='village'; village.equipmentWares=['whetstone']; army.route.row=0; army.route.col=0;
+ const village=army.route.rows[0][0]; village.type='village'; village.equipmentWares=['whetstone','kingslayer']; army.route.row=0; army.route.col=0;
  assert.equal(buyEquipment(army,'kingslayer'),false);
  assert.ok(buyEquipment(army,'whetstone'));
  assert.equal(buyEquipment(army,'whetstone'),false);
@@ -65,4 +66,15 @@ test('equipment reward chance is exactly one roll: elite 55%, ordinary 16%, boss
  assert.ok(rollEquipmentReward(alwaysLow,2,false,false));
  assert.equal(rollEquipmentReward(boundary(.16),2,false,false),null);
  assert.equal(rollEquipmentReward(alwaysLow,4,false,true),null);
+});
+
+
+test('generated village shops have three finite offers within the unlocked tier', () => {
+ const route=makeRoute(816,1);
+ assert.ok(route.rows[8].some(place=>place.type==='village'));
+ route.rows.forEach((row,index)=>row.filter(place=>place.type==='village').forEach(place=>{
+  assert.equal(place.equipmentWares?.length,3);
+  assert.equal(new Set(place.equipmentWares).size,3);
+  for(const id of place.equipmentWares??[]) assert.ok(EQUIPMENT[id].tier<=equipmentTierForRow(index));
+ }));
 });
