@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { makeRoute, choices, go, finished, type Route } from './route.ts';
+import { makeRoute, choices, go, finished, isCombatPlace, type Route } from './route.ts';
 import { GOAL, ROUTE, WAVES, wavesFor } from './data.ts';
 
 /** Every path from the start to the general, as lists of place types. */
@@ -58,10 +58,26 @@ test('the map branches, and no path has two villages or two elites in a row', ()
 test('walking the route only allows linked places, and keeps the trail', () => {
   const r = makeRoute(3, 1);
   assert.deepEqual(choices(r), r.rows[0].map((_, i) => i));
-  while (!finished(r)) go(r, choices(r)[0]);
+  while (!finished(r)) {
+    const options = choices(r);
+    assert.ok(options.length, 'an uncleared encounter blocks the next step');
+    go(r, options[0]);
+    const current = r.rows[r.row][r.col];
+    if (isCombatPlace(current)) current.cleared = true; // simulate winning the encounter
+  }
   assert.equal(r.trail.length, ROUTE.rows);
   assert.deepEqual(choices(r), []);
   assert.throws(() => go(r, 0));
+});
+
+test('a selected combat place blocks the route until it is won', () => {
+  const r = makeRoute(17, 1);
+  go(r, 0);
+  const current = r.rows[r.row][r.col];
+  assert.ok(isCombatPlace(current));
+  assert.deepEqual(choices(r), []);
+  current.cleared = true;
+  assert.deepEqual(choices(r), current.next);
 });
 
 test('an elite can always be avoided', () => {
