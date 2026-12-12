@@ -57,6 +57,7 @@ test('battles end, and nobody walks into the sea or over a cliff', () => {
     for (let seed = 1; seed <= 8; seed++) {
       const army = veteranArmy(origin, seed);
       army.island = 1 + (seed % 4);
+      army.route.row = army.island - 1; // difficulty follows the equivalent map step
       const b = startBattle(makeIsland(seed), army, seed);
       const was = new Map(b.units.map((u) => [u, u.tile]));
       run(b, 900, (b) => {
@@ -623,6 +624,7 @@ test('every field: battles end, and each field raises its own mix of the dead', 
     for (let seed = 1; seed <= 3; seed++) {
       const army = veteranArmy('coast', seed);
       army.island = 5;
+      army.route.row = army.island - 1; // difficulty follows the equivalent map step
       const b = startBattle(makeIsland(seed, field), army, seed);
       run(b, 900);
       assert.equal(b.phase, 'over', `${field} ${seed} never ended`);
@@ -633,6 +635,7 @@ test('every field: battles end, and each field raises its own mix of the dead', 
     for (let seed = 1; seed <= 60; seed++) {
       const army = start('coast', 1, seed);
       army.island = 6;
+      army.route.row = army.island - 1; // difficulty follows the equivalent map step
       const dead = startBattle(makeIsland(seed, field), army, seed).waves.flat();
       n += dead.filter((x) => x === k).length;
       all += dead.length;
@@ -736,6 +739,7 @@ test('the dead come in higher tiers further on: tier 1 at first, mixed in betwee
   // and they rise at that tier, stronger for it
   const army = start('coast', 1, 4);
   army.island = 9;
+  army.route.row = army.island - 1; // difficulty follows the equivalent map step
   const b = startBattle(makeIsland(4), army, 4);
   b.nextWave = 0;
   step(b, 0.05);
@@ -808,6 +812,7 @@ test('정찰: the host a place sends is fixed before the fight, the fight brings
   const h = hostFor('coast', 6, 77);
   assert.deepEqual(hostFor('coast', 6, 77), h, 'the same place scouts the same every time');
   const army = start('coast', 1, 3); army.island = 6;
+  army.route.row = army.island - 1; // difficulty follows the equivalent map step
   const b = startBattle(makeIsland(5), army, 5, false, false, undefined, h);
   assert.deepEqual(b.waves, h.waves); assert.deepEqual(b.tiers, h.tiers);
   b.waves[0].pop();
@@ -861,6 +866,7 @@ test('battles with every hero skill in play end, and nobody ends up with broken 
   for (let seed = 1; seed <= 6; seed++) {
     const army = heroArmy(seed, (i) => ((i + seed) % 2) as 0 | 1);
     army.island = 9;
+    army.route.row = army.island - 1; // difficulty follows the equivalent map step
     const b = startBattle(makeIsland(seed, FIELD_LIST[seed % FIELD_LIST.length]), army, seed, seed % 2 === 0);
     run(b, 900, (b) => { for (const u of b.units) assert.ok(Number.isFinite(u.hp) && u.hp <= u.maxHp + 1e-6, `${u.kind} hp ${u.hp}`); });
     assert.equal(b.phase, 'over', `seed ${seed} never ended`);
@@ -968,6 +974,7 @@ const d2p = (a: { x: number; z: number }, p: { x: number; z: number }) => Math.h
 test('an elite island is a tier up, its number set by ROUTE.eliteCrowd, and winning it frees a soldier', () => {
   const army = newArmy(1, ['conscript'], 4);
   army.island = 4;
+  army.route.row = army.island - 1; // difficulty follows the equivalent map step
   const plain = startBattle(makeIsland(9, 'coast'), army, 9);
   const elite = startBattle(makeIsland(9, 'coast'), army, 9, false, true);
   const count = (b: typeof plain) => b.waves.flat().length;
@@ -1060,6 +1067,7 @@ test('below half health the general throws away its shield, takes full damage, a
 test('an elite band brings its own kinds and a much tougher captain in the last wave', () => {
   const army = start('coast', 1, 8);
   army.island = 4; // before shamans rise elsewhere
+  army.route.row = army.island - 1; // difficulty follows the equivalent map step
   const b = startBattle(makeIsland(8, 'coast'), army, 8, false, 'ritual');
   assert.equal(b.waves.at(-1)![b.captain], 'shaman');
   assert.ok(b.waves.flat().filter((k) => k === 'shaman').length >= 2, 'a ritual has shamans besides its captain, before they rise elsewhere');
@@ -1113,6 +1121,7 @@ test('goal islands: graves are shut by standing on them, the marked shamans hunt
     for (let seed = 1; seed <= 6; seed++) {
       const army = veteranArmy((['coast', 'mountain', 'forest'] as Origin[])[seed % 3], seed);
       army.island = 7;
+      army.route.row = army.island - 1; // difficulty follows the equivalent map step
       const b = startBattle(makeIsland(seed, FIELD_LIST[seed % FIELD_LIST.length]), army, seed, false, false, goal);
       run(b, 400, goalPlan);
       assert.equal(b.phase, 'over', `${goal} seed ${seed} never ended`);
@@ -1221,6 +1230,7 @@ test('장수: each kind comes under one of five names and five colours, drawn wh
 test('사기: falls bring it down to 흔들림 and 동요, a hero near steadies; a leader down stops its wave short; the general down ends it', () => {
   const army = start('coast', 1, 5);
   army.island = 6;
+  army.route.row = army.island - 1; // difficulty follows the equivalent map step
   const b = startBattle(makeIsland(5), army, 5); quiet(b);
   assert.equal(b.morale, MORALE.start);
   const soldiers = b.units.filter((u) => u.side === 'ally' && !u.hero);
