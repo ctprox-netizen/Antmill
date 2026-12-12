@@ -854,6 +854,17 @@ export class View {
         if (v && target) { this.weaponTrail(v.unit, target); this.combatSound(v.unit, target, false, false, false); }
         break;
       }
+      case 'finisherAim': {
+        const shooter = this.units.get(e.id), target = this.units.get(e.target);
+        if (shooter && target && !this.finisher) {
+          const midpoint = new THREE.Vector3((shooter.unit.x + target.unit.x) * 0.5, 0, (shooter.unit.z + target.unit.z) * 0.5);
+          this.focus.lerp(midpoint, 0.72);
+          this.camera.zoom = Math.min(2.6, this.camera.zoom * 1.22);
+          this.camera.updateProjectionMatrix();
+          this.shake = Math.max(this.shake, 0.12);
+        }
+        break;
+      }
       case 'shoot': {
         v?.fig.shoot();
         this.combatSound(v?.unit, b.units.find((u) => u.id === e.target), true, false, false);
