@@ -1246,7 +1246,7 @@ $('title-tutorial').onclick = startTutorial;
 
 // ---------- 테스트 전투: both sides set by hand from every kind in the codex, for trying the balance; nothing is kept but the setup ----------
 type TestRow = [UnitKind, number, number]; // kind, tier (the dead only), count
-type TestSetup = { ally: TestRow[]; foe: TestRow[] };
+type TestSetup = { ally: TestRow[]; foe: TestRow[]; field?: Field };
 const TEST_GROUPS: [string, UnitKind[]][] = [
   ...(Object.keys(ORIGINS) as Origin[]).map((o): [string, UnitKind[]] => [ORIGINS[o].name, (Object.keys(UNITS) as UnitKind[]).filter((k) => UNITS[k].origin === o)]),
   ['장수', (Object.keys(UNITS) as UnitKind[]).filter((k) => k.startsWith('hero'))],
@@ -1257,15 +1257,19 @@ let testSetup: TestSetup = (() => {
   try {
     const t = JSON.parse(localStorage.getItem(TEST_KEY) ?? '');
     // an older setup kept the allies as [kind, count]
-    if (t?.ally && t?.foe) return { ally: t.ally.map((r: (string | number)[]) => (r.length === 2 ? [r[0], 1, r[1]] : r)), foe: t.foe };
+    if (t?.ally && t?.foe) return { ally: t.ally.map((r: (string | number)[]) => (r.length === 2 ? [r[0], 1, r[1]] : r)), foe: t.foe, field: FIELD_LIST.includes(t.field) ? t.field : 'coast' };
   } catch { /* none yet */ }
-  return { ally: [['conscript', 1, 6], ['crossbow', 1, 3]], foe: [['skeleton', 1, 8], ['archerSkel', 1, 3]] };
+  return { ally: [['conscript', 1, 6], ['crossbow', 1, 3]], foe: [['skeleton', 1, 8], ['archerSkel', 1, 3]], field: 'coast' };
 })();
 /** How strong one of the dead is at a tier: as when it rises on an island (the general by its own rule). */
 const deadPower = (k: UnitKind, tier: number) => (k === 'general' ? (tier === 1 ? FOES.generalFirst : 1 + FOES.generalPerTier * (tier - 1)) : FOES.tierPower ** (tier - 1) * FOES.might);
 let testing = false;
 function renderTest() {
+  if (!testSetup.field || !FIELD_LIST.includes(testSetup.field)) testSetup.field = 'coast';
   localStorage.setItem(TEST_KEY, JSON.stringify(testSetup));
+  const fieldPick = $<HTMLSelectElement>('test-field');
+  fieldPick.replaceChildren(...FIELD_LIST.map((f) => el('option', { value: f, selected: f === testSetup.field }, FIELDS[f].name)));
+  $('test-field-note').textContent = FIELDS[testSetup.field].note;
   const row = (list: TestRow[], i: number) => {
     const r = list[i];
     const kind = el('select', { onchange: () => { r[0] = kind.value as UnitKind; renderTest(); } },
@@ -1298,7 +1302,7 @@ function startTest() {
   // each row of the allies is its own 부대 (from the third on, all in 3부대); a commander here is a plain soldier of its kind
   const tierOf = new Map<number, number>();
   army.soldiers = testSetup.ally.flatMap(([kind, tier, n], i) => [...Array(n)].map(() => { const id = army.nextId++; tierOf.set(id, tier); return { id, kind, xp: 0, squad: Math.min(3, i + 1) }; }));
-  battle = startBattle(makeIsland(4242, 'coast'), army, seed);
+  battle = startBattle(makeIsland(4242, testSetup.field ?? 'coast'), army, seed);
   // the dead on our side: as strong as they would rise at that tier
   for (const u of battle.units) if (u.side === 'ally' && DEAD.includes(u.kind)) {
     u.tier = tierOf.get(u.armyId) ?? 1;
