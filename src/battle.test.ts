@@ -567,6 +567,20 @@ test('a player-ordered rider gets a stronger first blow after a run-up, without 
   assert.equal(Math.round(blows[1]), plain, 'without another player-directed run-up, the next blow is ordinary');
 });
 
+test('finisher cinematics only trigger in annihilation battles, never on objective kills', () => {
+  for (const goal of ['seal', 'hunt', 'hold'] as const) {
+    const { b, me, foe } = duel('swordsman', 'skeleton', 1, 44, 'openfield');
+    b.goal = goal;
+    b.wave = b.waves.length;
+    hurt(b, foe, 1e9, me, false);
+    assert.equal(b.events.some((e) => e.type === 'finisher'), false, `${goal} is an objective, not an annihilation`);
+  }
+  const { b, me, foe } = duel('swordsman', 'skeleton', 1, 45, 'openfield');
+  b.wave = b.waves.length;
+  hurt(b, foe, 1e9, me, false);
+  assert.equal(b.events.some((e) => e.type === 'finisher'), true, 'the last foe in an annihilation gets a finisher');
+});
+
 test('the run is won at the end of the last chapter, and not before', () => {
   const army = start('coast', 1, 13);
   assert.ok(!campaignWon(army));
