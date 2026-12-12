@@ -185,8 +185,8 @@ export const BATTLE = {
 
 /** Enemies per wave on the nth island fought (1-based). A boss island adds a general to its last wave. */
 export const WAVES = {
-  base: [2, 3, 4], // gentle: a run starts with one hero and two recruits
-  growth: [0.5, 0.5, 0.5], // slow: the dead grow by tier (FOES) more than by number; a chapter has some 8 islands
+  base: [1, 2, 3], // a gentler opening for one hero and three recruits
+  growth: [0.65, 0.65, 0.65], // the enemy count catches up by island 7, so only the opening is eased
   // from which island each kind of undead starts to rise (before that, its share goes to plain skeletons)
   from: { charger: 1, shieldSkel: 2, archerSkel: 3, armoredSkel: 4, spearSkel: 4, shaman: 5 } as Partial<Record<UnitKind, number>>,
 };
@@ -301,7 +301,7 @@ export const ROUTE = {
   rows: 10, // 9 selectable steps and the general
   lanes: 6,
   walkers: 5, // paths drawn across the grid; where they meet, the map joins, where they part, it branches
-  restRows: [4, 8], // fifth step: halfway village; ninth: final village before the general
+  restRows: [3, 8], // fourth step: early recruiting village; ninth: final village before the general
   eliteFrom: 3, // elites can appear from the fourth step
   eliteShare: 0.24, // weighted encounter pool: elites are rarer but still a deliberate risk
   villageShare: 0.18,
@@ -366,7 +366,7 @@ export const HUTS = {
 };
 
 export const GOAL = {
-  row: 6, // the seventh step: one battle after the halfway village
+  row: 6, // the seventh step: the chapter's special objective after the early village
   sealTime: 6, // seconds an ally must stand on a grave with no foe close to seal it
   sealReach: 1.6, sealGuard: 3, // how close the ally, how far the dead must be
   sealEvery: 10, // an unsealed grave sends more of the dead this often
