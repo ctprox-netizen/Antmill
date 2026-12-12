@@ -779,18 +779,65 @@ function showVillage(v: Place) {
 /** A camp or a meeting on the road: two choices, one to take. The village panel shows it. */
 function showStop(p: Place, said = '') {
   show('village');
-  $('village').classList.remove('village-recruit', 'merchant-shop', 'ruins-encounter');
+  $('village').classList.remove('village-recruit', 'merchant-shop', 'ruins-encounter', 'camp-encounter');
   const ev = p.type === 'event' ? EVENTS[p.event!] : null;
   $('village-title').textContent = ev ? ev.name : '야영지';
   $('village-text').textContent = said || (ev ? ev.text : '휴식: 하나 선택');
   $('village-gold').textContent = `금 ${army.gold} · 병사 ${army.soldiers.length}/${armyCap(army)}명`;
   if (p.event === 'merchant' || p.event === 'ruins') return relicStop(p, said);
-  const options = ev ? ev.options : [`훈련: 병사 모두 경험치 +${CAMP.drillXp}`, `약탈품 정리: 금 +${CAMP.forageGold}`];
+  if (p.type === 'camp') {
+    $('village').classList.add('camp-encounter');
+    $('village-title').textContent = '야영지';
+    $('village-text').textContent = said || '불가에 모여 숨을 고르고, 다음 여정을 준비합니다.';
+    $('village-hire').className = 'camp-layout';
+    const scene = el('div', { className: 'camp-scene', ariaHidden: 'true' },
+      el('span', { className: 'camp-sky' }),
+      el('span', { className: 'camp-moon' }),
+      el('span', { className: 'camp-tent tent-left' }, el('i', {}), el('b', {})),
+      el('span', { className: 'camp-tent tent-right' }, el('i', {}), el('b', {})),
+      el('span', { className: 'camp-crate' }),
+      el('span', { className: 'camp-firewood' }),
+      el('span', { className: 'camp-flame' }),
+      el('span', { className: 'camp-ground' }),
+      el('span', { className: 'camp-scene-caption' }, 'NIGHT CAMP · REST BEFORE THE NEXT MARCH')
+    );
+    if (p.stock <= 0) {
+      $('village-hire').replaceChildren(scene,
+        el('div', { className: 'camp-complete' }, el('span', { className: 'camp-complete-mark' }, '✓'),
+          el('div', {}, el('b', {}, '야영 준비 완료'), el('p', {}, said || '병사들은 휴식을 마치고 다시 행군할 준비를 마쳤습니다.'))));
+      return;
+    }
+    const drill = el('button', { className: 'camp-action camp-drill', type: 'button',
+      onclick: () => { const r = makeCamp(army, p, 0); keep(); showStop(p, `훈련 완료 · ${r}`); } },
+      el('span', { className: 'camp-action-icon', ariaHidden: 'true' }, '⚔'),
+      el('span', { className: 'camp-action-copy' },
+        el('small', {}, '훈련 · DRILL'),
+        el('b', {}, '모닥불 곁에서 훈련'),
+        el('span', {}, '모든 병사의 전투 경험을 끌어올립니다.')),
+      el('span', { className: 'camp-reward' }, `EXP +${CAMP.drillXp}`),
+      el('span', { className: 'camp-action-arrow' }, '›'));
+    const forage = el('button', { className: 'camp-action camp-forage', type: 'button',
+      onclick: () => { const r = makeCamp(army, p, 1); keep(); showStop(p, `물자 정리 완료 · ${r}`); } },
+      el('span', { className: 'camp-action-icon', ariaHidden: 'true' }, '◉'),
+      el('span', { className: 'camp-action-copy' },
+        el('small', {}, '보급 · FORAGE'),
+        el('b', {}, '주변 보급품 정리'),
+        el('span', {}, '남은 식량과 장비를 모아 금화로 바꿉니다.')),
+      el('span', { className: 'camp-reward' }, `금 +${CAMP.forageGold}`),
+      el('span', { className: 'camp-action-arrow' }, '›'));
+    $('village-hire').replaceChildren(scene,
+      el('div', { className: 'camp-brief' },
+        el('span', {}, '야영 중 선택할 수 있는 활동'),
+        el('b', {}, '한 가지 활동을 마치면 야영이 종료됩니다.')),
+      el('div', { className: 'camp-actions' }, drill, forage));
+    return;
+  }
+  const options = ev ? ev.options : [];
   $('village-hire').className = 'choices';
   $('village-hire').replaceChildren(...(p.stock > 0 ? options.map((text, i) => {
     const [head, tail] = text.split(': ');
-    const ok = p.type === 'camp' || canChoose(army, p, i as 0 | 1);
-    return el('button', { disabled: !ok, onclick: () => { const r = p.type === 'camp' ? makeCamp(army, p, i as 0 | 1) : meet(army, p, i as 0 | 1); keep(); showStop(p, `${head}. ${r}`); } },
+    const ok = canChoose(army, p, i as 0 | 1);
+    return el('button', { disabled: !ok, onclick: () => { const r = meet(army, p, i as 0 | 1); keep(); showStop(p, `${head}. ${r}`); } },
       head, el('small', {}, tail ?? ''));
   }) : []));
 }
