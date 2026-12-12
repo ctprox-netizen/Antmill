@@ -442,22 +442,18 @@ function centreDuel(b: Battle, me: Unit, foe: Unit) {
   }
   assert.fail('a clear central approach exists');
 }
-test('foot archers reposition to a safer firing lane when enemies close in, but respect manual orders', () => {
+test('foot archers hold their assigned position instead of autonomously retreating', () => {
   const { b, me, foe } = duel('hunter', 'skeleton', 2.6, 12, 'openfield');
   centreDuel(b, me, foe);
   foe.x = me.x + 2.6; foe.z = me.z; foe.tile = me.tile;
   me.think = 0; me.cd = 0; foe.stun = 1e9;
+  const x = me.x, z = me.z;
   step(b, 0.05);
-  assert.equal(me.kiteTarget, foe.id, 'the archer selects a retreat lane around the nearby threat');
-  assert.ok(me.kiteX !== undefined && me.kiteZ !== undefined, 'a safe firing point is selected');
-  assert.ok(Math.hypot(me.x - foe.x, me.z - foe.z) > 2.6, 'the archer moves away instead of standing in melee range');
-
-  const ordered = duel('hunter', 'skeleton', 2.6, 13, 'openfield');
-  centreDuel(ordered.b, ordered.me, ordered.foe);
-  ordered.foe.x = ordered.me.x + 2.6; ordered.foe.z = ordered.me.z; ordered.foe.tile = ordered.me.tile;
-  ordered.me.target = ordered.foe; ordered.me.think = 0; ordered.foe.stun = 1e9;
-  step(ordered.b, 0.05);
-  assert.equal(ordered.me.kiteX, undefined, 'a direct attack order takes priority over autonomous retreat');
+  assert.equal(me.kiteTarget, undefined, 'no autonomous retreat target is assigned');
+  assert.equal(me.kiteX, undefined, 'no autonomous retreat position is assigned');
+  assert.equal(me.kiteZ, undefined, 'no autonomous retreat position is assigned');
+  assert.equal(me.x, x, 'the archer holds its assigned horizontal position');
+  assert.equal(me.z, z, 'the archer holds its assigned depth position');
 });
 
 test('AUDIT: cavalry matchup samples and horse-archer spacing', () => {
