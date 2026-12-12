@@ -640,7 +640,8 @@ function showMap() {
     const reachable = ri === r.row + 1 && open.has(i);
     if (reachable) g.classList.add('open');
     else if (ri > r.row + 1 || (ri === r.row + 1 && !open.has(i))) g.classList.add('locked');
-    if (ri === r.row && i === r.col) g.classList.add('here');
+    const current = ri === r.row && i === r.col;
+    if (current) g.classList.add('here');
     if (ri < r.row || (ri === r.row && i !== r.col)) g.classList.add('past');
     if (ri < r.row && r.trail[ri] === i) g.classList.add('been');
     const name = r.row < 0 && ri === 0 ? `${FIELDS[p.field!].name} 상륙지` : p.type === 'village' ? `${ORIGINS[p.origin!].name} 마을` : p.type === 'boss' ? `망자 장군 · ${FIELDS[p.field!].name}`
@@ -676,7 +677,6 @@ function showMap() {
       : p.type === 'elite' ? '정예' : p.type === 'village' ? '마을' : p.type === 'camp' ? '야영지'
       : p.type === 'event' ? (p.event === 'merchant' ? '행상인' : p.event === 'ruins' ? '폐허' : '사건') : '전투';
     // the next places are scouted: their whole host is known (the island number is certain only for them)
-    const current = ri === r.row && i === r.col;
     const host = reachable || (current && isCombatPlace(p) && !p.cleared) ? hostAt(ri, i) : null;
     // The footer is deliberately minimal: place name, enemy unit portraits, and the move action.
     const tell = () => {
