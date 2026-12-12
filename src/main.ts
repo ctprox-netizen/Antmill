@@ -1091,7 +1091,7 @@ function openPromotion(soldier: Soldier) {
   };
   const statRow = (label: string, a: number, b: number) => el('div', { className: 'promo-stat' }, el('span', {}, label), el('b', {}, fmt(a)), delta(a, b));
   const render = () => {
-    const previousScrollTop = promotionOverlay.querySelector('.promotion-dialog')?.scrollTop ?? 0;
+    const previousScrollTop = promotionOverlay.querySelector('.promo-content')?.scrollTop ?? 0;
     const next = UNITS[target];
     const cards = options.map((k) => {
       const u = UNITS[k];
@@ -1102,22 +1102,25 @@ function openPromotion(soldier: Soldier) {
         el('span', { className: 'promo-check' }, k === target ? '선택됨' : '선택'));
       return b;
     });
-    const body = el('div', { className: 'promotion-dialog' },
-      el('header', { className: 'promo-head' }, el('div', { className: 'promo-kicker' }, '전장의 성장 · 병종 승급'), el('h2', {}, '어떤 병사로 성장시킬까요?'), el('p', {}, `${current.name} · 경험치 ${soldier.xp} · 승급 조건 충족`)),
-      el('div', { className: 'promo-current' }, el('img', { src: portrait(soldier.kind, 0, current.mounted ? 2.4 : 3.3), alt: '' }), el('div', {}, el('small', {}, '현재 병종'), el('b', {}, current.name), el('span', {}, current.note))),
+    const content = el('div', { className: 'promo-content' },
+            el('div', { className: 'promo-current' }, el('img', { src: portrait(soldier.kind, 0, current.mounted ? 2.4 : 3.3), alt: '' }), el('div', {}, el('small', {}, '현재 병종'), el('b', {}, current.name), el('span', {}, current.note))),
       el('div', { className: 'promo-choices' }, ...cards),
       el('section', { className: 'promo-preview' }, el('div', { className: 'promo-preview-title' }, el('span', {}, '승급 후 능력 변화'), el('b', {}, next.name)),
         el('div', { className: 'promo-stats' }, statRow('체력', current.hp, next.hp), statRow('공격력', current.dmg, next.dmg), statRow('방어력', current.def ?? 0, next.def ?? 0), statRow('이동 속도', current.speed, next.speed), statRow('사거리', current.range, next.range)),
         el('p', { className: 'promo-special' }, next.note),
-        ...traitsOf(target).map((t) => el('p', { className: 'promo-trait' }, '◆ ', t))),
-      el('footer', { className: 'promo-actions' }, el('span', { className: 'promo-cost' }, `필요 경험치 ${promoteCost(soldier.kind, target)} · 승급 후 남은 경험치 ${soldier.xp - promoteCost(soldier.kind, target)}`),
+        ...traitsOf(target).map((t) => el('p', { className: 'promo-trait' }, '◆ ', t)))
+    );
+    const body = el('div', { className: 'promotion-dialog' },
+            el('header', { className: 'promo-head' }, el('div', { className: 'promo-kicker' }, '전장의 성장 · 병종 승급'), el('h2', {}, '어떤 병사로 성장시킬까요?'), el('p', {}, `${current.name} · 경험치 ${soldier.xp} · 승급 조건 충족`)),
+      content,
+            el('footer', { className: 'promo-actions' }, el('span', { className: 'promo-cost' }, `필요 경험치 ${promoteCost(soldier.kind, target)} · 승급 후 남은 경험치 ${soldier.xp - promoteCost(soldier.kind, target)}`),
         el('button', { type: 'button', className: 'promo-cancel', onclick: closePromotion }, '나중에'),
         el('button', { type: 'button', className: 'primary promo-confirm', onclick: () => {
           if (!promotions(soldier).includes(target)) return closePromotion();
           const to = target; promote(soldier, to); keep(); picked = { kind: to, soldier: soldier.id }; closePromotion(); sfx.learned(); renderSetup();
         } }, '이 병종으로 승급')));
     promotionOverlay.replaceChildren(body);
-    body.scrollTop = previousScrollTop;
+    content.scrollTop = previousScrollTop;
   };
   render();
   promotionOverlay.hidden = false;
