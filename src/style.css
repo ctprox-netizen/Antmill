@@ -1733,3 +1733,83 @@ svg.ic { width: 1.2em; height: 1.2em; vertical-align: -0.24em; margin-right: .3e
   #begin .card-draw .draw-copy b { font-size:clamp(11px,2.8vw,14px); }
   #begin .card-draw .draw-unit-type { font-size:9px; }
 }
+
+
+/* Map enemy tooltip: larger readable card, with every detail visible at once. */
+.unit-card-wrap.map-unit-tooltip-wrap .unit-card {
+  width: min(230px, calc(68vw - 8px));
+  max-height: calc(100dvh - 16px);
+  overflow: hidden;
+  overscroll-behavior: auto;
+  padding: 7px 9px;
+  border-radius: 9px;
+}
+.unit-card-wrap.map-unit-tooltip-wrap .unit-card .head {
+  gap: 7px;
+  margin-bottom: 3px;
+}
+.unit-card-wrap.map-unit-tooltip-wrap .unit-card .head img {
+  width: 38px;
+  height: 38px;
+  flex: 0 0 38px;
+}
+.unit-card-wrap.map-unit-tooltip-wrap .unit-card .head b {
+  font-size: 12px;
+  line-height: 1.2;
+}
+.unit-card-wrap.map-unit-tooltip-wrap .unit-card .head small {
+  font-size: 9px;
+  line-height: 1.2;
+}
+.unit-card-wrap.map-unit-tooltip-wrap .unit-card .note {
+  margin: 3px 0 4px;
+  font-size: 9px;
+  line-height: 1.25;
+}
+.unit-card-wrap.map-unit-tooltip-wrap .unit-card .grid {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 2px 8px;
+}
+.unit-card-wrap.map-unit-tooltip-wrap .unit-card .stat {
+  min-width: 0;
+  display: flex;
+  justify-content: space-between;
+  gap: 4px;
+  font-size: 9px;
+  line-height: 1.2;
+}
+.unit-card-wrap.map-unit-tooltip-wrap .unit-card .stat span,
+.unit-card-wrap.map-unit-tooltip-wrap .unit-card .stat b {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.unit-card-wrap.map-unit-tooltip-wrap .unit-card .trait,
+.unit-card-wrap.map-unit-tooltip-wrap .unit-card .path {
+  margin: 3px 0;
+  font-size: 9px;
+  line-height: 1.25;
+}
+.unit-card-wrap.map-unit-tooltip-wrap .unit-card .close {
+  display: block;
+  margin-top: 4px;
+  font-size: 8px;
+  line-height: 1.2;
+}
+@media (max-height: 420px) {
+  .unit-card-wrap.map-unit-tooltip-wrap .unit-card {
+    width: min(250px, calc(72vw - 8px));
+    padding: 5px 7px;
+  }
+  .unit-card-wrap.map-unit-tooltip-wrap .unit-card .head img {
+    width: 32px;
+    height: 32px;
+    flex-basis: 32px;
+  }
+  .unit-card-wrap.map-unit-tooltip-wrap .unit-card .note,
+  .unit-card-wrap.map-unit-tooltip-wrap .unit-card .stat,
+  .unit-card-wrap.map-unit-tooltip-wrap .unit-card .trait,
+  .unit-card-wrap.map-unit-tooltip-wrap .unit-card .path {
+    font-size: 8px;
+    line-height: 1.15;
+  }
+}
