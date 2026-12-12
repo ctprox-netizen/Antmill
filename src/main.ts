@@ -99,7 +99,7 @@ function confirmAbandonExpedition(): Promise<boolean> {
     const message = el('p', {}, '지금까지의 원정 기록과 진행 상황이 사라집니다. 정말 물러나시겠습니까?');
     const actions = el('div', { className: 'game-confirm-actions' });
     const cancel = el('button', { type: 'button', className: 'game-confirm-cancel' }, '계속 원정하기');
-    const accept = el('button', { type: 'button', className: 'game-confirm-accept' }, '원정 포기');
+    const accept = el('button', { type: 'button', className: 'primary game-confirm-accept' }, '원정 포기');
     let settled = false;
     const finish = (answer: boolean) => {
       if (settled) return;
