@@ -521,29 +521,8 @@ function showMap() {
   keep('map');
   show('map');
   const r = army.route;
-  const done = Math.max(0, Math.min(1, (r.row + 1) / r.rows.length)) * 100;
-  $('map-title').innerHTML = `<b>제 ${r.chapter} 장 · ${CHAPTER_NAMES[r.chapter - 1] ?? '망자의 바다'}</b><small>다음 목적지: ${army.island}번째 섬<span class="trek"><i style="width:${done}%"></i><em style="left:${done}%">${icon('star')}</em></span></small>`;
+  $('map-title').innerHTML = `<b>제 ${r.chapter}장 · ${CHAPTER_NAMES[r.chapter - 1] ?? '망자의 바다'}</b>`;
   $('map-stats').innerHTML = purse();
-  // Reconnaissance legend: show the full chapter's encounter mix without tapping every node.
-  const legendKinds = [
-    { key: 'landing', label: '상륙지', test: (p: Place, ri: number) => r.row < 0 && ri === 0 },
-    { key: 'battle', label: '전투', test: (p: Place, ri: number) => p.type === 'battle' && !p.goal },
-    { key: 'elite', label: '정예', test: (p: Place, ri: number) => p.type === 'elite' },
-    { key: 'village', label: '마을', test: (p: Place, ri: number) => p.type === 'village' },
-    { key: 'camp', label: '야영지', test: (p: Place, ri: number) => p.type === 'camp' },
-    { key: 'event', label: '사건', test: (p: Place, ri: number) => p.type === 'event' },
-    { key: 'goal', label: '목표', test: (p: Place, ri: number) => !!p.goal },
-    { key: 'boss', label: '장군', test: (p: Place, ri: number) => p.type === 'boss' },
-  ];
-  const legend = $('map-legend');
-  legend.replaceChildren();
-  for (const item of legendKinds) {
-    const count = r.rows.reduce((sum, row, ri) => sum + row.filter(p => item.test(p, ri)).length, 0);
-    if (!count) continue;
-    const chip = el('span', { className: `legend-chip ${item.key}` }, el('i', {}, ''), el('b', {}, item.label), el('small', {}, String(count)));
-    legend.append(chip);
-  }
-  legend.append(el('span', { className: 'legend-note' }, '황금 테두리 = 지금 선택 가능 · 나머지 = 이후 경로'));
   $('map-gold').hidden = true; // a tapped place is told here, in the purse's stead
   $('map-stats').hidden = false;
   relicRow($('map-relics'));
@@ -552,13 +531,13 @@ function showMap() {
   // for the alternating labels, so the SVG uses the panel instead of floating in its centre.
   const box = $('route').getBoundingClientRect();
   const VW = 40 * 2 + (cols - 1) * W + 52;
-  const H = box.height > 0 ? Math.max(44, Math.min(64, (VW * box.height / box.width - 100) / (ROUTE.lanes - 1))) : 52;
+  const H = box.height > 0 ? Math.max(54, Math.min(76, (VW * box.height / box.width - 120) / (ROUTE.lanes - 1))) : 64;
   const big = 1;
   // steps left to right, lanes top to bottom; the general sits apart at the end
-  const pos = (row: number, i: number) => ({ x: 40 + row * W + (row === cols - 1 ? 24 : 0), y: 42 + r.rows[row][i].lane * H + (row % 2 ? 9 : -9) });
+  const pos = (row: number, i: number) => ({ x: 40 + row * W + (row === cols - 1 ? 24 : 0), y: 48 + r.rows[row][i].lane * H + (row % 2 ? 7 : -7) });
   const ns = 'http://www.w3.org/2000/svg';
   const svg = document.createElementNS(ns, 'svg');
-  svg.setAttribute('viewBox', `0 0 ${VW} ${80 + (ROUTE.lanes - 1) * H + 24}`);
+  svg.setAttribute('viewBox', `0 0 ${VW} ${104 + (ROUTE.lanes - 1) * H + 24}`);
   svg.innerHTML = MAP_DEFS;
   svg.classList.toggle('big', big > 1); // room for the general's name
   const open = new Set(choices(r));
@@ -610,13 +589,13 @@ function showMap() {
       : shop ? PLACE_ART[p.event as 'merchant' | 'ruins'].replace('<svg ', `<svg x="${x - 12 * big}" y="${y - 12 * big}" width="${24 * big}" height="${24 * big}" `)
       : iconAt(p.type === 'elite' ? 'shield' : iconName, x, y, rad * 1.35));
     if (reachable) g.setAttribute('filter', 'url(#mglow)');
-    // the next places are named, with what rises there (the island number is certain only for them)
-    // on a short screen the names would run into each other: a first tap shows them below the map instead
+    // Pair every node icon with a compact, consistently placed nameplate directly beneath it.
     const nodeLabel = firstLanding ? '상륙지' : p.type === 'boss' ? '장군' : p.goal ? GOALS[p.goal].name
       : p.type === 'elite' ? '정예' : p.type === 'village' ? '마을' : p.type === 'camp' ? '야영지'
-      : p.type === 'event' ? '사건' : '전투';
-    const labelY = y + (p.lane % 2 ? -rad - 8 : rad + 11);
-    g.innerHTML += `<text class="label" x="${x}" y="${labelY}">${nodeLabel}</text>`;
+      : p.type === 'event' ? (p.event === 'merchant' ? '행상인' : p.event === 'ruins' ? '폐허' : '사건') : '전투';
+    const labelY = y + rad + 12;
+    const labelWidth = Math.max(28, nodeLabel.length * 11 + 10);
+    g.innerHTML += `<rect class="node-label-bg" x="${x - labelWidth / 2}" y="${labelY - 7}" width="${labelWidth}" height="14" rx="4"/><text class="label" x="${x}" y="${labelY}">${nodeLabel}</text>`;
     // the next places are scouted: their whole host is known (the island number is certain only for them)
     const host = reachable ? hostAt(ri, i) : null;
     // The footer is deliberately minimal: place name, enemy unit portraits, and the move action.

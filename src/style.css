@@ -1395,3 +1395,18 @@ svg.ic { width: 1.2em; height: 1.2em; vertical-align: -0.24em; margin-right: .3e
   .legend-chip { padding:3px 5px; font-size:10px; }
   .legend-note { font-size:9px; }
 }
+
+/* Campaign map: remove the unused legend row and give the route almost all available height. */
+#map.sheet { max-width: none; width: calc(100% - 24px); height: calc(100% - 24px); }
+#map header { margin-bottom: 0; }
+#map-title.plaque { padding: 5px 24px 6px 18px; margin: -2px 0 0 -2px; }
+#map-title b { font-size: 20px; line-height: 1.25; }
+#map .map-legend { display: none !important; }
+#map .route { flex: 1 1 auto; min-height: 0; }
+.route .place text.label { font: 800 10px/1 system-ui,sans-serif; fill: #fff0c7; text-anchor: middle; dominant-baseline: central; paint-order: stroke; stroke: #1c1209; stroke-width: 2px; stroke-linejoin: round; }
+.route .place .node-label-bg { fill: rgba(27,18,10,.88); stroke: rgba(220,185,119,.78); stroke-width: 1px; }
+@media (max-height: 600px) {
+  #map.sheet { height: calc(100% - 16px); padding-top: 10px; padding-bottom: 10px; }
+  #map-title.plaque { padding: 3px 18px 4px 14px; }
+  #map-title b { font-size: 18px; }
+}
