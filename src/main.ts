@@ -566,7 +566,7 @@ function showMap() {
       : p.event === 'merchant' ? '행상인' : p.event === 'ruins' ? '버려진 진지' : p.type === 'event' ? '갈림길' : FIELDS[p.field!].name;
     const firstLanding = r.row < 0 && ri === 0;
     if (firstLanding) g.classList.add('landing');
-    const rad = (p.type === 'boss' ? 32 : firstLanding ? 25 : p.type === 'elite' || p.goal ? 23 : 21) * big;
+    const rad = (p.type === 'boss' ? 34 : firstLanding ? 27 : p.type === 'elite' || p.goal ? 25 : 23) * big;
     const shop = p.event === 'merchant' || p.event === 'ruins'; // the meetings that deal in relics are marked in gold, with a picture
     if (shop) g.classList.add('shop');
     if (p.goal) g.classList.add('goal');
@@ -589,13 +589,10 @@ function showMap() {
       : shop ? PLACE_ART[p.event as 'merchant' | 'ruins'].replace('<svg ', `<svg x="${x - 12 * big}" y="${y - 12 * big}" width="${24 * big}" height="${24 * big}" `)
       : iconAt(p.type === 'elite' ? 'shield' : iconName, x, y, rad * 1.35));
     if (reachable) g.setAttribute('filter', 'url(#mglow)');
-    // Pair every node icon with a compact, consistently placed nameplate directly beneath it.
+    // Node names stay in the selected-place panel; keep the map itself icon-only.
     const nodeLabel = firstLanding ? '상륙지' : p.type === 'boss' ? '장군' : p.goal ? GOALS[p.goal].name
       : p.type === 'elite' ? '정예' : p.type === 'village' ? '마을' : p.type === 'camp' ? '야영지'
       : p.type === 'event' ? (p.event === 'merchant' ? '행상인' : p.event === 'ruins' ? '폐허' : '사건') : '전투';
-    const labelY = y + rad + 12;
-    const labelWidth = Math.max(28, nodeLabel.length * 11 + 10);
-    g.innerHTML += `<rect class="node-label-bg" x="${x - labelWidth / 2}" y="${labelY - 7}" width="${labelWidth}" height="14" rx="4"/><text class="label" x="${x}" y="${labelY}">${nodeLabel}</text>`;
     // the next places are scouted: their whole host is known (the island number is certain only for them)
     const host = reachable ? hostAt(ri, i) : null;
     // The footer is deliberately minimal: place name, enemy unit portraits, and the move action.

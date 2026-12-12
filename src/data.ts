@@ -304,7 +304,7 @@ export const ROUTE = {
   restRows: [3, 8], // fourth step: early recruiting village; ninth: final village before the general
   eliteFrom: 3, // elites can appear from the fourth step
   eliteShare: 0.24, // weighted encounter pool: elites are rarer but still a deliberate risk
-  villageShare: 0.18,
+  villageShare: 0.08,
   villageStock: 3, // recruits a village can spare
   campShare: 0.18, eventShare: 0.18, // more recovery and story stops offset two fewer route stages
   eliteCrowd: 0.85, // an elite island: one tier higher, and this many of the dead (its difficulty is tuned by number)
