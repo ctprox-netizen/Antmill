@@ -806,8 +806,7 @@ function targetScore(b: Battle, u: Unit, o: Unit, d: number, anchor: { x: number
   const mark = (spot && (o.kind === 'shaman' || o.kind === 'archerSkel')) || (has(u, 'sniper') && (o.kind === 'general' || o.tier >= 3));
   let score = d * (mark ? 0.4 : 1);
   if (u.side === 'ally' && soldier(u) && !st.ranged && !marching && !u.target && !UNITS[u.kind].mounted) {
-    if (SPEARS(u.kind)) { /* nearest first-contact enemy; no cavalry priority */ }
-    else if (SHIELDED(u.kind)) {
+    if (SHIELDED(u.kind)) {
       const postGap = d2(anchor, o);
       const threatensShooter = b.units.some((x) => alive(x) && x.side === u.side && UNITS[x.kind].ranged && d2(x, o) <= 3.2);
       score = d * 0.72 + postGap * 0.28;
@@ -825,7 +824,7 @@ function targetScore(b: Battle, u: Unit, o: Unit, d: number, anchor: { x: number
 
 function look(b: Battle, u: Unit) {
   if ((u.tauntUntil ?? 0) > b.t && u.foe && alive(u.foe)) return; // held by a 도발
-  if (u.side === 'ally' && soldier(u) && SPEARS(u.kind) && u.foe && alive(u.foe)) return; // spearmen hold their first-contact target
+  if (u.side === 'ally' && soldier(u) && UNITS[u.kind].mounted && UNITS[u.kind].charge && u.foe && alive(u.foe)) return; // lancers commit to the first enemy they meet
   if (u.side === 'enemy' && !u.gen && !UNITS[u.kind].ranged) { // 철벽수호병: the dead close by go for it first
     const w = b.units.find((o) => o.kind === 'ironwall' && alive(o) && o.side === 'ally' && d2(u, o) <= 3.5);
     if (w) { u.foe = w; return; }
