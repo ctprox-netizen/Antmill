@@ -766,7 +766,7 @@ function showVillage(v: Place) {
       el('span', { className: 'recruit-total' }, `총 비용  금 ${cost}`),
       el('button', { className: 'primary recruit-hire', type: 'button', disabled: !available,
         onclick: () => { if (hire(army, v)) { keep(); showVillage(v); } } }, '고용하기'),
-      el('p', { className: 'recruit-message', role: 'status' }, reason)));
+      ...(!available ? [el('p', { className: 'recruit-message', role: 'status' }, reason)] : [])));
   card.onclick = () => {
     card.classList.add('selected');
     card.setAttribute('aria-pressed', 'true');
@@ -833,13 +833,28 @@ function showStop(p: Place, said = '') {
     return;
   }
   const options = ev ? ev.options : [];
-  $('village-hire').className = 'choices';
-  $('village-hire').replaceChildren(...(p.stock > 0 ? options.map((text, i) => {
+  $('village-hire').className = `event-layout event-${p.event ?? 'road'}`;
+  const scene = el('div', { className: 'event-scene', 'aria-hidden': 'true' },
+    el('span', { className: 'event-scene-sky' }),
+    el('span', { className: 'event-scene-moon' }),
+    el('span', { className: 'event-scene-structure' }),
+    el('span', { className: 'event-scene-object' }),
+    el('span', { className: 'event-scene-ground' }),
+    el('span', { className: 'event-scene-caption' },
+      p.event === 'armory' ? 'ABANDONED ARMORY' : p.event === 'refugees' ? 'THE DISPLACED' : 'FALLEN CHAPEL'));
+  const eventCopy = el('div', { className: 'event-scene-copy' },
+    el('small', {}, p.event === 'armory' ? '버려진 무기고' : p.event === 'refugees' ? '길 위의 피난민' : '무너진 예배당'),
+    el('b', {}, p.event === 'armory' ? '쓸 만한 장비를 찾아냈다' : p.event === 'refugees' ? '도움이 필요한 이들이 모여 있다' : '오래된 예배당에 작은 흔적이 남아 있다'),
+    el('span', {}, ev?.text ?? '길 위에서 뜻밖의 만남이 기다립니다.'));
+  const actions = el('div', { className: 'event-actions' }, ...(p.stock > 0 ? options.map((text, i) => {
     const [head, tail] = text.split(': ');
     const ok = canChoose(army, p, i as 0 | 1);
-    return el('button', { disabled: !ok, onclick: () => { const r = meet(army, p, i as 0 | 1); keep(); showStop(p, `${head}. ${r}`); } },
-      head, el('small', {}, tail ?? ''));
-  }) : []));
+    return el('button', { className: `event-choice event-choice-${i + 1}`, disabled: !ok, onclick: () => { const r = meet(army, p, i as 0 | 1); keep(); showStop(p, `${head}. ${r}`); } },
+      el('span', { className: 'event-choice-mark' }, i === 0 ? '✦' : '◈'),
+      el('span', {}, el('b', {}, head), el('small', {}, tail ?? '')),
+      el('span', { className: 'event-choice-arrow' }, '›'));
+  }) : [el('div', { className: 'event-spent' }, '이곳에서 할 수 있는 일은 모두 끝났습니다.')]));
+  $('village-hire').replaceChildren(scene, eventCopy, actions);
 }
 $('leave').onclick = () => {
   if (spoils) { choose(army, null); spoils = false; $('leave').textContent = '떠나기'; }
