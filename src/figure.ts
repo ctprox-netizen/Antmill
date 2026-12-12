@@ -34,7 +34,7 @@ const SPECS: Record<UnitKind, Spec> = {
   ironclad: { body: '#6a6d74', trim: '#3c3e44', helm: 'great', weapon: 'axe', shield: 'round', cape: '#7a7d84', gold: true, size: 0.86 },
   ironwall: { body: '#4a4c52', trim: '#2a2c30', helm: 'horned', weapon: 'axe', shield: 'tower', cape: '#2a2c30', gold: true, size: 0.95 },
   hammerer: { body: '#75402f', trim: '#48251d', helm: 'horned', weapon: 'bigaxe', cape: '#9b5738', gold: true, size: 0.88 },
-  armorBreaker: { body: '#55565c', trim: '#292a30', helm: 'great', weapon: 'bigaxe', shield: 'spiked', cape: '#8b3429', gold: true, size: 0.96 },
+  armorBreaker: { body: '#55565c', trim: '#292a30', helm: 'great', weapon: 'bigaxe', cape: '#8b3429', gold: true, size: 0.96 },
   slinger: { body: '#9a7448', trim: '#62472d', helm: 'fur', weapon: 'javelins', cape: '#b58a54', size: 0.74 },
   stoneSlinger: { body: '#7a5b3b', trim: '#493521', helm: 'horned', weapon: 'javelins', cape: '#c28c4e', gold: true, size: 0.82 },
   woodsman: { body: '#5d8a4a', trim: '#3c5c30', helm: 'cap', weapon: 'dagger', size: 0.68 },
