@@ -1322,7 +1322,7 @@ svg.ic { width: 1.2em; height: 1.2em; vertical-align: -0.24em; margin-right: .3e
 
 /* Full-width campaign map: each node advertises its role without requiring a tap. */
 .route { overflow:hidden; }
-.route svg { width:100%; height:100%; preserveAspectRatio:xMidYMid meet; }
+.route svg { width:100%; height:100%; }
 .route .place .label {
   fill:#f7e8c8; stroke:#21170f; stroke-width:3.2px; paint-order:stroke;
   font:800 11px/1 system-ui,sans-serif; letter-spacing:-.03em;
