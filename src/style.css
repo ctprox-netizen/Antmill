@@ -1491,3 +1491,20 @@ svg.ic { width: 1.2em; height: 1.2em; vertical-align: -0.24em; margin-right: .3e
 }
 #map-gold .map-host-model:focus-visible { outline:2px solid #f4d17a; outline-offset:2px; }
 #map-gold .map-host-model:active { transform:scale(.94); }
+
+
+/* Start-roster model thumbnails use a common frame and balanced visible scale. */
+#begin .draw-unit-face {
+  width:48px; height:54px; flex:0 0 48px;
+  display:grid; place-items:center; overflow:hidden;
+}
+#begin .draw-unit-face img {
+  display:block; width:100%; height:100%;
+  object-fit:contain; object-position:center bottom;
+}
+#begin .draw-copy { min-width:0; }
+#begin .draw-copy b { display:block; line-height:1.18; overflow-wrap:anywhere; }
+#begin .draw-unit-type { display:block; line-height:1.2; white-space:normal; }
+@media (max-height:700px) {
+  #begin .draw-unit-face { width:42px; height:48px; flex-basis:42px; }
+}

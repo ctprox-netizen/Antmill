@@ -481,7 +481,7 @@ function roll() {
     const isHero = 'hero' in c.pick;
     const kind: UnitKind = 'hero' in c.pick ? c.pick.hero.kind : c.pick.kind;
     const role = isHero ? '시작 장수' : `시작 병사 ${i}`;
-    const tier = isHero ? `장수 · ${UNITS[kind].name} · Lv 1` : `${c.sub} · ${UNITS[kind].ranged ? '원거리' : UNITS[kind].mounted ? '기병' : '근접'}`;
+    const tier = isHero ? `${UNITS[kind].name} · Lv 1` : `${c.sub} · ${UNITS[kind].ranged ? '원거리' : UNITS[kind].mounted ? '기병' : '근접'}`;
     const b = el('button', { className: `card-draw${c.elite ? ' elite' : ''}`, onclick: () => pickCard(i), 'aria-pressed': 'false' },
       el('span', { className: 'draw-unit-face' }, el('img', { src: portrait(kind, 0, UNITS[kind].mounted ? 2.4 : 3.3), alt: '' })),
       el('span', { className: 'draw-copy' },
