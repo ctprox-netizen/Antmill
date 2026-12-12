@@ -373,8 +373,8 @@ function showBegin() {
   drawRand = rng(runSeed);
   rerolls = CAMPAIGN.rerolls;
   roll();
-  $('begin-title').textContent = `출발 거점 편성 · ${army.route.rows[0][pendingStartCol]?.field ? FIELDS[army.route.rows[0][pendingStartCol].field!].name : '해안'} 지역`;
-  $('begin-hint').textContent = `선택한 거점에서 장수 1명과 병사 ${CAMPAIGN.startSoldiers}명을 모집합니다.`;
+  $('begin-title').textContent = `상륙 전 부대 편성 · ${army.route.rows[0][pendingStartCol]?.field ? FIELDS[army.route.rows[0][pendingStartCol].field!].name : '해안'} 지역`;
+  $('begin-hint').textContent = `장수 1명과 병사 ${CAMPAIGN.startSoldiers}명으로 출발합니다. 카드를 눌러 능력치를 확인하고, 다시 뽑기로 전체 조합을 바꿀 수 있습니다.`;
   show('begin');
 }
 
@@ -392,13 +392,13 @@ function roll() {
   $('draw').replaceChildren(...cards.map((c, i) => {
     const isHero = 'hero' in c.pick;
     const kind: UnitKind = 'hero' in c.pick ? c.pick.hero.kind : c.pick.kind;
-    const role = isHero ? '시작 장수' : `병사 후보 ${i}`;
-    const tier = isHero ? '장수 · Lv 1' : c.sub;
+    const role = isHero ? '시작 장수' : `시작 병사 ${i}`;
+    const tier = isHero ? `장수 · ${UNITS[kind].name} · Lv 1` : `${c.sub} · ${UNITS[kind].ranged ? '원거리' : UNITS[kind].mounted ? '기병' : '근접'}`;
     const b = el('button', { className: `card-draw${c.elite ? ' elite' : ''}`, onclick: () => pickCard(i), 'aria-pressed': 'false' },
       el('span', { className: 'draw-role' }, role),
       el('span', { className: 'draw-unit-face' }, el('img', { src: portrait(kind, 0, UNITS[kind].mounted ? 2.4 : 3.3), alt: '' })),
-      el('span', { className: 'draw-tier' }, tier),
-      el('span', { className: 'draw-check' }, '선택'));
+      el('span', { className: 'draw-copy' }, el('b', {}, c.title), el('small', {}, tier)),
+      el('span', { className: 'draw-check' }, '능력 확인'));
     b.style.animationDelay = `${i * 0.12}s`;
     return b;
   }));
@@ -459,14 +459,15 @@ function showMap() {
   $('map-gold').hidden = true; // a tapped place is told here, in the purse's stead
   $('map-stats').hidden = false;
   relicRow($('map-relics'));
-  const W = 100, cols = r.rows.length;
-  // lanes squeeze to the panel's shape so the map fills its width (a landscape phone is short); places grow there
+  const W = 128, cols = r.rows.length;
+  // Spread the route across the available landscape width. Keep lane spacing just large enough
+  // for the alternating labels, so the SVG uses the panel instead of floating in its centre.
   const box = $('route').getBoundingClientRect();
-  const VW = 46 * 2 + (cols - 1) * W + 64;
-  const H = box.height > 0 ? Math.max(52, Math.min(70, (VW * box.height / box.width - 104) / (ROUTE.lanes - 1))) : 70;
-  const big = box.height > 0 && box.height < 420 ? 1.3 : 1;
+  const VW = 40 * 2 + (cols - 1) * W + 52;
+  const H = box.height > 0 ? Math.max(44, Math.min(64, (VW * box.height / box.width - 100) / (ROUTE.lanes - 1))) : 52;
+  const big = 1;
   // steps left to right, lanes top to bottom; the general sits apart at the end
-  const pos = (row: number, i: number) => ({ x: 48 + row * W + (row === cols - 1 ? 28 : 0), y: 42 + r.rows[row][i].lane * H + (row % 2 ? 9 : -9) });
+  const pos = (row: number, i: number) => ({ x: 40 + row * W + (row === cols - 1 ? 24 : 0), y: 42 + r.rows[row][i].lane * H + (row % 2 ? 9 : -9) });
   const ns = 'http://www.w3.org/2000/svg';
   const svg = document.createElementNS(ns, 'svg');
   svg.setAttribute('viewBox', `0 0 ${VW} ${80 + (ROUTE.lanes - 1) * H + 24}`);
@@ -519,11 +520,15 @@ function showMap() {
       : p.type === 'village' ? villageArt
       : p.type === 'camp' ? campArt
       : shop ? PLACE_ART[p.event as 'merchant' | 'ruins'].replace('<svg ', `<svg x="${x - 12 * big}" y="${y - 12 * big}" width="${24 * big}" height="${24 * big}" `)
-      : iconAt(iconName, x, y, rad * 1.35));
+      : iconAt(p.type === 'elite' ? 'shield' : iconName, x, y, rad * 1.35));
     if (reachable) g.setAttribute('filter', 'url(#mglow)');
     // the next places are named, with what rises there (the island number is certain only for them)
     // on a short screen the names would run into each other: a first tap shows them below the map instead
-    if ((reachable && big === 1) || p.type === 'boss') g.innerHTML += `<text class="label" x="${x}" y="${y + rad + 10 * big}">${name}</text>`;
+    const nodeLabel = firstLanding ? '상륙지' : p.type === 'boss' ? '장군' : p.goal ? GOALS[p.goal].name
+      : p.type === 'elite' ? '정예' : p.type === 'village' ? '마을' : p.type === 'camp' ? '야영지'
+      : p.type === 'event' ? '사건' : '전투';
+    const labelY = y + (p.lane % 2 ? -rad - 8 : rad + 11);
+    g.innerHTML += `<text class="label" x="${x}" y="${labelY}">${nodeLabel}</text>`;
     // the next places are scouted: their whole host is known (the island number is certain only for them)
     const host = reachable ? hostAt(ri, i) : null;
     const below = host ? hostShort(host) : p.type === 'elite' ? `${FIELDS[p.field!].name} · 대장 ${UNITS[ELITES[p.elite!].captain].name} · ${tierText(army.island, true)}`
@@ -536,7 +541,8 @@ function showMap() {
       $('map-gold').hidden = false;
       $('map-stats').hidden = true;
       $('map-relics').hidden = true;
-      const nameplate = el('div', { className: 'map-place-copy' }, el('b', {}, name));
+      const detailLine = `${nodeLabel} · ${p.field ? FIELDS[p.field].name : p.type === 'village' ? ORIGINS[p.origin!].name : p.type === 'elite' ? ELITES[p.elite!].name : p.type === 'event' ? EVENTS[p.event!].name : '경로 정보'}`;
+      const nameplate = el('div', { className: 'map-place-copy' }, el('b', {}, name), el('small', {}, detailLine));
       const models = el('div', { className: 'map-host-models', ariaLabel: '출전 병종' });
       if (host) for (const [kind, count] of hostCount(host)) {
         const model = el('div', { className: 'map-host-model', title: `${UNITS[kind].name} ${count}명` },
@@ -553,6 +559,8 @@ function showMap() {
         const move = el('button', { type: 'button', className: 'map-move' }, '이동하기 ', el('span', {}, '→'));
         move.onclick = () => enter(i);
         $('map-gold').append(move);
+      } else {
+        $('map-gold').append(el('span', { className: 'map-locked-note' }, '앞선 거점을 진행하면 이동할 수 있습니다'));
       }
     };
     g.addEventListener('click', tell);
