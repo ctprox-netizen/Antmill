@@ -756,7 +756,7 @@ function act(b: Battle, u: Unit, dt: number) {
     const meleeReach = st.melee?.range ?? (st.ranged ? MELEE : st.range ?? 0);
     // Use the distributed lane while closing in, then finish the last short step directly.
     // This keeps attackers spread out without leaving them on a neighbouring, non-adjacent hex.
-    const useLane = !shooting(u, foe) && !st.mounted && !st.charge && d2(u, foe) > meleeReach + BATTLE.unitRadius * 0.6;
+    const useLane = !shooting(u, foe) && !st.mounted && !st.charge && d2(u, foe) > meleeReach + 2.5;
     const aim = useLane ? meleeApproachPoint(u, foe, meleeReach) : foe;
     return moveTo(b, u, aim, dt);
   }
@@ -838,7 +838,7 @@ export function sight(b: Battle, u: { x: number; z: number; tile: Tile; kind?: U
   for (let i = 1; i < n; i++) {
     const t = tileAt(b, u.x + ((o.x - u.x) * i) / n, u.z + ((o.z - u.z) * i) / n);
     if (!t || t === u.tile || t === o.tile) continue;
-    if (t.wall || t.rock || t.h > top) return false;
+    if (t.wall || (t.rock && u.kind && DIRECT_FIRE.has(u.kind)) || t.h > top) return false;
     if (t.tree) woods.add(t);
   }
   return woods.size < BATTLE.sightTrees;
@@ -1100,7 +1100,6 @@ function offObstacles(b: Battle, p: { x: number; z: number }) {
 function solidsNear(b: Battle, x: number, z: number): { x: number; z: number; r: number }[] {
   const t = tileAt(b, x, z), hut = b.huts?.find((h) => h.tile === t && h.hp > 0);
   return t?.tree ? [{ ...propAt(t), r: BATTLE.treeRadius }]
-    : t?.rock ? [{ ...propAt(t), r: BATTLE.treeRadius * 0.9 }]
     : hut ? [{ x: hut.x, z: hut.z, r: HUTS.radius }] : [];
 }
 
