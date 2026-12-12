@@ -864,7 +864,7 @@ export class View {
       }
       case 'finisher': {
         if (e.ranged) {
-          const bolt = [...this.bolts].reverse().find((x) => x.shooterId === e.by && x.targetId === e.id && x.finisherCandidate);
+          const bolt = [...this.bolts].reverse().find((x) => x.shooterId === e.by && x.targetId === e.id);
           if (bolt) bolt.finisher = true;
           else this.playFinisher(e.by, e.id);
         } else this.playFinisher(e.by, e.id);
