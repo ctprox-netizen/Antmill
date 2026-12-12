@@ -1210,7 +1210,7 @@ svg.ic { width: 1.2em; height: 1.2em; vertical-align: -0.24em; margin-right: .3e
 [data-ui="paper"] .promo-kicker { color: #80551e; }
 .promo-head h2 { margin: 2px 0; font: 800 clamp(16px, 2.6vw, 21px) system-ui, sans-serif; }
 .promo-head p { margin: 0; color: var(--dim); font-size: 10px; }
-.promo-current { display: flex; align-items: center; gap: 9px; margin: 7px 0; padding: 5px 9px; min-height: 58px; border-radius: 8px; background: #09080655; border: 1px solid #b9955a55; }
+.promo-current { display: none; /* current unit and XP are already stated in the header */ align-items: center; gap: 9px; margin: 7px 0; padding: 5px 9px; min-height: 58px; border-radius: 8px; background: #09080655; border: 1px solid #b9955a55; }
 [data-ui="paper"] .promo-current { background: #8c6b3a16; }
 .promo-current img { flex: 0 0 48px; width: 48px; height: 52px; object-fit: contain; object-position: center; }
 .promo-current div { display: grid; gap: 1px; min-width: 0; }
@@ -1219,19 +1219,19 @@ svg.ic { width: 1.2em; height: 1.2em; vertical-align: -0.24em; margin-right: .3e
 .promo-current b { font-size: 14px; }
 .promo-current span { color: var(--dim); font-size: 10px; line-height: 1.25; }
 .promo-choices { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 7px; align-items: stretch; }
-.promo-option { display: grid; grid-template-columns: 48px minmax(0, 1fr); grid-template-rows: minmax(0, 1fr) auto; align-items: center; gap: 2px 6px; min-width: 0; min-height: 78px; padding: 5px 6px; text-align: left; border: 1px solid #8b704c; border-radius: 8px; background: #17120e66; color: inherit; }
+.promo-option { display: grid; grid-template-columns: 48px minmax(0, 1fr); grid-template-rows: minmax(0, 1fr) auto; align-items: center; gap: 2px 6px; min-width: 0; min-height: 60px; padding: 5px 6px; text-align: left; border: 1px solid #8b704c; border-radius: 8px; background: #17120e66; color: inherit; }
 [data-ui="paper"] .promo-option { background: #fff7e4aa; }
 .promo-option.selected { border: 2px solid #f1c75e; padding: 4px 5px; box-shadow: 0 0 0 1px #e5b94944, inset 0 0 14px #e8bd4b1c; background: #8a632b55; }
 [data-ui="paper"] .promo-option.selected { background: #f5d98b; }
-.promo-option img { grid-row: span 2; width: 48px; height: 62px; object-fit: contain; object-position: center; align-self: center; }
+.promo-option img { grid-row: span 2; width: 38px; height: 48px; object-fit: contain; object-position: center; align-self: center; }
 .promo-option-copy { display: grid; gap: 2px; min-width: 0; align-content: center; }
 .promo-option-copy b { font-size: 12px; line-height: 1.2; overflow-wrap: anywhere; }
 .promo-option-copy small { color: #e8c97e; font-size: 9px; line-height: 1.2; }
 [data-ui="paper"] .promo-option-copy small { color: #77501e; }
-.promo-option-note { color: var(--dim); font-size: 9px; line-height: 1.25; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.promo-option-note { display: none; }
 .promo-check { grid-column: 2; justify-self: end; font-size: 9px; font-weight: 800; color: #e8c46d; line-height: 1; }
 [data-ui="paper"] .promo-check { color: #77501e; }
-.promo-preview { margin-top: 7px; padding: 7px 9px; border-radius: 8px; background: #08070555; border: 1px solid #b9955a55; }
+.promo-preview { margin-top: 0; padding: 5px 7px; border-radius: 8px; background: #08070555; border: 1px solid #b9955a55; }
 [data-ui="paper"] .promo-preview { background: #8c6b3a16; }
 .promo-preview-title { display: flex; justify-content: space-between; gap: 8px; margin-bottom: 5px; font-size: 10px; }
 .promo-preview-title span { color: var(--dim); }
@@ -1243,14 +1243,14 @@ svg.ic { width: 1.2em; height: 1.2em; vertical-align: -0.24em; margin-right: .3e
 .promo-stat .up { color: #8fdb82; font-size: 10px; font-weight: 800; }
 .promo-stat .down { color: #e99a78; font-size: 10px; font-weight: 800; }
 .promo-stat .same { color: var(--dim); font-size: 10px; }
-.promo-special, .promo-trait { margin: 4px 0 0; font-size: 9px; line-height: 1.25; }
+.promo-special, .promo-trait { margin: 3px 0 0; font-size: 8px; line-height: 1.15; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .promo-special { color: #f0d18a; font-weight: 800; }
 [data-ui="paper"] .promo-special { color: #76501d; }
 .promo-trait { color: var(--dim); }
-/* Keep confirmation controls in a non-scrolling footer; only the details above may scroll. */
-.promo-content { flex: 1 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; -webkit-overflow-scrolling: touch; }
+/* The entire promotion decision fits in the dialog; no inner or outer scrolling. */
+.promo-content { flex: 0 0 auto; min-height: 0; overflow: hidden; display: flex; flex-direction: column; gap: 5px; }
 .promo-head, .promo-actions { flex: 0 0 auto; }
-.promo-actions { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; margin-top: 7px; padding-top: 7px; border-top: 1px solid #b9955a66; background: linear-gradient(180deg, #49331f, #241a13 72%); }
+.promo-actions { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; margin-top: 4px; padding-top: 4px; border-top: 1px solid #b9955a66; background: linear-gradient(180deg, #49331f, #241a13 72%); }
 [data-ui="paper"] .promo-actions { background: linear-gradient(180deg, #f3e4c2, #d6bd8e); }
 .promo-cost { flex: 1 1 100%; color: var(--dim); font-size: 9px; }
 .promo-cancel, .promo-confirm { min-height: 36px; padding: 5px 10px; }
@@ -1263,29 +1263,42 @@ svg.ic { width: 1.2em; height: 1.2em; vertical-align: -0.24em; margin-right: .3e
   .promo-current b { font-size: 12px; }
   .promo-current span { font-size: 9px; }
   .promo-choices { gap: 5px; }
-  .promo-option { grid-template-columns: 38px minmax(0, 1fr); min-height: 70px; padding: 4px; gap: 2px 4px; }
+  .promo-option { grid-template-columns: 30px minmax(0, 1fr); min-height: 52px; padding: 3px; gap: 2px 4px; }
   .promo-option.selected { padding: 3px; }
-  .promo-option img { width: 38px; height: 54px; }
+  .promo-option img { width: 30px; height: 40px; }
   .promo-option-copy b { font-size: 10px; }
-  .promo-option-copy small, .promo-option-note { font-size: 8px; }
+  .promo-option-copy small, .promo-option-note { font-size: 7px; }
   .promo-check { font-size: 8px; }
-  .promo-preview { margin-top: 5px; padding: 5px 6px; }
+  .promo-preview { margin-top: 0; padding: 4px 5px; }
   .promo-stat { padding: 3px 1px; }
   .promo-stat span:first-child { font-size: 8px; }
   .promo-stat b { font-size: 10px; }
   .promo-stat .up, .promo-stat .down, .promo-stat .same { font-size: 9px; }
   .promo-special, .promo-trait { font-size: 8px; }
-  .promo-actions { margin-top: 5px; gap: 5px; }
-  .promo-cancel, .promo-confirm { min-height: 34px; font-size: 11px; }
+  .promo-actions { margin-top: 3px; gap: 4px; padding-top: 3px; }
+  .promo-cancel, .promo-confirm { min-height: 30px; font-size: 10px; }
 }
 @media (max-height: 560px) {
-  .promotion-dialog { padding: 6px 9px; }
-  .promo-current { min-height: 42px; margin: 4px 0; }
-  .promo-current img { height: 38px; }
-  .promo-option { min-height: 62px; }
-  .promo-option img { height: 46px; }
-  .promo-preview { margin-top: 4px; padding: 4px 7px; }
-  .promo-actions { margin-top: 4px; }
+  .promotion-dialog { padding: 4px 7px; }
+  .promo-head { padding-bottom: 3px; }
+  .promo-head h2 { font-size: 14px; margin: 1px 0; }
+  .promo-head p { font-size: 8px; }
+  .promo-choices { gap: 3px; }
+  .promo-option { min-height: 40px; grid-template-columns: 24px minmax(0, 1fr); padding: 2px; gap: 1px 3px; }
+  .promo-option img { width: 24px; height: 32px; }
+  .promo-option-copy b { font-size: 8px; }
+  .promo-option-copy small { font-size: 6px; }
+  .promo-check { font-size: 6px; }
+  .promo-preview { margin-top: 0; padding: 3px 4px; }
+  .promo-preview-title { margin-bottom: 2px; font-size: 9px; }
+  .promo-stat { padding: 1px; }
+  .promo-stat span:first-child { font-size: 7px; }
+  .promo-stat b { font-size: 8px; }
+  .promo-stat .up, .promo-stat .down, .promo-stat .same { font-size: 7px; }
+  .promo-special, .promo-trait { margin-top: 1px; font-size: 6px; }
+  .promo-actions { margin-top: 2px; padding-top: 2px; gap: 3px; }
+  .promo-cost { font-size: 7px; }
+  .promo-cancel, .promo-confirm { min-height: 25px; font-size: 9px; }
 }
 
 
@@ -2375,4 +2388,25 @@ svg.ic { width: 1.2em; height: 1.2em; vertical-align: -0.24em; margin-right: .3e
  .spoils-cards .relic { padding:4px; }
  .spoils-cards .relic .art { width:34px; height:34px; }
  .spoils-cards .relic p { font-size:8px; }
+}
+
+/* Short landscape screens: compress every section rather than allowing a scroll area. */
+@media (max-height: 650px) {
+  .promotion-dialog { padding: 5px 8px; }
+  .promo-head { padding-bottom: 4px; }
+  .promo-head h2 { font-size: 15px; margin: 1px 0; }
+  .promo-head p { font-size: 9px; }
+  .promo-choices { gap: 4px; }
+  .promo-option { min-height: 46px; grid-template-columns: 26px minmax(0, 1fr); padding: 2px 3px; }
+  .promo-option img { width: 26px; height: 34px; }
+  .promo-option-copy { gap: 1px; }
+  .promo-option-copy b { font-size: 9px; }
+  .promo-option-copy small { font-size: 7px; }
+  .promo-check { font-size: 7px; }
+  .promo-preview-title { margin-bottom: 2px; }
+  .promo-stat { padding: 2px 1px; }
+  .promo-stat b { font-size: 9px; }
+  .promo-special, .promo-trait { margin-top: 2px; font-size: 7px; }
+  .promo-cost { font-size: 8px; }
+  .promo-cancel, .promo-confirm { min-height: 28px; }
 }
