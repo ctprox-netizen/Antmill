@@ -97,6 +97,7 @@ export type BattleEvent =
   | { type: 'shoot'; id: number; target: number; fire?: boolean }
   | { type: 'hit'; id: number; by: number; dmg: number; ranged: boolean }
   | { type: 'fall'; id: number; fly?: number; homer?: boolean } // fly: how far the body was thrown; homer: a 홈런
+  | { type: 'finisher'; id: number; by: number } // the final blow: a close-up before the battle ends
   | { type: 'miss'; id: number; by: number }
   | { type: 'rise'; id: number }
   | { type: 'skill'; id: number } // a shaman calls up the dead
@@ -1486,6 +1487,11 @@ export function hurt(b: Battle, o: Unit, dmg: number, by: Unit, ranged: boolean,
   if (o.hp <= 0 && !o.fallen) {
     o.hp = 0;
     o.fallen = true;
+    if (o.side === 'enemy' && by.side === 'ally') {
+      const remaining = b.units.some((u) => u.side === 'enemy' && alive(u));
+      const huntComplete = b.goal === 'hunt' && !!o.marked && !b.units.some((u) => u !== o && u.side === 'enemy' && u.marked && alive(u));
+      if (!remaining || huntComplete || (b.boss && !!o.gen)) b.events.push({ type: 'finisher', id: o.id, by: by.id });
+    }
     // a shaman down: those it called back up fall with it, for good
     if (o.kind === 'shaman') for (const r of b.units) if (r.raisedBy === o.id && alive(r)) { r.hp = 0; r.fallen = true; b.events.push({ type: 'fall', id: r.id }); }
     if (o.side === 'ally') { b.fury++; if (rel(b, 'bloodFlag') && b.fury <= 5) b.events.push({ type: 'relic', relic: 'bloodFlag' }); }
