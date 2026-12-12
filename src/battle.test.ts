@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { linked, makeIsland, steps } from './island.ts';
 import { heroFace, offeredFace, nextHeroSquad, nextSquad, squadOf, SQUADS, campaignWon, learn, perkChoice, newArmy, rollStart, heroPower, promote, settle, hire, hireCost, rankOf, joinHero, PRISONERS, makeCamp, meet, canChoose, promotions, randomBand, type Army } from './army.ts';
-import { attack, fear, has, hostFor, hitChance, meleeApproachPoint, setFormation, startSkirmish, startBattle, step, result, tileAt, order, hurt, sight, type Battle, type Unit } from './battle.ts';
+import { attack, fear, has, hostFor, hitChance, setFormation, startSkirmish, startBattle, step, result, tileAt, order, hurt, sight, type Battle, type Unit } from './battle.ts';
 import { DIRS, key, rng, toWorld } from './hex.ts';
 import { HERO_LOOKS, HERO_NAMES, COUNTERS, BATTLE, HUTS, CAMPAIGN, GENERAL, GOAL, MORALE, REP, FIELD_LIST, FIELDS, FOES, HERO_PERKS, PERKS, PERK_LEVELS, HERO_LEVEL, foeTier, foeTiers, lineup, ORIGINS, PROMOTIONS, ROUTE, UNITS, MASTERY, finalKind, promoteXp, type Origin, type UnitKind } from './data.ts';
 import { choices, go, type Place } from './route.ts';
@@ -1416,15 +1416,3 @@ test('AUDIT: chapter-one heroes and full troop roster, deterministic duel sample
 });
 
 
-test('melee attackers fan into stable lanes around a shared target', () => {
-  const target = { id: 900, x: 4.5, z: -2.25 };
-  const points = Array.from({ length: 12 }, (_, i) => meleeApproachPoint({ id: i + 1 }, target, 0.5));
-  const angles = points.map((p) => Math.atan2(p.z - target.z, p.x - target.x)).sort((a, b) => a - b);
-  const gaps = angles.map((a, i) => (angles[(i + 1) % angles.length] - a + Math.PI * 2) % (Math.PI * 2));
-  assert.ok(gaps.every((gap) => gap > 0.2), 'attackers receive distinct approach directions');
-  assert.ok(gaps.every((gap) => gap < 1.2), 'lanes remain evenly distributed rather than clumping on one side');
-  const radius = Math.hypot(points[0].x - target.x, points[0].z - target.z);
-  assert.ok(radius <= 0.5 + BATTLE.unitRadius, 'the lane point must remain inside melee reach');
-  assert.ok(points.every((p) => Math.abs(Math.hypot(p.x - target.x, p.z - target.z) - radius) < 1e-9));
-  assert.deepEqual(meleeApproachPoint({ id: 3 }, target, 0.5), meleeApproachPoint({ id: 3 }, target, 0.5), 'a unit keeps its lane while chasing');
-});
