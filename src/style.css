@@ -1410,3 +1410,74 @@ svg.ic { width: 1.2em; height: 1.2em; vertical-align: -0.24em; margin-right: .3e
   #map-title.plaque { padding: 3px 18px 4px 14px; }
   #map-title b { font-size: 18px; }
 }
+
+
+/* Start roster: five recruits fit as a compact two-column set of illustrated cards. */
+#begin .roster { grid-template-columns:minmax(0,1.08fr) minmax(0,.92fr); gap:12px; }
+#begin .list { min-width:0; min-height:0; overflow:hidden; display:flex; flex-direction:column; }
+#begin .list > .hint { flex:0 0 auto; }
+#begin .draw {
+  flex:1 1 auto; min-height:0; overflow:visible;
+  display:grid; grid-template-columns:repeat(2,minmax(0,1fr));
+  grid-template-rows:repeat(3,minmax(0,1fr)); gap:9px;
+}
+#begin .card-draw {
+  position:relative; min-width:0; min-height:0; height:100%;
+  display:grid; grid-template-columns:clamp(48px,5vw,68px) minmax(0,1fr);
+  grid-template-rows:minmax(0,1fr); align-items:center; gap:8px;
+  padding:9px; border:1.5px solid #806039; border-radius:10px;
+  color:#eadbb8; background:linear-gradient(145deg,#443221,#302319);
+  text-align:left; overflow:hidden;
+}
+#begin .card-draw.elite { border-color:#b18b4e; background:linear-gradient(145deg,#51402b,#35281d); }
+#begin .card-draw[aria-pressed="true"] {
+  border:2px solid #e0b957; background:linear-gradient(145deg,#5b452b,#3d2c1d);
+  box-shadow:inset 0 0 0 1px rgba(255,224,151,.16),0 0 12px rgba(224,185,87,.13);
+}
+#begin .draw-unit-face {
+  grid-column:1; grid-row:1; align-self:stretch;
+  width:100%; height:100%; min-height:64px; max-height:92px;
+  display:grid; place-items:center; overflow:hidden;
+  border-radius:7px; border:1px solid #806039;
+  background:radial-gradient(circle at 50% 42%,#536b70,#253a3d);
+}
+#begin .draw-unit-face img { width:100%; height:100%; object-fit:contain; }
+#begin .draw-copy {
+  grid-column:2; grid-row:1; min-width:0; min-height:0;
+  display:flex; flex-direction:column; align-items:flex-start; justify-content:center; gap:5px;
+  padding-right:2px; overflow:hidden;
+}
+#begin .draw-copy .draw-role {
+  display:block; color:#c9ad78; font-size:clamp(9px,.8vw,11px); line-height:1.2;
+  font-weight:800; letter-spacing:.02em; white-space:nowrap;
+}
+#begin .draw-copy b {
+  display:block; max-width:100%; color:#f4e3c1;
+  font-size:clamp(13px,1.15vw,17px); line-height:1.2;
+  overflow-wrap:anywhere; word-break:keep-all;
+}
+#begin .draw-copy .draw-unit-type {
+  display:block; max-width:100%; color:#c9b58e; font-size:clamp(9px,.8vw,11px);
+  line-height:1.3; white-space:normal; overflow-wrap:anywhere;
+}
+#begin .draw-check {
+  display:none; position:absolute; top:5px; right:7px; z-index:1;
+  padding:2px 5px; border-radius:5px; color:#2b1c0c; background:#e8c56d;
+  font-size:9px; font-weight:900;
+}
+#begin .card-draw[aria-pressed="true"] .draw-check { display:block; }
+@media (max-width:720px) {
+  #begin .roster { grid-template-columns:minmax(0,1fr) minmax(0,.95fr); gap:7px; }
+  #begin .draw { gap:6px; }
+  #begin .card-draw { grid-template-columns:clamp(38px,7vw,54px) minmax(0,1fr); gap:5px; padding:6px; }
+  #begin .draw-unit-face { min-height:52px; }
+  #begin .draw-copy { gap:3px; }
+  #begin .draw-copy b { font-size:clamp(11px,2vw,14px); }
+  #begin .draw-copy .draw-unit-type { font-size:9px; }
+}
+@media (max-height:520px) {
+  #begin .draw { gap:5px; }
+  #begin .card-draw { padding:5px; }
+  #begin .draw-unit-face { min-height:44px; }
+  #begin .draw-copy { gap:2px; }
+}
