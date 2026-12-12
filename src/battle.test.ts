@@ -522,13 +522,24 @@ test('명중 and 회피: misses happen as often as the 명중률 less the 회피
   assert.ok(hit + miss > 100 && Math.abs(rate - 0.40) < 0.08, `missed ${Math.round(rate * 100)}%`);
 });
 
-test('a thrower throws its javelins, then closes in with the blade', () => {
-  const { b, me } = duel('javelineer', 'skeleton', 3);
+test('a thrower uses its javelins, then waits for a player order before closing with the blade', () => {
+  const { b, me, foe } = duel('javelineer', 'skeleton', 3);
   const kinds: string[] = [];
   const n = UNITS.javelineer.ammo!;
-  for (let i = 0; i < 1200 && kinds.length < n + 2; i++) { step(b, 0.05); for (const e of b.events.splice(0)) if (e.type === 'shoot' || e.type === 'attack') kinds.push(e.type); }
-  assert.deepEqual(kinds.slice(0, n + 1), [...Array(n).fill('shoot'), 'attack']);
+  const x = me.x, z = me.z;
+  for (let i = 0; i < 1200 && kinds.length < n + 1; i++) {
+    step(b, 0.05);
+    for (const e of b.events.splice(0)) if (e.type === 'shoot' || e.type === 'attack') kinds.push(e.type);
+  }
+  assert.deepEqual(kinds, Array(n).fill('shoot'));
   assert.equal(me.ammo, 0);
+  assert.ok(Math.hypot(me.x - x, me.z - z) < 0.02, 'it does not automatically close in after its ammunition runs out');
+  attack(b, [me.id], foe);
+  for (let i = 0; i < 100 && !kinds.includes('attack'); i++) {
+    step(b, 0.05);
+    for (const e of b.events.splice(0)) if (e.type === 'shoot' || e.type === 'attack') kinds.push(e.type);
+  }
+  assert.equal(kinds.at(-1), 'attack', 'a player attack order lets it close in and use its blade');
 });
 
 test('a blade-and-bow shoots from afar and draws the blade up close', () => {
