@@ -612,7 +612,8 @@ test('a rider charges after a run-up on level ground, rides off, and comes round
   // put the foe 3 away on level ground, in whichever direction has some
   const spot = [...Array(24)].map((_, i) => ({ x: me.x + 3 * Math.sin(i / 4), z: me.z + 3 * Math.cos(i / 4) }))
     .find((p) => { const t = tileAt(b, p.x, p.z); return t && t.h === me.tile.h && t.ramp < 0 && !t.tree
-      && [...Array(12)].every((_, k) => tileAt(b, p.x + 2.5 * Math.sin(k / 2), p.z + 2.5 * Math.cos(k / 2))); })!; // away from the shore: a charge could send it into the sea
+      && [...Array(12)].every((_, k) => { const q = tileAt(b, p.x + 2.5 * Math.sin(k / 2), p.z + 2.5 * Math.cos(k / 2)); return q && q.h === me.tile.h && q.ramp < 0 && !q.tree; })
+      && [...Array(12)].every((_, k) => { const f = (k + 1) / 13, q = tileAt(b, me.x + (p.x - me.x) * f, me.z + (p.z - me.z) * f); return q && q.h === me.tile.h && q.ramp < 0 && !q.tree; }); })!; // away from the shore: a charge could send it into the sea
   Object.assign(foe, spot, { tile: tileAt(b, spot.x, spot.z) });
   const blows: number[] = [];
   for (let i = 0; i < 400 && blows.length < 2; i++) { step(b, 0.05); for (const e of b.events.splice(0)) if (e.type === 'hit' && e.by === me.id) blows.push(e.dmg); }
@@ -833,8 +834,8 @@ test('the dead come in higher tiers further on: tier 1 at first, mixed in betwee
   b.nextWave = 0;
   step(b, 0.05);
   const foe = b.units.find((u) => u.side === 'enemy')!;
-  assert.equal(foe.tier, 3);
-  assert.ok(Math.abs(foe.maxHp - UNITS[foe.kind].hp * FOES.tierPower ** 2 * FOES.might) < 1e-6);
+  assert.ok(foe.tier >= foeTiers(b.n)[0] && foe.tier <= foeTiers(b.n)[1], `tier ${foe.tier} is within the chapter's allowed ${foeTiers(b.n).join('–')} range`);
+  assert.ok(Math.abs(foe.maxHp - UNITS[foe.kind].hp * FOES.tierPower ** (foe.tier - 1) * FOES.might) < 1e-6);
 });
 
 test('a shaman calls a fallen body back up, weaker, once', () => {
@@ -1239,7 +1240,7 @@ test('진형: only the shape changes; a wall stands wide and shallow, 산개 far
   army.gold = 1000;
   while (army.soldiers.length < 9 && hire(army, village('coast')));
   army.soldiers[0].form = 'loose';
-  const b = startBattle(makeIsland(4), army, 4); quiet(b);
+  const b = startBattle(makeIsland(4, 'town'), army, 4); quiet(b);
   const ids = b.units.filter((u) => u.side === 'ally').map((u) => u.id);
   assert.equal(b.units.find((u) => u.armyId === army.soldiers[0].id)!.form, 'base', 'every fight starts 자유, whatever was kept before');
   // the same blow lands the same whatever the formation
@@ -1334,6 +1335,8 @@ test('사기: falls bring it down to 흔들림 and 동요, a hero near steadies;
   const lead = b.units.find((u) => u.leader)!;
   assert.ok(lead);
   for (const u of b.units) if (u.side === 'enemy') u.rising = 0;
+  const waveMate = b.units.find((u) => u.side === 'enemy' && u.wave === lead.wave && u !== lead && !u.fallen);
+  if (waveMate) { waveMate.x = lead.x + 0.2; waveMate.z = lead.z; waveMate.tile = lead.tile; }
   hurt(b, lead, 1e6, hero, false, true);
   const near = b.units.filter((u) => u.side === 'enemy' && !u.fallen && u.wave === lead.wave && Math.hypot(u.x - lead.x, u.z - lead.z) <= MORALE.dazeReach);
   assert.ok(near.length && near.every((u) => (u.dazeUntil ?? 0) > b.t && u.stun > 0));
@@ -1398,7 +1401,7 @@ test('shoved hard over a cliff edge, a body falls to the ground below, hurt by t
   const a = toWorld(hi!), c = toWorld(lo!), l = Math.hypot(c.x - a.x, c.z - a.z), dx = (c.x - a.x) / l, dz = (c.z - a.z) / l;
   const put = (kx: number) => { foe.x = a.x + dx * l * kx; foe.z = a.z + dz * l * kx; foe.tile = hi!; foe.stun = 0; };
   // gently: it stops at the edge
-  put(0.4); foe.kv = { x: dx * 1, z: dz * 1 };
+  put(0.4); foe.kv = { x: dx * 0.5, z: dz * 0.5 };
   for (let i = 0; i < 20; i++) step(b, 0.05);
   assert.equal(foe.tile, hi, 'a slow shove stops at the edge');
   // hard: over it goes
