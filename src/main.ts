@@ -806,16 +806,12 @@ function showStop(p: Place, said = '') {
     $('village-title').textContent = '야영지';
     $('village-text').textContent = said || '불가에 모여 숨을 고르고, 다음 여정을 준비합니다.';
     $('village-hire').className = 'camp-layout';
-    const scene = el('div', { className: 'camp-scene', ariaHidden: 'true' },
-      el('span', { className: 'camp-sky' }),
-      el('span', { className: 'camp-moon' }),
-      el('span', { className: 'camp-tent tent-left' }, el('i', {}), el('b', {})),
-      el('span', { className: 'camp-tent tent-right' }, el('i', {}), el('b', {})),
-      el('span', { className: 'camp-crate' }),
-      el('span', { className: 'camp-firewood' }),
-      el('span', { className: 'camp-flame' }),
-      el('span', { className: 'camp-ground' }),
-      el('span', { className: 'camp-scene-caption' }, 'NIGHT CAMP · REST BEFORE THE NEXT MARCH')
+    const scene = el('div', { className: 'camp-scene' },
+      el('img', {
+        className: 'camp-illustration',
+        src: '/assets/camp-night.webp',
+        alt: '달빛 아래 천막 두 동과 중앙 모닥불이 있는 야영지'
+      })
     );
     if (p.stock <= 0) {
       $('village-hire').replaceChildren(scene,
