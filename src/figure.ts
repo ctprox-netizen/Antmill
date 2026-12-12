@@ -404,8 +404,8 @@ function foeSpec(kind: UnitKind, tier: number): Spec {
 const horses = new Map<UnitKind, ReturnType<typeof buildHorse>>();
 
 // ---------- moving ----------
-export type Move = 'chop' | 'sweep' | 'upper' | 'stab' | 'deepStab' | 'spearSweep' | 'lanceDrive' | 'lanceSweep' | 'heavySpin' | 'shoot' | 'shootBrace' | 'shootTwist' | 'hit' | 'guard' | 'cheer' | 'block';
-const LENGTH: Record<Move, number> = { chop: 0.48, sweep: 0.46, upper: 0.44, stab: 0.42, deepStab: 0.5, spearSweep: 0.48, lanceDrive: 0.46, lanceSweep: 0.5, heavySpin: 0.62, shoot: 0.38, shootBrace: 0.44, shootTwist: 0.46, hit: 0.3, guard: 0.4, cheer: 0.9, block: 0.9 };
+export type Move = 'chop' | 'sweep' | 'upper' | 'stab' | 'deepStab' | 'spearSweep' | 'lanceDrive' | 'lanceSweep' | 'heavySpin' | 'shoot' | 'shootBrace' | 'shootTwist' | 'hit' | 'guard' | 'dodge' | 'cheer' | 'block';
+const LENGTH: Record<Move, number> = { chop: 0.48, sweep: 0.46, upper: 0.44, stab: 0.42, deepStab: 0.5, spearSweep: 0.48, lanceDrive: 0.46, lanceSweep: 0.5, heavySpin: 0.62, shoot: 0.38, shootBrace: 0.44, shootTwist: 0.46, hit: 0.3, guard: 0.4, dodge: 0.34, cheer: 0.9, block: 0.9 };
 const SWINGS: Move[] = ['chop', 'sweep', 'upper'];
 const ease = (k: number) => k * k * (3 - 2 * k);
 const clamp01 = (k: number) => Math.min(1, Math.max(0, k));
@@ -471,6 +471,7 @@ export class Figure {
   private t = 0;
   private flash = 0;
   private knock = 0; // how far a blow has shoved the body back, settling to 0
+  private hitSide = 0; // -1/1: side of the last impact in the figure's local space
   private lunge = -1; // seconds into a step in with a blow, or -1
   private fell = -1; // seconds since falling, or -1
   private crumble = false;
@@ -610,11 +611,18 @@ export class Figure {
   /** Took a blow: flash, get shoved back, and flinch or (with a shield) brace behind it. */
   /** A nearby collision rattles the line without applying damage or a gameplay stun. */
   jolt() { this.knock = Math.max(this.knock, 0.075); }
-  hurt(heavy: boolean, ranged = false) {
+  hurt(heavy: boolean, ranged = false, side = 0) {
     this.flash = ranged ? 0.72 : 1;
     this.knock = Math.max(this.knock, heavy ? 0.38 : ranged ? 0.1 : 0.17);
-    // A crushing blow can interrupt a swing; light hits avoid making every soldier freeze in a flinch.
-    if (this.busy <= 0 || heavy) this.play(!ranged && this.shield && Math.random() < 0.65 ? 'guard' : 'hit');
+    this.hitSide = Math.sign(side);
+    // Shield users sometimes catch the blow on the shield; heavy hits can still break their stance.
+    if (this.busy <= 0 || heavy) this.play(!ranged && this.shield && !heavy && Math.random() < 0.72 ? 'guard' : 'hit');
+  }
+  /** A near miss prompts an occasional quick lean-and-step, never a gameplay dodge or invulnerability. */
+  evade() {
+    if (this.fell >= 0 || this.busy > 0 || Math.random() > 0.38) return;
+    this.hitSide = Math.random() < 0.5 ? -1 : 1;
+    this.play('dodge');
   }
   /** The general throws its shield away: the left arm is rebuilt bare, and the body no longer braces behind it. */
   dropShield() {
@@ -699,6 +707,10 @@ export class Figure {
         sy = 1 - 0.8 * k; sxz = 1 + 0.35 * k;
         body.rotation.z = 0.4 * k;
       } else {
+        // A short loss of balance before the body reaches the ground gives deaths weight.
+        const drop = ease(clamp01(this.fell / 0.5));
+        body.rotation.z = 0.12 * Math.sin(this.seed) * drop;
+        if (this.legsAt.length) this.legsAt.forEach(({ leg }, i) => { leg.rotation.x = (i ? -0.28 : 0.38) * drop; leg.rotation.z = (i ? -1 : 1) * 0.12 * drop; });
         if (this.horse) { // the horse goes down on its side and throws the rider
           const k = ease(clamp01(this.fell / 0.5));
           this.horse.rotation.z = (Math.PI / 2) * k;
@@ -707,7 +719,10 @@ export class Figure {
         }
         body.rotation.x = -(Math.PI / 2) * ease(clamp01(this.fell / 0.5));
         body.position.y += 0.12 * Math.sin(Math.PI * clamp01(this.fell / 0.5)); // a little bounce as it goes down
-        armR.rotation.x = armL.rotation.x = -0.6;
+        armR.rotation.x = -0.72;
+        armL.rotation.x = -0.58;
+        armR.rotation.z = 0.18 * Math.sin(this.seed);
+        armL.rotation.z = -0.18 * Math.sin(this.seed);
         const k = ease(clamp01(this.fell / 0.5));
         if (head) { head.rotation.x = 0.5 * k; head.rotation.z = 0.35 * k * Math.sign(Math.sin(this.seed)); }
         if (hh) hh.rotation.x = 0.6 * k;
@@ -982,19 +997,40 @@ export class Figure {
           body.position.z -= 0.06 * strike;
           break;
         }
-        case 'hit':
-          body.rotation.x -= 0.35 * (1 - ease(k));
-          body.rotation.z += 0.15 * (1 - ease(k)) * Math.sin(this.seed);
-          sy *= 1 - 0.08 * (1 - k);
-          if (head) { head.rotation.x -= 0.3 * (1 - ease(k)); head.rotation.z += 0.2 * (1 - ease(k)) * Math.sin(this.seed * 3); }
-          if (hh) hh.rotation.x -= 0.35 * (1 - ease(k));
+        case 'hit': {
+          const recoil = 1 - ease(k);
+          body.rotation.x -= (this.move === 'hit' ? 0.35 : 0) * recoil;
+          body.rotation.z += this.hitSide * 0.22 * recoil + 0.08 * recoil * Math.sin(this.seed);
+          body.rotation.y += this.hitSide * 0.12 * recoil;
+          sy *= 1 - (0.08 + (this.hitSide ? 0.025 : 0)) * recoil;
+          armR.rotation.z -= this.hitSide * 0.16 * recoil;
+          armL.rotation.z += this.hitSide * 0.12 * recoil;
+          if (head) { head.rotation.x -= 0.3 * recoil; head.rotation.z += this.hitSide * 0.2 * recoil; }
+          if (hh) hh.rotation.x -= 0.35 * recoil;
           break;
-        case 'guard': { // shield up and forward, crouched behind it
+        }
+        case 'dodge': {
+          const slip = Math.sin(Math.PI * k);
+          body.position.x += this.hitSide * 0.13 * slip;
+          body.rotation.z -= this.hitSide * 0.3 * slip;
+          body.rotation.y += this.hitSide * 0.16 * slip;
+          body.position.y -= 0.035 * slip;
+          armR.rotation.z += this.hitSide * 0.12 * slip;
+          armL.rotation.z += this.hitSide * 0.08 * slip;
+          if (this.legsAt.length) this.legsAt.forEach(({ leg }, i) => { leg.rotation.z += this.hitSide * (i ? -0.12 : 0.18) * slip; });
+          if (head) head.rotation.z -= this.hitSide * 0.12 * slip;
+          break;
+        }
+        case 'guard': { // turn the shield toward the incoming blow and tuck behind its rim
           const g = Math.sin(Math.PI * k);
-          armL.position.z += 0.16 * g; armL.position.y += 0.1 * g; armL.position.x += 0.14 * g;
-          body.position.y -= 0.05 * g;
-          body.rotation.x += 0.1 * g;
-          if (head) head.rotation.x += 0.18 * g; // ducked behind the rim
+          armL.position.z += 0.2 * g; armL.position.y += 0.12 * g; armL.position.x += 0.14 * g;
+          armL.rotation.x -= 0.32 * g;
+          armL.rotation.y += this.hitSide * 0.12 * g;
+          body.position.y -= 0.065 * g;
+          body.position.z -= 0.035 * g;
+          body.rotation.x += 0.14 * g;
+          body.rotation.z += this.hitSide * 0.08 * g;
+          if (head) { head.rotation.x += 0.2 * g; head.rotation.z += this.hitSide * 0.08 * g; }
           break;
         }
         case 'cheer':
