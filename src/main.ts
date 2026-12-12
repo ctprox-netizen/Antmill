@@ -359,9 +359,9 @@ function unitCard(k: UnitKind, power = 1, sub?: string, pic = portrait(k), targe
     const margin = 10;
     const left = Math.max(margin, Math.min(window.innerWidth - r.width - margin, a.left + a.width / 2 - r.width / 2));
     const below = a.bottom + 8;
-    const top = below + r.height <= window.innerHeight - margin
-      ? below
-      : Math.max(margin, a.top - r.height - 8);
+    const opensBelow = below + r.height <= window.innerHeight - margin;
+    const top = opensBelow ? below : Math.max(margin, a.top - r.height - 8);
+    if (!opensBelow) wrap.classList.add('map-unit-tooltip-above');
     wrap.style.left = `${left}px`;
     wrap.style.top = `${top}px`;
     wrap.style.position = 'fixed';
