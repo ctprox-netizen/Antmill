@@ -589,10 +589,11 @@ export class Figure {
     this.lunge = 0; // step in with the blow and back
   }
   /** Took a blow: flash, get shoved back, and flinch or (with a shield) brace behind it. */
-  hurt(heavy: boolean) {
-    this.flash = 1;
-    this.knock = Math.max(this.knock, heavy ? 0.28 : 0.12);
-    if (this.busy <= 0) this.play(this.shield && Math.random() < 0.6 ? 'guard' : 'hit');
+  hurt(heavy: boolean, ranged = false) {
+    this.flash = ranged ? 0.72 : 1;
+    this.knock = Math.max(this.knock, heavy ? 0.38 : ranged ? 0.1 : 0.17);
+    // A crushing blow can interrupt a swing; light hits avoid making every soldier freeze in a flinch.
+    if (this.busy <= 0 || heavy) this.play(!ranged && this.shield && Math.random() < 0.65 ? 'guard' : 'hit');
   }
   /** The general throws its shield away: the left arm is rebuilt bare, and the body no longer braces behind it. */
   dropShield() {
