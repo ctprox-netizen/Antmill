@@ -38,14 +38,16 @@ test('전투 난도는 승리 횟수가 아니라 노드 진행도에 맞춰 오
   army.route.chapter = 1;
   army.route.row = 4;
   const atFive = startBattle(makeIsland(41), army, 41);
-  assert.equal(atFive.n, 5);
+  assert.equal(atFive.n, 4); // the fourth node is a fixed recruiting village
   army.route.row = 7;
   const atEight = startBattle(makeIsland(42), army, 42);
-  assert.equal(atEight.n, 8);
+  assert.equal(atEight.n, 7);
   assert.ok(atEight.n > atFive.n);
+  army.route.chapter = 2; army.route.row = 0;
+  assert.equal(startBattle(makeIsland(43), army, 43).n, 9, 'difficulty continues across chapters after the two fixed rest villages');
 
-  const early = hostFor('coast', 5, 1234);
-  const late = hostFor('coast', 8, 1234);
+  const early = hostFor('coast', 4, 1234);
+  const late = hostFor('coast', 7, 1234);
   const count = (host: typeof early) => host.waves.reduce((sum, wave) => sum + wave.length, 0);
   const averageTier = (host: typeof early) => host.tiers.flat().reduce((sum, tier) => sum + tier, 0) / host.tiers.flat().length;
   assert.ok(count(late) > count(early), 'later nodes field more enemies');
