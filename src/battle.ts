@@ -1097,7 +1097,7 @@ function separate(b: Battle, pace?: Map<Unit, readonly [number, number]>) {
 
 /** Nudge posts apart so no two bodies are told to stand in the same place (they'd shove each other forever). */
 function spreadPosts(b: Battle, members: Unit[], to: Tile) {
-  const ok = (p: { x: number; z: number }) => { const t = tileAt(b, p.x, p.z); return !!t && (t === to || linked(t, to)); };
+  const ok = (p: { x: number; z: number }) => { const t = tileAt(b, p.x, p.z); return !!t && (t === to || linked(t, to) || (dist(t, to) === 2 && t.h === to.h)); };
   const gap = BATTLE.unitRadius * 2 + 0.04;
   for (let it = 0; it < 20; it++) {
     let moved = false;
