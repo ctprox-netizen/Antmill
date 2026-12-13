@@ -5255,7 +5255,14 @@ button { font-weight: 600; letter-spacing: -0.02em; }
 #village.merchant-shop .rar.rar-3 { color: #a86a00; }
 /* the map's relic row is as tall as its pictures and their rims, so nothing is cut top or bottom */
 #map .map-corner #map-relics { height: auto; max-height: none; padding: 5px 5px; box-sizing: content-box; }
+/* each relic picture sits inside its rim: a square button, the picture a little smaller than its inside */
+#map .map-corner #map-relics .mini { box-sizing: border-box; flex: 0 0 36px; width: 36px; height: 36px; min-height: 0; overflow: hidden; }
+#map .map-corner #map-relics .mini svg { width: 28px; height: 28px; }
 @media (max-height: 400px) {
   #map .map-corner #map-relics { padding: 3px 4px; }
-  #map .map-corner #map-relics .mini { flex-basis: 26px; width: 26px; height: 32px; min-height: 0; }
+  #map .map-corner #map-relics .mini { flex-basis: 32px; width: 32px; height: 32px; }
+  #map .map-corner #map-relics .mini svg { width: 24px; height: 24px; }
 }
+#village.merchant-shop .merchant-item span.rar.rar-1 { color: #6e6658; }
+#village.merchant-shop .merchant-item span.rar.rar-2 { color: #1f6fb0; }
+#village.merchant-shop .merchant-item span.rar.rar-3 { color: #a86a00; }
