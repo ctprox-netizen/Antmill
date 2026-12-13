@@ -83,7 +83,7 @@ export class View {
   private shake = 0;
   private stop = 0; // 히트스톱: the fight holds still this long after a crushing blow
   private stopCool = 0;
-  private finisher: { t: number; fromFocus: THREE.Vector3; toFocus: THREE.Vector3; fromZoom: number; toZoom: number; el: HTMLDivElement } | null = null;
+  private finisher: { t: number; fromFocus: THREE.Vector3; toFocus: THREE.Vector3; byId: number; targetId: number; ranged: boolean; fromZoom: number; toZoom: number; el: HTMLDivElement } | null = null;
   private fans: { mesh: THREE.Mesh; u: Battle['units'][number]; t: number }[] = []; // the general's swing, marked on the ground while the axe goes up
   // health bars drawn as page elements over the canvas: crisp text at any zoom (allies; enemies get a thin line)
   private huts: THREE.Group[] = []; // 오두막, by b.huts index
@@ -376,6 +376,8 @@ export class View {
   }
 
   /** Time scale used for the final enemy's finishing-blow cinematic. */
+  /** Is the finishing-blow close-up still playing? */
+  get finishing() { return !!this.finisher || this.bolts.some((x) => x.finisher); }
   get finisherScale() { return this.finisher && this.finisher.t < 2.5 ? 0.22 : 1; }
 
   /** A short, one-shot close-up on the killing blow that ends the battle. */
@@ -387,17 +389,14 @@ export class View {
     el.className = 'finisher-banner';
     el.textContent = '마무리';
     this.overlay.append(el);
-    const a = by.root.position, z = target.root.position;
-    // For arrows and other ranged kills, frame the impact itself; centring the
-    // midpoint to a distant archer pulls the close-up away from the actual finish.
-    const ranged = this.b?.units.find((u) => u.id === byId);
-    const isRanged = ranged ? UNITS[ranged.kind].ranged : false;
-    const focusX = isRanged ? z.x : (a.x + z.x) * 0.5;
-    const focusZ = isRanged ? z.z : (a.z + z.z) * 0.5;
+    const z = target.root.position;
+    const shooter = this.b?.units.find((u) => u.id === byId);
+    const ranged = shooter ? !!UNITS[shooter.kind].ranged : false;
     this.finisher = {
       t: 0,
       fromFocus: this.focus.clone(),
-      toFocus: new THREE.Vector3(focusX, 0, focusZ),
+      toFocus: this.finisherAim(by, target, ranged),
+      byId, targetId, ranged,
       fromZoom: this.camera.zoom,
       toZoom: Math.min(4.2, Math.max(2.8, this.camera.zoom * 1.8)),
       el,
@@ -405,6 +404,20 @@ export class View {
     this.shake = Math.max(this.shake, 0.38);
     this.hitstop(0.045);
     this.burst(z.clone().setY(target.y + 0.45), '#f4d18a', 18, 2.8, null, 0.06, 0.55, target.y);
+  }
+
+  /** Where the close-up looks: the falling foe itself, at the height it stands
+   *  (a hill would otherwise push it off the frame), nudged a little toward a
+   *  melee killer so both are seen. Follows the body as it is thrown. */
+  private finisherAim(by: UnitView | undefined, target: UnitView, ranged: boolean) {
+    const z = target.root.position;
+    const aim = new THREE.Vector3(z.x, Math.max(0, z.y) + 0.35, z.z);
+    if (!ranged && by && by.root.visible) {
+      const a = by.root.position;
+      aim.x += (a.x - z.x) * 0.2;
+      aim.z += (a.z - z.z) * 0.2;
+    }
+    return aim;
   }
 
   /** Advance animations and sync everything to the simulation. */
@@ -607,6 +620,11 @@ export class View {
     if (!f) return;
     f.t += real;
     const smooth = (x: number) => { const t = THREE.MathUtils.clamp(x, 0, 1); return t * t * (3 - 2 * t); };
+    const target = this.units.get(f.targetId);
+    if (target && target.root.visible && target.root.position.y > -2) {
+      const aim = this.finisherAim(this.units.get(f.byId), target, f.ranged);
+      f.toFocus.lerp(aim, Math.min(1, real * 6)); // keep the thrown body in frame
+    }
     const approach = smooth(f.t / 0.22);
     const returnT = smooth((f.t - 2.85) / 0.5);
     this.focus.copy(f.fromFocus).lerp(f.toFocus, approach).lerp(f.fromFocus, returnT);
