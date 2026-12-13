@@ -141,8 +141,8 @@ const PEOPLES: Origin[] = ['coast', 'mountain', 'forest'];
 export function hireBoard(army: Army, village: Place): (HireSlot | null)[][] {
   if (village.slots) return village.slots;
   const deep = army.route.row >= HIRE.veteranRow;
-  // as many soldiers as the purse could pay for twice over, shared out unevenly: a people may offer none
-  const total = Math.max(HIRE.min, Math.min(HIRE.cols * PEOPLES.length, 2 * Math.floor(army.gold / hireCost(army))));
+  // the village's own stock, not the purse's: a few soldiers shared out unevenly, a people may offer none
+  const total = HIRE.stockMin + Math.floor(army.rand() * (HIRE.stockMax - HIRE.stockMin + 1));
   const weight = PEOPLES.map(() => army.rand() ** 2 + 0.02);
   const count = PEOPLES.map(() => 0);
   for (let k = 0; k < total; k++) {
