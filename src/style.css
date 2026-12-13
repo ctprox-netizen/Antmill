@@ -5668,3 +5668,34 @@ body:has(#setup:not([hidden])) #game { visibility: hidden; }
   [data-ui="wood"] #hud #wave .morale i { width: 58px; }
   [data-ui="wood"] #hud #wave .morale s { background-size: 48px 100%; }
 }
+
+/* 0.105: the hire board names each kind beside its tier; the cell tapped once glows until the second tap hires it */
+#village .hire-cell .hire-tier { right: 3px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-weight: 700; color: #e0cfa8; }
+#village .hire-cell .hire-tier b { font-weight: 800; color: #fbe9c2; }
+#village .hire-cell.armed { outline: 2px solid #ffd45c; outline-offset: -2px; box-shadow: 0 0 10px rgba(255, 212, 92, .65), inset 0 0 14px rgba(255, 212, 92, .3); }
+@media (min-width: 900px) { #village .hire-cell .hire-tier { font-size: 12px; left: 6px; top: 4px; } }
+/* the gear stall: a column at the right of the hire board */
+#village.village-recruit #village-hire.hire-layout { flex-direction: row; align-items: stretch; }
+#village.village-recruit #village-hire .hire-board { flex: 1 1 auto; min-width: 0; }
+#village .stall { flex: 0 0 clamp(132px, 19%, 230px); display: flex; flex-direction: column; gap: 6px; padding: 8px; border-radius: 8px; background: rgba(20, 12, 6, .72); border: 1px solid rgba(176, 141, 85, .55); min-height: 0; overflow: hidden; }
+#village .stall h3 { margin: 0; text-align: center; font: 800 14px 'Nanum Myeongjo', 'Noto Serif KR', serif; color: #f6d88e; display: flex; align-items: center; justify-content: center; gap: 6px; }
+#village .stall h3::before { content: ''; width: 20px; height: 20px; background: url('/assets/ui/i-anvil.webp') center / contain no-repeat; }
+#village .stall-list { display: flex; flex-direction: column; gap: 6px; overflow-y: auto; min-height: 0; scrollbar-width: none; }
+#village .stall-item { display: grid; grid-template-columns: 44px minmax(0, 1fr); grid-template-rows: auto auto; column-gap: 8px; align-items: center; text-align: left; padding: 6px 8px; border-radius: 8px; border: 1px solid #6b5030; background: linear-gradient(#3a2817, #24170c); color: #f3e2bd; cursor: pointer; }
+#village .stall-item .equipment-icon { grid-row: 1 / 3; width: 44px; height: 44px; border-radius: 6px; background-position: center; background-size: 86% 86%, cover; background-repeat: no-repeat; border: 1px solid #8a6a3e; }
+#village .stall-item b { font-size: 13px; line-height: 1.2; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#village .stall-item small { font-size: 11px; color: #c9b48c; display: flex; align-items: center; gap: 3px; }
+#village .stall-item small em { font-style: normal; font-weight: 800; color: #ffe3a0; display: inline-flex; align-items: center; gap: 2px; }
+#village .stall-item small em::after { content: ''; width: 11px; height: 11px; background: url('/assets/ui/p-coin.webp') center / contain no-repeat; }
+#village .stall-item.tier-2 .equipment-icon { border-color: #6fa0d8; } #village .stall-item.tier-3 .equipment-icon { border-color: #b77fe0; } #village .stall-item.tier-4 .equipment-icon { border-color: #ffcf5a; }
+#village .stall-item.armed { border-color: #ffd45c; box-shadow: 0 0 10px rgba(255, 212, 92, .6), inset 0 0 12px rgba(255, 212, 92, .25); }
+#village .stall-empty { margin: 8px 0; text-align: center; font-size: 12px; color: #b9a37c; }
+@media (max-height: 500px) {
+  #village .stall { padding: 5px; gap: 4px; flex-basis: 128px; }
+  #village .stall h3 { font-size: 12px; } #village .stall h3::before { width: 16px; height: 16px; }
+  #village .stall-item { grid-template-columns: 32px minmax(0, 1fr); padding: 4px 5px; column-gap: 5px; }
+  #village .stall-item .equipment-icon { width: 32px; height: 32px; }
+  #village .stall-item b { font-size: 11px; } #village .stall-item small { font-size: 9.5px; }
+}
+/* the old gear shop dialog shows each ware's own picture too */
+[data-ui="wood"] .equipment-dialog .equipment-item::before { background-image: var(--art, url('/assets/ui/i-anvil.webp')); }
