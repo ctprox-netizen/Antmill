@@ -14,7 +14,7 @@ import { EQUIPMENT, EQUIPMENT_LIST, EQUIPMENT_TIER_NAME, equipmentTierForRow, ty
 import { ICONS, PRIZE_ART, icon, iconAt, type IconName } from './icons.ts';
 import { rng } from './hex.ts';
 import { choices, finished, go, isCombatPlace, routeStage, type Place } from './route.ts';
-import { attack, goalState, hostFor, type Host, order, result, setFormation, startBattle, startSkirmish, step, type Battle, type Unit } from './battle.ts';
+import { attack, goalState, holdGround, hostFor, type Host, order, result, setFormation, startBattle, startSkirmish, step, type Battle, type Unit } from './battle.ts';
 /** The title skirmish: how much more the dead host is worth than the band, for about even odds (found by simulation). */
 const SKIRMISH_EDGE = 1.45;
 import { Preview, View, kindColor, loadAssets, portrait } from './view.ts';
@@ -58,8 +58,11 @@ const SCREENS = ['title', 'settings', 'share', 'test', 'codex', 'begin', 'map', 
 function show(id: (typeof SCREENS)[number]) {
   // Map unit details are anchored to a map model, so never carry them across screens.
   document.querySelectorAll('.map-unit-tooltip-wrap, .gear-pop').forEach((node) => node.remove());
+  const fresh = id === 'hud' && $('hud').hidden; // a fight just starting (not a return from a pause)
   for (const s of SCREENS) $(s).hidden = s !== id;
   $('relic-tip').hidden = true;
+  // the island's ribbon shows as the fight begins, then fades away like the chapter's on the chart
+  if (fresh) { const isle = $('isle'); isle.classList.remove('announce'); requestAnimationFrame(() => requestAnimationFrame(() => isle.classList.add('announce'))); } // after the field's first heavy frames, so none of it is lost to them
   if (id !== 'title' && id !== 'settings' && id !== 'share' && id !== 'test' && id !== 'codex' && !(id === 'tree' && treeFromTitle)) demo = false;
   if (id !== 'title' && id !== 'settings' && id !== 'share' && id !== 'codex' && id !== 'tree') view.setShift(0);
 }
@@ -176,11 +179,31 @@ type DragMode = 'pan' | 'box';
 let dragMode: DragMode = (() => { try { return localStorage.getItem('isles-drag') === 'box' ? 'box' : 'pan'; } catch { return 'pan'; } })();
 const dragPick = () => { for (const b of $('drag-pick').querySelectorAll<HTMLElement>('button')) b.setAttribute('aria-checked', String(b.dataset.drag === dragMode)); };
 for (const b of $('drag-pick').querySelectorAll<HTMLElement>('button')) b.onclick = () => {
-  dragMode = b.dataset.drag as DragMode;
-  try { localStorage.setItem('isles-drag', dragMode); } catch { /* storage blocked: this visit only */ }
-  dragPick();
+  setDrag(b.dataset.drag as DragMode);
 };
-$('settings-btn').onclick = () => { uiPick(); dragPick(); show('settings'); };
+function setDrag(m: DragMode) {
+  dragMode = m;
+  try { localStorage.setItem('isles-drag', dragMode); } catch { /* storage blocked: this visit only */ }
+  dragPick(); dragBtn();
+}
+// the 끌기 button beside 진형 and 위치 사수: the same choice as the setting, flipped in the fight
+function dragBtn() {
+  const b = document.getElementById('drag-btn'); if (!b) return;
+  b.querySelector('.fi')!.textContent = dragMode === 'box' ? '⬚' : '✥';
+  b.querySelector('small')!.textContent = dragMode === 'box' ? '부대 고르기' : '화면 이동';
+  b.setAttribute('aria-pressed', String(dragMode === 'box'));
+}
+// settings: which side the 부대 cards and the 명령 buttons stand on in a fight (a phone held in both hands)
+type Hand = 'left' | 'right';
+const handOf = (): Hand => { try { return localStorage.getItem('isles-hand') === 'right' ? 'right' : 'left'; } catch { return 'left'; } };
+document.documentElement.dataset.hand = handOf();
+const handPick = () => { for (const b of $('hand-pick').querySelectorAll<HTMLElement>('button')) b.setAttribute('aria-checked', String(b.dataset.hand === document.documentElement.dataset.hand)); };
+for (const b of $('hand-pick').querySelectorAll<HTMLElement>('button')) b.onclick = () => {
+  document.documentElement.dataset.hand = b.dataset.hand!;
+  try { localStorage.setItem('isles-hand', b.dataset.hand!); } catch { /* storage blocked: this visit only */ }
+  handPick();
+};
+$('settings-btn').onclick = () => { uiPick(); dragPick(); handPick(); show('settings'); };
 $('map-home').onclick = () => showTitle(); // the run is saved: 이어하기 brings it back
 // Reliable manual PWA updates: explicitly activate the waiting worker, then reload on controller change.
 let swRegistration: ServiceWorkerRegistration | undefined;
@@ -1620,8 +1643,12 @@ function renderCards() {
     c.dataset.g = g;
     return c;
   };
-  $('cards').replaceChildren(
+  $('stance').replaceChildren(
     el('button', { className: 'uc form-btn', id: 'form-btn', onclick: () => formMenu() }, el('b', { className: 'fi' }, '◇'), el('span', { className: 'nm' }, '진형'), el('small', {}, '고른 유닛')),
+    el('button', { className: 'uc hold-btn', id: 'hold-btn', onclick: () => toggleHold() }, el('b', { className: 'fi' }, '⛨'), el('span', { className: 'nm' }, '위치 사수'), el('small', {}, '꺼짐')),
+    el('button', { className: 'uc drag-btn', id: 'drag-btn', title: '손가락으로 끌 때: 화면 이동 / 부대 고르기', onclick: () => { setDrag(dragMode === 'box' ? 'pan' : 'box'); toast(dragMode === 'box' ? '끌어서 부대 고르기' : '끌어서 화면 이동'); } }, el('b', { className: 'fi' }, '✥'), el('span', { className: 'nm' }, '끌기'), el('small', {}, '화면 이동')));
+  dragBtn();
+  $('cards').replaceChildren(
     el('button', { className: 'uc all', onclick: () => select(battle.units.filter((u) => u.side === 'ally' && !u.fallen).map((u) => u.id)) },
       el('span', { className: 'ic' }), el('span', { className: 'nm' }, '전체'), el('small', { id: 'sel-count' })),
     ...allies.filter((u) => u.hero).map((u) => { const h = army.heroes.find((x) => x.id === u.armyId)!; return card(`#${u.id}`, u.kind, h.name, h.level, h.look); }),
@@ -1666,6 +1693,7 @@ function updateHud() {
   }
   // a goal island shows how the task stands in the banner itself (the small line is hidden on a phone)
   $('isle').querySelector('b')!.textContent = testing ? '테스트 전투' : tutorial ? '튜토리얼' : `${b.n}번째 섬 · ${b.goal ? goalState(b).text : FIELDS[b.island.field].name}`;
+  $('isle').classList.toggle('keep', !!b.goal && !testing && !tutorial); // a goal island's ribbon tells how the task stands, so it stays
   $('isle').querySelector('small')!.textContent = b.goal ? GOALS[b.goal].note : `웨이브 ${b.wave} / ${b.waves.length}`;
   for (const id of view.selected) if (b.units.find((u) => u.id === id)?.fallen) view.selected.delete(id);
   for (const c of $('cards').querySelectorAll<HTMLElement>('.uc[data-g]')) {
@@ -1682,6 +1710,7 @@ function updateHud() {
   const alive = b.units.filter((u) => u.side === 'ally' && !u.fallen).length;
   $('sel-count').textContent = view.selected.size ? `${view.selected.size}명 선택` : `${alive}명`;
   { const f = selectedForm(); $('form-btn').querySelector('.fi')!.textContent = f ? FORMATIONS[f].icon : view.selected.size ? '±' : '◇'; $('form-btn').classList.toggle('off', !view.selected.size); }
+  { const h = selectedHold(); $('hold-btn').classList.toggle('off', !view.selected.size); $('hold-btn').setAttribute('aria-pressed', String(h === true)); $('hold-btn').querySelector('small')!.textContent = h === true ? '켜짐' : h === null && view.selected.size ? '일부' : '꺼짐'; }
 }
 
 function select(ids: number[]) {
@@ -2191,7 +2220,7 @@ $('cards').addEventListener('pointerdown', (e) => {
   c.setPointerCapture(e.pointerId);
   const sx = e.clientX, sy = e.clientY, lift = e.pointerType === 'mouse' ? 0 : 48;
   const aim = (ev: PointerEvent) => ({ x: ev.clientX, y: ev.clientY - lift });
-  const overCards = (ev: PointerEvent) => ev.clientY > $('cards').getBoundingClientRect().top - 4;
+  const overCards = (ev: PointerEvent) => { const k = $('cards').getBoundingClientRect(); return ev.clientX >= k.left - 4 && ev.clientX <= k.right + 4 && ev.clientY >= k.top - 4 && ev.clientY <= k.bottom + 4; };
   const move = (ev: PointerEvent) => {
     if (!dragging && Math.hypot(ev.clientX - sx, ev.clientY - sy) < 12) return;
     if (!dragging) {
@@ -2217,6 +2246,21 @@ $('cards').addEventListener('pointerdown', (e) => {
   };
   c.addEventListener('pointermove', move); c.addEventListener('pointerup', up); c.addEventListener('pointercancel', up);
 });
+/** 위치 사수 of the selection: true if all hold, false if none, null if some do. */
+function selectedHold(): boolean | null {
+  const us = battle.units.filter((u) => view.selected.has(u.id) && !u.fallen && u.side === 'ally');
+  const n = us.filter((u) => u.hold).length;
+  return !us.length ? false : n === us.length ? true : n === 0 ? false : null;
+}
+/** 위치 사수 on or off for the selection: on, they stand their ground and strike only what comes into reach. */
+function toggleHold() {
+  const ids = battle.units.filter((u) => view.selected.has(u.id) && !u.fallen && u.side === 'ally').map((u) => u.id);
+  if (!ids.length) { toast('먼저 아군을 고르세요'); return; }
+  const on = selectedHold() !== true;
+  holdGround(battle, ids, on);
+  updateHud();
+  toast(on ? `${ids.length}명 위치 사수` : `${ids.length}명 사수 해제`);
+}
 /** The 진형 shared by every selected ally still standing, or null if none is selected or they differ. */
 function selectedForm(): Formation | null {
   const fs = new Set(battle.units.filter((u) => view.selected.has(u.id) && !u.fallen).map((u) => u.form ?? 'base'));
@@ -2239,10 +2283,11 @@ function formMenu() {
     return b;
   }));
   const r = $('form-btn').getBoundingClientRect();
-  menu.style.bottom = `${innerHeight - r.top + 8}px`;
   document.body.append(menu);
-  const w = menu.offsetWidth; // wider on a short screen, so each choice keeps to two lines
-  menu.style.left = `${Math.max(8, Math.min(innerWidth - w - 8, r.left + r.width / 2 - w / 2))}px`;
+  const w = menu.offsetWidth, h = menu.offsetHeight; // wider on a short screen, so each choice keeps to two lines
+  // beside the button, toward the middle of the screen (the button stands in a column at one edge)
+  menu.style.top = `${Math.max(8, Math.min(innerHeight - h - 8, r.top + r.height / 2 - h / 2))}px`;
+  menu.style.left = `${r.left > innerWidth / 2 ? Math.max(8, r.left - w - 8) : Math.min(innerWidth - w - 8, r.right + 8)}px`;
   setTimeout(() => addEventListener('pointerdown', (ev) => { if (!menu.contains(ev.target as Node) && ev.target !== $('form-btn') && !$('form-btn').contains(ev.target as Node)) menu.remove(); }, { once: true }), 0);
 }
 $('cards').addEventListener('click', (e) => { if (justDragged) { justDragged = false; e.stopPropagation(); e.preventDefault(); } }, true);
@@ -2262,9 +2307,10 @@ addEventListener('keydown', (e) => {
   else if (k === 'q') view.rotate(-1);
   else if (k === 'e') view.rotate(1);
   else if (e.key === 'Escape') select([]);
+  else if (k === 'h') toggleHold();
   else if (k === '+' || k === '=') view.zoom(1.12);
   else if (k === '-' || k === '_') view.zoom(1 / 1.12);
-  else if (k === '?') toast('전투 단축키: WASD 이동 · Q/E 회전 · 마우스 휠 확대/축소 · 1~9 부대 선택 · Ctrl+A 전체 선택 · Space 일시정지 · Esc 선택 해제');
+  else if (k === '?') toast('전투 단축키: WASD 이동 · Q/E 회전 · 마우스 휠 확대/축소 · 1~9 부대 선택 · Ctrl+A 전체 선택 · Space 일시정지 · H 위치 사수 · Esc 선택 해제');
   else if (/^[1-9]$/.test(k)) {
     // 숫자 1~9는 장수/전체 카드가 아니라 해당 번호의 부대만 선택한다.
     const squad = $('cards').querySelector<HTMLElement>(`.uc[data-g="q${k}"]`);

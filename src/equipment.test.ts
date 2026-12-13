@@ -64,7 +64,8 @@ test('equipment reward chance is exactly one roll: elite 55%, ordinary 16%, boss
  assert.ok(rollEquipmentReward(alwaysLow,2,true,false));
  assert.equal(rollEquipmentReward(boundary(.55),2,true,false),null);
  assert.ok(rollEquipmentReward(alwaysLow,2,false,false));
- assert.equal(rollEquipmentReward(boundary(.16),2,false,false),null);
+ assert.equal(rollEquipmentReward(boundary(.3),2,false,false),null);
+ assert.ok(rollEquipmentReward(boundary(.29),2,false,false));
  assert.equal(rollEquipmentReward(alwaysLow,4,false,true),null);
 });
 

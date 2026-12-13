@@ -17,7 +17,7 @@ export const EQUIPMENT_LIST = Object.keys(EQUIPMENT) as EquipmentId[];
 export const EQUIPMENT_TIER_NAME: Record<EquipmentTier,string> = {1:'일반',2:'고급',3:'희귀',4:'전설'};
 export function equipmentTierForRow(row:number):EquipmentTier { return row>=8?4:row>=5?3:2; }
 export function rollEquipmentReward(rand:()=>number,maxTier:EquipmentTier,elite:boolean,boss:boolean):EquipmentId|null {
- if (boss || rand() >= (elite ? .55 : .16)) return null;
+ if (boss || rand() >= (elite ? .55 : .3)) return null;
  return drawEquipment(rand,maxTier);
 }
 export function drawEquipment(rand:()=>number,maxTier:EquipmentTier=4):EquipmentId {

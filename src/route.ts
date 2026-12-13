@@ -71,8 +71,8 @@ export function makeRoute(seed: number, chapter: number): Route {
   for (let r = 0; r < steps; r++) rows[r].forEach((p, i) => {
     const parents = r ? rows[r - 1].filter((q) => q.next.includes(i)) : [];
     const before = parents.map((q) => q.type);
-    // an elite only where every way in had another way on
-    const canElite = r >= ROUTE.eliteFrom && parents.every((q) => q.next.length > 1);
+    // an elite anywhere from its step on; below, any place whose every way on is an elite gets one turned back into a fight
+    const canElite = r >= ROUTE.eliteFrom;
     let type: PlaceType = 'battle';
     if (ROUTE.restRows.includes(r)) type = 'village';
     else if (r === G) type = 'goal';
@@ -99,10 +99,10 @@ export function makeRoute(seed: number, chapter: number): Route {
   // one of each goal, in a shuffled order
   const goals = [...GOAL_LIST].sort(() => rand() - 0.5);
   rows[G].forEach((p, i) => (p.goal = goals[i % goals.length]));
-  // An elite is a choice: from any place, at least one way on avoids it.
+  // Where a place branches, at least one way on avoids an elite; a single road may lead straight into one.
   for (let r = 0; r < steps - 1; r++) for (const p of rows[r]) {
     const next = p.next.map((j) => rows[r + 1][j]);
-    if (next.every((q) => q.type === 'elite')) { next[0].type = 'battle'; delete next[0].elite; }
+    if (next.length > 1 && next.every((q) => q.type === 'elite')) { next[0].type = 'battle'; delete next[0].elite; }
   }
   rows[steps][0].field = FIELD_LIST[Math.floor(rand() * FIELD_LIST.length)];
   return { chapter, rows, row: -1, col: 0, trail: [] };

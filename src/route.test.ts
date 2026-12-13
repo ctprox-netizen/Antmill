@@ -80,14 +80,19 @@ test('a selected combat place blocks the route until it is won', () => {
   assert.deepEqual(choices(r), current.next);
 });
 
-test('an elite can always be avoided', () => {
+test('where the road forks an elite can be avoided, and elites are a real part of the chart', () => {
+  let elites = 0, places = 0;
   for (let seed = 1; seed <= 200; seed++) {
     const r = makeRoute(seed, 1);
-    r.rows.forEach((row) => row.forEach((p, i) => {
-      if (p.next.length && r.rows.indexOf(row) < r.rows.length - 1)
-        assert.ok(p.next.some((j) => r.rows[r.rows.indexOf(row) + 1][j].type !== 'elite'), `seed ${seed} forced elite after ${i}`);
+    r.rows.forEach((row, ri) => row.forEach((p, i) => {
+      if (ri >= 3 && ri < r.rows.length - 1 && !['village', 'goal'].includes(p.type)) { places++; if (p.type === 'elite') elites++; }
+      if (p.next.length > 1 && ri < r.rows.length - 1)
+        assert.ok(p.next.some((j) => r.rows[ri + 1][j].type !== 'elite'), `seed ${seed} forced elite after ${i}`);
+      if (p.type === 'elite') for (const j of p.next) assert.notEqual(r.rows[ri + 1][j].type, 'elite', 'never two elites in a row');
     }));
   }
+  const share = elites / places;
+  assert.ok(share > 0.1 && share < 0.25, `elite share ${share}`);
 });
 
 test('maps hold camps and meetings too, now and then', () => {
