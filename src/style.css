@@ -5899,3 +5899,13 @@ body:has(#setup:not([hidden])) #game { visibility: hidden; }
 }
 @media (max-width: 560px) { #settings.sheet { grid-template-columns: minmax(0, 1fr); } #settings .vol-pick { grid-template-columns: 1fr; } }
 #settings .ui-pick .swatch { align-self: center; }
+/* 0.112: phone codex — the tree takes the height beside the title too, with room under it, and its rows sit closer so it can grow */
+@media (max-height: 500px) {
+  #codex #codex-body.units { grid-row: 1 / 5; align-self: stretch; padding: 4px 0 16px; box-sizing: border-box; }
+  #codex-body.units .tree { height: 100%; padding: 0; }
+  #codex-body.units .tree .kids { gap: 2px; }
+}
+.tree .kids { margin-left: var(--step, 22px); }
+.tree .kids > .br::before { left: calc(var(--step, 22px) / -2); width: calc(var(--step, 22px) / 2); }
+.tree .kids > .br::after { left: calc(var(--step, 22px) / -2); }
+.tree .br:has(> .kids) > .tnode::after { right: calc(var(--step, 22px) / -2 - 2px); width: calc(var(--step, 22px) / 2); }

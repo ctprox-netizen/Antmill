@@ -381,7 +381,17 @@ function fitTree(box: HTMLElement | null, space: HTMLElement | null = box, fill 
   const root = box?.querySelector<HTMLElement>(':scope > .br');
   if (!box || !space || !root || !space.clientWidth) return;
   root.style.zoom = '1';
-  const k = Math.min(1.8, (space.clientWidth * fill - 12) / root.scrollWidth, (space.clientHeight - 12) / root.scrollHeight);
+  const cs = getComputedStyle(space), w = space.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight), h = space.clientHeight - parseFloat(cs.paddingTop) - parseFloat(cs.paddingBottom);
+  // a tall tree leaves the sides empty: spread its steps wider (up to 56px apart) while the height still sets the size
+  root.style.removeProperty('--step');
+  const fit = () => Math.min(1.8, (w * fill - 12) / root.scrollWidth, (h - 12) / root.scrollHeight);
+  const byHeight = (h - 12) / root.scrollHeight;
+  for (const step of [56, 46, 36, 28]) {
+    root.style.setProperty('--step', `${step}px`);
+    if ((w * fill - 12) / root.scrollWidth >= Math.min(1.8, byHeight)) break;
+    root.style.removeProperty('--step');
+  }
+  const k = fit();
   root.style.zoom = Math.abs(k - 1) > .02 ? k.toFixed(3) : '';
 }
 function fitCodexTree() {
