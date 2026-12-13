@@ -5244,3 +5244,9 @@ button { font-weight: 600; letter-spacing: -0.02em; }
 /* what is special about this isle (정예, 장군, 목표): one short red line under the ribbon */
 #setup-title .isle-tag { display: block; align-self: center; margin: -12px 0 2px; font: 800 13px/1.2 system-ui, sans-serif; color: var(--danger); text-align: center; }
 @media (max-height: 480px) { #setup-title .isle-tag { font-size: 11px; margin-top: -9px; } }
+/* the loot page never scrolls: the spinning rays are wider than the page and only made it scrollable */
+#end-body:has(.loot) { overflow: hidden !important; }
+/* map top bar: the purse flush to the right edge, the relic list at the left */
+#map .map-corner { left: max(10px, env(safe-area-inset-left)); justify-content: flex-end; pointer-events: none; }
+#map .map-corner > * { pointer-events: auto; }
+#map .map-corner #map-relics { order: -1; margin-right: auto; }

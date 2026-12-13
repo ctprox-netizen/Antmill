@@ -651,7 +651,7 @@ function sealedLoot(r: RelicId, opened: () => void = () => {}) {
     if (box.classList.contains('opening')) return;
     box.classList.add('opening');
     sfx.reveal(tier);
-    setTimeout(() => { const card = relicCard(r); card.classList.add('revealed'); wrap.replaceChildren(el('div', { className: `burst t${tier}` }), card); opened(); }, 560);
+    setTimeout(() => { const card = relicCard(r); card.classList.add('revealed'); wrap.replaceChildren(el('div', { className: `burst t${tier}` }), card); const body = wrap.closest<HTMLElement>('#end-body'); if (body) body.scrollTop = 0; opened(); }, 560);
   };
   wrap.append(box);
   return wrap;
@@ -762,7 +762,26 @@ function showMap() {
   // Larger node artwork and hit targets on touch screens; desktop keeps the original scale.
   const touchScale = matchMedia('(pointer: coarse)').matches ? 1.6 : 1.3;
   // steps left to right, lanes top to bottom; the general sits apart at the end
-  const pos = (row: number, i: number) => ({ x: 40 + row * W + (row === cols - 1 ? 24 : 0), y: 48 + r.rows[row][i].lane * H + (row % 2 ? 7 : -7) });
+  const radOf = (row: number, p: Place) => (p.type === 'boss' ? 34 : r.row < 0 && row === 0 ? 27 : p.type === 'elite' || p.goal ? 25 : 23) * big * touchScale;
+  // Each column keeps its lane order, but places in it never overlap: a neighbour too close is pushed
+  // apart, within the chart's height; a column too full for that is spread evenly and staggered sideways.
+  const lo = 44, hi = 48 + (ROUTE.lanes - 1) * H + 36;
+  const spot = r.rows.map((row, ri) => {
+    const want = row.map((p) => 48 + p.lane * H + (ri % 2 ? 7 : -7));
+    const gap = row.map((p, i) => i ? radOf(ri, row[i - 1]) + radOf(ri, p) + 4 : 0);
+    const need = gap.reduce((a, b) => a + b, 0);
+    const x0 = 40 + ri * W + (ri === cols - 1 ? 24 : 0);
+    if (row.length > 1 && need > hi - lo) {
+      const step = (hi - lo) / (row.length - 1);
+      return row.map((_, i) => ({ x: x0 + (i % 2 ? 20 : -20), y: lo + i * step }));
+    }
+    const y = [...want];
+    for (let i = 1; i < y.length; i++) y[i] = Math.max(y[i], y[i - 1] + gap[i]);
+    for (let i = y.length - 1; i >= 0; i--) y[i] = Math.min(y[i], i === y.length - 1 ? Math.max(hi, want[i]) : y[i + 1] - gap[i + 1]);
+    for (let i = 0; i < y.length; i++) y[i] = Math.max(y[i], i ? y[i - 1] + gap[i] : Math.min(lo, want[i]));
+    return y.map((v) => ({ x: x0, y: v }));
+  });
+  const pos = (row: number, i: number) => spot[row][i];
   const ns = 'http://www.w3.org/2000/svg';
   const svg = document.createElementNS(ns, 'svg');
   svg.setAttribute('viewBox', `0 0 ${VW} ${104 + (ROUTE.lanes - 1) * H + 24}`);
@@ -1111,8 +1130,11 @@ function relicTip(r: RelicId, from: HTMLElement) {
   tip.replaceChildren(el('b', {}, `${'◆'.repeat(d.tier)} ${d.name}`), el('p', {}, d.note), ...(d.cost ? [el('p', { className: 'cost' }, `대신 ${d.cost}`)] : []));
   const at = from.getBoundingClientRect();
   tip.style.left = `${Math.max(8, Math.min(innerWidth - 270, at.left))}px`;
+  tip.style.top = 'auto';
   tip.style.bottom = `${innerHeight - at.top + 6}px`;
   tip.hidden = false;
+  // no room above (the map's relics sit at the top edge): show it below the relic instead
+  if (tip.getBoundingClientRect().top < 6) { tip.style.bottom = 'auto'; tip.style.top = `${at.bottom + 6}px`; }
 }
 addEventListener('pointerdown', () => { $('relic-tip').hidden = true; });
 
