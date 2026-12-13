@@ -4886,3 +4886,23 @@ button { font-weight: 600; letter-spacing: -0.02em; }
 [data-ui="wood"] #end .burst { width: 420px !important; height: 420px !important; margin: -210px 0 0 -210px !important; }
 [data-ui="wood"] #end .loot .relic { background: rgba(28,16,8,.5); }
 @media (max-height: 500px) { [data-ui="wood"] #end.won #end-crest { display: none; } }
+
+/* The codex's peoples stand in a second column beside the page tabs, on the same planks; the tree takes the rest. */
+#codex.panel.sheet:not([hidden]) { grid-template-columns: auto auto minmax(0, 1fr); }
+#codex #codex-title { grid-column: 2 / 4; }
+#codex #codex-hint { grid-column: 3; }
+#codex #codex-sub { grid-column: 2; grid-row: 2 / 5; display: flex; flex-direction: column; align-self: start; gap: 8px; margin: 0; }
+#codex #codex-sub[hidden] { display: none; }
+#codex #codex-body { grid-column: 3; grid-row: 2 / 5; }
+#codex:has(#codex-sub[hidden]) #codex-body { grid-column: 2 / 4; }
+#codex #codex-sub button { width: 100%; min-width: 84px; min-height: 44px; padding: 4px 12px; font-size: 15px; }
+[data-ui="wood"] #codex #codex-sub button {
+  background: none; border: 0; border-radius: 0; box-shadow: none; color: #f6e5bd; text-shadow: 0 1px 2px #000;
+  border-image: url('/assets/ui/plate.webp') 30 fill / 9px stretch; filter: drop-shadow(0 2px 3px rgba(0,0,0,.45));
+}
+[data-ui="wood"] #codex #codex-sub button.on { color: #fff3cf; filter: brightness(1.2) drop-shadow(0 0 3px #ffd45c) drop-shadow(0 0 7px rgba(255,212,92,.55)); }
+#codex .units .tree { overflow: visible; }
+@media (max-height: 500px) {
+  #codex #codex-sub { gap: 5px; }
+  #codex #codex-sub button { min-width: 74px; min-height: 40px; padding: 2px 8px; font-size: 13px; }
+}
