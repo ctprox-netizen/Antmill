@@ -1498,21 +1498,14 @@ function renderSetup() {
     picked = n ? { ...picked, count: n, stars: army.soldiers.filter((x) => x.kind === (picked as { kind: UnitKind }).kind && x.star).length } : null;
   }
   if (!picked && army.heroes.length) picked = { hero: army.heroes[0] };
-  const extra: Node[] = [];
-  if (picked && 'kind' in picked) {
-    const kind = picked.kind;
-    const mine = army.soldiers.filter((x) => x.kind === kind);
-    if (PROMOTIONS[kind]) extra.push(el('p', { className: 'sub' }, `경험 ${Math.max(...mine.map((x) => x.xp))} · 승급: ${PROMOTIONS[kind]!.map((k) => `${UNITS[k].name} ${promoteCost(kind, k)}`).join(' / ')}`));
-    else if (finalKind(kind)) {
-      const stars = mine.filter((x) => x.star).length, rest = mine.filter((x) => !x.star);
-      extra.push(el('p', { className: 'sub' }, `숙련 ★ ${stars}/${mine.length}${rest.length ? ` · 경험 ${Math.max(...rest.map((x) => x.xp))}/${nextXp(rest[0])}` : ''}`),
-        el('p', { className: 'sub star-note' }, `★ 체력·공격 +${Math.round(((MASTERY.power[kind] ?? 1.3) - 1) * 100)}%, 방어 +${MASTERY.def} · ${MASTERY.note[kind]}`));
-    } else extra.push(el('p', { className: 'sub' }, '최고 티어'));
-    const one = army.soldiers.find((x) => picked && 'soldier' in picked && x.id === picked.soldier);
-    if (one?.hurt) extra.push(el('p', { className: 'sub wound-t' }, `부상: 다음 섬 체력·공격 ${Math.round(CAMPAIGN.injury * 100)}% · 또 쓰러지면 전사`));
-    if (one) extra.push(el('div', { className: 'equipment-manage-row' }, el('span', { className: 'sub' }, one.equipment ? '장비: ' + EQUIPMENT[one.equipment].name : '장비: 미착용'), el('button', { className: 'plate-btn', type: 'button', onclick: () => openEquipment(one) }, '장비 관리')));
-  }
-  stage('setup-stage', picked, extra);
+  // the card on the left shows stats only, as for a hero; equipment has its own button in the right column
+  const gearId = picked && 'soldier' in picked ? picked.soldier : undefined;
+  const forGear = (gearId !== undefined && army.soldiers.find((x) => x.id === gearId))
+    || (picked && 'kind' in picked && army.soldiers.find((x) => x.kind === (picked as { kind: UnitKind }).kind))
+    || army.soldiers.find((x) => x.squad === squadTab) || army.soldiers[0];
+  ($('equip-btn') as HTMLButtonElement).disabled = !forGear;
+  $('equip-btn').onclick = () => { if (forGear) openEquipment(forGear); };
+  stage('setup-stage', picked);
 }
 
 $('start').onclick = () => {

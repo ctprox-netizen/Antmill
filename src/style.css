@@ -5176,3 +5176,9 @@ button { font-weight: 600; letter-spacing: -0.02em; }
   #setup.sheet.wide #squads .slots { display: grid; grid-template-columns: repeat(auto-fill, minmax(50px, 1fr)); overflow-x: hidden; }
   #setup.sheet.wide #squads .slot { min-width: 0; width: auto; }
 }
+/* the equipment button joins the right column, above the unit tree */
+#setup.sheet.wide:not([hidden]) { grid-template-rows: auto auto minmax(0, 1fr) auto auto auto auto; }
+#setup.sheet.wide #equip-btn { grid-column: 2; grid-row: 4; }
+#setup.sheet.wide #tree-btn { grid-row: 5; }
+#setup.sheet.wide #back { grid-row: 6; }
+#setup.sheet.wide #start { grid-row: 7; }
