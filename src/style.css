@@ -4510,3 +4510,55 @@ button { font-weight: 600; letter-spacing: -0.02em; }
   [data-ui="wood"] #setup .plate-btn, [data-ui="wood"] #setup .sq-tabs button { border-image-width: 8px; }
   [data-ui="wood"] #squads .slot { border-image-width: 7px; }
 }
+
+/* The boss's bar: a brass-framed red bar under a ribboned name with a skull. */
+[data-ui="wood"] #boss-bar b {
+  display: inline-flex; align-items: center; gap: 6px; background: url('/assets/ui/ribbon.webp') center / 100% 100% no-repeat;
+  border: 0; border-radius: 0; padding: 3px 42px 8px; color: #ffe8b8; text-shadow: 0 1px 2px #2a0c08;
+}
+[data-ui="wood"] #boss-bar b::before { content: ''; width: 18px; height: 18px; flex: none; background: url('/assets/ui/i-skull.webp') center / contain no-repeat; }
+[data-ui="wood"] #boss-bar i { height: 20px; padding: 4px 5px; background: #1d130b; border: 0; border-radius: 6px; box-shadow: 0 2px 6px rgba(0,0,0,.5); }
+[data-ui="wood"] #boss-bar i::after {
+  content: ''; position: absolute; inset: 0; pointer-events: none;
+  border: 1px solid transparent; border-image: url('/assets/ui/bar.webp') 22 / 7px stretch;
+}
+[data-ui="wood"] #boss-bar span { background: url('/assets/ui/fill-red.webp') left center / 100% 100% no-repeat; border-radius: 2px; }
+[data-ui="wood"] #boss-bar.raged span { background-image: url('/assets/ui/fill-gold.webp'); }
+[data-ui="wood"] #boss-bar em { top: 4px; bottom: 4px; background: #f1d58c; }
+@media (min-width:1100px) and (min-height:650px) and (pointer:fine) { #boss-bar { top: 136px; } } /* clear of the island ribbon */
+
+/* The merchant's wares sit on brass rounds; the chosen one in a brass-cornered slot. */
+[data-ui="wood"] #village.merchant-shop .merchant-item .art {
+  background: url('/assets/ui/badge.webp') center / contain no-repeat; border: 0; box-shadow: none;
+}
+[data-ui="wood"] #village.merchant-shop .merchant-relic-art {
+  background: url('/assets/ui/slot.webp') center / 100% 100% no-repeat; border: 0; border-radius: 0; box-shadow: none;
+}
+[data-ui="wood"] #village.merchant-shop .merchant-price { border-top: 0; background: url('/assets/ui/divider.webp') top center / 92% 9px no-repeat; padding-top: 12px; }
+
+/* The codex: plank tabs, relic pictures in brass-cornered slots. */
+[data-ui="wood"] #codex-tabs button {
+  background: none; border: 0; border-radius: 0; box-shadow: none; color: #f6e5bd; text-shadow: 0 1px 2px #000;
+  border-image: url('/assets/ui/plate.webp') 30 fill / 9px stretch; filter: drop-shadow(0 2px 3px rgba(0,0,0,.45));
+}
+[data-ui="wood"] #codex-tabs button.on { color: #fff3cf; filter: brightness(1.2) drop-shadow(0 0 3px #ffd45c) drop-shadow(0 0 7px rgba(255,212,92,.55)); }
+[data-ui="wood"] .relic-book .book .art { background: url('/assets/ui/slot.webp') center / 100% 100% no-repeat; border: 0; border-radius: 0; }
+[data-ui="wood"] .relic-book .book .art svg { width: 30px; height: 30px; }
+
+/* A phone held sideways: the merchant's chosen ware lies picture-beside-name so the buy button stays in view. */
+@media (max-height: 500px) and (min-width: 651px) {
+  #village-hire.merchant-market .merchant-detail {
+    display: grid; grid-template-columns: 46px minmax(0,1fr); align-content: start; gap: 2px 8px; padding: 6px 8px; text-align: left;
+    grid-template-areas: "art rarity" "art name" "note note" "drawback drawback" "fit fit" "price price" "buy buy";
+  }
+  #village-hire.merchant-market .merchant-detail > small { display: none; }
+  #village-hire.merchant-market .merchant-relic-art { grid-area: art; width: 44px; height: 44px; align-self: center; }
+  #village-hire.merchant-market .merchant-relic-art svg { width: 34px !important; height: 34px !important; }
+  #village-hire.merchant-market .merchant-rarity { grid-area: rarity; align-self: end; }
+  #village-hire.merchant-market .merchant-detail h2 { grid-area: name; font-size: 15px; line-height: 1.2; align-self: start; }
+  #village-hire.merchant-market .merchant-detail p { grid-area: note; font-size: 12px; line-height: 1.3; }
+  #village-hire.merchant-market .merchant-detail .merchant-drawback { grid-area: drawback; font-size: 11px; }
+  #village-hire.merchant-market .merchant-fit { grid-area: fit; font-size: 11px; }
+  #village-hire.merchant-market .merchant-price { grid-area: price; margin-top: 2px; padding-top: 8px; font-size: 11px; }
+  #village-hire.merchant-market .merchant-buy { grid-area: buy; min-height: 34px; padding: 4px 8px; font-size: 13px; }
+}
