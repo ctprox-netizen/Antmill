@@ -4059,8 +4059,18 @@ button { font-weight: 600; letter-spacing: -0.02em; }
     grid-template-columns:minmax(104px,.62fr) minmax(0,1.38fr);
     grid-template-rows:minmax(0,1fr) auto;
   }
-  #village.village-recruit .recruit-card { min-height:86px; height:86px; }
-  #village.village-recruit .recruit-portrait { height:72px; }
+  /* A short screen: the card lies on its side (picture left, name and price right) so it fits its box. */
+  #village.village-recruit .recruit-grid-wrap { padding:8px; }
+  #village.village-recruit .recruit-grid-wrap h2 { margin:0 0 4px; }
+  #village.village-recruit .recruit-card {
+    width:100%; min-height:64px; height:64px;
+    display:grid; grid-template-columns:56px minmax(0,1fr); grid-template-rows:repeat(3,auto);
+    justify-items:start; align-content:center; column-gap:8px; row-gap:2px; padding:4px 8px; text-align:left;
+  }
+  #village.village-recruit .recruit-portrait { grid-column:1; grid-row:1 / span 3; width:52px; height:56px; }
+  #village.village-recruit .recruit-card-name,
+  #village.village-recruit .recruit-card-cost,
+  #village.village-recruit .recruit-card-stock { text-align:left; line-height:1.2; }
 }
 
 
