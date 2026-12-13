@@ -5182,11 +5182,12 @@ button { font-weight: 600; letter-spacing: -0.02em; }
 #setup.sheet.wide #tree-btn { grid-row: 5; }
 #setup.sheet.wide #back { grid-row: 6; }
 #setup.sheet.wide #start { grid-row: 7; }
-/* a soldier wearing gear: a small gold E in the card's lower-left corner */
+/* a soldier wearing gear: a plain bold E with a heavy outline in the card's top-left corner */
 #squads .slot > em.equipment-mark {
-  top: 6px; bottom: auto; left: 6px; width: 16px; height: 16px; z-index: 2; padding: 0; border-radius: 50%;
-  display: grid; place-items: center; font: 800 10px/1 system-ui; color: #2b1a06;
-  background: radial-gradient(circle at 35% 30%, #ffe7a0, #d69a2c 70%) !important; box-shadow: 0 0 0 1px #5a3a10, 0 1px 2px rgba(0,0,0,.6);
+  top: 3px; bottom: auto; left: 6px; width: auto; height: auto; z-index: 2; padding: 0; border-radius: 0;
+  font: 900 15px/1 Georgia, 'Times New Roman', serif; font-style: normal; color: #f2d27c;
+  -webkit-text-stroke: 4px #1e1206; paint-order: stroke fill;
+  background: none !important; box-shadow: none; text-shadow: 0 1px 2px rgba(0,0,0,.6);
 }
 /* the gear window: who may wear a piece, one row each */
 .equipment-list.equipment-wearers { grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); }
@@ -5194,3 +5195,48 @@ button { font-weight: 600; letter-spacing: -0.02em; }
 .equipment-item.equipment-wearer img { width: 38px; height: 38px; object-fit: contain; flex: none; border-radius: 6px; background: radial-gradient(circle at 50% 45%, #536b70, #253a3d); }
 .equipment-item.equipment-wearer > span { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
 .equipment-dialog .equipment-actions { gap: 8px; }
+
+/* the gear button's popup: owned pieces as icons, left of the button */
+.gear-pop {
+  position: fixed; z-index: 10030; box-sizing: border-box; min-width: 150px; max-width: min(320px, calc(100vw - 12px));
+  padding: 8px 10px 10px; border: 1px solid var(--rim); border-radius: 9px;
+  background: linear-gradient(160deg, #3d2d1e, #231a12); color: #f0e2c4; box-shadow: 0 6px 20px #000a, inset 0 0 0 2px #d1ad6822;
+  animation: card-in .12s ease-out;
+}
+.gear-pop::after {
+  content: ""; position: absolute; right: -7px; top: 50%; width: 12px; height: 12px; margin-top: -6px;
+  background: #2f2318; border-top: 1px solid var(--rim); border-right: 1px solid var(--rim); transform: rotate(45deg);
+}
+.gear-pop h4 { display: flex; align-items: center; gap: 6px; margin: 0 0 7px; font-size: 14px; color: #f3d48a; }
+.gear-pop h4 small { margin-left: auto; font-size: 11px; color: #c9b48c; font-weight: 600; }
+.gear-pop .gear-back { width: 24px; height: 24px; padding: 0; border: 1px solid #8a6a3a; border-radius: 5px; background: #2a1e14; color: #f3d48a; font: 800 16px/1 system-ui; cursor: pointer; }
+.gear-grid { display: grid; grid-template-columns: repeat(4, 54px); gap: 6px; }
+.gear-tile {
+  position: relative; width: 54px; height: 54px; padding: 0; display: grid; place-items: center; cursor: pointer;
+  border: 1px solid #a9a394; border-radius: 7px; background: radial-gradient(circle at 50% 40%, #4a3a28, #1f1710);
+}
+.gear-tile.tier-2 { border-color: #65a878; } .gear-tile.tier-3 { border-color: #5d9bd4; } .gear-tile.tier-4 { border-color: #d8ad4e; }
+.gear-tile .equipment-icon { width: 44px; height: 44px; }
+.gear-tile:active { transform: translateY(1px); filter: brightness(1.15); }
+.gear-tile .gear-n { position: absolute; right: 3px; top: 2px; font: 800 10px/1 system-ui; color: #fff; text-shadow: 0 0 3px #000, 0 0 2px #000; }
+.gear-tile .gear-on {
+  position: absolute; left: 0; right: 0; bottom: 0; padding: 1px 0; border-radius: 0 0 6px 6px;
+  font: 800 9px/1.2 system-ui; font-style: normal; color: #2b1a06; background: #e7c36a; text-align: center;
+}
+.gear-empty { margin: 10px 4px 6px; text-align: center; font-size: 13px; color: #c9b48c; }
+.gear-wearers { display: flex; flex-direction: column; gap: 4px; width: 210px; max-height: min(60vh, 300px); overflow-y: auto; overscroll-behavior: contain; }
+.gear-wearer {
+  display: flex; align-items: center; gap: 7px; padding: 3px 6px 3px 3px; cursor: pointer; text-align: left;
+  border: 1px solid #6b5332; border-radius: 6px; background: #2a1f15; color: #f0e2c4;
+}
+.gear-wearer.selected { border-color: #e2bd69; box-shadow: 0 0 0 1px #e2bd69; background: #3a2b17; }
+.gear-wearer img { width: 30px; height: 30px; object-fit: contain; flex: none; border-radius: 5px; background: radial-gradient(circle at 50% 45%, #536b70, #253a3d); }
+.gear-wearer > span { display: flex; flex-direction: column; min-width: 0; }
+.gear-wearer b { font-size: 12px; } .gear-wearer small { font-size: 10px; color: #c9b48c; }
+.foes-panel button.foe { font: inherit; color: inherit; cursor: pointer; }
+.foes-panel button.foe:active { filter: brightness(1.2); }
+@media (max-height: 480px) {
+  .gear-grid { grid-template-columns: repeat(4, 46px); gap: 5px; }
+  .gear-tile { width: 46px; height: 46px; } .gear-tile .equipment-icon { width: 36px; height: 36px; }
+  .gear-wearers { max-height: calc(100vh - 70px); width: 190px; }
+}

@@ -56,7 +56,7 @@ if (import.meta.env.DEV) Object.assign(window, { game: { get battle() { return b
 const SCREENS = ['title', 'settings', 'share', 'test', 'codex', 'begin', 'map', 'village', 'setup', 'tree', 'hud', 'end'] as const;
 function show(id: (typeof SCREENS)[number]) {
   // Map unit details are anchored to a map model, so never carry them across screens.
-  document.querySelectorAll('.map-unit-tooltip-wrap').forEach((node) => node.remove());
+  document.querySelectorAll('.map-unit-tooltip-wrap, .gear-pop').forEach((node) => node.remove());
   for (const s of SCREENS) $(s).hidden = s !== id;
   $('relic-tip').hidden = true;
   if (id !== 'title' && id !== 'settings' && id !== 'share' && id !== 'test' && id !== 'codex' && !(id === 'tree' && treeFromTitle)) demo = false;
@@ -476,7 +476,40 @@ function traitsOf(k: UnitKind): string[] {
 }
 
 /** A unit's full card over the codex: stats, what they do, where it comes from and leads to. Tap anywhere to close. */
-function unitCard(k: UnitKind, power = 1, sub?: string, pic = portrait(k), target: HTMLElement = $('codex'), anchor?: { x: number; y: number; y2?: number }) {
+/** One kind of the dead waiting on an island: the strength its strongest member fights at. */
+function foeStrength(host: NonNullable<ReturnType<typeof hostHere>>, kind: UnitKind) {
+  const members = host.waves.flatMap((wave, wi) => wave.map((k, i) => k === kind ? host.tiers[wi][i] : 0).filter((t) => t > 0));
+  const tier = Math.max(1, ...members);
+  const power = kind === 'general'
+    ? (tier === 1 ? FOES.generalFirst : 1 + FOES.generalPerTier * (tier - 1))
+    : FOES.tierPower ** (tier - 1) * FOES.might;
+  const tierLabel = members.every((t) => t === tier) ? `${tier}티어` : `${Math.min(...members)}~${tier}티어`;
+  return { tier, power, tierLabel };
+}
+/** The small card over one of the dead, as on the map and the 편성 screen. */
+function foeCard(host: NonNullable<ReturnType<typeof hostHere>>, kind: UnitKind, count: number, from: HTMLElement) {
+  document.querySelector('.map-unit-tooltip-wrap')?.remove();
+  const { tier, power, tierLabel } = foeStrength(host, kind);
+  const rect = from.getBoundingClientRect();
+  unitCard(kind, power, `망자 · ${count}명 · ${tierLabel}`, portrait(kind, tier, 2.4), document.body, { x: rect.left + rect.width / 2, y: rect.top, y2: rect.bottom }, from);
+}
+/** Close a small popup on the next tap anywhere outside it. That tap does nothing else,
+ *  unless it lands on another opener (keep), which then opens its own popup at once. */
+function closeOnOutside(pop: HTMLElement, from?: HTMLElement, keep = '.map-host-model, .foe') {
+  const down = (e: Event) => {
+    const t = e.target as HTMLElement;
+    if (!pop.isConnected) { document.removeEventListener('pointerdown', down, true); return; }
+    if (pop.contains(t)) return;
+    document.removeEventListener('pointerdown', down, true);
+    pop.remove();
+    if (t.closest(keep) && !(from && from.contains(t))) return;
+    const eat = (c: Event) => { c.stopPropagation(); c.preventDefault(); };
+    document.addEventListener('click', eat, { capture: true, once: true });
+    setTimeout(() => document.removeEventListener('click', eat, true), 600);
+  };
+  setTimeout(() => document.addEventListener('pointerdown', down, true));
+}
+function unitCard(k: UnitKind, power = 1, sub?: string, pic = portrait(k), target: HTMLElement = $('codex'), anchor?: { x: number; y: number; y2?: number }, opener?: HTMLElement) {
   const st = UNITS[k];
   const row = (name: string, v: string) => el('div', { className: 'stat' }, el('span', {}, name), el('b', {}, v));
   const r1 = (n: number) => String(Math.round(n * 10) / 10);
@@ -523,6 +556,7 @@ function unitCard(k: UnitKind, power = 1, sub?: string, pic = portrait(k), targe
     if (above >= margin) wrap.classList.add('map-unit-tooltip-above');
     wrap.style.left = `${left}px`;
     wrap.style.top = `${top}px`;
+    closeOnOutside(wrap, opener);
   } else {
     if (target === document.body) wrap.style.position = 'fixed';
     target.append(wrap);
@@ -803,16 +837,10 @@ function showMap() {
       const nameplate = el('div', { className: 'map-place-copy' }, el('b', {}, name), el('small', {}, detailLine));
       const models = el('div', { className: 'map-host-models', ariaLabel: '출전 병종' });
       if (host) for (const [kind, count] of hostCount(host)) {
-        const members = host.waves.flatMap((wave, wi) => wave.map((k, i) => k === kind ? { tier: host.tiers[wi][i] } : null).filter((x): x is { tier: number } => !!x));
-        const tier = Math.max(1, ...members.map((x) => x.tier));
-        const power = kind === 'general'
-          ? (tier === 1 ? FOES.generalFirst : 1 + FOES.generalPerTier * (tier - 1))
-          : FOES.tierPower ** (tier - 1) * FOES.might;
-        const tierLabel = members.every((x) => x.tier === tier) ? `${tier}티어` : `${Math.min(...members.map((x) => x.tier))}~${tier}티어`;
         const model = el('button', { type: 'button', className: 'map-host-model', title: `${UNITS[kind].name} 정보 보기`, ariaLabel: `${UNITS[kind].name} ${count}명 정보 보기` },
           el('img', { src: portrait(kind, 0, 2.4), alt: UNITS[kind].name }));
         if (count > 1) model.append(el('small', {}, String(count)));
-        model.onclick = (event: MouseEvent) => { event.stopPropagation(); document.querySelector('.map-unit-tooltip-wrap')?.remove(); const rect = model.getBoundingClientRect(); const x = rect.left + rect.width / 2; const y = rect.top; unitCard(kind, power, `망자 · ${count}명 · ${tierLabel}`, portrait(kind, tier, 2.4), document.body, { x, y, y2: rect.bottom }); };
+        model.onclick = (event: MouseEvent) => { event.stopPropagation(); foeCard(host, kind, count, model); };
         models.append(model);
       }
       $('map-gold').replaceChildren(nameplate, models);
@@ -1312,45 +1340,55 @@ function openEquipmentShop(v: Place) {
  };
  render(); equipmentOverlay.hidden = false;
 }
-/** The army's gear: only what it owns. Tap a piece to choose who wears it; tap a wearer to take it off. */
+/** The army's gear: a small popup left of the 장비 button with the icons of what it owns.
+ *  Tap an icon to choose who wears it; tap a wearer to take it off. */
 function openEquipment() {
+ const btn = $('equip-btn');
+ const old = document.querySelector('.gear-pop');
+ if (old) { old.remove(); return; }
+ const pop = el('div', { className: 'gear-pop', role: 'dialog', ariaLabel: '장비' });
  let open: EquipmentId | null = null;
- const close = () => { equipmentOverlay.hidden = true; };
+ const place = () => {
+  const r = btn.getBoundingClientRect(), p = pop.getBoundingClientRect();
+  const vh = document.documentElement.clientHeight || window.innerHeight;
+  pop.style.left = `${Math.max(6, r.left - p.width - 8)}px`;
+  pop.style.top = `${Math.max(6, Math.min(vh - p.height - 6, r.top + r.height / 2 - p.height / 2))}px`;
+ };
  const render = () => {
   const stock = army.equipmentInventory ?? {};
   const worn = (id: EquipmentId) => army.soldiers.filter((x) => x.equipment === id).length;
-  const owned = EQUIPMENT_LIST.filter((id) => (stock[id] ?? 0) + worn(id) > 0);
-  const actions = el('div', { className: 'equipment-actions' });
   if (!open) {
-   const list = el('div', { className: 'equipment-list' });
-   if (!owned.length) list.append(el('p', { className: 'sub' }, '가진 장비가 없다. 마을 상점에서 산다.'));
+   const owned = EQUIPMENT_LIST.filter((id) => (stock[id] ?? 0) + worn(id) > 0);
+   const grid = el('div', { className: 'gear-grid' });
    for (const id of owned) {
-    const item = EQUIPMENT[id], left = stock[id] ?? 0, on = worn(id);
-    list.append(el('button', { type: 'button', className: 'equipment-item', onclick: () => { open = id; render(); } },
-     el('span', { className: 'tier tier-' + item.tier }, EQUIPMENT_TIER_NAME[item.tier]), el('b', {}, item.name), el('small', {}, item.note),
-     el('small', {}, `남음 ${left} · 착용 ${on}`)));
+    const item = EQUIPMENT[id], on = worn(id), all = on + (stock[id] ?? 0);
+    const ic = el('span', { className: 'equipment-icon', ariaHidden: 'true' });
+    ic.style.backgroundImage = equipArt(id);
+    grid.append(el('button', { type: 'button', className: `gear-tile tier-${item.tier}`, title: item.name, ariaLabel: item.name, onclick: () => { open = id; render(); } },
+     ic, ...(all > 1 ? [el('small', { className: 'gear-n' }, `×${all}`)] : []), ...(on ? [el('em', { className: 'gear-on' }, '착용중')] : [])));
    }
-   actions.append(el('button', { className: 'plate-btn', type: 'button', onclick: close }, '닫기'));
-   equipmentOverlay.replaceChildren(el('div', { className: 'equipment-dialog' }, el('h2', {}, '장비'), el('p', { className: 'sub' }, '장비를 눌러 착용할 병사를 고른다'), list, actions));
-   return;
+   pop.replaceChildren(el('h4', {}, '장비'), owned.length ? grid : el('p', { className: 'gear-empty' }, '보유 장비 없음'));
+  } else {
+   const id = open, item = EQUIPMENT[id];
+   const list = el('div', { className: 'gear-wearers' });
+   if (!army.soldiers.length) list.append(el('p', { className: 'gear-empty' }, '병사 없음'));
+   for (const x of army.soldiers) {
+    const on = x.equipment === id, other = x.equipment && !on ? EQUIPMENT[x.equipment].name : '';
+    list.append(el('button', { type: 'button', className: 'gear-wearer' + (on ? ' selected' : ''), onclick: () => {
+     if (on) unequipEquipment(army, x.id);
+     else if (!equipEquipment(army, x.id, id)) { toast('남은 것이 없다. 다른 병사에게서 먼저 벗긴다.'); return; }
+     keep(); renderSetup(); render();
+    } }, el('img', { src: portrait(x.kind, 0, UNITS[x.kind].mounted ? 2.4 : 3.3), alt: '' }),
+     el('span', {}, el('b', {}, UNITS[x.kind].name), el('small', {}, on ? '착용중' : other ? `${other} 착용` : (x.squad ? `${x.squad}부대` : '대기')))));
+   }
+   pop.replaceChildren(el('h4', {}, el('button', { type: 'button', className: 'gear-back', ariaLabel: '뒤로', onclick: () => { open = null; render(); } }, '‹'), item.name,
+    el('small', {}, `남음 ${stock[id] ?? 0}`)), list);
   }
-  const id = open, item = EQUIPMENT[id], left = stock[id] ?? 0;
-  const list = el('div', { className: 'equipment-list equipment-wearers' });
-  if (!army.soldiers.length) list.append(el('p', { className: 'sub' }, '병사가 없다.'));
-  for (const x of army.soldiers) {
-   const on = x.equipment === id, other = x.equipment && !on ? EQUIPMENT[x.equipment].name : '';
-   list.append(el('button', { type: 'button', className: 'equipment-item equipment-wearer' + (on ? ' selected' : ''), onclick: () => {
-    if (on) unequipEquipment(army, x.id);
-    else if (!equipEquipment(army, x.id, id)) { toast('남은 것이 없다. 다른 병사에게서 먼저 벗긴다.'); return; }
-    keep(); renderSetup(); render();
-   } }, el('img', { src: portrait(x.kind, 0, UNITS[x.kind].mounted ? 2.4 : 3.3), alt: '' }),
-    el('span', {}, el('b', {}, UNITS[x.kind].name), el('small', {}, on ? '착용 중 · 눌러서 벗기기' : other ? `${other} 착용 중 · 눌러서 바꾸기` : (x.squad ? `${x.squad}부대` : '대기')))));
-  }
-  actions.append(el('button', { className: 'plate-btn', type: 'button', onclick: () => { open = null; render(); } }, '뒤로'),
-   el('button', { className: 'plate-btn', type: 'button', onclick: close }, '닫기'));
-  equipmentOverlay.replaceChildren(el('div', { className: 'equipment-dialog' }, el('h2', {}, item.name), el('p', { className: 'sub' }, `${item.note} · 남음 ${left}`), list, actions));
+  place();
  };
- render(); equipmentOverlay.hidden = false;
+ document.body.append(pop);
+ render();
+ closeOnOutside(pop, btn, '#equip-btn');
 }
 equipmentOverlay.addEventListener('click', (e) => { if (e.target === equipmentOverlay) equipmentOverlay.hidden = true; });
 let squadTab = 1; // the 부대 open in the roster
@@ -1496,8 +1534,12 @@ function renderSetup() {
   // the host waiting on this island, so the free room under the bench tells what the army will meet
   const host = hostHere();
   const foes = host ? el('div', { className: 'bench foes-panel' }, el('h4', {}, el('span', {}, `맞설 망자 (${host.waves.flat().length})`), el('small', {}, hostTiers(host))),
-    el('div', { className: 'foe-row' }, ...hostCount(host).map(([k, n]) => el('span', { className: 'foe', title: UNITS[k].name },
-      el('img', { src: portrait(k, 0, 2.4), alt: '' }), el('b', {}, deadName(k)), el('small', {}, `×${n}`))))) : null;
+    el('div', { className: 'foe-row' }, ...hostCount(host).map(([k, n]) => {
+      const b = el('button', { type: 'button', className: 'foe', title: `${UNITS[k].name} 정보 보기` },
+        el('img', { src: portrait(k, 0, 2.4), alt: '' }), el('b', {}, deadName(k)), el('small', {}, `×${n}`));
+      b.onclick = (e: MouseEvent) => { e.stopPropagation(); foeCard(host, k, n, b); };
+      return b;
+    }))) : null;
   $('squads').replaceChildren(tabs, sortie, camp, ...(foes ? [foes] : []));
   // the heroes over the model: a face for each, to look at one
   $('setup-stage').querySelector('.hero-row')!.replaceChildren(...army.heroes.map((h) => {
