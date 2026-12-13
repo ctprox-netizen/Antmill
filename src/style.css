@@ -3384,7 +3384,7 @@ button { font-weight: 600; letter-spacing: -0.02em; }
   z-index:-1;
   inset:0;
   pointer-events:none;
-  background-image:linear-gradient(180deg,rgba(12,16,12,.12),rgba(12,16,12,.24)),var(--village-bg-image);
+  background-image:linear-gradient(180deg,rgba(12,14,10,.62),rgba(12,14,10,.18) 24%,rgba(12,14,10,.16) 70%,rgba(12,14,10,.38)),var(--village-bg-image);
   background-position:center;
   background-size:cover;
   background-repeat:no-repeat;
@@ -3399,19 +3399,19 @@ button { font-weight: 600; letter-spacing: -0.02em; }
   border-radius:8px;
 }
 #village.village-recruit.village-theme--forest {
-  --village-bg-image:url('/assets/village-forest.svg');
+  --village-bg-image:url('/assets/village-forest.webp');
   --recruit-accent:#b8c77b;
   --recruit-edge:#687548;
   --well:rgba(31,43,29,.84);
 }
 #village.village-recruit.village-theme--coast {
-  --village-bg-image:url('/assets/village-coast.svg');
+  --village-bg-image:url('/assets/village-coast.webp');
   --recruit-accent:#a8d1d1;
   --recruit-edge:#6b9290;
   --well:rgba(26,47,52,.86);
 }
 #village.village-recruit.village-theme--mountain {
-  --village-bg-image:url('/assets/village-mountain.svg');
+  --village-bg-image:url('/assets/village-mountain.webp');
   --recruit-accent:#d6ae7d;
   --recruit-edge:#96704c;
   --well:rgba(48,39,31,.87);
@@ -4403,3 +4403,8 @@ button { font-weight: 600; letter-spacing: -0.02em; }
 .foes-panel .foe img { width: 28px; height: 28px; }
 #squads .foes-panel { padding: 6px 12px; min-height: 0; }
 #squads .foes-panel h4 span { font-size: 13px; }
+
+#village.village-recruit #village-text { text-shadow: 0 1px 3px #000, 0 0 8px rgba(0, 0, 0, .7); }
+/* The painted relics keep inside the merchant's round and square frames. */
+#village.merchant-shop .merchant-item .art svg, #village.merchant-shop .merchant-relic-art svg { width: 80% !important; height: 80% !important; }
+#village.merchant-shop #village-gold { color: #4b321d; font-weight: 800; padding-left: 10px; text-shadow: none; }
