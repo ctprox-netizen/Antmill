@@ -4418,3 +4418,53 @@ button { font-weight: 600; letter-spacing: -0.02em; }
 /* The painted relics keep inside the merchant's round and square frames. */
 #village.merchant-shop .merchant-item .art svg, #village.merchant-shop .merchant-relic-art svg { width: 80% !important; height: 80% !important; }
 #village.merchant-shop #village-gold { color: #4b321d; font-weight: 800; padding-left: 10px; text-shadow: none; }
+
+/* Painted battle UI (wood theme): oak and brass buttons, cards, plate and ribbon. */
+[data-ui="wood"] #hud .coin {
+  background: url('/assets/ui/i-flag.webp') center / contain no-repeat; border: 0; border-radius: 50%;
+  box-shadow: none; color: transparent; font-size: 0; filter: drop-shadow(0 2px 3px rgba(0,0,0,.55));
+}
+[data-ui="wood"] #hud .coin svg { display: none; }
+[data-ui="wood"] #hud .coin:active { filter: drop-shadow(0 1px 1px rgba(0,0,0,.6)) brightness(.82); transform: translateY(1px); }
+[data-ui="wood"] #hud #rot-l { background-image: url('/assets/ui/i-rot-l.webp'); }
+[data-ui="wood"] #hud #rot-r { background-image: url('/assets/ui/i-rot-r.webp'); }
+[data-ui="wood"] #hud #mute { background-image: url('/assets/ui/i-sound.webp'); }
+[data-ui="wood"] #hud #mute.off { background-image: url('/assets/ui/i-mute.webp'); }
+[data-ui="wood"] #hud #keyboard-help { background-image: url('/assets/ui/i-help.webp'); }
+[data-ui="wood"] #hud #pause { background-image: url('/assets/ui/i-pause.webp'); }
+[data-ui="wood"] #hud #pause.on { background-image: url('/assets/ui/i-play.webp'); }
+[data-ui="wood"] #hud #wave.plate {
+  background: none; border: 0; box-shadow: none; border-radius: 0;
+  border-image: url('/assets/ui/plate.webp') 30 fill / 14px stretch; padding: 7px 16px 7px 12px;
+  filter: drop-shadow(0 2px 4px rgba(0,0,0,.45));
+}
+[data-ui="wood"] #hud #isle {
+  background: url('/assets/ui/ribbon.webp') center / 100% 100% no-repeat; border: 0; clip-path: none;
+  padding: 5px 48px 9px; filter: drop-shadow(0 2px 3px rgba(0,0,0,.45));
+}
+@media (min-width:1100px) and (min-height:650px) and (pointer:fine) { /* the wide desk only where the cards sit in a box */
+  [data-ui="wood"] #hud #cards {
+    background: none; border: 0; box-shadow: none; border-radius: 0;
+    border-image: url('/assets/ui/dock.webp') 34 fill / 16px stretch;
+    filter: drop-shadow(0 3px 6px rgba(0,0,0,.5));
+  }
+}
+[data-ui="wood"] #hud .uc {
+  background: none; border-color: transparent; box-shadow: none; color: #f3e3bd;
+  border-image: url('/assets/ui/card.webp') 34 fill / 11px stretch;
+}
+@media (max-height: 500px) { [data-ui="wood"] #hud .uc { border-image-width: 8px; } }
+[data-ui="wood"] #hud .uc[aria-pressed="true"] {
+  border-image-source: url('/assets/ui/card-on.webp');
+  box-shadow: none;
+  filter: brightness(1.12) drop-shadow(0 0 3px #ffd45c) drop-shadow(0 0 8px rgba(255,212,92,.7));
+}
+[data-ui="wood"] #hud .uc.down { border-image-source: url('/assets/ui/card-off.webp'); }
+[data-ui="wood"] #hud .uc .hp { background: #1d130b; border-radius: 2px; box-shadow: 0 0 0 1px #a17a3a; }
+[data-ui="wood"] #hud .uc .hp i { background: url('/assets/ui/fill-green.webp') left center / 100% 100% no-repeat; }
+@media (pointer: coarse) {
+  [data-ui="wood"] #hud-relic-toggle:not([hidden]) {
+    background: url('/assets/ui/i-pouch.webp') left center / auto 100% no-repeat, url('/assets/ui/plate.webp') center / 100% 100% no-repeat;
+    border: 0; box-shadow: none; color: #f3e3bd; padding-left: 40px;
+  }
+}
