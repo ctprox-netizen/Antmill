@@ -35,6 +35,7 @@ export async function loadAssets(onProgress: (done: number, total: number) => vo
 
 interface UnitView {
   unit: Unit;
+  sx: number; sz: number; // where the figure is drawn: it eases after the unit, so a body jostled back and forth in a crowd does not shiver
   root: THREE.Object3D;
   fig: Figure;
   ring: THREE.Mesh;
@@ -369,7 +370,7 @@ export class View {
     if (u.marked) { ringMat.color.set(GOLD); ringMat.opacity = 0.95; }
     root.add(ring);
     this.scene.add(root);
-    const v: UnitView = { unit: u, root, fig, ring, last: new THREE.Vector3(u.x, 0, u.z), gone: 0, y: groundAt(this.b!.island, u.x, u.z), speed: 0, running: false };
+    const v: UnitView = { unit: u, sx: u.x, sz: u.z, root, fig, ring, last: new THREE.Vector3(u.x, 0, u.z), gone: 0, y: groundAt(this.b!.island, u.x, u.z), speed: 0, running: false };
     root.position.set(u.x, v.y, u.z);
     if (u.rising > 0) fig.climb();
     return v;
@@ -472,7 +473,7 @@ export class View {
         v.fig.update(dt, false);
         v.ring.visible = false;
         const lying = v.body ? v.body.rest : (v.gone += dt); // a thrown body's clock starts once it comes to rest
-        if (v.body && v.body.rest >= BODY.crumbleAt && !v.body.crumbled) { v.body.crumbled = true; if (v.unit.side === 'enemy') v.fig.fall(true); }
+        if (v.body && v.body.rest >= BODY.crumbleAt && !v.body.crumbled) v.body.crumbled = true; // a thrown body stays as it landed: no second fall, no flash
         if (lying > BODY.sinkAt) v.root.position.y -= dt * 0.4;
         if (lying > BODY.goneAt || v.root.position.y < -3) { this.scene.remove(v.root); v.root.visible = false; }
         continue;
@@ -483,7 +484,9 @@ export class View {
         v.y = Math.max(target, v.y - v.fallV * dt);
         if (v.y <= target) v.fallV = 0;
       } else v.y += (target - v.y) * Math.min(1, dt * 12);
-      v.root.position.set(u.x, v.y, u.z);
+      if (Math.hypot(u.x - v.sx, u.z - v.sz) > 1.5) { v.sx = u.x; v.sz = u.z; } // set down somewhere new: no gliding across
+      else { const k = Math.min(1, dt * 12); v.sx += (u.x - v.sx) * k; v.sz += (u.z - v.sz) * k; }
+      v.root.position.set(v.sx, v.y, v.sz);
       // the nearest foe: near enough (or a wave about to rise) and it stands ready; standing still, it turns to watch it
       let near: Unit | null = null, nd = Infinity;
       for (const o of up) if (o.side !== u.side) { const d = Math.hypot(o.x - u.x, o.z - u.z); if (d < nd) { nd = d; near = o; } }
@@ -491,12 +494,13 @@ export class View {
       const watching = !v.running && near && nd < 12 && !(u.foe && !u.foe.fallen);
       let dyaw = (watching ? Math.atan2(near!.x - u.x, near!.z - u.z) : u.facing) - v.root.rotation.y;
       dyaw = Math.atan2(Math.sin(dyaw), Math.cos(dyaw));
-      v.root.rotation.y += dyaw * Math.min(1, dt * (watching ? 3 : 10));
+      // a turn of more than a right angle held for only a moment (pushed back and forth while stuck) is not followed at full speed
+      v.root.rotation.y += dyaw * Math.min(1, dt * (watching ? 3 : Math.abs(dyaw) > 1.8 ? 4 : 8));
       if (dt > 0) {
-        v.speed += (Math.hypot(u.x - v.last.x, u.z - v.last.z) / dt - v.speed) * Math.min(1, dt * 8);
+        v.speed += (Math.hypot(v.sx - v.last.x, v.sz - v.last.z) / dt - v.speed) * Math.min(1, dt * 5);
         v.running = v.speed > (v.running ? 0.35 : 0.8);
       }
-      v.last.set(u.x, 0, u.z);
+      v.last.set(v.sx, 0, v.sz);
       const foe = u.foe && !u.foe.fallen ? u.foe : null;
       const fighting = !!foe && Math.hypot(foe.x - u.x, foe.z - u.z) < UNITS[u.kind].range + 1.2;
       v.fig.update(dt, v.running && u.rising <= 0, fighting);
@@ -562,7 +566,8 @@ export class View {
       const at = (k: number) => new THREE.Vector3().lerpVectors(bolt.from, bolt.to, k).setY(bolt.from.y + (bolt.to.y - bolt.from.y) * k + bolt.arc * 4 * k * (1 - k));
       const k = Math.min(1, bolt.t);
       bolt.mesh.position.copy(at(k));
-      bolt.mesh.lookAt(at(Math.min(1.02, k + 0.02))); // nose along the flight
+      if (bolt.mesh.userData.spin) bolt.mesh.rotation.x += bolt.mesh.userData.spin * dt; // a stone or an axe tumbles end over end
+      else bolt.mesh.lookAt(at(Math.min(1.02, k + 0.02))); // nose along the flight
       // Keep the battle camera steady during the arrow flight. The finisher
       // camera starts only on impact and frames the actual defeated target.
       if (bolt.t >= 1) {
@@ -897,7 +902,14 @@ export class View {
         this.combatSound(v?.unit, b.units.find((u) => u.id === e.target), true, false, false);
         const t = b.units.find((u) => u.id === e.target);
         if (v && t) {
-          const mesh = new THREE.Mesh(new THREE.CylinderGeometry(0.02, 0.02, 0.4, 4).rotateX(Math.PI / 2), new THREE.MeshBasicMaterial({ color: v.unit.kind === 'shaman' ? '#7cf0b0' : e.fire ? '#ff8a2a' : '#3b2a1a' }));
+          const kind = v.unit.kind, sling = kind === 'slinger' || kind === 'stoneSlinger';
+          // what flies: a stone from a sling, a turning axe, a long javelin, else an arrow or bolt
+          const mesh = sling
+            ? new THREE.Mesh(new THREE.DodecahedronGeometry(kind === 'stoneSlinger' ? 0.085 : 0.065), new THREE.MeshLambertMaterial({ color: '#8f8676', flatShading: true }))
+            : kind === 'axethrower'
+              ? new THREE.Mesh(new THREE.BoxGeometry(0.03, 0.2, 0.16), new THREE.MeshLambertMaterial({ color: '#6e6a63', flatShading: true }))
+              : new THREE.Mesh(new THREE.CylinderGeometry(0.02, 0.02, kind === 'javelineer' ? 0.7 : 0.4, 4).rotateX(Math.PI / 2), new THREE.MeshBasicMaterial({ color: kind === 'shaman' ? '#7cf0b0' : e.fire ? '#ff8a2a' : '#3b2a1a' }));
+          if (sling || kind === 'axethrower') mesh.userData.spin = sling ? 9 : 16;
           const from = v.root.position.clone().setY(v.y + 0.5), to = new THREE.Vector3(t.x, (this.units.get(t.id)?.y ?? groundAt(b.island, t.x, t.z)) + 0.4, t.z);
           // a bolt or a throw flies nearly flat; an arrow is loosed high and drops in; either way it clears the ground between
           const d = Math.hypot(to.x - from.x, to.z - from.z), flat = DIRECT_FIRE.has(v.unit.kind);
@@ -1162,6 +1174,13 @@ export class View {
   }
 
   /** Where a unit appears on screen, in client pixels. */
+  /** The screen line from a figure's feet to the top of its head, for picking it by any part of the body. */
+  spanOf(u: Unit, tall: number): { fx: number; fy: number; hx: number; hy: number } {
+    const r = this.canvas.getBoundingClientRect(), g = groundAt(this.b!.island, u.x, u.z);
+    const f = new THREE.Vector3(u.x, g, u.z).project(this.camera), h = new THREE.Vector3(u.x, g + tall, u.z).project(this.camera);
+    return { fx: r.left + ((f.x + 1) / 2) * r.width, fy: r.top + ((1 - f.y) / 2) * r.height, hx: r.left + ((h.x + 1) / 2) * r.width, hy: r.top + ((1 - h.y) / 2) * r.height };
+  }
+
   screenOf(u: Unit): { x: number; y: number } {
     const r = this.canvas.getBoundingClientRect();
     const p = new THREE.Vector3(u.x, groundAt(this.b!.island, u.x, u.z) + 0.4, u.z).project(this.camera);

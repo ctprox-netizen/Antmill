@@ -551,24 +551,17 @@ test('명중 and 회피: misses happen as often as the 명중률 less the 회피
   assert.ok(hit + miss > 100 && Math.abs(rate - 0.40) < 0.08, `missed ${Math.round(rate * 100)}%`);
 });
 
-test('a thrower uses its javelins, then waits for a player order before closing with the blade', () => {
-  const { b, me, foe } = duel('javelineer', 'skeleton', 3);
+test('a thrower uses its javelins, then closes in with the blade on its own', () => {
+  const { b, me } = duel('javelineer', 'skeleton', 3);
   const kinds: string[] = [];
   const n = UNITS.javelineer.ammo!;
-  const x = me.x, z = me.z;
-  for (let i = 0; i < 1200 && kinds.length < n + 1; i++) {
+  for (let i = 0; i < 1600 && !kinds.includes('attack'); i++) {
     step(b, 0.05);
     for (const e of b.events.splice(0)) if (e.type === 'shoot' || e.type === 'attack') kinds.push(e.type);
   }
-  assert.deepEqual(kinds, Array(n).fill('shoot'));
+  assert.deepEqual(kinds.slice(0, n), Array(n).fill('shoot'), 'it throws everything first');
   assert.equal(me.ammo, 0);
-  assert.ok(Math.hypot(me.x - x, me.z - z) < 0.02, 'it does not automatically close in after its ammunition runs out');
-  attack(b, [me.id], foe);
-  for (let i = 0; i < 100 && !kinds.includes('attack'); i++) {
-    step(b, 0.05);
-    for (const e of b.events.splice(0)) if (e.type === 'shoot' || e.type === 'attack') kinds.push(e.type);
-  }
-  assert.equal(kinds.at(-1), 'attack', 'a player attack order lets it close in and use its blade');
+  assert.equal(kinds.at(-1), 'attack', 'with nothing left to throw it goes in and fights hand to hand');
 });
 
 test('a blade-and-bow shoots from afar and draws the blade up close', () => {
@@ -1465,4 +1458,13 @@ test('위치 사수 keeps a soldier where it stands, and any move or attack orde
   holdGround(b, [me.id], true);
   attack(b, [me.id], foe);
   assert.equal(me.hold, false, 'an attack order lifts it too');
+});
+
+test('a slinger out of stones walks in and fights hand to hand instead of standing off', () => {
+  const { b, me, foe } = duel('slinger', 'skeleton', 4, 51, 'openfield');
+  centreDuel(b, me, foe);
+  foe.stun = 1e9; foe.cd = 9; me.stun = 0; me.think = 0; me.ammo = 0;
+  const start = Math.hypot(me.x - foe.x, me.z - foe.z);
+  for (let i = 0; i < 80; i++) step(b, 0.05);
+  assert.ok(Math.hypot(me.x - foe.x, me.z - foe.z) < start - 1, 'it closes on the foe once its stones are gone');
 });

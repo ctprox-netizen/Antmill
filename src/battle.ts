@@ -438,6 +438,9 @@ export function attack(b: Battle, ids: number[], foe: Unit) {
 }
 
 /** 위치 사수: on, those allies stay on their posts and only strike what comes into reach; off, they fight as before. */
+/** A shooter waits for orders where it was put; a thrower with nothing left to throw goes in like any fighter. */
+const keepsRange = (u: Unit) => !!UNITS[u.kind].ranged && !(UNITS[u.kind].ammo !== undefined && (u.ammo ?? 0) <= 0);
+
 export function holdGround(b: Battle, ids: number[], on: boolean) {
   for (const u of b.units) {
     if (!ids.includes(u.id) || !alive(u) || u.side !== 'ally') continue;
@@ -676,7 +679,7 @@ function act(b: Battle, u: Unit, dt: number) {
   if (foe && inReach(u, foe, b)) return strike(b, u, foe);
   // Allied ranged troops and mounted lancers/knights are passive by default:
   // they may attack a foe already in reach, but only player orders can move them.
-  const manualOnly = u.side === 'ally' && (!!u.hold || UNITS[u.kind].ranged || (UNITS[u.kind].mounted && UNITS[u.kind].charge));
+  const manualOnly = u.side === 'ally' && (!!u.hold || keepsRange(u) || (UNITS[u.kind].mounted && UNITS[u.kind].charge));
   if (manualOnly && !(u.hold && u.post && d2(u, u.post) > 0.6)) return;
   if (manualOnly) { u.foe = null; return moveTo(b, u, u.post!, dt); } // 위치 사수: shoved off the spot, walk straight back
   // close in to fight hand to hand; an undead archer walks up until it can shoot
@@ -739,7 +742,7 @@ function look(b: Battle, u: Unit) {
     if (!alive(o) || o.side === u.side || o.rising > 0) continue;
     const d = d2(u, o);
     const manualOnly = u.side === 'ally' && !u.target && !u.march
-      && (!!u.hold || UNITS[u.kind].ranged || (UNITS[u.kind].mounted && UNITS[u.kind].charge));
+      && (!!u.hold || keepsRange(u) || (UNITS[u.kind].mounted && UNITS[u.kind].charge));
     const ok = manualOnly ? inReach(u, o, b)
       : st.ranged ? d <= bowReach(u, o) && sight(b, u, o)
       : marching ? inReach(u, o, b) : d2(anchor, o) <= BATTLE.aggro && near!.has(o.tile);
