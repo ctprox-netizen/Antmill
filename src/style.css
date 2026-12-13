@@ -5336,3 +5336,210 @@ button { font-weight: 600; letter-spacing: -0.02em; }
   #village.village-recruit #village-text { display: none; }
   #village .hire-board { height: calc(100dvh - 126px); }
 }
+
+/* 0.101: the abandoned outpost is a road meeting now — painted scene, the find in the copy board, sack and chest plaques */
+[data-ui="wood"] #village.road-event .event-choice .event-choice-mark.ev-ic-relic { background-image: url('/assets/ui/i-take.webp'); }
+[data-ui="wood"] #village.road-event .event-choice .event-choice-mark.ev-ic-sack { background-image: url('/assets/ui/i-sack.webp'); }
+#village .ruins-find { display: flex; align-items: center; gap: 10px; text-align: left; }
+#village .ruins-find .ruins-relic-art { width: 52px; height: 52px; flex: 0 0 auto; border-radius: 50%; border: 2px solid #b8893f; background: radial-gradient(circle, #6b4f2c, #2a1d12 72%); box-shadow: 0 3px 8px #0008; display: grid; place-items: center; }
+#village .ruins-find .ruins-relic-art svg { width: 76%; height: 76%; }
+#village .ruins-find-text { display: flex; flex-direction: column; gap: 1px; min-width: 0; }
+#village .ruins-find-text em { font-style: normal; color: #ecd6a4; font-size: 12px; line-height: 1.3; text-shadow: 0 1px 1px #000; }
+#village .ruins-find-text em.ruins-drawback { color: #f0a58c; }
+[data-ui="wood"] #village.road-event .ruins-find small.rar-1 { color: #d6cdb9; }
+[data-ui="wood"] #village.road-event .ruins-find small.rar-2 { color: #7cc2ff; }
+[data-ui="wood"] #village.road-event .ruins-find small.rar-3 { color: #ffc94d; }
+@media (max-height: 500px) {
+  #village .ruins-find { gap: 7px; }
+  #village .ruins-find .ruins-relic-art { width: 38px; height: 38px; }
+  #village .ruins-find-text em { font-size: 10px; }
+}
+
+/* 0.101: an elite's spoils — the battlefield picture at the left, three framed cards to choose from */
+#village.elite-spoils #village-hire.spoils-layout { display: grid; grid-template-columns: minmax(0, .8fr) minmax(0, 2.2fr); grid-template-rows: minmax(0, 1fr); gap: 12px; overflow: hidden; min-height: 0; }
+#village.elite-spoils #village-hire .spoils-art { position: relative; grid-column: 1; grid-row: 1; height: auto !important; min-height: 0; }
+#village.elite-spoils #village-hire .spoils-pick { grid-column: 2; grid-row: 1; }
+#village.elite-spoils .spoils-art .event-illustration { object-position: 40% center; }
+#village.elite-spoils .spoils-pick { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; min-height: 0; }
+#village.elite-spoils.sheet { width: min(1000px, calc(100% - 24px)); max-width: none; }
+#village.elite-spoils #village-hire.spoils-layout .spoils-cards { display: flex; justify-content: center; align-items: center; gap: 10px; width: 100%; height: auto; min-height: 0; flex: 0 1 auto; }
+#village.elite-spoils #village-hire.spoils-layout .spoils-cards .relic {
+  --ch: min(300px, calc(100dvh - 210px), calc((min(1000px, 100vw) - 120px) * .32 - 9px));
+  position: relative; flex: 0 0 auto; height: var(--ch); width: calc(var(--ch) * .76); min-width: 0; max-width: none; overflow: hidden;
+  display: flex; flex-direction: column; align-items: center; justify-content: flex-start; gap: 2px;
+  padding: calc(var(--ch) * .335) calc(var(--ch) * .12) calc(var(--ch) * .1); margin: 0; border: 0; border-radius: 0; outline: 0; box-shadow: none; text-align: center; color: #3a2614;
+  background: url('/assets/ui/pc-card.webp') center / 100% 100% no-repeat; transition: transform .12s;
+}
+#village.elite-spoils #village-hire.spoils-layout .spoils-cards .relic:hover { background-image: url('/assets/ui/pc-card-hi.webp'); }
+#village.elite-spoils #village-hire.spoils-layout .spoils-cards .relic.picked { background-image: url('/assets/ui/pc-card-gold.webp'); transform: translateY(-3px); outline: 0; }
+#village.elite-spoils #village-hire.spoils-layout .spoils-cards .relic .art {
+  position: absolute; left: 50%; top: 19.3%; width: 29%; height: auto; aspect-ratio: 1; margin: 0; transform: translate(-50%, -50%);
+  border: 0; border-radius: 50%; background: none; box-shadow: none; display: grid; place-items: center;
+}
+#village.elite-spoils #village-hire.spoils-layout .spoils-cards .relic .art svg { width: 78%; height: 78%; }
+#village.elite-spoils #village-hire.spoils-layout .spoils-cards .relic .pip { margin-top: 4px; font-size: 11px; font-weight: 800; }
+#village.elite-spoils #village-hire.spoils-layout .spoils-cards .relic .pip.rar-1 { color: #6e6658; }
+#village.elite-spoils #village-hire.spoils-layout .spoils-cards .relic .pip.rar-2 { color: #1f6fb0; }
+#village.elite-spoils #village-hire.spoils-layout .spoils-cards .relic .pip.rar-3 { color: #a86a00; }
+#village.elite-spoils #village-hire.spoils-layout .spoils-cards .relic b { color: #3a2614; font-size: 14px; line-height: 1.2; }
+#village.elite-spoils #village-hire.spoils-layout .spoils-cards .relic p { margin: 0; color: #4b3520; font-size: 11px; line-height: 1.3; overflow-wrap: anywhere; }
+#village.elite-spoils #village-hire.spoils-layout .spoils-cards .relic p.cost { color: #9a3a22; }
+#village.elite-spoils #village-hire.spoils-layout .spoils-cards .relic .fit { color: #2f6a24; font-size: 10px; }
+#village.elite-spoils #village-hire.spoils-layout .confirm-row { flex: 0 0 auto; }
+[data-ui="wood"] #village.elite-spoils #village-hire.spoils-layout .confirm {
+  width: auto; min-width: 200px; min-height: 40px; padding: 6px 34px; background: none; border: 0; border-radius: 0; box-shadow: none;
+  border-image: url('/assets/ui/s-btn-gold.webp') 26 40 fill / 13px 20px stretch; color: #3a230c; font-weight: 800;
+}
+[data-ui="wood"] #village.elite-spoils #village-hire.spoils-layout .confirm:disabled { filter: grayscale(.8) brightness(.7); }
+@media (max-height: 500px) {
+  #village.elite-spoils #village-text { display: none; }
+  #village.elite-spoils #village-hire.spoils-layout { gap: 8px; }
+  #village.elite-spoils #village-hire.spoils-layout .spoils-cards .relic { --ch: min(calc(100dvh - 150px), calc((min(1000px, 100vw) - 120px) * .32 - 9px)); }
+  #village.elite-spoils #village-hire.spoils-layout .spoils-cards .relic .pip { font-size: 9px; margin-top: 2px; }
+  #village.elite-spoils #village-hire.spoils-layout .spoils-cards .relic b { font-size: 11px; }
+  #village.elite-spoils #village-hire.spoils-layout .spoils-cards .relic p { font-size: 9px; line-height: 1.2; }
+  #village.elite-spoils #village-hire.spoils-layout .spoils-cards .relic .fit { font-size: 8px; }
+  [data-ui="wood"] #village.elite-spoils #village-hire.spoils-layout .confirm { min-height: 32px; padding: 3px 26px; border-image-width: 9px 14px; }
+  #village.elite-spoils .spoils-pick { gap: 4px; }
+}
+[data-ui="wood"] #village.road-event .event-scene-copy.ruins-find { display: flex; flex-direction: row; align-items: center; justify-content: center; }
+
+/* 0.101: the last plain panels, painted — settings, codex, tree, promotion and the gear shop */
+[data-ui="wood"] #settings.sheet, [data-ui="wood"] #codex.sheet, [data-ui="wood"] #tree.sheet,
+[data-ui="wood"] .promotion-overlay .promotion-dialog, [data-ui="wood"] .equipment-overlay .equipment-dialog {
+  background: none; border: 0; border-radius: 0; box-shadow: none;
+  border-image: url('/assets/ui/s-panel.webp') 64 fill / 34px stretch;
+  filter: drop-shadow(0 6px 14px rgba(0,0,0,.5)); padding: 24px 30px 20px;
+}
+[data-ui="wood"] #settings-title, [data-ui="wood"] #codex-title, [data-ui="wood"] #tree-title, [data-ui="wood"] .equipment-dialog > h2 {
+  display: inline-flex; align-items: center; gap: 6px; align-self: flex-start; width: max-content; max-width: 100%; margin: 0 0 4px; padding: 5px 40px 6px;
+  border-image: url('/assets/ui/s-title.webp') 30 64 fill / 15px 34px stretch;
+  color: #f6dc9a; text-shadow: 0 2px 2px #120a04; font-size: 18px; line-height: 1.2;
+}
+[data-ui="wood"] #settings-title::before, [data-ui="wood"] .equipment-dialog > h2::before {
+  content: ''; width: 26px; height: 26px; flex: 0 0 auto; background: center / contain no-repeat;
+}
+[data-ui="wood"] #settings-title::before { background-image: url('/assets/ui/i-cog.webp'); }
+[data-ui="wood"] .equipment-dialog > h2::before { background-image: url('/assets/ui/i-anvil.webp'); }
+[data-ui="wood"] #settings .set-h { color: #f3d48c; text-shadow: 0 1px 1px #000; }
+[data-ui="wood"] #settings .ui-pick button {
+  background: none; border: 0; border-radius: 0; box-shadow: none; color: #f6e5bd; padding: 10px 18px;
+  border-image: url('/assets/ui/s-card.webp') 40 fill / 18px stretch;
+}
+[data-ui="wood"] #settings .ui-pick button[aria-checked="true"] { border-image-source: url('/assets/ui/s-card-on.webp'); border-image-slice: 44 fill; box-shadow: none; }
+[data-ui="wood"] #settings .ui-pick button b { color: #fff0cc; text-shadow: 0 1px 1px #000; }
+[data-ui="wood"] #settings .ui-pick button small { color: #e9d3a4; }
+[data-ui="wood"] #settings-close, [data-ui="wood"] #codex-close, [data-ui="wood"] #tree-close, [data-ui="wood"] .promo-confirm {
+  background: none; border: 0; border-radius: 0; box-shadow: none; min-height: 38px; padding: 5px 30px;
+  border-image: url('/assets/ui/s-btn-gold.webp') 26 40 fill / 13px 20px stretch; color: #3a230c; font-weight: 800; text-shadow: 0 1px 0 rgba(255,240,190,.6);
+}
+[data-ui="wood"] .promo-cancel, [data-ui="wood"] .equipment-actions .plate-btn {
+  background: none; border: 0; border-radius: 0; box-shadow: none; min-height: 38px; padding: 5px 26px;
+  border-image: url('/assets/ui/s-btn.webp') 26 40 fill / 13px 20px stretch; color: #f6e5bd; font-weight: 800;
+}
+
+/* tree nodes: the plaque with a round socket for the soldier's face; gold for the last tier, iron when out of reach, glowing when ready */
+[data-ui="wood"] .tree { --line: #9a7646; }
+[data-ui="wood"] .tnode {
+  border: 0; border-radius: 0; background: none; box-shadow: none; min-height: 48px; padding: 4px 10px 4px 10px; column-gap: 12px; color: #3a2614;
+  border-image: url('/assets/ui/node.webp') 30 40 30 200 fill / 7px 9px 7px 46px stretch;
+}
+[data-ui="wood"] .tnode img { width: 28px; height: 28px; border-radius: 50%; }
+[data-ui="wood"] .tnode b { color: #3a2614; }
+[data-ui="wood"] .tnode small { color: #6a4c2c; }
+[data-ui="wood"] .tnode i { color: #8a3a12; top: 6px; right: 10px; }
+[data-ui="wood"] .tnode.t4 { border-image-source: url('/assets/ui/node-final.webp'); }
+[data-ui="wood"] .tnode:disabled, [data-ui="wood"] .tnode.xp-locked { opacity: 1; border-image-source: url('/assets/ui/node-lock.webp'); color: #e0d6c4; }
+[data-ui="wood"] .tnode:disabled b, [data-ui="wood"] .tnode.xp-locked b { color: #efe6d4; text-shadow: 0 1px 1px #000; }
+[data-ui="wood"] .tnode:disabled small, [data-ui="wood"] .tnode.xp-locked small { color: #cfc5b2; text-shadow: 0 1px 1px #000; }
+[data-ui="wood"] .tnode:disabled img { filter: grayscale(.6) brightness(.8); }
+[data-ui="wood"] .tnode.xp-locked .xp-locked-label { color: #ffd98a; }
+[data-ui="wood"] .tnode.ready, [data-ui="wood"] .tnode.branch-ready { box-shadow: none; border-image-source: url('/assets/ui/node-on.webp'); border-image-slice: 40 52 40 212 fill; }
+[data-ui="wood"] .tnode:not(:disabled):active { transform: translateY(1px); }
+
+/* promotion: each choice on a plaque with the face in the socket; the chosen one glows. The chevron shield heads the dialog. */
+[data-ui="wood"] .promo-kicker { display: inline-flex; align-items: center; gap: 5px; color: #f3d48c; }
+[data-ui="wood"] .promo-kicker::before { content: ''; width: 22px; height: 26px; background: url('/assets/ui/i-promote.webp') center / contain no-repeat; }
+[data-ui="wood"] .promo-head { border-bottom: 0; }
+[data-ui="wood"] .promo-head h2 { color: #fff0cc; text-shadow: 0 1px 2px #000; }
+[data-ui="wood"] .promo-option, [data-ui="wood"] .promo-option.selected {
+  border: 0; border-radius: 0; background: none; box-shadow: none; min-height: 60px; padding: 6px 12px 6px 12px; column-gap: 14px; grid-template-columns: 34px minmax(0, 1fr); color: #3a2614;
+  border-image: url('/assets/ui/node.webp') 30 40 30 200 fill / 9px 11px 9px 56px stretch;
+}
+[data-ui="wood"] .promo-option.selected { border-image-source: url('/assets/ui/node-on.webp'); border-image-slice: 40 52 40 212 fill; }
+[data-ui="wood"] .promo-option img { width: 34px; height: 40px; }
+[data-ui="wood"] .promo-option-copy b { color: #3a2614; }
+[data-ui="wood"] .promo-option-copy small, [data-ui="wood"] .promo-check { color: #7a5222; }
+[data-ui="wood"] .promo-preview { border: 0; border-radius: 0; background: none; border-image: url('/assets/ui/s-board.webp') 40 fill / 18px stretch; padding: 10px 14px; }
+[data-ui="wood"] .promo-actions { border-top: 0; background: none; }
+[data-ui="wood"] .promo-cost { color: #e9d3a4; }
+
+/* the gear shop: each ware on a plaque with the anvil in its socket */
+[data-ui="wood"] .equipment-dialog .equipment-item {
+  position: relative; border: 0; border-radius: 0; background: none; box-shadow: none; min-height: 78px; padding: 10px 16px 10px 84px; text-align: left; color: #3a2614;
+  border-image: url('/assets/ui/node.webp') 30 40 30 200 fill / 12px 14px 12px 74px stretch;
+}
+[data-ui="wood"] .equipment-dialog .equipment-item::before {
+  content: ''; position: absolute; left: 19px; top: 50%; width: 40px; height: 40px; transform: translateY(-50%);
+  background: url('/assets/ui/i-anvil.webp') center / contain no-repeat;
+}
+[data-ui="wood"] .equipment-dialog .equipment-item:not(:disabled):is(:hover, :active) { border-image-source: url('/assets/ui/node-on.webp'); border-image-slice: 40 52 40 212 fill; }
+[data-ui="wood"] .equipment-dialog .equipment-item b { color: #3a2614; }
+[data-ui="wood"] .equipment-dialog .equipment-item small { color: #5a4028; }
+[data-ui="wood"] .equipment-dialog .sub { color: #e9d3a4; }
+@media (max-height: 500px) {
+  [data-ui="wood"] #settings.sheet, [data-ui="wood"] #codex.sheet, [data-ui="wood"] #tree.sheet,
+  [data-ui="wood"] .promotion-overlay .promotion-dialog, [data-ui="wood"] .equipment-overlay .equipment-dialog { border-image-width: 22px; padding: 14px 18px 10px; }
+  [data-ui="wood"] #settings-title, [data-ui="wood"] #codex-title, [data-ui="wood"] #tree-title, [data-ui="wood"] .equipment-dialog > h2 { padding: 3px 28px 4px; border-image-width: 10px 22px; font-size: 15px; }
+  [data-ui="wood"] #settings-title::before, [data-ui="wood"] .equipment-dialog > h2::before { width: 20px; height: 20px; }
+  [data-ui="wood"] #settings-close, [data-ui="wood"] #codex-close, [data-ui="wood"] #tree-close, [data-ui="wood"] .promo-confirm,
+  [data-ui="wood"] .promo-cancel, [data-ui="wood"] .equipment-actions .plate-btn { min-height: 32px; padding: 3px 22px; border-image-width: 9px 14px; }
+  [data-ui="wood"] .promo-option, [data-ui="wood"] .promo-option.selected { min-height: 50px; padding: 4px 8px 4px 10px; column-gap: 10px; grid-template-columns: 28px minmax(0, 1fr); border-image-width: 7px 9px 7px 46px; }
+  [data-ui="wood"] .promo-option img { width: 28px; height: 32px; }
+  [data-ui="wood"] .equipment-dialog .equipment-item { min-height: 60px; padding: 6px 12px 6px 64px; border-image-width: 9px 11px 9px 56px; }
+  [data-ui="wood"] .equipment-dialog .equipment-item::before { left: 14px; width: 30px; height: 30px; }
+}
+[data-ui="wood"] .promo-option .promo-check { display: none; }
+[data-ui="wood"] .promo-option { grid-template-rows: auto; }
+[data-ui="wood"] .equipment-dialog .equipment-item small + small { display: none; }
+[data-ui="wood"] .equipment-dialog .equipment-item { display: flex; flex-direction: column; justify-content: center; gap: 1px; padding-top: 14px; padding-bottom: 14px; }
+[data-ui="wood"] .equipment-dialog .equipment-item .tier { font-size: 10px; line-height: 1.1; }
+@media (max-height: 500px) { [data-ui="wood"] .equipment-dialog .equipment-item { padding-top: 9px; padding-bottom: 9px; } }
+
+/* 0.101: the purse at the foot of every stop is the map's walnut board with the painted coin, helm and relic */
+#village footer #village-gold.stop-purse {
+  display: inline-flex; flex-wrap: nowrap; align-items: center; gap: 0; margin: 0 auto 0 0; min-width: 0;
+  min-height: 46px; padding: 0 12px; border: 0; border-radius: 0; box-shadow: none; background: none;
+  border-image: url('/assets/ui/purse-bar.webp') 60 70 fill / 13px 15px stretch;
+  filter: drop-shadow(0 3px 4px rgba(0,0,0,.45));
+  color: #f6dc9a; font-size: 16px; font-weight: 800; line-height: 1; white-space: nowrap; text-shadow: 0 1px 0 #000, 0 0 3px rgba(0,0,0,.6);
+}
+#village footer #village-gold.stop-purse svg.ic { display: none; }
+#village footer #village-gold.stop-purse span { display: inline-flex; align-items: center; gap: 4px; padding: 0 9px; margin: 0; color: inherit; }
+#village footer #village-gold.stop-purse span + span { background: url('/assets/ui/purse-div.webp') left center / 4px 26px no-repeat; }
+#village footer #village-gold.stop-purse span:not(.stop-extra)::before { content: ''; flex: none; width: 24px; height: 24px; background: center / contain no-repeat; }
+#village footer #village-gold.stop-purse span:nth-child(1)::before { background-image: url('/assets/ui/p-coin.webp'); }
+#village footer #village-gold.stop-purse span:nth-child(2)::before { background-image: url('/assets/ui/p-helm.webp'); }
+#village footer #village-gold.stop-purse span:nth-child(3)::before { background-image: url('/assets/ui/p-relic.webp'); }
+#village footer #village-gold.stop-purse .stop-extra { color: #e9d3a4; font-size: .85em; }
+@media (max-height: 500px) {
+  #village footer #village-gold.stop-purse { min-height: 34px; padding: 0 8px; font-size: 13px; border-image-width: 10px 11px; }
+  #village footer #village-gold.stop-purse span { padding: 0 6px; gap: 3px; }
+  #village footer #village-gold.stop-purse span:not(.stop-extra)::before { width: 18px; height: 18px; }
+  #village footer #village-gold.stop-purse span + span { background-size: 3px 20px; }
+}
+#village footer #village-gold.stop-purse { flex: 0 1 auto; width: auto; max-width: 100%; }
+[data-ui="wood"] .equipment-dialog .equipment-item { min-height: 96px; padding: 22px 18px 22px 96px; border-image-width: 14px 16px 14px 84px; }
+[data-ui="wood"] .equipment-dialog .equipment-item::before { left: 22px; width: 44px; height: 44px; }
+[data-ui="wood"] .promo-option, [data-ui="wood"] .promo-option.selected { min-height: 66px; padding-top: 9px; padding-bottom: 9px; }
+@media (max-height: 500px) {
+  [data-ui="wood"] .equipment-dialog .equipment-item { min-height: 72px; padding: 15px 12px 15px 70px; border-image-width: 10px 12px 10px 62px; }
+  [data-ui="wood"] .equipment-dialog .equipment-item::before { left: 16px; width: 34px; height: 34px; }
+  [data-ui="wood"] .promo-option, [data-ui="wood"] .promo-option.selected { min-height: 52px; padding-top: 6px; padding-bottom: 6px; }
+}
+[data-ui="wood"] .equipment-dialog .equipment-item .tier { position: absolute; right: 9%; top: 50%; transform: translateY(-50%); font-weight: 800; white-space: nowrap; }
+[data-ui="wood"] .equipment-dialog .equipment-item b, [data-ui="wood"] .equipment-dialog .equipment-item small { padding-right: 76px; }
+[data-ui="wood"] .equipment-dialog .equipment-item .tier-1 { color: #6e6658; }
+[data-ui="wood"] .equipment-dialog .equipment-item .tier-2 { color: #1f6fb0; }
+[data-ui="wood"] .equipment-dialog .equipment-item .tier-3 { color: #7a3aa8; }
+[data-ui="wood"] .equipment-dialog .equipment-item .tier-4 { color: #a86a00; }

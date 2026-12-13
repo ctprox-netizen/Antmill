@@ -89,3 +89,18 @@ test('common and advanced-common gear use flat bonuses; only selected tier 3–4
  assert.equal(EQUIPMENT.whetstone.stats.dmgFlat,1);
  assert.ok(EQUIPMENT.executionerEdge.stats.dmg && EQUIPMENT.executionerEdge.tier>=3);
 });
+test('gear is not a relic: the same piece can be had again, and the store counts each one', () => {
+ const army=newArmy(1,['conscript'],913); army.gold=1000;
+ const [v1,v2]=[army.route.rows[0][0],army.route.rows[1]?.[0] ?? army.route.rows[0][0]];
+ v1.type='village'; v1.equipmentWares=['whetstone']; army.route.row=0; army.route.col=0;
+ assert.ok(buyEquipment(army,'whetstone'));
+ v2.type='village'; v2.equipmentWares=['whetstone']; army.route.row=v2===v1?0:1; army.route.col=0;
+ if(v2===v1) v1.equipmentWares=['whetstone'];
+ assert.ok(buyEquipment(army,'whetstone'));
+ assert.equal(equipmentCount(army,'whetstone'),2);
+ // a battle's find does not look at what is already owned: across many rolls some piece comes twice
+ let r=1; const rand=()=>{ r=(r*16807)%2147483647; return r/2147483647; };
+ const seen=new Set<string>(); let twice=false;
+ for(let i=0;i<400;i++){ const id=rollEquipmentReward(rand,2,true,false); if(!id) continue; if(seen.has(id)) twice=true; seen.add(id); }
+ assert.ok(twice);
+});
