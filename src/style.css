@@ -5629,3 +5629,42 @@ button { font-weight: 600; letter-spacing: -0.02em; }
 #hud #stance .uc .fi { height: 24px; line-height: 24px; overflow: hidden; margin: 0 0 2px; }
 #hud #stance .drag-btn[aria-pressed="true"] small { color: #ffd45c; }
 @media (max-height: 400px) { #hud #stance .uc .fi { height: 19px; line-height: 19px; } #hud #stance { gap: 6px; } }
+
+/* 0.103.1: the roster sits on its own backdrop: no frozen field behind it, nothing to wheel-zoom */
+body:has(#setup:not([hidden])) { background: radial-gradient(ellipse 80% 70% at 50% 42%, #3b2a1b, #1a110a 70%, #0d0805); }
+body:has(#setup:not([hidden])) #game { visibility: hidden; }
+
+/* PC roster: the model gets a broad stage on top, the numbers two abreast beneath it */
+@media (min-width:1100px) and (min-height:650px) and (pointer:fine) {
+  #setup .roster { grid-template-columns: minmax(360px, .78fr) minmax(0, 1.22fr); }
+  #setup-stage { grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(170px, 42%) minmax(0, 1fr); gap: 10px; }
+  #setup-stage .model canvas { transform: none; }
+  #setup-stage .stats { display: grid; grid-template-columns: 1fr 1fr; column-gap: 22px; align-content: start; overflow-y: auto; padding: 2px 6px 6px; }
+  #setup-stage .stats > :not(.stat) { grid-column: 1 / -1; }
+  #setup.sheet.wide #squads .sortie .slots { display: grid; grid-template-columns: repeat(auto-fill, minmax(96px, 1fr)); max-height: none; overflow-y: auto; }
+  #setup.sheet.wide #squads .sortie .slot { flex-basis: auto; min-width: 0; }
+}
+
+/* 0.104: the wave plate in painted pieces: oak plate, shields per wave, a brass ring for the countdown, bone skull, red banner and a framed bar */
+[data-ui="wood"] #hud #wave.plate { border-image: url('/assets/ui/hud-plate.webp') 52 58 fill / 16px 18px stretch; padding: 8px 20px 8px 16px; gap: 9px; }
+[data-ui="wood"] #hud #wave .shields { gap: 2px; }
+[data-ui="wood"] #hud #wave .shields svg { width: 22px; height: 26px; fill: none; stroke: none; background: url('/assets/ui/hud-shield.webp') center / contain no-repeat; filter: grayscale(.85) brightness(.55); opacity: .75; }
+[data-ui="wood"] #hud #wave .shields svg.done { filter: none; opacity: 1; }
+[data-ui="wood"] #hud #wave .glass { width: 34px; height: 34px; box-shadow: none; background: url('/assets/ui/hud-ring.webp') center / 100% 100% no-repeat; }
+[data-ui="wood"] #hud #wave .glass::before { content: ''; position: absolute; inset: 6px; border-radius: 50%; background: conic-gradient(#ffd45c 0 var(--p), transparent var(--p) 100%); -webkit-mask: radial-gradient(circle, transparent 64%, #000 66%); mask: radial-gradient(circle, transparent 64%, #000 66%); }
+[data-ui="wood"] #hud #wave .glass b { inset: 0; background: none; font-size: 13px; color: #ffe3a0; text-shadow: 0 1px 2px #000; }
+[data-ui="wood"] #hud #wave .skull svg { width: 22px; height: 26px; background: url('/assets/ui/hud-skull.webp') center / contain no-repeat; }
+[data-ui="wood"] #hud #wave .skull svg * { display: none; }
+[data-ui="wood"] #hud #wave .skull b { color: #f3e6c8; text-shadow: 0 1px 2px #000; }
+[data-ui="wood"] #hud #wave .morale svg { width: 22px; height: 28px; flex-basis: 22px; background: url('/assets/ui/hud-flag.webp') center / contain no-repeat; }
+[data-ui="wood"] #hud #wave .morale svg * { display: none; }
+[data-ui="wood"] #hud #wave .morale i { width: 70px; height: 14px; box-sizing: border-box; padding: 4px 5px; border-radius: 0; background: none; border-image: url('/assets/ui/hud-bar.webp') 20 40 fill / 4px 7px stretch; }
+[data-ui="wood"] #hud #wave .morale s { border-radius: 2px; background: url('/assets/ui/hud-fill.webp') left center / 60px 100% no-repeat; }
+[data-ui="wood"] #hud #wave .morale.m1 s { background-color: transparent; filter: hue-rotate(-65deg) saturate(1.3); }
+[data-ui="wood"] #hud #wave .morale.m2 s { background-color: transparent; filter: hue-rotate(-120deg) saturate(1.5); }
+@media (max-height: 400px) {
+  [data-ui="wood"] #hud #wave .shields svg { width: 18px; height: 22px; }
+  [data-ui="wood"] #hud #wave .glass { width: 30px; height: 30px; }
+  [data-ui="wood"] #hud #wave .morale i { width: 58px; }
+  [data-ui="wood"] #hud #wave .morale s { background-size: 48px 100%; }
+}
