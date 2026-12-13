@@ -4773,3 +4773,116 @@ button { font-weight: 600; letter-spacing: -0.02em; }
   [data-ui] #map #map-title.plaque, #map #map-title { font-size: 17px; }
   #map #route.route { padding-top: 32px; }
 }
+
+/* Painted victory page (wood theme): oak-and-parchment board, the plank title with its wax seal, the laurel crest,
+   gold / copper / verdigris plates with painted icons, the parchment strip, a brass button. */
+[data-ui="wood"] #end.won {
+  border: 0; border-radius: 0; box-shadow: none; background: none;
+  border-image: url('/assets/ui/v-panel.webp') 100 fill / 34px stretch;
+  padding: 56px 34px 26px; filter: drop-shadow(0 10px 22px rgba(0,0,0,.5));
+}
+[data-ui="wood"] #end.won::before { display: none; }
+[data-ui="wood"] #end.won #end-crest { width: 170px; aspect-ratio: 260 / 177; top: -78px; opacity: 1; filter: drop-shadow(0 3px 4px rgba(0,0,0,.45));
+  background: url('/assets/ui/v-crest.webp') center / contain no-repeat; }
+[data-ui="wood"] #end.won #end-crest > * { display: none; }
+[data-ui="wood"] #end.won h1 {
+  top: -14px; border: 0; border-radius: 0; box-shadow: none; clip-path: none;
+  background: url('/assets/ui/v-title.webp') center / 100% 100% no-repeat;
+  padding: 10px 56px 30px; color: #fbe9c2; text-shadow: 0 2px 3px #2a1608; filter: drop-shadow(0 3px 4px rgba(0,0,0,.4));
+}
+[data-ui="wood"] #end.won h1::before {
+  left: 6px; top: 46%; width: 30px; height: 54px; transform: translateY(-50%) rotate(-8deg);
+  border: 0; border-radius: 0; box-shadow: none; background: url('/assets/ui/v-seal.webp') center / contain no-repeat;
+}
+[data-ui="wood"] #end.won h1::after { display: none; }
+[data-ui="wood"] #end.won .prize {
+  border: 0; border-radius: 0; box-shadow: none; background: none;
+  border-image: url('/assets/ui/v-plate-gold.webp') 44 fill / 14px stretch;
+  filter: drop-shadow(0 3px 4px rgba(50,30,12,.35));
+}
+[data-ui="wood"] #end.won .prize.kills { border-image-source: url('/assets/ui/v-plate-red.webp'); }
+[data-ui="wood"] #end.won .prize.xp { border-image-source: url('/assets/ui/v-plate-green.webp'); }
+[data-ui="wood"] #end.won .prize::before { display: none; }
+[data-ui="wood"] #end.won .prize.kills b { color: #fff0dc; text-shadow: 0 2px 2px #3a140c; }
+[data-ui="wood"] #end.won .prize.kills small { color: #ffe9d2; text-shadow: 0 1px 2px #3a140c; }
+[data-ui="wood"] #end.won .prize.xp b { color: #f2fff4; text-shadow: 0 2px 2px #133027; }
+[data-ui="wood"] #end.won .prize.xp small { color: #eefbf0; text-shadow: 0 1px 2px #133027; }
+[data-ui="wood"] #end.won .prize .art { display: block; width: 66px; height: 54px; margin: 0 auto; background: center / contain no-repeat; }
+[data-ui="wood"] #end.won .prize .art svg { display: none; }
+[data-ui="wood"] #end.won .prize.gold .art { background-image: url('/assets/ui/i-coins.webp'); }
+[data-ui="wood"] #end.won .prize.kills .art { background-image: url('/assets/ui/i-kills.webp'); }
+[data-ui="wood"] #end.won .prize.xp .art { background-image: url('/assets/ui/i-xp.webp'); }
+[data-ui="wood"] #end.won .scroll {
+  border: 0; border-radius: 0; box-shadow: none; background: none;
+  border-image: url('/assets/ui/v-strip.webp') 26 30 26 30 fill / 9px 12px stretch;
+  padding: 12px 18px;
+}
+[data-ui="wood"] #end.won .scroll .hut svg.ic { display: none; }
+[data-ui="wood"] #end.won .scroll .hut::before, [data-ui="wood"] #end.won .scroll .promo::before {
+  content: ''; display: inline-block; width: 20px; height: 18px; margin-right: 5px; vertical-align: -4px;
+  background: url('/assets/ui/i-hut.webp') center / contain no-repeat;
+}
+[data-ui="wood"] #end.won .scroll .promo::before { background-image: url('/assets/ui/i-rank.webp'); }
+[data-ui="wood"] #end footer button.primary {
+  border: 0; border-radius: 0; box-shadow: none; background: none;
+  border-image: url('/assets/ui/v-btn.webp') 44 fill / 14px stretch;
+  color: #452b14; text-shadow: 0 1px rgba(255,240,200,.7); filter: drop-shadow(0 3px 4px rgba(40,24,10,.4));
+}
+[data-ui="wood"] #end footer button.primary:active { border-image-source: url('/assets/ui/v-btn-down.webp'); transform: translateY(1px); }
+[data-ui="wood"] #end footer button.primary:disabled { border-image-source: url('/assets/ui/v-btn-off.webp'); color: #3c3c3c; text-shadow: none; filter: none; }
+[data-ui="wood"] #end #next svg.ic { display: none; }
+[data-ui="wood"] #end #next:has(svg.ic)::before {
+  content: ''; display: inline-block; width: 28px; height: 24px; margin-right: 6px; vertical-align: -6px;
+  background: url('/assets/ui/i-map.webp') center / contain no-repeat;
+}
+@media (max-height: 500px) {
+  [data-ui="wood"] #end.won { border-image-width: 24px; padding: 44px 24px 16px; }
+  [data-ui="wood"] #end.won #end-crest { width: 130px; top: -60px; }
+  [data-ui="wood"] #end.won h1 { padding: 7px 44px 22px; }
+  [data-ui="wood"] #end.won h1::before { width: 24px; height: 44px; }
+  [data-ui="wood"] #end.won .prize .art { width: 48px; height: 38px; }
+  [data-ui="wood"] #end.won .prize { border-image-width: 10px; }
+  [data-ui="wood"] #end.won .scroll { padding: 8px 14px; }
+}
+
+/* Painted loot page (wood theme): the dark oak board and plaque, a chest to open, rarity frames and gems, light rays. */
+[data-ui="wood"] #end:not(.won):not(.lost) {
+  border: 0; border-radius: 0; box-shadow: none; background: none;
+  border-image: url('/assets/ui/loot-panel.webp') 96 fill / 30px stretch;
+  padding: 28px 34px 26px; filter: drop-shadow(0 10px 22px rgba(0,0,0,.55));
+}
+[data-ui="wood"] #end:not(.won):not(.lost) h1 {
+  display: inline-block; align-self: center; margin: 0 auto 6px; padding: 8px 54px 10px;
+  background: url('/assets/ui/loot-plaque.webp') center / 100% 100% no-repeat; border: 0; box-shadow: none;
+  color: #fbe9c2; text-shadow: 0 2px 3px #1d0f05;
+}
+[data-ui="wood"] #end .loot-box {
+  border: 0; box-shadow: none; background: url('/assets/ui/chest.webp') center top / auto 120px no-repeat;
+  min-height: 150px; justify-content: flex-end; padding-bottom: 2px;
+}
+[data-ui="wood"] #end .loot-box .q { display: none; }
+[data-ui="wood"] #end .loot-box small { color: #f3dfae; font-size: 13px; font-weight: 800; text-shadow: 0 1px 2px #000; }
+[data-ui="wood"] #end .loot-box.opening { background-image: url('/assets/ui/chest-open.webp'); }
+[data-ui="wood"] #end .burst { background: url('/assets/ui/loot-rays.webp') center / contain no-repeat !important; animation: loot-spin 9s linear infinite; opacity: .85; }
+@keyframes loot-spin { to { transform: rotate(360deg); } }
+[data-ui="wood"] #end .loot .relic { position: relative; z-index: 3; border: 0; box-shadow: none; background: rgba(28,16,8,.72); border-radius: 10px; }
+[data-ui="wood"] #end .loot .relic .art {
+  border: 0; border-radius: 0; box-shadow: none; background: url('/assets/ui/frame-1.webp') center / 100% 100% no-repeat; padding: 9px;
+}
+[data-ui="wood"] #end .loot .relic.t2 .art { background-image: url('/assets/ui/frame-2.webp'); }
+[data-ui="wood"] #end .loot .relic.t3 .art { background-image: url('/assets/ui/frame-3.webp'); }
+[data-ui="wood"] #end .loot .relic .pip { display: inline-block; width: 18px; height: 18px; color: transparent; overflow: hidden;
+  background: url('/assets/ui/gem-1.webp') left center / 18px 18px repeat-x; }
+[data-ui="wood"] #end .loot .relic.t2 .pip { width: 40px; background-image: url('/assets/ui/gem-2.webp'); }
+[data-ui="wood"] #end .loot .relic.t3 .pip { width: 62px; background-image: url('/assets/ui/gem-3.webp'); }
+[data-ui="wood"] #end .loot .relic.t2 .pip, [data-ui="wood"] #end .loot .relic.t3 .pip { background-size: 18px 18px; background-repeat: space; }
+[data-ui="wood"] #end:not(.won):not(.lost) footer button.primary { border-image-source: url('/assets/ui/loot-btn.webp'); border-image-slice: 34 fill; }
+[data-ui="wood"] #end:not(.won):not(.lost) footer button.primary:active { border-image-source: url('/assets/ui/loot-btn-down.webp'); }
+@media (max-height: 500px) {
+  [data-ui="wood"] #end:not(.won):not(.lost) { border-image-width: 22px; padding: 20px 24px 16px; }
+  [data-ui="wood"] #end .loot-box { min-height: 110px; background-size: auto 86px; }
+}
+[data-ui="wood"] #end footer button.primary { padding-left: 34px; padding-right: 34px; }
+[data-ui="wood"] #end .burst { width: 420px !important; height: 420px !important; margin: -210px 0 0 -210px !important; }
+[data-ui="wood"] #end .loot .relic { background: rgba(28,16,8,.5); }
+@media (max-height: 500px) { [data-ui="wood"] #end.won #end-crest { display: none; } }
