@@ -685,12 +685,20 @@ const MAP_DEFS = `<defs>${Object.entries({ battle: ['#6a4a2e', '#3a2616'], elite
   .map(([k, [a, b]]) => `<radialGradient id="mf-${k}" cx="50%" cy="35%" r="70%"><stop offset="0" stop-color="${a}"/><stop offset="1" stop-color="${b}"/></radialGradient>`).join('')}
   <filter id="mglow" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="3.5" result="b"/><feFlood flood-color="#ffd45c" flood-opacity=".8"/><feComposite in2="b" operator="in"/><feMerge><feMergeNode/><feMergeNode in="SourceGraphic"/></feMerge></filter></defs>`;
 
+let announced = 0; // the chapter whose ribbon was last shown
 function showMap() {
   fighting = false;
   keep('map');
   show('map');
   const r = army.route;
   $('map-title').innerHTML = `<b>제 ${r.chapter}장 · ${CHAPTER_NAMES[r.chapter - 1] ?? '망자의 바다'}</b>`;
+  // the chapter's ribbon shows once, the first time its chart opens, then fades away
+  const head = $('map').querySelector('header')!;
+  if (announced !== r.chapter) { // a redraw while it plays leaves it playing
+    announced = r.chapter;
+    head.classList.remove('announce'); void head.offsetWidth; head.classList.add('announce');
+    head.onanimationend = () => head.classList.remove('announce');
+  }
   $('map-stats').innerHTML = purse();
   $('map-gold').hidden = true; // a tapped place is told in a small card beside it
   relicRow($('map-relics'));
@@ -830,8 +838,7 @@ function placePop(g: Element) {
   const x = right ? n.right + gap - map.left : n.left - gap - w - map.left;
   const y = n.top + n.height / 2 - h / 2 - map.top;
   pop.style.left = `${Math.round(Math.max(6, Math.min(map.width - w - 6, x)))}px`;
-  const below = $('map').querySelector('header')!.getBoundingClientRect().bottom - map.top + 6; // never over the chapter's ribbon
-  pop.style.top = `${Math.round(Math.max(below, Math.min(map.height - h - 6, y)))}px`;
+  pop.style.top = `${Math.round(Math.max(6, Math.min(map.height - h - 6, y)))}px`;
 }
 function closePop() {
   $('map-gold').hidden = true;

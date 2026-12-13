@@ -4757,3 +4757,19 @@ button { font-weight: 600; letter-spacing: -0.02em; }
   #map #route.route { padding-top: 52px; padding-bottom: 40px; }
   [data-ui] #map #map-title.plaque, #map #map-title { font-size: 11px; }
 }
+
+/* The chapter's ribbon: shown once at top centre when its chart first opens, then it fades away. */
+#map > header { display: none; left: 50%; right: auto; top: max(14px, env(safe-area-inset-top)); transform: translateX(-50%); }
+#map > header.announce { display: block; animation: chapter-ribbon 3.2s ease forwards; }
+[data-ui] #map #map-title.plaque, #map #map-title { font-size: 22px; transform: none; margin: .2em 0 .6em; }
+@keyframes chapter-ribbon {
+  0% { opacity: 0; transform: translate(-50%, -10px); }
+  12% { opacity: 1; transform: translate(-50%, 0); }
+  60% { opacity: 1; }
+  100% { opacity: 0; visibility: hidden; }
+}
+#map #route.route { padding-top: 34px; }
+@media (max-height: 500px) {
+  [data-ui] #map #map-title.plaque, #map #map-title { font-size: 17px; }
+  #map #route.route { padding-top: 32px; }
+}
