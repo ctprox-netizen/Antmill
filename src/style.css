@@ -4871,11 +4871,6 @@ button { font-weight: 600; letter-spacing: -0.02em; }
 }
 [data-ui="wood"] #end .loot .relic.t2 .art { background-image: url('/assets/ui/frame-2.webp'); }
 [data-ui="wood"] #end .loot .relic.t3 .art { background-image: url('/assets/ui/frame-3.webp'); }
-[data-ui="wood"] #end .loot .relic .pip { display: inline-block; width: 18px; height: 18px; color: transparent; overflow: hidden;
-  background: url('/assets/ui/gem-1.webp') left center / 18px 18px repeat-x; }
-[data-ui="wood"] #end .loot .relic.t2 .pip { width: 40px; background-image: url('/assets/ui/gem-2.webp'); }
-[data-ui="wood"] #end .loot .relic.t3 .pip { width: 62px; background-image: url('/assets/ui/gem-3.webp'); }
-[data-ui="wood"] #end .loot .relic.t2 .pip, [data-ui="wood"] #end .loot .relic.t3 .pip { background-size: 18px 18px; background-repeat: space; }
 [data-ui="wood"] #end:not(.won):not(.lost) footer button.primary { border-image-source: url('/assets/ui/loot-btn.webp'); border-image-slice: 34 fill; }
 [data-ui="wood"] #end:not(.won):not(.lost) footer button.primary:active { border-image-source: url('/assets/ui/loot-btn-down.webp'); }
 @media (max-height: 500px) {
@@ -5250,3 +5245,17 @@ button { font-weight: 600; letter-spacing: -0.02em; }
 #map .map-corner { left: max(10px, env(safe-area-inset-left)); justify-content: flex-end; pointer-events: none; }
 #map .map-corner > * { pointer-events: auto; }
 #map .map-corner #map-relics { order: -1; margin-right: auto; }
+/* relic rarity: a short coloured word instead of diamond marks */
+.rar { font-weight: 800; }
+.rar.rar-1, .relic .pip.rar-1 { color: #bdb4a2; }
+.rar.rar-2, .relic .pip.rar-2 { color: #5eaef0; }
+.rar.rar-3, .relic .pip.rar-3 { color: #f0b93a; }
+#village.merchant-shop .rar.rar-1 { color: #6e6658; }
+#village.merchant-shop .rar.rar-2 { color: #1f6fb0; }
+#village.merchant-shop .rar.rar-3 { color: #a86a00; }
+/* the map's relic row is as tall as its pictures and their rims, so nothing is cut top or bottom */
+#map .map-corner #map-relics { height: auto; max-height: none; padding: 5px 5px; box-sizing: content-box; }
+@media (max-height: 400px) {
+  #map .map-corner #map-relics { padding: 3px 4px; }
+  #map .map-corner #map-relics .mini { flex-basis: 26px; width: 26px; height: 32px; min-height: 0; }
+}

@@ -352,7 +352,7 @@ function renderCodex() {
     $('codex-hint').textContent = `발견 ${found}/${RELIC_LIST.length}`;
     $('codex-body').replaceChildren(...([1, 2, 3] as const).flatMap((t) => {
       const list = RELIC_LIST.filter((r) => RELICS[r].tier === t);
-      return [el('h3', {}, `${'◆'.repeat(t)} ${['', '흔한', '귀한', '전설의'][t]} 전리품 `, el('small', {}, `${list.filter((r) => seen[r]).length}/${list.length}`)),
+      return [el('h3', {}, el('span', { className: `rar rar-${t}` }, `${['', '일반', '희귀', '전설'][t]} 유물 `), el('small', {}, `${list.filter((r) => seen[r]).length}/${list.length}`)),
         ...list.map((r) => {
           const n = seen[r] ?? 0, d = RELICS[r];
           const art = el('div', { className: 'art' }); art.innerHTML = RELIC_ART[r];
@@ -1094,7 +1094,7 @@ function relicCard(r: RelicId, extra: { price?: number; fit?: boolean; onclick?:
   const d = RELICS[r];
   const art = el('div', { className: 'art' }); art.innerHTML = RELIC_ART[r];
   return el(extra.onclick ? 'button' : 'div', { className: `relic t${d.tier}`, onclick: extra.onclick ?? null, disabled: !!extra.disabled },
-    art, el('span', { className: 'pip' }, '◆'.repeat(d.tier)), el('b', {}, d.name), el('p', {}, d.note),
+    art, el('span', { className: `pip rar rar-${d.tier}` }, `(${['', '일반', '희귀', '전설'][d.tier]})`), el('b', {}, d.name), el('p', {}, d.note),
     ...(d.cost ? [el('p', { className: 'cost' }, `대신 ${d.cost}`)] : []),
     ...(extra.fit ? [el('span', { className: 'fit' }, '지금 부대와 맞음')] : []),
     ...(extra.price !== undefined ? [el('span', { className: 'price' }, `금 ${extra.price}`)] : []));
@@ -1127,7 +1127,7 @@ function relicTip(r: RelicId, from: HTMLElement) {
   const tip = $('relic-tip'), d = RELICS[r];
   if (!tip.hidden && tip.dataset.r === r) { tip.hidden = true; return; }
   tip.dataset.r = r;
-  tip.replaceChildren(el('b', {}, `${'◆'.repeat(d.tier)} ${d.name}`), el('p', {}, d.note), ...(d.cost ? [el('p', { className: 'cost' }, `대신 ${d.cost}`)] : []));
+  tip.replaceChildren(el('b', {}, el('span', { className: `rar rar-${d.tier}` }, `(${['', '일반', '희귀', '전설'][d.tier]})`), ` ${d.name}`), el('p', {}, d.note), ...(d.cost ? [el('p', { className: 'cost' }, `대신 ${d.cost}`)] : []));
   const at = from.getBoundingClientRect();
   tip.style.left = `${Math.max(8, Math.min(innerWidth - 270, at.left))}px`;
   tip.style.top = 'auto';
@@ -1231,7 +1231,7 @@ function relicStop(p: Place, said: string) {
     const refreshDetail = () => {
       const r = ware[selected], d = RELICS[r], cost = price(r), canBuy = canChoose(army, p, selected);
       const art = el('div', { className: 'merchant-relic-art' }); art.innerHTML = RELIC_ART[r];
-      detail.replaceChildren(el('small', {}, '상인이 추천하는 물품'), art, el('span', { className: 'merchant-rarity' }, '◆'.repeat(d.tier) + ' ' + (d.tier === 3 ? '전설' : d.tier === 2 ? '희귀' : '일반')), el('h2', {}, d.name), el('p', {}, d.note), ...(d.cost ? [el('p', { className: 'merchant-drawback' }, '단점 · ' + d.cost)] : []), ...(fits(army, r) && d.fit !== 'hero' ? [el('span', { className: 'merchant-fit' }, '✓ 현재 부대와 잘 맞는 유물')] : []), el('div', { className: 'merchant-price' }, el('span', {}, '판매 가격'), el('b', {}, '◉ ' + cost + ' 금')), el('button', { className: 'primary merchant-buy', type: 'button', disabled: !canBuy, onclick: () => pick(selected) }, canBuy ? '구매하기' : army.gold < cost ? '금화 부족' : '구매 불가'));
+      detail.replaceChildren(el('small', {}, '상인이 추천하는 물품'), art, el('span', { className: `merchant-rarity rar rar-${d.tier}` }, '(' + (d.tier === 3 ? '전설' : d.tier === 2 ? '희귀' : '일반') + ')'), el('h2', {}, d.name), el('p', {}, d.note), ...(d.cost ? [el('p', { className: 'merchant-drawback' }, '단점 · ' + d.cost)] : []), ...(fits(army, r) && d.fit !== 'hero' ? [el('span', { className: 'merchant-fit' }, '✓ 현재 부대와 잘 맞는 유물')] : []), el('div', { className: 'merchant-price' }, el('span', {}, '판매 가격'), el('b', {}, '◉ ' + cost + ' 금')), el('button', { className: 'primary merchant-buy', type: 'button', disabled: !canBuy, onclick: () => pick(selected) }, canBuy ? '구매하기' : army.gold < cost ? '금화 부족' : '구매 불가'));
       cards.querySelectorAll<HTMLButtonElement>('.merchant-item').forEach((card, i) => { card.classList.toggle('selected', i === selected); card.setAttribute('aria-pressed', String(i === selected)); });
     };
     ware.forEach((r, i) => { const d = RELICS[r], art = el('div', { className: 'art' }); art.innerHTML = RELIC_ART[r]; cards.append(el('button', { className: 'merchant-item', type: 'button', onclick: () => { selected = i as 0 | 1; refreshDetail(); } }, art, el('b', {}, d.name), el('small', {}, '금 ' + price(r)), el('span', {}, fits(army, r) && d.fit !== 'hero' ? '부대 추천' : '티어 ' + d.tier))); });
@@ -1249,7 +1249,7 @@ function relicStop(p: Place, said: string) {
     const discovery = el('div', { className: 'ruins-discovery' },
       el('small', {}, '폐허 속에서 발견한 유물'),
       art,
-      el('span', { className: 'ruins-rarity' }, d ? '◆'.repeat(d.tier) + ' ' + (d.tier === 3 ? '전설의 유물' : d.tier === 2 ? '희귀한 유물' : '일반 유물') : '수색 결과'),
+      el('span', { className: `ruins-rarity${d ? ` rar rar-${d.tier}` : ''}` }, d ? (d.tier === 3 ? '전설의 유물' : d.tier === 2 ? '희귀한 유물' : '일반 유물') : '수색 결과'),
       el('h2', {}, d?.name ?? '발견된 유물'),
       el('p', {}, d?.note ?? '오래된 보급품이 남아 있습니다.'),
       ...(d?.cost ? [el('p', { className: 'ruins-drawback' }, '단점 · ' + d.cost)] : []),
