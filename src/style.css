@@ -4372,3 +4372,12 @@ button { font-weight: 600; letter-spacing: -0.02em; }
   #hud-relics .mini svg { width: 23px; height: 23px; }
   #hud-relics .mini[data-n]::after { font-size: 9px; padding: 0 3px; right: -4px; top: -5px; }
 }
+
+/* The chapter map: a painted parchment chart under the roads, painted pictures on the coins. */
+#map .route {
+  background: url("/assets/map/background.webp") center / 100% 100% no-repeat, #e4d3ad;
+}
+#map .route .place .node-face { fill: rgba(245, 232, 200, .92); }
+#map .route .place .map-art { pointer-events: none; filter: drop-shadow(0 1px 1px rgba(30, 20, 10, .45)); }
+#map .route .place.past:not(.been) .map-art { opacity: .5; filter: grayscale(.6); }
+#map .route .place .been-mark { color: #2f7a3a; }
