@@ -5171,3 +5171,8 @@ button { font-weight: 600; letter-spacing: -0.02em; }
   #setup.sheet.wide #squads .foes-panel .foe img { width: 20px; height: 20px; }
   #setup.sheet.wide #squads .foes-panel .foe b, #setup.sheet.wide #squads .foes-panel .foe small { font-size: 10px; }
 }
+/* small phones: the sortie cards share the row and shrink, so the fourth is never cut off */
+@media (max-height: 500px) {
+  #setup.sheet.wide #squads .slots { display: grid; grid-template-columns: repeat(auto-fill, minmax(50px, 1fr)); overflow-x: hidden; }
+  #setup.sheet.wide #squads .slot { min-width: 0; width: auto; }
+}
