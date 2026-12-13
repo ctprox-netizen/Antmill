@@ -384,29 +384,24 @@ button:focus-visible { outline: 3px solid var(--hi); outline-offset: 2px; }
 .sheet h1 { color: var(--title-ink); letter-spacing: .03em; }
 .panel { background: var(--wood); border: var(--frame); box-shadow: var(--frame-shadow); border-radius: 12px; }
 
-/* High-resolution medieval panel frames: 9-slice keeps brass corners intact. */
+/* Shared wood panels: crisp CSS frame, no low-resolution 9-slice bitmap.
+   A single restrained border keeps the content area consistent on every sheet. */
 :where([data-ui="wood"]) .sheet:not(#map) {
-  background: transparent;
-  border: 30px solid transparent;
-  border-image: url("../assets/ui/panel-landscape.webp") 36 fill / 30px / 0 stretch;
-  border-radius: 0;
-  padding: 10px 12px;
-  box-shadow: none;
-}
-:where([data-ui="wood"]) .sheet:not(.wide):not(#map) {
-  border-image-source: url("../assets/ui/panel-portrait.webp");
-  border-image-slice: 34 fill;
-  border-width: 28px;
-  padding: 8px 10px;
+  background:
+    radial-gradient(ellipse at 50% 0%, rgba(190,145,75,.13), transparent 58%),
+    linear-gradient(155deg, #38291d, #261c14 72%, #211912);
+  border: 1px solid rgba(190,151,88,.82);
+  border-radius: 12px;
+  padding: 16px 18px;
+  box-shadow:
+    0 12px 30px rgba(0,0,0,.52),
+    inset 0 0 0 1px rgba(255,225,165,.09),
+    inset 0 1px 0 rgba(255,240,205,.12);
 }
 @media (max-width: 600px) {
   :where([data-ui="wood"]) .sheet:not(#map) {
-    border-width: 24px;
-    padding: 8px 9px;
-  }
-  :where([data-ui="wood"]) .sheet:not(.wide):not(#map) {
-    border-width: 22px;
-    padding: 7px 8px;
+    border-radius: 10px;
+    padding: 10px 12px;
   }
 }
 button { background: var(--btn); border: 1.5px solid var(--line); }
