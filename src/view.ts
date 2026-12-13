@@ -387,7 +387,7 @@ export class View {
     if (!by || !target) return;
     const el = document.createElement('div');
     el.className = 'finisher-banner';
-    el.textContent = '마무리';
+    el.hidden = true; // the close-up speaks for itself: no word on screen
     this.overlay.append(el);
     const z = target.root.position;
     const shooter = this.b?.units.find((u) => u.id === byId);

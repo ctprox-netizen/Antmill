@@ -4932,3 +4932,96 @@ button { font-weight: 600; letter-spacing: -0.02em; }
 /* the top lane starts below the purse board, so no place hides under it */
 #map #route.route { padding-top: calc(max(6px, env(safe-area-inset-top)) + 56px); }
 @media (max-height: 480px) { #map #route.route { padding-top: calc(max(6px, env(safe-area-inset-top)) + 43px); } }
+
+/* 0.97: the muster before landing, painted — walnut panel, brass nameplate, ledger board, framed portraits */
+[data-ui="wood"] #begin.begin-light.sheet {
+  background: none; border: 0; border-radius: 0; box-shadow: none;
+  border-image: url('/assets/ui/s-panel.webp') 64 fill / 34px stretch;
+  filter: drop-shadow(0 6px 14px rgba(0,0,0,.5));
+  padding: 26px 30px 22px;
+}
+[data-ui="wood"] #begin.begin-light h1 {
+  justify-self: start; align-self: start; margin: 0; padding: 7px 46px 8px; width: max-content; max-width: 100%;
+  border-image: url('/assets/ui/s-title.webp') 30 64 fill / 15px 34px stretch;
+  color: #f6dc9a; text-shadow: 0 2px 2px #120a04; font-size: clamp(17px, 1.9vw, 24px);
+}
+[data-ui="wood"] #begin.begin-light .stage {
+  background: none; border: 0; border-radius: 0; box-shadow: none; padding: 14px;
+  border-image: url('/assets/ui/s-board.webp') 40 fill / 20px stretch;
+}
+[data-ui="wood"] #begin.begin-light .stage .model {
+  border-style: solid; border-width: 16px; border-radius: 0; box-shadow: none;
+  border-image: url('/assets/ui/s-frame.webp') 48 / 16px stretch;
+}
+[data-ui="wood"] #begin.begin-light .stats .stat { border-color: rgba(60,36,18,.35); }
+[data-ui="wood"] #begin.begin-light .stats h2 { color: #fbe3a6; text-shadow: 0 1px 2px #000; }
+[data-ui="wood"] #begin.begin-light .stats .stat span { display: inline-flex; align-items: center; gap: 4px; color: #f0e0bd; text-shadow: 0 1px 1px rgba(0,0,0,.7); }
+[data-ui="wood"] #begin.begin-light .stats .stat b { color: #fff3d6; text-shadow: 0 1px 1px rgba(0,0,0,.7); }
+[data-ui="wood"] #begin.begin-light .stats .sub { color: #e2c891; }
+[data-ui="wood"] #begin.begin-light .stats .note { color: #ffd77a; text-shadow: 0 1px 1px rgba(0,0,0,.7); }
+[data-ui="wood"] #begin.begin-light .stats .stat svg.ic { display: none; }
+[data-ui="wood"] #begin.begin-light .stats .stat span::before { content: ''; flex: none; width: 1.25em; height: 1.25em; background: center / contain no-repeat; }
+[data-ui="wood"] #begin.begin-light .stats .stat.st-x span::before { display: none; }
+[data-ui="wood"] #begin.begin-light .stats .stat.st-hp span::before { background-image: url('/assets/ui/st-hp.webp'); }
+[data-ui="wood"] #begin.begin-light .stats .stat.st-atk span::before { background-image: url('/assets/ui/st-atk.webp'); }
+[data-ui="wood"] #begin.begin-light .stats .stat.st-cd span::before { background-image: url('/assets/ui/st-cd.webp'); }
+[data-ui="wood"] #begin.begin-light .stats .stat.st-range span::before { background-image: url('/assets/ui/st-range.webp'); }
+[data-ui="wood"] #begin.begin-light .stats .stat.st-speed span::before { background-image: url('/assets/ui/st-speed.webp'); }
+[data-ui="wood"] #begin.begin-light .stats .stat.st-def span::before { background-image: url('/assets/ui/st-def.webp'); }
+[data-ui="wood"] #begin.begin-light .stats .stat.st-acc span::before { background-image: url('/assets/ui/st-acc.webp'); }
+[data-ui="wood"] #begin.begin-light .stats .stat.st-eva span::before { background-image: url('/assets/ui/st-eva.webp'); }
+[data-ui="wood"] #begin.begin-light .card-draw,
+[data-ui="wood"] #begin.begin-light .card-draw.elite {
+  background: none; border: 0; border-radius: 0; box-shadow: none; padding: 14px 18px;
+  border-image: url('/assets/ui/s-card.webp') 40 fill / 18px stretch;
+}
+[data-ui="wood"] #begin.begin-light .card-draw[aria-pressed="true"] {
+  background: none; border: 0; box-shadow: none;
+  border-image: url('/assets/ui/s-card-on.webp') 44 fill / 18px stretch;
+  filter: drop-shadow(0 0 6px rgba(255,200,90,.45));
+}
+[data-ui="wood"] #begin.begin-light .draw-unit-face {
+  position: relative; overflow: visible; border: 0; border-radius: 50% / 46%;
+  background: radial-gradient(ellipse at 50% 45%, #5c767a, #26393c 72%);
+}
+[data-ui="wood"] #begin.begin-light .draw-unit-face img { border-radius: 50% / 46%; }
+[data-ui="wood"] #begin.begin-light .draw-unit-face::after {
+  content: ''; position: absolute; inset: -7px -6px; pointer-events: none;
+  background: url('/assets/ui/s-frame-sm.webp') center / 100% 100% no-repeat;
+}
+[data-ui="wood"] #begin.begin-light .draw-role { color: #e6c98d; }
+[data-ui="wood"] #begin.begin-light .draw-copy b { color: #fff0cf; text-shadow: 0 1px 2px #000; }
+[data-ui="wood"] #begin.begin-light .card-draw[aria-pressed="true"] .draw-copy b { color: #ffd875; }
+[data-ui="wood"] #begin.begin-light .draw-copy small { color: #d9c49a; }
+[data-ui="wood"] #begin.begin-light .card-draw[aria-pressed="true"] .draw-check {
+  position: absolute; top: -8px; right: 14px; display: block; width: 26px; height: 40px; padding: 0;
+  font-size: 0; color: transparent; background: url('/assets/ui/s-seal.webp') center / contain no-repeat; border: 0;
+  filter: drop-shadow(0 2px 2px rgba(0,0,0,.5));
+}
+[data-ui="wood"] #begin.begin-light .list > .hint { background: none; border: 0; color: #ecd6a4; padding: 2px 4px; }
+[data-ui="wood"] #begin.begin-light footer :is(button, #go, #reroll, #begin-back) {
+  background: none; border: 0; border-radius: 0; box-shadow: none; min-height: 46px; padding: 8px 30px;
+  border-image: url('/assets/ui/s-btn.webp') 26 40 fill / 13px 20px stretch;
+  color: #fbe7b8; text-shadow: 0 1px 1px #000; font-weight: 800;
+}
+[data-ui="wood"] #begin.begin-light footer :is(button, #go, #reroll, #begin-back):active { border-image-source: url('/assets/ui/s-btn-down.webp'); transform: translateY(1px); }
+[data-ui="wood"] #begin.begin-light footer #go.primary { border-image-source: url('/assets/ui/s-btn-gold.webp'); color: #3a230c; text-shadow: 0 1px 0 rgba(255,240,190,.6); }
+[data-ui="wood"] #begin.begin-light footer #go:active { filter: brightness(.88); }
+[data-ui="wood"] #begin.begin-light #reroll { display: inline-flex; align-items: center; gap: 6px; }
+[data-ui="wood"] #begin.begin-light #reroll::after { content: ''; width: 1.5em; height: 1.25em; background: url('/assets/ui/s-dice.webp') center / contain no-repeat; }
+@media (max-height: 500px) {
+  [data-ui="wood"] #begin.begin-light.sheet { border-image-width: 22px; padding: 16px 18px 12px; }
+  [data-ui="wood"] #begin.begin-light h1 { padding: 4px 30px 5px; border-image-width: 10px 22px; font-size: 15px; }
+  [data-ui="wood"] #begin.begin-light .stage { padding: 9px; border-image-width: 13px; }
+  [data-ui="wood"] #begin.begin-light .stage .model { border-width: 10px; border-image-width: 10px; }
+  [data-ui="wood"] #begin.begin-light .card-draw, [data-ui="wood"] #begin.begin-light .card-draw.elite,
+  [data-ui="wood"] #begin.begin-light .card-draw[aria-pressed="true"] { padding: 8px 12px; border-image-width: 12px; }
+  [data-ui="wood"] #begin.begin-light footer :is(button, #go, #reroll, #begin-back) { min-height: 36px; padding: 5px 20px; border-image-width: 9px 14px; }
+  [data-ui="wood"] #begin.begin-light .card-draw[aria-pressed="true"] .draw-check { width: 18px; height: 28px; top: -6px; }
+}
+.finisher-banner[hidden] { display: none; }
+[data-ui="wood"] #begin.begin-light .card-draw { column-gap: 16px; }
+[data-ui="wood"] #begin.begin-light .draw-unit-face { width: 44px; height: 54px; margin-left: 4px; }
+/* every foe kind on one line in the map card: the pictures shrink rather than wrap out of sight */
+#map .map-pop .map-host-models { flex-wrap: nowrap; gap: 6px; }
+#map .map-pop .map-host-models .map-host-model { flex: 1 1 0; min-width: 0; max-width: 44px; width: auto; height: auto; aspect-ratio: 1; }
