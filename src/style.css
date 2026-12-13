@@ -4360,8 +4360,14 @@ button { font-weight: 600; letter-spacing: -0.02em; }
   #hud-relics .mini { width: 42px; height: 42px; }
   #hud-relics .mini svg { width: 36px; height: 36px; }
 }
+#hud-relic-toggle { display: none; }
 @media (pointer: coarse) {
-  #hud-relics { left: max(6px, env(safe-area-inset-left)); bottom: max(6px, env(safe-area-inset-bottom)); max-width: calc(50vw - 160px); gap: 3px; flex-wrap: wrap-reverse; }
+  #hud-relic-toggle:not([hidden]) { display: block; position: fixed; z-index: 5; left: max(6px, env(safe-area-inset-left)); bottom: max(6px, env(safe-area-inset-bottom)); pointer-events: auto;
+    min-height: 30px; padding: 4px 10px; border-radius: 8px; border: 1.5px solid #c49a50; background: linear-gradient(#4a3522, #2c1e12); color: #f3dfae; font-size: 12px; font-weight: 800; box-shadow: 0 2px 6px #0007; }
+  #hud-relic-toggle.open { background: linear-gradient(#d9ae5c, #a67b2c); color: #2b1a0b; }
+  #hud-relic-toggle.glow { animation: relic-glow 1.2s ease-out; }
+  #hud-relics.folded { display: none; }
+  #hud-relics { left: max(6px, env(safe-area-inset-left)); bottom: calc(max(6px, env(safe-area-inset-bottom)) + 36px); max-width: calc(50vw - 160px); gap: 3px; flex-wrap: wrap-reverse; }
   #hud-relics .mini { width: 26px; height: 26px; border-width: 1.5px; border-radius: 7px; }
   #hud-relics .mini svg { width: 23px; height: 23px; }
   #hud-relics .mini[data-n]::after { font-size: 9px; padding: 0 3px; right: -4px; top: -5px; }

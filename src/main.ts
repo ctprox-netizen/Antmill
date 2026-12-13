@@ -1027,6 +1027,20 @@ function relicRow(box: HTMLElement) {
   }));
   box.hidden = !army.relics.length;
 }
+/** On a touch screen the battle relics fold behind one button in the corner; a tap opens or closes them. */
+function hudRelics() {
+  relicRow($('hud-relics'));
+  const t = $('hud-relic-toggle');
+  t.hidden = !army.relics.length;
+  t.textContent = `유물 ${army.relics.length}`;
+}
+$('hud-relic-toggle').onclick = (e: Event) => {
+  e.stopPropagation();
+  const open = !$('hud-relics').classList.toggle('folded');
+  $('hud-relic-toggle').setAttribute('aria-expanded', String(open));
+  $('hud-relic-toggle').classList.toggle('open', open);
+};
+function hideHudRelics() { $('hud-relics').hidden = true; $('hud-relic-toggle').hidden = true; }
 function relicTip(r: RelicId, from: HTMLElement) {
   const tip = $('relic-tip'), d = RELICS[r];
   if (!tip.hidden && tip.dataset.r === r) { tip.hidden = true; return; }
@@ -1046,13 +1060,15 @@ function relicAtWork(r: RelicId) {
   const b = $('hud-relics').querySelector<HTMLElement>(`[data-r="${r}"]`);
   if (!b) return;
   b.classList.remove('glow'); void b.offsetWidth; b.classList.add('glow');
+  const t = $('hud-relic-toggle'), folded = !t.hidden && getComputedStyle(t).display !== 'none' && $('hud-relics').classList.contains('folded');
+  if (folded) { t.classList.remove('glow'); void t.offsetWidth; t.classList.add('glow'); }
   if (r === 'bloodFlag') b.dataset.n = `×${Math.min(5, battle.fury)}`;
   const now = performance.now();
   if (!RELIC_SAYS[r] || now - (relicSaid.get(r) ?? -1e9) < 3000) return;
   relicSaid.set(r, now);
   const pop = el('div', { className: 'relic-say' }); pop.innerHTML = RELIC_ART[r];
   pop.append(`${RELICS[r].name} · ${r === 'bloodFlag' ? `남은 아군 공격력 +${10 * Math.min(5, battle.fury)}%` : RELIC_SAYS[r]}`);
-  const at = b.getBoundingClientRect();
+  const at = (folded ? t : b).getBoundingClientRect();
   pop.style.left = `${at.left}px`; pop.style.bottom = `${innerHeight - at.top + 8}px`;
   document.body.append(pop);
   window.setTimeout(() => pop.remove(), 2200);
@@ -1466,7 +1482,7 @@ $('start').onclick = () => {
   battle = startBattle(makeIsland(islandSeed(), here()?.field ?? 'coast', army.island <= 3), army, islandSeed(), here()?.type === 'boss', here()?.elite ?? here()?.type === 'elite', here()?.goal, hostHere() ?? undefined);
   view.show(battle);
   show('hud');
-  relicRow($('hud-relics'));
+  hudRelics();
   fighting = true;
   paused = false;
   setPaused(false);
@@ -1596,7 +1612,7 @@ function startTutorial() {
   battle.tiers = battle.waves.map((w) => w.map(() => 1));
   view.show(battle);
   show('hud');
-  $('hud-relics').hidden = true;
+  hideHudRelics();
   tutorial = true;
   fighting = true;
   paused = false;
@@ -1697,7 +1713,7 @@ function startTest() {
   Object.assign(battle, { waves: [host], tiers: [tiers], powers: [powers], captain: -1, nextWave: 1, hunt: true, huts: undefined });
   view.show(battle);
   show('hud');
-  $('hud-relics').hidden = true;
+  hideHudRelics();
   $('test-quit').hidden = false;
   $('retreat-flag').hidden = true;
   testing = true;
@@ -1744,7 +1760,7 @@ $('retreat-restart').onclick = () => {
   view.show(battle);
   retreatMenu.hidden = true;
   show('hud');
-  relicRow($('hud-relics'));
+  hudRelics();
   fighting = true;
   setPaused(false);
   select([]);
