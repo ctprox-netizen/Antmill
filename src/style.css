@@ -4906,3 +4906,26 @@ button { font-weight: 600; letter-spacing: -0.02em; }
   #codex #codex-sub { gap: 5px; }
   #codex #codex-sub button { min-width: 74px; min-height: 40px; padding: 2px 8px; font-size: 13px; }
 }
+
+/* 0.97: the map purse is a painted walnut board with brass ends; the compass leaves the corner to it */
+#map .route::before { display: none; }
+[data-ui="wood"] #map .map-corner .purse {
+  display: inline-flex; flex-wrap: nowrap; align-items: center; gap: 0; margin: 0;
+  min-height: 50px; padding: 0 16px; border: 0; border-radius: 0; box-shadow: none; background: none;
+  border-image: url('/assets/ui/purse-bar.webp') 60 70 fill / 14px 16px stretch;
+  filter: drop-shadow(0 3px 4px rgba(0,0,0,.45));
+  color: #f6dc9a; font-size: 18px; font-weight: 800; line-height: 1; text-shadow: 0 1px 0 #000, 0 0 3px rgba(0,0,0,.6);
+}
+[data-ui="wood"] #map .map-corner .purse svg.ic { display: none; }
+[data-ui="wood"] #map .map-corner .purse span { display: inline-flex; align-items: center; gap: 5px; padding: 0 12px; }
+[data-ui="wood"] #map .map-corner .purse span + span { background: url('/assets/ui/purse-div.webp') left center / 5px 30px no-repeat; }
+[data-ui="wood"] #map .map-corner .purse span::before { content: ''; flex: none; width: 28px; height: 28px; background: center / contain no-repeat; }
+[data-ui="wood"] #map .map-corner .purse span:nth-child(1)::before { background-image: url('/assets/ui/p-coin.webp'); }
+[data-ui="wood"] #map .map-corner .purse span:nth-child(2)::before { background-image: url('/assets/ui/p-helm.webp'); }
+[data-ui="wood"] #map .map-corner .purse span:nth-child(3)::before { background-image: url('/assets/ui/p-relic.webp'); }
+@media (max-height: 480px) {
+  [data-ui="wood"] #map .map-corner .purse { min-height: 38px; padding: 0 10px; border-image-width: 11px 12px; font-size: 14px; }
+  [data-ui="wood"] #map .map-corner .purse span { padding: 0 8px; gap: 4px; }
+  [data-ui="wood"] #map .map-corner .purse span::before { width: 21px; height: 21px; }
+  [data-ui="wood"] #map .map-corner .purse span + span { background-size: 4px 24px; }
+}
