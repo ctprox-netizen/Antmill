@@ -19,9 +19,32 @@ import { attack, goalState, holdGround, hostFor, type Host, order, result, setFo
 const SKIRMISH_EDGE = 1.45;
 import { Preview, View, kindColor, loadAssets, portrait } from './view.ts';
 import { forget, load, noteRelic, save, seenRelics, type At } from './save.ts';
-import { Sound } from './sound.ts';
+import { Sound, type UiSound } from './sound.ts';
 
 const sfx = new Sound();
+// Menu sounds. Hiring, buying and refusals call theirs where they happen; every other press is sorted here by what it is
+// and by what it did: a tab, a step back, a menu that opened or closed, a choice made, a thing picked, or a plain press.
+const MENUS = '#settings, #share, #test, #codex, #tree, #retreat-menu, .equipment-dialog, [role="dialog"]';
+const openMenus = () => [...document.querySelectorAll<HTMLElement>(MENUS)].filter((m) => !m.hidden && m.getClientRects().length > 0).length;
+// read the press as it starts (before its handler redraws it), then hear what it did once the handler is done
+document.addEventListener('click', (e) => {
+  const t = (e.target as Element | null)?.closest?.('button, [role="button"], [role="tab"], .tap, a, .card-draw, .b-item, .slot, .foe, .place');
+  if (!t || (t as HTMLButtonElement).disabled) return;
+  const text = (t.textContent ?? '').trim();
+  const kind: UiSound | null =
+    t.closest('.tabs, .sq-tabs, #codex-tabs, #tree-tabs, #codex-sub, [role="tablist"]') ? 'tab'
+    : t.matches('#begin-back, .retreat-cancel, [data-sfx="cancel"]') || /^(취소|뒤로|아니|계속 싸우기)/.test(text) ? 'cancel'
+    : t.matches('.card-draw, .b-item, .slot, .foe, .hero-face, .tier, .equipment-item, .hire-cell, .stall-item') ? 'item'
+    : null;
+  const ok = t.matches('.primary, #go, #start') || (t.tagName === 'BUTTON' && /^(확정|구매|고용|출발|전투 시작)/.test(text));
+  const closer = /(-close|-back)$/.test(t.id) || /^(닫기|떠나기)/.test(text);
+  const before = openMenus(), at = performance.now();
+  setTimeout(() => {
+    if (sfx.uiAt >= at) return; // the press already made its own sound
+    const now = openMenus();
+    sfx.ui(kind ?? (now > before ? 'open' : now < before || closer ? 'close' : ok ? 'ok' : 'click'));
+  }, 0);
+}, true);
 
 const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
 const canvas = $<HTMLCanvasElement>('game');
@@ -52,7 +75,7 @@ const preview = new Preview($<HTMLCanvasElement>('preview'));
 $('loading').hidden = true;
 addEventListener('resize', () => view.resize());
 view.resize();
-if (import.meta.env.DEV) Object.assign(window, { game: { get battle() { return battle; }, get army() { return army; }, view, step, order, stop: (p: Place) => showStop(p), village: (p: Place) => showVillage(p), spoils: () => showSpoils(), promote: (s: Soldier) => openPromotion(s), shop: (p: Place) => openEquipmentShop(p), finish: (w: boolean) => finish(w) } });
+if (import.meta.env.DEV) Object.assign(window, { game: { get battle() { return battle; }, get army() { return army; }, view, step, order, stop: (p: Place) => showStop(p), village: (p: Place) => showVillage(p), spoils: () => showSpoils(), promote: (s: Soldier) => openPromotion(s), shop: (p: Place) => openEquipmentShop(p), finish: (w: boolean) => finish(w), sfx } });
 
 const SCREENS = ['title', 'settings', 'share', 'test', 'codex', 'begin', 'map', 'village', 'setup', 'tree', 'hud', 'end'] as const;
 function show(id: (typeof SCREENS)[number]) {
@@ -1018,10 +1041,10 @@ function villageShop(v: Place) {
     ic.style.backgroundImage = `${equipArt(id)}, radial-gradient(circle at 50% 40%, #5d4a32, #1d140b)`;
     list.append(el('button', { type: 'button', className: `stall-item tier-${item.tier}` + (armed ? ' armed' : ''), title: `${item.name} · ${item.note}`,
       onclick: () => {
-        if (!armed) { gearArmed = id; gearArmedAt = v; showVillage(v); return toast(`${item.name} · ${item.note} · 한 번 더 누르면 구매`); }
+        if (!armed) { sfx.ui('item'); gearArmed = id; gearArmedAt = v; showVillage(v); return toast(`${item.name} · ${item.note} · 한 번 더 누르면 구매`); }
         gearArmed = null;
-        if (!buyEquipment(army, id)) { showVillage(v); return toast(army.gold < item.price ? '금화가 모자란다' : '이 마을에서는 살 수 없다'); }
-        keep('here'); showVillage(v); toast(`${item.name} 구매 · 장비 보관함으로`);
+        if (!buyEquipment(army, id)) { sfx.ui('error'); showVillage(v); return toast(army.gold < item.price ? '금화가 모자란다' : '이 마을에서는 살 수 없다'); }
+        sfx.ui('ok'); keep('here'); showVillage(v); toast(`${item.name} 구매 · 장비 보관함으로`);
       } },
       ic, el('b', {}, item.name), el('small', {}, `${EQUIPMENT_TIER_NAME[item.tier]} · `, el('em', {}, String(item.price)))));
   }
@@ -1032,10 +1055,10 @@ let hireArmed = '', hireArmedAt: Place | null = null; // the cell tapped once (a
 function tapHire(v: Place, row: number, col: number) {
   const slot = hireBoard(army, v)[row][col]!;
   const u = UNITS[slot.kind], cost = slotCost(army, slot), block = slotBlock(army, slot, col), key = `${row}-${col}`;
-  if (block) { hireArmed = ''; showVillage(v); return toast(`${u.name} · ${block}`); }
-  if (hireArmed !== key || hireArmedAt !== v) { hireArmed = key; hireArmedAt = v; showVillage(v); return toast(`${u.name} · 금 ${cost} · 한 번 더 누르면 고용`); }
+  if (block) { sfx.ui('error'); hireArmed = ''; showVillage(v); return toast(`${u.name} · ${block}`); }
+  if (hireArmed !== key || hireArmedAt !== v) { sfx.ui('item'); hireArmed = key; hireArmedAt = v; showVillage(v); return toast(`${u.name} · 금 ${cost} · 한 번 더 누르면 고용`); }
   hireArmed = '';
-  if (hireSlot(army, v, row, col)) { keep('here'); showVillage(v); toast(`${u.name} 고용`); }
+  if (hireSlot(army, v, row, col)) { sfx.ui('ok'); keep('here'); showVillage(v); toast(`${u.name} 고용`); }
 }
 /** A camp or a meeting on the road: two choices, one to take. The village panel shows it. */
 function showStop(p: Place, said = '') {
@@ -1440,7 +1463,7 @@ function openEquipment() {
     const on = x.equipment === id, other = x.equipment && !on ? EQUIPMENT[x.equipment].name : '';
     list.append(el('button', { type: 'button', className: 'gear-wearer' + (on ? ' selected' : ''), onclick: () => {
      if (on) unequipEquipment(army, x.id);
-     else if (!equipEquipment(army, x.id, id)) { toast('남은 것이 없다. 다른 병사에게서 먼저 벗긴다.'); return; }
+     else if (!equipEquipment(army, x.id, id)) { sfx.ui('error'); toast('남은 것이 없다. 다른 병사에게서 먼저 벗긴다.'); return; }
      keep(); renderSetup(); render();
     } }, el('img', { src: portrait(x.kind, 0, UNITS[x.kind].mounted ? 2.4 : 3.3), alt: '' }),
      el('span', {}, el('b', {}, UNITS[x.kind].name), el('small', {}, on ? '착용중' : other ? `${other} 착용` : (x.squad ? `${x.squad}부대` : '대기')))));
@@ -2277,7 +2300,7 @@ function selectedHold(): boolean | null {
 /** 위치 사수 on or off for the selection: on, they stand their ground and strike only what comes into reach. */
 function toggleHold() {
   const ids = battle.units.filter((u) => view.selected.has(u.id) && !u.fallen && u.side === 'ally').map((u) => u.id);
-  if (!ids.length) { toast('먼저 아군을 고르세요'); return; }
+  if (!ids.length) { sfx.ui('error'); toast('먼저 아군을 고르세요'); return; }
   const on = selectedHold() !== true;
   holdGround(battle, ids, on);
   updateHud();
@@ -2292,7 +2315,7 @@ function selectedForm(): Formation | null {
 function formMenu() {
   if (document.getElementById('form-menu')) { document.getElementById('form-menu')!.remove(); return; }
   const ids = battle.units.filter((u) => view.selected.has(u.id) && !u.fallen && u.side === 'ally').map((u) => u.id);
-  if (!ids.length) { toast('먼저 아군을 고르세요'); return; }
+  if (!ids.length) { sfx.ui('error'); toast('먼저 아군을 고르세요'); return; }
   const now = selectedForm();
   const menu = el('div', { id: 'form-menu' }, ...FORMATION_LIST.map((f: Formation) => {
     const b = el('button', { onclick: (ev: Event) => {
