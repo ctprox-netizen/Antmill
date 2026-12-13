@@ -5025,3 +5025,88 @@ button { font-weight: 600; letter-spacing: -0.02em; }
 /* every foe kind on one line in the map card: the pictures shrink rather than wrap out of sight */
 #map .map-pop .map-host-models { flex-wrap: nowrap; gap: 6px; }
 #map .map-pop .map-host-models .map-host-model { flex: 1 1 0; min-width: 0; max-width: 44px; width: auto; height: auto; aspect-ratio: 1; }
+
+/* 0.98: road meetings, painted — walnut panel, brass nameplate, a framed picture of the place, plaques with icon sockets */
+[data-ui="wood"] #village.road-event.sheet {
+  background: none; border: 0; border-radius: 0; box-shadow: none;
+  border-image: url('/assets/ui/s-panel.webp') 64 fill / 34px stretch;
+  filter: drop-shadow(0 6px 14px rgba(0,0,0,.5)); padding: 24px 30px 20px;
+}
+[data-ui="wood"] #village.road-event #village-title {
+  align-self: flex-start; width: max-content; max-width: 100%; margin: 0; padding: 6px 46px 7px;
+  border-image: url('/assets/ui/s-title.webp') 30 64 fill / 15px 34px stretch;
+  color: #f6dc9a; text-shadow: 0 2px 2px #120a04;
+}
+[data-ui="wood"] #village.road-event #village-text { color: #ecd6a4; text-shadow: 0 1px 2px #000; }
+[data-ui="wood"] #village.road-event .event-scene.event-art {
+  height: clamp(120px, 30vh, 230px); padding: 0; border: 0; border-radius: 0; box-shadow: none; background: #1c140c; overflow: visible;
+}
+[data-ui="wood"] #village.road-event .event-illustration {
+  position: absolute; inset: 6px; width: calc(100% - 12px); height: calc(100% - 12px); object-fit: cover; object-position: center 62%;
+}
+[data-ui="wood"] #village.road-event .event-scene.event-art::after {
+  content: ''; position: absolute; inset: 0; pointer-events: none;
+  border-style: solid; border-width: 14px; border-image: url('/assets/ui/ev-frame.webp') 40 / 14px stretch;
+  filter: drop-shadow(0 2px 3px rgba(0,0,0,.5));
+}
+[data-ui="wood"] #village.road-event .event-scene-copy {
+  background: none; border: 0; border-radius: 0; box-shadow: none; padding: 14px 18px;
+  border-image: url('/assets/ui/s-board.webp') 40 fill / 18px stretch;
+}
+[data-ui="wood"] #village.road-event .event-scene-copy > span { display: none; }
+[data-ui="wood"] #village.road-event .event-scene-copy small { color: #f3d48c; font-size: 12px; text-shadow: 0 1px 1px #000; }
+[data-ui="wood"] #village.road-event .event-scene-copy b { color: #fff3d6; font-size: 15px; text-shadow: 0 1px 2px #000; }
+[data-ui="wood"] #village.road-event .event-choice {
+  position: relative; display: flex; align-items: center; gap: 0; min-height: 64px; padding: 6px 16px 6px 74px;
+  background: none; border: 0; border-radius: 0; box-shadow: none; color: #f6e5bd;
+  border-image: url('/assets/ui/ev-plate.webp') 20 30 20 112 fill / 12px 18px 12px 68px stretch;
+  filter: drop-shadow(0 2px 3px rgba(0,0,0,.45));
+}
+[data-ui="wood"] #village.road-event .event-choice:not(:disabled):is(:hover, :active) {
+  border-image-source: url('/assets/ui/ev-plate-on.webp'); border-image-slice: 24 34 24 116 fill;
+}
+[data-ui="wood"] #village.road-event .event-choice:disabled { opacity: 1; border-image-source: url('/assets/ui/ev-plate-off.webp'); color: #9a9184; }
+[data-ui="wood"] #village.road-event .event-choice:disabled .event-choice-mark { filter: grayscale(1) brightness(.7); }
+[data-ui="wood"] #village.road-event .event-choice b { color: #fff0cc; font-size: 15px; text-shadow: 0 1px 1px #000; }
+[data-ui="wood"] #village.road-event .event-choice small { color: #e9d3a4; font-size: 12px; text-shadow: 0 1px 1px #000; }
+[data-ui="wood"] #village.road-event .event-choice-arrow { display: none; }
+[data-ui="wood"] #village.road-event .event-choice-mark[class*="ev-ic-"] {
+  position: absolute; left: 3px; top: 50%; width: 58px; height: 58px; transform: translateY(-50%);
+  border: 0; border-radius: 50%; background: center / contain no-repeat; color: transparent; font-size: 0;
+}
+[data-ui="wood"] #village.road-event .event-choice .event-choice-mark.ev-ic-take { background-image: url('/assets/ui/ev-take.webp'); }
+[data-ui="wood"] #village.road-event .event-choice .event-choice-mark.ev-ic-sell { background-image: url('/assets/ui/ev-sell.webp'); }
+[data-ui="wood"] #village.road-event .event-choice .event-choice-mark.ev-ic-recruit { background-image: url('/assets/ui/ev-recruit.webp'); }
+[data-ui="wood"] #village.road-event .event-choice .event-choice-mark.ev-ic-food { background-image: url('/assets/ui/ev-food.webp'); }
+[data-ui="wood"] #village.road-event .event-choice .event-choice-mark.ev-ic-pray { background-image: url('/assets/ui/ev-pray.webp'); }
+[data-ui="wood"] #village.road-event .event-choice .event-choice-mark.ev-ic-loot { background-image: url('/assets/ui/ev-loot.webp'); }
+[data-ui="wood"] #village.road-event .event-spent { background: none; border: 0; border-image: url('/assets/ui/s-board.webp') 40 fill / 18px stretch; color: #ecd6a4; }
+[data-ui="wood"] #village.road-event footer #village-gold { color: #f6dc9a; text-shadow: 0 1px 2px #000; }
+[data-ui="wood"] #village.road-event footer #leave {
+  background: none; border: 0; border-radius: 0; box-shadow: none; min-height: 42px; padding: 6px 34px;
+  border-image: url('/assets/ui/s-btn-gold.webp') 26 40 fill / 13px 20px stretch; color: #3a230c; font-weight: 800;
+  text-shadow: 0 1px 0 rgba(255,240,190,.6);
+}
+[data-ui="wood"] #village.road-event footer #leave:active { filter: brightness(.88); transform: translateY(1px); }
+@media (max-height: 500px) {
+  [data-ui="wood"] #village.road-event.sheet { border-image-width: 22px; padding: 14px 18px 10px; }
+  [data-ui="wood"] #village.road-event #village-title { padding: 3px 30px 4px; border-image-width: 10px 22px; font-size: 15px; }
+  [data-ui="wood"] #village.road-event .event-scene.event-art { height: clamp(86px, 27vh, 120px); }
+  [data-ui="wood"] #village.road-event .event-scene.event-art::after { border-width: 9px; border-image-width: 9px; }
+  [data-ui="wood"] #village.road-event .event-illustration { inset: 4px; width: calc(100% - 8px); height: calc(100% - 8px); }
+  [data-ui="wood"] #village.road-event .event-scene-copy { padding: 9px 12px; border-image-width: 12px; }
+  [data-ui="wood"] #village.road-event .event-scene-copy b { font-size: 12px; }
+  [data-ui="wood"] #village.road-event .event-scene-copy small { font-size: 10px; }
+  [data-ui="wood"] #village.road-event .event-choice { min-height: 46px; padding: 4px 12px 4px 54px; border-image-width: 9px 12px 9px 50px; }
+  [data-ui="wood"] #village.road-event .event-choice-mark[class*="ev-ic-"] { width: 42px; height: 42px; left: 2px; }
+  [data-ui="wood"] #village.road-event .event-choice b { font-size: 12px; }
+  [data-ui="wood"] #village.road-event .event-choice small { font-size: 10px; }
+  [data-ui="wood"] #village.road-event footer #leave { min-height: 34px; padding: 4px 24px; border-image-width: 9px 14px; }
+}
+[data-ui="wood"] #village.road-event #village-text { margin: 0; }
+[data-ui="wood"] #village.road-event #village-hire { flex: 1 1 auto; min-height: 0; }
+@media (max-height: 500px) {
+  [data-ui="wood"] #village.road-event.sheet { gap: 5px; }
+  [data-ui="wood"] #village.road-event #village-text { font-size: 12px; }
+  [data-ui="wood"] #village.road-event .event-scene.event-art { height: clamp(70px, 22vh, 96px); }
+}
