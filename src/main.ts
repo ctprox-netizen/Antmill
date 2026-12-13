@@ -320,6 +320,15 @@ $('codex-close').onclick = () => show('title');
 const equipArt = (id: string) => `url("${import.meta.env.BASE_URL}assets/equipment/${id}.webp")`;
 let codexTab: 'units' | 'heroes' | 'dead' | 'relics' | 'equipment' = 'units';
 const DEAD: UnitKind[] = ['skeleton', 'charger', 'shieldSkel', 'archerSkel', 'armoredSkel', 'spearSkel', 'shaman', 'general'];
+/** The whole promotion tree on one page: shrink it to the space it has, never grow it. */
+function fitCodexTree() {
+  const body = $('codex-body'), tree = body.querySelector<HTMLElement>('.tree');
+  if (!tree || $('codex').hidden) return;
+  tree.style.zoom = '1';
+  const k = Math.min(1, (body.clientWidth - 4) / tree.scrollWidth, (body.clientHeight - 4) / tree.scrollHeight);
+  tree.style.zoom = k < 1 ? k.toFixed(3) : '';
+}
+window.addEventListener('resize', () => requestAnimationFrame(fitCodexTree));
 function renderCodex() {
   $('codex-tabs').replaceChildren(...([['units', '병종'], ['heroes', '장수'], ['dead', '망자'], ['relics', '유물'], ['equipment', '장비']] as const).map(([t, name]) =>
     el('button', { className: t === codexTab ? 'on' : '', onclick: () => { codexTab = t; renderCodex(); } }, name)));
@@ -335,6 +344,7 @@ function renderCodex() {
     $('codex-sub').hidden = false;
     $('codex-sub').replaceChildren(...originTabs(renderCodex));
     $('codex-body').replaceChildren(el('div', { className: 'tree' }, treeOf(treeOrigin)));
+    requestAnimationFrame(fitCodexTree);
   } else if (codexTab === 'relics') {
     // every relic: those ever taken on this device show what they are, the rest only their shape
     const seen = seenRelics(localStorage);
