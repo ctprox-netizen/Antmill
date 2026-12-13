@@ -10,7 +10,7 @@ export default defineConfig({
     VitePWA({
       registerType: 'prompt',
       injectRegister: null,
-      workbox: { globPatterns: ['**/*.{js,css,html,glb,png}'], maximumFileSizeToCacheInBytes: 5_000_000 },
+      workbox: { globPatterns: ['**/*.{js,css,html,glb,png,webp}'], maximumFileSizeToCacheInBytes: 5_000_000 },
       manifest: {
         name: 'Isles',
         short_name: 'Isles',

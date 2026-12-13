@@ -316,6 +316,8 @@ $('title-codex').onclick = () => { show('codex'); renderCodex(); };
 $('codex-close').onclick = () => show('title');
 
 // ---------- the codex: every hero with its skill choices, every kind of the dead by tier ----------
+/** One piece of equipment's picture (public/assets/equipment/<id>.webp). */
+const equipArt = (id: string) => `url("${import.meta.env.BASE_URL}assets/equipment/${id}.webp")`;
 let codexTab: 'units' | 'heroes' | 'dead' | 'relics' | 'equipment' = 'units';
 const DEAD: UnitKind[] = ['skeleton', 'charger', 'shieldSkel', 'archerSkel', 'armoredSkel', 'spearSkel', 'shaman', 'general'];
 function renderCodex() {
@@ -366,10 +368,10 @@ function renderCodex() {
       ...(s.shield !== undefined ? [`원거리 피해 ${Math.round((1 - s.shield) * 100)}% 감소`] : []),
     ];
     const openEquipmentDetail = (id: typeof EQUIPMENT_LIST[number]) => {
-      const item = EQUIPMENT[id], index = EQUIPMENT_LIST.indexOf(id);
+      const item = EQUIPMENT[id];
       const overlay = el('div', { className: 'equipment-detail-overlay', role: 'presentation' });
       const icon = el('div', { className: `equipment-icon tier-${item.tier}`, ariaHidden: 'true' });
-      icon.style.backgroundPosition = `${-(index % 6) * 56 + 2}px ${-Math.floor(index / 6) * 56 + 2}px`;
+      icon.style.backgroundImage = equipArt(id);
       const detail = el('section', { className: 'equipment-detail-dialog', role: 'dialog', ariaModal: 'true', ariaLabel: item.name });
       const close = () => { overlay.remove(); document.removeEventListener('keydown', onKey); };
       const onKey = (event: KeyboardEvent) => { if (event.key === 'Escape') close(); };
@@ -391,14 +393,14 @@ function renderCodex() {
       closeButton.focus();
     };
     $('codex-body').className = 'codex equipment-icon-book';
-    $('codex-body').replaceChildren(...EQUIPMENT_LIST.map((id, index) => {
+    $('codex-body').replaceChildren(...EQUIPMENT_LIST.map((id) => {
       const item = EQUIPMENT[id];
       const tile = el('button', { type: 'button', className: `equipment-icon-tile tier-${item.tier}`,
         ariaLabel: `${item.name} · ${EQUIPMENT_TIER_NAME[item.tier]}`,
         title: `${item.name} · ${EQUIPMENT_TIER_NAME[item.tier]}`,
         onclick: () => openEquipmentDetail(id) });
       const tileIcon = el('span', { className: 'equipment-icon', ariaHidden: 'true' });
-      tileIcon.style.backgroundPosition = `${-(index % 6) * 48}px ${-Math.floor(index / 6) * 48}px`;
+      tileIcon.style.backgroundImage = equipArt(id);
       tile.append(tileIcon);
       return tile;
     }));
