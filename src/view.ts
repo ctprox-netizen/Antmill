@@ -1646,6 +1646,8 @@ export function portrait(kind: UnitKind, tier = 0, scale = 2.4, look = 0): strin
   if (!still) {
     const r = new THREE.WebGLRenderer({ antialias: true, alpha: true, preserveDrawingBuffer: true });
     r.setSize(128, 128);
+    // if the phone takes the picture renderer's GPU context away, drop the blank pictures and start afresh next time
+    r.domElement.addEventListener('webglcontextlost', () => { stills.clear(); still = null; r.dispose(); });
     const scene = new THREE.Scene();
     scene.add(new THREE.HemisphereLight('#ffffff', '#55606a', 2));
     const key = new THREE.DirectionalLight('#ffffff', 2);

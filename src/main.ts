@@ -321,13 +321,17 @@ $('codex-close').onclick = () => show('title');
 const equipArt = (id: string) => `url("${import.meta.env.BASE_URL}assets/equipment/${id}.webp")`;
 let codexTab: 'units' | 'heroes' | 'dead' | 'relics' | 'equipment' = 'units';
 const DEAD: UnitKind[] = ['skeleton', 'charger', 'shieldSkel', 'archerSkel', 'armoredSkel', 'spearSkel', 'shaman', 'general'];
-/** The whole promotion tree on one page: shrink it to the space it has, never grow it. */
+/** The whole promotion tree on one page: scaled to the space it has, shrunk on a phone, grown (to a point) on a wide screen. */
+function fitTree(box: HTMLElement | null, space: HTMLElement | null = box) {
+  const root = box?.querySelector<HTMLElement>(':scope > .br');
+  if (!box || !space || !root || !space.clientWidth) return;
+  root.style.zoom = '1';
+  const k = Math.min(1.8, (space.clientWidth - 12) / root.scrollWidth, (space.clientHeight - 12) / root.scrollHeight);
+  root.style.zoom = Math.abs(k - 1) > .02 ? k.toFixed(3) : '';
+}
 function fitCodexTree() {
-  const body = $('codex-body'), tree = body.querySelector<HTMLElement>('.tree');
-  if (!tree || $('codex').hidden) return;
-  tree.style.zoom = '1';
-  const k = Math.min(1, (body.clientWidth - 4) / tree.scrollWidth, (body.clientHeight - 4) / tree.scrollHeight);
-  tree.style.zoom = k < 1 ? k.toFixed(3) : '';
+  if (!$('codex').hidden) fitTree($('codex-body').querySelector<HTMLElement>('.tree'), $('codex-body'));
+  if (!$('tree').hidden) fitTree($('tree-body'));
 }
 window.addEventListener('resize', () => requestAnimationFrame(fitCodexTree));
 function renderCodex() {
@@ -1306,6 +1310,7 @@ $('tree-close').onclick = () => (treeFromTitle ? show('title') : backToRoster())
 function renderTree() {
   $('tree-tabs').replaceChildren(...originTabs(renderTree));
   $('tree-body').replaceChildren(treeOf(treeOrigin));
+  requestAnimationFrame(fitCodexTree);
 }
 const originTabs = (redo: () => void) => (Object.keys(ORIGINS) as (keyof typeof ORIGINS)[]).map((o) =>
   el('button', { className: o === treeOrigin ? 'on' : '', onclick: () => { treeOrigin = o; redo(); } }, ORIGINS[o].name));
