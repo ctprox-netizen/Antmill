@@ -5727,3 +5727,122 @@ body:has(#setup:not([hidden])) #game { visibility: hidden; }
   #hud #isle small { font-size: 13px; }
   #hud #stance .uc small, #hud #cards .uc small { font-size: 12px; }
 }
+
+/* 0.107: painted sheets — the village hire board, the retreat dialog and the defeat screen */
+/* village: slot cards, people cards, the stall, its wares and the footer buttons */
+[data-ui="wood"] #village .hire-cell { border: 0; border-radius: 0; box-shadow: none; background: none; border-image: url('/assets/ui/zv-slot.webp') 34 fill / 11px stretch; }
+[data-ui="wood"] #village .hire-cell.empty, [data-ui="wood"] #village .hire-cell.sold, [data-ui="wood"] #village .hire-cell.blocked { background: none; border-image-source: url('/assets/ui/zv-slot-off.webp'); border-image-slice: 22 fill; border-image-width: 8px; }
+[data-ui="wood"] #village .hire-cell.empty { opacity: .55; }
+[data-ui="wood"] #village .hire-cell.armed, [data-ui="wood"] #village .hire-cell:not(.empty):not(.sold):hover { outline: 0; border-image-source: url('/assets/ui/zv-slot-hi.webp'); box-shadow: none; filter: drop-shadow(0 0 6px rgba(255, 212, 92, .55)); }
+[data-ui="wood"] #village .hire-people { border: 0; border-radius: 0; box-shadow: none; background: url('/assets/ui/zv-people.webp') center / 100% 100% no-repeat; position: relative; justify-content: flex-end; padding: 0 6px 10%; }
+[data-ui="wood"] #village .hire-people img { position: absolute; left: 50%; top: 28%; transform: translate(-50%, -50%); width: auto; height: 34%; aspect-ratio: 1; border: 0; background: radial-gradient(circle at 50% 40%, #5d7478, #253a3d); }
+[data-ui="wood"] #village .hire-people.home { filter: drop-shadow(0 0 6px rgba(255, 212, 92, .6)); }
+[data-ui="wood"] #village .hire-people b, [data-ui="wood"] #village .hire-people small { text-shadow: 0 1px 2px #000; }
+[data-ui="wood"] #village .stall { border: 0; border-radius: 0; background: none; border-image: url('/assets/ui/zv-stall.webp') 50 24 26 24 fill / 30px 13px 14px 13px stretch; padding: 34px 12px 14px; }
+[data-ui="wood"] #village .stall h3::before { display: none; }
+[data-ui="wood"] #village .stall h3 { margin-top: -2px; }
+[data-ui="wood"] #village .stall-item { position: relative; border: 0; border-radius: 0; box-shadow: none; background: url('/assets/ui/zv-row.webp') center / 100% 100% no-repeat; grid-template-columns: 31% minmax(0, 1fr); padding: 6px 10px 6px 0; min-height: 58px; }
+[data-ui="wood"] #village .stall-item.armed { background-image: url('/assets/ui/zv-row-hi.webp'); box-shadow: none; filter: drop-shadow(0 0 5px rgba(255, 212, 92, .5)); }
+[data-ui="wood"] #village .stall-item .equipment-icon { justify-self: center; width: auto; height: 70%; min-height: 30px; aspect-ratio: 1; border: 0; border-radius: 50%; background-size: 80% 80%, cover; }
+[data-ui="wood"] #village .stall-item b, [data-ui="wood"] #village .stall-item small { padding-left: 6px; text-shadow: 0 1px 2px #000; }
+[data-ui="wood"] #village.village-recruit footer #leave, [data-ui="wood"] #village #village-tree-btn { border: 0; border-radius: 0; box-shadow: none; background: none; border-image: url('/assets/ui/zv-btn.webp') 20 36 fill / 10px 18px stretch; padding: 8px 26px; color: #f6e6c0; text-shadow: 0 1px 2px #000; }
+[data-ui="wood"] #village.village-recruit footer #leave:hover, [data-ui="wood"] #village #village-tree-btn:hover { border-image-source: url('/assets/ui/zv-btn-hi.webp'); color: #3a2410; text-shadow: none; }
+[data-ui="wood"] #village #village-tree-btn::before, [data-ui="wood"] #village #village-tree-btn::after { display: none; }
+
+/* retreat: a tall oak board, the white-flag medallion, socket rows and a brass bar */
+[data-ui="wood"] .retreat-sheet { border: 0; border-radius: 0; box-shadow: none; background: none; border-image: url('/assets/ui/zr-panel.webp') 70 fill / 30px stretch; padding: 30px 30px 26px; filter: drop-shadow(0 12px 30px rgba(0,0,0,.6)); }
+[data-ui="wood"] .retreat-crest { width: 76px; height: 76px; background-image: url('/assets/ui/zr-crest.webp'); }
+[data-ui="wood"] .retreat-actions button { border: 0; border-radius: 0; background: url('/assets/ui/zr-row.webp') center / 100% 100% no-repeat; grid-template-columns: 24% 1fr; min-height: 60px; padding: 6px 14px 6px 0; }
+[data-ui="wood"] .retreat-actions button:hover, [data-ui="wood"] .retreat-actions button:active { background-image: url('/assets/ui/zr-row-hi.webp'); }
+[data-ui="wood"] .retreat-actions button > span { justify-self: center; width: 40px; height: 40px; color: transparent; font-size: 0; text-shadow: none; background: center / contain no-repeat; }
+[data-ui="wood"] #retreat-restart > span { background-image: url('/assets/ui/zr-i-restart.webp'); }
+[data-ui="wood"] #retreat-map > span { background-image: url('/assets/ui/zr-i-map.webp'); }
+[data-ui="wood"] #retreat-title > span { background-image: url('/assets/ui/zr-i-home.webp'); }
+[data-ui="wood"] .retreat-actions button > b, [data-ui="wood"] .retreat-actions button > small { padding-left: 10px; text-shadow: 0 1px 2px #000; }
+[data-ui="wood"] .retreat-cancel { border: 0; border-radius: 0; box-shadow: none; background: none; border-image: url('/assets/ui/zr-btn.webp') 18 40 fill / 9px 20px stretch; color: #3a2410; font-weight: 800; text-shadow: 0 1px 0 #f7e1a0; min-height: 46px; }
+@media (max-height: 500px) {
+  [data-ui="wood"] .retreat-sheet { border-image-width: 20px; padding: 16px 20px 14px; }
+  [data-ui="wood"] .retreat-crest { width: 44px; height: 44px; }
+  [data-ui="wood"] .retreat-actions button { min-height: 46px; }
+  [data-ui="wood"] .retreat-actions button > span { width: 30px; height: 30px; }
+  [data-ui="wood"] .retreat-cancel { min-height: 36px; }
+}
+
+/* defeat: a scorched, iron-banded board, the broken shield over its title, iron buttons */
+[data-ui="wood"] #end.lost { border: 0; border-radius: 0; box-shadow: none; background: none; border-image: url('/assets/ui/zd-panel.webp') 64 fill / 28px stretch; padding: 70px 34px 24px; filter: drop-shadow(0 12px 30px rgba(0,0,0,.6)); overflow: visible; }
+[data-ui="wood"] #end.lost::before { content: ''; position: absolute; left: 50%; top: -58px; width: 96px; height: 133px; transform: translateX(-50%); background: url('/assets/ui/zd-crest.webp') center / contain no-repeat; filter: drop-shadow(0 4px 6px rgba(0,0,0,.6)); pointer-events: none; }
+[data-ui="wood"] #end.lost h1 { margin: 0 auto 8px; padding: 10px 56px 14px; background: url('/assets/ui/zd-ribbon.webp') center / 100% 100% no-repeat; color: #f6e2c0; text-shadow: 0 2px 3px #000; border: 0; }
+[data-ui="wood"] #end.lost h1::before, [data-ui="wood"] #end.lost h1::after { display: none; }
+[data-ui="wood"] #end.lost footer button { border: 0; border-radius: 0; box-shadow: none; background: none; border-image: url('/assets/ui/zd-btn.webp') 20 32 fill / 10px 16px stretch; color: #eadbb8; text-shadow: 0 1px 2px #000; padding: 8px 22px 8px 18px; display: inline-flex; align-items: center; gap: 6px; }
+[data-ui="wood"] #end.lost footer button.primary { border-image-source: url('/assets/ui/zd-btn-hi.webp'); color: #ffe6b8; }
+[data-ui="wood"] #end.lost footer button svg.ic { display: none; }
+[data-ui="wood"] #end.lost footer button::before { content: ''; flex: none; width: 22px; height: 22px; background: center / contain no-repeat; }
+[data-ui="wood"] #end.lost #retry::before { background-image: url('/assets/ui/zd-i-retry.webp'); }
+[data-ui="wood"] #end.lost #again::before { background-image: url('/assets/ui/zd-i-home.webp'); }
+[data-ui="wood"] #end.lost #give-up::before { background-image: url('/assets/ui/zd-i-flag.webp'); }
+[data-ui="wood"] #end.lost #next::before { background-image: url('/assets/ui/zd-i-scroll.webp'); }
+@media (max-height: 500px) {
+  [data-ui="wood"] #end.lost { border-image-width: 18px; padding: 44px 20px 14px; }
+  [data-ui="wood"] #end.lost::before { top: -34px; width: 58px; height: 80px; }
+  [data-ui="wood"] #end.lost h1 { padding: 6px 40px 9px; }
+}
+[data-ui="wood"] #end.lost { min-width: min(440px, calc(100vw - 32px)); padding-bottom: 38px; }
+@media (max-height: 500px) {
+  [data-ui="wood"] #village .stall { flex-basis: 150px; border-image-width: 20px 9px 10px 9px; padding: 22px 7px 8px; }
+  [data-ui="wood"] #village .stall h3 { font-size: 11px; }
+  [data-ui="wood"] #village .stall-item { min-height: 40px; padding: 3px 6px 3px 0; grid-template-columns: 30% minmax(0, 1fr); }
+  [data-ui="wood"] #village .stall-item b { font-size: 10.5px; padding-left: 3px; } [data-ui="wood"] #village .stall-item small { font-size: 9px; padding-left: 3px; }
+  [data-ui="wood"] #village .stall-list { gap: 3px; }
+  [data-ui="wood"] #end.lost { padding-bottom: 24px; }
+}
+/* PC codex: bigger tabs, 닫기 at the top right, the tree in the middle of its space */
+@media (min-width:1100px) and (min-height:650px) and (pointer:fine) {
+  #codex.panel.sheet:not([hidden]) { column-gap: 16px; }
+  #codex #codex-tabs { gap: 10px; }
+  #codex #codex-tabs button, #codex #codex-sub button { min-width: 108px; min-height: 52px; padding: 6px 16px; font-size: 17px; }
+  [data-ui="wood"] #codex #codex-tabs button, [data-ui="wood"] #codex #codex-sub button { border-image-width: 12px; }
+  #codex #codex-close { position: absolute; grid-area: auto; top: 22px; right: 26px; width: auto; min-width: 96px; min-height: 46px; font-size: 16px; z-index: 2; }
+  #codex #codex-hint { margin-right: 130px; font-size: 14px; }
+  #codex #codex-title { font-size: 22px; }
+  #codex-body .tree { display: flex; justify-content: center; align-items: center; }
+  #codex-body.units { overflow: visible !important; } #codex-body.units .tree { transform: translateX(-110px); } /* centred on the whole board, not just the space beside the tabs */
+}
+/* village fixes: the kind's name inside the frame, the people portrait inside its medallion, ware icons inside their sockets */
+[data-ui="wood"] #village .hire-cell .hire-tier { top: 9%; left: 10%; right: 10%; text-align: center; }
+[data-ui="wood"] #village .hire-cell { padding-bottom: 8%; }
+[data-ui="wood"] #village .hire-cell img { top: 20%; height: 60%; }
+[data-ui="wood"] #village .hire-people img { top: 27.5%; height: 22%; max-height: 40px; border-radius: 50%; background: none; object-fit: cover; object-position: center 20%; }
+[data-ui="wood"] #village .hire-people { background-size: 100% 100%; }
+[data-ui="wood"] #village .stall-item .equipment-icon { height: 56%; min-height: 24px; justify-self: center; margin-left: 4%; }
+@media (max-height: 500px) {
+  [data-ui="wood"] #village .stall { flex-basis: 170px; }
+  [data-ui="wood"] #village .stall-item { min-height: 0; height: 46px; flex: 0 0 auto; }
+  [data-ui="wood"] #village .hire-cell .hire-tier { font-size: 8px; top: 8%; }
+}
+[data-ui="wood"] #village .hire-people img { height: 27%; max-height: 52px; }
+@media (max-height: 500px) { [data-ui="wood"] #village .hire-cell .hire-tier { top: 12%; } [data-ui="wood"] #village .hire-cell img { top: 26%; height: 52%; } }
+/* socket rows: the brass ring keeps its shape (left slice scales with the row height), only the plank stretches; the icon sits on the ring's centre */
+[data-ui="wood"] .retreat-actions button { --h: 60px; height: var(--h); min-height: 0; background: none; border-image: url('/assets/ui/zr-row.webp') 0 30 0 118 fill / 0 calc(var(--h) * 30 / 96) 0 calc(var(--h) * 118 / 96) stretch; grid-template-columns: calc(var(--h) * 134 / 96) 1fr; column-gap: 0; padding: 0 14px 0 0; }
+[data-ui="wood"] .retreat-actions button:hover, [data-ui="wood"] .retreat-actions button:active { background: none; border-image-source: url('/assets/ui/zr-row-hi.webp'); }
+[data-ui="wood"] .retreat-actions button > span { width: calc(var(--h) * .5); height: calc(var(--h) * .5); }
+[data-ui="wood"] .retreat-actions button > b, [data-ui="wood"] .retreat-actions button > small { padding-left: 8px; }
+[data-ui="wood"] #village .stall-item { --h: 58px; height: var(--h); min-height: 0; flex: 0 0 auto; background: none; border-image: url('/assets/ui/zv-row.webp') 0 40 0 142 fill / 0 calc(var(--h) * 40 / 131) 0 calc(var(--h) * 142 / 131) stretch; grid-template-columns: calc(var(--h) * 155 / 131) minmax(0, 1fr); column-gap: 0; padding: 0 calc(var(--h) * 40 / 131) 0 0; }
+[data-ui="wood"] #village .stall-item.armed { background: none; border-image-source: url('/assets/ui/zv-row-hi.webp'); }
+[data-ui="wood"] #village .stall-item .equipment-icon { height: calc(var(--h) * .46); width: calc(var(--h) * .46); min-height: 0; margin: 0; justify-self: center; }
+@media (max-height: 500px) {
+  [data-ui="wood"] .retreat-actions button { --h: 46px; }
+  [data-ui="wood"] #village .stall-item { --h: 46px; }
+}
+/* the name and the note sit together inside the inner plank, clear of the frame */
+[data-ui="wood"] .retreat-actions button { --h: 66px; align-content: center; row-gap: 3px; }
+[data-ui="wood"] .retreat-actions button > b { font-size: 14px; line-height: 1.15; align-self: end; }
+[data-ui="wood"] .retreat-actions button > small { font-size: 10.5px; line-height: 1.15; align-self: start; }
+[data-ui="wood"] #village .stall-item { --h: 62px; align-content: center; row-gap: 2px; }
+[data-ui="wood"] #village .stall-item b { font-size: 12.5px; line-height: 1.15; align-self: end; }
+[data-ui="wood"] #village .stall-item small { font-size: 10.5px; line-height: 1.15; align-self: start; }
+@media (max-height: 500px) {
+  [data-ui="wood"] .retreat-actions button { --h: 50px; row-gap: 1px; }
+  [data-ui="wood"] .retreat-actions button > b { font-size: 12px; } [data-ui="wood"] .retreat-actions button > small { font-size: 9px; }
+  [data-ui="wood"] #village .stall-item { --h: 48px; row-gap: 1px; }
+  [data-ui="wood"] #village .stall-item b { font-size: 10.5px; } [data-ui="wood"] #village .stall-item small { font-size: 8.5px; }
+}
