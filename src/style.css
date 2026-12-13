@@ -5110,3 +5110,64 @@ button { font-weight: 600; letter-spacing: -0.02em; }
   [data-ui="wood"] #village.road-event #village-text { font-size: 12px; }
   [data-ui="wood"] #village.road-event .event-scene.event-art { height: clamp(70px, 22vh, 96px); }
 }
+
+/* 0.99: the muster before battle — everything but the roster stands in a right-hand column
+   (purse on top, island and foes under it, the three buttons at the foot), so the roster gets the whole height */
+#setup.sheet.wide:not([hidden]) {
+  display: grid; grid-template-columns: minmax(0, 1fr) clamp(170px, 24%, 280px);
+  grid-template-rows: auto auto minmax(0, 1fr) auto auto auto; column-gap: 12px; row-gap: 8px;
+}
+#setup.sheet.wide > .roster { grid-column: 1; grid-row: 1 / -1; min-height: 0; height: 100%; }
+#setup.sheet.wide > footer { display: contents; }
+#setup.sheet.wide #gold { grid-column: 2; grid-row: 1; justify-self: stretch; margin: 0; }
+#setup.sheet.wide > #setup-title { grid-column: 2; grid-row: 2; display: flex; flex-direction: column; align-items: stretch; gap: 6px; margin: 0; min-width: 0; }
+#setup.sheet.wide #setup-title .plaque { align-self: center; max-width: 100%; margin: 0 0 2px; text-align: center; white-space: normal; }
+#setup.sheet.wide #setup-title .note { white-space: normal; overflow: visible; max-width: none; font-size: 12px; line-height: 1.45; }
+#setup.sheet.wide #setup-title .note .host { display: block; margin-top: 4px; }
+#setup.sheet.wide #setup-title .note .host::before { content: none; }
+#setup.sheet.wide #tree-btn { grid-column: 2; grid-row: 4; }
+#setup.sheet.wide #back { grid-column: 2; grid-row: 5; }
+#setup.sheet.wide #start { grid-column: 2; grid-row: 6; }
+#setup.sheet.wide > footer > button { width: 100%; margin: 0; min-width: 0; }
+/* the purse: the same walnut board and painted icons as on the map */
+#setup #gold.purse-line {
+  display: flex; flex-wrap: nowrap; align-items: center; justify-content: center; gap: 0;
+  min-height: 46px; padding: 0 12px; color: #f6dc9a; font-size: 15px; font-weight: 800; line-height: 1;
+  text-shadow: 0 1px 0 #000, 0 0 3px rgba(0,0,0,.6);
+  border-image: url('/assets/ui/purse-bar.webp') 60 70 fill / 13px 15px stretch;
+  filter: drop-shadow(0 3px 4px rgba(0,0,0,.45));
+}
+#setup #gold.purse-line svg.ic { display: none; }
+#setup #gold.purse-line span { display: inline-flex; align-items: center; gap: 3px; padding: 0 6px; margin: 0; color: inherit; white-space: nowrap; }
+#setup #gold.purse-line span + span { background: url('/assets/ui/purse-div.webp') left center / 4px 26px no-repeat; }
+#setup #gold.purse-line span::before { content: ''; flex: none; width: 22px; height: 22px; background: center / contain no-repeat; }
+#setup #gold.purse-line span:nth-child(1)::before { background-image: url('/assets/ui/p-coin.webp'); }
+#setup #gold.purse-line span:nth-child(2)::before { background-image: url('/assets/ui/p-helm.webp'); }
+#setup #gold.purse-line span:nth-child(3)::before { background-image: url('/assets/ui/p-relic.webp'); }
+@media (max-height: 500px) {
+  #setup.sheet.wide:not([hidden]) { grid-template-columns: minmax(0, 1fr) clamp(160px, 25%, 220px); row-gap: 5px; column-gap: 8px; }
+  #setup #gold.purse-line { min-height: 34px; padding: 0 8px; font-size: 12px; border-image-width: 10px 11px; }
+  #setup #gold.purse-line span { padding: 0 4px; gap: 2px; }
+  #setup #gold.purse-line span::before { width: 16px; height: 16px; }
+  #setup #gold.purse-line span + span { background-size: 3px 20px; }
+  #setup.sheet.wide #setup-title .note { font-size: 10px; line-height: 1.35; }
+  #setup.sheet.wide > footer > button { min-height: 34px; padding: 4px 8px; font-size: 13px; }
+}
+[data-ui="wood"] #setup.sheet.wide #setup-title .plaque { transform: none; margin: 6px 30px 14px; padding: .12em .1em; font-size: 17px; align-self: center; }
+[data-ui="wood"] #setup.sheet.wide #setup-title .plaque::after { left: -30%; right: -30%; }
+/* the middle column fills the height: its panels stretch, and scroll only when there is truly no room */
+#setup.sheet.wide #squads { display: flex; flex-direction: column; min-height: 0; height: 100%; overflow-y: auto; }
+#setup.sheet.wide #squads > :not(:first-child) { flex: 1 1 auto; min-height: min-content; }
+@media (max-height: 500px) {
+  [data-ui="wood"] #setup.sheet.wide #setup-title .plaque { font-size: 13px; margin: 4px 26px 10px; }
+  #setup.sheet.wide #squads { gap: 5px; }
+}
+@media (max-height: 500px) {
+  #setup.sheet.wide #squads .foes-panel { padding: 4px 8px; gap: 6px; }
+  #setup.sheet.wide #squads .foes-panel h4 span { font-size: 11px; }
+  #setup.sheet.wide #squads .foes-panel h4 small { font-size: 10px; }
+  #setup.sheet.wide #squads .foes-panel .foe-row { gap: 4px; }
+  #setup.sheet.wide #squads .foes-panel .foe { gap: 3px; padding: 1px 5px 1px 1px; }
+  #setup.sheet.wide #squads .foes-panel .foe img { width: 20px; height: 20px; }
+  #setup.sheet.wide #squads .foes-panel .foe b, #setup.sheet.wide #squads .foes-panel .foe small { font-size: 10px; }
+}
