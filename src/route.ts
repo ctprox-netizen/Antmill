@@ -6,7 +6,9 @@ import { EQUIPMENT, EQUIPMENT_LIST, equipmentTierForRow, type EquipmentId } from
 
 export type PlaceType = 'battle' | 'elite' | 'village' | 'camp' | 'event' | 'goal' | 'boss';
 // stock: recruits a village can still spare, or 1 while a camp's or meeting's choice is still to make
-export interface Place { type: PlaceType; origin: Origin | null; field: Field | null; stock: number; lane: number; next: number[]; elite?: EliteKind; event?: EventId; goal?: GoalKind; wares?: RelicId[]; equipmentWares?: EquipmentId[]; cleared?: boolean }
+/** One cell of a village's hiring board: who can be hired there; sold once taken. */
+export interface HireSlot { origin: Origin; kind: UnitKind; sold?: boolean }
+export interface Place { type: PlaceType; origin: Origin | null; field: Field | null; stock: number; lane: number; next: number[]; elite?: EliteKind; event?: EventId; goal?: GoalKind; wares?: RelicId[]; equipmentWares?: EquipmentId[]; cleared?: boolean; slots?: (HireSlot | null)[][] }
 // rows[r]: the places of step r, top to bottom; row -1: not started; trail: the column picked at each step so far
 export interface Route { chapter: number; rows: Place[][]; row: number; col: number; trail: number[] }
 
