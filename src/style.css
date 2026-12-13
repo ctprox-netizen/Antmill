@@ -4929,3 +4929,6 @@ button { font-weight: 600; letter-spacing: -0.02em; }
   [data-ui="wood"] #map .map-corner .purse span::before { width: 21px; height: 21px; }
   [data-ui="wood"] #map .map-corner .purse span + span { background-size: 4px 24px; }
 }
+/* the top lane starts below the purse board, so no place hides under it */
+#map #route.route { padding-top: calc(max(6px, env(safe-area-inset-top)) + 56px); }
+@media (max-height: 480px) { #map #route.route { padding-top: calc(max(6px, env(safe-area-inset-top)) + 43px); } }
