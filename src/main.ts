@@ -476,7 +476,7 @@ function traitsOf(k: UnitKind): string[] {
 }
 
 /** A unit's full card over the codex: stats, what they do, where it comes from and leads to. Tap anywhere to close. */
-function unitCard(k: UnitKind, power = 1, sub?: string, pic = portrait(k), target: HTMLElement = $('codex'), anchor?: { x: number; y: number }) {
+function unitCard(k: UnitKind, power = 1, sub?: string, pic = portrait(k), target: HTMLElement = $('codex'), anchor?: { x: number; y: number; y2?: number }) {
   const st = UNITS[k];
   const row = (name: string, v: string) => el('div', { className: 'stat' }, el('span', {}, name), el('b', {}, v));
   const r1 = (n: number) => String(Math.round(n * 10) / 10);
@@ -516,8 +516,11 @@ function unitCard(k: UnitKind, power = 1, sub?: string, pic = portrait(k), targe
     const viewportHeight = document.documentElement.clientHeight || window.innerHeight;
     // Always place the information card above the clicked model, using the model's top edge.
     const left = Math.max(margin, Math.min(viewportWidth - r.width - margin, anchor.x - r.width / 2));
-    const top = anchor.y - r.height - 10; // Never drop the card over the model; clip only if the model is at the very top edge.
-    wrap.classList.add('map-unit-tooltip-above');
+    // Above the model when it fits; otherwise below it (anchor.y2), so the card is never cut off at the top.
+    const above = anchor.y - r.height - 10, below = (anchor.y2 ?? anchor.y) + 10;
+    const top = above >= margin ? above : Math.max(margin, Math.min(viewportHeight - r.height - margin, below));
+    if (above < margin) wrap.classList.add('map-unit-tooltip-below');
+    if (above >= margin) wrap.classList.add('map-unit-tooltip-above');
     wrap.style.left = `${left}px`;
     wrap.style.top = `${top}px`;
   } else {
@@ -538,7 +541,8 @@ function stage(into: string, p: Pick | null, extra: Node[] = []) {
   const kind = h ? h.kind : (p as { kind: UnitKind }).kind;
   preview.show(kind, h?.look ?? 0);
   const st = UNITS[kind], pow = h ? heroPower(h) : 1;
-  const row = (k: string, v: string, pic?: IconName) => el('div', { className: 'stat' }, el('span', { innerHTML: (pic ? icon(pic, `ic ${pic}`) : '') + k }), el('b', {}, v));
+  const STAT_KEY: Record<string, string> = { '체력': 'hp', '공격력': 'atk', '공격 간격': 'cd', '사거리': 'range', '이동 속도': 'speed', '방어력': 'def', '명중률': 'acc', '회피': 'eva' };
+  const row = (k: string, v: string, pic?: IconName) => el('div', { className: `stat st-${STAT_KEY[k] ?? 'x'}` }, el('span', { innerHTML: (pic ? icon(pic, `ic ${pic}`) : '') + k }), el('b', {}, v));
   // 숙련 ★ soldiers among them: their stronger numbers beside the plain ones
   const stars = 'stars' in p ? p.stars ?? 0 : 0, sp = MASTERY.power[kind] ?? 1.3;
   const starred = (v: number, up: (v: number) => number) => (stars ? `${v} · ★${up(v)}` : String(v));
@@ -671,7 +675,7 @@ function roll() {
     return b;
   }));
   pickCard(0);
-  $('reroll').textContent = '다시 뽑기 ↻';
+  $('reroll').textContent = '다시 뽑기';
   $<HTMLButtonElement>('reroll').disabled = false;
 }
 $('reroll').onclick = () => roll();
@@ -808,7 +812,7 @@ function showMap() {
         const model = el('button', { type: 'button', className: 'map-host-model', title: `${UNITS[kind].name} 정보 보기`, ariaLabel: `${UNITS[kind].name} ${count}명 정보 보기` },
           el('img', { src: portrait(kind, 0, 2.4), alt: UNITS[kind].name }));
         if (count > 1) model.append(el('small', {}, String(count)));
-        model.onclick = (event: MouseEvent) => { event.stopPropagation(); document.querySelector('.map-unit-tooltip-wrap')?.remove(); const rect = model.getBoundingClientRect(); const x = rect.left + rect.width / 2; const y = rect.top; unitCard(kind, power, `망자 · ${count}명 · ${tierLabel}`, portrait(kind, tier, 2.4), document.body, { x, y }); };
+        model.onclick = (event: MouseEvent) => { event.stopPropagation(); document.querySelector('.map-unit-tooltip-wrap')?.remove(); const rect = model.getBoundingClientRect(); const x = rect.left + rect.width / 2; const y = rect.top; unitCard(kind, power, `망자 · ${count}명 · ${tierLabel}`, portrait(kind, tier, 2.4), document.body, { x, y, y2: rect.bottom }); };
         models.append(model);
       }
       $('map-gold').replaceChildren(nameplate, models);
