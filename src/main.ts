@@ -51,7 +51,7 @@ const preview = new Preview($<HTMLCanvasElement>('preview'));
 $('loading').hidden = true;
 addEventListener('resize', () => view.resize());
 view.resize();
-if (import.meta.env.DEV) Object.assign(window, { game: { get battle() { return battle; }, get army() { return army; }, view, step, order } });
+if (import.meta.env.DEV) Object.assign(window, { game: { get battle() { return battle; }, get army() { return army; }, view, step, order, stop: (p: Place) => showStop(p) } });
 
 const SCREENS = ['title', 'settings', 'share', 'test', 'codex', 'begin', 'map', 'village', 'setup', 'tree', 'hud', 'end'] as const;
 function show(id: (typeof SCREENS)[number]) {
@@ -889,7 +889,7 @@ function ensureVillageEquipmentStock(v: Place) {
 function showVillage(v: Place) {
   ensureVillageEquipmentStock(v);
   show('village');
-  $('village').classList.remove('merchant-shop', 'ruins-encounter', 'camp-encounter', 'event-layout', 'village-theme--forest', 'village-theme--coast', 'village-theme--mountain');
+  $('village').classList.remove('merchant-shop', 'ruins-encounter', 'camp-encounter', 'event-layout', 'road-event', 'village-theme--forest', 'village-theme--coast', 'village-theme--mountain');
   $('village').classList.add('village-recruit', `village-theme--${v.origin!}`);
   $('village').style.setProperty('--village-bg-image', `url("${import.meta.env.BASE_URL}assets/village-${v.origin!}.webp")`);
   const o = ORIGINS[v.origin!], kind = o.recruit, unit = UNITS[kind];
@@ -936,7 +936,7 @@ function showVillage(v: Place) {
 /** A camp or a meeting on the road: two choices, one to take. The village panel shows it. */
 function showStop(p: Place, said = '') {
   show('village');
-  $('village').classList.remove('village-recruit', 'merchant-shop', 'ruins-encounter', 'camp-encounter');
+  $('village').classList.remove('village-recruit', 'merchant-shop', 'ruins-encounter', 'camp-encounter', 'road-event');
   const ev = p.type === 'event' ? EVENTS[p.event!] : null;
   $('village-title').textContent = ev ? ev.name : '야영지';
   $('village-text').textContent = said || (ev ? ev.text : '휴식: 하나 선택');
@@ -1009,14 +1009,18 @@ function showStop(p: Place, said = '') {
   }
   const options = ev ? ev.options : [];
   $('village-hire').className = `event-layout event-${p.event ?? 'road'}`;
-  const scene = el('div', { className: 'event-scene', 'aria-hidden': 'true' },
-    el('span', { className: 'event-scene-sky' }),
-    el('span', { className: 'event-scene-moon' }),
-    el('span', { className: 'event-scene-structure' }),
-    el('span', { className: 'event-scene-object' }),
-    el('span', { className: 'event-scene-ground' }),
-    el('span', { className: 'event-scene-caption' },
-      p.event === 'armory' ? 'ABANDONED ARMORY' : p.event === 'refugees' ? 'THE DISPLACED' : 'FALLEN CHAPEL'));
+  $('village').classList.add('road-event');
+  const art = p.event === 'armory' || p.event === 'refugees' || p.event === 'chapel' ? p.event : null;
+  const scene = art
+    ? el('div', { className: 'event-scene event-art', 'aria-hidden': 'true' },
+      el('img', { className: 'event-illustration', src: `${import.meta.env.BASE_URL}assets/ui/ev-${art}.webp`, alt: '', decoding: 'async' }))
+    : el('div', { className: 'event-scene', 'aria-hidden': 'true' },
+      el('span', { className: 'event-scene-sky' }),
+      el('span', { className: 'event-scene-moon' }),
+      el('span', { className: 'event-scene-structure' }),
+      el('span', { className: 'event-scene-object' }),
+      el('span', { className: 'event-scene-ground' }));
+  const marks: Record<string, [string, string]> = { armory: ['take', 'sell'], refugees: ['recruit', 'food'], chapel: ['pray', 'loot'] };
   const eventCopy = el('div', { className: 'event-scene-copy' },
     el('small', {}, p.event === 'armory' ? '버려진 무기고' : p.event === 'refugees' ? '길 위의 피난민' : '무너진 예배당'),
     el('b', {}, p.event === 'armory' ? '쓸 만한 장비를 찾아냈다' : p.event === 'refugees' ? '도움이 필요한 이들이 모여 있다' : '오래된 예배당에 작은 흔적이 남아 있다'),
@@ -1025,7 +1029,7 @@ function showStop(p: Place, said = '') {
     const [head, tail] = text.split(': ');
     const ok = canChoose(army, p, i as 0 | 1);
     return el('button', { className: `event-choice event-choice-${i + 1}`, disabled: !ok, onclick: () => { const r = meet(army, p, i as 0 | 1); keep(); showStop(p, `${head}. ${r}`); } },
-      el('span', { className: 'event-choice-mark' }, i === 0 ? '✦' : '◈'),
+      el('span', { className: `event-choice-mark${art ? ` ev-ic-${marks[art][i]}` : ''}` }, i === 0 ? '✦' : '◈'),
       el('span', {}, el('b', {}, head), el('small', {}, tail ?? '')),
       el('span', { className: 'event-choice-arrow' }, '›'));
   }) : [el('div', { className: 'event-spent' }, '이곳에서 할 수 있는 일은 모두 끝났습니다.')]));
@@ -1109,7 +1113,7 @@ function relicAtWork(r: RelicId) {
 let spoils = false;
 function showSpoils() {
   show('village');
-  $('village').classList.remove('village-recruit', 'merchant-shop', 'ruins-encounter', 'camp-encounter', 'event-layout');
+  $('village').classList.remove('village-recruit', 'merchant-shop', 'ruins-encounter', 'camp-encounter', 'event-layout', 'road-event');
   $('village').classList.add('elite-spoils');
   spoils = true;
   $('village-title').textContent = '정예 격파 · 전리품';
