@@ -5153,13 +5153,13 @@ button { font-weight: 600; letter-spacing: -0.02em; }
   #setup.sheet.wide #setup-title .note { font-size: 10px; line-height: 1.35; }
   #setup.sheet.wide > footer > button { min-height: 34px; padding: 4px 8px; font-size: 13px; }
 }
-[data-ui="wood"] #setup.sheet.wide #setup-title .plaque { transform: none; margin: 6px 30px 14px; padding: .12em .1em; font-size: 17px; align-self: center; }
+[data-ui="wood"] #setup.sheet.wide #setup-title .plaque { transform: none; margin: 6px 30px 24px; padding: .12em .1em; font-size: 17px; align-self: center; }
 [data-ui="wood"] #setup.sheet.wide #setup-title .plaque::after { left: -30%; right: -30%; }
 /* the middle column fills the height: its panels stretch, and scroll only when there is truly no room */
 #setup.sheet.wide #squads { display: flex; flex-direction: column; min-height: 0; height: 100%; overflow-y: auto; }
 #setup.sheet.wide #squads > :not(:first-child) { flex: 1 1 auto; min-height: min-content; }
 @media (max-height: 500px) {
-  [data-ui="wood"] #setup.sheet.wide #setup-title .plaque { font-size: 13px; margin: 4px 26px 10px; }
+  [data-ui="wood"] #setup.sheet.wide #setup-title .plaque { font-size: 13px; margin: 4px 26px 18px; }
   #setup.sheet.wide #squads { gap: 5px; }
 }
 @media (max-height: 500px) {
@@ -5240,3 +5240,4 @@ button { font-weight: 600; letter-spacing: -0.02em; }
   .gear-tile { width: 46px; height: 46px; } .gear-tile .equipment-icon { width: 36px; height: 36px; }
   .gear-wearers { max-height: calc(100vh - 70px); width: 190px; }
 }
+#setup.sheet.wide #setup-title .note { text-align: center; }

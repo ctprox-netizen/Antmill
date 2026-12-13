@@ -1449,7 +1449,7 @@ function renderSetup() {
   const goal = here()?.goal;
   const warn = boss ? ' <span class="boss">· 망자 장군이 온다</span>' : elite ? ' <span class="boss">· 정예</span>' : goal ? ` <span class="boss">· ${GOALS[goal].icon} ${GOALS[goal].name}</span>` : '';
   $('setup-title').innerHTML = beforeBattle
-    ? `<span class="plaque">${army.island}번째 섬 · ${FIELDS[here()!.field!].name}${warn}</span><small class="note">${elite && here()!.elite ? `${ELITES[here()!.elite!].name}: ${ELITES[here()!.elite!].note} · 대장 ${UNITS[ELITES[here()!.elite!].captain].name} · ${tierText(routeStage(army.route), true)}` : `${goal ? `${GOALS[goal].note} · ` : `${FIELDS[here()!.field!].note}`}`}${hostHere() ? `<span class="host">망자 ${hostShort(hostHere()!)} · 상성 ${hostBanes(hostHere()!)}</span>` : ''}</small>`
+    ? `<span class="plaque">${army.island}번째 섬 · ${FIELDS[here()!.field!].name}${warn}</span><small class="note">${elite && here()!.elite ? `${ELITES[here()!.elite!].name}: ${ELITES[here()!.elite!].note} · 대장 ${UNITS[ELITES[here()!.elite!].captain].name} · ${tierText(routeStage(army.route), true)}` : `${goal ? `${GOALS[goal].note} · ` : `${FIELDS[here()!.field!].note}`}`}</small>`
     : `<span class="plaque">부대</span><small class="note">평판 ${(Object.keys(ORIGINS) as Origin[]).map((o) => `${people(o)} ${REP.names[rankOf(army, o)]}`).join(' · ')}</small>`;
   $('gold').innerHTML = purse();
   $('start').hidden = !beforeBattle;
