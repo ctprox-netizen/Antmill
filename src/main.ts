@@ -369,7 +369,7 @@ function renderCodex() {
       const item = EQUIPMENT[id], index = EQUIPMENT_LIST.indexOf(id);
       const overlay = el('div', { className: 'equipment-detail-overlay', role: 'presentation' });
       const icon = el('div', { className: `equipment-icon tier-${item.tier}`, ariaHidden: 'true' });
-      icon.style.backgroundPosition = `${-(index % 6) * 48}px ${-Math.floor(index / 6) * 48}px`;
+      icon.style.backgroundPosition = `${-(index % 6) * 56}px ${-Math.floor(index / 6) * 56}px`;
       const detail = el('section', { className: 'equipment-detail-dialog', role: 'dialog', ariaModal: 'true', ariaLabel: item.name });
       const close = () => { overlay.remove(); document.removeEventListener('keydown', onKey); };
       const onKey = (event: KeyboardEvent) => { if (event.key === 'Escape') close(); };
