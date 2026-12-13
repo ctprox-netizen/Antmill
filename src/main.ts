@@ -753,9 +753,9 @@ function showMap() {
     // the painted picture of the place (public/assets/map), on the coin
     const art = firstLanding ? 'landing' : p.type === 'boss' ? 'boss' : p.goal ? `goal-${p.goal}` : p.type === 'village' ? `village-${p.origin}`
       : p.event === 'merchant' || p.event === 'ruins' ? p.event : p.type === 'event' ? 'event' : p.type === 'goal' ? 'battle' : p.type;
-    const side = rad * (p.type === 'boss' ? 1.7 : 1.62);
+    const side = p.type === 'boss' ? rad * 1.5 : (rad - 4 * big) * 1.44; // inside the coin's face, not over its rim
     const picture = `<image class="map-art" href="${MAP_ART}${art}.webp" x="${(x - side / 2).toFixed(1)}" y="${(y - side / 2).toFixed(1)}" width="${side.toFixed(1)}" height="${side.toFixed(1)}"/>`;
-    g.innerHTML = `<title>${name}</title>${waxSeal}${spikes}${nodeShape}${picture}` + (been ? `<g class="been-mark">${iconAt('check', x + rad * 0.5, y + rad * 0.5, rad * 0.8)}</g>` : '');
+    g.innerHTML = `<title>${name}</title>${waxSeal}${spikes}${nodeShape}${picture}` + (been ? `<g class="been-mark"><circle cx="${(x + rad * 0.62).toFixed(1)}" cy="${(y + rad * 0.58).toFixed(1)}" r="${(rad * 0.34).toFixed(1)}"/>${iconAt('check', x + rad * 0.62, y + rad * 0.58, rad * 0.46)}</g>` : '');
     if (reachable) g.setAttribute('filter', 'url(#mglow)');
     // Node names stay in the selected-place panel; keep the map itself icon-only.
     const nodeLabel = firstLanding ? '상륙지' : p.type === 'boss' ? '장군' : p.goal ? GOALS[p.goal].name
