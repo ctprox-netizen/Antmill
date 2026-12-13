@@ -52,7 +52,7 @@ const preview = new Preview($<HTMLCanvasElement>('preview'));
 $('loading').hidden = true;
 addEventListener('resize', () => view.resize());
 view.resize();
-if (import.meta.env.DEV) Object.assign(window, { game: { get battle() { return battle; }, get army() { return army; }, view, step, order, stop: (p: Place) => showStop(p), village: (p: Place) => showVillage(p) } });
+if (import.meta.env.DEV) Object.assign(window, { game: { get battle() { return battle; }, get army() { return army; }, view, step, order, stop: (p: Place) => showStop(p), village: (p: Place) => showVillage(p), spoils: () => showSpoils(), promote: (s: Soldier) => openPromotion(s), shop: (p: Place) => openEquipmentShop(p) } });
 
 const SCREENS = ['title', 'settings', 'share', 'test', 'codex', 'begin', 'map', 'village', 'setup', 'tree', 'hud', 'end'] as const;
 function show(id: (typeof SCREENS)[number]) {
@@ -728,6 +728,12 @@ const MAP_ART = `${import.meta.env.BASE_URL}assets/map/`;
 const CHAPTER_NAMES = ['안개 낀 군도', '잿빛 해협', '마지막 성채'];
 /** Gold, soldiers and relics on a small plate: a coin, a helmet, a medal. */
 const purse = () => `<span>${icon('coin')}${army.gold}</span><span>${icon('helmet')}${army.soldiers.length}/${armyCap(army)}명</span><span>${icon('relic')}${army.relics.length}개</span>`;
+/** The purse at the foot of a stop (village, road meeting, spoils): the same plaque and icons as the map's top bar. */
+function stopPurse(extra = '') {
+  const g = $('village-gold');
+  g.className = 'purse stop-purse';
+  g.innerHTML = purse() + (extra ? `<span class="stop-extra">${extra}</span>` : '');
+}
 /** The map's coin faces and its glow. */
 const MAP_DEFS = `<defs>${Object.entries({ battle: ['#6a4a2e', '#3a2616'], elite: ['#a8323a', '#5a1418'], village: ['#4f9a68', '#23573a'], camp: ['#8a6a34', '#4a3618'],
   event: ['#6a5a9a', '#352a5a'], shop: ['#9a7424', '#4a3410'], goal: ['#5a3e22', '#2e1e10'], boss: ['#7a1e26', '#36090e'], been: ['#5a4632', '#30241a'], rim: ['#f6dc8a', '#a8742a'] })
@@ -938,7 +944,7 @@ function showVillage(v: Place) {
   document.getElementById('village-shop-btn')?.remove();
   ensureVillageEquipmentStock(v);
   show('village');
-  $('village').classList.remove('merchant-shop', 'ruins-encounter', 'camp-encounter', 'event-layout', 'road-event', 'village-theme--forest', 'village-theme--coast', 'village-theme--mountain');
+  $('village').classList.remove('merchant-shop', 'ruins-encounter', 'camp-encounter', 'event-layout', 'road-event', 'elite-spoils', 'village-theme--forest', 'village-theme--coast', 'village-theme--mountain');
   $('village').classList.add('village-recruit', `village-theme--${v.origin!}`);
   $('village').style.setProperty('--village-bg-image', `url("${import.meta.env.BASE_URL}assets/village-${v.origin!}.webp")`);
   const o = ORIGINS[v.origin!];
@@ -946,7 +952,7 @@ function showVillage(v: Place) {
   keep('here');
   $('village-title').textContent = `${o.name} 마을 · 병사 모집`;
   $('village-text').textContent = `남은 병사 ${v.stock}명 · 칸을 눌러 고용한다`;
-  $('village-gold').textContent = `보유 금화 ${army.gold} · 부대 ${army.soldiers.length}/${armyCap(army)}명 · 남은 병사 ${v.stock}명`;
+  stopPurse(`남은 병사 ${v.stock}명`);
   $('village-hire').className = 'hire-layout';
   const rows = PEOPLE_ORDER.map((origin, ri) => {
     const head = el('div', { className: `hire-people origin-${origin}` + (origin === v.origin ? ' home' : '') },
@@ -994,11 +1000,11 @@ function askHire(v: Place, row: number, col: number) {
 function showStop(p: Place, said = '') {
   document.getElementById('village-shop-btn')?.remove();
   show('village');
-  $('village').classList.remove('village-recruit', 'merchant-shop', 'ruins-encounter', 'camp-encounter', 'road-event');
+  $('village').classList.remove('village-recruit', 'merchant-shop', 'ruins-encounter', 'camp-encounter', 'road-event', 'elite-spoils');
   const ev = p.type === 'event' ? EVENTS[p.event!] : null;
   $('village-title').textContent = ev ? ev.name : '야영지';
   $('village-text').textContent = said || (ev ? ev.text : '휴식: 하나 선택');
-  $('village-gold').textContent = `금 ${army.gold} · 병사 ${army.soldiers.length}/${armyCap(army)}명`;
+  stopPurse();
   if (p.event === 'merchant' || p.event === 'ruins') return relicStop(p, said);
   if (p.type === 'camp') {
     $('village').classList.add('camp-encounter');
@@ -1176,46 +1182,37 @@ function showSpoils() {
   document.getElementById('village-shop-btn')?.remove();
   show('village');
   $('village').classList.remove('village-recruit', 'merchant-shop', 'ruins-encounter', 'camp-encounter', 'event-layout', 'road-event');
-  $('village').classList.add('elite-spoils');
+  $('village').classList.add('elite-spoils', 'road-event');
   spoils = true;
   $('village-title').textContent = '정예 격파 · 전리품';
-  $('village-text').textContent = '전장을 수습하고 남겨진 유물을 선택합니다.';
-  $('village-gold').textContent = `금 ${army.gold} · 병사 ${army.soldiers.length}/${armyCap(army)}명 · 유물 ${army.relics.length}개`;
+  $('village-text').textContent = '적이 남긴 유물 하나를 골라 챙긴다.';
+  stopPurse();
   $('village-hire').className = 'spoils-layout';
   const offer = army.offer ?? [];
-  const scene = el('div', { className: 'spoils-scene', ariaHidden: 'true' },
-    el('span', { className: 'spoils-smoke' }),
-    el('span', { className: 'spoils-banner' }, '⚑'),
-    el('span', { className: 'spoils-weapon' }),
-    el('span', { className: 'spoils-ground' }),
-    el('span', { className: 'spoils-caption' }, 'VICTORY · THE SPOILS OF WAR'));
-  const heading = el('div', { className: 'spoils-heading' },
-    el('small', {}, '정예 부대 격파'),
-    el('b', {}, '전리품을 하나 선택하세요'),
-    el('span', {}, '선택한 유물은 즉시 부대에 적용됩니다.'));
+  const scene = el('div', { className: 'event-scene event-art spoils-art', 'aria-hidden': 'true' },
+    el('img', { className: 'event-illustration', src: `${import.meta.env.BASE_URL}assets/ui/scene-spoils.webp`, alt: '', decoding: 'async' }));
   const cards = offer.map((r) => relicCard(r, { fit: fits(army, r) && RELICS[r].fit !== 'hero', onclick: () => {} }));
   const cardRow = el('div', { className: 'spoils-cards' }, ...cards);
   const confirm = confirmPick(cards, '전리품 챙기기', (i) => {
     const r = offer[i];
     choose(army, r); noteRelic(localStorage, r); spoils = false; $('leave').textContent = '떠나기'; keep('map'); toast(`${RELICS[r].name} 획득`); showMap();
   });
-  $('village-hire').replaceChildren(scene, heading, cardRow, confirm);
+  $('village-hire').replaceChildren(scene, el('div', { className: 'spoils-pick' }, cardRow, confirm));
   $('leave').textContent = '건너뛰기';
 }
 /** A merchant (buy one of two) or the ruins (take the one, or sell it). */
 function relicStop(p: Place, said: string) {
   const ware = wares(army, p);
   keep();
-  $('village-gold').textContent = `금 ${army.gold} · 병사 ${army.soldiers.length}/${armyCap(army)}명 · 유물 ${army.relics.length}개`;
+  stopPurse();
   if (p.stock <= 0) {
     $('village-text').textContent = said || EVENTS[p.event!].text;
     if (p.event === 'ruins') {
-      $('village-hire').className = 'ruins-layout';
-      $('village').classList.add('ruins-encounter');
-      $('village-hire').replaceChildren(
-        el('div', { className: 'ruins-scene', 'aria-hidden': 'true' }, el('span', { className: 'ruins-sun' }), el('span', { className: 'ruins-wall wall-a' }), el('span', { className: 'ruins-wall wall-b' }), el('span', { className: 'ruins-banner' }, '⚑'), el('span', { className: 'ruins-ground' })),
-        el('div', { className: 'ruins-empty' }, el('b', {}, '수색을 마친 진지'), el('p', {}, '남아 있던 유물과 보급품은 이미 챙겼습니다.'))
-      );
+      $('village-hire').className = 'event-layout event-ruins';
+      $('village').classList.add('road-event');
+      $('village-hire').replaceChildren(ruinsScene(),
+        el('div', { className: 'event-scene-copy' }, el('small', {}, '버려진 진지'), el('b', {}, '수색을 마친 진지')),
+        el('div', { className: 'event-actions' }, el('div', { className: 'event-spent' }, '남은 유물과 보급품은 이미 챙겼다.')));
     } else {
       $('village').classList.add('merchant-shop');
       $('village-title').textContent = '떠돌이 상인';
@@ -1248,45 +1245,36 @@ function relicStop(p: Place, said: string) {
     };
     ware.forEach((r, i) => { const d = RELICS[r], art = el('div', { className: 'art' }); art.innerHTML = RELIC_ART[r]; cards.append(el('button', { className: 'merchant-item', type: 'button', onclick: () => { selected = i as 0 | 1; refreshDetail(); } }, art, el('b', {}, d.name), el('small', {}, '금 ' + price(r)), el('span', { className: `rar rar-${d.tier}` }, `(${['', '일반', '희귀', '전설'][d.tier]})`))); });
     $('village-hire').replaceChildren(vendor, cards, detail); refreshDetail();
-    $('village-gold').textContent = `보유 금화 ${army.gold} · 부대 ${army.soldiers.length}/${armyCap(army)}명 · 유물 ${army.relics.length}개`;
+    stopPurse();
   } else {
     $('village').classList.remove('merchant-shop');
-    $('village').classList.add('ruins-encounter');
+    $('village').classList.add('road-event');
     $('village-title').textContent = '버려진 진지';
-    $('village-text').textContent = said || '무너진 성벽 안쪽에서 아직 쓸 만한 물건을 발견했습니다.';
-    $('village-hire').className = 'ruins-layout';
+    $('village-text').textContent = said || '무너진 성벽 안에서 쓸 만한 물건을 찾았다.';
+    $('village-hire').className = 'event-layout event-ruins';
     const r = ware[0], d = r ? RELICS[r] : null;
     const art = el('div', { className: 'ruins-relic-art' });
     if (r) art.innerHTML = RELIC_ART[r];
-    const discovery = el('div', { className: 'ruins-discovery' },
-      el('small', {}, '폐허 속에서 발견한 유물'),
-      art,
-      el('span', { className: `ruins-rarity${d ? ` rar rar-${d.tier}` : ''}` }, d ? `(${['', '일반', '희귀', '전설'][d.tier]})` : '수색 결과'),
-      el('h2', {}, d?.name ?? '발견된 유물'),
-      el('p', {}, d?.note ?? '오래된 보급품이 남아 있습니다.'),
-      ...(d?.cost ? [el('p', { className: 'ruins-drawback' }, '단점 · ' + d.cost)] : []),
-      ...(r && fits(army, r) && d?.fit !== 'hero' ? [el('span', { className: 'ruins-fit' }, '✓ 현재 부대와 잘 맞는 유물')] : [])
-    );
-    const actions = el('div', { className: 'ruins-actions' },
-      el('button', { className: 'ruins-choice ruins-take', type: 'button', disabled: !r || !canChoose(army, p, 0), onclick: () => pick(0) },
-        el('span', { className: 'ruins-choice-icon' }, '✦'),
-        el('span', {}, el('b', {}, '유물 챙기기'), el('small', {}, '발견한 유물을 부대에 추가')),
-        el('span', { className: 'ruins-choice-arrow' }, '›')),
-      el('button', { className: 'ruins-choice ruins-sell', type: 'button', disabled: !canChoose(army, p, 1), onclick: () => pick(1) },
-        el('span', { className: 'ruins-choice-icon' }, '◉'),
-        el('span', {}, el('b', {}, '보급품 처분'), el('small', {}, `남은 물자를 팔아 금 +${RELIC_DROP.ruinsGold}`)),
-        el('span', { className: 'ruins-choice-arrow' }, '›'))
-    );
-    const scene = el('div', { className: 'ruins-scene', 'aria-hidden': 'true' },
-      el('span', { className: 'ruins-sun' }),
-      el('span', { className: 'ruins-wall wall-a' }),
-      el('span', { className: 'ruins-wall wall-b' }),
-      el('span', { className: 'ruins-banner' }, '⚑'),
-      el('span', { className: 'ruins-ground' }),
-      el('span', { className: 'ruins-caption' }, 'ABANDONED OUTPOST')
-    );
-    $('village-hire').replaceChildren(scene, discovery, actions);
+    const copy = el('div', { className: 'event-scene-copy ruins-find' }, art,
+      el('div', { className: 'ruins-find-text' },
+        el('small', {}, d ? `(${['', '일반', '희귀', '전설'][d.tier]})` : '수색 결과'),
+        el('b', {}, d?.name ?? '오래된 보급품'),
+        el('em', {}, d?.note ?? '쓸 만한 물자가 남아 있다.'),
+        ...(d?.cost ? [el('em', { className: 'ruins-drawback' }, '대신 ' + d.cost)] : [])));
+    if (d) copy.querySelector('small')!.className = `rar rar-${d.tier}`;
+    const choice = (i: 0 | 1, ic: string, head: string, tail: string, ok: boolean) => el('button', { className: `event-choice event-choice-${i + 1}`, type: 'button', disabled: !ok, onclick: () => pick(i) },
+      el('span', { className: `event-choice-mark ev-ic-${ic}` }, i === 0 ? '✦' : '◈'),
+      el('span', {}, el('b', {}, head), el('small', {}, tail)),
+      el('span', { className: 'event-choice-arrow' }, '›'));
+    const actions = el('div', { className: 'event-actions' },
+      choice(0, 'relic', '유물 챙기기', '찾은 유물을 부대에 더한다', !!r && canChoose(army, p, 0)),
+      choice(1, 'sack', '보급품 처분', `남은 물자를 팔아 금 +${RELIC_DROP.ruinsGold}`, canChoose(army, p, 1)));
+    $('village-hire').replaceChildren(ruinsScene(), copy, actions);
   }
+}
+function ruinsScene() {
+  return el('div', { className: 'event-scene event-art', 'aria-hidden': 'true' },
+    el('img', { className: 'event-illustration', src: `${import.meta.env.BASE_URL}assets/ui/scene-outpost.webp`, alt: '', decoding: 'async' }));
 }
 
 // ---------- the army roster, promotions; before a battle or from the map ----------
@@ -1365,7 +1353,7 @@ function openEquipmentShop(v: Place) {
    const item = EQUIPMENT[id];
    list.append(el('button', { type: 'button', className: 'equipment-item', onclick: () => {
     if (!buyEquipment(army, id)) { toast(army.gold < item.price ? '금화가 부족합니다.' : '이 장비는 이 마을에서 구매할 수 없습니다.'); return; }
-    keep('here'); $('village-gold').textContent = `보유 금화 ${army.gold} · 부대 ${army.soldiers.length}/${armyCap(army)}명`;
+    keep('here'); stopPurse();
     render();
    } }, el('span', { className: 'tier tier-' + item.tier }, EQUIPMENT_TIER_NAME[item.tier] + ' · 금 ' + item.price), el('b', {}, item.name), el('small', {}, item.note), el('small', {}, '구매하면 공용 장비 보관함에 추가')));
   }
