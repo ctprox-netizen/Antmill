@@ -4672,3 +4672,88 @@ button { font-weight: 600; letter-spacing: -0.02em; }
 [data-ui="wood"] #boss-bar { top: max(90px, calc(env(safe-area-inset-top) + 84px)); }
 @media (max-height: 500px) { [data-ui="wood"] #boss-bar { top: max(58px, calc(env(safe-area-inset-top) + 52px)); } }
 @media (min-width:1100px) and (min-height:650px) and (pointer:fine) { [data-ui="wood"] #boss-bar { top: 166px; } }
+
+/* The chapter map fills the screen: the chart top to bottom, the chapter's ribbon small at top left,
+   the purse and relics at top right, Main and Squads as two plates on the chart's lower corners,
+   and a tapped place told in a small card beside its coin. */
+#map.panel.sheet {
+  position: fixed; inset: 0; width: auto; height: auto; max-width: none; max-height: none; margin: 0;
+  padding: 0; border: 0; border-radius: 0; border-image: none; box-shadow: none; outline: 0;
+  background: #e4d3ad; display: block; overflow: hidden; transform: none;
+}
+#map.panel.sheet::before, #map.panel.sheet::after { display: none; }
+#map > header { position: absolute; z-index: 3; left: max(10px, env(safe-area-inset-left)); top: max(6px, env(safe-area-inset-top)); margin: 0; padding: 0; border: 0; background: none; pointer-events: none; }
+#map #map-title { margin: 0; font-size: 15px; line-height: 1.2; white-space: nowrap; }
+[data-ui] #map #map-title.plaque { margin: .2em 0 .6em; font-size: 15px; transform: translateX(37%); }
+#map #route.route {
+  position: absolute; inset: 0; margin: 0; border: 0; border-radius: 0; box-shadow: none; overflow: hidden;
+  padding: 46px max(14px, env(safe-area-inset-right)) 50px max(14px, env(safe-area-inset-left));
+  background: url("/assets/map/background.webp") center / 100% 100% no-repeat, #e4d3ad;
+}
+#map .map-corner {
+  position: absolute; z-index: 3; right: max(10px, env(safe-area-inset-right)); top: max(6px, env(safe-area-inset-top));
+  display: flex; align-items: center; gap: 6px;
+}
+#map .map-corner .purse { margin: 0; }
+#map .map-corner .relic-row { margin: 0; }
+#map .map-btn {
+  position: absolute; z-index: 3; bottom: max(8px, env(safe-area-inset-bottom)); margin: 0;
+  min-width: 76px; min-height: 38px; padding: 6px 16px; font-size: 15px; font-weight: 800;
+}
+#map #map-home { left: max(10px, env(safe-area-inset-left)); }
+#map #squads-btn { right: max(10px, env(safe-area-inset-right)); }
+#map .map-pop:not([hidden]) {
+  position: absolute; z-index: 4; display: flex; flex-direction: column; align-items: stretch; gap: 8px;
+  width: 236px; margin: 0; padding: 12px 14px; color: #f3e3bd; font-size: 13px;
+  background: linear-gradient(#3b2a1a, #24180e); border: 2px solid #b8893f; border-radius: 10px;
+  box-shadow: 0 6px 18px rgba(0,0,0,.5), inset 0 0 0 1px rgba(255,220,150,.15);
+  animation: map-pop .14s ease-out;
+}
+@keyframes map-pop { from { opacity: 0; transform: scale(.94); } to { opacity: 1; transform: none; } }
+#map .map-pop .map-place-copy { display: flex; flex-direction: column; gap: 2px; }
+#map .map-pop .map-place-copy b { font-size: 15px; color: #fbe9c2; }
+#map .map-pop .map-place-copy small { font-size: 12px; color: #d9c08c; }
+#map .map-pop .map-host-models { display: flex; flex-wrap: wrap; gap: 4px; }
+#map .map-pop .map-host-models:empty { display: none; }
+#map .map-pop .map-host-model { position: relative; width: 40px; height: 40px; padding: 0; border: 1px solid #8a6630; border-radius: 6px; background: rgba(0,0,0,.3); }
+#map .map-pop .map-host-model img { width: 100%; height: 100%; object-fit: contain; }
+#map .map-pop .map-host-model small { position: absolute; right: -4px; bottom: -4px; min-width: 16px; padding: 0 3px; border-radius: 8px; background: #7a1e26; color: #fff; font-size: 10px; font-weight: 800; line-height: 16px; }
+#map .map-pop .map-move {
+  margin: 0; min-height: 36px; padding: 6px 12px; border: 0; border-radius: 7px; cursor: pointer;
+  background: linear-gradient(#f0c96a, #c08a2c); color: #2b1a0b; font-size: 14px; font-weight: 800; box-shadow: 0 2px 4px rgba(0,0,0,.4);
+}
+#map .map-pop .map-locked-note { color: #b9a27a; font-size: 12px; }
+@media (max-height: 500px) {
+  #map #route.route { padding-top: 38px; padding-bottom: 44px; }
+  [data-ui] #map #map-title.plaque, #map #map-title { font-size: 13px; }
+  #map .map-btn { min-width: 64px; min-height: 34px; padding: 4px 12px; font-size: 14px; }
+  #map .map-pop:not([hidden]) { width: 210px; padding: 9px 11px; gap: 6px; }
+  #map .map-pop .map-host-model { width: 34px; height: 34px; }
+  #map .map-pop .map-move { min-height: 32px; }
+}
+@media (pointer: fine) and (min-height: 600px) { #map .map-btn { min-width: 100px; min-height: 46px; font-size: 18px; } }
+
+/* The codex: its page tabs stand down the left edge, under the thumb that opened it; Close at the foot of the same column. */
+#codex.panel.sheet:not([hidden]) {
+  display: grid; grid-template-columns: auto minmax(0, 1fr); grid-template-rows: auto auto minmax(0, 1fr) auto;
+  column-gap: 12px; row-gap: 6px;
+}
+#codex .tree-head { display: contents; }
+#codex #codex-title { grid-column: 2; grid-row: 1; margin: 0; align-self: center; }
+#codex #codex-hint { grid-column: 2; grid-row: 1; justify-self: end; align-self: center; max-width: 60%; }
+#codex #codex-sub { grid-column: 2; grid-row: 2; }
+#codex #codex-body { grid-column: 2; grid-row: 3 / 5; min-height: 0; min-width: 0; overflow: auto; }
+#codex #codex-tabs { grid-column: 1; grid-row: 1 / 4; display: flex; flex-direction: column; align-self: start; gap: 8px; margin: 0; }
+#codex #codex-tabs button { width: 100%; min-width: 76px; min-height: 44px; padding: 4px 12px; font-size: 15px; }
+#codex #codex-close { grid-column: 1; grid-row: 4; align-self: end; margin: 0; width: 100%; min-height: 44px; }
+@media (max-height: 500px) {
+  #codex.panel.sheet:not([hidden]) { column-gap: 8px; row-gap: 4px; }
+  #codex #codex-tabs { gap: 5px; }
+  #codex #codex-tabs button { min-width: 64px; min-height: 40px; padding: 2px 8px; font-size: 14px; }
+  #codex #codex-close { min-height: 38px; padding: 2px 8px; font-size: 14px; }
+  #codex #codex-title { font-size: 18px; }
+}
+@media (max-height: 500px) {
+  #map #route.route { padding-top: 52px; padding-bottom: 40px; }
+  [data-ui] #map #map-title.plaque, #map #map-title { font-size: 11px; }
+}

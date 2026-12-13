@@ -692,19 +692,19 @@ function showMap() {
   const r = army.route;
   $('map-title').innerHTML = `<b>제 ${r.chapter}장 · ${CHAPTER_NAMES[r.chapter - 1] ?? '망자의 바다'}</b>`;
   $('map-stats').innerHTML = purse();
-  $('map-gold').hidden = true; // a tapped place is told here, in the purse's stead
-  $('map-stats').hidden = false;
-  $('map-hint').hidden = false;
+  $('map-gold').hidden = true; // a tapped place is told in a small card beside it
   relicRow($('map-relics'));
   const W = 128, cols = r.rows.length;
   // Spread the route across the available landscape width. Keep lane spacing just large enough
   // for the alternating labels, so the SVG uses the panel instead of floating in its centre.
-  const box = $('route').getBoundingClientRect();
+  // The chart fills the screen top to bottom: lanes spread as far as its height allows.
+  const route = $('route'), cs = getComputedStyle(route);
+  const boxW = route.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight), boxH = route.clientHeight - parseFloat(cs.paddingTop) - parseFloat(cs.paddingBottom);
   const VW = 40 * 2 + (cols - 1) * W + 52;
-  const H = box.height > 0 ? Math.max(54, Math.min(76, (VW * box.height / box.width - 120) / (ROUTE.lanes - 1))) : 64;
+  const H = boxH > 0 && boxW > 0 ? Math.max(54, Math.min(150, (VW * boxH / boxW - 128) / (ROUTE.lanes - 1))) : 64;
   const big = 1;
   // Larger node artwork and hit targets on touch screens; desktop keeps the original scale.
-  const touchScale = matchMedia('(pointer: coarse)').matches ? 1.22 : 1;
+  const touchScale = matchMedia('(pointer: coarse)').matches ? 1.6 : 1.3;
   // steps left to right, lanes top to bottom; the general sits apart at the end
   const pos = (row: number, i: number) => ({ x: 40 + row * W + (row === cols - 1 ? 24 : 0), y: 48 + r.rows[row][i].lane * H + (row % 2 ? 7 : -7) });
   const ns = 'http://www.w3.org/2000/svg';
@@ -777,9 +777,6 @@ function showMap() {
       for (const o of svg.querySelectorAll('.chosen')) o.classList.remove('chosen');
       g.classList.add('chosen');
       $('map-gold').hidden = false;
-      $('map-stats').hidden = true;
-      $('map-relics').hidden = true;
-      $('map-hint').hidden = true;
       const detailLine = `${nodeLabel} · ${p.field ? FIELDS[p.field].name : p.type === 'village' ? ORIGINS[p.origin!].name : p.type === 'elite' ? ELITES[p.elite!].name : p.type === 'event' ? EVENTS[p.event!].name : '경로 정보'}`;
       const nameplate = el('div', { className: 'map-place-copy' }, el('b', {}, name), el('small', {}, detailLine));
       const models = el('div', { className: 'map-host-models', ariaLabel: '출전 병종' });
@@ -810,8 +807,9 @@ function showMap() {
         move.onclick = () => enter(i);
         $('map-gold').append(move);
       } else {
-        $('map-gold').append(el('span', { className: 'map-locked-note' }, '앞선 거점을 진행하면 이동할 수 있습니다'));
+        $('map-gold').append(el('span', { className: 'map-locked-note' }, '아직 갈 수 없는 곳'));
       }
+      placePop(g);
     };
     g.addEventListener('click', tell);
     g.setAttribute('tabindex', '0');
@@ -821,6 +819,23 @@ function showMap() {
     svg.append(g);
   }));
   $('route').replaceChildren(svg);
+  route.onclick = (e) => { if (!(e.target as Element).closest('.place')) closePop(); };
+}
+/** The tapped place's card sits beside its coin, on the side with more room, kept inside the screen. */
+function placePop(g: Element) {
+  const pop = $('map-gold'), map = $('map').getBoundingClientRect(), n = g.getBoundingClientRect();
+  pop.style.left = '0px'; pop.style.top = '0px';
+  const w = pop.offsetWidth, h = pop.offsetHeight, gap = 8;
+  const right = n.left + n.width / 2 < map.left + map.width / 2;
+  const x = right ? n.right + gap - map.left : n.left - gap - w - map.left;
+  const y = n.top + n.height / 2 - h / 2 - map.top;
+  pop.style.left = `${Math.round(Math.max(6, Math.min(map.width - w - 6, x)))}px`;
+  const below = $('map').querySelector('header')!.getBoundingClientRect().bottom - map.top + 6; // never over the chapter's ribbon
+  pop.style.top = `${Math.round(Math.max(below, Math.min(map.height - h - 6, y)))}px`;
+}
+function closePop() {
+  $('map-gold').hidden = true;
+  for (const o of document.querySelectorAll('#route .chosen')) o.classList.remove('chosen');
 }
 
 const tierText = (n: number, elite = false) => {
