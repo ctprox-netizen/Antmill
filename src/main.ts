@@ -694,6 +694,7 @@ function showMap() {
   $('map-stats').innerHTML = purse();
   $('map-gold').hidden = true; // a tapped place is told here, in the purse's stead
   $('map-stats').hidden = false;
+  $('map-hint').hidden = false;
   relicRow($('map-relics'));
   const W = 128, cols = r.rows.length;
   // Spread the route across the available landscape width. Keep lane spacing just large enough
@@ -778,6 +779,7 @@ function showMap() {
       $('map-gold').hidden = false;
       $('map-stats').hidden = true;
       $('map-relics').hidden = true;
+      $('map-hint').hidden = true;
       const detailLine = `${nodeLabel} · ${p.field ? FIELDS[p.field].name : p.type === 'village' ? ORIGINS[p.origin!].name : p.type === 'elite' ? ELITES[p.elite!].name : p.type === 'event' ? EVENTS[p.event!].name : '경로 정보'}`;
       const nameplate = el('div', { className: 'map-place-copy' }, el('b', {}, name), el('small', {}, detailLine));
       const models = el('div', { className: 'map-host-models', ariaLabel: '출전 병종' });
@@ -1431,7 +1433,12 @@ function renderSetup() {
   });
   const camp = el('div', { className: 'bench' }, el('h4', {}, el('span', {}, `대기 병력 (${bench.length}명)`), el('small', {}, `병사 ${army.soldiers.length}/${armyCap(army)}`)),
     el('div', { className: 'b-row' }, ...(items.length ? items : [el('p', { className: 'empty' }, army.soldiers.length ? '모두 출전 중' : '병사가 없습니다. 마을에서 고용하세요')])));
-  $('squads').replaceChildren(tabs, sortie, camp);
+  // the host waiting on this island, so the free room under the bench tells what the army will meet
+  const host = hostHere();
+  const foes = host ? el('div', { className: 'bench foes-panel' }, el('h4', {}, el('span', {}, `맞설 망자 (${host.waves.flat().length})`), el('small', {}, hostTiers(host))),
+    el('div', { className: 'foe-row' }, ...hostCount(host).map(([k, n]) => el('span', { className: 'foe', title: UNITS[k].name },
+      el('img', { src: portrait(k, 0, 2.4), alt: '' }), el('b', {}, deadName(k)), el('small', {}, `×${n}`))))) : null;
+  $('squads').replaceChildren(tabs, sortie, camp, ...(foes ? [foes] : []));
   // the heroes over the model: a face for each, to look at one
   $('setup-stage').querySelector('.hero-row')!.replaceChildren(...army.heroes.map((h) => {
     const b = el('button', { className: 'hero-face', title: h.name, onclick: () => { picked = { hero: h }; renderSetup(); } }, el('img', { src: portrait(h.kind, 0, 2.4, h.look), alt: h.name }));
