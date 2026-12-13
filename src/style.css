@@ -4380,4 +4380,5 @@ button { font-weight: 600; letter-spacing: -0.02em; }
 #map .route .place .node-face { fill: rgba(245, 232, 200, .92); }
 #map .route .place .map-art { pointer-events: none; filter: drop-shadow(0 1px 1px rgba(30, 20, 10, .45)); }
 #map .route .place.past:not(.been) .map-art { opacity: .5; filter: grayscale(.6); }
-#map .route .place .been-mark { color: #2f7a3a; }
+#map .route .place .been-mark { color: #fff; }
+#map .route .place .been-mark circle { fill: #3d7f3a; stroke: #f4e7c4; stroke-width: 1.6; filter: drop-shadow(0 1px 1px rgba(30, 20, 10, .5)); }
