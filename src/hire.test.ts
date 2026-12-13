@@ -6,16 +6,21 @@ import type { Place } from './route.ts';
 
 const village = (): Place => ({ type: 'village', origin: 'coast', field: null, stock: 4, lane: 0, next: [] });
 
-test('a village offers twice what the purse could pay for, never more than its rows hold', () => {
-  for (const gold of [0, 45, 100, 200, 2000]) {
-    const army = newArmy(1, [], 7);
-    army.gold = gold;
-    const board = hireBoard(army, village());
-    const total = board.flat().filter(Boolean).length;
-    assert.ok(total <= Math.max(HIRE.min, Math.min(HIRE.cols * 3, 2 * Math.floor(gold / hireCost(army)))));
-    assert.ok(total >= Math.min(HIRE.min, 2 * Math.floor(gold / hireCost(army))) || total >= 1);
-    for (const row of board) assert.equal(row.length, HIRE.cols);
+test('a village keeps its own stock, the same whatever the purse holds', () => {
+  const seen = new Set<number>();
+  for (let seed = 1; seed < 60; seed++) {
+    const totals = [0, 45, 300, 5000].map((gold) => {
+      const army = newArmy(1, [], seed);
+      army.gold = gold;
+      const board = hireBoard(army, village());
+      for (const row of board) assert.equal(row.length, HIRE.cols);
+      return board.flat().filter(Boolean).length;
+    });
+    assert.ok(totals.every((t) => t === totals[0]), 'the purse does not change the stock');
+    assert.ok(totals[0] >= HIRE.stockMin && totals[0] <= HIRE.stockMax);
+    seen.add(totals[0]);
   }
+  assert.ok(seen.size > 1, 'villages differ');
 });
 
 test('each row fills from the left, lowest tier first, and a people may offer none', () => {

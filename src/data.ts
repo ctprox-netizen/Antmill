@@ -361,11 +361,13 @@ export const MORALE = {
 /** A village's hiring board: a row for each people, a few cells each, the people of the place offering most. */
 export const HIRE = {
   cols: 6, // cells in a row
-  min: 2, // a village always offers at least this many, even to an empty purse
-  // otherwise twice as many as the purse could pay for, shared out unevenly among the three peoples
+  // how many soldiers a village can spare, whatever the purse holds: a roll in this range,
+  // shared out unevenly among the three peoples (a people may offer none, the village's own the most)
+  stockMin: 5,
+  stockMax: 8,
   open: 4, // cells from the left anyone may hire; the rest need 호의 with that people
   veteranRow: 3, // from this step of the route a cell may hold a 2티어
-  veteranChance: 0.3,
+  veteranChance: 0.15,
   veteranExtra: 40, // a 2티어 costs this much more
 };
 
