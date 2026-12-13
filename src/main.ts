@@ -2194,7 +2194,9 @@ function frame(now: number) {
       if (e.type === 'relic') relicAtWork(e.relic);
       if (e.type === 'end') {
         const test = testing; // a test fight never reaches finish(): it would settle (and save) the made-up army
-        window.setTimeout(() => (test ? testing && testEnd(e.won) : tutorial ? tutorialEnd(e.won) : finish(e.won)), 1500);
+        // Let the finishing-blow close-up play out before the result covers it.
+        const end = () => (view.finishing ? window.setTimeout(end, 120) : test ? testing && testEnd(e.won) : tutorial ? tutorialEnd(e.won) : finish(e.won));
+        window.setTimeout(end, 1500);
       }
       if (e.type === 'boss') {
         if (e.move === 'charge' && !chargeTold) { chargeTold = true; toast('장군 돌격! 창병으로 저지'); }
