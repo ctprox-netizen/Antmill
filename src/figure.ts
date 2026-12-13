@@ -63,6 +63,8 @@ const SPECS: Record<UnitKind, Spec> = {
   shaman: { body: '#3e3450', trim: '#241c30', helm: 'skull', weapon: 'staff', cape: '#4a2a5a', size: 0.7 },
   general: { body: '#4a4650', trim: '#2a2830', helm: 'skull', weapon: 'bigaxe', shield: 'round', cape: '#3a1a1e', size: 1.1 },
 };
+/** What each kind fights with: the battle's sounds follow it (a spear's thrust, a great blade's sweep, a bowstring). */
+export const weaponOf = (k: UnitKind): string => SPECS[k].weapon;
 
 /** The colour of a kind's cape (recruits have none). */
 export const kindColor = (k: UnitKind) => SPECS[k].cape ?? null;

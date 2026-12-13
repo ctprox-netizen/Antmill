@@ -2321,6 +2321,7 @@ function formMenu() {
     const b = el('button', { onclick: (ev: Event) => {
       ev.stopPropagation();
       setFormation(battle, ids, f);
+      sfx.cry();
       menu.remove(); updateHud();
       toast(`${ids.length}명 ${FORMATIONS[f].name}`);
     } }, el('b', {}, FORMATIONS[f].icon), el('span', {}, FORMATIONS[f].name));

@@ -3,6 +3,7 @@
 // The browser only lets sound start after a tap or key, so the audio context waits for the first one.
 import type { BattleEvent, Battle } from './battle.ts';
 import { UNITS } from './data.ts';
+import { weaponOf } from './figure.ts';
 
 const KEY = 'isles-mute';
 const XBOWS = new Set(['crossbow', 'arbalest', 'repeater', 'heroXbow']);
@@ -10,6 +11,10 @@ const XBOWS = new Set(['crossbow', 'arbalest', 'repeater', 'heroXbow']);
 export type UiSound = 'click' | 'open' | 'close' | 'ok' | 'cancel' | 'error' | 'tab' | 'item';
 const UI_SOUNDS: UiSound[] = ['click', 'open', 'close', 'ok', 'cancel', 'error', 'tab', 'item'];
 const UI_VOL = 0.8; // the clips are evened to one quiet level; this keeps them under the battle
+/** The battle's recorded sounds and how many takes of each (b-<name><n>.mp3): one take is picked at random each time. */
+const BATTLE: Record<string, number> = { sword: 2, spear: 3, great: 3, bow: 1, throw: 2, gallop: 1, cry: 3 };
+const BUSY = 3, TAKE_GAP = 0.25; // a melee of thirty is three blades heard, each sound at most four times a second
+const THRUST = new Set(['spear', 'pike']), GREAT = new Set(['greatsword', 'bigaxe']), BOWS = new Set(['bow', 'longbow']), THROWN = new Set(['javelins', 'axes']);
 
 export class Sound {
   private ctx: AudioContext | null = null;
@@ -17,6 +22,8 @@ export class Sound {
   private noise: AudioBuffer | null = null;
   private last = new Map<string, number>(); // when each kind of sound last played, so a melee of thirty is not thirty swings at once
   private clips = new Map<UiSound, AudioBuffer>();
+  private takes = new Map<string, AudioBuffer[]>();
+  private playing = 0; // recorded battle sounds sounding now: never more than BUSY at once
   /** When a menu sound last played (ms): the catch-all press sound keeps quiet when a more particular one has just played. */
   uiAt = -1;
   muted = localStorage.getItem(KEY) === '1';
@@ -43,6 +50,30 @@ export class Sound {
       fetch(`${import.meta.env.BASE_URL}assets/sfx/ui-${name}.mp3`).then((r) => r.arrayBuffer()).then((b) => ctx.decodeAudioData(b))
         .then((buf) => { this.clips.set(name, buf); }).catch(() => { /* no sound is better than a broken menu */ });
     }
+    for (const [name, n] of Object.entries(BATTLE)) {
+      const list: AudioBuffer[] = [];
+      this.takes.set(name, list);
+      for (let i = 1; i <= n; i++) {
+        fetch(`${import.meta.env.BASE_URL}assets/sfx/b-${name}${i}.mp3`).then((r) => r.arrayBuffer()).then((b) => ctx.decodeAudioData(b))
+          .then((buf) => { list.push(buf); }).catch(() => { /* the made-up sound stands in */ });
+      }
+    }
+  }
+
+  /** One take of a recorded battle sound, a little higher or lower each time so a melee does not sound like a loop. False if none is loaded yet. */
+  private take(name: string, vol: number, spread = 0.08) {
+    const list = this.takes.get(name);
+    if (!list?.length) return false;
+    if ((name !== 'cry' && this.playing >= BUSY) || !this.ready(`take-${name}`, TAKE_GAP)) return true; // held back, but not to be stood in for by the made-up one
+    const c = this.ctx!, src = c.createBufferSource(), g = c.createGain();
+    src.buffer = list[Math.floor(Math.random() * list.length)];
+    src.playbackRate.value = 1 + (Math.random() * 2 - 1) * spread;
+    g.gain.value = vol;
+    src.connect(g).connect(this.master!);
+    this.playing++;
+    src.onended = () => { this.playing--; };
+    src.start();
+    return true;
   }
 
   /** One menu sound. */
@@ -111,14 +142,20 @@ export class Sound {
     o.start(t); o.stop(t + dur + 0.05);
   }
 
-  swing(heavy = false) { if (this.ready('swing', 0.06)) this.hiss(heavy ? 0.32 : 0.18, heavy ? 500 : 1400, 1.2, heavy ? 0.35 : 0.18, 'bandpass', heavy ? 180 : 600); }
+  swing(heavy = false, weapon = '') {
+    if (!this.ready('swing', 0.15)) return;
+    const name = heavy || GREAT.has(weapon) ? 'great' : THRUST.has(weapon) ? 'spear' : 'sword';
+    if (!this.take(name, 0.9)) this.hiss(heavy ? 0.32 : 0.18, heavy ? 500 : 1400, 1.2, heavy ? 0.35 : 0.18, 'bandpass', heavy ? 180 : 600);
+  }
   hit(heavy = false) {
     if (!this.ready('hit', 0.05)) return;
     this.hiss(heavy ? 0.18 : 0.09, heavy ? 300 : 900, 0.8, heavy ? 0.45 : 0.22, 'lowpass');
     if (heavy) this.tone('triangle', 160, 60, 0.18, 0.25);
   }
-  shoot(crossbow = false) {
-    if (!this.ready('shoot', 0.07)) return;
+  shoot(crossbow = false, weapon = '') {
+    if (!this.ready('shoot', 0.15)) return;
+    if (BOWS.has(weapon) && this.take('bow', 0.9)) return;
+    if (THROWN.has(weapon) && this.take('throw', 0.9)) return;
     this.tone('triangle', crossbow ? 420 : 300, crossbow ? 200 : 160, crossbow ? 0.08 : 0.12, 0.18); // the string
     this.hiss(0.22, 3000, 1, 0.08, 'bandpass', 1200, 0.02); // the shaft through the air
   }
@@ -129,7 +166,9 @@ export class Sound {
   horn() { if (this.ready('horn', 1)) { this.tone('sawtooth', 110, 104, 1.6, 0.16, 0, 1.5); this.tone('sawtooth', 165, 156, 1.6, 0.08, 0.02, 1.5); } }
   sweep() { if (this.ready('sweep', 0.3)) { this.hiss(0.45, 700, 1, 0.5, 'bandpass', 150); this.tone('triangle', 120, 50, 0.3, 0.3, 0.1); } }
   windup() { if (this.ready('windup', 0.3)) this.hiss(0.8, 200, 2, 0.12, 'bandpass', 900); }
-  gallop() { if (this.ready('gallop', 0.5)) for (let i = 0; i < 6; i++) this.tone('sine', 120, 60, 0.08, 0.3, i * 0.13); }
+  gallop() { if (this.ready('gallop', 0.5) && !this.take('gallop', 1, 0.04)) for (let i = 0; i < 6; i++) this.tone('sine', 120, 60, 0.08, 0.3, i * 0.13); }
+  /** A war cry as a formation is taken: one of three, at random. */
+  cry() { this.uiAt = performance.now(); if (this.ready('cry', 1.2)) this.take('cry', 0.7, 0.03); }
   clank() { if (this.ready('clank', 0.2)) { this.tone('square', 900, 700, 0.12, 0.08); this.tone('triangle', 1300, 1100, 0.2, 0.08, 0.01); } }
   shatter() { if (this.ready('shatter', 0.5)) { this.hiss(0.4, 400, 0.6, 0.45, 'lowpass', 120); this.bones(); } }
   perk() { if (this.ready('perk', 0.3)) this.tone('triangle', 660, 880, 0.15, 0.1); }
@@ -145,8 +184,8 @@ export class Sound {
     if (!this.ctx || this.muted) return;
     const u = 'id' in e ? b.units.find((x) => x.id === e.id) : undefined;
     switch (e.type) {
-      case 'attack': this.swing(!!u && (u.kind === 'general' || !!UNITS[u.kind].cleave)); break;
-      case 'shoot': this.shoot(!!u && XBOWS.has(u.kind)); break;
+      case 'attack': this.swing(!!u && (u.kind === 'general' || !!UNITS[u.kind].cleave), u ? weaponOf(u.kind) : ''); break;
+      case 'shoot': this.shoot(!!u && XBOWS.has(u.kind), u ? weaponOf(u.kind) : ''); break;
       case 'hit': this.hit(e.dmg >= 20 && !e.ranged); break;
       case 'fall': if (u?.side === 'enemy') this.bones(); else this.fallAlly(); break;
       case 'rise': this.rise(); break;
