@@ -76,6 +76,13 @@
       <button data-hand="left" role="radio"><b>부대 왼쪽 · 명령 오른쪽</b><small>왼손으로 부대를 고르고 오른손으로 명령한다</small></button>
       <button data-hand="right" role="radio"><b>부대 오른쪽 · 명령 왼쪽</b><small>좌우를 바꾼다</small></button>
     </div>
+    <h2 class="set-h">소리</h2>
+    <div id="vol-pick" class="vol-pick">
+      <label><span>전체</span><input type="range" min="0" max="100" step="5" data-vol="master"><output></output></label>
+      <label><span>배경음</span><input type="range" min="0" max="100" step="5" data-vol="music"><output></output></label>
+      <label><span>버튼 소리</span><input type="range" min="0" max="100" step="5" data-vol="ui"><output></output></label>
+      <label><span>전투 소리</span><input type="range" min="0" max="100" step="5" data-vol="battle"><output></output></label>
+    </div>
     <footer><button id="settings-close" class="primary">닫기</button></footer>
   </section>
 

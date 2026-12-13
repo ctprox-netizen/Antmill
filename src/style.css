@@ -5872,3 +5872,30 @@ body:has(#setup:not([hidden])) #game { visibility: hidden; }
   #setup.sheet.wide #squads .foes-panel .foe b { font-size: 14px; }
   #setup.sheet.wide #squads .foes-panel .foe small { font-size: 14px; }
 }
+/* 0.111: settings on one screen — each choice a row (name | two plain buttons), the sound sliders two abreast, 닫기 always in sight */
+#settings.sheet { display: grid; grid-template-columns: max-content minmax(0, 1fr); align-items: center; column-gap: 16px; row-gap: 10px; width: min(680px, calc(100% - 24px)); overflow-y: auto; }
+#settings.sheet > h1, #settings.sheet > footer { grid-column: 1 / -1; }
+#settings.sheet > footer { margin-top: 4px; display: flex; justify-content: center; }
+#settings .set-h { margin: 0; font-size: 15px; white-space: nowrap; }
+#settings .ui-pick { gap: 8px; grid-template-columns: 1fr 1fr; }
+#settings .ui-pick button, [data-ui="wood"] #settings .ui-pick button { flex-direction: row; align-items: center; justify-content: center; text-align: center; min-height: 40px; padding: 6px 10px; gap: 8px; }
+#settings .ui-pick button b { font-size: 14px; line-height: 1.2; }
+#settings .ui-pick small { display: none; }
+#settings .swatch { width: 34px; height: 20px; flex: none; padding: 3px; margin: 0; }
+#settings .vol-pick { display: grid; grid-template-columns: 1fr 1fr; gap: 6px 18px; }
+#settings .vol-pick label { display: grid; grid-template-columns: 4.6em minmax(0, 1fr) 2.2em; align-items: center; gap: 8px; font-size: 13.5px; }
+#settings .vol-pick output { text-align: right; font-variant-numeric: tabular-nums; font-size: 12.5px; opacity: .85; }
+#settings .vol-pick input[type="range"] { -webkit-appearance: none; appearance: none; width: 100%; height: 6px; margin: 0; border-radius: 3px; background: linear-gradient(90deg, #d9a845 var(--v, 100%), rgba(0,0,0,.45) var(--v, 100%)); box-shadow: inset 0 1px 2px rgba(0,0,0,.6); cursor: pointer; }
+#settings .vol-pick input[type="range"]::-webkit-slider-thumb { -webkit-appearance: none; width: 18px; height: 18px; border-radius: 50%; background: radial-gradient(circle at 35% 30%, #ffe7a3, #b8862e 70%); border: 1px solid #5a3d14; box-shadow: 0 1px 3px rgba(0,0,0,.6); }
+#settings .vol-pick input[type="range"]::-moz-range-thumb { width: 18px; height: 18px; border-radius: 50%; background: radial-gradient(circle at 35% 30%, #ffe7a3, #b8862e 70%); border: 1px solid #5a3d14; }
+[data-ui="wood"] #settings .vol-pick span { color: #f0dcae; text-shadow: 0 1px 1px #000; }
+[data-ui="wood"] #settings .vol-pick output { color: #f3d48c; }
+@media (max-height: 500px) {
+  #settings.sheet { row-gap: 6px; column-gap: 12px; }
+  #settings .set-h { font-size: 13px; }
+  #settings .ui-pick button, [data-ui="wood"] #settings .ui-pick button { min-height: 34px; padding: 4px 8px; }
+  #settings .ui-pick button b { font-size: 12.5px; }
+  #settings .vol-pick { gap: 4px 14px; } #settings .vol-pick label { font-size: 12px; }
+}
+@media (max-width: 560px) { #settings.sheet { grid-template-columns: minmax(0, 1fr); } #settings .vol-pick { grid-template-columns: 1fr; } }
+#settings .ui-pick .swatch { align-self: center; }

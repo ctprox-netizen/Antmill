@@ -6,6 +6,10 @@ import { UNITS } from './data.ts';
 import { weaponOf } from './figure.ts';
 
 const KEY = 'isles-mute';
+const VOL_KEY = 'isles-vol';
+/** The four sliders of the settings: all sound, the music (none yet), the menus' sounds, the battle's. 0 to 1. */
+export type VolumeKey = 'master' | 'music' | 'ui' | 'battle';
+const VOL_DEFAULT: Record<VolumeKey, number> = { master: 1, music: 1, ui: 1, battle: 1 };
 const XBOWS = new Set(['crossbow', 'arbalest', 'repeater', 'heroXbow']);
 /** The menu sounds: a plain press, a menu opening and closing, a choice made, a step back, a refusal, a tab, a thing picked. */
 export type UiSound = 'click' | 'open' | 'close' | 'ok' | 'cancel' | 'error' | 'tab' | 'item';
@@ -19,6 +23,8 @@ const THRUST = new Set(['spear', 'pike']), GREAT = new Set(['greatsword', 'bigax
 export class Sound {
   private ctx: AudioContext | null = null;
   private master: GainNode | null = null;
+  private bus: Partial<Record<Exclude<VolumeKey, 'master'>, GainNode>> = {};
+  readonly vol: Record<VolumeKey, number> = { ...VOL_DEFAULT, ...(() => { try { return JSON.parse(localStorage.getItem(VOL_KEY) ?? '{}') as Partial<Record<VolumeKey, number>>; } catch { return {}; } })() };
   private noise: AudioBuffer | null = null;
   private last = new Map<string, number>(); // when each kind of sound last played, so a melee of thirty is not thirty swings at once
   private clips = new Map<UiSound, AudioBuffer>();
@@ -39,8 +45,9 @@ export class Sound {
     if (!AC) return;
     this.ctx = new AC();
     this.master = this.ctx.createGain();
-    this.master.gain.value = this.muted ? 0 : 0.5;
     this.master.connect(this.ctx.destination);
+    for (const k of ['music', 'ui', 'battle'] as const) { const g = this.ctx.createGain(); g.connect(this.master); this.bus[k] = g; }
+    this.applyVolume();
     const n = this.ctx.sampleRate;
     this.noise = this.ctx.createBuffer(1, n, n);
     const d = this.noise.getChannelData(0);
@@ -69,7 +76,7 @@ export class Sound {
     src.buffer = list[Math.floor(Math.random() * list.length)];
     src.playbackRate.value = 1 + (Math.random() * 2 - 1) * spread;
     g.gain.value = vol;
-    src.connect(g).connect(this.master!);
+    src.connect(g).connect(this.bus.battle!);
     this.playing++;
     src.onended = () => { this.playing--; };
     src.start();
@@ -83,14 +90,28 @@ export class Sound {
     if (!buf || !this.ready(`ui-${name}`, 0.04)) return;
     const c = this.ctx!, src = c.createBufferSource(), g = c.createGain();
     src.buffer = buf; g.gain.value = UI_VOL;
-    src.connect(g).connect(this.master!);
+    src.connect(g).connect(this.bus.ui!);
     src.start();
   }
+
+  /** Set one slider (0 to 1) and keep it for next time. */
+  setVolume(k: VolumeKey, v: number) {
+    this.vol[k] = Math.min(1, Math.max(0, v));
+    localStorage.setItem(VOL_KEY, JSON.stringify(this.vol));
+    this.applyVolume();
+  }
+  private applyVolume() {
+    if (!this.master) return;
+    this.master.gain.value = this.muted ? 0 : 0.5 * this.vol.master;
+    for (const k of ['music', 'ui', 'battle'] as const) if (this.bus[k]) this.bus[k]!.gain.value = this.vol[k];
+  }
+  /** Where the music will play, once there is music. */
+  get musicOut() { return this.bus.music ?? null; }
 
   toggle() {
     this.muted = !this.muted;
     localStorage.setItem(KEY, this.muted ? '1' : '0');
-    if (this.master) this.master.gain.value = this.muted ? 0 : 0.5;
+    this.applyVolume();
     return this.muted;
   }
 
@@ -116,7 +137,7 @@ export class Sound {
     g.gain.setValueAtTime(0.0001, t);
     g.gain.exponentialRampToValueAtTime(vol, t + Math.min(0.03, dur / 3));
     g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
-    src.connect(f).connect(g).connect(this.master!);
+    src.connect(f).connect(g).connect(this.bus.battle!);
     src.start(t, Math.random() * 0.5, dur + 0.05);
   }
 
@@ -138,7 +159,7 @@ export class Sound {
       lfo.connect(lg).connect(o.frequency);
       lfo.start(t); lfo.stop(t + dur);
     }
-    o.connect(g).connect(this.master!);
+    o.connect(g).connect(this.bus.battle!);
     o.start(t); o.stop(t + dur + 0.05);
   }
 

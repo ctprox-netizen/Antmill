@@ -19,7 +19,7 @@ import { attack, goalState, holdGround, hostFor, type Host, order, result, setFo
 const SKIRMISH_EDGE = 1.45;
 import { Preview, View, kindColor, loadAssets, portrait } from './view.ts';
 import { forget, load, noteRelic, save, seenRelics, type At } from './save.ts';
-import { Sound, type UiSound } from './sound.ts';
+import { Sound, type UiSound, type VolumeKey } from './sound.ts';
 
 const sfx = new Sound();
 // Menu sounds. Hiring, buying and refusals call theirs where they happen; every other press is sorted here by what it is
@@ -221,6 +221,14 @@ function dragBtn() {
 type Hand = 'left' | 'right';
 const handOf = (): Hand => { try { return localStorage.getItem('isles-hand') === 'right' ? 'right' : 'left'; } catch { return 'left'; } };
 document.documentElement.dataset.hand = handOf();
+// 소리: four sliders, kept between visits (the music's waits for music)
+for (const r of $('vol-pick').querySelectorAll<HTMLInputElement>('input[data-vol]')) {
+  const k = r.dataset.vol as VolumeKey, out = r.nextElementSibling as HTMLOutputElement;
+  const show = () => { out.textContent = r.value; r.style.setProperty('--v', `${r.value}%`); };
+  r.value = String(Math.round(sfx.vol[k] * 100)); show();
+  r.oninput = () => { sfx.setVolume(k, Number(r.value) / 100); show(); };
+  r.onchange = () => { if (k === 'ui' || k === 'master') sfx.ui('click'); };
+}
 const handPick = () => { for (const b of $('hand-pick').querySelectorAll<HTMLElement>('button')) b.setAttribute('aria-checked', String(b.dataset.hand === document.documentElement.dataset.hand)); };
 for (const b of $('hand-pick').querySelectorAll<HTMLElement>('button')) b.onclick = () => {
   document.documentElement.dataset.hand = b.dataset.hand!;
