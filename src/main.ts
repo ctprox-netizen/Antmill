@@ -8,7 +8,7 @@ import {
   rollStart, settle, canChoose, makeCamp, meet, rankOf, type Army, type Hero, armyCap, choose, fits, hireCost, price, wares,
   SQUADS, squadOf, nextSquad, nextHeroSquad, offeredFace, mustered, type Soldier, buyEquipment, equipEquipment, unequipEquipment,
 } from './army.ts';
-import { PLACE_ART, RELIC_ART } from './relicArt.ts';
+import { RELIC_ART } from './relicArt.ts';
 import { EQUIPMENT, EQUIPMENT_LIST, EQUIPMENT_TIER_NAME, equipmentTierForRow, type EquipmentStats } from './equipment.ts';
 import { ICONS, PRIZE_ART, icon, iconAt, type IconName } from './icons.ts';
 import { rng } from './hex.ts';
@@ -675,8 +675,7 @@ $('go').onclick = () => {
 };
 
 // ---------- the route map ----------
-const ICON: Record<Place['type'], IconName> = { battle: 'swords', elite: 'swords', village: 'house', camp: 'tent', event: 'ask', goal: 'swords', boss: 'skull' };
-const GOAL_ICON: Record<GoalKind, IconName> = { seal: 'cross', hunt: 'target', hold: 'rook' };
+const MAP_ART = `${import.meta.env.BASE_URL}assets/map/`;
 const CHAPTER_NAMES = ['안개 낀 군도', '잿빛 해협', '마지막 성채'];
 /** Gold, soldiers and relics on a small plate: a coin, a helmet, a medal. */
 const purse = () => `<span>${icon('coin')}${army.gold}</span><span>${icon('helmet')}${army.soldiers.length}/${armyCap(army)}명</span><span>${icon('relic')}${army.relics.length}개</span>`;
@@ -749,20 +748,14 @@ function showMap() {
     const face = been ? 'been' : p.goal ? 'goal' : shop ? 'shop' : p.type;
     const corners = Array.from({ length: 6 }, (_, k) => { const a = Math.PI / 3 * k - Math.PI / 2; return `${(x + Math.cos(a) * rad).toFixed(1)},${(y + Math.sin(a) * rad).toFixed(1)}`; }).join(' ');
     const spikes = p.type === 'boss' ? `<path class="spikes" d="${Array.from({ length: 16 }, (_, k) => { const a = (k / 16) * Math.PI * 2 - Math.PI / 2, d = rad * (k % 4 === 0 ? 1.42 : k % 2 ? 1.02 : 1.2); return `${k ? 'L' : 'M'}${(x + Math.cos(a) * d).toFixed(1)} ${(y + Math.sin(a) * d).toFixed(1)}`; }).join('')}z"/>` : '';
-    const iconName = p.goal ? GOAL_ICON[p.goal] : ICON[p.type];
-    const landingArt = `<g class="landing-art"><path d="M${x-13*big} ${y+5*big}l13 ${-17*big} 13 ${17*big}v13h-26z"/><path d="M${x-6*big} ${y+18*big}v-10h12v10"/><path d="M${x-17*big} ${y+6*big}h34"/></g>`;
-    const villageArt = `<g class="village-art"><path d="M${x-15*big} ${y-1*big}l15 ${-13*big} 15 13v17h-30z"/><path d="M${x-5*big} ${y+16*big}v-11h10v11"/><path d="M${x+8*big} ${y-8*big}v-10h5v14"/></g>`;
-    const campArt = `<g class="camp-art"><path d="M${x-17*big} ${y+14*big}l17 ${-27*big} 17 27z"/><path d="M${x} ${y+14*big}v-13l-7 13"/></g>`;
     const nodeShape = `<polygon class="node-rim" points="${corners}"/><polygon class="node-face" points="${Array.from({ length: 6 }, (_, k) => { const a = Math.PI / 3 * k - Math.PI / 2; return `${(x + Math.cos(a) * (rad - 4 * big)).toFixed(1)},${(y + Math.sin(a) * (rad - 4 * big)).toFixed(1)}`; }).join(' ')}"/>`;
     const waxSeal = p.type === 'boss' ? `<g class="wax-seal" transform="translate(${x} ${y})"><path d="${Array.from({length:24},(_,k)=>{const a=k*Math.PI/12-Math.PI/2,d=k%2?43:48;return `${k?'L':'M'}${(Math.cos(a)*d).toFixed(1)} ${(Math.sin(a)*d).toFixed(1)}`;}).join('')}z"/><circle r="39"/><circle r="34"/><path d="M-19 -5q19 -25 38 0q-19 25 -38 0z M-13 17h26"/></g>` : '';
-    g.innerHTML = `<title>${name}</title>${waxSeal}${spikes}${nodeShape}` + (been
-      ? iconAt('check', x, y, rad * 1.35)
-      : p.type === 'boss' ? iconAt('bones', x, y + rad * 0.12, rad * 1.7) + iconAt('skull', x, y - rad * 0.08, rad * 1.35)
-      : firstLanding ? landingArt
-      : p.type === 'village' ? villageArt
-      : p.type === 'camp' ? campArt
-      : shop ? PLACE_ART[p.event as 'merchant' | 'ruins'].replace('<svg ', `<svg x="${x - 12 * big}" y="${y - 12 * big}" width="${24 * big}" height="${24 * big}" `)
-      : iconAt(p.type === 'elite' ? 'shield' : iconName, x, y, rad * 1.35));
+    // the painted picture of the place (public/assets/map), on the coin
+    const art = firstLanding ? 'landing' : p.type === 'boss' ? 'boss' : p.goal ? `goal-${p.goal}` : p.type === 'village' ? `village-${p.origin}`
+      : p.event === 'merchant' || p.event === 'ruins' ? p.event : p.type === 'event' ? 'event' : p.type === 'goal' ? 'battle' : p.type;
+    const side = rad * (p.type === 'boss' ? 1.7 : 1.62);
+    const picture = `<image class="map-art" href="${MAP_ART}${art}.webp" x="${(x - side / 2).toFixed(1)}" y="${(y - side / 2).toFixed(1)}" width="${side.toFixed(1)}" height="${side.toFixed(1)}"/>`;
+    g.innerHTML = `<title>${name}</title>${waxSeal}${spikes}${nodeShape}${picture}` + (been ? `<g class="been-mark">${iconAt('check', x + rad * 0.5, y + rad * 0.5, rad * 0.8)}</g>` : '');
     if (reachable) g.setAttribute('filter', 'url(#mglow)');
     // Node names stay in the selected-place panel; keep the map itself icon-only.
     const nodeLabel = firstLanding ? '상륙지' : p.type === 'boss' ? '장군' : p.goal ? GOALS[p.goal].name
