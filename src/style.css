@@ -4438,10 +4438,7 @@ button { font-weight: 600; letter-spacing: -0.02em; }
   border-image: url('/assets/ui/plate.webp') 30 fill / 14px stretch; padding: 7px 16px 7px 12px;
   filter: drop-shadow(0 2px 4px rgba(0,0,0,.45));
 }
-[data-ui="wood"] #hud #isle {
-  background: url('/assets/ui/ribbon.webp') center / 100% 100% no-repeat; border: 0; clip-path: none;
-  padding: 5px 48px 9px; filter: drop-shadow(0 2px 3px rgba(0,0,0,.45));
-}
+[data-ui="wood"] #hud #isle { border: 0; clip-path: none; filter: drop-shadow(0 2px 3px rgba(0,0,0,.45)); }
 @media (min-width:1100px) and (min-height:650px) and (pointer:fine) { /* the wide desk only where the cards sit in a box */
   [data-ui="wood"] #hud #cards {
     background: none; border: 0; box-shadow: none; border-radius: 0;
@@ -4632,3 +4629,46 @@ button { font-weight: 600; letter-spacing: -0.02em; }
   #village.village-recruit .village-equipment-shop-entry small { display: none; }
 }
 @media (max-height: 500px) { [data-ui="wood"] #village.camp-encounter #village-title { color: #4a2f18; text-shadow: none; } }
+
+/* Ribbons sized from their words: the painted band's face runs only between its two rivets
+   (about the middle 60% of the picture, upper two-thirds), so the picture reaches a third of
+   the words' width past each end and the words never spill onto the folds or tails. */
+[data-ui="wood"] #isle,
+[data-ui="wood"] #boss-bar b,
+[data-ui="wood"] #map-title.plaque,
+[data-ui="wood"] #setup-title .plaque,
+[data-ui="wood"] #village.village-recruit #village-title,
+[data-ui="wood"] #village.camp-encounter #village-title { background: none; isolation: isolate; padding: .12em .15em; }
+[data-ui="wood"] #boss-bar b,
+[data-ui="wood"] #map-title.plaque,
+[data-ui="wood"] #setup-title .plaque,
+[data-ui="wood"] #village.village-recruit #village-title,
+[data-ui="wood"] #village.camp-encounter #village-title { position: relative; }
+[data-ui="wood"] #isle::after,
+[data-ui="wood"] #boss-bar b::after,
+[data-ui="wood"] #map-title.plaque::after,
+[data-ui="wood"] #setup-title .plaque::after,
+[data-ui="wood"] #village.village-recruit #village-title::after,
+[data-ui="wood"] #village.camp-encounter #village-title::after {
+  content: ''; display: block; position: absolute; z-index: -1; left: -36%; right: -36%; top: -38%; bottom: -100%;
+  margin: 0; width: auto; height: auto; border: 0; border-radius: 0;
+  background: url('/assets/ui/ribbon.webp') center / 100% 100% no-repeat;
+}
+/* left-set titles: shift right so the ribbon's left tail starts where the words used to */
+[data-ui="wood"] #map-title.plaque,
+[data-ui="wood"] #setup-title .plaque,
+[data-ui="wood"] #village.village-recruit #village-title,
+[data-ui="wood"] #village.camp-encounter #village-title { margin: .3em 0 .95em; transform: translateX(37%); }
+[data-ui="wood"] #isle { padding: .1em .2em; }
+[data-ui="wood"] #boss-bar b { margin-bottom: 14px; padding: 0 .2em; }
+@media (max-height: 500px) {
+  [data-ui="wood"] #village.village-recruit #village-title::after,
+  [data-ui="wood"] #village.camp-encounter #village-title::after { display: none; }
+  [data-ui="wood"] #village.village-recruit #village-title,
+  [data-ui="wood"] #village.camp-encounter #village-title { transform: none; margin: 0; padding: 0; }
+}
+[data-ui="wood"] #setup-title .plaque { margin-bottom: 1.2em; }
+/* The boss's ribbon hangs below the island's ribbon, not across it. */
+[data-ui="wood"] #boss-bar { top: max(90px, calc(env(safe-area-inset-top) + 84px)); }
+@media (max-height: 500px) { [data-ui="wood"] #boss-bar { top: max(58px, calc(env(safe-area-inset-top) + 52px)); } }
+@media (min-width:1100px) and (min-height:650px) and (pointer:fine) { [data-ui="wood"] #boss-bar { top: 166px; } }
