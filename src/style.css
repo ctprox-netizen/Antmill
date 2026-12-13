@@ -5543,3 +5543,49 @@ button { font-weight: 600; letter-spacing: -0.02em; }
 [data-ui="wood"] .equipment-dialog .equipment-item .tier-2 { color: #1f6fb0; }
 [data-ui="wood"] .equipment-dialog .equipment-item .tier-3 { color: #7a3aa8; }
 [data-ui="wood"] .equipment-dialog .equipment-item .tier-4 { color: #a86a00; }
+
+/* 0.101.1: the plaque's slice now ends where the parchment starts, so the wood band never stretches under the text */
+[data-ui="wood"] .tnode {
+  min-height: 52px; padding: 6px 12px 6px 12px; column-gap: 12px; grid-template-columns: 28px minmax(0, 1fr);
+  border-image-slice: 46 36 48 200 fill; border-image-width: 11px 9px 12px 48px;
+}
+[data-ui="wood"] .tnode.ready, [data-ui="wood"] .tnode.branch-ready { border-image-slice: 57 47 59 212 fill; }
+[data-ui="wood"] .tnode b { line-height: 1.15; }
+[data-ui="wood"] .tnode small { line-height: 1.15; }
+[data-ui="wood"] .promo-option, [data-ui="wood"] .promo-option.selected { border-image-slice: 46 36 48 200 fill; border-image-width: 13px 10px 13px 56px; }
+[data-ui="wood"] .promo-option.selected { border-image-slice: 57 47 59 212 fill; }
+@media (max-height: 500px) {
+  [data-ui="wood"] .promo-option, [data-ui="wood"] .promo-option.selected { border-image-width: 11px 9px 12px 48px; }
+}
+
+/* 0.101.1: the tree's peoples stand down the left edge on the codex's planks, Close at the foot of that column */
+#tree.panel.sheet:not([hidden]) {
+  display: grid; grid-template-columns: auto minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr) auto; column-gap: 12px; row-gap: 6px;
+}
+#tree .tree-head, #tree > footer { display: contents; }
+#tree #tree-title { grid-column: 2; grid-row: 1; align-self: center; }
+#tree #tree-tabs { grid-column: 1; grid-row: 1 / 3; display: flex; flex-direction: column; align-self: start; gap: 8px; margin: 0; }
+#tree #tree-tabs button { width: 100%; min-width: 84px; min-height: 44px; padding: 4px 12px; font-size: 15px; }
+[data-ui="wood"] #tree #tree-tabs button {
+  background: none; border: 0; border-radius: 0; box-shadow: none; color: #f6e5bd; text-shadow: 0 1px 2px #000;
+  border-image: url('/assets/ui/plate.webp') 30 fill / 9px stretch; filter: drop-shadow(0 2px 3px rgba(0,0,0,.45));
+}
+[data-ui="wood"] #tree #tree-tabs button.on { color: #fff3cf; filter: brightness(1.2) drop-shadow(0 0 3px #ffd45c) drop-shadow(0 0 7px rgba(255,212,92,.55)); }
+#tree #tree-body { grid-column: 2; grid-row: 2 / 4; min-height: 0; min-width: 0; }
+#tree > footer .hint { grid-column: 2; grid-row: 1; justify-self: end; align-self: center; max-width: 55%; color: #e9d3a4; }
+#tree #tree-close { grid-column: 1; grid-row: 3; align-self: end; margin: 0; width: 100%; }
+@media (max-height: 500px) {
+  #tree.panel.sheet:not([hidden]) { column-gap: 8px; row-gap: 4px; }
+  #tree #tree-tabs { gap: 5px; }
+  #tree #tree-tabs button { min-width: 74px; min-height: 40px; padding: 2px 8px; font-size: 13px; }
+  #tree > footer .hint { font-size: 10px; }
+}
+[data-ui="wood"] .tnode { min-height: 56px; }
+@media (max-height: 500px) { [data-ui="wood"] .tnode { min-height: 50px; } }
+/* on a wide screen the codex and the tree take more of it, so the tree can grow */
+#codex.sheet.wide, #tree.sheet.wide { width: min(1240px, calc(100% - 32px)); max-width: none; }
+[data-ui="wood"] .tnode { align-content: center; row-gap: 1px; border-image-slice: 48 36 51 200 fill; }
+[data-ui="wood"] .tnode.ready, [data-ui="wood"] .tnode.branch-ready { border-image-slice: 59 47 62 212 fill; }
+[data-ui="wood"] .promo-option, [data-ui="wood"] .promo-option.selected { align-content: center; }
+[data-ui="wood"] .tnode.t4:not(:disabled):not(.xp-locked) b { color: #ffe9b0; text-shadow: 0 1px 2px #000; }
+[data-ui="wood"] .tnode.t4:not(:disabled):not(.xp-locked) small { color: #e8cf98; text-shadow: 0 1px 1px #000; }
