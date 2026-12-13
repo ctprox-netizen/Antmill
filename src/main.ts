@@ -368,8 +368,8 @@ function renderCodex() {
     const openEquipmentDetail = (id: typeof EQUIPMENT_LIST[number]) => {
       const item = EQUIPMENT[id], index = EQUIPMENT_LIST.indexOf(id);
       const overlay = el('div', { className: 'equipment-detail-overlay', role: 'presentation' });
-      const icon = el('div', { className: `equipment-icon tier-${item.tier}`, ariaHidden: 'true',
-        style: { backgroundPosition: `${-(index % 6) * 48}px ${-Math.floor(index / 6) * 48}px` } });
+      const icon = el('div', { className: `equipment-icon tier-${item.tier}`, ariaHidden: 'true' });
+      icon.style.backgroundPosition = `${-(index % 6) * 48}px ${-Math.floor(index / 6) * 48}px`;
       const detail = el('section', { className: 'equipment-detail-dialog', role: 'dialog', ariaModal: 'true', ariaLabel: item.name });
       const close = () => { overlay.remove(); document.removeEventListener('keydown', onKey); };
       const onKey = (event: KeyboardEvent) => { if (event.key === 'Escape') close(); };
@@ -397,8 +397,9 @@ function renderCodex() {
         ariaLabel: `${item.name} · ${EQUIPMENT_TIER_NAME[item.tier]}`,
         title: `${item.name} · ${EQUIPMENT_TIER_NAME[item.tier]}`,
         onclick: () => openEquipmentDetail(id) });
-      tile.append(el('span', { className: 'equipment-icon', ariaHidden: 'true',
-        style: { backgroundPosition: `${-(index % 6) * 48}px ${-Math.floor(index / 6) * 48}px` } }));
+      const tileIcon = el('span', { className: 'equipment-icon', ariaHidden: 'true' });
+      tileIcon.style.backgroundPosition = `${-(index % 6) * 48}px ${-Math.floor(index / 6) * 48}px`;
+      tile.append(tileIcon);
       return tile;
     }));
   } else if (codexTab === 'heroes') {
