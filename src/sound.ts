@@ -1,16 +1,24 @@
-// Sound effects, made on the spot with Web Audio (no sound files): blade swings, blows, bowstrings, bones, the general's horn.
+// Sound effects. The battle's are made on the spot with Web Audio: blade swings, blows, bowstrings, bones, the general's horn.
+// The menus' are short recorded clicks and knocks (public/assets/sfx), loaded once the first tap wakes the audio.
 // The browser only lets sound start after a tap or key, so the audio context waits for the first one.
 import type { BattleEvent, Battle } from './battle.ts';
 import { UNITS } from './data.ts';
 
 const KEY = 'isles-mute';
 const XBOWS = new Set(['crossbow', 'arbalest', 'repeater', 'heroXbow']);
+/** The menu sounds: a plain press, a menu opening and closing, a choice made, a step back, a refusal, a tab, a thing picked. */
+export type UiSound = 'click' | 'open' | 'close' | 'ok' | 'cancel' | 'error' | 'tab' | 'item';
+const UI_SOUNDS: UiSound[] = ['click', 'open', 'close', 'ok', 'cancel', 'error', 'tab', 'item'];
+const UI_VOL = 0.8; // the clips are evened to one quiet level; this keeps them under the battle
 
 export class Sound {
   private ctx: AudioContext | null = null;
   private master: GainNode | null = null;
   private noise: AudioBuffer | null = null;
   private last = new Map<string, number>(); // when each kind of sound last played, so a melee of thirty is not thirty swings at once
+  private clips = new Map<UiSound, AudioBuffer>();
+  /** When a menu sound last played (ms): the catch-all press sound keeps quiet when a more particular one has just played. */
+  uiAt = -1;
   muted = localStorage.getItem(KEY) === '1';
 
   constructor() {
@@ -30,6 +38,22 @@ export class Sound {
     this.noise = this.ctx.createBuffer(1, n, n);
     const d = this.noise.getChannelData(0);
     for (let i = 0; i < n; i++) d[i] = Math.random() * 2 - 1;
+    const ctx = this.ctx;
+    for (const name of UI_SOUNDS) {
+      fetch(`${import.meta.env.BASE_URL}assets/sfx/ui-${name}.mp3`).then((r) => r.arrayBuffer()).then((b) => ctx.decodeAudioData(b))
+        .then((buf) => { this.clips.set(name, buf); }).catch(() => { /* no sound is better than a broken menu */ });
+    }
+  }
+
+  /** One menu sound. */
+  ui(name: UiSound) {
+    this.uiAt = performance.now();
+    const buf = this.clips.get(name);
+    if (!buf || !this.ready(`ui-${name}`, 0.04)) return;
+    const c = this.ctx!, src = c.createBufferSource(), g = c.createGain();
+    src.buffer = buf; g.gain.value = UI_VOL;
+    src.connect(g).connect(this.master!);
+    src.start();
   }
 
   toggle() {
