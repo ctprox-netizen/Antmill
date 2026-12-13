@@ -5589,3 +5589,43 @@ button { font-weight: 600; letter-spacing: -0.02em; }
 [data-ui="wood"] .promo-option, [data-ui="wood"] .promo-option.selected { align-content: center; }
 [data-ui="wood"] .tnode.t4:not(:disabled):not(.xp-locked) b { color: #ffe9b0; text-shadow: 0 1px 2px #000; }
 [data-ui="wood"] .tnode.t4:not(:disabled):not(.xp-locked) small { color: #e8cf98; text-shadow: 0 1px 1px #000; }
+
+/* 0.103: the island's ribbon shows as a fight begins, a little below the top edge, then fades away */
+#hud #isle { opacity: 0; visibility: hidden; pointer-events: none; top: max(26px, calc(env(safe-area-inset-top) + 18px)); }
+#hud #isle.announce { visibility: visible; animation: isle-ribbon 3.2s ease forwards; }
+@keyframes isle-ribbon {
+  0% { opacity: 0; visibility: visible; transform: translate(-50%, -10px); }
+  12% { opacity: 1; transform: translate(-50%, 0); }
+  60% { opacity: 1; }
+  100% { opacity: 0; visibility: hidden; transform: translate(-50%, 0); }
+}
+@media (min-width:1100px) and (min-height:650px) and (pointer:fine) { #hud #isle { top: 92px; } }
+
+/* 0.103: the 명령 column (진형, 위치 사수) stands at the middle of one edge; on a phone the 부대 cards stand at the other */
+#hud #stance { position: absolute; z-index: 6; top: 50%; right: max(10px, env(safe-area-inset-right)); transform: translateY(-50%); display: flex; flex-direction: column; gap: 8px; }
+:root[data-hand="right"] #hud #stance { right: auto; left: max(10px, env(safe-area-inset-left)); }
+#hud #stance .uc { width: 72px; min-height: 64px; }
+#hud #stance .uc .fi { display: block; font-size: 20px; line-height: 1.1; }
+#hud #stance .uc small { display: block; font-size: 10px; }
+#hud #stance .hold-btn[aria-pressed="true"] small { color: #ffd45c; }
+[data-ui="wood"] #hud #stance .hold-btn[aria-pressed="true"] { border-image-source: url('/assets/ui/card-on.webp'); filter: brightness(1.12) drop-shadow(0 0 3px #ffd45c) drop-shadow(0 0 8px rgba(255,212,92,.7)); }
+#hud #stance .uc.off { opacity: .55; }
+@media (pointer: coarse) {
+  #hud #cards.cards {
+    left: max(10px, env(safe-area-inset-left)); right: auto; bottom: auto; top: 50%; transform: translateY(-50%);
+    display: flex; flex-direction: column; flex-wrap: wrap; align-content: flex-start; gap: 6px; width: auto; max-height: calc(100% - 130px);
+  }
+  :root[data-hand="right"] #hud #cards.cards { left: auto; right: max(10px, env(safe-area-inset-right)); align-content: flex-end; flex-wrap: wrap-reverse; }
+  #hud #cards .uc { width: 72px; }
+}
+@media (pointer: coarse) and (max-height: 500px) {
+  #hud #stance .uc, #hud #cards .uc { width: 64px; min-height: 54px; }
+  #hud #stance .uc .fi { font-size: 17px; }
+  #hud #cards.cards { max-height: calc(100% - 110px); }
+}
+#hud #isle.keep { opacity: 1; visibility: visible; animation: none; }
+/* 끌기 only changes what a finger drag does, so a mouse screen leaves it out */
+@media not (pointer: coarse) { #hud #stance .drag-btn { display: none; } }
+#hud #stance .uc .fi { height: 24px; line-height: 24px; overflow: hidden; margin: 0 0 2px; }
+#hud #stance .drag-btn[aria-pressed="true"] small { color: #ffd45c; }
+@media (max-height: 400px) { #hud #stance .uc .fi { height: 19px; line-height: 19px; } #hud #stance { gap: 6px; } }

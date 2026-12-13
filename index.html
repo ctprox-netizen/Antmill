@@ -71,6 +71,11 @@
       <button data-drag="pan" role="radio"><b>화면 이동</b><small>손가락으로 끌면 전장을 옮겨 본다</small></button>
       <button data-drag="box" role="radio"><b>부대 고르기</b><small>손가락으로 끌어 상자 안 아군을 고른다</small></button>
     </div>
+    <h2 class="set-h">전투 버튼 배치</h2>
+    <div id="hand-pick" class="ui-pick" role="radiogroup" aria-label="전투 버튼 배치">
+      <button data-hand="left" role="radio"><b>부대 왼쪽 · 명령 오른쪽</b><small>왼손으로 부대를 고르고 오른손으로 명령한다</small></button>
+      <button data-hand="right" role="radio"><b>부대 오른쪽 · 명령 왼쪽</b><small>좌우를 바꾼다</small></button>
+    </div>
     <footer><button id="settings-close" class="primary">닫기</button></footer>
   </section>
 
@@ -137,6 +142,7 @@
     </div>
     <div id="isle" class="ribbon"><b></b><small></small></div>
     <div id="cards" class="cards"></div>
+    <div id="stance" class="stance"></div>
     <div id="hud-relics" class="relic-row folded" hidden></div>
     <button id="hud-relic-toggle" type="button" hidden aria-expanded="false"></button>
     <div id="boss-bar" hidden><b>망자 장군</b><i><span></span><em></em></i></div>

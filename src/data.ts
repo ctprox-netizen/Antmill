@@ -319,7 +319,7 @@ export const ROUTE = {
   walkers: 5, // paths drawn across the grid; where they meet, the map joins, where they part, it branches
   restRows: [3, 8], // fourth step: early recruiting village; ninth: final village before the general
   eliteFrom: 3, // elites can appear from the fourth step
-  eliteShare: 0.24, // weighted encounter pool: elites are rarer but still a deliberate risk
+  eliteShare: 0.16, // of the places from eliteFrom on; about one in seven there is an elite
   villageShare: 0.08,
   villageStock: 4, // recruits a village can spare; a village is a meaningful recovery stop
   campShare: 0.18, eventShare: 0.18, // more recovery and story stops offset two fewer route stages

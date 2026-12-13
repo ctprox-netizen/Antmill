@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { linked, makeIsland, steps } from './island.ts';
 import { heroFace, offeredFace, nextHeroSquad, nextSquad, squadOf, SQUADS, campaignWon, learn, perkChoice, newArmy, rollStart, heroPower, promote, settle, hire, hireCost, rankOf, joinHero, PRISONERS, makeCamp, meet, canChoose, promotions, randomBand, type Army } from './army.ts';
-import { attack, fear, has, hostFor, hitChance, setFormation, startSkirmish, startBattle, step, result, tileAt, order, hurt, sight, type Battle, type Unit } from './battle.ts';
+import { attack, fear, has, holdGround, hostFor, hitChance, setFormation, startSkirmish, startBattle, step, result, tileAt, order, hurt, sight, type Battle, type Unit } from './battle.ts';
 import { DIRS, key, rng, toWorld } from './hex.ts';
 import { HERO_LOOKS, HERO_NAMES, COUNTERS, BATTLE, HUTS, CAMPAIGN, GENERAL, GOAL, MORALE, REP, FIELD_LIST, FIELDS, FOES, HERO_PERKS, PERKS, PERK_LEVELS, HERO_LEVEL, foeTier, foeTiers, lineup, ORIGINS, PROMOTIONS, ROUTE, UNITS, MASTERY, finalKind, promoteXp, type Origin, type UnitKind } from './data.ts';
 import { choices, go, type Place } from './route.ts';
@@ -1450,4 +1450,19 @@ test('궁수 계열의 기본 화력과 고지대 추가 피해가 조정되어 
   assert.equal(UNITS.heroBow.dmg, 9);
   assert.equal(BATTLE.heightDmg, 0.15);
   assert.ok(UNITS.marksman.dmg / UNITS.marksman.cooldown > UNITS.longbow.dmg / UNITS.longbow.cooldown, '명궁은 여전히 상위 궁수의 화력을 가져야 한다');
+});
+
+test('위치 사수 keeps a soldier where it stands, and any move or attack order lifts it', () => {
+  const { b, me, foe } = duel('swordsman', 'skeleton', 4, 41, 'openfield');
+  centreDuel(b, me, foe);
+  foe.stun = 1e9; foe.cd = 9; me.stun = 0; me.think = 0;
+  holdGround(b, [me.id], true);
+  const x = me.x, z = me.z;
+  for (let i = 0; i < 40; i++) step(b, 0.05);
+  assert.ok(Math.hypot(me.x - x, me.z - z) < 0.05, 'a held soldier does not walk off after the foe');
+  order(b, [me.id], { x: x + 3, z });
+  assert.equal(me.hold, false, 'a move order lifts the hold');
+  holdGround(b, [me.id], true);
+  attack(b, [me.id], foe);
+  assert.equal(me.hold, false, 'an attack order lifts it too');
 });

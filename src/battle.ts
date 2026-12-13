@@ -35,6 +35,7 @@ export interface Unit {
   halt?: number; // a shooter on the march stands still until then, having stopped to shoot
   target?: Unit | null; // allies: a foe it was told to attack; it goes after that one until it falls
   homing?: boolean; // allies: drifting back to their post after a fight, ready to take on the next foe
+  hold?: boolean; // allies: 위치 사수 — strike only what comes into reach, never step off the post to chase
   foe: Unit | null;
   think: number; // seconds until it next looks around
   cd: number;
@@ -416,6 +417,7 @@ export function order(b: Battle, ids: number[], c: { x: number; z: number }, ins
   for (const u of members) {
     u.march = !instant;
     u.amove = !instant && fight;
+    if (!instant) u.hold = false; // 위치 사수 ends the moment the unit is sent somewhere
     u.homing = false;
     u.foe = null;
     u.target = null;
@@ -431,7 +433,16 @@ export function attack(b: Battle, ids: number[], foe: Unit) {
   if (!alive(foe) || foe.side !== 'enemy') return;
   for (const u of b.units) {
     if (!ids.includes(u.id) || !alive(u) || u.side !== 'ally') continue;
-    u.target = foe; u.foe = foe; u.march = false; u.amove = false; u.homing = false; u.halt = 0;
+    u.target = foe; u.foe = foe; u.march = false; u.amove = false; u.homing = false; u.halt = 0; u.hold = false;
+  }
+}
+
+/** 위치 사수: on, those allies stay on their posts and only strike what comes into reach; off, they fight as before. */
+export function holdGround(b: Battle, ids: number[], on: boolean) {
+  for (const u of b.units) {
+    if (!ids.includes(u.id) || !alive(u) || u.side !== 'ally') continue;
+    u.hold = on;
+    if (on) { u.post = { x: u.x, z: u.z }; u.march = false; u.amove = false; u.target = null; u.foe = null; u.homing = false; } // held right where it stands
   }
 }
 
@@ -634,7 +645,7 @@ function act(b: Battle, u: Unit, dt: number) {
     u.foe = null;
     return moveTo(b, u, toWorld(b.island.camp), dt);
   }
-  if (b.hunt && u.side === 'ally' && (!u.target || !alive(u.target)) && !(u.foe && alive(u.foe) && d2(u, u.foe) < 3)) { // a skirmish: go after the nearest of the dead
+  if (b.hunt && u.side === 'ally' && !u.hold && (!u.target || !alive(u.target)) && !(u.foe && alive(u.foe) && d2(u, u.foe) < 3)) { // a skirmish: go after the nearest of the dead
     let n: Unit | null = null;
     for (const o of b.units) if (alive(o) && o.side === 'enemy' && o.rising <= 0 && (!n || d2(u, o) < d2(u, n))) n = o;
     u.target = n;
@@ -665,8 +676,9 @@ function act(b: Battle, u: Unit, dt: number) {
   if (foe && inReach(u, foe, b)) return strike(b, u, foe);
   // Allied ranged troops and mounted lancers/knights are passive by default:
   // they may attack a foe already in reach, but only player orders can move them.
-  const manualOnly = u.side === 'ally' && (UNITS[u.kind].ranged || (UNITS[u.kind].mounted && UNITS[u.kind].charge));
-  if (manualOnly) return;
+  const manualOnly = u.side === 'ally' && (!!u.hold || UNITS[u.kind].ranged || (UNITS[u.kind].mounted && UNITS[u.kind].charge));
+  if (manualOnly && !(u.hold && u.post && d2(u, u.post) > 0.6)) return;
+  if (manualOnly) { u.foe = null; return moveTo(b, u, u.post!, dt); } // 위치 사수: shoved off the spot, walk straight back
   // close in to fight hand to hand; an undead archer walks up until it can shoot
   if (foe && (!shooting(u, foe) || u.side === 'enemy' || UNITS[u.kind].ammo !== undefined))
     return moveTo(b, u, foe, dt);
@@ -719,7 +731,7 @@ function look(b: Battle, u: Unit) {
   const anchor = u.side === 'ally' && u.post && !st.ranged && !u.march ? u.post : u; // on an 어택 땅 march: around where it stands
   // close in a straight line is not enough: a foe the long way round a cliff would have it walk back and forth
   // once chasing, keep at it a little further than it would start a chase, so it never flips at the edge
-  const cur = u.foe && alive(u.foe) && !st.ranged && !marching ? u.foe : null;
+  const cur = u.foe && alive(u.foe) && !st.ranged && !marching && !u.hold ? u.foe : null;
   const keep = cur && d2(anchor, cur) <= BATTLE.aggro * 1.5 && hops(b, u.tile, Math.ceil(BATTLE.aggro / 2) + 2).has(cur.tile);
   const near = st.ranged || marching ? null : hops(b, u.tile, Math.ceil(BATTLE.aggro / 2));
   let best: Unit | null = null, bd = Infinity;
@@ -727,7 +739,7 @@ function look(b: Battle, u: Unit) {
     if (!alive(o) || o.side === u.side || o.rising > 0) continue;
     const d = d2(u, o);
     const manualOnly = u.side === 'ally' && !u.target && !u.march
-      && (UNITS[u.kind].ranged || (UNITS[u.kind].mounted && UNITS[u.kind].charge));
+      && (!!u.hold || UNITS[u.kind].ranged || (UNITS[u.kind].mounted && UNITS[u.kind].charge));
     const ok = manualOnly ? inReach(u, o, b)
       : st.ranged ? d <= bowReach(u, o) && sight(b, u, o)
       : marching ? inReach(u, o, b) : d2(anchor, o) <= BATTLE.aggro && near!.has(o.tile);
@@ -735,7 +747,7 @@ function look(b: Battle, u: Unit) {
     if (ok && score < bd) { best = o; bd = score; }
   }
   // shot at from beyond its leash with nothing closer to fight: go and get the shooter
-  if (!best && !st.ranged && !marching && u.grudge && alive(u.grudge) && d2(u, u.grudge) <= BATTLE.aggro * 2) { best = u.grudge; bd = d2(u, best); }
+  if (!best && !u.hold && !st.ranged && !marching && u.grudge && alive(u.grudge) && d2(u, u.grudge) <= BATTLE.aggro * 2) { best = u.grudge; bd = d2(u, best); }
   // stay on the current foe unless someone else is clearly closer (the margin stops it flipping between two)
   if (keep && !(best && best !== cur && bd < targetScore(b, u, cur!, d2(u, cur!), anchor, st, marching) - BATTLE.retarget)) return;
   u.foe = best;
