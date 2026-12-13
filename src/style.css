@@ -4382,3 +4382,24 @@ button { font-weight: 600; letter-spacing: -0.02em; }
 #map .route .place.past:not(.been) .map-art { opacity: .5; filter: grayscale(.6); }
 #map .route .place .been-mark { color: #fff; }
 #map .route .place .been-mark circle { fill: #3d7f3a; stroke: #f4e7c4; stroke-width: 1.6; filter: drop-shadow(0 1px 1px rgba(30, 20, 10, .5)); }
+
+/* The map's compass sits top-right with its N; the footer, before a place is tapped, says what to do. */
+#map .route::before { left: auto; }
+#map .map-hint:not([hidden]) { margin-right: auto; color: #e8d3a5; font-weight: 700; font-size: 14px; letter-spacing: .02em; white-space: nowrap; padding-left: 6px; }
+#map .purse-row:has(.map-hint:not([hidden])) { justify-content: flex-end; }
+@media (max-height: 480px) { #map .map-hint:not([hidden]) { font-size: 12px; } }
+
+/* The setup screen: the host this island holds, under the bench. */
+.foes-panel .foe-row { display: flex; flex-wrap: wrap; gap: 6px; }
+.foes-panel .foe { display: flex; align-items: center; gap: 5px; padding: 3px 8px 3px 3px; border: 1px solid rgba(208, 90, 70, .45); border-radius: 6px; background: rgba(70, 25, 18, .35); }
+.foes-panel .foe img { width: 34px; height: 34px; object-fit: contain; }
+.foes-panel .foe b { font-size: 12px; color: #f0dcc0; }
+.foes-panel .foe small { font-size: 12px; color: #ff9d86; font-weight: 800; }
+@media (max-height: 480px) { .foes-panel { display: none; } }
+.foes-panel { display: flex; align-items: center; gap: 10px; padding-top: 6px; padding-bottom: 6px; }
+.foes-panel h4 { flex: 0 0 auto; margin: 0; display: flex; flex-direction: column; align-items: flex-start; gap: 0; }
+.foes-panel h4::before, .foes-panel h4::after { display: none; }
+.foes-panel .foe-row { flex: 1; }
+.foes-panel .foe img { width: 28px; height: 28px; }
+#squads .foes-panel { padding: 6px 12px; min-height: 0; }
+#squads .foes-panel h4 span { font-size: 13px; }
