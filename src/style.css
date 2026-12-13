@@ -5699,3 +5699,31 @@ body:has(#setup:not([hidden])) #game { visibility: hidden; }
 }
 /* the old gear shop dialog shows each ware's own picture too */
 [data-ui="wood"] .equipment-dialog .equipment-item::before { background-image: var(--art, url('/assets/ui/i-anvil.webp')); }
+
+/* 0.106: PC 상륙 전 편성 — a wider sheet; the model on a broad stage above, the numbers two abreast below (as the roster) */
+@media (min-width:1100px) and (min-height:650px) and (pointer:fine) {
+  #begin.sheet.wide:not([hidden]) { width: min(1180px, calc(100vw - 80px)); max-width: none; }
+  #begin.sheet.wide #begin-stage { grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(170px, 52%) minmax(0, 1fr); }
+  #begin.sheet.wide #begin-stage .model canvas { transform: none; }
+  #begin.sheet.wide #begin-stage .stats { display: grid; grid-template-columns: 1fr 1fr; column-gap: 22px; align-content: start; overflow-y: auto; }
+  #begin.sheet.wide #begin-stage .stats > :not(.stat) { grid-column: 1 / -1; }
+}
+/* the title's wood buttons: the name clear of the brass corner, not pressed against it */
+#title nav button:not(#update-check) { padding-left: 22px; }
+
+/* 0.106: PC — the map's foe preview large enough to read, and the smallest print a size up */
+@media (min-width:1100px) and (min-height:650px) and (pointer:fine) {
+  #map .map-pop { min-width: 300px; max-width: 420px; }
+  #map .map-pop .map-host-models, #map-gold.map-pop .map-host-models { flex-wrap: wrap; gap: 8px; height: auto; overflow: visible; justify-content: flex-start; padding-bottom: 4px; }
+  #map .map-pop .map-host-models .map-host-model { flex: 0 0 auto; width: 58px; height: 58px; max-width: none; }
+  #map .map-pop .map-host-model small { font-size: 12px; line-height: 18px; min-width: 18px; }
+  #map-gold .map-place-copy small, #setup-title .note, #setup.sheet.wide #setup-title .note { font-size: 14px; }
+  #begin-stage .sub, #setup-stage .sub { font-size: 14px; }
+  #begin-stage .note, #setup-stage .note { font-size: 13.5px; }
+  #begin-stage .model-xp, #setup-stage .model-xp { font-size: 13px; }
+  #draw .draw-role, #draw .draw-unit-type { font-size: 12.5px; }
+  #squads i, #squads small, #squads b { font-size: 13px; }
+  #hud #bars span { font-size: 14px; }
+  #hud #isle small { font-size: 13px; }
+  #hud #stance .uc small, #hud #cards .uc small { font-size: 12px; }
+}

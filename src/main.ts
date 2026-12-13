@@ -2180,27 +2180,35 @@ function boxSelect(x0: number, y0: number, x1: number, y1: number) {
   select(allies().filter((u) => { const s = view.screenOf(u); return s.x >= l && s.x <= r && s.y >= t && s.y <= b; }).map((u) => u.id));
 }
 
+/** How far a screen point is from a figure: from the line between its feet and its head, so a tap on the head counts. */
+function figureDist(u: Unit, x: number, y: number) {
+  const { fx, fy, hx, hy } = view.spanOf(u, u.hero ? 1.35 : UNITS[u.kind].mounted ? 1.7 : 1.1);
+  const dx = hx - fx, dy = hy - fy, l2 = dx * dx + dy * dy || 1, t = Math.max(0, Math.min(1, ((x - fx) * dx + (y - fy) * dy) / l2));
+  return Math.hypot(x - (fx + dx * t), y - (fy + dy * t));
+}
+const pickReach = () => (coarse ? 34 : 24); // beyond the body line: a fingertip is broader than a cursor
+
 function selectAt(x: number, y: number) {
   if (!fighting) return;
   // Left-click is selection only on desktop: clicking an ally selects it, empty ground clears selection.
-  let best: number | null = null, bd = 28;
-  for (const u of allies()) { const s = view.screenOf(u); const d = Math.hypot(s.x - x, s.y - y); if (d < bd) { bd = d; best = u.id; } }
+  let best: number | null = null, bd = pickReach();
+  for (const u of allies()) { const d = figureDist(u, x, y); if (d < bd) { bd = d; best = u.id; } }
   select(best === null ? [] : [best]);
 }
 
 function tap(x: number, y: number) {
   if (!fighting) return;
-  let best: number | null = null, bd = 28;
-  for (const u of allies()) { const s = view.screenOf(u); const d = Math.hypot(s.x - x, s.y - y); if (d < bd) { bd = d; best = u.id; } }
+  let best: number | null = null, bd = pickReach();
+  for (const u of allies()) { const d = figureDist(u, x, y); if (d < bd) { bd = d; best = u.id; } }
   if (best !== null) return select([best]);
   if (!view.selected.size) return select([]);
   if (!command(x, y)) select([]);
 }
 
 /** A foe near a screen point: a finger-sized reach (44px), so a small figure is easy to hit. */
-function foeAt(x: number, y: number, reach = 44) {
+function foeAt(x: number, y: number, reach = coarse ? 40 : 26) {
   let foe: Unit | null = null, fd = reach;
-  for (const u of battle.units) if (u.side === 'enemy' && u.hp > 0 && !u.fallen && u.rising <= 0) { const s = view.screenOf(u); const d = Math.hypot(s.x - x, s.y - y); if (d < fd) { fd = d; foe = u; } }
+  for (const u of battle.units) if (u.side === 'enemy' && u.hp > 0 && !u.fallen && u.rising <= 0) { const d = figureDist(u, x, y); if (d < fd) { fd = d; foe = u; } }
   return foe;
 }
 
