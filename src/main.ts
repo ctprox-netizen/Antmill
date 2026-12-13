@@ -71,6 +71,7 @@ function show(id: (typeof SCREENS)[number]) {
 let demo = false;
 let demoEnd = 0;
 let treeFromTitle = false;
+let treeBack: (() => void) | null = null; // where 닫기 goes when the tree was opened from somewhere other than the title or the roster
 function startTitleDemoBattle() {
   const seed = Date.now() % 100000, r = rng(seed);
   // Decorative title-screen skirmish only. It never changes the active campaign or screen.
@@ -174,24 +175,24 @@ for (const b of $('ui-pick').querySelectorAll<HTMLElement>('button')) b.onclick 
   try { localStorage.setItem('isles-ui', b.dataset.ui!); } catch { /* storage blocked: this visit only */ }
   uiPick();
 };
-// settings: what one finger (or the left mouse) dragging across the field does: move the view (default) or box-select
-type DragMode = 'pan' | 'box';
-let dragMode: DragMode = (() => { try { return localStorage.getItem('isles-drag') === 'box' ? 'box' : 'pan'; } catch { return 'pan'; } })();
+// settings (touch only): one finger dragging on one half of the screen moves the view, on the other half boxes allies
+type DragMode = 'pan-left' | 'pan-right'; // which half moves the view; the other half box-selects
+let dragMode: DragMode = (() => { try { return localStorage.getItem('isles-split') === 'pan-right' ? 'pan-right' : 'pan-left'; } catch { return 'pan-left'; } })();
+const boxSide = (x: number) => (x >= innerWidth / 2) === (dragMode === 'pan-left'); // does a drag starting at x box-select?
 const dragPick = () => { for (const b of $('drag-pick').querySelectorAll<HTMLElement>('button')) b.setAttribute('aria-checked', String(b.dataset.drag === dragMode)); };
 for (const b of $('drag-pick').querySelectorAll<HTMLElement>('button')) b.onclick = () => {
   setDrag(b.dataset.drag as DragMode);
 };
 function setDrag(m: DragMode) {
   dragMode = m;
-  try { localStorage.setItem('isles-drag', dragMode); } catch { /* storage blocked: this visit only */ }
+  try { localStorage.setItem('isles-split', dragMode); } catch { /* storage blocked: this visit only */ }
   dragPick(); dragBtn();
 }
-// the 끌기 button beside 진형 and 위치 사수: the same choice as the setting, flipped in the fight
+// the 끌기 button beside 진형 and 위치 사수: swaps the two halves, the same as the setting
 function dragBtn() {
   const b = document.getElementById('drag-btn'); if (!b) return;
-  b.querySelector('.fi')!.textContent = dragMode === 'box' ? '⬚' : '✥';
-  b.querySelector('small')!.textContent = dragMode === 'box' ? '부대 고르기' : '화면 이동';
-  b.setAttribute('aria-pressed', String(dragMode === 'box'));
+  b.querySelector('small')!.textContent = dragMode === 'pan-left' ? '좌 이동·우 고르기' : '좌 고르기·우 이동';
+  b.setAttribute('aria-pressed', String(dragMode === 'pan-right'));
 }
 // settings: which side the 부대 cards and the 명령 buttons stand on in a fight (a phone held in both hands)
 type Hand = 'left' | 'right';
@@ -968,7 +969,7 @@ function ensureVillageEquipmentStock(v: Place) {
  keep('here');
 }
 function showVillage(v: Place) {
-  document.getElementById('village-shop-btn')?.remove();
+  document.getElementById('village-shop-btn')?.remove(); document.getElementById('village-tree-btn')?.remove();
   ensureVillageEquipmentStock(v);
   show('village');
   $('village').classList.remove('merchant-shop', 'ruins-encounter', 'camp-encounter', 'event-layout', 'road-event', 'elite-spoils', 'village-theme--forest', 'village-theme--coast', 'village-theme--mountain');
@@ -988,44 +989,57 @@ function showVillage(v: Place) {
     const cells = board[ri].map((slot, ci) => {
       if (!slot) return el('div', { className: 'hire-cell empty' });
       const block = slotBlock(army, slot, ci), u = UNITS[slot.kind];
-      const cell = el('button', { type: 'button', className: 'hire-cell' + (slot.sold ? ' sold' : block ? ' blocked' : ''), title: block ? `${u.name} · ${block}` : u.name,
+      const cell = el('button', { type: 'button', className: 'hire-cell' + (slot.sold ? ' sold' : block ? ' blocked' : '') + (hireArmedAt === v && hireArmed === `${ri}-${ci}` ? ' armed' : ''), title: block ? `${u.name} · ${block}` : u.name,
         ariaLabel: `${u.name} ${slotCost(army, slot)}금${block ? ' · ' + block : ''}` },
         el('img', { src: portrait(slot.kind, u.tier ?? 1, u.mounted ? 2.4 : 3.3), alt: '' }),
-        el('span', { className: 'hire-tier' }, `${u.tier ?? 1}티어`),
+        el('span', { className: 'hire-tier' }, el('b', {}, u.name.replace(/^\S+ /, '')), ` ${u.tier ?? 1}티어`),
         el('span', { className: 'hire-cost' }, slot.sold ? '매진' : `${slotCost(army, slot)}`),
         ...(!slot.sold && !slotOpen(army, slot, ci) ? [el('i', { className: 'hire-lock', ariaHidden: 'true' })] : []));
-      if (!slot.sold) cell.onclick = () => askHire(v, ri, ci);
+      if (!slot.sold) cell.onclick = () => tapHire(v, ri, ci);
       return cell;
     });
     return el('div', { className: 'hire-row' }, head, ...cells);
   });
-  // the gear shop sits beside 떠나기, so the board has the panel's height to itself
-  const shop = el('button', { id: 'village-shop-btn', className: 'plate-btn', type: 'button', onclick: () => openEquipmentShop(v) }, `장비 상점 (${v.equipmentWares?.length ?? 0})`);
-  $('leave').before(shop);
-  $('village-hire').replaceChildren(el('div', { className: 'hire-board' }, ...rows));
+  // the gear stall stands at the board's right; the tree opens from beside 떠나기
+  const codex = el('button', { id: 'village-tree-btn', className: 'plate-btn', type: 'button', onclick: () => { hireArmed = ''; treeFromTitle = true; treeBack = () => showVillage(v); show('tree'); renderTree(); } }, '병종 트리');
+  $('leave').before(codex);
+  $('village-hire').replaceChildren(el('div', { className: 'hire-board' }, ...rows), villageShop(v));
 }
 const PEOPLE_ORDER: Origin[] = ['coast', 'mountain', 'forest'];
-/** Ask before hiring one cell: who it is, what it costs, and why not if it cannot be had. */
-function askHire(v: Place, row: number, col: number) {
+let gearArmed: EquipmentId | null = null, gearArmedAt: Place | null = null; // the ware tapped once: a second tap buys it
+/** The gear stall at the right of the hire board: each ware with its own picture; one tap names it, a second buys it. */
+function villageShop(v: Place) {
+  const wares = v.equipmentWares ?? [];
+  const list = el('div', { className: 'stall-list' });
+  if (!wares.length) list.append(el('p', { className: 'stall-empty' }, '다 팔렸다'));
+  for (const id of wares) {
+    const item = EQUIPMENT[id], armed = gearArmedAt === v && gearArmed === id;
+    const ic = el('span', { className: 'equipment-icon', ariaHidden: 'true' });
+    ic.style.backgroundImage = `${equipArt(id)}, radial-gradient(circle at 50% 40%, #5d4a32, #1d140b)`;
+    list.append(el('button', { type: 'button', className: `stall-item tier-${item.tier}` + (armed ? ' armed' : ''), title: `${item.name} · ${item.note}`,
+      onclick: () => {
+        if (!armed) { gearArmed = id; gearArmedAt = v; showVillage(v); return toast(`${item.name} · ${item.note} · 한 번 더 누르면 구매`); }
+        gearArmed = null;
+        if (!buyEquipment(army, id)) { showVillage(v); return toast(army.gold < item.price ? '금화가 모자란다' : '이 마을에서는 살 수 없다'); }
+        keep('here'); showVillage(v); toast(`${item.name} 구매 · 장비 보관함으로`);
+      } },
+      ic, el('b', {}, item.name), el('small', {}, `${EQUIPMENT_TIER_NAME[item.tier]} · `, el('em', {}, String(item.price)))));
+  }
+  return el('aside', { className: 'stall' }, el('h3', {}, '장비 상점'), list);
+}
+let hireArmed = '', hireArmedAt: Place | null = null; // the cell tapped once (and in which village): a second tap on it hires
+/** One tap marks a cell and says what it costs; a second tap on the same cell hires it. */
+function tapHire(v: Place, row: number, col: number) {
   const slot = hireBoard(army, v)[row][col]!;
-  const u = UNITS[slot.kind], cost = slotCost(army, slot), block = slotBlock(army, slot, col);
-  const close = () => wrap.remove();
-  const wrap = el('div', { className: 'hire-ask-wrap', role: 'dialog', ariaModal: 'true', ariaLabel: `${u.name} 고용` });
-  wrap.addEventListener('click', (e) => { if (e.target === wrap) close(); });
-  wrap.append(el('div', { className: 'hire-ask' },
-    el('div', { className: 'hire-ask-head' }, el('img', { src: portrait(slot.kind, u.tier ?? 1, u.mounted ? 2.4 : 3.3), alt: '' }),
-      el('div', {}, el('b', {}, u.name), el('small', {}, `${ORIGINS[slot.origin].name} · ${u.tier ?? 1}티어`))),
-    el('p', { className: 'hire-ask-note' }, u.note),
-    el('div', { className: 'hire-ask-stats' }, ...[['체력', u.hp], ['공격력', u.dmg], ['간격', `${u.cooldown}초`], ['이동', u.speed], ['방어', u.def ?? 0]].map(([k, n]) => el('span', {}, el('small', {}, String(k)), el('b', {}, String(n))))),
-    el('p', { className: 'hire-ask-q' }, block ? block : `금 ${cost}에 고용할까?`),
-    el('div', { className: 'hire-ask-actions' },
-      el('button', { type: 'button', className: 'plate-btn', onclick: close }, '취소'),
-      el('button', { type: 'button', className: 'primary', disabled: !!block, onclick: () => { if (hireSlot(army, v, row, col)) { keep('here'); close(); showVillage(v); toast(`${u.name} 고용`); } } }, `고용 · 금 ${cost}`))));
-  $('village').append(wrap);
+  const u = UNITS[slot.kind], cost = slotCost(army, slot), block = slotBlock(army, slot, col), key = `${row}-${col}`;
+  if (block) { hireArmed = ''; showVillage(v); return toast(`${u.name} · ${block}`); }
+  if (hireArmed !== key || hireArmedAt !== v) { hireArmed = key; hireArmedAt = v; showVillage(v); return toast(`${u.name} · 금 ${cost} · 한 번 더 누르면 고용`); }
+  hireArmed = '';
+  if (hireSlot(army, v, row, col)) { keep('here'); showVillage(v); toast(`${u.name} 고용`); }
 }
 /** A camp or a meeting on the road: two choices, one to take. The village panel shows it. */
 function showStop(p: Place, said = '') {
-  document.getElementById('village-shop-btn')?.remove();
+  document.getElementById('village-shop-btn')?.remove(); document.getElementById('village-tree-btn')?.remove();
   show('village');
   $('village').classList.remove('village-recruit', 'merchant-shop', 'ruins-encounter', 'camp-encounter', 'road-event', 'elite-spoils');
   const ev = p.type === 'event' ? EVENTS[p.event!] : null;
@@ -1322,14 +1336,14 @@ $('back').onclick = () => showMap();
 // ---------- the promotion tree, one origin at a time ----------
 let treeOrigin: keyof typeof ORIGINS = 'coast';
 $('tree-btn').onclick = () => {
-  treeFromTitle = false;
+  treeFromTitle = false; treeBack = null;
   const k = picked && 'kind' in picked ? picked.kind : army.soldiers[0]?.kind;
   if (k && UNITS[k].origin) treeOrigin = UNITS[k].origin!;
   show('tree');
   renderTree();
 };
 const backToRoster = () => { show('setup'); renderSetup(); }; // not showSetup: that would set up the battle again
-$('tree-close').onclick = () => (treeFromTitle ? show('title') : backToRoster());
+$('tree-close').onclick = () => { const back = treeBack; treeBack = null; if (back) return back(); if (treeFromTitle) show('title'); else backToRoster(); };
 function renderTree() {
   $('tree-tabs').replaceChildren(...originTabs(renderTree));
   $('tree-body').replaceChildren(treeOf(treeOrigin));
@@ -1379,7 +1393,7 @@ function openEquipmentShop(v: Place) {
   if (!wares.length) list.append(el('p', { className: 'sub' }, '이 마을의 장비 재고가 모두 소진되었습니다.'));
   for (const id of wares) {
    const item = EQUIPMENT[id];
-   list.append(el('button', { type: 'button', className: 'equipment-item', onclick: () => {
+   list.append(el('button', { type: 'button', className: 'equipment-item', style: `--art: ${equipArt(id)}`, onclick: () => {
     if (!buyEquipment(army, id)) { toast(army.gold < item.price ? '금화가 부족합니다.' : '이 장비는 이 마을에서 구매할 수 없습니다.'); return; }
     keep('here'); stopPurse();
     render();
@@ -1646,7 +1660,7 @@ function renderCards() {
   $('stance').replaceChildren(
     el('button', { className: 'uc form-btn', id: 'form-btn', onclick: () => formMenu() }, el('b', { className: 'fi' }, '◇'), el('span', { className: 'nm' }, '진형'), el('small', {}, '고른 유닛')),
     el('button', { className: 'uc hold-btn', id: 'hold-btn', onclick: () => toggleHold() }, el('b', { className: 'fi' }, '⛨'), el('span', { className: 'nm' }, '위치 사수'), el('small', {}, '꺼짐')),
-    el('button', { className: 'uc drag-btn', id: 'drag-btn', title: '손가락으로 끌 때: 화면 이동 / 부대 고르기', onclick: () => { setDrag(dragMode === 'box' ? 'pan' : 'box'); toast(dragMode === 'box' ? '끌어서 부대 고르기' : '끌어서 화면 이동'); } }, el('b', { className: 'fi' }, '✥'), el('span', { className: 'nm' }, '끌기'), el('small', {}, '화면 이동')));
+    el('button', { className: 'uc drag-btn', id: 'drag-btn', title: '한 손가락 끌기: 한쪽은 화면 이동, 다른 쪽은 부대 고르기', onclick: () => { setDrag(dragMode === 'pan-left' ? 'pan-right' : 'pan-left'); toast(dragMode === 'pan-left' ? '왼쪽 끌기 이동 · 오른쪽 끌기 고르기' : '왼쪽 끌기 고르기 · 오른쪽 끌기 이동'); } }, el('b', { className: 'fi' }, '⇄'), el('span', { className: 'nm' }, '끌기'), el('small', {}, '좌 이동·우 고르기')));
   dragBtn();
   $('cards').replaceChildren(
     el('button', { className: 'uc all', onclick: () => select(battle.units.filter((u) => u.side === 'ally' && !u.fallen).map((u) => u.id)) },
@@ -1740,11 +1754,11 @@ const coarse = matchMedia('(pointer: coarse)').matches;
 const COACH = {
   get length() { return 4; },
   at(i: number) {
-    const box = coarse && dragMode === 'box';
+    const pick = dragMode === 'pan-left' ? '오른쪽' : '왼쪽', move = dragMode === 'pan-left' ? '왼쪽' : '오른쪽';
     return [
-      coarse ? (box ? '끌어서 아군 고르기' : '아군이나 아래 부대 카드 탭해 고르기') : '좌클릭 드래그: 아군 선택',
+      coarse ? `${pick} 절반을 끌어 아군 고르기 · 부대 카드 탭` : '좌클릭 드래그: 아군 선택',
       coarse ? '탭: 땅 = 이동 · 두 번 = 어택 땅 · 적 = 공격' : '우클릭: 이동 · 적 우클릭: 공격',
-      coarse ? (box ? '두 손가락: 이동·확대' : '끌기: 화면 이동 · 두 손가락: 확대') : '휠: 확대 · WASD: 화면 이동 · 가운데 버튼 드래그: 화면 이동',
+      coarse ? `${move} 절반 끌기: 화면 이동 · 두 손가락: 확대` : '휠: 확대 · WASD: 화면 이동 · 가운데 버튼 드래그: 화면 이동',
       '안개 = 망자 출현 · 고르고 진형 버튼 = 진형 변경',
     ][i];
   },
@@ -2126,8 +2140,8 @@ canvas.addEventListener('pointermove', (e) => {
   }
   const moved = Math.hypot(e.clientX - p.sx, e.clientY - p.sy) > 10;
   if (p.pointerType === 'mouse' && p.button === 0 && !twoFinger && fighting && moved) boxing = true;
-  else if (p.pointerType !== 'mouse' && !panning && !twoFinger && !boxing && dragMode === 'pan' && moved) panning = true; // touch drag follows the view when pan is selected
-  else if (p.pointerType !== 'mouse' && !twoFinger && fighting && dragMode === 'box' && moved) boxing = true;
+  else if (p.pointerType !== 'mouse' && !panning && !twoFinger && !boxing && moved && !(fighting && boxSide(p.sx))) panning = true; // a finger on the moving half follows the view
+  else if (p.pointerType !== 'mouse' && !panning && !twoFinger && fighting && boxSide(p.sx) && moved) boxing = true; // on the other half it boxes allies
   if (panning) { view.pan(e.clientX - p.x, e.clientY - p.y); coachSaw.looked = true; }
   else if (!twoFinger && boxing) {
     boxing = true;
