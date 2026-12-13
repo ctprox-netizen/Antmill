@@ -1,8 +1,8 @@
 // The player's army between battles: soldiers, heroes, promotions, hiring, who died.
-import { HERO_LOOKS, HERO_NAMES, CAMP, CAMPAIGN, GOAL, HUTS, HERO_LEVEL, REP, type Formation, HERO_PERKS, ORIGINS, PERK_LEVELS, PROMOTIONS, RELICS, RELIC_DROP, RELIC_LIST, UNITS, MASTERY, finalKind, promoteCost, promoteXp, type GoalKind, type HeroKind, type Origin, type Perk, type RelicFit, type RelicId, type RelicTier, type UnitKind } from './data.ts';
+import { HERO_LOOKS, HERO_NAMES, CAMP, CAMPAIGN, GOAL, HUTS, HERO_LEVEL, REP, type Formation, HERO_PERKS, HIRE, ORIGINS, PERK_LEVELS, PROMOTIONS, RELICS, RELIC_DROP, RELIC_LIST, UNITS, MASTERY, finalKind, promoteCost, promoteXp, type GoalKind, type HeroKind, type Origin, type Perk, type RelicFit, type RelicId, type RelicTier, type UnitKind } from './data.ts';
 import { rng } from './hex.ts';
 import { EQUIPMENT, rollEquipmentReward, type EquipmentId } from './equipment.ts';
-import { finished, makeRoute, type Place, type Route } from './route.ts';
+import { finished, makeRoute, type HireSlot, type Place, type Route } from './route.ts';
 
 export interface Soldier { id: number; kind: UnitKind; xp: number; star?: boolean; form?: Formation; squad?: number; hurt?: boolean; equipment?: EquipmentId } // star: 숙련 ★; squad: 부대 1..SQUADS, 0 대기 (none: 1부대); hurt: 부상 // soldiers are nameless
 export interface Hero { id: number; name: string; kind: HeroKind; level: number; xp: number; perks: Perk[]; form?: Formation; squad?: number; look?: number; hurt?: boolean } // squad: 0/none = 따로; look: HERO_LOOKS index (none: 0)
@@ -131,6 +131,65 @@ export function hire(army: Army, village: Place): boolean {
   village.stock--;
   addRecruit(army, ORIGINS[village.origin!].recruit);
   gainRep(army, village.origin!, 1);
+  return true;
+}
+
+// ---------- a village's hiring board ----------
+const PEOPLES: Origin[] = ['coast', 'mountain', 'forest'];
+/** The board of a village, made when first looked at and kept with the place:
+ *  a row for each people, its own people offering the most, now and then a 2티어 further along the route. */
+export function hireBoard(army: Army, village: Place): (HireSlot | null)[][] {
+  if (village.slots) return village.slots;
+  const deep = army.route.row >= HIRE.veteranRow;
+  // as many soldiers as the purse could pay for twice over, shared out unevenly: a people may offer none
+  const total = Math.max(HIRE.min, Math.min(HIRE.cols * PEOPLES.length, 2 * Math.floor(army.gold / hireCost(army))));
+  const weight = PEOPLES.map(() => army.rand() ** 2 + 0.02);
+  const count = PEOPLES.map(() => 0);
+  for (let k = 0; k < total; k++) {
+    const room = PEOPLES.map((_, i) => (count[i] < HIRE.cols ? weight[i] : 0));
+    let x = army.rand() * room.reduce((a, b) => a + b, 0), i = 0;
+    while (i < room.length - 1 && (x -= room[i]) > 0) i++;
+    count[i]++;
+  }
+  // the village's own people always offer the most: strictly more than either other people
+  const home = Math.max(0, PEOPLES.indexOf(village.origin ?? 'coast'));
+  for (let guard = 0; guard < 40; guard++) {
+    const rival = count.findIndex((n, i) => i !== home && n >= count[home] && n > 0);
+    if (rival < 0) break;
+    count[rival]--;
+    if (count[home] < HIRE.cols) count[home]++;
+  }
+  village.slots = PEOPLES.map((o, pi) => {
+    // filled from the left, lowest tier first, the rest of the row left empty
+    const recruit = ORIGINS[o].recruit, up = PROMOTIONS[recruit] ?? [];
+    const kinds = Array.from({ length: count[pi] }, () => (deep && up.length && army.rand() < HIRE.veteranChance ? up[Math.floor(army.rand() * up.length)] : recruit))
+      .sort((x, y) => (UNITS[x].tier ?? 1) - (UNITS[y].tier ?? 1));
+    return Array.from({ length: HIRE.cols }, (_, c) => (c < kinds.length ? { origin: o, kind: kinds[c] } : null));
+  });
+  village.stock = village.slots.flat().filter(Boolean).length; // what is left to hire, as the map tells it
+  return village.slots;
+}
+/** What one cell costs: a recruit as ever, a 2티어 more. */
+export const slotCost = (army: Army, slot: HireSlot) => hireCost(army, slot.origin) + (UNITS[slot.kind].tier && UNITS[slot.kind].tier! > 1 ? HIRE.veteranExtra : 0);
+/** Cells right of the open ones need 호의 with that people. */
+export const slotOpen = (army: Army, slot: HireSlot, col: number) => col < HIRE.open || rankOf(army, slot.origin) >= 1;
+/** Why a cell cannot be hired now, or '' if it can. */
+export function slotBlock(army: Army, slot: HireSlot, col: number): string {
+  if (slot.sold) return '매진';
+  if (!slotOpen(army, slot, col)) return `${ORIGINS[slot.origin].name.split(' ')[0]} 호의 필요`;
+  if (!hasRoom(army)) return '부대 정원이 가득 찼다';
+  if (army.gold < slotCost(army, slot)) return '금화가 모자란다';
+  return '';
+}
+/** Hire the soldier of one cell: it is sold, the army pays, that people's regard grows. */
+export function hireSlot(army: Army, village: Place, row: number, col: number): boolean {
+  const slot = hireBoard(army, village)[row]?.[col];
+  if (!slot || slotBlock(army, slot, col)) return false;
+  army.gold -= slotCost(army, slot);
+  slot.sold = true;
+  village.stock = Math.max(0, village.stock - 1);
+  addRecruit(army, slot.kind);
+  gainRep(army, slot.origin, 1);
   return true;
 }
 

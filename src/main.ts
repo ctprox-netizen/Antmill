@@ -7,6 +7,7 @@ import {
   HERO_POOL, campaignWon, canHire, heroPower, heroesLeft, hire, joinHero, learn, newArmy, nextChapter, perkChoice, promote, promotions, nextXp, randomBand,
   rollStart, settle, canChoose, makeCamp, meet, rankOf, type Army, type Hero, armyCap, choose, fits, hireCost, price, wares,
   SQUADS, squadOf, nextSquad, nextHeroSquad, offeredFace, mustered, type Soldier, buyEquipment, equipEquipment, unequipEquipment,
+  hireBoard, hireSlot, slotBlock, slotCost, slotOpen,
 } from './army.ts';
 import { RELIC_ART } from './relicArt.ts';
 import { EQUIPMENT, EQUIPMENT_LIST, EQUIPMENT_TIER_NAME, equipmentTierForRow, type EquipmentStats, type EquipmentId } from './equipment.ts';
@@ -51,7 +52,7 @@ const preview = new Preview($<HTMLCanvasElement>('preview'));
 $('loading').hidden = true;
 addEventListener('resize', () => view.resize());
 view.resize();
-if (import.meta.env.DEV) Object.assign(window, { game: { get battle() { return battle; }, get army() { return army; }, view, step, order, stop: (p: Place) => showStop(p) } });
+if (import.meta.env.DEV) Object.assign(window, { game: { get battle() { return battle; }, get army() { return army; }, view, step, order, stop: (p: Place) => showStop(p), village: (p: Place) => showVillage(p) } });
 
 const SCREENS = ['title', 'settings', 'share', 'test', 'codex', 'begin', 'map', 'village', 'setup', 'tree', 'hud', 'end'] as const;
 function show(id: (typeof SCREENS)[number]) {
@@ -934,54 +935,64 @@ function ensureVillageEquipmentStock(v: Place) {
  keep('here');
 }
 function showVillage(v: Place) {
+  document.getElementById('village-shop-btn')?.remove();
   ensureVillageEquipmentStock(v);
   show('village');
   $('village').classList.remove('merchant-shop', 'ruins-encounter', 'camp-encounter', 'event-layout', 'road-event', 'village-theme--forest', 'village-theme--coast', 'village-theme--mountain');
   $('village').classList.add('village-recruit', `village-theme--${v.origin!}`);
   $('village').style.setProperty('--village-bg-image', `url("${import.meta.env.BASE_URL}assets/village-${v.origin!}.webp")`);
-  const o = ORIGINS[v.origin!], kind = o.recruit, unit = UNITS[kind];
-  const cost = hireCost(army, v.origin);
-  const room = army.soldiers.length < armyCap(army);
-  const affordable = army.gold >= cost;
-  const available = v.stock > 0 && room && affordable;
-  const reason = v.stock <= 0 ? '모집 인원이 모두 소진되었습니다.'
-    : !room ? '부대 정원이 가득 찼습니다.'
-    : !affordable ? `금화가 부족합니다. ${cost - army.gold} 더 필요합니다.` : '모집할 수 있습니다.';
+  const o = ORIGINS[v.origin!];
+  const board = hireBoard(army, v);
+  keep('here');
   $('village-title').textContent = `${o.name} 마을 · 병사 모집`;
-  $('village-text').textContent = `${repText(v.origin!)} · 모집 가능 ${v.stock}명`;
-  $('village-gold').textContent = `보유 금화 ${army.gold} · 부대 ${army.soldiers.length}/${armyCap(army)}명`;
-  $('village-hire').className = 'recruit-layout';
-  const card = el('button', { className: 'recruit-card selected', type: 'button', 'aria-pressed': 'true' },
-    el('img', { className: 'recruit-portrait', src: portrait(kind, unit.tier ?? 1), alt: unit.name }),
-    el('span', { className: 'recruit-card-name' }, unit.name),
-    el('span', { className: 'recruit-card-cost' }, `금 ${cost}`),
-    el('span', { className: 'recruit-card-stock' }, `모집 가능 ${v.stock}명`));
-  const detail = el('div', { className: 'recruit-detail' },
-    el('div', { className: 'recruit-detail-head' },
-      el('div', {}, el('small', {}, '선택한 병종'), el('h2', {}, unit.name)),
-      el('span', { className: 'recruit-tier' }, `티어 ${unit.tier ?? 1}`)),
-    el('p', { className: 'recruit-note' }, unit.note),
-    el('div', { className: 'recruit-stats' },
-      ...[['체력', unit.hp], ['공격력', unit.dmg], ['공격 간격', `${unit.cooldown}초`], ['이동 속도', unit.speed], ['방어력', unit.def ?? 0]].map(([label, value]) =>
-        el('div', { className: 'recruit-stat' }, el('span', {}, String(label)), el('b', {}, String(value))))),
-    el('div', { className: 'recruit-detail-foot' },
-      el('span', { className: 'recruit-total' }, `총 비용  금 ${cost}`),
-      el('button', { className: 'primary recruit-hire', type: 'button', disabled: !available,
-        onclick: () => { if (hire(army, v)) { keep(); showVillage(v); } } }, '고용하기'),
-      ...(!available ? [el('p', { className: 'recruit-message', role: 'status' }, reason)] : [])));
-  card.onclick = () => {
-    card.classList.add('selected');
-    card.setAttribute('aria-pressed', 'true');
-    detail.classList.add('revealed');
-  };
-  const equipmentShop = el('button', { className: 'village-equipment-shop-entry', type: 'button', onclick: () => openEquipmentShop(v) },
-    el('span', {}, '⚒'), el('span', {}, el('b', {}, '장비 상점'), el('small', {}, `개별 병사 장비 · 남은 재고 ${v.equipmentWares?.length ?? 0}개`)), el('span', {}, '›'));
-  $('village-hire').replaceChildren(
-    el('div', { className: 'recruit-grid-wrap' }, el('h2', {}, '모집 병종'), el('div', { className: 'recruit-grid' }, card)),
-    detail, equipmentShop);
+  $('village-text').textContent = `남은 병사 ${v.stock}명 · 칸을 눌러 고용한다`;
+  $('village-gold').textContent = `보유 금화 ${army.gold} · 부대 ${army.soldiers.length}/${armyCap(army)}명 · 남은 병사 ${v.stock}명`;
+  $('village-hire').className = 'hire-layout';
+  const rows = PEOPLE_ORDER.map((origin, ri) => {
+    const head = el('div', { className: `hire-people origin-${origin}` + (origin === v.origin ? ' home' : '') },
+      el('img', { src: portrait(ORIGINS[origin].recruit, 1, 2.4), alt: '' }),
+      el('b', {}, ORIGINS[origin].name), el('small', {}, repText(origin)));
+    const cells = board[ri].map((slot, ci) => {
+      if (!slot) return el('div', { className: 'hire-cell empty' });
+      const block = slotBlock(army, slot, ci), u = UNITS[slot.kind];
+      const cell = el('button', { type: 'button', className: 'hire-cell' + (slot.sold ? ' sold' : block ? ' blocked' : ''), title: block ? `${u.name} · ${block}` : u.name,
+        ariaLabel: `${u.name} ${slotCost(army, slot)}금${block ? ' · ' + block : ''}` },
+        el('img', { src: portrait(slot.kind, u.tier ?? 1, u.mounted ? 2.4 : 3.3), alt: '' }),
+        el('span', { className: 'hire-tier' }, `${u.tier ?? 1}티어`),
+        el('span', { className: 'hire-cost' }, slot.sold ? '매진' : `${slotCost(army, slot)}`),
+        ...(!slot.sold && !slotOpen(army, slot, ci) ? [el('i', { className: 'hire-lock', ariaHidden: 'true' })] : []));
+      if (!slot.sold) cell.onclick = () => askHire(v, ri, ci);
+      return cell;
+    });
+    return el('div', { className: 'hire-row' }, head, ...cells);
+  });
+  // the gear shop sits beside 떠나기, so the board has the panel's height to itself
+  const shop = el('button', { id: 'village-shop-btn', className: 'plate-btn', type: 'button', onclick: () => openEquipmentShop(v) }, `장비 상점 (${v.equipmentWares?.length ?? 0})`);
+  $('leave').before(shop);
+  $('village-hire').replaceChildren(el('div', { className: 'hire-board' }, ...rows));
+}
+const PEOPLE_ORDER: Origin[] = ['coast', 'mountain', 'forest'];
+/** Ask before hiring one cell: who it is, what it costs, and why not if it cannot be had. */
+function askHire(v: Place, row: number, col: number) {
+  const slot = hireBoard(army, v)[row][col]!;
+  const u = UNITS[slot.kind], cost = slotCost(army, slot), block = slotBlock(army, slot, col);
+  const close = () => wrap.remove();
+  const wrap = el('div', { className: 'hire-ask-wrap', role: 'dialog', ariaModal: 'true', ariaLabel: `${u.name} 고용` });
+  wrap.addEventListener('click', (e) => { if (e.target === wrap) close(); });
+  wrap.append(el('div', { className: 'hire-ask' },
+    el('div', { className: 'hire-ask-head' }, el('img', { src: portrait(slot.kind, u.tier ?? 1, u.mounted ? 2.4 : 3.3), alt: '' }),
+      el('div', {}, el('b', {}, u.name), el('small', {}, `${ORIGINS[slot.origin].name} · ${u.tier ?? 1}티어`))),
+    el('p', { className: 'hire-ask-note' }, u.note),
+    el('div', { className: 'hire-ask-stats' }, ...[['체력', u.hp], ['공격력', u.dmg], ['간격', `${u.cooldown}초`], ['이동', u.speed], ['방어', u.def ?? 0]].map(([k, n]) => el('span', {}, el('small', {}, String(k)), el('b', {}, String(n))))),
+    el('p', { className: 'hire-ask-q' }, block ? block : `금 ${cost}에 고용할까?`),
+    el('div', { className: 'hire-ask-actions' },
+      el('button', { type: 'button', className: 'plate-btn', onclick: close }, '취소'),
+      el('button', { type: 'button', className: 'primary', disabled: !!block, onclick: () => { if (hireSlot(army, v, row, col)) { keep('here'); close(); showVillage(v); toast(`${u.name} 고용`); } } }, `고용 · 금 ${cost}`))));
+  $('village').append(wrap);
 }
 /** A camp or a meeting on the road: two choices, one to take. The village panel shows it. */
 function showStop(p: Place, said = '') {
+  document.getElementById('village-shop-btn')?.remove();
   show('village');
   $('village').classList.remove('village-recruit', 'merchant-shop', 'ruins-encounter', 'camp-encounter', 'road-event');
   const ev = p.type === 'event' ? EVENTS[p.event!] : null;
@@ -1162,6 +1173,7 @@ function relicAtWork(r: RelicId) {
 /** An elite's spoils: one of three, or none. */
 let spoils = false;
 function showSpoils() {
+  document.getElementById('village-shop-btn')?.remove();
   show('village');
   $('village').classList.remove('village-recruit', 'merchant-shop', 'ruins-encounter', 'camp-encounter', 'event-layout', 'road-event');
   $('village').classList.add('elite-spoils');

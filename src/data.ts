@@ -358,6 +358,17 @@ export const MORALE = {
 };
 
 /** 출신 평판: how each people thinks of the army, built up over a run. */
+/** A village's hiring board: a row for each people, a few cells each, the people of the place offering most. */
+export const HIRE = {
+  cols: 6, // cells in a row
+  min: 2, // a village always offers at least this many, even to an empty purse
+  // otherwise twice as many as the purse could pay for, shared out unevenly among the three peoples
+  open: 4, // cells from the left anyone may hire; the rest need 호의 with that people
+  veteranRow: 3, // from this step of the route a cell may hold a 2티어
+  veteranChance: 0.3,
+  veteranExtra: 40, // a 2티어 costs this much more
+};
+
 export const REP = {
   ranks: [0, 3], // 낯섦 · 호의
   names: ['낯섦', '호의'],
