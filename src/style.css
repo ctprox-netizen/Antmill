@@ -4562,3 +4562,73 @@ button { font-weight: 600; letter-spacing: -0.02em; }
   #village-hire.merchant-market .merchant-price { grid-area: price; margin-top: 2px; padding-top: 8px; font-size: 11px; }
   #village-hire.merchant-market .merchant-buy { grid-area: buy; min-height: 34px; padding: 4px 8px; font-size: 13px; }
 }
+
+/* Village and camp (wood theme): ribboned titles, framed recruit cards, planked rows, painted camp icons. */
+[data-ui="wood"] #village.village-recruit #village-title,
+[data-ui="wood"] #village.camp-encounter #village-title {
+  display: inline-block; align-self: flex-start; width: auto; margin-left: -6px;
+  background: url('/assets/ui/ribbon.webp') center / 100% 100% no-repeat;
+  padding: 4px 58px 12px; color: #fbe9c2; text-shadow: 0 1px 2px #2a0c08; filter: drop-shadow(0 2px 3px rgba(0,0,0,.4));
+}
+[data-ui="wood"] #village.village-recruit .recruit-card {
+  background: none; border: 0; box-shadow: none; border-radius: 0;
+  border-image: url('/assets/ui/card.webp') 34 fill / 11px stretch;
+}
+[data-ui="wood"] #village.village-recruit .recruit-card.selected {
+  border-image-source: url('/assets/ui/card-on.webp');
+  filter: brightness(1.1) drop-shadow(0 0 3px #ffd45c) drop-shadow(0 0 7px rgba(255,212,92,.5));
+}
+[data-ui="wood"] #village.village-recruit .village-equipment-shop-entry,
+[data-ui="wood"] #village.camp-encounter .camp-action,
+[data-ui="wood"] #village.camp-encounter .camp-complete,
+[data-ui="wood"] #village.camp-encounter #village-gold {
+  background: none; border: 0; box-shadow: none; border-radius: 0; color: #f6e5bd;
+  border-image: url('/assets/ui/plate.webp') 30 fill / 12px stretch; filter: drop-shadow(0 2px 3px rgba(0,0,0,.4));
+}
+[data-ui="wood"] #village.camp-encounter .camp-action.selected {
+  filter: brightness(1.18) drop-shadow(0 0 3px #ffd45c) drop-shadow(0 0 8px rgba(255,212,92,.55));
+}
+[data-ui="wood"] #village.camp-encounter .camp-reward { color: #ffd77a; }
+[data-ui="wood"] #village.camp-encounter .camp-action b,
+[data-ui="wood"] #village.camp-encounter .camp-complete b { color: #fff0cc; }
+[data-ui="wood"] #village.camp-encounter .camp-action small,
+[data-ui="wood"] #village.camp-encounter .camp-action-copy > span,
+[data-ui="wood"] #village.camp-encounter .camp-complete p { color: #e3cfa6; }
+[data-ui="wood"] #village.camp-encounter .camp-action-icon,
+[data-ui="wood"] #village.camp-encounter .camp-complete-mark {
+  background: url('/assets/ui/i-swords.webp') center / contain no-repeat; border: 0; box-shadow: none; color: transparent; font-size: 0;
+}
+[data-ui="wood"] #village.camp-encounter .camp-forage .camp-action-icon { background-image: url('/assets/ui/i-pouch.webp'); }
+[data-ui="wood"] #village.camp-encounter .camp-complete-mark { background-image: url('/assets/ui/btn-hi.webp'); color: #ffe39a; font-size: 18px; display: grid; place-items: center; }
+@media (max-height: 500px) {
+  [data-ui="wood"] #village.village-recruit .recruit-card { border-image-width: 8px; }
+  [data-ui="wood"] #village.village-recruit .village-equipment-shop-entry,
+  [data-ui="wood"] #village.camp-encounter .camp-action, [data-ui="wood"] #village.camp-encounter .camp-complete,
+  [data-ui="wood"] #village.camp-encounter #village-gold { border-image-width: 8px; }
+  [data-ui="wood"] #village.village-recruit #village-title, [data-ui="wood"] #village.camp-encounter #village-title { background: none; padding: 0; margin-left: 0; filter: none; }
+}
+
+/* A phone held sideways: the camp stacks picture, choices and the go button so nothing overlaps;
+   the village's chosen soldier packs tighter so the hire button stays inside its panel. */
+@media (max-height: 500px) {
+  #village.camp-encounter #village-hire.camp-layout { display: flex; flex-direction: column; gap: 5px; min-height: 0; height: auto; }
+  #village.camp-encounter .camp-scene { flex: 0 0 auto; height: 70px; }
+  #village.camp-encounter .camp-brief { display: none; }
+  #village.camp-encounter .camp-actions { flex: 0 0 auto; height: auto; }
+  #village.camp-encounter .camp-action { min-height: 54px; }
+  #village.camp-encounter .camp-proceed { flex: 0 0 auto; position: static; min-height: 34px; padding: 4px 16px; align-self: center; }
+
+  #village.village-recruit #village-hire.recruit-layout { grid-template-rows: minmax(0,1fr) auto; }
+  #village.village-recruit .recruit-detail { gap: 3px; padding: 6px 8px; }
+  #village.village-recruit .recruit-detail-head small { display: none; }
+  #village.village-recruit .recruit-detail-head h2 { font-size: 14px; }
+  #village.village-recruit .recruit-note { font-size: 10px; line-height: 1.2; }
+  #village.village-recruit .recruit-stats { grid-template-columns: repeat(3, minmax(0,1fr)); gap: 0 8px; }
+  #village.village-recruit .recruit-stat { padding: 1px 0; font-size: 10px; }
+  #village.village-recruit .recruit-detail-foot { grid-template-columns: minmax(0,1fr) auto; gap: 2px 8px; padding-top: 3px; margin-top: auto; }
+  #village.village-recruit .recruit-detail .recruit-message { grid-column: 1; font-size: 9px; padding: 1px 4px; }
+  #village.village-recruit .recruit-hire { grid-column: 2; grid-row: 1 / span 2; min-height: 32px; padding: 4px 12px; font-size: 12px; }
+  #village.village-recruit .village-equipment-shop-entry { min-height: 30px; height: 32px; padding: 2px 10px; }
+  #village.village-recruit .village-equipment-shop-entry small { display: none; }
+}
+@media (max-height: 500px) { [data-ui="wood"] #village.camp-encounter #village-title { color: #4a2f18; text-shadow: none; } }
