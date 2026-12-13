@@ -1600,7 +1600,7 @@ function renderSetup() {
   const foes = host ? el('div', { className: 'bench foes-panel' }, el('h4', {}, el('span', {}, `맞설 망자 (${host.waves.flat().length})`), el('small', {}, hostTiers(host))),
     el('div', { className: 'foe-row' }, ...hostCount(host).map(([k, n]) => {
       const b = el('button', { type: 'button', className: 'foe', title: `${UNITS[k].name} 정보 보기` },
-        el('img', { src: portrait(k, 0, 2.4), alt: '' }), el('b', {}, deadName(k)), el('small', {}, `×${n}`));
+        el('img', { src: face(k), alt: '' }), el('b', {}, deadName(k)), el('small', {}, `×${n}`));
       b.onclick = (e: MouseEvent) => { e.stopPropagation(); foeCard(host, k, n, b); };
       return b;
     }))) : null;
