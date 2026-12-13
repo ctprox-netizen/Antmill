@@ -5846,3 +5846,29 @@ body:has(#setup:not([hidden])) #game { visibility: hidden; }
   [data-ui="wood"] #village .stall-item { --h: 48px; row-gap: 1px; }
   [data-ui="wood"] #village .stall-item b { font-size: 10.5px; } [data-ui="wood"] #village .stall-item small { font-size: 8.5px; }
 }
+/* 0.108: PC 상륙 전 편성 — the four cards fill the right side as upright cards: a large portrait over large print */
+@media (min-width:1100px) and (min-height:650px) and (pointer:fine) {
+  #begin.sheet.wide .list { display: flex; flex-direction: column; min-height: 0; }
+  #begin.sheet.wide .list > .hint { font-size: 15px; line-height: 1.4; }
+  #begin.sheet.wide #draw { flex: 1 1 auto; min-height: 0; grid-template-columns: 1fr 1fr; grid-template-rows: repeat(2, minmax(0, 1fr)); align-content: stretch; gap: 14px; }
+  [data-ui="wood"] #begin.begin-light.wide .card-draw { height: auto; min-height: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 16px; text-align: center; padding: 20px 18px; }
+  [data-ui="wood"] #begin.begin-light.wide .draw-unit-face { width: min(120px, 46%); height: auto; aspect-ratio: 4 / 5; max-height: 58%; margin: 0; flex: 0 1 auto; }
+  [data-ui="wood"] #begin.begin-light.wide .draw-unit-face::after { inset: -10px -9px; }
+  #begin.sheet.wide .draw-copy { align-items: center; gap: 5px; }
+  #begin.sheet.wide .draw-copy .draw-role { font-size: 14px; }
+  #begin.sheet.wide .draw-copy .draw-hero-name, #begin.sheet.wide .draw-copy b { font-size: 22px; line-height: 1.2; }
+  #begin.sheet.wide .draw-copy .draw-unit-type, #begin.sheet.wide .draw-copy small:not(.draw-role) { font-size: 14px; }
+  [data-ui="wood"] #begin.begin-light.wide .card-draw[aria-pressed="true"] .draw-check { width: 32px; height: 48px; top: -10px; right: 18px; }
+}
+/* 0.108: PC 출전 편성 — 전투 시작 centred; the foes to meet shown as large faces */
+#start { justify-content: center; }
+@media (min-width:1100px) and (min-height:650px) and (pointer:fine) {
+  #setup.sheet.wide #squads .foes-panel { padding: 10px 14px; gap: 10px; }
+  #setup.sheet.wide #squads .foes-panel h4 span { font-size: 15px; }
+  #setup.sheet.wide #squads .foes-panel h4 small { font-size: 13px; }
+  #setup.sheet.wide #squads .foes-panel .foe-row { gap: 10px; flex-wrap: wrap; }
+  #setup.sheet.wide #squads .foes-panel .foe { flex-direction: column; gap: 4px; padding: 6px 10px 6px; min-width: 88px; }
+  #setup.sheet.wide #squads .foes-panel .foe img { width: 68px; height: 68px; }
+  #setup.sheet.wide #squads .foes-panel .foe b { font-size: 14px; }
+  #setup.sheet.wide #squads .foes-panel .foe small { font-size: 14px; }
+}

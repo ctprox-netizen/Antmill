@@ -1203,9 +1203,29 @@ export class View {
 }
 
 /** Frame a complete figure inside a preview viewport, accounting for its actual model bounds and viewport shape. */
-function fitFigureCamera(camera: THREE.PerspectiveCamera, object: THREE.Object3D, aspect: number, margin = 1.18, referenceScale = 1, extraBounds?: THREE.Box3) {
+/** The figure's bounds without the long poles: a pike or a lance would otherwise shrink the soldier in a small picture. */
+function bodyBounds(object: THREE.Object3D): THREE.Box3 {
   object.updateMatrixWorld(true);
-  const bounds = new THREE.Box3().setFromObject(object);
+  const all = new THREE.Box3().setFromObject(object);
+  const tall = all.max.y - all.min.y;
+  const body = new THREE.Box3();
+  const b = new THREE.Box3();
+  object.traverse((o) => {
+    if (!(o as THREE.Mesh).isMesh) return;
+    b.setFromObject(o);
+    const h = b.max.y - b.min.y, w = Math.max(b.max.x - b.min.x, b.max.z - b.min.z);
+    if (h > tall * 0.3 && h > w * 3) return; // a shaft
+    body.union(b);
+  });
+  if (body.isEmpty()) return all;
+  const pad = (body.max.y - body.min.y) * 0.12;
+  body.expandByVector(new THREE.Vector3(pad, pad, pad));
+  return all.intersect(body);
+}
+
+function fitFigureCamera(camera: THREE.PerspectiveCamera, object: THREE.Object3D, aspect: number, margin = 1.18, referenceScale = 1, extraBounds?: THREE.Box3, own?: THREE.Box3) {
+  object.updateMatrixWorld(true);
+  const bounds = own ?? new THREE.Box3().setFromObject(object);
   if (extraBounds) bounds.union(extraBounds);
   const sphere = bounds.getBoundingSphere(new THREE.Sphere());
   const verticalHalfFov = THREE.MathUtils.degToRad(camera.fov) / 2;
@@ -1685,7 +1705,16 @@ export function portrait(kind: UnitKind, tier = 0, scale = 2.4, look = 0): strin
   still.scene.add(f.root);
   // The model is already scaled in world space. Do not multiply its bounds by a second
   // reference scale: that pushed compact portraits much too far from the camera.
-  fitFigureCamera(still.cam, f.root, 1, 1.08, 1);
+  // fit the body's own height and width (not a sphere round it, which left a wide empty ring in every small picture)
+  {
+    const box = bodyBounds(f.root), c = box.getCenter(new THREE.Vector3()), size = box.getSize(new THREE.Vector3());
+    const half = Math.max(size.y, size.x, size.z) / 2 * 1.12;
+    const dist = half / Math.tan(THREE.MathUtils.degToRad(still.cam.fov) / 2) + Math.max(size.x, size.z) / 2;
+    still.cam.aspect = 1;
+    still.cam.position.set(c.x, c.y, c.z + dist);
+    still.cam.near = Math.max(0.01, dist - size.length()); still.cam.far = dist + size.length() * 2;
+    still.cam.lookAt(c); still.cam.updateProjectionMatrix();
+  }
   still.r.render(still.scene, still.cam);
   still.scene.remove(f.root);
   f.dispose();
