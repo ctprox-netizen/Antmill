@@ -52,7 +52,7 @@ const preview = new Preview($<HTMLCanvasElement>('preview'));
 $('loading').hidden = true;
 addEventListener('resize', () => view.resize());
 view.resize();
-if (import.meta.env.DEV) Object.assign(window, { game: { get battle() { return battle; }, get army() { return army; }, view, step, order, stop: (p: Place) => showStop(p), village: (p: Place) => showVillage(p), spoils: () => showSpoils(), promote: (s: Soldier) => openPromotion(s), shop: (p: Place) => openEquipmentShop(p) } });
+if (import.meta.env.DEV) Object.assign(window, { game: { get battle() { return battle; }, get army() { return army; }, view, step, order, stop: (p: Place) => showStop(p), village: (p: Place) => showVillage(p), spoils: () => showSpoils(), promote: (s: Soldier) => openPromotion(s), shop: (p: Place) => openEquipmentShop(p), finish: (w: boolean) => finish(w) } });
 
 const SCREENS = ['title', 'settings', 'share', 'test', 'codex', 'begin', 'map', 'village', 'setup', 'tree', 'hud', 'end'] as const;
 function show(id: (typeof SCREENS)[number]) {
@@ -346,15 +346,15 @@ const equipArt = (id: string) => `url("${import.meta.env.BASE_URL}assets/equipme
 let codexTab: 'units' | 'heroes' | 'dead' | 'relics' | 'equipment' = 'units';
 const DEAD: UnitKind[] = ['skeleton', 'charger', 'shieldSkel', 'archerSkel', 'armoredSkel', 'spearSkel', 'shaman', 'general'];
 /** The whole promotion tree on one page: scaled to the space it has, shrunk on a phone, grown (to a point) on a wide screen. */
-function fitTree(box: HTMLElement | null, space: HTMLElement | null = box) {
+function fitTree(box: HTMLElement | null, space: HTMLElement | null = box, fill = 1) {
   const root = box?.querySelector<HTMLElement>(':scope > .br');
   if (!box || !space || !root || !space.clientWidth) return;
   root.style.zoom = '1';
-  const k = Math.min(1.8, (space.clientWidth - 12) / root.scrollWidth, (space.clientHeight - 12) / root.scrollHeight);
+  const k = Math.min(1.8, (space.clientWidth * fill - 12) / root.scrollWidth, (space.clientHeight - 12) / root.scrollHeight);
   root.style.zoom = Math.abs(k - 1) > .02 ? k.toFixed(3) : '';
 }
 function fitCodexTree() {
-  if (!$('codex').hidden) fitTree($('codex-body').querySelector<HTMLElement>('.tree'), $('codex-body'));
+  if (!$('codex').hidden) fitTree($('codex-body').querySelector<HTMLElement>('.tree'), $('codex-body'), .9); // a margin each side, so it sits in the middle
   if (!$('tree').hidden) fitTree($('tree-body'));
 }
 window.addEventListener('resize', () => requestAnimationFrame(fitCodexTree));
