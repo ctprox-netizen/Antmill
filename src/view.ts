@@ -1521,6 +1521,19 @@ function mudPools(island: Island) {
   return pools;
 }
 
+/** World units one copy of the grass painting covers. */
+const GRASS_SPAN = 7;
+const GRASS_ON = { value: 0 }; // stays off (plain colours) until the picture has loaded
+let grassTex: THREE.Texture | null = null;
+function grassTexture() {
+  if (grassTex || typeof document === 'undefined') return grassTex;
+  grassTex = new THREE.TextureLoader().load(`${import.meta.env.BASE_URL}assets/terrain/grass.webp`, () => { GRASS_ON.value = 1; });
+  grassTex.wrapS = grassTex.wrapT = THREE.RepeatWrapping;
+  grassTex.colorSpace = THREE.NoColorSpace; // the numbers are a multiplier, not a colour
+  grassTex.anisotropy = 4; // stays crisp on the slanted battle view
+  return grassTex;
+}
+
 function terrain(island: Island) {
   const size = 34 * TILE, seg = Math.round(170 * TILE);
   const geo = new THREE.PlaneGeometry(size, size, seg, seg).rotateX(-Math.PI / 2);
@@ -1532,7 +1545,7 @@ function terrain(island: Island) {
   }
   geo.computeVertexNormals();
   const nrm = geo.attributes.normal;
-  const colors = new Float32Array(pos.count * 3);
+  const colors = new Float32Array(pos.count * 3), painted = new Float32Array(pos.count);
   const grass = new THREE.Color(island.field === 'forest' ? '#718354' : island.field === 'marsh' ? '#71836a' : island.field === 'pass' ? '#88886f' : island.field === 'meadow' ? '#9aa66d' : island.field === 'openfield' ? '#9aa66e' : '#899765'), grass2 = new THREE.Color(island.field === 'forest' ? '#8c9a62' : island.field === 'marsh' ? '#8b9872' : island.field === 'pass' ? '#a4a080' : island.field === 'meadow' ? '#b7b97b' : island.field === 'openfield' ? '#b8bd7e' : '#aab17a'), darkGrass = new THREE.Color(island.field === 'forest' ? '#4e6748' : island.field === 'marsh' ? '#526d58' : '#65794f'), high = new THREE.Color('#d0cba7'), sand = new THREE.Color('#d9c49a'), dirt = new THREE.Color('#9b805e'), mud = new THREE.Color('#51483d'), foam = new THREE.Color('#eee8d9'),
     rockTop = new THREE.Color('#e0d2bd'), rockFoot = new THREE.Color('#8e8990'), cobble = new THREE.Color('#bdb29e'), c = new THREE.Color();
   const rockAt = (y: number, x: number) => c.copy(rockFoot).lerp(rockTop, Math.min(1, (y - SEA_Y) / (LEVEL + SHORE))).multiplyScalar(0.96 + 0.04 * Math.sin(y * 30 + x * 2)); // pale at the lip, cool at the foot, faintly layered
@@ -1545,18 +1558,37 @@ function terrain(island: Island) {
     c.lerp(darkGrass, THREE.MathUtils.smoothstep(scrub, 0.62, 0.96) * 0.52); // irregular darker scrub patches, not a repeating tile pattern
     const track = Math.abs(Math.sin(x * 0.23 + Math.sin(z * 0.16 + island.seed) * 1.8));
     c.lerp(dirt, (1 - THREE.MathUtils.smoothstep(track, 0.015, 0.12)) * 0.38); // faint worn paths through the grass
-    if (tile?.mud) c.lerp(mud, island.field === 'marsh' ? 0.86 : 0.72); // the dark wet patch is the same tile that slows units
+    let w = 1; // how much of the painted grass shows here
+    if (tile?.mud) { c.lerp(mud, island.field === 'marsh' ? 0.86 : 0.72); w = 0.3; } // the dark wet patch is the same tile that slows units
     if (tile?.rock) c.lerp(dirt, island.field === 'pass' ? 0.62 : 0.35); // exposed stone around the boulder
     c.lerp(high, Math.min(1, Math.max(0, (y - SHORE) / LEVEL)) * 0.22); // higher ground a shade lighter, so levels read at a glance
-    if (y < SEA_Y + 0.17) c.copy(sand);
-    if (island.field === 'town' && y > SEA_Y + 0.17) c.lerp(cobble, 0.75 + 0.03 * Math.sin(x * 5) * Math.sin(z * 5)); // paved streets
-    if (onCliff(island, x, z) || (nrm.getY(i) < 0.75 && rampAt(island, x, z) === null)) rockAt(y, x); // cliffs and the shore wall; a ramp's slope stays grass
+    if (y < SEA_Y + 0.17) { c.copy(sand); w = 0; }
+    if (island.field === 'town' && y > SEA_Y + 0.17) { c.lerp(cobble, 0.75 + 0.03 * Math.sin(x * 5) * Math.sin(z * 5)); w *= 0.25; } // paved streets
+    if (onCliff(island, x, z) || (nrm.getY(i) < 0.75 && rampAt(island, x, z) === null)) { rockAt(y, x); w = 0; } // cliffs and the shore wall; a ramp's slope stays grass
     if (y > SEA_Y - 0.06 && y < SEA_Y + 0.08) c.lerp(foam, 0.75); // a pale line where rock meets water
-    if (y <= SEA_Y - 0.06) c.copy(SEA);
+    if (y <= SEA_Y - 0.06) { c.copy(SEA); w = 0; }
+    if (y > SEA_Y - 0.06 && y < SEA_Y + 0.08) w = 0;
     colors.set([c.r, c.g, c.b], i * 3);
+    painted[i] = w;
   }
   geo.setAttribute('color', new THREE.BufferAttribute(colors, 3));
-  const mesh = new THREE.Mesh(geo, new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true }));
+  geo.setAttribute('painted', new THREE.BufferAttribute(painted, 1));
+  const mat = new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true });
+  const tex = grassTexture();
+  if (tex) {
+    mat.map = tex;
+    tex.repeat.set(size / GRASS_SPAN, size / GRASS_SPAN);
+    // The painting carries only light, shade and a little tint (stored around mid-grey), laid over each
+    // field's own grass colour; rock, sand, sea and paving keep their plain colours.
+    mat.onBeforeCompile = (sh) => {
+      sh.uniforms.grassOn = GRASS_ON;
+      sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute float painted;\nvarying float vPainted;')
+        .replace('#include <begin_vertex>', '#include <begin_vertex>\nvPainted = painted;');
+      sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying float vPainted;\nuniform float grassOn;')
+        .replace('#include <map_fragment>', '#ifdef USE_MAP\n  diffuseColor.rgb *= mix(vec3(1.0), texture2D(map, vMapUv).rgb * 2.0, vPainted * grassOn);\n#endif');
+    };
+  }
+  const mesh = new THREE.Mesh(geo, mat);
   mesh.receiveShadow = true;
   return mesh;
 }
