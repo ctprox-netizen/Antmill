@@ -4354,3 +4354,15 @@ button { font-weight: 600; letter-spacing: -0.02em; }
   .equipment-detail-head .equipment-icon { flex-basis:52px; width:52px; height:52px; background-size:contain; }
   .equipment-detail-note { margin:8px 0; }
 }
+
+/* Relics in battle: bigger tiles on a desktop; on a touch screen small ones packed into the bottom-left corner, beside the unit cards. */
+@media (min-width: 900px) and (pointer: fine) {
+  #hud-relics .mini { width: 42px; height: 42px; }
+  #hud-relics .mini svg { width: 36px; height: 36px; }
+}
+@media (pointer: coarse) {
+  #hud-relics { left: max(6px, env(safe-area-inset-left)); bottom: max(6px, env(safe-area-inset-bottom)); max-width: calc(50vw - 160px); gap: 3px; flex-wrap: wrap-reverse; }
+  #hud-relics .mini { width: 26px; height: 26px; border-width: 1.5px; border-radius: 7px; }
+  #hud-relics .mini svg { width: 23px; height: 23px; }
+  #hud-relics .mini[data-n]::after { font-size: 9px; padding: 0 3px; right: -4px; top: -5px; }
+}
