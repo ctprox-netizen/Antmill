@@ -9,7 +9,7 @@ import {
   SQUADS, squadOf, nextSquad, nextHeroSquad, offeredFace, mustered, type Soldier, buyEquipment, equipEquipment, unequipEquipment,
 } from './army.ts';
 import { RELIC_ART } from './relicArt.ts';
-import { EQUIPMENT, EQUIPMENT_LIST, EQUIPMENT_TIER_NAME, equipmentTierForRow, type EquipmentStats } from './equipment.ts';
+import { EQUIPMENT, EQUIPMENT_LIST, EQUIPMENT_TIER_NAME, equipmentTierForRow, type EquipmentStats, type EquipmentId } from './equipment.ts';
 import { ICONS, PRIZE_ART, icon, iconAt, type IconName } from './icons.ts';
 import { rng } from './hex.ts';
 import { choices, finished, go, isCombatPlace, routeStage, type Place } from './route.ts';
@@ -553,7 +553,7 @@ function stage(into: string, p: Pick | null, extra: Node[] = []) {
     el('div', { className: 'xp' }, el('i', { style: `width:${(h.xp / HERO_LEVEL.xpToNext(h.level)) * 100}%` }))));
   const identity = el('div', { className: 'stage-identity' },
     el('h2', { className: h ? 'hero-heading' : '' }, h ? h.name : st.name),
-    el('p', { className: 'sub' }, h ? st.name : `${ORIGINS[st.origin!].name} ${st.tier}티어${'count' in p && p.count ? ` · ${p.count}명` : ''}`));
+    el('p', { className: 'sub' }, h ? st.name : `${ORIGINS[st.origin!].name} ${st.tier}티어`));
   box.replaceChildren(
     identity,
     ...extra, // promotions and 숙련 first: on a phone the stats below may run off the card
@@ -1312,23 +1312,43 @@ function openEquipmentShop(v: Place) {
  };
  render(); equipmentOverlay.hidden = false;
 }
-function openEquipment(soldier: Soldier) {
+/** The army's gear: only what it owns. Tap a piece to choose who wears it; tap a wearer to take it off. */
+function openEquipment() {
+ let open: EquipmentId | null = null;
+ const close = () => { equipmentOverlay.hidden = true; };
  const render = () => {
-  const equipped = soldier.equipment, stock = army.equipmentInventory ?? {};
-  const title = el('h2', {}, '병사 장비');
-  const subtitle = el('p', { className: 'sub' }, UNITS[soldier.kind].name + ' · 장착 ' + (equipped ? EQUIPMENT[equipped].name : '없음') + ' · 보유 금화 ' + army.gold);
-  const list = el('div', { className: 'equipment-list' });
-  for (const id of EQUIPMENT_LIST) {
-   const item = EQUIPMENT[id], count = stock[id] ?? 0, isOn = equipped === id;
-   list.append(el('button', { type: 'button', className: 'equipment-item' + (isOn ? ' selected' : ''), onclick: () => {
-    if (isOn) unequipEquipment(army, soldier.id);
-    else if (count > 0) equipEquipment(army, soldier.id, id);
-    else { toast('장비 상점에서 먼저 구매해 주세요.'); return; }
-    keep(); renderSetup(); render();
-   } }, el('span', { className: 'tier tier-' + item.tier }, EQUIPMENT_TIER_NAME[item.tier] + ' · 금 ' + item.price), el('b', {}, item.name), el('small', {}, item.note), el('small', {}, isOn ? '착용 중 · 눌러서 해제' : count ? '보유 ' + count + '개 · 눌러서 착용' : '미보유 · 마을 상점에서 구매')));
+  const stock = army.equipmentInventory ?? {};
+  const worn = (id: EquipmentId) => army.soldiers.filter((x) => x.equipment === id).length;
+  const owned = EQUIPMENT_LIST.filter((id) => (stock[id] ?? 0) + worn(id) > 0);
+  const actions = el('div', { className: 'equipment-actions' });
+  if (!open) {
+   const list = el('div', { className: 'equipment-list' });
+   if (!owned.length) list.append(el('p', { className: 'sub' }, '가진 장비가 없다. 마을 상점에서 산다.'));
+   for (const id of owned) {
+    const item = EQUIPMENT[id], left = stock[id] ?? 0, on = worn(id);
+    list.append(el('button', { type: 'button', className: 'equipment-item', onclick: () => { open = id; render(); } },
+     el('span', { className: 'tier tier-' + item.tier }, EQUIPMENT_TIER_NAME[item.tier]), el('b', {}, item.name), el('small', {}, item.note),
+     el('small', {}, `남음 ${left} · 착용 ${on}`)));
+   }
+   actions.append(el('button', { className: 'plate-btn', type: 'button', onclick: close }, '닫기'));
+   equipmentOverlay.replaceChildren(el('div', { className: 'equipment-dialog' }, el('h2', {}, '장비'), el('p', { className: 'sub' }, '장비를 눌러 착용할 병사를 고른다'), list, actions));
+   return;
   }
-  const close = el('button', { className: 'plate-btn', type: 'button', onclick: () => { equipmentOverlay.hidden = true; } }, '닫기');
-  equipmentOverlay.replaceChildren(el('div', { className: 'equipment-dialog' }, title, subtitle, list, el('div', { className: 'equipment-actions' }, close)));
+  const id = open, item = EQUIPMENT[id], left = stock[id] ?? 0;
+  const list = el('div', { className: 'equipment-list equipment-wearers' });
+  if (!army.soldiers.length) list.append(el('p', { className: 'sub' }, '병사가 없다.'));
+  for (const x of army.soldiers) {
+   const on = x.equipment === id, other = x.equipment && !on ? EQUIPMENT[x.equipment].name : '';
+   list.append(el('button', { type: 'button', className: 'equipment-item equipment-wearer' + (on ? ' selected' : ''), onclick: () => {
+    if (on) unequipEquipment(army, x.id);
+    else if (!equipEquipment(army, x.id, id)) { toast('남은 것이 없다. 다른 병사에게서 먼저 벗긴다.'); return; }
+    keep(); renderSetup(); render();
+   } }, el('img', { src: portrait(x.kind, 0, UNITS[x.kind].mounted ? 2.4 : 3.3), alt: '' }),
+    el('span', {}, el('b', {}, UNITS[x.kind].name), el('small', {}, on ? '착용 중 · 눌러서 벗기기' : other ? `${other} 착용 중 · 눌러서 바꾸기` : (x.squad ? `${x.squad}부대` : '대기')))));
+  }
+  actions.append(el('button', { className: 'plate-btn', type: 'button', onclick: () => { open = null; render(); } }, '뒤로'),
+   el('button', { className: 'plate-btn', type: 'button', onclick: close }, '닫기'));
+  equipmentOverlay.replaceChildren(el('div', { className: 'equipment-dialog' }, el('h2', {}, item.name), el('p', { className: 'sub' }, `${item.note} · 남음 ${left}`), list, actions));
  };
  render(); equipmentOverlay.hidden = false;
 }
@@ -1443,7 +1463,7 @@ function renderSetup() {
   const soldierCards = mine.map((x) => card(face(x.kind), `${UNITS[x.kind].tier ?? ''}티어${x.star ? '★' : ''}`, short(x.kind), pickedId === x.id,
     () => { picked = { kind: x.kind, soldier: x.id }; renderSetup(); }, () => { x.squad = 0; },
     ...(promotions(x).length ? [el('button', { className: 'slot-promote', type: 'button', onclick: (e: Event) => { e.stopPropagation(); openPromotion(x); } }, '승급')] : []),
-    ...(x.hurt ? [el('em', { className: 'wound' }, '부상')] : []), ...(x.equipment ? [el('em', { className: 'equipment-mark' }, '장비')] : [])));
+    ...(x.hurt ? [el('em', { className: 'wound' }, '부상')] : []), ...(x.equipment ? [el('em', { className: 'equipment-mark', title: '장비 착용' }, 'E')] : [])));
   const bench = inSquad(0);
   const room = Math.max(0, cap - going);
   const open = Math.min(room, Math.max(1, 4 - heroIn - soldierCards.length));
@@ -1499,12 +1519,7 @@ function renderSetup() {
   }
   if (!picked && army.heroes.length) picked = { hero: army.heroes[0] };
   // the card on the left shows stats only, as for a hero; equipment has its own button in the right column
-  const gearId = picked && 'soldier' in picked ? picked.soldier : undefined;
-  const forGear = (gearId !== undefined && army.soldiers.find((x) => x.id === gearId))
-    || (picked && 'kind' in picked && army.soldiers.find((x) => x.kind === (picked as { kind: UnitKind }).kind))
-    || army.soldiers.find((x) => x.squad === squadTab) || army.soldiers[0];
-  ($('equip-btn') as HTMLButtonElement).disabled = !forGear;
-  $('equip-btn').onclick = () => { if (forGear) openEquipment(forGear); };
+  $('equip-btn').onclick = () => openEquipment();
   stage('setup-stage', picked);
 }
 

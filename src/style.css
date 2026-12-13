@@ -5182,3 +5182,15 @@ button { font-weight: 600; letter-spacing: -0.02em; }
 #setup.sheet.wide #tree-btn { grid-row: 5; }
 #setup.sheet.wide #back { grid-row: 6; }
 #setup.sheet.wide #start { grid-row: 7; }
+/* a soldier wearing gear: a small gold E in the card's lower-left corner */
+#squads .slot > em.equipment-mark {
+  top: 6px; bottom: auto; left: 6px; width: 16px; height: 16px; z-index: 2; padding: 0; border-radius: 50%;
+  display: grid; place-items: center; font: 800 10px/1 system-ui; color: #2b1a06;
+  background: radial-gradient(circle at 35% 30%, #ffe7a0, #d69a2c 70%) !important; box-shadow: 0 0 0 1px #5a3a10, 0 1px 2px rgba(0,0,0,.6);
+}
+/* the gear window: who may wear a piece, one row each */
+.equipment-list.equipment-wearers { grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); }
+.equipment-item.equipment-wearer { flex-direction: row; align-items: center; gap: 8px; }
+.equipment-item.equipment-wearer img { width: 38px; height: 38px; object-fit: contain; flex: none; border-radius: 6px; background: radial-gradient(circle at 50% 45%, #536b70, #253a3d); }
+.equipment-item.equipment-wearer > span { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.equipment-dialog .equipment-actions { gap: 8px; }
