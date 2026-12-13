@@ -4164,7 +4164,7 @@ button { font-weight: 600; letter-spacing: -0.02em; }
   background-image:url('../assets/equipment-icons.svg');
   background-repeat:no-repeat;
   background-size:288px 240px;
-  image-rendering:pixelated;
+  image-rendering:auto;
 }
 .equipment-detail-overlay {
   position:fixed;
