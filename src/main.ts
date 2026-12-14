@@ -254,6 +254,14 @@ for (const r of $('vol-pick').querySelectorAll<HTMLInputElement>('input[data-vol
   r.oninput = () => { sfx.setVolume(k, Number(r.value) / 100); show(); };
   r.onchange = () => { if (k === 'ui' || k === 'master') sfx.ui('click'); };
 }
+// 화면 이동 속도 (Windows 설정): the edge and arrow-key scroll, 30–250% of the usual 700 px/s
+let panSpeed = Math.min(2.5, Math.max(0.3, Number(localStorage.getItem('isles-pan')) || 1));
+{
+  const r = $<HTMLInputElement>('pan-speed'), out = r.nextElementSibling as HTMLOutputElement;
+  const show = () => { out.textContent = `${r.value}%`; r.style.setProperty('--v', `${((Number(r.value) - 30) / 220) * 100}%`); };
+  r.value = String(Math.round(panSpeed * 100)); show();
+  r.oninput = () => { panSpeed = Number(r.value) / 100; show(); try { localStorage.setItem('isles-pan', String(panSpeed)); } catch { /* this visit only */ } };
+}
 const handPick = () => { for (const b of $('hand-pick').querySelectorAll<HTMLElement>('button')) b.setAttribute('aria-checked', String(b.dataset.hand === document.documentElement.dataset.hand)); };
 for (const b of $('hand-pick').querySelectorAll<HTMLElement>('button')) b.onclick = () => {
   document.documentElement.dataset.hand = b.dataset.hand!;
@@ -1846,6 +1854,15 @@ function renderCards() {
     el('button', { className: 'uc form-btn', id: 'form-btn', onclick: () => formMenu() }, el('b', { className: 'fi' }, '◇'), el('span', { className: 'nm' }, '진형'), el('small', {}, '고른 유닛')),
     el('button', { className: 'uc hold-btn', id: 'hold-btn', onclick: () => toggleHold() }, el('b', { className: 'fi' }, '⛨'), el('span', { className: 'nm' }, '위치 사수'), el('small', {}, '꺼짐')),
     el('button', { className: 'uc hold-btn pace-btn', id: 'pace-btn', title: '발걸음 맞춤 (G): 켜 두면 이동 명령마다 고른 병력이 가장 느린 병사 속도에 맞춰 함께 이동', onclick: () => togglePace() }, el('b', { className: 'fi' }, '⇶'), el('span', { className: 'nm' }, '발걸음 맞춤'), el('small', {}, '꺼짐')));
+  // the heroes in this fight, top left: face, name and level, health; a tap picks that hero
+  $('hero-panel').replaceChildren(...allies.filter((u) => u.hero).map((u) => {
+    const h = army.heroes.find((x) => x.id === u.armyId)!;
+    const c = el('button', { type: 'button', className: 'hero-chip', title: `${h.name} 고르기`, onclick: () => select([u.id]) },
+      el('img', { src: portrait(u.kind, 0, 2.4, h.look), alt: '' }),
+      el('span', { className: 'who' }, el('b', {}, h.name), el('small', {}, `Lv.${h.level} · ${u.squad ?? 1}부대`), el('span', { className: 'hp' }, el('i'))));
+    c.dataset.g = `#${u.id}`;
+    return c;
+  }));
   $('cards').replaceChildren(
     el('button', { className: 'uc all', onclick: () => select(battle.units.filter((u) => u.side === 'ally' && !u.fallen).map((u) => u.id)) },
       el('span', { className: 'ic' }), el('span', { className: 'nm' }, '전체'), el('small', { id: 'sel-count' })),
@@ -1893,7 +1910,7 @@ function updateHud() {
   $('isle').classList.toggle('keep', !!b.goal && !testing && !tutorial); // a goal island's ribbon tells how the task stands, so it stays
   $('isle').querySelector('small')!.textContent = b.goal ? goalNote(b.goal) : `웨이브 ${b.wave} / ${b.waves.length}`;
   for (const id of view.selected) if (b.units.find((u) => u.id === id)?.fallen) view.selected.delete(id);
-  for (const c of $('cards').querySelectorAll<HTMLElement>('.uc[data-g]')) {
+  for (const c of document.querySelectorAll<HTMLElement>('#cards .uc[data-g], #hero-panel [data-g]')) {
     const us = cardUnits(c.dataset.g!);
     const fm = c.querySelector('.fm');
     if (fm) { const fs = new Set(us.filter((u) => !u.fallen).map((u) => u.form)); const f = fs.size === 1 ? [...fs][0] : null; fm.textContent = f && f !== 'base' ? FORMATIONS[f].icon : ''; }
@@ -2639,7 +2656,7 @@ const EDGE = 10; // px from the window's edge
 addEventListener('mousemove', (e) => { mouse.x = e.clientX; mouse.y = e.clientY; mouse.in = true; });
 document.documentElement.addEventListener('mouseleave', () => { mouse.in = false; });
 function keyPan(real: number) {
-  const v = 700 * real; // screen pixels per second
+  const v = 700 * panSpeed * real; // screen pixels per second (설정 화면 이동 속도)
   let dx = (held.has('ArrowLeft') ? v : 0) - (held.has('ArrowRight') ? v : 0), dy = (held.has('ArrowUp') ? v : 0) - (held.has('ArrowDown') ? v : 0);
   if (mouse.in && !coarse && !pointers.size && document.hasFocus()) {
     if (mouse.x <= EDGE) dx += v; else if (mouse.x >= innerWidth - 1 - EDGE) dx -= v;
