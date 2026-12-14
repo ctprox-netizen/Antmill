@@ -450,6 +450,17 @@ export function attack(b: Battle, ids: number[], foe: Unit) {
   }
 }
 
+/** 정지 (S): drop every order and stand where they are, fighting only what comes to them (위치 사수 stays as it was). */
+export function stop(b: Battle, ids: number[]) {
+  for (const u of b.units) {
+    if (!ids.includes(u.id) || !alive(u) || u.side !== 'ally') continue;
+    u.post = offObstacles(b, { x: u.x, z: u.z });
+    u.march = false; u.amove = false; u.target = null; u.foe = null; u.homing = false; u.halt = 0;
+    u.kiteX = u.kiteZ = undefined; u.kiteUntil = 0; u.kiteTarget = undefined;
+    u.wheelPhase = undefined; u.wheelTarget = undefined; u.wheelUntil = 0;
+  }
+}
+
 /** 위치 사수: on, those allies stay on their posts and only strike what comes into reach; off, they fight as before. */
 /** A shooter waits for orders where it was put; a thrower with nothing left to throw goes in like any fighter. */
 const keepsRange = (u: Unit) => !!UNITS[u.kind].ranged && !(UNITS[u.kind].ammo !== undefined && (u.ammo ?? 0) <= 0);
