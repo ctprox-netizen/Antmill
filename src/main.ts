@@ -1748,7 +1748,7 @@ function renderCards() {
   $('stance').replaceChildren(
     el('button', { className: 'uc form-btn', id: 'form-btn', onclick: () => formMenu() }, el('b', { className: 'fi' }, '◇'), el('span', { className: 'nm' }, '진형'), el('small', {}, '고른 유닛')),
     el('button', { className: 'uc hold-btn', id: 'hold-btn', onclick: () => toggleHold() }, el('b', { className: 'fi' }, '⛨'), el('span', { className: 'nm' }, '위치 사수'), el('small', {}, '꺼짐')),
-    el('button', { className: 'uc hold-btn pace-btn', id: 'pace-btn', title: '발걸음 맞춤 (G): 고른 병력이 가장 느린 병사 속도에 맞춰 함께 이동', onclick: () => togglePace() }, el('b', { className: 'fi' }, '⇶'), el('span', { className: 'nm' }, '발걸음 맞춤'), el('small', {}, '꺼짐')));
+    el('button', { className: 'uc hold-btn pace-btn', id: 'pace-btn', title: '발걸음 맞춤 (G): 켜 두면 이동 명령마다 고른 병력이 가장 느린 병사 속도에 맞춰 함께 이동', onclick: () => togglePace() }, el('b', { className: 'fi' }, '⇶'), el('span', { className: 'nm' }, '발걸음 맞춤'), el('small', {}, '꺼짐')));
   $('cards').replaceChildren(
     el('button', { className: 'uc all', onclick: () => select(battle.units.filter((u) => u.side === 'ally' && !u.fallen).map((u) => u.id)) },
       el('span', { className: 'ic' }), el('span', { className: 'nm' }, '전체'), el('small', { id: 'sel-count' })),
@@ -1811,7 +1811,7 @@ function updateHud() {
   const alive = b.units.filter((u) => u.side === 'ally' && !u.fallen).length;
   $('sel-count').textContent = view.selected.size ? `${view.selected.size}명 선택` : `${alive}명`;
   { const f = selectedForm(); $('form-btn').querySelector('.fi')!.textContent = f ? FORMATIONS[f].icon : view.selected.size ? '±' : '◇'; $('form-btn').classList.toggle('off', !view.selected.size); }
-  { const pc = selectedPace(); $('pace-btn').classList.toggle('off', !view.selected.size); $('pace-btn').setAttribute('aria-pressed', String(pc === true)); $('pace-btn').querySelector('small')!.textContent = pc === true ? '켜짐' : pc === null && view.selected.size ? '일부' : '꺼짐'; }
+  { $('pace-btn').setAttribute('aria-pressed', String(paceOn)); $('pace-btn').querySelector('small')!.textContent = paceOn ? '켜짐' : '꺼짐'; }
   { const h = selectedHold(); $('hold-btn').classList.toggle('off', !view.selected.size); $('hold-btn').setAttribute('aria-pressed', String(h === true)); $('hold-btn').querySelector('small')!.textContent = h === true ? '켜짐' : h === null && view.selected.size ? '일부' : '꺼짐'; }
 }
 
@@ -2352,6 +2352,7 @@ function command(x: number, y: number, mode?: Aim) {
     if (!hit) return false;
     const now = performance.now(), fight = mode === 'attack' || mode === 'patrol' || (!mode && now - lastGround.t < 350 && Math.hypot(x - lastGround.x, y - lastGround.y) < 40);
     lastGround = fight || mode ? { x, y, t: -1e9 } : { x, y, t: now };
+    matchPace(battle, [...view.selected], paceOn);
     order(battle, [...view.selected], hit, false, fight, mode === 'patrol');
     view.showMarker(hit.x, hit.z, undefined, !fight);
   }
@@ -2413,19 +2414,15 @@ function selectedHold(): boolean | null {
   return !us.length ? false : n === us.length ? true : n === 0 ? false : null;
 }
 /** 위치 사수 on or off for the selection: on, they stand their ground and strike only what comes into reach. */
-/** 발걸음 맞춤 of the selection: true if all are matched, false if none, null if some are. */
-function selectedPace(): boolean | null {
-  const us = battle.units.filter((u) => view.selected.has(u.id) && !u.fallen && u.side === 'ally');
-  const n = us.filter((u) => u.pace).length;
-  return !us.length || !n ? false : n === us.length ? true : null;
-}
+/** 발걸음 맞춤: one switch for the whole army (kept between fights). On, every move order makes the group it is given to
+ *  march at the pace of its slowest member; off, each goes at its own. */
+let paceOn = localStorage.getItem('isles-pace') === '1';
 function togglePace() {
-  const ids = battle.units.filter((u) => view.selected.has(u.id) && !u.fallen && u.side === 'ally').map((u) => u.id);
-  if (!ids.length) { sfx.ui('error'); toast('먼저 아군을 고르세요'); return; }
-  const on = selectedPace() !== true;
-  matchPace(battle, ids, on);
+  paceOn = !paceOn;
+  localStorage.setItem('isles-pace', paceOn ? '1' : '0');
+  if (!paceOn) matchPace(battle, allies().map((u) => u.id), false); // marches already under way go at their own pace again
   updateHud();
-  toast(on ? `${ids.length}명 발걸음 맞춤` : `${ids.length}명 발걸음 맞춤 해제`);
+  toast(paceOn ? '발걸음 맞춤 켜짐: 이동 명령마다 가장 느린 병사에 맞춤' : '발걸음 맞춤 꺼짐');
 }
 function toggleHold() {
   const ids = battle.units.filter((u) => view.selected.has(u.id) && !u.fallen && u.side === 'ally').map((u) => u.id);
