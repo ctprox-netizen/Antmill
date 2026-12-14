@@ -542,7 +542,8 @@ const hostBanes = (h: Host) => hostCount(h).filter(([k]) => COUNTERS[k]).map(([k
 function traitsOf(k: UnitKind): string[] {
   const st = UNITS[k], out: string[] = [];
   if (st.shield !== undefined) out.push(`방패: 화살·투척 피해 ${Math.round(st.shield * 100)}%`);
-  if (st.pierce) out.push(`관통: 방어력 ${Math.round(st.pierce * 100)}% 무시`);
+  if (st.guard) out.push(`방패 막기: 근접 피해 ${Math.round(st.guard * 100)}%`);
+  if (st.pierce) out.push(`${st.origin === 'noble' ? '철퇴' : '관통'}: 방어력 ${Math.round(st.pierce * 100)}% 무시`);
   if (st.trueAim) out.push('회피 무시');
   if (st.shieldBreak) out.push(`방패 깨기: 방패 든 적에 ×${st.shieldBreak}`);
   if (st.cleave) out.push(`휩쓸기: 옆의 적 ${st.cleave}명까지 60%`);
@@ -1055,10 +1056,11 @@ function showVillage(v: Place) {
   $('village-text').textContent = `남은 병사 ${v.stock}명 · 칸을 눌러 고용한다`;
   stopPurse(`남은 병사 ${v.stock}명`);
   $('village-hire').className = 'hire-layout';
-  const rows = PEOPLE_ORDER.map((origin, ri) => {
+  const rows = board.map((_, ri) => {
+    const origin = PEOPLE_ORDER[ri] ?? 'noble'; // a fourth row: the fjord lord's retainer (2장)
     const head = el('div', { className: `hire-people origin-${origin}` + (origin === v.origin ? ' home' : '') },
-      el('img', { src: portrait(ORIGINS[origin].recruit, 1, 2.4), alt: '' }),
-      el('b', {}, ORIGINS[origin].name), el('small', {}, repText(origin)));
+      el('img', { src: portrait(ORIGINS[origin].recruit, UNITS[ORIGINS[origin].recruit].tier ?? 1, 2.4), alt: '' }),
+      el('b', {}, ORIGINS[origin].name), el('small', {}, origin === 'noble' ? '귀한 손님' : repText(origin)));
     const cells = board[ri].map((slot, ci) => {
       if (!slot) return el('div', { className: 'hire-cell empty' });
       const block = slotBlock(army, slot, ci), u = UNITS[slot.kind];
@@ -2137,6 +2139,7 @@ function finish(won: boolean) {
         ...(rep.dead.length ? [line('dead', `전사: ${rep.dead.map((k) => UNITS[k].name).join(', ')}`)] : []),
         ...(rep.injured.length ? [line('wound-t', `부상 ${rep.injured.length}명: ${rep.injured.join(', ')} · 다음 섬 ${Math.round(CAMPAIGN.injury * 100)}%`)] : []),
         ...(rep.rescued ? [line('up', `포로 구출: ${UNITS[rep.rescued].name} 합류`)] : battle.elite ? [line('', '포로 구출 · 자리 없어 귀환')] : []),
+        ...(rep.noble === 'full' ? [line('', '영주가 철퇴 종사 · 자리 없어 합류 못 함')] : rep.noble ? [line('up', `${UNITS[rep.noble].name} 합류`)] : []),
         ...(army.offer?.length ? [line('up', '정예 전리품: 다음에 선택')] : [])));
   });
   if (won && rep.found) steps.push(() => {

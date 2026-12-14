@@ -7,7 +7,7 @@ import { HERO_LOOKS, UNITS, type UnitKind } from './data.ts';
 
 const GOLD = '#e8c14a', STEEL = '#c9ced6', DARK = '#2a2830', WOOD = '#7a5532', SKIN = '#e9c7a0', BONE = '#ede6d6';
 type Helm = 'kettle' | 'great' | 'crest' | 'fur' | 'horned' | 'hood' | 'cap' | 'skull' | 'crown' | 'bare';
-type Weapon = 'staff' | 'javelins' | 'swordbow' | 'spear' | 'pike' | 'axe' | 'bigaxe' | 'axes' | 'dagger' | 'daggers' | 'bow' | 'longbow' | 'crossbow' | 'sword' | 'greatsword';
+type Weapon = 'staff' | 'javelins' | 'swordbow' | 'spear' | 'pike' | 'axe' | 'bigaxe' | 'axes' | 'dagger' | 'daggers' | 'bow' | 'longbow' | 'crossbow' | 'sword' | 'greatsword' | 'mace';
 interface Spec { body: string; trim: string; helm: Helm; weapon: Weapon; shield?: 'kite' | 'round' | 'tower' | 'spiked'; cape?: string; gold?: boolean; size: number; horse?: string; barding?: boolean; plume?: string }
 
 // coast: blue, steel helmets, spears and crossbows / mountain: red-brown, beards, axes / forest: green-purple, hoods, bows and knives
@@ -25,6 +25,10 @@ const SPECS: Record<UnitKind, Spec> = {
   knight: { body: '#9aa4b8', trim: '#3a4a74', helm: 'crest', weapon: 'pike', shield: 'kite', cape: '#2a4ab0', gold: true, size: 0.8, horse: '#e8e4dc', barding: true },
   repeater: { body: '#5f9fc0', trim: '#356a86', helm: 'kettle', weapon: 'crossbow', cape: '#86d8ff', gold: true, size: 0.8 },
   paviseGuard: { body: '#376d78', trim: '#244650', helm: 'great', weapon: 'crossbow', shield: 'tower', cape: '#4d9ca8', gold: true, size: 0.84 },
+  // noble: deep navy and silver, a house that still keeps its colours
+  retainer: { body: '#3c4a66', trim: '#c9ced6', helm: 'kettle', weapon: 'mace', shield: 'round', cape: '#1f2a44', size: 0.8 },
+  oathshield: { body: '#2e3a56', trim: '#d8dce4', helm: 'great', weapon: 'mace', shield: 'kite', cape: '#16203a', gold: true, size: 0.88 },
+  oathguard: { body: '#8c94a4', trim: '#1f2a44', helm: 'crest', weapon: 'mace', shield: 'tower', cape: '#16203a', gold: true, size: 0.97, plume: '#e8ecf4' },
   highlander: { body: '#9a5b3c', trim: '#6b3c27', helm: 'fur', weapon: 'axe', size: 0.72 },
   axeman: { body: '#a8483a', trim: '#6e2a22', helm: 'horned', weapon: 'axe', cape: '#c4382b', size: 0.76 },
   warlord: { body: '#6e2a2e', trim: '#3f1418', helm: 'horned', weapon: 'bigaxe', cape: '#5c0d14', gold: true, size: 0.88 },
@@ -274,6 +278,15 @@ function build(s: Spec) {
     shape(w, new THREE.BoxGeometry(0.07, len, 0.025), STEEL, 0, len / 2 + 0.05);
     shape(w, new THREE.BoxGeometry(0.22, 0.04, 0.05), GOLD, 0, 0.06);
   };
+  // 철퇴: a steel haft with a flanged head, a gold-capped one from tier 3
+  const mace = (to: THREE.Object3D) => {
+    const w = new THREE.Group(); w.rotation.z = -0.3; to.add(w);
+    shape(w, new THREE.CylinderGeometry(0.03, 0.03, 0.62, 6), '#5a5d66', 0, 0.21);
+    shape(w, new THREE.CylinderGeometry(0.045, 0.045, 0.12, 6), WOOD, 0, -0.02); // the grip
+    shape(w, new THREE.IcosahedronGeometry(0.1, 0), STEEL, 0, 0.55);
+    for (let i = 0; i < 4; i++) { const fl = shape(w, new THREE.BoxGeometry(0.2, 0.15, 0.03), STEEL, 0, 0.55); fl.rotation.y = (i * Math.PI) / 4; }
+    if (s.gold) shape(w, new THREE.ConeGeometry(0.04, 0.09, 6), GOLD, 0, 0.67);
+  };
   const bow = (to: THREE.Object3D, r: number) => {
     const b = shape(to, new THREE.TorusGeometry(r, 0.025, 4, 12, Math.PI * 0.9), s.gold ? '#5a3010' : WOOD, -0.05, 0.05, 0.1);
     b.rotation.z = -Math.PI * 0.45;
@@ -295,6 +308,7 @@ function build(s: Spec) {
       break;
     case 'daggers': dagger(handR); dagger(handL); break;
     case 'sword': sword(handR, 0.6); break;
+    case 'mace': mace(handR); break;
     case 'greatsword': sword(handR, 0.95); break;
     case 'bow': bow(handL, 0.5); break;
     case 'swordbow': bow(handL, 0.5); sword(handR, 0.45); break;
@@ -591,7 +605,7 @@ export class Figure {
       const f: Fidget[] = ['lookback', 'shuffle'];
       if (!dead && !this.spec.horse) f.push('stretch');
       if (w === 'spear' || w === 'pike' || w === 'staff') f.push('plant');
-      if (w === 'sword' || w === 'axe' || w === 'bigaxe' || w === 'greatsword' || w === 'axes' || w === 'dagger' || w === 'daggers') f.push('shoulder');
+      if (w === 'sword' || w === 'mace' || w === 'axe' || w === 'bigaxe' || w === 'greatsword' || w === 'axes' || w === 'dagger' || w === 'daggers') f.push('shoulder');
       if (this.shield) f.push('shield');
       if (w === 'bow' || w === 'longbow' || w === 'swordbow') f.push('string');
       if (w === 'crossbow') f.push('check');
@@ -619,6 +633,7 @@ export class Figure {
     if (this.horse && !this.ranged) options = ['stab', 'lanceDrive', 'lanceSweep'];
     else if (this.spec.weapon === 'spear' || this.spec.weapon === 'pike') options = ['stab', 'deepStab', 'spearSweep'];
     else if (['axe', 'bigaxe', 'axes', 'greatsword'].includes(this.spec.weapon)) options = ['chop', 'sweep', 'heavySpin'];
+    else if (this.spec.weapon === 'mace') options = ['chop', 'sweep', 'upper']; // a one-handed crush: down, across, up
     else if (this.twoHanded) options = ['chop', 'sweep', 'upper'];
     else if (this.stabber) options = ['stab', 'deepStab', 'spearSweep'];
     else options = SWINGS;
