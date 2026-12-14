@@ -236,7 +236,7 @@ export const FOES = {
   might: 1.15, // health and damage of every one of the dead but the general
   // tier 3 archers loose two arrows at once; tier 3 chargers charge again after every run-up
   // later chapters: the host is sized and tiered as if on island laterFrom + laterStep per step of the chapter, and hits harder
-  laterFrom: 5, laterStep: 0.6, laterMight: 1.3,
+  laterFrom: 5, laterStep: 0.4, laterMight: 1.1,
   generalFirst: 0.9,
   generalPerTier: 0.08, // a general grows slower than its troops: it is already the strongest on the field // the general's health and damage while the dead are still tier 1 (the run's first boss)
   // each island leans its own way: one kind leads (+lead to its share), the others are scaled by a random factor in sway
@@ -264,6 +264,13 @@ export const GENERAL = {
   ragePace: 0.77,
   hornEvery: 15, // 뿔나팔: after the shield goes, calls its guard from the nearest grave
   hornFirst: 3, horns: 1, hornGuards: ['armoredSkel', 'shieldSkel'] as UnitKind[], hornTier: 2, // elite reinforcements, but not a full tier above the chapter's main host
+};
+/** 족장: no rage, no hunt for shooters. It cries its men on, rams the nearest foe with its shield, and calls boats in as it weakens. */
+export const JARL = {
+  cryFirst: 5, cryEvery: 14, cryReach: 5, cryTime: 6, // 함성: raiders close by strike faster (as rallied) and stop running
+  rushFrom: 2.5, rushRange: 7, rushEvery: 10, rushSpeed: 2.8, rushDmg: 1.5, rushSplash: 1.3, rushStun: 1, // 방패 돌진
+  shipsAt: [0.66, 0.33], // 증원 선단: at these shares of its health a boat lands its men
+  shipCrew: ['huscarl', 'shieldRaider', 'berserkRaider'] as UnitKind[],
 };
 
 /** The tier of one of the dead on the nth island: 1 to 3, mixed on the islands in between. */
@@ -313,10 +320,9 @@ const BANE: Partial<Record<UnitKind, string>> = Object.fromEntries(Object.entrie
 /** Kinds of battlefield. Each shapes the ground and which of the dead rise there (share of a wave; the rest are skeletons). */
 /** 무대: who the army fights in a chapter. The first chapter is always the dead; each later one is drawn from LATER_REALMS. */
 export type Realm = 'dead' | 'north';
-export const REALMS: Record<Realm, { name: string; foe: string; intro: string; filler: UnitKind; boss: UnitKind; guards: UnitKind[]; landing: boolean; fields?: Partial<Record<Field, string>>; goals?: Partial<Record<GoalKind, { name: string; note: string; count: string }>>; elite?: string }> = {
+export const REALMS: Record<Realm, { name: string; foe: string; intro: string; filler: UnitKind; boss: UnitKind; guards: UnitKind[]; landing: boolean; fields?: Partial<Record<Field, string>>; goals?: Partial<Record<GoalKind, { name: string; note: string; count: string }>>; }> = {
   dead: { name: '망자의 섬', foe: '망자', intro: '무덤에서 망자가 일어난다', filler: 'skeleton', boss: 'general', guards: ['armoredSkel', 'shieldSkel'], landing: false },
   north: { name: '얼어붙은 해안', foe: '침략자', intro: '망자는 물러갔다. 그러나 북쪽 바다에 붉은 돛이 보인다', filler: 'raider', boss: 'jarl', guards: ['huscarl', 'shieldRaider'], landing: true,
-    elite: '정예 선단',
     goals: { seal: { name: '배 불태우기', note: '상륙 지점에 서서 배를 모두 불태움', count: '불태움' }, hunt: { name: '뿔나팔수 사냥', note: '숨은 뿔나팔수 3명 처치', count: '뿔나팔수' }, hold: { name: '봉화 지키기', note: '봉화를 지켜라', count: '봉화' } },
     fields: { coast: '눈 덮인 해변', plain: '설원', openfield: '얼어붙은 들판', meadow: '눈 덮인 구릉', pass: '피오르 협곡', forest: '침엽수림', marsh: '얼어붙은 개펄', town: '불탄 어촌' } },
 };
@@ -457,7 +463,7 @@ export const GOAL = {
 };
 
 /** Elite islands each have a character: who rises there, and a captain who leads them (a tier 3 of that kind, much tougher). */
-export type EliteKind = 'shieldwall' | 'archers' | 'riders' | 'ritual';
+export type EliteKind = 'shieldwall' | 'archers' | 'riders' | 'ritual' | 'raidWall' | 'berserks' | 'skirmish' | 'housecarls';
 export const ELITES: Record<EliteKind, { name: string; note: string; mix: Partial<Record<UnitKind, number>>; captain: UnitKind }> = {
   shieldwall: { name: '방패 대열', note: '방패·창 밀집. 도끼 추천', captain: 'shieldSkel',
     mix: { shieldSkel: 0.35, spearSkel: 0.25, armoredSkel: 0.15 } },
@@ -467,14 +473,27 @@ export const ELITES: Record<EliteKind, { name: string; note: string; mix: Partia
     mix: { charger: 0.5, armoredSkel: 0.15, spearSkel: 0.05 } },
   ritual: { name: '망자의 의식', note: '주술사 우선 처치', captain: 'shaman',
     mix: { shaman: 0.3, shieldSkel: 0.2, armoredSkel: 0.1 } },
+  // 북방
+  raidWall: { name: '방패벽 선단', note: '방패·창 밀집. 도끼 추천', captain: 'huscarl',
+    mix: { shieldRaider: 0.35, spearRaider: 0.25, huscarl: 0.1 } },
+  berserks: { name: '광전사 무리', note: '광전사 돌진. 창·방패 추천', captain: 'berserkRaider',
+    mix: { berserkRaider: 0.4, raider: 0.15, javelinRaider: 0.1 } },
+  skirmish: { name: '투창 선단', note: '투창·활 다수. 방패·기병 추천', captain: 'javelinRaider',
+    mix: { javelinRaider: 0.35, bowRaider: 0.25, shieldRaider: 0.1 } },
+  housecarls: { name: '족장 친위대', note: '뿔나팔수 우선 처치', captain: 'hornblower',
+    mix: { huscarl: 0.3, hornblower: 0.12, shieldRaider: 0.15 } },
 };
-export const ELITE_LIST = Object.keys(ELITES) as EliteKind[];
+/** Which elites each realm sends. */
+export const REALM_ELITES: Record<Realm, EliteKind[]> = { dead: ['shieldwall', 'archers', 'riders', 'ritual'], north: ['raidWall', 'berserks', 'skirmish', 'housecarls'] };
+export const ELITE_LIST = REALM_ELITES.dead;
 export const CAPTAIN = { power: 2 }; // health and damage, on top of tier 3
 
 /** Quiet places on the route: a camp (pick one of two) and chance meetings (one of a few, two choices each). */
 export const CAMP = { drillXp: 25, forageGold: 50 };
-export type EventId = 'armory' | 'refugees' | 'chapel' | 'merchant' | 'ruins';
-export const EVENTS: Record<EventId, { name: string; text: string; options: [string, string] }> = {
+export type EventId = 'armory' | 'refugees' | 'chapel' | 'merchant' | 'ruins'
+  | 'wreck' | 'burnt' | 'captive' | 'ice' | 'whalers' | 'abbey' | 'storm' | 'trader';
+/** head and line: the caption over the scene and its one bold line. */
+export const EVENTS: Record<EventId, { name: string; text: string; options: [string, string]; head?: string; line?: string }> = {
   armory: { name: '버려진 무기고', text: '녹슨 무기 더미',
     options: ['챙기기: 병사 1명 즉시 승급', '팔기: 금 +45'] },
   refugees: { name: '피난민 무리', text: '싸울 사람을 찾는 무리',
@@ -484,8 +503,30 @@ export const EVENTS: Record<EventId, { name: string; text: string; options: [str
   // the two below deal in relics: their options are written on the spot from the wares (main.ts)
   merchant: { name: '떠돌이 행상인', text: '유물 상점', options: ['', ''] },
   ruins: { name: '버려진 진지', text: '남은 유물 1개', options: ['', '팔기: 금 +50'] },
+  // 북방
+  wreck: { name: '난파선', head: '자갈 해변의 난파선', line: '부서진 배에 짐이 남았다', text: '뒤지려면 차가운 물에 들어가야 한다',
+    options: ['뒤지기: 금 +80 · 병사 1명 부상', '겉만 챙기기: 금 +35'] },
+  burnt: { name: '불탄 어촌', head: '불탄 어촌', line: '연기 속에 생존자가 모였다', text: '싸울 수 있는 자도 몇 있다',
+    options: ['거두기: 금 30 · 1티어 병사 2명', '식량 나눔: 병사 경험치 +15'] },
+  captive: { name: '사로잡은 침략자', head: '포로', line: '묶인 침략자가 무릎을 꿇었다', text: '몸값을 낼 자가 있다고 한다',
+    options: ['몸값 받기: 금 +70', '풀어주기: 장수 경험치 +50'] },
+  ice: { name: '얼어붙은 호수', head: '얼어붙은 호수', line: '얇은 얼음 위로 판자 길', text: '건너면 빠르나 얼음이 운다',
+    options: ['건너기: 병사 경험치 +25 · 부상 위험', '둘러가기: 금 +20'] },
+  whalers: { name: '고래잡이', head: '고래잡이 무리', line: '작살 든 사내들이 일을 찾는다', text: '바다에 익은 손이다',
+    options: ['고용: 금 40 · 해안 병사 1명, 바로 승급', '기름 사들여 팔기: 금 +55'] },
+  abbey: { name: '약탈당한 수도원', head: '바닷가 수도원', line: '문이 부서지고 다친 이들이 누웠다', text: '수도사 하나가 홀로 돌본다',
+    options: ['돕기: 부상자 회복 · 장수 경험치 +30', '남은 것 챙기기: 유물 1개'] },
+  storm: { name: '눈보라', head: '눈보라', line: '바위굴에 몸을 피했다', text: '밤새 그칠 기미가 없다',
+    options: ['쉬기: 부상자 회복', '강행군: 금 +40 · 병사 1명 부상'] },
+  trader: { name: '안개 속 상인선', head: '안개 속 상인선', line: '모피와 호박을 실은 배', text: '먼 나라 상인이 값을 부른다',
+    options: ['호박 사기: 금 60 · 유물 1개', '모피 팔기: 금 +40'] },
 };
-export const EVENT_LIST = Object.keys(EVENTS) as EventId[];
+/** The meetings each realm's roads hold (the merchant also stands at the shop row). */
+export const REALM_EVENTS: Record<Realm, EventId[]> = {
+  dead: ['armory', 'refugees', 'chapel', 'merchant', 'ruins'],
+  north: ['wreck', 'burnt', 'captive', 'ice', 'whalers', 'abbey', 'storm', 'trader'],
+};
+export const EVENT_LIST = REALM_EVENTS.dead;
 
 export type HeroKind = 'heroSword' | 'heroSpear' | 'heroGreat' | 'heroBow' | 'heroXbow';
 /** Each kind of hero comes under one of five names and in one of five colours (cloak and trim), drawn when it joins. */

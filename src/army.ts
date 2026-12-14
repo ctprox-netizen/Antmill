@@ -218,6 +218,7 @@ export function makeCamp(army: Army, place: Place, choice: 0 | 1): string {
 /** Can this choice of a meeting on the road be taken now? (Taking in a refugee needs gold and room.) */
 export const canChoose = (army: Army, place: Place, choice: 0 | 1) =>
   place.type === 'event' && place.stock > 0 && !(place.event === 'refugees' && choice === 0 && (army.gold < 30 || !hasRoom(army)))
+  && !(choice === 0 && ((place.event === 'burnt' && (army.gold < 30 || !hasRoom(army))) || (place.event === 'whalers' && (army.gold < 40 || !hasRoom(army))) || (place.event === 'trader' && army.gold < 60)))
   && !(place.event === 'merchant' && (!wares(army, place)[choice] || army.gold < price(wares(army, place)[choice])));
 
 /** A meeting on the road: one of its two choices, once. Returns what happened, for the screen. */
@@ -260,7 +261,64 @@ export function meet(army: Army, place: Place, choice: 0 | 1): string {
       take(army, r);
       return `${RELICS[r].name} 획득`;
     }
+    // 북방
+    case 'wreck': return choice === 0 ? `${g(80)} · ${injure(army)}` : g(35);
+    case 'burnt': {
+      if (choice === 1) { for (const s of army.soldiers) s.xp += x(15); return `병사 모두 경험치 +${x(15)}`; }
+      army.gold -= 30;
+      const got: string[] = [];
+      for (let i = 0; i < 2 && hasRoom(army); i++) { const kind = ORIGINS[(Object.keys(ORIGINS) as Origin[])[Math.floor(army.rand() * 3)]].recruit; addRecruit(army, kind); got.push(UNITS[kind].name); }
+      return `${got.join(', ')} 영입`;
+    }
+    case 'captive': {
+      if (choice === 0) return g(70);
+      const ups = army.heroes.filter((h) => gainXp(h, x(50)));
+      return `장수 경험치 +${x(50)}${ups.length ? ` · ${ups.map((h) => `${h.name} 레벨 ${h.level}`).join(', ')}` : ''}`;
+    }
+    case 'ice': {
+      if (choice === 1) return g(20);
+      for (const s of army.soldiers) s.xp += x(25);
+      return `병사 모두 경험치 +${x(25)}${army.rand() < 0.5 ? ` · 얼음이 깨짐: ${injure(army)}` : ' · 무사히 건넘'}`;
+    }
+    case 'whalers': {
+      if (choice === 1) return g(55);
+      army.gold -= 40;
+      const kind = ORIGINS.coast.recruit;
+      addRecruit(army, kind);
+      const s = army.soldiers[army.soldiers.length - 1];
+      s.xp = Math.max(s.xp, promoteXp(s.kind));
+      gainRep(army, 'coast', 1);
+      return `${UNITS[kind].name} 영입 · 바로 승급 가능`;
+    }
+    case 'abbey': {
+      if (choice === 1) { const r = wares(army, place)[0]; take(army, r); return `${RELICS[r].name} 획득`; }
+      const n = heal(army), ups = army.heroes.filter((h) => gainXp(h, x(30)));
+      return `부상자 ${n}명 회복 · 장수 경험치 +${x(30)}${ups.length ? ` · ${ups.map((h) => `${h.name} 레벨 ${h.level}`).join(', ')}` : ''}`;
+    }
+    case 'storm': return choice === 0 ? `부상자 ${heal(army)}명 회복` : `${g(40)} · ${injure(army)}`;
+    case 'trader': {
+      if (choice === 1) return g(40);
+      army.gold -= 60;
+      const r = wares(army, place)[0];
+      take(army, r);
+      return `${RELICS[r].name} 구매`;
+    }
   }
+}
+
+/** One soldier who is still whole is hurt (a hurt one who falls is lost: so nobody already hurt is picked). */
+function injure(army: Army): string {
+  const whole = army.soldiers.filter((s) => !s.hurt);
+  if (!whole.length) return '다친 이 없음';
+  const s = whole[Math.floor(army.rand() * whole.length)];
+  s.hurt = true;
+  return `${UNITS[s.kind].name} 1명 부상`;
+}
+/** Everyone hurt is well again; how many. */
+function heal(army: Army): number {
+  const hurt = [...army.soldiers, ...army.heroes].filter((s) => s.hurt);
+  for (const s of hurt) delete s.hurt;
+  return hurt.length;
 }
 
 // ---------- relics ----------
