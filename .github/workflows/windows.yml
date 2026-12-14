@@ -1,0 +1,43 @@
+name: Windows app
+
+# Every version that reaches main is built into a Windows installer and published as the latest release.
+# The installed game checks that release on start and installs a newer one by itself.
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: windows-app
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: src-tauri -> target
+      - run: npm ci
+      - run: npm test
+      - uses: tauri-apps/tauri-action@v0
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        with:
+          tagName: app-v__VERSION__
+          releaseName: 망자의 군도 v__VERSION__
+          releaseBody: |
+            Windows 설치판입니다. 아래 Isles_..._x64-setup.exe 를 받아 실행하세요.
+            설치한 뒤에는 게임을 켤 때마다 새 버전을 확인해 자동으로 설치합니다.
+          releaseDraft: false
+          prerelease: false
+          assetNamePattern: Isles_[version]_[arch][setup][ext]

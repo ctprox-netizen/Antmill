@@ -1,22 +1,25 @@
 {
   "name": "isles",
-  "version": "0.135.0",
+  "version": "0.136.0",
   "scripts": {
     "dev": "vite",
     "build": "tsc --noEmit && vite build",
     "preview": "vite preview",
     "test": "node --test src/*.test.ts",
-    "assets": "node tools/assets.mjs"
+    "assets": "node tools/assets.mjs",
+    "tauri": "tauri"
   },
   "private": true,
   "type": "module",
   "dependencies": {
+    "@tauri-apps/api": "^2.13.0",
     "qrcode-generator": "^1.5.2",
     "three": "^0.187.0"
   },
   "devDependencies": {
     "@gltf-transform/core": "^4.2.1",
     "@gltf-transform/functions": "^4.2.1",
+    "@tauri-apps/cli": "^2.13.1",
     "@types/three": "^0.187.0",
     "typescript": "^7.0.2",
     "vite": "^8.4.0",
