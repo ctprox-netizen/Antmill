@@ -20,7 +20,7 @@ export interface Island {
   graves: Tile[]; // where the waves of the dead rise, across the island from the camp
 }
 
-export function makeIsland(seed: number, field: Field = 'coast', closeOpening = false): Island {
+export function makeIsland(seed: number, field: Field = 'coast', closeOpening = false, landing = false): Island {
   const rand = rng(seed);
   const R = BATTLE.islandRadius;
   const land = new Set<string>();
@@ -133,7 +133,9 @@ export function makeIsland(seed: number, field: Field = 'coast', closeOpening = 
   const graveSpacing: readonly (readonly [number, number])[] = closeOpening
     ? [[4, 2], [3, 1]]
     : [[6, 4], [5, 3], [4, 2], [4, 1], [3, 1]];
-  const gravePools = closeOpening ? [floor.slice().reverse(), byFar.slice().reverse()] : [floor, byFar];
+  // landing: a foe from the sea comes ashore on the beach (low shore ground), not out of the earth
+  const beach = landing ? [...tiles.values()].filter((t) => t.coast && t.h === 0 && t.ramp < 0 && !t.wall && far.has(t)).sort((x, y) => far.get(y)! - far.get(x)!) : [];
+  const gravePools = beach.length ? (closeOpening ? [beach.slice().reverse()] : [beach]) : closeOpening ? [floor.slice().reverse(), byFar.slice().reverse()] : [floor, byFar];
   for (const pool of gravePools)
   for (const [away, gap] of graveSpacing)
     for (const t of pool)

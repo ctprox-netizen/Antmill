@@ -3,7 +3,7 @@ import * as THREE from 'three';
 import { GLTFLoader, type GLTF } from 'three/addons/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { BATTLE, DIRECT_FIRE, GENERAL, GOAL, PERKS, UNITS, type UnitKind } from './data.ts';
+import { BATTLE, DIRECT_FIRE, GENERAL, GOAL, PERKS, REALMS, UNITS, type UnitKind } from './data.ts';
 import { Figure, setUnitModel } from './figure.ts';
 import { DIRS, TILE, fromWorld, key, ring, toWorld } from './hex.ts';
 import { linked, propAt, type Island, type Tile } from './island.ts';
@@ -332,6 +332,7 @@ export class View {
       this.world.add(rim, fill);
       return { rim, fill, done: false };
     });
+    if (b.realm !== 'dead') for (const g of b.island.graves) this.world.add(longship(b.island, g));
     // the island mirrored in a still, hazy sea: a flipped copy of the land below the water line, seen through it
     const above = [new THREE.Plane(new THREE.Vector3(0, 1, 0), -SEA_Y + 0.03)], below = [new THREE.Plane(new THREE.Vector3(0, -1, 0), SEA_Y - 0.03)];
     const mirror = new THREE.Group();
@@ -372,7 +373,7 @@ export class View {
     this.scene.add(root);
     const v: UnitView = { unit: u, sx: u.x, sz: u.z, root, fig, ring, last: new THREE.Vector3(u.x, 0, u.z), gone: 0, y: groundAt(this.b!.island, u.x, u.z), speed: 0, running: false };
     root.position.set(u.x, v.y, u.z);
-    if (u.rising > 0) fig.climb();
+    if (u.rising > 0) { if (this.b!.realm !== 'dead' && u.side === 'enemy') fig.wade(); else fig.climb(); }
     return v;
   }
 
@@ -469,6 +470,12 @@ export class View {
       if (u.fallen) {
         if (!v.root.visible) continue; // gone from the field: nothing left to move or draw
         if (v.sea) { this.overboard(v, dt); continue; }
+        if (u.fled) { // into the boat: gone below the gunwale
+          v.ring.visible = false;
+          v.root.position.y -= dt * 0.9;
+          if (v.root.position.y < -1.5) { this.scene.remove(v.root); v.root.visible = false; }
+          continue;
+        }
         if (v.body) this.tumble(v, dt);
         v.fig.update(dt, false);
         v.ring.visible = false;
@@ -744,7 +751,7 @@ export class View {
       t = { el, fill, text, shown: '' };
       this.tags.set('wave', t);
     }
-    const now = `망자 ${b.waves[b.wave].length} · ${Math.ceil(left)}초`;
+    const now = `${REALMS[b.realm].foe} ${b.waves[b.wave].length} · ${Math.ceil(left)}초`;
     if (now !== t.shown) { t.shown = now; t.text.textContent = now; }
     t.fill.textContent = off ? '➤' : '▼';
     t.fill.style.transform = off ? `rotate(${Math.atan2(y - cy, x - cx)}rad)` : '';
@@ -1042,6 +1049,19 @@ export class View {
         el.textContent = text;
         this.overlay.append(el);
         this.pops.push({ el, v, t: 0 });
+        break;
+      }
+      case 'rout': { // 북방: a band breaks; its men call it as they turn for the boats
+        for (const o of this.b!.units) {
+          if (o.wave !== e.wave || !o.flee || this.pops.length > 14) continue;
+          const w = this.units.get(o.id);
+          if (!w) continue;
+          const el = document.createElement('div');
+          el.className = 'perk-pop miss-pop';
+          el.textContent = '도주';
+          this.overlay.append(el);
+          this.pops.push({ el, v: w, t: 0.4 });
+        }
         break;
       }
       case 'daze': { // a leader down: this one stops short
@@ -1491,6 +1511,45 @@ function scatter(island: Island) {
 /** 거점 사수: a small stone chapel with a bell tower, on the tile it stands on. */
 const BURNT = new THREE.MeshLambertMaterial({ color: '#3b3430', flatShading: true });
 /** 오두막: a small thatched home, the island's people */
+/** 북방: a longship run in at a landing, its prow on the beach, its striped sail still up. */
+function longship(island: Island, t: Tile) {
+  const c = toWorld(t);
+  // which way the sea lies: the first side with no land
+  const out = DIRS.find((d) => !island.tiles.has(key({ q: t.q + d.q, r: t.r + d.r }))) ?? DIRS[0];
+  const o = toWorld({ q: t.q + out.q, r: t.r + out.r }), dx = o.x - c.x, dz = o.z - c.z, l = Math.hypot(dx, dz) || 1;
+  const g = new THREE.Group();
+  const wood = new THREE.MeshLambertMaterial({ color: '#5a3e28', flatShading: true }), dark = new THREE.MeshLambertMaterial({ color: '#3a281a', flatShading: true });
+  // a box pinched to a point at both ends and narrowed at the keel
+  const hullGeo = new THREE.BoxGeometry(0.7, 0.3, 2.3, 1, 2, 6), pos = hullGeo.attributes.position;
+  for (let i = 0; i < pos.count; i++) {
+    const z = pos.getZ(i) / 1.15, y = pos.getY(i);
+    pos.setX(i, pos.getX(i) * (1 - z * z * 0.9) * (y < 0 ? 0.55 : 1));
+    pos.setY(i, y + z * z * 0.12);
+  }
+  hullGeo.computeVertexNormals();
+  const hull = new THREE.Mesh(hullGeo, wood); hull.position.y = 0.12;
+  // the crew's shields hung along the rail
+  [-1, 1].forEach((side) => [-0.6, -0.2, 0.2, 0.6].forEach((z, i) => {
+    const sh = new THREE.Mesh(new THREE.CircleGeometry(0.1, 8), new THREE.MeshLambertMaterial({ color: (i + (side > 0 ? 1 : 0)) % 2 ? '#e8dcc4' : '#b8322a', side: THREE.DoubleSide }));
+    sh.position.set(side * 0.37 * (1 - (z / 1.15) ** 2 * 0.9), 0.24, z); sh.rotation.y = side * Math.PI / 2; g.add(sh);
+  }));
+  const prow = new THREE.Mesh(new THREE.ConeGeometry(0.07, 0.6, 5).translate(0, 0.3, 0), dark); prow.position.set(0, 0.32, -1.12); prow.rotation.x = -0.5;
+  const stern = prow.clone(); stern.position.z = 1.15; stern.rotation.x = 0.5;
+  const mast = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.04, 1.6, 5).translate(0, 0.8, 0), dark); mast.position.y = 0.15;
+  const sail = new THREE.Group();
+  const stripes = ['#b8322a', '#e8dcc4', '#b8322a', '#e8dcc4', '#b8322a'];
+  stripes.forEach((col, i) => { const m = new THREE.Mesh(new THREE.PlaneGeometry(0.18, 0.8), new THREE.MeshLambertMaterial({ color: col, side: THREE.DoubleSide })); m.position.set(-0.36 + i * 0.18, 1.15, 0); sail.add(m); });
+  sail.rotation.y = Math.PI / 2;
+  for (const m of [hull, prow, stern, mast]) { m.castShadow = true; g.add(m); }
+  g.add(sail);
+  // the prow points at the beach, the stern out to sea
+  g.position.set(c.x + (dx / l) * 1.5, SEA_Y, c.z + (dz / l) * 1.5);
+  g.rotation.y = Math.atan2(dx, dz);
+  g.scale.setScalar(TILE * 0.9);
+  g.userData.noMirror = true;
+  return g;
+}
+
 function hut(island: Island, at: { x: number; z: number }) {
   const g = new THREE.Group(), y = groundAt(island, at.x, at.z);
   const wall = new THREE.MeshLambertMaterial({ color: '#d9c7a4', flatShading: true }), thatch = new THREE.MeshLambertMaterial({ color: '#b08a4a', flatShading: true });
