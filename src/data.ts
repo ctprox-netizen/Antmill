@@ -353,7 +353,17 @@ export const RAIDS: Record<Field, Partial<Record<UnitKind, number>>> = {
   town: { javelinRaider: 0.1, bowRaider: 0.08, shieldRaider: 0.18, spearRaider: 0.08, berserkRaider: 0.12, hornblower: 0.06, huscarl: 0.12 },
 };
 /** 뿔나팔: raiders this close to a hornblower strike faster. (Raiders no longer break and run mid-fight: 0.131.) */
-export const RAID = { hornReach: 4, hornPace: 0.8 };
+export const RAID = {
+  hornReach: 4, hornPace: 0.8,
+  // 상륙: each band's boat sails in from beyond the screen (sail s), then its men step off one after another (disembark s each)
+  // and wade ashore from the prow (wade s). Aboard they cannot be struck.
+  sail: 3.5, disembark: 0.12, wade: 0.8, sailFrom: 16,
+  // 진형: ashore, a band forms a square (melee in front, shooters behind, gap apart) and marches on at its slowest man's pace;
+  // the living within chargeRange of any of them, or a blow taken, and the band breaks into a charge
+  chargeRange: 6, gap: 0.85, leadPace: 0.85, catchUp: 1.2, straggle: 1.1,
+  wait: 1.5, // the most the leader stands for stragglers at a time (one that cannot reach its place is left to follow)
+  holdMax: 25, // seconds ashore before a square charges whatever it has met
+};
 export const LATER_REALMS: Realm[] = ['north'];
 export type Field = 'coast' | 'plain' | 'openfield' | 'meadow' | 'pass' | 'forest' | 'marsh' | 'town';
 // crowd: how many more of the dead rise there (open ground favours the army's shooters, so the plain gets more)

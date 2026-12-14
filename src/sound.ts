@@ -218,7 +218,9 @@ export class Sound {
       case 'shoot': this.shoot(!!u && XBOWS.has(u.kind), u ? weaponOf(u.kind) : ''); break;
       case 'hit': this.hit(e.dmg >= 20 && !e.ranged); break;
       case 'fall': if (u?.side === 'enemy') this.bones(); else this.fallAlly(); break;
-      case 'rise': this.rise(); break;
+      case 'rise': if (u?.landAt === undefined) this.rise(); break; // 상륙: no earth hissing loose
+      case 'land': if (e.sail > 0) this.horn(); break; // a boat's horn as it comes in
+      case 'warcry': this.cry(); break; // a square breaks into a charge
       case 'perk': case 'relic': this.perk(); break;
       case 'fog': if (e.last && b.boss) this.drum(); break;
       case 'boss':
