@@ -1815,7 +1815,7 @@ function select(ids: number[]) {
   for (const id of ids) view.selected.add(id);
 }
 
-$('keyboard-help').addEventListener('click', () => toast('전투 단축키: 화면 가장자리·방향키 이동 · A 공격 이동 · S 정지 · H 위치 사수 · Q/E 회전 · 휠 확대/축소 · ~ 또는 Ctrl+A 전체 선택 · 1~9 부대 선택 · Space 일시정지 · Esc 선택 해제'));
+$('keyboard-help').addEventListener('click', () => toast('전투 단축키: 화면 가장자리·방향키 이동 · A 공격 이동 · M 이동 · P 순찰 · S 정지 · H 위치 사수 · Q/E 회전 · 휠 확대/축소 · ~ 또는 Ctrl+A 전체 선택 · 1~9 부대 선택 · Space 일시정지 · Esc 선택 해제'));
 
 const muteLabel = () => { $('mute').setAttribute('aria-label', sfx.muted ? '소리 켜기' : '소리 끄기'); $('mute').classList.toggle('off', sfx.muted); };
 muteLabel();
@@ -1840,7 +1840,7 @@ const COACH = {
     return [
       coarse ? '부대 카드 탭: 고르기 · 꾹 누른 뒤 끌기: 여럿 고르기' : '좌클릭 드래그: 아군 선택',
       coarse ? '카드를 땅에 끌어 놓기: 진격 · 땅 탭: 이동 · 적 탭: 공격' : '우클릭: 이동 · 적 우클릭: 공격',
-      coarse ? '한 손가락 끌기: 화면 이동 · 두 손가락: 확대' : '휠: 확대 · 화면 가장자리·방향키: 이동 · A 공격 이동 · S 정지',
+      coarse ? '한 손가락 끌기: 화면 이동 · 두 손가락: 확대' : '휠: 확대 · 화면 가장자리·방향키: 이동 · A 공격 이동 · M 이동 · P 순찰 · S 정지',
       '안개 = 망자 출현 · 고르고 진형 버튼 = 진형 변경',
     ][i];
   },
@@ -2268,7 +2268,7 @@ canvas.addEventListener('pointerup', (e) => {
   if (!pointers.size) { twoFinger = false; panning = false; boxing = false; box.hidden = true; }
   if (!p || wasTwo || wasPan) return;
   if (p.pointerType === 'mouse') {
-    if (aiming) { if (p.button === 0 && fighting && view.selected.size) command(e.clientX, e.clientY, true); aim(false); return; }
+    if (aiming) { if (p.button === 0 && fighting && view.selected.size) command(e.clientX, e.clientY, aiming); aim(null); return; }
     if (p.button === 2) { if (fighting && view.selected.size) command(e.clientX, e.clientY); return; }
     if (p.button === 0) {
       if (wasBox) boxSelect(p.sx, p.sy, e.clientX, e.clientY);
@@ -2326,15 +2326,16 @@ function foeAt(x: number, y: number, reach = coarse ? 40 : 26) {
 /** Order the selection to a screen point: attack the foe there, else walk there, hitting only what is in reach on the way.
  *  The same spot again straight away makes it an 어택 땅: they stop to fight what they meet, then walk on. False if it is off the island. */
 let lastGround = { x: 0, y: 0, t: -1e9 };
-function command(x: number, y: number, attackMove = false) {
-  const foe = foeAt(x, y);
+type Aim = 'attack' | 'move' | 'patrol';
+function command(x: number, y: number, mode?: Aim) {
+  const foe = mode === 'move' || mode === 'patrol' ? null : foeAt(x, y);
   if (foe) { attack(battle, [...view.selected], foe); view.showMarker(foe.x, foe.z, foe); lastGround.t = -1e9; }
   else {
     const hit = view.pick(x, y);
     if (!hit) return false;
-    const now = performance.now(), fight = attackMove || (now - lastGround.t < 350 && Math.hypot(x - lastGround.x, y - lastGround.y) < 40);
-    lastGround = fight ? { x, y, t: -1e9 } : { x, y, t: now };
-    order(battle, [...view.selected], hit, false, fight);
+    const now = performance.now(), fight = mode === 'attack' || mode === 'patrol' || (!mode && now - lastGround.t < 350 && Math.hypot(x - lastGround.x, y - lastGround.y) < 40);
+    lastGround = fight || mode ? { x, y, t: -1e9 } : { x, y, t: now };
+    order(battle, [...view.selected], hit, false, fight, mode === 'patrol');
     view.showMarker(hit.x, hit.z, undefined, !fight);
   }
   coachSaw.ordered = true;
@@ -2384,7 +2385,7 @@ $('cards').addEventListener('pointerdown', (e) => {
     if (!dragging) return;
     dragging = false; justDragged = true;
     ghost.hidden = true; view.aim(null);
-    if (ev.type === 'pointerup' && !overCards(ev)) { const a = aim(ev); command(a.x, a.y, true); } // a card dropped on the ground: 어택 땅
+    if (ev.type === 'pointerup' && !overCards(ev)) { const a = aim(ev); command(a.x, a.y, 'attack'); } // a card dropped on the ground: 어택 땅
   };
   c.addEventListener('pointermove', move); c.addEventListener('pointerup', up); c.addEventListener('pointercancel', up);
 });
@@ -2447,15 +2448,17 @@ addEventListener('keydown', (e) => {
   if (e.key.startsWith('Arrow')) { e.preventDefault(); held.add(e.key); return; }
   if (e.repeat) return;
   if (e.key === ' ') { e.preventDefault(); $('pause').click(); }
-  else if (k === 'a' && !e.ctrlKey && !e.metaKey) aim(true);
+  else if (k === 'a' && !e.ctrlKey && !e.metaKey) aim('attack');
+  else if (k === 'm') aim('move');
+  else if (k === 'p') aim('patrol');
   else if (k === 's') stopSelected();
   else if (k === 'q') view.rotate(-1);
   else if (k === 'e') view.rotate(1);
-  else if (e.key === 'Escape') { if (aiming) aim(false); else select([]); }
+  else if (e.key === 'Escape') { if (aiming) aim(null); else select([]); }
   else if (k === 'h') toggleHold();
   else if (k === '+' || k === '=') view.zoom(1.12);
   else if (k === '-' || k === '_') view.zoom(1 / 1.12);
-  else if (k === '?') toast('전투 단축키: 화면 가장자리·방향키 이동 · A 공격 이동 · S 정지 · H 위치 사수 · Q/E 회전 · 휠 확대/축소 · ~ 또는 Ctrl+A 전체 선택 · 1~9 부대 선택 · Space 일시정지 · Esc 선택 해제');
+  else if (k === '?') toast('전투 단축키: 화면 가장자리·방향키 이동 · A 공격 이동 · M 이동 · P 순찰 · S 정지 · H 위치 사수 · Q/E 회전 · 휠 확대/축소 · ~ 또는 Ctrl+A 전체 선택 · 1~9 부대 선택 · Space 일시정지 · Esc 선택 해제');
   else if (/^[1-9]$/.test(k)) {
     // 숫자 1~9는 장수/전체 카드가 아니라 해당 번호의 부대만 선택한다.
     const squad = $('cards').querySelector<HTMLElement>(`.uc[data-g="q${k}"]`);
@@ -2479,13 +2482,16 @@ function keyPan(real: number) {
   }
   if (dx || dy) { view.pan(dx, dy); coachSaw.looked = true; }
 }
-/** A: the next left click is an 어택 땅 (or an attack on the foe clicked); a right click or Esc calls it off. */
-let aiming = false;
-function aim(on: boolean) {
-  if (on && !fighting) return;
-  if (on && !view.selected.size) { sfx.ui('error'); toast('먼저 아군을 고르세요'); return; }
-  aiming = on;
-  canvas.classList.toggle('aiming', on);
+/** A 공격 이동 · M 이동 · P 순찰: the next left click gives that order; a right click or Esc calls it off.
+ *  공격 이동: fight whatever is met on the way (a foe clicked: attack it). 이동: walk there, fighting only what is in reach.
+ *  순찰: walk to and fro between where each stands and the point clicked, fighting what is met. */
+let aiming: Aim | null = null;
+function aim(mode: Aim | null) {
+  if (mode && !fighting) return;
+  if (mode && !view.selected.size) { sfx.ui('error'); toast('먼저 아군을 고르세요'); return; }
+  aiming = mode;
+  canvas.classList.toggle('aiming', !!mode);
+  if (mode) toast(mode === 'attack' ? '공격 이동: 목표 지점을 클릭' : mode === 'move' ? '이동: 목표 지점을 클릭' : '순찰: 반환 지점을 클릭');
 }
 /** S: the selected stop where they stand. */
 function stopSelected() {
@@ -2543,7 +2549,7 @@ function frame(now: number) {
     if ((hudTick -= real) <= 0) { updateHud(); hudTick = 0.1; }
     keyPan(real);
     coachTick();
-  } else if (aiming) aim(false);
+  } else if (aiming) aim(null);
   view.frame(real * (fighting ? scale : demo ? BATTLE.tempo * held : 1), real);
   if (!$('begin').hidden || !$('setup').hidden) preview.frame(real);
   requestAnimationFrame(frame);
