@@ -105,6 +105,8 @@ export class Sound {
     this.master.gain.value = this.muted ? 0 : 0.5 * this.vol.master;
     for (const k of ['music', 'ui', 'battle'] as const) if (this.bus[k]) this.bus[k]!.gain.value = this.vol[k];
   }
+  /** Where the battle screen's own little clash sounds go: the battle slider and the master (so 0 or 음소거 silences them). */
+  get battleOut() { return this.ctx && this.bus.battle && !this.muted ? { ctx: this.ctx, out: this.bus.battle } : null; }
   /** Where the music will play, once there is music. */
   get musicOut() { return this.bus.music ?? null; }
 

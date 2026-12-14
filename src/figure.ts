@@ -73,7 +73,10 @@ const SPECS: Record<UnitKind, Spec> = {
   hornblower: { body: '#5c4a3a', trim: '#c8a040', helm: 'fur', weapon: 'staff', cape: '#7a2a26', size: 0.72 },
   jarl: { body: '#2c2e34', trim: '#c8a040', helm: 'crest', weapon: 'bigaxe', shield: 'round', cape: '#a01e1a', gold: true, size: 1.08 },
 };
+/** 설정 · 타격 표시: whether a struck figure glows red for a moment. */
+export const HIT_GLOW = { on: (() => { try { return localStorage.getItem('isles-hitglow') !== '0'; } catch { return true; } })() };
 /** What each kind fights with: the battle's sounds follow it (a spear's thrust, a great blade's sweep, a bowstring). */
+
 export const weaponOf = (k: UnitKind): string => SPECS[k].weapon;
 
 /** The colour of a kind's cape (recruits have none). */
@@ -465,6 +468,7 @@ export class Figure {
   private thrown = 0; // seconds the javelin in hand stays gone after a throw
   private head: THREE.Group | null = null; // a model's head, on the neck
   private headAt = new THREE.Vector3();
+  private headGeo: THREE.BufferGeometry | null = null; // a model's head, to wrap a bandage round
   private hhead: THREE.Group | null = null; // a model horse's head and neck
   private hheadAt = new THREE.Vector3();
   private life = Math.random() * 10; // seconds alive, for breathing and the like
@@ -530,7 +534,7 @@ export class Figure {
       if (model.head) {
         this.head = new THREE.Group();
         mesh(model.head.geo, this.head);
-        this.headAt = model.head.at;
+        this.headAt = model.head.at; this.headGeo = model.head.geo;
         this.body.add(this.head);
       }
       if (model.horse) {
@@ -659,6 +663,24 @@ export class Figure {
       this.armL.add(m);
     }
   }
+  /** 부상: went into the fight hurt — a white bandage round the head (the forehead, under any helmet's brim). */
+  bandage() {
+    const mat = new THREE.MeshLambertMaterial({ color: '#f2efe6', flatShading: true });
+    if (this.head && this.headGeo) {
+      this.headGeo.computeBoundingBox();
+      const box = this.headGeo.boundingBox!, size = box.getSize(new THREE.Vector3()), mid = box.getCenter(new THREE.Vector3());
+      const r = Math.max(size.x, size.z) * 0.5;
+      // the box takes in any helmet's brim: a little inside it, so the cloth shows under and through the helmet's edge
+      const band = new THREE.Mesh(new THREE.TorusGeometry(r * 0.84, size.y * 0.06, 5, 14).rotateX(Math.PI / 2), mat);
+      band.position.set(mid.x, box.min.y + size.y * 0.46, mid.z); band.rotation.set(0.12, 0, 0.2); // slanted, as a bandage is wound
+      this.head.add(band);
+    } else { // a figure built in parts: its head sits at 0.92 on the body, radius about 0.21
+      const band = new THREE.Mesh(new THREE.TorusGeometry(0.215, 0.035, 5, 14).rotateX(Math.PI / 2), mat);
+      band.position.set(0, 0.9, 0); band.rotation.set(0.15, 0, 0.32);
+      this.body.add(band);
+    }
+  }
+
   fall(crumble = false) { this.fell = 0; this.move = null; this.crumble = crumble; this.flash = 1; }
   climb() { this.rise = 0; }
   /** Come ashore: up out of the shallows, no shaking loose of earth. */
@@ -713,8 +735,9 @@ export class Figure {
     this.life += dt;
 
     this.flash = Math.max(0, this.flash - dt * 6);
-    this.solid.emissive.setScalar(this.flash * 0.7);
-    this.cloth.emissive.setScalar(this.flash * 0.7);
+    const glow = HIT_GLOW.on ? this.flash : 0; // a soft red, not a white blink (설정: 타격 표시)
+    this.solid.emissive.setRGB(glow * 0.28, glow * 0.04, glow * 0.03);
+    this.cloth.emissive.setRGB(glow * 0.28, glow * 0.04, glow * 0.03);
     this.knock *= Math.exp(-dt * 7);
     body.position.z -= this.knock;
     if (this.lunge >= 0) {

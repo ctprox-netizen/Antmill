@@ -14,12 +14,13 @@ import { EQUIPMENT, EQUIPMENT_LIST, EQUIPMENT_TIER_NAME, equipmentTierForRow, ty
 import { ICONS, PRIZE_ART, icon, iconAt, type IconName } from './icons.ts';
 import { rng } from './hex.ts';
 import { choices, finished, go, hostStage, isCombatPlace, realmOf, routeStage, type Place } from './route.ts';
-import { attack, goalState, holdGround, hostFor, type Host, order, result, setFormation, startBattle, startSkirmish, step, type Battle, type Unit } from './battle.ts';
+import { attack, goalState, holdGround, hostFor, type Host, order, readyStats, result, setFormation, startBattle, startSkirmish, step, type Battle, type Unit } from './battle.ts';
 /** The title skirmish: how much more the dead host is worth than the band, for about even odds (found by simulation). */
 const SKIRMISH_EDGE = 1.45;
 import { Preview, View, kindColor, loadAssets, portrait } from './view.ts';
 import { forget, load, noteRelic, save, seenRelics, type At } from './save.ts';
 import { Sound, type UiSound, type VolumeKey } from './sound.ts';
+import { HIT_GLOW } from './figure.ts';
 
 const sfx = new Sound();
 // Menu sounds. Hiring, buying and refusals call theirs where they happen; every other press is sorted here by what it is
@@ -71,6 +72,7 @@ const thaw = (s: string): Army => { const a = JSON.parse(s); return { ...a, rand
 
 const assets = await loadAssets((d, n) => ($('load-pct').textContent = `${Math.round((d / n) * 100)}%`));
 const view = new View(canvas, assets, $('bars'));
+view.audioOut = () => sfx.battleOut;
 const preview = new Preview($<HTMLCanvasElement>('preview'));
 $('loading').hidden = true;
 addEventListener('resize', () => view.resize());
@@ -237,7 +239,13 @@ for (const b of $('hand-pick').querySelectorAll<HTMLElement>('button')) b.onclic
   try { localStorage.setItem('isles-hand', b.dataset.hand!); } catch { /* storage blocked: this visit only */ }
   handPick();
 };
-$('settings-btn').onclick = () => { uiPick(); handPick(); show('settings'); };
+const glowPick = () => { for (const b of $('glow-pick').querySelectorAll<HTMLElement>('button')) b.setAttribute('aria-checked', String((b.dataset.glow === 'on') === HIT_GLOW.on)); };
+for (const b of $('glow-pick').querySelectorAll<HTMLElement>('button')) b.onclick = () => {
+  HIT_GLOW.on = b.dataset.glow === 'on';
+  try { localStorage.setItem('isles-hitglow', HIT_GLOW.on ? '1' : '0'); } catch { /* storage blocked: this visit only */ }
+  glowPick();
+};
+$('settings-btn').onclick = () => { uiPick(); handPick(); glowPick(); show('settings'); };
 $('map-home').onclick = () => showTitle(); // the run is saved: 이어하기 brings it back
 // Reliable manual PWA updates: explicitly activate the waiting worker, then reload on controller change.
 let swRegistration: ServiceWorkerRegistration | undefined;
@@ -376,7 +384,22 @@ $('codex-close').onclick = () => show('title');
 // ---------- the codex: every hero with its skill choices, every kind of the dead by tier ----------
 /** One piece of equipment's picture (public/assets/equipment/<id>.webp). */
 const equipArt = (id: string) => `url("${import.meta.env.BASE_URL}assets/equipment/${id}.webp")`;
-let codexTab: 'units' | 'heroes' | 'dead' | 'north' | 'relics' | 'equipment' = 'units';
+/** What a piece of equipment does, one line each (codex, the 장비 popup). */
+const equipEffects = (s: EquipmentStats) => [
+  ...(s.hpFlat !== undefined ? [`체력 ${s.hpFlat > 0 ? '+' : ''}${s.hpFlat}`] : []),
+  ...(s.dmgFlat !== undefined ? [`공격력 ${s.dmgFlat > 0 ? '+' : ''}${s.dmgFlat}`] : []),
+  ...(s.speedFlat !== undefined ? [`이동 속도 ${s.speedFlat > 0 ? '+' : ''}${s.speedFlat}`] : []),
+  ...(s.cooldownFlat !== undefined ? [`공격 간격 ${s.cooldownFlat > 0 ? '-' : '+'}${Math.abs(s.cooldownFlat).toFixed(2)}초`] : []),
+  ...(s.hp !== undefined ? [`체력 ${Math.round(s.hp * 100)}%`] : []),
+  ...(s.dmg !== undefined ? [`공격력 ${Math.round(s.dmg * 100)}%`] : []),
+  ...(s.speed !== undefined ? [`이동 속도 ${Math.round(s.speed * 100)}%`] : []),
+  ...(s.def !== undefined ? [`방어력 +${s.def}`] : []),
+  ...(s.pierce !== undefined ? [`관통 +${Math.round(s.pierce * 100)}%p`] : []),
+  ...(s.eva !== undefined ? [`회피 +${s.eva}%p`] : []),
+  ...(s.shield !== undefined ? [`원거리 피해 ${Math.round((1 - s.shield) * 100)}% 감소`] : []),
+];
+let codexTab: 'units' | 'foes' | 'heroes' | 'relics' | 'equipment' = 'units';
+let foeRealm: 'dead' | 'north' = 'dead'; // 적군 병종: whose tree is shown
 const DEAD: UnitKind[] = ['skeleton', 'charger', 'shieldSkel', 'archerSkel', 'armoredSkel', 'spearSkel', 'shaman', 'general'];
 const RAIDERS: UnitKind[] = ['raider', 'javelinRaider', 'bowRaider', 'shieldRaider', 'spearRaider', 'berserkRaider', 'hornblower', 'huscarl', 'jarl'];
 /** Every foe kind: these come in tiers. */
@@ -405,7 +428,7 @@ function fitCodexTree() {
 }
 window.addEventListener('resize', () => requestAnimationFrame(fitCodexTree));
 function renderCodex() {
-  $('codex-tabs').replaceChildren(...([['units', '병종'], ['heroes', '장수'], ['dead', '망자'], ['north', '침략자'], ['relics', '유물'], ['equipment', '장비']] as const).map(([t, name]) =>
+  $('codex-tabs').replaceChildren(...([['units', '아군 병종'], ['foes', '적군 병종'], ['heroes', '장수'], ['relics', '유물'], ['equipment', '장비']] as const).map(([t, name]) =>
     el('button', { className: t === codexTab ? 'on' : '', onclick: () => { codexTab = t; renderCodex(); } }, name)));
   const stat = (st: (typeof UNITS)[UnitKind], p = 1) =>
     `체력 ${Math.round(st.hp * p)} · 공격 ${Math.round(st.dmg * p * 10) / 10} · ${st.ranged ? `사거리 ${st.range}` : '근접'}${st.def ? ` · 방어 ${st.def}` : ''}${st.eva ? ` · 회피 ${st.eva}` : ''}`;
@@ -438,56 +461,19 @@ function renderCodex() {
         })];
     }));
   } else if (codexTab === 'equipment') {
-    $('codex-hint').textContent = `전체 장비 ${EQUIPMENT_LIST.length}종 · 아이콘을 눌러 자세히 보기`;
-    const effectsFor = (s: EquipmentStats) => [
-      ...(s.hpFlat !== undefined ? [`체력 ${s.hpFlat > 0 ? '+' : ''}${s.hpFlat}`] : []),
-      ...(s.dmgFlat !== undefined ? [`공격력 ${s.dmgFlat > 0 ? '+' : ''}${s.dmgFlat}`] : []),
-      ...(s.speedFlat !== undefined ? [`이동 속도 ${s.speedFlat > 0 ? '+' : ''}${s.speedFlat}`] : []),
-      ...(s.cooldownFlat !== undefined ? [`공격 간격 ${s.cooldownFlat > 0 ? '-' : '+'}${Math.abs(s.cooldownFlat).toFixed(2)}초`] : []),
-      ...(s.hp !== undefined ? [`체력 ${Math.round(s.hp * 100)}%`] : []),
-      ...(s.dmg !== undefined ? [`공격력 ${Math.round(s.dmg * 100)}%`] : []),
-      ...(s.speed !== undefined ? [`이동 속도 ${Math.round(s.speed * 100)}%`] : []),
-      ...(s.def !== undefined ? [`방어력 +${s.def}`] : []),
-      ...(s.pierce !== undefined ? [`관통 +${Math.round(s.pierce * 100)}%p`] : []),
-      ...(s.eva !== undefined ? [`회피 +${s.eva}%p`] : []),
-      ...(s.shield !== undefined ? [`원거리 피해 ${Math.round((1 - s.shield) * 100)}% 감소`] : []),
-    ];
-    const openEquipmentDetail = (id: typeof EQUIPMENT_LIST[number]) => {
-      const item = EQUIPMENT[id];
-      const overlay = el('div', { className: 'equipment-detail-overlay', role: 'presentation' });
-      const icon = el('div', { className: `equipment-icon tier-${item.tier}`, ariaHidden: 'true' });
-      icon.style.backgroundImage = equipArt(id);
-      const detail = el('section', { className: 'equipment-detail-dialog', role: 'dialog', ariaModal: 'true', ariaLabel: item.name });
-      const close = () => { overlay.remove(); document.removeEventListener('keydown', onKey); };
-      const onKey = (event: KeyboardEvent) => { if (event.key === 'Escape') close(); };
-      const closeButton = el('button', { type: 'button', className: 'equipment-detail-close', ariaLabel: '상세정보 닫기', onclick: close }, '×');
-      detail.append(
-        el('header', { className: 'equipment-detail-head' }, icon,
-          el('div', { className: 'equipment-detail-title' },
-            el('span', { className: `equipment-detail-tier tier-${item.tier}` }, EQUIPMENT_TIER_NAME[item.tier]),
-            el('h2', {}, item.name),
-            el('small', {}, `금화 ${item.price}`)),
-          closeButton),
-        el('p', { className: 'equipment-detail-note' }, item.note),
-        el('div', { className: 'equipment-detail-effects' }, ...effectsFor(item.stats).map((effect) => el('span', {}, effect))),
-      );
-      overlay.append(detail);
-      overlay.addEventListener('click', (event) => { if (event.target === overlay) close(); });
-      document.addEventListener('keydown', onKey);
-      document.body.append(overlay);
-      closeButton.focus();
-    };
-    $('codex-body').className = 'codex equipment-icon-book';
-    $('codex-body').replaceChildren(...EQUIPMENT_LIST.map((id) => {
-      const item = EQUIPMENT[id];
-      const tile = el('button', { type: 'button', className: `equipment-icon-tile tier-${item.tier}`,
-        ariaLabel: `${item.name} · ${EQUIPMENT_TIER_NAME[item.tier]}`,
-        title: `${item.name} · ${EQUIPMENT_TIER_NAME[item.tier]}`,
-        onclick: () => openEquipmentDetail(id) });
-      const tileIcon = el('span', { className: 'equipment-icon', ariaHidden: 'true' });
-      tileIcon.style.backgroundImage = equipArt(id);
-      tile.append(tileIcon);
-      return tile;
+    // like the relics: by grade, each with its picture, name, what it does and its price
+    $('codex-hint').textContent = `전체 장비 ${EQUIPMENT_LIST.length}종`;
+    $('codex-body').className = 'codex relic-book gear-codex';
+    $('codex-body').replaceChildren(...([1, 2, 3, 4] as const).flatMap((t) => {
+      const list = EQUIPMENT_LIST.filter((id) => EQUIPMENT[id].tier === t);
+      if (!list.length) return [];
+      return [el('h3', {}, el('span', { className: `rar gear-rar-${t}` }, `${EQUIPMENT_TIER_NAME[t]} 장비 `), el('small', {}, `${list.length}종`)),
+        ...list.map((id) => {
+          const item = EQUIPMENT[id];
+          const art = el('div', { className: `art gear-art tier-${t}` }); art.style.backgroundImage = equipArt(id);
+          return el('div', { className: `book t${Math.min(3, t)} gear-book` }, art, el('div', {},
+            el('b', {}, item.name), el('p', {}, item.note), el('p', { className: 'cost' }, `금화 ${item.price}`)));
+        })];
     }));
   } else if (codexTab === 'heroes') {
     $('codex-hint').textContent = `기술: ${PERK_LEVELS.join('·')}레벨 · 레벨당 체력·공격 +${Math.round(HERO_LEVEL.perLevel * 100)}%`;
@@ -499,22 +485,35 @@ function renderCodex() {
         el('div', { className: 'lv' }, ...HERO_PERKS[h.kind].map((pair, i) => el('div', { className: 'row' }, el('span', { className: 'at' }, `Lv ${PERK_LEVELS[i]}`), opt(pair[0]), el('span', { className: 'or' }, '또는'), opt(pair[1])))));
     }));
   } else {
-    const north = codexTab === 'north', boss = north ? 'jarl' : 'general', who = north ? '침략자' : '망자';
+    // 적군 병종: each foe on one tree, like the army's: the leader at the root, every kind beside it in the order they come,
+    // each running on through its three tiers
+    const north = foeRealm === 'north', boss = north ? 'jarl' : 'general', who = north ? '침략자' : '망자';
     $('codex-hint').textContent = north
-      ? `2장 북방 · 2~3티어 위주 · 적 힘 ×${FOES.laterMight} · 무리가 무너지면 배로 도주`
+      ? `2장 북방 · 적 힘 ×${FOES.laterMight} · 무리가 무너지면 배로 도주`
       : `4번째 섬부터 2티어, 7번째부터 3티어 · 티어당 ×${FOES.tierPower}`;
+    $('codex-body').className = 'codex units foes';
+    $('codex-sub').hidden = false;
+    $('codex-sub').replaceChildren(...([['dead', '망자'], ['north', '침략자']] as const).map(([r, name]) =>
+      el('button', { className: r === foeRealm ? 'on' : '', onclick: () => { foeRealm = r; renderCodex(); } }, name)));
     const power = (k: UnitKind, t: number) => (k === boss ? (t === 1 ? FOES.generalFirst : 1 + FOES.generalPerTier * (t - 1)) : FOES.tierPower ** (t - 1)) * (north ? FOES.laterMight : 1);
     // 2장: a kind joins once the chapter's climb (laterFrom + laterStep a step) reaches its WAVES.from
-    const fromOf = (k: UnitKind) => k === boss ? '장의 마지막 칸'
-      : north ? `${Math.max(1, Math.ceil(((WAVES.from[k] ?? 1) - FOES.laterFrom) / FOES.laterStep) + 1)}번째 칸부터` : `${WAVES.from[k] ?? 1}번째 섬부터`;
-    $('codex-body').replaceChildren(...(north ? RAIDERS : DEAD).map((k) => {
-      const st = UNITS[k], from = fromOf(k), big = k === boss ? 2.2 : 3;
-      return el('div', { className: `entry dead${k === boss ? ' boss' : ''}` },
-        el('div', { className: 'who' }, el('div', {}, el('b', {}, st.name), el('span', { className: 'cls' }, from), el('p', {}, st.note))),
-        el('div', { className: 'tiers' }, ...[1, 2, 3].map((t) => el('div', { className: 'tier tap', onclick: () => unitCard(k, power(k, t), `${who} · ${t}티어 · ${from}`, portrait(k, t, big)) },
-          el('img', { src: portrait(k, t, big), alt: '' }), el('b', {}, `${t}티어`),
-          el('small', {}, `체력 ${Math.round(st.hp * power(k, t))} · 공격 ${Math.round(st.dmg * power(k, t) * 10) / 10}`)))));
-    }));
+    const fromOf = (k: UnitKind) => k === boss ? '장의 끝'
+      : north ? `${Math.max(1, Math.ceil(((WAVES.from[k] ?? 1) - FOES.laterFrom) / FOES.laterStep) + 1)}칸부터` : `${WAVES.from[k] ?? 1}섬부터`;
+    const node = (k: UnitKind, t: number, kids: HTMLElement[] = []) => {
+      const st = UNITS[k], big = k === boss ? 2.2 : 3, pw = power(k, t);
+      const card = el('button', { className: `tnode t${t} own foe-node${k === boss ? ' boss' : ''}`, type: 'button',
+        onclick: () => unitCard(k, pw, `${who} · ${t}티어 · ${fromOf(k)}`, portrait(k, t, big)) },
+        el('img', { src: portrait(k, t, big), alt: '' }),
+        el('b', {}, st.name),
+        el('small', {}, `${t}티어 · 체력 ${Math.round(st.hp * pw)}`),
+        ...(t === 1 ? [el('em', { className: 'fast from' }, fromOf(k))] : []));
+      card.title = st.note;
+      return el('div', { className: 'br' }, card, ...(kids.length ? [el('div', { className: 'kids' }, ...kids)] : []));
+    };
+    const chain = (k: UnitKind) => node(k, 1, [node(k, 2, [node(k, 3)])]);
+    const kinds = (north ? RAIDERS : DEAD).filter((k) => k !== boss).sort((x, y) => (WAVES.from[x] ?? 0) - (WAVES.from[y] ?? 0));
+    $('codex-body').replaceChildren(el('div', { className: 'tree' }, node(boss, 1, kinds.map(chain))));
+    requestAnimationFrame(fitCodexTree);
   }
   $('codex-body').scrollTop = 0;
 }
@@ -656,10 +655,18 @@ function stage(into: string, p: Pick | null, extra: Node[] = []) {
   preview.show(kind, h?.look ?? 0);
   const st = UNITS[kind], pow = h ? heroPower(h) : 1;
   const STAT_KEY: Record<string, string> = { '체력': 'hp', '공격력': 'atk', '공격 간격': 'cd', '사거리': 'range', '이동 속도': 'speed', '방어력': 'def', '명중률': 'acc', '회피': 'eva' };
-  const row = (k: string, v: string, pic?: IconName) => el('div', { className: `stat st-${STAT_KEY[k] ?? 'x'}` }, el('span', { innerHTML: (pic ? icon(pic, `ic ${pic}`) : '') + k }), el('b', {}, v));
+  const row = (k: string, v: string | Node, pic?: IconName) => el('div', { className: `stat st-${STAT_KEY[k] ?? 'x'}` }, el('span', { innerHTML: (pic ? icon(pic, `ic ${pic}`) : '') + k }), el('b', {}, v));
+  // the plain number, then what gear, 부상, 숙련 and relics make of it for the next fight: 60 (+8)
+  const one = 'soldier' in p && p.soldier !== undefined ? army?.soldiers.find((x) => x.id === p.soldier) : undefined;
+  const base = readyStats([], kind, { hero: !!h, power: pow });
+  const now = readyStats(army?.relics ?? [], kind, { hero: !!h, power: pow, star: one?.star, hurt: (h ?? one)?.hurt, gear: one?.equipment });
+  const num = (v: number, dp: number) => Math.round(v * 10 ** dp) / 10 ** dp;
+  const shown = (k: keyof typeof base, dp: number, unit = '', lowBetter = false, tail = '') => {
+    const a = num(base[k], dp), d = num(now[k] - base[k], dp);
+    return el('span', {}, `${a}${unit}`, ...(d ? [el('em', { className: `stat-delta ${(d > 0) !== lowBetter ? 'up' : 'down'}` }, ` (${d > 0 ? '+' : ''}${d}${unit})`)] : []), tail);
+  };
   // 숙련 ★ soldiers among them: their stronger numbers beside the plain ones
   const stars = 'stars' in p ? p.stars ?? 0 : 0, sp = MASTERY.power[kind] ?? 1.3;
-  const starred = (v: number, up: (v: number) => number) => (stars ? `${v} · ★${up(v)}` : String(v));
   // a hero: its kind beside its name, and how far to the next level under the model
   const model = $(into).querySelector('.model')!;
   model.querySelector('.model-xp')?.remove();
@@ -671,14 +678,15 @@ function stage(into: string, p: Pick | null, extra: Node[] = []) {
   box.replaceChildren(
     identity,
     ...extra, // promotions and 숙련 first: on a phone the stats below may run off the card
-    row('체력', starred(Math.round(st.hp * pow), (v) => Math.round(v * sp)), 'heart'),
-    row('공격력', starred(Math.round(st.dmg * pow * 10) / 10, (v) => Math.round(v * sp * 10) / 10), 'sword'),
-    row('공격 간격', `${st.cooldown}초`),
+    // a group with 숙련 ★ among them (none picked out): their stronger numbers after a ★
+    row('체력', shown('hp', 0, '', false, one || !stars ? '' : ` · ★${Math.round(now.hp * sp)}`), 'heart'),
+    row('공격력', shown('dmg', 1, '', false, one || !stars ? '' : ` · ★${num(now.dmg * sp, 1)}`), 'sword'),
+    row('공격 간격', shown('cooldown', 2, '초', true)),
     row('사거리', st.ranged ? `${st.range} (원거리)` : '근접'),
-    row('이동 속도', String(st.speed)),
-    row('방어력', starred(st.def ?? 0, (v) => v + MASTERY.def)),
+    row('이동 속도', shown('speed', 2)),
+    row('방어력', shown('def', 0, '', false, one || !stars ? '' : ` · ★${now.def + MASTERY.def}`)),
     row('명중률', `${st.acc ?? 95}%${st.trueAim ? ' (회피 무시)' : ''}`),
-    row('회피', `${st.eva ?? 0}%`),
+    row('회피', shown('eva', 0, '%')),
     el('p', { className: 'note' }, st.note),
     ...(h ? heroSkills(h) : []),
   );
@@ -1476,7 +1484,7 @@ function openEquipment() {
  const old = document.querySelector('.gear-pop');
  if (old) { old.remove(); return; }
  const pop = el('div', { className: 'gear-pop', role: 'dialog', ariaLabel: '장비' });
- let open: EquipmentId | null = null;
+ let open: EquipmentId | null = null, picking = false; // a tapped icon first tells what it is; 착용 then lists who can wear it
  const place = () => {
   const r = btn.getBoundingClientRect(), p = pop.getBoundingClientRect();
   const vh = document.documentElement.clientHeight || window.innerHeight;
@@ -1493,10 +1501,19 @@ function openEquipment() {
     const item = EQUIPMENT[id], on = worn(id), all = on + (stock[id] ?? 0);
     const ic = el('span', { className: 'equipment-icon', ariaHidden: 'true' });
     ic.style.backgroundImage = equipArt(id);
-    grid.append(el('button', { type: 'button', className: `gear-tile tier-${item.tier}`, title: item.name, ariaLabel: item.name, onclick: () => { open = id; render(); } },
+    grid.append(el('button', { type: 'button', className: `gear-tile tier-${item.tier}`, title: item.name, ariaLabel: item.name, onclick: () => { open = id; picking = false; render(); } },
      ic, ...(all > 1 ? [el('small', { className: 'gear-n' }, `×${all}`)] : []), ...(on ? [el('em', { className: 'gear-on' }, '착용중')] : [])));
    }
    pop.replaceChildren(el('h4', {}, '장비'), owned.length ? grid : el('p', { className: 'gear-empty' }, '보유 장비 없음'));
+  } else if (!picking) {
+   const id = open, item = EQUIPMENT[id], on = worn(id), left = stock[id] ?? 0;
+   const ic = el('span', { className: `equipment-icon tier-${item.tier}`, ariaHidden: 'true' });
+   ic.style.backgroundImage = equipArt(id);
+   pop.replaceChildren(el('h4', {}, el('button', { type: 'button', className: 'gear-back', ariaLabel: '뒤로', onclick: () => { open = null; render(); } }, '‹'), item.name),
+    el('div', { className: 'gear-info' },
+     el('div', { className: 'gear-info-head' }, ic, el('span', {}, el('b', { className: `tier-${item.tier}` }, EQUIPMENT_TIER_NAME[item.tier]), el('small', {}, `남음 ${left}${on ? ` · 착용 ${on}` : ''}`))),
+     el('div', { className: 'gear-effects' }, ...equipEffects(item.stats).map((t) => el('span', {}, t))),
+     el('button', { type: 'button', className: 'plate-btn primary gear-wear', onclick: () => { picking = true; render(); } }, on && !left ? '착용 병사 바꾸기' : '착용')));
   } else {
    const id = open, item = EQUIPMENT[id];
    const list = el('div', { className: 'gear-wearers' });
@@ -1510,7 +1527,7 @@ function openEquipment() {
     } }, el('img', { src: portrait(x.kind, 0, UNITS[x.kind].mounted ? 2.4 : 3.3), alt: '' }),
      el('span', {}, el('b', {}, UNITS[x.kind].name), el('small', {}, on ? '착용중' : other ? `${other} 착용` : (x.squad ? `${x.squad}부대` : '대기')))));
    }
-   pop.replaceChildren(el('h4', {}, el('button', { type: 'button', className: 'gear-back', ariaLabel: '뒤로', onclick: () => { open = null; render(); } }, '‹'), item.name,
+   pop.replaceChildren(el('h4', {}, el('button', { type: 'button', className: 'gear-back', ariaLabel: '뒤로', onclick: () => { picking = false; render(); } }, '‹'), item.name,
     el('small', {}, `남음 ${stock[id] ?? 0}`)), list);
   }
   place();
