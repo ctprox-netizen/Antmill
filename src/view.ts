@@ -1528,26 +1528,40 @@ function scatter(island: Island, cold = false) {
 /** 거점 사수: a small stone chapel with a bell tower, on the tile it stands on. */
 const BURNT = new THREE.MeshLambertMaterial({ color: '#3b3430', flatShading: true });
 /** 오두막: a small thatched home, the island's people */
-/** 북방: a longship run in at a landing, its prow on the beach, its striped sail still up. */
-function longship(island: Island, t: Tile) {
+/** 북방: where a landing's longship lies: the way out to sea and how far, so no part of the hull touches the ground. */
+export function shipSpot(island: Island, t: Tile) {
   const c = toWorld(t);
   // which way the sea lies, and how far out: the whole hull (prow to stern, both rails) must float clear of every tile
-  const S = TILE * 0.9, HALF_L = 1.2 * S, HALF_W = 0.4 * S;
-  const land = (x: number, z: number) => island.tiles.has(key(fromWorld(x, z)));
+  // tested against the ground as drawn (its coast wobbles and blurs past the tiles), with a margin all round
+  const S = TILE * 0.9, HALF_L = 1.2 * S + 0.35, HALF_W = 0.4 * S + 0.35;
+  const land = (x: number, z: number) => island.tiles.has(key(fromWorld(x, z))) || groundAt(island, x, z) > SEA_Y - 0.02;
   const clearAt = (ux: number, uz: number, dist: number) => {
     const cx = c.x + ux * dist, cz = c.z + uz * dist;
-    for (let a = -1; a <= 1; a += 0.25) for (const w of [-1, 0, 1])
+    for (let a = -1; a <= 1; a += 0.125) for (const w of [-1, -0.5, 0, 0.5, 1])
       if (land(cx + ux * a * HALF_L - uz * w * HALF_W, cz + uz * a * HALF_L + ux * w * HALF_W)) return false;
     return true;
   };
-  let dx = 0, dz = 1, l = 1, best = Infinity;
+  let dx = 0, dz = 1, best = Infinity;
   for (const d of DIRS) {
     if (island.tiles.has(key({ q: t.q + d.q, r: t.r + d.r }))) continue;
     const o = toWorld({ q: t.q + d.q, r: t.r + d.r }), ux = (o.x - c.x) / Math.hypot(o.x - c.x, o.z - c.z), uz = (o.z - c.z) / Math.hypot(o.x - c.x, o.z - c.z);
-    for (let dist = 1.5; dist < Math.min(best, 9); dist += 0.25)
+    for (let dist = 1.5; dist < Math.min(best, 12); dist += 0.25)
       if (clearAt(ux, uz, dist)) { best = dist; dx = ux; dz = uz; break; }
   }
-  if (best === Infinity) best = 1.5 + HALF_L; // no clear water found: at least put the stern off the beach
+  if (best === Infinity) { // a narrow bay: look every way, further out
+    for (let i = 0; i < 12; i++) {
+      const ux = Math.sin((i * Math.PI) / 6), uz = Math.cos((i * Math.PI) / 6);
+      for (let dist = 1.5; dist < Math.min(best, 20); dist += 0.25)
+        if (clearAt(ux, uz, dist)) { best = dist; dx = ux; dz = uz; break; }
+    }
+  }
+  if (best === Infinity) best = 1.5 + HALF_L; // no clear water anywhere near: at least put the stern off the beach
+  return { x: c.x + dx * best, z: c.z + dz * best, dx, dz, S, clear: best !== 1.5 + HALF_L || clearAt(dx, dz, best) };
+}
+
+/** 북방: a longship run in at a landing, its striped sail still up, riding clear of the shore. */
+function longship(island: Island, t: Tile) {
+  const { x, z, dx, dz, S } = shipSpot(island, t);
   const g = new THREE.Group();
   const wood = new THREE.MeshLambertMaterial({ color: '#5a3e28', flatShading: true }), dark = new THREE.MeshLambertMaterial({ color: '#3a281a', flatShading: true });
   // a box pinched to a point at both ends and narrowed at the keel
@@ -1574,7 +1588,7 @@ function longship(island: Island, t: Tile) {
   for (const m of [hull, prow, stern, mast]) { m.castShadow = true; g.add(m); }
   g.add(sail);
   // the prow points at the beach, the stern out to sea
-  g.position.set(c.x + (dx / l) * best, SEA_Y, c.z + (dz / l) * best);
+  g.position.set(x, SEA_Y, z);
   g.rotation.y = Math.atan2(dx, dz);
   g.scale.setScalar(S);
   g.userData.noMirror = true;
