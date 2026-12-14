@@ -14,7 +14,7 @@ import { EQUIPMENT, EQUIPMENT_LIST, EQUIPMENT_TIER_NAME, equipmentTierForRow, ty
 import { ICONS, PRIZE_ART, icon, iconAt, type IconName } from './icons.ts';
 import { rng } from './hex.ts';
 import { choices, finished, go, hostStage, isCombatPlace, realmOf, routeStage, type Place } from './route.ts';
-import { attack, goalState, holdGround, stop, hostFor, type Host, order, readyStats, result, setFormation, startBattle, startSkirmish, step, type Battle, type Unit } from './battle.ts';
+import { attack, goalState, holdGround, matchPace, stop, hostFor, type Host, order, readyStats, result, setFormation, startBattle, startSkirmish, step, type Battle, type Unit } from './battle.ts';
 /** The title skirmish: how much more the dead host is worth than the band, for about even odds (found by simulation). */
 const SKIRMISH_EDGE = 1.45;
 import { Preview, View, kindColor, loadAssets, portrait } from './view.ts';
@@ -1747,7 +1747,8 @@ function renderCards() {
   };
   $('stance').replaceChildren(
     el('button', { className: 'uc form-btn', id: 'form-btn', onclick: () => formMenu() }, el('b', { className: 'fi' }, '◇'), el('span', { className: 'nm' }, '진형'), el('small', {}, '고른 유닛')),
-    el('button', { className: 'uc hold-btn', id: 'hold-btn', onclick: () => toggleHold() }, el('b', { className: 'fi' }, '⛨'), el('span', { className: 'nm' }, '위치 사수'), el('small', {}, '꺼짐')));
+    el('button', { className: 'uc hold-btn', id: 'hold-btn', onclick: () => toggleHold() }, el('b', { className: 'fi' }, '⛨'), el('span', { className: 'nm' }, '위치 사수'), el('small', {}, '꺼짐')),
+    el('button', { className: 'uc hold-btn pace-btn', id: 'pace-btn', title: '발걸음 맞춤 (G): 고른 병력이 가장 느린 병사 속도에 맞춰 함께 이동', onclick: () => togglePace() }, el('b', { className: 'fi' }, '⇶'), el('span', { className: 'nm' }, '발걸음 맞춤'), el('small', {}, '꺼짐')));
   $('cards').replaceChildren(
     el('button', { className: 'uc all', onclick: () => select(battle.units.filter((u) => u.side === 'ally' && !u.fallen).map((u) => u.id)) },
       el('span', { className: 'ic' }), el('span', { className: 'nm' }, '전체'), el('small', { id: 'sel-count' })),
@@ -1810,6 +1811,7 @@ function updateHud() {
   const alive = b.units.filter((u) => u.side === 'ally' && !u.fallen).length;
   $('sel-count').textContent = view.selected.size ? `${view.selected.size}명 선택` : `${alive}명`;
   { const f = selectedForm(); $('form-btn').querySelector('.fi')!.textContent = f ? FORMATIONS[f].icon : view.selected.size ? '±' : '◇'; $('form-btn').classList.toggle('off', !view.selected.size); }
+  { const pc = selectedPace(); $('pace-btn').classList.toggle('off', !view.selected.size); $('pace-btn').setAttribute('aria-pressed', String(pc === true)); $('pace-btn').querySelector('small')!.textContent = pc === true ? '켜짐' : pc === null && view.selected.size ? '일부' : '꺼짐'; }
   { const h = selectedHold(); $('hold-btn').classList.toggle('off', !view.selected.size); $('hold-btn').setAttribute('aria-pressed', String(h === true)); $('hold-btn').querySelector('small')!.textContent = h === true ? '켜짐' : h === null && view.selected.size ? '일부' : '꺼짐'; }
 }
 
@@ -2411,6 +2413,20 @@ function selectedHold(): boolean | null {
   return !us.length ? false : n === us.length ? true : n === 0 ? false : null;
 }
 /** 위치 사수 on or off for the selection: on, they stand their ground and strike only what comes into reach. */
+/** 발걸음 맞춤 of the selection: true if all are matched, false if none, null if some are. */
+function selectedPace(): boolean | null {
+  const us = battle.units.filter((u) => view.selected.has(u.id) && !u.fallen && u.side === 'ally');
+  const n = us.filter((u) => u.pace).length;
+  return !us.length || !n ? false : n === us.length ? true : null;
+}
+function togglePace() {
+  const ids = battle.units.filter((u) => view.selected.has(u.id) && !u.fallen && u.side === 'ally').map((u) => u.id);
+  if (!ids.length) { sfx.ui('error'); toast('먼저 아군을 고르세요'); return; }
+  const on = selectedPace() !== true;
+  matchPace(battle, ids, on);
+  updateHud();
+  toast(on ? `${ids.length}명 발걸음 맞춤` : `${ids.length}명 발걸음 맞춤 해제`);
+}
 function toggleHold() {
   const ids = battle.units.filter((u) => view.selected.has(u.id) && !u.fallen && u.side === 'ally').map((u) => u.id);
   if (!ids.length) { sfx.ui('error'); toast('먼저 아군을 고르세요'); return; }
@@ -2472,6 +2488,7 @@ addEventListener('keydown', (e) => {
   else if (k === 'e') view.rotate(1);
   else if (e.key === 'Escape') { if (aiming) aim(null); else select([]); }
   else if (k === 'h') toggleHold();
+  else if (k === 'g') togglePace();
   else if (k === '+' || k === '=') view.zoom(1.12);
   else if (k === '-' || k === '_') view.zoom(1 / 1.12);
   else if (k === '?') showKeys(true);

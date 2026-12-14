@@ -31,6 +31,7 @@ export interface Unit {
   raisedBy?: number; // the shaman that called it back up: it falls again when that shaman does
   hushUntil?: number; // a shaman struck lately cannot raise till then
   home?: { x: number; z: number }; // where a marked shaman waits
+  pace?: number; // 발걸음 맞춤: on an order's march it walks no faster than this (the slowest of the group it was matched with)
   patrol?: { x: number; z: number }; // 순찰 (P): the other end of the beat; on reaching its post the unit turns back there, an 어택 땅 each way
   amove?: boolean; // allies on a march that stop to fight whatever they meet (어택 땅), then walk on
   halt?: number; // a shooter on the march stands still until then, having stopped to shoot
@@ -449,6 +450,15 @@ export function attack(b: Battle, ids: number[], foe: Unit) {
     if (!ids.includes(u.id) || !alive(u) || u.side !== 'ally') continue;
     u.target = foe; u.foe = foe; u.march = false; u.amove = false; u.homing = false; u.halt = 0; u.hold = false; u.patrol = undefined;
   }
+}
+
+/** A unit's own walking speed on open ground: its kind's, with its gear. */
+const walkSpeed = (u: Unit) => UNITS[u.kind].speed * (1 + (u.gearSpeed ?? 0)) + (u.gearSpeedFlat ?? 0);
+/** 발걸음 맞춤: on, the allies given march together at the pace of the slowest among them; off, each at its own. */
+export function matchPace(b: Battle, ids: number[], on: boolean) {
+  const members = b.units.filter((u) => ids.includes(u.id) && alive(u) && u.side === 'ally');
+  const slowest = Math.min(...members.map(walkSpeed));
+  for (const u of members) u.pace = on ? slowest : undefined;
 }
 
 /** 정지 (S): drop every order and stand where they are, fighting only what comes to them (위치 사수 stays as it was). */
@@ -903,7 +913,8 @@ function moveTo(b: Battle, u: Unit, to: { x: number; z: number }, dt: number) {
   const groundPace = (u.tile.mud ? (st.mounted ? 0.58 : 0.8) : 1)
     * (u.tile.tree ? (st.mounted ? 0.78 : 0.92) : 1)
     * (u.tile.rock ? (st.mounted ? 0.84 : 0.93) : 1);
-  const v = Math.min(d, (has(u, 'block') ? 0.8 : 1) * relicPace(b, u) * (st.speed * (1 + (u.gearSpeed ?? 0)) + (u.gearSpeedFlat ?? 0)) * groundPace * (st.mounted && u.tile.ramp >= 0 && !(u.side === 'ally' && rel(b, 'rope')) ? BATTLE.slopeSlow : 1) * dt);
+  const own = walkSpeed(u), stride = u.pace && u.march ? Math.min(own, u.pace) : own; // 발걸음 맞춤: a march goes at the group's slowest
+  const v = Math.min(d, (has(u, 'block') ? 0.8 : 1) * relicPace(b, u) * stride * groundPace * (st.mounted && u.tile.ramp >= 0 && !(u.side === 'ally' && rel(b, 'rope')) ? BATTLE.slopeSlow : 1) * dt);
   // a tree in the way: walk around it instead of into it
   for (const o of ghost ? [] : [...solidsNear(b, u.x, u.z), ...solidsNear(b, u.x + (dx / d) * 0.6, u.z + (dz / d) * 0.6)]) {
     const ox = o.x - u.x, oz = o.z - u.z, od = Math.hypot(ox, oz);
