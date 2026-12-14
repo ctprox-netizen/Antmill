@@ -1222,9 +1222,9 @@ const PEOPLE_ORDER: Origin[] = ['coast', 'mountain', 'forest'];
 /** A people's mark (public/assets/crests): the anchor of the coast towns, the horned peak of the mountain clans, the oak of the forest folk, the cross and mace of the fjord lord's house; and the foes': the bone hand of the dead, the red shield of the raiders. */
 const CRESTS = ['coast', 'mountain', 'forest', 'noble', 'dead', 'north'] as const;
 const crestReady = new Set<string>(); // the marks whose pictures have loaded: only those are drawn (no broken picture while one is missing)
-for (const o of CRESTS) { const im = new Image(); im.onload = () => crestReady.add(o); im.src = `${import.meta.env.BASE_URL}assets/crests/${o}.webp`; }
+for (const o of CRESTS) { const im = new Image(); im.onload = () => crestReady.add(o); im.src = `${import.meta.env.BASE_URL}assets/crests/${o}.png`; }
 function crest(o: (typeof CRESTS)[number], cls = 'crest'): Node {
-  if (crestReady.has(o)) return el('img', { className: cls, src: `${import.meta.env.BASE_URL}assets/crests/${o}.webp`, alt: '' });
+  if (crestReady.has(o)) return el('img', { className: cls, src: `${import.meta.env.BASE_URL}assets/crests/${o}.png`, alt: '' });
   // no mark yet: the hire board shows the people's recruit; elsewhere nothing
   return cls === 'crest' && o !== 'dead' && o !== 'north' ? el('img', { src: portrait(ORIGINS[o].recruit, UNITS[ORIGINS[o].recruit].tier ?? 1, 2.4), alt: '' }) : document.createTextNode('');
 }
