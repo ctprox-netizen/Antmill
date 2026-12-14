@@ -5,6 +5,9 @@
   "permissions": [
     "core:default",
     "core:window:allow-set-cursor-grab",
-    "core:window:allow-set-fullscreen"
+    "core:window:allow-set-fullscreen",
+    "core:window:allow-set-size",
+    "core:window:allow-center",
+    "core:window:allow-unmaximize"
   ]
 }
