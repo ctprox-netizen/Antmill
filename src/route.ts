@@ -10,7 +10,7 @@ export type PlaceType = 'battle' | 'elite' | 'village' | 'camp' | 'event' | 'goa
 export interface HireSlot { origin: Origin; kind: UnitKind; sold?: boolean }
 export interface Place { type: PlaceType; origin: Origin | null; field: Field | null; stock: number; lane: number; next: number[]; elite?: EliteKind; event?: EventId; goal?: GoalKind; wares?: RelicId[]; equipmentWares?: EquipmentId[]; cleared?: boolean; slots?: (HireSlot | null)[][] }
 // rows[r]: the places of step r, top to bottom; row -1: not started; trail: the column picked at each step so far
-export interface Route { chapter: number; rows: Place[][]; row: number; col: number; trail: number[]; realm?: Realm } // realm: missing in old saves = the dead
+export interface Route { chapter: number; rows: Place[][]; row: number; col: number; trail: number[]; realm?: Realm; tentative?: number } // tentative: a fight chosen but not yet begun (the column left from), still to be taken back // realm: missing in old saves = the dead
 
 /** Difficulty follows map progress, not wins; fixed recruiting villages grant a rest step without adding enemy strength. */
 export const routeStage = (route: Pick<Route, 'chapter' | 'row'>): number => {
@@ -151,10 +151,24 @@ export const choices = (route: Route): number[] => {
 
 export function go(route: Route, col: number): Place {
   if (!choices(route).includes(col)) throw new Error(`cannot go to ${col}`);
+  const from = route.col;
   route.row++;
   route.col = col;
   route.trail.push(col);
-  return route.rows[route.row][col];
+  const p = route.rows[route.row][col];
+  if (isCombatPlace(p)) route.tentative = from; else delete route.tentative;
+  return p;
 }
+/** Back out of a fight chosen on the chart but not yet begun: the fork before it is open again. */
+export function unchoose(route: Route): boolean {
+  if (route.tentative === undefined) return false;
+  route.row--;
+  route.trail.pop();
+  route.col = route.tentative;
+  delete route.tentative;
+  return true;
+}
+/** The fight has begun: the choice of road stands. */
+export const commit = (route: Route) => { delete route.tentative; };
 
 export const finished = (route: Route) => route.row === route.rows.length - 1;

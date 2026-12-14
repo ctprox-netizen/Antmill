@@ -493,7 +493,7 @@ export const GOAL = {
   row: 6, // the seventh step: the chapter's special objective after the early village
   sealTime: 5, // seconds an ally must stand on a grave with no foe close to seal it
   sealReach: 1.8, sealGuard: 2.5, // a little more forgiving to occupy; nearby enemies still contest it
-  sealEvery: 12, // slower reinforcements give the army time to clear a grave
+  sealEvery: 5, // one of the dead every few seconds, from each open grave in turn, for as long as any stands open
   sealFirst: 1, sealBatch: 1, // smaller groups at each grave; later islands still add pressure
   crowd: { seal: 1.0, hunt: 1.05, hold: 1.1 } as Record<GoalKind, number>, // objective islands stay near ordinary battle density
   huntHome: 6, // a hidden shaman stays by its grave unless an ally comes this close

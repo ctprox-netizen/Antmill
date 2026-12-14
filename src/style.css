@@ -5252,7 +5252,7 @@ button { font-weight: 600; letter-spacing: -0.02em; }
 }
 #setup.sheet.wide #setup-title .note { text-align: center; }
 /* what is special about this isle (정예, 장군, 목표): one short red line under the ribbon */
-#setup-title .isle-tag { display: block; align-self: center; margin: -12px 0 2px; font: 800 13px/1.2 system-ui, sans-serif; color: var(--danger); text-align: center; }
+#setup-title .isle-tag { display: block; align-self: center; margin: 2px 0 4px; font: 800 13px/1.2 system-ui, sans-serif; color: var(--danger); text-align: center; }
 @media (max-height: 480px) { #setup-title .isle-tag { font-size: 11px; margin-top: -9px; } }
 /* the loot page never scrolls: the spinning rays are wider than the page and only made it scrollable */
 #end-body:has(.loot) { overflow: hidden !important; }
@@ -6099,3 +6099,46 @@ html.app #hold-btn { display: none; }
 /* the lit row's medallion sits a little right of and below the plain one's: the icon follows it on hover */
 [data-ui="wood"] .retreat-actions button > span { transition: none; }
 [data-ui="wood"] .retreat-actions button:hover > span, [data-ui="wood"] .retreat-actions button:active > span { transform: translate(calc(var(--h) * 2.9 / 96), calc(var(--h) * 3.7 / 96)); }
+
+/* the chart behind a stop on the road (a camp, a meeting, a village, the landing muster): only the chart, dimmed, untouchable */
+#map.backdrop { pointer-events: none; }
+#map.backdrop > :not(#route), #map.backdrop #map-gold { visibility: hidden !important; }
+#map.backdrop #route::after { content: ''; position: absolute; inset: 0; background: rgba(20, 12, 4, .38); }
+#relic-tip.hover-tip { pointer-events: none; max-width: 300px; z-index: 60; }
+#relic-tip .tip-stats { color: var(--ink); font-size: 12px; }
+#relic-tip .tip-price { color: #f0cf7a; font-weight: 700; }
+.b-item em.bench-wound { display: inline-block; margin-left: 6px; padding: 0 6px; border-radius: 4px; background: #8a2a1a; color: #fff; font: 800 11px/17px system-ui, sans-serif; font-style: normal; vertical-align: 2px; }
+/* a people's mark: in the hire board's left column, and on the codex's tabs */
+#village .hire-people img.crest, [data-ui="wood"] #village .hire-people img.crest { border: 0; border-radius: 0; background: none; object-fit: contain; height: 44%; max-height: 72px; width: auto; aspect-ratio: 1; filter: drop-shadow(0 2px 3px #000a); }
+[data-ui="wood"] #village .hire-people img.crest { top: 36%; }
+#village .hire-people b { font-size: 13px; }
+#village .hire-people small { font-size: 11px; }
+img.tab-crest { width: 22px; height: 22px; object-fit: contain; vertical-align: -6px; margin-right: 6px; filter: drop-shadow(0 1px 1px #0008); }
+#begin, #village { z-index: 1; }
+img.foe-crest { display: block; width: 52px; height: 52px; object-fit: contain; margin: 0 auto 4px; filter: drop-shadow(0 2px 2px #000a); }
+/* the boss's bar at the very top, between the purse and the buttons; the battle's word just under it */
+@media (min-width:1100px) and (min-height:650px) and (pointer:fine) { [data-ui="wood"] #boss-bar { top: 30px; } }
+html.app #toast.battle-toast { top: 14vh !important; }
+
+/* 첫 상륙 편성 (시안 A): the preview on the left, four full-figure cards in a 2×2 grid on the right */
+#begin.sheet { max-width: 1500px; width: calc(100% - 48px); }
+#begin .roster { display: grid; grid-template-columns: minmax(300px, .72fr) minmax(0, 1.28fr) !important; gap: 20px !important; flex: 1; min-height: 0; }
+#begin .list { display: flex; flex-direction: column; min-height: 0; gap: 10px; }
+#begin .list > .hint { background: none !important; border: 0 !important; color: #c9b58e !important; padding: 0 !important; font-weight: 600 !important; font-size: 13px !important; }
+#begin #draw.draw-a { display: grid; grid-template-columns: 1fr 1fr; grid-template-rows: 1fr 1fr; gap: 14px; flex: 1; min-height: 0; }
+#begin .card-a { position: relative; min-height: 230px; padding: 0; overflow: hidden; border-radius: 12px; border: 3px solid #5e4528; cursor: pointer; text-align: left;
+  background: radial-gradient(circle at 50% 42%, #3d4a5a, #140d07 78%); box-shadow: none; animation: card-a-in .35s ease-out both; transition: border-color .15s, box-shadow .15s, transform .15s; }
+#begin .card-a.hero { background: radial-gradient(circle at 50% 42%, #6a3a24, #140d07 78%); }
+#begin .card-a:hover { border-color: #b98a3a; transform: translateY(-2px); }
+#begin .card-a[aria-pressed="true"] { border-color: #f0c560; box-shadow: 0 0 24px #f0c56066; }
+#begin .card-a .ca-fig { position: absolute; left: 50%; top: 4%; height: 74%; width: auto; transform: translateX(-50%); pointer-events: none; }
+#begin .card-a .ca-role { position: absolute; top: 10px; left: 10px; padding: 2px 10px; border-radius: 10px; background: #00000088; color: #f3dfb6; font: 800 12px/18px system-ui, sans-serif; }
+#begin .card-a.hero .ca-role { background: #f0c560; color: #2a1a0a; }
+#begin .card-a .ca-copy { position: absolute; left: 0; right: 0; bottom: 0; padding: 28px 14px 11px; display: grid; gap: 5px; background: linear-gradient(transparent, #140d07f2 40%); }
+#begin .card-a .ca-name b { font: 800 21px 'Nanum Myeongjo', 'Noto Serif KR', serif; color: #f7d98f; margin-right: 6px; }
+#begin .card-a .ca-name small { color: #c9b58e; font-size: 13px; }
+#begin .card-a .ca-chips { display: flex; gap: 6px; flex-wrap: wrap; }
+#begin .card-a .ca-chip { padding: 1px 8px; border-radius: 10px; background: #00000066; color: #f3dfb6; font: 700 12px/18px system-ui, sans-serif; }
+#begin .card-a .ca-note { color: #f3dfb6; font-size: 12.5px; line-height: 1.35; }
+@keyframes card-a-in { from { opacity: 0; transform: translateY(8px); } }
+@media (max-height: 760px) { #begin .card-a { min-height: 170px; } #begin .card-a .ca-note { display: none; } }
