@@ -100,9 +100,14 @@ export class Sound {
     localStorage.setItem(VOL_KEY, JSON.stringify(this.vol));
     this.applyVolume();
   }
+  /** 백그라운드 음소거: while the game is not in front (another window, a hidden tab), nothing plays. On unless turned off. */
+  bgMute = localStorage.getItem('isles-bgmute') !== '0';
+  private away = false;
+  setBgMute(on: boolean) { this.bgMute = on; localStorage.setItem('isles-bgmute', on ? '1' : '0'); this.applyVolume(); }
+  setAway(away: boolean) { this.away = away; this.applyVolume(); }
   private applyVolume() {
     if (!this.master) return;
-    this.master.gain.value = this.muted ? 0 : 0.5 * this.vol.master;
+    this.master.gain.value = this.muted || (this.bgMute && this.away) ? 0 : 0.5 * this.vol.master;
     for (const k of ['music', 'ui', 'battle'] as const) if (this.bus[k]) this.bus[k]!.gain.value = this.vol[k];
   }
   /** Where the battle screen's own little clash sounds go: the battle slider and the master (so 0 or 음소거 silences them). */

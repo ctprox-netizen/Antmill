@@ -6186,3 +6186,5 @@ html.app #toast.battle-toast { top: 14vh !important; }
 #setup #squads .unit-over { outline: 3px dashed #f0cf7a; outline-offset: -3px; }
 #setup #squads .slot.dragging { opacity: .45; }
 #setup #squads .slot[draggable="true"] { cursor: grab; }
+#vol-pick label.bg-mute input[type="checkbox"] { width: 20px; height: 20px; accent-color: #d9a441; justify-self: start; }
+#vol-pick label.bg-mute output { font-size: 12px; opacity: .8; }
