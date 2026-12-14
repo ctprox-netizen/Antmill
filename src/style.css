@@ -4958,16 +4958,16 @@ button { font-weight: 600; letter-spacing: -0.02em; }
 [data-ui="wood"] #begin.begin-light .stats .sub { color: #e2c891; }
 [data-ui="wood"] #begin.begin-light .stats .note { color: #ffd77a; text-shadow: 0 1px 1px rgba(0,0,0,.7); }
 [data-ui="wood"] #begin.begin-light .stats .stat svg.ic { display: none; }
-[data-ui="wood"] #begin.begin-light .stats .stat span::before { content: ''; flex: none; width: 1.25em; height: 1.25em; background: center / contain no-repeat; }
-[data-ui="wood"] #begin.begin-light .stats .stat.st-x span::before { display: none; }
-[data-ui="wood"] #begin.begin-light .stats .stat.st-hp span::before { background-image: url('/assets/ui/st-hp.webp'); }
-[data-ui="wood"] #begin.begin-light .stats .stat.st-atk span::before { background-image: url('/assets/ui/st-atk.webp'); }
-[data-ui="wood"] #begin.begin-light .stats .stat.st-cd span::before { background-image: url('/assets/ui/st-cd.webp'); }
-[data-ui="wood"] #begin.begin-light .stats .stat.st-range span::before { background-image: url('/assets/ui/st-range.webp'); }
-[data-ui="wood"] #begin.begin-light .stats .stat.st-speed span::before { background-image: url('/assets/ui/st-speed.webp'); }
-[data-ui="wood"] #begin.begin-light .stats .stat.st-def span::before { background-image: url('/assets/ui/st-def.webp'); }
-[data-ui="wood"] #begin.begin-light .stats .stat.st-acc span::before { background-image: url('/assets/ui/st-acc.webp'); }
-[data-ui="wood"] #begin.begin-light .stats .stat.st-eva span::before { background-image: url('/assets/ui/st-eva.webp'); }
+[data-ui="wood"] #begin.begin-light .stats .stat > span::before { content: ''; flex: none; width: 1.25em; height: 1.25em; background: center / contain no-repeat; }
+[data-ui="wood"] #begin.begin-light .stats .stat.st-x > span::before { display: none; }
+[data-ui="wood"] #begin.begin-light .stats .stat.st-hp > span::before { background-image: url('/assets/ui/st-hp.webp'); }
+[data-ui="wood"] #begin.begin-light .stats .stat.st-atk > span::before { background-image: url('/assets/ui/st-atk.webp'); }
+[data-ui="wood"] #begin.begin-light .stats .stat.st-cd > span::before { background-image: url('/assets/ui/st-cd.webp'); }
+[data-ui="wood"] #begin.begin-light .stats .stat.st-range > span::before { background-image: url('/assets/ui/st-range.webp'); }
+[data-ui="wood"] #begin.begin-light .stats .stat.st-speed > span::before { background-image: url('/assets/ui/st-speed.webp'); }
+[data-ui="wood"] #begin.begin-light .stats .stat.st-def > span::before { background-image: url('/assets/ui/st-def.webp'); }
+[data-ui="wood"] #begin.begin-light .stats .stat.st-acc > span::before { background-image: url('/assets/ui/st-acc.webp'); }
+[data-ui="wood"] #begin.begin-light .stats .stat.st-eva > span::before { background-image: url('/assets/ui/st-eva.webp'); }
 [data-ui="wood"] #begin.begin-light .card-draw,
 [data-ui="wood"] #begin.begin-light .card-draw.elite {
   background: none; border: 0; border-radius: 0; box-shadow: none; padding: 14px 18px;
@@ -6188,3 +6188,4 @@ html.app #toast.battle-toast { top: 14vh !important; }
 #setup #squads .slot[draggable="true"] { cursor: grab; }
 #vol-pick label.bg-mute input[type="checkbox"] { width: 20px; height: 20px; accent-color: #d9a441; justify-self: start; }
 #vol-pick label.bg-mute output { font-size: 12px; opacity: .8; }
+#setup.sheet.wide #squads .sortie .slots, #setup.sheet.wide #squads .slots { display: flex; flex-wrap: wrap; gap: 7px; align-content: flex-start; }
