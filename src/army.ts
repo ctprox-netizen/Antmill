@@ -122,7 +122,7 @@ function addRecruit(army: Army, kind: UnitKind) {
 
 /** Hire one recruit from a village, if it has any left and the army has gold and room. */
 export const hireCost = (army: Army, origin?: Origin | null) =>
-  CAMPAIGN.hireCost - (owns(army, 'levy') ? RELIC_DROP.levyOff : 0) - (origin && rankOf(army, origin) >= 1 ? REP.hireOff : 0);
+  CAMPAIGN.hireCost + Math.max(0, army.route.row) * CAMPAIGN.hirePerRow - (owns(army, 'levy') ? RELIC_DROP.levyOff : 0) - (origin && rankOf(army, origin) >= 1 ? REP.hireOff : 0);
 export const canHire = (army: Army, village: Place) =>
   village.type === 'village' && village.stock > 0 && army.gold >= hireCost(army, village.origin) && hasRoom(army);
 export function hire(army: Army, village: Place): boolean {

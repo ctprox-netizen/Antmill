@@ -122,3 +122,11 @@ test('the opening gives a three-recruit army breathing room, then enemy numbers 
   assert.deepEqual(wavesFor(7), [4.9, 5.9, 6.9]);
   assert.deepEqual(ROUTE.restRows, [3, 8], 'first guaranteed village is the fourth route step');
 });
+
+test('the sixth step always holds one shop: a village or a peddler', () => {
+  for (let seed = 1; seed <= 300; seed++) {
+    const row = makeRoute(seed, 1).rows[ROUTE.shopRow];
+    const shops = row.filter((p) => p.type === 'village' || (p.type === 'event' && p.event === 'merchant'));
+    assert.ok(shops.length >= 1, `seed ${seed}: ${row.map((p) => p.type).join(' ')}`);
+  }
+});
