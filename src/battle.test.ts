@@ -4,7 +4,7 @@ import { linked, makeIsland, steps } from './island.ts';
 import { nextChapter, heroFace, offeredFace, nextHeroSquad, nextSquad, squadOf, SQUADS, campaignWon, learn, perkChoice, newArmy, rollStart, heroPower, promote, settle, hire, hireCost, rankOf, joinHero, PRISONERS, makeCamp, meet, canChoose, promotions, randomBand, type Army } from './army.ts';
 import { attack, fear, has, holdGround, matchPace, stop, hostFor, hitChance, setFormation, startSkirmish, startBattle, step, result, tileAt, order, hurt, sight, type Battle, type Unit } from './battle.ts';
 import { DIRS, key, rng, toWorld } from './hex.ts';
-import { REALM_EVENTS, REALM_ELITES, LATER_REALMS, HERO_LOOKS, HERO_NAMES, COUNTERS, BATTLE, HUTS, CAMPAIGN, GENERAL, GOAL, MORALE, REP, FIELD_LIST, FIELDS, FOES, HERO_PERKS, PERKS, PERK_LEVELS, HERO_LEVEL, foeTier, foeTiers, lineup, ORIGINS, PROMOTIONS, ROUTE, UNITS, MASTERY, finalKind, promoteXp, type Origin, type UnitKind } from './data.ts';
+import { REALM_EVENTS, REALM_ELITES, LATER_REALMS, HERO_LOOKS, HERO_NAMES, COUNTERS, BATTLE, HUTS, CAMPAIGN, GENERAL, GOAL, MORALE, REP, FIELD_LIST, FIELDS, FOES, HERO_PERKS, PERKS, PERK_LEVELS, HERO_LEVEL, foeTier, foeTiers, lineup, ORIGINS, PROMOTIONS, ROUTE, RAID, UNITS, MASTERY, finalKind, promoteXp, type Origin, type UnitKind } from './data.ts';
 import { choices, go, hostStage, makeRoute, realmOf, type Place } from './route.ts';
 
 const start = (o: Origin, hero: number, seed: number) => newArmy(hero, Array(CAMPAIGN.startSoldiers).fill(ORIGINS[o].recruit), seed);
@@ -1614,4 +1614,36 @@ test('발걸음 맞춤: matched allies march at the slowest one\'s pace and arri
   };
   const off = gap(false), on = gap(true);
   assert.ok(on < 0.35 && off > on * 2, `apart after 2s: off ${off.toFixed(2)} on ${on.toFixed(2)}`);
+});
+
+test('북방 상륙과 진형: a band comes in by boat, forms a square, marches, then breaks into a charge near the living', () => {
+  let squares = 0, cries = 0, landed = 0;
+  for (let seed = 1; seed <= 4; seed++) {
+    const army = veteranArmy('coast', seed);
+    nextChapter(army);
+    army.route.realm = 'north'; army.route.row = 2;
+    const b = startBattle(makeIsland(seed, 'coast', false, true), army, seed);
+    let sawLand = false, tight = false;
+    run(b, 900, (b) => {
+      for (const e of b.events) { if (e.type === 'land') { sawLand = true; assert.ok(e.sail > 0); } if (e.type === 'warcry') cries++; }
+      const aboard = b.units.filter((u) => u.side === 'enemy' && u.landAt !== undefined && u.rising > RAID.wade);
+      for (const u of aboard) assert.ok(!b.units.some((a) => a.side === 'ally' && a.foe === u), 'none aimed at a man still aboard');
+      const band = b.bands?.[0];
+      if (band?.formed && !tight) {
+        const men = b.units.filter((u) => u.band === 0 && !u.fallen && u.rising <= 0);
+        const lead = men.find((u) => u.id === band.leader);
+        if (lead && men.length >= 3 && b.t > 14) {
+          const F = { x: Math.sin(band.dir), z: Math.cos(band.dir) }, S = { x: F.z, z: -F.x };
+          const off = men.map((u) => { const df = u.slot!.f - lead.slot!.f, ds = u.slot!.s - lead.slot!.s; return Math.hypot(u.x - (lead.x + F.x * df + S.x * ds), u.z - (lead.z + F.z * df + S.z * ds)); });
+          if (off.filter((d) => d < 0.6).length >= men.length * 0.7) tight = true;
+        }
+      }
+    });
+    assert.equal(b.phase, 'over', `${seed} never ended`);
+    if (sawLand) landed++;
+    if (tight) squares++;
+  }
+  assert.equal(landed, 4);
+  assert.ok(squares >= 3, `squares ${squares}`);
+  assert.ok(cries >= 4, `cries ${cries}`);
 });

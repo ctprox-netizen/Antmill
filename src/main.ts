@@ -2486,6 +2486,7 @@ addEventListener('keydown', (e) => {
   else if (e.key === 'Escape') { if (aiming) aim(null); else select([]); }
   else if (k === 'h') toggleHold();
   else if (k === 'g') togglePace();
+  else if (k === 'l' && !lockBtn.hidden) lockBtn.click(); // 마우스 가두기 (전체화면 + 잠금) 켜기/끄기
   else if (k === '+' || k === '=') view.zoom(1.12);
   else if (k === '-' || k === '_') view.zoom(1 / 1.12);
   else if (k === '?') showKeys(true);

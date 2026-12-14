@@ -3,7 +3,7 @@ import * as THREE from 'three';
 import { GLTFLoader, type GLTF } from 'three/addons/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { BATTLE, DIRECT_FIRE, GENERAL, GOAL, PERKS, REALMS, UNITS, type Realm, type UnitKind } from './data.ts';
+import { BATTLE, DIRECT_FIRE, GENERAL, GOAL, PERKS, RAID, REALMS, UNITS, type Realm, type UnitKind } from './data.ts';
 import { Figure, setUnitModel } from './figure.ts';
 import { DIRS, TILE, fromWorld, key, ring, toWorld } from './hex.ts';
 import { linked, propAt, type Island, type Tile } from './island.ts';
@@ -74,6 +74,8 @@ export class View {
   readonly scene = new THREE.Scene();
   readonly camera = new THREE.OrthographicCamera();
   private units = new Map<number, UnitView>();
+  /** 북방: each landing's longship, out of sight until its first band sails in (t: seconds into sailing in, or -1). */
+  private ships: { g: THREE.Group; x: number; z: number; dx: number; dz: number; S: number; t: number; sail: number }[] = [];
   private seals: { fill: THREE.Mesh; rim: THREE.Mesh; done: boolean }[] = []; // 무덤 봉인: a gold disc fills each grave as it is shut
   private ground: THREE.Mesh | null = null;
   private fog = new THREE.Group();
@@ -347,7 +349,13 @@ export class View {
       this.world.add(rim, fill);
       return { rim, fill, done: false };
     });
-    if (b.realm !== 'dead') for (const g of b.island.graves) this.world.add(longship(b.island, g));
+    this.ships = [];
+    if (b.realm !== 'dead') for (const t of b.island.graves) { // out at sea till a band comes in on it; the boats to burn are there from the start
+      const g = longship(b.island, t), at = shipSpot(b.island, t);
+      g.visible = b.goal === 'seal';
+      this.world.add(g);
+      this.ships.push({ g, x: at.x, z: at.z, dx: at.dx, dz: at.dz, S: at.S, t: -1, sail: 0 });
+    }
     // the island mirrored in a still, hazy sea: a flipped copy of the land below the water line, seen through it
     const above = [new THREE.Plane(new THREE.Vector3(0, 1, 0), -SEA_Y + 0.03)], below = [new THREE.Plane(new THREE.Vector3(0, -1, 0), SEA_Y - 0.03)];
     const mirror = new THREE.Group();
@@ -389,7 +397,8 @@ export class View {
     this.scene.add(root);
     const v: UnitView = { unit: u, sx: u.x, sz: u.z, root, fig, ring, last: new THREE.Vector3(u.x, 0, u.z), gone: 0, y: groundAt(this.b!.island, u.x, u.z), speed: 0, running: false };
     root.position.set(u.x, v.y, u.z);
-    if (u.rising > 0) { if (this.b!.realm !== 'dead' && u.side === 'enemy') fig.wade(); else fig.climb(); }
+    if (u.landAt !== undefined) root.visible = u.rising <= RAID.wade; // 상륙: still aboard its boat
+    else if (u.rising > 0) { if (this.b!.realm !== 'dead' && u.side === 'enemy') fig.wade(); else fig.climb(); }
     return v;
   }
 
@@ -457,6 +466,12 @@ export class View {
     const b = this.b;
     if (!b) return;
     for (const e of b.events.splice(0)) this.onEvent(e);
+    for (const sh of this.ships) if (sh.t >= 0) { // 상륙: in from beyond the screen, slowing as it runs up on the beach
+      sh.t += dt;
+      const k = Math.min(1, sh.t / sh.sail), out = RAID.sailFrom * (1 - k) ** 2; // distance still to go
+      sh.g.position.set(sh.x + sh.dx * out, SEA_Y, sh.z + sh.dz * out);
+      if (k >= 1) sh.t = -1;
+    }
     this.seals.forEach((s, i) => { // a grave's disc grows as it is stood on, and settles to a still gold when shut
       const f = Math.min(1, b.seals![i] / GOAL.sealTime);
       s.fill.scale.setScalar(Math.max(0.001, f));
@@ -524,9 +539,23 @@ export class View {
         v.running = v.speed > (v.running ? 0.35 : 0.8);
       }
       v.last.set(v.sx, 0, v.sz);
+      // 상륙: aboard, out of sight; then off the prow and up the beach to where it stands
+      let landing = false;
+      if (u.landAt !== undefined && u.rising > 0) {
+        const sh = this.ships[u.landAt];
+        v.root.visible = u.rising <= RAID.wade;
+        if (sh && v.root.visible) {
+          const k = 1 - u.rising / RAID.wade, bx = sh.x - sh.dx * 1.15 * sh.S, bz = sh.z - sh.dz * 1.15 * sh.S;
+          const x = bx + (u.x - bx) * k, z = bz + (u.z - bz) * k;
+          v.sx = x; v.sz = z; v.y = Math.max(groundAt(b.island, x, z), SEA_Y) + 0.2 * (1 - k);
+          v.root.position.set(x, v.y, z);
+          v.root.rotation.y = Math.atan2(u.x - bx, u.z - bz);
+          landing = true;
+        }
+      } else if (u.landAt !== undefined && !v.root.visible) v.root.visible = true;
       const foe = u.foe && !u.foe.fallen ? u.foe : null;
       const fighting = !!foe && Math.hypot(foe.x - u.x, foe.z - u.z) < UNITS[u.kind].range + 1.2;
-      v.fig.update(dt, v.running && u.rising <= 0, fighting);
+      v.fig.update(dt, (v.running && u.rising <= 0) || landing, fighting);
 
       if (u.side === 'ally') {
         const sel = this.selected.has(u.id);
@@ -1082,6 +1111,22 @@ export class View {
         el.textContent = text;
         this.overlay.append(el);
         this.pops.push({ el, v, t: 0 });
+        break;
+      }
+      case 'land': { // 상륙: a boat for this landing comes in from far out (or, already beached, just lets its men off)
+        const sh = this.ships[e.grave];
+        if (!sh) break;
+        sh.g.visible = true;
+        if (e.sail > 0) { sh.t = 0; sh.sail = e.sail; sh.g.position.set(sh.x + sh.dx * RAID.sailFrom, SEA_Y, sh.z + sh.dz * RAID.sailFrom); }
+        break;
+      }
+      case 'warcry': { // 북방: a square breaks into a charge, its leader crying it
+        if (!v) break;
+        const el = document.createElement('div');
+        el.className = 'perk-pop counter-pop charge-pop foe';
+        el.textContent = '돌격!';
+        this.overlay.append(el);
+        this.pops.push({ el, v, t: 0.1 });
         break;
       }
       case 'daze': { // a leader down: this one stops short
