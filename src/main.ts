@@ -306,6 +306,7 @@ async function appScreen(resize: boolean) {
     }
   }
   await w.setCursorGrab(true).catch(() => {});
+  if (resize && !(await w.isVisible().catch(() => true))) { await w.show().catch(() => {}); await w.setFocus().catch(() => {}); } // opened hidden: shown once sized
 }
 if ('__TAURI_INTERNALS__' in window) {
   document.documentElement.classList.add('app');

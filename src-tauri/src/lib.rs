@@ -74,6 +74,21 @@ pub fn run() {
         let _ = std::fs::remove_file(game.with_extension("old"));
     }
     tauri::Builder::default()
+        .setup(|app| {
+            // the window opens hidden so the page can size it as last chosen first (no full screen flashing to a
+            // window); should the page never show it, it is shown anyway after a few seconds
+            use tauri::Manager;
+            if let Some(w) = app.get_webview_window("main") {
+                std::thread::spawn(move || {
+                    std::thread::sleep(std::time::Duration::from_secs(4));
+                    if !w.is_visible().unwrap_or(true) {
+                        let _ = w.maximize();
+                        let _ = w.show();
+                    }
+                });
+            }
+            Ok(())
+        })
         .invoke_handler(tauri::generate_handler![install_update, is_portable])
         .run(tauri::generate_context!())
         .expect("error while running the game");
