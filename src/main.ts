@@ -1,7 +1,7 @@
 // Screens, input and the game loop.
 import qrcode from 'qrcode-generator';
 import { registerSW } from 'virtual:pwa-register';
-import { HERO_LOOKS, BATTLE, COUNTERS, SHORT, type GoalKind, CAMP, CAMPAIGN, HUTS, ELITES, EVENTS, FORMATIONS, FORMATION_LIST, GOALS, MORALE, REP, type Formation, type Origin, FIELDS, FIELD_LIST, musterFor, foeTiers, lineup, HERO_LEVEL, FOES, WAVES, ORIGINS, PERKS, PERK_LEVELS, HERO_PERKS, PROMOTIONS, RELICS, RELIC_DROP, RELIC_LIST, ROUTE, UNITS, MASTERY, finalKind, promoteCost, type Field, type Perk, type RelicId, type UnitKind } from './data.ts';
+import { HERO_LOOKS, BATTLE, COUNTERS, SHORT, type GoalKind, CAMP, CAMPAIGN, HUTS, ELITES, EVENTS, FORMATIONS, FORMATION_LIST, GOALS, MORALE, REP, type Formation, type Origin, FIELDS, FIELD_LIST, musterFor, foeTiers, lineup, HERO_LEVEL, FOES, WAVES, ORIGINS, PERKS, PERK_LEVELS, HERO_PERKS, PROMOTIONS, REALMS, RELICS, RELIC_DROP, RELIC_LIST, ROUTE, UNITS, MASTERY, finalKind, promoteCost, type Field, type Perk, type RelicId, type UnitKind } from './data.ts';
 import { makeIsland } from './island.ts';
 import {
   HERO_POOL, campaignWon, canHire, heroPower, heroesLeft, hire, joinHero, learn, newArmy, nextChapter, perkChoice, promote, promotions, nextXp, randomBand,
@@ -13,7 +13,7 @@ import { RELIC_ART } from './relicArt.ts';
 import { EQUIPMENT, EQUIPMENT_LIST, EQUIPMENT_TIER_NAME, equipmentTierForRow, type EquipmentStats, type EquipmentId } from './equipment.ts';
 import { ICONS, PRIZE_ART, icon, iconAt, type IconName } from './icons.ts';
 import { rng } from './hex.ts';
-import { choices, finished, go, isCombatPlace, routeStage, type Place } from './route.ts';
+import { choices, finished, go, hostStage, isCombatPlace, realmOf, routeStage, type Place } from './route.ts';
 import { attack, goalState, holdGround, hostFor, type Host, order, result, setFormation, startBattle, startSkirmish, step, type Battle, type Unit } from './battle.ts';
 /** The title skirmish: how much more the dead host is worth than the band, for about even odds (found by simulation). */
 const SKIRMISH_EDGE = 1.45;
@@ -75,7 +75,7 @@ const preview = new Preview($<HTMLCanvasElement>('preview'));
 $('loading').hidden = true;
 addEventListener('resize', () => view.resize());
 view.resize();
-if (import.meta.env.DEV) Object.assign(window, { game: { get battle() { return battle; }, get army() { return army; }, view, step, order, stop: (p: Place) => showStop(p), village: (p: Place) => showVillage(p), spoils: () => showSpoils(), promote: (s: Soldier) => openPromotion(s), shop: (p: Place) => openEquipmentShop(p), finish: (w: boolean) => finish(w), sfx } });
+if (import.meta.env.DEV) Object.assign(window, { game: { get battle() { return battle; }, get army() { return army; }, view, step, order, stop: (p: Place) => showStop(p), village: (p: Place) => showVillage(p), spoils: () => showSpoils(), promote: (s: Soldier) => openPromotion(s), shop: (p: Place) => openEquipmentShop(p), finish: (w: boolean) => finish(w), nextChapter: () => enterNextChapter(), sfx } });
 
 const SCREENS = ['title', 'settings', 'share', 'test', 'codex', 'begin', 'map', 'village', 'setup', 'tree', 'hud', 'end'] as const;
 function show(id: (typeof SCREENS)[number]) {
@@ -148,6 +148,26 @@ function confirmAbandonExpedition(): Promise<boolean> {
     document.body.append(overlay);
     cancel.focus();
   });
+}
+
+/** Past a chapter's general: the next chapter's map, and a word on where the army has come to. */
+function enterNextChapter() {
+  nextChapter(army);
+  keep('map');
+  showMap();
+  const realm = realmOf(army.route), d = REALMS[realm];
+  const overlay = el('div', { className: 'game-confirm-overlay chapter-intro' });
+  const go = el('button', { type: 'button', className: 'primary game-confirm-accept' }, '출정');
+  overlay.append(el('section', { className: `game-confirm-dialog realm-${realm}`, role: 'dialog', ariaModal: 'true', ariaLabel: `${army.route.chapter}장` },
+    el('div', { className: 'game-confirm-crest', ariaHidden: 'true' }, '⚓'),
+    el('small', { className: 'game-confirm-kicker' }, `${army.route.chapter}장`),
+    el('h2', {}, d.name),
+    el('p', {}, d.intro),
+    el('p', { className: 'chapter-gift' }, `금화 +${CAMPAIGN.chapterGold} · 부상자 회복`),
+    el('div', { className: 'game-confirm-actions' }, go)));
+  go.onclick = () => overlay.remove();
+  document.body.append(overlay);
+  go.focus();
 }
 
 function confirmNewExpedition(): Promise<boolean> {
@@ -494,7 +514,7 @@ const here = (): Place | null => (army.route.row < 0 ? null : army.route.rows[ar
 const hostAt = (row: number, col: number): Host | null => {
   const p = army.route.rows[row]?.[col];
   if (!p?.field || !['battle', 'elite', 'goal', 'boss'].includes(p.type)) return null;
-  return hostFor(p.field, routeStage({ chapter: army.route.chapter, row }), runSeed * 97 + 1009 * (row + 1) + 31 * col + army.route.chapter * 7, p.type === 'boss', p.elite ?? p.type === 'elite', p.goal);
+  return hostFor(p.field, hostStage({ chapter: army.route.chapter, row }), runSeed * 97 + 1009 * (row + 1) + 31 * col + army.route.chapter * 7, p.type === 'boss', p.elite ?? p.type === 'elite', p.goal);
 };
 const hostHere = () => (army.route.row < 0 ? null : hostAt(army.route.row, army.route.col));
 /** Every kind in it, most first: "돌격 4·방패 2·병사 3". */
@@ -796,7 +816,9 @@ function showMap() {
   keep('map');
   show('map');
   const r = army.route;
-  $('map-title').innerHTML = `<b>제 ${r.chapter}장 · ${CHAPTER_NAMES[r.chapter - 1] ?? '망자의 바다'}</b>`;
+  const realm = realmOf(r);
+  $('map').dataset.realm = realm;
+  $('map-title').innerHTML = `<b>제 ${r.chapter}장 · ${r.chapter === 1 ? CHAPTER_NAMES[0] : REALMS[realm].name}</b>`;
   // the chapter's ribbon shows once, the first time its chart opens, then fades away
   const head = $('map').querySelector('header')!;
   if (announced !== r.chapter) { // a redraw while it plays leaves it playing
@@ -1164,7 +1186,7 @@ function showStop(p: Place, said = '') {
 }
 $('leave').onclick = () => {
   if (spoils) { choose(army, null); spoils = false; $('leave').textContent = '떠나기'; }
-  if (finished(army.route)) nextChapter(army);
+  if (finished(army.route)) return enterNextChapter();
   showMap();
 };
 
@@ -2129,7 +2151,7 @@ function finish(won: boolean) {
 }
 
 let endStep = () => false;
-$('next').onclick = () => { if (endStep()) return; if (army.offer?.length) return showSpoils(); if (finished(army.route)) nextChapter(army); showMap(); };
+$('next').onclick = () => { if (endStep()) return; if (army.offer?.length) return showSpoils(); if (finished(army.route)) return enterNextChapter(); showMap(); };
 $('again').onclick = () => showTitle(); // after a loss the run is kept at the place: 이어하기 brings the fight back
 $('retry').onclick = () => showSetup(true);
 $('give-up').onclick = async () => {

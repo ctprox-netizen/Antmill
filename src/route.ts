@@ -1,6 +1,6 @@
 // The route map of a chapter: paths that branch and meet across a grid of steps, left to right, ending at the general.
 // Pick one of the linked places in the next step. Pure.
-import { ELITE_LIST, EVENT_LIST, FIELD_LIST, GOAL, GOAL_LIST, ROUTE, type EliteKind, type EventId, type Field, type GoalKind, type Origin, type RelicId, type UnitKind } from './data.ts';
+import { ELITE_LIST, EVENT_LIST, FIELD_LIST, FOES, GOAL, GOAL_LIST, LATER_REALMS, ROUTE, type Realm, type EliteKind, type EventId, type Field, type GoalKind, type Origin, type RelicId, type UnitKind } from './data.ts';
 import { rng } from './hex.ts';
 import { EQUIPMENT, EQUIPMENT_LIST, equipmentTierForRow, type EquipmentId } from './equipment.ts';
 
@@ -10,7 +10,7 @@ export type PlaceType = 'battle' | 'elite' | 'village' | 'camp' | 'event' | 'goa
 export interface HireSlot { origin: Origin; kind: UnitKind; sold?: boolean }
 export interface Place { type: PlaceType; origin: Origin | null; field: Field | null; stock: number; lane: number; next: number[]; elite?: EliteKind; event?: EventId; goal?: GoalKind; wares?: RelicId[]; equipmentWares?: EquipmentId[]; cleared?: boolean; slots?: (HireSlot | null)[][] }
 // rows[r]: the places of step r, top to bottom; row -1: not started; trail: the column picked at each step so far
-export interface Route { chapter: number; rows: Place[][]; row: number; col: number; trail: number[] }
+export interface Route { chapter: number; rows: Place[][]; row: number; col: number; trail: number[]; realm?: Realm } // realm: missing in old saves = the dead
 
 /** Difficulty follows map progress, not wins; fixed recruiting villages grant a rest step without adding enemy strength. */
 export const routeStage = (route: Pick<Route, 'chapter' | 'row'>): number => {
@@ -18,6 +18,17 @@ export const routeStage = (route: Pick<Route, 'chapter' | 'row'>): number => {
   const fightingSteps = ROUTE.rows - ROUTE.restRows.length;
   return Math.max(1, (route.chapter - 1) * fightingSteps + route.row + 1 - restBefore);
 };
+/** The island a host is drawn as: the stage itself in the first chapter; later, a fresh climb from FOES.laterFrom. */
+export const hostStage = (route: Pick<Route, 'chapter' | 'row'>): number => {
+  const n = routeStage(route);
+  if (route.chapter <= 1) return n;
+  const local = n - (route.chapter - 1) * (ROUTE.rows - ROUTE.restRows.length);
+  return FOES.laterFrom + Math.max(0, local - 1) * FOES.laterStep;
+};
+export const realmOf = (route: Pick<Route, 'realm'>): Realm => route.realm ?? 'dead';
+/** The realm of a chapter: the dead first, then one drawn from the later ones (its own draw, so chapter one's map never changes). */
+export const drawRealm = (seed: number, chapter: number): Realm =>
+  chapter <= 1 ? 'dead' : LATER_REALMS[Math.floor(rng(seed * 131 + chapter * 17)() * LATER_REALMS.length)];
 
 const ORIGIN_LIST: Origin[] = ['coast', 'mountain', 'forest'];
 
@@ -122,7 +133,7 @@ export function makeRoute(seed: number, chapter: number): Route {
     if (next.length > 1 && next.every((q) => q.type === 'elite')) { next[0].type = 'battle'; delete next[0].elite; }
   }
   rows[steps][0].field = FIELD_LIST[Math.floor(rand() * FIELD_LIST.length)];
-  return { chapter, rows, row: -1, col: 0, trail: [] };
+  return { chapter, rows, row: -1, col: 0, trail: [], realm: drawRealm(seed, chapter) };
 }
 
 /** Which places in the next row can be chosen now. */

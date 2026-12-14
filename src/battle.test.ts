@@ -1,11 +1,11 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { linked, makeIsland, steps } from './island.ts';
-import { heroFace, offeredFace, nextHeroSquad, nextSquad, squadOf, SQUADS, campaignWon, learn, perkChoice, newArmy, rollStart, heroPower, promote, settle, hire, hireCost, rankOf, joinHero, PRISONERS, makeCamp, meet, canChoose, promotions, randomBand, type Army } from './army.ts';
+import { nextChapter, heroFace, offeredFace, nextHeroSquad, nextSquad, squadOf, SQUADS, campaignWon, learn, perkChoice, newArmy, rollStart, heroPower, promote, settle, hire, hireCost, rankOf, joinHero, PRISONERS, makeCamp, meet, canChoose, promotions, randomBand, type Army } from './army.ts';
 import { attack, fear, has, holdGround, hostFor, hitChance, setFormation, startSkirmish, startBattle, step, result, tileAt, order, hurt, sight, type Battle, type Unit } from './battle.ts';
 import { DIRS, key, rng, toWorld } from './hex.ts';
-import { HERO_LOOKS, HERO_NAMES, COUNTERS, BATTLE, HUTS, CAMPAIGN, GENERAL, GOAL, MORALE, REP, FIELD_LIST, FIELDS, FOES, HERO_PERKS, PERKS, PERK_LEVELS, HERO_LEVEL, foeTier, foeTiers, lineup, ORIGINS, PROMOTIONS, ROUTE, UNITS, MASTERY, finalKind, promoteXp, type Origin, type UnitKind } from './data.ts';
-import { choices, go, type Place } from './route.ts';
+import { LATER_REALMS, HERO_LOOKS, HERO_NAMES, COUNTERS, BATTLE, HUTS, CAMPAIGN, GENERAL, GOAL, MORALE, REP, FIELD_LIST, FIELDS, FOES, HERO_PERKS, PERKS, PERK_LEVELS, HERO_LEVEL, foeTier, foeTiers, lineup, ORIGINS, PROMOTIONS, ROUTE, UNITS, MASTERY, finalKind, promoteXp, type Origin, type UnitKind } from './data.ts';
+import { choices, go, hostStage, makeRoute, realmOf, type Place } from './route.ts';
 
 const start = (o: Origin, hero: number, seed: number) => newArmy(hero, Array(CAMPAIGN.startSoldiers).fill(ORIGINS[o].recruit), seed);
 const village = (origin: Origin): Place => ({ type: 'village', origin, stock: 99, next: [] });
@@ -617,15 +617,38 @@ test('finisher cinematics only trigger in annihilation battles, never on objecti
 test('the run is won at the end of the last chapter, and not before', () => {
   const army = start('coast', 1, 13);
   assert.ok(!campaignWon(army));
-  while (army.route.row < army.route.rows.length - 2) {
+  const walk = () => {
+    while (army.route.row < army.route.rows.length - 2) {
+      go(army.route, choices(army.route)[0]);
+      const current = army.route.rows[army.route.row][army.route.col];
+      if (current.type === 'battle' || current.type === 'elite' || current.type === 'goal' || current.type === 'boss') current.cleared = true; // this route-only test treats each encounter as won
+    }
+  };
+  for (let ch = 1; ch <= CAMPAIGN.chapters; ch++) {
+    walk();
+    assert.ok(!campaignWon(army), `chapter ${ch}: one row short`);
     go(army.route, choices(army.route)[0]);
-    const current = army.route.rows[army.route.row][army.route.col];
-    if (current.type === 'battle' || current.type === 'elite' || current.type === 'goal' || current.type === 'boss') current.cleared = true; // this route-only test treats each encounter as won
+    if (ch < CAMPAIGN.chapters) { assert.ok(!campaignWon(army), `chapter ${ch} is not the last`); nextChapter(army); }
   }
-  assert.ok(!campaignWon(army), 'one row short');
-  go(army.route, choices(army.route)[0]);
   assert.equal(army.route.chapter, CAMPAIGN.chapters);
   assert.ok(campaignWon(army), 'past the last general of the last chapter');
+});
+
+test('a later chapter: its own realm, gold and the hurt healed, and a host that climbs again from a set start', () => {
+  const army = start('coast', 1, 21);
+  assert.equal(realmOf(army.route), 'dead');
+  army.soldiers[0].hurt = true;
+  const gold = army.gold;
+  nextChapter(army);
+  assert.equal(army.route.chapter, 2);
+  assert.ok(LATER_REALMS.includes(realmOf(army.route)));
+  assert.equal(army.gold, gold + CAMPAIGN.chapterGold);
+  assert.ok(!army.soldiers[0].hurt);
+  assert.equal(hostStage({ chapter: 2, row: 0 }), FOES.laterFrom);
+  assert.ok(hostStage({ chapter: 2, row: 8 }) > hostStage({ chapter: 2, row: 0 }));
+  const b = startBattle(makeIsland(21), army, 21);
+  assert.equal(b.foeMight, FOES.laterMight);
+  assert.equal(makeRoute(5, 1).realm, 'dead');
 });
 
 test('every field: battles end, and each field raises its own mix of the dead', () => {
