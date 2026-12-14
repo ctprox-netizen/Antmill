@@ -375,8 +375,11 @@ $('codex-close').onclick = () => show('title');
 // ---------- the codex: every hero with its skill choices, every kind of the dead by tier ----------
 /** One piece of equipment's picture (public/assets/equipment/<id>.webp). */
 const equipArt = (id: string) => `url("${import.meta.env.BASE_URL}assets/equipment/${id}.webp")`;
-let codexTab: 'units' | 'heroes' | 'dead' | 'relics' | 'equipment' = 'units';
+let codexTab: 'units' | 'heroes' | 'dead' | 'north' | 'relics' | 'equipment' = 'units';
 const DEAD: UnitKind[] = ['skeleton', 'charger', 'shieldSkel', 'archerSkel', 'armoredSkel', 'spearSkel', 'shaman', 'general'];
+const RAIDERS: UnitKind[] = ['raider', 'javelinRaider', 'bowRaider', 'shieldRaider', 'spearRaider', 'berserkRaider', 'hornblower', 'huscarl', 'jarl'];
+/** Every foe kind: these come in tiers. */
+const FOE_KINDS = [...DEAD, ...RAIDERS];
 /** The whole promotion tree on one page: scaled to the space it has, shrunk on a phone, grown (to a point) on a wide screen. */
 function fitTree(box: HTMLElement | null, space: HTMLElement | null = box, fill = 1) {
   const root = box?.querySelector<HTMLElement>(':scope > .br');
@@ -401,7 +404,7 @@ function fitCodexTree() {
 }
 window.addEventListener('resize', () => requestAnimationFrame(fitCodexTree));
 function renderCodex() {
-  $('codex-tabs').replaceChildren(...([['units', '병종'], ['heroes', '장수'], ['dead', '망자'], ['relics', '유물'], ['equipment', '장비']] as const).map(([t, name]) =>
+  $('codex-tabs').replaceChildren(...([['units', '병종'], ['heroes', '장수'], ['dead', '망자'], ['north', '침략자'], ['relics', '유물'], ['equipment', '장비']] as const).map(([t, name]) =>
     el('button', { className: t === codexTab ? 'on' : '', onclick: () => { codexTab = t; renderCodex(); } }, name)));
   const stat = (st: (typeof UNITS)[UnitKind], p = 1) =>
     `체력 ${Math.round(st.hp * p)} · 공격 ${Math.round(st.dmg * p * 10) / 10} · ${st.ranged ? `사거리 ${st.range}` : '근접'}${st.def ? ` · 방어 ${st.def}` : ''}${st.eva ? ` · 회피 ${st.eva}` : ''}`;
@@ -495,15 +498,20 @@ function renderCodex() {
         el('div', { className: 'lv' }, ...HERO_PERKS[h.kind].map((pair, i) => el('div', { className: 'row' }, el('span', { className: 'at' }, `Lv ${PERK_LEVELS[i]}`), opt(pair[0]), el('span', { className: 'or' }, '또는'), opt(pair[1])))));
     }));
   } else {
-    $('codex-hint').textContent = `4번째 섬부터 2티어, 7번째부터 3티어 · 티어당 ×${FOES.tierPower}`;
-    const power = (k: UnitKind, t: number) => (k === 'general' ? (t === 1 ? FOES.generalFirst : 1 + FOES.generalPerTier * (t - 1)) : FOES.tierPower ** (t - 1));
-    $('codex-body').replaceChildren(...DEAD.map((k) => {
-      const st = UNITS[k];
-      const from = k === 'general' ? '장의 마지막 칸' : `${WAVES.from[k] ?? 1}번째 섬부터`;
-      return el('div', { className: `entry dead${k === 'general' ? ' boss' : ''}` },
+    const north = codexTab === 'north', boss = north ? 'jarl' : 'general', who = north ? '침략자' : '망자';
+    $('codex-hint').textContent = north
+      ? `2장 북방 · 2~3티어 위주 · 적 힘 ×${FOES.laterMight} · 무리가 무너지면 배로 도주`
+      : `4번째 섬부터 2티어, 7번째부터 3티어 · 티어당 ×${FOES.tierPower}`;
+    const power = (k: UnitKind, t: number) => (k === boss ? (t === 1 ? FOES.generalFirst : 1 + FOES.generalPerTier * (t - 1)) : FOES.tierPower ** (t - 1)) * (north ? FOES.laterMight : 1);
+    // 2장: a kind joins once the chapter's climb (laterFrom + laterStep a step) reaches its WAVES.from
+    const fromOf = (k: UnitKind) => k === boss ? '장의 마지막 칸'
+      : north ? `${Math.max(1, Math.ceil(((WAVES.from[k] ?? 1) - FOES.laterFrom) / FOES.laterStep) + 1)}번째 칸부터` : `${WAVES.from[k] ?? 1}번째 섬부터`;
+    $('codex-body').replaceChildren(...(north ? RAIDERS : DEAD).map((k) => {
+      const st = UNITS[k], from = fromOf(k), big = k === boss ? 2.2 : 3;
+      return el('div', { className: `entry dead${k === boss ? ' boss' : ''}` },
         el('div', { className: 'who' }, el('div', {}, el('b', {}, st.name), el('span', { className: 'cls' }, from), el('p', {}, st.note))),
-        el('div', { className: 'tiers' }, ...[1, 2, 3].map((t) => el('div', { className: 'tier tap', onclick: () => unitCard(k, power(k, t), `망자 · ${t}티어 · ${from}`, portrait(k, t, k === 'general' ? 2.2 : 3)) },
-          el('img', { src: portrait(k, t, k === 'general' ? 2.2 : 3), alt: '' }), el('b', {}, `${t}티어`),
+        el('div', { className: 'tiers' }, ...[1, 2, 3].map((t) => el('div', { className: 'tier tap', onclick: () => unitCard(k, power(k, t), `${who} · ${t}티어 · ${from}`, portrait(k, t, big)) },
+          el('img', { src: portrait(k, t, big), alt: '' }), el('b', {}, `${t}티어`),
           el('small', {}, `체력 ${Math.round(st.hp * power(k, t))} · 공격 ${Math.round(st.dmg * power(k, t) * 10) / 10}`)))));
     }));
   }
@@ -598,7 +606,7 @@ function unitCard(k: UnitKind, power = 1, sub?: string, pic = portrait(k), targe
         row('체력', String(Math.round(st.hp * power))), row('공격력', r1(st.dmg * power)),
         row('공격 간격', `${st.cooldown}초`), row('초당 피해', r1((st.dmg * power) / st.cooldown)),
         row('사거리', st.ranged ? String(st.range) : '근접'), row('이동', String(st.speed)),
-        row('방어력', String(st.def ?? 0)), row('명중률', `${st.acc ?? (DEAD.includes(k) ? 90 : 95)}%`),
+        row('방어력', String(st.def ?? 0)), row('명중률', `${st.acc ?? (FOE_KINDS.includes(k) ? 90 : 95)}%`),
         row('회피', `${st.eva ?? 0}%`)),
       ...traitsOf(k).map((t) => el('p', { className: 'trait' }, t)),
       ...(finalKind(k) ? [el('p', { className: 'trait star' }, `숙련 ★ (경험 ${MASTERY.xp}): 체력·공격 +${Math.round(((MASTERY.power[k] ?? 1.3) - 1) * 100)}%, 방어 +${MASTERY.def} · ${MASTERY.note[k]}`)] : []),
@@ -1865,6 +1873,7 @@ const TEST_GROUPS: [string, UnitKind[]][] = [
   ...(Object.keys(ORIGINS) as Origin[]).map((o): [string, UnitKind[]] => [ORIGINS[o].name, (Object.keys(UNITS) as UnitKind[]).filter((k) => UNITS[k].origin === o)]),
   ['장수', (Object.keys(UNITS) as UnitKind[]).filter((k) => k.startsWith('hero'))],
   ['망자', DEAD],
+  ['침략자', RAIDERS],
 ];
 const TEST_KEY = 'isles-test';
 let testSetup: TestSetup = (() => {
@@ -1894,7 +1903,7 @@ function renderTest() {
     const kind = el('select', { onchange: () => { r[0] = kind.value as UnitKind; renderTest(); } },
       ...TEST_GROUPS.map(([name, ks]) => el('optgroup', { label: name }, ...ks.map((k) => el('option', { value: k, selected: k === r[0] }, UNITS[k].name)))));
     const bits: Node[] = [kind];
-    if (DEAD.includes(r[0])) {
+    if (FOE_KINDS.includes(r[0])) {
       const tier = el('select', { className: 'tier', onchange: () => { r[1] = Number(tier.value); renderTest(); } }, ...[1, 2, 3].map((t) => el('option', { value: String(t), selected: t === r[1] }, `${t}단계`)));
       bits.push(tier);
     } else bits.push(el('span', { className: 'tier' }));
@@ -1923,13 +1932,13 @@ function startTest() {
   army.soldiers = testSetup.ally.flatMap(([kind, tier, n], i) => [...Array(n)].map(() => { const id = army.nextId++; tierOf.set(id, tier); return { id, kind, xp: 0, squad: Math.min(3, i + 1) }; }));
   battle = startBattle(makeIsland(4242, testSetup.field ?? 'coast'), army, seed);
   // the dead on our side: as strong as they would rise at that tier
-  for (const u of battle.units) if (u.side === 'ally' && DEAD.includes(u.kind)) {
+  for (const u of battle.units) if (u.side === 'ally' && FOE_KINDS.includes(u.kind)) {
     u.tier = tierOf.get(u.armyId) ?? 1;
     u.power = deadPower(u.kind, u.tier);
     u.hp = u.maxHp = UNITS[u.kind].hp * u.power;
   }
   const host: UnitKind[] = [], tiers: number[] = [], powers: (number | undefined)[] = [];
-  for (const [kind, tier, n] of testSetup.foe) for (let i = 0; i < n; i++) { host.push(kind); tiers.push(DEAD.includes(kind) ? tier : 1); powers.push(DEAD.includes(kind) ? undefined : 1); }
+  for (const [kind, tier, n] of testSetup.foe) for (let i = 0; i < n; i++) { host.push(kind); tiers.push(FOE_KINDS.includes(kind) ? tier : 1); powers.push(FOE_KINDS.includes(kind) ? undefined : 1); }
   Object.assign(battle, { waves: [host], tiers: [tiers], powers: [powers], captain: -1, nextWave: 1, hunt: true, huts: undefined });
   view.show(battle);
   show('hud');
