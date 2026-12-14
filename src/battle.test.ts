@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { linked, makeIsland, steps } from './island.ts';
 import { nextChapter, heroFace, offeredFace, nextHeroSquad, nextSquad, squadOf, SQUADS, campaignWon, learn, perkChoice, newArmy, rollStart, heroPower, promote, settle, hire, hireCost, rankOf, joinHero, PRISONERS, makeCamp, meet, canChoose, promotions, randomBand, type Army } from './army.ts';
-import { attack, fear, has, holdGround, stop, hostFor, hitChance, setFormation, startSkirmish, startBattle, step, result, tileAt, order, hurt, sight, type Battle, type Unit } from './battle.ts';
+import { attack, fear, has, holdGround, matchPace, stop, hostFor, hitChance, setFormation, startSkirmish, startBattle, step, result, tileAt, order, hurt, sight, type Battle, type Unit } from './battle.ts';
 import { DIRS, key, rng, toWorld } from './hex.ts';
 import { REALM_EVENTS, REALM_ELITES, LATER_REALMS, HERO_LOOKS, HERO_NAMES, COUNTERS, BATTLE, HUTS, CAMPAIGN, GENERAL, GOAL, MORALE, REP, FIELD_LIST, FIELDS, FOES, HERO_PERKS, PERKS, PERK_LEVELS, HERO_LEVEL, foeTier, foeTiers, lineup, ORIGINS, PROMOTIONS, ROUTE, UNITS, MASTERY, finalKind, promoteXp, type Origin, type UnitKind } from './data.ts';
 import { choices, go, hostStage, makeRoute, realmOf, type Place } from './route.ts';
@@ -1595,4 +1595,23 @@ test('순찰 (P): an ally walks to the point, then back to where it started, and
   void end;
   stop(b, [u.id]);
   assert.equal(u.patrol, undefined);
+});
+
+test('발걸음 맞춤: matched allies march at the slowest one\'s pace and arrive together; off, the fast run ahead', () => {
+  const gap = (on: boolean) => {
+    const army = newArmy(1, ['lancer', 'pikeman'], 5);
+    const b = startBattle(makeIsland(5), army, 5);
+    b.nextWave = Infinity;
+    const us = b.units.filter((u) => u.side === 'ally' && !u.hero);
+    const ids = us.map((u) => u.id);
+    matchPace(b, ids, on);
+    const far = toWorld(b.island.graves[0]);
+    order(b, ids, far);
+    const d0 = us.map((u) => Math.hypot(u.x - far.x, u.z - far.z));
+    for (let i = 0; i < 40; i++) step(b, 0.05);
+    const walked = us.map((u, i) => d0[i] - Math.hypot(u.x - far.x, u.z - far.z));
+    return Math.abs(walked[0] - walked[1]);
+  };
+  const off = gap(false), on = gap(true);
+  assert.ok(on < 0.35 && off > on * 2, `apart after 2s: off ${off.toFixed(2)} on ${on.toFixed(2)}`);
 });
