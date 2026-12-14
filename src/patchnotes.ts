@@ -2,6 +2,11 @@
 export interface PatchNote { v: string; items: string[] }
 
 export const PATCH_NOTES: PatchNote[] = [
+  { v: '0.138.0', items: [
+    '설정 화면 모드에 창 크기 세 가지 추가: 1280×720, 1600×900, 1920×1080 (Windows 무설치판). 화면보다 큰 크기는 맞춰 줄인다.',
+    '무설치판: 우클릭 두 번 공격 이동을 없앴다. 공격 이동은 A 키로만.',
+    '단축키 창 글씨가 나무 테두리에 겹치지 않게 여백 정리. 무설치판에서는 마우스 가두기(L) 줄을 숨김.',
+  ] },
   { v: '0.137.0', items: [
     'Windows 무설치판(Isles_portable.exe): 실행하면 전체화면으로 열리고, 마우스는 늘 게임 화면 안에 머문다. 전용 커서 사용.',
     '설정에 화면 모드(전체화면 / 창 모드) 추가 (Windows판).',

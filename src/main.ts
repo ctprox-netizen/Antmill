@@ -247,26 +247,40 @@ for (const b of $('glow-pick').querySelectorAll<HTMLElement>('button')) b.onclic
   try { localStorage.setItem('isles-hitglow', HIT_GLOW.on ? '1' : '0'); } catch { /* storage blocked: this visit only */ }
   glowPick();
 };
-// The Windows app's screen: fullscreen unless 설정 says window; the pointer is always held inside the game
-let winFull = localStorage.getItem('isles-window') !== 'window';
-const winPick = () => { for (const b of $('win-pick').querySelectorAll<HTMLElement>('button')) b.setAttribute('aria-checked', String((b.dataset.win === 'full') === winFull)); };
-async function appScreen() {
-  const { getCurrentWindow } = await import('@tauri-apps/api/window');
+// The Windows app's screen: fullscreen, or a window of one of three sizes (설정 화면 모드); the pointer is always held
+// inside the game. A size is in screen pixels, kept within the monitor, and the window is centred on it
+const WIN_MODES = ['full', '1280x720', '1600x900', '1920x1080'] as const;
+type WinMode = typeof WIN_MODES[number];
+const savedWin = localStorage.getItem('isles-window');
+let winMode: WinMode = (WIN_MODES as readonly string[]).includes(savedWin ?? '') ? savedWin as WinMode : savedWin === 'window' ? '1280x720' : 'full';
+const winPick = () => { for (const b of $('win-pick').querySelectorAll<HTMLElement>('button')) b.setAttribute('aria-checked', String(b.dataset.win === winMode)); };
+async function appScreen(resize: boolean) {
+  const { getCurrentWindow, currentMonitor, PhysicalSize } = await import('@tauri-apps/api/window');
   const w = getCurrentWindow();
-  await w.setFullscreen(winFull).catch(() => {});
+  if (resize) {
+    await w.setFullscreen(winMode === 'full').catch(() => {});
+    if (winMode !== 'full') {
+      const [wd, ht] = winMode.split('x').map(Number);
+      const m = await currentMonitor().catch(() => null);
+      const k = m ? Math.min(1, (m.size.width * 0.96) / wd, (m.size.height * 0.9) / ht) : 1; // a size bigger than the screen shrinks to fit
+      await w.unmaximize().catch(() => {});
+      await w.setSize(new PhysicalSize(Math.round(wd * k), Math.round(ht * k))).catch(() => {});
+      await w.center().catch(() => {});
+    }
+  }
   await w.setCursorGrab(true).catch(() => {});
 }
 if ('__TAURI_INTERNALS__' in window) {
   document.documentElement.classList.add('app');
   for (const el of document.querySelectorAll<HTMLElement>('.app-only')) el.hidden = false;
   for (const b of $('win-pick').querySelectorAll<HTMLElement>('button')) b.onclick = () => {
-    winFull = b.dataset.win === 'full';
-    localStorage.setItem('isles-window', winFull ? 'full' : 'window');
+    winMode = b.dataset.win as WinMode;
+    localStorage.setItem('isles-window', winMode);
     winPick();
-    void appScreen();
+    void appScreen(true);
   };
-  void appScreen();
-  addEventListener('focus', () => void appScreen()); // back from another program: hold the pointer again
+  void appScreen(true);
+  addEventListener('focus', () => void appScreen(false)); // back from another program: hold the pointer again
 }
 $('settings-btn').onclick = () => { uiPick(); handPick(); glowPick(); winPick(); show('settings'); };
 $('map-home').onclick = () => showTitle(); // the run is saved: 이어하기 brings it back
@@ -2394,13 +2408,15 @@ function foeAt(x: number, y: number, reach = coarse ? 40 : 26) {
  *  The same spot again straight away makes it an 어택 땅: they stop to fight what they meet, then walk on. False if it is off the island. */
 let lastGround = { x: 0, y: 0, t: -1e9 };
 type Aim = 'attack' | 'move' | 'patrol';
+// Two quick orders on the same spot make the second one 공격 이동; the Windows app leaves that to the A key alone
+const inApp = '__TAURI_INTERNALS__' in window;
 function command(x: number, y: number, mode?: Aim) {
   const foe = mode === 'move' || mode === 'patrol' ? null : foeAt(x, y);
   if (foe) { attack(battle, [...view.selected], foe); view.showMarker(foe.x, foe.z, foe); lastGround.t = -1e9; }
   else {
     const hit = view.pick(x, y);
     if (!hit) return false;
-    const now = performance.now(), fight = mode === 'attack' || mode === 'patrol' || (!mode && now - lastGround.t < 350 && Math.hypot(x - lastGround.x, y - lastGround.y) < 40);
+    const now = performance.now(), fight = mode === 'attack' || mode === 'patrol' || (!mode && !inApp && now - lastGround.t < 350 && Math.hypot(x - lastGround.x, y - lastGround.y) < 40);
     lastGround = fight || mode ? { x, y, t: -1e9 } : { x, y, t: now };
     matchPace(battle, [...view.selected], paceOn);
     order(battle, [...view.selected], hit, false, fight, mode === 'patrol');
