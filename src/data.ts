@@ -148,7 +148,9 @@ export const PROMOTIONS: Partial<Record<UnitKind, UnitKind[]>> = {
   oathshield: ['oathguard'],
 };
 /** Experience a soldier of this kind needs to be promoted. */
-export const promoteXp = (k: UnitKind) => [0, 40, 100, 160][UNITS[k].tier ?? 1];
+export const promoteXp = (k: UnitKind) => (UNITS[k].origin === 'noble' ? NOBLE_XP : [0, 40, 100, 160])[UNITS[k].tier ?? 1];
+/** 피오르 영주가: they join late, in the last chapter, so they climb faster (2→3 at 60, 3→4 at 100, not 100 and 160). */
+export const NOBLE_XP = [0, 0, 60, 100];
 /** A kind whose line ends at tier 3: reached sooner, and it can still grow into 숙련 ★. */
 export const finalKind = (k: UnitKind) => UNITS[k].tier === 3 && !PROMOTIONS[k];
 /** What one step up costs: a line that ends at tier 3 is reached sooner. */
@@ -212,7 +214,8 @@ export const BATTLE = {
   waveNotice: 10, // the next wave's grave and count show this long before it rises
   mistLingers: 3, // and hangs about this long after
   chargeHitMul: 2, // a charger's first blow (riders: every blow after a run-up on flat ground)
-  chargeRun: 1.5, // how far a rider must gallop since its last blow to charge again
+  chargeRun: 1.5, // how far a rider must gallop since its last blow to charge again (measured: most charges are the first impact of an approach)
+  chargeCall: 7, // a rider at full gallop this close to the foe it rides at is called out as charging
   slopeSlow: 0.5, // riders on a ramp move this much slower
   chargeStun: 1.5, // ...unless it runs into a spearman
   spearVsChargeMul: 2,
@@ -373,8 +376,22 @@ export const FIELDS: Record<Field, { name: string; note: string; trees: number; 
     mix: { charger: 0.1, shieldSkel: 0.2, archerSkel: 0.1, armoredSkel: 0.18, spearSkel: 0.1, shaman: 0.06 } },
 };
 export const FIELD_LIST = Object.keys(FIELDS) as Field[];
-/** 출전: how many soldiers a field takes (open ground more, narrow less) */
-export const musterFor = (f: Field) => CAMPAIGN.muster + (FIELDS[f].muster ?? 0);
+/** 성장: from chapter 2 the war grows: more soldiers kept, more sent into each fight, and the host grows to match.
+ *  A step on landing in chapter 2, another once its 중간 목표 (GOAL.row) is behind. */
+export const GROWTH = {
+  army: [0, 6, 10], // soldiers kept, on top of CAMPAIGN.armySize: 14 → 20 → 24
+  muster: [0, 3, 5], // soldiers in a fight, on top of CAMPAIGN.muster: 7 → 10 → 12
+  foes: [0, 0.4, 0.62], // the host, so a bigger fight is about as hard as the smaller one was
+};
+export const growthStep = (chapter: number, row: number) => Math.max(0, (chapter - 1) * 2 - (row > GOAL.row ? 0 : 1));
+const grown = (list: number[], n: number) => list[Math.min(n, list.length - 1)];
+export const capsAt = (chapter: number, row: number) => {
+  const n = growthStep(chapter, row);
+  return { army: CAMPAIGN.armySize + grown(GROWTH.army, n), muster: CAMPAIGN.muster + grown(GROWTH.muster, n) };
+};
+export const foeGrowth = (n: number) => 1 + grown(GROWTH.foes, n);
+/** 출전: how many soldiers a field takes (open ground more, narrow less), on top of where the campaign stands */
+export const musterFor = (f: Field, chapter = 1, row = -1) => capsAt(chapter, row).muster + (FIELDS[f].muster ?? 0);
 export const wavesFor = (n: number) => WAVES.base.map((b, i) => b + (n - 1) * WAVES.growth[i]); // fractional: rounded per field
 
 /** The route map of a chapter: steps of places to pick from, left to right, then the general alone. */
@@ -610,7 +627,7 @@ export const HERO_PERKS: Record<HeroKind, [Perk, Perk][]> = {
 
 export const CAMPAIGN = {
   chapters: 2, // beat the last general of the last chapter and the run is won
-  chapterGold: 60, // between chapters: a purse for the road, and the hurt are healed
+  chapterGold: 160, // between chapters: a purse for the road (enough for the bigger muster, see GROWTH), and the hurt are healed
   armySize: 14, // soldiers kept; heroes come on top
   muster: 7, // soldiers that go into one fight (the rest wait at camp); FIELDS[f].muster moves it per field
   injury: 0.75, // 부상: one who fell fights the next island at this much health and damage; falling again while hurt is death

@@ -44,12 +44,14 @@ interface UnitView {
   y: number;
   speed: number; // smoothed ground speed, so a shove doesn't flick the run animation on and off
   running: boolean;
+  chargeT?: number; // 돌격: seconds left of a called charge (a dust trail and a lowered lance till it strikes)
   fallV?: number; // falling speed, when it went over an edge
   body?: Body; // thrown by the killing blow: flies, bounces, rolls to a stop, lies a while, then goes
   sea?: { vel: THREE.Vector3; wet: boolean }; // shoved off the shore: an arc out over the water, a splash, then under
 }
 
 const ALLY = new THREE.Color('#4f8fe6');
+const CLASH_GAP = 0.09; // seconds between two clash thumps
 const GOLD = new THREE.Color('#ffcf4a');
 /** World height of one terrain level. Tile meshes are one unit tall; we squash them so hills don't hide the fight. */
 // The look: a small island of tall pale rock standing in a still, hazy sea, soft muted colours, figures in strong colour.
@@ -85,6 +87,8 @@ export class View {
   private dustClock = 0;
   private dustCursor = 0;
   private shake = 0;
+  private clashAt = -1; // when the last clash thump started (audio clock)
+  private chargeCalled = -9; // when a charge was last called out
   private stop = 0; // 히트스톱: the fight holds still this long after a crushing blow
   private stopCool = 0;
   private finisher: { t: number; fromFocus: THREE.Vector3; toFocus: THREE.Vector3; byId: number; targetId: number; ranged: boolean; fromZoom: number; toZoom: number; el: HTMLDivElement } | null = null;
@@ -177,6 +181,7 @@ export class View {
     this.units.clear();
     this.selected.clear();
     this.shake = 0;
+    this.chargeCalled = -9;
     this.stop = 0;
     this.stopCool = 0;
     this.finisher?.el.remove();
@@ -330,7 +335,7 @@ export class View {
       this.instanced('rock', props.rock.map((m) => ({ m })), { cast: true, receive: true });
     }
     this.ground = terrain(b.island, b.realm);
-    this.world.add(this.ground, rampPaths(b.island), ...scatter(b.island, b.realm !== 'dead'), mudPools(b.island), ...buildings(b.island));
+    this.world.add(this.ground, ...scatter(b.island, b.realm !== 'dead'), mudPools(b.island), ...buildings(b.island));
     if (b.shrine) this.world.add(chapel(b.island, b.shrine));
     this.huts = (b.huts ?? []).map((h) => { const g = hut(b.island, h); this.world.add(g); return g; });
     this.seals = (b.seals ?? []).map((_, i) => {
@@ -532,6 +537,19 @@ export class View {
       }
     }
 
+    // 돌격: a charging rider throws up a thick trail of earth behind it
+    for (const v of this.units.values()) {
+      if (!v.chargeT) continue;
+      v.chargeT = v.unit.fallen ? 0 : Math.max(0, v.chargeT - dt);
+      if (!v.chargeT || Math.random() > dt * 22 || this.dusts.length > 70) continue;
+      const u = v.unit, back = new THREE.Vector3(-Math.sin(u.facing), 0, -Math.cos(u.facing));
+      const mesh = new THREE.Mesh(DUST_GEO, new THREE.MeshBasicMaterial({ color: '#b9a17b', transparent: true, opacity: 0.34, depthWrite: false }));
+      mesh.position.set(u.x, v.y + 0.06, u.z).addScaledVector(back, 0.45 + Math.random() * 0.2);
+      mesh.scale.set(0.8, 0.45, 0.8);
+      this.scene.add(mesh);
+      const drift = back.clone().multiplyScalar(0.5 + Math.random() * 0.3); drift.y = 0.25;
+      this.dusts.push({ mesh, velocity: drift, life: 0, max: 0.6 + Math.random() * 0.25, floor: v.y });
+    }
     // Running ranks kick up a little earth. Stagger the puffs so a large army stays cheap on mobile.
     this.dustClock += dt;
     if (this.dustClock >= 0.14) {
@@ -876,6 +894,10 @@ export class View {
       if (!bus) return;
       const ctx = bus.ctx;
       const now = ctx.currentTime;
+      // a low thump under the Sound module's own blow, only: the swing and the shot are Sound's alone, and a melee of forty
+      // (up to nine blows in a tenth of a second) is a few thumps a second, not a pile of them
+      if (!impact || now - this.clashAt < CLASH_GAP) return;
+      this.clashAt = now;
       const mounted = !!by && (!!UNITS[by.kind].charge || !!UNITS[by.kind].mounted || by.kind === 'lancer');
       const shield = !!target && !!UNITS[target.kind].shield && !ranged;
       const blunt = !!by && (by.kind.toLowerCase().includes('great') || by.kind.toLowerCase().includes('axe') || by.kind.toLowerCase().includes('mace') || by.kind === 'general');
@@ -898,6 +920,7 @@ export class View {
     const v = 'id' in e && e.id !== undefined ? this.units.get(e.id) : undefined;
     switch (e.type) {
       case 'attack': {
+        if (v) v.chargeT = 0;
         v?.fig.attack();
         const target = b.units.find((u) => u.id === e.target);
         if (v && target) { this.weaponTrail(v.unit, target); this.combatSound(v.unit, target, false, false, false); }
@@ -1081,6 +1104,19 @@ export class View {
         el.textContent = '멈칫';
         this.overlay.append(el);
         this.pops.push({ el, v, t: 0.4 });
+        break;
+      }
+      case 'charging': { // 돌격: a rider at full gallop on a foe close ahead: called out over the rider, a trail of dust behind it
+        if (!v) break;
+        v.chargeT = 1.6;
+        // riders charging together are one charge: one callout for the band, every rider still trails its dust
+        if (this.clock - this.chargeCalled < 1.2) break;
+        this.chargeCalled = this.clock;
+        const el = document.createElement('div');
+        el.className = `perk-pop counter-pop charge-pop${v.unit.side === 'enemy' ? ' foe' : ''}`;
+        el.textContent = '돌격!';
+        this.overlay.append(el);
+        this.pops.push({ el, v, t: 0.1 });
         break;
       }
       case 'counter': { // 상성: called out, but not every blow of it
@@ -1442,45 +1478,6 @@ function rampAt(island: Island, x: number, z: number) {
   return ((wx - c.x) * d.x + (wz - c.z) * d.z) / (2 * TILE * TILE);
 }
 
-/** A single clean, continuous earth path across each ramp; no checkerboard or broken stair marks. */
-function rampPaths(island: Island) {
-  const pos: number[] = [], col: number[] = [];
-  const centre = new THREE.Color('#c7b28d'), edge = new THREE.Color('#a99678');
-  const HALF = 0.39, LEN = TILE * 0.9, N = 12;
-  for (const t of island.tiles.values()) {
-    if (t.ramp < 0) continue;
-    const c = toWorld(t), d = toWorld(DIRS[t.ramp]);
-    const len = Math.hypot(d.x, d.z), ax = d.x / len, az = d.z / len, sx = -az, sz = ax;
-    const pt = (u: number, v: number) => {
-      const x = c.x + ax * u + sx * v, z = c.z + az * u + sz * v;
-      return [x, groundAt(island, x, z) + 0.035, z];
-    };
-    for (let i = 0; i < N; i++) {
-      const u0 = -LEN + (2 * LEN * i) / N, u1 = -LEN + (2 * LEN * (i + 1)) / N;
-      for (const [v0, v1, shade] of [[-HALF, -HALF + 0.045, edge], [-HALF + 0.045, HALF - 0.045, centre], [HALF - 0.045, HALF, edge]] as const) {
-        const a = pt(u0, v0), b = pt(u1, v0), e = pt(u1, v1), f = pt(u0, v1);
-        pos.push(...a, ...e, ...b, ...a, ...f, ...e);
-        for (let j = 0; j < 6; j++) col.push(shade.r, shade.g, shade.b);
-      }
-    }
-  }
-  const geo = new THREE.BufferGeometry();
-  geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
-  geo.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
-  geo.computeVertexNormals();
-  const mat = new THREE.MeshLambertMaterial({ vertexColors: true, polygonOffset: true, polygonOffsetFactor: -2, side: THREE.DoubleSide });
-  const tex = groundPic('dirt');
-  if (tex) mat.onBeforeCompile = (sh) => { // the trodden path carries the dirt picture, like the bare ground around it
-    sh.uniforms.groundOn = GROUND_ON; sh.uniforms.gDirt = { value: tex };
-    sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec2 vSpot;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvSpot = position.xz;');
-    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec2 vSpot;\nuniform float groundOn;\nuniform sampler2D gDirt;')
-      .replace('#include <map_fragment>', `diffuseColor.rgb *= mix(vec3(1.0), texture2D(gDirt, vSpot / ${GROUND.dirt.toFixed(2)}).rgb * 2.0, groundOn);`);
-  };
-  const mesh = new THREE.Mesh(geo, mat);
-  mesh.receiveShadow = true;
-  return mesh;
-}
-
 /** Small things on open grass (tufts, flowers, pebbles, bushes) so the flat ground isn't bare. Fixed per island. */
 function scatter(island: Island, cold = false) {
   let seed = island.seed * 9301 + 49297;
@@ -1534,9 +1531,23 @@ const BURNT = new THREE.MeshLambertMaterial({ color: '#3b3430', flatShading: tru
 /** 북방: a longship run in at a landing, its prow on the beach, its striped sail still up. */
 function longship(island: Island, t: Tile) {
   const c = toWorld(t);
-  // which way the sea lies: the first side with no land
-  const out = DIRS.find((d) => !island.tiles.has(key({ q: t.q + d.q, r: t.r + d.r }))) ?? DIRS[0];
-  const o = toWorld({ q: t.q + out.q, r: t.r + out.r }), dx = o.x - c.x, dz = o.z - c.z, l = Math.hypot(dx, dz) || 1;
+  // which way the sea lies, and how far out: the whole hull (prow to stern, both rails) must float clear of every tile
+  const S = TILE * 0.9, HALF_L = 1.2 * S, HALF_W = 0.4 * S;
+  const land = (x: number, z: number) => island.tiles.has(key(fromWorld(x, z)));
+  const clearAt = (ux: number, uz: number, dist: number) => {
+    const cx = c.x + ux * dist, cz = c.z + uz * dist;
+    for (let a = -1; a <= 1; a += 0.25) for (const w of [-1, 0, 1])
+      if (land(cx + ux * a * HALF_L - uz * w * HALF_W, cz + uz * a * HALF_L + ux * w * HALF_W)) return false;
+    return true;
+  };
+  let dx = 0, dz = 1, l = 1, best = Infinity;
+  for (const d of DIRS) {
+    if (island.tiles.has(key({ q: t.q + d.q, r: t.r + d.r }))) continue;
+    const o = toWorld({ q: t.q + d.q, r: t.r + d.r }), ux = (o.x - c.x) / Math.hypot(o.x - c.x, o.z - c.z), uz = (o.z - c.z) / Math.hypot(o.x - c.x, o.z - c.z);
+    for (let dist = 1.5; dist < Math.min(best, 9); dist += 0.25)
+      if (clearAt(ux, uz, dist)) { best = dist; dx = ux; dz = uz; break; }
+  }
+  if (best === Infinity) best = 1.5 + HALF_L; // no clear water found: at least put the stern off the beach
   const g = new THREE.Group();
   const wood = new THREE.MeshLambertMaterial({ color: '#5a3e28', flatShading: true }), dark = new THREE.MeshLambertMaterial({ color: '#3a281a', flatShading: true });
   // a box pinched to a point at both ends and narrowed at the keel
@@ -1563,9 +1574,9 @@ function longship(island: Island, t: Tile) {
   for (const m of [hull, prow, stern, mast]) { m.castShadow = true; g.add(m); }
   g.add(sail);
   // the prow points at the beach, the stern out to sea
-  g.position.set(c.x + (dx / l) * 1.5, SEA_Y, c.z + (dz / l) * 1.5);
+  g.position.set(c.x + (dx / l) * best, SEA_Y, c.z + (dz / l) * best);
   g.rotation.y = Math.atan2(dx, dz);
-  g.scale.setScalar(TILE * 0.9);
+  g.scale.setScalar(S);
   g.userData.noMirror = true;
   return g;
 }

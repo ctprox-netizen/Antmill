@@ -1,5 +1,5 @@
 // The player's army between battles: soldiers, heroes, promotions, hiring, who died.
-import { HERO_LOOKS, HERO_NAMES, CAMP, CAMPAIGN, GOAL, HUTS, HERO_LEVEL, REP, type Formation, HERO_PERKS, HIRE, ORIGINS, PEOPLES, PERK_LEVELS, PROMOTIONS, RELICS, RELIC_DROP, RELIC_LIST, UNITS, MASTERY, finalKind, promoteCost, promoteXp, type GoalKind, type HeroKind, type Origin, type Perk, type RelicFit, type RelicId, type RelicTier, type UnitKind } from './data.ts';
+import { HERO_LOOKS, HERO_NAMES, CAMP, CAMPAIGN, GOAL, HUTS, HERO_LEVEL, REP, type Formation, HERO_PERKS, HIRE, ORIGINS, PEOPLES, capsAt, PERK_LEVELS, PROMOTIONS, RELICS, RELIC_DROP, RELIC_LIST, UNITS, MASTERY, finalKind, promoteCost, promoteXp, type GoalKind, type HeroKind, type Origin, type Perk, type RelicFit, type RelicId, type RelicTier, type UnitKind } from './data.ts';
 import { rng } from './hex.ts';
 import { EQUIPMENT, rollEquipmentReward, type EquipmentId } from './equipment.ts';
 import { finished, makeRoute, realmOf, type HireSlot, type Place, type Route } from './route.ts';
@@ -96,7 +96,13 @@ export const promotions = (s: Soldier) => (PROMOTIONS[s.kind] ?? []).filter((to)
 /** How far a soldier is from what comes next: a promotion, or the 숙련 ★ at the end of a tier-3 line. */
 export const nextXp = (s: Soldier) => (finalKind(s.kind) ? (s.star ? 0 : MASTERY.xp) : Math.min(...(PROMOTIONS[s.kind] ?? []).map((to) => promoteCost(s.kind, to))));
 /** How many soldiers the army may have: the 보급 마차 brings two more. */
-export const armyCap = (army: Army) => CAMPAIGN.armySize + (owns(army, 'wagon') ? 2 : 0);
+export const capsOf = (army: Army) => capsAt(army.route.chapter, army.route.row);
+/** When the muster grows, those waiting at camp step into the open places (a player can still send them back). */
+export function fillMuster(army: Army, cap = capsOf(army).muster) {
+  let going = army.soldiers.filter((s) => (s.squad ?? 1) > 0).length;
+  for (const s of army.soldiers) if (going < cap && s.squad === 0) { delete s.squad; going++; }
+}
+export const armyCap = (army: Army) => capsOf(army).army + (owns(army, 'wagon') ? 2 : 0);
 export const hasRoom = (army: Army) => army.soldiers.length < armyCap(army);
 
 export function joinHero(army: Army, id: number, face: HeroFace = offeredFace(army, id)) {
@@ -116,7 +122,7 @@ export const mustered = (army: Army) => army.soldiers.filter((s) => squadOf(s) >
 export function nextHeroSquad(h: Hero) { h.squad = ((h.squad ?? 0) + 1) % (SQUADS + 1); }
 
 function addRecruit(army: Army, kind: UnitKind) {
-  const s: Soldier = { id: army.nextId++, kind, xp: 0, ...(mustered(army).length >= CAMPAIGN.muster ? { squad: 0 } : {}) }; // a full muster: it waits at camp
+  const s: Soldier = { id: army.nextId++, kind, xp: 0, ...(mustered(army).length >= capsOf(army).muster ? { squad: 0 } : {}) }; // a full muster: it waits at camp
   army.soldiers.push(s);
 }
 
@@ -404,6 +410,7 @@ export function nextChapter(army: Army) {
   army.route = makeRoute(army.seed, army.route.chapter + 1);
   army.gold += CAMPAIGN.chapterGold; // a purse for the new road
   for (const s of [...army.soldiers, ...army.heroes]) delete s.hurt; // the long voyage heals the hurt
+  fillMuster(army); // a new chapter, a bigger muster
 }
 
 
@@ -436,7 +443,7 @@ export interface BattleResult {
   huts?: [number, number]; // 오두막: standing, of how many
 }
 
-export interface Report { gold: number; newHero: boolean; levelUps: Hero[]; survivors: number; rescued: UnitKind | null; found: RelicId | null; foundEquipment: EquipmentId | null; mastered: UnitKind[]; noble?: UnitKind | 'full'; bonus: string | null; injured: string[]; dead: UnitKind[]; huts?: [number, number] }
+export interface Report { gold: number; newHero: boolean; levelUps: Hero[]; survivors: number; rescued: UnitKind | null; found: RelicId | null; foundEquipment: EquipmentId | null; mastered: UnitKind[]; noble?: UnitKind | 'full'; grown?: boolean; bonus: string | null; injured: string[]; dead: UnitKind[]; huts?: [number, number] }
 
 /** Who an elite island may hold prisoner: a soldier one promotion up from any of the three peoples' recruits. */
 export const PRISONERS: UnitKind[] = PEOPLES.flatMap((o) => PROMOTIONS[ORIGINS[o].recruit] ?? []);
@@ -483,8 +490,12 @@ export function settle(army: Army, res: BattleResult, boss: boolean, elite = fal
   const rescued = res.won && elite && hasRoom(army) ? PRISONERS[Math.floor(army.rand() * PRISONERS.length)] : null;
   if (rescued) addRecruit(army, rescued);
   // 2장 북방: a goal won brings a retainer of the fjord lord's house (with no room, it cannot join)
-  const noble = res.won && goal && realmOf(army.route) === 'north' ? (hasRoom(army) ? ORIGINS.noble.recruit : 'full') : undefined;
+  // past the chapter's goal the army grows again: the room for the retainer is counted after that
+  const grown = res.won && !!goal && army.route.chapter >= 2, after = capsAt(army.route.chapter, GOAL.row + 1);
+  const room = grown ? army.soldiers.length < armyCap(army) - capsOf(army).army + after.army : hasRoom(army);
+  const noble = res.won && goal && realmOf(army.route) === 'north' ? (room ? ORIGINS.noble.recruit : 'full') : undefined;
   if (noble && noble !== 'full') addRecruit(army, noble);
+  if (grown) fillMuster(army, after.muster);
   // spoils: an elite's to choose from, now and then one from a plain island
   let found: RelicId | null = null;
   let foundEquipment: EquipmentId | null = null;
@@ -494,5 +505,5 @@ export function settle(army: Army, res: BattleResult, boss: boolean, elite = fal
   if (equipmentReward) { foundEquipment = equipmentReward; const stock = army.equipmentInventory ??= {}; stock[foundEquipment] = (stock[foundEquipment] ?? 0) + 1; }
   if (res.won) army.island++;
   const bonus = !res.won || !goal ? null : goal === 'seal' ? '봉인 완료' : goal === 'hunt' ? `주술사 현상금 +${goalGold}금` : `성당 수호 +${goalGold}금 · 생존자 경험치 +${holdXp}`;
-  return { gold, newHero, levelUps, survivors: survivors.length, rescued, found, foundEquipment, mastered, noble, bonus, injured, dead, huts: res.won ? res.huts : undefined };
+  return { gold, newHero, levelUps, survivors: survivors.length, rescued, found, foundEquipment, mastered, noble, grown, bonus, injured, dead, huts: res.won ? res.huts : undefined };
 }
