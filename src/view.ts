@@ -1084,19 +1084,6 @@ export class View {
         this.pops.push({ el, v, t: 0 });
         break;
       }
-      case 'rout': { // 북방: a band breaks; its men call it as they turn for the boats
-        for (const o of this.b!.units) {
-          if (o.wave !== e.wave || !o.flee || this.pops.length > 14) continue;
-          const w = this.units.get(o.id);
-          if (!w) continue;
-          const el = document.createElement('div');
-          el.className = 'perk-pop miss-pop';
-          el.textContent = '도주';
-          this.overlay.append(el);
-          this.pops.push({ el, v: w, t: 0.4 });
-        }
-        break;
-      }
       case 'daze': { // a leader down: this one stops short
         if (!v || this.pops.length > 14) break;
         const el = document.createElement('div');

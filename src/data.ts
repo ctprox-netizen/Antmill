@@ -105,9 +105,9 @@ export const UNITS: Record<UnitKind, UnitStats> = {
   shaman: { name: '망자 주술사', hp: 30, dmg: 4, cooldown: 1.8, range: 5, speed: 1.5, ranged: true, acc: 70, eva: 25, note: '망자 부활. 맞으면 3초 멈춤, 쓰러지면 되살린 망자도 쓰러짐' },
   general: { name: '망자 장군', hp: 220, dmg: 16, cooldown: 1.8, range: MELEE + 0.3, speed: 1.4, def: 6, note: '장 보스. 격파 시 장수 영입' },
   // 북방 침략자 (2장 얼어붙은 해안): the living, from the sea; a broken band runs for its boats
-  raider: { name: '약탈병', flees: true, shield: 0.7, hp: 46, dmg: 8, cooldown: 1.3, range: MELEE, speed: 1.9, def: 1, eva: 5, note: '도끼와 둥근 방패. 무리가 꺾이면 배로 달아남' },
+  raider: { name: '약탈병', flees: true, shield: 0.7, hp: 46, dmg: 8, cooldown: 1.3, range: MELEE, speed: 1.9, def: 1, eva: 5, note: '도끼와 둥근 방패' },
   shieldRaider: { name: '방패벽 전사', flees: true, shield: 0.35, hp: 60, dmg: 7, cooldown: 1.5, range: MELEE, speed: 1.5, def: 4, note: '큰 방패. 화살에 강함, 도끼에 약함' },
-  berserkRaider: { name: '광전사', rage: true, hp: 52, dmg: 11, cooldown: 0.95, range: MELEE, speed: 2.6, eva: 10, note: '빠름, 체력 절반 아래 분노. 달아나지 않음' },
+  berserkRaider: { name: '광전사', rage: true, hp: 52, dmg: 11, cooldown: 0.95, range: MELEE, speed: 2.6, eva: 10, note: '빠름, 체력 절반 아래 분노' },
   javelinRaider: { name: '투창수', flees: true, ammo: 3, closeIn: 1.4, pierce: 0.4, melee: { dmg: 8, cooldown: 1.3 }, hp: 42, dmg: 13, cooldown: 2.4, range: 4.5, speed: 2.0, ranged: true, acc: 75, eva: 5, note: '창 3자루 투척 후 근접' },
   bowRaider: { name: '활잡이', flees: true, hp: 32, dmg: 7, cooldown: 1.8, range: 7, speed: 1.8, ranged: true, acc: 75, eva: 10, note: '사거리 7. 배 위에서도 쏨' },
   spearRaider: { name: '창잡이', flees: true, antiCharge: true, hp: 50, dmg: 8, cooldown: 1.4, range: MELEE + 0.4, speed: 1.7, def: 2, note: '돌격 저지. 기병의 천적' },
@@ -352,8 +352,8 @@ export const RAIDS: Record<Field, Partial<Record<UnitKind, number>>> = {
   marsh: { javelinRaider: 0.18, bowRaider: 0.15, shieldRaider: 0.15, spearRaider: 0.12, berserkRaider: 0.05, hornblower: 0.06, huscarl: 0.06 },
   town: { javelinRaider: 0.1, bowRaider: 0.08, shieldRaider: 0.18, spearRaider: 0.08, berserkRaider: 0.12, hornblower: 0.06, huscarl: 0.12 },
 };
-/** Raiders break: a band that has lost its leader, or this share of its men, runs for the boats. */
-export const RAID = { breakAt: 0.5, hornReach: 4, hornPace: 0.8 };
+/** 뿔나팔: raiders this close to a hornblower strike faster. (Raiders no longer break and run mid-fight: 0.131.) */
+export const RAID = { hornReach: 4, hornPace: 0.8 };
 export const LATER_REALMS: Realm[] = ['north'];
 export type Field = 'coast' | 'plain' | 'openfield' | 'meadow' | 'pass' | 'forest' | 'marsh' | 'town';
 // crowd: how many more of the dead rise there (open ground favours the army's shooters, so the plain gets more)

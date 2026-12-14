@@ -77,7 +77,7 @@ const preview = new Preview($<HTMLCanvasElement>('preview'));
 $('loading').hidden = true;
 addEventListener('resize', () => view.resize());
 view.resize();
-if (import.meta.env.DEV) Object.assign(window, { game: { get battle() { return battle; }, get army() { return army; }, view, step, order, stop: (p: Place) => showStop(p), village: (p: Place) => showVillage(p), spoils: () => showSpoils(), promote: (s: Soldier) => openPromotion(s), shop: (p: Place) => openEquipmentShop(p), finish: (w: boolean) => finish(w), nextChapter: () => enterNextChapter(), sfx } });
+if (import.meta.env.DEV) Object.assign(window, { game: { get battle() { return battle; }, get army() { return army; }, view, step, order, stop: (p: Place) => showStop(p), village: (p: Place) => showVillage(p), spoils: () => showSpoils(), promote: (s: Soldier) => openPromotion(s), shop: (p: Place) => openEquipmentShop(p), finish: (w: boolean) => finish(w), nextChapter: () => enterNextChapter(), sfx, fakeLock: (on: boolean) => { fakeLock = on; document.dispatchEvent(new Event('pointerlockchange')); } } });
 
 const SCREENS = ['title', 'settings', 'share', 'test', 'codex', 'begin', 'map', 'village', 'setup', 'tree', 'hud', 'end'] as const;
 function show(id: (typeof SCREENS)[number]) {
@@ -490,7 +490,7 @@ function renderCodex() {
     // each running on through its three tiers
     const north = foeRealm === 'north', boss = north ? 'jarl' : 'general', who = north ? '침략자' : '망자';
     $('codex-hint').textContent = north
-      ? `2장 북방 · 적 힘 ×${FOES.laterMight} · 무리가 무너지면 배로 도주`
+      ? `2장 북방 · 적 힘 ×${FOES.laterMight} · 배에서 상륙`
       : `4번째 섬부터 2티어, 7번째부터 3티어 · 티어당 ×${FOES.tierPower}`;
     $('codex-body').className = 'codex units foes';
     $('codex-sub').hidden = false;
@@ -590,7 +590,7 @@ function closeOnOutside(pop: HTMLElement, from?: HTMLElement, keep = '.map-host-
   };
   setTimeout(() => document.addEventListener('pointerdown', down, true));
 }
-function unitCard(k: UnitKind, power = 1, sub?: string, pic = portrait(k), target: HTMLElement = $('codex'), anchor?: { x: number; y: number; y2?: number }, opener?: HTMLElement) {
+function unitCard(k: UnitKind, power = 1, sub?: string, pic = portrait(k), target: HTMLElement = $('codex'), anchor?: { x: number; y: number; y2?: number }, opener?: HTMLElement, actions: HTMLElement[] = []) {
   const st = UNITS[k];
   const row = (name: string, v: string) => el('div', { className: 'stat' }, el('span', {}, name), el('b', {}, v));
   const r1 = (n: number) => String(Math.round(n * 10) / 10);
@@ -613,6 +613,7 @@ function unitCard(k: UnitKind, power = 1, sub?: string, pic = portrait(k), targe
       ...traitsOf(k).map((t) => el('p', { className: 'trait' }, t)),
       ...(finalKind(k) ? [el('p', { className: 'trait star' }, `숙련 ★ (경험 ${MASTERY.xp}): 체력·공격 +${Math.round(((MASTERY.power[k] ?? 1.3) - 1) * 100)}%, 방어 +${MASTERY.def} · ${MASTERY.note[k]}`)] : []),
       ...path.map((t) => el('p', { className: 'path' }, t)),
+      ...(actions.length ? [el('div', { className: 'card-actions' }, ...actions)] : []),
       el('small', { className: 'close' }, '눌러서 닫기')));
   if (target === document.body && anchor) {
     wrap.classList.add('map-unit-tooltip-wrap');
@@ -1437,12 +1438,14 @@ function treeOf(origin: keyof typeof ORIGINS): HTMLElement {
     const ready = mine.some((s) => promotions(s).length);
     const locked = !treeFromTitle && !mine.length && sources.length > 0 && !eligible.length;
     const card = el('button', {
-      className: `tnode t${st.tier}${mine.length || treeFromTitle ? ' own' : ''}${ready ? ' ready' : ''}${locked ? ' xp-locked' : ''}${eligible.length ? ' branch-ready' : ''}`,
-      disabled: !mine.length && !treeFromTitle && !eligible.length,
-      onclick: () => {
-        if (treeFromTitle) unitCard(k);
-        else if (mine.length) { picked = { kind: k, count: mine.length }; backToRoster(); }
-        else if (eligible[0]) openPromotion(eligible[0]);
+      className: `tnode t${st.tier}${mine.length || treeFromTitle ? ' own' : ''}${ready ? ' ready' : ''}${locked ? ' xp-locked' : ''}${eligible.length ? ' branch-ready' : ''}${!mine.length && !treeFromTitle && !eligible.length ? ' dim' : ''}`,
+      onclick: () => { // like the codex: what the kind does; in a run, with what can be done with it beneath
+        if (treeFromTitle) return unitCard(k);
+        const actions = [
+          ...(mine.length ? [el('button', { className: 'primary', type: 'button', onclick: () => { picked = { kind: k, count: mine.length }; backToRoster(); } }, `편성에서 보기 ×${mine.length}`)] : []),
+          ...(eligible[0] ? [el('button', { className: 'primary', type: 'button', onclick: () => openPromotion(eligible[0]) }, `${UNITS[from!].name.replace(/^\S+ /, '')}에서 승급 (${eligible.length}명 가능)`)] : []),
+        ];
+        unitCard(k, 1, undefined, portrait(k), $('tree'), undefined, undefined, actions);
       }
     },
       el('img', { src: portrait(k), alt: '' }),
@@ -1815,7 +1818,16 @@ function select(ids: number[]) {
   for (const id of ids) view.selected.add(id);
 }
 
-$('keyboard-help').addEventListener('click', () => toast('전투 단축키: 화면 가장자리·방향키 이동 · A 공격 이동 · M 이동 · P 순찰 · S 정지 · H 위치 사수 · Q/E 회전 · 휠 확대/축소 · ~ 또는 Ctrl+A 전체 선택 · 1~9 부대 선택 · Space 일시정지 · Esc 선택 해제'));
+// 전투 단축키: a sheet in place of a toast, the fight paused while it is read
+let keysWasPaused = false;
+const keysMenu = $('keys-menu');
+function showKeys(on: boolean) {
+  if (on === !keysMenu.hidden) return;
+  if (on) { keysWasPaused = paused; setPaused(true); keysMenu.hidden = false; }
+  else { keysMenu.hidden = true; setPaused(keysWasPaused); }
+}
+$('keyboard-help').addEventListener('click', () => showKeys(!!keysMenu.hidden));
+$('keys-close').addEventListener('click', () => showKeys(false));
 
 const muteLabel = () => { $('mute').setAttribute('aria-label', sfx.muted ? '소리 켜기' : '소리 끄기'); $('mute').classList.toggle('off', sfx.muted); };
 muteLabel();
@@ -2218,7 +2230,7 @@ const LONG_PRESS = 320; // ms a finger rests before its drag boxes allies instea
 const box = $('select-box');
 canvas.addEventListener('contextmenu', (e) => e.preventDefault());
 canvas.addEventListener('pointerdown', (e) => {
-  canvas.setPointerCapture(e.pointerId);
+  capture(canvas, e.pointerId);
   pointers.set(e.pointerId, { x: e.clientX, y: e.clientY, sx: e.clientX, sy: e.clientY, button: e.button, pointerType: e.pointerType });
   if (pointers.size > 1) { twoFinger = true; boxing = false; box.hidden = true; }
   panning = e.pointerType === 'mouse' && e.button === 1;
@@ -2284,6 +2296,9 @@ canvas.addEventListener('pointercancel', (e) => { clearTimeout(pressTimer); poin
 canvas.addEventListener('wheel', (e) => { e.preventDefault(); view.zoom(e.deltaY < 0 ? 1.1 : 1 / 1.1); coachSaw.looked = true; }, { passive: false });
 
 const allies = () => battle.units.filter((u) => u.side === 'ally' && !u.fallen);
+
+/** Pointer capture, when the browser allows it (not while the pointer is locked: the lock already sends everything to the canvas). */
+function capture(e: Element, id: number) { try { e.setPointerCapture(id); } catch { /* locked */ } }
 
 function boxSelect(x0: number, y0: number, x1: number, y1: number) {
   if (!fighting) return;
@@ -2360,7 +2375,7 @@ const cardGroup = (c: HTMLElement) => (c.classList.contains('all') ? allies() : 
 $('cards').addEventListener('pointerdown', (e) => {
   const c = (e.target as HTMLElement).closest<HTMLElement>('.uc');
   if (!c || !fighting || c.id === 'form-btn') return;
-  c.setPointerCapture(e.pointerId);
+  capture(c, e.pointerId);
   const sx = e.clientX, sy = e.clientY, lift = e.pointerType === 'mouse' ? 0 : 48;
   const aim = (ev: PointerEvent) => ({ x: ev.clientX, y: ev.clientY - lift });
   const overCards = (ev: PointerEvent) => { const k = $('cards').getBoundingClientRect(); return ev.clientX >= k.left - 4 && ev.clientX <= k.right + 4 && ev.clientY >= k.top - 4 && ev.clientY <= k.bottom + 4; };
@@ -2443,6 +2458,7 @@ addEventListener('keydown', (e) => {
   const target = e.target as HTMLElement | null;
   if (target && (target.isContentEditable || ['INPUT','TEXTAREA','SELECT'].includes(target.tagName))) return;
   const k = e.key.toLowerCase();
+  if (!keysMenu.hidden) { if (e.key === 'Escape' || k === '?' || e.key === 'Enter') { e.preventDefault(); showKeys(false); } return; } // the sheet open: keys only close it
   if (e.code === 'Backquote') { e.preventDefault(); select(allies().map((u) => u.id)); return; } // 물결표 키(숫자 1 왼쪽): 전체 부대
   if ((e.ctrlKey || e.metaKey) && k === 'a') { e.preventDefault(); select(allies().map((u) => u.id)); return; }
   if (e.key.startsWith('Arrow')) { e.preventDefault(); held.add(e.key); return; }
@@ -2458,7 +2474,7 @@ addEventListener('keydown', (e) => {
   else if (k === 'h') toggleHold();
   else if (k === '+' || k === '=') view.zoom(1.12);
   else if (k === '-' || k === '_') view.zoom(1 / 1.12);
-  else if (k === '?') toast('전투 단축키: 화면 가장자리·방향키 이동 · A 공격 이동 · M 이동 · P 순찰 · S 정지 · H 위치 사수 · Q/E 회전 · 휠 확대/축소 · ~ 또는 Ctrl+A 전체 선택 · 1~9 부대 선택 · Space 일시정지 · Esc 선택 해제');
+  else if (k === '?') showKeys(true);
   else if (/^[1-9]$/.test(k)) {
     // 숫자 1~9는 장수/전체 카드가 아니라 해당 번호의 부대만 선택한다.
     const squad = $('cards').querySelector<HTMLElement>(`.uc[data-g="q${k}"]`);
@@ -2482,6 +2498,79 @@ function keyPan(real: number) {
   }
   if (dx || dy) { view.pan(dx, dy); coachSaw.looked = true; }
 }
+// ---------- 마우스 가두기 (전체화면 + 포인터 잠금 + Esc 잠금) ----------
+// A browser cannot keep the system pointer in its window, and fullscreen covers one monitor only, so on two monitors the
+// pointer still wanders off. Locked, the pointer is hidden and only moves come in: the game keeps its own cursor (vcursor),
+// clamped to the screen, and hands every press and move on to whatever is under it as if the real pointer were there.
+// navigator.keyboard.lock (Chrome, Edge) keeps a short Esc for the game: holding Esc leaves fullscreen and the lock.
+const lockBtn = $<HTMLButtonElement>('lock'), vcursor = $('vcursor');
+let lockMode = false, fakeLock = false; // fakeLock: the dev tests drive the locked path without a real lock
+const vc = { x: innerWidth / 2, y: innerHeight / 2 };
+let vcDown: Element | null = null; // where a press began: its moves and release go there (as a captured pointer would)
+const locked = () => fakeLock || document.pointerLockElement === canvas;
+type KeyboardLock = { lock?: (keys: string[]) => Promise<void>; unlock?: () => void };
+const kb = () => (navigator as Navigator & { keyboard?: KeyboardLock }).keyboard;
+lockBtn.hidden = coarse || !('requestPointerLock' in canvas);
+function requestLock() {
+  if (!lockMode || !fighting || locked() || !document.fullscreenElement) return;
+  vc.x = mouse.x || innerWidth / 2; vc.y = mouse.y || innerHeight / 2;
+  try { const r = canvas.requestPointerLock() as unknown as Promise<void> | undefined; r?.catch?.(() => {}); } catch { /* too soon after an Esc: the next click tries again */ }
+}
+async function startLock() {
+  lockMode = true;
+  try { if (!document.fullscreenElement) await document.documentElement.requestFullscreen({ navigationUI: 'hide' }); } catch { lockMode = false; toast('전체화면을 열 수 없어요'); return; }
+  try { await kb()?.lock?.(['Escape']); } catch { /* Firefox, Safari: Esc lets go of the lock */ }
+  requestLock();
+  lockBtn.classList.add('on');
+  toast(kb()?.lock ? '마우스 가두기: Esc를 길게 누르면 풀려요' : '마우스 가두기: Esc를 누르면 풀려요');
+}
+function endLock() {
+  lockMode = false;
+  lockBtn.classList.remove('on');
+  kb()?.unlock?.();
+  if (document.pointerLockElement) document.exitPointerLock();
+  if (document.fullscreenElement) document.exitFullscreen().catch(() => {});
+}
+lockBtn.addEventListener('click', () => (lockMode ? endLock() : startLock()));
+document.addEventListener('fullscreenchange', () => { if (!document.fullscreenElement && lockMode) endLock(); });
+document.addEventListener('pointerlockchange', () => {
+  vcursor.hidden = !locked();
+  if (locked()) { mouse.in = true; placeCursor(); }
+});
+function placeCursor() {
+  vcursor.style.transform = `translate(${vc.x}px, ${vc.y}px)`;
+  vcursor.classList.toggle('aiming', !!aiming);
+  mouse.x = vc.x; mouse.y = vc.y;
+}
+/** Locked: a real pointer event is swallowed here and sent again at the game's cursor, to what is under it. */
+for (const type of ['pointerdown', 'pointermove', 'pointerup', 'pointercancel', 'click', 'contextmenu', 'dblclick', 'mousedown', 'mouseup', 'mousemove'] as const) {
+  addEventListener(type, (e) => {
+    if (!e.isTrusted) return;
+    if (!locked()) {
+      if (type === 'pointerdown' && lockMode && fighting && e.target === canvas) setTimeout(requestLock); // let go by Esc: a click on the field locks again
+      return;
+    }
+    e.stopImmediatePropagation();
+    if (type === 'contextmenu') { e.preventDefault(); return; }
+    if (!type.startsWith('pointer') || !(e instanceof PointerEvent)) return; // mouse* and click (a PointerEvent in Chrome): made again below from the pointer events
+    if (type === 'pointermove') {
+      vc.x = Math.max(0, Math.min(innerWidth - 1, vc.x + e.movementX));
+      vc.y = Math.max(0, Math.min(innerHeight - 1, vc.y + e.movementY));
+      placeCursor();
+    }
+    const at = vcDown ?? document.elementFromPoint(vc.x, vc.y) ?? canvas;
+    const init = { bubbles: true, cancelable: true, composed: true, clientX: vc.x, clientY: vc.y, screenX: vc.x, screenY: vc.y, button: e.button, buttons: e.buttons,
+      pointerId: e.pointerId, pointerType: 'mouse', isPrimary: true, ctrlKey: e.ctrlKey, shiftKey: e.shiftKey, altKey: e.altKey, metaKey: e.metaKey };
+    if (type === 'pointerdown') vcDown = at;
+    at.dispatchEvent(new PointerEvent(type, init));
+    if (type === 'pointerup' || type === 'pointercancel') {
+      const was = vcDown; vcDown = null;
+      const over = document.elementFromPoint(vc.x, vc.y);
+      if (type === 'pointerup' && e.button === 0 && was && over && (was === over || was.contains(over) || over.contains(was)) && was !== canvas) over.dispatchEvent(new MouseEvent('click', init));
+    }
+  }, { capture: true });
+}
+
 /** A 공격 이동 · M 이동 · P 순찰: the next left click gives that order; a right click or Esc calls it off.
  *  공격 이동: fight whatever is met on the way (a foe clicked: attack it). 이동: walk there, fighting only what is in reach.
  *  순찰: walk to and fro between where each stands and the point clicked, fighting what is met. */
@@ -2491,6 +2580,7 @@ function aim(mode: Aim | null) {
   if (mode && !view.selected.size) { sfx.ui('error'); toast('먼저 아군을 고르세요'); return; }
   aiming = mode;
   canvas.classList.toggle('aiming', !!mode);
+  vcursor.classList.toggle('aiming', !!mode);
   if (mode) toast(mode === 'attack' ? '공격 이동: 목표 지점을 클릭' : mode === 'move' ? '이동: 목표 지점을 클릭' : '순찰: 반환 지점을 클릭');
 }
 /** S: the selected stop where they stand. */
@@ -2549,7 +2639,11 @@ function frame(now: number) {
     if ((hudTick -= real) <= 0) { updateHud(); hudTick = 0.1; }
     keyPan(real);
     coachTick();
-  } else if (aiming) aim(null);
+  } else {
+    if (aiming) aim(null);
+    if (!keysMenu.hidden) { keysMenu.hidden = true; }
+    if (document.pointerLockElement) document.exitPointerLock(); // off the field the real pointer is back (fullscreen stays)
+  }
   view.frame(real * (fighting ? scale : demo ? BATTLE.tempo * held : 1), real);
   if (!$('begin').hidden || !$('setup').hidden) preview.frame(real);
   requestAnimationFrame(frame);
