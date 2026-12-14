@@ -71,3 +71,32 @@ test('hiring costs more the further along the route: 52 at the first village, 72
   army.route.row = 3; assert.equal(hireCost(army), 52);
   army.route.row = 8; assert.equal(hireCost(army), 72);
 });
+
+test('2장 북방: some villages offer one dear retainer of the fjord lord, in a fourth row; the dead\'s chapter never does', async () => {
+  const { settle } = await import('./army.ts');
+  let offered = 0;
+  for (let seed = 1; seed < 60; seed++) {
+    const dead = newArmy(1, [], seed);
+    assert.equal(hireBoard(dead, village()).length, 3, 'chapter one: three peoples only');
+    const army = newArmy(1, [], seed);
+    army.route.realm = 'north';
+    const board = hireBoard(army, village());
+    if (board.length === 4) {
+      offered++;
+      const slot = board[3][0]!;
+      assert.equal(slot.kind, 'retainer');
+      assert.equal(board[3].filter(Boolean).length, 1);
+      assert.equal(slotCost(army, slot), hireCost(army, 'noble') + HIRE.veteranExtra + HIRE.nobleExtra);
+    }
+  }
+  assert.ok(offered > 5 && offered < 55, `offered in ${offered}/59`);
+  // a goal won in the north brings one; in chapter one, none
+  const res = () => ({ won: true, kills: new Map(), xp: new Map(), heroKills: new Map(), fallen: [], fallenHeroes: [] });
+  const north = newArmy(1, [], 3); north.route.realm = 'north';
+  assert.equal(settle(north, res(), false, false, 'hold').noble, 'retainer');
+  assert.ok(north.soldiers.some((s) => s.kind === 'retainer'));
+  const dead = newArmy(1, [], 3);
+  assert.equal(settle(dead, res(), false, false, 'hold').noble, undefined);
+  assert.equal(settle(north, res(), false).noble, undefined, 'no goal, no retainer');
+  assert.equal(UNITS.retainer.tier, 2);
+});

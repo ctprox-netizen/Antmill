@@ -1383,6 +1383,7 @@ export function hurt(b: Battle, o: Unit, dmg: number, by: Unit, ranged: boolean,
   if (ranged && has(o, 'pavise')) dmg *= 0.4;
   if (ranged && o.side === 'ally' && aura(b, o, 'shieldDrill', 4)) dmg *= 1 - perHead(b, o.side, SHIELDED, 0.15);
   if (!ranged && has(o, 'spearWall')) dmg *= 0.8;
+  if (!ranged && ot.guard) dmg *= ot.guard; // 방패 막기: the shield takes melee blows too
   if ((o.standUntil ?? 0) > b.t) dmg = 0; // 최후의 저항: nothing gets through
   if (has(o, 'guardian') || has(o, 'unyielding')) dmg *= has(o, 'guardian') ? 1.1 : 1.15; // the price of guarding others, of fighting on
   if ((o.braceUntil ?? 0) > b.t) dmg *= 0.5;

@@ -359,8 +359,11 @@ test('every origin: one recruit whose tree reaches tier 4; each step goes up one
         walk(n);
       }
     };
-    assert.equal(UNITS[o.recruit].tier, 1);
-    assert.ok(PROMOTIONS[o.recruit]!.length >= 2, 'at least two ways out of recruit');
+    if (o === ORIGINS.noble) assert.equal(UNITS[o.recruit].tier, 2, 'the fjord lord\'s retainer joins at tier 2');
+    else {
+      assert.equal(UNITS[o.recruit].tier, 1);
+      assert.ok(PROMOTIONS[o.recruit]!.length >= 2, 'at least two ways out of recruit');
+    }
     walk(o.recruit);
     assert.ok([...seen].some((k) => UNITS[k].tier === 4), 'some line reaches tier 4');
   }
