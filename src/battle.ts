@@ -83,6 +83,7 @@ export interface Unit {
   wheelPhase?: 'pass' | 'turn'; wheelX?: number; wheelZ?: number; wheelTarget?: number; // explicit charge-through and flank-turn waypoints
   kiteX?: number; kiteZ?: number; kiteUntil?: number; kiteTarget?: number; kiteDir?: number; // horse archer: a short-lived orbit point, refreshed as it rides round its mark
   star?: boolean; // 숙련 ★ (MASTERY)
+  wounded?: boolean; // went in hurt (부상): weaker, and shown with a bandage
   shots?: number; // 숙련 연노병: every third bolt goes through armour
   bare?: boolean; // the blow being dealt ignores 방어력
   refill?: number; // 숙련 투척병: when it next has one more to throw
@@ -208,10 +209,11 @@ export function startBattle(island: Island, army: Army, seed: number, boss = fal
   const home = island.camp;
   for (const h of army.heroes) {
     const u = addUnit(b, 'ally', h.kind, home, true, h.id, heroPower(h) * (rel(b, 'crownHelm') ? 1.2 : 1) * (h.hurt ? CAMPAIGN.injury : 1));
+    if (h.hurt) u.wounded = true;
     u.perks = new Set(h.perks);
     if (rel(b, 'cloak')) u.hp = u.maxHp *= 1.15;
   }
-  for (const s of army.soldiers.filter((x) => (x.squad ?? 1) > 0)) { const u = addUnit(b, 'ally', s.kind, home, false, s.id, (s.star ? MASTERY.power[s.kind] ?? 1.3 : 1) * (s.hurt ? CAMPAIGN.injury : 1), s.equipment); if (s.star) { u.star = true; if (u.ammo !== undefined) u.ammo += MASTERY.ammo; } }
+  for (const s of army.soldiers.filter((x) => (x.squad ?? 1) > 0)) { const u = addUnit(b, 'ally', s.kind, home, false, s.id, (s.star ? MASTERY.power[s.kind] ?? 1.3 : 1) * (s.hurt ? CAMPAIGN.injury : 1), s.equipment); if (s.hurt) u.wounded = true; if (s.star) { u.star = true; if (u.ammo !== undefined) u.ammo += MASTERY.ammo; } }
   // 용병 계약서: a sellsword of the second tier for this fight only (no army id: it earns nothing and is not kept)
   if (rel(b, 'contract')) b.events.push({ type: 'relic', relic: 'contract', id: addUnit(b, 'ally', PRISONERS[Math.floor(b.rand() * PRISONERS.length)], home, false, -1).id });
   for (const u of b.units) {
@@ -540,6 +542,28 @@ function burning(b: Battle, u: Unit) {
 }
 
 /** How much faster (or slower) the army's spoils make it walk. */
+/** A soldier's or hero's numbers as they will go into the next fight: gear, 부상, 숙련 and the relics that always hold
+ *  (not those that come and go in the fight, like 피의 깃발). For the 편성 card: plain numbers beside these. */
+export function readyStats(relics: readonly RelicId[], kind: UnitKind, o: { hero?: boolean; power?: number; star?: boolean; hurt?: boolean; gear?: EquipmentId } = {}) {
+  const st = UNITS[kind], has = (r: RelicId) => relics.includes(r), sold = !o.hero, g: EquipmentStats = o.gear ? EQUIPMENT[o.gear].stats : {};
+  let pow = (o.power ?? 1) * (o.star ? MASTERY.power[kind] ?? 1.3 : 1) * (o.hurt ? CAMPAIGN.injury : 1);
+  if (o.hero && has('crownHelm')) pow *= 1.2;
+  let hp = st.hp * pow * (1 + (g.hp ?? 0)) + (g.hpFlat ?? 0);
+  if (o.hero && has('cloak')) hp *= 1.15;
+  if (sold && !st.ranged && has('canteen')) hp *= 1.1;
+  let dmg = st.dmg * pow * (1 + (g.dmg ?? 0)) + (g.dmgFlat ?? 0);
+  if (sold && !st.ranged && has('whetstone')) dmg *= 1.08;
+  if (sold && st.antiCharge) dmg *= (has('spearhead') ? 1.12 : 1) * (has('coastFlag') ? 1.2 : 1);
+  let cooldown = Math.max(0.25, st.cooldown * (1 - (g.cooldown ?? 0)) - (g.cooldownFlat ?? 0));
+  if (sold && st.ranged && has('arrows')) cooldown *= 0.9;
+  if (sold && XBOWS.has(kind) && has('crank')) cooldown *= 0.85;
+  let speed = st.speed * (1 + (g.speed ?? 0)) + (g.speedFlat ?? 0);
+  if (has('boots')) speed *= 1.08;
+  if (sold && st.origin === 'forest' && has('feather')) speed *= 1.15;
+  if (sold && !st.ranged && has('mail')) speed *= 0.85;
+  return { hp, dmg, cooldown, speed, def: (st.def ?? 0) + (g.def ?? 0) + (o.star ? MASTERY.def : 0), eva: (st.eva ?? 0) + (g.eva ?? 0) };
+}
+
 function relicPace(b: Battle, u: Unit) {
   if (u.side !== 'ally') return 1;
   let m = rel(b, 'boots') ? 1.08 : 1;

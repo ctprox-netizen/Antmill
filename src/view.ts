@@ -65,6 +65,8 @@ interface Body { pos: THREE.Vector3; vel: THREE.Vector3; ang: THREE.Vector3; res
 // Keep the impact readable without repeatedly freezing the whole battle.
 const HITSTOP = { heavy: 0.025, kill: 0.045, homer: 0.065, killFly: 1.2, gap: 0.65 };
 
+const BIG_BARS = matchMedia('(min-width:1100px) and (min-height:650px) and (pointer:fine)');
+
 export class View {
   readonly renderer: THREE.WebGLRenderer;
   readonly scene = new THREE.Scene();
@@ -77,7 +79,8 @@ export class View {
   private bolts: { mesh: THREE.Mesh; from: THREE.Vector3; to: THREE.Vector3; t: number; arc: number; dur: number; shooterId: number; targetId: number; finisherCandidate?: boolean; finisher?: boolean }[] = [];
   private bits: { m: THREE.Mesh; v: THREE.Vector3; floor: number; life: number; max: number; size: number; spin: THREE.Vector3 }[] = [];
   private trails: { mesh: THREE.Mesh; life: number; max: number }[] = [];
-  private audio: AudioContext | null = null;
+  /** Set by main: the battle sound bus, or null when there is none yet or the sound is off. */
+  audioOut: () => { ctx: AudioContext; out: AudioNode } | null = () => null;
   private dusts: { mesh: THREE.Mesh; velocity: THREE.Vector3; life: number; max: number; floor: number }[] = [];
   private dustClock = 0;
   private dustCursor = 0;
@@ -366,6 +369,7 @@ export class View {
 
   private makeUnit(u: Unit): UnitView {
     const fig = new Figure(u.kind, u.tier, u.look);
+    if (u.wounded) fig.bandage();
     const root = fig.root;
     // Heroes use the older procedural figures while regular troops use normalized GLB models.
     // Bring hero silhouettes down to the same footing scale, while keeping a slightly larger base ring.
@@ -690,7 +694,8 @@ export class View {
         t.fill.style.background = cls === 'foe' ? '#ff5a4a' : f > 0.5 ? '#5fd35f' : f > 0.25 ? '#e8c440' : '#e8503a';
         if (cls !== 'foe') t.text.textContent = now;
       }
-      const w = cls === 'foe' ? 32 : cls.includes('hero') ? 56 : 46, h = cls === 'foe' ? 7 : 14;
+      const big = BIG_BARS.matches; // PC: the bars are wider to hold bigger numbers (style.css)
+      const w = cls === 'foe' ? 32 : cls.includes('hero') ? (big ? 76 : 56) : big ? 66 : 46, h = cls === 'foe' ? 7 : big ? 18 : 14;
       placed.push({ id, t, x: ((p.x + 1) / 2) * r.width, y: ((1 - p.y) / 2) * r.height, w, h });
     };
     const sh = b.shrine;
@@ -867,11 +872,9 @@ export class View {
   /** Small synthesized sounds keep the battlefield audible without loading large audio files. */
   private combatSound(by?: Unit, target?: Unit, ranged = false, heavy = false, impact = false) {
     try {
-      const Ctx = window.AudioContext;
-      if (!Ctx) return;
-      this.audio ??= new Ctx();
-      const ctx = this.audio;
-      if (ctx.state === 'suspended') void ctx.resume().catch(() => {});
+      const bus = this.audioOut();
+      if (!bus) return;
+      const ctx = bus.ctx;
       const now = ctx.currentTime;
       const mounted = !!by && (!!UNITS[by.kind].charge || !!UNITS[by.kind].mounted || by.kind === 'lancer');
       const shield = !!target && !!UNITS[target.kind].shield && !ranged;
@@ -885,7 +888,7 @@ export class View {
       gain.gain.setValueAtTime(0.0001, now);
       gain.gain.exponentialRampToValueAtTime(impact ? (mounted ? 0.055 : heavy ? 0.035 : 0.018) : 0.006, now + 0.008);
       gain.gain.exponentialRampToValueAtTime(0.0001, now + (impact ? (mounted ? 0.24 : 0.15) : 0.09));
-      osc.connect(filter); filter.connect(gain); gain.connect(ctx.destination);
+      osc.connect(filter); filter.connect(gain); gain.connect(bus.out);
       osc.start(now); osc.stop(now + (impact ? 0.26 : 0.1));
     } catch { /* Audio is optional; combat visuals must work when sound is unavailable. */ }
   }
