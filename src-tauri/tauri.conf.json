@@ -12,7 +12,7 @@
   },
   "app": {
     "windows": [
-      { "label": "main", "title": "망자의 군도", "width": 1280, "height": 800, "minWidth": 800, "minHeight": 500, "maximized": true, "dragDropEnabled": false }
+      { "label": "main", "title": "망자의 군도", "width": 1280, "height": 800, "minWidth": 800, "minHeight": 500, "visible": false, "dragDropEnabled": false }
     ],
     "security": { "csp": null }
   },

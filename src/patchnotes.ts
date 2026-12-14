@@ -2,6 +2,7 @@
 export interface PatchNote { v: string; items: string[] }
 
 export const PATCH_NOTES: PatchNote[] = [
+  { v: '0.142.6', items: ['무설치판: 켤 때 전체화면이었다가 창으로 줄어들던 것을 없애고, 마지막 화면 설정 그대로 바로 뜬다.'] },
   { v: '0.142.5', items: [
     '도감·병종 트리: 모든 세력의 병종 카드를 같은 크기로(가장 큰 트리 기준). 피오르 영주가만 커 보이던 것을 고쳤다.',
     '도감·병종 트리: 탭을 누를 때 한 순간 크기가 바뀌었다 돌아오던 깜빡임을 없앴다.',
