@@ -31,6 +31,7 @@
         <button id="title-codex">도감</button>
         <button id="title-test">테스트 전투</button>
         <button id="settings-btn">설정</button>
+        <button id="notes-btn">패치 노트</button>
       </nav>
       <div class="title-update">
         <button id="update-check" type="button">업데이트 확인</button>
@@ -59,6 +60,12 @@
     <footer><button id="share-copy">링크 복사</button><button id="share-close" class="primary">닫기</button></footer>
   </section>
 
+  <section id="notes" class="panel sheet" hidden aria-labelledby="notes-title">
+    <h1 id="notes-title">패치 노트</h1>
+    <div id="notes-list" class="notes-list"></div>
+    <footer><button id="notes-close" class="primary">닫기</button></footer>
+  </section>
+
   <section id="settings" class="panel sheet" hidden aria-labelledby="settings-title">
     <h1 id="settings-title">설정</h1>
     <h2 class="set-h">화면 스타일</h2>
@@ -75,6 +82,11 @@
     <div id="glow-pick" class="ui-pick" role="radiogroup" aria-label="타격 표시">
       <button data-glow="on" role="radio"><b>붉은빛</b><small>맞은 병사가 잠깐 붉게 빛난다</small></button>
       <button data-glow="off" role="radio"><b>끄기</b><small>밀려나는 몸짓만 보인다</small></button>
+    </div>
+    <h2 class="set-h app-only" hidden>화면 모드</h2>
+    <div id="win-pick" class="ui-pick app-only" role="radiogroup" aria-label="화면 모드" hidden>
+      <button data-win="full" role="radio"><b>전체화면</b><small>화면 전체에 게임을 띄운다</small></button>
+      <button data-win="window" role="radio"><b>창 모드</b><small>창으로 띄운다. 마우스는 창 안에 머문다</small></button>
     </div>
     <h2 class="set-h">소리</h2>
     <div id="vol-pick" class="vol-pick">
@@ -171,7 +183,7 @@
   <section id="keys-menu" class="panel retreat-sheet keys-sheet" hidden role="dialog" aria-modal="true" aria-labelledby="keys-heading">
     <h2 id="keys-heading">전투 단축키</h2>
     <p>보는 동안 전투가 멈춥니다</p>
-    <dl class="keys-list"><dt>화면 이동</dt><dd>마우스를 화면 가장자리로 · 방향키 · 가운데 버튼 끌기</dd><dt>확대 / 축소</dt><dd>마우스 휠 · + / -</dd><dt>화면 회전</dt><dd>Q / E</dd><dt>선택</dt><dd>왼쪽 클릭 · 끌어서 상자 선택</dd><dt>전체 선택</dt><dd>~ (숫자 1 왼쪽) · Ctrl+A</dd><dt>부대 선택</dt><dd>숫자 1~9</dd><dt>이동 · 공격</dt><dd>오른쪽 클릭 (적을 누르면 공격)</dd><dt>A 공격 이동</dt><dd>누른 뒤 왼쪽 클릭: 가는 길의 적과 싸움</dd><dt>M 이동</dt><dd>누른 뒤 왼쪽 클릭: 멈추지 않고 이동</dd><dt>P 순찰</dt><dd>누른 뒤 왼쪽 클릭: 두 지점을 오가며 싸움</dd><dt>S 정지</dt><dd>받은 명령을 버리고 그 자리에 섬</dd><dt>H 위치 사수</dt><dd>자리를 지키며 다가온 적만 공격</dd><dt>G 발걸음 맞춤</dt><dd>켜 두면 이동 명령마다 고른 병력이 가장 느린 병사 속도로 함께 이동</dd><dt>L 마우스 가두기</dt><dd>전체화면 + 마우스 잠금 켜기/끄기 (위쪽 네모 버튼도 같음) · Esc 길게: 해제</dd><dt>일시정지</dt><dd>Space</dd><dt>취소 · 선택 해제</dt><dd>Esc</dd></dl>
+    <dl class="keys-list"><dt>화면 이동</dt><dd>마우스를 화면 가장자리로 · 방향키 · 가운데 버튼 끌기</dd><dt>확대 / 축소</dt><dd>마우스 휠 · + / -</dd><dt>화면 회전</dt><dd>Q / E</dd><dt>선택</dt><dd>왼쪽 클릭 · 끌어서 상자 선택</dd><dt>전체 선택</dt><dd>~ (숫자 1 왼쪽) · Ctrl+A</dd><dt>부대 선택</dt><dd>숫자 1~9</dd><dt>이동 · 공격</dt><dd>오른쪽 클릭 (적을 누르면 공격)</dd><dt>A 공격 이동</dt><dd>누른 뒤 왼쪽 클릭: 가는 길의 적과 싸움</dd><dt>M 이동</dt><dd>누른 뒤 왼쪽 클릭: 멈추지 않고 이동</dd><dt>P 순찰</dt><dd>누른 뒤 왼쪽 클릭: 두 지점을 오가며 싸움</dd><dt>S 정지</dt><dd>받은 명령을 버리고 그 자리에 섬</dd><dt>H 위치 사수</dt><dd>자리를 지키며 다가온 적만 공격</dd><dt>G 발걸음 맞춤</dt><dd>켜 두면 이동 명령마다 고른 병력이 가장 느린 병사 속도로 함께 이동</dd><dt>L 마우스 가두기</dt><dd>전체화면 + 마우스 잠금 켜기/끄기 (위쪽 네모 버튼도 같음) · Esc 길게: 해제</dd><dt>일시정지</dt><dd>Space</dd><dt>Esc</dt><dd>조준 취소 → 선택 해제 → 전투 메뉴 · 열린 창 닫기</dd></dl>
     <button id="keys-close" class="primary retreat-cancel">닫기</button>
   </section>
   <div id="select-box" hidden></div>

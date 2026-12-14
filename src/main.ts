@@ -1,6 +1,7 @@
 // Screens, input and the game loop.
 import qrcode from 'qrcode-generator';
 import { registerSW } from 'virtual:pwa-register';
+import { PATCH_NOTES } from './patchnotes';
 import { HERO_LOOKS, BATTLE, COUNTERS, SHORT, type GoalKind, type EliteKind, CAMP, CAMPAIGN, HUTS, ELITES, EVENTS, FORMATIONS, FORMATION_LIST, GOALS, GOAL, MORALE, REP, type Formation, type Origin, FIELDS, FIELD_LIST, musterFor, foeTiers, lineup, HERO_LEVEL, FOES, WAVES, ORIGINS, PEOPLES, capsAt, growthStep, PERKS, PERK_LEVELS, HERO_PERKS, PROMOTIONS, REALMS, RELICS, RELIC_DROP, RELIC_LIST, ROUTE, UNITS, MASTERY, finalKind, promoteCost, type Field, type Perk, type RelicId, type UnitKind } from './data.ts';
 import { makeIsland } from './island.ts';
 import {
@@ -79,7 +80,7 @@ addEventListener('resize', () => view.resize());
 view.resize();
 if (import.meta.env.DEV) Object.assign(window, { game: { get battle() { return battle; }, get army() { return army; }, view, step, order, stop: (p: Place) => showStop(p), village: (p: Place) => showVillage(p), spoils: () => showSpoils(), promote: (s: Soldier) => openPromotion(s), shop: (p: Place) => openEquipmentShop(p), finish: (w: boolean) => finish(w), nextChapter: () => enterNextChapter(), sfx, fakeLock: (on: boolean) => { fakeLock = on; document.dispatchEvent(new Event('pointerlockchange')); } } });
 
-const SCREENS = ['title', 'settings', 'share', 'test', 'codex', 'begin', 'map', 'village', 'setup', 'tree', 'hud', 'end'] as const;
+const SCREENS = ['title', 'settings', 'notes', 'share', 'test', 'codex', 'begin', 'map', 'village', 'setup', 'tree', 'hud', 'end'] as const;
 function show(id: (typeof SCREENS)[number]) {
   // Map unit details are anchored to a map model, so never carry them across screens.
   document.querySelectorAll('.map-unit-tooltip-wrap, .gear-pop').forEach((node) => node.remove());
@@ -88,8 +89,8 @@ function show(id: (typeof SCREENS)[number]) {
   $('relic-tip').hidden = true;
   // the island's ribbon shows as the fight begins, then fades away like the chapter's on the chart
   if (fresh) { const isle = $('isle'); isle.classList.remove('announce'); requestAnimationFrame(() => requestAnimationFrame(() => isle.classList.add('announce'))); } // after the field's first heavy frames, so none of it is lost to them
-  if (id !== 'title' && id !== 'settings' && id !== 'share' && id !== 'test' && id !== 'codex' && !(id === 'tree' && treeFromTitle)) demo = false;
-  if (id !== 'title' && id !== 'settings' && id !== 'share' && id !== 'codex' && id !== 'tree') view.setShift(0);
+  if (id !== 'title' && id !== 'settings' && id !== 'notes' && id !== 'share' && id !== 'test' && id !== 'codex' && !(id === 'tree' && treeFromTitle)) demo = false;
+  if (id !== 'title' && id !== 'settings' && id !== 'notes' && id !== 'share' && id !== 'codex' && id !== 'tree') view.setShift(0);
 }
 
 // ---------- title screen: a battle plays itself behind it while the camera drifts round ----------
@@ -246,7 +247,28 @@ for (const b of $('glow-pick').querySelectorAll<HTMLElement>('button')) b.onclic
   try { localStorage.setItem('isles-hitglow', HIT_GLOW.on ? '1' : '0'); } catch { /* storage blocked: this visit only */ }
   glowPick();
 };
-$('settings-btn').onclick = () => { uiPick(); handPick(); glowPick(); show('settings'); };
+// The Windows app's screen: fullscreen unless 설정 says window; the pointer is always held inside the game
+let winFull = localStorage.getItem('isles-window') !== 'window';
+const winPick = () => { for (const b of $('win-pick').querySelectorAll<HTMLElement>('button')) b.setAttribute('aria-checked', String((b.dataset.win === 'full') === winFull)); };
+async function appScreen() {
+  const { getCurrentWindow } = await import('@tauri-apps/api/window');
+  const w = getCurrentWindow();
+  await w.setFullscreen(winFull).catch(() => {});
+  await w.setCursorGrab(true).catch(() => {});
+}
+if ('__TAURI_INTERNALS__' in window) {
+  document.documentElement.classList.add('app');
+  for (const el of document.querySelectorAll<HTMLElement>('.app-only')) el.hidden = false;
+  for (const b of $('win-pick').querySelectorAll<HTMLElement>('button')) b.onclick = () => {
+    winFull = b.dataset.win === 'full';
+    localStorage.setItem('isles-window', winFull ? 'full' : 'window');
+    winPick();
+    void appScreen();
+  };
+  void appScreen();
+  addEventListener('focus', () => void appScreen()); // back from another program: hold the pointer again
+}
+$('settings-btn').onclick = () => { uiPick(); handPick(); glowPick(); winPick(); show('settings'); };
 $('map-home').onclick = () => showTitle(); // the run is saved: 이어하기 brings it back
 // Reliable manual PWA updates: explicitly activate the waiting worker, then reload on controller change.
 let swRegistration: ServiceWorkerRegistration | undefined;
@@ -406,6 +428,12 @@ $('share-copy').onclick = async () => {
 $('share-close').onclick = () => show('title');
 $('title-codex').onclick = () => { show('codex'); renderCodex(); };
 $('codex-close').onclick = () => show('title');
+$('notes-btn').onclick = () => {
+  $('notes-list').replaceChildren(...PATCH_NOTES.map((n) => el('article', { className: 'note' },
+    el('h2', {}, `v${n.v}`), el('ul', {}, ...n.items.map((t) => el('li', {}, t))))));
+  show('notes');
+};
+$('notes-close').onclick = () => show('title');
 
 // ---------- the codex: every hero with its skill choices, every kind of the dead by tier ----------
 /** One piece of equipment's picture (public/assets/equipment/<id>.webp). */
@@ -2074,9 +2102,6 @@ $('retreat-title').onclick = () => {
   keep('here');
   showTitle();
 };
-addEventListener('keydown', (e) => {
-  if (e.key === 'Escape' && !retreatMenu.hidden) $('retreat-cancel').click();
-});
 let coachStep = -1; // -1: no guide showing
 const coachSaw = { ordered: false, looked: false };
 function coach(step: number) {
@@ -2489,6 +2514,45 @@ function formMenu() {
 }
 $('cards').addEventListener('click', (e) => { if (justDragged) { justDragged = false; e.stopPropagation(); e.preventDefault(); } }, true);
 
+// Esc, as in most games: it closes the topmost popup, else steps back a screen; in a fight it drops the order being
+// aimed, then the selection, then opens the battle menu (the retreat sheet), and Esc again closes it
+const visible = (el: Element | null): el is HTMLElement => !!el && !(el as HTMLElement).hidden && el.getClientRects().length > 0;
+const lastOf = (sel: string) => { const all = [...document.querySelectorAll(sel)].filter(visible); return all[all.length - 1] as HTMLElement | undefined; };
+const BACK: Partial<Record<typeof SCREENS[number], string>> = {
+  settings: 'settings-close', notes: 'notes-close', share: 'share-close', test: 'test-close', codex: 'codex-close', tree: 'tree-close',
+  begin: 'begin-back', setup: 'back', village: 'leave', map: 'map-home',
+};
+function escape(): boolean {
+  const form = document.getElementById('form-menu');
+  if (form) { form.remove(); return true; }
+  const card = lastOf('.unit-card-wrap');
+  if (card) { card.remove(); return true; }
+  const ask = lastOf('.game-confirm-overlay');
+  if (ask) { (ask.querySelector<HTMLElement>('.game-confirm-cancel') ?? ask.querySelector<HTMLElement>('button'))?.click(); return true; }
+  const sheet = lastOf('.promotion-overlay');
+  if (sheet) { sheet.click(); return true; } // a click on its backdrop closes it
+  if (!keysMenu.hidden) { showKeys(false); return true; }
+  if (!retreatMenu.hidden) { $('retreat-cancel').click(); return true; }
+  if (fighting) {
+    if (aiming) { aim(null); return true; }
+    if (view.selected.size) { select([]); return true; }
+    if (testing) { const q = $('test-quit'); if (!q.hidden) q.click(); return true; }
+    if (!tutorial) $('retreat-flag').click();
+    return true;
+  }
+  for (const id of SCREENS) {
+    const b = BACK[id];
+    if (b && !$(id).hidden) { const btn = $(b); if (visible(btn) && !(btn as HTMLButtonElement).disabled) btn.click(); return true; }
+  }
+  return false;
+}
+addEventListener('keydown', (e) => {
+  if (e.key !== 'Escape' || e.repeat) return;
+  const t = e.target as HTMLElement | null;
+  if (t && ['INPUT', 'TEXTAREA', 'SELECT'].includes(t.tagName)) { t.blur(); return; }
+  if (escape()) { e.preventDefault(); e.stopImmediatePropagation(); }
+}, true);
+
 // Keyboard controls for desktop RTS play.
 const held = new Set<string>();
 addEventListener('keydown', (e) => {
@@ -2496,7 +2560,7 @@ addEventListener('keydown', (e) => {
   const target = e.target as HTMLElement | null;
   if (target && (target.isContentEditable || ['INPUT','TEXTAREA','SELECT'].includes(target.tagName))) return;
   const k = e.key.toLowerCase();
-  if (!keysMenu.hidden) { if (e.key === 'Escape' || k === '?' || e.key === 'Enter') { e.preventDefault(); showKeys(false); } return; } // the sheet open: keys only close it
+  if (!keysMenu.hidden) { if (k === '?' || e.key === 'Enter') { e.preventDefault(); showKeys(false); } return; } // the sheet open: keys only close it
   if (e.code === 'Backquote') { e.preventDefault(); select(allies().map((u) => u.id)); return; } // 물결표 키(숫자 1 왼쪽): 전체 부대
   if ((e.ctrlKey || e.metaKey) && k === 'a') { e.preventDefault(); select(allies().map((u) => u.id)); return; }
   if (e.key.startsWith('Arrow')) { e.preventDefault(); held.add(e.key); return; }
@@ -2508,7 +2572,6 @@ addEventListener('keydown', (e) => {
   else if (k === 's') stopSelected();
   else if (k === 'q') view.rotate(-1);
   else if (k === 'e') view.rotate(1);
-  else if (e.key === 'Escape') { if (aiming) aim(null); else select([]); }
   else if (k === 'h') toggleHold();
   else if (k === 'g') togglePace();
   else if (k === 'l' && !lockBtn.hidden) lockBtn.click(); // 마우스 가두기 (전체화면 + 잠금) 켜기/끄기
@@ -2551,26 +2614,14 @@ const locked = () => fakeLock || document.pointerLockElement === canvas;
 type KeyboardLock = { lock?: (keys: string[]) => Promise<void>; unlock?: () => void };
 const kb = () => (navigator as Navigator & { keyboard?: KeyboardLock }).keyboard;
 lockBtn.hidden = coarse || !('requestPointerLock' in canvas);
-if ('__TAURI_INTERNALS__' in window) lockBtn.hidden = false;
+if ('__TAURI_INTERNALS__' in window) lockBtn.hidden = true;
 function requestLock() {
   if (!lockMode || !fighting || locked() || !document.fullscreenElement) return;
   vc.x = mouse.x || innerWidth / 2; vc.y = mouse.y || innerHeight / 2;
   try { const r = canvas.requestPointerLock() as unknown as Promise<void> | undefined; r?.catch?.(() => {}); } catch { /* too soon after an Esc: the next click tries again */ }
 }
-// The Windows app (Tauri) keeps the real pointer in its own window: the OS confines it, so there is no fake cursor and no lag
-const app = '__TAURI_INTERNALS__' in window;
-let grabbed = false;
-async function appGrab(on: boolean, full?: boolean) {
-  if (grabbed === on && full === undefined) return;
-  grabbed = on;
-  const { getCurrentWindow } = await import('@tauri-apps/api/window');
-  const w = getCurrentWindow();
-  if (full !== undefined) await w.setFullscreen(full).catch(() => {});
-  await w.setCursorGrab(on).catch(() => {});
-}
 async function startLock() {
   lockMode = true;
-  if (app) { lockBtn.classList.add('on'); await appGrab(fighting, true); toast('마우스 가두기: L 키로 풀어요'); return; }
   try { if (!document.fullscreenElement) await document.documentElement.requestFullscreen({ navigationUI: 'hide' }); } catch { lockMode = false; toast('전체화면을 열 수 없어요'); return; }
   try { await kb()?.lock?.(['Escape']); } catch { /* Firefox, Safari: Esc lets go of the lock */ }
   requestLock();
@@ -2580,7 +2631,6 @@ async function startLock() {
 function endLock() {
   lockMode = false;
   lockBtn.classList.remove('on');
-  if (app) { void appGrab(false, false); return; }
   kb()?.unlock?.();
   if (document.pointerLockElement) document.exitPointerLock();
   if (document.fullscreenElement) document.exitFullscreen().catch(() => {});
@@ -2701,9 +2751,7 @@ function frame(now: number) {
     if ((hudTick -= real) <= 0) { updateHud(); hudTick = 0.1; }
     keyPan(real);
     coachTick();
-    if (app && lockMode && !grabbed) void appGrab(true);
   } else {
-    if (app && grabbed) void appGrab(false);
     if (aiming) aim(null);
     if (!keysMenu.hidden) { keysMenu.hidden = true; }
     if (document.pointerLockElement) document.exitPointerLock(); // off the field the real pointer is back (fullscreen stays)

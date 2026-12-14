@@ -1,7 +1,8 @@
 name: Windows app
 
-# Every version that reaches main is built into a Windows installer and published as the latest release.
-# The installed game checks that release on start and installs a newer one by itself.
+# Every version that reaches main is built into the single-file Windows game (no installer) and published as the latest
+# release. The game checks that release on start and replaces itself with a newer one.
+# The installer is no longer built: installed copies stay on their version until it is brought back.
 on:
   push:
     branches: [main]
@@ -29,25 +30,19 @@ jobs:
           workspaces: src-tauri -> target
       - run: npm ci
       - run: npm test
-      - uses: tauri-apps/tauri-action@v0
-        env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        with:
-          tagName: app-v__VERSION__
-          releaseName: 망자의 군도 v__VERSION__
-          releaseBody: |
-            무설치판: Isles_portable.exe 하나만 받아 바로 실행하세요.
-            설치판: Isles_..._x64-setup.exe 를 받아 설치하세요.
-            어느 쪽이든 켤 때마다 새 버전을 확인해 스스로 업데이트합니다.
-          releaseDraft: false
-          prerelease: false
-          assetNamePattern: Isles_[version]_[arch][setup][ext]
-      # The same game as one file that runs without installing (it needs WebView2, which Windows 10 and 11 have)
-      - name: Upload the single-file game
+      - run: npx tauri build --no-bundle
+      # one file that runs without installing (it needs WebView2, which Windows 10 and 11 have)
+      - name: Publish the single-file game
         shell: bash
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           v=$(node -p "require('./package.json').version")
           cp src-tauri/target/release/isles.exe Isles_portable.exe
-          gh release upload "app-v$v" Isles_portable.exe --clobber
+          if gh release view "app-v$v" >/dev/null 2>&1; then
+            gh release upload "app-v$v" Isles_portable.exe --clobber
+          else
+            gh release create "app-v$v" Isles_portable.exe --target "$GITHUB_SHA" --latest \
+              --title "망자의 군도 v$v" \
+              --notes "Isles_portable.exe 하나만 받아 바로 실행하세요. 켤 때마다 새 버전을 확인해 스스로 업데이트합니다."
+          fi
