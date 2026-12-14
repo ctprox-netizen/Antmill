@@ -203,6 +203,25 @@ function confirmNewExpedition(): Promise<boolean> {
     accept.focus();
   });
 }
+/** Windows app, title screen, Esc: 게임을 종료할까요? Yes closes the game (the run is already saved at the title). */
+function confirmQuit() {
+  if (document.querySelector('.game-confirm-overlay')) return;
+  const overlay = el('div', { className: 'game-confirm-overlay' });
+  const dialog = el('section', { className: 'game-confirm-dialog', role: 'dialog', ariaModal: 'true', ariaLabel: '게임 종료 확인' });
+  const no = el('button', { type: 'button', className: 'game-confirm-cancel' }, '아니요');
+  const yes = el('button', { type: 'button', className: 'primary game-confirm-accept' }, '예');
+  no.onclick = () => overlay.remove();
+  yes.onclick = async () => {
+    const { getCurrentWindow } = await import('@tauri-apps/api/window');
+    await getCurrentWindow().close();
+  };
+  overlay.addEventListener('click', (event) => { if (event.target === overlay) overlay.remove(); });
+  dialog.append(el('div', { className: 'game-confirm-crest', ariaHidden: 'true' }, '⚓'), el('h2', {}, '종료하시겠습니까?'),
+    el('p', {}, '진행 상황은 저장되어 있습니다.'), el('div', { className: 'game-confirm-actions' }, no, yes));
+  overlay.append(dialog);
+  document.body.append(overlay);
+  yes.focus();
+}
 $('new-run').onclick = async () => {
   if (!load(localStorage) || await confirmNewExpedition()) startNewMap();
 };
@@ -2566,6 +2585,7 @@ function escape(): boolean {
     if (!tutorial) $('retreat-flag').click();
     return true;
   }
+  if (!$('title').hidden && '__TAURI_INTERNALS__' in window) { confirmQuit(); return true; }
   for (const id of SCREENS) {
     const b = BACK[id];
     if (b && !$(id).hidden) { const btn = $(b); if (visible(btn) && !(btn as HTMLButtonElement).disabled) btn.click(); return true; }
