@@ -2739,7 +2739,7 @@ function aim(mode: Aim | null) {
   aiming = mode;
   canvas.classList.toggle('aiming', !!mode);
   vcursor.classList.toggle('aiming', !!mode);
-  if (mode) toast(mode === 'attack' ? '공격 이동: 목표 지점을 클릭' : mode === 'move' ? '이동: 목표 지점을 클릭' : '순찰: 반환 지점을 클릭');
+  if (mode && !('__TAURI_INTERNALS__' in window)) toast(mode === 'attack' ? '공격 이동: 목표 지점을 클릭' : mode === 'move' ? '이동: 목표 지점을 클릭' : '순찰: 반환 지점을 클릭');
 }
 /** S: the selected stop where they stand. */
 function stopSelected() {
