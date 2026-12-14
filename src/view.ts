@@ -1816,8 +1816,8 @@ export { kindColor } from './figure.ts';
 // small still pictures of each kind, for the tree screen; drawn once on a renderer of their own
 let still: { r: THREE.WebGLRenderer; scene: THREE.Scene; cam: THREE.PerspectiveCamera } | null = null;
 const stills = new Map<string, string>();
-export function portrait(kind: UnitKind, tier = 0, scale = 2.4, look = 0): string {
-  const id = `${kind}${tier}${scale}${look ? `L${look}` : ''}`;
+export function portrait(kind: UnitKind, tier = 0, scale = 2.4, look = 0, px = 128): string {
+  const id = `${kind}${tier}${scale}${look ? `L${look}` : ''}${px === 128 ? '' : `@${px}`}`;
   const hit = stills.get(id);
   if (hit) return hit;
   if (!still) {
@@ -1836,6 +1836,7 @@ export function portrait(kind: UnitKind, tier = 0, scale = 2.4, look = 0): strin
     cam.position.set(0, 1, 8);
     still = { r, scene, cam };
   }
+  if (still.r.domElement.width !== px) still.r.setSize(px, px); // a bigger picture for a big slot (승급 화면)
   const f = new Figure(kind, tier, look);
   f.root.scale.setScalar(scale);
   f.root.rotation.y = 0.5;

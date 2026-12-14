@@ -1,4 +1,5 @@
 import { test } from 'node:test';
+import { save, load } from './save.ts';
 import assert from 'node:assert/strict';
 import { linked, makeIsland, steps } from './island.ts';
 import { nextChapter, heroFace, offeredFace, nextHeroSquad, nextSquad, squadOf, SQUADS, campaignWon, learn, perkChoice, newArmy, rollStart, heroPower, promote, settle, hire, hireCost, rankOf, joinHero, PRISONERS, makeCamp, meet, canChoose, promotions, randomBand, type Army } from './army.ts';
@@ -1222,7 +1223,7 @@ test('진형: only the shape changes; a wall stands wide and shallow, 산개 far
   assert.ok(loose.gap > wall.gap * 1.5, `loose gap ${loose.gap.toFixed(2)} wall ${wall.gap.toFixed(2)}`);
 });
 
-test('부대: a new soldier joins 1부대, moves on 1→2→3→대기→1, and stands in its squad in the fight (대기 stays at camp); a hero only if put in one', () => {
+test('부대: a new soldier joins 1부대, moves on 1→2→3→대기→1, and stands in its squad in the fight (대기 stays at camp); a hero is formed the same way', () => {
   const army = start('coast', 1, 4);
   army.gold = 1000;
   while (army.soldiers.length < 6 && hire(army, village('coast')));
@@ -1238,14 +1239,22 @@ test('부대: a new soldier joins 1부대, moves on 1→2→3→대기→1, and 
   const b = startBattle(makeIsland(4), army, 4);
   const sq = (id: number) => b.units.find((u) => u.armyId === id && !u.hero)!.squad;
   assert.equal(sq(a.id), 2); assert.equal(sq(c.id), 3); assert.equal(sq(army.soldiers[2].id), 1);
-  assert.ok(b.units.filter((u) => u.hero).every((u) => u.squad === undefined), 'a hero stands apart unless put in one');
-  // a hero goes 따로→1→2→3→따로
+  assert.ok(b.units.filter((u) => u.hero).every((u) => u.squad === 1), 'a hero starts in 1부대');
+  // a hero is formed as a soldier: 1→2→3→대기→1, and 대기 stays at camp
   const h = army.heroes[0];
-  nextHeroSquad(h); assert.equal(h.squad, 1);
-  nextHeroSquad(h); nextHeroSquad(h); nextHeroSquad(h); assert.equal(h.squad, 0);
+  nextHeroSquad(h); assert.equal(h.squad, 2);
+  nextHeroSquad(h); assert.equal(h.squad, 3);
+  nextHeroSquad(h); assert.equal(h.squad, 0);
+  assert.ok(!startBattle(makeIsland(4), army, 4).units.some((u) => u.hero && u.armyId === h.id), 'a hero at camp stays behind');
   nextHeroSquad(h); nextHeroSquad(h);
   const b2 = startBattle(makeIsland(4), army, 4);
   assert.equal(b2.units.find((u) => u.hero && u.armyId === h.id)!.squad, 2);
+  // an older save: a hero that stood apart (squad 0 or none) comes back in 1부대, not at camp
+  const store = new Map<string, string>();
+  const mem = { getItem: (k: string) => store.get(k) ?? null, setItem: (k: string, v: string) => void store.set(k, v), removeItem: (k: string) => void store.delete(k) };
+  h.squad = 0; delete army.heroSquads;
+  save(mem, army, 'map');
+  assert.equal(load(mem)!.army.heroes[0].squad, 1);
 });
 
 test('장수: each kind comes under one of five names and five colours, drawn when it joins; the fight wears the colour', () => {

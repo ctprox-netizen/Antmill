@@ -5,7 +5,7 @@ import { EQUIPMENT, rollEquipmentReward, type EquipmentId } from './equipment.ts
 import { finished, makeRoute, realmOf, type HireSlot, type Place, type Route } from './route.ts';
 
 export interface Soldier { id: number; kind: UnitKind; xp: number; star?: boolean; form?: Formation; squad?: number; hurt?: boolean; equipment?: EquipmentId } // star: 숙련 ★; squad: 부대 1..SQUADS, 0 대기 (none: 1부대); hurt: 부상 // soldiers are nameless
-export interface Hero { id: number; name: string; kind: HeroKind; level: number; xp: number; perks: Perk[]; form?: Formation; squad?: number; look?: number; hurt?: boolean } // squad: 0/none = 따로; look: HERO_LOOKS index (none: 0)
+export interface Hero { id: number; name: string; kind: HeroKind; level: number; xp: number; perks: Perk[]; form?: Formation; squad?: number; look?: number; hurt?: boolean } // squad: 부대 1..SQUADS, 0 대기 (none: 1부대), as a soldier; look: HERO_LOOKS index (none: 0)
 export interface Army {
   heroes: Hero[];
   soldiers: Soldier[];
@@ -20,6 +20,7 @@ export interface Army {
   offer?: RelicId[]; // an elite's spoils, still to choose from (kept in the save, so a reload does not lose them)
   formation?: Partial<Record<UnitKind, Formation>>; // 진형 by kind: only in 0.70–0.71 saves (each soldier and hero now holds its own)
   rep?: Partial<Record<Origin, number>>; // 출신 평판
+  heroSquads?: boolean; // heroes are formed like soldiers (0.139): in older saves a hero's squad 0 meant 'apart, but fighting'
 }
 
 export const HERO_POOL: Omit<Hero, 'level' | 'xp' | 'perks'>[] = [
@@ -54,7 +55,7 @@ export function randomBand(seed: number): Army {
 export function newArmy(heroId: number, kinds: UnitKind[], seed: number, face?: HeroFace): Army {
   const army: Army = {
     heroes: [], soldiers: [],
-    gold: CAMPAIGN.startGold, island: 1, route: makeRoute(seed, 1), seed, nextId: 100, rand: rng(seed), relics: [], equipmentInventory: {},
+    gold: CAMPAIGN.startGold, island: 1, route: makeRoute(seed, 1), seed, nextId: 100, rand: rng(seed), relics: [], equipmentInventory: {}, heroSquads: true,
   };
   joinHero(army, heroId, face ?? offeredFace(army, heroId));
   for (const k of kinds) addRecruit(army, k);
@@ -119,7 +120,9 @@ export function nextSquad(s: Soldier) { s.squad = (squadOf(s) + 1) % (SQUADS + 1
 /** 출전: soldiers not waiting at camp. */
 export const mustered = (army: Army) => army.soldiers.filter((s) => squadOf(s) > 0);
 /** A hero stands apart (0) or in a squad: 따로→1→2→3→따로. */
-export function nextHeroSquad(h: Hero) { h.squad = ((h.squad ?? 0) + 1) % (SQUADS + 1); }
+export function nextHeroSquad(h: Hero) { h.squad = (heroSquadOf(h) + 1) % (SQUADS + 1); }
+/** A hero's 부대, as a soldier's: 0 waits at camp. */
+export const heroSquadOf = (h: Hero) => h.squad ?? 1;
 
 function addRecruit(army: Army, kind: UnitKind) {
   const s: Soldier = { id: army.nextId++, kind, xp: 0, ...(mustered(army).length >= capsOf(army).muster ? { squad: 0 } : {}) }; // a full muster: it waits at camp
