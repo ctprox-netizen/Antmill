@@ -403,3 +403,8 @@ The formation is set with a 진형 button beside 전체 in the battle cards, for
 - 자동 업데이트: 앱은 켤 때마다 최신 릴리스를 보고, 더 새 버전이면 이 저장소 릴리스에서만 설치 파일을 받아 조용히 설치하고 게임을 다시 연다. 앱에서는 서비스 워커와 '업데이트 확인' 버튼이 없다.
 - 마우스 가두기(앱): 가짜 커서 대신 창을 전체화면으로 하고 운영체제가 진짜 커서를 창 안에 가둔다(지연 없음). 전투 밖에서는 풀리고, L 키나 버튼으로 끈다.
 - 서명 없는 설치 파일이라 Windows가 처음에 '알 수 없는 게시자'라고 경고한다(추가 정보 → 실행). 앱 저장은 웹판 저장과 따로다.
+
+## 0.136.1 무설치판
+- 릴리스에 설치 없이 바로 실행하는 `Isles_portable.exe`(파일 하나)도 함께 올린다. 고정 주소: https://github.com/ctprox-netizen/Antmill/releases/latest/download/Isles_portable.exe
+- 무설치판도 켤 때마다 최신 릴리스를 보고, 새 버전이면 자기 exe를 새 것으로 바꾼 뒤 다시 켠다(옛 파일은 .old로 비켜났다가 다음 실행 때 지운다). 옆에 uninstall.exe가 있으면 설치판으로 보고 설치 파일로 업데이트한다.
+- 저장은 exe 위치와 상관없이 사용자 폴더(AppData)에 남는다.

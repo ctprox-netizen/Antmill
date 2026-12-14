@@ -268,10 +268,11 @@ async function appUpdate() {
     if (!r.ok) return;
     const rel = await r.json() as { tag_name: string; assets: { name: string; browser_download_url: string }[] };
     const v = rel.tag_name.replace(/^app-v/, '');
-    const setup = rel.assets.find(a => a.name.endsWith('-setup.exe'));
-    if (!setup || !newer(v, __VERSION__)) return;
-    updateStatus.textContent = `새 버전 v${v} 설치 중… 잠시 후 게임이 다시 열립니다`;
     const { invoke } = await import('@tauri-apps/api/core');
+    const portable = await invoke<boolean>('is_portable'); // the single exe replaces itself, the installed game reinstalls
+    const setup = rel.assets.find(a => (portable ? a.name === 'Isles_portable.exe' : a.name.endsWith('-setup.exe')));
+    if (!setup || !newer(v, __VERSION__)) return;
+    updateStatus.textContent = `새 버전 v${v} 받는 중… 잠시 후 게임이 다시 열립니다`;
     await invoke('install_update', { url: setup.browser_download_url });
   } catch {
     updateStatus.textContent = '';
