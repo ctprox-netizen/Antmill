@@ -510,7 +510,7 @@ const RAIDERS: UnitKind[] = ['raider', 'javelinRaider', 'bowRaider', 'shieldRaid
 /** Every foe kind: these come in tiers. */
 const FOE_KINDS = [...DEAD, ...RAIDERS];
 /** The whole promotion tree on one page: scaled to the space it has, shrunk on a phone, grown (to a point) on a wide screen. */
-function fitTree(box: HTMLElement | null, space: HTMLElement | null = box, fill = 1) {
+function fitTree(box: HTMLElement | null, space: HTMLElement | null = box, fill = 1, cap = Infinity) {
   const root = box?.querySelector<HTMLElement>(':scope > .br');
   if (!box || !space || !root || !space.clientWidth) return;
   root.style.zoom = '1';
@@ -528,12 +528,34 @@ function fitTree(box: HTMLElement | null, space: HTMLElement | null = box, fill 
     if ((w * fill - 12) / root.scrollWidth >= Math.min(1.8, byHeight)) break;
     root.style.removeProperty('--step');
   }
-  const k = fit();
+  const k = Math.min(cap, fit());
   root.style.zoom = Math.abs(k - 1) > .02 ? k.toFixed(3) : '';
 }
+/** One size for every people's tree in a space: the zoom the largest of them gets, so no tree's cards come out bigger than another's. */
+const sharedZoom = new Map<string, number>();
+function originCap(box: HTMLElement, space: HTMLElement, fill: number) {
+  const key = `${box.id || box.className}:${space.clientWidth}x${space.clientHeight}:${fill}`;
+  if (!space.clientWidth) return Infinity;
+  let cap = sharedZoom.get(key);
+  if (cap === undefined) {
+    const kept = [...box.childNodes];
+    cap = Infinity;
+    for (const o of Object.keys(ORIGINS) as (keyof typeof ORIGINS)[]) {
+      box.replaceChildren(treeOf(o));
+      fitTree(box, space, fill);
+      cap = Math.min(cap, Number(box.querySelector<HTMLElement>(':scope > .br')?.style.zoom || 1));
+    }
+    box.replaceChildren(...kept);
+    sharedZoom.set(key, cap);
+  }
+  return cap;
+}
 function fitCodexTree() {
-  if (!$('codex').hidden) fitTree($('codex-body').querySelector<HTMLElement>('.tree'), $('codex-body'), .9); // a margin each side, so it sits in the middle
-  if (!$('tree').hidden) fitTree($('tree-body'));
+  if (!$('codex').hidden) {
+    const box = $('codex-body').querySelector<HTMLElement>('.tree');
+    fitTree(box, $('codex-body'), .9, box && codexTab === 'units' ? originCap(box, $('codex-body'), .9) : Infinity); // a margin each side, so it sits in the middle
+  }
+  if (!$('tree').hidden) fitTree($('tree-body'), $('tree-body'), 1, originCap($('tree-body'), $('tree-body'), 1));
 }
 window.addEventListener('resize', () => requestAnimationFrame(fitCodexTree));
 function renderCodex() {
@@ -551,7 +573,7 @@ function renderCodex() {
     $('codex-sub').hidden = false;
     $('codex-sub').replaceChildren(...originTabs(renderCodex));
     $('codex-body').replaceChildren(el('div', { className: 'tree' }, treeOf(treeOrigin)));
-    requestAnimationFrame(fitCodexTree);
+    fitCodexTree(); requestAnimationFrame(fitCodexTree); // at once (no frame drawn at the wrong size), and again once shown
   } else if (codexTab === 'relics') {
     // every relic: those ever taken on this device show what they are, the rest only their shape
     const seen = seenRelics(localStorage);
@@ -622,7 +644,7 @@ function renderCodex() {
     const chain = (k: UnitKind) => node(k, 1, [node(k, 2, [node(k, 3)])]);
     const kinds = (north ? RAIDERS : DEAD).filter((k) => k !== boss).sort((x, y) => (WAVES.from[x] ?? 0) - (WAVES.from[y] ?? 0));
     $('codex-body').replaceChildren(el('div', { className: 'tree' }, node(boss, 1, kinds.map(chain))));
-    requestAnimationFrame(fitCodexTree);
+    fitCodexTree(); requestAnimationFrame(fitCodexTree); // at once (no frame drawn at the wrong size), and again once shown
   }
   $('codex-body').scrollTop = 0;
 }
@@ -1578,7 +1600,7 @@ $('tree-close').onclick = () => { const back = treeBack; treeBack = null; if (ba
 function renderTree() {
   $('tree-tabs').replaceChildren(...originTabs(renderTree));
   $('tree-body').replaceChildren(treeOf(treeOrigin));
-  requestAnimationFrame(fitCodexTree);
+  fitCodexTree(); requestAnimationFrame(fitCodexTree); // at once (no frame drawn at the wrong size), and again once shown
 }
 const originTabs = (redo: () => void) => (Object.keys(ORIGINS) as (keyof typeof ORIGINS)[]).map((o) =>
   el('button', { className: o === treeOrigin ? 'on' : '', onclick: () => { treeOrigin = o; redo(); } }, crest(o, 'tab-crest'), ORIGINS[o].name));
