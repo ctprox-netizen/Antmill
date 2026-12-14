@@ -34,3 +34,6 @@ Design decisions: `docs/design.md`. UI text is Korean.
   weapon, shield, cape, gold), baked once per kind into vertex-coloured meshes, animated by moving the body and arms in code.
 - `public/models/*.glb` (trees, rock) come from the KayKit Medieval Hexagon pack (CC0, Kay Lousberg).
   `npm run assets -- <folder>` rebuilds them from a clone of `KayKit-Game-Assets/KayKit-Medieval-Hexagon-Pack-1.0`.
+
+## 패치 노트
+- 버전을 올려 내보낼 때마다 `src/patchnotes.ts`의 `PATCH_NOTES` 맨 앞에 그 버전 항목을 넣는다: 플레이어가 읽을 한국어 요약 몇 줄(메인 화면 '패치 노트'에서 보인다).

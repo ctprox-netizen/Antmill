@@ -670,10 +670,10 @@ export class Figure {
   get attackStyle(): Move | null { return this.move; }
   /** Took a blow: flash, get shoved back, and flinch or (with a shield) brace behind it. */
   /** A nearby collision rattles the line without applying damage or a gameplay stun. */
-  jolt() { this.knock = Math.max(this.knock, 0.075); }
+  jolt() { this.knock = Math.max(this.knock, 0.045); }
   hurt(heavy: boolean, ranged = false, side = 0) {
     this.flash = ranged ? 0.72 : 1;
-    this.knock = Math.max(this.knock, heavy ? 0.38 : ranged ? 0.1 : 0.17);
+    this.knock = Math.max(this.knock, heavy ? 0.24 : ranged ? 0.06 : 0.1);
     this.hitSide = Math.sign(side);
     // Shield users sometimes catch the blow on the shield; heavy hits can still break their stance.
     if (this.busy <= 0 || heavy) this.play(!ranged && this.shield && !heavy && Math.random() < 0.72 ? 'guard' : 'hit');
@@ -1084,7 +1084,7 @@ export class Figure {
         }
         case 'hit': {
           const recoil = 1 - ease(k);
-          body.rotation.x -= (this.move === 'hit' ? 0.35 : 0) * recoil;
+          body.rotation.x -= (this.move === 'hit' ? 0.24 : 0) * recoil;
           body.rotation.z += this.hitSide * 0.22 * recoil + 0.08 * recoil * Math.sin(this.seed);
           body.rotation.y += this.hitSide * 0.12 * recoil;
           sy *= 1 - (0.08 + (this.hitSide ? 0.025 : 0)) * recoil;
