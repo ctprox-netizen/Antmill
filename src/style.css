@@ -6020,3 +6020,52 @@ html.app canvas.aiming { cursor: url("data:image/svg+xml,%3Csvg xmlns='http://ww
 [data-ui="wood"] .keys-sheet { padding: 36px 48px 32px; }
 @media (max-height: 520px) { [data-ui="wood"] .keys-sheet { padding: 20px 30px 16px; } }
 html.app .web-only { display: none; }
+
+/* 승급 화면 (카드형): the figure fills the top of each card, stat bars, abilities, and the line it leads to */
+.promotion-dialog.promo2 { width: min(1240px, 100%); max-height: calc(100dvh - 16px); overflow-y: auto; }
+[data-ui="wood"] .promotion-overlay .promotion-dialog.promo2 { padding: 30px 40px 28px; }
+.promo2 .promo-head { text-align: left; border-bottom: 0; padding-bottom: 10px; }
+.promo2 .promo-head h2 { font-size: clamp(18px, 2.2vw, 26px); }
+.promo2 .promo-head p { font-size: 13px; }
+.promo2-cards { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; align-items: start; }
+.promo2-cards.n1 { grid-template-columns: minmax(0, 400px); justify-content: center; }
+.promo2-cards.n2 { grid-template-columns: repeat(2, minmax(0, 400px)); justify-content: center; }
+.promo2-card { display: block; width: 100%; padding: 0; text-align: left; border-radius: 12px; overflow: hidden; border: 3px solid #5e4528; background: #1c130b; color: #f3dfb6; min-height: 0; transition: transform .12s, box-shadow .12s; }
+.promo2-card:hover { border-color: #8a6a3a; }
+.promo2-card.selected { border-color: #f0c560; box-shadow: 0 0 26px #f0c56066; transform: translateY(-5px); }
+.promo2-figure { position: relative; height: clamp(150px, 30vh, 320px); background: radial-gradient(circle at 50% 55%, #5a3a24, #140d07 75%); }
+.promo2-card.ranged .promo2-figure { background: radial-gradient(circle at 50% 55%, #3d4a5a, #140d07 75%); }
+.promo2-figure img { position: absolute; left: 50%; top: 4px; height: 100%; transform: translateX(-50%); }
+.promo2-name { position: absolute; left: 0; right: 0; bottom: 0; padding: 24px 14px 8px; background: linear-gradient(transparent, #140d07ee); display: grid; }
+.promo2-name b { font-size: 22px; color: #f7d98f; }
+.promo2-name small { font-size: 13px; color: #c9b58e; }
+.promo2-flag { position: absolute; top: 10px; right: 10px; padding: 2px 10px; border-radius: 10px; background: #00000088; color: #e8d6ae; font-weight: 700; font-size: 12px; }
+.promo2-card.selected .promo2-flag { background: #f0c560; color: #2a1a0a; }
+.promo2-stats { display: grid; gap: 4px; padding: 10px 14px 4px; }
+.promo2-stat { display: grid; grid-template-columns: 62px 1fr 70px; align-items: center; gap: 8px; font-size: 13px; }
+.promo2-stat > span:first-child { color: #c9b58e; }
+.promo2-bar { display: block; height: 7px; border-radius: 4px; background: #00000066; overflow: hidden; }
+.promo2-bar i { display: block; height: 100%; background: linear-gradient(90deg, #b98a3a, #f0cf7a); }
+.promo2-val { text-align: right; white-space: nowrap; }
+.promo2-val b { color: #f3dfb6; }
+.promo2-val .up { color: #7fd36b; } .promo2-val .down { color: #ff8a6a; } .promo2-val .same { color: #9c8a68; }
+.promo2-traits { display: flex; flex-wrap: wrap; gap: 5px; padding: 6px 14px 8px; }
+.promo2-traits span { padding: 3px 9px; border-radius: 12px; background: #e8b54a22; border: 1px solid #e8b54a66; font-size: 12px; line-height: 1.3; }
+.promo2-line { display: grid; gap: 4px; margin: 0 10px 10px; padding: 6px 8px; border-radius: 8px; background: #00000055; }
+.promo2-line > small { color: #9c8a68; font-size: 11px; font-weight: 700; }
+.promo2-line.end > small { font-weight: 400; }
+.promo2-branch { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 6px; }
+.promo2-branch em { font-style: normal; color: #e8b54a; font-size: 12px; }
+.promo2-chip { display: inline-flex; align-items: center; gap: 2px; font-size: 11.5px; color: #e8d6ae; white-space: nowrap; }
+.promo2-chip img { width: 24px; height: 24px; }
+@media (max-height: 620px) {
+  [data-ui="wood"] .promotion-overlay .promotion-dialog.promo2 { padding: 18px 24px 16px; }
+  .promo2 .promo-head { padding-bottom: 4px; } .promo2 .promo-head p { font-size: 11px; }
+  .promo2-cards { gap: 10px; }
+  .promo2-name b { font-size: 17px; } .promo2-name { padding: 16px 10px 5px; }
+  .promo2-stats { gap: 1px; padding: 6px 10px 2px; } .promo2-stat { font-size: 11px; grid-template-columns: 52px 1fr 58px; gap: 5px; }
+  .promo2-traits span { font-size: 10.5px; padding: 2px 7px; } .promo2-chip { font-size: 10px; } .promo2-chip img { width: 18px; height: 18px; }
+}
+.promo2 .promo-head { position: relative; }
+.promo2-close { display: none; position: absolute; top: 0; right: 0; min-height: 36px; width: 36px; padding: 0; }
+@media (pointer: coarse) { .promo2-close { display: block; } } /* no Esc key on a touch screen */

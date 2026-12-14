@@ -22,7 +22,7 @@ export interface Unit {
   post: { x: number; z: number } | null; // allies: where it was told to stand
   march: boolean; // allies: walking to a new post, not stopping to fight
   form?: Formation; // 진형 (allies' soldiers)
-  squad?: number; // 부대 (allies: every soldier, a hero only if put in one)
+  squad?: number; // 부대 (allies: every soldier and hero)
   look?: number; // a hero's colour (HERO_LOOKS)
   leader?: boolean; // the dead: its wave's 우두머리; when it falls those of its wave close by stop short
   wave?: number; // the dead: which wave it rose with
@@ -216,7 +216,7 @@ export function startBattle(island: Island, army: Army, seed: number, boss = fal
   };
   // the army starts together at its camp: the heroes and the soldiers mustered (대기 stays behind); the hurt at CAMPAIGN.injury
   const home = island.camp;
-  for (const h of army.heroes) {
+  for (const h of army.heroes.filter((x) => (x.squad ?? 1) > 0)) { // a hero at camp (대기) stays behind, as a soldier
     const u = addUnit(b, 'ally', h.kind, home, true, h.id, heroPower(h) * (rel(b, 'crownHelm') ? 1.2 : 1) * (h.hurt ? CAMPAIGN.injury : 1));
     if (h.hurt) u.wounded = true;
     u.perks = new Set(h.perks);
@@ -234,7 +234,7 @@ export function startBattle(island: Island, army: Army, seed: number, boss = fal
   }
   for (const u of b.units) if (u.side === 'ally') {
     u.form = 'base'; // 진형 is chosen in the fight only: every fight starts 자유
-    u.squad = u.hero ? army.heroes.find((h) => h.id === u.armyId)?.squad || undefined : army.soldiers.find((s) => s.id === u.armyId)?.squad ?? 1;
+    u.squad = u.hero ? army.heroes.find((h) => h.id === u.armyId)?.squad ?? 1 : army.soldiers.find((s) => s.id === u.armyId)?.squad ?? 1;
     if (u.hero) u.look = army.heroes.find((h) => h.id === u.armyId)?.look;
   }
   order(b, b.units.filter((u) => u.side === 'ally').map((u) => u.id), toWorld(home), true);
