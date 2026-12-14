@@ -3,7 +3,7 @@ import * as THREE from 'three';
 import { GLTFLoader, type GLTF } from 'three/addons/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { BATTLE, DIRECT_FIRE, GENERAL, GOAL, PERKS, REALMS, UNITS, type UnitKind } from './data.ts';
+import { BATTLE, DIRECT_FIRE, GENERAL, GOAL, PERKS, REALMS, UNITS, type Realm, type UnitKind } from './data.ts';
 import { Figure, setUnitModel } from './figure.ts';
 import { DIRS, TILE, fromWorld, key, ring, toWorld } from './hex.ts';
 import { linked, propAt, type Island, type Tile } from './island.ts';
@@ -319,7 +319,7 @@ export class View {
       this.world.add(crown, trunk);
       this.instanced('rock', props.rock.map((m) => ({ m })), { cast: true, receive: true });
     }
-    this.ground = terrain(b.island);
+    this.ground = terrain(b.island, b.realm);
     this.world.add(this.ground, rampPaths(b.island), ...scatter(b.island), mudPools(b.island), ...buildings(b.island));
     if (b.shrine) this.world.add(chapel(b.island, b.shrine));
     this.huts = (b.huts ?? []).map((h) => { const g = hut(b.island, h); this.world.add(g); return g; });
@@ -1634,7 +1634,7 @@ function mudPools(island: Island) {
 /** World units one copy of the grass painting covers. */
 // Painted ground: each picture holds only light, shade and a little tint (stored around mid-grey), laid over the
 // plain vertex colours below. Each surface has its own picture and span (world units one picture covers).
-const GROUND = { grass: 7, forest: 7, pass: 9, dirt: 6, sand: 6, mud: 7, cobble: 3.6, cliff: 4 } as const;
+const GROUND = { grass: 7, forest: 7, pass: 9, dirt: 6, sand: 6, mud: 7, cobble: 3.6, cliff: 4, snow: 7, pine: 7, frost: 6, shingle: 4, ice: 7, ash: 6, snowcliff: 4 } as const;
 type GroundPic = keyof typeof GROUND;
 const GROUND_ON = { value: 0 }; // stays off (plain colours) until every picture has loaded
 const groundTex = new Map<GroundPic, THREE.Texture>();
@@ -1653,7 +1653,8 @@ function groundPic(name: GroundPic) {
   return tex;
 }
 
-function terrain(island: Island) {
+function terrain(island: Island, realm: Realm = 'dead') {
+  const cold = realm !== 'dead';
   const size = 34 * TILE, seg = Math.round(170 * TILE);
   const geo = new THREE.PlaneGeometry(size, size, seg, seg).rotateX(-Math.PI / 2);
   const pos = geo.attributes.position;
@@ -1667,8 +1668,8 @@ function terrain(island: Island) {
   const colors = new Float32Array(pos.count * 3), surfA = new Float32Array(pos.count * 4), surfB = new Float32Array(pos.count * 2);
   const m = [1, 0, 0, 0, 0, 0]; // grass, dirt, sand, mud, cobble, cliff
   const toward = (k: number, a: number) => { for (let n = 0; n < m.length; n++) m[n] *= 1 - a; m[k] += a; };
-  const grass = new THREE.Color(island.field === 'forest' ? '#718354' : island.field === 'marsh' ? '#71836a' : island.field === 'pass' ? '#88886f' : island.field === 'meadow' ? '#9aa66d' : island.field === 'openfield' ? '#9aa66e' : '#899765'), grass2 = new THREE.Color(island.field === 'forest' ? '#8c9a62' : island.field === 'marsh' ? '#8b9872' : island.field === 'pass' ? '#a4a080' : island.field === 'meadow' ? '#b7b97b' : island.field === 'openfield' ? '#b8bd7e' : '#aab17a'), darkGrass = new THREE.Color(island.field === 'forest' ? '#4e6748' : island.field === 'marsh' ? '#526d58' : '#65794f'), high = new THREE.Color('#d0cba7'), sand = new THREE.Color('#d9c49a'), dirt = new THREE.Color('#9b805e'), mud = new THREE.Color('#51483d'), foam = new THREE.Color('#eee8d9'),
-    rockTop = new THREE.Color('#e0d2bd'), rockFoot = new THREE.Color('#8e8990'), cobble = new THREE.Color('#bdb29e'), c = new THREE.Color();
+  const grass = cold ? new THREE.Color(island.field === 'forest' ? '#8d8673' : island.field === 'pass' ? '#9a958c' : '#d3dadd') : new THREE.Color(island.field === 'forest' ? '#718354' : island.field === 'marsh' ? '#71836a' : island.field === 'pass' ? '#88886f' : island.field === 'meadow' ? '#9aa66d' : island.field === 'openfield' ? '#9aa66e' : '#899765'), grass2 = cold ? new THREE.Color(island.field === 'forest' ? '#a39b84' : island.field === 'pass' ? '#b1aca3' : '#c4ced5') : new THREE.Color(island.field === 'forest' ? '#8c9a62' : island.field === 'marsh' ? '#8b9872' : island.field === 'pass' ? '#a4a080' : island.field === 'meadow' ? '#b7b97b' : island.field === 'openfield' ? '#b8bd7e' : '#aab17a'), darkGrass = cold ? new THREE.Color(island.field === 'forest' ? '#5f6a55' : '#a6b0b4') : new THREE.Color(island.field === 'forest' ? '#4e6748' : island.field === 'marsh' ? '#526d58' : '#65794f'), high = new THREE.Color(cold ? '#eef2f4' : '#d0cba7'), sand = new THREE.Color(cold ? '#8f8d86' : '#d9c49a'), dirt = new THREE.Color(cold ? '#8a7f70' : '#9b805e'), mud = new THREE.Color(cold ? '#9fb0b8' : '#51483d'), foam = new THREE.Color('#eee8d9'),
+    rockTop = new THREE.Color(cold ? '#cfd6da' : '#e0d2bd'), rockFoot = new THREE.Color(cold ? '#6d7378' : '#8e8990'), cobble = new THREE.Color(cold ? '#7a7266' : '#bdb29e'), c = new THREE.Color();
   const rockAt = (y: number, x: number) => c.copy(rockFoot).lerp(rockTop, Math.min(1, (y - SEA_Y) / (LEVEL + SHORE))).multiplyScalar(0.96 + 0.04 * Math.sin(y * 30 + x * 2)); // pale at the lip, cool at the foot, faintly layered
   for (let i = 0; i < pos.count; i++) {
     const x = pos.getX(i), y = pos.getY(i), z = pos.getZ(i);
@@ -1699,8 +1700,9 @@ function terrain(island: Island) {
   geo.setAttribute('surfA', new THREE.BufferAttribute(surfA, 4));
   geo.setAttribute('surfB', new THREE.BufferAttribute(surfB, 2));
   const mat = new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true });
-  const lawn: GroundPic = island.field === 'forest' ? 'forest' : island.field === 'pass' ? 'pass' : 'grass';
-  const pics = [lawn, 'dirt', 'sand', 'mud', 'cobble', 'cliff'] as const;
+  const lawn: GroundPic = cold ? (island.field === 'forest' ? 'pine' : island.field === 'pass' ? 'frost' : 'snow') : island.field === 'forest' ? 'forest' : island.field === 'pass' ? 'pass' : 'grass';
+  // 북방: snow for grass, frozen earth for paths, shingle on the beach, ice for the wet, ash in the burnt town, rime on the rock
+  const pics = (cold ? [lawn, 'frost', 'shingle', 'ice', 'ash', 'snowcliff'] : [lawn, 'dirt', 'sand', 'mud', 'cobble', 'cliff']) as GroundPic[];
   if (pics.every((n) => groundPic(n))) {
     // Flat ground takes the picture from above (x, z); the cliff picture is stood up on the faces (along, height)
     // so its layers lie level, choosing x or z as "along" by which way the face looks.
