@@ -6183,3 +6183,6 @@ html.app #toast.battle-toast { top: 14vh !important; }
 #relic-tip .gear-effects span { padding: 0 6px; border-radius: 6px; background: #00000055; font-size: 11px; color: #cfe6b0; }
 #setup #squads .bench.foes-panel { flex: 0 0 auto !important; height: auto !important; min-height: 0 !important; max-height: 150px; }
 #setup #squads .slot .equipment-mark { top: auto; bottom: 30px; }
+#setup #squads .unit-over { outline: 3px dashed #f0cf7a; outline-offset: -3px; }
+#setup #squads .slot.dragging { opacity: .45; }
+#setup #squads .slot[draggable="true"] { cursor: grab; }

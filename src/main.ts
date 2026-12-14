@@ -1770,6 +1770,29 @@ function twice(on: boolean, first: () => void, second: () => void) {
 /** The 'E' on a soldier's card: what it wears; a click takes it off, back to the shelf. */
 const gearMark = (x: Soldier) => x.equipment ? [tipped(el('button', { type: 'button', className: 'equipment-mark', ariaLabel: '장비 벗기기', onclick: (e: Event) => {
   e.stopPropagation(); unequipEquipment(army, x.id); $('relic-tip').hidden = true; keep(); renderSetup(); } }, 'E'), () => [...gearTipBody(x.equipment!).slice(0, 2), el('p', { className: 'tip-price' }, '누르면 벗긴다')])] : [];
+/** A soldier's or a hero's card can be carried to another 부대, its tab, or the camp. */
+function unitDrag(card: HTMLElement, key: string) {
+  card.draggable = true;
+  card.addEventListener('dragstart', (e) => { e.dataTransfer!.setData('text/unit', key); e.dataTransfer!.effectAllowed = 'move'; $('relic-tip').hidden = true; card.classList.add('dragging'); });
+  card.addEventListener('dragend', () => card.classList.remove('dragging'));
+}
+/** Where a carried card can be put down: a 부대 (1..) or the camp (0). */
+function unitDrop(zone: HTMLElement, squad: () => number) {
+  zone.addEventListener('dragover', (e) => { if (e.dataTransfer?.types.includes('text/unit')) { e.preventDefault(); zone.classList.add('unit-over'); } });
+  zone.addEventListener('dragleave', (e) => { if (!zone.contains(e.relatedTarget as Node)) zone.classList.remove('unit-over'); });
+  zone.addEventListener('drop', (e) => {
+    zone.classList.remove('unit-over');
+    const key = e.dataTransfer?.getData('text/unit');
+    if (!key) return;
+    e.preventDefault();
+    const q = squad(), id = Number(key.slice(2));
+    const hero = key[0] === 'h' ? army.heroes.find((h) => h.id === id) : undefined, soldier = key[0] === 's' ? army.soldiers.find((x) => x.id === id) : undefined;
+    const who = hero ?? soldier;
+    if (!who || (hero ? heroSquadOf(hero) : squadOf(soldier!)) === q) return;
+    // over the muster the 전투 시작 plate says so (출전 n/m · 대기로), as with 배치 +
+    who.squad = q; sfx.ui('tab'); keep(); renderSetup();
+  });
+}
 /** A soldier's card takes a piece of equipment dragged from the shelf. */
 function gearDrop(card: HTMLElement, x: Soldier) {
   card.addEventListener('dragover', (e) => { if (e.dataTransfer?.types.includes('text/gear')) { e.preventDefault(); card.classList.add('gear-over'); } });
@@ -1831,6 +1854,7 @@ function renderSetup() {
     const n = inSquad(q).length + army.heroes.filter((h) => heroSquadOf(h) === q).length;
     const b = el('button', { role: 'tab', onclick: () => { squadTab = q; renderSetup(); } }, `${q}부대 (${n})`);
     b.setAttribute('aria-selected', String(squadTab === q));
+    unitDrop(b, () => q);
     return b;
   }));
   const card = (img: string, lv: string, name: string, on: boolean, pick: () => void, back: () => void, ...marks: Node[]) => {
@@ -1844,7 +1868,7 @@ function renderSetup() {
   const heroCard = (h: Hero) => card(portrait(h.kind, 0, 2.4, h.look), `Lv.${h.level}`, h.name, pickedHero === h.id,
     () => { picked = { hero: h }; renderSetup(); }, () => { h.squad = 0; picked = { hero: h }; },
     ...(h.hurt ? [el('em', { className: 'wound' }, '부상')] : []));
-  const heroCards = army.heroes.filter((h) => heroSquadOf(h) === squadTab).map(heroCard), heroIn = heroCards.length;
+  const heroCards = army.heroes.filter((h) => heroSquadOf(h) === squadTab).map((h) => { const c = heroCard(h); unitDrag(c, `h:${h.id}`); return c; }), heroIn = heroCards.length;
   // 승급 가능한 병사를 부대 카드 맨 앞에 두고, 나머지는 기존 티어 순서를 유지한다.
   const mine = inSquad(squadTab).sort((a, c) =>
     Number(!!promotions(c).length) - Number(!!promotions(a).length) ||
@@ -1854,7 +1878,7 @@ function renderSetup() {
     () => { picked = { kind: x.kind, soldier: x.id }; renderSetup(); }, () => { x.squad = 0; },
     ...(promotions(x).length ? [el('button', { className: 'slot-promote', type: 'button', onclick: (e: Event) => { e.stopPropagation(); openPromotion(x); } }, '승급')] : []),
     ...(x.hurt ? [el('em', { className: 'wound' }, '부상')] : []), ...gearMark(x)));
-  for (const [i, x] of mine.entries()) gearDrop(soldierCards[i], x);
+  for (const [i, x] of mine.entries()) { gearDrop(soldierCards[i], x); unitDrag(soldierCards[i], `s:${x.id}`); }
   const bench = inSquad(0);
   const room = Math.max(0, cap - going);
   const open = Math.min(room, Math.max(1, 4 - heroIn - soldierCards.length));
@@ -1876,6 +1900,7 @@ function renderSetup() {
   const restHeroes = army.heroes.filter((h) => heroSquadOf(h) === 0).map((h) => benchCard(portrait(h.kind, 0, 2.4, h.look), `Lv.${h.level}`, h.name, pickedHero === h.id,
     () => { picked = { hero: h }; renderSetup(); }, () => { h.squad = squadTab; picked = { hero: h }; },
     ...(h.hurt ? [el('em', { className: 'wound' }, '부상')] : [])));
+  restHeroes.forEach((c, i) => unitDrag(c, `h:${army.heroes.filter((h) => heroSquadOf(h) === 0)[i].id}`));
   const waitingCards = [...bench].sort((a, c) =>
     Number(!!promotions(c).length) - Number(!!promotions(a).length) ||
     (UNITS[c.kind].tier ?? 0) - (UNITS[a.kind].tier ?? 0) || a.kind.localeCompare(c.kind) ||
@@ -1884,7 +1909,7 @@ function renderSetup() {
       () => { picked = { kind: x.kind, soldier: x.id }; renderSetup(); }, () => { x.squad = squadTab; picked = { kind: x.kind, soldier: x.id }; },
       ...(promotions(x).length ? [el('button', { className: 'slot-promote', type: 'button', onclick: (e: Event) => { e.stopPropagation(); openPromotion(x); } }, '승급')] : []),
       ...(x.hurt ? [el('em', { className: 'wound' }, '부상')] : []), ...gearMark(x));
-    gearDrop(c, x);
+    gearDrop(c, x); unitDrag(c, `s:${x.id}`);
     return c;
   });
   const items = [...restHeroes, ...waitingCards];
@@ -1899,6 +1924,7 @@ function renderSetup() {
       b.onclick = (e: MouseEvent) => { e.stopPropagation(); foeCard(host, k, n, b); };
       return b;
     }))) : null;
+  unitDrop(sortie, () => squadTab); unitDrop(camp, () => 0);
   $('squads').replaceChildren(tabs, sortie, camp, ...(foes ? [foes] : []));
   // the heroes over the model: a face for each, to look at one
   $('setup-stage').querySelector('.hero-row')!.replaceChildren(...army.heroes.map((h) => {

@@ -2,6 +2,7 @@
 export interface PatchNote { v: string; items: string[] }
 
 export const PATCH_NOTES: PatchNote[] = [
+  { v: '0.142.1', items: ['부대 편성: 병사·장수 카드를 끌어다 출전 칸, 대기 칸, 다른 부대 탭에 놓아 옮길 수 있다.'] },
   { v: '0.142.0', items: [
     '부대 편성: 병사 카드를 작게 줄여 한 화면에 더 많이 보이게. 대기 병력도 출전 부대와 같은 카드로 보인다(초록 +로 배치).',
     '부대 편성: 병사 카드를 더블클릭하면 출전 ↔ 대기.',
