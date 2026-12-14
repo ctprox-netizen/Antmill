@@ -1576,3 +1576,23 @@ test('정지 (S): a marching ally drops its order and stands where it is', () =>
   assert.equal(u.amove, false);
   assert.ok(Math.hypot(u.post!.x - u.x, u.post!.z - u.z) < 1);
 });
+
+test('순찰 (P): an ally walks to the point, then back to where it started, and keeps going', () => {
+  const army = newArmy(1, ['spearman'], 3);
+  const b = startBattle(makeIsland(3), army, 3);
+  b.nextWave = Infinity; // no foes: just the beat
+  const u = b.units.find((x) => x.side === 'ally' && !x.hero)!;
+  const start = { x: u.x, z: u.z };
+  const far = [...b.island.tiles.values()].map(toWorld).filter((c) => !tileAt(b, c.x, c.z)?.wall).sort((p, q) => Math.hypot(q.x - u.x, q.z - u.z) - Math.hypot(p.x - u.x, p.z - u.z)).find((c) => Math.hypot(c.x - u.x, c.z - u.z) < 5)!;
+  order(b, [u.id], far, false, false, true);
+  assert.ok(u.patrol && u.amove);
+  const end = { ...u.post! };
+  let turned = 0, last = u.post!;
+  for (let i = 0; i < 1200; i++) { step(b, 0.05); if (u.post !== last) { turned++; last = u.post!; } }
+  assert.ok(turned >= 2, `turned ${turned}`);
+  assert.ok(u.march && u.patrol);
+  assert.ok(Math.hypot(u.patrol!.x - start.x, u.patrol!.z - start.z) < 1 || Math.hypot(u.post!.x - start.x, u.post!.z - start.z) < 1);
+  void end;
+  stop(b, [u.id]);
+  assert.equal(u.patrol, undefined);
+});
