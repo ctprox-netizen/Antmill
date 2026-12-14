@@ -458,6 +458,8 @@ const horses = new Map<UnitKind, ReturnType<typeof buildHorse>>();
 
 // ---------- moving ----------
 export type Move = 'chop' | 'sweep' | 'upper' | 'stab' | 'deepStab' | 'spearSweep' | 'lanceDrive' | 'lanceSweep' | 'heavySpin' | 'shoot' | 'shootBrace' | 'shootTwist' | 'hit' | 'guard' | 'dodge' | 'cheer' | 'block';
+/** 양손 무기: how far the shoulders draw in (and the left hand drops below the right) so both hands close on one grip. */
+const GRIP = { inR: 0.13, inL: 0.3, lower: 0.06, ahead: 0.04, yaw: -0.5 };
 const LENGTH: Record<Move, number> = { chop: 0.48, sweep: 0.46, upper: 0.44, stab: 0.42, deepStab: 0.5, spearSweep: 0.48, lanceDrive: 0.46, lanceSweep: 0.5, heavySpin: 0.62, shoot: 0.38, shootBrace: 0.44, shootTwist: 0.46, hit: 0.3, guard: 0.4, dodge: 0.34, cheer: 0.9, block: 0.9 };
 const SWINGS: Move[] = ['chop', 'sweep', 'upper'];
 const ease = (k: number) => k * k * (3 - 2 * k);
@@ -484,6 +486,8 @@ export class Figure {
   private spec: Spec;
   private ranged: boolean;
   private stabber: boolean;
+  /** 양손 무기 (대검, 방패 없는 큰도끼): both hands on the grip, and every swing made heavy with the body. */
+  private great = false;
   private shield: boolean;
   private shR = SHOULDER_R;
   private shL = SHOULDER_L;
@@ -616,6 +620,7 @@ export class Figure {
     this.ranged = !!UNITS[kind].ranged;
     this.stabber = this.spec.weapon === 'spear' || this.spec.weapon === 'pike' || this.spec.weapon === 'javelins';
     this.shield = !!this.spec.shield;
+    this.great = (this.spec.weapon === 'greatsword' || this.spec.weapon === 'bigaxe') && !this.shield && !this.horse;
     { // what this one fidgets with, by what it carries
       const w = this.spec.weapon, dead = this.spec.helm === 'skull' || kind === 'skeleton' || kind.endsWith('Skel');
       const f: Fidget[] = ['lookback', 'shuffle'];
@@ -1126,6 +1131,17 @@ export class Figure {
           armL.position.x += 0.12 * Math.sin(Math.PI * k);
           break;
       }
+      // 양손 무기: a bigger load and a heavier fall. Raised higher behind the head, the whole body folds into the blow and sinks with it.
+      if (this.great && (this.move === 'chop' || this.move === 'sweep' || this.move === 'upper' || this.move === 'heavySpin')) {
+        const over = this.move === 'chop' || this.move === 'upper';
+        armR.rotation.x += over ? -0.75 * wind + 0.3 * strike : -0.35 * wind + 0.15 * strike;
+        if (!over) { armR.rotation.y += 0.35 * wind - 0.3 * strike; body.rotation.y += -0.28 * wind + 0.34 * strike + 0.06 * follow; }
+        body.rotation.x += -0.14 * wind + 0.16 * strike + 0.05 * follow;
+        body.position.y -= 0.03 * wind + 0.06 * strike;
+        body.position.z += 0.06 * strike;
+        sy *= 1 - 0.06 * wind + 0.03 * strike;
+        if (head) head.rotation.x += -0.08 * wind + 0.1 * strike;
+      }
       // Feet catch up after the upper body: a short planted step and a small counter-shift sell the weight.
       if (this.legsAt.length && !this.ranged) {
         this.legsAt.forEach(({ leg }, i) => {
@@ -1143,6 +1159,15 @@ export class Figure {
         body.rotation.z += 0.018 * Math.sin(Math.PI * recover) * Math.sign(this.seed || 1);
       }
       if (k >= 1) this.move = null;
+    }
+    // 양손 무기: the left arm swings with the right, turned in so its hand closes on the grip below the right
+    if (this.great && this.fell < 0) {
+      const G = GRIP;
+      armR.position.x -= G.inR; armL.position.x += G.inL;
+      armL.position.y -= G.lower; armL.position.z += G.ahead;
+      armL.rotation.x = armR.rotation.x * 0.96;
+      armL.rotation.y = armR.rotation.y - G.yaw; armR.rotation.y += G.yaw;
+      armL.rotation.z = armR.rotation.z;
     }
     if (this.horse) this.horse.position.z = body.position.z - at.z * size; // the horse goes with the rider's lunge, knock and thrust
     if (this.weapon) this.poseWeapon(dt);
