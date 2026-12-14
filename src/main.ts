@@ -198,25 +198,6 @@ for (const b of $('ui-pick').querySelectorAll<HTMLElement>('button')) b.onclick 
   try { localStorage.setItem('isles-ui', b.dataset.ui!); } catch { /* storage blocked: this visit only */ }
   uiPick();
 };
-// settings (touch only): one finger dragging on one half of the screen moves the view, on the other half boxes allies
-type DragMode = 'pan-left' | 'pan-right'; // which half moves the view; the other half box-selects
-let dragMode: DragMode = (() => { try { return localStorage.getItem('isles-split') === 'pan-right' ? 'pan-right' : 'pan-left'; } catch { return 'pan-left'; } })();
-const boxSide = (x: number) => (x >= innerWidth / 2) === (dragMode === 'pan-left'); // does a drag starting at x box-select?
-const dragPick = () => { for (const b of $('drag-pick').querySelectorAll<HTMLElement>('button')) b.setAttribute('aria-checked', String(b.dataset.drag === dragMode)); };
-for (const b of $('drag-pick').querySelectorAll<HTMLElement>('button')) b.onclick = () => {
-  setDrag(b.dataset.drag as DragMode);
-};
-function setDrag(m: DragMode) {
-  dragMode = m;
-  try { localStorage.setItem('isles-split', dragMode); } catch { /* storage blocked: this visit only */ }
-  dragPick(); dragBtn();
-}
-// the 끌기 button beside 진형 and 위치 사수: swaps the two halves, the same as the setting
-function dragBtn() {
-  const b = document.getElementById('drag-btn'); if (!b) return;
-  b.querySelector('small')!.textContent = dragMode === 'pan-left' ? '좌 이동·우 고르기' : '좌 고르기·우 이동';
-  b.setAttribute('aria-pressed', String(dragMode === 'pan-right'));
-}
 // settings: which side the 부대 cards and the 명령 buttons stand on in a fight (a phone held in both hands)
 type Hand = 'left' | 'right';
 const handOf = (): Hand => { try { return localStorage.getItem('isles-hand') === 'right' ? 'right' : 'left'; } catch { return 'left'; } };
@@ -235,7 +216,7 @@ for (const b of $('hand-pick').querySelectorAll<HTMLElement>('button')) b.onclic
   try { localStorage.setItem('isles-hand', b.dataset.hand!); } catch { /* storage blocked: this visit only */ }
   handPick();
 };
-$('settings-btn').onclick = () => { uiPick(); dragPick(); handPick(); show('settings'); };
+$('settings-btn').onclick = () => { uiPick(); handPick(); show('settings'); };
 $('map-home').onclick = () => showTitle(); // the run is saved: 이어하기 brings it back
 // Reliable manual PWA updates: explicitly activate the waiting worker, then reload on controller change.
 let swRegistration: ServiceWorkerRegistration | undefined;
@@ -1700,9 +1681,7 @@ function renderCards() {
   };
   $('stance').replaceChildren(
     el('button', { className: 'uc form-btn', id: 'form-btn', onclick: () => formMenu() }, el('b', { className: 'fi' }, '◇'), el('span', { className: 'nm' }, '진형'), el('small', {}, '고른 유닛')),
-    el('button', { className: 'uc hold-btn', id: 'hold-btn', onclick: () => toggleHold() }, el('b', { className: 'fi' }, '⛨'), el('span', { className: 'nm' }, '위치 사수'), el('small', {}, '꺼짐')),
-    el('button', { className: 'uc drag-btn', id: 'drag-btn', title: '한 손가락 끌기: 한쪽은 화면 이동, 다른 쪽은 부대 고르기', onclick: () => { setDrag(dragMode === 'pan-left' ? 'pan-right' : 'pan-left'); toast(dragMode === 'pan-left' ? '왼쪽 끌기 이동 · 오른쪽 끌기 고르기' : '왼쪽 끌기 고르기 · 오른쪽 끌기 이동'); } }, el('b', { className: 'fi' }, '⇄'), el('span', { className: 'nm' }, '끌기'), el('small', {}, '좌 이동·우 고르기')));
-  dragBtn();
+    el('button', { className: 'uc hold-btn', id: 'hold-btn', onclick: () => toggleHold() }, el('b', { className: 'fi' }, '⛨'), el('span', { className: 'nm' }, '위치 사수'), el('small', {}, '꺼짐')));
   $('cards').replaceChildren(
     el('button', { className: 'uc all', onclick: () => select(battle.units.filter((u) => u.side === 'ally' && !u.fallen).map((u) => u.id)) },
       el('span', { className: 'ic' }), el('span', { className: 'nm' }, '전체'), el('small', { id: 'sel-count' })),
@@ -1795,11 +1774,10 @@ const coarse = matchMedia('(pointer: coarse)').matches;
 const COACH = {
   get length() { return 4; },
   at(i: number) {
-    const pick = dragMode === 'pan-left' ? '오른쪽' : '왼쪽', move = dragMode === 'pan-left' ? '왼쪽' : '오른쪽';
     return [
-      coarse ? `${pick} 절반을 끌어 아군 고르기 · 부대 카드 탭` : '좌클릭 드래그: 아군 선택',
-      coarse ? '탭: 땅 = 이동 · 두 번 = 어택 땅 · 적 = 공격' : '우클릭: 이동 · 적 우클릭: 공격',
-      coarse ? `${move} 절반 끌기: 화면 이동 · 두 손가락: 확대` : '휠: 확대 · WASD: 화면 이동 · 가운데 버튼 드래그: 화면 이동',
+      coarse ? '부대 카드 탭: 고르기 · 꾹 누른 뒤 끌기: 여럿 고르기' : '좌클릭 드래그: 아군 선택',
+      coarse ? '카드를 땅에 끌어 놓기: 진격 · 땅 탭: 이동 · 적 탭: 공격' : '우클릭: 이동 · 적 우클릭: 공격',
+      coarse ? '한 손가락 끌기: 화면 이동 · 두 손가락: 확대' : '휠: 확대 · WASD: 화면 이동 · 가운데 버튼 드래그: 화면 이동',
       '안개 = 망자 출현 · 고르고 진형 버튼 = 진형 변경',
     ][i];
   },
@@ -2169,6 +2147,8 @@ const CREST = `<svg viewBox="0 0 200 90"><g fill="url(#cg)" stroke="#8a5e1a" str
 // Touch: retain the mobile tap/drag settings and two-finger pan/zoom.
 const pointers = new Map<number, { x: number; y: number; sx: number; sy: number; button: number; pointerType: string }>();
 let twoFinger = false, panning = false, boxing = false;
+let pressTimer = 0;
+const LONG_PRESS = 320; // ms a finger rests before its drag boxes allies instead of moving the view
 const box = $('select-box');
 canvas.addEventListener('contextmenu', (e) => e.preventDefault());
 canvas.addEventListener('pointerdown', (e) => {
@@ -2176,6 +2156,18 @@ canvas.addEventListener('pointerdown', (e) => {
   pointers.set(e.pointerId, { x: e.clientX, y: e.clientY, sx: e.clientX, sy: e.clientY, button: e.button, pointerType: e.pointerType });
   if (pointers.size > 1) { twoFinger = true; boxing = false; box.hidden = true; }
   panning = e.pointerType === 'mouse' && e.button === 1;
+  clearTimeout(pressTimer);
+  if (e.pointerType !== 'mouse' && pointers.size === 1 && fighting) {
+    const id = e.pointerId;
+    pressTimer = window.setTimeout(() => { // held still: the drag that follows boxes allies
+      const p = pointers.get(id);
+      if (!p || panning || twoFinger || Math.hypot(p.x - p.sx, p.y - p.sy) > 10) return;
+      boxing = true;
+      Object.assign(box.style, { left: `${p.sx - 4}px`, top: `${p.sy - 4}px`, width: '8px', height: '8px' });
+      box.hidden = false;
+      navigator.vibrate?.(12);
+    }, LONG_PRESS);
+  }
 });
 canvas.addEventListener('pointermove', (e) => {
   const p = pointers.get(e.pointerId);
@@ -2192,8 +2184,7 @@ canvas.addEventListener('pointermove', (e) => {
   }
   const moved = Math.hypot(e.clientX - p.sx, e.clientY - p.sy) > 10;
   if (p.pointerType === 'mouse' && p.button === 0 && !twoFinger && fighting && moved) boxing = true;
-  else if (p.pointerType !== 'mouse' && !panning && !twoFinger && !boxing && moved && !(fighting && boxSide(p.sx))) panning = true; // a finger on the moving half follows the view
-  else if (p.pointerType !== 'mouse' && !panning && !twoFinger && fighting && boxSide(p.sx) && moved) boxing = true; // on the other half it boxes allies
+  else if (p.pointerType !== 'mouse' && !panning && !twoFinger && !boxing && moved) { panning = true; clearTimeout(pressTimer); } // one finger moves the view
   if (panning) { view.pan(e.clientX - p.x, e.clientY - p.y); coachSaw.looked = true; }
   else if (!twoFinger && boxing) {
     boxing = true;
@@ -2206,6 +2197,7 @@ canvas.addEventListener('pointermove', (e) => {
 canvas.addEventListener('pointerup', (e) => {
   const p = pointers.get(e.pointerId);
   pointers.delete(e.pointerId);
+  clearTimeout(pressTimer);
   const wasTwo = twoFinger, wasPan = panning, wasBox = boxing;
   if (!pointers.size) { twoFinger = false; panning = false; boxing = false; box.hidden = true; }
   if (!p || wasTwo || wasPan) return;
@@ -2218,10 +2210,10 @@ canvas.addEventListener('pointerup', (e) => {
     }
     return;
   }
-  if (wasBox) return boxSelect(p.sx, p.sy, e.clientX, e.clientY);
+  if (wasBox && Math.hypot(e.clientX - p.sx, e.clientY - p.sy) > 10) return boxSelect(p.sx, p.sy, e.clientX, e.clientY);
   tap(e.clientX, e.clientY);
 });
-canvas.addEventListener('pointercancel', (e) => { pointers.delete(e.pointerId); if (!pointers.size) { twoFinger = panning = boxing = false; box.hidden = true; } });
+canvas.addEventListener('pointercancel', (e) => { clearTimeout(pressTimer); pointers.delete(e.pointerId); if (!pointers.size) { twoFinger = panning = boxing = false; box.hidden = true; } });
 canvas.addEventListener('wheel', (e) => { e.preventDefault(); view.zoom(e.deltaY < 0 ? 1.1 : 1 / 1.1); coachSaw.looked = true; }, { passive: false });
 
 const allies = () => battle.units.filter((u) => u.side === 'ally' && !u.fallen);
@@ -2279,7 +2271,16 @@ function command(x: number, y: number, attackMove = false) {
     view.showMarker(hit.x, hit.z, undefined, !fight);
   }
   coachSaw.ordered = true;
+  ripple(x, y, foe ? 'foe' : '');
   return true;
+}
+/** A ring that spreads from where an order was given, so the finger knows it landed. */
+function ripple(x: number, y: number, kind: string) {
+  const r = el('div', { className: `tap-ripple ${kind}` });
+  r.style.left = `${x}px`; r.style.top = `${y}px`;
+  document.body.append(r);
+  window.setTimeout(() => r.remove(), 500);
+  if (coarse) navigator.vibrate?.(8);
 }
 
 // drag a card onto the island: that group goes there (onto a foe: attacks it). A tap on a card still just selects.
