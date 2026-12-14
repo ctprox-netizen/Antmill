@@ -220,6 +220,8 @@ export const FOES = {
   count: 0.9, // more bodies reach the field; later islands also gain stronger tiers
   might: 1.15, // health and damage of every one of the dead but the general
   // tier 3 archers loose two arrows at once; tier 3 chargers charge again after every run-up
+  // later chapters: the host is sized and tiered as if on island laterFrom + laterStep per step of the chapter, and hits harder
+  laterFrom: 5, laterStep: 0.6, laterMight: 1.3,
   generalFirst: 0.9,
   generalPerTier: 0.08, // a general grows slower than its troops: it is already the strongest on the field // the general's health and damage while the dead are still tier 1 (the run's first boss)
   // each island leans its own way: one kind leads (+lead to its share), the others are scaled by a random factor in sway
@@ -287,6 +289,13 @@ export const COUNTERS: Partial<Record<UnitKind, { bane: string; hits: (k: UnitKi
 const BANE: Partial<Record<UnitKind, string>> = Object.fromEntries(Object.entries(COUNTERS).map(([k, c]) => [k, c!.bane]));
 
 /** Kinds of battlefield. Each shapes the ground and which of the dead rise there (share of a wave; the rest are skeletons). */
+/** 무대: who the army fights in a chapter. The first chapter is always the dead; each later one is drawn from LATER_REALMS. */
+export type Realm = 'dead' | 'north';
+export const REALMS: Record<Realm, { name: string; foe: string; intro: string }> = {
+  dead: { name: '망자의 섬', foe: '망자', intro: '무덤에서 망자가 일어난다' },
+  north: { name: '얼어붙은 해안', foe: '침략자', intro: '망자는 물러갔다. 그러나 북쪽 바다에 붉은 돛이 보인다' },
+};
+export const LATER_REALMS: Realm[] = ['north'];
 export type Field = 'coast' | 'plain' | 'openfield' | 'meadow' | 'pass' | 'forest' | 'marsh' | 'town';
 // crowd: how many more of the dead rise there (open ground favours the army's shooters, so the plain gets more)
 export const FIELDS: Record<Field, { name: string; note: string; trees: number; crowd?: number; muster?: number; mix: Partial<Record<UnitKind, number>> }> = {
@@ -507,7 +516,8 @@ export const HERO_PERKS: Record<HeroKind, [Perk, Perk][]> = {
 };
 
 export const CAMPAIGN = {
-  chapters: 1, // beat the last general of this chapter and the run is won (3 planned; only the first is built)
+  chapters: 2, // beat the last general of the last chapter and the run is won
+  chapterGold: 60, // between chapters: a purse for the road, and the hurt are healed
   armySize: 14, // soldiers kept; heroes come on top
   muster: 7, // soldiers that go into one fight (the rest wait at camp); FIELDS[f].muster moves it per field
   injury: 0.75, // 부상: one who fell fights the next island at this much health and damage; falling again while hurt is death

@@ -342,6 +342,8 @@ export const campaignWon = (army: Army) => finished(army.route) && army.route.ch
 /** After the last boss of a route, a new and harder chapter begins. */
 export function nextChapter(army: Army) {
   army.route = makeRoute(army.seed, army.route.chapter + 1);
+  army.gold += CAMPAIGN.chapterGold; // a purse for the new road
+  for (const s of [...army.soldiers, ...army.heroes]) delete s.hurt; // the long voyage heals the hurt
 }
 
 

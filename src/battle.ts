@@ -1,10 +1,10 @@
 // One island battle to the last man, simulated without any drawing. Every unit moves and fights on its own;
 // tiles only decide where you can walk (cliffs need a ramp) and how high you stand.
-import { MASS, BATTLE, COUNTERS, CAMPAIGN, CAPTAIN, ELITES, FIELDS, FOES, FORM, GENERAL, GOAL, HUTS, MORALE, type Formation, type GoalKind, MASTERY, MELEE, PERKS, ROUTE, UNITS, WAVES, DIRECT_FIRE, foeTier, wavesFor, type EliteKind, type Field, type Perk, type RelicId, type UnitKind, type UnitStats } from './data.ts';
+import { MASS, BATTLE, COUNTERS, CAMPAIGN, CAPTAIN, ELITES, FIELDS, FOES, FORM, GENERAL, GOAL, HUTS, MORALE, type Formation, type GoalKind, MASTERY, MELEE, PERKS, ROUTE, UNITS, WAVES, DIRECT_FIRE, foeTier, wavesFor, type EliteKind, type Field, type Perk, type Realm, type RelicId, type UnitKind, type UnitStats } from './data.ts';
 import { DIRS, TILE, dist, fromWorld, key, neighbours, rng, toWorld } from './hex.ts';
 import { linked, propAt, steps, walk, type Island, type Tile } from './island.ts';
 import { heroPower, PRISONERS, type Army, type BattleResult } from './army.ts';
-import { routeStage } from './route.ts';
+import { hostStage, realmOf, routeStage } from './route.ts';
 import { EQUIPMENT, type EquipmentId, type EquipmentStats } from './equipment.ts';
 
 export interface Hut { x: number; z: number; tile: Tile; hp: number; max: number }
@@ -123,6 +123,8 @@ export type BattleEvent =
 export interface Battle {
   island: Island;
   n: number; // which island of the run, from 1
+  realm: Realm; // who is fought: the dead, or a later chapter's foe
+  foeMight: number; // later chapters: every foe hits and lasts this much more
   boss: boolean;
   elite: boolean; // more of the dead, a tier higher: they hold a prisoner
   captain: number; // an elite band's leader: its place in the last wave, or -1
@@ -190,10 +192,10 @@ export function hostFor(field: Field, n: number, seed: number, boss = false, eli
 export function startBattle(island: Island, army: Army, seed: number, boss = false, elite: boolean | EliteKind = false, goal?: GoalKind, host?: Host): Battle {
   const kind = typeof elite === 'string' ? ELITES[elite] : null;
   const n = routeStage(army.route);
-  const { waves, tiers } = host ? structuredClone(host) : hostFor(island.field, n, seed, boss, elite, goal);
+  const { waves, tiers } = host ? structuredClone(host) : hostFor(island.field, hostStage(army.route), seed, boss, elite, goal);
   const mixRand = rng(seed * 31 + 11); // the huts and a goal's own setup
   const b: Battle = {
-    island, n, boss, elite: !!elite, captain: kind ? waves[waves.length - 1].length - 1 : -1, waves, tiers, wave: 0, nextWave: BATTLE.firstWave, t: 0, units: [], phase: 'fight', fog: new Set(), fogUntil: Infinity,
+    island, n, realm: realmOf(army.route), foeMight: army.route.chapter > 1 ? FOES.laterMight : 1, boss, elite: !!elite, captain: kind ? waves[waves.length - 1].length - 1 : -1, waves, tiers, wave: 0, nextWave: BATTLE.firstWave, t: 0, units: [], phase: 'fight', fog: new Set(), fogUntil: Infinity,
     events: [], won: null, rand: rng(seed), nextId: 1, relics: new Set(army.relics ?? []), fury: 0, drumUntil: 0, morale: 0, moraleMax: 0, moraleLevel: 0,
   };
   // the army starts together at its camp: the heroes and the soldiers mustered (대기 stays behind); the hurt at CAMPAIGN.injury
@@ -364,6 +366,7 @@ function rise(b: Battle) {
 function addUnit(b: Battle, side: Unit['side'], kind: UnitKind, tile: Tile, hero: boolean, armyId: number, power = 1, equipment?: EquipmentId): Unit {
   const st = UNITS[kind];
   const c = toWorld(tile);
+  if (side === 'enemy') power *= b.foeMight ?? 1; // a later chapter's foes are tougher all round
   const gear: EquipmentStats | undefined = equipment ? EQUIPMENT[equipment].stats : undefined;
   const u: Unit = {
     id: b.nextId++, side, kind, hero, armyId, hp: st.hp * power * (1 + (gear?.hp ?? 0)) + (gear?.hpFlat ?? 0), maxHp: st.hp * power * (1 + (gear?.hp ?? 0)) + (gear?.hpFlat ?? 0), x: c.x, z: c.z, tile, post: null,
