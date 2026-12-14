@@ -2556,6 +2556,15 @@ function placeCursor() {
   vcursor.classList.toggle('aiming', !!aiming);
   mouse.x = vc.x; mouse.y = vc.y;
 }
+/** The game's cursor follows every raw move as it comes (pointerrawupdate, Chrome and Edge), not once a frame as
+ *  pointermove does: a frame less behind the hand. Where there is none, pointermove moves it. */
+const RAW = 'onpointerrawupdate' in window;
+function moveCursor(dx: number, dy: number) {
+  vc.x = Math.max(0, Math.min(innerWidth - 1, vc.x + dx));
+  vc.y = Math.max(0, Math.min(innerHeight - 1, vc.y + dy));
+  placeCursor();
+}
+if (RAW) addEventListener('pointerrawupdate' as 'pointermove', (e) => { if (locked()) moveCursor(e.movementX, e.movementY); }, { capture: true, passive: true });
 /** Locked: a real pointer event is swallowed here and sent again at the game's cursor, to what is under it. */
 for (const type of ['pointerdown', 'pointermove', 'pointerup', 'pointercancel', 'click', 'contextmenu', 'dblclick', 'mousedown', 'mouseup', 'mousemove'] as const) {
   addEventListener(type, (e) => {
@@ -2568,9 +2577,8 @@ for (const type of ['pointerdown', 'pointermove', 'pointerup', 'pointercancel', 
     if (type === 'contextmenu') { e.preventDefault(); return; }
     if (!type.startsWith('pointer') || !(e instanceof PointerEvent)) return; // mouse* and click (a PointerEvent in Chrome): made again below from the pointer events
     if (type === 'pointermove') {
-      vc.x = Math.max(0, Math.min(innerWidth - 1, vc.x + e.movementX));
-      vc.y = Math.max(0, Math.min(innerHeight - 1, vc.y + e.movementY));
-      placeCursor();
+      if (!RAW) moveCursor(e.movementX, e.movementY);
+      if (!vcDown) return; // nothing held: only presses and drags need passing on (the canvas does nothing with a bare move)
     }
     const at = vcDown ?? document.elementFromPoint(vc.x, vc.y) ?? canvas;
     const init = { bubbles: true, cancelable: true, composed: true, clientX: vc.x, clientY: vc.y, screenX: vc.x, screenY: vc.y, button: e.button, buttons: e.buttons,
