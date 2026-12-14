@@ -163,6 +163,7 @@ export interface Battle {
   drumUntil: number; // 군악대 북: the army quickens until then
   hunt?: boolean; // a skirmish (the title screen): one host each, and both sides seek the other out to the last
   goal?: GoalKind; // a goal island: won by its own task, not by putting down every wave
+  sealTurn?: number; // 무덤 봉인: which open grave sends the next of the dead
   seals?: number[]; // 무덤 봉인: seconds stood on each grave so far (GOAL.sealTime shuts it)
   pool?: [UnitKind, number][]; // 무덤 봉인: the dead still to come out of the graves, with their tiers
   nextBatch?: number;
@@ -319,12 +320,18 @@ function goalStep(b: Battle) {
     if (on && !near && (b.seals![i] += b.dt!) >= GOAL.sealTime) b.events.push({ type: 'sealed', grave: i });
   });
   if (b.t < b.nextBatch! || !b.pool!.length) return;
-  const first = b.nextBatch === 0;
+  // the dead come out in a thin, steady trickle for as long as a grave stands open: a few at first,
+  // then one at a time from each open grave in turn (the host cycles, so it never runs dry)
+  const first = b.nextBatch === 0, open = graves.map((_, i) => i).filter((i) => b.seals![i] < GOAL.sealTime);
+  if (!open.length) return;
   b.nextBatch = b.t + GOAL.sealEvery;
-  graves.forEach((t, i) => {
-    if (b.seals![i] >= GOAL.sealTime) return;
-    for (let k = 0, n = first ? GOAL.sealFirst + Math.floor(b.n / 4) : GOAL.sealBatch + Math.floor(b.n / 4); k < n && b.pool!.length; k++) {
+  b.sealTurn = (b.sealTurn ?? -1) + 1;
+  const from = first ? open : [open[b.sealTurn % open.length]];
+  for (const i of from) {
+    const t = graves[i];
+    for (let k = 0, n = first ? GOAL.sealFirst + Math.floor(b.n / 4) : GOAL.sealBatch; k < n; k++) {
       const [kind, tier] = b.pool!.shift()!;
+      b.pool!.push([kind, tier]);
       const u = addUnit(b, 'enemy', kind, t, false, 0, FOES.tierPower ** (tier - 1));
       u.tier = tier;
       place(b, u, u.x + Math.cos(k * 2.4) * 0.4, u.z + Math.sin(k * 2.4) * 0.4);
@@ -332,7 +339,7 @@ function goalStep(b: Battle) {
       u.facing = Math.atan2(c.x - u.x, c.z - u.z);
       b.events.push({ type: 'rise', id: u.id });
     }
-  });
+  }
 }
 
 /** Rough fighting worth of one unit: health times blows, a little more behind armour. */

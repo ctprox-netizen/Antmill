@@ -796,7 +796,9 @@ export class Figure {
     this.root.updateMatrixWorld(true);
     const contact = this.horse ?? (this.legsAt.length ? null : this.body);
     const bounds = new THREE.Box3();
-    if (contact) return bounds.setFromObject(contact).min.y;
+    if (contact === this.horse && contact) return bounds.setFromObject(contact).min.y;
+    // a body on its own: only its own meshes, not what hangs from it (a bow held low reaches below the feet)
+    if (contact) { for (const m of contact.children) if (m instanceof THREE.Mesh) bounds.union(new THREE.Box3().setFromObject(m)); if (!bounds.isEmpty()) return bounds.min.y; }
     for (const { leg } of this.legsAt) bounds.union(new THREE.Box3().setFromObject(leg));
     return bounds.isEmpty() ? this.previewBounds().min.y : bounds.min.y;
   }
