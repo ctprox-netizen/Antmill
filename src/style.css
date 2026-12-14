@@ -6073,3 +6073,29 @@ html.app .web-only { display: none; }
 /* Windows app: battle notices sit between the middle and the top, clear of the squad cards; H alone holds ground */
 html.app #toast.battle-toast { top: 27vh !important; bottom: auto; }
 html.app #hold-btn { display: none; }
+
+/* 장수: their own panel at the top left, under the wave plate */
+#hero-panel { position: absolute; z-index: 5; left: 18px; top: 84px; display: flex; flex-direction: column; gap: 6px; pointer-events: none; }
+#hero-panel:empty { display: none; }
+.hero-chip { pointer-events: auto; display: flex; align-items: center; gap: 8px; width: 190px; min-height: 0; padding: 5px 10px 5px 5px; text-align: left; border-radius: 8px;
+  background: linear-gradient(#3a2818ee, #22170ee6); border: 1.5px solid #7a5a2c; color: #f3e2bd; box-shadow: 0 2px 6px #0008; }
+.hero-chip img { width: 46px; height: 46px; flex: 0 0 46px; border-radius: 6px; background: radial-gradient(circle at 50% 60%, #5a4328, #2a1d11 75%); }
+.hero-chip .who { display: grid; gap: 2px; flex: 1; min-width: 0; }
+.hero-chip b { font-size: 14px; color: #f7d98f; line-height: 1.1; }
+.hero-chip small { font-size: 11px; color: #c9b58e; }
+.hero-chip .hp { display: block; height: 6px; border-radius: 3px; background: #00000080; overflow: hidden; }
+.hero-chip .hp i { display: block; height: 100%; width: 100%; background: linear-gradient(90deg, #4f9a3a, #8fd36b); }
+.hero-chip[aria-pressed="true"] { border-color: #f0c560; box-shadow: 0 0 0 2px #f0c56066, 0 2px 6px #0008; }
+.hero-chip.down { opacity: .45; filter: grayscale(1); }
+[data-ui="paper"] .hero-chip { background: var(--wood); color: #2b2118; border-color: #6b5537; }
+[data-ui="paper"] .hero-chip b { color: #6b2a14; } [data-ui="paper"] .hero-chip small { color: #5a4630; }
+@media (max-height: 520px), (max-width: 760px) {
+  #hero-panel { left: 8px; top: 52px; gap: 4px; }
+  .hero-chip { width: 140px; padding: 3px 6px 3px 3px; gap: 5px; } .hero-chip img { width: 32px; height: 32px; flex-basis: 32px; }
+  .hero-chip b { font-size: 12px; } .hero-chip small { font-size: 9.5px; }
+}
+/* the squad cards' figure stays inside the card's frame (it used to rise over the top edge) */
+#hud #cards .uc img { margin-top: 0 !important; }
+/* the lit row's medallion sits a little right of and below the plain one's: the icon follows it on hover */
+[data-ui="wood"] .retreat-actions button > span { transition: none; }
+[data-ui="wood"] .retreat-actions button:hover > span, [data-ui="wood"] .retreat-actions button:active > span { transform: translate(calc(var(--h) * 2.9 / 96), calc(var(--h) * 3.7 / 96)); }
