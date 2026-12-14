@@ -254,6 +254,30 @@ let updateAvailable = false;
 let updateBusy = false;
 const updateButton = $<HTMLButtonElement>('update-check');
 const updateStatus = $('update-status');
+updateButton.hidden = '__TAURI_INTERNALS__' in window; // the Windows app updates by installing the new version
+// The Windows app looks at the game's latest GitHub release on every start: a newer installer is fetched and run
+// quietly, and the game opens again on the new version (the save stays, it lives in the app's own storage)
+const newer = (a: string, b: string) => {
+  const x = a.split('.').map(Number), y = b.split('.').map(Number);
+  for (let i = 0; i < 3; i++) if ((x[i] || 0) !== (y[i] || 0)) return (x[i] || 0) > (y[i] || 0);
+  return false;
+};
+async function appUpdate() {
+  try {
+    const r = await fetch('https://api.github.com/repos/ctprox-netizen/Antmill/releases/latest', { cache: 'no-store' });
+    if (!r.ok) return;
+    const rel = await r.json() as { tag_name: string; assets: { name: string; browser_download_url: string }[] };
+    const v = rel.tag_name.replace(/^app-v/, '');
+    const setup = rel.assets.find(a => a.name.endsWith('-setup.exe'));
+    if (!setup || !newer(v, __VERSION__)) return;
+    updateStatus.textContent = `새 버전 v${v} 설치 중… 잠시 후 게임이 다시 열립니다`;
+    const { invoke } = await import('@tauri-apps/api/core');
+    await invoke('install_update', { url: setup.browser_download_url });
+  } catch {
+    updateStatus.textContent = '';
+  }
+}
+if ('__TAURI_INTERNALS__' in window) void appUpdate();
 let updateStatusTimer: number | undefined;
 const updateStatusText = (message: string) => {
   if (updateStatusTimer !== undefined) window.clearTimeout(updateStatusTimer);
@@ -272,7 +296,7 @@ const offerUpdate = () => {
   updateButton.textContent = '새 버전 적용하기';
   updateButton.disabled = false;
 };
-registerSW({
+if (!('__TAURI_INTERNALS__' in window)) registerSW({
   immediate: true,
   onNeedRefresh: offerUpdate,
   onOfflineReady: () => updateStatusText('오프라인에서도 실행할 수 있도록 준비됐습니다.'),
@@ -2526,13 +2550,26 @@ const locked = () => fakeLock || document.pointerLockElement === canvas;
 type KeyboardLock = { lock?: (keys: string[]) => Promise<void>; unlock?: () => void };
 const kb = () => (navigator as Navigator & { keyboard?: KeyboardLock }).keyboard;
 lockBtn.hidden = coarse || !('requestPointerLock' in canvas);
+if ('__TAURI_INTERNALS__' in window) lockBtn.hidden = false;
 function requestLock() {
   if (!lockMode || !fighting || locked() || !document.fullscreenElement) return;
   vc.x = mouse.x || innerWidth / 2; vc.y = mouse.y || innerHeight / 2;
   try { const r = canvas.requestPointerLock() as unknown as Promise<void> | undefined; r?.catch?.(() => {}); } catch { /* too soon after an Esc: the next click tries again */ }
 }
+// The Windows app (Tauri) keeps the real pointer in its own window: the OS confines it, so there is no fake cursor and no lag
+const app = '__TAURI_INTERNALS__' in window;
+let grabbed = false;
+async function appGrab(on: boolean, full?: boolean) {
+  if (grabbed === on && full === undefined) return;
+  grabbed = on;
+  const { getCurrentWindow } = await import('@tauri-apps/api/window');
+  const w = getCurrentWindow();
+  if (full !== undefined) await w.setFullscreen(full).catch(() => {});
+  await w.setCursorGrab(on).catch(() => {});
+}
 async function startLock() {
   lockMode = true;
+  if (app) { lockBtn.classList.add('on'); await appGrab(fighting, true); toast('마우스 가두기: L 키로 풀어요'); return; }
   try { if (!document.fullscreenElement) await document.documentElement.requestFullscreen({ navigationUI: 'hide' }); } catch { lockMode = false; toast('전체화면을 열 수 없어요'); return; }
   try { await kb()?.lock?.(['Escape']); } catch { /* Firefox, Safari: Esc lets go of the lock */ }
   requestLock();
@@ -2542,6 +2579,7 @@ async function startLock() {
 function endLock() {
   lockMode = false;
   lockBtn.classList.remove('on');
+  if (app) { void appGrab(false, false); return; }
   kb()?.unlock?.();
   if (document.pointerLockElement) document.exitPointerLock();
   if (document.fullscreenElement) document.exitFullscreen().catch(() => {});
@@ -2662,7 +2700,9 @@ function frame(now: number) {
     if ((hudTick -= real) <= 0) { updateHud(); hudTick = 0.1; }
     keyPan(real);
     coachTick();
+    if (app && lockMode && !grabbed) void appGrab(true);
   } else {
+    if (app && grabbed) void appGrab(false);
     if (aiming) aim(null);
     if (!keysMenu.hidden) { keysMenu.hidden = true; }
     if (document.pointerLockElement) document.exitPointerLock(); // off the field the real pointer is back (fullscreen stays)
