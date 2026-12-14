@@ -12,7 +12,7 @@ export default defineConfig({
       injectRegister: null,
       workbox: { globPatterns: ['**/*.{js,css,html,glb,png,webp,mp3}'], maximumFileSizeToCacheInBytes: 5_000_000 },
       manifest: {
-        name: 'Isles',
+        name: 'ISLES: 왕좌 없는 바다',
         short_name: 'Isles',
         lang: 'ko',
         display: 'fullscreen',

@@ -1,6 +1,6 @@
 {
   "$schema": "https://schema.tauri.app/config/2",
-  "productName": "망자의 군도",
+  "productName": "ISLES 왕좌 없는 바다",
   "mainBinaryName": "isles",
   "version": "../package.json",
   "identifier": "io.github.ctprox-netizen.isles",
@@ -12,7 +12,7 @@
   },
   "app": {
     "windows": [
-      { "label": "main", "title": "망자의 군도", "width": 1280, "height": 800, "minWidth": 800, "minHeight": 500, "visible": false, "dragDropEnabled": false }
+      { "label": "main", "title": "ISLES: 왕좌 없는 바다", "width": 1280, "height": 800, "minWidth": 800, "minHeight": 500, "visible": false, "dragDropEnabled": false }
     ],
     "security": { "csp": null }
   },
