@@ -6069,3 +6069,7 @@ html.app .web-only { display: none; }
 .promo2 .promo-head { position: relative; }
 .promo2-close { display: none; position: absolute; top: 0; right: 0; min-height: 36px; width: 36px; padding: 0; }
 @media (pointer: coarse) { .promo2-close { display: block; } } /* no Esc key on a touch screen */
+
+/* Windows app: battle notices sit between the middle and the top, clear of the squad cards; H alone holds ground */
+html.app #toast.battle-toast { top: 27vh !important; bottom: auto; }
+html.app #hold-btn { display: none; }
