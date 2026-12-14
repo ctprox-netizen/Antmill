@@ -113,7 +113,6 @@ export type BattleEvent =
   | { type: 'skill'; id: number } // a shaman calls up the dead
   | { type: 'drop'; id: number; levels: number }
   | { type: 'sea'; id: number }
-  | { type: 'rout'; wave: number; id: number } // 북방: a band breaks and runs for its boats (id: the one whose fall broke it)
   | { type: 'fled'; id: number } // a raider reached its boat
   | { type: 'charging'; id: number; target: number } // a rider at full gallop on a foe: its charge is coming
   | { type: 'counter'; id: number; word: string } // 상성: a matchup won, called out over the one it beat // shoved off a cliff
@@ -1476,7 +1475,6 @@ export function hurt(b: Battle, o: Unit, dmg: number, by: Unit, ranged: boolean,
 /** 사기 and 붕괴: what a fall does to the hearts on both sides. */
 function fell(b: Battle, o: Unit, by: Unit) {
   if (o.side === 'ally') { shake(b, o.hero ? MORALE.heroFalls : MORALE.soldierFalls); return; }
-  rout(b, o);
   if (by.side !== 'ally') return;
   const big = o.gen || o.captain, lead = o.leader || o.kind === 'shaman';
   if (big) shake(b, MORALE.bossKill + (rel(b, 'trophy') ? MORALE.trophy : 0));
@@ -1489,17 +1487,6 @@ function fell(b: Battle, o: Unit, by: Unit) {
       u.dazeUntil = b.t + MORALE.daze;
       b.events.push({ type: 'daze', id: u.id });
     }
-}
-
-/** 북방: a band whose leader fell, or that has lost RAID.breakAt of its men, runs for the boats (those that never flee fight on). */
-function rout(b: Battle, o: Unit) {
-  if (b.realm === 'dead' || o.wave === undefined || o.gen) return;
-  const band = b.units.filter((u) => u.side === 'enemy' && u.wave === o.wave && !u.gen);
-  const standing = band.filter((u) => alive(u) && !u.flee);
-  if (!o.leader && standing.length > band.length * (1 - RAID.breakAt)) return;
-  let any = false;
-  for (const u of standing) if (UNITS[u.kind].flees && u.rising <= 0) { u.flee = true; u.target = null; any = true; }
-  if (any) b.events.push({ type: 'rout', wave: o.wave, id: o.id });
 }
 
 /** Move the army's 사기 (losses weigh less with the 기도서), and say when it crosses a line. */

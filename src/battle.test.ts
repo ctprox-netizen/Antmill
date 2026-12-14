@@ -1495,7 +1495,7 @@ test('a slinger out of stones walks in and fights hand to hand instead of standi
   assert.ok(Math.hypot(me.x - foe.x, me.z - foe.z) < start - 1, 'it closes on the foe once its stones are gone');
 });
 
-test('북방: raiders land from boats, a broken band runs for its boat, and the battle still ends', () => {
+test('북방: raiders land from boats and fight to the end: no band runs mid-fight', () => {
   let routs = 0, fled = 0, kinds = new Set<string>();
   for (let seed = 1; seed <= 6; seed++) {
     const army = veteranArmy('coast', seed);
@@ -1506,11 +1506,11 @@ test('북방: raiders land from boats, a broken band runs for its boat, and the 
     const b = startBattle(island, army, seed);
     assert.equal(b.realm, 'north');
     for (const w of b.waves) for (const k of w) { kinds.add(k); assert.ok(!['skeleton', 'general'].includes(k), `${seed}: ${k} in a raid`); }
-    run(b, 1200, (b) => { for (const e of b.events) { if (e.type === 'rout') routs++; if (e.type === 'fled') fled++; } });
+    run(b, 1200, (b) => { if (b.phase !== 'over') for (const u of b.units) if (u.flee) routs++; for (const e of b.events) if (e.type === 'fled') fled++; });
     assert.equal(b.phase, 'over', `${seed} never ended`);
   }
   assert.ok(kinds.size >= 3, [...kinds].join());
-  assert.ok(routs > 0 && fled > 0, `rout ${routs} fled ${fled}`);
+  assert.equal(routs, 0, `fled mid-fight ${routs}`);
 });
 
 test('북방 사건: every meeting on the frozen coast can be met both ways, and says what it did', () => {
