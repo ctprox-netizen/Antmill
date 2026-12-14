@@ -4,7 +4,7 @@ import { linked, makeIsland, steps } from './island.ts';
 import { nextChapter, heroFace, offeredFace, nextHeroSquad, nextSquad, squadOf, SQUADS, campaignWon, learn, perkChoice, newArmy, rollStart, heroPower, promote, settle, hire, hireCost, rankOf, joinHero, PRISONERS, makeCamp, meet, canChoose, promotions, randomBand, type Army } from './army.ts';
 import { attack, fear, has, holdGround, hostFor, hitChance, setFormation, startSkirmish, startBattle, step, result, tileAt, order, hurt, sight, type Battle, type Unit } from './battle.ts';
 import { DIRS, key, rng, toWorld } from './hex.ts';
-import { LATER_REALMS, HERO_LOOKS, HERO_NAMES, COUNTERS, BATTLE, HUTS, CAMPAIGN, GENERAL, GOAL, MORALE, REP, FIELD_LIST, FIELDS, FOES, HERO_PERKS, PERKS, PERK_LEVELS, HERO_LEVEL, foeTier, foeTiers, lineup, ORIGINS, PROMOTIONS, ROUTE, UNITS, MASTERY, finalKind, promoteXp, type Origin, type UnitKind } from './data.ts';
+import { REALM_EVENTS, REALM_ELITES, LATER_REALMS, HERO_LOOKS, HERO_NAMES, COUNTERS, BATTLE, HUTS, CAMPAIGN, GENERAL, GOAL, MORALE, REP, FIELD_LIST, FIELDS, FOES, HERO_PERKS, PERKS, PERK_LEVELS, HERO_LEVEL, foeTier, foeTiers, lineup, ORIGINS, PROMOTIONS, ROUTE, UNITS, MASTERY, finalKind, promoteXp, type Origin, type UnitKind } from './data.ts';
 import { choices, go, hostStage, makeRoute, realmOf, type Place } from './route.ts';
 
 const start = (o: Origin, hero: number, seed: number) => newArmy(hero, Array(CAMPAIGN.startSoldiers).fill(ORIGINS[o].recruit), seed);
@@ -1508,4 +1508,43 @@ test('북방: raiders land from boats, a broken band runs for its boat, and the 
   }
   assert.ok(kinds.size >= 3, [...kinds].join());
   assert.ok(routs > 0 && fled > 0, `rout ${routs} fled ${fled}`);
+});
+
+test('북방 사건: every meeting on the frozen coast can be met both ways, and says what it did', () => {
+  for (const id of REALM_EVENTS.north) for (const c of [0, 1] as const) {
+    const army = veteranArmy('coast', 3);
+    army.soldiers.length = 8; army.gold = 200;
+    army.soldiers[0].hurt = true;
+    const p: Place = { type: 'event', event: id, stock: 1, next: [] };
+    assert.ok(canChoose(army, p, c), `${id} ${c}`);
+    const said = meet(army, p, c);
+    assert.ok(said.length > 2, `${id} ${c}`);
+    assert.equal(p.stock, 0);
+    assert.ok(army.soldiers.some((s) => s.hurt) || ['abbey', 'storm'].includes(id), `${id} ${c}: the hurt stay hurt`);
+  }
+  const poor = veteranArmy('coast', 3); poor.gold = 10;
+  for (const id of ['burnt', 'whalers', 'trader'] as const) assert.ok(!canChoose(poor, { type: 'event', event: id, stock: 1, next: [] }, 0), id);
+  const route = makeRoute(4, 2);
+  const events = route.rows.flat().filter((p) => p.type === 'event').map((p) => p.event!);
+  const elites = route.rows.flat().filter((p) => p.type === 'elite').map((p) => p.elite!);
+  for (const e of events) assert.ok([...REALM_EVENTS.north, 'merchant'].includes(e), e);
+  for (const e of elites) assert.ok(REALM_ELITES.north.includes(e), e);
+});
+
+test('족장: cries its men on, rams with its shield, and calls boats in as it weakens', () => {
+  const moves = new Set<string>();
+  for (let seed = 1; seed <= 6; seed++) {
+    const army = veteranArmy('coast', seed);
+    nextChapter(army);
+    army.route.realm = 'north';
+    army.route.row = 0;
+    const b = startBattle(makeIsland(seed, 'coast', false, true), army, seed, true);
+    assert.ok(b.waves.at(-1)!.includes('jarl'));
+    run(b, 1500, (b) => { for (const e of b.events) if (e.type === 'boss') moves.add(e.move); });
+    assert.equal(b.phase, 'over');
+  }
+  for (const m of ['cry', 'charge', 'ships']) assert.ok(moves.has(m), `${m}: ${[...moves].join()}`);
+  assert.ok(!moves.has('rage'));
+  const h = hostFor('coast', 6, 3, false, 'berserks', undefined, 'north');
+  assert.ok(h.waves.at(-1)!.includes('berserkRaider'));
 });

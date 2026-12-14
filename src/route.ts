@@ -1,6 +1,6 @@
 // The route map of a chapter: paths that branch and meet across a grid of steps, left to right, ending at the general.
 // Pick one of the linked places in the next step. Pure.
-import { ELITE_LIST, EVENT_LIST, FIELD_LIST, FOES, GOAL, GOAL_LIST, LATER_REALMS, ROUTE, type Realm, type EliteKind, type EventId, type Field, type GoalKind, type Origin, type RelicId, type UnitKind } from './data.ts';
+import { REALM_ELITES, REALM_EVENTS, FIELD_LIST, FOES, GOAL, GOAL_LIST, LATER_REALMS, ROUTE, type Realm, type EliteKind, type EventId, type Field, type GoalKind, type Origin, type RelicId, type UnitKind } from './data.ts';
 import { rng } from './hex.ts';
 import { EQUIPMENT, EQUIPMENT_LIST, equipmentTierForRow, type EquipmentId } from './equipment.ts';
 
@@ -33,7 +33,8 @@ export const drawRealm = (seed: number, chapter: number): Realm =>
 const ORIGIN_LIST: Origin[] = ['coast', 'mountain', 'forest'];
 
 export function makeRoute(seed: number, chapter: number): Route {
-  const rand = rng(seed * 7919 + chapter);
+  const rand = rng(seed * 7919 + chapter), realm = drawRealm(seed, chapter);
+  const EVENT_LIST = REALM_EVENTS[realm], ELITE_LIST = REALM_ELITES[realm];
   const steps = ROUTE.rows - 1; // the last row is the general alone
   // Several walkers cross the grid; each step goes up, across or down a lane without crossing an earlier path.
   let at: Set<number>[] = [], links: Set<string>[] = []; // links: `${from}>${to}` between step c and c+1
@@ -133,7 +134,7 @@ export function makeRoute(seed: number, chapter: number): Route {
     if (next.length > 1 && next.every((q) => q.type === 'elite')) { next[0].type = 'battle'; delete next[0].elite; }
   }
   rows[steps][0].field = FIELD_LIST[Math.floor(rand() * FIELD_LIST.length)];
-  return { chapter, rows, row: -1, col: 0, trail: [], realm: drawRealm(seed, chapter) };
+  return { chapter, rows, row: -1, col: 0, trail: [], realm };
 }
 
 /** Which places in the next row can be chosen now. */

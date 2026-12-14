@@ -1147,7 +1147,11 @@ export class View {
         } else if (e.move === 'rage') {
           v.fig.dropShield();
           this.burst(v.root.position.clone().setY(v.y + 0.5), '#5a3a20', 8, 2.0, null, 0.1, 1.2, v.y); // the shield in pieces
-        } else if (e.move === 'horn') v.fig.play('cheer');
+        } else if (e.move === 'horn' || e.move === 'ships') v.fig.play('cheer');
+        else if (e.move === 'cry') {
+          v.fig.play('cheer');
+          this.burst(v.root.position.clone().setY(v.y + 1.2), '#e8dcc4', 12, 3.0, null, 0.05, 0.6, v.y); // breath in the cold
+        }
         break;
       }
     }

@@ -801,7 +801,9 @@ const realmNow = () => REALMS[realmOf(army.route)];
 const fieldName = (f: Field) => realmNow().fields?.[f] ?? FIELDS[f].name;
 const goalName = (g: GoalKind) => realmNow().goals?.[g]?.name ?? GOALS[g].name;
 const goalNote = (g: GoalKind) => realmNow().goals?.[g]?.note ?? GOALS[g].note;
-const eliteName = (e: EliteKind) => realmNow().elite ?? ELITES[e].name;
+/** Road meetings that have their own picture (assets/ui/ev-<id>.webp); the rest draw a plain scene. */
+const ART_READY = new Set<string>(['armory', 'refugees', 'chapel']);
+const eliteName = (e: EliteKind) => ELITES[e].name;
 const bossName = () => UNITS[realmNow().boss].name;
 /** Gold, soldiers and relics on a small plate: a coin, a helmet, a medal. */
 const purse = () => `<span>${icon('coin')}${army.gold}</span><span>${icon('helmet')}${army.soldiers.length}/${armyCap(army)}명</span><span>${icon('relic')}${army.relics.length}개</span>`;
@@ -1166,7 +1168,7 @@ function showStop(p: Place, said = '') {
   const options = ev ? ev.options : [];
   $('village-hire').className = `event-layout event-${p.event ?? 'road'}`;
   $('village').classList.add('road-event');
-  const art = p.event === 'armory' || p.event === 'refugees' || p.event === 'chapel' ? p.event : null;
+  const art = p.event && ART_READY.has(p.event) ? p.event : null;
   const scene = art
     ? el('div', { className: 'event-scene event-art', 'aria-hidden': 'true' },
       el('img', { className: 'event-illustration', src: `${import.meta.env.BASE_URL}assets/ui/ev-${art}.webp`, alt: '', decoding: 'async' }))
@@ -1178,14 +1180,14 @@ function showStop(p: Place, said = '') {
       el('span', { className: 'event-scene-ground' }));
   const marks: Record<string, [string, string]> = { armory: ['take', 'sell'], refugees: ['recruit', 'food'], chapel: ['pray', 'loot'] };
   const eventCopy = el('div', { className: 'event-scene-copy' },
-    el('small', {}, p.event === 'armory' ? '버려진 무기고' : p.event === 'refugees' ? '길 위의 피난민' : '무너진 예배당'),
-    el('b', {}, p.event === 'armory' ? '쓸 만한 장비를 찾아냈다' : p.event === 'refugees' ? '도움이 필요한 이들이 모여 있다' : '오래된 예배당에 작은 흔적이 남아 있다'),
+    el('small', {}, ev?.head ?? (p.event === 'armory' ? '버려진 무기고' : p.event === 'refugees' ? '길 위의 피난민' : '무너진 예배당')),
+    el('b', {}, ev?.line ?? (p.event === 'armory' ? '쓸 만한 장비를 찾아냈다' : p.event === 'refugees' ? '도움이 필요한 이들이 모여 있다' : '오래된 예배당에 작은 흔적이 남아 있다')),
     el('span', {}, ev?.text ?? '길 위에서 뜻밖의 만남이 기다립니다.'));
   const actions = el('div', { className: 'event-actions' }, ...(p.stock > 0 ? options.map((text, i) => {
     const [head, tail] = text.split(': ');
     const ok = canChoose(army, p, i as 0 | 1);
     return el('button', { className: `event-choice event-choice-${i + 1}`, disabled: !ok, onclick: () => { const r = meet(army, p, i as 0 | 1); keep(); showStop(p, `${head}. ${r}`); } },
-      el('span', { className: `event-choice-mark${art ? ` ev-ic-${marks[art][i]}` : ''}` }, i === 0 ? '✦' : '◈'),
+      el('span', { className: `event-choice-mark${art && marks[art] ? ` ev-ic-${marks[art][i]}` : ''}` }, i === 0 ? '✦' : '◈'),
       el('span', {}, el('b', {}, head), el('small', {}, tail ?? '')),
       el('span', { className: 'event-choice-arrow' }, '›'));
   }) : [el('div', { className: 'event-spent' }, '이곳에서 할 수 있는 일은 모두 끝났습니다.')]));
@@ -2467,10 +2469,12 @@ function frame(now: number) {
         window.setTimeout(end, 1500);
       }
       if (e.type === 'boss') {
-        if (e.move === 'charge' && !chargeTold) { chargeTold = true; toast('장군 돌격! 창병으로 저지'); }
+        if (e.move === 'charge' && !chargeTold) { chargeTold = true; toast(battle.realm === 'dead' ? '장군 돌격! 창병으로 저지' : '족장 방패 돌진! 창병으로 저지'); }
         if (e.move === 'stopped') toast('돌격 저지');
         if (e.move === 'rage') toast('장군 광폭: 빠르지만 무방비');
         if (e.move === 'horn') toast('친위대 출현');
+        if (e.move === 'cry') toast('족장 함성: 주변 침략자 분발');
+        if (e.move === 'ships') toast('증원 선단 상륙');
       }
     }
     if ((hudTick -= real) <= 0) { updateHud(); hudTick = 0.1; }
