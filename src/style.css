@@ -5972,3 +5972,6 @@ body:has(#setup:not([hidden])) #game { visibility: hidden; }
 #village .hire-people.origin-noble { box-shadow: 0 0 0 2px #b9c3d6aa, inset 0 0 14px #9fb2d855; }
 #village .hire-people.origin-noble b { color: #e8eef8; }
 #village .hire-people.origin-noble small { color: #c9d4e6; }
+
+/* A: the next click is an attack-move */
+canvas.aiming { cursor: crosshair; }

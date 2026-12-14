@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { linked, makeIsland, steps } from './island.ts';
 import { nextChapter, heroFace, offeredFace, nextHeroSquad, nextSquad, squadOf, SQUADS, campaignWon, learn, perkChoice, newArmy, rollStart, heroPower, promote, settle, hire, hireCost, rankOf, joinHero, PRISONERS, makeCamp, meet, canChoose, promotions, randomBand, type Army } from './army.ts';
-import { attack, fear, has, holdGround, hostFor, hitChance, setFormation, startSkirmish, startBattle, step, result, tileAt, order, hurt, sight, type Battle, type Unit } from './battle.ts';
+import { attack, fear, has, holdGround, stop, hostFor, hitChance, setFormation, startSkirmish, startBattle, step, result, tileAt, order, hurt, sight, type Battle, type Unit } from './battle.ts';
 import { DIRS, key, rng, toWorld } from './hex.ts';
 import { REALM_EVENTS, REALM_ELITES, LATER_REALMS, HERO_LOOKS, HERO_NAMES, COUNTERS, BATTLE, HUTS, CAMPAIGN, GENERAL, GOAL, MORALE, REP, FIELD_LIST, FIELDS, FOES, HERO_PERKS, PERKS, PERK_LEVELS, HERO_LEVEL, foeTier, foeTiers, lineup, ORIGINS, PROMOTIONS, ROUTE, UNITS, MASTERY, finalKind, promoteXp, type Origin, type UnitKind } from './data.ts';
 import { choices, go, hostStage, makeRoute, realmOf, type Place } from './route.ts';
@@ -1562,4 +1562,17 @@ test('돌격: a rider galloping in on a foe is called out once', () => {
   const calls: number[] = [];
   for (let t = 0; t < 6 && !calls.length; t += 0.05) { b.events.length = 0; order(b, [r.id], foe); step(b, 0.05); for (const e of b.events) if (e.type === 'charging') calls.push(e.id); }
   assert.deepEqual(calls, [r.id], 'called once, for the rider');
+});
+
+test('정지 (S): a marching ally drops its order and stands where it is', () => {
+  const army = newArmy(1, ['spearman', 'spearman'], 3);
+  const b = startBattle(makeIsland(3), army, 3);
+  const ids = b.units.filter((u) => u.side === 'ally').map((u) => u.id);
+  order(b, ids, toWorld(b.island.graves[0]), false, true);
+  for (let i = 0; i < 10; i++) step(b, 0.05);
+  stop(b, ids);
+  const u = b.units.find((x) => x.id === ids[0])!;
+  assert.equal(u.march, false);
+  assert.equal(u.amove, false);
+  assert.ok(Math.hypot(u.post!.x - u.x, u.post!.z - u.z) < 1);
 });

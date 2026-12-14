@@ -14,7 +14,7 @@ import { EQUIPMENT, EQUIPMENT_LIST, EQUIPMENT_TIER_NAME, equipmentTierForRow, ty
 import { ICONS, PRIZE_ART, icon, iconAt, type IconName } from './icons.ts';
 import { rng } from './hex.ts';
 import { choices, finished, go, hostStage, isCombatPlace, realmOf, routeStage, type Place } from './route.ts';
-import { attack, goalState, holdGround, hostFor, type Host, order, readyStats, result, setFormation, startBattle, startSkirmish, step, type Battle, type Unit } from './battle.ts';
+import { attack, goalState, holdGround, stop, hostFor, type Host, order, readyStats, result, setFormation, startBattle, startSkirmish, step, type Battle, type Unit } from './battle.ts';
 /** The title skirmish: how much more the dead host is worth than the band, for about even odds (found by simulation). */
 const SKIRMISH_EDGE = 1.45;
 import { Preview, View, kindColor, loadAssets, portrait } from './view.ts';
@@ -1815,7 +1815,7 @@ function select(ids: number[]) {
   for (const id of ids) view.selected.add(id);
 }
 
-$('keyboard-help').addEventListener('click', () => toast('전투 단축키: WASD 이동 · Q/E 회전 · 마우스 휠 확대/축소 · ~ 전체 선택 · 숫자 1~9 각 부대 선택 · Ctrl+A 전체 선택 · Space 일시정지 · Esc 선택 해제'));
+$('keyboard-help').addEventListener('click', () => toast('전투 단축키: 화면 가장자리·방향키 이동 · A 공격 이동 · S 정지 · H 위치 사수 · Q/E 회전 · 휠 확대/축소 · ~ 또는 Ctrl+A 전체 선택 · 1~9 부대 선택 · Space 일시정지 · Esc 선택 해제'));
 
 const muteLabel = () => { $('mute').setAttribute('aria-label', sfx.muted ? '소리 켜기' : '소리 끄기'); $('mute').classList.toggle('off', sfx.muted); };
 muteLabel();
@@ -1840,7 +1840,7 @@ const COACH = {
     return [
       coarse ? '부대 카드 탭: 고르기 · 꾹 누른 뒤 끌기: 여럿 고르기' : '좌클릭 드래그: 아군 선택',
       coarse ? '카드를 땅에 끌어 놓기: 진격 · 땅 탭: 이동 · 적 탭: 공격' : '우클릭: 이동 · 적 우클릭: 공격',
-      coarse ? '한 손가락 끌기: 화면 이동 · 두 손가락: 확대' : '휠: 확대 · WASD: 화면 이동 · 가운데 버튼 드래그: 화면 이동',
+      coarse ? '한 손가락 끌기: 화면 이동 · 두 손가락: 확대' : '휠: 확대 · 화면 가장자리·방향키: 이동 · A 공격 이동 · S 정지',
       '안개 = 망자 출현 · 고르고 진형 버튼 = 진형 변경',
     ][i];
   },
@@ -2249,7 +2249,7 @@ canvas.addEventListener('pointermove', (e) => {
     return;
   }
   const moved = Math.hypot(e.clientX - p.sx, e.clientY - p.sy) > 10;
-  if (p.pointerType === 'mouse' && p.button === 0 && !twoFinger && fighting && moved) boxing = true;
+  if (p.pointerType === 'mouse' && p.button === 0 && !twoFinger && fighting && moved && !aiming) boxing = true;
   else if (p.pointerType !== 'mouse' && !panning && !twoFinger && !boxing && moved) { panning = true; clearTimeout(pressTimer); } // one finger moves the view
   if (panning) { view.pan(e.clientX - p.x, e.clientY - p.y); coachSaw.looked = true; }
   else if (!twoFinger && boxing) {
@@ -2268,6 +2268,7 @@ canvas.addEventListener('pointerup', (e) => {
   if (!pointers.size) { twoFinger = false; panning = false; boxing = false; box.hidden = true; }
   if (!p || wasTwo || wasPan) return;
   if (p.pointerType === 'mouse') {
+    if (aiming) { if (p.button === 0 && fighting && view.selected.size) command(e.clientX, e.clientY, true); aim(false); return; }
     if (p.button === 2) { if (fighting && view.selected.size) command(e.clientX, e.clientY); return; }
     if (p.button === 0) {
       if (wasBox) boxSelect(p.sx, p.sy, e.clientX, e.clientY);
@@ -2443,16 +2444,18 @@ addEventListener('keydown', (e) => {
   const k = e.key.toLowerCase();
   if (e.code === 'Backquote') { e.preventDefault(); select(allies().map((u) => u.id)); return; } // 물결표 키(숫자 1 왼쪽): 전체 부대
   if ((e.ctrlKey || e.metaKey) && k === 'a') { e.preventDefault(); select(allies().map((u) => u.id)); return; }
-  if ('wasd'.includes(k) && k.length === 1) { held.add(k); return; }
+  if (e.key.startsWith('Arrow')) { e.preventDefault(); held.add(e.key); return; }
   if (e.repeat) return;
   if (e.key === ' ') { e.preventDefault(); $('pause').click(); }
+  else if (k === 'a' && !e.ctrlKey && !e.metaKey) aim(true);
+  else if (k === 's') stopSelected();
   else if (k === 'q') view.rotate(-1);
   else if (k === 'e') view.rotate(1);
-  else if (e.key === 'Escape') select([]);
+  else if (e.key === 'Escape') { if (aiming) aim(false); else select([]); }
   else if (k === 'h') toggleHold();
   else if (k === '+' || k === '=') view.zoom(1.12);
   else if (k === '-' || k === '_') view.zoom(1 / 1.12);
-  else if (k === '?') toast('전투 단축키: WASD 이동 · Q/E 회전 · 마우스 휠 확대/축소 · 1~9 부대 선택 · Ctrl+A 전체 선택 · Space 일시정지 · H 위치 사수 · Esc 선택 해제');
+  else if (k === '?') toast('전투 단축키: 화면 가장자리·방향키 이동 · A 공격 이동 · S 정지 · H 위치 사수 · Q/E 회전 · 휠 확대/축소 · ~ 또는 Ctrl+A 전체 선택 · 1~9 부대 선택 · Space 일시정지 · Esc 선택 해제');
   else if (/^[1-9]$/.test(k)) {
     // 숫자 1~9는 장수/전체 카드가 아니라 해당 번호의 부대만 선택한다.
     const squad = $('cards').querySelector<HTMLElement>(`.uc[data-g="q${k}"]`);
@@ -2460,12 +2463,36 @@ addEventListener('keydown', (e) => {
     else select([]);
   }
 });
-addEventListener('keyup', (e) => held.delete(e.key.toLowerCase()));
-addEventListener('blur', () => held.clear());
+addEventListener('keyup', (e) => held.delete(e.key));
+addEventListener('blur', () => { held.clear(); mouse.in = false; });
+/** The mouse on the page: at a screen edge the view slides that way (a mouse only, the pointer in the window). */
+const mouse = { x: 0, y: 0, in: false };
+const EDGE = 10; // px from the window's edge
+addEventListener('mousemove', (e) => { mouse.x = e.clientX; mouse.y = e.clientY; mouse.in = true; });
+document.documentElement.addEventListener('mouseleave', () => { mouse.in = false; });
 function keyPan(real: number) {
   const v = 700 * real; // screen pixels per second
-  const dx = (held.has('a') ? v : 0) - (held.has('d') ? v : 0), dy = (held.has('w') ? v : 0) - (held.has('s') ? v : 0);
+  let dx = (held.has('ArrowLeft') ? v : 0) - (held.has('ArrowRight') ? v : 0), dy = (held.has('ArrowUp') ? v : 0) - (held.has('ArrowDown') ? v : 0);
+  if (mouse.in && !coarse && !pointers.size && document.hasFocus()) {
+    if (mouse.x <= EDGE) dx += v; else if (mouse.x >= innerWidth - 1 - EDGE) dx -= v;
+    if (mouse.y <= EDGE) dy += v; else if (mouse.y >= innerHeight - 1 - EDGE) dy -= v;
+  }
   if (dx || dy) { view.pan(dx, dy); coachSaw.looked = true; }
+}
+/** A: the next left click is an 어택 땅 (or an attack on the foe clicked); a right click or Esc calls it off. */
+let aiming = false;
+function aim(on: boolean) {
+  if (on && !fighting) return;
+  if (on && !view.selected.size) { sfx.ui('error'); toast('먼저 아군을 고르세요'); return; }
+  aiming = on;
+  canvas.classList.toggle('aiming', on);
+}
+/** S: the selected stop where they stand. */
+function stopSelected() {
+  const ids = allies().filter((u) => view.selected.has(u.id)).map((u) => u.id);
+  if (!ids.length) { sfx.ui('error'); toast('먼저 아군을 고르세요'); return; }
+  stop(battle, ids);
+  toast(`${ids.length}명 정지`);
 }
 
 // ---------- loop ----------
@@ -2516,7 +2543,7 @@ function frame(now: number) {
     if ((hudTick -= real) <= 0) { updateHud(); hudTick = 0.1; }
     keyPan(real);
     coachTick();
-  }
+  } else if (aiming) aim(false);
   view.frame(real * (fighting ? scale : demo ? BATTLE.tempo * held : 1), real);
   if (!$('begin').hidden || !$('setup').hidden) preview.frame(real);
   requestAnimationFrame(frame);
