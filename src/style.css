@@ -5909,3 +5909,7 @@ body:has(#setup:not([hidden])) #game { visibility: hidden; }
 .tree .kids > .br::before { left: calc(var(--step, 22px) / -2); width: calc(var(--step, 22px) / 2); }
 .tree .kids > .br::after { left: calc(var(--step, 22px) / -2); }
 .tree .br:has(> .kids) > .tnode::after { right: calc(var(--step, 22px) / -2 - 2px); width: calc(var(--step, 22px) / 2); }
+/* 0.114: the found relic's picture fills its frame's opening (a fixed picture size spilled out of the smaller phone frame) */
+[data-ui="wood"] #end .loot .relic .art { width: 76px; height: 76px; box-sizing: border-box; padding: 12px; }
+[data-ui="wood"] #end .loot .relic .art svg { width: 100%; height: 100%; display: block; }
+@media (max-height: 500px) { [data-ui="wood"] #end .loot .relic .art { width: 60px; height: 60px; padding: 9px; } }
