@@ -1,11 +1,11 @@
 // Screens, input and the game loop.
 import qrcode from 'qrcode-generator';
 import { registerSW } from 'virtual:pwa-register';
-import { HERO_LOOKS, BATTLE, COUNTERS, SHORT, type GoalKind, type EliteKind, CAMP, CAMPAIGN, HUTS, ELITES, EVENTS, FORMATIONS, FORMATION_LIST, GOALS, MORALE, REP, type Formation, type Origin, FIELDS, FIELD_LIST, musterFor, foeTiers, lineup, HERO_LEVEL, FOES, WAVES, ORIGINS, PERKS, PERK_LEVELS, HERO_PERKS, PROMOTIONS, REALMS, RELICS, RELIC_DROP, RELIC_LIST, ROUTE, UNITS, MASTERY, finalKind, promoteCost, type Field, type Perk, type RelicId, type UnitKind } from './data.ts';
+import { HERO_LOOKS, BATTLE, COUNTERS, SHORT, type GoalKind, type EliteKind, CAMP, CAMPAIGN, HUTS, ELITES, EVENTS, FORMATIONS, FORMATION_LIST, GOALS, GOAL, MORALE, REP, type Formation, type Origin, FIELDS, FIELD_LIST, musterFor, foeTiers, lineup, HERO_LEVEL, FOES, WAVES, ORIGINS, PEOPLES, capsAt, growthStep, PERKS, PERK_LEVELS, HERO_PERKS, PROMOTIONS, REALMS, RELICS, RELIC_DROP, RELIC_LIST, ROUTE, UNITS, MASTERY, finalKind, promoteCost, type Field, type Perk, type RelicId, type UnitKind } from './data.ts';
 import { makeIsland } from './island.ts';
 import {
   HERO_POOL, campaignWon, canHire, heroPower, heroesLeft, hire, joinHero, learn, newArmy, nextChapter, perkChoice, promote, promotions, nextXp, randomBand,
-  rollStart, settle, canChoose, makeCamp, meet, rankOf, type Army, type Hero, armyCap, choose, fits, hireCost, price, wares,
+  rollStart, settle, capsOf, canChoose, makeCamp, meet, rankOf, type Army, type Hero, armyCap, choose, fits, hireCost, price, wares,
   SQUADS, squadOf, nextSquad, nextHeroSquad, offeredFace, mustered, type Soldier, buyEquipment, equipEquipment, unequipEquipment,
   hireBoard, hireSlot, slotBlock, slotCost, slotOpen,
 } from './army.ts';
@@ -167,6 +167,7 @@ function enterNextChapter() {
     el('h2', {}, d.name),
     el('p', {}, d.intro),
     el('p', { className: 'chapter-gift' }, `금화 +${CAMPAIGN.chapterGold} · 부상자 회복`),
+    el('p', { className: 'chapter-gift' }, `부대 정원 ${capsOf(army).army}명 · 출전 ${capsOf(army).muster}명`),
     el('div', { className: 'game-confirm-actions' }, go)));
   go.onclick = () => overlay.remove();
   document.body.append(overlay);
@@ -522,7 +523,7 @@ const here = (): Place | null => (army.route.row < 0 ? null : army.route.rows[ar
 const hostAt = (row: number, col: number): Host | null => {
   const p = army.route.rows[row]?.[col];
   if (!p?.field || !['battle', 'elite', 'goal', 'boss'].includes(p.type)) return null;
-  return hostFor(p.field, hostStage({ chapter: army.route.chapter, row }), runSeed * 97 + 1009 * (row + 1) + 31 * col + army.route.chapter * 7, p.type === 'boss', p.elite ?? p.type === 'elite', p.goal, realmOf(army.route));
+  return hostFor(p.field, hostStage({ chapter: army.route.chapter, row }), runSeed * 97 + 1009 * (row + 1) + 31 * col + army.route.chapter * 7, p.type === 'boss', p.elite ?? p.type === 'elite', p.goal, realmOf(army.route), growthStep(army.route.chapter, row));
 };
 const hostHere = () => (army.route.row < 0 ? null : hostAt(army.route.row, army.route.col));
 /** Every kind in it, most first: "돌격 4·방패 2·병사 3". */
@@ -1598,10 +1599,10 @@ function renderSetup() {
   const warn = boss ? `${bossName()}이 온다` : elite ? '정예' : goal ? `${GOALS[goal].icon} ${goalName(goal)}` : '';
   $('setup-title').innerHTML = beforeBattle
     ? `<span class="plaque">${army.island}번째 섬 · ${fieldName(here()!.field!)}</span>${warn ? `<span class="isle-tag">${warn}</span>` : ''}<small class="note">${FIELDS[here()!.field!].note}</small>`
-    : `<span class="plaque">부대</span><small class="note">평판 ${(Object.keys(ORIGINS) as Origin[]).map((o) => `${people(o)} ${REP.names[rankOf(army, o)]}`).join(' · ')}</small>`;
+    : `<span class="plaque">부대</span><small class="note">평판 ${PEOPLES.map((o) => `${people(o)} ${REP.names[rankOf(army, o)]}`).join(' · ')}</small>`;
   $('gold').innerHTML = purse();
   $('start').hidden = !beforeBattle;
-  const cap = beforeBattle ? musterFor(here()?.field ?? 'coast') : CAMPAIGN.muster, going = mustered(army).length;
+  const cap = beforeBattle ? musterFor(here()?.field ?? 'coast', army.route.chapter, army.route.row) : capsOf(army).muster, going = mustered(army).length;
   ($('start') as HTMLButtonElement).disabled = beforeBattle && going > cap;
   $('start').innerHTML = beforeBattle && going > cap ? `출전 ${going}/${cap} · 대기로` : `${icon('swords')}전투 시작`;
   $('back').hidden = false;
@@ -2139,6 +2140,7 @@ function finish(won: boolean) {
         ...(rep.dead.length ? [line('dead', `전사: ${rep.dead.map((k) => UNITS[k].name).join(', ')}`)] : []),
         ...(rep.injured.length ? [line('wound-t', `부상 ${rep.injured.length}명: ${rep.injured.join(', ')} · 다음 섬 ${Math.round(CAMPAIGN.injury * 100)}%`)] : []),
         ...(rep.rescued ? [line('up', `포로 구출: ${UNITS[rep.rescued].name} 합류`)] : battle.elite ? [line('', '포로 구출 · 자리 없어 귀환')] : []),
+        ...(rep.grown ? [line('up', `부대 성장: 정원 ${capsAt(army.route.chapter, GOAL.row + 1).army}명 · 출전 ${capsAt(army.route.chapter, GOAL.row + 1).muster}명`)] : []),
         ...(rep.noble === 'full' ? [line('', '영주가 철퇴 종사 · 자리 없어 합류 못 함')] : rep.noble ? [line('up', `${UNITS[rep.noble].name} 합류`)] : []),
         ...(army.offer?.length ? [line('up', '정예 전리품: 다음에 선택')] : [])));
   });
@@ -2490,6 +2492,7 @@ function frame(now: number) {
   }
   if (fighting) {
     step(battle, real * scale);
+    if (scale > 0) sfx.hooves(battle); // riders on the move: their hoofbeats
     for (const e of battle.events) {
       if (e.type === 'fog') toast(battle.boss && e.last ? `${bossName()} 출현` : `${realmNow().foe} 출현`);
       if (e.type === 'morale' && e.level) toast(e.level === 2 ? '동요! 부상병 후퇴' : '사기 저하');

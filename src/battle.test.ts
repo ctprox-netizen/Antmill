@@ -1551,3 +1551,15 @@ test('족장: cries its men on, rams with its shield, and calls boats in as it w
   const h = hostFor('coast', 6, 3, false, 'berserks', undefined, 'north');
   assert.ok(h.waves.at(-1)!.includes('berserkRaider'));
 });
+
+test('돌격: a rider galloping in on a foe is called out once', () => {
+  const army = newArmy(1, ['lancer'], 21);
+  const b = startBattle(makeIsland(21, 'plain'), army, 21); quiet(b);
+  const r = b.units.find((u) => u.kind === 'lancer')!;
+  const foe = { ...r, id: 990, side: 'enemy', kind: 'skeleton', hero: false, hp: 999, maxHp: 999, fallen: false } as Unit;
+  b.units.push(foe);
+  foe.x = r.x + 9; foe.z = r.z; foe.tile = r.tile;
+  const calls: number[] = [];
+  for (let t = 0; t < 6 && !calls.length; t += 0.05) { b.events.length = 0; order(b, [r.id], foe); step(b, 0.05); for (const e of b.events) if (e.type === 'charging') calls.push(e.id); }
+  assert.deepEqual(calls, [r.id], 'called once, for the rider');
+});

@@ -100,3 +100,40 @@ test('2장 북방: some villages offer one dear retainer of the fjord lord, in a
   assert.equal(settle(north, res(), false).noble, undefined, 'no goal, no retainer');
   assert.equal(UNITS.retainer.tier, 2);
 });
+
+test('성장: from chapter 2 the army and its muster grow, in two steps, and the host grows with them', async () => {
+  const { capsAt, growthStep, foeGrowth, GOAL, CAMPAIGN } = await import('./data.ts');
+  assert.deepEqual(capsAt(1, 0), { army: CAMPAIGN.armySize, muster: CAMPAIGN.muster });
+  assert.deepEqual(capsAt(1, 9), capsAt(1, 0), 'chapter one never grows');
+  assert.deepEqual(capsAt(2, 0), { army: 20, muster: 10 });
+  assert.deepEqual(capsAt(2, GOAL.row), { army: 20, muster: 10 }, 'still the first step while the goal is ahead');
+  assert.deepEqual(capsAt(2, GOAL.row + 1), { army: 24, muster: 12 });
+  assert.equal(foeGrowth(growthStep(1, 5)), 1);
+  assert.ok(foeGrowth(growthStep(2, 0)) > 1 && foeGrowth(growthStep(2, 9)) > foeGrowth(growthStep(2, 0)));
+  const army = newArmy(1, [], 5);
+  army.route.chapter = 2; army.route.row = 1;
+  const { armyCap } = await import('./army.ts');
+  assert.equal(armyCap(army), 20);
+});
+
+test('성장: those waiting at camp step into the bigger muster, on landing in chapter 2 and past its goal', async () => {
+  const { nextChapter, mustered, settle } = await import('./army.ts');
+  const army = newArmy(1, Array(16).fill('conscript'), 11);
+  assert.equal(mustered(army).length, 7, 'chapter one: seven go, the rest wait');
+  nextChapter(army);
+  assert.equal(mustered(army).length, 10);
+  army.route.row = 6;
+  settle(army, { won: true, kills: new Map(), xp: new Map(), heroKills: new Map(), fallen: [], fallenHeroes: [] }, false, false, 'seal');
+  assert.equal(mustered(army).length, 12, 'a noble joined too, and the muster is full');
+});
+
+test('a full army past the chapter-2 goal still takes the retainer: the room grows first', async () => {
+  const { nextChapter, settle, armyCap } = await import('./army.ts');
+  const army = newArmy(1, Array(20).fill('conscript'), 12);
+  nextChapter(army);
+  army.route.realm = 'north'; army.route.row = 6;
+  assert.equal(army.soldiers.length, armyCap(army), 'full at 20');
+  const rep = settle(army, { won: true, kills: new Map(), xp: new Map(), heroKills: new Map(), fallen: [], fallenHeroes: [] }, false, false, 'hunt');
+  assert.equal(rep.noble, 'retainer');
+  assert.equal(army.soldiers.length, 21);
+});

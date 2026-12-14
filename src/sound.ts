@@ -190,6 +190,13 @@ export class Sound {
   sweep() { if (this.ready('sweep', 0.3)) { this.hiss(0.45, 700, 1, 0.5, 'bandpass', 150); this.tone('triangle', 120, 50, 0.3, 0.3, 0.1); } }
   windup() { if (this.ready('windup', 0.3)) this.hiss(0.8, 200, 2, 0.12, 'bandpass', 900); }
   gallop() { if (this.ready('gallop', 0.5) && !this.take('gallop', 1, 0.04)) for (let i = 0; i < 6; i++) this.tone('sine', 120, 60, 0.08, 0.3, i * 0.13); }
+  /** 말발굽: while any rider is on the move, the recorded hoofbeats roll under the fight, quieter than a charge. */
+  hooves(b: Battle) {
+    if (!this.ctx || this.muted) return;
+    const clip = this.takes.get('gallop')?.[0];
+    if (!clip || !b.units.some((u) => !u.fallen && UNITS[u.kind].mounted && b.t - (u.movedAt ?? -9) < 0.2)) return;
+    if (this.ready('hooves', clip.duration * 0.92)) this.take('gallop', 0.35, 0.06);
+  }
   /** A war cry as a formation is taken: one of three, at random. */
   cry() { this.uiAt = performance.now(); if (this.ready('cry', 1.2)) this.take('cry', 0.7, 0.03); }
   clank() { if (this.ready('clank', 0.2)) { this.tone('square', 900, 700, 0.12, 0.08); this.tone('triangle', 1300, 1100, 0.2, 0.08, 0.01); } }
@@ -222,6 +229,7 @@ export class Sound {
         else if (e.move === 'rage') this.shatter();
         else if (e.move === 'horn') this.horn();
         break;
+      case 'charging': this.gallop(); break; // a charge called: the full hoofbeats, over the quiet ones of riders on the move
       case 'end': if (e.won) this.win(); else this.lose(); break;
     }
   }

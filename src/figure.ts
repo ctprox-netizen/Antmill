@@ -8,7 +8,7 @@ import { HERO_LOOKS, UNITS, type UnitKind } from './data.ts';
 const GOLD = '#e8c14a', STEEL = '#c9ced6', DARK = '#2a2830', WOOD = '#7a5532', SKIN = '#e9c7a0', BONE = '#ede6d6';
 type Helm = 'kettle' | 'great' | 'crest' | 'fur' | 'horned' | 'hood' | 'cap' | 'skull' | 'crown' | 'bare';
 type Weapon = 'staff' | 'javelins' | 'swordbow' | 'spear' | 'pike' | 'axe' | 'bigaxe' | 'axes' | 'dagger' | 'daggers' | 'bow' | 'longbow' | 'crossbow' | 'sword' | 'greatsword' | 'mace';
-interface Spec { body: string; trim: string; helm: Helm; weapon: Weapon; shield?: 'kite' | 'round' | 'tower' | 'spiked'; cape?: string; gold?: boolean; size: number; horse?: string; barding?: boolean; plume?: string }
+interface Spec { body: string; trim: string; helm: Helm; weapon: Weapon; shield?: 'kite' | 'round' | 'tower' | 'spiked'; cape?: string; gold?: boolean; size: number; horse?: string; barding?: boolean; plume?: string; house?: string }
 
 // coast: blue, steel helmets, spears and crossbows / mountain: red-brown, beards, axes / forest: green-purple, hoods, bows and knives
 const SPECS: Record<UnitKind, Spec> = {
@@ -26,9 +26,9 @@ const SPECS: Record<UnitKind, Spec> = {
   repeater: { body: '#5f9fc0', trim: '#356a86', helm: 'kettle', weapon: 'crossbow', cape: '#86d8ff', gold: true, size: 0.8 },
   paviseGuard: { body: '#376d78', trim: '#244650', helm: 'great', weapon: 'crossbow', shield: 'tower', cape: '#4d9ca8', gold: true, size: 0.84 },
   // noble: deep navy and silver, a house that still keeps its colours
-  retainer: { body: '#3c4a66', trim: '#c9ced6', helm: 'kettle', weapon: 'mace', shield: 'round', cape: '#1f2a44', size: 0.8 },
-  oathshield: { body: '#2e3a56', trim: '#d8dce4', helm: 'great', weapon: 'mace', shield: 'kite', cape: '#16203a', gold: true, size: 0.88 },
-  oathguard: { body: '#8c94a4', trim: '#1f2a44', helm: 'crest', weapon: 'mace', shield: 'tower', cape: '#16203a', gold: true, size: 0.97, plume: '#e8ecf4' },
+  retainer: { body: '#3c4a66', trim: '#1f2a44', helm: 'kettle', weapon: 'mace', shield: 'round', cape: '#1f2a44', size: 0.8, house: '#dfe4ee' },
+  oathshield: { body: '#2e3a56', trim: '#16203a', helm: 'great', weapon: 'mace', shield: 'kite', cape: '#16203a', gold: true, size: 0.88, house: '#dfe4ee' },
+  oathguard: { body: '#8c94a4', trim: '#16203a', helm: 'crest', weapon: 'mace', shield: 'tower', cape: '#16203a', gold: true, size: 0.97, plume: '#e8ecf4', house: '#dfe4ee' },
   highlander: { body: '#9a5b3c', trim: '#6b3c27', helm: 'fur', weapon: 'axe', size: 0.72 },
   axeman: { body: '#a8483a', trim: '#6e2a22', helm: 'horned', weapon: 'axe', cape: '#c4382b', size: 0.76 },
   warlord: { body: '#6e2a2e', trim: '#3f1418', helm: 'horned', weapon: 'bigaxe', cape: '#5c0d14', gold: true, size: 0.88 },
@@ -258,6 +258,10 @@ function build(s: Spec) {
       break;
   }
 
+  if (s.house && s.helm !== 'crest') { // a lord's man wears the house's feather
+    const f = shape(head, new THREE.ConeGeometry(0.06, 0.32, 5), s.house, 0, s.helm === 'kettle' ? 0.2 : 0.36, -0.05);
+    f.rotation.x = -0.45;
+  }
   // arms: a hand 0.2 in front of the shoulder, holding the weapon (right) or shield/bow (left)
   const handR = new THREE.Group(), handL = new THREE.Group();
   handR.position.set(0, -0.12, 0.2); handL.position.set(0, -0.12, 0.2);
@@ -327,6 +331,13 @@ function build(s: Spec) {
       shape(handR, new THREE.BoxGeometry(0.55, 0.04, 0.05), s.gold ? GOLD : DARK, -0.3, 0.06, 0.4);
       break;
   }
+  // 피오르 영주가: a lord's man looks it: a fur mantle on the shoulders, a tabard with the house's bar, the house's cross on the shield
+  if (s.house) {
+    shape(body, new THREE.TorusGeometry(0.27, 0.075, 5, 12).rotateX(Math.PI / 2), '#6b5a48', 0, 0.78); // fur mantle
+    shape(body, new THREE.BoxGeometry(0.3, 0.5, 0.04), s.cape ?? s.trim, 0, 0.42, 0.27); // tabard
+    shape(body, new THREE.BoxGeometry(0.07, 0.5, 0.045), s.house, 0, 0.42, 0.28); // its silver bar
+    shape(body, new THREE.BoxGeometry(0.3, 0.035, 0.045), s.gold ? GOLD : s.house, 0, 0.18, 0.28); // a hem
+  }
   if (s.shield) {
     const sh = s.shield === 'round' || s.shield === 'spiked' ? shape(handL, new THREE.CylinderGeometry(0.3, 0.3, 0.05, 10), s.trim, 0, 0, 0.1)
       : shape(handL, new THREE.BoxGeometry(s.shield === 'tower' ? 0.44 : 0.34, s.shield === 'tower' ? 0.72 : 0.48, 0.05), s.trim, 0, s.shield === 'tower' ? 0.08 : 0, 0.1);
@@ -334,6 +345,11 @@ function build(s: Spec) {
     handL.rotation.y = -0.35;
     const boss = s.shield === 'spiked' ? new THREE.ConeGeometry(0.08, 0.2, 6).rotateX(Math.PI / 2) : new THREE.SphereGeometry(0.07, 6, 4);
     shape(handL, boss, s.gold ? GOLD : STEEL, 0, 0, s.shield === 'spiked' ? 0.2 : 0.14);
+    if (s.house) { // the house's cross, quartering the shield's face
+      const round = s.shield === 'round', h = round ? 0.56 : s.shield === 'tower' ? 0.68 : 0.44, w = round ? 0.56 : s.shield === 'tower' ? 0.4 : 0.3, y = s.shield === 'tower' ? 0.08 : 0;
+      shape(handL, new THREE.BoxGeometry(0.07, h, 0.02), s.house, 0, y, 0.13);
+      shape(handL, new THREE.BoxGeometry(w, 0.07, 0.02), s.house, 0, y + (round ? 0 : h * 0.12), 0.13);
+    }
     if (s.gold) {
       if (s.shield === 'tower' || s.shield === 'kite')
         shape(handL, new THREE.BoxGeometry(s.shield === 'tower' ? 0.46 : 0.36, 0.05, 0.06), GOLD, 0, s.shield === 'tower' ? 0.42 : 0.24, 0.1);

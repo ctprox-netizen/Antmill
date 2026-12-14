@@ -670,8 +670,11 @@ button.primary { background: var(--primary); border-color: var(--rim); }
 .wave-warn.soon { border-color: #ff5a4a; background: rgba(90, 20, 12, .9); animation: wave-soon .5s ease-in-out infinite alternate; }
 @keyframes wave-soon { to { box-shadow: 0 0 10px #ff5a4a; } }
 /* 상성: a matchup won, called out bigger than a miss */
-.perk-pop.counter-pop { font-size: 15px; font-weight: 900; color: #ffd24a; border: 1px solid #d9a441; text-shadow: 0 1px 0 #000; }
-[data-ui="paper"] .perk-pop.counter-pop { color: #a3210f; border-color: #a3210f; }
+.perk-pop.counter-pop { font-size: 15px; font-weight: 900; color: #ffd24a; background: none; border: 0; padding: 0; text-shadow: -1px -1px 0 #000, 1px -1px 0 #000, -1px 1px 0 #000, 1px 1px 0 #000, 0 2px 4px #000c; }
+/* 돌격: a charge called over the rider, bigger and redder than a matchup callout */
+.perk-pop.counter-pop.charge-pop { font-size: 20px; color: #ffe08a; letter-spacing: 1px; }
+.perk-pop.counter-pop.charge-pop.foe { color: #ff9a86; }
+[data-ui="paper"] .perk-pop.counter-pop { color: #ffd24a; background: none; }
 /* 부상 · 전사 · 출전 */
 .sol.hurt img { filter: saturate(.4) brightness(.85); }
 .sol .wound { position: absolute; left: 50%; bottom: -5px; transform: translateX(-50%); padding: 0 3px; border-radius: 4px; background: #a3210f; color: #fff; font-size: 9px; line-height: 12px; font-weight: 800; white-space: nowrap; }
@@ -5966,5 +5969,6 @@ body:has(#setup:not([hidden])) #game { visibility: hidden; }
 [data-ui="wood"] #codex .gear-codex .book .art.gear-art { background-size: 84%; background-position: center; background-repeat: no-repeat; border: 2px solid var(--c, #a9a394); border-radius: 9px; }
 .rar.gear-rar-1 { color: #bdb4a2; } .rar.gear-rar-2 { color: #7cc48e; } .rar.gear-rar-3 { color: #83c0ec; } .rar.gear-rar-4 { color: #f0b93a; }
 /* 피오르 영주가 (2장): a fourth, rarer row on the hire board */
-#village .hire-people.origin-noble { border-color: #b9c3d6; background: linear-gradient(180deg, #2a3550, #161d30); }
-#village .hire-people.origin-noble small { color: #dfe5f0; }
+#village .hire-people.origin-noble { box-shadow: 0 0 0 2px #b9c3d6aa, inset 0 0 14px #9fb2d855; }
+#village .hire-people.origin-noble b { color: #e8eef8; }
+#village .hire-people.origin-noble small { color: #c9d4e6; }

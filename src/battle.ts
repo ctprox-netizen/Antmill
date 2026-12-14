@@ -1,6 +1,6 @@
 // One island battle to the last man, simulated without any drawing. Every unit moves and fights on its own;
 // tiles only decide where you can walk (cliffs need a ramp) and how high you stand.
-import { JARL, RAID, RAIDS, REALMS, MASS, BATTLE, COUNTERS, CAMPAIGN, CAPTAIN, ELITES, FIELDS, FOES, FORM, GENERAL, GOAL, HUTS, MORALE, type Formation, type GoalKind, MASTERY, MELEE, PERKS, ROUTE, UNITS, WAVES, DIRECT_FIRE, foeTier, wavesFor, type EliteKind, type Field, type Perk, type Realm, type RelicId, type UnitKind, type UnitStats } from './data.ts';
+import { foeGrowth, growthStep, JARL, RAID, RAIDS, REALMS, MASS, BATTLE, COUNTERS, CAMPAIGN, CAPTAIN, ELITES, FIELDS, FOES, FORM, GENERAL, GOAL, HUTS, MORALE, type Formation, type GoalKind, MASTERY, MELEE, PERKS, ROUTE, UNITS, WAVES, DIRECT_FIRE, foeTier, wavesFor, type EliteKind, type Field, type Perk, type Realm, type RelicId, type UnitKind, type UnitStats } from './data.ts';
 import { DIRS, TILE, dist, fromWorld, key, neighbours, rng, toWorld } from './hex.ts';
 import { linked, propAt, steps, walk, type Island, type Tile } from './island.ts';
 import { heroPower, PRISONERS, type Army, type BattleResult } from './army.ts';
@@ -62,6 +62,7 @@ export interface Unit {
   ammo?: number; // throwers: throws left
   gearDef?: number; gearSpeed?: number; gearCooldown?: number; gearPierce?: number; gearShield?: number; gearEva?: number; gearHpFlat?: number; gearDmgFlat?: number; gearSpeedFlat?: number; gearCooldownFlat?: number;
   run?: number; // riders: distance galloped since the last blow
+  chargeCalled?: boolean; // riders: this gallop has been called out as a charge
   grudge?: Unit; // whoever last shot it: a fighter with nothing else to do goes after them
   // heroes' skills and what they leave behind
   perks?: Set<Perk>;
@@ -113,6 +114,7 @@ export type BattleEvent =
   | { type: 'sea'; id: number }
   | { type: 'rout'; wave: number; id: number } // 북방: a band breaks and runs for its boats (id: the one whose fall broke it)
   | { type: 'fled'; id: number } // a raider reached its boat
+  | { type: 'charging'; id: number; target: number } // a rider at full gallop on a foe: its charge is coming
   | { type: 'counter'; id: number; word: string } // 상성: a matchup won, called out over the one it beat // shoved off a cliff
   | { type: 'boss'; id: number; move: GeneralMove; facing?: number } // the general's moves
   | { type: 'perk'; id: number; perk: Perk } // a hero's auto skill fires
@@ -170,7 +172,7 @@ export interface Host { waves: UnitKind[][]; tiers: number[][] }
  * raised by FOES.lead) and the rest are shuffled about (×FOES.sway), so no two islands ask for the same answer.
  * An elite band brings its own kinds, whether or not they have risen elsewhere yet.
  */
-export function hostFor(field: Field, n: number, seed: number, boss = false, elite: boolean | EliteKind = false, goal?: GoalKind, realm: Realm = 'dead'): Host {
+export function hostFor(field: Field, n: number, seed: number, boss = false, elite: boolean | EliteKind = false, goal?: GoalKind, realm: Realm = 'dead', grown = 0): Host {
   const R = REALMS[realm];
   const kind = typeof elite === 'string' ? ELITES[elite] : null;
   const mixRand = rng(seed * 31 + 7);
@@ -182,7 +184,7 @@ export function hostFor(field: Field, n: number, seed: number, boss = false, eli
     mix = mix.map(([k, v]): [UnitKind, number] => [k, (v * Math.min(1, total + FOES.lead / 2)) / now]);
   }
   const stageCrowd = n <= 2 ? 1 : n <= 4 ? 0.9 : n <= 6 ? 0.95 : 1; // keep the opening readable, then steadily restore full enemy numbers
-  const waves = wavesFor(n).map((c) => Math.max(1, Math.round(c * FOES.count * stageCrowd * (FIELDS[field].crowd ?? 1) * (elite ? ROUTE.eliteCrowd : boss ? ROUTE.bossCrowd : goal ? GOAL.crowd[goal] : 1)))).map((count) => {
+  const waves = wavesFor(n).map((c) => Math.max(1, Math.round(c * FOES.count * stageCrowd * foeGrowth(grown) * (FIELDS[field].crowd ?? 1) * (elite ? ROUTE.eliteCrowd : boss ? ROUTE.bossCrowd : goal ? GOAL.crowd[goal] : 1)))).map((count) => {
     const kinds: UnitKind[] = [];
     for (const [k, share] of mix) for (let c = Math.floor(share * count + mixRand()); c > 0 && kinds.length < count; c--) kinds.push(k);
     while (kinds.length < count) kinds.push(R.filler);
@@ -199,7 +201,7 @@ export function hostFor(field: Field, n: number, seed: number, boss = false, eli
 export function startBattle(island: Island, army: Army, seed: number, boss = false, elite: boolean | EliteKind = false, goal?: GoalKind, host?: Host): Battle {
   const kind = typeof elite === 'string' ? ELITES[elite] : null;
   const n = routeStage(army.route);
-  const { waves, tiers } = host ? structuredClone(host) : hostFor(island.field, hostStage(army.route), seed, boss, elite, goal, realmOf(army.route));
+  const { waves, tiers } = host ? structuredClone(host) : hostFor(island.field, hostStage(army.route), seed, boss, elite, goal, realmOf(army.route), growthStep(army.route.chapter, army.route.row));
   const mixRand = rng(seed * 31 + 11); // the huts and a goal's own setup
   const b: Battle = {
     island, n, realm: realmOf(army.route), foeMight: army.route.chapter > 1 ? FOES.laterMight : 1, boss, elite: !!elite, captain: kind ? waves[waves.length - 1].length - 1 : -1, waves, tiers, wave: 0, nextWave: BATTLE.firstWave, t: 0, units: [], phase: 'fight', fog: new Set(), fogUntil: Infinity,
@@ -898,6 +900,11 @@ function moveTo(b: Battle, u: Unit, to: { x: number; z: number }, dt: number) {
   u.facing = Math.atan2(dx, dz);
   const was = u.x + u.z;
   if (st.mounted || st.charge) u.run = (u.run ?? 0) + v;
+  // 돌격: a rider at full gallop on a foe close ahead is called out once (the view and the hooves make it plain)
+  if (st.mounted && st.charge && !u.chargeCalled && (u.run ?? 0) >= BATTLE.chargeRun) {
+    const foe = b.units.find((o) => o.side !== u.side && alive(o) && d2(o, to) < 1.6 && d2(u, o) < BATTLE.chargeCall);
+    if (foe) { u.chargeCalled = true; b.events.push({ type: 'charging', id: u.id, target: foe.id }); }
+  }
   u.movedAt = b.t;
   place(b, u, u.x + (dx / d) * v, u.z + (dz / d) * v);
   if (u.x + u.z === was) { // wedged against a cliff corner: step back toward the middle of its tile
@@ -1133,6 +1140,7 @@ function strike(b: Battle, u: Unit, o: Unit) {
     : !u.charged || (u.tier >= 3 && (u.run ?? 0) >= BATTLE.chargeRun));
   if (charging) {
     u.run = 0;
+    u.chargeCalled = false;
     u.charged = true;
     if (UNITS[o.kind].antiCharge || (o.side === 'ally' && !UNITS[o.kind].ranged && aura(b, o, 'spearLine', 6))) {
       u.stun = BATTLE.chargeStun + (o.side === 'ally' && aura(b, o, 'spearLine', 6) ? 1 : 0); // 창 대열: held a moment longer
