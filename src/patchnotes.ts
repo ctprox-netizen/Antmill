@@ -2,6 +2,7 @@
 export interface PatchNote { v: string; items: string[] }
 
 export const PATCH_NOTES: PatchNote[] = [
+  { v: '0.139.1', items: ['무설치판: 메인 화면에서 Esc를 누르면 "종료하시겠습니까?"가 뜨고, 예를 누르면 게임이 꺼진다.'] },
   { v: '0.139.0', items: [
     '승급 화면 새 디자인: 승급할 병종을 큰 모델 카드로 보여 주고, 능력치 막대(현재 대비 변화), 능력, 그 아래 승급 계통까지 미리 본다.',
     '승급은 병종 카드를 고른 뒤 한 번 더 누르면 된다. 닫기는 Esc(터치 기기는 ✕).',
