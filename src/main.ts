@@ -159,6 +159,7 @@ function enterNextChapter() {
   const overlay = el('div', { className: 'game-confirm-overlay chapter-intro' });
   const go = el('button', { type: 'button', className: 'primary game-confirm-accept' }, '출정');
   overlay.append(el('section', { className: `game-confirm-dialog realm-${realm}`, role: 'dialog', ariaModal: 'true', ariaLabel: `${army.route.chapter}장` },
+    ...(realm === 'dead' ? [] : [el('img', { className: 'chapter-scene', src: `${import.meta.env.BASE_URL}assets/ui/scene-${realm}.webp`, alt: '' })]),
     el('div', { className: 'game-confirm-crest', ariaHidden: 'true' }, '⚓'),
     el('small', { className: 'game-confirm-kicker' }, `${army.route.chapter}장`),
     el('h2', {}, d.name),
@@ -925,8 +926,10 @@ function showMap() {
     // the painted picture of the place (public/assets/map), on the coin
     const art = firstLanding ? 'landing' : p.type === 'boss' ? 'boss' : p.goal ? `goal-${p.goal}` : p.type === 'village' ? `village-${p.origin}`
       : p.event === 'merchant' || p.event === 'ruins' ? p.event : p.type === 'event' ? 'event' : p.type === 'goal' ? 'battle' : p.type;
+    // 북방: its own pictures for the fights, the meetings and the landing
+    const artFile = realmOf(r) !== 'dead' && (/^(landing|boss|goal-|event$|battle$|elite$)/.test(art)) ? `${art}-${realmOf(r)}` : art;
     const side = p.type === 'boss' ? rad * 1.5 : (rad - 4 * big) * 1.44; // inside the coin's face, not over its rim
-    const picture = `<image class="map-art" href="${MAP_ART}${art}.webp" x="${(x - side / 2).toFixed(1)}" y="${(y - side / 2).toFixed(1)}" width="${side.toFixed(1)}" height="${side.toFixed(1)}"/>`;
+    const picture = `<image class="map-art" href="${MAP_ART}${artFile}.webp" x="${(x - side / 2).toFixed(1)}" y="${(y - side / 2).toFixed(1)}" width="${side.toFixed(1)}" height="${side.toFixed(1)}"/>`;
     g.innerHTML = `<title>${name}</title>${waxSeal}${spikes}${nodeShape}${picture}` + (been ? `<g class="been-mark"><circle cx="${(x + rad * 0.62).toFixed(1)}" cy="${(y + rad * 0.58).toFixed(1)}" r="${(rad * 0.34).toFixed(1)}"/>${iconAt('check', x + rad * 0.62, y + rad * 0.58, rad * 0.46)}</g>` : '');
     if (reachable) g.setAttribute('filter', 'url(#mglow)');
     // Node names stay in the selected-place panel; keep the map itself icon-only.
@@ -1035,7 +1038,7 @@ function showVillage(v: Place) {
   show('village');
   $('village').classList.remove('merchant-shop', 'ruins-encounter', 'camp-encounter', 'event-layout', 'road-event', 'elite-spoils', 'village-theme--forest', 'village-theme--coast', 'village-theme--mountain');
   $('village').classList.add('village-recruit', `village-theme--${v.origin!}`);
-  $('village').style.setProperty('--village-bg-image', `url("${import.meta.env.BASE_URL}assets/village-${v.origin!}.webp")`);
+  $('village').style.setProperty('--village-bg-image', `url("${import.meta.env.BASE_URL}assets/village-${v.origin!}${realmOf(army.route) === 'dead' ? '' : `-${realmOf(army.route)}`}.webp")`);
   const o = ORIGINS[v.origin!];
   const board = hireBoard(army, v);
   keep('here');

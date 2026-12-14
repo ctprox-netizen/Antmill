@@ -5931,8 +5931,9 @@ body:has(#setup:not([hidden])) #game { visibility: hidden; }
   #hud .uc[aria-pressed="true"] .nm { color: #ffd45c; }
 }
 
-/* a later chapter's chart: the north is a colder sea (until its own chart is painted) */
+/* a later chapter's chart: the northern coast */
 #map[data-realm="north"] #route.route {
-  background: linear-gradient(rgba(176, 200, 222, .34), rgba(176, 200, 222, .34)), url("/assets/map/background.webp") center / 100% 100% no-repeat, #d6dde2;
+  background: url("/assets/map/background-north.webp") center / 100% 100% no-repeat, #e4d9bf;
 }
+.chapter-intro .chapter-scene { display: block; width: calc(100% + 2px); max-height: 38vh; object-fit: cover; border-radius: 6px; margin: -4px 0 10px; }
 .chapter-intro .chapter-gift { color: #ffd45c; font-weight: 700; }
