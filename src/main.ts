@@ -1197,10 +1197,13 @@ function showVillage(v: Place) {
 }
 const PEOPLE_ORDER: Origin[] = ['coast', 'mountain', 'forest'];
 /** A people's mark (public/assets/crests): the anchor of the coast towns, the horned peak of the mountain clans, the oak of the forest folk, the cross and mace of the fjord lord's house; and the foes': the bone hand of the dead, the red shield of the raiders. */
-function crest(o: Origin | 'dead' | 'north', cls = 'crest') {
-  const img = el('img', { className: cls, src: `${import.meta.env.BASE_URL}assets/crests/${o}.webp`, alt: '' });
-  img.onerror = () => { img.onerror = null; if (cls !== 'crest' || o === 'dead' || o === 'north') return img.remove(); img.classList.remove(cls); img.src = portrait(ORIGINS[o].recruit, UNITS[ORIGINS[o].recruit].tier ?? 1, 2.4); };
-  return img;
+const CRESTS = ['coast', 'mountain', 'forest', 'noble', 'dead', 'north'] as const;
+const crestReady = new Set<string>(); // the marks whose pictures have loaded: only those are drawn (no broken picture while one is missing)
+for (const o of CRESTS) { const im = new Image(); im.onload = () => crestReady.add(o); im.src = `${import.meta.env.BASE_URL}assets/crests/${o}.webp`; }
+function crest(o: (typeof CRESTS)[number], cls = 'crest'): Node {
+  if (crestReady.has(o)) return el('img', { className: cls, src: `${import.meta.env.BASE_URL}assets/crests/${o}.webp`, alt: '' });
+  // no mark yet: the hire board shows the people's recruit; elsewhere nothing
+  return cls === 'crest' && o !== 'dead' && o !== 'north' ? el('img', { src: portrait(ORIGINS[o].recruit, UNITS[ORIGINS[o].recruit].tier ?? 1, 2.4), alt: '' }) : document.createTextNode('');
 }
 let gearArmed: EquipmentId | null = null, gearArmedAt: Place | null = null; // the ware tapped once: a second tap buys it
 /** The gear stall at the right of the hire board: each ware with its own picture; one tap names it, a second buys it. */

@@ -440,3 +440,4 @@ The formation is set with a 진형 button beside 전체 in the battle cards, for
 - 0.142.2 백그라운드 음소거: `isles-bgmute`(없으면 켜짐). 창이 숨거나 포커스를 잃으면(`blur`/`visibilitychange`) 마스터 이득 0.
 - 0.142.3: 첫 상륙 편성 능력치 그림은 이름 칸(`.stat > span`)에만. 값 칸 안의 span에도 붙던 것을 막았다.
 - 0.142.4: 넓은 화면의 출전 칸도 그리드 대신 대기 칸과 같은 flex(간격 7px).
+- 0.142.4 문장 그림은 미리 불러 성공한 것만 그린다(); 없으면 모병판은 초상, 그 밖은 비움.
