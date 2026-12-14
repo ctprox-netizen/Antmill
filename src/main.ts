@@ -24,6 +24,9 @@ import { Sound, type UiSound, type VolumeKey } from './sound.ts';
 import { HIT_GLOW } from './figure.ts';
 
 const sfx = new Sound();
+// 백그라운드 음소거 (on by default): silent while the game's window is not the one in front
+const away = () => sfx.setAway(document.hidden || !document.hasFocus());
+addEventListener('blur', away); addEventListener('focus', away); document.addEventListener('visibilitychange', away);
 // Menu sounds. Hiring, buying and refusals call theirs where they happen; every other press is sorted here by what it is
 // and by what it did: a tab, a step back, a menu that opened or closed, a choice made, a thing picked, or a plain press.
 const MENUS = '#settings, #share, #test, #codex, #tree, #retreat-menu, .equipment-dialog, [role="dialog"]';
@@ -261,6 +264,9 @@ for (const r of $('vol-pick').querySelectorAll<HTMLInputElement>('input[data-vol
 // 화면 이동 속도 (Windows 설정): the edge and arrow-key scroll, 30–250% of the usual 700 px/s
 let panSpeed = Math.min(2.5, Math.max(0.3, Number(localStorage.getItem('isles-pan')) || 1));
 {
+  const bg = $<HTMLInputElement>('bg-mute');
+  bg.checked = sfx.bgMute;
+  bg.onchange = () => sfx.setBgMute(bg.checked);
   const r = $<HTMLInputElement>('pan-speed'), out = r.nextElementSibling as HTMLOutputElement;
   const show = () => { out.textContent = `${r.value}%`; r.style.setProperty('--v', `${((Number(r.value) - 30) / 220) * 100}%`); };
   r.value = String(Math.round(panSpeed * 100)); show();
