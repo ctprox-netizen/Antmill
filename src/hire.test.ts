@@ -65,3 +65,9 @@ test("the village's own people always offer the most", () => {
     for (let j = 0; j < 3; j++) if (j !== i) assert.ok(n[i] > n[j], `${origin} ${n}`);
   }
 });
+
+test('hiring costs more the further along the route: 52 at the first village, 72 at the last', () => {
+  const army = newArmy(1, ['conscript'], 41);
+  army.route.row = 3; assert.equal(hireCost(army), 52);
+  army.route.row = 8; assert.equal(hireCost(army), 72);
+});

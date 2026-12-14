@@ -318,6 +318,7 @@ export const ROUTE = {
   lanes: 6,
   walkers: 5, // paths drawn across the grid; where they meet, the map joins, where they part, it branches
   restRows: [3, 8], // fourth step: early recruiting village; ninth: final village before the general
+  shopRow: 5, // sixth step: one of its places is sure to be a village or a peddler
   eliteFrom: 3, // elites can appear from the fourth step
   eliteShare: 0.16, // of the places from eliteFrom on; about one in seven there is an elite
   villageShare: 0.08,
@@ -511,7 +512,7 @@ export const CAMPAIGN = {
   muster: 7, // soldiers that go into one fight (the rest wait at camp); FIELDS[f].muster moves it per field
   injury: 0.75, // 부상: one who fell fights the next island at this much health and damage; falling again while hurt is death
   startSoldiers: 3,
-  startGold: 55, // enough for one hire at the first village
+  startGold: 30, // a little in hand: the purse is filled by the first fights before the first village
   // soldiers learn most from a kill, a little from any foe that falls near them, and survivors of a win learn some more
   xpPerKill: 10,
   xpNear: 0.5,
@@ -519,7 +520,8 @@ export const CAMPAIGN = {
   survivorXp: 10,
   goldWin: 30, // for clearing an island (each hut still standing pays HUTS.gold on top)
   goldPerKill: 3,
-  hireCost: 45,
+  hireCost: 40, // a recruit before the march begins; each step of the route adds hirePerRow
+  hirePerRow: 4, // so the first village asks 52, the sixth step 60, the last village 72
 };
 
 /** Heroes level up from their own kills and from every island won. */

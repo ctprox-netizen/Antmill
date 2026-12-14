@@ -68,13 +68,29 @@ export function makeRoute(seed: number, chapter: number): Route {
 
   // What each place is: a rest village at fixed steps; elsewhere fights, elites and villages, never two villages
   // or two elites in a row on any path.
-  for (let r = 0; r < steps; r++) rows[r].forEach((p, i) => {
+  // one place of the middle is sure to be a shop: a village or a peddler, whichever does not follow its like
+  let shopAt = -1, shopType: PlaceType = 'village';
+  for (let r = 0; r < steps; r++) {
+  if (r === ROUTE.shopRow) {
+    const kinds = rows[r].map((_, i) => {
+      const before = rows[r - 1].filter((q) => q.next.includes(i)).map((q) => q.type);
+      return (['village', 'event'] as PlaceType[]).filter((t) => !before.includes(t));
+    });
+    const can = kinds.map((k, i) => (k.length ? i : -1)).filter((i) => i >= 0);
+    if (can.length) {
+      shopAt = can[Math.floor(rand() * can.length)];
+      const k = kinds[shopAt];
+      shopType = k.length > 1 ? (rand() < 0.6 ? 'village' : 'event') : k[0];
+    }
+  }
+  rows[r].forEach((p, i) => {
     const parents = r ? rows[r - 1].filter((q) => q.next.includes(i)) : [];
     const before = parents.map((q) => q.type);
     // an elite anywhere from its step on; below, any place whose every way on is an elite gets one turned back into a fight
     const canElite = r >= ROUTE.eliteFrom;
     let type: PlaceType = 'battle';
     if (ROUTE.restRows.includes(r)) type = 'village';
+    else if (r === ROUTE.shopRow && i === shopAt) type = shopType; // a peddler's wares are set below
     else if (r === G) type = 'goal';
     else if (r > 0) {
       // Draw from one weighted pool. The old chained rolls made camps/events much rarer
@@ -91,11 +107,12 @@ export function makeRoute(seed: number, chapter: number): Route {
     p.type = type;
     if (type === 'village') { p.origin = ORIGIN_LIST[Math.floor(rand() * 3)]; p.stock = ROUTE.villageStock; const pool = EQUIPMENT_LIST.filter((id) => EQUIPMENT[id].tier <= equipmentTierForRow(r)); p.equipmentWares = []; while (p.equipmentWares.length < Math.min(3, pool.length)) { const id = pool[Math.floor(rand() * pool.length)]; if (!p.equipmentWares.includes(id)) p.equipmentWares.push(id); } }
     else if (type === 'camp') p.stock = 1;
-    else if (type === 'event') { p.stock = 1; p.event = EVENT_LIST[Math.floor(rand() * EVENT_LIST.length)]; }
+    else if (type === 'event') { p.stock = 1; p.event = r === ROUTE.shopRow && i === shopAt ? 'merchant' : EVENT_LIST[Math.floor(rand() * EVENT_LIST.length)]; }
     // the very first battle is always the familiar coast; after that any field
     else p.field = r === 0 ? 'coast' : FIELD_LIST[Math.floor(rand() * FIELD_LIST.length)];
     if (type === 'elite') p.elite = ELITE_LIST[Math.floor(rand() * ELITE_LIST.length)];
   });
+  }
   // one of each goal, in a shuffled order
   const goals = [...GOAL_LIST].sort(() => rand() - 0.5);
   rows[G].forEach((p, i) => (p.goal = goals[i % goals.length]));
