@@ -1,6 +1,6 @@
 // One island battle to the last man, simulated without any drawing. Every unit moves and fights on its own;
 // tiles only decide where you can walk (cliffs need a ramp) and how high you stand.
-import { MASS, BATTLE, COUNTERS, CAMPAIGN, CAPTAIN, ELITES, FIELDS, FOES, FORM, GENERAL, GOAL, HUTS, MORALE, type Formation, type GoalKind, MASTERY, MELEE, PERKS, ROUTE, UNITS, WAVES, DIRECT_FIRE, foeTier, wavesFor, type EliteKind, type Field, type Perk, type Realm, type RelicId, type UnitKind, type UnitStats } from './data.ts';
+import { RAID, RAIDS, REALMS, MASS, BATTLE, COUNTERS, CAMPAIGN, CAPTAIN, ELITES, FIELDS, FOES, FORM, GENERAL, GOAL, HUTS, MORALE, type Formation, type GoalKind, MASTERY, MELEE, PERKS, ROUTE, UNITS, WAVES, DIRECT_FIRE, foeTier, wavesFor, type EliteKind, type Field, type Perk, type Realm, type RelicId, type UnitKind, type UnitStats } from './data.ts';
 import { DIRS, TILE, dist, fromWorld, key, neighbours, rng, toWorld } from './hex.ts';
 import { linked, propAt, steps, walk, type Island, type Tile } from './island.ts';
 import { heroPower, PRISONERS, type Army, type BattleResult } from './army.ts';
@@ -51,6 +51,8 @@ export interface Unit {
   tier: number; // the dead: 1 to 3; allies 0
   raised?: boolean; // a fallen body a shaman already called back up
   hut?: number; // 오두막: the one of b.huts it is out to burn
+  flee?: boolean; // a raider whose band broke: running for its boat, not fighting
+  fled?: boolean; // reached the boat: gone from the fight, no kill to anyone
   sea?: boolean; // off the shore: the dead sink (shoved or thrown), a living soldier swims back to camp and sits the fight out
   calls?: number; // shamans: when it may call up the next body
   facing: number; // radians, 0 = +z
@@ -107,6 +109,8 @@ export type BattleEvent =
   | { type: 'skill'; id: number } // a shaman calls up the dead
   | { type: 'drop'; id: number; levels: number }
   | { type: 'sea'; id: number }
+  | { type: 'rout'; wave: number; id: number } // 북방: a band breaks and runs for its boats (id: the one whose fall broke it)
+  | { type: 'fled'; id: number } // a raider reached its boat
   | { type: 'counter'; id: number; word: string } // 상성: a matchup won, called out over the one it beat // shoved off a cliff
   | { type: 'boss'; id: number; move: GeneralMove; facing?: number } // the general's moves
   | { type: 'perk'; id: number; perk: Perk } // a hero's auto skill fires
@@ -164,10 +168,11 @@ export interface Host { waves: UnitKind[][]; tiers: number[][] }
  * raised by FOES.lead) and the rest are shuffled about (×FOES.sway), so no two islands ask for the same answer.
  * An elite band brings its own kinds, whether or not they have risen elsewhere yet.
  */
-export function hostFor(field: Field, n: number, seed: number, boss = false, elite: boolean | EliteKind = false, goal?: GoalKind): Host {
-  const kind = typeof elite === 'string' ? ELITES[elite] : null;
+export function hostFor(field: Field, n: number, seed: number, boss = false, elite: boolean | EliteKind = false, goal?: GoalKind, realm: Realm = 'dead'): Host {
+  const R = REALMS[realm];
+  const kind = typeof elite === 'string' && realm === 'dead' ? ELITES[elite] : null; // a later realm's elite: a tougher band of its own kinds
   const mixRand = rng(seed * 31 + 7);
-  let mix = (kind ? Object.entries(kind.mix) : Object.entries(FIELDS[field].mix).filter(([k]) => n >= (WAVES.from[k as UnitKind] ?? 1))) as [UnitKind, number][];
+  let mix = (kind ? Object.entries(kind.mix) : Object.entries(realm === 'dead' ? FIELDS[field].mix : RAIDS[field]).filter(([k]) => n >= (WAVES.from[k as UnitKind] ?? 1))) as [UnitKind, number][];
   if (!kind && mix.length) {
     const total = mix.reduce((a, [, v]) => a + v, 0), lead = Math.floor(mixRand() * mix.length);
     mix = mix.map(([k, v], i): [UnitKind, number] => [k, v * (FOES.sway[0] + mixRand() * (FOES.sway[1] - FOES.sway[0])) + (i === lead ? FOES.lead : 0)]);
@@ -178,11 +183,11 @@ export function hostFor(field: Field, n: number, seed: number, boss = false, eli
   const waves = wavesFor(n).map((c) => Math.max(1, Math.round(c * FOES.count * stageCrowd * (FIELDS[field].crowd ?? 1) * (elite ? ROUTE.eliteCrowd : boss ? ROUTE.bossCrowd : goal ? GOAL.crowd[goal] : 1)))).map((count) => {
     const kinds: UnitKind[] = [];
     for (const [k, share] of mix) for (let c = Math.floor(share * count + mixRand()); c > 0 && kinds.length < count; c--) kinds.push(k);
-    while (kinds.length < count) kinds.push('skeleton');
+    while (kinds.length < count) kinds.push(R.filler);
     for (let i = kinds.length - 1; i > 0; i--) { const j = Math.floor(mixRand() * (i + 1)); [kinds[i], kinds[j]] = [kinds[j], kinds[i]]; }
     return kinds;
   });
-  if (boss) waves[waves.length - 1].push('general');
+  if (boss) waves[waves.length - 1].push(R.boss);
   const tiers = waves.map((w) => w.map(() => Math.min(3, foeTier(n, mixRand) + (elite ? 1 : 0))));
   if (kind) { waves[waves.length - 1].push(kind.captain); tiers[tiers.length - 1].push(3); }
   return { waves, tiers };
@@ -190,9 +195,9 @@ export function hostFor(field: Field, n: number, seed: number, boss = false, eli
 
 /** `host`: the dead as scouted (hostFor); by default drawn from the seed. */
 export function startBattle(island: Island, army: Army, seed: number, boss = false, elite: boolean | EliteKind = false, goal?: GoalKind, host?: Host): Battle {
-  const kind = typeof elite === 'string' ? ELITES[elite] : null;
+  const kind = typeof elite === 'string' && realmOf(army.route) === 'dead' ? ELITES[elite] : null;
   const n = routeStage(army.route);
-  const { waves, tiers } = host ? structuredClone(host) : hostFor(island.field, hostStage(army.route), seed, boss, elite, goal);
+  const { waves, tiers } = host ? structuredClone(host) : hostFor(island.field, hostStage(army.route), seed, boss, elite, goal, realmOf(army.route));
   const mixRand = rng(seed * 31 + 11); // the huts and a goal's own setup
   const b: Battle = {
     island, n, realm: realmOf(army.route), foeMight: army.route.chapter > 1 ? FOES.laterMight : 1, boss, elite: !!elite, captain: kind ? waves[waves.length - 1].length - 1 : -1, waves, tiers, wave: 0, nextWave: BATTLE.firstWave, t: 0, units: [], phase: 'fight', fog: new Set(), fogUntil: Infinity,
@@ -257,7 +262,7 @@ function setGoal(b: Battle, goal: GoalKind, r: () => number) {
   if (goal === 'hunt') { // three shamans, marked, wait back at the graves behind the wall of the dead
     const tier = Math.max(...b.tiers.flat(), 1);
     for (let i = 0; i < 3; i++) {
-      const g = graves[i % graves.length], u = addUnit(b, 'enemy', 'shaman', g, false, 0, FOES.tierPower ** (tier - 1) * 1.5 * FOES.might);
+      const g = graves[i % graves.length], u = addUnit(b, 'enemy', b.realm === 'dead' ? 'shaman' : 'hornblower', g, false, 0, FOES.tierPower ** (tier - 1) * 1.5 * FOES.might);
       u.tier = tier; u.marked = true; u.home = toWorld(g);
       place(b, u, u.x + Math.cos(i * 2.1) * 0.6 + (r() - 0.5) * 0.2, u.z + Math.sin(i * 2.1) * 0.6);
     }
@@ -277,15 +282,15 @@ export function goalState(b: Battle): { done: boolean; lost: boolean; text: stri
   const foes = b.units.filter((u) => alive(u) && u.side === 'enemy');
   if (b.goal === 'seal') {
     const shut = b.seals!.filter((s) => s >= GOAL.sealTime).length;
-    return { done: shut === b.seals!.length && !foes.length, lost: false, text: `✚ 봉인 ${shut}/${b.seals!.length}` };
+    return { done: shut === b.seals!.length && !foes.length, lost: false, text: `✚ ${REALMS[b.realm].goals?.seal?.count ?? '봉인'} ${shut}/${b.seals!.length}` };
   }
   if (b.goal === 'hunt') {
     const left = b.units.filter((u) => u.marked && alive(u)).length;
-    return { done: left === 0, lost: false, text: `◎ 주술사 ${3 - left}/3` };
+    return { done: left === 0, lost: false, text: `◎ ${REALMS[b.realm].goals?.hunt?.count ?? '주술사'} ${3 - left}/3` };
   }
   if (b.goal === 'hold') {
     const sh = b.shrine!;
-    return { done: !foes.length && b.wave >= b.waves.length, lost: sh.hp <= 0, text: `♜ 성당 ${Math.ceil((100 * sh.hp) / sh.max)}%` };
+    return { done: !foes.length && b.wave >= b.waves.length, lost: sh.hp <= 0, text: `♜ ${REALMS[b.realm].goals?.hold?.count ?? '성당'} ${Math.ceil((100 * sh.hp) / sh.max)}%` };
   }
   return { done: false, lost: false, text: '' };
 }
@@ -342,10 +347,10 @@ function rise(b: Battle) {
   b.waves[b.wave].forEach((kind, i) => {
     const tier = b.tiers[b.wave][i];
     const lead = b.wave === b.waves.length - 1 && i === b.captain;
-    const u = addUnit(b, 'enemy', kind, g, false, 0, b.powers?.[b.wave]?.[i] ?? (kind === 'general' ? (tier === 1 ? FOES.generalFirst : 1 + FOES.generalPerTier * (tier - 1)) : FOES.tierPower ** (tier - 1) * FOES.might * (lead ? CAPTAIN.power : 1)));
+    const u = addUnit(b, 'enemy', kind, g, false, 0, b.powers?.[b.wave]?.[i] ?? (BOSSES.has(kind) ? (tier === 1 ? FOES.generalFirst : 1 + FOES.generalPerTier * (tier - 1)) : FOES.tierPower ** (tier - 1) * FOES.might * (lead ? CAPTAIN.power : 1)));
     u.tier = tier;
     if (lead) u.captain = true;
-    if (kind === 'general') u.gen = { sweepAt: b.t + 4, windUntil: 0, windFacing: 0, chargeAt: b.t + 6, charge: null, chargeUntil: 0, raged: false, hornAt: Infinity, horns: 0 };
+    if (BOSSES.has(kind)) u.gen = { sweepAt: b.t + 4, windUntil: 0, windFacing: 0, chargeAt: b.t + 6, charge: null, chargeUntil: 0, raged: false, hornAt: Infinity, horns: 0 };
     const a = i * 2.4, r = 0.3 + 0.25 * Math.sqrt(i);
     place(b, u, u.x + Math.cos(a) * r, u.z + Math.sin(a) * r);
     u.rising = 1.2;
@@ -355,7 +360,7 @@ function rise(b: Battle) {
   });
   // the wave's 우두머리: a shaman if there is one, else the highest tier, else the toughest (never the general or a captain)
   const risen = b.units.filter((u) => u.wave === b.wave && !u.gen && !u.captain);
-  const rank = (u: Unit) => (u.kind === 'shaman' ? 1e6 : 0) + u.tier * 1e3 + u.maxHp;
+  const rank = (u: Unit) => (u.kind === 'shaman' || u.kind === 'hornblower' ? 1e6 : 0) + u.tier * 1e3 + u.maxHp;
   if (risen.length >= 2) risen.reduce((a, u) => (rank(u) > rank(a) ? u : a)).leader = true;
   b.wave++;
   if (rel(b, 'drum')) { b.drumUntil = b.t + 5; b.events.push({ type: 'relic', relic: 'drum' }); } // the drums beat as the dead climb out
@@ -596,6 +601,12 @@ function act(b: Battle, u: Unit, dt: number) {
   u.cd -= dt;
   u.think -= dt;
   if (u.star && u.ammo !== undefined && u.ammo < UNITS[u.kind].ammo! + MASTERY.ammo && b.t >= (u.refill ?? 0)) { if (u.refill !== undefined) u.ammo++; u.refill = b.t + MASTERY.refill; } // 숙련: picks its javelins back up
+  if (u.flee) { // a broken raider runs for its boat; there it is gone
+    u.foe = null;
+    const boat = toWorld(b.island.graves[(u.wave ?? 0) % b.island.graves.length]);
+    if (d2(u, boat) < 0.7) { u.fallen = true; u.fled = true; b.events.push({ type: 'fled', id: u.id }); return; }
+    return moveTo(b, u, boat, dt);
+  }
   if (u.gen && general(b, u, dt)) return;
   if (u.kind === 'shaman') callUp(b, u);
   // 주술사 사냥: a marked shaman keeps back by its grave unless the living come close
@@ -1056,7 +1067,7 @@ export function hitChance(b: Battle, u: Unit, o: Unit, shoot: boolean) {
   if (shoot && u.star && u.kind === 'horseArcher' && b.t - (u.movedAt ?? -1) < 0.2) acc += 15; // 숙련: rides and shoots true
   let eva = (ot.eva ?? 0) + (o.gearEva ?? 0);
   if ((ot.mounted || ot.charge) && b.t - (o.movedAt ?? -1) < 0.2) eva += BATTLE.moveEva;
-  if (o.kind === 'berserker' && o.hp < o.maxHp * 0.5) eva += 15; // 분노
+  if (ot.rage && o.hp < o.maxHp * 0.5) eva += 15; // 분노
   return Math.max(BATTLE.minHit, acc - eva);
 }
 
@@ -1167,7 +1178,8 @@ function pace(b: Battle, u: Unit, shoot: boolean) {
   if (u.side === 'ally' && XBOWS.has(u.kind) && aura(b, u, 'quickLoad', 6)) m *= 0.8;
   if ((u.rallyUntil ?? 0) > b.t) m /= 1.3;
   if (u.gen?.raged) m *= GENERAL.ragePace; // two hands on the axe
-  if (u.kind === 'berserker' && u.hp < u.maxHp * 0.5) m *= 0.7; // 분노
+  if (UNITS[u.kind].rage && u.hp < u.maxHp * 0.5) m *= 0.7; // 분노
+  if (u.side === 'enemy' && b.realm !== 'dead' && u.kind !== 'hornblower' && b.units.some((h) => h.kind === 'hornblower' && alive(h) && !h.flee && h.rising <= 0 && d2(h, u) <= RAID.hornReach)) m *= RAID.hornPace; // 뿔나팔
   if (shoot && u.star && UNITS[u.kind].ammo !== undefined) m *= MASTERY.throwPace; // 숙련 투척병: quicker hands
   if (shoot && (u.burstUntil ?? 0) > b.t) m /= 3;
   if (u.side === 'ally' && XBOWS.has(u.kind) && aura(b, u, 'xbowDrill', 6)) m *= 0.85;
@@ -1191,6 +1203,7 @@ function might(b: Battle, u: Unit, shoot: boolean) {
 }
 
 // ---------- the general ----------
+const BOSSES = new Set<UnitKind>(['general', 'jarl']);
 const genEvent = (b: Battle, u: Unit, move: GeneralMove) => { if (move === 'charge') shake(b, MORALE.charge); b.events.push({ type: 'boss', id: u.id, move, facing: u.facing }); };
 const spearman = (b: Battle, x: Unit) => UNITS[x.kind].antiCharge || (x.side === 'ally' && !UNITS[x.kind].ranged && aura(b, x, 'spearLine', 6));
 
@@ -1277,7 +1290,7 @@ function horn(b: Battle, u: Unit) {
   const G = GENERAL, c = toWorld(b.island.camp);
   const g = b.island.graves.reduce((best, t) => (d2(u, toWorld(t)) < d2(u, toWorld(best)) ? t : best));
   genEvent(b, u, 'horn');
-  G.hornGuards.forEach((kind, i) => {
+  REALMS[b.realm].guards.forEach((kind, i) => {
     const n = addUnit(b, 'enemy', kind, g, false, 0, FOES.tierPower ** (G.hornTier - 1) * FOES.might);
     n.tier = G.hornTier;
     place(b, n, n.x + Math.cos(i * 2.4) * 0.4, n.z + Math.sin(i * 2.4) * 0.4);
@@ -1397,6 +1410,7 @@ export function hurt(b: Battle, o: Unit, dmg: number, by: Unit, ranged: boolean,
 /** 사기 and 붕괴: what a fall does to the hearts on both sides. */
 function fell(b: Battle, o: Unit, by: Unit) {
   if (o.side === 'ally') { shake(b, o.hero ? MORALE.heroFalls : MORALE.soldierFalls); return; }
+  rout(b, o);
   if (by.side !== 'ally') return;
   const big = o.gen || o.captain, lead = o.leader || o.kind === 'shaman';
   if (big) shake(b, MORALE.bossKill + (rel(b, 'trophy') ? MORALE.trophy : 0));
@@ -1409,6 +1423,17 @@ function fell(b: Battle, o: Unit, by: Unit) {
       u.dazeUntil = b.t + MORALE.daze;
       b.events.push({ type: 'daze', id: u.id });
     }
+}
+
+/** 북방: a band whose leader fell, or that has lost RAID.breakAt of its men, runs for the boats (those that never flee fight on). */
+function rout(b: Battle, o: Unit) {
+  if (b.realm === 'dead' || o.wave === undefined || o.gen) return;
+  const band = b.units.filter((u) => u.side === 'enemy' && u.wave === o.wave && !u.gen);
+  const standing = band.filter((u) => alive(u) && !u.flee);
+  if (!o.leader && standing.length > band.length * (1 - RAID.breakAt)) return;
+  let any = false;
+  for (const u of standing) if (UNITS[u.kind].flees && u.rising <= 0) { u.flee = true; u.target = null; any = true; }
+  if (any) b.events.push({ type: 'rout', wave: o.wave, id: o.id });
 }
 
 /** Move the army's 사기 (losses weigh less with the 기도서), and say when it crosses a line. */

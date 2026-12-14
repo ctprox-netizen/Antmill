@@ -6,7 +6,8 @@ export type UnitKind =
   | 'woodsman' | 'hunter' | 'longbow' | 'marksman' | 'swordbow' | 'skirmisher' | 'bladedancer' | 'horseArcher' | 'forestWarrior' | 'greatsword' | 'forestGuardian'
   | 'lancer' | 'knight'
   | 'heroSword' | 'heroSpear' | 'heroGreat' | 'heroBow' | 'heroXbow'
-  | 'skeleton' | 'charger' | 'shieldSkel' | 'archerSkel' | 'armoredSkel' | 'spearSkel' | 'shaman' | 'general';
+  | 'skeleton' | 'charger' | 'shieldSkel' | 'archerSkel' | 'armoredSkel' | 'spearSkel' | 'shaman' | 'general'
+  | 'raider' | 'shieldRaider' | 'berserkRaider' | 'javelinRaider' | 'bowRaider' | 'spearRaider' | 'huscarl' | 'hornblower' | 'jarl';
 
 export interface UnitStats {
   name: string;
@@ -27,6 +28,8 @@ export interface UnitStats {
   pierce?: number; // share of the target's 방어력 it ignores (crossbows, javelins)
   shieldBreak?: number; // axes: damage multiplier against shield bearers
   cleave?: number; // melee: also hits this many more foes in front, at 60%
+  rage?: boolean; // 분노: below half health it strikes faster and dodges more
+  flees?: boolean; // the living foe: when its band breaks it runs for its boat
   ammo?: number; // throwers: throws before closing in to fight hand to hand
   closeIn?: number; // archers with a blade: draw it when a foe is this close
   melee?: { dmg: number; cooldown: number }; // hand-to-hand blow of a thrower or a blade-and-bow
@@ -55,7 +58,7 @@ export const UNITS: Record<UnitKind, UnitStats> = {
   highlander: { name: '산악 징집병', tier: 1, origin: 'mountain', hp: 74, dmg: 7, cooldown: 1.3, range: MELEE, speed: 1.8, def: 2, eva: 5, note: '튼튼한 도끼 신병' },
   axeman: { name: '산악 도끼병', shieldBreak: 1.5, tier: 2, origin: 'mountain', hp: 108, dmg: 15, cooldown: 1.5, range: MELEE, speed: 1.8, def: 2, acc: 90, eva: 5, note: '크게 베기. 방패에 1.5배' },
   warlord: { name: '산악 양손도끼병', shieldBreak: 1.5, cleave: 2, tier: 3, origin: 'mountain', hp: 130, dmg: 19, cooldown: 1.9, range: MELEE + 0.2, speed: 1.8, def: 3, acc: 85, note: '앞의 적 셋 베기. 방패에 1.5배' },
-  berserker: { name: '산악 광전사', shieldBreak: 1.5, tier: 4, origin: 'mountain', hp: 165, dmg: 15, cooldown: 1.1, range: MELEE, speed: 2.4, def: 3, acc: 90, eva: 15, note: '쌍도끼 연타. 체력 절반 아래: 분노' },
+  berserker: { name: '산악 광전사', shieldBreak: 1.5, rage: true, tier: 4, origin: 'mountain', hp: 165, dmg: 15, cooldown: 1.1, range: MELEE, speed: 2.4, def: 3, acc: 90, eva: 15, note: '쌍도끼 연타. 체력 절반 아래: 분노' },
   axethrower: { name: '산악 투척도끼병', shieldBreak: 1.5, ammo: 4, closeIn: 1.4, melee: { dmg: 13, cooldown: 1.4 }, tier: 3, origin: 'mountain', hp: 96, dmg: 16, cooldown: 2.4, range: 4, speed: 1.9, ranged: true, def: 1, acc: 75, eva: 10, note: '투척 도끼 4자루: 맞으면 경직. 방패에 1.5배' },
   shieldbearer: { name: '산악 방패병', shield: 0.55, tier: 2, origin: 'mountain', hp: 120, dmg: 8, cooldown: 1.4, range: MELEE, speed: 1.6, def: 4, note: '방패벽: 뒤 아군 화살 피해 -25%' },
   ironclad: { name: '산악 중갑병', shield: 0.5, tier: 3, origin: 'mountain', hp: 145, dmg: 9, cooldown: 1.4, range: MELEE, speed: 1.5, def: 6, note: '높은 방어력. 화살에 강함' },
@@ -92,6 +95,16 @@ export const UNITS: Record<UnitKind, UnitStats> = {
   spearSkel: { name: '망자 창병', hp: 40, dmg: 7, cooldown: 1.4, range: MELEE + 0.4, speed: 1.5, antiCharge: true, def: 2, eva: 5, note: '돌격 저지. 기병의 천적' },
   shaman: { name: '망자 주술사', hp: 30, dmg: 4, cooldown: 1.8, range: 5, speed: 1.5, ranged: true, acc: 70, eva: 25, note: '망자 부활. 맞으면 3초 멈춤, 쓰러지면 되살린 망자도 쓰러짐' },
   general: { name: '망자 장군', hp: 220, dmg: 16, cooldown: 1.8, range: MELEE + 0.3, speed: 1.4, def: 6, note: '장 보스. 격파 시 장수 영입' },
+  // 북방 침략자 (2장 얼어붙은 해안): the living, from the sea; a broken band runs for its boats
+  raider: { name: '약탈병', flees: true, shield: 0.7, hp: 46, dmg: 8, cooldown: 1.3, range: MELEE, speed: 1.9, def: 1, eva: 5, note: '도끼와 둥근 방패. 무리가 꺾이면 배로 달아남' },
+  shieldRaider: { name: '방패벽 전사', flees: true, shield: 0.35, hp: 60, dmg: 7, cooldown: 1.5, range: MELEE, speed: 1.5, def: 4, note: '큰 방패. 화살에 강함, 도끼에 약함' },
+  berserkRaider: { name: '광전사', rage: true, hp: 52, dmg: 11, cooldown: 0.95, range: MELEE, speed: 2.6, eva: 10, note: '빠름, 체력 절반 아래 분노. 달아나지 않음' },
+  javelinRaider: { name: '투창수', flees: true, ammo: 3, closeIn: 1.4, pierce: 0.4, melee: { dmg: 8, cooldown: 1.3 }, hp: 42, dmg: 13, cooldown: 2.4, range: 4.5, speed: 2.0, ranged: true, acc: 75, eva: 5, note: '창 3자루 투척 후 근접' },
+  bowRaider: { name: '활잡이', flees: true, hp: 32, dmg: 7, cooldown: 1.8, range: 7, speed: 1.8, ranged: true, acc: 75, eva: 10, note: '사거리 7. 배 위에서도 쏨' },
+  spearRaider: { name: '창잡이', flees: true, antiCharge: true, hp: 50, dmg: 8, cooldown: 1.4, range: MELEE + 0.4, speed: 1.7, def: 2, note: '돌격 저지. 기병의 천적' },
+  huscarl: { name: '족장 호위병', cleave: 1, shield: 0.5, hp: 88, dmg: 14, cooldown: 1.8, range: MELEE + 0.2, speed: 1.4, def: 5, note: '중갑 정예. 끝까지 싸움. 관통에 약함' },
+  hornblower: { name: '뿔나팔수', flees: true, hp: 40, dmg: 4, cooldown: 1.6, range: MELEE, speed: 1.7, eva: 10, note: '근처 침략자 공격 빨라짐. 쓰러지면 무리가 흔들림' },
+  jarl: { name: '약탈자 족장', shield: 0.5, hp: 250, dmg: 18, cooldown: 1.7, range: MELEE + 0.3, speed: 1.5, def: 5, note: '장 보스. 함성과 방패 돌진, 배에서 증원' },
 };
 
 export const ORIGINS: Record<Origin, { name: string; recruit: UnitKind; blurb: string }> = {
@@ -202,7 +215,9 @@ export const WAVES = {
   base: [1, 2, 3], // a gentler opening for one hero and three recruits
   growth: [0.65, 0.65, 0.65], // the enemy count catches up by island 7, so only the opening is eased
   // from which island each kind of undead starts to rise (before that, its share goes to plain skeletons)
-  from: { charger: 1, shieldSkel: 2, archerSkel: 3, armoredSkel: 4, spearSkel: 4, shaman: 5 } as Partial<Record<UnitKind, number>>,
+  from: { charger: 1, shieldSkel: 2, archerSkel: 3, armoredSkel: 4, spearSkel: 4, shaman: 5,
+    // the north (2장): counted on the chapter's own climb, which starts at FOES.laterFrom
+    raider: 1, javelinRaider: 1, bowRaider: 5, shieldRaider: 5, spearRaider: 6, berserkRaider: 6, hornblower: 7, huscarl: 8 } as Partial<Record<UnitKind, number>>,
 };
 
 /** The dead grow stronger smoothly: tier 1 early, tier 2 becomes standard by island 6, tier 3 by island 8. */
@@ -261,10 +276,10 @@ export const foeTiers = (n: number): [number, number] => [foeTier(n, () => 1), f
 
 /** Direct fire: crossbows and throwers shoot flat and need a clear line from eye to target; bows loose high and can drop a shot over a rise. */
 export const DIRECT_FIRE: ReadonlySet<UnitKind> = new Set<UnitKind>(['crossbow', 'arbalest', 'repeater', 'javelineer', 'axethrower', 'slinger', 'stoneSlinger', 'heroXbow']);
-export const SHORT: Partial<Record<UnitKind, string>> = { skeleton: '병사', charger: '돌격', shieldSkel: '방패', archerSkel: '궁수', armoredSkel: '갑옷', spearSkel: '창병', shaman: '주술사', general: '장군' };
+export const SHORT: Partial<Record<UnitKind, string>> = { raider: '약탈', shieldRaider: '방패벽', berserkRaider: '광전사', javelinRaider: '투창', bowRaider: '활잡이', spearRaider: '창잡이', huscarl: '호위병', hornblower: '뿔나팔', jarl: '족장', skeleton: '병사', charger: '돌격', shieldSkel: '방패', archerSkel: '궁수', armoredSkel: '갑옷', spearSkel: '창병', shaman: '주술사', general: '장군' };
 /** What a field's dead mostly are on the nth island, by the field's own table: its two biggest shares already risen. */
-export const lineup = (field: Field, n: number) =>
-  (Object.entries(FIELDS[field].mix) as [UnitKind, number][])
+export const lineup = (field: Field, n: number, realm: Realm = 'dead') =>
+  (Object.entries(realm === 'dead' ? FIELDS[field].mix : RAIDS[field]) as [UnitKind, number][])
     .filter(([k]) => n >= (WAVES.from[k] ?? 1)).sort((a, b) => b[1] - a[1]).slice(0, 2).map(([k]) => `${SHORT[k]}(${BANE[k]})`);
 
 // 상성 groups of the army (heroes included)
@@ -285,16 +300,39 @@ export const COUNTERS: Partial<Record<UnitKind, { bane: string; hits: (k: UnitKi
   armoredSkel: { bane: '석궁·투척', hits: isBolt, mul: 2.2 },
   spearSkel: { bane: '활·연노', hits: isBow, mul: 2.2, prey: '기병', preys: isRider, preyMul: 2 },
   shaman: { bane: '기병', hits: isRider, mul: 2 },
+  shieldRaider: { bane: '도끼', hits: isAxe, mul: 2 },
+  berserkRaider: { bane: '창', hits: isSpear, mul: 2, prey: '원거리', preys: isShooter, preyMul: 1.4 },
+  javelinRaider: { bane: '기병', hits: isRider, mul: 1.8 },
+  bowRaider: { bane: '기병·방패', hits: isRider, mul: 1.8 },
+  spearRaider: { bane: '활', hits: isBow, mul: 2, prey: '기병', preys: isRider, preyMul: 2 },
+  huscarl: { bane: '석궁·투척', hits: isBolt, mul: 2 },
+  hornblower: { bane: '활', hits: isBow, mul: 2 },
 };
 const BANE: Partial<Record<UnitKind, string>> = Object.fromEntries(Object.entries(COUNTERS).map(([k, c]) => [k, c!.bane]));
 
 /** Kinds of battlefield. Each shapes the ground and which of the dead rise there (share of a wave; the rest are skeletons). */
 /** 무대: who the army fights in a chapter. The first chapter is always the dead; each later one is drawn from LATER_REALMS. */
 export type Realm = 'dead' | 'north';
-export const REALMS: Record<Realm, { name: string; foe: string; intro: string }> = {
-  dead: { name: '망자의 섬', foe: '망자', intro: '무덤에서 망자가 일어난다' },
-  north: { name: '얼어붙은 해안', foe: '침략자', intro: '망자는 물러갔다. 그러나 북쪽 바다에 붉은 돛이 보인다' },
+export const REALMS: Record<Realm, { name: string; foe: string; intro: string; filler: UnitKind; boss: UnitKind; guards: UnitKind[]; landing: boolean; fields?: Partial<Record<Field, string>>; goals?: Partial<Record<GoalKind, { name: string; note: string; count: string }>>; elite?: string }> = {
+  dead: { name: '망자의 섬', foe: '망자', intro: '무덤에서 망자가 일어난다', filler: 'skeleton', boss: 'general', guards: ['armoredSkel', 'shieldSkel'], landing: false },
+  north: { name: '얼어붙은 해안', foe: '침략자', intro: '망자는 물러갔다. 그러나 북쪽 바다에 붉은 돛이 보인다', filler: 'raider', boss: 'jarl', guards: ['huscarl', 'shieldRaider'], landing: true,
+    elite: '정예 선단',
+    goals: { seal: { name: '배 불태우기', note: '상륙 지점에 서서 배를 모두 불태움', count: '불태움' }, hunt: { name: '뿔나팔수 사냥', note: '숨은 뿔나팔수 3명 처치', count: '뿔나팔수' }, hold: { name: '봉화 지키기', note: '봉화를 지켜라', count: '봉화' } },
+    fields: { coast: '눈 덮인 해변', plain: '설원', openfield: '얼어붙은 들판', meadow: '눈 덮인 구릉', pass: '피오르 협곡', forest: '침엽수림', marsh: '얼어붙은 개펄', town: '불탄 어촌' } },
 };
+/** 북방: who comes ashore on each kind of ground (the rest are plain raiders). */
+export const RAIDS: Record<Field, Partial<Record<UnitKind, number>>> = {
+  coast: { javelinRaider: 0.15, bowRaider: 0.12, shieldRaider: 0.15, spearRaider: 0.1, berserkRaider: 0.1, hornblower: 0.05, huscarl: 0.06 },
+  plain: { javelinRaider: 0.12, bowRaider: 0.1, shieldRaider: 0.1, spearRaider: 0.15, berserkRaider: 0.18, hornblower: 0.05, huscarl: 0.06 },
+  openfield: { javelinRaider: 0.1, bowRaider: 0.12, shieldRaider: 0.08, spearRaider: 0.18, berserkRaider: 0.2, hornblower: 0.06, huscarl: 0.05 },
+  meadow: { javelinRaider: 0.12, bowRaider: 0.15, shieldRaider: 0.12, spearRaider: 0.12, berserkRaider: 0.12, hornblower: 0.06, huscarl: 0.06 },
+  pass: { javelinRaider: 0.1, bowRaider: 0.18, shieldRaider: 0.25, spearRaider: 0.08, berserkRaider: 0.06, hornblower: 0.05, huscarl: 0.08 },
+  forest: { javelinRaider: 0.2, bowRaider: 0.06, shieldRaider: 0.1, spearRaider: 0.08, berserkRaider: 0.2, hornblower: 0.08, huscarl: 0.05 },
+  marsh: { javelinRaider: 0.18, bowRaider: 0.15, shieldRaider: 0.15, spearRaider: 0.12, berserkRaider: 0.05, hornblower: 0.06, huscarl: 0.06 },
+  town: { javelinRaider: 0.1, bowRaider: 0.08, shieldRaider: 0.18, spearRaider: 0.08, berserkRaider: 0.12, hornblower: 0.06, huscarl: 0.12 },
+};
+/** Raiders break: a band that has lost its leader, or this share of its men, runs for the boats. */
+export const RAID = { breakAt: 0.5, hornReach: 4, hornPace: 0.8 };
 export const LATER_REALMS: Realm[] = ['north'];
 export type Field = 'coast' | 'plain' | 'openfield' | 'meadow' | 'pass' | 'forest' | 'marsh' | 'town';
 // crowd: how many more of the dead rise there (open ground favours the army's shooters, so the plain gets more)

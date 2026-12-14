@@ -62,6 +62,16 @@ const SPECS: Record<UnitKind, Spec> = {
   spearSkel: { body: '#7e7a70', trim: '#4a4640', helm: 'skull', weapon: 'spear', size: 0.72 },
   shaman: { body: '#3e3450', trim: '#241c30', helm: 'skull', weapon: 'staff', cape: '#4a2a5a', size: 0.7 },
   general: { body: '#4a4650', trim: '#2a2830', helm: 'skull', weapon: 'bigaxe', shield: 'round', cape: '#3a1a1e', size: 1.1 },
+  // 북방 침략자: dark wool, crimson trim, round shields
+  raider: { body: '#4b4a4e', trim: '#9e2a26', helm: 'cap', weapon: 'axe', shield: 'round', size: 0.74 },
+  shieldRaider: { body: '#5a5550', trim: '#9e2a26', helm: 'kettle', weapon: 'axe', shield: 'tower', size: 0.78 },
+  berserkRaider: { body: '#7a5a3e', trim: '#4a3020', helm: 'fur', weapon: 'axes', size: 0.78 },
+  javelinRaider: { body: '#556058', trim: '#9e2a26', helm: 'bare', weapon: 'javelins', shield: 'round', size: 0.72 },
+  bowRaider: { body: '#4e5a62', trim: '#7a2a26', helm: 'hood', weapon: 'bow', size: 0.7 },
+  spearRaider: { body: '#44484e', trim: '#9e2a26', helm: 'kettle', weapon: 'spear', shield: 'round', size: 0.74 },
+  huscarl: { body: '#33363c', trim: '#b8322a', helm: 'great', weapon: 'bigaxe', shield: 'round', cape: '#8a1c1a', size: 0.88 },
+  hornblower: { body: '#5c4a3a', trim: '#c8a040', helm: 'fur', weapon: 'staff', cape: '#7a2a26', size: 0.72 },
+  jarl: { body: '#2c2e34', trim: '#c8a040', helm: 'crest', weapon: 'bigaxe', shield: 'round', cape: '#a01e1a', gold: true, size: 1.08 },
 };
 /** What each kind fights with: the battle's sounds follow it (a spear's thrust, a great blade's sweep, a bowstring). */
 export const weaponOf = (k: UnitKind): string => SPECS[k].weapon;
@@ -651,6 +661,9 @@ export class Figure {
   }
   fall(crumble = false) { this.fell = 0; this.move = null; this.crumble = crumble; this.flash = 1; }
   climb() { this.rise = 0; }
+  /** Come ashore: up out of the shallows, no shaking loose of earth. */
+  wade() { this.rise = 0; this.wading = true; }
+  private wading = false;
   dispose() { this.solid.dispose(); this.cloth.dispose(); }
 
   /** Bounds of the visible figure, excluding its weapon so long shafts do not change scale. */
@@ -743,10 +756,13 @@ export class Figure {
     if (this.rise >= 0) {
       this.rise += dt;
       const k = clamp01(this.rise / 1.2);
-      body.position.y = -1.1 * (1 - ease(k));
-      body.rotation.z = Math.sin(this.rise * 18) * 0.12 * (1 - k); // shakes itself loose of the earth
-      if (head) head.rotation.y = Math.sin(this.rise * 14) * 0.3 * (1 - k);
-      if (k >= 1) this.rise = -1;
+      if (this.wading) body.position.y = -0.45 * (1 - ease(k)); // waist-deep, then up the beach
+      else {
+        body.position.y = -1.1 * (1 - ease(k));
+        body.rotation.z = Math.sin(this.rise * 18) * 0.12 * (1 - k); // shakes itself loose of the earth
+        if (head) head.rotation.y = Math.sin(this.rise * 14) * 0.3 * (1 - k);
+      }
+      if (k >= 1) { this.rise = -1; this.wading = false; }
     }
     if (running && this.horse) {
       // a gallop: legs reach and gather in pairs, the horse rocks nose to tail, the rider rides it
