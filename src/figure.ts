@@ -102,8 +102,10 @@ interface Model {
   aim: number; // how far to turn the two-handed weapon about y to point it ahead
   horse: Limb | null; hooves: Limb[]; // front right, front left, back right, back left
   head: Limb | null; hhead: Limb | null;
+  neck: { r: number; h: number; y: number; color: THREE.Color } | null; // a plug in the neck's opening (see neckPlug)
 }
 const models = new Map<UnitKind, Model>();
+const NECK_GEO = new THREE.SphereGeometry(1, 16, 10);
 const MODEL_SIZE = 0.8; // every sculpted foot soldier's size
 /**
  * Hang a one-handed weapon from the point on its shaft nearest the hand (the bottom of the right arm), so that
@@ -132,6 +134,44 @@ function gripAtHand(weapon: Limb, arm: Limb) {
   const grip = c.clone().addScaledVector(ax, hand.clone().sub(c).dot(ax));
   weapon.geo.translate(-grip.x, -grip.y, -grip.z);
   weapon.at.add(grip);
+}
+/**
+ * The head is its own part: turned, a crack opens between the helmet's rim and the collar and the ground shows through.
+ * A soft plug sits in the neck's opening, its width that of the head's lowest ring and the collar round it, its colour
+ * that of the texture there (a little darker, as a shadow under the helmet), so a turned head shows the neck and not a hole.
+ */
+function neckPlug(head: Limb, bodyGeo: THREE.BufferGeometry, headRel: THREE.Vector3, map: THREE.Texture | null): Model['neck'] {
+  const hp = head.geo.getAttribute('position');
+  let lo = Infinity, hi = -Infinity;
+  for (let i = 0; i < hp.count; i++) { lo = Math.min(lo, hp.getY(i)); hi = Math.max(hi, hp.getY(i)); }
+  const H = hi - lo;
+  const ring: number[] = [], uvs: [number, number][] = [];
+  const uv = head.geo.getAttribute('uv');
+  for (let i = 0; i < hp.count; i++) if (hp.getY(i) < lo + H * 0.18) { ring.push(Math.hypot(hp.getX(i), hp.getZ(i))); if (uv) uvs.push([uv.getX(i), uv.getY(i)]); }
+  // the collar: the body's own points about the neck's height, measured from the neck's axis
+  const bp = bodyGeo.getAttribute('position'), collar: number[] = [];
+  for (let i = 0; i < bp.count; i++) {
+    const y = bp.getY(i) - headRel.y;
+    if (y > lo - H * 0.25 && y < lo + H * 0.1) collar.push(Math.hypot(bp.getX(i) - headRel.x, bp.getZ(i) - headRel.z));
+  }
+  if (!ring.length) return null;
+  const mid = (a: number[], q: number) => { const s = [...a].sort((x, y) => x - y); return s[Math.min(s.length - 1, Math.floor(s.length * q))]; };
+  const r = Math.min(mid(ring, 0.5), collar.length ? mid(collar, 0.3) : Infinity) * 0.92;
+  const color = new THREE.Color('#3a2c22');
+  const img = map?.image as CanvasImageSource & { width: number; height: number } | undefined;
+  if (img && uvs.length && typeof document !== 'undefined') {
+    try {
+      const c = document.createElement('canvas'); c.width = img.width; c.height = img.height;
+      const g = c.getContext('2d', { willReadFrequently: true })!; g.drawImage(img, 0, 0);
+      let R = 0, G = 0, B = 0;
+      for (const [u, v] of uvs) {
+        const px = g.getImageData(Math.min(c.width - 1, Math.max(0, Math.floor(u * c.width))), Math.min(c.height - 1, Math.max(0, Math.floor((map!.flipY ? 1 - v : v) * c.height))), 1, 1).data;
+        R += px[0]; G += px[1]; B += px[2];
+      }
+      color.setRGB(R / uvs.length / 255, G / uvs.length / 255, B / uvs.length / 255, THREE.SRGBColorSpace).multiplyScalar(0.7);
+    } catch { /* a texture that cannot be read: the dark default */ }
+  }
+  return { r, h: H * 0.32, y: lo + H * 0.05, color };
 }
 /** Use a loaded model (nodes body, armR, armL; optional head, legR, legL, weapon, horse, hhead, hleg00/01/20/21; each node's extras.pivot is its joint) for every figure of this kind. */
 export function setUnitModel(kind: UnitKind, scene: THREE.Object3D) {
@@ -173,13 +213,15 @@ export function setUnitModel(kind: UnitKind, scene: THREE.Object3D) {
     if (scene.getObjectByName('weapon')?.userData.flip) aim += Math.PI; // the model says its guess points it backwards
   }
   if (weapon && !twoHanded) gripAtHand(weapon, armR);
+  const head = part('head');
   models.set(kind, {
     map,
     body: { geo: body.geo, at: body.at }, armR: rel(armR)!, armL: rel(armL)!,
     legs: [part('legR'), part('legL')].filter((l) => !!l).map((l) => rel(l)!),
     weapon: rel(weapon), twoHanded, aim,
     horse: part('horse'), hooves: ['hleg01', 'hleg00', 'hleg21', 'hleg20'].map(part).filter((l) => !!l),
-    head: rel(part('head')), hhead: part('hhead'),
+    head: rel(head), hhead: part('hhead'),
+    neck: head ? neckPlug(head, body.geo, head.at.clone().sub(body.at), map) : null,
   });
 }
 
@@ -570,6 +612,13 @@ export class Figure {
         mesh(model.head.geo, this.head);
         this.headAt = model.head.at; this.headGeo = model.head.geo;
         this.body.add(this.head);
+        if (model.neck) { // fills the crack a turned head opens (it stays with the body; the head turns over it)
+          const n = model.neck;
+          const plug = new THREE.Mesh(NECK_GEO, new THREE.MeshLambertMaterial({ color: n.color }));
+          plug.scale.set(n.r, n.h, n.r);
+          plug.position.set(model.head.at.x, model.head.at.y + n.y, model.head.at.z);
+          this.body.add(plug);
+        }
       }
       if (model.horse) {
         const horse = new THREE.Group();

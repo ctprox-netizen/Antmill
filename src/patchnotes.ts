@@ -2,6 +2,7 @@
 export interface PatchNote { v: string; items: string[] }
 
 export const PATCH_NOTES: PatchNote[] = [
+  { v: '0.140.1', items: ['병사 모델이 고개를 돌릴 때 투구와 목깃 사이로 뒤가 비쳐 보이던 빈틈을 메웠다.'] },
   { v: '0.140.0', items: [
     '전투 중 장수 정보(얼굴, 이름, 레벨, 부대, 체력)를 왼쪽 위에 따로 띄운다. 누르면 그 장수를 고른다.',
     '전투 하단 부대 카드의 병사 모델이 카드 위로 삐져나오지 않게.',
