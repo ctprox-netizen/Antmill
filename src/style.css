@@ -5804,6 +5804,7 @@ body:has(#setup:not([hidden])) #game { visibility: hidden; }
   #codex #codex-title { font-size: 22px; }
   #codex-body .tree { display: flex; justify-content: center; align-items: center; }
   #codex-body.units { overflow: visible !important; } #codex-body.units .tree { transform: translateX(-110px); } /* centred on the whole board, not just the space beside the tabs */
+  #codex #codex-sub { position: relative; z-index: 2; } /* the shifted tree's box reaches over the origin buttons: keep them on top */
 }
 /* village fixes: the kind's name inside the frame, the people portrait inside its medallion, ware icons inside their sockets */
 [data-ui="wood"] #village .hire-cell .hire-tier { top: 9%; left: 10%; right: 10%; text-align: center; }

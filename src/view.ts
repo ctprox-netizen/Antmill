@@ -300,7 +300,12 @@ export class View {
     }
     { // trees as round puffs; rocks from the model
       const all = [...props.tree.map((m) => [m, 1] as const), ...props.trees.map((m) => [m, 2] as const)];
-      const crown = new THREE.InstancedMesh(new THREE.IcosahedronGeometry(0.34, 1), new THREE.MeshLambertMaterial({ color: b.island.field === 'forest' ? '#718653' : '#8f9a62', flatShading: true }), all.length * 3);
+      // the north: firs of three stacked cones, each tier capped with snow; elsewhere round puffs
+      const cold = b.realm !== 'dead';
+      const tiers = [[0.34, 0.36, 0.18], [0.27, 0.32, 0.4], [0.19, 0.28, 0.6]] as const; // radius, height, centre above the base
+      const crownGeo = cold ? mergeGeometries(tiers.map(([r, h, y]) => new THREE.ConeGeometry(r, h, 7).translate(0, y, 0))) : new THREE.IcosahedronGeometry(0.34, 1);
+      const crown = new THREE.InstancedMesh(crownGeo, new THREE.MeshLambertMaterial({ color: cold ? '#4f6649' : b.island.field === 'forest' ? '#718653' : '#8f9a62', flatShading: true }), all.length * 3);
+      const snow = cold ? new THREE.InstancedMesh(mergeGeometries(tiers.map(([r, h, y]) => new THREE.ConeGeometry(r * 0.5, h * 0.45, 7).translate(0, y + h / 2 - h * 0.225 + 0.012, 0))), new THREE.MeshLambertMaterial({ color: '#eef2f4', flatShading: true }), all.length * 3) : null;
       const trunk = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.05, 0.07, 0.5, 5).translate(0, 0.25, 0), new THREE.MeshLambertMaterial({ color: '#7d6c5e' }), all.length * 3);
       let n = 0;
       const p = new THREE.Vector3(), q = new THREE.Quaternion(), sc = new THREE.Vector3();
@@ -310,17 +315,19 @@ export class View {
           const a = i * 2.1 + p.x, r = k > 1 ? 0.38 : 0, s = (1 - i * 0.12) * (b.island.field === 'forest' ? 1.12 : 1);
           const x = p.x + Math.cos(a) * r, z = p.z + Math.sin(a) * r;
           trunk.setMatrixAt(n, at(x, p.y, z, 0, s));
-          crown.setMatrixAt(n, at(x, p.y + 0.62 * s, z, a, s, s * 1.15));
+          if (cold) { crown.setMatrixAt(n, at(x, p.y + 0.3 * s, z, a, s)); snow!.setMatrixAt(n, at(x, p.y + 0.3 * s, z, a, s)); }
+          else crown.setMatrixAt(n, at(x, p.y + 0.62 * s, z, a, s, s * 1.15));
           n++;
         }
       }
       crown.count = trunk.count = n;
       crown.castShadow = trunk.castShadow = true; crown.receiveShadow = true;
       this.world.add(crown, trunk);
+      if (snow) { snow.count = n; snow.receiveShadow = true; this.world.add(snow); }
       this.instanced('rock', props.rock.map((m) => ({ m })), { cast: true, receive: true });
     }
     this.ground = terrain(b.island, b.realm);
-    this.world.add(this.ground, rampPaths(b.island), ...scatter(b.island), mudPools(b.island), ...buildings(b.island));
+    this.world.add(this.ground, rampPaths(b.island), ...scatter(b.island, b.realm !== 'dead'), mudPools(b.island), ...buildings(b.island));
     if (b.shrine) this.world.add(chapel(b.island, b.shrine));
     this.huts = (b.huts ?? []).map((h) => { const g = hut(b.island, h); this.world.add(g); return g; });
     this.seals = (b.seals ?? []).map((_, i) => {
@@ -1472,7 +1479,7 @@ function rampPaths(island: Island) {
 }
 
 /** Small things on open grass (tufts, flowers, pebbles, bushes) so the flat ground isn't bare. Fixed per island. */
-function scatter(island: Island) {
+function scatter(island: Island, cold = false) {
   let seed = island.seed * 9301 + 49297;
   const rand = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
   const blades = mergeGeometries([-0.5, 0, 0.5].map((a, i) =>
@@ -1483,6 +1490,12 @@ function scatter(island: Island) {
     { geo: new THREE.DodecahedronGeometry(0.08, 0).scale(1, 0.6, 1), colors: ['#c8c0b4', '#b4ab9e', '#d4cdc2'], size: [0.7, 1.6], per: 0.15 },
     { geo: new THREE.IcosahedronGeometry(0.15, 1).scale(1, 0.7, 1).translate(0, 0.06, 0), colors: ['#939d6c', '#8a9466', '#9aa374'], size: [1.6, 2.4], per: 0.12 },
   ];
+  if (cold) { // the north: dry winter grass, lumps of snow for the flowers, grey stones, dark scrub
+    kinds[0].colors = ['#8c8668', '#9a9478', '#7d7f62', '#a8a08a']; kinds[0].per = 0.3;
+    kinds[1].colors = ['#eef2f4', '#e2e8ec', '#f6f8f8']; kinds[1].size = [1.2, 2]; kinds[1].per = 0.16;
+    kinds[2].colors = ['#a9adb0', '#959a9e', '#bcc0c2'];
+    kinds[3].colors = ['#5f6f58', '#6b7562', '#56644f'];
+  }
   const meshes: THREE.InstancedMesh[] = [];
   const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), up = new THREE.Vector3(0, 1, 0), col = new THREE.Color();
   for (const k of kinds) {
