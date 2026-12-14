@@ -1804,7 +1804,17 @@ const COACH = {
     ][i];
   },
 };
+/** Someone who has been here before (a run, a setting, a relic seen, the tutorial): any of the game's own keys in storage. */
+const TUTORED = 'isles-tutored';
+function firstVisit() {
+  try {
+    for (let i = 0; i < localStorage.length; i++) if (localStorage.key(i)?.startsWith('isles-')) return false;
+    return true;
+  } catch { return false; } // storage blocked: never force it on every visit
+}
+function tutored() { try { localStorage.setItem(TUTORED, '1'); } catch { /* storage blocked: this visit only */ } }
 function startTutorial() {
+  tutored();
   $('retreat-flag').hidden = true;
   demo = false;
   army = newArmy(2, ['conscript', 'conscript', 'highlander', 'woodsman'], 4242);
@@ -1998,6 +2008,7 @@ function coach(step: number) {
   $('coach-next').hidden = step < COACH.length - 1;
   $('coach-next').textContent = '싸우기';
   $('coach-skip').hidden = step === COACH.length - 1;
+  $('coach-skip').textContent = '다음';
 }
 function coachDone() {
   const over = coachStep >= COACH.length;
@@ -2013,7 +2024,7 @@ function coachTick() {
   else if (coachStep === 1 && coachSaw.ordered) coach(2);
   else if (coachStep === 2 && coachSaw.looked) coach(3);
 }
-$('coach-skip').onclick = coachDone;
+$('coach-skip').onclick = () => { if (coachStep >= 0 && coachStep < COACH.length - 1) coach(coachStep + 1); else coachDone(); };
 $('coach-next').onclick = coachDone;
 $('coach-exit').onclick = () => {
   if (!tutorial) return;
@@ -2441,4 +2452,5 @@ function frame(now: number) {
   requestAnimationFrame(frame);
 }
 requestAnimationFrame(frame);
-showTitle();
+// A first visit goes straight into the short tutorial battle; it can be left at any time
+if (firstVisit()) startTutorial(); else showTitle();
