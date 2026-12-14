@@ -1759,6 +1759,49 @@ function openPromotion(soldier: Soldier) {
   promotionOverlay.hidden = false;
 }
 
+/** A card tapped twice in quick succession: the first tap picks it (and the roster is redrawn, so not the browser's dblclick),
+ *  the second, on the card now picked, does `second` (to the 부대 or back to camp). */
+let lastTap = 0;
+function twice(on: boolean, first: () => void, second: () => void) {
+  const now = performance.now(), again = on && now - lastTap < 450;
+  lastTap = again ? 0 : now;
+  if (again) second(); else first();
+}
+/** The 'E' on a soldier's card: what it wears; a click takes it off, back to the shelf. */
+const gearMark = (x: Soldier) => x.equipment ? [tipped(el('button', { type: 'button', className: 'equipment-mark', ariaLabel: '장비 벗기기', onclick: (e: Event) => {
+  e.stopPropagation(); unequipEquipment(army, x.id); $('relic-tip').hidden = true; keep(); renderSetup(); } }, 'E'), () => [...gearTipBody(x.equipment!).slice(0, 2), el('p', { className: 'tip-price' }, '누르면 벗긴다')])] : [];
+/** A soldier's card takes a piece of equipment dragged from the shelf. */
+function gearDrop(card: HTMLElement, x: Soldier) {
+  card.addEventListener('dragover', (e) => { if (e.dataTransfer?.types.includes('text/gear')) { e.preventDefault(); card.classList.add('gear-over'); } });
+  card.addEventListener('dragleave', () => card.classList.remove('gear-over'));
+  card.addEventListener('drop', (e) => {
+    card.classList.remove('gear-over');
+    const id = e.dataTransfer?.getData('text/gear') as EquipmentId | undefined;
+    if (!id) return;
+    e.preventDefault();
+    if (!equipEquipment(army, x.id, id)) { sfx.ui('error'); return; }
+    sfx.ui('ok'); picked = { kind: x.kind, soldier: x.id }; keep(); renderSetup();
+  });
+}
+/** The shelf of equipment at the roster's side: each piece kept, with its picture and name; dragged onto a soldier it is worn. */
+function renderGearShelf() {
+  const stock = army.equipmentInventory ?? {};
+  const owned = EQUIPMENT_LIST.filter((id) => (stock[id] ?? 0) > 0);
+  const worn = army.soldiers.filter((x) => x.equipment).length;
+  const list = el('div', { className: 'gear-shelf-list' });
+  for (const id of owned) {
+    const item = EQUIPMENT[id];
+    const ic = el('span', { className: `equipment-icon tier-${item.tier}`, ariaHidden: 'true' });
+    ic.style.backgroundImage = equipArt(id);
+    const it = tipped(el('div', { className: `gear-shelf-item tier-${item.tier}`, draggable: true }, ic, el('b', {}, item.name), ...(stock[id]! > 1 ? [el('small', {}, `×${stock[id]}`)] : [])),
+      () => [...gearTipBody(id).slice(0, 2), el('div', { className: 'gear-effects' }, ...equipEffects(item.stats).map((t) => el('span', {}, t))), el('p', { className: 'tip-price' }, '병사 카드로 끌어다 놓으면 착용')]);
+    it.addEventListener('dragstart', (e) => { e.dataTransfer!.setData('text/gear', id); e.dataTransfer!.effectAllowed = 'move'; $('relic-tip').hidden = true; it.classList.add('dragging'); });
+    it.addEventListener('dragend', () => it.classList.remove('dragging'));
+    list.append(it);
+  }
+  if (!owned.length) list.append(el('p', { className: 'gear-empty' }, worn ? '남은 장비 없음' : '보유 장비 없음'));
+  $('gear-shelf').replaceChildren(el('h4', {}, el('span', {}, '장비'), el('small', {}, worn ? `착용 ${worn}` : '')), list);
+}
 function renderSetup() {
   const boss = here()?.type === 'boss', elite = here()?.type === 'elite';
   const goal = here()?.goal;
@@ -1791,7 +1834,7 @@ function renderSetup() {
     return b;
   }));
   const card = (img: string, lv: string, name: string, on: boolean, pick: () => void, back: () => void, ...marks: Node[]) => {
-    const c = el('div', { className: `slot${on ? ' on' : ''}`, role: 'button', tabIndex: 0, title: name, onclick: pick },
+    const c = el('div', { className: `slot${on ? ' on' : ''}`, role: 'button', tabIndex: 0, title: name, onclick: () => twice(on, pick, () => { back(); keep(); renderSetup(); }) },
       el('span', { className: 'face' }, el('img', { src: img, alt: '' }), el('i', {}, lv)), el('b', {}, name), ...marks,
       el('button', { className: 'minus', ariaLabel: `${name} 빼기`, innerHTML: icon('minus'), onclick: (e: Event) => { e.stopPropagation(); back(); keep(); renderSetup(); } }));
     c.addEventListener('keydown', (e) => { if (e.key === 'Enter') pick(); });
@@ -1810,7 +1853,8 @@ function renderSetup() {
   const soldierCards = mine.map((x) => card(face(x.kind), `${UNITS[x.kind].tier ?? ''}티어${x.star ? '★' : ''}`, short(x.kind), pickedId === x.id,
     () => { picked = { kind: x.kind, soldier: x.id }; renderSetup(); }, () => { x.squad = 0; },
     ...(promotions(x).length ? [el('button', { className: 'slot-promote', type: 'button', onclick: (e: Event) => { e.stopPropagation(); openPromotion(x); } }, '승급')] : []),
-    ...(x.hurt ? [el('em', { className: 'wound' }, '부상')] : []), ...(x.equipment ? [el('em', { className: 'equipment-mark', title: '장비 착용' }, 'E')] : [])));
+    ...(x.hurt ? [el('em', { className: 'wound' }, '부상')] : []), ...gearMark(x)));
+  for (const [i, x] of mine.entries()) gearDrop(soldierCards[i], x);
   const bench = inSquad(0);
   const room = Math.max(0, cap - going);
   const open = Math.min(room, Math.max(1, 4 - heroIn - soldierCards.length));
@@ -1821,29 +1865,31 @@ function renderSetup() {
   const n = heroIn + soldierCards.length;
   const sortie = el('div', { className: 'sortie' }, el('h4', {}, el('span', {}, `${squadTab}부대 출전 (${n})`), el('small', { className: going > cap ? 'over' : '' }, `전체 ${going}/${cap}`)),
     el('div', { className: 'slots' }, ...heroCards, ...soldierCards, ...adds, ...(n || adds.length ? [] : [el('p', { className: 'empty' }, bench.length ? '' : '대기 병력이 없다')])));
-  // camp: a row for each kind waiting, the hurt last within it
-  const waiting = new Map<UnitKind, typeof bench>();
-  for (const x of bench) waiting.set(x.kind, [...(waiting.get(x.kind) ?? []), x]);
-  const items = [...waiting].sort(([a, ax], [c, cx]) =>
-    Number(cx.some((x) => promotions(x).length)) - Number(ax.some((x) => promotions(x).length)) ||
-    (UNITS[c].tier ?? 0) - (UNITS[a].tier ?? 0) || a.localeCompare(c)).map(([k, xs]) => {
-    // 승급 가능 병사를 우선 배치 대상으로 선택하고, 그 다음 부상·별·경험치를 고려한다.
-    const best = [...xs].sort((a, c) =>
-      Number(!!promotions(c).length) - Number(!!promotions(a).length) ||
-      Number(!!a.hurt) - Number(!!c.hurt) ||
-      Number(!!c.star) - Number(!!a.star) || c.xp - a.xp)[0];
-    const ready = xs.some((x) => promotions(x).length), hurt = xs.filter((x) => x.hurt).length;
-    const it = el('div', { className: `b-item${pickedKind === k && !pickedId ? ' on' : ''}${ready ? ' promotion-ready' : ''}`, onclick: () => { picked = { kind: k }; renderSetup(); } },
-      el('img', { src: face(k), alt: '' }), el('span', {}, el('b', {}, short(k), ...(hurt ? [el('em', { className: 'wound bench-wound' }, xs.length > 1 ? `부상 ${hurt}` : '부상')] : [])), el('small', {}, `${UNITS[k].tier}티어 · 대기 ${xs.length}${ready ? ' · 승급 가능' : ''}`)),
-      el('button', { className: 'primary', disabled: room <= 0, onclick: (e: Event) => { e.stopPropagation(); best.squad = squadTab; keep(); picked = { kind: k, soldier: best.id }; renderSetup(); } }, '배치 +'));
-    return it;
+  // camp: every one waiting as a card, the same as in the 부대: the ready to promote first, then by tier, the hurt last
+  const benchCard = (img: string, lv: string, name: string, on: boolean, pick: () => void, join: () => void, ...marks: Node[]) => {
+    const c = el('div', { className: `slot bench-slot${on ? ' on' : ''}`, role: 'button', tabIndex: 0, title: name, onclick: () => twice(on, pick, () => { if (room <= 0) return; join(); keep(); renderSetup(); }) },
+      el('span', { className: 'face' }, el('img', { src: img, alt: '' }), el('i', {}, lv)), el('b', {}, name), ...marks,
+      el('button', { className: 'minus plus', ariaLabel: `${name} 배치`, disabled: room <= 0, innerHTML: icon('plus'), onclick: (e: Event) => { e.stopPropagation(); join(); keep(); renderSetup(); } }));
+    c.addEventListener('keydown', (e) => { if (e.key === 'Enter') pick(); });
+    return c;
+  };
+  const restHeroes = army.heroes.filter((h) => heroSquadOf(h) === 0).map((h) => benchCard(portrait(h.kind, 0, 2.4, h.look), `Lv.${h.level}`, h.name, pickedHero === h.id,
+    () => { picked = { hero: h }; renderSetup(); }, () => { h.squad = squadTab; picked = { hero: h }; },
+    ...(h.hurt ? [el('em', { className: 'wound' }, '부상')] : [])));
+  const waitingCards = [...bench].sort((a, c) =>
+    Number(!!promotions(c).length) - Number(!!promotions(a).length) ||
+    (UNITS[c.kind].tier ?? 0) - (UNITS[a.kind].tier ?? 0) || a.kind.localeCompare(c.kind) ||
+    Number(!!a.hurt) - Number(!!c.hurt) || a.id - c.id).map((x) => {
+    const c = benchCard(face(x.kind), `${UNITS[x.kind].tier ?? ''}티어${x.star ? '★' : ''}`, short(x.kind), pickedId === x.id,
+      () => { picked = { kind: x.kind, soldier: x.id }; renderSetup(); }, () => { x.squad = squadTab; picked = { kind: x.kind, soldier: x.id }; },
+      ...(promotions(x).length ? [el('button', { className: 'slot-promote', type: 'button', onclick: (e: Event) => { e.stopPropagation(); openPromotion(x); } }, '승급')] : []),
+      ...(x.hurt ? [el('em', { className: 'wound' }, '부상')] : []), ...gearMark(x));
+    gearDrop(c, x);
+    return c;
   });
-  const restHeroes = army.heroes.filter((h) => heroSquadOf(h) === 0).map((h) => el('div', { className: `b-item${pickedHero === h.id ? ' on' : ''}`, onclick: () => { picked = { hero: h }; renderSetup(); } },
-    el('img', { src: portrait(h.kind, 0, 2.4, h.look), alt: '' }), el('span', {}, el('b', {}, h.name, ...(h.hurt ? [el('em', { className: 'wound bench-wound' }, '부상')] : [])), el('small', {}, `장수 · Lv.${h.level}`)),
-    el('button', { className: 'primary', onclick: (e: Event) => { e.stopPropagation(); h.squad = squadTab; keep(); picked = { hero: h }; renderSetup(); } }, '배치 +')));
-  items.unshift(...restHeroes);
+  const items = [...restHeroes, ...waitingCards];
   const camp = el('div', { className: 'bench' }, el('h4', {}, el('span', {}, `대기 병력 (${bench.length + restHeroes.length}명)`), el('small', {}, `병사 ${army.soldiers.length}/${armyCap(army)}`)),
-    el('div', { className: 'b-row' }, ...(items.length ? items : [el('p', { className: 'empty' }, army.soldiers.length ? '모두 출전 중' : '병사가 없습니다. 마을에서 고용하세요')])));
+    el('div', { className: 'slots bench-slots' }, ...(items.length ? items : [el('p', { className: 'empty' }, army.soldiers.length ? '모두 출전 중' : '병사가 없습니다. 마을에서 고용하세요')])));
   // the host waiting on this island, so the free room under the bench tells what the army will meet
   const host = hostHere();
   const foes = host ? el('div', { className: 'bench foes-panel' }, el('h4', {}, el('span', {}, crest(realmOf(army.route), 'foe-crest'), `맞설 ${realmNow().foe} (${host.waves.flat().length})`), el('small', {}, hostTiers(host))),
@@ -1874,7 +1920,7 @@ function renderSetup() {
   }
   if (!picked && army.heroes.length) picked = { hero: army.heroes[0] };
   // the card on the left shows stats only, as for a hero; equipment has its own button in the right column
-  $('equip-btn').onclick = () => openEquipment();
+  renderGearShelf();
   stage('setup-stage', picked);
 }
 

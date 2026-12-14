@@ -103,6 +103,7 @@ interface Model {
   horse: Limb | null; hooves: Limb[]; // front right, front left, back right, back left
   head: Limb | null; hhead: Limb | null;
   neck: { r: number; h: number; y: number; color: THREE.Color } | null; // a plug in the neck's opening (see neckPlug)
+  skull: { x: number; y: number; z: number; r: number; h: number } | null; // a dark core inside the head, so a crack between face and helmet never shows through (see skullCore)
 }
 const models = new Map<UnitKind, Model>();
 const NECK_GEO = new THREE.SphereGeometry(1, 16, 10);
@@ -173,6 +174,19 @@ function neckPlug(head: Limb, bodyGeo: THREE.BufferGeometry, headRel: THREE.Vect
   }
   return { r, h: H * 0.32, y: lo + H * 0.05, color };
 }
+/** The inside of a head: an egg well within its surface (the nearest tenth of its points round the middle, ×0.85),
+ *  so that where the face and the helmet do not meet the eye finds a dark head and not the ground behind. */
+function skullCore(head: Limb): Model['skull'] {
+  const hp = head.geo.getAttribute('position');
+  const box = new THREE.Box3().setFromBufferAttribute(hp as THREE.BufferAttribute);
+  const H = box.max.y - box.min.y, cx = (box.min.x + box.max.x) / 2, cz = (box.min.z + box.max.z) / 2;
+  const d: number[] = [];
+  for (let i = 0; i < hp.count; i++) { const y = hp.getY(i); if (y > box.min.y + H * 0.15 && y < box.min.y + H * 0.65) d.push(Math.hypot(hp.getX(i) - cx, hp.getZ(i) - cz)); }
+  if (d.length < 8) return null;
+  d.sort((a, b) => a - b);
+  const r = d[Math.floor(d.length * 0.1)] * 0.85;
+  return r > 0 ? { x: cx, y: box.min.y + H * 0.4, z: cz, r, h: Math.min(r * 1.2, H * 0.3) } : null;
+}
 /** Use a loaded model (nodes body, armR, armL; optional head, legR, legL, weapon, horse, hhead, hleg00/01/20/21; each node's extras.pivot is its joint) for every figure of this kind. */
 export function setUnitModel(kind: UnitKind, scene: THREE.Object3D) {
   scene.updateMatrixWorld(true);
@@ -222,6 +236,7 @@ export function setUnitModel(kind: UnitKind, scene: THREE.Object3D) {
     horse: part('horse'), hooves: ['hleg01', 'hleg00', 'hleg21', 'hleg20'].map(part).filter((l) => !!l),
     head: rel(head), hhead: part('hhead'),
     neck: head ? neckPlug(head, body.geo, head.at.clone().sub(body.at), map) : null,
+    skull: head ? skullCore(head) : null,
   });
 }
 
@@ -618,6 +633,13 @@ export class Figure {
           plug.scale.set(n.r, n.h, n.r);
           plug.position.set(model.head.at.x, model.head.at.y + n.y, model.head.at.z);
           this.body.add(plug);
+        }
+        if (model.skull) { // inside the head, turning with it
+          const k = model.skull;
+          const core = new THREE.Mesh(NECK_GEO, new THREE.MeshLambertMaterial({ color: model.neck?.color ?? '#3a2c22' }));
+          core.scale.set(k.r, k.h, k.r);
+          core.position.set(k.x, k.y, k.z);
+          this.head.add(core);
         }
       }
       if (model.horse) {
@@ -1028,9 +1050,8 @@ export class Figure {
           body.position.z += 0.18 * strike + 0.045 * follow;
           squash();
           break;
-        case 'upper': // rise from the legs, carry the blade upward, then settle the shoulders
+        case 'upper': // carry the blade upward from the feet (no rise off the ground), then settle the shoulders
           armR.rotation.x = 2.2 * wind - 0.5 * strike - 0.16 * follow;
-          body.position.y += 0.09 * strike + 0.025 * follow - 0.04 * wind;
           body.position.z += 0.2 * strike + 0.04 * follow;
           body.rotation.x += 0.15 * wind - 0.1 * strike - 0.06 * follow;
           if (head) head.rotation.x += 0.1 * wind - 0.18 * strike - 0.04 * follow;
@@ -1170,7 +1191,7 @@ export class Figure {
           break;
         }
         case 'cheer':
-          body.position.y += Math.abs(Math.sin(k * Math.PI * 2)) * 0.22;
+          // no hop: the body stays on the ground, only the arm goes up
           armR.rotation.x = -0.6 * Math.sin(Math.PI * k);
           armR.position.y += 0.25 * Math.sin(Math.PI * k);
           if (head) head.rotation.x -= 0.35 * Math.sin(Math.PI * k);

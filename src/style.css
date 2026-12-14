@@ -6142,3 +6142,44 @@ html.app #toast.battle-toast { top: 14vh !important; }
 #begin .card-a .ca-note { color: #f3dfb6; font-size: 12.5px; line-height: 1.35; }
 @keyframes card-a-in { from { opacity: 0; transform: translateY(8px); } }
 @media (max-height: 760px) { #begin .card-a { min-height: 170px; } #begin .card-a .ca-note { display: none; } }
+
+/* 편성 화면: smaller cards so a big army fits on one screen; the waiting troops as the same cards; the foes in a short row */
+#setup #squads .slots { display: flex; flex-wrap: wrap; gap: 7px; max-height: none; overflow-y: auto; overflow-x: hidden; min-height: 0; padding: 3px 2px 6px; align-content: flex-start; }
+#setup #squads .slot { flex: 0 0 84px; width: 84px; min-width: 0; min-height: 108px; padding: 5px 5px 7px; gap: 2px; }
+#setup #squads .slot .face { aspect-ratio: 1.05; }
+#setup #squads .slot > b { font-size: 12px; }
+#setup #squads .slot > em { font-size: 10px; line-height: 14px; }
+#setup #squads .slot .minus { width: 22px; height: 22px; }
+#setup #squads .slot .minus svg.ic { width: 15px; height: 15px; }
+#setup #squads .slot .minus.plus { background: linear-gradient(#5fae58, #2f7a2c); border-color: #bfe6a0; }
+#setup #squads .slot .minus.plus:disabled { filter: grayscale(1) brightness(.7); }
+#setup #squads .slot.add span svg.ic { width: 26px; height: 26px; }
+#setup #squads .slot.add small { font-size: 11px; }
+#setup #squads .slot-promote { min-height: 22px; font-size: 10px; padding: 1px 4px; }
+#setup #squads .slot .equipment-mark { position: absolute; left: 4px; top: 4px; z-index: 2; width: 18px; height: 18px; padding: 0; border-radius: 50%; border: 1px solid #f0cf7a; background: #3a2a14; color: #f0cf7a; font: 900 10px/16px system-ui, sans-serif; cursor: pointer; }
+#setup #squads .slot.gear-over { outline: 3px solid #f0cf7a; outline-offset: 1px; filter: brightness(1.2); }
+#setup #squads { display: flex; flex-direction: column; min-height: 0; }
+#setup #squads .sortie { flex: 1 1 0; min-height: 150px; display: flex; flex-direction: column; }
+#setup #squads .bench:not(.foes-panel) { flex: 1.25 1 0; min-height: 150px; display: flex; flex-direction: column; }
+#setup #squads .sortie .slots, #setup #squads .bench .slots { flex: 1; }
+#setup #squads .foes-panel { flex: 0 0 auto; display: flex; align-items: center; gap: 12px; padding: 8px 12px; }
+#setup #squads .foes-panel .foe-row { display: flex; flex-wrap: wrap; gap: 6px; }
+#setup #squads .foes-panel .foe { width: 64px; min-height: 0; padding: 3px; }
+#setup #squads .foes-panel .foe img { width: 40px; height: 40px; }
+#setup #squads .foes-panel .foe b { font-size: 11px; } #setup #squads .foes-panel .foe small { font-size: 11px; }
+/* the equipment shelf, where the 장비 button was */
+#setup .gear-shelf { display: flex; flex-direction: column; gap: 6px; min-height: 0; flex: 1; padding: 8px 10px; border-radius: 10px; background: #00000033; border: 1px solid #b9955a55; overflow: hidden; }
+#setup .gear-shelf h4 { display: flex; justify-content: space-between; align-items: baseline; margin: 0; font-size: 14px; color: #f3dfb6; }
+#setup .gear-shelf h4 small { font-size: 11px; color: #c9b58e; }
+#setup .gear-shelf-list { display: flex; flex-direction: column; gap: 5px; overflow-y: auto; min-height: 0; }
+#setup .gear-shelf-item { display: flex; align-items: center; gap: 8px; padding: 4px 8px 4px 4px; border-radius: 8px; background: #2a1c10; border: 1px solid #6b5030; cursor: grab; user-select: none; }
+#setup .gear-shelf-item:hover { border-color: #f0cf7a; }
+#setup .gear-shelf-item.dragging { opacity: .5; }
+#setup .gear-shelf-item .equipment-icon { flex: 0 0 34px; width: 34px; height: 34px; border-radius: 50%; background-size: cover; border: 1px solid #a88a55; }
+#setup .gear-shelf-item b { flex: 1; font-size: 13px; color: #f3dfb6; }
+#setup .gear-shelf-item small { font-size: 12px; color: #f0cf7a; }
+#setup .gear-shelf .gear-empty { margin: 0; color: #9b896b; font-size: 12px; }
+#relic-tip .gear-effects { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 4px; }
+#relic-tip .gear-effects span { padding: 0 6px; border-radius: 6px; background: #00000055; font-size: 11px; color: #cfe6b0; }
+#setup #squads .bench.foes-panel { flex: 0 0 auto !important; height: auto !important; min-height: 0 !important; max-height: 150px; }
+#setup #squads .slot .equipment-mark { top: auto; bottom: 30px; }
