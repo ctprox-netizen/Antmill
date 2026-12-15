@@ -24,15 +24,32 @@ export interface Island {
 export function makeIsland(seed: number, field: Field = 'coast', closeOpening = false, landing = false, mode?: BattleMode): Island {
   const rand = rng(seed);
   const R = BATTLE.islandRadius;
-  const land = new Set<string>();
-  // Rough coastline: always land inside, coin flips near the rim.
-  for (const h of ring(R - 1)) {
-    const d = dist(h, { q: 0, r: 0 });
-    if (d <= R - 3 || rand() < (d === R - 2 ? 0.75 : 0.45)) land.add(key(h));
-  }
-  // Keep the biggest piece; no lakes.
-  const main = largestComponent(land);
-  for (const h of ring(R - 1)) {
+  // The outline differs from island to island: round, long, bitten by a bay, two humps joined, or ragged,
+  // always with a wobble of its own; a shape left too small falls back to the round one.
+  const shapes = ['round', 'oval', 'bay', 'lobes', 'ragged'] as const;
+  const shape = field === 'pass' ? 'round' : shapes[Math.floor(rand() * shapes.length)];
+  const axis = rand() * Math.PI * 2, ax = Math.cos(axis), az = Math.sin(axis);
+  const wob = [1, 2, 3].map((k) => ({ k: k + 1, a: rand() * Math.PI * 2, amp: (shape === 'ragged' ? 0.9 : 0.45) * rand() / k }));
+  const inShape = (h: Hex) => { // how far inside the outline (in tiles; > 0 inside)
+    const x = h.q + h.r / 2, z = (h.r * Math.sqrt(3)) / 2, al = x * ax + z * az, ac = -x * az + z * ax;
+    const th = Math.atan2(z, x), wobble = wob.reduce((s, w) => s + w.amp * Math.sin(w.k * th + w.a), 0);
+    const round = R - 1.8 + wobble - Math.hypot(x, z);
+    if (shape === 'oval') return R - 0.6 + wobble - Math.hypot(al, ac / 0.72);
+    if (shape === 'bay') return Math.min(round + 0.6, Math.hypot(al - (R - 0.8), ac) - 3.6);
+    if (shape === 'lobes') return Math.max(4.8 + wobble - Math.hypot(al - 3, ac), 4.5 + wobble - Math.hypot(al + 3, ac), 2.6 - Math.abs(ac));
+    return round;
+  };
+  let land = new Set<string>(), fellBack = false;
+  const outline = (inside: (h: Hex) => number) => {
+    const out = new Set<string>();
+    for (const h of ring(R)) { const e = inside(h); if (e >= 1 || (e > -0.6 && rand() < 0.5 + e * 0.4)) out.add(key(h)); }
+    return out;
+  };
+  land = outline(inShape);
+  let main = largestComponent(land);
+  const inner = (m: Set<string>) => [...m].filter((k) => { const [q, r] = k.split(',').map(Number); return neighbours({ q, r }).every((n) => m.has(key(n))); }).length;
+  if (main.size < 112 || inner(main) < 80) { fellBack = true; main = largestComponent(outline((h) => R - 1.5 - Math.hypot(h.q + h.r / 2, (h.r * Math.sqrt(3)) / 2))); }
+  for (const h of ring(R)) {
     const k = key(h);
     if (!main.has(k) && neighbours(h).every((n) => main.has(key(n)))) main.add(k);
   }
@@ -52,8 +69,26 @@ export function makeIsland(seed: number, field: Field = 'coast', closeOpening = 
     for (const t of inland) { const d = dist(t, c); t.h = Math.max(t.h, Math.max(0, Math.min(top, size + 2 - d))); }
   };
   let valley: Tile[] = [];
-  if (field === 'coast' || field === 'forest') for (let i = 1 + Math.floor(rand() * 2); i > 0; i--) blob(2, 1);
-  if (field === 'meadow' || field === 'marsh') blob(1, 1);
+  // a ridge: a long rise across the island, one level up (two on the coast)
+  const ridge = (top: number) => {
+    const a = rand() * Math.PI, c = inland[Math.floor(rand() * inland.length)], cw = toWorld(c), dx = Math.cos(a), dz = Math.sin(a);
+    for (const t of inland) {
+      const w = toWorld(t), al = ((w.x - cw.x) * dx + (w.z - cw.z) * dz) / TILE, ac = Math.abs((-(w.x - cw.x) * dz + (w.z - cw.z) * dx) / TILE);
+      if (Math.abs(al) < 3.5 && ac < 1.1) t.h = Math.max(t.h, top);
+    }
+  };
+  const lay = rand(); // how the high ground lies this time
+  if (field === 'coast' || field === 'forest') {
+    if (lay < 0.25) ridge(field === 'coast' ? 2 : 1);
+    else if (lay < 0.45) { blob(2, 2); } // one broad hill
+    else if (lay < 0.6) { /* low and open this time but for knolls */ blob(1, 0); blob(1, 0); }
+    else for (let i = 1 + Math.floor(rand() * 3); i > 0; i--) blob(rand() < 0.3 ? 1 : 2, Math.floor(rand() * 2));
+  }
+  if (field === 'meadow' || field === 'marsh') {
+    if (lay < 0.3) ridge(1);
+    else for (let i = (field === 'marsh' ? 1 : 1 + Math.floor(rand() * 3)); i > 0; i--) blob(1, Math.floor(rand() * 2));
+  }
+  if (field === 'plain' && lay < 0.4) blob(1, 0); // now and then a single low rise on the flat
   if (mode === 'height' && field !== 'pass') blob(2, 1); // 고지 사수: always a hill to hold
   const hillFort = mode === 'breach' && rand() < 0.5; // 진지 돌파, half the time: the foe has dug in up a hill
   if (hillFort && field !== 'pass') blob(2, 1);
@@ -179,7 +214,17 @@ export function makeIsland(seed: number, field: Field = 'coast', closeOpening = 
       t.wall = true;
       if (reachable(tiles, camp).size + count(tiles, (x) => x.wall) < tiles.size) t.wall = false;
     }
-  for (const t of ground) if (!t.wall && rand() < FIELDS[field].trees) t.tree = true;
+  // trees: in groves with open ground between (a forest: thick, with clearings), each island its own
+  const pick = () => ground[Math.floor(rand() * ground.length)];
+  const groves = ground.length ? Array.from({ length: 2 + Math.floor(rand() * 4) }, pick) : [];
+  const groveR = 1 + Math.floor(rand() * 2);
+  const thick = FIELDS[field].trees >= 0.4;
+  for (const t of ground) {
+    if (t.wall) continue;
+    const near = groves.some((g) => dist(g, t) <= groveR);
+    const p = thick ? (near ? 0.12 : Math.min(0.9, FIELDS[field].trees * 1.15)) : FIELDS[field].trees * (near ? 3.2 : 0.45);
+    if (rand() < p) t.tree = true;
+  }
 
   // Small, deterministic wet patches on low ground. Keep them away from the camp,
   // graves and buildings so the opening remains fair and routes stay readable.
