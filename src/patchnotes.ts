@@ -2,6 +2,9 @@
 export interface PatchNote { v: string; d: string; items: string[] } // d: the day it shipped (KST, YYYY-MM-DD): the notes are tabbed by day
 
 export const PATCH_NOTES: PatchNote[] = [
+  { v: '0.168.2', d: '2026-12-16', items: [
+    '메인 화면 이어하기 버튼 밝기와 빛 번짐을 낮춤.',
+  ] },
   { v: '0.168.1', d: '2026-12-16', items: [
     '버튼·아이콘에 마우스를 올릴 때 뜨던 흰 안내 상자 제거.',
   ] },
