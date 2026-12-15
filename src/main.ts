@@ -1788,9 +1788,10 @@ const PROMO_STATS: [string, 'hp' | 'dmg' | 'cooldown' | 'def' | 'eva' | 'speed' 
 ];
 const statTop = (k: typeof PROMO_STATS[number][1]) => Math.max(...(Object.values(UNITS).map((u) => u[k] ?? 0)));
 function openPromotion(soldier: Soldier) {
-  const options = promotions(soldier);
-  if (!options.length) return;
-  let target = options[0];
+  const ready = promotions(soldier);
+  if (!ready.length) return;
+  const options = PROMOTIONS[soldier.kind] ?? ready; // the branches not yet within reach are shown too, locked
+  let target = ready[0];
   const current = UNITS[soldier.kind];
   const fmt = (n: number) => Number.isInteger(n) ? String(n) : n.toFixed(1);
   const delta = (k: typeof PROMO_STATS[number][1], good: number, to: UnitKind) => {
@@ -1817,14 +1818,14 @@ function openPromotion(soldier: Soldier) {
   };
   const render = () => {
     const cards = options.map((k) => {
-      const u = UNITS[k], on = k === target;
+      const u = UNITS[k], on = k === target, locked = !ready.includes(k), cost = promoteCost(soldier.kind, k);
       const tags = [u.mounted ? '기병' : '', u.ranged ? '원거리' : '근접', u.antiCharge ? '돌격 저지' : '', u.charge ? '돌격' : '', u.shield !== undefined && u.shield < 1 ? '방패' : ''].filter(Boolean);
       const traits = traitsOf(k);
-      return el('button', { type: 'button', className: `promo2-card${on ? ' selected' : ''}${u.ranged ? ' ranged' : ''}`, 'aria-pressed': String(on),
-        onclick: () => { if (target === k) promoteTo(k); else { target = k; sfx.ui('tab'); render(); } } },
+      return el('button', { type: 'button', className: `promo2-card${on ? ' selected' : ''}${u.ranged ? ' ranged' : ''}${locked ? ' locked' : ''}`, 'aria-pressed': String(on),
+        onclick: () => { if (target === k) { if (!locked) promoteTo(k); } else { target = k; sfx.ui('tab'); render(); } } },
         el('div', { className: 'promo2-figure' }, el('img', { src: portrait(k, 0, u.mounted ? 2.4 : 3.3, 0, 512), alt: '' }),
           el('div', { className: 'promo2-name' }, el('b', {}, u.name), el('small', {}, tags.join(' · '))),
-          el('span', { className: 'promo2-flag' }, on ? '한 번 더 누르면 승급' : `경험치 ${promoteCost(soldier.kind, k)}`)),
+          el('span', { className: 'promo2-flag' }, locked ? `경험치 부족 ${soldier.xp} / ${cost}` : on ? '한 번 더 누르면 승급' : `경험치 ${cost}`)),
         el('div', { className: 'promo2-stats' }, ...PROMO_STATS.map((s) => bar(k, s))),
         el('div', { className: 'promo2-traits' }, ...(traits.length ? traits : [u.note]).map((t) => el('span', {}, `✦ ${t}`))),
         lineOf(k));

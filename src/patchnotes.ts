@@ -2,6 +2,9 @@
 export interface PatchNote { v: string; items: string[] }
 
 export const PATCH_NOTES: PatchNote[] = [
+  { v: '0.164.0', items: [
+    '승급 화면에 경험치가 부족한 승급 갈래도 표시(흐리게, 남은 경험치 표시).',
+  ] },
   { v: '0.163.0', items: [
     '편성 화면 장비 해제 버튼 추가.',
     '북방 이벤트 선택지 아이콘 추가(빈 원으로 보이던 문제 수정).',
