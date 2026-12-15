@@ -470,3 +470,4 @@ The formation is set with a 진형 button beside 전체 in the battle cards, for
 - 0.159.0 지도에서 현재 칸(전투 아닌 곳)을 다시 고르면 village는 showVillage, 나머지는 showStop으로 재입장(마을 고용판·장비, 상인 wares, stock은 place에 저장돼 중복 없음). PC 편성 foes-panel .foe-row nowrap, 카드 flex 0 1 88px·이미지 56px.
 - 0.160.0 PC(pointer:fine, 폭 900 이상) #boss-bar를 top 대신 bottom 172px(부대 카드 위)로 이동.
 - 0.161.0 지도 마을 정보 카드에 repLine(origin): 낯섦이면 '친밀도: 낯섦 (n/3) · 3이면 호의: 고용비 -10', 호의면 할인만, noble은 귀한 손님.
+- 0.162.0 stage(): 고른 병사(one)의 equipment가 있으면 .model 좌하단에 .model-gear(46px, equipArt, hover 시 gearTipBody).
