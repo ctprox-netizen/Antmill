@@ -325,36 +325,42 @@ function setGoal(b: Battle, goal: GoalKind, r: () => number) {
 function setMode(b: Battle, mode: BattleMode) {
   b.mode = mode;
   const camp = b.island.camp, c = toWorld(camp);
-  if (mode === 'breach') { // the whole host already stands at the highest of the graves, in ranks facing the camp: fighters ahead, shooters behind
-    const fort = b.island.graves.reduce((a, t) => (t.h > a.h ? t : a)), f = toWorld(fort);
+  if (mode === 'breach') { // the whole host already holds the highest of the graves: a ring of blades all round inside the palisade, bows on an inner ring, the chief by the flag
+    const fort = b.island.hillFort ? b.island.graves[0] : b.island.graves.reduce((a, t) => (t.h > a.h ? t : a)), f = toWorld(fort);
     const len = Math.hypot(c.x - f.x, c.z - f.z) || 1, dx = (c.x - f.x) / len, dz = (c.z - f.z) / len;
     b.flag = { ...f, tile: fort, held: 0 };
-    const all = b.waves.flatMap((w, i) => w.map((k, j) => ({ k, tier: b.tiers[i][j] })));
-    const front = all.filter((x) => !UNITS[x.k].ranged), back = all.filter((x) => UNITS[x.k].ranged);
-    const post = (list: typeof all, first: number) => list.forEach(({ k, tier }, i) => {
-      const row = Math.floor(i / 5), col = (i % 5) - Math.min(4, list.length - row * 5 - 1) / 2;
-      const at = first + (first > 0 ? row : -row) * 0.75;
-      const u = addUnit(b, 'enemy', k, fort, false, 0, FOES.tierPower ** (tier - 1) * FOES.might);
-      u.tier = tier;
-      place(b, u, f.x + dx * at - dz * col * 0.75, f.z + dz * at + dx * col * 0.75);
-      u.home = { x: u.x, z: u.z }; u.guard = true;
-      u.facing = Math.atan2(dx, dz);
-    });
-    post(front, 1.1); post(back, -0.5);
-    // the position dressed: palisade sections in an arc across the front (a gate left open in the middle), stores piled at the sides
     const level = (x: number, z: number) => { const t = tileAt(b, x, z); return !!t && !t.wall && !t.tree && (t === fort || (t.h === fort.h && linked(t, fort)) || (t.h === fort.h && dist(t, fort) <= 3)); };
     const front0 = Math.atan2(dz, dx);
+    const all = b.waves.flatMap((w, i) => w.map((k, j) => ({ k, tier: b.tiers[i][j] })));
+    const units = all.map(({ k, tier }) => { const u = addUnit(b, 'enemy', k, fort, false, 0, FOES.tierPower ** (tier - 1) * FOES.might); u.tier = tier; return u; });
+    const chief = units.length >= 2 ? units.reduce((a, u) => (u.tier * 1e3 + u.maxHp > a.tier * 1e3 + a.maxHp ? u : a)) : null;
+    if (chief) chief.leader = true;
+    // rings round the flag: blades on the outer ones, bows within; each ring takes as many as stand a pace apart
+    const rings = [{ r: MODE.guardRing, bow: false }, { r: MODE.guardRing + 0.45, bow: false }, { r: MODE.bowRing, bow: true }, { r: MODE.bowRing * 0.5, bow: true }]
+      .map((g) => ({ ...g, cap: Math.max(1, Math.floor((2 * Math.PI * g.r) / MODE.guardGap)), who: [] as Unit[] }));
+    const fill = (list: Unit[], order: typeof rings) => { for (const u of list) { const g = order.find((x) => x.who.length < x.cap) ?? order[0]; g.who.push(u); } };
+    const rest = units.filter((u) => u !== chief);
+    fill(rest.filter((u) => !UNITS[u.kind].ranged), [rings[0], rings[1], rings[2], rings[3]]);
+    fill(rest.filter((u) => UNITS[u.kind].ranged), [rings[2], rings[3], rings[0], rings[1]]);
+    rings.forEach((g, gi) => g.who.forEach((u, i) => {
+      const a = front0 + (2 * Math.PI * (i + (gi % 2) * 0.5)) / g.who.length; // evenly all round, one facing the camp; the next ring between them
+      let r = g.r;
+      while (r > 0.3 && !level(f.x + Math.cos(a) * r, f.z + Math.sin(a) * r)) r *= 0.8; // a cliff edge pulls that post in
+      place(b, u, f.x + Math.cos(a) * r, f.z + Math.sin(a) * r);
+      u.facing = Math.atan2(Math.cos(a), Math.sin(a)); // looking out
+    }));
+    if (chief) { place(b, chief, f.x - dx * 0.45, f.z - dz * 0.45); chief.facing = Math.atan2(dx, dz); }
+    for (const u of units) { u.home = { x: u.x, z: u.z }; u.guard = true; }
+    // the position dressed: palisade sections in an arc across the front (a gate left open in the middle), stores piled at the sides
     b.props = [];
-    for (const deg of [-62, -34, 34, 62]) {
+    for (const deg of [-90, -62, -34, 34, 62, 90]) {
       const a = front0 + (deg * Math.PI) / 180, x = f.x + Math.cos(a) * MODE.stakeRing, z = f.z + Math.sin(a) * MODE.stakeRing;
       if (level(x, z)) b.props.push({ x, z, r: MODE.stakeRadius, kind: 'stakes', turn: -a });
     }
-    [[118, 'crate'], [-118, 'barrel'], [150, 'crate'], [-150, 'crate'], [180, 'barrel']].forEach(([deg, kind], i) => {
+    [[122, 'crate'], [-122, 'barrel'], [152, 'crate'], [-152, 'crate'], [180, 'barrel']].forEach(([deg, kind], i) => {
       const a = front0 + ((deg as number) * Math.PI) / 180, x = f.x + Math.cos(a) * MODE.crateRing, z = f.z + Math.sin(a) * MODE.crateRing;
       if (level(x, z)) b.props!.push({ x, z, r: MODE.crateRadius, kind: kind as 'crate' | 'barrel', turn: i * 0.7 });
     });
-    const risen = b.units.filter((u) => u.side === 'enemy');
-    if (risen.length >= 2) risen.reduce((a, u) => (u.tier * 1e3 + u.maxHp > a.tier * 1e3 + a.maxHp ? u : a)).leader = true;
     b.wave = b.waves.length;
   }
   if (mode === 'escort') { // the cart rolls from beside the camp to the far end of the island, away from where the foe comes out

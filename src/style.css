@@ -6197,3 +6197,16 @@ button > img.tab-crest { vertical-align: 0; margin: 0; flex: none; }
 #route .mode-badge text { fill: #ffd97a; font-weight: 800; text-anchor: middle; dominant-baseline: central; pointer-events: none; }
 #route .place.past .mode-badge, #route .place.locked .mode-badge { opacity: .7; }
 #map-gold .mode-note { display: block; color: #f0cf7a; margin-top: 2px; }
+/* 낮은 가로 화면(휴대폰): 카드 4장이 남은 높이에 맞춰 줄어들고, 넘친 카드가 아래 버튼을 덮지 않게 */
+#begin #draw.draw-a { overflow: hidden; }
+#begin footer { position: relative; z-index: 2; }
+@media (max-height: 560px) {
+  #begin .card-a { min-height: 0; border-width: 2px; }
+  #begin #draw.draw-a { gap: 8px; }
+  #begin .card-a .ca-fig { top: 2%; height: 70%; }
+  #begin .card-a .ca-role { top: 6px; left: 6px; font-size: 11px; line-height: 16px; padding: 1px 8px; }
+  #begin .card-a .ca-copy { padding: 14px 10px 6px; gap: 3px; }
+  #begin .card-a .ca-name b { font-size: 16px; }
+  #begin .card-a .ca-name small { font-size: 11px; }
+  #begin .card-a .ca-chip { font-size: 11px; line-height: 16px; padding: 0 6px; }
+}

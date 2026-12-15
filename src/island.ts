@@ -18,6 +18,7 @@ export interface Island {
   tiles: Map<string, Tile>;
   camp: Tile; // where the army starts
   graves: Tile[]; // where the waves of the dead rise, across the island from the camp
+  hillFort?: boolean; // 진지 돌파 on a hill: the foe's position (graves[0]) is the top of the highest ground
 }
 
 export function makeIsland(seed: number, field: Field = 'coast', closeOpening = false, landing = false, mode?: BattleMode): Island {
@@ -54,6 +55,8 @@ export function makeIsland(seed: number, field: Field = 'coast', closeOpening = 
   if (field === 'coast' || field === 'forest') for (let i = 1 + Math.floor(rand() * 2); i > 0; i--) blob(2, 1);
   if (field === 'meadow' || field === 'marsh') blob(1, 1);
   if (mode === 'height' && field !== 'pass') blob(2, 1); // 고지 사수: always a hill to hold
+  const hillFort = mode === 'breach' && rand() < 0.5; // 진지 돌파, half the time: the foe has dug in up a hill
+  if (hillFort && field !== 'pass') blob(2, 1);
   if (field === 'pass') {
     // ridges everywhere, even down to the sea, with one winding valley cut from rim to rim
     for (const t of tiles.values()) t.h = 2;
@@ -158,6 +161,14 @@ export function makeIsland(seed: number, field: Field = 'coast', closeOpening = 
       if (pick) graves.push(pick);
     }
   }
+  let onHill = false;
+  if (hillFort) { // the highest ground well away from the camp, in from its edges, becomes the position
+    const top = Math.max(...byFar.map((t) => t.h));
+    const edges = (t: Tile) => neighbours(t).filter((n) => tiles.get(key(n))?.h !== t.h).length;
+    const spots = byFar.filter((t) => t.h === top && top >= 1 && !t.wall && dist(t, camp) >= 5 && far.get(t)! >= 6);
+    const fort = spots.sort((x, y) => edges(x) - edges(y) || far.get(y)! - far.get(x)!)[0];
+    if (fort) { onHill = true; const i = graves.indexOf(fort); if (i >= 0) graves.splice(i, 1); graves.unshift(fort); }
+  }
   if (!graves.length) graves.push(byFar[0] ?? camp);
   const keep = new Set([camp, ...graves].flatMap((t) => [t, ...neighbours(t).map((n) => tiles.get(key(n)))]));
   // town: buildings fill blocks between the streets, as long as every street stays connected
@@ -194,7 +205,7 @@ export function makeIsland(seed: number, field: Field = 'coast', closeOpening = 
     if (rand() < rockChance) t.rock = true;
   }
 
-  return { seed, field, tiles, camp, graves };
+  return { seed, field, tiles, camp, graves, ...(onHill ? { hillFort: true } : {}) };
 }
 
 /** Steps from a tile to every tile it can walk to. */
