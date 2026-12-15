@@ -2,6 +2,9 @@
 export interface PatchNote { v: string; d: string; items: string[] } // d: the day it shipped (KST, YYYY-MM-DD): the notes are tabbed by day
 
 export const PATCH_NOTES: PatchNote[] = [
+  { v: '0.169.1', d: '2026-12-16', items: [
+    '전투 중 섬 이름표와 승리 화면에 "2.5555…번째 섬"처럼 소수가 나오던 문제 수정. 실제로 몇 번째 섬인지 표시.',
+  ] },
   { v: '0.169.0', d: '2026-12-16', items: [
     '장에 들어설 때마다 이야기 컷신 추가: 새 원정 시작 시 1장 망자의 군도, 1장 클리어 후 2장 북방의 침략. 장마다 그림 3장.',
     '클릭하면 다음 장면, ESC를 누르면 바로 건너뜀.',
