@@ -2154,6 +2154,8 @@ $('rot-r').onclick = () => view.rotate(1);
 // It has its own army and battle and never touches the saved run.
 let tutorial = false;
 const coarse = matchMedia('(pointer: coarse)').matches;
+/** 부대 번호 두 번: the last number key pressed and when, for a double press. */
+const lastSquadKey = { k: '', at: 0 }, SQUAD_FOCUS_MS = 450;
 // Desktop uses fixed RTS mouse controls; the drag setting only changes touch controls.
 const COACH = {
   get length() { return 4; },
@@ -2805,6 +2807,12 @@ function formMenu() {
   menu.style.left = `${r.left > innerWidth / 2 ? Math.max(8, r.left - w - 8) : Math.min(innerWidth - w - 8, r.right + 8)}px`;
   setTimeout(() => addEventListener('pointerdown', (ev) => { if (!menu.contains(ev.target as Node) && ev.target !== $('form-btn') && !$('form-btn').contains(ev.target as Node)) menu.remove(); }, { once: true }), 0);
 }
+$('cards').addEventListener('dblclick', (e) => { // a squad card twice: the camera goes to it
+  const c = (e.target as HTMLElement).closest<HTMLElement>('.uc');
+  if (!c || !fighting) return;
+  const ids = cardGroup(c), us = battle.units.filter((u) => ids.includes(u.id) && !u.fallen);
+  if (us.length) view.lookAt(us.reduce((a, u) => a + u.x, 0) / us.length, us.reduce((a, u) => a + u.z, 0) / us.length);
+});
 $('cards').addEventListener('click', (e) => { if (justDragged) { justDragged = false; e.stopPropagation(); e.preventDefault(); } }, true);
 
 // Esc, as in most games: it closes the topmost popup, else steps back a screen; in a fight it drops the order being
@@ -2881,6 +2889,13 @@ addEventListener('keydown', (e) => {
     const squad = $('cards').querySelector<HTMLElement>(`.uc[data-g="q${k}"]`);
     if (squad) select(cardGroup(squad));
     else select([]);
+    // the same number twice in quick succession: the camera goes to that squad
+    const now = performance.now();
+    if (squad && lastSquadKey.k === k && now - lastSquadKey.at < SQUAD_FOCUS_MS) {
+      const us = battle.units.filter((u) => cardGroup(squad).includes(u.id) && !u.fallen);
+      if (us.length) view.lookAt(us.reduce((a, u) => a + u.x, 0) / us.length, us.reduce((a, u) => a + u.z, 0) / us.length);
+      lastSquadKey.at = 0;
+    } else { lastSquadKey.k = k; lastSquadKey.at = now; }
   }
 });
 addEventListener('keyup', (e) => held.delete(e.key));

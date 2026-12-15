@@ -165,11 +165,15 @@ export class View {
   orbit(da: number) { this.yaw += da; this.yawTarget += da; }
   zoom(f: number) { this.camera.zoom = THREE.MathUtils.clamp(this.camera.zoom * f, 0.5, 5); this.camera.updateProjectionMatrix(); }
 
+  private glideTo: THREE.Vector3 | null = null;
+  /** Bring the camera smoothly over a spot on the field (a squad called up twice). A drag takes over at once. */
+  lookAt(x: number, z: number) { this.glideTo = new THREE.Vector3(x, 0, z).clampLength(0, 14); }
   /** Move the camera focus by a screen drag in pixels. */
   pan(dx: number, dy: number) {
     const perPx = (this.camera.right - this.camera.left) / this.camera.zoom / this.canvas.clientWidth;
     const right = new THREE.Vector3(Math.cos(this.yaw), 0, -Math.sin(this.yaw));
     const fwd = new THREE.Vector3(-Math.sin(this.yaw), 0, -Math.cos(this.yaw));
+    this.glideTo = null;
     this.focus.addScaledVector(right, -dx * perPx).addScaledVector(fwd, (dy * perPx) / Math.sin(0.6));
     this.focus.clampLength(0, 14);
   }
@@ -752,6 +756,10 @@ export class View {
     this.marker.scale.setScalar(1 + Math.max(0, this.markerT - 0.6) * 2.5); // a small ring that tightens onto the spot
 
     this.updateFinisher(real);
+    if (this.glideTo) {
+      if (this.finisher) this.glideTo = null;
+      else { this.focus.lerp(this.glideTo, Math.min(1, real * 9)); if (this.focus.distanceTo(this.glideTo) < 0.02) { this.focus.copy(this.glideTo); this.glideTo = null; } }
+    }
     this.yaw += (this.yawTarget - this.yaw) * Math.min(1, real * 8);
     const pitch = 0.6;
     const offset = new THREE.Vector3(Math.sin(this.yaw) * Math.cos(pitch), Math.sin(pitch), Math.cos(this.yaw) * Math.cos(pitch)).multiplyScalar(40);

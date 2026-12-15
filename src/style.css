@@ -6351,7 +6351,20 @@ body > #update-status:not(:empty) {
   #hud #form-bar .uc[aria-pressed="true"] small { color: #ffd45c; }
   #hud #form-bar.off .uc { opacity: .55; }
 }
+@media (pointer: fine) and (min-width: 1240px) {
+  #hud #isle, #hud #boss-bar { top: 100px; }
+}
 @media (pointer: fine) and (min-width: 900px) and (max-width: 1239px) {
   #hud #form-bar { top: max(74px, calc(env(safe-area-inset-top) + 66px)); }
   #hud #isle, #hud #boss-bar { top: 146px; }
 }
+
+/* The 'E' of a soldier wearing gear: the bold outlined letter in the card's corner again (it is a button now, to take the gear off). */
+#setup #squads .slot button.equipment-mark, #squads .slot > button.equipment-mark {
+  position: absolute; top: 3px; bottom: auto; left: 6px; z-index: 2; width: auto; height: auto; min-width: 0; min-height: 0;
+  padding: 0; margin: 0; border: 0; border-radius: 0; box-shadow: none; filter: none;
+  background: none !important; border-image: none;
+  font: 900 15px/1 Georgia, 'Times New Roman', serif; font-style: normal; color: #f2d27c;
+  -webkit-text-stroke: 4px #1e1206; paint-order: stroke fill; text-shadow: 0 1px 2px rgba(0,0,0,.6); cursor: pointer;
+}
+#setup #squads .slot button.equipment-mark:hover { color: #fff0b8; }
