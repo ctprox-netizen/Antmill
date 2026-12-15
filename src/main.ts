@@ -2073,7 +2073,7 @@ function updateHud() {
   // a goal island shows how the task stands in the banner itself (the small line is hidden on a phone)
   $('isle').querySelector('b')!.textContent = testing ? '테스트 전투' : tutorial ? '튜토리얼' : `${b.n}번째 섬 · ${b.goal ? goalState(b).text : b.mode ? modeState(b).text : fieldName(b.island.field)}`;
   $('isle').classList.toggle('keep', !!(b.goal || b.mode) && !testing && !tutorial); // a goal island's ribbon tells how the task stands, so it stays
-  $('isle').querySelector('small')!.textContent = b.goal ? goalNote(b.goal) : b.mode ? MODES[b.mode].note : `웨이브 ${b.wave} / ${b.waves.length}`;
+  $('isle').querySelector('small')!.textContent = b.goal ? goalNote(b.goal) : b.mode ? (b.island.hillFort ? '언덕 위 진지 · ' : '') + MODES[b.mode].note : `웨이브 ${b.wave} / ${b.waves.length}`;
   for (const id of view.selected) if (b.units.find((u) => u.id === id)?.fallen) view.selected.delete(id);
   for (const c of document.querySelectorAll<HTMLElement>('#cards .uc[data-g], #hero-panel [data-g]')) {
     const us = cardUnits(c.dataset.g!);

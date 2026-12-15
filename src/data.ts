@@ -524,8 +524,8 @@ export const MODE = {
   cartNear: 3, // ...it rolls only with one of the living this close
   cartBlock: 1.4, // ...and stops while one of the foe stands this close
   cartRadius: 0.5, // ...and it is solid: bodies go round it, never through
-  stakeRing: 3.3, stakeRadius: 0.45, // 진지 돌파: palisade sections this far out from the banner, each this solid
-  crateRing: 2.6, crateRadius: 0.3, // ...and stores piled about it
+  guardRing: 1.9, bowRing: 1.1, guardGap: 0.9, stakeRing: 3.3, stakeRadius: 0.45, // 진지 돌파: palisade sections this far out from the banner, each this solid
+  crateRing: 3.05, crateRadius: 0.3, // ...and stores piled about it
 };
 
 /** Elite islands each have a character: who rises there, and a captain who leads them (a tier 3 of that kind, much tougher). */
