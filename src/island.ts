@@ -18,16 +18,17 @@ export interface Island {
   tiles: Map<string, Tile>;
   camp: Tile; // where the army starts
   graves: Tile[]; // where the waves of the dead rise, across the island from the camp
+  bossLair?: 'dead' | 'north'; // 보스섬: 1장 망자의 왕릉 (a barrow in the middle), 2장 족장의 상륙지 (a bay beach under terraces)
   hillFort?: boolean; // 진지 돌파 on a hill: the foe's position (graves[0]) is the top of the highest ground
 }
 
-export function makeIsland(seed: number, field: Field = 'coast', closeOpening = false, landing = false, mode?: BattleMode): Island {
+export function makeIsland(seed: number, field: Field = 'coast', closeOpening = false, landing = false, mode?: BattleMode, lair?: 'dead' | 'north'): Island {
   const rand = rng(seed);
   const R = BATTLE.islandRadius;
   // The outline differs from island to island: round, long, bitten by a bay, two humps joined, or ragged,
   // always with a wobble of its own; a shape left too small falls back to the round one.
   const shapes = ['round', 'oval', 'bay', 'lobes', 'ragged'] as const;
-  const shape = field === 'pass' ? 'round' : shapes[Math.floor(rand() * shapes.length)];
+  const shape = lair === 'dead' ? 'round' : lair === 'north' ? 'bay' : field === 'pass' ? 'round' : shapes[Math.floor(rand() * shapes.length)];
   const axis = rand() * Math.PI * 2, ax = Math.cos(axis), az = Math.sin(axis);
   const wob = [1, 2, 3].map((k) => ({ k: k + 1, a: rand() * Math.PI * 2, amp: (shape === 'ragged' ? 0.9 : 0.45) * rand() / k }));
   const inShape = (h: Hex) => { // how far inside the outline (in tiles; > 0 inside)
@@ -78,7 +79,7 @@ export function makeIsland(seed: number, field: Field = 'coast', closeOpening = 
     }
   };
   const lay = rand(); // how the high ground lies this time
-  if (field === 'coast' || field === 'forest') {
+  if (!lair && (field === 'coast' || field === 'forest')) {
     if (lay < 0.25) ridge(field === 'coast' ? 2 : 1);
     else if (lay < 0.45) { blob(2, 2); } // one broad hill
     else if (lay < 0.6) { /* low and open this time but for knolls */ blob(1, 0); blob(1, 0); }
@@ -101,6 +102,16 @@ export function makeIsland(seed: number, field: Field = 'coast', closeOpening = 
     const bend = rand() * 6;
     for (const t of tiles.values()) if (Math.abs(across(t) - 2.2 * Math.sin(along(t) * 0.35 + bend)) < 1.9) { t.h = 0; valley.push(t); }
     valley.sort((x, y) => along(x) - along(y));
+  }
+  let barrow: Tile | undefined;
+  if (lair) for (const t of tiles.values()) t.h = 0; // a lair's ground is its own, whatever the field rolled
+  if (lair === 'dead') { // 망자의 왕릉: a great barrow a little off the middle, two steps high, its top broad enough to fight on
+    const a = rand() * Math.PI * 2, want = { x: Math.cos(a) * 2 * TILE * 1.5, z: Math.sin(a) * 2 * TILE * 1.5 };
+    barrow = inland.reduce((m, t) => { const w = toWorld(t), v = toWorld(m); return Math.hypot(w.x - want.x, w.z - want.z) < Math.hypot(v.x - want.x, v.z - want.z) ? t : m; }, inland[0]);
+    for (const t of inland) { const d = dist(t, barrow); t.h = d <= 1 ? 2 : d <= 3 ? 1 : 0; }
+  }
+  if (lair === 'north') { // 족장의 상륙지: the bay's beach low, then a terrace, then the high ground at the back where the army stands
+    for (const t of inland) { const x = t.q + t.r / 2, z = (t.r * Math.sqrt(3)) / 2, al = x * ax + z * az; t.h = al > 1.5 ? 0 : al > -2.5 ? 1 : 2; }
   }
   for (let pass = 0; pass < 3; pass++)
     for (const t of tiles.values())
@@ -168,6 +179,8 @@ export function makeIsland(seed: number, field: Field = 'coast', closeOpening = 
     const score = (t: Tile) => (mode === 'height' ? (t.h === top ? 0 : 100) + neighbours(t).filter((n) => tiles.get(key(n))?.h !== t.h).length : dist(t, { q: 0, r: 0 }));
     camp = flat.reduce((a, t) => (score(t) < score(a) ? t : a), flat[0] ?? camp);
   }
+  if (barrow) { const away = open.filter((t) => !t.wall && dist(t, barrow!) >= 6); if (away.length) camp = away.reduce((m, t) => (dist(t, barrow!) > dist(m, barrow!) ? t : m)); }
+  if (lair === 'north') { const top = open.filter((t) => t.h === 2 && neighbours(t).every((n) => tiles.get(key(n))?.h === 2)); if (top.length) camp = top[Math.floor(rand() * top.length)]; }
   const far = walkDist(tiles, camp);
   const byFar = open.filter((t) => far.has(t)).sort((x, y) => far.get(y)! - far.get(x)!);
   const graves: Tile[] = [];
@@ -196,6 +209,14 @@ export function makeIsland(seed: number, field: Field = 'coast', closeOpening = 
       if (pick) graves.push(pick);
     }
   }
+  if (barrow) { // the general lies on top of the barrow; the other two graves at its foot, on the far side from the army
+    const cw = toWorld(camp), bw = toWorld(barrow);
+    const foot = byFar.filter((t) => dist(t, barrow!) >= 3 && dist(t, barrow!) <= 4 && t.h <= 1 && dist(t, camp) >= 5)
+      .sort((x, y) => { const s = (t: Tile) => { const w = toWorld(t); return (w.x - cw.x) * (bw.x - cw.x) + (w.z - cw.z) * (bw.z - cw.z); }; return s(y) - s(x); });
+    const two: Tile[] = [];
+    for (const t of foot) if (two.length < 2 && two.every((o) => dist(o, t) >= 3)) two.push(t);
+    if (dist(barrow, camp) >= 4 && two.length === 2) { graves.length = 0; graves.push(two[0], two[1], barrow); } // the last wave (the general's) comes off the top
+  }
   let onHill = false;
   if (hillFort) { // the highest ground well away from the camp, in from its edges, becomes the position
     const top = Math.max(...byFar.map((t) => t.h));
@@ -220,7 +241,7 @@ export function makeIsland(seed: number, field: Field = 'coast', closeOpening = 
   const groveR = 1 + Math.floor(rand() * 2);
   const thick = FIELDS[field].trees >= 0.4;
   for (const t of ground) {
-    if (t.wall) continue;
+    if (t.wall || (lair && rand() < 0.6)) continue; // a lair is bare ground: few trees
     const near = groves.some((g) => dist(g, t) <= groveR);
     const p = thick ? (near ? 0.12 : Math.min(0.9, FIELDS[field].trees * 1.15)) : FIELDS[field].trees * (near ? 3.2 : 0.45);
     if (rand() < p) t.tree = true;
@@ -230,7 +251,7 @@ export function makeIsland(seed: number, field: Field = 'coast', closeOpening = 
   // graves and buildings so the opening remains fair and routes stay readable.
   const wet = ground.filter((t) => t.h === 0 && !t.wall && !t.tree && !keep.has(t));
   const mudCentres: Tile[] = [];
-  const mudCount = field === 'marsh' ? 9 : field === 'meadow' ? 3 : field === 'forest' || field === 'coast' ? 1 : 0;
+  const mudCount = lair ? 0 : field === 'marsh' ? 9 : field === 'meadow' ? 3 : field === 'forest' || field === 'coast' ? 1 : 0;
   for (let i = 0; i < mudCount && wet.length; i++) {
     const centre = wet.splice(Math.floor(rand() * wet.length), 1)[0];
     mudCentres.push(centre);
@@ -250,7 +271,8 @@ export function makeIsland(seed: number, field: Field = 'coast', closeOpening = 
     if (rand() < rockChance) t.rock = true;
   }
 
-  return { seed, field, tiles, camp, graves, ...(onHill ? { hillFort: true } : {}) };
+  if (barrow) for (const t of tiles.values()) if (dist(t, barrow) === 4 && !keep.has(t) && !t.wall && t.ramp < 0 && (t.q * 7 + t.r * 3) % 2 === 0) { t.rock = true; t.tree = false; } // a ring of standing stones
+  return { seed, field, tiles, camp, graves, ...(lair ? { bossLair: lair } : {}), ...(onHill ? { hillFort: true } : {}) };
 }
 
 /** Steps from a tile to every tile it can walk to. */

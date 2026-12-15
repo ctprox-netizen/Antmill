@@ -1807,3 +1807,21 @@ test('선 대형: allies told to a drawn line spread along it, the front rank on
   const f = faced[0].facing;
   assert.ok(faced.every((u) => Math.abs(Math.sin(u.facing - f)) < 0.2 && Math.cos(u.facing - f) > 0), 'all face the same way');
 });
+
+test('a rare lopsided host sends mostly one kind, never on the first islands, a boss or an objective', () => {
+  let odd = 0, tot = 0;
+  for (let s = 1; s <= 600; s++) {
+    const f = FIELD_LIST[s % FIELD_LIST.length], h = hostFor(f, 4, s, false, false, undefined, 'dead', 1);
+    tot++;
+    if (!h.lopsided) continue;
+    odd++;
+    const all = h.waves.flat();
+    assert.ok(all.filter((k) => k === h.lopsided).length / all.length >= 0.6, 'one kind is most of the host');
+  }
+  assert.ok(odd > 0 && odd / tot < 0.15, `rare: ${odd}/${tot}`);
+  for (let s = 1; s <= 200; s++) {
+    assert.equal(hostFor('coast', 1, s).lopsided, undefined);
+    assert.equal(hostFor('coast', 6, s, true).lopsided, undefined);
+    assert.equal(hostFor('coast', 6, s, false, false, 'hold').lopsided, undefined);
+  }
+});
