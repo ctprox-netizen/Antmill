@@ -22,6 +22,11 @@ export interface Island {
   hillFort?: boolean; // 진지 돌파 on a hill: the foe's position (graves[0]) is the top of the highest ground
 }
 
+/** 족장의 상륙지: at most this far apart along a terrace step, the slopes up it */
+const LAIR_RAMP_GAP = 3;
+/** 족장의 상륙지: how far from the army the longships beach, in tiles */
+const LAIR_LANDING = [7, 10] as const;
+
 export function makeIsland(seed: number, field: Field = 'coast', closeOpening = false, landing = false, mode?: BattleMode, lair?: 'dead' | 'north'): Island {
   const rand = rng(seed);
   const R = BATTLE.islandRadius;
@@ -164,6 +169,18 @@ export function makeIsland(seed: number, field: Field = 'coast', closeOpening = 
     low.ramp = direction;
   }
 
+  // 족장의 상륙지: the terraces are climbed head-on, a slope every few tiles along each step, not by a long walk round the rim under the bows
+  if (lair === 'north')
+    for (let level = 0; level < 2; level++) {
+      const cands: [Tile, number][] = [];
+      for (const low of tiles.values()) {
+        if (low.h !== level || low.ramp >= 0 || low.wall) continue;
+        DIRS.forEach((dir, index) => { const high = tiles.get(key(add(low, dir))); if (high && high.h === level + 1 && !high.wall && high.ramp < 0) cands.push([low, index]); });
+      }
+      for (const [low, d] of cands.sort(() => rand() - 0.5))
+        if (low.ramp < 0 && [...tiles.values()].every((t) => t.ramp < 0 || dist(t, low) >= LAIR_RAMP_GAP)) low.ramp = d;
+    }
+
   // The army starts on open inland ground; the dead rise in waves on the far side, a walk away and apart from each other.
   const open = [...tiles.values()].filter((t) => (!t.coast || field === 'pass') && t.ramp < 0);
   const rim = field === 'pass' ? valley.slice(0, 3).filter((t) => t.ramp < 0) : open.filter((t) => dist(t, { q: 0, r: 0 }) >= R - 2);
@@ -216,6 +233,14 @@ export function makeIsland(seed: number, field: Field = 'coast', closeOpening = 
     const two: Tile[] = [];
     for (const t of foot) if (two.length < 2 && two.every((o) => dist(o, t) >= 3)) two.push(t);
     if (dist(barrow, camp) >= 4 && two.length === 2) { graves.length = 0; graves.push(two[0], two[1], barrow); } // the last wave (the general's) comes off the top
+  }
+  if (lair === 'north' && beach.length) { // the longships beach not at the far end of the bay but a fair march below the high ground
+    const [lo, hi] = LAIR_LANDING, mid = (lo + hi) / 2;
+    const near = beach.filter((t) => dist(t, camp) >= lo && dist(t, camp) <= hi).sort((x, y) => Math.abs(dist(x, camp) - mid) - Math.abs(dist(y, camp) - mid));
+    const pick: Tile[] = [];
+    const rest = beach.filter((t) => dist(t, camp) >= lo && !near.includes(t)).sort((x, y) => dist(x, camp) - dist(y, camp)); // short of beach in range: the nearest beyond it
+    for (const t of [...near, ...rest]) if (pick.length < graves.length && pick.every((o) => dist(o, t) >= 3)) pick.push(t);
+    if (pick.length === graves.length) graves.splice(0, graves.length, ...pick);
   }
   let onHill = false;
   if (hillFort) { // the highest ground well away from the camp, in from its edges, becomes the position

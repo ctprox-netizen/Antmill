@@ -880,20 +880,21 @@ export class View {
       done.push(p);
       p.t.el.style.transform = `translate(${p.x}px, ${p.y}px)`;
     }
-    this.waveWarn(b, r, seen);
+    const warned = this.waveWarn(b, r, seen);
+    this.spawnMarks(b, r, seen, warned);
     for (const [id, t] of this.tags) if (!seen.has(id)) { t.el.remove(); this.tags.delete(id); }
   }
 
   /** The next wave, well before its mist: which grave, how many, how long. Held to the screen's edge (with an arrow) when the grave is out of view. */
-  private waveWarn(b: Battle, r: DOMRect, seen: Set<string>) {
-    if (b.phase !== 'fight' || b.hunt || b.wave >= b.waves.length) return;
+  private waveWarn(b: Battle, r: DOMRect, seen: Set<string>): number {
+    if (b.phase !== 'fight' || b.hunt || b.wave >= b.waves.length) return -1;
     const left = b.nextWave - b.t;
-    if (left > BATTLE.waveNotice || left < 0) return;
-    const g = toWorld(b.island.graves[wavePoints(b, b.wave)[0]]);
+    if (left > BATTLE.waveNotice || left < 0) return -1;
+    const gi = wavePoints(b, b.wave)[0], g = toWorld(b.island.graves[gi]);
     const p = new THREE.Vector3(g.x, groundAt(b.island, g.x, g.z) + 1.6, g.z).project(this.camera);
     let x = ((p.x + 1) / 2) * r.width, y = ((1 - p.y) / 2) * r.height;
     if (p.z > 1) { x = r.width - x; y = r.height - y; } // behind the camera: the other way
-    const mx = 46, top = 78, bottom = r.height - 120;
+    const mx = Math.max(46, (this.tags.get('wave')?.el.offsetWidth ?? 0) / 2 + 10), top = 78, bottom = r.height - 120; // the whole label stays on screen
     const cx = Math.min(r.width - mx, Math.max(mx, x)), cy = Math.min(bottom, Math.max(top, y)), off = cx !== x || cy !== y || p.z > 1;
     seen.add('wave');
     let t = this.tags.get('wave');
@@ -910,6 +911,39 @@ export class View {
     t.fill.style.transform = off ? `rotate(${Math.atan2(y - cy, x - cx)}rad)` : '';
     t.el.classList.toggle('soon', left <= BATTLE.waveWarning);
     t.el.style.transform = `translate(${cx}px, ${cy}px) translate(-50%, -50%)`;
+    return gi;
+  }
+
+  /** Where the foes still to come will rise or land: a small red mark on each spot, held to the screen's edge (pointing) when it is out of view. */
+  private spawnMarks(b: Battle, r: DOMRect, seen: Set<string>, warned: number) {
+    if (b.phase !== 'fight' || b.hunt || b.wave >= b.waves.length) return;
+    const left = new Set<number>();
+    for (let w = b.wave; w < b.waves.length; w++) for (const i of wavePoints(b, w)) left.add(i);
+    for (const i of left) {
+      if (i === warned) continue;
+      const g = toWorld(b.island.graves[i]);
+      const p = new THREE.Vector3(g.x, groundAt(b.island, g.x, g.z) + 1.2, g.z).project(this.camera);
+      let x = ((p.x + 1) / 2) * r.width, y = ((1 - p.y) / 2) * r.height;
+      if (p.z > 1) { x = r.width - x; y = r.height - y; }
+      const mx = 30, top = 70, bottom = r.height - 110;
+      const cx = Math.min(r.width - mx, Math.max(mx, x)), cy = Math.min(bottom, Math.max(top, y)), off = cx !== x || cy !== y || p.z > 1;
+      const id = `spawn${i}`;
+      seen.add(id);
+      let t = this.tags.get(id);
+      if (!t) {
+        const el = document.createElement('div'), fill = document.createElement('i'), text = document.createElement('span');
+        el.className = 'spawn-mark'; el.append(fill, text);
+        this.overlay.append(el);
+        t = { el, fill, text, shown: '' };
+        this.tags.set(id, t);
+      }
+      const label = off ? '' : `${REALMS[b.realm].foe} 출현지`;
+      if (label !== t.shown) { t.shown = label; t.text.textContent = label; }
+      t.fill.textContent = off ? '➤' : '▼';
+      t.fill.style.transform = off ? `rotate(${Math.atan2(y - cy, x - cx)}rad)` : '';
+      t.el.classList.toggle('off', off);
+      t.el.style.transform = `translate(${cx}px, ${cy}px) translate(-50%, -50%)`;
+    }
   }
 
 

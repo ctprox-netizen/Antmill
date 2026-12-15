@@ -6424,3 +6424,14 @@ body > #update-status:not(:empty) {
 .promo2-card.locked .promo2-stats, .promo2-card.locked .promo2-traits, .promo2-card.locked .promo2-line { opacity: .55; }
 .promo2-card.locked .promo2-flag, .promo2-card.locked.selected .promo2-flag { background: #5a1d15; color: #ffb9a6; }
 .promo2-card.locked.selected { border-color: #a0604a; box-shadow: none; }
+
+/* 적 출현지: every spot foes are still to come from, quieter than the next wave's own warning; at the edge, just a pointing arrow */
+.spawn-mark { position: absolute; left: 0; top: 0; display: flex; align-items: center; gap: 3px; padding: 1px 7px 1px 5px; border-radius: 999px; background: rgba(40, 24, 10, .7); border: 1px solid rgba(192, 74, 74, .8); color: #f3cbb8; font: 700 11px/15px system-ui, sans-serif; white-space: nowrap; pointer-events: none; opacity: .9; }
+.spawn-mark i { font-style: normal; color: #ff7a64; font-size: 11px; display: inline-block; }
+.spawn-mark.off { width: 26px; height: 26px; padding: 0; justify-content: center; border-radius: 50%; border-width: 2px; background: rgba(90, 20, 12, .85); }
+.spawn-mark.off i { font-size: 13px; }
+.spawn-mark.off span { display: none; }
+
+/* 설정 › 소리: 백그라운드 음소거 on one line — the name, the box, then what it does */
+#vol-pick label.bg-mute { grid-column: 1 / -1; display: flex; align-items: center; gap: 10px; }
+#vol-pick label.bg-mute span, #vol-pick label.bg-mute output { white-space: nowrap; width: auto; min-width: 0; }
