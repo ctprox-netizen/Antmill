@@ -1857,3 +1857,21 @@ test('soldiers left at camp learn a little from an island won', () => {
   settle(army, { won: false, kills: new Map(), xp: new Map([[a.id, 0]]), heroKills: new Map(), fallen: [], fallenHeroes: [] }, false);
   assert.equal(b.xp, xb2, 'nothing on a loss');
 });
+
+test('주술사 사냥: the shamans wait in from their graves, and a grave whose shaman is down sends no more', () => {
+  const army = start('coast', 1, 5);
+  army.route.row = GOAL.row;
+  const b = startBattle(makeIsland(5, 'plain'), army, 5, false, false, 'hunt');
+  const marked = b.units.filter((u) => u.marked);
+  assert.equal(marked.length, 3);
+  const c = toWorld(b.island.camp);
+  for (const u of marked) {
+    const g = toWorld(b.island.graves[u.huntGrave!]);
+    assert.ok(Math.hypot(u.home!.x - c.x, u.home!.z - c.z) < Math.hypot(g.x - c.x, g.z - c.z), 'nearer the camp than its grave');
+  }
+  for (const u of marked) { u.hp = 0; u.fallen = true; }
+  const before = b.units.length, w = b.wave;
+  b.nextWave = b.t; step(b, 0.05);
+  assert.equal(b.units.length, before, 'no more of the dead rise');
+  assert.ok(b.wave > w || b.phase === 'over');
+});
