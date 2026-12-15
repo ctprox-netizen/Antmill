@@ -214,7 +214,7 @@ export const BATTLE = {
   waveNotice: 10, // the next wave's grave and count show this long before it rises
   mistLingers: 3, // and hangs about this long after
   chargeHitMul: 2, // a charger's first blow (riders: every blow after a run-up on flat ground)
-  chargeRun: 1.5, // how far a rider must gallop since its last blow to charge again (measured: most charges are the first impact of an approach)
+  chargeRun: 3, // how far a rider must gallop since its last blow to charge again (measured: most charges are the first impact of an approach)
   chargeCall: 7, // a rider at full gallop this close to the foe it rides at is called out as charging
   slopeSlow: 0.5, // riders on a ramp move this much slower
   chargeStun: 1.5, // ...unless it runs into a spearman
@@ -475,7 +475,7 @@ export const HIRE = {
   veteranRow: 3, // from this step of the route a cell may hold a 2티어
   veteranChance: 0.15,
   veteranExtra: 40, // a 2티어 costs this much more
-  nobleChance: 0.4, // 2장 북방: a village may have a retainer of the fjord lord's house to spare, in a row of its own
+  nobleMin: 1, nobleMax: 2, // 2장 북방: every village has this many retainers of the fjord lord's house to spare, in a row of their own
   nobleExtra: 100, // on top of a 2티어's price: about three times a recruit
 };
 
@@ -700,6 +700,7 @@ export const CAMPAIGN = {
   xpNear: 0.5,
   nearRadius: 5,
   survivorXp: 10,
+  benchXp: 5, // each soldier left out of the fight, on an island won
   goldWin: 40, // for clearing an island (each hut still standing pays HUTS.gold on top)
   goldPerKill: 4,
   hireCost: 40, // a recruit before the march begins; each step of the route adds hirePerRow

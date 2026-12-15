@@ -471,3 +471,4 @@ The formation is set with a 진형 button beside 전체 in the battle cards, for
 - 0.160.0 PC(pointer:fine, 폭 900 이상) #boss-bar를 top 대신 bottom 172px(부대 카드 위)로 이동.
 - 0.161.0 지도 마을 정보 카드에 repLine(origin): 낯섦이면 '친밀도: 낯섦 (n/3) · 3이면 호의: 고용비 -10', 호의면 할인만, noble은 귀한 손님.
 - 0.162.0 stage(): 고른 병사(one)의 equipment가 있으면 .model 좌하단에 .model-gear(46px, equipArt, hover 시 gearTipBody).
+- 0.163.0 장비 해제 버튼(model-gear-off), 북방 이벤트 marks, BATTLE.chargeRun 3, HIRE.nobleMin/nobleMax(북방 귀족 재고 1~2), CAMPAIGN.benchXp 5(승리 시 res.xp에 없는 병사), 맞설 적 카드 모든 크기에서 nowrap·세로형. #isle PC top 116px(1240 미만 168px), 진형 카드 아래로.

@@ -174,9 +174,11 @@ export function hireBoard(army: Army, village: Place): (HireSlot | null)[][] {
       .sort((x, y) => (UNITS[x].tier ?? 1) - (UNITS[y].tier ?? 1));
     return Array.from({ length: HIRE.cols }, (_, c) => (c < kinds.length ? { origin: o, kind: kinds[c] } : null));
   });
-  // 2장 북방: now and then one retainer of the fjord lord's house, dear, in a row of its own under the three peoples
-  if (realmOf(army.route) === 'north' && army.rand() < HIRE.nobleChance)
-    village.slots.push(Array.from({ length: HIRE.cols }, (_, c) => (c === 0 ? { origin: 'noble' as Origin, kind: ORIGINS.noble.recruit } : null)));
+  // 2장 북방: always one or two retainers of the fjord lord's house, dear, in a row of their own under the three peoples
+  if (realmOf(army.route) === 'north') {
+    const n = HIRE.nobleMin + Math.floor(army.rand() * (HIRE.nobleMax - HIRE.nobleMin + 1));
+    village.slots.push(Array.from({ length: HIRE.cols }, (_, c) => (c < n ? { origin: 'noble' as Origin, kind: ORIGINS.noble.recruit } : null)));
+  }
   village.stock = village.slots.flat().filter(Boolean).length; // what is left to hire, as the map tells it
   return village.slots;
 }
@@ -469,6 +471,8 @@ export function settle(army: Army, res: BattleResult, boss: boolean, elite = fal
     const s = army.soldiers.find((x) => x.id === id);
     if (s) s.xp += Math.round((xp + (survivors.includes(id) ? CAMPAIGN.survivorXp + holdXp : 0)) * (owns(army, 'journal') ? 1.2 : 1));
   }
+  // 대기: those left at camp still learn a little from an island won
+  if (res.won) for (const s of army.soldiers) if (!res.xp.has(s.id)) s.xp += Math.round(CAMPAIGN.benchXp * (owns(army, 'journal') ? 1.2 : 1));
   // 부상: one who fell is hurt for the next island; one who falls while hurt is gone for good. An island passed heals the rest.
   const injured: string[] = [], dead: UnitKind[] = [];
   for (const s of [...army.soldiers]) {
