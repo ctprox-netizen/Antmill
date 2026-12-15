@@ -1825,3 +1825,22 @@ test('a rare lopsided host sends mostly one kind, never on the first islands, a 
     assert.equal(hostFor('coast', 6, s, false, false, 'hold').lopsided, undefined);
   }
 });
+
+test('진형 change keeps the order under way: a march re-forms where it was sent, an attack keeps its foe', () => {
+  const army = start('coast', 1, 4);
+  army.gold = 1000;
+  while (army.soldiers.length < 5 && hire(army, village('coast')));
+  const b = startBattle(makeIsland(4, 'town'), army, 4); quiet(b);
+  const us = b.units.filter((u) => u.side === 'ally'), ids = us.map((u) => u.id);
+  const far = [...b.island.tiles.values()].filter((t) => !t.wall && t.h === b.island.camp.h).map(toWorld).sort((p, q) => Math.hypot(q.x - us[0].x, q.z - us[0].z) - Math.hypot(p.x - us[0].x, p.z - us[0].z))[0];
+  order(b, ids, far, false, true);
+  setFormation(b, ids, 'square');
+  const mid = { x: us.reduce((s, u) => s + u.post!.x, 0) / us.length, z: us.reduce((s, u) => s + u.post!.z, 0) / us.length };
+  assert.ok(Math.hypot(mid.x - far.x, mid.z - far.z) < 2.5, 'they form up at the place they were sent');
+  assert.ok(us.every((u) => u.march && u.amove && u.form === 'square'), 'still marching, still fighting on the way');
+  const foe = { ...us[0], id: 998, side: 'enemy', kind: 'archerSkel', hero: false, fallen: false, hp: 10 } as Unit;
+  b.units.push(foe);
+  attack(b, ids, foe);
+  setFormation(b, ids, 'wedge');
+  assert.ok(us.every((u) => u.target === foe && u.form === 'wedge'), 'the attack goes on in the new shape');
+});
