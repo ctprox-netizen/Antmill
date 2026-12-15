@@ -23,6 +23,30 @@ import { forget, load, noteRelic, save, seenRelics, type At } from './save.ts';
 import { Sound, type UiSound, type VolumeKey } from './sound.ts';
 import { HIT_GLOW } from './figure.ts';
 
+// No native hover tooltips (the white browser box): every title attribute becomes the aria-label, and SVG <title> children go the same way.
+function stripTips(root: ParentNode | Element) {
+  const one = (el: Element) => {
+    const t = el.getAttribute('title');
+    if (t !== null) { if (!el.hasAttribute('aria-label') && t) el.setAttribute('aria-label', t); el.removeAttribute('title'); }
+  };
+  if (root instanceof Element) one(root);
+  root.querySelectorAll('[title]').forEach(one);
+  const titles = [...root.querySelectorAll('svg title')];
+  if (root instanceof SVGTitleElement) titles.push(root);
+  titles.forEach((t) => {
+    const host = t.parentElement;
+    if (host && !host.hasAttribute('aria-label') && t.textContent) host.setAttribute('aria-label', t.textContent);
+    t.remove();
+  });
+}
+stripTips(document);
+new MutationObserver((ms) => {
+  for (const m of ms) {
+    if (m.type === 'attributes') { if (m.target instanceof Element) stripTips(m.target); }
+    else m.addedNodes.forEach((n) => { if (n instanceof Element) stripTips(n); });
+  }
+}).observe(document.documentElement, { subtree: true, childList: true, attributes: true, attributeFilter: ['title'] });
+
 const sfx = new Sound();
 // 백그라운드 음소거 (on by default): silent while the game's window is not the one in front
 const away = () => sfx.setAway(document.hidden || !document.hasFocus());
