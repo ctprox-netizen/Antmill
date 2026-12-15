@@ -2,7 +2,7 @@
 import qrcode from 'qrcode-generator';
 import { registerSW } from 'virtual:pwa-register';
 import { PATCH_NOTES } from './patchnotes';
-import { GENERAL, JARL, HERO_LOOKS, BATTLE, COUNTERS, SHORT, type GoalKind, type EliteKind, CAMP, CAMPAIGN, HUTS, ELITES, EVENTS, FORMATIONS, FORMATION_LIST, FORMATION_KEYS, GOALS, GOAL, MODES, MORALE, REP, type Formation, type Origin, FIELDS, FIELD_LIST, musterFor, foeTiers, lineup, HERO_LEVEL, FOES, WAVES, ORIGINS, PEOPLES, capsAt, growthStep, PERKS, PERK_LEVELS, HERO_PERKS, PROMOTIONS, REALMS, RELICS, RELIC_DROP, RELIC_LIST, ROUTE, UNITS, MASTERY, finalKind, promoteCost, type Field, type Perk, type RelicId, type UnitKind } from './data.ts';
+import { FOE_TREES, foePower, treeKind, type Realm, GENERAL, JARL, HERO_LOOKS, BATTLE, COUNTERS, SHORT, type GoalKind, type EliteKind, CAMP, CAMPAIGN, HUTS, ELITES, EVENTS, FORMATIONS, FORMATION_LIST, FORMATION_KEYS, GOALS, GOAL, MODES, MORALE, REP, type Formation, type Origin, FIELDS, FIELD_LIST, musterFor, foeTiers, lineup, HERO_LEVEL, FOES, WAVES, ORIGINS, PEOPLES, capsAt, growthStep, PERKS, PERK_LEVELS, HERO_PERKS, PROMOTIONS, REALMS, RELICS, RELIC_DROP, RELIC_LIST, ROUTE, UNITS, MASTERY, finalKind, promoteCost, type Field, type Perk, type RelicId, type UnitKind } from './data.ts';
 import { makeIsland } from './island.ts';
 import {
   HERO_POOL, campaignWon, canHire, heroPower, heroesLeft, hire, joinHero, learn, newArmy, nextChapter, perkChoice, promote, promotions, nextXp, randomBand,
@@ -17,7 +17,7 @@ import { rng } from './hex.ts';
 import { choices, commit, finished, go, unchoose, hostStage, isCombatPlace, realmOf, routeStage, type Place } from './route.ts';
 import { type Tactic, attack, clearQueue, queueOrder, lineOrder, goalState, modeState, holdGround, matchPace, stop, hostFor, type Host, order, readyStats, result, setFormation, startBattle, startSkirmish, step, type Battle, type Unit } from './battle.ts';
 /** The title skirmish: how much more the dead host is worth than the band, for about even odds (found by simulation). */
-const SKIRMISH_EDGE = 1.45;
+const SKIRMISH_EDGE = 1.2; // the tree's T3–T4 kinds carry more than their health and blows show (armour, volleys, charges), so a little less of them
 import { Preview, View, kindColor, loadAssets, portrait } from './view.ts';
 import { forget, load, noteRelic, save, seenRelics, type At } from './save.ts';
 import { Sound, type UiSound, type VolumeKey } from './sound.ts';
@@ -542,10 +542,11 @@ const equipEffects = (s: EquipmentStats) => [
   ...(s.shield !== undefined ? [`원거리 피해 ${Math.round((1 - s.shield) * 100)}% 감소`] : []),
 ];
 let codexTab: 'units' | 'foes' | 'heroes' | 'relics' | 'equipment' = 'units';
-let foeRealm: 'dead' | 'north' = 'dead'; // 적군 병종: whose tree is shown
-const DEAD: UnitKind[] = ['skeleton', 'charger', 'shieldSkel', 'archerSkel', 'armoredSkel', 'spearSkel', 'shaman', 'general'];
-const RAIDERS: UnitKind[] = ['raider', 'javelinRaider', 'bowRaider', 'shieldRaider', 'spearRaider', 'berserkRaider', 'hornblower', 'huscarl', 'jarl'];
-/** Every foe kind: these come in tiers. */
+let foeRealm: Realm = 'dead'; // 적군 병종: whose tree is shown
+const treeKinds = (r: Realm): UnitKind[] => { const t = FOE_TREES[r]; return [t.root, ...t.lines.flat(), ...t.specials, t.boss]; };
+const DEAD: UnitKind[] = treeKinds('dead');
+const RAIDERS: UnitKind[] = treeKinds('north');
+/** Every foe kind. */
 const FOE_KINDS = [...DEAD, ...RAIDERS];
 /** The whole promotion tree on one page: scaled to the space it has, shrunk on a phone, grown (to a point) on a wide screen. */
 function fitTree(box: HTMLElement | null, space: HTMLElement | null = box, fill = 1, cap = Infinity) {
@@ -656,32 +657,34 @@ function renderCodex() {
   } else {
     // 적군 병종: each foe on one tree, like the army's: the leader at the root, every kind beside it in the order they come,
     // each running on through its three tiers
-    const north = foeRealm === 'north', boss = north ? 'jarl' : 'general', who = north ? '침략자' : '망자';
+    const north = foeRealm !== 'dead', T = FOE_TREES[foeRealm], boss = T.boss, who = REALMS[foeRealm].foe;
     $('codex-hint').textContent = north
-      ? `2장 북방 · 적 힘 ×${FOES.laterMight} · 배에서 상륙`
-      : `4번째 섬부터 2티어, 7번째부터 3티어 · 티어당 ×${FOES.tierPower}`;
+      ? `2장 · 적 힘 ×${FOES.laterMight} · 배에서 상륙 · 섬이 깊어질수록 윗 티어가 나옴`
+      : `섬이 깊어질수록 윗 티어가 나옴 · 특수 병종은 등급당 ×${FOES.tierPower}`;
     $('codex-body').className = 'codex units foes';
     $('codex-sub').hidden = false;
-    $('codex-sub').replaceChildren(...([['dead', '망자'], ['north', '침략자']] as const).map(([r, name]) =>
-      el('button', { className: r === foeRealm ? 'on' : '', onclick: () => { foeRealm = r; renderCodex(); } }, crest(r, 'tab-crest'), name)));
-    const power = (k: UnitKind, t: number) => (k === boss ? (t === 1 ? FOES.generalFirst : 1 + FOES.generalPerTier * (t - 1)) : FOES.tierPower ** (t - 1)) * (north ? FOES.laterMight : 1);
+    $('codex-sub').replaceChildren(...(Object.keys(FOE_TREES) as Realm[]).map((r) =>
+      el('button', { className: r === foeRealm ? 'on' : '', onclick: () => { foeRealm = r; renderCodex(); } }, crest(r, 'tab-crest'), REALMS[r].foe)));
+    const power = (k: UnitKind, t: number) => (k === boss ? (t === 1 ? FOES.generalFirst : 1 + FOES.generalPerTier * (t - 1)) : foePower(k, t)) * (north ? FOES.laterMight : 1);
     // 2장: a kind joins once the chapter's climb (laterFrom + laterStep a step) reaches its WAVES.from
     const fromOf = (k: UnitKind) => k === boss ? '장의 끝'
       : north ? `${Math.max(1, Math.ceil(((WAVES.from[k] ?? 1) - FOES.laterFrom) / FOES.laterStep) + 1)}칸부터` : `${WAVES.from[k] ?? 1}섬부터`;
-    const node = (k: UnitKind, t: number, kids: HTMLElement[] = []) => {
-      const st = UNITS[k], big = k === boss ? 2.2 : 3, pw = power(k, t);
-      const card = el('button', { className: `tnode t${t} own foe-node${k === boss ? ' boss' : ''}`, type: 'button',
-        onclick: () => unitCard(k, pw, `${who} · ${t}티어 · ${fromOf(k)}`, portrait(k, t, big)) },
+    const node = (k: UnitKind, t: number, kids: HTMLElement[] = [], tag = '') => {
+      const st = UNITS[k], big = k === boss ? 2.2 : st.mounted ? 2.4 : 3, pw = power(k, t), tree = treeKind(k);
+      const grade = tree ? `${st.tier}티어` : `${t}등급`;
+      const card = el('button', { className: `tnode t${tree ? Math.min(3, (st.tier ?? 1)) : t} own foe-node${k === boss ? ' boss' : ''}`, type: 'button',
+        onclick: () => unitCard(k, pw, `${who} · ${grade}${tag ? ` · ${tag}` : ''} · ${fromOf(k)}`, portrait(k, t, big)) },
         el('img', { src: portrait(k, t, big), alt: '' }),
         el('b', {}, st.name),
-        el('small', {}, `${t}티어 · 체력 ${Math.round(st.hp * pw)}`),
-        ...(t === 1 ? [el('em', { className: 'fast from' }, fromOf(k))] : []));
+        el('small', {}, `${grade} · 체력 ${Math.round(st.hp * pw)}`),
+        ...(tag ? [el('em', { className: 'fast from' }, tag)] : (tree ? WAVES.from[k] !== undefined : t === 1) ? [el('em', { className: 'fast from' }, fromOf(k))] : []));
       card.title = st.note;
       return el('div', { className: 'br' }, card, ...(kids.length ? [el('div', { className: 'kids' }, ...kids)] : []));
     };
-    const chain = (k: UnitKind) => node(k, 1, [node(k, 2, [node(k, 3)])]);
-    const kinds = (north ? RAIDERS : DEAD).filter((k) => k !== boss).sort((x, y) => (WAVES.from[x] ?? 0) - (WAVES.from[y] ?? 0));
-    $('codex-body').replaceChildren(el('div', { className: 'tree' }, node(boss, 1, kinds.map(chain))));
+    // the root and its lines, T2 → T3 → T4; the specials beside it, growing by 등급
+    const line = (l: UnitKind[]) => node(l[0], 1, [node(l[1], 1, [node(l[2], 1)])]);
+    const special = (k: UnitKind) => node(k, 1, [node(k, 2, [node(k, 3)])], '특수');
+    $('codex-body').replaceChildren(el('div', { className: 'tree' }, node(boss, 1, [node(T.root, 1, T.lines.map(line)), ...T.specials.map(special)])));
     fitCodexTree(); requestAnimationFrame(fitCodexTree); // at once (no frame drawn at the wrong size), and again once shown
   }
   $('codex-body').scrollTop = 0;
@@ -729,10 +732,11 @@ function traitsOf(k: UnitKind): string[] {
 function foeStrength(host: NonNullable<ReturnType<typeof hostHere>>, kind: UnitKind) {
   const members = host.waves.flatMap((wave, wi) => wave.map((k, i) => k === kind ? host.tiers[wi][i] : 0).filter((t) => t > 0));
   const tier = Math.max(1, ...members);
-  const power = kind === 'general'
+  const boss = kind === 'general' || kind === 'jarl';
+  const power = boss
     ? (tier === 1 ? FOES.generalFirst : 1 + FOES.generalPerTier * (tier - 1))
-    : FOES.tierPower ** (tier - 1) * FOES.might;
-  const tierLabel = members.every((t) => t === tier) ? `${tier}티어` : `${Math.min(...members)}~${tier}티어`;
+    : foePower(kind, tier) * FOES.might;
+  const tierLabel = treeKind(kind) ? `${UNITS[kind].tier}티어` : members.every((t) => t === tier) ? `${tier}등급` : `${Math.min(...members)}~${tier}등급`;
   return { tier, power, tierLabel };
 }
 /** The small card over one of the dead, as on the map and the 편성 screen. */
@@ -740,7 +744,7 @@ function foeCard(host: NonNullable<ReturnType<typeof hostHere>>, kind: UnitKind,
   document.querySelector('.map-unit-tooltip-wrap')?.remove();
   const { tier, power, tierLabel } = foeStrength(host, kind);
   const rect = from.getBoundingClientRect();
-  unitCard(kind, power, `망자 · ${count}명 · ${tierLabel}`, portrait(kind, tier, 2.4), document.body, { x: rect.left + rect.width / 2, y: rect.top, y2: rect.bottom }, from);
+  unitCard(kind, power, `${realmNow().foe} · ${count}명 · ${tierLabel}`, portrait(kind, tier, 2.4), document.body, { x: rect.left + rect.width / 2, y: rect.top, y2: rect.bottom }, from);
 }
 /** Close a small popup on the next tap anywhere outside it. That tap does nothing else,
  *  unless it lands on another opener (keep), which then opens its own popup at once. */
@@ -1226,9 +1230,9 @@ function closePop() {
   for (const o of document.querySelectorAll('#route .chosen')) o.classList.remove('chosen');
 }
 
-const tierText = (n: number, elite = false) => {
+const tierText = (n: number, elite = false) => { // foe tier t brings T(t)..T(t+1) of the trees (the root at tier 1, a line one up)
   const [lo, hi] = foeTiers(n).map((t) => Math.min(3, t + (elite ? 1 : 0)));
-  return `${lo === hi ? lo : `${lo}~${hi}`}티어`;
+  return `${lo}~${hi + 1}티어`;
 };
 const foeLine = (f: Field, n: number, elite = false) => `${lineup(f, n, realmOf(army.route)).join('·') || realmNow().foe} · ${tierText(n, elite)}`;
 
@@ -2293,7 +2297,7 @@ let testSetup: TestSetup = (() => {
   return { ally: [['conscript', 1, 6], ['crossbow', 1, 3]], foe: [['skeleton', 1, 8], ['archerSkel', 1, 3]], field: 'coast' };
 })();
 /** How strong one of the dead is at a tier: as when it rises on an island (the general by its own rule). */
-const deadPower = (k: UnitKind, tier: number) => (k === 'general' ? (tier === 1 ? FOES.generalFirst : 1 + FOES.generalPerTier * (tier - 1)) : FOES.tierPower ** (tier - 1) * FOES.might);
+const deadPower = (k: UnitKind, tier: number) => (k === 'general' || k === 'jarl' ? (tier === 1 ? FOES.generalFirst : 1 + FOES.generalPerTier * (tier - 1)) : foePower(k, tier) * FOES.might);
 let testing = false;
 function renderTest() {
   if (!testSetup.field || !FIELD_LIST.includes(testSetup.field)) testSetup.field = 'coast';
@@ -2311,7 +2315,7 @@ function renderTest() {
     const kind = el('select', { onchange: () => { r[0] = kind.value as UnitKind; renderTest(); } },
       ...TEST_GROUPS.map(([name, ks]) => el('optgroup', { label: name }, ...ks.map((k) => el('option', { value: k, selected: k === r[0] }, UNITS[k].name)))));
     const bits: Node[] = [kind];
-    if (FOE_KINDS.includes(r[0])) {
+    if (FOE_KINDS.includes(r[0]) && !treeKind(r[0])) { // only specials and bosses grow by 등급; a tree's kinds are what they are
       const tier = el('select', { className: 'tier', onchange: () => { r[1] = Number(tier.value); renderTest(); } }, ...[1, 2, 3].map((t) => el('option', { value: String(t), selected: t === r[1] }, `${t}단계`)));
       bits.push(tier);
     } else bits.push(el('span', { className: 'tier' }));

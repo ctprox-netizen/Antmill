@@ -3,7 +3,7 @@
 // its arm in code. Each kind's shapes are baked once into three meshes (body, right arm, left arm) that every unit shares.
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { HERO_LOOKS, UNITS, type UnitKind } from './data.ts';
+import { HERO_LOOKS, UNITS, treeKind, type UnitKind } from './data.ts';
 
 const GOLD = '#e8c14a', STEEL = '#c9ced6', DARK = '#2a2830', WOOD = '#7a5532', SKIN = '#e9c7a0', BONE = '#ede6d6';
 type Helm = 'kettle' | 'great' | 'crest' | 'fur' | 'horned' | 'hood' | 'cap' | 'skull' | 'crown' | 'bare';
@@ -64,6 +64,13 @@ const SPECS: Record<UnitKind, Spec> = {
   armoredSkel: { body: '#5a5e66', trim: '#33363c', helm: 'skull', weapon: 'axe', shield: 'kite', size: 0.8 },
   charger: { body: '#7a5a50', trim: '#4a3430', helm: 'skull', weapon: 'axe', size: 0.72 },
   spearSkel: { body: '#7e7a70', trim: '#4a4640', helm: 'skull', weapon: 'spear', size: 0.72 },
+  boneKnight: { body: '#4c4f56', trim: '#24262b', helm: 'skull', weapon: 'sword', shield: 'tower', cape: '#3a1418', gold: true, size: 0.9 },
+  pikeSkel: { body: '#77736a', trim: '#3f3c36', helm: 'skull', weapon: 'pike', cape: '#4a3a30', size: 0.78 },
+  halberdSkel: { body: '#5f5b55', trim: '#2e2b28', helm: 'skull', weapon: 'pike', shield: 'spiked', cape: '#5a1a1e', gold: true, size: 0.86 },
+  bowSkel: { body: '#a39d90', trim: '#5a554c', helm: 'skull', weapon: 'longbow', cape: '#4a4438', size: 0.74 },
+  wraithArcher: { body: '#5d6a78', trim: '#2a313a', helm: 'hood', weapon: 'longbow', cape: '#2c3e52', gold: true, size: 0.82 },
+  ghoul: { body: '#6e4038', trim: '#3a201c', helm: 'skull', weapon: 'daggers', cape: '#5a1a1e', size: 0.76 },
+  boneRider: { body: '#5a5450', trim: '#2a2622', helm: 'skull', weapon: 'pike', shield: 'round', cape: '#3a1418', gold: true, size: 0.76, horse: '#d8d0bc', barding: true },
   shaman: { body: '#3e3450', trim: '#241c30', helm: 'skull', weapon: 'staff', cape: '#4a2a5a', size: 0.7 },
   general: { body: '#4a4650', trim: '#2a2830', helm: 'skull', weapon: 'bigaxe', shield: 'round', cape: '#3a1a1e', size: 1.1 },
   // 북방 침략자: dark wool, crimson trim, round shields
@@ -71,8 +78,12 @@ const SPECS: Record<UnitKind, Spec> = {
   shieldRaider: { body: '#5a5550', trim: '#9e2a26', helm: 'kettle', weapon: 'axe', shield: 'tower', size: 0.78 },
   berserkRaider: { body: '#7a5a3e', trim: '#4a3020', helm: 'fur', weapon: 'axes', size: 0.78 },
   javelinRaider: { body: '#556058', trim: '#9e2a26', helm: 'bare', weapon: 'javelins', shield: 'round', size: 0.72 },
-  bowRaider: { body: '#4e5a62', trim: '#7a2a26', helm: 'hood', weapon: 'bow', size: 0.7 },
-  spearRaider: { body: '#44484e', trim: '#9e2a26', helm: 'kettle', weapon: 'spear', shield: 'round', size: 0.74 },
+  bowRaider: { body: '#5a5040', trim: '#7a2a26', helm: 'fur', weapon: 'javelins', cape: '#6b5a3e', size: 0.8 },
+  spearRaider: { body: '#44484e', trim: '#9e2a26', helm: 'kettle', weapon: 'spear', shield: 'tower', cape: '#5a2220', size: 0.84 },
+  frostShield: { body: '#4a5560', trim: '#9e2a26', helm: 'great', weapon: 'spear', shield: 'tower', cape: '#9cc4de', gold: true, size: 0.94 },
+  warmonger: { body: '#6a4632', trim: '#3a2416', helm: 'horned', weapon: 'axes', cape: '#9e2a26', size: 0.84 },
+  bloodBreaker: { body: '#5a2a24', trim: '#2a1210', helm: 'bare', weapon: 'bigaxe', cape: '#7a1010', gold: true, size: 0.96 },
+  stormJavelin: { body: '#3e4a56', trim: '#9e2a26', helm: 'horned', weapon: 'javelins', shield: 'round', cape: '#3a6a8a', gold: true, size: 0.88 },
   huscarl: { body: '#33363c', trim: '#b8322a', helm: 'great', weapon: 'bigaxe', shield: 'round', cape: '#8a1c1a', size: 0.88 },
   hornblower: { body: '#5c4a3a', trim: '#c8a040', helm: 'fur', weapon: 'staff', cape: '#7a2a26', size: 0.72 },
   jarl: { body: '#2c2e34', trim: '#c8a040', helm: 'crest', weapon: 'bigaxe', shield: 'round', cape: '#a01e1a', gold: true, size: 1.08 },
@@ -508,7 +519,7 @@ const baked = new Map<string, ReturnType<typeof build>>();
 /** One of the dead, by tier: a ragged red cloak from tier 2, gold and a bigger frame at tier 3. */
 function foeSpec(kind: UnitKind, tier: number): Spec {
   const s = SPECS[kind];
-  if (tier < 2) return s;
+  if (tier < 2 || treeKind(kind)) return s; // a tree's kinds wear their own gear; only specials and bosses dress up by tier
   return { ...s, cape: s.cape ?? '#5a1a1e', gold: tier >= 3 || s.gold, size: s.size * (tier >= 3 ? 1.1 : 1.04) };
 }
 const horses = new Map<UnitKind, ReturnType<typeof buildHorse>>();

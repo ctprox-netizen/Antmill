@@ -484,3 +484,4 @@ The formation is set with a 진형 button beside 전체 in the battle cards, for
 - 0.169.1 섬 이름표·승리 화면의 N번째 섬은 b.n(소수 단계) 대신 army.island(승리 후 화면은 -1).
 - 0.169.2 전리품 상자(wood): lootPulse 사각 box-shadow 대신 chest-glow(filter drop-shadow, 그림 윤곽), 위 여백 12px. 장 리본: holdRibbon으로 컷신(2장은 출정 버튼)까지 미뤘다가 announceChapter().
 - 0.169.3 REALMS.dead.name '망자의 섬' → '안개 낀 군도'(지도 리본 CHAPTER_NAMES[0]과 통일).
+- 0.170.0 적 승급 트리: FOE_TREES(realm별 root·lines[T2,T3,T4]·specials·boss), foeAt(종류, 적 티어)로 계통 위 병종 결정(이름 붙은 종류 아래로는 안 내려감, root는 티어 2+에서 계통 첫 단계), foePower: 트리 병종은 자체 능력치(T3·T4 ×FOES.treeTop 0.94), 특수·보스만 tierPower. volley/recharge 특성(망자 궁수 3티어·돌격병 3티어 규칙 대체). bossCrowd 0.8, 타이틀 모의전 edge 1.2. 시뮬 60판: 1장 보스 도달 26→25, 1장 승 11→9.
