@@ -3,7 +3,7 @@ import { save, load } from './save.ts';
 import assert from 'node:assert/strict';
 import { linked, makeIsland, steps } from './island.ts';
 import { nextChapter, heroFace, offeredFace, nextHeroSquad, nextSquad, squadOf, SQUADS, campaignWon, learn, perkChoice, newArmy, rollStart, heroPower, promote, settle, hire, hireCost, rankOf, joinHero, PRISONERS, makeCamp, meet, canChoose, promotions, randomBand, type Army } from './army.ts';
-import { attack, fear, has, holdGround, matchPace, stop, hostFor, hitChance, setFormation, startSkirmish, startBattle, step, result, tileAt, order, hurt, sight, type Battle, type Unit } from './battle.ts';
+import { attack, lineOrder, fear, has, holdGround, matchPace, stop, hostFor, hitChance, setFormation, startSkirmish, startBattle, step, result, tileAt, order, hurt, sight, type Battle, type Unit } from './battle.ts';
 import { DIRS, key, rng, toWorld } from './hex.ts';
 import { REALM_EVENTS, REALM_ELITES, LATER_REALMS, HERO_LOOKS, HERO_NAMES, COUNTERS, BATTLE, HUTS, CAMPAIGN, GENERAL, GOAL, MORALE, REP, FIELD_LIST, FIELDS, FOES, HERO_PERKS, PERKS, PERK_LEVELS, HERO_LEVEL, foeTier, foeTiers, lineup, ORIGINS, PROMOTIONS, ROUTE, RAID, UNITS, MASTERY, finalKind, promoteXp, type Origin, type UnitKind } from './data.ts';
 import { choices, go, hostStage, makeRoute, realmOf, type Place } from './route.ts';
@@ -1783,4 +1783,23 @@ test('모닥불 진지: every northern island has a fire out in the open; beside
   nextChapter(army); army.route.realm = 'dead';
   const b = startBattle(makeIsland(1, 'coast', false, true), army, 1);
   assert.ok(!(b.features ?? []).some((f) => f.kind === 'bonfire'), 'no fire against the dead');
+});
+
+test('선 대형: allies told to a drawn line spread along it, the front rank on the line, and face away from it when there', () => {
+  const b = startBattle(makeIsland(4, 'plain'), start('coast', 1, 4), 4);
+  b.nextWave = 1e9;
+  const ids = b.units.filter((u) => u.side === 'ally').map((u) => u.id);
+  const hero = b.units.find((u) => u.hero)!;
+  const a = { x: hero.x - 3, z: hero.z + 2 }, c = { x: hero.x + 3, z: hero.z + 2 };
+  lineOrder(b, ids, a, c);
+  const front = b.units.filter((u) => ids.includes(u.id) && !UNITS[u.kind].ranged);
+  const off = (p: { x: number; z: number }) => Math.abs(p.z - a.z);
+  assert.ok(front.filter((u) => off(u.post!) < 0.5).length >= Math.min(front.length, 7), 'the front rank stands on the line');
+  const xs = front.map((u) => u.post!.x).sort((p, q) => p - q);
+  assert.ok(xs[xs.length - 1] - xs[0] >= 3.6, 'spread out along it (an obstacle at an end may pull one in)');
+  for (let i = 0; i < 400; i++) step(b, 0.05);
+  const faced = b.units.filter((u) => ids.includes(u.id) && !u.march);
+  assert.ok(faced.length >= ids.length - 1, 'all arrived');
+  const f = faced[0].facing;
+  assert.ok(faced.every((u) => Math.abs(Math.sin(u.facing - f)) < 0.2 && Math.cos(u.facing - f) > 0), 'all face the same way');
 });

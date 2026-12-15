@@ -8,12 +8,15 @@ import type { Battle } from './battle.ts';
 import type { Tile } from './island.ts';
 
 /** How big each stands in the world: its height, or (`len`) its length along the ground. */
-const SIZE: Record<string, { h?: number; len?: number }> = {
+const SIZE: Record<string, { h?: number; len?: number; sink?: number }> = {
   tower: { h: 2.7 }, wall: { len: 1.5 }, wallCorner: { len: 1.15 }, log: { len: 1.5 }, logCross: { len: 1.5 }, tent: { h: 0.85 },
   campfire: { len: 0.85 }, bonfire: { len: 1.3 }, rack: { h: 0.75 }, loot: { len: 0.85 },
   spears: { h: 0.85 }, shield: { len: 0.55 }, sword: { h: 0.75 }, wheel: { h: 0.55 }, helmet: { h: 0.3 }, armor: { h: 0.38 },
   bones: { len: 0.7 }, coffin: { len: 0.95 }, graveLean: { h: 0.6 }, skullStake: { h: 0.95 }, grave: { h: 0.48 }, grave2: { h: 0.55 }, grave3: { h: 0.45 },
   fence: { h: 0.4 }, banner: { h: 1.6 },
+  // from the buildings set (public/models/build.glb)
+  well: { h: 1.1 }, woodpile: { h: 1.0 }, haystack: { h: 0.95 }, stall: { h: 1.15 },
+  netRack: { len: 1.25 }, fishRack: { h: 1.0 }, rowboat: { len: 1.35, sink: 0.07 }, posts: { h: 1.05 },
 };
 const LEAVINGS = ['spears', 'shield', 'sword', 'wheel', 'helmet', 'armor'];
 const GRAVEYARD = ['grave', 'grave2', 'grave3', 'graveLean', 'grave', 'bones', 'coffin', 'skullStake', 'fence'];
@@ -22,7 +25,7 @@ const CAMP = ['campfire', 'rack', 'loot'];
 interface Put { name: string; x: number; z: number; turn: number; s?: number }
 
 /** Every prop of the island, instanced per model. `ground` gives the height to stand on, or null where nothing may go. */
-export function buildDecor(model: GLTF, b: Battle, ground: (x: number, z: number) => number | null, height: (x: number, z: number) => number): THREE.Group {
+export function buildDecor(model: GLTF, build: GLTF, b: Battle, ground: (x: number, z: number) => number | null, height: (x: number, z: number) => number): THREE.Group {
   const group = new THREE.Group();
   let seed = b.island.seed * 4211 + 977;
   const rand = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
@@ -67,7 +70,7 @@ export function buildDecor(model: GLTF, b: Battle, ground: (x: number, z: number
   for (const p of puts) (byName.get(p.name) ?? byName.set(p.name, []).get(p.name)!).push(p);
   const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), up = new THREE.Vector3(0, 1, 0);
   for (const [name, list] of byName) {
-    const node = model.scene.getObjectByName(name === 'bonfire' ? 'campfire' : name); // 모닥불 진지: the camp's fire, built bigger
+    const node = model.scene.getObjectByName(name === 'bonfire' ? 'campfire' : name) ?? build.scene.getObjectByName(name); // 모닥불 진지: the camp's fire, built bigger
     const src = (node as THREE.Mesh)?.isMesh ? (node as THREE.Mesh) : (node?.children.find((c) => (c as THREE.Mesh).isMesh) as THREE.Mesh | undefined);
     if (!src) continue;
     const geo = src.geometry;
@@ -79,10 +82,30 @@ export function buildDecor(model: GLTF, b: Battle, ground: (x: number, z: number
     const mesh = new THREE.InstancedMesh(geo, mat, list.length);
     list.forEach((p, i) => {
       const s = scale * (p.s ?? 1), y = height(p.x, p.z);
-      mesh.setMatrixAt(i, m4.compose(new THREE.Vector3(p.x, y - bb.min.y * s - 0.01, p.z), q.setFromAxisAngle(up, -p.turn), new THREE.Vector3(s, s, s)));
+      mesh.setMatrixAt(i, m4.compose(new THREE.Vector3(p.x, y - bb.min.y * s - 0.01 - (sz.sink ?? 0), p.z), q.setFromAxisAngle(up, -p.turn), new THREE.Vector3(s, s, s)));
     });
     mesh.castShadow = mesh.receiveShadow = true;
     group.add(mesh);
   }
   return group;
+}
+
+/** One piece of the buildings set, standing on y = 0 at its own centre: `h` its height, or `len` its longest side along the ground. */
+export function piece(model: GLTF, name: string, size: { h?: number; len?: number }): THREE.Group {
+  const g = new THREE.Group();
+  const node = model.scene.getObjectByName(name);
+  const src = (node as THREE.Mesh)?.isMesh ? (node as THREE.Mesh) : (node?.children.find((c) => (c as THREE.Mesh).isMesh) as THREE.Mesh | undefined);
+  if (!src) return g;
+  src.geometry.computeBoundingBox();
+  const bb = src.geometry.boundingBox!;
+  const s = size.h ? size.h / (bb.max.y - bb.min.y) : size.len! / Math.max(bb.max.x - bb.min.x, bb.max.z - bb.min.z);
+  const base = src.material as THREE.MeshStandardMaterial;
+  const mat = new THREE.MeshLambertMaterial({ map: base.map ?? null, flatShading: true });
+  mat.color.setScalar(1.12);
+  const mesh = new THREE.Mesh(src.geometry, mat);
+  mesh.scale.setScalar(s);
+  mesh.position.set(-(bb.min.x + bb.max.x) / 2 * s, -bb.min.y * s - 0.01, -(bb.min.z + bb.max.z) / 2 * s);
+  mesh.castShadow = mesh.receiveShadow = true;
+  g.add(mesh);
+  return g;
 }

@@ -21,6 +21,7 @@ export interface Unit {
   tile: Tile; // the tile under it
   post: { x: number; z: number } | null; // allies: where it was told to stand
   march: boolean; // allies: walking to a new post, not stopping to fight
+  lineFace?: number; // 선 대형: the way to face once at its post
   form?: Formation; // 진형 (allies' soldiers)
   squad?: number; // 부대 (allies: every soldier and hero)
   look?: number; // a hero's colour (HERO_LOOKS)
@@ -180,7 +181,8 @@ export interface Battle {
 }
 
 /** elite: true, or which kind of elite island (its own mix of the dead, and a captain in the last wave). */
-export type FeatureKind = 'wall' | 'wallCorner' | 'log' | 'logCross' | 'tower' | 'tent' | 'bonfire';
+export type FeatureKind = 'wall' | 'wallCorner' | 'log' | 'logCross' | 'tower' | 'tent' | 'bonfire'
+  | 'well' | 'woodpile' | 'haystack' | 'stall' | 'netRack' | 'fishRack' | 'rowboat' | 'posts';
 export interface Feature { kind: FeatureKind; x: number; z: number; turn: number; parts: { x: number; z: number; r: number }[] }
 
 /** The dead an island will send, decided before the army sets out: what the map scouts and the fight then brings. */
@@ -303,7 +305,12 @@ const FOOT: Record<FeatureKind, [number, number][]> = {
   tower: [[0, 0.6]],
   tent: [[0, 0.6]],
   bonfire: [[0, 0.4]],
+  well: [[0, 0.42]], woodpile: [[-0.25, 0.3], [0.25, 0.3]], haystack: [[0, 0.4]], stall: [[0, 0.48]],
+  netRack: [[-0.45, 0.14], [0, 0.14], [0.45, 0.14]], fishRack: [[-0.3, 0.2], [0.3, 0.2]], rowboat: [[-0.38, 0.3], [0.3, 0.3]], posts: [[0, 0.3]],
 };
+/** A village's odds and ends: one by most homes; the north's raided shore gets the fishers' gear. */
+const YARD: FeatureKind[] = ['well', 'woodpile', 'haystack', 'stall', 'woodpile', 'haystack'];
+const SHORE: FeatureKind[] = ['netRack', 'fishRack', 'rowboat', 'posts'];
 
 function setFeatures(b: Battle) {
   const r = rng(b.island.seed * 977 + 5), isl = b.island;
@@ -317,14 +324,18 @@ function setFeatures(b: Battle) {
   for (const p of b.cart?.path ?? []) { const t = tileAt(b, p.x, p.z); if (t) near(t, 0); }
   const open = [...isl.tiles.values()].filter((t) => !keep.has(t) && !t.tree && !t.wall && !t.mud && t.ramp < 0 && !t.coast);
   const out: Feature[] = [];
+  const rampAt = [...isl.tiles.values()].filter((t) => t.ramp >= 0).map(toWorld);
   const put = (kind: FeatureKind, pool: Tile[]) => {
     for (let tries = 0; tries < 12 && pool.length; tries++) {
       const t = pool[Math.floor(r() * pool.length)], c = toWorld(t), turn = r() * Math.PI;
       const ox = (r() - 0.5) * 0.5, oz = (r() - 0.5) * 0.5, x = c.x + ox, z = c.z + oz;
       const parts = FOOT[kind].map(([d, rad]) => ({ x: x + Math.cos(turn) * d, z: z + Math.sin(turn) * d, r: rad }));
       if (!parts.every((p) => tileAt(b, p.x + (p.x - x) * 0.6, p.z + (p.z - z) * 0.6) === t)) continue; // all of it on its own tile
+      if (parts.some((p) => rampAt.some((c) => Math.hypot(c.x - p.x, c.z - p.z) < 2.1 + p.r))) continue; // never in the way up a slope
+      if (!parts.every((p) => [0, 1, 2, 3, 4, 5].every((k) => { const o = tileAt(b, p.x + Math.cos(k * 1.047) * (p.r + 0.3), p.z + Math.sin(k * 1.047) * (p.r + 0.3)); return !!o && (o.h === t.h || linked(o, t)); }))) continue; // nor on a cliff's lip
       out.push({ kind, x, z, turn, parts });
       pool.splice(pool.indexOf(t), 1);
+      if (pool !== open && open.includes(t)) open.splice(open.indexOf(t), 1); // one thing to a tile, whichever list it came from
       return;
     }
   };
@@ -335,6 +346,15 @@ function setFeatures(b: Battle) {
     const dry = (n: number) => [...isl.tiles.values()].filter((t) => dist(t, g) === n && !t.coast && !t.tree && !t.wall && !t.mud && t.ramp < 0); // never on the shore's edge: it would hang over the water
     const pool = dry(2);
     put('tent', pool.length ? pool : dry(3));
+  }
+  // the village: a well, a woodpile or a haystack by most homes, and a stall or two between a town's houses
+  const yardPool = (t: Tile) => open.filter((o) => dist(o, t) === 1);
+  for (const h of b.huts ?? []) if (r() < 0.75) put(YARD[Math.floor(r() * YARD.length)], yardPool(h.tile));
+  const houses = [...isl.tiles.values()].filter((t) => t.wall);
+  for (let k = houses.length ? 2 + Math.floor(r() * 2) : 0; k > 0; k--) put(YARD[Math.floor(r() * YARD.length)], open.filter((o) => houses.some((hh) => dist(o, hh) === 1)));
+  if (b.realm === 'north') { // the fishers' gear a tile in from the shore, where the raiders came through
+    const shore = open.filter((o) => isl.graves.every((g) => dist(o, g) >= 2) && [...isl.tiles.values()].some((c) => c.coast && dist(c, o) === 1));
+    for (let k = 2 + Math.floor(r() * 2) + (isl.field === 'town' ? 2 : 0); k > 0; k--) put(SHORE[Math.floor(r() * SHORE.length)], shore);
   }
   if (b.realm === 'north') { // 모닥불 진지: out in the open between the camp and the landings, worth fighting over
     const mid = open.filter((t) => dist(t, isl.camp) >= 3 && isl.graves.every((g) => dist(t, g) >= 3) && out.every((f) => Math.hypot(f.x - toWorld(t).x, f.z - toWorld(t).z) > 6));
@@ -408,7 +428,11 @@ function setMode(b: Battle, mode: BattleMode) {
     const fort = b.island.hillFort ? b.island.graves[0] : b.island.graves.reduce((a, t) => (t.h > a.h ? t : a)), f = toWorld(fort);
     const len = Math.hypot(c.x - f.x, c.z - f.z) || 1, dx = (c.x - f.x) / len, dz = (c.z - f.z) / len;
     b.flag = { ...f, tile: fort, held: 0 };
-    const level = (x: number, z: number) => { const t = tileAt(b, x, z); return !!t && !t.wall && !t.tree && (t === fort || (t.h === fort.h && linked(t, fort)) || (t.h === fort.h && dist(t, fort) <= 3)); };
+    const flat = (x: number, z: number) => { const t = tileAt(b, x, z); return !!t && !t.wall && !t.tree && (t === fort || (t.h === fort.h && linked(t, fort)) || (t.h === fort.h && dist(t, fort) <= 3)); };
+    // ...and not on a cliff's lip: the ground all round it is the same level, so nothing hangs over a drop
+    // ...nor in the way up: clear of every ramp, so the palisade and the stores never shut a way onto the hill
+    const ramps = [...b.island.tiles.values()].filter((t) => t.ramp >= 0).map(toWorld);
+    const level = (x: number, z: number) => flat(x, z) && ramps.every((c) => Math.hypot(c.x - x, c.z - z) > 2.1) && [0, 1, 2, 3, 4, 5, 6, 7].every((k) => { const o = tileAt(b, x + Math.cos(k * 0.785) * 0.55, z + Math.sin(k * 0.785) * 0.55), t = tileAt(b, x, z)!; return !!o && (o.h === t.h || linked(o, t)); });
     const front0 = Math.atan2(dz, dx);
     const all = b.waves.flatMap((w, i) => w.map((k, j) => ({ k, tier: b.tiers[i][j] })));
     const units = all.map(({ k, tier }) => { const u = addUnit(b, 'enemy', k, fort, false, 0, FOES.tierPower ** (tier - 1) * FOES.might); u.tier = tier; return u; });
@@ -758,6 +782,7 @@ export function order(b: Battle, ids: number[], c: { x: number; z: number }, ins
   for (const u of members) {
     if (patrol && !instant) u.patrol = offObstacles(b, { x: u.x, z: u.z }); else u.patrol = undefined;
     u.march = !instant;
+    u.lineFace = undefined;
     u.amove = !instant && (fight || patrol);
     if (!instant) u.hold = false; // 위치 사수 ends the moment the unit is sent somewhere
     u.homing = false;
@@ -767,6 +792,42 @@ export function order(b: Battle, ids: number[], c: { x: number; z: number }, ins
     u.kiteX = u.kiteZ = undefined; u.kiteUntil = 0; u.kiteTarget = undefined;
     u.wheelPhase = undefined; u.wheelTarget = undefined; u.wheelUntil = 0;
     if (instant) { u.x = u.post!.x; u.z = u.post!.z; u.tile = tileAt(b, u.x, u.z)!; u.facing = Math.atan2(fx, fz); }
+  }
+}
+
+/** 선 대형: the allies spread along a line drawn on the ground, from a to c, facing away from it toward the nearer foe.
+ *  Too many for one rank across its length: more ranks behind, the fighters in front and the bows at the back.
+ *  Each takes the spot along the line nearest its own place in the group, so none cross the others on the way. */
+export function lineOrder(b: Battle, ids: number[], a: { x: number; z: number }, c: { x: number; z: number }, fight = false) {
+  const members = b.units.filter((u) => ids.includes(u.id) && alive(u) && u.side === 'ally');
+  const mid = { x: (a.x + c.x) / 2, z: (a.z + c.z) / 2 }, to = tileAt(b, mid.x, mid.z) ?? tileAt(b, c.x, c.z);
+  if (!members.length || !to) return;
+  let lx = c.x - a.x, lz = c.z - a.z;
+  const L = Math.hypot(lx, lz) || 1;
+  lx /= L; lz /= L;
+  const threat = toWorld(nearestThreat(b, to));
+  let fx = -lz, fz = lx; // facing: square to the line, the side the threat is on
+  if ((threat.x - mid.x) * fx + (threat.z - mid.z) * fz < 0) { fx = -fx; fz = -fz; }
+  const melee = members.filter((u) => !UNITS[u.kind].ranged), ranged = members.filter((u) => UNITS[u.kind].ranged);
+  const W = Math.max(1, Math.min(members.length, Math.floor(L / FORM.gap) + 1));
+  const ranks: Unit[][] = [];
+  for (const u of [...melee, ...ranged]) { if (!ranks.length || ranks[ranks.length - 1].length >= W) ranks.push([]); ranks[ranks.length - 1].push(u); }
+  ranks.forEach((rank, row) => {
+    const along = (u: Unit) => (u.x - a.x) * lx + (u.z - a.z) * lz;
+    rank.sort((p, q) => along(p) - along(q));
+    const n = rank.length, span = Math.min(L, (W - 1) * Math.max(FORM.gap, L / Math.max(1, W - 1)));
+    rank.forEach((u, i) => {
+      const t = n === 1 ? L / 2 : (L - span) / 2 + (span * i) / (n - 1);
+      const p = { x: a.x + lx * t - fx * row * FORM.rank, z: a.z + lz * t - fz * row * FORM.rank };
+      const at = tileAt(b, p.x, p.z);
+      u.post = offObstacles(b, at && !at.wall ? p : { x: mid.x - fx * row * FORM.rank, z: mid.z - fz * row * FORM.rank });
+    });
+  });
+  for (const u of members) {
+    u.patrol = undefined; u.march = true; u.amove = fight; u.hold = false; u.homing = false; u.foe = null; u.target = null;
+    u.kiteX = u.kiteZ = undefined; u.kiteUntil = 0; u.kiteTarget = undefined;
+    u.wheelPhase = undefined; u.wheelTarget = undefined; u.wheelUntil = 0;
+    u.lineFace = Math.atan2(fx, fz);
   }
 }
 
@@ -1068,7 +1129,7 @@ function act(b: Battle, u: Unit, dt: number) {
   if (u.side === 'ally' && u.march && !(u.amove && u.foe && alive(u.foe))) {
     if (d2(u, u.post!) < 0.3) {
       if (u.patrol) { const back = u.patrol; u.patrol = { x: u.post!.x, z: u.post!.z }; u.post = back; } // 순찰: turn back for the other end
-      else u.march = u.amove = false;
+      else { u.march = u.amove = false; if (u.lineFace !== undefined) { u.facing = u.lineFace; u.lineFace = undefined; } } // 선 대형: arrived, it turns to face the way the line was drawn
     }
     else { // keep walking, but hit whatever stands in reach on the way
       const foe = u.foe && alive(u.foe) && u.cd <= 0 && inReach(u, u.foe, b) ? u.foe : null;

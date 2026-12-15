@@ -15,7 +15,7 @@ import { EQUIPMENT, EQUIPMENT_LIST, EQUIPMENT_TIER_NAME, equipmentTierForRow, ty
 import { ICONS, PRIZE_ART, icon, iconAt, type IconName } from './icons.ts';
 import { rng } from './hex.ts';
 import { choices, commit, finished, go, unchoose, hostStage, isCombatPlace, realmOf, routeStage, type Place } from './route.ts';
-import { attack, goalState, modeState, holdGround, matchPace, stop, hostFor, type Host, order, readyStats, result, setFormation, startBattle, startSkirmish, step, type Battle, type Unit } from './battle.ts';
+import { attack, lineOrder, goalState, modeState, holdGround, matchPace, stop, hostFor, type Host, order, readyStats, result, setFormation, startBattle, startSkirmish, step, type Battle, type Unit } from './battle.ts';
 /** The title skirmish: how much more the dead host is worth than the band, for about even odds (found by simulation). */
 const SKIRMISH_EDGE = 1.45;
 import { Preview, View, kindColor, loadAssets, portrait } from './view.ts';
@@ -328,6 +328,7 @@ let updateAvailable = false;
 let updateBusy = false;
 const updateButton = $<HTMLButtonElement>('update-check');
 const updateStatus = $('update-status');
+document.body.appendChild(updateStatus); // its own layer: centred on the screen, whatever the title card's layout does to the boxes inside it
 updateButton.hidden = '__TAURI_INTERNALS__' in window; // the Windows app updates by installing the new version
 // The Windows app looks at the game's latest GitHub release on every start: a newer installer is fetched and run
 // quietly, and the game opens again on the new version (the save stays, it lives in the app's own storage)
@@ -362,7 +363,7 @@ const updateStatusText = (message: string) => {
     updateStatusTimer = window.setTimeout(() => {
       updateStatus.textContent = '';
       updateStatusTimer = undefined;
-    }, 1000);
+    }, 2500);
   }
 };
 const offerUpdate = () => {
@@ -2132,7 +2133,7 @@ const COACH = {
   at(i: number) {
     return [
       coarse ? '부대 카드 탭: 고르기 · 꾹 누른 뒤 끌기: 여럿 고르기' : '좌클릭 드래그: 아군 선택',
-      coarse ? '카드를 땅에 끌어 놓기: 진격 · 땅 탭: 이동 · 적 탭: 공격' : '우클릭: 이동 · 적 우클릭: 공격',
+      coarse ? '카드를 땅에 끌어 놓기: 진격 · 땅 탭: 이동 · 적 탭: 공격' : '우클릭: 이동 · 적 우클릭: 공격 · 우클릭 끌기: 선 대형',
       coarse ? '한 손가락 끌기: 화면 이동 · 두 손가락: 확대' : '휠: 확대 · 화면 가장자리·방향키: 이동 · A 공격 이동 · M 이동 · P 순찰 · S 정지',
       '안개 = 망자 출현 · 고르고 진형 버튼 = 진형 변경',
     ][i];
@@ -2502,7 +2503,15 @@ const CREST = `<svg viewBox="0 0 200 90"><g fill="url(#cg)" stroke="#8a5e1a" str
 // Desktop: left click/drag selects; right click issues move/attack orders; middle drag pans; wheel zooms.
 // Touch: retain the mobile tap/drag settings and two-finger pan/zoom.
 const pointers = new Map<number, { x: number; y: number; sx: number; sy: number; button: number; pointerType: string }>();
-let twoFinger = false, panning = false, boxing = false;
+let twoFinger = false, panning = false, boxing = false, lining = false;
+// 선 대형: a right-button drag draws a line on the ground; let go and the chosen allies spread along it
+const orderLine = el('div', { id: 'order-line', hidden: true });
+document.body.append(orderLine);
+function drawLine(x0: number, y0: number, x1: number, y1: number) {
+  const len = Math.hypot(x1 - x0, y1 - y0);
+  Object.assign(orderLine.style, { left: `${x0}px`, top: `${y0}px`, width: `${len}px`, transform: `rotate(${Math.atan2(y1 - y0, x1 - x0)}rad)` });
+  orderLine.hidden = false;
+}
 let pressTimer = 0;
 const LONG_PRESS = 320; // ms a finger rests before its drag boxes allies instead of moving the view
 const box = $('select-box');
@@ -2539,6 +2548,9 @@ canvas.addEventListener('pointermove', (e) => {
     return;
   }
   const moved = Math.hypot(e.clientX - p.sx, e.clientY - p.sy) > 10;
+  if (p.pointerType === 'mouse' && p.button === 2 && fighting && view.selected.size && !aiming && (lining || Math.hypot(e.clientX - p.sx, e.clientY - p.sy) > 18)) {
+    lining = true; drawLine(p.sx, p.sy, e.clientX, e.clientY); p.x = e.clientX; p.y = e.clientY; return;
+  }
   if (p.pointerType === 'mouse' && p.button === 0 && !twoFinger && fighting && moved && !aiming) boxing = true;
   else if (p.pointerType !== 'mouse' && !panning && !twoFinger && !boxing && moved) { panning = true; clearTimeout(pressTimer); } // one finger moves the view
   if (panning) { view.pan(e.clientX - p.x, e.clientY - p.y); coachSaw.looked = true; }
@@ -2554,12 +2566,12 @@ canvas.addEventListener('pointerup', (e) => {
   const p = pointers.get(e.pointerId);
   pointers.delete(e.pointerId);
   clearTimeout(pressTimer);
-  const wasTwo = twoFinger, wasPan = panning, wasBox = boxing;
-  if (!pointers.size) { twoFinger = false; panning = false; boxing = false; box.hidden = true; }
+  const wasTwo = twoFinger, wasPan = panning, wasBox = boxing, wasLine = lining;
+  if (!pointers.size) { twoFinger = false; panning = false; boxing = false; box.hidden = true; lining = false; orderLine.hidden = true; }
   if (!p || wasTwo || wasPan) return;
   if (p.pointerType === 'mouse') {
     if (aiming) { if (p.button === 0 && fighting && view.selected.size) command(e.clientX, e.clientY, aiming); aim(null); return; }
-    if (p.button === 2) { if (fighting && view.selected.size) command(e.clientX, e.clientY); return; }
+    if (p.button === 2) { if (fighting && view.selected.size) { if (!(wasLine && lineCommand(p.sx, p.sy, e.clientX, e.clientY))) command(e.clientX, e.clientY); } return; }
     if (p.button === 0) {
       if (wasBox) boxSelect(p.sx, p.sy, e.clientX, e.clientY);
       else selectAt(e.clientX, e.clientY);
@@ -2570,7 +2582,7 @@ canvas.addEventListener('pointerup', (e) => {
   if (wasBox && Math.hypot(e.clientX - p.sx, e.clientY - p.sy) > 10) return boxSelect(p.sx, p.sy, e.clientX, e.clientY);
   tap(e.clientX, e.clientY);
 });
-canvas.addEventListener('pointercancel', (e) => { clearTimeout(pressTimer); pointers.delete(e.pointerId); if (!pointers.size) { twoFinger = panning = boxing = false; box.hidden = true; } });
+canvas.addEventListener('pointercancel', (e) => { clearTimeout(pressTimer); pointers.delete(e.pointerId); if (!pointers.size) { twoFinger = panning = boxing = lining = false; box.hidden = true; orderLine.hidden = true; } });
 canvas.addEventListener('wheel', (e) => { e.preventDefault(); view.zoom(e.deltaY < 0 ? 1.1 : 1 / 1.1); coachSaw.looked = true; }, { passive: false });
 
 const allies = () => battle.units.filter((u) => u.side === 'ally' && !u.fallen);
@@ -2636,6 +2648,17 @@ function command(x: number, y: number, mode?: Aim) {
   }
   coachSaw.ordered = true;
   ripple(x, y, foe ? 'foe' : '');
+  return true;
+}
+/** 선 대형: the line's two ends on the ground; the chosen allies spread along it, facing away from it toward the foe. */
+function lineCommand(x0: number, y0: number, x1: number, y1: number) {
+  const a = view.pick(x0, y0), c = view.pick(x1, y1);
+  if (!a || !c) return false;
+  matchPace(battle, [...view.selected], paceOn);
+  lineOrder(battle, [...view.selected], a, c);
+  view.showMarker((a.x + c.x) / 2, (a.z + c.z) / 2, undefined, true);
+  coachSaw.ordered = true;
+  ripple(x0, y0, ''); ripple(x1, y1, '');
   return true;
 }
 /** A ring that spreads from where an order was given, so the finger knows it landed. */

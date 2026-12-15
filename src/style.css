@@ -6210,3 +6210,23 @@ button > img.tab-crest { vertical-align: 0; margin: 0; flex: none; }
   #begin .card-a .ca-name small { font-size: 11px; }
   #begin .card-a .ca-chip { font-size: 11px; line-height: 16px; padding: 0 6px; }
 }
+
+/* 게임 문장: the crown over the waves, above the title */
+#title-emblem { display: block; width: 104px; height: 104px; margin: 0 auto 10px; border-radius: 22px; box-shadow: 0 6px 22px rgba(0, 0, 0, 0.45), 0 0 0 2px rgba(214, 190, 130, 0.45); }
+@media (max-height: 560px) { #title-emblem { width: 64px; height: 64px; border-radius: 14px; margin-bottom: 4px; } }
+
+/* 업데이트 알림: a box in the middle of the screen, over everything, never beside the menu */
+body > #update-status { position: fixed; margin: 0; }
+body > #update-status:empty { display: none; }
+body > #update-status:not(:empty) {
+  z-index: 3000; left: 50%; top: 50%; transform: translate(-50%, -50%);
+  box-sizing: border-box; width: min(360px, calc(100vw - 32px)); padding: 14px 18px;
+  border: 1px solid #9b7948; border-radius: 10px; background: rgba(35, 29, 22, .97); color: #f0dfbd;
+  font-size: 15px; line-height: 1.45; text-align: center; overflow-wrap: anywhere; box-shadow: 0 6px 24px #000a;
+}
+
+/* 선 대형: the line a right-button drag draws, where the chosen allies will stand */
+#order-line { position: fixed; z-index: 40; height: 4px; margin-top: -2px; transform-origin: 0 50%; pointer-events: none; border-radius: 2px;
+  background: linear-gradient(90deg, #ffe08a, #e9b44c); box-shadow: 0 0 6px rgba(255, 210, 120, .7), 0 1px 2px #0008; }
+#order-line::before, #order-line::after { content: ''; position: absolute; top: -4px; width: 12px; height: 12px; border-radius: 50%; background: #ffe08a; box-shadow: 0 1px 3px #0009; }
+#order-line::before { left: -6px; } #order-line::after { right: -6px; }
