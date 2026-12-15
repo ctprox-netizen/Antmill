@@ -506,6 +506,16 @@ function setMode(b: Battle, mode: BattleMode) {
     // ...nor in the way up: clear of every ramp, so the palisade and the stores never shut a way onto the hill
     const ramps = [...b.island.tiles.values()].filter((t) => t.ramp >= 0).map(toWorld);
     const level = (x: number, z: number) => flat(x, z) && ramps.every((c) => Math.hypot(c.x - x, c.z - z) > 2.1) && [0, 1, 2, 3, 4, 5, 6, 7].every((k) => { const o = tileAt(b, x + Math.cos(k * 0.785) * 0.55, z + Math.sin(k * 0.785) * 0.55), t = tileAt(b, x, z)!; return !!o && (o.h === t.h || linked(o, t)); });
+    // ...nor across the way from the top of any ramp onto the hill to the flag: that lane is left open
+    const climbs = [...b.island.tiles.values()].filter((t) => {
+      if (t.ramp < 0 || t.h !== fort.h - 1) return false;
+      const top = b.island.tiles.get(key({ q: t.q + DIRS[t.ramp].q, r: t.r + DIRS[t.ramp].r }));
+      return !!top && top.h === fort.h && dist(top, fort) <= 4;
+    }).map(toWorld);
+    const lane = (x: number, z: number, r: number) => climbs.every((w) => {
+      const lx = f.x - w.x, lz = f.z - w.z, l2 = lx * lx + lz * lz || 1, k = Math.max(0, Math.min(1, ((x - w.x) * lx + (z - w.z) * lz) / l2));
+      return Math.hypot(x - w.x - lx * k, z - w.z - lz * k) > r + MODE.laneClear;
+    });
     const front0 = Math.atan2(dz, dx);
     const all = b.waves.flatMap((w, i) => w.map((k, j) => ({ k, tier: b.tiers[i][j] })));
     const units = all.map(({ k, tier }) => { const u = addUnit(b, 'enemy', k, fort, false, 0, FOES.tierPower ** (tier - 1) * FOES.might); u.tier = tier; return u; });
@@ -536,18 +546,18 @@ function setMode(b: Battle, mode: BattleMode) {
     let gr = MODE.stakeRing, ga = 0;
     if (way) { ga = ((Math.atan2(way.z - f.z, way.x - f.x) - front0) * 180) / Math.PI; gr = Math.min(MODE.stakeRing, Math.hypot(way.x - f.x, way.z - f.z) - 1.7); }
     const g = at(ga, gr), tx = -Math.sin(g.a), tz = Math.cos(g.a);
-    const gateFits = flat(g.x, g.z) && [-1, 1].every((s) => flat(g.x + tx * s * MODE.gatePost, g.z + tz * s * MODE.gatePost));
+    const gateFits = flat(g.x, g.z) && [-1, 1].every((s) => flat(g.x + tx * s * MODE.gatePost, g.z + tz * s * MODE.gatePost) && lane(g.x + tx * s * MODE.gatePost, g.z + tz * s * MODE.gatePost, MODE.postRadius + 0.3 - MODE.laneClear));
     if (gateFits) {
       b.props.push({ x: g.x, z: g.z, r: 0, kind: 'gate', turn: -g.a });
       for (const s of [-1, 1]) b.props.push({ x: g.x + tx * s * MODE.gatePost, z: g.z + tz * s * MODE.gatePost, r: MODE.postRadius, kind: 'post', turn: 0 });
     }
     for (const deg of [-90, -62, -36, 36, 62, 90]) {
       const { a, x, z } = at(ga + deg);
-      if (level(x, z)) b.props.push({ x, z, r: MODE.stakeRadius, kind: Math.abs(deg) === 90 ? 'corner' : 'stakes', turn: -a });
+      if (level(x, z) && lane(x, z, MODE.stakeRadius)) b.props.push({ x, z, r: MODE.stakeRadius, kind: Math.abs(deg) === 90 ? 'corner' : 'stakes', turn: -a });
     }
     [[122, 'crate'], [-122, 'barrel'], [152, 'crate'], [-152, 'crate'], [180, 'barrel']].forEach(([deg, kind], i) => {
       const a = front0 + (((deg as number) + ga) * Math.PI) / 180, x = f.x + Math.cos(a) * MODE.crateRing, z = f.z + Math.sin(a) * MODE.crateRing;
-      if (level(x, z)) b.props!.push({ x, z, r: MODE.crateRadius, kind: kind as 'crate' | 'barrel', turn: i * 0.7 });
+      if (level(x, z) && lane(x, z, MODE.crateRadius)) b.props!.push({ x, z, r: MODE.crateRadius, kind: kind as 'crate' | 'barrel', turn: i * 0.7 });
     });
     b.wave = b.waves.length;
   }
