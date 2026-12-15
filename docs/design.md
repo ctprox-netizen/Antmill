@@ -475,3 +475,4 @@ The formation is set with a 진형 button beside 전체 in the battle cards, for
 - 0.164.0 openPromotion: PROMOTIONS[kind] 전부 카드로, promotions()에 없는 건 .locked(회색, '경험치 부족 xp / cost'), 두 번 눌러도 승급 안 함.
 - 0.165.0 lair north: LAIR_RAMP_GAP 3으로 단마다 비탈(우회 비율 중앙 1.89→1.18), LAIR_LANDING [7,10] 상륙 지점. view.spawnMarks: 남은 웨이브 출현지 .spawn-mark(화면 밖이면 가장자리 화살표). wave-warn 가장자리 clamp에 라벨 폭 반영. bg-mute 한 줄.
 - 0.165.1 #end .recruit 패딩 8px 6px(선택 테두리·taken 확대 안 잘림), hero-card 이름 밝은 색, 초상 48px.
+- 0.166.0 ROUTE.rows 12, ROUTE.pace 8: routeStage를 장 안 전투 순번을 pace 단계로 늘려 매핑(첫 전투·보스 난도 동일). restRows [3,10], shopRow 6, GOAL.row 7, equipmentTierForRow 6/10, RELIC_DROP.lateRow 10. 전투 시작 musterSquads 후 form 'base'.

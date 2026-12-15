@@ -18,7 +18,7 @@ const paths = (r: Route) => {
 test('every place can be reached and leads on to the general', () => {
   for (let seed = 1; seed <= 200; seed++) {
     const r = makeRoute(seed, 1);
-    assert.equal(r.rows.length, 10, 'chapter has at most ten rows including the general');
+    assert.equal(r.rows.length, ROUTE.rows, 'chapter has its rows including the general');
     assert.equal(r.rows.length, ROUTE.rows);
     assert.deepEqual(r.rows.at(-1)!.map((p) => p.type), ['boss']);
     assert.ok(r.rows[0].length >= 2, `seed ${seed} starts with one choice`);
@@ -120,7 +120,7 @@ test('the opening gives a three-recruit army breathing room, then enemy numbers 
   assert.deepEqual(WAVES.base, [1, 2, 3]);
   assert.deepEqual(wavesFor(1), [1, 2, 3]);
   assert.deepEqual(wavesFor(7), [4.9, 5.9, 6.9]);
-  assert.deepEqual(ROUTE.restRows, [3, 8], 'first guaranteed village is the fourth route step');
+  assert.deepEqual(ROUTE.restRows, [3, 10], 'first guaranteed village is the fourth route step, the last just before the general');
 });
 
 test('the sixth step always holds one shop: a village or a peddler', () => {

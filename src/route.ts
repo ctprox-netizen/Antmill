@@ -16,13 +16,15 @@ export interface Route { chapter: number; rows: Place[][]; row: number; col: num
 export const routeStage = (route: Pick<Route, 'chapter' | 'row'>): number => {
   const restBefore = ROUTE.restRows.filter((restRow) => restRow < route.row).length;
   const fightingSteps = ROUTE.rows - ROUTE.restRows.length;
-  return Math.max(1, (route.chapter - 1) * fightingSteps + route.row + 1 - restBefore);
+  const step = Math.max(1, route.row + 1 - restBefore); // the fight's place in this chapter, 1..fightingSteps
+  // stretched onto the chapter's climb of ROUTE.pace steps: the first and last fights as hard as ever, more of them between
+  return (route.chapter - 1) * ROUTE.pace + 1 + ((Math.min(step, fightingSteps) - 1) * (ROUTE.pace - 1)) / (fightingSteps - 1);
 };
 /** The island a host is drawn as: the stage itself in the first chapter; later, a fresh climb from FOES.laterFrom. */
 export const hostStage = (route: Pick<Route, 'chapter' | 'row'>): number => {
   const n = routeStage(route);
   if (route.chapter <= 1) return n;
-  const local = n - (route.chapter - 1) * (ROUTE.rows - ROUTE.restRows.length);
+  const local = n - (route.chapter - 1) * ROUTE.pace;
   return FOES.laterFrom + Math.max(0, local - 1) * FOES.laterStep;
 };
 export const realmOf = (route: Pick<Route, 'realm'>): Realm => route.realm ?? 'dead';

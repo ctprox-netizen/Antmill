@@ -411,11 +411,12 @@ export const wavesFor = (n: number) => WAVES.base.map((b, i) => b + (n - 1) * WA
 
 /** The route map of a chapter: steps of places to pick from, left to right, then the general alone. */
 export const ROUTE = {
-  rows: 10, // 9 selectable steps and the general
+  rows: 12, // 11 selectable steps and the general
+  pace: 8, // the fighting steps a chapter's foes climb over: a longer route stretches the same climb over more steps, never past it
   lanes: 6,
   walkers: 5, // paths drawn across the grid; where they meet, the map joins, where they part, it branches
-  restRows: [3, 8], // fourth step: early recruiting village; ninth: final village before the general
-  shopRow: 5, // sixth step: one of its places is sure to be a village or a peddler
+  restRows: [3, 10], // fourth step: early recruiting village; eleventh: final village before the general
+  shopRow: 6, // seventh step: one of its places is sure to be a village or a peddler
   eliteFrom: 3, // elites can appear from the fourth step
   eliteShare: 0.16, // of the places from eliteFrom on; about one in seven there is an elite
   villageShare: 0.08,
@@ -503,7 +504,7 @@ export const HUTS = {
 };
 
 export const GOAL = {
-  row: 6, // the seventh step: the chapter's special objective after the early village
+  row: 7, // the eighth step: the chapter's special objective after the early village
   sealTime: 5, // seconds an ally must stand on a grave with no foe close to seal it
   sealReach: 1.8, sealGuard: 2.5, // a little more forgiving to occupy; nearby enemies still contest it
   sealEvery: 5, // one of the dead every few seconds, from each open grave in turn, for as long as any stands open
@@ -770,7 +771,7 @@ export const RELIC_LIST = Object.keys(RELICS) as RelicId[];
 /** Where relics come from, and how likely each tier is (1, 2, 3). Tuned so a run finds about three, and a third-tier one about one run in four. */
 export const RELIC_DROP = {
   battle: 0.4, battleTiers: [0.9, 0.1, 0], // a plain island won: now and then one, nearly always common
-  eliteOffer: 3, eliteTiers: [0.5, 0.42, 0.08], eliteTiersLate: [0.3, 0.5, 0.2], lateRow: 8, // an elite: choose one of three, richer late in the chapter
+  eliteOffer: 3, eliteTiers: [0.5, 0.42, 0.08], eliteTiersLate: [0.3, 0.5, 0.2], lateRow: 10, // an elite: choose one of three, richer late in the chapter
   merchantWares: 2, merchantTiers: [0.6, 0.35, 0.05], price: [0, 50, 90, 160],
   ruinsTiers: [0.7, 0.3, 0], ruinsGold: 50,
   contractGold: 15, ledgerGold: 30, ledgerNoRoom: 60, bellGold: 10, levyOff: 10,
