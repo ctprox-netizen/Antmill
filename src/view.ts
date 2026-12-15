@@ -382,7 +382,7 @@ export class View {
     if (b.flag) {
       const f = b.flag, y = groundAt(b.island, f.x, f.z) + 0.04;
       this.world.add(banner(b.island, f, b.realm));
-      for (const o of b.props ?? []) this.world.add(fortProp(b.island, o, this.assets.build));
+      for (const o of b.props ?? []) if (o.kind !== 'post') this.world.add(fortProp(b.island, o, this.assets.build));
       const rim = new THREE.Mesh(new THREE.RingGeometry(MODE.flagReach - 0.08, MODE.flagReach, 40).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: GOLD, transparent: true, opacity: 0.7, depthWrite: false }));
       const fill = new THREE.Mesh(new THREE.CircleGeometry(MODE.flagReach - 0.08, 40).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: GOLD, transparent: true, opacity: 0.35, depthWrite: false }));
       rim.position.set(f.x, y, f.z); fill.position.set(f.x, y + 0.005, f.z); fill.scale.setScalar(0.001);
@@ -1686,11 +1686,11 @@ function cart(island: Island, at: { x: number; z: number }, model: GLTF) {
 }
 
 /** 진지 돌파: a palisade section (sharpened logs leaning out, lashed to two rails), or a crate or barrel of stores. */
-function fortProp(island: Island, o: { x: number; z: number; kind: 'stakes' | 'crate' | 'barrel'; turn: number }, model: GLTF) {
+function fortProp(island: Island, o: { x: number; z: number; kind: 'stakes' | 'corner' | 'gate' | 'post' | 'crate' | 'barrel'; turn: number }, model: GLTF) {
   const k = Math.abs(Math.round(o.x * 11 + o.z * 17));
   let g: THREE.Group;
-  if (o.kind === 'stakes') {
-    g = piece(model, k % 3 ? 'palisade' : 'palBroken', { len: 1.5 });
+  if (o.kind === 'stakes' || o.kind === 'corner' || o.kind === 'gate') {
+    g = piece(model, o.kind === 'gate' ? 'gate' : o.kind === 'corner' ? 'palCorner' : k % 3 ? 'palisade' : 'palBroken', { len: 1.5 });
     g.rotation.y = o.turn - Math.PI / 2;
   } else {
     g = o.kind === 'barrel' ? piece(model, 'barrels', { len: 0.85 }) : k % 2 ? piece(model, 'crates', { h: 0.8 }) : piece(model, 'sacks', { len: 0.8 });
