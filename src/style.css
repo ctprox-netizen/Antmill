@@ -6189,3 +6189,6 @@ html.app #toast.battle-toast { top: 14vh !important; }
 #vol-pick label.bg-mute input[type="checkbox"] { width: 20px; height: 20px; accent-color: #d9a441; justify-self: start; }
 #vol-pick label.bg-mute output { font-size: 12px; opacity: .8; }
 #setup.sheet.wide #squads .sortie .slots, #setup.sheet.wide #squads .slots { display: flex; flex-wrap: wrap; gap: 7px; align-content: flex-start; }
+/* the codex's people tabs: mark and name lined up on the left */
+#codex #codex-sub button:has(> img.tab-crest) { display: flex; align-items: center; justify-content: flex-start; gap: 10px; padding-left: 16px; text-align: left; }
+#codex #codex-sub button > img.tab-crest { vertical-align: 0; margin: 0; flex: none; }
