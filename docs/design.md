@@ -457,3 +457,4 @@ The formation is set with a 진형 button beside 전체 in the battle cards, for
 - 0.147.1 식물 배치: SPACE(gap 1.05, 같은 종류 1.5) 최소 간격 격자 검사, 타일 순서 섞기, 사인파 3개 patch 필드로 군락/빈터(확률 patch^1.6×1.5).
 - 0.148.0 나무·바위(public/models/nature.glb 326KB: Tripo 시트 2장 분리, 노드 12개). 예전 tree/trees/rock.glb, 절차형 나무 꼭대기, scatter 삭제. flora.ts swaying(): 노드별 InstancedMesh에 흔들림 재질 공유(WIND_U), 텍스처마다 재질 복제. flexGeometry는 meshopt 양자화 좌표(정수 정규화)를 Float32로 풀어서 이동(안 풀면 -1..1 밖이 잘려 나무가 판처럼 납작해짐). 지역별 TREES/ROCKS 표, 자갈은 타일 수×0.05.
 - 0.149.0 모닥불 진지(2장): FeatureKind 'bonfire'(FOOT r 0.4), 북방만, BONFIRE.count(coast·town 2, 그 외 1), 캠프·무덤 3칸 이상·서로 7 이상 떨어진 열린 타일. warmth(): 0.5초마다 BONFIRE.reach 2.6 안의 양측(장군 제외) 최대 체력 2%/초 회복. 모닥불 곁 아군 사격은 fire 이벤트+화상(burnDps 3×power, 2초, 번짐 없음). 뷰: campfire 모델 1.3, 불꽃 콘 4개(가산 합성)+PointLight+범위 링. 천막은 해안 타일 제외, decor 소품은 반경 0.45 여섯 점이 모두 땅일 때만.
+- 0.149.1 보스전: genDown 종료 제거. 보스섬도 웨이브 다 나오고 적 전멸해야 승리(남은 적 일괄 쓰러짐·도주 처리는 목표 달성 시에만).

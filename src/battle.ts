@@ -944,12 +944,12 @@ export function step(b: Battle, dt: number) {
 
   const foes = b.units.some((u) => alive(u) && u.side === 'enemy');
   const g = b.goal ? goalState(b) : b.mode ? modeState(b) : null;
-  const genDown = b.boss && b.units.some((u) => u.gen && u.fallen); // the general down: the dead it held together fall apart
+  // a boss island ends like any other: the boss down is not enough, every foe must fall
   if (!b.units.some((u) => alive(u) && u.side === 'ally') || g?.lost) end(b, false);
-  else if (genDown || (g ? g.done : !foes && b.wave >= b.waves.length)) {
+  else if (g ? g.done : !foes && b.wave >= b.waves.length) {
     // 주술사 사냥: with the last marked shaman down the rest of the dead crumble
-    // 북방: with the jarl down (or the goal won) the raiders left take to the boats
-    if (g || genDown) for (const u of b.units) if (alive(u) && u.side === 'enemy') { u.fallen = true; if (b.realm !== 'dead' && UNITS[u.kind].flees) { u.fled = true; b.events.push({ type: 'fled', id: u.id }); } else { u.hp = 0; b.events.push({ type: 'fall', id: u.id }); } }
+    // 북방: with the goal won the raiders left take to the boats
+    if (g) for (const u of b.units) if (alive(u) && u.side === 'enemy') { u.fallen = true; if (b.realm !== 'dead' && UNITS[u.kind].flees) { u.fled = true; b.events.push({ type: 'fled', id: u.id }); } else { u.hp = 0; b.events.push({ type: 'fall', id: u.id }); } }
     end(b, true);
   }
 }
