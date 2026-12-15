@@ -1114,6 +1114,8 @@ function drawMap() {
     // The footer is deliberately minimal: place name, enemy unit portraits, and the move action.
     const activate = () => {
       if (current && isCombatPlace(p) && !p.cleared) { showSetup(true); return; }
+      // the place the army stands at: a village, a camp, a stop on the road can be gone back into till the army moves on
+      if (current && !isCombatPlace(p)) { if (p.type === 'village') showVillage(p); else showStop(p); return; }
       if (!reachable) return;
       if (!army.heroes.length && r.row < 0) { pendingStartCol = i; showBegin(); }
       else enter(i);

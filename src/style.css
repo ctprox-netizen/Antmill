@@ -6368,3 +6368,17 @@ body > #update-status:not(:empty) {
   -webkit-text-stroke: 4px #1e1206; paint-order: stroke fill; text-shadow: 0 1px 2px rgba(0,0,0,.6); cursor: pointer;
 }
 #setup #squads .slot button.equipment-mark:hover { color: #fff0b8; }
+
+/* PC 출전 편성: the foes to meet keep to one row, however many kinds; each card gives way a little rather than wrapping out of the panel */
+@media (min-width:1100px) and (min-height:650px) and (pointer:fine) {
+  #setup.sheet.wide #squads .foes-panel { overflow: hidden; }
+  #setup.sheet.wide #squads .foes-panel .foe-row { flex-wrap: nowrap; gap: 8px; min-width: 0; }
+  #setup.sheet.wide #squads .foes-panel .foe { flex: 0 1 88px; min-width: 0; width: auto; padding: 5px 4px; }
+  #setup.sheet.wide #squads .foes-panel .foe img { width: 56px; height: 56px; max-width: 100%; object-fit: contain; }
+  #setup.sheet.wide #squads .foes-panel .foe b { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+}
+
+/* PC: the boss's health along the bottom, just above the squad cards, clear of the 진형 cards and the ribbon at the top */
+@media (pointer: fine) and (min-width: 900px) {
+  #hud #boss-bar { top: auto !important; bottom: var(--boss-bar-bottom, 178px); z-index: 6; }
+}
