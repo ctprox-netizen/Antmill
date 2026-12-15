@@ -174,10 +174,14 @@ export interface Battle {
   nextBatch?: number;
   shrine?: { x: number; z: number; tile: Tile; hp: number; max: number }; // 거점 사수: the chapel
   huts?: Hut[]; // 오두막
+  features?: Feature[]; // 지형물: stone walls, fallen logs, a watchtower, a raiders' tent (solid, set by the island)
   powers?: (number | undefined)[][]; // 테스트 전투: a strength for some in waves, in place of the dead's own (a soldier on their side fights as itself)
 }
 
 /** elite: true, or which kind of elite island (its own mix of the dead, and a captain in the last wave). */
+export type FeatureKind = 'wall' | 'wallCorner' | 'log' | 'logCross' | 'tower' | 'tent';
+export interface Feature { kind: FeatureKind; x: number; z: number; turn: number; parts: { x: number; z: number; r: number }[] }
+
 /** The dead an island will send, decided before the army sets out: what the map scouts and the fight then brings. */
 export interface Host { waves: UnitKind[][]; tiers: number[][] }
 /**
@@ -248,6 +252,7 @@ export function startBattle(island: Island, army: Army, seed: number, boss = fal
   if (goal) setGoal(b, goal, mixRand);
   else if (mode && !boss && !elite) setMode(b, mode);
   if (!goal && !boss && b.mode !== 'breach' && b.mode !== 'escort') setHuts(b, mixRand);
+  setFeatures(b);
   return b;
 }
 
@@ -277,6 +282,59 @@ function musterSquads(b: Battle) {
 }
 
 /** 오두막: a few homes between the camp and the graves, apart from each other. */
+/** 지형물 per field: how many of each (a fraction is a chance of one). The raiders pitch a tent where they came ashore. */
+const FEATURES: Record<Field, Partial<Record<FeatureKind, number>>> = {
+  coast: { wall: 1, log: 1, tower: 0.35 },
+  plain: { wall: 2, log: 0.5, tower: 0.35 },
+  openfield: { wall: 1, tower: 0.25 },
+  meadow: { wall: 2, log: 1, tower: 0.3 },
+  pass: { wallCorner: 1, wall: 1, log: 0.5, tower: 0.25 },
+  forest: { log: 3, logCross: 1, tower: 0.2 },
+  marsh: { log: 2, logCross: 0.5 },
+  town: {},
+};
+/** Each kind's solid footprint along its length (x), as circles: offset, radius. */
+const FOOT: Record<FeatureKind, [number, number][]> = {
+  wall: [[-0.5, 0.2], [0, 0.2], [0.5, 0.2]],
+  wallCorner: [[0, 0.45]],
+  log: [[-0.5, 0.22], [0, 0.24], [0.5, 0.22]],
+  logCross: [[-0.5, 0.26], [0, 0.3], [0.5, 0.26]],
+  tower: [[0, 0.6]],
+  tent: [[0, 0.6]],
+};
+
+function setFeatures(b: Battle) {
+  const r = rng(b.island.seed * 977 + 5), isl = b.island;
+  const keep = new Set<Tile>();
+  const near = (t: Tile, n: number) => { for (const o of isl.tiles.values()) if (dist(o, t) <= n) keep.add(o); };
+  near(isl.camp, 1);
+  for (const g of isl.graves) near(g, 1);
+  if (b.shrine) near(b.shrine.tile, 1);
+  if (b.flag) near(b.flag.tile, 2);
+  for (const h of b.huts ?? []) keep.add(h.tile);
+  for (const p of b.cart?.path ?? []) { const t = tileAt(b, p.x, p.z); if (t) near(t, 0); }
+  const open = [...isl.tiles.values()].filter((t) => !keep.has(t) && !t.tree && !t.wall && !t.mud && t.ramp < 0 && !t.coast);
+  const out: Feature[] = [];
+  const put = (kind: FeatureKind, pool: Tile[]) => {
+    for (let tries = 0; tries < 12 && pool.length; tries++) {
+      const t = pool[Math.floor(r() * pool.length)], c = toWorld(t), turn = r() * Math.PI;
+      const ox = (r() - 0.5) * 0.5, oz = (r() - 0.5) * 0.5, x = c.x + ox, z = c.z + oz;
+      const parts = FOOT[kind].map(([d, rad]) => ({ x: x + Math.cos(turn) * d, z: z + Math.sin(turn) * d, r: rad }));
+      if (!parts.every((p) => tileAt(b, p.x + (p.x - x) * 0.6, p.z + (p.z - z) * 0.6) === t)) continue; // all of it on its own tile
+      out.push({ kind, x, z, turn, parts });
+      pool.splice(pool.indexOf(t), 1);
+      return;
+    }
+  };
+  for (const [kind, n] of Object.entries(FEATURES[isl.field]) as [FeatureKind, number][])
+    for (let k = n; k > 0; k--) if (k >= 1 || r() < k) put(kind, open);
+  if (b.realm !== 'dead' && isl.graves.length) { // the raiders' tent, a little inland of where the first boat comes in
+    const g = isl.graves[0];
+    put('tent', [...isl.tiles.values()].filter((t) => dist(t, g) === 2 && !t.tree && !t.wall && t.ramp < 0 && !keep.has(t) || (dist(t, g) === 2 && t.coast && !t.tree && !t.wall && t.ramp < 0)));
+  }
+  if (out.length) b.features = out;
+}
+
 function setHuts(b: Battle, r: () => number) {
   const { camp, graves } = b.island, n = HUTS.count[0] + Math.floor(r() * (HUTS.count[1] - HUTS.count[0] + 1));
   // Only place huts on ground reachable from camp; keep a clear gap between homes.
@@ -1375,6 +1433,7 @@ function solidsNear(b: Battle, x: number, z: number): { x: number; z: number; r:
   const out: { x: number; z: number; r: number }[] = t?.tree ? [{ ...propAt(t), r: BATTLE.treeRadius }] : hut ? [{ x: hut.x, z: hut.z, r: HUTS.radius }] : [];
   // 진지 돌파's palisade and stores; 호송's cart, wherever it has rolled
   if (b.props) for (const o of b.props) if (Math.abs(o.x - x) < 1.3 && Math.abs(o.z - z) < 1.3) out.push(o);
+  if (b.features) for (const f of b.features) if (Math.abs(f.x - x) < 1.8 && Math.abs(f.z - z) < 1.8) out.push(...f.parts);
   if (b.cart && b.shrine && b.shrine.hp > 0 && Math.abs(b.shrine.x - x) < 1.6 && Math.abs(b.shrine.z - z) < 1.6) out.push({ x: b.shrine.x, z: b.shrine.z, r: MODE.cartRadius });
   return out;
 }
