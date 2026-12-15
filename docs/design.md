@@ -469,3 +469,4 @@ The formation is set with a 진형 button beside 전체 in the battle cards, for
 - 0.158.0 난이도 하향: FOES.count 0.9→0.8, generalFirst 0.9→0.8, ROUTE.bossCrowd 0.92→0.85, TACTICS from 3→4·twoFrom 6→7·none 0.2→0.35·two 0.4→0.2·cleaveDmg 0.8→0.6, MODES ring·escort crowd 1.4→1.25, GOAL.crowd.hold 1.45→1.3, CAMPAIGN goldWin 30→40·goldPerKill 3→4, injury 0.75→0.8. 봇 시뮬(전투 우선, 목표 전투 제외, 30판): 1장 전투 금 약 300→400, 고용 지출 약 235→310, 봇 1장 클리어 0~1→0~2판(봇은 여전히 보스에서 막힘; 사람 기준 판단 아님).
 - 0.159.0 지도에서 현재 칸(전투 아닌 곳)을 다시 고르면 village는 showVillage, 나머지는 showStop으로 재입장(마을 고용판·장비, 상인 wares, stock은 place에 저장돼 중복 없음). PC 편성 foes-panel .foe-row nowrap, 카드 flex 0 1 88px·이미지 56px.
 - 0.160.0 PC(pointer:fine, 폭 900 이상) #boss-bar를 top 대신 bottom 172px(부대 카드 위)로 이동.
+- 0.161.0 지도 마을 정보 카드에 repLine(origin): 낯섦이면 '친밀도: 낯섦 (n/3) · 3이면 호의: 고용비 -10', 호의면 할인만, noble은 귀한 손님.
