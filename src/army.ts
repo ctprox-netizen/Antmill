@@ -175,7 +175,7 @@ export function hireBoard(army: Army, village: Place): (HireSlot | null)[][] {
     return Array.from({ length: HIRE.cols }, (_, c) => (c < kinds.length ? { origin: o, kind: kinds[c] } : null));
   });
   // 2장 북방: always one or two retainers of the fjord lord's house, dear, in a row of their own under the three peoples
-  if (realmOf(army.route) === 'north') {
+  if (realmOf(army.route) !== 'dead') {
     const n = HIRE.nobleMin + Math.floor(army.rand() * (HIRE.nobleMax - HIRE.nobleMin + 1));
     village.slots.push(Array.from({ length: HIRE.cols }, (_, c) => (c < n ? { origin: 'noble' as Origin, kind: ORIGINS.noble.recruit } : null)));
   }
@@ -500,7 +500,7 @@ export function settle(army: Army, res: BattleResult, boss: boolean, elite = fal
   // past the chapter's goal the army grows again: the room for the retainer is counted after that
   const grown = res.won && !!goal && army.route.chapter >= 2, after = capsAt(army.route.chapter, GOAL.row + 1);
   const room = grown ? army.soldiers.length < armyCap(army) - capsOf(army).army + after.army : hasRoom(army);
-  const noble = res.won && goal && realmOf(army.route) === 'north' ? (room ? ORIGINS.noble.recruit : 'full') : undefined;
+  const noble = res.won && goal && realmOf(army.route) !== 'dead' ? (room ? ORIGINS.noble.recruit : 'full') : undefined;
   if (noble && noble !== 'full') addRecruit(army, noble);
   if (grown) fillMuster(army, after.muster);
   // spoils: an elite's to choose from, now and then one from a plain island

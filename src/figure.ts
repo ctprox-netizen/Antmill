@@ -6,9 +6,14 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { HERO_LOOKS, UNITS, treeKind, type UnitKind } from './data.ts';
 
 const GOLD = '#e8c14a', STEEL = '#c9ced6', DARK = '#2a2830', WOOD = '#7a5532', SKIN = '#e9c7a0', BONE = '#ede6d6';
-type Helm = 'kettle' | 'great' | 'crest' | 'fur' | 'horned' | 'hood' | 'cap' | 'skull' | 'crown' | 'bare';
-type Weapon = 'staff' | 'javelins' | 'swordbow' | 'spear' | 'pike' | 'axe' | 'bigaxe' | 'axes' | 'dagger' | 'daggers' | 'bow' | 'longbow' | 'crossbow' | 'sword' | 'greatsword' | 'mace';
-interface Spec { body: string; trim: string; helm: Helm; weapon: Weapon; shield?: 'kite' | 'round' | 'tower' | 'spiked'; cape?: string; gold?: boolean; size: number; horse?: string; barding?: boolean; plume?: string; house?: string }
+type Helm = 'kettle' | 'great' | 'crest' | 'fur' | 'horned' | 'hood' | 'cap' | 'skull' | 'crown' | 'bare' | 'turban' | 'sallet';
+type Weapon = 'staff' | 'javelins' | 'swordbow' | 'spear' | 'pike' | 'axe' | 'bigaxe' | 'axes' | 'dagger' | 'daggers' | 'bow' | 'longbow' | 'crossbow' | 'sword' | 'greatsword' | 'mace' | 'scimitar' | 'scimitars' | 'warhammer' | 'drum' | 'banner';
+interface Spec { body: string; trim: string; helm: Helm; weapon: Weapon; shield?: 'kite' | 'round' | 'tower' | 'spiked' | 'buckler' | 'rect'; cape?: string; gold?: boolean; size: number; horse?: string; barding?: boolean; plume?: string; house?: string;
+  metal?: string; // helm and blade colour, in place of steel (the iron kingdom's blackened iron)
+  sash?: string; veil?: string; // 남방: a cloth sash at the waist, a cloth across the face
+  tabard?: string; plate?: boolean; // 서방: a surcoat with the kingdom's bar, plate on the shoulders
+  light?: boolean; // a light, long-legged desert horse
+}
 
 // coast: blue, steel helmets, spears and crossbows / mountain: red-brown, beards, axes / forest: green-purple, hoods, bows and knives
 const SPECS: Record<UnitKind, Spec> = {
@@ -87,6 +92,34 @@ const SPECS: Record<UnitKind, Spec> = {
   huscarl: { body: '#33363c', trim: '#b8322a', helm: 'great', weapon: 'bigaxe', shield: 'round', cape: '#8a1c1a', size: 0.88 },
   hornblower: { body: '#5c4a3a', trim: '#c8a040', helm: 'fur', weapon: 'staff', cape: '#7a2a26', size: 0.72 },
   jarl: { body: '#2c2e34', trim: '#c8a040', helm: 'crest', weapon: 'bigaxe', shield: 'round', cape: '#a01e1a', gold: true, size: 1.08 },
+  // 붉은 모래 연맹: sand and ochre cloth, dark red-brown leather, wrapped heads, curved blades, small round shields, light horses
+  sandLevy: { body: '#c9a46a', trim: '#7a3a22', helm: 'turban', weapon: 'spear', shield: 'buckler', size: 0.72, sash: '#8a2e1e' },
+  scimitar: { body: '#c79a5c', trim: '#6e2e1c', helm: 'turban', weapon: 'scimitar', size: 0.74, sash: '#a33a22' },
+  twinScimitar: { body: '#b8864a', trim: '#5e2416', helm: 'turban', weapon: 'scimitars', cape: '#a33a22', size: 0.8, sash: '#c0532c', veil: '#7a2a1a' },
+  gladiator: { body: '#8e5a34', trim: '#4a1c10', helm: 'turban', weapon: 'scimitar', shield: 'buckler', cape: '#8a1e14', gold: true, size: 0.9, sash: '#d8a040', veil: '#4a1c10' },
+  javScout: { body: '#d0ac74', trim: '#7a3a22', helm: 'turban', weapon: 'javelins', shield: 'buckler', size: 0.7, sash: '#b0442a' },
+  sandJavelin: { body: '#c49a60', trim: '#6e2e1c', helm: 'turban', weapon: 'javelins', cape: '#c0752c', size: 0.78, sash: '#8a2e1e', veil: '#c0752c' },
+  heatJavelin: { body: '#a8703c', trim: '#4a1c10', helm: 'turban', weapon: 'javelins', shield: 'buckler', cape: '#d0602a', gold: true, size: 0.86, sash: '#d8a040', veil: '#8a1e14' },
+  horseScout: { body: '#cfa86e', trim: '#7a3a22', helm: 'turban', weapon: 'spear', size: 0.72, horse: '#c8a070', light: true, sash: '#b0442a' },
+  horseRaider: { body: '#b8864a', trim: '#5e2416', helm: 'turban', weapon: 'scimitar', shield: 'buckler', cape: '#a33a22', size: 0.74, horse: '#8a5a32', light: true, sash: '#c0532c', veil: '#5e2416' },
+  desertCavalry: { body: '#8e5a34', trim: '#4a1c10', helm: 'turban', weapon: 'spear', shield: 'buckler', cape: '#8a1e14', gold: true, size: 0.78, horse: '#e6d6b8', light: true, barding: true, sash: '#d8a040', veil: '#4a1c10' },
+  sandGuard: { body: '#7a4a2c', trim: '#3a160c', helm: 'turban', weapon: 'scimitar', shield: 'round', cape: '#6e1a12', gold: true, size: 0.9, sash: '#d8a040', veil: '#3a160c' },
+  warDrummer: { body: '#c9a46a', trim: '#7a3a22', helm: 'turban', weapon: 'drum', cape: '#b0442a', size: 0.72, sash: '#d8a040' },
+  sandLord: { body: '#6a3a22', trim: '#d8a040', helm: 'turban', weapon: 'scimitar', shield: 'round', cape: '#a01e14', gold: true, size: 1.0, horse: '#f0e4cc', light: true, barding: true, sash: '#d8a040', veil: '#2a0e08', plume: '#f0e4cc' },
+  // 잿빛 철왕국: black iron and dark grey plate, big oblong shields, maces and hammers, crossbows; a little red and dark gold, all alike
+  ironLevy: { body: '#5a5c62', trim: '#2c2d32', helm: 'kettle', weapon: 'spear', shield: 'rect', size: 0.74, metal: '#6a6d74', tabard: '#7a1e1a' },
+  ironShield: { body: '#45474e', trim: '#24252a', helm: 'sallet', weapon: 'sword', shield: 'rect', size: 0.8, metal: '#3e4148', tabard: '#7a1e1a', plate: true },
+  heavyShield: { body: '#3a3c42', trim: '#1c1d22', helm: 'sallet', weapon: 'sword', shield: 'rect', cape: '#5a1414', size: 0.88, metal: '#34363c', tabard: '#7a1e1a', plate: true },
+  royalGuard: { body: '#2e3036', trim: '#16171b', helm: 'great', weapon: 'spear', shield: 'rect', cape: '#6a1212', gold: true, size: 0.96, metal: '#2c2e34', tabard: '#7a1e1a', plate: true, plume: '#8a1a16' },
+  maceman: { body: '#4c4e55', trim: '#26272c', helm: 'sallet', weapon: 'mace', shield: 'kite', size: 0.8, metal: '#44474e', tabard: '#7a1e1a' },
+  heavyMace: { body: '#3c3e44', trim: '#1e1f24', helm: 'sallet', weapon: 'mace', shield: 'rect', cape: '#5a1414', size: 0.88, metal: '#36383e', tabard: '#7a1e1a', plate: true },
+  crusher: { body: '#303238', trim: '#18191d', helm: 'great', weapon: 'warhammer', cape: '#6a1212', gold: true, size: 0.96, metal: '#2c2e34', tabard: '#7a1e1a', plate: true },
+  ironXbow: { body: '#55575e', trim: '#2c2d32', helm: 'kettle', weapon: 'crossbow', size: 0.74, metal: '#5a5d64', tabard: '#7a1e1a' },
+  heavyXbow: { body: '#44464c', trim: '#222328', helm: 'sallet', weapon: 'crossbow', cape: '#5a1414', size: 0.82, metal: '#3e4148', tabard: '#7a1e1a', plate: true },
+  ironPiercer: { body: '#34363c', trim: '#1a1b1f', helm: 'sallet', weapon: 'crossbow', shield: 'rect', cape: '#6a1212', gold: true, size: 0.9, metal: '#2e3036', tabard: '#7a1e1a', plate: true },
+  executioner: { body: '#26272c', trim: '#121316', helm: 'great', weapon: 'warhammer', cape: '#4a0e0e', size: 1.0, metal: '#222328', tabard: '#3a0a0a', plate: true },
+  standardBearer: { body: '#4c4e55', trim: '#26272c', helm: 'sallet', weapon: 'banner', cape: '#7a1e1a', gold: true, size: 0.78, metal: '#44474e', tabard: '#7a1e1a' },
+  ironMarshal: { body: '#2a2c32', trim: '#b8902e', helm: 'crown', weapon: 'mace', shield: 'rect', cape: '#7a1414', gold: true, size: 1.08, metal: '#2a2c32', tabard: '#7a1e1a', plate: true },
 };
 /** 설정 · 타격 표시: whether a struck figure glows red for a moment. */
 export const HIT_GLOW = { on: (() => { try { return localStorage.getItem('isles-hitglow') !== '0'; } catch { return true; } })() };
@@ -261,7 +294,7 @@ function shape(parent: THREE.Object3D, g: THREE.BufferGeometry, c: string, x = 0
 
 function build(s: Spec) {
   const body = new THREE.Group(), armR = new THREE.Group(), armL = new THREE.Group();
-  const metal = s.gold ? GOLD : STEEL;
+  const metal = s.metal ?? (s.gold ? GOLD : STEEL), blade = s.metal ? '#8a8e96' : STEEL;
   shape(body, new THREE.CapsuleGeometry(0.28, 0.42, 3, 8), s.body, 0, 0.5);
   shape(body, new THREE.CylinderGeometry(0.29, 0.3, 0.07, 8), s.gold ? GOLD : s.trim, 0, 0.42);
   shape(body, new THREE.CylinderGeometry(0.29, 0.33, 0.22, 8), s.trim, 0, 0.27);
@@ -291,7 +324,7 @@ function build(s: Spec) {
       shape(head, new THREE.BoxGeometry(0.05, 0.12, 0.4), s.plume ?? '#c0302a', 0, 0.28);
       break;
     case 'crown':
-      visor(STEEL);
+      visor(s.metal ?? STEEL);
       shape(head, new THREE.CylinderGeometry(0.24, 0.22, 0.1, 8, 1, true), GOLD, 0, 0.2, 0, true);
       break;
     case 'fur': case 'horned': case 'bare':
@@ -315,6 +348,26 @@ function build(s: Spec) {
       shape(head, new THREE.SphereGeometry(0.21, 8, 6), SKIN);
       shape(head, new THREE.SphereGeometry(0.22, 8, 5, 0, Math.PI * 2, 0, Math.PI / 2.4), s.cape ?? s.trim, 0, 0.03);
       break;
+    case 'turban': { // 남방: a cloth wrapped round the head, its tail hanging behind; a veil from tier 2
+      shape(head, new THREE.SphereGeometry(0.2, 8, 6), '#b07a4a', 0, -0.06); // sun-browned
+      const cloth = s.veil ? s.body : '#ece0c4';
+      for (let i = 0; i < 3; i++) shape(head, new THREE.TorusGeometry(0.19 - i * 0.03, 0.06, 5, 10).rotateX(Math.PI / 2), i === 1 ? s.trim : cloth, 0, 0.06 + i * 0.07);
+      shape(head, new THREE.SphereGeometry(0.15, 8, 5, 0, Math.PI * 2, 0, Math.PI / 2), cloth, 0, 0.18);
+      shape(head, new THREE.BoxGeometry(0.1, 0.34, 0.03), s.trim, 0, -0.06, -0.2).rotation.x = 0.25; // the tail
+      if (s.veil) { const v = shape(head, new THREE.CylinderGeometry(0.21, 0.19, 0.14, 8, 1, true, -Math.PI / 2.2, Math.PI / 1.1), s.veil, 0, -0.1, 0, true); v.rotation.y = 0; }
+      if (s.gold) shape(head, new THREE.SphereGeometry(0.05, 6, 4), GOLD, 0, 0.14, 0.19); // a gold clasp
+      if (s.plume) { const f = shape(head, new THREE.ConeGeometry(0.05, 0.3, 5), s.plume, 0, 0.36, -0.04); f.rotation.x = -0.3; }
+      break;
+    }
+    case 'sallet': { // 서방: a blackened sallet, its tail swept back over the neck, a slit to see by
+      shape(head, new THREE.SphereGeometry(0.23, 8, 6, 0, Math.PI * 2, 0, Math.PI / 1.7), metal, 0, -0.02);
+      const tail = shape(head, new THREE.ConeGeometry(0.2, 0.3, 8, 1, true, Math.PI * 0.6, Math.PI * 0.8), metal, 0, -0.05, -0.1, true);
+      tail.rotation.x = -1.2;
+      shape(head, new THREE.BoxGeometry(0.3, 0.035, 0.05), DARK, 0, -0.02, 0.21);
+      shape(head, new THREE.BoxGeometry(0.26, 0.12, 0.06), metal, 0, -0.13, 0.17); // the bevor over the chin
+      if (s.gold) shape(head, new THREE.BoxGeometry(0.04, 0.2, 0.3), GOLD, 0, 0.18, 0); // a gilt comb
+      break;
+    }
     case 'skull':
       shape(head, new THREE.SphereGeometry(0.22, 8, 6), BONE);
       for (const x of [-0.08, 0.08]) shape(head, new THREE.SphereGeometry(0.05, 6, 4), DARK, x, 0.02, 0.18);
@@ -359,6 +412,20 @@ function build(s: Spec) {
     for (let i = 0; i < 4; i++) { const fl = shape(w, new THREE.BoxGeometry(0.2, 0.15, 0.03), STEEL, 0, 0.55); fl.rotation.y = (i * Math.PI) / 4; }
     if (s.gold) shape(w, new THREE.ConeGeometry(0.04, 0.09, 6), GOLD, 0, 0.67);
   };
+  // 곡도: a curved blade that widens toward its tip
+  const scimitar = (to: THREE.Object3D) => {
+    const w = new THREE.Group(); w.rotation.z = -0.25; to.add(w);
+    for (let i = 0; i < 4; i++) { const seg = shape(w, new THREE.BoxGeometry(0.06 + i * 0.012, 0.17, 0.02), blade, -i * i * 0.012, 0.12 + i * 0.15); seg.rotation.z = i * 0.12; }
+    shape(w, new THREE.BoxGeometry(0.16, 0.035, 0.05), s.gold ? GOLD : '#6a3a1a', 0, 0.04);
+  };
+  // 전투 망치: a long haft, a square iron head with a spike behind
+  const warhammer = (to: THREE.Object3D) => {
+    const w = new THREE.Group(); w.rotation.z = -0.3; to.add(w);
+    shape(w, new THREE.CylinderGeometry(0.03, 0.03, 1.15, 6), '#3a2a1c', 0, 0.3);
+    shape(w, new THREE.BoxGeometry(0.16, 0.16, 0.3), metal, 0, 0.85, 0.06);
+    shape(w, new THREE.ConeGeometry(0.05, 0.2, 4).rotateX(-Math.PI / 2), metal, 0, 0.85, -0.18);
+    if (s.gold) shape(w, new THREE.BoxGeometry(0.18, 0.04, 0.32), GOLD, 0, 0.85, 0.06);
+  };
   const bow = (to: THREE.Object3D, r: number) => {
     const b = shape(to, new THREE.TorusGeometry(r, 0.025, 4, 12, Math.PI * 0.9), s.gold ? '#5a3010' : WOOD, -0.05, 0.05, 0.1);
     b.rotation.z = -Math.PI * 0.45;
@@ -367,7 +434,7 @@ function build(s: Spec) {
     case 'spear': case 'pike': {
       const len = s.weapon === 'pike' ? 2.0 : 1.4;
       shaft(handR, len);
-      shape(handR, new THREE.ConeGeometry(0.06, 0.2, 4), s.gold ? GOLD : STEEL, 0, len - 0.2);
+      shape(handR, new THREE.ConeGeometry(0.06, 0.2, 4), s.gold ? GOLD : blade, 0, len - 0.2);
       break;
     }
     case 'axe': axe(handR, false); break;
@@ -381,6 +448,24 @@ function build(s: Spec) {
     case 'daggers': dagger(handR); dagger(handL); break;
     case 'sword': sword(handR, 0.6); break;
     case 'mace': mace(handR); break;
+    case 'scimitar': scimitar(handR); break;
+    case 'scimitars': scimitar(handR); scimitar(handL); break;
+    case 'warhammer': warhammer(handR); break;
+    case 'drum': { // 전고: a war drum slung at the belly, a stick in the hand
+      const d = shape(body, new THREE.CylinderGeometry(0.2, 0.2, 0.24, 10), '#8a5a32', 0, 0.45, 0.32); d.rotation.x = Math.PI / 2;
+      shape(body, new THREE.CylinderGeometry(0.19, 0.19, 0.25, 10, 1, true), s.trim, 0, 0.45, 0.32, true).rotation.x = Math.PI / 2;
+      shape(body, new THREE.CircleGeometry(0.18, 10), '#ecdcb8', 0, 0.45, 0.445);
+      shaft(handR, 0.5); shape(handR, new THREE.SphereGeometry(0.05, 6, 4), '#ecdcb8', 0, 0.2);
+      break;
+    }
+    case 'banner': { // 군기: a tall pole, the kingdom's grey flag with its red bar
+      shaft(handR, 2.0);
+      const flag = shape(handR, new THREE.PlaneGeometry(0.5, 0.36), '#55575e', 0.26, 1.48, 0, true);
+      flag.rotation.y = Math.PI / 2;
+      shape(handR, new THREE.PlaneGeometry(0.1, 0.36), s.cape ?? '#7a1e1a', 0.001, 1.48, 0.26, true).rotation.y = Math.PI / 2;
+      shape(handR, new THREE.ConeGeometry(0.04, 0.14, 4), GOLD, 0, 1.74);
+      break;
+    }
     case 'greatsword': sword(handR, 0.95); break;
     case 'bow': bow(handL, 0.5); break;
     case 'swordbow': bow(handL, 0.5); sword(handR, 0.45); break;
@@ -406,7 +491,33 @@ function build(s: Spec) {
     shape(body, new THREE.BoxGeometry(0.07, 0.5, 0.045), s.house, 0, 0.42, 0.28); // its silver bar
     shape(body, new THREE.BoxGeometry(0.3, 0.035, 0.045), s.gold ? GOLD : s.house, 0, 0.18, 0.28); // a hem
   }
-  if (s.shield) {
+  if (s.sash) { // 남방: a wide cloth sash, its ends hanging at the side
+    shape(body, new THREE.CylinderGeometry(0.3, 0.31, 0.09, 8), s.sash, 0, 0.36);
+    shape(body, new THREE.BoxGeometry(0.08, 0.26, 0.03), s.sash, 0.2, 0.24, 0.2).rotation.z = 0.2;
+  }
+  if (s.tabard) { // 서방: the kingdom's surcoat, one red bar down it
+    shape(body, new THREE.BoxGeometry(0.34, 0.55, 0.04), '#2a2b30', 0, 0.42, 0.27);
+    shape(body, new THREE.BoxGeometry(0.08, 0.55, 0.045), s.tabard, 0, 0.42, 0.28);
+    if (s.gold) shape(body, new THREE.BoxGeometry(0.2, 0.06, 0.05), '#a88a3a', 0, 0.58, 0.29); // dark gold chevron
+  }
+  if (s.plate) for (const x of [-1, 1]) { // plate on the shoulders
+    const p = shape(body, new THREE.SphereGeometry(0.15, 8, 5, 0, Math.PI * 2, 0, Math.PI / 2), s.metal ?? STEEL, x * 0.28, 0.72);
+    p.scale.set(1.1, 0.7, 1.1);
+  }
+  if (s.shield === 'buckler') { // 남방: a small round shield of hide on wood, a bright boss
+    const sh = shape(handL, new THREE.CylinderGeometry(0.17, 0.17, 0.04, 10), '#8a5a32', 0, 0, 0.1);
+    sh.rotation.x = Math.PI / 2;
+    shape(handL, new THREE.TorusGeometry(0.17, 0.02, 4, 12), s.trim, 0, 0, 0.1);
+    shape(handL, new THREE.SphereGeometry(0.05, 6, 4), s.gold ? GOLD : '#c8a060', 0, 0, 0.13);
+    handL.rotation.y = -0.35;
+  } else if (s.shield === 'rect') { // 서방: a big oblong shield of black iron, rimmed, the red bar and a gold boss on it
+    shape(handL, new THREE.BoxGeometry(0.46, 0.66, 0.06), '#2a2b30', 0, 0.06, 0.1);
+    shape(handL, new THREE.BoxGeometry(0.5, 0.04, 0.07), s.metal ?? STEEL, 0, 0.39, 0.1);
+    shape(handL, new THREE.BoxGeometry(0.5, 0.04, 0.07), s.metal ?? STEEL, 0, -0.27, 0.1);
+    shape(handL, new THREE.BoxGeometry(0.08, 0.62, 0.02), s.tabard ?? '#7a1e1a', 0, 0.06, 0.135);
+    shape(handL, new THREE.SphereGeometry(0.06, 6, 4), s.gold ? GOLD : '#7a6a4a', 0, 0.06, 0.15);
+    handL.rotation.y = -0.35;
+  } else if (s.shield) {
     const sh = s.shield === 'round' || s.shield === 'spiked' ? shape(handL, new THREE.CylinderGeometry(0.3, 0.3, 0.05, 10), s.trim, 0, 0, 0.1)
       : shape(handL, new THREE.BoxGeometry(s.shield === 'tower' ? 0.44 : 0.34, s.shield === 'tower' ? 0.72 : 0.48, 0.05), s.trim, 0, s.shield === 'tower' ? 0.08 : 0, 0.1);
     if (s.shield === 'round' || s.shield === 'spiked') sh.rotation.x = Math.PI / 2;
@@ -446,6 +557,8 @@ type HorseShape = {
   leg: number; legR: number; neck: number; tilt: number; head: number; round: boolean;
 };
 const HORSE: HorseShape = { body: 'oct', w: 0.52, h: 0.38, len: 0.8, leg: 0.22, legR: 0.075, neck: 0.22, tilt: 0.6, head: 1.1, round: false };
+/** 남방: a light, long-legged horse with a slim body and a high head. */
+const LIGHT_HORSE: HorseShape = { body: 'round', w: 0.42, h: 0.32, len: 0.82, leg: 0.3, legR: 0.055, neck: 0.28, tilt: 0.45, head: 0.95, round: true };
 const top = (H: HorseShape) => H.leg + H.h - 0.04;
 const hips = (H: HorseShape): [number, number][] => {
   const x = H.w / 2 - H.legR - 0.03, z = H.len / 2 - H.legR - 0.08;
@@ -687,7 +800,7 @@ export class Figure {
     this.root.add(this.body);
     if (this.spec.horse && !this.horse) {
       let h = horses.get(kind);
-      if (!h) { h = buildHorse(this.spec); horses.set(kind, h); }
+      if (!h) { h = buildHorse(this.spec, this.spec.light ? LIGHT_HORSE : HORSE); horses.set(kind, h); }
       const horse = new THREE.Group();
       const add = (part: ReturnType<typeof bake>, into: THREE.Object3D) => {
         for (const [geo, mat] of [[part.solid, this.solid], [part.cloth, this.cloth]] as const) if (geo) { const m = new THREE.Mesh(geo, mat); m.castShadow = true; into.add(m); }

@@ -2,7 +2,7 @@
 import * as THREE from 'three';
 import { GLTFLoader, type GLTF } from 'three/addons/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
-import { BATTLE, BONFIRE, DIRECT_FIRE, GENERAL, JARL, GOAL, MODE, PERKS, RAID, REALMS, UNITS, type Realm, type UnitKind } from './data.ts';
+import { BATTLE, BONFIRE, DIRECT_FIRE, GENERAL, bossKit, GOAL, MODE, PERKS, RAID, REALMS, UNITS, type Realm, type UnitKind } from './data.ts';
 import { Figure, setUnitModel } from './figure.ts';
 import { Flora, swaying } from './flora.ts';
 import { buildDecor, piece } from './decor.ts';
@@ -302,7 +302,7 @@ export class View {
     const at = (x: number, y: number, z: number, rotY = 0, s = 1, sy = s) =>
       new THREE.Matrix4().compose(new THREE.Vector3(x, y, z), new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), rotY), new THREE.Vector3(s, sy, s));
     { // trees and rocks from the sculpted set: each tile's kind by its field and realm, fixed by the tile
-      const cold = b.realm !== 'dead', field = b.island.field;
+      const cold = b.realm === 'north', field = b.island.field;
       const TREES = cold ? ['treeFir', 'treeFir', 'treeFir', 'treePine'] : field === 'pass' ? ['treePine', 'treePine', 'treeRound', 'treeOak']
         : field === 'forest' ? ['treeOak', 'treeRound', 'treePine', 'treeBirch', 'treePair', 'treeOak'] : ['treeRound', 'treeRound', 'treeOak', 'treeBirch', 'treePair'];
       const ROCKS = cold ? ['rockSnow', 'rockSnow', 'rockBoulder', 'rockCluster', 'rockStanding'] : ['rockMoss', 'rockBoulder', 'rockCluster', 'rockStanding', 'rockBoulder'];
@@ -322,7 +322,7 @@ export class View {
       for (const m of swaying(this.assets.nature, rocks, {}, true)) this.world.add(m);
     }
     this.ground = terrain(b.island, b.realm);
-    const cold = b.realm !== 'dead';
+    const cold = b.realm === 'north';
     this.world.add(this.ground, mudPools(b.island), ...buildings(b.island, this.assets.build, b.realm));
     { // 식물: where nothing else stands, off the cliffs and slopes and clear of the trees
       const isl = b.island;
@@ -406,7 +406,7 @@ export class View {
     });
     this.ships = [];
     if (b.realm !== 'dead') for (const t of b.island.graves) { // out at sea till a band comes in on it; the boats to burn are there from the start
-      const g = longship(b.island, t), at = shipSpot(b.island, t);
+      const g = longship(b.island, t, b.realm), at = shipSpot(b.island, t);
       g.visible = b.goal === 'seal';
       this.world.add(g);
       this.ships.push({ g, x: at.x, z: at.z, dx: at.dx, dz: at.dz, S: at.S, t: -1, sail: 0 });
@@ -1352,11 +1352,11 @@ export class View {
           v.fig.dropShield();
           this.burst(v.root.position.clone().setY(v.y + 0.5), '#5a3a20', 8, 2.0, null, 0.1, 1.2, v.y); // the shield in pieces
         } else if (e.move === 'throw' && e.x !== undefined) { // 도끼 투척: a red ring where the axe will land (the fan's own fade, a beat longer)
-          const r = JARL.throwRadius;
+          const r = bossKit(v.unit.kind).throwRadius;
           const mesh = new THREE.Mesh(new THREE.RingGeometry(r * 0.55, r, 28).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: '#e0322a', transparent: true, opacity: 0, depthWrite: false }));
           mesh.position.set(e.x, groundAt(this.b!.island, e.x, e.z!) + 0.06, e.z!);
           this.scene.add(mesh);
-          this.fans.push({ mesh, u: v.unit, t: GENERAL.windup - JARL.throwWind, at: true });
+          this.fans.push({ mesh, u: v.unit, t: GENERAL.windup - bossKit(v.unit.kind).throwWind, at: true });
           v.fig.play('cheer');
         } else if (e.move === 'axe' && e.x !== undefined) {
           for (const f of this.fans.filter((f) => f.u === v.unit && f.at)) f.t = GENERAL.windup;
@@ -1687,10 +1687,14 @@ export function shipSpot(island: Island, t: Tile) {
 }
 
 /** 북방: a longship run in at a landing, its striped sail still up, riding clear of the shore. */
-function longship(island: Island, t: Tile) {
+function longship(island: Island, t: Tile, realm: Realm = 'north') {
   const { x, z, dx, dz, S } = shipSpot(island, t);
   const g = new THREE.Group();
-  const wood = new THREE.MeshLambertMaterial({ color: '#5a3e28', flatShading: true }), dark = new THREE.MeshLambertMaterial({ color: '#3a281a', flatShading: true });
+  // each fleet its own: the north's red-and-white, the south's red with ochre, the west's ash grey with a red bar on a tarred hull
+  const LOOK = { north: { hull: '#5a3e28', dark: '#3a281a', shields: ['#e8dcc4', '#b8322a'], sail: ['#b8322a', '#e8dcc4', '#b8322a', '#e8dcc4', '#b8322a'] },
+    south: { hull: '#8a6038', dark: '#5a3a1e', shields: ['#c8a060', '#8a4a24'], sail: ['#b0442a', '#d8a040', '#b0442a', '#b0442a', '#d8a040'] },
+    west: { hull: '#2e2a28', dark: '#1a1816', shields: ['#3a3c42', '#2a2b30'], sail: ['#55575e', '#55575e', '#8a1e1a', '#55575e', '#55575e'] } }[realm === 'south' || realm === 'west' ? realm : 'north'];
+  const wood = new THREE.MeshLambertMaterial({ color: LOOK.hull, flatShading: true }), dark = new THREE.MeshLambertMaterial({ color: LOOK.dark, flatShading: true });
   // a box pinched to a point at both ends and narrowed at the keel
   const hullGeo = new THREE.BoxGeometry(0.7, 0.3, 2.3, 1, 2, 6), pos = hullGeo.attributes.position;
   for (let i = 0; i < pos.count; i++) {
@@ -1702,14 +1706,14 @@ function longship(island: Island, t: Tile) {
   const hull = new THREE.Mesh(hullGeo, wood); hull.position.y = 0.12;
   // the crew's shields hung along the rail
   [-1, 1].forEach((side) => [-0.6, -0.2, 0.2, 0.6].forEach((z, i) => {
-    const sh = new THREE.Mesh(new THREE.CircleGeometry(0.1, 8), new THREE.MeshLambertMaterial({ color: (i + (side > 0 ? 1 : 0)) % 2 ? '#e8dcc4' : '#b8322a', side: THREE.DoubleSide }));
+    const sh = new THREE.Mesh(realm === 'west' ? new THREE.PlaneGeometry(0.16, 0.22) : new THREE.CircleGeometry(realm === 'south' ? 0.075 : 0.1, 8), new THREE.MeshLambertMaterial({ color: LOOK.shields[(i + (side > 0 ? 1 : 0)) % 2], side: THREE.DoubleSide }));
     sh.position.set(side * 0.37 * (1 - (z / 1.15) ** 2 * 0.9), 0.24, z); sh.rotation.y = side * Math.PI / 2; g.add(sh);
   }));
   const prow = new THREE.Mesh(new THREE.ConeGeometry(0.07, 0.6, 5).translate(0, 0.3, 0), dark); prow.position.set(0, 0.32, -1.12); prow.rotation.x = -0.5;
   const stern = prow.clone(); stern.position.z = 1.15; stern.rotation.x = 0.5;
   const mast = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.04, 1.6, 5).translate(0, 0.8, 0), dark); mast.position.y = 0.15;
   const sail = new THREE.Group();
-  const stripes = ['#b8322a', '#e8dcc4', '#b8322a', '#e8dcc4', '#b8322a'];
+  const stripes = LOOK.sail;
   stripes.forEach((col, i) => { const m = new THREE.Mesh(new THREE.PlaneGeometry(0.18, 0.8), new THREE.MeshLambertMaterial({ color: col, side: THREE.DoubleSide })); m.position.set(-0.36 + i * 0.18, 1.15, 0); sail.add(m); });
   sail.rotation.y = Math.PI / 2;
   for (const m of [hull, prow, stern, mast]) { m.castShadow = true; g.add(m); }
@@ -1844,7 +1848,7 @@ function groundPic(name: GroundPic) {
 }
 
 function terrain(island: Island, realm: Realm = 'dead') {
-  const cold = realm !== 'dead';
+  const cold = realm === 'north';
   const size = 34 * TILE, seg = Math.round(170 * TILE);
   const geo = new THREE.PlaneGeometry(size, size, seg, seg).rotateX(-Math.PI / 2);
   const pos = geo.attributes.position;

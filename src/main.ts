@@ -2,7 +2,7 @@
 import qrcode from 'qrcode-generator';
 import { registerSW } from 'virtual:pwa-register';
 import { PATCH_NOTES } from './patchnotes';
-import { FOE_TREES, foePower, treeKind, type Realm, GENERAL, JARL, HERO_LOOKS, BATTLE, COUNTERS, SHORT, type GoalKind, type EliteKind, CAMP, CAMPAIGN, HUTS, ELITES, EVENTS, FORMATIONS, FORMATION_LIST, FORMATION_KEYS, GOALS, GOAL, MODES, MORALE, REP, type Formation, type Origin, FIELDS, FIELD_LIST, musterFor, foeTiers, lineup, HERO_LEVEL, FOES, WAVES, ORIGINS, PEOPLES, capsAt, growthStep, PERKS, PERK_LEVELS, HERO_PERKS, PROMOTIONS, REALMS, RELICS, RELIC_DROP, RELIC_LIST, ROUTE, UNITS, MASTERY, finalKind, promoteCost, type Field, type Perk, type RelicId, type UnitKind } from './data.ts';
+import { BOSS_MOVES, bossKit, FOE_TREES, foePower, treeKind, type Realm, GENERAL, JARL, HERO_LOOKS, BATTLE, COUNTERS, SHORT, type GoalKind, type EliteKind, CAMP, CAMPAIGN, HUTS, ELITES, EVENTS, FORMATIONS, FORMATION_LIST, FORMATION_KEYS, GOALS, GOAL, MODES, MORALE, REP, type Formation, type Origin, FIELDS, FIELD_LIST, musterFor, foeTiers, lineup, HERO_LEVEL, FOES, WAVES, ORIGINS, PEOPLES, capsAt, growthStep, PERKS, PERK_LEVELS, HERO_PERKS, PROMOTIONS, REALMS, RELICS, RELIC_DROP, RELIC_LIST, ROUTE, UNITS, MASTERY, finalKind, promoteCost, type Field, type Perk, type RelicId, type UnitKind } from './data.ts';
 import { makeIsland } from './island.ts';
 import {
   HERO_POOL, campaignWon, canHire, heroPower, heroesLeft, hire, joinHero, learn, newArmy, nextChapter, perkChoice, promote, promotions, nextXp, randomBand,
@@ -196,7 +196,7 @@ async function enterNextChapter() {
   const overlay = el('div', { className: 'game-confirm-overlay chapter-intro' });
   const go = el('button', { type: 'button', className: 'primary game-confirm-accept' }, '출정');
   overlay.append(el('section', { className: `game-confirm-dialog realm-${realm}`, role: 'dialog', ariaModal: 'true', ariaLabel: `${army.route.chapter}장` },
-    ...(realm === 'dead' ? [] : [el('img', { className: 'chapter-scene', src: `${import.meta.env.BASE_URL}assets/ui/scene-${realm}.webp`, alt: '' })]),
+    ...(realm === 'dead' ? [] : [el('img', { className: 'chapter-scene', src: `${import.meta.env.BASE_URL}assets/${realm === 'north' ? 'ui/scene-north' : `story/${realm}-2`}.webp`, alt: '' })]),
     el('div', { className: 'game-confirm-crest', ariaHidden: 'true' }, '⚓'),
     el('small', { className: 'game-confirm-kicker' }, `${army.route.chapter}장`),
     el('h2', {}, d.name),
@@ -547,7 +547,7 @@ const treeKinds = (r: Realm): UnitKind[] => { const t = FOE_TREES[r]; return [t.
 const DEAD: UnitKind[] = treeKinds('dead');
 const RAIDERS: UnitKind[] = treeKinds('north');
 /** Every foe kind. */
-const FOE_KINDS = [...DEAD, ...RAIDERS];
+const FOE_KINDS = (Object.keys(FOE_TREES) as Realm[]).flatMap(treeKinds);
 /** The whole promotion tree on one page: scaled to the space it has, shrunk on a phone, grown (to a point) on a wide screen. */
 function fitTree(box: HTMLElement | null, space: HTMLElement | null = box, fill = 1, cap = Infinity) {
   const root = box?.querySelector<HTMLElement>(':scope > .br');
@@ -732,7 +732,7 @@ function traitsOf(k: UnitKind): string[] {
 function foeStrength(host: NonNullable<ReturnType<typeof hostHere>>, kind: UnitKind) {
   const members = host.waves.flatMap((wave, wi) => wave.map((k, i) => k === kind ? host.tiers[wi][i] : 0).filter((t) => t > 0));
   const tier = Math.max(1, ...members);
-  const boss = kind === 'general' || kind === 'jarl';
+  const boss = BOSS_KINDS.has(kind);
   const power = boss
     ? (tier === 1 ? FOES.generalFirst : 1 + FOES.generalPerTier * (tier - 1))
     : foePower(kind, tier) * FOES.might;
@@ -778,7 +778,21 @@ const BOSS_SKILLS: Partial<Record<UnitKind, [string, string][]>> = {
     ['증원 선단', `체력 ${JARL.shipsAt.map((x) => Math.round(x * 100) + '%').join('·')}에서 배가 상륙해 정예 침략자가 대열을 짜고 진군`],
     ['족장의 군세', '보스전의 침략자는 방진을 갖춘 채 진군하고 화살을 맞아도 대열을 유지. 바로 앞까지 붙어야 흩어짐'],
   ],
+  sandLord: kitSkills('sandLord', '연맹군', '말을 타고 가장 가까운 병사에게 달려듦', '하늘을 덮는 투창', '모래를 일으켜', '군주의 군세'),
+  ironMarshal: kitSkills('ironMarshal', '철왕국군', '방패를 앞세우고 가장 가까운 병사를 들이받음', '석궁대가 일제히 쏨', '방패를 겹쳐 세워', '원수의 군세'),
 };
+/** The 2장 bosses after the jarl: its moves, under their own names and numbers. */
+function kitSkills(k: UnitKind, foe: string, rush: string, rain: string, wall: string, host: string): [string, string][] {
+  const K = bossKit(k), M = BOSS_MOVES[k]!;
+  return [
+    [M.cry, `${K.cryEvery}초마다 반경 ${K.cryReach} 안의 ${foe}이 ${K.cryTime}초간 빨리 공격하고 도망치지 않음`],
+    [M.rush, `${K.rushEvery}초마다 ${K.rushFrom}~${K.rushRange} 거리에서 ${rush}. 공격력 ×${K.rushDmg}, 주변 병사 ${K.rushStun}초 기절. 창병이 막으면 저지`],
+    [M.throw, `${K.throwEvery}초마다 ${K.throwFrom}~${K.throwRange} 거리(사수 우선)에 붉은 원(반경 ${K.throwRadius})을 표시하고 ${K.throwWind}초 뒤 ${rain}. 원 안 병사는 공격력 ×${K.throwDmg} 피해와 기절`],
+    [M.wall, `체력 ${Math.round(K.wallAt * 100)}% 이하부터 ${K.wallEvery}초마다 ${wall} 반경 ${K.wallReach} 안의 적이 ${K.wallTime}초간 화살 피해 ${Math.round(JARL.wallCut * 100)}%만 받음`],
+    ['증원 선단', `체력 ${K.shipsAt.map((x) => Math.round(x * 100) + '%').join('·')}에서 배가 상륙해 ${M.crew}이 대열을 짜고 진군`],
+    [host, `보스전의 ${foe}은 방진을 갖춘 채 진군하고 화살을 맞아도 대열을 유지. 바로 앞까지 붙어야 흩어짐`],
+  ];
+}
 function unitCard(k: UnitKind, power = 1, sub?: string, pic = portrait(k), target: HTMLElement = $('codex'), anchor?: { x: number; y: number; y2?: number }, opener?: HTMLElement, actions: HTMLElement[] = []) {
   const st = UNITS[k];
   const row = (name: string, v: string) => el('div', { className: 'stat' }, el('span', {}, name), el('b', {}, v));
@@ -1024,13 +1038,15 @@ $('go').onclick = () => {
 const MAP_ART = `${import.meta.env.BASE_URL}assets/map/`;
 const CHAPTER_NAMES = ['안개 낀 군도', '잿빛 해협', '마지막 성채'];
 // the chapter's realm names its ground, its goals, its elites and its chief
+/** Every realm's boss. */
+const BOSS_KINDS = new Set<UnitKind>(Object.values(FOE_TREES).map((t) => t.boss));
 const realmNow = () => REALMS[realmOf(army.route)];
 const fieldName = (f: Field) => realmNow().fields?.[f] ?? FIELDS[f].name;
 const goalName = (g: GoalKind) => realmNow().goals?.[g]?.name ?? GOALS[g].name;
 const goalNote = (g: GoalKind) => realmNow().goals?.[g]?.note ?? GOALS[g].note;
 /** Road meetings that have their own picture (assets/ui/ev-<id>.webp); the rest draw a plain scene. */
 const ART_READY = new Set<string>(['armory', 'refugees', 'chapel', 'wreck', 'burnt', 'captive', 'ice', 'whalers', 'abbey', 'storm', 'trader']);
-const northArt = () => realmOf(army.route) === 'dead' ? '' : '-north';
+const northArt = () => realmOf(army.route) === 'north' ? '-north' : ''; // the snowbound pictures are the north's own
 const eliteName = (e: EliteKind) => ELITES[e].name;
 const bossName = () => UNITS[realmNow().boss].name;
 /** Gold, soldiers and relics on a small plate: a coin, a helmet, a medal. */
@@ -1160,7 +1176,7 @@ function drawMap() {
     g.innerHTML = `<title>${name}</title>${waxSeal}${spikes}${nodeShape}${picture}${badge}` + (been ? `<g class="been-mark"><circle cx="${(x + rad * 0.62).toFixed(1)}" cy="${(y + rad * 0.58).toFixed(1)}" r="${(rad * 0.34).toFixed(1)}"/>${iconAt('check', x + rad * 0.62, y + rad * 0.58, rad * 0.46)}</g>` : '');
     if (reachable) g.setAttribute('filter', 'url(#mglow)');
     // Node names stay in the selected-place panel; keep the map itself icon-only.
-    const nodeLabel = firstLanding ? '상륙지' : p.type === 'boss' ? (realmOf(r) === 'dead' ? '장군' : '족장') : p.goal ? goalName(p.goal)
+    const nodeLabel = firstLanding ? '상륙지' : p.type === 'boss' ? REALMS[realmOf(r)].bossTitle : p.goal ? goalName(p.goal)
       : p.type === 'elite' ? '정예' : p.type === 'village' ? '마을' : p.type === 'camp' ? '야영지'
       : p.type === 'event' ? (p.event === 'merchant' ? '행상인' : p.event === 'ruins' ? '폐허' : '사건') : p.mode ? MODES[p.mode].name : '전투';
     // the next places are scouted: their whole host is known (the island number is certain only for them)
@@ -1269,7 +1285,7 @@ function showVillage(v: Place) {
   show('village');
   $('village').classList.remove('merchant-shop', 'ruins-encounter', 'camp-encounter', 'event-layout', 'road-event', 'elite-spoils', 'village-theme--forest', 'village-theme--coast', 'village-theme--mountain');
   $('village').classList.add('village-recruit', `village-theme--${v.origin!}`);
-  $('village').style.setProperty('--village-bg-image', `url("${import.meta.env.BASE_URL}assets/village-${v.origin!}${realmOf(army.route) === 'dead' ? '' : `-${realmOf(army.route)}`}.webp")`);
+  $('village').style.setProperty('--village-bg-image', `url("${import.meta.env.BASE_URL}assets/village-${v.origin!}${northArt()}.webp")`);
   const o = ORIGINS[v.origin!];
   const board = hireBoard(army, v);
   keep('here');
@@ -1305,13 +1321,13 @@ function showVillage(v: Place) {
 }
 const PEOPLE_ORDER: Origin[] = ['coast', 'mountain', 'forest'];
 /** A people's mark (public/assets/crests): the anchor of the coast towns, the horned peak of the mountain clans, the oak of the forest folk, the cross and mace of the fjord lord's house; and the foes': the bone hand of the dead, the red shield of the raiders. */
-const CRESTS = ['coast', 'mountain', 'forest', 'noble', 'dead', 'north'] as const;
+const CRESTS = ['coast', 'mountain', 'forest', 'noble', 'dead', 'north', 'south', 'west'] as const;
 const crestReady = new Set<string>(); // the marks whose pictures have loaded: only those are drawn (no broken picture while one is missing)
 for (const o of CRESTS) { const im = new Image(); im.onload = () => crestReady.add(o); im.src = `${import.meta.env.BASE_URL}assets/crests/${o}.png`; }
 function crest(o: (typeof CRESTS)[number], cls = 'crest'): Node {
   if (crestReady.has(o)) return el('img', { className: cls, src: `${import.meta.env.BASE_URL}assets/crests/${o}.png`, alt: '' });
   // no mark yet: the hire board shows the people's recruit; elsewhere nothing
-  return cls === 'crest' && o !== 'dead' && o !== 'north' ? el('img', { src: portrait(ORIGINS[o].recruit, UNITS[ORIGINS[o].recruit].tier ?? 1, 2.4), alt: '' }) : document.createTextNode('');
+  return cls === 'crest' && o in ORIGINS ? el('img', { src: portrait(ORIGINS[o as Origin].recruit, UNITS[ORIGINS[o as Origin].recruit].tier ?? 1, 2.4), alt: '' }) : document.createTextNode('');
 }
 let gearArmed: EquipmentId | null = null, gearArmedAt: Place | null = null; // the ware tapped once: a second tap buys it
 /** The gear stall at the right of the hire board: each ware with its own picture; one tap names it, a second buys it. */
@@ -1670,7 +1686,7 @@ function showSetup(battleNext: boolean) {
   picked = null;
   beforeBattle = battleNext;
   if (battleNext) {
-    battle = startBattle(makeIsland(islandSeed(), here()?.field ?? 'coast', routeStage(army.route) <= 3, REALMS[realmOf(army.route)].landing, here()?.mode, here()?.type === 'boss' ? (realmOf(army.route) === 'north' ? 'north' : 'dead') : undefined), army, islandSeed(), here()?.type === 'boss', here()?.elite ?? here()?.type === 'elite', here()?.goal, hostHere() ?? undefined, here()?.mode);
+    battle = startBattle(makeIsland(islandSeed(), here()?.field ?? 'coast', routeStage(army.route) <= 3, REALMS[realmOf(army.route)].landing, here()?.mode, here()?.type === 'boss' ? (realmOf(army.route) === 'dead' ? 'dead' : 'north') : undefined), army, islandSeed(), here()?.type === 'boss', here()?.elite ?? here()?.type === 'elite', here()?.goal, hostHere() ?? undefined, here()?.mode);
     view.show(battle);
   }
   show('setup');
@@ -2081,7 +2097,7 @@ $('start').onclick = () => {
   commit(army.route); keep('here');
   beforeFight = freeze(army);
   $('retreat-flag').hidden = false;
-  battle = startBattle(makeIsland(islandSeed(), here()?.field ?? 'coast', army.island <= 3, REALMS[realmOf(army.route)].landing, here()?.mode, here()?.type === 'boss' ? (realmOf(army.route) === 'north' ? 'north' : 'dead') : undefined), army, islandSeed(), here()?.type === 'boss', here()?.elite ?? here()?.type === 'elite', here()?.goal, hostHere() ?? undefined, here()?.mode);
+  battle = startBattle(makeIsland(islandSeed(), here()?.field ?? 'coast', army.island <= 3, REALMS[realmOf(army.route)].landing, here()?.mode, here()?.type === 'boss' ? (realmOf(army.route) === 'dead' ? 'dead' : 'north') : undefined), army, islandSeed(), here()?.type === 'boss', here()?.elite ?? here()?.type === 'elite', here()?.goal, hostHere() ?? undefined, here()?.mode);
   tellTactics();
   view.show(battle);
   show('hud');
@@ -2163,7 +2179,7 @@ function updateHud() {
     $('boss-bar').querySelector('span')!.style.width = `${(gen.hp / gen.maxHp) * 100}%`;
   }
   // a goal island shows how the task stands in the banner itself (the small line is hidden on a phone)
-  $('isle').querySelector('b')!.textContent = testing ? '테스트 전투' : tutorial ? '튜토리얼' : `${army.island}번째 섬 · ${b.goal ? goalState(b).text : b.mode ? modeState(b).text : b.island.bossLair ? LAIR_NAMES[b.island.bossLair] : fieldName(b.island.field)}`;
+  $('isle').querySelector('b')!.textContent = testing ? '테스트 전투' : tutorial ? '튜토리얼' : `${army.island}번째 섬 · ${b.goal ? goalState(b).text : b.mode ? modeState(b).text : b.island.bossLair ? REALMS[b.realm].lair : fieldName(b.island.field)}`;
   $('isle').classList.toggle('keep', !!(b.goal || b.mode) && !testing && !tutorial); // a goal island's ribbon tells how the task stands, so it stays
   $('isle').querySelector('small')!.textContent = b.goal ? goalNote(b.goal) : b.mode ? (b.island.hillFort ? '언덕 위 진지 · ' : '') + MODES[b.mode].note : `웨이브 ${b.wave} / ${b.waves.length}`;
   if (b.features?.some((f) => f.kind === 'bonfire')) $('isle').querySelector('small')!.textContent += ' · 모닥불 곁: 회복·불화살';
@@ -2286,6 +2302,8 @@ const TEST_GROUPS: [string, UnitKind[]][] = [
   ['장수', (Object.keys(UNITS) as UnitKind[]).filter((k) => k.startsWith('hero'))],
   ['망자', DEAD],
   ['침략자', RAIDERS],
+  ['연맹군', treeKinds('south')],
+  ['철왕국군', treeKinds('west')],
 ];
 const TEST_KEY = 'isles-test';
 let testSetup: TestSetup = (() => {
@@ -2297,7 +2315,7 @@ let testSetup: TestSetup = (() => {
   return { ally: [['conscript', 1, 6], ['crossbow', 1, 3]], foe: [['skeleton', 1, 8], ['archerSkel', 1, 3]], field: 'coast' };
 })();
 /** How strong one of the dead is at a tier: as when it rises on an island (the general by its own rule). */
-const deadPower = (k: UnitKind, tier: number) => (k === 'general' || k === 'jarl' ? (tier === 1 ? FOES.generalFirst : 1 + FOES.generalPerTier * (tier - 1)) : foePower(k, tier) * FOES.might);
+const deadPower = (k: UnitKind, tier: number) => (BOSS_KINDS.has(k) ? (tier === 1 ? FOES.generalFirst : 1 + FOES.generalPerTier * (tier - 1)) : foePower(k, tier) * FOES.might);
 let testing = false;
 function renderTest() {
   if (!testSetup.field || !FIELD_LIST.includes(testSetup.field)) testSetup.field = 'coast';
@@ -2397,7 +2415,7 @@ $('retreat-restart').onclick = () => {
   if (!beforeFight) return;
   army = thaw(beforeFight);
   chargeTold = false; throwTold = false;
-  battle = startBattle(makeIsland(islandSeed(), here()?.field ?? 'coast', army.island <= 3, REALMS[realmOf(army.route)].landing, here()?.mode, here()?.type === 'boss' ? (realmOf(army.route) === 'north' ? 'north' : 'dead') : undefined), army, islandSeed(), here()?.type === 'boss', here()?.elite ?? here()?.type === 'elite', here()?.goal, hostHere() ?? undefined, here()?.mode);
+  battle = startBattle(makeIsland(islandSeed(), here()?.field ?? 'coast', army.island <= 3, REALMS[realmOf(army.route)].landing, here()?.mode, here()?.type === 'boss' ? (realmOf(army.route) === 'dead' ? 'dead' : 'north') : undefined), army, islandSeed(), here()?.type === 'boss', here()?.elite ?? here()?.type === 'elite', here()?.goal, hostHere() ?? undefined, here()?.mode);
   tellTactics();
   view.show(battle);
   retreatMenu.hidden = true;
@@ -3131,7 +3149,6 @@ function tellTactics() {
   if (parts.length) setTimeout(() => toast(odd && !battle.tactics?.length ? parts[0] : `적 전술: ${parts.join(' · ')}`), 1200);
 }
 const TACTIC_NOTES: Record<Tactic, string> = { pincer: '협공 (두 무덤에서 잇달아 나옴: 한쪽만 쫓지 말 것)', cleave: '휩쓸기 (중장 적이 붙은 병사들을 함께 벰: 넓은 방진)', raid: '기습 (빠른 적이 사수를 노림: 사수를 지킬 것)' };
-const LAIR_NAMES = { dead: '망자의 왕릉', north: '족장의 상륙지' } as const;
 let chargeTold = false, throwTold = false; // the general's first charge of a battle gets a word of advice
 function frame(now: number) {
   const real = Math.min(0.05, (now - last) / 1000);
@@ -3166,14 +3183,15 @@ function frame(now: number) {
         window.setTimeout(end, 1500);
       }
       if (e.type === 'boss') {
-        if (e.move === 'charge' && !chargeTold) { chargeTold = true; toast(battle.realm === 'dead' ? '장군 돌격! 창병으로 저지' : '족장 방패 돌진! 창병으로 저지'); }
+        const bm = BOSS_MOVES[battle.units.find((u) => u.id === e.id)?.kind ?? 'general'], who = REALMS[battle.realm].bossTitle;
+        if (e.move === 'charge' && !chargeTold) { chargeTold = true; toast(bm ? `${who} ${bm.rush}! 창병으로 저지` : '장군 돌격! 창병으로 저지'); }
         if (e.move === 'stopped') toast('돌격 저지');
         if (e.move === 'rage') toast('장군 광폭: 빠르지만 무방비');
         if (e.move === 'horn') toast('친위대 출현');
-        if (e.move === 'cry') toast('족장 함성: 주변 침략자 분발');
+        if (e.move === 'cry') toast(`${who} ${bm?.cry ?? '함성'}: 주변 ${REALMS[battle.realm].foe} 분발`);
         if (e.move === 'ships') toast('증원 선단 상륙');
-        if (e.move === 'throw' && !throwTold) { throwTold = true; toast('족장 도끼 투척! 붉은 원에서 벗어나기'); }
-        if (e.move === 'shieldwall') toast('족장 방패벽: 화살이 잘 안 통함, 근접으로 밀어붙이기');
+        if (e.move === 'throw' && !throwTold) { throwTold = true; toast(`${who} ${bm?.throw ?? '투척'}! 붉은 원에서 벗어나기`); }
+        if (e.move === 'shieldwall') toast(`${who} ${bm?.wall ?? '방패벽'}: ${bm?.wallTip ?? ''}`);
       }
     }
     if ((hudTick -= real) <= 0) { updateHud(); hudTick = 0.1; }
