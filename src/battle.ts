@@ -168,7 +168,7 @@ export interface Battle {
   mode?: BattleMode; // 전투 유형 of an ordinary fight
   flag?: { x: number; z: number; tile: Tile; held: number }; // 진지 돌파: the defenders' banner, and how long it has been stood on
   cart?: { path: { x: number; z: number }[]; i: number }; // 호송: the cart's road and the next point on it (the cart itself is b.shrine)
-  props?: { x: number; z: number; r: number; kind: 'stakes' | 'crate' | 'barrel'; turn: number }[]; // 진지 돌파: the palisade and stores round the banner (solid)
+  props?: { x: number; z: number; r: number; kind: 'stakes' | 'corner' | 'gate' | 'post' | 'crate' | 'barrel'; turn: number }[]; // 진지 돌파: the palisade and stores round the banner (solid)
   sealTurn?: number; // 무덤 봉인: which open grave sends the next of the dead
   seals?: number[]; // 무덤 봉인: seconds stood on each grave so far (GOAL.sealTime shuts it)
   pool?: [UnitKind, number][]; // 무덤 봉인: the dead still to come out of the graves, with their tiers
@@ -495,14 +495,26 @@ function setMode(b: Battle, mode: BattleMode) {
     }));
     if (chief) { place(b, chief, f.x - dx * 0.45, f.z - dz * 0.45); chief.facing = Math.atan2(dx, dz); }
     for (const u of units) { u.home = { x: u.x, z: u.z }; u.guard = true; }
-    // the position dressed: palisade sections in an arc across the front (a gate left open in the middle), stores piled at the sides
+    // the position dressed: palisade sections in an arc across the front, an open gate in the middle (only its two posts are solid), corners at the ends, stores piled at the sides
     b.props = [];
-    for (const deg of [-90, -62, -34, 34, 62, 90]) {
-      const a = front0 + (deg * Math.PI) / 180, x = f.x + Math.cos(a) * MODE.stakeRing, z = f.z + Math.sin(a) * MODE.stakeRing;
-      if (level(x, z)) b.props.push({ x, z, r: MODE.stakeRadius, kind: 'stakes', turn: -a });
+    const at = (deg: number, r = MODE.stakeRing) => { const a = front0 + (deg * Math.PI) / 180; return { a, x: f.x + Math.cos(a) * r, z: f.z + Math.sin(a) * r }; };
+    // the gate looks down the way up: toward the nearest ramp that climbs onto the hilltop (straight at the camp when there is none)
+    const ways = [...b.island.tiles.values()].filter((t) => t.ramp >= 0 && t.h === fort.h - 1 && dist(t, fort) <= 4).map(toWorld);
+    const way = ways.sort((p, q) => Math.hypot(p.x - f.x, p.z - f.z) - Math.hypot(q.x - f.x, q.z - f.z))[0];
+    let gr = MODE.stakeRing, ga = 0;
+    if (way) { ga = ((Math.atan2(way.z - f.z, way.x - f.x) - front0) * 180) / Math.PI; gr = Math.min(MODE.stakeRing, Math.hypot(way.x - f.x, way.z - f.z) - 1.7); }
+    const g = at(ga, gr), tx = -Math.sin(g.a), tz = Math.cos(g.a);
+    const gateFits = flat(g.x, g.z) && [-1, 1].every((s) => flat(g.x + tx * s * MODE.gatePost, g.z + tz * s * MODE.gatePost));
+    if (gateFits) {
+      b.props.push({ x: g.x, z: g.z, r: 0, kind: 'gate', turn: -g.a });
+      for (const s of [-1, 1]) b.props.push({ x: g.x + tx * s * MODE.gatePost, z: g.z + tz * s * MODE.gatePost, r: MODE.postRadius, kind: 'post', turn: 0 });
+    }
+    for (const deg of [-90, -62, -36, 36, 62, 90]) {
+      const { a, x, z } = at(ga + deg);
+      if (level(x, z)) b.props.push({ x, z, r: MODE.stakeRadius, kind: Math.abs(deg) === 90 ? 'corner' : 'stakes', turn: -a });
     }
     [[122, 'crate'], [-122, 'barrel'], [152, 'crate'], [-152, 'crate'], [180, 'barrel']].forEach(([deg, kind], i) => {
-      const a = front0 + ((deg as number) * Math.PI) / 180, x = f.x + Math.cos(a) * MODE.crateRing, z = f.z + Math.sin(a) * MODE.crateRing;
+      const a = front0 + (((deg as number) + ga) * Math.PI) / 180, x = f.x + Math.cos(a) * MODE.crateRing, z = f.z + Math.sin(a) * MODE.crateRing;
       if (level(x, z)) b.props!.push({ x, z, r: MODE.crateRadius, kind: kind as 'crate' | 'barrel', turn: i * 0.7 });
     });
     b.wave = b.waves.length;

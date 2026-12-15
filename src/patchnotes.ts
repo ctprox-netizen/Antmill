@@ -2,6 +2,10 @@
 export interface PatchNote { v: string; items: string[] }
 
 export const PATCH_NOTES: PatchNote[] = [
+  { v: '0.152.0', items: [
+    '진지 돌파: 목책 한가운데에 정문 추가. 정문은 언덕 오르막 쪽을 바라보고 열려 있어 그대로 지나갈 수 있음.',
+    '진지 돌파: 목책 양 끝에 모서리 목책 추가.',
+  ] },
   { v: '0.151.0', items: [
     '포위망: 아군 진영 둘레에 바리케이드 4~5개 배치. 적이 돌아 들어와야 함.',
     '고지 사수: 언덕 위에 바리케이드 장식 2~3개 추가.',
