@@ -10,7 +10,9 @@ export type UnitKind =
   | 'retainer' | 'oathshield' | 'oathguard'
   | 'heroSword' | 'heroSpear' | 'heroGreat' | 'heroBow' | 'heroXbow'
   | 'skeleton' | 'charger' | 'shieldSkel' | 'archerSkel' | 'armoredSkel' | 'spearSkel' | 'shaman' | 'general'
-  | 'raider' | 'shieldRaider' | 'berserkRaider' | 'javelinRaider' | 'bowRaider' | 'spearRaider' | 'huscarl' | 'hornblower' | 'jarl';
+  | 'boneKnight' | 'pikeSkel' | 'halberdSkel' | 'bowSkel' | 'wraithArcher' | 'ghoul' | 'boneRider'
+  | 'raider' | 'shieldRaider' | 'berserkRaider' | 'javelinRaider' | 'bowRaider' | 'spearRaider' | 'huscarl' | 'hornblower' | 'jarl'
+  | 'frostShield' | 'warmonger' | 'bloodBreaker' | 'stormJavelin';
 
 export interface UnitStats {
   name: string;
@@ -37,6 +39,8 @@ export interface UnitStats {
   ammo?: number; // throwers: throws before closing in to fight hand to hand
   closeIn?: number; // archers with a blade: draw it when a foe is this close
   melee?: { dmg: number; cooldown: number }; // hand-to-hand blow of a thrower or a blade-and-bow
+  volley?: number; // shots loosed at once (a second arrow on the same string, two javelins in one throw)
+  recharge?: boolean; // a foot charger that charges again after every run-up
   tier?: 1 | 2 | 3 | 4; // allies: 1 = recruit, 2 to 4 = promoted
   origin?: Origin;
   note: string; // what it is good at, shown in the roster
@@ -96,21 +100,33 @@ export const UNITS: Record<UnitKind, UnitStats> = {
   heroBow: { name: '장궁 장수', ranged: true, hp: 105, dmg: 9, cooldown: 1.45, range: 8, speed: 2.6, acc: 90, eva: 10, note: '원거리 저격. 빠른 이동' },
   heroXbow: { name: '석궁 장수', ranged: true, pierce: 0.5, hp: 120, dmg: 17, cooldown: 2.7, range: 7, speed: 2.2, def: 1, acc: 90, eva: 5, note: '관통 사격. 방어력 절반 무시' },
   // 망자
-  skeleton: { name: '망자 병사', hp: 35, dmg: 6, cooldown: 1.4, range: MELEE, speed: 1.6, eva: 5, note: '기본 망자' },
-  shieldSkel: { name: '방패 망자', hp: 45, dmg: 6, cooldown: 1.4, range: MELEE, speed: 1.5, shield: 0.4, def: 2, note: '화살 피해 40%만. 도끼에 약함' },
-  archerSkel: { name: '망자 궁수', hp: 25, dmg: 6, cooldown: 2.0, range: 6, speed: 1.6, ranged: true, acc: 70, eva: 10, note: '사거리 6. 3티어는 2연발' },
-  armoredSkel: { name: '갑옷 망자', hp: 55, dmg: 8, cooldown: 1.5, range: MELEE, speed: 1.3, def: 4, note: '높은 방어력. 큰 한 방·관통에 약함' },
-  charger: { name: '망자 돌격병', hp: 35, dmg: 8, cooldown: 1.2, range: MELEE, speed: 4.0, charge: true, def: 1, eva: 15, note: '빠름, 첫 타 2배, 달릴 때 회피. 창병에 막힘' },
-  spearSkel: { name: '망자 창병', hp: 40, dmg: 7, cooldown: 1.4, range: MELEE + 0.4, speed: 1.5, antiCharge: true, def: 2, eva: 5, note: '돌격 저지. 기병의 천적' },
+  // 망자: 승급 트리 (FOE_TREES). 병사(T1)에서 방패·창·궁·돌격 네 갈래가 T4까지 오른다
+  skeleton: { name: '망자 병사', tier: 1, hp: 35, dmg: 6, cooldown: 1.4, range: MELEE, speed: 1.6, eva: 5, note: '기본 망자. 섬이 깊어지면 네 갈래로 나뉨' },
+  shieldSkel: { name: '방패 망자', tier: 2, hp: 45, dmg: 6, cooldown: 1.4, range: MELEE, speed: 1.5, shield: 0.4, def: 2, note: '화살 피해 40%만. 도끼에 약함' },
+  armoredSkel: { name: '갑옷 망자', tier: 3, hp: 60, dmg: 9, cooldown: 1.5, range: MELEE, speed: 1.3, def: 5, note: '높은 방어력. 큰 한 방·관통에 약함' },
+  boneKnight: { name: '망자 철갑기사', tier: 4, hp: 80, dmg: 12, cooldown: 1.5, range: MELEE + 0.1, speed: 1.3, shield: 0.5, def: 6, note: '녹슨 판금과 큰 방패. 화살 피해 50%, 석궁·투척에 약함' },
+  spearSkel: { name: '망자 창병', tier: 2, hp: 40, dmg: 7, cooldown: 1.4, range: MELEE + 0.4, speed: 1.5, antiCharge: true, def: 2, eva: 5, note: '돌격 저지. 기병의 천적' },
+  pikeSkel: { name: '망자 장창병', tier: 3, hp: 52, dmg: 9, cooldown: 1.5, range: MELEE + 0.65, speed: 1.45, antiCharge: true, def: 3, note: '긴 창으로 뒷줄에서 찌름. 돌격 저지' },
+  halberdSkel: { name: '망자 미늘창병', tier: 4, hp: 64, dmg: 11, cooldown: 1.7, range: MELEE + 0.6, speed: 1.4, antiCharge: true, cleave: 1, def: 3, note: '미늘창으로 앞의 둘을 벰. 돌격 저지' },
+  archerSkel: { name: '망자 궁수', tier: 2, hp: 25, dmg: 6, cooldown: 2.0, range: 6, speed: 1.6, ranged: true, acc: 70, eva: 10, note: '사거리 6' },
+  bowSkel: { name: '망자 명궁', tier: 3, volley: 2, hp: 32, dmg: 5, cooldown: 2.1, range: 6.5, speed: 1.6, ranged: true, acc: 72, eva: 10, note: '한 시위에 화살 둘. 사거리 6.5' },
+  wraithArcher: { name: '망령 궁수', tier: 4, volley: 2, pierce: 0.3, hp: 40, dmg: 8, cooldown: 2.0, range: 7.5, speed: 1.7, ranged: true, acc: 78, eva: 20, note: '화살 둘, 관통 30%. 잘 피함' },
+  charger: { name: '망자 돌격병', tier: 2, hp: 35, dmg: 8, cooldown: 1.2, range: MELEE, speed: 4.0, charge: true, def: 1, eva: 15, note: '빠름, 첫 타 2배, 달릴 때 회피. 창병에 막힘' },
+  ghoul: { name: '망자 약탈귀', tier: 3, recharge: true, hp: 46, dmg: 10, cooldown: 1.1, range: MELEE, speed: 4.2, charge: true, def: 1, eva: 18, note: '빠지면 다시 돌격. 원거리를 노림, 창병에 막힘' },
+  boneRider: { name: '망자 기수', tier: 4, mounted: true, charge: true, hp: 62, dmg: 12, cooldown: 1.3, range: MELEE + 0.3, speed: 4.3, def: 1, eva: 10, note: '해골 말을 탄 기수. 평지 돌격 2배, 창병에 막힘' },
   shaman: { name: '망자 주술사', hp: 30, dmg: 4, cooldown: 1.8, range: 5, speed: 1.5, ranged: true, acc: 70, eva: 25, note: '망자 부활. 맞으면 3초 멈춤, 쓰러지면 되살린 망자도 쓰러짐' },
   general: { name: '망자 장군', hp: 220, dmg: 16, cooldown: 1.8, range: MELEE + 0.3, speed: 1.4, def: 6, note: '장 보스. 격파 시 장수 영입' },
   // 북방 침략자 (2장 얼어붙은 해안): the living, from the sea; a broken band runs for its boats
-  raider: { name: '약탈병', flees: true, shield: 0.7, hp: 46, dmg: 8, cooldown: 1.3, range: MELEE, speed: 1.9, def: 1, eva: 5, note: '도끼와 둥근 방패' },
-  shieldRaider: { name: '방패벽 전사', flees: true, shield: 0.35, hp: 60, dmg: 7, cooldown: 1.5, range: MELEE, speed: 1.5, def: 4, note: '큰 방패. 화살에 강함, 도끼에 약함' },
-  berserkRaider: { name: '광전사', rage: true, hp: 52, dmg: 11, cooldown: 0.95, range: MELEE, speed: 2.6, eva: 10, note: '빠름, 체력 절반 아래 분노' },
-  javelinRaider: { name: '투창수', flees: true, ammo: 3, closeIn: 1.4, pierce: 0.4, melee: { dmg: 8, cooldown: 1.3 }, hp: 42, dmg: 13, cooldown: 2.4, range: 4.5, speed: 2.0, ranged: true, acc: 75, eva: 5, note: '창 3자루 투척 후 근접' },
-  bowRaider: { name: '활잡이', flees: true, hp: 32, dmg: 7, cooldown: 1.8, range: 7, speed: 1.8, ranged: true, acc: 75, eva: 10, note: '사거리 7. 배 위에서도 쏨' },
-  spearRaider: { name: '창잡이', flees: true, antiCharge: true, hp: 50, dmg: 8, cooldown: 1.4, range: MELEE + 0.4, speed: 1.7, def: 2, note: '돌격 저지. 기병의 천적' },
+  raider: { name: '약탈병', tier: 1, flees: true, shield: 0.7, hp: 46, dmg: 8, cooldown: 1.3, range: MELEE, speed: 1.9, def: 1, eva: 5, note: '도끼와 둥근 방패. 방패벽·공격·투척 세 갈래로 나뉨' },
+  shieldRaider: { name: '방패벽 전사', tier: 2, flees: true, shield: 0.35, hp: 60, dmg: 7, cooldown: 1.5, range: MELEE, speed: 1.5, def: 4, note: '큰 방패. 화살에 강함, 도끼에 약함' },
+  spearRaider: { name: '북방 수호자', tier: 3, flees: true, antiCharge: true, shield: 0.35, hp: 78, dmg: 10, cooldown: 1.45, range: MELEE + 0.4, speed: 1.5, def: 5, note: '방패와 창. 돌격 저지, 화살에 강함' },
+  frostShield: { name: '서리 방패대장', tier: 4, antiCharge: true, shield: 0.3, hp: 96, dmg: 11, cooldown: 1.45, range: MELEE + 0.4, speed: 1.45, def: 6, note: '서리 문양 큰 방패. 화살에 매우 강함, 돌격 저지' },
+  berserkRaider: { name: '분노 전사', tier: 2, rage: true, hp: 52, dmg: 11, cooldown: 0.95, range: MELEE, speed: 2.6, eva: 10, note: '빠름, 체력 절반 아래 분노' },
+  warmonger: { name: '전쟁광', tier: 3, rage: true, cleave: 1, hp: 66, dmg: 13, cooldown: 0.95, range: MELEE + 0.1, speed: 2.6, def: 1, eva: 10, note: '쌍도끼로 앞의 둘을 벰. 분노' },
+  bloodBreaker: { name: '피의 파쇄자', tier: 4, rage: true, cleave: 2, shieldBreak: 1.5, hp: 86, dmg: 18, cooldown: 1.35, range: MELEE + 0.2, speed: 2.4, def: 2, eva: 5, note: '큰 도끼로 앞의 셋을 벰. 방패에 1.5배, 분노' },
+  javelinRaider: { name: '투창수', tier: 2, flees: true, ammo: 3, closeIn: 1.4, pierce: 0.4, melee: { dmg: 8, cooldown: 1.3 }, hp: 42, dmg: 13, cooldown: 2.4, range: 4.5, speed: 2.0, ranged: true, acc: 75, eva: 5, note: '창 3자루 투척 후 근접' },
+  bowRaider: { name: '북방 사냥꾼', tier: 3, flees: true, ammo: 5, closeIn: 1.4, pierce: 0.4, melee: { dmg: 10, cooldown: 1.3 }, hp: 54, dmg: 14, cooldown: 2.3, range: 5.5, speed: 2.1, ranged: true, def: 1, acc: 80, eva: 10, note: '사냥창 5자루. 더 멀리, 더 많이 던짐' },
+  stormJavelin: { name: '폭풍 투창수', tier: 4, volley: 2, ammo: 5, closeIn: 1.4, pierce: 0.5, melee: { dmg: 12, cooldown: 1.3 }, hp: 68, dmg: 11, cooldown: 2.6, range: 5.5, speed: 2.1, ranged: true, def: 2, acc: 80, eva: 10, note: '한 번에 창 두 자루. 관통 50%' },
   huscarl: { name: '족장 호위병', cleave: 1, shield: 0.5, hp: 88, dmg: 14, cooldown: 1.8, range: MELEE + 0.2, speed: 1.4, def: 5, note: '중갑 정예. 끝까지 싸움. 관통에 약함' },
   hornblower: { name: '뿔나팔수', flees: true, hp: 40, dmg: 4, cooldown: 1.6, range: MELEE, speed: 1.7, eva: 10, note: '근처 침략자 공격 빨라짐. 쓰러지면 무리가 흔들림' },
   jarl: { name: '약탈자 족장', shield: 0.5, hp: 250, dmg: 18, cooldown: 1.7, range: MELEE + 0.3, speed: 1.5, def: 5, note: '장 보스. 함성·방패 돌진·도끼 투척·방패벽 호령, 배에서 증원' },
@@ -152,7 +168,7 @@ export const promoteXp = (k: UnitKind) => (UNITS[k].origin === 'noble' ? NOBLE_X
 /** 피오르 영주가: they join late, in the last chapter, so they climb faster (2→3 at 60, 3→4 at 100, not 100 and 160). */
 export const NOBLE_XP = [0, 0, 60, 100];
 /** A kind whose line ends at tier 3: reached sooner, and it can still grow into 숙련 ★. */
-export const finalKind = (k: UnitKind) => UNITS[k].tier === 3 && !PROMOTIONS[k];
+export const finalKind = (k: UnitKind) => !!UNITS[k].origin && UNITS[k].tier === 3 && !PROMOTIONS[k];
 /** What one step up costs: a line that ends at tier 3 is reached sooner. */
 export const promoteCost = (from: UnitKind, to: UnitKind) => (finalKind(to) ? MASTERY.fastXp : promoteXp(from));
 /** 숙련 ★: a soldier at the end of a tier-3 line that keeps learning. */
@@ -239,6 +255,8 @@ export const WAVES = {
 /** 무게: how far a blow or a collision sends a body. Default 1. Bones fly; armour, shields and horses hold. */
 export const MASS: Partial<Record<UnitKind, number>> = {
   skeleton: 0.75, archerSkel: 0.7, shaman: 0.7, charger: 0.85, spearSkel: 1.1, shieldSkel: 1.3, armoredSkel: 1.5, general: 4,
+  boneKnight: 1.7, pikeSkel: 1.15, halberdSkel: 1.3, bowSkel: 0.75, wraithArcher: 0.8, ghoul: 0.9, boneRider: 2,
+  shieldRaider: 1.3, spearRaider: 1.35, frostShield: 1.6, warmonger: 1.1, bloodBreaker: 1.4, huscarl: 1.4, jarl: 4,
   conscript: 0.9, javelineer: 0.85, crossbow: 0.85, arbalest: 0.9, repeater: 0.85, paviseGuard: 1.1, axethrower: 0.85, slinger: 0.85, stoneSlinger: 0.9, hammerer: 1.4, armorBreaker: 1.6, woodsman: 0.9, hunter: 0.8, longbow: 0.8, marksman: 0.8, skirmisher: 0.8,
   guardsman: 1.3, phalanx: 1.4, shieldbearer: 1.4, ironclad: 1.6, ironwall: 1.8, warlord: 1.4,
   lancer: 2, knight: 2.3, horseArcher: 1.8,
@@ -246,7 +264,8 @@ export const MASS: Partial<Record<UnitKind, number>> = {
 };
 
 export const FOES = {
-  tierPower: 1.25, // health and damage, per tier above the first
+  tierPower: 1.25, // health and damage, per tier above the first (specials and bosses; a tree's kinds climb their line instead)
+  treeTop: 0.94, // a tree's T3 and T4: their armour, volleys and charges carry them, so their health and blows sit a little under the old tier curve
   count: 0.8, // more bodies reach the field; later islands also gain stronger tiers
   might: 1.15, // health and damage of every one of the dead but the general
   // tier 3 archers loose two arrows at once; tier 3 chargers charge again after every run-up
@@ -302,7 +321,7 @@ export const foeTiers = (n: number): [number, number] => [foeTier(n, () => 1), f
 
 /** Direct fire: crossbows and throwers shoot flat and need a clear line from eye to target; bows loose high and can drop a shot over a rise. */
 export const DIRECT_FIRE: ReadonlySet<UnitKind> = new Set<UnitKind>(['crossbow', 'arbalest', 'repeater', 'javelineer', 'axethrower', 'slinger', 'stoneSlinger', 'heroXbow']);
-export const SHORT: Partial<Record<UnitKind, string>> = { raider: '약탈', shieldRaider: '방패벽', berserkRaider: '광전사', javelinRaider: '투창', bowRaider: '활잡이', spearRaider: '창잡이', huscarl: '호위병', hornblower: '뿔나팔', jarl: '족장', skeleton: '병사', charger: '돌격', shieldSkel: '방패', archerSkel: '궁수', armoredSkel: '갑옷', spearSkel: '창병', shaman: '주술사', general: '장군' };
+export const SHORT: Partial<Record<UnitKind, string>> = { raider: '약탈', shieldRaider: '방패벽', berserkRaider: '분노전사', javelinRaider: '투창', bowRaider: '사냥꾼', spearRaider: '수호자', huscarl: '호위병', hornblower: '뿔나팔', jarl: '족장', frostShield: '서리방패', warmonger: '전쟁광', bloodBreaker: '파쇄자', stormJavelin: '폭풍투창', skeleton: '병사', boneKnight: '철갑기사', pikeSkel: '장창', halberdSkel: '미늘창', bowSkel: '명궁', wraithArcher: '망령궁', ghoul: '약탈귀', boneRider: '기수', charger: '돌격', shieldSkel: '방패', archerSkel: '궁수', armoredSkel: '갑옷', spearSkel: '창병', shaman: '주술사', general: '장군' };
 /** What a field's dead mostly are on the nth island, by the field's own table: its two biggest shares already risen. */
 export const lineup = (field: Field, n: number, realm: Realm = 'dead') =>
   (Object.entries(realm === 'dead' ? FIELDS[field].mix : RAIDS[field]) as [UnitKind, number][])
@@ -326,11 +345,22 @@ export const COUNTERS: Partial<Record<UnitKind, { bane: string; hits: (k: UnitKi
   armoredSkel: { bane: '석궁·투척', hits: isBolt, mul: 2.2 },
   spearSkel: { bane: '활·연노', hits: isBow, mul: 2.2, prey: '기병', preys: isRider, preyMul: 2 },
   shaman: { bane: '기병', hits: isRider, mul: 2 },
+  boneKnight: { bane: '석궁·투척', hits: isBolt, mul: 2 },
+  pikeSkel: { bane: '활·연노', hits: isBow, mul: 2, prey: '기병', preys: isRider, preyMul: 2 },
+  halberdSkel: { bane: '활·연노', hits: isBow, mul: 1.8, prey: '기병', preys: isRider, preyMul: 2 },
+  bowSkel: { bane: '기병·방패', hits: isRider, mul: 1.8 },
+  wraithArcher: { bane: '기병·방패', hits: isRider, mul: 1.6 },
+  ghoul: { bane: '창', hits: isSpear, mul: 2.2, prey: '원거리', preys: isShooter, preyMul: 1.6 },
+  boneRider: { bane: '창', hits: isSpear, mul: 2.2 },
   shieldRaider: { bane: '도끼', hits: isAxe, mul: 2 },
   berserkRaider: { bane: '창', hits: isSpear, mul: 2, prey: '원거리', preys: isShooter, preyMul: 1.4 },
   javelinRaider: { bane: '기병', hits: isRider, mul: 1.8 },
-  bowRaider: { bane: '기병·방패', hits: isRider, mul: 1.8 },
-  spearRaider: { bane: '활', hits: isBow, mul: 2, prey: '기병', preys: isRider, preyMul: 2 },
+  bowRaider: { bane: '기병', hits: isRider, mul: 1.8 },
+  spearRaider: { bane: '도끼', hits: isAxe, mul: 1.8, prey: '기병', preys: isRider, preyMul: 2 },
+  frostShield: { bane: '석궁·투척', hits: isBolt, mul: 1.8, prey: '기병', preys: isRider, preyMul: 1.6 },
+  warmonger: { bane: '창', hits: isSpear, mul: 1.8, prey: '원거리', preys: isShooter, preyMul: 1.4 },
+  bloodBreaker: { bane: '창', hits: isSpear, mul: 1.6 },
+  stormJavelin: { bane: '기병', hits: isRider, mul: 1.6 },
   huscarl: { bane: '석궁·투척', hits: isBolt, mul: 2 },
   hornblower: { bane: '활', hits: isBow, mul: 2 },
 };
@@ -370,6 +400,37 @@ export const RAID = {
   bossChargeRange: 2.6, bossHoldMax: 70, // 족장의 군세 (2장 보스): squares keep rank till the living are this close, arrows do not break them
 };
 export const LATER_REALMS: Realm[] = ['north'];
+
+/**
+ * 적 승급 트리: like the army's own. Each realm has a root (T1) and lines that climb T2 → T3 → T4; specials and the
+ * boss stand apart and still grow by tier (FOES.tierPower). A host names a line by any of its kinds and a foe tier
+ * (1 to 3): the line's kind at that tier comes (tier 1 its T2, 2 its T3, 3 its T4), never below the kind named.
+ * The root is fodder at tier 1; above it, it joins one of the lines at its first step (T2).
+ */
+export const FOE_TREES: Record<Realm, { root: UnitKind; lines: [UnitKind, UnitKind, UnitKind][]; specials: UnitKind[]; boss: UnitKind }> = {
+  dead: { root: 'skeleton', boss: 'general', specials: ['shaman'],
+    lines: [['shieldSkel', 'armoredSkel', 'boneKnight'], ['spearSkel', 'pikeSkel', 'halberdSkel'], ['archerSkel', 'bowSkel', 'wraithArcher'], ['charger', 'ghoul', 'boneRider']] },
+  north: { root: 'raider', boss: 'jarl', specials: ['hornblower', 'huscarl'],
+    lines: [['shieldRaider', 'spearRaider', 'frostShield'], ['berserkRaider', 'warmonger', 'bloodBreaker'], ['javelinRaider', 'bowRaider', 'stormJavelin']] },
+};
+const LINE_OF = new Map<UnitKind, { line: UnitKind[]; at: number; realm: Realm }>();
+for (const [realm, t] of Object.entries(FOE_TREES) as [Realm, (typeof FOE_TREES)[Realm]][]) for (const line of t.lines) line.forEach((k, at) => LINE_OF.set(k, { line, at, realm }));
+/** The line a foe kind climbs (T2, T3, T4), if any. */
+export const foeLine = (k: UnitKind): UnitKind[] | undefined => LINE_OF.get(k)?.line;
+/** A kind of a foe tree (root or line): its strength is its own, not scaled by tier. */
+export const treeKind = (k: UnitKind) => LINE_OF.has(k) || (Object.values(FOE_TREES).some((t) => t.root === k));
+/** The kind that comes for `k` at foe tier `tier` (see FOE_TREES). */
+export function foeAt(k: UnitKind, tier: number, rand: () => number): UnitKind {
+  const t = Math.max(1, Math.min(3, Math.round(tier)));
+  const root = (Object.values(FOE_TREES).find((x) => x.root === k));
+  if (root) return t === 1 ? k : root.lines[Math.floor(rand() * root.lines.length)][0]; // fodder grown up: a line's first step, no further
+  const at = LINE_OF.get(k);
+  return at ? at.line[Math.max(at.at, t - 1)] : k;
+}
+/** Health and damage of a foe of this kind at this foe tier, before FOES.might. */
+export const foePower = (k: UnitKind, tier: number) => (treeKind(k) ? (UNITS[k].tier ?? 1) >= 3 ? FOES.treeTop : 1 : FOES.tierPower ** (Math.max(1, tier) - 1));
+/** The realm whose tree a kind belongs to (specials and the boss included). */
+export const foeRealm = (k: UnitKind): Realm | null => LINE_OF.get(k)?.realm ?? (Object.keys(FOE_TREES) as Realm[]).find((r) => { const t = FOE_TREES[r]; return t.root === k || t.boss === k || t.specials.includes(k); }) ?? null;
 export type Field = 'coast' | 'plain' | 'openfield' | 'meadow' | 'pass' | 'forest' | 'marsh' | 'town';
 // crowd: how many more of the dead rise there (open ground favours the army's shooters, so the plain gets more)
 export const FIELDS: Record<Field, { name: string; note: string; trees: number; crowd?: number; muster?: number; mix: Partial<Record<UnitKind, number>> }> = {
@@ -423,7 +484,7 @@ export const ROUTE = {
   villageStock: 4, // recruits a village can spare; a village is a meaningful recovery stop
   campShare: 0.18, eventShare: 0.18, // more recovery and story stops offset two fewer route stages
   eliteCrowd: 0.85, // an elite island: one tier higher, and this many of the dead (its difficulty is tuned by number)
-  bossCrowd: 0.85, // fewer escorts: the general, not a wall of lesser dead, is the climax
+  bossCrowd: 0.8, // fewer escorts: the general, not a wall of lesser dead, is the climax
 };
 
 /** 진형: only the shape a group stands in when ordered somewhere; no effect on how hard anyone fights. Each soldier and hero keeps its own. */

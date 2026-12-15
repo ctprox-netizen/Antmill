@@ -5,7 +5,7 @@ import { linked, makeIsland, steps } from './island.ts';
 import { nextChapter, heroFace, offeredFace, nextHeroSquad, nextSquad, squadOf, SQUADS, campaignWon, learn, perkChoice, newArmy, rollStart, heroPower, promote, settle, hire, hireCost, rankOf, joinHero, PRISONERS, makeCamp, meet, canChoose, promotions, randomBand, type Army } from './army.ts';
 import { attack, clearQueue, queueOrder, lineOrder, fear, has, holdGround, matchPace, stop, hostFor, hitChance, setFormation, startSkirmish, startBattle, step, result, tileAt, order, hurt, sight, type Battle, type Unit } from './battle.ts';
 import { DIRS, key, rng, toWorld } from './hex.ts';
-import { REALM_EVENTS, REALM_ELITES, LATER_REALMS, HERO_LOOKS, HERO_NAMES, COUNTERS, BATTLE, HUTS, CAMPAIGN, GENERAL, GOAL, MORALE, REP, FIELD_LIST, FIELDS, FOES, HERO_PERKS, PERKS, PERK_LEVELS, HERO_LEVEL, foeTier, foeTiers, lineup, ORIGINS, PROMOTIONS, ROUTE, RAID, UNITS, MASTERY, finalKind, promoteXp, type Origin, type UnitKind } from './data.ts';
+import { FOE_TREES, foeLine, foeAt, foePower, treeKind, REALM_EVENTS, REALM_ELITES, LATER_REALMS, HERO_LOOKS, HERO_NAMES, COUNTERS, BATTLE, HUTS, CAMPAIGN, GENERAL, GOAL, MORALE, REP, FIELD_LIST, FIELDS, FOES, HERO_PERKS, PERKS, PERK_LEVELS, HERO_LEVEL, foeTier, foeTiers, lineup, ORIGINS, PROMOTIONS, ROUTE, RAID, UNITS, MASTERY, finalKind, promoteXp, type Origin, type UnitKind } from './data.ts';
 import { choices, go, hostStage, makeRoute, realmOf, type Place } from './route.ts';
 
 const start = (o: Origin, hero: number, seed: number) => newArmy(hero, Array(CAMPAIGN.startSoldiers).fill(ORIGINS[o].recruit), seed);
@@ -373,7 +373,7 @@ test('every origin: one recruit whose tree reaches tier 4; each step goes up one
   }
   // every ally kind sits in some tree
   const all = Object.values(ORIGINS).flatMap((o) => { const out: UnitKind[] = []; const go = (k: UnitKind) => { out.push(k); (PROMOTIONS[k] ?? []).forEach(go); }; go(o.recruit); return out; });
-  for (const [k, u] of Object.entries(UNITS)) if (u.tier) assert.ok(all.includes(k as UnitKind), `${k} unreachable`);
+  for (const [k, u] of Object.entries(UNITS)) if (u.origin) assert.ok(all.includes(k as UnitKind), `${k} unreachable`);
   const army = start('coast', 1, 9);
   const s = army.soldiers[0];
   s.xp = promoteXp('conscript');
@@ -410,7 +410,7 @@ test('a line that ends at tier 3 is reached sooner, and keeps learning into 숙�
 test('the title skirmish: one host of the dead of about the same worth, rising at once; both sides hunt each other to the last', () => {
   let won = 0;
   for (let seed = 1; seed <= 8; seed++) {
-    const b = startSkirmish(makeIsland(seed * 7), randomBand(seed * 7), seed * 7, 1.45);
+    const b = startSkirmish(makeIsland(seed * 7), randomBand(seed * 7), seed * 7, 1.2);
     assert.equal(b.waves.length, 1);
     run(b, 300);
     assert.equal(b.phase, 'over', `skirmish ${seed} never ended`);
@@ -529,11 +529,11 @@ test('branch rules: 방어력 comes off every blow but a floor gets through, bol
   foe.tier = 1;
   assert.equal(took(me, as(foe, 'archerSkel'), true), (10 - 3) * 0.6, 'shield reduces the arrow, 방어력 still counts');
   assert.equal(took(me, as(foe, 'skeleton'), false), 10 - 3, 'no shield effect up close');
-  assert.equal(took(as(foe, 'armoredSkel'), as(me, 'crossbow'), true), 10 * COUNTERS.armoredSkel!.mul - 4 * 0.5, 'a bolt goes through half the 방어력 (and is the bane of armour)');
-  assert.equal(took(foe, as(me, 'skirmisher'), false), 10 - 4, 'a small blade meets it all');
+  assert.equal(took(as(foe, 'armoredSkel'), as(me, 'crossbow'), true), 10 * COUNTERS.armoredSkel!.mul - 5 * 0.5, 'a bolt goes through half the 방어력 (and is the bane of armour)');
+  assert.equal(took(foe, as(me, 'skirmisher'), false), 10 - 5, 'a small blade meets it all');
   assert.equal(took(foe, me, false, 4), 4 * BATTLE.defFloor, 'a blow smaller than the 방어력 still does a little');
-  foe.tier = 3;
-  assert.equal(took(foe, me, false), 10 - 6, 'the armoured dead grow thicker with their tier');
+  const plain = took(foe, me, false);
+  assert.ok(took(as(foe, 'boneKnight'), me, false) < plain, 'the line\'s next tier (망자 철갑기사) is thicker still');
   assert.equal(took(as(foe, 'shieldSkel'), as(me, 'axeman'), false), (10 * COUNTERS.shieldSkel!.mul - 2) * 1.5, 'an axe breaks a shield');
 });
 
@@ -784,7 +784,19 @@ test('the dead come in higher tiers further on: tier 1 at first, mixed in betwee
   step(b, 0.05);
   const foe = b.units.find((u) => u.side === 'enemy')!;
   assert.ok(foe.tier >= foeTiers(b.n)[0] && foe.tier <= foeTiers(b.n)[1], `tier ${foe.tier} is within the chapter's allowed ${foeTiers(b.n).join('–')} range`);
-  assert.ok(Math.abs(foe.maxHp - UNITS[foe.kind].hp * FOES.tierPower ** (foe.tier - 1) * FOES.might) < 1e-6);
+  assert.ok(Math.abs(foe.maxHp - UNITS[foe.kind].hp * foePower(foe.kind, foe.tier) * FOES.might) < 1e-6);
+  // a tree's kinds climb their line instead of swelling: at tier 3 the line's T4 comes, and only specials grow by tier
+  if (treeKind(foe.kind)) assert.equal(foePower(foe.kind, foe.tier), UNITS[foe.kind].tier! >= 3 ? FOES.treeTop : 1);
+  const r2 = rng(3);
+  assert.equal(foeAt('shieldSkel', 1, r2), 'shieldSkel');
+  assert.equal(foeAt('shieldSkel', 2, r2), 'armoredSkel');
+  assert.equal(foeAt('shieldSkel', 3, r2), 'boneKnight');
+  assert.equal(foeAt('armoredSkel', 1, r2), 'armoredSkel', 'never below the kind named');
+  assert.equal(foeAt('skeleton', 1, r2), 'skeleton');
+  assert.equal(UNITS[foeAt('skeleton', 3, r2)].tier, 2, 'the root joins a line above tier 1, at its first step');
+  assert.equal(foeAt('shaman', 3, r2), 'shaman');
+  assert.ok(foePower('shaman', 3) > 1);
+  for (const t of Object.values(FOE_TREES)) for (const l of t.lines) assert.deepEqual(l.map((k) => UNITS[k].tier), [2, 3, 4]);
 });
 
 test('a shaman calls a fallen body back up, weaker, once', () => {
@@ -1106,7 +1118,7 @@ test('below half health the general throws away its shield, takes full damage, a
   for (let i = 0; i < 1000; i++) step(b, 0.05);
   assert.equal(guards().length, GENERAL.horns * GENERAL.hornGuards.length);
   assert.ok(guards().every((u) => u.tier === GENERAL.hornTier), 'reinforcements use the tuned guard tier');
-  assert.ok(guards().every((u) => Math.abs(u.power - FOES.tierPower ** (GENERAL.hornTier - 1) * FOES.might) < 1e-9));
+  assert.ok(guards().every((u) => Math.abs(u.power - foePower(u.kind, GENERAL.hornTier) * FOES.might) < 1e-9));
 });
 
 test('an elite band brings its own kinds and a much tougher captain in the last wave', () => {
@@ -1119,7 +1131,7 @@ test('an elite band brings its own kinds and a much tougher captain in the last 
   b.wave = b.waves.length - 1; b.nextWave = 0; step(b, 0.01);
   const cap = b.units.find((u) => u.captain)!;
   const plain = b.units.find((u) => u.side === 'enemy' && u.kind === cap.kind && !u.captain && u.tier === 3);
-  assert.ok(cap && cap.tier === 3 && cap.maxHp >= UNITS.shaman.hp * FOES.tierPower ** 2 * 2);
+  assert.ok(cap && cap.tier === 3 && cap.maxHp >= UNITS.shaman.hp * foePower('shaman', 3) * 2);
   if (plain) assert.ok(cap.maxHp >= plain.maxHp * 2 - 0.01);
 });
 
@@ -1569,7 +1581,7 @@ test('족장: cries its men on, rams with its shield, and calls boats in as it w
   for (const m of ['cry', 'charge', 'ships']) assert.ok(moves.has(m), `${m}: ${[...moves].join()}`);
   assert.ok(!moves.has('rage'));
   const h = hostFor('coast', 6, 3, false, 'berserks', undefined, 'north');
-  assert.ok(h.waves.at(-1)!.includes('berserkRaider'));
+  assert.ok(h.waves.at(-1)!.some((k) => foeLine('berserkRaider')!.includes(k)), 'the 광전사 line, at its tier');
 });
 
 test('돌격: a rider galloping in on a foe is called out once', () => {
@@ -1817,7 +1829,7 @@ test('a rare lopsided host sends mostly one kind, never on the first islands, a 
     if (!h.lopsided) continue;
     odd++;
     const all = h.waves.flat();
-    assert.ok(all.filter((k) => k === h.lopsided).length / all.length >= 0.6, 'one kind is most of the host');
+    assert.ok(all.filter((k) => k === h.lopsided || !!foeLine(h.lopsided!)?.includes(k)).length / all.length >= 0.6, 'one kind (its line) is most of the host');
   }
   assert.ok(odd > 0 && odd / tot < 0.15, `rare: ${odd}/${tot}`);
   for (let s = 1; s <= 200; s++) {

@@ -1,6 +1,6 @@
 // One island battle to the last man, simulated without any drawing. Every unit moves and fights on its own;
 // tiles only decide where you can walk (cliffs need a ramp) and how high you stand.
-import { TACTICS, BONFIRE, foeGrowth, growthStep, JARL, RAID, RAIDS, REALMS, MASS, BATTLE, COUNTERS, CAMPAIGN, CAPTAIN, ELITES, FIELDS, FOES, FORM, GENERAL, GOAL, HUTS, MODE, MODES, MORALE, type BattleMode, type Formation, type GoalKind, MASTERY, MELEE, PERKS, ROUTE, UNITS, WAVES, DIRECT_FIRE, foeTier, wavesFor, type EliteKind, type Field, type Perk, type Realm, type RelicId, type UnitKind, type UnitStats } from './data.ts';
+import { TACTICS, BONFIRE, foeGrowth, growthStep, JARL, RAID, RAIDS, REALMS, MASS, BATTLE, COUNTERS, CAMPAIGN, CAPTAIN, ELITES, FIELDS, FOES, FORM, GENERAL, GOAL, HUTS, MODE, MODES, MORALE, type BattleMode, type Formation, type GoalKind, MASTERY, MELEE, PERKS, ROUTE, UNITS, WAVES, DIRECT_FIRE, foeTier, foeAt, foePower, wavesFor, type EliteKind, type Field, type Perk, type Realm, type RelicId, type UnitKind, type UnitStats } from './data.ts';
 import { DIRS, TILE, dist, fromWorld, key, neighbours, rng, toWorld } from './hex.ts';
 import { linked, propAt, steps, walk, type Island, type Tile } from './island.ts';
 import { heroPower, PRISONERS, type Army, type BattleResult } from './army.ts';
@@ -247,6 +247,8 @@ export function hostFor(field: Field, n: number, seed: number, boss = false, eli
   if (boss) waves[waves.length - 1].push(R.boss);
   const tiers = waves.map((w) => w.map(() => Math.min(3, foeTier(n, mixRand) + (elite ? 1 : 0))));
   if (kind) { waves[waves.length - 1].push(kind.captain); tiers[tiers.length - 1].push(3); }
+  // 승급 트리: each named kind comes as its line's kind at its tier (the boss and specials stay as they are)
+  waves.forEach((w, i) => w.forEach((k, j) => { w[j] = foeAt(k, tiers[i][j], mixRand); }));
   return lopsided ? { waves, tiers, lopsided } : { waves, tiers };
 }
 
@@ -481,7 +483,7 @@ function setGoal(b: Battle, goal: GoalKind, r: () => number) {
   if (goal === 'hunt') { // three shamans, marked, wait back at the graves behind the wall of the dead
     const tier = Math.max(...b.tiers.flat(), 1);
     for (let i = 0; i < 3; i++) {
-      const gi = i % graves.length, g = graves[gi], u = addUnit(b, 'enemy', b.realm === 'dead' ? 'shaman' : 'hornblower', g, false, 0, FOES.tierPower ** (tier - 1) * GOAL.huntPower * FOES.might);
+      const gi = i % graves.length, g = graves[gi], u = addUnit(b, 'enemy', b.realm === 'dead' ? 'shaman' : 'hornblower', g, false, 0, foePower('shaman', tier) * GOAL.huntPower * FOES.might);
       u.tier = tier; u.marked = true; u.huntGrave = gi;
       // it waits part of the way in from its grave, on open ground of the same island the army can walk to
       const gw = toWorld(g), cw = toWorld(b.island.camp), want = { x: cw.x + (gw.x - cw.x) * GOAL.huntAt, z: cw.z + (gw.z - cw.z) * GOAL.huntAt };
@@ -525,7 +527,7 @@ function setMode(b: Battle, mode: BattleMode) {
     });
     const front0 = Math.atan2(dz, dx);
     const all = b.waves.flatMap((w, i) => w.map((k, j) => ({ k, tier: b.tiers[i][j] })));
-    const units = all.map(({ k, tier }) => { const u = addUnit(b, 'enemy', k, fort, false, 0, FOES.tierPower ** (tier - 1) * FOES.might); u.tier = tier; return u; });
+    const units = all.map(({ k, tier }) => { const u = addUnit(b, 'enemy', k, fort, false, 0, foePower(k, tier) * FOES.might); u.tier = tier; return u; });
     const chief = units.length >= 2 ? units.reduce((a, u) => (u.tier * 1e3 + u.maxHp > a.tier * 1e3 + a.maxHp ? u : a)) : null;
     if (chief) chief.leader = true;
     // rings round the flag: blades on the outer ones, bows within; each ring takes as many as stand a pace apart
@@ -700,7 +702,7 @@ function goalStep(b: Battle) {
     for (let k = 0, n = first ? GOAL.sealFirst + Math.floor(b.n / 4) : GOAL.sealBatch; k < n; k++) {
       const [kind, tier] = b.pool!.shift()!;
       b.pool!.push([kind, tier]);
-      const u = addUnit(b, 'enemy', kind, t, false, 0, FOES.tierPower ** (tier - 1));
+      const u = addUnit(b, 'enemy', kind, t, false, 0, foePower(kind, tier));
       u.tier = tier;
       place(b, u, u.x + Math.cos(k * 2.4) * 0.4, u.z + Math.sin(k * 2.4) * 0.4);
       u.rising = 1.2;
@@ -721,8 +723,8 @@ export function startSkirmish(island: Island, army: Army, seed: number, edge = 1
   const kinds: UnitKind[] = ['skeleton', 'skeleton', 'charger', 'shieldSkel', 'archerSkel', 'armoredSkel', 'spearSkel', 'shaman'];
   const host: UnitKind[] = [], tiers: number[] = [];
   for (let theirs = 0; theirs < mine && host.length < 40;) {
-    const k = kinds[Math.floor(r() * kinds.length)], t = 1 + Math.floor(r() * 3);
-    host.push(k); tiers.push(t); theirs += worth(k, FOES.tierPower ** (t - 1) * FOES.might);
+    const t = 1 + Math.floor(r() * 3), k = foeAt(kinds[Math.floor(r() * kinds.length)], t, r);
+    host.push(k); tiers.push(t); theirs += worth(k, foePower(k, t) * FOES.might);
   }
   Object.assign(b, { waves: [host], tiers: [tiers], captain: -1, nextWave: 0.5, hunt: true });
   return b;
@@ -806,7 +808,7 @@ function rise(b: Battle) {
   b.waves[b.wave].forEach((kind, n) => {
     const tier = b.tiers[b.wave][n], at = points[n % points.length], i = Math.floor(n / points.length);
     const lead = b.wave === b.waves.length - 1 && n === b.captain;
-    const u = addUnit(b, 'enemy', kind, b.island.graves[at], false, 0, b.powers?.[b.wave]?.[n] ?? (BOSSES.has(kind) ? (tier === 1 ? FOES.generalFirst : 1 + FOES.generalPerTier * (tier - 1)) : FOES.tierPower ** (tier - 1) * FOES.might * (lead ? CAPTAIN.power : 1)));
+    const u = addUnit(b, 'enemy', kind, b.island.graves[at], false, 0, b.powers?.[b.wave]?.[n] ?? (BOSSES.has(kind) ? (tier === 1 ? FOES.generalFirst : 1 + FOES.generalPerTier * (tier - 1)) : foePower(kind, tier) * FOES.might * (lead ? CAPTAIN.power : 1)));
     u.tier = tier;
     if (lead) u.captain = true;
     if (BOSSES.has(kind)) u.gen = { sweepAt: b.t + 4, windUntil: 0, windFacing: 0, chargeAt: b.t + 6, charge: null, chargeUntil: 0, raged: false, hornAt: Infinity, horns: 0, ...(kind === 'jarl' ? { cryAt: b.t + JARL.cryFirst, ships: 0, chargeAt: b.t + 4, throwAt: b.t + JARL.throwFirst, wallAt: Infinity } : {}) };
@@ -1318,7 +1320,7 @@ function act(b: Battle, u: Unit, dt: number) {
 /** Pick a target: the closest foe in range (shooters) or within the leash (everyone else). */
 function targetScore(b: Battle, u: Unit, o: Unit, d: number, anchor: { x: number; z: number }, st: UnitStats, marching: boolean) {
   const spot = has(u, 'marksman') || (u.side === 'ally' && st.ranged && aura(b, u, 'marksman', 6));
-  const mark = (spot && (o.kind === 'shaman' || o.kind === 'archerSkel')) || (has(u, 'sniper') && (o.kind === 'general' || o.tier >= 3));
+  const mark = (spot && (o.kind === 'shaman' || o.kind === 'archerSkel' || o.kind === 'bowSkel' || o.kind === 'wraithArcher')) || (has(u, 'sniper') && (o.kind === 'general' || o.tier >= 3));
   let score = d * (mark ? 0.4 : 1);
   if (u.side === 'ally' && soldier(u) && !st.ranged && !marching && !u.target && !UNITS[u.kind].mounted) {
     if (SPEARS(u.kind) && (UNITS[o.kind].mounted || UNITS[o.kind].charge)) score *= 0.48;
@@ -1694,7 +1696,7 @@ export function hitChance(b: Battle, u: Unit, o: Unit, shoot: boolean) {
 /** 방어력 of a unit: the dead in armour grow thicker with their tier; a general that threw its shield away has none. */
 export function defOf(o: Unit) {
   if (o.gen?.raged) return 0;
-  return (UNITS[o.kind].def ?? 0) + (o.gearDef ?? 0) + (o.kind === 'armoredSkel' ? o.tier - 1 : 0) + (o.star ? MASTERY.def : 0);
+  return (UNITS[o.kind].def ?? 0) + (o.gearDef ?? 0) + (o.star ? MASTERY.def : 0);
 }
 
 function strike(b: Battle, u: Unit, o: Unit) {
@@ -1726,7 +1728,7 @@ function strike(b: Battle, u: Unit, o: Unit) {
   // a rider charges whenever it has galloped in across level ground; a foot charger only once
   const charging = st.charge && !shoot && (st.mounted
     ? (u.run ?? 0) >= BATTLE.chargeRun && u.tile.h === o.tile.h && u.tile.ramp < 0 && o.tile.ramp < 0
-    : !u.charged || (u.tier >= 3 && (u.run ?? 0) >= BATTLE.chargeRun));
+    : !u.charged || (!!st.recharge && (u.run ?? 0) >= BATTLE.chargeRun));
   if (charging) {
     u.run = 0;
     u.chargeCalled = false;
@@ -1772,7 +1774,7 @@ function strike(b: Battle, u: Unit, o: Unit) {
     for (let x = behind(b, u, o, 3); x && !hit.has(x); x = behind(b, u, x, 3)) { hit.add(x); hurt(b, x, dmg * 0.7, u, true); }
     if (hit.size > 1) b.events.push({ type: 'relic', relic: 'ballista', id: u.id });
   }
-  if (shoot && u.kind === 'archerSkel' && u.tier >= 3 && alive(o)) { // a second arrow on the same string
+  for (let v = 1; shoot && v < (st.volley ?? 1) && alive(o); v++) { // a second arrow on the same string, two javelins in one throw
     b.events.push({ type: 'shoot', id: u.id, target: o.id });
     hurt(b, o, dmg, u, true);
   }
@@ -1968,8 +1970,9 @@ function horn(b: Battle, u: Unit, ships = false) {
   const g = ships ? b.island.graves[Math.floor(b.rand() * b.island.graves.length)] : b.island.graves.reduce((best, t) => (d2(u, toWorld(t)) < d2(u, toWorld(best)) ? t : best));
   genEvent(b, u, ships ? 'ships' : 'horn');
   const crew: Unit[] = [];
-  (ships ? JARL.shipCrew : REALMS[b.realm].guards).forEach((kind, i) => {
-    const n = addUnit(b, 'enemy', kind, g, false, 0, FOES.tierPower ** (G.hornTier - 1) * FOES.might);
+  (ships ? JARL.shipCrew : REALMS[b.realm].guards).forEach((named, i) => {
+    const kind = foeAt(named, G.hornTier, b.rand);
+    const n = addUnit(b, 'enemy', kind, g, false, 0, foePower(kind, G.hornTier) * FOES.might);
     n.tier = G.hornTier;
     place(b, n, n.x + Math.cos(i * 2.4) * 0.4, n.z + Math.sin(i * 2.4) * 0.4);
     n.rising = ships ? RAID.sail + i * RAID.disembark + RAID.wade : 1.2;
