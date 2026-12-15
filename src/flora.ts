@@ -35,6 +35,8 @@ const COLD: Partial<Record<FloraKind, number>> = { stump: 0.3, reeds: 0.45 };
 
 /** Overall thickness: a scatter that dresses the ground without crowding the fight. */
 const FLORA_DENSITY = 0.55;
+/** The least room between two plants, and between two of a kind (world units). */
+const SPACE = { gap: 1.05, same: 1.5 };
 
 export const BEND = { reach: 0.55, push: 0.16, mounted: 1.7, spring: 70, damp: 7 };
 const WIND = { x: 0.032, z: 0.014 };
@@ -47,19 +49,35 @@ export function placeFlora(island: Island, cold: boolean, ground: (x: number, z:
   const rand = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
   const out = Object.fromEntries(KINDS.map((k) => [k, [] as Spot[]])) as Record<FloraKind, Spot[]>;
   const per = cold ? COLD : PER[island.field];
-  for (const t of island.tiles.values()) {
-    if (t.wall) continue;
+  // patches: a slow rolling field over the island, so plants gather in some stretches and leave others bare
+  const waves = [0, 1, 2].map((i) => { const a = rand() * Math.PI * 2, f = (0.16 + rand() * 0.14) * (1 + i * 0.6); return { x: Math.cos(a) * f, z: Math.sin(a) * f, p: rand() * Math.PI * 2 }; });
+  const patch = (x: number, z: number) => 0.5 + waves.reduce((s, w) => s + Math.sin(x * w.x + z * w.z + w.p), 0) / 6;
+  // never two too close: a grid of what is already placed
+  const grid = new Map<number, { x: number; z: number; k: FloraKind }[]>();
+  const cellOf = (x: number, z: number) => (Math.floor(x / SPACE.gap) + 512) * 4096 + Math.floor(z / SPACE.gap) + 512;
+  const roomy = (x: number, z: number, k: FloraKind) => {
+    const cx = Math.floor(x / SPACE.gap) + 512, cz = Math.floor(z / SPACE.gap) + 512;
+    for (let dx = -2; dx <= 2; dx++) for (let dz = -2; dz <= 2; dz++)
+      for (const o of grid.get((cx + dx) * 4096 + cz + dz) ?? []) if (Math.hypot(o.x - x, o.z - z) < (o.k === k ? SPACE.same : SPACE.gap)) return false;
+    return true;
+  };
+  const tiles = [...island.tiles.values()].filter((t) => !t.wall);
+  for (let i = tiles.length - 1; i > 0; i--) { const j = Math.floor(rand() * (i + 1)); [tiles[i], tiles[j]] = [tiles[j], tiles[i]]; } // no row-by-row pattern
+  for (const t of tiles) {
     const c = toWorld(t);
     for (const k of KINDS) {
       let n = (per[k] ?? 0) * here(t, k) * FLORA_DENSITY;
       for (; n > 0; n--) {
         if (n < 1 && rand() > n) break;
-        // forest floor things crowd under the trees; reeds stand in the wet
-        const a = rand() * Math.PI * 2, r = Math.sqrt(rand()) * 0.92 * TILE;
+        const a = rand() * Math.PI * 2, r = Math.sqrt(rand()) * 0.95 * TILE;
         const x = c.x + Math.cos(a) * r, z = c.z + Math.sin(a) * r;
+        if (rand() > Math.min(1, patch(x, z) ** 1.6 * 1.5)) continue; // thin out between the patches
+        if (!roomy(x, z, k)) continue;
         const y = ground(x, z);
         if (y === null) continue;
-        out[k].push({ x, y, z, rot: rand() * Math.PI * 2, s: 0.8 + rand() * 0.45 });
+        out[k].push({ x, y, z, rot: rand() * Math.PI * 2, s: 0.75 + rand() * 0.55 });
+        const cl = cellOf(x, z);
+        (grid.get(cl) ?? grid.set(cl, []).get(cl)!).push({ x, z, k });
       }
     }
   }
