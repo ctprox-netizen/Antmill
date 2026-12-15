@@ -5,11 +5,12 @@ import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { BATTLE, DIRECT_FIRE, GENERAL, GOAL, MODE, PERKS, RAID, REALMS, UNITS, type Realm, type UnitKind } from './data.ts';
 import { Figure, setUnitModel } from './figure.ts';
+import { Flora } from './flora.ts';
 import { DIRS, TILE, fromWorld, key, ring, toWorld } from './hex.ts';
 import { linked, propAt, type Island, type Tile } from './island.ts';
 import { wavePoints, type Battle, type Unit } from './battle.ts';
 
-const MODELS = ['trees', 'tree', 'rock'] as const;
+const MODELS = ['trees', 'tree', 'rock', 'flora'] as const;
 // sculpted soldiers (public/models/units/<kind>.glb): these kinds are drawn from them instead of built shapes
 const UNIT_MODELS: UnitKind[] = ['conscript', 'spearman', 'pikeman', 'phalanx', 'swordsman', 'guardsman', 'javelineer', 'crossbow', 'arbalest', 'repeater', 'lancer', 'knight'];
 type ModelName = (typeof MODELS)[number];
@@ -74,6 +75,7 @@ export class View {
   readonly scene = new THREE.Scene();
   readonly camera = new THREE.OrthographicCamera();
   private units = new Map<number, UnitView>();
+  private flora: Flora | null = null;
   /** 북방: each landing's longship, out of sight until its first band sails in (t: seconds into sailing in, or -1). */
   private ships: { g: THREE.Group; x: number; z: number; dx: number; dz: number; S: number; t: number; sail: number }[] = [];
   private seals: { fill: THREE.Mesh; rim: THREE.Mesh; done: boolean }[] = []; // 무덤 봉인: a gold disc fills each grave as it is shut
@@ -255,6 +257,7 @@ export class View {
     for (const geometry of geometries) geometry.dispose();
     for (const material of materials) material.dispose();
     this.ground = null;
+    this.flora = null;
     this.huts = [];
     this.seals = [];
     this.cart = null;
@@ -343,7 +346,21 @@ export class View {
       this.instanced('rock', props.rock.map((m) => ({ m })), { cast: true, receive: true });
     }
     this.ground = terrain(b.island, b.realm);
-    this.world.add(this.ground, ...scatter(b.island, b.realm !== 'dead'), mudPools(b.island), ...buildings(b.island));
+    const cold = b.realm !== 'dead';
+    this.world.add(this.ground, ...scatter(b.island, cold), mudPools(b.island), ...buildings(b.island));
+    { // 식물: where nothing else stands, off the cliffs and slopes and clear of the trees
+      const isl = b.island;
+      this.flora = new Flora(this.assets.flora, isl, cold, (x, z) => {
+        // clear of cliff edges all round, so nothing hangs out over a drop
+        for (const [ox, oz] of [[0, 0], [0.3, 0], [-0.3, 0], [0, 0.3], [0, -0.3]]) if (onCliff(isl, x + ox, z + oz) || rampAt(isl, x + ox, z + oz) !== null || !isl.tiles.has(key(fromWorld(x + ox, z + oz)))) return null;
+        const t = isl.tiles.get(key(fromWorld(x, z)));
+        if (!t || t.wall) return null;
+        if (t.tree) { const p = propAt(t); if (Math.hypot(p.x - x, p.z - z) < 0.45) return null; }
+        const y = groundAt(isl, x, z);
+        return y < SEA_Y + 0.2 ? null : y;
+      });
+      this.world.add(this.flora.group);
+    }
     if (b.shrine && b.cart) {
       this.cart = cart(b.island, b.shrine); this.world.add(this.cart);
       this.cartRing = new THREE.Mesh(new THREE.RingGeometry(MODE.cartNear - 0.07, MODE.cartNear, 48).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: GOLD, transparent: true, opacity: 0.45, depthWrite: false }));
@@ -722,6 +739,11 @@ export class View {
       this.camera.position.x += (Math.random() - 0.5) * this.shake;
       this.camera.position.y += (Math.random() - 0.5) * this.shake;
       this.shake *= Math.exp(-real * 16);
+    }
+    if (this.flora) { // the wind runs on real time (it keeps blowing while the fight is paused); bodies push as they stand
+      const bodies: { x: number; z: number; big: boolean }[] = [];
+      for (const v of this.units.values()) if (v.root.visible && !v.unit.fallen) bodies.push({ x: v.root.position.x, z: v.root.position.z, big: !!UNITS[v.unit.kind].mounted });
+      this.flora.update(real, this.clock, bodies);
     }
     this.camera.lookAt(this.focus);
     this.renderer.render(this.scene, this.camera);
@@ -1565,6 +1587,7 @@ function scatter(island: Island, cold = false) {
     { geo: new THREE.DodecahedronGeometry(0.08, 0).scale(1, 0.6, 1), colors: ['#c8c0b4', '#b4ab9e', '#d4cdc2'], size: [0.7, 1.6], per: 0.15 },
     { geo: new THREE.IcosahedronGeometry(0.15, 1).scale(1, 0.7, 1).translate(0, 0.06, 0), colors: ['#939d6c', '#8a9466', '#9aa374'], size: [1.6, 2.4], per: 0.12 },
   ];
+  if (!cold) { kinds[0].per = 0; kinds[1].per = 0; kinds[3].per = 0; } // grass, flowers and bushes are the sculpted plants now (flora.ts); pebbles stay
   if (cold) { // the north: dry winter grass, lumps of snow for the flowers, grey stones, dark scrub
     kinds[0].colors = ['#8c8668', '#9a9478', '#7d7f62', '#a8a08a']; kinds[0].per = 0.3;
     kinds[1].colors = ['#eef2f4', '#e2e8ec', '#f6f8f8']; kinds[1].size = [1.2, 2]; kinds[1].per = 0.16;
