@@ -40,6 +40,8 @@ const SPACE = { gap: 1.05, same: 1.5 };
 
 export const BEND = { reach: 0.55, push: 0.16, mounted: 1.7, spring: 70, damp: 7 };
 const WIND = { x: 0.032, z: 0.014 };
+/** The wind's clock and direction, shared by every swaying thing (plants, trees). */
+const WIND_U = { uTime: { value: 0 }, uWind: { value: new THREE.Vector2(WIND.x, WIND.z) } };
 
 interface Spot { x: number; y: number; z: number; rot: number; s: number }
 
@@ -98,7 +100,7 @@ export class Flora {
   readonly group = new THREE.Group();
   private kinds: { mesh: THREE.InstancedMesh; give: number; xz: Float32Array; bend: Float32Array; vel: Float32Array; attr: THREE.InstancedBufferAttribute; cells: Map<number, number[]> }[] = [];
   private active = new Set<string>();
-  private uniforms = { uTime: { value: 0 }, uWind: { value: new THREE.Vector2(WIND.x, WIND.z) } };
+  private uniforms = WIND_U;
 
   constructor(model: GLTF, island: Island, cold: boolean, ground: (x: number, z: number) => number | null) {
     const spots = placeFlora(island, cold, ground);
@@ -109,7 +111,7 @@ export class Flora {
       const src = model.scene.getObjectByName(k) as THREE.Mesh | undefined;
       const geo = src && (src.isMesh ? src.geometry : (src.children.find((c) => (c as THREE.Mesh).isMesh) as THREE.Mesh | undefined)?.geometry);
       if (!list.length || !geo) continue;
-      const g = flexGeometry(geo, k);
+      const g = flexGeometry(geo, LOOK[k].sway);
       const attr = new THREE.InstancedBufferAttribute(new Float32Array(list.length * 2), 2);
       attr.setUsage(THREE.DynamicDrawUsage);
       g.setAttribute('aBend', attr);
@@ -189,21 +191,59 @@ export class Flora {
 
 const cell = (x: number, z: number, dx = 0, dz = 0) => (Math.floor(x) + dx + 512) * 4096 + (Math.floor(z) + dz + 512);
 
-/** A copy of the plant's shape that knows how far each point may move: nothing at the root, most at the top. */
-function flexGeometry(src: THREE.BufferGeometry, k: FloraKind) {
+/** A copy of the shape that knows how far each point may move: nothing at the root, most at the top. */
+function flexGeometry(src: THREE.BufferGeometry, swayAmount: number) {
   const g = src.clone();
+  // a packed model keeps its corners as small whole numbers in -1..1: unpack them before moving, or the moved part is cut off
+  const raw = g.getAttribute('position');
+  if (!(raw.array instanceof Float32Array) || raw.normalized || (raw as THREE.InterleavedBufferAttribute).isInterleavedBufferAttribute) {
+    const f = new Float32Array(raw.count * 3);
+    for (let i = 0; i < raw.count; i++) { f[i * 3] = raw.getX(i); f[i * 3 + 1] = raw.getY(i); f[i * 3 + 2] = raw.getZ(i); }
+    g.setAttribute('position', new THREE.BufferAttribute(f, 3));
+  }
   g.computeBoundingBox();
   const bb = g.boundingBox!, h = Math.max(1e-4, bb.max.y - bb.min.y);
-  g.translate(0, -bb.min.y, 0);
+  g.translate(-(bb.min.x + bb.max.x) / 2, -bb.min.y, -(bb.min.z + bb.max.z) / 2);
   const pos = g.getAttribute('position'), flex = new Float32Array(pos.count);
   for (let i = 0; i < pos.count; i++) { const y = pos.getY(i) / h; flex[i] = y * y; }
   g.setAttribute('aFlex', new THREE.BufferAttribute(flex, 1));
   g.userData.height = h;
-  g.userData.sway = LOOK[k].sway;
   // the wind's share is kept per vertex so one material serves every kind
-  const sway = new Float32Array(pos.count).fill(LOOK[k].sway);
-  g.setAttribute('aSway', new THREE.BufferAttribute(sway, 1));
+  g.setAttribute('aSway', new THREE.BufferAttribute(new Float32Array(pos.count).fill(swayAmount), 1));
   return g;
+}
+
+/** Fixed things from a model, instanced per node: trees that lean a little in the wind, rocks that do not.
+ *  Each put names its node, where it stands, its turn and its height in the world. */
+export function swaying(model: GLTF, puts: { name: string; x: number; y: number; z: number; rot: number; h: number }[], sway: Record<string, number>, shadow: boolean) {
+  const out: THREE.InstancedMesh[] = [];
+  const material = swayMaterial(model, WIND_U);
+  const byName = new Map<string, typeof puts>();
+  for (const p of puts) (byName.get(p.name) ?? byName.set(p.name, []).get(p.name)!).push(p);
+  const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), up = new THREE.Vector3(0, 1, 0);
+  for (const [name, list] of byName) {
+    const node = model.scene.getObjectByName(name);
+    const src = (node as THREE.Mesh)?.isMesh ? (node as THREE.Mesh) : (node?.children.find((c) => (c as THREE.Mesh).isMesh) as THREE.Mesh | undefined);
+    if (!src) continue;
+    const g = flexGeometry(src.geometry, sway[name] ?? 0);
+    g.setAttribute('aBend', new THREE.InstancedBufferAttribute(new Float32Array(list.length * 2), 2));
+    const mesh = new THREE.InstancedMesh(g, nodeMaterial(src, material), list.length);
+    list.forEach((p, i) => { const s = p.h / (g.userData.height as number); mesh.setMatrixAt(i, m4.compose(new THREE.Vector3(p.x, p.y - 0.01, p.z), q.setFromAxisAngle(up, p.rot), new THREE.Vector3(s, s, s))); });
+    mesh.castShadow = shadow; mesh.receiveShadow = true;
+    mesh.frustumCulled = false;
+    out.push(mesh);
+  }
+  return out;
+}
+
+/** The sway material carries one texture; a model of several sheets gets a copy per sheet. */
+function nodeMaterial(src: THREE.Mesh, first: THREE.MeshLambertMaterial) {
+  const map = (src.material as THREE.MeshStandardMaterial).map ?? null;
+  if (first.map === map) return first;
+  const cache = (first.userData.byMap ??= new Map<THREE.Texture | null, THREE.MeshLambertMaterial>()) as Map<THREE.Texture | null, THREE.MeshLambertMaterial>;
+  let m = cache.get(map);
+  if (!m) { m = first.clone(); m.map = map; m.onBeforeCompile = first.onBeforeCompile; cache.set(map, m); }
+  return m;
 }
 
 /** The model's own textured material, bent in the vertex stage: wind (a steady lean, gusts rolling across, a flutter) plus the push. */
