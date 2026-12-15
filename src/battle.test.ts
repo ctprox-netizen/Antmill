@@ -3,9 +3,9 @@ import { save, load } from './save.ts';
 import assert from 'node:assert/strict';
 import { linked, makeIsland, steps } from './island.ts';
 import { nextChapter, heroFace, offeredFace, nextHeroSquad, nextSquad, squadOf, SQUADS, campaignWon, learn, perkChoice, newArmy, rollStart, heroPower, promote, settle, hire, hireCost, rankOf, joinHero, PRISONERS, makeCamp, meet, canChoose, promotions, randomBand, type Army } from './army.ts';
-import { attack, clearQueue, queueOrder, lineOrder, fear, has, holdGround, matchPace, stop, hostFor, hitChance, setFormation, startSkirmish, startBattle, step, result, tileAt, order, hurt, sight, type Battle, type Unit } from './battle.ts';
+import { attack, clearQueue, queueOrder, lineOrder, fear, has, holdGround, matchPace, stop, hostFor, hitChance, setFormation, startSkirmish, startBattle, step, result, tileAt, order, hurt, sight, strikeFor, type Battle, type Unit } from './battle.ts';
 import { DIRS, key, rng, toWorld } from './hex.ts';
-import { FOE_TREES, foeLine, foeAt, foePower, treeKind, REALM_EVENTS, REALM_ELITES, LATER_REALMS, HERO_LOOKS, HERO_NAMES, COUNTERS, BATTLE, HUTS, CAMPAIGN, GENERAL, GOAL, MORALE, REP, FIELD_LIST, FIELDS, FOES, HERO_PERKS, PERKS, PERK_LEVELS, HERO_LEVEL, foeTier, foeTiers, lineup, ORIGINS, PROMOTIONS, ROUTE, RAID, UNITS, MASTERY, finalKind, promoteXp, type Origin, type UnitKind } from './data.ts';
+import { bossKit, foeRealm, FOE_TREES, foeLine, foeAt, foePower, treeKind, REALM_EVENTS, REALM_ELITES, LATER_REALMS, HERO_LOOKS, HERO_NAMES, COUNTERS, BATTLE, HUTS, CAMPAIGN, GENERAL, GOAL, MORALE, REP, FIELD_LIST, FIELDS, FOES, HERO_PERKS, PERKS, PERK_LEVELS, HERO_LEVEL, foeTier, foeTiers, lineup, ORIGINS, PROMOTIONS, ROUTE, RAID, UNITS, MASTERY, finalKind, promoteXp, type Origin, type UnitKind } from './data.ts';
 import { choices, go, hostStage, makeRoute, realmOf, type Place } from './route.ts';
 
 const start = (o: Origin, hero: number, seed: number) => newArmy(hero, Array(CAMPAIGN.startSoldiers).fill(ORIGINS[o].recruit), seed);
@@ -1562,8 +1562,10 @@ test('북방 사건: every meeting on the frozen coast can be met both ways, and
   const route = makeRoute(4, 2);
   const events = route.rows.flat().filter((p) => p.type === 'event').map((p) => p.event!);
   const elites = route.rows.flat().filter((p) => p.type === 'elite').map((p) => p.elite!);
-  for (const e of events) assert.ok([...REALM_EVENTS.north, 'merchant'].includes(e), e);
-  for (const e of elites) assert.ok(REALM_ELITES.north.includes(e), e);
+  const realm = realmOf(route);
+  assert.notEqual(realm, 'dead');
+  for (const e of events) assert.ok([...REALM_EVENTS[realm], 'merchant'].includes(e), e);
+  for (const e of elites) assert.ok(REALM_ELITES[realm].includes(e), e);
 });
 
 test('족장: cries its men on, rams with its shield, and calls boats in as it weakens', () => {
@@ -1582,6 +1584,52 @@ test('족장: cries its men on, rams with its shield, and calls boats in as it w
   assert.ok(!moves.has('rage'));
   const h = hostFor('coast', 6, 3, false, 'berserks', undefined, 'north');
   assert.ok(h.waves.at(-1)!.some((k) => foeLine('berserkRaider')!.includes(k)), 'the 광전사 line, at its tier');
+});
+
+test('남방·서방: each later realm sends its own host, its own boss with its own kit, and the boss fight ends', () => {
+  for (const [realm, boss] of [['south', 'sandLord'], ['west', 'ironMarshal']] as const) {
+    const moves = new Set<string>();
+    for (let seed = 1; seed <= 4; seed++) {
+      const army = veteranArmy('coast', seed);
+      nextChapter(army);
+      army.route.realm = realm;
+      army.route.row = 0;
+      const b = startBattle(makeIsland(seed, 'coast', false, true), army, seed, true);
+      assert.ok(b.waves.at(-1)!.includes(boss), realm);
+      for (const k of b.waves.flat()) assert.ok(k === boss || foeRealm(k) === realm, `${realm}: ${k}`);
+      run(b, 1500, (b) => { for (const e of b.events) if (e.type === 'boss') moves.add(e.move); });
+      assert.equal(b.phase, 'over');
+    }
+    for (const m of ['cry', 'charge']) assert.ok(moves.has(m), `${realm} ${m}: ${[...moves].join()}`);
+    assert.ok(!moves.has('rage'));
+  }
+  assert.ok(bossKit('sandLord').rushRange > bossKit('jarl').rushRange, 'the sand lord rides in from farther');
+  assert.ok(bossKit('ironMarshal').wallAt > bossKit('jarl').wallAt, 'the marshal raises its wall sooner');
+});
+
+test('남방·서방 병종: flank blows, a mace that staggers, locked shields and crossbows in a body', () => {
+  const army = newArmy(1, ['spearman'], 5);
+  const b = startBattle(makeIsland(5, 'plain'), army, 5); quiet(b);
+  const me = b.units.find((u) => u.side === 'ally')!;
+  const foe = (kind: UnitKind, dx: number, dz = 0) => { const u = { ...me, id: 900 + b.units.length, side: 'enemy', kind, hero: false, hp: 500, maxHp: 500, power: 1, cd: 0, stun: 0, fallen: false } as Unit; u.x = me.x + dx; u.z = me.z + dz; b.units.push(u); return u; };
+  // 곡도: from behind it hits harder than from in front
+  const blade = foe('scimitar', 0.9);
+  me.facing = Math.atan2(blade.x - me.x, blade.z - me.z); me.hp = me.maxHp = 9999; me.cd = 99;
+  const front = () => { const h = me.hp; blade.cd = 0; (b as any).rand = () => 0; strikeFor(b, blade, me); return h - me.hp; };
+  const a = front();
+  me.facing += Math.PI;
+  const back = front();
+  assert.ok(back > a * 1.3, `flank ${a} → ${back}`);
+  // 철퇴: a blow staggers
+  me.stun = 0;
+  const mace = foe('maceman', -0.9); strikeFor(b, mace, me);
+  assert.ok(me.stun > 0, 'staggered');
+  // 방패 밀집: a shield beside another takes less than one alone
+  const lone = foe('ironShield', 5, 5);
+  const hitOn = (o: Unit) => { const h = o.hp; hurt(b, o, 20, me, false); return h - o.hp; };
+  const alone = hitOn(lone);
+  foe('ironShield', 5.6, 5); foe('ironShield', 4.4, 5);
+  assert.ok(hitOn(lone) < alone, 'locked shields');
 });
 
 test('돌격: a rider galloping in on a foe is called out once', () => {

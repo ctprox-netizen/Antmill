@@ -12,7 +12,9 @@ export type UnitKind =
   | 'skeleton' | 'charger' | 'shieldSkel' | 'archerSkel' | 'armoredSkel' | 'spearSkel' | 'shaman' | 'general'
   | 'boneKnight' | 'pikeSkel' | 'halberdSkel' | 'bowSkel' | 'wraithArcher' | 'ghoul' | 'boneRider'
   | 'raider' | 'shieldRaider' | 'berserkRaider' | 'javelinRaider' | 'bowRaider' | 'spearRaider' | 'huscarl' | 'hornblower' | 'jarl'
-  | 'frostShield' | 'warmonger' | 'bloodBreaker' | 'stormJavelin';
+  | 'frostShield' | 'warmonger' | 'bloodBreaker' | 'stormJavelin'
+  | 'sandLevy' | 'scimitar' | 'twinScimitar' | 'gladiator' | 'javScout' | 'sandJavelin' | 'heatJavelin' | 'horseScout' | 'horseRaider' | 'desertCavalry' | 'sandGuard' | 'warDrummer' | 'sandLord'
+  | 'ironLevy' | 'ironShield' | 'heavyShield' | 'royalGuard' | 'maceman' | 'heavyMace' | 'crusher' | 'ironXbow' | 'heavyXbow' | 'ironPiercer' | 'executioner' | 'standardBearer' | 'ironMarshal';
 
 export interface UnitStats {
   name: string;
@@ -41,6 +43,13 @@ export interface UnitStats {
   melee?: { dmg: number; cooldown: number }; // hand-to-hand blow of a thrower or a blade-and-bow
   volley?: number; // shots loosed at once (a second arrow on the same string, two javelins in one throw)
   recharge?: boolean; // a foot charger that charges again after every run-up
+  herald?: boolean; // 뿔나팔·전고·군기: its own side close by strikes faster; the 사냥 goal's quarry
+  flank?: number; // 곡도: a blow on a foe's side or back counts this many times
+  skirt?: boolean; // 치고 빠지기: steps back a moment after each blow
+  kite?: boolean; // 견제: a thrower with throws left steps back from a foe on foot that comes close
+  wall?: boolean; // 방패 밀집: +1 방어력 for each such neighbour close by (FOE_KIT.wallMax)
+  stunHit?: number; // 철퇴: every blow staggers its target this many seconds
+  drill?: number; // 일제사격: with FOE_KIT.drillCount of its kind close by, its shots count this many times
   tier?: 1 | 2 | 3 | 4; // allies: 1 = recruit, 2 to 4 = promoted
   origin?: Origin;
   note: string; // what it is good at, shown in the roster
@@ -128,8 +137,36 @@ export const UNITS: Record<UnitKind, UnitStats> = {
   bowRaider: { name: '북방 사냥꾼', tier: 3, flees: true, ammo: 5, closeIn: 1.4, pierce: 0.4, melee: { dmg: 10, cooldown: 1.3 }, hp: 54, dmg: 14, cooldown: 2.3, range: 5.5, speed: 2.1, ranged: true, def: 1, acc: 80, eva: 10, note: '사냥창 5자루. 더 멀리, 더 많이 던짐' },
   stormJavelin: { name: '폭풍 투창수', tier: 4, volley: 2, ammo: 5, closeIn: 1.4, pierce: 0.5, melee: { dmg: 12, cooldown: 1.3 }, hp: 68, dmg: 11, cooldown: 2.6, range: 5.5, speed: 2.1, ranged: true, def: 2, acc: 80, eva: 10, note: '한 번에 창 두 자루. 관통 50%' },
   huscarl: { name: '족장 호위병', cleave: 1, shield: 0.5, hp: 88, dmg: 14, cooldown: 1.8, range: MELEE + 0.2, speed: 1.4, def: 5, note: '중갑 정예. 끝까지 싸움. 관통에 약함' },
-  hornblower: { name: '뿔나팔수', flees: true, hp: 40, dmg: 4, cooldown: 1.6, range: MELEE, speed: 1.7, eva: 10, note: '근처 침략자 공격 빨라짐. 쓰러지면 무리가 흔들림' },
+  hornblower: { name: '뿔나팔수', herald: true, flees: true, hp: 40, dmg: 4, cooldown: 1.6, range: MELEE, speed: 1.7, eva: 10, note: '근처 침략자 공격 빨라짐. 쓰러지면 무리가 흔들림' },
   jarl: { name: '약탈자 족장', shield: 0.5, hp: 250, dmg: 18, cooldown: 1.7, range: MELEE + 0.3, speed: 1.5, def: 5, note: '장 보스. 함성·방패 돌진·도끼 투척·방패벽 호령, 배에서 증원' },
+  // 붉은 모래 연맹 (2장 남방): light and quick, leather and cloth; they flank, throw and fall back, and ride down shooters
+  sandLevy: { name: '사막 징집병', tier: 1, flees: true, shield: 0.8, hp: 57, dmg: 10, cooldown: 1.2, range: MELEE + 0.3, speed: 2.2, eva: 10, note: '창과 작은 방패. 곡도·투창·기마 세 갈래로 나뉨' },
+  scimitar: { name: '곡도병', tier: 2, flees: true, flank: 1.5, hp: 68, dmg: 13, cooldown: 1.0, range: MELEE, speed: 2.5, def: 1, eva: 15, note: '곡도. 옆·뒤를 치면 1.5배' },
+  twinScimitar: { name: '쌍곡도 전사', tier: 3, flees: true, flank: 1.6, skirt: true, hp: 82, dmg: 10, cooldown: 0.62, range: MELEE, speed: 2.6, def: 1, eva: 22, note: '쌍곡도 연타, 치고 빠짐. 옆·뒤 1.6배' },
+  gladiator: { name: '사막 검투사', tier: 4, flank: 1.6, skirt: true, shield: 0.7, hp: 112, dmg: 18, cooldown: 0.95, range: MELEE, speed: 2.5, def: 3, eva: 20, note: '곡도와 작은 방패. 치고 빠짐, 옆·뒤 1.6배' },
+  javScout: { name: '투창 척후병', tier: 2, flees: true, kite: true, ammo: 3, closeIn: 1.2, pierce: 0.3, melee: { dmg: 7, cooldown: 1.2 }, hp: 53, dmg: 14, cooldown: 2.2, range: 5, speed: 2.6, ranged: true, acc: 75, eva: 15, note: '투창 3자루. 던지고 물러남' },
+  sandJavelin: { name: '사막 투창수', tier: 3, flees: true, kite: true, ammo: 4, closeIn: 1.2, pierce: 0.4, melee: { dmg: 9, cooldown: 1.2 }, hp: 66, dmg: 16, cooldown: 2.1, range: 5.5, speed: 2.6, ranged: true, acc: 78, eva: 15, note: '투창 4자루. 붙으면 물러나며 던짐' },
+  heatJavelin: { name: '열풍 투창병', tier: 4, kite: true, volley: 2, ammo: 5, closeIn: 1.2, pierce: 0.45, melee: { dmg: 11, cooldown: 1.2 }, hp: 82, dmg: 13, cooldown: 2.4, range: 6, speed: 2.7, ranged: true, def: 1, acc: 80, eva: 18, note: '한 번에 둘. 물러나며 던짐, 관통 45%' },
+  horseScout: { name: '기마 정찰병', tier: 2, flees: true, mounted: true, charge: true, hp: 77, dmg: 11, cooldown: 1.2, range: MELEE + 0.2, speed: 4.4, def: 1, eva: 15, note: '가벼운 말. 원거리를 쫓아 1.5배' },
+  horseRaider: { name: '기마 약탈자', tier: 3, flees: true, mounted: true, charge: true, hp: 97, dmg: 14, cooldown: 1.2, range: MELEE + 0.2, speed: 4.5, def: 1, eva: 15, note: '빠른 약탈 기병. 원거리 1.6배, 창병에 막힘' },
+  desertCavalry: { name: '사막 기병대', tier: 4, mounted: true, charge: true, hp: 121, dmg: 16, cooldown: 1.2, range: MELEE + 0.3, speed: 4.4, def: 2, eva: 12, note: '사막 기병의 정예. 평지 돌격, 원거리 1.6배' },
+  sandGuard: { name: '모래 군주 호위대', shield: 0.45, guard: 0.85, hp: 90, dmg: 13, cooldown: 1.3, range: MELEE, speed: 1.9, def: 4, eva: 10, note: '곡도와 큰 원형 방패. 근접 피해 15% 막음' },
+  warDrummer: { name: '전고수', herald: true, flees: true, hp: 40, dmg: 4, cooldown: 1.6, range: MELEE, speed: 2.0, eva: 15, note: '근처 연맹군 공격 빨라짐. 쓰러지면 무리가 흔들림' },
+  sandLord: { name: '모래 군주', mounted: true, shield: 0.6, hp: 240, dmg: 17, cooldown: 1.5, range: MELEE + 0.4, speed: 2.0, def: 4, eva: 10, note: '장 보스. 전고 함성·투창 세례·기마 돌진·모래바람, 배에서 증원' },
+  // 잿빛 철왕국 (2장 서방): black iron and one drill; the shields lock, the maces stagger, the crossbows loose together
+  ironLevy: { name: '철왕국 징집병', tier: 1, flees: true, antiCharge: true, shield: 0.65, hp: 45, dmg: 7, cooldown: 1.4, range: MELEE + 0.35, speed: 1.6, def: 1, note: '창과 낡은 철방패. 방패·철퇴·석궁 세 갈래로 나뉨' },
+  ironShield: { name: '철 방패병', tier: 2, wall: true, shield: 0.4, hp: 58, dmg: 7, cooldown: 1.5, range: MELEE, speed: 1.4, def: 3, note: '큰 사각 방패. 붙어 설수록 단단함' },
+  heavyShield: { name: '중갑 방패병', tier: 3, wall: true, shield: 0.35, hp: 72, dmg: 9, cooldown: 1.5, range: MELEE, speed: 1.35, def: 5, note: '두꺼운 판금과 방패. 붙어 설수록 단단함' },
+  royalGuard: { name: '철왕국 근위대', tier: 4, wall: true, antiCharge: true, shield: 0.3, hp: 86, dmg: 11, cooldown: 1.45, range: MELEE + 0.3, speed: 1.35, def: 6, note: '방패벽과 창. 붙어 설수록 단단함, 돌격 저지' },
+  maceman: { name: '철퇴병', tier: 2, stunHit: 0.2, pierce: 0.25, hp: 54, dmg: 10, cooldown: 1.4, range: MELEE, speed: 1.6, def: 2, note: '철퇴. 맞으면 잠깐 경직' },
+  heavyMace: { name: '중갑 철퇴병', tier: 3, stunHit: 0.25, pierce: 0.35, hp: 68, dmg: 13, cooldown: 1.45, range: MELEE, speed: 1.5, def: 4, note: '무거운 철퇴. 경직, 방어력 35% 무시' },
+  crusher: { name: '파쇄 중보병', tier: 4, stunHit: 0.35, pierce: 0.45, shieldBreak: 1.4, hp: 83, dmg: 17, cooldown: 1.6, range: MELEE + 0.15, speed: 1.45, def: 5, note: '전투 망치. 경직, 방패에 1.4배' },
+  ironXbow: { name: '석궁병', tier: 2, flees: true, drill: 1.2, pierce: 0.5, hp: 34, dmg: 11, cooldown: 2.8, range: 7, speed: 1.6, ranged: true, acc: 85, note: '석궁. 셋 이상 모이면 일제사격 1.2배' },
+  heavyXbow: { name: '중장 석궁병', tier: 3, drill: 1.2, pierce: 0.6, shield: 0.6, hp: 43, dmg: 15, cooldown: 3.0, range: 7.5, speed: 1.5, ranged: true, def: 2, acc: 88, note: '갑옷 입은 석궁병. 일제사격 1.2배' },
+  ironPiercer: { name: '철갑 관통수', tier: 4, drill: 1.2, pierce: 0.8, shield: 0.55, hp: 52, dmg: 19, cooldown: 3.2, range: 8, speed: 1.5, ranged: true, def: 3, acc: 92, note: '관통 80%. 일제사격 1.2배' },
+  executioner: { name: '잿빛 집행관', cleave: 1, stunHit: 0.7, pierce: 0.4, hp: 100, dmg: 26, cooldown: 2.6, range: MELEE + 0.25, speed: 1.3, def: 6, note: '양손 망치. 느리지만 한 방에 경직, 앞의 둘을 침' },
+  standardBearer: { name: '군기수', herald: true, hp: 48, dmg: 5, cooldown: 1.6, range: MELEE, speed: 1.5, def: 2, note: '근처 철왕국군 공격 빨라짐. 쓰러지면 무리가 흔들림' },
+  ironMarshal: { name: '잿빛 원수', shield: 0.5, hp: 270, dmg: 17, cooldown: 1.8, range: MELEE + 0.3, speed: 1.35, def: 7, note: '장 보스. 진군 북·일제사격 명령·방패벽·방패 돌진, 배에서 증원' },
 };
 
 export const ORIGINS: Record<Origin, { name: string; recruit: UnitKind; blurb: string }> = {
@@ -248,7 +285,9 @@ export const WAVES = {
   // from which island each kind of undead starts to rise (before that, its share goes to plain skeletons)
   from: { charger: 1, shieldSkel: 2, archerSkel: 3, armoredSkel: 4, spearSkel: 4, shaman: 5,
     // the north (2장): counted on the chapter's own climb, which starts at FOES.laterFrom
-    raider: 1, javelinRaider: 1, bowRaider: 5, shieldRaider: 5, spearRaider: 6, berserkRaider: 6, hornblower: 7, huscarl: 8 } as Partial<Record<UnitKind, number>>,
+    raider: 1, javelinRaider: 1, bowRaider: 5, shieldRaider: 5, spearRaider: 6, berserkRaider: 6, hornblower: 7, huscarl: 8,
+    sandLevy: 1, javScout: 1, scimitar: 1, horseScout: 5, warDrummer: 7, sandGuard: 8,
+    ironLevy: 1, ironShield: 1, ironXbow: 1, maceman: 5, standardBearer: 7, executioner: 8 } as Partial<Record<UnitKind, number>>,
 };
 
 /** The dead grow stronger smoothly: tier 1 early, tier 2 becomes standard by island 6, tier 3 by island 8. */
@@ -257,6 +296,8 @@ export const MASS: Partial<Record<UnitKind, number>> = {
   skeleton: 0.75, archerSkel: 0.7, shaman: 0.7, charger: 0.85, spearSkel: 1.1, shieldSkel: 1.3, armoredSkel: 1.5, general: 4,
   boneKnight: 1.7, pikeSkel: 1.15, halberdSkel: 1.3, bowSkel: 0.75, wraithArcher: 0.8, ghoul: 0.9, boneRider: 2,
   shieldRaider: 1.3, spearRaider: 1.35, frostShield: 1.6, warmonger: 1.1, bloodBreaker: 1.4, huscarl: 1.4, jarl: 4,
+  sandLevy: 0.85, scimitar: 0.85, twinScimitar: 0.9, gladiator: 1.1, javScout: 0.8, sandJavelin: 0.8, heatJavelin: 0.85, horseScout: 1.6, horseRaider: 1.7, desertCavalry: 1.9, sandGuard: 1.3, warDrummer: 0.8, sandLord: 4,
+  ironLevy: 1.1, ironShield: 1.4, heavyShield: 1.6, royalGuard: 1.8, maceman: 1.2, heavyMace: 1.4, crusher: 1.6, ironXbow: 0.9, heavyXbow: 1.1, ironPiercer: 1.2, executioner: 1.7, standardBearer: 1, ironMarshal: 4.5,
   conscript: 0.9, javelineer: 0.85, crossbow: 0.85, arbalest: 0.9, repeater: 0.85, paviseGuard: 1.1, axethrower: 0.85, slinger: 0.85, stoneSlinger: 0.9, hammerer: 1.4, armorBreaker: 1.6, woodsman: 0.9, hunter: 0.8, longbow: 0.8, marksman: 0.8, skirmisher: 0.8,
   guardsman: 1.3, phalanx: 1.4, shieldbearer: 1.4, ironclad: 1.6, ironwall: 1.8, warlord: 1.4,
   lancer: 2, knight: 2.3, horseArcher: 1.8,
@@ -311,6 +352,36 @@ export const JARL = {
   shipCrew: ['huscarl', 'shieldRaider', 'berserkRaider'] as UnitKind[],
 };
 
+/** 2장 보스들: the jarl's kit, each boss its own numbers (battle.ts general()). */
+export type BossKit = typeof JARL;
+export const BOSS_KITS: Partial<Record<UnitKind, BossKit>> = {
+  jarl: JARL,
+  // 모래 군주: rides in fast and far, a wide rain of javelins on the shooters, and the sand blown up round its men
+  sandLord: { ...JARL, rushFrom: 3, rushRange: 9, rushEvery: 8, rushSpeed: 3.2, rushDmg: 1.8, rushSplash: 0.9, rushStun: 0.8,
+    throwFirst: 5, throwEvery: 8, throwWind: 1.1, throwRadius: 1.6, throwDmg: 0.9, throwStun: 0.6, throwRange: 10,
+    wallAt: 0.5, wallEvery: 16, wallReach: 5, wallTime: 6, shipCrew: ['sandGuard', 'horseScout', 'javScout'] },
+  // 잿빛 원수: slow rush, a long-marked crossbow volley, the shield wall from early on and held longer
+  ironMarshal: { ...JARL, rushFrom: 2, rushRange: 6, rushEvery: 12, rushSpeed: 2.3, rushDmg: 1.4, rushSplash: 1.4, rushStun: 1.2,
+    throwFirst: 7, throwEvery: 10, throwWind: 1.6, throwRadius: 1.8, throwDmg: 1.1, throwStun: 0.8, throwRange: 10,
+    wallAt: 0.66, wallEvery: 16, wallReach: 6, wallTime: 8, shipCrew: ['executioner', 'ironShield', 'ironXbow'] },
+};
+/** What the 2장 bosses' moves are called, for the toasts and the codex. */
+export const BOSS_MOVES: Partial<Record<UnitKind, { cry: string; rush: string; throw: string; wall: string; wallTip: string; crew: string }>> = {
+  jarl: { cry: '함성', rush: '방패 돌진', throw: '도끼 투척', wall: '방패벽 호령', wallTip: '화살이 잘 안 통함, 근접으로 밀어붙이기', crew: '정예 침략자' },
+  sandLord: { cry: '전고 함성', rush: '기마 돌진', throw: '투창 세례', wall: '모래바람', wallTip: '화살이 잘 안 통함, 근접으로 밀어붙이기', crew: '호위대와 기병' },
+  ironMarshal: { cry: '진군 북', rush: '방패 돌진', throw: '일제사격 명령', wall: '방패벽', wallTip: '화살이 잘 안 통함, 근접으로 밀어붙이기', crew: '집행관과 방패병' },
+};
+/** 2장 보스 기술 표 for a unit kind (the jarl's when it has none). */
+export const bossKit = (k: UnitKind): BossKit => BOSS_KITS[k] ?? JARL;
+/** Extra numbers for the 2장 foes' own crafts. */
+export const FOE_KIT = {
+  wallReach: 1.3, wallMax: 2, // 방패 밀집: +1 방어력 for each wall-bearer of its side this close, at most this many
+  drillReach: 3.5, drillCount: 3, // 일제사격: this many crossbows (itself included) this close
+  skirtTime: 0.5, // 치고 빠지기: seconds it steps back after a blow
+  kiteReach: 2.4, kiteTime: 0.7, // 견제: a foe on foot this close makes a thrower with throws left step back this long
+  flankArc: 0, // cos of the angle between the foe's facing and the blow: above this (from the side or behind) counts as a flank
+};
+
 /** The tier of one of the dead on the nth island: 1 to 3, mixed on the islands in between. */
 export const foeTier = (n: number, rand: () => number) => {
   const x = Math.min(2, Math.max(0, (n - 3) / 2.5));
@@ -321,10 +392,12 @@ export const foeTiers = (n: number): [number, number] => [foeTier(n, () => 1), f
 
 /** Direct fire: crossbows and throwers shoot flat and need a clear line from eye to target; bows loose high and can drop a shot over a rise. */
 export const DIRECT_FIRE: ReadonlySet<UnitKind> = new Set<UnitKind>(['crossbow', 'arbalest', 'repeater', 'javelineer', 'axethrower', 'slinger', 'stoneSlinger', 'heroXbow']);
-export const SHORT: Partial<Record<UnitKind, string>> = { raider: '약탈', shieldRaider: '방패벽', berserkRaider: '분노전사', javelinRaider: '투창', bowRaider: '사냥꾼', spearRaider: '수호자', huscarl: '호위병', hornblower: '뿔나팔', jarl: '족장', frostShield: '서리방패', warmonger: '전쟁광', bloodBreaker: '파쇄자', stormJavelin: '폭풍투창', skeleton: '병사', boneKnight: '철갑기사', pikeSkel: '장창', halberdSkel: '미늘창', bowSkel: '명궁', wraithArcher: '망령궁', ghoul: '약탈귀', boneRider: '기수', charger: '돌격', shieldSkel: '방패', archerSkel: '궁수', armoredSkel: '갑옷', spearSkel: '창병', shaman: '주술사', general: '장군' };
+export const SHORT: Partial<Record<UnitKind, string>> = { raider: '약탈', shieldRaider: '방패벽', berserkRaider: '분노전사', javelinRaider: '투창', bowRaider: '사냥꾼', spearRaider: '수호자', huscarl: '호위병', hornblower: '뿔나팔', jarl: '족장', frostShield: '서리방패', warmonger: '전쟁광', bloodBreaker: '파쇄자', stormJavelin: '폭풍투창', skeleton: '병사', boneKnight: '철갑기사', pikeSkel: '장창', halberdSkel: '미늘창', bowSkel: '명궁', wraithArcher: '망령궁', ghoul: '약탈귀', boneRider: '기수', charger: '돌격', shieldSkel: '방패', archerSkel: '궁수', armoredSkel: '갑옷', spearSkel: '창병', shaman: '주술사', general: '장군',
+  sandLevy: '징집', scimitar: '곡도', twinScimitar: '쌍곡도', gladiator: '검투사', javScout: '척후', sandJavelin: '투창', heatJavelin: '열풍투창', horseScout: '정찰기병', horseRaider: '약탈기병', desertCavalry: '기병대', sandGuard: '호위대', warDrummer: '전고수', sandLord: '군주',
+  ironLevy: '징집', ironShield: '방패', heavyShield: '중방패', royalGuard: '근위대', maceman: '철퇴', heavyMace: '중철퇴', crusher: '파쇄', ironXbow: '석궁', heavyXbow: '중석궁', ironPiercer: '관통수', executioner: '집행관', standardBearer: '군기수', ironMarshal: '원수' };
 /** What a field's dead mostly are on the nth island, by the field's own table: its two biggest shares already risen. */
 export const lineup = (field: Field, n: number, realm: Realm = 'dead') =>
-  (Object.entries(realm === 'dead' ? FIELDS[field].mix : RAIDS[field]) as [UnitKind, number][])
+  (Object.entries(fieldMix(realm, field)) as [UnitKind, number][])
     .filter(([k]) => n >= (WAVES.from[k] ?? 1)).sort((a, b) => b[1] - a[1]).slice(0, 2).map(([k]) => `${SHORT[k]}(${BANE[k]})`);
 
 // 상성 groups of the army (heroes included)
@@ -363,20 +436,50 @@ export const COUNTERS: Partial<Record<UnitKind, { bane: string; hits: (k: UnitKi
   stormJavelin: { bane: '기병', hits: isRider, mul: 1.6 },
   huscarl: { bane: '석궁·투척', hits: isBolt, mul: 2 },
   hornblower: { bane: '활', hits: isBow, mul: 2 },
+  sandLevy: { bane: '기병', hits: isRider, mul: 1.6 },
+  scimitar: { bane: '창', hits: isSpear, mul: 1.8 },
+  twinScimitar: { bane: '창', hits: isSpear, mul: 1.8 },
+  gladiator: { bane: '석궁·투척', hits: isBolt, mul: 1.6 },
+  javScout: { bane: '기병', hits: isRider, mul: 2 },
+  sandJavelin: { bane: '기병', hits: isRider, mul: 1.8 },
+  heatJavelin: { bane: '기병', hits: isRider, mul: 1.6 },
+  horseScout: { bane: '창', hits: isSpear, mul: 2.2, prey: '원거리', preys: isShooter, preyMul: 1.5 },
+  horseRaider: { bane: '창', hits: isSpear, mul: 2.2, prey: '원거리', preys: isShooter, preyMul: 1.6 },
+  desertCavalry: { bane: '창', hits: isSpear, mul: 2, prey: '원거리', preys: isShooter, preyMul: 1.6 },
+  sandGuard: { bane: '도끼', hits: isAxe, mul: 1.8 },
+  warDrummer: { bane: '활', hits: isBow, mul: 2 },
+  ironLevy: { bane: '활', hits: isBow, mul: 1.6 },
+  ironShield: { bane: '도끼', hits: isAxe, mul: 2 },
+  heavyShield: { bane: '도끼', hits: isAxe, mul: 1.8 },
+  royalGuard: { bane: '도끼', hits: isAxe, mul: 1.8, prey: '기병', preys: isRider, preyMul: 1.6 },
+  maceman: { bane: '활', hits: isBow, mul: 1.8 },
+  heavyMace: { bane: '석궁·투척', hits: isBolt, mul: 1.8 },
+  crusher: { bane: '석궁·투척', hits: isBolt, mul: 1.6 },
+  ironXbow: { bane: '기병', hits: isRider, mul: 2 },
+  heavyXbow: { bane: '기병', hits: isRider, mul: 1.8 },
+  ironPiercer: { bane: '기병', hits: isRider, mul: 1.6 },
+  executioner: { bane: '석궁·투척', hits: isBolt, mul: 1.8 },
+  standardBearer: { bane: '활', hits: isBow, mul: 2 },
 };
 const BANE: Partial<Record<UnitKind, string>> = Object.fromEntries(Object.entries(COUNTERS).map(([k, c]) => [k, c!.bane]));
 
 /** Kinds of battlefield. Each shapes the ground and which of the dead rise there (share of a wave; the rest are skeletons). */
 /** 무대: who the army fights in a chapter. The first chapter is always the dead; each later one is drawn from LATER_REALMS. */
-export type Realm = 'dead' | 'north';
-export const REALMS: Record<Realm, { name: string; foe: string; intro: string; filler: UnitKind; boss: UnitKind; guards: UnitKind[]; landing: boolean; fields?: Partial<Record<Field, string>>; goals?: Partial<Record<GoalKind, { name: string; note: string; count: string }>>; }> = {
-  dead: { name: '안개 낀 군도', foe: '망자', intro: '무덤에서 망자가 일어난다', filler: 'skeleton', boss: 'general', guards: ['armoredSkel', 'shieldSkel'], landing: false },
-  north: { name: '얼어붙은 해안', foe: '침략자', intro: '망자는 물러갔다. 그러나 북쪽 바다에 붉은 돛이 보인다', filler: 'raider', boss: 'jarl', guards: ['huscarl', 'shieldRaider'], landing: true,
+export type Realm = 'dead' | 'north' | 'south' | 'west';
+export const REALMS: Record<Realm, { name: string; foe: string; intro: string; filler: UnitKind; boss: UnitKind; guards: UnitKind[]; landing: boolean; herald: UnitKind; lair: string; bossTitle: string; sail?: string; fields?: Partial<Record<Field, string>>; goals?: Partial<Record<GoalKind, { name: string; note: string; count: string }>>; }> = {
+  dead: { name: '안개 낀 군도', foe: '망자', intro: '무덤에서 망자가 일어난다', filler: 'skeleton', boss: 'general', guards: ['armoredSkel', 'shieldSkel'], landing: false, herald: 'shaman', lair: '망자의 왕릉', bossTitle: '장군' },
+  north: { name: '얼어붙은 해안', foe: '침략자', intro: '망자는 물러갔다. 그러나 북쪽 바다에 붉은 돛이 보인다', filler: 'raider', boss: 'jarl', guards: ['huscarl', 'shieldRaider'], landing: true, herald: 'hornblower', lair: '족장의 상륙지', bossTitle: '족장',
     goals: { seal: { name: '배 불태우기', note: '상륙 지점에 서서 배를 모두 불태움. 이기면 영주가 철퇴 종사 합류', count: '불태움' }, hunt: { name: '뿔나팔수 사냥', note: '숨은 뿔나팔수 3명 처치. 쓰러뜨린 곳의 배는 더 오지 않음. 이기면 영주가 철퇴 종사 합류', count: '뿔나팔수' }, hold: { name: '봉화 지키기', note: '봉화를 지켜라. 이기면 영주가 철퇴 종사 합류', count: '봉화' } },
     fields: { coast: '눈 덮인 해변', plain: '설원', openfield: '얼어붙은 들판', meadow: '눈 덮인 구릉', pass: '피오르 협곡', forest: '침엽수림', marsh: '얼어붙은 개펄', town: '불탄 어촌' } },
+  south: { name: '붉은 모래 해안', foe: '연맹군', intro: '망자는 물러갔다. 그러나 남쪽 바다에 붉은 돛이 보인다', filler: 'sandLevy', boss: 'sandLord', guards: ['sandGuard', 'horseScout'], landing: true, herald: 'warDrummer', lair: '군주의 상륙지', bossTitle: '군주', sail: '#b0442a',
+    goals: { seal: { name: '배 불태우기', note: '상륙 지점에 서서 배를 모두 불태움. 이기면 영주가 철퇴 종사 합류', count: '불태움' }, hunt: { name: '전고수 사냥', note: '숨은 전고수 3명 처치. 쓰러뜨린 곳의 배는 더 오지 않음. 이기면 영주가 철퇴 종사 합류', count: '전고수' }, hold: { name: '봉화 지키기', note: '봉화를 지켜라. 이기면 영주가 철퇴 종사 합류', count: '봉화' } },
+    fields: { coast: '붉은 모래 해변', plain: '마른 평원', openfield: '모래 벌판', meadow: '마른 구릉', pass: '바위 협곡', forest: '야자 숲', marsh: '소금 개펄', town: '약탈당한 항구' } },
+  west: { name: '잿빛 해안', foe: '철왕국군', intro: '망자는 물러갔다. 그러나 수평선 너머 잿빛 군기가 보인다', filler: 'ironLevy', boss: 'ironMarshal', guards: ['executioner', 'ironShield'], landing: true, herald: 'standardBearer', lair: '원수의 상륙지', bossTitle: '원수', sail: '#4a4c52',
+    goals: { seal: { name: '배 불태우기', note: '상륙 지점에 서서 배를 모두 불태움. 이기면 영주가 철퇴 종사 합류', count: '불태움' }, hunt: { name: '군기수 사냥', note: '숨은 군기수 3명 처치. 쓰러뜨린 곳의 배는 더 오지 않음. 이기면 영주가 철퇴 종사 합류', count: '군기수' }, hold: { name: '봉화 지키기', note: '봉화를 지켜라. 이기면 영주가 철퇴 종사 합류', count: '봉화' } },
+    fields: { coast: '잿빛 해변', plain: '짓밟힌 평원', openfield: '잿빛 들판', meadow: '잿빛 구릉', pass: '돌 협곡', forest: '불탄 숲', marsh: '잿빛 개펄', town: '점령당한 마을' } },
 };
 /** 북방: who comes ashore on each kind of ground (the rest are plain raiders). */
-export const RAIDS: Record<Field, Partial<Record<UnitKind, number>>> = {
+const NORTH_MIX: Record<Field, Partial<Record<UnitKind, number>>> = {
   coast: { javelinRaider: 0.15, bowRaider: 0.12, shieldRaider: 0.15, spearRaider: 0.1, berserkRaider: 0.1, hornblower: 0.05, huscarl: 0.06 },
   plain: { javelinRaider: 0.12, bowRaider: 0.1, shieldRaider: 0.1, spearRaider: 0.15, berserkRaider: 0.18, hornblower: 0.05, huscarl: 0.06 },
   openfield: { javelinRaider: 0.1, bowRaider: 0.12, shieldRaider: 0.08, spearRaider: 0.18, berserkRaider: 0.2, hornblower: 0.06, huscarl: 0.05 },
@@ -386,6 +489,32 @@ export const RAIDS: Record<Field, Partial<Record<UnitKind, number>>> = {
   marsh: { javelinRaider: 0.18, bowRaider: 0.15, shieldRaider: 0.15, spearRaider: 0.12, berserkRaider: 0.05, hornblower: 0.06, huscarl: 0.06 },
   town: { javelinRaider: 0.1, bowRaider: 0.08, shieldRaider: 0.18, spearRaider: 0.08, berserkRaider: 0.12, hornblower: 0.06, huscarl: 0.12 },
 };
+/** 남방: light troops everywhere, riders on open ground */
+const SOUTH_MIX: Record<Field, Partial<Record<UnitKind, number>>> = {
+  coast: { scimitar: 0.18, javScout: 0.16, horseScout: 0.1, sandGuard: 0.05, warDrummer: 0.05 },
+  plain: { scimitar: 0.14, javScout: 0.12, horseScout: 0.2, sandGuard: 0.05, warDrummer: 0.05 },
+  openfield: { scimitar: 0.12, javScout: 0.12, horseScout: 0.25, sandGuard: 0.04, warDrummer: 0.06 },
+  meadow: { scimitar: 0.15, javScout: 0.16, horseScout: 0.15, sandGuard: 0.05, warDrummer: 0.06 },
+  pass: { scimitar: 0.2, javScout: 0.22, horseScout: 0.04, sandGuard: 0.08, warDrummer: 0.05 },
+  forest: { scimitar: 0.25, javScout: 0.18, horseScout: 0.04, sandGuard: 0.05, warDrummer: 0.08 },
+  marsh: { scimitar: 0.16, javScout: 0.25, horseScout: 0.04, sandGuard: 0.08, warDrummer: 0.06 },
+  town: { scimitar: 0.22, javScout: 0.14, horseScout: 0.06, sandGuard: 0.12, warDrummer: 0.06 },
+};
+/** 서방: shields and crossbows everywhere, maces where it is close */
+const WEST_MIX: Record<Field, Partial<Record<UnitKind, number>>> = {
+  coast: { ironShield: 0.18, maceman: 0.14, ironXbow: 0.18, executioner: 0.04, standardBearer: 0.05 },
+  plain: { ironShield: 0.2, maceman: 0.12, ironXbow: 0.2, executioner: 0.04, standardBearer: 0.05 },
+  openfield: { ironShield: 0.22, maceman: 0.1, ironXbow: 0.22, executioner: 0.03, standardBearer: 0.06 },
+  meadow: { ironShield: 0.18, maceman: 0.14, ironXbow: 0.2, executioner: 0.04, standardBearer: 0.06 },
+  pass: { ironShield: 0.26, maceman: 0.12, ironXbow: 0.16, executioner: 0.05, standardBearer: 0.05 },
+  forest: { ironShield: 0.12, maceman: 0.24, ironXbow: 0.1, executioner: 0.06, standardBearer: 0.08 },
+  marsh: { ironShield: 0.2, maceman: 0.12, ironXbow: 0.2, executioner: 0.04, standardBearer: 0.06 },
+  town: { ironShield: 0.18, maceman: 0.2, ironXbow: 0.12, executioner: 0.08, standardBearer: 0.06 },
+};
+/** Who comes ashore in each later realm, by ground (the rest are its filler). */
+export const RAIDS: Record<Exclude<Realm, 'dead'>, Record<Field, Partial<Record<UnitKind, number>>>> = { north: NORTH_MIX, south: SOUTH_MIX, west: WEST_MIX };
+/** A field's host mix in a realm. */
+export const fieldMix = (realm: Realm, field: Field) => (realm === 'dead' ? FIELDS[field].mix : RAIDS[realm][field]);
 /** 뿔나팔: raiders this close to a hornblower strike faster. (Raiders no longer break and run mid-fight: 0.131.) */
 export const RAID = {
   hornReach: 4, hornPace: 0.8,
@@ -399,7 +528,7 @@ export const RAID = {
   holdMax: 25, // seconds ashore before a square charges whatever it has met
   bossChargeRange: 2.6, bossHoldMax: 70, // 족장의 군세 (2장 보스): squares keep rank till the living are this close, arrows do not break them
 };
-export const LATER_REALMS: Realm[] = ['north'];
+export const LATER_REALMS: Realm[] = ['north', 'south', 'west'];
 
 /**
  * 적 승급 트리: like the army's own. Each realm has a root (T1) and lines that climb T2 → T3 → T4; specials and the
@@ -412,6 +541,10 @@ export const FOE_TREES: Record<Realm, { root: UnitKind; lines: [UnitKind, UnitKi
     lines: [['shieldSkel', 'armoredSkel', 'boneKnight'], ['spearSkel', 'pikeSkel', 'halberdSkel'], ['archerSkel', 'bowSkel', 'wraithArcher'], ['charger', 'ghoul', 'boneRider']] },
   north: { root: 'raider', boss: 'jarl', specials: ['hornblower', 'huscarl'],
     lines: [['shieldRaider', 'spearRaider', 'frostShield'], ['berserkRaider', 'warmonger', 'bloodBreaker'], ['javelinRaider', 'bowRaider', 'stormJavelin']] },
+  south: { root: 'sandLevy', boss: 'sandLord', specials: ['warDrummer', 'sandGuard'],
+    lines: [['scimitar', 'twinScimitar', 'gladiator'], ['javScout', 'sandJavelin', 'heatJavelin'], ['horseScout', 'horseRaider', 'desertCavalry']] },
+  west: { root: 'ironLevy', boss: 'ironMarshal', specials: ['standardBearer', 'executioner'],
+    lines: [['ironShield', 'heavyShield', 'royalGuard'], ['maceman', 'heavyMace', 'crusher'], ['ironXbow', 'heavyXbow', 'ironPiercer']] },
 };
 const LINE_OF = new Map<UnitKind, { line: UnitKind[]; at: number; realm: Realm }>();
 for (const [realm, t] of Object.entries(FOE_TREES) as [Realm, (typeof FOE_TREES)[Realm]][]) for (const line of t.lines) line.forEach((k, at) => LINE_OF.set(k, { line, at, realm }));
@@ -621,7 +754,8 @@ export const MODE = {
 };
 
 /** Elite islands each have a character: who rises there, and a captain who leads them (a tier 3 of that kind, much tougher). */
-export type EliteKind = 'shieldwall' | 'archers' | 'riders' | 'ritual' | 'raidWall' | 'berserks' | 'skirmish' | 'housecarls';
+export type EliteKind = 'shieldwall' | 'archers' | 'riders' | 'ritual' | 'raidWall' | 'berserks' | 'skirmish' | 'housecarls'
+  | 'sandRiders' | 'javelinStorm' | 'bladeBand' | 'lordGuard' | 'ironWall' | 'boltLine' | 'maceBand' | 'marshalGuard';
 export const ELITES: Record<EliteKind, { name: string; note: string; mix: Partial<Record<UnitKind, number>>; captain: UnitKind }> = {
   shieldwall: { name: '방패 대열', note: '방패·창 밀집. 도끼 추천', captain: 'shieldSkel',
     mix: { shieldSkel: 0.35, spearSkel: 0.25, armoredSkel: 0.15 } },
@@ -640,9 +774,28 @@ export const ELITES: Record<EliteKind, { name: string; note: string; mix: Partia
     mix: { javelinRaider: 0.35, bowRaider: 0.25, shieldRaider: 0.1 } },
   housecarls: { name: '족장 친위대', note: '뿔나팔수 우선 처치', captain: 'hornblower',
     mix: { huscarl: 0.3, hornblower: 0.12, shieldRaider: 0.15 } },
+  // 남방
+  sandRiders: { name: '기마 약탈대', note: '기병 다수, 원거리를 노림. 창병 추천', captain: 'horseScout',
+    mix: { horseScout: 0.45, javScout: 0.15, scimitar: 0.1 } },
+  javelinStorm: { name: '투창 선단', note: '던지고 물러나는 투창수. 기병·방패 추천', captain: 'javScout',
+    mix: { javScout: 0.45, scimitar: 0.15, sandGuard: 0.05 } },
+  bladeBand: { name: '곡도 무리', note: '옆·뒤를 노리는 곡도병. 진형을 좁게, 창 추천', captain: 'scimitar',
+    mix: { scimitar: 0.45, javScout: 0.15, horseScout: 0.05 } },
+  lordGuard: { name: '군주 친위대', note: '전고수 우선 처치', captain: 'warDrummer',
+    mix: { sandGuard: 0.3, warDrummer: 0.12, scimitar: 0.15 } },
+  // 서방
+  ironWall: { name: '철벽 방진', note: '붙어 선 방패병. 도끼·망치 추천', captain: 'ironShield',
+    mix: { ironShield: 0.45, ironLevy: 0.15, ironXbow: 0.1 } },
+  boltLine: { name: '석궁 대열', note: '모여 쏘는 석궁. 방패·기병으로 흩기', captain: 'ironXbow',
+    mix: { ironXbow: 0.45, ironShield: 0.2 } },
+  maceBand: { name: '철퇴 돌격대', note: '맞으면 경직. 원거리로 깎기', captain: 'maceman',
+    mix: { maceman: 0.4, executioner: 0.08, ironShield: 0.1 } },
+  marshalGuard: { name: '원수 친위대', note: '군기수 우선 처치', captain: 'standardBearer',
+    mix: { executioner: 0.2, standardBearer: 0.12, ironShield: 0.2 } },
 };
 /** Which elites each realm sends. */
-export const REALM_ELITES: Record<Realm, EliteKind[]> = { dead: ['shieldwall', 'archers', 'riders', 'ritual'], north: ['raidWall', 'berserks', 'skirmish', 'housecarls'] };
+export const REALM_ELITES: Record<Realm, EliteKind[]> = { dead: ['shieldwall', 'archers', 'riders', 'ritual'], north: ['raidWall', 'berserks', 'skirmish', 'housecarls'],
+  south: ['sandRiders', 'javelinStorm', 'bladeBand', 'lordGuard'], west: ['ironWall', 'boltLine', 'maceBand', 'marshalGuard'] };
 export const ELITE_LIST = REALM_ELITES.dead;
 export const CAPTAIN = { power: 2 }; // health and damage, on top of tier 3
 
@@ -683,6 +836,8 @@ export const EVENTS: Record<EventId, { name: string; text: string; options: [str
 export const REALM_EVENTS: Record<Realm, EventId[]> = {
   dead: ['armory', 'refugees', 'chapel', 'merchant', 'ruins'],
   north: ['wreck', 'burnt', 'captive', 'ice', 'whalers', 'abbey', 'storm', 'trader'],
+  south: ['wreck', 'burnt', 'captive', 'whalers', 'abbey', 'trader'],
+  west: ['wreck', 'burnt', 'captive', 'whalers', 'abbey', 'trader'],
 };
 export const EVENT_LIST = REALM_EVENTS.dead;
 
