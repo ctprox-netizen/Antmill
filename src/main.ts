@@ -2,7 +2,7 @@
 import qrcode from 'qrcode-generator';
 import { registerSW } from 'virtual:pwa-register';
 import { PATCH_NOTES } from './patchnotes';
-import { BOSS_MOVES, bossKit, FOE_TREES, foePower, treeKind, type Realm, GENERAL, JARL, HERO_LOOKS, BATTLE, COUNTERS, SHORT, type GoalKind, type EliteKind, CAMP, CAMPAIGN, HUTS, ELITES, EVENTS, FORMATIONS, FORMATION_LIST, FORMATION_KEYS, GOALS, GOAL, MODES, MORALE, REP, type Formation, type Origin, FIELDS, FIELD_LIST, musterFor, foeTiers, lineup, HERO_LEVEL, FOES, WAVES, ORIGINS, PEOPLES, capsAt, growthStep, PERKS, PERK_LEVELS, HERO_PERKS, PROMOTIONS, REALMS, RELICS, RELIC_DROP, RELIC_LIST, ROUTE, UNITS, MASTERY, finalKind, promoteCost, type Field, type Perk, type RelicId, type UnitKind } from './data.ts';
+import { BOSS_MOVES, bossKit, FOE_KIT, FOE_TREES, foePower, treeKind, type Realm, GENERAL, JARL, HERO_LOOKS, BATTLE, COUNTERS, SHORT, type GoalKind, type EliteKind, CAMP, CAMPAIGN, HUTS, ELITES, EVENTS, FORMATIONS, FORMATION_LIST, FORMATION_KEYS, GOALS, GOAL, MODES, MORALE, REP, type Formation, type Origin, FIELDS, FIELD_LIST, musterFor, foeTiers, lineup, HERO_LEVEL, FOES, WAVES, ORIGINS, PEOPLES, capsAt, growthStep, PERKS, PERK_LEVELS, HERO_PERKS, PROMOTIONS, REALMS, RELICS, RELIC_DROP, RELIC_LIST, ROUTE, UNITS, MASTERY, finalKind, promoteCost, type Field, type Perk, type RelicId, type UnitKind } from './data.ts';
 import { makeIsland } from './island.ts';
 import {
   HERO_POOL, campaignWon, canHire, heroPower, heroesLeft, hire, joinHero, learn, newArmy, nextChapter, perkChoice, promote, promotions, nextXp, randomBand,
@@ -543,7 +543,7 @@ const equipEffects = (s: EquipmentStats) => [
 ];
 let codexTab: 'units' | 'foes' | 'heroes' | 'relics' | 'equipment' = 'units';
 let foeRealm: Realm = 'dead'; // 적군 병종: whose tree is shown
-const treeKinds = (r: Realm): UnitKind[] => { const t = FOE_TREES[r]; return [t.root, ...t.lines.flat(), ...t.specials, t.boss]; };
+const treeKinds = (r: Realm): UnitKind[] => { const t = FOE_TREES[r]; return [t.zero, t.root, ...t.lines.flat(), ...t.specials, t.boss]; };
 const DEAD: UnitKind[] = treeKinds('dead');
 const RAIDERS: UnitKind[] = treeKinds('north');
 /** Every foe kind. */
@@ -592,7 +592,7 @@ function originCap(box: HTMLElement, space: HTMLElement, fill: number) {
 function fitCodexTree() {
   if (!$('codex').hidden) {
     const box = $('codex-body').querySelector<HTMLElement>('.tree');
-    fitTree(box, $('codex-body'), .9, box && codexTab === 'units' ? originCap(box, $('codex-body'), .9) : Infinity); // a margin each side, so it sits in the middle
+    fitTree(box, box?.previousElementSibling?.classList.contains('foe-boss') ? box : $('codex-body'), .9, box && codexTab === 'units' ? originCap(box, $('codex-body'), .9) : Infinity); // a margin each side, so it sits in the middle
   }
   if (!$('tree').hidden) fitTree($('tree-body'), $('tree-body'), 1, originCap($('tree-body'), $('tree-body'), 1));
 }
@@ -672,7 +672,7 @@ function renderCodex() {
     const node = (k: UnitKind, t: number, kids: HTMLElement[] = [], tag = '') => {
       const st = UNITS[k], big = k === boss ? 2.2 : st.mounted ? 2.4 : 3, pw = power(k, t), tree = treeKind(k);
       const grade = tree ? `${st.tier}티어` : `${t}등급`;
-      const card = el('button', { className: `tnode t${tree ? Math.min(3, (st.tier ?? 1)) : t} own foe-node${k === boss ? ' boss' : ''}`, type: 'button',
+      const card = el('button', { className: `tnode t${tree ? Math.max(1, Math.min(3, (st.tier ?? 1))) : t} own foe-node${k === boss ? ' boss' : ''}`, type: 'button',
         onclick: () => unitCard(k, pw, `${who} · ${grade}${tag ? ` · ${tag}` : ''} · ${fromOf(k)}`, portrait(k, t, big)) },
         el('img', { src: portrait(k, t, big), alt: '' }),
         el('b', {}, st.name),
@@ -684,7 +684,8 @@ function renderCodex() {
     // the root and its lines, T2 → T3 → T4; the specials beside it, growing by 등급
     const line = (l: UnitKind[]) => node(l[0], 1, [node(l[1], 1, [node(l[2], 1)])]);
     const special = (k: UnitKind) => node(k, 1, [node(k, 2, [node(k, 3)])], '특수');
-    $('codex-body').replaceChildren(el('div', { className: 'tree' }, node(boss, 1, [node(T.root, 1, T.lines.map(line)), ...T.specials.map(special)])));
+    // 0티어 grows into every 1티어 of its realm: the root (and its lines) and each special; the boss stands apart, above
+    $('codex-body').replaceChildren(el('div', { className: 'foe-boss' }, node(boss, 1)), el('div', { className: 'tree' }, node(T.zero, 1, [node(T.root, 1, T.lines.map(line)), ...T.specials.map(special)])));
     fitCodexTree(); requestAnimationFrame(fitCodexTree); // at once (no frame drawn at the wrong size), and again once shown
   }
   $('codex-body').scrollTop = 0;
@@ -722,6 +723,13 @@ function traitsOf(k: UnitKind): string[] {
   if (st.charge) out.push(st.mounted ? '돌격: 평지에서 달려온 첫 타 2배' : '돌격: 첫 타 2배');
   if (st.antiCharge) out.push('돌격 저지: 돌격을 멈추고 반격 2배');
   if (st.mounted) out.push('기마: 빠름, 비탈에서 느림');
+  if (st.flank) out.push(`측면: 옆·뒤를 치면 ×${st.flank}`);
+  if (st.skirt) out.push('치고 빠지기: 때린 뒤 잠깐 물러남');
+  if (st.kite) out.push('견제: 근접병이 붙으면 물러나며 던짐');
+  if (st.wall) out.push(`방패 밀집: 붙어 선 방패병마다 방어력 +1 (최대 +${FOE_KIT.wallMax})`);
+  if (st.stunHit) out.push(`경직: 맞은 적 ${st.stunHit}초 멈춤`);
+  if (st.drill) out.push(`일제사격: ${FOE_KIT.drillCount}명 이상 모이면 ×${st.drill}`);
+  if (st.herald) out.push('지휘: 주변 아군 공격이 빨라짐');
   if (st.ammo) out.push(`투척 ${st.ammo}회 · 붙으면 칼 (공격 ${st.melee!.dmg})`);
   else if (st.closeIn) out.push(`적이 붙으면 칼 (공격 ${st.melee!.dmg})`);
   return out;
