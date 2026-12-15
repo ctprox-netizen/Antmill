@@ -477,3 +477,4 @@ The formation is set with a 진형 button beside 전체 in the battle cards, for
 - 0.165.1 #end .recruit 패딩 8px 6px(선택 테두리·taken 확대 안 잘림), hero-card 이름 밝은 색, 초상 48px.
 - 0.166.0 ROUTE.rows 12, ROUTE.pace 8: routeStage를 장 안 전투 순번을 pace 단계로 늘려 매핑(첫 전투·보스 난도 동일). restRows [3,10], shopRow 6, GOAL.row 7, equipmentTierForRow 6/10, RELIC_DROP.lateRow 10. 전투 시작 musterSquads 후 form 'base'.
 - 0.167.0 사냥 목표: GOAL.huntPower 1.3, huntAt 0.75(진지→무덤 75% 지점 대기), huntSilence(주술사가 쓰러진 무덤의 웨이브는 건너뜀). 봇 시뮬 승률 18/30 → 27/30.
+- 0.168.0 RTS 조작: Unit.queue + queueOrder/clearQueue/runQueues(모두 정착 또는 절반 정착+3초면 다음 계획), Ctrl+클릭 같은 병종(화면 안), Shift+클릭 토글·Shift 상자 추가, Ctrl+1~9 부대 지정(u.squad). 화면 스타일 선택 삭제(wood 고정). 패치 노트 d 필드로 날짜 탭. 타이틀 버튼 전부 plate.webp 틀(이어하기 sepia 금빛+발광 애니메이션, 게임 종료 붉은 색조).
