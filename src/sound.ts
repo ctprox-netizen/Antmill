@@ -229,7 +229,9 @@ export class Sound {
       case 'perk': case 'relic': this.perk(); break;
       case 'fog': if (e.last && b.boss) this.drum(); break;
       case 'boss':
-        if (e.move === 'windup') this.windup();
+        if (e.move === 'windup' || e.move === 'throw') this.windup();
+        else if (e.move === 'axe') this.sweep();
+        else if (e.move === 'shieldwall') this.clank();
         else if (e.move === 'sweep') this.sweep();
         else if (e.move === 'charge') this.gallop();
         else if (e.move === 'stopped') this.clank();

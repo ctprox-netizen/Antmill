@@ -1204,7 +1204,7 @@ test('진형: only the shape changes; a wall stands wide and shallow, 산개 far
   hurt(b, a, 20, foe, true); hurt(b, c, 20, foe, true);
   assert.equal(a.hp, c.hp);
   // the shape, measured across (side to side) and along (front to back) the line facing the graves
-  const shape = (f: 'base' | 'wall' | 'loose') => {
+  const shape = (f: 'base' | 'wall' | 'loose' | 'square' | 'wideSquare' | 'wedge') => {
     setFormation(b, ids, f);
     const us = b.units.filter((u) => ids.includes(u.id)), mid = { x: us.reduce((s, u) => s + u.post!.x, 0) / us.length, z: us.reduce((s, u) => s + u.post!.z, 0) / us.length };
     const g = toWorld(b.island.graves[0]), l = Math.hypot(g.x - mid.x, g.z - mid.z), fx = (g.x - mid.x) / l, fz = (g.z - mid.z) / l;
@@ -1223,6 +1223,10 @@ test('진형: only the shape changes; a wall stands wide and shallow, 산개 far
   assert.ok(moved < 0.4, `자유 in place moves them ${moved.toFixed(2)}`); void g0;
   assert.ok(wall.wide > wall.deep * 0.9 && wall.deep < loose.deep, `wall ${wall.wide.toFixed(1)}x${wall.deep.toFixed(1)} loose ${loose.wide.toFixed(1)}x${loose.deep.toFixed(1)}`);
   assert.ok(loose.gap > wall.gap * 1.5, `loose gap ${loose.gap.toFixed(2)} wall ${wall.gap.toFixed(2)}`);
+  // 넓은 방진 keeps more room than the close one; 돌파 is a wedge, its point toward the graves
+  const tight = shape('square'), wide = shape('wideSquare'), wedge = shape('wedge');
+  assert.ok(wide.gap > tight.gap * 1.3, `wide square gap ${wide.gap.toFixed(2)} close ${tight.gap.toFixed(2)}`);
+  assert.ok(wedge.deep > 1 && wedge.wide > 1, `wedge ${wedge.wide.toFixed(1)}x${wedge.deep.toFixed(1)}`);
 });
 
 test('부대: a new soldier joins 1부대, moves on 1→2→3→대기→1, and stands in its squad in the fight (대기 stays at camp); a hero is formed the same way', () => {

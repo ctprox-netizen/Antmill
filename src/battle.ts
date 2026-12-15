@@ -1,6 +1,6 @@
 // One island battle to the last man, simulated without any drawing. Every unit moves and fights on its own;
 // tiles only decide where you can walk (cliffs need a ramp) and how high you stand.
-import { BONFIRE, foeGrowth, growthStep, JARL, RAID, RAIDS, REALMS, MASS, BATTLE, COUNTERS, CAMPAIGN, CAPTAIN, ELITES, FIELDS, FOES, FORM, GENERAL, GOAL, HUTS, MODE, MODES, MORALE, type BattleMode, type Formation, type GoalKind, MASTERY, MELEE, PERKS, ROUTE, UNITS, WAVES, DIRECT_FIRE, foeTier, wavesFor, type EliteKind, type Field, type Perk, type Realm, type RelicId, type UnitKind, type UnitStats } from './data.ts';
+import { TACTICS, BONFIRE, foeGrowth, growthStep, JARL, RAID, RAIDS, REALMS, MASS, BATTLE, COUNTERS, CAMPAIGN, CAPTAIN, ELITES, FIELDS, FOES, FORM, GENERAL, GOAL, HUTS, MODE, MODES, MORALE, type BattleMode, type Formation, type GoalKind, MASTERY, MELEE, PERKS, ROUTE, UNITS, WAVES, DIRECT_FIRE, foeTier, wavesFor, type EliteKind, type Field, type Perk, type Realm, type RelicId, type UnitKind, type UnitStats } from './data.ts';
 import { DIRS, TILE, dist, fromWorld, key, neighbours, rng, toWorld } from './hex.ts';
 import { linked, propAt, steps, walk, type Island, type Tile } from './island.ts';
 import { heroPower, PRISONERS, type Army, type BattleResult } from './army.ts';
@@ -42,6 +42,8 @@ export interface Unit {
   halt?: number; // a shooter on the march stands still until then, having stopped to shoot
   target?: Unit | null; // allies: a foe it was told to attack; it goes after that one until it falls
   homing?: boolean; // allies: drifting back to their post after a fight, ready to take on the next foe
+  cleave?: boolean; // 적 전술 휩쓸기: its melee blow also catches the living packed beside its target
+  raider?: boolean; // 적 전술 기습: it runs past the front for the army's shooters
   hold?: boolean; // allies: 위치 사수 — strike only what comes into reach, never step off the post to chase
   foe: Unit | null;
   think: number; // seconds until it next looks around
@@ -77,6 +79,7 @@ export interface Unit {
   lastHit?: number; // id of the foe it last struck (긴 자루: a fresh foe takes a harder first blow)
   stood?: boolean; standUntil?: number; // 최후의 저항
   highShot?: boolean; // 망루 나팔: its height bonus counts twice
+  wallUntil?: number; // 족장 방패벽: arrows mostly glance off till then
   rallyUntil?: number; // 함성: a hero's kill nearby quickens its arm
   farBonus?: number; // 멀리 쏘기: range from a bow hero close by
   aimX?: number; aimZ?: number; // 큰 방패: where it last shot from
@@ -103,8 +106,9 @@ export interface General {
   chargeAt: number; charge: Unit | null; chargeUntil: number;
   raged: boolean; hornAt: number; horns: number;
   cryAt?: number; ships?: number; // 족장
+  throwAt?: number; throwUntil?: number; throwSpot?: { x: number; z: number }; wallAt?: number; // 족장: 도끼 투척, 방패벽 호령
 }
-export type GeneralMove = 'windup' | 'sweep' | 'charge' | 'stopped' | 'rage' | 'horn' | 'cry' | 'ships';
+export type GeneralMove = 'windup' | 'sweep' | 'charge' | 'stopped' | 'rage' | 'horn' | 'cry' | 'ships' | 'throw' | 'axe' | 'shieldwall';
 
 
 export type BattleEvent =
@@ -122,7 +126,7 @@ export type BattleEvent =
   | { type: 'fled'; id: number } // a raider reached its boat
   | { type: 'charging'; id: number; target: number } // a rider at full gallop on a foe: its charge is coming
   | { type: 'counter'; id: number; word: string } // 상성: a matchup won, called out over the one it beat // shoved off a cliff
-  | { type: 'boss'; id: number; move: GeneralMove; facing?: number } // the general's moves
+  | { type: 'boss'; id: number; move: GeneralMove; facing?: number; x?: number; z?: number } // the general's moves (x, z: where the jarl's axe will land)
   | { type: 'perk'; id: number; perk: Perk } // a hero's auto skill fires
   | { type: 'relic'; relic: RelicId; id?: number } // a relic does its work at a moment worth showing (on someone, with id)
   | { type: 'fog'; tiles: string[]; last: boolean }
@@ -139,6 +143,7 @@ export type BattleEvent =
 export interface Battle {
   island: Island;
   n: number; // which island of the run, from 1
+  tactics?: Tactic[]; // 적 전술: how the foe fights this island (협공·휩쓸기·기습), rolled fresh each battle
   realm: Realm; // who is fought: the dead, or a later chapter's foe
   foeMight: number; // later chapters: every foe hits and lasts this much more
   boss: boolean;
@@ -183,6 +188,23 @@ export interface Battle {
 /** elite: true, or which kind of elite island (its own mix of the dead, and a captain in the last wave). */
 export type FeatureKind = 'wall' | 'wallCorner' | 'log' | 'logCross' | 'tower' | 'tent' | 'bonfire' | 'barricade' | 'spikes'
   | 'well' | 'woodpile' | 'haystack' | 'stall' | 'netRack' | 'fishRack' | 'rowboat' | 'posts';
+/** 적 전술: 협공 (waves split over two graves at once), 휩쓸기 (heavy blows that catch a packed crowd), 기습 (runners that go for the shooters). */
+export type Tactic = 'pincer' | 'cleave' | 'raid';
+export const TACTIC_NAMES: Record<Tactic, string> = { pincer: '협공', cleave: '휩쓸기', raid: '기습' };
+
+/** Which tactics the foe uses: none on the first islands, one for a while, then one or two; drawn from the battle's seed. */
+export function rollTactics(n: number, seed: number, mode?: BattleMode): Tactic[] {
+  if (n < TACTICS.from) return [];
+  const r = rng(seed * 7919 + 17);
+  const pool: Tactic[] = (['pincer', 'cleave', 'raid'] as Tactic[]).filter((t) => !(t === 'pincer' && (mode === 'ring' || mode === 'breach')) && !(t === 'raid' && mode === 'breach'));
+  if (r() < TACTICS.none) return [];
+  const count = n >= TACTICS.twoFrom && r() < TACTICS.two ? 2 : 1;
+  const out: Tactic[] = [];
+  while (out.length < Math.min(count, pool.length)) { const t = pool[Math.floor(r() * pool.length)]; if (!out.includes(t)) out.push(t); }
+  return out;
+}
+const tac = (b: Pick<Battle, 'tactics'>, t: Tactic) => !!b.tactics?.includes(t);
+
 export interface Feature { kind: FeatureKind; x: number; z: number; turn: number; parts: { x: number; z: number; r: number }[] }
 
 /** The dead an island will send, decided before the army sets out: what the map scouts and the fight then brings. */
@@ -252,6 +274,7 @@ export function startBattle(island: Island, army: Army, seed: number, boss = fal
   }
   musterSquads(b);
   b.morale = b.moraleMax = MORALE.start + (rel(b, 'pennant') ? MORALE.pennant : 0);
+  b.tactics = boss ? [] : rollTactics(n, seed, goal ? undefined : mode);
   if (goal) setGoal(b, goal, mixRand);
   else if (mode && !boss && !elite) setMode(b, mode);
   if (!goal && !boss && b.mode !== 'breach' && b.mode !== 'escort') setHuts(b, mixRand);
@@ -533,7 +556,7 @@ function setMode(b: Battle, mode: BattleMode) {
 }
 
 /** Where a wave comes from: its grave, or for 포위망 several of the ways in at once. */
-export function wavePoints(b: Pick<Battle, 'mode' | 'island' | 'waves'>, wave: number): number[] {
+export function wavePoints(b: Pick<Battle, 'mode' | 'island' | 'waves' | 'tactics'>, wave: number): number[] {
   const n = b.island.graves.length;
   if (b.mode === 'ring' && n >= 2) {
     if (wave >= b.waves.length - 1 && wave >= 2) return [...Array(n).keys()];
@@ -692,7 +715,7 @@ function formBand(b: Battle, wave: number, men: Unit[], dir: number) {
     u.band = wave;
   });
   const ashore = Math.max(...men.map((u) => u.rising));
-  (b.bands ??= {})[wave] = { formed: true, leader: leader.id, dir, until: b.t + ashore + RAID.holdMax, held: 0 };
+  (b.bands ??= {})[wave] = { formed: true, leader: leader.id, dir, until: b.t + ashore + (b.boss ? RAID.bossHoldMax : RAID.holdMax), held: 0 };
 }
 
 /** The square breaks: every man of it charges, the leader crying it. */
@@ -713,7 +736,8 @@ function bandMarch(b: Battle, u: Unit, dt: number): boolean {
   const men = b.units.filter((o) => o.band === u.band && alive(o));
   const leader = men.find((o) => o.id === band.leader);
   const ashore = men.filter((o) => o.rising <= 0);
-  if (!leader || b.t >= band.until || ashore.some((o) => b.units.some((a) => alive(a) && a.side === 'ally' && d2(a, o) <= RAID.chargeRange))) { breakBand(b, u.band!); return false; }
+  const reach = b.boss ? RAID.bossChargeRange : RAID.chargeRange; // 족장의 군세: the square holds till the living are nearly at its shields
+  if (!leader || b.t >= band.until || ashore.some((o) => b.units.some((a) => alive(a) && a.side === 'ally' && d2(a, o) <= reach))) { breakBand(b, u.band!); return false; }
   u.foe = null;
   const slowest = Math.min(...men.map(walkSpeed));
   const F = { x: Math.sin(band.dir), z: Math.cos(band.dir) }, S = { x: F.z, z: -F.x };
@@ -755,7 +779,7 @@ function rise(b: Battle) {
     const u = addUnit(b, 'enemy', kind, b.island.graves[at], false, 0, b.powers?.[b.wave]?.[n] ?? (BOSSES.has(kind) ? (tier === 1 ? FOES.generalFirst : 1 + FOES.generalPerTier * (tier - 1)) : FOES.tierPower ** (tier - 1) * FOES.might * (lead ? CAPTAIN.power : 1)));
     u.tier = tier;
     if (lead) u.captain = true;
-    if (BOSSES.has(kind)) u.gen = { sweepAt: b.t + 4, windUntil: 0, windFacing: 0, chargeAt: b.t + 6, charge: null, chargeUntil: 0, raged: false, hornAt: Infinity, horns: 0, ...(kind === 'jarl' ? { cryAt: b.t + JARL.cryFirst, ships: 0, chargeAt: b.t + 4 } : {}) };
+    if (BOSSES.has(kind)) u.gen = { sweepAt: b.t + 4, windUntil: 0, windFacing: 0, chargeAt: b.t + 6, charge: null, chargeUntil: 0, raged: false, hornAt: Infinity, horns: 0, ...(kind === 'jarl' ? { cryAt: b.t + JARL.cryFirst, ships: 0, chargeAt: b.t + 4, throwAt: b.t + JARL.throwFirst, wallAt: Infinity } : {}) };
     const a = i * 2.4, r = 0.3 + 0.25 * Math.sqrt(i);
     place(b, u, u.x + Math.cos(a) * r, u.z + Math.sin(a) * r);
     u.rising = boats ? sail + i * RAID.disembark + RAID.wade : 1.2;
@@ -764,6 +788,11 @@ function rise(b: Battle) {
     u.wave = b.wave;
     b.events.push({ type: 'rise', id: u.id });
   });
+  // 적 전술: the wave's heaviest fighters swing wide; its quickest run for the shooters
+  const wave = b.units.filter((u) => u.wave === b.wave && !u.gen && !UNITS[u.kind].ranged);
+  const heavy = (u: Unit) => u.tier * 1e3 + u.maxHp, quick = (u: Unit) => UNITS[u.kind].speed * 10 - u.maxHp / 100;
+  if (tac(b, 'cleave')) [...wave].sort((p, q) => heavy(q) - heavy(p)).slice(0, Math.max(1, Math.round(wave.length * TACTICS.cleaveShare))).forEach((u) => (u.cleave = true));
+  if (tac(b, 'raid')) wave.filter((u) => !u.cleave && !u.captain).sort((p, q) => quick(q) - quick(p)).slice(0, Math.max(1, Math.round(wave.length * TACTICS.raidShare))).forEach((u) => (u.raider = true));
   // the wave's 우두머리: a shaman if there is one, else the highest tier, else the toughest (never the general or a captain)
   const risen = b.units.filter((u) => u.wave === b.wave && !u.gen && !u.captain);
   const rank = (u: Unit) => (u.kind === 'shaman' || u.kind === 'hornblower' ? 1e6 : 0) + u.tier * 1e3 + u.maxHp;
@@ -771,7 +800,7 @@ function rise(b: Battle) {
   if (boats && !b.shrine && b.goal !== 'hunt' && points.length === 1 && risen.length >= 2) formBand(b, b.wave, risen, Math.atan2(c.x - toWorld(g).x, c.z - toWorld(g).z));
   b.wave++;
   if (rel(b, 'drum')) { b.drumUntil = b.t + 5; b.events.push({ type: 'relic', relic: 'drum' }); } // the drums beat as the dead climb out
-  b.nextWave = b.t + BATTLE.waveEvery;
+  b.nextWave = b.t + (tac(b, 'pincer') && b.wave % 2 === 1 && b.island.graves.length >= 2 ? TACTICS.pincerGap : BATTLE.waveEvery); // 협공: the next wave climbs out of another grave hard on this one's heels
   b.fogUntil = b.t + BATTLE.mistLingers;
 }
 
@@ -820,6 +849,12 @@ export function order(b: Battle, ids: number[], c: { x: number; z: number }, ins
   if (shape === 'square') { // 방진: a square block, as many ranks as files, the front rank toward the threat
     const W = Math.ceil(Math.sqrt(all.length)), rows = Math.ceil(all.length / W);
     all.forEach((u, i) => { const row = Math.floor(i / W), inRow = Math.min(W, all.length - row * W); put(u, ((rows - 1) / 2 - row) * FORM.rank, ((i % W) - (inRow - 1) / 2) * FORM.gap); });
+  } else if (shape === 'wideSquare') { // 넓은 방진: the square with room between, so a wide swing catches fewer
+    const W = Math.ceil(Math.sqrt(all.length)), rows = Math.ceil(all.length / W);
+    all.forEach((u, i) => { const row = Math.floor(i / W), inRow = Math.min(W, all.length - row * W); put(u, ((rows - 1) / 2 - row) * FORM.wideGap, ((i % W) - (inRow - 1) / 2) * FORM.wideGap); });
+  } else if (shape === 'wedge') { // 돌파: a wedge, one at the point toward the threat, each rank behind one wider
+    let i = 0;
+    for (let row = 0; i < all.length; row++) for (let k = 0; k <= row && i < all.length; k++, i++) put(all[i], 1.2 - row * FORM.wedgeGap, (k - row / 2) * FORM.wedgeGap);
   } else if (shape === 'wall') { // 방패벽: one long front, a second rank behind only past a dozen
     const W = all.length <= 12 ? all.length : Math.ceil(all.length / 2);
     all.forEach((u, i) => { const row = Math.floor(i / W), inRow = Math.min(W, all.length - row * W); put(u, 0.3 - row * FORM.rank, ((i % W) - (inRow - 1) / 2) * FORM.gap); });
@@ -894,7 +929,7 @@ export function attack(b: Battle, ids: number[], foe: Unit) {
 }
 
 /** A unit's own walking speed on open ground: its kind's, with its gear. */
-const walkSpeed = (u: Unit) => UNITS[u.kind].speed * (1 + (u.gearSpeed ?? 0)) + (u.gearSpeedFlat ?? 0);
+const walkSpeed = (u: Unit) => (UNITS[u.kind].speed * (1 + (u.gearSpeed ?? 0)) + (u.gearSpeedFlat ?? 0)) * (u.raider ? TACTICS.raidSpeed : 1) * (u.form === 'wedge' && u.march ? FORM.wedgeSpeed : 1);
 /** 발걸음 맞춤: on, the allies given march together at the pace of the slowest among them; off, each at its own. */
 export function matchPace(b: Battle, ids: number[], on: boolean) {
   const members = b.units.filter((u) => ids.includes(u.id) && alive(u) && u.side === 'ally');
@@ -1246,6 +1281,13 @@ function look(b: Battle, u: Unit) {
   if (u.side === 'enemy' && !u.gen && !UNITS[u.kind].ranged) { // 철벽수호병: the dead close by go for it first
     const w = b.units.find((o) => o.kind === 'ironwall' && alive(o) && o.side === 'ally' && d2(u, o) <= 3.5);
     if (w) { u.foe = w; return; }
+  }
+  if (u.raider) { // 기습: past the front for the nearest shooter, unless one of the living already stands in its way
+    const block = u.foe && alive(u.foe) && d2(u, u.foe) <= 1.1 ? u.foe : b.units.find((o) => alive(o) && o.side === 'ally' && !UNITS[o.kind].ranged && d2(u, o) <= 0.8);
+    if (block) { u.foe = block; return; }
+    let prey: Unit | null = null;
+    for (const o of b.units) if (alive(o) && o.side === 'ally' && UNITS[o.kind].ranged && (!prey || d2(u, o) < d2(u, prey))) prey = o;
+    if (prey) { u.foe = prey; return; }
   }
   const st = { ...UNITS[u.kind], ranged: shooting(u, null) && UNITS[u.kind].ammo === undefined }; // a thrower seeks its foe like a fighter, then throws from where it stands
   const marching = u.side === 'ally' && u.march && !u.amove; // only what it can hit without stopping
@@ -1607,6 +1649,7 @@ function strike(b: Battle, u: Unit, o: Unit) {
   if (shoot && u.ammo !== undefined) u.ammo--;
   let dmg = (u.power * blow.dmg + (u.gearDmgFlat ?? 0)) * (1 + Math.max(0, u.tile.h - o.tile.h) * BATTLE.heightDmg * (shoot && u.highShot ? 2 : 1)) * might(b, u, shoot);
   if (!shoot && has(u, 'longHaft') && u.lastHit !== o.id) dmg *= 2;
+  if (!shoot && u.form === 'wedge' && u.lastHit !== o.id) dmg *= FORM.wedgeHit; // 돌파: the wedge's first blow on each foe
   u.lastHit = o.id;
   if (shoot && has(u, 'marksman') && b.rand() < 0.2) dmg *= 2;
   if (o.hp < o.maxHp * 0.3 && u.side === 'ally' && aura(b, u, 'execute', 5)) dmg *= 1.5; // 마무리 일격: the whole band finishes the wounded
@@ -1648,6 +1691,10 @@ function strike(b: Battle, u: Unit, o: Unit) {
     return;
   }
   hurt(b, o, dmg, u, shoot);
+  if (u.cleave && !shoot) { // 휩쓸기: the swing carries on into whoever is packed beside the target, in front of the swinger
+    const hit = b.units.filter((x) => x !== o && alive(x) && x.side === o.side && d2(x, o) <= TACTICS.cleaveReach && Math.cos(Math.atan2(x.x - u.x, x.z - u.z) - u.facing) > 0.2).slice(0, TACTICS.cleaveMax);
+    if (hit.length) { b.events.push({ type: 'counter', id: u.id, word: '휩쓸기!' }); for (const x of hit) hurt(b, x, dmg * TACTICS.cleaveDmg, u, false); }
+  }
   if (shoot && st.ammo !== undefined && alive(o) && !o.gen) o.stun = Math.max(o.stun, BATTLE.throwStun * (u.star ? 2 : 1));
   u.bare = false;
   if (shoot && u.star && u.kind === 'arbalest') { const x = behind(b, u, o, 3); if (x) hurt(b, x, dmg * 0.8, u, true); } // 숙련: one more through // a javelin or thrown axe staggers
@@ -1737,6 +1784,40 @@ function general(b: Battle, u: Unit, dt: number): boolean {
       genEvent(b, u, 'cry');
       for (const x of b.units) if (x.side === u.side && alive(x) && x !== u && d2(x, u) <= JARL.cryReach) { x.rallyUntil = b.t + JARL.cryTime; if (x.flee) { x.flee = false; } }
     }
+    // 방패벽 호령: hurt past half, it has the shields raised all round it; arrows glance off them for a while
+    if (g.wallAt === Infinity && u.hp < u.maxHp * JARL.wallAt) g.wallAt = b.t;
+    if (b.t >= g.wallAt!) {
+      g.wallAt = b.t + JARL.wallEvery;
+      genEvent(b, u, 'shieldwall');
+      for (const x of b.units) if (x.side === u.side && alive(x) && d2(x, u) <= JARL.wallReach) x.wallUntil = b.t + JARL.wallTime;
+    }
+    // 도끼 투척: a throwing axe marked on the ground where a man stood; it lands a moment later on whoever is still there
+    if (g.throwUntil) {
+      if (b.t < g.throwUntil) return true;
+      const at = g.throwSpot!;
+      g.throwUntil = 0;
+      b.events.push({ type: 'boss', id: u.id, move: 'axe', x: at.x, z: at.z });
+      for (const x of b.units) if (alive(x) && x.side !== u.side && x.rising <= 0 && d2(x, at) <= JARL.throwRadius) { hurt(b, x, st.dmg * u.power * JARL.throwDmg, u, true); if (alive(x) && !x.gen) x.stun = Math.max(x.stun, JARL.throwStun); }
+      return true;
+    }
+    if (b.t >= g.throwAt! && !g.charge) {
+      g.throwAt = b.t + 2;
+      let mark: Unit | null = null;
+      for (const o of b.units) {
+        if (!alive(o) || o.side === u.side || o.rising > 0) continue;
+        const d = d2(u, o);
+        if (d < JARL.throwFrom || d > JARL.throwRange) continue;
+        if (!mark || Number(!!UNITS[o.kind].ranged) > Number(!!UNITS[mark.kind].ranged) || (!!UNITS[o.kind].ranged === !!UNITS[mark.kind].ranged && d < d2(u, mark))) mark = o; // a shooter first
+      }
+      if (mark) {
+        g.throwAt = b.t + JARL.throwEvery;
+        g.throwUntil = b.t + JARL.throwWind;
+        g.throwSpot = { x: mark.x, z: mark.z };
+        u.facing = Math.atan2(mark.x - u.x, mark.z - u.z);
+        b.events.push({ type: 'boss', id: u.id, move: 'throw', facing: u.facing, x: mark.x, z: mark.z });
+        return true;
+      }
+    }
   } else {
     if (!g.raged && u.hp < u.maxHp * G.rageAt) { g.raged = true; g.hornAt = b.t + G.hornFirst; genEvent(b, u, 'rage'); }
     if (g.raged && g.horns < G.horns && b.t >= g.hornAt) { g.horns++; g.hornAt = b.t + G.hornEvery; horn(b, u); }
@@ -1775,7 +1856,7 @@ function general(b: Battle, u: Unit, dt: number): boolean {
     return true;
   }
   const near = foesNear(b, u, G.sweepRadius + BATTLE.unitRadius);
-  if (b.t >= g.sweepAt && near.length) {
+  if (!J && b.t >= g.sweepAt && near.length) { // 휩쓸기 is the general's; the jarl throws instead
     // face the thick of them
     const cx = near.reduce((a, o) => a + o.x, 0) / near.length, cz = near.reduce((a, o) => a + o.z, 0) / near.length;
     g.windFacing = u.facing = Math.atan2(cx - u.x, cz - u.z);
@@ -1823,6 +1904,7 @@ function horn(b: Battle, u: Unit, ships = false) {
   // a boat comes in at any landing; the general's guard climbs out of the grave nearest it
   const g = ships ? b.island.graves[Math.floor(b.rand() * b.island.graves.length)] : b.island.graves.reduce((best, t) => (d2(u, toWorld(t)) < d2(u, toWorld(best)) ? t : best));
   genEvent(b, u, ships ? 'ships' : 'horn');
+  const crew: Unit[] = [];
   (ships ? JARL.shipCrew : REALMS[b.realm].guards).forEach((kind, i) => {
     const n = addUnit(b, 'enemy', kind, g, false, 0, FOES.tierPower ** (G.hornTier - 1) * FOES.might);
     n.tier = G.hornTier;
@@ -1831,7 +1913,9 @@ function horn(b: Battle, u: Unit, ships = false) {
     if (ships) n.landAt = b.island.graves.indexOf(g);
     n.facing = Math.atan2(c.x - n.x, c.z - n.z);
     b.events.push({ type: 'rise', id: n.id });
+    crew.push(n);
   });
+  if (ships && b.boss && crew.length >= 2) { crew[0].leader = true; const at = toWorld(g); formBand(b, 100 + (u.gen?.ships ?? 0), crew, Math.atan2(c.x - at.x, c.z - at.z)); } // the boat's crew lands in rank too
   if (ships) b.events.push({ type: 'land', grave: b.island.graves.indexOf(g), sail: RAID.sail });
 }
 
@@ -1859,7 +1943,7 @@ function callUp(b: Battle, u: Unit) {
 /** Damage o. `plain`: burning, or a share taken for someone else: nothing pushes back, blocks or answers it. */
 export function hurt(b: Battle, o: Unit, dmg: number, by: Unit, ranged: boolean, plain = false) {
   const ot = UNITS[o.kind], bt = UNITS[by.kind];
-  if (o.band !== undefined) breakBand(b, o.band); // 북방: a square struck breaks and charges
+  if (o.band !== undefined && !(b.boss && ranged)) breakBand(b, o.band); // 북방: a square struck breaks and charges (the jarl's own host takes arrows and keeps its ranks)
   if (!plain && by.side !== o.side) { // 상성 (COUNTERS): a bane's blow on the dead it beats, the dead's blow on its prey
     const bane = by.side === 'ally' ? COUNTERS[o.kind] : undefined, hunter = by.side === 'enemy' ? COUNTERS[by.kind] : undefined;
     if (bane?.hits(by.kind)) { dmg *= bane.mul; b.events.push({ type: 'counter', id: o.id, word: '상성!' }); }
@@ -1869,7 +1953,8 @@ export function hurt(b: Battle, o: Unit, dmg: number, by: Unit, ranged: boolean,
   if (!plain) dmg = Math.max(dmg * BATTLE.defFloor, dmg - defOf(o) * (1 - pierce)); // 방어력: off every blow, a small one most of all
   if (ranged && !has(by, 'bodkin')) dmg *= (ot.shield ?? 1) * (o.gearShield ?? 1);
   if (ranged) o.grudge = by;
-  if (ranged && o.tile.tree) dmg *= BATTLE.treeCover; // the trees take some of the arrows
+  if (ranged && o.tile.tree) dmg *= BATTLE.treeCover;
+  if (ranged && (o.wallUntil ?? 0) > b.t) dmg *= JARL.wallCut; // 족장 방패벽 // the trees take some of the arrows
   if (!ranged && ot.shield) {
     const k = bt.shieldBreak ?? (has(by, 'armorSplit') ? 1.5 : 1);
     dmg *= k;

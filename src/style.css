@@ -6230,3 +6230,72 @@ body > #update-status:not(:empty) {
   background: linear-gradient(90deg, #ffe08a, #e9b44c); box-shadow: 0 0 6px rgba(255, 210, 120, .7), 0 1px 2px #0008; }
 #order-line::before, #order-line::after { content: ''; position: absolute; top: -4px; width: 12px; height: 12px; border-radius: 50%; background: #ffe08a; box-shadow: 0 1px 3px #0009; }
 #order-line::before { left: -6px; } #order-line::after { right: -6px; }
+
+/* 0.153: road meetings on a big screen (the Windows app, a desktop browser): a taller panel, a taller picture, roomier plates */
+@media (min-width: 900px) and (min-height: 820px) {
+  #village.event-layout { width: min(1060px, calc(100% - 80px)); max-height: calc(100dvh - 60px); gap: 12px; }
+  [data-ui="wood"] #village.road-event.sheet { padding: 30px 40px 26px; }
+  [data-ui="wood"] #village.road-event #village-title { font-size: 26px; }
+  [data-ui="wood"] #village.road-event #village-text { font-size: 14px; }
+  [data-ui="wood"] #village.road-event .event-scene.event-art { height: clamp(230px, 40vh, 440px); }
+  #village-hire.event-layout { gap: 12px; }
+  [data-ui="wood"] #village.road-event .event-scene-copy { padding: 20px 24px; }
+  [data-ui="wood"] #village.road-event .event-scene-copy small { font-size: 14px; }
+  [data-ui="wood"] #village.road-event .event-scene-copy b { font-size: 18px; line-height: 1.45; }
+  [data-ui="wood"] #village.road-event .event-choice { min-height: 82px; padding: 8px 20px 8px 92px; border-image-width: 14px 20px 14px 84px; }
+  [data-ui="wood"] #village.road-event .event-choice-mark[class*="ev-ic-"] { width: 64px; height: 64px; left: 6px; }
+  [data-ui="wood"] #village.road-event .event-choice b { font-size: 18px; }
+  [data-ui="wood"] #village.road-event .event-choice small { font-size: 14px; margin-top: 4px; }
+  [data-ui="wood"] #village.road-event .event-actions { gap: 12px; }
+}
+/* 선택 후 결정: the picked choice glows; the 결정 button sits centred under the choices */
+#village.road-event .event-choice.picked { outline: 3px solid #f2c96a; outline-offset: -2px; filter: brightness(1.12); box-shadow: 0 0 14px rgba(242, 201, 106, .55); }
+#village-hire.event-layout .confirm-row { justify-content: center; margin-top: 2px; }
+#village-hire.event-layout .confirm-row .confirm { min-width: 200px; min-height: 42px; font-size: 16px; }
+@media (min-width: 900px) and (min-height: 640px) and (max-height: 819px) {
+  #village.event-layout { max-height: calc(100dvh - 20px); }
+  [data-ui="wood"] #village.road-event .event-scene.event-art { height: clamp(180px, 34vh, 280px); }
+}
+#form-menu button kbd { margin-left: auto; padding: 0 5px; border: 1px solid #a07c45; border-radius: 4px; font: 600 10px/16px sans-serif; color: #e8cf98; background: #2a1f14; }
+/* 0.153: road meetings, bigger to click on a PC screen: tall choice plates side by side under the picture, a big 결정 */
+@media (min-width: 900px) and (min-height: 640px) {
+  [data-ui="wood"] #village.road-event #village-hire.event-layout { grid-template-columns: minmax(0, .8fr) minmax(0, 1.2fr); gap: 14px; }
+  [data-ui="wood"] #village.road-event #village-hire .event-actions { display: flex; flex-direction: column; gap: 12px; }
+  [data-ui="wood"] #village.road-event #village-hire .event-choice { min-height: 96px; padding: 10px 24px 10px 104px; border-image-width: 16px 22px 16px 94px; }
+  [data-ui="wood"] #village.road-event #village-hire .event-choice-mark[class*="ev-ic-"] { width: 76px; height: 76px; left: 8px; }
+  [data-ui="wood"] #village.road-event #village-hire .event-choice b { font-size: 21px; }
+  [data-ui="wood"] #village.road-event #village-hire .event-choice small { font-size: 15px; margin-top: 5px; }
+  [data-ui="wood"] #village.road-event #village-hire .event-scene-copy b { font-size: 18px; line-height: 1.45; }
+  [data-ui="wood"] #village.road-event #village-hire .event-scene-copy small { font-size: 14px; }
+  #village-hire.event-layout .confirm-row .confirm { min-width: 320px; min-height: 58px; font-size: 20px; }
+  [data-ui="wood"] #village.road-event footer #leave { min-height: 48px; min-width: 150px; font-size: 18px; }
+}
+@media (min-width: 900px) and (min-height: 640px) and (max-height: 819px) {
+  [data-ui="wood"] #village.road-event .event-scene.event-art { height: clamp(150px, 27vh, 230px); }
+  [data-ui="wood"] #village.road-event #village-hire .event-choice { min-height: 80px; }
+  [data-ui="wood"] #village.road-event #village-hire .event-choice-mark[class*="ev-ic-"] { width: 64px; height: 64px; }
+  #village-hire.event-layout .confirm-row .confirm { min-height: 50px; }
+}
+/* the plate's round socket keeps its shape: a fixed plate height, and the left slice as wide as the socket's height (art 112x106) */
+@media (min-width: 900px) and (min-height: 640px) {
+  [data-ui="wood"] #village.road-event #village-hire .event-choice { height: 96px; min-height: 0; padding: 8px 24px 8px 112px; border-image-width: 18px 22px 18px 101px; }
+  [data-ui="wood"] #village.road-event #village-hire .event-choice-mark[class*="ev-ic-"] { width: 86px; height: 86px; left: 5px; }
+}
+@media (min-width: 900px) and (min-height: 640px) and (max-height: 819px) {
+  [data-ui="wood"] #village.road-event #village-hire .event-choice { height: 80px; padding: 6px 20px 6px 94px; border-image-width: 15px 20px 15px 85px; }
+  [data-ui="wood"] #village.road-event #village-hire .event-choice-mark[class*="ev-ic-"] { width: 72px; height: 72px; left: 4px; }
+}
+/* plate icons: a round picture inside the plate's ring (the ring: 72/106 of the plate's height across, its centre 47/106 in);
+   every plate a fixed height so the ring never stretches out of round */
+[data-ui="wood"] #village.road-event .event-choice { height: 64px; min-height: 0; border-image-width: 12px 18px 12px 68px; }
+[data-ui="wood"] #village.road-event .event-choice-mark[class*="ev-ic-"] { width: 46px; height: 46px; left: 5px; border-radius: 50%; background-size: cover; background-position: center; overflow: hidden; }
+@media (max-height: 500px) {
+  [data-ui="wood"] #village.road-event .event-choice { height: 46px; border-image-width: 9px 12px 9px 49px; padding-left: 54px; }
+  [data-ui="wood"] #village.road-event .event-choice-mark[class*="ev-ic-"] { width: 33px; height: 33px; left: 4px; }
+}
+@media (min-width: 900px) and (min-height: 640px) {
+  [data-ui="wood"] #village.road-event #village-hire .event-choice-mark[class*="ev-ic-"] { width: 69px; height: 69px; left: 8px; }
+}
+@media (min-width: 900px) and (min-height: 640px) and (max-height: 819px) {
+  [data-ui="wood"] #village.road-event #village-hire .event-choice-mark[class*="ev-ic-"] { width: 58px; height: 58px; left: 6px; }
+}
