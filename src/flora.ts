@@ -31,7 +31,7 @@ const PER: Record<Field, Partial<Record<FloraKind, number>>> = {
   town: { bush: 0.25, flowers: 0.35 },
 };
 /** The north is in winter: no flowers or mushrooms, a few hardy ones. */
-const COLD: Partial<Record<FloraKind, number>> = { stump: 0.3, bush: 0.25, reeds: 0.45 };
+const COLD: Partial<Record<FloraKind, number>> = { stump: 0.3, reeds: 0.45 };
 
 /** Overall thickness: a scatter that dresses the ground without crowding the fight. */
 const FLORA_DENSITY = 0.55;

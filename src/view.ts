@@ -6,11 +6,12 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { BATTLE, DIRECT_FIRE, GENERAL, GOAL, MODE, PERKS, RAID, REALMS, UNITS, type Realm, type UnitKind } from './data.ts';
 import { Figure, setUnitModel } from './figure.ts';
 import { Flora } from './flora.ts';
+import { buildDecor } from './decor.ts';
 import { DIRS, TILE, fromWorld, key, ring, toWorld } from './hex.ts';
 import { linked, propAt, type Island, type Tile } from './island.ts';
 import { wavePoints, type Battle, type Unit } from './battle.ts';
 
-const MODELS = ['trees', 'tree', 'rock', 'flora'] as const;
+const MODELS = ['trees', 'tree', 'rock', 'flora', 'decor'] as const;
 // sculpted soldiers (public/models/units/<kind>.glb): these kinds are drawn from them instead of built shapes
 const UNIT_MODELS: UnitKind[] = ['conscript', 'spearman', 'pikeman', 'phalanx', 'swordsman', 'guardsman', 'javelineer', 'crossbow', 'arbalest', 'repeater', 'lancer', 'knight'];
 type ModelName = (typeof MODELS)[number];
@@ -360,6 +361,14 @@ export class View {
         return y < SEA_Y + 0.2 ? null : y;
       });
       this.world.add(this.flora.group);
+      // 지형물과 장식: walls, logs, the watchtower, a graveyard or a raiders' camp, the leavings of old fights
+      this.world.add(buildDecor(this.assets.decor, b, (x, z) => {
+        if (onCliff(isl, x, z) || rampAt(isl, x, z) !== null) return null;
+        const t = isl.tiles.get(key(fromWorld(x, z)));
+        if (!t || t.wall || (t.tree && Math.hypot(propAt(t).x - x, propAt(t).z - z) < 0.6)) return null;
+        const y = groundAt(isl, x, z);
+        return y < SEA_Y + 0.2 ? null : y;
+      }, (x, z) => groundAt(isl, x, z)));
     }
     if (b.shrine && b.cart) {
       this.cart = cart(b.island, b.shrine); this.world.add(this.cart);
