@@ -247,14 +247,14 @@ export const MASS: Partial<Record<UnitKind, number>> = {
 
 export const FOES = {
   tierPower: 1.25, // health and damage, per tier above the first
-  count: 0.9, // more bodies reach the field; later islands also gain stronger tiers
+  count: 0.8, // more bodies reach the field; later islands also gain stronger tiers
   might: 1.15, // health and damage of every one of the dead but the general
   // tier 3 archers loose two arrows at once; tier 3 chargers charge again after every run-up
   // later chapters: the host is sized and tiered as if on island laterFrom + laterStep per step of the chapter, and hits harder
   laterFrom: 5, laterStep: 0.4, laterMight: 1.1,
   // 극단 편성: this share of ordinary islands from this island on send one kind as this share of the host
   lopsided: 0.08, lopsidedFrom: 3, lopsidedShare: 0.8,
-  generalFirst: 0.9,
+  generalFirst: 0.8,
   generalPerTier: 0.08, // a general grows slower than its troops: it is already the strongest on the field // the general's health and damage while the dead are still tier 1 (the run's first boss)
   // each island leans its own way: one kind leads (+lead to its share), the others are scaled by a random factor in sway
   lead: 0.3,
@@ -422,7 +422,7 @@ export const ROUTE = {
   villageStock: 4, // recruits a village can spare; a village is a meaningful recovery stop
   campShare: 0.18, eventShare: 0.18, // more recovery and story stops offset two fewer route stages
   eliteCrowd: 0.85, // an elite island: one tier higher, and this many of the dead (its difficulty is tuned by number)
-  bossCrowd: 0.92, // fewer escorts: the general, not a wall of lesser dead, is the climax
+  bossCrowd: 0.85, // fewer escorts: the general, not a wall of lesser dead, is the climax
 };
 
 /** 진형: only the shape a group stands in when ordered somewhere; no effect on how hard anyone fights. Each soldier and hero keeps its own. */
@@ -508,7 +508,7 @@ export const GOAL = {
   sealReach: 1.8, sealGuard: 2.5, // a little more forgiving to occupy; nearby enemies still contest it
   sealEvery: 5, // one of the dead every few seconds, from each open grave in turn, for as long as any stands open
   sealFirst: 1, sealBatch: 1, // smaller groups at each grave; later islands still add pressure
-  crowd: { seal: 1.0, hunt: 1.05, hold: 1.45 } as Record<GoalKind, number>, // objective islands stay near ordinary battle density
+  crowd: { seal: 1.0, hunt: 1.05, hold: 1.3 } as Record<GoalKind, number>, // objective islands stay near ordinary battle density
   huntHome: 6, // a hidden shaman stays by its grave unless an ally comes this close
   shrineHp: 600, // the chapel's health on the first island, a little more further in
   shrineReach: 1.5, // how close the dead must come to strike the chapel
@@ -528,17 +528,17 @@ export const BONFIRE = {
 export type BattleMode = 'breach' | 'height' | 'ring' | 'escort';
 /** 적 전술: how often the foe fights with a plan, and how hard each plan bites. */
 export const TACTICS = {
-  from: 3, twoFrom: 6, none: 0.2, two: 0.4, // from which island; from which two at once; chance of none; chance of a second
+  from: 4, twoFrom: 7, none: 0.35, two: 0.2, // from which island; from which two at once; chance of none; chance of a second
   pincerGap: 3, // 협공: seconds between the two waves of a pair
-  cleaveShare: 0.3, cleaveReach: 1.1, cleaveMax: 3, cleaveDmg: 0.8, // 휩쓸기: share of a wave's fighters, how far beside the target, how many, how hard
+  cleaveShare: 0.3, cleaveReach: 1.1, cleaveMax: 3, cleaveDmg: 0.6, // 휩쓸기: share of a wave's fighters, how far beside the target, how many, how hard
   raidShare: 0.25, raidSpeed: 1.25, // 기습: share of a wave's fighters, how much faster they run
 };
 
 export const MODES: Record<BattleMode, { name: string; icon: string; note: string; crowd: number }> = {
   breach: { name: '진지 돌파', icon: '⚑', note: '적이 진을 치고 기다린다. 깃발을 빼앗거나 모두 쓰러뜨려라', crowd: 0.9 },
   height: { name: '고지 사수', icon: '▲', note: '고지에서 시작. 올라오는 적을 모두 쓰러뜨려라', crowd: 1.1 },
-  ring: { name: '포위망', icon: '✦', note: '섬 한가운데서 시작. 사방에서 적이 온다', crowd: 1.4 },
-  escort: { name: '호송', icon: '⛟', note: '보급 수레를 끝까지 지켜 보내라', crowd: 1.4 },
+  ring: { name: '포위망', icon: '✦', note: '섬 한가운데서 시작. 사방에서 적이 온다', crowd: 1.25 },
+  escort: { name: '호송', icon: '⛟', note: '보급 수레를 끝까지 지켜 보내라', crowd: 1.25 },
 };
 export const MODE_LIST = Object.keys(MODES) as BattleMode[];
 export const MODE = {
@@ -692,7 +692,7 @@ export const CAMPAIGN = {
   chapterGold: 160, // between chapters: a purse for the road (enough for the bigger muster, see GROWTH), and the hurt are healed
   armySize: 14, // soldiers kept; heroes come on top
   muster: 7, // soldiers that go into one fight (the rest wait at camp); FIELDS[f].muster moves it per field
-  injury: 0.75, // 부상: one who fell fights the next island at this much health and damage; falling again while hurt is death
+  injury: 0.8, // 부상: one who fell fights the next island at this much health and damage; falling again while hurt is death
   startSoldiers: 3,
   startGold: 30, // a little in hand: the purse is filled by the first fights before the first village
   // soldiers learn most from a kill, a little from any foe that falls near them, and survivors of a win learn some more
@@ -700,8 +700,8 @@ export const CAMPAIGN = {
   xpNear: 0.5,
   nearRadius: 5,
   survivorXp: 10,
-  goldWin: 30, // for clearing an island (each hut still standing pays HUTS.gold on top)
-  goldPerKill: 3,
+  goldWin: 40, // for clearing an island (each hut still standing pays HUTS.gold on top)
+  goldPerKill: 4,
   hireCost: 40, // a recruit before the march begins; each step of the route adds hirePerRow
   hirePerRow: 4, // so the first village asks 52, the sixth step 60, the last village 72
 };
