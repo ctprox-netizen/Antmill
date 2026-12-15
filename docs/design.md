@@ -480,3 +480,4 @@ The formation is set with a 진형 button beside 전체 in the battle cards, for
 - 0.168.0 RTS 조작: Unit.queue + queueOrder/clearQueue/runQueues(모두 정착 또는 절반 정착+3초면 다음 계획), Ctrl+클릭 같은 병종(화면 안), Shift+클릭 토글·Shift 상자 추가, Ctrl+1~9 부대 지정(u.squad). 화면 스타일 선택 삭제(wood 고정). 패치 노트 d 필드로 날짜 탭. 타이틀 버튼 전부 plate.webp 틀(이어하기 sepia 금빛+발광 애니메이션, 게임 종료 붉은 색조).
 - 0.168.1 브라우저 기본 툴팁 제거: main.ts stripTips + MutationObserver로 title 속성을 aria-label로 옮기고 SVG <title> 삭제.
 - 0.168.2 이어하기 금빛 명판 밝기 1.35→1.0(맥동 1.5→1.08), 채도 2.4→1.6, 발광 반경·불투명도 축소.
+- 0.169.0 컷신: src/story.ts STORIES[realm] 3장면(public/assets/story/{realm}-n.webp, 1600x900, 우하단 표식 잘라냄). startNewMap 직후와 enterNextChapter(장 안내창 전)에 playStory. 클릭 다음, Esc 전체 건너뛰기, Enter/Space 다음. 타이틀: 새로 시작이 앞, 이어하기가 뒤(:has로 단독 시 전체 폭), 이어하기 밝기 1.0→1.15.

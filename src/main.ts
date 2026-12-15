@@ -22,6 +22,7 @@ import { Preview, View, kindColor, loadAssets, portrait } from './view.ts';
 import { forget, load, noteRelic, save, seenRelics, type At } from './save.ts';
 import { Sound, type UiSound, type VolumeKey } from './sound.ts';
 import { HIT_GLOW } from './figure.ts';
+import { playStory } from './story.ts';
 
 // No native hover tooltips (the white browser box): every title attribute becomes the aria-label, and SVG <title> children go the same way.
 function stripTips(root: ParentNode | Element) {
@@ -185,11 +186,12 @@ function confirmAbandonExpedition(): Promise<boolean> {
 }
 
 /** Past a chapter's general: the next chapter's map, and a word on where the army has come to. */
-function enterNextChapter() {
+async function enterNextChapter() {
   nextChapter(army);
   keep('map');
   showMap();
   const realm = realmOf(army.route), d = REALMS[realm];
+  await playStory(realm);
   const overlay = el('div', { className: 'game-confirm-overlay chapter-intro' });
   const go = el('button', { type: 'button', className: 'primary game-confirm-accept' }, '출정');
   overlay.append(el('section', { className: `game-confirm-dialog realm-${realm}`, role: 'dialog', ariaModal: 'true', ariaLabel: `${army.route.chapter}장` },
@@ -956,6 +958,7 @@ function startNewMap() {
   army.soldiers = [];
   pendingStartCol = -1;
   showMap();
+  void playStory(realmOf(army.route));
 }
 function showBegin() {
   fighting = false;
