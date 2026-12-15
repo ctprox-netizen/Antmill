@@ -14,6 +14,7 @@ export type UnitKind =
   | 'raider' | 'shieldRaider' | 'berserkRaider' | 'javelinRaider' | 'bowRaider' | 'spearRaider' | 'huscarl' | 'hornblower' | 'jarl'
   | 'frostShield' | 'warmonger' | 'bloodBreaker' | 'stormJavelin'
   | 'sandLevy' | 'scimitar' | 'twinScimitar' | 'gladiator' | 'javScout' | 'sandJavelin' | 'heatJavelin' | 'horseScout' | 'horseRaider' | 'desertCavalry' | 'sandGuard' | 'warDrummer' | 'sandLord'
+  | 'boneHusk' | 'thrall' | 'sandSlave' | 'serf'
   | 'ironLevy' | 'ironShield' | 'heavyShield' | 'royalGuard' | 'maceman' | 'heavyMace' | 'crusher' | 'ironXbow' | 'heavyXbow' | 'ironPiercer' | 'executioner' | 'standardBearer' | 'ironMarshal';
 
 export interface UnitStats {
@@ -50,7 +51,7 @@ export interface UnitStats {
   wall?: boolean; // 방패 밀집: +1 방어력 for each such neighbour close by (FOE_KIT.wallMax)
   stunHit?: number; // 철퇴: every blow staggers its target this many seconds
   drill?: number; // 일제사격: with FOE_KIT.drillCount of its kind close by, its shots count this many times
-  tier?: 1 | 2 | 3 | 4; // allies: 1 = recruit, 2 to 4 = promoted
+  tier?: 0 | 1 | 2 | 3 | 4; // allies: 1 = recruit, 2 to 4 = promoted; a foe tree's 0 is the weakest fodder below its root
   origin?: Origin;
   note: string; // what it is good at, shown in the roster
 }
@@ -110,6 +111,7 @@ export const UNITS: Record<UnitKind, UnitStats> = {
   heroXbow: { name: '석궁 장수', ranged: true, pierce: 0.5, hp: 120, dmg: 17, cooldown: 2.7, range: 7, speed: 2.2, def: 1, acc: 90, eva: 5, note: '관통 사격. 방어력 절반 무시' },
   // 망자
   // 망자: 승급 트리 (FOE_TREES). 병사(T1)에서 방패·창·궁·돌격 네 갈래가 T4까지 오른다
+  boneHusk: { name: '망자 잔해', tier: 0, hp: 22, dmg: 4, cooldown: 1.5, range: MELEE, speed: 1.5, note: '반쯤 부서진 해골. 가장 약한 망자, 앞쪽 섬에 많음' },
   skeleton: { name: '망자 병사', tier: 1, hp: 35, dmg: 6, cooldown: 1.4, range: MELEE, speed: 1.6, eva: 5, note: '기본 망자. 섬이 깊어지면 네 갈래로 나뉨' },
   shieldSkel: { name: '방패 망자', tier: 2, hp: 45, dmg: 6, cooldown: 1.4, range: MELEE, speed: 1.5, shield: 0.4, def: 2, note: '화살 피해 40%만. 도끼에 약함' },
   armoredSkel: { name: '갑옷 망자', tier: 3, hp: 60, dmg: 9, cooldown: 1.5, range: MELEE, speed: 1.3, def: 5, note: '높은 방어력. 큰 한 방·관통에 약함' },
@@ -126,6 +128,7 @@ export const UNITS: Record<UnitKind, UnitStats> = {
   shaman: { name: '망자 주술사', hp: 30, dmg: 4, cooldown: 1.8, range: 5, speed: 1.5, ranged: true, acc: 70, eva: 25, note: '망자 부활. 맞으면 3초 멈춤, 쓰러지면 되살린 망자도 쓰러짐' },
   general: { name: '망자 장군', hp: 220, dmg: 16, cooldown: 1.8, range: MELEE + 0.3, speed: 1.4, def: 6, note: '장 보스. 격파 시 장수 영입' },
   // 북방 침략자 (2장 얼어붙은 해안): the living, from the sea; a broken band runs for its boats
+  thrall: { name: '노예 전사', tier: 0, flees: true, hp: 32, dmg: 5, cooldown: 1.4, range: MELEE, speed: 1.9, note: '끌려온 노예. 몽둥이 하나, 가장 약한 침략자' },
   raider: { name: '약탈병', tier: 1, flees: true, shield: 0.7, hp: 46, dmg: 8, cooldown: 1.3, range: MELEE, speed: 1.9, def: 1, eva: 5, note: '도끼와 둥근 방패. 방패벽·공격·투척 세 갈래로 나뉨' },
   shieldRaider: { name: '방패벽 전사', tier: 2, flees: true, shield: 0.35, hp: 60, dmg: 7, cooldown: 1.5, range: MELEE, speed: 1.5, def: 4, note: '큰 방패. 화살에 강함, 도끼에 약함' },
   spearRaider: { name: '북방 수호자', tier: 3, flees: true, antiCharge: true, shield: 0.35, hp: 78, dmg: 10, cooldown: 1.45, range: MELEE + 0.4, speed: 1.5, def: 5, note: '방패와 창. 돌격 저지, 화살에 강함' },
@@ -140,6 +143,7 @@ export const UNITS: Record<UnitKind, UnitStats> = {
   hornblower: { name: '뿔나팔수', herald: true, flees: true, hp: 40, dmg: 4, cooldown: 1.6, range: MELEE, speed: 1.7, eva: 10, note: '근처 침략자 공격 빨라짐. 쓰러지면 무리가 흔들림' },
   jarl: { name: '약탈자 족장', shield: 0.5, hp: 250, dmg: 18, cooldown: 1.7, range: MELEE + 0.3, speed: 1.5, def: 5, note: '장 보스. 함성·방패 돌진·도끼 투척·방패벽 호령, 배에서 증원' },
   // 붉은 모래 연맹 (2장 남방): light and quick, leather and cloth; they flank, throw and fall back, and ride down shooters
+  sandSlave: { name: '모래 부역병', tier: 0, flees: true, hp: 30, dmg: 5, cooldown: 1.3, range: MELEE, speed: 2.2, eva: 5, note: '짐을 지던 부역병. 단검 하나, 가장 약한 연맹군' },
   sandLevy: { name: '사막 징집병', tier: 1, flees: true, shield: 0.8, hp: 57, dmg: 10, cooldown: 1.2, range: MELEE + 0.3, speed: 2.2, eva: 10, note: '창과 작은 방패. 곡도·투창·기마 세 갈래로 나뉨' },
   scimitar: { name: '곡도병', tier: 2, flees: true, flank: 1.5, hp: 68, dmg: 13, cooldown: 1.0, range: MELEE, speed: 2.5, def: 1, eva: 15, note: '곡도. 옆·뒤를 치면 1.5배' },
   twinScimitar: { name: '쌍곡도 전사', tier: 3, flees: true, flank: 1.6, skirt: true, hp: 82, dmg: 10, cooldown: 0.62, range: MELEE, speed: 2.6, def: 1, eva: 22, note: '쌍곡도 연타, 치고 빠짐. 옆·뒤 1.6배' },
@@ -154,6 +158,7 @@ export const UNITS: Record<UnitKind, UnitStats> = {
   warDrummer: { name: '전고수', herald: true, flees: true, hp: 40, dmg: 4, cooldown: 1.6, range: MELEE, speed: 2.0, eva: 15, note: '근처 연맹군 공격 빨라짐. 쓰러지면 무리가 흔들림' },
   sandLord: { name: '모래 군주', mounted: true, shield: 0.6, hp: 240, dmg: 17, cooldown: 1.5, range: MELEE + 0.4, speed: 2.0, def: 4, eva: 10, note: '장 보스. 전고 함성·투창 세례·기마 돌진·모래바람, 배에서 증원' },
   // 잿빛 철왕국 (2장 서방): black iron and one drill; the shields lock, the maces stagger, the crossbows loose together
+  serf: { name: '철왕국 농노병', tier: 0, flees: true, hp: 34, dmg: 5, cooldown: 1.5, range: MELEE + 0.3, speed: 1.5, def: 1, note: '쇠스랑을 든 농노. 가장 약한 철왕국군' },
   ironLevy: { name: '철왕국 징집병', tier: 1, flees: true, antiCharge: true, shield: 0.65, hp: 45, dmg: 7, cooldown: 1.4, range: MELEE + 0.35, speed: 1.6, def: 1, note: '창과 낡은 철방패. 방패·철퇴·석궁 세 갈래로 나뉨' },
   ironShield: { name: '철 방패병', tier: 2, wall: true, shield: 0.4, hp: 58, dmg: 7, cooldown: 1.5, range: MELEE, speed: 1.4, def: 3, note: '큰 사각 방패. 붙어 설수록 단단함' },
   heavyShield: { name: '중갑 방패병', tier: 3, wall: true, shield: 0.35, hp: 72, dmg: 9, cooldown: 1.5, range: MELEE, speed: 1.35, def: 5, note: '두꺼운 판금과 방패. 붙어 설수록 단단함' },
@@ -296,6 +301,7 @@ export const MASS: Partial<Record<UnitKind, number>> = {
   skeleton: 0.75, archerSkel: 0.7, shaman: 0.7, charger: 0.85, spearSkel: 1.1, shieldSkel: 1.3, armoredSkel: 1.5, general: 4,
   boneKnight: 1.7, pikeSkel: 1.15, halberdSkel: 1.3, bowSkel: 0.75, wraithArcher: 0.8, ghoul: 0.9, boneRider: 2,
   shieldRaider: 1.3, spearRaider: 1.35, frostShield: 1.6, warmonger: 1.1, bloodBreaker: 1.4, huscarl: 1.4, jarl: 4,
+  boneHusk: 0.6, thrall: 0.85, sandSlave: 0.8, serf: 0.9,
   sandLevy: 0.85, scimitar: 0.85, twinScimitar: 0.9, gladiator: 1.1, javScout: 0.8, sandJavelin: 0.8, heatJavelin: 0.85, horseScout: 1.6, horseRaider: 1.7, desertCavalry: 1.9, sandGuard: 1.3, warDrummer: 0.8, sandLord: 4,
   ironLevy: 1.1, ironShield: 1.4, heavyShield: 1.6, royalGuard: 1.8, maceman: 1.2, heavyMace: 1.4, crusher: 1.6, ironXbow: 0.9, heavyXbow: 1.1, ironPiercer: 1.2, executioner: 1.7, standardBearer: 1, ironMarshal: 4.5,
   conscript: 0.9, javelineer: 0.85, crossbow: 0.85, arbalest: 0.9, repeater: 0.85, paviseGuard: 1.1, axethrower: 0.85, slinger: 0.85, stoneSlinger: 0.9, hammerer: 1.4, armorBreaker: 1.6, woodsman: 0.9, hunter: 0.8, longbow: 0.8, marksman: 0.8, skirmisher: 0.8,
@@ -305,6 +311,7 @@ export const MASS: Partial<Record<UnitKind, number>> = {
 };
 
 export const FOES = {
+  zeroShare: (n: number) => Math.max(0, 0.5 - 0.08 * (n - 1)), // 0티어: this share of the tier-1 fodder on the nth island is the tree's weakest kind instead
   tierPower: 1.25, // health and damage, per tier above the first (specials and bosses; a tree's kinds climb their line instead)
   treeTop: 0.94, // a tree's T3 and T4: their armour, volleys and charges carry them, so their health and blows sit a little under the old tier curve
   count: 0.8, // more bodies reach the field; later islands also gain stronger tiers
@@ -392,7 +399,7 @@ export const foeTiers = (n: number): [number, number] => [foeTier(n, () => 1), f
 
 /** Direct fire: crossbows and throwers shoot flat and need a clear line from eye to target; bows loose high and can drop a shot over a rise. */
 export const DIRECT_FIRE: ReadonlySet<UnitKind> = new Set<UnitKind>(['crossbow', 'arbalest', 'repeater', 'javelineer', 'axethrower', 'slinger', 'stoneSlinger', 'heroXbow']);
-export const SHORT: Partial<Record<UnitKind, string>> = { raider: '약탈', shieldRaider: '방패벽', berserkRaider: '분노전사', javelinRaider: '투창', bowRaider: '사냥꾼', spearRaider: '수호자', huscarl: '호위병', hornblower: '뿔나팔', jarl: '족장', frostShield: '서리방패', warmonger: '전쟁광', bloodBreaker: '파쇄자', stormJavelin: '폭풍투창', skeleton: '병사', boneKnight: '철갑기사', pikeSkel: '장창', halberdSkel: '미늘창', bowSkel: '명궁', wraithArcher: '망령궁', ghoul: '약탈귀', boneRider: '기수', charger: '돌격', shieldSkel: '방패', archerSkel: '궁수', armoredSkel: '갑옷', spearSkel: '창병', shaman: '주술사', general: '장군',
+export const SHORT: Partial<Record<UnitKind, string>> = { raider: '약탈', shieldRaider: '방패벽', berserkRaider: '분노전사', javelinRaider: '투창', bowRaider: '사냥꾼', spearRaider: '수호자', huscarl: '호위병', hornblower: '뿔나팔', jarl: '족장', frostShield: '서리방패', warmonger: '전쟁광', bloodBreaker: '파쇄자', stormJavelin: '폭풍투창', skeleton: '병사', boneKnight: '철갑기사', pikeSkel: '장창', halberdSkel: '미늘창', bowSkel: '명궁', wraithArcher: '망령궁', ghoul: '약탈귀', boneRider: '기수', charger: '돌격', shieldSkel: '방패', archerSkel: '궁수', armoredSkel: '갑옷', spearSkel: '창병', shaman: '주술사', general: '장군', boneHusk: '잔해', thrall: '노예', sandSlave: '부역병', serf: '농노',
   sandLevy: '징집', scimitar: '곡도', twinScimitar: '쌍곡도', gladiator: '검투사', javScout: '척후', sandJavelin: '투창', heatJavelin: '열풍투창', horseScout: '정찰기병', horseRaider: '약탈기병', desertCavalry: '기병대', sandGuard: '호위대', warDrummer: '전고수', sandLord: '군주',
   ironLevy: '징집', ironShield: '방패', heavyShield: '중방패', royalGuard: '근위대', maceman: '철퇴', heavyMace: '중철퇴', crusher: '파쇄', ironXbow: '석궁', heavyXbow: '중석궁', ironPiercer: '관통수', executioner: '집행관', standardBearer: '군기수', ironMarshal: '원수' };
 /** What a field's dead mostly are on the nth island, by the field's own table: its two biggest shares already risen. */
@@ -436,6 +443,10 @@ export const COUNTERS: Partial<Record<UnitKind, { bane: string; hits: (k: UnitKi
   stormJavelin: { bane: '기병', hits: isRider, mul: 1.6 },
   huscarl: { bane: '석궁·투척', hits: isBolt, mul: 2 },
   hornblower: { bane: '활', hits: isBow, mul: 2 },
+  boneHusk: { bane: '기병', hits: isRider, mul: 1.5 },
+  thrall: { bane: '기병', hits: isRider, mul: 1.5 },
+  sandSlave: { bane: '기병', hits: isRider, mul: 1.5 },
+  serf: { bane: '기병', hits: isRider, mul: 1.5 },
   sandLevy: { bane: '기병', hits: isRider, mul: 1.6 },
   scimitar: { bane: '창', hits: isSpear, mul: 1.8 },
   twinScimitar: { bane: '창', hits: isSpear, mul: 1.8 },
@@ -536,14 +547,14 @@ export const LATER_REALMS: Realm[] = ['north', 'south', 'west'];
  * (1 to 3): the line's kind at that tier comes (tier 1 its T2, 2 its T3, 3 its T4), never below the kind named.
  * The root is fodder at tier 1; above it, it joins one of the lines at its first step (T2).
  */
-export const FOE_TREES: Record<Realm, { root: UnitKind; lines: [UnitKind, UnitKind, UnitKind][]; specials: UnitKind[]; boss: UnitKind }> = {
-  dead: { root: 'skeleton', boss: 'general', specials: ['shaman'],
+export const FOE_TREES: Record<Realm, { zero: UnitKind; root: UnitKind; lines: [UnitKind, UnitKind, UnitKind][]; specials: UnitKind[]; boss: UnitKind }> = {
+  dead: { zero: 'boneHusk', root: 'skeleton', boss: 'general', specials: ['shaman'],
     lines: [['shieldSkel', 'armoredSkel', 'boneKnight'], ['spearSkel', 'pikeSkel', 'halberdSkel'], ['archerSkel', 'bowSkel', 'wraithArcher'], ['charger', 'ghoul', 'boneRider']] },
-  north: { root: 'raider', boss: 'jarl', specials: ['hornblower', 'huscarl'],
+  north: { zero: 'thrall', root: 'raider', boss: 'jarl', specials: ['hornblower', 'huscarl'],
     lines: [['shieldRaider', 'spearRaider', 'frostShield'], ['berserkRaider', 'warmonger', 'bloodBreaker'], ['javelinRaider', 'bowRaider', 'stormJavelin']] },
-  south: { root: 'sandLevy', boss: 'sandLord', specials: ['warDrummer', 'sandGuard'],
+  south: { zero: 'sandSlave', root: 'sandLevy', boss: 'sandLord', specials: ['warDrummer', 'sandGuard'],
     lines: [['scimitar', 'twinScimitar', 'gladiator'], ['javScout', 'sandJavelin', 'heatJavelin'], ['horseScout', 'horseRaider', 'desertCavalry']] },
-  west: { root: 'ironLevy', boss: 'ironMarshal', specials: ['standardBearer', 'executioner'],
+  west: { zero: 'serf', root: 'ironLevy', boss: 'ironMarshal', specials: ['standardBearer', 'executioner'],
     lines: [['ironShield', 'heavyShield', 'royalGuard'], ['maceman', 'heavyMace', 'crusher'], ['ironXbow', 'heavyXbow', 'ironPiercer']] },
 };
 const LINE_OF = new Map<UnitKind, { line: UnitKind[]; at: number; realm: Realm }>();
@@ -551,10 +562,12 @@ for (const [realm, t] of Object.entries(FOE_TREES) as [Realm, (typeof FOE_TREES)
 /** The line a foe kind climbs (T2, T3, T4), if any. */
 export const foeLine = (k: UnitKind): UnitKind[] | undefined => LINE_OF.get(k)?.line;
 /** A kind of a foe tree (root or line): its strength is its own, not scaled by tier. */
-export const treeKind = (k: UnitKind) => LINE_OF.has(k) || (Object.values(FOE_TREES).some((t) => t.root === k));
+export const treeKind = (k: UnitKind) => LINE_OF.has(k) || (Object.values(FOE_TREES).some((t) => t.root === k || t.zero === k));
 /** The kind that comes for `k` at foe tier `tier` (see FOE_TREES). */
 export function foeAt(k: UnitKind, tier: number, rand: () => number): UnitKind {
   const t = Math.max(1, Math.min(3, Math.round(tier)));
+  const zero = Object.values(FOE_TREES).find((x) => x.zero === k);
+  if (zero) return t === 1 ? k : foeAt(zero.root, t, rand); // 0티어: fodder only at tier 1; above it, it grows like the root
   const root = (Object.values(FOE_TREES).find((x) => x.root === k));
   if (root) return t === 1 ? k : root.lines[Math.floor(rand() * root.lines.length)][0]; // fodder grown up: a line's first step, no further
   const at = LINE_OF.get(k);
@@ -563,7 +576,7 @@ export function foeAt(k: UnitKind, tier: number, rand: () => number): UnitKind {
 /** Health and damage of a foe of this kind at this foe tier, before FOES.might. */
 export const foePower = (k: UnitKind, tier: number) => (treeKind(k) ? (UNITS[k].tier ?? 1) >= 3 ? FOES.treeTop : 1 : FOES.tierPower ** (Math.max(1, tier) - 1));
 /** The realm whose tree a kind belongs to (specials and the boss included). */
-export const foeRealm = (k: UnitKind): Realm | null => LINE_OF.get(k)?.realm ?? (Object.keys(FOE_TREES) as Realm[]).find((r) => { const t = FOE_TREES[r]; return t.root === k || t.boss === k || t.specials.includes(k); }) ?? null;
+export const foeRealm = (k: UnitKind): Realm | null => LINE_OF.get(k)?.realm ?? (Object.keys(FOE_TREES) as Realm[]).find((r) => { const t = FOE_TREES[r]; return t.root === k || t.zero === k || t.boss === k || t.specials.includes(k); }) ?? null;
 export type Field = 'coast' | 'plain' | 'openfield' | 'meadow' | 'pass' | 'forest' | 'marsh' | 'town';
 // crowd: how many more of the dead rise there (open ground favours the army's shooters, so the plain gets more)
 export const FIELDS: Record<Field, { name: string; note: string; trees: number; crowd?: number; muster?: number; mix: Partial<Record<UnitKind, number>> }> = {

@@ -1,6 +1,6 @@
 // One island battle to the last man, simulated without any drawing. Every unit moves and fights on its own;
 // tiles only decide where you can walk (cliffs need a ramp) and how high you stand.
-import { TACTICS, BONFIRE, foeGrowth, growthStep, JARL, BOSS_KITS, bossKit, FOE_KIT, fieldMix, RAID, REALMS, MASS, BATTLE, COUNTERS, CAMPAIGN, CAPTAIN, ELITES, FIELDS, FOES, FORM, GENERAL, GOAL, HUTS, MODE, MODES, MORALE, type BattleMode, type Formation, type GoalKind, MASTERY, MELEE, PERKS, ROUTE, UNITS, WAVES, DIRECT_FIRE, foeTier, foeAt, foePower, wavesFor, type EliteKind, type Field, type Perk, type Realm, type RelicId, type UnitKind, type UnitStats } from './data.ts';
+import { FOE_TREES, TACTICS, BONFIRE, foeGrowth, growthStep, JARL, BOSS_KITS, bossKit, FOE_KIT, fieldMix, RAID, REALMS, MASS, BATTLE, COUNTERS, CAMPAIGN, CAPTAIN, ELITES, FIELDS, FOES, FORM, GENERAL, GOAL, HUTS, MODE, MODES, MORALE, type BattleMode, type Formation, type GoalKind, MASTERY, MELEE, PERKS, ROUTE, UNITS, WAVES, DIRECT_FIRE, foeTier, foeAt, foePower, wavesFor, type EliteKind, type Field, type Perk, type Realm, type RelicId, type UnitKind, type UnitStats } from './data.ts';
 import { DIRS, TILE, dist, fromWorld, key, neighbours, rng, toWorld } from './hex.ts';
 import { linked, propAt, steps, walk, type Island, type Tile } from './island.ts';
 import { heroPower, PRISONERS, type Army, type BattleResult } from './army.ts';
@@ -249,6 +249,9 @@ export function hostFor(field: Field, n: number, seed: number, boss = false, eli
   if (kind) { waves[waves.length - 1].push(kind.captain); tiers[tiers.length - 1].push(3); }
   // 승급 트리: each named kind comes as its line's kind at its tier (the boss and specials stay as they are)
   waves.forEach((w, i) => w.forEach((k, j) => { w[j] = foeAt(k, tiers[i][j], mixRand); }));
+  // 0티어: on the early islands some of the tier-1 fodder is the tree's weakest kind (its own draw, so the rest stays as it was)
+  const T = FOE_TREES[realm], zr = rng(seed * 977 + 3);
+  waves.forEach((w, i) => w.forEach((k, j) => { if (k === T.root && tiers[i][j] === 1 && zr() < FOES.zeroShare(n)) w[j] = T.zero; }));
   return lopsided ? { waves, tiers, lopsided } : { waves, tiers };
 }
 

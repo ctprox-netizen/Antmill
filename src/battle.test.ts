@@ -1632,6 +1632,20 @@ test('남방·서방 병종: flank blows, a mace that staggers, locked shields a
   assert.ok(hitOn(lone) < alone, 'locked shields');
 });
 
+test('0티어: every foe tree has a weakest kind below its root, on the early islands only, and it grows like the root', () => {
+  for (const [realm, t] of Object.entries(FOE_TREES)) {
+    assert.equal(UNITS[t.zero].tier, 0, realm);
+    assert.ok(UNITS[t.zero].hp < UNITS[t.root].hp, realm);
+    assert.ok(treeKind(t.zero) && foeRealm(t.zero) === realm);
+    assert.equal(foeAt(t.zero, 1, () => 0), t.zero);
+    assert.equal(foeAt(t.zero, 2, () => 0), t.lines[0][0]);
+  }
+  const early = Array.from({ length: 12 }, (_, s) => hostFor('coast', 1, s + 1).waves.flat()).flat();
+  assert.ok(early.includes('boneHusk'), 'the first islands send some');
+  const late = Array.from({ length: 12 }, (_, s) => hostFor('coast', 9, s + 1).waves.flat()).flat();
+  assert.ok(!late.includes('boneHusk'), 'none deep in');
+});
+
 test('돌격: a rider galloping in on a foe is called out once', () => {
   const army = newArmy(1, ['lancer'], 21);
   const b = startBattle(makeIsland(21, 'plain'), army, 21); quiet(b);
