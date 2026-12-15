@@ -2,6 +2,9 @@
 export interface PatchNote { v: string; d: string; items: string[] } // d: the day it shipped (KST, YYYY-MM-DD): the notes are tabbed by day
 
 export const PATCH_NOTES: PatchNote[] = [
+  { v: '0.168.1', d: '2026-12-16', items: [
+    '버튼·아이콘에 마우스를 올릴 때 뜨던 흰 안내 상자 제거.',
+  ] },
   { v: '0.168.0', d: '2026-12-16', items: [
     'Ctrl + 클릭: 화면에 보이는 같은 병종 모두 선택.',
     'Shift + 클릭 · Shift + 끌기: 선택에 병사 추가 · 다시 누르면 제외.',
