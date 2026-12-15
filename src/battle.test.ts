@@ -430,7 +430,7 @@ test('nobody dies for good, and nobody sits out: whoever fell fights in the next
 
 test('a chaser turns on a foe that is clearly closer, but not one only slightly closer', () => {
   const army = start('coast', 1, 3);
-  const b = startBattle(makeIsland(3), army, 3);
+  const b = startBattle(makeIsland(3, 'openfield'), army, 3);
   quiet(b);
   const [a, c] = b.units.filter((u) => !u.hero);
   b.units.find((u) => u.hero)!.fallen = true;
