@@ -421,9 +421,10 @@ export const ROUTE = {
 };
 
 /** 진형: only the shape a group stands in when ordered somewhere; no effect on how hard anyone fights. Each soldier and hero keeps its own. */
-export type Formation = 'base' | 'wall' | 'loose';
+export type Formation = 'base' | 'square' | 'wall' | 'loose';
 export const FORMATIONS: Record<Formation, { name: string; icon: string }> = {
   base: { name: '자유', icon: '○' }, // no formation: each keeps where it stands in the group, drawn in close
+  square: { name: '방진', icon: '▣' }, // a close square block: fighters at the front, shooters in the back ranks (every fight starts so)
   wall: { name: '방패벽', icon: '▬' }, // one long front, two ranks at most
   loose: { name: '산개', icon: '∴' }, // spread wide apart, every other row half a step over
 };
@@ -432,6 +433,7 @@ export const FORM = {
   gap: 0.78, rank: 0.78, // 방패벽: side by side, rank behind rank
   looseGap: 2.0, // 산개: this far apart side to side, a little less front to back
   freeReach: 3.3, // 자유: a group spread wider than this is drawn in to it
+  squadGap: 1.6, // at the start of a fight: this much open ground between one squad's square and the next
 };
 
 /** 사기: the army's heart in a fight, 0..100. The dead have none; they fall apart when their leader goes down. */
@@ -501,6 +503,29 @@ export const GOAL = {
   shrineReach: 1.5, // how close the dead must come to strike the chapel
   shrineGuard: 2.2, // the dead turn on an ally this close instead of the chapel
   huntGold: 40, holdGold: 30, holdXp: 25, sealRelic: 0.15,
+};
+
+/** 전투 유형: how an ordinary fight is set out, beyond the plain three waves from the far graves. */
+export type BattleMode = 'breach' | 'height' | 'ring' | 'escort';
+export const MODES: Record<BattleMode, { name: string; icon: string; note: string; crowd: number }> = {
+  breach: { name: '진지 돌파', icon: '⚑', note: '적이 진을 치고 기다린다. 깃발을 빼앗거나 모두 쓰러뜨려라', crowd: 0.9 },
+  height: { name: '고지 사수', icon: '▲', note: '고지에서 시작. 올라오는 적을 모두 쓰러뜨려라', crowd: 1.1 },
+  ring: { name: '포위망', icon: '✦', note: '섬 한가운데서 시작. 사방에서 적이 온다', crowd: 1.1 },
+  escort: { name: '호송', icon: '⛟', note: '보급 수레를 끝까지 지켜 보내라', crowd: 1.15 },
+};
+export const MODE_LIST = Object.keys(MODES) as BattleMode[];
+export const MODE = {
+  from: 2, // ordinary fights from this step on may be one of the kinds above
+  share: 0.5, // ...this often
+  flagTime: 6, flagReach: 1.6, flagGuard: 2.6, // 진지 돌파: seconds an ally stands at the banner with no defender close to take it
+  holdReach: 6, // 진지 돌파: a defender keeps its post until one of the living comes this close
+  cartHp: 520, // 호송: the cart's health on the first island, a little more further in
+  cartSpeed: 0.6, // ...how fast it rolls (a soldier walks about 2)
+  cartNear: 3, // ...it rolls only with one of the living this close
+  cartBlock: 1.4, // ...and stops while one of the foe stands this close
+  cartRadius: 0.5, // ...and it is solid: bodies go round it, never through
+  stakeRing: 3.3, stakeRadius: 0.45, // 진지 돌파: palisade sections this far out from the banner, each this solid
+  crateRing: 2.6, crateRadius: 0.3, // ...and stores piled about it
 };
 
 /** Elite islands each have a character: who rises there, and a captain who leads them (a tier 3 of that kind, much tougher). */

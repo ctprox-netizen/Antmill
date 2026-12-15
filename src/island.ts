@@ -1,5 +1,5 @@
 // Island generation and walking. Pure: same seed, same island.
-import { BATTLE, FIELDS, type Field } from './data.ts';
+import { BATTLE, FIELDS, type BattleMode, type Field } from './data.ts';
 import { DIRS, TILE, add, dist, key, neighbours, ring, rng, toWorld, type Hex } from './hex.ts';
 
 export interface Tile extends Hex {
@@ -20,7 +20,7 @@ export interface Island {
   graves: Tile[]; // where the waves of the dead rise, across the island from the camp
 }
 
-export function makeIsland(seed: number, field: Field = 'coast', closeOpening = false, landing = false): Island {
+export function makeIsland(seed: number, field: Field = 'coast', closeOpening = false, landing = false, mode?: BattleMode): Island {
   const rand = rng(seed);
   const R = BATTLE.islandRadius;
   const land = new Set<string>();
@@ -53,6 +53,7 @@ export function makeIsland(seed: number, field: Field = 'coast', closeOpening = 
   let valley: Tile[] = [];
   if (field === 'coast' || field === 'forest') for (let i = 1 + Math.floor(rand() * 2); i > 0; i--) blob(2, 1);
   if (field === 'meadow' || field === 'marsh') blob(1, 1);
+  if (mode === 'height' && field !== 'pass') blob(2, 1); // 고지 사수: always a hill to hold
   if (field === 'pass') {
     // ridges everywhere, even down to the sea, with one winding valley cut from rim to rim
     for (const t of tiles.values()) t.h = 2;
@@ -122,8 +123,14 @@ export function makeIsland(seed: number, field: Field = 'coast', closeOpening = 
   const span = (t: Tile) => Math.max(...[...reach.get(t)!.entries()].filter(([o]) => dist(o, t) >= 6 && open.includes(o)).map(([, d]) => d), 0);
   const best = Math.max(...[...reach.keys()].map(span));
   const pool = [...reach.keys()].filter((t) => span(t) >= best - 1);
-  const camp = pool[Math.floor(rand() * pool.length)];
-  const far = reach.get(camp)!;
+  let camp = pool[Math.floor(rand() * pool.length)];
+  if (mode === 'height' || mode === 'ring') { // 고지 사수: the top of the highest ground; 포위망: the middle of the island
+    const flat = open.filter((t) => !t.wall);
+    const top = Math.max(...flat.map((t) => t.h));
+    const score = (t: Tile) => (mode === 'height' ? (t.h === top ? 0 : 100) + neighbours(t).filter((n) => tiles.get(key(n))?.h !== t.h).length : dist(t, { q: 0, r: 0 }));
+    camp = flat.reduce((a, t) => (score(t) < score(a) ? t : a), flat[0] ?? camp);
+  }
+  const far = walkDist(tiles, camp);
   const byFar = open.filter((t) => far.has(t)).sort((x, y) => far.get(y)! - far.get(x)!);
   const graves: Tile[] = [];
   // as far as it goes: a long walk, well across the island as the crow flies, and the graves apart
@@ -140,6 +147,17 @@ export function makeIsland(seed: number, field: Field = 'coast', closeOpening = 
   for (const [away, gap] of graveSpacing)
     for (const t of pool)
       if (graves.length < BATTLE.graves && far.get(t)! >= 4 && dist(t, camp) >= away && graves.every((o) => dist(o, t) >= gap) && !graves.includes(t)) graves.push(t);
+  if (mode === 'ring') { // 포위망: four ways in, all round the island
+    const c = toWorld(camp), spots = (beach.length ? beach : byFar).filter((t) => dist(t, camp) >= 4);
+    const turn = rand() * Math.PI * 2;
+    graves.length = 0;
+    for (let k = 0; k < 4; k++) {
+      const want = turn + (k * Math.PI) / 2;
+      const off = (t: Tile) => { const w = toWorld(t), a = Math.atan2(w.z - c.z, w.x - c.x); return Math.abs(Math.atan2(Math.sin(a - want), Math.cos(a - want))); };
+      const pick = spots.filter((t) => off(t) < Math.PI / 4 && !graves.includes(t)).sort((x, y) => far.get(y)! - far.get(x)!)[0];
+      if (pick) graves.push(pick);
+    }
+  }
   if (!graves.length) graves.push(byFar[0] ?? camp);
   const keep = new Set([camp, ...graves].flatMap((t) => [t, ...neighbours(t).map((n) => tiles.get(key(n)))]));
   // town: buildings fill blocks between the streets, as long as every street stays connected

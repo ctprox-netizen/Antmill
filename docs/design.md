@@ -449,3 +449,4 @@ The formation is set with a 진형 button beside 전체 in the battle cards, for
 - 0.143.2 도감 탭 문장 `vertical-align: -2px`로 버튼 세로 가운데(측정 오차 1px).
 - 0.143.3 도감 세력 탭(#codex-sub)은 flex 왼쪽 정렬: 문장 32px + 10px 간격 + 이름, 왼쪽 여백 16px.
 - 0.143.4 왼쪽 정렬을 문장이 들어간 모든 탭 버튼(`button:has(> img.tab-crest)`)으로 넓혔다: 도감 아군·적군 탭, 병종 트리 탭.
+- 0.144.0 전투 유형(data.ts MODES/MODE): 진지 돌파(가장 높은 무덤에 전 병력 배치·home+guard, 목책·짐 props는 solidsNear 장애물, 깃발 flagTime 점령 또는 전멸), 고지 사수(캠프를 최고층에, 전멸 시 승리), 포위망(캠프 중앙·무덤 4방향, wavePoints로 번갈아, 마지막은 전부), 호송(b.shrine을 수레로, cartNear 안 아군·cartBlock 안 적 없을 때 cartSpeed로 전진, clearCart로 유닛과 겹침 0%). route가 r≥2 battle 칸의 절반에 mode 배정. 시작 배치는 musterSquads: 부대별 방진(form 'square'), 위협 방향에 수직으로 squadGap 간격.
