@@ -6,7 +6,7 @@ import { GENERAL, JARL, HERO_LOOKS, BATTLE, COUNTERS, SHORT, type GoalKind, type
 import { makeIsland } from './island.ts';
 import {
   HERO_POOL, campaignWon, canHire, heroPower, heroesLeft, hire, joinHero, learn, newArmy, nextChapter, perkChoice, promote, promotions, nextXp, randomBand,
-  rollStart, settle, capsOf, canChoose, makeCamp, meet, rankOf, type Army, type Hero, armyCap, choose, fits, hireCost, price, wares,
+  rollStart, settle, capsOf, canChoose, makeCamp, meet, rankOf, repOf, type Army, type Hero, armyCap, choose, fits, hireCost, price, wares,
   SQUADS, squadOf, heroSquadOf, nextSquad, nextHeroSquad, offeredFace, mustered, type Soldier, buyEquipment, equipEquipment, unequipEquipment,
   hireBoard, hireSlot, slotBlock, slotCost, slotOpen,
 } from './army.ts';
@@ -1124,7 +1124,7 @@ function drawMap() {
     const describe = () => {
       $('map-gold').hidden = false;
       const detailLine = `${nodeLabel} · ${p.field ? fieldName(p.field) : p.type === 'village' ? ORIGINS[p.origin!].name : p.type === 'elite' ? eliteName(p.elite!) : p.type === 'event' ? EVENTS[p.event!].name : '경로 정보'}`;
-      const nameplate = el('div', { className: 'map-place-copy' }, el('b', {}, name), el('small', {}, detailLine), ...(p.mode ? [el('small', { className: 'mode-note' }, MODES[p.mode].note)] : []), ...(host?.lopsided ? [el('small', { className: 'mode-note' }, `극단 편성: 적 대부분이 ${UNITS[host.lopsided].name}`)] : []));
+      const nameplate = el('div', { className: 'map-place-copy' }, el('b', {}, name), el('small', {}, detailLine), ...(p.mode ? [el('small', { className: 'mode-note' }, MODES[p.mode].note)] : []), ...(host?.lopsided ? [el('small', { className: 'mode-note' }, `극단 편성: 적 대부분이 ${UNITS[host.lopsided].name}`)] : []), ...(p.type === 'village' && p.origin ? [el('small', { className: 'mode-note rep-note' }, repLine(p.origin))] : []));
       const models = el('div', { className: 'map-host-models', ariaLabel: '출전 병종' });
       if (host) for (const [kind, count] of hostCount(host)) {
         const model = el('button', { type: 'button', className: 'map-host-model', title: `${UNITS[kind].name} 정보 보기`, ariaLabel: `${UNITS[kind].name} ${count}명 정보 보기` },
@@ -1195,6 +1195,12 @@ $('squads-btn').onclick = () => showSetup(false);
 // ---------- a village: hire its people ----------
 const people = (o: Origin) => ORIGINS[o].name.split(' ')[0];
 /** A people's regard, as the map and the village show it: 해안 호의 ★☆☆ */
+/** A people's regard as the map tells it: 친밀도 낯섦 (1/3) · 3이면 호의: 고용비 -10 */
+const repLine = (o: Origin) => {
+  if (o === 'noble') return '친밀도: 귀한 손님';
+  const r = rankOf(army, o), top = REP.ranks[REP.ranks.length - 1];
+  return r >= REP.ranks.length - 1 ? `친밀도: ${REP.names[r]} · 고용비 -${REP.hireOff}` : `친밀도: ${REP.names[r]} (${repOf(army, o)}/${top}) · ${top}이면 ${REP.names[r + 1]}: 고용비 -${REP.hireOff}`;
+};
 const repText = (o: Origin) => `${people(o)} ${REP.names[rankOf(army, o)]}`;
 function ensureVillageEquipmentStock(v: Place) {
  if (v.equipmentWares) return;

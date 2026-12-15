@@ -2,6 +2,9 @@
 export interface PatchNote { v: string; items: string[] }
 
 export const PATCH_NOTES: PatchNote[] = [
+  { v: '0.161.0', items: [
+    '지도에서 마을에 마우스를 올리면 그 마을 세력의 친밀도와 호의가 되기까지 남은 수치, 고용비 할인 표시.',
+  ] },
   { v: '0.160.0', items: [
     'PC 보스전: 보스 체력바가 상단 진형 버튼과 겹치던 문제 수정. 체력바를 화면 아래 부대 카드 위로 이동.',
   ] },
