@@ -10,7 +10,7 @@ import type { Tile } from './island.ts';
 /** How big each stands in the world: its height, or (`len`) its length along the ground. */
 const SIZE: Record<string, { h?: number; len?: number }> = {
   tower: { h: 2.7 }, wall: { len: 1.5 }, wallCorner: { len: 1.15 }, log: { len: 1.5 }, logCross: { len: 1.5 }, tent: { h: 0.85 },
-  campfire: { len: 0.85 }, rack: { h: 0.75 }, loot: { len: 0.85 },
+  campfire: { len: 0.85 }, bonfire: { len: 1.3 }, rack: { h: 0.75 }, loot: { len: 0.85 },
   spears: { h: 0.85 }, shield: { len: 0.55 }, sword: { h: 0.75 }, wheel: { h: 0.55 }, helmet: { h: 0.3 }, armor: { h: 0.38 },
   bones: { len: 0.7 }, coffin: { len: 0.95 }, graveLean: { h: 0.6 }, skullStake: { h: 0.95 }, grave: { h: 0.48 }, grave2: { h: 0.55 }, grave3: { h: 0.45 },
   fence: { h: 0.4 }, banner: { h: 1.6 },
@@ -27,7 +27,8 @@ export function buildDecor(model: GLTF, b: Battle, ground: (x: number, z: number
   let seed = b.island.seed * 4211 + 977;
   const rand = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
   const puts: Put[] = (b.features ?? []).map((f) => ({ name: f.kind, x: f.x, z: f.z, turn: f.turn }));
-  const free = (x: number, z: number) => ground(x, z) !== null && !(b.features ?? []).some((f) => f.parts.some((p) => Math.hypot(p.x - x, p.z - z) < p.r + 0.35));
+  const firm = (x: number, z: number) => ground(x, z) !== null && [0, 1, 2, 3, 4, 5].every((k) => ground(x + Math.cos(k * 1.047) * 0.45, z + Math.sin(k * 1.047) * 0.45) !== null); // land all round, not half over the water
+  const free = (x: number, z: number) => firm(x, z) && !(b.features ?? []).some((f) => f.parts.some((p) => Math.hypot(p.x - x, p.z - z) < p.r + 0.35));
   const near = (t: Tile, from: number, to: number) => { // a spot on a ring round a tile's centre
     const c = toWorld(t);
     for (let k = 0; k < 8; k++) {
@@ -66,7 +67,7 @@ export function buildDecor(model: GLTF, b: Battle, ground: (x: number, z: number
   for (const p of puts) (byName.get(p.name) ?? byName.set(p.name, []).get(p.name)!).push(p);
   const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), up = new THREE.Vector3(0, 1, 0);
   for (const [name, list] of byName) {
-    const node = model.scene.getObjectByName(name);
+    const node = model.scene.getObjectByName(name === 'bonfire' ? 'campfire' : name); // 모닥불 진지: the camp's fire, built bigger
     const src = (node as THREE.Mesh)?.isMesh ? (node as THREE.Mesh) : (node?.children.find((c) => (c as THREE.Mesh).isMesh) as THREE.Mesh | undefined);
     if (!src) continue;
     const geo = src.geometry;
