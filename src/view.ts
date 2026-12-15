@@ -5,12 +5,12 @@ import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 import { BATTLE, BONFIRE, DIRECT_FIRE, GENERAL, GOAL, MODE, PERKS, RAID, REALMS, UNITS, type Realm, type UnitKind } from './data.ts';
 import { Figure, setUnitModel } from './figure.ts';
 import { Flora, swaying } from './flora.ts';
-import { buildDecor } from './decor.ts';
+import { buildDecor, piece } from './decor.ts';
 import { DIRS, TILE, fromWorld, key, ring, toWorld } from './hex.ts';
 import { linked, propAt, type Island, type Tile } from './island.ts';
 import { wavePoints, type Battle, type Unit } from './battle.ts';
 
-const MODELS = ['nature', 'flora', 'decor'] as const;
+const MODELS = ['nature', 'flora', 'decor', 'build'] as const;
 // sculpted soldiers (public/models/units/<kind>.glb): these kinds are drawn from them instead of built shapes
 const UNIT_MODELS: UnitKind[] = ['conscript', 'spearman', 'pikeman', 'phalanx', 'swordsman', 'guardsman', 'javelineer', 'crossbow', 'arbalest', 'repeater', 'lancer', 'knight'];
 type ModelName = (typeof MODELS)[number];
@@ -319,7 +319,7 @@ export class View {
     }
     this.ground = terrain(b.island, b.realm);
     const cold = b.realm !== 'dead';
-    this.world.add(this.ground, mudPools(b.island), ...buildings(b.island));
+    this.world.add(this.ground, mudPools(b.island), ...buildings(b.island, this.assets.build, b.realm));
     { // 식물: where nothing else stands, off the cliffs and slopes and clear of the trees
       const isl = b.island;
       const spot = (x: number, z: number) => {
@@ -346,7 +346,7 @@ export class View {
         for (const m of swaying(this.assets.nature, stones, {}, false)) this.world.add(m);
       }
       // 지형물과 장식: walls, logs, the watchtower, a graveyard or a raiders' camp, the leavings of old fights
-      this.world.add(buildDecor(this.assets.decor, b, (x, z) => {
+      this.world.add(buildDecor(this.assets.decor, this.assets.build, b, (x, z) => {
         if (onCliff(isl, x, z) || rampAt(isl, x, z) !== null) return null;
         const t = isl.tiles.get(key(fromWorld(x, z)));
         if (!t || t.wall || (t.tree && Math.hypot(propAt(t).x - x, propAt(t).z - z) < 0.6)) return null;
@@ -373,16 +373,16 @@ export class View {
       return { flames, light, ring, x: f.x, y, z: f.z };
     });
     if (b.shrine && b.cart) {
-      this.cart = cart(b.island, b.shrine); this.world.add(this.cart);
+      this.cart = cart(b.island, b.shrine, this.assets.build); this.world.add(this.cart);
       this.cartRing = new THREE.Mesh(new THREE.RingGeometry(MODE.cartNear - 0.07, MODE.cartNear, 48).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: GOLD, transparent: true, opacity: 0.45, depthWrite: false }));
       this.cartRing.userData.noMirror = true;
       this.world.add(this.cartRing);
     }
-    else if (b.shrine) this.world.add(chapel(b.island, b.shrine));
+    else if (b.shrine) this.world.add(chapel(b.island, b.shrine, this.assets.build));
     if (b.flag) {
       const f = b.flag, y = groundAt(b.island, f.x, f.z) + 0.04;
       this.world.add(banner(b.island, f, b.realm));
-      for (const o of b.props ?? []) this.world.add(fortProp(b.island, o));
+      for (const o of b.props ?? []) this.world.add(fortProp(b.island, o, this.assets.build));
       const rim = new THREE.Mesh(new THREE.RingGeometry(MODE.flagReach - 0.08, MODE.flagReach, 40).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: GOLD, transparent: true, opacity: 0.7, depthWrite: false }));
       const fill = new THREE.Mesh(new THREE.CircleGeometry(MODE.flagReach - 0.08, 40).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: GOLD, transparent: true, opacity: 0.35, depthWrite: false }));
       rim.position.set(f.x, y, f.z); fill.position.set(f.x, y + 0.005, f.z); fill.scale.setScalar(0.001);
@@ -390,7 +390,7 @@ export class View {
       this.world.add(rim, fill);
       this.flagRing = { rim, fill };
     }
-    this.huts = (b.huts ?? []).map((h) => { const g = hut(b.island, h); this.world.add(g); return g; });
+    this.huts = (b.huts ?? []).map((h) => { const g = hut(b.island, h, this.assets.build, b.realm); this.world.add(g); return g; });
     this.seals = (b.seals ?? []).map((_, i) => {
       const g = toWorld(b.island.graves[i]), y = groundAt(b.island, g.x, g.z) + 0.04;
       const rim = new THREE.Mesh(new THREE.RingGeometry(GOAL.sealReach - 0.08, GOAL.sealReach, 40).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: GOLD, transparent: true, opacity: 0.7, depthWrite: false }));
@@ -1174,9 +1174,7 @@ export class View {
         const y = groundAt(b.island, h.x, h.z);
         if (by) { const d = new THREE.Vector3(by.x - h.x, 0, by.z - h.z).normalize(); this.burst(new THREE.Vector3(h.x, y + 0.4, h.z).addScaledVector(d, 0.4), '#a8835a', 4, 1.3, d, 0.07, 0.4, y); }
         if (e.burnt && g) {
-          g.traverse((m) => { if (m instanceof THREE.Mesh) m.material = BURNT; });
-          g.children[1]?.scale.set(1, 0.3, 1); // the roof falls in
-          g.scale.y *= 0.7;
+          g.children[0].visible = false; g.children[1].visible = true; // the home falls in, burnt
           this.burst(new THREE.Vector3(h.x, y + 0.6, h.z), '#3a3330', 14, 1.6, new THREE.Vector3(0, 1, 0), 0.12, 1.4, y);
           this.burst(new THREE.Vector3(h.x, y + 0.5, h.z), '#ff8a3a', 8, 1.8, new THREE.Vector3(0, 1, 0), 0.07, 0.6, y);
           this.shake = Math.max(this.shake, 0.06);
@@ -1598,7 +1596,6 @@ function rampAt(island: Island, x: number, z: number) {
 
 /** Town houses on the wall tiles: a plastered box under a pitched roof, in a few colours, turned to the hex. */
 /** 거점 사수: a small stone chapel with a bell tower, on the tile it stands on. */
-const BURNT = new THREE.MeshLambertMaterial({ color: '#3b3430', flatShading: true });
 /** 오두막: a small thatched home, the island's people */
 /** 북방: where a landing's longship lies: the way out to sea and how far, so no part of the hull touches the ground. */
 export function shipSpot(island: Island, t: Tile) {
@@ -1667,69 +1664,39 @@ function longship(island: Island, t: Tile) {
   return g;
 }
 
-function hut(island: Island, at: { x: number; z: number }) {
-  const g = new THREE.Group(), y = groundAt(island, at.x, at.z);
-  const wall = new THREE.MeshLambertMaterial({ color: '#d9c7a4', flatShading: true }), thatch = new THREE.MeshLambertMaterial({ color: '#b08a4a', flatShading: true });
-  const body = new THREE.Mesh(new THREE.BoxGeometry(0.62, 0.42, 0.5).translate(0, 0.21, 0), wall);
-  const roof = new THREE.Mesh(new THREE.ConeGeometry(0.5, 0.42, 4).rotateY(Math.PI / 4).scale(1.05, 1, 0.85).translate(0, 0.42 + 0.21, 0), thatch);
-  const door = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.26, 0.02).translate(0, 0.13, 0.26), new THREE.MeshLambertMaterial({ color: '#6b4f3a' }));
-  for (const m of [body, roof, door]) { m.castShadow = m.receiveShadow = true; g.add(m); }
+function hut(island: Island, at: { x: number; z: number }, model: GLTF, realm: Realm) {
+  const g = new THREE.Group(), y = groundAt(island, at.x, at.z), k = Math.abs(Math.round(at.x * 7 + at.z * 13));
+  const home = realm === 'dead' ? (k % 2 ? 'cottageThatch' : 'cottageShingle') : 'fisherHut';
+  g.add(piece(model, home, { len: 1.35 }), piece(model, realm === 'dead' ? 'cottageBurnt' : 'fisherBurnt', { len: 1.35 })); // standing, and what is left once burnt
+  g.children[1].visible = false;
   g.position.set(at.x, y, at.z);
   g.rotation.y = (at.x * 7.3 + at.z * 3.1) % (Math.PI * 2);
-  g.scale.setScalar(TILE * 0.95);
   g.userData.noMirror = true;
   return g;
 }
 
 /** 호송: a two-wheeled supply cart under a canvas cover, drawn along the road. */
-function cart(island: Island, at: { x: number; z: number }) {
-  const g = new THREE.Group();
-  const wood = new THREE.MeshLambertMaterial({ color: '#8a5a34', flatShading: true }), dark = new THREE.MeshLambertMaterial({ color: '#4e3420', flatShading: true });
-  const canvas = new THREE.MeshLambertMaterial({ color: '#e6dcc2', flatShading: true, side: THREE.DoubleSide });
-  const bed = new THREE.Mesh(new THREE.BoxGeometry(0.62, 0.14, 0.95).translate(0, 0.3, 0), wood);
-  const sides = [-0.29, 0.29].map((sx) => new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.16, 0.95).translate(sx, 0.44, 0), wood));
-  const cover = new THREE.Mesh(new THREE.CylinderGeometry(0.33, 0.33, 0.8, 10, 1, false, Math.PI / 2, Math.PI).rotateX(Math.PI / 2).translate(0, 0.42, -0.04), canvas);
-  const crates = [new THREE.Mesh(new THREE.BoxGeometry(0.2, 0.18, 0.2).translate(-0.12, 0.46, 0.36), dark), new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.14, 0.16).translate(0.13, 0.44, 0.37), wood)];
-  const wheels = [-0.36, 0.36].map((sx) => new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.22, 0.06, 12).rotateZ(Math.PI / 2).translate(sx, 0.22, 0), dark));
-  const shafts = [-0.18, 0.18].map((sx) => new THREE.Mesh(new THREE.BoxGeometry(0.04, 0.04, 0.6).translate(sx, 0.3, 0.75), wood));
-  for (const m of [bed, ...sides, cover, ...crates, ...wheels, ...shafts]) { m.castShadow = m.receiveShadow = true; g.add(m); }
+function cart(island: Island, at: { x: number; z: number }, model: GLTF) {
+  const g = new THREE.Group(), body = piece(model, 'cart', { len: 1.9 });
+  body.rotation.y = -Math.PI / 2; // the model's shafts point along x; the cart rolls along its own z
+  g.add(body);
   g.position.set(at.x, groundAt(island, at.x, at.z), at.z);
-  g.scale.setScalar(TILE * 0.95);
   g.userData.noMirror = true;
   return g;
 }
 
 /** 진지 돌파: a palisade section (sharpened logs leaning out, lashed to two rails), or a crate or barrel of stores. */
-function fortProp(island: Island, o: { x: number; z: number; kind: 'stakes' | 'crate' | 'barrel'; turn: number }) {
-  const g = new THREE.Group();
-  const wood = new THREE.MeshLambertMaterial({ color: '#7a5434', flatShading: true }), pale = new THREE.MeshLambertMaterial({ color: '#a4784c', flatShading: true });
-  const dark = new THREE.MeshLambertMaterial({ color: '#4a3322', flatShading: true });
-  const parts: THREE.Mesh[] = [];
+function fortProp(island: Island, o: { x: number; z: number; kind: 'stakes' | 'crate' | 'barrel'; turn: number }, model: GLTF) {
+  const k = Math.abs(Math.round(o.x * 11 + o.z * 17));
+  let g: THREE.Group;
   if (o.kind === 'stakes') {
-    for (let i = 0; i < 5; i++) {
-      const h = 0.78 + ((i * 37) % 5) * 0.04, x = (i - 2) * 0.17;
-      const log = new THREE.Mesh(new THREE.CylinderGeometry(0.055, 0.065, h, 6).translate(0, h / 2, 0), i % 2 ? pale : wood);
-      const tip = new THREE.Mesh(new THREE.ConeGeometry(0.06, 0.16, 6).translate(0, h + 0.08, 0), pale);
-      for (const m of [log, tip]) { m.position.x = x; m.rotation.x = -0.22; parts.push(m); }
-    }
-    for (const y of [0.22, 0.5]) { const rail = new THREE.Mesh(new THREE.BoxGeometry(0.9, 0.05, 0.05).translate(0, y, -0.06 - y * 0.2), dark); parts.push(rail); }
+    g = piece(model, k % 3 ? 'palisade' : 'palBroken', { len: 1.5 });
     g.rotation.y = o.turn - Math.PI / 2;
-  } else if (o.kind === 'crate') {
-    const box = new THREE.Mesh(new THREE.BoxGeometry(0.4, 0.34, 0.4).translate(0, 0.17, 0), pale);
-    const top = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.24, 0.28).translate(0.04, 0.46, -0.02), wood);
-    const band = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.04, 0.42).translate(0, 0.3, 0), dark);
-    parts.push(box, top, band);
-    g.rotation.y = o.turn;
   } else {
-    const keg = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.16, 0.42, 9).translate(0, 0.21, 0), wood);
-    const bulge = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.18, 0.2, 9).translate(0, 0.21, 0), wood);
-    const hoops = [0.08, 0.34].map((y) => new THREE.Mesh(new THREE.CylinderGeometry(0.175, 0.175, 0.03, 9).translate(0, y, 0), dark));
-    const sack = new THREE.Mesh(new THREE.SphereGeometry(0.15, 6, 4).scale(1, 0.7, 1).translate(0.26, 0.1, 0.08), new THREE.MeshLambertMaterial({ color: '#c8b48a', flatShading: true }));
-    parts.push(keg, bulge, ...hoops, sack);
+    g = o.kind === 'barrel' ? piece(model, 'barrels', { len: 0.85 }) : k % 2 ? piece(model, 'crates', { h: 0.8 }) : piece(model, 'sacks', { len: 0.8 });
+    g.rotation.y = o.turn;
   }
-  for (const m of parts) { m.castShadow = m.receiveShadow = true; g.add(m); }
   g.position.set(o.x, groundAt(island, o.x, o.z), o.z);
-  g.scale.setScalar(TILE);
   g.userData.noMirror = true;
   return g;
 }
@@ -1751,50 +1718,32 @@ function banner(island: Island, at: { x: number; z: number }, realm: Realm) {
   return g;
 }
 
-function chapel(island: Island, at: { x: number; z: number }) {
-  const g = new THREE.Group(), y = groundAt(island, at.x, at.z);
-  const stone = new THREE.MeshLambertMaterial({ color: '#efe6d2', flatShading: true }), roofM = new THREE.MeshLambertMaterial({ color: '#8a93a8', flatShading: true });
-  const body = new THREE.Mesh(new THREE.BoxGeometry(0.9, 0.7, 1.3).translate(0, 0.35, 0), stone);
-  const roof = new THREE.Mesh(new THREE.CylinderGeometry(0.6, 0.6, 1.38, 3, 1, false, Math.PI / 2).rotateZ(Math.PI / 2).rotateY(Math.PI / 2).scale(1, 0.6, 1).translate(0, 0.7 + 0.18, 0), roofM);
-  const tower = new THREE.Mesh(new THREE.BoxGeometry(0.42, 1.25, 0.42).translate(0, 0.62, -0.5), stone);
-  const spire = new THREE.Mesh(new THREE.ConeGeometry(0.34, 0.55, 4).rotateY(Math.PI / 4).translate(0, 1.25 + 0.27, -0.5), roofM);
-  const gold = new THREE.MeshLambertMaterial({ color: GOLD });
-  const cross = [new THREE.BoxGeometry(0.04, 0.24, 0.04).translate(0, 1.92, -0.5), new THREE.BoxGeometry(0.15, 0.04, 0.04).translate(0, 1.96, -0.5)].map((x) => new THREE.Mesh(x, gold));
-  const door = new THREE.Mesh(new THREE.BoxGeometry(0.26, 0.38, 0.02).translate(0, 0.19, 0.66), new THREE.MeshLambertMaterial({ color: '#6b4f3a' }));
-  for (const m of [body, roof, tower, spire, door, ...cross]) { m.castShadow = m.receiveShadow = true; g.add(m); }
-  g.position.set(at.x, y, at.z);
-  g.scale.setScalar(TILE * 1.15);
+function chapel(island: Island, at: { x: number; z: number }, model: GLTF) {
+  const g = piece(model, 'chapel', { h: 2.9 });
+  g.position.set(at.x, groundAt(island, at.x, at.z), at.z);
   g.userData.noMirror = true;
   return g;
 }
 
-function buildings(island: Island) {
-  const walls = [...island.tiles.values()].filter((t) => t.wall);
-  if (!walls.length) return [];
-  const body = new THREE.BoxGeometry(1.5, 1.1, 1.25).translate(0, 0.55, 0);
-  const roof = new THREE.CylinderGeometry(0.9, 0.9, 1.62, 3, 1, false, Math.PI / 2).rotateZ(Math.PI / 2).scale(1, 0.75, 1).translate(0, 1.1 + 0.34, 0);
-  const walls3 = ['#eee6d6', '#e4d8c2', '#f2ece0', '#dccfb6'], roofs = ['#c47a66', '#a86f60', '#8a93a8', '#b98d6a'];
-  const mk = (geo: THREE.BufferGeometry) => {
-    const im = new THREE.InstancedMesh(geo, new THREE.MeshLambertMaterial({ flatShading: true }), walls.length);
-    im.castShadow = im.receiveShadow = true;
-    im.userData.noMirror = true; // houses stand back from the water; their reflections only read as floating boxes
-    return im;
-  };
-  const a = mk(body), r = mk(roof), m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), up = new THREE.Vector3(0, 1, 0), col = new THREE.Color();
-  walls.forEach((t, i) => {
+/** 마을: a house on every built-up tile. The north's town was raided: most of its homes stand burnt. */
+function buildings(island: Island, model: GLTF, realm: Realm) {
+  const out: THREE.Group[] = [];
+  for (const t of island.tiles.values()) {
+    if (!t.wall) continue;
     let { x, z } = toWorld(t);
     const h = ((t.q * 5 + t.r * 3) % 4 + 4) % 4;
     // a house on the shore steps back from the edge and shrinks, so it never hangs out over the sea wall
     const sea = DIRS.filter((d) => !island.tiles.has(key({ q: t.q + d.q, r: t.r + d.r })));
     for (const d of sea) { const w = toWorld(d); x -= w.x * 0.12; z -= w.z * 0.12; }
     const fit = sea.length ? 0.78 : 1;
-    const y = groundAt(island, x, z);
-    const s = new THREE.Vector3(TILE * fit, 0.9 + 0.25 * (h % 2), TILE * fit);
-    m4.compose(new THREE.Vector3(x, y, z), q.setFromAxisAngle(up, (h % 3) * (Math.PI / 3)), s);
-    a.setMatrixAt(i, m4); r.setMatrixAt(i, m4);
-    a.setColorAt(i, col.set(walls3[h])); r.setColorAt(i, col.set(roofs[(h + t.q) & 3]));
-  });
-  return [a, r];
+    const name = realm === 'dead' ? ['cottageThatch', 'cottageShingle', 'cottageThatch', 'cottageShingle'][h] : ['fisherBurnt', 'fisherHut', 'cottageBurnt', 'fisherBurnt'][h];
+    const g = piece(model, name, { len: 2.15 * fit });
+    g.position.set(x, groundAt(island, x, z), z);
+    g.rotation.y = (h % 3) * (Math.PI / 3) + ((t.q * 3 + t.r) % 2) * 0.3;
+    g.userData.noMirror = true; // houses stand back from the water; their reflections only read as floating boxes
+    out.push(g);
+  }
+  return out;
 }
 
 function mudPools(island: Island) {
