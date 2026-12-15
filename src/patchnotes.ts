@@ -2,6 +2,7 @@
 export interface PatchNote { v: string; d: string; items: string[] } // d: the day it shipped (KST, YYYY-MM-DD): the notes are tabbed by day
 
 export const PATCH_NOTES: PatchNote[] = [
+  { v: '0.171.1', d: '2026-12-16', items: ['잿빛 철왕국 컷신 문구 수정: 동쪽 바다 → 서쪽 바다.'] },
   { v: '0.171.0', d: '2026-12-16', items: [
     '2장에 새 세력 둘 추가. 1장을 마치면 북방 침략자·붉은 모래 연맹·잿빛 철왕국 중 하나가 무작위로 정해지고, 세력별 컷신이 나옴.',
     '붉은 모래 연맹(남방): 사막 징집병에서 곡도·투창·기마 세 계통. 곡도병은 옆·뒤를 치면 더 아프고 쌍곡도 전사·검투사는 치고 빠짐. 투창수는 던지고 물러남. 가벼운 기병은 원거리를 노림. 특수 병종 전고수·모래 군주 호위대.',
