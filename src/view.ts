@@ -2,7 +2,7 @@
 import * as THREE from 'three';
 import { GLTFLoader, type GLTF } from 'three/addons/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
-import { BATTLE, DIRECT_FIRE, GENERAL, GOAL, MODE, PERKS, RAID, REALMS, UNITS, type Realm, type UnitKind } from './data.ts';
+import { BATTLE, BONFIRE, DIRECT_FIRE, GENERAL, GOAL, MODE, PERKS, RAID, REALMS, UNITS, type Realm, type UnitKind } from './data.ts';
 import { Figure, setUnitModel } from './figure.ts';
 import { Flora, swaying } from './flora.ts';
 import { buildDecor } from './decor.ts';
@@ -101,6 +101,7 @@ export class View {
   private huts: THREE.Group[] = []; // 오두막, by b.huts index
   private cart: THREE.Group | null = null; // 호송: the supply cart, rolled along with b.shrine
   private cartRing: THREE.Mesh | null = null; // ...and the ground it must be stood within to roll
+  private fires: { flames: THREE.Mesh[]; light: THREE.PointLight; ring: THREE.Mesh; x: number; y: number; z: number }[] = []; // 모닥불 진지
   private flagRing: { fill: THREE.Mesh; rim: THREE.Mesh } | null = null; // 진지 돌파: a gold disc fills as the banner is taken
   private called = new Map<string, number>(); // 상성 callouts: when each unit last had each word
   private clock = 0;
@@ -263,6 +264,7 @@ export class View {
     this.cart = null;
     this.cartRing = null;
     this.flagRing = null;
+    this.fires = [];
   }
 
   /** Fog meshes share one geometry per wave but own their materials. */
@@ -352,6 +354,24 @@ export class View {
         return y < SEA_Y + 0.2 ? null : y;
       }, (x, z) => groundAt(isl, x, z)));
     }
+    this.fires = (b.features ?? []).filter((f) => f.kind === 'bonfire').map((f) => { // 모닥불 진지: tongues of flame, a warm light, and how far its warmth reaches
+      const y = groundAt(b.island, f.x, f.z), flames: THREE.Mesh[] = [];
+      for (let i = 0; i < 4; i++) {
+        const m = new THREE.Mesh(FLAME_GEO, new THREE.MeshBasicMaterial({ color: i ? '#ff8a2a' : '#ffd36a', transparent: true, opacity: 0.85, depthWrite: false, blending: THREE.AdditiveBlending }));
+        const a = i * 2.1, r = i ? 0.13 : 0;
+        m.position.set(f.x + Math.cos(a) * r, y + 0.12, f.z + Math.sin(a) * r);
+        m.userData.noMirror = true;
+        this.world.add(m); flames.push(m);
+      }
+      const light = new THREE.PointLight('#ff9a4a', 2.2, BONFIRE.reach * 1.9, 1.6);
+      light.position.set(f.x, y + 0.8, f.z);
+      light.userData.noMirror = true;
+      const ring = new THREE.Mesh(new THREE.RingGeometry(BONFIRE.reach - 0.1, BONFIRE.reach, 48).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: '#ffae5a', transparent: true, opacity: 0.35, depthWrite: false }));
+      ring.position.set(f.x, y + 0.05, f.z);
+      ring.userData.noMirror = true;
+      this.world.add(light, ring);
+      return { flames, light, ring, x: f.x, y, z: f.z };
+    });
     if (b.shrine && b.cart) {
       this.cart = cart(b.island, b.shrine); this.world.add(this.cart);
       this.cartRing = new THREE.Mesh(new THREE.RingGeometry(MODE.cartNear - 0.07, MODE.cartNear, 48).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: GOLD, transparent: true, opacity: 0.45, depthWrite: false }));
@@ -517,6 +537,16 @@ export class View {
           && !b.units.some((u) => !u.fallen && u.side === 'enemy' && u.rising <= 0 && Math.hypot(u.x - sh.x, u.z - sh.z) <= MODE.cartBlock);
         (this.cartRing.material as THREE.MeshBasicMaterial).opacity = rolling ? 0.75 : 0.3 + 0.15 * Math.sin(b.t * 4);
       }
+    }
+    for (const f of this.fires) { // flicker, and a spark now and then
+      const t = performance.now() / 1000;
+      f.flames.forEach((m, i) => {
+        const k = 0.75 + 0.25 * Math.sin(t * (9 + i * 2.3) + i * 1.7) + 0.1 * Math.sin(t * 23 + i);
+        m.scale.set(i ? 0.7 : 1, (i ? 0.8 : 1.15) * k, i ? 0.7 : 1);
+      });
+      f.light.intensity = 1.9 + 0.5 * Math.sin(t * 11) * Math.sin(t * 7.3);
+      (f.ring.material as THREE.MeshBasicMaterial).opacity = 0.5 + 0.15 * Math.sin(t * 2);
+      if (Math.random() < 0.04) this.burst(new THREE.Vector3(f.x, f.y + 0.5, f.z), '#ffb04a', 1, 0.9, new THREE.Vector3(0, 1, 0), 0.035, 0.7, f.y);
     }
     if (this.flagRing && b.flag) {
       const f = Math.min(1, b.flag.held / MODE.flagTime);
@@ -1943,4 +1973,5 @@ export function portrait(kind: UnitKind, tier = 0, scale = 2.4, look = 0, px = 1
 }
 const BIT = new THREE.BoxGeometry(1, 1, 1);
 const DUST_GEO = new THREE.IcosahedronGeometry(0.12, 1);
+const FLAME_GEO = new THREE.ConeGeometry(0.22, 0.85, 6).translate(0, 0.3, 0);
 const BIT_MATS = new Map<string, THREE.Material>();
