@@ -2,6 +2,9 @@
 export interface PatchNote { v: string; items: string[] }
 
 export const PATCH_NOTES: PatchNote[] = [
+  { v: '0.162.0', items: [
+    '편성 화면: 장비를 착용한 병사를 고르면 왼쪽 모델 화면 좌측 하단에 장비 아이콘 표시. 마우스를 올리면 장비 정보.',
+  ] },
   { v: '0.161.0', items: [
     '지도에서 마을에 마우스를 올리면 그 마을 세력의 친밀도와 호의가 되기까지 남은 수치, 고용비 할인 표시.',
   ] },

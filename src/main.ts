@@ -825,6 +825,9 @@ function stage(into: string, p: Pick | null, extra: Node[] = []) {
   // a hero: its kind beside its name, and how far to the next level under the model
   const model = $(into).querySelector('.model')!;
   model.querySelector('.model-xp')?.remove();
+  // the gear this soldier wears: its picture in the bottom-left of the model, its card on hover
+  model.querySelector('.model-gear')?.remove();
+  if (one?.equipment) { const id = one.equipment; const g = el('div', { className: 'model-gear', ariaLabel: `장비: ${EQUIPMENT[id].name}` }, el('i', { style: `background-image:${equipArt(id)}` })); model.append(tipped(g, () => gearTipBody(id))); }
   if (h) model.append(el('div', { className: 'model-xp' }, el('div', { className: 'xp-row' }, el('span', {}, `Lv ${h.level}`), el('span', {}, `${h.xp} / ${HERO_LEVEL.xpToNext(h.level)} XP`)),
     el('div', { className: 'xp' }, el('i', { style: `width:${(h.xp / HERO_LEVEL.xpToNext(h.level)) * 100}%` }))));
   const identity = el('div', { className: 'stage-identity' },
