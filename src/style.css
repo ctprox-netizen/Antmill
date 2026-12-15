@@ -6335,3 +6335,23 @@ body > #update-status:not(:empty) {
   }
   #title #title-quit:hover { filter: brightness(1.15); }
 }
+
+/* PC: the four 진형 of F1~F4 along the top, as the same wooden cards as the side buttons; the side 진형 button is for touch only. */
+#hud #form-bar { display: none; }
+@media (pointer: fine) and (min-width: 900px) {
+  #hud #stance #form-btn { display: none; }
+  #hud #form-bar {
+    position: absolute; z-index: 7; top: max(16px, env(safe-area-inset-top)); left: 50%; transform: translateX(-50%);
+    display: flex; gap: 8px; pointer-events: auto;
+  }
+  #hud #form-bar .uc { width: 82px; min-height: 64px; }
+  #hud #form-bar .uc .fi { display: block; height: 24px; line-height: 24px; margin: 0 0 2px; font-size: 20px; overflow: hidden; }
+  #hud #form-bar .uc .nm { white-space: nowrap; letter-spacing: -0.04em; }
+  #hud #form-bar .uc small { display: block; font-size: 11px; font-weight: 700; color: #e4c47f; }
+  #hud #form-bar .uc[aria-pressed="true"] small { color: #ffd45c; }
+  #hud #form-bar.off .uc { opacity: .55; }
+}
+@media (pointer: fine) and (min-width: 900px) and (max-width: 1239px) {
+  #hud #form-bar { top: max(74px, calc(env(safe-area-inset-top) + 66px)); }
+  #hud #isle, #hud #boss-bar { top: 146px; }
+}

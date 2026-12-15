@@ -2,6 +2,12 @@
 export interface PatchNote { v: string; items: string[] }
 
 export const PATCH_NOTES: PatchNote[] = [
+  { v: '0.156.0', items: [
+    'PC 전투 화면 상단에 진형 버튼 4개 추가: F1 자유, F2 빽빽한 방진, F3 넓은 방진, F4 돌파. 고른 부대의 현재 진형 강조 표시.',
+    'PC에서 오른쪽 진형 버튼 제거. 모바일은 그대로 유지.',
+    '진형 변경 시 진형 이름 알림 제거.',
+    '진형을 바꿔도 이동·공격 명령 유지: 이동 중이면 명령 위치에서 새 진형으로 정렬, 공격 중이면 같은 적을 계속 공격.',
+  ] },
   { v: '0.155.0', items: [
     '진형 명령 음성 추가: 자유 "Open formation!", 빽빽한 방진 "Close ranks!", 넓은 방진 "Spread out!", 돌파 "Break through!".',
     '같은 음성은 끝날 때까지 다시 재생되지 않음. 다른 진형 명령은 이전 음성을 끊고 재생. 효과음과 어울리게 음량 조정.',

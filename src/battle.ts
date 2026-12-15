@@ -2074,10 +2074,21 @@ export function setFormation(b: Battle, ids: number[], f: Formation) {
   const us = b.units.filter((u) => u.side === 'ally' && ids.includes(u.id) && alive(u));
   if (!us.length) return;
   for (const u of us) u.form = f;
+  // an order under way stands: those sent at a foe keep after it; those on the march take the new shape where they were sent
+  const going = us.filter((u) => !(u.target && alive(u.target)));
+  if (!going.length) return;
+  const marching = going.filter((u) => u.march && u.post);
+  if (marching.length * 2 > going.length) {
+    const dest = { x: marching.reduce((a, u) => a + u.post!.x, 0) / marching.length, z: marching.reduce((a, u) => a + u.post!.z, 0) / marching.length };
+    const fight = marching.filter((u) => u.amove).length * 2 > marching.length, patrols = new Map(going.map((u) => [u, u.patrol]));
+    order(b, going.map((u) => u.id), dest, false, fight);
+    for (const [u, p] of patrols) if (p) { u.patrol = p; u.amove = true; }
+    return;
+  }
   // where they stand: their middle, or the nearest of them to it when the middle is off the island
   const mid = { x: us.reduce((a, u) => a + u.x, 0) / us.length, z: us.reduce((a, u) => a + u.z, 0) / us.length };
   const at = tileAt(b, mid.x, mid.z) && !tileAt(b, mid.x, mid.z)!.wall ? mid : us.reduce((a, u) => (d2(u, mid) < d2(a, mid) ? u : a));
-  order(b, us.map((u) => u.id), { x: at.x, z: at.z });
+  order(b, going.map((u) => u.id), { x: at.x, z: at.z });
 }
 
 /** The shape a group takes: the one most of them keep. */

@@ -2041,6 +2041,7 @@ function renderCards() {
     c.dataset.g = g;
     return c;
   };
+  buildFormBar();
   $('stance').replaceChildren(
     el('button', { className: 'uc form-btn', id: 'form-btn', onclick: () => formMenu() }, el('b', { className: 'fi' }, '◇'), el('span', { className: 'nm' }, '진형'), el('small', {}, '고른 유닛')),
     el('button', { className: 'uc hold-btn', id: 'hold-btn', onclick: () => toggleHold() }, el('b', { className: 'fi' }, '⛨'), el('span', { className: 'nm' }, '위치 사수'), el('small', {}, '꺼짐')),
@@ -2116,6 +2117,7 @@ function updateHud() {
   const alive = b.units.filter((u) => u.side === 'ally' && !u.fallen).length;
   $('sel-count').textContent = view.selected.size ? `${view.selected.size}명 선택` : `${alive}명`;
   { const f = selectedForm(); $('form-btn').querySelector('.fi')!.textContent = f ? FORMATIONS[f].icon : view.selected.size ? '±' : '◇'; $('form-btn').classList.toggle('off', !view.selected.size); }
+  { const f = selectedForm(), bar = $('form-bar'); bar.classList.toggle('off', !view.selected.size); for (const b of bar.querySelectorAll<HTMLElement>('button')) b.setAttribute('aria-pressed', String(b.dataset.f === f)); }
   { $('pace-btn').setAttribute('aria-pressed', String(paceOn)); $('pace-btn').querySelector('small')!.textContent = paceOn ? '켜짐' : '꺼짐'; }
   { const h = selectedHold(); $('hold-btn').classList.toggle('off', !view.selected.size); $('hold-btn').setAttribute('aria-pressed', String(h === true)); $('hold-btn').querySelector('small')!.textContent = h === true ? '켜짐' : h === null && view.selected.size ? '일부' : '꺼짐'; }
 }
@@ -2765,6 +2767,23 @@ function selectedForm(): Formation | null {
   return fs.size === 1 ? [...fs][0] : null;
 }
 /** 진형: the choices over the 진형 button, for whoever is selected; for this fight only (each fight starts 자유). */
+/** Put whoever is selected into a 진형: from the menu, the bar along the top (PC) or F1~F5. */
+function applyForm(f: Formation) {
+  const ids = battle.units.filter((u) => view.selected.has(u.id) && !u.fallen && u.side === 'ally').map((u) => u.id);
+  if (!ids.length) { sfx.ui('error'); toast('먼저 아군을 고르세요'); return; }
+  document.getElementById('form-menu')?.remove();
+  setFormation(battle, ids, f); sfx.order(f); updateHud();
+}
+/** PC: the 진형 of F1~F4 along the top of the field, as cards like the side buttons; the one the selection holds lit. */
+const FORM_BAR: Formation[] = FORMATION_KEYS.slice(0, 4);
+function buildFormBar() {
+  $('form-bar').replaceChildren(...FORM_BAR.map((f, k) => {
+    const b = el('button', { type: 'button', className: 'uc', title: `${FORMATIONS[f].name} (F${k + 1})`, onclick: (ev: Event) => { ev.stopPropagation(); applyForm(f); } },
+      el('b', { className: 'fi' }, FORMATIONS[f].icon), el('span', { className: 'nm' }, FORMATIONS[f].name), el('small', {}, `F${k + 1}`));
+    b.dataset.f = f;
+    return b;
+  }));
+}
 function formMenu() {
   if (document.getElementById('form-menu')) { document.getElementById('form-menu')!.remove(); return; }
   const ids = battle.units.filter((u) => view.selected.has(u.id) && !u.fallen && u.side === 'ally').map((u) => u.id);
@@ -2773,10 +2792,7 @@ function formMenu() {
   const menu = el('div', { id: 'form-menu' }, ...FORMATION_LIST.map((f: Formation) => {
     const b = el('button', { onclick: (ev: Event) => {
       ev.stopPropagation();
-      setFormation(battle, ids, f);
-      sfx.order(f);
-      menu.remove(); updateHud();
-      toast(FORMATIONS[f].name);
+      menu.remove(); applyForm(f);
     } }, el('b', {}, FORMATIONS[f].icon), el('span', {}, FORMATIONS[f].name), ...(coarse || !FORMATION_KEYS.includes(f) ? [] : [el('kbd', {}, `F${FORMATION_KEYS.indexOf(f) + 1}`)]));
     b.setAttribute('aria-pressed', String(f === now));
     return b;
@@ -2858,10 +2874,7 @@ addEventListener('keydown', (e) => {
   else if (k === '?') showKeys(true);
   else if (/^f[1-5]$/.test(k) && !e.ctrlKey && !e.altKey) { // F1~F5: 진형 for whoever is selected
     e.preventDefault();
-    const f = FORMATION_KEYS[Number(k.slice(1)) - 1], ids = battle.units.filter((u) => view.selected.has(u.id) && !u.fallen && u.side === 'ally').map((u) => u.id);
-    if (!ids.length) { sfx.ui('error'); toast('먼저 아군을 고르세요'); return; }
-    document.getElementById('form-menu')?.remove();
-    setFormation(battle, ids, f); sfx.order(f); updateHud(); toast(FORMATIONS[f].name);
+    applyForm(FORMATION_KEYS[Number(k.slice(1)) - 1]);
   }
   else if (/^[1-9]$/.test(k)) {
     // 숫자 1~9는 장수/전체 카드가 아니라 해당 번호의 부대만 선택한다.
