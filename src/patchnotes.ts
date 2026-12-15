@@ -2,6 +2,10 @@
 export interface PatchNote { v: string; items: string[] }
 
 export const PATCH_NOTES: PatchNote[] = [
+  { v: '0.155.0', items: [
+    '진형 명령 음성 추가: 자유 "Open formation!", 빽빽한 방진 "Close ranks!", 넓은 방진 "Spread out!", 돌파 "Break through!".',
+    '같은 음성은 끝날 때까지 다시 재생되지 않음. 다른 진형 명령은 이전 음성을 끊고 재생. 효과음과 어울리게 음량 조정.',
+  ] },
   { v: '0.154.0', items: [
     '보스 전용 맵 추가: 1장 망자의 왕릉(봉분 위 장군, 선돌 고리), 2장 족장의 상륙지(모래톱과 계단식 언덕).',
     '도감 적군 병종에서 보스를 누르면 보스 기술 표시.',

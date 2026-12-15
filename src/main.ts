@@ -2774,7 +2774,7 @@ function formMenu() {
     const b = el('button', { onclick: (ev: Event) => {
       ev.stopPropagation();
       setFormation(battle, ids, f);
-      sfx.cry();
+      sfx.order(f);
       menu.remove(); updateHud();
       toast(FORMATIONS[f].name);
     } }, el('b', {}, FORMATIONS[f].icon), el('span', {}, FORMATIONS[f].name), ...(coarse || !FORMATION_KEYS.includes(f) ? [] : [el('kbd', {}, `F${FORMATION_KEYS.indexOf(f) + 1}`)]));
@@ -2861,7 +2861,7 @@ addEventListener('keydown', (e) => {
     const f = FORMATION_KEYS[Number(k.slice(1)) - 1], ids = battle.units.filter((u) => view.selected.has(u.id) && !u.fallen && u.side === 'ally').map((u) => u.id);
     if (!ids.length) { sfx.ui('error'); toast('먼저 아군을 고르세요'); return; }
     document.getElementById('form-menu')?.remove();
-    setFormation(battle, ids, f); sfx.cry(); updateHud(); toast(FORMATIONS[f].name);
+    setFormation(battle, ids, f); sfx.order(f); updateHud(); toast(FORMATIONS[f].name);
   }
   else if (/^[1-9]$/.test(k)) {
     // 숫자 1~9는 장수/전체 카드가 아니라 해당 번호의 부대만 선택한다.
