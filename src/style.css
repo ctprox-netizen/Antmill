@@ -6113,7 +6113,7 @@ html.app #hold-btn { display: none; }
 [data-ui="wood"] #village .hire-people img.crest { top: 36%; }
 #village .hire-people b { font-size: 13px; }
 #village .hire-people small { font-size: 11px; }
-img.tab-crest { width: 32px; height: 32px; object-fit: contain; vertical-align: -10px; margin-block: -6px; margin-right: 6px; filter: drop-shadow(0 1px 1px #0008); }
+img.tab-crest { width: 32px; height: 32px; object-fit: contain; vertical-align: -2px; margin-block: -6px; margin-right: 6px; filter: drop-shadow(0 1px 1px #0008); }
 #begin, #village { z-index: 1; }
 img.foe-crest { display: block; width: 52px; height: 52px; object-fit: contain; margin: 0 auto 4px; filter: drop-shadow(0 2px 2px #000a); }
 /* the boss's bar at the very top, between the purse and the buttons; the battle's word just under it */

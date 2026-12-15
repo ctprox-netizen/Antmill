@@ -2,6 +2,7 @@
 export interface PatchNote { v: string; items: string[] }
 
 export const PATCH_NOTES: PatchNote[] = [
+  { v: '0.143.2', items: ['도감 세력 탭의 문장이 아래로 치우쳐 있던 것을 버튼 가운데로 맞췄다.'] },
   { v: '0.143.1', items: ['세력 문장을 넣었다: 마을 모병판 맨 왼쪽 칸, 도감 세력 탭, 적군 도감 탭, 편성 화면의 맞설 적 칸.'] },
   { v: '0.143.0', items: ['게임 제목을 「ISLES: 왕좌 없는 바다」로 바꿨다.'] },
   { v: '0.142.6', items: ['무설치판: 켤 때 전체화면이었다가 창으로 줄어들던 것을 없애고, 마지막 화면 설정 그대로 바로 뜬다.'] },
