@@ -2,6 +2,9 @@
 export interface PatchNote { v: string; d: string; items: string[] } // d: the day it shipped (KST, YYYY-MM-DD): the notes are tabbed by day
 
 export const PATCH_NOTES: PatchNote[] = [
+  { v: '0.169.3', d: '2026-12-16', items: [
+    '1장 지역 이름을 "안개 낀 군도"로 통일.',
+  ] },
   { v: '0.169.2', d: '2026-12-16', items: [
     '컷신이 끝난 뒤 "제 N장" 리본이 뜨도록 수정(전에는 컷신 뒤에서 미리 떴다가 사라짐). 2장은 안내창에서 출정을 누른 뒤에 뜸.',
     '전리품 상자 둘레에 위쪽이 잘린 사각 빛 테두리가 보이던 문제 수정. 상자 그림 모양을 따라 은은하게 빛남.',

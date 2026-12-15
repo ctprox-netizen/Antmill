@@ -340,7 +340,7 @@ const BANE: Partial<Record<UnitKind, string>> = Object.fromEntries(Object.entrie
 /** 무대: who the army fights in a chapter. The first chapter is always the dead; each later one is drawn from LATER_REALMS. */
 export type Realm = 'dead' | 'north';
 export const REALMS: Record<Realm, { name: string; foe: string; intro: string; filler: UnitKind; boss: UnitKind; guards: UnitKind[]; landing: boolean; fields?: Partial<Record<Field, string>>; goals?: Partial<Record<GoalKind, { name: string; note: string; count: string }>>; }> = {
-  dead: { name: '망자의 섬', foe: '망자', intro: '무덤에서 망자가 일어난다', filler: 'skeleton', boss: 'general', guards: ['armoredSkel', 'shieldSkel'], landing: false },
+  dead: { name: '안개 낀 군도', foe: '망자', intro: '무덤에서 망자가 일어난다', filler: 'skeleton', boss: 'general', guards: ['armoredSkel', 'shieldSkel'], landing: false },
   north: { name: '얼어붙은 해안', foe: '침략자', intro: '망자는 물러갔다. 그러나 북쪽 바다에 붉은 돛이 보인다', filler: 'raider', boss: 'jarl', guards: ['huscarl', 'shieldRaider'], landing: true,
     goals: { seal: { name: '배 불태우기', note: '상륙 지점에 서서 배를 모두 불태움. 이기면 영주가 철퇴 종사 합류', count: '불태움' }, hunt: { name: '뿔나팔수 사냥', note: '숨은 뿔나팔수 3명 처치. 쓰러뜨린 곳의 배는 더 오지 않음. 이기면 영주가 철퇴 종사 합류', count: '뿔나팔수' }, hold: { name: '봉화 지키기', note: '봉화를 지켜라. 이기면 영주가 철퇴 종사 합류', count: '봉화' } },
     fields: { coast: '눈 덮인 해변', plain: '설원', openfield: '얼어붙은 들판', meadow: '눈 덮인 구릉', pass: '피오르 협곡', forest: '침엽수림', marsh: '얼어붙은 개펄', town: '불탄 어촌' } },

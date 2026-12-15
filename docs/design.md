@@ -483,3 +483,4 @@ The formation is set with a 진형 button beside 전체 in the battle cards, for
 - 0.169.0 컷신: src/story.ts STORIES[realm] 3장면(public/assets/story/{realm}-n.webp, 1600x900, 우하단 표식 잘라냄). startNewMap 직후와 enterNextChapter(장 안내창 전)에 playStory. 클릭 다음, Esc 전체 건너뛰기, Enter/Space 다음. 타이틀: 새로 시작이 앞, 이어하기가 뒤(:has로 단독 시 전체 폭), 이어하기 밝기 1.0→1.15.
 - 0.169.1 섬 이름표·승리 화면의 N번째 섬은 b.n(소수 단계) 대신 army.island(승리 후 화면은 -1).
 - 0.169.2 전리품 상자(wood): lootPulse 사각 box-shadow 대신 chest-glow(filter drop-shadow, 그림 윤곽), 위 여백 12px. 장 리본: holdRibbon으로 컷신(2장은 출정 버튼)까지 미뤘다가 announceChapter().
+- 0.169.3 REALMS.dead.name '망자의 섬' → '안개 낀 군도'(지도 리본 CHAPTER_NAMES[0]과 통일).
