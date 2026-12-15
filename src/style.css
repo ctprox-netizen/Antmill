@@ -6391,3 +6391,29 @@ body > #update-status:not(:empty) {
   box-shadow: 0 2px 8px rgba(0, 0, 0, .5); cursor: help;
 }
 .stage .model .model-gear i { display: block; width: 100%; height: 100%; background: center / contain no-repeat; }
+[data-ui="wood"] #village.road-event .event-choice .event-choice-mark.ev-ic-fast { background-image: url('/assets/ui/i-fast.webp'); }
+[data-ui="wood"] #village.road-event .event-choice .event-choice-mark.ev-ic-pouch { background-image: url('/assets/ui/i-pouch.webp'); }
+.stage .model .model-gear-off {
+  position: absolute; left: 62px; bottom: 18px; z-index: 3; min-height: 30px; padding: 4px 12px; font-size: 13px; font-weight: 700;
+  border: 1px solid rgba(190, 96, 72, .7); border-radius: 6px; color: #f3d8c8; cursor: pointer;
+  background: linear-gradient(180deg, rgba(110, 42, 32, .92), rgba(66, 26, 22, .96)); box-shadow: 0 2px 6px rgba(0, 0, 0, .45);
+}
+.stage .model .model-gear-off:hover { filter: brightness(1.15); }
+
+/* 0.163: 맞설 적 — one row at every size, not only large PC windows; cards shrink instead of wrapping */
+#setup #squads .foes-panel { overflow: hidden; }
+#setup #squads .foes-panel .foe-row { flex-wrap: nowrap !important; min-width: 0; }
+#setup #squads .foes-panel .foe { flex: 0 1 auto; min-width: 0; }
+#setup #squads .foes-panel .foe img { max-width: 100%; object-fit: contain; }
+#setup #squads .foes-panel .foe b { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#setup.sheet.wide #squads .foes-panel .foe { flex: 0 1 88px; flex-direction: column; align-items: center; gap: 2px; padding: 4px 3px; }
+#setup.sheet.wide #squads .foes-panel .foe img { width: 40px; height: 40px; }
+#setup.sheet.wide #squads .foes-panel .foe b, #setup.sheet.wide #squads .foes-panel .foe small { font-size: 11px; max-width: 100%; text-align: center; }
+@media (min-width:1100px) and (min-height:650px) and (pointer:fine) {
+  #setup.sheet.wide #squads .foes-panel .foe img { width: 56px; height: 56px; }
+  #setup.sheet.wide #squads .foes-panel .foe b, #setup.sheet.wide #squads .foes-panel .foe small { font-size: 14px; }
+}
+
+/* PC: the island's ribbon always below the 진형 cards (they stand 81px tall) */
+@media (pointer: fine) and (min-width: 900px) { html body #hud #isle { top: 116px; } }
+@media (pointer: fine) and (min-width: 900px) and (max-width: 1239px) { html body #hud #isle { top: 168px; } }

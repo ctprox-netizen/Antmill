@@ -81,15 +81,15 @@ test('2장 북방: some villages offer one dear retainer of the fjord lord, in a
     const army = newArmy(1, [], seed);
     army.route.realm = 'north';
     const board = hireBoard(army, village());
-    if (board.length === 4) {
-      offered++;
-      const slot = board[3][0]!;
-      assert.equal(slot.kind, 'retainer');
-      assert.equal(board[3].filter(Boolean).length, 1);
-      assert.equal(slotCost(army, slot), hireCost(army, 'noble') + HIRE.veteranExtra + HIRE.nobleExtra);
-    }
+    assert.equal(board.length, 4, 'chapter two: the lord\'s retainers always have a row');
+    const n = board[3].filter(Boolean).length;
+    assert.ok(n >= HIRE.nobleMin && n <= HIRE.nobleMax, `${n} retainers`);
+    if (n === 2) offered++;
+    const slot = board[3][0]!;
+    assert.equal(slot.kind, 'retainer');
+    assert.equal(slotCost(army, slot), hireCost(army, 'noble') + HIRE.veteranExtra + HIRE.nobleExtra);
   }
-  assert.ok(offered > 5 && offered < 55, `offered in ${offered}/59`);
+  assert.ok(offered > 5 && offered < 55, `two retainers in ${offered}/59`);
   // a goal won in the north brings one; in chapter one, none
   const res = () => ({ won: true, kills: new Map(), xp: new Map(), heroKills: new Map(), fallen: [], fallenHeroes: [] });
   const north = newArmy(1, [], 3); north.route.realm = 'north';

@@ -827,7 +827,16 @@ function stage(into: string, p: Pick | null, extra: Node[] = []) {
   model.querySelector('.model-xp')?.remove();
   // the gear this soldier wears: its picture in the bottom-left of the model, its card on hover
   model.querySelector('.model-gear')?.remove();
-  if (one?.equipment) { const id = one.equipment; const g = el('div', { className: 'model-gear', ariaLabel: `장비: ${EQUIPMENT[id].name}` }, el('i', { style: `background-image:${equipArt(id)}` })); model.append(tipped(g, () => gearTipBody(id))); }
+  model.querySelector('.model-gear-off')?.remove();
+  if (one?.equipment) {
+    const id = one.equipment, who = one;
+    const g = el('div', { className: 'model-gear', ariaLabel: `장비: ${EQUIPMENT[id].name}` }, el('i', { style: `background-image:${equipArt(id)}` }));
+    model.append(tipped(g, () => gearTipBody(id)));
+    // 장비 해제: in 편성, the piece goes back to the shelf
+    if (into === 'setup-stage') model.append(el('button', { type: 'button', className: 'model-gear-off', onclick: (e: Event) => {
+      e.stopPropagation(); unequipEquipment(army, who.id); $('relic-tip').hidden = true; sfx.ui('close'); keep(); renderSetup();
+    } }, '장비 해제'));
+  }
   if (h) model.append(el('div', { className: 'model-xp' }, el('div', { className: 'xp-row' }, el('span', {}, `Lv ${h.level}`), el('span', {}, `${h.xp} / ${HERO_LEVEL.xpToNext(h.level)} XP`)),
     el('div', { className: 'xp' }, el('i', { style: `width:${(h.xp / HERO_LEVEL.xpToNext(h.level)) * 100}%` }))));
   const identity = el('div', { className: 'stage-identity' },
@@ -1381,7 +1390,9 @@ function showStop(p: Place, said = '') {
       el('span', { className: 'event-scene-structure' }),
       el('span', { className: 'event-scene-object' }),
       el('span', { className: 'event-scene-ground' }));
-  const marks: Record<string, [string, string]> = { armory: ['take', 'sell'], refugees: ['recruit', 'food'], chapel: ['pray', 'loot'] };
+  const marks: Record<string, [string, string]> = { armory: ['take', 'sell'], refugees: ['recruit', 'food'], chapel: ['pray', 'loot'],
+    wreck: ['loot', 'sell'], burnt: ['recruit', 'food'], captive: ['sell', 'pray'], ice: ['fast', 'pouch'], whalers: ['recruit', 'sell'],
+    abbey: ['pray', 'relic'], storm: ['food', 'fast'], trader: ['relic', 'sell'] };
   const eventCopy = el('div', { className: 'event-scene-copy' },
     el('small', {}, ev?.head ?? (p.event === 'armory' ? '버려진 무기고' : p.event === 'refugees' ? '길 위의 피난민' : '무너진 예배당')),
     el('b', {}, ev?.line ?? (p.event === 'armory' ? '쓸 만한 장비를 찾아냈다' : p.event === 'refugees' ? '도움이 필요한 이들이 모여 있다' : '오래된 예배당에 작은 흔적이 남아 있다')),

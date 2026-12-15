@@ -592,8 +592,8 @@ test('a great axe cleaves the foes beside the one it hits', () => {
 test('a player-ordered rider gets a stronger first blow after a run-up, without an automatic second pass', () => {
   const { b, me, foe } = duel('lancer', 'skeleton', 0);
   centreDuel(b, me, foe);
-  // put the foe 3 away on level ground, in whichever direction has some
-  const spot = [...Array(24)].map((_, i) => ({ x: me.x + 3 * Math.sin(i / 4), z: me.z + 3 * Math.cos(i / 4) }))
+  // put the foe 5 away on level ground, in whichever direction has some
+  const spot = [...Array(24)].map((_, i) => ({ x: me.x + 5 * Math.sin(i / 4), z: me.z + 5 * Math.cos(i / 4) }))
     .find((p) => { const t = tileAt(b, p.x, p.z); return t && t.h === me.tile.h && t.ramp < 0 && !t.tree
       && [...Array(12)].every((_, k) => { const q = tileAt(b, p.x + 2.5 * Math.sin(k / 2), p.z + 2.5 * Math.cos(k / 2)); return q && q.h === me.tile.h && q.ramp < 0 && !q.tree; })
       && [...Array(12)].every((_, k) => { const f = (k + 1) / 13, q = tileAt(b, me.x + (p.x - me.x) * f, me.z + (p.z - me.z) * f); return q && q.h === me.tile.h && q.ramp < 0 && !q.tree; }); })!; // away from the shore: a charge could send it into the sea
@@ -1843,4 +1843,16 @@ test('진형 change keeps the order under way: a march re-forms where it was sen
   attack(b, ids, foe);
   setFormation(b, ids, 'wedge');
   assert.ok(us.every((u) => u.target === foe && u.form === 'wedge'), 'the attack goes on in the new shape');
+});
+
+test('soldiers left at camp learn a little from an island won', () => {
+  const army = start('coast', 1, 6);
+  const [a, b] = army.soldiers;
+  const xa = a.xp, xb = b.xp;
+  settle(army, { won: true, kills: new Map([[a.id, 0]]), xp: new Map([[a.id, 0]]), heroKills: new Map(), fallen: [], fallenHeroes: [] }, false);
+  assert.equal(a.xp, xa + CAMPAIGN.survivorXp);
+  assert.equal(b.xp, xb + CAMPAIGN.benchXp);
+  const xb2 = b.xp;
+  settle(army, { won: false, kills: new Map(), xp: new Map([[a.id, 0]]), heroKills: new Map(), fallen: [], fallenHeroes: [] }, false);
+  assert.equal(b.xp, xb2, 'nothing on a loss');
 });
