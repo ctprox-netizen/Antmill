@@ -6435,3 +6435,10 @@ body > #update-status:not(:empty) {
 /* 설정 › 소리: 백그라운드 음소거 on one line — the name, the box, then what it does */
 #vol-pick label.bg-mute { grid-column: 1 / -1; display: flex; align-items: center; gap: 10px; }
 #vol-pick label.bg-mute span, #vol-pick label.bg-mute output { white-space: nowrap; width: auto; min-width: 0; }
+
+/* 장수 영입 (after a boss): room round the cards so the picked one's gold edge and its 'taken' swell are not cut by the scrolling body; names readable */
+#end .recruit { padding: 8px 6px; margin: 0; }
+#end .recruit .hero-card { min-height: 60px; padding: 6px 10px; }
+#end .recruit .hero-card img { width: 48px; height: 48px; object-fit: contain; }
+#end .recruit .hero-card b { color: #f6e4bd; text-shadow: 0 1px 2px #000; }
+#end .recruit .hero-card small { color: #d9c39a; }
