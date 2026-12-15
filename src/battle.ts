@@ -277,11 +277,12 @@ export function startBattle(island: Island, army: Army, seed: number, boss = fal
     if (rel(b, 'horn') && st.ranged) u.highShot = true;
   }
   for (const u of b.units) if (u.side === 'ally') {
-    u.form = 'square'; // every fight starts with each squad in its own 방진; the player may change it in the fight
+    u.form = 'square'; // every fight starts with each squad drawn up in its own 방진 …
     u.squad = u.hero ? army.heroes.find((h) => h.id === u.armyId)?.squad ?? 1 : army.soldiers.find((s) => s.id === u.armyId)?.squad ?? 1;
     if (u.hero) u.look = army.heroes.find((h) => h.id === u.armyId)?.look;
   }
   musterSquads(b);
+  for (const u of b.units) if (u.side === 'ally') u.form = 'base'; // … but stands 자유 from then on: the next order keeps the block as it is, not a formation
   b.morale = b.moraleMax = MORALE.start + (rel(b, 'pennant') ? MORALE.pennant : 0);
   b.tactics = boss ? [] : rollTactics(n, seed, goal ? undefined : mode);
   if (goal) setGoal(b, goal, mixRand);

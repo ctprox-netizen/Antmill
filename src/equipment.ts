@@ -15,7 +15,7 @@ export const EQUIPMENT = {
 export type EquipmentId = keyof typeof EQUIPMENT;
 export const EQUIPMENT_LIST = Object.keys(EQUIPMENT) as EquipmentId[];
 export const EQUIPMENT_TIER_NAME: Record<EquipmentTier,string> = {1:'일반',2:'고급',3:'희귀',4:'전설'};
-export function equipmentTierForRow(row:number):EquipmentTier { return row>=8?4:row>=5?3:2; }
+export function equipmentTierForRow(row:number):EquipmentTier { return row>=10?4:row>=6?3:2; } // the last village (row 10) sells the best; from the shop row (6), the middle tier
 export function rollEquipmentReward(rand:()=>number,maxTier:EquipmentTier,elite:boolean,boss:boolean):EquipmentId|null {
  if (boss || rand() >= (elite ? .55 : .3)) return null;
  return drawEquipment(rand,maxTier);

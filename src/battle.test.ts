@@ -64,13 +64,14 @@ test('전투 난도는 승리 횟수가 아니라 노드 진행도에 맞춰 오
   army.route.chapter = 1;
   army.route.row = 4;
   const atFive = startBattle(makeIsland(41), army, 41);
-  assert.equal(atFive.n, 4); // the fourth node is a fixed recruiting village
-  army.route.row = 7;
-  const atEight = startBattle(makeIsland(42), army, 42);
-  assert.equal(atEight.n, 7);
-  assert.ok(atEight.n > atFive.n);
+  assert.equal(atFive.n, 1 + 3 * 7 / 9); // the fourth node is a fixed recruiting village: the fourth fight, on the chapter's climb of ROUTE.pace
+  army.route.row = 9;
+  const atTen = startBattle(makeIsland(42), army, 42);
+  assert.ok(atTen.n > atFive.n);
+  army.route.row = 11;
+  assert.equal(startBattle(makeIsland(44), army, 44).n, ROUTE.pace, 'the general as hard as before, however long the route');
   army.route.chapter = 2; army.route.row = 0;
-  assert.equal(startBattle(makeIsland(43), army, 43).n, 9, 'difficulty continues across chapters after the two fixed rest villages');
+  assert.equal(startBattle(makeIsland(43), army, 43).n, ROUTE.pace + 1, 'difficulty continues across chapters after the two fixed rest villages');
 
   const early = hostFor('coast', 4, 1234);
   const late = hostFor('coast', 7, 1234);
@@ -1196,7 +1197,7 @@ test('진형: only the shape changes; a wall stands wide and shallow, 산개 far
   army.soldiers[0].form = 'loose';
   const b = startBattle(makeIsland(4, 'town'), army, 4); quiet(b);
   const ids = b.units.filter((u) => u.side === 'ally').map((u) => u.id);
-  assert.equal(b.units.find((u) => u.armyId === army.soldiers[0].id)!.form, 'square', 'every fight starts in 방진, whatever was kept before');
+  assert.equal(b.units.find((u) => u.armyId === army.soldiers[0].id)!.form, 'base', 'every fight starts drawn up in 방진 but standing 자유, whatever was kept before');
   // the same blow lands the same whatever the formation
   const [a, c] = b.units.filter((u) => u.side === 'ally' && !u.hero);
   const foe = { ...a, id: 999, side: 'enemy', kind: 'archerSkel', hero: false } as Unit;

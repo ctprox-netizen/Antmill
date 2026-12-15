@@ -1,3 +1,4 @@
+import { ROUTE } from './data.ts';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { EQUIPMENT, EQUIPMENT_LIST, equipmentTierForRow, rollEquipmentReward } from './equipment.ts';
@@ -9,7 +10,7 @@ import { makeRoute } from './route.ts';
 test('30 shared equipment pieces across four tiers', () => {
  assert.equal(EQUIPMENT_LIST.length,30);
  assert.deepEqual([1,2,3,4].map(t=>EQUIPMENT_LIST.filter(id=>EQUIPMENT[id].tier===t).length),[12,9,6,3]);
- assert.deepEqual([-1,0,4,5,7,8,20].map(equipmentTierForRow),[2,2,2,3,3,4,4]);
+ assert.deepEqual([-1,0,5,6,9,10,20].map(equipmentTierForRow),[2,2,2,3,3,4,4]);
  for(const id of EQUIPMENT_LIST) assert.ok(EQUIPMENT[id].price>0&&EQUIPMENT[id].note.length>0);
 });
 test('a soldier wears one item and replacing it returns the old item to stock', () => {
@@ -26,7 +27,7 @@ test('a soldier wears one item and replacing it returns the old item to stock', 
 });
 test('equipped soldier receives personal combat bonuses', () => {
  const army=newArmy(1,['conscript'],813), s=army.soldiers[0]; army.gold=1000;
- const village=army.route.rows[5][0]; village.type='village'; village.equipmentWares=['guardianMedal']; army.route.row=5; army.route.col=0;
+ const village=army.route.rows[6][0]; village.type='village'; village.equipmentWares=['guardianMedal']; army.route.row=6; army.route.col=0;
  assert.ok(buyEquipment(army,'guardianMedal')); assert.ok(equipEquipment(army,s.id,'guardianMedal'));
  const b=startBattle(makeIsland(813),army,813), u=b.units.find(x=>x.armyId===s.id)!;
  assert.equal(u.gearDef,2); assert.ok(u.maxHp>60);
@@ -44,7 +45,7 @@ test('equipment cannot be bought outside a village or without finite stock', () 
 
 test('combat modifiers are populated for individual equipment', () => {
  const army=newArmy(1,['conscript','woodsman','conscript','conscript'],815); army.gold=5000;
- const village=army.route.rows[8][0]; village.type='village'; village.equipmentWares=['duelistSabre','phantomBoots','armorPiercer','dragonScale']; army.route.row=8; army.route.col=0;
+ const village=army.route.rows[10][0]; village.type='village'; village.equipmentWares=['duelistSabre','phantomBoots','armorPiercer','dragonScale']; army.route.row=10; army.route.col=0;
  for (const id of village.equipmentWares.slice()) assert.ok(buyEquipment(army,id));
  const gearIds = ['duelistSabre','phantomBoots','armorPiercer','dragonScale'] as const;
  for (let i=0;i<army.soldiers.length;i++) assert.ok(equipEquipment(army,army.soldiers[i].id,gearIds[i]));
@@ -72,7 +73,7 @@ test('equipment reward chance is exactly one roll: elite 55%, ordinary 16%, boss
 
 test('generated village shops have three finite offers within the unlocked tier', () => {
  const route=makeRoute(816,1);
- assert.ok(route.rows[8].some(place=>place.type==='village'));
+ assert.ok(route.rows[ROUTE.restRows[1]].some(place=>place.type==='village'));
  route.rows.forEach((row,index)=>row.filter(place=>place.type==='village').forEach(place=>{
   assert.equal(place.equipmentWares?.length,3);
   assert.equal(new Set(place.equipmentWares).size,3);
