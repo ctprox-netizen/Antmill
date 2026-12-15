@@ -2,16 +2,15 @@
 import * as THREE from 'three';
 import { GLTFLoader, type GLTF } from 'three/addons/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
-import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { BATTLE, DIRECT_FIRE, GENERAL, GOAL, MODE, PERKS, RAID, REALMS, UNITS, type Realm, type UnitKind } from './data.ts';
 import { Figure, setUnitModel } from './figure.ts';
-import { Flora } from './flora.ts';
+import { Flora, swaying } from './flora.ts';
 import { buildDecor } from './decor.ts';
 import { DIRS, TILE, fromWorld, key, ring, toWorld } from './hex.ts';
 import { linked, propAt, type Island, type Tile } from './island.ts';
 import { wavePoints, type Battle, type Unit } from './battle.ts';
 
-const MODELS = ['trees', 'tree', 'rock', 'flora', 'decor'] as const;
+const MODELS = ['nature', 'flora', 'decor'] as const;
 // sculpted soldiers (public/models/units/<kind>.glb): these kinds are drawn from them instead of built shapes
 const UNIT_MODELS: UnitKind[] = ['conscript', 'spearman', 'pikeman', 'phalanx', 'swordsman', 'guardsman', 'javelineer', 'crossbow', 'arbalest', 'repeater', 'lancer', 'knight'];
 type ModelName = (typeof MODELS)[number];
@@ -293,65 +292,35 @@ export class View {
     this.fans = [];
   }
 
-  private instanced(model: ModelName, placements: { m: THREE.Matrix4 }[], shadow = { cast: false, receive: true }) {
-    if (!placements.length) return;
-    this.assets[model].scene.updateMatrixWorld(true);
-    this.assets[model].scene.traverse((o) => {
-      if (!(o as THREE.Mesh).isMesh) return;
-      const src = o as THREE.Mesh;
-      const mat = src.material as THREE.MeshStandardMaterial;
-      if (mat.color && !mat.userData.soft) { mat.userData.soft = true; mat.color.lerp(new THREE.Color('#e8e2d6'), 0.35); } // muted to sit with the pale rock
-      const im = new THREE.InstancedMesh(src.geometry, src.material, placements.length);
-      placements.forEach((p, i) => im.setMatrixAt(i, p.m.clone().multiply(src.matrixWorld)));
-      im.castShadow = shadow.cast;
-      im.receiveShadow = shadow.receive;
-      this.world.add(im);
-    });
-  }
-
   private buildIsland(b: Battle) {
     const at = (x: number, y: number, z: number, rotY = 0, s = 1, sy = s) =>
       new THREE.Matrix4().compose(new THREE.Vector3(x, y, z), new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), rotY), new THREE.Vector3(s, sy, s));
-    const props: Record<'trees' | 'tree' | 'rock', THREE.Matrix4[]> = { trees: [], tree: [], rock: [] };
-    for (const t of b.island.tiles.values()) {
-      const p = propAt(t), m = at(p.x, groundAt(b.island, p.x, p.z), p.z, t.q + t.r, b.island.field === 'forest' ? 0.9 : 0.8);
-      if (t.tree) props[(t.q + t.r) % 2 ? 'trees' : 'tree'].push(m);
-      if (t.rock) props.rock.push(m);
-    }
-    { // trees as round puffs; rocks from the model
-      const all = [...props.tree.map((m) => [m, 1] as const), ...props.trees.map((m) => [m, 2] as const)];
-      // the north: firs of three stacked cones, each tier capped with snow; elsewhere round puffs
-      const cold = b.realm !== 'dead';
-      const tiers = [[0.34, 0.36, 0.18], [0.27, 0.32, 0.4], [0.19, 0.28, 0.6]] as const; // radius, height, centre above the base
-      const crownGeo = cold ? mergeGeometries(tiers.map(([r, h, y]) => new THREE.ConeGeometry(r, h, 7).translate(0, y, 0))) : new THREE.IcosahedronGeometry(0.34, 1);
-      const crown = new THREE.InstancedMesh(crownGeo, new THREE.MeshLambertMaterial({ color: cold ? '#4f6649' : b.island.field === 'forest' ? '#718653' : '#8f9a62', flatShading: true }), all.length * 3);
-      const snow = cold ? new THREE.InstancedMesh(mergeGeometries(tiers.map(([r, h, y]) => new THREE.ConeGeometry(r * 0.5, h * 0.45, 7).translate(0, y + h / 2 - h * 0.225 + 0.012, 0))), new THREE.MeshLambertMaterial({ color: '#eef2f4', flatShading: true }), all.length * 3) : null;
-      const trunk = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.05, 0.07, 0.5, 5).translate(0, 0.25, 0), new THREE.MeshLambertMaterial({ color: '#7d6c5e' }), all.length * 3);
-      let n = 0;
-      const p = new THREE.Vector3(), q = new THREE.Quaternion(), sc = new THREE.Vector3();
-      for (const [m, k] of all) {
-        m.decompose(p, q, sc);
-        for (let i = 0; i < k; i++) {
-          const a = i * 2.1 + p.x, r = k > 1 ? 0.38 : 0, s = (1 - i * 0.12) * (b.island.field === 'forest' ? 1.12 : 1);
-          const x = p.x + Math.cos(a) * r, z = p.z + Math.sin(a) * r;
-          trunk.setMatrixAt(n, at(x, p.y, z, 0, s));
-          if (cold) { crown.setMatrixAt(n, at(x, p.y + 0.3 * s, z, a, s)); snow!.setMatrixAt(n, at(x, p.y + 0.3 * s, z, a, s)); }
-          else crown.setMatrixAt(n, at(x, p.y + 0.62 * s, z, a, s, s * 1.15));
-          n++;
+    { // trees and rocks from the sculpted set: each tile's kind by its field and realm, fixed by the tile
+      const cold = b.realm !== 'dead', field = b.island.field;
+      const TREES = cold ? ['treeFir', 'treeFir', 'treeFir', 'treePine'] : field === 'pass' ? ['treePine', 'treePine', 'treeRound', 'treeOak']
+        : field === 'forest' ? ['treeOak', 'treeRound', 'treePine', 'treeBirch', 'treePair', 'treeOak'] : ['treeRound', 'treeRound', 'treeOak', 'treeBirch', 'treePair'];
+      const ROCKS = cold ? ['rockSnow', 'rockSnow', 'rockBoulder', 'rockCluster', 'rockStanding'] : ['rockMoss', 'rockBoulder', 'rockCluster', 'rockStanding', 'rockBoulder'];
+      const ROCK_H: Record<string, number> = { rockStanding: 0.9, rockCluster: 0.5 };
+      const puts: { name: string; x: number; y: number; z: number; rot: number; h: number }[] = [];
+      const rocks: typeof puts = [];
+      for (const t of b.island.tiles.values()) {
+        const hash = Math.abs((t.q * 73856093) ^ (t.r * 19349663) ^ (b.island.seed * 83492791)), u = (hash % 1000) / 1000;
+        const p = propAt(t), y = groundAt(b.island, p.x, p.z);
+        if (t.tree) {
+          const name = TREES[hash % TREES.length];
+          puts.push({ name, x: p.x, y, z: p.z, rot: u * Math.PI * 2, h: (name === 'treePair' ? 1.7 : 1.55) * (field === 'forest' ? 1.12 : 1) * (0.88 + 0.26 * ((hash >> 10) % 100) / 100) });
         }
+        if (t.rock) { const name = ROCKS[hash % ROCKS.length]; rocks.push({ name, x: p.x, y, z: p.z, rot: u * Math.PI * 2, h: (ROCK_H[name] ?? 0.62) * (0.85 + 0.3 * u) }); }
       }
-      crown.count = trunk.count = n;
-      crown.castShadow = trunk.castShadow = true; crown.receiveShadow = true;
-      this.world.add(crown, trunk);
-      if (snow) { snow.count = n; snow.receiveShadow = true; this.world.add(snow); }
-      this.instanced('rock', props.rock.map((m) => ({ m })), { cast: true, receive: true });
+      for (const m of swaying(this.assets.nature, puts, { treeBirch: 0.22, treeOak: 0.14, treeRound: 0.16, treePair: 0.16, treePine: 0.12, treeFir: 0.1 }, true)) this.world.add(m);
+      for (const m of swaying(this.assets.nature, rocks, {}, true)) this.world.add(m);
     }
     this.ground = terrain(b.island, b.realm);
     const cold = b.realm !== 'dead';
-    this.world.add(this.ground, ...scatter(b.island, cold), mudPools(b.island), ...buildings(b.island));
+    this.world.add(this.ground, mudPools(b.island), ...buildings(b.island));
     { // 식물: where nothing else stands, off the cliffs and slopes and clear of the trees
       const isl = b.island;
-      this.flora = new Flora(this.assets.flora, isl, cold, (x, z) => {
+      const spot = (x: number, z: number) => {
         // clear of cliff edges all round, so nothing hangs out over a drop
         for (const [ox, oz] of [[0, 0], [0.3, 0], [-0.3, 0], [0, 0.3], [0, -0.3]]) if (onCliff(isl, x + ox, z + oz) || rampAt(isl, x + ox, z + oz) !== null || !isl.tiles.has(key(fromWorld(x + ox, z + oz)))) return null;
         const t = isl.tiles.get(key(fromWorld(x, z)));
@@ -359,8 +328,21 @@ export class View {
         if (t.tree) { const p = propAt(t); if (Math.hypot(p.x - x, p.z - z) < 0.45) return null; }
         const y = groundAt(isl, x, z);
         return y < SEA_Y + 0.2 ? null : y;
-      });
+      };
+      this.flora = new Flora(this.assets.flora, isl, cold, spot);
       this.world.add(this.flora.group);
+      { // a few scatters of loose stones about the island
+        let seed = isl.seed * 6151 + 17;
+        const rand = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
+        const tiles = [...isl.tiles.values()].filter((t) => !t.wall && !t.mud);
+        const stones: { name: string; x: number; y: number; z: number; rot: number; h: number }[] = [];
+        for (let n = Math.round(tiles.length * 0.05); n > 0 && tiles.length; n--) {
+          const t = tiles[Math.floor(rand() * tiles.length)], c = toWorld(t), a = rand() * Math.PI * 2, r = rand() * TILE * 0.9;
+          const x = c.x + Math.cos(a) * r, z = c.z + Math.sin(a) * r, y = spot(x, z);
+          if (y !== null) stones.push({ name: 'pebbles', x, y, z, rot: rand() * Math.PI * 2, h: 0.16 + rand() * 0.08 });
+        }
+        for (const m of swaying(this.assets.nature, stones, {}, false)) this.world.add(m);
+      }
       // 지형물과 장식: walls, logs, the watchtower, a graveyard or a raiders' camp, the leavings of old fights
       this.world.add(buildDecor(this.assets.decor, b, (x, z) => {
         if (onCliff(isl, x, z) || rampAt(isl, x, z) !== null) return null;
@@ -1582,53 +1564,6 @@ function rampAt(island: Island, x: number, z: number) {
   if (!t || t.ramp < 0) return null;
   const c = toWorld(t), d = toWorld(DIRS[t.ramp]);
   return ((wx - c.x) * d.x + (wz - c.z) * d.z) / (2 * TILE * TILE);
-}
-
-/** Small things on open grass (tufts, flowers, pebbles, bushes) so the flat ground isn't bare. Fixed per island. */
-function scatter(island: Island, cold = false) {
-  let seed = island.seed * 9301 + 49297;
-  const rand = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
-  const blades = mergeGeometries([-0.5, 0, 0.5].map((a, i) =>
-    new THREE.ConeGeometry(0.03, 0.15 - i * 0.02, 3).translate(0, 0.07, 0).rotateZ(a * 0.5).rotateY(i * 2.1)));
-  const kinds = [
-    { geo: blades, colors: ['#718653', '#82945d', '#9ba56b', '#a8a56f'], size: [0.8, 1.55], per: 0.42 },
-    { geo: mergeGeometries([0, 1, 2].map((i) => new THREE.IcosahedronGeometry(0.05, 0).translate(Math.cos(i * 2.1) * 0.07, 0.05, Math.sin(i * 2.1) * 0.07))), colors: ['#f4f0e0', '#e8d48a', '#e0b0bc', '#c4b8dc'], size: [0.8, 1.2], per: 0.12 },
-    { geo: new THREE.DodecahedronGeometry(0.08, 0).scale(1, 0.6, 1), colors: ['#c8c0b4', '#b4ab9e', '#d4cdc2'], size: [0.7, 1.6], per: 0.15 },
-    { geo: new THREE.IcosahedronGeometry(0.15, 1).scale(1, 0.7, 1).translate(0, 0.06, 0), colors: ['#939d6c', '#8a9466', '#9aa374'], size: [1.6, 2.4], per: 0.12 },
-  ];
-  if (!cold) { kinds[0].per = 0; kinds[1].per = 0; kinds[3].per = 0; } // grass, flowers and bushes are the sculpted plants now (flora.ts); pebbles stay
-  if (cold) { // the north: dry winter grass, lumps of snow for the flowers, grey stones, dark scrub
-    kinds[0].colors = ['#8c8668', '#9a9478', '#7d7f62', '#a8a08a']; kinds[0].per = 0.3;
-    kinds[1].colors = ['#eef2f4', '#e2e8ec', '#f6f8f8']; kinds[1].size = [1.2, 2]; kinds[1].per = 0.16;
-    kinds[2].colors = ['#a9adb0', '#959a9e', '#bcc0c2'];
-    kinds[3].colors = ['#5f6f58', '#6b7562', '#56644f'];
-  }
-  const meshes: THREE.InstancedMesh[] = [];
-  const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), up = new THREE.Vector3(0, 1, 0), col = new THREE.Color();
-  for (const k of kinds) {
-    const spots: [number, number, number][] = [];
-    for (const t of island.tiles.values()) {
-      if (t.coast || t.ramp >= 0 || t.wall) continue;
-      const c = toWorld(t);
-      for (let n = (island.field === 'town' ? 0.3 : 1) * k.per * TILE * TILE + rand() - 0.5; n > 0; n--) {
-        if (n < 1 && rand() > n) break;
-        const a = rand() * Math.PI * 2, r = Math.sqrt(rand()) * 0.9 * TILE, x = c.x + Math.cos(a) * r, z = c.z + Math.sin(a) * r;
-        if (onCliff(island, x, z) || rampAt(island, x, z) !== null) continue;
-        const y = groundAt(island, x, z);
-        if (y < SEA_Y + 0.2) continue;
-        spots.push([x, y, z]);
-      }
-    }
-    const im = new THREE.InstancedMesh(k.geo, new THREE.MeshLambertMaterial({ flatShading: true }), spots.length);
-    spots.forEach(([x, y, z], i) => {
-      const s = k.size[0] + rand() * (k.size[1] - k.size[0]);
-      im.setMatrixAt(i, m4.compose(new THREE.Vector3(x, y, z), q.setFromAxisAngle(up, rand() * 6.3), new THREE.Vector3(s, s, s)));
-      im.setColorAt(i, col.set(k.colors[Math.floor(rand() * k.colors.length)]));
-    });
-    im.receiveShadow = true;
-    meshes.push(im);
-  }
-  return meshes;
 }
 
 /** Town houses on the wall tiles: a plastered box under a pitched roof, in a few colours, turned to the hex. */
