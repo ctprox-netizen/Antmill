@@ -181,7 +181,7 @@ export interface Battle {
 }
 
 /** elite: true, or which kind of elite island (its own mix of the dead, and a captain in the last wave). */
-export type FeatureKind = 'wall' | 'wallCorner' | 'log' | 'logCross' | 'tower' | 'tent' | 'bonfire'
+export type FeatureKind = 'wall' | 'wallCorner' | 'log' | 'logCross' | 'tower' | 'tent' | 'bonfire' | 'barricade' | 'spikes'
   | 'well' | 'woodpile' | 'haystack' | 'stall' | 'netRack' | 'fishRack' | 'rowboat' | 'posts';
 export interface Feature { kind: FeatureKind; x: number; z: number; turn: number; parts: { x: number; z: number; r: number }[] }
 
@@ -307,6 +307,7 @@ const FOOT: Record<FeatureKind, [number, number][]> = {
   bonfire: [[0, 0.4]],
   well: [[0, 0.42]], woodpile: [[-0.25, 0.3], [0.25, 0.3]], haystack: [[0, 0.4]], stall: [[0, 0.48]],
   netRack: [[-0.45, 0.14], [0, 0.14], [0.45, 0.14]], fishRack: [[-0.3, 0.2], [0.3, 0.2]], rowboat: [[-0.38, 0.3], [0.3, 0.3]], posts: [[0, 0.3]],
+  barricade: [[-0.42, 0.3], [0, 0.3], [0.42, 0.3]], spikes: [[-0.42, 0.26], [0, 0.26], [0.42, 0.26]],
 };
 /** A village's odds and ends: one by most homes; the north's raided shore gets the fishers' gear. */
 const YARD: FeatureKind[] = ['well', 'woodpile', 'haystack', 'stall', 'woodpile', 'haystack'];
@@ -325,27 +326,67 @@ function setFeatures(b: Battle) {
   const open = [...isl.tiles.values()].filter((t) => !keep.has(t) && !t.tree && !t.wall && !t.mud && t.ramp < 0 && !t.coast);
   const out: Feature[] = [];
   const rampAt = [...isl.tiles.values()].filter((t) => t.ramp >= 0).map(toWorld);
-  const put = (kind: FeatureKind, pool: Tile[]) => {
+  /** The thing's footprint at a spot and turn, if it all stands on tile t, clear of slopes and off a cliff's lip. */
+  const fits = (kind: FeatureKind, t: Tile, x: number, z: number, turn: number) => {
+    const parts = FOOT[kind].map(([d, rad]) => ({ x: x + Math.cos(turn) * d, z: z + Math.sin(turn) * d, r: rad }));
+    if (!parts.every((p) => tileAt(b, p.x + (p.x - x) * 0.6, p.z + (p.z - z) * 0.6) === t)) return null; // all of it on its own tile
+    if (parts.some((p) => rampAt.some((c) => Math.hypot(c.x - p.x, c.z - p.z) < 2.1 + p.r))) return null; // never in the way up a slope
+    if (!parts.every((p) => [0, 1, 2, 3, 4, 5].every((k) => { const o = tileAt(b, p.x + Math.cos(k * 1.047) * (p.r + 0.3), p.z + Math.sin(k * 1.047) * (p.r + 0.3)); return !!o && (o.h === t.h || linked(o, t)); }))) return null; // nor on a cliff's lip
+    if (out.some((f) => f.parts.some((q) => parts.some((p) => Math.hypot(p.x - q.x, p.z - q.z) < p.r + q.r + 0.5)))) return null; // nor up against another
+    return parts;
+  };
+  const take = (t: Tile, pool: Tile[]) => {
+    if (pool.includes(t)) pool.splice(pool.indexOf(t), 1);
+    if (open.includes(t)) open.splice(open.indexOf(t), 1); // one thing to a tile, whichever list it came from
+  };
+  const put = (kind: FeatureKind, pool: Tile[], turnTo?: (x: number, z: number) => number) => {
     for (let tries = 0; tries < 12 && pool.length; tries++) {
-      const t = pool[Math.floor(r() * pool.length)], c = toWorld(t), turn = r() * Math.PI;
-      const ox = (r() - 0.5) * 0.5, oz = (r() - 0.5) * 0.5, x = c.x + ox, z = c.z + oz;
-      const parts = FOOT[kind].map(([d, rad]) => ({ x: x + Math.cos(turn) * d, z: z + Math.sin(turn) * d, r: rad }));
-      if (!parts.every((p) => tileAt(b, p.x + (p.x - x) * 0.6, p.z + (p.z - z) * 0.6) === t)) continue; // all of it on its own tile
-      if (parts.some((p) => rampAt.some((c) => Math.hypot(c.x - p.x, c.z - p.z) < 2.1 + p.r))) continue; // never in the way up a slope
-      if (!parts.every((p) => [0, 1, 2, 3, 4, 5].every((k) => { const o = tileAt(b, p.x + Math.cos(k * 1.047) * (p.r + 0.3), p.z + Math.sin(k * 1.047) * (p.r + 0.3)); return !!o && (o.h === t.h || linked(o, t)); }))) continue; // nor on a cliff's lip
+      const t = pool[Math.floor(r() * pool.length)], c = toWorld(t);
+      const ox = (r() - 0.5) * 0.5, oz = (r() - 0.5) * 0.5, x = c.x + ox, z = c.z + oz, turn = turnTo ? turnTo(x, z) : r() * Math.PI;
+      const parts = fits(kind, t, x, z, turn);
+      if (!parts) continue;
       out.push({ kind, x, z, turn, parts });
-      pool.splice(pool.indexOf(t), 1);
-      if (pool !== open && open.includes(t)) open.splice(open.indexOf(t), 1); // one thing to a tile, whichever list it came from
-      return;
+      take(t, pool);
+      return true;
+    }
+    return false;
+  };
+  /** 바리케이드: a few barricades in a loose ring round a spot, each lying across the way out from it (none in the way of the others). */
+  const guard = (at: { x: number; z: number }, pool: Tile[], n: number) => {
+    const across = (x: number, z: number) => Math.atan2(z - at.z, x - at.x) + Math.PI / 2;
+    const used: number[] = [];
+    for (let k = 0; k < n && pool.length; k++) {
+      const spread = pool.filter((t) => { const c = toWorld(t), a = Math.atan2(c.z - at.z, c.x - at.x); return used.every((u) => Math.abs(Math.atan2(Math.sin(a - u), Math.cos(a - u))) > 0.9); });
+      const kind: FeatureKind = r() < 0.5 ? 'barricade' : 'spikes';
+      if (!put(kind, spread.length ? spread : pool, across)) continue;
+      const f = out[out.length - 1]; used.push(Math.atan2(f.z - at.z, f.x - at.x));
+      const t = tileAt(b, f.x, f.z); if (t) take(t, pool);
     }
   };
   for (const [kind, n] of Object.entries(FEATURES[isl.field]) as [FeatureKind, number][])
     for (let k = n; k > 0; k--) if (k >= 1 || r() < k) put(kind, open);
+  // 포위망: barricades round the middle where the army stands; 고지 사수: a few on the hilltop (both only things to stand behind)
+  if (b.mode === 'ring' || b.mode === 'height') {
+    const c = toWorld(isl.camp);
+    const ring = [...isl.tiles.values()].filter((t) => (b.mode === 'height' ? dist(t, isl.camp) >= 1 && dist(t, isl.camp) <= 2 && t.h === isl.camp.h : dist(t, isl.camp) === 2) && !t.wall && !t.tree && !t.mud && t.ramp < 0);
+    guard(c, ring, b.mode === 'ring' ? 4 + Math.floor(r() * 2) : 2 + Math.floor(r() * 2));
+  }
   if (b.realm !== 'dead' && isl.graves.length) { // the raiders' tent, a little inland of where the first boat comes in
     const g = isl.graves[0];
     const dry = (n: number) => [...isl.tiles.values()].filter((t) => dist(t, g) === n && !t.coast && !t.tree && !t.wall && !t.mud && t.ramp < 0); // never on the shore's edge: it would hang over the water
     const pool = dry(2);
     put('tent', pool.length ? pool : dry(3));
+    const tent = out.find((f) => f.kind === 'tent');
+    if (tent) { // 침략자 진영: spiked barricades about the tent, lying across the ways in
+      const used: number[] = [];
+      for (let k = 0, n = 2 + Math.floor(r() * 2); k < 12 && used.length < n; k++) {
+        const a = r() * Math.PI * 2, d = 1.9 + r() * 0.4, x = tent.x + Math.cos(a) * d, z = tent.z + Math.sin(a) * d, t = tileAt(b, x, z);
+        if (!t || t.wall || t.tree || t.mud || t.ramp >= 0 || used.some((u) => Math.abs(Math.atan2(Math.sin(a - u), Math.cos(a - u))) < 1.1)) continue;
+        const turn = a + Math.PI / 2, parts = fits('spikes', t, x, z, turn);
+        if (!parts) continue;
+        out.push({ kind: 'spikes', x, z, turn, parts }); used.push(a);
+      }
+    }
   }
   // the village: a well, a woodpile or a haystack by most homes, and a stall or two between a town's houses
   const yardPool = (t: Tile) => open.filter((o) => dist(o, t) === 1);

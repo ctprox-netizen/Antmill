@@ -497,7 +497,7 @@ export const GOAL = {
   sealReach: 1.8, sealGuard: 2.5, // a little more forgiving to occupy; nearby enemies still contest it
   sealEvery: 5, // one of the dead every few seconds, from each open grave in turn, for as long as any stands open
   sealFirst: 1, sealBatch: 1, // smaller groups at each grave; later islands still add pressure
-  crowd: { seal: 1.0, hunt: 1.05, hold: 1.1 } as Record<GoalKind, number>, // objective islands stay near ordinary battle density
+  crowd: { seal: 1.0, hunt: 1.05, hold: 1.45 } as Record<GoalKind, number>, // objective islands stay near ordinary battle density
   huntHome: 6, // a hidden shaman stays by its grave unless an ally comes this close
   shrineHp: 600, // the chapel's health on the first island, a little more further in
   shrineReach: 1.5, // how close the dead must come to strike the chapel
@@ -518,8 +518,8 @@ export type BattleMode = 'breach' | 'height' | 'ring' | 'escort';
 export const MODES: Record<BattleMode, { name: string; icon: string; note: string; crowd: number }> = {
   breach: { name: '진지 돌파', icon: '⚑', note: '적이 진을 치고 기다린다. 깃발을 빼앗거나 모두 쓰러뜨려라', crowd: 0.9 },
   height: { name: '고지 사수', icon: '▲', note: '고지에서 시작. 올라오는 적을 모두 쓰러뜨려라', crowd: 1.1 },
-  ring: { name: '포위망', icon: '✦', note: '섬 한가운데서 시작. 사방에서 적이 온다', crowd: 1.1 },
-  escort: { name: '호송', icon: '⛟', note: '보급 수레를 끝까지 지켜 보내라', crowd: 1.15 },
+  ring: { name: '포위망', icon: '✦', note: '섬 한가운데서 시작. 사방에서 적이 온다', crowd: 1.4 },
+  escort: { name: '호송', icon: '⛟', note: '보급 수레를 끝까지 지켜 보내라', crowd: 1.4 },
 };
 export const MODE_LIST = Object.keys(MODES) as BattleMode[];
 export const MODE = {
