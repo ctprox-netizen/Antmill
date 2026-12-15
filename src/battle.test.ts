@@ -3,7 +3,7 @@ import { save, load } from './save.ts';
 import assert from 'node:assert/strict';
 import { linked, makeIsland, steps } from './island.ts';
 import { nextChapter, heroFace, offeredFace, nextHeroSquad, nextSquad, squadOf, SQUADS, campaignWon, learn, perkChoice, newArmy, rollStart, heroPower, promote, settle, hire, hireCost, rankOf, joinHero, PRISONERS, makeCamp, meet, canChoose, promotions, randomBand, type Army } from './army.ts';
-import { attack, lineOrder, fear, has, holdGround, matchPace, stop, hostFor, hitChance, setFormation, startSkirmish, startBattle, step, result, tileAt, order, hurt, sight, type Battle, type Unit } from './battle.ts';
+import { attack, clearQueue, queueOrder, lineOrder, fear, has, holdGround, matchPace, stop, hostFor, hitChance, setFormation, startSkirmish, startBattle, step, result, tileAt, order, hurt, sight, type Battle, type Unit } from './battle.ts';
 import { DIRS, key, rng, toWorld } from './hex.ts';
 import { REALM_EVENTS, REALM_ELITES, LATER_REALMS, HERO_LOOKS, HERO_NAMES, COUNTERS, BATTLE, HUTS, CAMPAIGN, GENERAL, GOAL, MORALE, REP, FIELD_LIST, FIELDS, FOES, HERO_PERKS, PERKS, PERK_LEVELS, HERO_LEVEL, foeTier, foeTiers, lineup, ORIGINS, PROMOTIONS, ROUTE, RAID, UNITS, MASTERY, finalKind, promoteXp, type Origin, type UnitKind } from './data.ts';
 import { choices, go, hostStage, makeRoute, realmOf, type Place } from './route.ts';
@@ -1874,4 +1874,26 @@ test('주술사 사냥: the shamans wait in from their graves, and a grave whose
   b.nextWave = b.t; step(b, 0.05);
   assert.equal(b.units.length, before, 'no more of the dead rise');
   assert.ok(b.wave > w || b.phase === 'over');
+});
+
+test('명령 예약: a queued order waits till the one before is done, then the group takes it up together', () => {
+  const army = start('coast', 1, 4);
+  army.gold = 1000;
+  while (army.soldiers.length < 4 && hire(army, village('coast')));
+  const b = startBattle(makeIsland(4, 'town'), army, 4); quiet(b);
+  const us = b.units.filter((u) => u.side === 'ally'), ids = us.map((u) => u.id);
+  const open = [...b.island.tiles.values()].filter((t) => !t.wall && !t.tree && t.ramp < 0 && t.h === b.island.camp.h).map(toWorld);
+  const c = toWorld(b.island.camp), far = (d: number) => open.sort((p, q) => Math.abs(Math.hypot(p.x - c.x, p.z - c.z) - d) - Math.abs(Math.hypot(q.x - c.x, q.z - c.z) - d))[0];
+  const first = { ...far(3) }, second = { ...far(6) };
+  order(b, ids, first);
+  queueOrder(b, ids, { kind: 'move', at: second });
+  step(b, 0.05);
+  assert.ok(us.every((u) => u.queue?.length === 1), 'still waiting while they walk to the first spot');
+  for (let t = 0; t < 30 && us.some((u) => u.queue?.length); t += 0.05) step(b, 0.05);
+  assert.ok(us.every((u) => !u.queue?.length), 'taken up once they got there');
+  const mid = { x: us.reduce((s, u) => s + u.post!.x, 0) / us.length, z: us.reduce((s, u) => s + u.post!.z, 0) / us.length };
+  assert.ok(Math.hypot(mid.x - second.x, mid.z - second.z) < 2.5, 'their posts are round the second spot');
+  queueOrder(b, ids, { kind: 'move', at: first });
+  clearQueue(b, ids);
+  assert.ok(us.every((u) => !u.queue?.length), 'an order given now drops what was waiting');
 });

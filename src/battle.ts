@@ -33,6 +33,7 @@ export interface Unit {
   hushUntil?: number; // a shaman struck lately cannot raise till then
   home?: { x: number; z: number }; // where a marked shaman waits
   huntGrave?: number; // 주술사 사냥: the grave a marked shaman keeps
+  queue?: Plan[]; // 명령 예약 (Shift): orders to take up one after another, each once the one before is done
   guard?: boolean; // 진지 돌파: a defender at its post (home), stirring only when the living come close
   band?: number; // 북방: the wave whose square it marches in, while the square holds
   slot?: { f: number; s: number }; // its place in that square: ahead (f) and to the side (s) of the square's centre front
@@ -1103,11 +1104,44 @@ function relicPace(b: Battle, u: Unit) {
 }
 const burnFor = (b: Battle) => (rel(b, 'pitch') ? 5 : 3);
 
+/** 명령 예약: an order kept for later. The same plan object is shared by everyone it was given to, so they take it up together. */
+export type Plan = { kind: 'move' | 'amove' | 'patrol' | 'attack' | 'line'; at?: { x: number; z: number }; foe?: Unit; a?: { x: number; z: number }; c?: { x: number; z: number }; pace?: boolean; readyAt?: number };
+/** Shift + an order: put it after whatever they are doing (and whatever they already have waiting). */
+export function queueOrder(b: Battle, ids: number[], plan: Plan) {
+  for (const u of b.units) if (ids.includes(u.id) && alive(u) && u.side === 'ally') (u.queue ??= []).push(plan);
+}
+/** An order given now: what was waiting is dropped. */
+export function clearQueue(b: Battle, ids: number[]) {
+  for (const u of b.units) if (ids.includes(u.id)) u.queue = undefined;
+}
+/** Done with its order: not walking to a post, not after a foe it was set on, not on a beat. */
+const settled = (u: Unit) => !u.march && !(u.target && alive(u.target)) && !u.patrol;
+/** Each plan at the head of a queue starts once everyone holding it is done (or most of them, a little after the first). */
+function runQueues(b: Battle) {
+  const heads = new Map<Plan, Unit[]>();
+  for (const u of b.units) if (u.side === 'ally' && alive(u) && u.queue?.length) { const p = u.queue[0]; heads.set(p, [...(heads.get(p) ?? []), u]); }
+  for (const [p, us] of heads) {
+    const ready = us.filter(settled).length;
+    if (!ready) continue;
+    p.readyAt ??= b.t;
+    if (ready < us.length && !(ready * 2 >= us.length && b.t - p.readyAt >= QUEUE_WAIT)) continue;
+    for (const u of us) u.queue!.shift();
+    const ids = us.map((u) => u.id);
+    if (p.pace) matchPace(b, ids, true);
+    if (p.kind === 'attack') { if (p.foe && alive(p.foe)) attack(b, ids, p.foe); }
+    else if (p.kind === 'line') lineOrder(b, ids, p.a!, p.c!);
+    else order(b, ids, p.at!, false, p.kind !== 'move', p.kind === 'patrol');
+  }
+}
+/** Seconds the first ones done wait for the rest of their group before a queued order goes on without the stragglers. */
+const QUEUE_WAIT = 3;
+
 export function step(b: Battle, dt: number) {
   if (b.phase === 'over' || dt <= 0) return;
   b.t += dt;
   b.dt = dt;
   waves(b);
+  runQueues(b);
   goalStep(b);
   if (b.mode) modeStep(b);
   const was = new Map(b.units.map((u) => [u, [u.x, u.z] as const]));

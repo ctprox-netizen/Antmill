@@ -15,7 +15,7 @@ import { EQUIPMENT, EQUIPMENT_LIST, EQUIPMENT_TIER_NAME, equipmentTierForRow, ty
 import { ICONS, PRIZE_ART, icon, iconAt, type IconName } from './icons.ts';
 import { rng } from './hex.ts';
 import { choices, commit, finished, go, unchoose, hostStage, isCombatPlace, realmOf, routeStage, type Place } from './route.ts';
-import { type Tactic, attack, lineOrder, goalState, modeState, holdGround, matchPace, stop, hostFor, type Host, order, readyStats, result, setFormation, startBattle, startSkirmish, step, type Battle, type Unit } from './battle.ts';
+import { type Tactic, attack, clearQueue, queueOrder, lineOrder, goalState, modeState, holdGround, matchPace, stop, hostFor, type Host, order, readyStats, result, setFormation, startBattle, startSkirmish, step, type Battle, type Unit } from './battle.ts';
 /** The title skirmish: how much more the dead host is worth than the band, for about even odds (found by simulation). */
 const SKIRMISH_EDGE = 1.45;
 import { Preview, View, kindColor, loadAssets, portrait } from './view.ts';
@@ -244,13 +244,6 @@ $('continue').onclick = () => {
   else if (saved.at === 'here' && p) p.type === 'village' ? showVillage(p) : p.type === 'camp' || p.type === 'event' ? showStop(p) : showSetup(true);
   else showMap();
 };
-// settings: the look of every panel (wood and brass, or parchment and ink), kept on this device
-const uiPick = () => { for (const b of $('ui-pick').querySelectorAll<HTMLElement>('button')) b.setAttribute('aria-checked', String(b.dataset.ui === document.documentElement.dataset.ui)); };
-for (const b of $('ui-pick').querySelectorAll<HTMLElement>('button')) b.onclick = () => {
-  document.documentElement.dataset.ui = b.dataset.ui!;
-  try { localStorage.setItem('isles-ui', b.dataset.ui!); } catch { /* storage blocked: this visit only */ }
-  uiPick();
-};
 // settings: which side the 부대 cards and the 명령 buttons stand on in a fight (a phone held in both hands)
 type Hand = 'left' | 'right';
 const handOf = (): Hand => { try { return localStorage.getItem('isles-hand') === 'right' ? 'right' : 'left'; } catch { return 'left'; } };
@@ -322,7 +315,7 @@ if ('__TAURI_INTERNALS__' in window) {
   void appScreen(true);
   addEventListener('focus', () => void appScreen(false)); // back from another program: hold the pointer again
 }
-$('settings-btn').onclick = () => { uiPick(); handPick(); glowPick(); winPick(); show('settings'); };
+$('settings-btn').onclick = () => { handPick(); glowPick(); winPick(); show('settings'); };
 $('map-home').onclick = () => showTitle(); // the run is saved: 이어하기 brings it back
 // Reliable manual PWA updates: explicitly activate the waiting worker, then reload on controller change.
 let swRegistration: ServiceWorkerRegistration | undefined;
@@ -483,9 +476,23 @@ $('share-copy').onclick = async () => {
 $('share-close').onclick = () => show('title');
 $('title-codex').onclick = () => { show('codex'); renderCodex(); };
 $('codex-close').onclick = () => show('title');
-$('notes-btn').onclick = () => {
-  $('notes-list').replaceChildren(...PATCH_NOTES.map((n) => el('article', { className: 'note' },
+// 패치 노트: a tab for each day (newest first); a day's tab holds every version shipped that day
+const noteDay = (d: string) => { const [, m, day] = d.split('-').map(Number); return `${m}월 ${day}일`; };
+function showNotesDay(d: string) {
+  for (const t of $('notes-days').querySelectorAll<HTMLElement>('button')) t.setAttribute('aria-selected', String(t.dataset.d === d));
+  $('notes-list').replaceChildren(...PATCH_NOTES.filter((n) => n.d === d).map((n) => el('article', { className: 'note' },
     el('h2', {}, `v${n.v}`), el('ul', {}, ...n.items.map((t) => el('li', {}, t))))));
+  $('notes-list').scrollTop = 0;
+}
+$('notes-btn').onclick = () => {
+  const days = [...new Set(PATCH_NOTES.map((n) => n.d))].sort().reverse();
+  $('notes-days').replaceChildren(...days.map((d) => {
+    const n = PATCH_NOTES.filter((x) => x.d === d).length;
+    const t = el('button', { type: 'button', role: 'tab', onclick: () => { sfx.ui('tab'); showNotesDay(d); } }, el('b', {}, noteDay(d)), el('small', {}, `${n}건`));
+    t.dataset.d = d;
+    return t;
+  }));
+  showNotesDay(days[0]);
   show('notes');
 };
 $('notes-close').onclick = () => show('title');
@@ -2082,7 +2089,7 @@ function renderCards() {
     el('button', { className: 'uc all', onclick: () => select(battle.units.filter((u) => u.side === 'ally' && !u.fallen).map((u) => u.id)) },
       el('span', { className: 'ic' }), el('span', { className: 'nm' }, '전체'), el('small', { id: 'sel-count' })),
     // a card for each squad with anyone in it, showing the kind most of it is
-    ...Array.from({ length: SQUADS }, (_, i) => i + 1).flatMap((q) => {
+    ...Array.from({ length: 9 }, (_, i) => i + 1).flatMap((q) => { // 1~3 from the roster; Ctrl + 숫자 makes more in the fight
       const us = allies.filter((u) => u.squad === q);
       if (!us.length) return [];
       const n = new Map<UnitKind, number>(); for (const u of us.filter((x) => !x.hero)) n.set(u.kind, (n.get(u.kind) ?? 0) + 1);
@@ -2623,11 +2630,13 @@ canvas.addEventListener('pointerup', (e) => {
   if (!pointers.size) { twoFinger = false; panning = false; boxing = false; box.hidden = true; lining = false; orderLine.hidden = true; }
   if (!p || wasTwo || wasPan) return;
   if (p.pointerType === 'mouse') {
-    if (aiming) { if (p.button === 0 && fighting && view.selected.size) command(e.clientX, e.clientY, aiming); aim(null); return; }
-    if (p.button === 2) { if (fighting && view.selected.size) { if (!(wasLine && lineCommand(p.sx, p.sy, e.clientX, e.clientY))) command(e.clientX, e.clientY); } return; }
+    // Shift: 명령 예약 (the order waits its turn) · 선택 추가/제외; Ctrl: 같은 병종 모두
+    const later = e.shiftKey, same = e.ctrlKey || e.metaKey;
+    if (aiming) { if (p.button === 0 && fighting && view.selected.size) command(e.clientX, e.clientY, aiming, later); if (!later) aim(null); return; }
+    if (p.button === 2) { if (fighting && view.selected.size) { if (!(wasLine && lineCommand(p.sx, p.sy, e.clientX, e.clientY, later))) command(e.clientX, e.clientY, undefined, later); } return; }
     if (p.button === 0) {
-      if (wasBox) boxSelect(p.sx, p.sy, e.clientX, e.clientY);
-      else selectAt(e.clientX, e.clientY);
+      if (wasBox) boxSelect(p.sx, p.sy, e.clientX, e.clientY, later);
+      else selectAt(e.clientX, e.clientY, later ? 'toggle' : same ? 'kind' : 'one');
       return;
     }
     return;
@@ -2643,10 +2652,11 @@ const allies = () => battle.units.filter((u) => u.side === 'ally' && !u.fallen);
 /** Pointer capture, when the browser allows it (not while the pointer is locked: the lock already sends everything to the canvas). */
 function capture(e: Element, id: number) { try { e.setPointerCapture(id); } catch { /* locked */ } }
 
-function boxSelect(x0: number, y0: number, x1: number, y1: number) {
+function boxSelect(x0: number, y0: number, x1: number, y1: number, add = false) {
   if (!fighting) return;
   const [l, r, t, b] = [Math.min(x0, x1), Math.max(x0, x1), Math.min(y0, y1), Math.max(y0, y1)];
-  select(allies().filter((u) => { const s = view.screenOf(u); return s.x >= l && s.x <= r && s.y >= t && s.y <= b; }).map((u) => u.id));
+  const inside = allies().filter((u) => { const s = view.screenOf(u); return s.x >= l && s.x <= r && s.y >= t && s.y <= b; }).map((u) => u.id);
+  select(add ? [...view.selected, ...inside] : inside); // Shift + 드래그: added to those already chosen
 }
 
 /** How far a screen point is from a figure: from the line between its feet and its head, so a tap on the head counts. */
@@ -2657,13 +2667,26 @@ function figureDist(u: Unit, x: number, y: number) {
 }
 const pickReach = () => (coarse ? 34 : 24); // beyond the body line: a fingertip is broader than a cursor
 
-function selectAt(x: number, y: number) {
+function selectAt(x: number, y: number, how: 'one' | 'toggle' | 'kind' = 'one') {
   if (!fighting) return;
   // Left-click is selection only on desktop: clicking an ally selects it, empty ground clears selection.
   let best: number | null = null, bd = pickReach();
   for (const u of allies()) { const d = figureDist(u, x, y); if (d < bd) { bd = d; best = u.id; } }
+  if (how === 'toggle') { // Shift + 클릭: in or out of the selection, the rest kept
+    if (best === null) return;
+    const ids = new Set(view.selected);
+    if (ids.has(best)) ids.delete(best); else ids.add(best);
+    return select([...ids]);
+  }
+  if (how === 'kind' && best !== null) { // Ctrl + 클릭: every ally of that kind in view (a hero is its own)
+    const one = battle.units.find((u) => u.id === best)!;
+    if (one.hero) return select([best]);
+    return select(allies().filter((u) => !u.hero && u.kind === one.kind && onScreen(u)).map((u) => u.id));
+  }
   select(best === null ? [] : [best]);
 }
+/** In the window's view (with a little margin), as a figure on screen. */
+function onScreen(u: Unit) { const p = view.screenOf(u); return p.x >= -20 && p.y >= -20 && p.x <= innerWidth + 20 && p.y <= innerHeight + 20; }
 
 function tap(x: number, y: number) {
   if (!fighting) return;
@@ -2687,8 +2710,22 @@ let lastGround = { x: 0, y: 0, t: -1e9 };
 type Aim = 'attack' | 'move' | 'patrol';
 // Two quick orders on the same spot make the second one 공격 이동; the Windows app leaves that to the A key alone
 const inApp = '__TAURI_INTERNALS__' in window;
-function command(x: number, y: number, mode?: Aim) {
+function command(x: number, y: number, mode?: Aim, later = false) {
   const foe = mode === 'move' || mode === 'patrol' ? null : foeAt(x, y);
+  if (later) { // Shift: 명령 예약 — taken up once what they are doing now is done
+    const ids = [...view.selected];
+    if (foe) { queueOrder(battle, ids, { kind: 'attack', foe, pace: paceOn }); view.showMarker(foe.x, foe.z, foe); }
+    else {
+      const hit = view.pick(x, y);
+      if (!hit) return false;
+      queueOrder(battle, ids, { kind: mode === 'attack' ? 'amove' : mode === 'patrol' ? 'patrol' : 'move', at: hit, pace: paceOn });
+      view.showMarker(hit.x, hit.z, undefined, mode !== 'attack' && mode !== 'patrol');
+    }
+    lastGround.t = -1e9;
+    ripple(x, y, foe ? 'foe' : 'later');
+    return true;
+  }
+  clearQueue(battle, [...view.selected]);
   if (foe) { attack(battle, [...view.selected], foe); view.showMarker(foe.x, foe.z, foe); lastGround.t = -1e9; }
   else {
     const hit = view.pick(x, y);
@@ -2704,9 +2741,11 @@ function command(x: number, y: number, mode?: Aim) {
   return true;
 }
 /** 선 대형: the line's two ends on the ground; the chosen allies spread along it, facing away from it toward the foe. */
-function lineCommand(x0: number, y0: number, x1: number, y1: number) {
+function lineCommand(x0: number, y0: number, x1: number, y1: number, later = false) {
   const a = view.pick(x0, y0), c = view.pick(x1, y1);
   if (!a || !c) return false;
+  if (later) { queueOrder(battle, [...view.selected], { kind: 'line', a, c, pace: paceOn }); view.showMarker((a.x + c.x) / 2, (a.z + c.z) / 2, undefined, true); ripple(x0, y0, 'later'); ripple(x1, y1, 'later'); return true; }
+  clearQueue(battle, [...view.selected]);
   matchPace(battle, [...view.selected], paceOn);
   lineOrder(battle, [...view.selected], a, c);
   view.showMarker((a.x + c.x) / 2, (a.z + c.z) / 2, undefined, true);
@@ -2782,7 +2821,7 @@ function toggleHold() {
   const ids = battle.units.filter((u) => view.selected.has(u.id) && !u.fallen && u.side === 'ally').map((u) => u.id);
   if (!ids.length) { sfx.ui('error'); toast('먼저 아군을 고르세요'); return; }
   const on = selectedHold() !== true;
-  holdGround(battle, ids, on);
+  clearQueue(battle, ids); holdGround(battle, ids, on);
   updateHud();
   toast(on ? `${ids.length}명 위치 사수` : `${ids.length}명 사수 해제`);
 }
@@ -2906,6 +2945,15 @@ addEventListener('keydown', (e) => {
   else if (/^f[1-5]$/.test(k) && !e.ctrlKey && !e.altKey) { // F1~F5: 진형 for whoever is selected
     e.preventDefault();
     applyForm(FORMATION_KEYS[Number(k.slice(1)) - 1]);
+  }
+  else if (/^[1-9]$/.test(e.code.replace('Digit', '')) && /^Digit[1-9]$/.test(e.code) && (e.ctrlKey || e.metaKey)) { // Ctrl + 1~9: 부대 지정
+    e.preventDefault();
+    const ids = allies().filter((u) => view.selected.has(u.id));
+    if (!ids.length) { sfx.ui('error'); toast('먼저 아군을 고르세요'); return; }
+    const q = Number(e.code.slice(5));
+    for (const u of ids) u.squad = q;
+    renderCards(); updateHud();
+    toast(`${q}부대 지정 · ${ids.length}명`);
   }
   else if (/^[1-9]$/.test(k)) {
     // 숫자 1~9는 장수/전체 카드가 아니라 해당 번호의 부대만 선택한다.
@@ -3035,7 +3083,7 @@ function aim(mode: Aim | null) {
 function stopSelected() {
   const ids = allies().filter((u) => view.selected.has(u.id)).map((u) => u.id);
   if (!ids.length) { sfx.ui('error'); toast('먼저 아군을 고르세요'); return; }
-  stop(battle, ids);
+  clearQueue(battle, ids); stop(battle, ids);
   toast(`${ids.length}명 정지`);
 }
 
