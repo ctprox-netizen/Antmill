@@ -6380,5 +6380,5 @@ body > #update-status:not(:empty) {
 
 /* PC: the boss's health along the bottom, just above the squad cards, clear of the 진형 cards and the ribbon at the top */
 @media (pointer: fine) and (min-width: 900px) {
-  #hud #boss-bar { top: auto !important; bottom: var(--boss-bar-bottom, 178px); z-index: 6; }
+  #hud #boss-bar { top: auto !important; bottom: var(--boss-bar-bottom, 172px); z-index: 6; }
 }
