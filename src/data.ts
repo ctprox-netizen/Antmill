@@ -113,7 +113,7 @@ export const UNITS: Record<UnitKind, UnitStats> = {
   spearRaider: { name: '창잡이', flees: true, antiCharge: true, hp: 50, dmg: 8, cooldown: 1.4, range: MELEE + 0.4, speed: 1.7, def: 2, note: '돌격 저지. 기병의 천적' },
   huscarl: { name: '족장 호위병', cleave: 1, shield: 0.5, hp: 88, dmg: 14, cooldown: 1.8, range: MELEE + 0.2, speed: 1.4, def: 5, note: '중갑 정예. 끝까지 싸움. 관통에 약함' },
   hornblower: { name: '뿔나팔수', flees: true, hp: 40, dmg: 4, cooldown: 1.6, range: MELEE, speed: 1.7, eva: 10, note: '근처 침략자 공격 빨라짐. 쓰러지면 무리가 흔들림' },
-  jarl: { name: '약탈자 족장', shield: 0.5, hp: 250, dmg: 18, cooldown: 1.7, range: MELEE + 0.3, speed: 1.5, def: 5, note: '장 보스. 함성과 방패 돌진, 배에서 증원' },
+  jarl: { name: '약탈자 족장', shield: 0.5, hp: 250, dmg: 18, cooldown: 1.7, range: MELEE + 0.3, speed: 1.5, def: 5, note: '장 보스. 함성·방패 돌진·도끼 투척·방패벽 호령, 배에서 증원' },
 };
 
 export const ORIGINS: Record<Origin, { name: string; recruit: UnitKind; blurb: string }> = {
@@ -252,6 +252,8 @@ export const FOES = {
   // tier 3 archers loose two arrows at once; tier 3 chargers charge again after every run-up
   // later chapters: the host is sized and tiered as if on island laterFrom + laterStep per step of the chapter, and hits harder
   laterFrom: 5, laterStep: 0.4, laterMight: 1.1,
+  // 극단 편성: this share of ordinary islands from this island on send one kind as this share of the host
+  lopsided: 0.08, lopsidedFrom: 3, lopsidedShare: 0.8,
   generalFirst: 0.9,
   generalPerTier: 0.08, // a general grows slower than its troops: it is already the strongest on the field // the general's health and damage while the dead are still tier 1 (the run's first boss)
   // each island leans its own way: one kind leads (+lead to its share), the others are scaled by a random factor in sway
@@ -438,7 +440,7 @@ export const FORMATION_LIST = Object.keys(FORMATIONS) as Formation[];
 export const FORMATION_KEYS: Formation[] = ['base', 'square', 'wideSquare', 'wedge', 'wall'];
 export const FORM = {
   gap: 0.78, rank: 0.78, // 방패벽: side by side, rank behind rank
-  wideGap: 1.3, // 넓은 방진: side to side and rank to rank
+  wideGap: 1.9, // 넓은 방진: side to side and rank to rank
   wedgeGap: 0.85, wedgeSpeed: 1.1, wedgeHit: 1.2, // 돌파: spacing in the wedge; its march speed; its first blow on arrival
   looseGap: 2.0, // 산개: this far apart side to side, a little less front to back
   freeReach: 3.3, // 자유: a group spread wider than this is drawn in to it

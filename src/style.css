@@ -6299,3 +6299,39 @@ body > #update-status:not(:empty) {
 @media (min-width: 900px) and (min-height: 640px) and (max-height: 819px) {
   [data-ui="wood"] #village.road-event #village-hire .event-choice-mark[class*="ev-ic-"] { width: 58px; height: 58px; left: 6px; }
 }
+.unit-card .boss-skills { margin-top: 6px; padding: 6px 8px; border: 1px solid #8a2c22; border-radius: 6px; background: rgba(90, 20, 14, .25); }
+.unit-card .boss-skills > b { display: block; color: #e8a080; font-size: 12px; margin-bottom: 2px; }
+.unit-card .boss-skill strong { color: #f0c27a; }
+
+/* PC title screen: one centred column — crest, name, the two main actions, a 2×2 block of the rest, then patch notes,
+   update and quit across the full width, so no cell sits empty and nothing hangs off to one side. */
+#title-quit { display: block; }
+#title-quit[hidden] { display: none; }
+@media (min-width: 900px) and (min-height: 600px) {
+  #title .title-card {
+    left: max(6vw, env(safe-area-inset-left)); top: 50%; transform: translateY(-50%);
+    width: clamp(400px, 30vw, 460px); padding: 30px 34px 26px; text-align: center;
+  }
+  #title .title-card::before { text-align: center; margin-bottom: 14px; font-size: 11px; letter-spacing: .32em; }
+  #title #title-emblem { width: 112px; height: 112px; margin: 0 auto 12px; }
+  #title #title-name { text-align: center; font-size: clamp(60px, 5vw, 78px); }
+  #title .title-sub { margin: 6px 0 22px; text-align: center; letter-spacing: .3em; }
+  #title nav { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; width: 100%; }
+  #title nav button, #title nav button:not(#update-check) {
+    display: flex; flex-direction: column; align-items: center; justify-content: center;
+    width: 100%; min-height: 50px; padding: 8px 14px; font-size: 17px; text-align: center; white-space: nowrap;
+  }
+  #title nav button::after { display: none; }
+  #title nav #continue, #title nav #new-run { min-height: 56px; font-size: 18px; }
+  #title nav #continue[hidden] { display: none; }
+  #title nav #continue[hidden] + #new-run { grid-column: 1 / -1; }
+  #title nav #notes-btn { grid-column: 1 / -1; }
+  #title .title-update { margin-top: 10px; }
+  #title .title-update #update-check { min-height: 44px; font-size: 15px; }
+  #title #title-quit {
+    width: 100%; min-height: 44px; margin-top: 10px; font-size: 15px; font-weight: 700;
+    border: 1px solid rgba(190, 96, 72, .55); border-radius: 6px; color: #f0d2c4;
+    background: linear-gradient(180deg, rgba(110, 42, 32, .85), rgba(66, 26, 22, .95));
+  }
+  #title #title-quit:hover { filter: brightness(1.15); }
+}

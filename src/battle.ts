@@ -208,7 +208,7 @@ const tac = (b: Pick<Battle, 'tactics'>, t: Tactic) => !!b.tactics?.includes(t);
 export interface Feature { kind: FeatureKind; x: number; z: number; turn: number; parts: { x: number; z: number; r: number }[] }
 
 /** The dead an island will send, decided before the army sets out: what the map scouts and the fight then brings. */
-export interface Host { waves: UnitKind[][]; tiers: number[][] }
+export interface Host { waves: UnitKind[][]; tiers: number[][]; lopsided?: UnitKind }
 /**
  * Who rises on the nth island of a field. Each island leans its own way: one kind of the dead leads (its share
  * raised by FOES.lead) and the rest are shuffled about (×FOES.sway), so no two islands ask for the same answer.
@@ -225,6 +225,15 @@ export function hostFor(field: Field, n: number, seed: number, boss = false, eli
     const now = mix.reduce((a, [, v]) => a + v, 0);
     mix = mix.map(([k, v]): [UnitKind, number] => [k, (v * Math.min(1, total + FOES.lead / 2)) / now]);
   }
+  // 극단 편성: now and then an ordinary island sends almost nothing but one kind (its own draw, so the rest stays as it was)
+  const odd = rng(seed * 4241 + 5);
+  let lopsided: UnitKind | undefined;
+  if (!kind && !boss && !goal && n >= FOES.lopsidedFrom && mix.length > 1 && odd() < FOES.lopsided) {
+    const pick = mix.filter(([k]) => k !== R.filler);
+    lopsided = (pick.length ? pick : mix)[Math.floor(odd() * (pick.length || mix.length))][0];
+    const rest = mix.filter(([k]) => k !== lopsided), sum = rest.reduce((a, [, v]) => a + v, 0) || 1;
+    mix = [[lopsided, FOES.lopsidedShare], ...rest.map(([k, v]): [UnitKind, number] => [k, (v / sum) * (1 - FOES.lopsidedShare)])];
+  }
   const stageCrowd = n <= 2 ? 1 : n <= 4 ? 0.9 : n <= 6 ? 0.95 : 1; // keep the opening readable, then steadily restore full enemy numbers
   const waves = wavesFor(n).map((c) => Math.max(1, Math.round(c * FOES.count * stageCrowd * foeGrowth(grown) * (FIELDS[field].crowd ?? 1) * (elite ? ROUTE.eliteCrowd : boss ? ROUTE.bossCrowd : goal ? GOAL.crowd[goal] : mode ? MODES[mode].crowd : 1)))).map((count) => {
     const kinds: UnitKind[] = [];
@@ -236,7 +245,7 @@ export function hostFor(field: Field, n: number, seed: number, boss = false, eli
   if (boss) waves[waves.length - 1].push(R.boss);
   const tiers = waves.map((w) => w.map(() => Math.min(3, foeTier(n, mixRand) + (elite ? 1 : 0))));
   if (kind) { waves[waves.length - 1].push(kind.captain); tiers[tiers.length - 1].push(3); }
-  return { waves, tiers };
+  return lopsided ? { waves, tiers, lopsided } : { waves, tiers };
 }
 
 /** `host`: the dead as scouted (hostFor); by default drawn from the seed. */
