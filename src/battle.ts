@@ -32,6 +32,7 @@ export interface Unit {
   raisedBy?: number; // the shaman that called it back up: it falls again when that shaman does
   hushUntil?: number; // a shaman struck lately cannot raise till then
   home?: { x: number; z: number }; // where a marked shaman waits
+  huntGrave?: number; // 주술사 사냥: the grave a marked shaman keeps
   guard?: boolean; // 진지 돌파: a defender at its post (home), stirring only when the living come close
   band?: number; // 북방: the wave whose square it marches in, while the square holds
   slot?: { f: number; s: number }; // its place in that square: ahead (f) and to the side (s) of the square's centre front
@@ -479,9 +480,13 @@ function setGoal(b: Battle, goal: GoalKind, r: () => number) {
   if (goal === 'hunt') { // three shamans, marked, wait back at the graves behind the wall of the dead
     const tier = Math.max(...b.tiers.flat(), 1);
     for (let i = 0; i < 3; i++) {
-      const g = graves[i % graves.length], u = addUnit(b, 'enemy', b.realm === 'dead' ? 'shaman' : 'hornblower', g, false, 0, FOES.tierPower ** (tier - 1) * 1.5 * FOES.might);
-      u.tier = tier; u.marked = true; u.home = toWorld(g);
-      place(b, u, u.x + Math.cos(i * 2.1) * 0.6 + (r() - 0.5) * 0.2, u.z + Math.sin(i * 2.1) * 0.6);
+      const gi = i % graves.length, g = graves[gi], u = addUnit(b, 'enemy', b.realm === 'dead' ? 'shaman' : 'hornblower', g, false, 0, FOES.tierPower ** (tier - 1) * GOAL.huntPower * FOES.might);
+      u.tier = tier; u.marked = true; u.huntGrave = gi;
+      // it waits part of the way in from its grave, on open ground of the same island the army can walk to
+      const gw = toWorld(g), cw = toWorld(b.island.camp), want = { x: cw.x + (gw.x - cw.x) * GOAL.huntAt, z: cw.z + (gw.z - cw.z) * GOAL.huntAt };
+      const spot = GOAL.huntAt >= 1 ? g : [...b.island.tiles.values()].filter((t) => !t.wall && !t.tree && t.ramp < 0 && dist(t, b.island.camp) >= 4).reduce((m, t) => { const w = toWorld(t), v = toWorld(m); return Math.hypot(w.x - want.x, w.z - want.z) < Math.hypot(v.x - want.x, v.z - want.z) ? t : m; }, g);
+      u.home = toWorld(spot);
+      place(b, u, u.home.x + Math.cos(i * 2.1) * 0.6 + (r() - 0.5) * 0.2, u.home.z + Math.sin(i * 2.1) * 0.6);
     }
   }
   if (goal === 'hold') { // the chapel stands halfway between the camp and the graves
@@ -790,6 +795,10 @@ function bandMarch(b: Battle, u: Unit, dt: number): boolean {
 
 /** The next wave climbs out of its grave on the far side and comes straight for the army. */
 function rise(b: Battle) {
+  if (b.goal === 'hunt' && GOAL.huntSilence) { // 주술사 사냥: a grave whose shaman is down stays still
+    const keep = (gi: number) => b.units.some((u) => u.marked && alive(u) && u.huntGrave === gi);
+    if (!wavePoints(b, b.wave).some(keep)) { b.wave++; b.nextWave = b.t + BATTLE.waveEvery; return; }
+  }
   const points = wavePoints(b, b.wave), gi = points[0], g = b.island.graves[gi], c = toWorld(b.island.camp);
   const boats = b.realm !== 'dead', sail = b.goal === 'seal' ? 0 : RAID.sail; // the boats to burn lie at the landings from the start
   if (boats) for (const p of points) b.events.push({ type: 'land', grave: p, sail });
