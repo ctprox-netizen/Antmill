@@ -1303,15 +1303,19 @@ test('사기: falls bring it down to 흔들림 and 동요, a hero near steadies;
   hurt(b, lead, 1e6, hero, false, true);
   const near = b.units.filter((u) => u.side === 'enemy' && !u.fallen && u.wave === lead.wave && Math.hypot(u.x - lead.x, u.z - lead.z) <= MORALE.dazeReach);
   assert.ok(near.length && near.every((u) => (u.dazeUntil ?? 0) > b.t && u.stun > 0));
-  // a boss island: the general's fall ends the battle, whoever else still stands
+  // a boss island: the general's fall is not the end; the battle is won only once every foe is down
   const boss = startBattle(makeIsland(6), start('coast', 1, 6), 6, true);
   boss.wave = boss.waves.length - 1; boss.nextWave = 0; step(boss, 0.01);
   const gen = boss.units.find((u) => u.kind === 'general')!;
   gen.rising = 0;
-  hurt(boss, gen, 1e7, boss.units.find((u) => u.hero)!, false, true);
+  const bossHero = boss.units.find((u) => u.hero)!;
+  hurt(boss, gen, 1e7, bossHero, false, true);
+  step(boss, 0.05);
+  assert.notEqual(boss.phase, 'over', 'the general down, the rest still stand');
+  assert.ok(boss.units.some((u) => u.side === 'enemy' && !u.fallen));
+  for (const u of boss.units) if (u.side === 'enemy' && !u.fallen) hurt(boss, u, 1e7, bossHero, false, true);
   step(boss, 0.05);
   assert.equal(boss.won, true);
-  assert.ok(boss.units.every((u) => u.side === 'ally' || u.fallen));
 });
 
 test('출신 평판: hiring raises it (a win does not); 호의 hires cheaper', () => {
