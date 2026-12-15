@@ -448,3 +448,4 @@ The formation is set with a 진형 button beside 전체 in the battle cards, for
 - 0.143.1 세력 문장 그림 6장(해안 도시·산악 부족·숲 민족·피오르 영주가·망자·침략자)을 투명 배경 256px PNG로 `public/assets/crests/`에 넣었다. 도감 탭 문장 32px, 모병판 문장은 칸 높이의 52%(최대 84px).
 - 0.143.2 도감 탭 문장 `vertical-align: -2px`로 버튼 세로 가운데(측정 오차 1px).
 - 0.143.3 도감 세력 탭(#codex-sub)은 flex 왼쪽 정렬: 문장 32px + 10px 간격 + 이름, 왼쪽 여백 16px.
+- 0.143.4 왼쪽 정렬을 문장이 들어간 모든 탭 버튼(`button:has(> img.tab-crest)`)으로 넓혔다: 도감 아군·적군 탭, 병종 트리 탭.
