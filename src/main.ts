@@ -2,7 +2,7 @@
 import qrcode from 'qrcode-generator';
 import { registerSW } from 'virtual:pwa-register';
 import { PATCH_NOTES } from './patchnotes';
-import { HERO_LOOKS, BATTLE, COUNTERS, SHORT, type GoalKind, type EliteKind, CAMP, CAMPAIGN, HUTS, ELITES, EVENTS, FORMATIONS, FORMATION_LIST, GOALS, GOAL, MORALE, REP, type Formation, type Origin, FIELDS, FIELD_LIST, musterFor, foeTiers, lineup, HERO_LEVEL, FOES, WAVES, ORIGINS, PEOPLES, capsAt, growthStep, PERKS, PERK_LEVELS, HERO_PERKS, PROMOTIONS, REALMS, RELICS, RELIC_DROP, RELIC_LIST, ROUTE, UNITS, MASTERY, finalKind, promoteCost, type Field, type Perk, type RelicId, type UnitKind } from './data.ts';
+import { HERO_LOOKS, BATTLE, COUNTERS, SHORT, type GoalKind, type EliteKind, CAMP, CAMPAIGN, HUTS, ELITES, EVENTS, FORMATIONS, FORMATION_LIST, GOALS, GOAL, MODES, MORALE, REP, type Formation, type Origin, FIELDS, FIELD_LIST, musterFor, foeTiers, lineup, HERO_LEVEL, FOES, WAVES, ORIGINS, PEOPLES, capsAt, growthStep, PERKS, PERK_LEVELS, HERO_PERKS, PROMOTIONS, REALMS, RELICS, RELIC_DROP, RELIC_LIST, ROUTE, UNITS, MASTERY, finalKind, promoteCost, type Field, type Perk, type RelicId, type UnitKind } from './data.ts';
 import { makeIsland } from './island.ts';
 import {
   HERO_POOL, campaignWon, canHire, heroPower, heroesLeft, hire, joinHero, learn, newArmy, nextChapter, perkChoice, promote, promotions, nextXp, randomBand,
@@ -15,7 +15,7 @@ import { EQUIPMENT, EQUIPMENT_LIST, EQUIPMENT_TIER_NAME, equipmentTierForRow, ty
 import { ICONS, PRIZE_ART, icon, iconAt, type IconName } from './icons.ts';
 import { rng } from './hex.ts';
 import { choices, commit, finished, go, unchoose, hostStage, isCombatPlace, realmOf, routeStage, type Place } from './route.ts';
-import { attack, goalState, holdGround, matchPace, stop, hostFor, type Host, order, readyStats, result, setFormation, startBattle, startSkirmish, step, type Battle, type Unit } from './battle.ts';
+import { attack, goalState, modeState, holdGround, matchPace, stop, hostFor, type Host, order, readyStats, result, setFormation, startBattle, startSkirmish, step, type Battle, type Unit } from './battle.ts';
 /** The title skirmish: how much more the dead host is worth than the band, for about even odds (found by simulation). */
 const SKIRMISH_EDGE = 1.45;
 import { Preview, View, kindColor, loadAssets, portrait } from './view.ts';
@@ -654,7 +654,7 @@ const here = (): Place | null => (army.route.row < 0 ? null : army.route.rows[ar
 const hostAt = (row: number, col: number): Host | null => {
   const p = army.route.rows[row]?.[col];
   if (!p?.field || !['battle', 'elite', 'goal', 'boss'].includes(p.type)) return null;
-  return hostFor(p.field, hostStage({ chapter: army.route.chapter, row }), runSeed * 97 + 1009 * (row + 1) + 31 * col + army.route.chapter * 7, p.type === 'boss', p.elite ?? p.type === 'elite', p.goal, realmOf(army.route), growthStep(army.route.chapter, row));
+  return hostFor(p.field, hostStage({ chapter: army.route.chapter, row }), runSeed * 97 + 1009 * (row + 1) + 31 * col + army.route.chapter * 7, p.type === 'boss', p.elite ?? p.type === 'elite', p.goal, realmOf(army.route), growthStep(army.route.chapter, row), p.mode);
 };
 const hostHere = () => (army.route.row < 0 ? null : hostAt(army.route.row, army.route.col));
 /** Every kind in it, most first: "돌격 4·방패 2·병사 3". */
@@ -1058,7 +1058,7 @@ function drawMap() {
     if (ri < r.row || (ri === r.row && i !== r.col)) g.classList.add('past');
     if (ri < r.row && r.trail[ri] === i) g.classList.add('been');
     const name = r.row < 0 && ri === 0 ? `${fieldName(p.field!)} 상륙지` : p.type === 'village' ? `${ORIGINS[p.origin!].name} 마을` : p.type === 'boss' ? `${bossName()} · ${fieldName(p.field!)}`
-      : p.type === 'elite' ? `정예 · ${eliteName(p.elite!)}` : p.type === 'camp' ? '야영지' : p.goal ? goalName(p.goal)
+      : p.type === 'elite' ? `정예 · ${eliteName(p.elite!)}` : p.type === 'camp' ? '야영지' : p.goal ? goalName(p.goal) : p.mode ? `${MODES[p.mode].name} · ${fieldName(p.field!)}`
       : p.event === 'merchant' ? '행상인' : p.event === 'ruins' ? '버려진 진지' : p.type === 'event' ? '갈림길' : fieldName(p.field!);
     const firstLanding = r.row < 0 && ri === 0;
     if (firstLanding) g.classList.add('landing');
@@ -1080,12 +1080,14 @@ function drawMap() {
     const artFile = realmOf(r) !== 'dead' && (/^(landing|boss|goal-|event$|battle$|elite$)/.test(art)) ? `${art}-${realmOf(r)}` : art;
     const side = p.type === 'boss' ? rad * 1.5 : (rad - 4 * big) * 1.44; // inside the coin's face, not over its rim
     const picture = `<image class="map-art" href="${MAP_ART}${artFile}.webp" x="${(x - side / 2).toFixed(1)}" y="${(y - side / 2).toFixed(1)}" width="${side.toFixed(1)}" height="${side.toFixed(1)}"/>`;
-    g.innerHTML = `<title>${name}</title>${waxSeal}${spikes}${nodeShape}${picture}` + (been ? `<g class="been-mark"><circle cx="${(x + rad * 0.62).toFixed(1)}" cy="${(y + rad * 0.58).toFixed(1)}" r="${(rad * 0.34).toFixed(1)}"/>${iconAt('check', x + rad * 0.62, y + rad * 0.58, rad * 0.46)}</g>` : '');
+    // 전투 유형: a small gold badge with its mark at the coin's upper right
+    const badge = p.mode && !been ? `<g class="mode-badge"><circle cx="${(x + rad * 0.66).toFixed(1)}" cy="${(y - rad * 0.6).toFixed(1)}" r="${(rad * 0.36).toFixed(1)}"/><text x="${(x + rad * 0.66).toFixed(1)}" y="${(y - rad * 0.6 + rad * 0.02).toFixed(1)}" style="font-size:${(rad * 0.4).toFixed(1)}px">${MODES[p.mode].icon}</text></g>` : '';
+    g.innerHTML = `<title>${name}</title>${waxSeal}${spikes}${nodeShape}${picture}${badge}` + (been ? `<g class="been-mark"><circle cx="${(x + rad * 0.62).toFixed(1)}" cy="${(y + rad * 0.58).toFixed(1)}" r="${(rad * 0.34).toFixed(1)}"/>${iconAt('check', x + rad * 0.62, y + rad * 0.58, rad * 0.46)}</g>` : '');
     if (reachable) g.setAttribute('filter', 'url(#mglow)');
     // Node names stay in the selected-place panel; keep the map itself icon-only.
     const nodeLabel = firstLanding ? '상륙지' : p.type === 'boss' ? (realmOf(r) === 'dead' ? '장군' : '족장') : p.goal ? goalName(p.goal)
       : p.type === 'elite' ? '정예' : p.type === 'village' ? '마을' : p.type === 'camp' ? '야영지'
-      : p.type === 'event' ? (p.event === 'merchant' ? '행상인' : p.event === 'ruins' ? '폐허' : '사건') : '전투';
+      : p.type === 'event' ? (p.event === 'merchant' ? '행상인' : p.event === 'ruins' ? '폐허' : '사건') : p.mode ? MODES[p.mode].name : '전투';
     // the next places are scouted: their whole host is known (the island number is certain only for them)
     const host = reachable || (current && isCombatPlace(p) && !p.cleared) ? hostAt(ri, i) : null;
     // The footer is deliberately minimal: place name, enemy unit portraits, and the move action.
@@ -1099,7 +1101,7 @@ function drawMap() {
     const describe = () => {
       $('map-gold').hidden = false;
       const detailLine = `${nodeLabel} · ${p.field ? fieldName(p.field) : p.type === 'village' ? ORIGINS[p.origin!].name : p.type === 'elite' ? eliteName(p.elite!) : p.type === 'event' ? EVENTS[p.event!].name : '경로 정보'}`;
-      const nameplate = el('div', { className: 'map-place-copy' }, el('b', {}, name), el('small', {}, detailLine));
+      const nameplate = el('div', { className: 'map-place-copy' }, el('b', {}, name), el('small', {}, detailLine), ...(p.mode ? [el('small', { className: 'mode-note' }, MODES[p.mode].note)] : []));
       const models = el('div', { className: 'map-host-models', ariaLabel: '출전 병종' });
       if (host) for (const [kind, count] of hostCount(host)) {
         const model = el('button', { type: 'button', className: 'map-host-model', title: `${UNITS[kind].name} 정보 보기`, ariaLabel: `${UNITS[kind].name} ${count}명 정보 보기` },
@@ -1579,7 +1581,7 @@ function showSetup(battleNext: boolean) {
   picked = null;
   beforeBattle = battleNext;
   if (battleNext) {
-    battle = startBattle(makeIsland(islandSeed(), here()?.field ?? 'coast', routeStage(army.route) <= 3, REALMS[realmOf(army.route)].landing), army, islandSeed(), here()?.type === 'boss', here()?.elite ?? here()?.type === 'elite', here()?.goal, hostHere() ?? undefined);
+    battle = startBattle(makeIsland(islandSeed(), here()?.field ?? 'coast', routeStage(army.route) <= 3, REALMS[realmOf(army.route)].landing, here()?.mode), army, islandSeed(), here()?.type === 'boss', here()?.elite ?? here()?.type === 'elite', here()?.goal, hostHere() ?? undefined, here()?.mode);
     view.show(battle);
   }
   show('setup');
@@ -1860,9 +1862,10 @@ function renderGearShelf() {
 function renderSetup() {
   const boss = here()?.type === 'boss', elite = here()?.type === 'elite';
   const goal = here()?.goal;
-  const warn = boss ? `${bossName()}이 온다` : elite ? '정예' : goal ? `${GOALS[goal].icon} ${goalName(goal)}` : '';
+  const mode = here()?.mode;
+  const warn = boss ? `${bossName()}이 온다` : elite ? '정예' : goal ? `${GOALS[goal].icon} ${goalName(goal)}` : mode ? `${MODES[mode].icon} ${MODES[mode].name}` : '';
   $('setup-title').innerHTML = beforeBattle
-    ? `<span class="plaque">${army.island}번째 섬 · ${fieldName(here()!.field!)}</span>${warn ? `<span class="isle-tag">${warn}</span>` : ''}<small class="note">${FIELDS[here()!.field!].note}</small>`
+    ? `<span class="plaque">${army.island}번째 섬 · ${fieldName(here()!.field!)}</span>${warn ? `<span class="isle-tag">${warn}</span>` : ''}<small class="note">${mode && !goal && !boss && !elite ? MODES[mode].note : FIELDS[here()!.field!].note}</small>`
     : `<span class="plaque">부대</span><small class="note">평판 ${PEOPLES.map((o) => `${people(o)} ${REP.names[rankOf(army, o)]}`).join(' · ')}</small>`;
   $('gold').innerHTML = purse();
   $('start').hidden = !beforeBattle;
@@ -1988,7 +1991,7 @@ $('start').onclick = () => {
   commit(army.route); keep('here');
   beforeFight = freeze(army);
   $('retreat-flag').hidden = false;
-  battle = startBattle(makeIsland(islandSeed(), here()?.field ?? 'coast', army.island <= 3, REALMS[realmOf(army.route)].landing), army, islandSeed(), here()?.type === 'boss', here()?.elite ?? here()?.type === 'elite', here()?.goal, hostHere() ?? undefined);
+  battle = startBattle(makeIsland(islandSeed(), here()?.field ?? 'coast', army.island <= 3, REALMS[realmOf(army.route)].landing, here()?.mode), army, islandSeed(), here()?.type === 'boss', here()?.elite ?? here()?.type === 'elite', here()?.goal, hostHere() ?? undefined, here()?.mode);
   view.show(battle);
   show('hud');
   hudRelics();
@@ -2068,9 +2071,9 @@ function updateHud() {
     $('boss-bar').querySelector('span')!.style.width = `${(gen.hp / gen.maxHp) * 100}%`;
   }
   // a goal island shows how the task stands in the banner itself (the small line is hidden on a phone)
-  $('isle').querySelector('b')!.textContent = testing ? '테스트 전투' : tutorial ? '튜토리얼' : `${b.n}번째 섬 · ${b.goal ? goalState(b).text : fieldName(b.island.field)}`;
-  $('isle').classList.toggle('keep', !!b.goal && !testing && !tutorial); // a goal island's ribbon tells how the task stands, so it stays
-  $('isle').querySelector('small')!.textContent = b.goal ? goalNote(b.goal) : `웨이브 ${b.wave} / ${b.waves.length}`;
+  $('isle').querySelector('b')!.textContent = testing ? '테스트 전투' : tutorial ? '튜토리얼' : `${b.n}번째 섬 · ${b.goal ? goalState(b).text : b.mode ? modeState(b).text : fieldName(b.island.field)}`;
+  $('isle').classList.toggle('keep', !!(b.goal || b.mode) && !testing && !tutorial); // a goal island's ribbon tells how the task stands, so it stays
+  $('isle').querySelector('small')!.textContent = b.goal ? goalNote(b.goal) : b.mode ? MODES[b.mode].note : `웨이브 ${b.wave} / ${b.waves.length}`;
   for (const id of view.selected) if (b.units.find((u) => u.id === id)?.fallen) view.selected.delete(id);
   for (const c of document.querySelectorAll<HTMLElement>('#cards .uc[data-g], #hero-panel [data-g]')) {
     const us = cardUnits(c.dataset.g!);
@@ -2298,7 +2301,7 @@ $('retreat-restart').onclick = () => {
   if (!beforeFight) return;
   army = thaw(beforeFight);
   chargeTold = false;
-  battle = startBattle(makeIsland(islandSeed(), here()?.field ?? 'coast', army.island <= 3, REALMS[realmOf(army.route)].landing), army, islandSeed(), here()?.type === 'boss', here()?.elite ?? here()?.type === 'elite', here()?.goal, hostHere() ?? undefined);
+  battle = startBattle(makeIsland(islandSeed(), here()?.field ?? 'coast', army.island <= 3, REALMS[realmOf(army.route)].landing, here()?.mode), army, islandSeed(), here()?.type === 'boss', here()?.elite ?? here()?.type === 'elite', here()?.goal, hostHere() ?? undefined, here()?.mode);
   view.show(battle);
   retreatMenu.hidden = true;
   show('hud');
@@ -2402,13 +2405,13 @@ function finish(won: boolean) {
   const steps: (() => void)[] = [];
   const page = (head: string, ...kids: Node[]) => { title.textContent = head; body.replaceChildren(...kids); body.classList.remove('enter'); void body.offsetWidth; body.classList.add('enter'); };
   steps.push(() => {
-    if (!won) return page(battle.shrine && battle.shrine.hp <= 0 ? '성당 함락' : '패배',
+    if (!won) return page(battle.shrine && battle.shrine.hp <= 0 ? (battle.mode === 'escort' ? '수레 파괴' : '성당 함락') : '패배',
       el('p', { className: 'lost' }, beforeFight ? '병력은 싸움 전 그대로 남는다' : '원정이 끝났다'));
     const kills = [...res.kills.values(), ...res.heroKills.values()].reduce((a, b) => a + b, 0);
     const prize = (cls: string, art: string, n: string, label: string) =>
       el('div', { className: `prize ${cls}` }, el('span', { className: 'art', innerHTML: art }), el('b', {}, n), el('small', {}, label));
     const line = (cls: string, ...kids: (Node | string)[]) => el('p', { className: cls }, ...kids);
-    page(done ? `${army.route.chapter}장 클리어!` : battle.boss ? `${bossName()} 격파` : battle.goal ? `${goalName(battle.goal)} 성공` : `승리 · ${battle.n}번째 섬`,
+    page(done ? `${army.route.chapter}장 클리어!` : battle.boss ? `${bossName()} 격파` : battle.goal ? `${goalName(battle.goal)} 성공` : battle.mode ? `${MODES[battle.mode].name} 성공` : `승리 · ${battle.n}번째 섬`,
       el('div', { className: 'prizes' },
         prize('gold', PRIZE_ART.gold, `+${rep.gold}`, '획득 금화'),
         prize('kills', PRIZE_ART.kills, String(kills), '처치한 적'),

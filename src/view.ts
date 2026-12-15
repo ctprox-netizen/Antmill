@@ -3,11 +3,11 @@ import * as THREE from 'three';
 import { GLTFLoader, type GLTF } from 'three/addons/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { BATTLE, DIRECT_FIRE, GENERAL, GOAL, PERKS, RAID, REALMS, UNITS, type Realm, type UnitKind } from './data.ts';
+import { BATTLE, DIRECT_FIRE, GENERAL, GOAL, MODE, PERKS, RAID, REALMS, UNITS, type Realm, type UnitKind } from './data.ts';
 import { Figure, setUnitModel } from './figure.ts';
 import { DIRS, TILE, fromWorld, key, ring, toWorld } from './hex.ts';
 import { linked, propAt, type Island, type Tile } from './island.ts';
-import type { Battle, Unit } from './battle.ts';
+import { wavePoints, type Battle, type Unit } from './battle.ts';
 
 const MODELS = ['trees', 'tree', 'rock'] as const;
 // sculpted soldiers (public/models/units/<kind>.glb): these kinds are drawn from them instead of built shapes
@@ -97,6 +97,9 @@ export class View {
   private fans: { mesh: THREE.Mesh; u: Battle['units'][number]; t: number }[] = []; // the general's swing, marked on the ground while the axe goes up
   // health bars drawn as page elements over the canvas: crisp text at any zoom (allies; enemies get a thin line)
   private huts: THREE.Group[] = []; // 오두막, by b.huts index
+  private cart: THREE.Group | null = null; // 호송: the supply cart, rolled along with b.shrine
+  private cartRing: THREE.Mesh | null = null; // ...and the ground it must be stood within to roll
+  private flagRing: { fill: THREE.Mesh; rim: THREE.Mesh } | null = null; // 진지 돌파: a gold disc fills as the banner is taken
   private called = new Map<string, number>(); // 상성 callouts: when each unit last had each word
   private clock = 0;
   private tags = new Map<string, { el: HTMLElement; fill: HTMLElement; text: HTMLElement; shown: string }>();
@@ -254,6 +257,9 @@ export class View {
     this.ground = null;
     this.huts = [];
     this.seals = [];
+    this.cart = null;
+    this.cartRing = null;
+    this.flagRing = null;
   }
 
   /** Fog meshes share one geometry per wave but own their materials. */
@@ -338,7 +344,24 @@ export class View {
     }
     this.ground = terrain(b.island, b.realm);
     this.world.add(this.ground, ...scatter(b.island, b.realm !== 'dead'), mudPools(b.island), ...buildings(b.island));
-    if (b.shrine) this.world.add(chapel(b.island, b.shrine));
+    if (b.shrine && b.cart) {
+      this.cart = cart(b.island, b.shrine); this.world.add(this.cart);
+      this.cartRing = new THREE.Mesh(new THREE.RingGeometry(MODE.cartNear - 0.07, MODE.cartNear, 48).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: GOLD, transparent: true, opacity: 0.45, depthWrite: false }));
+      this.cartRing.userData.noMirror = true;
+      this.world.add(this.cartRing);
+    }
+    else if (b.shrine) this.world.add(chapel(b.island, b.shrine));
+    if (b.flag) {
+      const f = b.flag, y = groundAt(b.island, f.x, f.z) + 0.04;
+      this.world.add(banner(b.island, f, b.realm));
+      for (const o of b.props ?? []) this.world.add(fortProp(b.island, o));
+      const rim = new THREE.Mesh(new THREE.RingGeometry(MODE.flagReach - 0.08, MODE.flagReach, 40).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: GOLD, transparent: true, opacity: 0.7, depthWrite: false }));
+      const fill = new THREE.Mesh(new THREE.CircleGeometry(MODE.flagReach - 0.08, 40).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: GOLD, transparent: true, opacity: 0.35, depthWrite: false }));
+      rim.position.set(f.x, y, f.z); fill.position.set(f.x, y + 0.005, f.z); fill.scale.setScalar(0.001);
+      rim.userData.noMirror = fill.userData.noMirror = true;
+      this.world.add(rim, fill);
+      this.flagRing = { rim, fill };
+    }
     this.huts = (b.huts ?? []).map((h) => { const g = hut(b.island, h); this.world.add(g); return g; });
     this.seals = (b.seals ?? []).map((_, i) => {
       const g = toWorld(b.island.graves[i]), y = groundAt(b.island, g.x, g.z) + 0.04;
@@ -471,6 +494,26 @@ export class View {
       const k = Math.min(1, sh.t / sh.sail), out = RAID.sailFrom * (1 - k) ** 2; // distance still to go
       sh.g.position.set(sh.x + sh.dx * out, SEA_Y, sh.z + sh.dz * out);
       if (k >= 1) sh.t = -1;
+    }
+    if (this.cart && b.shrine && b.cart) { // the cart rolls on, facing the way it goes
+      const sh = b.shrine, to = b.cart.path[Math.min(b.cart.i, b.cart.path.length - 1)];
+      const was = this.cart.position;
+      if (Math.hypot(sh.x - was.x, sh.z - was.z) > 0.002) this.cart.rotation.y = Math.atan2(to.x - sh.x, to.z - sh.z) || this.cart.rotation.y;
+      this.cart.position.set(sh.x, groundAt(b.island, sh.x, sh.z), sh.z);
+      this.cart.visible = sh.hp > 0;
+      if (this.cartRing) {
+        this.cartRing.position.set(sh.x, groundAt(b.island, sh.x, sh.z) + 0.05, sh.z);
+        this.cartRing.visible = sh.hp > 0 && b.cart.i < b.cart.path.length && b.phase === 'fight';
+        // bright while it rolls, dim while it waits for the living (or is stopped by the foe)
+        const rolling = b.units.some((u) => !u.fallen && u.side === 'ally' && Math.hypot(u.x - sh.x, u.z - sh.z) <= MODE.cartNear)
+          && !b.units.some((u) => !u.fallen && u.side === 'enemy' && u.rising <= 0 && Math.hypot(u.x - sh.x, u.z - sh.z) <= MODE.cartBlock);
+        (this.cartRing.material as THREE.MeshBasicMaterial).opacity = rolling ? 0.75 : 0.3 + 0.15 * Math.sin(b.t * 4);
+      }
+    }
+    if (this.flagRing && b.flag) {
+      const f = Math.min(1, b.flag.held / MODE.flagTime);
+      this.flagRing.fill.scale.setScalar(Math.max(0.001, f));
+      (this.flagRing.rim.material as THREE.MeshBasicMaterial).opacity = f >= 1 ? 1 : 0.45 + 0.3 * Math.sin(b.t * 4);
     }
     this.seals.forEach((s, i) => { // a grave's disc grows as it is stood on, and settles to a still gold when shut
       const f = Math.min(1, b.seals![i] / GOAL.sealTime);
@@ -795,7 +838,7 @@ export class View {
     if (b.phase !== 'fight' || b.hunt || b.wave >= b.waves.length) return;
     const left = b.nextWave - b.t;
     if (left > BATTLE.waveNotice || left < 0) return;
-    const g = toWorld(b.island.graves[b.wave % b.island.graves.length]);
+    const g = toWorld(b.island.graves[wavePoints(b, b.wave)[0]]);
     const p = new THREE.Vector3(g.x, groundAt(b.island, g.x, g.z) + 1.6, g.z).project(this.camera);
     let x = ((p.x + 1) / 2) * r.width, y = ((1 - p.y) / 2) * r.height;
     if (p.z > 1) { x = r.width - x; y = r.height - y; } // behind the camera: the other way
@@ -1637,6 +1680,76 @@ function hut(island: Island, at: { x: number; z: number }) {
   g.position.set(at.x, y, at.z);
   g.rotation.y = (at.x * 7.3 + at.z * 3.1) % (Math.PI * 2);
   g.scale.setScalar(TILE * 0.95);
+  g.userData.noMirror = true;
+  return g;
+}
+
+/** 호송: a two-wheeled supply cart under a canvas cover, drawn along the road. */
+function cart(island: Island, at: { x: number; z: number }) {
+  const g = new THREE.Group();
+  const wood = new THREE.MeshLambertMaterial({ color: '#8a5a34', flatShading: true }), dark = new THREE.MeshLambertMaterial({ color: '#4e3420', flatShading: true });
+  const canvas = new THREE.MeshLambertMaterial({ color: '#e6dcc2', flatShading: true, side: THREE.DoubleSide });
+  const bed = new THREE.Mesh(new THREE.BoxGeometry(0.62, 0.14, 0.95).translate(0, 0.3, 0), wood);
+  const sides = [-0.29, 0.29].map((sx) => new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.16, 0.95).translate(sx, 0.44, 0), wood));
+  const cover = new THREE.Mesh(new THREE.CylinderGeometry(0.33, 0.33, 0.8, 10, 1, false, Math.PI / 2, Math.PI).rotateX(Math.PI / 2).translate(0, 0.42, -0.04), canvas);
+  const crates = [new THREE.Mesh(new THREE.BoxGeometry(0.2, 0.18, 0.2).translate(-0.12, 0.46, 0.36), dark), new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.14, 0.16).translate(0.13, 0.44, 0.37), wood)];
+  const wheels = [-0.36, 0.36].map((sx) => new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.22, 0.06, 12).rotateZ(Math.PI / 2).translate(sx, 0.22, 0), dark));
+  const shafts = [-0.18, 0.18].map((sx) => new THREE.Mesh(new THREE.BoxGeometry(0.04, 0.04, 0.6).translate(sx, 0.3, 0.75), wood));
+  for (const m of [bed, ...sides, cover, ...crates, ...wheels, ...shafts]) { m.castShadow = m.receiveShadow = true; g.add(m); }
+  g.position.set(at.x, groundAt(island, at.x, at.z), at.z);
+  g.scale.setScalar(TILE * 0.95);
+  g.userData.noMirror = true;
+  return g;
+}
+
+/** 진지 돌파: a palisade section (sharpened logs leaning out, lashed to two rails), or a crate or barrel of stores. */
+function fortProp(island: Island, o: { x: number; z: number; kind: 'stakes' | 'crate' | 'barrel'; turn: number }) {
+  const g = new THREE.Group();
+  const wood = new THREE.MeshLambertMaterial({ color: '#7a5434', flatShading: true }), pale = new THREE.MeshLambertMaterial({ color: '#a4784c', flatShading: true });
+  const dark = new THREE.MeshLambertMaterial({ color: '#4a3322', flatShading: true });
+  const parts: THREE.Mesh[] = [];
+  if (o.kind === 'stakes') {
+    for (let i = 0; i < 5; i++) {
+      const h = 0.78 + ((i * 37) % 5) * 0.04, x = (i - 2) * 0.17;
+      const log = new THREE.Mesh(new THREE.CylinderGeometry(0.055, 0.065, h, 6).translate(0, h / 2, 0), i % 2 ? pale : wood);
+      const tip = new THREE.Mesh(new THREE.ConeGeometry(0.06, 0.16, 6).translate(0, h + 0.08, 0), pale);
+      for (const m of [log, tip]) { m.position.x = x; m.rotation.x = -0.22; parts.push(m); }
+    }
+    for (const y of [0.22, 0.5]) { const rail = new THREE.Mesh(new THREE.BoxGeometry(0.9, 0.05, 0.05).translate(0, y, -0.06 - y * 0.2), dark); parts.push(rail); }
+    g.rotation.y = o.turn - Math.PI / 2;
+  } else if (o.kind === 'crate') {
+    const box = new THREE.Mesh(new THREE.BoxGeometry(0.4, 0.34, 0.4).translate(0, 0.17, 0), pale);
+    const top = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.24, 0.28).translate(0.04, 0.46, -0.02), wood);
+    const band = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.04, 0.42).translate(0, 0.3, 0), dark);
+    parts.push(box, top, band);
+    g.rotation.y = o.turn;
+  } else {
+    const keg = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.16, 0.42, 9).translate(0, 0.21, 0), wood);
+    const bulge = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.18, 0.2, 9).translate(0, 0.21, 0), wood);
+    const hoops = [0.08, 0.34].map((y) => new THREE.Mesh(new THREE.CylinderGeometry(0.175, 0.175, 0.03, 9).translate(0, y, 0), dark));
+    const sack = new THREE.Mesh(new THREE.SphereGeometry(0.15, 6, 4).scale(1, 0.7, 1).translate(0.26, 0.1, 0.08), new THREE.MeshLambertMaterial({ color: '#c8b48a', flatShading: true }));
+    parts.push(keg, bulge, ...hoops, sack);
+  }
+  for (const m of parts) { m.castShadow = m.receiveShadow = true; g.add(m); }
+  g.position.set(o.x, groundAt(island, o.x, o.z), o.z);
+  g.scale.setScalar(TILE);
+  g.userData.noMirror = true;
+  return g;
+}
+
+/** 진지 돌파: the defenders' banner on a tall pole at the heart of their position. */
+function banner(island: Island, at: { x: number; z: number }, realm: Realm) {
+  const g = new THREE.Group(), y = groundAt(island, at.x, at.z);
+  const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.035, 1.6, 6).translate(0, 0.8, 0), new THREE.MeshLambertMaterial({ color: '#5a3c24', flatShading: true }));
+  const cloth = new THREE.Mesh(new THREE.PlaneGeometry(0.62, 0.42, 4, 1).translate(0.33, 1.32, 0), new THREE.MeshLambertMaterial({ color: realm === 'dead' ? '#3d4a3a' : '#8a2420', side: THREE.DoubleSide, flatShading: true }));
+  const pos = cloth.geometry.attributes.position; // a little ripple in the cloth
+  for (let i = 0; i < pos.count; i++) pos.setZ(i, Math.sin(pos.getX(i) * 9) * 0.03);
+  cloth.geometry.computeVertexNormals();
+  const top = new THREE.Mesh(new THREE.ConeGeometry(0.06, 0.14, 5).translate(0, 1.67, 0), new THREE.MeshLambertMaterial({ color: GOLD }));
+  const base = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.22, 0.12, 7).translate(0, 0.06, 0), new THREE.MeshLambertMaterial({ color: '#7d7468', flatShading: true }));
+  for (const m of [pole, cloth, top, base]) { m.castShadow = m.receiveShadow = true; g.add(m); }
+  g.position.set(at.x, y, at.z);
+  g.scale.setScalar(TILE);
   g.userData.noMirror = true;
   return g;
 }

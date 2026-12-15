@@ -252,9 +252,11 @@ test('어택 땅: a march stops for a foe met on the way, fights it down, then w
     quiet(b);
     const u = b.units.find((m) => m.side === 'ally' && !m.hero)!;
     b.units = b.units.filter((m) => m === u || m.side !== 'ally'); // the hero would step in on its own
-    const far = [...b.island.tiles.values()].filter((t) => !t.tree && t.ramp < 0 && Math.hypot((t.q + t.r / 2) * 2 - u.x, t.r * Math.sqrt(3) - u.z) > 8).at(-1)!;
-    order(b, [u.id], { x: (far.q + far.r / 2) * 2, z: far.r * Math.sqrt(3) }, false, fight);
-    b.units.push({ ...u, id: 998, side: 'enemy', kind: 'skeleton', armyId: 0, hero: false, hp: 35, maxHp: 35, x: u.x + 2.5,
+    const far = [...b.island.tiles.values()].filter((t) => !t.tree && t.ramp < 0 && Math.hypot((t.q + t.r / 2) * 2 - u.x, t.r * Math.sqrt(3) - u.z) > 14).at(-1)!; // well beyond where the foe could draw it back
+    const to = { x: (far.q + far.r / 2) * 2, z: far.r * Math.sqrt(3) }, len = Math.hypot(to.x - u.x, to.z - u.z);
+    const dx = (to.x - u.x) / len, dz = (to.z - u.z) / len; // the foe stands beside the way, not in it
+    order(b, [u.id], to, false, fight);
+    b.units.push({ ...u, id: 998, side: 'enemy', kind: 'skeleton', armyId: 0, hero: false, hp: 35, maxHp: 35, x: u.x + dx * 2.5 - dz * 1.4, z: u.z + dz * 2.5 + dx * 1.4,
       rising: 0, charged: false, cd: 1e9, think: 1e9, foe: null, post: null, march: false, route: null, stun: 1e9 });
     const foe = b.units.at(-1)!;
     run(b, 45);
@@ -1194,7 +1196,7 @@ test('진형: only the shape changes; a wall stands wide and shallow, 산개 far
   army.soldiers[0].form = 'loose';
   const b = startBattle(makeIsland(4, 'town'), army, 4); quiet(b);
   const ids = b.units.filter((u) => u.side === 'ally').map((u) => u.id);
-  assert.equal(b.units.find((u) => u.armyId === army.soldiers[0].id)!.form, 'base', 'every fight starts 자유, whatever was kept before');
+  assert.equal(b.units.find((u) => u.armyId === army.soldiers[0].id)!.form, 'square', 'every fight starts in 방진, whatever was kept before');
   // the same blow lands the same whatever the formation
   const [a, c] = b.units.filter((u) => u.side === 'ally' && !u.hero);
   const foe = { ...a, id: 999, side: 'enemy', kind: 'archerSkel', hero: false } as Unit;
@@ -1616,9 +1618,12 @@ test('발걸음 맞춤: matched allies march at the slowest one\'s pace and arri
     matchPace(b, ids, on);
     const far = toWorld(b.island.graves[0]);
     order(b, ids, far);
-    const d0 = us.map((u) => Math.hypot(u.x - far.x, u.z - far.z));
-    for (let i = 0; i < 40; i++) step(b, 0.05);
-    const walked = us.map((u, i) => d0[i] - Math.hypot(u.x - far.x, u.z - far.z));
+    const walked = us.map(() => 0); // the ground each covered, bends of the way and all
+    for (let i = 0; i < 40; i++) {
+      const was = us.map((u) => [u.x, u.z]);
+      step(b, 0.05);
+      us.forEach((u, k) => { walked[k] += Math.hypot(u.x - was[k][0], u.z - was[k][1]); });
+    }
     return Math.abs(walked[0] - walked[1]);
   };
   const off = gap(false), on = gap(true);
@@ -1655,4 +1660,100 @@ test('북방 상륙과 진형: a band comes in by boat, forms a square, marches,
   assert.equal(landed, 4);
   assert.ok(squares >= 3, `squares ${squares}`);
   assert.ok(cries >= 4, `cries ${cries}`);
+});
+
+// ---------- 전투 유형: 진지 돌파 · 고지 사수 · 포위망 · 호송 ----------
+import { modeState, place, wavePoints } from './battle.ts';
+import { MODE, MODE_LIST, type BattleMode } from './data.ts';
+
+const modeArmy = (seed: number) => { const a = start('coast', 1, seed); a.route = makeRoute(seed, 1); a.route.row = 4; return a; };
+const modeFight = (mode: BattleMode, seed: number, field: 'coast' | 'plain' = 'coast') =>
+  startBattle(makeIsland(seed, field, false, false, mode), modeArmy(seed), seed, false, false, undefined, undefined, mode);
+
+test('전투 유형: 지도의 일반 전투 일부에만 붙고, 네 유형이 모두 나온다', () => {
+  const seen = new Set<BattleMode>();
+  for (let seed = 1; seed <= 12; seed++) {
+    const r = makeRoute(seed, 1);
+    r.rows.forEach((row, i) => row.forEach((p) => {
+      if (!p.mode) return;
+      assert.equal(p.type, 'battle');
+      assert.ok(i >= MODE.from);
+      seen.add(p.mode);
+    }));
+  }
+  assert.deepEqual([...seen].sort(), [...MODE_LIST].sort());
+});
+
+test('고지 사수: 섬에서 가장 높은 땅에서 시작하고, 적을 모두 쓰러뜨리면 이긴다', () => {
+  for (const seed of [3, 8, 21]) for (const field of ['coast', 'plain'] as const) {
+    const isl = makeIsland(seed, field, false, false, 'height');
+    const top = Math.max(...[...isl.tiles.values()].map((t) => t.h));
+    assert.equal(isl.camp.h, top);
+    assert.ok(top >= 1, 'a hill to hold even on flat ground');
+  }
+  const b = modeFight('height', 5);
+  assert.equal(modeState(b).done, false);
+  b.wave = b.waves.length; // every wave out and down
+  for (const u of b.units) if (u.side === 'enemy') u.fallen = true;
+  step(b, 0.05);
+  assert.equal(b.won, true);
+});
+
+test('포위망: 섬 한가운데서 시작하고, 첫 웨이브는 두 방향에서 동시에, 마지막은 사방에서 온다', () => {
+  const b = modeFight('ring', 7);
+  assert.equal(b.island.graves.length, 4);
+  const c = toWorld(b.island.camp), dists = b.island.graves.map((g) => Math.hypot(toWorld(g).x - c.x, toWorld(g).z - c.z));
+  assert.ok(Math.min(...dists) > 5);
+  assert.deepEqual(wavePoints(b, 0), [0, 2]);
+  assert.deepEqual(wavePoints(b, 1), [1, 3]);
+  assert.deepEqual(wavePoints(b, b.waves.length - 1), [0, 1, 2, 3]);
+  run(b, BATTLE.firstWave + 0.2);
+  const from = new Set(b.units.filter((u) => u.side === 'enemy').map((u) => b.island.graves.findIndex((g) => Math.hypot(toWorld(g).x - u.x, toWorld(g).z - u.z) < 2.5)));
+  assert.deepEqual([...from].sort(), [0, 2]);
+});
+
+test('진지 돌파: 수비대가 처음부터 진을 치고, 가까이 가기 전엔 움직이지 않으며, 깃발을 빼앗으면 이긴다', () => {
+  const b = modeFight('breach', 11);
+  const foes = b.units.filter((u) => u.side === 'enemy');
+  assert.ok(foes.length > 0 && b.wave === b.waves.length && b.flag);
+  const posts = foes.map((u) => [u.x, u.z]);
+  run(b, 10);
+  foes.forEach((u, i) => assert.ok(Math.hypot(u.x - posts[i][0], u.z - posts[i][1]) < 0.8, 'held its post'));
+  assert.equal(b.phase, 'fight');
+  // the defenders gone from the banner: one of the living stands on it long enough
+  for (const u of foes) { u.fallen = true; u.hp = 0; }
+  const one = b.units.find((u) => u.side === 'ally')!;
+  const f = b.flag!;
+  b.flag!.held = MODE.flagTime; place(b, one, f.x, f.z);
+  assert.equal(modeState(b).done, true);
+});
+
+test('진지 돌파: 깃발은 수비대가 곁에 있으면 빼앗을 수 없다', () => {
+  const b = modeFight('breach', 12);
+  const one = b.units.find((u) => u.side === 'ally')!, f = b.flag!;
+  for (const u of b.units) if (u.side === 'ally' && u !== one) { u.fallen = true; u.hp = 0; }
+  place(b, one, f.x, f.z);
+  one.hp = one.maxHp = 1e6;
+  run(b, MODE.flagTime + 1);
+  assert.ok(f.held < MODE.flagTime || b.units.every((u) => u.side !== 'enemy' || u.fallen));
+});
+
+test('호송: 수레는 아군이 곁에 있어야 구르고, 끝에 닿으면 이기며, 부서지면 진다', () => {
+  const b = modeFight('escort', 9);
+  quiet(b);
+  const sh = b.shrine!, p = b.cart!;
+  assert.ok(p.path.length >= 4);
+  const far = toWorld([...b.island.tiles.values()].filter((t) => !t.wall && !t.tree).reduce((a, t) => (Math.hypot(toWorld(t).x - sh.x, toWorld(t).z - sh.z) > Math.hypot(toWorld(a).x - sh.x, toWorld(a).z - sh.z) ? t : a)));
+  const put = (u: Unit, x: number, z: number) => { const t = tileAt(b, x, z); if (t) { u.x = x; u.z = z; u.tile = t; u.post = { x, z }; } };
+  for (const u of b.units) if (u.side === 'ally') put(u, far.x, far.z); // everyone far off: it waits
+  const at = [sh.x, sh.z];
+  run(b, 5);
+  assert.deepEqual([sh.x, sh.z], at);
+  // walk beside it all the way: it gets there
+  run(b, 200, () => { for (const u of b.units) if (u.side === 'ally' && !u.fallen) put(u, sh.x, sh.z); });
+  assert.equal(b.won, true);
+  const c = modeFight('escort', 10);
+  c.shrine!.hp = 0;
+  step(c, 0.05);
+  assert.equal(c.won, false);
 });

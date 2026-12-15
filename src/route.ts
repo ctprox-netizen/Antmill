@@ -1,6 +1,6 @@
 // The route map of a chapter: paths that branch and meet across a grid of steps, left to right, ending at the general.
 // Pick one of the linked places in the next step. Pure.
-import { REALM_ELITES, REALM_EVENTS, FIELD_LIST, FOES, GOAL, GOAL_LIST, LATER_REALMS, ROUTE, type Realm, type EliteKind, type EventId, type Field, type GoalKind, type Origin, type RelicId, type UnitKind } from './data.ts';
+import { REALM_ELITES, REALM_EVENTS, FIELD_LIST, FOES, GOAL, GOAL_LIST, LATER_REALMS, MODE, MODE_LIST, ROUTE, type BattleMode, type Realm, type EliteKind, type EventId, type Field, type GoalKind, type Origin, type RelicId, type UnitKind } from './data.ts';
 import { rng } from './hex.ts';
 import { EQUIPMENT, EQUIPMENT_LIST, equipmentTierForRow, type EquipmentId } from './equipment.ts';
 
@@ -8,7 +8,7 @@ export type PlaceType = 'battle' | 'elite' | 'village' | 'camp' | 'event' | 'goa
 // stock: recruits a village can still spare, or 1 while a camp's or meeting's choice is still to make
 /** One cell of a village's hiring board: who can be hired there; sold once taken. */
 export interface HireSlot { origin: Origin; kind: UnitKind; sold?: boolean }
-export interface Place { type: PlaceType; origin: Origin | null; field: Field | null; stock: number; lane: number; next: number[]; elite?: EliteKind; event?: EventId; goal?: GoalKind; wares?: RelicId[]; equipmentWares?: EquipmentId[]; cleared?: boolean; slots?: (HireSlot | null)[][] }
+export interface Place { type: PlaceType; origin: Origin | null; field: Field | null; stock: number; lane: number; next: number[]; elite?: EliteKind; event?: EventId; goal?: GoalKind; mode?: BattleMode; wares?: RelicId[]; equipmentWares?: EquipmentId[]; cleared?: boolean; slots?: (HireSlot | null)[][] }
 // rows[r]: the places of step r, top to bottom; row -1: not started; trail: the column picked at each step so far
 export interface Route { chapter: number; rows: Place[][]; row: number; col: number; trail: number[]; realm?: Realm; tentative?: number } // tentative: a fight chosen but not yet begun (the column left from), still to be taken back // realm: missing in old saves = the dead
 
@@ -134,6 +134,9 @@ export function makeRoute(seed: number, chapter: number): Route {
     if (next.length > 1 && next.every((q) => q.type === 'elite')) { next[0].type = 'battle'; delete next[0].elite; }
   }
   rows[steps][0].field = FIELD_LIST[Math.floor(rand() * FIELD_LIST.length)];
+  // 전투 유형: some ordinary fights are set out another way (its own draw, so the map above stays as it was)
+  const modeRand = rng(seed * 6007 + chapter * 31);
+  rows.forEach((row, r) => row.forEach((p) => { const roll = modeRand(), pick = MODE_LIST[Math.floor(modeRand() * MODE_LIST.length)]; if (p.type === 'battle' && r >= MODE.from && roll < MODE.share) p.mode = pick; }));
   return { chapter, rows, row: -1, col: 0, trail: [], realm };
 }
 
