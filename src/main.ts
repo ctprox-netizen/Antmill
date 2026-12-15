@@ -189,6 +189,7 @@ function confirmAbandonExpedition(): Promise<boolean> {
 async function enterNextChapter() {
   nextChapter(army);
   keep('map');
+  holdRibbon = true;
   showMap();
   const realm = realmOf(army.route), d = REALMS[realm];
   await playStory(realm);
@@ -203,7 +204,7 @@ async function enterNextChapter() {
     el('p', { className: 'chapter-gift' }, `금화 +${CAMPAIGN.chapterGold} · 부상자 회복`),
     el('p', { className: 'chapter-gift' }, `부대 정원 ${capsOf(army).army}명 · 출전 ${capsOf(army).muster}명`),
     el('div', { className: 'game-confirm-actions' }, go)));
-  go.onclick = () => overlay.remove();
+  go.onclick = () => { overlay.remove(); holdRibbon = false; announceChapter(); };
   document.body.append(overlay);
   go.focus();
 }
@@ -957,8 +958,9 @@ function startNewMap() {
   army.heroes = [];
   army.soldiers = [];
   pendingStartCol = -1;
+  holdRibbon = true;
   showMap();
-  void playStory(realmOf(army.route));
+  void playStory(realmOf(army.route)).then(() => { holdRibbon = false; announceChapter(); });
 }
 function showBegin() {
   fighting = false;
@@ -1042,6 +1044,13 @@ const MAP_DEFS = `<defs>${Object.entries({ battle: ['#6a4a2e', '#3a2616'], elite
   <filter id="mglow" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="3.5" result="b"/><feFlood flood-color="#ffd45c" flood-opacity=".8"/><feComposite in2="b" operator="in"/><feMerge><feMergeNode/><feMergeNode in="SourceGraphic"/></feMerge></filter></defs>`;
 
 let announced = 0; // the chapter whose ribbon was last shown
+let holdRibbon = false; // while the chapter's cutscene (and its word) is up, the ribbon waits to be seen
+function announceChapter() {
+  announced = army.route.chapter;
+  const head = $('map').querySelector('header')!;
+  head.classList.remove('announce'); void head.offsetWidth; head.classList.add('announce');
+  head.onanimationend = () => head.classList.remove('announce');
+}
 function showMap() {
   fighting = false;
   keep('map');
@@ -1055,12 +1064,7 @@ function drawMap() {
   $('map').dataset.realm = realm;
   $('map-title').innerHTML = `<b>제 ${r.chapter}장 · ${r.chapter === 1 ? CHAPTER_NAMES[0] : REALMS[realm].name}</b>`;
   // the chapter's ribbon shows once, the first time its chart opens, then fades away
-  const head = $('map').querySelector('header')!;
-  if (announced !== r.chapter) { // a redraw while it plays leaves it playing
-    announced = r.chapter;
-    head.classList.remove('announce'); void head.offsetWidth; head.classList.add('announce');
-    head.onanimationend = () => head.classList.remove('announce');
-  }
+  if (announced !== r.chapter && !holdRibbon) announceChapter(); // a redraw while it plays leaves it playing
   $('map-stats').innerHTML = purse();
   $('map-gold').hidden = true; // a tapped place is told in a small card beside it
   relicRow($('map-relics'));

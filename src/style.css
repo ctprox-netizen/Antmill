@@ -6490,3 +6490,15 @@ body > #update-status:not(:empty) {
 .story-dots i.on { background: #e8c37a; }
 .story-skip { position: absolute; z-index: 1; top: 18px; right: 20px; padding: 6px 12px; border: 1px solid rgba(243,230,200,.3); border-radius: 4px; background: rgba(0,0,0,.45); color: #e8dcc0; font-size: 13px; cursor: pointer; }
 @media (prefers-reduced-motion: reduce) { .story-pic.go { animation: story-in .35s ease-out; } }
+
+/* 0.169.2: the painted chest glows along its own outline (the old square box-shadow pulse showed as a clipped square), with room above so the glow is never cut. */
+[data-ui="wood"] #end .loot-box {
+  animation: chest-glow 1.6s ease-in-out infinite; background-position: center 12px; min-height: 162px; border-radius: 0;
+}
+[data-ui="wood"] #end .loot-box.opening { animation: shake 0.56s ease-in both; }
+@keyframes chest-glow {
+  0%, 100% { filter: drop-shadow(0 0 2px color-mix(in srgb, var(--c) 40%, transparent)); }
+  50% { filter: drop-shadow(0 0 8px var(--c)); }
+}
+[data-ui="wood"] #end .loot-box:focus-visible { outline: none; }
+@media (max-height: 500px) { [data-ui="wood"] #end .loot-box { min-height: 118px; background-position: center 8px; } }
