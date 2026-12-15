@@ -17,6 +17,7 @@ const SIZE: Record<string, { h?: number; len?: number; sink?: number }> = {
   // from the buildings set (public/models/build.glb)
   well: { h: 1.1 }, woodpile: { h: 1.0 }, haystack: { h: 0.95 }, stall: { h: 1.15 },
   netRack: { len: 1.25 }, fishRack: { h: 1.0 }, rowboat: { len: 1.35, sink: 0.07 }, posts: { h: 1.05 },
+  barricade: { len: 1.4 }, spikes: { len: 1.35 },
 };
 const LEAVINGS = ['spears', 'shield', 'sword', 'wheel', 'helmet', 'armor'];
 const GRAVEYARD = ['grave', 'grave2', 'grave3', 'graveLean', 'grave', 'bones', 'coffin', 'skullStake', 'fence'];
