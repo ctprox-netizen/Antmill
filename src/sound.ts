@@ -17,6 +17,9 @@ const UI_SOUNDS: UiSound[] = ['click', 'open', 'close', 'ok', 'cancel', 'error',
 const UI_VOL = 0.8; // the clips are evened to one quiet level; this keeps them under the battle
 /** The battle's recorded sounds and how many takes of each (b-<name><n>.mp3): one take is picked at random each time. */
 const BATTLE: Record<string, number> = { sword: 2, spear: 3, great: 3, bow: 1, throw: 2, gallop: 1, cry: 3 };
+/** 진형 명령 음성 (v-form-<formation>.mp3): one voice at a time, the same line not again till it has finished. */
+const VOICE_FORMS = ['base', 'square', 'wideSquare', 'wedge'] as const;
+const VOICE_VOL = 0.9, VOICE_GAP = 0.15; // the clips are evened to one level a little over the battle; a short rest after each
 const BUSY = 3, TAKE_GAP = 0.25; // a melee of thirty is three blades heard, each sound at most four times a second
 const THRUST = new Set(['spear', 'pike']), GREAT = new Set(['greatsword', 'bigaxe']), BOWS = new Set(['bow', 'longbow']), THROWN = new Set(['javelins', 'axes']);
 
@@ -29,6 +32,8 @@ export class Sound {
   private last = new Map<string, number>(); // when each kind of sound last played, so a melee of thirty is not thirty swings at once
   private clips = new Map<UiSound, AudioBuffer>();
   private takes = new Map<string, AudioBuffer[]>();
+  private voices = new Map<string, AudioBuffer>();
+  private voice: { src: AudioBufferSourceNode; name: string; until: number } | null = null;
   private playing = 0; // recorded battle sounds sounding now: never more than BUSY at once
   /** When a menu sound last played (ms): the catch-all press sound keeps quiet when a more particular one has just played. */
   uiAt = -1;
@@ -56,6 +61,10 @@ export class Sound {
     for (const name of UI_SOUNDS) {
       fetch(`${import.meta.env.BASE_URL}assets/sfx/ui-${name}.mp3`).then((r) => r.arrayBuffer()).then((b) => ctx.decodeAudioData(b))
         .then((buf) => { this.clips.set(name, buf); }).catch(() => { /* no sound is better than a broken menu */ });
+    }
+    for (const name of VOICE_FORMS) {
+      fetch(`${import.meta.env.BASE_URL}assets/sfx/v-form-${name}.mp3`).then((r) => r.arrayBuffer()).then((b) => ctx.decodeAudioData(b))
+        .then((buf) => { this.voices.set(name, buf); }).catch(() => { /* the war cry stands in */ });
     }
     for (const [name, n] of Object.entries(BATTLE)) {
       const list: AudioBuffer[] = [];
@@ -203,6 +212,20 @@ export class Sound {
     if (this.ready('hooves', clip.duration * 0.92)) this.take('gallop', 0.35, 0.06);
   }
   /** A war cry as a formation is taken: one of three, at random. */
+  /** A formation called out: its own voice line if there is one, else the war cry. A line still sounding is not cut off by the same line again; another line takes its place. */
+  order(form: string) {
+    const buf = this.voices.get(form);
+    if (!buf || !this.ctx) { this.cry(); return; }
+    const c = this.ctx, now = c.currentTime;
+    if (this.voice && this.voice.name === form && now < this.voice.until) return;
+    this.uiAt = performance.now();
+    if (this.voice && now < this.voice.until) { try { this.voice.src.stop(); } catch { /* already done */ } }
+    const src = c.createBufferSource(), g = c.createGain();
+    src.buffer = buf; g.gain.value = VOICE_VOL;
+    src.connect(g).connect(this.bus.battle!);
+    src.start();
+    this.voice = { src, name: form, until: now + buf.duration + VOICE_GAP };
+  }
   cry() { this.uiAt = performance.now(); if (this.ready('cry', 1.2)) this.take('cry', 0.7, 0.03); }
   clank() { if (this.ready('clank', 0.2)) { this.tone('square', 900, 700, 0.12, 0.08); this.tone('triangle', 1300, 1100, 0.2, 0.08, 0.01); } }
   shatter() { if (this.ready('shatter', 0.5)) { this.hiss(0.4, 400, 0.6, 0.45, 'lowpass', 120); this.bones(); } }
