@@ -1,0 +1,215 @@
+// 식물: sculpted plants (public/models/flora.glb) scattered over an island by its field. They sway in the wind and
+// give way as soldiers walk through, springing back after. Only for the eye: nothing here touches the fight.
+import * as THREE from 'three';
+import type { GLTF } from 'three/addons/loaders/GLTFLoader.js';
+import { TILE, toWorld } from './hex.ts';
+import type { Field } from './data.ts';
+import type { Island, Tile } from './island.ts';
+
+export type FloraKind = 'bush' | 'flowers' | 'fern' | 'reeds' | 'mushrooms' | 'stump';
+const KINDS: FloraKind[] = ['bush', 'flowers', 'fern', 'reeds', 'mushrooms', 'stump'];
+
+/** How tall each stands (world units), how much the wind moves it, how far it gives way under a passing body. */
+const LOOK: Record<FloraKind, { h: number; sway: number; give: number }> = {
+  bush: { h: 0.62, sway: 0.45, give: 0.55 },
+  flowers: { h: 0.36, sway: 1, give: 1 },
+  fern: { h: 0.48, sway: 0.8, give: 0.9 },
+  reeds: { h: 0.85, sway: 1.25, give: 1 },
+  mushrooms: { h: 0.3, sway: 0.05, give: 0.15 },
+  stump: { h: 0.42, sway: 0, give: 0 },
+};
+
+/** Plants per tile, by field (a fraction is a chance of one more). */
+const PER: Record<Field, Partial<Record<FloraKind, number>>> = {
+  coast: { bush: 0.8, flowers: 0.8, fern: 0.2, stump: 0.18, mushrooms: 0.06, reeds: 0.3 },
+  plain: { bush: 0.4, flowers: 1.2, stump: 0.1 },
+  openfield: { bush: 0.2, flowers: 1.4, stump: 0.05 },
+  meadow: { bush: 0.7, flowers: 1.8, fern: 0.25, stump: 0.08 },
+  pass: { bush: 0.5, fern: 0.4, flowers: 0.35, stump: 0.18 },
+  forest: { fern: 1.5, bush: 0.8, mushrooms: 0.6, stump: 0.45, flowers: 0.2 },
+  marsh: { reeds: 1.2, bush: 0.35, fern: 0.4, mushrooms: 0.15, stump: 0.12, flowers: 0.3 },
+  town: { bush: 0.25, flowers: 0.35 },
+};
+/** The north is in winter: no flowers or mushrooms, a few hardy ones. */
+const COLD: Partial<Record<FloraKind, number>> = { stump: 0.3, bush: 0.25, reeds: 0.45 };
+
+/** Overall thickness: a scatter that dresses the ground without crowding the fight. */
+const FLORA_DENSITY = 0.55;
+
+export const BEND = { reach: 0.55, push: 0.16, mounted: 1.7, spring: 70, damp: 7 };
+const WIND = { x: 0.032, z: 0.014 };
+
+interface Spot { x: number; y: number; z: number; rot: number; s: number }
+
+/** Where each kind grows on this island: fixed by its seed. `ground` gives the height to stand on, or null where none may grow. */
+export function placeFlora(island: Island, cold: boolean, ground: (x: number, z: number) => number | null): Record<FloraKind, Spot[]> {
+  let seed = island.seed * 7121 + 3301;
+  const rand = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
+  const out = Object.fromEntries(KINDS.map((k) => [k, [] as Spot[]])) as Record<FloraKind, Spot[]>;
+  const per = cold ? COLD : PER[island.field];
+  for (const t of island.tiles.values()) {
+    if (t.wall) continue;
+    const c = toWorld(t);
+    for (const k of KINDS) {
+      let n = (per[k] ?? 0) * here(t, k) * FLORA_DENSITY;
+      for (; n > 0; n--) {
+        if (n < 1 && rand() > n) break;
+        // forest floor things crowd under the trees; reeds stand in the wet
+        const a = rand() * Math.PI * 2, r = Math.sqrt(rand()) * 0.92 * TILE;
+        const x = c.x + Math.cos(a) * r, z = c.z + Math.sin(a) * r;
+        const y = ground(x, z);
+        if (y === null) continue;
+        out[k].push({ x, y, z, rot: rand() * Math.PI * 2, s: 0.8 + rand() * 0.45 });
+      }
+    }
+  }
+  return out;
+}
+
+/** More of a kind where it belongs on the tile: reeds by water and mud, mushrooms and ferns by trees, none of either in the open. */
+function here(t: Tile, k: FloraKind) {
+  if (k === 'reeds') return t.mud ? 2.5 : t.coast && t.h === 0 ? 1.4 : 0.15;
+  if (k === 'mushrooms') return t.tree ? 2 : 0.5;
+  if (k === 'fern') return t.tree ? 1.6 : 0.8;
+  if (k === 'flowers') return t.mud ? 0.2 : 1;
+  return 1;
+}
+
+/** The island's plants as one instanced mesh per kind, swaying and giving way. */
+export class Flora {
+  readonly group = new THREE.Group();
+  private kinds: { mesh: THREE.InstancedMesh; give: number; xz: Float32Array; bend: Float32Array; vel: Float32Array; attr: THREE.InstancedBufferAttribute; cells: Map<number, number[]> }[] = [];
+  private active = new Set<string>();
+  private uniforms = { uTime: { value: 0 }, uWind: { value: new THREE.Vector2(WIND.x, WIND.z) } };
+
+  constructor(model: GLTF, island: Island, cold: boolean, ground: (x: number, z: number) => number | null) {
+    const spots = placeFlora(island, cold, ground);
+    const material = swayMaterial(model, this.uniforms);
+    const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), up = new THREE.Vector3(0, 1, 0);
+    for (const k of KINDS) {
+      const list = spots[k];
+      const src = model.scene.getObjectByName(k) as THREE.Mesh | undefined;
+      const geo = src && (src.isMesh ? src.geometry : (src.children.find((c) => (c as THREE.Mesh).isMesh) as THREE.Mesh | undefined)?.geometry);
+      if (!list.length || !geo) continue;
+      const g = flexGeometry(geo, k);
+      const attr = new THREE.InstancedBufferAttribute(new Float32Array(list.length * 2), 2);
+      attr.setUsage(THREE.DynamicDrawUsage);
+      g.setAttribute('aBend', attr);
+      const mesh = new THREE.InstancedMesh(g, material, list.length);
+      const scale = LOOK[k].h / (g.userData.height as number);
+      const xz = new Float32Array(list.length * 2), cells = new Map<number, number[]>();
+      list.forEach((p, i) => {
+        const s = p.s * scale;
+        mesh.setMatrixAt(i, m4.compose(new THREE.Vector3(p.x, p.y - 0.01, p.z), q.setFromAxisAngle(up, p.rot), new THREE.Vector3(s, s, s)));
+        xz[i * 2] = p.x; xz[i * 2 + 1] = p.z;
+        const c = cell(p.x, p.z);
+        (cells.get(c) ?? cells.set(c, []).get(c)!).push(i);
+      });
+      mesh.receiveShadow = true;
+      mesh.castShadow = k === 'stump' || k === 'bush';
+      mesh.frustumCulled = false; // swaying tips can lean past the bounds three works out
+      this.group.add(mesh);
+      this.kinds.push({ mesh, give: LOOK[k].give, xz, bend: new Float32Array(list.length * 2), vel: new Float32Array(list.length * 2), attr, cells });
+    }
+  }
+
+  /** Each frame: the wind's clock, then every plant a body stands in leans away from it, and every leaning one springs back. */
+  update(dt: number, time: number, bodies: { x: number; z: number; big: boolean }[]) {
+    this.uniforms.uTime.value = time;
+    if (dt <= 0) return;
+    const step = Math.min(dt, 1 / 30);
+    const push = new Map<string, [number, number]>();
+    const R = BEND.reach;
+    this.kinds.forEach((k, ki) => {
+      if (!k.give) return;
+      for (const b of bodies) {
+        const reach = R * (b.big ? 1.35 : 1);
+        for (let dx = -1; dx <= 1; dx++) for (let dz = -1; dz <= 1; dz++) {
+          const list = k.cells.get(cell(b.x, b.z, dx, dz));
+          if (!list) continue;
+          for (const i of list) {
+            const ox = k.xz[i * 2] - b.x, oz = k.xz[i * 2 + 1] - b.z, d = Math.hypot(ox, oz);
+            if (d >= reach) continue;
+            const f = (1 - d / reach) * BEND.push * k.give * (b.big ? BEND.mounted : 1) / Math.max(d, 0.05);
+            const id = `${ki}:${i}`, p = push.get(id) ?? [0, 0];
+            p[0] += ox * f; p[1] += oz * f;
+            push.set(id, p);
+            this.active.add(id);
+          }
+        }
+      }
+    });
+    if (!this.active.size) return;
+    const dirty = new Set<number>();
+    for (const id of this.active) {
+      const [ks, is] = id.split(':'), ki = +ks, i = +is, k = this.kinds[ki];
+      const p = push.get(id) ?? [0, 0];
+      const lim = 0.22 * k.give; // never laid flat
+      const tx = Math.max(-lim, Math.min(lim, p[0])), tz = Math.max(-lim, Math.min(lim, p[1]));
+      for (const [a, t] of [[0, tx], [1, tz]] as const) {
+        const j = i * 2 + a;
+        k.vel[j] += (BEND.spring * (t - k.bend[j]) - BEND.damp * k.vel[j]) * step;
+        k.bend[j] += k.vel[j] * step;
+      }
+      k.attr.setXY(i, k.bend[i * 2], k.bend[i * 2 + 1]);
+      dirty.add(ki);
+      if (!push.has(id) && Math.abs(k.bend[i * 2]) + Math.abs(k.bend[i * 2 + 1]) < 1e-3 && Math.abs(k.vel[i * 2]) + Math.abs(k.vel[i * 2 + 1]) < 1e-2) {
+        k.bend[i * 2] = k.bend[i * 2 + 1] = k.vel[i * 2] = k.vel[i * 2 + 1] = 0;
+        k.attr.setXY(i, 0, 0);
+        this.active.delete(id);
+      }
+    }
+    for (const ki of dirty) this.kinds[ki].attr.needsUpdate = true;
+  }
+
+  dispose() {
+    for (const k of this.kinds) { k.mesh.geometry.dispose(); k.mesh.dispose(); }
+    (this.kinds[0]?.mesh.material as THREE.Material | undefined)?.dispose();
+    this.group.clear();
+  }
+}
+
+const cell = (x: number, z: number, dx = 0, dz = 0) => (Math.floor(x) + dx + 512) * 4096 + (Math.floor(z) + dz + 512);
+
+/** A copy of the plant's shape that knows how far each point may move: nothing at the root, most at the top. */
+function flexGeometry(src: THREE.BufferGeometry, k: FloraKind) {
+  const g = src.clone();
+  g.computeBoundingBox();
+  const bb = g.boundingBox!, h = Math.max(1e-4, bb.max.y - bb.min.y);
+  g.translate(0, -bb.min.y, 0);
+  const pos = g.getAttribute('position'), flex = new Float32Array(pos.count);
+  for (let i = 0; i < pos.count; i++) { const y = pos.getY(i) / h; flex[i] = y * y; }
+  g.setAttribute('aFlex', new THREE.BufferAttribute(flex, 1));
+  g.userData.height = h;
+  g.userData.sway = LOOK[k].sway;
+  // the wind's share is kept per vertex so one material serves every kind
+  const sway = new Float32Array(pos.count).fill(LOOK[k].sway);
+  g.setAttribute('aSway', new THREE.BufferAttribute(sway, 1));
+  return g;
+}
+
+/** The model's own textured material, bent in the vertex stage: wind (a steady lean, gusts rolling across, a flutter) plus the push. */
+function swayMaterial(model: GLTF, uniforms: { uTime: { value: number }; uWind: { value: THREE.Vector2 } }) {
+  let base: THREE.MeshStandardMaterial | null = null;
+  model.scene.traverse((o) => { const m = o as THREE.Mesh; if (!base && m.isMesh) base = m.material as THREE.MeshStandardMaterial; });
+  const mat = new THREE.MeshLambertMaterial({ map: (base as THREE.MeshStandardMaterial | null)?.map ?? null, flatShading: true });
+  mat.color.setScalar(1.18); // a touch lighter, to sit with the sunlit grass
+  mat.onBeforeCompile = (shader) => {
+    Object.assign(shader.uniforms, uniforms);
+    shader.vertexShader = shader.vertexShader
+      .replace('#include <common>', `#include <common>
+attribute float aFlex; attribute float aSway; attribute vec2 aBend; uniform float uTime; uniform vec2 uWind;`)
+      .replace('#include <begin_vertex>', `#include <begin_vertex>
+{
+  vec3 wp = (instanceMatrix * vec4(0.0, 0.0, 0.0, 1.0)).xyz;
+  float ph = wp.x * 0.9 + wp.z * 0.7;
+  vec2 wd = normalize(uWind);
+  float gust = 0.5 + 0.5 * sin(uTime * 0.7 - dot(wp.xz, wd) * 0.4);
+  float flutter = sin(uTime * 2.3 + ph) * 0.45 + sin(uTime * 3.9 + ph * 1.7) * 0.2;
+  vec2 off = uWind * (0.35 + gust * gust * 1.1 + flutter) * aSway + aBend;
+  vec3 lean = inverse(mat3(instanceMatrix)) * vec3(off.x, -dot(off, off) * 0.8, off.y);
+  transformed += lean * aFlex;
+}`);
+  };
+  return mat;
+}
