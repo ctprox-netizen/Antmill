@@ -447,3 +447,4 @@ The formation is set with a 진형 button beside 전체 in the battle cards, for
 - 0.143.0 제목: 「ISLES: 왕좌 없는 바다」(타이틀 부제, 문서 제목, PWA 이름, 앱 창 제목; 앱 productName은 파일 이름에 쓸 수 없는 ':' 없이). 실행 파일 이름(isles.exe / Isles_portable.exe)과 앱 식별자는 그대로라 자동 업데이트와 저장이 이어진다.
 - 0.143.1 세력 문장 그림 6장(해안 도시·산악 부족·숲 민족·피오르 영주가·망자·침략자)을 투명 배경 256px PNG로 `public/assets/crests/`에 넣었다. 도감 탭 문장 32px, 모병판 문장은 칸 높이의 52%(최대 84px).
 - 0.143.2 도감 탭 문장 `vertical-align: -2px`로 버튼 세로 가운데(측정 오차 1px).
+- 0.143.3 도감 세력 탭(#codex-sub)은 flex 왼쪽 정렬: 문장 32px + 10px 간격 + 이름, 왼쪽 여백 16px.
