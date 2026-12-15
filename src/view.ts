@@ -2,7 +2,7 @@
 import * as THREE from 'three';
 import { GLTFLoader, type GLTF } from 'three/addons/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
-import { BATTLE, BONFIRE, DIRECT_FIRE, GENERAL, GOAL, MODE, PERKS, RAID, REALMS, UNITS, type Realm, type UnitKind } from './data.ts';
+import { BATTLE, BONFIRE, DIRECT_FIRE, GENERAL, JARL, GOAL, MODE, PERKS, RAID, REALMS, UNITS, type Realm, type UnitKind } from './data.ts';
 import { Figure, setUnitModel } from './figure.ts';
 import { Flora, swaying } from './flora.ts';
 import { buildDecor, piece } from './decor.ts';
@@ -96,7 +96,7 @@ export class View {
   private stop = 0; // 히트스톱: the fight holds still this long after a crushing blow
   private stopCool = 0;
   private finisher: { t: number; fromFocus: THREE.Vector3; toFocus: THREE.Vector3; byId: number; targetId: number; ranged: boolean; fromZoom: number; toZoom: number; el: HTMLDivElement } | null = null;
-  private fans: { mesh: THREE.Mesh; u: Battle['units'][number]; t: number }[] = []; // the general's swing, marked on the ground while the axe goes up
+  private fans: { mesh: THREE.Mesh; u: Battle['units'][number]; t: number; at?: boolean }[] = []; // the general's swing, marked on the ground while the axe goes up
   // health bars drawn as page elements over the canvas: crisp text at any zoom (allies; enemies get a thin line)
   private huts: THREE.Group[] = []; // 오두막, by b.huts index
   private cart: THREE.Group | null = null; // 호송: the supply cart, rolled along with b.shrine
@@ -563,7 +563,7 @@ export class View {
       f.t += dt;
       const m = f.mesh.material as THREE.MeshBasicMaterial;
       m.opacity = f.t < GENERAL.windup ? 0.3 + 0.35 * (f.t / GENERAL.windup) : Math.max(0, 0.65 - (f.t - GENERAL.windup) * 2.5);
-      f.mesh.position.set(f.u.x, f.mesh.position.y, f.u.z);
+      if (!f.at) f.mesh.position.set(f.u.x, f.mesh.position.y, f.u.z); // the jarl's axe mark stays where it was put
     }
     for (const f of this.fans.filter((f) => f.t > GENERAL.windup + 0.3 || f.u.fallen)) {
       this.scene.remove(f.mesh);
@@ -1309,6 +1309,22 @@ export class View {
         } else if (e.move === 'rage') {
           v.fig.dropShield();
           this.burst(v.root.position.clone().setY(v.y + 0.5), '#5a3a20', 8, 2.0, null, 0.1, 1.2, v.y); // the shield in pieces
+        } else if (e.move === 'throw' && e.x !== undefined) { // 도끼 투척: a red ring where the axe will land (the fan's own fade, a beat longer)
+          const r = JARL.throwRadius;
+          const mesh = new THREE.Mesh(new THREE.RingGeometry(r * 0.55, r, 28).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: '#e0322a', transparent: true, opacity: 0, depthWrite: false }));
+          mesh.position.set(e.x, groundAt(this.b!.island, e.x, e.z!) + 0.06, e.z!);
+          this.scene.add(mesh);
+          this.fans.push({ mesh, u: v.unit, t: GENERAL.windup - JARL.throwWind, at: true });
+          v.fig.play('cheer');
+        } else if (e.move === 'axe' && e.x !== undefined) {
+          for (const f of this.fans.filter((f) => f.u === v.unit && f.at)) f.t = GENERAL.windup;
+          v.fig.play('sweep');
+          this.shake = Math.max(this.shake, 0.15);
+          const y = groundAt(this.b!.island, e.x, e.z!);
+          this.burst(new THREE.Vector3(e.x, y + 0.1, e.z!), '#cdbf9a', 12, 2.2, null, 0.08, 0.6, y);
+        } else if (e.move === 'shieldwall') {
+          v.fig.play('cheer');
+          this.burst(v.root.position.clone().setY(v.y + 0.8), '#c9a45c', 14, 3.2, null, 0.06, 0.7, v.y); // shields up all round
         } else if (e.move === 'horn' || e.move === 'ships') v.fig.play('cheer');
         else if (e.move === 'cry') {
           v.fig.play('cheer');

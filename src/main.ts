@@ -2,7 +2,7 @@
 import qrcode from 'qrcode-generator';
 import { registerSW } from 'virtual:pwa-register';
 import { PATCH_NOTES } from './patchnotes';
-import { HERO_LOOKS, BATTLE, COUNTERS, SHORT, type GoalKind, type EliteKind, CAMP, CAMPAIGN, HUTS, ELITES, EVENTS, FORMATIONS, FORMATION_LIST, GOALS, GOAL, MODES, MORALE, REP, type Formation, type Origin, FIELDS, FIELD_LIST, musterFor, foeTiers, lineup, HERO_LEVEL, FOES, WAVES, ORIGINS, PEOPLES, capsAt, growthStep, PERKS, PERK_LEVELS, HERO_PERKS, PROMOTIONS, REALMS, RELICS, RELIC_DROP, RELIC_LIST, ROUTE, UNITS, MASTERY, finalKind, promoteCost, type Field, type Perk, type RelicId, type UnitKind } from './data.ts';
+import { HERO_LOOKS, BATTLE, COUNTERS, SHORT, type GoalKind, type EliteKind, CAMP, CAMPAIGN, HUTS, ELITES, EVENTS, FORMATIONS, FORMATION_LIST, FORMATION_KEYS, GOALS, GOAL, MODES, MORALE, REP, type Formation, type Origin, FIELDS, FIELD_LIST, musterFor, foeTiers, lineup, HERO_LEVEL, FOES, WAVES, ORIGINS, PEOPLES, capsAt, growthStep, PERKS, PERK_LEVELS, HERO_PERKS, PROMOTIONS, REALMS, RELICS, RELIC_DROP, RELIC_LIST, ROUTE, UNITS, MASTERY, finalKind, promoteCost, type Field, type Perk, type RelicId, type UnitKind } from './data.ts';
 import { makeIsland } from './island.ts';
 import {
   HERO_POOL, campaignWon, canHire, heroPower, heroesLeft, hire, joinHero, learn, newArmy, nextChapter, perkChoice, promote, promotions, nextXp, randomBand,
@@ -15,7 +15,7 @@ import { EQUIPMENT, EQUIPMENT_LIST, EQUIPMENT_TIER_NAME, equipmentTierForRow, ty
 import { ICONS, PRIZE_ART, icon, iconAt, type IconName } from './icons.ts';
 import { rng } from './hex.ts';
 import { choices, commit, finished, go, unchoose, hostStage, isCombatPlace, realmOf, routeStage, type Place } from './route.ts';
-import { attack, lineOrder, goalState, modeState, holdGround, matchPace, stop, hostFor, type Host, order, readyStats, result, setFormation, startBattle, startSkirmish, step, type Battle, type Unit } from './battle.ts';
+import { type Tactic, attack, lineOrder, goalState, modeState, holdGround, matchPace, stop, hostFor, type Host, order, readyStats, result, setFormation, startBattle, startSkirmish, step, type Battle, type Unit } from './battle.ts';
 /** The title skirmish: how much more the dead host is worth than the band, for about even odds (found by simulation). */
 const SKIRMISH_EDGE = 1.45;
 import { Preview, View, kindColor, loadAssets, portrait } from './view.ts';
@@ -1355,15 +1355,19 @@ function showStop(p: Place, said = '') {
     el('small', {}, ev?.head ?? (p.event === 'armory' ? '버려진 무기고' : p.event === 'refugees' ? '길 위의 피난민' : '무너진 예배당')),
     el('b', {}, ev?.line ?? (p.event === 'armory' ? '쓸 만한 장비를 찾아냈다' : p.event === 'refugees' ? '도움이 필요한 이들이 모여 있다' : '오래된 예배당에 작은 흔적이 남아 있다')),
     el('span', {}, ev?.text ?? '길 위에서 뜻밖의 만남이 기다립니다.'));
-  const actions = el('div', { className: 'event-actions' }, ...(p.stock > 0 ? options.map((text, i) => {
+  const heads = options.map((text) => text.split(': ')[0]);
+  const choices = p.stock > 0 ? options.map((text, i) => {
     const [head, tail] = text.split(': ');
     const ok = canChoose(army, p, i as 0 | 1);
-    return el('button', { className: `event-choice event-choice-${i + 1}`, disabled: !ok, onclick: () => { const r = meet(army, p, i as 0 | 1); keep(); showStop(p, `${head}. ${r}`); } },
+    return el('button', { className: `event-choice event-choice-${i + 1}`, type: 'button', disabled: !ok },
       el('span', { className: `event-choice-mark${art && marks[art] ? ` ev-ic-${marks[art][i]}` : ''}` }, i === 0 ? '✦' : '◈'),
       el('span', {}, el('b', {}, head), el('small', {}, tail ?? '')),
       el('span', { className: 'event-choice-arrow' }, '›'));
-  }) : [el('div', { className: 'event-spent' }, '이곳에서 할 수 있는 일은 모두 끝났습니다.')]));
-  $('village-hire').replaceChildren(scene, eventCopy, actions);
+  }) : [];
+  // 선택 후 결정: a choice is only picked by a tap; the 결정 button below carries it out (as at the camp and the spoils)
+  const actions = el('div', { className: 'event-actions' }, ...(choices.length ? choices : [el('div', { className: 'event-spent' }, '이곳에서 할 수 있는 일은 모두 끝났습니다.')]));
+  const decide = choices.length ? [confirmPick(choices, '결정', (i) => { const r = meet(army, p, i as 0 | 1); keep(); showStop(p, `${heads[i]}. ${r}`); })] : [];
+  $('village-hire').replaceChildren(scene, eventCopy, actions, ...decide);
 }
 $('leave').onclick = () => {
   if (spoils) { choose(army, null); spoils = false; $('leave').textContent = '떠나기'; }
@@ -1560,14 +1564,14 @@ function relicStop(p: Place, said: string) {
         el('em', {}, d?.note ?? '쓸 만한 물자가 남아 있다.'),
         ...(d?.cost ? [el('em', { className: 'ruins-drawback' }, '대신 ' + d.cost)] : [])));
     if (d) copy.querySelector('small')!.className = `rar rar-${d.tier}`;
-    const choice = (i: 0 | 1, ic: string, head: string, tail: string, ok: boolean) => el('button', { className: `event-choice event-choice-${i + 1}`, type: 'button', disabled: !ok, onclick: () => pick(i) },
+    const choice = (i: 0 | 1, ic: string, head: string, tail: string, ok: boolean) => el('button', { className: `event-choice event-choice-${i + 1}`, type: 'button', disabled: !ok },
       el('span', { className: `event-choice-mark ev-ic-${ic}` }, i === 0 ? '✦' : '◈'),
       el('span', {}, el('b', {}, head), el('small', {}, tail)),
       el('span', { className: 'event-choice-arrow' }, '›'));
-    const actions = el('div', { className: 'event-actions' },
-      choice(0, 'relic', '유물 챙기기', '찾은 유물을 부대에 더한다', !!r && canChoose(army, p, 0)),
-      choice(1, 'sack', '보급품 처분', `남은 물자를 팔아 금 +${RELIC_DROP.ruinsGold}`, canChoose(army, p, 1)));
-    $('village-hire').replaceChildren(ruinsScene(), copy, actions);
+    const picks = [choice(0, 'relic', '유물 챙기기', '찾은 유물을 부대에 더한다', !!r && canChoose(army, p, 0)),
+      choice(1, 'sack', '보급품 처분', `남은 물자를 팔아 금 +${RELIC_DROP.ruinsGold}`, canChoose(army, p, 1))];
+    const actions = el('div', { className: 'event-actions' }, ...picks);
+    $('village-hire').replaceChildren(ruinsScene(), copy, actions, confirmPick(picks, '결정', (i) => pick(i as 0 | 1)));
   }
 }
 function ruinsScene() {
@@ -1988,11 +1992,12 @@ function renderSetup() {
 
 $('start').onclick = () => {
   if (!mustered(army).length && !army.heroes.some((h) => heroSquadOf(h) > 0)) { sfx.ui('error'); toast('출전할 병력이 없습니다'); return; }
-  chargeTold = false;
+  chargeTold = false; throwTold = false;
   commit(army.route); keep('here');
   beforeFight = freeze(army);
   $('retreat-flag').hidden = false;
   battle = startBattle(makeIsland(islandSeed(), here()?.field ?? 'coast', army.island <= 3, REALMS[realmOf(army.route)].landing, here()?.mode), army, islandSeed(), here()?.type === 'boss', here()?.elite ?? here()?.type === 'elite', here()?.goal, hostHere() ?? undefined, here()?.mode);
+  tellTactics();
   view.show(battle);
   show('hud');
   hudRelics();
@@ -2162,7 +2167,7 @@ function startTutorial() {
   tutorial = true;
   fighting = true;
   paused = false;
-  chargeTold = false;
+  chargeTold = false; throwTold = false;
   setPaused(false);
   select([]);
   renderCards();
@@ -2266,7 +2271,7 @@ function startTest() {
   testing = true;
   fighting = true;
   paused = false;
-  chargeTold = false;
+  chargeTold = false; throwTold = false;
   setPaused(false);
   select([]);
   renderCards();
@@ -2302,8 +2307,9 @@ $('retreat-cancel').onclick = () => {
 $('retreat-restart').onclick = () => {
   if (!beforeFight) return;
   army = thaw(beforeFight);
-  chargeTold = false;
+  chargeTold = false; throwTold = false;
   battle = startBattle(makeIsland(islandSeed(), here()?.field ?? 'coast', army.island <= 3, REALMS[realmOf(army.route)].landing, here()?.mode), army, islandSeed(), here()?.type === 'boss', here()?.elite ?? here()?.type === 'elite', here()?.goal, hostHere() ?? undefined, here()?.mode);
+  tellTactics();
   view.show(battle);
   retreatMenu.hidden = true;
   show('hud');
@@ -2751,7 +2757,7 @@ function formMenu() {
       sfx.cry();
       menu.remove(); updateHud();
       toast(`${ids.length}명 ${FORMATIONS[f].name}`);
-    } }, el('b', {}, FORMATIONS[f].icon), el('span', {}, FORMATIONS[f].name));
+    } }, el('b', {}, FORMATIONS[f].icon), el('span', {}, FORMATIONS[f].name), ...(coarse || !FORMATION_KEYS.includes(f) ? [] : [el('kbd', {}, `F${FORMATION_KEYS.indexOf(f) + 1}`)]));
     b.setAttribute('aria-pressed', String(f === now));
     return b;
   }));
@@ -2830,6 +2836,13 @@ addEventListener('keydown', (e) => {
   else if (k === '+' || k === '=') view.zoom(1.12);
   else if (k === '-' || k === '_') view.zoom(1 / 1.12);
   else if (k === '?') showKeys(true);
+  else if (/^f[1-5]$/.test(k) && !e.ctrlKey && !e.altKey) { // F1~F5: 진형 for whoever is selected
+    e.preventDefault();
+    const f = FORMATION_KEYS[Number(k.slice(1)) - 1], ids = battle.units.filter((u) => view.selected.has(u.id) && !u.fallen && u.side === 'ally').map((u) => u.id);
+    if (!ids.length) { sfx.ui('error'); toast('먼저 아군을 고르세요'); return; }
+    document.getElementById('form-menu')?.remove();
+    setFormation(battle, ids, f); sfx.cry(); updateHud(); toast(`${ids.length}명 ${FORMATIONS[f].name}`);
+  }
   else if (/^[1-9]$/.test(k)) {
     // 숫자 1~9는 장수/전체 카드가 아니라 해당 번호의 부대만 선택한다.
     const squad = $('cards').querySelector<HTMLElement>(`.uc[data-g="q${k}"]`);
@@ -2958,7 +2971,10 @@ function stopSelected() {
 // ---------- loop ----------
 let last = performance.now();
 let hudTick = 0;
-let chargeTold = false; // the general's first charge of a battle gets a word of advice
+/** 적 전술: what plan the foe has this time, said once as the fight opens. */
+function tellTactics() { if (battle.tactics?.length) setTimeout(() => toast(`적 전술: ${battle.tactics!.map((t) => TACTIC_NOTES[t]).join(' · ')}`), 1200); }
+const TACTIC_NOTES: Record<Tactic, string> = { pincer: '협공 (두 무덤에서 잇달아 나옴: 한쪽만 쫓지 말 것)', cleave: '휩쓸기 (중장 적이 붙은 병사들을 함께 벰: 넓은 방진)', raid: '기습 (빠른 적이 사수를 노림: 사수를 지킬 것)' };
+let chargeTold = false, throwTold = false; // the general's first charge of a battle gets a word of advice
 function frame(now: number) {
   const real = Math.min(0.05, (now - last) / 1000);
   last = now;
@@ -2998,6 +3014,8 @@ function frame(now: number) {
         if (e.move === 'horn') toast('친위대 출현');
         if (e.move === 'cry') toast('족장 함성: 주변 침략자 분발');
         if (e.move === 'ships') toast('증원 선단 상륙');
+        if (e.move === 'throw' && !throwTold) { throwTold = true; toast('족장 도끼 투척! 붉은 원에서 벗어나기'); }
+        if (e.move === 'shieldwall') toast('족장 방패벽: 화살이 잘 안 통함, 근접으로 밀어붙이기');
       }
     }
     if ((hudTick -= real) <= 0) { updateHud(); hudTick = 0.1; }

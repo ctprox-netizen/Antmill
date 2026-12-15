@@ -280,10 +280,12 @@ export const GENERAL = {
   hornEvery: 15, // 뿔나팔: after the shield goes, calls its guard from the nearest grave
   hornFirst: 3, horns: 1, hornGuards: ['armoredSkel', 'shieldSkel'] as UnitKind[], hornTier: 2, // elite reinforcements, but not a full tier above the chapter's main host
 };
-/** 족장: no rage, no hunt for shooters. It cries its men on, rams the nearest foe with its shield, and calls boats in as it weakens. */
+/** 족장: no rage, no sweep. It cries its men on, rams the nearest foe with its shield, throws axes at a marked spot, raises a shield wall when hurt, and calls boats in as it weakens. */
 export const JARL = {
   cryFirst: 5, cryEvery: 14, cryReach: 5, cryTime: 6, // 함성: raiders close by strike faster (as rallied) and stop running
   rushFrom: 2.5, rushRange: 7, rushEvery: 10, rushSpeed: 2.8, rushDmg: 1.5, rushSplash: 1.3, rushStun: 1, // 방패 돌진
+  throwFirst: 6, throwEvery: 9, throwWind: 1.2, throwFrom: 3, throwRange: 9, throwRadius: 1.1, throwDmg: 1.3, throwStun: 1, // 도끼 투척: marked on the ground, lands after throwWind
+  wallAt: 0.5, wallEvery: 18, wallReach: 5, wallTime: 7, wallCut: 0.3, // 방패벽 호령: below half health, every wallEvery s: arrows on those near it do wallCut
   shipsAt: [0.66, 0.33], // 증원 선단: at these shares of its health a boat lands its men
   shipCrew: ['huscarl', 'shieldRaider', 'berserkRaider'] as UnitKind[],
 };
@@ -363,6 +365,7 @@ export const RAID = {
   chargeRange: 6, gap: 0.85, leadPace: 0.85, catchUp: 1.2, straggle: 1.1,
   wait: 1.5, // the most the leader stands for stragglers at a time (one that cannot reach its place is left to follow)
   holdMax: 25, // seconds ashore before a square charges whatever it has met
+  bossChargeRange: 2.6, bossHoldMax: 70, // 족장의 군세 (2장 보스): squares keep rank till the living are this close, arrows do not break them
 };
 export const LATER_REALMS: Realm[] = ['north'];
 export type Field = 'coast' | 'plain' | 'openfield' | 'meadow' | 'pass' | 'forest' | 'marsh' | 'town';
@@ -421,16 +424,22 @@ export const ROUTE = {
 };
 
 /** 진형: only the shape a group stands in when ordered somewhere; no effect on how hard anyone fights. Each soldier and hero keeps its own. */
-export type Formation = 'base' | 'square' | 'wall' | 'loose';
+export type Formation = 'base' | 'square' | 'wideSquare' | 'loose' | 'wedge' | 'wall';
 export const FORMATIONS: Record<Formation, { name: string; icon: string }> = {
   base: { name: '자유', icon: '○' }, // no formation: each keeps where it stands in the group, drawn in close
-  square: { name: '방진', icon: '▣' }, // a close square block: fighters at the front, shooters in the back ranks (every fight starts so)
+  square: { name: '빽빽한 방진', icon: '▣' }, // a close square block: fighters at the front, shooters in the back ranks (every fight starts so)
+  wideSquare: { name: '넓은 방진', icon: '⊞' }, // the same square with room between: a wide swing catches fewer
+  wedge: { name: '돌파', icon: '▲' }, // a wedge, its point toward the foe: on the march it goes quicker and hits harder on arrival
   wall: { name: '방패벽', icon: '▬' }, // one long front, two ranks at most
-  loose: { name: '산개', icon: '∴' }, // spread wide apart, every other row half a step over
+  loose: { name: '산개', icon: '∴' }, // spread wide apart, every other row half a step over (no F key: the menu only)
 };
 export const FORMATION_LIST = Object.keys(FORMATIONS) as Formation[];
+/** 진형 단축키 F1~F5, in this order (산개 has none). */
+export const FORMATION_KEYS: Formation[] = ['base', 'square', 'wideSquare', 'wedge', 'wall'];
 export const FORM = {
   gap: 0.78, rank: 0.78, // 방패벽: side by side, rank behind rank
+  wideGap: 1.3, // 넓은 방진: side to side and rank to rank
+  wedgeGap: 0.85, wedgeSpeed: 1.1, wedgeHit: 1.2, // 돌파: spacing in the wedge; its march speed; its first blow on arrival
   looseGap: 2.0, // 산개: this far apart side to side, a little less front to back
   freeReach: 3.3, // 자유: a group spread wider than this is drawn in to it
   squadGap: 1.6, // at the start of a fight: this much open ground between one squad's square and the next
@@ -515,6 +524,14 @@ export const BONFIRE = {
 
 /** 전투 유형: how an ordinary fight is set out, beyond the plain three waves from the far graves. */
 export type BattleMode = 'breach' | 'height' | 'ring' | 'escort';
+/** 적 전술: how often the foe fights with a plan, and how hard each plan bites. */
+export const TACTICS = {
+  from: 3, twoFrom: 6, none: 0.2, two: 0.4, // from which island; from which two at once; chance of none; chance of a second
+  pincerGap: 3, // 협공: seconds between the two waves of a pair
+  cleaveShare: 0.3, cleaveReach: 1.1, cleaveMax: 3, cleaveDmg: 0.8, // 휩쓸기: share of a wave's fighters, how far beside the target, how many, how hard
+  raidShare: 0.25, raidSpeed: 1.25, // 기습: share of a wave's fighters, how much faster they run
+};
+
 export const MODES: Record<BattleMode, { name: string; icon: string; note: string; crowd: number }> = {
   breach: { name: '진지 돌파', icon: '⚑', note: '적이 진을 치고 기다린다. 깃발을 빼앗거나 모두 쓰러뜨려라', crowd: 0.9 },
   height: { name: '고지 사수', icon: '▲', note: '고지에서 시작. 올라오는 적을 모두 쓰러뜨려라', crowd: 1.1 },
