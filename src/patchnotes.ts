@@ -2,6 +2,11 @@
 export interface PatchNote { v: string; d: string; items: string[] } // d: the day it shipped (KST, YYYY-MM-DD): the notes are tabbed by day
 
 export const PATCH_NOTES: PatchNote[] = [
+  { v: '0.169.0', d: '2026-12-16', items: [
+    '장에 들어설 때마다 이야기 컷신 추가: 새 원정 시작 시 1장 망자의 군도, 1장 클리어 후 2장 북방의 침략. 장마다 그림 3장.',
+    '클릭하면 다음 장면, ESC를 누르면 바로 건너뜀.',
+    '메인 화면 새로 시작·이어하기 버튼 위치 교체, 이어하기 강조를 조금 높임.',
+  ] },
   { v: '0.168.2', d: '2026-12-16', items: [
     '메인 화면 이어하기 버튼 밝기와 빛 번짐을 낮춤.',
   ] },
