@@ -6417,3 +6417,10 @@ body > #update-status:not(:empty) {
 /* PC: the island's ribbon always below the 진형 cards (they stand 81px tall) */
 @media (pointer: fine) and (min-width: 900px) { html body #hud #isle { top: 116px; } }
 @media (pointer: fine) and (min-width: 900px) and (max-width: 1239px) { html body #hud #isle { top: 168px; } }
+
+/* 승급: a branch not yet within reach — shown, greyed, with how much it still needs */
+.promo2-card.locked { cursor: default; }
+.promo2-card.locked .promo2-figure img { filter: grayscale(1) brightness(.6); }
+.promo2-card.locked .promo2-stats, .promo2-card.locked .promo2-traits, .promo2-card.locked .promo2-line { opacity: .55; }
+.promo2-card.locked .promo2-flag, .promo2-card.locked.selected .promo2-flag { background: #5a1d15; color: #ffb9a6; }
+.promo2-card.locked.selected { border-color: #a0604a; box-shadow: none; }
