@@ -336,6 +336,11 @@ const WIN_MODES = ['full', '1280x720', '1600x900', '1920x1080'] as const;
 type WinMode = typeof WIN_MODES[number];
 const savedWin = localStorage.getItem('isles-window');
 let winMode: WinMode = (WIN_MODES as readonly string[]).includes(savedWin ?? '') ? savedWin as WinMode : savedWin === 'window' ? '1280x720' : 'full';
+const savedWindowed = localStorage.getItem('isles-windowed');
+let lastWindowMode: Exclude<WinMode, 'full'> =
+  (WIN_MODES as readonly string[]).includes(savedWindowed ?? '') && savedWindowed !== 'full'
+    ? savedWindowed as Exclude<WinMode, 'full'>
+    : winMode === 'full' ? '1600x900' : winMode;
 const winPick = () => { for (const b of $('win-pick').querySelectorAll<HTMLElement>('button')) b.setAttribute('aria-checked', String(b.dataset.win === winMode)); };
 let appGrabState: boolean | null = null;
 function syncAppCursorGrab() {
@@ -369,6 +374,10 @@ if ('__TAURI_INTERNALS__' in window) {
   for (const el of document.querySelectorAll<HTMLElement>('.app-only')) el.hidden = false;
   for (const b of $('win-pick').querySelectorAll<HTMLElement>('button')) b.onclick = () => {
     winMode = b.dataset.win as WinMode;
+    if (winMode !== 'full') {
+      lastWindowMode = winMode;
+      localStorage.setItem('isles-windowed', lastWindowMode);
+    }
     localStorage.setItem('isles-window', winMode);
     winPick();
     void appScreen(true);
@@ -376,6 +385,30 @@ if ('__TAURI_INTERNALS__' in window) {
   void appScreen(true);
   addEventListener('focus', () => void appScreen(false)); // back from another program: hold the pointer again
 }
+// F11 toggles the game's own fullscreen mode. In the Windows app this uses Tauri's
+// native window API; in a browser it requests page fullscreen when the browser permits it.
+async function toggleGameFullscreen() {
+  if ('__TAURI_INTERNALS__' in window) {
+    if (winMode === 'full') winMode = lastWindowMode;
+    else {
+      lastWindowMode = winMode;
+      localStorage.setItem('isles-windowed', lastWindowMode);
+      winMode = 'full';
+    }
+    localStorage.setItem('isles-window', winMode);
+    winPick();
+    await appScreen(true);
+    return;
+  }
+  if (document.fullscreenElement) await document.exitFullscreen().catch(() => {});
+  else await document.documentElement.requestFullscreen?.().catch(() => {});
+}
+addEventListener('keydown', (e) => {
+  if (e.key !== 'F11' || e.repeat) return;
+  e.preventDefault();
+  e.stopImmediatePropagation();
+  void toggleGameFullscreen();
+}, true);
 $('settings-btn').onclick = () => { handPick(); glowPick(); winPick(); alwaysConfineInput.checked = alwaysConfine; show('settings'); };
 $('map-home').onclick = () => showTitle(); // the run is saved: 이어하기 brings it back
 // Reliable manual PWA updates: explicitly activate the waiting worker, then reload on controller change.
