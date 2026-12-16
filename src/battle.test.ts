@@ -422,11 +422,13 @@ test('the title skirmish: one host of the dead of about the same worth, rising a
   assert.ok(won > 0 && won < 8, `either side can win (${won}/8)`);
 });
 
-test('nobody dies for good, and nobody sits out: whoever fell fights in the next battle', () => {
+test('a first fall without a wound leaves the soldier fit for the next battle', () => {
   const army = start('coast', 1, 11);
   const [a] = army.soldiers;
+  army.rand = () => 0.75; // the 50% no-effect half
   settle(army, { won: true, kills: new Map(), xp: new Map(), heroKills: new Map(), fallen: [a.id], fallenHeroes: [army.heroes[0].id] }, false);
   assert.equal(army.soldiers.length, CAMPAIGN.startSoldiers, 'still in the army');
+  assert.ok(!a.hurt, 'no wound and no death');
   const next = startBattle(makeIsland(11), army, 11);
   assert.ok(next.units.some((u) => !u.hero && u.armyId === a.id), 'fights again');
   assert.ok(next.units.some((u) => u.hero), 'the hero too');
@@ -1459,10 +1461,11 @@ test('부상: first fall has a 50% wound chance, a second fall while hurt is fat
   const camp: Place = { type: 'camp', origin: null, field: null, stock: 1, lane: 0, next: [] };
   makeCamp(army, camp, 1);
   assert.ok(!h.hurt, 'a camp can recover a wounded hero');
-  const unlucky = start('coast', 1, 44), lost = unlucky.soldiers[0];
-  unlucky.rand = () => 0.75;
-  const death = settle(unlucky, { won: true, kills: new Map(), xp: new Map(), heroKills: new Map(), fallen: [lost.id], fallenHeroes: [] }, false);
-  assert.ok(!unlucky.soldiers.includes(lost) && death.dead.includes(lost.kind), 'the other half of first falls is fatal');
+  const unharmed = start('coast', 1, 44), spared = unharmed.soldiers[0];
+  unharmed.rand = () => 0.75;
+  const noEffect = settle(unharmed, { won: true, kills: new Map(), xp: new Map(), heroKills: new Map(), fallen: [spared.id], fallenHeroes: [] }, false);
+  assert.ok(unharmed.soldiers.includes(spared) && !spared.hurt, 'the other half of first falls has no lasting effect');
+  assert.deepEqual(noEffect.dead, []);
 });
 
 test('출전: a soldier past the muster waits at camp (대기) when it joins', () => {
