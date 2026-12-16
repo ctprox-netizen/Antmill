@@ -8,8 +8,12 @@ const RELEASES: &str = "https://github.com/ctprox-netizen/Antmill/releases/downl
 #[tauri::command]
 fn install_update(app: tauri::AppHandle, url: String) -> Result<(), String> {
     let portable = is_portable();
-    let want = if portable { "/Isles_portable.exe" } else { "-setup.exe" };
-    if !url.starts_with(RELEASES) || !url.ends_with(want) {
+    let valid_asset = if portable {
+        url.ends_with("/Isles_portable.exe") || url.ends_with("/isles.exe")
+    } else {
+        url.ends_with("-setup.exe")
+    };
+    if !url.starts_with(RELEASES) || !valid_asset {
         return Err("bad url".into());
     }
     let mut body = Vec::new();
