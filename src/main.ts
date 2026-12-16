@@ -3219,7 +3219,7 @@ for (const type of ['pointerdown', 'pointermove', 'pointerup', 'pointercancel', 
   addEventListener(type, (e) => {
     if (!e.isTrusted) return;
     if (!locked()) {
-      if (type === 'pointerdown' && !coarse && e.pointerType === 'mouse' && lockMode && (fighting || alwaysConfine) && e.target === canvas) setTimeout(requestLock); // mouse only: touch remains direct
+      if (type === 'pointerdown' && e instanceof PointerEvent && !coarse && e.pointerType === 'mouse' && lockMode && (fighting || alwaysConfine) && e.target === canvas) setTimeout(requestLock); // mouse only: touch remains direct
       return;
     }
     e.stopImmediatePropagation();
