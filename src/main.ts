@@ -124,12 +124,15 @@ function show(id: (typeof SCREENS)[number]) {
   if (id !== 'title' && id !== 'settings' && id !== 'notes' && id !== 'share' && id !== 'test' && id !== 'codex' && !(id === 'tree' && treeFromTitle)) demo = false;
   if (id !== 'title' && id !== 'settings' && id !== 'notes' && id !== 'share' && id !== 'codex' && id !== 'tree') view.setShift(0);
   const menuScreen = id === 'title' || id === 'settings' || id === 'notes' || id === 'share' || id === 'test' || id === 'codex' || (id === 'tree' && treeFromTitle);
-  if (menuScreen) {
+  // The title theme belongs only to the title/menu when no expedition is active.
+  // During an expedition, keep the current realm's map theme through villages,
+  // encounters, setup, battles and results until a dedicated battle/encounter theme exists.
+  if (id === 'title' || (!army?.route && menuScreen)) {
     sfx.mapMusicOut();
     sfx.musicIn();
-  } else if (id === 'map' || (id === 'village' && !!army?.route)) {
+  } else if (army?.route) {
     sfx.musicOut();
-    if (army?.route) sfx.mapMusicIn(realmOf(army.route));
+    sfx.mapMusicIn(realmOf(army.route));
   } else {
     sfx.musicOut();
     sfx.mapMusicOut();
