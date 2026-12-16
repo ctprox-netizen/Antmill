@@ -3104,16 +3104,19 @@ function keyPan(real: number) {
 // clamped to the screen, and hands every press and move on to whatever is under it as if the real pointer were there.
 // navigator.keyboard.lock (Chrome, Edge) keeps a short Esc for the game: holding Esc leaves fullscreen and the lock.
 const lockBtn = $<HTMLButtonElement>('lock'), vcursor = $('vcursor');
+// Native Windows builds use the OS cursor directly. Browser Pointer Lock + a synthetic cursor
+// is intentionally reserved for web builds; combining both paths adds latency and duplicate input.
 let lockMode = true, fakeLock = false; // 기본은 전투 중 자동 가두기; 설정에서 항상 가두기를 켤 수 있음
 const vc = { x: innerWidth / 2, y: innerHeight / 2 };
 let vcDown: Element | null = null; // where a press began: its moves and release go there (as a captured pointer would)
-const locked = () => fakeLock || document.pointerLockElement === canvas;
+const nativeApp = '__TAURI_INTERNALS__' in window;
+const locked = () => !nativeApp && (fakeLock || document.pointerLockElement === canvas);
 type KeyboardLock = { lock?: (keys: string[]) => Promise<void>; unlock?: () => void };
 const kb = () => (navigator as Navigator & { keyboard?: KeyboardLock }).keyboard;
 lockBtn.hidden = coarse || !('requestPointerLock' in canvas);
-if ('__TAURI_INTERNALS__' in window) lockBtn.hidden = true;
+if (nativeApp) { lockBtn.hidden = true; vcursor.hidden = true; }
 function requestLock() {
-  if (!lockMode || (!fighting && !alwaysConfine) || locked()) return;
+  if (nativeApp || !lockMode || (!fighting && !alwaysConfine) || locked()) return;
   vc.x = mouse.x || innerWidth / 2; vc.y = mouse.y || innerHeight / 2;
   try { const r = canvas.requestPointerLock() as unknown as Promise<void> | undefined; r?.catch?.(() => {}); } catch { /* too soon after an Esc: the next click tries again */ }
 }
@@ -3136,7 +3139,7 @@ function endLock() {
 lockBtn.addEventListener('click', () => (lockMode ? endLock() : startLock()));
 document.addEventListener('fullscreenchange', () => { if (!document.fullscreenElement && lockMode) endLock(); });
 document.addEventListener('pointerlockchange', () => {
-  vcursor.hidden = !locked();
+  vcursor.hidden = nativeApp || !locked();
   if (locked()) { mouse.in = true; placeCursor(); }
 });
 function placeCursor() {
