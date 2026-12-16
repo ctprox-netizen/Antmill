@@ -5,7 +5,7 @@ import { linked, makeIsland, steps } from './island.ts';
 import { nextChapter, heroFace, offeredFace, nextHeroSquad, nextSquad, squadOf, SQUADS, campaignWon, learn, perkChoice, newArmy, rollStart, heroPower, promote, settle, hire, hireCost, rankOf, joinHero, PRISONERS, makeCamp, meet, canChoose, promotions, randomBand, type Army } from './army.ts';
 import { attack, clearQueue, queueOrder, lineOrder, fear, has, holdGround, matchPace, stop, hostFor, hitChance, setFormation, startSkirmish, startBattle, step, result, tileAt, order, hurt, sight, strikeFor, type Battle, type Unit } from './battle.ts';
 import { DIRS, key, rng, toWorld } from './hex.ts';
-import { bossKit, isHouse, houseOf, foeRealm, FOE_TREES, foeLine, foeAt, foePower, treeKind, REALM_EVENTS, REALM_ELITES, LATER_REALMS, HERO_LOOKS, HERO_NAMES, COUNTERS, BATTLE, HUTS, CAMPAIGN, GENERAL, GOAL, MORALE, REP, FIELD_LIST, FIELDS, FOES, HERO_PERKS, PERKS, PERK_LEVELS, HERO_LEVEL, foeTier, foeTiers, stageMight, lineup, ORIGINS, PROMOTIONS, ROUTE, RAID, UNITS, MASTERY, finalKind, promoteXp, type Origin, type UnitKind } from './data.ts';
+import { bossKit, isHouse, houseOf, foeRealm, FOE_TREES, foeLine, foeAt, foePower, treeKind, REALM_EVENTS, REALM_ELITES, LATER_REALMS, HERO_LOOKS, HERO_NAMES, COUNTERS, BATTLE, HUTS, CAMPAIGN, GENERAL, GOAL, MORALE, REP, FIELD_LIST, FIELDS, FOES, HERO_PERKS, PERKS, PERK_LEVELS, HERO_LEVEL, foeTier, foeTiers, stageMight, lineup, ORIGINS, PROMOTIONS, ROUTE, RAID, RAIDS, FOE_KIT, UNITS, MASTERY, finalKind, promoteXp, type Origin, type UnitKind } from './data.ts';
 import { choices, go, hostStage, makeRoute, realmOf, type Place } from './route.ts';
 
 const start = (o: Origin, hero: number, seed: number) => newArmy(hero, Array(CAMPAIGN.startSoldiers).fill(ORIGINS[o].recruit), seed);
@@ -661,6 +661,12 @@ test('a later chapter: its own realm, gold and the hurt healed, and a host that 
   assert.equal(makeRoute(5, 1).realm, 'dead');
 });
 
+test('the western iron faction no longer overwhelms with crossbow volleys', () => {
+  for (const field of FIELD_LIST) assert.ok((RAIDS.west[field].ironXbow ?? 0) <= 0.16, `${field}: crossbow share`);
+  assert.equal(UNITS.ironXbow.drill, 1.1);
+  assert.equal(FOE_KIT.drillCount, 4, 'four crossbowmen are needed for the volley bonus');
+});
+
 test('every field: battles end, and each field raises its own mix of the dead', () => {
   for (const field of FIELD_LIST)
     for (let seed = 1; seed <= 3; seed++) {
@@ -1143,6 +1149,25 @@ test('an elite band brings its own kinds and a much tougher captain in the last 
   const plain = b.units.find((u) => u.side === 'enemy' && u.kind === cap.kind && !u.captain && u.tier === 3);
   assert.ok(cap && cap.tier === 3 && cap.maxHp >= UNITS.shaman.hp * foePower('shaman', 3) * 2);
   if (plain) assert.ok(cap.maxHp >= plain.maxHp * 2 - 0.01);
+});
+
+test('camp recovery rolls independently for every wounded soldier and reports those recovered', () => {
+  const army = start('coast', 1, 90);
+  const [a, b] = army.soldiers;
+  const h = army.heroes[0];
+  a.hurt = b.hurt = h.hurt = true;
+  army.rand = () => 0.2;
+  const camp: Place = { type: 'camp', origin: null, field: null, stock: 1, lane: 0, next: [] };
+  const report = makeCamp(army, camp, 1);
+  assert.ok(!a.hurt && !b.hurt && !h.hurt);
+  assert.match(report, /회복/);
+  assert.match(report, new RegExp(h.name));
+  const other = start('coast', 1, 91);
+  other.soldiers[0].hurt = true;
+  other.rand = () => 0.8;
+  const noHeal = makeCamp(other, { ...camp, stock: 1 }, 1);
+  assert.ok(other.soldiers[0].hurt, 'a roll above 30% leaves the wound');
+  assert.match(noHeal, /회복된 부상자 없음/);
 });
 
 test('a camp and a meeting each give one of their two choices, once', () => {
