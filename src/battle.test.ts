@@ -5,7 +5,7 @@ import { linked, makeIsland, steps } from './island.ts';
 import { nextChapter, heroFace, offeredFace, nextHeroSquad, nextSquad, squadOf, SQUADS, campaignWon, learn, perkChoice, newArmy, rollStart, heroPower, promote, settle, hire, hireCost, rankOf, joinHero, PRISONERS, makeCamp, meet, canChoose, promotions, randomBand, type Army } from './army.ts';
 import { attack, clearQueue, queueOrder, lineOrder, fear, has, holdGround, matchPace, stop, hostFor, hitChance, setFormation, startSkirmish, startBattle, step, result, tileAt, order, hurt, sight, strikeFor, type Battle, type Unit } from './battle.ts';
 import { DIRS, key, rng, toWorld } from './hex.ts';
-import { bossKit, isHouse, houseOf, foeRealm, FOE_TREES, foeLine, foeAt, foePower, treeKind, REALM_EVENTS, REALM_ELITES, LATER_REALMS, HERO_LOOKS, HERO_NAMES, COUNTERS, BATTLE, HUTS, CAMPAIGN, GENERAL, GOAL, MORALE, REP, FIELD_LIST, FIELDS, FOES, HERO_PERKS, PERKS, PERK_LEVELS, HERO_LEVEL, foeTier, foeTiers, stageMight, lineup, ORIGINS, PROMOTIONS, ROUTE, RAID, UNITS, MASTERY, finalKind, promoteXp, type Origin, type UnitKind } from './data.ts';
+import { bossKit, isHouse, houseOf, foeRealm, FOE_TREES, foeLine, foeAt, foePower, treeKind, REALM_EVENTS, REALM_ELITES, LATER_REALMS, HERO_LOOKS, HERO_NAMES, COUNTERS, BATTLE, HUTS, CAMPAIGN, GENERAL, GOAL, MORALE, REP, FIELD_LIST, FIELDS, FOES, HERO_PERKS, PERKS, PERK_LEVELS, HERO_LEVEL, foeTier, foeTiers, stageMight, lineup, ORIGINS, PROMOTIONS, ROUTE, RAID, RAIDS, FOE_KIT, UNITS, MASTERY, finalKind, promoteXp, type Origin, type UnitKind } from './data.ts';
 import { choices, go, hostStage, makeRoute, realmOf, type Place } from './route.ts';
 
 const start = (o: Origin, hero: number, seed: number) => newArmy(hero, Array(CAMPAIGN.startSoldiers).fill(ORIGINS[o].recruit), seed);
@@ -654,11 +654,17 @@ test('a later chapter: its own realm, gold and the hurt healed, and a host that 
   assert.ok(LATER_REALMS.includes(realmOf(army.route)));
   assert.equal(army.gold, gold + CAMPAIGN.chapterGold);
   assert.ok(!army.soldiers[0].hurt);
-  assert.equal(hostStage({ chapter: 2, row: 0 }), FOES.laterFrom);
+  assert.equal(hostStage({ chapter: 2, row: 0 }), FOES.laterFrom - 1, 'the first landing is one stage easier');
   assert.ok(hostStage({ chapter: 2, row: 8 }) > hostStage({ chapter: 2, row: 0 }));
   const b = startBattle(makeIsland(21), army, 21);
   assert.ok(Math.abs(b.foeMight - FOES.laterMight * stageMight(hostStage(army.route)) * (FOES.realmMight[realmOf(army.route)] ?? 1)) < 1e-9);
   assert.equal(makeRoute(5, 1).realm, 'dead');
+});
+
+test('the western iron faction no longer overwhelms with crossbow volleys', () => {
+  for (const field of FIELD_LIST) assert.ok((RAIDS.west[field].ironXbow ?? 0) <= 0.16, `${field}: crossbow share`);
+  assert.equal(UNITS.ironXbow.drill, 1.1);
+  assert.equal(FOE_KIT.drillCount, 4, 'four crossbowmen are needed for the volley bonus');
 });
 
 test('every field: battles end, and each field raises its own mix of the dead', () => {
@@ -751,7 +757,7 @@ test('the dead rise in waves: mist first, then the wave; a wave all down calls t
   assert.ok(b.wave === 2 && b.t - t < BATTLE.waveEvery, 'second wave early');
 });
 
-test('soldiers learn from kills, a little from foes falling near them, and more for standing to the end of a win', () => {
+test('soldiers gain participation xp, reduced kill xp, nearby support xp and a survivor bonus', () => {
   const army = start('coast', 1, 23);
   const [a, c] = army.soldiers;
   const res = { won: true, kills: new Map([[a.id, 1], [c.id, 0]]), xp: new Map([[a.id, 12], [c.id, 4]]), heroKills: new Map(), fallen: [c.id], fallenHeroes: [] };
@@ -765,8 +771,8 @@ test('soldiers learn from kills, a little from foes falling near them, and more 
   Object.assign(mate, { fallen: false, x: me.x, z: me.z + 0.5 });
   foe.hp = 5; hurt(b, foe, 50, me, false);
   const xp = result(b).xp;
-  assert.equal(xp.get(me.armyId), CAMPAIGN.xpPerKill);
-  if (!mate.hero) assert.equal(xp.get(mate.armyId), Math.round(CAMPAIGN.xpNear));
+  assert.equal(xp.get(me.armyId), CAMPAIGN.participationXp + CAMPAIGN.xpPerKill);
+  if (!mate.hero) assert.equal(xp.get(mate.armyId), Math.round(CAMPAIGN.participationXp + CAMPAIGN.xpNear));
   assert.equal(mate.near, 1);
 });
 
@@ -1145,6 +1151,25 @@ test('an elite band brings its own kinds and a much tougher captain in the last 
   if (plain) assert.ok(cap.maxHp >= plain.maxHp * 2 - 0.01);
 });
 
+test('camp recovery rolls independently for every wounded soldier and reports those recovered', () => {
+  const army = start('coast', 1, 90);
+  const [a, b] = army.soldiers;
+  const h = army.heroes[0];
+  a.hurt = b.hurt = h.hurt = true;
+  army.rand = () => 0.2;
+  const camp: Place = { type: 'camp', origin: null, field: null, stock: 1, lane: 0, next: [] };
+  const report = makeCamp(army, camp, 1);
+  assert.ok(!a.hurt && !b.hurt && !h.hurt);
+  assert.match(report, /회복/);
+  assert.match(report, new RegExp(h.name));
+  const other = start('coast', 1, 91);
+  other.soldiers[0].hurt = true;
+  other.rand = () => 0.8;
+  const noHeal = makeCamp(other, { ...camp, stock: 1 }, 1);
+  assert.ok(other.soldiers[0].hurt, 'a roll above 30% leaves the wound');
+  assert.match(noHeal, /회복된 부상자 없음/);
+});
+
 test('a camp and a meeting each give one of their two choices, once', () => {
   const army = start('coast', 1, 9);
   const camp: Place = { type: 'camp', origin: null, field: null, stock: 1, lane: 0, next: [] };
@@ -1411,7 +1436,7 @@ test('shoved hard over a cliff edge, a body falls to the ground below, hurt by t
   assert.equal(foe.tile, lo, 'no climbing by shove');
 });
 
-test('부상: one who falls fights the next island hurt (3/4), falling again while hurt is death; an island passed heals; a hero is only hurt', () => {
+test('부상: first fall has a 50% wound chance, a second fall while hurt is fatal, and camp can heal', () => {
   const army = start('coast', 1, 4);
   army.gold = 1000;
   while (army.soldiers.length < 3 && hire(army, village('coast')));
@@ -1420,16 +1445,24 @@ test('부상: one who falls fights the next island hurt (3/4), falling again whi
     const b = startBattle(makeIsland(4), army, 4);
     return settle(army, { ...result(b), won: true, fallen, fallenHeroes: heroes }, false);
   };
+  army.rand = () => 0.25; // the first fall lands in the wound half of the probability
   let r = win([a.id], [h.id]);
   assert.ok(a.hurt && h.hurt && !c.hurt); assert.equal(r.injured.length, 2);
   const b = startBattle(makeIsland(4), army, 4);
   const ua = b.units.find((u) => u.armyId === a.id && !u.hero)!, uc = b.units.find((u) => u.armyId === c.id && !u.hero)!;
-  assert.equal(ua.maxHp, uc.maxHp * CAMPAIGN.injury, 'hurt: three quarters');
+  assert.equal(ua.maxHp, uc.maxHp * CAMPAIGN.injury, 'wounded soldiers enter at reduced strength');
   r = win([a.id], [h.id]);
-  assert.ok(!army.soldiers.includes(a), 'fell again while hurt: gone'); assert.deepEqual(r.dead, [a.kind]);
+  assert.ok(!army.soldiers.includes(a), 'a wounded soldier who falls again dies'); assert.deepEqual(r.dead, [a.kind]);
   assert.ok(army.heroes.includes(h) && h.hurt, 'a hero never dies');
   win([]);
-  assert.ok(!h.hurt, 'an island passed heals');
+  assert.ok(h.hurt, 'wounds persist after a battle until camp');
+  const camp: Place = { type: 'camp', origin: null, field: null, stock: 1, lane: 0, next: [] };
+  makeCamp(army, camp, 1);
+  assert.ok(!h.hurt, 'a camp can recover a wounded hero');
+  const unlucky = start('coast', 1, 44), lost = unlucky.soldiers[0];
+  unlucky.rand = () => 0.75;
+  const death = settle(unlucky, { won: true, kills: new Map(), xp: new Map(), heroKills: new Map(), fallen: [lost.id], fallenHeroes: [] }, false);
+  assert.ok(!unlucky.soldiers.includes(lost) && death.dead.includes(lost.kind), 'the other half of first falls is fatal');
 });
 
 test('출전: a soldier past the muster waits at camp (대기) when it joins', () => {

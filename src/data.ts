@@ -179,9 +179,9 @@ export const UNITS: Record<UnitKind, UnitStats> = {
   maceman: { name: '철퇴병', tier: 2, stunHit: 0.2, pierce: 0.25, hp: 54, dmg: 10, cooldown: 1.4, range: MELEE, speed: 1.6, def: 2, note: '철퇴. 맞으면 잠깐 경직' },
   heavyMace: { name: '중갑 철퇴병', tier: 3, stunHit: 0.25, pierce: 0.35, hp: 68, dmg: 13, cooldown: 1.45, range: MELEE, speed: 1.5, def: 4, note: '무거운 철퇴. 경직, 방어력 35% 무시' },
   crusher: { name: '파쇄 중보병', tier: 4, stunHit: 0.35, pierce: 0.45, shieldBreak: 1.4, hp: 83, dmg: 17, cooldown: 1.6, range: MELEE + 0.15, speed: 1.45, def: 5, note: '전투 망치. 경직, 방패에 1.4배' },
-  ironXbow: { name: '석궁병', tier: 2, flees: true, drill: 1.2, pierce: 0.5, hp: 34, dmg: 11, cooldown: 2.8, range: 7, speed: 1.6, ranged: true, acc: 85, note: '석궁. 셋 이상 모이면 일제사격 1.2배' },
-  heavyXbow: { name: '중장 석궁병', tier: 3, drill: 1.2, pierce: 0.6, shield: 0.6, hp: 43, dmg: 15, cooldown: 3.0, range: 7.5, speed: 1.5, ranged: true, def: 2, acc: 88, note: '갑옷 입은 석궁병. 일제사격 1.2배' },
-  ironPiercer: { name: '철갑 관통수', tier: 4, drill: 1.2, pierce: 0.8, shield: 0.55, hp: 52, dmg: 19, cooldown: 3.2, range: 8, speed: 1.5, ranged: true, def: 3, acc: 92, note: '관통 80%. 일제사격 1.2배' },
+  ironXbow: { name: '석궁병', tier: 2, flees: true, drill: 1.1, pierce: 0.5, hp: 34, dmg: 11, cooldown: 2.8, range: 7, speed: 1.6, ranged: true, acc: 85, note: '석궁. 넷 이상 모이면 일제사격 1.1배' },
+  heavyXbow: { name: '중장 석궁병', tier: 3, drill: 1.1, pierce: 0.6, shield: 0.6, hp: 43, dmg: 15, cooldown: 3.0, range: 7.5, speed: 1.5, ranged: true, def: 2, acc: 88, note: '갑옷 입은 석궁병. 일제사격 1.2배' },
+  ironPiercer: { name: '철갑 관통수', tier: 4, drill: 1.1, pierce: 0.8, shield: 0.55, hp: 52, dmg: 19, cooldown: 3.2, range: 8, speed: 1.5, ranged: true, def: 3, acc: 92, note: '관통 80%. 일제사격 1.2배' },
   executioner: { name: '잿빛 집행관', cleave: 1, stunHit: 0.7, pierce: 0.4, hp: 100, dmg: 26, cooldown: 2.6, range: MELEE + 0.25, speed: 1.3, def: 6, note: '양손 망치. 느리지만 한 방에 경직, 앞의 둘을 침' },
   standardBearer: { name: '군기수', herald: true, hp: 48, dmg: 5, cooldown: 1.6, range: MELEE, speed: 1.5, def: 2, note: '근처 철왕국군 공격 빨라짐. 쓰러지면 무리가 흔들림' },
   ironMarshal: { name: '잿빛 원수', shield: 0.5, hp: 270, dmg: 17, cooldown: 1.8, range: MELEE + 0.3, speed: 1.35, def: 7, note: '장 보스. 진군 북·일제사격 명령·방패벽·방패 돌진, 배에서 증원' },
@@ -406,7 +406,7 @@ export const bossKit = (k: UnitKind): BossKit => BOSS_KITS[k] ?? JARL;
 /** Extra numbers for the 2장 foes' own crafts. */
 export const FOE_KIT = {
   wallReach: 1.3, wallMax: 2, // 방패 밀집: +1 방어력 for each wall-bearer of its side this close, at most this many
-  drillReach: 3.5, drillCount: 3, // 일제사격: this many crossbows (itself included) this close
+  drillReach: 3.5, drillCount: 4, // 일제사격: this many crossbows (itself included) this close
   skirtTime: 0.5, // 치고 빠지기: seconds it steps back after a blow
   kiteReach: 2.4, kiteTime: 0.7, // 견제: a foe on foot this close makes a thrower with throws left step back this long
   flankArc: 0, // cos of the angle between the foe's facing and the blow: above this (from the side or behind) counts as a flank
@@ -550,14 +550,14 @@ const SOUTH_MIX: Record<Field, Partial<Record<UnitKind, number>>> = {
 };
 /** 서방: shields and crossbows everywhere, maces where it is close */
 const WEST_MIX: Record<Field, Partial<Record<UnitKind, number>>> = {
-  coast: { ironShield: 0.18, maceman: 0.14, ironXbow: 0.18, executioner: 0.04, standardBearer: 0.05 },
-  plain: { ironShield: 0.2, maceman: 0.12, ironXbow: 0.2, executioner: 0.04, standardBearer: 0.05 },
-  openfield: { ironShield: 0.22, maceman: 0.1, ironXbow: 0.22, executioner: 0.03, standardBearer: 0.06 },
-  meadow: { ironShield: 0.18, maceman: 0.14, ironXbow: 0.2, executioner: 0.04, standardBearer: 0.06 },
-  pass: { ironShield: 0.26, maceman: 0.12, ironXbow: 0.16, executioner: 0.05, standardBearer: 0.05 },
-  forest: { ironShield: 0.12, maceman: 0.24, ironXbow: 0.1, executioner: 0.06, standardBearer: 0.08 },
-  marsh: { ironShield: 0.2, maceman: 0.12, ironXbow: 0.2, executioner: 0.04, standardBearer: 0.06 },
-  town: { ironShield: 0.18, maceman: 0.2, ironXbow: 0.12, executioner: 0.08, standardBearer: 0.06 },
+  coast: { ironShield: 0.18, maceman: 0.14, ironXbow: 0.14, executioner: 0.04, standardBearer: 0.05 },
+  plain: { ironShield: 0.2, maceman: 0.12, ironXbow: 0.15, executioner: 0.04, standardBearer: 0.05 },
+  openfield: { ironShield: 0.22, maceman: 0.1, ironXbow: 0.16, executioner: 0.03, standardBearer: 0.06 },
+  meadow: { ironShield: 0.18, maceman: 0.14, ironXbow: 0.15, executioner: 0.04, standardBearer: 0.06 },
+  pass: { ironShield: 0.26, maceman: 0.12, ironXbow: 0.13, executioner: 0.05, standardBearer: 0.05 },
+  forest: { ironShield: 0.12, maceman: 0.24, ironXbow: 0.08, executioner: 0.06, standardBearer: 0.08 },
+  marsh: { ironShield: 0.2, maceman: 0.12, ironXbow: 0.15, executioner: 0.04, standardBearer: 0.06 },
+  town: { ironShield: 0.18, maceman: 0.2, ironXbow: 0.1, executioner: 0.08, standardBearer: 0.06 },
 };
 /** Who comes ashore in each later realm, by ground (the rest are its filler). */
 export const RAIDS: Record<Exclude<Realm, 'dead'>, Record<Field, Partial<Record<UnitKind, number>>>> = { north: NORTH_MIX, south: SOUTH_MIX, west: WEST_MIX };
@@ -852,7 +852,7 @@ export const ELITE_LIST = REALM_ELITES.dead;
 export const CAPTAIN = { power: 2 }; // health and damage, on top of tier 3
 
 /** Quiet places on the route: a camp (pick one of two) and chance meetings (one of a few, two choices each). */
-export const CAMP = { drillXp: 25, forageGold: 50 };
+export const CAMP = { drillXp: 25, forageGold: 50, healChance: 0.3 };
 export type EventId = 'armory' | 'refugees' | 'chapel' | 'merchant' | 'ruins'
   | 'wreck' | 'burnt' | 'captive' | 'ice' | 'whalers' | 'abbey' | 'storm' | 'trader';
 /** head and line: the caption over the scene and its one bold line. */
@@ -964,15 +964,16 @@ export const CAMPAIGN = {
   chapterGold: 160, // between chapters: a purse for the road (enough for the bigger muster, see GROWTH), and the hurt are healed
   armySize: 14, // soldiers kept; heroes come on top
   muster: 7, // soldiers that go into one fight (the rest wait at camp); FIELDS[f].muster moves it per field
-  injury: 0.8, // 부상: one who fell fights the next island at this much health and damage; falling again while hurt is death
+  injury: 0.8, woundChance: 0.5, // 부상: first fall has a 50% chance to wound; a second fall while hurt is fatal
   startSoldiers: 3,
   startGold: 30, // a little in hand: the purse is filled by the first fights before the first village
   // soldiers learn most from a kill, a little from any foe that falls near them, and survivors of a win learn some more
-  xpPerKill: 10,
+  xpPerKill: 6,
+  participationXp: 3, // any soldier sent into the fight learns a little, even without a kill
   xpNear: 0.5,
   nearRadius: 5,
   survivorXp: 10,
-  benchXp: 5, // each soldier left out of the fight, on an island won
+  benchXp: 7, // each soldier left out of the fight, on an island won
   goldWin: 40, // for clearing an island (each hut still standing pays HUTS.gold on top)
   goldPerKill: 4,
   hireCost: 40, // a recruit before the march begins; each step of the route adds hirePerRow

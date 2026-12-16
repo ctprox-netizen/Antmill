@@ -2193,7 +2193,7 @@ export function result(b: Battle): BattleResult {
     won: !!b.won,
     kills: new Map(allies.filter((u) => !u.hero).map((u) => [u.armyId, u.kills])),
     xp: new Map(allies.filter((u) => !u.hero).map((u) => [u.armyId,
-      Math.round(u.kills * CAMPAIGN.xpPerKill + u.near * CAMPAIGN.xpNear)])),
+      Math.round(CAMPAIGN.participationXp + u.kills * CAMPAIGN.xpPerKill + u.near * CAMPAIGN.xpNear)])),
     heroKills: new Map(allies.filter((u) => u.hero).map((u) => [u.armyId, u.kills])),
     fallen: allies.filter((u) => u.fallen && !u.hero && !(u.sea && u.hp > 0)).map((u) => u.armyId), // a swimmer lived
     fallenHeroes: allies.filter((u) => u.fallen && u.hero).map((u) => u.armyId),
