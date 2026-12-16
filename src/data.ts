@@ -311,7 +311,11 @@ export const MASS: Partial<Record<UnitKind, number>> = {
 };
 
 export const FOES = {
-  zeroShare: (n: number) => Math.max(0, 0.5 - 0.08 * (n - 1)), // 0티어: this share of the tier-1 fodder on the nth island is the tree's weakest kind instead
+  topCap: 0.1, // 0.173: at most this share of a fight's host (at least one) comes at the top tier (T4)
+  realmMight: { south: 0.88, west: 1.03 } as Partial<Record<Realm, number>>, // 0.173: the 2장 realms evened out (the south's flankers and riders hit harder than their numbers say)
+  lateMight: 0.04, // 0.173: and each foe this much stronger a step past the 3rd island (stageMight)
+  lateCrowd: 0.06, // 0.173: the host grows this much a step past the 3rd island, for the strength the rarer high tiers no longer bring
+  eliteUp: 0.4, // an elite fight: each soldier this likely one tree tier up (the cap still holds, one more allowed)
   tierPower: 1.25, // health and damage, per tier above the first (specials and bosses; a tree's kinds climb their line instead)
   treeTop: 0.94, // a tree's T3 and T4: their armour, volleys and charges carry them, so their health and blows sit a little under the old tier curve
   count: 0.8, // more bodies reach the field; later islands also gain stronger tiers
@@ -390,12 +394,26 @@ export const FOE_KIT = {
 };
 
 /** The tier of one of the dead on the nth island: 1 to 3, mixed on the islands in between. */
-export const foeTier = (n: number, rand: () => number) => {
-  const x = Math.min(2, Math.max(0, (n - 3) / 2.5));
-  return Math.min(3, 1 + Math.floor(x) + (rand() < x - Math.floor(x) ? 1 : 0));
+/** 0.173: how a host spreads over a tree's tiers T0..T4 on the nth island. The low tiers stay the bulk the whole way;
+ *  T3 joins from the 4th island to a fifth, T4 only from the 7th and only a few (also capped a fight, FOES.topCap). */
+export const tierShares = (n: number): [number, number, number, number, number] => {
+  const t0 = Math.max(0.12, 0.32 - 0.025 * (n - 1)), t1 = Math.max(0.2, 0.36 - 0.02 * (n - 1));
+  const t3 = n < 4 ? 0 : Math.min(0.2, 0.04 * (n - 3)), t4 = n < 7 ? 0 : Math.min(0.08, 0.03 + 0.01 * (n - 7));
+  return [t0, t1, 1 - t0 - t1 - t3 - t4, t3, t4];
 };
-/** The tiers the dead can come in on the nth island, lowest and highest. */
-export const foeTiers = (n: number): [number, number] => [foeTier(n, () => 1), foeTier(n, () => 0)];
+/** One soldier's tree tier (0..4) on the nth island. */
+export const treeTier = (n: number, rand: () => number) => {
+  let r = rand(); const sh = tierShares(n);
+  for (let t = 0; t < 4; t++) { if (r < sh[t]) return t; r -= sh[t]; }
+  return 4;
+};
+/** The foe tier (1..3: a special's 등급, a tree's power step) of a tree tier: T0..T2 are 1, T3 is 2, T4 is 3. */
+export const foeTierOf = (treeT: number) => (treeT <= 2 ? 1 : treeT - 1);
+export const foeTier = (n: number, rand: () => number) => foeTierOf(treeTier(n, rand));
+/** 0.173: every foe past the 3rd island hits and lasts this much more (FOES.lateMight a step), for the high tiers kept rare. */
+export const stageMight = (n: number) => 1 + FOES.lateMight * Math.max(0, n - 3);
+/** The foe tiers a host can hold on the nth island, lowest and highest. */
+export const foeTiers = (n: number): [number, number] => { const sh = tierShares(n); return [1, sh[4] > 0 ? 3 : sh[3] > 0 ? 2 : 1]; };
 
 /** Direct fire: crossbows and throwers shoot flat and need a clear line from eye to target; bows loose high and can drop a shot over a rise. */
 export const DIRECT_FIRE: ReadonlySet<UnitKind> = new Set<UnitKind>(['crossbow', 'arbalest', 'repeater', 'javelineer', 'axethrower', 'slinger', 'stoneSlinger', 'heroXbow']);
