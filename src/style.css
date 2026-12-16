@@ -6537,3 +6537,13 @@ body > #update-status:not(:empty) {
 #codex-body .foe-boss .tnode { width: 170px; }
 #codex-body.units .foe-boss + .tree { height: auto; flex: 1; min-height: 0; }
 
+
+
+/* 0.179.2: keep the codex faction list and troop tree in separate, non-overlapping columns.
+   The old desktop offset translated the tree 110px over the faction buttons. */
+#codex-body.units { position: relative; z-index: 1; min-width: 0; overflow: auto !important; }
+#codex-body.units .tree { position: relative; z-index: 1; transform: none !important; overflow: auto !important; }
+#codex #codex-sub { position: relative; z-index: 2; }
+@media (min-width: 901px) {
+  #codex-body.units .tree { justify-content: safe center; }
+}
