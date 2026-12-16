@@ -6700,3 +6700,34 @@ body > #update-status:not(:empty) {
   }
   #title .title-share { display: none !important; }
 }
+
+/* 0.179.7: fit every desktop title action inside the banner, including the quit button. */
+@media (min-width: 701px) {
+  #title .title-card {
+    box-sizing: border-box !important;
+    display: flex !important;
+    flex-direction: column !important;
+    align-items: stretch;
+    max-height: calc(100dvh - 32px) !important;
+    overflow-x: hidden !important;
+    overflow-y: auto !important;
+    padding: 20px 24px 24px !important;
+    clip-path: none !important;
+  }
+  #title .title-card > #title-emblem,
+  #title .title-card > #title-name,
+  #title .title-card > .title-sub,
+  #title .title-card > nav,
+  #title .title-card > .title-update,
+  #title .title-card > #title-quit {
+    flex: 0 0 auto;
+    position: relative;
+    inset: auto;
+  }
+  #title .title-card > #title-quit {
+    display: block;
+    width: 100%;
+    min-height: 42px;
+    margin: 8px 0 0;
+  }
+}
