@@ -1328,11 +1328,11 @@ function act(b: Battle, u: Unit, dt: number) {
     if (!manualOnly && u.homing) { if (d2(u, u.post!) < 0.3) u.homing = false; else moveTo(b, u, u.post!, dt); }
     return;
   }
-  // Idle enemies may acquire any living target within the full detection radius.
-  // A previously engaged target that fled beyond the half-radius pursuit leash stays abandoned.
+  // The dead in ordinary fights advance on the living even when nobody is nearby.
+  // Only a target they have already attacked can be abandoned beyond half the spawn leash.
   let best: Unit | null = null;
-  const origin = u.leash ?? u, detectionRadius = BATTLE.aggro, pursuitRadius = BATTLE.aggro * 0.5;
-  for (const o of b.units) if (alive(o) && o.side === 'ally' && d2(origin, o) <= detectionRadius
+  const origin = u.leash ?? u, pursuitRadius = BATTLE.aggro * 0.5;
+  for (const o of b.units) if (alive(o) && o.side === 'ally'
     && !(u.lostFoe === o && d2(origin, o) > pursuitRadius)
     && (!best || d2(u, o) < d2(u, best))) best = o;
   if (best) u.foe = best;
