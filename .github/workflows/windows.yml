@@ -1,22 +1,43 @@
 name: Windows app
 
-# Every version that reaches main is built into the single-file Windows game (no installer) and published as the latest
-# release. The game checks that release on start and replaces itself with a newer one.
-# The installer is no longer built: installed copies stay on their version until it is brought back.
+# Build the Windows executable only for game/source changes.
+# Tests and native compilation run in parallel; publish only after both pass.
+
 on:
   push:
     branches: [main]
+    paths-ignore:
+      - '**/*.md'
+      - 'docs/**'
+      - '.github/workflows/windows.yml'
   workflow_dispatch:
 
 permissions:
   contents: write
 
+# A newer main commit supersedes an older build. Only the newest pending/running
+# Windows release workflow is allowed to continue.
 concurrency:
   group: windows-app
-  cancel-in-progress: false
+  cancel-in-progress: true
 
 jobs:
+  test:
+    name: Test
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - name: Install dependencies
+        run: npm ci
+      - name: Run tests
+        run: npm test
+
   build:
+    name: Build Windows executable
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@v4
@@ -25,24 +46,45 @@ jobs:
           node-version: 22
           cache: npm
       - uses: dtolnay/rust-toolchain@stable
-      - uses: Swatinem/rust-cache@v2
+      - name: Restore Rust build cache
+        uses: Swatinem/rust-cache@v2
         with:
           workspaces: src-tauri -> target
-      - run: npm ci
-      - run: npm test
-      - run: npx tauri build --no-bundle
-      # one file that runs without installing (it needs WebView2, which Windows 10 and 11 have)
-      - name: Publish the single-file game
-        shell: bash
+      - name: Install dependencies
+        run: npm ci
+      - name: Build single-file game
+        run: npx tauri build --no-bundle
+      - name: Upload executable artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: isles-windows-exe
+          path: src-tauri/target/release/isles.exe
+          if-no-files-found: error
+          retention-days: 1
+
+  publish:
+    name: Publish release
+    runs-on: ubuntu-latest
+    needs: [test, build]
+    steps:
+      - name: Download executable
+        uses: actions/download-artifact@v4
+        with:
+          name: isles-windows-exe
+          path: release
+      - name: Publish single-file game
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          v=$(node -p "require('./package.json').version")
-          cp src-tauri/target/release/isles.exe Isles_portable.exe
+          set -euo pipefail
+          v=$(node -p "require('./package.json').version" 2>/dev/null || true)
+          if [ -z "$v" ]; then
+            v=$(gh api "repos/$GITHUB_REPOSITORY/contents/package.json?ref=$GITHUB_SHA" --jq '.content' | base64 -d | node -pe "JSON.parse(require('fs').readFileSync(0, 'utf8')).version")
+          fi
           if gh release view "app-v$v" >/dev/null 2>&1; then
-            gh release upload "app-v$v" Isles_portable.exe --clobber
+            gh release upload "app-v$v" release/isles.exe --clobber
           else
-            gh release create "app-v$v" Isles_portable.exe --target "$GITHUB_SHA" --latest \
+            gh release create "app-v$v" release/isles.exe --target "$GITHUB_SHA" --latest \
               --title "망자의 군도 v$v" \
               --notes "Isles_portable.exe 하나만 받아 바로 실행하세요. 켤 때마다 새 버전을 확인해 스스로 업데이트합니다."
           fi
