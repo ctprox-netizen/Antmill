@@ -235,9 +235,17 @@ export function makeCamp(army: Army, place: Place, choice: 0 | 1): string {
   place.stock = 0;
   const more = owns(army, 'marchMap') ? 1.5 : 1;
   const xp = Math.round(CAMP.drillXp * more), gold = Math.round(CAMP.forageGold * more);
-  if (choice === 0) { for (const s of army.soldiers) s.xp += xp; return `병사 모두 경험치 +${xp}`; }
+  // Rest at camp: each wounded soldier or hero has an independent 30% chance to recover.
+  const recovered: string[] = [];
+  for (const unit of [...army.soldiers, ...army.heroes]) {
+    if (!unit.hurt || army.rand() >= CAMP.healChance) continue;
+    delete unit.hurt;
+    recovered.push('name' in unit ? unit.name : UNITS[unit.kind].name);
+  }
+  const recovery = recovered.length ? ` · 회복(${Math.round(CAMP.healChance * 100)}%): ${recovered.join(', ')}` : ' · 회복된 부상자 없음';
+  if (choice === 0) { for (const s of army.soldiers) s.xp += xp; return `병사 모두 경험치 +${xp}${recovery}`; }
   army.gold += gold;
-  return `금 +${gold}`;
+  return `금 +${gold}${recovery}`;
 }
 
 /** Can this choice of a meeting on the road be taken now? (Taking in a refugee needs gold and room.) */
@@ -485,15 +493,21 @@ export function settle(army: Army, res: BattleResult, boss: boolean, elite = fal
   }
   // 대기: those left at camp still learn a little from an island won
   if (res.won) for (const s of army.soldiers) if (!res.xp.has(s.id)) s.xp += Math.round(CAMPAIGN.benchXp * (owns(army, 'journal') ? 1.2 : 1));
-  // 부상: one who fell is hurt for the next island; one who falls while hurt is gone for good. An island passed heals the rest.
+  // First fall: a 50% chance to be wounded; a wounded soldier who falls again dies. Wounds persist until camp or chapter rest.
   const injured: string[] = [], dead: UnitKind[] = [];
   for (const s of [...army.soldiers]) {
-    if (res.fallen.includes(s.id)) {
-      if (s.hurt) { if(s.equipment){const stock=army.equipmentInventory??={};stock[s.equipment]=(stock[s.equipment]??0)+1;} army.soldiers.splice(army.soldiers.indexOf(s), 1); dead.push(s.kind); } else { s.hurt = true; injured.push(UNITS[s.kind].name); }
-    } else s.hurt = false;
+    if (!res.fallen.includes(s.id)) continue;
+    if (s.hurt || army.rand() >= CAMPAIGN.woundChance) {
+      if (s.equipment) { const stock = army.equipmentInventory ??= {}; stock[s.equipment] = (stock[s.equipment] ?? 0) + 1; }
+      army.soldiers.splice(army.soldiers.indexOf(s), 1);
+      dead.push(s.kind);
+    } else {
+      s.hurt = true;
+      injured.push(UNITS[s.kind].name);
+    }
   }
-  for (const h of army.heroes) { // a hero is only ever hurt
-    if (res.fallenHeroes.includes(h.id)) { h.hurt = true; injured.push(h.name); } else h.hurt = false;
+  for (const h of army.heroes) { // heroes can be wounded but are never permanently lost
+    if (res.fallenHeroes.includes(h.id)) { h.hurt = true; injured.push(h.name); }
   }
   // 숙련 ★: the end of a tier-3 line keeps learning
   const mastered: UnitKind[] = [];
