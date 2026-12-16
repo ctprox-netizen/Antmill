@@ -461,12 +461,7 @@ function setFeatures(b: Battle) {
 
 /** 모닥불 진지: those beside a fire mend, twice a second. */
 function warmth(b: Battle) {
-  const fires = b.features?.filter((f) => f.kind === 'bonfire');
-  if (!fires?.length || b.t < (b.warmAt ?? 0)) return;
-  b.warmAt = b.t + 0.5;
-  for (const u of b.units) if (alive(u) && !u.gen && u.hp < u.maxHp && byFire(b, u)) u.hp = Math.min(u.maxHp, u.hp + u.maxHp * BONFIRE.heal * 0.5);
 }
-export const byFire = (b: Battle, u: { x: number; z: number }) => !!b.features?.some((f) => f.kind === 'bonfire' && Math.hypot(f.x - u.x, f.z - u.z) < BONFIRE.reach);
 
 function setHuts(b: Battle, r: () => number) {
   const { camp, graves } = b.island, n = HUTS.count[0] + Math.floor(r() * (HUTS.count[1] - HUTS.count[0] + 1));
@@ -1161,7 +1156,6 @@ export function step(b: Battle, dt: number) {
   goalStep(b);
   if (b.mode) modeStep(b);
   const was = new Map(b.units.map((u) => [u, [u.x, u.z] as const]));
-  warmth(b);
   for (const u of b.units) if (alive(u)) { if (u.burn) burning(b, u); if (alive(u)) act(b, u, dt); }
   drift(b, dt);
   // each body's own speed this step (walking and sliding), taken before bodies are pushed apart, so the pushing is not mistaken for speed
@@ -1732,8 +1726,7 @@ function strike(b: Battle, u: Unit, o: Unit) {
   if (shoot && has(u, 'burst') && fire(b, u, 'burst')) u.burstUntil = b.t + 5;
   u.cd = Math.max(0.25, blow.cooldown * (1 - (u.gearCooldown ?? 0)) - (u.gearCooldownFlat ?? 0)) * (0.9 + b.rand() * 0.2) * pace(b, u, shoot);
   const flame = shoot && fire(b, u, 'fireArrow');
-  const lit = shoot && !flame && u.side === 'ally' && byFire(b, u); // 모닥불: a shot lit at the fire
-  const shotEvent: Extract<BattleEvent, { type: 'shoot' }> | null = shoot ? { type: 'shoot', id: u.id, target: o.id, ...(flame || lit ? { fire: true } : {}) } : null;
+  const shotEvent: Extract<BattleEvent, { type: 'shoot' }> | null = shoot ? { type: 'shoot', id: u.id, target: o.id, ...(flame ? { fire: true } : {}) } : null;
   b.events.push(shotEvent ?? { type: 'attack', id: u.id, target: o.id });
   if (shoot && u.ammo !== undefined) u.ammo--;
   let dmg = (u.power * blow.dmg + (u.gearDmgFlat ?? 0)) * (1 + Math.max(0, u.tile.h - o.tile.h) * BATTLE.heightDmg * (shoot && u.highShot ? 2 : 1)) * might(b, u, shoot);
@@ -1793,7 +1786,6 @@ function strike(b: Battle, u: Unit, o: Unit) {
   if (shoot && st.ammo !== undefined && alive(o) && !o.gen) o.stun = Math.max(o.stun, BATTLE.throwStun * (u.star ? 2 : 1));
   u.bare = false;
   if (shoot && u.star && u.kind === 'arbalest') { const x = behind(b, u, o, 3); if (x) hurt(b, x, dmg * 0.8, u, true); } // 숙련: one more through // a javelin or thrown axe staggers
-  if (lit && alive(o) && !o.burn) o.burn = { until: b.t + BONFIRE.burnFor, dps: BONFIRE.burnDps * u.power, by: u, tick: b.t + 0.5 };
   if (flame) for (const x of [o, ...foesNear(b, o, 1)]) if (alive(x)) x.burn = { until: b.t + burnFor(b), dps: 4 * u.power, by: u, tick: b.t + 0.5, spread: true };
   if (shoot && soldier(u) && rel(b, 'goldQuiver') && alive(o) && b.rand() < 0.25) { // 궁수대장의 화살통: two on the string
     b.events.push({ type: 'shoot', id: u.id, target: o.id }, { type: 'relic', relic: 'goldQuiver', id: u.id });
