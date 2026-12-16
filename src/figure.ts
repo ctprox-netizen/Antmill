@@ -34,6 +34,14 @@ const SPECS: Record<UnitKind, Spec> = {
   retainer: { body: '#3c4a66', trim: '#1f2a44', helm: 'kettle', weapon: 'mace', shield: 'round', cape: '#1f2a44', size: 0.8, house: '#dfe4ee' },
   oathshield: { body: '#2e3a56', trim: '#16203a', helm: 'great', weapon: 'mace', shield: 'kite', cape: '#16203a', gold: true, size: 0.88, house: '#dfe4ee' },
   oathguard: { body: '#8c94a4', trim: '#16203a', helm: 'crest', weapon: 'mace', shield: 'tower', cape: '#16203a', gold: true, size: 0.97, plume: '#e8ecf4', house: '#dfe4ee' },
+  // 남방 귀족: ivory horses, gilded lamellar, crimson capes, veils and curved blades.
+  sandRetainer: { body: '#d6ad70', trim: '#7a351e', helm: 'turban', weapon: 'scimitar', shield: 'buckler', cape: '#9f2c1d', gold: true, size: 0.88, horse: '#e9ddc4', light: true, sash: '#e2b54f', veil: '#6b2418', plume: '#f0e4cc' },
+  sandOathguard: { body: '#c58d4c', trim: '#5e2416', helm: 'turban', weapon: 'scimitar', shield: 'round', cape: '#821e17', gold: true, size: 0.96, horse: '#f0e4cc', light: true, barding: true, sash: '#f0c65c', veil: '#5e2416', plume: '#fff0c9' },
+  sandEmirGuard: { body: '#e2c18a', trim: '#6e2718', helm: 'turban', weapon: 'scimitar', shield: 'round', cape: '#5b1715', gold: true, size: 1.02, horse: '#f7e9cf', light: true, barding: true, sash: '#e8c14a', veil: '#4a1c10', plume: '#f8e6b8' },
+  // 서방 귀족: blackened full plate, burgundy royal cloth, rectangular shields and heavy maces.
+  ironRetainer: { body: '#484b52', trim: '#b08b43', helm: 'sallet', weapon: 'mace', shield: 'rect', cape: '#641a1d', gold: true, size: 0.9, metal: '#292b31', tabard: '#7a1e1a', plate: true },
+  ironOathguard: { body: '#363940', trim: '#c09a4c', helm: 'great', weapon: 'warhammer', shield: 'rect', cape: '#571316', gold: true, size: 0.98, metal: '#22242a', tabard: '#741719', plate: true, plume: '#8e2424' },
+  ironHouseGuard: { body: '#292b31', trim: '#d0ad60', helm: 'crest', weapon: 'warhammer', shield: 'rect', cape: '#4a1014', gold: true, size: 1.05, metal: '#1e2025', tabard: '#681316', plate: true, plume: '#b72b2b' },
   highlander: { body: '#9a5b3c', trim: '#6b3c27', helm: 'fur', weapon: 'axe', size: 0.72 },
   axeman: { body: '#a8483a', trim: '#6e2a22', helm: 'horned', weapon: 'axe', cape: '#c4382b', size: 0.76 },
   warlord: { body: '#6e2a2e', trim: '#3f1418', helm: 'horned', weapon: 'bigaxe', cape: '#5c0d14', gold: true, size: 0.88 },

@@ -174,10 +174,12 @@ export function hireBoard(army: Army, village: Place): (HireSlot | null)[][] {
       .sort((x, y) => (UNITS[x].tier ?? 1) - (UNITS[y].tier ?? 1));
     return Array.from({ length: HIRE.cols }, (_, c) => (c < kinds.length ? { origin: o, kind: kinds[c] } : null));
   });
-  // 2장 북방: always one or two retainers of the fjord lord's house, dear, in a row of their own under the three peoples
-  if (realmOf(army.route) !== 'dead') {
+  // 2장: a dedicated row for the local ruling house; each realm supplies its own noble household.
+  const realm = realmOf(army.route);
+  if (realm !== 'dead') {
+    const nobleKind: UnitKind = realm === 'south' ? 'sandRetainer' : realm === 'west' ? 'ironRetainer' : 'retainer';
     const n = HIRE.nobleMin + Math.floor(army.rand() * (HIRE.nobleMax - HIRE.nobleMin + 1));
-    village.slots.push(Array.from({ length: HIRE.cols }, (_, c) => (c < n ? { origin: 'noble' as Origin, kind: ORIGINS.noble.recruit } : null)));
+    village.slots.push(Array.from({ length: HIRE.cols }, (_, c) => (c < n ? { origin: 'noble' as Origin, kind: nobleKind } : null)));
   }
   village.stock = village.slots.flat().filter(Boolean).length; // what is left to hire, as the map tells it
   return village.slots;
@@ -496,11 +498,13 @@ export function settle(army: Army, res: BattleResult, boss: boolean, elite = fal
   // the prisoner joins if there is room (with none, it is set free and goes home)
   const rescued = res.won && elite && hasRoom(army) ? PRISONERS[Math.floor(army.rand() * PRISONERS.length)] : null;
   if (rescued) addRecruit(army, rescued);
-  // 2장 북방: a goal won brings a retainer of the fjord lord's house (with no room, it cannot join)
-  // past the chapter's goal the army grows again: the room for the retainer is counted after that
+  // 2장: a goal won brings the local ruling house's retainer (with no room, it cannot join).
+  // Past the chapter's goal the army grows again: count the extra room before granting the noble.
   const grown = res.won && !!goal && army.route.chapter >= 2, after = capsAt(army.route.chapter, GOAL.row + 1);
   const room = grown ? army.soldiers.length < armyCap(army) - capsOf(army).army + after.army : hasRoom(army);
-  const noble = res.won && goal && realmOf(army.route) !== 'dead' ? (room ? ORIGINS.noble.recruit : 'full') : undefined;
+  const realm = realmOf(army.route);
+  const nobleKind: UnitKind = realm === 'south' ? 'sandRetainer' : realm === 'west' ? 'ironRetainer' : 'retainer';
+  const noble = res.won && goal && realm !== 'dead' ? (room ? nobleKind : 'full') : undefined;
   if (noble && noble !== 'full') addRecruit(army, noble);
   if (grown) fillMuster(army, after.muster);
   // spoils: an elite's to choose from, now and then one from a plain island

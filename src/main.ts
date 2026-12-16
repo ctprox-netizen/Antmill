@@ -1277,7 +1277,8 @@ function enter(col: number) {
 $('squads-btn').onclick = () => showSetup(false);
 
 // ---------- a village: hire its people ----------
-const people = (o: Origin) => ORIGINS[o].name.split(' ')[0];
+const nobleHouseName = () => realmOf(army.route) === 'south' ? '붉은 모래 귀족가' : realmOf(army.route) === 'west' ? '잿빛 왕실 친위대' : '피오르 영주가';
+const people = (o: Origin) => o === 'noble' ? nobleHouseName().split(' ')[0] : ORIGINS[o].name.split(' ')[0];
 /** A people's regard, as the map and the village show it: 해안 호의 ★☆☆ */
 /** A people's regard as the map tells it: 친밀도 낯섦 (1/3) · 3이면 호의: 고용비 -10 */
 const repLine = (o: Origin) => {
@@ -1308,11 +1309,12 @@ function showVillage(v: Place) {
   stopPurse(`남은 병사 ${v.stock}명`);
   $('village-hire').className = 'hire-layout';
   const rows = board.map((_, ri) => {
-    const origin = PEOPLE_ORDER[ri] ?? 'noble'; // a fourth row: the fjord lord's retainer (2장)
+    const origin = PEOPLE_ORDER[ri] ?? 'noble'; // a fourth row: the local ruling house's retainers (2장)
     // the people's own column: its mark, its name, how it regards the army; nothing else
+    const mark = origin === 'noble' ? (realmOf(army.route) === 'south' ? 'south' : realmOf(army.route) === 'west' ? 'west' : 'noble') : origin;
     const head = el('div', { className: `hire-people origin-${origin}` + (origin === v.origin ? ' home' : '') },
-      crest(origin),
-      el('b', {}, ORIGINS[origin].name), el('small', {}, origin === 'noble' ? '귀한 손님' : REP.names[rankOf(army, origin)]));
+      crest(mark),
+      el('b', {}, origin === 'noble' ? nobleHouseName() : ORIGINS[origin].name), el('small', {}, origin === 'noble' ? '귀한 손님' : REP.names[rankOf(army, origin)]));
     const cells = board[ri].map((slot, ci) => {
       if (!slot) return el('div', { className: 'hire-cell empty' });
       const block = slotBlock(army, slot, ci), u = UNITS[slot.kind];
@@ -1702,7 +1704,7 @@ function showSetup(battleNext: boolean) {
   picked = null;
   beforeBattle = battleNext;
   if (battleNext) {
-    battle = startBattle(makeIsland(islandSeed(), here()?.field ?? 'coast', routeStage(army.route) <= 3, REALMS[realmOf(army.route)].landing, here()?.mode, here()?.type === 'boss' ? (realmOf(army.route) === 'dead' ? 'dead' : 'north') : undefined), army, islandSeed(), here()?.type === 'boss', here()?.elite ?? here()?.type === 'elite', here()?.goal, hostHere() ?? undefined, here()?.mode);
+    battle = startBattle(makeIsland(islandSeed(), here()?.field ?? 'coast', routeStage(army.route) <= 3, REALMS[realmOf(army.route)].landing, here()?.mode, here()?.type === 'boss' ? (realmOf(army.route)) : undefined), army, islandSeed(), here()?.type === 'boss', here()?.elite ?? here()?.type === 'elite', here()?.goal, hostHere() ?? undefined, here()?.mode);
     view.show(battle);
   }
   show('setup');
@@ -2113,7 +2115,7 @@ $('start').onclick = () => {
   commit(army.route); keep('here');
   beforeFight = freeze(army);
   $('retreat-flag').hidden = false;
-  battle = startBattle(makeIsland(islandSeed(), here()?.field ?? 'coast', army.island <= 3, REALMS[realmOf(army.route)].landing, here()?.mode, here()?.type === 'boss' ? (realmOf(army.route) === 'dead' ? 'dead' : 'north') : undefined), army, islandSeed(), here()?.type === 'boss', here()?.elite ?? here()?.type === 'elite', here()?.goal, hostHere() ?? undefined, here()?.mode);
+  battle = startBattle(makeIsland(islandSeed(), here()?.field ?? 'coast', army.island <= 3, REALMS[realmOf(army.route)].landing, here()?.mode, here()?.type === 'boss' ? (realmOf(army.route)) : undefined), army, islandSeed(), here()?.type === 'boss', here()?.elite ?? here()?.type === 'elite', here()?.goal, hostHere() ?? undefined, here()?.mode);
   tellTactics();
   view.show(battle);
   show('hud');
@@ -2431,7 +2433,7 @@ $('retreat-restart').onclick = () => {
   if (!beforeFight) return;
   army = thaw(beforeFight);
   chargeTold = false; throwTold = false;
-  battle = startBattle(makeIsland(islandSeed(), here()?.field ?? 'coast', army.island <= 3, REALMS[realmOf(army.route)].landing, here()?.mode, here()?.type === 'boss' ? (realmOf(army.route) === 'dead' ? 'dead' : 'north') : undefined), army, islandSeed(), here()?.type === 'boss', here()?.elite ?? here()?.type === 'elite', here()?.goal, hostHere() ?? undefined, here()?.mode);
+  battle = startBattle(makeIsland(islandSeed(), here()?.field ?? 'coast', army.island <= 3, REALMS[realmOf(army.route)].landing, here()?.mode, here()?.type === 'boss' ? (realmOf(army.route)) : undefined), army, islandSeed(), here()?.type === 'boss', here()?.elite ?? here()?.type === 'elite', here()?.goal, hostHere() ?? undefined, here()?.mode);
   tellTactics();
   view.show(battle);
   retreatMenu.hidden = true;

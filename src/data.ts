@@ -8,6 +8,7 @@ export type UnitKind =
   | 'woodsman' | 'hunter' | 'longbow' | 'marksman' | 'swordbow' | 'skirmisher' | 'bladedancer' | 'horseArcher' | 'forestWarrior' | 'greatsword' | 'forestGuardian'
   | 'lancer' | 'knight'
   | 'retainer' | 'oathshield' | 'oathguard'
+  | 'sandRetainer' | 'sandOathguard' | 'sandEmirGuard' | 'ironRetainer' | 'ironOathguard' | 'ironHouseGuard'
   | 'heroSword' | 'heroSpear' | 'heroGreat' | 'heroBow' | 'heroXbow'
   | 'skeleton' | 'charger' | 'shieldSkel' | 'archerSkel' | 'armoredSkel' | 'spearSkel' | 'shaman' | 'general'
   | 'boneKnight' | 'pikeSkel' | 'halberdSkel' | 'bowSkel' | 'wraithArcher' | 'ghoul' | 'boneRider'
@@ -97,11 +98,18 @@ export const UNITS: Record<UnitKind, UnitStats> = {
   forestWarrior: { name: '숲의 전사', tier: 2, origin: 'forest', hp: 92, dmg: 13, cooldown: 1.15, range: MELEE, speed: 2.8, def: 2, eva: 20, note: '빠른 기동력과 균형 잡힌 근접 전투' },
   greatsword: { name: '숲 대검병', tier: 3, origin: 'forest', hp: 120, dmg: 19, cooldown: 1.8, range: MELEE + 0.25, speed: 2.35, def: 2, cleave: 2, note: '넓게 휘둘러 전방의 적 여럿 공격' },
   forestGuardian: { name: '숲의 수호자', tier: 4, origin: 'forest', hp: 150, dmg: 22, cooldown: 1.75, range: MELEE + 0.3, speed: 2.25, def: 4, cleave: 3, note: '넓은 범위의 강력한 베기. 다수전에 강함' },
-  // 피오르 영주가 (2장 only, rare and dear): mace-and-shield men who join at tier 2. No auras: bigger than anyone of their tier,
-  // a mace that crushes armour (pierce) and a shield that takes some of every melee blow too (guard)
+  // 북방 피오르 영주가: a slow, armoured mace-and-shield household.
   retainer: { name: '영주가 철퇴 종사', shield: 0.5, guard: 0.9, pierce: 0.25, tier: 2, origin: 'noble', hp: 120, dmg: 10, cooldown: 1.2, range: MELEE, speed: 1.8, def: 5, eva: 5, note: '철퇴로 갑옷을 뭉갬. 근접 피해 10% 막음' },
   oathshield: { name: '영주가 서약 철퇴병', shield: 0.45, guard: 0.8, pierce: 0.35, tier: 3, origin: 'noble', hp: 190, dmg: 13, cooldown: 1.25, range: MELEE, speed: 1.7, def: 7, note: '두꺼운 갑옷. 철퇴 관통, 근접 피해 20% 막음' },
   oathguard: { name: '영주가 맹세의 방패', shield: 0.4, guard: 0.75, pierce: 0.45, tier: 4, origin: 'noble', hp: 240, dmg: 16, cooldown: 1.25, range: MELEE, speed: 1.65, def: 8, note: '판금과 금장 철퇴. 최고 체급, 근접 피해 25% 막음' },
+  // 남방 붉은 모래 귀족가: fast mounted retainers in gold lamellar, crimson cloth and curved blades.
+  sandRetainer: { name: '사막 귀족 기병', mounted: true, charge: true, shield: 0.55, tier: 2, origin: 'noble', hp: 128, dmg: 12, cooldown: 1.25, range: MELEE + 0.2, speed: 4.0, def: 3, eva: 15, note: '곡도와 작은 방패를 든 귀족 기병. 빠른 측면 돌격' },
+  sandOathguard: { name: '붉은 모래 맹약 기병', mounted: true, charge: true, shield: 0.5, tier: 3, origin: 'noble', hp: 166, dmg: 15, cooldown: 1.2, range: MELEE + 0.25, speed: 4.2, def: 4, eva: 18, note: '금장 마갑과 붉은 망토. 강한 돌격과 기동력' },
+  sandEmirGuard: { name: '에미르 친위 기병', mounted: true, charge: true, shield: 0.45, tier: 4, origin: 'noble', hp: 210, dmg: 18, cooldown: 1.2, range: MELEE + 0.3, speed: 4.35, def: 5, eva: 18, note: '왕가의 최정예 기병. 높은 체력과 강력한 재돌격' },
+  // 서방 잿빛 철왕국: heavy household knights in blackened plate, burgundy tabards and rectangular shields.
+  ironRetainer: { name: '철왕실 귀족 호위병', shield: 0.45, guard: 0.88, pierce: 0.3, stunHit: 0.18, tier: 2, origin: 'noble', hp: 150, dmg: 12, cooldown: 1.35, range: MELEE, speed: 1.55, def: 6, eva: 5, note: '흑철 판금과 철퇴. 방패로 버티며 갑옷을 관통' },
+  ironOathguard: { name: '흑철 서약 근위병', shield: 0.4, guard: 0.8, pierce: 0.4, stunHit: 0.22, tier: 3, origin: 'noble', hp: 190, dmg: 15, cooldown: 1.4, range: MELEE, speed: 1.45, def: 8, eva: 5, note: '두꺼운 왕실 판금. 철퇴 타격으로 적을 경직' },
+  ironHouseGuard: { name: '잿빛 왕가 친위기사', shield: 0.35, guard: 0.75, pierce: 0.5, stunHit: 0.25, antiCharge: true, wall: true, tier: 4, origin: 'noble', hp: 235, dmg: 18, cooldown: 1.45, range: MELEE + 0.1, speed: 1.4, def: 9, eva: 5, note: '왕실 최정예 중갑. 돌격 저지와 방패벽, 강한 철퇴' },
   // 장수
   // 장수: 무기 다섯 갈래. 3·5·7레벨에 갈래마다 정해진 두 기술 중 하나를 배운다 (PERKS)
   heroSword: { name: '검방패 장수', shield: 0.6, hp: 175, dmg: 11, cooldown: 1.15, range: MELEE + 0.1, speed: 2.3, def: 2, eva: 5, note: '버티기. 화살 피해 60%' },
@@ -178,7 +186,7 @@ export const ORIGINS: Record<Origin, { name: string; recruit: UnitKind; blurb: s
   coast: { name: '해안 도시', recruit: 'conscript', blurb: '창과 석궁의 정규군. 방패벽과 원거리에 강하다' },
   mountain: { name: '산악 부족', recruit: 'highlander', blurb: '방패와 도끼의 중보병. 느리지만 버틴다' },
   forest: { name: '숲 민족', recruit: 'woodsman', blurb: '사냥꾼과 쌍검. 빠르지만 맞으면 약하다' },
-  noble: { name: '피오르 영주가', recruit: 'retainer', blurb: '땅을 빼앗긴 북방 영주의 철퇴 방패병. 2장 중간 목표 보상, 또는 2장 마을에서 드물게 비싸게 고용' },
+  noble: { name: '귀족 친위대', recruit: 'retainer', blurb: '각 지역의 귀족 가문이 파견한 정예 병력. 2장 중간 목표 보상 또는 마을에서 드물게 비싸게 고용' },
 };
 
 // Not every line is the same shape: coast spreads three ways, mountain runs two long lines, forest is quick and short.
@@ -204,6 +212,10 @@ export const PROMOTIONS: Partial<Record<UnitKind, UnitKind[]>> = {
   greatsword: ['forestGuardian'],
   retainer: ['oathshield'],
   oathshield: ['oathguard'],
+  sandRetainer: ['sandOathguard'],
+  sandOathguard: ['sandEmirGuard'],
+  ironRetainer: ['ironOathguard'],
+  ironOathguard: ['ironHouseGuard'],
 };
 /** Experience a soldier of this kind needs to be promoted. */
 export const promoteXp = (k: UnitKind) => (UNITS[k].origin === 'noble' ? NOBLE_XP : [0, 40, 100, 160])[UNITS[k].tier ?? 1];
@@ -500,11 +512,11 @@ export const REALMS: Record<Realm, { name: string; foe: string; intro: string; f
   north: { name: '얼어붙은 해안', foe: '침략자', intro: '망자는 물러갔다. 그러나 북쪽 바다에 붉은 돛이 보인다', filler: 'raider', boss: 'jarl', guards: ['huscarl', 'shieldRaider'], landing: true, herald: 'hornblower', lair: '족장의 상륙지', bossTitle: '족장',
     goals: { seal: { name: '배 불태우기', note: '상륙 지점에 서서 배를 모두 불태움. 이기면 영주가 철퇴 종사 합류', count: '불태움' }, hunt: { name: '뿔나팔수 사냥', note: '숨은 뿔나팔수 3명 처치. 쓰러뜨린 곳의 배는 더 오지 않음. 이기면 영주가 철퇴 종사 합류', count: '뿔나팔수' }, hold: { name: '봉화 지키기', note: '봉화를 지켜라. 이기면 영주가 철퇴 종사 합류', count: '봉화' } },
     fields: { coast: '눈 덮인 해변', plain: '설원', openfield: '얼어붙은 들판', meadow: '눈 덮인 구릉', pass: '피오르 협곡', forest: '침엽수림', marsh: '얼어붙은 개펄', town: '불탄 어촌' } },
-  south: { name: '붉은 모래 해안', foe: '연맹군', intro: '망자는 물러갔다. 그러나 남쪽 바다에 붉은 돛이 보인다', filler: 'sandLevy', boss: 'sandLord', guards: ['sandGuard', 'horseScout'], landing: true, herald: 'warDrummer', lair: '군주의 상륙지', bossTitle: '군주', sail: '#b0442a',
-    goals: { seal: { name: '배 불태우기', note: '상륙 지점에 서서 배를 모두 불태움. 이기면 영주가 철퇴 종사 합류', count: '불태움' }, hunt: { name: '전고수 사냥', note: '숨은 전고수 3명 처치. 쓰러뜨린 곳의 배는 더 오지 않음. 이기면 영주가 철퇴 종사 합류', count: '전고수' }, hold: { name: '봉화 지키기', note: '봉화를 지켜라. 이기면 영주가 철퇴 종사 합류', count: '봉화' } },
+  south: { name: '붉은 모래 해안', foe: '연맹군', intro: '망자는 물러갔다. 그러나 남쪽 바다에 붉은 돛이 보인다', filler: 'sandLevy', boss: 'sandLord', guards: ['sandGuard', 'horseScout'], landing: true, herald: 'warDrummer', lair: '에미르의 모래 요새', bossTitle: '군주', sail: '#b0442a',
+    goals: { seal: { name: '배 불태우기', note: '상륙 지점에 서서 배를 모두 불태움. 이기면 사막 귀족 기병 합류', count: '불태움' }, hunt: { name: '전고수 사냥', note: '숨은 전고수 3명 처치. 쓰러뜨린 곳의 배는 더 오지 않음. 이기면 사막 귀족 기병 합류', count: '전고수' }, hold: { name: '봉화 지키기', note: '봉화를 지켜라. 이기면 사막 귀족 기병 합류', count: '봉화' } },
     fields: { coast: '붉은 모래 해변', plain: '마른 평원', openfield: '모래 벌판', meadow: '마른 구릉', pass: '바위 협곡', forest: '야자 숲', marsh: '소금 개펄', town: '약탈당한 항구' } },
-  west: { name: '잿빛 해안', foe: '철왕국군', intro: '망자는 물러갔다. 그러나 수평선 너머 잿빛 군기가 보인다', filler: 'ironLevy', boss: 'ironMarshal', guards: ['executioner', 'ironShield'], landing: true, herald: 'standardBearer', lair: '원수의 상륙지', bossTitle: '원수', sail: '#4a4c52',
-    goals: { seal: { name: '배 불태우기', note: '상륙 지점에 서서 배를 모두 불태움. 이기면 영주가 철퇴 종사 합류', count: '불태움' }, hunt: { name: '군기수 사냥', note: '숨은 군기수 3명 처치. 쓰러뜨린 곳의 배는 더 오지 않음. 이기면 영주가 철퇴 종사 합류', count: '군기수' }, hold: { name: '봉화 지키기', note: '봉화를 지켜라. 이기면 영주가 철퇴 종사 합류', count: '봉화' } },
+  west: { name: '잿빛 해안', foe: '철왕국군', intro: '망자는 물러갔다. 그러나 수평선 너머 잿빛 군기가 보인다', filler: 'ironLevy', boss: 'ironMarshal', guards: ['executioner', 'ironShield'], landing: true, herald: 'standardBearer', lair: '잿빛 왕실 전초 요새', bossTitle: '원수', sail: '#4a4c52',
+    goals: { seal: { name: '배 불태우기', note: '상륙 지점에 서서 배를 모두 불태움. 이기면 철왕실 귀족 호위병 합류', count: '불태움' }, hunt: { name: '군기수 사냥', note: '숨은 군기수 3명 처치. 쓰러뜨린 곳의 배는 더 오지 않음. 이기면 철왕실 귀족 호위병 합류', count: '군기수' }, hold: { name: '봉화 지키기', note: '봉화를 지켜라. 이기면 철왕실 귀족 호위병 합류', count: '봉화' } },
     fields: { coast: '잿빛 해변', plain: '짓밟힌 평원', openfield: '잿빛 들판', meadow: '잿빛 구릉', pass: '돌 협곡', forest: '불탄 숲', marsh: '잿빛 개펄', town: '점령당한 마을' } },
 };
 /** 북방: who comes ashore on each kind of ground (the rest are plain raiders). */
@@ -701,7 +713,7 @@ export const HIRE = {
   veteranRow: 3, // from this step of the route a cell may hold a 2티어
   veteranChance: 0.15,
   veteranExtra: 40, // a 2티어 costs this much more
-  nobleMin: 1, nobleMax: 2, // 2장 북방: every village has this many retainers of the fjord lord's house to spare, in a row of their own
+  nobleMin: 1, nobleMax: 2, // 2장: every village has one or two retainers of the local ruling house to spare, in a row of their own
   nobleExtra: 100, // on top of a 2티어's price: about three times a recruit
 };
 

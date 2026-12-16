@@ -101,6 +101,21 @@ test('2장 북방: some villages offer one dear retainer of the fjord lord, in a
   assert.equal(UNITS.retainer.tier, 2);
 });
 
+test('2장 남방·서방: village retainers and goal rewards belong to the local ruling house', async () => {
+  const { settle } = await import('./army.ts');
+  const res = () => ({ won: true, kills: new Map(), xp: new Map(), heroKills: new Map(), fallen: [], fallenHeroes: [] });
+  for (const [realm, kind] of [['south', 'sandRetainer'], ['west', 'ironRetainer']] as const) {
+    const army = newArmy(1, [], 17);
+    army.route.realm = realm;
+    const board = hireBoard(army, village());
+    assert.equal(board.length, 4, `${realm}: dedicated noble row`);
+    assert.equal(board[3][0]?.kind, kind, `${realm}: correct local noble recruit`);
+    const rep = settle(army, res(), false, false, 'hold');
+    assert.equal(rep.noble, kind, `${realm}: goal grants its own noble`);
+    assert.ok(army.soldiers.some((s) => s.kind === kind), `${realm}: noble joins the army`);
+  }
+});
+
 test('성장: from chapter 2 the army and its muster grow, in two steps, and the host grows with them', async () => {
   const { capsAt, growthStep, foeGrowth, GOAL, CAMPAIGN } = await import('./data.ts');
   assert.deepEqual(capsAt(1, 0), { army: CAMPAIGN.armySize, muster: CAMPAIGN.muster });

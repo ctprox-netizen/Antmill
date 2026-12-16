@@ -10,6 +10,24 @@ test('same seed gives the same island', () => {
   assert.deepEqual([...a.tiles.values()], [...b.tiles.values()]);
 });
 
+test('each chapter boss has a distinct, connected realm arena and a reachable landing approach', () => {
+  for (const lair of ['dead', 'north', 'south', 'west'] as const) {
+    for (let seed = 1; seed <= 16; seed++) {
+      const landing = lair !== 'dead';
+      const isl = makeIsland(seed, 'coast', false, landing, undefined, lair);
+      assert.equal(isl.bossLair, lair, `${lair} ${seed}: arena identity`);
+      assert.equal(isl.graves.length, BATTLE.graves, `${lair} ${seed}: all boss waves have a spawn`);
+      for (const t of isl.tiles.values()) if (!t.wall)
+        assert.ok(walk(isl, isl.camp, (x) => x === t), `${lair} ${seed}: ${key(t)} cut off`);
+      for (const g of isl.graves) {
+        assert.ok(dist(g, isl.camp) >= 3, `${lair} ${seed}: spawn too close to camp`);
+        assert.ok((walk(isl, isl.camp, (x) => x === g)?.length ?? 0) >= 4, `${lair} ${seed}: spawn path too short`);
+      }
+      assert.ok([isl.camp, ...isl.graves].every((t) => !t.wall && !t.tree && !t.rock && !t.mud), `${lair} ${seed}: blocked approach`);
+    }
+  }
+});
+
 test('every island is one walkable piece with hills, a coast, a camp and graves across from it', () => {
   for (const field of FIELD_LIST) for (let seed = 1; seed <= 120; seed++) {
     const isl = makeIsland(seed, field);

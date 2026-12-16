@@ -20,16 +20,18 @@ export async function loadAssets(onProgress: (done: number, total: number) => vo
   const loader = new GLTFLoader();
   loader.setMeshoptDecoder(MeshoptDecoder);
   let done = 0;
-  const total = MODELS.length + UNIT_MODELS.length;
+  // Load only the four scene essentials before opening the game; soldier models can arrive while the map is shown.
+  const total = MODELS.length;
   const entries = await Promise.all(MODELS.map(async (m) => {
     const g = await loader.loadAsync(`${import.meta.env.BASE_URL}models/${m}.glb`);
     onProgress(++done, total);
     return [m, g] as const;
   }));
-  await Promise.all(UNIT_MODELS.map(async (k) => {
-    const g = await loader.loadAsync(`${import.meta.env.BASE_URL}models/units/${k}.glb`);
-    setUnitModel(k, g.scene);
-    onProgress(++done, total);
+  void Promise.all(UNIT_MODELS.map(async (k) => {
+    try {
+      const g = await loader.loadAsync(`${import.meta.env.BASE_URL}models/units/${k}.glb`);
+      setUnitModel(k, g.scene);
+    } catch { /* the procedural figure remains a usable fallback if a model cannot be fetched */ }
   }));
   return Object.fromEntries(entries) as Assets;
 }

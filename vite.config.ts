@@ -10,7 +10,20 @@ export default defineConfig({
     VitePWA({
       registerType: 'prompt',
       injectRegister: null,
-      workbox: { globPatterns: ['**/*.{js,css,html,glb,png,webp,mp3}'], maximumFileSizeToCacheInBytes: 5_000_000 },
+      workbox: {
+        // Keep the install/update precache small; large art and models are cached as the player encounters them.
+        globPatterns: ['**/*.{js,css,html,png}'],
+        maximumFileSizeToCacheInBytes: 5_000_000,
+        runtimeCaching: [{
+          urlPattern: /\.(?:glb|webp|mp3)$/i,
+          handler: 'StaleWhileRevalidate',
+          options: {
+            cacheName: 'isles-media',
+            expiration: { maxEntries: 450, maxAgeSeconds: 60 * 60 * 24 * 30 },
+            cacheableResponse: { statuses: [0, 200] },
+          },
+        }],
+      },
       manifest: {
         name: 'ISLES: 왕좌 없는 바다',
         short_name: 'Isles',
