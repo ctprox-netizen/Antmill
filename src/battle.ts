@@ -1422,6 +1422,14 @@ function look(b: Battle, u: Unit) {
   if (!best && !u.hold && !st.ranged && !marching && u.grudge && alive(u.grudge)
     && (u.side !== 'enemy' || canAcquire(u.grudge))
     && d2(u, u.grudge) <= aggro * 2) { best = u.grudge; bd = d2(u, best); }
+  // Ordinary enemies keep advancing toward the nearest living soldier even when outside local combat range.
+  // A soldier already abandoned beyond the pursuit leash is the sole exception.
+  if (!best && u.side === 'enemy') {
+    const origin = u.leash ?? u, pursuitRadius = BATTLE.aggro * 0.5;
+    for (const o of b.units) if (alive(o) && o.side === 'ally'
+      && !(u.lostFoe === o && d2(origin, o) > pursuitRadius)
+      && (!best || d2(u, o) < d2(u, best))) best = o;
+  }
   // stay on the current foe unless someone else is clearly closer (the margin stops it flipping between two)
   if (keep && !(best && best !== cur && bd < targetScore(b, u, cur!, d2(u, cur!), anchor, st, marching) - BATTLE.retarget)) return;
   u.foe = best;
