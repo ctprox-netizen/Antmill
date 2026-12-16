@@ -766,11 +766,9 @@ export const GOAL = {
   huntGold: 40, holdGold: 30, holdXp: 25, sealRelic: 0.15,
 };
 
-/** 모닥불 진지 (2장 북방): a fire that never goes out. The living and the raiders both mend beside it; a bow of ours beside it shoots fire. */
+/** Decorative campfire props. Combat effects are disabled for now; the model remains available for later use. */
 export const BONFIRE = {
   reach: 2.6, // how close counts as beside it
-  heal: 0.02, // a share of full health back each second beside it
-  burnDps: 3, burnFor: 2, // a shot from beside it sets the struck burning, this hot for this long (times the shooter's strength)
   count: { coast: 2, town: 2 } as Partial<Record<Field, number>>, // on the snowy shore and in the burnt village; one elsewhere
 };
 
