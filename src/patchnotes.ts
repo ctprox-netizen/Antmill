@@ -2,6 +2,9 @@
 export interface PatchNote { v: string; d: string; items: string[] } // d: the day it shipped (KST, YYYY-MM-DD): the notes are tabbed by day
 
 export const PATCH_NOTES: PatchNote[] = [
+  { v: '0.179.12', d: '2026-12-17', items: [
+    '가독성 개선: 장비·유물·병종·승급 노드 이름을 굵은 고딕체로 변경하고, 주요 제목의 중세풍 명조체는 유지.',
+  ] },
   { v: '0.179.11', d: '2026-12-17', items: [
     'F11 키로 전체화면과 창 모드를 즉시 전환. 창 모드로 돌아오면 마지막 창 크기를 복원.',
     '누락된 이전 변경사항 정리: 메인 화면 전용 일러스트와 음악, 오른쪽 문장형 메뉴 배치, Windows판 공유 버튼 숨김, 게임 종료 버튼 잘림 수정.',
