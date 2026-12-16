@@ -1,13 +1,15 @@
 {
   "name": "isles",
-  "version": "0.179.3",
+  "version": "0.179.4",
   "scripts": {
     "dev": "vite",
     "build": "tsc --noEmit && vite build",
     "preview": "vite preview",
     "test": "node --test src/*.test.ts",
     "assets": "node tools/assets.mjs",
-    "tauri": "tauri"
+    "tauri": "tauri",
+    "predev": "node tools/copy-title-assets.mjs",
+    "prebuild": "node tools/copy-title-assets.mjs"
   },
   "private": true,
   "type": "module",
