@@ -2161,6 +2161,7 @@ $('start').onclick = () => {
   show('hud');
   hudRelics();
   fighting = true;
+  requestLock(); // 전투 시작 클릭의 사용자 제스처 안에서 기본 마우스 가두기
   paused = false;
   setPaused(false);
   select([]);
@@ -2328,6 +2329,7 @@ function startTutorial() {
   hideHudRelics();
   tutorial = true;
   fighting = true;
+  requestLock(); // 전투 시작 클릭의 사용자 제스처 안에서 기본 마우스 가두기
   paused = false;
   chargeTold = false; throwTold = false;
   setPaused(false);
@@ -2479,6 +2481,7 @@ $('retreat-restart').onclick = () => {
   show('hud');
   hudRelics();
   fighting = true;
+  requestLock(); // 재시작 클릭으로도 전투 중 자동 가두기 유지
   setPaused(false);
   select([]);
   renderCards();
