@@ -38,6 +38,12 @@ test('enemy detection keeps its full radius while an engaged target is abandoned
   assert.equal(enemy.foe, ally, 'a fresh enemy detects an ally beyond the half-radius but inside the full detection radius');
   enemy.think = 0;
   step(battle, 0.01);
-  assert.equal(enemy.foe, null, 'after engaging, the enemy abandons that target beyond its half-radius leash');
+  assert.equal(enemy.foe, ally, 'a fresh target is not abandoned before the enemy has attacked');
+  assert.equal(enemy.lostFoe, undefined, 'the pursuit leash is not active before engagement');
+
+  enemy.engagedFoe = ally; // represents the enemy having landed an attack
+  enemy.think = 0;
+  step(battle, 0.01);
+  assert.equal(enemy.foe, null, 'after attacking, the enemy abandons that target beyond its half-radius leash');
   assert.equal(enemy.lostFoe, ally, 'the abandoned target is remembered so it is not immediately reacquired');
 });
