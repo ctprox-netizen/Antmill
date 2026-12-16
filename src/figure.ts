@@ -13,6 +13,8 @@ interface Spec { body: string; trim: string; helm: Helm; weapon: Weapon; shield?
   sash?: string; veil?: string; // 남방: a cloth sash at the waist, a cloth across the face
   tabard?: string; plate?: boolean; // 서방: a surcoat with the kingdom's bar, plate on the shoulders
   light?: boolean; // a light, long-legged desert horse
+  hipBlade?: boolean; crescent?: boolean; // 황금 초승달 가문: a curved blade at the hip, the gold crescent on the chest
+  backSword?: boolean; // 흑철 성채 가문: a two-handed sword across the back
 }
 
 // coast: blue, steel helmets, spears and crossbows / mountain: red-brown, beards, axes / forest: green-purple, hoods, bows and knives
@@ -34,14 +36,14 @@ const SPECS: Record<UnitKind, Spec> = {
   retainer: { body: '#3c4a66', trim: '#1f2a44', helm: 'kettle', weapon: 'mace', shield: 'round', cape: '#1f2a44', size: 0.8, house: '#dfe4ee' },
   oathshield: { body: '#2e3a56', trim: '#16203a', helm: 'great', weapon: 'mace', shield: 'kite', cape: '#16203a', gold: true, size: 0.88, house: '#dfe4ee' },
   oathguard: { body: '#8c94a4', trim: '#16203a', helm: 'crest', weapon: 'mace', shield: 'tower', cape: '#16203a', gold: true, size: 0.97, plume: '#e8ecf4', house: '#dfe4ee' },
-  // 남방 귀족: ivory horses, gilded lamellar, crimson capes, veils and curved blades.
-  sandRetainer: { body: '#d6ad70', trim: '#7a351e', helm: 'turban', weapon: 'scimitar', shield: 'buckler', cape: '#9f2c1d', gold: true, size: 0.88, horse: '#e9ddc4', light: true, sash: '#e2b54f', veil: '#6b2418', plume: '#f0e4cc' },
-  sandOathguard: { body: '#c58d4c', trim: '#5e2416', helm: 'turban', weapon: 'scimitar', shield: 'round', cape: '#821e17', gold: true, size: 0.96, horse: '#f0e4cc', light: true, barding: true, sash: '#f0c65c', veil: '#5e2416', plume: '#fff0c9' },
-  sandEmirGuard: { body: '#e2c18a', trim: '#6e2718', helm: 'turban', weapon: 'scimitar', shield: 'round', cape: '#5b1715', gold: true, size: 1.02, horse: '#f7e9cf', light: true, barding: true, sash: '#e8c14a', veil: '#4a1c10', plume: '#f8e6b8' },
-  // 서방 귀족: blackened full plate, burgundy royal cloth, rectangular shields and heavy maces.
-  ironRetainer: { body: '#484b52', trim: '#b08b43', helm: 'sallet', weapon: 'mace', shield: 'rect', cape: '#641a1d', gold: true, size: 0.9, metal: '#292b31', tabard: '#7a1e1a', plate: true },
-  ironOathguard: { body: '#363940', trim: '#c09a4c', helm: 'great', weapon: 'warhammer', shield: 'rect', cape: '#571316', gold: true, size: 0.98, metal: '#22242a', tabard: '#741719', plate: true, plume: '#8e2424' },
-  ironHouseGuard: { body: '#292b31', trim: '#d0ad60', helm: 'crest', weapon: 'warhammer', shield: 'rect', cape: '#4a1014', gold: true, size: 1.05, metal: '#1e2025', tabard: '#681316', plate: true, plume: '#b72b2b' },
+  // 황금 초승달 가문: sand-gold scale, crimson capes, veils; javelins in hand and on the back, a curved blade at the hip, the house's gold crescent on the chest
+  sandRetainer: { body: '#d6ad70', trim: '#7a351e', helm: 'turban', weapon: 'javelins', shield: 'buckler', cape: '#9f2c1d', gold: true, size: 0.84, sash: '#e2b54f', veil: '#6b2418', hipBlade: true, crescent: true },
+  sandOathguard: { body: '#c58d4c', trim: '#5e2416', helm: 'turban', weapon: 'javelins', shield: 'round', cape: '#821e17', gold: true, size: 0.9, sash: '#f0c65c', veil: '#5e2416', plume: '#fff0c9', hipBlade: true, crescent: true },
+  sandEmirGuard: { body: '#e2c18a', trim: '#6e2718', helm: 'turban', weapon: 'javelins', shield: 'round', cape: '#5b1715', gold: true, size: 0.97, sash: '#e8c14a', veil: '#4a1c10', plume: '#f8e6b8', hipBlade: true, crescent: true, plate: true, metal: '#c9a04a' },
+  // 흑철 성채 가문: blackened plate, the citadel's burgundy surcoat; a heavy crossbow in hand, a two-handed sword across the back
+  ironRetainer: { body: '#484b52', trim: '#b08b43', helm: 'sallet', weapon: 'crossbow', cape: '#641a1d', gold: true, size: 0.86, metal: '#292b31', tabard: '#7a1e1a', backSword: true },
+  ironOathguard: { body: '#363940', trim: '#c09a4c', helm: 'great', weapon: 'crossbow', cape: '#571316', gold: true, size: 0.93, metal: '#22242a', tabard: '#741719', plate: true, plume: '#8e2424', backSword: true },
+  ironHouseGuard: { body: '#292b31', trim: '#d0ad60', helm: 'crest', weapon: 'crossbow', cape: '#4a1014', gold: true, size: 1.0, metal: '#1e2025', tabard: '#681316', plate: true, plume: '#b72b2b', backSword: true },
   highlander: { body: '#9a5b3c', trim: '#6b3c27', helm: 'fur', weapon: 'axe', size: 0.72 },
   axeman: { body: '#a8483a', trim: '#6e2a22', helm: 'horned', weapon: 'axe', cape: '#c4382b', size: 0.76 },
   warlord: { body: '#6e2a2e', trim: '#3f1418', helm: 'horned', weapon: 'bigaxe', cape: '#5c0d14', gold: true, size: 0.88 },
@@ -502,6 +504,24 @@ function build(s: Spec) {
     shape(body, new THREE.BoxGeometry(0.3, 0.5, 0.04), s.cape ?? s.trim, 0, 0.42, 0.27); // tabard
     shape(body, new THREE.BoxGeometry(0.07, 0.5, 0.045), s.house, 0, 0.42, 0.28); // its silver bar
     shape(body, new THREE.BoxGeometry(0.3, 0.035, 0.045), s.gold ? GOLD : s.house, 0, 0.18, 0.28); // a hem
+  }
+  if (s.hipBlade) { // the curved blade, sheathed at the right hip, its gold hilt forward
+    const w = new THREE.Group(); w.position.set(0.2, 0.34, 0.26); w.rotation.set(0, 0, -1.95); body.add(w);
+    for (let i = 0; i < 3; i++) shape(w, new THREE.BoxGeometry(0.075 + i * 0.01, 0.15, 0.045), i === 2 ? GOLD : s.trim, i * i * 0.018, -0.1 - i * 0.13).rotation.z = i * 0.16; // the scabbard, a gold chape
+    shape(w, new THREE.BoxGeometry(0.16, 0.035, 0.06), GOLD, 0, 0.0); // the guard
+    shape(w, new THREE.CylinderGeometry(0.025, 0.025, 0.12, 6), '#3a2210', 0, 0.07); // the grip
+    shape(w, new THREE.SphereGeometry(0.035, 6, 4), GOLD, 0, 0.14);
+  }
+  if (s.crescent) { // the house's gold crescent on the chest
+    const c = shape(body, new THREE.TorusGeometry(0.1, 0.025, 4, 10, Math.PI * 1.3), GOLD, 0, 0.56, 0.3);
+    c.rotation.z = -Math.PI * 0.15 - Math.PI / 2;
+  }
+  if (s.backSword) { // the two-handed sword slung across the back, hilt over the right shoulder
+    const w = new THREE.Group(); w.position.set(0, 0.78, -0.36); w.rotation.z = 0.55; body.add(w);
+    shape(w, new THREE.BoxGeometry(0.08, 0.95, 0.03), s.metal ?? STEEL, 0, -0.2);
+    shape(w, new THREE.BoxGeometry(0.28, 0.045, 0.06), s.gold ? GOLD : DARK, 0, 0.29);
+    shape(w, new THREE.CylinderGeometry(0.03, 0.03, 0.2, 6), '#3a2a1c', 0, 0.41);
+    shape(w, new THREE.SphereGeometry(0.045, 6, 4), s.gold ? GOLD : DARK, 0, 0.53);
   }
   if (s.sash) { // 남방: a wide cloth sash, its ends hanging at the side
     shape(body, new THREE.CylinderGeometry(0.3, 0.31, 0.09, 8), s.sash, 0, 0.36);
