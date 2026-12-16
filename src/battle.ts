@@ -1,6 +1,6 @@
 // One island battle to the last man, simulated without any drawing. Every unit moves and fights on its own;
 // tiles only decide where you can walk (cliffs need a ramp) and how high you stand.
-import { FOE_TREES, TACTICS, BONFIRE, foeGrowth, growthStep, JARL, BOSS_KITS, bossKit, FOE_KIT, fieldMix, RAID, REALMS, MASS, BATTLE, COUNTERS, CAMPAIGN, CAPTAIN, ELITES, FIELDS, FOES, FORM, GENERAL, GOAL, HUTS, MODE, MODES, MORALE, type BattleMode, type Formation, type GoalKind, MASTERY, MELEE, PERKS, ROUTE, UNITS, WAVES, DIRECT_FIRE, foeTier, foeTiers, foeTierOf, stageMight, treeTier, foeLine, foeAt, foePower, wavesFor, type EliteKind, type Field, type Perk, type Realm, type RelicId, type UnitKind, type UnitStats } from './data.ts';
+import { FOE_TREES, TACTICS, foeGrowth, growthStep, JARL, BOSS_KITS, bossKit, FOE_KIT, fieldMix, RAID, REALMS, MASS, BATTLE, COUNTERS, CAMPAIGN, CAPTAIN, ELITES, FIELDS, FOES, FORM, GENERAL, GOAL, HUTS, MODE, MODES, MORALE, type BattleMode, type Formation, type GoalKind, MASTERY, MELEE, PERKS, ROUTE, UNITS, WAVES, DIRECT_FIRE, foeTier, foeTiers, foeTierOf, stageMight, treeTier, foeLine, foeAt, foePower, wavesFor, type EliteKind, type Field, type Perk, type Realm, type RelicId, type UnitKind, type UnitStats } from './data.ts';
 import { DIRS, TILE, dist, fromWorld, key, neighbours, rng, toWorld } from './hex.ts';
 import { linked, propAt, steps, walk, type Island, type Tile } from './island.ts';
 import { heroPower, PRISONERS, type Army, type BattleResult } from './army.ts';
@@ -182,7 +182,6 @@ export interface Battle {
   nextBatch?: number;
   shrine?: { x: number; z: number; tile: Tile; hp: number; max: number }; // 거점 사수: the chapel
   huts?: Hut[]; // 오두막
-  warmAt?: number; // 모닥불: when those beside a fire next mend
   features?: Feature[]; // 지형물: stone walls, fallen logs, a watchtower, a raiders' tent (solid, set by the island)
   powers?: (number | undefined)[][]; // 테스트 전투: a strength for some in waves, in place of the dead's own (a soldier on their side fights as itself)
 }
@@ -355,7 +354,7 @@ const FOOT: Record<FeatureKind, [number, number][]> = {
   logCross: [[-0.5, 0.26], [0, 0.3], [0.5, 0.26]],
   tower: [[0, 0.6]],
   tent: [[0, 0.6]],
-  bonfire: [[0, 0.4]],
+  bonfire: [], // purely decorative: no collision or gameplay effect
   well: [[0, 0.42]], woodpile: [[-0.25, 0.3], [0.25, 0.3]], haystack: [[0, 0.4]], stall: [[0, 0.48]],
   netRack: [[-0.45, 0.14], [0, 0.14], [0.45, 0.14]], fishRack: [[-0.3, 0.2], [0.3, 0.2]], rowboat: [[-0.38, 0.3], [0.3, 0.3]], posts: [[0, 0.3]],
   barricade: [[-0.42, 0.3], [0, 0.3], [0.42, 0.3]], spikes: [[-0.42, 0.26], [0, 0.26], [0.42, 0.26]],
@@ -448,9 +447,10 @@ function setFeatures(b: Battle) {
     const shore = open.filter((o) => isl.graves.every((g) => dist(o, g) >= 2) && [...isl.tiles.values()].some((c) => c.coast && dist(c, o) === 1));
     for (let k = 2 + Math.floor(r() * 2) + (isl.field === 'town' ? 2 : 0); k > 0; k--) put(SHORE[Math.floor(r() * SHORE.length)], shore);
   }
-  if (b.realm !== 'dead') { // 모닥불 진지: out in the open between the camp and the landings, worth fighting over
+  if (b.realm !== 'dead') { // a decorative campfire in the open, away from the main routes
     const mid = open.filter((t) => dist(t, isl.camp) >= 3 && isl.graves.every((g) => dist(t, g) >= 3) && out.every((f) => Math.hypot(f.x - toWorld(t).x, f.z - toWorld(t).z) > 6));
-    for (let k = BONFIRE.count[isl.field] ?? 1; k > 0; k--) {
+    const count = isl.field === 'coast' || isl.field === 'town' ? 2 : 1;
+    for (let k = count; k > 0; k--) {
       put('bonfire', mid.length ? mid : open);
       const last = out[out.length - 1];
       if (last?.kind === 'bonfire') for (let i = mid.length - 1; i >= 0; i--) { const c = toWorld(mid[i]); if (Math.hypot(c.x - last.x, c.z - last.z) < 7) mid.splice(i, 1); }
@@ -458,15 +458,6 @@ function setFeatures(b: Battle) {
   }
   if (out.length) b.features = out;
 }
-
-/** 모닥불 진지: those beside a fire mend, twice a second. */
-function warmth(b: Battle) {
-  const fires = b.features?.filter((f) => f.kind === 'bonfire');
-  if (!fires?.length || b.t < (b.warmAt ?? 0)) return;
-  b.warmAt = b.t + 0.5;
-  for (const u of b.units) if (alive(u) && !u.gen && u.hp < u.maxHp && byFire(b, u)) u.hp = Math.min(u.maxHp, u.hp + u.maxHp * BONFIRE.heal * 0.5);
-}
-export const byFire = (b: Battle, u: { x: number; z: number }) => !!b.features?.some((f) => f.kind === 'bonfire' && Math.hypot(f.x - u.x, f.z - u.z) < BONFIRE.reach);
 
 function setHuts(b: Battle, r: () => number) {
   const { camp, graves } = b.island, n = HUTS.count[0] + Math.floor(r() * (HUTS.count[1] - HUTS.count[0] + 1));
@@ -1161,7 +1152,6 @@ export function step(b: Battle, dt: number) {
   goalStep(b);
   if (b.mode) modeStep(b);
   const was = new Map(b.units.map((u) => [u, [u.x, u.z] as const]));
-  warmth(b);
   for (const u of b.units) if (alive(u)) { if (u.burn) burning(b, u); if (alive(u)) act(b, u, dt); }
   drift(b, dt);
   // each body's own speed this step (walking and sliding), taken before bodies are pushed apart, so the pushing is not mistaken for speed
@@ -1792,7 +1782,6 @@ function strike(b: Battle, u: Unit, o: Unit) {
   if (shoot && st.ammo !== undefined && alive(o) && !o.gen) o.stun = Math.max(o.stun, BATTLE.throwStun * (u.star ? 2 : 1));
   u.bare = false;
   if (shoot && u.star && u.kind === 'arbalest') { const x = behind(b, u, o, 3); if (x) hurt(b, x, dmg * 0.8, u, true); } // 숙련: one more through // a javelin or thrown axe staggers
-  if (lit && alive(o) && !o.burn) o.burn = { until: b.t + BONFIRE.burnFor, dps: BONFIRE.burnDps * u.power, by: u, tick: b.t + 0.5 };
   if (flame) for (const x of [o, ...foesNear(b, o, 1)]) if (alive(x)) x.burn = { until: b.t + burnFor(b), dps: 4 * u.power, by: u, tick: b.t + 0.5, spread: true };
   if (shoot && soldier(u) && rel(b, 'goldQuiver') && alive(o) && b.rand() < 0.25) { // 궁수대장의 화살통: two on the string
     b.events.push({ type: 'shoot', id: u.id, target: o.id }, { type: 'relic', relic: 'goldQuiver', id: u.id });
