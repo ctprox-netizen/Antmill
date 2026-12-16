@@ -1,0 +1,29 @@
+name: Full battle regression
+
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: '0 18 * * *' # 03:00 KST daily
+
+permissions:
+  contents: read
+
+concurrency:
+  group: full-battle-regression
+  cancel-in-progress: false
+
+jobs:
+  full-regression:
+    name: Full test suite (including long battle simulations)
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - name: Install dependencies
+        run: npm ci
+      - name: Run full regression suite
+        run: npm run test:full
