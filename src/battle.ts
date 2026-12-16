@@ -1375,7 +1375,7 @@ function look(b: Battle, u: Unit) {
       u.lostFoe = u.foe;
       u.foe = null;
     }
-  } // held by a 도발
+  }
   if (u.side === 'ally' && soldier(u) && UNITS[u.kind].mounted && UNITS[u.kind].charge && u.foe && alive(u.foe)) return; // lancers commit to the first enemy they meet
   if (u.side === 'enemy' && !u.gen && !UNITS[u.kind].ranged) { // 철벽수호병: the dead close by go for it first
     const w = b.units.find((o) => o.kind === 'ironwall' && alive(o) && o.side === 'ally' && canAcquire(o) && d2(u, o) <= 3.5);
