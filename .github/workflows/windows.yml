@@ -55,18 +55,34 @@ jobs:
         run: npm ci
       - name: Build single-file game
         run: npx tauri build --no-bundle
+      - name: Verify executable and create checksum
+        shell: pwsh
+        run: |
+          $exe = "src-tauri/target/release/isles.exe"
+          if (!(Test-Path $exe)) { throw "Build output not found: $exe" }
+          $file = Get-Item $exe
+          if ($file.Length -lt 1MB) { throw "Executable is unexpectedly small: $($file.Length) bytes" }
+          $hash = (Get-FileHash $exe -Algorithm SHA256).Hash.ToLower()
+          "$hash  isles.exe" | Out-File "src-tauri/target/release/isles.exe.sha256" -Encoding ascii
+          "### Windows build verification" | Out-File $env:GITHUB_STEP_SUMMARY -Append
+          "- File: isles.exe" | Out-File $env:GITHUB_STEP_SUMMARY -Append
+          "- Size: $($file.Length) bytes" | Out-File $env:GITHUB_STEP_SUMMARY -Append
+          "- SHA-256: `$hash" | Out-File $env:GITHUB_STEP_SUMMARY -Append
       - name: Upload executable artifact
         uses: actions/upload-artifact@v4
         with:
           name: isles-windows-exe
-          path: src-tauri/target/release/isles.exe
+          path: |
+            src-tauri/target/release/isles.exe
+            src-tauri/target/release/isles.exe.sha256
           if-no-files-found: error
-          retention-days: 1
+          retention-days: 7
 
   publish:
     name: Publish release
     runs-on: ubuntu-latest
     needs: [test, build]
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@v4
       - name: Download executable
@@ -74,6 +90,16 @@ jobs:
         with:
           name: isles-windows-exe
           path: release
+      - name: Verify downloaded executable
+        run: |
+          set -euo pipefail
+          test -s release/isles.exe
+          (cd release && sha256sum --check isles.exe.sha256)
+          cp release/isles.exe release/Isles_portable.exe
+          sha256sum release/Isles_portable.exe > release/Isles_portable.exe.sha256
+          echo "### Release artifact verification" >> "$GITHUB_STEP_SUMMARY"
+          echo "- Executable size: $(stat -c '%s' release/Isles_portable.exe) bytes" >> "$GITHUB_STEP_SUMMARY"
+          echo "- SHA-256: $(sha256sum release/Isles_portable.exe | cut -d' ' -f1)" >> "$GITHUB_STEP_SUMMARY"
       - name: Publish single-file game
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
@@ -81,11 +107,9 @@ jobs:
           set -euo pipefail
           v=$(jq -r .version package.json)
           if gh release view "app-v$v" >/dev/null 2>&1; then
-            cp release/isles.exe release/Isles_portable.exe
-            gh release upload "app-v$v" release/Isles_portable.exe --clobber
+            gh release upload "app-v$v" release/Isles_portable.exe release/Isles_portable.exe.sha256 --clobber
           else
-            cp release/isles.exe release/Isles_portable.exe
-            gh release create "app-v$v" release/Isles_portable.exe --target "$GITHUB_SHA" --latest \
+            gh release create "app-v$v" release/Isles_portable.exe release/Isles_portable.exe.sha256 --target "$GITHUB_SHA" --latest \
               --title "망자의 군도 v$v" \
-              --notes "Isles_portable.exe 하나만 받아 바로 실행하세요. 켤 때마다 새 버전을 확인해 스스로 업데이트합니다."
+              --notes "Isles_portable.exe 하나만 받아 바로 실행하세요. 켤 때마다 새 버전을 확인해 스스로 업데이트합니다. SHA-256 체크섬 파일도 함께 제공합니다."
           fi
