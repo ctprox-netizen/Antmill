@@ -6760,11 +6760,11 @@ body > #update-status:not(:empty) {
   #title .title-card {
     box-sizing: border-box !important;
     clip-path: none !important;
-    left: 50% !important;
-    right: auto !important;
+    left: auto !important;
+    right: max(12px, env(safe-area-inset-right)) !important;
     top: 50% !important;
     bottom: auto !important;
-    transform: translate(-50%, -50%) !important;
+    transform: translateY(-50%) !important;
     width: min(360px, calc(100vw - 24px)) !important;
     max-height: calc(100dvh - env(safe-area-inset-top) - env(safe-area-inset-bottom) - 24px) !important;
     overflow-x: hidden !important;
@@ -6794,11 +6794,11 @@ body > #update-status:not(:empty) {
 @media (orientation: landscape) and (max-height: 620px) and (pointer: coarse) {
   #title .title-card {
     box-sizing: border-box !important;
-    left: 50% !important;
-    right: auto !important;
+    left: auto !important;
+    right: max(12px, env(safe-area-inset-right)) !important;
     top: 50% !important;
     bottom: auto !important;
-    transform: translate(-50%, -50%) !important;
+    transform: translateY(-50%) !important;
     width: min(520px, calc(100vw - 28px)) !important;
     max-height: calc(100dvh - max(12px, env(safe-area-inset-top)) - max(12px, env(safe-area-inset-bottom))) !important;
     overflow: hidden !important;
