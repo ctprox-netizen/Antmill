@@ -28,7 +28,7 @@ test('each row fills from the left, lowest tier first, and a people may offer no
   for (let seed = 1; seed < 40; seed++) {
     const army = newArmy(1, [], seed);
     army.gold = 140;
-    army.route.row = HIRE.veteranRow;
+    army.route.chapter = 2; // tiers 1 to 3
     for (const row of hireBoard(army, village())) {
       const filled = row.filter(Boolean);
       if (!filled.length) emptyRow = true;
@@ -86,8 +86,9 @@ test('2장 북방: some villages offer one dear retainer of the fjord lord, in a
     assert.ok(n >= HIRE.nobleMin && n <= HIRE.nobleMax, `${n} retainers`);
     if (n === 2) offered++;
     const slot = board[3][0]!;
-    assert.equal(slot.kind, 'retainer');
-    assert.equal(slotCost(army, slot), hireCost(army, 'noble') + HIRE.veteranExtra + HIRE.nobleExtra);
+    assert.ok(['retainer', 'oathshield'].includes(slot.kind), slot.kind);
+    if (slot.kind === 'retainer') assert.equal(slotCost(army, slot), hireCost(army, 'noble') + HIRE.veteranExtra + HIRE.nobleExtra);
+    else assert.equal(slotCost(army, slot), hireCost(army, 'noble') + HIRE.veteranExtra + HIRE.eliteExtra + HIRE.nobleExtra);
   }
   assert.ok(offered > 5 && offered < 55, `two retainers in ${offered}/59`);
   // a goal won in the north brings one; in chapter one, none
@@ -109,9 +110,9 @@ test('2장 남방·서방: village retainers and goal rewards belong to the loca
     army.route.realm = realm;
     const board = hireBoard(army, village());
     assert.equal(board.length, 4, `${realm}: dedicated noble row`);
-    assert.equal(board[3][0]?.kind, kind, `${realm}: correct local noble recruit`);
+    assert.equal(UNITS[board[3][0]!.kind].origin, house, `${realm}: correct local noble recruit`);
     assert.equal(board[3][0]?.origin, house, `${realm}: the row is the house's own`);
-    assert.equal(slotCost(army, board[3][0]!), hireCost(army, house) + HIRE.veteranExtra + HIRE.nobleExtra, `${realm}: a house's retainer is dear`);
+    if (board[3][0]?.kind === kind) assert.equal(slotCost(army, board[3][0]!), hireCost(army, house) + HIRE.veteranExtra + HIRE.nobleExtra, `${realm}: a house's retainer is dear`);
     const rep = settle(army, res(), false, false, 'hold');
     assert.equal(rep.noble, kind, `${realm}: goal grants its own noble`);
     assert.ok(army.soldiers.some((s) => s.kind === kind), `${realm}: noble joins the army`);
@@ -153,4 +154,28 @@ test('a full army past the chapter-2 goal still takes the retainer: the room gro
   const rep = settle(army, { won: true, kills: new Map(), xp: new Map(), heroKills: new Map(), fallen: [], fallenHeroes: [] }, false, false, 'hunt');
   assert.equal(rep.noble, 'retainer');
   assert.equal(army.soldiers.length, 21);
+});
+
+test('the tiers on offer: 1장 mostly recruits, 2장 recruits and 2티어 alike with a 3티어 now and then; a house one to three, a 3티어 rarely', () => {
+  const tally = (chapter: number, realm?: 'north' | 'south' | 'west') => {
+    const t = [0, 0, 0, 0], house = [0, 0, 0, 0], houseTier = [0, 0, 0, 0];
+    for (let seed = 1; seed < 400; seed++) {
+      const army = newArmy(1, [], seed);
+      army.route.chapter = chapter;
+      if (realm) army.route.realm = realm;
+      const board = hireBoard(army, village());
+      for (const row of board.slice(0, 3)) for (const s of row) if (s) t[UNITS[s.kind].tier ?? 1]++;
+      if (board[3]) { house[board[3].filter(Boolean).length]++; for (const s of board[3]) if (s) houseTier[UNITS[s.kind].tier ?? 1]++; }
+    }
+    const n = t[1] + t[2] + t[3];
+    return { t1: t[1] / n, t2: t[2] / n, t3: t[3] / n, house, houseTier };
+  };
+  const one = tally(1);
+  assert.ok(one.t1 > 0.78 && one.t2 > 0.08 && one.t3 === 0, JSON.stringify(one));
+  const two = tally(2, 'south');
+  assert.ok(two.t1 > 0.35 && two.t1 < 0.55 && two.t2 > 0.35 && two.t2 < 0.55 && two.t3 > 0.05 && two.t3 < 0.16, JSON.stringify(two));
+  const [, h1, h2, h3] = two.house;
+  assert.equal(two.house[0], 0, 'always at least one');
+  assert.ok(h1 > h2 && h2 > h3 && h3 > 0, `house counts ${two.house}`);
+  assert.ok(two.houseTier[3] > 0 && two.houseTier[3] < two.houseTier[2] / 4, `house tiers ${two.houseTier}`);
 });
