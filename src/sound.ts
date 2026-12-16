@@ -146,7 +146,7 @@ export class Sound {
     if (this.mapLoading.has(realm) || this.mapBuffers.has(realm)) return;
     this.mapLoading.add(realm);
     try {
-      const url = `${import.meta.env.BASE_URL}${encodeURIComponent(MAP_TRACKS[realm])}`;
+      const url = `${import.meta.env.BASE_URL}assets/music/${encodeURIComponent(MAP_TRACKS[realm])}`;
       const response = await fetch(url);
       if (!response.ok) throw new Error(`Map music unavailable (${response.status})`);
       const buffer = await ctx.decodeAudioData(await response.arrayBuffer());
