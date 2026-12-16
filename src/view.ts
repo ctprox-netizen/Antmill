@@ -103,7 +103,7 @@ export class View {
   private huts: THREE.Group[] = []; // 오두막, by b.huts index
   private cart: THREE.Group | null = null; // 호송: the supply cart, rolled along with b.shrine
   private cartRing: THREE.Mesh | null = null; // ...and the ground it must be stood within to roll
-  private fires: { flames: THREE.Mesh[]; light: THREE.PointLight; ring: THREE.Mesh; x: number; y: number; z: number }[] = []; // 모닥불 진지
+  private fires: { flames: THREE.Mesh[]; light: THREE.PointLight; x: number; y: number; z: number }[] = []; // decorative campfires
   private flagRing: { fill: THREE.Mesh; rim: THREE.Mesh } | null = null; // 진지 돌파: a gold disc fills as the banner is taken
   private called = new Map<string, number>(); // 상성 callouts: when each unit last had each word
   private clock = 0;
@@ -360,7 +360,7 @@ export class View {
         return y < SEA_Y + 0.2 ? null : y;
       }, (x, z) => groundAt(isl, x, z)));
     }
-    this.fires = (b.features ?? []).filter((f) => f.kind === 'bonfire').map((f) => { // 모닥불 진지: tongues of flame, a warm light, and how far its warmth reaches
+    this.fires = (b.features ?? []).filter((f) => f.kind === 'bonfire').map((f) => { // decorative fire model only
       const y = groundAt(b.island, f.x, f.z), flames: THREE.Mesh[] = [];
       for (let i = 0; i < 4; i++) {
         const m = new THREE.Mesh(FLAME_GEO, new THREE.MeshBasicMaterial({ color: i ? '#ff8a2a' : '#ffd36a', transparent: true, opacity: 0.85, depthWrite: false, blending: THREE.AdditiveBlending }));
@@ -369,14 +369,11 @@ export class View {
         m.userData.noMirror = true;
         this.world.add(m); flames.push(m);
       }
-      const light = new THREE.PointLight('#ff9a4a', 2.2, BONFIRE.reach * 1.9, 1.6);
+      const light = new THREE.PointLight('#ff9a4a', 2.2, 5, 1.6);
       light.position.set(f.x, y + 0.8, f.z);
       light.userData.noMirror = true;
-      const ring = new THREE.Mesh(new THREE.RingGeometry(BONFIRE.reach - 0.1, BONFIRE.reach, 48).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: '#ffae5a', transparent: true, opacity: 0.35, depthWrite: false }));
-      ring.position.set(f.x, y + 0.05, f.z);
-      ring.userData.noMirror = true;
-      this.world.add(light, ring);
-      return { flames, light, ring, x: f.x, y, z: f.z };
+      this.world.add(light);
+      return { flames, light, x: f.x, y, z: f.z };
     });
     if (b.shrine && b.cart) {
       this.cart = cart(b.island, b.shrine, this.assets.build); this.world.add(this.cart);
@@ -551,7 +548,6 @@ export class View {
         m.scale.set(i ? 0.7 : 1, (i ? 0.8 : 1.15) * k, i ? 0.7 : 1);
       });
       f.light.intensity = 1.9 + 0.5 * Math.sin(t * 11) * Math.sin(t * 7.3);
-      (f.ring.material as THREE.MeshBasicMaterial).opacity = 0.5 + 0.15 * Math.sin(t * 2);
       if (Math.random() < 0.04) this.burst(new THREE.Vector3(f.x, f.y + 0.5, f.z), '#ffb04a', 1, 0.9, new THREE.Vector3(0, 1, 0), 0.035, 0.7, f.y);
     }
     if (this.flagRing && b.flag) {
