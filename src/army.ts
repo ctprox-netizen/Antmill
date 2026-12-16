@@ -497,14 +497,14 @@ export function settle(army: Army, res: BattleResult, boss: boolean, elite = fal
   const injured: string[] = [], dead: UnitKind[] = [];
   for (const s of [...army.soldiers]) {
     if (!res.fallen.includes(s.id)) continue;
-    if (s.hurt || army.rand() >= CAMPAIGN.woundChance) {
+    if (s.hurt) {
       if (s.equipment) { const stock = army.equipmentInventory ??= {}; stock[s.equipment] = (stock[s.equipment] ?? 0) + 1; }
       army.soldiers.splice(army.soldiers.indexOf(s), 1);
       dead.push(s.kind);
-    } else {
+    } else if (army.rand() < CAMPAIGN.woundChance) {
       s.hurt = true;
       injured.push(UNITS[s.kind].name);
-    }
+    } // the other half recover without a lasting wound
   }
   for (const h of army.heroes) { // heroes can be wounded but are never permanently lost
     if (res.fallenHeroes.includes(h.id)) { h.hurt = true; injured.push(h.name); }
