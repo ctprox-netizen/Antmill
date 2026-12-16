@@ -6537,5 +6537,3 @@ body > #update-status:not(:empty) {
 #codex-body .foe-boss .tnode { width: 170px; }
 #codex-body.units .foe-boss + .tree { height: auto; flex: 1; min-height: 0; }
 
-/* A short recovery popup when a soldier is actually healed beside a bonfire. */
-.perk-pop.bonfire-heal-pop { color:#b9e7a0; text-shadow:0 2px 4px #172013,0 0 10px #7abf57; font-weight:800; }
