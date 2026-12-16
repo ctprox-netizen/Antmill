@@ -1888,7 +1888,7 @@ test('호송: 수레는 아군이 곁에 있어야 구르고, 끝에 닿으면 �
   assert.equal(c.won, false);
 });
 
-test('모닥불 진지: every northern island has a fire out in the open; beside it the hurt mend and a bow shoots fire', () => {
+test('모닥불 장식: northern raider islands place non-blocking decorative fires; the dead realm has none', () => {
   for (let seed = 1; seed <= 6; seed++) {
     const army = veteranArmy('coast', seed);
     nextChapter(army);
@@ -1897,13 +1897,7 @@ test('모닥불 진지: every northern island has a fire out in the open; beside
     const b = startBattle(makeIsland(seed, field, false, true), army, seed);
     const fires = (b.features ?? []).filter((f) => f.kind === 'bonfire');
     assert.equal(fires.length, field === 'coast' ? 2 : 1, `${seed} ${field}`);
-    const f = fires[0], ally = b.units.find((u) => u.side === 'ally' && !u.hero)!;
-    for (const u of b.units) if (u !== ally) { u.x = 999; u.z = 999; }
-    ally.x = f.x + 0.8; ally.z = f.z; ally.hp = ally.maxHp * 0.5;
-    const was = ally.hp;
-    b.nextWave = 1e9;
-    for (let i = 0; i < 20; i++) step(b, 0.05);
-    assert.ok(ally.hp > was, `${seed}: no mending by the fire`);
+    assert.ok(fires.every((f) => f.parts.length === 0), `${seed}: decorative fire must not block movement`);
   }
   const army = veteranArmy('coast', 1);
   nextChapter(army); army.route.realm = 'dead';
