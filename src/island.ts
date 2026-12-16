@@ -269,6 +269,13 @@ export function makeIsland(seed: number, field: Field = 'coast', closeOpening = 
     const fort = spots.sort((x, y) => edges(x) - edges(y) || far.get(y)! - far.get(x)!)[0];
     if (fort) { onHill = true; const i = graves.indexOf(fort); if (i >= 0) graves.splice(i, 1); graves.unshift(fort); }
   }
+  // Boss arenas must always have a complete, reachable set of spawn points. If a shaped shore
+  // leaves too few landing tiles, fill the missing graves from the farthest open reachable ground.
+  for (const t of byFar) {
+    if (graves.length >= BATTLE.graves) break;
+    if (graves.includes(t) || dist(t, camp) < 3 || (far.get(t) ?? 0) < 4) continue;
+    if (graves.every((o) => dist(o, t) >= 2)) graves.push(t);
+  }
   if (!graves.length) graves.push(byFar[0] ?? camp);
   const keep = new Set([camp, ...graves].flatMap((t) => [t, ...neighbours(t).map((n) => tiles.get(key(n)))]));
   // town: buildings fill blocks between the streets, as long as every street stays connected
