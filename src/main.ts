@@ -123,6 +123,9 @@ function show(id: (typeof SCREENS)[number]) {
   if (fresh) { const isle = $('isle'); isle.classList.remove('announce'); requestAnimationFrame(() => requestAnimationFrame(() => isle.classList.add('announce'))); } // after the field's first heavy frames, so none of it is lost to them
   if (id !== 'title' && id !== 'settings' && id !== 'notes' && id !== 'share' && id !== 'test' && id !== 'codex' && !(id === 'tree' && treeFromTitle)) demo = false;
   if (id !== 'title' && id !== 'settings' && id !== 'notes' && id !== 'share' && id !== 'codex' && id !== 'tree') view.setShift(0);
+  const menuScreen = id === 'title' || id === 'settings' || id === 'notes' || id === 'share' || id === 'test' || id === 'codex' || (id === 'tree' && treeFromTitle);
+  if (menuScreen) sfx.musicIn(); else sfx.musicOut();
+  syncAppCursorGrab();
 }
 
 // ---------- title screen: a battle plays itself behind it while the camera drifts round ----------
@@ -301,6 +304,7 @@ alwaysConfineInput.onchange = () => {
   alwaysConfine = alwaysConfineInput.checked;
   try { localStorage.setItem('isles-always-confine', alwaysConfine ? '1' : '0'); } catch { /* this visit only */ }
   if (!alwaysConfine && !fighting) releasePointerLock();
+  syncAppCursorGrab();
 };
 const handPick = () => { for (const b of $('hand-pick').querySelectorAll<HTMLElement>('button')) b.setAttribute('aria-checked', String(b.dataset.hand === document.documentElement.dataset.hand)); };
 for (const b of $('hand-pick').querySelectorAll<HTMLElement>('button')) b.onclick = () => {
@@ -321,6 +325,14 @@ type WinMode = typeof WIN_MODES[number];
 const savedWin = localStorage.getItem('isles-window');
 let winMode: WinMode = (WIN_MODES as readonly string[]).includes(savedWin ?? '') ? savedWin as WinMode : savedWin === 'window' ? '1280x720' : 'full';
 const winPick = () => { for (const b of $('win-pick').querySelectorAll<HTMLElement>('button')) b.setAttribute('aria-checked', String(b.dataset.win === winMode)); };
+let appGrabState: boolean | null = null;
+function syncAppCursorGrab() {
+  if (!('__TAURI_INTERNALS__' in window)) return;
+  const wanted = fighting || alwaysConfine;
+  if (appGrabState === wanted) return;
+  appGrabState = wanted;
+  void import('@tauri-apps/api/window').then(({ getCurrentWindow }) => getCurrentWindow().setCursorGrab(wanted)).catch(() => {});
+}
 async function appScreen(resize: boolean) {
   const { getCurrentWindow, currentMonitor, PhysicalSize } = await import('@tauri-apps/api/window');
   const w = getCurrentWindow();
@@ -335,7 +347,9 @@ async function appScreen(resize: boolean) {
       await w.center().catch(() => {});
     }
   }
-  await w.setCursorGrab(true).catch(() => {});
+  const grab = fighting || alwaysConfine;
+  await w.setCursorGrab(grab).catch(() => {});
+  appGrabState = grab;
   if (resize && !(await w.isVisible().catch(() => true))) { await w.show().catch(() => {}); await w.setFocus().catch(() => {}); } // opened hidden: shown once sized
 }
 if ('__TAURI_INTERNALS__' in window) {
@@ -3196,6 +3210,7 @@ const TACTIC_NOTES: Record<Tactic, string> = { pincer: '협공 (두 무덤에서
 let chargeTold = false, throwTold = false; // the general's first charge of a battle gets a word of advice
 function frame(now: number) {
   if (!fighting && !alwaysConfine && locked()) releasePointerLock();
+  syncAppCursorGrab();
   const real = Math.min(0.05, (now - last) / 1000);
   last = now;
   // time slows while you drag a selection or a card; a battle runs a little under real time throughout (BATTLE.tempo)
