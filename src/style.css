@@ -201,7 +201,7 @@ button:focus-visible { outline: 3px solid var(--hi); outline-offset: 2px; }
 /* title screen: over a battle that plays itself */
 /* Title: a quiet, parchment-and-brass command panel; the live battlefield remains visible. */
 #title { position: fixed; inset: 0; pointer-events: none;
-  background: linear-gradient(90deg, rgba(10, 17, 21, .04) 0%, rgba(12, 19, 23, .10) 42%, rgba(13, 20, 23, .52) 70%, rgba(13, 20, 23, .76) 100%), url('./ui/main_menu.webp') center / cover no-repeat, #11191d; }
+  background: linear-gradient(90deg, rgba(10, 17, 21, .04) 0%, rgba(12, 19, 23, .10) 42%, rgba(13, 20, 23, .52) 70%, rgba(13, 20, 23, .76) 100%), url('/assets/ui/main_menu.webp') center / cover no-repeat, #11191d; }
 #title > * { pointer-events: auto; }
 .title-card { position: absolute; left: auto; right: max(4.5vw, env(safe-area-inset-right)); top: 50%; transform: translateY(-50%);
   width: clamp(270px, 24vw, 340px); padding: clamp(14px, 1.8vw, 24px);
@@ -6557,4 +6557,136 @@ body > #update-status:not(:empty) {
 #codex #codex-sub { position: relative; z-index: 2; }
 @media (min-width: 901px) {
   #codex-body.units .tree { justify-content: safe center; }
+}
+
+
+/* 0.179.5: right-side heraldic banner title menu, matching the uploaded main-menu painting. */
+@media (min-width: 701px) {
+  #title {
+    background-image:
+      linear-gradient(90deg, rgba(12, 19, 23, .02) 0%, rgba(12, 19, 23, .02) 52%, rgba(12, 18, 21, .18) 70%, rgba(12, 18, 21, .42) 100%),
+      url('/assets/ui/main_menu.webp');
+    background-position: center;
+    background-size: cover;
+  }
+  #title .title-card {
+    left: auto !important;
+    right: max(5vw, env(safe-area-inset-right)) !important;
+    top: 50% !important;
+    bottom: auto !important;
+    transform: translateY(-50%) !important;
+    width: clamp(286px, 25vw, 350px) !important;
+    max-height: min(88vh, 780px);
+    overflow: auto;
+    padding: 28px 26px 42px !important;
+    text-align: center;
+    border: 1px solid rgba(224, 190, 119, .82);
+    border-radius: 3px 3px 22px 22px;
+    background:
+      linear-gradient(180deg, rgba(104, 43, 29, .96), rgba(59, 29, 23, .97) 72%, rgba(42, 25, 22, .98));
+    box-shadow: inset 0 0 0 5px rgba(220, 184, 112, .12), inset 0 0 28px rgba(0,0,0,.35), 0 12px 32px rgba(0,0,0,.48);
+    clip-path: polygon(0 0, 100% 0, 100% 92%, 50% 100%, 0 92%);
+  }
+  #title .title-card::before {
+    content: "THE AGE OF THE ISLES";
+    display: block;
+    margin: 0 0 12px;
+    color: #e6c98e;
+    text-align: center;
+    font: 700 10px/1.3 system-ui, sans-serif;
+    letter-spacing: .24em;
+  }
+  #title .title-card::after {
+    left: 22px; right: 22px; top: 10px; height: 1px;
+    background: linear-gradient(90deg, transparent, rgba(232,198,132,.9), transparent);
+  }
+  #title #title-emblem {
+    display: block;
+    width: 76px; height: 76px;
+    object-fit: contain;
+    margin: 0 auto 8px;
+    border: 1px solid rgba(231, 198, 132, .6);
+    border-radius: 50%;
+    background: rgba(20, 16, 13, .5);
+    box-shadow: 0 3px 12px rgba(0,0,0,.35);
+  }
+  #title #title-name {
+    margin: 0;
+    text-align: center;
+    font-size: clamp(42px, 4vw, 58px) !important;
+    color: #f5e5c2;
+    text-shadow: 0 2px 0 #4b2618, 0 4px 12px rgba(0,0,0,.75);
+  }
+  #title .title-sub {
+    margin: 4px 0 18px;
+    text-align: center;
+    color: #d9c39a;
+    letter-spacing: .2em;
+  }
+  #title nav {
+    display: flex !important;
+    flex-direction: column !important;
+    gap: 7px;
+    width: 100%;
+  }
+  #title nav button, #title nav button:not(#update-check) {
+    display: block !important;
+    width: 100% !important;
+    min-height: 43px;
+    padding: 8px 18px;
+    text-align: center;
+    white-space: nowrap;
+    font-size: 15px;
+  }
+  #title nav button::after { display: none; }
+  #title nav #new-run:has(+ #continue[hidden]) { grid-column: auto !important; }
+  #title nav #continue, #title nav #new-run { min-height: 48px; }
+  #title .title-update { margin-top: 8px; }
+  #title .title-update #update-check { width: 100%; min-height: 38px; }
+  #title #title-quit { width: 100%; margin-top: 7px; }
+  #title .title-foot {
+    left: max(18px, env(safe-area-inset-left));
+    right: max(18px, env(safe-area-inset-right));
+    justify-content: space-between;
+  }
+}
+@media (max-width: 700px) {
+  #title {
+    background-image:
+      linear-gradient(90deg, rgba(10,17,21,.08), rgba(10,17,21,.28)),
+      url('/assets/ui/main_menu.webp');
+    background-position: 43% center;
+    background-size: cover;
+  }
+  #title .title-card {
+    left: auto !important;
+    right: max(12px, env(safe-area-inset-right)) !important;
+    top: 50% !important;
+    bottom: auto !important;
+    transform: translateY(-50%) !important;
+    width: min(310px, calc(100vw - 24px)) !important;
+    max-height: 88vh;
+    overflow: auto;
+    padding: 18px 16px 28px !important;
+    border: 1px solid rgba(218,184,116,.72);
+    border-radius: 4px 4px 16px 16px;
+    background: linear-gradient(180deg, rgba(104,43,29,.96), rgba(38,27,23,.97));
+    box-shadow: 0 8px 26px rgba(0,0,0,.5), inset 0 0 0 4px rgba(220,184,112,.1);
+    clip-path: polygon(0 0,100% 0,100% 93%,50% 100%,0 93%);
+  }
+  #title .title-card::before { text-align: center; }
+  #title #title-emblem { width: 52px; height: 52px; margin: 0 auto 5px; }
+  #title #title-name, #title .title-sub { text-align: center; }
+  #title nav { display: flex !important; flex-direction: column !important; gap: 5px; }
+  #title nav button { min-height: 38px; padding: 6px 12px; text-align: center; }
+  #title nav button::after { display: none; }
+  #title .title-foot { display: none; }
+}
+@media (max-height: 500px) and (min-width: 701px) {
+  #title .title-card { padding: 12px 20px 24px !important; max-height: 94vh; }
+  #title #title-emblem { width: 44px; height: 44px; margin-bottom: 3px; }
+  #title #title-name { font-size: 36px !important; }
+  #title .title-sub { margin: 2px 0 8px; }
+  #title nav { gap: 3px; }
+  #title nav button { min-height: 30px; padding: 4px 12px; }
 }
