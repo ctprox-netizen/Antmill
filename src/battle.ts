@@ -1365,7 +1365,7 @@ function look(b: Battle, u: Unit) {
   if (u.side === 'ally' && soldier(u) && UNITS[u.kind].mounted && UNITS[u.kind].charge && u.foe && alive(u.foe)) return; // lancers commit to the first enemy they meet
   // Enemy melee units may follow only a short step beyond their actual weapon reach.
   // Their spawn leash is for initial territory; it must not let them pursue a retreating target.
-  const enemyPursuitReach = (o: Unit) => reach(u, o) + BATTLE.unitRadius + 0.55;
+  const enemyPursuitReach = (o: Unit) => reach(u, o) + BATTLE.unitRadius + 0.3;
   if (u.side === 'enemy' && !u.gen && !UNITS[u.kind].ranged) { // 철벽수호병: the dead close by go for it first
     const w = b.units.find((o) => o.kind === 'ironwall' && alive(o) && o.side === 'ally' && d2(origin, o) <= aggro && d2(u, o) <= Math.min(3.5, enemyPursuitReach(o)));
     if (w) { u.foe = w; return; }
