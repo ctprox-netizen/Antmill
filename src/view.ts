@@ -2,13 +2,13 @@
 import * as THREE from 'three';
 import { GLTFLoader, type GLTF } from 'three/addons/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
-import { BATTLE, BONFIRE, DIRECT_FIRE, GENERAL, bossKit, GOAL, MODE, PERKS, RAID, REALMS, UNITS, type Realm, type UnitKind } from './data.ts';
+import { BATTLE, DIRECT_FIRE, GENERAL, bossKit, GOAL, MODE, PERKS, RAID, REALMS, UNITS, type Realm, type UnitKind } from './data.ts';
 import { Figure, setUnitModel } from './figure.ts';
 import { Flora, swaying } from './flora.ts';
 import { buildDecor, piece } from './decor.ts';
 import { DIRS, TILE, fromWorld, key, ring, toWorld } from './hex.ts';
 import { linked, propAt, type Island, type Tile } from './island.ts';
-import { byFire, wavePoints, type Battle, type Unit } from './battle.ts';
+import { wavePoints, type Battle, type Unit } from './battle.ts';
 
 const MODELS = ['nature', 'flora', 'decor', 'build'] as const;
 // sculpted soldiers (public/models/units/<kind>.glb): these kinds are drawn from them instead of built shapes
@@ -109,7 +109,6 @@ export class View {
   private clock = 0;
   private tags = new Map<string, { el: HTMLElement; fill: HTMLElement; text: HTMLElement; shown: string }>();
   private pops: { el: HTMLElement; v: UnitView; t: number }[] = []; // skill and healing popups
-  private lastHp = new Map<number, number>();
   private marker: THREE.Mesh;
   private markerT = 0;
   private markerOn: Unit | null = null;
@@ -207,7 +206,6 @@ export class View {
     this.aiming = false;
     for (const p of this.pops) p.el.remove();
     this.pops = [];
-    this.lastHp.clear();
     for (const p of this.bits) this.scene.remove(p.m);
     this.bits = [];
     // Projectiles live in the scene (not the battle world): remove and dispose them on every battle reset.
@@ -362,7 +360,7 @@ export class View {
         return y < SEA_Y + 0.2 ? null : y;
       }, (x, z) => groundAt(isl, x, z)));
     }
-    this.fires = (b.features ?? []).filter((f) => f.kind === 'bonfire').map((f) => { // 모닥불 진지: tongues of flame, a warm light, and how far its warmth reaches
+    this.fires = (b.features ?? []).filter((f) => f.kind === 'bonfire').map((f) => { // decorative campfire: animated flames and warm light only
       const y = groundAt(b.island, f.x, f.z), flames: THREE.Mesh[] = [];
       for (let i = 0; i < 4; i++) {
         const m = new THREE.Mesh(FLAME_GEO, new THREE.MeshBasicMaterial({ color: i ? '#ff8a2a' : '#ffd36a', transparent: true, opacity: 0.85, depthWrite: false, blending: THREE.AdditiveBlending }));
@@ -371,7 +369,7 @@ export class View {
         m.userData.noMirror = true;
         this.world.add(m); flames.push(m);
       }
-      const light = new THREE.PointLight('#ff9a4a', 2.2, BONFIRE.reach * 1.9, 1.6);
+      const light = new THREE.PointLight('#ff9a4a', 2.2, 8, 1.6);
       light.position.set(f.x, y + 0.8, f.z);
       light.userData.noMirror = true;
       this.world.add(light);
@@ -844,16 +842,6 @@ export class View {
     b.huts?.forEach((h, i) => { if (h.hp > 0 && h.hp < h.max) tag(`hut${i}`, 'hut', h.x, groundAt(b.island, h.x, h.z) + 1.5, h.z, h.hp, h.max); });
     for (const v of this.units.values()) {
       const u = v.unit;
-      const previousHp = this.lastHp.get(u.id);
-      if (previousHp !== undefined && u.hp > previousHp + 0.01 && u.side === 'ally' && byFire(b, u) && this.pops.length < 24) {
-        const healed = Math.round(u.hp - previousHp);
-        const popup = document.createElement('div');
-        popup.className = 'perk-pop bonfire-heal-pop';
-        popup.textContent = `+${healed} 회복`;
-        this.overlay.append(popup);
-        this.pops.push({ el: popup, v, t: 0 });
-      }
-      this.lastHp.set(u.id, u.hp);
       if (u.fallen || u.rising > 0 || u.hp >= u.maxHp) continue; // a full bar says nothing: hide it
       if (u.side === 'enemy') tag(`u${u.id}`, 'foe', u.x, v.y + (u.kind === 'general' ? 1.35 : 0.9), u.z, u.hp, Math.round(u.maxHp));
       else tag(`u${u.id}`, u.hero ? 'hero' : this.selected.has(u.id) ? 'sel' : '', u.x, v.y + (u.hero ? 1.15 : 0.95) + (UNITS[u.kind].mounted ? 0.6 : 0), u.z, u.hp, Math.round(u.maxHp));
