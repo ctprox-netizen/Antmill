@@ -3158,6 +3158,8 @@ const kb = () => (navigator as Navigator & { keyboard?: KeyboardLock }).keyboard
 lockBtn.hidden = coarse || !('requestPointerLock' in canvas);
 if ('__TAURI_INTERNALS__' in window) lockBtn.hidden = true;
 function requestLock() {
+  // Touch devices keep their direct finger controls; synthetic mouse cursors are desktop-only.
+  if (coarse) return;
   // Tauri/Windows uses native setCursorGrab to confine the real system cursor.
   // Never start browser Pointer Lock here: it hides the real pointer and activates
   // the synthetic vcursor/event-forwarding path, which adds latency and cursor drift.
@@ -3207,7 +3209,7 @@ for (const type of ['pointerdown', 'pointermove', 'pointerup', 'pointercancel', 
   addEventListener(type, (e) => {
     if (!e.isTrusted) return;
     if (!locked()) {
-      if (type === 'pointerdown' && lockMode && (fighting || alwaysConfine) && e.target === canvas) setTimeout(requestLock); // next field click restores the lock
+      if (type === 'pointerdown' && !coarse && e.pointerType === 'mouse' && lockMode && (fighting || alwaysConfine) && e.target === canvas) setTimeout(requestLock); // mouse only: touch remains direct
       return;
     }
     e.stopImmediatePropagation();
