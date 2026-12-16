@@ -8,7 +8,7 @@ import { Flora, swaying } from './flora.ts';
 import { buildDecor, piece } from './decor.ts';
 import { DIRS, TILE, fromWorld, key, ring, toWorld } from './hex.ts';
 import { linked, propAt, type Island, type Tile } from './island.ts';
-import { wavePoints, type Battle, type Unit } from './battle.ts';
+import { byFire, wavePoints, type Battle, type Unit } from './battle.ts';
 
 const MODELS = ['nature', 'flora', 'decor', 'build'] as const;
 // sculpted soldiers (public/models/units/<kind>.glb): these kinds are drawn from them instead of built shapes
@@ -108,7 +108,8 @@ export class View {
   private called = new Map<string, number>(); // 상성 callouts: when each unit last had each word
   private clock = 0;
   private tags = new Map<string, { el: HTMLElement; fill: HTMLElement; text: HTMLElement; shown: string }>();
-  private pops: { el: HTMLElement; v: UnitView; t: number }[] = []; // a hero's skill name, rising over its head for a moment
+  private pops: { el: HTMLElement; v: UnitView; t: number }[] = []; // skill and healing popups
+  private lastHp = new Map<number, number>();
   private marker: THREE.Mesh;
   private markerT = 0;
   private markerOn: Unit | null = null;
@@ -206,6 +207,7 @@ export class View {
     this.aiming = false;
     for (const p of this.pops) p.el.remove();
     this.pops = [];
+    this.lastHp.clear();
     for (const p of this.bits) this.scene.remove(p.m);
     this.bits = [];
     // Projectiles live in the scene (not the battle world): remove and dispose them on every battle reset.
@@ -842,6 +844,16 @@ export class View {
     b.huts?.forEach((h, i) => { if (h.hp > 0 && h.hp < h.max) tag(`hut${i}`, 'hut', h.x, groundAt(b.island, h.x, h.z) + 1.5, h.z, h.hp, h.max); });
     for (const v of this.units.values()) {
       const u = v.unit;
+      const previousHp = this.lastHp.get(u.id);
+      if (previousHp !== undefined && u.hp > previousHp + 0.01 && u.side === 'ally' && byFire(b, u) && this.pops.length < 24) {
+        const healed = Math.round(u.hp - previousHp);
+        const popup = document.createElement('div');
+        popup.className = 'perk-pop bonfire-heal-pop';
+        popup.textContent = `+${healed} 회복`;
+        this.overlay.append(popup);
+        this.pops.push({ el: popup, v, t: 0 });
+      }
+      this.lastHp.set(u.id, u.hp);
       if (u.fallen || u.rising > 0 || u.hp >= u.maxHp) continue; // a full bar says nothing: hide it
       if (u.side === 'enemy') tag(`u${u.id}`, 'foe', u.x, v.y + (u.kind === 'general' ? 1.35 : 0.9), u.z, u.hp, Math.round(u.maxHp));
       else tag(`u${u.id}`, u.hero ? 'hero' : this.selected.has(u.id) ? 'sel' : '', u.x, v.y + (u.hero ? 1.15 : 0.95) + (UNITS[u.kind].mounted ? 0.6 : 0), u.z, u.hp, Math.round(u.maxHp));
