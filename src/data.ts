@@ -717,10 +717,12 @@ export const HIRE = {
   stockMin: 5,
   stockMax: 8,
   open: 4, // cells from the left anyone may hire; the rest need 호의 with that people
-  veteranRow: 3, // from this step of the route a cell may hold a 2티어
-  veteranChance: 0.15,
+  tierShare: { 1: [0.85, 0.15, 0], 2: [0.45, 0.45, 0.1] } as Record<number, number[]>, // a common cell's 1·2·3티어 share by chapter: 1장 mostly recruits, 2장 recruits and 2티어 alike, a 3티어 now and then
   veteranExtra: 40, // a 2티어 costs this much more
-  nobleMin: 1, nobleMax: 2, // 2장: every village has one or two retainers of the local ruling house to spare, in a row of their own
+  eliteExtra: 90, // a 3티어 costs this much more than a recruit
+  nobleMin: 1, nobleMax: 3, // 2장: the local ruling house's retainers, in a row of their own
+  nobleCount: [0.6, 0.3, 0.1], // one mostly, two now and then, three rarely
+  nobleUp: 0.12, // a house's cell holds a 3티어 rarely
   nobleExtra: 100, // on top of a 2티어's price: about three times a recruit
 };
 

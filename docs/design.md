@@ -496,3 +496,4 @@ The formation is set with a 진형 button beside 전체 in the battle cards, for
 - 0.177.1 noble 이름 피오르 가문으로.
 - 0.177.1 적 문장 crests/south-sun·west-sword(CREST_FILE south·west), 가문 문장은 south-sand·west-iron.
 - 0.177.2 피오르 가문 병종 이름 '영주가 →피오르', 남·서 목표 note의 합류 병종 이름 갱신.
+- 0.178.0 모병 티어: HIRE.tierShare 1장 [.85,.15,0], 2장 [.45,.45,.1] (veteranRow·veteranChance 제거, 장 전체 적용), 3티어 eliteExtra 90. 가문 줄 nobleCount [.6,.3,.1](1~3명), nobleUp 0.12로 3티어. climb()·pick() in army.ts.

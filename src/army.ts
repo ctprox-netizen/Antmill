@@ -148,7 +148,7 @@ export function hire(army: Army, village: Place): boolean {
  *  a row for each people, its own people offering the most, now and then a 2티어 further along the route. */
 export function hireBoard(army: Army, village: Place): (HireSlot | null)[][] {
   if (village.slots) return village.slots;
-  const deep = army.route.row >= HIRE.veteranRow;
+  const share = HIRE.tierShare[Math.min(2, Math.max(1, army.route.chapter))];
   // the village's own stock, not the purse's: a few soldiers shared out unevenly, a people may offer none
   const total = HIRE.stockMin + Math.floor(army.rand() * (HIRE.stockMax - HIRE.stockMin + 1));
   const weight = PEOPLES.map(() => army.rand() ** 2 + 0.02);
@@ -169,8 +169,7 @@ export function hireBoard(army: Army, village: Place): (HireSlot | null)[][] {
   }
   village.slots = PEOPLES.map((o, pi) => {
     // filled from the left, lowest tier first, the rest of the row left empty
-    const recruit = ORIGINS[o].recruit, up = PROMOTIONS[recruit] ?? [];
-    const kinds = Array.from({ length: count[pi] }, () => (deep && up.length && army.rand() < HIRE.veteranChance ? up[Math.floor(army.rand() * up.length)] : recruit))
+    const kinds = Array.from({ length: count[pi] }, () => climb(army, ORIGINS[o].recruit, pick(army, share)))
       .sort((x, y) => (UNITS[x].tier ?? 1) - (UNITS[y].tier ?? 1));
     return Array.from({ length: HIRE.cols }, (_, c) => (c < kinds.length ? { origin: o, kind: kinds[c] } : null));
   });
@@ -178,14 +177,25 @@ export function hireBoard(army: Army, village: Place): (HireSlot | null)[][] {
   const realm = realmOf(army.route);
   if (realm !== 'dead') {
     const house = houseOf(realm);
-    const n = HIRE.nobleMin + Math.floor(army.rand() * (HIRE.nobleMax - HIRE.nobleMin + 1));
-    village.slots.push(Array.from({ length: HIRE.cols }, (_, c) => (c < n ? { origin: house, kind: ORIGINS[house].recruit } : null)));
+    const n = HIRE.nobleMin + pick(army, HIRE.nobleCount);
+    const kinds = Array.from({ length: n }, () => climb(army, ORIGINS[house].recruit, army.rand() < HIRE.nobleUp ? 1 : 0)).sort((x, y) => (UNITS[x].tier ?? 1) - (UNITS[y].tier ?? 1));
+    village.slots.push(Array.from({ length: HIRE.cols }, (_, c) => (c < n ? { origin: house, kind: kinds[c] } : null)));
   }
   village.stock = village.slots.flat().filter(Boolean).length; // what is left to hire, as the map tells it
   return village.slots;
 }
-/** What one cell costs: a recruit as ever, a 2티어 more. */
-export const slotCost = (army: Army, slot: HireSlot) => hireCost(army, slot.origin) + (UNITS[slot.kind].tier && UNITS[slot.kind].tier! > 1 ? HIRE.veteranExtra : 0) + (isHouse(slot.origin) ? HIRE.nobleExtra : 0);
+/** An index drawn by these shares. */
+const pick = (army: Army, shares: number[]) => { let x = army.rand() * shares.reduce((a, b) => a + b, 0), i = 0; while (i < shares.length - 1 && (x -= shares[i]) > 0) i++; return i; };
+/** A kind this many promotions up from a root, each step a random branch (stopping where the line ends). */
+function climb(army: Army, k: UnitKind, steps: number): UnitKind {
+  for (let i = 0; i < steps; i++) { const up = PROMOTIONS[k]; if (!up?.length) break; k = up[Math.floor(army.rand() * up.length)]; }
+  return k;
+}
+/** What one cell costs: a recruit as ever, a 2티어 more, a 3티어 more again; a house's retainer dearer still. */
+export const slotCost = (army: Army, slot: HireSlot) => {
+  const t = UNITS[slot.kind].tier ?? 1, base = isHouse(slot.origin) ? 2 : 1; // a house's root is its 2티어
+  return hireCost(army, slot.origin) + (t > 1 ? HIRE.veteranExtra : 0) + (t > base && t >= 3 ? HIRE.eliteExtra : 0) + (isHouse(slot.origin) ? HIRE.nobleExtra : 0);
+};
 /** Cells right of the open ones need 호의 with that people. */
 export const slotOpen = (army: Army, slot: HireSlot, col: number) => col < HIRE.open || rankOf(army, slot.origin) >= 1;
 /** Why a cell cannot be hired now, or '' if it can. */
