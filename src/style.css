@@ -6777,3 +6777,13 @@ body > #update-status:not(:empty) {
 @media (pointer: coarse) {
   #vcursor { display: none !important; }
 }
+
+/* Mobile SVG map nodes: suppress the browser's native blue tap flash on the chapter illustrations. */
+#map #route svg,
+#map #route svg * {
+  -webkit-tap-highlight-color: transparent !important;
+  -webkit-touch-callout: none;
+  -webkit-user-select: none;
+  user-select: none;
+}
+#map #route .place { touch-action: manipulation; }
