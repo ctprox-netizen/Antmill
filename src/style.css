@@ -6787,3 +6787,54 @@ body > #update-status:not(:empty) {
   user-select: none;
 }
 #map #route .place { touch-action: manipulation; }
+
+
+/* Mobile landscape title: keep the crest and title visible, and fit every menu
+   action in a two-column grid without an internal scroll area. */
+@media (orientation: landscape) and (max-height: 620px) and (pointer: coarse) {
+  #title .title-card {
+    box-sizing: border-box !important;
+    left: 50% !important;
+    right: auto !important;
+    top: 50% !important;
+    bottom: auto !important;
+    transform: translate(-50%, -50%) !important;
+    width: min(520px, calc(100vw - 28px)) !important;
+    max-height: calc(100dvh - max(12px, env(safe-area-inset-top)) - max(12px, env(safe-area-inset-bottom))) !important;
+    overflow: hidden !important;
+    padding: 9px 16px 12px !important;
+    clip-path: none !important;
+  }
+  #title .title-card::before { margin: 0 0 3px; font-size: 8px; }
+  #title #title-emblem {
+    display: block !important;
+    width: 42px !important;
+    height: 42px !important;
+    margin: 0 auto 3px !important;
+  }
+  #title #title-name { font-size: clamp(27px, 8vh, 40px) !important; line-height: 1; }
+  #title .title-sub { margin: 2px 0 6px; font-size: 10px; line-height: 1.2; }
+  #title nav {
+    display: grid !important;
+    grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+    flex-direction: initial !important;
+    gap: 5px !important;
+    width: 100%;
+  }
+  #title nav button {
+    box-sizing: border-box;
+    width: 100% !important;
+    min-width: 0;
+    min-height: clamp(30px, 8vh, 36px) !important;
+    padding: 4px 8px !important;
+    font-size: clamp(12px, 3vh, 14px) !important;
+    line-height: 1.15;
+    text-align: center !important;
+    white-space: nowrap;
+  }
+  #title nav button::after { display: none !important; }
+  #title .title-update { margin-top: 5px; }
+  #title .title-update #update-check { min-height: 28px; padding: 4px 10px; font-size: 11px; }
+  #title #title-quit { min-height: 30px; margin-top: 4px; padding: 4px 10px; }
+  #title .title-foot { display: none !important; }
+}
