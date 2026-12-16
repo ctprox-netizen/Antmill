@@ -75,6 +75,7 @@ export interface Unit {
   run?: number; // riders: distance galloped since the last blow
   chargeCalled?: boolean; // riders: this gallop has been called out as a charge
   grudge?: Unit; // whoever last shot it: a fighter with nothing else to do goes after them
+  leash?: { x: number; z: number }; // enemies: the point they rose at; they won't pursue beyond their leash
   // heroes' skills and what they leave behind
   perks?: Set<Perk>;
   ready?: Map<Perk, number>; // auto skills: when each may fire again
@@ -847,7 +848,7 @@ function addUnit(b: Battle, side: Unit['side'], kind: UnitKind, tile: Tile, hero
   if (side === 'enemy') power *= b.foeMight ?? 1; // a later chapter's foes are tougher all round
   const gear: EquipmentStats | undefined = equipment ? EQUIPMENT[equipment].stats : undefined;
   const u: Unit = {
-    id: b.nextId++, side, kind, hero, armyId, hp: st.hp * power * (1 + (gear?.hp ?? 0)) + (gear?.hpFlat ?? 0), maxHp: st.hp * power * (1 + (gear?.hp ?? 0)) + (gear?.hpFlat ?? 0), x: c.x, z: c.z, tile, post: null,
+    id: b.nextId++, side, kind, hero, armyId, hp: st.hp * power * (1 + (gear?.hp ?? 0)) + (gear?.hpFlat ?? 0), maxHp: st.hp * power * (1 + (gear?.hp ?? 0)) + (gear?.hpFlat ?? 0), x: c.x, z: c.z, tile, post: null, leash: side === 'enemy' ? { x: c.x, z: c.z } : undefined,
     march: false, foe: null, think: 0, cd: 0, stun: 0, rising: 0, charged: false, fallen: false, kills: 0, near: 0, power: power * (1 + (gear?.dmg ?? 0)), tier: 0, facing: 0, route: null,
     ammo: st.ammo, gearDef: gear?.def, gearSpeed: gear?.speed, gearCooldown: gear?.cooldown, gearPierce: gear?.pierce, gearShield: gear?.shield, gearEva: gear?.eva, gearHpFlat: gear?.hpFlat, gearDmgFlat: gear?.dmgFlat, gearSpeedFlat: gear?.speedFlat, gearCooldownFlat: gear?.cooldownFlat,
   };
@@ -1325,10 +1326,14 @@ function act(b: Battle, u: Unit, dt: number) {
     if (!manualOnly && u.homing) { if (d2(u, u.post!) < 0.3) u.homing = false; else moveTo(b, u, u.post!, dt); }
     return;
   }
-  // the dead with nobody in reach hunt down the nearest of the living, however far
+  // The dead only pursue within half their original aggro radius from where they rose.
+  // Outside that area they lose interest instead of relentlessly following a retreat.
   let best: Unit | null = null;
-  for (const o of b.units) if (alive(o) && o.side === 'ally' && (!best || d2(u, o) < d2(u, best))) best = o;
+  const leash = BATTLE.aggro * 0.5, origin = u.leash ?? u;
+  for (const o of b.units) if (alive(o) && o.side === 'ally' && d2(origin, o) <= leash
+    && (!best || d2(u, o) < d2(u, best))) best = o;
   if (best) u.foe = best;
+  else if (u.side === 'enemy') u.foe = null;
 }
 
 /** Pick a target: the closest foe in range (shooters) or within the leash (everyone else). */
@@ -1355,6 +1360,8 @@ function targetScore(b: Battle, u: Unit, o: Unit, d: number, anchor: { x: number
 }
 
 function look(b: Battle, u: Unit) {
+  const aggro = BATTLE.aggro * (u.side === 'enemy' ? 0.5 : 1);
+  const anchor = u.side === 'enemy' ? (u.leash ?? u) : u.post && !shooting(u, null) && !u.march ? u.post : u;
   if ((u.tauntUntil ?? 0) > b.t && u.foe && alive(u.foe)) return; // held by a 도발
   if (u.side === 'ally' && soldier(u) && UNITS[u.kind].mounted && UNITS[u.kind].charge && u.foe && alive(u.foe)) return; // lancers commit to the first enemy they meet
   if (u.side === 'enemy' && !u.gen && !UNITS[u.kind].ranged) { // 철벽수호병: the dead close by go for it first
@@ -1365,18 +1372,20 @@ function look(b: Battle, u: Unit) {
     const block = u.foe && alive(u.foe) && d2(u, u.foe) <= 1.1 ? u.foe : b.units.find((o) => alive(o) && o.side === 'ally' && !UNITS[o.kind].ranged && d2(u, o) <= 0.8);
     if (block) { u.foe = block; return; }
     let prey: Unit | null = null;
-    for (const o of b.units) if (alive(o) && o.side === 'ally' && UNITS[o.kind].ranged && (!prey || d2(u, o) < d2(u, prey))) prey = o;
+    for (const o of b.units) if (alive(o) && o.side === 'ally' && UNITS[o.kind].ranged
+      && d2(u.leash ?? u, o) <= BATTLE.aggro * 0.5 && (!prey || d2(u, o) < d2(u, prey))) prey = o;
     if (prey) { u.foe = prey; return; }
   }
   const st = { ...UNITS[u.kind], ranged: shooting(u, null) && UNITS[u.kind].ammo === undefined }; // a thrower seeks its foe like a fighter, then throws from where it stands
   const marching = u.side === 'ally' && u.march && !u.amove; // only what it can hit without stopping
   const spot = has(u, 'marksman') || (u.side === 'ally' && st.ranged && aura(b, u, 'marksman', 6)); // 명사수: its own eye, or the bow hero's call
-  const anchor = u.side === 'ally' && u.post && !st.ranged && !u.march ? u.post : u; // on an 어택 땅 march: around where it stands
-  // close in a straight line is not enough: a foe the long way round a cliff would have it walk back and forth
-  // once chasing, keep at it a little further than it would start a chase, so it never flips at the edge
+  // Enemy leash is measured from where it first rose, not its moving position.
+  // This prevents an enemy from following a retreating soldier across the whole field.
+  // Allies retain the original aggro rules and their assigned post.
+  const targetAnchor = u.side === 'enemy' ? (u.leash ?? u) : anchor;
   const cur = u.foe && alive(u.foe) && !st.ranged && !marching && !u.hold ? u.foe : null;
-  const keep = cur && d2(anchor, cur) <= BATTLE.aggro * 1.5 && hops(b, u.tile, Math.ceil(BATTLE.aggro / 2) + 2).has(cur.tile);
-  const near = st.ranged || marching ? null : hops(b, u.tile, Math.ceil(BATTLE.aggro / 2));
+  const keep = cur && d2(targetAnchor, cur) <= aggro * 1.5 && hops(b, u.tile, Math.ceil(aggro / 2) + 2).has(cur.tile);
+  const near = st.ranged || marching ? null : hops(b, u.tile, Math.ceil(aggro / 2));
   let best: Unit | null = null, bd = Infinity;
   for (const o of b.units) {
     if (!alive(o) || o.side === u.side || o.rising > 0) continue;
@@ -1384,13 +1393,15 @@ function look(b: Battle, u: Unit) {
     const manualOnly = u.side === 'ally' && !u.target && !u.march
       && (!!u.hold || keepsRange(u) || (UNITS[u.kind].mounted && UNITS[u.kind].charge));
     const ok = manualOnly ? inReach(u, o, b)
-      : st.ranged ? d <= bowReach(u, o) && sight(b, u, o)
-      : marching ? inReach(u, o, b) : d2(anchor, o) <= BATTLE.aggro && near!.has(o.tile);
+      : st.ranged ? d <= bowReach(u, o) && sight(b, u, o) && (u.side !== 'enemy' || d2(targetAnchor, o) <= aggro)
+      : marching ? inReach(u, o, b) : d2(targetAnchor, o) <= aggro && near!.has(o.tile);
     const score = targetScore(b, u, o, d, anchor, st, marching);
     if (ok && score < bd) { best = o; bd = score; }
   }
   // shot at from beyond its leash with nothing closer to fight: go and get the shooter
-  if (!best && !u.hold && !st.ranged && !marching && u.grudge && alive(u.grudge) && d2(u, u.grudge) <= BATTLE.aggro * 2) { best = u.grudge; bd = d2(u, best); }
+  if (!best && !u.hold && !st.ranged && !marching && u.grudge && alive(u.grudge)
+    && (u.side !== 'enemy' || d2(targetAnchor, u.grudge) <= aggro * 2)
+    && d2(u, u.grudge) <= aggro * 2) { best = u.grudge; bd = d2(u, best); }
   // stay on the current foe unless someone else is clearly closer (the margin stops it flipping between two)
   if (keep && !(best && best !== cur && bd < targetScore(b, u, cur!, d2(u, cur!), anchor, st, marching) - BATTLE.retarget)) return;
   u.foe = best;
