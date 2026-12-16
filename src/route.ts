@@ -25,7 +25,9 @@ export const hostStage = (route: Pick<Route, 'chapter' | 'row'>): number => {
   const n = routeStage(route);
   if (route.chapter <= 1) return n;
   const local = n - (route.chapter - 1) * ROUTE.pace;
-  return FOES.laterFrom + Math.max(0, local - 1) * FOES.laterStep;
+  // The first landing is a scouting fight: ease its stage by one, then catch up smoothly over the next map step.
+  const openingEase = Math.max(0, 2 - local);
+  return FOES.laterFrom + Math.max(0, local - 1) * FOES.laterStep - openingEase;
 };
 export const realmOf = (route: Pick<Route, 'realm'>): Realm => route.realm ?? 'dead';
 /** The realm of a chapter: the dead first, then one drawn from the later ones (its own draw, so chapter one's map never changes). */
