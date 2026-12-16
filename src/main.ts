@@ -1054,7 +1054,13 @@ const goalName = (g: GoalKind) => realmNow().goals?.[g]?.name ?? GOALS[g].name;
 const goalNote = (g: GoalKind) => realmNow().goals?.[g]?.note ?? GOALS[g].note;
 /** Road meetings that have their own picture (assets/ui/ev-<id>.webp); the rest draw a plain scene. */
 const ART_READY = new Set<string>(['armory', 'refugees', 'chapel', 'wreck', 'burnt', 'captive', 'ice', 'whalers', 'abbey', 'storm', 'trader']);
-const northArt = () => realmOf(army.route) === 'north' ? '-north' : ''; // the snowbound pictures are the north's own
+// a later realm's own pictures (snowbound north, desert south, grey west); a picture it lacks yet falls back as listed, else to the first chapter's
+const REALM_ART: Partial<Record<Realm, Record<string, string>>> = {
+  north: { 'village-coast': '-north', 'village-mountain': '-north', 'village-forest': '-north', 'camp-night': '-north', 'trader-stall': '-north' },
+  south: { 'village-coast': 'village-forest-south', 'village-mountain': '-south', 'village-forest': '-south', 'camp-night': '-south', 'trader-stall': '-south' },
+  west: { 'village-coast': '-west', 'village-mountain': 'village-coast-west', 'village-forest': '-west', 'trader-stall': '-west' },
+};
+const realmArt = (base: string) => { const v = REALM_ART[realmOf(army.route)]?.[base] ?? ''; return v.startsWith('-') || !v ? base + v : v; };
 const eliteName = (e: EliteKind) => ELITES[e].name;
 const bossName = () => UNITS[realmNow().boss].name;
 /** Gold, soldiers and relics on a small plate: a coin, a helmet, a medal. */
@@ -1176,7 +1182,7 @@ function drawMap() {
     const art = firstLanding ? 'landing' : p.type === 'boss' ? 'boss' : p.goal ? `goal-${p.goal}` : p.type === 'village' ? `village-${p.origin}`
       : p.event === 'merchant' || p.event === 'ruins' ? p.event : p.type === 'event' ? 'event' : p.type === 'goal' ? 'battle' : p.type;
     // 북방: its own pictures for the fights, the meetings and the landing
-    const artFile = realmOf(r) !== 'dead' && (/^(landing|boss|goal-|event$|battle$|elite$)/.test(art)) ? `${art}-${realmOf(r)}` : art;
+    const artFile = realmOf(r) === 'north' && (/^(landing|boss|goal-|event$|battle$|elite$)/.test(art)) ? `${art}-north` : art; // the south and west have no coin pictures of their own yet: the first chapter's
     const side = p.type === 'boss' ? rad * 1.5 : (rad - 4 * big) * 1.44; // inside the coin's face, not over its rim
     const picture = `<image class="map-art" href="${MAP_ART}${artFile}.webp" x="${(x - side / 2).toFixed(1)}" y="${(y - side / 2).toFixed(1)}" width="${side.toFixed(1)}" height="${side.toFixed(1)}"/>`;
     // 전투 유형: a small gold badge with its mark at the coin's upper right
@@ -1293,7 +1299,7 @@ function showVillage(v: Place) {
   show('village');
   $('village').classList.remove('merchant-shop', 'ruins-encounter', 'camp-encounter', 'event-layout', 'road-event', 'elite-spoils', 'village-theme--forest', 'village-theme--coast', 'village-theme--mountain');
   $('village').classList.add('village-recruit', `village-theme--${v.origin!}`);
-  $('village').style.setProperty('--village-bg-image', `url("${import.meta.env.BASE_URL}assets/village-${v.origin!}${northArt()}.webp")`);
+  $('village').style.setProperty('--village-bg-image', `url("${import.meta.env.BASE_URL}assets/${realmArt(`village-${v.origin!}`)}.webp")`);
   const o = ORIGINS[v.origin!];
   const board = hireBoard(army, v);
   keep('here');
@@ -1386,7 +1392,7 @@ function showStop(p: Place, said = '') {
     const scene = el('div', { className: 'camp-scene' },
       el('img', {
         className: 'camp-illustration',
-        src: `${import.meta.env.BASE_URL}assets/camp-night${northArt()}.webp`,
+        src: `${import.meta.env.BASE_URL}assets/${realmArt('camp-night')}.webp`,
         alt: '달빛 아래 천막 두 동과 중앙 모닥불이 있는 야영지',
         loading: 'eager',
         decoding: 'async'
@@ -1627,7 +1633,7 @@ function relicStop(p: Place, said: string) {
       $('village').classList.add('merchant-shop');
       $('village-title').textContent = '떠돌이 상인';
       $('village-hire').className = 'merchant-closed';
-      const art = el('img', { className: 'merchant-closed-art', src: `${import.meta.env.BASE_URL}assets/trader-stall${northArt()}.webp`, alt: '떠돌이 상인의 노점' });
+      const art = el('img', { className: 'merchant-closed-art', src: `${import.meta.env.BASE_URL}assets/${realmArt('trader-stall')}.webp`, alt: '떠돌이 상인의 노점' });
       $('village-hire').replaceChildren(art,
         el('div', { className: 'merchant-closed-copy' },
           el('b', {}, '오늘의 거래는 끝났습니다'),
@@ -1643,7 +1649,7 @@ function relicStop(p: Place, said: string) {
     $('village-hire').className = 'merchant-market';
     let selected: 0 | 1 = 0;
     const vendor = el('div', { className: 'merchant-vendor' });
-    vendor.innerHTML = `<img class="merchant-illustration" src="${import.meta.env.BASE_URL}assets/trader-stall${northArt()}.webp" alt="" loading="lazy" decoding="async">`;
+    vendor.innerHTML = `<img class="merchant-illustration" src="${import.meta.env.BASE_URL}assets/${realmArt('trader-stall')}.webp" alt="" loading="lazy" decoding="async">`;
     vendor.append(el('b', { className: 'merchant-greeting' }, '떠돌이 상인'), el('small', {}, '희귀한 물건을 찾으십니까?'));
     const cards = el('div', { className: 'merchant-goods' });
     const detail = el('div', { className: 'merchant-detail' });
