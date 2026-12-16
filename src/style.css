@@ -201,7 +201,7 @@ button:focus-visible { outline: 3px solid var(--hi); outline-offset: 2px; }
 /* title screen: over a battle that plays itself */
 /* Title: a quiet, parchment-and-brass command panel; the live battlefield remains visible. */
 #title { position: fixed; inset: 0; pointer-events: none;
-  background: linear-gradient(90deg, rgba(10, 17, 21, .04) 0%, rgba(12, 19, 23, .10) 42%, rgba(13, 20, 23, .52) 70%, rgba(13, 20, 23, .76) 100%), url('/assets/ui/title-background.png') center / cover no-repeat, #11191d; }
+  background: linear-gradient(90deg, rgba(10, 17, 21, .04) 0%, rgba(12, 19, 23, .10) 42%, rgba(13, 20, 23, .52) 70%, rgba(13, 20, 23, .76) 100%), url('./ui/main_menu.webp') center / cover no-repeat, #11191d; }
 #title > * { pointer-events: auto; }
 .title-card { position: absolute; left: auto; right: max(4.5vw, env(safe-area-inset-right)); top: 50%; transform: translateY(-50%);
   width: clamp(270px, 24vw, 340px); padding: clamp(14px, 1.8vw, 24px);
