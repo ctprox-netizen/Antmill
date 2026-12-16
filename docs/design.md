@@ -495,3 +495,4 @@ The formation is set with a 진형 button beside 전체 in the battle cards, for
 - 0.177.0 2장 귀족 가문 셋: Origin에 crescent(황금 초승달 가문, 남방)·citadel(흑철 성채 가문, 서방) 추가, HOUSES/isHouse/houseOf. noble 이름 피오르 영주가로 복원. sand*(투창 ammo+closeIn+melee 곡도, flank, 방패)·iron*(쇠뇌 ranged+closeIn+melee 양손검, cleave) 병종 id는 저장 호환 위해 유지, 기병·철퇴 대신 새 개념으로. 마을 귀족 줄·목표 보상은 houseOf(realm). 문장 그림은 남·서 것 재사용. figure: hipBlade·crescent·backSword.
 - 0.177.1 noble 이름 피오르 가문으로.
 - 0.177.1 적 문장 crests/south-sun·west-sword(CREST_FILE south·west), 가문 문장은 south-sand·west-iron.
+- 0.177.2 피오르 가문 병종 이름 '영주가 →피오르', 남·서 목표 note의 합류 병종 이름 갱신.
