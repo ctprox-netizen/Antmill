@@ -766,14 +766,6 @@ export const GOAL = {
   huntGold: 40, holdGold: 30, holdXp: 25, sealRelic: 0.15,
 };
 
-/** 모닥불 진지 (2장 북방): a fire that never goes out. The living and the raiders both mend beside it; a bow of ours beside it shoots fire. */
-export const BONFIRE = {
-  reach: 2.6, // how close counts as beside it
-  heal: 0.02, // a share of full health back each second beside it
-  burnDps: 3, burnFor: 2, // a shot from beside it sets the struck burning, this hot for this long (times the shooter's strength)
-  count: { coast: 2, town: 2 } as Partial<Record<Field, number>>, // on the snowy shore and in the burnt village; one elsewhere
-};
-
 /** 전투 유형: how an ordinary fight is set out, beyond the plain three waves from the far graves. */
 export type BattleMode = 'breach' | 'height' | 'ring' | 'escort';
 /** 적 전술: how often the foe fights with a plan, and how hard each plan bites. */
