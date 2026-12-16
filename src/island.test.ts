@@ -12,11 +12,12 @@ test('same seed gives the same island', () => {
 
 test('each chapter boss has a distinct, connected realm arena and a reachable landing approach', () => {
   for (const lair of ['dead', 'north', 'south', 'west'] as const) {
-    for (let seed = 1; seed <= 16; seed++) {
+    for (let seed = 1; seed <= 128; seed++) {
       const landing = lair !== 'dead';
       const isl = makeIsland(seed, 'coast', false, landing, undefined, lair);
       assert.equal(isl.bossLair, lair, `${lair} ${seed}: arena identity`);
       assert.equal(isl.graves.length, BATTLE.graves, `${lair} ${seed}: all boss waves have a spawn`);
+      assert.equal(new Set(isl.graves.map(key)).size, BATTLE.graves, `${lair} ${seed}: boss spawn points are distinct`);
       for (const t of isl.tiles.values()) if (!t.wall)
         assert.ok(walk(isl, isl.camp, (x) => x === t), `${lair} ${seed}: ${key(t)} cut off`);
       for (const g of isl.graves) {
