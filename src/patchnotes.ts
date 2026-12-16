@@ -2,6 +2,10 @@
 export interface PatchNote { v: string; d: string; items: string[] } // d: the day it shipped (KST, YYYY-MM-DD): the notes are tabbed by day
 
 export const PATCH_NOTES: PatchNote[] = [
+  { v: '0.177.1', d: '2026-12-16', items: [
+    '피오르 영주가 이름을 피오르 가문으로 변경.',
+    '적 세력 문장 교체: 붉은 모래 연맹은 태양과 곡도, 잿빛 철왕국은 흑철 검. 예전 문장은 아군 귀족 가문(황금 초승달·흑철 성채)이 사용.',
+  ] },
   { v: '0.177.0', d: '2026-12-16', items: [
     '귀족 친위대 이름을 다시 피오르 영주가로.',
     '남방 새 귀족 가문 황금 초승달 가문: 초승달 투창 종사 → 초승달 곡도 투창병 → 황금 초승달 친위대. 투창을 던지고 곡도와 방패로 파고들며, 측면 공격이 강함.',

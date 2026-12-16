@@ -498,7 +498,7 @@ function build(s: Spec) {
       shape(handR, new THREE.BoxGeometry(0.55, 0.04, 0.05), s.gold ? GOLD : DARK, -0.3, 0.06, 0.4);
       break;
   }
-  // 피오르 영주가: a lord's man looks it: a fur mantle on the shoulders, a tabard with the house's bar, the house's cross on the shield
+  // 피오르 가문: a lord's man looks it: a fur mantle on the shoulders, a tabard with the house's bar, the house's cross on the shield
   if (s.house) {
     shape(body, new THREE.TorusGeometry(0.27, 0.075, 5, 12).rotateX(Math.PI / 2), '#6b5a48', 0, 0.78); // fur mantle
     shape(body, new THREE.BoxGeometry(0.3, 0.5, 0.04), s.cape ?? s.trim, 0, 0.42, 0.27); // tabard
