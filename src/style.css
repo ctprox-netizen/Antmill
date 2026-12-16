@@ -6774,7 +6774,6 @@ body > #update-status:not(:empty) {
   }
   #title .title-card::after { top: 5px !important; }
   #title .title-card::before { margin-bottom: 8px !important; }
-  }
 }
 /* A touch device must never display the desktop synthetic cursor. */
 @media (pointer: coarse) {
