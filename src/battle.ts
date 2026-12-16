@@ -1363,20 +1363,17 @@ function look(b: Battle, u: Unit) {
   const aggro = BATTLE.aggro * (u.side === 'enemy' ? 0.5 : 1), origin = u.leash ?? u;
   if ((u.tauntUntil ?? 0) > b.t && u.foe && alive(u.foe)) return; // held by a 도발
   if (u.side === 'ally' && soldier(u) && UNITS[u.kind].mounted && UNITS[u.kind].charge && u.foe && alive(u.foe)) return; // lancers commit to the first enemy they meet
-  // Enemy melee units may follow only a short step beyond their actual weapon reach.
-  // Their spawn leash is for initial territory; it must not let them pursue a retreating target.
-  const enemyPursuitReach = (o: Unit) => reach(u, o) + BATTLE.unitRadius + 0.3;
   if (u.side === 'enemy' && !u.gen && !UNITS[u.kind].ranged) { // 철벽수호병: the dead close by go for it first
-    const w = b.units.find((o) => o.kind === 'ironwall' && alive(o) && o.side === 'ally' && d2(origin, o) <= aggro && d2(u, o) <= Math.min(3.5, enemyPursuitReach(o)));
+    const w = b.units.find((o) => o.kind === 'ironwall' && alive(o) && o.side === 'ally' && d2(origin, o) <= aggro && d2(u, o) <= 3.5);
     if (w) { u.foe = w; return; }
   }
   if (u.raider) { // 기습: past the front for the nearest shooter, unless one of the living already stands in its way
-    const block = u.foe && alive(u.foe) && d2(origin, u.foe) <= aggro && d2(u, u.foe) <= Math.min(1.1, enemyPursuitReach(u.foe)) ? u.foe
-      : b.units.find((o) => alive(o) && o.side === 'ally' && !UNITS[o.kind].ranged && d2(origin, o) <= aggro && d2(u, o) <= Math.min(0.8, enemyPursuitReach(o)));
+    const block = u.foe && alive(u.foe) && d2(origin, u.foe) <= aggro && d2(u, u.foe) <= 1.1 ? u.foe
+      : b.units.find((o) => alive(o) && o.side === 'ally' && !UNITS[o.kind].ranged && d2(origin, o) <= aggro && d2(u, o) <= 0.8);
     if (block) { u.foe = block; return; }
     let prey: Unit | null = null;
     for (const o of b.units) if (alive(o) && o.side === 'ally' && UNITS[o.kind].ranged
-      && d2(origin, o) <= aggro && d2(u, o) <= enemyPursuitReach(o) && (!prey || d2(u, o) < d2(u, prey))) prey = o;
+      && d2(origin, o) <= aggro && (!prey || d2(u, o) < d2(u, prey))) prey = o;
     if (prey) { u.foe = prey; return; }
   }
   const st = { ...UNITS[u.kind], ranged: shooting(u, null) && UNITS[u.kind].ammo === undefined }; // a thrower seeks its foe like a fighter, then throws from where it stands
@@ -1388,9 +1385,8 @@ function look(b: Battle, u: Unit) {
   // Allies retain the original aggro rules and their assigned post.
   const targetAnchor = u.side === 'enemy' ? origin : anchor;
   const cur = u.foe && alive(u.foe) && !st.ranged && !marching && !u.hold ? u.foe : null;
-  const keep = cur && (u.side === 'enemy'
-    ? d2(u, cur) <= enemyPursuitReach(cur)
-    : d2(targetAnchor, cur) <= aggro * 1.5 && hops(b, u.tile, Math.ceil(aggro / 2) + 2).has(cur.tile));
+  const keep = cur && d2(targetAnchor, cur) <= aggro * 1.5
+    && hops(b, u.tile, Math.ceil(aggro / 2) + 2).has(cur.tile);
   const near = st.ranged || marching ? null : hops(b, u.tile, Math.ceil(aggro / 2));
   let best: Unit | null = null, bd = Infinity;
   for (const o of b.units) {
@@ -1400,14 +1396,13 @@ function look(b: Battle, u: Unit) {
       && (!!u.hold || keepsRange(u) || (UNITS[u.kind].mounted && UNITS[u.kind].charge));
     const ok = manualOnly ? inReach(u, o, b)
       : st.ranged ? d <= bowReach(u, o) && sight(b, u, o) && (u.side !== 'enemy' || d2(targetAnchor, o) <= aggro)
-      : marching ? inReach(u, o, b) : d2(targetAnchor, o) <= aggro && near!.has(o.tile)
-        && (u.side !== 'enemy' || d <= enemyPursuitReach(o));
+      : marching ? inReach(u, o, b) : d2(targetAnchor, o) <= aggro && near!.has(o.tile);
     const score = targetScore(b, u, o, d, anchor, st, marching);
     if (ok && score < bd) { best = o; bd = score; }
   }
   // shot at from beyond its leash with nothing closer to fight: go and get the shooter
   if (!best && !u.hold && !st.ranged && !marching && u.grudge && alive(u.grudge)
-    && (u.side !== 'enemy' || (d2(targetAnchor, u.grudge) <= aggro * 2 && d2(u, u.grudge) <= enemyPursuitReach(u.grudge)))
+    && (u.side !== 'enemy' || d2(targetAnchor, u.grudge) <= aggro * 2)
     && d2(u, u.grudge) <= aggro * 2) { best = u.grudge; bd = d2(u, best); }
   // stay on the current foe unless someone else is clearly closer (the margin stops it flipping between two)
   if (keep && !(best && best !== cur && bd < targetScore(b, u, cur!, d2(u, cur!), anchor, st, marching) - BATTLE.retarget)) return;
