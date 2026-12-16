@@ -1329,7 +1329,7 @@ function act(b: Battle, u: Unit, dt: number) {
   // The dead only pursue within half their original aggro radius from where they rose.
   // Outside that area they lose interest instead of relentlessly following a retreat.
   let best: Unit | null = null;
-  const leash = aggro;
+  const leash = BATTLE.aggro * 0.5, origin = u.leash ?? u;
   for (const o of b.units) if (alive(o) && o.side === 'ally' && d2(origin, o) <= leash
     && (!best || d2(u, o) < d2(u, best))) best = o;
   if (best) u.foe = best;
