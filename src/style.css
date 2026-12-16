@@ -915,7 +915,12 @@ svg.ic { width: 1.2em; height: 1.2em; vertical-align: -0.24em; margin-right: .3e
 .slot > em:not(.wound):not(.up) { background: #5a4a2a; }
 
 /* the codex's unit trees: the peoples beside the page tabs, the tree takes the rest; on a short screen the cards pack closer */
-#codex .tree-head { flex-wrap: nowrap; }
+#codex .tree-head { display:flex; flex-wrap:wrap; align-items:center; gap:8px; }
+#codex .tree-head h1 { flex:0 0 auto; }
+#codex-tabs { display:flex; flex:1 1 420px; min-width:0; flex-wrap:wrap; }
+#codex-sub { flex:1 1 100%; min-width:0; flex-wrap:wrap; }
+#codex-hint { flex:1 1 160px; min-width:0; }
+#codex-close { flex:0 0 auto; margin-left:auto; }
 #codex-hint { flex: 1; min-width: 0; margin: 0; text-align: right; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-size: 12px; }
 #codex-close { flex-shrink: 0; margin-left: auto; }
 #codex-sub[hidden] { display: none; }
@@ -933,9 +938,12 @@ svg.ic { width: 1.2em; height: 1.2em; vertical-align: -0.24em; margin-right: .3e
 }
 #codex .tree-head h1, #codex .tree-head button { white-space: nowrap; flex-shrink: 0; }
 #codex .tree-head .tabs { flex-shrink: 0; }
-@media (max-width: 720px) {
-  #codex .tree-head { gap: 6px; } #codex .tree-head h1 { font-size: 19px; }
-  #codex .tabs { gap: 4px; } #codex .tabs button, #codex-close { padding: 2px 8px; font-size: 13px; }
+@media (max-width: 900px) {
+  #codex .tree-head { gap: 6px; }
+  #codex .tree-head h1 { font-size: 19px; }
+  #codex .tree-head .tabs { flex:1 1 auto; min-width:0; flex-wrap:wrap; }
+  #codex .tree-head .tabs button, #codex-close { padding: 2px 8px; font-size: 13px; }
+  #codex-hint { flex-basis:100%; text-align:left; }
 }
 
 /* Initial draw: B's three clear zones with A's warm parchment and indigo palette. */
