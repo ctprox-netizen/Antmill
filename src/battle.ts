@@ -75,9 +75,8 @@ export interface Unit {
   run?: number; // riders: distance galloped since the last blow
   chargeCalled?: boolean; // riders: this gallop has been called out as a charge
   grudge?: Unit; // whoever last shot it: a fighter with nothing else to do goes after them
-  lostFoe?: Unit; // enemy: a foe it engaged but abandoned after the foe left its pursuit radius
-  engagedFoe?: Unit; // enemy: pursuit leash applies only after it has actually attacked this foe
-  leash?: { x: number; z: number }; // enemies: the point they rose at; they won't pursue beyond their leash
+  lostFoe?: Unit; // enemy: a foe abandoned after it moved beyond attack range plus a small margin
+  engagedFoe?: Unit; // enemy: target it has actually attacked
   // heroes' skills and what they leave behind
   perks?: Set<Perk>;
   ready?: Map<Perk, number>; // auto skills: when each may fire again
@@ -850,7 +849,7 @@ function addUnit(b: Battle, side: Unit['side'], kind: UnitKind, tile: Tile, hero
   if (side === 'enemy') power *= b.foeMight ?? 1; // a later chapter's foes are tougher all round
   const gear: EquipmentStats | undefined = equipment ? EQUIPMENT[equipment].stats : undefined;
   const u: Unit = {
-    id: b.nextId++, side, kind, hero, armyId, hp: st.hp * power * (1 + (gear?.hp ?? 0)) + (gear?.hpFlat ?? 0), maxHp: st.hp * power * (1 + (gear?.hp ?? 0)) + (gear?.hpFlat ?? 0), x: c.x, z: c.z, tile, post: null, leash: side === 'enemy' ? { x: c.x, z: c.z } : undefined,
+    id: b.nextId++, side, kind, hero, armyId, hp: st.hp * power * (1 + (gear?.hp ?? 0)) + (gear?.hpFlat ?? 0), maxHp: st.hp * power * (1 + (gear?.hp ?? 0)) + (gear?.hpFlat ?? 0), x: c.x, z: c.z, tile, post: null,
     march: false, foe: null, think: 0, cd: 0, stun: 0, rising: 0, charged: false, fallen: false, kills: 0, near: 0, power: power * (1 + (gear?.dmg ?? 0)), tier: 0, facing: 0, route: null,
     ammo: st.ammo, gearDef: gear?.def, gearSpeed: gear?.speed, gearCooldown: gear?.cooldown, gearPierce: gear?.pierce, gearShield: gear?.shield, gearEva: gear?.eva, gearHpFlat: gear?.hpFlat, gearDmgFlat: gear?.dmgFlat, gearSpeedFlat: gear?.speedFlat, gearCooldownFlat: gear?.cooldownFlat,
   };
@@ -1328,12 +1327,11 @@ function act(b: Battle, u: Unit, dt: number) {
     if (!manualOnly && u.homing) { if (d2(u, u.post!) < 0.3) u.homing = false; else moveTo(b, u, u.post!, dt); }
     return;
   }
-  // The dead in ordinary fights advance on the living even when nobody is nearby.
-  // Only a target they have already attacked can be abandoned beyond half the spawn leash.
+  // Ordinary enemies keep advancing toward the nearest living ally. A previously abandoned
+  // target is skipped only while it remains beyond this enemy's attack range plus a small margin.
   let best: Unit | null = null;
-  const origin = u.leash ?? u, pursuitRadius = BATTLE.aggro * 0.5;
   for (const o of b.units) if (alive(o) && o.side === 'ally'
-    && !(u.lostFoe === o && d2(origin, o) > pursuitRadius)
+    && !(u.lostFoe === o && d2(u, o) > reach(u, o) + 1)
     && (!best || d2(u, o) < d2(u, best))) best = o;
   if (best) u.foe = best;
   else if (u.side === 'enemy') u.foe = null;
@@ -1363,16 +1361,15 @@ function targetScore(b: Battle, u: Unit, o: Unit, d: number, anchor: { x: number
 }
 
 function look(b: Battle, u: Unit) {
-  // Detection stays at its original full radius. Only an already engaged enemy target
-  // is subject to the half-radius leash measured from the enemy's spawn position.
-  const aggro = BATTLE.aggro, origin = u.leash ?? u;
-  const enemyPursuitRadius = BATTLE.aggro * 0.5;
+  // Pursuit is measured from the enemy's current position, not its spawn or first attack point.
+  // Once the target is farther than the enemy's own attack reach plus a small margin, retarget.
+  const aggro = BATTLE.aggro;
   const canAcquire = (o: Unit) => u.side !== 'enemy'
-    || (d2(origin, o) <= aggro && !(u.lostFoe === o && d2(origin, o) > enemyPursuitRadius));
+    || !(u.lostFoe === o && d2(u, o) > reach(u, o) + 1);
   if ((u.tauntUntil ?? 0) > b.t && u.foe && alive(u.foe)) return;
   if (u.side === 'enemy') {
-    if (u.lostFoe && (!alive(u.lostFoe) || d2(origin, u.lostFoe) <= enemyPursuitRadius)) u.lostFoe = undefined;
-    if (u.foe && alive(u.foe) && u.engagedFoe === u.foe && d2(origin, u.foe) > enemyPursuitRadius) {
+    if (u.lostFoe && (!alive(u.lostFoe) || d2(u, u.lostFoe) <= reach(u, u.lostFoe) + 1)) u.lostFoe = undefined;
+    if (u.foe && alive(u.foe) && u.engagedFoe === u.foe && d2(u, u.foe) > reach(u, u.foe) + 1) {
       u.lostFoe = u.foe;
       u.foe = null;
       u.engagedFoe = undefined;
@@ -1396,13 +1393,11 @@ function look(b: Battle, u: Unit) {
   const marching = u.side === 'ally' && u.march && !u.amove; // only what it can hit without stopping
   const spot = has(u, 'marksman') || (u.side === 'ally' && st.ranged && aura(b, u, 'marksman', 6)); // 명사수: its own eye, or the bow hero's call
   const anchor = u.side === 'ally' && u.post && !st.ranged && !u.march ? u.post : u;
-  // Enemy leash is measured from where it first rose, not its moving position.
-  // This prevents an enemy from following a retreating soldier across the whole field.
-  // Allies retain the original aggro rules and their assigned post.
-  const targetAnchor = u.side === 'enemy' ? origin : anchor;
+  // Allies retain their original aggro rules and assigned post; enemy pursuit uses current distance.
+  const targetAnchor = anchor;
   const cur = u.foe && alive(u.foe) && !marching && !u.hold ? u.foe : null;
   const keep = cur && (u.side === 'enemy'
-    ? d2(origin, cur) <= (u.engagedFoe === cur ? enemyPursuitRadius : aggro)
+    ? (u.engagedFoe !== cur || d2(u, cur) <= reach(u, cur) + 1)
     : d2(targetAnchor, cur) <= aggro * 1.5 && hops(b, u.tile, Math.ceil(aggro / 2) + 2).has(cur.tile));
   const near = st.ranged || marching ? null : hops(b, u.tile, Math.ceil(aggro / 2));
   let best: Unit | null = null, bd = Infinity;
@@ -1423,11 +1418,10 @@ function look(b: Battle, u: Unit) {
     && (u.side !== 'enemy' || canAcquire(u.grudge))
     && d2(u, u.grudge) <= aggro * 2) { best = u.grudge; bd = d2(u, best); }
   // Ordinary enemies keep advancing toward the nearest living soldier even when outside local combat range.
-  // A soldier already abandoned beyond the pursuit leash is the sole exception.
+  // Skip the target just abandoned while it remains beyond this enemy's attack reach plus a small margin.
   if (!best && u.side === 'enemy') {
-    const origin = u.leash ?? u, pursuitRadius = BATTLE.aggro * 0.5;
     for (const o of b.units) if (alive(o) && o.side === 'ally'
-      && !(u.lostFoe === o && d2(origin, o) > pursuitRadius)
+      && !(u.lostFoe === o && d2(u, o) > reach(u, o) + 1)
       && (!best || d2(u, o) < d2(u, best))) best = o;
   }
   // stay on the current foe unless someone else is clearly closer (the margin stops it flipping between two)
@@ -1754,8 +1748,8 @@ export function defOf(o: Unit) {
 
 function strike(b: Battle, u: Unit, o: Unit) {
   u.facing = Math.atan2(o.x - u.x, o.z - u.z);
-  if (u.side === 'enemy') u.engagedFoe = o;
   if (u.cd > 0) return;
+  if (u.side === 'enemy') u.engagedFoe = o;
   const st = UNITS[u.kind];
   const shoot = shooting(u, o);
   const blow = !shoot && st.melee ? st.melee : st; // a thrower or archer fighting hand to hand
