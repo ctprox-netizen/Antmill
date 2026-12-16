@@ -6765,12 +6765,12 @@ body > #update-status:not(:empty) {
     top: 50% !important;
     bottom: auto !important;
     transform: translateY(-50%) !important;
-    width: min(360px, calc(100vw - 24px)) !important;
+    width: min(320px, calc(100vw - 24px)) !important;
     max-height: calc(100dvh - env(safe-area-inset-top) - env(safe-area-inset-bottom) - 24px) !important;
     overflow-x: hidden !important;
     overflow-y: auto !important;
     overscroll-behavior: contain;
-    padding: 16px 16px 18px !important;
+    padding: 10px 12px 12px !important;
   }
 }
 /* A touch device must never display the desktop synthetic cursor. */
@@ -6799,10 +6799,10 @@ body > #update-status:not(:empty) {
     top: 50% !important;
     bottom: auto !important;
     transform: translateY(-50%) !important;
-    width: min(520px, calc(100vw - 28px)) !important;
+    width: min(420px, calc(100vw - 28px)) !important;
     max-height: calc(100dvh - max(12px, env(safe-area-inset-top)) - max(12px, env(safe-area-inset-bottom))) !important;
     overflow: hidden !important;
-    padding: 9px 16px 12px !important;
+    padding: 8px 12px 10px !important;
     clip-path: none !important;
   }
   #title .title-card::before { margin: 0 0 3px; font-size: 8px; }
