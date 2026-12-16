@@ -6690,3 +6690,13 @@ body > #update-status:not(:empty) {
   #title nav { gap: 3px; }
   #title nav button { min-height: 30px; padding: 4px 12px; }
 }
+
+/* 0.179.6: keep the desktop quit action fully inside the heraldic menu; sharing is mobile-only. */
+@media (min-width: 701px) {
+  #title .title-card {
+    clip-path: none !important;
+    border-radius: 3px 3px 12px 12px;
+    padding-bottom: 28px !important;
+  }
+  #title .title-share { display: none !important; }
+}
