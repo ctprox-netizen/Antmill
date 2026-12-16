@@ -1329,7 +1329,7 @@ function act(b: Battle, u: Unit, dt: number) {
   // The dead only pursue within half their original aggro radius from where they rose.
   // Outside that area they lose interest instead of relentlessly following a retreat.
   let best: Unit | null = null;
-  const leash = BATTLE.aggro * 0.5, origin = u.leash ?? u;
+  const leash = aggro;
   for (const o of b.units) if (alive(o) && o.side === 'ally' && d2(origin, o) <= leash
     && (!best || d2(u, o) < d2(u, best))) best = o;
   if (best) u.foe = best;
@@ -1360,19 +1360,20 @@ function targetScore(b: Battle, u: Unit, o: Unit, d: number, anchor: { x: number
 }
 
 function look(b: Battle, u: Unit) {
-  const aggro = BATTLE.aggro * (u.side === 'enemy' ? 0.5 : 1);
+  const aggro = BATTLE.aggro * (u.side === 'enemy' ? 0.5 : 1), origin = u.leash ?? u;
   if ((u.tauntUntil ?? 0) > b.t && u.foe && alive(u.foe)) return; // held by a 도발
   if (u.side === 'ally' && soldier(u) && UNITS[u.kind].mounted && UNITS[u.kind].charge && u.foe && alive(u.foe)) return; // lancers commit to the first enemy they meet
   if (u.side === 'enemy' && !u.gen && !UNITS[u.kind].ranged) { // 철벽수호병: the dead close by go for it first
-    const w = b.units.find((o) => o.kind === 'ironwall' && alive(o) && o.side === 'ally' && d2(u, o) <= 3.5);
+    const w = b.units.find((o) => o.kind === 'ironwall' && alive(o) && o.side === 'ally' && d2(origin, o) <= aggro && d2(u, o) <= 3.5);
     if (w) { u.foe = w; return; }
   }
   if (u.raider) { // 기습: past the front for the nearest shooter, unless one of the living already stands in its way
-    const block = u.foe && alive(u.foe) && d2(u, u.foe) <= 1.1 ? u.foe : b.units.find((o) => alive(o) && o.side === 'ally' && !UNITS[o.kind].ranged && d2(u, o) <= 0.8);
+    const block = u.foe && alive(u.foe) && d2(origin, u.foe) <= aggro && d2(u, u.foe) <= 1.1 ? u.foe
+      : b.units.find((o) => alive(o) && o.side === 'ally' && !UNITS[o.kind].ranged && d2(origin, o) <= aggro && d2(u, o) <= 0.8);
     if (block) { u.foe = block; return; }
     let prey: Unit | null = null;
     for (const o of b.units) if (alive(o) && o.side === 'ally' && UNITS[o.kind].ranged
-      && d2(u.leash ?? u, o) <= BATTLE.aggro * 0.5 && (!prey || d2(u, o) < d2(u, prey))) prey = o;
+      && d2(origin, o) <= aggro && (!prey || d2(u, o) < d2(u, prey))) prey = o;
     if (prey) { u.foe = prey; return; }
   }
   const st = { ...UNITS[u.kind], ranged: shooting(u, null) && UNITS[u.kind].ammo === undefined }; // a thrower seeks its foe like a fighter, then throws from where it stands
@@ -1382,7 +1383,7 @@ function look(b: Battle, u: Unit) {
   // Enemy leash is measured from where it first rose, not its moving position.
   // This prevents an enemy from following a retreating soldier across the whole field.
   // Allies retain the original aggro rules and their assigned post.
-  const targetAnchor = u.side === 'enemy' ? (u.leash ?? u) : anchor;
+  const targetAnchor = u.side === 'enemy' ? origin : anchor;
   const cur = u.foe && alive(u.foe) && !st.ranged && !marching && !u.hold ? u.foe : null;
   const keep = cur && d2(targetAnchor, cur) <= aggro * 1.5 && hops(b, u.tile, Math.ceil(aggro / 2) + 2).has(cur.tile);
   const near = st.ranged || marching ? null : hops(b, u.tile, Math.ceil(aggro / 2));
