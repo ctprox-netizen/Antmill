@@ -294,6 +294,14 @@ let panSpeed = Math.min(2.5, Math.max(0.3, Number(localStorage.getItem('isles-pa
   r.value = String(Math.round(panSpeed * 100)); show();
   r.oninput = () => { panSpeed = Number(r.value) / 100; show(); try { localStorage.setItem('isles-pan', String(panSpeed)); } catch { /* this visit only */ } };
 }
+const alwaysConfineInput = $<HTMLInputElement>('always-confine');
+let alwaysConfine = localStorage.getItem('isles-always-confine') === '1';
+alwaysConfineInput.checked = alwaysConfine;
+alwaysConfineInput.onchange = () => {
+  alwaysConfine = alwaysConfineInput.checked;
+  try { localStorage.setItem('isles-always-confine', alwaysConfine ? '1' : '0'); } catch { /* this visit only */ }
+  if (!alwaysConfine && !fighting) releasePointerLock();
+};
 const handPick = () => { for (const b of $('hand-pick').querySelectorAll<HTMLElement>('button')) b.setAttribute('aria-checked', String(b.dataset.hand === document.documentElement.dataset.hand)); };
 for (const b of $('hand-pick').querySelectorAll<HTMLElement>('button')) b.onclick = () => {
   document.documentElement.dataset.hand = b.dataset.hand!;
@@ -342,7 +350,7 @@ if ('__TAURI_INTERNALS__' in window) {
   void appScreen(true);
   addEventListener('focus', () => void appScreen(false)); // back from another program: hold the pointer again
 }
-$('settings-btn').onclick = () => { handPick(); glowPick(); winPick(); show('settings'); };
+$('settings-btn').onclick = () => { handPick(); glowPick(); winPick(); alwaysConfineInput.checked = alwaysConfine; show('settings'); };
 $('map-home').onclick = () => showTitle(); // the run is saved: 이어하기 brings it back
 // Reliable manual PWA updates: explicitly activate the waiting worker, then reload on controller change.
 let swRegistration: ServiceWorkerRegistration | undefined;
@@ -2198,7 +2206,7 @@ function updateHud() {
   $('isle').querySelector('b')!.textContent = testing ? '테스트 전투' : tutorial ? '튜토리얼' : `${army.island}번째 섬 · ${b.goal ? goalState(b).text : b.mode ? modeState(b).text : b.island.bossLair ? REALMS[b.realm].lair : fieldName(b.island.field)}`;
   $('isle').classList.toggle('keep', !!(b.goal || b.mode) && !testing && !tutorial); // a goal island's ribbon tells how the task stands, so it stays
   $('isle').querySelector('small')!.textContent = b.goal ? goalNote(b.goal) : b.mode ? (b.island.hillFort ? '언덕 위 진지 · ' : '') + MODES[b.mode].note : `웨이브 ${b.wave} / ${b.waves.length}`;
-  if (b.features?.some((f) => f.kind === 'bonfire')) $('isle').querySelector('small')!.textContent += ' · 모닥불 곁: 회복·불화살';
+  if (b.features?.some((f) => f.kind === 'bonfire')) $('isle').querySelector('small')!.textContent += ' · 모닥불 곁: 회복';
   for (const id of view.selected) if (b.units.find((u) => u.id === id)?.fallen) view.selected.delete(id);
   for (const c of document.querySelectorAll<HTMLElement>('#cards .uc[data-g], #hero-panel [data-g]')) {
     const us = cardUnits(c.dataset.g!);
@@ -3060,7 +3068,7 @@ function keyPan(real: number) {
 // clamped to the screen, and hands every press and move on to whatever is under it as if the real pointer were there.
 // navigator.keyboard.lock (Chrome, Edge) keeps a short Esc for the game: holding Esc leaves fullscreen and the lock.
 const lockBtn = $<HTMLButtonElement>('lock'), vcursor = $('vcursor');
-let lockMode = false, fakeLock = false; // fakeLock: the dev tests drive the locked path without a real lock
+let lockMode = true, fakeLock = false; // 기본은 전투 중 자동 가두기; 설정에서 항상 가두기를 켤 수 있음
 const vc = { x: innerWidth / 2, y: innerHeight / 2 };
 let vcDown: Element | null = null; // where a press began: its moves and release go there (as a captured pointer would)
 const locked = () => fakeLock || document.pointerLockElement === canvas;
@@ -3069,23 +3077,24 @@ const kb = () => (navigator as Navigator & { keyboard?: KeyboardLock }).keyboard
 lockBtn.hidden = coarse || !('requestPointerLock' in canvas);
 if ('__TAURI_INTERNALS__' in window) lockBtn.hidden = true;
 function requestLock() {
-  if (!lockMode || !fighting || locked() || !document.fullscreenElement) return;
+  if (!lockMode || (!fighting && !alwaysConfine) || locked()) return;
   vc.x = mouse.x || innerWidth / 2; vc.y = mouse.y || innerHeight / 2;
   try { const r = canvas.requestPointerLock() as unknown as Promise<void> | undefined; r?.catch?.(() => {}); } catch { /* too soon after an Esc: the next click tries again */ }
 }
 async function startLock() {
   lockMode = true;
-  try { if (!document.fullscreenElement) await document.documentElement.requestFullscreen({ navigationUI: 'hide' }); } catch { lockMode = false; toast('전체화면을 열 수 없어요'); return; }
-  try { await kb()?.lock?.(['Escape']); } catch { /* Firefox, Safari: Esc lets go of the lock */ }
   requestLock();
   lockBtn.classList.add('on');
-  toast(kb()?.lock ? '마우스 가두기: Esc를 길게 누르면 풀려요' : '마우스 가두기: Esc를 누르면 풀려요');
+  toast('마우스 가두기: Esc를 누르면 풀려요');
+}
+function releasePointerLock() {
+  kb()?.unlock?.();
+  if (document.pointerLockElement) document.exitPointerLock();
 }
 function endLock() {
   lockMode = false;
   lockBtn.classList.remove('on');
-  kb()?.unlock?.();
-  if (document.pointerLockElement) document.exitPointerLock();
+  releasePointerLock();
   if (document.fullscreenElement) document.exitFullscreen().catch(() => {});
 }
 lockBtn.addEventListener('click', () => (lockMode ? endLock() : startLock()));
@@ -3113,7 +3122,7 @@ for (const type of ['pointerdown', 'pointermove', 'pointerup', 'pointercancel', 
   addEventListener(type, (e) => {
     if (!e.isTrusted) return;
     if (!locked()) {
-      if (type === 'pointerdown' && lockMode && fighting && e.target === canvas) setTimeout(requestLock); // let go by Esc: a click on the field locks again
+      if (type === 'pointerdown' && lockMode && (fighting || alwaysConfine) && e.target === canvas) setTimeout(requestLock); // next field click restores the lock
       return;
     }
     e.stopImmediatePropagation();
@@ -3167,6 +3176,7 @@ function tellTactics() {
 const TACTIC_NOTES: Record<Tactic, string> = { pincer: '협공 (두 무덤에서 잇달아 나옴: 한쪽만 쫓지 말 것)', cleave: '휩쓸기 (중장 적이 붙은 병사들을 함께 벰: 넓은 방진)', raid: '기습 (빠른 적이 사수를 노림: 사수를 지킬 것)' };
 let chargeTold = false, throwTold = false; // the general's first charge of a battle gets a word of advice
 function frame(now: number) {
+  if (!fighting && !alwaysConfine && locked()) releasePointerLock();
   const real = Math.min(0.05, (now - last) / 1000);
   last = now;
   // time slows while you drag a selection or a card; a battle runs a little under real time throughout (BATTLE.tempo)
