@@ -1255,8 +1255,8 @@ function closePop() {
 }
 
 const tierText = (n: number, elite = false) => { // foe tier t brings T(t)..T(t+1) of the trees (the root at tier 1, a line one up)
-  const [lo, hi] = foeTiers(n).map((t) => Math.min(3, t + (elite ? 1 : 0)));
-  return `${lo}~${hi + 1}티어`;
+  const [lo, top] = foeTiers(n), hi = Math.min(3, top + (elite ? 1 : 0)); // an elite fight lifts some of its host a tier, not all
+  return `${lo === 1 ? 0 : lo}~${hi + 1}티어`; // the 0티어 fodder walks with the tier-1 host
 };
 const foeLine = (f: Field, n: number, elite = false) => `${lineup(f, n, realmOf(army.route)).join('·') || realmNow().foe} · ${tierText(n, elite)}`;
 

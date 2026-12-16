@@ -5,7 +5,7 @@ import { linked, makeIsland, steps } from './island.ts';
 import { nextChapter, heroFace, offeredFace, nextHeroSquad, nextSquad, squadOf, SQUADS, campaignWon, learn, perkChoice, newArmy, rollStart, heroPower, promote, settle, hire, hireCost, rankOf, joinHero, PRISONERS, makeCamp, meet, canChoose, promotions, randomBand, type Army } from './army.ts';
 import { attack, clearQueue, queueOrder, lineOrder, fear, has, holdGround, matchPace, stop, hostFor, hitChance, setFormation, startSkirmish, startBattle, step, result, tileAt, order, hurt, sight, strikeFor, type Battle, type Unit } from './battle.ts';
 import { DIRS, key, rng, toWorld } from './hex.ts';
-import { bossKit, foeRealm, FOE_TREES, foeLine, foeAt, foePower, treeKind, REALM_EVENTS, REALM_ELITES, LATER_REALMS, HERO_LOOKS, HERO_NAMES, COUNTERS, BATTLE, HUTS, CAMPAIGN, GENERAL, GOAL, MORALE, REP, FIELD_LIST, FIELDS, FOES, HERO_PERKS, PERKS, PERK_LEVELS, HERO_LEVEL, foeTier, foeTiers, lineup, ORIGINS, PROMOTIONS, ROUTE, RAID, UNITS, MASTERY, finalKind, promoteXp, type Origin, type UnitKind } from './data.ts';
+import { bossKit, foeRealm, FOE_TREES, foeLine, foeAt, foePower, treeKind, REALM_EVENTS, REALM_ELITES, LATER_REALMS, HERO_LOOKS, HERO_NAMES, COUNTERS, BATTLE, HUTS, CAMPAIGN, GENERAL, GOAL, MORALE, REP, FIELD_LIST, FIELDS, FOES, HERO_PERKS, PERKS, PERK_LEVELS, HERO_LEVEL, foeTier, foeTiers, stageMight, lineup, ORIGINS, PROMOTIONS, ROUTE, RAID, UNITS, MASTERY, finalKind, promoteXp, type Origin, type UnitKind } from './data.ts';
 import { choices, go, hostStage, makeRoute, realmOf, type Place } from './route.ts';
 
 const start = (o: Origin, hero: number, seed: number) => newArmy(hero, Array(CAMPAIGN.startSoldiers).fill(ORIGINS[o].recruit), seed);
@@ -79,10 +79,10 @@ test('전투 난도는 승리 횟수가 아니라 노드 진행도에 맞춰 오
   const averageTier = (host: typeof early) => host.tiers.flat().reduce((sum, tier) => sum + tier, 0) / host.tiers.flat().length;
   assert.ok(count(late) > count(early), 'later nodes field more enemies');
   assert.ok(averageTier(late) > averageTier(early), 'later nodes field higher-tier enemies');
-  assert.deepEqual(foeTiers(3), [1, 1], 'the opening stays entirely tier 1');
+  assert.deepEqual(foeTiers(2), [1, 1], 'the opening stays entirely tier 1');
   assert.deepEqual(foeTiers(4), [1, 2], 'tier 2 begins appearing after the opening');
-  assert.deepEqual(foeTiers(6), [2, 3], 'tier 2 is established by the middle');
-  assert.deepEqual(foeTiers(8), [3, 3], 'tier 3 is established before the final boss');
+  assert.deepEqual(foeTiers(6), [1, 2], 'the middle is still mostly low, no top tier yet');
+  assert.deepEqual(foeTiers(8), [1, 3], 'the top tier only late, and the low tiers stay');
 });
 
 test('battles end, and nobody walks into the sea or over a cliff', () => {
@@ -654,7 +654,7 @@ test('a later chapter: its own realm, gold and the hurt healed, and a host that 
   assert.equal(hostStage({ chapter: 2, row: 0 }), FOES.laterFrom);
   assert.ok(hostStage({ chapter: 2, row: 8 }) > hostStage({ chapter: 2, row: 0 }));
   const b = startBattle(makeIsland(21), army, 21);
-  assert.equal(b.foeMight, FOES.laterMight);
+  assert.ok(Math.abs(b.foeMight - FOES.laterMight * stageMight(hostStage(army.route)) * (FOES.realmMight[realmOf(army.route)] ?? 1)) < 1e-9);
   assert.equal(makeRoute(5, 1).realm, 'dead');
 });
 
@@ -767,12 +767,18 @@ test('soldiers learn from kills, a little from foes falling near them, and more 
   assert.equal(mate.near, 1);
 });
 
-test('the dead come in higher tiers further on: tier 1 at first, mixed in between, tier 3 by the 9th island', () => {
+test('the dead come in higher tiers further on: tier 1 at first, mixed in between, a few of tier 3 late', () => {
   assert.deepEqual(foeTiers(1), [1, 1]);
-  assert.deepEqual(foeTiers(3), [1, 1]);
   assert.deepEqual(foeTiers(5), [1, 2]);
-  assert.deepEqual(foeTiers(6), [2, 3]);
-  assert.deepEqual(foeTiers(9), [3, 3]);
+  assert.deepEqual(foeTiers(7), [1, 3]);
+  assert.deepEqual(foeTiers(9), [1, 3]);
+  // 0.173: the low tiers stay the bulk; the top tier is a few, capped a fight
+  for (const n of [1, 4, 7, 9, 11]) for (let seed = 1; seed <= 20; seed++) {
+    const h = hostFor('plain', n, seed * 13), all = h.tiers.flat();
+    if (n < 7) assert.ok(!all.includes(3), `no top tier on island ${n}`);
+    assert.ok(all.filter((t) => t === 3).length <= Math.max(1, Math.round(all.length * FOES.topCap)), `top tier capped on island ${n}`);
+    if (n >= 7) assert.ok(all.filter((t) => t === 1).length >= all.length * 0.2, `low tiers still the bulk on island ${n}`);
+  }
   const r = rng(5);
   for (let n = 1; n <= 12; n++) for (let i = 0; i < 50; i++) { const t = foeTier(n, r); assert.ok(t >= foeTiers(n)[0] && t <= foeTiers(n)[1]); }
   // and they rise at that tier, stronger for it
@@ -784,7 +790,7 @@ test('the dead come in higher tiers further on: tier 1 at first, mixed in betwee
   step(b, 0.05);
   const foe = b.units.find((u) => u.side === 'enemy')!;
   assert.ok(foe.tier >= foeTiers(b.n)[0] && foe.tier <= foeTiers(b.n)[1], `tier ${foe.tier} is within the chapter's allowed ${foeTiers(b.n).join('–')} range`);
-  assert.ok(Math.abs(foe.maxHp - UNITS[foe.kind].hp * foePower(foe.kind, foe.tier) * FOES.might) < 1e-6);
+  assert.ok(Math.abs(foe.maxHp - UNITS[foe.kind].hp * foePower(foe.kind, foe.tier) * FOES.might * b.foeMight) < 1e-6);
   // a tree's kinds climb their line instead of swelling: at tier 3 the line's T4 comes, and only specials grow by tier
   if (treeKind(foe.kind)) assert.equal(foePower(foe.kind, foe.tier), UNITS[foe.kind].tier! >= 3 ? FOES.treeTop : 1);
   const r2 = rng(3);
@@ -1028,7 +1034,7 @@ test('after a kill, an ally turns on the next foe near its post instead of walki
 });
 const d2p = (a: { x: number; z: number }, p: { x: number; z: number }) => Math.hypot(a.x - p.x, a.z - p.z);
 
-test('an elite island is a tier up, its number set by ROUTE.eliteCrowd, and winning it frees a soldier', () => {
+test('an elite island is partly a tier up, its number set by ROUTE.eliteCrowd, and winning it frees a soldier', () => {
   const army = newArmy(1, ['conscript'], 4);
   army.island = 4;
   army.route.row = army.island - 1; // difficulty follows the equivalent map step
@@ -1036,7 +1042,8 @@ test('an elite island is a tier up, its number set by ROUTE.eliteCrowd, and winn
   const elite = startBattle(makeIsland(9, 'coast'), army, 9, false, true);
   const count = (b: typeof plain) => b.waves.flat().length;
   assert.ok(Math.abs(count(elite) - count(plain) * ROUTE.eliteCrowd) <= 3);
-  assert.ok(Math.min(...elite.tiers.flat()) >= 2);
+  const avg = (b: typeof plain) => b.tiers.flat().reduce((a, t) => a + t, 0) / b.tiers.flat().length;
+  assert.ok(avg(elite) > avg(plain), 'an elite host stands a tier up in part');
   const before = army.soldiers.length;
   const res = { won: true, kills: new Map(), xp: new Map(), heroKills: new Map(), fallen: [], fallenHeroes: [] };
   const rep = settle(army, res, false, true);
@@ -1632,7 +1639,7 @@ test('남방·서방 병종: flank blows, a mace that staggers, locked shields a
   assert.ok(hitOn(lone) < alone, 'locked shields');
 });
 
-test('0티어: every foe tree has a weakest kind below its root, on the early islands only, and it grows like the root', () => {
+test('0티어: every foe tree has a weakest kind below its root, many early and still some deep in, and it grows like the root', () => {
   for (const [realm, t] of Object.entries(FOE_TREES)) {
     assert.equal(UNITS[t.zero].tier, 0, realm);
     assert.ok(UNITS[t.zero].hp < UNITS[t.root].hp, realm);
@@ -1643,7 +1650,8 @@ test('0티어: every foe tree has a weakest kind below its root, on the early is
   const early = Array.from({ length: 12 }, (_, s) => hostFor('coast', 1, s + 1).waves.flat()).flat();
   assert.ok(early.includes('boneHusk'), 'the first islands send some');
   const late = Array.from({ length: 12 }, (_, s) => hostFor('coast', 9, s + 1).waves.flat()).flat();
-  assert.ok(!late.includes('boneHusk'), 'none deep in');
+  const share = (h: string[]) => h.filter((k) => k === 'boneHusk').length / h.length;
+  assert.ok(share(late) > 0 && share(late) < share(early), 'fewer deep in, but the fodder stays');
 });
 
 test('돌격: a rider galloping in on a foe is called out once', () => {

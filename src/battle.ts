@@ -1,6 +1,6 @@
 // One island battle to the last man, simulated without any drawing. Every unit moves and fights on its own;
 // tiles only decide where you can walk (cliffs need a ramp) and how high you stand.
-import { FOE_TREES, TACTICS, BONFIRE, foeGrowth, growthStep, JARL, BOSS_KITS, bossKit, FOE_KIT, fieldMix, RAID, REALMS, MASS, BATTLE, COUNTERS, CAMPAIGN, CAPTAIN, ELITES, FIELDS, FOES, FORM, GENERAL, GOAL, HUTS, MODE, MODES, MORALE, type BattleMode, type Formation, type GoalKind, MASTERY, MELEE, PERKS, ROUTE, UNITS, WAVES, DIRECT_FIRE, foeTier, foeAt, foePower, wavesFor, type EliteKind, type Field, type Perk, type Realm, type RelicId, type UnitKind, type UnitStats } from './data.ts';
+import { FOE_TREES, TACTICS, BONFIRE, foeGrowth, growthStep, JARL, BOSS_KITS, bossKit, FOE_KIT, fieldMix, RAID, REALMS, MASS, BATTLE, COUNTERS, CAMPAIGN, CAPTAIN, ELITES, FIELDS, FOES, FORM, GENERAL, GOAL, HUTS, MODE, MODES, MORALE, type BattleMode, type Formation, type GoalKind, MASTERY, MELEE, PERKS, ROUTE, UNITS, WAVES, DIRECT_FIRE, foeTier, foeTiers, foeTierOf, stageMight, treeTier, foeLine, foeAt, foePower, wavesFor, type EliteKind, type Field, type Perk, type Realm, type RelicId, type UnitKind, type UnitStats } from './data.ts';
 import { DIRS, TILE, dist, fromWorld, key, neighbours, rng, toWorld } from './hex.ts';
 import { linked, propAt, steps, walk, type Island, type Tile } from './island.ts';
 import { heroPower, PRISONERS, type Army, type BattleResult } from './army.ts';
@@ -236,7 +236,7 @@ export function hostFor(field: Field, n: number, seed: number, boss = false, eli
     const rest = mix.filter(([k]) => k !== lopsided), sum = rest.reduce((a, [, v]) => a + v, 0) || 1;
     mix = [[lopsided, FOES.lopsidedShare], ...rest.map(([k, v]): [UnitKind, number] => [k, (v / sum) * (1 - FOES.lopsidedShare)])];
   }
-  const stageCrowd = n <= 2 ? 1 : n <= 4 ? 0.9 : n <= 6 ? 0.95 : 1; // keep the opening readable, then steadily restore full enemy numbers
+  const stageCrowd = (n <= 2 ? 1 : n <= 4 ? 0.9 : n <= 6 ? 0.95 : 1) * (1 + FOES.lateCrowd * Math.max(0, n - 3)); // keep the opening readable, then steadily restore full enemy numbers; more of them later, as most stay low tier
   const waves = wavesFor(n).map((c) => Math.max(1, Math.round(c * FOES.count * stageCrowd * foeGrowth(grown) * (FIELDS[field].crowd ?? 1) * (elite ? ROUTE.eliteCrowd : boss ? ROUTE.bossCrowd : goal ? GOAL.crowd[goal] : mode ? MODES[mode].crowd : 1)))).map((count) => {
     const kinds: UnitKind[] = [];
     for (const [k, share] of mix) for (let c = Math.floor(share * count + mixRand()); c > 0 && kinds.length < count; c--) kinds.push(k);
@@ -244,14 +244,25 @@ export function hostFor(field: Field, n: number, seed: number, boss = false, eli
     for (let i = kinds.length - 1; i > 0; i--) { const j = Math.floor(mixRand() * (i + 1)); [kinds[i], kinds[j]] = [kinds[j], kinds[i]]; }
     return kinds;
   });
-  if (boss) waves[waves.length - 1].push(R.boss);
-  const tiers = waves.map((w) => w.map(() => Math.min(3, foeTier(n, mixRand) + (elite ? 1 : 0))));
-  if (kind) { waves[waves.length - 1].push(kind.captain); tiers[tiers.length - 1].push(3); }
-  // 승급 트리: each named kind comes as its line's kind at its tier (the boss and specials stay as they are)
-  waves.forEach((w, i) => w.forEach((k, j) => { w[j] = foeAt(k, tiers[i][j], mixRand); }));
-  // 0티어: on the early islands some of the tier-1 fodder is the tree's weakest kind (its own draw, so the rest stays as it was)
-  const T = FOE_TREES[realm], zr = rng(seed * 977 + 3);
-  waves.forEach((w, i) => w.forEach((k, j) => { if (k === T.root && tiers[i][j] === 1 && zr() < FOES.zeroShare(n)) w[j] = T.zero; }));
+  // 0.173: each soldier draws its tree tier (tierShares): T0 and T1 are the realm's fodder whatever was mixed; from T2 the mix
+  // picks the line (a fodder pick takes a line already risen), and a special keeps its kind at the 등급 of its draw
+  const T = FOE_TREES[realm], tr = rng(seed * 977 + 3);
+  const risen = T.lines.filter((l) => n >= (WAVES.from[l[0]] ?? 1));
+  const total = waves.reduce((a, w) => a + w.length, 0);
+  let tops = Math.max(1, Math.round(total * FOES.topCap)) + (elite ? 1 : 0);
+  const tiers = waves.map((w) => w.map((k, j) => {
+    let t = Math.min(4, treeTier(n, tr) + (elite && tr() < FOES.eliteUp ? 1 : 0));
+    if (t === 4 && tops-- <= 0) t = 3; // the top tier stays a few
+    const line = foeLine(k);
+    if (line && t < 2 && k === lopsided) t = 2; // a lopsided island's one kind stays that kind
+    if (k === T.root || k === T.zero || line) {
+      if (t === 0) w[j] = T.zero; else if (t === 1) w[j] = T.root;
+      else w[j] = (line ?? (risen.length ? risen : T.lines)[Math.floor(tr() * (risen.length || T.lines.length))])[t - 2];
+    }
+    return foeTierOf(t);
+  }));
+  if (boss) { waves[waves.length - 1].push(R.boss); tiers[tiers.length - 1].push(foeTiers(n)[1]); }
+  if (kind) { waves[waves.length - 1].push(foeAt(kind.captain, 3, mixRand)); tiers[tiers.length - 1].push(3); }
   return lopsided ? { waves, tiers, lopsided } : { waves, tiers };
 }
 
@@ -262,7 +273,7 @@ export function startBattle(island: Island, army: Army, seed: number, boss = fal
   const { waves, tiers } = host ? structuredClone(host) : hostFor(island.field, hostStage(army.route), seed, boss, elite, goal, realmOf(army.route), growthStep(army.route.chapter, army.route.row), mode);
   const mixRand = rng(seed * 31 + 11); // the huts and a goal's own setup
   const b: Battle = {
-    island, n, realm: realmOf(army.route), foeMight: army.route.chapter > 1 ? FOES.laterMight : 1, boss, elite: !!elite, captain: kind ? waves[waves.length - 1].length - 1 : -1, waves, tiers, wave: 0, nextWave: BATTLE.firstWave, t: 0, units: [], phase: 'fight', fog: new Set(), fogUntil: Infinity,
+    island, n, realm: realmOf(army.route), foeMight: (army.route.chapter > 1 ? FOES.laterMight : 1) * stageMight(hostStage(army.route)) * (FOES.realmMight[realmOf(army.route)] ?? 1), boss, elite: !!elite, captain: kind ? waves[waves.length - 1].length - 1 : -1, waves, tiers, wave: 0, nextWave: BATTLE.firstWave, t: 0, units: [], phase: 'fight', fog: new Set(), fogUntil: Infinity,
     events: [], won: null, rand: rng(seed), nextId: 1, relics: new Set(army.relics ?? []), fury: 0, drumUntil: 0, morale: 0, moraleMax: 0, moraleLevel: 0,
   };
   // the army starts together at its camp: the heroes and the soldiers mustered (대기 stays behind); the hurt at CAMPAIGN.injury
