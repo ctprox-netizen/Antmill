@@ -7,9 +7,9 @@ import { weaponOf } from './figure.ts';
 
 const KEY = 'isles-mute';
 const VOL_KEY = 'isles-vol';
-/** The four sliders of the settings: all sound, the music (none yet), the menus' sounds, the battle's. 0 to 1. */
+/** The four sliders of the settings: all sound, the main-menu music, the menus' sounds, the battle's. 0 to 1. */
 export type VolumeKey = 'master' | 'music' | 'ui' | 'battle';
-const VOL_DEFAULT: Record<VolumeKey, number> = { master: 1, music: 1, ui: 1, battle: 1 };
+const VOL_DEFAULT: Record<VolumeKey, number> = { master: 1, music: 0.2, ui: 1, battle: 1 };
 const XBOWS = new Set(['crossbow', 'arbalest', 'repeater', 'heroXbow']);
 /** The menu sounds: a plain press, a menu opening and closing, a choice made, a step back, a refusal, a tab, a thing picked. */
 export type UiSound = 'click' | 'open' | 'close' | 'ok' | 'cancel' | 'error' | 'tab' | 'item';
@@ -26,6 +26,11 @@ const THRUST = new Set(['spear', 'pike']), GREAT = new Set(['greatsword', 'bigax
 export class Sound {
   private ctx: AudioContext | null = null;
   private master: GainNode | null = null;
+  private musicFade: GainNode | null = null;
+  private musicBuffer: AudioBuffer | null = null;
+  private musicSource: AudioBufferSourceNode | null = null;
+  private musicRequested = false;
+  private musicLoading = false;
   private bus: Partial<Record<Exclude<VolumeKey, 'master'>, GainNode>> = {};
   readonly vol: Record<VolumeKey, number> = { ...VOL_DEFAULT, ...(() => { try { return JSON.parse(localStorage.getItem(VOL_KEY) ?? '{}') as Partial<Record<VolumeKey, number>>; } catch { return {}; } })() };
   private noise: AudioBuffer | null = null;
@@ -51,13 +56,17 @@ export class Sound {
     this.ctx = new AC();
     this.master = this.ctx.createGain();
     this.master.connect(this.ctx.destination);
-    for (const k of ['music', 'ui', 'battle'] as const) { const g = this.ctx.createGain(); g.connect(this.master); this.bus[k] = g; }
+    this.musicFade = this.ctx.createGain();
+    this.musicFade.gain.value = 0;
+    this.musicFade.connect(this.master);
+    for (const k of ['music', 'ui', 'battle'] as const) { const g = this.ctx.createGain(); g.connect(k === 'music' ? this.musicFade : this.master); this.bus[k] = g; }
     this.applyVolume();
     const n = this.ctx.sampleRate;
     this.noise = this.ctx.createBuffer(1, n, n);
     const d = this.noise.getChannelData(0);
     for (let i = 0; i < n; i++) d[i] = Math.random() * 2 - 1;
     const ctx = this.ctx;
+    void this.loadMusic(ctx);
     for (const name of UI_SOUNDS) {
       fetch(`${import.meta.env.BASE_URL}assets/sfx/ui-${name}.mp3`).then((r) => r.arrayBuffer()).then((b) => ctx.decodeAudioData(b))
         .then((buf) => { this.clips.set(name, buf); }).catch(() => { /* no sound is better than a broken menu */ });
@@ -103,6 +112,55 @@ export class Sound {
     src.start();
   }
 
+  /** Load the title theme once after the first user gesture unlocks Web Audio. */
+  private async loadMusic(ctx: AudioContext) {
+    if (this.musicLoading) return;
+    this.musicLoading = true;
+    try {
+      const url = `${import.meta.env.BASE_URL}assets/music/Rise%20and%20Fall%20of%20Kingdoms.mp3`;
+      const response = await fetch(url);
+      if (!response.ok) throw new Error(`Title music unavailable (${response.status})`);
+      const buffer = await ctx.decodeAudioData(await response.arrayBuffer());
+      if (this.ctx !== ctx) return;
+      this.musicBuffer = buffer;
+      if (this.musicRequested) { this.startMusicLoop(); this.fadeMusic(1, 1.4); }
+    } catch { /* the game remains playable when the optional music asset is absent */ }
+  }
+
+  private startMusicLoop() {
+    if (!this.ctx || !this.musicBuffer || !this.bus.music || this.musicSource) return;
+    const source = this.ctx.createBufferSource();
+    source.buffer = this.musicBuffer;
+    source.loop = true;
+    source.connect(this.bus.music);
+    source.onended = () => { if (this.musicSource === source) this.musicSource = null; };
+    source.start();
+    this.musicSource = source;
+  }
+
+  private fadeMusic(target: number, seconds: number) {
+    const gain = this.musicFade?.gain, ctx = this.ctx;
+    if (!gain || !ctx) return;
+    const now = ctx.currentTime;
+    gain.cancelScheduledValues(now);
+    gain.setValueAtTime(gain.value, now);
+    gain.linearRampToValueAtTime(target, now + seconds);
+  }
+
+  /** Fade the main-menu theme in; audio starts only after the browser's first user gesture. */
+  musicIn() {
+    this.musicRequested = true;
+    this.wake();
+    if (this.ctx?.state === 'suspended') void this.ctx.resume();
+    if (this.musicBuffer) { this.startMusicLoop(); this.fadeMusic(1, 1.4); }
+  }
+
+  /** Fade the main-menu theme out when leaving the menu for gameplay. */
+  musicOut() {
+    this.musicRequested = false;
+    this.fadeMusic(0, 1.1);
+  }
+
   /** Set one slider (0 to 1) and keep it for next time. */
   setVolume(k: VolumeKey, v: number) {
     this.vol[k] = Math.min(1, Math.max(0, v));
@@ -121,8 +179,6 @@ export class Sound {
   }
   /** Where the battle screen's own little clash sounds go: the battle slider and the master (so 0 or 음소거 silences them). */
   get battleOut() { return this.ctx && this.bus.battle && !this.muted ? { ctx: this.ctx, out: this.bus.battle } : null; }
-  /** Where the music will play, once there is music. */
-  get musicOut() { return this.bus.music ?? null; }
 
   toggle() {
     this.muted = !this.muted;
