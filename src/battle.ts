@@ -76,6 +76,7 @@ export interface Unit {
   chargeCalled?: boolean; // riders: this gallop has been called out as a charge
   grudge?: Unit; // whoever last shot it: a fighter with nothing else to do goes after them
   lostFoe?: Unit; // enemy: a foe it engaged but abandoned after the foe left its pursuit radius
+  engagedFoe?: Unit; // enemy: pursuit leash applies only after it has actually attacked this foe
   leash?: { x: number; z: number }; // enemies: the point they rose at; they won't pursue beyond their leash
   // heroes' skills and what they leave behind
   perks?: Set<Perk>;
@@ -1371,9 +1372,10 @@ function look(b: Battle, u: Unit) {
   if ((u.tauntUntil ?? 0) > b.t && u.foe && alive(u.foe)) return;
   if (u.side === 'enemy') {
     if (u.lostFoe && (!alive(u.lostFoe) || d2(origin, u.lostFoe) <= enemyPursuitRadius)) u.lostFoe = undefined;
-    if (u.foe && alive(u.foe) && d2(origin, u.foe) > enemyPursuitRadius) {
+    if (u.foe && alive(u.foe) && u.engagedFoe === u.foe && d2(origin, u.foe) > enemyPursuitRadius) {
       u.lostFoe = u.foe;
       u.foe = null;
+      u.engagedFoe = undefined;
     }
   }
   if (u.side === 'ally' && soldier(u) && UNITS[u.kind].mounted && UNITS[u.kind].charge && u.foe && alive(u.foe)) return; // lancers commit to the first enemy they meet
@@ -1400,7 +1402,7 @@ function look(b: Battle, u: Unit) {
   const targetAnchor = u.side === 'enemy' ? origin : anchor;
   const cur = u.foe && alive(u.foe) && !marching && !u.hold ? u.foe : null;
   const keep = cur && (u.side === 'enemy'
-    ? d2(origin, cur) <= enemyPursuitRadius
+    ? d2(origin, cur) <= (u.engagedFoe === cur ? enemyPursuitRadius : aggro)
     : d2(targetAnchor, cur) <= aggro * 1.5 && hops(b, u.tile, Math.ceil(aggro / 2) + 2).has(cur.tile));
   const near = st.ranged || marching ? null : hops(b, u.tile, Math.ceil(aggro / 2));
   let best: Unit | null = null, bd = Infinity;
@@ -1744,6 +1746,7 @@ export function defOf(o: Unit) {
 
 function strike(b: Battle, u: Unit, o: Unit) {
   u.facing = Math.atan2(o.x - u.x, o.z - u.z);
+  if (u.side === 'enemy') u.engagedFoe = o;
   if (u.cd > 0) return;
   const st = UNITS[u.kind];
   const shoot = shooting(u, o);
