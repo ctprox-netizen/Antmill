@@ -124,7 +124,16 @@ function show(id: (typeof SCREENS)[number]) {
   if (id !== 'title' && id !== 'settings' && id !== 'notes' && id !== 'share' && id !== 'test' && id !== 'codex' && !(id === 'tree' && treeFromTitle)) demo = false;
   if (id !== 'title' && id !== 'settings' && id !== 'notes' && id !== 'share' && id !== 'codex' && id !== 'tree') view.setShift(0);
   const menuScreen = id === 'title' || id === 'settings' || id === 'notes' || id === 'share' || id === 'test' || id === 'codex' || (id === 'tree' && treeFromTitle);
-  if (menuScreen) sfx.musicIn(); else sfx.musicOut();
+  if (menuScreen) {
+    sfx.mapMusicOut();
+    sfx.musicIn();
+  } else if (id === 'map' || (id === 'village' && !!army?.route)) {
+    sfx.musicOut();
+    if (army?.route) sfx.mapMusicIn(realmOf(army.route));
+  } else {
+    sfx.musicOut();
+    sfx.mapMusicOut();
+  }
   syncAppCursorGrab();
 }
 

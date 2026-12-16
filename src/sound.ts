@@ -2,14 +2,20 @@
 // The menus' are short recorded clicks and knocks (public/assets/sfx), loaded once the first tap wakes the audio.
 // The browser only lets sound start after a tap or key, so the audio context waits for the first one.
 import type { BattleEvent, Battle } from './battle.ts';
-import { UNITS } from './data.ts';
+import { UNITS, type Realm } from './data.ts';
 import { weaponOf } from './figure.ts';
 
 const KEY = 'isles-mute';
 const VOL_KEY = 'isles-vol';
-/** The four sliders of the settings: all sound, the main-menu music, the menus' sounds, the battle's. 0 to 1. */
-export type VolumeKey = 'master' | 'music' | 'ui' | 'battle';
-const VOL_DEFAULT: Record<VolumeKey, number> = { master: 1, music: 0.2, ui: 1, battle: 1 };
+/** Settings volumes: master, title music, regional map music, UI and battle. 0 to 1. */
+export type VolumeKey = 'master' | 'music' | 'map' | 'ui' | 'battle';
+const VOL_DEFAULT: Record<VolumeKey, number> = { master: 1, music: 0.2, map: 0.2, ui: 1, battle: 1 };
+const MAP_TRACKS: Record<Realm, string> = {
+  dead: 'Cold Archipelago.mp3',
+  north: 'Frozen fjord path.mp3',
+  south: 'Caravan of the Southern Wind.mp3',
+  west: 'Iron Banner March.mp3',
+};
 const XBOWS = new Set(['crossbow', 'arbalest', 'repeater', 'heroXbow']);
 /** The menu sounds: a plain press, a menu opening and closing, a choice made, a step back, a refusal, a tab, a thing picked. */
 export type UiSound = 'click' | 'open' | 'close' | 'ok' | 'cancel' | 'error' | 'tab' | 'item';
@@ -31,6 +37,10 @@ export class Sound {
   private musicSource: AudioBufferSourceNode | null = null;
   private musicRequested = false;
   private musicLoading = false;
+  private mapBuffers = new Map<Realm, AudioBuffer>();
+  private mapLoading = new Set<Realm>();
+  private mapRequested: Realm | null = null;
+  private mapActive: { realm: Realm; source: AudioBufferSourceNode; gain: GainNode } | null = null;
   private bus: Partial<Record<Exclude<VolumeKey, 'master'>, GainNode>> = {};
   readonly vol: Record<VolumeKey, number> = { ...VOL_DEFAULT, ...(() => { try { return JSON.parse(localStorage.getItem(VOL_KEY) ?? '{}') as Partial<Record<VolumeKey, number>>; } catch { return {}; } })() };
   private noise: AudioBuffer | null = null;
@@ -59,7 +69,11 @@ export class Sound {
     this.musicFade = this.ctx.createGain();
     this.musicFade.gain.value = 0;
     this.musicFade.connect(this.master);
-    for (const k of ['music', 'ui', 'battle'] as const) { const g = this.ctx.createGain(); g.connect(k === 'music' ? this.musicFade : this.master); this.bus[k] = g; }
+    for (const k of ['music', 'map', 'ui', 'battle'] as const) {
+      const g = this.ctx.createGain();
+      g.connect(k === 'music' ? this.musicFade : this.master);
+      this.bus[k] = g;
+    }
     this.applyVolume();
     const n = this.ctx.sampleRate;
     this.noise = this.ctx.createBuffer(1, n, n);
@@ -127,6 +141,74 @@ export class Sound {
     } catch { /* the game remains playable when the optional music asset is absent */ }
   }
 
+  /** Load one regional map theme after Web Audio has been unlocked by a user gesture. */
+  private async loadMapMusic(ctx: AudioContext, realm: Realm) {
+    if (this.mapLoading.has(realm) || this.mapBuffers.has(realm)) return;
+    this.mapLoading.add(realm);
+    try {
+      const url = `${import.meta.env.BASE_URL}${encodeURIComponent(MAP_TRACKS[realm])}`;
+      const response = await fetch(url);
+      if (!response.ok) throw new Error(`Map music unavailable (${response.status})`);
+      const buffer = await ctx.decodeAudioData(await response.arrayBuffer());
+      if (this.ctx !== ctx) return;
+      this.mapBuffers.set(realm, buffer);
+      if (this.mapRequested === realm) this.startMapLoop(realm);
+    } catch { /* missing optional regional music never blocks the game */ }
+    finally { this.mapLoading.delete(realm); }
+  }
+
+  private rampGain(gain: GainNode, target: number, seconds: number) {
+    if (!this.ctx) return;
+    const now = this.ctx.currentTime;
+    gain.gain.cancelScheduledValues(now);
+    gain.gain.setValueAtTime(gain.gain.value, now);
+    gain.gain.linearRampToValueAtTime(target, now + seconds);
+  }
+
+  private startMapLoop(realm: Realm) {
+    if (!this.ctx || !this.bus.map) return;
+    if (this.mapActive?.realm === realm) {
+      this.rampGain(this.mapActive.gain, 1, 1.8);
+      return;
+    }
+    const buffer = this.mapBuffers.get(realm);
+    if (!buffer) return;
+    const previous = this.mapActive;
+    const source = this.ctx.createBufferSource();
+    const gain = this.ctx.createGain();
+    source.buffer = buffer;
+    source.loop = true;
+    gain.gain.value = 0;
+    source.connect(gain).connect(this.bus.map);
+    source.start();
+    this.mapActive = { realm, source, gain };
+    this.rampGain(gain, 1, 1.8);
+    if (previous) {
+      this.rampGain(previous.gain, 0, 1.8);
+      try { previous.source.stop(this.ctx.currentTime + 1.85); } catch { /* already stopped */ }
+    }
+  }
+
+  /** Start or crossfade to the map theme for the current realm. */
+  mapMusicIn(realm: Realm) {
+    this.mapRequested = realm;
+    this.wake();
+    if (this.ctx?.state === 'suspended') void this.ctx.resume();
+    if (!this.ctx) return;
+    if (this.mapBuffers.has(realm)) this.startMapLoop(realm);
+    else void this.loadMapMusic(this.ctx, realm);
+  }
+
+  /** Fade the regional map theme out when leaving the route map. */
+  mapMusicOut() {
+    this.mapRequested = null;
+    const active = this.mapActive;
+    if (!active || !this.ctx) return;
+    this.mapActive = null;
+    this.rampGain(active.gain, 0, 1.4);
+    try { active.source.stop(this.ctx.currentTime + 1.45); } catch { /* already stopped */ }
+  }
+
   private startMusicLoop() {
     if (!this.ctx || !this.musicBuffer || !this.bus.music || this.musicSource) return;
     const source = this.ctx.createBufferSource();
@@ -175,7 +257,7 @@ export class Sound {
   private applyVolume() {
     if (!this.master) return;
     this.master.gain.value = this.muted || (this.bgMute && this.away) ? 0 : 0.5 * this.vol.master;
-    for (const k of ['music', 'ui', 'battle'] as const) if (this.bus[k]) this.bus[k]!.gain.value = this.vol[k];
+    for (const k of ['music', 'map', 'ui', 'battle'] as const) if (this.bus[k]) this.bus[k]!.gain.value = this.vol[k];
   }
   /** Where the battle screen's own little clash sounds go: the battle slider and the master (so 0 or 음소거 silences them). */
   get battleOut() { return this.ctx && this.bus.battle && !this.muted ? { ctx: this.ctx, out: this.bus.battle } : null; }
