@@ -367,23 +367,43 @@ const newer = (a: string, b: string) => {
   for (let i = 0; i < 3; i++) if ((x[i] || 0) !== (y[i] || 0)) return (x[i] || 0) > (y[i] || 0);
   return false;
 };
-async function appUpdate() {
+async function appUpdate(manual = false) {
+  if (updateBusy) return;
+  updateBusy = true;
   try {
+    if (manual) updateStatus.textContent = '최신 버전을 확인하고 있습니다…';
     const r = await fetch('https://api.github.com/repos/ctprox-netizen/Antmill/releases/latest', { cache: 'no-store' });
-    if (!r.ok) return;
+    if (!r.ok) throw new Error(`GitHub 응답 오류 (${r.status})`);
     const rel = await r.json() as { tag_name: string; assets: { name: string; browser_download_url: string }[] };
     const v = rel.tag_name.replace(/^app-v/, '');
+    if (!newer(v, __VERSION__)) {
+      if (manual) updateStatusText(`현재 최신 버전입니다. (v${__VERSION__})`);
+      return;
+    }
     const { invoke } = await import('@tauri-apps/api/core');
     const portable = await invoke<boolean>('is_portable'); // the single exe replaces itself, the installed game reinstalls
     const setup = rel.assets.find(a => (portable ? a.name === 'Isles_portable.exe' : a.name.endsWith('-setup.exe')));
-    if (!setup || !newer(v, __VERSION__)) return;
-    updateStatus.textContent = `새 버전 v${v} 받는 중… 잠시 후 게임이 다시 열립니다`;
+    if (!setup) throw new Error('새 버전 실행 파일을 찾지 못했습니다.');
+    updateStatus.textContent = `새 버전 v${v} 다운로드 중… 완료되면 게임이 다시 열립니다.`;
     await invoke('install_update', { url: setup.browser_download_url });
-  } catch {
-    updateStatus.textContent = '';
+  } catch (error) {
+    updateStatus.textContent = manual
+      ? `업데이트 실패: ${error instanceof Error ? error.message : '알 수 없는 오류'}`
+      : '';
+  } finally {
+    updateBusy = false;
   }
 }
-if ('__TAURI_INTERNALS__' in window) void appUpdate();
+if ('__TAURI_INTERNALS__' in window) {
+  void appUpdate();
+  // F5 checks GitHub Releases in the Windows app; prevent WebView's default page refresh.
+  addEventListener('keydown', (e) => {
+    if (e.key !== 'F5') return;
+    e.preventDefault();
+    e.stopImmediatePropagation();
+    void appUpdate(true);
+  }, true);
+}
 let updateStatusTimer: number | undefined;
 const updateStatusText = (message: string) => {
   if (updateStatusTimer !== undefined) window.clearTimeout(updateStatusTimer);
