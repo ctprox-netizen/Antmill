@@ -2,6 +2,10 @@
 export interface PatchNote { v: string; d: string; items: string[] } // d: the day it shipped (KST, YYYY-MM-DD): the notes are tabbed by day
 
 export const PATCH_NOTES: PatchNote[] = [
+  { v: '0.179.3', d: '2026-12-17', items: [
+    '마우스 가두기 동작 수정: 기본은 전투 중에만 가두고, 설정에서 항상 가두기를 켜면 다른 화면에서도 유지. 웹과 Windows 앱 동작 통일.',
+    '패치 노트 최신 버전과 실제 실행 버전 표기 동기화.',
+  ] },
   { v: '0.179.0', d: '2026-12-16', items: [
     '전투 경험치 조정: 출전 병사 기본 +3 XP, 처치 경험치 10→6, 대기 병사 승리 경험치 5→7.',
     '부상 규칙 변경: 첫 전투 불능 시 50% 확률로 부상, 부상 상태에서 다시 쓰러지면 사망. 부상은 야영지 또는 다음 장 진입 전까지 유지.',
