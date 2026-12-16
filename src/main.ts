@@ -396,7 +396,7 @@ async function appUpdate(manual = false) {
     }
     const { invoke } = await import('@tauri-apps/api/core');
     const portable = await invoke<boolean>('is_portable'); // the single exe replaces itself, the installed game reinstalls
-    const setup = rel.assets.find(a => (portable ? a.name === 'Isles_portable.exe' : a.name.endsWith('-setup.exe')));
+    const setup = rel.assets.find(a => (portable ? (a.name === 'Isles_portable.exe' || a.name === 'isles.exe') : a.name.endsWith('-setup.exe')));
     if (!setup) throw new Error('새 버전 실행 파일을 찾지 못했습니다.');
     updateStatus.textContent = `새 버전 v${v} 다운로드 중… 완료되면 게임이 다시 열립니다.`;
     await invoke('install_update', { url: setup.browser_download_url });
