@@ -6753,3 +6753,27 @@ body > #update-status:not(:empty) {
 .uc .nm { font-size: 12px; line-height: 1.25; text-shadow: 0 1px 1px rgba(0,0,0,.28); }
 .tnode b { font-size: 13px; line-height: 1.25; }
 .route .place text.label { font-weight: 800; }
+
+
+/* Mobile title menu: keep the whole panel reachable on phones without clipping scrollable content. */
+@media (max-width: 700px) {
+  #title .title-card {
+    box-sizing: border-box !important;
+    clip-path: none !important;
+    left: 50% !important;
+    right: auto !important;
+    top: 50% !important;
+    bottom: auto !important;
+    transform: translate(-50%, -50%) !important;
+    width: min(360px, calc(100vw - 24px)) !important;
+    max-height: calc(100dvh - env(safe-area-inset-top) - env(safe-area-inset-bottom) - 24px) !important;
+    overflow-x: hidden !important;
+    overflow-y: auto !important;
+    overscroll-behavior: contain;
+    padding: 16px 16px 18px !important;
+  }
+}
+/* A touch device must never display the desktop synthetic cursor. */
+@media (pointer: coarse) {
+  #vcursor { display: none !important; }
+}
