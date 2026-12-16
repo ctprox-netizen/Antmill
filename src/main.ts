@@ -3125,6 +3125,10 @@ const kb = () => (navigator as Navigator & { keyboard?: KeyboardLock }).keyboard
 lockBtn.hidden = coarse || !('requestPointerLock' in canvas);
 if ('__TAURI_INTERNALS__' in window) lockBtn.hidden = true;
 function requestLock() {
+  // Tauri/Windows uses native setCursorGrab to confine the real system cursor.
+  // Never start browser Pointer Lock here: it hides the real pointer and activates
+  // the synthetic vcursor/event-forwarding path, which adds latency and cursor drift.
+  if ('__TAURI_INTERNALS__' in window) return;
   if (!lockMode || (!fighting && !alwaysConfine) || locked()) return;
   vc.x = mouse.x || innerWidth / 2; vc.y = mouse.y || innerHeight / 2;
   try { const r = canvas.requestPointerLock() as unknown as Promise<void> | undefined; r?.catch?.(() => {}); } catch { /* too soon after an Esc: the next click tries again */ }
