@@ -352,7 +352,7 @@ test('allies standing still do not shuffle about ', () => {
   assert.ok(moved < 0.01, `moved ${moved}`);
 });
 
-test('every origin: one recruit whose tree reaches tier 4; each step goes up one tier and stays in the origin', () => {
+test('every origin and factional noble recruit: each promotion tree reaches tier 4 and stays in its origin', () => {
   for (const o of Object.values(ORIGINS)) {
     const seen = new Set<UnitKind>();
     const walk = (k: UnitKind) => {
@@ -363,7 +363,7 @@ test('every origin: one recruit whose tree reaches tier 4; each step goes up one
         walk(n);
       }
     };
-    if (o === ORIGINS.noble) assert.equal(UNITS[o.recruit].tier, 2, 'the fjord lord\'s retainer joins at tier 2');
+    if (o === ORIGINS.noble) assert.equal(UNITS[o.recruit].tier, 2, 'the fjord lord\\'s retainer joins at tier 2');
     else {
       assert.equal(UNITS[o.recruit].tier, 1);
       assert.ok(PROMOTIONS[o.recruit]!.length >= 2, 'at least two ways out of recruit');
@@ -371,8 +371,25 @@ test('every origin: one recruit whose tree reaches tier 4; each step goes up one
     walk(o.recruit);
     assert.ok([...seen].some((k) => UNITS[k].tier === 4), 'some line reaches tier 4');
   }
+  // The south and west have separate noble roots, not the fjord lord's house.
+  const nobleRecruits: UnitKind[] = ['retainer', 'sandRetainer', 'ironRetainer'];
+  for (const root of nobleRecruits) {
+    const seen = new Set<UnitKind>();
+    const walk = (k: UnitKind) => {
+      seen.add(k);
+      for (const n of PROMOTIONS[k] ?? []) {
+        assert.equal(UNITS[n].tier, UNITS[k].tier! + 1, `${k} -> ${n}`);
+        assert.equal(UNITS[n].origin, 'noble');
+        walk(n);
+      }
+    };
+    assert.equal(UNITS[root].tier, 2, `${root} joins at tier 2`);
+    walk(root);
+    assert.ok([...seen].some((k) => UNITS[k].tier === 4), `${root} reaches tier 4`);
+  }
   // every ally kind sits in some tree
-  const all = Object.values(ORIGINS).flatMap((o) => { const out: UnitKind[] = []; const go = (k: UnitKind) => { out.push(k); (PROMOTIONS[k] ?? []).forEach(go); }; go(o.recruit); return out; });
+  const roots = [...Object.values(ORIGINS).map((o) => o.recruit), 'sandRetainer', 'ironRetainer'] as UnitKind[];
+  const all = roots.flatMap((root) => { const out: UnitKind[] = []; const go = (k: UnitKind) => { out.push(k); (PROMOTIONS[k] ?? []).forEach(go); }; go(root); return out; });
   for (const [k, u] of Object.entries(UNITS)) if (u.origin) assert.ok(all.includes(k as UnitKind), `${k} unreachable`);
   const army = start('coast', 1, 9);
   const s = army.soldiers[0];
