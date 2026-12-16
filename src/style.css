@@ -5970,7 +5970,7 @@ body:has(#setup:not([hidden])) #game { visibility: hidden; }
 #codex .gear-codex .book .art.gear-art.tier-2 { --c: #65a878; } #codex .gear-codex .book .art.gear-art.tier-3 { --c: #5d9bd4; } #codex .gear-codex .book .art.gear-art.tier-4 { --c: #d8ad4e; }
 [data-ui="wood"] #codex .gear-codex .book .art.gear-art { background-size: 84%; background-position: center; background-repeat: no-repeat; border: 2px solid var(--c, #a9a394); border-radius: 9px; }
 .rar.gear-rar-1 { color: #bdb4a2; } .rar.gear-rar-2 { color: #7cc48e; } .rar.gear-rar-3 { color: #83c0ec; } .rar.gear-rar-4 { color: #f0b93a; }
-/* 피오르 영주가 (2장): a fourth, rarer row on the hire board */
+/* 피오르 가문 (2장): a fourth, rarer row on the hire board */
 #village .hire-people.origin-noble { box-shadow: 0 0 0 2px #b9c3d6aa, inset 0 0 14px #9fb2d855; }
 #village .hire-people.origin-noble b { color: #e8eef8; }
 #village .hire-people.origin-noble small { color: #c9d4e6; }
