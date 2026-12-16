@@ -1361,7 +1361,6 @@ function targetScore(b: Battle, u: Unit, o: Unit, d: number, anchor: { x: number
 
 function look(b: Battle, u: Unit) {
   const aggro = BATTLE.aggro * (u.side === 'enemy' ? 0.5 : 1);
-  const anchor = u.side === 'enemy' ? (u.leash ?? u) : u.post && !shooting(u, null) && !u.march ? u.post : u;
   if ((u.tauntUntil ?? 0) > b.t && u.foe && alive(u.foe)) return; // held by a 도발
   if (u.side === 'ally' && soldier(u) && UNITS[u.kind].mounted && UNITS[u.kind].charge && u.foe && alive(u.foe)) return; // lancers commit to the first enemy they meet
   if (u.side === 'enemy' && !u.gen && !UNITS[u.kind].ranged) { // 철벽수호병: the dead close by go for it first
@@ -1379,6 +1378,7 @@ function look(b: Battle, u: Unit) {
   const st = { ...UNITS[u.kind], ranged: shooting(u, null) && UNITS[u.kind].ammo === undefined }; // a thrower seeks its foe like a fighter, then throws from where it stands
   const marching = u.side === 'ally' && u.march && !u.amove; // only what it can hit without stopping
   const spot = has(u, 'marksman') || (u.side === 'ally' && st.ranged && aura(b, u, 'marksman', 6)); // 명사수: its own eye, or the bow hero's call
+  const anchor = u.side === 'ally' && u.post && !st.ranged && !u.march ? u.post : u;
   // Enemy leash is measured from where it first rose, not its moving position.
   // This prevents an enemy from following a retreating soldier across the whole field.
   // Allies retain the original aggro rules and their assigned post.
