@@ -493,18 +493,20 @@ export function settle(army: Army, res: BattleResult, boss: boolean, elite = fal
   }
   // 대기: those left at camp still learn a little from an island won
   if (res.won) for (const s of army.soldiers) if (!res.xp.has(s.id)) s.xp += Math.round(CAMPAIGN.benchXp * (owns(army, 'journal') ? 1.2 : 1));
-  // First fall: a 50% chance to be wounded; a wounded soldier who falls again dies. Wounds persist until camp or chapter rest.
+  // First fall: a 50% chance to be wounded, otherwise no lasting effect; a wounded soldier who falls again dies.
+  // Wounds persist until camp or chapter rest.
   const injured: string[] = [], dead: UnitKind[] = [];
   for (const s of [...army.soldiers]) {
     if (!res.fallen.includes(s.id)) continue;
-    if (s.hurt || army.rand() >= CAMPAIGN.woundChance) {
+    if (s.hurt) {
       if (s.equipment) { const stock = army.equipmentInventory ??= {}; stock[s.equipment] = (stock[s.equipment] ?? 0) + 1; }
       army.soldiers.splice(army.soldiers.indexOf(s), 1);
       dead.push(s.kind);
-    } else {
+    } else if (army.rand() < CAMPAIGN.woundChance) {
       s.hurt = true;
       injured.push(UNITS[s.kind].name);
     }
+    // Otherwise the soldier returns to the roster unhurt.
   }
   for (const h of army.heroes) { // heroes can be wounded but are never permanently lost
     if (res.fallenHeroes.includes(h.id)) { h.hurt = true; injured.push(h.name); }
