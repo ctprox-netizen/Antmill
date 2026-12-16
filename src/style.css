@@ -6742,8 +6742,10 @@ body > #update-status:not(:empty) {
 .route .place text.label,
 #map-gold .map-place-copy b,
 #map .map-pop .map-place-copy b,
-.gear-info-head b,
-#setup .gear-shelf-item b {
+.gear-pop h4,
+.gear-shelf-item b,
+.equipment-dialog b,
+.stall b {
   font-family: 'Noto Sans KR', 'Apple SD Gothic Neo', system-ui, sans-serif !important;
   font-weight: 800;
   letter-spacing: 0;
