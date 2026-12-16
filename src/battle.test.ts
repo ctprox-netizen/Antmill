@@ -363,7 +363,7 @@ test('every origin and factional noble recruit: each promotion tree reaches tier
         walk(n);
       }
     };
-    if (o === ORIGINS.noble) assert.equal(UNITS[o.recruit].tier, 2, 'the fjord lord\\'s retainer joins at tier 2');
+    if (o === ORIGINS.noble) assert.equal(UNITS[o.recruit].tier, 2, "the fjord lord's retainer joins at tier 2");
     else {
       assert.equal(UNITS[o.recruit].tier, 1);
       assert.ok(PROMOTIONS[o.recruit]!.length >= 2, 'at least two ways out of recruit');
