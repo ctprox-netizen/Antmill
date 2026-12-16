@@ -1,5 +1,10 @@
 // Every balance number lives here. Distances are in world units (a hex tile is 2 across), times in seconds.
-export type Origin = 'coast' | 'mountain' | 'forest' | 'noble';
+export type Origin = 'coast' | 'mountain' | 'forest' | 'noble' | 'crescent' | 'citadel';
+/** The great houses of 2장: one to each realm, a row of its own in the village, its retainer the prize of the chapter's goal. */
+export const HOUSES: readonly Origin[] = ['noble', 'crescent', 'citadel'];
+export const isHouse = (o?: Origin | null) => !!o && HOUSES.includes(o);
+/** The house whose lands a realm of 2장 is: the fjord lord in the north, the golden crescent in the south, the black-iron citadel in the west. */
+export const houseOf = (realm: string): Origin => (realm === 'south' ? 'crescent' : realm === 'west' ? 'citadel' : 'noble');
 /** The three peoples who live on the islands: the villages, the starting draw and the prisoners come from these. */
 export const PEOPLES: Origin[] = ['coast', 'mountain', 'forest'];
 export type UnitKind =
@@ -102,14 +107,14 @@ export const UNITS: Record<UnitKind, UnitStats> = {
   retainer: { name: '영주가 철퇴 종사', shield: 0.5, guard: 0.9, pierce: 0.25, tier: 2, origin: 'noble', hp: 120, dmg: 10, cooldown: 1.2, range: MELEE, speed: 1.8, def: 5, eva: 5, note: '철퇴로 갑옷을 뭉갬. 근접 피해 10% 막음' },
   oathshield: { name: '영주가 서약 철퇴병', shield: 0.45, guard: 0.8, pierce: 0.35, tier: 3, origin: 'noble', hp: 190, dmg: 13, cooldown: 1.25, range: MELEE, speed: 1.7, def: 7, note: '두꺼운 갑옷. 철퇴 관통, 근접 피해 20% 막음' },
   oathguard: { name: '영주가 맹세의 방패', shield: 0.4, guard: 0.75, pierce: 0.45, tier: 4, origin: 'noble', hp: 240, dmg: 16, cooldown: 1.25, range: MELEE, speed: 1.65, def: 8, note: '판금과 금장 철퇴. 최고 체급, 근접 피해 25% 막음' },
-  // 남방 붉은 모래 귀족가: fast mounted retainers in gold lamellar, crimson cloth and curved blades.
-  sandRetainer: { name: '사막 귀족 기병', mounted: true, charge: true, shield: 0.55, tier: 2, origin: 'noble', hp: 128, dmg: 12, cooldown: 1.25, range: MELEE + 0.2, speed: 4.0, def: 3, eva: 15, note: '곡도와 작은 방패를 든 귀족 기병. 빠른 측면 돌격' },
-  sandOathguard: { name: '붉은 모래 맹약 기병', mounted: true, charge: true, shield: 0.5, tier: 3, origin: 'noble', hp: 166, dmg: 15, cooldown: 1.2, range: MELEE + 0.25, speed: 4.2, def: 4, eva: 18, note: '금장 마갑과 붉은 망토. 강한 돌격과 기동력' },
-  sandEmirGuard: { name: '에미르 친위 기병', mounted: true, charge: true, shield: 0.45, tier: 4, origin: 'noble', hp: 210, dmg: 18, cooldown: 1.2, range: MELEE + 0.3, speed: 4.35, def: 5, eva: 18, note: '왕가의 최정예 기병. 높은 체력과 강력한 재돌격' },
-  // 서방 잿빛 철왕국: heavy household knights in blackened plate, burgundy tabards and rectangular shields.
-  ironRetainer: { name: '철왕실 귀족 호위병', shield: 0.45, guard: 0.88, pierce: 0.3, stunHit: 0.18, tier: 2, origin: 'noble', hp: 150, dmg: 12, cooldown: 1.35, range: MELEE, speed: 1.55, def: 6, eva: 5, note: '흑철 판금과 철퇴. 방패로 버티며 갑옷을 관통' },
-  ironOathguard: { name: '흑철 서약 근위병', shield: 0.4, guard: 0.8, pierce: 0.4, stunHit: 0.22, tier: 3, origin: 'noble', hp: 190, dmg: 15, cooldown: 1.4, range: MELEE, speed: 1.45, def: 8, eva: 5, note: '두꺼운 왕실 판금. 철퇴 타격으로 적을 경직' },
-  ironHouseGuard: { name: '잿빛 왕가 친위기사', shield: 0.35, guard: 0.75, pierce: 0.5, stunHit: 0.25, antiCharge: true, wall: true, tier: 4, origin: 'noble', hp: 235, dmg: 18, cooldown: 1.45, range: MELEE + 0.1, speed: 1.4, def: 9, eva: 5, note: '왕실 최정예 중갑. 돌격 저지와 방패벽, 강한 철퇴' },
+  // 남방 황금 초승달 가문: javelin, one-handed curved blade and shield; throws first, then cuts in at the side.
+  sandRetainer: { name: '초승달 투창 종사', origin: 'crescent', tier: 2, ranged: true, ammo: 3, closeIn: 1.4, pierce: 0.4, shield: 0.6, flank: 1.3, melee: { dmg: 12, cooldown: 1.0 }, hp: 112, dmg: 15, cooldown: 2.4, range: 4.5, speed: 2.5, def: 3, acc: 80, eva: 12, note: '투창 3자루: 맞으면 경직. 곡도와 방패로 근접, 측면 공격 1.3배' },
+  sandOathguard: { name: '초승달 곡도 투창병', origin: 'crescent', tier: 3, ranged: true, ammo: 4, closeIn: 1.4, pierce: 0.5, shield: 0.5, flank: 1.4, melee: { dmg: 15, cooldown: 0.95 }, hp: 150, dmg: 18, cooldown: 2.3, range: 4.8, speed: 2.6, def: 4, acc: 82, eva: 14, note: '투창 4자루, 관통 50%. 곡도 연타, 측면 공격 1.4배' },
+  sandEmirGuard: { name: '황금 초승달 친위대', origin: 'crescent', tier: 4, ranged: true, ammo: 5, closeIn: 1.4, pierce: 0.55, shield: 0.45, flank: 1.5, melee: { dmg: 18, cooldown: 0.9 }, hp: 190, dmg: 21, cooldown: 2.2, range: 5, speed: 2.7, def: 5, acc: 85, eva: 15, note: '가문의 최정예. 투창 5자루, 금장 곡도와 방패, 측면 공격 1.5배' },
+  // 서방 흑철 성채 가문: a heavy crossbow to shoot with, a two-handed sword on the back for whoever comes close.
+  ironRetainer: { name: '성채 쇠뇌 종사', origin: 'citadel', tier: 2, ranged: true, closeIn: 1.8, pierce: 0.5, cleave: 1, melee: { dmg: 16, cooldown: 1.6 }, hp: 118, dmg: 16, cooldown: 2.8, range: 8, speed: 1.9, def: 5, acc: 90, eva: 5, note: '쇠뇌 관통 50%. 붙으면 양손검으로 옆 적까지 벰' },
+  ironOathguard: { name: '성채 강철 쇠뇌병', origin: 'citadel', tier: 3, ranged: true, closeIn: 1.8, pierce: 0.6, cleave: 1, melee: { dmg: 20, cooldown: 1.6 }, hp: 160, dmg: 21, cooldown: 3.0, range: 9, speed: 1.8, def: 7, acc: 92, eva: 5, note: '강철 쇠뇌 관통 60%, 긴 사거리. 양손검 휩쓸기' },
+  ironHouseGuard: { name: '흑철 성채 쇠뇌기사', origin: 'citadel', tier: 4, ranged: true, closeIn: 1.8, pierce: 0.7, cleave: 2, melee: { dmg: 24, cooldown: 1.6 }, hp: 200, dmg: 26, cooldown: 3.1, range: 9.5, speed: 1.75, def: 8, acc: 95, eva: 5, note: '가문의 최정예. 흑철 쇠뇌 관통 70%, 양손검으로 둘까지 휩씀' },
   // 장수
   // 장수: 무기 다섯 갈래. 3·5·7레벨에 갈래마다 정해진 두 기술 중 하나를 배운다 (PERKS)
   heroSword: { name: '검방패 장수', shield: 0.6, hp: 175, dmg: 11, cooldown: 1.15, range: MELEE + 0.1, speed: 2.3, def: 2, eva: 5, note: '버티기. 화살 피해 60%' },
@@ -186,7 +191,9 @@ export const ORIGINS: Record<Origin, { name: string; recruit: UnitKind; blurb: s
   coast: { name: '해안 도시', recruit: 'conscript', blurb: '창과 석궁의 정규군. 방패벽과 원거리에 강하다' },
   mountain: { name: '산악 부족', recruit: 'highlander', blurb: '방패와 도끼의 중보병. 느리지만 버틴다' },
   forest: { name: '숲 민족', recruit: 'woodsman', blurb: '사냥꾼과 쌍검. 빠르지만 맞으면 약하다' },
-  noble: { name: '귀족 친위대', recruit: 'retainer', blurb: '각 지역의 귀족 가문이 파견한 정예 병력. 2장 중간 목표 보상 또는 마을에서 드물게 비싸게 고용' },
+  noble: { name: '피오르 영주가', recruit: 'retainer', blurb: '땅을 빼앗긴 북방 영주의 철퇴 방패병. 2장 중간 목표 보상, 또는 2장 마을에서 드물게 비싸게 고용' },
+  crescent: { name: '황금 초승달 가문', recruit: 'sandRetainer', blurb: '붉은 모래 연맹에 맞서는 남방 옛 귀족가의 투창병. 던지고 곡도와 방패로 파고듦. 남방 2장 목표 보상, 또는 남방 마을에서 비싸게 고용' },
+  citadel: { name: '흑철 성채 가문', recruit: 'ironRetainer', blurb: '철왕국에 성을 빼앗긴 서방 성주가의 쇠뇌병. 멀리서 꿰뚫고 붙으면 양손검. 서방 2장 목표 보상, 또는 서방 마을에서 비싸게 고용' },
 };
 
 // Not every line is the same shape: coast spreads three ways, mountain runs two long lines, forest is quick and short.
@@ -218,7 +225,7 @@ export const PROMOTIONS: Partial<Record<UnitKind, UnitKind[]>> = {
   ironOathguard: ['ironHouseGuard'],
 };
 /** Experience a soldier of this kind needs to be promoted. */
-export const promoteXp = (k: UnitKind) => (UNITS[k].origin === 'noble' ? NOBLE_XP : [0, 40, 100, 160])[UNITS[k].tier ?? 1];
+export const promoteXp = (k: UnitKind) => (isHouse(UNITS[k].origin) ? NOBLE_XP : [0, 40, 100, 160])[UNITS[k].tier ?? 1];
 /** 피오르 영주가: they join late, in the last chapter, so they climb faster (2→3 at 60, 3→4 at 100, not 100 and 160). */
 export const NOBLE_XP = [0, 0, 60, 100];
 /** A kind whose line ends at tier 3: reached sooner, and it can still grow into 숙련 ★. */

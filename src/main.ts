@@ -2,7 +2,7 @@
 import qrcode from 'qrcode-generator';
 import { registerSW } from 'virtual:pwa-register';
 import { PATCH_NOTES } from './patchnotes';
-import { BOSS_MOVES, bossKit, FOE_KIT, FOE_TREES, foePower, treeKind, type Realm, GENERAL, JARL, HERO_LOOKS, BATTLE, COUNTERS, SHORT, type GoalKind, type EliteKind, CAMP, CAMPAIGN, HUTS, ELITES, EVENTS, FORMATIONS, FORMATION_LIST, FORMATION_KEYS, GOALS, GOAL, MODES, MORALE, REP, type Formation, type Origin, FIELDS, FIELD_LIST, musterFor, foeTiers, lineup, HERO_LEVEL, FOES, WAVES, ORIGINS, PEOPLES, capsAt, growthStep, PERKS, PERK_LEVELS, HERO_PERKS, PROMOTIONS, REALMS, RELICS, RELIC_DROP, RELIC_LIST, ROUTE, UNITS, MASTERY, finalKind, promoteCost, type Field, type Perk, type RelicId, type UnitKind } from './data.ts';
+import { BOSS_MOVES, isHouse, houseOf, bossKit, FOE_KIT, FOE_TREES, foePower, treeKind, type Realm, GENERAL, JARL, HERO_LOOKS, BATTLE, COUNTERS, SHORT, type GoalKind, type EliteKind, CAMP, CAMPAIGN, HUTS, ELITES, EVENTS, FORMATIONS, FORMATION_LIST, FORMATION_KEYS, GOALS, GOAL, MODES, MORALE, REP, type Formation, type Origin, FIELDS, FIELD_LIST, musterFor, foeTiers, lineup, HERO_LEVEL, FOES, WAVES, ORIGINS, PEOPLES, capsAt, growthStep, PERKS, PERK_LEVELS, HERO_PERKS, PROMOTIONS, REALMS, RELICS, RELIC_DROP, RELIC_LIST, ROUTE, UNITS, MASTERY, finalKind, promoteCost, type Field, type Perk, type RelicId, type UnitKind } from './data.ts';
 import { makeIsland } from './island.ts';
 import {
   HERO_POOL, campaignWon, canHire, heroPower, heroesLeft, hire, joinHero, learn, newArmy, nextChapter, perkChoice, promote, promotions, nextXp, randomBand,
@@ -1277,12 +1277,11 @@ function enter(col: number) {
 $('squads-btn').onclick = () => showSetup(false);
 
 // ---------- a village: hire its people ----------
-const nobleHouseName = () => realmOf(army.route) === 'south' ? '붉은 모래 귀족가' : realmOf(army.route) === 'west' ? '잿빛 왕실 친위대' : '피오르 영주가';
-const people = (o: Origin) => o === 'noble' ? nobleHouseName().split(' ')[0] : ORIGINS[o].name.split(' ')[0];
+const people = (o: Origin) => ORIGINS[o].name.split(' ')[0];
 /** A people's regard, as the map and the village show it: 해안 호의 ★☆☆ */
 /** A people's regard as the map tells it: 친밀도 낯섦 (1/3) · 3이면 호의: 고용비 -10 */
 const repLine = (o: Origin) => {
-  if (o === 'noble') return '친밀도: 귀한 손님';
+  if (isHouse(o)) return '친밀도: 귀한 손님';
   const r = rankOf(army, o), top = REP.ranks[REP.ranks.length - 1];
   return r >= REP.ranks.length - 1 ? `친밀도: ${REP.names[r]} · 고용비 -${REP.hireOff}` : `친밀도: ${REP.names[r]} (${repOf(army, o)}/${top}) · ${top}이면 ${REP.names[r + 1]}: 고용비 -${REP.hireOff}`;
 };
@@ -1309,12 +1308,11 @@ function showVillage(v: Place) {
   stopPurse(`남은 병사 ${v.stock}명`);
   $('village-hire').className = 'hire-layout';
   const rows = board.map((_, ri) => {
-    const origin = PEOPLE_ORDER[ri] ?? 'noble'; // a fourth row: the local ruling house's retainers (2장)
+    const origin = PEOPLE_ORDER[ri] ?? houseOf(realmOf(army.route)); // a fourth row: the local ruling house's retainers (2장)
     // the people's own column: its mark, its name, how it regards the army; nothing else
-    const mark = origin === 'noble' ? (realmOf(army.route) === 'south' ? 'south' : realmOf(army.route) === 'west' ? 'west' : 'noble') : origin;
-    const head = el('div', { className: `hire-people origin-${origin}` + (origin === v.origin ? ' home' : '') },
-      crest(mark),
-      el('b', {}, origin === 'noble' ? nobleHouseName() : ORIGINS[origin].name), el('small', {}, origin === 'noble' ? '귀한 손님' : REP.names[rankOf(army, origin)]));
+    const head = el('div', { className: `hire-people origin-${origin}` + (isHouse(origin) ? ' origin-noble' : '') + (origin === v.origin ? ' home' : '') },
+      crest(origin),
+      el('b', {}, ORIGINS[origin].name), el('small', {}, isHouse(origin) ? '귀한 손님' : REP.names[rankOf(army, origin)]));
     const cells = board[ri].map((slot, ci) => {
       if (!slot) return el('div', { className: 'hire-cell empty' });
       const block = slotBlock(army, slot, ci), u = UNITS[slot.kind];
@@ -1337,9 +1335,9 @@ function showVillage(v: Place) {
 }
 const PEOPLE_ORDER: Origin[] = ['coast', 'mountain', 'forest'];
 /** A people's mark (public/assets/crests): the anchor of the coast towns, the horned peak of the mountain clans, the oak of the forest folk, the cross and mace of the fjord lord's house; and the foes': the bone hand of the dead, the red shield of the raiders. */
-const CRESTS = ['coast', 'mountain', 'forest', 'noble', 'dead', 'north', 'south', 'west'] as const;
+const CRESTS = ['coast', 'mountain', 'forest', 'noble', 'crescent', 'citadel', 'dead', 'north', 'south', 'west'] as const;
 const crestReady = new Set<string>(); // the marks whose pictures have loaded: only those are drawn (no broken picture while one is missing)
-const CREST_FILE: Partial<Record<(typeof CRESTS)[number], string>> = { south: 'south-sand', west: 'west-iron' }; // renamed so no old cached picture shows
+const CREST_FILE: Partial<Record<(typeof CRESTS)[number], string>> = { south: 'south-sand', west: 'west-iron', crescent: 'south-sand', citadel: 'west-iron' }; // renamed so no old cached picture shows
 const crestSrc = (o: (typeof CRESTS)[number]) => `${import.meta.env.BASE_URL}assets/crests/${CREST_FILE[o] ?? o}.png`;
 for (const o of CRESTS) { const im = new Image(); im.onload = () => crestReady.add(o); im.src = crestSrc(o); }
 function crest(o: (typeof CRESTS)[number], cls = 'crest'): Node {
@@ -2563,7 +2561,7 @@ function finish(won: boolean) {
         ...(rep.injured.length ? [line('wound-t', `부상 ${rep.injured.length}명: ${rep.injured.join(', ')} · 다음 섬 ${Math.round(CAMPAIGN.injury * 100)}%`)] : []),
         ...(rep.rescued ? [line('up', `포로 구출: ${UNITS[rep.rescued].name} 합류`)] : battle.elite ? [line('', '포로 구출 · 자리 없어 귀환')] : []),
         ...(rep.grown ? [line('up', `부대 성장: 정원 ${capsAt(army.route.chapter, GOAL.row + 1).army}명 · 출전 ${capsAt(army.route.chapter, GOAL.row + 1).muster}명`)] : []),
-        ...(rep.noble === 'full' ? [line('', '영주가 철퇴 종사 · 자리 없어 합류 못 함')] : rep.noble ? [line('up', `${UNITS[rep.noble].name} 합류`)] : []),
+        ...(rep.noble === 'full' ? [line('', `${UNITS[ORIGINS[houseOf(realmOf(army.route))].recruit].name} · 자리 없어 합류 못 함`)] : rep.noble ? [line('up', `${UNITS[rep.noble].name} 합류`)] : []),
         ...(army.offer?.length ? [line('up', '정예 전리품: 다음에 선택')] : [])));
   });
   if (won && rep.found) steps.push(() => {

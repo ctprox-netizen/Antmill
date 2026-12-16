@@ -5,7 +5,7 @@ import { linked, makeIsland, steps } from './island.ts';
 import { nextChapter, heroFace, offeredFace, nextHeroSquad, nextSquad, squadOf, SQUADS, campaignWon, learn, perkChoice, newArmy, rollStart, heroPower, promote, settle, hire, hireCost, rankOf, joinHero, PRISONERS, makeCamp, meet, canChoose, promotions, randomBand, type Army } from './army.ts';
 import { attack, clearQueue, queueOrder, lineOrder, fear, has, holdGround, matchPace, stop, hostFor, hitChance, setFormation, startSkirmish, startBattle, step, result, tileAt, order, hurt, sight, strikeFor, type Battle, type Unit } from './battle.ts';
 import { DIRS, key, rng, toWorld } from './hex.ts';
-import { bossKit, foeRealm, FOE_TREES, foeLine, foeAt, foePower, treeKind, REALM_EVENTS, REALM_ELITES, LATER_REALMS, HERO_LOOKS, HERO_NAMES, COUNTERS, BATTLE, HUTS, CAMPAIGN, GENERAL, GOAL, MORALE, REP, FIELD_LIST, FIELDS, FOES, HERO_PERKS, PERKS, PERK_LEVELS, HERO_LEVEL, foeTier, foeTiers, stageMight, lineup, ORIGINS, PROMOTIONS, ROUTE, RAID, UNITS, MASTERY, finalKind, promoteXp, type Origin, type UnitKind } from './data.ts';
+import { bossKit, isHouse, houseOf, foeRealm, FOE_TREES, foeLine, foeAt, foePower, treeKind, REALM_EVENTS, REALM_ELITES, LATER_REALMS, HERO_LOOKS, HERO_NAMES, COUNTERS, BATTLE, HUTS, CAMPAIGN, GENERAL, GOAL, MORALE, REP, FIELD_LIST, FIELDS, FOES, HERO_PERKS, PERKS, PERK_LEVELS, HERO_LEVEL, foeTier, foeTiers, stageMight, lineup, ORIGINS, PROMOTIONS, ROUTE, RAID, UNITS, MASTERY, finalKind, promoteXp, type Origin, type UnitKind } from './data.ts';
 import { choices, go, hostStage, makeRoute, realmOf, type Place } from './route.ts';
 
 const start = (o: Origin, hero: number, seed: number) => newArmy(hero, Array(CAMPAIGN.startSoldiers).fill(ORIGINS[o].recruit), seed);
@@ -363,7 +363,7 @@ test('every origin and factional noble recruit: each promotion tree reaches tier
         walk(n);
       }
     };
-    if (o === ORIGINS.noble) assert.equal(UNITS[o.recruit].tier, 2, "the fjord lord's retainer joins at tier 2");
+    if (isHouse(UNITS[o.recruit].origin)) assert.equal(UNITS[o.recruit].tier, 2, "a great house's retainer joins at tier 2");
     else {
       assert.equal(UNITS[o.recruit].tier, 1);
       assert.ok(PROMOTIONS[o.recruit]!.length >= 2, 'at least two ways out of recruit');
@@ -371,24 +371,10 @@ test('every origin and factional noble recruit: each promotion tree reaches tier
     walk(o.recruit);
     assert.ok([...seen].some((k) => UNITS[k].tier === 4), 'some line reaches tier 4');
   }
-  // The south and west have separate noble roots, not the fjord lord's house.
-  const nobleRecruits: UnitKind[] = ['retainer', 'sandRetainer', 'ironRetainer'];
-  for (const root of nobleRecruits) {
-    const seen = new Set<UnitKind>();
-    const walk = (k: UnitKind) => {
-      seen.add(k);
-      for (const n of PROMOTIONS[k] ?? []) {
-        assert.equal(UNITS[n].tier, UNITS[k].tier! + 1, `${k} -> ${n}`);
-        assert.equal(UNITS[n].origin, 'noble');
-        walk(n);
-      }
-    };
-    assert.equal(UNITS[root].tier, 2, `${root} joins at tier 2`);
-    walk(root);
-    assert.ok([...seen].some((k) => UNITS[k].tier === 4), `${root} reaches tier 4`);
-  }
+  // each realm of 2장 has its own house, its own tree
+  assert.deepEqual(['north', 'south', 'west'].map((r) => ORIGINS[houseOf(r)].recruit), ['retainer', 'sandRetainer', 'ironRetainer']);
   // every ally kind sits in some tree
-  const roots = [...Object.values(ORIGINS).map((o) => o.recruit), 'sandRetainer', 'ironRetainer'] as UnitKind[];
+  const roots = Object.values(ORIGINS).map((o) => o.recruit);
   const all = roots.flatMap((root) => { const out: UnitKind[] = []; const go = (k: UnitKind) => { out.push(k); (PROMOTIONS[k] ?? []).forEach(go); }; go(root); return out; });
   for (const [k, u] of Object.entries(UNITS)) if (u.origin) assert.ok(all.includes(k as UnitKind), `${k} unreachable`);
   const army = start('coast', 1, 9);

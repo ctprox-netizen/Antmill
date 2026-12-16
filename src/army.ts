@@ -1,5 +1,5 @@
 // The player's army between battles: soldiers, heroes, promotions, hiring, who died.
-import { HERO_LOOKS, HERO_NAMES, CAMP, CAMPAIGN, GOAL, HUTS, HERO_LEVEL, REP, type Formation, HERO_PERKS, HIRE, ORIGINS, PEOPLES, capsAt, PERK_LEVELS, PROMOTIONS, RELICS, RELIC_DROP, RELIC_LIST, UNITS, MASTERY, finalKind, promoteCost, promoteXp, type GoalKind, type HeroKind, type Origin, type Perk, type RelicFit, type RelicId, type RelicTier, type UnitKind } from './data.ts';
+import { HERO_LOOKS, HERO_NAMES, CAMP, CAMPAIGN, GOAL, HUTS, HERO_LEVEL, REP, type Formation, HERO_PERKS, HIRE, ORIGINS, PEOPLES, isHouse, houseOf, capsAt, PERK_LEVELS, PROMOTIONS, RELICS, RELIC_DROP, RELIC_LIST, UNITS, MASTERY, finalKind, promoteCost, promoteXp, type GoalKind, type HeroKind, type Origin, type Perk, type RelicFit, type RelicId, type RelicTier, type UnitKind } from './data.ts';
 import { rng } from './hex.ts';
 import { EQUIPMENT, equipmentTierForRow, rollEquipmentReward, type EquipmentId } from './equipment.ts';
 import { finished, makeRoute, realmOf, type HireSlot, type Place, type Route } from './route.ts';
@@ -177,15 +177,15 @@ export function hireBoard(army: Army, village: Place): (HireSlot | null)[][] {
   // 2장: a dedicated row for the local ruling house; each realm supplies its own noble household.
   const realm = realmOf(army.route);
   if (realm !== 'dead') {
-    const nobleKind: UnitKind = realm === 'south' ? 'sandRetainer' : realm === 'west' ? 'ironRetainer' : 'retainer';
+    const house = houseOf(realm);
     const n = HIRE.nobleMin + Math.floor(army.rand() * (HIRE.nobleMax - HIRE.nobleMin + 1));
-    village.slots.push(Array.from({ length: HIRE.cols }, (_, c) => (c < n ? { origin: 'noble' as Origin, kind: nobleKind } : null)));
+    village.slots.push(Array.from({ length: HIRE.cols }, (_, c) => (c < n ? { origin: house, kind: ORIGINS[house].recruit } : null)));
   }
   village.stock = village.slots.flat().filter(Boolean).length; // what is left to hire, as the map tells it
   return village.slots;
 }
 /** What one cell costs: a recruit as ever, a 2티어 more. */
-export const slotCost = (army: Army, slot: HireSlot) => hireCost(army, slot.origin) + (UNITS[slot.kind].tier && UNITS[slot.kind].tier! > 1 ? HIRE.veteranExtra : 0) + (slot.origin === 'noble' ? HIRE.nobleExtra : 0);
+export const slotCost = (army: Army, slot: HireSlot) => hireCost(army, slot.origin) + (UNITS[slot.kind].tier && UNITS[slot.kind].tier! > 1 ? HIRE.veteranExtra : 0) + (isHouse(slot.origin) ? HIRE.nobleExtra : 0);
 /** Cells right of the open ones need 호의 with that people. */
 export const slotOpen = (army: Army, slot: HireSlot, col: number) => col < HIRE.open || rankOf(army, slot.origin) >= 1;
 /** Why a cell cannot be hired now, or '' if it can. */
@@ -503,8 +503,7 @@ export function settle(army: Army, res: BattleResult, boss: boolean, elite = fal
   const grown = res.won && !!goal && army.route.chapter >= 2, after = capsAt(army.route.chapter, GOAL.row + 1);
   const room = grown ? army.soldiers.length < armyCap(army) - capsOf(army).army + after.army : hasRoom(army);
   const realm = realmOf(army.route);
-  const nobleKind: UnitKind = realm === 'south' ? 'sandRetainer' : realm === 'west' ? 'ironRetainer' : 'retainer';
-  const noble = res.won && goal && realm !== 'dead' ? (room ? nobleKind : 'full') : undefined;
+  const noble = res.won && goal && realm !== 'dead' ? (room ? ORIGINS[houseOf(realm)].recruit : 'full') : undefined;
   if (noble && noble !== 'full') addRecruit(army, noble);
   if (grown) fillMuster(army, after.muster);
   // spoils: an elite's to choose from, now and then one from a plain island

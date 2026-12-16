@@ -104,12 +104,14 @@ test('2장 북방: some villages offer one dear retainer of the fjord lord, in a
 test('2장 남방·서방: village retainers and goal rewards belong to the local ruling house', async () => {
   const { settle } = await import('./army.ts');
   const res = () => ({ won: true, kills: new Map(), xp: new Map(), heroKills: new Map(), fallen: [], fallenHeroes: [] });
-  for (const [realm, kind] of [['south', 'sandRetainer'], ['west', 'ironRetainer']] as const) {
+  for (const [realm, kind, house] of [['south', 'sandRetainer', 'crescent'], ['west', 'ironRetainer', 'citadel']] as const) {
     const army = newArmy(1, [], 17);
     army.route.realm = realm;
     const board = hireBoard(army, village());
     assert.equal(board.length, 4, `${realm}: dedicated noble row`);
     assert.equal(board[3][0]?.kind, kind, `${realm}: correct local noble recruit`);
+    assert.equal(board[3][0]?.origin, house, `${realm}: the row is the house's own`);
+    assert.equal(slotCost(army, board[3][0]!), hireCost(army, house) + HIRE.veteranExtra + HIRE.nobleExtra, `${realm}: a house's retainer is dear`);
     const rep = settle(army, res(), false, false, 'hold');
     assert.equal(rep.noble, kind, `${realm}: goal grants its own noble`);
     assert.ok(army.soldiers.some((s) => s.kind === kind), `${realm}: noble joins the army`);
