@@ -2,6 +2,10 @@
 export interface PatchNote { v: string; d: string; items: string[] } // d: the day it shipped (KST, YYYY-MM-DD): the notes are tabbed by day
 
 export const PATCH_NOTES: PatchNote[] = [
+  { v: '0.177.2', d: '2026-12-16', items: [
+    '피오르 가문 병종 이름 변경: 피오르 철퇴 종사 → 피오르 서약 철퇴병 → 피오르 맹세의 방패.',
+    '2장 목표 설명의 합류 병종 이름을 새 귀족 병종에 맞춤(남방 초승달 투창 종사, 서방 성채 쇠뇌 종사).',
+  ] },
   { v: '0.177.1', d: '2026-12-16', items: [
     '피오르 영주가 이름을 피오르 가문으로 변경.',
     '적 세력 문장 교체: 붉은 모래 연맹은 태양과 곡도, 잿빛 철왕국은 흑철 검. 예전 문장은 아군 귀족 가문(황금 초승달·흑철 성채)이 사용.',
