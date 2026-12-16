@@ -984,8 +984,18 @@ function stage(into: string, p: Pick | null, extra: Node[] = []) {
       e.stopPropagation(); unequipEquipment(army, who.id); $('relic-tip').hidden = true; sfx.ui('close'); keep(); renderSetup();
     } }, '장비 해제'));
   }
-  if (h) model.append(el('div', { className: 'model-xp' }, el('div', { className: 'xp-row' }, el('span', {}, `Lv ${h.level}`), el('span', {}, `${h.xp} / ${HERO_LEVEL.xpToNext(h.level)} XP`)),
-    el('div', { className: 'xp' }, el('i', { style: `width:${(h.xp / HERO_LEVEL.xpToNext(h.level)) * 100}%` }))));
+  if (h) {
+    const need = HERO_LEVEL.xpToNext(h.level);
+    model.append(el('div', { className: 'model-xp' }, el('div', { className: 'xp-row' }, el('span', {}, `Lv ${h.level}`), el('span', {}, `${h.xp} / ${need} XP`)),
+      el('div', { className: 'xp' }, el('i', { style: `width:${Math.min(100, h.xp / need * 100)}%` }))));
+  } else if (one) {
+    const need = nextXp(one), done = need === 0;
+    const label = done ? '숙련 완료' : finalKind(one.kind) ? '숙련' : '승급';
+    const progress = done ? 100 : Math.min(100, one.xp / Math.max(1, need) * 100);
+    model.append(el('div', { className: 'model-xp' }, el('div', { className: 'xp-row' },
+      el('span', {}, label), el('span', {}, done ? '완료' : `${one.xp} / ${need} XP`)),
+      el('div', { className: 'xp' }, el('i', { style: `width:${progress}%` }))));
+  }
   const identity = el('div', { className: 'stage-identity' },
     el('h2', { className: h ? 'hero-heading' : '' }, h ? h.name : st.name),
     el('p', { className: 'sub' }, h ? st.name : `${ORIGINS[st.origin!].name} ${st.tier}티어`));
