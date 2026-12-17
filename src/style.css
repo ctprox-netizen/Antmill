@@ -7051,3 +7051,45 @@ body.settings-open #settings.sheet { display: flex; flex-direction: column; over
 #settings.sheet > footer { position: static; background: transparent; }
 @media(max-height:599px) { #settings .settings-grid { gap: 6px 12px; } }
 @media(max-width:560px) { #settings .settings-grid { grid-template-columns: minmax(0,1fr); } }
+
+/* 0.181.1: enemy codex only. The old negative-position badge was clipped
+   by the scrolling body, especially on the standalone boss plaque. */
+#codex-body.foes .foe-boss { padding-top: 5px; }
+#codex-body.foes .foe-node { height: auto; grid-auto-rows: auto; row-gap: 2px; }
+#codex-body.foes .foe-node b,
+#codex-body.foes .foe-node small {
+  display: block; min-width: 0; max-width: 100%; white-space: normal;
+  overflow: visible; text-overflow: clip; overflow-wrap: anywhere;
+  -webkit-line-clamp: unset; line-clamp: unset;
+}
+#codex-body.foes .foe-node:has(> .fast.from) { padding-top: 8px; padding-bottom: 8px; }
+#codex-body.foes .foe-node:has(> .fast.from) > img { grid-row: 1 / span 3; }
+#codex-body.foes .foe-node > .fast.from {
+  position: static; grid-column: 2; grid-row: 3;
+  justify-self: start; max-width: 100%; white-space: normal;
+  overflow-wrap: anywhere; line-height: 1.25; font-size: 10px;
+  padding: 1px 5px; border-radius: 4px;
+}
+@media (pointer: coarse) and (max-width: 900px) {
+  #codex-body.foes .foe-node > .fast.from { font-size: 9px; }
+}
+
+/* Campaign practice: make each instruction prominent without blocking map interaction. */
+#practice-guide {
+  top: max(16px, env(safe-area-inset-top)); width: min(920px, 72vw);
+  padding: 18px 22px; gap: 20px; align-items: center;
+  background: #2a2118fa; border: 2px solid #d9b777; border-radius: 9px;
+  box-shadow: 0 5px 22px #0009; color: #fff1cf;
+}
+#practice-guide .practice-copy { min-width: 0; flex: 1; display: flex; flex-direction: column; gap: 7px; }
+#practice-step { font-size: clamp(18px, 1.35vw, 25px); line-height: 1.2; color: #f3ce7e; font-weight: 900; }
+#practice-text { font-size: clamp(16px, 1.15vw, 22px); line-height: 1.45; font-weight: 700; word-break: keep-all; overflow-wrap: break-word; }
+#practice-guide #practice-skip { flex: 0 0 auto; min-height: 48px; min-width: 104px; padding: 10px 14px; font-size: 16px; }
+@media (max-height: 650px), (max-width: 1000px) {
+  #practice-guide { top: max(6px, env(safe-area-inset-top)); padding: 9px 12px; gap: 12px; width: min(760px, 75vw); }
+  #practice-guide .practice-copy { gap: 3px; }
+  #practice-step { font-size: 15px; }
+  #practice-text { font-size: 14px; line-height: 1.35; }
+  #practice-guide #practice-skip { min-height: 38px; min-width: 78px; padding: 6px 9px; font-size: 12px; }
+}
+@media (max-width: 560px) { #practice-guide { width: 92vw; } }

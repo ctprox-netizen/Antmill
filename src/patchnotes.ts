@@ -2,6 +2,11 @@
 export interface PatchNote { v: string; d: string; items: string[] } // d: the day it shipped (KST, YYYY-MM-DD): the notes are tabbed by day
 
 export const PATCH_NOTES: PatchNote[] = [
+  { v: '0.181.1', d: '2026-12-17', items: [
+    '적군 병종 도감 상단의 세력별 설명 문구 제거.',
+    '적 병종 카드의 이름·등급·체력 및 등장 시기 표시가 잘리지 않도록 내부 배치 수정.',
+    '지도·마을·행상인·부대 편성 튜토리얼 안내창 확대 및 단계 제목과 본문 분리, 건너뛰기 버튼 확대.',
+  ] },
   { v: '0.181.0', d: '2026-12-17', items: [
     '일반 이동 및 후퇴 명령 중 자동 공격과 사격 정지 방지, 공격 이동과 지정 공격 유지.',
     '장비 착용 병사 아이콘과 선택 장비 정보 추가, 장비 도감 획득 기반 해금.',
