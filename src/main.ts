@@ -3343,10 +3343,15 @@ document.addEventListener('dragstart', () => {
   document.documentElement.classList.add('cursor-dragging');
   updateGameCursor();
 }, true);
-document.addEventListener('dragend', () => {
+function finishCursorDrag() {
   document.documentElement.classList.remove('cursor-dragging');
+  document.querySelectorAll('.dragging').forEach((el) => el.classList.remove('dragging'));
   updateGameCursor();
-}, true);
+}
+document.addEventListener('dragend', finishCursorDrag, true);
+document.addEventListener('drop', finishCursorDrag, true);
+addEventListener('blur', finishCursorDrag);
+document.addEventListener('visibilitychange', () => { if (document.hidden) finishCursorDrag(); });
 type KeyboardLock = { lock?: (keys: string[]) => Promise<void>; unlock?: () => void };
 const kb = () => (navigator as Navigator & { keyboard?: KeyboardLock }).keyboard;
 lockBtn.hidden = coarse || !('requestPointerLock' in canvas);
