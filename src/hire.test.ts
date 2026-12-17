@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { hireBoard, hireCost, hireSlot, newArmy, slotCost } from './army.ts';
+import { hireBoard, hireCost, hireSlot, newArmy, slotCost, nextXp } from './army.ts';
 import { HIRE, UNITS } from './data.ts';
 import type { Place } from './route.ts';
 
@@ -178,4 +178,12 @@ test('the tiers on offer: 1장 mostly recruits, 2장 recruits and 2티어 alike 
   assert.equal(two.house[0], 0, 'always at least one');
   assert.ok(h1 > h2 && h2 > h3 && h3 > 0, `house counts ${two.house}`);
   assert.ok(two.houseTier[3] > 0 && two.houseTier[3] < two.houseTier[2] / 4, `house tiers ${two.houseTier}`);
+});
+
+test('terminal tier-four soldiers have no next promotion, whereas tier-three mastery retains its XP target', () => {
+  assert.equal(nextXp({id:1,kind:'forestGuardian',xp:112}),0);
+  assert.equal(nextXp({id:2,kind:'greatsword',xp:0}),160);
+  const mastery = nextXp({id:3,kind:'guardsman',xp:0});
+  assert.ok(Number.isFinite(mastery) && mastery>0);
+  assert.equal(nextXp({id:3,kind:'guardsman',xp:0,star:true}),0);
 });

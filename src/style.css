@@ -7222,3 +7222,7 @@ html.app #hud:has(#boss-bar:not([hidden])) ~ #toast.battle-toast {
 
 #settings .settings-check { display: flex; align-items: center; }
 #settings .settings-check input[type="checkbox"] { width: 20px; height: 20px; margin: 0; accent-color: #d9a441; cursor: pointer; }
+
+/* Reserve a separate bottom lane for the XP bar; gear stays in its own row immediately above. */
+.stage .model:has(> .model-xp) .model-gear { bottom: 40px; }
+.stage .model:has(> .model-xp) .model-gear-off { bottom: 48px; }

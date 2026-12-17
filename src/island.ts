@@ -30,6 +30,26 @@ const LAIR_LANDING_SOUTH = [6, 9] as const;
 const LAIR_LANDING_WEST = [8, 11] as const;
 
 export function makeIsland(seed: number, field: Field = 'coast', closeOpening = false, landing = false, mode?: BattleMode, lair?: 'dead' | 'north' | 'south' | 'west'): Island {
+  // Authored boss arenas and deliberate high-ground/fortress missions retain their geometry.
+  if (lair || mode === 'breach' || mode === 'height') return makeIslandCandidate(seed, field, closeOpening, landing, mode, lair);
+  // A single blocking tile must not decide an ordinary encounter. Relocate bad landings first;
+  // if the outline/terrain cannot support broad approaches, deterministically reroll it.
+  for (let attempt = 0; attempt < 8; attempt++) {
+    const island = makeIslandCandidate(seed + attempt * 104729, field, closeOpening, landing, mode);
+    if (widePositions(island, landing, closeOpening, mode)) return { ...island, seed };
+  }
+  // Rare pathological outlines fall back to spacious ground while retaining the requested biome and mission.
+  for (let attempt = 0; attempt < 8; attempt++) {
+    const island = makeIslandCandidate(seed + (attempt + 8) * 104729, 'openfield', closeOpening, landing, mode);
+    if (widePositions(island, landing, closeOpening, mode)) return { ...island, seed, field };
+  }
+  // A fixed open battlefield has verified three-lane approaches in every ordinary mode.
+  const island = makeIslandCandidate(11, 'openfield', closeOpening, landing, mode);
+  widePositions(island, landing, closeOpening, mode);
+  return { ...island, seed, field };
+}
+
+function makeIslandCandidate(seed: number, field: Field, closeOpening: boolean, landing: boolean, mode?: BattleMode, lair?: 'dead' | 'north' | 'south' | 'west'): Island {
   const rand = rng(seed);
   const R = BATTLE.islandRadius;
   // The outline differs from island to island: round, long, bitten by a bay, two humps joined, or ragged,
@@ -107,7 +127,7 @@ export function makeIsland(seed: number, field: Field = 'coast', closeOpening = 
     const along = (t: Tile) => { const w = toWorld(t); return (w.x * ax + w.z * az) / TILE; };
     const across = (t: Tile) => { const w = toWorld(t); return (-w.x * az + w.z * ax) / TILE; };
     const bend = rand() * 6;
-    for (const t of tiles.values()) if (Math.abs(across(t) - 2.2 * Math.sin(along(t) * 0.35 + bend)) < 1.9) { t.h = 0; valley.push(t); }
+    for (const t of tiles.values()) if (Math.abs(across(t) - (mode === 'breach' ? 2.2 : 1.3) * Math.sin(along(t) * 0.35 + bend)) < (mode === 'breach' ? 1.9 : 4.2)) { t.h = 0; valley.push(t); }
     valley.sort((x, y) => along(x) - along(y));
   }
   let barrow: Tile | undefined;
@@ -422,4 +442,66 @@ function largestComponent(cells: Set<string>) {
 export function propAt(t: Tile) {
   const c = toWorld(t), a = Math.PI / 6 + (((t.q * 7 + t.r * 3) % 6) + 6) % 6 * (Math.PI / 3);
   return { x: c.x + Math.cos(a) * 0.6 * TILE, z: c.z + Math.sin(a) * 0.6 * TILE };
+}
+/** Test for three independent, reasonably direct tile-wide lanes from the landing to camp (0 for obviously narrow endpoints). */
+export function approachLanes(island: Island, from: Tile, to = island.camp): number {
+  if (steps(island, from).length < 3 || steps(island, to).length < 3) return 0;
+  const first = walkDist(island.tiles, from), last = walkDist(island.tiles, to);
+  const direct = first.get(to);
+  if (direct === undefined || from === to) return 0;
+  const tiles = [...first.keys()].filter(t => first.get(t)! + (last.get(t) ?? Infinity) <= direct + 5);
+  const idx = new Map(tiles.map((t,i) => [t,i]));
+  type Edge = { to: number; cap: number; rev: number };
+  const edges: Edge[][] = tiles.flatMap(() => [[], []]);
+  const addEdge = (a: number,b: number,cap: number) => {
+    const f = {to:b,cap,rev:edges[b].length}, rev = {to:a,cap:0,rev:edges[a].length};
+    edges[a].push(f); edges[b].push(rev);
+  };
+  for (let i=0;i<tiles.length;i++) {
+    const t=tiles[i];
+    addEdge(i*2,i*2+1,t===from||t===to?3:1);
+    for(const o of steps(island,t)) { const j=idx.get(o); if(j!==undefined) addEdge(i*2+1,j*2,1); }
+  }
+  const source=idx.get(from)!*2, target=idx.get(to)!*2+1;
+  let flow=0;
+  while(flow<3) {
+    const seen=new Int32Array(edges.length).fill(-1), used=new Int32Array(edges.length);
+    seen[source]=source;const q=[source];
+    for(let head=0;head<q.length&&seen[target]<0;head++) {
+      const u=q[head];
+      edges[u].forEach((e,i)=>{if(e.cap>0&&seen[e.to]<0){seen[e.to]=u;used[e.to]=i;q.push(e.to);}});
+    }
+    if(seen[target]<0) break;
+    for(let v=target;v!==source;v=seen[v]){const u=seen[v],e=edges[u][used[v]];e.cap--;edges[v][e.rev].cap++;}
+    flow++;
+  }
+  return flow;
+}
+/** Replace pockets and choke-bound landings with nearby wide, independent approaches. */
+function widePositions(island: Island, landing: boolean, closeOpening: boolean, mode?: BattleMode): boolean {
+  const originalCamp = island.camp, originalGraves = [...island.graves];
+  const safe = (t: Tile) => !t.wall && t.ramp < 0 && steps(island,t).length >= 3;
+  if (originalGraves.every(g => approachLanes(island,g) >= 3)) return true;
+  const ground=[...island.tiles.values()].filter(safe);
+  const campPool = [originalCamp,...ground.filter(t=>t!==originalCamp && !t.coast && dist(t,originalCamp)<=4 && (mode!=='height'||t.h===originalCamp.h))
+    .sort((a,b)=>dist(a,originalCamp)-dist(b,originalCamp)+Math.abs(a.h-originalCamp.h)-Math.abs(b.h-originalCamp.h))].filter(safe);
+  for(const camp of campPool.slice(0,6)) {
+    const far=walkDist(island.tiles,camp);
+    let base=ground.filter(t=>t!==camp && dist(t,camp)>=3 && (far.get(t)??0)>=4 &&
+      (!landing||(t.coast&&t.h===0)) && (island.field!=='pass'||t.h===0));
+    if(base.length<originalGraves.length) continue;
+    const cache=new Map<Tile,number>();
+    const wide=(t:Tile)=>{if(!cache.has(t))cache.set(t,approachLanes(island,t,camp));return cache.get(t)!>=3;};
+    const chosen:Tile[]=[];
+    for(const old of originalGraves) {
+      const pool=base.filter(t=>!chosen.includes(t)&&chosen.every(o=>dist(t,o)>=2) && (mode!=='ring'||dist(t,old)<=3))
+      .sort((a,b)=>{const score=(t:Tile)=>dist(t,old)*2+Math.abs((far.get(t)??0)-(far.get(old)??0))*.25+(closeOpening?Math.max(0,dist(t,camp)-6):0);return score(a)-score(b);});
+      const pick=pool.slice(0,16).find(wide); if(!pick)break;chosen.push(pick);
+    }
+    if(chosen.length!==originalGraves.length)continue;
+    island.camp=camp;island.graves=chosen;
+    for(const t of [camp,...chosen].flatMap(t=>[t,...steps(island,t)])){ t.tree=false;t.rock=false;t.mud=false; }
+    return true;
+  }
+  return false;
 }

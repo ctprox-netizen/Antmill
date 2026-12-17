@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { newArmy } from './army.ts';
 import { makeIsland } from './island.ts';
-import { startBattle, step, tileAt, order, modeState, holdGround, stop, type Unit } from './battle.ts';
+import { startBattle, step, tileAt, order, modeState, holdGround, stop, hurt, type Unit } from './battle.ts';
 import { BATTLE, UNITS } from './data.ts';
 
 test('quick battle smoke: a battle initializes and advances without invalid unit state', () => {
@@ -94,4 +94,34 @@ test('S releases hold-ground on selected allies without issuing a movement order
   assert.equal(a.march, false);
   assert.equal(a.x, x);
   assert.equal(a.z, z);
+});
+
+function ironBandFixture() {
+  const army = newArmy(1, ['spearman'], 3);
+  const b = startBattle(makeIsland(3,'openfield'),army,3);
+  b.realm='west'; b.nextWave=Infinity; b.t=100;
+  const ally=b.units.find(u=>u.side==='ally')!;
+  const enemy:Unit={...ally,id:99100,side:'enemy',kind:'ironLevy',hero:false,perks:undefined,armyId:0,fallen:false,rising:0,stun:0,cd:100,think:0,foe:null,target:null,post:null,band:0,slot:{f:0,s:0},x:ally.x+3,z:ally.z,hp:100,maxHp:100};
+  const second:Unit={...enemy,id:99101,slot:{f:0,s:1},x:enemy.x+0.5};
+  enemy.tile=tileAt(b,enemy.x,enemy.z)??ally.tile;second.tile=tileAt(b,second.x,second.z)??enemy.tile;
+  ally.stun=1e9;
+  b.units=[ally,enemy,second];b.bands={0:{formed:true,leader:enemy.id,dir:0,until:1,held:0}};
+  return {b,ally,enemy,second};
+}
+test('Iron Kingdom holds its band after detection and timeout until attacked',()=>{
+  const {b,ally,enemy,second}=ironBandFixture();
+  step(b,0.05);
+  assert.equal(b.bands![0].formed,true);
+  assert.equal(enemy.band,0);
+  hurt(b,enemy,1,ally,true);
+  assert.equal(b.bands![0].formed,false);
+  assert.equal(enemy.band,undefined);
+  assert.equal(second.band,undefined);
+});
+test('Iron Kingdom releases the band upon making its first real strike',()=>{
+  const {b,ally,enemy}=ironBandFixture();
+  enemy.x=ally.x+0.3;enemy.z=ally.z;enemy.tile=ally.tile;enemy.cd=0;
+  step(b,0.05);
+  assert.equal(b.bands![0].formed,false);
+  assert.ok(b.events.some(e=>e.type==='attack'&&e.id===enemy.id));
 });
