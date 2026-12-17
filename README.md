@@ -22,4 +22,4 @@ npm test
 
 ## 출처
 
-3D 모델: [KayKit](https://kaylousberg.com) by Kay Lousberg (CC0) — Medieval Hexagon 팩 (나무, 바위). 병사는 코드로 만든 단순한 도형
+3D 모델: Tripo AI Pro 및 자체 코드 모델. 에셋의 출처와 상업 이용 확인 현황은 [에셋 라이선스 관리](docs/asset-licenses.md) 참조.

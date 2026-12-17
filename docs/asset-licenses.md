@@ -1,0 +1,23 @@
+# ISLES 에셋 라이선스 관리
+점검일: 2026-12-17. 생성 서비스 및 생성 당시 요금제는 프로젝트 소유자 진술에 근거하며, 개별 생성 ID·결제 영수증·입력 자료 권리는 아직 별도 증빙 확인하지 않았다. 상업적 이용 허용은 제3자 권리 및 관련 약관을 준수하는 경우에 한한다.
+
+| 범위 | 제작 서비스/요금제 | 출시 전 확인 |
+| --- | --- | --- |
+| 메인 및 지역 BGM 5곡 (루트 MP3 및 public/assets/music/ 빌드 복사본) | Suno Pro | 구독 중 제작·다운로드 증빙 보관. [공식 안내](https://help.suno.com/en/articles/9601665) |
+| public/models/ GLB 16개 | Tripo AI Pro | 생성 기록 및 사용한 원본 이미지의 권리 확인. [약관](https://www.tripo3d.ai/terms) |
+| 메인 화면 main_menu.webp | ChatGPT 무료 | 생성 기록 보관. [약관](https://openai.com/policies/terms-of-use/) |
+| 그 외 일러스트·문장·아이콘 등 | Gemini Plus (소유자 진술 기준; 개별 파일과 예외 확인 필요) | 생성 기록 보관. [약관](https://policies.google.com/terms) |
+| public/assets/sfx/ui-*.mp3 및 b-*.mp3 (23개) | VARCO Sound 무료 | **상업용 출시 보류**: 상업 허용 플랜에서 재제작하거나 권리자 허가 확보. [공식 안내](https://sound.varco.ai/ko) |
+| public/assets/sfx/v-form-*.mp3 (4개) | ElevenLabs 무료 | **상업용 출시 보류**: 상업 허용 플랜에서 재제작하거나 권리자 허가 확보. 비상업 배포 시에도 출처 표기 조건 확인. [공식 안내](https://elevenlabs.io/docs/overview/administration/billing) |
+
+현재 트리에는 KayKit 원본 모델 파일이 없으며, 기존 나무·바위 모델은 v0.148.0 Tripo 모델로 교체되었다. 과거 커밋·출시본은 변경하지 않는다. 현행 모델은 유지한다.
+
+## 출시 체크리스트
+- [ ] 제한된 음원 27개 교체 또는 별도 상업 이용 허가 확보
+- [ ] 생성 서비스별 결제 증빙, 생성 일시와 ID, 원본 및 입력 자료 권리 기록 보관(개인정보 포함 증빙은 공개 저장소에 올리지 않음)
+- [ ] 개별 이미지·아이콘의 출처 및 AI 생성 여부 확인, AI 콘텐츠 표기·워터마크 관련 조건 준수
+- [ ] Steam 콘텐츠 설문에서 사전 생성된 AI 콘텐츠 공개
+- [ ] 배포물에 포함되는 외부 코드 및 폰트 라이선스 고지 (Three.js, QR Code Generator, Tauri, ureq, 나눔명조, Noto Sans KR 및 실제 포함된 전이 의존성)
+- [ ] 실제 배포물 검사 및 라이선스 재확인
+
+외부 에셋을 추가할 때는 파일 경로, 작성자/생성 서비스, 생성 당시 요금제, 생성 일시 또는 작업 ID, 약관 링크, 상업 이용·재배포 조건을 기록한다.

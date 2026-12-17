@@ -32,8 +32,7 @@ Design decisions: `docs/design.md`. UI text is Korean.
 
 - Soldiers and skeletons are drawn in code from simple shapes (`src/figure.ts`): one spec per kind (body colour, helmet,
   weapon, shield, cape, gold), baked once per kind into vertex-coloured meshes, animated by moving the body and arms in code.
-- `public/models/*.glb` (trees, rock) come from the KayKit Medieval Hexagon pack (CC0, Kay Lousberg).
-  `npm run assets -- <folder>` rebuilds them from a clone of `KayKit-Game-Assets/KayKit-Medieval-Hexagon-Pack-1.0`.
+- `public/models/`의 GLB는 Tripo AI Pro로 생성한 모델(제작자 확인). 일부 병종은 자체 코드 모델을 사용한다. 에셋을 추가하거나 교체할 때 `docs/asset-licenses.md`에 출처와 생성 요금제 및 상업 이용 조건을 기록한다.
 
 ## 패치 노트
 - 버전을 올려 내보낼 때마다 `src/patchnotes.ts`의 `PATCH_NOTES` 맨 앞에 그 버전 항목을 넣는다: 플레이어가 읽을 한국어 요약 몇 줄(메인 화면 '패치 노트'에서 보인다).
