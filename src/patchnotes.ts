@@ -2,6 +2,10 @@
 export interface PatchNote { v: string; d: string; items: string[] } // d: the day it shipped (KST, YYYY-MM-DD): the notes are tabbed by day
 
 export const PATCH_NOTES: PatchNote[] = [
+  { v: '0.180.5', d: '2026-12-17', items: [
+    '모바일 병종 도감의 가로 스크롤·강제 고정 폭 규칙을 제거하고 기존 화면 맞춤 트리 배치로 복구.',
+    '초상화 슬롯과 모델의 정렬을 기존 정사각형 비율로 복원하고 PC 도감은 변경하지 않음.',
+  ] },
   { v: '0.180.4', d: '2026-12-17', items: [
     '모바일 도감 트리의 모든 단계에서 카드와 가지가 가로로 눌리지 않도록 flex 축소를 차단.',
     '모바일에서는 카드 고유 폭을 유지하고 세로 높이에만 맞춤 축소를 적용해 좌우 스크롤로 확인.',
