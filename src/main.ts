@@ -647,10 +647,7 @@ function fitTree(box: HTMLElement | null, space: HTMLElement | null = box, fill 
   let depth = 0;
   for (let b: Element | null = root; b; b = b.querySelector(':scope > .kids > .br')) depth++;
   const tall = () => root.scrollHeight * Math.max(1, 4 / Math.max(1, depth));
-  // On a phone, keep the codex tree's card widths intrinsic and let its viewport scroll horizontally.
-  // Flex items inside each branch must not compress to the viewport width.
-  const mobileCodex = box.classList.contains('tree') && box.parentElement?.id === 'codex-body' && matchMedia('(pointer: coarse) and (max-width: 900px)').matches;
-  const fit = () => mobileCodex ? Math.min(1, (h - 12) / tall()) : Math.min(1.8, (w * fill - 12) / root.scrollWidth, (h - 12) / tall());
+  const fit = () => Math.min(1.8, (w * fill - 12) / root.scrollWidth, (h - 12) / tall());
   const byHeight = (h - 12) / tall();
   for (const step of [56, 46, 36, 28]) {
     root.style.setProperty('--step', `${step}px`);
