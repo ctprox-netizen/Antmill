@@ -2355,10 +2355,32 @@ const COACH = {
   get length() { return 4; },
   at(i: number) {
     return [
-      coarse ? '부대 카드 탭: 고르기 · 꾹 누른 뒤 끌기: 여럿 고르기' : '좌클릭 드래그: 아군 선택',
-      coarse ? '카드를 땅에 끌어 놓기: 진격 · 땅 탭: 이동 · 적 탭: 공격' : '우클릭: 이동 · 적 우클릭: 공격 · 우클릭 끌기: 선 대형',
-      coarse ? '한 손가락 끌기: 화면 이동 · 두 손가락: 확대' : '휠: 확대 · 화면 가장자리·방향키: 이동 · A 공격 이동 · M 이동 · P 순찰 · S 정지',
-      '안개 = 망자 출현 · 고르고 진형 버튼 = 진형 변경',
+      {
+        title: '먼저, 부대를 선택하세요',
+        body: coarse
+          ? '화면 아래 부대 카드를 한 번 누르세요. 선택된 부대는 표시가 바뀝니다. 여러 부대를 함께 움직이려면 카드를 길게 눌러 끌어 선택하세요.'
+          : '전장 위 아군을 마우스로 드래그해 선택하세요. 여러 병사를 한꺼번에 선택할 수 있습니다.',
+        hint: coarse ? '해보기: 아래 부대 카드 누르기' : '해보기: 아군이 있는 곳을 드래그',
+      },
+      {
+        title: '선택한 부대에 명령을 내리세요',
+        body: coarse
+          ? '부대 카드를 전장 위 원하는 곳으로 끌어 놓으면 진격합니다. 이미 선택했다면 빈 땅을 눌러 이동시키고, 적을 누르면 공격합니다.'
+          : '마우스 오른쪽 버튼으로 땅을 누르면 이동, 적을 누르면 공격합니다. 오른쪽 버튼을 누른 채 드래그하면 대형을 펼칠 수 있습니다.',
+        hint: coarse ? '해보기: 부대 카드를 빈 땅으로 끌기' : '해보기: 땅이나 적을 우클릭',
+      },
+      {
+        title: '전장을 살피고 유리한 위치를 잡으세요',
+        body: coarse
+          ? '한 손가락으로 끌어 화면을 이동하고, 두 손가락을 벌리거나 모아 확대·축소하세요.'
+          : '마우스 휠로 확대·축소하고, 화면 가장자리나 방향키로 전장을 살펴보세요.',
+        hint: coarse ? '해보기: 전장을 끌거나 두 손가락으로 확대' : '해보기: 휠을 굴려 확대·축소',
+      },
+      {
+        title: '이제 실제 전투입니다',
+        body: '근접 병력은 적의 앞을 막고, 원거리 병력은 뒤에서 지원하게 배치하세요. 진형 버튼으로 대형을 바꿀 수 있습니다. 안개가 낀 곳에서는 망자가 나타날 수 있으니 방심하지 마세요.',
+        hint: '준비가 끝났다면 싸우기를 눌러 전투를 시작하세요.',
+      },
     ][i];
   },
 };
@@ -2564,12 +2586,15 @@ function coach(step: number) {
   if (step === 0) { coachSaw.ordered = false; coachSaw.looked = false; }
   $('coach').hidden = false;
   $('coach-exit').hidden = false;
-  $('coach-text').textContent = COACH.at(step);
-  $('coach-step').textContent = `${step + 1}/${COACH.length}`;
+  const page = COACH.at(step);
+  $('coach-title').textContent = page.title;
+  $('coach-text').textContent = page.body;
+  $('coach-hint').textContent = page.hint;
+  $('coach-step').textContent = `훈련 ${step + 1} / ${COACH.length}`;
   $('coach-next').hidden = step < COACH.length - 1;
   $('coach-next').textContent = '싸우기';
   $('coach-skip').hidden = step === COACH.length - 1;
-  $('coach-skip').textContent = '다음';
+  $('coach-skip').textContent = '건너뛰기';
 }
 function coachDone() {
   const over = coachStep >= COACH.length;
