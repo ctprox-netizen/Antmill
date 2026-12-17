@@ -200,9 +200,12 @@
   <div id="select-box" hidden></div>
   <div id="toast" role="status" aria-live="polite" hidden></div>
   <div id="relic-tip" hidden></div>
-  <div id="coach" class="panel" role="dialog" aria-live="polite" hidden>
+  <div id="coach" class="panel" role="dialog" aria-live="polite" aria-labelledby="coach-title" hidden>
+    <div class="coach-heading"><span class="coach-mark">FIELD MANUAL</span><span id="coach-step"></span></div>
+    <h2 id="coach-title"></h2>
     <p id="coach-text"></p>
-    <div class="coach-row"><span id="coach-step"></span><button id="coach-exit" type="button">튜토리얼 건너뛰기</button><button id="coach-skip">다음</button><button id="coach-next" class="primary" hidden></button></div>
+    <p id="coach-hint"></p>
+    <div class="coach-row"><button id="coach-exit" type="button">훈련 종료</button><button id="coach-skip">건너뛰기</button><button id="coach-next" class="primary" hidden></button></div>
   </div>
 
   <section id="end" class="panel sheet" hidden aria-labelledby="end-title">
