@@ -44,3 +44,13 @@ test('honor titles progress by battlefield service', () => {
   assert.equal(honorTitle({ battles: 10, kills: 0, survived: 9, falls: 1, bestIsland: 4 }), '고참병');
   assert.equal(honorTitle({ battles: 20, kills: 4, survived: 10, falls: 10, bestIsland: 8 }), '백전노장');
 });
+
+test('heroes accrue combat records including zero kills and falls, but not while waiting or after defeat', () => {
+  const army = newArmy(1, ['conscript'], 11);
+  const h = army.heroes[0];
+  recordBattleHistory(army, { ...result(true, [], [], []), heroKills: new Map([[h.id, 0]]) });
+  recordBattleHistory(army, { ...result(true, [], [], []), heroKills: new Map([[h.id, 4]]), fallenHeroes:[h.id] });
+  recordBattleHistory(army, result(true, [], [], []));
+  recordBattleHistory(army, { ...result(false, [], [], []), heroKills: new Map([[h.id, 99]]) });
+  assert.deepEqual(h.history, { battles:2, kills:4, survived:1, falls:1, bestIsland:1 });
+});

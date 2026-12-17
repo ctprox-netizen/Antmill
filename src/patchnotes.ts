@@ -2,6 +2,13 @@
 export interface PatchNote { v: string; d: string; items: string[] } // d: the day it shipped (KST, YYYY-MM-DD): the notes are tabbed by day
 
 export const PATCH_NOTES: PatchNote[] = [
+  { v: '0.182.3', d: '2026-12-18', items: [
+    '철왕국군 전장에 평탄한 연속 육지와 완만한 구릉을 적용. 배 대신 안개 속에서 대형을 갖춰 육상 진군하며 전장별 축소 한도를 적용.',
+    '마을 모집창의 팩션 문양과 명칭, 평판을 독립된 줄에 배치.',
+    '장수에게도 참전·처치·생환·전투불능·명예·최고 원정 전투 이력 기록.',
+    '진지 돌파 수비대와 깃발을 해안 끝이 아닌 넓은 내륙에 배치.',
+    '아군·적군 석궁과 쇠뇌의 직선 탄도 및 직사 시야를 적용.',
+  ] },
   { v: '0.182.2', d: '2026-12-17', items: [
     '드래그 후 커서가 움켜쥔 모양으로 고정되는 문제 수정.',
   ] },

@@ -2,12 +2,12 @@
 import * as THREE from 'three';
 import { GLTFLoader, type GLTF } from 'three/addons/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
-import { BATTLE, DIRECT_FIRE, GENERAL, bossKit, GOAL, MODE, PERKS, RAID, REALMS, UNITS, type Realm, type UnitKind } from './data.ts';
+import { BATTLE, DIRECT_FIRE, CROSSBOW_SHOTS, GENERAL, bossKit, GOAL, MODE, PERKS, RAID, REALMS, UNITS, type Realm, type UnitKind } from './data.ts';
 import { Figure, setUnitModel } from './figure.ts';
 import { Flora, swaying } from './flora.ts';
 import { buildDecor, piece } from './decor.ts';
 import { DIRS, TILE, fromWorld, key, ring, toWorld } from './hex.ts';
-import { linked, propAt, type Island, type Tile } from './island.ts';
+import { continentalMinZoom, linked, propAt, type Island, type Tile } from './island.ts';
 import { wavePoints, type Battle, type Unit } from './battle.ts';
 import { EQUIPMENT } from './equipment.ts';
 
@@ -157,6 +157,7 @@ export class View {
     Object.assign(this.camera, a > 1 ? { left: -span * a, right: span * a, top: span, bottom: -span } : { left: -span, right: span, top: span / a, bottom: -span / a });
     const s = this.shift * (this.camera.right - this.camera.left); // the picture slides right, out from under a menu
     this.camera.left -= s; this.camera.right -= s;
+    if (this.b?.island.continental) this.camera.zoom = Math.max(this.camera.zoom, this.minZoom());
     this.camera.updateProjectionMatrix();
   }
   private shift = 0;
@@ -166,7 +167,8 @@ export class View {
   rotate(dir: 1 | -1) { this.yawTarget += (dir * Math.PI) / 2; }
   /** Turn the camera smoothly by an angle (the title screen's slow drift). */
   orbit(da: number) { this.yaw += da; this.yawTarget += da; }
-  zoom(f: number) { this.camera.zoom = THREE.MathUtils.clamp(this.camera.zoom * f, 0.5, 5); this.camera.updateProjectionMatrix(); }
+  private minZoom() { return this.b?.island.continental ? Math.min(5, continentalMinZoom(this.canvas.clientWidth / Math.max(1,this.canvas.clientHeight))) : .5; }
+  zoom(f: number) { this.camera.zoom = THREE.MathUtils.clamp(this.camera.zoom * f, this.minZoom(), 5); this.camera.updateProjectionMatrix(); }
 
   private glideTo: THREE.Vector3 | null = null;
   /** Bring the camera smoothly over a spot on the field (a squad called up twice). A drag takes over at once. */
@@ -230,13 +232,15 @@ export class View {
     // Begin every battle at the army's actual spawn point, with a modest 50% zoom-in.
     const camp = toWorld(b.island.camp);
     this.focus.set(camp.x, 0, camp.z);
-    this.camera.zoom = 1.5;
+    this.camera.zoom = Math.max(1.5, this.minZoom());
     this.camera.updateProjectionMatrix();
     this.buildIsland(b);
   }
 
   /** Dispose per-battle world resources without touching geometry/materials owned by loaded GLTF assets. */
+  private entryMist: THREE.Texture | null = null;
   private disposeWorld() {
+    this.entryMist?.dispose(); this.entryMist = null;
     const sharedGeometry = new Set<THREE.BufferGeometry>();
     const sharedMaterials = new Set<THREE.Material>();
     for (const asset of Object.values(this.assets)) {
@@ -420,6 +424,31 @@ export class View {
       return { rim, fill, done: false };
     });
     this.ships = [];
+    if (b.island.continental) {
+      // Soft banks of ground mist hide the outer entry ranks, while the battlefield remains dry land.
+      if (b.mode !== 'breach') {
+        const canvas = document.createElement('canvas'); canvas.width=canvas.height=128;
+        const ctx=canvas.getContext('2d');
+        if (ctx) {
+          const g=ctx.createRadialGradient(64,64,5,64,64,64);
+          g.addColorStop(0,'rgba(184,194,177,0.94)'); g.addColorStop(.44,'rgba(184,194,177,0.65)'); g.addColorStop(1,'rgba(184,194,177,0)');
+          ctx.fillStyle=g; ctx.fillRect(0,0,128,128);
+          this.entryMist=new THREE.CanvasTexture(canvas); this.entryMist.colorSpace=THREE.SRGBColorSpace;
+          const home=toWorld(b.island.camp);
+          for (const t of b.island.graves) {
+            const p=toWorld(t), dx=p.x-home.x, dz=p.z-home.z, len=Math.hypot(dx,dz)||1;
+            for (const [back, side] of [[1.4,0],[4,2],[4,-2],[7,0]]) {
+              const x=p.x+dx/len*back+dz/len*side, z=p.z+dz/len*back-dx/len*side;
+              for (const turn of [0,Math.PI/2]) {
+                const mist=new THREE.Mesh(new THREE.PlaneGeometry(12,5.2),new THREE.MeshBasicMaterial({map:this.entryMist, transparent:true, depthWrite:false, side:THREE.DoubleSide, opacity:.77}));
+                mist.position.set(x,groundAt(b.island,x,z)+1.45,z); mist.rotation.y=Math.atan2(dx,dz)+turn; this.world.add(mist);
+              }
+            }
+          }
+        }
+      }
+      return; // no ships, sea or water reflection on inland battlefields
+    }
     if (b.realm !== 'dead') for (const t of b.island.graves) { // out at sea till a band comes in on it; the boats to burn are there from the start
       const g = longship(b.island, t, b.realm), at = shipSpot(b.island, t);
       g.visible = b.goal === 'seal';
@@ -1154,16 +1183,16 @@ export class View {
           if (sling || kind === 'axethrower') mesh.userData.spin = sling ? 9 : 16;
           const from = v.root.position.clone().setY(v.y + 0.5), to = new THREE.Vector3(t.x, (this.units.get(t.id)?.y ?? groundAt(b.island, t.x, t.z)) + 0.4, t.z);
           // a bolt or a throw flies nearly flat; an arrow is loosed high and drops in; either way it clears the ground between
-          const d = Math.hypot(to.x - from.x, to.z - from.z), flat = DIRECT_FIRE.has(v.unit.kind);
-          let arc = flat ? 0.05 + 0.02 * d : Math.min(2.4, 0.3 + 0.2 * d);
-          for (let i = 1; i < 12; i++) {
+          const d = Math.hypot(to.x - from.x, to.z - from.z), crossbow = CROSSBOW_SHOTS.has(kind), flat = crossbow || DIRECT_FIRE.has(v.unit.kind);
+          let arc = crossbow ? 0 : flat ? 0.05 + 0.02 * d : Math.min(2.4, 0.3 + 0.2 * d);
+          for (let i = 1; !crossbow && i < 12; i++) {
             const k = i / 12, gx = from.x + (to.x - from.x) * k, gz = from.z + (to.z - from.z) * k;
             const need = groundAt(b.island, gx, gz) + 0.2 - (from.y + (to.y - from.y) * k);
             if (need > 0) arc = Math.max(arc, need / (4 * k * (1 - k)));
           }
           mesh.position.copy(from);
           this.scene.add(mesh);
-          this.bolts.push({ mesh, from, to, t: 0, arc, dur: (flat ? 0.2 : 0.3) + d * (flat ? 0.015 : 0.03), shooterId: e.id, targetId: e.target, finisherCandidate: !!e.finisherCandidate });
+          this.bolts.push({ mesh, from, to, t: 0, arc, dur: crossbow ? .10 + d*.012 : (flat ? 0.2 : 0.3) + d * (flat ? 0.015 : 0.03), shooterId: e.id, targetId: e.target, finisherCandidate: !!e.finisherCandidate });
         }
         break;
       }
@@ -1621,7 +1650,7 @@ const SEA = new THREE.Color('#9fb3b0'); // still water; ground under it takes th
 /** Terrain level (not world height) of the tile under a point; ramps rise across their tile. */
 function levelAt(island: Island, x: number, z: number) {
   const t = island.tiles.get(key(fromWorld(x, z)));
-  if (!t) return SEA_LEVEL;
+  if (!t) return island.continental ? 0 : SEA_LEVEL;
   if (t.ramp < 0) return t.h;
   const c = toWorld(t), d = toWorld(DIRS[t.ramp]);
   const along = ((x - c.x) * d.x + (z - c.z) * d.z) / (2 * TILE * TILE); // -1 at the low edge .. 1 at the high edge
@@ -1647,6 +1676,7 @@ export function groundAt(island: Island, x: number, z: number, on?: Tile) {
     w += k;
   }
   const v = sum / w;
+  if (island.continental) return SHORE + v * .48 + .10 * Math.sin(x*.23+island.seed) * Math.cos(z*.21);
   return v * LEVEL + SHORE * THREE.MathUtils.smoothstep(v, -0.35, -0.05); // land stands up out of the sea in a low wall
 }
 
@@ -1655,6 +1685,7 @@ const MESH = { half: 17 * TILE, cell: (34 * TILE) / Math.round(170 * TILE) }; //
  * down in jumps as it walks; a grid point across a cliff from the unit's own tile counts at the unit's own height,
  * so at the lip of a drop it neither sinks down the face nor is lifted toward the plateau above. */
 export function standAt(island: Island, x: number, z: number, on: Tile) {
+  if (island.continental) return groundAt(island,x,z,on);
   const gx = (x + MESH.half) / MESH.cell, gz = (z + MESH.half) / MESH.cell;
   const ix = Math.floor(gx), iz = Math.floor(gz), fx = gx - ix, fz = gz - iz;
   let own: number | null = null;
@@ -1902,7 +1933,7 @@ function groundPic(name: GroundPic) {
 
 function terrain(island: Island, realm: Realm = 'dead') {
   const cold = realm === 'north';
-  const size = 34 * TILE, seg = Math.round(170 * TILE);
+  const size = island.continental ? 96 : 34 * TILE, seg = island.continental ? 320 : Math.round(170 * TILE);
   const geo = new THREE.PlaneGeometry(size, size, seg, seg).rotateX(-Math.PI / 2);
   const pos = geo.attributes.position;
   for (let i = 0; i < pos.count; i++) {
@@ -1937,7 +1968,7 @@ function terrain(island: Island, realm: Realm = 'dead') {
     c.lerp(high, Math.min(1, Math.max(0, (y - SHORE) / LEVEL)) * 0.22); // higher ground a shade lighter, so levels read at a glance
     if (y < SEA_Y + 0.17) { c.copy(sand); toward(2, 1); }
     if (island.field === 'town' && y > SEA_Y + 0.17) { const k = 0.75 + 0.03 * Math.sin(x * 5) * Math.sin(z * 5); c.lerp(cobble, k); toward(4, k); } // paved streets
-    if (onCliff(island, x, z) || (nrm.getY(i) < 0.75 && rampAt(island, x, z) === null)) { rockAt(y, x); toward(5, 1); } // cliffs and the shore wall; a ramp's slope stays grass
+    if (!island.continental && (onCliff(island, x, z) || (nrm.getY(i) < 0.75 && rampAt(island, x, z) === null))) { rockAt(y, x); toward(5, 1); } // cliffs and the shore wall; a ramp's slope stays grass
     if (y > SEA_Y - 0.06 && y < SEA_Y + 0.08) c.lerp(foam, 0.75); // a pale line where rock meets water
     if (y <= SEA_Y - 0.06) c.copy(SEA);
     if (y < SEA_Y + 0.08) m.fill(0); // sea and the foam line stay plain

@@ -125,3 +125,17 @@ test('Iron Kingdom releases the band upon making its first real strike',()=>{
   assert.equal(b.bands![0].formed,false);
   assert.ok(b.events.some(e=>e.type==='attack'&&e.id===enemy.id));
 });
+
+
+test('western waves enter on land, already in formation rather than aboard ships', () => {
+  const army=newArmy(1,['spearman'],24); army.route.realm='west';
+  const b=startBattle(makeIsland(24,'coast'),army,24,false,false,undefined,{waves:[['ironLevy','ironShield','ironXbow','ironLevy']],tiers:[[1,2,2,1]]});
+  assert.ok(b.island.continental);
+  b.nextWave=0;
+  step(b,.05);
+  const foes=b.units.filter(u=>u.side==='enemy');
+  assert.equal(foes.length,4);
+  assert.ok(foes.every(u=>u.landAt===undefined && u.rising===0 && u.entryAt!==undefined && u.band!==undefined));
+  assert.ok(!b.events.some(e=>e.type==='land'));
+  assert.ok(new Set(foes.map(u=>u.x.toFixed(3)+','+u.z.toFixed(3))).size===4);
+});

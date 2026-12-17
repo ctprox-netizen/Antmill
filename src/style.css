@@ -7226,3 +7226,10 @@ html.app #hud:has(#boss-bar:not([hidden])) ~ #toast.battle-toast {
 /* Reserve a separate bottom lane for the XP bar; gear stays in its own row immediately above. */
 .stage .model:has(> .model-xp) .model-gear { bottom: 40px; }
 .stage .model:has(> .model-xp) .model-gear-off { bottom: 48px; }
+
+/* Faction crest and labels occupy separate rows even in compact recruitment boards. */
+#village .hire-people, [data-ui="wood"] #village .hire-people { display:grid; grid-template-rows:minmax(0,1fr) auto auto; justify-items:center; align-items:center; justify-content:stretch; gap:2px; padding:clamp(3px,.45vh,7px) 4px; min-height:0; overflow:hidden; }
+#village .hire-people img.crest, [data-ui="wood"] #village .hire-people img.crest { position:static; transform:none; width:auto; height:100%; max-height:48px; max-width:90%; object-fit:contain; align-self:center; }
+#village .hire-people b, #village .hire-people small { white-space:normal; line-height:1.12; text-align:center; overflow-wrap:anywhere; }
+#village .hire-people b { font-size:clamp(10px,1.32vh,14px); }
+#village .hire-people small { font-size:clamp(9px,1.1vh,12px); }

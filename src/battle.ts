@@ -2,7 +2,7 @@
 // tiles only decide where you can walk (cliffs need a ramp) and how high you stand.
 import { FOE_TREES, TACTICS, foeGrowth, growthStep, JARL, BOSS_KITS, bossKit, FOE_KIT, fieldMix, RAID, REALMS, MASS, BATTLE, COUNTERS, CAMPAIGN, CAPTAIN, ELITES, FIELDS, FOES, FORM, GENERAL, GOAL, HUTS, MODE, MODES, MORALE, type BattleMode, type Formation, type GoalKind, MASTERY, MELEE, PERKS, ROUTE, UNITS, WAVES, DIRECT_FIRE, foeTier, foeTiers, foeTierOf, stageMight, treeTier, foeLine, foeAt, foePower, wavesFor, type EliteKind, type Field, type Perk, type Realm, type RelicId, type UnitKind, type UnitStats } from './data.ts';
 import { DIRS, TILE, dist, fromWorld, key, neighbours, rng, toWorld } from './hex.ts';
-import { linked, propAt, steps, walk, type Island, type Tile } from './island.ts';
+import { makeContinentalBattlefield, linked, propAt, steps, walk, type Island, type Tile } from './island.ts';
 import { heroPower, PRISONERS, type Army, type BattleResult } from './army.ts';
 import { hostStage, realmOf, routeStage } from './route.ts';
 import { EQUIPMENT, type EquipmentId, type EquipmentStats } from './equipment.ts';
@@ -37,6 +37,7 @@ export interface Unit {
   guard?: boolean; // 진지 돌파: a defender at its post (home), stirring only when the living come close
   band?: number; // 북방: the wave whose square it marches in, while the square holds
   slot?: { f: number; s: number }; // its place in that square: ahead (f) and to the side (s) of the square's centre front
+  entryAt?: number; // inland entry index, never a boat
   landAt?: number; // 북방: the landing (grave index) whose boat brought it
   pace?: number; // 발걸음 맞춤: on an order's march it walks no faster than this (the slowest of the group it was matched with)
   patrol?: { x: number; z: number }; // 순찰 (P): the other end of the beat; on reaching its post the unit turns back there, an 어택 땅 each way
@@ -270,6 +271,7 @@ export function hostFor(field: Field, n: number, seed: number, boss = false, eli
 
 /** `host`: the dead as scouted (hostFor); by default drawn from the seed. */
 export function startBattle(island: Island, army: Army, seed: number, boss = false, elite: boolean | EliteKind = false, goal?: GoalKind, host?: Host, mode?: BattleMode): Battle {
+  if (realmOf(army.route) === 'west' && !island.continental) island = makeContinentalBattlefield(island.seed, island.field, mode, boss);
   const kind = typeof elite === 'string' ? ELITES[elite] : null;
   const n = routeStage(army.route);
   const { waves, tiers } = host ? structuredClone(host) : hostFor(island.field, hostStage(army.route), seed, boss, elite, goal, realmOf(army.route), growthStep(army.route.chapter, army.route.row), mode);
@@ -424,7 +426,7 @@ function setFeatures(b: Battle) {
     const ring = [...isl.tiles.values()].filter((t) => (b.mode === 'height' ? dist(t, isl.camp) >= 1 && dist(t, isl.camp) <= 2 && t.h === isl.camp.h : dist(t, isl.camp) === 2) && !t.wall && !t.tree && !t.mud && t.ramp < 0);
     guard(c, ring, b.mode === 'ring' ? 4 + Math.floor(r() * 2) : 2 + Math.floor(r() * 2));
   }
-  if (b.realm !== 'dead' && isl.graves.length) { // the raiders' tent, a little inland of where the first boat comes in
+  if (b.realm !== 'dead' && !isl.continental && isl.graves.length) { // the raiders' tent, a little inland of where the first boat comes in
     const g = isl.graves[0];
     const dry = (n: number) => [...isl.tiles.values()].filter((t) => dist(t, g) === n && !t.coast && !t.tree && !t.wall && !t.mud && t.ramp < 0); // never on the shore's edge: it would hang over the water
     const pool = dry(2);
@@ -707,17 +709,19 @@ function goalStep(b: Battle) {
   b.sealTurn = (b.sealTurn ?? -1) + 1;
   const from = first ? open : [open[b.sealTurn % open.length]];
   for (const i of from) {
-    const t = graves[i];
+    const t = graves[i], crew: Unit[] = [];
     for (let k = 0, n = first ? GOAL.sealFirst + Math.floor(b.n / 4) : GOAL.sealBatch; k < n; k++) {
       const [kind, tier] = b.pool!.shift()!;
       b.pool!.push([kind, tier]);
       const u = addUnit(b, 'enemy', kind, t, false, 0, foePower(kind, tier));
       u.tier = tier;
       place(b, u, u.x + Math.cos(k * 2.4) * 0.4, u.z + Math.sin(k * 2.4) * 0.4);
-      u.rising = 1.2;
+      u.rising = b.realm === 'west' ? 0 : 1.2;
+      if (b.realm === 'west') { u.entryAt=i; crew.push(u); }
       u.facing = Math.atan2(c.x - u.x, c.z - u.z);
       b.events.push({ type: 'rise', id: u.id });
     }
+    if (crew.length >= 2) { const p=toWorld(t); formBand(b, 20000+(b.sealTurn??0)*10+i, crew, Math.atan2(c.x-p.x,c.z-p.z)); }
   }
 }
 
@@ -751,6 +755,17 @@ function formBand(b: Battle, wave: number, men: Unit[], dir: number) {
     u.slot = { f: -row * RAID.gap, s: ((k % cols) - (inRow - 1) / 2) * RAID.gap };
     u.band = wave;
   });
+  // Inland companies start in their assigned slots, not in a pile at the entry point.
+  if (b.island.continental && leader.entryAt !== undefined) {
+    const p = toWorld(b.island.graves[leader.entryAt]), F = { x: Math.sin(dir), z: Math.cos(dir) };
+    for (const u of men) {
+      const f = u.slot!.f - leader.slot!.f, s = u.slot!.s - leader.slot!.s;
+      const x = p.x + F.x*f + F.z*s, z = p.z + F.z*f - F.x*s;
+      const t = tileAt(b, x, z);
+      if (t && !t.wall) { u.x=x; u.z=z; u.tile=t; }
+      u.facing = dir;
+    }
+  }
   const ashore = Math.max(...men.map((u) => u.rising));
   (b.bands ??= {})[wave] = { formed: true, leader: leader.id, dir, until: b.t + ashore + (b.boss ? RAID.bossHoldMax : RAID.holdMax), held: 0 };
 }
@@ -779,6 +794,14 @@ function bandMarch(b: Battle, u: Unit, dt: number): boolean {
   // Iron Kingdom: detection and elapsed time do not break ranks. A member may attack
   // from its formation only when it can actually strike; strike() releases that band.
   if (disciplined && u.cd <= 0) {
+    const sh = b.shrine;
+    if (sh && d2(u, sh) <= Math.max(GOAL.shrineReach, UNITS[u.kind].range ?? 0)) {
+      u.cd = UNITS[u.kind].cooldown;
+      sh.hp = Math.max(0, sh.hp - UNITS[u.kind].dmg * u.power);
+      u.facing = Math.atan2(sh.x-u.x, sh.z-u.z);
+      b.events.push({ type: 'shrine', by: u.id });
+      breakBand(b, u.band!); return true;
+    }
     const target = b.units.filter((a) => alive(a) && a.side === 'ally' && inReach(u, a, b)).sort((a, c) => d2(u, a) - d2(u, c))[0];
     if (target) { strike(b, u, target); return true; }
   }
@@ -795,14 +818,15 @@ function bandMarch(b: Battle, u: Unit, dt: number): boolean {
     let near: Unit | null = null;
     for (const a of b.units) if (alive(a) && a.side === 'ally' && (!near || d2(leader, a) < d2(leader, near))) near = a;
     if (!near) return true;
-    const want = Math.atan2(near.x - leader.x, near.z - leader.z);
+    const target = disciplined && b.shrine ? b.shrine : near;
+    const want = Math.atan2(target.x - leader.x, target.z - leader.z);
     let turn = Math.atan2(Math.sin(want - band.dir), Math.cos(want - band.dir));
     band.dir += Math.max(-dt * 0.6, Math.min(dt * 0.6, turn)); // a square wheels slowly
     turn = Math.atan2(Math.sin(want - band.dir), Math.cos(want - band.dir));
     if (ashore.length < men.length || (loose > RAID.straggle && band.held < RAID.wait)) { band.held += dt; u.facing = band.dir; return true; }
     if (loose <= RAID.straggle) band.held = 0;
     u.pace = slowest * RAID.leadPace;
-    moveTo(b, u, near, dt);
+    moveTo(b, u, target, dt);
     return true;
   }
   if (u.rising > 0) return true;
@@ -819,7 +843,7 @@ function rise(b: Battle) {
     if (!wavePoints(b, b.wave).some(keep)) { b.wave++; b.nextWave = b.t + BATTLE.waveEvery; return; }
   }
   const points = wavePoints(b, b.wave), gi = points[0], g = b.island.graves[gi], c = toWorld(b.island.camp);
-  const boats = b.realm !== 'dead', sail = b.goal === 'seal' ? 0 : RAID.sail; // the boats to burn lie at the landings from the start
+  const inland = b.realm === 'west', boats = b.realm !== 'dead' && !inland, sail = b.goal === 'seal' ? 0 : RAID.sail; // the boats to burn lie at the landings from the start
   if (boats) for (const p of points) b.events.push({ type: 'land', grave: p, sail });
   b.waves[b.wave].forEach((kind, n) => {
     const tier = b.tiers[b.wave][n], at = points[n % points.length], i = Math.floor(n / points.length);
@@ -830,7 +854,8 @@ function rise(b: Battle) {
     if (BOSSES.has(kind)) u.gen = { sweepAt: b.t + 4, windUntil: 0, windFacing: 0, chargeAt: b.t + 6, charge: null, chargeUntil: 0, raged: false, hornAt: Infinity, horns: 0, ...(BOSS_KITS[kind] ? { cryAt: b.t + bossKit(kind).cryFirst, ships: 0, chargeAt: b.t + 4, throwAt: b.t + bossKit(kind).throwFirst, wallAt: Infinity } : {}) };
     const a = i * 2.4, r = 0.3 + 0.25 * Math.sqrt(i);
     place(b, u, u.x + Math.cos(a) * r, u.z + Math.sin(a) * r);
-    u.rising = boats ? sail + i * RAID.disembark + RAID.wade : 1.2;
+    u.rising = inland ? 0 : boats ? sail + i * RAID.disembark + RAID.wade : 1.2;
+    if (inland) u.entryAt = at;
     if (boats) u.landAt = at;
     u.facing = Math.atan2(c.x - u.x, c.z - u.z);
     u.wave = b.wave;
@@ -845,10 +870,10 @@ function rise(b: Battle) {
   const risen = b.units.filter((u) => u.wave === b.wave && !u.gen && !u.captain);
   const rank = (u: Unit) => (u.kind === 'shaman' || UNITS[u.kind].herald ? 1e6 : 0) + u.tier * 1e3 + u.maxHp;
   if (risen.length >= 2) risen.reduce((a, u) => (rank(u) > rank(a) ? u : a)).leader = true;
-  if (boats && !b.shrine && b.goal !== 'hunt' && risen.length >= 2) {
+  if ((inland || (boats && !b.shrine && b.goal !== 'hunt')) && risen.length >= 2) {
     if (points.length === 1) formBand(b, b.wave, risen, Math.atan2(c.x - toWorld(g).x, c.z - toWorld(g).z));
     else if (b.realm === 'west') for (const [i, at] of points.entries()) {
-      const men = risen.filter((u) => u.landAt === at);
+      const men = risen.filter((u) => u.entryAt === at);
       if (men.length < 2) continue;
       const p = toWorld(b.island.graves[at]);
       formBand(b, 1000 + b.wave * 10 + i, men, Math.atan2(c.x - p.x, c.z - p.z));
@@ -1222,7 +1247,7 @@ function act(b: Battle, u: Unit, dt: number) {
   if (u.star && u.ammo !== undefined && u.ammo < UNITS[u.kind].ammo! + MASTERY.ammo && b.t >= (u.refill ?? 0)) { if (u.refill !== undefined) u.ammo++; u.refill = b.t + MASTERY.refill; } // 숙련: picks its javelins back up
   if (u.flee) { // a broken raider runs for its boat; there it is gone
     u.foe = null;
-    const boat = toWorld(b.island.graves[u.landAt ?? (u.wave ?? 0) % b.island.graves.length]);
+    const boat = toWorld(b.island.graves[u.entryAt ?? u.landAt ?? (u.wave ?? 0) % b.island.graves.length]);
     if (d2(u, boat) < 0.7) { u.fallen = true; u.fled = true; b.events.push({ type: 'fled', id: u.id }); return; }
     return moveTo(b, u, boat, dt);
   }
@@ -1645,7 +1670,7 @@ function drift(b: Battle, dt: number) {
       continue;
     }
     // shoved hard off the shore: into the sea
-    if (!t && Math.hypot(u.kv.x, u.kv.z) >= BATTLE.seaSpeed && !u.gen) { overboard(b, u, nx, nz); continue; }
+    if (!b.island.continental && !t && Math.hypot(u.kv.x, u.kv.z) >= BATTLE.seaSpeed && !u.gen) { overboard(b, u, nx, nz); continue; }
     place(b, u, nx, nz);
     if (u.x === x) u.kv.x = 0;
     if (u.z === z) u.kv.z = 0;
@@ -2040,21 +2065,23 @@ function horn(b: Battle, u: Unit, ships = false) {
   const G = GENERAL, c = toWorld(b.island.camp);
   // a boat comes in at any landing; the general's guard climbs out of the grave nearest it
   const g = ships ? b.island.graves[Math.floor(b.rand() * b.island.graves.length)] : b.island.graves.reduce((best, t) => (d2(u, toWorld(t)) < d2(u, toWorld(best)) ? t : best));
-  genEvent(b, u, ships ? 'ships' : 'horn');
+  const inland = b.realm === 'west', sea = ships && !inland;
+  genEvent(b, u, sea ? 'ships' : 'horn');
   const crew: Unit[] = [];
   (ships ? bossKit(u.kind).shipCrew : REALMS[b.realm].guards).forEach((named, i) => {
     const kind = foeAt(named, G.hornTier, b.rand);
     const n = addUnit(b, 'enemy', kind, g, false, 0, foePower(kind, G.hornTier) * FOES.might);
     n.tier = G.hornTier;
     place(b, n, n.x + Math.cos(i * 2.4) * 0.4, n.z + Math.sin(i * 2.4) * 0.4);
-    n.rising = ships ? RAID.sail + i * RAID.disembark + RAID.wade : 1.2;
-    if (ships) n.landAt = b.island.graves.indexOf(g);
+    n.rising = inland ? 0 : sea ? RAID.sail + i * RAID.disembark + RAID.wade : 1.2;
+    if (inland) n.entryAt = b.island.graves.indexOf(g);
+    if (sea) n.landAt = b.island.graves.indexOf(g);
     n.facing = Math.atan2(c.x - n.x, c.z - n.z);
     b.events.push({ type: 'rise', id: n.id });
     crew.push(n);
   });
-  if (ships && b.boss && crew.length >= 2) { crew[0].leader = true; const at = toWorld(g); formBand(b, 100 + (u.gen?.ships ?? 0), crew, Math.atan2(c.x - at.x, c.z - at.z)); } // the boat's crew lands in rank too
-  if (ships) b.events.push({ type: 'land', grave: b.island.graves.indexOf(g), sail: RAID.sail });
+  if ((inland || ships) && b.boss && crew.length >= 2) { crew[0].leader = true; const at = toWorld(g); formBand(b, 100 + (u.gen?.ships ?? 0), crew, Math.atan2(c.x - at.x, c.z - at.z)); } // the boat's crew lands in rank too
+  if (sea) b.events.push({ type: 'land', grave: b.island.graves.indexOf(g), sail: RAID.sail });
 }
 
 /** A shaman calls one of the fallen dead nearby back up now and then, weaker, and only once each. */

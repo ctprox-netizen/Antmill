@@ -117,3 +117,19 @@ test('ordinary landings and grave waves have three reasonably direct, tile-disjo
     for (const g of isl.graves) assert.equal(approachLanes(isl,g),3,`${field}/${seed}/${landing}/${mode}: single corridor`);
   }
 });
+
+
+test('western land is continuous, mostly flat with wide access, and defending positions stand inside the perimeter', async () => {
+  const { makeContinentalBattlefield, continentalMinZoom, linked } = await import('./island.ts');
+  for (const field of FIELD_LIST) for (let seed=1;seed<=24;seed++) {
+    const isl=makeContinentalBattlefield(seed,field);
+    assert.ok(isl.continental);
+    assert.ok([...isl.tiles.values()].every(t=>!t.coast && t.h<=1));
+    assert.ok([...isl.tiles.values()].filter(t=>t.h===0).length > isl.tiles.size*.75);
+    for (const g of isl.graves) assert.ok(approachLanes(isl,g,isl.camp)>=3);
+    const fort=makeContinentalBattlefield(seed,field,'breach');
+    assert.ok(dist(fort.graves[0],{q:0,r:0})<=3);
+  }
+  assert.ok(continentalMinZoom(16/9)>1.4);
+  assert.ok(continentalMinZoom(2.5)>continentalMinZoom(16/9));
+});
