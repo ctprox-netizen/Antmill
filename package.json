@@ -1,12 +1,11 @@
 {
   "name": "isles",
-  "version": "0.180.5",
+  "version": "0.180.6",
   "scripts": {
     "dev": "vite",
     "build": "tsc --noEmit && vite build",
     "preview": "vite preview",
     "test": "node --test src/*.test.ts",
-    "assets": "node tools/assets.mjs",
     "tauri": "tauri",
     "predev": "node tools/copy-title-assets.mjs",
     "prebuild": "node tools/copy-title-assets.mjs",
