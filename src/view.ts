@@ -9,6 +9,7 @@ import { buildDecor, piece } from './decor.ts';
 import { DIRS, TILE, fromWorld, key, ring, toWorld } from './hex.ts';
 import { linked, propAt, type Island, type Tile } from './island.ts';
 import { wavePoints, type Battle, type Unit } from './battle.ts';
+import { EQUIPMENT } from './equipment.ts';
 
 const MODELS = ['nature', 'flora', 'decor', 'build'] as const;
 // sculpted soldiers (public/models/units/<kind>.glb): these kinds are drawn from them instead of built shapes
@@ -380,6 +381,21 @@ export class View {
       this.cartRing = new THREE.Mesh(new THREE.RingGeometry(MODE.cartNear - 0.07, MODE.cartNear, 48).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: GOLD, transparent: true, opacity: 0.45, depthWrite: false }));
       this.cartRing.userData.noMirror = true;
       this.world.add(this.cartRing);
+      const way = b.cart.path.map((p) => new THREE.Vector3(p.x, groundAt(b.island, p.x, p.z) + .09, p.z));
+      if (way.length > 1) {
+        const road = new THREE.Line(new THREE.BufferGeometry().setFromPoints(way), new THREE.LineDashedMaterial({ color: '#ffe5a0', dashSize: .45, gapSize: .25, transparent: true, opacity: .85, depthWrite: false }));
+        road.computeLineDistances(); road.userData.noMirror = true; this.world.add(road);
+      }
+      const goal = b.cart.path.at(-1);
+      if (goal) {
+        const y = groundAt(b.island, goal.x, goal.z);
+        const ring = new THREE.Mesh(new THREE.RingGeometry(.86, 1.04, 40).rotateX(-Math.PI/2), new THREE.MeshBasicMaterial({ color: '#ffd66b', transparent: true, opacity: .85, depthWrite: false }));
+        ring.position.set(goal.x, y + .07, goal.z); ring.userData.noMirror = true; this.world.add(ring);
+        const pole = new THREE.Mesh(new THREE.CylinderGeometry(.045,.045,2.2,8), new THREE.MeshBasicMaterial({ color: '#d0af64' }));
+        pole.position.set(goal.x,y+1.1,goal.z); this.world.add(pole);
+        const flag = new THREE.Mesh(new THREE.PlaneGeometry(.85,.48), new THREE.MeshBasicMaterial({ color: '#ffd66b', side: THREE.DoubleSide }));
+        flag.position.set(goal.x+.42,y+1.95,goal.z); this.world.add(flag);
+      }
     }
     else if (b.shrine) this.world.add(chapel(b.island, b.shrine, this.assets.build));
     if (b.flag) {
@@ -845,6 +861,37 @@ export class View {
       if (u.fallen || u.rising > 0 || u.hp >= u.maxHp) continue; // a full bar says nothing: hide it
       if (u.side === 'enemy') tag(`u${u.id}`, 'foe', u.x, v.y + (u.kind === 'general' ? 1.35 : 0.9), u.z, u.hp, Math.round(u.maxHp));
       else tag(`u${u.id}`, u.hero ? 'hero' : this.selected.has(u.id) ? 'sel' : '', u.x, v.y + (u.hero ? 1.15 : 0.95) + (UNITS[u.kind].mounted ? 0.6 : 0), u.z, u.hp, Math.round(u.maxHp));
+    }
+    // Equipment identities stay visible even before a soldier takes damage.
+    for (const v of this.units.values()) {
+      const u = v.unit;
+      if (u.side !== 'ally' || u.fallen || u.rising > 0 || !u.equipment) continue;
+      const p = new THREE.Vector3(u.x, v.y + 1.52 + (UNITS[u.kind].mounted ? .6 : 0), u.z).project(this.camera);
+      if (p.z > 1 || Math.abs(p.x) > 1.1 || Math.abs(p.y) > 1.1) continue;
+      const id = `gear${u.id}`; seen.add(id);
+      let t = this.tags.get(id);
+      if (!t) {
+        const el = document.createElement('div'), fill = document.createElement('i'), text = document.createElement('span');
+        el.className = `battle-gear gear-tier-${EQUIPMENT[u.equipment].tier}`;
+        el.style.backgroundImage = `url("${import.meta.env.BASE_URL}assets/equipment/${u.equipment}.webp")`;
+        el.setAttribute('aria-label', EQUIPMENT[u.equipment].name);
+        this.overlay.append(el); t = { el, fill, text, shown: '' }; this.tags.set(id, t);
+      }
+      placed.push({ id, t, x: (p.x+1)/2*r.width, y: (1-p.y)/2*r.height, w: 22, h: 22 });
+    }
+    if (b.cart && b.cart.i < b.cart.path.length) {
+      const target = b.cart.path.at(-1)!;
+      const p = new THREE.Vector3(target.x, groundAt(b.island,target.x,target.z)+2.3,target.z).project(this.camera);
+      if (p.z <= 1 && Math.abs(p.x) <= 1.1 && Math.abs(p.y) <= 1.1) {
+        const id = 'escort-goal'; seen.add(id);
+        let t = this.tags.get(id);
+        if (!t) {
+          const el = document.createElement('div'), fill = document.createElement('i'), text = document.createElement('span');
+          el.className = 'escort-goal-tag'; el.textContent = '⚑ 호송 목적지'; this.overlay.append(el);
+          t = { el, fill, text, shown: '' }; this.tags.set(id,t);
+        }
+        placed.push({ id, t, x:(p.x+1)/2*r.width, y:(1-p.y)/2*r.height, w: 100, h: 24 });
+      }
     }
     // a wave's 우두머리 (붕괴): a gold skull over its head
     for (const v of this.units.values()) {

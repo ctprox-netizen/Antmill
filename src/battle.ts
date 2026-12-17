@@ -71,6 +71,7 @@ export interface Unit {
   prog?: { x: number; z: number; t: number }; // where it was when it last checked it was getting anywhere
   ghost?: number; // seconds of slipping past trees, to get unstuck
   ammo?: number; // throwers: throws left
+  equipment?: EquipmentId; // identity for the battle HUD; effects remain personal
   gearDef?: number; gearSpeed?: number; gearCooldown?: number; gearPierce?: number; gearShield?: number; gearEva?: number; gearHpFlat?: number; gearDmgFlat?: number; gearSpeedFlat?: number; gearCooldownFlat?: number;
   run?: number; // riders: distance galloped since the last blow
   chargeCalled?: boolean; // riders: this gallop has been called out as a charge
@@ -611,7 +612,8 @@ export function modeState(b: Battle): { done: boolean; lost: boolean; text: stri
   }
   if (b.mode === 'escort') {
     const p = b.cart!, sh = b.shrine!;
-    return { done: p.i >= p.path.length, lost: sh.hp <= 0, text: `⛟ 수레 ${Math.round((100 * Math.min(p.i - 1, p.path.length - 1)) / Math.max(1, p.path.length - 1))}% · 내구 ${Math.ceil((100 * sh.hp) / sh.max)}%` };
+    const status = p.i >= p.path.length ? '도착' : foes.some((u) => u.rising <= 0 && d2(u, sh) <= MODE.cartBlock) ? '적군 방해 중' : b.units.some((u) => alive(u) && u.side === 'ally' && d2(u, sh) <= MODE.cartNear) ? '이동 중' : '호위 병력 필요';
+    return { done: p.i >= p.path.length, lost: sh.hp <= 0, text: `⛟ ${status} · ${Math.round((100 * Math.min(p.i - 1, p.path.length - 1)) / Math.max(1, p.path.length - 1))}% · 내구 ${Math.ceil((100 * sh.hp) / sh.max)}%` };
   }
   return { done: cleared, lost: false, text: `${MODES[b.mode!].icon} ${MODES[b.mode!].name} · 웨이브 ${b.wave} / ${b.waves.length}` };
 }
@@ -851,7 +853,7 @@ function addUnit(b: Battle, side: Unit['side'], kind: UnitKind, tile: Tile, hero
   const u: Unit = {
     id: b.nextId++, side, kind, hero, armyId, hp: st.hp * power * (1 + (gear?.hp ?? 0)) + (gear?.hpFlat ?? 0), maxHp: st.hp * power * (1 + (gear?.hp ?? 0)) + (gear?.hpFlat ?? 0), x: c.x, z: c.z, tile, post: null,
     march: false, foe: null, think: 0, cd: 0, stun: 0, rising: 0, charged: false, fallen: false, kills: 0, near: 0, power: power * (1 + (gear?.dmg ?? 0)), tier: 0, facing: 0, route: null,
-    ammo: st.ammo, gearDef: gear?.def, gearSpeed: gear?.speed, gearCooldown: gear?.cooldown, gearPierce: gear?.pierce, gearShield: gear?.shield, gearEva: gear?.eva, gearHpFlat: gear?.hpFlat, gearDmgFlat: gear?.dmgFlat, gearSpeedFlat: gear?.speedFlat, gearCooldownFlat: gear?.cooldownFlat,
+    ammo: st.ammo, equipment, gearDef: gear?.def, gearSpeed: gear?.speed, gearCooldown: gear?.cooldown, gearPierce: gear?.pierce, gearShield: gear?.shield, gearEva: gear?.eva, gearHpFlat: gear?.hpFlat, gearDmgFlat: gear?.dmgFlat, gearSpeedFlat: gear?.speedFlat, gearCooldownFlat: gear?.cooldownFlat,
   };
   b.units.push(u);
   return u;
@@ -909,6 +911,7 @@ export function order(b: Battle, ids: number[], c: { x: number; z: number }, ins
   for (const u of members) {
     if (patrol && !instant) u.patrol = offObstacles(b, { x: u.x, z: u.z }); else u.patrol = undefined;
     u.march = !instant;
+    u.halt = 0;
     u.lineFace = undefined;
     u.amove = !instant && (fight || patrol);
     if (!instant) u.hold = false; // 위치 사수 ends the moment the unit is sent somewhere
@@ -951,7 +954,7 @@ export function lineOrder(b: Battle, ids: number[], a: { x: number; z: number },
     });
   });
   for (const u of members) {
-    u.patrol = undefined; u.march = true; u.amove = fight; u.hold = false; u.homing = false; u.foe = null; u.target = null;
+    u.patrol = undefined; u.march = true; u.halt = 0; u.amove = fight; u.hold = false; u.homing = false; u.foe = null; u.target = null;
     u.kiteX = u.kiteZ = undefined; u.kiteUntil = 0; u.kiteTarget = undefined;
     u.wheelPhase = undefined; u.wheelTarget = undefined; u.wheelUntil = 0;
     u.lineFace = Math.atan2(fx, fz);
@@ -1197,7 +1200,7 @@ function waves(b: Battle) {
 function act(b: Battle, u: Unit, dt: number) {
   if (u.rising > 0) { u.rising -= dt; return; }
   if (u.stun > 0) { u.stun -= dt; if (u.gen) u.gen.windUntil = 0; return; } // a stunned general drops its swing
-  if (u.perks) autos(b, u);
+  if (u.perks && !(u.side === 'ally' && u.march && !u.amove)) autos(b, u);
   u.cd -= dt;
   u.think -= dt;
   if (u.star && u.ammo !== undefined && u.ammo < UNITS[u.kind].ammo! + MASTERY.ammo && b.t >= (u.refill ?? 0)) { if (u.refill !== undefined) u.ammo++; u.refill = b.t + MASTERY.refill; } // 숙련: picks its javelins back up
@@ -1270,7 +1273,7 @@ function act(b: Battle, u: Unit, dt: number) {
     u.foe = null;
     return moveTo(b, u, toWorld(b.island.camp), dt);
   }
-  if (b.hunt && u.side === 'ally' && !u.hold && (!u.target || !alive(u.target)) && !(u.foe && alive(u.foe) && d2(u, u.foe) < 3)) { // a skirmish: go after the nearest of the dead
+  if (b.hunt && u.side === 'ally' && !u.march && !u.hold && (!u.target || !alive(u.target)) && !(u.foe && alive(u.foe) && d2(u, u.foe) < 3)) { // a skirmish: go after the nearest of the dead
     let n: Unit | null = null;
     for (const o of b.units) if (alive(o) && o.side === 'enemy' && o.rising <= 0 && (!n || d2(u, o) < d2(u, n))) n = o;
     u.target = n;
@@ -1290,14 +1293,10 @@ function act(b: Battle, u: Unit, dt: number) {
       if (u.patrol) { const back = u.patrol; u.patrol = { x: u.post!.x, z: u.post!.z }; u.post = back; } // 순찰: turn back for the other end
       else { u.march = u.amove = false; if (u.lineFace !== undefined) { u.facing = u.lineFace; u.lineFace = undefined; } } // 선 대형: arrived, it turns to face the way the line was drawn
     }
-    else { // keep walking, but hit whatever stands in reach on the way
-      const foe = u.foe && alive(u.foe) && u.cd <= 0 && inReach(u, u.foe, b) ? u.foe : null;
-      // a bow or crossbow is not loosed on the move: the shooter stops, shoots, and walks on (horse archers ride and shoot)
-      if (foe && shooting(u, foe) && u.kind !== 'horseArcher') { strike(b, u, foe); u.halt = b.t + BATTLE.marchHalt; return; }
-      if ((u.halt ?? 0) > b.t) return;
-      moveTo(b, u, u.post!, dt);
-      if (foe) strike(b, u, foe);
-      return;
+    else { // a direct move is a retreat/relocation, never interrupted by an automatic attack
+      u.foe = null;
+      u.halt = 0;
+      return moveTo(b, u, u.post!, dt);
     }
   }
   // 남방: a blade steps back a moment after its blow; a thrower with throws left steps away from a foe on foot coming close
@@ -1390,7 +1389,8 @@ function look(b: Battle, u: Unit) {
     if (prey) { u.foe = prey; return; }
   }
   const st = { ...UNITS[u.kind], ranged: shooting(u, null) && UNITS[u.kind].ammo === undefined }; // a thrower seeks its foe like a fighter, then throws from where it stands
-  const marching = u.side === 'ally' && u.march && !u.amove; // only what it can hit without stopping
+  const marching = u.side === 'ally' && u.march && !u.amove;
+  if (marching) { u.foe = null; return; } // direct movement always takes precedence
   const spot = has(u, 'marksman') || (u.side === 'ally' && st.ranged && aura(b, u, 'marksman', 6)); // 명사수: its own eye, or the bow hero's call
   const anchor = u.side === 'ally' && u.post && !st.ranged && !u.march ? u.post : u;
   // Allies retain their original aggro rules and assigned post; enemy pursuit uses current distance.

@@ -55,7 +55,7 @@ export function playStory(realm: Realm): Promise<void> {
       [...dots.children].forEach((d, k) => d.classList.toggle('on', k === i));
     };
     const key = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); end(); }
+      if (e.key === 'Escape') { e.preventDefault(); e.stopImmediatePropagation(); end(); }
       else if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); e.stopPropagation(); next(); }
     };
     root.addEventListener('click', (e) => { if (e.target !== skip) next(); }); // click, not pointerdown: the last one must not fall through to the map under it

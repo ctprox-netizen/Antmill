@@ -226,7 +226,7 @@ test('winning a boss island earns a hero', () => {
   assert.equal(army.island, 3);
 });
 
-test('selected units go to the point tapped, not the tile centre, and hit back on the way', () => {
+test('selected units go to the point tapped, not the tile centre, without attacking during a direct move', () => {
   const army = start('coast', 1, 7);
   const b = startBattle(makeIsland(7), army, 7);
   quiet(b);
@@ -236,14 +236,14 @@ test('selected units go to the point tapped, not the tile centre, and hit back o
   order(b, sq.map((u) => u.id), goal);
   const mid = (k: 'x' | 'z') => sq.reduce((a, u) => a + u.post![k], 0) / sq.length;
   assert.ok(Math.hypot(mid('x') - goal.x, mid('z') - goal.z) < 0.8, 'formation centred on the tap');
-  // an enemy right next to a marching soldier gets hit
+  // an enemy right next to a marching soldier is ignored until the destination
   const u = sq.find((m) => !m.hero)!;
   b.units.push({ ...u, id: 998, side: 'enemy', kind: 'skeleton', armyId: 0, hero: false, hp: 35, maxHp: 35, x: u.x + 0.5,
     rising: 0, charged: false, cd: 1e9, think: 1e9, foe: null, post: null, march: false, route: null, stun: 1e9 });
   const foe = b.units.at(-1)!;
   for (let i = 0; i < 10; i++) step(b, 0.05);
-  assert.ok(u.march || foe.hp < 35, 'still marching');
-  assert.ok(foe.hp < 35, 'hit while marching');
+  assert.ok(u.march, 'still marching');
+  assert.equal(foe.hp, 35, 'no attack while directly moving');
 });
 
 test('어택 땅: a march stops for a foe met on the way, fights it down, then walks on; a forced march leaves it be', () => {
@@ -266,36 +266,27 @@ test('어택 땅: a march stops for a foe met on the way, fights it down, then w
   }
 });
 
-test('a bow on the march stops to shoot, then walks on; horse archers ride and shoot', () => {
-  for (const kind of ['hunter', 'horseArcher'] as UnitKind[]) {
-    const army = newArmy(1, [kind], 7);
+test('bow, crossbow, hero ranged and horse archers ignore foes while directly moving', () => {
+  for (const kind of ['hunter', 'crossbow', 'horseArcher', 'heroBow', 'heroXbow'] as UnitKind[]) {
+    const army = newArmy(1, ['hunter'], 7);
     const b = startBattle(makeIsland(7), army, 7);
     quiet(b);
     const u = b.units.find((m) => m.side === 'ally' && !m.hero)!;
+    u.kind = kind;
+    u.hero = kind.startsWith('hero');
+    b.units = [u];
     const far = [...b.island.tiles.values()].filter((t) => !t.tree && t.ramp < 0).at(-1)!;
     order(b, [u.id], { x: (far.q + far.r / 2) * 2, z: far.r * Math.sqrt(3) });
     b.units.push({ ...u, id: 998, side: 'enemy', kind: 'skeleton', armyId: 0, hero: false, hp: 1e6, maxHp: 1e6, x: u.x + 3,
       rising: 0, charged: false, cd: 1e9, think: 1e9, foe: null, post: null, march: false, route: null, stun: 1e9 });
-    let shot = false, movedWhileShooting = false; // the hero stands still and may shoot: only the marcher counts
+    let shot = false;
     for (let i = 0; i < 40 && u.march; i++) {
-      const was = { x: u.x, z: u.z };
       b.events.length = 0; step(b, 0.05);
-      if (b.events.some((e) => e.type === 'shoot' && e.id === u.id)) { shot = true; if (Math.hypot(u.x - was.x, u.z - was.z) > 0.05) movedWhileShooting = true; }
+      if (b.events.some((e) => e.type === 'shoot' && e.id === u.id)) shot = true;
     }
-    assert.ok(shot, `${kind} shoots on the way`);
-    assert.equal(movedWhileShooting, kind === 'horseArcher', `${kind}: ${kind === 'horseArcher' ? 'rides' : 'stands'} as it shoots`);
+    assert.equal(shot, false, `${kind}: no attack while directly moving`);
+    assert.ok(u.march || Math.hypot(u.x-u.post!.x,u.z-u.post!.z) < .8);
   }
-  // it stops only for a moment: the march still gets there
-  const army = newArmy(1, ['hunter'], 7);
-  const b = startBattle(makeIsland(7), army, 7);
-  quiet(b);
-  const u = b.units.find((m) => m.side === 'ally' && !m.hero)!;
-  const dest = { x: u.x + 4, z: u.z };
-  order(b, [u.id], dest);
-  b.units.push({ ...u, id: 998, side: 'enemy', kind: 'skeleton', armyId: 0, hero: false, hp: 1e6, maxHp: 1e6, z: u.z + 3,
-    rising: 0, charged: false, cd: 1e9, think: 1e9, foe: null, post: null, march: false, route: null, stun: 1e9 });
-  run(b, 12);
-  assert.ok(!u.march, 'arrived in spite of the stops');
 });
 
 test('told to attack a foe, soldiers chase it past their post, fight it down, then hold where they stand', () => {

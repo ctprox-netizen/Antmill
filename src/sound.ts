@@ -42,7 +42,7 @@ export class Sound {
   private mapRequested: Realm | null = null;
   private mapActive: { realm: Realm; source: AudioBufferSourceNode; gain: GainNode } | null = null;
   private bus: Partial<Record<Exclude<VolumeKey, 'master'>, GainNode>> = {};
-  readonly vol: Record<VolumeKey, number> = { ...VOL_DEFAULT, ...(() => { try { return JSON.parse(localStorage.getItem(VOL_KEY) ?? '{}') as Partial<Record<VolumeKey, number>>; } catch { return {}; } })() };
+  readonly vol: Record<VolumeKey, number> = { ...VOL_DEFAULT, ...(() => { try { const saved = JSON.parse(localStorage.getItem(VOL_KEY) ?? '{}') as Partial<Record<VolumeKey, number>>; const music = saved.music ?? saved.map ?? VOL_DEFAULT.music; return { ...saved, music, map: music }; } catch { return {}; } })() };
   private noise: AudioBuffer | null = null;
   private last = new Map<string, number>(); // when each kind of sound last played, so a melee of thirty is not thirty swings at once
   private clips = new Map<UiSound, AudioBuffer>();
@@ -246,6 +246,7 @@ export class Sound {
   /** Set one slider (0 to 1) and keep it for next time. */
   setVolume(k: VolumeKey, v: number) {
     this.vol[k] = Math.min(1, Math.max(0, v));
+    if (k === 'music' || k === 'map') this.vol.music = this.vol.map = this.vol[k];
     localStorage.setItem(VOL_KEY, JSON.stringify(this.vol));
     this.applyVolume();
   }

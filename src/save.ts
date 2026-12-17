@@ -21,7 +21,7 @@ export function load(store: Store): Saved | null {
     const raw = store.getItem(KEY);
     if (!raw) return null;
     const s = JSON.parse(raw);
-    if (s.format !== FORMAT || !s.army?.route) return null;
+    if (s.format !== FORMAT || !s.army?.route || !Array.isArray(s.army.heroes) || !Array.isArray(s.army.soldiers) || (!s.army.heroes.length && !s.army.soldiers.length)) return null; // a landing preview is not a started expedition
     // the run's random stream is not kept; a fresh one from where the run stands is just as good
     if (!s.army.heroSquads) { for (const h of s.army.heroes ?? []) if (!h.squad) h.squad = 1; s.army.heroSquads = true; } // a hero that stood apart now leads 1부대
     return { at: s.at === 'here' ? 'here' : 'map', army: { relics: [], equipmentInventory: {}, ...s.army, rand: rng(s.army.seed * 31 + s.army.nextId) } }; // a run saved before relics has none
@@ -30,6 +30,17 @@ export function load(store: Store): Saved | null {
   }
 }
 
+// Equipment is a device-wide discovery collection, like relics.
+const GEAR_SEEN = 'isles-equipment-seen';
+export function seenEquipment(store: Pick<Storage, 'getItem'>): Record<string, number> {
+  try { return JSON.parse(store.getItem(GEAR_SEEN) ?? '{}') ?? {}; } catch { return {}; }
+}
+export function noteEquipment(store: Pick<Storage, 'getItem' | 'setItem'>, id: string) {
+  const seen = seenEquipment(store);
+  if (seen[id]) return;
+  seen[id] = 1;
+  try { store.setItem(GEAR_SEEN, JSON.stringify(seen)); } catch { /* no storage */ }
+}
 export const forget = (store: Store) => store.removeItem(KEY);
 
 // ---------- relics ever taken: kept apart from the run, for the codex ----------
