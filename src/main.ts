@@ -908,8 +908,8 @@ function kitSkills(k: UnitKind, foe: string, rush: string, rain: string, wall: s
     [M.rush, `${K.rushEvery}초마다 ${K.rushFrom}~${K.rushRange} 거리에서 ${rush}. 공격력 ×${K.rushDmg}, 주변 병사 ${K.rushStun}초 기절. 창병이 막으면 저지`],
     [M.throw, `${K.throwEvery}초마다 ${K.throwFrom}~${K.throwRange} 거리(사수 우선)에 붉은 원(반경 ${K.throwRadius})을 표시하고 ${K.throwWind}초 뒤 ${rain}. 원 안 병사는 공격력 ×${K.throwDmg} 피해와 기절`],
     [M.wall, `체력 ${Math.round(K.wallAt * 100)}% 이하부터 ${K.wallEvery}초마다 ${wall} 반경 ${K.wallReach} 안의 적이 ${K.wallTime}초간 화살 피해 ${Math.round(JARL.wallCut * 100)}%만 받음`],
-    ['증원 선단', `체력 ${K.shipsAt.map((x) => Math.round(x * 100) + '%').join('·')}에서 배가 상륙해 ${M.crew}이 대열을 짜고 진군`],
-    [host, `보스전의 ${foe}은 방진을 갖춘 채 진군하고 화살을 맞아도 대열을 유지. 바로 앞까지 붙어야 흩어짐`],
+    [k === 'ironMarshal' ? '육상 증원' : '증원 선단', `체력 ${K.shipsAt.map((x) => Math.round(x * 100) + '%').join('·')}에서 ${k === 'ironMarshal' ? '안개 너머에서' : '배가 상륙해'} ${M.crew}이 대열을 짜고 진군`],
+    [host, k === 'ironMarshal' ? '안개 너머에서 대열을 이루어 접근하고 첫 공격이 오가기 전까지 대열 유지.' : `보스전의 ${foe}은 방진을 갖춘 채 진군하고 화살을 맞아도 대열을 유지. 바로 앞까지 붙어야 흩어짐`],
   ];
 }
 function unitCard(k: UnitKind, power = 1, sub?: string, pic = portrait(k), target: HTMLElement = $('codex'), anchor?: { x: number; y: number; y2?: number }, opener?: HTMLElement, actions: HTMLElement[] = []) {
@@ -984,6 +984,7 @@ function stage(into: string, p: Pick | null, extra: Node[] = []) {
   const row = (k: string, v: string | Node, pic?: IconName) => el('div', { className: `stat st-${STAT_KEY[k] ?? 'x'}` }, el('span', { innerHTML: (pic ? icon(pic, `ic ${pic}`) : '') + k }), el('b', {}, v));
   // the plain number, then what gear, 부상, 숙련 and relics make of it for the next fight: 60 (+8)
   const one = 'soldier' in p && p.soldier !== undefined ? army?.soldiers.find((x) => x.id === p.soldier) : undefined;
+  const history = (h ?? one)?.history;
   const base = readyStats([], kind, { hero: !!h, power: pow });
   const now = readyStats(army?.relics ?? [], kind, { hero: !!h, power: pow, star: one?.star, hurt: (h ?? one)?.hurt, gear: one?.equipment });
   const num = (v: number, dp: number) => Math.round(v * 10 ** dp) / 10 ** dp;
@@ -1035,14 +1036,14 @@ function stage(into: string, p: Pick | null, extra: Node[] = []) {
     row('방어력', shown('def', 0, '', false, one || !stars ? '' : ` · ★${now.def + MASTERY.def}`)),
     row('명중률', `${st.acc ?? 95}%${st.trueAim ? ' (회피 무시)' : ''}`),
     row('회피', shown('eva', 0, '%')),
-    ...(one ? [
+    ...(one || h ? [
       el('p', { className: 'sub soldier-history-head' }, '전투 이력 · 명예'),
-      row('참전', `${one.history?.battles ?? 0}회`),
-      row('처치', `${one.history?.kills ?? 0}명`),
-      row('생환', `${one.history?.survived ?? 0}회`),
-      row('전투불능', `${one.history?.falls ?? 0}회`),
-      row('명예', honorTitle(one.history)),
-      ...(one.history?.bestIsland ? [row('최고 원정', `${one.history.bestIsland}번째 섬`)] : []),
+      row('참전', `${history?.battles ?? 0}회`),
+      row('처치', `${history?.kills ?? 0}명`),
+      row('생환', `${history?.survived ?? 0}회`),
+      row('전투불능', `${history?.falls ?? 0}회`),
+      row('명예', honorTitle(history)),
+      ...(history?.bestIsland ? [row('최고 원정', `${history.bestIsland}번째 섬`)] : []),
     ] : []),
     el('p', { className: 'note' }, st.note),
     ...(h ? heroSkills(h) : []),
@@ -3522,7 +3523,7 @@ function frame(now: number) {
         if (e.move === 'charge' && !chargeTold) { chargeTold = true; toast(bm ? `${who} ${bm.rush}! 창병으로 저지` : '장군 돌격! 창병으로 저지'); }
         if (e.move === 'stopped') toast('돌격 저지');
         if (e.move === 'rage') toast('장군 광폭: 빠르지만 무방비');
-        if (e.move === 'horn') toast('친위대 출현');
+        if (e.move === 'horn') toast(battle.realm === 'west' ? '육상 증원 출현' : '친위대 출현');
         if (e.move === 'cry') toast(`${who} ${bm?.cry ?? '함성'}: 주변 ${REALMS[battle.realm].foe} 분발`);
         if (e.move === 'ships') toast('증원 선단 상륙');
         if (e.move === 'throw' && !throwTold) { throwTold = true; toast(`${who} ${bm?.throw ?? '투척'}! 붉은 원에서 벗어나기`); }

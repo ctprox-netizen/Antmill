@@ -6,7 +6,7 @@ import { finished, makeRoute, realmOf, type HireSlot, type Place, type Route } f
 
 export interface SoldierHistory { battles: number; kills: number; survived: number; falls: number; bestIsland: number }
 export interface Soldier { id: number; kind: UnitKind; xp: number; star?: boolean; form?: Formation; squad?: number; hurt?: boolean; equipment?: EquipmentId; history?: SoldierHistory } // history: 전투 이력; star: 숙련 ★; squad: 부대 1..SQUADS, 0 대기 (none: 1부대); hurt: 부상
-export interface Hero { id: number; name: string; kind: HeroKind; level: number; xp: number; perks: Perk[]; form?: Formation; squad?: number; look?: number; hurt?: boolean } // squad: 부대 1..SQUADS, 0 대기 (none: 1부대), as a soldier; look: HERO_LOOKS index (none: 0)
+export interface Hero { id: number; name: string; kind: HeroKind; level: number; xp: number; perks: Perk[]; form?: Formation; squad?: number; look?: number; hurt?: boolean; history?: SoldierHistory } // squad: 부대 1..SQUADS, 0 대기 (none: 1부대), as a soldier; look: HERO_LOOKS index (none: 0)
 export interface Army {
   heroes: Hero[];
   soldiers: Soldier[];
@@ -478,6 +478,14 @@ export interface Report { gold: number; newHero: boolean; levelUps: Hero[]; surv
 /** Record only completed victories: a failed attempt is rolled back to the pre-battle army. */
 export function recordBattleHistory(army: Army, res: BattleResult) {
   if (!res.won) return;
+  for (const hero of army.heroes) {
+    if (!res.heroKills.has(hero.id) && !res.fallenHeroes.includes(hero.id)) continue;
+    const h = hero.history ??= { battles: 0, kills: 0, survived: 0, falls: 0, bestIsland: 0 };
+    h.battles++;
+    h.kills += res.heroKills.get(hero.id) ?? 0;
+    if (res.fallenHeroes.includes(hero.id)) h.falls++; else h.survived++;
+    h.bestIsland = Math.max(h.bestIsland, army.island);
+  }
   for (const s of army.soldiers) {
     if (!res.xp.has(s.id)) continue; // soldiers waiting at camp did not take part
     const h = s.history ??= { battles: 0, kills: 0, survived: 0, falls: 0, bestIsland: 0 };
@@ -574,3 +582,4 @@ export function settle(army: Army, res: BattleResult, boss: boolean, elite = fal
   const bonus = !res.won || !goal ? null : goal === 'seal' ? '봉인 완료' : goal === 'hunt' ? `주술사 현상금 +${goalGold}금` : `성당 수호 +${goalGold}금 · 생존자 경험치 +${holdXp}`;
   return { gold, newHero, levelUps, survivors: survivors.length, rescued, found, foundEquipment, mastered, noble, grown, bonus, injured, dead, huts: res.won ? res.huts : undefined };
 }
+

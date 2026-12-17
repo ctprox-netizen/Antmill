@@ -3,6 +3,7 @@ import { BATTLE, FIELDS, type BattleMode, type Field } from './data.ts';
 import { DIRS, TILE, add, dist, key, neighbours, ring, rng, toWorld, type Hex } from './hex.ts';
 
 export interface Tile extends Hex {
+  continental?: boolean; // gentle terrain, no impassable height steps
   h: number; // ground level 0..2
   ramp: number; // -1, or the direction (DIRS index) of the higher neighbour this ramp climbs to
   coast: boolean; // touching the sea (level 0, except along a pass's ridges)
@@ -13,6 +14,7 @@ export interface Tile extends Hex {
 }
 
 export interface Island {
+  continental?: boolean; // continuous dry land beyond the tactical grid
   seed: number;
   field: Field;
   tiles: Map<string, Tile>;
@@ -30,6 +32,7 @@ const LAIR_LANDING_SOUTH = [6, 9] as const;
 const LAIR_LANDING_WEST = [8, 11] as const;
 
 export function makeIsland(seed: number, field: Field = 'coast', closeOpening = false, landing = false, mode?: BattleMode, lair?: 'dead' | 'north' | 'south' | 'west'): Island {
+  if (lair === 'west') return makeContinentalBattlefield(seed, field, mode, true);
   // Authored boss arenas and deliberate high-ground/fortress missions retain their geometry.
   if (lair || mode === 'breach' || mode === 'height') return makeIslandCandidate(seed, field, closeOpening, landing, mode, lair);
   // A single blocking tile must not decide an ordinary encounter. Relocate bad landings first;
@@ -48,6 +51,33 @@ export function makeIsland(seed: number, field: Field = 'coast', closeOpening = 
   widePositions(island, landing, closeOpening, mode);
   return { ...island, seed, field };
 }
+
+/** Western battlefields are inland: broad, low rolling country, with room behind the entry points. */
+export function makeContinentalBattlefield(seed: number, field: Field, mode?: BattleMode, boss = false): Island {
+  const rand = rng(seed), R = BATTLE.islandRadius;
+  const dir = Math.floor(rand() * 6), D = DIRS[dir], L = DIRS[(dir + 1) % 6], U = DIRS[(dir + 5) % 6];
+  const at = (d: Hex, n: number) => ({ q: d.q * n, r: d.r * n });
+  const center = { q: 0, r: 0 };
+  const home = mode === 'ring' || mode === 'height' ? center : at(DIRS[(dir + 3) % 6], 2);
+  const entries = mode === 'ring' ? [at(D, 6), at(DIRS[(dir+1)%6], 6), at(DIRS[(dir+3)%6], 6), at(DIRS[(dir+4)%6], 6)]
+    : [at(D, 6), add(at(D, 3), at(L, 3)), add(at(D, 3), at(U, 3))];
+  if (mode === 'breach') entries[0] = at(D, 2); // fortified camps belong inland, with room all around
+  const hills = [ring(4)[Math.floor(rand() * ring(4).length)], ring(4)[Math.floor(rand() * ring(4).length)]];
+  if (mode === 'height') hills.push(home);
+  const fort = mode === 'breach' ? entries[0] : null;
+  if (fort) hills.push(fort);
+  const tiles = new Map<string, Tile>();
+  for (const p of ring(R)) {
+    const clear = dist(p, home) <= 2 || entries.some(g => dist(p, g) <= 2) || dist(p, center) >= R - 1;
+    const h = (mode === 'height' && dist(p,home) <= 2) || (fort && dist(p,fort) <= 2) || (!clear && field !== 'openfield' && hills.some(c => dist(c,p) <= 1)) ? 1 : 0;
+    tiles.set(key(p), { ...p, continental: true, h, ramp: -1, coast: false, wall: false,
+      tree: !clear && rand() < (field === 'forest' ? .14 : .035),
+      rock: !clear && rand() < .025, mud: !clear && field === 'marsh' && rand() < .075 });
+  }
+  return { seed, field, continental: true, tiles, camp: tiles.get(key(home))!, graves: entries.map(g => tiles.get(key(g))!), ...(boss ? { bossLair: 'west' as const } : {}), ...(fort ? { hillFort: true } : {}) };
+}
+
+export function continentalMinZoom(aspect: number) { return Math.max(1.4, Math.max(aspect, 1 / Math.max(.2, aspect)) * .85); }
 
 function makeIslandCandidate(seed: number, field: Field, closeOpening: boolean, landing: boolean, mode?: BattleMode, lair?: 'dead' | 'north' | 'south' | 'west'): Island {
   const rand = rng(seed);
@@ -289,6 +319,19 @@ function makeIslandCandidate(seed: number, field: Field, closeOpening: boolean, 
     const fort = spots.sort((x, y) => edges(x) - edges(y) || far.get(y)! - far.get(x)!)[0];
     if (fort) { onHill = true; const i = graves.indexOf(fort); if (i >= 0) graves.splice(i, 1); graves.unshift(fort); }
   }
+  if (mode === 'breach') {
+    // A defending camp needs room for a whole formation and palisade, not a remote beach or peninsula.
+    const clear = (t: Tile, r: number) => ring(r).every(o => tiles.has(key(add(t,o))));
+    const roomy = byFar.filter(t => dist(t,camp) >= 4 && clear(t,2));
+    const safe = roomy.length ? roomy : byFar.filter(t => dist(t,camp) >= 3 && clear(t,1));
+    const score = (t: Tile) => (hillFort ? -t.h*2 : t.h) + Math.abs(dist(t,camp)-5)*1.3 + dist(t,{q:0,r:0})*.6
+      + neighbours(t).filter(o => tiles.get(key(o))?.h !== t.h).length*.8;
+    const fort = safe.sort((a,b) => score(a)-score(b))[0];
+    if (fort) {
+      const i=graves.indexOf(fort); if (i>=0) graves.splice(i,1);
+      graves.unshift(fort); onHill=true; // first grave is the designated camp even on level terrain
+    }
+  }
   // Boss arenas must always have a complete, reachable set of spawn points. If a shaped shore
   // leaves too few landing tiles, fill the missing graves from the farthest open reachable ground.
   for (const t of byFar) {
@@ -297,7 +340,7 @@ function makeIslandCandidate(seed: number, field: Field, closeOpening: boolean, 
     if (graves.every((o) => dist(o, t) >= 2)) graves.push(t);
   }
   if (!graves.length) graves.push(byFar[0] ?? camp);
-  const keep = new Set([camp, ...graves].flatMap((t) => [t, ...neighbours(t).map((n) => tiles.get(key(n)))]));
+  const keep = new Set([camp, ...graves].flatMap((t) => ring(mode === 'breach' && t === graves[0] ? 2 : 1).map(n => tiles.get(key(add(t,n))))));
   // town: buildings fill blocks between the streets, as long as every street stays connected
   const ground = [...tiles.values()].filter((t) => t.ramp < 0 && !keep.has(t));
   if (field === 'town')
@@ -364,7 +407,7 @@ function walkDist(tiles: Map<string, Tile>, from: Tile) {
 /** Can a unit step straight from a to neighbouring b? Same level, or along a ramp. */
 export function linked(a: Tile, b: Tile): boolean {
   if (dist(a, b) !== 1 || a.wall || b.wall) return false;
-  if (a.h === b.h) return true;
+  if (a.h === b.h || (a.continental && b.continental && Math.abs(a.h-b.h) <= 1)) return true;
   const climbs = (lo: Tile, hi: Tile) =>
     lo.ramp >= 0 && hi.h === lo.h + 1 && key(add(lo, DIRS[lo.ramp])) === key(hi);
   return climbs(a, b) || climbs(b, a);
