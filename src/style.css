@@ -6841,3 +6841,44 @@ body > #update-status:not(:empty) {
   #title #title-quit { min-height: 30px; margin-top: 4px; padding: 4px 10px; }
   #title .title-foot { display: none !important; }
 }
+
+
+/* Mobile codex tree: keep two-line unit names and their tier labels inside the wood plaques. */
+@media (pointer: coarse) and (max-width: 900px) {
+  [data-ui="wood"] .tnode {
+    box-sizing: border-box;
+    min-height: 64px;
+    grid-template-columns: 28px minmax(0, 1fr);
+    align-content: center;
+    column-gap: 7px;
+    row-gap: 3px;
+    padding: 5px 9px 5px 7px;
+  }
+  [data-ui="wood"] .tnode img {
+    width: 28px;
+    height: 28px;
+    grid-row: 1 / span 2;
+    align-self: center;
+  }
+  [data-ui="wood"] .tnode b {
+    display: -webkit-box;
+    min-width: 0;
+    max-width: 100%;
+    overflow: hidden;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    line-clamp: 2;
+    white-space: normal;
+    overflow-wrap: anywhere;
+    font-size: 11px;
+    line-height: 1.12;
+  }
+  [data-ui="wood"] .tnode small {
+    min-width: 0;
+    max-width: 100%;
+    white-space: normal;
+    overflow-wrap: anywhere;
+    font-size: 9px;
+    line-height: 1.1;
+  }
+}
