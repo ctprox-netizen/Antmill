@@ -1,7 +1,16 @@
 // 패치 노트: what each shipped version changed, for players, newest first. Add an entry with every version that ships.
 export interface PatchNote { v: string; d: string; items: string[] } // d: the day it shipped (KST, YYYY-MM-DD): the notes are tabbed by day
 
-export const PATCH_NOTES: PatchNote[] = [\n  { v: '0.180.1', d: '2026-12-17', items: [\n    '모바일 부대 편성의 장비 보관함을 전체 너비 가로 아이콘 목록으로 개선.',\n    '장비 이름을 숨기고 아이콘과 보유 수량만 표시해 터치 영역 확대.',\n  ] },
+export const PATCH_NOTES: PatchNote[] = [
+  { v: '0.180.2', d: '2026-12-17', items: [
+    '도감의 모바일 병종 트리 카드가 가로로 찌그러지지 않도록 수정. 카드 크기를 유지하고 좌우 스크롤로 전체 트리 확인.',
+    'PC 도감은 기존처럼 사용 가능한 공간에 맞춰 전체 트리를 표시.',
+    '0.180.1 패치 노트의 줄바꿈 형식 오류 수정으로 테스트 및 배포 실패 해결.',
+  ] },
+  { v: '0.180.1', d: '2026-12-17', items: [
+    '모바일 부대 편성의 장비 보관함을 전체 너비 가로 아이콘 목록으로 개선.',
+    '장비 이름을 숨기고 아이콘과 보유 수량만 표시해 터치 영역 확대.',
+  ] },
   { v: '0.180.0', d: '2026-12-17', items: [
     '개별 병사의 전투 이력 추가: 참전·처치·생환·전투불능 횟수와 최고 원정 기록.',
     '병사 상세 정보에 전투 명예 칭호와 누적 기록 표시.',
