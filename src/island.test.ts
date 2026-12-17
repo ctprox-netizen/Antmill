@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { makeIsland, walk } from './island.ts';
+import { makeIsland, walk, approachLanes } from './island.ts';
 import { dist } from './hex.ts';
 import { BATTLE, FIELD_LIST } from './data.ts';
 import { key } from './hex.ts';
@@ -108,5 +108,12 @@ test('wet lowland patches are deterministic and never block the camp or grave ap
       field + ' ' + seed + ': mud layout must be deterministic',
     );
     assert.ok([a.camp, ...a.graves].every((x) => !x.mud && !x.rock), field + ' ' + seed + ': camp or grave marked with a terrain obstacle');
+  }
+});
+
+test('ordinary landings and grave waves have three reasonably direct, tile-disjoint approaches to camp', () => {
+  for (const field of FIELD_LIST) for (const landing of [false,true]) for (const mode of [undefined,'ring','escort'] as const) for (let seed=1;seed<=8;seed++) {
+    const isl=makeIsland(seed,field,false,landing,mode);
+    for (const g of isl.graves) assert.equal(approachLanes(isl,g),3,`${field}/${seed}/${landing}/${mode}: single corridor`);
   }
 });

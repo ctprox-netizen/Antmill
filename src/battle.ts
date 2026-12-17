@@ -773,8 +773,15 @@ function bandMarch(b: Battle, u: Unit, dt: number): boolean {
   const men = b.units.filter((o) => o.band === u.band && alive(o));
   const leader = men.find((o) => o.id === band.leader);
   const ashore = men.filter((o) => o.rising <= 0);
+  const disciplined = b.realm === 'west';
   const reach = b.boss ? RAID.bossChargeRange : RAID.chargeRange; // 족장의 군세: the square holds till the living are nearly at its shields
-  if (!leader || b.t >= band.until || ashore.some((o) => b.units.some((a) => alive(a) && a.side === 'ally' && d2(a, o) <= reach))) { breakBand(b, u.band!); return false; }
+  if (!leader || (!disciplined && (b.t >= band.until || ashore.some((o) => b.units.some((a) => alive(a) && a.side === 'ally' && d2(a, o) <= reach))))) { breakBand(b, u.band!); return false; }
+  // Iron Kingdom: detection and elapsed time do not break ranks. A member may attack
+  // from its formation only when it can actually strike; strike() releases that band.
+  if (disciplined && u.cd <= 0) {
+    const target = b.units.filter((a) => alive(a) && a.side === 'ally' && inReach(u, a, b)).sort((a, c) => d2(u, a) - d2(u, c))[0];
+    if (target) { strike(b, u, target); return true; }
+  }
   u.foe = null;
   const slowest = Math.min(...men.map(walkSpeed));
   const F = { x: Math.sin(band.dir), z: Math.cos(band.dir) }, S = { x: F.z, z: -F.x };
@@ -838,7 +845,15 @@ function rise(b: Battle) {
   const risen = b.units.filter((u) => u.wave === b.wave && !u.gen && !u.captain);
   const rank = (u: Unit) => (u.kind === 'shaman' || UNITS[u.kind].herald ? 1e6 : 0) + u.tier * 1e3 + u.maxHp;
   if (risen.length >= 2) risen.reduce((a, u) => (rank(u) > rank(a) ? u : a)).leader = true;
-  if (boats && !b.shrine && b.goal !== 'hunt' && points.length === 1 && risen.length >= 2) formBand(b, b.wave, risen, Math.atan2(c.x - toWorld(g).x, c.z - toWorld(g).z));
+  if (boats && !b.shrine && b.goal !== 'hunt' && risen.length >= 2) {
+    if (points.length === 1) formBand(b, b.wave, risen, Math.atan2(c.x - toWorld(g).x, c.z - toWorld(g).z));
+    else if (b.realm === 'west') for (const [i, at] of points.entries()) {
+      const men = risen.filter((u) => u.landAt === at);
+      if (men.length < 2) continue;
+      const p = toWorld(b.island.graves[at]);
+      formBand(b, 1000 + b.wave * 10 + i, men, Math.atan2(c.x - p.x, c.z - p.z));
+    }
+  }
   b.wave++;
   if (rel(b, 'drum')) { b.drumUntil = b.t + 5; b.events.push({ type: 'relic', relic: 'drum' }); } // the drums beat as the dead climb out
   b.nextWave = b.t + (tac(b, 'pincer') && b.wave % 2 === 1 && b.island.graves.length >= 2 ? TACTICS.pincerGap : BATTLE.waveEvery); // 협공: the next wave climbs out of another grave hard on this one's heels
@@ -1750,6 +1765,10 @@ export function defOf(o: Unit) {
 function strike(b: Battle, u: Unit, o: Unit) {
   u.facing = Math.atan2(o.x - u.x, o.z - u.z);
   if (u.cd > 0) return;
+  if (b.realm === 'west' && u.side !== o.side) {
+    if (u.side === 'enemy' && u.band !== undefined) breakBand(b, u.band);
+    if (o.side === 'enemy' && o.band !== undefined) breakBand(b, o.band);
+  }
   if (u.side === 'enemy') u.engagedFoe = o;
   const st = UNITS[u.kind];
   const shoot = shooting(u, o);
@@ -2062,7 +2081,12 @@ function callUp(b: Battle, u: Unit) {
 /** Damage o. `plain`: burning, or a share taken for someone else: nothing pushes back, blocks or answers it. */
 export function hurt(b: Battle, o: Unit, dmg: number, by: Unit, ranged: boolean, plain = false) {
   const ot = UNITS[o.kind], bt = UNITS[by.kind];
-  if (o.band !== undefined && !(b.boss && ranged)) breakBand(b, o.band); // 북방: a square struck breaks and charges (the jarl's own host takes arrows and keeps its ranks)
+  if (b.realm === 'west') {
+    if (o.side !== by.side) {
+      if (o.side === 'enemy' && o.band !== undefined) breakBand(b, o.band);
+      if (by.side === 'enemy' && by.band !== undefined) breakBand(b, by.band);
+    }
+  } else if (o.band !== undefined && !(b.boss && ranged)) breakBand(b, o.band); // 북방: a square struck breaks and charges (the jarl's own host takes arrows and keeps its ranks)
   if (!plain && by.side !== o.side) { // 상성 (COUNTERS): a bane's blow on the dead it beats, the dead's blow on its prey
     const bane = by.side === 'ally' ? COUNTERS[o.kind] : undefined, hunter = by.side === 'enemy' ? COUNTERS[by.kind] : undefined;
     if (bane?.hits(by.kind)) { dmg *= bane.mul; b.events.push({ type: 'counter', id: o.id, word: '상성!' }); }

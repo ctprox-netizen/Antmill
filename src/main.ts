@@ -2,7 +2,7 @@
 import qrcode from 'qrcode-generator';
 import { registerSW } from 'virtual:pwa-register';
 import { PATCH_NOTES } from './patchnotes';
-import { BOSS_MOVES, isHouse, houseOf, bossKit, FOE_KIT, FOE_TREES, foePower, treeKind, type Realm, GENERAL, JARL, HERO_LOOKS, BATTLE, COUNTERS, SHORT, type GoalKind, type EliteKind, CAMP, CAMPAIGN, HUTS, ELITES, EVENTS, FORMATIONS, FORMATION_LIST, FORMATION_KEYS, GOALS, GOAL, MODES, MORALE, REP, type Formation, type Origin, FIELDS, FIELD_LIST, musterFor, foeTiers, lineup, HERO_LEVEL, FOES, WAVES, ORIGINS, PEOPLES, capsAt, growthStep, PERKS, PERK_LEVELS, HERO_PERKS, PROMOTIONS, REALMS, RELICS, RELIC_DROP, RELIC_LIST, ROUTE, UNITS, MASTERY, finalKind, promoteCost, type Field, type Perk, type RelicId, type UnitKind } from './data.ts';
+import { BOSS_MOVES, isHouse, houseOf, bossKit, FOE_KIT, FOE_TREES, foePower, treeKind, type Realm, GENERAL, JARL, HERO_LOOKS, BATTLE, COUNTERS, SHORT, type GoalKind, type EliteKind, CAMP, CAMPAIGN, HUTS, ELITES, EVENTS, FORMATIONS, FORMATION_LIST, FORMATION_KEYS, GOALS, GOAL, MODES, MORALE, REP, type Formation, type Origin, FIELDS, FIELD_LIST, musterFor, foeTiers, lineup, HERO_LEVEL, FOES, ORIGINS, PEOPLES, capsAt, growthStep, PERKS, PERK_LEVELS, HERO_PERKS, PROMOTIONS, REALMS, RELICS, RELIC_DROP, RELIC_LIST, ROUTE, UNITS, MASTERY, finalKind, promoteCost, type Field, type Perk, type RelicId, type UnitKind } from './data.ts';
 import { makeIsland } from './island.ts';
 import {
   HERO_POOL, campaignWon, canHire, heroPower, heroesLeft, hire, joinHero, learn, newArmy, nextChapter, perkChoice, promote, promotions, nextXp, randomBand, recordBattleHistory, honorTitle,
@@ -781,24 +781,20 @@ function renderCodex() {
     $('codex-sub').replaceChildren(...(Object.keys(FOE_TREES) as Realm[]).map((r) =>
       el('button', { className: r === foeRealm ? 'on' : '', onclick: () => { foeRealm = r; renderCodex(); } }, crest(r, 'tab-crest'), REALMS[r].foe)));
     const power = (k: UnitKind, t: number) => (k === boss ? (t === 1 ? FOES.generalFirst : 1 + FOES.generalPerTier * (t - 1)) : foePower(k, t)) * (north ? FOES.laterMight : 1);
-    // 2장: a kind joins once the chapter's climb (laterFrom + laterStep a step) reaches its WAVES.from
-    const fromOf = (k: UnitKind) => k === boss ? '장의 끝'
-      : north ? `${Math.max(1, Math.ceil(((WAVES.from[k] ?? 1) - FOES.laterFrom) / FOES.laterStep) + 1)}칸부터` : `${WAVES.from[k] ?? 1}섬부터`;
-    const node = (k: UnitKind, t: number, kids: HTMLElement[] = [], tag = '') => {
+    const node = (k: UnitKind, t: number, kids: HTMLElement[] = []) => {
       const st = UNITS[k], big = k === boss ? 2.2 : st.mounted ? 2.4 : 3, pw = power(k, t), tree = treeKind(k);
       const grade = tree ? `${st.tier}티어` : `${t}등급`;
       const card = el('button', { className: `tnode t${tree ? Math.max(1, Math.min(3, (st.tier ?? 1))) : t} own foe-node${k === boss ? ' boss' : ''}`, type: 'button',
-        onclick: () => unitCard(k, pw, `${who} · ${grade}${tag ? ` · ${tag}` : ''} · ${fromOf(k)}`, portrait(k, t, big)) },
+        onclick: () => unitCard(k, pw, `${who} · ${grade}`, portrait(k, t, big)) },
         el('img', { src: portrait(k, t, big), alt: '' }),
         el('b', {}, st.name),
-        el('small', {}, `${grade} · 체력 ${Math.round(st.hp * pw)}`),
-        ...(tag ? [el('em', { className: 'fast from' }, tag)] : (tree ? WAVES.from[k] !== undefined : t === 1) ? [el('em', { className: 'fast from' }, fromOf(k))] : []));
+        el('small', {}, `${grade} · 체력 ${Math.round(st.hp * pw)}`));
       card.title = st.note;
       return el('div', { className: 'br' }, card, ...(kids.length ? [el('div', { className: 'kids' }, ...kids)] : []));
     };
     // the root and its lines, T2 → T3 → T4; the specials beside it, growing by 등급
     const line = (l: UnitKind[]) => node(l[0], 1, [node(l[1], 1, [node(l[2], 1)])]);
-    const special = (k: UnitKind) => node(k, 1, [node(k, 2, [node(k, 3)])], '특수');
+    const special = (k: UnitKind) => node(k, 1, [node(k, 2, [node(k, 3)])]);
     // 0티어 grows into every 1티어 of its realm: the root (and its lines) and each special; the boss stands apart, above
     $('codex-body').replaceChildren(el('div', { className: 'foe-boss' }, node(boss, 1)), el('div', { className: 'tree' }, node(T.zero, 1, [node(T.root, 1, T.lines.map(line)), ...T.specials.map(special)])));
     fitCodexTree(); requestAnimationFrame(fitCodexTree); // at once (no frame drawn at the wrong size), and again once shown
@@ -1017,11 +1013,11 @@ function stage(into: string, p: Pick | null, extra: Node[] = []) {
     model.append(el('div', { className: 'model-xp' }, el('div', { className: 'xp-row' }, el('span', {}, `Lv ${h.level}`), el('span', {}, `${h.xp} / ${need} XP`)),
       el('div', { className: 'xp' }, el('i', { style: `width:${Math.min(100, h.xp / need * 100)}%` }))));
   } else if (one) {
-    const need = nextXp(one), done = need === 0;
-    const label = done ? '숙련 완료' : finalKind(one.kind) ? '숙련' : '승급';
+    const need = nextXp(one), done = need === 0, mastery = finalKind(one.kind);
+    const label = mastery ? (done ? '숙련 완료' : '숙련') : (done ? '최종 승급 완료' : '승급');
     const progress = done ? 100 : Math.min(100, one.xp / Math.max(1, need) * 100);
     model.append(el('div', { className: 'model-xp' }, el('div', { className: 'xp-row' },
-      el('span', {}, label), el('span', {}, done ? '완료' : `${one.xp} / ${need} XP`)),
+      el('span', {}, label), el('span', {}, done ? (mastery ? '완료' : `누적 ${one.xp} XP`) : `${one.xp} / ${need} XP`)),
       el('div', { className: 'xp' }, el('i', { style: `width:${progress}%` }))));
   }
   const identity = el('div', { className: 'stage-identity' },

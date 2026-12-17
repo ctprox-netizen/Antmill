@@ -27,9 +27,10 @@ export function tacticCards(b: TacticBriefing): TacticCard[] {
   if (b.boss) cards.push({ icon: '♛', title: '보스 전투', detail: '강력한 우두머리가 직접 전투에 나섭니다.', advice: '광역 공격에 대비해 병력을 분산하세요.' });
   else if (b.goal) cards.push(goals[b.goal]);
   else if (b.mode) cards.push(modes[b.mode]);
-  else if (!b.tactics?.length) cards.push(b.realm === 'dead'
+  else if (!b.tactics?.length && b.realm !== 'west') cards.push(b.realm === 'dead'
     ? { icon: '⚔', title: '기본 돌진', detail: '적이 출현한 뒤 아군을 향해 진격합니다.', advice: '전열을 정비하고 적을 맞이하세요.' }
     : { icon: '▦', title: '진형 진격', detail: '적이 상륙 후 대형을 갖춰 다가옵니다.', advice: '아군 진형을 정비하고 접근에 대비하세요.' });
+  if (b.realm === 'west' && !b.goal && b.mode !== 'breach' && b.mode !== 'escort') cards.push({ icon: '▦', title: '철왕국 대열 유지', detail: '적은 아군을 발견해도 첫 공격이 오가기 전까지 대열을 유지합니다.', advice: '대열 이동에 주의하고 첫 교전에 대비하세요.' });
   for (const t of new Set(b.tactics ?? [])) cards.push(special[t]);
   if (b.elite && !b.boss) cards.push({ icon: '⛨', title: '정예 대장', detail: '강력한 대장이 마지막 병력과 함께 등장합니다.', advice: '대장의 위치와 체력에 주의하세요.' });
   if (b.lopsidedName) cards.push({ icon: '▥', title: '극단 편성', detail: `적 대부분이 ${b.lopsidedName}입니다.`, advice: '상대 병종에 유리한 병력을 활용하세요.' });

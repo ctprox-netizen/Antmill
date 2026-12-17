@@ -96,7 +96,11 @@ export const hero = (army: Army, id: number) => army.heroes.find((h) => h.id ===
 export const heroesLeft = (army: Army) => HERO_POOL.filter((h) => !army.heroes.some((o) => o.id === h.id));
 export const promotions = (s: Soldier) => (PROMOTIONS[s.kind] ?? []).filter((to) => s.xp >= promoteCost(s.kind, to));
 /** How far a soldier is from what comes next: a promotion, or the 숙련 ★ at the end of a tier-3 line. */
-export const nextXp = (s: Soldier) => (finalKind(s.kind) ? (s.star ? 0 : MASTERY.xp) : Math.min(...(PROMOTIONS[s.kind] ?? []).map((to) => promoteCost(s.kind, to))));
+export const nextXp = (s: Soldier) => {
+  if (finalKind(s.kind)) return s.star ? 0 : MASTERY.xp;
+  const next = PROMOTIONS[s.kind] ?? [];
+  return next.length ? Math.min(...next.map((to) => promoteCost(s.kind, to))) : 0;
+};
 /** How many soldiers the army may have: the 보급 마차 brings two more. */
 export const capsOf = (army: Army) => capsAt(army.route.chapter, army.route.row);
 /** When the muster grows, those waiting at camp step into the open places (a player can still send them back). */
