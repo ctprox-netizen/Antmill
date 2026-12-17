@@ -2365,6 +2365,7 @@ function updateHud() {
 function select(ids: number[]) {
   view.selected.clear();
   for (const id of ids) view.selected.add(id);
+  updateGameCursor();
 }
 
 // 전투 단축키: a sheet in place of a toast, the fight paused while it is read
@@ -3282,7 +3283,7 @@ addEventListener('blur', () => { held.clear(); mouse.in = false; });
 /** The mouse on the page: at a screen edge the view slides that way (a mouse only, the pointer in the window). */
 const mouse = { x: 0, y: 0, in: false };
 const EDGE = 10; // px from the window's edge
-addEventListener('mousemove', (e) => { mouse.x = e.clientX; mouse.y = e.clientY; mouse.in = true; });
+addEventListener('mousemove', (e) => { mouse.x = e.clientX; mouse.y = e.clientY; mouse.in = true; updateGameCursor(e.clientX, e.clientY); });
 document.documentElement.addEventListener('mouseleave', () => { mouse.in = false; });
 function keyPan(real: number) {
   const v = 700 * panSpeed * real; // screen pixels per second (설정 화면 이동 속도)
@@ -3298,11 +3299,54 @@ function keyPan(real: number) {
 // pointer still wanders off. Locked, the pointer is hidden and only moves come in: the game keeps its own cursor (vcursor),
 // clamped to the screen, and hands every press and move on to whatever is under it as if the real pointer were there.
 // navigator.keyboard.lock (Chrome, Edge) keeps a short Esc for the game: holding Esc leaves fullscreen and the lock.
-const lockBtn = $<HTMLButtonElement>('lock'), vcursor = $('vcursor');
+const lockBtn = $<HTMLButtonElement>('lock'), vcursor = $('vcursor'), cursorImage = $<HTMLImageElement>('vcursor-image');
 let lockMode = true, fakeLock = false; // 기본은 전투 중 자동 가두기; 설정에서 항상 가두기를 켤 수 있음
 const vc = { x: innerWidth / 2, y: innerHeight / 2 };
 let vcDown: Element | null = null; // where a press began: its moves and release go there (as a captured pointer would)
 const locked = () => fakeLock || document.pointerLockElement === canvas;
+type GameCursor = 'iron-arrow' | 'gauntlet' | 'move' | 'sword' | 'ranged' | 'shield' | 'grab' | 'forbidden' | 'hourglass';
+const cursorHotspots: Record<GameCursor, [number, number]> = {
+  'iron-arrow': [4, 4], gauntlet: [16, 8], move: [24, 24], sword: [24, 24], ranged: [24, 24],
+  shield: [24, 24], grab: [20, 12], forbidden: [24, 24], hourglass: [24, 24],
+};
+let gameCursor: GameCursor = 'hourglass';
+function setGameCursor(cursor: GameCursor) {
+  if (gameCursor === cursor) return;
+  gameCursor = cursor;
+  document.documentElement.dataset.gameCursor = cursor;
+  cursorImage.src = `${import.meta.env.BASE_URL}assets/cursors/${cursor}.svg`;
+}
+function updateGameCursor(x = mouse.x, y = mouse.y) {
+  let cursor: GameCursor = 'iron-arrow';
+  const target = document.elementFromPoint(x, y);
+  const interactive = target?.closest('button:not(:disabled), a[href], input:not(:disabled), select:not(:disabled), [role="button"], [role="option"], [role="radio"], [role="checkbox"], [role="tab"], .place, .tap, .slot');
+  if (!$('loading').hidden) cursor = 'hourglass';
+  else if (document.documentElement.classList.contains('cursor-dragging') || document.querySelector('.dragging')) cursor = 'grab';
+  else if (target?.closest(':disabled')) cursor = 'forbidden';
+  else if (target?.closest('#hold-btn')) cursor = 'shield';
+  else if (target?.closest('[draggable="true"]')) cursor = 'grab';
+  else if (interactive) cursor = 'gauntlet';
+  else if (aiming) {
+    const valid = aiming === 'attack' ? foeAt(x, y) || view.pick(x, y) : view.pick(x, y);
+    if (!fighting || !view.selected.size || !valid) cursor = 'forbidden';
+    else if (aiming === 'move' || aiming === 'patrol') cursor = 'move';
+    else cursor = battle.units.some((u) => view.selected.has(u.id) && UNITS[u.kind].ranged) ? 'ranged' : 'sword';
+  } else if (fighting) {
+    const foe = view.selected.size ? foeAt(x, y) : null;
+    if (foe) cursor = battle.units.some((u) => view.selected.has(u.id) && UNITS[u.kind].ranged) ? 'ranged' : 'sword';
+    else if (battle.units.some((u) => u.side === 'ally' && !u.fallen && figureDist(u, x, y) < pickReach())) cursor = 'gauntlet';
+    else if (view.selected.size && target === canvas) cursor = view.pick(x, y) ? 'move' : 'forbidden';
+  }
+  setGameCursor(cursor);
+}
+document.addEventListener('dragstart', () => {
+  document.documentElement.classList.add('cursor-dragging');
+  updateGameCursor();
+}, true);
+document.addEventListener('dragend', () => {
+  document.documentElement.classList.remove('cursor-dragging');
+  updateGameCursor();
+}, true);
 type KeyboardLock = { lock?: (keys: string[]) => Promise<void>; unlock?: () => void };
 const kb = () => (navigator as Navigator & { keyboard?: KeyboardLock }).keyboard;
 lockBtn.hidden = coarse || !('requestPointerLock' in canvas);
@@ -3341,9 +3385,10 @@ document.addEventListener('pointerlockchange', () => {
   if (locked()) { mouse.in = true; placeCursor(); }
 });
 function placeCursor() {
-  vcursor.style.transform = `translate(${vc.x}px, ${vc.y}px)`;
-  vcursor.classList.toggle('aiming', !!aiming);
+  const [hotX, hotY] = cursorHotspots[gameCursor];
+  vcursor.style.transform = `translate(${vc.x - hotX}px, ${vc.y - hotY}px)`;
   mouse.x = vc.x; mouse.y = vc.y;
+  updateGameCursor(vc.x, vc.y);
 }
 /** The game's cursor follows every raw move as it comes (pointerrawupdate, Chrome and Edge), not once a frame as
  *  pointermove does: a frame less behind the hand. Where there is none, pointermove moves it. */
@@ -3391,9 +3436,10 @@ function aim(mode: Aim | null) {
   if (mode && !view.selected.size) { sfx.ui('error'); toast('먼저 아군을 고르세요'); return; }
   aiming = mode;
   canvas.classList.toggle('aiming', !!mode);
-  vcursor.classList.toggle('aiming', !!mode);
+  updateGameCursor();
   if (mode && !('__TAURI_INTERNALS__' in window)) toast(mode === 'attack' ? '공격 이동: 목표 지점을 클릭' : mode === 'move' ? '이동: 목표 지점을 클릭' : '순찰: 반환 지점을 클릭');
 }
+requestAnimationFrame(() => updateGameCursor());
 /** S: stop selected allies and release hold-ground without a movement order. */
 function stopSelected() {
   const ids = allies().filter((u) => view.selected.has(u.id)).map((u) => u.id);
