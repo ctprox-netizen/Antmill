@@ -2,6 +2,10 @@
 export interface PatchNote { v: string; d: string; items: string[] } // d: the day it shipped (KST, YYYY-MM-DD): the notes are tabbed by day
 
 export const PATCH_NOTES: PatchNote[] = [
+  { v: '0.180.3', d: '2026-12-17', items: [
+    '모바일 도감에 적용한 강제 가로 스크롤과 자동 축소 예외를 되돌려 기존 트리 배치로 복구.',
+    '모바일 도감 레이아웃을 다시 정비하기 전까지 기존 동작을 유지.',
+  ] },
   { v: '0.180.2', d: '2026-12-17', items: [
     '도감의 모바일 병종 트리 카드가 가로로 찌그러지지 않도록 수정. 카드 크기를 유지하고 좌우 스크롤로 전체 트리 확인.',
     'PC 도감은 기존처럼 사용 가능한 공간에 맞춰 전체 트리를 표시.',

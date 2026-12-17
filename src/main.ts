@@ -636,7 +636,7 @@ const RAIDERS: UnitKind[] = treeKinds('north');
 /** Every foe kind. */
 const FOE_KINDS = (Object.keys(FOE_TREES) as Realm[]).flatMap(treeKinds);
 /** The whole promotion tree on one page: scaled to the space it has, shrunk on a phone, grown (to a point) on a wide screen. */
-function fitTree(box: HTMLElement | null, space: HTMLElement | null = box, fill = 1, cap = Infinity, allowHorizontalScroll = false) {
+function fitTree(box: HTMLElement | null, space: HTMLElement | null = box, fill = 1, cap = Infinity) {
   const root = box?.querySelector<HTMLElement>(':scope > .br');
   if (!box || !space || !root || !space.clientWidth) return;
   root.style.zoom = '1';
@@ -647,9 +647,9 @@ function fitTree(box: HTMLElement | null, space: HTMLElement | null = box, fill 
   let depth = 0;
   for (let b: Element | null = root; b; b = b.querySelector(':scope > .kids > .br')) depth++;
   const tall = () => root.scrollHeight * Math.max(1, 4 / Math.max(1, depth));
-  const fit = () => Math.min(1.8, allowHorizontalScroll ? Infinity : (w * fill - 12) / root.scrollWidth, (h - 12) / tall());
+  const fit = () => Math.min(1.8, (w * fill - 12) / root.scrollWidth, (h - 12) / tall());
   const byHeight = (h - 12) / tall();
-  for (const step of (allowHorizontalScroll ? [] : [56, 46, 36, 28])) {
+  for (const step of [56, 46, 36, 28]) {
     root.style.setProperty('--step', `${step}px`);
     if ((w * fill - 12) / root.scrollWidth >= Math.min(1.8, byHeight)) break;
     root.style.removeProperty('--step');
@@ -679,10 +679,7 @@ function originCap(box: HTMLElement, space: HTMLElement, fill: number) {
 function fitCodexTree() {
   if (!$('codex').hidden) {
     const box = $('codex-body').querySelector<HTMLElement>('.tree');
-    const mobileScroll = matchMedia('(pointer: coarse) and (max-width: 900px)').matches;
-    const space = box?.previousElementSibling?.classList.contains('foe-boss') ? box : $('codex-body');
-    const cap = !mobileScroll && box && codexTab === 'units' ? originCap(box, $('codex-body'), .9) : Infinity;
-    fitTree(box, space, .9, cap, mobileScroll); // phones scroll horizontally instead of shrinking the troop plaques
+    fitTree(box, box?.previousElementSibling?.classList.contains('foe-boss') ? box : $('codex-body'), .9, box && codexTab === 'units' ? originCap(box, $('codex-body'), .9) : Infinity); // a margin each side, so it sits in the middle
   }
   if (!$('tree').hidden) fitTree($('tree-body'), $('tree-body'), 1, originCap($('tree-body'), $('tree-body'), 1));
 }
