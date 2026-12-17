@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="ko"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#1d3b4a"><meta name="description" content="ISLES: 왕좌 없는 바다를 휴대폰에 설치하고 플레이하세요.">
+<link rel="manifest" href="./manifest.webmanifest"><link rel="icon" href="./favicon.png"><link rel="apple-touch-icon" href="./apple-touch-icon.png">
+<title>ISLES 설치하기</title>
+<style>
+*{box-sizing:border-box}body{margin:0;min-height:100svh;display:grid;place-items:center;padding:22px;background:radial-gradient(ellipse at 50% 0,#345667,#172b32 70%);color:#f4e6c8;font-family:system-ui,'Noto Sans KR',sans-serif}
+main{width:min(100%,440px);padding:28px 24px 24px;text-align:center;border:2px solid #9b7545;border-radius:14px;background:linear-gradient(155deg,#62442e,#30251e 72%);box-shadow:0 18px 55px #0009,inset 0 0 0 4px #d9b77718}
+img{width:104px;height:104px;object-fit:contain;filter:drop-shadow(0 5px 8px #0008)}h1{margin:12px 0 2px;font-family:Georgia,serif;font-size:36px;letter-spacing:.08em;color:#f3dba8}.sub{margin:0 0 22px;color:#d7c19a;font-weight:700}
+p{line-height:1.6;color:#eee0c5}.primary{width:100%;min-height:52px;margin:12px 0 8px;border:1px solid #f1d18b;border-radius:9px;background:linear-gradient(#e8c77f,#b47c32);color:#38240f;font-size:17px;font-weight:900;box-shadow:0 4px 0 #70491f;cursor:pointer}
+.secondary{display:inline-block;margin-top:14px;color:#e7cf9e;text-decoration:underline;text-underline-offset:4px}.hint{min-height:48px;margin:12px 0 0;padding:12px;border-radius:8px;background:#171b1acc;color:#e8d9bd;font-size:13px;text-align:left}.steps{margin:14px 0 0;padding:0;list-style:none;text-align:left;color:#e8d9bd;font-size:13px}.steps li{padding:5px 0}.steps b{color:#f2d08a}
+</style></head><body><main>
+<img src="./icon-192.png" alt="ISLES 앱 아이콘"><h1>ISLES</h1><p class="sub">왕좌 없는 바다</p>
+<p>휴대폰에 설치하면 홈 화면에서 바로 실행할 수 있어요.</p>
+<button id="install" class="primary" type="button">앱 설치하기</button>
+<div id="hint" class="hint" role="status" aria-live="polite">설치 기능을 확인하고 있어요…</div><ol id="steps" class="steps" hidden></ol>
+<a class="secondary" href="./">설치하지 않고 게임 열기</a></main>
+<script>
+(()=>{const button=document.getElementById('install'),hint=document.getElementById('hint'),steps=document.getElementById('steps');let installEvent=null;
+const isIOS=/iphone|ipad|ipod/i.test(navigator.userAgent),isAndroid=/android/i.test(navigator.userAgent);
+const standalone=matchMedia('(display-mode: standalone)').matches||navigator.standalone===true;
+function showSteps(items){steps.hidden=false;steps.innerHTML=items.map(x=>'<li>'+x+'</li>').join('');}
+if(standalone){hint.textContent='ISLES는 이미 이 기기에 설치되어 있어요.';button.textContent='게임 실행하기';}
+else if(isIOS){hint.textContent='iPhone/iPad에서는 Safari 공유 메뉴에서 홈 화면에 추가할 수 있어요.';button.textContent='설치 방법 보기';showSteps(['<b>1.</b> Safari 하단의 공유 버튼을 누르세요.','<b>2.</b> ‘홈 화면에 추가’를 선택하세요.','<b>3.</b> 오른쪽 위 ‘추가’를 누르세요.']);}
+else hint.textContent='설치 기능을 준비하고 있어요. 잠시 뒤 설치 버튼을 눌러 주세요.';
+window.addEventListener('beforeinstallprompt',e=>{e.preventDefault();installEvent=e;button.textContent='앱 설치하기';hint.textContent='설치할 준비가 됐어요. 버튼을 누르면 설치창이 열립니다.';});
+window.addEventListener('appinstalled',()=>{installEvent=null;button.textContent='설치 완료';button.disabled=true;hint.textContent='설치가 완료됐어요. 홈 화면에서 ISLES를 실행하세요.';});
+button.addEventListener('click',async()=>{if(standalone){location.href='./';return;}
+if(installEvent){const e=installEvent;installEvent=null;await e.prompt();const choice=await e.userChoice;hint.textContent=choice.outcome==='accepted'?'설치를 진행하고 있어요.':'설치가 취소됐어요. 원할 때 다시 설치할 수 있어요.';return;}
+if(isIOS){showSteps(['<b>1.</b> Safari 하단의 공유 버튼을 누르세요.','<b>2.</b> ‘홈 화면에 추가’를 선택하세요.','<b>3.</b> 오른쪽 위 ‘추가’를 누르세요.']);return;}
+if(isAndroid){hint.textContent='Chrome 오른쪽 위 ⋮ 메뉴에서 ‘앱 설치’ 또는 ‘홈 화면에 추가’를 선택하세요.';showSteps(['<b>1.</b> Chrome 오른쪽 위 ⋮ 메뉴를 누르세요.','<b>2.</b> ‘앱 설치’ 또는 ‘홈 화면에 추가’를 선택하세요.','<b>3.</b> 확인을 누르면 홈 화면에 추가됩니다.']);}
+else hint.textContent='자동 설치창을 열 수 없어요. Chrome 또는 Edge에서 이 링크를 열어 주세요.';});
+if('serviceWorker'in navigator&&!standalone)navigator.serviceWorker.register('./sw.js',{scope:'./'}).catch(()=>{});
+})();
+</script></body></html>
