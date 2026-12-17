@@ -2,6 +2,10 @@
 export interface PatchNote { v: string; d: string; items: string[] } // d: the day it shipped (KST, YYYY-MM-DD): the notes are tabbed by day
 
 export const PATCH_NOTES: PatchNote[] = [
+  { v: '0.181.4', d: '2026-12-17', items: [
+    '지도 확대·축소 및 전체 지도 전환 버튼 제거. 모든 노드가 보이는 전체 지도를 항상 유지.',
+    '현재 내 위치의 노드에만 별도의 금빛 발광 테두리 추가. 다음 진입 가능 노드의 기존 표시 및 이동 방식 유지.',
+  ] },
   { v: '0.181.3', d: '2026-12-17', items: [
     '지도 가장자리 노드와 배지 잘림 수정, 모든 노드를 포함하도록 지도 영역 자동 계산.',
     '현재 위치 보기에서 지도 전체를 자르지 않고 현재·진입 가능 노드만 확대 및 강조.',

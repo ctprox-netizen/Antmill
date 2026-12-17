@@ -7033,9 +7033,8 @@ body.settings-open #settings.sheet { z-index: 901; max-height: calc(100dvh - 24p
 .battle-gear { width: 22px; height: 22px; margin: -11px 0 0 -11px; border: 2px solid #d3b97a; border-radius: 5px; background-color: #241b13; background-position: center; background-size: contain; background-repeat: no-repeat; box-shadow: 0 1px 3px #000; }
 .battle-gear.gear-tier-2 { border-color: #7bc08d; } .battle-gear.gear-tier-3 { border-color: #b199ec; } .battle-gear.gear-tier-4 { border-color: #f3be48; }
 .escort-goal-tag { margin: -12px 0 0 -50px; width: 100px; text-align: center; padding: 4px; font-size: 12px; color: #ffdf87; background: #292216df; border: 1px solid #d2ac55; border-radius: 4px; font-weight: 700; }
-#map .map-settings, #map .map-focus { position: absolute; bottom: max(10px,env(safe-area-inset-bottom)); z-index: 4; min-height: 34px; padding: 5px 12px; }
+#map .map-settings { position: absolute; bottom: max(10px,env(safe-area-inset-bottom)); z-index: 4; min-height: 34px; padding: 5px 12px; }
 #map .map-settings { left: max(124px,calc(env(safe-area-inset-left) + 114px)); }
-#map .map-focus { right: max(124px,calc(env(safe-area-inset-right) + 114px)); }
 #map .place.here .node-rim { stroke: #ffdd72; stroke-width: 4px; }
 #map .place.open .node-rim { stroke: #e9bd61; stroke-width: 2.5px; }
 #map .place.open { cursor: pointer; }
@@ -7045,8 +7044,7 @@ body.settings-open #practice-guide { z-index: 50; }
 .gear-book.unseen .gear-art { filter: brightness(0) drop-shadow(0 0 3px #977f4f); opacity: .55; }
 @media(max-height: 599px) {
   #map .map-settings { left: max(85px,calc(env(safe-area-inset-left) + 75px)); }
-  #map .map-focus { right: max(85px,calc(env(safe-area-inset-right) + 75px)); }
-  #map .map-settings, #map .map-focus { min-height: 32px; font-size: 12px; padding: 4px 8px; }
+  #map .map-settings { min-height: 32px; font-size: 12px; padding: 4px 8px; }
   #settings.sheet > footer { min-height: 38px; padding: 4px; }
   #practice-guide { font-size: 11px; padding: 4px 8px; top: 3px; }
 }
@@ -7104,7 +7102,11 @@ body.settings-open #settings.sheet { display: flex; flex-direction: column; over
 }
 @media (max-width: 560px) { #practice-guide { width: 92vw; } }
 
-/* Keep the whole SVG inside the chart padding; focus enlarges nodes, not the viewport. */
+/* Keep the whole chart visible at all times; location highlighting does not change geometry. */
 #map #route.route > svg { overflow: hidden; width: 100%; height: 100%; max-height: 100%; }
-#map #route.route > svg.focus-active .place.open .node-rim,
-#map #route.route > svg.focus-active .place.here .node-rim { stroke: #ffd66b; stroke-width: 4.5; }
+
+/* A distinct gold halo marks only the army's actual location, never the next choices. */
+#map #route.route .place.here .current-halo { fill: none; stroke: #ffc34c; stroke-width: 10px; opacity: .85; filter: drop-shadow(0 0 4px #ffd66b) drop-shadow(0 0 5px #f3a52c); pointer-events: none; animation: current-location-glow 2s ease-in-out infinite alternate; }
+#map #route.route .place.here .node-rim { stroke: #fff0a1; stroke-width: 4.5px; }
+@keyframes current-location-glow { from { opacity: .6; } to { opacity: 1; } }
+@media (prefers-reduced-motion: reduce) { #map #route.route .place.here .current-halo { animation: none; } }
