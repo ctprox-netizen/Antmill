@@ -4,7 +4,8 @@ import { rng } from './hex.ts';
 import { EQUIPMENT, equipmentTierForRow, rollEquipmentReward, type EquipmentId } from './equipment.ts';
 import { finished, makeRoute, realmOf, type HireSlot, type Place, type Route } from './route.ts';
 
-export interface Soldier { id: number; kind: UnitKind; xp: number; star?: boolean; form?: Formation; squad?: number; hurt?: boolean; equipment?: EquipmentId } // star: 숙련 ★; squad: 부대 1..SQUADS, 0 대기 (none: 1부대); hurt: 부상 // soldiers are nameless
+export interface SoldierHistory { battles: number; kills: number; survived: number; falls: number; bestIsland: number }
+export interface Soldier { id: number; kind: UnitKind; xp: number; star?: boolean; form?: Formation; squad?: number; hurt?: boolean; equipment?: EquipmentId; history?: SoldierHistory } // history: 전투 이력; star: 숙련 ★; squad: 부대 1..SQUADS, 0 대기 (none: 1부대); hurt: 부상
 export interface Hero { id: number; name: string; kind: HeroKind; level: number; xp: number; perks: Perk[]; form?: Formation; squad?: number; look?: number; hurt?: boolean } // squad: 부대 1..SQUADS, 0 대기 (none: 1부대), as a soldier; look: HERO_LOOKS index (none: 0)
 export interface Army {
   heroes: Hero[];
@@ -469,6 +470,32 @@ export interface BattleResult {
 }
 
 export interface Report { gold: number; newHero: boolean; levelUps: Hero[]; survivors: number; rescued: UnitKind | null; found: RelicId | null; foundEquipment: EquipmentId | null; mastered: UnitKind[]; noble?: UnitKind | 'full'; grown?: boolean; bonus: string | null; injured: string[]; dead: UnitKind[]; huts?: [number, number] }
+
+/** Record only completed victories: a failed attempt is rolled back to the pre-battle army. */
+export function recordBattleHistory(army: Army, res: BattleResult) {
+  if (!res.won) return;
+  for (const s of army.soldiers) {
+    if (!res.xp.has(s.id)) continue; // soldiers waiting at camp did not take part
+    const h = s.history ??= { battles: 0, kills: 0, survived: 0, falls: 0, bestIsland: 0 };
+    h.battles++;
+    h.kills += res.kills.get(s.id) ?? 0;
+    if (res.fallen.includes(s.id)) h.falls++;
+    else h.survived++;
+    h.bestIsland = Math.max(h.bestIsland, army.island);
+  }
+}
+
+/** A single earned title, ordered from the rarest battlefield distinction down. */
+export function honorTitle(h?: SoldierHistory): string {
+  if (!h) return '신병';
+  if (h.kills >= 100) return '망자 학살자';
+  if (h.kills >= 50) return '망자 사냥꾼';
+  if (h.survived >= 20) return '불굴의 노병';
+  if (h.survived >= 10) return '백전노장';
+  if (h.battles >= 10) return '고참병';
+  if (h.battles >= 5) return '숙련병';
+  return '신병';
+}
 
 /** Who an elite island may hold prisoner: a soldier one promotion up from any of the three peoples' recruits. */
 export const PRISONERS: UnitKind[] = PEOPLES.flatMap((o) => PROMOTIONS[ORIGINS[o].recruit] ?? []);
