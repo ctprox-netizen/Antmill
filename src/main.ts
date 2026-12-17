@@ -650,14 +650,7 @@ function fitTree(box: HTMLElement | null, space: HTMLElement | null = box, fill 
   // On a phone, keep the codex tree's card widths intrinsic and let its viewport scroll horizontally.
   // Flex items inside each branch must not compress to the viewport width.
   const mobileCodex = box.classList.contains('tree') && box.parentElement?.id === 'codex-body' && matchMedia('(pointer: coarse) and (max-width: 900px)').matches;
-  if (mobileCodex) {
-    // The phone codex is a scrollable canvas, not a scaled miniature.
-    // Keep every plaque, portrait and label at its designed size.
-    root.style.setProperty('--step', '28px');
-    root.style.zoom = '1';
-    return;
-  }
-  const fit = () => Math.min(1.8, (w * fill - 12) / root.scrollWidth, (h - 12) / tall());
+  const fit = () => mobileCodex ? Math.min(1, (h - 12) / tall()) : Math.min(1.8, (w * fill - 12) / root.scrollWidth, (h - 12) / tall());
   const byHeight = (h - 12) / tall();
   for (const step of [56, 46, 36, 28]) {
     root.style.setProperty('--step', `${step}px`);
