@@ -1,7 +1,7 @@
 // 패치 노트: what each shipped version changed, for players, newest first. Add an entry with every version that ships.
 export interface PatchNote { v: string; d: string; items: string[] } // d: the day it shipped (KST, YYYY-MM-DD): the notes are tabbed by day
 
-export const PATCH_NOTES: PatchNote[] = [
+export const PATCH_NOTES: PatchNote[] = [\n  { v: '0.180.1', d: '2026-12-17', items: [\n    '모바일 부대 편성의 장비 보관함을 전체 너비 가로 아이콘 목록으로 개선.',\n    '장비 이름을 숨기고 아이콘과 보유 수량만 표시해 터치 영역 확대.',\n  ] },
   { v: '0.180.0', d: '2026-12-17', items: [
     '개별 병사의 전투 이력 추가: 참전·처치·생환·전투불능 횟수와 최고 원정 기록.',
     '병사 상세 정보에 전투 명예 칭호와 누적 기록 표시.',
