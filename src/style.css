@@ -6018,16 +6018,16 @@ body:has(#setup:not([hidden])) #game { visibility: hidden; }
 #hud #stance .pace-btn .nm { font-size: 11px; letter-spacing: -0.03em; white-space: nowrap; }
 
 /* The nine forged cursor shapes also apply to the Windows pointer and ordinary browser UI. */
-html[data-game-cursor], html[data-game-cursor] * { cursor: var(--game-cursor, url("/assets/cursors/iron-arrow.svg") 4 4, default) !important; }
-html[data-game-cursor="gauntlet"] { --game-cursor: url("/assets/cursors/gauntlet.svg") 16 8, pointer; }
-html[data-game-cursor="move"] { --game-cursor: url("/assets/cursors/move.svg") 24 24, move; }
-html[data-game-cursor="sword"] { --game-cursor: url("/assets/cursors/sword.svg") 24 24, crosshair; }
-html[data-game-cursor="ranged"] { --game-cursor: url("/assets/cursors/ranged.svg") 24 24, crosshair; }
-html[data-game-cursor="shield"] { --game-cursor: url("/assets/cursors/shield.svg") 24 24, pointer; }
-html[data-game-cursor="grab"] { --game-cursor: url("/assets/cursors/grab.svg") 20 12, grab; }
-html[data-game-cursor="forbidden"] { --game-cursor: url("/assets/cursors/forbidden.svg") 24 24, not-allowed; }
-html[data-game-cursor="hourglass"] { --game-cursor: url("/assets/cursors/hourglass.svg") 24 24, wait; }
-html[data-game-cursor="iron-arrow"] { --game-cursor: url("/assets/cursors/iron-arrow.svg") 4 4, default; }
+html[data-game-cursor], html[data-game-cursor] * { cursor: var(--game-cursor, url("/assets/cursors/iron-arrow.png") 2 2, default) !important; }
+html[data-game-cursor="gauntlet"] { --game-cursor: url("/assets/cursors/gauntlet.png") 2 2, pointer; }
+html[data-game-cursor="move"] { --game-cursor: url("/assets/cursors/move.png") 24 24, move; }
+html[data-game-cursor="sword"] { --game-cursor: url("/assets/cursors/sword.png") 2 2, crosshair; }
+html[data-game-cursor="ranged"] { --game-cursor: url("/assets/cursors/ranged.png") 24 24, crosshair; }
+html[data-game-cursor="shield"] { --game-cursor: url("/assets/cursors/shield.png") 24 24, pointer; }
+html[data-game-cursor="grab"] { --game-cursor: url("/assets/cursors/grab.png") 2 2, grab; }
+html[data-game-cursor="forbidden"] { --game-cursor: url("/assets/cursors/forbidden.png") 24 24, not-allowed; }
+html[data-game-cursor="hourglass"] { --game-cursor: url("/assets/cursors/hourglass.png") 24 24, wait; }
+html[data-game-cursor="iron-arrow"] { --game-cursor: url("/assets/cursors/iron-arrow.png") 2 2, default; }
 
 /* 패치 노트 */
 .notes-list { max-height: min(62vh, 560px); overflow-y: auto; padding-right: 6px; text-align: left; }

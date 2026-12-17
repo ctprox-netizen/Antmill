@@ -2,6 +2,9 @@
 export interface PatchNote { v: string; d: string; items: string[] } // d: the day it shipped (KST, YYYY-MM-DD): the notes are tabbed by day
 
 export const PATCH_NOTES: PatchNote[] = [
+  { v: '0.182.1', d: '2026-12-17', items: [
+    '게임 커서 아이콘을 사용자 제공 이미지 원본에서 잘라 적용.',
+  ] },
   { v: '0.182.0', d: '2026-12-17', items: [
     '전투 명령과 대상, 메뉴 상호작용에 맞춰 게임 커서를 9종의 철제 아이콘으로 변경.',
   ] },
