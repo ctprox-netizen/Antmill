@@ -712,6 +712,7 @@ function renderCodex() {
     `체력 ${Math.round(st.hp * p)} · 공격 ${Math.round(st.dmg * p * 10) / 10} · ${st.ranged ? `사거리 ${st.range}` : '근접'}${st.def ? ` · 방어 ${st.def}` : ''}${st.eva ? ` · 회피 ${st.eva}` : ''}`;
   $('codex-body').className = codexTab === 'relics' ? 'codex relic-book' : codexTab === 'equipment' ? 'codex equipment-book' : 'codex';
   $('codex-sub').hidden = true;
+  $('codex-hint').hidden = codexTab === 'foes';
   if (codexTab === 'units') {
     treeFromTitle = true;
     // the peoples sit in the head and the hint in the foot, so the tree gets the height between
@@ -768,9 +769,7 @@ function renderCodex() {
     // 적군 병종: each foe on one tree, like the army's: the leader at the root, every kind beside it in the order they come,
     // each running on through its three tiers
     const north = foeRealm !== 'dead', T = FOE_TREES[foeRealm], boss = T.boss, who = REALMS[foeRealm].foe;
-    $('codex-hint').textContent = north
-      ? `2장 · 적 힘 ×${FOES.laterMight} · 배에서 상륙 · 섬이 깊어질수록 윗 티어가 나옴`
-      : `섬이 깊어질수록 윗 티어가 나옴 · 특수 병종은 등급당 ×${FOES.tierPower}`;
+    $('codex-hint').textContent = '';
     $('codex-body').className = 'codex units foes';
     $('codex-sub').hidden = false;
     $('codex-sub').replaceChildren(...(Object.keys(FOE_TREES) as Realm[]).map((r) =>

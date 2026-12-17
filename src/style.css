@@ -7051,3 +7051,25 @@ body.settings-open #settings.sheet { display: flex; flex-direction: column; over
 #settings.sheet > footer { position: static; background: transparent; }
 @media(max-height:599px) { #settings .settings-grid { gap: 6px 12px; } }
 @media(max-width:560px) { #settings .settings-grid { grid-template-columns: minmax(0,1fr); } }
+
+/* 0.181.1: enemy codex only. The old negative-position badge was clipped
+   by the scrolling body, especially on the standalone boss plaque. */
+#codex-body.foes .foe-boss { padding-top: 5px; }
+#codex-body.foes .foe-node { height: auto; grid-auto-rows: auto; row-gap: 2px; }
+#codex-body.foes .foe-node b,
+#codex-body.foes .foe-node small {
+  display: block; min-width: 0; max-width: 100%; white-space: normal;
+  overflow: visible; text-overflow: clip; overflow-wrap: anywhere;
+  -webkit-line-clamp: unset; line-clamp: unset;
+}
+#codex-body.foes .foe-node:has(> .fast.from) { padding-top: 8px; padding-bottom: 8px; }
+#codex-body.foes .foe-node:has(> .fast.from) > img { grid-row: 1 / span 3; }
+#codex-body.foes .foe-node > .fast.from {
+  position: static; grid-column: 2; grid-row: 3;
+  justify-self: start; max-width: 100%; white-space: normal;
+  overflow-wrap: anywhere; line-height: 1.25; font-size: 10px;
+  padding: 1px 5px; border-radius: 4px;
+}
+@media (pointer: coarse) and (max-width: 900px) {
+  #codex-body.foes .foe-node > .fast.from { font-size: 9px; }
+}
