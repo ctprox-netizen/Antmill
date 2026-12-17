@@ -2,6 +2,11 @@
 export interface PatchNote { v: string; d: string; items: string[] } // d: the day it shipped (KST, YYYY-MM-DD): the notes are tabbed by day
 
 export const PATCH_NOTES: PatchNote[] = [
+  { v: '0.181.5', d: '2026-12-17', items: [
+    '정예 전투 대장 및 보스 체력바를 상단 중앙으로 이동.',
+    '진형 버튼과 임무 안내 리본에 겹치지 않도록 별도 상단 영역 배치, 체력바 이름 가독성 개선.',
+    '지도에서 지나온 경로와 현재 위치부터 이어지는 모든 가능 경로는 컬러 유지. 선택하지 않은 과거 경로 및 이어지지 않는 노드와 길은 반투명 회색으로 표시.',
+  ] },
   { v: '0.181.4', d: '2026-12-17', items: [
     '지도 확대·축소 및 전체 지도 전환 버튼 제거. 모든 노드가 보이는 전체 지도를 항상 유지.',
     '현재 내 위치의 노드에만 별도의 금빛 발광 테두리 추가. 다음 진입 가능 노드의 기존 표시 및 이동 방식 유지.',

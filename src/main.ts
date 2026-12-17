@@ -24,7 +24,7 @@ import { Sound, type UiSound, type VolumeKey } from './sound.ts';
 import { HIT_GLOW } from './figure.ts';
 import { playStory } from './story.ts';
 import { mouseReleaseAction, primaryPress } from './battleInput.ts';
-import { wholeMapViewBox } from './mapLayout.ts';
+import { wholeMapViewBox, visibleRoutePaths } from './mapLayout.ts';
 
 // No native hover tooltips (the white browser box): every title attribute becomes the aria-label, and SVG <title> children go the same way.
 function stripTips(root: ParentNode | Element) {
@@ -1243,6 +1243,7 @@ function drawMap() {
   // Larger node artwork and hit targets on touch screens; desktop keeps the original scale.
   const touchScale = matchMedia('(pointer: coarse)').matches ? 1.6 : 1.3;
   const open = new Set(choices(r));
+  const visiblePaths = visibleRoutePaths(r);
   const radOf = (row: number, p: Place) => (p.type === 'boss' ? 34 : !practiceStage && r.row < 0 && row === 0 ? 27 : p.type === 'elite' || p.goal ? 25 : 23) * big * touchScale;
   // Each column keeps its lane order, but places in it never overlap: a neighbour too close is pushed
   // apart, within the chart's height; a column too full for that is spread evenly and staggered sideways.
@@ -1278,7 +1279,9 @@ function drawMap() {
     const bend = (b.x - a.x) * 0.48;
     line.setAttribute('d', `M${a.x},${a.y} C${a.x + bend},${a.y} ${b.x - bend},${b.y} ${b.x},${b.y}`);
     if (walked(ri, i, j)) line.classList.add('walked');
+    else if (!visiblePaths.edge(ri, i, j)) line.classList.add('unreachable');
     else if (ri === r.row && i === r.col) line.classList.add('ahead');
+    else line.classList.add('possible-route');
     svg.append(line);
   })));
   r.rows.forEach((row, ri) => row.forEach((p, i) => {
@@ -1288,7 +1291,8 @@ function drawMap() {
     if (p.type === 'village' && p.origin) g.classList.add(`origin-${p.origin}`);
     const reachable = ri === r.row + 1 && open.has(i);
     if (reachable) g.classList.add('open');
-    else if (ri > r.row + 1 || (ri === r.row + 1 && !open.has(i))) g.classList.add('locked');
+    else if (!visiblePaths.nodes[ri].has(i)) g.classList.add('unreachable', 'locked');
+    else if (ri > r.row) g.classList.add('future-route');
     const current = ri === r.row && i === r.col;
     if (current) g.classList.add('here');
     if (ri < r.row || (ri === r.row && i !== r.col)) g.classList.add('past');
@@ -1368,7 +1372,7 @@ function drawMap() {
     g.addEventListener('click', tell);
     g.setAttribute('tabindex', '0');
     g.setAttribute('role', 'button');
-    g.setAttribute('aria-label', current ? `${name} · 현재 위치` : name);
+    g.setAttribute('aria-label', current ? `${name} · 현재 위치` : !visiblePaths.nodes[ri].has(i) ? `${name} · 갈 수 없는 경로` : name);
     if (current) g.setAttribute('aria-current', 'location');
     g.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); tell(); } });
     svg.append(g);
