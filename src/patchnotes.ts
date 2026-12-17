@@ -2,6 +2,9 @@
 export interface PatchNote { v: string; d: string; items: string[] } // d: the day it shipped (KST, YYYY-MM-DD): the notes are tabbed by day
 
 export const PATCH_NOTES: PatchNote[] = [
+  { v: '0.182.0', d: '2026-12-17', items: [
+    '전투 명령과 대상, 메뉴 상호작용에 맞춰 게임 커서를 9종의 철제 아이콘으로 변경.',
+  ] },
   { v: '0.181.7', d: '2026-12-17', items: [
     '부대 편성의 장비 아이콘·장비 해제 버튼을 경험치 바 위의 별도 위치에 표시.',
     '최종 4티어 병사의 경험치 목표가 Infinity로 표출되던 문제 수정. 최종 승급 완료와 누적 경험치 표시, 3티어 숙련은 기존대로 유지.',

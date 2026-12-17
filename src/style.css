@@ -5994,17 +5994,9 @@ body:has(#setup:not([hidden])) #game { visibility: hidden; }
 #village .hire-people.origin-noble b { color: #e8eef8; }
 #village .hire-people.origin-noble small { color: #c9d4e6; }
 
-/* A: the next click is an attack-move */
-canvas.aiming { cursor: crosshair; }
-
 /* 마우스 가두기: the browser's pointer is locked and hidden; this is the cursor the game draws in its place */
-#vcursor { position: fixed; left: 0; top: 0; width: 24px; height: 24px; pointer-events: none; z-index: 100000; will-change: transform; }
-#vcursor svg { width: 24px; height: 24px; display: block; filter: drop-shadow(0 1px 1px rgba(0,0,0,.6)); }
-#vcursor .cross { display: none; }
-#vcursor.aiming { margin: -12px 0 0 -12px; }
-#vcursor.aiming .arrow { display: none; }
-#vcursor.aiming .cross { display: inline; }
-#vcursor.aiming .cross circle, #vcursor.aiming .cross path { stroke: #ffd36a; }
+#vcursor { position: fixed; left: 0; top: 0; width: 48px; height: 48px; pointer-events: none; z-index: 100000; will-change: transform; }
+#vcursor img { width: 48px; height: 48px; display: block; filter: drop-shadow(0 1px 2px rgba(0,0,0,.7)); }
 #lock.on { box-shadow: inset 0 0 0 2px #ffe08a, 0 0 8px #ffd36a; }
 
 /* 병종 트리 (in a run): a kind not in the army is shown faded but still opens its card */
@@ -6025,9 +6017,17 @@ canvas.aiming { cursor: crosshair; }
 /* 발걸음 맞춤: the longest name on the side buttons */
 #hud #stance .pace-btn .nm { font-size: 11px; letter-spacing: -0.03em; white-space: nowrap; }
 
-/* Windows app: the real pointer, held in the game by the OS, wears the game's own cursor */
-html.app, html.app * { cursor: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='26' height='26' viewBox='0 0 24 24'%3E%3Cpath d='M3 2l15 9-6.5 1.6L15 20l-2.6 1.3-3.4-7.3L3 18z' fill='%23fff6dc' stroke='%232b1a0c' stroke-width='1.4' stroke-linejoin='round'/%3E%3C/svg%3E") 3 2, default !important; }
-html.app canvas.aiming { cursor: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='26' height='26' viewBox='0 0 24 24'%3E%3Cg fill='none' stroke-linecap='round'%3E%3Cg stroke='%232b1a0c' stroke-width='3.4'%3E%3Ccircle cx='12' cy='12' r='6'/%3E%3Cpath d='M12 2v5M12 17v5M2 12h5M17 12h5'/%3E%3C/g%3E%3Cg stroke='%23ffd36a' stroke-width='1.8'%3E%3Ccircle cx='12' cy='12' r='6'/%3E%3Cpath d='M12 2v5M12 17v5M2 12h5M17 12h5'/%3E%3C/g%3E%3C/g%3E%3C/svg%3E") 13 13, crosshair !important; }
+/* The nine forged cursor shapes also apply to the Windows pointer and ordinary browser UI. */
+html[data-game-cursor], html[data-game-cursor] * { cursor: var(--game-cursor, url("/assets/cursors/iron-arrow.svg") 4 4, default) !important; }
+html[data-game-cursor="gauntlet"] { --game-cursor: url("/assets/cursors/gauntlet.svg") 16 8, pointer; }
+html[data-game-cursor="move"] { --game-cursor: url("/assets/cursors/move.svg") 24 24, move; }
+html[data-game-cursor="sword"] { --game-cursor: url("/assets/cursors/sword.svg") 24 24, crosshair; }
+html[data-game-cursor="ranged"] { --game-cursor: url("/assets/cursors/ranged.svg") 24 24, crosshair; }
+html[data-game-cursor="shield"] { --game-cursor: url("/assets/cursors/shield.svg") 24 24, pointer; }
+html[data-game-cursor="grab"] { --game-cursor: url("/assets/cursors/grab.svg") 20 12, grab; }
+html[data-game-cursor="forbidden"] { --game-cursor: url("/assets/cursors/forbidden.svg") 24 24, not-allowed; }
+html[data-game-cursor="hourglass"] { --game-cursor: url("/assets/cursors/hourglass.svg") 24 24, wait; }
+html[data-game-cursor="iron-arrow"] { --game-cursor: url("/assets/cursors/iron-arrow.svg") 4 4, default; }
 
 /* 패치 노트 */
 .notes-list { max-height: min(62vh, 560px); overflow-y: auto; padding-right: 6px; text-align: left; }
