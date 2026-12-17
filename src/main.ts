@@ -3383,12 +3383,14 @@ function aim(mode: Aim | null) {
   vcursor.classList.toggle('aiming', !!mode);
   if (mode && !('__TAURI_INTERNALS__' in window)) toast(mode === 'attack' ? '공격 이동: 목표 지점을 클릭' : mode === 'move' ? '이동: 목표 지점을 클릭' : '순찰: 반환 지점을 클릭');
 }
-/** S: the selected stop where they stand. */
+/** S: stop selected allies and release hold-ground without a movement order. */
 function stopSelected() {
   const ids = allies().filter((u) => view.selected.has(u.id)).map((u) => u.id);
   if (!ids.length) { sfx.ui('error'); toast('먼저 아군을 고르세요'); return; }
+  const wasHolding = battle.units.some((u) => ids.includes(u.id) && u.hold);
   clearQueue(battle, ids); stop(battle, ids);
-  toast(`${ids.length}명 정지`);
+  updateHud();
+  toast(`${ids.length}명 정지${wasHolding ? ' · 사수 해제' : ''}`);
 }
 
 // ---------- loop ----------

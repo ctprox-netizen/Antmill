@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { newArmy } from './army.ts';
 import { makeIsland } from './island.ts';
-import { startBattle, step, tileAt, order, modeState, type Unit } from './battle.ts';
+import { startBattle, step, tileAt, order, modeState, holdGround, stop, type Unit } from './battle.ts';
 import { BATTLE, UNITS } from './data.ts';
 
 test('quick battle smoke: a battle initializes and advances without invalid unit state', () => {
@@ -79,4 +79,19 @@ test('escort exposes its destination and why the cart is waiting', () => {
   b.cart.i = b.cart.path.length;
   assert.equal(modeState(b).done, true);
   assert.match(modeState(b).text, /도착/);
+});
+
+test('S releases hold-ground on selected allies without issuing a movement order', () => {
+  const army = newArmy(1, ['spearman', 'spearman'], 3);
+  const b = startBattle(makeIsland(3), army, 3);
+  const [a, other] = b.units.filter(u => u.side === 'ally');
+  holdGround(b, [a.id, other.id], true);
+  assert.equal(a.hold, true);
+  const x = a.x, z = a.z;
+  stop(b, [a.id]);
+  assert.equal(a.hold, false);
+  assert.equal(other.hold, true);
+  assert.equal(a.march, false);
+  assert.equal(a.x, x);
+  assert.equal(a.z, z);
 });
