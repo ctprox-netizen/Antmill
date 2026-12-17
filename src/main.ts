@@ -15,7 +15,7 @@ import { EQUIPMENT, EQUIPMENT_LIST, EQUIPMENT_TIER_NAME, equipmentTierForRow, ty
 import { ICONS, PRIZE_ART, icon, iconAt, type IconName } from './icons.ts';
 import { rng } from './hex.ts';
 import { choices, commit, finished, go, unchoose, hostStage, isCombatPlace, realmOf, routeStage, type Place } from './route.ts';
-import { type Tactic, attack, clearQueue, queueOrder, lineOrder, goalState, modeState, holdGround, matchPace, stop, hostFor, type Host, order, readyStats, result, setFormation, startBattle, startSkirmish, step, type Battle, type Unit } from './battle.ts';
+import { attack, clearQueue, queueOrder, lineOrder, goalState, modeState, holdGround, matchPace, stop, hostFor, type Host, order, readyStats, result, setFormation, startBattle, startSkirmish, step, type Battle, type Unit } from './battle.ts';
 /** The title skirmish: how much more the dead host is worth than the band, for about even odds (found by simulation). */
 const SKIRMISH_EDGE = 1.2; // the tree's T3–T4 kinds carry more than their health and blows show (armour, volleys, charges), so a little less of them
 import { Preview, View, kindColor, loadAssets, portrait } from './view.ts';
@@ -25,6 +25,7 @@ import { HIT_GLOW } from './figure.ts';
 import { playStory } from './story.ts';
 import { mouseReleaseAction, primaryPress, unitDoubleClick, type UnitClick } from './battleInput.ts';
 import { wholeMapViewBox, visibleRoutePaths } from './mapLayout.ts';
+import { tacticCards } from './tacticCards.ts';
 
 // No native hover tooltips (the white browser box): every title attribute becomes the aria-label, and SVG <title> children go the same way.
 function stripTips(root: ParentNode | Element) {
@@ -111,12 +112,16 @@ addEventListener('resize', () => view.resize());
 view.resize();
 if (import.meta.env.DEV) Object.assign(window, { game: { get battle() { return battle; }, get army() { return army; }, view, step, order, stop: (p: Place) => showStop(p), village: (p: Place) => showVillage(p), spoils: () => showSpoils(), promote: (s: Soldier) => openPromotion(s), shop: (p: Place) => openEquipmentShop(p), finish: (w: boolean) => finish(w), nextChapter: () => enterNextChapter(), sfx, fakeLock: (on: boolean) => { fakeLock = on; document.dispatchEvent(new Event('pointerlockchange')); } } });
 
+let briefingBattle: Battle | null = null;
+let briefingTimer = 0;
 const SCREENS = ['title', 'settings', 'notes', 'share', 'test', 'codex', 'begin', 'map', 'village', 'setup', 'tree', 'hud', 'end'] as const;
 function show(id: (typeof SCREENS)[number]) {
   // Map unit details are anchored to a map model, so never carry them across screens.
   document.querySelectorAll('.map-unit-tooltip-wrap, .gear-pop').forEach((node) => node.remove());
   const fresh = id === 'hud' && $('hud').hidden; // a fight just starting (not a return from a pause)
   for (const s of SCREENS) $(s).hidden = s !== id;
+  if (id === 'hud') tellTactics();
+  else { clearTimeout(briefingTimer); $('enemy-tactics').hidden = true; }
   // a stop on the road is told over the chart, not over the last field
   const overChart = (id === 'village' || id === 'begin') && !!army?.route;
   $('map').classList.toggle('backdrop', overChart);
@@ -2254,7 +2259,6 @@ $('start').onclick = () => {
   beforeFight = freeze(army);
   $('retreat-flag').hidden = false;
   battle = startBattle(makeIsland(islandSeed(), here()?.field ?? 'coast', army.island <= 3, REALMS[realmOf(army.route)].landing, here()?.mode, here()?.type === 'boss' ? (realmOf(army.route)) : undefined), army, islandSeed(), here()?.type === 'boss', here()?.elite ?? here()?.type === 'elite', here()?.goal, hostHere() ?? undefined, here()?.mode);
-  tellTactics();
   view.show(battle);
   show('hud');
   hudRelics();
@@ -2353,11 +2357,6 @@ function updateHud() {
     if (n) n.textContent = String(up.length);
   }
   const alive = b.units.filter((u) => u.side === 'ally' && !u.fallen).length;
-  const gear = b.units.filter((u) => view.selected.has(u.id) && u.side === 'ally' && !u.fallen && u.equipment);
-  const summary = $('selected-gear');
-  const gearNames = [...new Set(gear.map((u) => EQUIPMENT[u.equipment!].name))];
-  summary.hidden = !gearNames.length;
-  summary.textContent = gearNames.length ? `장비 ${gear.length}명 · ${gearNames.join(' · ')}` : '';
   const pickedHeroes = b.units.filter((u) => u.hero && !u.fallen && u.side === 'ally' && view.selected.has(u.id)).length;
   $('sel-count').textContent = view.selected.size ? `${view.selected.size}명 (${pickedHeroes}장수)` : `${alive}명`;
   $('cards').querySelector('.all')?.setAttribute('aria-pressed', String(alive > 0 && view.selected.size === alive));
@@ -2604,7 +2603,6 @@ $('retreat-restart').onclick = () => {
   army = thaw(beforeFight);
   chargeTold = false; throwTold = false;
   battle = startBattle(makeIsland(islandSeed(), here()?.field ?? 'coast', army.island <= 3, REALMS[realmOf(army.route)].landing, here()?.mode, here()?.type === 'boss' ? (realmOf(army.route)) : undefined), army, islandSeed(), here()?.type === 'boss', here()?.elite ?? here()?.type === 'elite', here()?.goal, hostHere() ?? undefined, here()?.mode);
-  tellTactics();
   view.show(battle);
   retreatMenu.hidden = true;
   show('hud');
@@ -3413,12 +3411,29 @@ function stopSelected() {
 // ---------- loop ----------
 let last = performance.now();
 let hudTick = 0;
-/** 적 전술: what plan the foe has this time, said once as the fight opens. */
+/** Present every encounter's briefing once, including the default approach. */
 function tellTactics() {
-  const odd = hostHere()?.lopsided, parts = [...(odd ? [`극단 편성 — 적 대부분이 ${UNITS[odd].name}`] : []), ...(battle.tactics ?? []).map((t) => TACTIC_NOTES[t])];
-  if (parts.length) setTimeout(() => toast(odd && !battle.tactics?.length ? parts[0] : `적 전술: ${parts.join(' · ')}`), 1200);
+  if (briefingBattle === battle) return;
+  clearTimeout(briefingTimer);
+  const encounter = battle, panel = $('enemy-tactics');
+  panel.hidden = true;
+  // Wait for the first heavy rendering frames and for the tutorial/test flags to be set.
+  briefingTimer = window.setTimeout(() => {
+    if (battle !== encounter || $('hud').hidden || !fighting) return;
+    briefingBattle = encounter;
+    const odd = !testing && !tutorial && army?.route ? hostHere()?.lopsided : undefined;
+    const cards = tacticCards({ ...encounter, lopsidedName: odd ? UNITS[odd].name : undefined });
+    const deck = $('enemy-tactics-cards');
+    deck.replaceChildren(...cards.map((c) => el('article', { className: 'tactic-card' },
+      el('div', { className: 'tactic-card-title' }, el('span', { className: 'tactic-icon', ariaHidden: 'true' }, c.icon), el('b', {}, c.title)),
+      el('p', {}, c.detail), el('small', {}, c.advice))));
+    deck.dataset.count = String(cards.length);
+    panel.classList.remove('briefing-play');
+    panel.hidden = false; void panel.offsetWidth;
+    panel.classList.add('briefing-play');
+    panel.onanimationend = () => { if (briefingBattle === encounter) panel.hidden = true; };
+  }, 180);
 }
-const TACTIC_NOTES: Record<Tactic, string> = { pincer: '협공 (두 무덤에서 잇달아 나옴: 한쪽만 쫓지 말 것)', cleave: '휩쓸기 (중장 적이 붙은 병사들을 함께 벰: 넓은 방진)', raid: '기습 (빠른 적이 사수를 노림: 사수를 지킬 것)' };
 let chargeTold = false, throwTold = false; // the general's first charge of a battle gets a word of advice
 function frame(now: number) {
   if (!fighting && !alwaysConfine && locked()) releasePointerLock();

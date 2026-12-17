@@ -78,8 +78,8 @@
       <button data-hand="left" role="radio"><b>부대 왼쪽 · 명령 오른쪽</b><small>왼손으로 부대를 고르고 오른손으로 명령한다</small></button>
       <button data-hand="right" role="radio"><b>부대 오른쪽 · 명령 왼쪽</b><small>좌우를 바꾼다</small></button>
     </div>
-    <h2 class="set-h">마우스 가두기</h2>
-    <label class="bg-mute"><span>항상 마우스 가두기</span><input type="checkbox" id="always-confine"><output>기본은 전투 중에만 가둡니다</output></label>
+    <label class="set-h" for="always-confine">항상 마우스 가두기</label>
+    <div class="settings-check"><input type="checkbox" id="always-confine" aria-label="항상 마우스 가두기"></div>
     <h2 class="set-h">타격 표시</h2>
     <div id="glow-pick" class="ui-pick" role="radiogroup" aria-label="타격 표시">
       <button data-glow="on" role="radio"><b>붉은빛</b><small>맞은 병사가 잠깐 붉게 빛난다</small></button>
@@ -102,7 +102,7 @@
       <label><span>배경 음악</span><input type="range" min="0" max="100" step="5" data-vol="music"><output></output></label>
       <label><span>버튼 소리</span><input type="range" min="0" max="100" step="5" data-vol="ui"><output></output></label>
       <label><span>전투 소리</span><input type="range" min="0" max="100" step="5" data-vol="battle"><output></output></label>
-      <label class="bg-mute"><span>백그라운드 음소거</span><input type="checkbox" id="bg-mute"><output>창이 뒤로 가면 소리를 끈다</output></label>
+      <label class="bg-mute"><span>백그라운드 음소거</span><input type="checkbox" id="bg-mute"></label>
     </div>
     </div>
     <footer><button id="settings-close" class="primary">닫기</button></footer>
@@ -158,7 +158,7 @@
   <div id="vcursor" hidden><svg viewBox="0 0 24 24"><path class="arrow" d="M3 2l15 9-6.5 1.6L15 20l-2.6 1.3-3.4-7.3L3 18z" fill="#fff6dc" stroke="#2b1a0c" stroke-width="1.4" stroke-linejoin="round"/><g class="cross" fill="none" stroke="#fff6dc" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="6"/><path d="M12 2v5M12 17v5M2 12h5M17 12h5"/></g></svg></div>
   <div id="hud" hidden>
     <div id="bars"></div>
-    <div id="hero-panel"></div><div id="selected-gear" hidden></div>
+    <div id="hero-panel"></div>
     <div class="top">
       <div id="wave" class="plate"><span class="shields"></span><span class="glass"><b></b></span><span class="skull"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2C6.5 2 3 5.8 3 10.5c0 2.8 1.3 4.6 3 5.7V20h3v-2h2v2h2v-2h2v2h3v-3.8c1.7-1.1 3-2.9 3-5.7C21 5.8 17.5 2 12 2z" fill="currentColor"/><circle cx="8.5" cy="11" r="2.2" class="hole"/><circle cx="15.5" cy="11" r="2.2" class="hole"/></svg><b></b></span><span class="morale" title="사기"><svg viewBox="0 0 24 24" preserveAspectRatio="xMidYMid meet" aria-hidden="true"><path d="M5 2v20" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/><path d="M6.5 3.5h13l-3.2 4.5 3.2 4.5h-13z" fill="currentColor" stroke="#6b451b" stroke-width=".7" stroke-linejoin="round"/></svg><i><s></s></i></span></div>
       <span class="spacer"></span>
@@ -179,6 +179,7 @@
     <div id="cards" class="cards"></div>
     <div id="stance" class="stance"></div>
     <div id="form-bar" role="toolbar" aria-label="진형"></div>
+    <div id="enemy-tactics" hidden role="status" aria-live="polite"><h2>적 전술</h2><div id="enemy-tactics-cards"></div></div>
     <div id="hud-relics" class="relic-row folded" hidden></div>
     <button id="hud-relic-toggle" type="button" hidden aria-expanded="false"></button>
   </div>
