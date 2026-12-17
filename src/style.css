@@ -6882,3 +6882,38 @@ body > #update-status:not(:empty) {
     line-height: 1.1;
   }
 }
+
+
+/* Tutorial field manual: clear hierarchy, one concrete action per lesson, compact on phones. */
+#coach {
+  width: min(590px, calc(100% - 28px));
+  padding: 15px 18px 13px;
+  gap: 7px;
+  border: 1px solid rgba(218,184,116,.9);
+  background: linear-gradient(155deg, rgba(66,45,30,.97), rgba(28,25,23,.98));
+  box-shadow: 0 12px 34px rgba(0,0,0,.48), inset 0 0 0 1px rgba(255,226,170,.1);
+}
+.coach-heading { display:flex; align-items:center; justify-content:space-between; gap:12px; }
+.coach-mark { color:#d9b777; font-size:9px; font-weight:900; letter-spacing:.18em; }
+#coach-step { color:#d7c6a5; font-size:11px; font-weight:800; letter-spacing:.06em; }
+#coach-title { margin:0; color:#f4dfb8; font-size:19px; line-height:1.25; font-weight:900; }
+#coach p#coach-text { margin:0; color:#f0e7d8; font-size:14px; line-height:1.55; }
+#coach p#coach-hint { margin:1px 0 0; padding:7px 10px; border-left:3px solid #c79b52; background:rgba(219,177,105,.1); color:#e7c98f; font-size:12px; line-height:1.35; font-weight:700; }
+#coach .coach-row { display:flex; justify-content:flex-end; align-items:center; gap:7px; margin-top:3px; }
+#coach .coach-row button { min-height:36px; padding:5px 13px; }
+#coach-exit { margin-right:auto; opacity:.8; }
+@media (max-width:700px) {
+  #coach { bottom:calc(max(8px, env(safe-area-inset-bottom)) + 72px); width:calc(100% - 20px); padding:12px 13px 10px; gap:6px; }
+  #coach-title { font-size:16px; }
+  #coach p#coach-text { font-size:12px; line-height:1.42; }
+  #coach p#coach-hint { font-size:11px; padding:6px 8px; }
+  #coach .coach-row { gap:6px; }
+  #coach .coach-row button { min-height:34px; padding:4px 10px; font-size:11px; }
+}
+@media (max-height:500px) {
+  #coach { top:auto; bottom:calc(max(6px, env(safe-area-inset-bottom)) + 62px); flex-direction:column; align-items:stretch; padding:7px 10px; gap:4px; }
+  #coach-title { font-size:14px; }
+  #coach p#coach-text { font-size:11px; line-height:1.3; }
+  #coach p#coach-hint { display:none; }
+  #coach .coach-row { justify-content:flex-end; }
+}
