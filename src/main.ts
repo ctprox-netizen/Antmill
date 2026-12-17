@@ -2683,7 +2683,9 @@ $('coach-exit').onclick = () => {
 
 // A separate practice expedition uses the real map, village, merchant and roster without saving.
 function practiceHint(message: string) {
-  $('practice-text').textContent = message;
+  const split = message.indexOf(' · ');
+  $('practice-step').textContent = split < 0 ? '원정 훈련' : `원정 훈련 ${message.slice(0, split)}`;
+  $('practice-text').textContent = split < 0 ? message : message.slice(split + 3);
   $('practice-guide').hidden = false;
 }
 function practiceMap() {
