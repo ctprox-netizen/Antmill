@@ -674,7 +674,7 @@ export const ROUTE = {
 export type Formation = 'base' | 'square' | 'wideSquare' | 'loose' | 'wedge' | 'wall';
 export const FORMATIONS: Record<Formation, { name: string; icon: string }> = {
   base: { name: '자유', icon: '○' }, // no formation: each keeps where it stands in the group, drawn in close
-  square: { name: '빽빽한 방진', icon: '▣' }, // a close square block: fighters at the front, shooters in the back ranks (every fight starts so)
+  square: { name: '밀집 방진', icon: '▣' }, // a close square block: fighters at the front, shooters in the back ranks (every fight starts so)
   wideSquare: { name: '넓은 방진', icon: '⊞' }, // the same square with room between: a wide swing catches fewer
   wedge: { name: '돌파', icon: '▲' }, // a wedge, its point toward the foe: on the march it goes quicker and hits harder on arrival
   wall: { name: '방패벽', icon: '▬' }, // one long front, two ranks at most

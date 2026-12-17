@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { newArmy } from './army.ts';
 import { makeIsland } from './island.ts';
-import { startBattle, step, tileAt, type Unit } from './battle.ts';
+import { startBattle, step, tileAt, order, modeState, type Unit } from './battle.ts';
 import { BATTLE, UNITS } from './data.ts';
 
 test('quick battle smoke: a battle initializes and advances without invalid unit state', () => {
@@ -46,4 +46,37 @@ test('enemy detection keeps its full radius while an engaged target is abandoned
   step(battle, 0.01);
   assert.equal(enemy.foe, null, 'after attacking, the enemy abandons that target beyond its half-radius leash');
   assert.equal(enemy.lostFoe, ally, 'the abandoned target is remembered so it is not immediately reacquired');
+});
+
+test('manual ranged retreat overrides an old firing pause and does not shoot', () => {
+  const army = newArmy(3, ['crossbow'], 7);
+  const battle = startBattle(makeIsland(7), army, 7);
+  battle.nextWave = Infinity;
+  const u = battle.units.find((x) => x.hero)!;
+  const dest = [...battle.island.tiles.values()].filter((x) => !x.tree && !x.wall && x.ramp < 0).at(-1)!;
+  const point = { x: (dest.q + dest.r / 2) * 2, z: dest.r * Math.sqrt(3) };
+  const foe: Unit = { ...u, id: 99002, side: 'enemy', kind: 'skeleton', hero: false, x: u.x + 2, hp: 1000, maxHp: 1000, stun: 1e9, cd: 1e9, march: false, foe: null, post: null };
+  battle.units = [u, foe];
+  u.halt = battle.t + 100;
+  order(battle, [u.id], point);
+  assert.equal(u.halt, 0);
+  for (let i=0;i<15 && u.march;i++) {
+    step(battle, .05);
+    assert.ok(!battle.events.some((e) => e.type === 'shoot' && e.id === u.id));
+  }
+  assert.equal(foe.hp, 1000);
+});
+
+test('escort exposes its destination and why the cart is waiting', () => {
+  const army = newArmy(1, ['crossbow'], 9);
+  const b = startBattle(makeIsland(9, 'coast'), army, 9, false, false, undefined, undefined, 'escort');
+  assert.ok(b.cart && b.cart.path.length > 1 && b.shrine);
+  for (const u of b.units) if (u.side === 'ally') { u.x = b.shrine.x + 100; u.z = b.shrine.z + 100; }
+  assert.match(modeState(b).text, /호위 병력 필요/);
+  const ally = b.units.find((u) => u.side === 'ally')!;
+  ally.x = b.shrine.x; ally.z = b.shrine.z;
+  assert.match(modeState(b).text, /이동 중/);
+  b.cart.i = b.cart.path.length;
+  assert.equal(modeState(b).done, true);
+  assert.match(modeState(b).text, /도착/);
 });

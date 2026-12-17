@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { newArmy, promote, promotions } from './army.ts';
 import { go } from './route.ts';
-import { forget, load, save } from './save.ts';
+import { forget, load, save, noteEquipment, seenEquipment } from './save.ts';
 
 const memory = () => { const m = new Map<string, string>(); return { getItem: (k: string) => m.get(k) ?? null, setItem: (k: string, v: string) => void m.set(k, v), removeItem: (k: string) => void m.delete(k) }; };
 
@@ -32,4 +32,16 @@ test('nothing saved, broken or forgotten loads as nothing', () => {
   save(store, newArmy(1, ['conscript'], 1), 'map');
   forget(store);
   assert.equal(load(store), null);
+});
+
+test('landing preview with no army is not resumable; equipment discoveries survive independently', () => {
+  const store = memory();
+  const army = newArmy(1, [], 42);
+  army.heroes = [];
+  save(store, army, 'map');
+  assert.equal(load(store), null);
+  noteEquipment(store, 'test-gear');
+  noteEquipment(store, 'test-gear');
+  forget(store);
+  assert.deepEqual(seenEquipment(store), { 'test-gear': 1 });
 });

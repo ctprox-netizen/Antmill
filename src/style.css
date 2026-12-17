@@ -7008,3 +7008,46 @@ body > #update-status:not(:empty) {
 
 
 
+
+/* 0.181: playtest feedback — keep the screen behind settings, but block its input. */
+body.settings-open::after { content: ''; position: fixed; inset: 0; background: #000a; z-index: 900; }
+body.settings-open #settings.sheet { z-index: 901; max-height: calc(100dvh - 24px); overflow-y: auto; overscroll-behavior: contain; align-content: start; padding-bottom: 20px; }
+#settings.sheet > footer { position: sticky; bottom: 0; z-index: 2; background: #38291d; padding: 8px 4px; margin: 4px 0 0; min-height: 45px; flex-shrink: 0; }
+#settings.sheet > footer > button { margin: 0; flex-shrink: 0; }
+#hud #form-bar .uc { width: clamp(90px, 7vw, 110px); min-height: 70px; padding-inline: 7px; }
+#hud #form-bar .uc .nm { font-family: 'Noto Sans KR', sans-serif; letter-spacing: 0; font-size: 13px; line-height: 1.2; white-space: normal; }
+#hero-panel .hero-chip[aria-pressed="true"] { outline: 2px solid #ffdc77; outline-offset: 1px; background-color: #78572a; }
+#cards .all[aria-pressed="true"] { outline: 2px solid #ffdc77; }
+#cards .all #sel-count { white-space: normal; font-size: 10px; line-height: 1.15; }
+.battle-gear, .escort-goal-tag { position: absolute; left: 0; top: 0; pointer-events: none; }
+.battle-gear { width: 22px; height: 22px; margin: -11px 0 0 -11px; border: 2px solid #d3b97a; border-radius: 5px; background-color: #241b13; background-position: center; background-size: contain; background-repeat: no-repeat; box-shadow: 0 1px 3px #000; }
+.battle-gear.gear-tier-2 { border-color: #7bc08d; } .battle-gear.gear-tier-3 { border-color: #b199ec; } .battle-gear.gear-tier-4 { border-color: #f3be48; }
+.escort-goal-tag { margin: -12px 0 0 -50px; width: 100px; text-align: center; padding: 4px; font-size: 12px; color: #ffdf87; background: #292216df; border: 1px solid #d2ac55; border-radius: 4px; font-weight: 700; }
+#map .map-settings, #map .map-focus { position: absolute; bottom: max(10px,env(safe-area-inset-bottom)); z-index: 4; min-height: 34px; padding: 5px 12px; }
+#map .map-settings { left: max(124px,calc(env(safe-area-inset-left) + 114px)); }
+#map .map-focus { right: max(124px,calc(env(safe-area-inset-right) + 114px)); }
+#map .place.here .node-rim { stroke: #ffdd72; stroke-width: 4px; }
+#map .place.open .node-rim { stroke: #e9bd61; stroke-width: 2.5px; }
+#map .place.open { cursor: pointer; }
+#practice-guide { position: fixed; z-index: 50; left: 50%; top: 8px; transform: translateX(-50%); width: min(560px, 90vw); padding: 8px 12px; display: flex; align-items: center; gap: 10px; border: 1px solid #ba9c62; border-radius: 6px; background: #2a2118f5; color: #ffe7b1; font-size: 13px; box-shadow: 0 2px 8px #0008; pointer-events: none; }
+#practice-guide button { pointer-events: auto; white-space: nowrap; margin-left: auto; font-size: 12px; padding: 5px 8px; }
+body.settings-open #practice-guide { z-index: 50; }
+.gear-book.unseen .gear-art { filter: brightness(0) drop-shadow(0 0 3px #977f4f); opacity: .55; }
+@media(max-height: 599px) {
+  #map .map-settings { left: max(85px,calc(env(safe-area-inset-left) + 75px)); }
+  #map .map-focus { right: max(85px,calc(env(safe-area-inset-right) + 75px)); }
+  #map .map-settings, #map .map-focus { min-height: 32px; font-size: 12px; padding: 4px 8px; }
+  #settings.sheet > footer { min-height: 38px; padding: 4px; }
+  #practice-guide { font-size: 11px; padding: 4px 8px; top: 3px; }
+}
+
+#selected-gear { position: absolute; top: 62px; right: 10px; max-width: min(35vw, 340px); padding: 5px 8px; color: #ffe0a3; background: #241b13dd; border: 1px solid #a5884b; border-radius: 5px; font-size: 12px; pointer-events: none; z-index: 5; }
+@media(max-height: 599px) { #selected-gear { top: 50px; font-size: 10px; max-width: 31vw; } }
+
+/* Keep the close button outside the independently scrollable controls. */
+body.settings-open #settings.sheet { display: flex; flex-direction: column; overflow: hidden; align-items: stretch; padding-bottom: 12px; }
+#settings .settings-grid { display: grid; grid-template-columns: max-content minmax(0,1fr); align-items: center; gap: 10px 16px; flex: 1 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: 2px 8px 8px 2px; }
+#settings.sheet > h1, #settings.sheet > footer { flex: 0 0 auto; }
+#settings.sheet > footer { position: static; background: transparent; }
+@media(max-height:599px) { #settings .settings-grid { gap: 6px 12px; } }
+@media(max-width:560px) { #settings .settings-grid { grid-template-columns: minmax(0,1fr); } }
