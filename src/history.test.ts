@@ -13,7 +13,7 @@ const result = (won: boolean, xp: number[], kills: [number, number][], fallen: n
 });
 
 test('only soldiers who took part in a won battle receive individual records', () => {
-  const army = newArmy(1, ['conscript', 'woodsman'], 81);
+  const army = newArmy(1, ['conscript', 'woodsman', 'conscript'], 81);
   const [fighter, fallen, waiting] = army.soldiers;
   waiting.squad = 0;
   recordBattleHistory(army, result(true, [fighter.id, fallen.id], [[fighter.id, 7], [fallen.id, 2]], [fallen.id]));
