@@ -3306,15 +3306,15 @@ let vcDown: Element | null = null; // where a press began: its moves and release
 const locked = () => fakeLock || document.pointerLockElement === canvas;
 type GameCursor = 'iron-arrow' | 'gauntlet' | 'move' | 'sword' | 'ranged' | 'shield' | 'grab' | 'forbidden' | 'hourglass';
 const cursorHotspots: Record<GameCursor, [number, number]> = {
-  'iron-arrow': [4, 4], gauntlet: [16, 8], move: [24, 24], sword: [24, 24], ranged: [24, 24],
-  shield: [24, 24], grab: [20, 12], forbidden: [24, 24], hourglass: [24, 24],
+  'iron-arrow': [2, 2], gauntlet: [2, 2], move: [24, 24], sword: [2, 2], ranged: [24, 24],
+  shield: [24, 24], grab: [2, 2], forbidden: [24, 24], hourglass: [24, 24],
 };
 let gameCursor: GameCursor = 'hourglass';
 function setGameCursor(cursor: GameCursor) {
   if (gameCursor === cursor) return;
   gameCursor = cursor;
   document.documentElement.dataset.gameCursor = cursor;
-  cursorImage.src = `${import.meta.env.BASE_URL}assets/cursors/${cursor}.svg`;
+  cursorImage.src = `${import.meta.env.BASE_URL}assets/cursors/${cursor}.png`;
 }
 function updateGameCursor(x = mouse.x, y = mouse.y) {
   let cursor: GameCursor = 'iron-arrow';
