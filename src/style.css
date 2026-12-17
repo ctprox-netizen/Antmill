@@ -7029,3 +7029,31 @@ body > #update-status:not(:empty) {
   #codex-body.units .tree .kids { width: max-content; }
   #codex-body.units .tree .tnode { flex-basis: 148px; }
 }
+
+
+/* Mobile codex: keep troop portraits square and undistorted inside their plaque slot. */
+@media (pointer: coarse) and (max-width: 900px) {
+  #codex-body.units .tree .tnode {
+    box-sizing: border-box;
+    width: 148px;
+    min-width: 148px;
+    max-width: 148px;
+    flex: 0 0 148px;
+    grid-template-columns: 36px minmax(0, 1fr);
+  }
+  #codex-body.units .tree .tnode > img {
+    display: block;
+    box-sizing: border-box;
+    width: 36px !important;
+    min-width: 36px;
+    max-width: 36px !important;
+    height: 36px !important;
+    min-height: 36px;
+    max-height: 36px !important;
+    aspect-ratio: 1 / 1;
+    object-fit: contain;
+    object-position: center;
+    justify-self: center;
+    align-self: center;
+  }
+}
