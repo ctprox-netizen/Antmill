@@ -24,6 +24,7 @@ import { Sound, type UiSound, type VolumeKey } from './sound.ts';
 import { HIT_GLOW } from './figure.ts';
 import { playStory } from './story.ts';
 import { mouseReleaseAction, primaryPress } from './battleInput.ts';
+import { wholeMapViewBox } from './mapLayout.ts';
 
 // No native hover tooltips (the white browser box): every title attribute becomes the aria-label, and SVG <title> children go the same way.
 function stripTips(root: ParentNode | Element) {
@@ -1244,14 +1245,17 @@ function drawMap() {
   const big = 1;
   // Larger node artwork and hit targets on touch screens; desktop keeps the original scale.
   const touchScale = matchMedia('(pointer: coarse)').matches ? 1.6 : 1.3;
-  // steps left to right, lanes top to bottom; the general sits apart at the end
-  const radOf = (row: number, p: Place) => (p.type === 'boss' ? 34 : !practiceStage && r.row < 0 && row === 0 ? 27 : p.type === 'elite' || p.goal ? 25 : 23) * big * touchScale;
+  const focus = mapFocus && !$('map').classList.contains('backdrop');
+  const open = new Set(choices(r));
+  const activeNode = (row: number, i: number) => (row === r.row && i === r.col) || (row === r.row + 1 && open.has(i));
+  // Only enlarge active nodes; never crop the whole chart to achieve focus.
+  const radOf = (row: number, p: Place, i: number) => (p.type === 'boss' ? 34 : !practiceStage && r.row < 0 && row === 0 ? 27 : p.type === 'elite' || p.goal ? 25 : 23) * big * touchScale * (focus && activeNode(row, i) ? 1.12 : 1);
   // Each column keeps its lane order, but places in it never overlap: a neighbour too close is pushed
   // apart, within the chart's height; a column too full for that is spread evenly and staggered sideways.
   const lo = 44, hi = 48 + (ROUTE.lanes - 1) * H + 36;
   const spot = r.rows.map((row, ri) => {
     const want = row.map((p) => 48 + p.lane * H + (ri % 2 ? 7 : -7));
-    const gap = row.map((p, i) => i ? radOf(ri, row[i - 1]) + radOf(ri, p) + 4 : 0);
+    const gap = row.map((p, i) => i ? radOf(ri, row[i - 1], i - 1) + radOf(ri, p, i) + 4 : 0);
     const need = gap.reduce((a, b) => a + b, 0);
     const x0 = 40 + ri * W + (ri === cols - 1 ? 24 : 0);
     if (row.length > 1 && need > hi - lo) {
@@ -1267,10 +1271,13 @@ function drawMap() {
   const pos = (row: number, i: number) => spot[row][i];
   const ns = 'http://www.w3.org/2000/svg';
   const svg = document.createElementNS(ns, 'svg');
-  svg.setAttribute('viewBox', `0 0 ${VW} ${104 + (ROUTE.lanes - 1) * H + 24}`);
+  const VH = 104 + (ROUTE.lanes - 1) * H + 24;
+  const bounds = r.rows.flatMap((row, ri) => row.map((p, i) => ({ ...pos(ri, i), extent: radOf(ri, p, i) * (p.type === 'boss' ? 1.42 : 1.12) + 12 })));
+  svg.setAttribute('viewBox', wholeMapViewBox(VW, VH, bounds));
+  svg.setAttribute('preserveAspectRatio', 'xMidYMid meet');
+  svg.classList.toggle('focus-active', focus);
   svg.innerHTML = MAP_DEFS;
   svg.classList.toggle('big', big > 1); // room for the general's name
-  const open = new Set(choices(r));
   const walked = (ri: number, i: number, j: number) => ri < r.row && r.trail[ri] === i && r.trail[ri + 1] === j;
   r.rows.forEach((row, ri) => row.forEach((p, i) => p.next.forEach((j) => {
     const a = pos(ri, i), b = pos(ri + 1, j);
@@ -1298,7 +1305,7 @@ function drawMap() {
       : p.event === 'merchant' ? '행상인' : p.event === 'ruins' ? '버려진 진지' : p.type === 'event' ? '갈림길' : fieldName(p.field!);
     const firstLanding = !practiceStage && r.row < 0 && ri === 0;
     if (firstLanding) g.classList.add('landing');
-    const rad = (p.type === 'boss' ? 34 : firstLanding ? 27 : p.type === 'elite' || p.goal ? 25 : 23) * big * touchScale;
+    const rad = radOf(ri, p, i);
     const shop = p.event === 'merchant' || p.event === 'ruins'; // the meetings that deal in relics are marked in gold, with a picture
     if (shop) g.classList.add('shop');
     if (p.goal) g.classList.add('goal');
@@ -1372,17 +1379,6 @@ function drawMap() {
     g.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); tell(); } });
     svg.append(g);
   }));
-  const VH = 104 + (ROUTE.lanes - 1) * H + 24;
-  const focus = mapFocus && !$('map').classList.contains('backdrop');
-  if (focus) {
-    const pts = [...(r.row >= 0 ? [pos(r.row, r.col)] : []), ...[...open].map((i) => pos(Math.max(0, r.row + 1), i))].filter(Boolean);
-    if (pts.length) {
-      const x = pts.reduce((n, q) => n + q.x, 0) / pts.length;
-      const minY = Math.min(...pts.map((q) => q.y)), maxY = Math.max(...pts.map((q) => q.y));
-      const ratio = VW / VH, fh = Math.min(VH, Math.max(VH * .70, maxY - minY + 125)), fw = Math.min(VW, fh * ratio);
-      svg.setAttribute('viewBox', `${Math.max(0, Math.min(VW-fw, x-fw/2))} ${Math.max(0, Math.min(VH-fh, (minY+maxY)/2-fh/2))} ${fw} ${fh}`);
-    }
-  }
   $('map-focus').setAttribute('aria-pressed', String(focus));
   $('map-focus').textContent = focus ? '전체 지도' : '현재 위치';
   $('route').replaceChildren(svg);
