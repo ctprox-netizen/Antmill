@@ -23,6 +23,7 @@ import { forget, load, noteRelic, save, seenRelics, type At } from './save.ts';
 import { Sound, type UiSound, type VolumeKey } from './sound.ts';
 import { HIT_GLOW } from './figure.ts';
 import { playStory } from './story.ts';
+import { mouseReleaseAction, primaryPress } from './battleInput.ts';
 
 // No native hover tooltips (the white browser box): every title attribute becomes the aria-label, and SVG <title> children go the same way.
 function stripTips(root: ParentNode | Element) {
@@ -2778,8 +2779,22 @@ function drawLine(x0: number, y0: number, x1: number, y1: number) {
 let pressTimer = 0;
 const LONG_PRESS = 320; // ms a finger rests before its drag boxes allies instead of moving the view
 const box = $('select-box');
+// A captured pointer still targets the canvas after moving over a HUD control. Hit-test its actual screen position.
+const onBattlefield = (x: number, y: number) => document.elementFromPoint(x, y) === canvas;
+const isBattleUI = (target: EventTarget | null) => target instanceof Element && !!target.closest('#hud, #form-menu');
+// Secondary mouse buttons must never activate HUD controls or open the native browser menu.
+for (const type of ['pointerdown', 'pointerup', 'auxclick', 'contextmenu'] as const) {
+  document.addEventListener(type, (e) => {
+    if (!fighting || !isBattleUI(e.target)) return;
+    if (type === 'contextmenu' || (!primaryPress(e.button) && !(e instanceof PointerEvent && e.pointerType !== 'mouse'))) {
+      e.preventDefault();
+      e.stopPropagation();
+    }
+  }, { capture: true });
+}
 canvas.addEventListener('contextmenu', (e) => e.preventDefault());
 canvas.addEventListener('pointerdown', (e) => {
+  if (e.pointerType === 'mouse' && fighting && !onBattlefield(e.clientX, e.clientY)) return;
   capture(canvas, e.pointerId);
   pointers.set(e.pointerId, { x: e.clientX, y: e.clientY, sx: e.clientX, sy: e.clientY, button: e.button, pointerType: e.pointerType });
   if (pointers.size > 1) { twoFinger = true; boxing = false; box.hidden = true; }
@@ -2835,12 +2850,18 @@ canvas.addEventListener('pointerup', (e) => {
   if (p.pointerType === 'mouse') {
     // Shift: 명령 예약 (the order waits its turn) · 선택 추가/제외; Ctrl: 같은 병종 모두
     const later = e.shiftKey, same = e.ctrlKey || e.metaKey;
-    if (aiming) { if (p.button === 0 && fighting && view.selected.size) command(e.clientX, e.clientY, aiming, later); if (!later) aim(null); return; }
-    if (p.button === 2) { if (fighting && view.selected.size) { if (!(wasLine && lineCommand(p.sx, p.sy, e.clientX, e.clientY, later))) command(e.clientX, e.clientY, undefined, later); } return; }
-    if (p.button === 0) {
-      if (wasBox) boxSelect(p.sx, p.sy, e.clientX, e.clientY, later);
-      else selectAt(e.clientX, e.clientY, later ? 'toggle' : same ? 'kind' : 'one');
-      return;
+    const action = mouseReleaseAction(p.button, !!aiming, wasBox, wasLine, onBattlefield(e.clientX, e.clientY));
+    switch (action) {
+      case 'aim-cancel': if (!later) aim(null); break;
+      case 'aim-target':
+        if (aiming && fighting && view.selected.size && command(e.clientX, e.clientY, aiming, later) && !later) aim(null);
+        break;
+      case 'line':
+      case 'command':
+        if (fighting && view.selected.size && !(action === 'line' && lineCommand(p.sx, p.sy, e.clientX, e.clientY, later))) command(e.clientX, e.clientY, undefined, later);
+        break;
+      case 'box': boxSelect(p.sx, p.sy, e.clientX, e.clientY, later); break;
+      case 'select': selectAt(e.clientX, e.clientY, later ? 'toggle' : same ? 'kind' : 'one'); break;
     }
     return;
   }
@@ -2928,11 +2949,12 @@ function command(x: number, y: number, mode?: Aim, later = false) {
     ripple(x, y, foe ? 'foe' : 'later');
     return true;
   }
-  clearQueue(battle, [...view.selected]);
-  if (foe) { attack(battle, [...view.selected], foe); view.showMarker(foe.x, foe.z, foe); lastGround.t = -1e9; }
+  // Invalid terrain is not a new order: keep any existing queued orders intact.
+  if (foe) { clearQueue(battle, [...view.selected]); attack(battle, [...view.selected], foe); view.showMarker(foe.x, foe.z, foe); lastGround.t = -1e9; }
   else {
     const hit = view.pick(x, y);
     if (!hit) return false;
+    clearQueue(battle, [...view.selected]);
     const now = performance.now(), fight = mode === 'attack' || mode === 'patrol' || (!mode && !inApp && now - lastGround.t < 350 && Math.hypot(x - lastGround.x, y - lastGround.y) < 40);
     lastGround = fight || mode ? { x, y, t: -1e9 } : { x, y, t: now };
     matchPace(battle, [...view.selected], paceOn);
@@ -2973,11 +2995,12 @@ document.body.append(ghost);
 const cardGroup = (c: HTMLElement) => (c.classList.contains('all') ? allies() : cardUnits(c.dataset.g!).filter((u) => !u.fallen)).map((u) => u.id);
 $('cards').addEventListener('pointerdown', (e) => {
   const c = (e.target as HTMLElement).closest<HTMLElement>('.uc');
-  if (!c || !fighting || c.id === 'form-btn') return;
+  if (!c || !fighting || c.id === 'form-btn' || (e.pointerType === 'mouse' && !primaryPress(e.button))) return;
   capture(c, e.pointerId);
   const sx = e.clientX, sy = e.clientY, lift = e.pointerType === 'mouse' ? 0 : 48;
   const aim = (ev: PointerEvent) => ({ x: ev.clientX, y: ev.clientY - lift });
   const overCards = (ev: PointerEvent) => { const k = $('cards').getBoundingClientRect(); return ev.clientX >= k.left - 4 && ev.clientX <= k.right + 4 && ev.clientY >= k.top - 4 && ev.clientY <= k.bottom + 4; };
+  const canDrop = (ev: PointerEvent) => !overCards(ev) && (ev.pointerType !== 'mouse' || onBattlefield(ev.clientX, ev.clientY));
   const move = (ev: PointerEvent) => {
     if (!dragging && Math.hypot(ev.clientX - sx, ev.clientY - sy) < 12) return;
     if (!dragging) {
@@ -2988,8 +3011,9 @@ $('cards').addEventListener('pointerdown', (e) => {
     }
     const a = aim(ev);
     ghost.style.transform = `translate(${a.x}px, ${a.y}px)`;
-    const foe = overCards(ev) ? null : foeAt(a.x, a.y);
-    const hit = foe || overCards(ev) ? null : view.pick(a.x, a.y);
+    const valid = canDrop(ev);
+    const foe = valid ? foeAt(a.x, a.y) : null;
+    const hit = foe || !valid ? null : view.pick(a.x, a.y);
     ghost.classList.toggle('foe', !!foe);
     ghost.classList.toggle('off', !foe && !hit);
     view.aim(foe ? { x: foe.x, z: foe.z, foe } : hit);
@@ -2999,7 +3023,7 @@ $('cards').addEventListener('pointerdown', (e) => {
     if (!dragging) return;
     dragging = false; justDragged = true;
     ghost.hidden = true; view.aim(null);
-    if (ev.type === 'pointerup' && !overCards(ev)) { const a = aim(ev); command(a.x, a.y, 'attack'); } // a card dropped on the ground: 어택 땅
+    if (ev.type === 'pointerup' && canDrop(ev)) { const a = aim(ev); command(a.x, a.y, 'attack'); } // a card dropped on the ground: 어택 땅
   };
   c.addEventListener('pointermove', move); c.addEventListener('pointerup', up); c.addEventListener('pointercancel', up);
 });
@@ -3045,7 +3069,7 @@ function applyForm(f: Formation) {
 const FORM_BAR: Formation[] = FORMATION_KEYS.slice(0, 4);
 function buildFormBar() {
   $('form-bar').replaceChildren(...FORM_BAR.map((f, k) => {
-    const b = el('button', { type: 'button', className: 'uc', title: `${FORMATIONS[f].name} (F${k + 1})`, onclick: (ev: Event) => { ev.stopPropagation(); applyForm(f); } },
+    const b = el('button', { type: 'button', className: 'uc', title: `${FORMATIONS[f].name} (F${k + 1})`, onclick: (ev: Event) => { ev.stopPropagation(); if (!(ev instanceof MouseEvent) || primaryPress(ev.button)) applyForm(f); } },
       el('b', { className: 'fi' }, FORMATIONS[f].icon), el('span', { className: 'nm' }, FORMATIONS[f].name), el('small', {}, `F${k + 1}`));
     b.dataset.f = f;
     return b;
@@ -3059,6 +3083,7 @@ function formMenu() {
   const menu = el('div', { id: 'form-menu' }, ...FORMATION_LIST.map((f: Formation) => {
     const b = el('button', { onclick: (ev: Event) => {
       ev.stopPropagation();
+      if (ev instanceof MouseEvent && !primaryPress(ev.button)) return;
       menu.remove(); applyForm(f);
     } }, el('b', {}, FORMATIONS[f].icon), el('span', {}, FORMATIONS[f].name), ...(coarse || !FORMATION_KEYS.includes(f) ? [] : [el('kbd', {}, `F${FORMATION_KEYS.indexOf(f) + 1}`)]));
     b.setAttribute('aria-pressed', String(f === now));

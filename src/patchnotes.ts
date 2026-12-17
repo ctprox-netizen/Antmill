@@ -2,6 +2,11 @@
 export interface PatchNote { v: string; d: string; items: string[] } // d: the day it shipped (KST, YYYY-MM-DD): the notes are tabbed by day
 
 export const PATCH_NOTES: PatchNote[] = [
+  { v: '0.180.7', d: '2026-12-17', items: [
+    '전투 진형·부대 UI에서 우클릭 입력과 전장 명령 충돌 방지.',
+    'UI 위에서 마우스를 놓거나 유효하지 않은 지점을 지정할 때 선택·조준 및 예약 명령 보호.',
+    '부대 카드 드래그는 좌클릭만 허용하고 기존 전장 이동·공격·선 대형·모바일 터치 조작 유지.',
+  ] },
   { v: '0.180.6', d: '2026-12-17', items: [
     '메인 화면의 사용하지 않는 3D 모델 출처 문구 제거, 기존 Tripo 모델 유지.',
     '이전 외부 모델 가져오기 도구 제거 및 에셋 라이선스 관리 문서 정리.',
