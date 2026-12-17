@@ -5,7 +5,7 @@ import { PATCH_NOTES } from './patchnotes';
 import { BOSS_MOVES, isHouse, houseOf, bossKit, FOE_KIT, FOE_TREES, foePower, treeKind, type Realm, GENERAL, JARL, HERO_LOOKS, BATTLE, COUNTERS, SHORT, type GoalKind, type EliteKind, CAMP, CAMPAIGN, HUTS, ELITES, EVENTS, FORMATIONS, FORMATION_LIST, FORMATION_KEYS, GOALS, GOAL, MODES, MORALE, REP, type Formation, type Origin, FIELDS, FIELD_LIST, musterFor, foeTiers, lineup, HERO_LEVEL, FOES, WAVES, ORIGINS, PEOPLES, capsAt, growthStep, PERKS, PERK_LEVELS, HERO_PERKS, PROMOTIONS, REALMS, RELICS, RELIC_DROP, RELIC_LIST, ROUTE, UNITS, MASTERY, finalKind, promoteCost, type Field, type Perk, type RelicId, type UnitKind } from './data.ts';
 import { makeIsland } from './island.ts';
 import {
-  HERO_POOL, campaignWon, canHire, heroPower, heroesLeft, hire, joinHero, learn, newArmy, nextChapter, perkChoice, promote, promotions, nextXp, randomBand,
+  HERO_POOL, campaignWon, canHire, heroPower, heroesLeft, hire, joinHero, learn, newArmy, nextChapter, perkChoice, promote, promotions, nextXp, randomBand, recordBattleHistory, honorTitle,
   rollStart, settle, capsOf, canChoose, makeCamp, meet, rankOf, repOf, type Army, type Hero, armyCap, choose, fits, hireCost, price, wares,
   SQUADS, squadOf, heroSquadOf, nextSquad, nextHeroSquad, offeredFace, mustered, type Soldier, buyEquipment, equipEquipment, unequipEquipment,
   hireBoard, hireSlot, slotBlock, slotCost, slotOpen,
@@ -1011,6 +1011,15 @@ function stage(into: string, p: Pick | null, extra: Node[] = []) {
     row('방어력', shown('def', 0, '', false, one || !stars ? '' : ` · ★${now.def + MASTERY.def}`)),
     row('명중률', `${st.acc ?? 95}%${st.trueAim ? ' (회피 무시)' : ''}`),
     row('회피', shown('eva', 0, '%')),
+    ...(one ? [
+      el('p', { className: 'sub soldier-history-head' }, '전투 이력 · 명예'),
+      row('참전', `${one.history?.battles ?? 0}회`),
+      row('처치', `${one.history?.kills ?? 0}명`),
+      row('생환', `${one.history?.survived ?? 0}회`),
+      row('전투불능', `${one.history?.falls ?? 0}회`),
+      row('명예', honorTitle(one.history)),
+      ...(one.history?.bestIsland ? [row('최고 원정', `${one.history.bestIsland}번째 섬`)] : []),
+    ] : []),
     el('p', { className: 'note' }, st.note),
     ...(h ? heroSkills(h) : []),
   );
@@ -2642,6 +2651,7 @@ function finish(won: boolean) {
   if (coachStep >= 0) { coachStep = -1; $('coach').hidden = true; }
   const res = result(battle);
   const readyBefore = new Set(army.soldiers.filter((x) => promotions(x).length));
+  recordBattleHistory(army, res);
   const rep = settle(army, res, battle.boss, battle.elite, battle.goal);
   // soldiers that earned a promotion in this fight (the rest still waiting are only counted)
   const ready = army.soldiers.filter((x) => promotions(x).length);
