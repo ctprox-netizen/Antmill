@@ -6501,15 +6501,25 @@ body > #update-status:not(:empty) {
 .story-pic.go { animation: story-in .35s ease-out, story-push 14s linear forwards; }
 @keyframes story-in { from { opacity: 0; } }
 @keyframes story-push { from { transform: scale(1); } to { transform: scale(1.07); } }
-.story::after { content: ""; position: absolute; inset: auto 0 0; height: 42%; pointer-events: none; background: linear-gradient(transparent, rgba(0,0,0,.82) 55%, rgba(0,0,0,.92)); }
+.story::after { content: ""; position: absolute; inset: auto 0 0; height: 48%; pointer-events: none; background: linear-gradient(transparent, rgba(0,0,0,.72) 40%, rgba(0,0,0,.95)); }
 .story-text {
-  position: absolute; z-index: 1; left: 50%; bottom: 9%; width: min(900px, 86vw); margin: 0; transform: translateX(-50%);
-  color: #f3e6c8; text-align: center; font: 600 clamp(16px, 2.1vw, 24px)/1.75 'Nanum Myeongjo', 'Noto Serif KR', serif; text-shadow: 0 2px 6px #000; white-space: pre-line;
+  position: absolute; z-index: 1; left: 50%; bottom: 9%; width: min(1320px, 88vw); margin: 0; transform: translateX(-50%);
+  color: #fff7e6; text-align: center;
+  font-family: 'Noto Sans KR', 'Malgun Gothic', 'Apple SD Gothic Neo', system-ui, sans-serif;
+  font-size: clamp(22px, 2.3vw, 42px); font-weight: 700; line-height: 1.55; letter-spacing: -0.015em;
+  text-shadow: 0 2px 3px #000, 0 4px 12px #000c; white-space: pre-line; word-break: keep-all; overflow-wrap: break-word;
 }
+@media (max-height: 650px) {
+  .story-text { font-size: clamp(18px, 2.4vw, 28px); width: 90vw; bottom: 10%; line-height: 1.45; }
+}
+@media (max-height: 380px) {
+  .story-text { font-size: clamp(16px, 2.4vw, 21px); bottom: 11%; line-height: 1.4; }
+}
+@media (max-width: 600px) { .story-text { font-size: clamp(17px, 4.5vw, 23px); width: 90vw; } }
 .story-dots { position: absolute; z-index: 1; left: 50%; bottom: 4%; display: flex; gap: 10px; transform: translateX(-50%); }
 .story-dots i { width: 8px; height: 8px; border-radius: 50%; background: rgba(243,230,200,.3); }
 .story-dots i.on { background: #e8c37a; }
-.story-skip { position: absolute; z-index: 1; top: 18px; right: 20px; padding: 6px 12px; border: 1px solid rgba(243,230,200,.3); border-radius: 4px; background: rgba(0,0,0,.45); color: #e8dcc0; font-size: 13px; cursor: pointer; }
+.story-skip { position: absolute; z-index: 1; top: 18px; right: 20px; padding: 9px 15px; border: 1px solid rgba(243,230,200,.5); border-radius: 5px; background: rgba(0,0,0,.65); color: #fff1d9; font-family: 'Noto Sans KR', 'Malgun Gothic', 'Apple SD Gothic Neo', sans-serif; font-weight: 700; font-size: clamp(13px, 1vw, 17px); cursor: pointer; }
 @media (prefers-reduced-motion: reduce) { .story-pic.go { animation: story-in .35s ease-out; } }
 
 /* 0.169.2: the painted chest glows along its own outline (the old square box-shadow pulse showed as a clipped square), with room above so the glow is never cut. */

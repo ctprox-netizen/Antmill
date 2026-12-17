@@ -2,6 +2,9 @@
 export interface PatchNote { v: string; d: string; items: string[] } // d: the day it shipped (KST, YYYY-MM-DD): the notes are tabbed by day
 
 export const PATCH_NOTES: PatchNote[] = [
+  { v: '0.181.2', d: '2026-12-17', items: [
+    '모든 장 진입 스토리 자막을 고가독성 한글 글꼴과 큰 크기로 변경, 명암·행간·모바일 대응 및 건너뛰기 버튼 개선.',
+  ] },
   { v: '0.181.1', d: '2026-12-17', items: [
     '적군 병종 도감 상단의 세력별 설명 문구 제거.',
     '적 병종 카드의 이름·등급·체력 및 등장 시기 표시가 잘리지 않도록 내부 배치 수정.',
