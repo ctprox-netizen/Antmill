@@ -7018,3 +7018,14 @@ body > #update-status:not(:empty) {
   }
 }
 
+
+
+/* 0.180.4: prevent every nested promotion-tree branch and plaque from flex-shrinking on phones. */
+@media (pointer: coarse) and (max-width: 900px) {
+  #codex-body.units .tree > .br { flex: 0 0 max-content; width: max-content; }
+  #codex-body.units .tree .br,
+  #codex-body.units .tree .kids,
+  #codex-body.units .tree .tnode { flex-shrink: 0; }
+  #codex-body.units .tree .kids { width: max-content; }
+  #codex-body.units .tree .tnode { flex-basis: 148px; }
+}

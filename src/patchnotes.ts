@@ -2,6 +2,11 @@
 export interface PatchNote { v: string; d: string; items: string[] } // d: the day it shipped (KST, YYYY-MM-DD): the notes are tabbed by day
 
 export const PATCH_NOTES: PatchNote[] = [
+  { v: '0.180.4', d: '2026-12-17', items: [
+    '모바일 도감 트리의 모든 단계에서 카드와 가지가 가로로 눌리지 않도록 flex 축소를 차단.',
+    '모바일에서는 카드 고유 폭을 유지하고 세로 높이에만 맞춤 축소를 적용해 좌우 스크롤로 확인.',
+  ] },
+
   { v: '0.180.3', d: '2026-12-17', items: [
     '모바일 도감에 적용한 강제 가로 스크롤과 자동 축소 예외를 되돌려 기존 트리 배치로 복구.',
     '모바일 도감 레이아웃을 다시 정비하기 전까지 기존 동작을 유지.',
