@@ -23,8 +23,8 @@ import { forget, load, noteRelic, save, seenRelics, noteEquipment, seenEquipment
 import { Sound, type UiSound, type VolumeKey } from './sound.ts';
 import { HIT_GLOW } from './figure.ts';
 import { playStory } from './story.ts';
-import { mouseReleaseAction, primaryPress } from './battleInput.ts';
-import { wholeMapViewBox } from './mapLayout.ts';
+import { mouseReleaseAction, primaryPress, unitDoubleClick, type UnitClick } from './battleInput.ts';
+import { wholeMapViewBox, visibleRoutePaths } from './mapLayout.ts';
 
 // No native hover tooltips (the white browser box): every title attribute becomes the aria-label, and SVG <title> children go the same way.
 function stripTips(root: ParentNode | Element) {
@@ -1243,6 +1243,7 @@ function drawMap() {
   // Larger node artwork and hit targets on touch screens; desktop keeps the original scale.
   const touchScale = matchMedia('(pointer: coarse)').matches ? 1.6 : 1.3;
   const open = new Set(choices(r));
+  const visiblePaths = visibleRoutePaths(r);
   const radOf = (row: number, p: Place) => (p.type === 'boss' ? 34 : !practiceStage && r.row < 0 && row === 0 ? 27 : p.type === 'elite' || p.goal ? 25 : 23) * big * touchScale;
   // Each column keeps its lane order, but places in it never overlap: a neighbour too close is pushed
   // apart, within the chart's height; a column too full for that is spread evenly and staggered sideways.
@@ -1278,7 +1279,9 @@ function drawMap() {
     const bend = (b.x - a.x) * 0.48;
     line.setAttribute('d', `M${a.x},${a.y} C${a.x + bend},${a.y} ${b.x - bend},${b.y} ${b.x},${b.y}`);
     if (walked(ri, i, j)) line.classList.add('walked');
+    else if (!visiblePaths.edge(ri, i, j)) line.classList.add('unreachable');
     else if (ri === r.row && i === r.col) line.classList.add('ahead');
+    else line.classList.add('possible-route');
     svg.append(line);
   })));
   r.rows.forEach((row, ri) => row.forEach((p, i) => {
@@ -1288,7 +1291,8 @@ function drawMap() {
     if (p.type === 'village' && p.origin) g.classList.add(`origin-${p.origin}`);
     const reachable = ri === r.row + 1 && open.has(i);
     if (reachable) g.classList.add('open');
-    else if (ri > r.row + 1 || (ri === r.row + 1 && !open.has(i))) g.classList.add('locked');
+    else if (!visiblePaths.nodes[ri].has(i)) g.classList.add('unreachable', 'locked');
+    else if (ri > r.row) g.classList.add('future-route');
     const current = ri === r.row && i === r.col;
     if (current) g.classList.add('here');
     if (ri < r.row || (ri === r.row && i !== r.col)) g.classList.add('past');
@@ -1368,7 +1372,7 @@ function drawMap() {
     g.addEventListener('click', tell);
     g.setAttribute('tabindex', '0');
     g.setAttribute('role', 'button');
-    g.setAttribute('aria-label', current ? `${name} · 현재 위치` : name);
+    g.setAttribute('aria-label', current ? `${name} · 현재 위치` : !visiblePaths.nodes[ri].has(i) ? `${name} · 갈 수 없는 경로` : name);
     if (current) g.setAttribute('aria-current', 'location');
     g.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); tell(); } });
     svg.append(g);
@@ -2828,6 +2832,8 @@ const CREST = `<svg viewBox="0 0 200 90"><g fill="url(#cg)" stroke="#8a5e1a" str
 // Touch: retain the mobile tap/drag settings and two-finger pan/zoom.
 const pointers = new Map<number, { x: number; y: number; sx: number; sy: number; button: number; pointerType: string }>();
 let twoFinger = false, panning = false, boxing = false, lining = false;
+let lastUnitClick: UnitClick | null = null;
+let clickBattle: Battle | null = null;
 // 선 대형: a right-button drag draws a line on the ground; let go and the chosen allies spread along it
 const orderLine = el('div', { id: 'order-line', hidden: true });
 document.body.append(orderLine);
@@ -2846,6 +2852,7 @@ const isBattleUI = (target: EventTarget | null) => target instanceof Element && 
 for (const type of ['pointerdown', 'pointerup', 'auxclick', 'contextmenu'] as const) {
   document.addEventListener(type, (e) => {
     if (!fighting || !isBattleUI(e.target)) return;
+    lastUnitClick = null;
     if (type === 'contextmenu' || (!primaryPress(e.button) && !(e instanceof PointerEvent && e.pointerType !== 'mouse'))) {
       e.preventDefault();
       e.stopPropagation();
@@ -2906,11 +2913,12 @@ canvas.addEventListener('pointerup', (e) => {
   clearTimeout(pressTimer);
   const wasTwo = twoFinger, wasPan = panning, wasBox = boxing, wasLine = lining;
   if (!pointers.size) { twoFinger = false; panning = false; boxing = false; box.hidden = true; lining = false; orderLine.hidden = true; }
-  if (!p || wasTwo || wasPan) return;
+  if (!p || wasTwo || wasPan) { lastUnitClick = null; return; }
   if (p.pointerType === 'mouse') {
     // Shift: 명령 예약 (the order waits its turn) · 선택 추가/제외; Ctrl: 같은 병종 모두
     const later = e.shiftKey, same = e.ctrlKey || e.metaKey;
     const action = mouseReleaseAction(p.button, !!aiming, wasBox, wasLine, onBattlefield(e.clientX, e.clientY));
+    if (action !== 'select' || later || same) lastUnitClick = null;
     switch (action) {
       case 'aim-cancel': if (!later) aim(null); break;
       case 'aim-target':
@@ -2925,11 +2933,12 @@ canvas.addEventListener('pointerup', (e) => {
     }
     return;
   }
+  lastUnitClick = null;
   if (wasBox && Math.hypot(e.clientX - p.sx, e.clientY - p.sy) > 10) return boxSelect(p.sx, p.sy, e.clientX, e.clientY);
   tap(e.clientX, e.clientY);
 });
-canvas.addEventListener('pointercancel', (e) => { clearTimeout(pressTimer); pointers.delete(e.pointerId); if (!pointers.size) { twoFinger = panning = boxing = lining = false; box.hidden = true; orderLine.hidden = true; } });
-canvas.addEventListener('wheel', (e) => { e.preventDefault(); view.zoom(e.deltaY < 0 ? 1.1 : 1 / 1.1); coachSaw.looked = true; }, { passive: false });
+canvas.addEventListener('pointercancel', (e) => { lastUnitClick = null; clearTimeout(pressTimer); pointers.delete(e.pointerId); if (!pointers.size) { twoFinger = panning = boxing = lining = false; box.hidden = true; orderLine.hidden = true; } });
+canvas.addEventListener('wheel', (e) => { lastUnitClick = null; e.preventDefault(); view.zoom(e.deltaY < 0 ? 1.1 : 1 / 1.1); coachSaw.looked = true; }, { passive: false });
 
 const allies = () => battle.units.filter((u) => u.side === 'ally' && !u.fallen);
 
@@ -2956,6 +2965,18 @@ function selectAt(x: number, y: number, how: 'one' | 'toggle' | 'kind' = 'one') 
   // Left-click is selection only on desktop: clicking an ally selects it, empty ground clears selection.
   let best: number | null = null, bd = pickReach();
   for (const u of allies()) { const d = figureDist(u, x, y); if (d < bd) { bd = d; best = u.id; } }
+  if (how === 'one') {
+    if (clickBattle !== battle) { lastUnitClick = null; clickBattle = battle; }
+    if (best === null) { lastUnitClick = null; return select([]); }
+    const click = { id: best, x, y, at: performance.now() };
+    const doubled = unitDoubleClick(lastUnitClick, click);
+    lastUnitClick = doubled ? null : click;
+    if (doubled) {
+      const one = battle.units.find((u) => u.id === best)!;
+      // Every living ally of this exact troop type, including off-screen troops; heroes remain individual.
+      return select(one.hero ? [best] : allies().filter((u) => !u.hero && u.kind === one.kind).map((u) => u.id));
+    }
+  }
   if (how === 'toggle') { // Shift + 클릭: in or out of the selection, the rest kept
     if (best === null) return;
     const ids = new Set(view.selected);
@@ -3379,12 +3400,14 @@ function aim(mode: Aim | null) {
   vcursor.classList.toggle('aiming', !!mode);
   if (mode && !('__TAURI_INTERNALS__' in window)) toast(mode === 'attack' ? '공격 이동: 목표 지점을 클릭' : mode === 'move' ? '이동: 목표 지점을 클릭' : '순찰: 반환 지점을 클릭');
 }
-/** S: the selected stop where they stand. */
+/** S: stop selected allies and release hold-ground without a movement order. */
 function stopSelected() {
   const ids = allies().filter((u) => view.selected.has(u.id)).map((u) => u.id);
   if (!ids.length) { sfx.ui('error'); toast('먼저 아군을 고르세요'); return; }
+  const wasHolding = battle.units.some((u) => ids.includes(u.id) && u.hold);
   clearQueue(battle, ids); stop(battle, ids);
-  toast(`${ids.length}명 정지`);
+  updateHud();
+  toast(`${ids.length}명 정지${wasHolding ? ' · 사수 해제' : ''}`);
 }
 
 // ---------- loop ----------

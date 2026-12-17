@@ -6399,10 +6399,6 @@ body > #update-status:not(:empty) {
   #setup.sheet.wide #squads .foes-panel .foe b { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 }
 
-/* PC: the boss's health along the bottom, just above the squad cards, clear of the 진형 cards and the ribbon at the top */
-@media (pointer: fine) and (min-width: 900px) {
-  #hud #boss-bar { top: auto !important; bottom: var(--boss-bar-bottom, 172px); z-index: 6; }
-}
 
 /* 편성: the gear a picked soldier wears, in the bottom-left of its model */
 .stage .model { position: relative; }
@@ -7110,3 +7106,73 @@ body.settings-open #settings.sheet { display: flex; flex-direction: column; over
 #map #route.route .place.here .node-rim { stroke: #fff0a1; stroke-width: 4.5px; }
 @keyframes current-location-glow { from { opacity: .6; } to { opacity: 1; } }
 @media (prefers-reduced-motion: reduce) { #map #route.route .place.here .current-halo { animation: none; } }
+
+/* Leaders and bosses share the same upper HUD lane, below formations.
+   Keep the mission ribbon in normal flow beneath the health bar so it cannot overlap. */
+#hud #battle-headline { display: contents; }
+#hud #battle-headline:has(#boss-bar:not([hidden])) {
+  position: absolute; z-index: 6; top: max(76px, calc(env(safe-area-inset-top) + 68px));
+  left: 50%; transform: translateX(-50%); width: min(480px, 44vw);
+  display: flex; flex-direction: column; align-items: center; gap: 12px;
+  pointer-events: none;
+}
+#hud #battle-headline #boss-bar:not([hidden]) {
+  position: static; top: auto; bottom: auto; left: auto; transform: none;
+  width: 100%; margin: 0; gap: 5px; padding: 6px 10px 8px;
+  box-sizing: border-box; background: #25180eea; border: 1px solid #ac8248;
+  border-radius: 7px; box-shadow: 0 2px 8px #0008;
+}
+#hud #battle-headline #boss-bar b {
+  font-family: 'Noto Sans KR', 'Malgun Gothic', sans-serif;
+  font-size: clamp(12px, 1.15vw, 18px); font-weight: 800; line-height: 1.25; letter-spacing: 0;
+  color: #ffebc1; text-align: center; margin: 0; padding: 0;
+  display: flex; justify-content: center; align-items: center; gap: 5px;
+  max-width: 100%; white-space: normal; overflow-wrap: anywhere;
+  background: none; border: 0;
+}
+#hud #battle-headline #boss-bar b::after { display: none; }
+#hud #battle-headline #boss-bar i { height: 16px; box-sizing: border-box; }
+#hud #battle-headline:has(#boss-bar:not([hidden])) #isle {
+  position: static; left: auto; top: auto; transform: none; max-width: 100%;
+  white-space: normal; padding: 5px 10px; box-sizing: border-box; clip-path: none;
+  background: #3b2618e8; border: 1px solid #a6814e; border-radius: 5px; color: #ffe7bb;
+}
+#hud #battle-headline:has(#boss-bar:not([hidden])) #isle::after { display: none; }
+#hud #battle-headline:has(#boss-bar:not([hidden])) #isle.announce:not(.keep) {
+  animation: boss-isle-ribbon 3.2s ease forwards;
+}
+@keyframes boss-isle-ribbon {
+  0%, 100% { opacity: 0; visibility: hidden; }
+  12%, 60% { opacity: 1; visibility: visible; }
+}
+@media (pointer: fine) and (min-width: 1240px) {
+  #hud #battle-headline:has(#boss-bar:not([hidden])) { top: max(108px, calc(env(safe-area-inset-top) + 100px)); }
+}
+@media (pointer: fine) and (min-width: 900px) and (max-width: 1239px) {
+  #hud #battle-headline:has(#boss-bar:not([hidden])) { top: max(166px, calc(env(safe-area-inset-top) + 158px)); }
+}
+@media (max-height: 520px), (max-width: 760px) {
+  #hud #battle-headline:has(#boss-bar:not([hidden])) { gap: 7px; }
+  #hud #battle-headline #boss-bar:not([hidden]) { padding: 3px 6px 5px; gap: 3px; }
+  #hud #battle-headline #boss-bar i { height: 13px; }
+}
+/* Windows battle notices normally sit near the top; with a boss use the lower notice lane. */
+html.app #hud:has(#boss-bar:not([hidden])) ~ #toast.battle-toast {
+  top: auto !important; bottom: max(145px, calc(env(safe-area-inset-bottom) + 135px));
+}
+@media (max-height: 520px) {
+  html.app #hud:has(#boss-bar:not([hidden])) ~ #toast.battle-toast { bottom: max(100px, calc(env(safe-area-inset-bottom) + 90px)); }
+}
+
+/* Unchosen past branches and disconnected future routes remain visible, but grey and translucent. */
+#map #route.route > svg > path.unreachable {
+  stroke: #777773; stroke-width: 2.3px; opacity: .42; filter: none;
+}
+#map #route.route > svg > path.possible-route {
+  stroke: #886039; stroke-width: 3.2px; opacity: .95;
+}
+#map #route.route .place.unreachable {
+  filter: grayscale(1) !important; opacity: .46 !important; cursor: default;
+}
+#map #route.route .place.unreachable .node-rim { stroke: #777; stroke-width: 2px; stroke-dasharray: 2.5 2; filter: none; }
+#map #route.route .place.unreachable .map-art { opacity: 1; }

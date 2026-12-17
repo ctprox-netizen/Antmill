@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { mouseReleaseAction, primaryPress } from './battleInput.ts';
+import { mouseReleaseAction, primaryPress, unitDoubleClick } from './battleInput.ts';
 
 test('releasing a mouse gesture over HUD preserves selection, aim and queued commands', () => {
   for (const button of [0, 1, 2]) for (const aiming of [false, true]) for (const drag of [false, true])
@@ -18,4 +18,13 @@ test('field mouse commands preserve normal click, drag and explicit aim cancella
 test('only primary mouse presses activate UI and begin card dragging', () => {
   assert.equal(primaryPress(0), true);
   for (const button of [-1, 1, 2, 3, 4]) assert.equal(primaryPress(button), false);
+});
+
+test('double-click requires two timely, nearby clicks on the same unit', () => {
+  const first = {id:9,x:100,y:100,at:1000};
+  assert.equal(unitDoubleClick(first,{id:9,x:105,y:102,at:1250}),true);
+  assert.equal(unitDoubleClick(first,{id:8,x:105,y:102,at:1250}),false);
+  assert.equal(unitDoubleClick(first,{id:9,x:105,y:102,at:1450}),false);
+  assert.equal(unitDoubleClick(first,{id:9,x:150,y:102,at:1200}),false);
+  assert.equal(unitDoubleClick(null,{id:9,x:105,y:102,at:1200}),false);
 });

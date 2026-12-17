@@ -979,11 +979,12 @@ export function matchPace(b: Battle, ids: number[], on: boolean) {
   for (const u of members) u.pace = on ? slowest : undefined;
 }
 
-/** 정지 (S): drop every order and stand where they are, fighting only what comes to them (위치 사수 stays as it was). */
+/** 정지 (S): drop every order, release 위치 사수, and resume normal combat behaviour from the current position. */
 export function stop(b: Battle, ids: number[]) {
   for (const u of b.units) {
     if (!ids.includes(u.id) || !alive(u) || u.side !== 'ally') continue;
     u.post = offObstacles(b, { x: u.x, z: u.z });
+    u.hold = false;
     u.march = false; u.amove = false; u.target = null; u.foe = null; u.homing = false; u.halt = 0; u.patrol = undefined;
     u.kiteX = u.kiteZ = undefined; u.kiteUntil = 0; u.kiteTarget = undefined;
     u.wheelPhase = undefined; u.wheelTarget = undefined; u.wheelUntil = 0;
