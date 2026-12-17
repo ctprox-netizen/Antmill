@@ -2,6 +2,10 @@
 export interface PatchNote { v: string; d: string; items: string[] } // d: the day it shipped (KST, YYYY-MM-DD): the notes are tabbed by day
 
 export const PATCH_NOTES: PatchNote[] = [
+  { v: '0.181.3', d: '2026-12-17', items: [
+    '지도 가장자리 노드와 배지 잘림 수정, 모든 노드를 포함하도록 지도 영역 자동 계산.',
+    '현재 위치 보기에서 지도 전체를 자르지 않고 현재·진입 가능 노드만 확대 및 강조.',
+  ] },
   { v: '0.181.2', d: '2026-12-17', items: [
     '모든 장 진입 스토리 자막을 고가독성 한글 글꼴과 큰 크기로 변경, 명암·행간·모바일 대응 및 건너뛰기 버튼 개선.',
   ] },
