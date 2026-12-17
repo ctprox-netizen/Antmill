@@ -6843,33 +6843,20 @@ body > #update-status:not(:empty) {
 }
 
 
-/* Mobile codex tree: preserve the wooden plaque proportions and give unit labels
-   enough real width; the tree itself may scroll instead of squeezing its nodes. */
+/* Mobile codex tree: keep two-line unit names and their tier labels inside the wood plaques. */
 @media (pointer: coarse) and (max-width: 900px) {
-  #codex-body.units .tree {
-    justify-content: flex-start;
-    overflow-x: auto;
-    overflow-y: auto;
-    overscroll-behavior: contain;
-    padding: 8px 12px 16px;
-  }
-  #codex-body.units .tree > .br {
-    flex: 0 0 auto;
-  }
   [data-ui="wood"] .tnode {
     box-sizing: border-box;
-    width: 148px;
-    min-height: 58px;
-    grid-template-columns: 30px minmax(0, 1fr);
+    min-height: 64px;
+    grid-template-columns: 28px minmax(0, 1fr);
     align-content: center;
-    column-gap: 8px;
-    row-gap: 2px;
-    padding: 4px 10px 4px 8px;
-    border-image-width: 9px 8px 9px 38px;
+    column-gap: 7px;
+    row-gap: 3px;
+    padding: 5px 9px 5px 7px;
   }
   [data-ui="wood"] .tnode img {
-    width: 30px;
-    height: 30px;
+    width: 28px;
+    height: 28px;
     grid-row: 1 / span 2;
     align-self: center;
   }
@@ -6882,17 +6869,17 @@ body > #update-status:not(:empty) {
     -webkit-line-clamp: 2;
     line-clamp: 2;
     white-space: normal;
-    overflow-wrap: break-word;
+    overflow-wrap: anywhere;
     font-size: 11px;
-    line-height: 1.15;
+    line-height: 1.12;
   }
   [data-ui="wood"] .tnode small {
     min-width: 0;
     max-width: 100%;
     white-space: normal;
-    overflow-wrap: break-word;
+    overflow-wrap: anywhere;
     font-size: 9px;
-    line-height: 1.12;
+    line-height: 1.1;
   }
 }
 
@@ -7020,40 +7007,4 @@ body > #update-status:not(:empty) {
 
 
 
-/* 0.180.4: prevent every nested promotion-tree branch and plaque from flex-shrinking on phones. */
-@media (pointer: coarse) and (max-width: 900px) {
-  #codex-body.units .tree > .br { flex: 0 0 max-content; width: max-content; }
-  #codex-body.units .tree .br,
-  #codex-body.units .tree .kids,
-  #codex-body.units .tree .tnode { flex-shrink: 0; }
-  #codex-body.units .tree .kids { width: max-content; }
-  #codex-body.units .tree .tnode { flex-basis: 148px; }
-}
 
-
-/* Mobile codex: keep troop portraits square and undistorted inside their plaque slot. */
-@media (pointer: coarse) and (max-width: 900px) {
-  #codex-body.units .tree .tnode {
-    box-sizing: border-box;
-    width: 148px;
-    min-width: 148px;
-    max-width: 148px;
-    flex: 0 0 148px;
-    grid-template-columns: 36px minmax(0, 1fr);
-  }
-  #codex-body.units .tree .tnode > img {
-    display: block;
-    box-sizing: border-box;
-    width: 36px !important;
-    min-width: 36px;
-    max-width: 36px !important;
-    height: 36px !important;
-    min-height: 36px;
-    max-height: 36px !important;
-    aspect-ratio: 1 / 1;
-    object-fit: contain;
-    object-position: center;
-    justify-self: center;
-    align-self: center;
-  }
-}
