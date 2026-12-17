@@ -2,6 +2,11 @@
 export interface PatchNote { v: string; d: string; items: string[] } // d: the day it shipped (KST, YYYY-MM-DD): the notes are tabbed by day
 
 export const PATCH_NOTES: PatchNote[] = [
+  { v: '0.180.0', d: '2026-12-17', items: [
+    '개별 병사의 전투 이력 추가: 참전·처치·생환·전투불능 횟수와 최고 원정 기록.',
+    '병사 상세 정보에 전투 명예 칭호와 누적 기록 표시.',
+    '실제 전투에 참가한 병사만 기록하고, 대기 병사와 패배 후 되돌린 전투는 제외.',
+  ] },
   { v: '0.179.15', d: '2026-12-17', items: [
     '모바일 가로 화면 메인 메뉴 개선: 게임 문장과 이름이 잘리지 않도록 위쪽 공간을 확보하고, 메뉴 버튼을 2열로 배치해 스크롤 없이 한 화면에 표시.',
     '패치 노트 누락 보완: 0.179.14까지의 최근 변경사항을 버전별로 정리해 복원.',

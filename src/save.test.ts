@@ -13,6 +13,7 @@ test('a run survives saving and loading', () => {
   army.route.rows[army.route.row][army.route.col].cleared = true;
   army.gold = 77;
   army.soldiers[0].xp = 999;
+  army.soldiers[0].history = { battles: 6, kills: 31, survived: 5, falls: 1, bestIsland: 7 };
   promote(army.soldiers[0], promotions(army.soldiers[0])[0]);
   save(store, army, 'here');
   const got = load(store)!;
