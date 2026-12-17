@@ -6843,20 +6843,33 @@ body > #update-status:not(:empty) {
 }
 
 
-/* Mobile codex tree: keep two-line unit names and their tier labels inside the wood plaques. */
+/* Mobile codex tree: preserve the wooden plaque proportions and give unit labels
+   enough real width; the tree itself may scroll instead of squeezing its nodes. */
 @media (pointer: coarse) and (max-width: 900px) {
+  #codex-body.units .tree {
+    justify-content: flex-start;
+    overflow-x: auto;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    padding: 8px 12px 16px;
+  }
+  #codex-body.units .tree > .br {
+    flex: 0 0 auto;
+  }
   [data-ui="wood"] .tnode {
     box-sizing: border-box;
-    min-height: 64px;
-    grid-template-columns: 28px minmax(0, 1fr);
+    width: 148px;
+    min-height: 58px;
+    grid-template-columns: 30px minmax(0, 1fr);
     align-content: center;
-    column-gap: 7px;
-    row-gap: 3px;
-    padding: 5px 9px 5px 7px;
+    column-gap: 8px;
+    row-gap: 2px;
+    padding: 4px 10px 4px 8px;
+    border-image-width: 9px 8px 9px 38px;
   }
   [data-ui="wood"] .tnode img {
-    width: 28px;
-    height: 28px;
+    width: 30px;
+    height: 30px;
     grid-row: 1 / span 2;
     align-self: center;
   }
@@ -6869,17 +6882,17 @@ body > #update-status:not(:empty) {
     -webkit-line-clamp: 2;
     line-clamp: 2;
     white-space: normal;
-    overflow-wrap: anywhere;
+    overflow-wrap: break-word;
     font-size: 11px;
-    line-height: 1.12;
+    line-height: 1.15;
   }
   [data-ui="wood"] .tnode small {
     min-width: 0;
     max-width: 100%;
     white-space: normal;
-    overflow-wrap: anywhere;
+    overflow-wrap: break-word;
     font-size: 9px;
-    line-height: 1.1;
+    line-height: 1.12;
   }
 }
 
