@@ -7,7 +7,7 @@ import { Figure, setUnitModel } from './figure.ts';
 import { Flora, swaying } from './flora.ts';
 import { buildDecor, piece } from './decor.ts';
 import { DIRS, TILE, fromWorld, key, ring, toWorld } from './hex.ts';
-import { continentalMinZoom, linked, propAt, type Island, type Tile } from './island.ts';
+import { BATTLE_MIN_ZOOM, continentalMist, linked, propAt, type Island, type Tile } from './island.ts';
 import { wavePoints, CITADEL_SWAP, citadelWeaponBlend, hasSwordSwap, attackAnticipation, mountedCharging, type Battle, type Unit } from './battle.ts';
 import { EQUIPMENT } from './equipment.ts';
 
@@ -156,7 +156,6 @@ export class View {
     Object.assign(this.camera, a > 1 ? { left: -span * a, right: span * a, top: span, bottom: -span } : { left: -span, right: span, top: span / a, bottom: -span / a });
     const s = this.shift * (this.camera.right - this.camera.left); // the picture slides right, out from under a menu
     this.camera.left -= s; this.camera.right -= s;
-    if (this.b?.island.continental) this.camera.zoom = Math.max(this.camera.zoom, this.minZoom());
     this.camera.updateProjectionMatrix();
   }
   private shift = 0;
@@ -166,7 +165,7 @@ export class View {
   rotate(dir: 1 | -1) { this.yawTarget += (dir * Math.PI) / 2; }
   /** Turn the camera smoothly by an angle (the title screen's slow drift). */
   orbit(da: number) { this.yaw += da; this.yawTarget += da; }
-  private minZoom() { return this.b?.island.continental ? Math.min(5, continentalMinZoom(this.canvas.clientWidth / Math.max(1,this.canvas.clientHeight))) : .5; }
+  private minZoom() { return BATTLE_MIN_ZOOM; }
   zoom(f: number) { this.camera.zoom = THREE.MathUtils.clamp(this.camera.zoom * f, this.minZoom(), 5); this.camera.updateProjectionMatrix(); }
 
   private glideTo: THREE.Vector3 | null = null;
@@ -2096,6 +2095,21 @@ vec3 painted = vec3(rest)
   + vSurfB.y * texture2D(g5, side / ${span[5]}).rgb * 2.0;
 diffuseColor.rgb *= mix(vec3(1.0), painted, groundOn);`);
     };
+  }
+  if (island.continental && !preview) {
+    const mist = new Float32Array(pos.count);
+    for (let i = 0; i < pos.count; i++) mist[i] = continentalMist(pos.getX(i), pos.getZ(i));
+    geo.setAttribute('boundaryMist', new THREE.BufferAttribute(mist, 1));
+    const terrainShader = mat.onBeforeCompile;
+    mat.onBeforeCompile = (sh, renderer) => {
+      terrainShader.call(mat, sh, renderer);
+      sh.uniforms.boundaryHaze = { value: HAZE.clone().convertLinearToSRGB() };
+      sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute float boundaryMist;\nvarying float vBoundaryMist;')
+        .replace('#include <begin_vertex>', '#include <begin_vertex>\nvBoundaryMist = boundaryMist;');
+      sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying float vBoundaryMist;\nuniform vec3 boundaryHaze;')
+        .replace('#include <fog_fragment>', '#include <fog_fragment>\ngl_FragColor.rgb = mix(gl_FragColor.rgb, boundaryHaze, vBoundaryMist);');
+    };
+    mat.customProgramCacheKey = () => 'continental-boundary-mist:' + terrainShader.toString() + pics.join(',');
   }
   const mesh = new THREE.Mesh(geo, mat);
   mesh.receiveShadow = true;

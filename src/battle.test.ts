@@ -587,14 +587,13 @@ test('a great axe cleaves the foes beside the one it hits', () => {
 });
 
 test('a player-ordered rider gets a stronger first blow after a run-up, without an automatic second pass', () => {
-  const { b, me, foe } = duel('lancer', 'skeleton', 0);
-  centreDuel(b, me, foe);
-  // put the foe 5 away on level ground, in whichever direction has some
-  const spot = [...Array(24)].map((_, i) => ({ x: me.x + 5 * Math.sin(i / 4), z: me.z + 5 * Math.cos(i / 4) }))
-    .find((p) => { const t = tileAt(b, p.x, p.z); return t && t.h === me.tile.h && t.ramp < 0 && !t.tree
-      && [...Array(12)].every((_, k) => { const q = tileAt(b, p.x + 2.5 * Math.sin(k / 2), p.z + 2.5 * Math.cos(k / 2)); return q && q.h === me.tile.h && q.ramp < 0 && !q.tree; })
-      && [...Array(12)].every((_, k) => { const f = (k + 1) / 13, q = tileAt(b, me.x + (p.x - me.x) * f, me.z + (p.z - me.z) * f); return q && q.h === me.tile.h && q.ramp < 0 && !q.tree; }); })!; // away from the shore: a charge could send it into the sea
-  Object.assign(foe, spot, { tile: tileAt(b, spot.x, spot.z) });
+  const { b, me, foe } = duel('lancer', 'skeleton', 0, 21, 'openfield');
+  // The 3.5-hex charge needs 10.5 world units of actual travel before contact.
+  for (const t of b.island.tiles.values()) Object.assign(t,{h:0,ramp:-1,wall:false,tree:false,rock:false,mud:false});
+  const origin=tileAt(b,-8,0), target=tileAt(b,8,0);
+  assert.ok(origin && target,'clear long approach exists');
+  Object.assign(me,{x:-8,z:0,tile:origin});
+  Object.assign(foe,{x:8,z:0,tile:target});
   attack(b, [me.id], foe);
   const blows: number[] = [];
   for (let i = 0; i < 400 && blows.length < 2; i++) { step(b, 0.05); for (const e of b.events.splice(0)) if (e.type === 'hit' && e.by === me.id) blows.push(e.dmg); }

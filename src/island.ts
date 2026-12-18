@@ -77,7 +77,16 @@ export function makeContinentalBattlefield(seed: number, field: Field, mode?: Ba
   return { seed, field, continental: true, tiles, camp: tiles.get(key(home))!, graves: entries.map(g => tiles.get(key(g))!), ...(boss ? { bossLair: 'west' as const } : {}), ...(fort ? { hillFort: true } : {}) };
 }
 
-export function continentalMinZoom(aspect: number) { return Math.max(1.4, Math.max(aspect, 1 / Math.max(.2, aspect)) * .85); }
+/** One camera range for every terrain and screen aspect. */
+export const BATTLE_MIN_ZOOM = .5;
+/** Inland wilderness fades into opaque mist just beyond the tactical grid.
+ * Fractional axial coordinates keep the fade aligned with all six outer edges. */
+export function continentalMist(x: number, z: number) {
+  const r = z / (TILE * Math.sqrt(3)), q = x / (TILE * 2) - r / 2;
+  const d = Math.max(Math.abs(q), Math.abs(r), Math.abs(q + r)) - BATTLE.islandRadius;
+  const t = Math.max(0, Math.min(1, (d + .12) / .66));
+  return t * t * (3 - 2 * t);
+}
 
 function makeIslandCandidate(seed: number, field: Field, closeOpening: boolean, landing: boolean, mode?: BattleMode, lair?: 'dead' | 'north' | 'south' | 'west'): Island {
   const rand = rng(seed);

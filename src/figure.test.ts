@@ -196,3 +196,19 @@ test('dual wielders use both arms in shuffled pairs', () => {
     } f.dispose();
   }
 });
+
+test('bow windup lasts long enough to aim, draw and release in the preview and battle', () => {
+  for (const kind of ['hunter','longbow','horseArcher','swordbow','heroBow','archerSkel'] as UnitKind[]) {
+    const f = new Figure(kind);
+    const arrow = f.root.getObjectByName('nocked-arrow')!;
+    assert.ok(f.anticipationWindow >= .6);
+    f.shoot();
+    assert.ok(f.busy > .9);
+    f.update(.20,false,true); assert.ok(arrow.visible,kind+' still drawing');
+    f.update(.10,false,true); assert.ok(arrow.visible,kind+' not released prematurely');
+    f.shoot(true); f.update(.016,false,true); assert.equal(arrow.visible,false,kind+' release');
+    f.dispose();
+  }
+  const xbow=new Figure('crossbow');
+  assert.equal(xbow.anticipationWindow,.3);xbow.dispose();
+});

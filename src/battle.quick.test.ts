@@ -182,7 +182,11 @@ test('swordbow slings its bow before melee, holds sword near the threshold, and 
     b.events.length=0; step(b,.05);
     return b.events.filter(e=>(e.type==='shoot'||e.type==='attack')&&e.id===u.id);
   };
-  u.cd=0; assert.ok(tick(4).some(e=>e.type==='shoot'));
+  u.cd=0; assert.deepEqual(tick(4),[]);
+  for(let i=0;i<10;i++) assert.deepEqual(tick(4),[]);
+  let firstShot=false;
+  for(let i=0;i<5;i++) firstShot ||= tick(4).some(e=>e.type==='shoot');
+  assert.ok(firstShot,'first bow shot waits for its draw');
   u.cd=0; assert.deepEqual(tick(.65),[]); assert.equal(u.citadelSwap?.toSword,true);
   for(let i=0;i<12;i++) assert.deepEqual(tick(.65),[]);
   let attacks=0;
@@ -192,7 +196,7 @@ test('swordbow slings its bow before melee, holds sword near the threshold, and 
   assert.deepEqual(tick(4),[]); assert.equal(u.citadelSwap?.toSword,false);
   for(let i=0;i<10;i++) assert.deepEqual(tick(4),[]);
   let shots=0;
-  for(let i=0;i<10;i++){ const ev=tick(4); assert.ok(!ev.some(e=>e.type==='attack')); shots+=ev.filter(e=>e.type==='shoot').length; }
+  for(let i=0;i<28;i++){ const ev=tick(4); assert.ok(!ev.some(e=>e.type==='attack')); shots+=ev.filter(e=>e.type==='shoot').length; }
   assert.ok(shots>0); assert.equal(u.citadelSword,false);
 });
 
@@ -226,4 +230,26 @@ test('mounted charge requires three and a half actual continuous flat hex spacin
   r.stun=0;pos(r,-10,0);attack(b,[r.id],foe);b.events=[];
   for(let i=0;i<120 && !b.events.some(e=>e.type==='attack'&&e.id===r.id);i++)step(b,.05);
   assert.ok(b.events.some(e=>e.type==='attack'&&e.id===r.id&&e.charge));assert.equal(r.run,0);
+});
+
+test('conventional bows draw before first shot, preserve sustained cadence and re-draw after interruption', () => {
+  const b = startBattle(makeIsland(17,'openfield'),newArmy(1,['longbow'],17),17);
+  b.nextWave=Infinity;
+  const u=b.units.find(x=>x.kind==='longbow')!;
+  const foe:Unit={...u,id:99804,side:'enemy',kind:'skeleton',hero:false,armyId:0,perks:undefined,post:null,foe:null,target:null,stun:1e9,cd:1e9,rising:0,fallen:false,hp:1e6,maxHp:1e6};
+  for(const t of b.island.tiles.values()) Object.assign(t,{h:0,ramp:-1,wall:false,tree:false});
+  b.units=[u,foe]; holdGround(b,[u.id],true); b.rand=()=>.5;
+  const times:number[]=[];
+  const tick=()=>{foe.x=u.x+2;foe.z=u.z;foe.tile=tileAt(b,foe.x,foe.z)??u.tile;b.events=[];step(b,.05);if(b.events.some(e=>e.type==='shoot'&&e.id===u.id))times.push(b.t);};
+  for(let i=0;i<50;i++)tick();
+  assert.ok(times.length>=2);
+  assert.ok(times[0]>=.6 && times[0]<.8);
+  assert.ok(Math.abs(times[1]-times[0]-UNITS.longbow.cooldown)<.06);
+  u.stun=.2;u.cd=0;
+  for(let i=0;i<6;i++)tick();
+  const resume=b.t;
+  for(let i=0;i<8;i++)tick();
+  assert.ok(!times.some(t=>t>resume),'cannot instantly release after a disrupted draw');
+  for(let i=0;i<12;i++)tick();
+  assert.ok(times.some(t=>t>resume));
 });
