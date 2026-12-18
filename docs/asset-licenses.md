@@ -7,6 +7,7 @@
 | 백십자 지역 BGM `public/assets/music/Alpine Passes.mp3` | 프로젝트 소유자 제공 MP3 (생성 서비스·요금제·생성 ID 미확인) | 출시 전 생성 기록·약관·상업 이용 및 재배포 권리 확인 필요. |
 | 백십자 인카운터 `public/assets/ui/ev-white*.webp` 3장 및 `public/assets/terrain/white-*.webp` 7장 | 프로젝트 소유자 제공 생성 이미지 (개별 생성 ID·요금제 미확인) | 출시 전 생성 기록·상업 이용 및 재배포 조건 확인, 일부 텍스처의 원본 워터마크 보존 및 표시 조건 점검. |
 | 백십자 팩션 문장 `public/assets/crests/white.png` | 프로젝트 소유자 제공 생성 이미지 A안 (개별 생성 ID·요금제 미확인) | 원본 시안에서 선택 문장 분리 및 투명 PNG 변환. 출시 전 생성 기록·상업 이용 및 재배포 조건 확인 필요. |
+| 은고개 가문 문장 `public/assets/crests/alpine.png` | 프로젝트 소유자 제공 생성 이미지 C안 (개별 생성 ID·요금제 미확인) | 원본 시안에서 선택 문장 분리 및 투명 PNG 변환. 출시 전 생성 기록·상업 이용 및 재배포 조건 확인 필요. |
 | public/models/ GLB 16개 | Tripo AI Pro | 생성 기록 및 사용한 원본 이미지의 권리 확인. [약관](https://www.tripo3d.ai/terms) |
 | 메인 화면 main_menu.webp | ChatGPT 무료 | 생성 기록 보관. [약관](https://openai.com/policies/terms-of-use/) |
 | 그 외 일러스트·문장·아이콘 등 | Gemini Plus (소유자 진술 기준; 개별 파일과 예외 확인 필요) | 생성 기록 보관. [약관](https://policies.google.com/terms) |
