@@ -291,7 +291,7 @@ export const BATTLE = {
   waveNotice: 10, // the next wave's grave and count show this long before it rises
   mistLingers: 3, // and hangs about this long after
   chargeHitMul: 2, // a charger's first blow (riders: every blow after a run-up on flat ground)
-  chargeRun: 12, // mounted: four hex spacings of uninterrupted forward movement
+  chargeRun: 10.5, // mounted: three and a half hex spacings of uninterrupted forward movement
   footChargeRun: 3, // keep the existing recharging infantry rule
   chargeTurn: Math.PI / 3, // a turn of 60 degrees breaks the run-up
   chargeCall: 7, // a rider at full gallop this close to the foe it rides at is called out as charging
