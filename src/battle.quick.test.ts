@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { newArmy } from './army.ts';
 import { makeIsland } from './island.ts';
-import { startBattle, step, tileAt, order, modeState, holdGround, stop, hurt, type Unit } from './battle.ts';
+import { startBattle, step, tileAt, order, modeState, holdGround, stop, hurt, attack, mountedCharging, type Unit } from './battle.ts';
 import { BATTLE, UNITS } from './data.ts';
 
 test('quick battle smoke: a battle initializes and advances without invalid unit state', () => {
@@ -194,4 +194,29 @@ test('swordbow slings its bow before melee, holds sword near the threshold, and 
   let shots=0;
   for(let i=0;i<10;i++){ const ev=tick(4); assert.ok(!ev.some(e=>e.type==='attack')); shots+=ev.filter(e=>e.type==='shoot').length; }
   assert.ok(shots>0); assert.equal(u.citadelSword,false);
+});
+
+test('mounted charge requires two actual continuous flat hex spacings and resets on stop, turn or stun', () => {
+  const b = startBattle(makeIsland(21,'plain'), newArmy(1,['lancer'],21),21);
+  b.nextWave=Infinity;
+  for(const t of b.island.tiles.values()) Object.assign(t,{h:0,ramp:-1,wall:false,tree:false,rock:false,mud:false});
+  const r=b.units.find(u=>u.kind==='lancer')!;
+  const pos=(u: Unit,x:number,z:number)=>{u.x=x;u.z=z;u.tile=tileAt(b,x,z)!;};
+  pos(r,-6,0); r.rising=0;
+  const foe={...r,id:991,kind:'skeleton',side:'enemy',stun:1e9,hero:false,hp:10000,maxHp:10000,fallen:false,run:undefined} as Unit;
+  pos(foe,5,0); b.units=[r,foe]; b.rand=()=>.1;
+  attack(b,[r.id],foe);
+  let called=0;
+  for(let i=0;i<100 && !mountedCharging(r);i++){step(b,.05);called+=b.events.filter(e=>e.type==='charging').length;b.events.length=0;}
+  assert.ok(mountedCharging(r));assert.ok(r.run!>=6);assert.equal(called,1);
+  stop(b,[r.id]); assert.equal(r.run,0); assert.equal(mountedCharging(r),false);
+  pos(r,-6,0); attack(b,[r.id],foe);
+  for(let i=0;i<100 && (r.run??0)<6;i++)step(b,.05);
+  assert.ok(r.run!>=6);
+  order(b,[r.id],{x:-9,z:0});step(b,.05);
+  assert.ok(r.run!<1,'reversal starts a fresh run');
+  r.stun=1;step(b,.05);assert.equal(r.run,0);
+  r.stun=0;pos(r,-6,0);attack(b,[r.id],foe);b.events=[];
+  for(let i=0;i<120 && !b.events.some(e=>e.type==='attack'&&e.id===r.id);i++)step(b,.05);
+  assert.ok(b.events.some(e=>e.type==='attack'&&e.id===r.id&&e.charge));assert.equal(r.run,0);
 });

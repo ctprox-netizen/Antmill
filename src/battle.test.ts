@@ -1690,7 +1690,9 @@ test('돌격: a rider galloping in on a foe is called out once', () => {
   const r = b.units.find((u) => u.kind === 'lancer')!;
   const foe = { ...r, id: 990, side: 'enemy', kind: 'skeleton', hero: false, hp: 999, maxHp: 999, fallen: false } as Unit;
   b.units.push(foe);
-  foe.x = r.x + 9; foe.z = r.z; foe.tile = r.tile;
+  for (const t of b.island.tiles.values()) Object.assign(t,{h:0,ramp:-1,wall:false,tree:false,rock:false,mud:false});
+  r.x=-6; r.z=0; r.tile=tileAt(b,r.x,r.z)!;
+  foe.x=5; foe.z=0; foe.tile=tileAt(b,foe.x,foe.z)!; foe.stun=1e9;
   const calls: number[] = [];
   for (let t = 0; t < 6 && !calls.length; t += 0.05) { b.events.length = 0; order(b, [r.id], foe); step(b, 0.05); for (const e of b.events) if (e.type === 'charging') calls.push(e.id); }
   assert.deepEqual(calls, [r.id], 'called once, for the rider');

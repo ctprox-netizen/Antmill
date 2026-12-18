@@ -1,3 +1,4 @@
+import * as THREE from 'three';
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { Figure } from './figure.ts';
@@ -156,4 +157,42 @@ test('heavy contact stays synchronized and one-handed or dual weapons do not use
   crossbow.setCitadelWeapon(.5);crossbow.update(.016,false,true);
   assert.equal(crossbow.root.getObjectByName('grip-fore-left')!.visible,false);
   crossbow.dispose();
+});
+
+test('mounted lance stays forward during the real charge and returns upright when it ends', () => {
+  for(const kind of ['lancer','knight','boneRider','horseScout','desertCavalry'] as UnitKind[]){
+    const f=new Figure(kind), lance=f.root.getObjectByName('mounted-lance')!;
+    assert.ok(lance,kind);
+    const axis=()=>new THREE.Vector3(0,1,0).applyQuaternion(lance.getWorldQuaternion(new THREE.Quaternion()));
+    for(let i=0;i<25;i++)f.update(.016,true,true,true);
+    assert.ok(axis().z>.9,kind+' forward');
+    for(let i=0;i<40;i++)f.update(.016,false,false,false);
+    assert.ok(axis().y>.95,kind+' upright');f.dispose();
+  }
+});
+test('archers grip the center with a drawn nock, then release the held arrow', () => {
+  for(const kind of ['hunter','longbow','marksman','horseArcher','heroBow','archerSkel','bowSkel','wraithArcher','swordbow'] as UnitKind[]){
+    const f=new Figure(kind), bow=f.root.getObjectByName(kind==='swordbow'?'swordbow-bow':'held-bow')!;
+    const arrow=f.root.getObjectByName('nocked-arrow')!, hand=f.root.getObjectByName('grip-hand-left')!;
+    assert.ok(bow&&arrow&&hand,kind);
+    f.prepare(.035,true);f.update(.016,false,true);
+    assert.ok(arrow.visible,kind);
+    const pos=()=>new THREE.Vector3();
+    assert.ok(bow.getWorldPosition(pos()).distanceTo(hand.getWorldPosition(pos()))<.001,kind+' left grip');
+    const dir=new THREE.Vector3(0,0,1).applyQuaternion(arrow.getWorldQuaternion(new THREE.Quaternion()));
+    assert.ok(dir.z>.94,kind+' forward');
+    f.shoot(true);f.update(.016,false,true);assert.equal(arrow.visible,false,kind);f.dispose();
+  }
+});
+test('dual wielders use both arms in shuffled pairs', () => {
+  for(const kind of ['berserker','axethrower','bladedancer','ghoul','berserkRaider','warmonger','twinScimitar'] as UnitKind[]){
+    const f=new Figure(kind);
+    // Only genuine dual-wield specs use the paired hand selector.
+    const weapon=(f as any).spec.weapon;
+    assert.ok(['axes','daggers','scimitars'].includes(weapon),kind);
+    for(let i=0;i<4;i++){
+      f.attack();const a=(f as any).strikeHand;f.attack();const b=(f as any).strikeHand;
+      assert.notEqual(a,b,kind);
+    } f.dispose();
+  }
 });

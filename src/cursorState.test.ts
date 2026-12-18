@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { resolveCursor, nativeCursor, type CursorState } from './cursorState.ts';
+import { resolveCursor, nativeCursor, cursorImageSource, CURSOR_HOTSPOTS, type GameCursor, type CursorState } from './cursorState.ts';
 
 const state: CursorState = { loading:false, nativeDrag:false, gesture:'none', ui:'none', field:true, selected:true, aim:null, ground:true, foe:false, ally:false, rangedOnly:false };
 const shape = (s: Partial<CursorState>) => resolveCursor({...state,...s});
@@ -38,6 +38,11 @@ test('gesture cursor resets immediately when a drag ends or is cancelled', () =>
   assert.equal(shape({nativeDrag:false,gesture:'none',field:false}),'iron-arrow');
 });
 test('cursor asset paths and hotspots are the same for project Pages builds and Windows', () => {
-  assert.equal(nativeCursor('./','move'),'url("./assets/cursors/move.png") 16 16, move');
-  assert.equal(nativeCursor('/Antmill/','sword'),'url("/Antmill/assets/cursors/sword.png") 1 1, crosshair');
+  assert.ok(nativeCursor('./','move').endsWith('url("./assets/cursors/move.png") 16 16, move'));
+  assert.ok(nativeCursor('/Antmill/','sword').endsWith('url("/Antmill/assets/cursors/sword.png") 1 1, crosshair'));
+  for (const k of Object.keys(CURSOR_HOTSPOTS) as GameCursor[]) {
+    const uri=cursorImageSource(k), png=Buffer.from(uri.split(',')[1],'base64');
+    assert.equal(png.readUInt32BE(16),32); assert.equal(png.readUInt32BE(20),32);
+    assert.ok(nativeCursor('./',k).startsWith('url("data:image/png;base64,'));
+  }
 });
