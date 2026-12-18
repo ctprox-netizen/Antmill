@@ -60,3 +60,13 @@ test('white cross encounter recruits local retainer when there is space',()=>{
   assert.ok(a.soldiers.some(s=>s.kind==='alpineRetainer'));
   assert.equal(canChoose(a,p,0),false);
 });
+
+test('white cross commander stays behind the pike and bolt ranks at entry',()=>{
+  const a=newArmy(1,['spearman'],88);enableDeveloperArmy(a);developerChapter(a,3,'white');
+  const b=startBattle(makeIsland(88,'openfield'),a,88,false,false,undefined,{waves:[['whitePike','whiteXbow','whiteBanner','whiteHalberd','whitePike']],tiers:[[2,1,2,2,2]]});
+  b.nextWave=0;step(b,.01);
+  const men=b.units.filter(u=>u.side==='enemy'),lead=men.find(u=>u.leader)!;
+  assert.equal(lead.kind,'whiteBanner');
+  assert.ok(men.filter(u=>u!==lead).every(u=>u.slot!.f>lead.slot!.f));
+  assert.ok(men.some(u=>u.id===b.bands![0].leader&&UNITS[u.kind].pikeRank));
+});

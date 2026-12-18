@@ -760,7 +760,7 @@ export const MORALE = {
   breaking: 20, // 동요: the badly hurt fall back to camp unless told otherwise
   breakHp: 0.3,
   heroReach: 4, // near a hero a soldier feels it one step less
-  daze: 3, dazeReach: 4, dazeTake: 1.2, // a wave's leader down: those of its wave close by stop short, and are easier to hit
+  daze: 1.5, dazeReach: 4, dazeTake: 1.2, // a wave's leader down: those of its wave close by stop short, and are easier to hit
   pennant: 20, // 부대 깃발: starts this much higher (above 100)
   psalter: 0.7, // 기도서: losses weigh this much
   trophy: 5, // 해골 전리품: more for every leader felled

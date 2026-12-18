@@ -25,7 +25,8 @@ export interface Unit {
   form?: Formation; // 진형 (allies' soldiers)
   squad?: number; // 부대 (allies: every soldier and hero)
   look?: number; // a hero's colour (HERO_LOOKS)
-  leader?: boolean; // the dead: its wave's 우두머리; when it falls those of its wave close by stop short
+  leader?: boolean; // a wave commander: death dazes nearby wave members
+  rearGroup?: number; // the actual entry group a commander follows, separate from other landings
   wave?: number; // the dead: which wave it rose with
   dazeUntil?: number; // the dead: stopped short (멈칫) and easier to hit until then
   marked?: boolean; // 주술사 사냥: one of the shamans to hunt
@@ -752,32 +753,65 @@ export function startSkirmish(island: Island, army: Army, seed: number, edge = 1
   return b;
 }
 
-/** 북방 진형: a square of the wave's men, melee in front and shooters behind, its leader at the centre of the front rank. */
-function formBand(b: Battle, wave: number, men: Unit[], dir: number) {
-  const leader = (b.realm === 'white' ? men.find(u=>UNITS[u.kind].pikeRank) : undefined) ?? men.find((u) => u.leader) ?? men[0];
-  const rank = (u: Unit) => UNITS[u.kind].ranged ? 2 : b.realm === 'white' && UNITS[u.kind].pikeRank ? 0 : 1;
-  const order = [...men].sort((p, q) => rank(p)-rank(q));
-  order.splice(order.indexOf(leader), 1);
-  const cols = Math.ceil(Math.sqrt(men.length));
-  order.splice(Math.floor((cols - 1) / 2), 0, leader); // the front rank's middle
-  order.forEach((u, k) => {
-    const row = Math.floor(k / cols), inRow = Math.min(cols, order.length - row * cols);
-    u.slot = { f: -row * RAID.gap, s: ((k % cols) - (inRow - 1) / 2) * RAID.gap };
-    u.band = wave;
+/** A commander is distinct from the ordinary soldier guiding the front rank. */
+const commander = (u:Unit) => !!(u.leader || u.captain || u.gen);
+function rearOrder(b:Battle,men:Unit[]) {
+  const rank=(u:Unit)=>UNITS[u.kind].ranged?2:
+    (UNITS[u.kind] as {pikeRank?:boolean}).pikeRank?0:1;
+  const regular=men.filter(u=>!commander(u)).sort((p,q)=>rank(p)-rank(q));
+  const chiefs=men.filter(commander).sort((p,q)=>Number(!!p.gen)-Number(!!q.gen)||Number(!!p.captain)-Number(!!q.captain));
+  return {regular,chiefs};
+}
+/** Rows: ordinary troops occupy the vanguard and shooters the middle, all
+ * commanders have a separate rearmost rank, even when the last row was short. */
+function rearRows(b:Battle,men:Unit[]) {
+  const {regular,chiefs}=rearOrder(b,men),cols=Math.max(1,Math.ceil(Math.sqrt(men.length)));
+  const slots=new Map<Unit,{f:number;s:number}>();
+  const assign=(us:Unit[],start:number)=>us.forEach((u,k)=>{
+    const row=Math.floor(k/cols),count=Math.min(cols,us.length-row*cols);
+    slots.set(u,{f:-(start+row)*RAID.gap,s:((k%cols)-(count-1)/2)*RAID.gap});
   });
-  // Inland companies start in their assigned slots, not in a pile at the entry point.
-  if (b.island.continental && leader.entryAt !== undefined) {
-    const p = toWorld(b.island.graves[leader.entryAt]), F = { x: Math.sin(dir), z: Math.cos(dir) };
-    for (const u of men) {
-      const f = u.slot!.f - leader.slot!.f, s = u.slot!.s - leader.slot!.s;
-      const x = p.x + F.x*f + F.z*s, z = p.z + F.z*f - F.x*s;
-      const t = tileAt(b, x, z);
-      if (t && !t.wall) { u.x=x; u.z=z; u.tile=t; }
-      u.facing = dir;
-    }
+  assign(regular,0);
+  const minor=chiefs.filter(u=>!u.gen),bosses=chiefs.filter(u=>u.gen),rear=Math.ceil(regular.length/cols);
+  assign(minor,rear);assign(bosses,rear+Math.ceil(minor.length/cols));
+  return slots;
+}
+/** At entry, choose a traversable formation footprint (shift inland when the
+ * rear would be over the shore). On very cramped terrain sort the existing
+ * legitimate spawn points so the commanders still get the rearmost places. */
+function stageRear(b:Battle,men:Unit[],at:Tile,dir:number,slots=rearRows(b,men)) {
+  if(men.length<2)return;
+  const F={x:Math.sin(dir),z:Math.cos(dir)},S={x:F.z,z:-F.x},p=toWorld(at);
+  const depth=Math.max(...[...slots.values()].map(s=>-s.f));
+  const accessible=new Set( [at] ),queue=[at];
+  for(let i=0;i<queue.length;i++){
+    const t=queue[i];for(const n of steps(b.island,t))if(!accessible.has(n)&&dist(n,at)<=Math.ceil(depth/2)+3){accessible.add(n);queue.push(n);}
   }
-  const ashore = Math.max(...men.map((u) => u.rising));
-  (b.bands ??= {})[wave] = { formed: true, leader: leader.id, dir, until: b.t + ashore + (b.boss ? RAID.bossHoldMax : RAID.holdMax), held: 0 };
+  const valid=(x:number,z:number)=>{
+    const t=tileAt(b,x,z);
+    return !!t&&accessible.has(t)&&!t.wall&&!t.tree&&t.ramp<0&&t.h===at.h&&clearOfCliffs(b,t,x,z)
+      && !solidsNear(b,x,z).some(o=>Math.hypot(x-o.x,z-o.z)<o.r+BATTLE.unitRadius);
+  };
+  for(const shift of [0,depth*.5,depth,depth+1,depth+2]){
+    const spots=men.map(u=>{const s=slots.get(u)!;return {x:p.x+F.x*(s.f+shift)+S.x*s.s,z:p.z+F.z*(s.f+shift)+S.z*s.s};});
+    if(!spots.every(q=>valid(q.x,q.z)))continue;
+    men.forEach((u,i)=>{Object.assign(u,spots[i]);u.tile=tileAt(b,u.x,u.z)!;u.facing=dir;});
+    return;
+  }
+  const proj=(u:{x:number;z:number})=>u.x*F.x+u.z*F.z;
+  const places=men.map(u=>({x:u.x,z:u.z,tile:u.tile})).sort((a,c)=>proj(c)-proj(a));
+  const {regular,chiefs}=rearOrder(b,men);
+  [...regular,...chiefs].forEach((u,i)=>{Object.assign(u,places[i]);u.facing=dir;});
+}
+/** The ordinary front guide controls movement; the actual commander stays rear. */
+function formBand(b: Battle, wave: number, men: Unit[], dir: number, preserveSpawn=false) {
+  const {regular}=rearOrder(b,men);
+  const guide=regular[0]??men[0],slots=rearRows(b,men);
+  for(const u of men){u.slot=slots.get(u)!;u.band=wave;}
+  const entry=guide.entryAt??guide.landAt;
+  if(entry!==undefined&&!preserveSpawn)stageRear(b,men,b.island.graves[entry],dir,slots);
+  const ashore=Math.max(...men.map(u=>u.rising));
+  (b.bands??={})[wave]={formed:true,leader:guide.id,dir,until:b.t+ashore+(b.boss?RAID.bossHoldMax:RAID.holdMax),held:0};
 }
 
 /** The square breaks: every man of it charges, the leader crying it. */
@@ -868,7 +902,7 @@ function rise(b: Battle) {
     if (inland) u.entryAt = at;
     if (boats) u.landAt = at;
     u.facing = Math.atan2(c.x - u.x, c.z - u.z);
-    u.wave = b.wave;
+    u.wave = b.wave; u.rearGroup = b.wave * 100 + at;
     b.events.push({ type: 'rise', id: u.id });
   });
   // 적 전술: the wave's heaviest fighters swing wide; its quickest run for the shooters
@@ -880,13 +914,22 @@ function rise(b: Battle) {
   const risen = b.units.filter((u) => u.wave === b.wave && !u.gen && !u.captain);
   const rank = (u: Unit) => (u.kind === 'shaman' || UNITS[u.kind].herald ? 1e6 : 0) + u.tier * 1e3 + u.maxHp;
   if (risen.length >= 2) risen.reduce((a, u) => (rank(u) > rank(a) ? u : a)).leader = true;
-  if ((inland || (boats && !b.shrine && b.goal !== 'hunt')) && risen.length >= 2) {
-    if (points.length === 1) formBand(b, b.wave, risen, Math.atan2(c.x - toWorld(g).x, c.z - toWorld(g).z));
-    else if (inlandRealm(b.realm)) for (const [i, at] of points.entries()) {
-      const men = risen.filter((u) => u.entryAt === at);
-      if (men.length < 2) continue;
-      const p = toWorld(b.island.graves[at]);
-      formBand(b, 1000 + b.wave * 10 + i, men, Math.atan2(c.x - p.x, c.z - p.z));
+  // A separate entry has its own rear. Bosses remain free to use their special
+  // attacks; they and elite captains still physically arrive behind escorts.
+  for(const [i,at] of points.entries()){
+    const group=b.units.filter(u=>u.side==='enemy'&&u.wave===b.wave&&u.rearGroup===b.wave*100+at);
+    if(!group.length)continue;
+    const pos=toWorld(b.island.graves[at]),dir=Math.atan2(c.x-pos.x,c.z-pos.z);
+    if(boats){
+      const times=group.map(u=>u.rising).sort((a,b)=>a-b);
+      const {regular,chiefs}=rearOrder(b,group);
+      [...regular,...chiefs].forEach((u,k)=>u.rising=times[k]); // ordinary soldiers disembark first
+    }
+    if(group.some(commander))stageRear(b,group,b.island.graves[at],dir);
+    const men=group.filter(u=>!u.gen);
+    if((inland||(boats&&!b.shrine&&b.goal!=='hunt'))&&men.length>=2&&(points.length===1||inland)){
+      // If a boss is present, preserve the full group's rear spawn footprint.
+      formBand(b,points.length===1?b.wave:1000+b.wave*10+i,men,dir,group.some(u=>u.gen));
     }
   }
   b.wave++;
@@ -1309,6 +1352,35 @@ function citadelWeapon(b: Battle, u: Unit): Unit | null {
   return near;
 }
 
+/** After a formation breaks, a wave leader/captain advances behind its own
+ * troops instead of sprinting through them. A flanking attacker in reach may
+ * still be fought; when all escorts fall, normal combat resumes. */
+function commandEscorts(b:Battle,u:Unit) {
+  return u.rearGroup===undefined?[]:b.units.filter(o=>o!==u&&o.side==='enemy'&&alive(o)&&!commander(o)&&o.rearGroup===u.rearGroup&&o.rising<=0);
+}
+function rearCommand(b:Battle,u:Unit,dt:number) {
+  if(u.side!=='enemy'||u.gen||u.home||(!u.leader&&!u.captain))return false;
+  const escort=commandEscorts(b,u);
+  if(!escort.length)return false;
+  const enemies=b.units.filter(o=>o.side==='ally'&&alive(o)&&o.rising<=0).sort((a,c)=>d2(a,u)-d2(c,u));
+  const threat=enemies[0];if(!threat)return false;
+  const contact=enemies.find(o=>inReach(u,o,b));
+  if(contact){u.foe=contact;strike(b,u,contact);return true;}
+  const mid={x:escort.reduce((x,o)=>x+o.x,0)/escort.length,z:escort.reduce((z,o)=>z+o.z,0)/escort.length};
+  const len=d2(threat,mid)||1,fx=(threat.x-mid.x)/len,fz=(threat.z-mid.z)/len;
+  const projection=(o:{x:number;z:number})=>(o.x-mid.x)*fx+(o.z-mid.z)*fz;
+  const rear=Math.min(...escort.map(projection))-1.3;
+  const aim={x:mid.x+fx*rear,z:mid.z+fz*rear};
+  u.foe=null;
+  if(d2(u,aim)>.55){
+    const tile=tileAt(b,aim.x,aim.z);
+    if(tile&&!tile.wall&&clearOfCliffs(b,tile,aim.x,aim.z)){
+      u.facing=Math.atan2(threat.x-u.x,threat.z-u.z);moveTo(b,u,aim,dt);
+    } // no place farther back: hold, never walk through the screen to reach the target
+  }
+  return true;
+}
+
 function act(b: Battle, u: Unit, dt: number) {
   if (u.rising > 0) { u.rising -= dt; return; }
   if (u.stun > 0) { resetMountedRun(u); if (u.wheelPhase) endEnemyWheel(b,u,true); u.stun -= dt; if (u.gen) u.gen.windUntil = 0; return; } // a stunned general drops its swing
@@ -1341,6 +1413,7 @@ function act(b: Battle, u: Unit, dt: number) {
     if (d2(u, u.home) > 0.5) moveTo(b, u, u.home, dt);
     return;
   }
+  if (rearCommand(b,u,dt)) return;
   // Only hostile cavalry may autonomously pass through and wheel for a fresh charge.
   if (u.side === 'enemy' && u.wheelPhase && enemyWheel(b,u,dt)) return;
   // 오두막: one of the dead with a hut close and no one living closer turns aside to burn it
@@ -1696,7 +1769,7 @@ function endEnemyWheel(b:Battle,u:Unit,failed:boolean){
   resetMountedRun(u);u.foe=null;u.engagedFoe=undefined;u.lostFoe=undefined;u.think=0;
 }
 function beginEnemyWheel(b:Battle,u:Unit,o:Unit,charged:boolean){
-  if(u.side!=='enemy'||u.wheelPhase||(u.wheelRetryAt??0)>b.t||u.tile.ramp>=0||u.stun>0||u.home)return;
+  if(u.side!=='enemy'||u.wheelPhase||(u.wheelRetryAt??0)>b.t||u.tile.ramp>=0||u.stun>0||u.home||((u.leader||u.captain)&&commandEscorts(b,u).length))return;
   const pass=charged?wheelPoint(b,u,o,true):null;
   if(pass){setEnemyWheel(b,u,o,'pass',pass);u.meleeRecoveryUntil=b.t;return;}
   const turn=wheelPoint(b,u,o,false);
@@ -2299,11 +2372,11 @@ function horn(b: Battle, u: Unit, ships = false) {
   const g = ships ? b.island.graves[Math.floor(b.rand() * b.island.graves.length)] : b.island.graves.reduce((best, t) => (d2(u, toWorld(t)) < d2(u, toWorld(best)) ? t : best));
   const inland = inlandRealm(b.realm), sea = ships && !inland;
   genEvent(b, u, sea ? 'ships' : 'horn');
-  const crew: Unit[] = [];
+  const crew: Unit[] = [], rearGroup=1000000+b.nextId;
   (ships ? bossKit(u.kind).shipCrew : REALMS[b.realm].guards).forEach((named, i) => {
     const kind = foeAt(named, G.hornTier, b.rand);
     const n = addUnit(b, 'enemy', kind, g, false, 0, foePower(kind, G.hornTier) * FOES.might);
-    n.tier = G.hornTier;
+    n.tier = G.hornTier; n.rearGroup=rearGroup;
     place(b, n, n.x + Math.cos(i * 2.4) * 0.4, n.z + Math.sin(i * 2.4) * 0.4);
     n.rising = inland ? 0 : sea ? RAID.sail + i * RAID.disembark + RAID.wade : 1.2;
     if (inland) n.entryAt = b.island.graves.indexOf(g);
@@ -2312,7 +2385,11 @@ function horn(b: Battle, u: Unit, ships = false) {
     b.events.push({ type: 'rise', id: n.id });
     crew.push(n);
   });
-  if ((inland || ships) && b.boss && crew.length >= 2) { crew[0].leader = true; const at = toWorld(g); formBand(b, 100 + (u.gen?.ships ?? 0), crew, Math.atan2(c.x - at.x, c.z - at.z)); } // the boat's crew lands in rank too
+  if ((inland || ships) && b.boss && crew.length >= 2) {
+    crew[0].leader = true;
+    if(sea) { const times=crew.map(n=>n.rising).sort((a,b)=>a-b); const {regular,chiefs}=rearOrder(b,crew); [...regular,...chiefs].forEach((n,i)=>n.rising=times[i]); }
+    const at = toWorld(g); formBand(b, 100 + (u.gen?.ships ?? 0), crew, Math.atan2(c.x - at.x, c.z - at.z));
+  } // the boat's crew lands in rank too
   if (sea) b.events.push({ type: 'land', grave: b.island.graves.indexOf(g), sail: RAID.sail });
 }
 
@@ -2463,6 +2540,7 @@ function fell(b: Battle, o: Unit, by: Unit) {
   else if (lead) shake(b, MORALE.leaderKill + (rel(b, 'trophy') ? MORALE.trophy : 0));
   else if (by.hero) shake(b, MORALE.heroKill);
   // the dead falter: those of a leader's wave close by, or all of them when a captain falls
+  if (o.leader && o.band!==undefined) breakBand(b,o.band);
   if (o.leader || o.captain)
     for (const u of b.units) if (alive(u) && u.side === 'enemy' && !u.gen && !u.captain && u.rising <= 0 && (o.captain || (u.wave === o.wave && d2(u, o) <= MORALE.dazeReach))) {
       u.stun = Math.max(u.stun, MORALE.daze);
