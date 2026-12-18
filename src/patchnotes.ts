@@ -2,6 +2,9 @@
 export interface PatchNote { v: string; d: string; items: string[] } // d: the day it shipped (KST, YYYY-MM-DD): the notes are tabbed by day
 
 export const PATCH_NOTES: PatchNote[] = [
+  { v: '0.182.5', d: '2026-12-18', items: [
+    '해안 징집병 1종의 머리·몸통 사이에 2개 뼈와 가중치가 적용된 목 연결 메시를 시험 적용. 기존 모델·전투 동작 유지.',
+  ] },
   { v: '0.182.4', d: '2026-12-18', items: [
     '전투 대상·공격 이동·이동·순찰·위치 사수·드래그 상태별 마우스 커서 전환 개선.',
     '마우스를 움직이지 않아도 유닛 이동·카메라·화면 전환에 따라 자동 갱신. 비활성 UI와 잘못된 대상의 금지 표시 및 커서 고정 방지.',
