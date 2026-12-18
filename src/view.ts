@@ -46,6 +46,7 @@ interface UnitView {
   last: THREE.Vector3;
   gone: number; // seconds since it fell
   y: number;
+  groundSample?: { x: number; z: number; tile: Tile; height: number }; // static terrain, reused when standing still
   speed: number; // smoothed ground speed, so a shove doesn't flick the run animation on and off
   running: boolean;
   fallV?: number; // falling speed, when it went over an edge
@@ -647,7 +648,11 @@ export class View {
         if (lying > BODY.goneAt || v.root.position.y < -3) { this.scene.remove(v.root); v.root.visible = false; }
         continue;
       }
-      const target = u.tile ? standAt(b.island, u.x, u.z, u.tile) : groundAt(b.island, u.x, u.z);
+      const cached = v.groundSample;
+      const target = cached && cached.x === u.x && cached.z === u.z && cached.tile === u.tile
+        ? cached.height : (u.tile ? standAt(b.island, u.x, u.z, u.tile) : groundAt(b.island, u.x, u.z));
+      if (!cached || cached.x !== u.x || cached.z !== u.z || cached.tile !== u.tile)
+        v.groundSample = { x: u.x, z: u.z, tile: u.tile, height: target };
       if (target < v.y - 0.3 || (v.fallV ?? 0) > 0) { // a drop (off a cliff): it falls, it doesn't glide
         v.fallV = (v.fallV ?? 0) + BODY.g * dt;
         v.y = Math.max(target, v.y - v.fallV * dt);
@@ -657,8 +662,13 @@ export class View {
       else { const k = Math.min(1, dt * 12); v.sx += (u.x - v.sx) * k; v.sz += (u.z - v.sz) * k; }
       v.root.position.set(v.sx, v.y, v.sz);
       // the nearest foe: near enough (or a wave about to rise) and it stands ready; standing still, it turns to watch it
-      let near: Unit | null = null, nd = Infinity;
-      for (const o of up) if (o.side !== u.side) { const d = Math.hypot(o.x - u.x, o.z - u.z); if (d < nd) { nd = d; near = o; } }
+      let near: Unit | null = null, nd = 12;
+      for (const o of up) if (o.side !== u.side) {
+        const dx = o.x - u.x, dz = o.z - u.z;
+        if (dx * dx + dz * dz > nd * nd) continue;
+        const d = Math.hypot(dx, dz);
+        if (d < nd) { nd = d; near = o; }
+      }
       v.fig.alert = nd < 9 || (waveSoon && u.side === 'ally') ? 1 : 0;
       const watching = !v.running && near && nd < 12 && !(u.foe && !u.foe.fallen);
       let dyaw = (watching ? Math.atan2(near!.x - u.x, near!.z - u.z) : u.facing) - v.root.rotation.y;
@@ -828,7 +838,7 @@ export class View {
     }
     this.camera.lookAt(this.focus);
     this.renderer.render(this.scene, this.camera);
-    this.drawTags();
+    this.drawTags(real);
   }
 
   private updateFinisher(real: number) {
@@ -852,11 +862,19 @@ export class View {
   }
 
   /** Health bars: with numbers over hurt allies, a thin red line over hurt enemies. Bars that would overlap are stacked upward. */
-  private drawTags() {
+  private drawTags(real: number) {
+    // The overlay belongs to the HUD; don't project/lay out invisible labels behind menus.
+    if (this.overlay.parentElement?.hidden) {
+      for (const t of this.tags.values()) t.el.remove();
+      this.tags.clear();
+      for (const p of this.pops) p.el.remove();
+      this.pops = [];
+      return;
+    }
     const b = this.b!;
     const r = this.canvas.getBoundingClientRect();
     this.pops = this.pops.filter((p) => {
-      p.t += 1 / 60;
+      p.t += real;
       if (p.t > 1.4) { p.el.remove(); return false; }
       const q = new THREE.Vector3(p.v.root.position.x, p.v.y + 1.5 + p.t * 0.5, p.v.root.position.z).project(this.camera);
       p.el.style.transform = `translate(${((q.x + 1) / 2) * r.width}px, ${((1 - q.y) / 2) * r.height}px) translate(-50%, -100%)`;

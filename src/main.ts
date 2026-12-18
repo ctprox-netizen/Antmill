@@ -3846,7 +3846,8 @@ function frame(now: number) {
     if (!keysMenu.hidden) { keysMenu.hidden = true; }
     if (document.pointerLockElement) document.exitPointerLock(); // off the field the real pointer is back (fullscreen stays)
   }
-  view.frame(real * (fighting ? scale : demo ? BATTLE.tempo * held : 1), real);
+  // The battle canvas is CSS-hidden during roster setup; render only its visible preview.
+  if (fighting || demo || $('setup').hidden) view.frame(real * (fighting ? scale : demo ? BATTLE.tempo * held : 1), real);
   // Moving units, camera motion and screen changes can change the target without any mouse motion.
   if (!cursorUpdateQueued && hasMouse() && now - lastCursorUpdate >= 90 && (mouse.in || locked())) updateGameCursor();
   if (codexDetailClose || !$('begin').hidden || !$('setup').hidden) preview.frame(real);

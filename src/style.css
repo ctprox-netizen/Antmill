@@ -4452,6 +4452,7 @@ button { font-weight: 600; letter-spacing: -0.02em; }
 [data-ui="wood"] #hud #rot-r { background-image: url('/assets/ui/i-rot-r.webp'); }
 [data-ui="wood"] #hud #mute { background-image: url('/assets/ui/i-sound.webp'); }
 [data-ui="wood"] #hud #mute.off { background-image: url('/assets/ui/i-mute.webp'); }
+[data-ui="wood"] #hud #battle-settings { background-image: url('/assets/ui/i-cog.webp'); }
 [data-ui="wood"] #hud #keyboard-help { background-image: url('/assets/ui/i-help.webp'); }
 [data-ui="wood"] #hud #pause { background-image: url('/assets/ui/i-pause.webp'); }
 [data-ui="wood"] #hud #pause.on { background-image: url('/assets/ui/i-play.webp'); }
