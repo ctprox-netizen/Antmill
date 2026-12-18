@@ -155,7 +155,7 @@ test('developer chapters generate the selected realm goals, encounters and boss 
   assert.throws(() => developerChapter(a, 3, 'west'));
   enableDeveloperArmy(a);
   const s = a.soldiers[0];
-  for (const chapter of [2,3]) for (const realm of ['north','south','west'] as const) {
+  for (const [chapter, realm] of [[2,'north'],[2,'south'],[2,'west'],[3,'white']] as const) {
     developerChapter(a, chapter, realm);
     assert.equal(a.route.chapter, chapter);
     assert.equal(a.route.realm, realm);

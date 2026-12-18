@@ -7437,3 +7437,6 @@ html.app #hud:has(#boss-bar:not([hidden])) ~ #toast.battle-toast {
 
 /* Illustrations, portraits, icons and event artwork never initiate a browser-native drag. */
 img { -webkit-user-drag:none; user-select:none; }
+
+/* 백십자 산간 지도: terrain parchment placeholder until bespoke illustrations arrive. */
+#map[data-realm="white"] #route.route { background: linear-gradient(rgba(101,129,83,.17),rgba(83,102,60,.14)), url("/assets/map/background-west.webp") center / 100% 100% no-repeat, #dfd8b1; }

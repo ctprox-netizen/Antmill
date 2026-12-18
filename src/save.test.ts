@@ -63,7 +63,7 @@ test('developer saves are isolated, restore free gold and cannot erase regular p
   const money = dev.gold;
   dev.gold -= 999999;
   assert.equal(dev.gold, money);
-  developerChapter(dev, 3, 'west');
+  developerChapter(dev, 3, 'white');
   const villageRow = dev.route.rows.findIndex(row => row.some(p => p.type === 'village'));
   const col = dev.route.rows[villageRow].findIndex(p => p.type === 'village');
   const village = developerJump(dev.route, villageRow, col);
@@ -76,7 +76,7 @@ test('developer saves are isolated, restore free gold and cannot erase regular p
   const loaded = load(store, true)!.army;
   assert.equal(loaded.developerMode, true);
   assert.equal(loaded.route.chapter, 3);
-  assert.equal(loaded.route.realm, 'west');
+  assert.equal(loaded.route.realm, 'white');
   assert.equal(goldText(loaded), '∞');
   loaded.gold = 0;
   assert.equal(loaded.gold, money);

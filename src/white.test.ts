@@ -1,0 +1,62 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { FOE_TREES, UNITS, REALM_ELITES, FIELD_LIST, REALM_EVENTS, PROMOTIONS, realmsForChapter, foeRealm, capsAt, houseOf, ROUTE } from './data.ts';
+import { makeRoute, drawRealm, hostStage } from './route.ts';
+import { newArmy, enableDeveloperArmy, developerChapter, meet, canChoose } from './army.ts';
+import { hostFor, startBattle, step, pikeRankSupported, type Unit } from './battle.ts';
+import { makeIsland } from './island.ts';
+import { Figure } from './figure.ts';
+
+test('white cross roster, chapter pool, and inland hosts are self-contained', () => {
+  const t = FOE_TREES.white;
+  const kinds = [t.zero,t.root,...t.lines.flat(),...t.specials,t.boss];
+  assert.equal(new Set(kinds).size,14);
+  assert.deepEqual(realmsForChapter(1),['dead']);
+  assert.deepEqual(realmsForChapter(2),['north','south','west']);
+  assert.deepEqual(realmsForChapter(3),['white']);
+  assert.equal(houseOf('white'),'alpine');
+  assert.deepEqual(PROMOTIONS.alpineRetainer,['alpineHalberd']);
+  assert.ok(capsAt(3,0).army > capsAt(2,11).army);
+  for(let i=1;i<=10;i++){
+    assert.equal(drawRealm(i,3),'white');
+    const r=makeRoute(i,3);
+    assert.equal(r.rows.length,ROUTE.rows);
+    for(const row of r.rows) for(const p of row){
+      if(p.event && p.event!=='merchant') assert.ok(REALM_EVENTS.white.includes(p.event));
+      if(p.elite) assert.ok(REALM_ELITES.white.includes(p.elite));
+    }
+    for(const f of FIELD_LIST){
+      const host=hostFor(f,hostStage({chapter:3,row:8}),i,false,false,undefined,'white',4);
+      assert.ok(host.waves.flat().every(k=>foeRealm(k)==='white'));
+    }
+  }
+  for(const k of [...kinds,'alpineRetainer','alpineHalberd','alpineGuard'] as const){
+    assert.ok(UNITS[k]);
+    const model=new Figure(k);
+    model.update(.05,true); model.attack(); model.update(.1,false); model.dispose();
+  }
+});
+test('white cross land battle and frontal pike support',()=>{
+  const a=newArmy(1,['spearman'],88);
+  enableDeveloperArmy(a); developerChapter(a,3,'white');
+  const b=startBattle(makeIsland(88,'openfield'),a,88,true);
+  assert.equal(b.realm,'white'); assert.ok(b.island.continental);
+  assert.ok(b.waves.flat().includes('whiteCaptain'));
+  for(let i=0;i<200;i++)step(b,.05);
+  assert.ok(b.units.some(u=>u.side==='enemy'));
+  assert.ok(b.units.every(u=>Number.isFinite(u.x)&&Number.isFinite(u.z)&&Number.isFinite(u.hp)));
+  const sample=b.units.find(u=>u.side==='ally')!;
+  const p=(id:number,x:number,z:number):Unit=>({...sample,id,kind:'whitePike',side:'enemy',x,z,hp:85,fallen:false,stun:0,rising:0,facing:0});
+  const center=p(900,0,0), left=p(901,-1,0),right=p(902,1,0),target={...sample,x:0,z:2};
+  b.units=[center,left,right,target];
+  assert.equal(pikeRankSupported(b,center,target),true);
+  target.z=-2;assert.equal(pikeRankSupported(b,center,target),false);
+  target.z=2;right.fallen=true;assert.equal(pikeRankSupported(b,center,target),false);
+});
+test('white cross encounter recruits local retainer when there is space',()=>{
+  const a=newArmy(1,[],21);enableDeveloperArmy(a);developerChapter(a,3,'white');
+  const p={type:'event' as const,origin:null,field:null,stock:1,lane:0,next:[],event:'whiteDeserters' as const};
+  assert.ok(canChoose(a,p,0));meet(a,p,0);
+  assert.ok(a.soldiers.some(s=>s.kind==='alpineRetainer'));
+  assert.equal(canChoose(a,p,0),false);
+});

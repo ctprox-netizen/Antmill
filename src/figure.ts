@@ -8,13 +8,14 @@ import { makeNeckRig } from './neckRig.ts';
 
 const GOLD = '#e8c14a', STEEL = '#c9ced6', DARK = '#2a2830', WOOD = '#7a5532', SKIN = '#e9c7a0', BONE = '#ede6d6';
 type Helm = 'kettle' | 'great' | 'crest' | 'fur' | 'horned' | 'hood' | 'cap' | 'skull' | 'crown' | 'bare' | 'turban' | 'sallet';
-type Weapon = 'staff' | 'javelins' | 'swordbow' | 'spear' | 'pike' | 'axe' | 'bigaxe' | 'axes' | 'dagger' | 'daggers' | 'bow' | 'longbow' | 'crossbow' | 'sword' | 'greatsword' | 'mace' | 'scimitar' | 'scimitars' | 'warhammer' | 'drum' | 'banner';
+type Weapon = 'staff' | 'javelins' | 'swordbow' | 'spear' | 'pike' | 'axe' | 'bigaxe' | 'axes' | 'dagger' | 'daggers' | 'bow' | 'longbow' | 'crossbow' | 'sword' | 'greatsword' | 'mace' | 'scimitar' | 'scimitars' | 'warhammer' | 'drum' | 'banner' | 'halberd';
 interface Spec { body: string; trim: string; helm: Helm; weapon: Weapon; shield?: 'kite' | 'round' | 'tower' | 'spiked' | 'buckler' | 'rect'; cape?: string; gold?: boolean; size: number; horse?: string; barding?: boolean; plume?: string; house?: string;
   metal?: string; // helm and blade colour, in place of steel (the iron kingdom's blackened iron)
   sash?: string; veil?: string; // 남방: a cloth sash at the waist, a cloth across the face
   tabard?: string; plate?: boolean; // 서방: a surcoat with the kingdom's bar, plate on the shoulders
   light?: boolean; // a light, long-legged desert horse
   hipBlade?: boolean; crescent?: boolean; // 황금 초승달 가문: a curved blade at the hip, the gold crescent on the chest
+  whiteCross?: boolean; // white cross on crimson livery and banners
   backSword?: boolean; // 흑철 성채 가문: a two-handed sword across the back
 }
 
@@ -134,6 +135,23 @@ const SPECS: Record<UnitKind, Spec> = {
   ironPiercer: { body: '#34363c', trim: '#1a1b1f', helm: 'sallet', weapon: 'crossbow', shield: 'rect', cape: '#6a1212', gold: true, size: 0.9, metal: '#2e3036', tabard: '#7a1e1a', plate: true },
   executioner: { body: '#26272c', trim: '#121316', helm: 'great', weapon: 'warhammer', cape: '#4a0e0e', size: 1.0, metal: '#222328', tabard: '#3a0a0a', plate: true },
   standardBearer: { body: '#4c4e55', trim: '#26272c', helm: 'sallet', weapon: 'banner', cape: '#7a1e1a', gold: true, size: 0.78, metal: '#44474e', tabard: '#7a1e1a' },
+  whiteServant: { body:'#8a7861',trim:'#5d4e3e',helm:'cap',weapon:'mace',size:.68 },
+  whiteRecruit: { body:'#8e786b',trim:'#604c3d',helm:'kettle',weapon:'spear',size:.74,whiteCross:true },
+  whiteSpear: { body:'#a3443a',trim:'#6b382e',helm:'kettle',weapon:'spear',size:.78,whiteCross:true },
+  whitePike: { body:'#b8574c',trim:'#57392e',helm:'sallet',weapon:'pike',size:.84,whiteCross:true,plate:true,metal:'#9fa5a5' },
+  whiteVeteranPike: { body:'#687473',trim:'#73342b',helm:'sallet',weapon:'pike',size:.90,whiteCross:true,plate:true,metal:'#b5b9b4',plume:'#eee6d5' },
+  whiteAxe: { body:'#93744b',trim:'#6b382e',helm:'kettle',weapon:'bigaxe',size:.78,whiteCross:true },
+  whiteHalberd: { body:'#a25b47',trim:'#664036',helm:'sallet',weapon:'halberd',size:.85,whiteCross:true,plate:true },
+  whiteVeteranHalberd: { body:'#77828a',trim:'#73312c',helm:'great',weapon:'halberd',size:.91,whiteCross:true,plate:true,metal:'#b9bcb7',plume:'#b7473b' },
+  whiteXbow: { body:'#9a7857',trim:'#714337',helm:'cap',weapon:'crossbow',size:.74,whiteCross:true },
+  whitePavise: { body:'#ad6351',trim:'#6b382e',helm:'kettle',weapon:'crossbow',shield:'tower',size:.80,whiteCross:true },
+  whiteVeteranXbow: { body:'#707c7c',trim:'#6c382f',helm:'sallet',weapon:'crossbow',shield:'tower',size:.86,whiteCross:true,plate:true,metal:'#aeb6b6' },
+  whiteBanner: { body:'#ad433a',trim:'#704036',helm:'sallet',weapon:'banner',cape:'#a33f37',size:.81,whiteCross:true,gold:true },
+  whiteGreatsword: { body:'#7e8a8e',trim:'#73362d',helm:'great',weapon:'greatsword',cape:'#a54035',size:.95,whiteCross:true,plate:true,plume:'#eee6d5' },
+  whiteCaptain: { body:'#b1b4aa',trim:'#a68d52',helm:'sallet',weapon:'halberd',cape:'#aa3e34',size:1.05,whiteCross:true,plate:true,gold:true,plume:'#eee6d5',metal:'#c0c5bd' },
+  alpineRetainer: { body:'#547777',trim:'#314d50',helm:'kettle',weapon:'halberd',cape:'#214d52',size:.80,house:'#dfe4db' },
+  alpineHalberd: { body:'#678584',trim:'#2f5558',helm:'sallet',weapon:'halberd',cape:'#214d52',size:.89,house:'#dfe4db',plate:true,gold:true },
+  alpineGuard: { body:'#a4afad',trim:'#23484d',helm:'great',weapon:'halberd',cape:'#214d52',size:.96,house:'#dfe4db',plate:true,gold:true,plume:'#dfe4db' },
   ironMarshal: { body: '#2a2c32', trim: '#b8902e', helm: 'crown', weapon: 'mace', shield: 'rect', cape: '#7a1414', gold: true, size: 1.08, metal: '#2a2c32', tabard: '#7a1e1a', plate: true },
 };
 /** 설정 · 타격 표시: whether a struck figure glows red for a moment. */
@@ -146,7 +164,7 @@ export const weaponOf = (k: UnitKind): string => SPECS[k].weapon;
 export const kindColor = (k: UnitKind) => SPECS[k].cape ?? null;
 
 const SHOULDER_R = new THREE.Vector3(0.3, 0.62, 0), SHOULDER_L = new THREE.Vector3(-0.3, 0.62, 0);
-const heavyMelee = (w: Weapon) => w === 'greatsword' || w === 'bigaxe' || w === 'warhammer';
+const heavyMelee = (w: Weapon) => w === 'greatsword' || w === 'bigaxe' || w === 'warhammer' || w === 'halberd';
 const poleMelee = (w: Weapon) => w === 'spear' || w === 'pike';
 const bowWeapon = (w: Weapon) => w === 'bow' || w === 'longbow' || w === 'swordbow';
 const dualWeapon = (w: Weapon) => w === 'axes' || w === 'daggers' || w === 'scimitars';
@@ -524,6 +542,16 @@ function build(s: Spec) {
       shape(holder, new THREE.ConeGeometry(0.06, 0.2, 4), s.gold ? GOLD : blade, 0, len - 0.2);
       break;
     }
+    case 'halberd': {
+      const holder = gripWeapon ?? handR;
+      shaft(holder,1.9);
+      shape(holder,new THREE.ConeGeometry(.06,.30,4),blade,0,1.55);
+      const h = shape(holder,new THREE.CylinderGeometry(.23,.23,.045,7,1,false,0,Math.PI),blade,.08,1.24);
+      h.rotation.set(0,Math.PI/2,Math.PI/2);
+      shape(holder,new THREE.ConeGeometry(.065,.24,4),blade,-.13,1.27).rotation.z=Math.PI/2;
+      shape(holder,new THREE.BoxGeometry(.08,.22,.07),blade,0,1.28);
+      break;
+    }
     case 'axe': axe(handR, false); break;
     case 'bigaxe': {
       if (!gripWeapon) { axe(handR, true); break; }
@@ -560,9 +588,13 @@ function build(s: Spec) {
     }
     case 'banner': { // 군기: a tall pole, the kingdom's grey flag with its red bar
       shaft(handR, 2.0);
-      const flag = shape(handR, new THREE.PlaneGeometry(0.5, 0.36), '#55575e', 0.26, 1.48, 0, true);
+      const flag = shape(handR, new THREE.PlaneGeometry(0.5, 0.36), s.whiteCross?'#a33f37':'#55575e', s.whiteCross?0:0.26, 1.48, s.whiteCross ? .25 : 0, true);
       flag.rotation.y = Math.PI / 2;
-      shape(handR, new THREE.PlaneGeometry(0.1, 0.36), s.cape ?? '#7a1e1a', 0.001, 1.48, 0.26, true).rotation.y = Math.PI / 2;
+      if(s.whiteCross) {
+        shape(handR,new THREE.PlaneGeometry(.09,.28),'#eee7d6',.002,1.48,.25,true).rotation.y=Math.PI/2;
+        shape(handR,new THREE.PlaneGeometry(.32,.08),'#eee7d6',.003,1.48,.25,true).rotation.y=Math.PI/2;
+      }
+      if(!s.whiteCross) shape(handR, new THREE.PlaneGeometry(0.1, 0.36), s.cape ?? '#7a1e1a', 0.001, 1.48, 0.26, true).rotation.y = Math.PI / 2;
       shape(handR, new THREE.ConeGeometry(0.04, 0.14, 4), GOLD, 0, 1.74);
       break;
     }
@@ -636,6 +668,11 @@ function build(s: Spec) {
   if (s.sash) { // 남방: a wide cloth sash, its ends hanging at the side
     shape(body, new THREE.CylinderGeometry(0.3, 0.31, 0.09, 8), s.sash, 0, 0.36);
     shape(body, new THREE.BoxGeometry(0.08, 0.26, 0.03), s.sash, 0.2, 0.24, 0.2).rotation.z = 0.2;
+  }
+  if (s.whiteCross) {
+    shape(body,new THREE.BoxGeometry(.36,.51,.045),'#9d3d35',0,.42,.28);
+    shape(body,new THREE.BoxGeometry(.08,.28,.05),'#eee7d6',0,.45,.31);
+    shape(body,new THREE.BoxGeometry(.25,.08,.05),'#eee7d6',0,.46,.31);
   }
   if (s.tabard) { // 서방: the kingdom's surcoat, one red bar down it
     shape(body, new THREE.BoxGeometry(0.34, 0.55, 0.04), '#2a2b30', 0, 0.42, 0.27);
@@ -1412,7 +1449,7 @@ export class Figure {
       body.rotation.x += st * 0.08;
       sy *= 1 - st * 0.012;
       const weapon = this.spec.backSword && this.great ? 'greatsword' : this.spec.weapon;
-      const heavy = weapon === 'axe' || weapon === 'bigaxe' || weapon === 'axes' || weapon === 'greatsword';
+      const heavy = weapon === 'axe' || weapon === 'bigaxe' || weapon === 'axes' || weapon === 'greatsword' || weapon === 'halberd';
       const polearm = weapon === 'spear' || weapon === 'pike' || weapon === 'staff';
       if (!this.ranged) {
         // Polearms stay extended to control distance; heavy weapons sit lower and load the rear shoulder.

@@ -2,7 +2,7 @@
 import qrcode from 'qrcode-generator';
 import { registerSW } from 'virtual:pwa-register';
 import { PATCH_NOTES } from './patchnotes';
-import { BOSS_MOVES, isHouse, houseOf, bossKit, FOE_KIT, FOE_TREES, foePower, treeKind, type Realm, GENERAL, JARL, HERO_LOOKS, BATTLE, COUNTERS, SHORT, type GoalKind, type EliteKind, CAMP, CAMPAIGN, HUTS, ELITES, EVENTS, FORMATIONS, FORMATION_LIST, FORMATION_KEYS, GOALS, GOAL, MODES, MORALE, REP, type Formation, type Origin, FIELDS, FIELD_LIST, musterFor, foeTiers, lineup, HERO_LEVEL, FOES, ORIGINS, PEOPLES, capsAt, growthStep, PERKS, PERK_LEVELS, HERO_PERKS, PROMOTIONS, REALMS, RELICS, RELIC_DROP, RELIC_LIST, ROUTE, UNITS, MASTERY, finalKind, promoteCost, type Field, type Perk, type RelicId, type UnitKind } from './data.ts';
+import { realmsForChapter, inlandRealm, BOSS_MOVES, isHouse, houseOf, bossKit, FOE_KIT, FOE_TREES, foePower, treeKind, foeRealm as kindRealm, type Realm, GENERAL, JARL, HERO_LOOKS, BATTLE, COUNTERS, SHORT, type GoalKind, type EliteKind, CAMP, CAMPAIGN, HUTS, ELITES, EVENTS, FORMATIONS, FORMATION_LIST, FORMATION_KEYS, GOALS, GOAL, MODES, MORALE, REP, type Formation, type Origin, FIELDS, FIELD_LIST, musterFor, foeTiers, lineup, HERO_LEVEL, FOES, ORIGINS, PEOPLES, capsAt, growthStep, PERKS, PERK_LEVELS, HERO_PERKS, PROMOTIONS, REALMS, RELICS, RELIC_DROP, RELIC_LIST, ROUTE, UNITS, MASTERY, finalKind, promoteCost, type Field, type Perk, type RelicId, type UnitKind } from './data.ts';
 import { makeIsland } from './island.ts';
 import {
   HERO_POOL, campaignWon, canHire, heroPower, heroesLeft, hire, joinHero, learn, newArmy, nextChapter, perkChoice, promote, promotions, nextXp, randomBand, soldierLabel,
@@ -232,7 +232,7 @@ async function enterNextChapter() {
   const overlay = el('div', { className: 'game-confirm-overlay chapter-intro' });
   const go = el('button', { type: 'button', className: 'primary game-confirm-accept' }, '출정');
   overlay.append(el('section', { className: `game-confirm-dialog realm-${realm}`, role: 'dialog', ariaModal: 'true', ariaLabel: `${army.route.chapter}장` },
-    ...(realm === 'dead' ? [] : [el('img', { className: 'chapter-scene', src: `${import.meta.env.BASE_URL}assets/${realm === 'north' ? 'ui/scene-north' : `story/${realm}-2`}.webp`, alt: '' })]),
+    ...(realm === 'dead' ? [] : [el('img', { className: 'chapter-scene', src: `${import.meta.env.BASE_URL}assets/${realm === 'north' ? 'ui/scene-north' : realm === 'white' ? 'story/west-1' : `story/${realm}-2`}.webp`, alt: '' })]),
     el('div', { className: 'game-confirm-crest', ariaHidden: 'true' }, '⚓'),
     el('small', { className: 'game-confirm-kicker' }, `${army.route.chapter}장`),
     el('h2', {}, d.name),
@@ -906,6 +906,7 @@ function traitsOf(k: UnitKind): string[] {
   if (st.flank) out.push(`측면: 옆·뒤를 치면 ×${st.flank}`);
   if (st.skirt) out.push('치고 빠지기: 때린 뒤 잠깐 물러남');
   if (st.kite) out.push('견제: 근접병이 붙으면 물러나며 던짐');
+  if (st.pikeRank) out.push('장창 대열: 같은 방향의 근접 장창병 2명 이상이 주변에 있으면 정면 근접 공격 +12%, 받는 피해 -18%');
   if (st.wall) out.push(`방패 밀집: 붙어 선 방패병마다 방어력 +1 (최대 +${FOE_KIT.wallMax})`);
   if (st.stunHit) out.push(`경직: 맞은 적 ${st.stunHit}초 멈춤`);
   if (st.drill) out.push(`일제사격: ${FOE_KIT.drillCount}명 이상 모이면 ×${st.drill}`);
@@ -967,6 +968,7 @@ const BOSS_SKILLS: Partial<Record<UnitKind, [string, string][]>> = {
     ['족장의 군세', '보스전의 침략자는 방진을 갖춘 채 진군하고 화살을 맞아도 대열을 유지. 바로 앞까지 붙어야 흩어짐'],
   ],
   sandLord: kitSkills('sandLord', '연맹군', '말을 타고 가장 가까운 병사에게 달려듦', '하늘을 덮는 투창', '모래를 일으켜', '군주의 군세'),
+  whiteCaptain: kitSkills('whiteCaptain','연맹군','미늘창을 앞세워 돌진','쇠뇌 엄호 사격','방진을 다시 갖춰','백십자 중대'),
   ironMarshal: kitSkills('ironMarshal', '철왕국군', '방패를 앞세우고 가장 가까운 병사를 들이받음', '석궁대가 일제히 쏨', '방패를 겹쳐 세워', '원수의 군세'),
 };
 /** The 2장 bosses after the jarl: its moves, under their own names and numbers. */
@@ -977,8 +979,8 @@ function kitSkills(k: UnitKind, foe: string, rush: string, rain: string, wall: s
     [M.rush, `${K.rushEvery}초마다 ${K.rushFrom}~${K.rushRange} 거리에서 ${rush}. 공격력 ×${K.rushDmg}, 주변 병사 ${K.rushStun}초 기절. 창병이 막으면 저지`],
     [M.throw, `${K.throwEvery}초마다 ${K.throwFrom}~${K.throwRange} 거리(사수 우선)에 붉은 원(반경 ${K.throwRadius})을 표시하고 ${K.throwWind}초 뒤 ${rain}. 원 안 병사는 공격력 ×${K.throwDmg} 피해와 기절`],
     [M.wall, `체력 ${Math.round(K.wallAt * 100)}% 이하부터 ${K.wallEvery}초마다 ${wall} 반경 ${K.wallReach} 안의 적이 ${K.wallTime}초간 화살 피해 ${Math.round(JARL.wallCut * 100)}%만 받음`],
-    [k === 'ironMarshal' ? '육상 증원' : '증원 선단', `체력 ${K.shipsAt.map((x) => Math.round(x * 100) + '%').join('·')}에서 ${k === 'ironMarshal' ? '안개 너머에서' : '배가 상륙해'} ${M.crew}이 대열을 짜고 진군`],
-    [host, k === 'ironMarshal' ? '안개 너머에서 대열을 이루어 접근하고 첫 공격이 오가기 전까지 대열 유지.' : `보스전의 ${foe}은 방진을 갖춘 채 진군하고 화살을 맞아도 대열을 유지. 바로 앞까지 붙어야 흩어짐`],
+    [(k === 'ironMarshal' || k === 'whiteCaptain') ? '육상 증원' : '증원 선단', `체력 ${K.shipsAt.map((x) => Math.round(x * 100) + '%').join('·')}에서 ${(k === 'ironMarshal' || k === 'whiteCaptain') ? '안개 너머에서' : '배가 상륙해'} ${M.crew}이 대열을 짜고 진군`],
+    [host, k === 'whiteCaptain' ? '장창을 전열에 배치하고 쇠뇌 엄호 속에 진군. 근접 접촉 또는 장시간 정체 시 대열 해제.' : k === 'ironMarshal' ? '안개 너머에서 대열을 이루어 접근하고 첫 공격이 오가기 전까지 대열 유지.' : `보스전의 ${foe}은 방진을 갖춘 채 진군하고 화살을 맞아도 대열을 유지. 바로 앞까지 붙어야 흩어짐`],
   ];
 }
 function unitCard(k: UnitKind, power = 1, sub?: string, pic = portrait(k), target: HTMLElement = $('codex'), anchor?: { x: number; y: number; y2?: number }, opener?: HTMLElement, actions: HTMLElement[] = [], modelTier = 0) {
@@ -1314,6 +1316,7 @@ const ART_READY = new Set<string>(['armory', 'refugees', 'chapel', 'wreck', 'bur
 const REALM_ART: Partial<Record<Realm, Record<string, string>>> = {
   north: { 'village-coast': '-north', 'village-mountain': '-north', 'village-forest': '-north', 'camp-night': '-north', 'trader-stall': '-north' },
   south: { 'village-coast': 'village-forest-south', 'village-mountain': '-south', 'village-forest': '-south', 'camp-night': '-south', 'trader-stall': '-south' },
+  white: { 'village-coast': '-west', 'village-mountain': 'village-coast-west', 'village-forest': '-west', 'trader-stall': '-west' },
   west: { 'village-coast': '-west', 'village-mountain': 'village-coast-west', 'village-forest': '-west', 'trader-stall': '-west' },
 };
 const realmArt = (base: string) => { const v = REALM_ART[realmOf(army.route)]?.[base] ?? ''; return v.startsWith('-') || !v ? base + v : v; };
@@ -1553,14 +1556,14 @@ $('dev-chapters').onclick = () => {
     developerChapter(army, chapter, realm); pendingStartCol = -1; pendingStartRow = 0;
     announced = 0; holdRibbon = false; overlay.remove(); showMap();
   };
-  const names: [Realm, string][] = [['north', '북방 침략자'], ['south', '붉은 모래 연맹'], ['west', '철왕국']];
+  const names = (chapter: number): [Realm,string][] => realmsForChapter(chapter).map(r=>[r,r==='north'?'북방 침략자':r==='south'?'붉은 모래 연맹':r==='west'?'철왕국':REALMS[r].foe]);
   const row = (chapter: number) => el('div', { className: 'dev-chapter-row' },
     el('b', {}, `${chapter}장`),
     el('div', { className: 'dev-chapter-options' }, ...(chapter === 1 ? [el('button', { type: 'button', onclick: () => jump(1, 'dead') }, '망자의 군도')] :
-      names.map(([realm, name]) => el('button', { type: 'button', onclick: () => jump(chapter, realm) }, name)))));
+      names(chapter).map(([realm, name]) => el('button', { type: 'button', onclick: () => jump(chapter, realm) }, name)))));
   const close = el('button', { type: 'button', className: 'primary', onclick: () => overlay.remove() }, '닫기');
   box.append(el('h2', {}, '장 · 세력 선택'), row(1), row(2), row(3),
-    el('p', { className: 'sub' }, '현재 부대를 유지하고 선택한 장의 지도를 새로 생성합니다. 3장은 기존 세력 콘텐츠를 사용합니다.'), close);
+    el('p', { className: 'sub' }, '현재 부대를 유지하고 선택한 장의 지도를 새로 생성합니다. 3장은 백십자 용병연맹을 선택할 수 있습니다.'), close);
   overlay.append(box); document.body.append(overlay);
   overlay.onclick = e => { if (e.target === overlay) overlay.remove(); };
   close.focus();
@@ -1626,7 +1629,7 @@ function showVillage(v: Place) {
 }
 const PEOPLE_ORDER: Origin[] = ['coast', 'mountain', 'forest'];
 /** A people's mark (public/assets/crests): the anchor of the coast towns, the horned peak of the mountain clans, the oak of the forest folk, the cross and mace of the fjord lord's house; and the foes': the bone hand of the dead, the red shield of the raiders. */
-const CRESTS = ['coast', 'mountain', 'forest', 'noble', 'crescent', 'citadel', 'dead', 'north', 'south', 'west'] as const;
+const CRESTS = ['coast', 'mountain', 'forest', 'noble', 'crescent', 'citadel', 'alpine', 'dead', 'north', 'south', 'west', 'white'] as const;
 const crestReady = new Set<string>(); // the marks whose pictures have loaded: only those are drawn (no broken picture while one is missing)
 const CREST_FILE: Partial<Record<(typeof CRESTS)[number], string>> = { south: 'south-sun', west: 'west-sword', crescent: 'south-sand', citadel: 'west-iron' }; // renamed so no old cached picture shows
 const crestSrc = (o: (typeof CRESTS)[number]) => `${import.meta.env.BASE_URL}assets/crests/${CREST_FILE[o] ?? o}.png`;
@@ -2630,6 +2633,7 @@ const TEST_GROUPS: [string, UnitKind[]][] = [
   ['침략자', RAIDERS],
   ['연맹군', treeKinds('south')],
   ['철왕국군', treeKinds('west')],
+  ['백십자 용병연맹', treeKinds('white')],
 ];
 const TEST_KEY = 'isles-test';
 let testSetup: TestSetup = (() => {
@@ -2752,6 +2756,7 @@ function startTest() {
   // each row of the allies is its own 부대 (from the third on, all in 3부대); a commander here is a plain soldier of its kind
   const tierOf = new Map<number, number>();
   army.soldiers = testSetup.ally.flatMap(([kind, tier, n], i) => [...Array(n)].map(() => { const id = army.nextId++; tierOf.set(id, tier); return { id, kind, xp: 0, squad: Math.min(3, i + 1) }; }));
+  if (testSetup.foe.length && testSetup.foe.every(([k]) => kindRealm(k) === 'white')) army.route.realm = 'white';
   battle = startBattle(makeIsland(4242, testSetup.field ?? 'coast'), army, seed);
   // the dead on our side: as strong as they would rise at that tier
   for (const u of battle.units) if (u.side === 'ally' && FOE_KINDS.includes(u.kind)) {
@@ -3763,7 +3768,7 @@ function frame(now: number) {
         if (e.move === 'charge' && !chargeTold) { chargeTold = true; toast(bm ? `${who} ${bm.rush}! 창병으로 저지` : '장군 돌격! 창병으로 저지'); }
         if (e.move === 'stopped') toast('돌격 저지');
         if (e.move === 'rage') toast('장군 광폭: 빠르지만 무방비');
-        if (e.move === 'horn') toast(battle.realm === 'west' ? '육상 증원 출현' : '친위대 출현');
+        if (e.move === 'horn') toast(inlandRealm(battle.realm) ? '육상 증원 출현' : '친위대 출현');
         if (e.move === 'cry') toast(`${who} ${bm?.cry ?? '함성'}: 주변 ${REALMS[battle.realm].foe} 분발`);
         if (e.move === 'ships') toast('증원 선단 상륙');
         if (e.move === 'throw' && !throwTold) { throwTold = true; toast(`${who} ${bm?.throw ?? '투척'}! 붉은 원에서 벗어나기`); }
