@@ -411,6 +411,19 @@ function build(s: Spec) {
   const handR = new THREE.Group(), handL = new THREE.Group();
   handR.position.set(0, -0.12, 0.2); handL.position.set(0, -0.12, 0.2);
   armR.add(handR); armL.add(handL);
+  // Short, low-poly sleeves and forearms connect the original gauntlets to the shoulders.
+  // They share each shoulder's pose so a swing no longer leaves a floating hand.
+  for (const arm of [armR, armL]) {
+    const shoulder = new THREE.Vector3(), elbow = new THREE.Vector3(0, -.13, .045), hand = new THREE.Vector3(0, -.12, .2);
+    const segment = (a: THREE.Vector3, b: THREE.Vector3, r1: number, r2: number, c: string) => {
+      const delta = b.clone().sub(a), mid = a.clone().lerp(b, .5);
+      const m = shape(arm, new THREE.CylinderGeometry(r2, r1, delta.length(), 6), c, mid.x, mid.y, mid.z);
+      m.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), delta.normalize());
+    };
+    segment(shoulder, elbow, .075, .059, s.body);
+    shape(arm, new THREE.SphereGeometry(.06, 6, 4), s.body, elbow.x, elbow.y, elbow.z);
+    segment(elbow, hand, .059, .046, s.trim);
+  }
   shape(handR, new THREE.SphereGeometry(0.075, 6, 4), s.trim);
   shape(handL, new THREE.SphereGeometry(0.075, 6, 4), s.trim);
   const shaft = (to: THREE.Object3D, len: number) => shape(to, new THREE.CylinderGeometry(0.025, 0.025, len, 5), WOOD, 0, len / 2 - 0.3);
@@ -756,6 +769,7 @@ export class Figure {
   private gait = 0;
   private preparing = false;
   private prepRanged = false;
+  private retreatingPose = false;
   private contactFrame = false;
   private stance = 0; // 0..1, eases in when a fight starts and out when it ends
   private fightT = 0;
@@ -928,7 +942,7 @@ export class Figure {
     if (this.fell >= 0) return;
     this.move = m;
     this.t = 0;
-    this.preparing = this.contactFrame = false;
+    this.preparing = this.contactFrame = this.retreatingPose = false;
   }
   /** Choose a visibly different strike for each weapon family; avoid repeating the last choice. */
   private chooseAttack(options: Move[]): Move {
@@ -969,11 +983,12 @@ export class Figure {
       this.move = ranged ? this.rangedMove() : this.meleeMove();
       this.preparing = true; this.prepRanged = ranged;
     }
+    this.retreatingPose = false;
     const duration = LENGTH[this.move!] / this.tempo;
     this.t = Math.max(0, Math.min(.44 * duration, .48 * duration - remaining));
   }
   cancelPreparation() {
-    if (this.preparing) { this.preparing = false; this.move = null; }
+    if (this.preparing) this.retreatingPose = true;
   }
   private commitAttack(ranged: boolean, contact: boolean) {
     if (this.fell >= 0) return;
@@ -1277,7 +1292,11 @@ export class Figure {
     }
 
     if (this.move) {
-      if (!this.preparing && !this.contactFrame) this.t += dt;
+      if (this.preparing && this.retreatingPose) {
+        this.t = Math.max(0, this.t - dt * 2.5);
+        
+      }
+      if (!this.preparing && !this.contactFrame && this.move) this.t += dt;
       this.contactFrame = false;
       const k = clamp01((this.t * this.tempo) / LENGTH[this.move]);
       // Five readable beats within the existing move duration: load, accelerate, impact, follow-through, recover.
@@ -1497,11 +1516,12 @@ export class Figure {
         armR.rotation.z += 0.035 * Math.sin(Math.PI * recover);
         body.rotation.z += 0.018 * Math.sin(Math.PI * recover) * Math.sign(this.seed || 1);
       }
-      if (recover > 0) {
-        armR.rotation.x += (restR - armR.rotation.x) * recover;
-        armL.rotation.x += (restL - armL.rotation.x) * recover;
+      const restBlend = Math.max(recover, 1 - ease(clamp01(k / .12)));
+      if (restBlend > 0) {
+        armR.rotation.x += (restR - armR.rotation.x) * restBlend;
+        armL.rotation.x += (restL - armL.rotation.x) * restBlend;
       }
-      if (k >= 1) this.move = null;
+      if (k >= 1 || (this.retreatingPose && k <= 0)) { this.move = null; this.preparing = this.retreatingPose = false; }
     }
     // 양손 무기: the left arm swings with the right, turned in so its hand closes on the grip below the right
     if (this.great && this.fell < 0) {
@@ -1513,6 +1533,14 @@ export class Figure {
       armL.rotation.z = armR.rotation.z;
     }
     if (this.horse) this.horse.position.z = body.position.z - at.z * size; // the horse goes with the rider's lunge, knock and thrust
+    if (!this.sculpted) {
+      // A shoulder may reach a little but cannot be pulled away from the torso.
+      // Inward movement for two-handed grips is retained.
+      for (const [arm, joint] of [[armR, this.shR], [armL, this.shL]] as const) {
+        arm.position.z = THREE.MathUtils.clamp(arm.position.z, joint.z - .10, joint.z + .12);
+        arm.position.y = THREE.MathUtils.clamp(arm.position.y, joint.y - .10, joint.y + .10);
+      }
+    }
     if (this.weapon) this.poseWeapon(dt);
     if (this.citadelBlade) this.poseCitadel();
     if (head && !this.sculpted) {
