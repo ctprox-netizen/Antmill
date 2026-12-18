@@ -3,16 +3,11 @@
 Mobile-first (landscape) web game: low-poly 3D island defence with a roguelike run, where every soldier is hired, levelled and lost one by one, and fights as an individual.
 Design decisions: `docs/design.md`. UI text is Korean.
 
-## Workflow
+## Workflow (mandatory)
 
-- When a requested change is done and checked, ship it without asking: commit on a branch,
-  open a PR to `main`, merge it yourself (the owner allowed this; `.claude/settings.json`
-  permits the merge call). Never merge if `npm test` fails. Merging to `main` deploys to GitHub Pages
-  (`.github/workflows/deploy.yml`), live at https://ctprox-netizen.github.io/Antmill/.
-- Then check the Deploy workflow run succeeded and tell the user the change is live, always with the link
-  https://ctprox-netizen.github.io/Antmill/ . Talk to the user in Korean.
-- Every change that ships bumps `version` in `package.json` (minor, e.g. 0.37.0 → 0.38.0; patch for a quick fix).
-  The title screen shows it with the build date, so the owner can tell which build they are playing.
+- Read and follow [AGENTS.md](AGENTS.md) before starting. It is the shared policy for all AI tools.
+- Accumulate fixes on the active draft PR branch. Never merge into main or deploy without the user's explicit deployment request. Do not run full builds or release checks for every small edit.
+- On explicit deployment authorization, follow the release procedure in AGENTS.md. Talk to the user in Korean.
 
 ## Code
 
