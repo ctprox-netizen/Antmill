@@ -7264,3 +7264,16 @@ html.app #hud:has(#boss-bar:not([hidden])) ~ #toast.battle-toast {
   #codex #codex-sub button:has(> img.tab-crest) { min-width:0; min-height:0; height:clamp(30px,10vh,40px); padding:3px 9px; gap:6px; font-size:clamp(10px,1.5vw,13px); }
   #codex #codex-sub img.tab-crest { width:24px; height:24px; flex:0 0 24px; object-fit:contain; }
 }
+
+/* Enemy codex: the commander and every troop plaque share one proportional board. */
+#codex-body.foes { align-items:safe center; justify-content:safe center; gap:0; }
+#codex-body.foes .foe-board { flex:0 0 auto; display:flex; flex-direction:column; align-items:center; width:max-content; min-width:max-content; padding:3px 6px; gap:8px; box-sizing:border-box; }
+#codex-body.foes .foe-board .tree { flex:0 0 auto; width:max-content; height:auto; padding:0; overflow:visible!important; }
+#codex-body.foes .foe-board .foe-boss { flex:0 0 auto; padding:0; }
+#codex-body.foes .foe-board .foe-node { box-sizing:border-box; width:154px; min-height:58px; height:auto; grid-template-columns:34px minmax(0,1fr); grid-template-rows:auto auto; align-content:center; column-gap:8px; row-gap:3px; padding:6px 10px 6px 9px; }
+#codex-body.foes .foe-board .foe-node > img { grid-column:1; grid-row:1 / span 2; width:30px; height:30px; max-width:100%; aspect-ratio:1; object-fit:contain; justify-self:center; align-self:center; margin:0; }
+#codex-body.foes .foe-board .foe-node > :is(b,small) { grid-column:2; display:block; white-space:normal; overflow:visible; overflow-wrap:anywhere; line-height:1.16; }
+#codex-body.foes .foe-board .foe-node.boss { border-image-source:url('/assets/ui/node-final.webp'); color:#ffe9b0; }
+#codex-body.foes .foe-board .foe-node.boss b { color:#ffe9b0; text-shadow:0 1px 2px #000; }
+#codex-body.foes .foe-board .foe-node.boss small { color:#e8cf98; text-shadow:0 1px 1px #000; }
+#codex-body.foes .foe-board .tree .kids { gap:5px; }
