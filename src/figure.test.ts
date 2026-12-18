@@ -212,3 +212,19 @@ test('bow windup lasts long enough to aim, draw and release in the preview and b
   const xbow=new Figure('crossbow');
   assert.equal(xbow.anticipationWindow,.3);xbow.dispose();
 });
+
+test('every procedural preview normalizes actual head-to-boot or hoof height, ignoring equipment', () => {
+  for (const kind of Object.keys(UNITS) as UnitKind[]) {
+    const f=new Figure(kind); f.root.scale.setScalar(1);f.update(0,false);
+    const bounds=f.previewBounds(), h=bounds.max.y-bounds.min.y;
+    assert.ok(h>0 && Number.isFinite(h),kind);
+    f.root.scale.setScalar(2.05/h);f.root.updateMatrixWorld(true);
+    f.root.position.y=-f.previewFootY();f.root.updateMatrixWorld(true);
+    const b=f.previewBounds();
+    assert.ok(Math.abs(b.min.y)<1e-6,kind+' boots on podium');
+    assert.ok(Math.abs(b.max.y-2.05)<1e-6,kind+' body height');
+    const head=f.root.getObjectByName('head-joint')!;
+    assert.ok(Math.abs(new THREE.Box3().setFromObject(head).max.y-2.05)<1e-6,kind+' actual visible head');
+    f.dispose();
+  }
+});

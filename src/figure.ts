@@ -1213,23 +1213,22 @@ export class Figure {
   private wading = false;
   dispose() { this.neckRig?.dispose(); this.solid.dispose(); this.cloth.dispose(); }
 
-  /** Bounds of the visible figure, excluding its weapon so long shafts do not change scale. */
+  /** Anatomical preview frame. Weapons, shields, banners and back equipment can be
+   * baked into an arm or torso, so never use their outer extent as standing height.
+   * Riders are measured from hooves to the rider's head. */
   previewBounds() {
     this.root.updateMatrixWorld(true);
     const bounds = new THREE.Box3();
-    const weapon = this.weapon ?? this.lancePart ?? (this.kind.startsWith('hero') ? this.gripWeapon : null);
-    this.root.traverse((object) => {
-      if (!(object instanceof THREE.Mesh)) return;
-      // Ignore the alternate arm rig while a shield/crossbow is in use.
-      for (let p: THREE.Object3D | null = object; p; p = p.parent) if (!p.visible) return;
-      let parent: THREE.Object3D | null = object;
-      while (parent && parent !== weapon && parent !== this.armR) parent = parent.parent;
-      // Procedural heroes bake their weapon into the right-arm mesh. In the preview,
-      // a long pike was therefore counted as body height and shrank the entire spear hero.
-      // Use the shared body silhouette for hero sizing; keep the weapon visible in the render.
-      if ((weapon && parent === weapon) || (!this.sculpted && this.kind.startsWith('hero') && parent === this.armR)) return;
-      bounds.union(new THREE.Box3().setFromObject(object));
-    });
+    for (const child of this.body.children) if (child instanceof THREE.Mesh) bounds.union(new THREE.Box3().setFromObject(child));
+    for (const {leg} of this.legsAt) bounds.union(new THREE.Box3().setFromObject(leg));
+    if (this.horse) bounds.union(new THREE.Box3().setFromObject(this.horse));
+    const head = this.head ? new THREE.Box3().setFromObject(this.head) : null;
+    if (head && !head.isEmpty()) bounds.union(head);
+    if (bounds.isEmpty()) return new THREE.Box3().setFromObject(this.root);
+    // Even if a backpack or attached prop extends above the head, its height
+    // does not alter the body scale. The actual head and boot/hoof are authoritative.
+    if (head && !head.isEmpty()) bounds.max.y=head.max.y;
+    bounds.min.y=this.previewFootY();
     return bounds;
   }
 
@@ -1242,7 +1241,7 @@ export class Figure {
     // a body on its own: only its own meshes, not what hangs from it (a bow held low reaches below the feet)
     if (contact) { for (const m of contact.children) if (m instanceof THREE.Mesh) bounds.union(new THREE.Box3().setFromObject(m)); if (!bounds.isEmpty()) return bounds.min.y; }
     for (const { leg } of this.legsAt) bounds.union(new THREE.Box3().setFromObject(leg));
-    return bounds.isEmpty() ? this.previewBounds().min.y : bounds.min.y;
+    return bounds.isEmpty() ? new THREE.Box3().setFromObject(this.root).min.y : bounds.min.y;
   }
 
   update(dt: number, running: boolean, fighting = false, charging = false) {

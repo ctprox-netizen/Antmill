@@ -1521,44 +1521,6 @@ export class View {
   }
 }
 
-/** Frame a complete figure inside a preview viewport, accounting for its actual model bounds and viewport shape. */
-/** The figure's bounds without the long poles: a pike or a lance would otherwise shrink the soldier in a small picture. */
-function bodyBounds(object: THREE.Object3D): THREE.Box3 {
-  object.updateMatrixWorld(true);
-  const all = new THREE.Box3().setFromObject(object);
-  const tall = all.max.y - all.min.y;
-  const body = new THREE.Box3();
-  const b = new THREE.Box3();
-  object.traverse((o) => {
-    if (!(o as THREE.Mesh).isMesh) return;
-    b.setFromObject(o);
-    const h = b.max.y - b.min.y, w = Math.max(b.max.x - b.min.x, b.max.z - b.min.z);
-    if (h > tall * 0.3 && h > w * 3) return; // a shaft
-    body.union(b);
-  });
-  if (body.isEmpty()) return all;
-  const pad = (body.max.y - body.min.y) * 0.12;
-  body.expandByVector(new THREE.Vector3(pad, pad, pad));
-  return all.intersect(body);
-}
-
-function fitFigureCamera(camera: THREE.PerspectiveCamera, object: THREE.Object3D, aspect: number, margin = 1.18, referenceScale = 1, extraBounds?: THREE.Box3, own?: THREE.Box3) {
-  object.updateMatrixWorld(true);
-  const bounds = own ?? new THREE.Box3().setFromObject(object);
-  if (extraBounds) bounds.union(extraBounds);
-  const sphere = bounds.getBoundingSphere(new THREE.Sphere());
-  const verticalHalfFov = THREE.MathUtils.degToRad(camera.fov) / 2;
-  const aspectFactor = Math.min(1, Math.max(0.1, aspect));
-  const limitingHalfFov = Math.atan(Math.tan(verticalHalfFov) * aspectFactor);
-  const distance = (sphere.radius * referenceScale * margin) / Math.sin(limitingHalfFov);
-  camera.aspect = aspect;
-  camera.position.set(sphere.center.x, sphere.center.y, sphere.center.z + distance);
-  camera.near = Math.max(0.01, distance - sphere.radius * referenceScale * 2);
-  camera.far = distance + sphere.radius * referenceScale * 3;
-  camera.lookAt(sphere.center);
-  camera.updateProjectionMatrix();
-}
-
 export type PreviewMotion = 'idle' | 'run' | 'attack' | 'shoot' | 'guard' | 'hit' | 'fall' | 'cheer' | 'charge' | 'draw' | 'sheathe' | 'sword';
 /** The existing roster preview also hosts the codex animation viewer; never allocate another WebGL context. */
 export class Preview {
@@ -2199,9 +2161,10 @@ export function portrait(kind: UnitKind, tier = 0, scale = 2.4, look = 0, px = 1
   // reference scale: that pushed compact portraits much too far from the camera.
   // fit the body's own height and width (not a sphere round it, which left a wide empty ring in every small picture)
   {
-    const box = bodyBounds(f.root), c = box.getCenter(new THREE.Vector3()), size = box.getSize(new THREE.Vector3());
-    const half = Math.max(size.y, size.x, size.z) / 2 * 1.12;
-    const dist = half / Math.tan(THREE.MathUtils.degToRad(still.cam.fov) / 2) + Math.max(size.x, size.z) / 2;
+    const box = f.previewBounds(), c = box.getCenter(new THREE.Vector3()), size = box.getSize(new THREE.Vector3());
+    // Portrait framing uses anatomical height, not long weapons or shields.
+    const half = size.y * .66;
+    const dist = half / Math.tan(THREE.MathUtils.degToRad(still.cam.fov) / 2) + Math.max(size.x, size.z) * .18;
     still.cam.aspect = 1;
     still.cam.position.set(c.x, c.y, c.z + dist);
     still.cam.near = Math.max(0.01, dist - size.length()); still.cam.far = dist + size.length() * 2;

@@ -6197,7 +6197,7 @@ html.app #toast.battle-toast { top: 14vh !important; }
 #setup #squads .slot .equipment-mark { top: auto; bottom: 30px; }
 #setup #squads .unit-over { outline: 3px dashed #f0cf7a; outline-offset: -3px; }
 #setup #squads .slot.dragging { opacity: .45; }
-#setup #squads .slot[draggable="true"] { cursor: grab; }
+#setup #squads .slot[data-roster-drag-source] { cursor: grab; }
 #vol-pick label.bg-mute input[type="checkbox"] { width: 20px; height: 20px; accent-color: #d9a441; justify-self: start; }
 #setup.sheet.wide #squads .sortie .slots, #setup.sheet.wide #squads .slots { display: flex; flex-wrap: wrap; gap: 7px; align-content: flex-start; }
 /* every people tab (codex, promotion tree): mark and name lined up on the left */
@@ -7414,3 +7414,26 @@ html.app #hud:has(#boss-bar:not([hidden])) ~ #toast.battle-toast {
 .dev-chapter-options { display: flex; flex-wrap: wrap; gap: 6px; justify-content: center; }
 .dev-chapter-options button { flex: 1 1 85px; font-size: 13px; padding: 6px; min-height: 36px; }
 @media(max-width: 560px) { #map #dev-chapters { bottom: 54px; } }
+
+/* Separate individual combat history from readiness stats; keep the action beside the name. */
+.stage-identity-title { display:flex; align-items:center; flex-wrap:wrap; gap:3px 7px; min-width:0; }
+.stage-identity-title h2 { flex:1 1 5em; min-width:0; overflow-wrap:anywhere; }
+.stage-identity-title .unit-history-open { flex:0 0 auto; min-height:27px; padding:3px 8px; border:1px solid var(--rim); border-radius:5px; font-size:12px; line-height:1.25; }
+.unit-history-dialog { width:min(480px,100%); max-height:calc(100dvh - 32px); display:flex; flex-direction:column; gap:12px; text-align:left; min-height:0; }
+.unit-history-header { display:flex; justify-content:space-between; align-items:center; flex:none; gap:12px; border-bottom:1px solid var(--rim); padding-bottom:9px; }
+.unit-history-title { min-width:0; overflow-wrap:anywhere; }
+.unit-history-title h2 { margin:0 0 4px; }
+.unit-history-title span { color:var(--dim); font-size:13px; }
+.unit-history-close { flex:none; min-height:33px; padding:4px 12px; }
+.unit-history-body { flex:1 1 auto; min-height:0; overflow-y:auto; overscroll-behavior:contain; touch-action:pan-y; }
+.unit-history-row { display:grid; grid-template-columns:minmax(80px,.8fr) minmax(0,1.2fr); gap:12px; padding:7px 0; border-bottom:1px solid var(--line2); font-size:14px; align-items:start; }
+.unit-history-row span { color:var(--dim); }
+.unit-history-row b { text-align:right; overflow-wrap:anywhere; }
+.unit-history-dialog .unit-history-note { margin:5px 0 10px; max-width:none; text-align:left; font-size:12px; }
+[data-roster-drag-source] { -webkit-user-drag:none; user-select:none; }
+[data-roster-drag-source] img { -webkit-user-drag:none; }
+.roster-drag-ghost { position:fixed; left:0; top:0; z-index:21000; pointer-events:none; display:flex; align-items:center; gap:6px; padding:5px 8px; color:var(--ink); background:var(--wood); border:1px solid var(--rim); border-radius:6px; box-shadow:0 4px 15px #0006; font-size:12px; max-width:160px; opacity:.86; }
+.roster-drag-ghost img { width:36px; height:36px; object-fit:contain; }
+
+/* Illustrations, portraits, icons and event artwork never initiate a browser-native drag. */
+img { -webkit-user-drag:none; user-select:none; }
