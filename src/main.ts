@@ -26,6 +26,7 @@ import { playStory } from './story.ts';
 import { mouseReleaseAction, primaryPress, unitDoubleClick, type UnitClick } from './battleInput.ts';
 import { wholeMapViewBox, visibleRoutePaths } from './mapLayout.ts';
 import { tacticCards } from './tacticCards.ts';
+import { resolveCursor, CURSOR_HOTSPOTS, cursorAsset, nativeCursor, type GameCursor, type CursorUI, type CursorState } from './cursorState.ts';
 
 // No native hover tooltips (the white browser box): every title attribute becomes the aria-label, and SVG <title> children go the same way.
 function stripTips(root: ParentNode | Element) {
@@ -103,6 +104,11 @@ let beforeFight: string | null = null;
 const freeze = (a: Army) => { const { rand: _, ...rest } = a; return JSON.stringify(rest); };
 const thaw = (s: string): Army => { const a = JSON.parse(s); return { ...a, rand: rng(a.seed * 31 + a.nextId) }; };
 
+// Install the loading cursor before awaiting models, not only after initialization.
+if (!matchMedia('(pointer: coarse)').matches) {
+  document.documentElement.dataset.gameCursor = 'hourglass';
+  document.documentElement.style.setProperty('--game-cursor', nativeCursor(import.meta.env.BASE_URL, 'hourglass'));
+}
 const assets = await loadAssets((d, n) => ($('load-pct').textContent = `${Math.round((d / n) * 100)}%`));
 const view = new View(canvas, assets, $('bars'));
 view.audioOut = () => sfx.battleOut;
@@ -2934,6 +2940,7 @@ canvas.addEventListener('pointerup', (e) => {
   tap(e.clientX, e.clientY);
 });
 canvas.addEventListener('pointercancel', (e) => { lastUnitClick = null; clearTimeout(pressTimer); pointers.delete(e.pointerId); if (!pointers.size) { twoFinger = panning = boxing = lining = false; box.hidden = true; orderLine.hidden = true; } });
+canvas.addEventListener('lostpointercapture', (e) => { if (pointers.has(e.pointerId)) resetBattleCursorGesture(); });
 canvas.addEventListener('wheel', (e) => { lastUnitClick = null; e.preventDefault(); view.zoom(e.deltaY < 0 ? 1.1 : 1 / 1.1); coachSaw.looked = true; }, { passive: false });
 
 const allies = () => battle.units.filter((u) => u.side === 'ally' && !u.fallen);
@@ -3096,13 +3103,13 @@ $('cards').addEventListener('pointerdown', (e) => {
     view.aim(foe ? { x: foe.x, z: foe.z, foe } : hit);
   };
   const up = (ev: PointerEvent) => {
-    c.removeEventListener('pointermove', move); c.removeEventListener('pointerup', up); c.removeEventListener('pointercancel', up);
+    c.removeEventListener('pointermove', move); c.removeEventListener('pointerup', up); c.removeEventListener('pointercancel', up); c.removeEventListener('lostpointercapture', up);
     if (!dragging) return;
     dragging = false; justDragged = true;
     ghost.hidden = true; view.aim(null);
     if (ev.type === 'pointerup' && canDrop(ev)) { const a = aim(ev); command(a.x, a.y, 'attack'); } // a card dropped on the ground: 어택 땅
   };
-  c.addEventListener('pointermove', move); c.addEventListener('pointerup', up); c.addEventListener('pointercancel', up);
+  c.addEventListener('pointermove', move); c.addEventListener('pointerup', up); c.addEventListener('pointercancel', up); c.addEventListener('lostpointercapture', up);
 });
 /** 위치 사수 of the selection: true if all hold, false if none, null if some do. */
 function selectedHold(): boolean | null {
@@ -3284,8 +3291,10 @@ addEventListener('blur', () => { held.clear(); mouse.in = false; });
 /** The mouse on the page: at a screen edge the view slides that way (a mouse only, the pointer in the window). */
 const mouse = { x: 0, y: 0, in: false };
 const EDGE = 10; // px from the window's edge
-addEventListener('mousemove', (e) => { mouse.x = e.clientX; mouse.y = e.clientY; mouse.in = true; updateGameCursor(e.clientX, e.clientY); });
+// Coalesce raw mouse moves: native pointer motion stays instantaneous, but hit-tests run at most once per frame.
+addEventListener('mousemove', (e) => { if (locked()) return; mouse.x = e.clientX; mouse.y = e.clientY; mouse.in = true; scheduleCursorUpdate(); });
 document.documentElement.addEventListener('mouseleave', () => { mouse.in = false; });
+addEventListener('pointerover', (e) => { if (e.pointerType === 'mouse' && !locked()) { mouse.x=e.clientX; mouse.y=e.clientY; mouse.in=true; scheduleCursorUpdate(); } });
 function keyPan(real: number) {
   const v = 700 * panSpeed * real; // screen pixels per second (설정 화면 이동 속도)
   let dx = (held.has('ArrowLeft') ? v : 0) - (held.has('ArrowRight') ? v : 0), dy = (held.has('ArrowUp') ? v : 0) - (held.has('ArrowDown') ? v : 0);
@@ -3305,54 +3314,94 @@ let lockMode = true, fakeLock = false; // 기본은 전투 중 자동 가두기;
 const vc = { x: innerWidth / 2, y: innerHeight / 2 };
 let vcDown: Element | null = null; // where a press began: its moves and release go there (as a captured pointer would)
 const locked = () => fakeLock || document.pointerLockElement === canvas;
-type GameCursor = 'iron-arrow' | 'gauntlet' | 'move' | 'sword' | 'ranged' | 'shield' | 'grab' | 'forbidden' | 'hourglass';
-const cursorHotspots: Record<GameCursor, [number, number]> = {
-  'iron-arrow': [2, 2], gauntlet: [2, 2], move: [24, 24], sword: [2, 2], ranged: [24, 24],
-  shield: [24, 24], grab: [2, 2], forbidden: [24, 24], hourglass: [24, 24],
-};
-let gameCursor: GameCursor = 'hourglass';
+let gameCursor: GameCursor | null = null;
+let lastCursorUpdate = -Infinity, cursorUpdateQueued = false;
+let nativeDragging = false;
+const cursorBase = import.meta.env.BASE_URL;
+// Preload the nine small assets so switching never briefly displays the previous shape.
+const cursorImages = Object.keys(CURSOR_HOTSPOTS).map((k) => {
+  const image = new Image(); image.src = cursorAsset(cursorBase, k as GameCursor); return image;
+});
+void cursorImages;
+function positionVirtualCursor() {
+  const [hotX, hotY] = CURSOR_HOTSPOTS[gameCursor ?? 'hourglass'];
+  vcursor.style.transform = `translate(${vc.x - hotX}px, ${vc.y - hotY}px)`;
+}
 function setGameCursor(cursor: GameCursor) {
   if (gameCursor === cursor) return;
   gameCursor = cursor;
-  document.documentElement.dataset.gameCursor = cursor;
-  cursorImage.src = `${import.meta.env.BASE_URL}assets/cursors/${cursor}.png`;
+  const root = document.documentElement;
+  root.dataset.gameCursor = cursor;
+  root.style.setProperty('--game-cursor', nativeCursor(cursorBase, cursor));
+  cursorImage.src = cursorAsset(cursorBase, cursor);
+  if (locked()) positionVirtualCursor(); // different icon hotspots must not shift the effective click point
 }
-function updateGameCursor(x = mouse.x, y = mouse.y) {
-  let cursor: GameCursor = 'iron-arrow';
+function cursorUI(target: Element | null, selected: boolean): CursorUI {
+  if (!target) return 'none';
+  if (target.closest(':disabled, [aria-disabled="true"], .place:not(.open):not(.here), .hire-cell.sold, .hire-cell.empty, .hire-cell.blocked, #cards .uc.down')) return 'blocked';
+  if (target.closest('#hold-btn')) return 'hold';
+  if (!selected && target.closest('#form-btn, #form-bar button, #form-menu button')) return 'blocked';
+  if (target.closest('[draggable="true"]') || (dragging && target.closest('#cards .uc'))) return 'drag';
+  if (target.closest('button, a[href], input, select, textarea, [role="button"], [role="option"], [role="radio"], [role="checkbox"], [role="tab"], .place, .tap, .slot, .story')) return 'action';
+  return 'none';
+}
+function updateGameCursor(x = locked() ? vc.x : mouse.x, y = locked() ? vc.y : mouse.y) {
+  lastCursorUpdate = performance.now();
+  if (coarse) return;
+  const loading = !$('loading').hidden;
+  if (loading) { setGameCursor('hourglass'); return; }
   const target = document.elementFromPoint(x, y);
-  const interactive = target?.closest('button:not(:disabled), a[href], input:not(:disabled), select:not(:disabled), [role="button"], [role="option"], [role="radio"], [role="checkbox"], [role="tab"], .place, .tap, .slot');
-  if (!$('loading').hidden) cursor = 'hourglass';
-  else if (document.documentElement.classList.contains('cursor-dragging') || document.querySelector('.dragging')) cursor = 'grab';
-  else if (target?.closest(':disabled')) cursor = 'forbidden';
-  else if (target?.closest('#hold-btn')) cursor = 'shield';
-  else if (target?.closest('[draggable="true"]')) cursor = 'grab';
-  else if (interactive) cursor = 'gauntlet';
-  else if (aiming) {
-    const valid = aiming === 'attack' ? foeAt(x, y) || view.pick(x, y) : view.pick(x, y);
-    if (!fighting || !view.selected.size || !valid) cursor = 'forbidden';
-    else if (aiming === 'move' || aiming === 'patrol') cursor = 'move';
-    else cursor = battle.units.some((u) => view.selected.has(u.id) && UNITS[u.kind].ranged) ? 'ranged' : 'sword';
-  } else if (fighting) {
-    const foe = view.selected.size ? foeAt(x, y) : null;
-    if (foe) cursor = battle.units.some((u) => view.selected.has(u.id) && UNITS[u.kind].ranged) ? 'ranged' : 'sword';
-    else if (battle.units.some((u) => u.side === 'ally' && !u.fallen && figureDist(u, x, y) < pickReach())) cursor = 'gauntlet';
-    else if (view.selected.size && target === canvas) cursor = view.pick(x, y) ? 'move' : 'forbidden';
-  }
-  setGameCursor(cursor);
+  const battleActive = fighting && !$('hud').hidden && $('settings').hidden && keysMenu.hidden && retreatMenu.hidden && battle?.phase !== 'over';
+  const field = battleActive && target === canvas;
+  const selectedUnits = battleActive ? battle.units.filter(u => u.side === 'ally' && !u.fallen && view.selected.has(u.id)) : [];
+  const selected = selectedUnits.length > 0;
+  const ui = cursorUI(target, selected);
+  const gesture: CursorState['gesture'] = battleActive ? dragging ? 'card' : panning ? 'pan' : boxing ? 'box' : lining ? 'line' : 'none' : 'none';
+  const hitTest = field && selected && gesture !== 'pan' && gesture !== 'box';
+  const foe = hitTest && gesture !== 'line' && aiming !== 'move' && aiming !== 'patrol' ? foeAt(x, y) : null;
+  const ally = field && !foe && !aiming && gesture === 'none' && allies().some(u => figureDist(u, x, y) < pickReach());
+  // No terrain raycast under UI, during a camera drag, or when a unit already supplies the target.
+  const ground = !!(hitTest && !foe && (!ally || !!aiming || gesture !== 'none') && view.pick(x, y));
+  const rangedOnly = selected && selectedUnits.every(u => {
+    const stats = UNITS[u.kind];
+    return !!stats.ranged && (stats.ammo === undefined || (u.ammo ?? 0) > 0)
+      && (!foe || !stats.closeIn || Math.hypot(u.x - foe.x, u.z - foe.z) >= stats.closeIn);
+  });
+  setGameCursor(resolveCursor({ loading, nativeDrag: nativeDragging, gesture, ui, field, selected, aim: battleActive ? aiming : null, ground, foe: !!foe, ally, rangedOnly }));
 }
-document.addEventListener('dragstart', () => {
-  document.documentElement.classList.add('cursor-dragging');
-  updateGameCursor();
+function scheduleCursorUpdate() {
+  if (cursorUpdateQueued || coarse) return;
+  cursorUpdateQueued = true;
+  requestAnimationFrame(() => { cursorUpdateQueued = false; updateGameCursor(); });
+}
+document.addEventListener('dragstart', (e) => {
+  if (!(e.target instanceof Element) || !e.target.closest('[draggable="true"]')) return;
+  nativeDragging = true;
+  scheduleCursorUpdate();
 }, true);
 function finishCursorDrag() {
+  nativeDragging = false;
   document.documentElement.classList.remove('cursor-dragging');
   document.querySelectorAll('.dragging').forEach((el) => el.classList.remove('dragging'));
-  updateGameCursor();
+  scheduleCursorUpdate();
 }
 document.addEventListener('dragend', finishCursorDrag, true);
 document.addEventListener('drop', finishCursorDrag, true);
-addEventListener('blur', finishCursorDrag);
-document.addEventListener('visibilitychange', () => { if (document.hidden) finishCursorDrag(); });
+document.addEventListener('pointerdown', () => { if (nativeDragging) finishCursorDrag(); }, true);
+addEventListener('blur', () => { finishCursorDrag(); resetBattleCursorGesture(); });
+document.addEventListener('visibilitychange', () => { if (document.hidden) { finishCursorDrag(); resetBattleCursorGesture(); } });
+// Refresh after the actual input handler changes selection, aim, a popup, or drag state.
+for (const type of ['pointerdown', 'pointerup', 'pointercancel', 'lostpointercapture', 'click', 'keydown', 'wheel'] as const) {
+  document.addEventListener(type, scheduleCursorUpdate, true);
+}
+document.addEventListener('dragover', (e) => { if (!locked()) { mouse.x=e.clientX; mouse.y=e.clientY; mouse.in=true; scheduleCursorUpdate(); } });
+function resetBattleCursorGesture() {
+  clearTimeout(pressTimer); pointers.clear(); twoFinger = panning = boxing = lining = false;
+  box.hidden = orderLine.hidden = true;
+  if (dragging) { dragging = false; ghost.hidden = true; view.aim(null); }
+  vcDown = null;
+  scheduleCursorUpdate();
+}
 type KeyboardLock = { lock?: (keys: string[]) => Promise<void>; unlock?: () => void };
 const kb = () => (navigator as Navigator & { keyboard?: KeyboardLock }).keyboard;
 lockBtn.hidden = coarse || !('requestPointerLock' in canvas);
@@ -3389,12 +3438,12 @@ document.addEventListener('fullscreenchange', () => { if (!document.fullscreenEl
 document.addEventListener('pointerlockchange', () => {
   vcursor.hidden = !locked();
   if (locked()) { mouse.in = true; placeCursor(); }
+  else { resetBattleCursorGesture(); scheduleCursorUpdate(); }
 });
 function placeCursor() {
-  const [hotX, hotY] = cursorHotspots[gameCursor];
-  vcursor.style.transform = `translate(${vc.x - hotX}px, ${vc.y - hotY}px)`;
+  positionVirtualCursor(); // raw motion immediately follows the mouse, even between cursor-type refreshes
   mouse.x = vc.x; mouse.y = vc.y;
-  updateGameCursor(vc.x, vc.y);
+  scheduleCursorUpdate();
 }
 /** The game's cursor follows every raw move as it comes (pointerrawupdate, Chrome and Edge), not once a frame as
  *  pointermove does: a frame less behind the hand. Where there is none, pointermove moves it. */
@@ -3538,6 +3587,8 @@ function frame(now: number) {
     if (document.pointerLockElement) document.exitPointerLock(); // off the field the real pointer is back (fullscreen stays)
   }
   view.frame(real * (fighting ? scale : demo ? BATTLE.tempo * held : 1), real);
+  // Moving units, camera motion and screen changes can change the target without any mouse motion.
+  if (!cursorUpdateQueued && !coarse && now - lastCursorUpdate >= 90 && (mouse.in || locked())) updateGameCursor();
   if (!$('begin').hidden || !$('setup').hidden) preview.frame(real);
   requestAnimationFrame(frame);
 }
