@@ -712,10 +712,32 @@ function originCap(box: HTMLElement, space: HTMLElement, fill: number) {
   }
   return cap;
 }
+/** Keep the enemy commander and troop tree at exactly the same scale. */
+function fitFoeBoard(body: HTMLElement) {
+  const board = body.querySelector<HTMLElement>('.foe-board');
+  if (!board || !body.clientWidth || !body.clientHeight) return;
+  board.style.zoom = '1';
+  const cs = getComputedStyle(body);
+  const w = body.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight) - 12;
+  const h = body.clientHeight - parseFloat(cs.paddingTop) - parseFloat(cs.paddingBottom) - 12;
+  if (w <= 0 || h <= 0) return;
+  const fit = () => Math.min(1.8, w / board.offsetWidth, h / board.offsetHeight);
+  // Prefer breathing room between columns, but close the gaps before shrinking the plaques.
+  board.style.setProperty('--step', '22px');
+  let best = fit(), step = 22;
+  for (const candidate of [18, 26, 32]) {
+    board.style.setProperty('--step', `${candidate}px`);
+    const k = fit();
+    if (k > best + .001 || (Math.abs(k - best) <= .001 && candidate > step)) { best = k; step = candidate; }
+  }
+  board.style.setProperty('--step', `${step}px`);
+  board.style.zoom = (Math.floor(Math.max(.05, best) * 1000) / 1000).toFixed(3);
+}
 function fitCodexTree() {
   if (!$('codex').hidden) {
-    const box = $('codex-body').querySelector<HTMLElement>('.tree');
-    fitTree(box, box?.previousElementSibling?.classList.contains('foe-boss') ? box : $('codex-body'), .9, box && codexTab === 'units' ? originCap(box, $('codex-body'), .9) : Infinity); // a margin each side, so it sits in the middle
+    const body = $('codex-body');
+    if (codexTab === 'foes') fitFoeBoard(body);
+    else { const box = body.querySelector<HTMLElement>('.tree'); fitTree(box, body, .9, box && codexTab === 'units' ? originCap(box, body, .9) : Infinity); }
   }
   if (!$('tree').hidden) fitTree($('tree-body'), $('tree-body'), 1, originCap($('tree-body'), $('tree-body'), 1));
 }
@@ -805,7 +827,7 @@ function renderCodex() {
     const line = (l: UnitKind[]) => node(l[0], 1, [node(l[1], 1, [node(l[2], 1)])]);
     const special = (k: UnitKind) => node(k, 1, [node(k, 2, [node(k, 3)])]);
     // 0티어 grows into every 1티어 of its realm: the root (and its lines) and each special; the boss stands apart, above
-    $('codex-body').replaceChildren(el('div', { className: 'foe-boss' }, node(boss, 1)), el('div', { className: 'tree' }, node(T.zero, 1, [node(T.root, 1, T.lines.map(line)), ...T.specials.map(special)])));
+    $('codex-body').replaceChildren(el('div', { className: 'foe-board' }, el('div', { className: 'foe-boss' }, node(boss, 1)), el('div', { className: 'tree' }, node(T.zero, 1, [node(T.root, 1, T.lines.map(line)), ...T.specials.map(special)]))));
     fitCodexTree(); requestAnimationFrame(fitCodexTree); // at once (no frame drawn at the wrong size), and again once shown
   }
   $('codex-body').scrollTop = 0;
