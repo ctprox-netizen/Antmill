@@ -50,3 +50,37 @@ test('landing preview with no army is not resumable; equipment discoveries survi
   assert.deepEqual(seenEquipment(store), { 'test-gear': 1 });
 });
 
+
+test('developer saves are isolated, restore free gold and cannot erase regular progress', async () => {
+  const { enableDeveloperArmy, goldText, hire, buyEquipment, developerChapter } = await import('./army.ts');
+  const { developerJump } = await import('./route.ts');
+  const store = memory();
+  const normal = newArmy(1, ['conscript'], 15);
+  normal.gold = 87;
+  save(store, normal, 'map');
+  const dev = enableDeveloperArmy(newArmy(1, ['conscript'], 15));
+  assert.equal(goldText(dev), '∞');
+  const money = dev.gold;
+  dev.gold -= 999999;
+  assert.equal(dev.gold, money);
+  developerChapter(dev, 3, 'west');
+  const villageRow = dev.route.rows.findIndex(row => row.some(p => p.type === 'village'));
+  const col = dev.route.rows[villageRow].findIndex(p => p.type === 'village');
+  const village = developerJump(dev.route, villageRow, col);
+  assert.equal(hire(dev, village), true);
+  const item = village.equipmentWares?.[0];
+  if (item) assert.equal(buyEquipment(dev, item), true);
+  assert.equal(dev.gold, money);
+  save(store, dev, 'here');
+  assert.equal(load(store)?.army.gold, 87);
+  const loaded = load(store, true)!.army;
+  assert.equal(loaded.developerMode, true);
+  assert.equal(loaded.route.chapter, 3);
+  assert.equal(loaded.route.realm, 'west');
+  assert.equal(goldText(loaded), '∞');
+  loaded.gold = 0;
+  assert.equal(loaded.gold, money);
+  forget(store, true);
+  assert.equal(load(store, true), null);
+  assert.equal(load(store)?.army.gold, 87);
+});

@@ -130,3 +130,41 @@ test('the sixth step always holds one shop: a village or a peddler', () => {
     assert.ok(shops.length >= 1, `seed ${seed}: ${row.map((p) => p.type).join(' ')}`);
   }
 });
+
+test('developer mode can jump to any node and cancel a fight without corrupting normal links', async () => {
+  const { developerJump, commit, unchoose } = await import('./route.ts');
+  const route = makeRoute(333, 1);
+  const prior = { row: route.row, col: route.col, trail: [...route.trail] };
+  const boss = developerJump(route, route.rows.length - 1, 0);
+  assert.equal(boss.type, 'boss');
+  assert.equal(unchoose(route), true);
+  assert.deepEqual({ row: route.row, col: route.col, trail: route.trail }, prior);
+  developerJump(route, route.rows.length - 1, 0);
+  commit(route);
+  assert.equal(unchoose(route), false);
+  developerJump(route, 0, 0);
+  assert.equal(route.row, 0);
+  assert.equal(unchoose(route), true);
+  assert.equal(route.row, route.rows.length - 1);
+});
+test('developer chapters generate the selected realm goals, encounters and boss while preserving the army', async () => {
+  const { newArmy, enableDeveloperArmy, developerChapter, campaignWon } = await import('./army.ts');
+  const { developerJump } = await import('./route.ts');
+  const { REALM_ELITES, REALM_EVENTS } = await import('./data.ts');
+  const a = newArmy(1, ['conscript'], 77);
+  assert.throws(() => developerChapter(a, 3, 'west'));
+  enableDeveloperArmy(a);
+  const s = a.soldiers[0];
+  for (const chapter of [2,3]) for (const realm of ['north','south','west'] as const) {
+    developerChapter(a, chapter, realm);
+    assert.equal(a.route.chapter, chapter);
+    assert.equal(a.route.realm, realm);
+    assert.equal(a.soldiers[0], s);
+    for (const row of a.route.rows) for (const p of row) {
+      if (p.elite) assert.ok(REALM_ELITES[realm].includes(p.elite));
+      if (p.event && p.event !== 'merchant') assert.ok(REALM_EVENTS[realm].includes(p.event));
+    }
+    developerJump(a.route, a.route.rows.length - 1, 0).cleared = true;
+    assert.equal(campaignWon(a), false);
+  }
+});

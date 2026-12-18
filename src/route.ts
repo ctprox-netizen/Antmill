@@ -10,7 +10,7 @@ export type PlaceType = 'battle' | 'elite' | 'village' | 'camp' | 'event' | 'goa
 export interface HireSlot { origin: Origin; kind: UnitKind; sold?: boolean }
 export interface Place { type: PlaceType; origin: Origin | null; field: Field | null; stock: number; lane: number; next: number[]; elite?: EliteKind; event?: EventId; goal?: GoalKind; mode?: BattleMode; wares?: RelicId[]; equipmentWares?: EquipmentId[]; cleared?: boolean; slots?: (HireSlot | null)[][] }
 // rows[r]: the places of step r, top to bottom; row -1: not started; trail: the column picked at each step so far
-export interface Route { chapter: number; rows: Place[][]; row: number; col: number; trail: number[]; realm?: Realm; tentative?: number } // tentative: a fight chosen but not yet begun (the column left from), still to be taken back // realm: missing in old saves = the dead
+export interface Route { chapter: number; rows: Place[][]; row: number; col: number; trail: number[]; realm?: Realm; tentative?: number; developerReturn?: { row: number; col: number; trail: number[] } } // tentative: a fight chosen but not yet begun (the column left from), still to be taken back // realm: missing in old saves = the dead
 
 /** Difficulty follows map progress, not wins; fixed recruiting villages grant a rest step without adding enemy strength. */
 export const routeStage = (route: Pick<Route, 'chapter' | 'row'>): number => {
@@ -36,8 +36,8 @@ export const drawRealm = (seed: number, chapter: number): Realm =>
 
 const ORIGIN_LIST: Origin[] = ['coast', 'mountain', 'forest'];
 
-export function makeRoute(seed: number, chapter: number): Route {
-  const rand = rng(seed * 7919 + chapter), realm = drawRealm(seed, chapter);
+export function makeRoute(seed: number, chapter: number, selectedRealm?: Realm): Route {
+  const rand = rng(seed * 7919 + chapter), realm = chapter === 1 ? 'dead' : selectedRealm && LATER_REALMS.includes(selectedRealm) ? selectedRealm : drawRealm(seed, chapter);
   const EVENT_LIST = REALM_EVENTS[realm], ELITE_LIST = REALM_ELITES[realm];
   const steps = ROUTE.rows - 1; // the last row is the general alone
   // Several walkers cross the grid; each step goes up, across or down a lane without crossing an earlier path.
@@ -167,7 +167,27 @@ export function go(route: Route, col: number): Place {
   return p;
 }
 /** Back out of a fight chosen on the chart but not yet begun: the fork before it is open again. */
+/** A developer expedition can visit any node, including replaying an already cleared battle.
+ * Cancelling its setup restores the original position, not a fake preceding row. */
+export function developerJump(route: Route, row: number, col: number): Place {
+  const p = route.rows[row]?.[col];
+  if (!p) throw new Error('invalid developer destination');
+  const old = { row: route.row, col: route.col, trail: [...route.trail] };
+  delete route.tentative;
+  delete route.developerReturn;
+  route.row = row;
+  route.col = col;
+  route.trail = Array.from({ length: row + 1 }, (_, i) => i === row ? col : (old.trail[i] ?? -1));
+  if (isCombatPlace(p)) route.developerReturn = old;
+  return p;
+}
 export function unchoose(route: Route): boolean {
+  if (route.developerReturn) {
+    const prior = route.developerReturn;
+    route.row = prior.row; route.col = prior.col; route.trail = prior.trail;
+    delete route.developerReturn;
+    return true;
+  }
   if (route.tentative === undefined) return false;
   route.row--;
   route.trail.pop();
@@ -176,6 +196,7 @@ export function unchoose(route: Route): boolean {
   return true;
 }
 /** The fight has begun: the choice of road stands. */
-export const commit = (route: Route) => { delete route.tentative; };
+export const commit = (route: Route) => { delete route.tentative; delete route.developerReturn; };
 
 export const finished = (route: Route) => route.row === route.rows.length - 1;
+

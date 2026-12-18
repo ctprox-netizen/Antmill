@@ -1,5 +1,5 @@
 // The player's army between battles: soldiers, heroes, promotions, hiring, who died.
-import { HERO_LOOKS, HERO_NAMES, CAMP, CAMPAIGN, GOAL, HUTS, HERO_LEVEL, REP, type Formation, HERO_PERKS, HIRE, ORIGINS, PEOPLES, isHouse, houseOf, capsAt, PERK_LEVELS, PROMOTIONS, RELICS, RELIC_DROP, RELIC_LIST, UNITS, MASTERY, finalKind, promoteCost, promoteXp, type GoalKind, type HeroKind, type Origin, type Perk, type RelicFit, type RelicId, type RelicTier, type UnitKind } from './data.ts';
+import { HERO_LOOKS, HERO_NAMES, CAMP, CAMPAIGN, GOAL, HUTS, HERO_LEVEL, REP, type Formation, HERO_PERKS, HIRE, ORIGINS, PEOPLES, isHouse, houseOf, capsAt, PERK_LEVELS, PROMOTIONS, RELICS, RELIC_DROP, RELIC_LIST, UNITS, MASTERY, finalKind, promoteCost, promoteXp, type GoalKind, type HeroKind, type Origin, type Realm, type Perk, type RelicFit, type RelicId, type RelicTier, type UnitKind } from './data.ts';
 import { rng } from './hex.ts';
 import { EQUIPMENT, equipmentTierForRow, rollEquipmentReward, type EquipmentId } from './equipment.ts';
 import { finished, makeRoute, realmOf, type HireSlot, type Place, type Route } from './route.ts';
@@ -9,6 +9,7 @@ export interface Soldier { id: number; kind: UnitKind; xp: number; star?: boolea
 export interface Hero { id: number; name: string; kind: HeroKind; level: number; xp: number; perks: Perk[]; form?: Formation; squad?: number; look?: number; hurt?: boolean; history?: SoldierHistory } // squad: 부대 1..SQUADS, 0 대기 (none: 1부대), as a soldier; look: HERO_LOOKS index (none: 0)
 export interface FallenVeteran { id: number; kind: UnitKind; name: string; nickname?: string; history?: SoldierHistory; island: number }
 export interface Army {
+  developerMode?: true;
   fallenVeterans?: FallenVeteran[];
   heroes: Hero[];
   soldiers: Soldier[];
@@ -436,8 +437,27 @@ export function choose(army: Army, r: RelicId | null) {
   army.offer = undefined;
 }
 /** Has the army beaten the last general of the last chapter? */
-export const campaignWon = (army: Army) => finished(army.route) && army.route.chapter >= CAMPAIGN.chapters;
+export const campaignWon = (army: Army) => !army.developerMode && finished(army.route) && army.route.chapter >= CAMPAIGN.chapters;
 
+/** Gold is inexhaustible only for separately flagged developer expeditions. A finite
+ * getter avoids Infinity becoming null in JSON saves; all existing economy operations work. */
+export function restoreDeveloperGold(army: Army): Army {
+  if (army.developerMode) Object.defineProperty(army, 'gold', { enumerable: true, configurable: true,
+    get: () => Number.MAX_SAFE_INTEGER, set: (_value: number) => {} });
+  return army;
+}
+export function enableDeveloperArmy(army: Army): Army {
+  army.developerMode = true;
+  return restoreDeveloperGold(army);
+}
+export const goldText = (army: Army) => army.developerMode ? '∞' : String(army.gold);
+/** Jump to the existing realm's actual encounter data at the requested chapter difficulty. */
+export function developerChapter(army: Army, chapter: number, realm: Realm) {
+  if (!army.developerMode || ![1, 2, 3].includes(chapter) || (chapter === 1 ? realm !== 'dead' : realm === 'dead')) throw new Error('invalid developer chapter');
+  army.route = makeRoute(army.seed, chapter, realm);
+  army.offer = undefined;
+  fillMuster(army);
+}
 /** After the last boss of a route, a new and harder chapter begins. */
 export function nextChapter(army: Army) {
   army.route = makeRoute(army.seed, army.route.chapter + 1);
