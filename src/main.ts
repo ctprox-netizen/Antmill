@@ -18,7 +18,7 @@ import { choices, commit, finished, go, unchoose, hostStage, isCombatPlace, real
 import { attack, clearQueue, queueOrder, lineOrder, goalState, modeState, holdGround, matchPace, stop, hostFor, type Host, order, readyStats, result, setFormation, startBattle, startSkirmish, step, type Battle, type Unit } from './battle.ts';
 /** The title skirmish: how much more the dead host is worth than the band, for about even odds (found by simulation). */
 const SKIRMISH_EDGE = 1.2; // the tree's T3–T4 kinds carry more than their health and blows show (armour, volleys, charges), so a little less of them
-import { Preview, View, kindColor, loadAssets, portrait } from './view.ts';
+import { Preview, View, kindColor, loadAssets, portrait, terrainPortrait } from './view.ts';
 import { forget, load, noteRelic, save, seenRelics, noteEquipment, seenEquipment, type At } from './save.ts';
 import { Sound, type UiSound, type VolumeKey } from './sound.ts';
 import { HIT_GLOW } from './figure.ts';
@@ -2513,7 +2513,7 @@ $('title-tutorial').onclick = startTutorial;
 
 // ---------- 테스트 전투: both sides set by hand from every kind in the codex, for trying the balance; nothing is kept but the setup ----------
 type TestRow = [UnitKind, number, number]; // kind, tier (the dead only), count
-type TestSetup = { ally: TestRow[]; foe: TestRow[]; field?: Field };
+type TestSetup = { ally: TestRow[]; foe: TestRow[]; field?: Field; auto?: boolean };
 const TEST_GROUPS: [string, UnitKind[]][] = [
   ...(Object.keys(ORIGINS) as Origin[]).map((o): [string, UnitKind[]] => [ORIGINS[o].name, (Object.keys(UNITS) as UnitKind[]).filter((k) => UNITS[k].origin === o)]),
   ['장수', (Object.keys(UNITS) as UnitKind[]).filter((k) => k.startsWith('hero'))],
@@ -2527,47 +2527,113 @@ let testSetup: TestSetup = (() => {
   try {
     const t = JSON.parse(localStorage.getItem(TEST_KEY) ?? '');
     // an older setup kept the allies as [kind, count]
-    if (t?.ally && t?.foe) return { ally: t.ally.map((r: (string | number)[]) => (r.length === 2 ? [r[0], 1, r[1]] : r)), foe: t.foe, field: FIELD_LIST.includes(t.field) ? t.field : 'coast' };
+    if (t?.ally && t?.foe) return { ally: t.ally.map((r: (string | number)[]) => (r.length === 2 ? [r[0], 1, r[1]] : r)), foe: t.foe, auto: t.auto === true, field: FIELD_LIST.includes(t.field) ? t.field : 'coast' };
   } catch { /* none yet */ }
   return { ally: [['conscript', 1, 6], ['crossbow', 1, 3]], foe: [['skeleton', 1, 8], ['archerSkel', 1, 3]], field: 'coast' };
 })();
 /** How strong one of the dead is at a tier: as when it rises on an island (the general by its own rule). */
 const deadPower = (k: UnitKind, tier: number) => (BOSS_KINDS.has(k) ? (tier === 1 ? FOES.generalFirst : 1 + FOES.generalPerTier * (tier - 1)) : foePower(k, tier) * FOES.might);
 let testing = false;
+const testHasGrade = (k: UnitKind) => FOE_KINDS.includes(k) && !treeKind(k);
+const testTotal = (list: TestRow[]) => list.reduce((sum, r) => sum + r[2], 0);
+const saveTest = () => localStorage.setItem(TEST_KEY, JSON.stringify(testSetup));
+const testPicture = (k: UnitKind, grade = 1) => el('img', { src: portrait(k, testHasGrade(k) ? grade : 0), alt: '', draggable: false });
+let testPickSide: 'ally' | 'foe' | null = null;
+let testGroup = 0;
+let testTerrainReady = false;
+function testRenderTerrain() {
+  if (!testTerrainReady) {
+    $('test-field').replaceChildren(...FIELD_LIST.map(f => {
+      const card = el('button', { className: 'test-terrain-card', onclick: () => { testSetup.field = f; saveTest(); testRenderTerrain(); } },
+        el('img', { src: terrainPortrait(makeIsland(4242, f)), alt: '', draggable: false }), el('span', {}, FIELDS[f].name));
+      card.dataset.field = f;
+      return card;
+    }));
+    testTerrainReady = true;
+  }
+  $('test-field').querySelectorAll<HTMLButtonElement>('button').forEach(card => {
+    const on = card.dataset.field === testSetup.field;
+    card.classList.toggle('on', on); card.setAttribute('aria-pressed', String(on));
+  });
+  $('test-field-note').textContent = FIELDS[testSetup.field ?? 'coast'].note;
+}
+function renderTestRoster() {
+  saveTest();
+  const row = (list: TestRow[], i: number) => {
+    const r = list[i], name = UNITS[r[0]].name;
+    const step = (d: number) => () => { r[2] = Math.max(1, Math.min(30, r[2] + d)); renderTestRoster(); };
+    const grade = testHasGrade(r[0]) ? el('button', { className: 'test-grade', ariaLabel: `${name} 등급 변경`, onclick: () => { r[1] = r[1] % 3 + 1; renderTestRoster(); } }, `${r[1]}등급`) : null;
+    return el('div', { className: 'test-row' }, testPicture(r[0], r[1]),
+      el('div', { className: 'test-unit-copy' }, el('b', {}, name), ...(grade ? [grade] : [])),
+      el('div', { className: 'test-qty' },
+        el('button', { ariaLabel: `${name} 한 명 빼기`, disabled: r[2] <= 1, onclick: step(-1) }, '−'),
+        el('b', {}, String(r[2])),
+        el('button', { ariaLabel: `${name} 한 명 추가`, disabled: r[2] >= 30, onclick: step(1) }, '+'),
+        el('button', { className: 'del', ariaLabel: `${name} 삭제`, onclick: () => { list.splice(i, 1); renderTestRoster(); } }, '×')));
+  };
+  for (const side of ['ally', 'foe'] as const) {
+    const list = testSetup[side];
+    $(`test-${side}`).replaceChildren(...list.map((_, i) => row(list, i)));
+    $(`test-${side}-count`).textContent = `${testTotal(list)}명`;
+  }
+  $<HTMLButtonElement>('test-go').disabled = !testSetup.ally.length || !testSetup.foe.length;
+}
+function testCatalogCounts() {
+  if (!testPickSide) return;
+  const list = testSetup[testPickSide];
+  $('test-picker-count').textContent = `${testTotal(list)}명 편성`;
+  $('test-catalog').querySelectorAll<HTMLButtonElement>('button').forEach(card => {
+    const count = list.filter(r => r[0] === card.dataset.kind).reduce((n, r) => n + r[2], 0);
+    const badge = card.querySelector<HTMLElement>('.test-added')!;
+    badge.hidden = !count; badge.textContent = String(count);
+    card.classList.toggle('on', count > 0);
+  });
+}
+function renderTestCatalog() {
+  $('test-groups').replaceChildren(...TEST_GROUPS.map(([name], i) => {
+    const button = el('button', { className: i === testGroup ? 'on' : '', onclick: () => { testGroup = i; renderTestCatalog(); } }, name);
+    button.setAttribute('aria-pressed', String(i === testGroup));
+    return button;
+  }));
+  $('test-catalog').replaceChildren(...TEST_GROUPS[testGroup][1].map(k => {
+    const card = el('button', { className: 'test-unit-card', ariaLabel: `${UNITS[k].name} 추가`, onclick: () => {
+      if (!testPickSide) return;
+      const list = testSetup[testPickSide];
+      const row = list.find(r => r[0] === k && r[1] === 1 && r[2] < 30);
+      if (row) row[2]++;
+      else list.push([k, 1, 1]);
+      saveTest(); testCatalogCounts();
+    } }, testPicture(k), el('span', { className: 'test-card-name' }, UNITS[k].name), el('span', { className: 'test-added', hidden: true }));
+    card.dataset.kind = k;
+    return card;
+  }));
+  $('test-catalog').scrollTop = 0;
+  testCatalogCounts();
+}
+function openTestPicker(side: 'ally' | 'foe') {
+  testPickSide = side;
+  testGroup = side === 'ally' ? 0 : TEST_GROUPS.findIndex(([name]) => name === '망자');
+  $('test-picker-title').textContent = side === 'ally' ? '아군 병종 추가' : '상대 병종 추가';
+  $('test-overview').hidden = true; $('test-footer').hidden = true; $('test-picker').hidden = false;
+  renderTestCatalog();
+}
+function closeTestPicker() {
+  testPickSide = null;
+  $('test-picker').hidden = true; $('test-overview').hidden = false; $('test-footer').hidden = false;
+  renderTestRoster();
+}
 function renderTest() {
   if (!testSetup.field || !FIELD_LIST.includes(testSetup.field)) testSetup.field = 'coast';
-  localStorage.setItem(TEST_KEY, JSON.stringify(testSetup));
-  const fieldPick = $<HTMLSelectElement>('test-field');
-  fieldPick.replaceChildren(...FIELD_LIST.map((f) => el('option', { value: f, selected: f === testSetup.field }, FIELDS[f].name)));
-  $('test-field-note').textContent = FIELDS[testSetup.field].note;
-  fieldPick.onchange = () => {
-    testSetup.field = fieldPick.value as Field;
-    $('test-field-note').textContent = FIELDS[testSetup.field].note;
-    localStorage.setItem(TEST_KEY, JSON.stringify(testSetup));
-  };
-  const row = (list: TestRow[], i: number) => {
-    const r = list[i];
-    const kind = el('select', { onchange: () => { r[0] = kind.value as UnitKind; renderTest(); } },
-      ...TEST_GROUPS.map(([name, ks]) => el('optgroup', { label: name }, ...ks.map((k) => el('option', { value: k, selected: k === r[0] }, UNITS[k].name)))));
-    const bits: Node[] = [kind];
-    if (FOE_KINDS.includes(r[0]) && !treeKind(r[0])) { // only specials and bosses grow by 등급; a tree's kinds are what they are
-      const tier = el('select', { className: 'tier', onchange: () => { r[1] = Number(tier.value); renderTest(); } }, ...[1, 2, 3].map((t) => el('option', { value: String(t), selected: t === r[1] }, `${t}단계`)));
-      bits.push(tier);
-    } else bits.push(el('span', { className: 'tier' }));
-    const step = (d: number) => () => { r[2] = Math.max(1, Math.min(30, r[2] + d)); renderTest(); };
-    bits.push(el('button', { onclick: step(-1) }, '−'), el('b', {}, String(r[2])), el('button', { onclick: step(1) }, '+'),
-      el('button', { className: 'del', onclick: () => { list.splice(i, 1); renderTest(); } }, '✕'));
-    return el('div', { className: 'test-row' }, ...bits);
-  };
-  $('test-ally').replaceChildren(...testSetup.ally.map((_, i) => row(testSetup.ally, i)));
-  $('test-foe').replaceChildren(...testSetup.foe.map((_, i) => row(testSetup.foe, i)));
-  $<HTMLButtonElement>('test-go').disabled = !testSetup.ally.length || !testSetup.foe.length;
+  $<HTMLInputElement>('test-auto').checked = !!testSetup.auto;
+  testRenderTerrain();
+  closeTestPicker();
 }
 $('title-test').onclick = () => { $('test-result').textContent = ''; renderTest(); show('test'); };
 $('test-close').onclick = () => showTitle();
-const addRow = (list: TestRow[], fallback: UnitKind) => { const l = list.at(-1); list.push([l?.[0] ?? fallback, l?.[1] ?? 1, 3]); renderTest(); };
-$('test-add-ally').onclick = () => addRow(testSetup.ally, 'conscript');
-$('test-add-foe').onclick = () => addRow(testSetup.foe, 'skeleton');
+$('test-add-ally').onclick = () => openTestPicker('ally');
+$('test-add-foe').onclick = () => openTestPicker('foe');
+$('test-picker-done').onclick = closeTestPicker;
+$<HTMLInputElement>('test-auto').onchange = () => { testSetup.auto = $<HTMLInputElement>('test-auto').checked; saveTest(); };
 $('test-go').onclick = startTest;
 function startTest() {
   demo = false;
@@ -2586,7 +2652,7 @@ function startTest() {
   }
   const host: UnitKind[] = [], tiers: number[] = [], powers: (number | undefined)[] = [];
   for (const [kind, tier, n] of testSetup.foe) for (let i = 0; i < n; i++) { host.push(kind); tiers.push(FOE_KINDS.includes(kind) ? tier : 1); powers.push(FOE_KINDS.includes(kind) ? undefined : 1); }
-  Object.assign(battle, { waves: [host], tiers: [tiers], powers: [powers], captain: -1, nextWave: 1, hunt: true, huts: undefined });
+  Object.assign(battle, { waves: [host], tiers: [tiers], powers: [powers], captain: -1, nextWave: 1, hunt: !!testSetup.auto, huts: undefined });
   view.show(battle);
   show('hud');
   hideHudRelics();
@@ -2597,7 +2663,7 @@ function startTest() {
   paused = false;
   chargeTold = false; throwTold = false;
   setPaused(false);
-  select([]);
+  select(testSetup.auto ? [] : battle.units.filter(u => u.side === 'ally' && !u.fallen).map(u => u.id));
   renderCards();
 }
 /** Back to the setup, with how it went. */
@@ -3224,6 +3290,7 @@ const BACK: Partial<Record<typeof SCREENS[number], string>> = {
   begin: 'begin-back', setup: 'back', village: 'leave', map: 'map-home',
 };
 function escape(): boolean {
+  if (!$('test').hidden && testPickSide) { closeTestPicker(); return true; }
   const story = lastOf('.story-skip');
   if (story) { story.click(); return true; }
   if (!$('settings').hidden) { $('settings-close').click(); return true; }
