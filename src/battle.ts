@@ -76,7 +76,9 @@ export interface Unit {
   ammo?: number; // throwers: throws left
   equipment?: EquipmentId; // identity for the battle HUD; effects remain personal
   gearDef?: number; gearSpeed?: number; gearCooldown?: number; gearPierce?: number; gearShield?: number; gearEva?: number; gearHpFlat?: number; gearDmgFlat?: number; gearSpeedFlat?: number; gearCooldownFlat?: number;
-  run?: number; // riders: distance galloped since the last blow
+  run?: number; // mounted: actual uninterrupted forward movement; foot chargers retain the old counter
+  runHeading?: number; runAt?: number; // direction at start of this run and last successful movement tick
+  runStep?: {x:number;z:number}; runToward?: {x:number;z:number};
   chargeCalled?: boolean; // riders: this gallop has been called out as a charge
   grudge?: Unit; // whoever last shot it: a fighter with nothing else to do goes after them
   lostFoe?: Unit; // enemy: a foe abandoned after it moved beyond attack range plus a small margin
@@ -120,7 +122,7 @@ export type GeneralMove = 'windup' | 'sweep' | 'charge' | 'stopped' | 'rage' | '
 
 
 export type BattleEvent =
-  | { type: 'attack'; id: number; target: number }
+  | { type: 'attack'; id: number; target: number; charge?: boolean }
   | { type: 'shoot'; id: number; target: number; fire?: boolean; finisherCandidate?: boolean }
   | { type: 'finisherAim'; id: number; target: number }
   | { type: 'hit'; id: number; by: number; dmg: number; ranged: boolean }
@@ -963,7 +965,7 @@ export function order(b: Battle, ids: number[], c: { x: number; z: number }, ins
     // A fresh player order cancels any autonomous cavalry manoeuvre immediately.
     u.kiteX = u.kiteZ = undefined; u.kiteUntil = 0; u.kiteTarget = undefined;
     u.wheelPhase = undefined; u.wheelTarget = undefined; u.wheelUntil = 0;
-    if (instant) { u.x = u.post!.x; u.z = u.post!.z; u.tile = tileAt(b, u.x, u.z)!; u.facing = Math.atan2(fx, fz); }
+    if (instant) { resetMountedRun(u); u.x = u.post!.x; u.z = u.post!.z; u.tile = tileAt(b, u.x, u.z)!; u.facing = Math.atan2(fx, fz); }
   }
 }
 
@@ -1030,6 +1032,7 @@ export function stop(b: Battle, ids: number[]) {
     u.march = false; u.amove = false; u.target = null; u.foe = null; u.homing = false; u.halt = 0; u.patrol = undefined;
     u.kiteX = u.kiteZ = undefined; u.kiteUntil = 0; u.kiteTarget = undefined;
     u.wheelPhase = undefined; u.wheelTarget = undefined; u.wheelUntil = 0;
+    resetMountedRun(u);
   }
 }
 
@@ -1041,7 +1044,7 @@ export function holdGround(b: Battle, ids: number[], on: boolean) {
   for (const u of b.units) {
     if (!ids.includes(u.id) || !alive(u) || u.side !== 'ally') continue;
     u.hold = on;
-    if (on) { u.post = { x: u.x, z: u.z }; u.patrol = undefined; u.march = false; u.amove = false; u.target = null; u.foe = null; u.homing = false; } // held right where it stands
+    if (on) { resetMountedRun(u); u.post = { x: u.x, z: u.z }; u.patrol = undefined; u.march = false; u.amove = false; u.target = null; u.foe = null; u.homing = false; } // held right where it stands
   }
 }
 
@@ -1200,13 +1203,32 @@ export function step(b: Battle, dt: number) {
   goalStep(b);
   if (b.mode) modeStep(b);
   const was = new Map(b.units.map((u) => [u, [u.x, u.z] as const]));
-  for (const u of b.units) if (alive(u)) { if (u.burn) burning(b, u); if (alive(u)) act(b, u, dt); }
+  for (const u of b.units) if (alive(u)) {
+    if (u.burn) burning(b, u);
+    if (alive(u)) act(b, u, dt);
+    // A strike may use the run from the previous tick. Any subsequent idle,
+    // blocked, stunned or nonwalking tick clears it immediately.
+    if (UNITS[u.kind].mounted && UNITS[u.kind].charge && u.runAt !== b.t) resetMountedRun(u);
+  }
   drift(b, dt);
   // each body's own speed this step (walking and sliding), taken before bodies are pushed apart, so the pushing is not mistaken for speed
   const pace = new Map(b.units.map((u) => { const p = was.get(u); return [u, p ? [(u.x - p[0]) / dt, (u.z - p[1]) / dt] as const : [0, 0] as const]; }));
   separate(b, pace);
   for (const u of b.units) if (alive(u)) unwedge(b, u);
   if (b.cart && b.shrine && b.shrine.hp > 0) clearCart(b); // 호송: nobody ends a step inside the cart, however they were shoved
+  // Separation may push a rider back after its attempted move. Only the
+  // surviving forward progress counts, and no external shove adds momentum.
+  for (const u of b.units) if (u.runAt === b.t && u.runStep) {
+    const start=was.get(u), v=u.runStep, length=Math.hypot(v.x,v.z);
+    const progress=start?((u.x-start[0])*v.x+(u.z-start[1])*v.z)/length:0;
+    if (progress < length*.25 || u.stun>0 || u.fallen || u.tile.ramp>=0) { resetMountedRun(u); continue; }
+    u.run=Math.max(0,(u.run??0)-Math.max(0,length-progress));
+    const toward=u.runToward;
+    const foe=toward && u.run>=BATTLE.chargeRun && b.units.find(o=>o.side!==u.side&&alive(o)&&o.rising<=0
+      && d2(o,toward)<1.6&&d2(u,o)<BATTLE.chargeCall&&forwardCharge(u,o));
+    if(foe&&!u.chargeCalled)b.events.push({type:'charging',id:u.id,target:foe.id});
+    u.chargeCalled=!!foe; u.runStep=u.runToward=undefined;
+  }
 
   const foes = b.units.some((u) => alive(u) && u.side === 'enemy');
   const g = b.goal ? goalState(b) : b.mode ? modeState(b) : null;
@@ -1573,6 +1595,19 @@ export function attackAnticipation(b: Battle, u: Unit, window = .3): boolean | n
   return shooting(u, foe);
 }
 
+function resetMountedRun(u: Unit) {
+  if (!UNITS[u.kind].mounted || !UNITS[u.kind].charge) return;
+  u.run = 0; u.runHeading = undefined; u.runAt = undefined; u.runStep = u.runToward = undefined; u.chargeCalled = false;
+}
+function forwardCharge(u: Unit, o: Unit) {
+  return u.runHeading !== undefined && Math.cos(Math.atan2(o.x - u.x, o.z - u.z) - u.runHeading) > Math.cos(BATTLE.chargeTurn);
+}
+/** The renderer reads this state, not an independent animation timer. */
+export function mountedCharging(u: Unit) {
+  return !!(UNITS[u.kind].mounted && UNITS[u.kind].charge && u.chargeCalled && (u.run ?? 0) >= BATTLE.chargeRun
+    && !u.fallen && !u.flee && u.stun <= 0 && u.rising <= 0 && u.tile.ramp < 0);
+}
+
 /** Walk toward a point: straight when the way is open, else tile by tile. */
 function moveTo(b: Battle, u: Unit, to: { x: number; z: number }, dt: number) {
   // Safety net: trees, cliff margins and crowds can wedge a unit; if it got nowhere, let it slip through for a moment.
@@ -1619,18 +1654,26 @@ function moveTo(b: Battle, u: Unit, to: { x: number; z: number }, dt: number) {
     break;
   }
   u.facing = Math.atan2(dx, dz);
-  const was = u.x + u.z;
-  if (st.mounted || st.charge) u.run = (u.run ?? 0) + v;
-  // 돌격: a rider at full gallop on a foe close ahead is called out once (the view and the hooves make it plain)
-  if (st.mounted && st.charge && !u.chargeCalled && (u.run ?? 0) >= BATTLE.chargeRun) {
-    const foe = b.units.find((o) => o.side !== u.side && alive(o) && d2(o, to) < 1.6 && d2(u, o) < BATTLE.chargeCall);
-    if (foe) { u.chargeCalled = true; b.events.push({ type: 'charging', id: u.id, target: foe.id }); }
-  }
-  u.movedAt = b.t;
-  place(b, u, u.x + (dx / d) * v, u.z + (dz / d) * v);
-  if (u.x + u.z === was) { // wedged against a cliff corner: step back toward the middle of its tile
+  const x = u.x, z = u.z, before = u.tile;
+  place(b, u, x + (dx / d) * v, z + (dz / d) * v);
+  const mx = u.x - x, mz = u.z - z, moved = Math.hypot(mx, mz);
+  if (st.mounted && st.charge) {
+    // Count only displacement caused by movement, never an attempted step,
+    // cliff recovery, knockback, collision separation, or teleport.
+    if (moved < 1e-5 || before.ramp >= 0 || u.tile.ramp >= 0 || before.h !== u.tile.h) resetMountedRun(u);
+    else {
+      const heading = Math.atan2(mx, mz);
+      if (u.runHeading !== undefined && Math.cos(heading - u.runHeading) <= Math.cos(BATTLE.chargeTurn) + 1e-8) resetMountedRun(u);
+      u.runHeading ??= heading;
+      u.run = (u.run ?? 0) + moved;
+      u.runAt = b.t;
+      u.runStep = {x:mx,z:mz}; u.runToward = {x:to.x,z:to.z};
+    }
+  } else if (st.charge) u.run = (u.run ?? 0) + v;
+  if (moved > 1e-5) u.movedAt = b.t;
+  else { // wedged against a cliff corner: step back toward the middle of its tile
     const c = toWorld(u.tile);
-    place(b, u, u.x + (c.x - u.x) * 0.3, u.z + (c.z - u.z) * 0.3);
+    place(b, u, x + (c.x - x) * 0.3, z + (c.z - z) * 0.3);
   }
 }
 
@@ -1849,8 +1892,13 @@ function strike(b: Battle, u: Unit, o: Unit) {
   if (shoot && has(u, 'burst') && fire(b, u, 'burst')) u.burstUntil = b.t + 5;
   u.cd = Math.max(0.25, blow.cooldown * (1 - (u.gearCooldown ?? 0)) - (u.gearCooldownFlat ?? 0)) * (0.9 + b.rand() * 0.2) * pace(b, u, shoot);
   const flame = shoot && fire(b, u, 'fireArrow');
+  const charging = st.charge && !shoot && (st.mounted
+    ? (u.run ?? 0) >= BATTLE.chargeRun && forwardCharge(u, o) && u.tile.h === o.tile.h && u.tile.ramp < 0 && o.tile.ramp < 0
+    : !u.charged || (!!st.recharge && (u.run ?? 0) >= BATTLE.footChargeRun));
+  const mountedImpact = !!(charging && st.mounted);
+  if (st.mounted && st.charge) resetMountedRun(u);
   const shotEvent: Extract<BattleEvent, { type: 'shoot' }> | null = shoot ? { type: 'shoot', id: u.id, target: o.id, ...(flame ? { fire: true } : {}) } : null;
-  b.events.push(shotEvent ?? { type: 'attack', id: u.id, target: o.id });
+  b.events.push(shotEvent ?? { type: 'attack', id: u.id, target: o.id, ...(mountedImpact ? {charge: true} : {}) });
   if (shoot && u.ammo !== undefined) u.ammo--;
   let dmg = (u.power * blow.dmg + (u.gearDmgFlat ?? 0)) * (1 + Math.max(0, u.tile.h - o.tile.h) * BATTLE.heightDmg * (shoot && u.highShot ? 2 : 1)) * might(b, u, shoot);
   if (!shoot && has(u, 'longHaft') && u.lastHit !== o.id) dmg *= 2;
@@ -1865,10 +1913,7 @@ function strike(b: Battle, u: Unit, o: Unit) {
     if (u.aimX !== undefined && Math.hypot(u.x - u.aimX, u.z - (u.aimZ ?? 0)) < 0.2) dmg *= 1.5;
     u.aimX = u.x; u.aimZ = u.z;
   }
-  // a rider charges whenever it has galloped in across level ground; a foot charger only once
-  const charging = st.charge && !shoot && (st.mounted
-    ? (u.run ?? 0) >= BATTLE.chargeRun && u.tile.h === o.tile.h && u.tile.ramp < 0 && o.tile.ramp < 0
-    : !u.charged || (!!st.recharge && (u.run ?? 0) >= BATTLE.chargeRun));
+
   if (charging) {
     u.run = 0;
     u.chargeCalled = false;

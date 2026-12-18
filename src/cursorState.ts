@@ -1,3 +1,4 @@
+import { CURSOR_ART } from './cursorArt.ts';
 // A single cursor policy for desktop mouse and the browser's confined cursor.
 export type GameCursor = 'iron-arrow' | 'gauntlet' | 'move' | 'sword' | 'ranged' | 'shield' | 'grab' | 'forbidden' | 'hourglass';
 export type CursorAim = 'attack' | 'move' | 'patrol' | null;
@@ -44,5 +45,7 @@ export function cursorAsset(base: string, cursor: GameCursor): string {
 }
 export function nativeCursor(base: string, cursor: GameCursor): string {
   const [x,y] = CURSOR_HOTSPOTS[cursor];
-  return `url("${cursorAsset(base, cursor)}") ${x} ${y}, ${CURSOR_FALLBACK[cursor]}`;
+  return `url("${CURSOR_ART[cursor]}") ${x} ${y}, url("${cursorAsset(base, cursor)}") ${x} ${y}, ${CURSOR_FALLBACK[cursor]}`;
 }
+
+export function cursorImageSource(cursor: GameCursor) { return CURSOR_ART[cursor]; }

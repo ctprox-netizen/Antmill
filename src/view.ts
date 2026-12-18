@@ -8,7 +8,7 @@ import { Flora, swaying } from './flora.ts';
 import { buildDecor, piece } from './decor.ts';
 import { DIRS, TILE, fromWorld, key, ring, toWorld } from './hex.ts';
 import { continentalMinZoom, linked, propAt, type Island, type Tile } from './island.ts';
-import { wavePoints, CITADEL_SWAP, citadelWeaponBlend, hasSwordSwap, attackAnticipation, type Battle, type Unit } from './battle.ts';
+import { wavePoints, CITADEL_SWAP, citadelWeaponBlend, hasSwordSwap, attackAnticipation, mountedCharging, type Battle, type Unit } from './battle.ts';
 import { EQUIPMENT } from './equipment.ts';
 
 const MODELS = ['nature', 'flora', 'decor', 'build'] as const;
@@ -48,7 +48,6 @@ interface UnitView {
   y: number;
   speed: number; // smoothed ground speed, so a shove doesn't flick the run animation on and off
   running: boolean;
-  chargeT?: number; // 돌격: seconds left of a called charge (a dust trail and a lowered lance till it strikes)
   fallV?: number; // falling speed, when it went over an edge
   body?: Body; // thrown by the killing blow: flies, bounces, rolls to a stop, lies a while, then goes
   sea?: { vel: THREE.Vector3; wet: boolean }; // shoved off the shore: an arc out over the water, a splash, then under
@@ -684,10 +683,11 @@ export class View {
       const foe = u.foe && !u.foe.fallen ? u.foe : null;
       const fighting = !!foe && Math.hypot(foe.x - u.x, foe.z - u.z) < UNITS[u.kind].range + 1.2;
       if (hasSwordSwap(u.kind)) v.fig.setCitadelWeapon(citadelWeaponBlend(u, b.t));
-      const anticipation = !v.running && !landing ? attackAnticipation(b, u, v.fig.anticipationWindow) : null;
+      const charging = mountedCharging(u);
+      const anticipation = !v.running && !landing && !charging ? attackAnticipation(b, u, v.fig.anticipationWindow) : null;
       if (anticipation === null) v.fig.cancelPreparation();
       else v.fig.prepare(u.cd, anticipation);
-      v.fig.update(dt, (v.running && u.rising <= 0) || landing, fighting);
+      v.fig.update(dt, (v.running && u.rising <= 0) || landing, fighting, charging);
 
       if (u.side === 'ally') {
         const sel = this.selected.has(u.id);
@@ -700,9 +700,7 @@ export class View {
 
     // 돌격: a charging rider throws up a thick trail of earth behind it
     for (const v of this.units.values()) {
-      if (!v.chargeT) continue;
-      v.chargeT = v.unit.fallen ? 0 : Math.max(0, v.chargeT - dt);
-      if (!v.chargeT || Math.random() > dt * 22 || this.dusts.length > 70) continue;
+      if (!mountedCharging(v.unit) || Math.random() > dt * 22 || this.dusts.length > 70) continue;
       const u = v.unit, back = new THREE.Vector3(-Math.sin(u.facing), 0, -Math.cos(u.facing));
       const mesh = new THREE.Mesh(DUST_GEO, new THREE.MeshBasicMaterial({ color: '#b9a17b', transparent: true, opacity: 0.34, depthWrite: false }));
       mesh.position.set(u.x, v.y + 0.06, u.z).addScaledVector(back, 0.45 + Math.random() * 0.2);
@@ -1155,9 +1153,8 @@ export class View {
     const v = 'id' in e && e.id !== undefined ? this.units.get(e.id) : undefined;
     switch (e.type) {
       case 'attack': {
-        if (v) v.chargeT = 0;
         if (v?.unit.citadelSword) v.fig.setCitadelWeapon(1);
-        v?.fig.attack(true);
+        v?.fig.attack(true, !!e.charge);
         const target = b.units.find((u) => u.id === e.target);
         if (v && target) { this.weaponTrail(v.unit, target); this.combatSound(v.unit, target, false, false, false); }
         break;
@@ -1346,7 +1343,6 @@ export class View {
       }
       case 'charging': { // 돌격: a rider at full gallop on a foe close ahead: called out over the rider, a trail of dust behind it
         if (!v) break;
-        v.chargeT = 1.6;
         // riders charging together are one charge: one callout for the band, every rider still trails its dust
         if (this.clock - this.chargeCalled < 1.2) break;
         this.chargeCalled = this.clock;
@@ -1685,10 +1681,10 @@ export class Preview {
     // A charge uses the same gallop/trot and strike as in battle, then repeats.
     const chargeTime = d.elapsed % period;
     const charging = m === 'charge' && chargeTime < 1.05;
-    if (m === 'charge' && !charging && this.model!.busy <= 0 && chargeTime < 1.05 + dt * 2) this.model!.attack();
+    if (m === 'charge' && !charging && this.model!.busy <= 0 && chargeTime < 1.05 + dt * 2) this.model!.attack(false, true);
     if (m === 'idle') this.turn += dt * .35;
     this.model!.root.rotation.y = this.turn;
-    this.model!.update(dt, m === 'run' || charging, m !== 'idle' && m !== 'fall');
+    this.model!.update(dt, m === 'run' || charging, m !== 'idle' && m !== 'fall', charging);
   }
 
   private fit() {

@@ -148,7 +148,15 @@ export const kindColor = (k: UnitKind) => SPECS[k].cape ?? null;
 const SHOULDER_R = new THREE.Vector3(0.3, 0.62, 0), SHOULDER_L = new THREE.Vector3(-0.3, 0.62, 0);
 const heavyMelee = (w: Weapon) => w === 'greatsword' || w === 'bigaxe' || w === 'warhammer';
 const poleMelee = (w: Weapon) => w === 'spear' || w === 'pike';
+const bowWeapon = (w: Weapon) => w === 'bow' || w === 'longbow' || w === 'swordbow';
+const dualWeapon = (w: Weapon) => w === 'axes' || w === 'daggers' || w === 'scimitars';
 const separateMelee = (s: Spec) => !s.horse && (heavyMelee(s.weapon) || (!s.shield && poleMelee(s.weapon)));
+const BOW_STRING_GEO = new THREE.CylinderGeometry(.008,.008,1,4);
+const BOW_STRING_MAT = new THREE.MeshLambertMaterial({color:'#d8c9a6'});
+const BOW_ARROW_GEO = new THREE.CylinderGeometry(.013,.013,.74,5);
+const BOW_ARROW_MAT = new THREE.MeshLambertMaterial({color:'#a9824d'});
+const BOW_TIP_GEO = new THREE.ConeGeometry(.031,.10,4);
+const BOW_TIP_MAT = new THREE.MeshLambertMaterial({color:'#b9bfc1'});
 const CANONICAL_HAND = new THREE.Vector3(0, -.12, .20);
 const ARM_AXIS = new THREE.Vector3(0, 1, 0);
 const GRIP_SEGMENT = .2;
@@ -333,8 +341,10 @@ function shape(parent: THREE.Object3D, g: THREE.BufferGeometry, c: string, x = 0
 function build(s: Spec) {
   const body = new THREE.Group(), armR = new THREE.Group(), armL = new THREE.Group();
   const throwPart = s.weapon === 'javelins' ? new THREE.Group() : null;
+  const lancePart = s.horse && (s.weapon === 'spear' || s.weapon === 'pike') ? new THREE.Group() : null;
   const gripWeapon = separateMelee(s) ? new THREE.Group() : null;
-  const rigged = !!gripWeapon || !!s.backSword;
+  const rigged = !!gripWeapon || !!s.backSword || bowWeapon(s.weapon);
+  const bowPart = bowWeapon(s.weapon) && s.weapon !== 'swordbow' ? new THREE.Group() : null;
   const gripUpper = rigged ? new THREE.Group() : null, gripFore = rigged ? new THREE.Group() : null;
   if (gripUpper && gripFore) {
     shape(gripUpper, new THREE.CylinderGeometry(.065, .085, GRIP_SEGMENT, 6), s.body, 0, GRIP_SEGMENT / 2);
@@ -496,13 +506,19 @@ function build(s: Spec) {
     shape(w, new THREE.ConeGeometry(0.05, 0.2, 4).rotateX(-Math.PI / 2), metal, 0, 0.85, -0.18);
     if (s.gold) shape(w, new THREE.BoxGeometry(0.18, 0.04, 0.32), GOLD, 0, 0.85, 0.06);
   };
-  const bow = (to: THREE.Object3D, r: number) => {
-    const b = shape(to, new THREE.TorusGeometry(r, 0.025, 4, 12, Math.PI * 0.9), s.gold ? '#5a3010' : WOOD, -0.05, 0.05, 0.1);
-    b.rotation.z = -Math.PI * 0.45;
+  // Grip at (0,0,0), bow limbs in the vertical forward plane, rearward tips.
+  const bow = (to: THREE.Object3D, height: number) => {
+    const points = [-1,-.75,-.5,-.25,0,.25,.5,.75,1].map(t => new THREE.Vector3(0,t*height,-.28*t*t));
+    for (let i=1;i<points.length;i++) {
+      const a=points[i-1], b=points[i], delta=b.clone().sub(a), mid=a.clone().lerp(b,.5);
+      const m=shape(to,new THREE.CylinderGeometry(.023,.023,delta.length()+.012,6),s.gold?'#5a3010':WOOD,mid.x,mid.y,mid.z);
+      m.quaternion.setFromUnitVectors(ARM_AXIS,delta.normalize());
+    }
+    shape(to,new THREE.CylinderGeometry(.038,.038,.17,6),s.trim,0,0,0);
   };
   switch (s.weapon) {
     case 'spear': case 'pike': {
-      const holder = gripWeapon ?? handR;
+      const holder = lancePart ?? gripWeapon ?? handR;
       const len = s.weapon === 'pike' ? 2.0 : 1.4;
       shaft(holder, len);
       shape(holder, new THREE.ConeGeometry(0.06, 0.2, 4), s.gold ? GOLD : blade, 0, len - 0.2);
@@ -558,13 +574,11 @@ function build(s: Spec) {
       shape(gripWeapon, new THREE.SphereGeometry(.048,6,4), GOLD, 0, -.23);
       break;
     }
-    case 'bow': bow(handL, 0.5); break;
+    case 'bow': bow(bowPart!, .50); break;
     case 'swordbow': {
       // Independent weapons, with a back scabbard that remains in place when the blade is drawn.
       const bowPart = swapXbow!, swordPart = swapSword!;
-      const curve = shape(bowPart, new THREE.TorusGeometry(.46, .025, 4, 12, Math.PI * .9), '#5a3010', -.46, 0, 0);
-      curve.rotation.z = -Math.PI * .45;
-      shape(bowPart, new THREE.CylinderGeometry(.008, .008, .91, 4), '#dbceb0', -.388, 0, 0);
+      bow(bowPart, .46);
       shape(swordPart, new THREE.BoxGeometry(.07, .45, .025), STEEL, 0, .275, 0);
       shape(swordPart, new THREE.BoxGeometry(.19, .036, .055), GOLD, 0, .055, 0);
       shape(swordPart, new THREE.CylinderGeometry(.028, .028, .12, 6), WOOD, 0, -.025, 0);
@@ -587,7 +601,7 @@ function build(s: Spec) {
       }
       break;
     }
-    case 'longbow': bow(handL, 0.7); break;
+    case 'longbow': bow(bowPart!, .70); break;
     case 'crossbow': {
       const holder = swapXbow ?? handR;
       shape(holder, new THREE.BoxGeometry(0.08, 0.06, 0.55), WOOD, -0.3, 0.05, 0.18);
@@ -678,7 +692,7 @@ function build(s: Spec) {
   }
   const headY = head.position.y;
   head.position.y = 0;
-  return { body: bake(body), head: bake(head), headY, feet, gripWeapon: gripWeapon ? bake(gripWeapon) : null, gripUpper: gripUpper ? bake(gripUpper) : null, gripFore: gripFore ? bake(gripFore) : null, throwPart: throwPart ? bake(throwPart) : null, armR: bake(armR), armL: bake(armL), cape, swapXbow: swapXbow ? bake(swapXbow) : null, swapSword: swapSword ? bake(swapSword) : null };
+  return { body: bake(body), head: bake(head), headY, feet, gripWeapon: gripWeapon ? bake(gripWeapon) : null, gripUpper: gripUpper ? bake(gripUpper) : null, gripFore: gripFore ? bake(gripFore) : null, throwPart: throwPart ? bake(throwPart) : null, lancePart: lancePart ? bake(lancePart) : null, bowPart: bowPart ? bake(bowPart) : null, armR: bake(armR), armL: bake(armL), cape, swapXbow: swapXbow ? bake(swapXbow) : null, swapSword: swapSword ? bake(swapSword) : null };
 }
 
 /** How a horse is shaped. Legs tuck into the body; the seat and hips follow from these. */
@@ -822,6 +836,14 @@ export class Figure {
   private aimYaw = 0;
   private aim = 0; // 0..1: a crossbow raised to the shoulder
   private throwPart: THREE.Group | null = null;
+  private lancePart: THREE.Group | null = null;
+  private bowPart: THREE.Group | null = null;
+  private bowStrings: THREE.Mesh[] = [];
+  private heldArrow: THREE.Group | null = null;
+  private dualHands: (1|-1)[] = [];
+  private strikeHand: 1|-1 = 1;
+  private lanceBlend = 0;
+  private chargeContact = false;
   private thrown = 0; // seconds the javelin in hand stays gone after a throw
   private head: THREE.Object3D | null = null;
   private neckRig: ReturnType<typeof makeNeckRig> | null = null; // a model's head, on the neck
@@ -970,6 +992,14 @@ export class Figure {
         const hip = new THREE.Vector3(i === 0 ? 0.12 : -0.12, 0.17, 0);
         leg.position.copy(hip); attach(part, leg); this.body.add(leg); this.legsAt.push({ leg, hip });
       });
+      if (b.bowPart) {
+        this.bowPart = new THREE.Group(); this.bowPart.name = 'held-bow';
+        attach(b.bowPart,this.bowPart); this.body.add(this.bowPart);
+      }
+      if (b.lancePart) {
+        const lance = new THREE.Group(); lance.name = 'mounted-lance';
+        lance.position.set(0, -.12, .2); attach(b.lancePart, lance); this.armR.add(lance); this.lancePart = lance;
+      }
       if (b.throwPart) {
         const weapon = new THREE.Group(); weapon.name = 'held-javelin';
         weapon.position.set(0, -.12, .2); attach(b.throwPart, weapon);
@@ -995,6 +1025,17 @@ export class Figure {
         }
       }
     }
+    if (this.kind === 'swordbow') this.bowPart = this.citadelXbow;
+    if (this.bowPart) {
+      for (let i=0;i<2;i++) {
+        const line = new THREE.Mesh(BOW_STRING_GEO,BOW_STRING_MAT); line.name = 'bowstring-'+i;
+        this.bowPart.add(line); this.bowStrings.push(line);
+      }
+      const arrow = new THREE.Group(); arrow.name = 'nocked-arrow';
+      const shaft = new THREE.Mesh(BOW_ARROW_GEO,BOW_ARROW_MAT); shaft.rotation.x = Math.PI/2; shaft.position.z = .37; arrow.add(shaft);
+      const point = new THREE.Mesh(BOW_TIP_GEO,BOW_TIP_MAT); point.rotation.x=Math.PI/2; point.position.z=.78; arrow.add(point);
+      arrow.visible = false; this.bowPart.add(arrow); this.heldArrow=arrow;
+    }
     this.armR.rotation.order = 'YXZ'; // tip the weapon forward first, then swing it round the body
     this.body.add(this.armR, this.armL);
     this.root.add(this.body);
@@ -1019,6 +1060,7 @@ export class Figure {
     this.armR.position.copy(this.shR); this.armL.position.copy(this.shL);
     if (this.citadelBlade) this.poseHybridWeapon();
     this.poseGripWeapon();
+    this.poseBow();
     { // what this one fidgets with, by what it carries
       const w = this.spec.weapon, dead = this.spec.helm === 'skull' || kind === 'skeleton' || kind.endsWith('Skel');
       const f: Fidget[] = ['lookback', 'shuffle'];
@@ -1059,6 +1101,11 @@ export class Figure {
     this.great = !!this.spec.backSword && next >= 1;
     this.ranged = next < 1;
   }
+  private nextStrikeHand() {
+    if (!dualWeapon(this.spec.weapon)) return;
+    if (!this.dualHands.length) this.dualHands = Math.random() < .5 ? [1,-1] : [-1,1];
+    this.strikeHand = this.dualHands.shift()!;
+  }
   private meleeMove(): Move {
     let options: Move[];
     if (this.spec.backSword && this.great) options = ['chop', 'sweep', 'heavySpin'];
@@ -1082,6 +1129,7 @@ export class Figure {
     if (this.fell >= 0 || !Number.isFinite(remaining) || remaining < 0 || remaining > this.anticipationWindow ||
         (this.move && !this.preparing)) return;
     if (!this.preparing || ranged !== this.prepRanged) {
+      if (!ranged) this.nextStrikeHand();
       this.move = ranged ? this.rangedMove() : this.meleeMove();
       this.preparing = true; this.prepRanged = ranged;
     }
@@ -1092,16 +1140,18 @@ export class Figure {
   cancelPreparation() {
     if (this.preparing) this.retreatingPose = true;
   }
-  private commitAttack(ranged: boolean, contact: boolean) {
+  private commitAttack(ranged: boolean, contact: boolean, charging = false) {
     if (this.fell >= 0) return;
-    const move = this.preparing && this.prepRanged === ranged && this.move ? this.move : ranged ? this.rangedMove() : this.meleeMove();
+    if (!ranged && !(this.preparing && this.prepRanged === ranged && this.move)) this.nextStrikeHand();
+    const move = charging && this.lancePart ? 'lanceDrive' : this.preparing && this.prepRanged === ranged && this.move ? this.move : ranged ? this.rangedMove() : this.meleeMove();
     this.play(move);
+    this.chargeContact = charging && !!this.lancePart;
     // In combat the event is the contact/release frame; previews play the whole clip.
     if (contact) { this.t = this.moveLength(move) * .48 / this.tempo; this.contactFrame = true; }
     if (!ranged) this.lunge = contact ? -1 : 0;
     if (ranged && contact && this.throwPart) this.thrown = .42;
   }
-  attack(contact = false) { this.commitAttack(false, contact); }
+  attack(contact = false, charging = false) { this.commitAttack(false, contact, charging); }
   shoot(contact = false) { this.commitAttack(true, contact); }
   get attackStyle(): Move | null { return this.move; }
   /** Took a blow: flash, get shoved back, and flinch or (with a shield) brace behind it. */
@@ -1165,7 +1215,7 @@ export class Figure {
   previewBounds() {
     this.root.updateMatrixWorld(true);
     const bounds = new THREE.Box3();
-    const weapon = this.weapon ?? (this.kind.startsWith('hero') ? this.gripWeapon : null);
+    const weapon = this.weapon ?? this.lancePart ?? (this.kind.startsWith('hero') ? this.gripWeapon : null);
     this.root.traverse((object) => {
       if (!(object instanceof THREE.Mesh)) return;
       // Ignore the alternate arm rig while a shield/crossbow is in use.
@@ -1193,7 +1243,7 @@ export class Figure {
     return bounds.isEmpty() ? this.previewBounds().min.y : bounds.min.y;
   }
 
-  update(dt: number, running: boolean, fighting = false) {
+  update(dt: number, running: boolean, fighting = false, charging = false) {
     const { body, armR, armL } = this;
     this.gripFrame = null;
     const size = this.spec.size * 0.85;
@@ -1229,6 +1279,7 @@ export class Figure {
     }
 
     if (this.fell >= 0) {
+      this.lanceBlend = 0; this.chargeContact = false; if (this.lancePart) this.lancePart.rotation.set(0,0,0);
       this.fell += dt;
       if (this.crumble) { // the bones give way and the heap settles
         const k = ease(clamp01(this.fell / 0.35));
@@ -1258,6 +1309,7 @@ export class Figure {
       if (this.kind === 'swordbow' && this.citadelBlade) this.poseSwordbow(false);
       else if (this.citadelBlade) this.poseHybridWeapon();
       this.poseGripWeapon();
+      this.poseBow();
       body.scale.set(size * sxz, size * sy, size * sxz);
       return;
     }
@@ -1416,6 +1468,8 @@ export class Figure {
       const recover = ease(clamp01((k - 0.76) / 0.24));
       const squash = () => { sy *= 1 - 0.025 * wind + 0.018 * strike; sxz *= 1 + 0.012 * wind; };
       const restR = armR.rotation.x, restL = armL.rotation.x;
+      const mirror = dualWeapon(this.spec.weapon) && this.strikeHand === -1 && ['chop','sweep','upper','stab','deepStab'].includes(this.move);
+      const mbase = mirror ? {r:armR.rotation.clone(),l:armL.rotation.clone(),rp:armR.position.clone(),lp:armL.position.clone(),body:body.rotation.clone(),x:body.position.x,headY:head?.rotation.y} : null;
       switch (this.move) {
         case 'chop': // lift high, drop through the target, then let the heavy blade carry past the body
           armR.rotation.x = -1.1 * wind + 1.6 * strike - 0.22 * follow;
@@ -1634,6 +1688,18 @@ export class Figure {
         armR.rotation.x += (restR - armR.rotation.x) * restBlend;
         armL.rotation.x += (restL - armL.rotation.x) * restBlend;
       }
+      if (mbase) {
+        const {r:baseR,l:baseL,rp:baseRP,lp:baseLP,body:baseBody,x:baseX,headY:baseHeadY}=mbase;
+        const dr=[armR.rotation.x-baseR.x,armR.rotation.y-baseR.y,armR.rotation.z-baseR.z], dl=[armL.rotation.x-baseL.x,armL.rotation.y-baseL.y,armL.rotation.z-baseL.z];
+        const pr=armR.position.clone().sub(baseRP), pl=armL.position.clone().sub(baseLP);
+        armR.rotation.set(baseR.x+dl[0],baseR.y-dl[1],baseR.z-dl[2]);
+        armL.rotation.set(baseL.x+dr[0],baseL.y-dr[1],baseL.z-dr[2]);
+        armR.position.copy(baseRP).add(new THREE.Vector3(-pl.x,pl.y,pl.z));
+        armL.position.copy(baseLP).add(new THREE.Vector3(-pr.x,pr.y,pr.z));
+        body.rotation.y=2*baseBody.y-body.rotation.y; body.rotation.z=2*baseBody.z-body.rotation.z;
+        body.position.x=2*baseX-body.position.x;
+        if (head && baseHeadY !== undefined) head.rotation.y=2*baseHeadY-head.rotation.y;
+      }
       if (k >= 1 || (this.retreatingPose && k <= 0)) { this.move = null; this.preparing = this.retreatingPose = false; }
     }
     if (this.horse) this.horse.position.z = body.position.z - at.z * size; // the horse goes with the rider's lunge, knock and thrust
@@ -1645,14 +1711,72 @@ export class Figure {
         arm.position.y = THREE.MathUtils.clamp(arm.position.y, joint.y - .10, joint.y + .10);
       }
     }
+    if (this.lancePart) {
+      const impact = this.chargeContact && this.move === 'lanceDrive';
+      const target = charging || impact ? 1 : 0;
+      this.lanceBlend += (target - this.lanceBlend) * Math.min(1, dt * 12);
+      if (!impact) this.chargeContact = false;
+      // The shaft pivots at the gauntlet, independent of the shoulder.
+      // +Y is the upright spear axis, +Z is the animal's forward direction.
+      const melee = !impact && (this.move === 'stab' || this.move === 'lanceDrive' || this.move === 'lanceSweep');
+      const normal = melee ? .95 * Math.sin(Math.PI * clamp01(this.t * this.tempo / this.moveLength(this.move!))) : .03;
+      const pitch = normal * (1 - this.lanceBlend) + (Math.PI / 2 - .08) * this.lanceBlend;
+      this.lancePart.rotation.x = pitch - armR.rotation.x - body.rotation.x;
+      this.lancePart.rotation.y = -armR.rotation.y * this.lanceBlend;
+    }
     if (this.weapon) this.poseWeapon(dt);
     if (this.citadelBlade) this.poseHybridWeapon();
     this.poseGripWeapon();
+    this.poseBow();
     if (head && !this.sculpted) {
       head.rotation.x = THREE.MathUtils.clamp(head.rotation.x, -.28, .28);
       head.rotation.z = THREE.MathUtils.clamp(head.rotation.z, -.16, .16);
     }
     body.scale.set(size * sxz, size * sy, size * sxz);
+  }
+
+  /** Model-space bow grip, two string segments sharing the nock, and elbow-linked hands.
+   * Align the weapon to the unit's facing, independent of the decorative torso sway. */
+  private poseBow() {
+    const bow=this.bowPart;
+    if (!bow) return;
+    const hybrid=this.kind==='swordbow', stowed=hybrid && this.citadelBlend>0;
+    const grip=(arm: THREE.Group)=>CANONICAL_HAND.clone().applyQuaternion(arm.quaternion).add(arm.position);
+    const shot=!stowed && this.fell<0 && this.move && ['shoot','shootBrace','shootTwist'].includes(this.move);
+    const k=shot?clamp01(this.t*this.tempo/this.moveLength(this.move!)+1e-8):0;
+    const lift=shot?ease(clamp01(k/.16))*(1-ease(clamp01((k-.74)/.26))):0;
+    const draw=shot?ease(clamp01((k-.08)/.38))*(1-ease(clamp01((k-.48)/.09))):0;
+    const radius=this.spec.weapon==='longbow'?.70:hybrid?.46:.50;
+    const height=.035;
+    if (!stowed) {
+      const rest=grip(this.armL), aim=new THREE.Vector3(-.28,.76,.43);
+      const neutral=this.armL.quaternion.clone(), target=new THREE.Quaternion().setFromEuler(new THREE.Euler(-.04,0,0));
+      target.premultiply(this.body.quaternion.clone().invert());
+      bow.position.copy(rest).lerp(aim,lift);
+      bow.quaternion.copy(neutral).slerp(target,lift);
+    }
+    const end=new THREE.Vector3(0,height,-.28-.25*draw);
+    for(let i=0;i<2;i++){
+      const tip=new THREE.Vector3(0,i?radius:-radius,-.28), d=end.clone().sub(tip), len=d.length();
+      const line=this.bowStrings[i]; line.position.copy(tip).lerp(end,.5);line.quaternion.setFromUnitVectors(ARM_AXIS,d.normalize());line.scale.set(1,len,1);
+    }
+    if(this.heldArrow){this.heldArrow.visible=!!shot && k>=.08 && k<.48;this.heldArrow.position.copy(end);}
+    if (!shot || lift<.001 || this.gripArms.length!==2) return;
+    // One hand is exactly on the central grip. The other follows the nock until release, then follows through to the cheek.
+    this.armR.visible=this.armL.visible=false;
+    const nock=end.clone().applyQuaternion(bow.quaternion).add(bow.position);
+    const released=new THREE.Vector3(.11,.77,.00);
+    const right=k>=.08&&k<.48?nock:grip(this.armR).lerp(k<.48?nock:released,lift);
+    for(const arm of this.gripArms){
+      arm.upper.visible=arm.fore.visible=true;
+      const shoulder=arm.side===1?this.shR:this.shL, hand=arm.side===1?right:bow.position;
+      const delta=hand.clone().sub(shoulder), distance=Math.max(.001,delta.length()), along=delta.clone().divideScalar(distance);
+      const bend=new THREE.Vector3(arm.side,-.55,-.4);bend.addScaledVector(along,-bend.dot(along)).normalize();
+      const length=Math.max(.225,distance*.5+.012), elbow=shoulder.clone().lerp(hand,.5).addScaledVector(bend,Math.sqrt(Math.max(0,length*length-distance*distance*.25)));
+      for(const [part,from,to] of [[arm.upper,shoulder,elbow],[arm.fore,elbow,hand]] as const){
+        const v=to.clone().sub(from), l=Math.max(.001,v.length());part.position.copy(from);part.quaternion.setFromUnitVectors(ARM_AXIS,v.divideScalar(l));part.scale.set(1,l/GRIP_SEGMENT,1);
+      }
+    }
   }
 
   /** Both gauntlets target the same weapon's shaft/grip. Two short elbow-linked

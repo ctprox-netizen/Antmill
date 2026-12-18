@@ -26,7 +26,7 @@ import { playStory } from './story.ts';
 import { mouseReleaseAction, primaryPress, unitDoubleClick, type UnitClick } from './battleInput.ts';
 import { wholeMapViewBox, visibleRoutePaths } from './mapLayout.ts';
 import { tacticCards } from './tacticCards.ts';
-import { resolveCursor, CURSOR_HOTSPOTS, cursorAsset, nativeCursor, type GameCursor, type CursorUI, type CursorState } from './cursorState.ts';
+import { resolveCursor, CURSOR_HOTSPOTS, cursorImageSource, nativeCursor, type GameCursor, type CursorUI, type CursorState } from './cursorState.ts';
 
 // No native hover tooltips (the white browser box): every title attribute becomes the aria-label, and SVG <title> children go the same way.
 function stripTips(root: ParentNode | Element) {
@@ -107,9 +107,9 @@ const freeze = (a: Army) => { const { rand: _, ...rest } = a; return JSON.string
 const thaw = (s: string): Army => { const a = JSON.parse(s); return restoreDeveloperGold({ ...a, rand: rng(a.seed * 31 + a.nextId) }); };
 
 // Install the loading cursor before awaiting models, not only after initialization.
-if (!matchMedia('(pointer: coarse)').matches) {
+if (matchMedia('(any-pointer: fine)').matches || '__TAURI_INTERNALS__' in window) {
   document.documentElement.dataset.gameCursor = 'hourglass';
-  document.documentElement.style.setProperty('--game-cursor', nativeCursor(import.meta.env.BASE_URL, 'hourglass'));
+  document.documentElement.style.setProperty('--game-cursor', nativeCursor(new URL(import.meta.env.BASE_URL, document.baseURI).href, 'hourglass'));
 }
 const assets = await loadAssets((d, n) => ($('load-pct').textContent = `${Math.round((d / n) * 100)}%`));
 const view = new View(canvas, assets, $('bars'));
@@ -141,11 +141,11 @@ function show(id: (typeof SCREENS)[number]) {
   if (fresh) { const isle = $('isle'); isle.classList.remove('announce'); requestAnimationFrame(() => requestAnimationFrame(() => isle.classList.add('announce'))); } // after the field's first heavy frames, so none of it is lost to them
   if (id !== 'title' && id !== 'settings' && id !== 'notes' && id !== 'share' && id !== 'test' && id !== 'codex' && !(id === 'tree' && treeFromTitle)) demo = false;
   if (id !== 'title' && id !== 'settings' && id !== 'notes' && id !== 'share' && id !== 'codex' && id !== 'tree') view.setShift(0);
-  const menuScreen = id === 'title' || id === 'settings' || id === 'notes' || id === 'share' || id === 'test' || id === 'codex' || (id === 'tree' && treeFromTitle);
-  // The title theme belongs only to the title/menu when no expedition is active.
+  const menuScreen = id === 'title' || id === 'settings' || id === 'notes' || id === 'share' || id === 'test' || id === 'codex' || (id === 'tree' && treeFromTitle && !treeBack) || testing || tutorial || !!practiceStage;
+  // Menu music is determined by the current screen, never the existence of a saved expedition.
   // During an expedition, keep the current realm's map theme through villages,
   // encounters, setup, battles and results until a dedicated battle/encounter theme exists.
-  if (id === 'title' || (!army?.route && menuScreen)) {
+  if (menuScreen) {
     sfx.mapMusicOut();
     sfx.musicIn();
   } else if (army?.route) {
@@ -181,7 +181,7 @@ function showTitle() {
   $('leave').textContent = '떠나기';
   coachStep = -1;
   $('coach').hidden = true;
-  treeFromTitle = false;
+  treeFromTitle = false; treeBack = null;
   startTitleDemoBattle();
   updateTitleCampaignButtons();
   show('title');
@@ -2619,9 +2619,9 @@ function startTutorial() {
   battle.waves = [['skeleton', 'skeleton'], ['skeleton', 'charger', 'skeleton']];
   battle.tiers = battle.waves.map((w) => w.map(() => 1));
   view.show(battle);
+  tutorial = true;
   show('hud');
   hideHudRelics();
-  tutorial = true;
   fighting = true;
   requestLock(); // 전투 시작 클릭의 사용자 제스처 안에서 기본 마우스 가두기
   paused = false;
@@ -2790,11 +2790,11 @@ function startTest() {
   for (const [kind, tier, n] of testSetup.foe) for (let i = 0; i < n; i++) { host.push(kind); tiers.push(FOE_KINDS.includes(kind) ? tier : 1); powers.push(FOE_KINDS.includes(kind) ? undefined : 1); }
   Object.assign(battle, { waves: [host], tiers: [tiers], powers: [powers], captain: -1, nextWave: 1, hunt: !!testSetup.auto, huts: undefined });
   view.show(battle);
+  testing = true;
   show('hud');
   hideHudRelics();
   $('test-quit').hidden = false;
   $('retreat-flag').hidden = true;
-  testing = true;
   fighting = true;
   paused = false;
   chargeTold = false; throwTold = false;
@@ -3523,7 +3523,7 @@ addEventListener('blur', () => { held.clear(); mouse.in = false; });
 const mouse = { x: 0, y: 0, in: false };
 const EDGE = 10; // px from the window's edge
 // Coalesce raw mouse moves: native pointer motion stays instantaneous, but hit-tests run at most once per frame.
-addEventListener('mousemove', (e) => { if (locked()) return; mouse.x = e.clientX; mouse.y = e.clientY; mouse.in = true; scheduleCursorUpdate(); });
+addEventListener('pointermove', (e) => { if (e.pointerType !== 'mouse' || locked()) return; mouse.x = e.clientX; mouse.y = e.clientY; mouse.in = true; scheduleCursorUpdate(); });
 document.documentElement.addEventListener('mouseleave', () => { mouse.in = false; });
 addEventListener('pointerover', (e) => { if (e.pointerType === 'mouse' && !locked()) { mouse.x=e.clientX; mouse.y=e.clientY; mouse.in=true; scheduleCursorUpdate(); } });
 function keyPan(real: number) {
@@ -3548,10 +3548,11 @@ const locked = () => fakeLock || document.pointerLockElement === canvas;
 let gameCursor: GameCursor | null = null;
 let lastCursorUpdate = -Infinity, cursorUpdateQueued = false;
 let nativeDragging = false;
-const cursorBase = import.meta.env.BASE_URL;
+const cursorBase = new URL(import.meta.env.BASE_URL, document.baseURI).href;
+const hasMouse = () => matchMedia('(any-pointer: fine)').matches || '__TAURI_INTERNALS__' in window || mouse.in;
 // Preload the nine small assets so switching never briefly displays the previous shape.
 const cursorImages = Object.keys(CURSOR_HOTSPOTS).map((k) => {
-  const image = new Image(); image.src = cursorAsset(cursorBase, k as GameCursor); return image;
+  const image = new Image(); image.src = cursorImageSource(k as GameCursor); return image;
 });
 void cursorImages;
 function positionVirtualCursor() {
@@ -3564,7 +3565,7 @@ function setGameCursor(cursor: GameCursor) {
   const root = document.documentElement;
   root.dataset.gameCursor = cursor;
   root.style.setProperty('--game-cursor', nativeCursor(cursorBase, cursor));
-  cursorImage.src = cursorAsset(cursorBase, cursor);
+  cursorImage.src = cursorImageSource(cursor);
   if (locked()) positionVirtualCursor(); // different icon hotspots must not shift the effective click point
 }
 function cursorUI(target: Element | null, selected: boolean): CursorUI {
@@ -3578,7 +3579,7 @@ function cursorUI(target: Element | null, selected: boolean): CursorUI {
 }
 function updateGameCursor(x = locked() ? vc.x : mouse.x, y = locked() ? vc.y : mouse.y) {
   lastCursorUpdate = performance.now();
-  if (coarse) return;
+  if (!hasMouse()) return;
   const loading = !$('loading').hidden;
   if (loading) { setGameCursor('hourglass'); return; }
   const target = document.elementFromPoint(x, y);
@@ -3602,7 +3603,7 @@ function updateGameCursor(x = locked() ? vc.x : mouse.x, y = locked() ? vc.y : m
   setGameCursor(resolveCursor({ loading, nativeDrag: nativeDragging, gesture, ui, field, selected, aim: battleActive ? aiming : null, ground, foe: !!foe, ally, rangedOnly }));
 }
 function scheduleCursorUpdate() {
-  if (cursorUpdateQueued || coarse) return;
+  if (cursorUpdateQueued || !hasMouse()) return;
   cursorUpdateQueued = true;
   requestAnimationFrame(() => { cursorUpdateQueued = false; updateGameCursor(); });
 }
@@ -3820,7 +3821,7 @@ function frame(now: number) {
   }
   view.frame(real * (fighting ? scale : demo ? BATTLE.tempo * held : 1), real);
   // Moving units, camera motion and screen changes can change the target without any mouse motion.
-  if (!cursorUpdateQueued && !coarse && now - lastCursorUpdate >= 90 && (mouse.in || locked())) updateGameCursor();
+  if (!cursorUpdateQueued && hasMouse() && now - lastCursorUpdate >= 90 && (mouse.in || locked())) updateGameCursor();
   if (codexDetailClose || !$('begin').hidden || !$('setup').hidden) preview.frame(real);
   requestAnimationFrame(frame);
 }
