@@ -111,6 +111,15 @@
       <label><span>전투 소리</span><input type="range" min="0" max="100" step="5" data-vol="battle"><output></output></label>
       <label class="bg-mute"><span>백그라운드 음소거</span><input type="checkbox" id="bg-mute"></label>
     </div>
+    <h2 class="set-h">개발자 모드</h2>
+    <div class="developer-setting">
+      <button type="button" id="developer-toggle" aria-pressed="false">켜기</button>
+      <form id="developer-pin-form" hidden>
+        <input id="developer-pin" type="password" inputmode="numeric" maxlength="4" autocomplete="off" aria-label="개발자 비밀번호" placeholder="비밀번호">
+        <button type="submit">확인</button>
+      </form>
+      <small id="developer-status" role="status">일반 원정과 별도 저장</small>
+    </div>
     </div>
     <footer><button id="settings-close" class="primary">닫기</button></footer>
   </section>
@@ -142,7 +151,7 @@
     <div id="route" class="route"></div>
     <div class="map-corner"><span id="map-stats" class="purse"></span><div id="map-relics" class="relic-row" hidden></div></div>
     <div id="map-gold" class="map-pop" hidden></div>
-    <button id="map-home" class="plate-btn map-btn">메인</button><button id="squads-btn" class="plate-btn map-btn">부대</button><button id="map-settings" class="plate-btn map-settings">설정</button>
+    <button id="dev-chapters" class="plate-btn" hidden>개발자 · 장 선택</button><button id="map-home" class="plate-btn map-btn">메인</button><button id="squads-btn" class="plate-btn map-btn">부대</button><button id="map-settings" class="plate-btn map-settings">설정</button>
   </section>
 
   <section id="village" class="panel sheet" hidden aria-labelledby="village-title">

@@ -7401,3 +7401,16 @@ html.app #hud:has(#boss-bar:not([hidden])) ~ #toast.battle-toast {
   .codex-detail-dialog .codex-detail-stats { flex:none; overflow:visible; }
   .codex-detail-stats .stat { font-size:13px; }
 }
+
+/* Developer campaign controls remain hidden in a normal expedition. */
+#settings .developer-setting { display: flex; flex-wrap: wrap; align-items: center; gap: 7px; min-width: 0; }
+#settings .developer-setting small { flex-basis: 100%; color: #f0dcae; font-size: 12px; }
+#developer-pin-form { display: flex; gap: 6px; align-items: center; }
+#developer-pin-form[hidden], #dev-chapters[hidden] { display: none !important; }
+#developer-pin { min-width: 0; width: 100px; padding: 7px; color: #fff0cc; background: #302317; border: 1px solid #a58a58; border-radius: 4px; font: inherit; }
+#map #dev-chapters { position: absolute; bottom: max(10px, env(safe-area-inset-bottom)); left: 50%; transform: translateX(-50%); z-index: 4; min-height: 34px; font-size: 13px; white-space: nowrap; }
+.dev-chapter-dialog { max-height: calc(100dvh - 24px); overflow-y: auto; }
+.dev-chapter-row { display: grid; gap: 6px; margin: 8px 0; }
+.dev-chapter-options { display: flex; flex-wrap: wrap; gap: 6px; justify-content: center; }
+.dev-chapter-options button { flex: 1 1 85px; font-size: 13px; padding: 6px; min-height: 36px; }
+@media(max-width: 560px) { #map #dev-chapters { bottom: 54px; } }

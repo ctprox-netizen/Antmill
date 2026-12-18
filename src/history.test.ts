@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { honorTitle, newArmy, recordBattleHistory, settle, promote, promotions, nextChapter, soldierLabel, VETERAN } from './army.ts';
+import { honorTitle, newArmy, recordBattleHistory, settle, promote, promotions, nextChapter, soldierLabel, VETERAN, awardVeteranNames } from './army.ts';
 import { rng } from './hex.ts';
 import type { BattleResult } from './army.ts';
 
@@ -57,8 +57,8 @@ test('heroes accrue combat records including zero kills and falls, but not while
 });
 
 
-test('a zero-kill frontline soldier earns a personal name on the seventh won battle, not earlier', () => {
-  const a = newArmy(1, ['conscript', 'highlander', 'woodsman'], 314);
+test('both name thresholds stay unchanged, and a successful 25% roll awards the name', () => {
+  const a = newArmy(1, ['conscript', 'highlander', 'woodsman'], 7);
   const [front, reserve, ace] = a.soldiers;
   reserve.squad = 0;
   for (let i = 1; i <= VETERAN.nameBattles; i++) {
@@ -100,7 +100,7 @@ test('names do not alter campaign random state, and defeat grants no name', () =
 test('names remain unique and a nickname is awarded once, then preserved in the memorial', () => {
   const a = newArmy(1, ['conscript', 'conscript'], 14);
   const [s, t] = a.soldiers;
-  for (let i = 1; i <= 14; i++) {
+  for (let i = 1; i <= 22; i++) {
     const report = settle(a, result(true, [s.id, t.id], [[s.id, 4]], []), false);
     assert.equal(report.nicknamed.includes(s), i === 12);
     assert.equal(report.nicknamed.includes(t), i === 14);
@@ -112,7 +112,7 @@ test('names remain unique and a nickname is awarded once, then preserved in the 
   assert.equal(report.deadNames[0], label);
   assert.equal(a.fallenVeterans?.[0].name, s.name);
   assert.equal(a.fallenVeterans?.[0].nickname, s.nickname);
-  assert.equal(a.fallenVeterans?.[0].history?.battles, 15);
+  assert.equal(a.fallenVeterans?.[0].history?.battles, 23);
   assert.ok(!a.soldiers.includes(s));
 });
 
@@ -123,4 +123,67 @@ test('a wounded soldier who dies on the qualifying battle is not given a new nam
   const report = settle(a, result(true, [s.id], [], [s.id]), false);
   assert.equal(report.named.length, 0);
   assert.equal(a.fallenVeterans, undefined);
+});
+
+test('a qualifying soldier retries on later won battles if the 25% name roll fails', () => {
+  const a = newArmy(1, ['conscript'], 1), s = a.soldiers[0];
+  for (let i = 1; i <= 10; i++) {
+    const r = settle(a, result(true, [s.id], [], []), false);
+    assert.equal(!!s.name, i === 10);
+    assert.equal(r.named.length, i === 10 ? 1 : 0);
+  }
+  assert.equal(s.namedAt, 10);
+});
+
+test('first-fall wounded survivors qualify for both awards, and a permanent casualty does not', () => {
+  const a = newArmy(1, ['conscript'], 7), s = a.soldiers[0];
+  a.island = 7;
+  s.history = { battles: 6, kills: 0, survived: 6, falls: 0, bestIsland: 6 };
+  // Force the existing 50% injury outcome without influencing the separate identity roll.
+  a.rand = () => 0.1;
+  const name = settle(a, result(true, [s.id], [], [s.id]), false);
+  assert.ok(s.hurt && s.name);
+  assert.equal(name.named[0], s);
+  delete s.hurt;
+  a.island = 18;
+  s.history.battles = 17;
+  const title = settle(a, result(true, [s.id], [], [s.id]), false);
+  assert.ok(s.hurt && s.nickname);
+  assert.equal(title.nicknamed[0], s);
+  const old = soldierLabel(s);
+  const dead = settle(a, result(true, [s.id], [], [s.id]), false);
+  assert.equal(dead.named.length + dead.nicknamed.length, 0);
+  assert.equal(dead.deadNames[0], old);
+});
+
+test('each award is approximately 25% per eligible battle; reserve and defeat never roll', () => {
+  const a = newArmy(1, ['conscript'], 1), s = a.soldiers[0];
+  a.island = 14;
+  s.history = { battles: 14, kills: 40, survived: 14, falls: 0, bestIsland: 14 };
+  let names = 0, titles = 0;
+  for (let i = 1; i <= 4000; i++) {
+    a.seed = i;
+    delete s.name; delete s.nickname;
+    assert.equal(awardVeteranNames(a, result(false, [s.id], [], [])).named.length, 0);
+    assert.equal(awardVeteranNames(a, result(true, [], [], [])).named.length, 0);
+    const r = awardVeteranNames(a, result(true, [s.id], [], []));
+    names += r.named.length;
+    assert.equal(r.nicknamed.length, 0, 'no two awards on the same battle');
+    s.name = '시험병';
+    titles += awardVeteranNames(a, result(true, [s.id], [], [])).nicknamed.length;
+  }
+  assert.ok(names >= 920 && names <= 1080, `names: ${names}/4000`);
+  assert.ok(titles >= 920 && titles <= 1080, `titles: ${titles}/4000`);
+});
+
+test('the same saved battle uses the same roll and another island gets a fresh roll', () => {
+  const a = newArmy(1, ['conscript'], 1), s = a.soldiers[0];
+  s.history = { battles: 7, kills: 0, survived: 7, falls: 0, bestIsland: 7 };
+  a.island = 7;
+  const r = result(true, [s.id], [], []);
+  assert.equal(awardVeteranNames(a, r).named.length, 0);
+  assert.equal(awardVeteranNames(a, r).named.length, 0);
+  a.island = 10;
+  assert.equal(awardVeteranNames(a, r).named.length, 1);
+  assert.equal(awardVeteranNames(a, r).named.length, 0);
 });
