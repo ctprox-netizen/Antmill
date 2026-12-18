@@ -51,6 +51,7 @@ export interface Unit {
   foe: Unit | null;
   think: number; // seconds until it next looks around
   cd: number;
+  bowAimAt?: number; // last step spent preparing a conventional bow shot
   citadelSword?: boolean; // completed weapon mode of timed sword hybrids (Citadel and swordbow)
   citadelSwap?: { toSword: boolean; start: number; end: number }; // timed draw/sheath; no attacks while in progress
   stun: number;
@@ -1209,6 +1210,7 @@ export function step(b: Battle, dt: number) {
     // A strike may use the run from the previous tick. Any subsequent idle,
     // blocked, stunned or nonwalking tick clears it immediately.
     if (UNITS[u.kind].mounted && UNITS[u.kind].charge && u.runAt !== b.t) resetMountedRun(u);
+    if (u.bowAimAt !== b.t) u.bowAimAt = undefined;
   }
   drift(b, dt);
   // each body's own speed this step (walking and sliding), taken before bodies are pushed apart, so the pushing is not mistaken for speed
@@ -1878,9 +1880,19 @@ export function defOf(o: Unit) {
   return (UNITS[o.kind].def ?? 0) + (o.gearDef ?? 0) + (o.star ? MASTERY.def : 0);
 }
 
+const DRAW_BOW_KINDS = new Set<UnitKind>(['hunter','longbow','marksman','swordbow','horseArcher','heroBow','archerSkel','bowSkel','wraithArcher']);
+const BOW_DRAW_SECONDS = .6;
 function strike(b: Battle, u: Unit, o: Unit) {
   u.facing = Math.atan2(o.x - u.x, o.z - u.z);
-  if (u.cd > 0 || u.citadelSwap) return;
+  if (u.citadelSwap) return;
+  const isBow = DRAW_BOW_KINDS.has(u.kind) && shooting(u,o);
+  if (isBow) {
+    // On first contact (or after an interrupted aim) provide time to nock and draw.
+    // Continuous shots still use the normal weapon cooldown.
+    if (u.bowAimAt === undefined) u.cd = Math.max(u.cd, BOW_DRAW_SECONDS);
+    u.bowAimAt = b.t;
+  }
+  if (u.cd > 0) return;
   if (b.realm === 'west' && u.side !== o.side) {
     if (u.side === 'enemy' && u.band !== undefined) breakBand(b, u.band);
     if (o.side === 'enemy' && o.band !== undefined) breakBand(b, o.band);

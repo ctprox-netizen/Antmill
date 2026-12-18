@@ -815,10 +815,12 @@ export class Figure {
   private gripArms: GripArm[] = [];
   private gripFrame: { move: Move; k: number } | null = null;
   private get twoHandGrip() { return this.gripArms.length === 2 && (this.great || (!this.shield && !this.horse && poleMelee(this.spec.weapon))); }
-  get anticipationWindow() { return this.great ? .46 : this.twoHandGrip ? .36 : .3; }
+  private get meleeAnticipation() { return this.great ? .46 : this.twoHandGrip ? .36 : .3; }
+  get anticipationWindow() { return this.bowPart ? .68 : this.meleeAnticipation; }
   private moveLength(move: Move) {
     const attack = move === 'chop' || move === 'sweep' || move === 'upper' || move === 'heavySpin';
     const thrust = move === 'stab' || move === 'deepStab' || move === 'spearSweep';
+    if (this.bowPart && ['shoot','shootBrace','shootTwist'].includes(move)) return 1.12;
     return LENGTH[move] * (this.great && attack ? 1.4 : this.twoHandGrip && thrust ? 1.18 : 1);
   }
   private shield: boolean;
@@ -1126,7 +1128,7 @@ export class Figure {
   }
   /** A visual-only anticipation. The simulation still decides if and when a blow occurs. */
   prepare(remaining: number, ranged: boolean) {
-    if (this.fell >= 0 || !Number.isFinite(remaining) || remaining < 0 || remaining > this.anticipationWindow ||
+    if (this.fell >= 0 || !Number.isFinite(remaining) || remaining < 0 || remaining > (ranged ? this.anticipationWindow : this.meleeAnticipation) ||
         (this.move && !this.preparing)) return;
     if (!this.preparing || ranged !== this.prepRanged) {
       if (!ranged) this.nextStrikeHand();
@@ -1745,7 +1747,7 @@ export class Figure {
     const shot=!stowed && this.fell<0 && this.move && ['shoot','shootBrace','shootTwist'].includes(this.move);
     const k=shot?clamp01(this.t*this.tempo/this.moveLength(this.move!)+1e-8):0;
     const lift=shot?ease(clamp01(k/.16))*(1-ease(clamp01((k-.74)/.26))):0;
-    const draw=shot?ease(clamp01((k-.08)/.38))*(1-ease(clamp01((k-.48)/.09))):0;
+    const draw=shot?ease(clamp01((k-.08)/.31))*(1-ease(clamp01((k-.48)/.09))):0;
     const radius=this.spec.weapon==='longbow'?.70:hybrid?.46:.50;
     const height=.035;
     if (!stowed) {
