@@ -37,7 +37,8 @@ export function resolveCursor(s: CursorState): GameCursor {
   }
   if (s.selected && s.foe) return attack;
   if (s.ally) return 'gauntlet';
-  return s.selected ? s.ground ? 'move' : 'forbidden' : 'iron-arrow';
+  // Selection alone is not a movement order; keep the neutral cursor over empty terrain.
+  return 'iron-arrow';
 }
 /** Keep assets relative to the game's actual deployment base, not the host's root. */
 export function cursorAsset(base: string, cursor: GameCursor): string {

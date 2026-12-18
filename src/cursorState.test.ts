@@ -5,12 +5,16 @@ import { resolveCursor, nativeCursor, cursorImageSource, CURSOR_HOTSPOTS, type G
 const state: CursorState = { loading:false, nativeDrag:false, gesture:'none', ui:'none', field:true, selected:true, aim:null, ground:true, foe:false, ally:false, rangedOnly:false };
 const shape = (s: Partial<CursorState>) => resolveCursor({...state,...s});
 test('cursor reflects ground, unit, target, weapon group and explicit move/attack orders', () => {
-  assert.equal(shape({}),'move');
+  assert.equal(shape({}),'iron-arrow');
+  assert.equal(shape({selected:false}),'iron-arrow');
   assert.equal(shape({foe:true}),'sword');
   assert.equal(shape({foe:true,rangedOnly:true}),'ranged');
   assert.equal(shape({ally:true}),'gauntlet');
   assert.equal(shape({selected:false,foe:true}),'iron-arrow');
-  assert.equal(shape({ground:false}),'forbidden');
+  assert.equal(shape({ground:false}),'iron-arrow');
+  assert.equal(shape({aim:'move',ground:false}),'forbidden');
+  assert.equal(shape({aim:'move'}),'move');
+  assert.equal(shape({aim:'patrol'}),'move');
   assert.equal(shape({aim:'attack',rangedOnly:true}),'ranged');
   assert.equal(shape({aim:'attack',ground:false,foe:true}),'sword');
   assert.equal(shape({aim:'move',foe:true}),'move');
@@ -36,6 +40,7 @@ test('gesture cursor resets immediately when a drag ends or is cancelled', () =>
   assert.equal(shape({gesture:'card',field:false,ui:'drag'}),'grab');
   assert.equal(shape({nativeDrag:true}),'grab');
   assert.equal(shape({nativeDrag:false,gesture:'none',field:false}),'iron-arrow');
+  assert.equal(shape({gesture:'none',aim:null,selected:true,ground:true}),'iron-arrow');
 });
 test('cursor asset paths and hotspots are the same for project Pages builds and Windows', () => {
   assert.ok(nativeCursor('./','move').endsWith('url("./assets/cursors/move.png") 16 16, move'));
