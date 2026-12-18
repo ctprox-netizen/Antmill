@@ -51,6 +51,8 @@ export interface Unit {
   foe: Unit | null;
   think: number; // seconds until it next looks around
   cd: number;
+  citadelSword?: boolean; // completed weapon mode of the citadel hybrid troops
+  citadelSwap?: { toSword: boolean; start: number; end: number }; // timed draw/sheath; no attacks while in progress
   stun: number;
   rising: number; // enemies: seconds left climbing out of the grave
   charged: boolean; // chargers: already spent the first blow
@@ -1033,7 +1035,7 @@ export function stop(b: Battle, ids: number[]) {
 
 /** 위치 사수: on, those allies stay on their posts and only strike what comes into reach; off, they fight as before. */
 /** A shooter waits for orders where it was put; a thrower with nothing left to throw goes in like any fighter. */
-const keepsRange = (u: Unit) => !!UNITS[u.kind].ranged && !(UNITS[u.kind].ammo !== undefined && (u.ammo ?? 0) <= 0);
+const keepsRange = (u: Unit) => !!UNITS[u.kind].ranged && (!u.citadelSword || u.citadelSwap?.toSword === false) && !(UNITS[u.kind].ammo !== undefined && (u.ammo ?? 0) <= 0);
 
 export function holdGround(b: Battle, ids: number[], on: boolean) {
   for (const u of b.units) {
@@ -1238,12 +1240,41 @@ function waves(b: Battle) {
   if (b.t >= b.nextWave) rise(b);
 }
 
+// Citadel hybrids draw at their existing closeIn distance, not just when their current target is near.
+export const CITADEL_SWAP = { draw: .75, sheath: .65 } as const;
+export function citadelWeaponBlend(u: Unit, now: number) {
+  const s = u.citadelSwap;
+  if (!s) return u.citadelSword ? 1 : 0;
+  const k = Math.max(0, Math.min(1, (now - s.start) / (s.end - s.start)));
+  return s.toSword ? k : 1 - k;
+}
+function citadelWeapon(b: Battle, u: Unit): Unit | null {
+  const st = UNITS[u.kind];
+  if (st.origin !== 'citadel' || !st.closeIn) return null;
+  let near: Unit | null = null, nearest = st.closeIn;
+  for (const o of b.units) {
+    if (o.side === u.side || !alive(o) || o.rising > 0 || (u.tile !== o.tile && !linked(u.tile, o.tile))) continue;
+    const d = d2(u, o);
+    if (d < nearest) { near = o; nearest = d; }
+  }
+  if (u.citadelSwap && b.t >= u.citadelSwap.end) {
+    u.citadelSword = u.citadelSwap.toSword;
+    u.citadelSwap = undefined;
+    u.think = 0;
+  }
+  if (!u.citadelSwap && !!u.citadelSword !== !!near) {
+    u.citadelSwap = { toSword: !!near, start: b.t, end: b.t + (near ? CITADEL_SWAP.draw : CITADEL_SWAP.sheath) };
+  }
+  return near;
+}
+
 function act(b: Battle, u: Unit, dt: number) {
   if (u.rising > 0) { u.rising -= dt; return; }
   if (u.stun > 0) { u.stun -= dt; if (u.gen) u.gen.windUntil = 0; return; } // a stunned general drops its swing
   if (u.perks && !(u.side === 'ally' && u.march && !u.amove)) autos(b, u);
   u.cd -= dt;
   u.think -= dt;
+  const citadelNear = citadelWeapon(b, u);
   if (u.star && u.ammo !== undefined && u.ammo < UNITS[u.kind].ammo! + MASTERY.ammo && b.t >= (u.refill ?? 0)) { if (u.refill !== undefined) u.ammo++; u.refill = b.t + MASTERY.refill; } // 숙련: picks its javelins back up
   if (u.flee) { // a broken raider runs for its boat; there it is gone
     u.foe = null;
@@ -1308,6 +1339,9 @@ function act(b: Battle, u: Unit, dt: number) {
     if (u.side === 'ally' && !u.hero && UNITS[u.kind].ranged) u.farBonus = aura(b, u, 'farShot', 5) ? 1 : 0;
     look(b, u);
   }
+
+  // A drawn sword fights the nearest close threat; explicit attack and move orders still take priority.
+  if (citadelNear && (u.citadelSword || u.citadelSwap?.toSword) && !u.target && !(u.march && !u.amove)) u.foe = citadelNear;
 
   // 동요: a soldier badly hurt falls back to the camp, unless it has been told where to go
   if (soldier(u) && u.side === 'ally' && !UNITS[u.kind].ranged && !UNITS[u.kind].mounted && fear(b, u) >= 2 && u.hp < u.maxHp * MORALE.breakHp && !u.target && !u.march) {
@@ -1513,6 +1547,7 @@ export function sight(b: Battle, u: { x: number; z: number; tile: Tile; kind?: U
 function shooting(u: Unit, o: Unit | null) {
   const st = UNITS[u.kind];
   if (!st.ranged) return false;
+  if (st.origin === 'citadel') return !u.citadelSword;
   if (st.ammo !== undefined && (u.ammo ?? 0) <= 0) return false;
   return !(o && st.closeIn && d2(u, o) < st.closeIn);
 }
@@ -1789,7 +1824,7 @@ export function defOf(o: Unit) {
 
 function strike(b: Battle, u: Unit, o: Unit) {
   u.facing = Math.atan2(o.x - u.x, o.z - u.z);
-  if (u.cd > 0) return;
+  if (u.cd > 0 || u.citadelSwap) return;
   if (b.realm === 'west' && u.side !== o.side) {
     if (u.side === 'enemy' && u.band !== undefined) breakBand(b, u.band);
     if (o.side === 'enemy' && o.band !== undefined) breakBand(b, o.band);
@@ -1889,7 +1924,7 @@ function strike(b: Battle, u: Unit, o: Unit) {
   // a great swing carries on into whoever else stands in front, within reach
   for (let n = shoot ? 0 : (st.cleave ?? 0) + (has(u, 'wideSweep') ? 2 : 0), i = 0; n > 0 && i < b.units.length; i++) {
     const x = b.units[i];
-    if (x === o || !alive(x) || x.side === u.side || x.rising > 0 || d2(u, x) > st.range + BATTLE.unitRadius * 2) continue;
+    if (x === o || !alive(x) || x.side === u.side || x.rising > 0 || d2(u, x) > (st.origin === 'citadel' ? MELEE : st.range) + BATTLE.unitRadius * 2) continue;
     if (Math.cos(Math.atan2(x.x - u.x, x.z - u.z) - u.facing) < 0.3) continue;
     hurt(b, x, dmg * 0.6, u, false);
     n--;
