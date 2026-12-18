@@ -1,10 +1,10 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { newArmy } from './army.ts';
-import { makeIsland } from './island.ts';
-import { startBattle, step, tileAt, order, modeState, holdGround, stop, hurt, attack, mountedCharging, type Unit } from './battle.ts';
+import { makeIsland, makeContinentalBattlefield, propAt } from './island.ts';
+import { startBattle, step, tileAt, order, modeState, holdGround, stop, hurt, attack, mountedCharging, recordMountedStep, type Unit } from './battle.ts';
 import { BATTLE, UNITS } from './data.ts';
-import { toWorld } from './hex.ts';
+import { toWorld, dist } from './hex.ts';
 
 test('quick battle smoke: a battle initializes and advances without invalid unit state', () => {
   const army = newArmy(1, ['spearman'], 3);
@@ -305,4 +305,111 @@ test('enemy archery does not acquire a melee recovery pause', () => {
   for(let i=0;i<15;i++)step(b,.05);
   assert.equal(enemy.engagedFoe,ally);
   assert.equal(enemy.meleeRecoveryUntil,undefined);
+});
+
+test('mounted momentum follows gradual turns and obstacle detours, without forgiving an abrupt reversal',()=>{
+  const b=startBattle(makeIsland(21,'openfield'),newArmy(1,['lancer'],21),21);
+  const u=b.units.find(u=>u.kind==='lancer')!;
+  recordMountedStep(u,0,0,3,false,1);
+  recordMountedStep(u,.45,0,3,false,2);
+  recordMountedStep(u,.92,.2,3,false,3);
+  recordMountedStep(u,1.35,.3,2,true,4);
+  assert.equal(u.run,11);
+  recordMountedStep(u,-.45,.3,1,true,5); // sharp local detour (~103°), same destination direction
+  assert.equal(u.run,12);
+  recordMountedStep(u,Math.PI,Math.PI,1,false,6);
+  assert.equal(u.run,1);
+});
+test('mounted run tolerates a short attempted blockage, but not prolonged blockade or intentional stop',()=>{
+  const b=startBattle(makeContinentalBattlefield(23,'openfield'),newArmy(1,['lancer'],23),23);
+  b.nextWave=Infinity;
+  for(const t of b.island.tiles.values())Object.assign(t,{h:0,ramp:-1,wall:false,tree:false,rock:false,mud:false});
+  const r=b.units.find(u=>u.kind==='lancer')!;
+  const pos=(u:Unit,x:number,z:number)=>{u.x=x;u.z=z;u.tile=tileAt(b,x,z)!;};
+  pos(r,0,0);r.rising=0;
+  const foe:Unit={...r,id:991,side:'enemy',kind:'skeleton',hero:false,stun:1e9,hp:1e6,maxHp:1e6};
+  pos(foe,12,0);b.units=[r,foe];
+  attack(b,[r.id],foe);
+  recordMountedStep(r,Math.PI/2,Math.PI/2,8,false,b.t);
+  const walls=[...b.island.tiles.values()].filter(t=>dist(t,r.tile)===1);
+  for(const t of walls)t.wall=true;
+  for(let i=0;i<4;i++)step(b,.05);
+  assert.equal(r.run,8,'0.2 seconds blocked did not reset or add distance');
+  for(let i=0;i<3;i++)step(b,.05);
+  assert.equal(r.run,0,'longer than grace resets');
+  for(const t of walls)t.wall=false;
+  recordMountedStep(r,Math.PI/2,Math.PI/2,8,false,b.t);
+  stop(b,[r.id]);assert.equal(r.run,0);
+});
+test('only hostile mounted chargers pass and turn for repeated real charges',()=>{
+  const b=startBattle(makeContinentalBattlefield(23,'openfield'),newArmy(1,['lancer'],23),23);
+  b.nextWave=Infinity;
+  for(const t of b.island.tiles.values())Object.assign(t,{h:0,ramp:-1,wall:false,tree:false,rock:false,mud:false});
+  const r=b.units.find(u=>u.kind==='lancer')!;
+  const pos=(u:Unit,x:number,z:number)=>{u.x=x;u.z=z;u.tile=tileAt(b,x,z)!;};
+  const enemy:Unit={...r,id:998,side:'enemy',kind:'boneRider',hero:false,stun:0,cd:0,rising:0,hp:1e6,maxHp:1e6,foe:null,target:null,post:null,think:0,route:null};
+  pos(enemy,-15,0);pos(r,0,0);r.stun=1e9;r.hp=r.maxHp=1e6;b.units=[r,enemy];b.rand=()=>.1;
+  let charges=0;const phases=new Set<string>();
+  for(let i=0;i<800&&charges<2;i++){
+    pos(r,0,0);r.kv=undefined;b.events=[];step(b,.05);
+    charges+=b.events.filter(e=>e.type==='attack'&&e.id===enemy.id&&e.charge).length;
+    if(enemy.wheelPhase)phases.add(enemy.wheelPhase);
+  }
+  assert.ok(phases.has('pass')&&phases.has('turn'),JSON.stringify([...phases]));
+  assert.ok(charges>=2,`repeated charges: ${charges}`);
+  // A directly ordered allied lancer may charge once, but never starts an autonomous wheel.
+  enemy.stun=1e9;enemy.wheelPhase=undefined;enemy.kv=undefined;pos(enemy,0,0);
+  r.stun=0;r.cd=0;pos(r,-15,0);r.kv=undefined;attack(b,[r.id],enemy);b.events=[];
+  let hit=false;
+  for(let i=0;i<150;i++){step(b,.05);assert.equal(r.wheelPhase,undefined);if(b.events.some(e=>e.type==='attack'&&e.id===r.id&&e.charge))hit=true;}
+  assert.ok(hit);
+});
+test('hostile cavalry blocked by an anti-charge spear cannot pass behind it',()=>{
+  const b=startBattle(makeContinentalBattlefield(23,'openfield'),newArmy(1,['spearman'],23),23);
+  b.nextWave=Infinity;
+  for(const t of b.island.tiles.values())Object.assign(t,{h:0,ramp:-1,wall:false,tree:false,rock:false,mud:false});
+  const ally=b.units.find(u=>u.kind==='spearman')!;
+  const enemy:Unit={...ally,id:999,side:'enemy',kind:'boneRider',hero:false,stun:0,cd:0,rising:0,hp:1e6,maxHp:1e6,foe:null,target:null,post:null,think:0,route:null};
+  const pos=(u:Unit,x:number,z:number)=>{u.x=x;u.z=z;u.tile=tileAt(b,x,z)!;};
+  pos(enemy,-15,0);pos(ally,0,0);ally.stun=1e9;ally.hp=ally.maxHp=1e6;b.units=[ally,enemy];b.rand=()=>.1;
+  for(let i=0;i<160;i++){
+    step(b,.05);
+    if(b.events.some(e=>e.type==='counter'&&e.id===enemy.id&&e.word==='저지!'))break;
+  }
+  assert.ok(b.events.some(e=>e.type==='counter'&&e.id===enemy.id&&e.word==='저지!'));
+  assert.equal(enemy.wheelPhase,undefined);
+  assert.ok(enemy.stun>0);
+});
+
+test('a real tree detour can still lead into a mounted charge',()=>{
+  const b=startBattle(makeContinentalBattlefield(23,'openfield'),newArmy(1,['lancer'],23),23);
+  b.nextWave=Infinity;
+  for(const t of b.island.tiles.values())Object.assign(t,{h:0,ramp:-1,wall:false,tree:false,rock:false,mud:false});
+  const r=b.units.find(u=>u.kind==='lancer')!;
+  const obstacle=tileAt(b,0,0)!;obstacle.tree=true;
+  const p=propAt(obstacle);
+  const pos=(u:Unit,x:number,z:number)=>{u.x=x;u.z=z;u.tile=tileAt(b,x,z)!;};
+  pos(r,p.x-12,p.z);r.rising=0;
+  const foe:Unit={...r,id:991,side:'enemy',kind:'skeleton',hero:false,stun:1e9,hp:1e6,maxHp:1e6};
+  pos(foe,p.x+8,p.z);b.units=[r,foe];b.rand=()=>.1;attack(b,[r.id],foe);
+  let wentAround=false;
+  for(let i=0;i<250&&!b.events.some(e=>e.type==='attack'&&e.id===r.id);i++){
+    step(b,.05);wentAround ||= Math.abs(r.z-p.z)>.15;
+  }
+  assert.ok(wentAround);
+  assert.ok(b.events.some(e=>e.type==='attack'&&e.id===r.id&&e.charge),`run ${r.run}, x ${r.x}, z ${r.z}`);
+});
+test('hostile cavalry with no safe staging point fights instead of hanging',()=>{
+  const b=startBattle(makeContinentalBattlefield(23,'openfield'),newArmy(1,['conscript'],23),23);
+  b.nextWave=Infinity;
+  const tile=tileAt(b,0,0)!;
+  for(const t of b.island.tiles.values())Object.assign(t,{h:0,ramp:-1,wall:t!==tile,tree:false,rock:false,mud:false});
+  const a=b.units.find(u=>u.kind==='conscript')!;
+  Object.assign(a,{x:.35,z:0,tile,stun:1e9,rising:0,hp:1e6,maxHp:1e6});
+  const e:Unit={...a,id:997,side:'enemy',kind:'boneRider',stun:0,cd:0,rising:0,hero:false,foe:a,route:null,think:0,x:-.35};
+  b.units=[a,e];b.rand=()=>.1;
+  for(let i=0;i<160;i++)step(b,.05);
+  const attacks=b.events.filter(x=>x.type==='attack'&&x.id===e.id);
+  assert.ok(attacks.length>=2,`attacks ${attacks.length}`);
+  assert.equal(e.wheelPhase,undefined);
 });
