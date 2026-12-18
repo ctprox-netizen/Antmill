@@ -47,12 +47,19 @@
 
   <section id="test" class="panel sheet wide test" hidden aria-labelledby="test-title">
     <h1 id="test-title">테스트 전투</h1>
-    <div class="test-field"><label for="test-field">전장 지형</label><select id="test-field"></select><small id="test-field-note"></small></div>
-    <div class="test-cols">
-      <div class="test-side"><h2 class="set-h">아군</h2><div id="test-ally" class="test-rows"></div><button id="test-add-ally" class="test-add">+ 병종 추가</button></div>
-      <div class="test-side"><h2 class="set-h">상대 (망자 쪽)</h2><div id="test-foe" class="test-rows"></div><button id="test-add-foe" class="test-add">+ 병종 추가</button></div>
+    <div id="test-overview" class="test-overview">
+      <div class="test-field"><div class="test-field-head"><b>전장 지형</b><small id="test-field-note"></small></div><div id="test-field" class="test-terrain-grid" aria-label="전장 지형"></div></div>
+      <div class="test-cols">
+        <div class="test-side"><h2 class="set-h">아군 <small id="test-ally-count"></small></h2><button id="test-add-ally" class="test-add">+ 병종 추가</button><div id="test-ally" class="test-rows"></div></div>
+        <div class="test-side"><h2 class="set-h">상대 <small id="test-foe-count"></small></h2><button id="test-add-foe" class="test-add">+ 병종 추가</button><div id="test-foe" class="test-rows"></div></div>
+      </div>
     </div>
-    <footer><span id="test-result"></span><button id="test-close">닫기</button><button id="test-go" class="primary">전투 시작</button></footer>
+    <div id="test-picker" class="test-picker" hidden>
+      <div class="test-picker-head"><h2 id="test-picker-title" class="set-h"></h2><span id="test-picker-count" aria-live="polite"></span><button id="test-picker-done" class="primary">편성 완료</button></div>
+      <div id="test-groups" class="test-groups" aria-label="병종 세력"></div>
+      <div id="test-catalog" class="test-catalog" aria-label="병종을 터치하여 추가"></div>
+    </div>
+    <footer id="test-footer"><span id="test-result"></span><label class="test-mode"><input id="test-auto" type="checkbox"> 자동 전투</label><button id="test-close">닫기</button><button id="test-go" class="primary">전투 시작</button></footer>
   </section>
 
   <section id="share" class="panel sheet share" hidden aria-labelledby="share-title">
