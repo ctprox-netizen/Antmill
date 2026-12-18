@@ -1,0 +1,55 @@
+import { honorTitle, VETERAN, type Hero, type Soldier } from './army.ts';
+import { UNITS } from './data.ts';
+
+type HistoryEntry = { label: string; value: string } | { note: string };
+
+/** Presentation only: never mutate campaign history or name-award state. */
+export function historyEntries(hero?: Hero | null, soldier?: Soldier): HistoryEntry[] {
+  if (!hero && !soldier) return [];
+  const history = (hero ?? soldier)?.history;
+  const rows: HistoryEntry[] = [
+    { label:'참전', value:`${history?.battles ?? 0}회` },
+    { label:'처치', value:`${history?.kills ?? 0}명` },
+    { label:'생환', value:`${history?.survived ?? 0}회` },
+    { label:'전투불능', value:`${history?.falls ?? 0}회` },
+    { label:'명예', value: honorTitle(history) },
+  ];
+  if (soldier) {
+    rows.push({ label:'이름',value:soldier.name ?? `참전 ${Math.min(VETERAN.nameBattles,history?.battles ?? 0)}/${VETERAN.nameBattles}회` });
+    if (!soldier.name) rows.push({note:`조건: 참전 ${VETERAN.nameBattles}회 또는 ${VETERAN.exceptionalBattles}회 및 처치 ${VETERAN.exceptionalKills}명 · 이후 승리 전투 생존 시마다 ${VETERAN.awardChance * 100}%`});
+    if (soldier.namedAt) rows.push({label:'이름 획득',value:`${soldier.namedAt}번째 섬`});
+    rows.push({label:'별명',value:soldier.nickname ? soldier.nickname + (soldier.nicknamedAt ? ` · ${soldier.nicknamedAt}번째 섬` : '') : '미획득'});
+    if (!soldier.nickname) rows.push({note:`조건: 참전 ${VETERAN.epithetBattles}회 또는 ${VETERAN.exceptionalEpithetBattles}회 및 처치 ${VETERAN.exceptionalEpithetKills}명 · 이후 승리 전투 생존 시마다 ${VETERAN.awardChance * 100}%`});
+    if (soldier.joinedAt) rows.push({label:'합류',value:`${soldier.joinedAt}번째 섬`});
+    rows.push({label:'부상 / 회복',value:`${history?.wounds ?? 0} / ${history?.recoveries ?? 0}회`});
+    if (soldier.promotionHistory?.length) rows.push({label:'승급 이력',value:soldier.promotionHistory.map(k=>UNITS[k].name).join(' → ')});
+  }
+  if (history?.bestIsland) rows.push({label:'최고 원정',value:`${history.bestIsland}번째 섬`});
+  return rows;
+}
+
+export function openUnitHistory(name: string, hero: Hero | null, soldier: Soldier | undefined, opener: HTMLElement, screen: HTMLElement) {
+  if (document.querySelector('.unit-history-overlay')) return;
+  const make = <K extends keyof HTMLElementTagNameMap>(tag:K, cls:string, value?:string) => {
+    const node=document.createElement(tag); node.className=cls;if(value!==undefined)node.textContent=value;return node;
+  };
+  const overlay=make('div','game-confirm-overlay unit-history-overlay');
+  const dialog=make('section','game-confirm-dialog unit-history-dialog');
+  dialog.setAttribute('role','dialog');dialog.setAttribute('aria-modal','true');dialog.setAttribute('aria-label',`${name} 전투 이력`);
+  const header=make('header','unit-history-header');
+  const title=make('div','unit-history-title');title.append(make('h2','', '전투 이력'),make('span','',name));
+  const close=make('button','game-confirm-cancel unit-history-close','닫기');close.type='button';
+  header.append(title,close);
+  const body=make('div','unit-history-body');
+  const rows=historyEntries(hero,soldier);
+  if (!rows.length) body.append(make('p','unit-history-note','아직 부대에 합류하지 않은 병사입니다.'));
+  for (const row of rows) {
+    if ('note' in row) body.append(make('p','unit-history-note',row.note));
+    else {const item=make('div','unit-history-row');item.append(make('span','',row.label),make('b','',row.value));body.append(item);}
+  }
+  const wasInert=screen.inert;
+  const finish=()=>{overlay.remove();screen.inert=wasInert;if(opener.isConnected)opener.focus({preventScroll:true});};
+  close.onclick=finish;
+  overlay.onclick=e=>{if(e.target===overlay)finish();};
+  dialog.append(header,body);overlay.append(dialog);document.body.append(overlay);screen.inert=true;close.focus({preventScroll:true});
+}

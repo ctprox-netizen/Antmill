@@ -187,3 +187,19 @@ test('the same saved battle uses the same roll and another island gets a fresh r
   assert.equal(awardVeteranNames(a, r).named.length, 1);
   assert.equal(awardVeteranNames(a, r).named.length, 0);
 });
+
+test('history panel preserves hero and individual soldier records without altering either', async () => {
+  const {historyEntries}=await import('./unitHistory.ts');
+  const army=newArmy(1,['conscript'],7),hero=army.heroes[0], soldier=army.soldiers[0];
+  hero.history={battles:4,kills:9,survived:4,falls:0,bestIsland:4};
+  soldier.history={battles:7,kills:20,survived:6,falls:1,bestIsland:5,wounds:1,recoveries:1};
+  soldier.name='테스트';soldier.nickname='숙련자';soldier.namedAt=5;soldier.nicknamedAt=6;
+  const before=JSON.stringify(army);
+  assert.deepEqual(historyEntries(hero).filter(x=>'label' in x).map(x=>x.label),['참전','처치','생환','전투불능','명예','최고 원정']);
+  const info=historyEntries(null,soldier).filter(x=>'label' in x);
+  assert.ok(info.some(x=>x.label==='이름'&&x.value==='테스트'));
+  assert.ok(info.some(x=>x.label==='별명'&&x.value.includes('숙련자')));
+  assert.ok(info.some(x=>x.label==='부상 / 회복'&&x.value==='1 / 1회'));
+  assert.deepEqual(historyEntries(null),[]);
+  assert.equal(JSON.stringify(army),before);
+});

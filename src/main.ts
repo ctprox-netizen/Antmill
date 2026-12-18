@@ -5,7 +5,7 @@ import { PATCH_NOTES } from './patchnotes';
 import { BOSS_MOVES, isHouse, houseOf, bossKit, FOE_KIT, FOE_TREES, foePower, treeKind, type Realm, GENERAL, JARL, HERO_LOOKS, BATTLE, COUNTERS, SHORT, type GoalKind, type EliteKind, CAMP, CAMPAIGN, HUTS, ELITES, EVENTS, FORMATIONS, FORMATION_LIST, FORMATION_KEYS, GOALS, GOAL, MODES, MORALE, REP, type Formation, type Origin, FIELDS, FIELD_LIST, musterFor, foeTiers, lineup, HERO_LEVEL, FOES, ORIGINS, PEOPLES, capsAt, growthStep, PERKS, PERK_LEVELS, HERO_PERKS, PROMOTIONS, REALMS, RELICS, RELIC_DROP, RELIC_LIST, ROUTE, UNITS, MASTERY, finalKind, promoteCost, type Field, type Perk, type RelicId, type UnitKind } from './data.ts';
 import { makeIsland } from './island.ts';
 import {
-  HERO_POOL, campaignWon, canHire, heroPower, heroesLeft, hire, joinHero, learn, newArmy, nextChapter, perkChoice, promote, promotions, nextXp, randomBand, honorTitle, soldierLabel, VETERAN,
+  HERO_POOL, campaignWon, canHire, heroPower, heroesLeft, hire, joinHero, learn, newArmy, nextChapter, perkChoice, promote, promotions, nextXp, randomBand, soldierLabel,
   rollStart, settle, capsOf, canChoose, makeCamp, meet, rankOf, repOf, type Army, type Hero, armyCap, choose, fits, hireCost, price, wares,
   SQUADS, squadOf, heroSquadOf, nextSquad, nextHeroSquad, offeredFace, mustered, type Soldier, buyEquipment, equipEquipment, unequipEquipment,
   hireBoard, hireSlot, slotBlock, slotCost, slotOpen, enableDeveloperArmy, restoreDeveloperGold, goldText, developerChapter,
@@ -26,6 +26,8 @@ import { playStory } from './story.ts';
 import { mouseReleaseAction, primaryPress, unitDoubleClick, type UnitClick } from './battleInput.ts';
 import { wholeMapViewBox, visibleRoutePaths } from './mapLayout.ts';
 import { tacticCards } from './tacticCards.ts';
+import { openUnitHistory } from './unitHistory.ts';
+import { RosterDrag } from './rosterDrag.ts';
 import { resolveCursor, CURSOR_HOTSPOTS, cursorImageSource, nativeCursor, type GameCursor, type CursorUI, type CursorState } from './cursorState.ts';
 
 // No native hover tooltips (the white browser box): every title attribute becomes the aria-label, and SVG <title> children go the same way.
@@ -1106,7 +1108,6 @@ function stage(into: string, p: Pick | null, extra: Node[] = []) {
   const row = (k: string, v: string | Node, pic?: IconName) => el('div', { className: `stat st-${STAT_KEY[k] ?? 'x'}` }, el('span', { innerHTML: (pic ? icon(pic, `ic ${pic}`) : '') + k }), el('b', {}, v));
   // the plain number, then what gear, 부상, 숙련 and relics make of it for the next fight: 60 (+8)
   const one = 'soldier' in p && p.soldier !== undefined ? army?.soldiers.find((x) => x.id === p.soldier) : undefined;
-  const history = (h ?? one)?.history;
   const base = readyStats([], kind, { hero: !!h, power: pow });
   const now = readyStats(army?.relics ?? [], kind, { hero: !!h, power: pow, star: one?.star, hurt: (h ?? one)?.hurt, gear: one?.equipment });
   const num = (v: number, dp: number) => Math.round(v * 10 ** dp) / 10 ** dp;
@@ -1143,8 +1144,13 @@ function stage(into: string, p: Pick | null, extra: Node[] = []) {
       el('span', {}, label), el('span', {}, done ? (mastery ? '완료' : `누적 ${one.xp} XP`) : `${one.xp} / ${need} XP`)),
       el('div', { className: 'xp' }, el('i', { style: `width:${progress}%` }))));
   }
+  const label = h ? h.name : one?.name ? soldierLabel(one) : st.name;
+  const historyButton = el('button', { type: 'button', className: 'unit-history-open', onclick: () => {
+    sfx.ui('tab'); openUnitHistory(label,h,one,historyButton,$(into).closest<HTMLElement>('.panel')!);
+  } }, '전투 이력');
+  historyButton.setAttribute('aria-haspopup','dialog');
   const identity = el('div', { className: 'stage-identity' },
-    el('h2', { className: h ? 'hero-heading' : '' }, h ? h.name : one?.name ? soldierLabel(one) : st.name),
+    el('div', { className: 'stage-identity-title' }, el('h2', { className: h ? 'hero-heading' : '' }, label), historyButton),
     el('p', { className: 'sub' }, h ? st.name : `${one?.name ? st.name + ' · ' : ''}${ORIGINS[st.origin!].name} ${st.tier}티어`));
   box.replaceChildren(
     identity,
@@ -1158,25 +1164,6 @@ function stage(into: string, p: Pick | null, extra: Node[] = []) {
     row('방어력', shown('def', 0, '', false, one || !stars ? '' : ` · ★${now.def + MASTERY.def}`)),
     row('명중률', `${st.acc ?? 95}%${st.trueAim ? ' (회피 무시)' : ''}`),
     row('회피', shown('eva', 0, '%')),
-    // The landing review is for readiness, not the hero's lifetime history.
-    ...(one || (h && into !== 'begin-stage') ? [
-      el('p', { className: 'sub soldier-history-head' }, '전투 이력 · 명예'),
-      row('참전', `${history?.battles ?? 0}회`),
-      row('처치', `${history?.kills ?? 0}명`),
-      row('생환', `${history?.survived ?? 0}회`),
-      row('전투불능', `${history?.falls ?? 0}회`),
-      row('명예', honorTitle(history)),
-      ...(one ? [
-        row('이름', one.name ?? `참전 ${Math.min(VETERAN.nameBattles, history?.battles ?? 0)}/${VETERAN.nameBattles}회`),
-        ...(!one.name ? [el('p', { className: 'sub' }, `조건: 참전 ${VETERAN.nameBattles}회 또는 ${VETERAN.exceptionalBattles}회 및 처치 ${VETERAN.exceptionalKills}명 · 이후 승리 전투 생존 시마다 ${VETERAN.awardChance * 100}%`)] : []),
-        ...(one.namedAt ? [row('이름 획득', `${one.namedAt}번째 섬`)] : []),
-        ...(one.nickname ? [row('별명', one.nickname + (one.nicknamedAt ? ` · ${one.nicknamedAt}번째 섬` : ''))] : one.name ? [row('별명', '미획득'), el('p', { className: 'sub' }, `조건: 참전 ${VETERAN.epithetBattles}회 또는 ${VETERAN.exceptionalEpithetBattles}회 및 처치 ${VETERAN.exceptionalEpithetKills}명 · 이후 승리 전투 생존 시마다 ${VETERAN.awardChance * 100}%`)] : []),
-        ...(one.joinedAt ? [row('합류', `${one.joinedAt}번째 섬`)] : []),
-        row('부상 / 회복', `${history?.wounds ?? 0} / ${history?.recoveries ?? 0}회`),
-        ...(one.promotionHistory?.length ? [row('승급 이력', one.promotionHistory.map(k => UNITS[k].name).join(' → '))] : []),
-      ] : []),
-      ...(history?.bestIsland ? [row('최고 원정', `${history.bestIsland}번째 섬`)] : []),
-    ] : []),
     el('p', { className: 'note' }, st.note),
     ...(h ? heroSkills(h) : []),
   );
@@ -2233,38 +2220,24 @@ function twice(on: boolean, first: () => void, second: () => void) {
 /** The 'E' on a soldier's card: what it wears; a click takes it off, back to the shelf. */
 const gearMark = (x: Soldier) => x.equipment ? [tipped(el('button', { type: 'button', className: 'equipment-mark', ariaLabel: '장비 벗기기', onclick: (e: Event) => {
   e.stopPropagation(); unequipEquipment(army, x.id); $('relic-tip').hidden = true; keep(); renderSetup(); } }, 'E'), () => [...gearTipBody(x.equipment!).slice(0, 2), el('p', { className: 'tip-price' }, '누르면 벗긴다')])] : [];
-/** A soldier's or a hero's card can be carried to another 부대, its tab, or the camp. */
-function unitDrag(card: HTMLElement, key: string) {
-  card.draggable = true;
-  card.addEventListener('dragstart', (e) => { e.dataTransfer!.setData('text/unit', key); e.dataTransfer!.effectAllowed = 'move'; $('relic-tip').hidden = true; card.classList.add('dragging'); });
-  card.addEventListener('dragend', () => card.classList.remove('dragging'));
-}
-/** Where a carried card can be put down: a 부대 (1..) or the camp (0). */
+/** Local mouse drags preserve the game's real CSS cursor, not the OS drag cursor. */
+const rosterDrag = new RosterDrag(document, active => {
+  if (active) { $('relic-tip').hidden = true; setGameCursor('grab'); }
+  scheduleCursorUpdate();
+});
+function unitDrag(card: HTMLElement, key: string) { rosterDrag.source(card,'unit',key); }
 function unitDrop(zone: HTMLElement, squad: () => number) {
-  zone.addEventListener('dragover', (e) => { if (e.dataTransfer?.types.includes('text/unit')) { e.preventDefault(); zone.classList.add('unit-over'); } });
-  zone.addEventListener('dragleave', (e) => { if (!zone.contains(e.relatedTarget as Node)) zone.classList.remove('unit-over'); });
-  zone.addEventListener('drop', (e) => {
-    zone.classList.remove('unit-over');
-    const key = e.dataTransfer?.getData('text/unit');
-    if (!key) return;
-    e.preventDefault();
+  rosterDrag.target(zone,'unit',key => {
     const q = squad(), id = Number(key.slice(2));
     const hero = key[0] === 'h' ? army.heroes.find((h) => h.id === id) : undefined, soldier = key[0] === 's' ? army.soldiers.find((x) => x.id === id) : undefined;
     const who = hero ?? soldier;
     if (!who || (hero ? heroSquadOf(hero) : squadOf(soldier!)) === q) return;
-    // over the muster the 전투 시작 plate says so (출전 n/m · 대기로), as with 배치 +
     who.squad = q; sfx.ui('tab'); keep(); renderSetup();
   });
 }
-/** A soldier's card takes a piece of equipment dragged from the shelf. */
 function gearDrop(card: HTMLElement, x: Soldier) {
-  card.addEventListener('dragover', (e) => { if (e.dataTransfer?.types.includes('text/gear')) { e.preventDefault(); card.classList.add('gear-over'); } });
-  card.addEventListener('dragleave', () => card.classList.remove('gear-over'));
-  card.addEventListener('drop', (e) => {
-    card.classList.remove('gear-over');
-    const id = e.dataTransfer?.getData('text/gear') as EquipmentId | undefined;
-    if (!id) return;
-    e.preventDefault();
+  rosterDrag.target(card,'gear',value => {
+    const id=value as EquipmentId;
     if (!equipEquipment(army, x.id, id)) { sfx.ui('error'); return; }
     sfx.ui('ok'); picked = { kind: x.kind, soldier: x.id }; keep(); renderSetup();
   });
@@ -2279,10 +2252,9 @@ function renderGearShelf() {
     const item = EQUIPMENT[id];
     const ic = el('span', { className: `equipment-icon tier-${item.tier}`, ariaHidden: 'true' });
     ic.style.backgroundImage = equipArt(id);
-    const it = tipped(el('div', { className: `gear-shelf-item tier-${item.tier}`, draggable: true }, ic, el('b', {}, item.name), ...(stock[id]! > 1 ? [el('small', {}, `×${stock[id]}`)] : [])),
+    const it = tipped(el('div', { className: `gear-shelf-item tier-${item.tier}` }, ic, el('b', {}, item.name), ...(stock[id]! > 1 ? [el('small', {}, `×${stock[id]}`)] : [])),
       () => [...gearTipBody(id).slice(0, 2), el('div', { className: 'gear-effects' }, ...equipEffects(item.stats).map((t) => el('span', {}, t))), el('p', { className: 'tip-price' }, '병사 카드로 끌어다 놓으면 착용')]);
-    it.addEventListener('dragstart', (e) => { e.dataTransfer!.setData('text/gear', id); e.dataTransfer!.effectAllowed = 'move'; $('relic-tip').hidden = true; it.classList.add('dragging'); });
-    it.addEventListener('dragend', () => it.classList.remove('dragging'));
+    rosterDrag.source(it,'gear',id);
     list.append(it);
   }
   if (!owned.length) list.append(el('p', { className: 'gear-empty' }, worn ? '남은 장비 없음' : '보유 장비 없음'));
@@ -3428,6 +3400,7 @@ const BACK: Partial<Record<typeof SCREENS[number], string>> = {
   begin: 'begin-back', setup: 'back', village: 'leave', map: 'map-home',
 };
 function escape(): boolean {
+  if (rosterDrag.cancel()) return true;
   if (codexDetailClose) { codexDetailClose(); return true; }
   if (!$('test').hidden && testPickSide) { closeTestPicker(); return true; }
   const story = lastOf('.story-skip');
@@ -3548,7 +3521,6 @@ let vcDown: Element | null = null; // where a press began: its moves and release
 const locked = () => fakeLock || document.pointerLockElement === canvas;
 let gameCursor: GameCursor | null = null;
 let lastCursorUpdate = -Infinity, cursorUpdateQueued = false;
-let nativeDragging = false;
 const cursorBase = new URL(import.meta.env.BASE_URL, document.baseURI).href;
 const hasMouse = () => matchMedia('(any-pointer: fine)').matches || '__TAURI_INTERNALS__' in window || mouse.in;
 // Preload the nine small assets so switching never briefly displays the previous shape.
@@ -3574,7 +3546,7 @@ function cursorUI(target: Element | null, selected: boolean): CursorUI {
   if (target.closest(':disabled, [aria-disabled="true"], .place:not(.open):not(.here), .hire-cell.sold, .hire-cell.empty, .hire-cell.blocked, #cards .uc.down')) return 'blocked';
   if (target.closest('#hold-btn')) return 'hold';
   if (!selected && target.closest('#form-btn, #form-bar button, #form-menu button')) return 'blocked';
-  if (target.closest('[draggable="true"]') || (dragging && target.closest('#cards .uc'))) return 'drag';
+  if (target.closest('[data-roster-drag-source]') || (dragging && target.closest('#cards .uc'))) return 'drag';
   if (target.closest('button, a[href], input, select, textarea, [role="button"], [role="option"], [role="radio"], [role="checkbox"], [role="tab"], .place, .tap, .slot, .story')) return 'action';
   return 'none';
 }
@@ -3601,34 +3573,19 @@ function updateGameCursor(x = locked() ? vc.x : mouse.x, y = locked() ? vc.y : m
       && (u.kind === 'swordbow' ? !(u.citadelSwap?.toSword ?? u.citadelSword)
         : !foe || !stats.closeIn || Math.hypot(u.x - foe.x, u.z - foe.z) >= stats.closeIn);
   });
-  setGameCursor(resolveCursor({ loading, nativeDrag: nativeDragging, gesture, ui, field, selected, aim: battleActive ? aiming : null, ground, foe: !!foe, ally, rangedOnly }));
+  setGameCursor(resolveCursor({ loading, nativeDrag: rosterDrag.active, gesture, ui, field, selected, aim: battleActive ? aiming : null, ground, foe: !!foe, ally, rangedOnly }));
 }
 function scheduleCursorUpdate() {
   if (cursorUpdateQueued || !hasMouse()) return;
   cursorUpdateQueued = true;
   requestAnimationFrame(() => { cursorUpdateQueued = false; updateGameCursor(); });
 }
-document.addEventListener('dragstart', (e) => {
-  if (!(e.target instanceof Element) || !e.target.closest('[draggable="true"]')) return;
-  nativeDragging = true;
-  scheduleCursorUpdate();
-}, true);
-function finishCursorDrag() {
-  nativeDragging = false;
-  document.documentElement.classList.remove('cursor-dragging');
-  document.querySelectorAll('.dragging').forEach((el) => el.classList.remove('dragging'));
-  scheduleCursorUpdate();
-}
-document.addEventListener('dragend', finishCursorDrag, true);
-document.addEventListener('drop', finishCursorDrag, true);
-document.addEventListener('pointerdown', () => { if (nativeDragging) finishCursorDrag(); }, true);
-addEventListener('blur', () => { finishCursorDrag(); resetBattleCursorGesture(); });
-document.addEventListener('visibilitychange', () => { if (document.hidden) { finishCursorDrag(); resetBattleCursorGesture(); } });
+addEventListener('blur', () => { rosterDrag.cancel(); resetBattleCursorGesture(); });
+document.addEventListener('visibilitychange', () => { if (document.hidden) { rosterDrag.cancel(); resetBattleCursorGesture(); } });
 // Refresh after the actual input handler changes selection, aim, a popup, or drag state.
 for (const type of ['pointerdown', 'pointerup', 'pointercancel', 'lostpointercapture', 'click', 'keydown', 'wheel'] as const) {
   document.addEventListener(type, scheduleCursorUpdate, true);
 }
-document.addEventListener('dragover', (e) => { if (!locked()) { mouse.x=e.clientX; mouse.y=e.clientY; mouse.in=true; scheduleCursorUpdate(); } });
 function resetBattleCursorGesture() {
   clearTimeout(pressTimer); pointers.clear(); twoFinger = panning = boxing = lining = false;
   box.hidden = orderLine.hidden = true;
