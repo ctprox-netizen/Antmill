@@ -1564,7 +1564,7 @@ function inReach(u: Unit, o: Unit, b: Battle) {
 export function attackAnticipation(b: Battle, u: Unit): boolean | null {
   if (u.cd < 0 || u.cd > .3 || u.fallen || u.rising > 0 || u.stun > 0 ||
       u.citadelSwap || u.flee || (u.side === 'ally' && u.march && !u.amove) ||
-      u.gen || (u.backUntil ?? 0) > b.t) return null;
+      u.gen || u.band !== undefined || (u.backUntil ?? 0) > b.t) return null;
   const foe = u.foe;
   if (!foe || !alive(foe) || foe.rising > 0 || !inReach(u, foe, b)) return null;
   return shooting(u, foe);
