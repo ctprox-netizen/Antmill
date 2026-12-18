@@ -1158,7 +1158,8 @@ function stage(into: string, p: Pick | null, extra: Node[] = []) {
     row('방어력', shown('def', 0, '', false, one || !stars ? '' : ` · ★${now.def + MASTERY.def}`)),
     row('명중률', `${st.acc ?? 95}%${st.trueAim ? ' (회피 무시)' : ''}`),
     row('회피', shown('eva', 0, '%')),
-    ...(one || h ? [
+    // The landing review is for readiness, not the hero's lifetime history.
+    ...(one || (h && into !== 'begin-stage') ? [
       el('p', { className: 'sub soldier-history-head' }, '전투 이력 · 명예'),
       row('참전', `${history?.battles ?? 0}회`),
       row('처치', `${history?.kills ?? 0}명`),
