@@ -6,7 +6,7 @@ import { finished, makeRoute, realmOf, type HireSlot, type Place, type Route } f
 
 export interface SoldierHistory { battles: number; kills: number; survived: number; falls: number; bestIsland: number; wounds?: number; recoveries?: number }
 export interface Soldier { id: number; kind: UnitKind; xp: number; star?: boolean; form?: Formation; squad?: number; hurt?: boolean; equipment?: EquipmentId; history?: SoldierHistory; name?: string; nickname?: string; joinedAt?: number; namedAt?: number; nicknamedAt?: number; promotionHistory?: UnitKind[] } // history: 전투 이력; star: 숙련 ★; squad: 부대 1..SQUADS, 0 대기 (none: 1부대); hurt: 부상
-export interface Hero { id: number; name: string; kind: HeroKind; level: number; xp: number; perks: Perk[]; form?: Formation; squad?: number; look?: number; hurt?: boolean; history?: SoldierHistory } // squad: 부대 1..SQUADS, 0 대기 (none: 1부대), as a soldier; look: HERO_LOOKS index (none: 0)
+export interface Hero { equipment?: EquipmentId; id: number; name: string; kind: HeroKind; level: number; xp: number; perks: Perk[]; form?: Formation; squad?: number; look?: number; hurt?: boolean; history?: SoldierHistory } // squad: 부대 1..SQUADS, 0 대기 (none: 1부대), as a soldier; look: HERO_LOOKS index (none: 0)
 export interface FallenVeteran { id: number; kind: UnitKind; name: string; nickname?: string; history?: SoldierHistory; island: number }
 export interface Army {
   runHistory?: import('./runHistory.ts').RunHistory;
@@ -498,8 +498,9 @@ export function buyEquipment(army: Army, id: EquipmentId): boolean {
  place.equipmentWares = place.equipmentWares.filter((ware) => ware !== id);
  return true;
 }
-export function equipEquipment(army: Army, soldierId: number, id: EquipmentId): boolean { const soldier=army.soldiers.find(s=>s.id===soldierId); if(!soldier||equipmentCount(army,id)<1)return false; const stock=army.equipmentInventory??={}; stock[id]=(stock[id]??0)-1; if(stock[id]<=0)delete stock[id]; if(soldier.equipment)stock[soldier.equipment]=(stock[soldier.equipment]??0)+1; soldier.equipment=id; return true; }
-export function unequipEquipment(army: Army, soldierId: number): boolean { const soldier=army.soldiers.find(s=>s.id===soldierId); if(!soldier?.equipment)return false; const stock=army.equipmentInventory??={}; stock[soldier.equipment]=(stock[soldier.equipment]??0)+1; delete soldier.equipment; return true; }
+export function equipEquipment(army: Army, soldierId: number, id: EquipmentId): boolean { const soldier=[...army.soldiers,...army.heroes].find(s=>s.id===soldierId); if(!soldier||equipmentCount(army,id)<1)return false; const stock=army.equipmentInventory??={}; stock[id]=(stock[id]??0)-1; if(stock[id]<=0)delete stock[id]; if(soldier.equipment)stock[soldier.equipment]=(stock[soldier.equipment]??0)+1; soldier.equipment=id; return true; }
+export function dismissSoldier(army: Army, id: number): boolean { const i=army.soldiers.findIndex(s=>s.id===id); if(i<0)return false; unequipEquipment(army,id); army.soldiers.splice(i,1); return true; }
+export function unequipEquipment(army: Army, soldierId: number): boolean { const soldier=[...army.soldiers,...army.heroes].find(s=>s.id===soldierId); if(!soldier?.equipment)return false; const stock=army.equipmentInventory??={}; stock[soldier.equipment]=(stock[soldier.equipment]??0)+1; delete soldier.equipment; return true; }
 export function promote(s: Soldier, to: UnitKind) {
   if (!promotions(s).includes(to)) throw new Error(`${s.kind} cannot become ${to}`);
   s.xp -= promoteCost(s.kind, to);

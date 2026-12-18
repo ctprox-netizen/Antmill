@@ -435,10 +435,10 @@ export class View {
           const home=toWorld(b.island.camp);
           for (const t of b.island.graves) {
             const p=toWorld(t), dx=p.x-home.x, dz=p.z-home.z, len=Math.hypot(dx,dz)||1;
-            for (const [back, side] of [[1.4,0],[4,2],[4,-2],[7,0]]) {
+            for (const [back, side] of [[0.3,0],[2,3],[3,-3],[6,0]]) {
               const x=p.x+dx/len*back+dz/len*side, z=p.z+dz/len*back-dx/len*side;
               for (const turn of [0,Math.PI/2]) {
-                const mist=new THREE.Mesh(new THREE.PlaneGeometry(12,5.2),new THREE.MeshBasicMaterial({map:this.entryMist, transparent:true, depthWrite:false, side:THREE.DoubleSide, opacity:.77}));
+                const mist=new THREE.Mesh(new THREE.PlaneGeometry(12,5.2),new THREE.MeshBasicMaterial({map:this.entryMist, transparent:true, depthWrite:false, side:THREE.DoubleSide, opacity:.42 + .12 * Math.sin(back + side + turn)}));
                 mist.position.set(x,groundAt(b.island,x,z)+1.45,z); mist.rotation.y=Math.atan2(dx,dz)+turn; this.world.add(mist);
               }
             }
@@ -495,7 +495,7 @@ export class View {
     const v: UnitView = { unit: u, sx: u.x, sz: u.z, root, fig, ring, last: new THREE.Vector3(u.x, 0, u.z), gone: 0, y: groundAt(this.b!.island, u.x, u.z), speed: 0, running: false };
     root.position.set(u.x, v.y, u.z);
     if (u.landAt !== undefined) root.visible = u.rising <= RAID.wade; // 상륙: still aboard its boat
-    else if (u.rising > 0) { if (this.b!.realm !== 'dead' && u.side === 'enemy') fig.wade(); else fig.climb(); }
+    else if (u.rising > 0 && !(this.b!.realm === 'white' && u.entryAt !== undefined)) { if (this.b!.realm !== 'dead' && u.side === 'enemy') fig.wade(); else fig.climb(); }
     return v;
   }
 
@@ -679,8 +679,18 @@ export class View {
           landing = true;
         }
       } else if (u.landAt !== undefined && !v.root.visible) v.root.visible = true;
+      if (b.realm === 'white' && u.side === 'enemy' && u.entryAt !== undefined && u.rising > 0) {
+        const home=toWorld(b.island.camp), dx=u.x-home.x, dz=u.z-home.z, len=Math.hypot(dx,dz)||1;
+        const back=2.8*Math.min(1,u.rising/1.4);
+        const x=u.x+dx/len*back,z=u.z+dz/len*back;
+        v.root.position.set(x,groundAt(b.island,x,z),z);
+        v.root.rotation.y=Math.atan2(-dx,-dz);
+        landing=true;
+      }
+
       const foe = u.foe && !u.foe.fallen ? u.foe : null;
       const fighting = !!foe && Math.hypot(foe.x - u.x, foe.z - u.z) < UNITS[u.kind].range + 1.2;
+      if (u.ammo !== undefined) v.fig.setThrowAvailable(u.ammo>0);
       if (hasSwordSwap(u.kind)) v.fig.setCitadelWeapon(citadelWeaponBlend(u, b.t));
       const charging = mountedCharging(u);
       const anticipation = !v.running && !landing && !charging ? attackAnticipation(b, u, v.fig.anticipationWindow) : null;
@@ -969,7 +979,7 @@ export class View {
     const p = new THREE.Vector3(g.x, groundAt(b.island, g.x, g.z) + 1.6, g.z).project(this.camera);
     let x = ((p.x + 1) / 2) * r.width, y = ((1 - p.y) / 2) * r.height;
     if (p.z > 1) { x = r.width - x; y = r.height - y; } // behind the camera: the other way
-    const mx = Math.max(46, (this.tags.get('wave')?.el.offsetWidth ?? 0) / 2 + 10), top = 78, bottom = r.height - 120; // the whole label stays on screen
+    const mx = Math.min(r.width/2-4, Math.max(90, (this.tags.get('wave')?.el.offsetWidth ?? 0) / 2 + 10)), top = 78, bottom = r.height - 120; // the whole label stays on screen
     const cx = Math.min(r.width - mx, Math.max(mx, x)), cy = Math.min(bottom, Math.max(top, y)), off = cx !== x || cy !== y || p.z > 1;
     seen.add('wave');
     let t = this.tags.get('wave');
@@ -2185,3 +2195,4 @@ const BIT = new THREE.BoxGeometry(1, 1, 1);
 const DUST_GEO = new THREE.IcosahedronGeometry(0.12, 1);
 const FLAME_GEO = new THREE.ConeGeometry(0.22, 0.85, 6).translate(0, 0.3, 0);
 const BIT_MATS = new Map<string, THREE.Material>();
+

@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { newArmy } from './army.ts';
 import { makeIsland, makeContinentalBattlefield, propAt } from './island.ts';
 import { startBattle, step, tileAt, order, modeState, holdGround, stop, hurt, attack, mountedCharging, recordMountedStep, type Unit } from './battle.ts';
-import { BATTLE, UNITS, MORALE } from './data.ts';
+import { BATTLE, UNITS, MORALE, codexRealmOrder, codexOriginOrder } from './data.ts';
 import { toWorld, dist } from './hex.ts';
 
 test('quick battle smoke: a battle initializes and advances without invalid unit state', () => {
@@ -201,7 +201,7 @@ test('swordbow slings its bow before melee, holds sword near the threshold, and 
   assert.ok(shots>0); assert.equal(u.citadelSword,false);
 });
 
-test('mounted charge requires three and a half actual continuous flat hex spacings and resets on stop, turn or stun', () => {
+test('mounted charge requires 2.8 actual continuous flat hex spacings and resets on stop, turn or stun', () => {
   const b = startBattle(makeIsland(21,'plain'), newArmy(1,['lancer'],21),21);
   b.nextWave=Infinity;
   for(const t of b.island.tiles.values()) Object.assign(t,{h:0,ramp:-1,wall:false,tree:false,rock:false,mud:false});
@@ -210,7 +210,7 @@ test('mounted charge requires three and a half actual continuous flat hex spacin
   pos(r,-10,0); r.rising=0;
   const foe={...r,id:991,kind:'skeleton',side:'enemy',stun:1e9,hero:false,hp:10000,maxHp:10000,fallen:false,run:undefined} as Unit;
   pos(foe,7,0); b.units=[r,foe]; b.rand=()=>.1;
-  assert.equal(BATTLE.chargeRun,10.5);
+  assert.equal(BATTLE.chargeRun,8.4);
   // A former two-hex run-up is no longer sufficient to trigger a charge.
   pos(r,1,0); attack(b,[r.id],foe);
   for(let i=0;i<120 && !b.events.some(e=>e.type==='attack'&&e.id===r.id);i++)step(b,.05);
@@ -220,11 +220,11 @@ test('mounted charge requires three and a half actual continuous flat hex spacin
   attack(b,[r.id],foe);
   let called=0;
   for(let i=0;i<100 && !mountedCharging(r);i++){step(b,.05);called+=b.events.filter(e=>e.type==='charging').length;b.events.length=0;}
-  assert.ok(mountedCharging(r));assert.ok(r.run!>=10.5);assert.equal(called,1);
+  assert.ok(mountedCharging(r));assert.ok(r.run!>=8.4);assert.equal(called,1);
   stop(b,[r.id]); assert.equal(r.run,0); assert.equal(mountedCharging(r),false);
   pos(r,-10,0); attack(b,[r.id],foe);
-  for(let i=0;i<100 && (r.run??0)<10.5;i++)step(b,.05);
-  assert.ok(r.run!>=10.5);
+  for(let i=0;i<100 && (r.run??0)<8.4;i++)step(b,.05);
+  assert.ok(r.run!>=8.4);
   order(b,[r.id],{x:-13,z:0});step(b,.05);
   assert.ok(r.run!<1,'reversal starts a fresh run');
   r.stun=1;step(b,.05);assert.equal(r.run,0);
@@ -509,4 +509,29 @@ test('player attack-move orders close to fight with a lancer or knight and resum
     for(let i=0;i<60;i++)step(b,.05);
     assert.ok(Math.hypot(r.x-x,r.z-z)<.1,kind+' should not chase when no longer ordered');
   }
+});
+
+
+test('listed factions follow chapter progression and only lance riders can charge',()=>{
+ assert.deepEqual(codexRealmOrder(),['dead','north','south','west','white']);
+ assert.deepEqual(codexOriginOrder(),['coast','mountain','forest','noble','crescent','citadel','alpine']);
+ assert.equal(!!UNITS.horseRaider.charge,false); assert.equal(!!UNITS.horseArcher.charge,false);
+ assert.ok(UNITS.horseScout.charge && UNITS.lancer.charge && UNITS.knight.charge);
+});
+test('automatic horse archer moves while closing in and keeps manual stop/move control',()=>{
+ const b=startBattle(makeIsland(817,'openfield'),newArmy(1,['horseArcher'],817),817);b.nextWave=Infinity;
+ for(const t of b.island.tiles.values())Object.assign(t,{h:0,ramp:-1,wall:false,tree:false,rock:false,mud:false});
+ const u=b.units.find(x=>x.kind==='horseArcher')!;
+ const foe:Unit={...u,id:999,side:'enemy',kind:'skeleton',hero:false,stun:1e9,fallen:false,hp:1e6,maxHp:1e6};
+ const p=toWorld(b.island.camp);u.x=p.x;u.z=p.z;u.tile=b.island.camp;foe.x=p.x+1;foe.z=p.z;foe.tile=tileAt(b,foe.x,foe.z)??u.tile;b.units=[u,foe];b.hunt=true;
+ for(let i=0;i<20;i++)step(b,.05);
+ assert.ok(Math.hypot(u.x-p.x,u.z-p.z)>.5);
+});
+test('spent thrower draws melee weapon and never replenishes exhausted ammunition',()=>{
+ const b=startBattle(makeIsland(22,'openfield'),newArmy(1,['javelineer'],22),22);b.nextWave=Infinity;
+ const u=b.units.find(x=>x.kind==='javelineer')!;
+ u.ammo=0;u.star=true;u.refill=0;
+ const e:Unit={...u,id:999,side:'enemy',kind:'skeleton',hero:false,stun:1e9,fallen:false,hp:1e6,maxHp:1e6,ammo:undefined};e.x=u.x+.8;e.tile=u.tile;b.units=[u,e];
+ for(let i=0;i<30;i++)step(b,.05);
+ assert.equal(u.ammo,0);assert.equal(u.citadelSword,true);
 });

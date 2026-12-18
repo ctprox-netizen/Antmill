@@ -2,7 +2,7 @@
 import type { Army, BattleResult, Report, Hero, Soldier, FallenVeteran } from './army.ts';
 
 export type Outcome = 'clear' | 'defeat' | 'abandoned';
-export type Member = { key: string; hero: boolean; kind: string; name?: string; nickname?: string; xp?: number; level?: number; hurt?: boolean; squad?: number; star?: boolean; equipment?: string; perks?: string[]; history?: Soldier['history']; promotions?: string[]; fallen?: boolean };
+export type Member = { key: string; hero: boolean; kind: string; name?: string; nickname?: string; xp?: number; level?: number; hurt?: boolean; squad?: number; star?: boolean; equipment?: string; perks?: string[]; history?: Soldier['history']; promotions?: string[]; fallen?: boolean; dismissed?: boolean };
 export type Snapshot = { gold: number; count: number; injured: number; units: Record<string, number>; relics: string[]; equipment: Record<string, number> };
 export type Attempt = { won: boolean; seconds: number; kills: number; falls: number; dead: number; injured: number; gold: number; enemies: Record<string, number> };
 export type RunNode = { key: string; chapter: number; realm: string; row: number; col: number; type: string; field?: string; detail?: string; before: Snapshot; after: Snapshot; attempts: Attempt[]; actions: string[] };
@@ -49,7 +49,7 @@ export function syncHistory(a: Army, initial = false): void {
   const n = currentNode(a);
   const live = [...a.heroes.map(x => member(x, true)), ...a.soldiers.map(x => member(x))];
   const keys = new Set(live.map(x => x.key));
-  for (const old of Object.values(h.members)) if (!keys.has(old.key)) old.fallen = true;
+  for (const old of Object.values(h.members)) if (!keys.has(old.key) && !old.dismissed) old.fallen = true;
   for (const m of live) {
     const old = h.members[m.key];
     if (!initial && !old && !m.hero) h.hired++;
@@ -60,6 +60,7 @@ export function syncHistory(a: Army, initial = false): void {
   h.current = snapshot(a);
   if (n) n.after = copy(h.current);
 }
+export function noteDismissal(a: Army, id: number): void { const m = a.runHistory?.members['s:'+id]; if(m) {m.dismissed=true; m.fallen=false;} }
 export function historyAction(a: Army, action: string): void { currentNode(a)?.actions.push(action); }
 export function recordAttempt(a: Army, result: BattleResult, rep: Report, seconds: number, enemies: string[]): void {
   const n = currentNode(a);

@@ -53,16 +53,19 @@ export function makeIsland(seed: number, field: Field = 'coast', closeOpening = 
 }
 
 /** Western battlefields are inland: broad, low rolling country, with room behind the entry points. */
+export const CONTINENTAL_RADIUS = 10;
 export function makeContinentalBattlefield(seed: number, field: Field, mode?: BattleMode, boss = false, realm: 'west' | 'white' = 'west'): Island {
-  const rand = rng(seed), R = BATTLE.islandRadius;
+  const rand = rng(seed), R = CONTINENTAL_RADIUS;
   const dir = Math.floor(rand() * 6), D = DIRS[dir], L = DIRS[(dir + 1) % 6], U = DIRS[(dir + 5) % 6];
   const at = (d: Hex, n: number) => ({ q: d.q * n, r: d.r * n });
   const center = { q: 0, r: 0 };
   const home = mode === 'ring' || mode === 'height' ? center : at(DIRS[(dir + 3) % 6], 2);
-  const entries = mode === 'ring' ? [at(D, 6), at(DIRS[(dir+1)%6], 6), at(DIRS[(dir+3)%6], 6), at(DIRS[(dir+4)%6], 6)]
-    : [at(D, 6), add(at(D, 3), at(L, 3)), add(at(D, 3), at(U, 3))];
+  const depth = realm === 'white' ? 8 : 7;
+  const entries = mode === 'ring' ? [at(D, depth), at(DIRS[(dir+1)%6], depth), at(DIRS[(dir+3)%6], depth), at(DIRS[(dir+4)%6], depth)]
+    : [at(D, depth), add(at(D, depth-3), at(L, 3)), add(at(D, depth-3), at(U, 3))];
   if (mode === 'breach') entries[0] = at(D, 2); // fortified camps belong inland, with room all around
-  const hills = [ring(4)[Math.floor(rand() * ring(4).length)], ring(4)[Math.floor(rand() * ring(4).length)]];
+  const hillPool=ring(6).filter(p=>dist(p,center)>=2);
+  const hills = Array.from({length:field==='openfield'?0:4},()=>hillPool[Math.floor(rand()*hillPool.length)]);
   // Alpine maps have additional scattered rocky ridges without closing the wide approaches.
   if (realm === 'white' && field !== 'openfield') hills.push(ring(4)[Math.floor(rand()*ring(4).length)],ring(4)[Math.floor(rand()*ring(4).length)]);
   if (mode === 'height') hills.push(home);
@@ -71,8 +74,9 @@ export function makeContinentalBattlefield(seed: number, field: Field, mode?: Ba
   const tiles = new Map<string, Tile>();
   for (const p of ring(R)) {
     const clear = dist(p, home) <= 2 || entries.some(g => dist(p, g) <= 2) || dist(p, center) >= R - 1;
-    const h = (mode === 'height' && dist(p,home) <= 2) || (fort && dist(p,fort) <= 2) || (!clear && field !== 'openfield' && hills.some(c => dist(c,p) <= 1)) ? 1 : 0;
-    tiles.set(key(p), { ...p, continental: true, h, ramp: -1, coast: false, wall: false,
+    const h = (mode === 'height' && dist(p,home) <= 2) || (fort && dist(p,fort) <= 2) || (!clear && field !== 'openfield' && hills.some(c => dist(c,p) <= 2)) ? 1 : 0;
+    const level = realm==='white' && h===1 && !clear && !fort && (field==='pass'||field==='plain'||field==='forest') && hills.some(c=>dist(c,p)===0) && [...DIRS].every(d=>hills.some(c=>dist(c,add(p,d))<=2) && dist(add(p,d),home)>2 && !entries.some(g=>dist(add(p,d),g)<=2)) ? 2 : h;
+    tiles.set(key(p), { ...p, continental: true, h: level, ramp: -1, coast: false, wall: false,
       tree: !clear && rand() < (field === 'forest' ? .14 : .035),
       rock: !clear && rand() < (realm === 'white' ? .065 : .025), mud: !clear && field === 'marsh' && rand() < .075 });
   }
@@ -85,9 +89,10 @@ export const BATTLE_MIN_ZOOM = .5;
  * Fractional axial coordinates keep the fade aligned with all six outer edges. */
 export function continentalMist(x: number, z: number) {
   const r = z / (TILE * Math.sqrt(3)), q = x / (TILE * 2) - r / 2;
-  const d = Math.max(Math.abs(q), Math.abs(r), Math.abs(q + r)) - BATTLE.islandRadius;
-  const t = Math.max(0, Math.min(1, (d + .12) / .66));
-  return t * t * (3 - 2 * t);
+  const d = Math.max(Math.abs(q), Math.abs(r), Math.abs(q + r)) - CONTINENTAL_RADIUS;
+  const noise=.4*Math.sin(x*.47+z*.18)+.26*Math.cos(z*.64-x*.15)+.15*Math.sin(x*.91+z*.82);
+  const t=Math.max(0,Math.min(1,(d+1.2+noise)/2.5));
+  return t*t*(3-2*t);
 }
 
 function makeIslandCandidate(seed: number, field: Field, closeOpening: boolean, landing: boolean, mode?: BattleMode, lair?: 'dead' | 'north' | 'south' | 'west'): Island {
@@ -559,3 +564,4 @@ function widePositions(island: Island, landing: boolean, closeOpening: boolean, 
   }
   return false;
 }
+

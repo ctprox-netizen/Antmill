@@ -2,7 +2,7 @@ import { ROUTE } from './data.ts';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { EQUIPMENT, EQUIPMENT_LIST, equipmentTierForRow, rollEquipmentReward } from './equipment.ts';
-import { buyEquipment, equipEquipment, equipmentCount, newArmy, unequipEquipment } from './army.ts';
+import { buyEquipment, dismissSoldier, equipEquipment, equipmentCount, newArmy, unequipEquipment } from './army.ts';
 import { startBattle } from './battle.ts';
 import { makeIsland } from './island.ts';
 import { makeRoute } from './route.ts';
@@ -105,4 +105,15 @@ test('gear is not a relic: the same piece can be had again, and the store counts
  const seen=new Set<string>(); let twice=false;
  for(let i=0;i<400;i++){ const id=rollEquipmentReward(rand,2,true,false); if(!id) continue; if(seen.has(id)) twice=true; seen.add(id); }
  assert.ok(twice);
+});
+
+
+test('heroes can equip, fight with bonuses, and return items; dismissal returns soldier gear only',()=>{
+ const a=newArmy(1,['conscript'],4), h=a.heroes[0], s=a.soldiers[0];
+ a.equipmentInventory={guardianMedal:1,ironCap:1};
+ assert.ok(equipEquipment(a,h.id,'guardianMedal')); assert.ok(equipEquipment(a,s.id,'ironCap'));
+ const b=startBattle(makeIsland(4),a,4), u=b.units.find(x=>x.hero)!;
+ assert.equal(u.gearDef,2); assert.equal(u.equipment,'guardianMedal');
+ assert.ok(dismissSoldier(a,s.id)); assert.equal(a.soldiers.length,0); assert.equal(equipmentCount(a,'ironCap'),1);
+ assert.equal(dismissSoldier(a,h.id),false);assert.ok(unequipEquipment(a,h.id));assert.equal(equipmentCount(a,'guardianMedal'),1);
 });

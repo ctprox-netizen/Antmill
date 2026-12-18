@@ -120,7 +120,7 @@ test('ordinary landings and grave waves have three reasonably direct, tile-disjo
 
 
 test('western land is continuous, mostly flat with wide access, and defending positions stand inside the perimeter', async () => {
-  const { makeContinentalBattlefield, BATTLE_MIN_ZOOM, continentalMist, linked } = await import('./island.ts');
+  const { makeContinentalBattlefield, BATTLE_MIN_ZOOM, CONTINENTAL_RADIUS, continentalMist, linked } = await import('./island.ts');
   for (const field of FIELD_LIST) for (let seed=1;seed<=24;seed++) {
     const isl=makeContinentalBattlefield(seed,field);
     assert.ok(isl.continental);
@@ -134,9 +134,10 @@ test('western land is continuous, mostly flat with wide access, and defending po
   assert.equal(continentalMist(0,0),0);
   const { DIRS, toWorld } = await import('./hex.ts');
   for (const d of DIRS) {
-    const inner=toWorld({q:d.q*7,r:d.r*7}), edge=toWorld({q:d.q*8,r:d.r*8}), outer=toWorld({q:d.q*9,r:d.r*9});
+    const inner=toWorld({q:d.q*(CONTINENTAL_RADIUS-3),r:d.r*(CONTINENTAL_RADIUS-3)}), edge=toWorld({q:d.q*CONTINENTAL_RADIUS,r:d.r*CONTINENTAL_RADIUS}), outer=toWorld({q:d.q*(CONTINENTAL_RADIUS+3),r:d.r*(CONTINENTAL_RADIUS+3)});
     assert.equal(continentalMist(inner.x,inner.z),0);
     assert.ok(continentalMist(edge.x,edge.z)>0 && continentalMist(edge.x,edge.z)<1);
     assert.equal(continentalMist(outer.x,outer.z),1);
   }
 });
+

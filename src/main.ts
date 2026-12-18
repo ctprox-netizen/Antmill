@@ -2,12 +2,12 @@
 import qrcode from 'qrcode-generator';
 import { registerSW } from 'virtual:pwa-register';
 import { PATCH_NOTES } from './patchnotes';
-import { realmsForChapter, inlandRealm, BOSS_MOVES, isHouse, houseOf, bossKit, FOE_KIT, FOE_TREES, foePower, treeKind, foeRealm as kindRealm, type Realm, GENERAL, JARL, HERO_LOOKS, BATTLE, COUNTERS, SHORT, type GoalKind, type EliteKind, CAMP, CAMPAIGN, HUTS, ELITES, EVENTS, FORMATIONS, FORMATION_LIST, FORMATION_KEYS, GOALS, GOAL, MODES, MORALE, REP, type Formation, type Origin, FIELDS, FIELD_LIST, musterFor, foeTiers, lineup, HERO_LEVEL, FOES, ORIGINS, PEOPLES, capsAt, growthStep, PERKS, PERK_LEVELS, HERO_PERKS, PROMOTIONS, REALMS, RELICS, RELIC_DROP, RELIC_LIST, ROUTE, UNITS, MASTERY, finalKind, promoteCost, type Field, type Perk, type RelicId, type UnitKind } from './data.ts';
+import { codexOriginOrder, codexRealmOrder, realmsForChapter, inlandRealm, BOSS_MOVES, isHouse, houseOf, bossKit, FOE_KIT, FOE_TREES, foePower, treeKind, foeRealm as kindRealm, type Realm, GENERAL, JARL, HERO_LOOKS, BATTLE, COUNTERS, SHORT, type GoalKind, type EliteKind, CAMP, CAMPAIGN, HUTS, ELITES, EVENTS, FORMATIONS, FORMATION_LIST, FORMATION_KEYS, GOALS, GOAL, MODES, MORALE, REP, type Formation, type Origin, FIELDS, FIELD_LIST, musterFor, foeTiers, lineup, HERO_LEVEL, FOES, ORIGINS, PEOPLES, capsAt, growthStep, PERKS, PERK_LEVELS, HERO_PERKS, PROMOTIONS, REALMS, RELICS, RELIC_DROP, RELIC_LIST, ROUTE, UNITS, MASTERY, finalKind, promoteCost, type Field, type Perk, type RelicId, type UnitKind } from './data.ts';
 import { makeIsland } from './island.ts';
 import {
   HERO_POOL, campaignWon, canHire, heroPower, heroesLeft, hire, joinHero, learn, newArmy, nextChapter, perkChoice, promote, promotions, nextXp, randomBand, soldierLabel,
   rollStart, settle, capsOf, canChoose, makeCamp, meet, rankOf, repOf, type Army, type Hero, armyCap, choose, fits, hireCost, price, wares,
-  SQUADS, squadOf, heroSquadOf, nextSquad, nextHeroSquad, offeredFace, mustered, type Soldier, buyEquipment, equipEquipment, unequipEquipment,
+  SQUADS, squadOf, heroSquadOf, nextSquad, nextHeroSquad, offeredFace, mustered, type Soldier, dismissSoldier, buyEquipment, equipEquipment, unequipEquipment,
   hireBoard, hireSlot, slotBlock, slotCost, slotOpen, enableDeveloperArmy, restoreDeveloperGold, goldText, developerChapter,
 } from './army.ts';
 import { RELIC_ART } from './relicArt.ts';
@@ -26,7 +26,7 @@ import { playStory } from './story.ts';
 import { mouseReleaseAction, primaryPress, unitDoubleClick, type UnitClick } from './battleInput.ts';
 import { wholeMapViewBox, visibleRoutePaths } from './mapLayout.ts';
 import { tacticCards } from './tacticCards.ts';
-import { beginHistory, syncHistory, recordAttempt, archiveHistory, historyAction } from './runHistory.ts';
+import { beginHistory, syncHistory, recordAttempt, archiveHistory, historyAction, noteDismissal } from './runHistory.ts';
 import { showRunHistory } from './runHistoryView.ts';
 import { openUnitHistory } from './unitHistory.ts';
 import { RosterDrag } from './rosterDrag.ts';
@@ -316,7 +316,7 @@ $('continue').onclick = () => {
   if (!saved) return showTitle();
   army = saved.army;
   beginHistory(army, true);
-  if (!army.developerMode) for (const id of EQUIPMENT_LIST) if ((army.equipmentInventory?.[id] ?? 0) > 0 || army.soldiers.some((x) => x.equipment === id)) noteEquipment(localStorage, id);
+  if (!army.developerMode) for (const id of EQUIPMENT_LIST) if ((army.equipmentInventory?.[id] ?? 0) > 0 || [...army.soldiers,...army.heroes].some((x) => x.equipment === id)) noteEquipment(localStorage, id);
   runSeed = army.seed;
   const p = here();
   if (army.offer?.length) showSpoils();
@@ -827,7 +827,7 @@ function renderCodex() {
     }));
   } else if (codexTab === 'equipment') {
     const old = load(localStorage)?.army;
-    if (old) for (const id of EQUIPMENT_LIST) if ((old.equipmentInventory?.[id] ?? 0) > 0 || old.soldiers.some((x) => x.equipment === id)) noteEquipment(localStorage, id);
+    if (old) for (const id of EQUIPMENT_LIST) if ((old.equipmentInventory?.[id] ?? 0) > 0 || [...old.soldiers,...old.heroes].some((x) => x.equipment === id)) noteEquipment(localStorage, id);
     const seen = seenEquipment(localStorage);
     $('codex-hint').textContent = `발견 ${EQUIPMENT_LIST.filter((id) => seen[id]).length}/${EQUIPMENT_LIST.length}`;
     $('codex-body').className = 'codex relic-book gear-codex';
@@ -858,7 +858,7 @@ function renderCodex() {
     $('codex-hint').textContent = '';
     $('codex-body').className = 'codex units foes';
     $('codex-sub').hidden = false;
-    $('codex-sub').replaceChildren(...(Object.keys(FOE_TREES) as Realm[]).map((r) =>
+    $('codex-sub').replaceChildren(...codexRealmOrder().map((r) =>
       el('button', { className: r === foeRealm ? 'on' : '', onclick: () => { foeRealm = r; renderCodex(); } }, crest(r, 'tab-crest'), REALMS[r].foe)));
     const power = (k: UnitKind, t: number) => (k === boss ? (t === 1 ? FOES.generalFirst : 1 + FOES.generalPerTier * (t - 1)) : foePower(k, t)) * (north ? FOES.laterMight : 1);
     const node = (k: UnitKind, t: number, kids: HTMLElement[] = []) => {
@@ -1122,7 +1122,7 @@ function stage(into: string, p: Pick | null, extra: Node[] = []) {
   // the plain number, then what gear, 부상, 숙련 and relics make of it for the next fight: 60 (+8)
   const one = 'soldier' in p && p.soldier !== undefined ? army?.soldiers.find((x) => x.id === p.soldier) : undefined;
   const base = readyStats([], kind, { hero: !!h, power: pow });
-  const now = readyStats(army?.relics ?? [], kind, { hero: !!h, power: pow, star: one?.star, hurt: (h ?? one)?.hurt, gear: one?.equipment });
+  const now = readyStats(army?.relics ?? [], kind, { hero: !!h, power: pow, star: one?.star, hurt: (h ?? one)?.hurt, gear: (h ?? one)?.equipment });
   const num = (v: number, dp: number) => Math.round(v * 10 ** dp) / 10 ** dp;
   const shown = (k: keyof typeof base, dp: number, unit = '', lowBetter = false, tail = '') => {
     const a = num(base[k], dp), d = num(now[k] - base[k], dp);
@@ -1136,8 +1136,9 @@ function stage(into: string, p: Pick | null, extra: Node[] = []) {
   // the gear this soldier wears: its picture in the bottom-left of the model, its card on hover
   model.querySelector('.model-gear')?.remove();
   model.querySelector('.model-gear-off')?.remove();
-  if (one?.equipment) {
-    const id = one.equipment, who = one;
+  const equipped = h ?? one;
+  if (equipped?.equipment) {
+    const id = equipped.equipment, who = equipped;
     const g = el('div', { className: 'model-gear', ariaLabel: `장비: ${EQUIPMENT[id].name}` }, el('i', { style: `background-image:${equipArt(id)}` }));
     model.append(tipped(g, () => gearTipBody(id)));
     // 장비 해제: in 편성, the piece goes back to the shelf
@@ -1179,6 +1180,14 @@ function stage(into: string, p: Pick | null, extra: Node[] = []) {
     row('회피', shown('eva', 0, '%')),
     el('p', { className: 'note' }, st.note),
     ...(h ? heroSkills(h) : []),
+    ...(into === 'setup-stage' && one && !practiceStage ? [el('div', { className: 'dismiss-row' }, el('button', { type: 'button', className: 'dismiss-soldier', onclick: () => {
+      const overlay=el('div',{className:'game-confirm-overlay'});
+      const dialog=el('section',{className:'game-confirm-dialog',role:'dialog',ariaModal:'true',ariaLabel:'병사 해고 확인'});
+      const close=()=>overlay.remove();
+      dialog.append(el('h2',{},'병사를 해고하시겠습니까?'),el('p',{},soldierLabel(one)+' · 해고하면 되돌릴 수 없습니다. 착용 장비는 보관함으로 돌려받습니다.'),
+        el('div',{className:'game-confirm-actions'},el('button',{onclick:close},'취소'),el('button',{className:'primary',onclick:()=>{if(dismissSoldier(army,one.id)){noteDismissal(army,one.id);historyAction(army,'해고: '+soldierLabel(one));picked=null;keep();renderSetup();}close();}},'해고')));
+      overlay.append(dialog);document.body.append(overlay);
+    } }, '해고'))] : []),
   );
 }
 
@@ -2036,7 +2045,7 @@ function renderTree() {
   $('tree-body').replaceChildren(treeOf(treeOrigin));
   fitCodexTree(); requestAnimationFrame(fitCodexTree); // at once (no frame drawn at the wrong size), and again once shown
 }
-const originTabs = (redo: () => void) => (Object.keys(ORIGINS) as (keyof typeof ORIGINS)[]).map((o) =>
+const originTabs = (redo: () => void) => codexOriginOrder().map((o) =>
   el('button', { className: o === treeOrigin ? 'on' : '', onclick: () => { treeOrigin = o; redo(); } }, crest(o, 'tab-crest'), ORIGINS[o].name));
 /** One origin's promotion tree. From the title (the codex) a tap tells what a kind does; in a run it picks that kind in the roster. */
 function treeOf(origin: keyof typeof ORIGINS): HTMLElement {
@@ -2109,7 +2118,7 @@ function openEquipment() {
  };
  const render = () => {
   const stock = army.equipmentInventory ?? {};
-  const worn = (id: EquipmentId) => army.soldiers.filter((x) => x.equipment === id).length;
+  const worn = (id: EquipmentId) => [...army.soldiers,...army.heroes].filter((x) => x.equipment === id).length;
   if (!open) {
    const owned = EQUIPMENT_LIST.filter((id) => (stock[id] ?? 0) + worn(id) > 0);
    const grid = el('div', { className: 'gear-grid' });
@@ -2133,15 +2142,15 @@ function openEquipment() {
   } else {
    const id = open, item = EQUIPMENT[id];
    const list = el('div', { className: 'gear-wearers' });
-   if (!army.soldiers.length) list.append(el('p', { className: 'gear-empty' }, '병사 없음'));
-   for (const x of army.soldiers) {
+   if (!army.soldiers.length && !army.heroes.length) list.append(el('p', { className: 'gear-empty' }, '병사 없음'));
+   for (const x of [...army.heroes,...army.soldiers]) {
     const on = x.equipment === id, other = x.equipment && !on ? EQUIPMENT[x.equipment].name : '';
     list.append(el('button', { type: 'button', className: 'gear-wearer' + (on ? ' selected' : ''), onclick: () => {
      if (on) unequipEquipment(army, x.id);
      else if (!equipEquipment(army, x.id, id)) { sfx.ui('error'); toast('남은 것이 없다. 다른 병사에게서 먼저 벗긴다.'); return; }
      keep(); renderSetup(); render();
     } }, el('img', { src: portrait(x.kind, 0, UNITS[x.kind].mounted ? 2.4 : 3.3), alt: '' }),
-     el('span', {}, el('b', {}, soldierLabel(x)), el('small', {}, on ? '착용중' : other ? `${other} 착용` : (x.squad ? `${x.squad}부대` : '대기')))));
+     el('span', {}, el('b', {}, ('level' in x ? x.name : soldierLabel(x))), el('small', {}, on ? '착용중' : other ? `${other} 착용` : (x.squad ? `${x.squad}부대` : '대기')))));
    }
    pop.replaceChildren(el('h4', {}, el('button', { type: 'button', className: 'gear-back', ariaLabel: '뒤로', onclick: () => { picking = false; render(); } }, '‹'), item.name,
     el('small', {}, `남음 ${stock[id] ?? 0}`)), list);
@@ -2234,7 +2243,7 @@ function twice(on: boolean, first: () => void, second: () => void) {
   if (again) second(); else first();
 }
 /** The 'E' on a soldier's card: what it wears; a click takes it off, back to the shelf. */
-const gearMark = (x: Soldier) => x.equipment ? [tipped(el('button', { type: 'button', className: 'equipment-mark', ariaLabel: '장비 벗기기', onclick: (e: Event) => {
+const gearMark = (x: Soldier | Hero) => x.equipment ? [tipped(el('button', { type: 'button', className: 'equipment-mark', ariaLabel: '장비 벗기기', onclick: (e: Event) => {
   e.stopPropagation(); unequipEquipment(army, x.id); $('relic-tip').hidden = true; keep(); renderSetup(); } }, 'E'), () => [...gearTipBody(x.equipment!).slice(0, 2), el('p', { className: 'tip-price' }, '누르면 벗긴다')])] : [];
 /** Local mouse drags preserve the game's real CSS cursor, not the OS drag cursor. */
 const rosterDrag = new RosterDrag(document, active => {
@@ -2251,18 +2260,18 @@ function unitDrop(zone: HTMLElement, squad: () => number) {
     who.squad = q; sfx.ui('tab'); keep(); renderSetup();
   });
 }
-function gearDrop(card: HTMLElement, x: Soldier) {
+function gearDrop(card: HTMLElement, x: Soldier | Hero) {
   rosterDrag.target(card,'gear',value => {
     const id=value as EquipmentId;
     if (!equipEquipment(army, x.id, id)) { sfx.ui('error'); return; }
-    sfx.ui('ok'); picked = { kind: x.kind, soldier: x.id }; keep(); renderSetup();
+    sfx.ui('ok'); picked = 'level' in x ? { hero: x } : { kind: x.kind, soldier: x.id }; keep(); renderSetup();
   });
 }
 /** The shelf of equipment at the roster's side: each piece kept, with its picture and name; dragged onto a soldier it is worn. */
 function renderGearShelf() {
   const stock = army.equipmentInventory ?? {};
   const owned = EQUIPMENT_LIST.filter((id) => (stock[id] ?? 0) > 0);
-  const worn = army.soldiers.filter((x) => x.equipment).length;
+  const worn = [...army.soldiers,...army.heroes].filter((x) => x.equipment).length;
   const list = el('div', { className: 'gear-shelf-list' });
   for (const id of owned) {
     const item = EQUIPMENT[id];
@@ -2342,8 +2351,8 @@ function renderSetup() {
   // a hero is formed as a soldier: in this 부대 it has a card (its corner button sends it to camp), at camp a row in 대기
   const heroCard = (h: Hero) => card(portrait(h.kind, 0, 2.4, h.look), `Lv.${h.level}`, h.name, pickedHero === h.id,
     () => { picked = { hero: h }; renderSetup(); }, () => { h.squad = 0; picked = { hero: h }; },
-    ...(h.hurt ? [el('em', { className: 'wound' }, '부상')] : []));
-  const heroCards = army.heroes.filter((h) => heroSquadOf(h) === squadTab).map((h) => { const c = heroCard(h); unitDrag(c, `h:${h.id}`); return c; }), heroIn = heroCards.length;
+    ...(h.hurt ? [el('em', { className: 'wound' }, '부상')] : []), ...gearMark(h));
+  const heroCards = army.heroes.filter((h) => heroSquadOf(h) === squadTab).map((h) => { const c = heroCard(h); gearDrop(c,h); unitDrag(c, `h:${h.id}`); return c; }), heroIn = heroCards.length;
   // 승급 가능한 병사를 부대 카드 맨 앞에 두고, 나머지는 기존 티어 순서를 유지한다.
   const mine = inSquad(squadTab).sort((a, c) =>
     Number(!!promotions(c).length) - Number(!!promotions(a).length) ||
@@ -2374,8 +2383,8 @@ function renderSetup() {
   };
   const restHeroes = army.heroes.filter((h) => heroSquadOf(h) === 0).map((h) => benchCard(portrait(h.kind, 0, 2.4, h.look), `Lv.${h.level}`, h.name, pickedHero === h.id,
     () => { picked = { hero: h }; renderSetup(); }, () => { h.squad = squadTab; picked = { hero: h }; },
-    ...(h.hurt ? [el('em', { className: 'wound' }, '부상')] : [])));
-  restHeroes.forEach((c, i) => unitDrag(c, `h:${army.heroes.filter((h) => heroSquadOf(h) === 0)[i].id}`));
+    ...(h.hurt ? [el('em', { className: 'wound' }, '부상')] : []), ...gearMark(h)));
+  restHeroes.forEach((c, i) => { const h=army.heroes.filter((h)=>heroSquadOf(h)===0)[i]; gearDrop(c,h);unitDrag(c,`h:${h.id}`); });
   const waitingCards = [...bench].sort((a, c) =>
     Number(!!promotions(c).length) - Number(!!promotions(a).length) ||
     (UNITS[c.kind].tier ?? 0) - (UNITS[a.kind].tier ?? 0) || a.kind.localeCompare(c.kind) ||

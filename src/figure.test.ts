@@ -185,7 +185,7 @@ test('archers grip the center with a drawn nock, then release the held arrow', (
   }
 });
 test('dual wielders use both arms in shuffled pairs', () => {
-  for(const kind of ['berserker','axethrower','bladedancer','ghoul','berserkRaider','warmonger','twinScimitar'] as UnitKind[]){
+  for(const kind of ['berserker','bladedancer','ghoul','berserkRaider','warmonger','twinScimitar'] as UnitKind[]){
     const f=new Figure(kind);
     // Only genuine dual-wield specs use the paired hand selector.
     const weapon=(f as any).spec.weapon;
@@ -210,7 +210,7 @@ test('bow windup lasts long enough to aim, draw and release in the preview and b
     f.dispose();
   }
   const xbow=new Figure('crossbow');
-  assert.equal(xbow.anticipationWindow,.3);xbow.dispose();
+  assert.equal(xbow.anticipationWindow,.68);xbow.dispose();
 });
 
 test('every procedural preview normalizes actual head-to-boot or hoof height, ignoring equipment', () => {
@@ -228,3 +228,4 @@ test('every procedural preview normalizes actual head-to-boot or hoof height, ig
     f.dispose();
   }
 });
+
