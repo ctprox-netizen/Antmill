@@ -309,6 +309,7 @@ function shape(parent: THREE.Object3D, g: THREE.BufferGeometry, c: string, x = 0
 
 function build(s: Spec) {
   const body = new THREE.Group(), armR = new THREE.Group(), armL = new THREE.Group();
+  const swapXbow = s.backSword ? new THREE.Group() : null, swapSword = s.backSword ? new THREE.Group() : null;
   const metal = s.metal ?? (s.gold ? GOLD : STEEL), blade = s.metal ? '#8a8e96' : STEEL;
   shape(body, new THREE.CapsuleGeometry(0.28, 0.42, 3, 8), s.body, 0, 0.5);
   shape(body, new THREE.CylinderGeometry(0.29, 0.3, 0.07, 8), s.gold ? GOLD : s.trim, 0, 0.42);
@@ -494,10 +495,12 @@ function build(s: Spec) {
       break;
     }
     case 'longbow': bow(handL, 0.7); break;
-    case 'crossbow':
-      shape(handR, new THREE.BoxGeometry(0.08, 0.06, 0.55), WOOD, -0.3, 0.05, 0.18);
-      shape(handR, new THREE.BoxGeometry(0.55, 0.04, 0.05), s.gold ? GOLD : DARK, -0.3, 0.06, 0.4);
+    case 'crossbow': {
+      const holder = swapXbow ?? handR;
+      shape(holder, new THREE.BoxGeometry(0.08, 0.06, 0.55), WOOD, -0.3, 0.05, 0.18);
+      shape(holder, new THREE.BoxGeometry(0.55, 0.04, 0.05), s.gold ? GOLD : DARK, -0.3, 0.06, 0.4);
       break;
+    }
   }
   // 피오르 가문: a lord's man looks it: a fur mantle on the shoulders, a tabard with the house's bar, the house's cross on the shield
   if (s.house) {
@@ -517,12 +520,11 @@ function build(s: Spec) {
     const c = shape(body, new THREE.TorusGeometry(0.1, 0.025, 4, 10, Math.PI * 1.3), GOLD, 0, 0.56, 0.3);
     c.rotation.z = -Math.PI * 0.15 - Math.PI / 2;
   }
-  if (s.backSword) { // the two-handed sword slung across the back, hilt over the right shoulder
-    const w = new THREE.Group(); w.position.set(0, 0.78, -0.36); w.rotation.z = 0.55; body.add(w);
-    shape(w, new THREE.BoxGeometry(0.08, 0.95, 0.03), s.metal ?? STEEL, 0, -0.2);
-    shape(w, new THREE.BoxGeometry(0.28, 0.045, 0.06), s.gold ? GOLD : DARK, 0, 0.29);
-    shape(w, new THREE.CylinderGeometry(0.03, 0.03, 0.2, 6), '#3a2a1c', 0, 0.41);
-    shape(w, new THREE.SphereGeometry(0.045, 6, 4), s.gold ? GOLD : DARK, 0, 0.53);
+  if (swapSword) { // separate grip-centred greatsword, carried on the back or in the hands
+    shape(swapSword, new THREE.BoxGeometry(0.08, 0.95, 0.035), s.metal ?? STEEL, 0, .60);
+    shape(swapSword, new THREE.BoxGeometry(0.28, 0.045, 0.06), s.gold ? GOLD : DARK, 0, .13);
+    shape(swapSword, new THREE.CylinderGeometry(0.03, 0.03, 0.22, 6), '#3a2a1c', 0, 0);
+    shape(swapSword, new THREE.SphereGeometry(0.045, 6, 4), s.gold ? GOLD : DARK, 0, -.13);
   }
   if (s.sash) { // 남방: a wide cloth sash, its ends hanging at the side
     shape(body, new THREE.CylinderGeometry(0.3, 0.31, 0.09, 8), s.sash, 0, 0.36);
@@ -581,7 +583,7 @@ function build(s: Spec) {
   } else if (s.cape) {
     shape(body, new THREE.ConeGeometry(0.36, 0.8, 8, 1, true), s.cape, 0, 0.45, -0.04, true);
   }
-  return { body: bake(body), armR: bake(armR), armL: bake(armL), cape };
+  return { body: bake(body), armR: bake(armR), armL: bake(armL), cape, swapXbow: swapXbow ? bake(swapXbow) : null, swapSword: swapSword ? bake(swapSword) : null };
 }
 
 /** How a horse is shaped. Legs tuck into the body; the seat and hips follow from these. */
@@ -711,6 +713,9 @@ export class Figure {
   private weapon: THREE.Group | null = null; // a model's weapon, on its own so it can turn in the hand, be thrown or put away
   private weaponAt = new THREE.Vector3();
   private twoHanded = false;
+  private citadelXbow: THREE.Group | null = null;
+  private citadelBlade: THREE.Group | null = null;
+  private citadelBlend = 0;
   private aimYaw = 0;
   private aim = 0; // 0..1: a crossbow raised to the shoulder
   private thrown = 0; // seconds the javelin in hand stays gone after a throw
@@ -826,6 +831,16 @@ export class Figure {
       const id = `${kind}${tier}${look ? `L${look}` : ''}`;
       let b = baked.get(id);
       if (!b) { b = build(this.spec); baked.set(id, b); }
+      if (b.swapXbow && b.swapSword) {
+        const part = (geo: ReturnType<typeof bake>, name: string) => {
+          const g = new THREE.Group(); g.name = name;
+          if (geo.solid) { const mesh = new THREE.Mesh(geo.solid, this.solid); mesh.castShadow = true; g.add(mesh); }
+          if (geo.cloth) { const mesh = new THREE.Mesh(geo.cloth, this.cloth); mesh.castShadow = true; g.add(mesh); }
+          this.body.add(g); return g;
+        };
+        this.citadelXbow = part(b.swapXbow, 'citadel-crossbow');
+        this.citadelBlade = part(b.swapSword, 'citadel-greatsword');
+      }
       if (b.cape) { this.cape = new THREE.Group(); this.cape.position.set(0, CAPE_TOP, -0.3); this.body.add(this.cape); }
       for (const [part, into] of [[b.body, this.body], [b.armR, this.armR], [b.armL, this.armL], ...(b.cape && this.cape ? [[b.cape, this.cape] as const] : [])] as const) {
         for (const [geo, mat] of [[part.solid, this.solid], [part.cloth, this.cloth]] as const) {
@@ -857,6 +872,7 @@ export class Figure {
     this.stabber = this.spec.weapon === 'spear' || this.spec.weapon === 'pike' || this.spec.weapon === 'javelins';
     this.shield = !!this.spec.shield;
     this.great = (this.spec.weapon === 'greatsword' || this.spec.weapon === 'bigaxe') && !this.shield && !this.horse;
+    if (this.citadelBlade) { this.armR.position.copy(this.shR); this.armL.position.copy(this.shL); this.poseCitadel(); }
     { // what this one fidgets with, by what it carries
       const w = this.spec.weapon, dead = this.spec.helm === 'skull' || kind === 'skeleton' || kind.endsWith('Skel');
       const f: Fidget[] = ['lookback', 'shuffle'];
@@ -885,9 +901,16 @@ export class Figure {
     this.lastAttackMove = picked;
     return picked;
   }
+  setCitadelWeapon(blend: number) {
+    if (!this.citadelBlade) return;
+    this.citadelBlend = clamp01(blend);
+    this.great = this.citadelBlend >= 1;
+    this.ranged = !this.great;
+  }
   attack() {
     let options: Move[];
-    if (this.horse && !this.ranged) options = ['stab', 'lanceDrive', 'lanceSweep'];
+    if (this.spec.backSword && this.great) options = ['chop', 'sweep', 'heavySpin'];
+    else if (this.horse && !this.ranged) options = ['stab', 'lanceDrive', 'lanceSweep'];
     else if (this.spec.weapon === 'spear' || this.spec.weapon === 'pike') options = ['stab', 'deepStab', 'spearSweep'];
     else if (['axe', 'bigaxe', 'axes', 'greatsword'].includes(this.spec.weapon)) options = ['chop', 'sweep', 'heavySpin'];
     else if (this.spec.weapon === 'mace') options = ['chop', 'sweep', 'upper']; // a one-handed crush: down, across, up
@@ -1145,7 +1168,7 @@ export class Figure {
       body.rotation.z += st * Math.sin(f * 1.4 + s) * -0.05;
       body.rotation.x += st * 0.08;
       sy *= 1 - st * 0.04;
-      const weapon = this.spec.weapon;
+      const weapon = this.spec.backSword && this.great ? 'greatsword' : this.spec.weapon;
       const heavy = weapon === 'axe' || weapon === 'bigaxe' || weapon === 'axes' || weapon === 'greatsword';
       const polearm = weapon === 'spear' || weapon === 'pike' || weapon === 'staff';
       if (!this.ranged) {
@@ -1408,7 +1431,33 @@ export class Figure {
     }
     if (this.horse) this.horse.position.z = body.position.z - at.z * size; // the horse goes with the rider's lunge, knock and thrust
     if (this.weapon) this.poseWeapon(dt);
+    if (this.citadelBlade) this.poseCitadel();
     body.scale.set(size * sxz, size * sy, size * sxz);
+  }
+
+  /** Continuous reversible swap: sling the crossbow, reach over the shoulder and draw the sword. */
+  private poseCitadel() {
+    const xbow = this.citadelXbow!, blade = this.citadelBlade!, k = this.citadelBlend;
+    const arm = this.armR, l = this.armL;
+    const mid = Math.sin(Math.PI * k);
+    if (k > 0 && k < 1) {
+      // Crossbow is lowered first; the right hand then reaches above the shoulder for the sword.
+      const reach = Math.sin(Math.PI * clamp01((k - .25) / .75));
+      arm.rotation.set(-1.65 * reach + .25 * mid, -.45 * reach, .40 * reach);
+      l.rotation.x = .38 * mid;
+      this.body.rotation.y -= .17 * mid;
+    }
+    const hand = new THREE.Vector3(0, -.12, .20).applyEuler(arm.rotation).add(arm.position);
+    const handQ = new THREE.Quaternion().setFromEuler(arm.rotation);
+    // Crossbow stays visible on a sling at the opposite hip while the blade is drawn.
+    const xb = ease(clamp01(k / .36));
+    xbow.position.copy(hand).lerp(new THREE.Vector3(-.14, .43, -.23), xb);
+    xbow.quaternion.copy(handQ).slerp(new THREE.Quaternion().setFromEuler(new THREE.Euler(.95, 0, -.7)), xb);
+    const draw = ease(clamp01((k - .32) / .68));
+    blade.position.set(-.15, .96, -.36).lerp(hand, draw);
+    blade.position.y += .33 * Math.sin(Math.PI * draw);
+    blade.position.z -= .12 * Math.sin(Math.PI * draw);
+    blade.quaternion.setFromEuler(new THREE.Euler(0, 0, Math.PI + .55)).slerp(handQ.clone().multiply(new THREE.Quaternion().setFromEuler(new THREE.Euler(0, 0, -.25))), draw);
   }
 
   private fidgetSy = 1;
