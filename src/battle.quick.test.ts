@@ -170,3 +170,28 @@ test('citadel hybrids draw, fight with melee only, then sheath before shooting a
     assert.equal(!!u.citadelSword,false);assert.equal(shot,true);
   }
 });
+
+test('swordbow slings its bow before melee, holds sword near the threshold, and sheaths before firing', () => {
+  const b = startBattle(makeIsland(9,'openfield'), newArmy(1,['swordbow'],9),9);
+  b.nextWave = Infinity;
+  const u = b.units.find(x=>x.side==='ally' && x.kind==='swordbow')!;
+  const foe:Unit = {...u,id:99803,side:'enemy',kind:'skeleton',hero:false,armyId:0,perks:undefined,post:null,foe:null,target:null,stun:1e9,cd:1e9,rising:0,fallen:false,hp:10000,maxHp:10000};
+  b.units = [u,foe]; holdGround(b,[u.id],true);
+  const tick=(d:number)=>{
+    foe.x=u.x+.05; foe.z=u.z+d; foe.tile=u.tile;
+    b.events.length=0; step(b,.05);
+    return b.events.filter(e=>(e.type==='shoot'||e.type==='attack')&&e.id===u.id);
+  };
+  u.cd=0; assert.ok(tick(4).some(e=>e.type==='shoot'));
+  u.cd=0; assert.deepEqual(tick(.65),[]); assert.equal(u.citadelSwap?.toSword,true);
+  for(let i=0;i<12;i++) assert.deepEqual(tick(.65),[]);
+  let attacks=0;
+  for(let i=0;i<8;i++){ const ev=tick(.65); assert.ok(!ev.some(e=>e.type==='shoot')); attacks+=ev.filter(e=>e.type==='attack').length; }
+  assert.ok(attacks>0); assert.equal(u.citadelSword,true);
+  u.cd=0; assert.deepEqual(tick(1.95),[]); assert.equal(u.citadelSwap,undefined);
+  assert.deepEqual(tick(4),[]); assert.equal(u.citadelSwap?.toSword,false);
+  for(let i=0;i<10;i++) assert.deepEqual(tick(4),[]);
+  let shots=0;
+  for(let i=0;i<10;i++){ const ev=tick(4); assert.ok(!ev.some(e=>e.type==='attack')); shots+=ev.filter(e=>e.type==='shoot').length; }
+  assert.ok(shots>0); assert.equal(u.citadelSword,false);
+});

@@ -78,3 +78,82 @@ test('anticipation is read-only and respects retreat, stun and weapon swap', () 
   u.stun = 0; u.citadelSwap = { toSword: true, start: 0, end: 1 };
   assert.equal(attackAnticipation(b, u), null);
 });
+
+test('swordbow carries both separate weapons and moves them continuously from back to hands and back', () => {
+  const f = new Figure('swordbow');
+  const bow = f.root.getObjectByName('swordbow-bow')!;
+  const sword = f.root.getObjectByName('swordbow-sword')!;
+  assert.ok(bow && sword && bow !== sword);
+  f.update(.016,false);
+  const bowHand=bow.position.clone(), swordBack=sword.position.clone();
+  assert.ok(bowHand.z>0 && swordBack.z<-.3);
+  // First sling the bow, while the blade is still in the sheath.
+  f.setCitadelWeapon(.3); f.update(.016,false,true);
+  assert.ok(bow.position.distanceTo(bowHand)>.2);
+  assert.ok(sword.position.distanceTo(swordBack)<.001);
+  f.setCitadelWeapon(.6); f.update(.016,false,true);
+  assert.ok(bow.position.z<-.4 && sword.position.distanceTo(swordBack)>.12);
+  const intermediate=sword.position.clone();
+  f.setCitadelWeapon(1); f.update(.016,false,true);
+  assert.ok(bow.position.z<-.4 && sword.position.z>0);
+  assert.ok(sword.position.distanceTo(intermediate)>.1);
+  f.attack(true); f.update(.016,false,true);
+  assert.ok(bow.position.z<-.4);
+  f.setCitadelWeapon(.6); f.update(.016,false,true);
+  assert.equal(f.attackStyle,null,'weapon switch cancels the old attack pose');
+  f.setCitadelWeapon(0); f.update(.016,false);
+  assert.ok(sword.position.distanceTo(swordBack)<.001 && bow.position.z>0);
+  f.shoot(true); f.update(.016,false,true);
+  assert.ok(sword.position.distanceTo(swordBack)<.001);
+  f.root.updateMatrixWorld(true);
+  f.root.traverse(o=>assert.ok(o.matrixWorld.elements.every(Number.isFinite)));
+  f.dispose();
+});
+
+test('both hands stay on the same weapon grip through heavy swings, polearm thrusts, and the citadel sword mode', () => {
+  const kinds = ['greatsword','forestGuardian','heroGreat','warlord','hammerer','armorBreaker','bloodBreaker','crusher','executioner','spearman','pikeman','heroSpear','spearSkel','pikeSkel','ironRetainer','ironOathguard','ironHouseGuard','general'] as const;
+  for (const kind of kinds) {
+    const f = new Figure(kind);
+    const hybrid = kind.startsWith('iron');
+    if (hybrid) f.setCitadelWeapon(1);
+    if (kind === 'general') f.dropShield();
+    const weapon = f.root.getObjectByName(hybrid ? 'citadel-greatsword' : 'twohand-weapon')!;
+    const r=f.root.getObjectByName('grip-hand-right')!, l=f.root.getObjectByName('grip-hand-left')!;
+    const pole = ['spearman','pikeman','heroSpear','spearSkel','pikeSkel'].includes(kind);
+    for (const move of pole ? ['stab','deepStab','spearSweep'] as const : ['chop','sweep','heavySpin','upper'] as const) {
+      f.play(move);
+      for (let i=0;i<100;i++) {
+        f.update(.01,false,true); f.root.updateMatrixWorld(true);
+        const expectedR=weapon.position.clone().set(0,0,0);
+        const expectedL=expectedR.clone().set(0,pole?.20:-.16,0);
+        assert.ok(r.parent!.visible && l.parent!.visible,kind);
+        assert.ok(r.getWorldPosition(expectedR.clone()).distanceTo(weapon.localToWorld(expectedR)) < 1e-5,kind+' right');
+        assert.ok(l.getWorldPosition(expectedL.clone()).distanceTo(weapon.localToWorld(expectedL)) < 1e-5,kind+' left');
+      }
+    }
+    f.dispose();
+  }
+});
+test('heavy contact stays synchronized and one-handed or dual weapons do not use the two-handed rig', () => {
+  for (const kind of ['berserker','bladedancer','twinScimitar','swordsman','conscript','knight'] as const) {
+    const f=new Figure(kind);f.attack();f.update(.02,false,true);
+    assert.equal(f.anticipationWindow,.3);
+    assert.equal(f.root.getObjectByName('grip-hand-left'),undefined,kind);f.dispose();
+  }
+  const f=new Figure('greatsword');
+  assert.ok(f.anticipationWindow>.3);
+  f.prepare(.36,false); assert.ok(f.attackStyle);
+  f.attack(true); const remaining=f.busy;f.update(.016,false,true);assert.equal(f.busy,remaining);
+  const weapon=f.root.getObjectByName('twohand-weapon')!;f.root.updateMatrixWorld(true);
+  const rootForward=weapon.localToWorld(weapon.position.clone().set(0,1,0)).sub(weapon.getWorldPosition(weapon.position.clone())).normalize();
+  assert.ok(rootForward.z>.8,'impact points toward target');
+  f.dispose();
+  const crossbow=new Figure('ironRetainer');
+  crossbow.update(.016,false,true);
+  assert.equal(crossbow.root.getObjectByName('grip-fore-left')!.visible,false);
+  crossbow.setCitadelWeapon(1);crossbow.update(.016,false,true);
+  assert.equal(crossbow.root.getObjectByName('grip-fore-left')!.visible,true);
+  crossbow.setCitadelWeapon(.5);crossbow.update(.016,false,true);
+  assert.equal(crossbow.root.getObjectByName('grip-fore-left')!.visible,false);
+  crossbow.dispose();
+});

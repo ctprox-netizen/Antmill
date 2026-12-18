@@ -51,7 +51,7 @@ export interface Unit {
   foe: Unit | null;
   think: number; // seconds until it next looks around
   cd: number;
-  citadelSword?: boolean; // completed weapon mode of the citadel hybrid troops
+  citadelSword?: boolean; // completed weapon mode of timed sword hybrids (Citadel and swordbow)
   citadelSwap?: { toSword: boolean; start: number; end: number }; // timed draw/sheath; no attacks while in progress
   stun: number;
   rising: number; // enemies: seconds left climbing out of the grave
@@ -1240,7 +1240,8 @@ function waves(b: Battle) {
   if (b.t >= b.nextWave) rise(b);
 }
 
-// Citadel hybrids draw at their existing closeIn distance, not just when their current target is near.
+// Timed hybrids draw at their existing closeIn distance, not just when their current target is near.
+export const hasSwordSwap = (kind: UnitKind) => kind === 'swordbow' || UNITS[kind].origin === 'citadel';
 export const CITADEL_SWAP = { draw: .75, sheath: .65 } as const;
 export function citadelWeaponBlend(u: Unit, now: number) {
   const s = u.citadelSwap;
@@ -1250,8 +1251,10 @@ export function citadelWeaponBlend(u: Unit, now: number) {
 }
 function citadelWeapon(b: Battle, u: Unit): Unit | null {
   const st = UNITS[u.kind];
-  if (st.origin !== 'citadel' || !st.closeIn) return null;
-  let near: Unit | null = null, nearest = st.closeIn;
+  if (!hasSwordSwap(u.kind) || !st.closeIn) return null;
+  // A small exit margin prevents swordbow weapon chatter when enemies hover at the boundary.
+  const bladeMode = u.citadelSwap?.toSword ?? !!u.citadelSword;
+  let near: Unit | null = null, nearest = st.closeIn + (u.kind === 'swordbow' && bladeMode ? .3 : 0);
   for (const o of b.units) {
     if (o.side === u.side || !alive(o) || o.rising > 0 || (u.tile !== o.tile && !linked(u.tile, o.tile))) continue;
     const d = d2(u, o);
@@ -1547,7 +1550,7 @@ export function sight(b: Battle, u: { x: number; z: number; tile: Tile; kind?: U
 function shooting(u: Unit, o: Unit | null) {
   const st = UNITS[u.kind];
   if (!st.ranged) return false;
-  if (st.origin === 'citadel') return !u.citadelSword;
+  if (hasSwordSwap(u.kind)) return !u.citadelSword;
   if (st.ammo !== undefined && (u.ammo ?? 0) <= 0) return false;
   return !(o && st.closeIn && d2(u, o) < st.closeIn);
 }
@@ -1561,8 +1564,8 @@ function inReach(u: Unit, o: Unit, b: Battle) {
 }
 
 /** Read-only lookahead for animation; never starts an attack or changes the cooldown. */
-export function attackAnticipation(b: Battle, u: Unit): boolean | null {
-  if (u.cd < 0 || u.cd > .3 || u.fallen || u.rising > 0 || u.stun > 0 ||
+export function attackAnticipation(b: Battle, u: Unit, window = .3): boolean | null {
+  if (u.cd < 0 || u.cd > window || u.fallen || u.rising > 0 || u.stun > 0 ||
       u.citadelSwap || u.flee || (u.side === 'ally' && u.march && !u.amove) ||
       u.gen || u.band !== undefined || (u.backUntil ?? 0) > b.t) return null;
   const foe = u.foe;

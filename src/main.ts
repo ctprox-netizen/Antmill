@@ -5,7 +5,7 @@ import { PATCH_NOTES } from './patchnotes';
 import { BOSS_MOVES, isHouse, houseOf, bossKit, FOE_KIT, FOE_TREES, foePower, treeKind, type Realm, GENERAL, JARL, HERO_LOOKS, BATTLE, COUNTERS, SHORT, type GoalKind, type EliteKind, CAMP, CAMPAIGN, HUTS, ELITES, EVENTS, FORMATIONS, FORMATION_LIST, FORMATION_KEYS, GOALS, GOAL, MODES, MORALE, REP, type Formation, type Origin, FIELDS, FIELD_LIST, musterFor, foeTiers, lineup, HERO_LEVEL, FOES, ORIGINS, PEOPLES, capsAt, growthStep, PERKS, PERK_LEVELS, HERO_PERKS, PROMOTIONS, REALMS, RELICS, RELIC_DROP, RELIC_LIST, ROUTE, UNITS, MASTERY, finalKind, promoteCost, type Field, type Perk, type RelicId, type UnitKind } from './data.ts';
 import { makeIsland } from './island.ts';
 import {
-  HERO_POOL, campaignWon, canHire, heroPower, heroesLeft, hire, joinHero, learn, newArmy, nextChapter, perkChoice, promote, promotions, nextXp, randomBand, recordBattleHistory, honorTitle,
+  HERO_POOL, campaignWon, canHire, heroPower, heroesLeft, hire, joinHero, learn, newArmy, nextChapter, perkChoice, promote, promotions, nextXp, randomBand, honorTitle, soldierLabel, VETERAN,
   rollStart, settle, capsOf, canChoose, makeCamp, meet, rankOf, repOf, type Army, type Hero, armyCap, choose, fits, hireCost, price, wares,
   SQUADS, squadOf, heroSquadOf, nextSquad, nextHeroSquad, offeredFace, mustered, type Soldier, buyEquipment, equipEquipment, unequipEquipment,
   hireBoard, hireSlot, slotBlock, slotCost, slotOpen,
@@ -15,7 +15,7 @@ import { EQUIPMENT, EQUIPMENT_LIST, EQUIPMENT_TIER_NAME, equipmentTierForRow, ty
 import { ICONS, PRIZE_ART, icon, iconAt, type IconName } from './icons.ts';
 import { rng } from './hex.ts';
 import { choices, commit, finished, go, unchoose, hostStage, isCombatPlace, realmOf, routeStage, type Place } from './route.ts';
-import { attack, clearQueue, queueOrder, lineOrder, goalState, modeState, holdGround, matchPace, stop, hostFor, type Host, order, readyStats, result, setFormation, startBattle, startSkirmish, step, type Battle, type Unit } from './battle.ts';
+import { attack, clearQueue, queueOrder, lineOrder, goalState, modeState, holdGround, matchPace, stop, hostFor, hasSwordSwap, type Host, order, readyStats, result, setFormation, startBattle, startSkirmish, step, type Battle, type Unit } from './battle.ts';
 /** The title skirmish: how much more the dead host is worth than the band, for about even odds (found by simulation). */
 const SKIRMISH_EDGE = 1.2; // the tree's T3–T4 kinds carry more than their health and blows show (armour, volleys, charges), so a little less of them
 import { Preview, View, kindColor, loadAssets, portrait, terrainPortrait, type PreviewMotion } from './view.ts';
@@ -1014,10 +1014,10 @@ function openCodexDetail(k: UnitKind, tier: number, stats: HTMLElement) {
   head.remove(); stats.querySelector('.close')?.remove();
   stats.classList.add('codex-detail-stats');
   const moves: [PreviewMotion, string][] = [['idle', '대기'], ['run', st.mounted ? '질주' : '이동']];
-  if (!st.ranged || st.melee) moves.push(st.origin === 'citadel' ? ['sword', '양손검 공격'] : ['attack', '근접 공격']);
+  if (!st.ranged || st.melee) moves.push(st.origin === 'citadel' ? ['sword', '양손검 공격'] : k === 'swordbow' ? ['sword', '검 공격'] : ['attack', '근접 공격']);
   if (st.ranged || st.ammo) moves.push(['shoot', st.ammo ? '투척' : '사격']);
   if (st.charge || BOSS_SKILLS[k]) moves.push(['charge', '돌격']);
-  if (st.origin === 'citadel') moves.push(['draw', '발검'], ['sheathe', '납검']);
+  if (hasSwordSwap(k)) moves.push(['draw', '발검'], ['sheathe', k === 'swordbow' ? '납도' : '납검']);
   if (st.shield !== undefined || st.guard) moves.push(['guard', '방패 방어']);
   if (st.herald || BOSS_SKILLS[k] || k.startsWith('hero')) moves.push(['cheer', '함성']);
   moves.push(['hit', '피격'], ['fall', '전투불능']);
@@ -1110,8 +1110,8 @@ function stage(into: string, p: Pick | null, extra: Node[] = []) {
       el('div', { className: 'xp' }, el('i', { style: `width:${progress}%` }))));
   }
   const identity = el('div', { className: 'stage-identity' },
-    el('h2', { className: h ? 'hero-heading' : '' }, h ? h.name : st.name),
-    el('p', { className: 'sub' }, h ? st.name : `${ORIGINS[st.origin!].name} ${st.tier}티어`));
+    el('h2', { className: h ? 'hero-heading' : '' }, h ? h.name : one?.name ? soldierLabel(one) : st.name),
+    el('p', { className: 'sub' }, h ? st.name : `${one?.name ? st.name + ' · ' : ''}${ORIGINS[st.origin!].name} ${st.tier}티어`));
   box.replaceChildren(
     identity,
     ...extra, // promotions and 숙련 first: on a phone the stats below may run off the card
@@ -1131,6 +1131,15 @@ function stage(into: string, p: Pick | null, extra: Node[] = []) {
       row('생환', `${history?.survived ?? 0}회`),
       row('전투불능', `${history?.falls ?? 0}회`),
       row('명예', honorTitle(history)),
+      ...(one ? [
+        row('이름', one.name ?? `참전 ${Math.min(VETERAN.nameBattles, history?.battles ?? 0)}/${VETERAN.nameBattles}회`),
+        ...(!one.name ? [el('p', { className: 'sub' }, `조기 획득: 참전 ${VETERAN.exceptionalBattles}회 및 처치 ${VETERAN.exceptionalKills}명`)] : []),
+        ...(one.namedAt ? [row('이름 획득', `${one.namedAt}번째 섬`)] : []),
+        ...(one.nickname ? [row('별명', one.nickname + (one.nicknamedAt ? ` · ${one.nicknamedAt}번째 섬` : ''))] : []),
+        ...(one.joinedAt ? [row('합류', `${one.joinedAt}번째 섬`)] : []),
+        row('부상 / 회복', `${history?.wounds ?? 0} / ${history?.recoveries ?? 0}회`),
+        ...(one.promotionHistory?.length ? [row('승급 이력', one.promotionHistory.map(k => UNITS[k].name).join(' → '))] : []),
+      ] : []),
       ...(history?.bestIsland ? [row('최고 원정', `${history.bestIsland}번째 섬`)] : []),
     ] : []),
     el('p', { className: 'note' }, st.note),
@@ -2061,7 +2070,7 @@ function openEquipment() {
      else if (!equipEquipment(army, x.id, id)) { sfx.ui('error'); toast('남은 것이 없다. 다른 병사에게서 먼저 벗긴다.'); return; }
      keep(); renderSetup(); render();
     } }, el('img', { src: portrait(x.kind, 0, UNITS[x.kind].mounted ? 2.4 : 3.3), alt: '' }),
-     el('span', {}, el('b', {}, UNITS[x.kind].name), el('small', {}, on ? '착용중' : other ? `${other} 착용` : (x.squad ? `${x.squad}부대` : '대기')))));
+     el('span', {}, el('b', {}, soldierLabel(x)), el('small', {}, on ? '착용중' : other ? `${other} 착용` : (x.squad ? `${x.squad}부대` : '대기')))));
    }
    pop.replaceChildren(el('h4', {}, el('button', { type: 'button', className: 'gear-back', ariaLabel: '뒤로', onclick: () => { picking = false; render(); } }, '‹'), item.name,
     el('small', {}, `남음 ${stock[id] ?? 0}`)), list);
@@ -2261,7 +2270,7 @@ function renderSetup() {
     Number(!!promotions(c).length) - Number(!!promotions(a).length) ||
     (UNITS[c.kind].tier ?? 0) - (UNITS[a.kind].tier ?? 0) ||
     a.kind.localeCompare(c.kind) || a.id - c.id);
-  const soldierCards = mine.map((x) => card(face(x.kind), `${UNITS[x.kind].tier ?? ''}티어${x.star ? '★' : ''}`, short(x.kind), pickedId === x.id,
+  const soldierCards = mine.map((x) => card(face(x.kind), `${UNITS[x.kind].tier ?? ''}티어${x.star ? '★' : ''}`, x.name ?? short(x.kind), pickedId === x.id,
     () => { picked = { kind: x.kind, soldier: x.id }; renderSetup(); }, () => { x.squad = 0; },
     ...(promotions(x).length ? [el('button', { className: 'slot-promote', type: 'button', onclick: (e: Event) => { e.stopPropagation(); openPromotion(x); } }, '승급')] : []),
     ...(x.hurt ? [el('em', { className: 'wound' }, '부상')] : []), ...gearMark(x)));
@@ -2292,7 +2301,7 @@ function renderSetup() {
     Number(!!promotions(c).length) - Number(!!promotions(a).length) ||
     (UNITS[c.kind].tier ?? 0) - (UNITS[a.kind].tier ?? 0) || a.kind.localeCompare(c.kind) ||
     Number(!!a.hurt) - Number(!!c.hurt) || a.id - c.id).map((x) => {
-    const c = benchCard(face(x.kind), `${UNITS[x.kind].tier ?? ''}티어${x.star ? '★' : ''}`, short(x.kind), pickedId === x.id,
+    const c = benchCard(face(x.kind), `${UNITS[x.kind].tier ?? ''}티어${x.star ? '★' : ''}`, x.name ?? short(x.kind), pickedId === x.id,
       () => { picked = { kind: x.kind, soldier: x.id }; renderSetup(); }, () => { x.squad = squadTab; picked = { kind: x.kind, soldier: x.id }; },
       ...(promotions(x).length ? [el('button', { className: 'slot-promote', type: 'button', onclick: (e: Event) => { e.stopPropagation(); openPromotion(x); } }, '승급')] : []),
       ...(x.hurt ? [el('em', { className: 'wound' }, '부상')] : []), ...gearMark(x));
@@ -2312,7 +2321,11 @@ function renderSetup() {
       return b;
     }))) : null;
   unitDrop(sortie, () => squadTab); unitDrop(camp, () => 0);
-  $('squads').replaceChildren(tabs, sortie, camp, ...(foes ? [foes] : []));
+  const memorial = army.fallenVeterans?.length ? el('details', { className: 'bench' },
+    el('summary', {}, `전사자 명부 (${army.fallenVeterans.length}명)`),
+    ...army.fallenVeterans.map(x => el('p', { className: 'sub' },
+      `${soldierLabel(x)} · ${UNITS[x.kind].name} · 참전 ${x.history?.battles ?? 0}회 · 처치 ${x.history?.kills ?? 0}명 · ${x.island}번째 섬에서 전사`))) : null;
+  $('squads').replaceChildren(tabs, sortie, camp, ...(foes ? [foes] : []), ...(memorial ? [memorial] : []));
   // the heroes over the model: a face for each, to look at one
   $('setup-stage').querySelector('.hero-row')!.replaceChildren(...army.heroes.map((h) => {
     const b = el('button', { className: 'hero-face', title: h.name, onclick: () => { picked = { hero: h }; renderSetup(); } }, el('img', { src: portrait(h.kind, 0, 2.4, h.look), alt: h.name }));
@@ -2865,7 +2878,6 @@ function finish(won: boolean) {
   if (coachStep >= 0) { coachStep = -1; $('coach').hidden = true; }
   const res = result(battle);
   const readyBefore = new Set(army.soldiers.filter((x) => promotions(x).length));
-  recordBattleHistory(army, res);
   const rep = settle(army, res, battle.boss, battle.elite, battle.goal);
   // soldiers that earned a promotion in this fight (the rest still waiting are only counted)
   const ready = army.soldiers.filter((x) => promotions(x).length);
@@ -2906,7 +2918,9 @@ function finish(won: boolean) {
         ...(fresh.size || waiting ? [line('sub', `'부대'에서 승급${waiting ? ` · 대기 ${waiting}명` : ''}`)] : []),
         ...(rep.mastered.length ? [line('up star', `숙련 ★ 달성: ${[...new Set(rep.mastered)].map((k) => `${UNITS[k].name}${rep.mastered.filter((x) => x === k).length > 1 ? ` ×${rep.mastered.filter((x) => x === k).length}` : ''}`).join(', ')}`)] : []),
         ...(rep.huts ? [el('p', { className: rep.huts[0] === rep.huts[1] ? 'hut up' : 'hut', innerHTML: `${icon('house')}오두막 ${rep.huts[0]}/${rep.huts[1]} 지킴 · 보너스 금 +${rep.huts[0] * HUTS.gold}` })] : []),
-        ...(rep.dead.length ? [line('dead', `전사: ${rep.dead.map((k) => UNITS[k].name).join(', ')}`)] : []),
+        ...(rep.dead.length ? [line('dead', `전사: ${rep.deadNames.join(', ')}`)] : []),
+        ...rep.named.map(x => line('up', `이름 획득: ${UNITS[x.kind].name} → ${x.name}`)),
+        ...rep.nicknamed.map(x => line('up', `별명 획득: ${soldierLabel(x)}`)),
         ...(rep.injured.length ? [line('wound-t', `부상 ${rep.injured.length}명: ${rep.injured.join(', ')} · 다음 섬 ${Math.round(CAMPAIGN.injury * 100)}%`)] : []),
         ...(rep.rescued ? [line('up', `포로 구출: ${UNITS[rep.rescued].name} 합류`)] : battle.elite ? [line('', '포로 구출 · 자리 없어 귀환')] : []),
         ...(rep.grown ? [line('up', `부대 성장: 정원 ${capsAt(army.route.chapter, GOAL.row + 1).army}명 · 출전 ${capsAt(army.route.chapter, GOAL.row + 1).muster}명`)] : []),
@@ -3515,7 +3529,8 @@ function updateGameCursor(x = locked() ? vc.x : mouse.x, y = locked() ? vc.y : m
   const rangedOnly = selected && selectedUnits.every(u => {
     const stats = UNITS[u.kind];
     return !!stats.ranged && (stats.ammo === undefined || (u.ammo ?? 0) > 0)
-      && (!foe || !stats.closeIn || Math.hypot(u.x - foe.x, u.z - foe.z) >= stats.closeIn);
+      && (u.kind === 'swordbow' ? !(u.citadelSwap?.toSword ?? u.citadelSword)
+        : !foe || !stats.closeIn || Math.hypot(u.x - foe.x, u.z - foe.z) >= stats.closeIn);
   });
   setGameCursor(resolveCursor({ loading, nativeDrag: nativeDragging, gesture, ui, field, selected, aim: battleActive ? aiming : null, ground, foe: !!foe, ally, rangedOnly }));
 }
