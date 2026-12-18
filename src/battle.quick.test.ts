@@ -480,3 +480,33 @@ test('boss enters behind its ordinary escorts without losing its special combat 
   assert.ok(foes.filter(u=>u!==boss).every(u=>proj(u)>=proj(boss)-.1));
   assert.ok(boss.gen);assert.equal(boss.band,undefined);
 });
+
+test('player attack-move orders close to fight with a lancer or knight and resume the march without auto-wheeling',()=>{
+  for(const kind of ['lancer','knight'] as const){
+    const b=startBattle(makeContinentalBattlefield(23,'openfield'),newArmy(1,[kind],23),23);
+    b.nextWave=Infinity;
+    for(const t of b.island.tiles.values())Object.assign(t,{h:0,ramp:-1,wall:false,tree:false,rock:false,mud:false});
+    const r=b.units.find(u=>u.kind===kind)!;
+    const pos=(u:Unit,x:number,z:number)=>{u.x=x;u.z=z;u.tile=tileAt(b,x,z)!;};
+    pos(r,-14,0);r.rising=0;r.think=0;r.cd=0;
+    const foe:Unit={...r,id:991,side:'enemy',kind:'skeleton',hero:false,stun:1e9,hp:1e6,maxHp:1e6,foe:null,post:null};
+    pos(foe,0,0);b.units=[r,foe];b.rand=()=>.1;
+    order(b,[r.id],{x:10,z:0},false,true);
+    let hit=false,charge=false;
+    for(let i=0;i<250&&!hit;i++){
+      step(b,.05);assert.equal(r.wheelPhase,undefined);
+      const e=b.events.find(e=>e.type==='attack'&&e.id===r.id);
+      if(e){hit=true;charge=!!e.charge;}
+    }
+    assert.ok(hit,kind+' must approach and attack an enemy outside melee reach');
+    assert.ok(charge,kind+' should keep run-up momentum during attack-move');
+    foe.fallen=true;
+    for(let i=0;i<250&&r.march;i++){step(b,.05);assert.equal(r.wheelPhase,undefined);}
+    assert.equal(r.march,false,kind+' should finish the original march after combat');
+    assert.ok(Math.hypot(r.x-r.post!.x,r.z-r.post!.z)<.4);
+    const distant:Unit={...foe,id:992,fallen:false};pos(distant,5,0);b.units.push(distant);
+    const x=r.x,z=r.z;
+    for(let i=0;i<60;i++)step(b,.05);
+    assert.ok(Math.hypot(r.x-x,r.z-z)<.1,kind+' should not chase when no longer ordered');
+  }
+});
