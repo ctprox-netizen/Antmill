@@ -15,8 +15,11 @@ const MAP_TRACKS: Record<Realm, string> = {
   north: 'Frozen fjord path.mp3',
   south: 'Caravan of the Southern Wind.mp3',
   west: 'Iron Banner March.mp3',
-  white: 'Iron Banner March.mp3', // Temporary until a dedicated original track is supplied
+  white: 'Alpine Passes.mp3',
 };
+// Alpine Passes is -17.8 LUFS versus the former west track at -14.3 LUFS.
+// +2.9 dB brings them close while leaving peak headroom and preserving the shared music slider.
+const MAP_TRACK_GAIN: Partial<Record<Realm, number>> = { white: 1.4 };
 const XBOWS = new Set(['crossbow', 'arbalest', 'repeater', 'heroXbow', 'ironRetainer', 'ironOathguard', 'ironHouseGuard','whiteXbow','whitePavise','whiteVeteranXbow']);
 /** The menu sounds: a plain press, a menu opening and closing, a choice made, a step back, a refusal, a tab, a thing picked. */
 export type UiSound = 'click' | 'open' | 'close' | 'ok' | 'cancel' | 'error' | 'tab' | 'item';
@@ -169,7 +172,7 @@ export class Sound {
   private startMapLoop(realm: Realm) {
     if (!this.ctx || !this.bus.map) return;
     if (this.mapActive?.realm === realm) {
-      this.rampGain(this.mapActive.gain, 1, 1.8);
+      this.rampGain(this.mapActive.gain, MAP_TRACK_GAIN[realm] ?? 1, 1.8);
       return;
     }
     const buffer = this.mapBuffers.get(realm);
@@ -183,7 +186,7 @@ export class Sound {
     source.connect(gain).connect(this.bus.map);
     source.start();
     this.mapActive = { realm, source, gain };
-    this.rampGain(gain, 1, 1.8);
+    this.rampGain(gain, MAP_TRACK_GAIN[realm] ?? 1, 1.8);
     if (previous) {
       this.rampGain(previous.gain, 0, 1.8);
       try { previous.source.stop(this.ctx.currentTime + 1.85); } catch { /* already stopped */ }

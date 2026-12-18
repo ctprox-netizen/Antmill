@@ -4,6 +4,7 @@
 | 범위 | 제작 서비스/요금제 | 출시 전 확인 |
 | --- | --- | --- |
 | 메인 및 지역 BGM 5곡 (루트 MP3 및 public/assets/music/ 빌드 복사본) | Suno Pro | 구독 중 제작·다운로드 증빙 보관. [공식 안내](https://help.suno.com/en/articles/9601665) |
+| 백십자 지역 BGM `public/assets/music/Alpine Passes.mp3` | 프로젝트 소유자 제공 MP3 (생성 서비스·요금제·생성 ID 미확인) | 출시 전 생성 기록·약관·상업 이용 및 재배포 권리 확인 필요. |
 | public/models/ GLB 16개 | Tripo AI Pro | 생성 기록 및 사용한 원본 이미지의 권리 확인. [약관](https://www.tripo3d.ai/terms) |
 | 메인 화면 main_menu.webp | ChatGPT 무료 | 생성 기록 보관. [약관](https://openai.com/policies/terms-of-use/) |
 | 그 외 일러스트·문장·아이콘 등 | Gemini Plus (소유자 진술 기준; 개별 파일과 예외 확인 필요) | 생성 기록 보관. [약관](https://policies.google.com/terms) |
