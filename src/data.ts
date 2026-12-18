@@ -282,6 +282,7 @@ export const BATTLE = {
   launchMax: 2.2,
   homerun: { ratio: 2, fly: 5.5, maxMass: 1 }, // 홈런: a hand-to-hand kill this many heavy hits hard sends a light body sailing (about one kill in 25)
   engagedGive: 0.15, // how easily a fighter at its foe is shoved by its neighbours (0.65 when not fighting): it holds its ground
+  meleeRecovery: 0.6, // enemy melee recovery: cannot walk immediately after a swing
   retarget: 1, // a chaser switches to another foe only if that one is this much closer
   aggro: 6, // how far an enemy notices allies; how far an ally strays from its post to fight
   slowMo: 0.2,

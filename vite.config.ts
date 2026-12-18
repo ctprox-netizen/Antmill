@@ -12,7 +12,7 @@ export default defineConfig({
       injectRegister: null,
       workbox: {
         // Keep the install/update precache small; large art and models are cached as the player encounters them.
-        globPatterns: ['**/*.{js,css,html,png}'],
+        globPatterns: ['**/*.{js,css,html,png,cur}'],
         maximumFileSizeToCacheInBytes: 5_000_000,
         runtimeCaching: [{
           urlPattern: /\.(?:glb|webp|mp3)$/i,

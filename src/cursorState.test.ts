@@ -43,11 +43,12 @@ test('gesture cursor resets immediately when a drag ends or is cancelled', () =>
   assert.equal(shape({gesture:'none',aim:null,selected:true,ground:true}),'iron-arrow');
 });
 test('cursor asset paths and hotspots are the same for project Pages builds and Windows', () => {
-  assert.ok(nativeCursor('./','move').endsWith('url("./assets/cursors/move.png") 16 16, move'));
-  assert.ok(nativeCursor('/Antmill/','sword').endsWith('url("/Antmill/assets/cursors/sword.png") 1 1, crosshair'));
+  assert.ok(nativeCursor('./','move').startsWith('url("./assets/cursors/move.cur") 16 16,'));
+  assert.ok(nativeCursor('/Antmill/','sword').startsWith('url("/Antmill/assets/cursors/sword.cur") 1 1,'));
   for (const k of Object.keys(CURSOR_HOTSPOTS) as GameCursor[]) {
     const uri=cursorImageSource(k), png=Buffer.from(uri.split(',')[1],'base64');
     assert.equal(png.readUInt32BE(16),32); assert.equal(png.readUInt32BE(20),32);
-    assert.ok(nativeCursor('./',k).startsWith('url("data:image/png;base64,'));
+    assert.ok(nativeCursor('./',k).includes('url("data:image/png;base64,'));
+    if(k !== 'iron-arrow') assert.ok(nativeCursor('./',k).includes('url("./assets/cursors/iron-arrow.cur") 1 1,'));
   }
 });
