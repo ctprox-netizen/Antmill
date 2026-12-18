@@ -8,7 +8,7 @@ import { Flora, swaying } from './flora.ts';
 import { buildDecor, piece } from './decor.ts';
 import { DIRS, TILE, fromWorld, key, ring, toWorld } from './hex.ts';
 import { continentalMinZoom, linked, propAt, type Island, type Tile } from './island.ts';
-import { wavePoints, citadelWeaponBlend, type Battle, type Unit } from './battle.ts';
+import { wavePoints, CITADEL_SWAP, citadelWeaponBlend, type Battle, type Unit } from './battle.ts';
 import { EQUIPMENT } from './equipment.ts';
 
 const MODELS = ['nature', 'flora', 'decor', 'build'] as const;
@@ -1561,7 +1561,8 @@ function fitFigureCamera(camera: THREE.PerspectiveCamera, object: THREE.Object3D
   camera.updateProjectionMatrix();
 }
 
-/** One unit turning slowly on a pedestal, for the roster and the starting draw. Draws into its own canvas. */
+export type PreviewMotion = 'idle' | 'run' | 'attack' | 'shoot' | 'guard' | 'hit' | 'fall' | 'cheer' | 'charge' | 'draw' | 'sheathe' | 'sword';
+/** The existing roster preview also hosts the codex animation viewer; never allocate another WebGL context. */
 export class Preview {
   private renderer: THREE.WebGLRenderer;
   private scene = new THREE.Scene();
@@ -1570,6 +1571,7 @@ export class Preview {
   private kind: UnitKind | null = null;
   private look = 0;
   private turn = 0.6;
+  private detail: { kind: UnitKind; tier: number; motion: PreviewMotion; elapsed: number; next: number; parent: HTMLElement | null; oldKind: UnitKind | null; oldLook: number } | null = null;
 
   constructor(readonly canvas: HTMLCanvasElement) {
     this.renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true });
@@ -1594,10 +1596,14 @@ export class Preview {
 
   show(kind: UnitKind, look = 0) {
     if (kind === this.kind && look === this.look) return;
-    if (this.model) this.scene.remove(this.model.root);
+    this.rebuild(kind, 0, look);
+  }
+
+  private rebuild(kind: UnitKind, tier: number, look: number) {
+    if (this.model) { this.scene.remove(this.model.root); this.model.dispose(); }
     this.kind = kind;
     this.look = look;
-    this.model = new Figure(kind, 0, look);
+    this.model = new Figure(kind, tier, look);
     // Normalize every preview figure to the same visible standing height. Different meshes
     // (especially mounted and polearm units) otherwise appear at noticeably different scales.
     // Reset procedural/sculpted joints before measuring so every preview starts from its neutral pose.
@@ -1618,12 +1624,86 @@ export class Preview {
     this.fit();
   }
 
+  beginDetail(host: HTMLElement, kind: UnitKind, tier = 0) {
+    this.endDetail();
+    this.detail = { kind, tier, motion: 'idle', elapsed: 0, next: 0, parent: this.canvas.parentElement, oldKind: this.kind, oldLook: this.look };
+    host.append(this.canvas);
+    this.turn = .6;
+    this.rebuild(kind, tier, 0);
+    this.refresh();
+  }
+
+  endDetail() {
+    const d = this.detail;
+    if (!d) return;
+    this.detail = null;
+    d.parent?.append(this.canvas);
+    if (d.oldKind) this.rebuild(d.oldKind, 0, d.oldLook);
+    else {
+      if (this.model) { this.scene.remove(this.model.root); this.model.dispose(); }
+      this.model = null; this.kind = null;
+    }
+    this.refresh();
+  }
+
+  rotateDetail(dx: number) {
+    if (this.detail) this.turn += dx * .012;
+  }
+
+  motion(motion: PreviewMotion) {
+    const d = this.detail;
+    if (!d) return;
+    d.motion = motion; d.elapsed = 0; d.next = 0;
+    this.rebuild(d.kind, d.tier, 0);
+    if (motion === 'sword' || motion === 'sheathe') this.model?.setCitadelWeapon(1);
+  }
+
+  private animateDetail(dt: number) {
+    const d = this.detail!, model = this.model!;
+    const m = d.motion, st = UNITS[d.kind];
+    d.elapsed += dt;
+    const period = m === 'fall' ? 2.3 : m === 'charge' ? 1.7 : m === 'draw' || m === 'sheathe' ? 2 : Math.max(1.2, m === 'sword' ? st.melee?.cooldown ?? 1.6 : st.cooldown);
+    if (m === 'draw' || m === 'sheathe') {
+      // Same blend and duration as the battle's citadel weapon swap.
+      const duration = m === 'draw' ? CITADEL_SWAP.draw : CITADEL_SWAP.sheath;
+      const blend = Math.min(1, (d.elapsed % period) / duration);
+      model.setCitadelWeapon(m === 'draw' ? blend : 1 - blend);
+    } else if (m !== 'idle' && m !== 'run' && d.elapsed >= d.next) {
+      d.next = d.elapsed + period;
+      if (m === 'fall') {
+        this.rebuild(d.kind, d.tier, 0);
+        this.model!.fall(!st.origin && !d.kind.startsWith('hero'));
+      } else if (m === 'attack' || m === 'sword') this.model!.attack();
+      else if (m === 'shoot') this.model!.shoot();
+      else if (m === 'guard') this.model!.play('guard');
+      else if (m === 'hit') this.model!.hurt(true);
+      else if (m === 'cheer') this.model!.play('cheer');
+    }
+    // A charge uses the same gallop/trot and strike as in battle, then repeats.
+    const chargeTime = d.elapsed % period;
+    const charging = m === 'charge' && chargeTime < 1.05;
+    if (m === 'charge' && !charging && this.model!.busy <= 0 && chargeTime < 1.05 + dt * 2) this.model!.attack();
+    if (m === 'idle') this.turn += dt * .35;
+    this.model!.root.rotation.y = this.turn;
+    this.model!.update(dt, m === 'run' || charging, m !== 'idle' && m !== 'fall');
+  }
+
   private fit() {
     // Keep one camera distance for every unit. Per-model auto-fitting made wide/tall meshes
     // appear at different apparent sizes even after normalizing their world-space height.
     this.camera.aspect = this.canvas.clientWidth / Math.max(1, this.canvas.clientHeight);
-    this.camera.position.set(0, 1.2, 6.2 * Math.max(1, .72 / Math.max(.1, this.camera.aspect)));
-    this.camera.lookAt(0, 1.0, 0);
+    if (this.detail && this.model) {
+      // Full weapon/horse silhouette as well as the body, with room for swings and falls.
+      const bounds = new THREE.Box3().setFromObject(this.model.root);
+      const size = bounds.getSize(new THREE.Vector3());
+      const half = Math.max(1.55, size.y * .63, Math.max(size.x, size.z) * .71 / Math.max(.15, this.camera.aspect));
+      const dist = half / Math.tan(THREE.MathUtils.degToRad(this.camera.fov) / 2) + Math.max(size.x, size.z) * .35;
+      this.camera.position.set(0, 1.55, dist);
+      this.camera.lookAt(0, 1.1, 0);
+    } else {
+      this.camera.position.set(0, 1.2, 6.2 * Math.max(1, .72 / Math.max(.1, this.camera.aspect)));
+      this.camera.lookAt(0, 1.0, 0);
+    }
     this.camera.updateProjectionMatrix();
   }
 
@@ -1635,9 +1715,12 @@ export class Preview {
       this.renderer.setSize(w, h, false);
       this.fit();
     }
-    this.turn += dt * 0.7;
-    this.model.root.rotation.y = this.turn;
-    this.model.update(dt, false);
+    if (this.detail) this.animateDetail(dt);
+    else {
+      this.turn += dt * 0.7;
+      this.model.root.rotation.y = this.turn;
+      this.model.update(dt, false);
+    }
     this.renderer.render(this.scene, this.camera);
   }
 }
