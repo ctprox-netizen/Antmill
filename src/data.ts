@@ -960,7 +960,7 @@ export const CAMPAIGN = {
   chapterGold: 160, // between chapters: a purse for the road (enough for the bigger muster, see GROWTH), and the hurt are healed
   armySize: 14, // soldiers kept; heroes come on top
   muster: 7, // soldiers that go into one fight (the rest wait at camp); FIELDS[f].muster moves it per field
-  injury: 0.8, woundChance: 0.5, // 부상: first fall has a 50% chance to wound and a 50% chance of no effect; a second fall while hurt is fatal
+  injury: 0.8, woundChance: 0.5, recoveryFought: 0.10, recoveryReserve: 0.30, // 부상: first fall has a 50% chance to wound and a 50% chance of no effect; a second fall while hurt is fatal
   startSoldiers: 3,
   startGold: 30, // a little in hand: the purse is filled by the first fights before the first village
   // soldiers learn most from a kill, a little from any foe that falls near them, and survivors of a win learn some more
