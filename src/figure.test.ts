@@ -78,3 +78,34 @@ test('anticipation is read-only and respects retreat, stun and weapon swap', () 
   u.stun = 0; u.citadelSwap = { toSword: true, start: 0, end: 1 };
   assert.equal(attackAnticipation(b, u), null);
 });
+
+test('swordbow carries both separate weapons and moves them continuously from back to hands and back', () => {
+  const f = new Figure('swordbow');
+  const bow = f.root.getObjectByName('swordbow-bow')!;
+  const sword = f.root.getObjectByName('swordbow-sword')!;
+  assert.ok(bow && sword && bow !== sword);
+  f.update(.016,false);
+  const bowHand=bow.position.clone(), swordBack=sword.position.clone();
+  assert.ok(bowHand.z>0 && swordBack.z<-.3);
+  // First sling the bow, while the blade is still in the sheath.
+  f.setCitadelWeapon(.3); f.update(.016,false,true);
+  assert.ok(bow.position.distanceTo(bowHand)>.2);
+  assert.ok(sword.position.distanceTo(swordBack)<.001);
+  f.setCitadelWeapon(.6); f.update(.016,false,true);
+  assert.ok(bow.position.z<-.4 && sword.position.distanceTo(swordBack)>.12);
+  const intermediate=sword.position.clone();
+  f.setCitadelWeapon(1); f.update(.016,false,true);
+  assert.ok(bow.position.z<-.4 && sword.position.z>0);
+  assert.ok(sword.position.distanceTo(intermediate)>.1);
+  f.attack(true); f.update(.016,false,true);
+  assert.ok(bow.position.z<-.4);
+  f.setCitadelWeapon(.6); f.update(.016,false,true);
+  assert.equal(f.attackStyle,null,'weapon switch cancels the old attack pose');
+  f.setCitadelWeapon(0); f.update(.016,false);
+  assert.ok(sword.position.distanceTo(swordBack)<.001 && bow.position.z>0);
+  f.shoot(true); f.update(.016,false,true);
+  assert.ok(sword.position.distanceTo(swordBack)<.001);
+  f.root.updateMatrixWorld(true);
+  f.root.traverse(o=>assert.ok(o.matrixWorld.elements.every(Number.isFinite)));
+  f.dispose();
+});

@@ -310,7 +310,7 @@ function shape(parent: THREE.Object3D, g: THREE.BufferGeometry, c: string, x = 0
 function build(s: Spec) {
   const body = new THREE.Group(), armR = new THREE.Group(), armL = new THREE.Group();
   const throwPart = s.weapon === 'javelins' ? new THREE.Group() : null;
-  const swapXbow = s.backSword ? new THREE.Group() : null, swapSword = s.backSword ? new THREE.Group() : null;
+  const swapXbow = s.backSword || s.weapon === 'swordbow' ? new THREE.Group() : null, swapSword = swapXbow ? new THREE.Group() : null;
   const metal = s.metal ?? (s.gold ? GOLD : STEEL), blade = s.metal ? '#8a8e96' : STEEL;
   shape(body, new THREE.CapsuleGeometry(0.28, 0.42, 3, 8), s.body, 0, 0.5);
   shape(body, new THREE.CylinderGeometry(0.29, 0.3, 0.07, 8), s.gold ? GOLD : s.trim, 0, 0.42);
@@ -505,7 +505,25 @@ function build(s: Spec) {
     }
     case 'greatsword': sword(handR, 0.95); break;
     case 'bow': bow(handL, 0.5); break;
-    case 'swordbow': bow(handL, 0.5); sword(handR, 0.45); break;
+    case 'swordbow': {
+      // Independent weapons, with a back scabbard that remains in place when the blade is drawn.
+      const bowPart = swapXbow!, swordPart = swapSword!;
+      const curve = shape(bowPart, new THREE.TorusGeometry(.46, .025, 4, 12, Math.PI * .9), '#5a3010', -.46, 0, 0);
+      curve.rotation.z = -Math.PI * .45;
+      shape(bowPart, new THREE.CylinderGeometry(.008, .008, .91, 4), '#dbceb0', -.388, 0, 0);
+      shape(swordPart, new THREE.BoxGeometry(.07, .45, .025), STEEL, 0, .275, 0);
+      shape(swordPart, new THREE.BoxGeometry(.19, .036, .055), GOLD, 0, .055, 0);
+      shape(swordPart, new THREE.CylinderGeometry(.028, .028, .12, 6), WOOD, 0, -.025, 0);
+      shape(swordPart, new THREE.SphereGeometry(.039, 6, 4), GOLD, 0, -.09, 0);
+      const sheath = new THREE.Group();
+      sheath.position.set(.23, .85, -.40);
+      sheath.rotation.z = Math.PI - .43;
+      shape(sheath, new THREE.BoxGeometry(.105, .47, .058), '#493422', 0, .28, 0);
+      shape(sheath, new THREE.BoxGeometry(.115, .035, .068), GOLD, 0, .065, 0);
+      shape(sheath, new THREE.BoxGeometry(.10, .035, .068), GOLD, 0, .5, 0);
+      body.add(sheath);
+      break;
+    }
     case 'javelins': { // one in hand, a bundle on the back
       shaft(throwPart!, 1.0);
       shape(throwPart!, new THREE.ConeGeometry(0.05, 0.16, 4), STEEL, 0, 0.62);
@@ -541,7 +559,7 @@ function build(s: Spec) {
     const c = shape(body, new THREE.TorusGeometry(0.1, 0.025, 4, 10, Math.PI * 1.3), GOLD, 0, 0.56, 0.3);
     c.rotation.z = -Math.PI * 0.15 - Math.PI / 2;
   }
-  if (swapSword) { // separate grip-centred greatsword, carried on the back or in the hands
+  if (s.backSword && swapSword) { // separate grip-centred greatsword, carried on the back or in the hands
     shape(swapSword, new THREE.BoxGeometry(0.08, 0.95, 0.035), s.metal ?? STEEL, 0, .60);
     shape(swapSword, new THREE.BoxGeometry(0.28, 0.045, 0.06), s.gold ? GOLD : DARK, 0, .13);
     shape(swapSword, new THREE.CylinderGeometry(0.03, 0.03, 0.22, 6), '#3a2a1c', 0, 0);
@@ -887,8 +905,8 @@ export class Figure {
           if (geo.cloth) { const mesh = new THREE.Mesh(geo.cloth, this.cloth); mesh.castShadow = true; g.add(mesh); }
           this.body.add(g); return g;
         };
-        this.citadelXbow = part(b.swapXbow, 'citadel-crossbow');
-        this.citadelBlade = part(b.swapSword, 'citadel-greatsword');
+        this.citadelXbow = part(b.swapXbow, kind === 'swordbow' ? 'swordbow-bow' : 'citadel-crossbow');
+        this.citadelBlade = part(b.swapSword, kind === 'swordbow' ? 'swordbow-sword' : 'citadel-greatsword');
       }
       if (b.cape) { this.cape = new THREE.Group(); this.cape.position.set(0, CAPE_TOP, -0.3); this.body.add(this.cape); }
       for (const [part, into] of [[b.body, this.body], [b.armR, this.armR], [b.armL, this.armL], ...(b.cape && this.cape ? [[b.cape, this.cape] as const] : [])] as const) {
@@ -921,7 +939,7 @@ export class Figure {
     this.stabber = this.spec.weapon === 'spear' || this.spec.weapon === 'pike' || this.spec.weapon === 'javelins';
     this.shield = !!this.spec.shield;
     this.great = (this.spec.weapon === 'greatsword' || this.spec.weapon === 'bigaxe') && !this.shield && !this.horse;
-    if (this.citadelBlade) { this.armR.position.copy(this.shR); this.armL.position.copy(this.shL); this.poseCitadel(); }
+    if (this.citadelBlade) { this.armR.position.copy(this.shR); this.armL.position.copy(this.shL); this.poseHybridWeapon(); }
     { // what this one fidgets with, by what it carries
       const w = this.spec.weapon, dead = this.spec.helm === 'skull' || kind === 'skeleton' || kind.endsWith('Skel');
       const f: Fidget[] = ['lookback', 'shuffle'];
@@ -953,9 +971,14 @@ export class Figure {
   }
   setCitadelWeapon(blend: number) {
     if (!this.citadelBlade) return;
-    this.citadelBlend = clamp01(blend);
-    this.great = this.citadelBlend >= 1;
-    this.ranged = !this.great;
+    const next = clamp01(blend);
+    // Drop a previous attack pose as soon as the swordbow actually switches weapon.
+    if (this.kind === 'swordbow' && next !== this.citadelBlend && next > 0 && next < 1) {
+      this.move = null; this.preparing = this.retreatingPose = this.contactFrame = false; this.lunge = -1;
+    }
+    this.citadelBlend = next;
+    this.great = !!this.spec.backSword && next >= 1;
+    this.ranged = next < 1;
   }
   private meleeMove(): Move {
     let options: Move[];
@@ -1149,6 +1172,7 @@ export class Figure {
         if (head) { head.rotation.x = 0.5 * k; head.rotation.z = 0.35 * k * Math.sign(Math.sin(this.seed)); }
         if (hh) hh.rotation.x = 0.6 * k;
       }
+      if (this.kind === 'swordbow' && this.citadelBlade) this.poseSwordbow(false);
       body.scale.set(size * sxz, size * sy, size * sxz);
       return;
     }
@@ -1542,12 +1566,56 @@ export class Figure {
       }
     }
     if (this.weapon) this.poseWeapon(dt);
-    if (this.citadelBlade) this.poseCitadel();
+    if (this.citadelBlade) this.poseHybridWeapon();
     if (head && !this.sculpted) {
       head.rotation.x = THREE.MathUtils.clamp(head.rotation.x, -.28, .28);
       head.rotation.z = THREE.MathUtils.clamp(head.rotation.z, -.16, .16);
     }
     body.scale.set(size * sxz, size * sy, size * sxz);
+  }
+
+  private poseHybridWeapon() {
+    if (this.kind === 'swordbow') this.poseSwordbow();
+    else this.poseCitadel();
+  }
+
+  /** The bow is slung over the left shoulder, then the right hand extracts the sword.
+   * The exact same path is played backward on sheathing. Both weapons stay visible, never teleport. */
+  private poseSwordbow(animateArms = true) {
+    const bow = this.citadelXbow!, blade = this.citadelBlade!, k = this.citadelBlend;
+    const r = this.armR, l = this.armL;
+    const handOffset = new THREE.Vector3(0, -.12, .20);
+    const grip = (arm: THREE.Group) => handOffset.clone().applyQuaternion(arm.quaternion).add(arm.position);
+    const reach = (arm: THREE.Group, target: THREE.Vector3, strength: number) => {
+      const dir = target.clone().sub(arm.position);
+      if (dir.lengthSq() < .00001) return;
+      const desired = new THREE.Quaternion().setFromUnitVectors(handOffset.clone().normalize(), dir.normalize());
+      arm.quaternion.slerp(desired, clamp01(strength));
+    };
+    const backBow = new THREE.Vector3(-.18, .61, -.48);
+    const backBowQ = new THREE.Quaternion().setFromEuler(new THREE.Euler(0, 0, -.65));
+    const backSword = new THREE.Vector3(.23, .85, -.40);
+    const backSwordQ = new THREE.Quaternion().setFromEuler(new THREE.Euler(0, 0, Math.PI - .43));
+    const sling = ease(clamp01(k / .43));
+    const draw = ease(clamp01((k - .38) / .62));
+    const withdraw = ease(clamp01(draw / .52));
+    const swingSword = ease(clamp01((draw - .42) / .58));
+    const extracted = backSword.clone().addScaledVector(new THREE.Vector3(0, -1, 0).applyQuaternion(backSwordQ), .45 * withdraw);
+    if (animateArms && k > 0 && k < 1) {
+      const swing = Math.sin(Math.PI * sling);
+      const leftTarget = grip(l).lerp(backBow, sling).add(new THREE.Vector3(-.18 * swing, .18 * swing, 0));
+      reach(l, leftTarget, Math.sin(Math.PI * clamp01(k / .67)));
+      const rightTarget = extracted.clone().lerp(grip(r), swingSword);
+      reach(r, rightTarget, Math.sin(Math.PI * clamp01((k - .15) / .85)));
+      this.body.rotation.y += .13 * Math.sin(Math.PI * k);
+    }
+    // Stay on the hand while swinging, and slide onto the back only at the end.
+    const dock = ease(clamp01((sling - .52) / .48));
+    bow.position.copy(grip(l)).lerp(backBow, dock);
+    bow.quaternion.copy(l.quaternion).slerp(backBowQ, sling);
+    // Slide clear of the sheath along its axis before turning toward the right hand.
+    blade.position.copy(extracted).lerp(grip(r), swingSword);
+    blade.quaternion.copy(backSwordQ).slerp(r.quaternion.clone().multiply(new THREE.Quaternion().setFromEuler(new THREE.Euler(0, 0, -.25))), swingSword);
   }
 
   /** Continuous reversible swap: sling the crossbow, reach over the shoulder and draw the sword. */

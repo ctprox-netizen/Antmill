@@ -15,7 +15,7 @@ import { EQUIPMENT, EQUIPMENT_LIST, EQUIPMENT_TIER_NAME, equipmentTierForRow, ty
 import { ICONS, PRIZE_ART, icon, iconAt, type IconName } from './icons.ts';
 import { rng } from './hex.ts';
 import { choices, commit, finished, go, unchoose, hostStage, isCombatPlace, realmOf, routeStage, type Place } from './route.ts';
-import { attack, clearQueue, queueOrder, lineOrder, goalState, modeState, holdGround, matchPace, stop, hostFor, type Host, order, readyStats, result, setFormation, startBattle, startSkirmish, step, type Battle, type Unit } from './battle.ts';
+import { attack, clearQueue, queueOrder, lineOrder, goalState, modeState, holdGround, matchPace, stop, hostFor, hasSwordSwap, type Host, order, readyStats, result, setFormation, startBattle, startSkirmish, step, type Battle, type Unit } from './battle.ts';
 /** The title skirmish: how much more the dead host is worth than the band, for about even odds (found by simulation). */
 const SKIRMISH_EDGE = 1.2; // the tree's T3–T4 kinds carry more than their health and blows show (armour, volleys, charges), so a little less of them
 import { Preview, View, kindColor, loadAssets, portrait, terrainPortrait, type PreviewMotion } from './view.ts';
@@ -1014,10 +1014,10 @@ function openCodexDetail(k: UnitKind, tier: number, stats: HTMLElement) {
   head.remove(); stats.querySelector('.close')?.remove();
   stats.classList.add('codex-detail-stats');
   const moves: [PreviewMotion, string][] = [['idle', '대기'], ['run', st.mounted ? '질주' : '이동']];
-  if (!st.ranged || st.melee) moves.push(st.origin === 'citadel' ? ['sword', '양손검 공격'] : ['attack', '근접 공격']);
+  if (!st.ranged || st.melee) moves.push(st.origin === 'citadel' ? ['sword', '양손검 공격'] : k === 'swordbow' ? ['sword', '검 공격'] : ['attack', '근접 공격']);
   if (st.ranged || st.ammo) moves.push(['shoot', st.ammo ? '투척' : '사격']);
   if (st.charge || BOSS_SKILLS[k]) moves.push(['charge', '돌격']);
-  if (st.origin === 'citadel') moves.push(['draw', '발검'], ['sheathe', '납검']);
+  if (hasSwordSwap(k)) moves.push(['draw', '발검'], ['sheathe', k === 'swordbow' ? '납도' : '납검']);
   if (st.shield !== undefined || st.guard) moves.push(['guard', '방패 방어']);
   if (st.herald || BOSS_SKILLS[k] || k.startsWith('hero')) moves.push(['cheer', '함성']);
   moves.push(['hit', '피격'], ['fall', '전투불능']);
@@ -3515,7 +3515,8 @@ function updateGameCursor(x = locked() ? vc.x : mouse.x, y = locked() ? vc.y : m
   const rangedOnly = selected && selectedUnits.every(u => {
     const stats = UNITS[u.kind];
     return !!stats.ranged && (stats.ammo === undefined || (u.ammo ?? 0) > 0)
-      && (!foe || !stats.closeIn || Math.hypot(u.x - foe.x, u.z - foe.z) >= stats.closeIn);
+      && (u.kind === 'swordbow' ? !(u.citadelSwap?.toSword ?? u.citadelSword)
+        : !foe || !stats.closeIn || Math.hypot(u.x - foe.x, u.z - foe.z) >= stats.closeIn);
   });
   setGameCursor(resolveCursor({ loading, nativeDrag: nativeDragging, gesture, ui, field, selected, aim: battleActive ? aiming : null, ground, foe: !!foe, ally, rangedOnly }));
 }

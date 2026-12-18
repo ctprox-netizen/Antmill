@@ -8,7 +8,7 @@ import { Flora, swaying } from './flora.ts';
 import { buildDecor, piece } from './decor.ts';
 import { DIRS, TILE, fromWorld, key, ring, toWorld } from './hex.ts';
 import { continentalMinZoom, linked, propAt, type Island, type Tile } from './island.ts';
-import { wavePoints, CITADEL_SWAP, citadelWeaponBlend, attackAnticipation, type Battle, type Unit } from './battle.ts';
+import { wavePoints, CITADEL_SWAP, citadelWeaponBlend, hasSwordSwap, attackAnticipation, type Battle, type Unit } from './battle.ts';
 import { EQUIPMENT } from './equipment.ts';
 
 const MODELS = ['nature', 'flora', 'decor', 'build'] as const;
@@ -683,7 +683,7 @@ export class View {
       } else if (u.landAt !== undefined && !v.root.visible) v.root.visible = true;
       const foe = u.foe && !u.foe.fallen ? u.foe : null;
       const fighting = !!foe && Math.hypot(foe.x - u.x, foe.z - u.z) < UNITS[u.kind].range + 1.2;
-      if (UNITS[u.kind].origin === 'citadel') v.fig.setCitadelWeapon(citadelWeaponBlend(u, b.t));
+      if (hasSwordSwap(u.kind)) v.fig.setCitadelWeapon(citadelWeaponBlend(u, b.t));
       const anticipation = !v.running && !landing ? attackAnticipation(b, u) : null;
       if (anticipation === null) v.fig.cancelPreparation();
       else v.fig.prepare(u.cd, anticipation);
@@ -1174,7 +1174,7 @@ export class View {
         break;
       }
       case 'shoot': {
-        if (v && UNITS[v.unit.kind].origin === 'citadel') v.fig.setCitadelWeapon(0);
+        if (v && hasSwordSwap(v.unit.kind)) v.fig.setCitadelWeapon(0);
         v?.fig.shoot(true);
         this.combatSound(v?.unit, b.units.find((u) => u.id === e.target), true, false, false);
         const t = b.units.find((u) => u.id === e.target);
@@ -1667,7 +1667,7 @@ export class Preview {
     d.elapsed += dt;
     const period = m === 'fall' ? 2.3 : m === 'charge' ? 1.7 : m === 'draw' || m === 'sheathe' ? 2 : Math.max(1.2, m === 'sword' ? st.melee?.cooldown ?? 1.6 : st.cooldown);
     if (m === 'draw' || m === 'sheathe') {
-      // Same blend and duration as the battle's citadel weapon swap.
+      // Same blend and duration as the battle weapon swap.
       const duration = m === 'draw' ? CITADEL_SWAP.draw : CITADEL_SWAP.sheath;
       const blend = Math.min(1, (d.elapsed % period) / duration);
       model.setCitadelWeapon(m === 'draw' ? blend : 1 - blend);
