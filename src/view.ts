@@ -1282,7 +1282,7 @@ export class View {
       }
       case 'shrine': { // a blow on the chapel: dust off its wall
         const by = b.units.find((u) => u.id === e.by), sh = b.shrine;
-        if (by) this.units.get(by.id)?.fig.attack();
+        if (by) this.units.get(by.id)?.fig.attack(true);
         if (sh && by) {
           const y = groundAt(b.island, sh.x, sh.z), d = new THREE.Vector3(by.x - sh.x, 0, by.z - sh.z).normalize();
           this.burst(new THREE.Vector3(sh.x, y + 0.5, sh.z).addScaledVector(d, 0.45), '#cdbf9a', 4, 1.4, d, 0.07, 0.4, y);
@@ -1291,7 +1291,7 @@ export class View {
       }
       case 'hut': { // a blow on a hut: splinters; burnt, it falls in, smoking
         const by = b.units.find((u) => u.id === e.by), h = b.huts?.[e.hut], g = this.huts[e.hut];
-        if (by) this.units.get(by.id)?.fig.attack();
+        if (by) this.units.get(by.id)?.fig.attack(true);
         if (!h) break;
         const y = groundAt(b.island, h.x, h.z);
         if (by) { const d = new THREE.Vector3(by.x - h.x, 0, by.z - h.z).normalize(); this.burst(new THREE.Vector3(h.x, y + 0.4, h.z).addScaledVector(d, 0.4), '#a8835a', 4, 1.3, d, 0.07, 0.4, y); }
