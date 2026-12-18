@@ -673,27 +673,30 @@ function fitTree(box: HTMLElement | null, space: HTMLElement | null = box, fill 
   const root = box?.querySelector<HTMLElement>(':scope > .br');
   if (!box || !space || !root || !space.clientWidth) return;
   root.style.zoom = '1';
-  const cs = getComputedStyle(space), w = space.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight), h = space.clientHeight - parseFloat(cs.paddingTop) - parseFloat(cs.paddingBottom);
+  const size = (e: HTMLElement) => { const cs = getComputedStyle(e); return [e.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight), e.clientHeight - parseFloat(cs.paddingTop) - parseFloat(cs.paddingBottom)]; };
+  const [sw, sh] = size(space), [bw, bh] = size(box), w = Math.min(sw, bw), h = Math.min(sh, bh);
+  if (w <= 12 || h <= 12) return;
   // a tall tree leaves the sides empty: spread its steps wider (up to 56px apart) while the height still sets the size
   root.style.removeProperty('--step');
   // sized as if every line had all four tiers: a shorter line (the fjord lord's house starts at 2티어) is not blown up larger
   let depth = 0;
   for (let b: Element | null = root; b; b = b.querySelector(':scope > .kids > .br')) depth++;
-  const tall = () => root.scrollHeight * Math.max(1, 4 / Math.max(1, depth));
-  const fit = () => Math.min(1.8, (w * fill - 12) / root.scrollWidth, (h - 12) / tall());
+  const wide = () => Math.max(root.scrollWidth, root.getBoundingClientRect().width);
+  const tall = () => Math.max(root.scrollHeight, root.getBoundingClientRect().height) * Math.max(1, 4 / Math.max(1, depth));
+  const fit = () => Math.min(1.8, (w * fill - 12) / wide(), (h - 12) / tall());
   const byHeight = (h - 12) / tall();
   for (const step of [56, 46, 36, 28]) {
     root.style.setProperty('--step', `${step}px`);
-    if ((w * fill - 12) / root.scrollWidth >= Math.min(1.8, byHeight)) break;
+    if ((w * fill - 12) / wide() >= Math.min(1.8, byHeight)) break;
     root.style.removeProperty('--step');
   }
-  const k = Math.min(cap, fit());
-  root.style.zoom = Math.abs(k - 1) > .02 ? k.toFixed(3) : '';
+  const k = Math.max(.05, Math.min(cap, fit()));
+  root.style.zoom = (Math.floor(k * 1000) / 1000).toFixed(3);
 }
 /** One size for every people's tree in a space: the zoom the largest of them gets, so no tree's cards come out bigger than another's. */
 const sharedZoom = new Map<string, number>();
 function originCap(box: HTMLElement, space: HTMLElement, fill: number) {
-  const key = `${box.id || box.className}:${space.clientWidth}x${space.clientHeight}:${fill}`;
+  const key = `${box.id || box.className}:${space.clientWidth}x${space.clientHeight}:${box.clientWidth}x${box.clientHeight}:${fill}`;
   if (!space.clientWidth) return Infinity;
   let cap = sharedZoom.get(key);
   if (cap === undefined) {
@@ -980,7 +983,8 @@ type Pick = { hero: Hero } | { kind: UnitKind; count?: number; stars?: number; s
 function stage(into: string, p: Pick | null, extra: Node[] = []) {
   $(into).querySelector('.model')!.append(preview.canvas);
   preview.refresh();
-  const box = $(into).querySelector('.stats')!;
+  const box = $(into).querySelector<HTMLElement>('.stats')!;
+  if (into === 'begin-stage') box.scrollTop = 0;
   if (!p) return box.replaceChildren(el('p', { className: 'hint' }, '목록에서 병사를 고르세요'));
   const h = 'hero' in p ? p.hero : null;
   const kind = h ? h.kind : (p as { kind: UnitKind }).kind;

@@ -12,8 +12,8 @@ import { wavePoints, type Battle, type Unit } from './battle.ts';
 import { EQUIPMENT } from './equipment.ts';
 
 const MODELS = ['nature', 'flora', 'decor', 'build'] as const;
-// sculpted soldiers (public/models/units/<kind>.glb): these kinds are drawn from them instead of built shapes
-const UNIT_MODELS: UnitKind[] = ['conscript', 'spearman', 'pikeman', 'phalanx', 'swordsman', 'guardsman', 'javelineer', 'crossbow', 'arbalest', 'repeater', 'lancer', 'knight'];
+// Tripo coast models are preserved under public/models/units but paused. Use the original procedural figures consistently.
+const UNIT_MODELS: UnitKind[] = [];
 type ModelName = (typeof MODELS)[number];
 export type Assets = Record<ModelName, GLTF>;
 
@@ -1619,7 +1619,7 @@ export class Preview {
     // Keep one camera distance for every unit. Per-model auto-fitting made wide/tall meshes
     // appear at different apparent sizes even after normalizing their world-space height.
     this.camera.aspect = this.canvas.clientWidth / Math.max(1, this.canvas.clientHeight);
-    this.camera.position.set(0, 1.2, 6.2);
+    this.camera.position.set(0, 1.2, 6.2 * Math.max(1, .72 / Math.max(.1, this.camera.aspect)));
     this.camera.lookAt(0, 1.0, 0);
     this.camera.updateProjectionMatrix();
   }

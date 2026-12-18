@@ -7224,3 +7224,43 @@ html.app #hud:has(#boss-bar:not([hidden])) ~ #toast.battle-toast {
 #village .hire-people b, #village .hire-people small { white-space:normal; line-height:1.12; text-align:center; overflow-wrap:anywhere; }
 #village .hire-people b { font-size:clamp(10px,1.32vh,14px); }
 #village .hire-people small { font-size:clamp(9px,1.1vh,12px); }
+
+/* 0.182.6: preserve the landing card's identity and make the full history scrollable. */
+#begin #begin-stage .stats { min-width:0; min-height:0; overflow-x:hidden; overflow-y:auto; overscroll-behavior:contain; touch-action:pan-y; }
+#begin #begin-stage .stats > * { flex:0 0 auto; min-width:0; }
+#begin #begin-stage .stage-identity { display:flex; flex-direction:column; gap:2px; flex:0 0 auto; min-height:max-content; margin-bottom:4px; }
+#begin #begin-stage .stage-identity h2, #begin #begin-stage .stage-identity .sub { white-space:normal; overflow-wrap:anywhere; position:static; }
+#begin.sheet.wide #begin-stage .stats { grid-auto-rows:max-content; }
+#begin .list { overflow:visible; }
+#begin #draw.draw-a { box-sizing:border-box; grid-template-columns:repeat(2,minmax(0,1fr)); grid-template-rows:repeat(2,minmax(0,1fr)); padding:4px; overflow:visible; }
+#begin .card-a { min-width:0; min-height:0; }
+#begin .card-a:hover { transform:none; }
+#begin .card-a[aria-pressed="true"] { border-color:#f0c560; box-shadow:inset 0 0 0 1px #f0c560, 0 0 6px #f0c56099; }
+#begin .card-a .ca-fig { max-width:100%; object-fit:contain; }
+@media (max-height:560px) and (max-width:1000px) {
+  #begin .roster { grid-template-columns:minmax(0,.83fr) minmax(0,1.17fr)!important; gap:10px!important; }
+  #begin #begin-stage .stats { padding-right:3px; }
+}
+/* Scale the complete promotion tree uniformly; never flex-shrink the individual plaques. */
+:is(#codex-body.units,#tree-body) .br, :is(#codex-body.units,#tree-body) .kids { flex:0 0 auto; width:max-content; }
+:is(#codex-body.units,#tree-body) .tnode { flex:0 0 auto; box-sizing:border-box; }
+:is(#codex-body.units,#tree-body) .tnode:not(.foe-node) {
+  width:146px; min-height:58px; height:auto; grid-template-columns:34px minmax(0,1fr); grid-template-rows:auto auto;
+  align-content:center; padding:6px 11px 6px 9px; column-gap:8px; row-gap:3px;
+}
+:is(#codex-body.units,#tree-body) .tnode:not(.foe-node) img {
+  grid-column:1; grid-row:1 / span 2; width:30px; height:30px; max-width:100%; aspect-ratio:1;
+  object-fit:contain; justify-self:center; align-self:center; margin:0;
+}
+:is(#codex-body.units,#tree-body) .tnode:not(.foe-node) :is(b,small) {
+  display:block; grid-column:2; min-width:0; max-width:100%; white-space:normal; overflow-wrap:anywhere; line-height:1.16;
+}
+#codex-body.units .tree { box-sizing:border-box; padding:8px; min-width:0; align-items:safe center; justify-content:safe center; overflow:visible!important; }
+#codex-body.units .tree .kids, #tree-body .kids { gap:7px; }
+@media (max-height:500px) {
+  #codex #codex-tabs { gap:4px; }
+  #codex #codex-tabs button { min-width:64px; min-height:34px; padding:2px 7px; font-size:12px; }
+  #codex #codex-sub { gap:4px; min-height:0; }
+  #codex #codex-sub button:has(> img.tab-crest) { min-width:0; min-height:0; height:clamp(30px,10vh,40px); padding:3px 9px; gap:6px; font-size:clamp(10px,1.5vw,13px); }
+  #codex #codex-sub img.tab-crest { width:24px; height:24px; flex:0 0 24px; object-fit:contain; }
+}

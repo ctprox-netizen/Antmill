@@ -2,6 +2,11 @@
 export interface PatchNote { v: string; d: string; items: string[] } // d: the day it shipped (KST, YYYY-MM-DD): the notes are tabbed by day
 
 export const PATCH_NOTES: PatchNote[] = [
+  { v: '0.182.6', d: '2026-12-18', items: [
+    '상륙 전 부대 편성에서 장수 이름과 능력치 겹침, 선택 카드 테두리 잘림 수정. 전투 이력은 스크롤하여 확인.',
+    '도감과 승급 트리의 병종 카드·모델 비율 및 모바일 팩션 버튼 배치 개선.',
+    '해안 병종을 기존 코드 기반 로우폴리 모델로 통일. Tripo GLB 및 목 리깅 시험 파일은 보관하고 로딩 중단.',
+  ] },
   { v: '0.182.5', d: '2026-12-18', items: [
     '해안 징집병 1종의 머리·몸통 사이에 2개 뼈와 가중치가 적용된 목 연결 메시를 시험 적용. 기존 모델·전투 동작 유지.',
   ] },
