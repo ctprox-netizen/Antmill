@@ -1564,8 +1564,8 @@ function inReach(u: Unit, o: Unit, b: Battle) {
 }
 
 /** Read-only lookahead for animation; never starts an attack or changes the cooldown. */
-export function attackAnticipation(b: Battle, u: Unit): boolean | null {
-  if (u.cd < 0 || u.cd > .3 || u.fallen || u.rising > 0 || u.stun > 0 ||
+export function attackAnticipation(b: Battle, u: Unit, window = .3): boolean | null {
+  if (u.cd < 0 || u.cd > window || u.fallen || u.rising > 0 || u.stun > 0 ||
       u.citadelSwap || u.flee || (u.side === 'ally' && u.march && !u.amove) ||
       u.gen || u.band !== undefined || (u.backUntil ?? 0) > b.t) return null;
   const foe = u.foe;

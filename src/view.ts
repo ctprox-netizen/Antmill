@@ -684,7 +684,7 @@ export class View {
       const foe = u.foe && !u.foe.fallen ? u.foe : null;
       const fighting = !!foe && Math.hypot(foe.x - u.x, foe.z - u.z) < UNITS[u.kind].range + 1.2;
       if (hasSwordSwap(u.kind)) v.fig.setCitadelWeapon(citadelWeaponBlend(u, b.t));
-      const anticipation = !v.running && !landing ? attackAnticipation(b, u) : null;
+      const anticipation = !v.running && !landing ? attackAnticipation(b, u, v.fig.anticipationWindow) : null;
       if (anticipation === null) v.fig.cancelPreparation();
       else v.fig.prepare(u.cd, anticipation);
       v.fig.update(dt, (v.running && u.rising <= 0) || landing, fighting);
