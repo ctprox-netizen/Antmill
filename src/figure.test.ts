@@ -1,0 +1,76 @@
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+import { Figure } from './figure.ts';
+import { UNITS, type UnitKind } from './data.ts';
+import { attackAnticipation, startBattle, type Unit } from './battle.ts';
+import { makeIsland } from './island.ts';
+import { newArmy } from './army.ts';
+
+test('procedural infantry has independent feet and head, and gait settles when stopped', () => {
+  const f = new Figure('conscript');
+  const right = f.root.getObjectByName('right-hip')!, left = f.root.getObjectByName('left-hip')!;
+  assert.ok(right && left && f.root.getObjectByName('head-joint'));
+  for (let i = 0; i < 10; i++) f.update(.016, true);
+  assert.ok(Math.abs(right.rotation.x) > .05);
+  assert.ok(Math.abs(right.rotation.x + left.rotation.x) < .001);
+  const atStop = right.rotation.x;
+  f.update(.016, false);
+  assert.ok(Math.abs(right.rotation.x - atStop) < .23);
+  for (let i = 0; i < 60; i++) f.update(.016, false);
+  assert.ok(Math.abs(right.rotation.x) < .01);
+  f.dispose();
+});
+test('contact consumes the anticipated move without replaying the wind-up; previews retain it', () => {
+  const f = new Figure('spearman');
+  f.prepare(.08, false);
+  const style = f.attackStyle;
+  const before = f.busy;
+  assert.ok(style && before > 0);
+  f.attack(true);
+  assert.equal(f.attackStyle, style);
+  assert.ok(f.busy < before);
+  const contact = f.busy;
+  f.update(.016, false, true);
+  assert.equal(f.busy, contact);
+  for (let i = 0; i < 60; i++) f.update(.016, false);
+  assert.equal(f.attackStyle, null);
+  f.attack();
+  assert.ok(f.busy > contact);
+  f.dispose();
+});
+test('javelin vanishes at release and returns after recovery', () => {
+  const f = new Figure('javelineer');
+  const j = f.root.getObjectByName('held-javelin')!;
+  assert.ok(j.visible);
+  f.shoot(true); f.update(.016, false, true);
+  assert.equal(j.visible, false);
+  for (let i = 0; i < 90; i++) f.update(.016, false);
+  assert.equal(j.visible, true);
+  f.dispose();
+});
+test('every procedural unit animates and falls with finite transforms', () => {
+  for (const kind of Object.keys(UNITS) as UnitKind[]) {
+    const f = new Figure(kind);
+    f.update(.05, true); f.update(.05, false, true);
+    f.attack(); for (let i = 0; i < 15; i++) f.update(.05, false, true);
+    if (UNITS[kind].ranged) { f.shoot(); for (let i = 0; i < 15; i++) f.update(.05, false, true); }
+    f.hurt(true); f.update(.05, false); f.fall();
+    for (let i = 0; i < 12; i++) f.update(.05, false);
+    f.root.updateMatrixWorld(true);
+    f.root.traverse(o => assert.ok(o.matrixWorld.elements.every(Number.isFinite), kind));
+    f.dispose();
+  }
+});
+test('anticipation is read-only and respects retreat, stun and weapon swap', () => {
+  const b = startBattle(makeIsland(3), newArmy(1, ['spearman'], 3), 3);
+  const u = b.units.find(x => x.kind === 'spearman')!;
+  const foe: Unit = { ...u, id: 999, side: 'enemy', x: u.x + .1, fallen: false, rising: 0 };
+  u.foe = foe; u.cd = .12; u.stun = 0; u.rising = 0; u.march = false;
+  const events = b.events.length;
+  assert.equal(attackAnticipation(b, u), false);
+  assert.equal(u.cd, .12); assert.equal(b.events.length, events);
+  u.march = true; u.amove = false; assert.equal(attackAnticipation(b, u), null);
+  u.march = false; u.stun = .1; assert.equal(attackAnticipation(b, u), null);
+  u.stun = 0; u.citadelSwap = { toSword: true, start: 0, end: 1 };
+  assert.equal(attackAnticipation(b, u), null);
+});
