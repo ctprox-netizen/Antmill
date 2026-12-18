@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { newArmy } from './army.ts';
 import { makeIsland, makeContinentalBattlefield, propAt } from './island.ts';
-import { startBattle, step, tileAt, order, modeState, holdGround, stop, hurt, attack, mountedCharging, recordMountedStep, type Unit } from './battle.ts';
+import { startBattle, step, tileAt, order, modeState, holdGround, stop, hurt, attack, mountedCharging, recordMountedStep, separate, type Unit } from './battle.ts';
 import { BATTLE, UNITS, MORALE, codexRealmOrder, codexOriginOrder } from './data.ts';
 import { toWorld, dist } from './hex.ts';
 
@@ -561,4 +561,25 @@ test('southern seal and boss reinforcements use walking entry instead of boats',
  assert.ok(b.events.some(e=>e.type==='boss'&&e.move==='horn'));
  assert.ok(b.units.some(u=>u.side==='enemy'&&u.entryWalk));
  assert.ok(!b.events.some(e=>e.type==='land'||e.type==='boss'&&e.move==='ships'));
+});
+
+test('spatial collision broad phase preserves ordered contacts, shoves and obstacle separation for 150 units', () => {
+  function fixture() {
+    const b = startBattle(makeContinentalBattlefield(819, 'coast', undefined, false, 'white'), newArmy(1, ['spearman'], 819), 819);
+    const template = b.units.find(u => !u.hero)!;
+    const tiles = [...b.island.tiles.values()].filter(t => !t.wall && t.ramp < 0).slice(20, 50);
+    b.units = Array.from({ length: 150 }, (_, i) => {
+      const tile = tiles[i % tiles.length], c = toWorld(tile), shift = Math.floor(i / tiles.length);
+      return { ...template, id: 1000 + i, hero: false, side: i % 2 ? 'ally' : 'enemy', x: c.x + shift * .11, z: c.z - shift * .10, tile, foe: null, kv: undefined, shover: undefined, rising: 0, fallen: false };
+    });
+    return b;
+  }
+  const reference = fixture(), indexed = fixture();
+  const pace = (b: ReturnType<typeof fixture>) => new Map(b.units.map((u, i) => [u, [i % 3 - 1, i % 5 - 2] as const]));
+  const state = (b: ReturnType<typeof fixture>) => b.units.map(u => [u.id, u.x, u.z, u.tile.q, u.tile.r, u.kv, u.shover?.id]);
+  for (let i = 0; i < 3; i++) {
+    separate(reference, pace(reference), Infinity);
+    separate(indexed, pace(indexed));
+    assert.deepEqual(state(indexed), state(reference));
+  }
 });

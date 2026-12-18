@@ -7476,3 +7476,8 @@ img { -webkit-user-drag:none; user-select:none; }
 .wave-warn { gap: 7px; padding: 6px 13px; border: 2px solid #f3a066; border-radius: 6px; background: rgba(47,18,12,.95); color:#fff1d6; font: 800 clamp(15px,2.4vw,19px)/1.25 system-ui,sans-serif; box-shadow: 0 2px 7px #0009; }
 .wave-warn i { font-size: 17px; color: #ff9e6a; }
 .dismiss-row { display:flex; justify-content:flex-end; margin-top:8px; } .dismiss-soldier { color:#ecad9c; border:1px solid #a76b5c; font-size:12px; padding:5px 13px; }
+
+
+/* Optional battle diagnostics: non-interactive, lightweight and readable over terrain. */
+#perf-stats { position: absolute; left: 12px; top: max(78px, calc(env(safe-area-inset-top) + 70px)); z-index: 5; white-space: pre; font: 11px/1.45 monospace; color: #f5edcf; background: rgba(18,17,14,.84); border: 1px solid #a88b55; padding: 6px 8px; border-radius: 4px; pointer-events: none; }
+@media (max-width: 700px) { #perf-stats { top: max(106px, calc(env(safe-area-inset-top) + 96px)); font-size: 10px; } }

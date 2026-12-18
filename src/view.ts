@@ -83,7 +83,8 @@ export class View {
   /** 북방: each landing's longship, out of sight until its first band sails in (t: seconds into sailing in, or -1). */
   private ships: { g: THREE.Group; x: number; z: number; dx: number; dz: number; S: number; t: number; sail: number }[] = [];
   private seals: { fill: THREE.Mesh; rim: THREE.Mesh; done: boolean }[] = []; // 무덤 봉인: a gold disc fills each grave as it is shut
-  private ground: THREE.Mesh | null = null;
+  private ground: THREE.Object3D | null = null;
+  private readonly sun: THREE.DirectionalLight;
   private fog = new THREE.Group();
   private fogTarget = 0;
   private bolts: { mesh: THREE.Mesh; from: THREE.Vector3; to: THREE.Vector3; t: number; arc: number; dur: number; shooterId: number; targetId: number; finisherCandidate?: boolean; finisher?: boolean }[] = [];
@@ -92,6 +93,23 @@ export class View {
   /** Set by main: the battle sound bus, or null when there is none yet or the sound is off. */
   audioOut: () => { ctx: AudioContext; out: AudioNode } | null = () => null;
   private dusts: { mesh: THREE.Mesh; velocity: THREE.Vector3; life: number; max: number; floor: number }[] = [];
+  private dustPool: THREE.Mesh<THREE.IcosahedronGeometry, THREE.MeshBasicMaterial>[] = [];
+  private bitPool: THREE.Mesh[] = [];
+  private takeDust(color: string, opacity: number) {
+    const mesh = this.dustPool.pop() ?? new THREE.Mesh(DUST_GEO, new THREE.MeshBasicMaterial({ transparent: true, depthWrite: false }));
+    mesh.material.color.set(color); mesh.material.opacity = opacity;
+    mesh.rotation.set(0, 0, 0);
+    return mesh;
+  }
+  private releaseDust(mesh: THREE.Mesh) {
+    this.scene.remove(mesh);
+    if (this.dustPool.length < 80) this.dustPool.push(mesh as THREE.Mesh<THREE.IcosahedronGeometry, THREE.MeshBasicMaterial>);
+    else (mesh.material as THREE.Material).dispose();
+  }
+  private releaseBit(mesh: THREE.Mesh) {
+    this.scene.remove(mesh);
+    if (this.bitPool.length < 256) this.bitPool.push(mesh);
+  }
   private dustClock = 0;
   private dustCursor = 0;
   private shake = 0;
@@ -133,7 +151,7 @@ export class View {
     this.scene.fog = new THREE.Fog(HAZE, 36, 72);
     this.scene.background = HAZE;
     this.scene.add(new THREE.HemisphereLight('#fff6ea', '#a49cb4', 2.2)); // a strong soft sky; shade turns a little violet
-    const sun = new THREE.DirectionalLight('#ffe9d2', 1.1);
+    const sun = this.sun = new THREE.DirectionalLight('#ffe9d2', 1.1);
     sun.position.set(-12, 24, 10);
     sun.castShadow = true;
     sun.shadow.mapSize.set(2048, 2048);
@@ -148,6 +166,19 @@ export class View {
     this.camera.near = -100;
     this.camera.far = 200;
     this.camera.zoom = 1;
+  }
+
+  /** Only explicit graphics settings change the render buffer or shadows; the tactical grid never changes. */
+  setQuality(pixelCap: number, shadowSize: number) {
+    const ratio = Math.min(devicePixelRatio, pixelCap);
+    if (this.renderer.getPixelRatio() !== ratio) {
+      this.renderer.setPixelRatio(ratio); this.resize();
+    }
+    if (this.sun.shadow.mapSize.x !== shadowSize) {
+      this.sun.shadow.map?.dispose(); this.sun.shadow.map = null;
+      this.sun.shadow.mapSize.set(shadowSize, shadowSize);
+      this.sun.shadow.needsUpdate = true;
+    }
   }
 
   resize() {
@@ -212,7 +243,7 @@ export class View {
     this.aiming = false;
     for (const p of this.pops) p.el.remove();
     this.pops = [];
-    for (const p of this.bits) this.scene.remove(p.m);
+    for (const p of this.bits) this.releaseBit(p.m);
     this.bits = [];
     // Projectiles live in the scene (not the battle world): remove and dispose them on every battle reset.
     for (const bolt of this.bolts) {
@@ -224,7 +255,7 @@ export class View {
     this.bolts = [];
     for (const p of this.trails) { this.scene.remove(p.mesh); p.mesh.geometry.dispose(); (p.mesh.material as THREE.Material).dispose(); }
     this.trails = [];
-    for (const p of this.dusts) { this.scene.remove(p.mesh); (p.mesh.material as THREE.Material).dispose(); }
+    for (const p of this.dusts) this.releaseDust(p.mesh);
     this.dusts = [];
     this.dustClock = 0;
     this.dustCursor = 0;
@@ -331,7 +362,8 @@ export class View {
       for (const m of swaying(this.assets.nature, puts, { treeBirch: 0.22, treeOak: 0.14, treeRound: 0.16, treePair: 0.16, treePine: 0.12, treeFir: 0.1 }, true)) this.world.add(m);
       for (const m of swaying(this.assets.nature, rocks, {}, true)) this.world.add(m);
     }
-    this.ground = terrain(b.island, b.realm);
+    const land = terrain(b.island, b.realm);
+    this.ground = b.island.continental ? chunkTerrain(land) : land;
     const cold = b.realm === 'north';
     this.world.add(this.ground, mudPools(b.island), ...buildings(b.island, this.assets.build, b.realm));
     { // 식물: where nothing else stands, off the cliffs and slopes and clear of the trees
@@ -719,7 +751,7 @@ export class View {
     for (const v of this.units.values()) {
       if (!mountedCharging(v.unit) || Math.random() > dt * 22 || this.dusts.length > 70) continue;
       const u = v.unit, back = new THREE.Vector3(-Math.sin(u.facing), 0, -Math.cos(u.facing));
-      const mesh = new THREE.Mesh(DUST_GEO, new THREE.MeshBasicMaterial({ color: '#b9a17b', transparent: true, opacity: 0.34, depthWrite: false }));
+      const mesh = this.takeDust('#b9a17b', 0.34);
       mesh.position.set(u.x, v.y + 0.06, u.z).addScaledVector(back, 0.45 + Math.random() * 0.2);
       mesh.scale.set(0.8, 0.45, 0.8);
       this.scene.add(mesh);
@@ -737,8 +769,7 @@ export class View {
           const v = movers[(this.dustCursor + i) % movers.length], u = v.unit;
           const back = new THREE.Vector3(-Math.sin(u.facing), 0, -Math.cos(u.facing));
           const at = new THREE.Vector3(u.x, v.y + 0.045, u.z).addScaledVector(back, 0.22);
-          const material = new THREE.MeshBasicMaterial({ color: '#bca889', transparent: true, opacity: 0.24, depthWrite: false });
-          const mesh = new THREE.Mesh(DUST_GEO, material);
+          const mesh = this.takeDust('#bca889', 0.24);
           mesh.position.copy(at);
           mesh.scale.set(0.55, 0.32, 0.55);
           this.scene.add(mesh);
@@ -757,7 +788,7 @@ export class View {
       const k = Math.min(1, p.life / p.max);
       p.mesh.scale.set(0.55 + k * 0.85, 0.32 + k * 0.28, 0.55 + k * 0.85);
       (p.mesh.material as THREE.MeshBasicMaterial).opacity = 0.24 * (1 - k);
-      if (p.life >= p.max) { this.scene.remove(p.mesh); (p.mesh.material as THREE.Material).dispose(); }
+      if (p.life >= p.max) this.releaseDust(p.mesh);
     }
     this.dusts = this.dusts.filter((p) => p.life < p.max);
 
@@ -807,7 +838,7 @@ export class View {
       if (p.m.position.y < p.floor) { p.m.position.y = p.floor; p.v.set(p.v.x * 0.4, Math.abs(p.v.y) * 0.25, p.v.z * 0.4); p.spin.multiplyScalar(0.5); }
       p.m.rotation.x += p.spin.x * dt; p.m.rotation.z += p.spin.z * dt;
       p.m.scale.setScalar(p.size * Math.max(0.01, 1 - Math.max(0, p.life - p.max * 0.6) / (p.max * 0.4)));
-      if (p.life >= p.max) this.scene.remove(p.m);
+      if (p.life >= p.max) this.releaseBit(p.m);
     }
     this.bits = this.bits.filter((p) => p.life < p.max);
 
@@ -1497,7 +1528,8 @@ export class View {
     let mat = BIT_MATS.get(color);
     if (!mat) { mat = new THREE.MeshLambertMaterial({ color, emissive: color === '#fff2b0' ? '#ffb030' : '#000000' }); BIT_MATS.set(color, mat); }
     for (let i = 0; i < n; i++) {
-      const m = new THREE.Mesh(BIT, mat);
+      const m = this.bitPool.pop() ?? new THREE.Mesh(BIT, mat);
+      m.material = mat; m.rotation.set(0, 0, 0); m.scale.setScalar(1);
       m.position.copy(at);
       const a = Math.random() * Math.PI * 2, up = 0.5 + Math.random();
       const v = new THREE.Vector3(Math.sin(a), up, Math.cos(a)).multiplyScalar(speed * (0.5 + Math.random() * 0.5));
@@ -1513,7 +1545,7 @@ export class View {
     const ndc = new THREE.Vector2(((clientX - r.left) / r.width) * 2 - 1, -((clientY - r.top) / r.height) * 2 + 1);
     const ray = new THREE.Raycaster();
     ray.setFromCamera(ndc, this.camera);
-    const hit = this.ground && ray.intersectObject(this.ground, false)[0];
+    const hit = this.ground && ray.intersectObject(this.ground, true)[0];
     const tile = hit && this.b!.island.tiles.get(key(fromWorld(hit.point.x, hit.point.z)));
     return hit && tile ? { tile, x: hit.point.x, z: hit.point.z } : null;
   }
@@ -2106,6 +2138,35 @@ diffuseColor.rgb *= mix(vec3(1.0), painted, groundOn);`);
   const mesh = new THREE.Mesh(geo, mat);
   mesh.receiveShadow = true;
   return mesh;
+}
+
+/** Preserve every terrain vertex, normal, shader and triangle. Partition only the
+ * indices so WebGL can frustum-cull unseen land and raycasts skip unrelated patches. */
+function chunkTerrain(mesh: THREE.Mesh<THREE.BufferGeometry, THREE.MeshLambertMaterial>) {
+  const source = mesh.geometry, pos = source.getAttribute('position'), index = source.getIndex()!;
+  const stride = Math.round(Math.sqrt(pos.count)), seg = stride - 1, size = 80;
+  const group = new THREE.Group(), p = new THREE.Vector3();
+  for (let z = 0; z < seg; z += size) for (let x = 0; x < seg; x += size) {
+    const endX = Math.min(seg, x + size), endZ = Math.min(seg, z + size);
+    const geo = new THREE.BufferGeometry(), bounds = new THREE.Box3();
+    for (const name of Object.keys(source.attributes)) geo.setAttribute(name, source.getAttribute(name));
+    const indices = new Uint32Array((endX - x) * (endZ - z) * 6);
+    let offset = 0;
+    for (let row = z; row < endZ; row++) {
+      const start = (row * seg + x) * 6, count = (endX - x) * 6;
+      for (let n = 0; n < count; n++) indices[offset++] = index.getX(start + n);
+    }
+    for (let row = z; row <= endZ; row++) for (let col = x; col <= endX; col++) {
+      p.fromBufferAttribute(pos, row * stride + col); bounds.expandByPoint(p);
+    }
+    geo.setIndex(new THREE.BufferAttribute(indices, 1));
+    geo.boundingBox = bounds; geo.boundingSphere = bounds.getBoundingSphere(new THREE.Sphere());
+    const part = new THREE.Mesh(geo, mesh.material);
+    part.receiveShadow = mesh.receiveShadow; group.add(part);
+  }
+  // Source was never rendered; its attributes are owned by the new chunks now.
+  source.dispose();
+  return group;
 }
 
 export const kindName = (k: UnitKind) => UNITS[k].name;

@@ -2032,13 +2032,46 @@ function drift(b: Battle, dt: number) {
 
 /** Units push each other apart, and off trees. A unit busy fighting gives less ground.
  *  Bodies meeting fast (a shove, a rider at the gallop into the other side) knock each other on, by weight. */
-function separate(b: Battle, pace?: Map<Unit, readonly [number, number]>) {
+export function separate(b: Battle, pace?: Map<Unit, readonly [number, number]>, gridThreshold = 128) {
   const r = BATTLE.unitRadius * 2, rSq = r * r;
   const live = b.units.filter((u) => alive(u) && u.rising <= 0);
   const firm = new Map(live.map((u) => [u, u.foe && alive(u.foe) && inReach(u, u.foe, b) ? BATTLE.engagedGive : 0.65]));
+  // For large armies, index moving bodies by nearby cells. Query the lowest
+  // remaining index after each shove, so contact order and same-step chain reactions
+  // are identical to the original nested loop. Small fights avoid index overhead.
+  const cellSize = r * 2;
+  const buckets = live.length >= gridThreshold ? new Map<number, Set<number>>() : null;
+  const cells: number[] = [];
+  // World coordinates fit in a few dozen cells; a wide numeric stride avoids per-query string allocation.
+  const cellKey = (x: number, z: number) => Math.floor(x / cellSize) * 65536 + Math.floor(z / cellSize);
+  const updateCell = (i: number) => {
+    if (!buckets) return;
+    const u = live[i], next = cellKey(u.x, u.z), old = cells[i];
+    if (next === old) return;
+    if (old !== undefined) { const bucket = buckets.get(old)!; bucket.delete(i); if (!bucket.size) buckets.delete(old); }
+    let bucket = buckets.get(next);
+    if (!bucket) buckets.set(next, bucket = new Set());
+    bucket.add(i); cells[i] = next;
+  };
+  if (buckets) for (let i = 0; i < live.length; i++) updateCell(i);
+  const nextContact = (a: Unit, from: number) => {
+    if (!buckets) return from;
+    let best = live.length;
+    for (let x = Math.floor((a.x - r) / cellSize); x <= Math.floor((a.x + r) / cellSize); x++)
+      for (let z = Math.floor((a.z - r) / cellSize); z <= Math.floor((a.z + r) / cellSize); z++) {
+        const bucket = buckets.get(x * 65536 + z);
+        if (!bucket) continue;
+        for (const j of bucket) {
+          if (j < from || j >= best) continue;
+          const o = live[j], dx = o.x - a.x, dz = o.z - a.z;
+          if (dx * dx + dz * dz <= rSq) best = j;
+        }
+      }
+    return best;
+  };
   for (let pass = 0; pass < 2; pass++) for (let i = 0; i < live.length; i++) { // a second pass for pairs a cliff kept from parting
     const a = live[i];
-    for (let j = i + 1; j < live.length; j++) {
+    for (let j = buckets ? nextContact(a, i + 1) : i + 1; j < live.length; j = buckets ? nextContact(a, j + 1) : j + 1) {
       const o = live[j];
       const dx = o.x - a.x, dz = o.z - a.z;
       // Most pairs are nowhere near each other. Keep the original exact distance for contacts.
@@ -2061,12 +2094,14 @@ function separate(b: Battle, pace?: Map<Unit, readonly [number, number]>) {
       place(b, a, a.x - nx * overlap * (wa / sum), a.z - nz * overlap * (wa / sum));
       const left = overlap - ((ax - a.x) * nx + (az - a.z) * nz); // what a could not give, o gives
       place(b, o, o.x + nx * left, o.z + nz * left);
+      if (buckets) { updateCell(i); updateCell(j); }
     }
     for (const c of a.ghost ? [] : solidsNear(b, a.x, a.z)) {
       const dx = a.x - c.x, dz = a.z - c.z, d = Math.hypot(dx, dz);
       const min = c.r + BATTLE.unitRadius;
       if (d < min) place(b, a, c.x + (d ? dx / d : 1) * min, c.z + (d ? dz / d : 0) * min);
     }
+    if (buckets) updateCell(i);
   }
 }
 

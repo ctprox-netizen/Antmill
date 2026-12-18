@@ -3,7 +3,7 @@ import qrcode from 'qrcode-generator';
 import { registerSW } from 'virtual:pwa-register';
 import { PATCH_NOTES } from './patchnotes';
 import { codexOriginOrder, codexRealmOrder, realmsForChapter, inlandRealm, BOSS_MOVES, isHouse, houseOf, bossKit, FOE_KIT, FOE_TREES, foePower, treeKind, foeRealm as kindRealm, type Realm, GENERAL, JARL, HERO_LOOKS, BATTLE, COUNTERS, SHORT, type GoalKind, type EliteKind, CAMP, CAMPAIGN, HUTS, ELITES, EVENTS, FORMATIONS, FORMATION_LIST, FORMATION_KEYS, GOALS, GOAL, MODES, MORALE, REP, type Formation, type Origin, FIELDS, FIELD_LIST, musterFor, foeTiers, lineup, HERO_LEVEL, FOES, ORIGINS, PEOPLES, capsAt, growthStep, PERKS, PERK_LEVELS, HERO_PERKS, PROMOTIONS, REALMS, RELICS, RELIC_DROP, RELIC_LIST, ROUTE, UNITS, MASTERY, finalKind, promoteCost, type Field, type Perk, type RelicId, type UnitKind } from './data.ts';
-import { makeIsland } from './island.ts';
+import { makeContinentalBattlefield, makeIsland } from './island.ts';
 import {
   HERO_POOL, campaignWon, canHire, heroPower, heroesLeft, hire, joinHero, learn, newArmy, nextChapter, perkChoice, promote, promotions, nextXp, randomBand, soldierLabel,
   rollStart, settle, capsOf, canChoose, makeCamp, meet, rankOf, repOf, type Army, type Hero, armyCap, choose, fits, hireCost, price, wares,
@@ -367,6 +367,28 @@ for (const b of $('glow-pick').querySelectorAll<HTMLElement>('button')) b.onclic
   try { localStorage.setItem('isles-hitglow', HIT_GLOW.on ? '1' : '0'); } catch { /* storage blocked: this visit only */ }
   glowPick();
 };
+// Existing graphics quality remains the default. Automatic resolution is opt-in.
+type GraphicsQuality = 'auto' | 'low' | 'standard' | 'high';
+const qualityValues: GraphicsQuality[] = ['auto', 'low', 'standard', 'high'];
+const savedQuality = localStorage.getItem('isles-quality') as GraphicsQuality;
+let quality: GraphicsQuality = qualityValues.includes(savedQuality) ? savedQuality : 'high';
+let autoCap = Math.min(devicePixelRatio, 2), autoChangedAt = 0;
+const perfEnabled = $<HTMLInputElement>('perf-enabled');
+perfEnabled.checked = localStorage.getItem('isles-perf') === '1';
+const qualityPick = () => {
+  for (const b of $('quality-pick').querySelectorAll<HTMLElement>('button')) b.setAttribute('aria-checked', String(b.dataset.quality === quality));
+  view.setQuality(quality === 'low' ? 1 : quality === 'standard' ? 1.5 : quality === 'auto' ? autoCap : 2, quality === 'low' ? 1024 : 2048);
+};
+for (const b of $('quality-pick').querySelectorAll<HTMLElement>('button')) b.onclick = () => {
+  quality = b.dataset.quality as GraphicsQuality; autoCap = Math.min(devicePixelRatio, 2); autoChangedAt = performance.now();
+  try { localStorage.setItem('isles-quality', quality); } catch { /* visit only */ }
+  qualityPick();
+};
+perfEnabled.onchange = () => {
+  try { localStorage.setItem('isles-perf', perfEnabled.checked ? '1' : '0'); } catch { /* visit only */ }
+  if (!perfEnabled.checked) $('perf-stats').hidden = true;
+};
+qualityPick();
 // The Windows app's screen: fullscreen, or a window of one of three sizes (설정 화면 모드); the pointer is always held
 // inside the game. A size is in screen pixels, kept within the monitor, and the window is centred on it
 const WIN_MODES = ['full', '1280x720', '1600x900', '1920x1080'] as const;
@@ -882,6 +904,12 @@ function renderCodex() {
   $('codex-body').scrollTop = 0;
 }
 const here = (): Place | null => (army.route.row < 0 ? null : army.route.rows[army.route.row][army.route.col]);
+function campaignIsland() {
+  const realm = realmOf(army.route), field = here()?.field ?? 'coast', mode = here()?.mode, boss = here()?.type === 'boss';
+  // The simulation previously discarded a generated coastal map in non-boss inland battles.
+  return inlandRealm(realm) ? makeContinentalBattlefield(islandSeed(), field, mode, boss, realm)
+    : makeIsland(islandSeed(), field, army.developerMode ? routeStage(army.route) <= 3 : army.island <= 3, REALMS[realm].landing, mode, boss ? realm : undefined);
+}
 /** The dead a place on the map will send, fixed from the start: scouted at the fork, met in the fight. */
 const hostAt = (row: number, col: number): Host | null => {
   const p = army.route.rows[row]?.[col];
@@ -2020,10 +2048,7 @@ function showSetup(battleNext: boolean) {
   fighting = false;
   picked = null;
   beforeBattle = battleNext;
-  if (battleNext) {
-    battle = startBattle(makeIsland(islandSeed(), here()?.field ?? 'coast', routeStage(army.route) <= 3, REALMS[realmOf(army.route)].landing, here()?.mode, here()?.type === 'boss' ? (realmOf(army.route)) : undefined), army, islandSeed(), here()?.type === 'boss', here()?.elite ?? here()?.type === 'elite', here()?.goal, hostHere() ?? undefined, here()?.mode);
-    view.show(battle);
-  }
+  // The roster hides the battle canvas; construct the battlefield only when combat actually starts.
   show('setup');
   renderSetup();
 }
@@ -2038,7 +2063,7 @@ $('tree-btn').onclick = () => {
   show('tree');
   renderTree();
 };
-const backToRoster = () => { show('setup'); renderSetup(); }; // not showSetup: that would set up the battle again
+const backToRoster = () => { show('setup'); renderSetup(); }; // preserve beforeBattle
 $('tree-close').onclick = () => { const back = treeBack; treeBack = null; if (back) return back(); if (treeFromTitle) show('title'); else backToRoster(); };
 function renderTree() {
   $('tree-tabs').replaceChildren(...originTabs(renderTree));
@@ -2450,7 +2475,7 @@ $('start').onclick = () => {
   beforeFight = freeze(army);
   attemptStart = army.runHistory?.elapsedMs ?? 0;
   $('retreat-flag').hidden = false;
-  battle = startBattle(makeIsland(islandSeed(), here()?.field ?? 'coast', army.developerMode ? routeStage(army.route) <= 3 : army.island <= 3, REALMS[realmOf(army.route)].landing, here()?.mode, here()?.type === 'boss' ? (realmOf(army.route)) : undefined), army, islandSeed(), here()?.type === 'boss', here()?.elite ?? here()?.type === 'elite', here()?.goal, hostHere() ?? undefined, here()?.mode);
+  battle = startBattle(campaignIsland(), army, islandSeed(), here()?.type === 'boss', here()?.elite ?? here()?.type === 'elite', here()?.goal, hostHere() ?? undefined, here()?.mode);
   view.show(battle);
   show('hud');
   hudRelics();
@@ -2809,7 +2834,9 @@ function startTest() {
   army.soldiers = testSetup.ally.flatMap(([kind, tier, n], i) => [...Array(n)].map(() => { const id = army.nextId++; tierOf.set(id, tier); return { id, kind, xp: 0, squad: Math.min(3, i + 1) }; }));
   const testRealm=testSetup.foe.length?kindRealm(testSetup.foe[0][0]):undefined;
   if(testRealm && inlandRealm(testRealm) && testSetup.foe.every(([k])=>kindRealm(k)===testRealm))army.route.realm=testRealm;
-  battle = startBattle(makeIsland(seed, testSetup.field ?? 'coast'), army, seed);
+  battle = startBattle(testRealm && inlandRealm(testRealm) && army.route.realm === testRealm
+    ? makeContinentalBattlefield(seed, testSetup.field ?? 'coast', undefined, false, testRealm)
+    : makeIsland(seed, testSetup.field ?? 'coast'), army, seed);
   // the dead on our side: as strong as they would rise at that tier
   for (const u of battle.units) if (u.side === 'ally' && FOE_KINDS.includes(u.kind)) {
     u.tier = tierOf.get(u.armyId) ?? 1;
@@ -2865,7 +2892,7 @@ $('retreat-restart').onclick = () => {
   army = thaw(beforeFight);
   attemptStart = army.runHistory?.elapsedMs ?? 0;
   chargeTold = false; throwTold = false;
-  battle = startBattle(makeIsland(islandSeed(), here()?.field ?? 'coast', army.developerMode ? routeStage(army.route) <= 3 : army.island <= 3, REALMS[realmOf(army.route)].landing, here()?.mode, here()?.type === 'boss' ? (realmOf(army.route)) : undefined), army, islandSeed(), here()?.type === 'boss', here()?.elite ?? here()?.type === 'elite', here()?.goal, hostHere() ?? undefined, here()?.mode);
+  battle = startBattle(campaignIsland(), army, islandSeed(), here()?.type === 'boss', here()?.elite ?? here()?.type === 'elite', here()?.goal, hostHere() ?? undefined, here()?.mode);
   view.show(battle);
   retreatMenu.hidden = true;
   show('hud');
@@ -3788,7 +3815,16 @@ function tellTactics() {
 }
 let chargeTold = false, throwTold = false; // the general's first charge of a battle gets a word of advice
 document.addEventListener('visibilitychange', () => { if (document.hidden && tracking() && ['map','village','setup','hud'].includes(runScreen)) keep(); });
+let perfBattle: Battle | null = null, perfFrames: number[] = [], perfSim = 0, perfView = 0, perfAt = 0, perfSpikes = 0;
 function frame(now: number) {
+  const collectPerf = fighting && !paused && !document.hidden && (perfEnabled.checked || quality === 'auto');
+  if ((!collectPerf && perfBattle !== null) || (collectPerf && perfBattle !== battle)) {
+    perfBattle = collectPerf ? battle : null;
+    perfFrames = []; perfSim = perfView = perfSpikes = 0; perfAt = now;
+    $('perf-stats').hidden = true;
+  }
+  const frameMs = now - last;
+  let simMs = 0;
   if (!fighting && !alwaysConfine && locked()) releasePointerLock();
   syncAppCursorGrab();
   if (tracking() && ['map','village','setup','tree','hud'].includes(runScreen) && !(runScreen === 'tree' && treeFromTitle) && !(fighting && paused) && !document.hidden && document.hasFocus()) {
@@ -3813,7 +3849,9 @@ function frame(now: number) {
     if (battle.phase === 'over' && (demoEnd += real) > 3) startTitleDemoBattle();
   }
   if (fighting) {
+    const simStart = collectPerf ? performance.now() : 0;
     step(battle, real * scale);
+    if (collectPerf) simMs = performance.now() - simStart;
     if (scale > 0) sfx.hooves(battle); // riders on the move: their hoofbeats
     for (const e of battle.events) {
       if (e.type === 'fog') toast(battle.boss && e.last ? `${bossName()} 출현` : `${realmNow().foe} 출현`);
@@ -3847,7 +3885,33 @@ function frame(now: number) {
     if (document.pointerLockElement) document.exitPointerLock(); // off the field the real pointer is back (fullscreen stays)
   }
   // The battle canvas is CSS-hidden during roster setup; render only its visible preview.
+  const viewStart = collectPerf ? performance.now() : 0;
   if (fighting || demo || $('setup').hidden) view.frame(real * (fighting ? scale : demo ? BATTLE.tempo * held : 1), real);
+  if (collectPerf && frameMs > 0 && frameMs < 1000) {
+    perfFrames.push(frameMs); perfSim += simMs; perfView += performance.now() - viewStart;
+    if (frameMs > 50) perfSpikes++;
+    if (now - perfAt >= 1000 && perfFrames.length) {
+      const n = perfFrames.length, mean = perfFrames.reduce((a, v) => a + v, 0) / n;
+      const draws = view.renderer.info.render, memory = view.renderer.info.memory;
+      const max = Math.max(...perfFrames);
+      const sorted = perfFrames.slice().sort((a, b) => a - b), p90 = sorted[Math.floor((n - 1) * .9)];
+      const stats = $('perf-stats');
+      stats.hidden = !perfEnabled.checked;
+      if (perfEnabled.checked) stats.textContent = `FPS ${Math.round(1000 / mean)} · 최저 ${Math.round(1000 / max)}
+전투 ${(perfSim / n).toFixed(1)} ms · 화면 CPU ${(perfView / n).toFixed(1)} ms
+병력 ${battle.units.filter(u => !u.fallen).length} · 드로우 ${draws.calls}
+삼각형 ${draws.triangles.toLocaleString()} · GPU 객체 G${memory.geometries}/T${memory.textures}
+50ms 초과 ${perfSpikes}회 · 해상도 ${view.renderer.getPixelRatio().toFixed(2)}×`;
+      // Never chase a single hitch. Auto mode reduces resolution only on sustained slow frames
+      // when simulation does not already dominate; it restores quality after stable headroom.
+      if (quality === 'auto' && now - autoChangedAt >= 5000) {
+        const next = mean > 23 && p90 > 25 && perfSim / n < 10 ? Math.max(.75, autoCap - .25)
+          : mean < 16 && p90 < 18 && now - autoChangedAt > 10000 ? Math.min(devicePixelRatio, 2, autoCap + .25) : autoCap;
+        if (next !== autoCap) { autoCap = next; autoChangedAt = now; qualityPick(); }
+      }
+      perfFrames = []; perfSim = perfView = perfSpikes = 0; perfAt = now;
+    }
+  }
   // Moving units, camera motion and screen changes can change the target without any mouse motion.
   if (!cursorUpdateQueued && hasMouse() && now - lastCursorUpdate >= 90 && (mouse.in || locked())) updateGameCursor();
   if (codexDetailClose || !$('begin').hidden || !$('setup').hidden) preview.frame(real);

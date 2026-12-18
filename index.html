@@ -99,6 +99,15 @@
       <button data-glow="on" role="radio"><b>붉은빛</b><small>맞은 병사가 잠깐 붉게 빛난다</small></button>
       <button data-glow="off" role="radio"><b>끄기</b><small>밀려나는 몸짓만 보인다</small></button>
     </div>
+    <h2 class="set-h">그래픽 품질</h2>
+    <div id="quality-pick" class="ui-pick" role="radiogroup" aria-label="그래픽 품질">
+      <button data-quality="auto" role="radio"><b>자동</b><small>프레임이 느려질 때 해상도를 조절</small></button>
+      <button data-quality="low" role="radio"><b>저사양</b><small>낮은 렌더 해상도 · 그림자</small></button>
+      <button data-quality="standard" role="radio"><b>표준</b><small>균형 잡힌 렌더 해상도</small></button>
+      <button data-quality="high" role="radio"><b>고품질</b><small>기존 그래픽 품질</small></button>
+    </div>
+    <label class="set-h" for="perf-enabled">전투 성능 표시</label>
+    <div class="settings-check"><input type="checkbox" id="perf-enabled" aria-label="전투 성능 표시"></div>
     <h2 class="set-h app-only" hidden>화면 모드</h2>
     <div id="win-pick" class="ui-pick app-only" role="radiogroup" aria-label="화면 모드" hidden>
       <button data-win="full" role="radio"><b>전체화면</b><small>화면 전체에 게임을 띄운다</small></button>
@@ -181,6 +190,7 @@
   <div id="vcursor" hidden><img id="vcursor-image" src="./assets/cursors/hourglass.png" alt="" /></div>
   <div id="hud" hidden>
     <div id="bars"></div>
+    <output id="perf-stats" aria-label="전투 성능" hidden></output>
     <div id="hero-panel"></div>
     <div class="top">
       <div id="wave" class="plate"><span class="shields"></span><span class="glass"><b></b></span><span class="skull"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2C6.5 2 3 5.8 3 10.5c0 2.8 1.3 4.6 3 5.7V20h3v-2h2v2h2v-2h2v2h3v-3.8c1.7-1.1 3-2.9 3-5.7C21 5.8 17.5 2 12 2z" fill="currentColor"/><circle cx="8.5" cy="11" r="2.2" class="hole"/><circle cx="15.5" cy="11" r="2.2" class="hole"/></svg><b></b></span><span class="morale" title="사기"><svg viewBox="0 0 24 24" preserveAspectRatio="xMidYMid meet" aria-hidden="true"><path d="M5 2v20" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/><path d="M6.5 3.5h13l-3.2 4.5 3.2 4.5h-13z" fill="currentColor" stroke="#6b451b" stroke-width=".7" stroke-linejoin="round"/></svg><i><s></s></i></span></div>
