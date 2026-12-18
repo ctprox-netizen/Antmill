@@ -7440,3 +7440,11 @@ img { -webkit-user-drag:none; user-select:none; }
 
 /* 백십자 산간 지도: terrain parchment placeholder until bespoke illustrations arrive. */
 #map[data-realm="white"] #route.route { background: linear-gradient(rgba(101,129,83,.17),rgba(83,102,60,.14)), url("/assets/map/background-west.webp") center / 100% 100% no-repeat, #dfd8b1; }
+
+/* A compact, always discoverable recovery guide above the reserve roster. */
+.recovery-help { display:flex; width:100%; min-height:28px; padding:3px 7px; margin:0 0 5px; gap:5px 12px; flex-wrap:wrap; justify-content:space-between; align-items:center; font-size:12px; border:1px solid var(--rim); border-radius:5px; color:var(--ink); background:var(--well); }
+.recovery-help small { color:var(--dim); font-size:11px; white-space:nowrap; }
+.recovery-help:hover { border-color:var(--hi); }
+.recovery-guide-rows { display:grid; gap:5px; text-align:left; margin:10px 0; }
+.recovery-guide-rows > div { display:flex; align-items:center; justify-content:space-between; gap:12px; padding:7px 9px; border-bottom:1px solid var(--rim); }
+.recovery-guide-rows b { color:var(--hi); white-space:nowrap; }

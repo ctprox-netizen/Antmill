@@ -1,7 +1,8 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { honorTitle, newArmy, recordBattleHistory, settle, promote, promotions, nextChapter, soldierLabel, VETERAN, awardVeteranNames } from './army.ts';
+import { honorTitle, newArmy, recordBattleHistory, settle, promote, promotions, nextChapter, soldierLabel, VETERAN, awardVeteranNames, recoveryRoll, makeCamp } from './army.ts';
 import { rng } from './hex.ts';
+import { CAMPAIGN } from './data.ts';
 import type { BattleResult } from './army.ts';
 
 const result = (won: boolean, xp: number[], kills: [number, number][], fallen: number[]): BattleResult => ({
@@ -202,4 +203,71 @@ test('history panel preserves hero and individual soldier records without alteri
   assert.ok(info.some(x=>x.label==='부상 / 회복'&&x.value==='1 / 1회'));
   assert.deepEqual(historyEntries(null),[]);
   assert.equal(JSON.stringify(army),before);
+});
+
+test('wounded soldiers and heroes heal after a won battle using their actual participation', () => {
+  const a = newArmy(1, ['conscript','conscript','conscript','conscript'], 1);
+  const [front, reserve, fresh, fallen] = a.soldiers;
+  const hero = a.heroes[0];
+  front.hurt = reserve.hurt = fallen.hurt = hero.hurt = true;
+  reserve.squad = 0; hero.squad = 0;
+  // Find a seed where all of the eligible rolls succeed; a new wound must not immediately heal.
+  while (recoveryRoll(a, front.id) >= .1 || recoveryRoll(a, reserve.id) >= .3
+      || recoveryRoll(a, hero.id) >= .3 || recoveryRoll(a, fresh.id) >= .1) a.seed++;
+  a.rand = () => .01; 
+  const r = settle(a, result(true,[front.id, fresh.id, fallen.id],[],[fresh.id,fallen.id]),false);
+  assert.equal(front.hurt, undefined);
+  assert.equal(reserve.hurt, undefined);
+  assert.equal(hero.hurt, undefined);
+  assert.equal(fresh.hurt,true);
+  assert.ok(!a.soldiers.includes(fallen));
+  assert.equal(front.history?.recoveries,1);
+  assert.equal(reserve.history?.recoveries,1);
+  assert.equal(hero.history?.recoveries,1);
+  assert.deepEqual(r.recoveryAttempts,{fought:1,reserve:2});
+  assert.equal(r.recovered.fought.length,1);
+  assert.equal(r.recovered.reserve.length,2);
+});
+test('recovery rates are independent, deterministic and do not consume campaign RNG', () => {
+  const a = newArmy(1,['conscript'],1), s=a.soldiers[0];
+  let fought=0,reserve=0;
+  for(let i=1;i<=5000;i++){
+    a.seed=i;
+    const x=recoveryRoll(a,s.id);
+    assert.equal(x,recoveryRoll(a,s.id));
+    fought+=Number(x<CAMPAIGN.recoveryFought);
+    reserve+=Number(x<CAMPAIGN.recoveryReserve);
+  }
+  assert.ok(fought>425 && fought<575,`10%: ${fought}`);
+  assert.ok(reserve>1375 && reserve<1625,`30%: ${reserve}`);
+  const b=newArmy(1,['conscript'],a.seed);
+  a.rand=rng(91);b.rand=rng(91);
+  s.hurt=true;
+  settle(a,result(true,[s.id],[],[]),false);
+  settle(b,result(true,[b.soldiers[0].id],[],[]),false);
+  assert.equal(a.rand(),b.rand());
+});
+test('defeat never heals; fallen heroes stay wounded; a failed recovery remains wounded',()=>{
+  const a=newArmy(1,['conscript','conscript'],2);
+  const [front,reserve]=a.soldiers,hero=a.heroes[0];
+  front.hurt=reserve.hurt=hero.hurt=true;reserve.squad=0;
+  const loss=settle(a,result(false,[front.id],[],[]),false);
+  assert.deepEqual(loss.recoveryAttempts,{fought:0,reserve:0});
+  assert.ok(front.hurt && reserve.hurt && hero.hurt);
+  while(recoveryRoll(a,front.id)<.1 || recoveryRoll(a,reserve.id)<.3) a.seed++;
+  const win=settle(a,{...result(true,[front.id],[],[]),heroKills:new Map([[hero.id,0]]),fallenHeroes:[hero.id]},false);
+  assert.deepEqual(win.recovered,{fought:[],reserve:[]});
+  assert.ok(front.hurt && reserve.hurt && hero.hurt);
+  assert.deepEqual(win.recoveryAttempts,{fought:1,reserve:1});
+});
+test('camp activity and chapter transition keep their original recovery rates and count in history',()=>{
+  const a=newArmy(1,['conscript','conscript'],7),[x,y]=a.soldiers;
+  x.hurt=y.hurt=true;
+  let roll=0;a.rand=()=>[.29,.30][roll++]??.9;
+  const camp={type:'camp' as const,stock:1,origin:null,field:null,lane:0,next:[]};
+  makeCamp(a,camp,0);
+  assert.equal(x.hurt,undefined);
+  assert.equal(y.hurt,true);
+  assert.equal(x.history?.recoveries,1);
+  nextChapter(a);assert.equal(y.hurt,undefined);assert.equal(y.history?.recoveries,1);
 });

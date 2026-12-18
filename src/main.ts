@@ -1741,7 +1741,7 @@ function showStop(p: Place, said = '') {
     $('village-hire').replaceChildren(scene,
       el('div', { className: 'camp-brief' },
         el('span', {}, '활동을 하나 선택하세요'),
-        el('b', {}, '선택 후 아래 진행 버튼을 눌러야 야영이 종료됩니다.')),
+        el('b', {}, `훈련·보급 중 하나를 완료하면 부상 유닛마다 ${recoveryPct(CAMP.healChance)} 확률로 회복합니다.`)),
       el('div', { className: 'camp-actions' }, drill, forage),
       proceed);
     return;
@@ -2263,6 +2263,29 @@ function renderGearShelf() {
   if (!owned.length) list.append(el('p', { className: 'gear-empty' }, worn ? '남은 장비 없음' : '보유 장비 없음'));
   $('gear-shelf').replaceChildren(el('h4', {}, el('span', {}, '장비'), el('small', {}, worn ? `착용 ${worn}` : '')), list);
 }
+/** Shared recovery explanation in the roster; no extra height in the unit's stats panel. */
+const recoveryPct = (n: number) => `${Math.round(n * 100)}%`;
+function showRecoveryGuide(trigger: HTMLElement) {
+  const overlay = el('div', { className: 'game-confirm-overlay' });
+  const dialog = el('section', { className: 'game-confirm-dialog recovery-guide', role: 'dialog', ariaModal: 'true', ariaLabel: '부상 회복 안내' });
+  const close = el('button', { type: 'button', className: 'primary game-confirm-cancel' }, '닫기');
+  const finish = () => { overlay.remove(); trigger.focus({ preventScroll: true }); };
+  close.onclick = finish;
+  overlay.onclick = e => { if (e.target === overlay) finish(); };
+  const rows = [
+    ['출전 후 쓰러지지 않고 승리', recoveryPct(CAMPAIGN.recoveryFought)],
+    ['대기 병력으로 전투 1회 승리', recoveryPct(CAMPAIGN.recoveryReserve)],
+    ['야영지 활동 완료 (훈련 또는 보급)', recoveryPct(CAMP.healChance)],
+    ['치료 인카운터 선택 · 다음 장 진입', '100%'],
+  ];
+  dialog.append(el('h2', {}, '부상 회복 안내'),
+    el('div', { className: 'recovery-guide-rows' }, ...rows.map(([name, chance]) =>
+      el('div', {}, el('span', {}, name), el('b', {}, chance)))),
+    el('p', {}, '병사와 영웅 모두 개별 판정. 이번 전투에서 쓰러진 유닛은 즉시 회복하지 않습니다. 패배한 전투는 진행에 반영되지 않습니다.'),
+    el('p', { className: 'wound-t' }, `부상 시 체력·공격력 ${recoveryPct(CAMPAIGN.injury)}. 부상병이 다시 쓰러지면 전사 (영웅 제외).`),
+    el('div', { className: 'game-confirm-actions' }, close));
+  overlay.append(dialog); document.body.append(overlay); close.focus();
+}
 function renderSetup() {
   const boss = here()?.type === 'boss', elite = here()?.type === 'elite';
   const goal = here()?.goal;
@@ -2352,8 +2375,13 @@ function renderSetup() {
     return c;
   });
   const items = [...restHeroes, ...waitingCards];
+  const injuryCount = [...army.soldiers, ...army.heroes].filter(x => x.hurt).length;
+  const recoverHelp = el('button', { type: 'button', className: 'recovery-help', ariaLabel: '부상 회복 안내', 'aria-haspopup': 'dialog' },
+    el('span', {}, injuryCount ? `부상 ${injuryCount}명 · 회복 안내` : '부상 회복 안내'),
+    el('small', {}, `출전 ${recoveryPct(CAMPAIGN.recoveryFought)} · 대기 ${recoveryPct(CAMPAIGN.recoveryReserve)}`));
+  recoverHelp.onclick = () => showRecoveryGuide(recoverHelp);
   const camp = el('div', { className: 'bench' }, el('h4', {}, el('span', {}, `대기 병력 (${bench.length + restHeroes.length}명)`), el('small', {}, `병사 ${army.soldiers.length}/${armyCap(army)}`)),
-    el('div', { className: 'slots bench-slots' }, ...(items.length ? items : [el('p', { className: 'empty' }, army.soldiers.length ? '모두 출전 중' : '병사가 없습니다. 마을에서 고용하세요')])));
+    recoverHelp, el('div', { className: 'slots bench-slots' }, ...(items.length ? items : [el('p', { className: 'empty' }, army.soldiers.length ? '모두 출전 중' : '병사가 없습니다. 마을에서 고용하세요')])));
   // the host waiting on this island, so the free room under the bench tells what the army will meet
   const host = hostHere();
   const foes = host ? el('div', { className: 'bench foes-panel' }, el('h4', {}, el('span', {}, crest(realmOf(army.route), 'foe-crest'), `맞설 ${realmNow().foe} (${host.waves.flat().length})`), el('small', {}, hostTiers(host))),
@@ -2966,7 +2994,11 @@ function finish(won: boolean) {
         ...(rep.dead.length ? [line('dead', `전사: ${rep.deadNames.join(', ')}`)] : []),
         ...rep.named.map(x => line('up', `이름 획득: ${UNITS[x.kind].name} → ${x.name}`)),
         ...rep.nicknamed.map(x => line('up', `별명 획득: ${soldierLabel(x)}`)),
-        ...(rep.injured.length ? [line('wound-t', `부상 ${rep.injured.length}명: ${rep.injured.join(', ')} · 다음 섬 ${Math.round(CAMPAIGN.injury * 100)}%`)] : []),
+        ...(rep.injured.length ? [line('wound-t', `부상 ${rep.injured.length}명: ${rep.injured.join(', ')} · 체력·공격력 ${Math.round(CAMPAIGN.injury * 100)}%`)] : []),
+        ...(rep.recoveryAttempts.fought ? [line(rep.recovered.fought.length ? 'up' : 'sub',
+          `출전 부상 회복 (${recoveryPct(CAMPAIGN.recoveryFought)}): ${rep.recovered.fought.length}/${rep.recoveryAttempts.fought}명${rep.recovered.fought.length ? ' · ' + rep.recovered.fought.join(', ') : ''}`)] : []),
+        ...(rep.recoveryAttempts.reserve ? [line(rep.recovered.reserve.length ? 'up' : 'sub',
+          `대기 부상 회복 (${recoveryPct(CAMPAIGN.recoveryReserve)}): ${rep.recovered.reserve.length}/${rep.recoveryAttempts.reserve}명${rep.recovered.reserve.length ? ' · ' + rep.recovered.reserve.join(', ') : ''}`)] : []),
         ...(rep.rescued ? [line('up', `포로 구출: ${UNITS[rep.rescued].name} 합류`)] : battle.elite ? [line('', '포로 구출 · 자리 없어 귀환')] : []),
         ...(rep.grown ? [line('up', `부대 성장: 정원 ${capsAt(army.route.chapter, GOAL.row + 1).army}명 · 출전 ${capsAt(army.route.chapter, GOAL.row + 1).muster}명`)] : []),
         ...(rep.noble === 'full' ? [line('', `${UNITS[ORIGINS[houseOf(realmOf(army.route))].recruit].name} · 자리 없어 합류 못 함`)] : rep.noble ? [line('up', `${UNITS[rep.noble].name} 합류`)] : []),
