@@ -18,7 +18,7 @@ import { choices, commit, finished, go, unchoose, hostStage, isCombatPlace, real
 import { attack, clearQueue, queueOrder, lineOrder, goalState, modeState, holdGround, matchPace, stop, hostFor, type Host, order, readyStats, result, setFormation, startBattle, startSkirmish, step, type Battle, type Unit } from './battle.ts';
 /** The title skirmish: how much more the dead host is worth than the band, for about even odds (found by simulation). */
 const SKIRMISH_EDGE = 1.2; // the tree's T3–T4 kinds carry more than their health and blows show (armour, volleys, charges), so a little less of them
-import { Preview, View, kindColor, loadAssets, portrait, terrainPortrait } from './view.ts';
+import { Preview, View, kindColor, loadAssets, portrait, terrainPortrait, type PreviewMotion } from './view.ts';
 import { forget, load, noteRelic, save, seenRelics, noteEquipment, seenEquipment, type At } from './save.ts';
 import { Sound, type UiSound, type VolumeKey } from './sound.ts';
 import { HIT_GLOW } from './figure.ts';
@@ -113,6 +113,7 @@ const assets = await loadAssets((d, n) => ($('load-pct').textContent = `${Math.r
 const view = new View(canvas, assets, $('bars'));
 view.audioOut = () => sfx.battleOut;
 const preview = new Preview($<HTMLCanvasElement>('preview'));
+let codexDetailClose: (() => void) | null = null;
 $('loading').hidden = true;
 addEventListener('resize', () => view.resize());
 view.resize();
@@ -122,6 +123,7 @@ let briefingBattle: Battle | null = null;
 let briefingTimer = 0;
 const SCREENS = ['title', 'settings', 'notes', 'share', 'test', 'codex', 'begin', 'map', 'village', 'setup', 'tree', 'hud', 'end'] as const;
 function show(id: (typeof SCREENS)[number]) {
+  codexDetailClose?.();
   // Map unit details are anchored to a map model, so never carry them across screens.
   document.querySelectorAll('.map-unit-tooltip-wrap, .gear-pop').forEach((node) => node.remove());
   const fresh = id === 'hud' && $('hud').hidden; // a fight just starting (not a return from a pause)
@@ -816,7 +818,7 @@ function renderCodex() {
       const st = UNITS[k], big = k === boss ? 2.2 : st.mounted ? 2.4 : 3, pw = power(k, t), tree = treeKind(k);
       const grade = tree ? `${st.tier}티어` : `${t}등급`;
       const card = el('button', { className: `tnode t${tree ? Math.max(1, Math.min(3, (st.tier ?? 1))) : t} own foe-node${k === boss ? ' boss' : ''}`, type: 'button',
-        onclick: () => unitCard(k, pw, `${who} · ${grade}`, portrait(k, t, big)) },
+        onclick: () => unitCard(k, pw, `${who} · ${grade}`, portrait(k, t, big), $('codex'), undefined, undefined, [], t) },
         el('img', { src: portrait(k, t, big), alt: '' }),
         el('b', {}, st.name),
         el('small', {}, `${grade} · 체력 ${Math.round(st.hp * pw)}`));
@@ -943,7 +945,7 @@ function kitSkills(k: UnitKind, foe: string, rush: string, rain: string, wall: s
     [host, k === 'ironMarshal' ? '안개 너머에서 대열을 이루어 접근하고 첫 공격이 오가기 전까지 대열 유지.' : `보스전의 ${foe}은 방진을 갖춘 채 진군하고 화살을 맞아도 대열을 유지. 바로 앞까지 붙어야 흩어짐`],
   ];
 }
-function unitCard(k: UnitKind, power = 1, sub?: string, pic = portrait(k), target: HTMLElement = $('codex'), anchor?: { x: number; y: number; y2?: number }, opener?: HTMLElement, actions: HTMLElement[] = []) {
+function unitCard(k: UnitKind, power = 1, sub?: string, pic = portrait(k), target: HTMLElement = $('codex'), anchor?: { x: number; y: number; y2?: number }, opener?: HTMLElement, actions: HTMLElement[] = [], modelTier = 0) {
   const st = UNITS[k];
   const row = (name: string, v: string) => el('div', { className: 'stat' }, el('span', {}, name), el('b', {}, v));
   const r1 = (n: number) => String(Math.round(n * 10) / 10);
@@ -969,6 +971,10 @@ function unitCard(k: UnitKind, power = 1, sub?: string, pic = portrait(k), targe
       ...path.map((t) => el('p', { className: 'path' }, t)),
       ...(actions.length ? [el('div', { className: 'card-actions' }, ...actions)] : []),
       el('small', { className: 'close' }, '눌러서 닫기')));
+  if (target === $('codex')) {
+    openCodexDetail(k, modelTier, wrap.querySelector<HTMLElement>('.unit-card')!);
+    return;
+  }
   if (target === document.body && anchor) {
     wrap.classList.add('map-unit-tooltip-wrap');
     wrap.style.position = 'fixed';
@@ -997,6 +1003,56 @@ function unitCard(k: UnitKind, power = 1, sub?: string, pic = portrait(k), targe
     if (target === document.body) wrap.style.position = 'fixed';
     target.append(wrap);
   }
+}
+
+/** Full-size animated unit inspection. The map and promotion tooltips keep their compact behavior. */
+function openCodexDetail(k: UnitKind, tier: number, stats: HTMLElement) {
+  codexDetailClose?.();
+  const st = UNITS[k], previousFocus = document.activeElement as HTMLElement | null;
+  const head = stats.querySelector<HTMLElement>('.head')!;
+  const subtitle = head.querySelector('small')?.textContent ?? '';
+  head.remove(); stats.querySelector('.close')?.remove();
+  stats.classList.add('codex-detail-stats');
+  const moves: [PreviewMotion, string][] = [['idle', '대기'], ['run', st.mounted ? '질주' : '이동']];
+  if (!st.ranged || st.melee) moves.push(st.origin === 'citadel' ? ['sword', '양손검 공격'] : ['attack', '근접 공격']);
+  if (st.ranged || st.ammo) moves.push(['shoot', st.ammo ? '투척' : '사격']);
+  if (st.charge || BOSS_SKILLS[k]) moves.push(['charge', '돌격']);
+  if (st.origin === 'citadel') moves.push(['draw', '발검'], ['sheathe', '납검']);
+  if (st.shield !== undefined || st.guard) moves.push(['guard', '방패 방어']);
+  if (st.herald || BOSS_SKILLS[k] || k.startsWith('hero')) moves.push(['cheer', '함성']);
+  moves.push(['hit', '피격'], ['fall', '전투불능']);
+  const stage = el('div', { className: 'codex-detail-model', ariaLabel: '3D 전신 모델 · 드래그하여 회전' });
+  const controls = el('div', { className: 'codex-detail-motions', ariaLabel: '동작 보기' });
+  for (const [motion, name] of moves) {
+    const button = el('button', { type: 'button', className: motion === 'idle' ? 'on' : '', onclick: () => {
+      preview.motion(motion);
+      controls.querySelectorAll('button').forEach(b => { b.classList.toggle('on', b === button); b.setAttribute('aria-pressed', String(b === button)); });
+    } }, name);
+    button.setAttribute('aria-pressed', String(motion === 'idle'));
+    controls.append(button);
+  }
+  let drag: { id: number; x: number } | null = null;
+  stage.onpointerdown = e => { if (e.button !== 0) return; drag = { id: e.pointerId, x: e.clientX }; stage.setPointerCapture(e.pointerId); };
+  stage.onpointermove = e => { if (!drag || drag.id !== e.pointerId) return; preview.rotateDetail(e.clientX - drag.x); drag.x = e.clientX; };
+  stage.onlostpointercapture = stage.onpointerup = stage.onpointercancel = () => { drag = null; };
+  const close = el('button', { className: 'primary codex-detail-close', type: 'button', onclick: () => codexDetailClose?.() }, '닫기');
+  const dialog = el('div', { className: 'codex-detail-dialog', role: 'dialog', ariaModal: 'true', ariaLabel: st.name },
+    el('header', { className: 'codex-detail-head' }, el('div', {}, el('h2', {}, st.name), ...(subtitle ? [el('small', {}, subtitle)] : [])), close),
+    el('div', { className: 'codex-detail-body' },
+      el('div', { className: 'codex-detail-left' }, stage, controls),
+      stats));
+  const overlay = el('div', { className: 'codex-detail-overlay' }, dialog);
+  document.body.append(overlay);
+  $('codex').inert = true;
+  codexDetailClose = () => {
+    codexDetailClose = null;
+    preview.endDetail();
+    overlay.remove();
+    $('codex').inert = false;
+    if (previousFocus?.isConnected) previousFocus.focus({ preventScroll: true });
+  };
+  preview.beginDetail(stage, k, tier);
+  close.focus({ preventScroll: true });
 }
 
 // ---------- a unit's card: turning model on the left, stats beside it (begin and roster screens) ----------
@@ -3290,6 +3346,7 @@ const BACK: Partial<Record<typeof SCREENS[number], string>> = {
   begin: 'begin-back', setup: 'back', village: 'leave', map: 'map-home',
 };
 function escape(): boolean {
+  if (codexDetailClose) { codexDetailClose(); return true; }
   if (!$('test').hidden && testPickSide) { closeTestPicker(); return true; }
   const story = lastOf('.story-skip');
   if (story) { story.click(); return true; }
@@ -3682,7 +3739,7 @@ function frame(now: number) {
   view.frame(real * (fighting ? scale : demo ? BATTLE.tempo * held : 1), real);
   // Moving units, camera motion and screen changes can change the target without any mouse motion.
   if (!cursorUpdateQueued && !coarse && now - lastCursorUpdate >= 90 && (mouse.in || locked())) updateGameCursor();
-  if (!$('begin').hidden || !$('setup').hidden) preview.frame(real);
+  if (codexDetailClose || !$('begin').hidden || !$('setup').hidden) preview.frame(real);
   requestAnimationFrame(frame);
 }
 requestAnimationFrame(frame);
