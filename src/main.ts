@@ -990,7 +990,7 @@ function kitSkills(k: UnitKind, foe: string, rush: string, rain: string, wall: s
     [M.rush, `${K.rushEvery}초마다 ${K.rushFrom}~${K.rushRange} 거리에서 ${rush}. 공격력 ×${K.rushDmg}, 주변 병사 ${K.rushStun}초 기절. 창병이 막으면 저지`],
     [M.throw, `${K.throwEvery}초마다 ${K.throwFrom}~${K.throwRange} 거리(사수 우선)에 붉은 원(반경 ${K.throwRadius})을 표시하고 ${K.throwWind}초 뒤 ${rain}. 원 안 병사는 공격력 ×${K.throwDmg} 피해와 기절`],
     [M.wall, `체력 ${Math.round(K.wallAt * 100)}% 이하부터 ${K.wallEvery}초마다 ${wall} 반경 ${K.wallReach} 안의 적이 ${K.wallTime}초간 화살 피해 ${Math.round(JARL.wallCut * 100)}%만 받음`],
-    [(k === 'ironMarshal' || k === 'whiteCaptain') ? '육상 증원' : '증원 선단', `체력 ${K.shipsAt.map((x) => Math.round(x * 100) + '%').join('·')}에서 ${(k === 'ironMarshal' || k === 'whiteCaptain') ? '안개 너머에서' : '배가 상륙해'} ${M.crew}이 대열을 짜고 진군`],
+    [(k === 'ironMarshal' || k === 'whiteCaptain' || k === 'sandLord') ? '육상 증원' : '증원 선단', `체력 ${K.shipsAt.map((x) => Math.round(x * 100) + '%').join('·')}에서 ${(k === 'ironMarshal' || k === 'whiteCaptain' || k === 'sandLord') ? '안개 너머에서' : '배가 상륙해'} ${M.crew}이 대열을 짜고 진군`],
     [host, k === 'whiteCaptain' ? '장창을 전열에 배치하고 쇠뇌 엄호 속에 진군. 근접 접촉 또는 장시간 정체 시 대열 해제.' : k === 'ironMarshal' ? '안개 너머에서 대열을 이루어 접근하고 첫 공격이 오가기 전까지 대열 유지.' : `보스전의 ${foe}은 방진을 갖춘 채 진군하고 화살을 맞아도 대열을 유지. 바로 앞까지 붙어야 흩어짐`],
   ];
 }
@@ -1267,7 +1267,7 @@ function showBegin() {
   fighting = false;
   drawRand = rng(runSeed);
   roll();
-  $('begin-title').textContent = `상륙 전 부대 편성 · ${army.route.rows[pendingStartRow][pendingStartCol]?.field ? fieldName(army.route.rows[pendingStartRow][pendingStartCol].field!) : '선택한 거점'} 지역`;
+  $('begin-title').textContent = `${inlandRealm(realmOf(army.route))?'진입':'상륙'} 전 부대 편성 · ${army.route.rows[pendingStartRow][pendingStartCol]?.field ? fieldName(army.route.rows[pendingStartRow][pendingStartCol].field!) : '선택한 거점'} 지역`;
   $('begin-hint').textContent = `장수 1명과 병사 ${CAMPAIGN.startSoldiers}명으로 출발합니다. 카드를 눌러 능력치를 확인하고, 다시 뽑기는 횟수 제한 없이 이용할 수 있습니다.`;
   $('go').textContent = army.developerMode ? '부대 확정 · 이동' : '부대 확정 · 전투 시작';
   show('begin');
@@ -1451,7 +1451,7 @@ function drawMap() {
     if (current) g.classList.add('here');
     if (!dev && (ri < r.row || (ri === r.row && i !== r.col))) g.classList.add('past');
     if (ri < r.row && r.trail[ri] === i) g.classList.add('been');
-    const name = !practiceStage && r.row < 0 && ri === 0 ? `${fieldName(p.field!)} 상륙지` : p.type === 'village' ? `${ORIGINS[p.origin!].name} 마을` : p.type === 'boss' ? `${bossName()} · ${fieldName(p.field!)}`
+    const name = !practiceStage && r.row < 0 && ri === 0 ? `${fieldName(p.field!)} ${inlandRealm(realmOf(r))?'진입로':'상륙지'}` : p.type === 'village' ? `${ORIGINS[p.origin!].name} 마을` : p.type === 'boss' ? `${bossName()} · ${fieldName(p.field!)}`
       : p.type === 'elite' ? `정예 · ${eliteName(p.elite!)}` : p.type === 'camp' ? '야영지' : p.goal ? goalName(p.goal) : p.mode ? `${MODES[p.mode].name} · ${fieldName(p.field!)}`
       : p.event === 'merchant' ? '행상인' : p.event === 'ruins' ? '버려진 진지' : p.type === 'event' ? '갈림길' : fieldName(p.field!);
     const firstLanding = !practiceStage && r.row < 0 && ri === 0;
@@ -1468,7 +1468,7 @@ function drawMap() {
     const nodeShape = `<polygon class="node-rim" points="${corners}"/><polygon class="node-face" points="${Array.from({ length: 6 }, (_, k) => { const a = Math.PI / 3 * k - Math.PI / 2; return `${(x + Math.cos(a) * (rad - 4 * big)).toFixed(1)},${(y + Math.sin(a) * (rad - 4 * big)).toFixed(1)}`; }).join(' ')}"/>`;
     const waxSeal = p.type === 'boss' ? `<g class="wax-seal" transform="translate(${x} ${y})"><path d="${Array.from({length:24},(_,k)=>{const a=k*Math.PI/12-Math.PI/2,d=k%2?43:48;return `${k?'L':'M'}${(Math.cos(a)*d).toFixed(1)} ${(Math.sin(a)*d).toFixed(1)}`;}).join('')}z"/><circle r="39"/><circle r="34"/><path d="M-19 -5q19 -25 38 0q-19 25 -38 0z M-13 17h26"/></g>` : '';
     // the painted picture of the place (public/assets/map), on the coin
-    const art = firstLanding ? 'landing' : p.type === 'boss' ? 'boss' : p.goal ? `goal-${p.goal}` : p.type === 'village' ? `village-${p.origin}`
+    const art = firstLanding ? (inlandRealm(realmOf(r))?'battle':'landing') : p.type === 'boss' ? 'boss' : p.goal ? `goal-${p.goal}` : p.type === 'village' ? `village-${p.origin}`
       : p.event === 'merchant' || p.event === 'ruins' ? p.event : p.type === 'event' ? 'event' : p.type === 'goal' ? 'battle' : p.type;
     // 북방: its own pictures for the fights, the meetings and the landing
     const artFile = realmOf(r) === 'north' && (/^(landing|boss|goal-|event$|battle$|elite$)/.test(art)) ? `${art}-north` : art; // the south and west have no coin pictures of their own yet: the first chapter's
@@ -1479,7 +1479,7 @@ function drawMap() {
     g.innerHTML = `<title>${name}</title>${waxSeal}${spikes}${current ? `<polygon class="current-halo" points="${corners}" aria-hidden="true"/>` : ''}${nodeShape}${picture}${badge}` + (been ? `<g class="been-mark"><circle cx="${(x + rad * 0.62).toFixed(1)}" cy="${(y + rad * 0.58).toFixed(1)}" r="${(rad * 0.34).toFixed(1)}"/>${iconAt('check', x + rad * 0.62, y + rad * 0.58, rad * 0.46)}</g>` : '');
     if (reachable && !dev) g.setAttribute('filter', 'url(#mglow)');
     // Node names stay in the selected-place panel; keep the map itself icon-only.
-    const nodeLabel = firstLanding ? '상륙지' : p.type === 'boss' ? REALMS[realmOf(r)].bossTitle : p.goal ? goalName(p.goal)
+    const nodeLabel = firstLanding ? (inlandRealm(realmOf(r))?'진입로':'상륙지') : p.type === 'boss' ? REALMS[realmOf(r)].bossTitle : p.goal ? goalName(p.goal)
       : p.type === 'elite' ? '정예' : p.type === 'village' ? '마을' : p.type === 'camp' ? '야영지'
       : p.type === 'event' ? (p.event === 'merchant' ? '행상인' : p.event === 'ruins' ? '폐허' : '사건') : p.mode ? MODES[p.mode].name : '전투';
     // the next places are scouted: their whole host is known (the island number is certain only for them)
@@ -2807,8 +2807,9 @@ function startTest() {
   // each row of the allies is its own 부대 (from the third on, all in 3부대); a commander here is a plain soldier of its kind
   const tierOf = new Map<number, number>();
   army.soldiers = testSetup.ally.flatMap(([kind, tier, n], i) => [...Array(n)].map(() => { const id = army.nextId++; tierOf.set(id, tier); return { id, kind, xp: 0, squad: Math.min(3, i + 1) }; }));
-  if (testSetup.foe.length && testSetup.foe.every(([k]) => kindRealm(k) === 'white')) army.route.realm = 'white';
-  battle = startBattle(makeIsland(4242, testSetup.field ?? 'coast'), army, seed);
+  const testRealm=testSetup.foe.length?kindRealm(testSetup.foe[0][0]):undefined;
+  if(testRealm && inlandRealm(testRealm) && testSetup.foe.every(([k])=>kindRealm(k)===testRealm))army.route.realm=testRealm;
+  battle = startBattle(makeIsland(seed, testSetup.field ?? 'coast'), army, seed);
   // the dead on our side: as strong as they would rise at that tier
   for (const u of battle.units) if (u.side === 'ally' && FOE_KINDS.includes(u.kind)) {
     u.tier = tierOf.get(u.armyId) ?? 1;

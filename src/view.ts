@@ -60,7 +60,8 @@ const GOLD = new THREE.Color('#ffcf4a');
 // The look: a small island of tall pale rock standing in a still, hazy sea, soft muted colours, figures in strong colour.
 export const LEVEL = 1.3; // world height of one terrain level
 const SHORE = 0.45; // how high even the lowest land stands out of the water
-const HAZE = new THREE.Color('#b7c4c0'); // sky, distance and the sea's far reaches
+const HAZE = new THREE.Color('#b7c4c0');
+const DESERT_HAZE=new THREE.Color('#c5b499'); // sky, distance and the sea's far reaches
 const FIG = 1.4; // figures drawn larger than life, so they read with the whole island in view
 const SELECTED = new THREE.Color('#ffd45c');
 /** 히트스톱 (seconds): a crushing blow, a body sent flying this far; and the least gap between two holds. */
@@ -183,6 +184,9 @@ export class View {
 
   show(b: Battle) {
     this.b = b;
+    const haze=b.realm==='south'?DESERT_HAZE:HAZE;
+    this.scene.background=haze;
+    if(this.scene.fog instanceof THREE.Fog)this.scene.fog.color.copy(haze);
     this.disposeWorld();
     this.clearFog();
     this.fogTarget = 0;
@@ -308,7 +312,7 @@ export class View {
       new THREE.Matrix4().compose(new THREE.Vector3(x, y, z), new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), rotY), new THREE.Vector3(s, sy, s));
     { // trees and rocks from the sculpted set: each tile's kind by its field and realm, fixed by the tile
       const cold = b.realm === 'north', field = b.island.field;
-      const TREES = cold ? ['treeFir', 'treeFir', 'treeFir', 'treePine'] : field === 'pass' ? ['treePine', 'treePine', 'treeRound', 'treeOak']
+      const TREES = cold || b.realm==='white' ? ['treeFir', 'treeFir', 'treeFir', 'treePine'] : field === 'pass' ? ['treePine', 'treePine', 'treeRound', 'treeOak']
         : field === 'forest' ? ['treeOak', 'treeRound', 'treePine', 'treeBirch', 'treePair', 'treeOak'] : ['treeRound', 'treeRound', 'treeOak', 'treeBirch', 'treePair'];
       const ROCKS = cold ? ['rockSnow', 'rockSnow', 'rockBoulder', 'rockCluster', 'rockStanding'] : ['rockMoss', 'rockBoulder', 'rockCluster', 'rockStanding', 'rockBoulder'];
       const ROCK_H: Record<string, number> = { rockStanding: 0.9, rockCluster: 0.5 };
@@ -429,7 +433,8 @@ export class View {
         const ctx=canvas.getContext('2d');
         if (ctx) {
           const g=ctx.createRadialGradient(64,64,5,64,64,64);
-          g.addColorStop(0,'rgba(184,194,177,0.94)'); g.addColorStop(.44,'rgba(184,194,177,0.65)'); g.addColorStop(1,'rgba(184,194,177,0)');
+          const dust=b.realm==='south'?'210,183,142':'184,194,177';
+          g.addColorStop(0,'rgba('+dust+',0.94)'); g.addColorStop(.44,'rgba('+dust+',0.65)'); g.addColorStop(1,'rgba('+dust+',0)');
           ctx.fillStyle=g; ctx.fillRect(0,0,128,128);
           this.entryMist=new THREE.CanvasTexture(canvas); this.entryMist.colorSpace=THREE.SRGBColorSpace;
           const home=toWorld(b.island.camp);
@@ -495,7 +500,7 @@ export class View {
     const v: UnitView = { unit: u, sx: u.x, sz: u.z, root, fig, ring, last: new THREE.Vector3(u.x, 0, u.z), gone: 0, y: groundAt(this.b!.island, u.x, u.z), speed: 0, running: false };
     root.position.set(u.x, v.y, u.z);
     if (u.landAt !== undefined) root.visible = u.rising <= RAID.wade; // 상륙: still aboard its boat
-    else if (u.rising > 0 && !(this.b!.realm === 'white' && u.entryAt !== undefined)) { if (this.b!.realm !== 'dead' && u.side === 'enemy') fig.wade(); else fig.climb(); }
+    else if (u.rising > 0 && u.entryAt === undefined) { if (this.b!.realm !== 'dead' && u.side === 'enemy') fig.wade(); else fig.climb(); }
     return v;
   }
 
@@ -679,14 +684,7 @@ export class View {
           landing = true;
         }
       } else if (u.landAt !== undefined && !v.root.visible) v.root.visible = true;
-      if (b.realm === 'white' && u.side === 'enemy' && u.entryAt !== undefined && u.rising > 0) {
-        const home=toWorld(b.island.camp), dx=u.x-home.x, dz=u.z-home.z, len=Math.hypot(dx,dz)||1;
-        const back=2.8*Math.min(1,u.rising/1.4);
-        const x=u.x+dx/len*back,z=u.z+dz/len*back;
-        v.root.position.set(x,groundAt(b.island,x,z),z);
-        v.root.rotation.y=Math.atan2(-dx,-dz);
-        landing=true;
-      }
+      if (u.entryWalk && u.rising > 0) landing=true; // walking animation follows simulated ground coordinates
 
       const foe = u.foe && !u.foe.fallen ? u.foe : null;
       const fighting = !!foe && Math.hypot(foe.x - u.x, foe.z - u.z) < UNITS[u.kind].range + 1.2;
@@ -1400,7 +1398,7 @@ export class View {
           const [q, r] = k.split(',').map(Number);
           const { x, z } = toWorld({ q, r });
           for (let i = 0; i < 4; i++) {
-            const m = new THREE.Mesh(geo, new THREE.MeshLambertMaterial({ color: '#c9d4cc', transparent: true, opacity: 0, flatShading: true, depthWrite: false }));
+            const m = new THREE.Mesh(geo, new THREE.MeshLambertMaterial({ color: this.b?.realm==='south'?'#d2b78e':'#c9d4cc', transparent: true, opacity: 0, flatShading: true, depthWrite: false }));
             const s = 0.35 + Math.random() * 0.35;
             m.scale.set(s * 1.3, s * 0.7, s);
             m.position.set(x + (Math.random() - 0.5) * 1.8 * TILE, 0, z + (Math.random() - 0.5) * 1.8 * TILE);
@@ -1930,7 +1928,7 @@ function buildings(island: Island, model: GLTF, realm: Realm) {
     const sea = DIRS.filter((d) => !island.tiles.has(key({ q: t.q + d.q, r: t.r + d.r })));
     for (const d of sea) { const w = toWorld(d); x -= w.x * 0.12; z -= w.z * 0.12; }
     const fit = sea.length ? 0.78 : 1;
-    const name = realm === 'dead' ? ['cottageThatch', 'cottageShingle', 'cottageThatch', 'cottageShingle'][h] : ['fisherBurnt', 'fisherHut', 'cottageBurnt', 'fisherBurnt'][h];
+    const name = realm === 'dead' || realm === 'white' || realm === 'south' || realm === 'west' ? ['cottageThatch', 'cottageShingle', 'cottageThatch', 'cottageShingle'][h] : ['fisherBurnt', 'fisherHut', 'cottageBurnt', 'fisherBurnt'][h];
     const g = piece(model, name, { len: 2.15 * fit });
     g.position.set(x, groundAt(island, x, z), z);
     g.rotation.y = (h % 3) * (Math.PI / 3) + ((t.q * 3 + t.r) % 2) * 0.3;
@@ -2026,7 +2024,7 @@ function terrain(island: Island, realm: Realm = 'dead', preview = false) {
     if (tile?.rock) { c.lerp(realm === 'white' ? sand : dirt, island.field === 'pass' ? 0.62 : 0.35); toward(realm === 'white' ? 2 : 1, island.field === 'pass' ? 0.62 : 0.35); } // exposed stone around the boulder
     c.lerp(high, Math.min(1, Math.max(0, (y - SHORE) / LEVEL)) * 0.22); // higher ground a shade lighter, so levels read at a glance
     if (y < SEA_Y + 0.17) { c.copy(sand); toward(2, 1); }
-    if (island.field === 'town' && y > SEA_Y + 0.17) { const k = 0.75 + 0.03 * Math.sin(x * 5) * Math.sin(z * 5); c.lerp(cobble, k); toward(4, k); } // paved streets
+    if (island.field === 'town' && (!island.continental || tile?.road) && y > SEA_Y + 0.17) { const k = 0.75 + 0.03 * Math.sin(x * 5) * Math.sin(z * 5); c.lerp(cobble, k); toward(4, k); } // paved streets
     if ((!island.continental && (onCliff(island, x, z) || (nrm.getY(i) < 0.75 && rampAt(island, x, z) === null))) || (realm === 'white' && island.continental && nrm.getY(i) < 0.75 && rampAt(island, x, z) === null)) { rockAt(y, x); toward(5, 1); } // cliffs and the shore wall; a ramp's slope stays grass
     if (y > SEA_Y - 0.06 && y < SEA_Y + 0.08) c.lerp(foam, 0.75); // a pale line where rock meets water
     if (y <= SEA_Y - 0.06) c.copy(SEA);
@@ -2079,7 +2077,7 @@ diffuseColor.rgb *= mix(vec3(1.0), painted, groundOn);`);
     const terrainShader = mat.onBeforeCompile;
     mat.onBeforeCompile = (sh, renderer) => {
       terrainShader.call(mat, sh, renderer);
-      sh.uniforms.boundaryHaze = { value: HAZE.clone().convertLinearToSRGB() };
+      sh.uniforms.boundaryHaze = { value: (realm==='south'?DESERT_HAZE:HAZE).clone().convertLinearToSRGB() };
       sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute float boundaryMist;\nvarying float vBoundaryMist;')
         .replace('#include <begin_vertex>', '#include <begin_vertex>\nvBoundaryMist = boundaryMist;');
       sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying float vBoundaryMist;\nuniform vec3 boundaryHaze;')

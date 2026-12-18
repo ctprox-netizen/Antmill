@@ -128,17 +128,28 @@ test('Iron Kingdom releases the band upon making its first real strike',()=>{
 });
 
 
-test('western waves enter on land, already in formation rather than aboard ships', () => {
-  const army=newArmy(1,['spearman'],24); army.route.realm='west';
-  const b=startBattle(makeIsland(24,'coast'),army,24,false,false,undefined,{waves:[['ironLevy','ironShield','ironXbow','ironLevy']],tiers:[[1,2,2,1]]});
-  assert.ok(b.island.continental);
-  b.nextWave=0;
-  step(b,.05);
+test('inland waves walk on real ground in formation rather than aboard ships', () => {
+ for(const [realm,kinds] of [
+  ['west',['ironLevy','ironShield','ironXbow','ironLevy']],
+  ['south',['sandLevy','sandGuard','javScout','sandLevy']],
+  ['white',['whiteRecruit','whitePike','whiteXbow','whiteRecruit']],
+ ] as const){
+  const army=newArmy(1,['spearman'],24); army.route.realm=realm;
+  const b=startBattle(makeIsland(24,'coast'),army,24,false,false,undefined,{waves:[[...kinds]],tiers:[[1,2,2,1]]});
+  assert.ok(b.island.continental);b.nextWave=0;step(b,.01);
   const foes=b.units.filter(u=>u.side==='enemy');
   assert.equal(foes.length,4);
-  assert.ok(foes.every(u=>u.landAt===undefined && u.rising===0 && u.entryAt!==undefined && u.band!==undefined));
+  assert.ok(foes.every(u=>u.landAt===undefined && u.rising>0 && u.entryWalk && u.entryAt!==undefined && u.band!==undefined),realm);
   assert.ok(!b.events.some(e=>e.type==='land'));
-  assert.ok(new Set(foes.map(u=>u.x.toFixed(3)+','+u.z.toFixed(3))).size===4);
+  const start=foes.map(u=>({x:u.x,z:u.z,goal:{...u.entryWalk!}}));
+  for(let i=0;i<29;i++)step(b,.05);
+  foes.forEach((u,i)=>{
+   assert.ok(Math.hypot(u.x-start[i].x,u.z-start[i].z)>1,realm+' walks');
+   assert.ok(Math.hypot(u.x-start[i].goal.x,u.z-start[i].goal.z)<.4,realm+' reaches entry');
+   assert.equal(u.entryWalk,undefined);assert.equal(u.rising,0);
+   assert.equal(tileAt(b,u.x,u.z),u.tile);assert.ok(!u.tile.wall);
+  });
+ }
 });
 
 test('citadel hybrids draw, fight with melee only, then sheath before shooting again', () => {
@@ -534,4 +545,20 @@ test('spent thrower draws melee weapon and never replenishes exhausted ammunitio
  const e:Unit={...u,id:999,side:'enemy',kind:'skeleton',hero:false,stun:1e9,fallen:false,hp:1e6,maxHp:1e6,ammo:undefined};e.x=u.x+.8;e.tile=u.tile;b.units=[u,e];
  for(let i=0;i<30;i++)step(b,.05);
  assert.equal(u.ammo,0);assert.equal(u.citadelSword,true);
+});
+
+test('southern seal and boss reinforcements use walking entry instead of boats',()=>{
+ const a=newArmy(1,['spearman'],24);a.route.realm='south';
+ const host={waves:[['sandLevy','sandGuard','sandLord'] as const].map(w=>[...w]),tiers:[[1,2,3]]};
+ const seal=startBattle(makeIsland(24,'coast'),a,24,false,false,'seal',host);
+ step(seal,.01);
+ assert.ok(seal.units.some(u=>u.side==='enemy'&&u.entryWalk));
+ assert.ok(!seal.events.some(e=>e.type==='land'));
+ const b=startBattle(makeIsland(24,'coast',false,false,undefined,'south'),a,24,true,false,undefined,host);
+ b.nextWave=0;step(b,.01);
+ for(let i=0;i<29;i++)step(b,.05);
+ const chief=b.units.find(u=>u.gen)!;chief.hp=chief.maxHp*.60;step(b,.05);
+ assert.ok(b.events.some(e=>e.type==='boss'&&e.move==='horn'));
+ assert.ok(b.units.some(u=>u.side==='enemy'&&u.entryWalk));
+ assert.ok(!b.events.some(e=>e.type==='land'||e.type==='boss'&&e.move==='ships'));
 });

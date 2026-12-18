@@ -39,6 +39,7 @@ export interface Unit {
   band?: number; // 북방: the wave whose square it marches in, while the square holds
   slot?: { f: number; s: number }; // its place in that square: ahead (f) and to the side (s) of the square's centre front
   entryAt?: number; // inland entry index, never a boat
+  entryWalk?: {x:number;z:number}; // the actual ground position a fog entrant walks toward
   landAt?: number; // 북방: the landing (grave index) whose boat brought it
   pace?: number; // 발걸음 맞춤: on an order's march it walks no faster than this (the slowest of the group it was matched with)
   patrol?: { x: number; z: number }; // 순찰 (P): the other end of the beat; on reaching its post the unit turns back there, an 어택 땅 each way
@@ -281,7 +282,8 @@ export function hostFor(field: Field, n: number, seed: number, boss = false, eli
 
 /** `host`: the dead as scouted (hostFor); by default drawn from the seed. */
 export function startBattle(island: Island, army: Army, seed: number, boss = false, elite: boolean | EliteKind = false, goal?: GoalKind, host?: Host, mode?: BattleMode): Battle {
-  if (inlandRealm(realmOf(army.route)) && !island.continental) island = makeContinentalBattlefield(island.seed, island.field, mode, boss, realmOf(army.route) === 'white' ? 'white' : 'west');
+  const realm=realmOf(army.route);
+  if (inlandRealm(realm) && !island.continental) island = makeContinentalBattlefield(island.seed,island.field,mode,boss,realm);
   const kind = typeof elite === 'string' ? ELITES[elite] : null;
   const n = routeStage(army.route);
   const { waves, tiers } = host ? structuredClone(host) : hostFor(island.field, hostStage(army.route), seed, boss, elite, goal, realmOf(army.route), growthStep(army.route.chapter, army.route.row), mode);
@@ -726,12 +728,13 @@ function goalStep(b: Battle) {
       const u = addUnit(b, 'enemy', kind, t, false, 0, foePower(kind, tier));
       u.tier = tier;
       place(b, u, u.x + Math.cos(k * 2.4) * 0.4, u.z + Math.sin(k * 2.4) * 0.4);
-      u.rising = inlandRealm(b.realm) ? (b.realm==='white'?1.4:0) : 1.2;
+      u.rising = inlandRealm(b.realm) ? 1.4 : 1.2;
       if (inlandRealm(b.realm)) { u.entryAt=i; crew.push(u); }
       u.facing = Math.atan2(c.x - u.x, c.z - u.z);
       b.events.push({ type: 'rise', id: u.id });
     }
     if (crew.length >= 2) { const p=toWorld(t); formBand(b, 20000+(b.sealTurn??0)*10+i, crew, Math.atan2(c.x-p.x,c.z-p.z)); }
+    for(const u of crew)startLandWalk(b,u);
   }
 }
 
@@ -832,7 +835,7 @@ function bandMarch(b: Battle, u: Unit, dt: number): boolean {
   const men = b.units.filter((o) => o.band === u.band && alive(o));
   const leader = men.find((o) => o.id === band.leader);
   const ashore = men.filter((o) => o.rising <= 0);
-  const disciplined = inlandRealm(b.realm);
+  const disciplined = b.realm === 'west' || b.realm === 'white';
   const reach = b.boss ? RAID.bossChargeRange : RAID.chargeRange; // 족장의 군세: the square holds till the living are nearly at its shields
   if (!leader || (b.realm === 'white' && b.t > band.until + 15) || (!disciplined && (b.t >= band.until || ashore.some((o) => b.units.some((a) => alive(a) && a.side === 'ally' && d2(a, o) <= reach))))) { breakBand(b, u.band!); return false; }
   // Iron Kingdom: detection and elapsed time do not break ranks. A member may attack
@@ -898,7 +901,7 @@ function rise(b: Battle) {
     if (BOSSES.has(kind)) u.gen = { sweepAt: b.t + 4, windUntil: 0, windFacing: 0, chargeAt: b.t + 6, charge: null, chargeUntil: 0, raged: false, hornAt: Infinity, horns: 0, ...(BOSS_KITS[kind] ? { cryAt: b.t + bossKit(kind).cryFirst, ships: 0, chargeAt: b.t + 4, throwAt: b.t + bossKit(kind).throwFirst, wallAt: Infinity } : {}) };
     const a = i * 2.4, r = 0.3 + 0.25 * Math.sqrt(i);
     place(b, u, u.x + Math.cos(a) * r, u.z + Math.sin(a) * r);
-    u.rising = inland ? (b.realm === 'white' && b.mode !== 'breach' ? 1.4 : 0) : boats ? sail + i * RAID.disembark + RAID.wade : 1.2;
+    u.rising = inland ? (b.mode !== 'breach' ? 1.4 : 0) : boats ? sail + i * RAID.disembark + RAID.wade : 1.2;
     if (inland) u.entryAt = at;
     if (boats) u.landAt = at;
     u.facing = Math.atan2(c.x - u.x, c.z - u.z);
@@ -931,6 +934,7 @@ function rise(b: Battle) {
       // If a boss is present, preserve the full group's rear spawn footprint.
       formBand(b,points.length===1?b.wave:1000+b.wave*10+i,men,dir,group.some(u=>u.gen));
     }
+    if(inland && b.mode!=='breach')for(const u of group)startLandWalk(b,u);
   }
   b.wave++;
   if (rel(b, 'drum')) { b.drumUntil = b.t + 5; b.events.push({ type: 'relic', relic: 'drum' }); } // the drums beat as the dead climb out
@@ -1383,8 +1387,32 @@ function rearCommand(b:Battle,u:Unit,dt:number) {
   return true;
 }
 
+/** Stage the formation a short walk behind its final entry slots. Check the entire
+ * approach on the tactical grid, so an entrant never walks through a wall or off the map. */
+function startLandWalk(b:Battle,u:Unit){
+  if(u.rising<=0||u.entryAt===undefined)return;
+  const home=toWorld(b.island.camp),x=u.x,z=u.z,dx=x-home.x,dz=z-home.z,len=Math.hypot(dx,dz)||1;
+  for(const distance of [4.2,3.2,2.2,1.2]){
+    let last=u.tile,valid=true;
+    for(let i=1;i<=12;i++){
+      const t=tileAt(b,x+dx/len*distance*i/12,z+dz/len*distance*i/12);
+      if(!t||t.wall||(t!==last&&!linked(last,t))||!clearOfCliffs(b,t,x+dx/len*distance*i/12,z+dz/len*distance*i/12)){valid=false;break;}last=t;
+    }
+    if(!valid)continue;
+    u.entryWalk={x,z};u.x=x+dx/len*distance;u.z=z+dz/len*distance;u.tile=last;
+    u.facing=Math.atan2(-dx,-dz);return;
+  }
+  u.rising=0;
+}
 function act(b: Battle, u: Unit, dt: number) {
-  if (u.rising > 0) { u.rising -= dt; return; }
+  if (u.rising > 0) {
+    if(u.entryWalk){
+      const k=Math.min(1,dt/u.rising),p=u.entryWalk;
+      place(b,u,u.x+(p.x-u.x)*k,u.z+(p.z-u.z)*k);
+      if(k===1)u.entryWalk=undefined;
+    }
+    u.rising=Math.max(0,u.rising-dt);return;
+  }
   if (u.stun > 0) { resetMountedRun(u); if (u.wheelPhase) endEnemyWheel(b,u,true); u.stun -= dt; if (u.gen) u.gen.windUntil = 0; return; } // a stunned general drops its swing
   if (u.perks && !(u.side === 'ally' && u.march && !u.amove)) autos(b, u);
   u.cd -= dt;
@@ -2396,7 +2424,7 @@ function horn(b: Battle, u: Unit, ships = false) {
     const n = addUnit(b, 'enemy', kind, g, false, 0, foePower(kind, G.hornTier) * FOES.might);
     n.tier = G.hornTier; n.rearGroup=rearGroup;
     place(b, n, n.x + Math.cos(i * 2.4) * 0.4, n.z + Math.sin(i * 2.4) * 0.4);
-    n.rising = inland ? (b.realm==='white'?1.4:0) : sea ? RAID.sail + i * RAID.disembark + RAID.wade : 1.2;
+    n.rising = inland ? 1.4 : sea ? RAID.sail + i * RAID.disembark + RAID.wade : 1.2;
     if (inland) n.entryAt = b.island.graves.indexOf(g);
     if (sea) n.landAt = b.island.graves.indexOf(g);
     n.facing = Math.atan2(c.x - n.x, c.z - n.z);
@@ -2408,6 +2436,7 @@ function horn(b: Battle, u: Unit, ships = false) {
     if(sea) { const times=crew.map(n=>n.rising).sort((a,b)=>a-b); const {regular,chiefs}=rearOrder(b,crew); [...regular,...chiefs].forEach((n,i)=>n.rising=times[i]); }
     const at = toWorld(g); formBand(b, 100 + (u.gen?.ships ?? 0), crew, Math.atan2(c.x - at.x, c.z - at.z));
   } // the boat's crew lands in rank too
+  if(inland)for(const n of crew)startLandWalk(b,n);
   if (sea) b.events.push({ type: 'land', grave: b.island.graves.indexOf(g), sail: RAID.sail });
 }
 

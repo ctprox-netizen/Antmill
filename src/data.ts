@@ -555,15 +555,15 @@ const BANE: Partial<Record<UnitKind, string>> = Object.fromEntries(Object.entrie
 /** Kinds of battlefield. Each shapes the ground and which of the dead rise there (share of a wave; the rest are skeletons). */
 /** 무대: who the army fights in a chapter. The first chapter is always the dead; each later one is drawn from LATER_REALMS. */
 export type Realm = 'dead' | 'north' | 'south' | 'west' | 'white';
-export const inlandRealm = (realm: Realm) => realm === 'west' || realm === 'white';
+export const inlandRealm = (realm: Realm): realm is 'west' | 'white' | 'south' => realm === 'west' || realm === 'white' || realm === 'south';
 export const REALMS: Record<Realm, { name: string; foe: string; intro: string; filler: UnitKind; boss: UnitKind; guards: UnitKind[]; landing: boolean; herald: UnitKind; lair: string; bossTitle: string; sail?: string; fields?: Partial<Record<Field, string>>; goals?: Partial<Record<GoalKind, { name: string; note: string; count: string }>>; }> = {
   dead: { name: '안개 낀 군도', foe: '망자', intro: '무덤에서 망자가 일어난다', filler: 'skeleton', boss: 'general', guards: ['armoredSkel', 'shieldSkel'], landing: false, herald: 'shaman', lair: '망자의 왕릉', bossTitle: '장군' },
   north: { name: '얼어붙은 해안', foe: '침략자', intro: '망자는 물러갔다. 그러나 북쪽 바다에 붉은 돛이 보인다', filler: 'raider', boss: 'jarl', guards: ['huscarl', 'shieldRaider'], landing: true, herald: 'hornblower', lair: '족장의 상륙지', bossTitle: '족장',
     goals: { seal: { name: '배 불태우기', note: '상륙 지점에 서서 배를 모두 불태움. 이기면 피오르 철퇴 종사 합류', count: '불태움' }, hunt: { name: '뿔나팔수 사냥', note: '숨은 뿔나팔수 3명 처치. 쓰러뜨린 곳의 배는 더 오지 않음. 이기면 피오르 철퇴 종사 합류', count: '뿔나팔수' }, hold: { name: '봉화 지키기', note: '봉화를 지켜라. 이기면 피오르 철퇴 종사 합류', count: '봉화' } },
     fields: { coast: '눈 덮인 해변', plain: '설원', openfield: '얼어붙은 들판', meadow: '눈 덮인 구릉', pass: '피오르 협곡', forest: '침엽수림', marsh: '얼어붙은 개펄', town: '불탄 어촌' } },
-  south: { name: '붉은 모래 해안', foe: '연맹군', intro: '망자는 물러갔다. 그러나 남쪽 바다에 붉은 돛이 보인다', filler: 'sandLevy', boss: 'sandLord', guards: ['sandGuard', 'horseScout'], landing: true, herald: 'warDrummer', lair: '에미르의 모래 요새', bossTitle: '군주', sail: '#b0442a',
-    goals: { seal: { name: '배 불태우기', note: '상륙 지점에 서서 배를 모두 불태움. 이기면 초승달 투창 종사 합류', count: '불태움' }, hunt: { name: '전고수 사냥', note: '숨은 전고수 3명 처치. 쓰러뜨린 곳의 배는 더 오지 않음. 이기면 초승달 투창 종사 합류', count: '전고수' }, hold: { name: '봉화 지키기', note: '봉화를 지켜라. 이기면 초승달 투창 종사 합류', count: '봉화' } },
-    fields: { coast: '붉은 모래 해변', plain: '마른 평원', openfield: '모래 벌판', meadow: '마른 구릉', pass: '바위 협곡', forest: '야자 숲', marsh: '소금 개펄', town: '약탈당한 항구' } },
+  south: { name: '붉은 모래 사막', foe: '연맹군', intro: '망자는 물러갔다. 그러나 남쪽 사막의 안개 너머 연맹군이 다가온다', filler: 'sandLevy', boss: 'sandLord', guards: ['sandGuard', 'horseScout'], landing: false, herald: 'warDrummer', lair: '에미르의 모래 요새', bossTitle: '군주', sail: '#b0442a',
+    goals: { seal: { name: '사막 진입로 봉쇄', note: '적의 진입로를 모두 확보. 이기면 초승달 투창 종사 합류', count: '봉쇄' }, hunt: { name: '전고수 사냥', note: '숨은 전고수 3명 처치. 쓰러뜨린 곳의 증원은 더 오지 않음. 이기면 초승달 투창 종사 합류', count: '전고수' }, hold: { name: '봉화 지키기', note: '봉화를 지켜라. 이기면 초승달 투창 종사 합류', count: '봉화' } },
+    fields: { coast: '붉은 바위 산기슭', plain: '마른 평원', openfield: '모래 벌판', meadow: '모래 구릉', pass: '바위 협곡', forest: '야자 오아시스', marsh: '염분 습지', town: '사막 교역 마을' } },
   white: { name: '백십자 산간지대', foe: '백십자 용병연맹', intro: '산간 교역로를 장악한 백십자 용병연맹의 장창대가 우리 앞을 가로막았다.', filler: 'whiteRecruit', boss: 'whiteCaptain', guards: ['whiteGreatsword','whitePike'], landing: false, herald: 'whiteBanner', lair: '연맹 총대장의 고개 요새', bossTitle: '총대장', sail: '#9b3430',
     goals: { seal: { name: '고개 진입로 봉쇄', note: '적의 진입로를 모두 확보. 이기면 은고개 미늘창 종사 합류', count: '봉쇄' }, hunt: { name: '연맹 군기수 사냥', note: '숨은 기수 3명 처치. 이기면 은고개 미늘창 종사 합류', count: '기수' }, hold: { name: '고갯길 거점 사수', note: '거점을 지켜라. 이기면 은고개 미늘창 종사 합류', count: '거점' } },
     fields: { coast: '산기슭 길목', plain: '목초 평원', openfield: '넓은 산간 초원', meadow: '구릉 목초지', pass: '험준한 산길', forest: '침엽수림', marsh: '계곡 습지', town: '산악 교역 마을' } },

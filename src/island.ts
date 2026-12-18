@@ -10,11 +10,13 @@ export interface Tile extends Hex {
   tree: boolean;
   rock?: boolean; // exposed boulders: visual landmarks that apply a small tile-level movement penalty
   mud?: boolean; // soft wet ground: slows movement, especially mounted units
+  road?: boolean; // paved or worn settlement streets
   wall: boolean; // a building: nobody walks or shoots through it
 }
 
 export interface Island {
   continental?: boolean; // continuous dry land beyond the tactical grid
+  inlandLayout?: InlandLayout;
   seed: number;
   field: Field;
   tiles: Map<string, Tile>;
@@ -32,7 +34,7 @@ const LAIR_LANDING_SOUTH = [6, 9] as const;
 const LAIR_LANDING_WEST = [8, 11] as const;
 
 export function makeIsland(seed: number, field: Field = 'coast', closeOpening = false, landing = false, mode?: BattleMode, lair?: 'dead' | 'north' | 'south' | 'west' | 'white'): Island {
-  if (lair === 'west' || lair === 'white') return makeContinentalBattlefield(seed, field, mode, true, lair);
+  if (lair === 'west' || lair === 'white' || lair === 'south') return makeContinentalBattlefield(seed, field, mode, true, lair);
   // Authored boss arenas and deliberate high-ground/fortress missions retain their geometry.
   if (lair || mode === 'breach' || mode === 'height') return makeIslandCandidate(seed, field, closeOpening, landing, mode, lair);
   // A single blocking tile must not decide an ordinary encounter. Relocate bad landings first;
@@ -52,35 +54,83 @@ export function makeIsland(seed: number, field: Field = 'coast', closeOpening = 
   return { ...island, seed, field };
 }
 
-/** Western battlefields are inland: broad, low rolling country, with room behind the entry points. */
+/** Inland maps retain a wide, continuous tactical grid, but the terrain and streets vary by biome. */
 export const CONTINENTAL_RADIUS = 10;
-export function makeContinentalBattlefield(seed: number, field: Field, mode?: BattleMode, boss = false, realm: 'west' | 'white' = 'west'): Island {
+export type InlandLayout = 'open' | 'highland' | 'rolling' | 'valley' | 'gorge' | 'woodland' | 'wetland' | 'foothill' | 'village';
+type InlandRealm = 'west' | 'white' | 'south';
+export function makeContinentalBattlefield(seed: number, field: Field, mode?: BattleMode, boss = false, realm: InlandRealm = 'west'): Island {
   const rand = rng(seed), R = CONTINENTAL_RADIUS;
-  const dir = Math.floor(rand() * 6), D = DIRS[dir], L = DIRS[(dir + 1) % 6], U = DIRS[(dir + 5) % 6];
-  const at = (d: Hex, n: number) => ({ q: d.q * n, r: d.r * n });
-  const center = { q: 0, r: 0 };
-  const home = mode === 'ring' || mode === 'height' ? center : at(DIRS[(dir + 3) % 6], 2);
-  const depth = realm === 'white' ? 8 : 7;
-  const entries = mode === 'ring' ? [at(D, depth), at(DIRS[(dir+1)%6], depth), at(DIRS[(dir+3)%6], depth), at(DIRS[(dir+4)%6], depth)]
-    : [at(D, depth), add(at(D, depth-3), at(L, 3)), add(at(D, depth-3), at(U, 3))];
-  if (mode === 'breach') entries[0] = at(D, 2); // fortified camps belong inland, with room all around
-  const hillPool=ring(6).filter(p=>dist(p,center)>=2);
-  const hills = Array.from({length:field==='openfield'?0:4},()=>hillPool[Math.floor(rand()*hillPool.length)]);
-  // Alpine maps have additional scattered rocky ridges without closing the wide approaches.
-  if (realm === 'white' && field !== 'openfield') hills.push(ring(4)[Math.floor(rand()*ring(4).length)],ring(4)[Math.floor(rand()*ring(4).length)]);
-  if (mode === 'height') hills.push(home);
-  const fort = mode === 'breach' ? entries[0] : null;
-  if (fort) hills.push(fort);
-  const tiles = new Map<string, Tile>();
-  for (const p of ring(R)) {
-    const clear = dist(p, home) <= 2 || entries.some(g => dist(p, g) <= 2) || dist(p, center) >= R - 1;
-    const h = (mode === 'height' && dist(p,home) <= 2) || (fort && dist(p,fort) <= 2) || (!clear && field !== 'openfield' && hills.some(c => dist(c,p) <= 2)) ? 1 : 0;
-    const level = realm==='white' && h===1 && !clear && !fort && (field==='pass'||field==='plain'||field==='forest') && hills.some(c=>dist(c,p)===0) && [...DIRS].every(d=>hills.some(c=>dist(c,add(p,d))<=2) && dist(add(p,d),home)>2 && !entries.some(g=>dist(add(p,d),g)<=2)) ? 2 : h;
-    tiles.set(key(p), { ...p, continental: true, h: level, ramp: -1, coast: false, wall: false,
-      tree: !clear && rand() < (field === 'forest' ? .14 : .035),
-      rock: !clear && rand() < (realm === 'white' ? .065 : .025), mud: !clear && field === 'marsh' && rand() < .075 });
+  const dir = Math.floor(rand()*6), D = DIRS[dir], L = DIRS[(dir+1)%6], U = DIRS[(dir+5)%6];
+  const at = (d: Hex,n:number) => ({q:d.q*n,r:d.r*n});
+  const center = {q:0,r:0}, home = mode==='ring'||mode==='height'?center:at(DIRS[(dir+3)%6],2);
+  const depth = 8;
+  const entries = mode==='ring'?[at(D,depth),at(DIRS[(dir+1)%6],depth),at(DIRS[(dir+3)%6],depth),at(DIRS[(dir+4)%6],depth)]
+    :[at(D,depth),add(at(D,depth-3),at(L,3)),add(at(D,depth-3),at(U,3))];
+  if(mode==='breach')entries[0]=at(D,2);
+  const fort=mode==='breach'?entries[0]:null;
+  const layout: InlandLayout = field==='openfield'?'open':field==='plain'?(rand()<.5?'open':'highland'):field==='meadow'?'rolling':
+    field==='pass'?(rand()<.5?'valley':'gorge'):field==='forest'?'woodland':field==='marsh'?'wetland':field==='town'?'village':'foothill';
+  const angle=dir*Math.PI/3*(-1), ax=Math.cos(angle), az=Math.sin(angle), phase=rand()*Math.PI*2;
+  function local(t:Hex){const x=t.q+t.r/2,z=t.r*Math.sqrt(3)/2;return {a:x*ax+z*az,c:-x*az+z*ax};}
+  const cells=ring(R);
+  const hillPool=ring(5).filter(p=>dist(p,center)>=1 && dist(p,home)>2);
+  const pick=(pool:Hex[])=>pool[Math.floor(rand()*pool.length)];
+  const hillCount=layout==='rolling'?3:layout==='foothill'?3:layout==='woodland'?2:layout==='highland'?1:0;
+  const hills=Array.from({length:hillCount},()=>pick(hillPool));
+  if(layout==='highland')hills[0]=add(at(D,1),at(rand()<.5?L:U,2));
+  const groves=Array.from({length:layout==='woodland'?5:3},()=>pick(hillPool));
+  const tiles=new Map<string,Tile>();
+  const tall=realm!=='west';
+  for(const p of cells){
+    const {a,c}=local(p), bank=Math.abs(c-.65*Math.sin(a*.55+phase));
+    const outer=dist(p,center)>=R-1, safe=dist(p,home)<=2||entries.some(g=>dist(p,g)<=2);
+    const hillDist=Math.min(...hills.map(h=>dist(h,p)),Infinity);
+    let h=0, road=false;
+    if(!outer&&!safe){
+      if(layout==='highland')h=hillDist<=1&&tall?2:hillDist<=3?1:0;
+      if(layout==='rolling')h=hillDist<=2?1:0;
+      if(layout==='foothill')h=hillDist<=1&&tall?2:hillDist<=2?1:0;
+      if(layout==='woodland')h=hillDist<=2?1:0;
+      if(layout==='valley'||layout==='gorge'){
+        const width=layout==='gorge'?2.0:3.3;
+        h=bank>width+1.7&&tall?2:bank>width?1:0;
+      }
+      if(layout==='wetland')h=bank>4.2&&Math.sin(a*.7+phase)>.25?1:0;
+    }
+    if(mode==='height'&&dist(p,home)<=2)h=1;
+    if(fort&&dist(p,fort)<=2)h=1;
+    if(layout==='village'&&Math.abs(a)<6&&Math.abs(c)<5)road=Math.abs(c)<1.05||Math.abs(a)<1.05;
+    const grove=groves.some(g=>dist(g,p)<=2);
+    const treeChance=realm==='south'?(layout==='woodland'?(grove ? .37 : .07):.012):
+      layout==='woodland'?(grove ? .65 : .13):grove ? .09 : .025;
+    const rockChance=layout==='foothill' ? .22 : layout==='gorge'||layout==='valley' ? .12 : realm==='south' ? .05 : .035;
+    const clear=safe||outer||road;
+    const tree=!clear&&rand()<treeChance, rock=!clear&&!tree&&rand()<rockChance;
+    const mud=!clear&&!tree&&!rock&&layout==='wetland'&&h===0&&bank<2.7&&rand()<.36;
+    tiles.set(key(p),{...p,continental:true,h,ramp:-1,coast:false,tree,rock,mud,wall:false,road});
   }
-  return { seed, field, continental: true, tiles, camp: tiles.get(key(home))!, graves: entries.map(g => tiles.get(key(g))!), ...(boss ? { bossLair: realm } : {}), ...(fort ? { hillFort: true } : {}) };
+  // A two-level escarpment may overlook low ground, but never strand a summit.
+  // Soften isolated high tiles bordering the protected clear approaches.
+  for(const t of tiles.values())if(t.h===2&&neighbours(t).some(n=>(tiles.get(key(n))?.h??0)===0))t.h=1;
+  const island:Island={seed,field,continental:true,inlandLayout:layout,tiles,camp:tiles.get(key(home))!,graves:entries.map(g=>tiles.get(key(g))!),...(boss?{bossLair:realm}:{}),...(fort?{hillFort:true}:{})};
+  if(layout==='village'){
+    // Cluster buildings into blocks on either side of two intersecting roads; avoid camp and entry lanes.
+    const blocks=cells.filter(p=>{const {a,c}=local(p);return Math.abs(a)<5.7&&Math.abs(c)<4.7&&Math.abs(a)>1.45&&Math.abs(c)>1.45&&dist(p,home)>2&&entries.every(g=>dist(p,g)>2);});
+    for(const p of blocks)if(rand()<.52){
+      const t=tiles.get(key(p))!;t.wall=true;t.tree=t.rock=t.mud=false;
+      if(reachable(tiles,island.camp).size+count(tiles,t=>t.wall)<tiles.size)t.wall=false;
+    }
+    // Preserve three usable lanes rather than letting a random building decide a battle.
+    if(island.graves.some(g=>approachLanes(island,g)<3))for(const p of blocks){
+      const t=tiles.get(key(p))!;if(!t.wall)continue;t.wall=false;
+      if(island.graves.every(g=>approachLanes(island,g)>=3))break;
+    }
+  }
+  // All inland approaches must remain traversable, including escort and ring objectives.
+  if(reachable(tiles,island.camp).size+count(tiles,t=>t.wall)<tiles.size){
+    for(const t of tiles.values())if(t.h===2)t.h=1;
+  }
+  return island;
 }
 
 /** One camera range for every terrain and screen aspect. */
