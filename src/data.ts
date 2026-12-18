@@ -77,8 +77,8 @@ export const UNITS: Record<UnitKind, UnitStats> = {
   javelineer: { name: '해안 투창병', shield: 0.6, ammo: 4, closeIn: 1.4, pierce: 0.5, melee: { dmg: 12, cooldown: 1.1 }, tier: 3, origin: 'coast', hp: 92, dmg: 17, cooldown: 2.5, range: 4.5, speed: 2.2, ranged: true, def: 1, acc: 80, eva: 10, note: '투창 4자루: 맞으면 경직. 관통 50%' },
   crossbow: { name: '해안 석궁병', pierce: 0.5, tier: 2, origin: 'coast', hp: 42, dmg: 13, cooldown: 2.7, range: 8, speed: 2.0, ranged: true, acc: 90, eva: 5, note: '한 방이 강함. 관통 50%' },
   arbalest: { name: '해안 중석궁병', pierce: 0.7, tier: 3, origin: 'coast', hp: 46, dmg: 20, cooldown: 3.3, range: 10, speed: 1.9, ranged: true, def: 1, acc: 95, note: '최장 사거리, 관통 70%. 장전 느림' },
-  lancer: { name: '해안 창기병', tier: 3, origin: 'coast', mounted: true, charge: true, hp: 112, dmg: 13, cooldown: 1.4, range: MELEE + 0.3, speed: 4.0, def: 3, eva: 10, note: '평지 3.5칸 도움닫기 후 돌격 2배. 직접 이동으로 재돌격. 창병에 막힘' },
-  knight: { name: '해안 중기병', tier: 4, origin: 'coast', mounted: true, charge: true, hp: 180, dmg: 17, cooldown: 1.4, range: MELEE + 0.3, speed: 3.6, def: 6, note: '높은 방어. 평지 3.5칸 도움닫기 후 돌격 2배. 직접 이동으로 재돌격' },
+  lancer: { name: '해안 창기병', tier: 3, origin: 'coast', mounted: true, charge: true, hp: 112, dmg: 13, cooldown: 1.4, range: MELEE + 0.3, speed: 4.0, def: 3, eva: 10, note: '평지 2.8칸 도움닫기 후 돌격 2배. 직접 이동으로 재돌격. 창병에 막힘' },
+  knight: { name: '해안 중기병', tier: 4, origin: 'coast', mounted: true, charge: true, hp: 180, dmg: 17, cooldown: 1.4, range: MELEE + 0.3, speed: 3.6, def: 6, note: '높은 방어. 평지 2.8칸 도움닫기 후 돌격 2배. 직접 이동으로 재돌격' },
   repeater: { name: '해안 연노병', tier: 3, origin: 'coast', hp: 55, dmg: 9, cooldown: 0.95, range: 7, speed: 2.1, ranged: true, acc: 78, eva: 5, note: '연사. 방어력 없는 적에 강함' },
   paviseGuard: { name: '해안 방패 석궁병', tier: 3, origin: 'coast', hp: 82, dmg: 14, cooldown: 2.4, range: 7.5, speed: 1.55, ranged: true, shield: 0.45, def: 3, acc: 86, note: '큰 방패로 화살 피해 감소. 느리지만 잘 버팀' },
   // 산악 부족: 도끼와 갑옷. 두 갈래가 길게 이어진다
@@ -168,7 +168,7 @@ export const UNITS: Record<UnitKind, UnitStats> = {
   sandJavelin: { name: '사막 투창수', tier: 3, flees: true, kite: true, ammo: 4, closeIn: 1.2, pierce: 0.4, melee: { dmg: 9, cooldown: 1.2 }, hp: 66, dmg: 16, cooldown: 2.1, range: 5.5, speed: 2.6, ranged: true, acc: 78, eva: 15, note: '투창 4자루. 붙으면 물러나며 던짐' },
   heatJavelin: { name: '열풍 투창병', tier: 4, kite: true, volley: 2, ammo: 5, closeIn: 1.2, pierce: 0.45, melee: { dmg: 11, cooldown: 1.2 }, hp: 82, dmg: 13, cooldown: 2.4, range: 6, speed: 2.7, ranged: true, def: 1, acc: 80, eva: 18, note: '한 번에 둘. 물러나며 던짐, 관통 45%' },
   horseScout: { name: '기마 정찰병', tier: 2, flees: true, mounted: true, charge: true, hp: 77, dmg: 11, cooldown: 1.2, range: MELEE + 0.2, speed: 4.4, def: 1, eva: 15, note: '가벼운 말. 원거리를 쫓아 1.5배' },
-  horseRaider: { name: '기마 약탈자', tier: 3, flees: true, mounted: true, charge: true, hp: 97, dmg: 14, cooldown: 1.2, range: MELEE + 0.2, speed: 4.5, def: 1, eva: 15, note: '빠른 약탈 기병. 원거리 1.6배, 창병에 막힘' },
+  horseRaider: { name: '기마 약탈자', tier: 3, flees: true, mounted: true, hp: 97, dmg: 14, cooldown: 1.2, range: MELEE + 0.2, speed: 4.5, def: 1, eva: 15, note: '빠른 곡도 기병. 원거리 1.6배' },
   desertCavalry: { name: '사막 기병대', tier: 4, mounted: true, charge: true, hp: 121, dmg: 16, cooldown: 1.2, range: MELEE + 0.3, speed: 4.4, def: 2, eva: 12, note: '사막 기병의 정예. 평지 돌격, 원거리 1.6배' },
   sandGuard: { name: '모래 군주 호위대', shield: 0.45, guard: 0.85, hp: 90, dmg: 13, cooldown: 1.3, range: MELEE, speed: 1.9, def: 4, eva: 10, note: '곡도와 큰 원형 방패. 근접 피해 15% 막음' },
   warDrummer: { name: '전고수', herald: true, flees: true, hp: 40, dmg: 4, cooldown: 1.6, range: MELEE, speed: 2.0, eva: 15, note: '근처 연맹군 공격 빨라짐. 쓰러지면 무리가 흔들림' },
@@ -315,7 +315,7 @@ export const BATTLE = {
   waveNotice: 10, // the next wave's grave and count show this long before it rises
   mistLingers: 3, // and hangs about this long after
   chargeHitMul: 2, // a charger's first blow (riders: every blow after a run-up on flat ground)
-  chargeRun: 10.5, // mounted: three and a half hex spacings of uninterrupted forward movement
+  chargeRun: 8.4, // mounted: 2.8 hex spacings of uninterrupted forward movement
   footChargeRun: 3, // keep the existing recharging infantry rule
   chargeTurn: Math.PI / 3, // an abrupt 60-degree change in intent or ordinary movement resets the run
   chargeAvoidTurn: Math.PI * 0.61, // up to 110 degrees for a local obstacle detour with unchanged intent
@@ -555,15 +555,15 @@ const BANE: Partial<Record<UnitKind, string>> = Object.fromEntries(Object.entrie
 /** Kinds of battlefield. Each shapes the ground and which of the dead rise there (share of a wave; the rest are skeletons). */
 /** 무대: who the army fights in a chapter. The first chapter is always the dead; each later one is drawn from LATER_REALMS. */
 export type Realm = 'dead' | 'north' | 'south' | 'west' | 'white';
-export const inlandRealm = (realm: Realm) => realm === 'west' || realm === 'white';
+export const inlandRealm = (realm: Realm): realm is 'west' | 'white' | 'south' => realm === 'west' || realm === 'white' || realm === 'south';
 export const REALMS: Record<Realm, { name: string; foe: string; intro: string; filler: UnitKind; boss: UnitKind; guards: UnitKind[]; landing: boolean; herald: UnitKind; lair: string; bossTitle: string; sail?: string; fields?: Partial<Record<Field, string>>; goals?: Partial<Record<GoalKind, { name: string; note: string; count: string }>>; }> = {
   dead: { name: '안개 낀 군도', foe: '망자', intro: '무덤에서 망자가 일어난다', filler: 'skeleton', boss: 'general', guards: ['armoredSkel', 'shieldSkel'], landing: false, herald: 'shaman', lair: '망자의 왕릉', bossTitle: '장군' },
   north: { name: '얼어붙은 해안', foe: '침략자', intro: '망자는 물러갔다. 그러나 북쪽 바다에 붉은 돛이 보인다', filler: 'raider', boss: 'jarl', guards: ['huscarl', 'shieldRaider'], landing: true, herald: 'hornblower', lair: '족장의 상륙지', bossTitle: '족장',
     goals: { seal: { name: '배 불태우기', note: '상륙 지점에 서서 배를 모두 불태움. 이기면 피오르 철퇴 종사 합류', count: '불태움' }, hunt: { name: '뿔나팔수 사냥', note: '숨은 뿔나팔수 3명 처치. 쓰러뜨린 곳의 배는 더 오지 않음. 이기면 피오르 철퇴 종사 합류', count: '뿔나팔수' }, hold: { name: '봉화 지키기', note: '봉화를 지켜라. 이기면 피오르 철퇴 종사 합류', count: '봉화' } },
     fields: { coast: '눈 덮인 해변', plain: '설원', openfield: '얼어붙은 들판', meadow: '눈 덮인 구릉', pass: '피오르 협곡', forest: '침엽수림', marsh: '얼어붙은 개펄', town: '불탄 어촌' } },
-  south: { name: '붉은 모래 해안', foe: '연맹군', intro: '망자는 물러갔다. 그러나 남쪽 바다에 붉은 돛이 보인다', filler: 'sandLevy', boss: 'sandLord', guards: ['sandGuard', 'horseScout'], landing: true, herald: 'warDrummer', lair: '에미르의 모래 요새', bossTitle: '군주', sail: '#b0442a',
-    goals: { seal: { name: '배 불태우기', note: '상륙 지점에 서서 배를 모두 불태움. 이기면 초승달 투창 종사 합류', count: '불태움' }, hunt: { name: '전고수 사냥', note: '숨은 전고수 3명 처치. 쓰러뜨린 곳의 배는 더 오지 않음. 이기면 초승달 투창 종사 합류', count: '전고수' }, hold: { name: '봉화 지키기', note: '봉화를 지켜라. 이기면 초승달 투창 종사 합류', count: '봉화' } },
-    fields: { coast: '붉은 모래 해변', plain: '마른 평원', openfield: '모래 벌판', meadow: '마른 구릉', pass: '바위 협곡', forest: '야자 숲', marsh: '소금 개펄', town: '약탈당한 항구' } },
+  south: { name: '붉은 모래 사막', foe: '연맹군', intro: '망자는 물러갔다. 그러나 남쪽 사막의 안개 너머 연맹군이 다가온다', filler: 'sandLevy', boss: 'sandLord', guards: ['sandGuard', 'horseScout'], landing: false, herald: 'warDrummer', lair: '에미르의 모래 요새', bossTitle: '군주', sail: '#b0442a',
+    goals: { seal: { name: '사막 진입로 봉쇄', note: '적의 진입로를 모두 확보. 이기면 초승달 투창 종사 합류', count: '봉쇄' }, hunt: { name: '전고수 사냥', note: '숨은 전고수 3명 처치. 쓰러뜨린 곳의 증원은 더 오지 않음. 이기면 초승달 투창 종사 합류', count: '전고수' }, hold: { name: '봉화 지키기', note: '봉화를 지켜라. 이기면 초승달 투창 종사 합류', count: '봉화' } },
+    fields: { coast: '붉은 바위 산기슭', plain: '마른 평원', openfield: '모래 벌판', meadow: '모래 구릉', pass: '바위 협곡', forest: '야자 오아시스', marsh: '염분 습지', town: '사막 교역 마을' } },
   white: { name: '백십자 산간지대', foe: '백십자 용병연맹', intro: '산간 교역로를 장악한 백십자 용병연맹의 장창대가 우리 앞을 가로막았다.', filler: 'whiteRecruit', boss: 'whiteCaptain', guards: ['whiteGreatsword','whitePike'], landing: false, herald: 'whiteBanner', lair: '연맹 총대장의 고개 요새', bossTitle: '총대장', sail: '#9b3430',
     goals: { seal: { name: '고개 진입로 봉쇄', note: '적의 진입로를 모두 확보. 이기면 은고개 미늘창 종사 합류', count: '봉쇄' }, hunt: { name: '연맹 군기수 사냥', note: '숨은 기수 3명 처치. 이기면 은고개 미늘창 종사 합류', count: '기수' }, hold: { name: '고갯길 거점 사수', note: '거점을 지켜라. 이기면 은고개 미늘창 종사 합류', count: '거점' } },
     fields: { coast: '산기슭 길목', plain: '목초 평원', openfield: '넓은 산간 초원', meadow: '구릉 목초지', pass: '험준한 산길', forest: '침엽수림', marsh: '계곡 습지', town: '산악 교역 마을' } },
@@ -634,6 +634,9 @@ export const RAID = {
 export const LATER_REALMS: Realm[] = ['north', 'south', 'west'];
 export const CHAPTER_THREE_REALMS: Realm[] = ['white']; // lion and wolf factions will join this pool
 export const realmsForChapter = (chapter: number): Realm[] => chapter <= 1 ? ['dead'] : chapter === 2 ? LATER_REALMS : CHAPTER_THREE_REALMS;
+export const codexRealmOrder = () => [...new Set(Array.from({ length: CAMPAIGN.chapters }, (_, i) => realmsForChapter(i + 1)).flat())];
+export const codexOriginOrder = (): Origin[] => [...PEOPLES, ...new Set(codexRealmOrder().filter(r => r !== 'dead').map(houseOf))];
+export const MACE_KINDS: ReadonlySet<UnitKind> = new Set<UnitKind>(['retainer','oathshield','oathguard','maceman','heavyMace','whiteServant','ironMarshal']);
 
 /**
  * 적 승급 트리: like the army's own. Each realm has a root (T1) and lines that climb T2 → T3 → T4; specials and the

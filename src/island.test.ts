@@ -120,12 +120,12 @@ test('ordinary landings and grave waves have three reasonably direct, tile-disjo
 
 
 test('western land is continuous, mostly flat with wide access, and defending positions stand inside the perimeter', async () => {
-  const { makeContinentalBattlefield, BATTLE_MIN_ZOOM, continentalMist, linked } = await import('./island.ts');
+  const { makeContinentalBattlefield, BATTLE_MIN_ZOOM, CONTINENTAL_RADIUS, continentalMist, linked } = await import('./island.ts');
   for (const field of FIELD_LIST) for (let seed=1;seed<=24;seed++) {
     const isl=makeContinentalBattlefield(seed,field);
     assert.ok(isl.continental);
     assert.ok([...isl.tiles.values()].every(t=>!t.coast && t.h<=1));
-    assert.ok([...isl.tiles.values()].filter(t=>t.h===0).length > isl.tiles.size*.75);
+    assert.ok([...isl.tiles.values()].filter(t=>t.h===0).length > isl.tiles.size*(field==='pass'?.50:.75));
     for (const g of isl.graves) assert.ok(approachLanes(isl,g,isl.camp)>=3);
     const fort=makeContinentalBattlefield(seed,field,'breach');
     assert.ok(dist(fort.graves[0],{q:0,r:0})<=3);
@@ -134,9 +134,38 @@ test('western land is continuous, mostly flat with wide access, and defending po
   assert.equal(continentalMist(0,0),0);
   const { DIRS, toWorld } = await import('./hex.ts');
   for (const d of DIRS) {
-    const inner=toWorld({q:d.q*7,r:d.r*7}), edge=toWorld({q:d.q*8,r:d.r*8}), outer=toWorld({q:d.q*9,r:d.r*9});
+    const inner=toWorld({q:d.q*(CONTINENTAL_RADIUS-3),r:d.r*(CONTINENTAL_RADIUS-3)}), edge=toWorld({q:d.q*CONTINENTAL_RADIUS,r:d.r*CONTINENTAL_RADIUS}), outer=toWorld({q:d.q*(CONTINENTAL_RADIUS+3),r:d.r*(CONTINENTAL_RADIUS+3)});
     assert.equal(continentalMist(inner.x,inner.z),0);
     assert.ok(continentalMist(edge.x,edge.z)>0 && continentalMist(edge.x,edge.z)<1);
     assert.equal(continentalMist(outer.x,outer.z),1);
   }
+});
+
+
+test('inland realm variants preserve connected ground and three approach lanes across biomes and modes', async()=>{
+ const {makeContinentalBattlefield,steps}=await import('./island.ts');
+ for(const realm of ['west','white','south'] as const){
+  const layouts=new Set<string>(),shapes=new Map<string,Set<string>>();
+  for(const field of FIELD_LIST)for(let seed=1;seed<=10;seed++)for(const mode of [undefined,'height','ring','breach','escort'] as const){
+   const isl=makeContinentalBattlefield(seed,field,mode,false,realm),tiles=[...isl.tiles.values()],label=[realm,field,seed,mode].join('/');
+   const seen=new Set([isl.camp]),queue=[isl.camp];
+   for(let i=0;i<queue.length;i++)for(const t of steps(isl,queue[i]))if(!seen.has(t)){seen.add(t);queue.push(t);}
+   assert.equal(seen.size,tiles.filter(t=>!t.wall).length,label+' connected');
+   assert.ok(isl.graves.every(g=>approachLanes(isl,g)>=3),label+' wide approaches');
+   assert.ok([isl.camp,...isl.graves].every(t=>!t.wall&&!t.tree&&!t.mud&&!t.rock),label+' clear positions');
+   if(mode==='height')assert.equal(isl.camp.h,1,label+' high camp');
+   if(mode==='breach')assert.equal(isl.graves[0].h,1,label+' fort hill');
+   if(mode)continue;
+   layouts.add(isl.inlandLayout!);
+   const hash=JSON.stringify(tiles.map(t=>[t.h,t.wall,t.tree,t.rock,t.mud]));
+   const variants=shapes.get(field)??new Set();variants.add(hash);shapes.set(field,variants);
+   if(field==='openfield')assert.ok(tiles.every(t=>t.h===0&&!t.wall));
+   if(field==='meadow')assert.ok(tiles.some(t=>t.h===1));
+   if(field==='pass')assert.ok(tiles.filter(t=>t.h>0).length>50);
+   if(field==='town')assert.ok(tiles.some(t=>t.wall)&&tiles.some(t=>t.road));
+   if(field==='marsh')assert.ok(tiles.some(t=>t.mud));
+  }
+  assert.equal(layouts.size,9,realm+' layouts');
+  assert.ok([...shapes.values()].every(s=>s.size>1),realm+' seed variation');
+ }
 });

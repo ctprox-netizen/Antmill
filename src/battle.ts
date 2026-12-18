@@ -1,6 +1,6 @@
 // One island battle to the last man, simulated without any drawing. Every unit moves and fights on its own;
 // tiles only decide where you can walk (cliffs need a ramp) and how high you stand.
-import { inlandRealm, FOE_TREES, TACTICS, foeGrowth, growthStep, JARL, BOSS_KITS, bossKit, FOE_KIT, fieldMix, RAID, REALMS, MASS, BATTLE, COUNTERS, CAMPAIGN, CAPTAIN, ELITES, FIELDS, FOES, FORM, GENERAL, GOAL, HUTS, MODE, MODES, MORALE, type BattleMode, type Formation, type GoalKind, MASTERY, MELEE, PERKS, ROUTE, UNITS, WAVES, DIRECT_FIRE, foeTier, foeTiers, foeTierOf, stageMight, treeTier, foeLine, foeAt, foePower, wavesFor, type EliteKind, type Field, type Perk, type Realm, type RelicId, type UnitKind, type UnitStats } from './data.ts';
+import { MACE_KINDS, inlandRealm, FOE_TREES, TACTICS, foeGrowth, growthStep, JARL, BOSS_KITS, bossKit, FOE_KIT, fieldMix, RAID, REALMS, MASS, BATTLE, COUNTERS, CAMPAIGN, CAPTAIN, ELITES, FIELDS, FOES, FORM, GENERAL, GOAL, HUTS, MODE, MODES, MORALE, type BattleMode, type Formation, type GoalKind, MASTERY, MELEE, PERKS, ROUTE, UNITS, WAVES, DIRECT_FIRE, foeTier, foeTiers, foeTierOf, stageMight, treeTier, foeLine, foeAt, foePower, wavesFor, type EliteKind, type Field, type Perk, type Realm, type RelicId, type UnitKind, type UnitStats } from './data.ts';
 import { DIRS, TILE, dist, fromWorld, key, neighbours, rng, toWorld } from './hex.ts';
 import { makeContinentalBattlefield, linked, propAt, steps, walk, type Island, type Tile } from './island.ts';
 import { heroPower, PRISONERS, type Army, type BattleResult } from './army.ts';
@@ -39,6 +39,7 @@ export interface Unit {
   band?: number; // 북방: the wave whose square it marches in, while the square holds
   slot?: { f: number; s: number }; // its place in that square: ahead (f) and to the side (s) of the square's centre front
   entryAt?: number; // inland entry index, never a boat
+  entryWalk?: {x:number;z:number}; // the actual ground position a fog entrant walks toward
   landAt?: number; // 북방: the landing (grave index) whose boat brought it
   pace?: number; // 발걸음 맞춤: on an order's march it walks no faster than this (the slowest of the group it was matched with)
   patrol?: { x: number; z: number }; // 순찰 (P): the other end of the beat; on reaching its post the unit turns back there, an 어택 땅 each way
@@ -281,7 +282,8 @@ export function hostFor(field: Field, n: number, seed: number, boss = false, eli
 
 /** `host`: the dead as scouted (hostFor); by default drawn from the seed. */
 export function startBattle(island: Island, army: Army, seed: number, boss = false, elite: boolean | EliteKind = false, goal?: GoalKind, host?: Host, mode?: BattleMode): Battle {
-  if (inlandRealm(realmOf(army.route)) && !island.continental) island = makeContinentalBattlefield(island.seed, island.field, mode, boss, realmOf(army.route) === 'white' ? 'white' : 'west');
+  const realm=realmOf(army.route);
+  if (inlandRealm(realm) && !island.continental) island = makeContinentalBattlefield(island.seed,island.field,mode,boss,realm);
   const kind = typeof elite === 'string' ? ELITES[elite] : null;
   const n = routeStage(army.route);
   const { waves, tiers } = host ? structuredClone(host) : hostFor(island.field, hostStage(army.route), seed, boss, elite, goal, realmOf(army.route), growthStep(army.route.chapter, army.route.row), mode);
@@ -293,7 +295,7 @@ export function startBattle(island: Island, army: Army, seed: number, boss = fal
   // the army starts together at its camp: the heroes and the soldiers mustered (대기 stays behind); the hurt at CAMPAIGN.injury
   const home = island.camp;
   for (const h of army.heroes.filter((x) => (x.squad ?? 1) > 0)) { // a hero at camp (대기) stays behind, as a soldier
-    const u = addUnit(b, 'ally', h.kind, home, true, h.id, heroPower(h) * (rel(b, 'crownHelm') ? 1.2 : 1) * (h.hurt ? CAMPAIGN.injury : 1));
+    const u = addUnit(b, 'ally', h.kind, home, true, h.id, heroPower(h) * (rel(b, 'crownHelm') ? 1.2 : 1) * (h.hurt ? CAMPAIGN.injury : 1), h.equipment);
     if (h.hurt) u.wounded = true;
     u.perks = new Set(h.perks);
     if (rel(b, 'cloak')) u.hp = u.maxHp *= 1.15;
@@ -726,12 +728,13 @@ function goalStep(b: Battle) {
       const u = addUnit(b, 'enemy', kind, t, false, 0, foePower(kind, tier));
       u.tier = tier;
       place(b, u, u.x + Math.cos(k * 2.4) * 0.4, u.z + Math.sin(k * 2.4) * 0.4);
-      u.rising = inlandRealm(b.realm) ? 0 : 1.2;
+      u.rising = inlandRealm(b.realm) ? 1.4 : 1.2;
       if (inlandRealm(b.realm)) { u.entryAt=i; crew.push(u); }
       u.facing = Math.atan2(c.x - u.x, c.z - u.z);
       b.events.push({ type: 'rise', id: u.id });
     }
     if (crew.length >= 2) { const p=toWorld(t); formBand(b, 20000+(b.sealTurn??0)*10+i, crew, Math.atan2(c.x-p.x,c.z-p.z)); }
+    for(const u of crew)startLandWalk(b,u);
   }
 }
 
@@ -832,7 +835,7 @@ function bandMarch(b: Battle, u: Unit, dt: number): boolean {
   const men = b.units.filter((o) => o.band === u.band && alive(o));
   const leader = men.find((o) => o.id === band.leader);
   const ashore = men.filter((o) => o.rising <= 0);
-  const disciplined = inlandRealm(b.realm);
+  const disciplined = b.realm === 'west' || b.realm === 'white';
   const reach = b.boss ? RAID.bossChargeRange : RAID.chargeRange; // 족장의 군세: the square holds till the living are nearly at its shields
   if (!leader || (b.realm === 'white' && b.t > band.until + 15) || (!disciplined && (b.t >= band.until || ashore.some((o) => b.units.some((a) => alive(a) && a.side === 'ally' && d2(a, o) <= reach))))) { breakBand(b, u.band!); return false; }
   // Iron Kingdom: detection and elapsed time do not break ranks. A member may attack
@@ -898,7 +901,7 @@ function rise(b: Battle) {
     if (BOSSES.has(kind)) u.gen = { sweepAt: b.t + 4, windUntil: 0, windFacing: 0, chargeAt: b.t + 6, charge: null, chargeUntil: 0, raged: false, hornAt: Infinity, horns: 0, ...(BOSS_KITS[kind] ? { cryAt: b.t + bossKit(kind).cryFirst, ships: 0, chargeAt: b.t + 4, throwAt: b.t + bossKit(kind).throwFirst, wallAt: Infinity } : {}) };
     const a = i * 2.4, r = 0.3 + 0.25 * Math.sqrt(i);
     place(b, u, u.x + Math.cos(a) * r, u.z + Math.sin(a) * r);
-    u.rising = inland ? 0 : boats ? sail + i * RAID.disembark + RAID.wade : 1.2;
+    u.rising = inland ? (b.mode !== 'breach' ? 1.4 : 0) : boats ? sail + i * RAID.disembark + RAID.wade : 1.2;
     if (inland) u.entryAt = at;
     if (boats) u.landAt = at;
     u.facing = Math.atan2(c.x - u.x, c.z - u.z);
@@ -931,6 +934,7 @@ function rise(b: Battle) {
       // If a boss is present, preserve the full group's rear spawn footprint.
       formBand(b,points.length===1?b.wave:1000+b.wave*10+i,men,dir,group.some(u=>u.gen));
     }
+    if(inland && b.mode!=='breach')for(const u of group)startLandWalk(b,u);
   }
   b.wave++;
   if (rel(b, 'drum')) { b.drumUntil = b.t + 5; b.events.push({ type: 'relic', relic: 'drum' }); } // the drums beat as the dead climb out
@@ -1322,7 +1326,7 @@ function waves(b: Battle) {
 }
 
 // Timed hybrids draw at their existing closeIn distance, not just when their current target is near.
-export const hasSwordSwap = (kind: UnitKind) => kind === 'swordbow' || UNITS[kind].origin === 'citadel';
+export const hasSwordSwap = (kind: UnitKind) => kind === 'swordbow' || UNITS[kind].origin === 'citadel' || UNITS[kind].ammo !== undefined;
 export const CITADEL_SWAP = { draw: .75, sheath: .65 } as const;
 export function citadelWeaponBlend(u: Unit, now: number) {
   const s = u.citadelSwap;
@@ -1335,7 +1339,8 @@ function citadelWeapon(b: Battle, u: Unit): Unit | null {
   if (!hasSwordSwap(u.kind) || !st.closeIn) return null;
   // A small exit margin prevents swordbow weapon chatter when enemies hover at the boundary.
   const bladeMode = u.citadelSwap?.toSword ?? !!u.citadelSword;
-  let near: Unit | null = null, nearest = st.closeIn + (u.kind === 'swordbow' && bladeMode ? .3 : 0);
+  const exhausted = st.ammo !== undefined && (u.ammo ?? 0) <= 0;
+  let near: Unit | null = null, nearest = st.closeIn + (bladeMode ? .3 : 0);
   for (const o of b.units) {
     if (o.side === u.side || !alive(o) || o.rising > 0 || (u.tile !== o.tile && !linked(u.tile, o.tile))) continue;
     const d = d2(u, o);
@@ -1346,8 +1351,9 @@ function citadelWeapon(b: Battle, u: Unit): Unit | null {
     u.citadelSwap = undefined;
     u.think = 0;
   }
-  if (!u.citadelSwap && !!u.citadelSword !== !!near) {
-    u.citadelSwap = { toSword: !!near, start: b.t, end: b.t + (near ? CITADEL_SWAP.draw : CITADEL_SWAP.sheath) };
+  const toSword = exhausted || !!near;
+  if (!u.citadelSwap && !!u.citadelSword !== toSword) {
+    u.citadelSwap = { toSword, start: b.t, end: b.t + (toSword ? CITADEL_SWAP.draw : CITADEL_SWAP.sheath) };
   }
   return near;
 }
@@ -1361,7 +1367,7 @@ function commandEscorts(b:Battle,u:Unit) {
 function rearCommand(b:Battle,u:Unit,dt:number) {
   if(u.side!=='enemy'||u.gen||u.home||(!u.leader&&!u.captain))return false;
   const escort=commandEscorts(b,u);
-  if(!escort.length)return false;
+  if(!escort.length || escort.some(o=>o.engagedFoe && alive(o.engagedFoe)))return false;
   const enemies=b.units.filter(o=>o.side==='ally'&&alive(o)&&o.rising<=0).sort((a,c)=>d2(a,u)-d2(c,u));
   const threat=enemies[0];if(!threat)return false;
   const contact=enemies.find(o=>inReach(u,o,b));
@@ -1381,14 +1387,38 @@ function rearCommand(b:Battle,u:Unit,dt:number) {
   return true;
 }
 
+/** Stage the formation a short walk behind its final entry slots. Check the entire
+ * approach on the tactical grid, so an entrant never walks through a wall or off the map. */
+function startLandWalk(b:Battle,u:Unit){
+  if(u.rising<=0||u.entryAt===undefined)return;
+  const home=toWorld(b.island.camp),x=u.x,z=u.z,dx=x-home.x,dz=z-home.z,len=Math.hypot(dx,dz)||1;
+  for(const distance of [4.2,3.2,2.2,1.2]){
+    let last=u.tile,valid=true;
+    for(let i=1;i<=12;i++){
+      const t=tileAt(b,x+dx/len*distance*i/12,z+dz/len*distance*i/12);
+      if(!t||t.wall||(t!==last&&!linked(last,t))||!clearOfCliffs(b,t,x+dx/len*distance*i/12,z+dz/len*distance*i/12)){valid=false;break;}last=t;
+    }
+    if(!valid)continue;
+    u.entryWalk={x,z};u.x=x+dx/len*distance;u.z=z+dz/len*distance;u.tile=last;
+    u.facing=Math.atan2(-dx,-dz);return;
+  }
+  u.rising=0;
+}
 function act(b: Battle, u: Unit, dt: number) {
-  if (u.rising > 0) { u.rising -= dt; return; }
+  if (u.rising > 0) {
+    if(u.entryWalk){
+      const k=Math.min(1,dt/u.rising),p=u.entryWalk;
+      place(b,u,u.x+(p.x-u.x)*k,u.z+(p.z-u.z)*k);
+      if(k===1)u.entryWalk=undefined;
+    }
+    u.rising=Math.max(0,u.rising-dt);return;
+  }
   if (u.stun > 0) { resetMountedRun(u); if (u.wheelPhase) endEnemyWheel(b,u,true); u.stun -= dt; if (u.gen) u.gen.windUntil = 0; return; } // a stunned general drops its swing
   if (u.perks && !(u.side === 'ally' && u.march && !u.amove)) autos(b, u);
   u.cd -= dt;
   u.think -= dt;
   const citadelNear = citadelWeapon(b, u);
-  if (u.star && u.ammo !== undefined && u.ammo < UNITS[u.kind].ammo! + MASTERY.ammo && b.t >= (u.refill ?? 0)) { if (u.refill !== undefined) u.ammo++; u.refill = b.t + MASTERY.refill; } // 숙련: picks its javelins back up
+  if (u.star && u.ammo !== undefined && u.ammo > 0 && u.ammo < UNITS[u.kind].ammo! + MASTERY.ammo && b.t >= (u.refill ?? 0)) { if (u.refill !== undefined) u.ammo++; u.refill = b.t + MASTERY.refill; } // 숙련: picks its javelins back up
   if (u.flee) { // a broken raider runs for its boat; there it is gone
     if (u.wheelPhase) endEnemyWheel(b,u,true);
     u.foe = null;
@@ -1465,6 +1495,19 @@ function act(b: Battle, u: Unit, dt: number) {
   if (soldier(u) && u.side === 'ally' && !UNITS[u.kind].ranged && !UNITS[u.kind].mounted && fear(b, u) >= 2 && u.hp < u.maxHp * MORALE.breakHp && !u.target && !u.march) {
     u.foe = null;
     return moveTo(b, u, toWorld(b.island.camp), dt);
+  }
+  if (UNITS[u.kind].mounted && UNITS[u.kind].ranged && !u.home && !u.hold && !u.march && (u.side === 'enemy' || b.hunt)) {
+    const near = b.units.filter(o=>o.side!==u.side&&alive(o)&&o.rising<=0).sort((a,c)=>d2(u,a)-d2(u,c))[0];
+    if (near) {
+      u.foe=near; const d=d2(u,near), range=bowReach(u,near), dx=(u.x-near.x)/(d||1), dz=(u.z-near.z)/(d||1);
+      const desired=range*.82, radial=Math.max(-1,Math.min(1,(desired-d)/1.5));
+      const side=u.kiteDir??1; const aim={x:u.x+(dx*radial-dz*side*.65)*2.2,z:u.z+(dz*radial+dx*side*.65)*2.2};
+      const alt={x:u.x+(dx*radial+dz*side*.65)*2.2,z:u.z+(dz*radial-dx*side*.65)*2.2};
+      const valid=(p:{x:number;z:number})=>{const t=tileAt(b,p.x,p.z);return !!t&&!t.wall&&Math.abs(t.h-u.tile.h)<=1;};
+      if(valid(aim))moveTo(b,u,aim,dt); else if(valid(alt)){u.kiteDir=-side;moveTo(b,u,alt,dt);} else if(d>range)moveTo(b,u,near,dt);
+      if(d>=Math.min(3,range*.48)&&inReach(u,near,b))strike(b,u,near);
+      return;
+    }
   }
   if (b.hunt && u.side === 'ally' && !u.march && !u.hold && (!u.target || !alive(u.target)) && !(u.foe && alive(u.foe) && d2(u, u.foe) < 3)) { // a skirmish: go after the nearest of the dead
     let n: Unit | null = null;
@@ -1678,7 +1721,7 @@ export function sight(b: Battle, u: { x: number; z: number; tile: Tile; kind?: U
 function shooting(u: Unit, o: Unit | null) {
   const st = UNITS[u.kind];
   if (!st.ranged) return false;
-  if (hasSwordSwap(u.kind)) return !u.citadelSword;
+  if (hasSwordSwap(u.kind)) return !u.citadelSword && (st.ammo === undefined || (u.ammo ?? 0) > 0);
   if (st.ammo !== undefined && (u.ammo ?? 0) <= 0) return false;
   return !(o && st.closeIn && d2(u, o) < st.closeIn);
 }
@@ -2110,7 +2153,7 @@ function strike(b: Battle, u: Unit, o: Unit) {
   if (st.mounted && st.charge) resetMountedRun(u);
   const shotEvent: Extract<BattleEvent, { type: 'shoot' }> | null = shoot ? { type: 'shoot', id: u.id, target: o.id, ...(flame ? { fire: true } : {}) } : null;
   b.events.push(shotEvent ?? { type: 'attack', id: u.id, target: o.id, ...(mountedImpact ? {charge: true} : {}) });
-  if (shoot && u.ammo !== undefined) u.ammo--;
+  if (shoot && u.ammo !== undefined) u.ammo = Math.max(0, u.ammo - 1);
   let dmg = (u.power * blow.dmg + (u.gearDmgFlat ?? 0)) * (1 + Math.max(0, u.tile.h - o.tile.h) * BATTLE.heightDmg * (shoot && u.highShot ? 2 : 1)) * might(b, u, shoot);
   if (!shoot && has(u, 'longHaft') && u.lastHit !== o.id) dmg *= 2;
   if (!shoot && u.form === 'wedge' && u.lastHit !== o.id) dmg *= FORM.wedgeHit; // 돌파: the wedge's first blow on each foe
@@ -2381,7 +2424,7 @@ function horn(b: Battle, u: Unit, ships = false) {
     const n = addUnit(b, 'enemy', kind, g, false, 0, foePower(kind, G.hornTier) * FOES.might);
     n.tier = G.hornTier; n.rearGroup=rearGroup;
     place(b, n, n.x + Math.cos(i * 2.4) * 0.4, n.z + Math.sin(i * 2.4) * 0.4);
-    n.rising = inland ? 0 : sea ? RAID.sail + i * RAID.disembark + RAID.wade : 1.2;
+    n.rising = inland ? 1.4 : sea ? RAID.sail + i * RAID.disembark + RAID.wade : 1.2;
     if (inland) n.entryAt = b.island.graves.indexOf(g);
     if (sea) n.landAt = b.island.graves.indexOf(g);
     n.facing = Math.atan2(c.x - n.x, c.z - n.z);
@@ -2393,6 +2436,7 @@ function horn(b: Battle, u: Unit, ships = false) {
     if(sea) { const times=crew.map(n=>n.rising).sort((a,b)=>a-b); const {regular,chiefs}=rearOrder(b,crew); [...regular,...chiefs].forEach((n,i)=>n.rising=times[i]); }
     const at = toWorld(g); formBand(b, 100 + (u.gen?.ships ?? 0), crew, Math.atan2(c.x - at.x, c.z - at.z));
   } // the boat's crew lands in rank too
+  if(inland)for(const n of crew)startLandWalk(b,n);
   if (sea) b.events.push({ type: 'land', grave: b.island.graves.indexOf(g), sail: RAID.sail });
 }
 
@@ -2501,8 +2545,8 @@ export function hurt(b: Battle, o: Unit, dmg: number, by: Unit, ranged: boolean,
   b.events.push({ type: 'hit', id: o.id, by: by.id, dmg, ranged });
   // a heavy melee blow sends the target sliding back, by its weight; drift() keeps it off cliffs
   const firm = has(o, 'unyielding') && o.hp < o.maxHp * 0.5;
-  if (!plain && !firm && o.hp > 0 && !ranged && dmg >= BATTLE.heavyHit)
-    shove(o, o.x - by.x, o.z - by.z, BATTLE.knockback * Math.min(1.5, dmg / BATTLE.heavyHit), by);
+  if (!plain && !firm && o.hp > 0 && !ranged && (dmg >= BATTLE.heavyHit || MACE_KINDS.has(by.kind)))
+    shove(o, o.x - by.x, o.z - by.z, BATTLE.knockback * Math.min(1.5, Math.max(MACE_KINDS.has(by.kind) ? 0.7 : 0, dmg / BATTLE.heavyHit)), by);
   if (o.kind === 'shaman' && by.side !== o.side && dmg > 0) o.hushUntil = b.t + FOES.raiseHush;
   if (o.hp <= 0 && !o.fallen) {
     o.hp = 0;

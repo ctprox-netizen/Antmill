@@ -14,7 +14,7 @@ function facts(r: RunHistory) {
 function composition(s: Snapshot) { return el('p', s.count+'명 (부상 '+s.injured+'명) · 금 '+s.gold+' · '+units(s.units), 'sub'); }
 function member(m: Member) {
   const d = el('details'), h = m.history;
-  d.append(el('summary', (m.fallen?'[전사] ':m.hero?'[장수] ':'')+(m.name ?? name(UNITS,m.kind))+(m.nickname?' · '+m.nickname:'')+' · '+name(UNITS,m.kind)+(m.star?' ★':'')+(m.hurt&&!m.fallen?' · 부상':'')));
+  d.append(el('summary', (m.dismissed?'[해고] ':m.fallen?'[전사] ':m.hero?'[장수] ':'')+(m.name ?? name(UNITS,m.kind))+(m.nickname?' · '+m.nickname:'')+' · '+name(UNITS,m.kind)+(m.star?' ★':'')+(m.hurt&&!m.fallen?' · 부상':'')));
   d.append(el('p', (m.level?'레벨 '+m.level+' · ':'')+'경험치 '+(m.xp??0)+(m.squad!==undefined?' · '+(m.squad?m.squad+'부대':'대기'):'')+(m.equipment?' · '+name(EQUIPMENT,m.equipment):'')));
   if(h) d.append(el('p', '참전 '+h.battles+'회 · 처치 '+h.kills+'명 · 쓰러짐 '+h.falls+'회 · 부상 '+(h.wounds??0)+'회 · 회복 '+(h.recoveries??0)+'회'));
   if(m.promotions?.length) d.append(el('p', '승급: '+m.promotions.map(k=>name(UNITS,k)).join(' → ')));

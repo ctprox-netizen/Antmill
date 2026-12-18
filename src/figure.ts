@@ -16,6 +16,7 @@ interface Spec { body: string; trim: string; helm: Helm; weapon: Weapon; shield?
   light?: boolean; // a light, long-legged desert horse
   hipBlade?: boolean; crescent?: boolean; // 황금 초승달 가문: a curved blade at the hip, the gold crescent on the chest
   whiteCross?: boolean; // white cross on crimson livery and banners
+  throwKind?: 'javelin' | 'stone' | 'axe';
   backSword?: boolean; // 흑철 성채 가문: a two-handed sword across the back
 }
 
@@ -154,6 +155,7 @@ const SPECS: Record<UnitKind, Spec> = {
   alpineGuard: { body:'#a4afad',trim:'#23484d',helm:'great',weapon:'halberd',cape:'#214d52',size:.96,house:'#dfe4db',plate:true,gold:true,plume:'#dfe4db' },
   ironMarshal: { body: '#2a2c32', trim: '#b8902e', helm: 'crown', weapon: 'mace', shield: 'rect', cape: '#7a1414', gold: true, size: 1.08, metal: '#2a2c32', tabard: '#7a1e1a', plate: true },
 };
+for (const k of Object.keys(SPECS) as UnitKind[]) if (UNITS[k].ammo !== undefined) SPECS[k].throwKind = k==='axethrower'?'axe':k==='slinger'||k==='stoneSlinger'?'stone':'javelin';
 /** 설정 · 타격 표시: whether a struck figure glows red for a moment. */
 export const HIT_GLOW = { on: (() => { try { return localStorage.getItem('isles-hitglow') !== '0'; } catch { return true; } })() };
 /** What each kind fights with: the battle's sounds follow it (a spear's thrust, a great blade's sweep, a bowstring). */
@@ -358,7 +360,7 @@ function shape(parent: THREE.Object3D, g: THREE.BufferGeometry, c: string, x = 0
 
 function build(s: Spec) {
   const body = new THREE.Group(), armR = new THREE.Group(), armL = new THREE.Group();
-  const throwPart = s.weapon === 'javelins' ? new THREE.Group() : null;
+  const throwPart = s.weapon === 'javelins' && !s.throwKind ? new THREE.Group() : null;
   const lancePart = s.horse && (s.weapon === 'spear' || s.weapon === 'pike') ? new THREE.Group() : null;
   const gripWeapon = separateMelee(s) ? new THREE.Group() : null;
   const rigged = !!gripWeapon || !!s.backSword || bowWeapon(s.weapon);
@@ -371,7 +373,8 @@ function build(s: Spec) {
     shape(gripFore, new THREE.SphereGeometry(.065, 6, 4), s.body, 0, 0);
     shape(gripFore, new THREE.SphereGeometry(.076, 6, 4), s.trim, 0, GRIP_SEGMENT);
   }
-  const swapXbow = s.backSword || s.weapon === 'swordbow' ? new THREE.Group() : null, swapSword = swapXbow ? new THREE.Group() : null;
+  const swapXbow = s.backSword || s.weapon === 'swordbow' || s.throwKind ? new THREE.Group() : null, swapSword = swapXbow ? new THREE.Group() : null;
+  const crossbowPart = s.weapon === 'crossbow' && !swapXbow ? new THREE.Group() : null;
   const metal = s.metal ?? (s.gold ? GOLD : STEEL), blade = s.metal ? '#8a8e96' : STEEL;
   shape(body, new THREE.CapsuleGeometry(0.28, 0.42, 3, 8), s.body, 0, 0.5);
   shape(body, new THREE.CylinderGeometry(0.29, 0.3, 0.07, 8), s.gold ? GOLD : s.trim, 0, 0.42);
@@ -560,7 +563,7 @@ function build(s: Spec) {
       edge.rotation.set(0, Math.PI / 2, Math.PI / 2);
       break;
     }
-    case 'axes': axe(handR, false); axe(handL, false); break;
+    case 'axes': if(!s.throwKind){axe(handR, false); axe(handL, false);} break;
     case 'dagger': dagger(handR); break;
     case 'staff': // a crooked stick with a green light at its head
       shaft(handR, 1.3);
@@ -625,6 +628,7 @@ function build(s: Spec) {
       break;
     }
     case 'javelins': { // one in hand, a bundle on the back
+      if(s.throwKind) break;
       shaft(throwPart!, 1.0);
       shape(throwPart!, new THREE.ConeGeometry(0.05, 0.16, 4), STEEL, 0, 0.62);
       for (const x of [-0.08, 0, 0.08]) {
@@ -635,7 +639,7 @@ function build(s: Spec) {
     }
     case 'longbow': bow(bowPart!, .70); break;
     case 'crossbow': {
-      const holder = swapXbow ?? handR;
+      const holder = swapXbow ?? crossbowPart!;
       shape(holder, new THREE.BoxGeometry(0.08, 0.06, 0.55), WOOD, -0.3, 0.05, 0.18);
       shape(holder, new THREE.BoxGeometry(0.55, 0.04, 0.05), s.gold ? GOLD : DARK, -0.3, 0.06, 0.4);
       break;
@@ -648,7 +652,21 @@ function build(s: Spec) {
     shape(body, new THREE.BoxGeometry(0.07, 0.5, 0.045), s.house, 0, 0.42, 0.28); // its silver bar
     shape(body, new THREE.BoxGeometry(0.3, 0.035, 0.045), s.gold ? GOLD : s.house, 0, 0.18, 0.28); // a hem
   }
-  if (s.hipBlade) { // the curved blade, sheathed at the right hip, its gold hilt forward
+  if (s.throwKind && swapXbow && swapSword) {
+    if(s.throwKind==='axe'){axe(swapXbow,false);axe(swapSword,false);}
+    else if(s.throwKind==='stone'){
+      // A leather cradle and stone pouch, separate from the short melee blade.
+      shape(swapXbow,new THREE.TorusGeometry(.12,.014,5,10),WOOD,0,.14);
+      shape(swapXbow,new THREE.IcosahedronGeometry(.065,0),'#a5a19a',0,.14,0);
+      sword(swapSword,.42);
+    }else{
+      shaft(swapXbow,1.0);shape(swapXbow,new THREE.ConeGeometry(.05,.16,4),STEEL,0,.62);
+      if(s.hipBlade||s.sash)scimitar(swapSword);else sword(swapSword,.54);
+    }
+    const sheath=new THREE.Group();sheath.position.set(-.15,.69,-.33);sheath.rotation.z=Math.PI+.55;
+    shape(sheath,new THREE.BoxGeometry(.12,.5,.07),s.trim,0,.28);body.add(sheath);
+  }
+  if (s.hipBlade && !s.throwKind) { // the curved blade, sheathed at the right hip, its gold hilt forward
     const w = new THREE.Group(); w.position.set(0.2, 0.34, 0.26); w.rotation.set(0, 0, -1.95); body.add(w);
     for (let i = 0; i < 3; i++) shape(w, new THREE.BoxGeometry(0.075 + i * 0.01, 0.15, 0.045), i === 2 ? GOLD : s.trim, i * i * 0.018, -0.1 - i * 0.13).rotation.z = i * 0.16; // the scabbard, a gold chape
     shape(w, new THREE.BoxGeometry(0.16, 0.035, 0.06), GOLD, 0, 0.0); // the guard
@@ -729,7 +747,7 @@ function build(s: Spec) {
   }
   const headY = head.position.y;
   head.position.y = 0;
-  return { body: bake(body), head: bake(head), headY, feet, gripWeapon: gripWeapon ? bake(gripWeapon) : null, gripUpper: gripUpper ? bake(gripUpper) : null, gripFore: gripFore ? bake(gripFore) : null, throwPart: throwPart ? bake(throwPart) : null, lancePart: lancePart ? bake(lancePart) : null, bowPart: bowPart ? bake(bowPart) : null, armR: bake(armR), armL: bake(armL), cape, swapXbow: swapXbow ? bake(swapXbow) : null, swapSword: swapSword ? bake(swapSword) : null };
+  return { body: bake(body), head: bake(head), headY, feet, gripWeapon: gripWeapon ? bake(gripWeapon) : null, gripUpper: gripUpper ? bake(gripUpper) : null, gripFore: gripFore ? bake(gripFore) : null, throwPart: throwPart ? bake(throwPart) : null, lancePart: lancePart ? bake(lancePart) : null, bowPart: bowPart ? bake(bowPart) : null, crossbowPart: crossbowPart ? bake(crossbowPart) : null, armR: bake(armR), armL: bake(armL), cape, swapXbow: swapXbow ? bake(swapXbow) : null, swapSword: swapSword ? bake(swapSword) : null };
 }
 
 /** How a horse is shaped. Legs tuck into the body; the seat and hips follow from these. */
@@ -853,11 +871,11 @@ export class Figure {
   private gripFrame: { move: Move; k: number } | null = null;
   private get twoHandGrip() { return this.gripArms.length === 2 && (this.great || (!this.shield && !this.horse && poleMelee(this.spec.weapon))); }
   private get meleeAnticipation() { return this.great ? .46 : this.twoHandGrip ? .36 : .3; }
-  get anticipationWindow() { return this.bowPart ? .68 : this.meleeAnticipation; }
+  get anticipationWindow() { return this.bowPart || this.spec.weapon==='crossbow' ? .68 : this.meleeAnticipation; }
   private moveLength(move: Move) {
     const attack = move === 'chop' || move === 'sweep' || move === 'upper' || move === 'heavySpin';
     const thrust = move === 'stab' || move === 'deepStab' || move === 'spearSweep';
-    if (this.bowPart && ['shoot','shootBrace','shootTwist'].includes(move)) return 1.12;
+    if ((this.bowPart || this.spec.weapon==='crossbow') && ['shoot','shootBrace','shootTwist'].includes(move)) return 1.12;
     return LENGTH[move] * (this.great && attack ? 1.4 : this.twoHandGrip && thrust ? 1.18 : 1);
   }
   private shield: boolean;
@@ -872,6 +890,8 @@ export class Figure {
   private citadelXbow: THREE.Group | null = null;
   private citadelBlade: THREE.Group | null = null;
   private citadelBlend = 0;
+  private throwAvailable = true;
+  setThrowAvailable(available: boolean) { this.throwAvailable=available; }
   private aimYaw = 0;
   private aim = 0; // 0..1: a crossbow raised to the shoulder
   private throwPart: THREE.Group | null = null;
@@ -1039,6 +1059,11 @@ export class Figure {
         const lance = new THREE.Group(); lance.name = 'mounted-lance';
         lance.position.set(0, -.12, .2); attach(b.lancePart, lance); this.armR.add(lance); this.lancePart = lance;
       }
+      if (b.crossbowPart) {
+        this.weapon = new THREE.Group(); this.weapon.name = 'held-crossbow';
+        this.twoHanded = true; this.weaponAt.set(.30,.50,.20);
+        this.weapon.position.copy(this.weaponAt); attach(b.crossbowPart,this.weapon);this.body.add(this.weapon);
+      }
       if (b.throwPart) {
         const weapon = new THREE.Group(); weapon.name = 'held-javelin';
         weapon.position.set(0, -.12, .2); attach(b.throwPart, weapon);
@@ -1051,7 +1076,7 @@ export class Figure {
           if (geo.cloth) { const mesh = new THREE.Mesh(geo.cloth, this.cloth); mesh.castShadow = true; g.add(mesh); }
           this.body.add(g); return g;
         };
-        this.citadelXbow = part(b.swapXbow, kind === 'swordbow' ? 'swordbow-bow' : 'citadel-crossbow');
+        this.citadelXbow = part(b.swapXbow, this.spec.throwKind === 'javelin' ? 'held-javelin' : this.spec.throwKind ? 'held-throwable' : kind === 'swordbow' ? 'swordbow-bow' : 'citadel-crossbow');
         this.citadelBlade = part(b.swapSword, kind === 'swordbow' ? 'swordbow-sword' : 'citadel-greatsword');
       }
       if (b.cape) { this.cape = new THREE.Group(); this.cape.position.set(0, CAPE_TOP, -0.3); this.body.add(this.cape); }
@@ -1133,7 +1158,7 @@ export class Figure {
     if (!this.citadelBlade) return;
     const next = clamp01(blend);
     // Drop a previous attack pose as soon as the swordbow actually switches weapon.
-    if (this.kind === 'swordbow' && next !== this.citadelBlend && next > 0 && next < 1) {
+    if ((this.kind === 'swordbow' || this.spec.throwKind) && next !== this.citadelBlend && next > 0 && next < 1) {
       this.move = null; this.preparing = this.retreatingPose = this.contactFrame = false; this.lunge = -1;
     }
     this.citadelBlend = next;
@@ -1141,13 +1166,14 @@ export class Figure {
     this.ranged = next < 1;
   }
   private nextStrikeHand() {
-    if (!dualWeapon(this.spec.weapon)) return;
+    if (this.spec.throwKind || !dualWeapon(this.spec.weapon)) return;
     if (!this.dualHands.length) this.dualHands = Math.random() < .5 ? [1,-1] : [-1,1];
     this.strikeHand = this.dualHands.shift()!;
   }
   private meleeMove(): Move {
     let options: Move[];
-    if (this.spec.backSword && this.great) options = ['chop', 'sweep', 'heavySpin'];
+    if (this.spec.throwKind) options = this.spec.throwKind==='axe'?['chop','sweep']:['chop','upper','stab'];
+    else if (this.spec.backSword && this.great) options = ['chop', 'sweep', 'heavySpin'];
     else if (this.horse && !this.ranged) options = ['stab', 'lanceDrive', 'lanceSweep'];
     else if (this.spec.weapon === 'spear' || this.spec.weapon === 'pike') options = ['stab', 'deepStab', 'spearSweep'];
     else if (['bigaxe', 'greatsword', 'warhammer'].includes(this.spec.weapon)) options = ['chop', 'sweep', 'heavySpin'];
@@ -1160,7 +1186,7 @@ export class Figure {
     return this.chooseAttack(options);
   }
   private rangedMove(): Move {
-    if (this.spec.weapon === 'javelins' || this.spec.weapon === 'crossbow') return 'shoot';
+    if (this.spec.throwKind || this.spec.weapon === 'javelins' || this.spec.weapon === 'crossbow') return 'shoot';
     return this.chooseAttack(['shoot', 'shootBrace', 'shootTwist']);
   }
   /** A visual-only anticipation. The simulation still decides if and when a blow occurs. */
@@ -1188,7 +1214,7 @@ export class Figure {
     // In combat the event is the contact/release frame; previews play the whole clip.
     if (contact) { this.t = this.moveLength(move) * .48 / this.tempo; this.contactFrame = true; }
     if (!ranged) this.lunge = contact ? -1 : 0;
-    if (ranged && contact && this.throwPart) this.thrown = .42;
+    if (ranged && contact && (this.throwPart || this.spec.throwKind)) this.thrown = .42;
   }
   attack(contact = false, charging = false) { this.commitAttack(false, contact, charging); }
   shoot(contact = false) { this.commitAttack(true, contact); }
@@ -1299,6 +1325,7 @@ export class Figure {
     if (head) { head.position.copy(this.headAt); head.rotation.set(0, 0, 0); }
     if (hh) { hh.position.copy(this.hheadAt); hh.rotation.set(0, 0, 0); }
     this.life += dt;
+    if (this.spec.throwKind) this.thrown=Math.max(0,this.thrown-dt);
     if (this.throwPart) {
       this.thrown = Math.max(0, this.thrown - dt);
       this.throwPart.visible = this.thrown <= 0;
@@ -1442,7 +1469,7 @@ export class Figure {
     if (this.stance > 0.01) {
       this.fightT += dt * this.tempo;
       const f = this.fightT, s = this.seed, st = this.stance;
-      body.position.y += st * (-0.03 + Math.abs(Math.sin(f * 6 + s)) * 0.035);
+      body.position.y += st * (this.spec.weapon==='crossbow' && this.ranged ? -.018 : (-0.03 + Math.abs(Math.sin(f * 6 + s)) * 0.035));
       body.position.x += st * Math.sin(f * 1.4 + s) * 0.08;
       body.rotation.y += st * Math.sin(f * 0.9 + s) * 0.18;
       body.rotation.z += st * Math.sin(f * 1.4 + s) * -0.05;
@@ -1597,10 +1624,10 @@ export class Figure {
           const long = this.spec.weapon === 'longbow';
           body.rotation.x -= (crossbow ? 0.1 : 0.14) * Math.sin(Math.PI * k);
           body.position.z -= (crossbow ? 0.045 : 0.08) * strike;
-          if (this.spec.weapon === 'javelins') {
-            if (this.throwPart && k >= .48 && k < .75) {
+          if (this.spec.throwKind || this.spec.weapon === 'javelins') {
+            if ((this.throwPart || this.spec.throwKind) && k >= .48 && k < .75) {
               this.thrown = Math.max(this.thrown, .24);
-              this.throwPart.visible = false;
+              if(this.throwPart) this.throwPart.visible = false;
             }
             armR.rotation.x = -1.7 * wind + 1.35 * strike + 0.7 * follow;
             armR.position.z += -.11 * wind + .16 * strike;
@@ -1939,11 +1966,18 @@ export class Figure {
       l.rotation.x = .38 * mid;
       this.body.rotation.y -= .17 * mid;
     }
+    if(k===0 && this.spec.weapon==='crossbow' && this.move==='shoot'){
+      const shot=clamp01(this.t*this.tempo/this.moveLength(this.move));
+      const reload=ease(clamp01((shot-.56)/.15))*(1-ease(clamp01((shot-.86)/.14)));
+      arm.rotation.x=-.70+.62*reload;l.rotation.x=-.70+.25*reload;
+      arm.position.z-=.09*reload;
+    }
     const hand = new THREE.Vector3(0, -.12, .20).applyEuler(arm.rotation).add(arm.position);
     const handQ = new THREE.Quaternion().setFromEuler(arm.rotation);
     // Crossbow stays visible on a sling at the opposite hip while the blade is drawn.
     const xb = ease(clamp01(k / .36));
     xbow.position.copy(hand).lerp(new THREE.Vector3(-.14, .43, -.23), xb);
+    if(this.spec.throwKind) xbow.visible=this.thrown<=0 && (this.throwAvailable||k<.25);
     xbow.quaternion.copy(handQ).slerp(new THREE.Quaternion().setFromEuler(new THREE.Euler(.95, 0, -.7)), xb);
     const draw = ease(clamp01((k - .32) / .68));
     blade.position.set(-.15, .96, -.36).lerp(hand, draw);
@@ -2039,7 +2073,13 @@ export class Figure {
       w.rotation.y = this.aimYaw * a;
       w.position.y += 0.16 * a;
       w.position.z += 0.12 * a;
-      if (shooting) { w.position.z -= 0.07 * strike; w.rotation.x = -0.18 * strike; }
+      if (shooting) {
+        const reload = ease(clamp01((k-.56)/.15))*(1-ease(clamp01((k-.86)/.14)));
+        w.position.z -= .07*strike+.08*reload; w.position.y -= .09*reload;
+        w.rotation.x = -.18*strike-.40*reload;
+        armR.rotation.x += .62*reload; armR.position.z -= .09*reload;
+        armL.rotation.x += .25*reload;
+      }
       w.rotation.z = 0.35 * Math.sin(Math.PI * 2 * clamp01((this.fidget?.t ?? 0) / FIDGET_LEN.check)) * this.checking; // turned in the hands, looked over
       return;
     }
@@ -2063,3 +2103,4 @@ export class Figure {
     w.visible = this.thrown <= 0;
   }
 }
+

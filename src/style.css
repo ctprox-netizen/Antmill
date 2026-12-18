@@ -5975,12 +5975,7 @@ body:has(#setup:not([hidden])) #game { visibility: hidden; }
 }
 #map[data-realm="south"] #route.route { background: url("/assets/map/background-south.webp") center / 100% 100% no-repeat, #ecdcb8; }
 #map[data-realm="west"] #route.route { background: url("/assets/map/background-west.webp") center / 100% 100% no-repeat, #e2dccb; }
-/* The supplied coastal charts keep sea in the leftmost 18% of the artwork.
-   Reserve that strip before measuring the SVG, for every viewport and generated route. */
-#map[data-realm="north"] #route.route,
-#map[data-realm="south"] #route.route {
-  padding-left: max(20%, env(safe-area-inset-left));
-}
+/* All regional charts use the same usable width, including coastal illustration. */
 
 .chapter-intro .chapter-scene { display: block; width: calc(100% + 2px); max-height: 38vh; object-fit: cover; border-radius: 6px; margin: -4px 0 10px; }
 .chapter-intro .chapter-gift { color: #ffd45c; font-weight: 700; }
@@ -7476,3 +7471,7 @@ img { -webkit-user-drag:none; user-select:none; }
 .run-clear-message { border: 1px solid #ae9255; border-radius: 5px; padding: 9px; margin: 4px 0 10px; text-align: center; }
 .run-clear-message p { margin: 4px 0; }
 @media (max-height: 550px) { #run-history { max-height: 95dvh; } .rh-body { gap: 5px; } }
+
+.wave-warn { gap: 7px; padding: 6px 13px; border: 2px solid #f3a066; border-radius: 6px; background: rgba(47,18,12,.95); color:#fff1d6; font: 800 clamp(15px,2.4vw,19px)/1.25 system-ui,sans-serif; box-shadow: 0 2px 7px #0009; }
+.wave-warn i { font-size: 17px; color: #ff9e6a; }
+.dismiss-row { display:flex; justify-content:flex-end; margin-top:8px; } .dismiss-soldier { color:#ecad9c; border:1px solid #a76b5c; font-size:12px; padding:5px 13px; }
