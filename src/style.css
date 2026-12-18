@@ -7277,3 +7277,71 @@ html.app #hud:has(#boss-bar:not([hidden])) ~ #toast.battle-toast {
 #codex-body.foes .foe-board .foe-node.boss b { color:#ffe9b0; text-shadow:0 1px 2px #000; }
 #codex-body.foes .foe-board .foe-node.boss small { color:#e8cf98; text-shadow:0 1px 1px #000; }
 #codex-body.foes .foe-board .tree .kids { gap:5px; }
+
+
+/* Test battle: terrain thumbnails, touch model catalogue and separate team rosters. */
+#test.sheet.wide { width:min(1120px,calc(100% - 20px)); max-width:1120px; height:calc(100% - 20px); max-height:calc(100dvh - 20px); box-sizing:border-box; padding:clamp(9px,1.5vw,20px); gap:8px; }
+#test > h1, #test-footer { flex:none; }
+#test [hidden] { display:none !important; }
+#test .test-overview { display:flex; flex:1; flex-direction:column; gap:12px; min-height:0; overflow:auto; overscroll-behavior:contain; }
+#test .test-field { display:flex; flex-direction:column; align-items:stretch; gap:6px; margin:0; padding:8px; flex:none; }
+#test .test-field-head { display:flex; flex-wrap:wrap; align-items:baseline; gap:4px 12px; }
+#test .test-field-head small { font-size:12px; }
+#test .test-terrain-grid { display:grid; grid-auto-flow:column; grid-auto-columns:minmax(105px,1fr); gap:6px; overflow-x:auto; padding:3px 2px 5px; }
+#test .test-terrain-card { display:flex; flex-direction:column; gap:0; align-items:stretch; padding:0; min-width:0; overflow:hidden; border:1px solid var(--edge,#80633b); border-radius:8px; background:#291e15; color:#f1dfb6; }
+#test .test-terrain-card img { display:block; width:100%; aspect-ratio:8/5; object-fit:contain; background:#9fb3b0; }
+#test .test-terrain-card span { display:block; text-align:center; padding:5px 2px; font-size:13px; line-height:1.25; white-space:nowrap; }
+#test .test-terrain-card.on, #test .test-unit-card.on, #test .test-groups button.on { border-color:#eec875; box-shadow:inset 0 0 0 1px #eec875,0 0 5px #dca64677; color:#ffe5a2; }
+#test .test-cols { flex:1 0 auto; overflow:visible; min-height:0; gap:12px; align-items:start; }
+#test .test-side { padding:7px; border:1px solid var(--edge,#80633b); border-radius:9px; background:rgba(0,0,0,.14); }
+#test .test-side .set-h { display:flex; align-items:baseline; justify-content:space-between; gap:4px; }
+#test .test-side .set-h small { font-size:12px; color:var(--dim); }
+#test .test-add { min-height:36px; }
+#test .test-row { display:grid; grid-template-columns:46px minmax(0,1fr) auto; gap:5px; padding:4px; border:1px solid #8c6b414d; border-radius:7px; background:#0002; }
+#test .test-row > img { width:100%; aspect-ratio:1; object-fit:contain; background:radial-gradient(ellipse,#86734c38,transparent); }
+#test .test-unit-copy { min-width:0; display:flex; flex-direction:column; align-items:flex-start; gap:2px; }
+#test .test-unit-copy > b { white-space:normal; overflow-wrap:anywhere; text-align:left; min-width:0; font-size:13px; line-height:1.25; }
+#test .test-row .test-grade { min-height:26px; min-width:0; padding:2px 6px; font-size:11px; }
+#test .test-qty { display:flex; align-items:center; gap:3px; }
+#test .test-qty button { min-width:32px; min-height:36px; padding:0; }
+#test .test-qty b { min-width:20px; }
+#test .test-picker { min-height:0; flex:1; display:flex; flex-direction:column; gap:10px; }
+#test .test-picker-head { display:flex; align-items:center; gap:8px; flex-wrap:wrap; }
+#test .test-picker-head h2 { margin:0 auto 0 0; }
+#test .test-picker-head span { color:var(--hi); font-size:13px; }
+#test .test-picker-head button { min-height:38px; }
+#test .test-groups { display:flex; flex:none; gap:5px; overflow-x:auto; padding:3px; }
+#test .test-groups button { flex:0 0 auto; white-space:nowrap; padding:5px 12px; min-height:36px; font-size:13px; }
+#test .test-catalog { display:grid; grid-template-columns:repeat(auto-fill,minmax(100px,1fr)); grid-auto-rows:max-content; align-content:start; gap:8px; overflow:auto; min-height:0; flex:1; padding:4px; }
+#test .test-unit-card { display:flex; flex-direction:column; align-items:center; justify-content:flex-start; gap:3px; min-width:0; padding:5px 3px; position:relative; background:radial-gradient(ellipse at 50% 40%,#635e49,#241b13 73%); border:1px solid var(--edge,#80633b); border-radius:9px; color:#f1dfb6; }
+#test .test-unit-card img { width:min(100%,90px); aspect-ratio:1; object-fit:contain; }
+#test .test-card-name { font-size:12px; line-height:1.25; white-space:normal; overflow-wrap:anywhere; text-align:center; min-height:2.5em; }
+#test .test-added { position:absolute; top:4px; right:4px; border-radius:12px; min-width:22px; text-align:center; padding:2px 5px; font-size:12px; font-weight:800; background:#eac476; color:#2e2114; }
+#test-footer { flex-wrap:wrap; gap:6px; }
+#test-footer button { min-height:38px; }
+#test-footer .test-mode { display:flex; align-items:center; gap:5px; font-size:13px; white-space:nowrap; }
+#test-footer .test-mode input { width:18px; height:18px; accent-color:#eac476; }
+@media (max-height:520px) {
+  #test.sheet.wide { padding:8px 10px; gap:5px; }
+  #test > h1 { font-size:18px; }
+  #test .test-overview { gap:7px; }
+  #test .test-field { padding:5px; gap:3px; }
+  #test .test-terrain-grid { grid-auto-columns:minmax(80px,1fr); gap:4px; }
+  #test .test-terrain-card img { max-height:43px; }
+  #test .test-side { padding:5px; gap:4px; }
+  #test .test-add { min-height:30px; padding:4px; }
+  #test .test-row { grid-template-columns:34px minmax(0,1fr) auto; padding:3px; }
+  #test .test-qty button { min-height:30px; min-width:30px; }
+  #test .test-terrain-card span { padding:3px 1px; font-size:11px; }
+  #test .test-picker { gap:5px; }
+  #test .test-catalog { grid-template-columns:repeat(auto-fill,minmax(85px,1fr)); gap:5px; }
+  #test .test-unit-card img { width:min(100%,68px); }
+  #test .test-card-name { font-size:11px; }
+}
+@media (max-width:620px) {
+  #test .test-cols { grid-template-columns:1fr 1fr; gap:6px; }
+  #test .test-side { padding:5px; }
+  #test .test-row { grid-template-columns:36px minmax(0,1fr); }
+  #test .test-qty { grid-column:1 / -1; justify-content:space-between; }
+  #test .test-qty button { min-width:34px; }
+}
