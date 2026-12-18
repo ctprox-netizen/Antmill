@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { newArmy } from './army.ts';
 import { makeIsland, makeContinentalBattlefield, propAt } from './island.ts';
 import { startBattle, step, tileAt, order, modeState, holdGround, stop, hurt, attack, mountedCharging, recordMountedStep, type Unit } from './battle.ts';
-import { BATTLE, UNITS } from './data.ts';
+import { BATTLE, UNITS, MORALE } from './data.ts';
 import { toWorld, dist } from './hex.ts';
 
 test('quick battle smoke: a battle initializes and advances without invalid unit state', () => {
@@ -412,4 +412,71 @@ test('hostile cavalry with no safe staging point fights instead of hanging',()=>
   const attacks=b.events.filter(x=>x.type==='attack'&&x.id===e.id);
   assert.ok(attacks.length>=2,`attacks ${attacks.length}`);
   assert.equal(e.wheelPhase,undefined);
+});
+
+test('wave commanders and elite captains spawn in the rear; the ordinary front guide leads the formation',()=>{
+  for(const realm of ['dead','north','south','west'] as const){
+    const a=newArmy(1,['conscript'],24);a.route.realm=realm;
+    const kinds=realm==='dead'?['skeleton','skeleton','archerSkel','shaman','armoredSkel','skeleton'] as const:
+      realm==='north'?['raider','raider','bowRaider','hornblower','huscarl','raider'] as const:
+      realm==='south'?['sandLevy','sandLevy','javScout','warDrummer','sandGuard','sandLevy'] as const:
+      ['ironLevy','ironShield','ironXbow','standardBearer','maceman','ironLevy'] as const;
+    const b=startBattle(makeIsland(24,'openfield',false,realm==='north'||realm==='south'),a,24,false,false,undefined,{waves:[[...kinds]],tiers:[[1,1,2,2,3,1]]});
+    b.captain=kinds.length-1;b.nextWave=0;
+    for(const u of b.units)if(u.side==='ally')u.stun=1e9;
+    step(b,.01);
+    const enemies=b.units.filter(u=>u.side==='enemy'),commanders=enemies.filter(u=>u.leader||u.captain),ordinary=enemies.filter(u=>!u.leader&&!u.captain);
+    assert.equal(commanders.length,2,realm);
+    const entry=toWorld(b.island.graves[0]),home=toWorld(b.island.camp);
+    const proj=(u:Unit)=>(u.x-entry.x)*(home.x-entry.x)+(u.z-entry.z)*(home.z-entry.z);
+    assert.ok(Math.max(...commanders.map(proj))<=Math.min(...ordinary.map(proj))+.1,realm+' commanders spawn behind escort');
+    if(realm!=='dead'){
+      assert.ok(b.bands?.[0]);
+      assert.ok(ordinary.some(u=>u.id===b.bands![0].leader),realm+' guide not commander');
+      assert.ok(commanders.every(u=>u.slot!.f<Math.min(...ordinary.map(u=>u.slot!.f))));
+      if(realm!=='west')assert.ok(Math.min(...commanders.map(u=>u.rising))>=Math.max(...ordinary.map(u=>u.rising)));
+    }
+  }
+});
+test('a fast melee commander follows the rear of its escort once it is outside formation',()=>{
+  const a=newArmy(1,['conscript'],23);
+  const b=startBattle(makeContinentalBattlefield(23,'openfield'),a,23,false,false,undefined,{waves:[['skeleton','skeleton','boneRider']],tiers:[[1,1,3]]});
+  b.nextWave=0;step(b,.01);
+  for(const t of b.island.tiles.values())Object.assign(t,{h:0,ramp:-1,wall:false,tree:false,rock:false,mud:false});
+  const player=b.units.find(u=>u.side==='ally')!,foes=b.units.filter(u=>u.side==='enemy'),leader=foes.find(u=>u.leader)!,escort=foes.filter(u=>u!==leader);
+  const pos=(u:Unit,x:number,z:number)=>{u.x=x;u.z=z;u.tile=tileAt(b,x,z)!;};
+  for(const u of b.units)if(u.side==='ally'&&u!==player)u.fallen=true;
+  pos(player,12,0);player.stun=1e9;player.hp=player.maxHp=1e6;
+  pos(leader,-6,0);pos(escort[0],-4,-.6);pos(escort[1],-4,.6);
+  for(const u of foes){u.rising=0;u.stun=0;u.think=0;u.band=undefined;u.foe=null;}
+  for(let i=0;i<90;i++){
+    step(b,.05);
+    assert.ok(leader.x<Math.max(...escort.map(o=>o.x))+.15,'commander stays behind during approach');
+  }
+  escort.forEach(u=>u.fallen=true);
+  const before=leader.x;for(let i=0;i<30;i++)step(b,.05);
+  assert.ok(leader.x>before+.5,'commander advances normally with escorts gone');
+});
+test('wave leader death dazes for exactly 1.5 seconds, with existing range and damage bonus',()=>{
+  const a=newArmy(1,['conscript'],23);
+  const b=startBattle(makeContinentalBattlefield(23,'openfield'),a,23,false,false,undefined,{waves:[['skeleton','skeleton','armoredSkel']],tiers:[[1,1,3]]});
+  b.nextWave=0;step(b,.01);
+  const killer=b.units.find(u=>u.side==='ally')!,foes=b.units.filter(u=>u.side==='enemy'),lead=foes.find(u=>u.leader)!;
+  const pos=(u:Unit,x:number,z:number)=>{u.x=x;u.z=z;u.tile=tileAt(b,x,z)!;u.rising=0;};
+  pos(lead,0,0);pos(killer,0,0);pos(foes.find(u=>u!==lead)!,.9,0);
+  const near=foes.find(u=>u!==lead)!;near.stun=0;
+  assert.equal(MORALE.daze,1.5);assert.equal(MORALE.dazeTake,1.2);
+  hurt(b,lead,1e6,killer,false,true);
+  assert.ok(Math.abs(near.stun-1.5)<1e-6);assert.ok(Math.abs(near.dazeUntil!-b.t-1.5)<1e-6);
+});
+
+test('boss enters behind its ordinary escorts without losing its special combat state',()=>{
+  const a=newArmy(1,['conscript'],23);a.route.realm='west';
+  const b=startBattle(makeContinentalBattlefield(23,'openfield'),a,23,true,false,undefined,{waves:[['ironShield','ironLevy','ironXbow','ironMarshal']],tiers:[[2,1,2,3]]});
+  b.nextWave=0;step(b,.01);
+  const foes=b.units.filter(u=>u.side==='enemy'),boss=foes.find(u=>u.gen)!;
+  const entry=toWorld(b.island.graves[0]),home=toWorld(b.island.camp);
+  const proj=(u:Unit)=>(u.x-entry.x)*(home.x-entry.x)+(u.z-entry.z)*(home.z-entry.z);
+  assert.ok(foes.filter(u=>u!==boss).every(u=>proj(u)>=proj(boss)-.1));
+  assert.ok(boss.gen);assert.equal(boss.band,undefined);
 });
