@@ -4,6 +4,7 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { HERO_LOOKS, UNITS, treeKind, type UnitKind } from './data.ts';
+import { makeNeckRig } from './neckRig.ts';
 
 const GOLD = '#e8c14a', STEEL = '#c9ced6', DARK = '#2a2830', WOOD = '#7a5532', SKIN = '#e9c7a0', BONE = '#ede6d6';
 type Helm = 'kettle' | 'great' | 'crest' | 'fur' | 'horned' | 'hood' | 'cap' | 'skull' | 'crown' | 'bare' | 'turban' | 'sallet';
@@ -713,7 +714,8 @@ export class Figure {
   private aimYaw = 0;
   private aim = 0; // 0..1: a crossbow raised to the shoulder
   private thrown = 0; // seconds the javelin in hand stays gone after a throw
-  private head: THREE.Group | null = null; // a model's head, on the neck
+  private head: THREE.Object3D | null = null;
+  private neckRig: ReturnType<typeof makeNeckRig> | null = null; // a model's head, on the neck
   private headAt = new THREE.Vector3();
   private headGeo: THREE.BufferGeometry | null = null; // a model's head, to wrap a bandage round
   private hhead: THREE.Group | null = null; // a model horse's head and neck
@@ -779,11 +781,18 @@ export class Figure {
         this.weapon = w;
       }
       if (model.head) {
-        this.head = new THREE.Group();
-        mesh(model.head.geo, this.head);
         this.headAt = model.head.at; this.headGeo = model.head.geo;
-        this.body.add(this.head);
-        if (model.neck) { // fills the crack a turned head opens (it stays with the body; the head turns over it)
+        // Trial only on the coast conscript. The existing head animation now drives the head bone,
+        // while the new weighted neck stays joined to the torso. Other models retain the old path.
+        if (kind === 'conscript') {
+          this.neckRig = makeNeckRig(this.body, model.head.at, model.head.geo, model.neck?.r, model.neck?.color ?? '#4b4038');
+          this.head = this.neckRig.head;
+        } else {
+          this.head = new THREE.Group();
+          this.body.add(this.head);
+        }
+        mesh(model.head.geo, this.head);
+        if (model.neck && !this.neckRig) { // original static plug for other sculpted models
           const n = model.neck;
           const plug = new THREE.Mesh(NECK_GEO, new THREE.MeshLambertMaterial({ color: n.color }));
           plug.scale.set(n.r, n.h, n.r);
@@ -949,7 +958,7 @@ export class Figure {
   /** Come ashore: up out of the shallows, no shaking loose of earth. */
   wade() { this.rise = 0; this.wading = true; }
   private wading = false;
-  dispose() { this.solid.dispose(); this.cloth.dispose(); }
+  dispose() { this.neckRig?.dispose(); this.solid.dispose(); this.cloth.dispose(); }
 
   /** Bounds of the visible figure, excluding its weapon so long shafts do not change scale. */
   previewBounds() {
