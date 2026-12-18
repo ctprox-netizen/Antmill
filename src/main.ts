@@ -1311,7 +1311,7 @@ const fieldName = (f: Field) => realmNow().fields?.[f] ?? FIELDS[f].name;
 const goalName = (g: GoalKind) => realmNow().goals?.[g]?.name ?? GOALS[g].name;
 const goalNote = (g: GoalKind) => realmNow().goals?.[g]?.note ?? GOALS[g].note;
 /** Road meetings that have their own picture (assets/ui/ev-<id>.webp); the rest draw a plain scene. */
-const ART_READY = new Set<string>(['armory', 'refugees', 'chapel', 'wreck', 'burnt', 'captive', 'ice', 'whalers', 'abbey', 'storm', 'trader']);
+const ART_READY = new Set<string>(['armory', 'refugees', 'chapel', 'wreck', 'burnt', 'captive', 'ice', 'whalers', 'abbey', 'storm', 'trader', 'whitePass', 'whiteDeserters', 'whiteSmith']);
 // a later realm's own pictures (snowbound north, desert south, grey west); a picture it lacks yet falls back as listed, else to the first chapter's
 const REALM_ART: Partial<Record<Realm, Record<string, string>>> = {
   north: { 'village-coast': '-north', 'village-mountain': '-north', 'village-forest': '-north', 'camp-night': '-north', 'trader-stall': '-north' },
