@@ -7345,3 +7345,11 @@ html.app #hud:has(#boss-bar:not([hidden])) ~ #toast.battle-toast {
   #test .test-qty { grid-column:1 / -1; justify-content:space-between; }
   #test .test-qty button { min-width:34px; }
 }
+
+@media (max-height:360px) {
+  #test .test-field-head { display:none; }
+  #test .test-side { display:grid; grid-template-columns:minmax(0,1fr) auto; align-items:center; gap:4px; }
+  #test .test-side .set-h { justify-content:flex-start; gap:8px; }
+  #test .test-add { padding:3px 8px; min-height:28px; white-space:nowrap; font-size:12px; }
+  #test .test-rows { grid-column:1/-1; }
+}
