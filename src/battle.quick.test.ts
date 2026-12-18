@@ -1,10 +1,10 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { newArmy } from './army.ts';
-import { makeIsland } from './island.ts';
-import { startBattle, step, tileAt, order, modeState, holdGround, stop, hurt, attack, mountedCharging, type Unit } from './battle.ts';
-import { BATTLE, UNITS } from './data.ts';
-import { toWorld } from './hex.ts';
+import { makeIsland, makeContinentalBattlefield, propAt } from './island.ts';
+import { startBattle, step, tileAt, order, modeState, holdGround, stop, hurt, attack, mountedCharging, recordMountedStep, type Unit } from './battle.ts';
+import { BATTLE, UNITS, MORALE } from './data.ts';
+import { toWorld, dist } from './hex.ts';
 
 test('quick battle smoke: a battle initializes and advances without invalid unit state', () => {
   const army = newArmy(1, ['spearman'], 3);
@@ -305,4 +305,208 @@ test('enemy archery does not acquire a melee recovery pause', () => {
   for(let i=0;i<15;i++)step(b,.05);
   assert.equal(enemy.engagedFoe,ally);
   assert.equal(enemy.meleeRecoveryUntil,undefined);
+});
+
+test('mounted momentum follows gradual turns and obstacle detours, without forgiving an abrupt reversal',()=>{
+  const b=startBattle(makeIsland(21,'openfield'),newArmy(1,['lancer'],21),21);
+  const u=b.units.find(u=>u.kind==='lancer')!;
+  recordMountedStep(u,0,0,3,false,1);
+  recordMountedStep(u,.45,0,3,false,2);
+  recordMountedStep(u,.92,.2,3,false,3);
+  recordMountedStep(u,1.35,.3,2,true,4);
+  assert.equal(u.run,11);
+  recordMountedStep(u,-.45,.3,1,true,5); // sharp local detour (~103°), same destination direction
+  assert.equal(u.run,12);
+  recordMountedStep(u,Math.PI,Math.PI,1,false,6);
+  assert.equal(u.run,1);
+});
+test('mounted run tolerates a short attempted blockage, but not prolonged blockade or intentional stop',()=>{
+  const b=startBattle(makeContinentalBattlefield(23,'openfield'),newArmy(1,['lancer'],23),23);
+  b.nextWave=Infinity;
+  for(const t of b.island.tiles.values())Object.assign(t,{h:0,ramp:-1,wall:false,tree:false,rock:false,mud:false});
+  const r=b.units.find(u=>u.kind==='lancer')!;
+  const pos=(u:Unit,x:number,z:number)=>{u.x=x;u.z=z;u.tile=tileAt(b,x,z)!;};
+  pos(r,0,0);r.rising=0;
+  const foe:Unit={...r,id:991,side:'enemy',kind:'skeleton',hero:false,stun:1e9,hp:1e6,maxHp:1e6};
+  pos(foe,12,0);b.units=[r,foe];
+  attack(b,[r.id],foe);
+  recordMountedStep(r,Math.PI/2,Math.PI/2,8,false,b.t);
+  const walls=[...b.island.tiles.values()].filter(t=>dist(t,r.tile)===1);
+  for(const t of walls)t.wall=true;
+  for(let i=0;i<4;i++)step(b,.05);
+  assert.equal(r.run,8,'0.2 seconds blocked did not reset or add distance');
+  for(let i=0;i<3;i++)step(b,.05);
+  assert.equal(r.run,0,'longer than grace resets');
+  for(const t of walls)t.wall=false;
+  recordMountedStep(r,Math.PI/2,Math.PI/2,8,false,b.t);
+  stop(b,[r.id]);assert.equal(r.run,0);
+});
+test('only hostile mounted chargers pass and turn for repeated real charges',()=>{
+  const b=startBattle(makeContinentalBattlefield(23,'openfield'),newArmy(1,['lancer'],23),23);
+  b.nextWave=Infinity;
+  for(const t of b.island.tiles.values())Object.assign(t,{h:0,ramp:-1,wall:false,tree:false,rock:false,mud:false});
+  const r=b.units.find(u=>u.kind==='lancer')!;
+  const pos=(u:Unit,x:number,z:number)=>{u.x=x;u.z=z;u.tile=tileAt(b,x,z)!;};
+  const enemy:Unit={...r,id:998,side:'enemy',kind:'boneRider',hero:false,stun:0,cd:0,rising:0,hp:1e6,maxHp:1e6,foe:null,target:null,post:null,think:0,route:null};
+  pos(enemy,-15,0);pos(r,0,0);r.stun=1e9;r.hp=r.maxHp=1e6;b.units=[r,enemy];b.rand=()=>.1;
+  let charges=0;const phases=new Set<string>();
+  for(let i=0;i<800&&charges<2;i++){
+    pos(r,0,0);r.kv=undefined;b.events=[];step(b,.05);
+    charges+=b.events.filter(e=>e.type==='attack'&&e.id===enemy.id&&e.charge).length;
+    if(enemy.wheelPhase)phases.add(enemy.wheelPhase);
+  }
+  assert.ok(phases.has('pass')&&phases.has('turn'),JSON.stringify([...phases]));
+  assert.ok(charges>=2,`repeated charges: ${charges}`);
+  // A directly ordered allied lancer may charge once, but never starts an autonomous wheel.
+  enemy.stun=1e9;enemy.wheelPhase=undefined;enemy.kv=undefined;pos(enemy,0,0);
+  r.stun=0;r.cd=0;pos(r,-15,0);r.kv=undefined;attack(b,[r.id],enemy);b.events=[];
+  let hit=false;
+  for(let i=0;i<150;i++){step(b,.05);assert.equal(r.wheelPhase,undefined);if(b.events.some(e=>e.type==='attack'&&e.id===r.id&&e.charge))hit=true;}
+  assert.ok(hit);
+});
+test('hostile cavalry blocked by an anti-charge spear cannot pass behind it',()=>{
+  const b=startBattle(makeContinentalBattlefield(23,'openfield'),newArmy(1,['spearman'],23),23);
+  b.nextWave=Infinity;
+  for(const t of b.island.tiles.values())Object.assign(t,{h:0,ramp:-1,wall:false,tree:false,rock:false,mud:false});
+  const ally=b.units.find(u=>u.kind==='spearman')!;
+  const enemy:Unit={...ally,id:999,side:'enemy',kind:'boneRider',hero:false,stun:0,cd:0,rising:0,hp:1e6,maxHp:1e6,foe:null,target:null,post:null,think:0,route:null};
+  const pos=(u:Unit,x:number,z:number)=>{u.x=x;u.z=z;u.tile=tileAt(b,x,z)!;};
+  pos(enemy,-15,0);pos(ally,0,0);ally.stun=1e9;ally.hp=ally.maxHp=1e6;b.units=[ally,enemy];b.rand=()=>.1;
+  for(let i=0;i<160;i++){
+    step(b,.05);
+    if(b.events.some(e=>e.type==='counter'&&e.id===enemy.id&&e.word==='저지!'))break;
+  }
+  assert.ok(b.events.some(e=>e.type==='counter'&&e.id===enemy.id&&e.word==='저지!'));
+  assert.equal(enemy.wheelPhase,undefined);
+  assert.ok(enemy.stun>0);
+});
+
+test('a real tree detour can still lead into a mounted charge',()=>{
+  const b=startBattle(makeContinentalBattlefield(23,'openfield'),newArmy(1,['lancer'],23),23);
+  b.nextWave=Infinity;
+  for(const t of b.island.tiles.values())Object.assign(t,{h:0,ramp:-1,wall:false,tree:false,rock:false,mud:false});
+  const r=b.units.find(u=>u.kind==='lancer')!;
+  const obstacle=tileAt(b,0,0)!;obstacle.tree=true;
+  const p=propAt(obstacle);
+  const pos=(u:Unit,x:number,z:number)=>{u.x=x;u.z=z;u.tile=tileAt(b,x,z)!;};
+  pos(r,p.x-12,p.z);r.rising=0;
+  const foe:Unit={...r,id:991,side:'enemy',kind:'skeleton',hero:false,stun:1e9,hp:1e6,maxHp:1e6};
+  pos(foe,p.x+8,p.z);b.units=[r,foe];b.rand=()=>.1;attack(b,[r.id],foe);
+  let wentAround=false;
+  for(let i=0;i<250&&!b.events.some(e=>e.type==='attack'&&e.id===r.id);i++){
+    step(b,.05);wentAround ||= Math.abs(r.z-p.z)>.15;
+  }
+  assert.ok(wentAround);
+  assert.ok(b.events.some(e=>e.type==='attack'&&e.id===r.id&&e.charge),`run ${r.run}, x ${r.x}, z ${r.z}`);
+});
+test('hostile cavalry with no safe staging point fights instead of hanging',()=>{
+  const b=startBattle(makeContinentalBattlefield(23,'openfield'),newArmy(1,['conscript'],23),23);
+  b.nextWave=Infinity;
+  const tile=tileAt(b,0,0)!;
+  for(const t of b.island.tiles.values())Object.assign(t,{h:0,ramp:-1,wall:t!==tile,tree:false,rock:false,mud:false});
+  const a=b.units.find(u=>u.kind==='conscript')!;
+  Object.assign(a,{x:.35,z:0,tile,stun:1e9,rising:0,hp:1e6,maxHp:1e6});
+  const e:Unit={...a,id:997,side:'enemy',kind:'boneRider',stun:0,cd:0,rising:0,hero:false,foe:a,route:null,think:0,x:-.35};
+  b.units=[a,e];b.rand=()=>.1;
+  for(let i=0;i<160;i++)step(b,.05);
+  const attacks=b.events.filter(x=>x.type==='attack'&&x.id===e.id);
+  assert.ok(attacks.length>=2,`attacks ${attacks.length}`);
+  assert.equal(e.wheelPhase,undefined);
+});
+
+test('wave commanders and elite captains spawn in the rear; the ordinary front guide leads the formation',()=>{
+  for(const realm of ['dead','north','south','west'] as const){
+    const a=newArmy(1,['conscript'],24);a.route.realm=realm;
+    const kinds=realm==='dead'?['skeleton','skeleton','archerSkel','shaman','armoredSkel','skeleton'] as const:
+      realm==='north'?['raider','raider','bowRaider','hornblower','huscarl','raider'] as const:
+      realm==='south'?['sandLevy','sandLevy','javScout','warDrummer','sandGuard','sandLevy'] as const:
+      ['ironLevy','ironShield','ironXbow','standardBearer','maceman','ironLevy'] as const;
+    const b=startBattle(makeIsland(24,'openfield',false,realm==='north'||realm==='south'),a,24,false,false,undefined,{waves:[[...kinds]],tiers:[[1,1,2,2,3,1]]});
+    b.captain=kinds.length-1;b.nextWave=0;
+    for(const u of b.units)if(u.side==='ally')u.stun=1e9;
+    step(b,.01);
+    const enemies=b.units.filter(u=>u.side==='enemy'),commanders=enemies.filter(u=>u.leader||u.captain),ordinary=enemies.filter(u=>!u.leader&&!u.captain);
+    assert.equal(commanders.length,2,realm);
+    const entry=toWorld(b.island.graves[0]),home=toWorld(b.island.camp);
+    const proj=(u:Unit)=>(u.x-entry.x)*(home.x-entry.x)+(u.z-entry.z)*(home.z-entry.z);
+    assert.ok(Math.max(...commanders.map(proj))<=Math.min(...ordinary.map(proj))+.1,realm+' commanders spawn behind escort');
+    if(realm!=='dead'){
+      assert.ok(b.bands?.[0]);
+      assert.ok(ordinary.some(u=>u.id===b.bands![0].leader),realm+' guide not commander');
+      assert.ok(commanders.every(u=>u.slot!.f<Math.min(...ordinary.map(u=>u.slot!.f))));
+      if(realm!=='west')assert.ok(Math.min(...commanders.map(u=>u.rising))>=Math.max(...ordinary.map(u=>u.rising)));
+    }
+  }
+});
+test('a fast melee commander follows the rear of its escort once it is outside formation',()=>{
+  const a=newArmy(1,['conscript'],23);
+  const b=startBattle(makeContinentalBattlefield(23,'openfield'),a,23,false,false,undefined,{waves:[['skeleton','skeleton','boneRider']],tiers:[[1,1,3]]});
+  b.nextWave=0;step(b,.01);
+  for(const t of b.island.tiles.values())Object.assign(t,{h:0,ramp:-1,wall:false,tree:false,rock:false,mud:false});
+  const player=b.units.find(u=>u.side==='ally')!,foes=b.units.filter(u=>u.side==='enemy'),leader=foes.find(u=>u.leader)!,escort=foes.filter(u=>u!==leader);
+  const pos=(u:Unit,x:number,z:number)=>{u.x=x;u.z=z;u.tile=tileAt(b,x,z)!;};
+  for(const u of b.units)if(u.side==='ally'&&u!==player)u.fallen=true;
+  pos(player,12,0);player.stun=1e9;player.hp=player.maxHp=1e6;
+  pos(leader,-6,0);pos(escort[0],-4,-.6);pos(escort[1],-4,.6);
+  for(const u of foes){u.rising=0;u.stun=0;u.think=0;u.band=undefined;u.foe=null;}
+  for(let i=0;i<90;i++){
+    step(b,.05);
+    assert.ok(leader.x<Math.max(...escort.map(o=>o.x))+.15,'commander stays behind during approach');
+  }
+  escort.forEach(u=>u.fallen=true);
+  const before=leader.x;for(let i=0;i<30;i++)step(b,.05);
+  assert.ok(leader.x>before+.5,'commander advances normally with escorts gone');
+});
+test('wave leader death dazes for exactly 1.5 seconds, with existing range and damage bonus',()=>{
+  const a=newArmy(1,['conscript'],23);
+  const b=startBattle(makeContinentalBattlefield(23,'openfield'),a,23,false,false,undefined,{waves:[['skeleton','skeleton','armoredSkel']],tiers:[[1,1,3]]});
+  b.nextWave=0;step(b,.01);
+  const killer=b.units.find(u=>u.side==='ally')!,foes=b.units.filter(u=>u.side==='enemy'),lead=foes.find(u=>u.leader)!;
+  const pos=(u:Unit,x:number,z:number)=>{u.x=x;u.z=z;u.tile=tileAt(b,x,z)!;u.rising=0;};
+  pos(lead,0,0);pos(killer,0,0);pos(foes.find(u=>u!==lead)!,.9,0);
+  const near=foes.find(u=>u!==lead)!;near.stun=0;
+  assert.equal(MORALE.daze,1.5);assert.equal(MORALE.dazeTake,1.2);
+  hurt(b,lead,1e6,killer,false,true);
+  assert.ok(Math.abs(near.stun-1.5)<1e-6);assert.ok(Math.abs(near.dazeUntil!-b.t-1.5)<1e-6);
+});
+
+test('boss enters behind its ordinary escorts without losing its special combat state',()=>{
+  const a=newArmy(1,['conscript'],23);a.route.realm='west';
+  const b=startBattle(makeContinentalBattlefield(23,'openfield'),a,23,true,false,undefined,{waves:[['ironShield','ironLevy','ironXbow','ironMarshal']],tiers:[[2,1,2,3]]});
+  b.nextWave=0;step(b,.01);
+  const foes=b.units.filter(u=>u.side==='enemy'),boss=foes.find(u=>u.gen)!;
+  const entry=toWorld(b.island.graves[0]),home=toWorld(b.island.camp);
+  const proj=(u:Unit)=>(u.x-entry.x)*(home.x-entry.x)+(u.z-entry.z)*(home.z-entry.z);
+  assert.ok(foes.filter(u=>u!==boss).every(u=>proj(u)>=proj(boss)-.1));
+  assert.ok(boss.gen);assert.equal(boss.band,undefined);
+});
+
+test('player attack-move orders close to fight with a lancer or knight and resume the march without auto-wheeling',()=>{
+  for(const kind of ['lancer','knight'] as const){
+    const b=startBattle(makeContinentalBattlefield(23,'openfield'),newArmy(1,[kind],23),23);
+    b.nextWave=Infinity;
+    for(const t of b.island.tiles.values())Object.assign(t,{h:0,ramp:-1,wall:false,tree:false,rock:false,mud:false});
+    const r=b.units.find(u=>u.kind===kind)!;
+    const pos=(u:Unit,x:number,z:number)=>{u.x=x;u.z=z;u.tile=tileAt(b,x,z)!;};
+    pos(r,-14,0);r.rising=0;r.think=0;r.cd=0;
+    const foe:Unit={...r,id:991,side:'enemy',kind:'skeleton',hero:false,stun:1e9,hp:1e6,maxHp:1e6,foe:null,post:null};
+    pos(foe,0,0);b.units=[r,foe];b.rand=()=>.1;
+    order(b,[r.id],{x:10,z:0},false,true);
+    let hit=false,charge=false;
+    for(let i=0;i<250&&!hit;i++){
+      step(b,.05);assert.equal(r.wheelPhase,undefined);
+      const e=b.events.find(e=>e.type==='attack'&&e.id===r.id);
+      if(e){hit=true;charge=!!e.charge;}
+    }
+    assert.ok(hit,kind+' must approach and attack an enemy outside melee reach');
+    assert.ok(charge,kind+' should keep run-up momentum during attack-move');
+    foe.fallen=true;
+    for(let i=0;i<250&&r.march;i++){step(b,.05);assert.equal(r.wheelPhase,undefined);}
+    assert.equal(r.march,false,kind+' should finish the original march after combat');
+    assert.ok(Math.hypot(r.x-r.post!.x,r.z-r.post!.z)<.4);
+    const distant:Unit={...foe,id:992,fallen:false};pos(distant,5,0);b.units.push(distant);
+    const x=r.x,z=r.z;
+    for(let i=0;i<60;i++)step(b,.05);
+    assert.ok(Math.hypot(r.x-x,r.z-z)<.1,kind+' should not chase when no longer ordered');
+  }
 });

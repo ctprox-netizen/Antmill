@@ -5975,6 +5975,13 @@ body:has(#setup:not([hidden])) #game { visibility: hidden; }
 }
 #map[data-realm="south"] #route.route { background: url("/assets/map/background-south.webp") center / 100% 100% no-repeat, #ecdcb8; }
 #map[data-realm="west"] #route.route { background: url("/assets/map/background-west.webp") center / 100% 100% no-repeat, #e2dccb; }
+/* The supplied coastal charts keep sea in the leftmost 18% of the artwork.
+   Reserve that strip before measuring the SVG, for every viewport and generated route. */
+#map[data-realm="north"] #route.route,
+#map[data-realm="south"] #route.route {
+  padding-left: max(20%, env(safe-area-inset-left));
+}
+
 .chapter-intro .chapter-scene { display: block; width: calc(100% + 2px); max-height: 38vh; object-fit: cover; border-radius: 6px; margin: -4px 0 10px; }
 .chapter-intro .chapter-gift { color: #ffd45c; font-weight: 700; }
 /* 편성 card: what gear, 부상 and relics add to a plain number */
@@ -7437,3 +7444,11 @@ html.app #hud:has(#boss-bar:not([hidden])) ~ #toast.battle-toast {
 
 /* Illustrations, portraits, icons and event artwork never initiate a browser-native drag. */
 img { -webkit-user-drag:none; user-select:none; }
+
+/* A compact, always discoverable recovery guide above the reserve roster. */
+.recovery-help { display:flex; width:100%; min-height:28px; padding:3px 7px; margin:0 0 5px; gap:5px 12px; flex-wrap:wrap; justify-content:space-between; align-items:center; font-size:12px; border:1px solid var(--rim); border-radius:5px; color:var(--ink); background:var(--well); }
+.recovery-help small { color:var(--dim); font-size:11px; white-space:nowrap; }
+.recovery-help:hover { border-color:var(--hi); }
+.recovery-guide-rows { display:grid; gap:5px; text-align:left; margin:10px 0; }
+.recovery-guide-rows > div { display:flex; align-items:center; justify-content:space-between; gap:12px; padding:7px 9px; border-bottom:1px solid var(--rim); }
+.recovery-guide-rows b { color:var(--hi); white-space:nowrap; }
