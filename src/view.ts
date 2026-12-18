@@ -8,7 +8,7 @@ import { Flora, swaying } from './flora.ts';
 import { buildDecor, piece } from './decor.ts';
 import { DIRS, TILE, fromWorld, key, ring, toWorld } from './hex.ts';
 import { continentalMinZoom, linked, propAt, type Island, type Tile } from './island.ts';
-import { wavePoints, type Battle, type Unit } from './battle.ts';
+import { wavePoints, citadelWeaponBlend, type Battle, type Unit } from './battle.ts';
 import { EQUIPMENT } from './equipment.ts';
 
 const MODELS = ['nature', 'flora', 'decor', 'build'] as const;
@@ -683,6 +683,7 @@ export class View {
       } else if (u.landAt !== undefined && !v.root.visible) v.root.visible = true;
       const foe = u.foe && !u.foe.fallen ? u.foe : null;
       const fighting = !!foe && Math.hypot(foe.x - u.x, foe.z - u.z) < UNITS[u.kind].range + 1.2;
+      if (UNITS[u.kind].origin === 'citadel') v.fig.setCitadelWeapon(citadelWeaponBlend(u, b.t));
       v.fig.update(dt, (v.running && u.rising <= 0) || landing, fighting);
 
       if (u.side === 'ally') {
@@ -1078,7 +1079,7 @@ export class View {
   /** A short, weapon-shaped streak: a thrust for polearms and a curved cut for hand weapons. */
   private weaponTrail(by: Unit, target: Unit) {
     const stats = UNITS[by.kind];
-    if (stats.ranged) return;
+    if (stats.ranged && !by.citadelSword) return;
     const source = this.units.get(by.id), victim = this.units.get(target.id);
     const from = new THREE.Vector3(by.x, (source?.y ?? groundAt(this.b!.island, by.x, by.z)) + 0.48, by.z);
     const to = new THREE.Vector3(target.x, (victim?.y ?? groundAt(this.b!.island, target.x, target.z)) + 0.48, target.z);
@@ -1152,6 +1153,7 @@ export class View {
     switch (e.type) {
       case 'attack': {
         if (v) v.chargeT = 0;
+        if (v?.unit.citadelSword) v.fig.setCitadelWeapon(1);
         v?.fig.attack();
         const target = b.units.find((u) => u.id === e.target);
         if (v && target) { this.weaponTrail(v.unit, target); this.combatSound(v.unit, target, false, false, false); }
@@ -1169,6 +1171,7 @@ export class View {
         break;
       }
       case 'shoot': {
+        if (v && UNITS[v.unit.kind].origin === 'citadel') v.fig.setCitadelWeapon(0);
         v?.fig.shoot();
         this.combatSound(v?.unit, b.units.find((u) => u.id === e.target), true, false, false);
         const t = b.units.find((u) => u.id === e.target);
