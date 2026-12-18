@@ -232,7 +232,7 @@ async function enterNextChapter() {
   const overlay = el('div', { className: 'game-confirm-overlay chapter-intro' });
   const go = el('button', { type: 'button', className: 'primary game-confirm-accept' }, '출정');
   overlay.append(el('section', { className: `game-confirm-dialog realm-${realm}`, role: 'dialog', ariaModal: 'true', ariaLabel: `${army.route.chapter}장` },
-    ...(realm === 'dead' ? [] : [el('img', { className: 'chapter-scene', src: `${import.meta.env.BASE_URL}assets/${realm === 'north' ? 'ui/scene-north' : realm === 'white' ? 'story/west-1' : `story/${realm}-2`}.webp`, alt: '' })]),
+    ...(realm === 'dead' ? [] : [el('img', { className: 'chapter-scene', src: `${import.meta.env.BASE_URL}assets/${realm === 'north' ? 'ui/scene-north' : realm === 'white' ? 'story/white-1' : `story/${realm}-2`}.webp`, alt: '' })]),
     el('div', { className: 'game-confirm-crest', ariaHidden: 'true' }, '⚓'),
     el('small', { className: 'game-confirm-kicker' }, `${army.route.chapter}장`),
     el('h2', {}, d.name),

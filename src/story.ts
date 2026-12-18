@@ -5,7 +5,8 @@ import type { Realm } from './data.ts';
 export interface Scene { img: string; text: string }
 
 /** The scenes per realm, in order. img is a file in public/assets/story/. */
-export const STORIES: Record<Realm, Scene[]> = {
+// The lion and wolf stories are prepared now, but neither faction enters the campaign pool until implemented.
+export const STORIES: Record<Realm | 'lion' | 'wolf', Scene[]> = {
   dead: [
     { img: 'dead-1.webp', text: '왕국은 긴 전쟁 끝에 무너졌다.\n왕의 깃발은 떨어졌고, 병사들은 뿔뿔이 흩어졌다.' },
     { img: 'dead-2.webp', text: '우리는 폐허 속에서 살아남은 병사들이었다.\n섬길 왕도, 돌아갈 고향도 없이 하나의 깃발 아래 다시 모였다.' },
@@ -22,9 +23,19 @@ export const STORIES: Record<Realm, Scene[]> = {
     { img: 'south-3.webp', text: '붉은 연맹의 전사들이 빠른 기병과 투창을 앞세워 우리를 공격했다.\n새로운 터전을 마련하려던 계획은 또다시 전쟁으로 뒤덮였다.' },
   ],
   white: [
-    { img: 'west-1.webp', text: '산간 교역로 너머에 왕국의 옛 길이 남아 있었다.\n우리는 몰락한 땅으로 되돌아갈 길을 찾았다.' },
-    { img: 'west-1.webp', text: '백십자 용병연맹이 고갯길과 마을을 점령했다.\n그들은 긴 장창과 미늘창으로 길을 틀어막았다.' },
-    { img: 'west-1.webp', text: '더는 돌아갈 길이 없었다.\n우리는 그들의 방진을 넘어 산맥 너머로 나아가야 했다.' },
+    { img: 'white-1.webp', text: '새로운 터전을 찾던 우리는 산맥에 남은 옛 왕국의 길을 발견했다.\n그 길은 우리가 떠나온 고향으로 이어지고 있었다.' },
+    { img: 'white-2.webp', text: '고갯길은 백십자 용병연맹이 장악하고 있었다.\n그들은 장창과 미늘창을 앞세워 우리의 길을 막았다.' },
+    { img: 'white-3.webp', text: '산맥 너머에는 옛 왕도로 이어지는 길이 남아 있었다.\n우리는 더 이상 물러서지 않기로 했다.' },
+  ],
+  lion: [
+    { img: 'lion-1.webp', text: '오랜 방랑 끝에 우리는 익숙한 풍경을 마주했다.\n한때 우리 왕국의 영토였던 들판에는 낯선 깃발이 나부끼고 있었다.' },
+    { img: 'lion-2.webp', text: '황금사자 왕가가 옛 성채와 마을을 차지하고 있었다.\n우리의 옛 깃발은 내려지고, 그들의 군대가 길목을 지켰다.' },
+    { img: 'lion-3.webp', text: '황금사자의 기사들이 우리 앞에 진을 쳤다.\n그 너머의 옛 왕도에 닿기 위해서는 다시 검을 들어야 했다.' },
+  ],
+  wolf: [
+    { img: 'wolf-1.webp', text: '광활한 초원 한가운데, 옛 왕국의 국경 표석이 남아 있었다.\n우리는 마침내 고향으로 이어지는 길에 들어섰다.' },
+    { img: 'wolf-2.webp', text: '초원을 지배하는 푸른늑대 칸국이 우리의 행군을 알아차렸다.\n그들의 기마군이 푸른 깃발 아래 모여들었다.' },
+    { img: 'wolf-3.webp', text: '말발굽 소리와 함께 기마군이 사방에서 몰려왔다.\n포위망 너머에는 우리가 돌아가야 할 옛 왕도의 길이 있었다.' },
   ],
   west: [
     { img: 'west-1.webp', text: '우리는 군도를 떠나 대륙 서쪽의 산악지대에 도착했다.\n험준한 산맥과 오래된 요새가 이어진 땅. 척박하지만 외부의 위협을 막기에는 적합해 보였다.' },
