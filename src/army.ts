@@ -9,6 +9,7 @@ export interface Soldier { id: number; kind: UnitKind; xp: number; star?: boolea
 export interface Hero { id: number; name: string; kind: HeroKind; level: number; xp: number; perks: Perk[]; form?: Formation; squad?: number; look?: number; hurt?: boolean; history?: SoldierHistory } // squad: 부대 1..SQUADS, 0 대기 (none: 1부대), as a soldier; look: HERO_LOOKS index (none: 0)
 export interface FallenVeteran { id: number; kind: UnitKind; name: string; nickname?: string; history?: SoldierHistory; island: number }
 export interface Army {
+  runHistory?: import('./runHistory.ts').RunHistory;
   developerMode?: true;
   fallenVeterans?: FallenVeteran[];
   heroes: Hero[];

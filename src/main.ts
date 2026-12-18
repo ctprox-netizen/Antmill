@@ -26,6 +26,8 @@ import { playStory } from './story.ts';
 import { mouseReleaseAction, primaryPress, unitDoubleClick, type UnitClick } from './battleInput.ts';
 import { wholeMapViewBox, visibleRoutePaths } from './mapLayout.ts';
 import { tacticCards } from './tacticCards.ts';
+import { beginHistory, syncHistory, recordAttempt, archiveHistory, historyAction } from './runHistory.ts';
+import { showRunHistory } from './runHistoryView.ts';
 import { openUnitHistory } from './unitHistory.ts';
 import { RosterDrag } from './rosterDrag.ts';
 import { resolveCursor, CURSOR_HOTSPOTS, cursorImageSource, nativeCursor, type GameCursor, type CursorUI, type CursorState } from './cursorState.ts';
@@ -60,7 +62,7 @@ const away = () => sfx.setAway(document.hidden || !document.hasFocus());
 addEventListener('blur', away); addEventListener('focus', away); document.addEventListener('visibilitychange', away);
 // Menu sounds. Hiring, buying and refusals call theirs where they happen; every other press is sorted here by what it is
 // and by what it did: a tab, a step back, a menu that opened or closed, a choice made, a thing picked, or a plain press.
-const MENUS = '#settings, #share, #test, #codex, #tree, #retreat-menu, .equipment-dialog, [role="dialog"]';
+const MENUS = '#settings, #share, #test, #codex, #run-history, #tree, #retreat-menu, .equipment-dialog, [role="dialog"]';
 const openMenus = () => [...document.querySelectorAll<HTMLElement>(MENUS)].filter((m) => !m.hidden && m.getClientRects().length > 0).length;
 // read the press as it starts (before its handler redraws it), then hear what it did once the handler is done
 document.addEventListener('click', (e) => {
@@ -100,13 +102,16 @@ let fighting = false;
 let toastTimer = 0;
 const islandSeed = () => runSeed * 97 + army.island;
 let at: At = 'map';
+let runScreen = '', lastRunCheckpoint = 0, attemptStart = 0;
+const tracking = () => !!army?.runHistory && !army.runHistory.ended && !army.developerMode && !tutorial && !practiceStage && !testing;
+const archive = (a: Army, outcome: import('./runHistory.ts').Outcome) => { if (!archiveHistory(localStorage, a, outcome)) toast('저장 공간 부족: 원정 기록을 저장하지 못했습니다.'); };
 let practiceStage: 'village' | 'merchant' | 'roster' | null = null;
-const keep = (where: At = at) => { at = where; if (tutorial || practiceStage || testing || (!army?.heroes.length && !army?.soldiers.length)) return; try { save(localStorage, army, at); } catch { /* storage full or blocked: play on unsaved */ } };
+const keep = (where: At = at) => { at = where; if (tutorial || practiceStage || testing || (!army?.heroes.length && !army?.soldiers.length)) return; try { if (army.runHistory?.ended) return; syncHistory(army); save(localStorage, army, at); } catch { /* storage full or blocked: play on unsaved */ } };
 const drop = (developer = !!army?.developerMode) => { try { forget(localStorage, developer); } catch { /* nothing to drop */ } };
 /** The army as it marched into a fight, to fight it again after a loss. */
 let beforeFight: string | null = null;
-const freeze = (a: Army) => { const { rand: _, ...rest } = a; return JSON.stringify(rest); };
-const thaw = (s: string): Army => { const a = JSON.parse(s); return restoreDeveloperGold({ ...a, rand: rng(a.seed * 31 + a.nextId) }); };
+const freeze = (a: Army) => { const { rand: _, runHistory: __, ...rest } = a; return JSON.stringify(rest); };
+const thaw = (s: string): Army => { const a = JSON.parse(s); return restoreDeveloperGold({ ...a, runHistory: army.runHistory, rand: rng(a.seed * 31 + a.nextId) }); };
 
 // Install the loading cursor before awaiting models, not only after initialization.
 if (matchMedia('(any-pointer: fine)').matches || '__TAURI_INTERNALS__' in window) {
@@ -125,8 +130,9 @@ if (import.meta.env.DEV) Object.assign(window, { game: { get battle() { return b
 
 let briefingBattle: Battle | null = null;
 let briefingTimer = 0;
-const SCREENS = ['title', 'settings', 'notes', 'share', 'test', 'codex', 'begin', 'map', 'village', 'setup', 'tree', 'hud', 'end'] as const;
+const SCREENS = ['title', 'settings', 'notes', 'share', 'test', 'codex', 'run-history', 'begin', 'map', 'village', 'setup', 'tree', 'hud', 'end'] as const;
 function show(id: (typeof SCREENS)[number]) {
+  runScreen = id;
   codexDetailClose?.();
   // Map unit details are anchored to a map model, so never carry them across screens.
   document.querySelectorAll('.map-unit-tooltip-wrap, .gear-pop').forEach((node) => node.remove());
@@ -141,9 +147,9 @@ function show(id: (typeof SCREENS)[number]) {
   $('relic-tip').hidden = true;
   // the island's ribbon shows as the fight begins, then fades away like the chapter's on the chart
   if (fresh) { const isle = $('isle'); isle.classList.remove('announce'); requestAnimationFrame(() => requestAnimationFrame(() => isle.classList.add('announce'))); } // after the field's first heavy frames, so none of it is lost to them
-  if (id !== 'title' && id !== 'settings' && id !== 'notes' && id !== 'share' && id !== 'test' && id !== 'codex' && !(id === 'tree' && treeFromTitle)) demo = false;
-  if (id !== 'title' && id !== 'settings' && id !== 'notes' && id !== 'share' && id !== 'codex' && id !== 'tree') view.setShift(0);
-  const menuScreen = id === 'title' || id === 'settings' || id === 'notes' || id === 'share' || id === 'test' || id === 'codex' || (id === 'tree' && treeFromTitle && !treeBack) || testing || tutorial || !!practiceStage;
+  if (id !== 'title' && id !== 'settings' && id !== 'notes' && id !== 'share' && id !== 'test' && id !== 'codex' && id !== 'run-history' && !(id === 'tree' && treeFromTitle)) demo = false;
+  if (id !== 'title' && id !== 'settings' && id !== 'notes' && id !== 'share' && id !== 'codex' && id !== 'run-history' && id !== 'tree') view.setShift(0);
+  const menuScreen = id === 'title' || id === 'settings' || id === 'notes' || id === 'share' || id === 'test' || id === 'codex' || id === 'run-history' || (id === 'tree' && treeFromTitle && !treeBack) || testing || tutorial || !!practiceStage;
   // Menu music is determined by the current screen, never the existence of a saved expedition.
   // During an expedition, keep the current realm's map theme through villages,
   // encounters, setup, battles and results until a dedicated battle/encounter theme exists.
@@ -176,6 +182,7 @@ function startTitleDemoBattle() {
   demoEnd = 0;
 }
 function showTitle() {
+  if (tracking() && ['map','village','setup','hud'].includes(runScreen)) keep();
   fighting = false;
   tutorial = false;
   practiceStage = null;
@@ -301,12 +308,14 @@ function updateTitleCampaignButtons() {
   $('new-run').textContent = developerUnlocked ? '개발 원정 시작' : '새로 시작';
 }
 $('new-run').onclick = async () => {
-  if (!load(localStorage, developerUnlocked) || await confirmNewExpedition()) { drop(developerUnlocked); startNewMap(); }
+  const saved = load(localStorage, developerUnlocked);
+  if (!saved || await confirmNewExpedition()) { if (saved && !saved.army.developerMode) { beginHistory(saved.army, true); const attempts = saved.army.runHistory?.nodes.flatMap(n => n.attempts) ?? []; archive(saved.army, attempts.at(-1)?.won === false ? 'defeat' : 'abandoned'); } drop(developerUnlocked); startNewMap(); }
 };
 $('continue').onclick = () => {
   const saved = load(localStorage, developerUnlocked);
   if (!saved) return showTitle();
   army = saved.army;
+  beginHistory(army, true);
   if (!army.developerMode) for (const id of EQUIPMENT_LIST) if ((army.equipmentInventory?.[id] ?? 0) > 0 || army.soldiers.some((x) => x.equipment === id)) noteEquipment(localStorage, id);
   runSeed = army.seed;
   const p = here();
@@ -659,6 +668,8 @@ $('share-copy').onclick = async () => {
   } catch { /* cancelled */ }
 };
 $('share-close').onclick = () => show('title');
+$('title-history').onclick = () => { show('run-history'); showRunHistory($('run-history-body'), localStorage); };
+$('run-history-close').onclick = () => showTitle();
 $('title-codex').onclick = () => { show('codex'); renderCodex(); };
 $('codex-close').onclick = () => show('title');
 // 패치 노트: a tab for each day (newest first); a day's tab holds every version shipped that day
@@ -1295,6 +1306,7 @@ $('go').onclick = () => {
   const dev = !!army.developerMode, route = army.route;
   army = newArmy(draw.heroId, draw.kinds, runSeed, draw.face);
   if (dev) { enableDeveloperArmy(army); army.route = route; }
+  else beginHistory(army);
   const first = pendingStartCol, row = pendingStartRow;
   pendingStartCol = -1; pendingStartRow = 0;
   enter(first, dev ? row : undefined);
@@ -1725,6 +1737,7 @@ function showStop(p: Place, said = '') {
         if (selectedCampAction === null) return;
         const action = selectedCampAction;
         const r = makeCamp(army, p, action);
+        historyAction(army, (action === 0 ? '훈련: ' : '보급: ') + r);
         keep();
         showStop(p, `${action === 0 ? '훈련 완료' : '물자 정리 완료'} · ${r}`);
       } }, '선택한 활동 진행');
@@ -1777,7 +1790,7 @@ function showStop(p: Place, said = '') {
   }) : [];
   // 선택 후 결정: a choice is only picked by a tap; the 결정 button below carries it out (as at the camp and the spoils)
   const actions = el('div', { className: 'event-actions' }, ...(choices.length ? choices : [el('div', { className: 'event-spent' }, '이곳에서 할 수 있는 일은 모두 끝났습니다.')]));
-  const decide = choices.length ? [confirmPick(choices, '결정', (i) => { const r = meet(army, p, i as 0 | 1); keep(); showStop(p, `${heads[i]}. ${r}`); })] : [];
+  const decide = choices.length ? [confirmPick(choices, '결정', (i) => { const r = meet(army, p, i as 0 | 1); historyAction(army, heads[i] + ' · ' + r); keep(); showStop(p, `${heads[i]}. ${r}`); })] : [];
   $('village-hire').replaceChildren(scene, eventCopy, actions, ...decide);
 }
 $('leave').onclick = () => {
@@ -1940,7 +1953,7 @@ function relicStop(p: Place, said: string) {
     }
     return;
   }
-  const pick = (i: 0 | 1) => { const had = army.relics.length; const r = meet(army, p, i); if (!practiceStage && !army.developerMode && army.relics.length > had) noteRelic(localStorage, army.relics[had]); keep(); showStop(p, r); };
+  const pick = (i: 0 | 1) => { const had = army.relics.length; const r = meet(army, p, i); historyAction(army, r); if (!practiceStage && !army.developerMode && army.relics.length > had) noteRelic(localStorage, army.relics[had]); keep(); showStop(p, r); };
   if (p.event === 'merchant') {
     $('village').classList.add('merchant-shop');
     $('village-title').textContent = '떠돌이 상인';
@@ -2426,6 +2439,7 @@ $('start').onclick = () => {
   chargeTold = false; throwTold = false;
   commit(army.route); keep('here');
   beforeFight = freeze(army);
+  attemptStart = army.runHistory?.elapsedMs ?? 0;
   $('retreat-flag').hidden = false;
   battle = startBattle(makeIsland(islandSeed(), here()?.field ?? 'coast', army.developerMode ? routeStage(army.route) <= 3 : army.island <= 3, REALMS[realmOf(army.route)].landing, here()?.mode, here()?.type === 'boss' ? (realmOf(army.route)) : undefined), army, islandSeed(), here()?.type === 'boss', here()?.elite ?? here()?.type === 'elite', here()?.goal, hostHere() ?? undefined, here()?.mode);
   view.show(battle);
@@ -2839,6 +2853,7 @@ $('retreat-cancel').onclick = () => {
 $('retreat-restart').onclick = () => {
   if (!beforeFight) return;
   army = thaw(beforeFight);
+  attemptStart = army.runHistory?.elapsedMs ?? 0;
   chargeTold = false; throwTold = false;
   battle = startBattle(makeIsland(islandSeed(), here()?.field ?? 'coast', army.developerMode ? routeStage(army.route) <= 3 : army.island <= 3, REALMS[realmOf(army.route)].landing, here()?.mode, here()?.type === 'boss' ? (realmOf(army.route)) : undefined), army, islandSeed(), here()?.type === 'boss', here()?.elite ?? here()?.type === 'elite', here()?.goal, hostHere() ?? undefined, here()?.mode);
   view.show(battle);
@@ -2959,7 +2974,8 @@ function finish(won: boolean) {
   const waiting = ready.length - [...fresh.values()].reduce((a, b) => a + b, 0);
   const next = $<HTMLButtonElement>('next'), again = $<HTMLButtonElement>('again'), body = $('end-body'), title = $('end-title');
   const done = won && campaignWon(army);
-  if (done) drop();
+  if (tracking()) recordAttempt(army, res, rep, ((army.runHistory?.elapsedMs ?? 0) - attemptStart) / 1000, battle.waves.flat());
+  if (done) { if (tracking()) { archive(army, 'clear'); army.runHistory!.ended ??= Date.now(); } drop(); }
   else if (!won) { // a lost fight is fought again from where it began: the army as it marched in, the save at the place
     if (beforeFight) { army = thaw(beforeFight); keep('here'); } else drop();
   } else if (!rep.newHero) keep('map'); // with a hero to pick, the save stays before the boss until the pick
@@ -2982,6 +2998,7 @@ function finish(won: boolean) {
         prize('kills', PRIZE_ART.kills, String(kills), '처치한 적'),
         prize('xp', PRIZE_ART.xp, `+${[...res.xp.values()].reduce((a, b) => a + b, 0)}`, '획득 경험치')),
       el('div', { className: 'scroll' },
+        ...(done && army.route.chapter === 3 ? [el('div', { className: 'run-clear-message' }, el('b', {}, '제3장까지의 여정이 끝났습니다.'), el('p', {}, '제4장은 추후 업데이트될 예정입니다.'), el('p', {}, '끝까지 플레이해 주셔서 감사합니다!'))] : []),
         ...(done ? [line('up', `섬 ${army.island - 1}곳 · 장수 ${army.heroes.length}명 · 병사 ${army.soldiers.length}명`)] : []),
         line('sub', `보유 금: ${goldText(army)}` + (rep.survivors ? ` · 생존 병사 ${rep.survivors}명 보너스 경험치 +${CAMPAIGN.survivorXp}` : '')),
         ...(rep.bonus ? [line('up', rep.bonus)] : []),
@@ -3059,7 +3076,7 @@ $('next').onclick = () => { if (endStep()) return; if (army.offer?.length) retur
 $('again').onclick = () => showTitle(); // after a loss the run is kept at the place: 이어하기 brings the fight back
 $('retry').onclick = () => showSetup(true);
 $('give-up').onclick = async () => {
-  if (await confirmAbandonExpedition()) { drop(); showTitle(); }
+  if (await confirmAbandonExpedition()) { if (tracking()) archive(army, 'defeat'); drop(); showTitle(); }
 };
 /** The banner's crest after a win: a shield between two wings. */
 const CREST = `<svg viewBox="0 0 200 90"><g fill="url(#cg)" stroke="#8a5e1a" stroke-width="1.6">
@@ -3433,7 +3450,7 @@ $('cards').addEventListener('click', (e) => { if (justDragged) { justDragged = f
 const visible = (el: Element | null): el is HTMLElement => !!el && !(el as HTMLElement).hidden && el.getClientRects().length > 0;
 const lastOf = (sel: string) => { const all = [...document.querySelectorAll(sel)].filter(visible); return all[all.length - 1] as HTMLElement | undefined; };
 const BACK: Partial<Record<typeof SCREENS[number], string>> = {
-  settings: 'settings-close', notes: 'notes-close', share: 'share-close', test: 'test-close', codex: 'codex-close', tree: 'tree-close',
+  settings: 'settings-close', notes: 'notes-close', share: 'share-close', test: 'test-close', codex: 'codex-close', 'run-history': 'run-history-close', tree: 'tree-close',
   begin: 'begin-back', setup: 'back', village: 'leave', map: 'map-home',
 };
 function escape(): boolean {
@@ -3760,9 +3777,14 @@ function tellTactics() {
   }, 180);
 }
 let chargeTold = false, throwTold = false; // the general's first charge of a battle gets a word of advice
+document.addEventListener('visibilitychange', () => { if (document.hidden && tracking() && ['map','village','setup','hud'].includes(runScreen)) keep(); });
 function frame(now: number) {
   if (!fighting && !alwaysConfine && locked()) releasePointerLock();
   syncAppCursorGrab();
+  if (tracking() && ['map','village','setup','tree','hud'].includes(runScreen) && !(runScreen === 'tree' && treeFromTitle) && !(fighting && paused) && !document.hidden && document.hasFocus()) {
+    army.runHistory!.elapsedMs += Math.max(0, Math.min(2000, now - last));
+    if (now - lastRunCheckpoint > 15000) { lastRunCheckpoint = now; keep(); }
+  }
   const real = Math.min(0.05, (now - last) / 1000);
   last = now;
   // time slows while you drag a selection or a card; a battle runs a little under real time throughout (BATTLE.tempo)
