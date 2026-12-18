@@ -2426,7 +2426,7 @@ function updateHud() {
     $('boss-bar').querySelector('span')!.style.width = `${(gen.hp / gen.maxHp) * 100}%`;
   }
   // a goal island shows how the task stands in the banner itself (the small line is hidden on a phone)
-  $('isle').querySelector('b')!.textContent = testing ? '테스트 전투' : tutorial ? '튜토리얼' : `${army.island}번째 섬 · ${b.goal ? goalState(b).text : b.mode ? modeState(b).text : b.island.bossLair ? REALMS[b.realm].lair : fieldName(b.island.field)}`;
+  $('isle').querySelector('b')!.textContent = testing ? '모의 전투' : tutorial ? '튜토리얼' : `${army.island}번째 섬 · ${b.goal ? goalState(b).text : b.mode ? modeState(b).text : b.island.bossLair ? REALMS[b.realm].lair : fieldName(b.island.field)}`;
   $('isle').classList.toggle('keep', !!(b.goal || b.mode) && !testing && !tutorial); // a goal island's ribbon tells how the task stands, so it stays
   $('isle').querySelector('small')!.textContent = b.mode === 'escort' ? '수레 근처에서 호위 · 적 접근 시 정지 · 깃발까지 이동' : b.goal ? goalNote(b.goal) : b.mode ? (b.island.hillFort ? '언덕 위 진지 · ' : '') + MODES[b.mode].note : `웨이브 ${b.wave} / ${b.waves.length}`;
   for (const id of view.selected) if (b.units.find((u) => u.id === id)?.fallen) view.selected.delete(id);
@@ -2567,7 +2567,7 @@ function tutorialEnd(won: boolean) {
 }
 $('title-tutorial').onclick = startTutorial;
 
-// ---------- 테스트 전투: both sides set by hand from every kind in the codex, for trying the balance; nothing is kept but the setup ----------
+// ---------- 모의 전투: both sides set by hand from every kind in the codex, for trying the balance; nothing is kept but the setup ----------
 type TestRow = [UnitKind, number, number]; // kind, tier (the dead only), count
 type TestSetup = { ally: TestRow[]; foe: TestRow[]; field?: Field; auto?: boolean };
 const TEST_GROUPS: [string, UnitKind[]][] = [

@@ -1,6 +1,6 @@
 // Soldiers drawn from a handful of simple shapes: a rounded body, a helmet that says which tribe, the weapon that says
 // which kind, a cape from tier 2 and gold from tier 3. No model files and no skeleton: the body bobs, tilts and swings
-// its arm in code. Each kind's shapes are baked once into three meshes (body, right arm, left arm) that every unit shares.
+// its limbs in code. Each kind's geometry is baked once and shared; the head, hips and shoulders pose independently.
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { HERO_LOOKS, UNITS, treeKind, type UnitKind } from './data.ts';
@@ -309,16 +309,24 @@ function shape(parent: THREE.Object3D, g: THREE.BufferGeometry, c: string, x = 0
 
 function build(s: Spec) {
   const body = new THREE.Group(), armR = new THREE.Group(), armL = new THREE.Group();
+  const throwPart = s.weapon === 'javelins' ? new THREE.Group() : null;
   const swapXbow = s.backSword ? new THREE.Group() : null, swapSword = s.backSword ? new THREE.Group() : null;
   const metal = s.metal ?? (s.gold ? GOLD : STEEL), blade = s.metal ? '#8a8e96' : STEEL;
   shape(body, new THREE.CapsuleGeometry(0.28, 0.42, 3, 8), s.body, 0, 0.5);
   shape(body, new THREE.CylinderGeometry(0.29, 0.3, 0.07, 8), s.gold ? GOLD : s.trim, 0, 0.42);
   shape(body, new THREE.CylinderGeometry(0.29, 0.33, 0.22, 8), s.trim, 0, 0.27);
-  for (const x of [-0.12, 0.12]) shape(body, new THREE.BoxGeometry(0.12, 0.1, 0.18), DARK, x, 0.05, 0.03);
+  // Keep the original boots, but bake them around separate hip pivots.
+  const feet = [0.12, -0.12].map(() => {
+    const leg = new THREE.Group();
+    shape(leg, new THREE.BoxGeometry(0.12, 0.1, 0.18), DARK, 0, -0.12, 0.03);
+    shape(leg, new THREE.CylinderGeometry(0.055, 0.055, 0.13, 6), DARK, 0, -0.055);
+    return bake(leg);
+  });
 
   const head = new THREE.Group();
   head.position.y = 0.92;
-  body.add(head);
+  // Head geometry is local to its own pivot; a short collar bridges the torso during tilts.
+  shape(body, new THREE.CylinderGeometry(.115, .135, .15, 8), s.trim, 0, .84);
   const visor = (top: string) => {
     shape(head, new THREE.CylinderGeometry(0.21, 0.23, 0.36, 8), top);
     shape(head, new THREE.BoxGeometry(0.24, 0.035, 0.05), DARK, 0, 0.04, 0.21);
@@ -403,6 +411,19 @@ function build(s: Spec) {
   const handR = new THREE.Group(), handL = new THREE.Group();
   handR.position.set(0, -0.12, 0.2); handL.position.set(0, -0.12, 0.2);
   armR.add(handR); armL.add(handL);
+  // Short, low-poly sleeves and forearms connect the original gauntlets to the shoulders.
+  // They share each shoulder's pose so a swing no longer leaves a floating hand.
+  for (const arm of [armR, armL]) {
+    const shoulder = new THREE.Vector3(), elbow = new THREE.Vector3(0, -.13, .045), hand = new THREE.Vector3(0, -.12, .2);
+    const segment = (a: THREE.Vector3, b: THREE.Vector3, r1: number, r2: number, c: string) => {
+      const delta = b.clone().sub(a), mid = a.clone().lerp(b, .5);
+      const m = shape(arm, new THREE.CylinderGeometry(r2, r1, delta.length(), 6), c, mid.x, mid.y, mid.z);
+      m.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), delta.normalize());
+    };
+    segment(shoulder, elbow, .075, .059, s.body);
+    shape(arm, new THREE.SphereGeometry(.06, 6, 4), s.body, elbow.x, elbow.y, elbow.z);
+    segment(elbow, hand, .059, .046, s.trim);
+  }
   shape(handR, new THREE.SphereGeometry(0.075, 6, 4), s.trim);
   shape(handL, new THREE.SphereGeometry(0.075, 6, 4), s.trim);
   const shaft = (to: THREE.Object3D, len: number) => shape(to, new THREE.CylinderGeometry(0.025, 0.025, len, 5), WOOD, 0, len / 2 - 0.3);
@@ -486,8 +507,8 @@ function build(s: Spec) {
     case 'bow': bow(handL, 0.5); break;
     case 'swordbow': bow(handL, 0.5); sword(handR, 0.45); break;
     case 'javelins': { // one in hand, a bundle on the back
-      shaft(handR, 1.0);
-      shape(handR, new THREE.ConeGeometry(0.05, 0.16, 4), STEEL, 0, 0.62);
+      shaft(throwPart!, 1.0);
+      shape(throwPart!, new THREE.ConeGeometry(0.05, 0.16, 4), STEEL, 0, 0.62);
       for (const x of [-0.08, 0, 0.08]) {
         const j = shape(body, new THREE.CylinderGeometry(0.02, 0.02, 0.9, 4), WOOD, x, 0.75, -0.3);
         j.rotation.z = 0.25 + x;
@@ -583,7 +604,9 @@ function build(s: Spec) {
   } else if (s.cape) {
     shape(body, new THREE.ConeGeometry(0.36, 0.8, 8, 1, true), s.cape, 0, 0.45, -0.04, true);
   }
-  return { body: bake(body), armR: bake(armR), armL: bake(armL), cape, swapXbow: swapXbow ? bake(swapXbow) : null, swapSword: swapSword ? bake(swapSword) : null };
+  const headY = head.position.y;
+  head.position.y = 0;
+  return { body: bake(body), head: bake(head), headY, feet, throwPart: throwPart ? bake(throwPart) : null, armR: bake(armR), armL: bake(armL), cape, swapXbow: swapXbow ? bake(swapXbow) : null, swapSword: swapSword ? bake(swapSword) : null };
 }
 
 /** How a horse is shaped. Legs tuck into the body; the seat and hips follow from these. */
@@ -718,6 +741,7 @@ export class Figure {
   private citadelBlend = 0;
   private aimYaw = 0;
   private aim = 0; // 0..1: a crossbow raised to the shoulder
+  private throwPart: THREE.Group | null = null;
   private thrown = 0; // seconds the javelin in hand stays gone after a throw
   private head: THREE.Object3D | null = null;
   private neckRig: ReturnType<typeof makeNeckRig> | null = null; // a model's head, on the neck
@@ -742,6 +766,11 @@ export class Figure {
   private tempo = 0.85 + Math.random() * 0.3;
   private seed = Math.random() * 100;
   private phase = 0;
+  private gait = 0;
+  private preparing = false;
+  private prepRanged = false;
+  private retreatingPose = false;
+  private contactFrame = false;
   private stance = 0; // 0..1, eases in when a fight starts and out when it ends
   private fightT = 0;
   private move: Move | null = null;
@@ -755,7 +784,9 @@ export class Figure {
   private crumble = false;
   private rise = -1; // seconds into climbing out of the ground, or -1
 
-  constructor(readonly kind: UnitKind, tier = 0, look = 0) {
+  readonly kind: UnitKind;
+  constructor(kind: UnitKind, tier = 0, look = 0) {
+    this.kind = kind;
     this.spec = foeSpec(kind, tier);
     // a hero's colour: its cloak and trim (the first look is the red every hero once wore)
     if (look && kind.startsWith('hero')) { const c = HERO_LOOKS[look % HERO_LOOKS.length].color; this.spec = { ...this.spec, trim: c, cape: c, plume: c }; }
@@ -831,6 +862,24 @@ export class Figure {
       const id = `${kind}${tier}${look ? `L${look}` : ''}`;
       let b = baked.get(id);
       if (!b) { b = build(this.spec); baked.set(id, b); }
+      const attach = (part: ReturnType<typeof bake>, into: THREE.Group) => {
+        for (const [geo, mat] of [[part.solid, this.solid], [part.cloth, this.cloth]] as const) {
+          if (geo) { const mesh = new THREE.Mesh(geo, mat); mesh.castShadow = true; into.add(mesh); }
+        }
+      };
+      const head = new THREE.Group(); head.name = 'head-joint';
+      this.headAt.set(0, b.headY, 0); head.position.copy(this.headAt);
+      attach(b.head, head); this.head = head; this.body.add(head);
+      b.feet.forEach((part, i) => {
+        const leg = new THREE.Group(); leg.name = i === 0 ? 'right-hip' : 'left-hip';
+        const hip = new THREE.Vector3(i === 0 ? 0.12 : -0.12, 0.17, 0);
+        leg.position.copy(hip); attach(part, leg); this.body.add(leg); this.legsAt.push({ leg, hip });
+      });
+      if (b.throwPart) {
+        const weapon = new THREE.Group(); weapon.name = 'held-javelin';
+        weapon.position.set(0, -.12, .2); attach(b.throwPart, weapon);
+        this.armR.add(weapon); this.throwPart = weapon;
+      }
       if (b.swapXbow && b.swapSword) {
         const part = (geo: ReturnType<typeof bake>, name: string) => {
           const g = new THREE.Group(); g.name = name;
@@ -893,6 +942,7 @@ export class Figure {
     if (this.fell >= 0) return;
     this.move = m;
     this.t = 0;
+    this.preparing = this.contactFrame = this.retreatingPose = false;
   }
   /** Choose a visibly different strike for each weapon family; avoid repeating the last choice. */
   private chooseAttack(options: Move[]): Move {
@@ -907,25 +957,50 @@ export class Figure {
     this.great = this.citadelBlend >= 1;
     this.ranged = !this.great;
   }
-  attack() {
+  private meleeMove(): Move {
     let options: Move[];
     if (this.spec.backSword && this.great) options = ['chop', 'sweep', 'heavySpin'];
     else if (this.horse && !this.ranged) options = ['stab', 'lanceDrive', 'lanceSweep'];
     else if (this.spec.weapon === 'spear' || this.spec.weapon === 'pike') options = ['stab', 'deepStab', 'spearSweep'];
-    else if (['axe', 'bigaxe', 'axes', 'greatsword'].includes(this.spec.weapon)) options = ['chop', 'sweep', 'heavySpin'];
-    else if (this.spec.weapon === 'mace') options = ['chop', 'sweep', 'upper']; // a one-handed crush: down, across, up
+    else if (['bigaxe', 'greatsword', 'warhammer'].includes(this.spec.weapon)) options = ['chop', 'sweep', 'heavySpin'];
+    else if (['axe', 'axes', 'mace'].includes(this.spec.weapon)) options = ['chop', 'sweep'];
+    else if (['dagger', 'daggers'].includes(this.spec.weapon)) options = ['stab', 'upper'];
+    else if (['scimitar', 'scimitars'].includes(this.spec.weapon)) options = ['sweep', 'upper'];
     else if (this.twoHanded) options = ['chop', 'sweep', 'upper'];
     else if (this.stabber) options = ['stab', 'deepStab', 'spearSweep'];
     else options = SWINGS;
-    this.play(this.chooseAttack(options));
-    this.lunge = 0;
+    return this.chooseAttack(options);
   }
-  /** Ranged units use three distinct draw, brace and release motions. */
-  shoot() {
-    // A thrown javelin must keep its release frame; bow and crossbow users can vary their draw.
-    if (this.spec.weapon === 'javelins') { this.play('shoot'); return; }
-    this.play(this.chooseAttack(['shoot', 'shootBrace', 'shootTwist']));
+  private rangedMove(): Move {
+    if (this.spec.weapon === 'javelins' || this.spec.weapon === 'crossbow') return 'shoot';
+    return this.chooseAttack(['shoot', 'shootBrace', 'shootTwist']);
   }
+  /** A visual-only anticipation. The simulation still decides if and when a blow occurs. */
+  prepare(remaining: number, ranged: boolean) {
+    if (this.fell >= 0 || !Number.isFinite(remaining) || remaining < 0 || remaining > .3 ||
+        (this.move && !this.preparing)) return;
+    if (!this.preparing || ranged !== this.prepRanged) {
+      this.move = ranged ? this.rangedMove() : this.meleeMove();
+      this.preparing = true; this.prepRanged = ranged;
+    }
+    this.retreatingPose = false;
+    const duration = LENGTH[this.move!] / this.tempo;
+    this.t = Math.max(0, Math.min(.44 * duration, .48 * duration - remaining));
+  }
+  cancelPreparation() {
+    if (this.preparing) this.retreatingPose = true;
+  }
+  private commitAttack(ranged: boolean, contact: boolean) {
+    if (this.fell >= 0) return;
+    const move = this.preparing && this.prepRanged === ranged && this.move ? this.move : ranged ? this.rangedMove() : this.meleeMove();
+    this.play(move);
+    // In combat the event is the contact/release frame; previews play the whole clip.
+    if (contact) { this.t = LENGTH[move] * .48 / this.tempo; this.contactFrame = true; }
+    if (!ranged) this.lunge = contact ? -1 : 0;
+    if (ranged && contact && this.throwPart) this.thrown = .42;
+  }
+  attack(contact = false) { this.commitAttack(false, contact); }
+  shoot(contact = false) { this.commitAttack(true, contact); }
   get attackStyle(): Move | null { return this.move; }
   /** Took a blow: flash, get shoved back, and flinch or (with a shield) brace behind it. */
   /** A nearby collision rattles the line without applying damage or a gameplay stun. */
@@ -971,12 +1046,12 @@ export class Figure {
       this.head.add(band);
     } else { // a figure built in parts: its head sits at 0.92 on the body, radius about 0.21
       const band = new THREE.Mesh(new THREE.TorusGeometry(0.215, 0.035, 5, 14).rotateX(Math.PI / 2), mat);
-      band.position.set(0, 0.9, 0); band.rotation.set(0.15, 0, 0.32);
-      this.body.add(band);
+      band.position.set(0, this.head ? -0.02 : 0.9, 0); band.rotation.set(0.15, 0, 0.32);
+      (this.head ?? this.body).add(band);
     }
   }
 
-  fall(crumble = false) { this.fell = 0; this.move = null; this.crumble = crumble; this.flash = 1; }
+  fall(crumble = false) { this.fell = 0; this.move = null; this.preparing = false; this.contactFrame = false; this.crumble = crumble; this.flash = 1; }
   climb() { this.rise = 0; }
   /** Come ashore: up out of the shallows, no shaking loose of earth. */
   wade() { this.rise = 0; this.wading = true; }
@@ -1030,6 +1105,10 @@ export class Figure {
     if (head) { head.position.copy(this.headAt); head.rotation.set(0, 0, 0); }
     if (hh) { hh.position.copy(this.hheadAt); hh.rotation.set(0, 0, 0); }
     this.life += dt;
+    if (this.throwPart) {
+      this.thrown = Math.max(0, this.thrown - dt);
+      this.throwPart.visible = this.thrown <= 0;
+    }
 
     this.flash = Math.max(0, this.flash - dt * 6);
     const glow = HIT_GLOW.on ? this.flash : 0; // a soft red, not a white blink (설정: 타격 표시)
@@ -1062,8 +1141,8 @@ export class Figure {
         }
         body.rotation.x = -(Math.PI / 2) * ease(clamp01(this.fell / 0.5));
         body.position.y += 0.12 * Math.sin(Math.PI * clamp01(this.fell / 0.5)); // a little bounce as it goes down
-        armR.rotation.x = -0.72;
-        armL.rotation.x = -0.58;
+        armR.rotation.x = -0.72 * drop;
+        armL.rotation.x = -0.58 * drop;
         armR.rotation.z = 0.18 * Math.sin(this.seed);
         armL.rotation.z = -0.18 * Math.sin(this.seed);
         const k = ease(clamp01(this.fell / 0.5));
@@ -1084,44 +1163,46 @@ export class Figure {
       }
       if (k >= 1) { this.rise = -1; this.wading = false; }
     }
-    if (running && this.horse) {
+    this.gait += ((running ? 1 : 0) - this.gait) * (1 - Math.exp(-dt * 13));
+    const gait = this.gait;
+    if (gait > .015 && this.horse) {
       // a gallop: legs reach and gather in pairs, the horse rocks nose to tail, the rider rides it
       this.phase += dt * 9 * this.tempo;
       const p = this.phase;
-      this.legs.forEach((l, i) => { l.rotation.x = Math.sin(p + (i < 2 ? 0 : Math.PI) + (i % 2) * 0.5) * 0.7; });
-      this.horse.rotation.x = Math.sin(p) * 0.08;
-      this.horse.position.y = Math.abs(Math.sin(p)) * 0.06;
-      body.position.y += Math.abs(Math.sin(p)) * 0.06;
-      body.rotation.x = 0.1 + Math.sin(p) * 0.05;
+      this.legs.forEach((l, i) => { l.rotation.x = Math.sin(p + (i < 2 ? 0 : Math.PI) + (i % 2) * 0.5) * 0.7 * gait; });
+      this.horse.rotation.x = Math.sin(p) * 0.06 * gait;
+      this.horse.position.y = Math.abs(Math.sin(p)) * 0.045 * gait;
+      body.position.y += this.horse.position.y;
+      body.rotation.x = (0.1 + Math.sin(p) * 0.05) * gait;
       if (hh) hh.rotation.x = Math.sin(p + 0.8) * 0.16; // the neck pumps against the rock of the body
       if (head) head.rotation.x = -body.rotation.x * 0.6; // the rider keeps eyes ahead
-    } else if (running) {
+    } else if (gait > .015) {
       // a waddling trot: hop on each step, rock side to side, lean in, arms swinging
       // (a figure with its own legs walks on them: only a slight rise on each step and a little sway)
       this.phase += dt * 11 * this.tempo;
       const legged = this.legsAt.length > 0;
-      body.position.y += Math.abs(Math.sin(this.phase)) * (legged ? 0.015 : 0.07);
-      body.rotation.z = Math.sin(this.phase) * (legged ? 0.025 : 0.07);
-      body.rotation.x = legged ? 0.06 : 0.12;
-      armR.rotation.x = -Math.sin(this.phase) * 0.25;
-      armL.rotation.x = Math.sin(this.phase) * (legged ? 0.45 : 0.25);
+      body.position.y += Math.abs(Math.sin(this.phase)) * (legged ? 0.012 : 0.04) * gait;
+      body.rotation.z = Math.sin(this.phase) * (legged ? 0.025 : 0.045) * gait;
+      body.rotation.x = (legged ? 0.045 : 0.08) * gait;
+      armR.rotation.x = -Math.sin(this.phase) * (this.ranged ? .09 : .25) * gait;
+      armL.rotation.x = Math.sin(this.phase) * (this.shield || this.ranged ? .12 : .35) * gait;
       // legs stride against the arms: the right leg back as the right arm comes forward
-      this.legsAt.forEach(({ leg }, i) => { leg.rotation.x = (i ? -1 : 1) * Math.sin(this.phase) * 0.55; });
+      this.legsAt.forEach(({ leg }, i) => { leg.rotation.x = (i ? -1 : 1) * Math.sin(this.phase) * (this.sculpted ? .55 : .45) * gait; });
       if (legged) {
-        body.rotation.y = Math.sin(this.phase) * 0.12; // the hips turn with each stride
-        armL.rotation.z = -0.08; armR.rotation.z = 0.08; // arms clear of the body
+        body.rotation.y = Math.sin(this.phase) * 0.07 * gait; // the hips turn with each stride
+        armL.rotation.z = -0.06 * gait; armR.rotation.z = 0.06 * gait; // arms clear of the body
       }
       if (head) { // the head stays level and looking ahead, nodding a little with the steps
         head.rotation.y = -body.rotation.y * 0.8;
         head.rotation.x = -body.rotation.x * 0.7 + Math.sin(this.phase * 2) * 0.04;
       }
     } else {
-      this.phase = 0;
+      this.phase %= Math.PI * 2;
       // standing: breathing, the weight going from foot to foot, the hips turning a little, the arms easing with it;
       // big enough to read from the battle camera, each on its own clock so a line never moves as one
       const calm = 1 - this.stance, T = this.life * this.tempo, sd = this.seed, mount = this.horse ? 0.3 : 1;
       const b = Math.sin(T * 1.9 + sd), w = Math.sin(T * 0.55 + sd * 1.7);
-      sy *= 1 + b * 0.025 * calm;
+      sy *= 1 + b * 0.008 * calm;
       body.position.y += b * 0.008 * calm;
       const shift = w * 0.03 * calm * mount;
       body.position.x += shift;
@@ -1167,7 +1248,7 @@ export class Figure {
       body.rotation.y += st * Math.sin(f * 0.9 + s) * 0.18;
       body.rotation.z += st * Math.sin(f * 1.4 + s) * -0.05;
       body.rotation.x += st * 0.08;
-      sy *= 1 - st * 0.04;
+      sy *= 1 - st * 0.012;
       const weapon = this.spec.backSword && this.great ? 'greatsword' : this.spec.weapon;
       const heavy = weapon === 'axe' || weapon === 'bigaxe' || weapon === 'axes' || weapon === 'greatsword';
       const polearm = weapon === 'spear' || weapon === 'pike' || weapon === 'staff';
@@ -1211,14 +1292,20 @@ export class Figure {
     }
 
     if (this.move) {
-      this.t += dt;
+      if (this.preparing && this.retreatingPose) {
+        this.t = Math.max(0, this.t - dt * 2.5);
+        
+      }
+      if (!this.preparing && !this.contactFrame && this.move) this.t += dt;
+      this.contactFrame = false;
       const k = clamp01((this.t * this.tempo) / LENGTH[this.move]);
       // Five readable beats within the existing move duration: load, accelerate, impact, follow-through, recover.
       const wind = ease(clamp01(k / 0.28)) * (1 - ease(clamp01((k - 0.3) / 0.12)));
       const strike = ease(clamp01((k - 0.28) / 0.2)) * (1 - ease(clamp01((k - 0.58) / 0.14)));
       const follow = ease(clamp01((k - 0.48) / 0.14)) * (1 - ease(clamp01((k - 0.82) / 0.18)));
       const recover = ease(clamp01((k - 0.76) / 0.24));
-      const squash = () => { sy *= 1 - 0.1 * wind + 0.09 * strike + 0.025 * follow; sxz *= 1 + 0.06 * wind - 0.03 * strike; };
+      const squash = () => { sy *= 1 - 0.025 * wind + 0.018 * strike; sxz *= 1 + 0.012 * wind; };
+      const restR = armR.rotation.x, restL = armL.rotation.x;
       switch (this.move) {
         case 'chop': // lift high, drop through the target, then let the heavy blade carry past the body
           armR.rotation.x = -1.1 * wind + 1.6 * strike - 0.22 * follow;
@@ -1299,8 +1386,8 @@ export class Figure {
           body.rotation.x += 0.18 * strike - 0.08 * follow;
           body.position.z += 0.16 * strike + 0.055 * follow;
           if (head) head.rotation.y -= 0.35 * strike + 0.08 * follow;
-          sy *= 1 - 0.07 * wind + 0.04 * follow;
-          sxz *= 1 + 0.05 * wind;
+          sy *= 1 - 0.02 * wind + 0.01 * follow;
+          sxz *= 1 + 0.01 * wind;
           break;
         }
         case 'shoot': {
@@ -1308,14 +1395,25 @@ export class Figure {
           const long = this.spec.weapon === 'longbow';
           body.rotation.x -= (crossbow ? 0.1 : 0.14) * Math.sin(Math.PI * k);
           body.position.z -= (crossbow ? 0.045 : 0.08) * strike;
-          if (crossbow) {
+          if (this.spec.weapon === 'javelins') {
+            if (this.throwPart && k >= .48 && k < .75) {
+              this.thrown = Math.max(this.thrown, .24);
+              this.throwPart.visible = false;
+            }
+            armR.rotation.x = -1.7 * wind + 1.35 * strike + 0.7 * follow;
+            armR.position.z += -.11 * wind + .16 * strike;
+            body.rotation.y += -.35 * wind + .4 * strike;
+            body.position.z += .12 * strike;
+            armL.rotation.x = -.25 * wind + .22 * follow;
+          } else if (crossbow) {
             // Settle the stock against the shoulder; the release is a compact mechanical kick.
-            armL.rotation.x = armR.rotation.x = 0.42 + 0.08 * Math.sin(Math.PI * k);
+            armL.rotation.x = armR.rotation.x = -0.28 - 0.15 * wind + 0.09 * strike;
             body.rotation.y += 0.035 * strike;
           } else {
             // Bow arm stays extended while the drawing arm pulls back, then both soften on release.
-            armL.rotation.x = 0.22 + 0.18 * Math.sin(Math.PI * k);
-            armR.rotation.x = -0.18 - (long ? 0.34 : 0.24) * Math.sin(Math.PI * k);
+            armL.rotation.x = -0.45 - 0.25 * wind + 0.08 * follow;
+            armR.rotation.x = -0.4 - (long ? 0.34 : 0.24) * wind + 0.18 * strike;
+            armR.position.z -= (long ? .25 : .18) * wind;
             armR.rotation.y = 0.12 * wind - 0.08 * strike;
             body.rotation.y += -0.12 * wind + 0.16 * strike;
           }
@@ -1326,7 +1424,7 @@ export class Figure {
           const crossbow = this.spec.weapon === 'crossbow';
           body.position.y -= 0.075 * Math.sin(Math.PI * k);
           body.rotation.x -= 0.12 * wind;
-          armL.rotation.x = crossbow ? 0.42 + 0.08 * Math.sin(Math.PI * k) : 0.24 + 0.2 * Math.sin(Math.PI * k);
+          armL.rotation.x = crossbow ? -0.35 : -0.5 - .22 * wind;
           armR.rotation.x = crossbow ? 0.42 + 0.08 * Math.sin(Math.PI * k) : -0.18 - (this.spec.weapon === 'longbow' ? 0.38 : 0.28) * Math.sin(Math.PI * k);
           body.position.z -= (crossbow ? 0.05 : 0.1) * strike;
           if (head) head.rotation.x += 0.08 * wind - 0.15 * strike;
@@ -1335,7 +1433,7 @@ export class Figure {
         case 'shootTwist': { // rotate the archer's shoulders into the shot; a crossbow pivots as one braced unit
           const crossbow = this.spec.weapon === 'crossbow';
           body.rotation.y += -0.34 * wind + 0.46 * strike;
-          armL.rotation.x = crossbow ? 0.4 : 0.22 + 0.16 * Math.sin(Math.PI * k);
+          armL.rotation.x = crossbow ? -0.35 : -0.5 - .18 * wind;
           armR.rotation.x = crossbow ? 0.4 : -0.16 - 0.26 * Math.sin(Math.PI * k);
           armR.rotation.y = crossbow ? 0 : 0.28 * wind - 0.18 * strike;
           if (head) head.rotation.y += 0.2 * wind - 0.28 * strike;
@@ -1347,7 +1445,7 @@ export class Figure {
           body.rotation.x -= (this.move === 'hit' ? 0.24 : 0) * recoil;
           body.rotation.z += this.hitSide * 0.22 * recoil + 0.08 * recoil * Math.sin(this.seed);
           body.rotation.y += this.hitSide * 0.12 * recoil;
-          sy *= 1 - (0.08 + (this.hitSide ? 0.025 : 0)) * recoil;
+          sy *= 1 - 0.025 * recoil;
           armR.rotation.z -= this.hitSide * 0.16 * recoil;
           armL.rotation.z += this.hitSide * 0.12 * recoil;
           if (head) { head.rotation.x -= 0.3 * recoil; head.rotation.z += this.hitSide * 0.2 * recoil; }
@@ -1399,11 +1497,11 @@ export class Figure {
         body.rotation.x += -0.14 * wind + 0.16 * strike + 0.05 * follow;
         body.position.y -= 0.03 * wind + 0.06 * strike;
         body.position.z += 0.06 * strike;
-        sy *= 1 - 0.06 * wind + 0.03 * strike;
+        sy *= 1 - 0.015 * wind + 0.01 * strike;
         if (head) head.rotation.x += -0.08 * wind + 0.1 * strike;
       }
       // Feet catch up after the upper body: a short planted step and a small counter-shift sell the weight.
-      if (this.legsAt.length && !this.ranged) {
+      if (this.legsAt.length && !this.ranged && !this.horse) {
         this.legsAt.forEach(({ leg }, i) => {
           const lead = i === 0 ? 1 : -0.62;
           leg.rotation.x += lead * (0.16 * strike - 0.07 * follow) + (i === 0 ? -0.035 : 0.025) * recover;
@@ -1418,7 +1516,12 @@ export class Figure {
         armR.rotation.z += 0.035 * Math.sin(Math.PI * recover);
         body.rotation.z += 0.018 * Math.sin(Math.PI * recover) * Math.sign(this.seed || 1);
       }
-      if (k >= 1) this.move = null;
+      const restBlend = Math.max(recover, 1 - ease(clamp01(k / .12)));
+      if (restBlend > 0) {
+        armR.rotation.x += (restR - armR.rotation.x) * restBlend;
+        armL.rotation.x += (restL - armL.rotation.x) * restBlend;
+      }
+      if (k >= 1 || (this.retreatingPose && k <= 0)) { this.move = null; this.preparing = this.retreatingPose = false; }
     }
     // 양손 무기: the left arm swings with the right, turned in so its hand closes on the grip below the right
     if (this.great && this.fell < 0) {
@@ -1430,8 +1533,20 @@ export class Figure {
       armL.rotation.z = armR.rotation.z;
     }
     if (this.horse) this.horse.position.z = body.position.z - at.z * size; // the horse goes with the rider's lunge, knock and thrust
+    if (!this.sculpted) {
+      // A shoulder may reach a little but cannot be pulled away from the torso.
+      // Inward movement for two-handed grips is retained.
+      for (const [arm, joint] of [[armR, this.shR], [armL, this.shL]] as const) {
+        arm.position.z = THREE.MathUtils.clamp(arm.position.z, joint.z - .10, joint.z + .12);
+        arm.position.y = THREE.MathUtils.clamp(arm.position.y, joint.y - .10, joint.y + .10);
+      }
+    }
     if (this.weapon) this.poseWeapon(dt);
     if (this.citadelBlade) this.poseCitadel();
+    if (head && !this.sculpted) {
+      head.rotation.x = THREE.MathUtils.clamp(head.rotation.x, -.28, .28);
+      head.rotation.z = THREE.MathUtils.clamp(head.rotation.z, -.16, .16);
+    }
     body.scale.set(size * sxz, size * sy, size * sxz);
   }
 

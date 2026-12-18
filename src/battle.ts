@@ -1560,6 +1560,16 @@ function inReach(u: Unit, o: Unit, b: Battle) {
   return d2(u, o) <= reach(u, o) + BATTLE.unitRadius && (u.tile === o.tile || linked(u.tile, o.tile));
 }
 
+/** Read-only lookahead for animation; never starts an attack or changes the cooldown. */
+export function attackAnticipation(b: Battle, u: Unit): boolean | null {
+  if (u.cd < 0 || u.cd > .3 || u.fallen || u.rising > 0 || u.stun > 0 ||
+      u.citadelSwap || u.flee || (u.side === 'ally' && u.march && !u.amove) ||
+      u.gen || u.band !== undefined || (u.backUntil ?? 0) > b.t) return null;
+  const foe = u.foe;
+  if (!foe || !alive(foe) || foe.rising > 0 || !inReach(u, foe, b)) return null;
+  return shooting(u, foe);
+}
+
 /** Walk toward a point: straight when the way is open, else tile by tile. */
 function moveTo(b: Battle, u: Unit, to: { x: number; z: number }, dt: number) {
   // Safety net: trees, cliff margins and crowds can wedge a unit; if it got nowhere, let it slip through for a moment.

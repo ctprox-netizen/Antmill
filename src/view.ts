@@ -8,7 +8,7 @@ import { Flora, swaying } from './flora.ts';
 import { buildDecor, piece } from './decor.ts';
 import { DIRS, TILE, fromWorld, key, ring, toWorld } from './hex.ts';
 import { continentalMinZoom, linked, propAt, type Island, type Tile } from './island.ts';
-import { wavePoints, CITADEL_SWAP, citadelWeaponBlend, type Battle, type Unit } from './battle.ts';
+import { wavePoints, CITADEL_SWAP, citadelWeaponBlend, attackAnticipation, type Battle, type Unit } from './battle.ts';
 import { EQUIPMENT } from './equipment.ts';
 
 const MODELS = ['nature', 'flora', 'decor', 'build'] as const;
@@ -684,6 +684,9 @@ export class View {
       const foe = u.foe && !u.foe.fallen ? u.foe : null;
       const fighting = !!foe && Math.hypot(foe.x - u.x, foe.z - u.z) < UNITS[u.kind].range + 1.2;
       if (UNITS[u.kind].origin === 'citadel') v.fig.setCitadelWeapon(citadelWeaponBlend(u, b.t));
+      const anticipation = !v.running && !landing ? attackAnticipation(b, u) : null;
+      if (anticipation === null) v.fig.cancelPreparation();
+      else v.fig.prepare(u.cd, anticipation);
       v.fig.update(dt, (v.running && u.rising <= 0) || landing, fighting);
 
       if (u.side === 'ally') {
@@ -1154,7 +1157,7 @@ export class View {
       case 'attack': {
         if (v) v.chargeT = 0;
         if (v?.unit.citadelSword) v.fig.setCitadelWeapon(1);
-        v?.fig.attack();
+        v?.fig.attack(true);
         const target = b.units.find((u) => u.id === e.target);
         if (v && target) { this.weaponTrail(v.unit, target); this.combatSound(v.unit, target, false, false, false); }
         break;
@@ -1172,7 +1175,7 @@ export class View {
       }
       case 'shoot': {
         if (v && UNITS[v.unit.kind].origin === 'citadel') v.fig.setCitadelWeapon(0);
-        v?.fig.shoot();
+        v?.fig.shoot(true);
         this.combatSound(v?.unit, b.units.find((u) => u.id === e.target), true, false, false);
         const t = b.units.find((u) => u.id === e.target);
         if (v && t) {
@@ -1279,7 +1282,7 @@ export class View {
       }
       case 'shrine': { // a blow on the chapel: dust off its wall
         const by = b.units.find((u) => u.id === e.by), sh = b.shrine;
-        if (by) this.units.get(by.id)?.fig.attack();
+        if (by) this.units.get(by.id)?.fig.attack(true);
         if (sh && by) {
           const y = groundAt(b.island, sh.x, sh.z), d = new THREE.Vector3(by.x - sh.x, 0, by.z - sh.z).normalize();
           this.burst(new THREE.Vector3(sh.x, y + 0.5, sh.z).addScaledVector(d, 0.45), '#cdbf9a', 4, 1.4, d, 0.07, 0.4, y);
@@ -1288,7 +1291,7 @@ export class View {
       }
       case 'hut': { // a blow on a hut: splinters; burnt, it falls in, smoking
         const by = b.units.find((u) => u.id === e.by), h = b.huts?.[e.hut], g = this.huts[e.hut];
-        if (by) this.units.get(by.id)?.fig.attack();
+        if (by) this.units.get(by.id)?.fig.attack(true);
         if (!h) break;
         const y = groundAt(b.island, h.x, h.z);
         if (by) { const d = new THREE.Vector3(by.x - h.x, 0, by.z - h.z).normalize(); this.burst(new THREE.Vector3(h.x, y + 0.4, h.z).addScaledVector(d, 0.4), '#a8835a', 4, 1.3, d, 0.07, 0.4, y); }
