@@ -14,6 +14,10 @@ test('a run survives saving and loading', () => {
   army.gold = 77;
   army.soldiers[0].xp = 999;
   army.soldiers[0].history = { battles: 6, kills: 31, survived: 5, falls: 1, bestIsland: 7 };
+  army.soldiers[0].name = '레온';
+  army.soldiers[0].namedAt = 7;
+  army.soldiers[0].nickname = '철벽의';
+  army.fallenVeterans = [{ id: 999, kind: 'conscript', name: '코린', nickname: '불굴의', island: 8 }];
   promote(army.soldiers[0], promotions(army.soldiers[0])[0]);
   save(store, army, 'here');
   const got = load(store)!;
@@ -45,3 +49,4 @@ test('landing preview with no army is not resumable; equipment discoveries survi
   forget(store);
   assert.deepEqual(seenEquipment(store), { 'test-gear': 1 });
 });
+
