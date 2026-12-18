@@ -139,3 +139,34 @@ test('western waves enter on land, already in formation rather than aboard ships
   assert.ok(!b.events.some(e=>e.type==='land'));
   assert.ok(new Set(foes.map(u=>u.x.toFixed(3)+','+u.z.toFixed(3))).size===4);
 });
+
+test('citadel hybrids draw, fight with melee only, then sheath before shooting again', () => {
+  for (const kind of ['ironRetainer','ironOathguard','ironHouseGuard'] as const) {
+    const b = startBattle(makeIsland(9,'openfield'), newArmy(1,[kind],9),9);
+    b.nextWave=Infinity;
+    const u=b.units.find(x=>x.side==='ally' && x.kind===kind)!;
+    assert.ok(u, kind);
+    const enemy:Unit={...u,id:99801,side:'enemy',kind:'skeleton',hero:false,armyId:0,perks:undefined,post:null,foe:null,target:null,stun:1e9,cd:1e9,rising:0,fallen:false,hp:10000,maxHp:10000};
+    const far:Unit={...enemy,id:99802};
+    b.units=[u,enemy,far];holdGround(b,[u.id],true);
+    function tick(distance:number, farDistance=4) {
+      enemy.x=u.x+.05;enemy.z=u.z+distance;enemy.tile=u.tile;
+      far.x=u.x+.05;far.z=u.z+farDistance;far.tile=tileAt(b,far.x,far.z)??u.tile;
+      b.events.length=0;step(b,.05);
+      return b.events.filter(e=>(e.type==='shoot'||e.type==='attack')&&e.id===u.id);
+    }
+    u.cd=0;
+    assert.deepEqual(tick(.65),[]);assert.equal(u.citadelSwap?.toSword,true);
+    for(let i=0;i<12;i++){assert.deepEqual(tick(.65),[]);assert.equal(!!u.citadelSword,false);}
+    const hp=far.hp;
+    let attack=false;
+    for(let i=0;i<8;i++){const events=tick(.65);assert.ok(!events.some(e=>e.type==='shoot'));attack ||= events.some(e=>e.type==='attack');}
+    assert.equal(u.citadelSword,true);assert.equal(attack,true);assert.equal(far.hp,hp,'melee cleave cannot use crossbow range');
+    u.cd=0;
+    assert.deepEqual(tick(4),[]);assert.equal(u.citadelSwap?.toSword,false);
+    for(let i=0;i<10;i++) assert.deepEqual(tick(4),[]);
+    let shot=false;
+    for(let i=0;i<10;i++){const events=tick(4);assert.ok(!events.some(e=>e.type==='attack'));shot ||= events.some(e=>e.type==='shoot');}
+    assert.equal(!!u.citadelSword,false);assert.equal(shot,true);
+  }
+});
