@@ -84,6 +84,8 @@ export interface Unit {
   grudge?: Unit; // whoever last shot it: a fighter with nothing else to do goes after them
   lostFoe?: Unit; // enemy: a foe abandoned after it moved beyond attack range plus a small margin
   engagedFoe?: Unit; // enemy: target it has actually attacked
+  meleeRecoveryUntil?: number; // enemy: remains planted after a melee swing
+  coveringFoe?: Unit; // nearby ally that intervened while the engaged ally withdrew
   // heroes' skills and what they leave behind
   perks?: Set<Perk>;
   ready?: Map<Perk, number>; // auto skills: when each may fire again
@@ -1461,6 +1463,11 @@ function targetScore(b: Battle, u: Unit, o: Unit, d: number, anchor: { x: number
   return score;
 }
 
+/** A direct move away from this enemy, not an attack-move or a sideways reposition. */
+function withdrawing(o: Unit, enemy: Unit) {
+  return !!(o.march && !o.amove && o.post &&
+    (o.post.x - o.x) * (o.x - enemy.x) + (o.post.z - o.z) * (o.z - enemy.z) > 0);
+}
 function look(b: Battle, u: Unit) {
   // Pursuit is measured from the enemy's current position, not its spawn or first attack point.
   // Once the target is farther than the enemy's own attack reach plus a small margin, retarget.
@@ -1475,6 +1482,11 @@ function look(b: Battle, u: Unit) {
       u.foe = null;
       u.engagedFoe = undefined;
     }
+  }
+  if (u.side === 'enemy' && u.coveringFoe) {
+    const guard = u.coveringFoe;
+    if (alive(guard) && !withdrawing(guard, u) && inReach(u, guard, b) && !shooting(u, guard)) { u.foe = guard; return; }
+    u.coveringFoe = undefined;
   }
   if (u.side === 'ally' && soldier(u) && UNITS[u.kind].mounted && UNITS[u.kind].charge && u.foe && alive(u.foe)) return; // lancers commit to the first enemy they meet
   if (u.side === 'enemy' && !u.gen && !UNITS[u.kind].ranged) { // 철벽수호병: the dead close by go for it first
@@ -1612,6 +1624,8 @@ export function mountedCharging(u: Unit) {
 
 /** Walk toward a point: straight when the way is open, else tile by tile. */
 function moveTo(b: Battle, u: Unit, to: { x: number; z: number }, dt: number) {
+  // Only voluntary enemy walking is paused; stagger, knockback and allied orders still work.
+  if (u.side === 'enemy' && !u.flee && (u.meleeRecoveryUntil ?? 0) > b.t) return;
   // Safety net: trees, cliff margins and crowds can wedge a unit; if it got nowhere, let it slip through for a moment.
   if (!u.prog || b.t - u.prog.t > 1.5) {
     if (u.prog && b.t - u.prog.t < 3 && d2(u, u.prog) < 0.3) u.ghost = 1;
@@ -1900,6 +1914,7 @@ function strike(b: Battle, u: Unit, o: Unit) {
   if (u.side === 'enemy') u.engagedFoe = o;
   const st = UNITS[u.kind];
   const shoot = shooting(u, o);
+  if (u.side === 'enemy' && !shoot) u.meleeRecoveryUntil = b.t + BATTLE.meleeRecovery;
   const blow = !shoot && st.melee ? st.melee : st; // a thrower or archer fighting hand to hand
   if (shoot && has(u, 'burst') && fire(b, u, 'burst')) u.burstUntil = b.t + 5;
   u.cd = Math.max(0.25, blow.cooldown * (1 - (u.gearCooldown ?? 0)) - (u.gearCooldownFlat ?? 0)) * (0.9 + b.rand() * 0.2) * pace(b, u, shoot);
@@ -2268,6 +2283,16 @@ export function hurt(b: Battle, o: Unit, dmg: number, by: Unit, ranged: boolean,
     o.standUntil = b.t + 3;
     dmg = Math.max(0, o.hp - 1);
     b.events.push({ type: 'perk', id: o.id, perk: 'lastStand' });
+  }
+  // A nearby melee ally can screen a withdrawing comrade without needing to
+  // win the usual nearest-target margin. Do not interrupt taunts or boss abilities.
+  const old = o.foe;
+  if (!plain && !ranged && dmg > 0 && o.side === 'enemy' && by.side === 'ally' && !o.gen &&
+      !o.flee && old && old !== by && alive(old) && o.engagedFoe === old &&
+      (o.tauntUntil ?? 0) <= b.t && withdrawing(old, o) && !withdrawing(by, o) &&
+      !shooting(o, by) && inReach(o, by, b) && alive(by)) {
+    o.foe = o.coveringFoe = by;
+    o.think = 0;
   }
   o.hp -= dmg;
   b.events.push({ type: 'hit', id: o.id, by: by.id, dmg, ranged });

@@ -4,6 +4,7 @@ import { newArmy } from './army.ts';
 import { makeIsland } from './island.ts';
 import { startBattle, step, tileAt, order, modeState, holdGround, stop, hurt, attack, mountedCharging, type Unit } from './battle.ts';
 import { BATTLE, UNITS } from './data.ts';
+import { toWorld } from './hex.ts';
 
 test('quick battle smoke: a battle initializes and advances without invalid unit state', () => {
   const army = newArmy(1, ['spearman'], 3);
@@ -17,7 +18,7 @@ test('quick battle smoke: a battle initializes and advances without invalid unit
 });
 
 
-test('enemy detection keeps its full radius while an engaged target is abandoned at half radius', () => {
+test('enemy detection keeps its full radius while an engaged target is abandoned beyond attack reach plus one', () => {
   const army = newArmy(1, ['spearman'], 17);
   const battle = startBattle(makeIsland(17), army, 17);
   battle.nextWave = Infinity;
@@ -44,7 +45,7 @@ test('enemy detection keeps its full radius while an engaged target is abandoned
   enemy.engagedFoe = ally; // represents the enemy having landed an attack
   enemy.think = 0;
   step(battle, 0.01);
-  assert.equal(enemy.foe, null, 'after attacking, the enemy abandons that target beyond its half-radius leash');
+  assert.equal(enemy.foe, null, 'after attacking, the enemy abandons that target beyond attack reach plus one');
   assert.equal(enemy.lostFoe, ally, 'the abandoned target is remembered so it is not immediately reacquired');
 });
 
@@ -252,4 +253,56 @@ test('conventional bows draw before first shot, preserve sustained cadence and r
   assert.ok(!times.some(t=>t>resume),'cannot instantly release after a disrupted draw');
   for(let i=0;i<12;i++)tick();
   assert.ok(times.some(t=>t>resume));
+});
+
+/** Flat isolated melee engagement; use actual orders and battle ticks. */
+function withdrawalFixture() {
+  const b = startBattle(makeIsland(3, 'openfield'), newArmy(1, ['spearman','spearman'], 3), 3);
+  b.nextWave = Infinity;
+  const [ally, cover] = b.units.filter(u => !u.hero);
+  const tile = [...b.island.tiles.values()].find(t => !t.wall && !t.tree && !t.rock && !t.mud && !t.coast && t.h === 0 && t.ramp < 0 &&
+    tileAt(b, toWorld(t).x+4,toWorld(t).z)?.h === 0)!;
+  assert.ok(tile);
+  const {x,z}=toWorld(tile);
+  Object.assign(ally,{x:x+.85,z,tile:tileAt(b,x+.85,z)!,hp:1000,maxHp:1000,cd:100,think:100,post:null});
+  Object.assign(cover,{x:x,z:z+.85,tile:tileAt(b,x,z+.85)!,hp:1000,maxHp:1000,cd:100,think:100,stun:100,post:null});
+  const enemy:Unit={...ally,id:99007,side:'enemy',kind:'charger',x,z,tile,hero:false,foe:ally,post:null,cd:0,think:100,rising:0,fallen:false,charged:true,stun:0,power:1};
+  b.units=[ally,enemy];b.rand=()=>.1;
+  return {b,ally,enemy,cover,x,z};
+}
+test('fast melee enemy pauses after a swing, allowing manual retreat beyond reach', () => {
+  const {b,ally,enemy,x,z}=withdrawalFixture();
+  step(b,.01);
+  assert.equal(enemy.engagedFoe,ally);
+  assert.equal(enemy.meleeRecoveryUntil,b.t+BATTLE.meleeRecovery);
+  order(b,[ally.id],{x:x+4,z});
+  const origin=enemy.x;
+  for(let i=0;i<11;i++) step(b,.05);
+  assert.ok(Math.abs(enemy.x-origin)<.05,'enemy does not pursue during recovery');
+  assert.ok(ally.x>origin+1.8,'slow ally gains separation while enemy recovers');
+  enemy.think=0;step(b,.05);
+  assert.equal(enemy.lostFoe,ally);
+  assert.equal(enemy.foe,null);
+});
+test('a close melee hit from a covering ally redirects an engaged enemy, but ranged hits do not', () => {
+  const {b,ally,enemy,cover,x,z}=withdrawalFixture();
+  step(b,.01);
+  order(b,[ally.id],{x:x+4,z});
+  b.units.push(cover);
+  hurt(b,enemy,3,cover,true);
+  assert.equal(enemy.foe,ally);
+  hurt(b,enemy,3,cover,false);
+  assert.equal(enemy.foe,cover);
+  assert.equal(enemy.coveringFoe,cover);
+  enemy.think=0;step(b,.01);
+  assert.equal(enemy.foe,cover,'nearby cover takes priority even without the normal distance margin');
+  cover.fallen=true;enemy.think=0;step(b,.01);
+  assert.equal(enemy.coveringFoe,undefined,'dead cover is released');
+});
+test('enemy archery does not acquire a melee recovery pause', () => {
+  const {b,ally,enemy}=withdrawalFixture();
+  enemy.kind='archerSkel'; enemy.cd=0;
+  for(let i=0;i<15;i++)step(b,.05);
+  assert.equal(enemy.engagedFoe,ally);
+  assert.equal(enemy.meleeRecoveryUntil,undefined);
 });

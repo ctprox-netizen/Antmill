@@ -6018,7 +6018,7 @@ body:has(#setup:not([hidden])) #game { visibility: hidden; }
 #hud #stance .pace-btn .nm { font-size: 11px; letter-spacing: -0.03em; white-space: nowrap; }
 
 /* The nine forged cursor shapes also apply to the Windows pointer and ordinary browser UI. */
-html[data-game-cursor], html[data-game-cursor] * { cursor: var(--game-cursor, default) !important; }
+html[data-game-cursor], html[data-game-cursor] *, html[data-game-cursor] *::before, html[data-game-cursor] *::after { cursor: var(--game-cursor, default) !important; }
 
 /* 패치 노트 */
 .notes-list { max-height: min(62vh, 560px); overflow-y: auto; padding-right: 6px; text-align: left; }

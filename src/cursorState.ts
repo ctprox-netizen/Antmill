@@ -46,7 +46,9 @@ export function cursorAsset(base: string, cursor: GameCursor): string {
 }
 export function nativeCursor(base: string, cursor: GameCursor): string {
   const [x,y] = CURSOR_HOTSPOTS[cursor];
-  return `url("${CURSOR_ART[cursor]}") ${x} ${y}, url("${cursorAsset(base, cursor)}") ${x} ${y}, ${CURSOR_FALLBACK[cursor]}`;
+  const cur = cursorAsset(base, cursor).replace(/\.png$/, '.cur');
+  const neutral = cursor === 'iron-arrow' ? '' : `url("${cursorAsset(base, 'iron-arrow').replace(/\.png$/, '.cur')}") 1 1, url("${CURSOR_ART['iron-arrow']}") 1 1, `;
+  return `url("${cur}") ${x} ${y}, url("${CURSOR_ART[cursor]}") ${x} ${y}, url("${cursorAsset(base, cursor)}") ${x} ${y}, ${neutral}${CURSOR_FALLBACK[cursor]}`;
 }
 
 export function cursorImageSource(cursor: GameCursor) { return CURSOR_ART[cursor]; }
