@@ -7264,3 +7264,140 @@ html.app #hud:has(#boss-bar:not([hidden])) ~ #toast.battle-toast {
   #codex #codex-sub button:has(> img.tab-crest) { min-width:0; min-height:0; height:clamp(30px,10vh,40px); padding:3px 9px; gap:6px; font-size:clamp(10px,1.5vw,13px); }
   #codex #codex-sub img.tab-crest { width:24px; height:24px; flex:0 0 24px; object-fit:contain; }
 }
+
+/* Enemy codex: the commander and every troop plaque share one proportional board. */
+#codex-body.foes { align-items:safe center; justify-content:safe center; gap:0; }
+#codex-body.foes .foe-board { flex:0 0 auto; display:flex; flex-direction:column; align-items:center; width:max-content; min-width:max-content; padding:3px 6px; gap:8px; box-sizing:border-box; }
+#codex-body.foes .foe-board .tree { flex:0 0 auto; width:max-content; height:auto; padding:0; overflow:visible!important; }
+#codex-body.foes .foe-board .foe-boss { flex:0 0 auto; padding:0; }
+#codex-body.foes .foe-board .foe-node { box-sizing:border-box; width:154px; min-height:58px; height:auto; grid-template-columns:34px minmax(0,1fr); grid-template-rows:auto auto; align-content:center; column-gap:8px; row-gap:3px; padding:6px 10px 6px 9px; }
+#codex-body.foes .foe-board .foe-node > img { grid-column:1; grid-row:1 / span 2; width:30px; height:30px; max-width:100%; aspect-ratio:1; object-fit:contain; justify-self:center; align-self:center; margin:0; }
+#codex-body.foes .foe-board .foe-node > :is(b,small) { grid-column:2; display:block; white-space:normal; overflow:visible; overflow-wrap:anywhere; line-height:1.16; }
+#codex-body.foes .foe-board .foe-node.boss { border-image-source:url('/assets/ui/node-final.webp'); color:#ffe9b0; }
+#codex-body.foes .foe-board .foe-node.boss b { color:#ffe9b0; text-shadow:0 1px 2px #000; }
+#codex-body.foes .foe-board .foe-node.boss small { color:#e8cf98; text-shadow:0 1px 1px #000; }
+#codex-body.foes .foe-board .tree .kids { gap:5px; }
+
+
+/* Test battle: terrain thumbnails, touch model catalogue and separate team rosters. */
+#test.sheet.wide { width:min(1120px,calc(100% - 20px)); max-width:1120px; height:calc(100% - 20px); max-height:calc(100dvh - 20px); box-sizing:border-box; padding:clamp(9px,1.5vw,20px); gap:8px; }
+#test > h1, #test-footer { flex:none; }
+#test [hidden] { display:none !important; }
+#test .test-overview { display:flex; flex:1; flex-direction:column; gap:12px; min-height:0; overflow:auto; overscroll-behavior:contain; }
+#test .test-field { display:flex; flex-direction:column; align-items:stretch; gap:6px; margin:0; padding:8px; flex:none; }
+#test .test-field-head { display:flex; flex-wrap:wrap; align-items:baseline; gap:4px 12px; }
+#test .test-field-head small { font-size:12px; }
+#test .test-terrain-grid { display:grid; grid-auto-flow:column; grid-auto-columns:minmax(105px,1fr); gap:6px; overflow-x:auto; padding:3px 2px 5px; }
+#test .test-terrain-card { display:flex; flex-direction:column; gap:0; align-items:stretch; padding:0; min-width:0; overflow:hidden; border:1px solid var(--edge,#80633b); border-radius:8px; background:#291e15; color:#f1dfb6; }
+#test .test-terrain-card img { display:block; width:100%; aspect-ratio:8/5; object-fit:contain; background:#9fb3b0; }
+#test .test-terrain-card span { display:block; text-align:center; padding:5px 2px; font-size:13px; line-height:1.25; white-space:nowrap; }
+#test .test-terrain-card.on, #test .test-unit-card.on, #test .test-groups button.on { border-color:#eec875; box-shadow:inset 0 0 0 1px #eec875,0 0 5px #dca64677; color:#ffe5a2; }
+#test .test-cols { flex:1 0 auto; overflow:visible; min-height:0; gap:12px; align-items:start; }
+#test .test-side { padding:7px; border:1px solid var(--edge,#80633b); border-radius:9px; background:rgba(0,0,0,.14); }
+#test .test-side .set-h { display:flex; align-items:baseline; justify-content:space-between; gap:4px; }
+#test .test-side .set-h small { font-size:12px; color:var(--dim); }
+#test .test-add { min-height:36px; }
+#test .test-row { display:grid; grid-template-columns:46px minmax(0,1fr) auto; gap:5px; padding:4px; border:1px solid #8c6b414d; border-radius:7px; background:#0002; }
+#test .test-row > img { width:100%; aspect-ratio:1; object-fit:contain; background:radial-gradient(ellipse,#86734c38,transparent); }
+#test .test-unit-copy { min-width:0; display:flex; flex-direction:column; align-items:flex-start; gap:2px; }
+#test .test-unit-copy > b { white-space:normal; overflow-wrap:anywhere; text-align:left; min-width:0; font-size:13px; line-height:1.25; }
+#test .test-row .test-grade { min-height:26px; min-width:0; padding:2px 6px; font-size:11px; }
+#test .test-qty { display:flex; align-items:center; gap:3px; }
+#test .test-qty button { min-width:32px; min-height:36px; padding:0; }
+#test .test-qty b { min-width:20px; }
+#test .test-picker { min-height:0; flex:1; display:flex; flex-direction:column; gap:10px; }
+#test .test-picker-head { display:flex; align-items:center; gap:8px; flex-wrap:wrap; }
+#test .test-picker-head h2 { margin:0 auto 0 0; }
+#test .test-picker-head span { color:var(--hi); font-size:13px; }
+#test .test-picker-head button { min-height:38px; }
+#test .test-groups { display:flex; flex:none; gap:5px; overflow-x:auto; padding:3px; }
+#test .test-groups button { flex:0 0 auto; white-space:nowrap; padding:5px 12px; min-height:36px; font-size:13px; }
+#test .test-catalog { display:grid; grid-template-columns:repeat(auto-fill,minmax(100px,1fr)); grid-auto-rows:max-content; align-content:start; gap:8px; overflow:auto; min-height:0; flex:1; padding:4px; }
+#test .test-unit-card { display:flex; flex-direction:column; align-items:center; justify-content:flex-start; gap:3px; min-width:0; padding:5px 3px; position:relative; background:radial-gradient(ellipse at 50% 40%,#635e49,#241b13 73%); border:1px solid var(--edge,#80633b); border-radius:9px; color:#f1dfb6; }
+#test .test-unit-card img { width:min(100%,90px); aspect-ratio:1; object-fit:contain; }
+#test .test-card-name { font-size:12px; line-height:1.25; white-space:normal; overflow-wrap:anywhere; text-align:center; min-height:2.5em; }
+#test .test-added { position:absolute; top:4px; right:4px; border-radius:12px; min-width:22px; text-align:center; padding:2px 5px; font-size:12px; font-weight:800; background:#eac476; color:#2e2114; }
+#test-footer { flex-wrap:wrap; gap:6px; }
+#test-footer button { min-height:38px; }
+#test-footer .test-mode { display:flex; align-items:center; gap:5px; font-size:13px; white-space:nowrap; }
+#test-footer .test-mode input { width:18px; height:18px; accent-color:#eac476; }
+@media (max-height:520px) {
+  #test.sheet.wide { padding:8px 10px; gap:5px; }
+  #test > h1 { font-size:18px; }
+  #test .test-overview { gap:7px; }
+  #test .test-field { padding:5px; gap:3px; }
+  #test .test-terrain-grid { grid-auto-columns:minmax(80px,1fr); gap:4px; }
+  #test .test-terrain-card img { max-height:43px; }
+  #test .test-side { padding:5px; gap:4px; }
+  #test .test-add { min-height:30px; padding:4px; }
+  #test .test-row { grid-template-columns:34px minmax(0,1fr) auto; padding:3px; }
+  #test .test-qty button { min-height:30px; min-width:30px; }
+  #test .test-terrain-card span { padding:3px 1px; font-size:11px; }
+  #test .test-picker { gap:5px; }
+  #test .test-catalog { grid-template-columns:repeat(auto-fill,minmax(85px,1fr)); gap:5px; }
+  #test .test-unit-card img { width:min(100%,68px); }
+  #test .test-card-name { font-size:11px; }
+}
+@media (max-width:620px) {
+  #test .test-cols { grid-template-columns:1fr 1fr; gap:6px; }
+  #test .test-side { padding:5px; }
+  #test .test-row { grid-template-columns:36px minmax(0,1fr); }
+  #test .test-qty { grid-column:1 / -1; justify-content:space-between; }
+  #test .test-qty button { min-width:34px; }
+}
+
+@media (max-height:360px) {
+  #test .test-field-head { display:none; }
+  #test .test-side { display:grid; grid-template-columns:minmax(0,1fr) auto; align-items:center; gap:4px; }
+  #test .test-side .set-h { justify-content:flex-start; gap:8px; }
+  #test .test-add { padding:3px 8px; min-height:28px; white-space:nowrap; font-size:12px; }
+  #test .test-rows { grid-column:1/-1; }
+}
+
+
+/* Full-screen unit codex inspection, using the shared animated model instead of a thumbnail. */
+.codex-detail-overlay { position:fixed; inset:0; z-index:15500; display:grid; place-items:center; padding:clamp(6px,1.5vw,20px); box-sizing:border-box; background:#090603c9; }
+.codex-detail-dialog { width:min(1160px,100%); height:min(760px,100%); min-width:0; min-height:0; display:flex; flex-direction:column; gap:12px; background:var(--wood); color:var(--ink); padding:clamp(10px,2vw,24px); border:var(--frame); border-radius:12px; box-shadow:var(--frame-shadow); box-sizing:border-box; overflow:hidden; }
+.codex-detail-head { display:flex; flex:none; align-items:center; justify-content:space-between; gap:10px; padding-bottom:8px; border-bottom:1px solid #9f805466; }
+.codex-detail-head h2 { margin:0; font-size:clamp(18px,2.4vw,28px); color:var(--title-ink); line-height:1.2; overflow-wrap:anywhere; }
+.codex-detail-head small { display:block; margin-top:3px; color:var(--dim); font-size:13px; }
+.codex-detail-head button { flex:none; min-height:38px; min-width:74px; }
+.codex-detail-body { flex:1; display:grid; grid-template-columns:minmax(0,1.15fr) minmax(0,1fr); gap:14px; min-height:0; min-width:0; }
+.codex-detail-left { display:flex; flex-direction:column; min-height:0; min-width:0; gap:8px; }
+.codex-detail-model { flex:1; min-height:0; min-width:0; position:relative; border:1px solid #a8864e; border-radius:10px; background:radial-gradient(ellipse at 50% 55%,#796347 0%,#362b20 45%,#17120e 90%); overflow:hidden; cursor:grab; touch-action:none; }
+.codex-detail-model:active { cursor:grabbing; }
+.codex-detail-model #preview { display:block; position:absolute; inset:0; width:100%; height:100%; pointer-events:none; }
+.codex-detail-motions { display:grid; grid-template-columns:repeat(auto-fit,minmax(86px,1fr)); gap:5px; flex:none; }
+.codex-detail-motions button { min-height:36px; padding:5px; font-size:13px; line-height:1.2; white-space:normal; overflow-wrap:anywhere; }
+.codex-detail-motions button.on { color:#ffe5a2; border-color:#eec875; box-shadow:inset 0 0 0 1px #eec875,0 0 5px #dca64677; background:#49331b; }
+.codex-detail-dialog .codex-detail-stats { width:100%; max-height:none; min-height:0; min-width:0; padding:12px; box-sizing:border-box; overflow:auto; overscroll-behavior:contain; animation:none; border:1px solid #9b7b4b80; box-shadow:none; background:#110b0570; }
+.codex-detail-stats .grid { grid-template-columns:repeat(2,minmax(0,1fr)); gap:5px 14px; margin:10px 0 14px; }
+.codex-detail-stats .stat { font-size:15px; padding:5px 0; gap:4px; align-items:baseline; }
+.codex-detail-stats .stat b { text-align:right; white-space:nowrap; color:var(--ink); }
+.codex-detail-stats .note { margin:0 0 8px; font-size:15px; line-height:1.5; }
+.codex-detail-stats .trait, .codex-detail-stats .path { font-size:13px; line-height:1.5; margin:4px 0; overflow-wrap:anywhere; }
+.codex-detail-stats .boss-skills { margin-top:10px; }
+@media (max-height:520px) and (orientation:landscape) {
+  .codex-detail-dialog { gap:6px; padding:8px 10px; height:100%; }
+  .codex-detail-head { padding-bottom:4px; }
+  .codex-detail-head h2 { font-size:18px; }
+  .codex-detail-head small { font-size:11px; margin-top:1px; }
+  .codex-detail-head button { min-height:32px; padding:4px 12px; }
+  .codex-detail-body { gap:8px; grid-template-columns:minmax(0,1.15fr) minmax(0,1fr); }
+  .codex-detail-left { gap:4px; }
+  .codex-detail-motions { grid-template-columns:repeat(5,minmax(0,1fr)); gap:3px; }
+  .codex-detail-motions button { min-height:28px; padding:3px 2px; font-size:11px; }
+  .codex-detail-dialog .codex-detail-stats { padding:7px; }
+  .codex-detail-stats .grid { gap:2px 6px; margin:5px 0; }
+  .codex-detail-stats .stat { font-size:11px; padding:3px 0; }
+  .codex-detail-stats .note, .codex-detail-stats .trait, .codex-detail-stats .path { font-size:11px; }
+}
+@media (max-width:580px) and (orientation:portrait) {
+  .codex-detail-dialog { gap:8px; }
+  .codex-detail-body { display:flex; flex-direction:column; overflow:auto; gap:8px; }
+  .codex-detail-left { flex:none; }
+  .codex-detail-model { flex:none; height:clamp(180px,35dvh,340px); }
+  .codex-detail-motions { grid-template-columns:repeat(3,minmax(0,1fr)); }
+  .codex-detail-dialog .codex-detail-stats { flex:none; overflow:visible; }
+  .codex-detail-stats .stat { font-size:13px; }
+}

@@ -8,7 +8,7 @@ import { Flora, swaying } from './flora.ts';
 import { buildDecor, piece } from './decor.ts';
 import { DIRS, TILE, fromWorld, key, ring, toWorld } from './hex.ts';
 import { continentalMinZoom, linked, propAt, type Island, type Tile } from './island.ts';
-import { wavePoints, type Battle, type Unit } from './battle.ts';
+import { wavePoints, CITADEL_SWAP, citadelWeaponBlend, type Battle, type Unit } from './battle.ts';
 import { EQUIPMENT } from './equipment.ts';
 
 const MODELS = ['nature', 'flora', 'decor', 'build'] as const;
@@ -683,6 +683,7 @@ export class View {
       } else if (u.landAt !== undefined && !v.root.visible) v.root.visible = true;
       const foe = u.foe && !u.foe.fallen ? u.foe : null;
       const fighting = !!foe && Math.hypot(foe.x - u.x, foe.z - u.z) < UNITS[u.kind].range + 1.2;
+      if (UNITS[u.kind].origin === 'citadel') v.fig.setCitadelWeapon(citadelWeaponBlend(u, b.t));
       v.fig.update(dt, (v.running && u.rising <= 0) || landing, fighting);
 
       if (u.side === 'ally') {
@@ -1078,7 +1079,7 @@ export class View {
   /** A short, weapon-shaped streak: a thrust for polearms and a curved cut for hand weapons. */
   private weaponTrail(by: Unit, target: Unit) {
     const stats = UNITS[by.kind];
-    if (stats.ranged) return;
+    if (stats.ranged && !by.citadelSword) return;
     const source = this.units.get(by.id), victim = this.units.get(target.id);
     const from = new THREE.Vector3(by.x, (source?.y ?? groundAt(this.b!.island, by.x, by.z)) + 0.48, by.z);
     const to = new THREE.Vector3(target.x, (victim?.y ?? groundAt(this.b!.island, target.x, target.z)) + 0.48, target.z);
@@ -1152,6 +1153,7 @@ export class View {
     switch (e.type) {
       case 'attack': {
         if (v) v.chargeT = 0;
+        if (v?.unit.citadelSword) v.fig.setCitadelWeapon(1);
         v?.fig.attack();
         const target = b.units.find((u) => u.id === e.target);
         if (v && target) { this.weaponTrail(v.unit, target); this.combatSound(v.unit, target, false, false, false); }
@@ -1169,6 +1171,7 @@ export class View {
         break;
       }
       case 'shoot': {
+        if (v && UNITS[v.unit.kind].origin === 'citadel') v.fig.setCitadelWeapon(0);
         v?.fig.shoot();
         this.combatSound(v?.unit, b.units.find((u) => u.id === e.target), true, false, false);
         const t = b.units.find((u) => u.id === e.target);
@@ -1558,7 +1561,8 @@ function fitFigureCamera(camera: THREE.PerspectiveCamera, object: THREE.Object3D
   camera.updateProjectionMatrix();
 }
 
-/** One unit turning slowly on a pedestal, for the roster and the starting draw. Draws into its own canvas. */
+export type PreviewMotion = 'idle' | 'run' | 'attack' | 'shoot' | 'guard' | 'hit' | 'fall' | 'cheer' | 'charge' | 'draw' | 'sheathe' | 'sword';
+/** The existing roster preview also hosts the codex animation viewer; never allocate another WebGL context. */
 export class Preview {
   private renderer: THREE.WebGLRenderer;
   private scene = new THREE.Scene();
@@ -1567,6 +1571,7 @@ export class Preview {
   private kind: UnitKind | null = null;
   private look = 0;
   private turn = 0.6;
+  private detail: { kind: UnitKind; tier: number; motion: PreviewMotion; elapsed: number; next: number; parent: HTMLElement | null; oldKind: UnitKind | null; oldLook: number } | null = null;
 
   constructor(readonly canvas: HTMLCanvasElement) {
     this.renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true });
@@ -1591,10 +1596,14 @@ export class Preview {
 
   show(kind: UnitKind, look = 0) {
     if (kind === this.kind && look === this.look) return;
-    if (this.model) this.scene.remove(this.model.root);
+    this.rebuild(kind, 0, look);
+  }
+
+  private rebuild(kind: UnitKind, tier: number, look: number) {
+    if (this.model) { this.scene.remove(this.model.root); this.model.dispose(); }
     this.kind = kind;
     this.look = look;
-    this.model = new Figure(kind, 0, look);
+    this.model = new Figure(kind, tier, look);
     // Normalize every preview figure to the same visible standing height. Different meshes
     // (especially mounted and polearm units) otherwise appear at noticeably different scales.
     // Reset procedural/sculpted joints before measuring so every preview starts from its neutral pose.
@@ -1615,12 +1624,86 @@ export class Preview {
     this.fit();
   }
 
+  beginDetail(host: HTMLElement, kind: UnitKind, tier = 0) {
+    this.endDetail();
+    this.detail = { kind, tier, motion: 'idle', elapsed: 0, next: 0, parent: this.canvas.parentElement, oldKind: this.kind, oldLook: this.look };
+    host.append(this.canvas);
+    this.turn = .6;
+    this.rebuild(kind, tier, 0);
+    this.refresh();
+  }
+
+  endDetail() {
+    const d = this.detail;
+    if (!d) return;
+    this.detail = null;
+    d.parent?.append(this.canvas);
+    if (d.oldKind) this.rebuild(d.oldKind, 0, d.oldLook);
+    else {
+      if (this.model) { this.scene.remove(this.model.root); this.model.dispose(); }
+      this.model = null; this.kind = null;
+    }
+    this.refresh();
+  }
+
+  rotateDetail(dx: number) {
+    if (this.detail) this.turn += dx * .012;
+  }
+
+  motion(motion: PreviewMotion) {
+    const d = this.detail;
+    if (!d) return;
+    d.motion = motion; d.elapsed = 0; d.next = 0;
+    this.rebuild(d.kind, d.tier, 0);
+    if (motion === 'sword' || motion === 'sheathe') this.model?.setCitadelWeapon(1);
+  }
+
+  private animateDetail(dt: number) {
+    const d = this.detail!, model = this.model!;
+    const m = d.motion, st = UNITS[d.kind];
+    d.elapsed += dt;
+    const period = m === 'fall' ? 2.3 : m === 'charge' ? 1.7 : m === 'draw' || m === 'sheathe' ? 2 : Math.max(1.2, m === 'sword' ? st.melee?.cooldown ?? 1.6 : st.cooldown);
+    if (m === 'draw' || m === 'sheathe') {
+      // Same blend and duration as the battle's citadel weapon swap.
+      const duration = m === 'draw' ? CITADEL_SWAP.draw : CITADEL_SWAP.sheath;
+      const blend = Math.min(1, (d.elapsed % period) / duration);
+      model.setCitadelWeapon(m === 'draw' ? blend : 1 - blend);
+    } else if (m !== 'idle' && m !== 'run' && d.elapsed >= d.next) {
+      d.next = d.elapsed + period;
+      if (m === 'fall') {
+        this.rebuild(d.kind, d.tier, 0);
+        this.model!.fall(!st.origin && !d.kind.startsWith('hero'));
+      } else if (m === 'attack' || m === 'sword') this.model!.attack();
+      else if (m === 'shoot') this.model!.shoot();
+      else if (m === 'guard') this.model!.play('guard');
+      else if (m === 'hit') this.model!.hurt(true);
+      else if (m === 'cheer') this.model!.play('cheer');
+    }
+    // A charge uses the same gallop/trot and strike as in battle, then repeats.
+    const chargeTime = d.elapsed % period;
+    const charging = m === 'charge' && chargeTime < 1.05;
+    if (m === 'charge' && !charging && this.model!.busy <= 0 && chargeTime < 1.05 + dt * 2) this.model!.attack();
+    if (m === 'idle') this.turn += dt * .35;
+    this.model!.root.rotation.y = this.turn;
+    this.model!.update(dt, m === 'run' || charging, m !== 'idle' && m !== 'fall');
+  }
+
   private fit() {
     // Keep one camera distance for every unit. Per-model auto-fitting made wide/tall meshes
     // appear at different apparent sizes even after normalizing their world-space height.
     this.camera.aspect = this.canvas.clientWidth / Math.max(1, this.canvas.clientHeight);
-    this.camera.position.set(0, 1.2, 6.2 * Math.max(1, .72 / Math.max(.1, this.camera.aspect)));
-    this.camera.lookAt(0, 1.0, 0);
+    if (this.detail && this.model) {
+      // Full weapon/horse silhouette as well as the body, with room for swings and falls.
+      const bounds = new THREE.Box3().setFromObject(this.model.root);
+      const size = bounds.getSize(new THREE.Vector3());
+      const half = Math.max(1.55, size.y * .63, Math.max(size.x, size.z) * .71 / Math.max(.15, this.camera.aspect));
+      const dist = half / Math.tan(THREE.MathUtils.degToRad(this.camera.fov) / 2) + Math.max(size.x, size.z) * .35;
+      this.camera.position.set(0, 1.55, dist);
+      this.camera.lookAt(0, 1.1, 0);
+    } else {
+      this.camera.position.set(0, 1.2, 6.2 * Math.max(1, .72 / Math.max(.1, this.camera.aspect)));
+      this.camera.lookAt(0, 1.0, 0);
+    }
     this.camera.updateProjectionMatrix();
   }
 
@@ -1632,9 +1715,12 @@ export class Preview {
       this.renderer.setSize(w, h, false);
       this.fit();
     }
-    this.turn += dt * 0.7;
-    this.model.root.rotation.y = this.turn;
-    this.model.update(dt, false);
+    if (this.detail) this.animateDetail(dt);
+    else {
+      this.turn += dt * 0.7;
+      this.model.root.rotation.y = this.turn;
+      this.model.update(dt, false);
+    }
     this.renderer.render(this.scene, this.camera);
   }
 }
@@ -1931,9 +2017,9 @@ function groundPic(name: GroundPic) {
   return tex;
 }
 
-function terrain(island: Island, realm: Realm = 'dead') {
+function terrain(island: Island, realm: Realm = 'dead', preview = false) {
   const cold = realm === 'north';
-  const size = island.continental ? 96 : 34 * TILE, seg = island.continental ? 320 : Math.round(170 * TILE);
+  const size = island.continental ? 96 : 34 * TILE, seg = preview ? 96 : island.continental ? 320 : Math.round(170 * TILE);
   const geo = new THREE.PlaneGeometry(size, size, seg, seg).rotateX(-Math.PI / 2);
   const pos = geo.attributes.position;
   for (let i = 0; i < pos.count; i++) {
@@ -1983,7 +2069,7 @@ function terrain(island: Island, realm: Realm = 'dead') {
   const lawn: GroundPic = cold ? (island.field === 'forest' ? 'pine' : island.field === 'pass' ? 'frost' : 'snow') : island.field === 'forest' ? 'forest' : island.field === 'pass' ? 'pass' : 'grass';
   // 북방: snow for grass, frozen earth for paths, shingle on the beach, ice for the wet, ash in the burnt town, rime on the rock
   const pics = (RG ? RG.pics : cold ? [lawn, 'frost', 'shingle', 'ice', 'ash', 'snowcliff'] : [lawn, 'dirt', 'sand', 'mud', 'cobble', 'cliff']) as GroundPic[];
-  if (pics.every((n) => groundPic(n))) {
+  if (!preview && pics.every((n) => groundPic(n))) {
     // Flat ground takes the picture from above (x, z); the cliff picture is stood up on the faces (along, height)
     // so its layers lie level, choosing x or z as "along" by which way the face looks.
     mat.onBeforeCompile = (sh) => {
@@ -2023,10 +2109,7 @@ export { kindColor } from './figure.ts';
 // small still pictures of each kind, for the tree screen; drawn once on a renderer of their own
 let still: { r: THREE.WebGLRenderer; scene: THREE.Scene; cam: THREE.PerspectiveCamera } | null = null;
 const stills = new Map<string, string>();
-export function portrait(kind: UnitKind, tier = 0, scale = 2.4, look = 0, px = 128): string {
-  const id = `${kind}${tier}${scale}${look ? `L${look}` : ''}${px === 128 ? '' : `@${px}`}`;
-  const hit = stills.get(id);
-  if (hit) return hit;
+function stillRenderer() {
   if (!still) {
     const r = new THREE.WebGLRenderer({ antialias: true, alpha: true, preserveDrawingBuffer: true });
     r.setSize(128, 128);
@@ -2043,7 +2126,57 @@ export function portrait(kind: UnitKind, tier = 0, scale = 2.4, look = 0, px = 1
     cam.position.set(0, 1, 8);
     still = { r, scene, cam };
   }
-  if (still.r.domElement.width !== px) still.r.setSize(px, px); // a bigger picture for a big slot (승급 화면)
+  return still;
+}
+
+const terrainStills = new Map<string, string>();
+/** The actual deterministic test terrain, rendered once as a lightweight 3D thumbnail. */
+export function terrainPortrait(island: Island): string {
+  const id = `${island.field}:${island.seed}`;
+  const hit = terrainStills.get(id);
+  if (hit) return hit;
+  const { r } = stillRenderer();
+  const scene = new THREE.Scene();
+  scene.background = SEA;
+  scene.add(new THREE.HemisphereLight('#ffffff', '#5d6358', 2));
+  const sun = new THREE.DirectionalLight('#fff2d6', 2);
+  sun.position.set(-5, 9, 6); scene.add(sun);
+  const land = terrain(island, 'dead', true);
+  scene.add(land);
+  const shapes = [new THREE.CylinderGeometry(.08,.13,.65,5), new THREE.IcosahedronGeometry(.6,0),
+    new THREE.IcosahedronGeometry(.34,0), new THREE.BoxGeometry(.8,.75,.8), new THREE.ConeGeometry(.68,.5,4).rotateY(Math.PI/4),
+    new THREE.CircleGeometry(.65,7).rotateX(-Math.PI/2)];
+  const mats = ['#785438','#587a3c','#939185','#c3a27b','#74503b','#79958c'].map(color => new THREE.MeshLambertMaterial({color, flatShading:true}));
+  const add = (i:number,x:number,y:number,z:number) => {
+    const mesh = new THREE.Mesh(shapes[i], mats[i]);
+    mesh.position.set(x,y,z); mesh.scale.setScalar(TILE); scene.add(mesh);
+  };
+  let extentX=0, extentZ=0;
+  for (const t of island.tiles.values()) {
+    const {x,z} = propAt(t), y = groundAt(island,x,z);
+    extentX=Math.max(extentX,Math.abs(x)); extentZ=Math.max(extentZ,Math.abs(z));
+    if(t.tree) { add(0,x,y+.33*TILE,z); add(1,x,y+1.05*TILE,z); }
+    if(t.rock) add(2,x,y+.2*TILE,z);
+    if(t.wall) { add(3,x,y+.38*TILE,z); add(4,x,y+.98*TILE,z); }
+    if(t.mud) add(5,x,y+.035,z);
+  }
+  const aspect=240/150, half=Math.max((extentX+TILE*2)/aspect,extentZ*.75+TILE*2.2);
+  const cam=new THREE.OrthographicCamera(-half*aspect,half*aspect,half,-half,.1,150);
+  cam.position.set(0,35,38); cam.lookAt(0,.5,0);
+  r.setSize(240,150); r.render(scene,cam);
+  const url=r.domElement.toDataURL();
+  land.geometry.dispose(); land.material.dispose();
+  shapes.forEach(g=>g.dispose()); mats.forEach(m=>m.dispose());
+  terrainStills.set(id,url);
+  return url;
+}
+
+export function portrait(kind: UnitKind, tier = 0, scale = 2.4, look = 0, px = 128): string {
+  const id = `${kind}${tier}${scale}${look ? `L${look}` : ''}${px === 128 ? '' : `@${px}`}`;
+  const hit = stills.get(id);
+  if (hit) return hit;
+  const still = stillRenderer();
+  if (still.r.domElement.width !== px || still.r.domElement.height !== px) still.r.setSize(px, px); // a bigger picture for a big slot (승급 화면)
   const f = new Figure(kind, tier, look);
   f.root.scale.setScalar(scale);
   f.root.rotation.y = 0.5;

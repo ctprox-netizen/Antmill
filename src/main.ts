@@ -18,7 +18,7 @@ import { choices, commit, finished, go, unchoose, hostStage, isCombatPlace, real
 import { attack, clearQueue, queueOrder, lineOrder, goalState, modeState, holdGround, matchPace, stop, hostFor, type Host, order, readyStats, result, setFormation, startBattle, startSkirmish, step, type Battle, type Unit } from './battle.ts';
 /** The title skirmish: how much more the dead host is worth than the band, for about even odds (found by simulation). */
 const SKIRMISH_EDGE = 1.2; // the tree's T3–T4 kinds carry more than their health and blows show (armour, volleys, charges), so a little less of them
-import { Preview, View, kindColor, loadAssets, portrait } from './view.ts';
+import { Preview, View, kindColor, loadAssets, portrait, terrainPortrait, type PreviewMotion } from './view.ts';
 import { forget, load, noteRelic, save, seenRelics, noteEquipment, seenEquipment, type At } from './save.ts';
 import { Sound, type UiSound, type VolumeKey } from './sound.ts';
 import { HIT_GLOW } from './figure.ts';
@@ -113,6 +113,7 @@ const assets = await loadAssets((d, n) => ($('load-pct').textContent = `${Math.r
 const view = new View(canvas, assets, $('bars'));
 view.audioOut = () => sfx.battleOut;
 const preview = new Preview($<HTMLCanvasElement>('preview'));
+let codexDetailClose: (() => void) | null = null;
 $('loading').hidden = true;
 addEventListener('resize', () => view.resize());
 view.resize();
@@ -122,6 +123,7 @@ let briefingBattle: Battle | null = null;
 let briefingTimer = 0;
 const SCREENS = ['title', 'settings', 'notes', 'share', 'test', 'codex', 'begin', 'map', 'village', 'setup', 'tree', 'hud', 'end'] as const;
 function show(id: (typeof SCREENS)[number]) {
+  codexDetailClose?.();
   // Map unit details are anchored to a map model, so never carry them across screens.
   document.querySelectorAll('.map-unit-tooltip-wrap, .gear-pop').forEach((node) => node.remove());
   const fresh = id === 'hud' && $('hud').hidden; // a fight just starting (not a return from a pause)
@@ -712,10 +714,32 @@ function originCap(box: HTMLElement, space: HTMLElement, fill: number) {
   }
   return cap;
 }
+/** Keep the enemy commander and troop tree at exactly the same scale. */
+function fitFoeBoard(body: HTMLElement) {
+  const board = body.querySelector<HTMLElement>('.foe-board');
+  if (!board || !body.clientWidth || !body.clientHeight) return;
+  board.style.zoom = '1';
+  const cs = getComputedStyle(body);
+  const w = body.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight) - 12;
+  const h = body.clientHeight - parseFloat(cs.paddingTop) - parseFloat(cs.paddingBottom) - 12;
+  if (w <= 0 || h <= 0) return;
+  const fit = () => Math.min(1.8, w / board.offsetWidth, h / board.offsetHeight);
+  // Prefer breathing room between columns, but close the gaps before shrinking the plaques.
+  board.style.setProperty('--step', '22px');
+  let best = fit(), step = 22;
+  for (const candidate of [18, 26, 32]) {
+    board.style.setProperty('--step', `${candidate}px`);
+    const k = fit();
+    if (k > best + .001 || (Math.abs(k - best) <= .001 && candidate > step)) { best = k; step = candidate; }
+  }
+  board.style.setProperty('--step', `${step}px`);
+  board.style.zoom = (Math.floor(Math.max(.05, best) * 1000) / 1000).toFixed(3);
+}
 function fitCodexTree() {
   if (!$('codex').hidden) {
-    const box = $('codex-body').querySelector<HTMLElement>('.tree');
-    fitTree(box, box?.previousElementSibling?.classList.contains('foe-boss') ? box : $('codex-body'), .9, box && codexTab === 'units' ? originCap(box, $('codex-body'), .9) : Infinity); // a margin each side, so it sits in the middle
+    const body = $('codex-body');
+    if (codexTab === 'foes') fitFoeBoard(body);
+    else { const box = body.querySelector<HTMLElement>('.tree'); fitTree(box, body, .9, box && codexTab === 'units' ? originCap(box, body, .9) : Infinity); }
   }
   if (!$('tree').hidden) fitTree($('tree-body'), $('tree-body'), 1, originCap($('tree-body'), $('tree-body'), 1));
 }
@@ -794,7 +818,7 @@ function renderCodex() {
       const st = UNITS[k], big = k === boss ? 2.2 : st.mounted ? 2.4 : 3, pw = power(k, t), tree = treeKind(k);
       const grade = tree ? `${st.tier}티어` : `${t}등급`;
       const card = el('button', { className: `tnode t${tree ? Math.max(1, Math.min(3, (st.tier ?? 1))) : t} own foe-node${k === boss ? ' boss' : ''}`, type: 'button',
-        onclick: () => unitCard(k, pw, `${who} · ${grade}`, portrait(k, t, big)) },
+        onclick: () => unitCard(k, pw, `${who} · ${grade}`, portrait(k, t, big), $('codex'), undefined, undefined, [], t) },
         el('img', { src: portrait(k, t, big), alt: '' }),
         el('b', {}, st.name),
         el('small', {}, `${grade} · 체력 ${Math.round(st.hp * pw)}`));
@@ -805,7 +829,7 @@ function renderCodex() {
     const line = (l: UnitKind[]) => node(l[0], 1, [node(l[1], 1, [node(l[2], 1)])]);
     const special = (k: UnitKind) => node(k, 1, [node(k, 2, [node(k, 3)])]);
     // 0티어 grows into every 1티어 of its realm: the root (and its lines) and each special; the boss stands apart, above
-    $('codex-body').replaceChildren(el('div', { className: 'foe-boss' }, node(boss, 1)), el('div', { className: 'tree' }, node(T.zero, 1, [node(T.root, 1, T.lines.map(line)), ...T.specials.map(special)])));
+    $('codex-body').replaceChildren(el('div', { className: 'foe-board' }, el('div', { className: 'foe-boss' }, node(boss, 1)), el('div', { className: 'tree' }, node(T.zero, 1, [node(T.root, 1, T.lines.map(line)), ...T.specials.map(special)]))));
     fitCodexTree(); requestAnimationFrame(fitCodexTree); // at once (no frame drawn at the wrong size), and again once shown
   }
   $('codex-body').scrollTop = 0;
@@ -921,7 +945,7 @@ function kitSkills(k: UnitKind, foe: string, rush: string, rain: string, wall: s
     [host, k === 'ironMarshal' ? '안개 너머에서 대열을 이루어 접근하고 첫 공격이 오가기 전까지 대열 유지.' : `보스전의 ${foe}은 방진을 갖춘 채 진군하고 화살을 맞아도 대열을 유지. 바로 앞까지 붙어야 흩어짐`],
   ];
 }
-function unitCard(k: UnitKind, power = 1, sub?: string, pic = portrait(k), target: HTMLElement = $('codex'), anchor?: { x: number; y: number; y2?: number }, opener?: HTMLElement, actions: HTMLElement[] = []) {
+function unitCard(k: UnitKind, power = 1, sub?: string, pic = portrait(k), target: HTMLElement = $('codex'), anchor?: { x: number; y: number; y2?: number }, opener?: HTMLElement, actions: HTMLElement[] = [], modelTier = 0) {
   const st = UNITS[k];
   const row = (name: string, v: string) => el('div', { className: 'stat' }, el('span', {}, name), el('b', {}, v));
   const r1 = (n: number) => String(Math.round(n * 10) / 10);
@@ -947,6 +971,10 @@ function unitCard(k: UnitKind, power = 1, sub?: string, pic = portrait(k), targe
       ...path.map((t) => el('p', { className: 'path' }, t)),
       ...(actions.length ? [el('div', { className: 'card-actions' }, ...actions)] : []),
       el('small', { className: 'close' }, '눌러서 닫기')));
+  if (target === $('codex')) {
+    openCodexDetail(k, modelTier, wrap.querySelector<HTMLElement>('.unit-card')!);
+    return;
+  }
   if (target === document.body && anchor) {
     wrap.classList.add('map-unit-tooltip-wrap');
     wrap.style.position = 'fixed';
@@ -975,6 +1003,56 @@ function unitCard(k: UnitKind, power = 1, sub?: string, pic = portrait(k), targe
     if (target === document.body) wrap.style.position = 'fixed';
     target.append(wrap);
   }
+}
+
+/** Full-size animated unit inspection. The map and promotion tooltips keep their compact behavior. */
+function openCodexDetail(k: UnitKind, tier: number, stats: HTMLElement) {
+  codexDetailClose?.();
+  const st = UNITS[k], previousFocus = document.activeElement as HTMLElement | null;
+  const head = stats.querySelector<HTMLElement>('.head')!;
+  const subtitle = head.querySelector('small')?.textContent ?? '';
+  head.remove(); stats.querySelector('.close')?.remove();
+  stats.classList.add('codex-detail-stats');
+  const moves: [PreviewMotion, string][] = [['idle', '대기'], ['run', st.mounted ? '질주' : '이동']];
+  if (!st.ranged || st.melee) moves.push(st.origin === 'citadel' ? ['sword', '양손검 공격'] : ['attack', '근접 공격']);
+  if (st.ranged || st.ammo) moves.push(['shoot', st.ammo ? '투척' : '사격']);
+  if (st.charge || BOSS_SKILLS[k]) moves.push(['charge', '돌격']);
+  if (st.origin === 'citadel') moves.push(['draw', '발검'], ['sheathe', '납검']);
+  if (st.shield !== undefined || st.guard) moves.push(['guard', '방패 방어']);
+  if (st.herald || BOSS_SKILLS[k] || k.startsWith('hero')) moves.push(['cheer', '함성']);
+  moves.push(['hit', '피격'], ['fall', '전투불능']);
+  const stage = el('div', { className: 'codex-detail-model', ariaLabel: '3D 전신 모델 · 드래그하여 회전' });
+  const controls = el('div', { className: 'codex-detail-motions', ariaLabel: '동작 보기' });
+  for (const [motion, name] of moves) {
+    const button = el('button', { type: 'button', className: motion === 'idle' ? 'on' : '', onclick: () => {
+      preview.motion(motion);
+      controls.querySelectorAll('button').forEach(b => { b.classList.toggle('on', b === button); b.setAttribute('aria-pressed', String(b === button)); });
+    } }, name);
+    button.setAttribute('aria-pressed', String(motion === 'idle'));
+    controls.append(button);
+  }
+  let drag: { id: number; x: number } | null = null;
+  stage.onpointerdown = e => { if (e.button !== 0) return; drag = { id: e.pointerId, x: e.clientX }; stage.setPointerCapture(e.pointerId); };
+  stage.onpointermove = e => { if (!drag || drag.id !== e.pointerId) return; preview.rotateDetail(e.clientX - drag.x); drag.x = e.clientX; };
+  stage.onlostpointercapture = stage.onpointerup = stage.onpointercancel = () => { drag = null; };
+  const close = el('button', { className: 'primary codex-detail-close', type: 'button', onclick: () => codexDetailClose?.() }, '닫기');
+  const dialog = el('div', { className: 'codex-detail-dialog', role: 'dialog', ariaModal: 'true', ariaLabel: st.name },
+    el('header', { className: 'codex-detail-head' }, el('div', {}, el('h2', {}, st.name), ...(subtitle ? [el('small', {}, subtitle)] : [])), close),
+    el('div', { className: 'codex-detail-body' },
+      el('div', { className: 'codex-detail-left' }, stage, controls),
+      stats));
+  const overlay = el('div', { className: 'codex-detail-overlay' }, dialog);
+  document.body.append(overlay);
+  $('codex').inert = true;
+  codexDetailClose = () => {
+    codexDetailClose = null;
+    preview.endDetail();
+    overlay.remove();
+    $('codex').inert = false;
+    if (previousFocus?.isConnected) previousFocus.focus({ preventScroll: true });
+  };
+  preview.beginDetail(stage, k, tier);
+  close.focus({ preventScroll: true });
 }
 
 // ---------- a unit's card: turning model on the left, stats beside it (begin and roster screens) ----------
@@ -2491,7 +2569,7 @@ $('title-tutorial').onclick = startTutorial;
 
 // ---------- 테스트 전투: both sides set by hand from every kind in the codex, for trying the balance; nothing is kept but the setup ----------
 type TestRow = [UnitKind, number, number]; // kind, tier (the dead only), count
-type TestSetup = { ally: TestRow[]; foe: TestRow[]; field?: Field };
+type TestSetup = { ally: TestRow[]; foe: TestRow[]; field?: Field; auto?: boolean };
 const TEST_GROUPS: [string, UnitKind[]][] = [
   ...(Object.keys(ORIGINS) as Origin[]).map((o): [string, UnitKind[]] => [ORIGINS[o].name, (Object.keys(UNITS) as UnitKind[]).filter((k) => UNITS[k].origin === o)]),
   ['장수', (Object.keys(UNITS) as UnitKind[]).filter((k) => k.startsWith('hero'))],
@@ -2505,47 +2583,113 @@ let testSetup: TestSetup = (() => {
   try {
     const t = JSON.parse(localStorage.getItem(TEST_KEY) ?? '');
     // an older setup kept the allies as [kind, count]
-    if (t?.ally && t?.foe) return { ally: t.ally.map((r: (string | number)[]) => (r.length === 2 ? [r[0], 1, r[1]] : r)), foe: t.foe, field: FIELD_LIST.includes(t.field) ? t.field : 'coast' };
+    if (t?.ally && t?.foe) return { ally: t.ally.map((r: (string | number)[]) => (r.length === 2 ? [r[0], 1, r[1]] : r)), foe: t.foe, auto: t.auto === true, field: FIELD_LIST.includes(t.field) ? t.field : 'coast' };
   } catch { /* none yet */ }
   return { ally: [['conscript', 1, 6], ['crossbow', 1, 3]], foe: [['skeleton', 1, 8], ['archerSkel', 1, 3]], field: 'coast' };
 })();
 /** How strong one of the dead is at a tier: as when it rises on an island (the general by its own rule). */
 const deadPower = (k: UnitKind, tier: number) => (BOSS_KINDS.has(k) ? (tier === 1 ? FOES.generalFirst : 1 + FOES.generalPerTier * (tier - 1)) : foePower(k, tier) * FOES.might);
 let testing = false;
+const testHasGrade = (k: UnitKind) => FOE_KINDS.includes(k) && !treeKind(k);
+const testTotal = (list: TestRow[]) => list.reduce((sum, r) => sum + r[2], 0);
+const saveTest = () => localStorage.setItem(TEST_KEY, JSON.stringify(testSetup));
+const testPicture = (k: UnitKind, grade = 1) => el('img', { src: portrait(k, testHasGrade(k) ? grade : 0), alt: '', draggable: false });
+let testPickSide: 'ally' | 'foe' | null = null;
+let testGroup = 0;
+let testTerrainReady = false;
+function testRenderTerrain() {
+  if (!testTerrainReady) {
+    $('test-field').replaceChildren(...FIELD_LIST.map(f => {
+      const card = el('button', { className: 'test-terrain-card', onclick: () => { testSetup.field = f; saveTest(); testRenderTerrain(); } },
+        el('img', { src: terrainPortrait(makeIsland(4242, f)), alt: '', draggable: false }), el('span', {}, FIELDS[f].name));
+      card.dataset.field = f;
+      return card;
+    }));
+    testTerrainReady = true;
+  }
+  $('test-field').querySelectorAll<HTMLButtonElement>('button').forEach(card => {
+    const on = card.dataset.field === testSetup.field;
+    card.classList.toggle('on', on); card.setAttribute('aria-pressed', String(on));
+  });
+  $('test-field-note').textContent = FIELDS[testSetup.field ?? 'coast'].note;
+}
+function renderTestRoster() {
+  saveTest();
+  const row = (list: TestRow[], i: number) => {
+    const r = list[i], name = UNITS[r[0]].name;
+    const step = (d: number) => () => { r[2] = Math.max(1, Math.min(30, r[2] + d)); renderTestRoster(); };
+    const grade = testHasGrade(r[0]) ? el('button', { className: 'test-grade', ariaLabel: `${name} 등급 변경`, onclick: () => { r[1] = r[1] % 3 + 1; renderTestRoster(); } }, `${r[1]}등급`) : null;
+    return el('div', { className: 'test-row' }, testPicture(r[0], r[1]),
+      el('div', { className: 'test-unit-copy' }, el('b', {}, name), ...(grade ? [grade] : [])),
+      el('div', { className: 'test-qty' },
+        el('button', { ariaLabel: `${name} 한 명 빼기`, disabled: r[2] <= 1, onclick: step(-1) }, '−'),
+        el('b', {}, String(r[2])),
+        el('button', { ariaLabel: `${name} 한 명 추가`, disabled: r[2] >= 30, onclick: step(1) }, '+'),
+        el('button', { className: 'del', ariaLabel: `${name} 삭제`, onclick: () => { list.splice(i, 1); renderTestRoster(); } }, '×')));
+  };
+  for (const side of ['ally', 'foe'] as const) {
+    const list = testSetup[side];
+    $(`test-${side}`).replaceChildren(...list.map((_, i) => row(list, i)));
+    $(`test-${side}-count`).textContent = `${testTotal(list)}명`;
+  }
+  $<HTMLButtonElement>('test-go').disabled = !testSetup.ally.length || !testSetup.foe.length;
+}
+function testCatalogCounts() {
+  if (!testPickSide) return;
+  const list = testSetup[testPickSide];
+  $('test-picker-count').textContent = `${testTotal(list)}명 편성`;
+  $('test-catalog').querySelectorAll<HTMLButtonElement>('button').forEach(card => {
+    const count = list.filter(r => r[0] === card.dataset.kind).reduce((n, r) => n + r[2], 0);
+    const badge = card.querySelector<HTMLElement>('.test-added')!;
+    badge.hidden = !count; badge.textContent = String(count);
+    card.classList.toggle('on', count > 0);
+  });
+}
+function renderTestCatalog() {
+  $('test-groups').replaceChildren(...TEST_GROUPS.map(([name], i) => {
+    const button = el('button', { className: i === testGroup ? 'on' : '', onclick: () => { testGroup = i; renderTestCatalog(); } }, name);
+    button.setAttribute('aria-pressed', String(i === testGroup));
+    return button;
+  }));
+  $('test-catalog').replaceChildren(...TEST_GROUPS[testGroup][1].map(k => {
+    const card = el('button', { className: 'test-unit-card', ariaLabel: `${UNITS[k].name} 추가`, onclick: () => {
+      if (!testPickSide) return;
+      const list = testSetup[testPickSide];
+      const row = list.find(r => r[0] === k && r[1] === 1 && r[2] < 30);
+      if (row) row[2]++;
+      else list.push([k, 1, 1]);
+      saveTest(); testCatalogCounts();
+    } }, testPicture(k), el('span', { className: 'test-card-name' }, UNITS[k].name), el('span', { className: 'test-added', hidden: true }));
+    card.dataset.kind = k;
+    return card;
+  }));
+  $('test-catalog').scrollTop = 0;
+  testCatalogCounts();
+}
+function openTestPicker(side: 'ally' | 'foe') {
+  testPickSide = side;
+  testGroup = side === 'ally' ? 0 : TEST_GROUPS.findIndex(([name]) => name === '망자');
+  $('test-picker-title').textContent = side === 'ally' ? '아군 병종 추가' : '상대 병종 추가';
+  $('test-overview').hidden = true; $('test-footer').hidden = true; $('test-picker').hidden = false;
+  renderTestCatalog();
+}
+function closeTestPicker() {
+  testPickSide = null;
+  $('test-picker').hidden = true; $('test-overview').hidden = false; $('test-footer').hidden = false;
+  renderTestRoster();
+}
 function renderTest() {
   if (!testSetup.field || !FIELD_LIST.includes(testSetup.field)) testSetup.field = 'coast';
-  localStorage.setItem(TEST_KEY, JSON.stringify(testSetup));
-  const fieldPick = $<HTMLSelectElement>('test-field');
-  fieldPick.replaceChildren(...FIELD_LIST.map((f) => el('option', { value: f, selected: f === testSetup.field }, FIELDS[f].name)));
-  $('test-field-note').textContent = FIELDS[testSetup.field].note;
-  fieldPick.onchange = () => {
-    testSetup.field = fieldPick.value as Field;
-    $('test-field-note').textContent = FIELDS[testSetup.field].note;
-    localStorage.setItem(TEST_KEY, JSON.stringify(testSetup));
-  };
-  const row = (list: TestRow[], i: number) => {
-    const r = list[i];
-    const kind = el('select', { onchange: () => { r[0] = kind.value as UnitKind; renderTest(); } },
-      ...TEST_GROUPS.map(([name, ks]) => el('optgroup', { label: name }, ...ks.map((k) => el('option', { value: k, selected: k === r[0] }, UNITS[k].name)))));
-    const bits: Node[] = [kind];
-    if (FOE_KINDS.includes(r[0]) && !treeKind(r[0])) { // only specials and bosses grow by 등급; a tree's kinds are what they are
-      const tier = el('select', { className: 'tier', onchange: () => { r[1] = Number(tier.value); renderTest(); } }, ...[1, 2, 3].map((t) => el('option', { value: String(t), selected: t === r[1] }, `${t}단계`)));
-      bits.push(tier);
-    } else bits.push(el('span', { className: 'tier' }));
-    const step = (d: number) => () => { r[2] = Math.max(1, Math.min(30, r[2] + d)); renderTest(); };
-    bits.push(el('button', { onclick: step(-1) }, '−'), el('b', {}, String(r[2])), el('button', { onclick: step(1) }, '+'),
-      el('button', { className: 'del', onclick: () => { list.splice(i, 1); renderTest(); } }, '✕'));
-    return el('div', { className: 'test-row' }, ...bits);
-  };
-  $('test-ally').replaceChildren(...testSetup.ally.map((_, i) => row(testSetup.ally, i)));
-  $('test-foe').replaceChildren(...testSetup.foe.map((_, i) => row(testSetup.foe, i)));
-  $<HTMLButtonElement>('test-go').disabled = !testSetup.ally.length || !testSetup.foe.length;
+  $<HTMLInputElement>('test-auto').checked = !!testSetup.auto;
+  testRenderTerrain();
+  closeTestPicker();
 }
 $('title-test').onclick = () => { $('test-result').textContent = ''; renderTest(); show('test'); };
 $('test-close').onclick = () => showTitle();
-const addRow = (list: TestRow[], fallback: UnitKind) => { const l = list.at(-1); list.push([l?.[0] ?? fallback, l?.[1] ?? 1, 3]); renderTest(); };
-$('test-add-ally').onclick = () => addRow(testSetup.ally, 'conscript');
-$('test-add-foe').onclick = () => addRow(testSetup.foe, 'skeleton');
+$('test-add-ally').onclick = () => openTestPicker('ally');
+$('test-add-foe').onclick = () => openTestPicker('foe');
+$('test-picker-done').onclick = closeTestPicker;
+$<HTMLInputElement>('test-auto').onchange = () => { testSetup.auto = $<HTMLInputElement>('test-auto').checked; saveTest(); };
 $('test-go').onclick = startTest;
 function startTest() {
   demo = false;
@@ -2564,7 +2708,7 @@ function startTest() {
   }
   const host: UnitKind[] = [], tiers: number[] = [], powers: (number | undefined)[] = [];
   for (const [kind, tier, n] of testSetup.foe) for (let i = 0; i < n; i++) { host.push(kind); tiers.push(FOE_KINDS.includes(kind) ? tier : 1); powers.push(FOE_KINDS.includes(kind) ? undefined : 1); }
-  Object.assign(battle, { waves: [host], tiers: [tiers], powers: [powers], captain: -1, nextWave: 1, hunt: true, huts: undefined });
+  Object.assign(battle, { waves: [host], tiers: [tiers], powers: [powers], captain: -1, nextWave: 1, hunt: !!testSetup.auto, huts: undefined });
   view.show(battle);
   show('hud');
   hideHudRelics();
@@ -2575,7 +2719,7 @@ function startTest() {
   paused = false;
   chargeTold = false; throwTold = false;
   setPaused(false);
-  select([]);
+  select(testSetup.auto ? [] : battle.units.filter(u => u.side === 'ally' && !u.fallen).map(u => u.id));
   renderCards();
 }
 /** Back to the setup, with how it went. */
@@ -3202,6 +3346,8 @@ const BACK: Partial<Record<typeof SCREENS[number], string>> = {
   begin: 'begin-back', setup: 'back', village: 'leave', map: 'map-home',
 };
 function escape(): boolean {
+  if (codexDetailClose) { codexDetailClose(); return true; }
+  if (!$('test').hidden && testPickSide) { closeTestPicker(); return true; }
   const story = lastOf('.story-skip');
   if (story) { story.click(); return true; }
   if (!$('settings').hidden) { $('settings-close').click(); return true; }
@@ -3593,7 +3739,7 @@ function frame(now: number) {
   view.frame(real * (fighting ? scale : demo ? BATTLE.tempo * held : 1), real);
   // Moving units, camera motion and screen changes can change the target without any mouse motion.
   if (!cursorUpdateQueued && !coarse && now - lastCursorUpdate >= 90 && (mouse.in || locked())) updateGameCursor();
-  if (!$('begin').hidden || !$('setup').hidden) preview.frame(real);
+  if (codexDetailClose || !$('begin').hidden || !$('setup').hidden) preview.frame(real);
   requestAnimationFrame(frame);
 }
 requestAnimationFrame(frame);

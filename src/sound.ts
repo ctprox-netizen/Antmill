@@ -16,7 +16,7 @@ const MAP_TRACKS: Record<Realm, string> = {
   south: 'Caravan of the Southern Wind.mp3',
   west: 'Iron Banner March.mp3',
 };
-const XBOWS = new Set(['crossbow', 'arbalest', 'repeater', 'heroXbow']);
+const XBOWS = new Set(['crossbow', 'arbalest', 'repeater', 'heroXbow', 'ironRetainer', 'ironOathguard', 'ironHouseGuard']);
 /** The menu sounds: a plain press, a menu opening and closing, a choice made, a step back, a refusal, a tab, a thing picked. */
 export type UiSound = 'click' | 'open' | 'close' | 'ok' | 'cancel' | 'error' | 'tab' | 'item';
 const UI_SOUNDS: UiSound[] = ['click', 'open', 'close', 'ok', 'cancel', 'error', 'tab', 'item'];
@@ -381,7 +381,7 @@ export class Sound {
     if (!this.ctx || this.muted) return;
     const u = 'id' in e ? b.units.find((x) => x.id === e.id) : undefined;
     switch (e.type) {
-      case 'attack': this.swing(!!u && (u.kind === 'general' || !!UNITS[u.kind].cleave), u ? weaponOf(u.kind) : ''); break;
+      case 'attack': this.swing(!!u && (u.kind === 'general' || !!UNITS[u.kind].cleave), u ? (UNITS[u.kind].origin === 'citadel' ? 'greatsword' : weaponOf(u.kind)) : ''); break;
       case 'shoot': this.shoot(!!u && XBOWS.has(u.kind), u ? weaponOf(u.kind) : ''); break;
       case 'hit': this.hit(e.dmg >= 20 && !e.ranged); break;
       case 'fall': if (u?.side === 'enemy') this.bones(); else this.fallAlly(); break;
