@@ -74,8 +74,8 @@ export const UNITS: Record<UnitKind, UnitStats> = {
   javelineer: { name: '해안 투창병', shield: 0.6, ammo: 4, closeIn: 1.4, pierce: 0.5, melee: { dmg: 12, cooldown: 1.1 }, tier: 3, origin: 'coast', hp: 92, dmg: 17, cooldown: 2.5, range: 4.5, speed: 2.2, ranged: true, def: 1, acc: 80, eva: 10, note: '투창 4자루: 맞으면 경직. 관통 50%' },
   crossbow: { name: '해안 석궁병', pierce: 0.5, tier: 2, origin: 'coast', hp: 42, dmg: 13, cooldown: 2.7, range: 8, speed: 2.0, ranged: true, acc: 90, eva: 5, note: '한 방이 강함. 관통 50%' },
   arbalest: { name: '해안 중석궁병', pierce: 0.7, tier: 3, origin: 'coast', hp: 46, dmg: 20, cooldown: 3.3, range: 10, speed: 1.9, ranged: true, def: 1, acc: 95, note: '최장 사거리, 관통 70%. 장전 느림' },
-  lancer: { name: '해안 창기병', tier: 3, origin: 'coast', mounted: true, charge: true, hp: 112, dmg: 13, cooldown: 1.4, range: MELEE + 0.3, speed: 4.0, def: 3, eva: 10, note: '평지 돌격 2배, 빠지면 다시 돌격. 창병에 막힘' },
-  knight: { name: '해안 중기병', tier: 4, origin: 'coast', mounted: true, charge: true, hp: 180, dmg: 17, cooldown: 1.4, range: MELEE + 0.3, speed: 3.6, def: 6, note: '높은 방어. 평지 돌격 2배, 다시 돌격' },
+  lancer: { name: '해안 창기병', tier: 3, origin: 'coast', mounted: true, charge: true, hp: 112, dmg: 13, cooldown: 1.4, range: MELEE + 0.3, speed: 4.0, def: 3, eva: 10, note: '평지 3.5칸 도움닫기 후 돌격 2배. 직접 이동으로 재돌격. 창병에 막힘' },
+  knight: { name: '해안 중기병', tier: 4, origin: 'coast', mounted: true, charge: true, hp: 180, dmg: 17, cooldown: 1.4, range: MELEE + 0.3, speed: 3.6, def: 6, note: '높은 방어. 평지 3.5칸 도움닫기 후 돌격 2배. 직접 이동으로 재돌격' },
   repeater: { name: '해안 연노병', tier: 3, origin: 'coast', hp: 55, dmg: 9, cooldown: 0.95, range: 7, speed: 2.1, ranged: true, acc: 78, eva: 5, note: '연사. 방어력 없는 적에 강함' },
   paviseGuard: { name: '해안 방패 석궁병', tier: 3, origin: 'coast', hp: 82, dmg: 14, cooldown: 2.4, range: 7.5, speed: 1.55, ranged: true, shield: 0.45, def: 3, acc: 86, note: '큰 방패로 화살 피해 감소. 느리지만 잘 버팀' },
   // 산악 부족: 도끼와 갑옷. 두 갈래가 길게 이어진다
@@ -294,7 +294,13 @@ export const BATTLE = {
   chargeHitMul: 2, // a charger's first blow (riders: every blow after a run-up on flat ground)
   chargeRun: 10.5, // mounted: three and a half hex spacings of uninterrupted forward movement
   footChargeRun: 3, // keep the existing recharging infantry rule
-  chargeTurn: Math.PI / 3, // a turn of 60 degrees breaks the run-up
+  chargeTurn: Math.PI / 3, // an abrupt 60-degree change in intent or ordinary movement resets the run
+  chargeAvoidTurn: Math.PI * 0.61, // up to 110 degrees for a local obstacle detour with unchanged intent
+  chargeGrace: 0.3, // briefly blocked while still trying to move; no distance gained in this interval
+  wheelPass: 7.5, // 2.5 hexes beyond the target
+  wheelStuck: 3, // give up on an obstructed manoeuvre, fight, and retry
+  wheelRetry: 3,
+  wheelTimeout: 8,
   chargeCall: 7, // a rider at full gallop this close to the foe it rides at is called out as charging
   slopeSlow: 0.5, // riders on a ramp move this much slower
   chargeStun: 1.5, // ...unless it runs into a spearman
