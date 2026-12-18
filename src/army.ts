@@ -519,7 +519,7 @@ export function honorTitle(h?: SoldierHistory): string {
 // Chapter one has 12 route rows, including two guaranteed villages. Across sampled routes,
 // most paths contain 6–8 combats. Require seven victories with participation, even for zero-kill tanks.
 export const VETERAN = { nameBattles: 7, exceptionalBattles: 6, exceptionalKills: 20,
-  epithetBattles: 14, exceptionalEpithetBattles: 12, exceptionalEpithetKills: 40 } as const;
+  epithetBattles: 14, exceptionalEpithetBattles: 12, exceptionalEpithetKills: 40, awardChance: 0.25 } as const;
 const SOLDIER_NAMES: Record<Origin, readonly string[]> = {
   coast: ['레온','마렌','오스릭','다리안','로웬','에드릭','세드릭','루칸','발렌','코린','테오','레나르','보렌','아델','요렌','가렌','마르셀','토렌','실반','코벨','로렌','베릭','하렌','아르노'],
   mountain: ['브란','울릭','하르드','토르벤','그롬','보른','스테인','도르간','크라스','바르딘','할덴','브레그','울프','오르만','드루크','카르넨','로크','베른','그라드','에르그','토르크','마그룬','바르스','호르딘'],
@@ -545,6 +545,10 @@ function veteranEpithet(s: Soldier): string | undefined {
   return '강철의';
 }
 /** Cosmetic identity uses its own seeded stream, never consuming the campaign's loot/injury randomness. */
+// A fresh roll per soldier and won island, separately for the name and epithet.
+// The seed makes reopening the same saved battle unable to reroll its identity award.
+const veteranAwardRoll = (army: Army, s: Soldier, epithet: boolean): boolean =>
+  rng(army.seed * 131 + s.id * 7919 + army.island * 104729 + (epithet ? 15485863 : 0))() < VETERAN.awardChance;
 export function awardVeteranNames(army: Army, res: BattleResult): { named: Soldier[]; nicknamed: Soldier[] } {
   const named: Soldier[] = [], nicknamed: Soldier[] = [];
   if (!res.won) return { named, nicknamed };
@@ -552,7 +556,7 @@ export function awardVeteranNames(army: Army, res: BattleResult): { named: Soldi
     ...(army.fallenVeterans ?? []).map(s => s.name)]);
   for (const s of army.soldiers) {
     if (!res.xp.has(s.id)) continue;
-    if (!s.name && earnsName(s.history)) {
+    if (!s.name && earnsName(s.history) && veteranAwardRoll(army, s, false)) {
       const pool = SOLDIER_NAMES[UNITS[s.kind].origin ?? 'coast'];
       const random = rng(army.seed * 131 + s.id * 7919);
       const remaining = pool.filter(n => !taken.has(n));
@@ -567,7 +571,7 @@ export function awardVeteranNames(army: Army, res: BattleResult): { named: Soldi
     }
     if (s.name && !s.nickname && !named.includes(s)) {
       const title = veteranEpithet(s);
-      if (title) { s.nickname = title; s.nicknamedAt = army.island; nicknamed.push(s); }
+      if (title && veteranAwardRoll(army, s, true)) { s.nickname = title; s.nicknamedAt = army.island; nicknamed.push(s); }
     }
   }
   return { named, nicknamed };
@@ -618,6 +622,7 @@ export function settle(army: Army, res: BattleResult, boss: boolean, elite = fal
   for (const h of army.heroes) { // heroes can be wounded but are never permanently lost
     if (res.fallenHeroes.includes(h.id)) { if (!h.hurt && res.won && h.history) h.history.wounds = (h.history.wounds ?? 0) + 1; h.hurt = true; injured.push(h.name); }
   }
+  // Surviving wounded soldiers stay in the roster; permanent casualties have already been removed.
   const { named, nicknamed } = awardVeteranNames(army, res);
   // 숙련 ★: the end of a tier-3 line keeps learning
   const mastered: UnitKind[] = [];

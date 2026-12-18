@@ -1133,9 +1133,9 @@ function stage(into: string, p: Pick | null, extra: Node[] = []) {
       row('명예', honorTitle(history)),
       ...(one ? [
         row('이름', one.name ?? `참전 ${Math.min(VETERAN.nameBattles, history?.battles ?? 0)}/${VETERAN.nameBattles}회`),
-        ...(!one.name ? [el('p', { className: 'sub' }, `조기 획득: 참전 ${VETERAN.exceptionalBattles}회 및 처치 ${VETERAN.exceptionalKills}명`)] : []),
+        ...(!one.name ? [el('p', { className: 'sub' }, `조건: 참전 ${VETERAN.nameBattles}회 또는 ${VETERAN.exceptionalBattles}회 및 처치 ${VETERAN.exceptionalKills}명 · 이후 승리 전투 생존 시마다 ${VETERAN.awardChance * 100}%`)] : []),
         ...(one.namedAt ? [row('이름 획득', `${one.namedAt}번째 섬`)] : []),
-        ...(one.nickname ? [row('별명', one.nickname + (one.nicknamedAt ? ` · ${one.nicknamedAt}번째 섬` : ''))] : []),
+        ...(one.nickname ? [row('별명', one.nickname + (one.nicknamedAt ? ` · ${one.nicknamedAt}번째 섬` : ''))] : one.name ? [row('별명', '미획득'), el('p', { className: 'sub' }, `조건: 참전 ${VETERAN.epithetBattles}회 또는 ${VETERAN.exceptionalEpithetBattles}회 및 처치 ${VETERAN.exceptionalEpithetKills}명 · 이후 승리 전투 생존 시마다 ${VETERAN.awardChance * 100}%`)] : []),
         ...(one.joinedAt ? [row('합류', `${one.joinedAt}번째 섬`)] : []),
         row('부상 / 회복', `${history?.wounds ?? 0} / ${history?.recoveries ?? 0}회`),
         ...(one.promotionHistory?.length ? [row('승급 이력', one.promotionHistory.map(k => UNITS[k].name).join(' → '))] : []),
