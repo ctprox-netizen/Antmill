@@ -5975,6 +5975,13 @@ body:has(#setup:not([hidden])) #game { visibility: hidden; }
 }
 #map[data-realm="south"] #route.route { background: url("/assets/map/background-south.webp") center / 100% 100% no-repeat, #ecdcb8; }
 #map[data-realm="west"] #route.route { background: url("/assets/map/background-west.webp") center / 100% 100% no-repeat, #e2dccb; }
+/* The supplied coastal charts keep sea in the leftmost 18% of the artwork.
+   Reserve that strip before measuring the SVG, for every viewport and generated route. */
+#map[data-realm="north"] #route.route,
+#map[data-realm="south"] #route.route {
+  padding-left: max(20%, env(safe-area-inset-left));
+}
+
 .chapter-intro .chapter-scene { display: block; width: calc(100% + 2px); max-height: 38vh; object-fit: cover; border-radius: 6px; margin: -4px 0 10px; }
 .chapter-intro .chapter-gift { color: #ffd45c; font-weight: 700; }
 /* 편성 card: what gear, 부상 and relics add to a plain number */
