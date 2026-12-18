@@ -1,6 +1,6 @@
 // One island battle to the last man, simulated without any drawing. Every unit moves and fights on its own;
 // tiles only decide where you can walk (cliffs need a ramp) and how high you stand.
-import { FOE_TREES, TACTICS, foeGrowth, growthStep, JARL, BOSS_KITS, bossKit, FOE_KIT, fieldMix, RAID, REALMS, MASS, BATTLE, COUNTERS, CAMPAIGN, CAPTAIN, ELITES, FIELDS, FOES, FORM, GENERAL, GOAL, HUTS, MODE, MODES, MORALE, type BattleMode, type Formation, type GoalKind, MASTERY, MELEE, PERKS, ROUTE, UNITS, WAVES, DIRECT_FIRE, foeTier, foeTiers, foeTierOf, stageMight, treeTier, foeLine, foeAt, foePower, wavesFor, type EliteKind, type Field, type Perk, type Realm, type RelicId, type UnitKind, type UnitStats } from './data.ts';
+import { inlandRealm, FOE_TREES, TACTICS, foeGrowth, growthStep, JARL, BOSS_KITS, bossKit, FOE_KIT, fieldMix, RAID, REALMS, MASS, BATTLE, COUNTERS, CAMPAIGN, CAPTAIN, ELITES, FIELDS, FOES, FORM, GENERAL, GOAL, HUTS, MODE, MODES, MORALE, type BattleMode, type Formation, type GoalKind, MASTERY, MELEE, PERKS, ROUTE, UNITS, WAVES, DIRECT_FIRE, foeTier, foeTiers, foeTierOf, stageMight, treeTier, foeLine, foeAt, foePower, wavesFor, type EliteKind, type Field, type Perk, type Realm, type RelicId, type UnitKind, type UnitStats } from './data.ts';
 import { DIRS, TILE, dist, fromWorld, key, neighbours, rng, toWorld } from './hex.ts';
 import { makeContinentalBattlefield, linked, propAt, steps, walk, type Island, type Tile } from './island.ts';
 import { heroPower, PRISONERS, type Army, type BattleResult } from './army.ts';
@@ -281,7 +281,7 @@ export function hostFor(field: Field, n: number, seed: number, boss = false, eli
 
 /** `host`: the dead as scouted (hostFor); by default drawn from the seed. */
 export function startBattle(island: Island, army: Army, seed: number, boss = false, elite: boolean | EliteKind = false, goal?: GoalKind, host?: Host, mode?: BattleMode): Battle {
-  if (realmOf(army.route) === 'west' && !island.continental) island = makeContinentalBattlefield(island.seed, island.field, mode, boss);
+  if (inlandRealm(realmOf(army.route)) && !island.continental) island = makeContinentalBattlefield(island.seed, island.field, mode, boss, realmOf(army.route) === 'white' ? 'white' : 'west');
   const kind = typeof elite === 'string' ? ELITES[elite] : null;
   const n = routeStage(army.route);
   const { waves, tiers } = host ? structuredClone(host) : hostFor(island.field, hostStage(army.route), seed, boss, elite, goal, realmOf(army.route), growthStep(army.route.chapter, army.route.row), mode);
@@ -726,8 +726,8 @@ function goalStep(b: Battle) {
       const u = addUnit(b, 'enemy', kind, t, false, 0, foePower(kind, tier));
       u.tier = tier;
       place(b, u, u.x + Math.cos(k * 2.4) * 0.4, u.z + Math.sin(k * 2.4) * 0.4);
-      u.rising = b.realm === 'west' ? 0 : 1.2;
-      if (b.realm === 'west') { u.entryAt=i; crew.push(u); }
+      u.rising = inlandRealm(b.realm) ? 0 : 1.2;
+      if (inlandRealm(b.realm)) { u.entryAt=i; crew.push(u); }
       u.facing = Math.atan2(c.x - u.x, c.z - u.z);
       b.events.push({ type: 'rise', id: u.id });
     }
@@ -832,9 +832,9 @@ function bandMarch(b: Battle, u: Unit, dt: number): boolean {
   const men = b.units.filter((o) => o.band === u.band && alive(o));
   const leader = men.find((o) => o.id === band.leader);
   const ashore = men.filter((o) => o.rising <= 0);
-  const disciplined = b.realm === 'west';
+  const disciplined = inlandRealm(b.realm);
   const reach = b.boss ? RAID.bossChargeRange : RAID.chargeRange; // 족장의 군세: the square holds till the living are nearly at its shields
-  if (!leader || (!disciplined && (b.t >= band.until || ashore.some((o) => b.units.some((a) => alive(a) && a.side === 'ally' && d2(a, o) <= reach))))) { breakBand(b, u.band!); return false; }
+  if (!leader || (b.realm === 'white' && b.t > band.until + 15) || (!disciplined && (b.t >= band.until || ashore.some((o) => b.units.some((a) => alive(a) && a.side === 'ally' && d2(a, o) <= reach))))) { breakBand(b, u.band!); return false; }
   // Iron Kingdom: detection and elapsed time do not break ranks. A member may attack
   // from its formation only when it can actually strike; strike() releases that band.
   if (disciplined && u.cd <= 0) {
@@ -887,7 +887,7 @@ function rise(b: Battle) {
     if (!wavePoints(b, b.wave).some(keep)) { b.wave++; b.nextWave = b.t + BATTLE.waveEvery; return; }
   }
   const points = wavePoints(b, b.wave), gi = points[0], g = b.island.graves[gi], c = toWorld(b.island.camp);
-  const inland = b.realm === 'west', boats = b.realm !== 'dead' && !inland, sail = b.goal === 'seal' ? 0 : RAID.sail; // the boats to burn lie at the landings from the start
+  const inland = inlandRealm(b.realm), boats = b.realm !== 'dead' && !inland, sail = b.goal === 'seal' ? 0 : RAID.sail; // the boats to burn lie at the landings from the start
   if (boats) for (const p of points) b.events.push({ type: 'land', grave: p, sail });
   b.waves[b.wave].forEach((kind, n) => {
     const tier = b.tiers[b.wave][n], at = points[n % points.length], i = Math.floor(n / points.length);
@@ -2091,7 +2091,7 @@ function strike(b: Battle, u: Unit, o: Unit) {
     u.bowAimAt = b.t;
   }
   if (u.cd > 0) return;
-  if (b.realm === 'west' && u.side !== o.side) {
+  if ((b.realm === 'west' || (b.realm === 'white' && !shooting(u,o))) && u.side !== o.side) {
     if (u.side === 'enemy' && u.band !== undefined) breakBand(b, u.band);
     if (o.side === 'enemy' && o.band !== undefined) breakBand(b, o.band);
   }
@@ -2373,7 +2373,7 @@ function horn(b: Battle, u: Unit, ships = false) {
   const G = GENERAL, c = toWorld(b.island.camp);
   // a boat comes in at any landing; the general's guard climbs out of the grave nearest it
   const g = ships ? b.island.graves[Math.floor(b.rand() * b.island.graves.length)] : b.island.graves.reduce((best, t) => (d2(u, toWorld(t)) < d2(u, toWorld(best)) ? t : best));
-  const inland = b.realm === 'west', sea = ships && !inland;
+  const inland = inlandRealm(b.realm), sea = ships && !inland;
   genEvent(b, u, sea ? 'ships' : 'horn');
   const crew: Unit[] = [], rearGroup=1000000+b.nextId;
   (ships ? bossKit(u.kind).shipCrew : REALMS[b.realm].guards).forEach((named, i) => {
@@ -2417,15 +2417,26 @@ function callUp(b: Battle, u: Unit) {
 }
 
 
+/** A pike rank has to be local, frontal and supported by two other living pikes.
+ * It is not a passive armour bonus against archers or rear attacks. */
+export function pikeRankSupported(b: Battle, u: Unit, foe: Unit) {
+  if (!UNITS[u.kind].pikeRank || u.stun > 0 || !alive(u)) return false;
+  if (Math.cos(Math.atan2(foe.x-u.x,foe.z-u.z)-u.facing) < .35) return false;
+  return b.units.filter(a=>a!==u && a.side===u.side && alive(a) && a.rising<=0 && a.stun<=0 && UNITS[a.kind].pikeRank && d2(a,u)<=1.8 && Math.cos(a.facing-u.facing)>.3).length>=2;
+}
 /** Damage o. `plain`: burning, or a share taken for someone else: nothing pushes back, blocks or answers it. */
 export function hurt(b: Battle, o: Unit, dmg: number, by: Unit, ranged: boolean, plain = false) {
   const ot = UNITS[o.kind], bt = UNITS[by.kind];
-  if (b.realm === 'west') {
-    if (o.side !== by.side) {
+  if (b.realm === 'west' || b.realm === 'white') {
+    if (o.side !== by.side && (b.realm !== 'white' || !ranged)) {
       if (o.side === 'enemy' && o.band !== undefined) breakBand(b, o.band);
       if (by.side === 'enemy' && by.band !== undefined) breakBand(b, by.band);
     }
   } else if (o.band !== undefined && !(b.boss && ranged)) breakBand(b, o.band); // 북방: a square struck breaks and charges (the jarl's own host takes arrows and keeps its ranks)
+  if (!plain && !ranged && by.side !== o.side) {
+    if (pikeRankSupported(b,by,o)) dmg *= 1.12;
+    if (pikeRankSupported(b,o,by)) dmg *= .82;
+  }
   if (!plain && by.side !== o.side) { // 상성 (COUNTERS): a bane's blow on the dead it beats, the dead's blow on its prey
     const bane = by.side === 'ally' ? COUNTERS[o.kind] : undefined, hunter = by.side === 'enemy' ? COUNTERS[by.kind] : undefined;
     if (bane?.hits(by.kind)) { dmg *= bane.mul; b.events.push({ type: 'counter', id: o.id, word: '상성!' }); }

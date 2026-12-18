@@ -7445,6 +7445,12 @@ html.app #hud:has(#boss-bar:not([hidden])) ~ #toast.battle-toast {
 /* Illustrations, portraits, icons and event artwork never initiate a browser-native drag. */
 img { -webkit-user-drag:none; user-select:none; }
 
+/* 백십자 산간 지도: terrain parchment placeholder until bespoke illustrations arrive. */
+/* Chapter 3: dedicated, original campaign map art for each realm. */
+#map[data-realm="white"] #route.route { background: url("/assets/map/background-white.webp") center / 100% 100% no-repeat, #dfd8b1; }
+#map[data-realm="lion"] #route.route { background: url("/assets/map/background-lion.webp") center / 100% 100% no-repeat, #e8dbb5; }
+#map[data-realm="wolf"] #route.route { background: url("/assets/map/background-wolf.webp") center / 100% 100% no-repeat, #e4dec1; }
+
 /* A compact, always discoverable recovery guide above the reserve roster. */
 .recovery-help { display:flex; width:100%; min-height:28px; padding:3px 7px; margin:0 0 5px; gap:5px 12px; flex-wrap:wrap; justify-content:space-between; align-items:center; font-size:12px; border:1px solid var(--rim); border-radius:5px; color:var(--ink); background:var(--well); }
 .recovery-help small { color:var(--dim); font-size:11px; white-space:nowrap; }
@@ -7452,3 +7458,21 @@ img { -webkit-user-drag:none; user-select:none; }
 .recovery-guide-rows { display:grid; gap:5px; text-align:left; margin:10px 0; }
 .recovery-guide-rows > div { display:flex; align-items:center; justify-content:space-between; gap:12px; padding:7px 9px; border-bottom:1px solid var(--rim); }
 .recovery-guide-rows b { color:var(--hi); white-space:nowrap; }
+
+/* Expedition chronicle: shared parchment and iron UI, independently scrollable. */
+#run-history { width: min(850px, 94vw); max-height: 92dvh; }
+#run-history:not([hidden]) { display: flex; flex-direction: column; }
+.rh-body { min-height: 0; overflow-y: auto; text-align: left; display: flex; flex-direction: column; gap: 8px; padding: 4px 8px; overscroll-behavior: contain; }
+.rh-body > button { text-align: left; white-space: normal; min-height: 38px; }
+.rh-body h2, .rh-body h3, .rh-body p { margin: 3px 0; }
+.rh-empty { padding: 24px 8px; text-align: center; }
+.rh-facts { display: grid; grid-template-columns: repeat(auto-fit, minmax(125px, 1fr)); gap: 5px; }
+.rh-facts span, .rh-body details { padding: 8px; border: 1px solid #91805c66; border-radius: 5px; }
+.rh-body summary { cursor: pointer; }
+.rh-body details[open] > summary { margin-bottom: 8px; }
+.rh-chart { height: 110px; display: flex; align-items: flex-end; gap: 3px; overflow-x: auto; padding-top: 18px; border-bottom: 1px solid #a38b64; }
+.rh-bar { position: relative; flex: 1 0 19px; min-height: 2px; background: #9f8650; border-radius: 2px 2px 0 0; }
+.rh-bar span { position: absolute; bottom: 100%; left: 50%; transform: translateX(-50%); font-size: 10px; }
+.run-clear-message { border: 1px solid #ae9255; border-radius: 5px; padding: 9px; margin: 4px 0 10px; text-align: center; }
+.run-clear-message p { margin: 4px 0; }
+@media (max-height: 550px) { #run-history { max-height: 95dvh; } .rh-body { gap: 5px; } }

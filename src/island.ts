@@ -20,7 +20,7 @@ export interface Island {
   tiles: Map<string, Tile>;
   camp: Tile; // where the army starts
   graves: Tile[]; // where the waves of the dead rise, across the island from the camp
-  bossLair?: 'dead' | 'north' | 'south' | 'west'; // chapter bosses have distinct arenas by realm
+  bossLair?: 'dead' | 'north' | 'south' | 'west' | 'white'; // chapter bosses have distinct arenas by realm
   hillFort?: boolean; // 진지 돌파 on a hill: the foe's position (graves[0]) is the top of the highest ground
 }
 
@@ -31,8 +31,8 @@ const LAIR_LANDING = [7, 10] as const;
 const LAIR_LANDING_SOUTH = [6, 9] as const;
 const LAIR_LANDING_WEST = [8, 11] as const;
 
-export function makeIsland(seed: number, field: Field = 'coast', closeOpening = false, landing = false, mode?: BattleMode, lair?: 'dead' | 'north' | 'south' | 'west'): Island {
-  if (lair === 'west') return makeContinentalBattlefield(seed, field, mode, true);
+export function makeIsland(seed: number, field: Field = 'coast', closeOpening = false, landing = false, mode?: BattleMode, lair?: 'dead' | 'north' | 'south' | 'west' | 'white'): Island {
+  if (lair === 'west' || lair === 'white') return makeContinentalBattlefield(seed, field, mode, true, lair);
   // Authored boss arenas and deliberate high-ground/fortress missions retain their geometry.
   if (lair || mode === 'breach' || mode === 'height') return makeIslandCandidate(seed, field, closeOpening, landing, mode, lair);
   // A single blocking tile must not decide an ordinary encounter. Relocate bad landings first;
@@ -53,7 +53,7 @@ export function makeIsland(seed: number, field: Field = 'coast', closeOpening = 
 }
 
 /** Western battlefields are inland: broad, low rolling country, with room behind the entry points. */
-export function makeContinentalBattlefield(seed: number, field: Field, mode?: BattleMode, boss = false): Island {
+export function makeContinentalBattlefield(seed: number, field: Field, mode?: BattleMode, boss = false, realm: 'west' | 'white' = 'west'): Island {
   const rand = rng(seed), R = BATTLE.islandRadius;
   const dir = Math.floor(rand() * 6), D = DIRS[dir], L = DIRS[(dir + 1) % 6], U = DIRS[(dir + 5) % 6];
   const at = (d: Hex, n: number) => ({ q: d.q * n, r: d.r * n });
@@ -63,6 +63,8 @@ export function makeContinentalBattlefield(seed: number, field: Field, mode?: Ba
     : [at(D, 6), add(at(D, 3), at(L, 3)), add(at(D, 3), at(U, 3))];
   if (mode === 'breach') entries[0] = at(D, 2); // fortified camps belong inland, with room all around
   const hills = [ring(4)[Math.floor(rand() * ring(4).length)], ring(4)[Math.floor(rand() * ring(4).length)]];
+  // Alpine maps have additional scattered rocky ridges without closing the wide approaches.
+  if (realm === 'white' && field !== 'openfield') hills.push(ring(4)[Math.floor(rand()*ring(4).length)],ring(4)[Math.floor(rand()*ring(4).length)]);
   if (mode === 'height') hills.push(home);
   const fort = mode === 'breach' ? entries[0] : null;
   if (fort) hills.push(fort);
@@ -72,9 +74,9 @@ export function makeContinentalBattlefield(seed: number, field: Field, mode?: Ba
     const h = (mode === 'height' && dist(p,home) <= 2) || (fort && dist(p,fort) <= 2) || (!clear && field !== 'openfield' && hills.some(c => dist(c,p) <= 1)) ? 1 : 0;
     tiles.set(key(p), { ...p, continental: true, h, ramp: -1, coast: false, wall: false,
       tree: !clear && rand() < (field === 'forest' ? .14 : .035),
-      rock: !clear && rand() < .025, mud: !clear && field === 'marsh' && rand() < .075 });
+      rock: !clear && rand() < (realm === 'white' ? .065 : .025), mud: !clear && field === 'marsh' && rand() < .075 });
   }
-  return { seed, field, continental: true, tiles, camp: tiles.get(key(home))!, graves: entries.map(g => tiles.get(key(g))!), ...(boss ? { bossLair: 'west' as const } : {}), ...(fort ? { hillFort: true } : {}) };
+  return { seed, field, continental: true, tiles, camp: tiles.get(key(home))!, graves: entries.map(g => tiles.get(key(g))!), ...(boss ? { bossLair: realm } : {}), ...(fort ? { hillFort: true } : {}) };
 }
 
 /** One camera range for every terrain and screen aspect. */

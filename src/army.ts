@@ -1,5 +1,5 @@
 // The player's army between battles: soldiers, heroes, promotions, hiring, who died.
-import { HERO_LOOKS, HERO_NAMES, CAMP, CAMPAIGN, GOAL, HUTS, HERO_LEVEL, REP, type Formation, HERO_PERKS, HIRE, ORIGINS, PEOPLES, isHouse, houseOf, capsAt, PERK_LEVELS, PROMOTIONS, RELICS, RELIC_DROP, RELIC_LIST, UNITS, MASTERY, finalKind, promoteCost, promoteXp, type GoalKind, type HeroKind, type Origin, type Realm, type Perk, type RelicFit, type RelicId, type RelicTier, type UnitKind } from './data.ts';
+import { realmsForChapter, HERO_LOOKS, HERO_NAMES, CAMP, CAMPAIGN, GOAL, HUTS, HERO_LEVEL, REP, type Formation, HERO_PERKS, HIRE, ORIGINS, PEOPLES, isHouse, houseOf, capsAt, PERK_LEVELS, PROMOTIONS, RELICS, RELIC_DROP, RELIC_LIST, UNITS, MASTERY, finalKind, promoteCost, promoteXp, type GoalKind, type HeroKind, type Origin, type Realm, type Perk, type RelicFit, type RelicId, type RelicTier, type UnitKind } from './data.ts';
 import { rng } from './hex.ts';
 import { EQUIPMENT, equipmentTierForRow, rollEquipmentReward, type EquipmentId } from './equipment.ts';
 import { finished, makeRoute, realmOf, type HireSlot, type Place, type Route } from './route.ts';
@@ -9,6 +9,7 @@ export interface Soldier { id: number; kind: UnitKind; xp: number; star?: boolea
 export interface Hero { id: number; name: string; kind: HeroKind; level: number; xp: number; perks: Perk[]; form?: Formation; squad?: number; look?: number; hurt?: boolean; history?: SoldierHistory } // squad: 부대 1..SQUADS, 0 대기 (none: 1부대), as a soldier; look: HERO_LOOKS index (none: 0)
 export interface FallenVeteran { id: number; kind: UnitKind; name: string; nickname?: string; history?: SoldierHistory; island: number }
 export interface Army {
+  runHistory?: import('./runHistory.ts').RunHistory;
   developerMode?: true;
   fallenVeterans?: FallenVeteran[];
   heroes: Hero[];
@@ -260,6 +261,7 @@ export function makeCamp(army: Army, place: Place, choice: 0 | 1): string {
 export const canChoose = (army: Army, place: Place, choice: 0 | 1) =>
   place.type === 'event' && place.stock > 0 && !(place.event === 'refugees' && choice === 0 && (army.gold < 30 || !hasRoom(army)))
   && !(choice === 0 && ((place.event === 'burnt' && (army.gold < 30 || !hasRoom(army))) || (place.event === 'whalers' && (army.gold < 40 || !hasRoom(army))) || (place.event === 'trader' && army.gold < 60)))
+  && !(place.event === 'whiteDeserters' && choice === 0 && (army.gold < 50 || !hasRoom(army)))
   && !(place.event === 'merchant' && (!wares(army, place)[choice] || army.gold < price(wares(army, place)[choice])));
 
 /** A meeting on the road: one of its two choices, once. Returns what happened, for the screen. */
@@ -269,6 +271,7 @@ export function meet(army: Army, place: Place, choice: 0 | 1): string {
   const g = (n: number) => { const v = Math.round(n * (owns(army, 'shell') ? 1.3 : 1)); army.gold += v; return `금 +${v}`; }; // 순례자의 조가비: a little more from every meeting
   const x = (n: number) => Math.round(n * (owns(army, 'shell') ? 1.3 : 1));
   switch (place.event!) {
+    case 'whiteSmith':
     case 'armory': {
       if (choice === 1) return g(45);
       // the most seasoned soldier who can still be promoted, readied for it
@@ -276,6 +279,12 @@ export function meet(army: Army, place: Place, choice: 0 | 1): string {
       if (!s) return `승급할 병사 없음 · 고철 판매 ${g(45)}`;
       s.xp = Math.max(s.xp, promoteXp(s.kind));
       return `${UNITS[s.kind].name} 1명 즉시 승급 가능`;
+    }
+    case 'whiteDeserters': {
+      if (choice === 1) { for (const s of army.soldiers) s.xp += x(15); return `병사 모두 경험치 +${x(15)}`; }
+      army.gold -= 50;
+      addRecruit(army, 'alpineRetainer');
+      return '은고개 미늘창 종사 영입';
     }
     case 'refugees': {
       if (choice === 1) { for (const s of army.soldiers) s.xp += x(10); return `병사 모두 경험치 +${x(10)}`; }
@@ -316,10 +325,11 @@ export function meet(army: Army, place: Place, choice: 0 | 1): string {
       const ups = army.heroes.filter((h) => gainXp(h, x(50)));
       return `장수 경험치 +${x(50)}${ups.length ? ` · ${ups.map((h) => `${h.name} 레벨 ${h.level}`).join(', ')}` : ''}`;
     }
+    case 'whitePass':
     case 'ice': {
       if (choice === 1) return g(20);
       for (const s of army.soldiers) s.xp += x(25);
-      return `병사 모두 경험치 +${x(25)}${army.rand() < 0.5 ? ` · 얼음이 깨짐: ${injure(army)}` : ' · 무사히 건넘'}`;
+      return `병사 모두 경험치 +${x(25)}${army.rand() < 0.5 ? ` · ${place.event === 'ice' ? '얼음이 깨짐' : '낙석'}: ${injure(army)}` : ' · 무사히 건넘'}`;
     }
     case 'whalers': {
       if (choice === 1) return g(55);
@@ -462,7 +472,7 @@ export function enableDeveloperArmy(army: Army): Army {
 export const goldText = (army: Army) => army.developerMode ? '∞' : String(army.gold);
 /** Jump to the existing realm's actual encounter data at the requested chapter difficulty. */
 export function developerChapter(army: Army, chapter: number, realm: Realm) {
-  if (!army.developerMode || ![1, 2, 3].includes(chapter) || (chapter === 1 ? realm !== 'dead' : realm === 'dead')) throw new Error('invalid developer chapter');
+  if (!army.developerMode || ![1, 2, 3].includes(chapter) || !realmsForChapter(chapter).includes(realm)) throw new Error('invalid developer chapter');
   army.route = makeRoute(army.seed, chapter, realm);
   army.offer = undefined;
   fillMuster(army);
@@ -554,6 +564,7 @@ const SOLDIER_NAMES: Record<Origin, readonly string[]> = {
   forest: ['실렌','리안','아렌','네리스','엘란','페린','로이','이벨','린드','아르벨','타린','레일','니렌','세린','알윈','시온','에일','마엘','에렌','로빈','에스린','일렌','다엘','테린'],
   noble: ['하콘','에이릭','스벤','라그나르','토르스텐','오라브','비다르','요룬','시구르','하랄','롤프','비요른','아르네','크누트','할바르','군나르','레스벤','스티그','헬기','핀','마그누스','레이다르','토르핀','케틸'],
   crescent: ['자히르','라심','카심','나딤','사미르','라피크','자이드','마지드','타리크','파리스','하딤','카림','나시르','하산','아지즈','살림','바시르','아민','라얀','사딕','무라드','이마드','할림','하킴'],
+  alpine: ['루츠','엘리아스','하인츠','에른스트','루디','요한','울리히','베른트','콘라트','펠릭스','레오폴트','발터','오스카','루카스','루돌프','세베린','카스파르','마티아스','프란츠','니클라우스','안톤','브루노','로렌츠','에밀'],
   citadel: ['알브릭','로데릭','오트마르','게르하르트','에른스트','볼프람','디트릭','하르트만','콘라트','루드비히','오스발트','건터','프리드릭','하인릭','아르민','브루노','발터','리히트','카스파르','슈테판','에버하르트','레온하르트','루퍼트','막시밀'],
 };
 export const soldierLabel = (s: Pick<Soldier, 'kind' | 'name' | 'nickname'>): string =>

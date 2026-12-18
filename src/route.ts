@@ -1,6 +1,6 @@
 // The route map of a chapter: paths that branch and meet across a grid of steps, left to right, ending at the general.
 // Pick one of the linked places in the next step. Pure.
-import { REALM_ELITES, REALM_EVENTS, FIELD_LIST, FOES, GOAL, GOAL_LIST, LATER_REALMS, MODE, MODE_LIST, ROUTE, type BattleMode, type Realm, type EliteKind, type EventId, type Field, type GoalKind, type Origin, type RelicId, type UnitKind } from './data.ts';
+import { REALM_ELITES, REALM_EVENTS, FIELD_LIST, FOES, GOAL, GOAL_LIST, realmsForChapter, MODE, MODE_LIST, ROUTE, type BattleMode, type Realm, type EliteKind, type EventId, type Field, type GoalKind, type Origin, type RelicId, type UnitKind } from './data.ts';
 import { rng } from './hex.ts';
 import { EQUIPMENT, EQUIPMENT_LIST, equipmentTierForRow, type EquipmentId } from './equipment.ts';
 
@@ -27,17 +27,19 @@ export const hostStage = (route: Pick<Route, 'chapter' | 'row'>): number => {
   const local = n - (route.chapter - 1) * ROUTE.pace;
   // The first landing is a scouting fight: ease its stage by one, then catch up smoothly over the next map step.
   const openingEase = Math.max(0, 2 - local);
-  return FOES.laterFrom + Math.max(0, local - 1) * FOES.laterStep - openingEase;
+  return FOES.laterFrom + Math.max(0, local - 1) * FOES.laterStep - openingEase + Math.max(0, route.chapter - 2) * .4;
 };
 export const realmOf = (route: Pick<Route, 'realm'>): Realm => route.realm ?? 'dead';
 /** The realm of a chapter: the dead first, then one drawn from the later ones (its own draw, so chapter one's map never changes). */
-export const drawRealm = (seed: number, chapter: number): Realm =>
-  chapter <= 1 ? 'dead' : LATER_REALMS[Math.floor(rng(seed * 131 + chapter * 17)() * LATER_REALMS.length)];
+export const drawRealm = (seed: number, chapter: number): Realm => {
+  const pool = realmsForChapter(chapter);
+  return pool[Math.floor(rng(seed * 131 + chapter * 17)() * pool.length)];
+};
 
 const ORIGIN_LIST: Origin[] = ['coast', 'mountain', 'forest'];
 
 export function makeRoute(seed: number, chapter: number, selectedRealm?: Realm): Route {
-  const rand = rng(seed * 7919 + chapter), realm = chapter === 1 ? 'dead' : selectedRealm && LATER_REALMS.includes(selectedRealm) ? selectedRealm : drawRealm(seed, chapter);
+  const rand = rng(seed * 7919 + chapter), realm = chapter === 1 ? 'dead' : selectedRealm && realmsForChapter(chapter).includes(selectedRealm) ? selectedRealm : drawRealm(seed, chapter);
   const EVENT_LIST = REALM_EVENTS[realm], ELITE_LIST = REALM_ELITES[realm];
   const steps = ROUTE.rows - 1; // the last row is the general alone
   // Several walkers cross the grid; each step goes up, across or down a lane without crossing an earlier path.

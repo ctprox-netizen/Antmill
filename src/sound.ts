@@ -15,8 +15,12 @@ const MAP_TRACKS: Record<Realm, string> = {
   north: 'Frozen fjord path.mp3',
   south: 'Caravan of the Southern Wind.mp3',
   west: 'Iron Banner March.mp3',
+  white: 'Alpine Passes.mp3',
 };
-const XBOWS = new Set(['crossbow', 'arbalest', 'repeater', 'heroXbow', 'ironRetainer', 'ironOathguard', 'ironHouseGuard']);
+// Alpine Passes is -17.8 LUFS versus the former west track at -14.3 LUFS.
+// +2.9 dB brings them close while leaving peak headroom and preserving the shared music slider.
+const MAP_TRACK_GAIN: Partial<Record<Realm, number>> = { white: 1.4 };
+const XBOWS = new Set(['crossbow', 'arbalest', 'repeater', 'heroXbow', 'ironRetainer', 'ironOathguard', 'ironHouseGuard','whiteXbow','whitePavise','whiteVeteranXbow']);
 /** The menu sounds: a plain press, a menu opening and closing, a choice made, a step back, a refusal, a tab, a thing picked. */
 export type UiSound = 'click' | 'open' | 'close' | 'ok' | 'cancel' | 'error' | 'tab' | 'item';
 const UI_SOUNDS: UiSound[] = ['click', 'open', 'close', 'ok', 'cancel', 'error', 'tab', 'item'];
@@ -27,7 +31,7 @@ const BATTLE: Record<string, number> = { sword: 2, spear: 3, great: 3, bow: 1, t
 const VOICE_FORMS = ['base', 'square', 'wideSquare', 'wedge'] as const;
 const VOICE_VOL = 0.9, VOICE_GAP = 0.15; // the clips are evened to one level a little over the battle; a short rest after each
 const BUSY = 3, TAKE_GAP = 0.25; // a melee of thirty is three blades heard, each sound at most four times a second
-const THRUST = new Set(['spear', 'pike']), GREAT = new Set(['greatsword', 'bigaxe']), BOWS = new Set(['bow', 'longbow']), THROWN = new Set(['javelins', 'axes']);
+const THRUST = new Set(['spear', 'pike']), GREAT = new Set(['greatsword', 'bigaxe','halberd']), BOWS = new Set(['bow', 'longbow']), THROWN = new Set(['javelins', 'axes']);
 
 export class Sound {
   private ctx: AudioContext | null = null;
@@ -168,7 +172,7 @@ export class Sound {
   private startMapLoop(realm: Realm) {
     if (!this.ctx || !this.bus.map) return;
     if (this.mapActive?.realm === realm) {
-      this.rampGain(this.mapActive.gain, 1, 1.8);
+      this.rampGain(this.mapActive.gain, MAP_TRACK_GAIN[realm] ?? 1, 1.8);
       return;
     }
     const buffer = this.mapBuffers.get(realm);
@@ -182,7 +186,7 @@ export class Sound {
     source.connect(gain).connect(this.bus.map);
     source.start();
     this.mapActive = { realm, source, gain };
-    this.rampGain(gain, 1, 1.8);
+    this.rampGain(gain, MAP_TRACK_GAIN[realm] ?? 1, 1.8);
     if (previous) {
       this.rampGain(previous.gain, 0, 1.8);
       try { previous.source.stop(this.ctx.currentTime + 1.85); } catch { /* already stopped */ }
