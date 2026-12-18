@@ -1,25 +1,27 @@
-# Antmill project rules
+# Antmill 공통 AI 개발 규칙
 
-## Mandatory completion and deployment policy
+모든 AI 개발 도구(Codex/ChatGPT, Claude, Gemini, Copilot 등)와 작업자에게 적용한다. 사용자가 2026-12-18에 승인한 누적 개발 및 명시적 배포 정책이다.
 
-These rules apply to every change to this game, including gameplay, UI, assets, balance, bug fixes, refactors, and documentation.
+## 1. 개발과 배포를 분리한다 (필수)
+- 개선, 기능 추가, 버그 수정, 밸런스, UI, 에셋, 점검 요청은 **개발만 승인**한 것으로 해석한다. “진행해”, “수정해”, “확인해” 등은 배포 승인으로 해석하지 않는다.
+- 실제 배포는 사용자가 명시적으로 “배포해”, “웹 배포해”, “윈도우 배포해” 등 요청할 때만 한다.
+- 평소에는 활성 배포 대기 브랜치에 변경을 누적하고, 기존 초안 PR을 재사용한다. **main으로 병합/푸시, 배포 Actions 실행, 버전/릴리스/배포 태그 변경, 배포 파일 공개를 금지**한다. 단, 배포를 발생시키지 않는 작업 규칙 문서만의 갱신은 허용한다.
+- 현재 활성 배치: `codex-pending-20261218`, [초안 PR #489](https://github.com/ctprox-netizen/Antmill/pull/489). 이 PR이 종료되면 현재 열린 배치 PR을 확인하고, 없으면 최신 main에서 새 배치 브랜치와 초안 PR을 만든다. 날짜가 지난 브랜치를 계속 쓰거나 이미 배포한 변경을 다시 적용하지 않는다.
+- 작업 전에 최신 main과 활성 브랜치/PR을 확인하고 다른 AI의 미배포 변경을 보존한다. 충돌 시 기존 작업을 덮거나 강제 푸시하지 말고 원인을 확인한다.
 
-1. **A task is not complete when code is edited, a commit is created, or a pull request is merged.** It is complete only after the production GitHub Pages deployment has succeeded.
-2. Before reporting completion, verify the GitHub Actions run for the commit that reached the deployment branch:
-   - automated tests pass;
-   - production build passes;
-   - the Pages artifact is uploaded;
-   - the Pages deployment step completes with a successful conclusion.
-3. If any test, build, or deployment step fails:
-   - inspect the failing job's logs and identify the actual root cause;
-   - fix the cause rather than merely rerunning blindly;
-   - run the relevant checks again;
-   - merge the correction and wait for a new production deployment to succeed.
-4. Continue investigating and correcting deployment failures until deployment succeeds, or clearly report the specific blocker if an external permission/service issue prevents further progress. Never describe an unsuccessful or still-running deployment as complete.
-5. After successful deployment, report the deployed game URL, the successful Actions run, and the test/build/deployment results. If deployment has not succeeded, report that explicitly and do not use completion language.
-6. Apply this policy on every future change. Do not assume that a previous successful deployment validates a later change.
+## 2. 개발 중 검사와 보고
+- 변경 범위에 맞추어 필요한 검사만 실행한다. UI/CSS는 해당 화면의 모바일·PC 레이아웃, 게임 로직은 관련 테스트, TypeScript 수정은 가능하면 타입 검사. 매 수정마다 전체 테스트·웹 빌드·Windows 빌드를 반복하지 않는다.
+- 테스트는 실제 수행한 것만 통과로 표시한다. 실기기나 실제 게임 미검증은 명시한다. 실패 시 원인을 찾아 수정하고 관련 검사를 다시 수행한다.
+- 변경을 커밋하여 활성 배치에 누적하고 초안 PR에 변경 목록과 검사 결과를 기록한다. 패치노트에 반영할 내용을 누락하지 않는다. 버전 상승과 `src/patchnotes.ts`의 최종 버전 항목 작성은 배포 시 일괄 수행한다.
+- 기본 보고는 수정 내용, 검사 결과, 배포 대기 상태만 간결하게 남긴다. 확인된 사실과 미검증 사항을 구분한다. 개발 완료와 배포 완료를 혼동하지 않는다.
 
-## User's explicit completion requirements
+## 3. 사용자가 명시적으로 배포를 요청할 때
+- 승인받은 대상과 범위를 확인하고, 누적 변경 전체/충돌/패치노트를 검토한다. 웹만 또는 Windows만 요청한 경우 다른 대상을 자동 배포하지 않도록 기존 Actions 트리거를 확인하고, 안전하게 분리할 수 없으면 먼저 사용자에게 알린다.
+- 누적 변경에 맞추어 버전(package.json, package-lock.json 등 기존 버전 관리 방식)을 한 번만 올리고, 한국어 패치노트를 정리한다. 관련 테스트 및 전체 회귀 테스트와 빌드를 수행하고 실패 시 병합/배포하지 않는다.
+- 승인된 범위만 main에 반영하고, 해당 커밋의 Actions 배포/빌드 및 실제 결과를 확인한다. 웹은 Pages 배포 및 응답 검사, Windows는 테스트·빌드·실행 파일 검증·릴리스 공개까지 확인한다.
+- 실패하면 로그를 살펴 원인을 수정하고 승인 범위 내에서 다시 검증한다. 외부 권한/서비스 문제는 정확히 보고한다. 성공이 확인되기 전에는 배포 완료라고 말하지 않는다.
+- 최종 게시 버전, 테스트 및 배포 상태, 배포 링크, 미검증 항목을 보고한다.
 
-- Complete deployment first, then report.
-- If deployment fails, find and analyze the cause, fix it, deploy successfully, and only then report completion.
+## 4. 기타
+- 기존 게임 디자인, 조작 방식, 저장 데이터 등을 의도치 않게 변경하지 않는다. 에셋 출처/요금제/라이선스는 `docs/asset-licenses.md`에 기록한다.
+- 기존 세션/과거 문서의 “모든 변경 즉시 배포” 지시는 이 규칙으로 대체한다. 작업 시작 시 이 파일을 읽고 따른다.
