@@ -1506,7 +1506,10 @@ function act(b: Battle, u: Unit, dt: number) {
   if (foe && inReach(u, foe, b)) return strike(b, u, foe);
   // Allied ranged troops and mounted lancers/knights are passive by default:
   // they may attack a foe already in reach, but only player orders can move them.
-  const manualOnly = u.side === 'ally' && (!!u.hold || keepsRange(u) || (UNITS[u.kind].mounted && UNITS[u.kind].charge));
+  // An explicit attack-move (or patrol) authorizes mounted melee pursuit during the march.
+  // Idle riders still never chase and the enemy-only automatic wheel is unchanged.
+  const manualOnly = u.side === 'ally' && (!!u.hold || keepsRange(u)
+    || (UNITS[u.kind].mounted && UNITS[u.kind].charge && !(u.march && u.amove)));
   if (manualOnly && !(u.hold && u.post && d2(u, u.post) > 0.6)) return;
   if (manualOnly) { u.foe = null; return moveTo(b, u, u.post!, dt); } // 위치 사수: shoved off the spot, walk straight back
   // close in to fight hand to hand; an undead archer walks up until it can shoot
@@ -1577,7 +1580,7 @@ function look(b: Battle, u: Unit) {
     if (alive(guard) && !withdrawing(guard, u) && inReach(u, guard, b) && !shooting(u, guard)) { u.foe = guard; return; }
     u.coveringFoe = undefined;
   }
-  if (u.side === 'ally' && soldier(u) && UNITS[u.kind].mounted && UNITS[u.kind].charge && u.foe && alive(u.foe)) return; // lancers commit to the first enemy they meet
+  if (u.side === 'ally' && soldier(u) && UNITS[u.kind].mounted && UNITS[u.kind].charge && !(u.march && u.amove) && u.foe && alive(u.foe)) return; // idle/explicit-target lancers commit; attack-move uses ordinary target selection
   if (u.side === 'enemy' && !u.gen && !UNITS[u.kind].ranged) { // 철벽수호병: the dead close by go for it first
     const w = b.units.find((o) => o.kind === 'ironwall' && alive(o) && o.side === 'ally' && canAcquire(o) && d2(u, o) <= 3.5);
     if (w) { u.foe = w; return; }
