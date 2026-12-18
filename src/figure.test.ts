@@ -34,6 +34,10 @@ test('contact consumes the anticipated move without replaying the wind-up; previ
   assert.equal(f.busy, contact);
   for (let i = 0; i < 60; i++) f.update(.016, false);
   assert.equal(f.attackStyle, null);
+  f.prepare(.08, false);
+  f.cancelPreparation();
+  for (let i = 0; i < 30; i++) f.update(.016, true);
+  assert.equal(f.attackStyle, null);
   f.attack();
   assert.ok(f.busy > contact);
   f.dispose();
