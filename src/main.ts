@@ -123,7 +123,7 @@ const assets = await loadAssets((d, n) => ($('load-pct').textContent = `${Math.r
 const view = new View(canvas, assets, $('bars'));
 view.audioOut = () => sfx.battleOut;
 const preview = new Preview($<HTMLCanvasElement>('preview'));
-const titleMotion = new TitleMotion($('title'), `${import.meta.env.BASE_URL}assets/ui/main_menu.webp`);
+const titleMotion = new TitleMotion($('title'), `${import.meta.env.BASE_URL}assets/ui/title-live/still.webp`);
 let codexDetailClose: (() => void) | null = null;
 $('loading').hidden = true;
 addEventListener('resize', () => view.resize());
@@ -348,6 +348,13 @@ let panSpeed = Math.min(2.5, Math.max(0.3, Number(localStorage.getItem('isles-pa
   r.value = String(Math.round(panSpeed * 100)); show();
   r.oninput = () => { panSpeed = Number(r.value) / 100; show(); try { localStorage.setItem('isles-pan', String(panSpeed)); } catch { /* this visit only */ } };
 }
+const terrainAidInput = $<HTMLInputElement>('terrain-aid');
+terrainAidInput.checked = localStorage.getItem('isles-terrain-aid') === '1';
+view.setTerrainAid(terrainAidInput.checked);
+terrainAidInput.onchange = () => {
+  view.setTerrainAid(terrainAidInput.checked);
+  try { localStorage.setItem('isles-terrain-aid', terrainAidInput.checked ? '1' : '0'); } catch { /* this visit only */ }
+};
 const alwaysConfineInput = $<HTMLInputElement>('always-confine');
 let alwaysConfine = localStorage.getItem('isles-always-confine') === '1';
 alwaysConfineInput.checked = alwaysConfine;
@@ -937,7 +944,8 @@ function traitsOf(k: UnitKind): string[] {
   const st = UNITS[k], out: string[] = [];
   if (st.shield !== undefined) out.push(`방패: 화살·투척 피해 ${Math.round(st.shield * 100)}%`);
   if (st.guard) out.push(`방패 막기: 근접 피해 ${Math.round(st.guard * 100)}%`);
-  if (st.pierce) out.push(`${st.origin === 'noble' ? '철퇴' : '관통'}: 방어력 ${Math.round(st.pierce * 100)}% 무시`);
+  if (st.meleePierce !== undefined) out.push(`사격 관통: ${Math.round((st.pierce ?? 0)*100)}% · 근접 관통: ${Math.round(st.meleePierce*100)}%`);
+  else if (st.pierce) out.push(`${st.origin === 'noble' ? '철퇴' : '관통'}: 방어력 ${Math.round(st.pierce * 100)}% 무시`);
   if (st.trueAim) out.push('회피 무시');
   if (st.shieldBreak) out.push(`방패 깨기: 방패 든 적에 ×${st.shieldBreak}`);
   if (st.cleave) out.push(`휩쓸기: 옆의 적 ${st.cleave}명까지 60%`);
@@ -3329,7 +3337,7 @@ function command(x: number, y: number, mode?: Aim, later = false) {
     return true;
   }
   // Invalid terrain is not a new order: keep any existing queued orders intact.
-  if (foe) { clearQueue(battle, [...view.selected]); attack(battle, [...view.selected], foe); view.showMarker(foe.x, foe.z, foe); lastGround.t = -1e9; }
+  if (foe) { view.clearOrderPath(); clearQueue(battle, [...view.selected]); attack(battle, [...view.selected], foe); view.showMarker(foe.x, foe.z, foe); lastGround.t = -1e9; }
   else {
     const hit = view.pick(x, y);
     if (!hit) return false;
@@ -3339,6 +3347,7 @@ function command(x: number, y: number, mode?: Aim, later = false) {
     matchPace(battle, [...view.selected], paceOn);
     order(battle, [...view.selected], hit, false, fight, mode === 'patrol');
     view.showMarker(hit.x, hit.z, undefined, !fight);
+    view.showOrderPath();
   }
   coachSaw.ordered = true;
   ripple(x, y, foe ? 'foe' : '');
@@ -3352,6 +3361,7 @@ function lineCommand(x0: number, y0: number, x1: number, y1: number, later = fal
   clearQueue(battle, [...view.selected]);
   matchPace(battle, [...view.selected], paceOn);
   lineOrder(battle, [...view.selected], a, c);
+  view.showOrderPath();
   view.showMarker((a.x + c.x) / 2, (a.z + c.z) / 2, undefined, true);
   coachSaw.ordered = true;
   ripple(x0, y0, ''); ripple(x1, y1, '');
@@ -3551,6 +3561,7 @@ addEventListener('keydown', (e) => {
   else if (k === 's') stopSelected();
   else if (k === 'q') view.rotate(-1);
   else if (k === 'e') view.rotate(1);
+  else if (k === 't') { terrainAidInput.checked = !terrainAidInput.checked; terrainAidInput.onchange?.(e); }
   else if (k === 'h') toggleHold();
   else if (k === 'g') togglePace();
   else if (k === 'l' && !lockBtn.hidden) lockBtn.click(); // 마우스 가두기 (전체화면 + 잠금) 켜기/끄기
@@ -3784,7 +3795,7 @@ function stopSelected() {
   const ids = allies().filter((u) => view.selected.has(u.id)).map((u) => u.id);
   if (!ids.length) { sfx.ui('error'); toast('먼저 아군을 고르세요'); return; }
   const wasHolding = battle.units.some((u) => ids.includes(u.id) && u.hold);
-  clearQueue(battle, ids); stop(battle, ids);
+  clearQueue(battle, ids); stop(battle, ids); view.clearOrderPath();
   updateHud();
   toast(`${ids.length}명 정지${wasHolding ? ' · 사수 해제' : ''}`);
 }

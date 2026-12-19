@@ -35,6 +35,7 @@ export interface Unit {
   home?: { x: number; z: number }; // where a marked shaman waits
   huntGrave?: number; // 주술사 사냥: the grave a marked shaman keeps
   queue?: Plan[]; // 명령 예약 (Shift): orders to take up one after another, each once the one before is done
+  guardRole?: 'reserve' | 'sortie' | 'screen' | 'shooter';
   guard?: boolean; // 진지 돌파: a defender at its post (home), stirring only when the living come close
   band?: number; // 북방: the wave whose square it marches in, while the square holds
   slot?: { f: number; s: number }; // its place in that square: ahead (f) and to the side (s) of the square's centre front
@@ -188,6 +189,7 @@ export interface Battle {
   hunt?: boolean; // a skirmish (the title screen): one host each, and both sides seek the other out to the last
   goal?: GoalKind; // a goal island: won by its own task, not by putting down every wave
   mode?: BattleMode; // 전투 유형 of an ordinary fight
+  fortThreat?: { attacker: Unit; until: number }; // recent ranged hit on the garrison
   flag?: { x: number; z: number; tile: Tile; held: number }; // 진지 돌파: the defenders' banner, and how long it has been stood on
   cart?: { path: { x: number; z: number }[]; i: number }; // 호송: the cart's road and the next point on it (the cart itself is b.shrine)
   props?: { x: number; z: number; r: number; kind: 'stakes' | 'corner' | 'gate' | 'post' | 'crate' | 'barrel'; turn: number }[]; // 진지 돌파: the palisade and stores round the banner (solid)
@@ -567,7 +569,19 @@ function setMode(b: Battle, mode: BattleMode) {
       u.facing = Math.atan2(Math.cos(a), Math.sin(a)); // looking out
     }));
     if (chief) { place(b, chief, f.x - dx * 0.45, f.z - dz * 0.45); chief.facing = Math.atan2(dx, dz); }
-    for (const u of units) { u.home = { x: u.x, z: u.z }; u.guard = true; }
+    for (const u of units) {
+      u.home = { x: u.x, z: u.z }; u.guard = true;
+      u.guardRole = u === chief ? 'reserve' : UNITS[u.kind].ranged ? 'shooter' : 'reserve';
+    }
+    // Keep the chief and most melee defenders on the flag. A mobile detachment
+    // makes long-range attrition risky; a shield screen moves only a few paces.
+    const foot = units.filter(u => u !== chief && !UNITS[u.kind].ranged);
+    const raid = [...foot].sort((a,b) => UNITS[b.kind].speed - UNITS[a.kind].speed || a.id-b.id);
+    const n = Math.min(raid.length, Math.max(1, Math.floor(foot.length / 3)));
+    raid.slice(0,n).forEach(u => u.guardRole = 'sortie');
+    if (units.length === 1) units[0].guardRole = UNITS[units[0].kind].ranged ? 'shooter' : 'sortie';
+    const screens = raid.slice(n).filter(u => UNITS[u.kind].shield !== undefined);
+    screens.slice(0, Math.floor(foot.length / 3)).forEach(u => u.guardRole = 'screen');
     // the position dressed: palisade sections in an arc across the front, an open gate in the middle (only its two posts are solid), corners at the ends, stores piled at the sides
     b.props = [];
     const at = (deg: number, r = MODE.stakeRing) => { const a = front0 + (deg * Math.PI) / 180; return { a, x: f.x + Math.cos(a) * r, z: f.z + Math.sin(a) * r }; };
@@ -1439,18 +1453,13 @@ function act(b: Battle, u: Unit, dt: number) {
   if (u.gen && general(b, u, dt)) return;
   if (u.band !== undefined && bandMarch(b, u, dt)) return; // 북방: still in its square
   if (u.kind === 'shaman') callUp(b, u);
-  // 주술사 사냥: a marked shaman keeps back by its grave unless the living come close
-  // 진지 돌파: a defender holds its post till the living come close (or one of them shoots it from not far off); a shooter there looses at what it can reach
-  const stir = u.guard ? MODE.holdReach : GOAL.huntHome;
-  if (u.home && !b.units.some((o) => alive(o) && o.side === 'ally' && (d2(u, o) <= stir || (u.guard && o === u.grudge && d2(u.home!, o) <= stir * 1.6)))) {
-    if (u.guard && UNITS[u.kind].ranged) {
-      if (u.think <= 0) { u.think = 0.3; look(b, u); }
-      const f = u.foe && alive(u.foe) ? u.foe : null;
-      if (f && d2(u, u.home) < 0.8 && inReach(u, f, b)) return strike(b, u, f);
-    }
-    if (u.wheelPhase) endEnemyWheel(b,u,true);
+  // Garrison response: only a detachment may leave the flag under ranged
+  // pressure. Keep its mission independent of ordinary post-engagement pursuit.
+  if (u.guard && u.home && fortResponse(b,u,dt)) return;
+  // A marked shaman still keeps its original post/activation rules.
+  if (!u.guard && u.home && !b.units.some(o => alive(o) && o.side === 'ally' && d2(u,o) <= GOAL.huntHome)) {
     u.foe = null;
-    if (d2(u, u.home) > 0.5) moveTo(b, u, u.home, dt);
+    if (d2(u,u.home) > .5) moveTo(b,u,u.home,dt);
     return;
   }
   if (rearCommand(b,u,dt)) return;
@@ -1606,6 +1615,39 @@ function targetScore(b: Battle, u: Unit, o: Unit, d: number, anchor: { x: number
     }
   }
   return score;
+}
+
+/** Garrison-only behavior. Reserve units may fight locally, but never join
+ * a long-range sortie. The shared threat expires even if the attacker lives. */
+function fortResponse(b: Battle, u: Unit, dt: number): boolean {
+  const home = u.home!, flag = b.flag ?? home;
+  const threat = b.fortThreat;
+  const attacker = threat && threat.until > b.t && alive(threat.attacker)
+    && d2(flag, threat.attacker) <= MODE.sortieReach ? threat.attacker : null;
+  const role = u.guardRole ?? 'reserve';
+  const local = b.units.some(o => alive(o) && o.side === 'ally' && d2(home,o) <= MODE.holdReach);
+  const fire = b.units.find(o => alive(o) && o.side === 'ally' && inReach(u,o,b));
+  if (fire) { u.foe = fire; strike(b,u,fire); return true; }
+  if (local && d2(u,home) <= MODE.holdReach) return false;
+  if (attacker && (role === 'sortie' || role === 'shooter')) {
+    const cap = role === 'sortie' ? MODE.sortieReach : MODE.holdReach;
+    if (d2(u,home) < cap) {
+      u.foe = attacker;
+      moveTo(b,u,attacker,dt);
+      return true;
+    }
+  }
+  if (attacker && role === 'screen') {
+    const d = d2(home,attacker) || 1;
+    const p = {x:home.x+(attacker.x-home.x)/d*MODE.screenReach,z:home.z+(attacker.z-home.z)/d*MODE.screenReach};
+    // Do not order a shield screen off the terrain or over an impassable edge.
+    const t = tileAt(b,p.x,p.z);
+    if (t && !t.wall && d2(u,p) > .4) { u.foe = null; moveTo(b,u,p,dt); return true; }
+    if (t && !t.wall) { u.foe = null; return true; }
+  }
+  u.foe = null;
+  if (d2(u,home) > .5) moveTo(b,u,home,dt);
+  return true;
 }
 
 /** A direct move away from this enemy, not an attack-move or a sideways reposition. */
@@ -2542,15 +2584,23 @@ export function hurt(b: Battle, o: Unit, dmg: number, by: Unit, ranged: boolean,
     if (bane?.hits(by.kind)) { dmg *= bane.mul; b.events.push({ type: 'counter', id: o.id, word: '상성!' }); }
     if (hunter?.preys?.(o.kind)) dmg *= hunter.preyMul ?? 1;
   }
-  const pierce = has(by, 'bodkin') || by.bare ? 1 : Math.max(Math.min(1, (bt.pierce ?? 0) + (by.gearPierce ?? 0)), has(by, 'armorSplit') ? 0.4 : 0, !ranged && soldier(by) && rel(b, 'hammer') ? 0.25 : 0);
+  const pierce = has(by, 'bodkin') || by.bare ? 1 : Math.max(Math.min(1, ((!ranged ? bt.meleePierce ?? bt.pierce : bt.pierce) ?? 0) + (by.gearPierce ?? 0)), has(by, 'armorSplit') ? 0.4 : 0, !ranged && soldier(by) && rel(b, 'hammer') ? 0.25 : 0);
   // 방패 밀집: wall-bearers shoulder to shoulder are the harder to get through
   const locked = ot.wall ? Math.min(FOE_KIT.wallMax, b.units.filter((w) => w !== o && w.side === o.side && UNITS[w.kind].wall && alive(w) && d2(w, o) <= FOE_KIT.wallReach).length) : 0;
   if (!plain) dmg = Math.max(dmg * BATTLE.defFloor, dmg - (defOf(o) + locked) * (1 - pierce)); // 방어력: off every blow, a small one most of all
   if (ranged && !has(by, 'bodkin')) dmg *= (ot.shield ?? 1) * (o.gearShield ?? 1);
   if (ranged) o.grudge = by;
   if (ranged && o.tile.tree) dmg *= BATTLE.treeCover;
+  if (ranged && o.guard && b.mode === 'breach' && o.side !== by.side) {
+    const dx = by.x-o.x, dz = by.z-o.z, d = Math.hypot(dx,dz);
+    if (d > .2 && b.units.some(w => {
+      if (w === o || !alive(w) || w.side !== o.side || w.guardRole !== 'screen') return false;
+      const x=w.x-o.x,z=w.z-o.z,len=Math.hypot(x,z);
+      return len > .1 && len <= 1.8 && (x*dx+z*dz)/(len*d) > .8;
+    })) dmg *= .8;
+  }
   if (ranged && (o.wallUntil ?? 0) > b.t) dmg *= JARL.wallCut; // 족장 방패벽, 모래바람 // the trees take some of the arrows
-  if (!ranged && ot.shield) {
+  if ((!ranged || by.kind === 'axethrower') && ot.shield !== undefined) {
     const k = bt.shieldBreak ?? (has(by, 'armorSplit') ? 1.5 : 1);
     dmg *= k;
     if (k > 1 && by.side === 'ally') b.events.push({ type: 'counter', id: o.id, word: '방패 깨기' });
@@ -2597,6 +2647,8 @@ export function hurt(b: Battle, o: Unit, dmg: number, by: Unit, ranged: boolean,
     o.foe = o.coveringFoe = by;
     o.think = 0;
   }
+  if (dmg > 0 && ranged && o.guard && o.side === 'enemy' && by.side === 'ally' && b.mode === 'breach')
+    b.fortThreat = { attacker: by, until: b.t + MODE.sortieTime };
   o.hp -= dmg;
   b.events.push({ type: 'hit', id: o.id, by: by.id, dmg, ranged });
   // a heavy melee blow sends the target sliding back, by its weight; drift() keeps it off cliffs
