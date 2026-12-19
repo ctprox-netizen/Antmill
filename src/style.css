@@ -7481,3 +7481,15 @@ img { -webkit-user-drag:none; user-select:none; }
 /* Optional battle diagnostics: non-interactive, lightweight and readable over terrain. */
 #perf-stats { position: absolute; left: 12px; top: max(78px, calc(env(safe-area-inset-top) + 70px)); z-index: 5; white-space: pre; font: 11px/1.45 monospace; color: #f5edcf; background: rgba(18,17,14,.84); border: 1px solid #a88b55; padding: 6px 8px; border-radius: 4px; pointer-events: none; }
 @media (max-width: 700px) { #perf-stats { top: max(106px, calc(env(safe-area-inset-top) + 96px)); font-size: 10px; } }
+
+/* 특전 선택 · 포로 부대 */
+.game-confirm-dialog.run-perk-dialog { width:min(720px,94vw); }
+.run-perk-cards { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:10px; margin:10px 0 4px; }
+.run-perk-card { display:flex; flex-direction:column; align-items:center; gap:6px; padding:14px 10px; border:1px solid #c9bfa3; border-radius:10px; background:#fbf7ec; color:#2a2633; text-align:center; cursor:pointer; }
+.run-perk-card .run-perk-icon { font-size:28px; line-height:1; }
+.game-confirm-dialog .run-perk-card small { font-size:12.5px; line-height:1.5; color:#3f3a4a; }
+.game-confirm-dialog .run-perk-card strong { font-size:15px; }
+.run-perk-card[aria-pressed="true"] { border-color:#d8a73a; box-shadow:0 0 0 2px #f0c560; }
+.run-perk-card.locked { opacity:.45; cursor:default; }
+.run-perk-promote { flex-wrap:wrap; }
+.sq-tabs:has(.sq-prison) { grid-template-columns: repeat(4, minmax(0, 1fr)); }

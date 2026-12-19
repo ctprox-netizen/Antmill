@@ -913,6 +913,23 @@ export const CAPTAIN = { power: 2 }; // health and damage, on top of tier 3
 
 /** Quiet places on the route: a camp (pick one of two) and chance meetings (one of a few, two choices each). */
 export const CAMP = { drillXp: 25, forageGold: 50, healChance: 0.3 };
+
+/** 특전: one chosen at the start of a run, earned by clearing chapter 1 in an earlier run (one use each time it is earned). */
+export type RunPerk = 'prisoners' | 'perk2' | 'perk3';
+export const RUN_PERKS: Record<RunPerk, { name: string; icon: string; note: string; ready: boolean }> = {
+  prisoners: { name: '포로 징집', icon: '⛓', ready: true,
+    note: '쓰러뜨린 적(웨이브에 포함된 적만)이 5% 확률로 전투 후 포로 부대에 합류. 전투 중 노예 버튼으로 포로 부대를 불러오면 AI가 진형을 갖춰 전진하고 적을 보면 돌진.' },
+  perk2: { name: '준비 중', icon: '?', ready: false, note: '다음 업데이트에 추가될 특전' },
+  perk3: { name: '준비 중', icon: '?', ready: false, note: '다음 업데이트에 추가될 특전' },
+};
+export const RUN_PERK_LIST = Object.keys(RUN_PERKS) as RunPerk[];
+/** 포로 징집: the chance a felled foe of the scouted host joins after the fight, and how many may go out / be kept, by chapter. */
+export const PRISONER = {
+  chance: 0.05,
+  caps: (chapter: number) => ({ muster: 3 + 3 * Math.max(1, chapter), army: 6 + 6 * Math.max(1, chapter) }), // 6·12, 9·18, 12·24, 15·30
+  rethink: 1.5, // seconds between the squad's fresh advance orders
+  xp: [20, 40, 100, 160, 220], // a prisoner's climb: husk → root, root → a line, then up the line (or a special's 등급), by the step it is on
+};
 export type EventId = 'armory' | 'refugees' | 'chapel' | 'merchant' | 'ruins'
   | 'wreck' | 'burnt' | 'captive' | 'ice' | 'whalers' | 'abbey' | 'storm' | 'trader' | 'whitePass' | 'whiteDeserters' | 'whiteSmith';
 /** head and line: the caption over the scene and its one bold line. */

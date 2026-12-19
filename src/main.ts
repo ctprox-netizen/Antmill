@@ -2,12 +2,12 @@
 import qrcode from 'qrcode-generator';
 import { registerSW } from 'virtual:pwa-register';
 import { PATCH_NOTES } from './patchnotes';
-import { rewardMul, codexOriginOrder, codexRealmOrder, realmsForChapter, inlandRealm, BOSS_MOVES, isHouse, houseOf, bossKit, FOE_KIT, FOE_TREES, foePower, treeKind, foeRealm as kindRealm, type Realm, GENERAL, JARL, HERO_LOOKS, BATTLE, COUNTERS, SHORT, type GoalKind, type EliteKind, CAMP, CAMPAIGN, HUTS, ELITES, EVENTS, FORMATIONS, FORMATION_LIST, FORMATION_KEYS, GOALS, GOAL, MODES, MORALE, REP, type Formation, type Origin, FIELDS, FIELD_LIST, musterFor, foeTiers, lineup, HERO_LEVEL, FOES, ORIGINS, PEOPLES, capsAt, growthStep, PERKS, PERK_LEVELS, HERO_PERKS, PROMOTIONS, REALMS, RELICS, RELIC_DROP, RELIC_LIST, ROUTE, UNITS, MASTERY, finalKind, promoteCost, type Field, type Perk, type RelicId, type UnitKind } from './data.ts';
+import { rewardMul, RUN_PERKS, RUN_PERK_LIST, PRISONER, type RunPerk, codexOriginOrder, codexRealmOrder, realmsForChapter, inlandRealm, BOSS_MOVES, isHouse, houseOf, bossKit, FOE_KIT, FOE_TREES, foePower, treeKind, foeRealm as kindRealm, type Realm, GENERAL, JARL, HERO_LOOKS, BATTLE, COUNTERS, SHORT, type GoalKind, type EliteKind, CAMP, CAMPAIGN, HUTS, ELITES, EVENTS, FORMATIONS, FORMATION_LIST, FORMATION_KEYS, GOALS, GOAL, MODES, MORALE, REP, type Formation, type Origin, FIELDS, FIELD_LIST, musterFor, foeTiers, lineup, HERO_LEVEL, FOES, ORIGINS, PEOPLES, capsAt, growthStep, PERKS, PERK_LEVELS, HERO_PERKS, PROMOTIONS, REALMS, RELICS, RELIC_DROP, RELIC_LIST, ROUTE, UNITS, MASTERY, finalKind, promoteCost, type Field, type Perk, type RelicId, type UnitKind } from './data.ts';
 import { makeContinentalBattlefield, makeIsland } from './island.ts';
 import {
   HERO_POOL, campaignWon, canHire, heroPower, heroesLeft, hire, joinHero, learn, newArmy, nextChapter, perkChoice, promote, promotions, nextXp, randomBand, soldierLabel,
   rollStart, settle, capsOf, canChoose, makeCamp, meet, rankOf, repOf, type Army, type Hero, armyCap, choose, fits, hireCost, price, wares, EVENT_HIRE, eventHirePrice,
-  SQUADS, squadOf, heroSquadOf, nextSquad, nextHeroSquad, offeredFace, mustered, type Soldier, dismissSoldier, buyEquipment, equipEquipment, unequipEquipment,
+  SQUADS, squadOf, heroSquadOf, prisonerPromotions, promotePrisoner, nextSquad, nextHeroSquad, offeredFace, mustered, type Soldier, dismissSoldier, buyEquipment, equipEquipment, unequipEquipment,
   hireBoard, hireSlot, slotBlock, slotCost, slotOpen, enableDeveloperArmy, restoreDeveloperGold, goldText, developerChapter,
 } from './army.ts';
 import { RELIC_ART } from './relicArt.ts';
@@ -15,11 +15,11 @@ import { EQUIPMENT, EQUIPMENT_LIST, EQUIPMENT_TIER_NAME, equipmentTierForRow, ty
 import { ICONS, PRIZE_ART, icon, iconAt, type IconName } from './icons.ts';
 import { rng } from './hex.ts';
 import { choices, commit, finished, go, unchoose, developerJump, hostStage, isCombatPlace, realmOf, routeStage, type Place } from './route.ts';
-import { attack, clearQueue, queueOrder, lineOrder, goalState, modeState, holdGround, matchPace, stop, hostFor, hasSwordSwap, type Host, order, readyStats, result, setFormation, startBattle, startSkirmish, step, type Battle, type Unit } from './battle.ts';
+import { attack, callPrisoners, clearQueue, queueOrder, lineOrder, goalState, modeState, holdGround, matchPace, stop, hostFor, hasSwordSwap, type Host, order, readyStats, result, setFormation, startBattle, startSkirmish, step, type Battle, type Unit } from './battle.ts';
 /** The title skirmish: how much more the dead host is worth than the band, for about even odds (found by simulation). */
 const SKIRMISH_EDGE = 1.2; // the tree's T3–T4 kinds carry more than their health and blows show (armour, volleys, charges), so a little less of them
 import { Preview, View, kindColor, loadAssets, portrait, terrainPortrait, type PreviewMotion } from './view.ts';
-import { forget, load, noteRelic, save, seenRelics, noteEquipment, seenEquipment, type At } from './save.ts';
+import { forget, load, noteRelic, save, seenRelics, noteEquipment, seenEquipment, perkEarned, earnPerk, spendPerk, type At } from './save.ts';
 import { Sound, type UiSound, type VolumeKey } from './sound.ts';
 import { HIT_GLOW } from './figure.ts';
 import { playStory } from './story.ts';
@@ -230,6 +230,7 @@ function confirmAbandonExpedition(): Promise<boolean> {
 
 /** Past a chapter's general: the next chapter's map, and a word on where the army has come to. */
 async function enterNextChapter() {
+  if (army.route.chapter === 1 && !army.developerMode) earnPerk(localStorage); // 특전: the next run started may choose one
   nextChapter(army);
   keep('map');
   holdRibbon = true;
@@ -1346,10 +1347,36 @@ function roll() {
 }
 $('reroll').onclick = () => roll();
 $('begin-back').onclick = () => { pendingStartCol = -1; showMap(); };
-$('go').onclick = () => {
+/** 특전 선택: three slots, the first 포로 징집, the others still to come. Resolves to the perk chosen (null: none). */
+function choosePerk(): Promise<RunPerk | null> {
+  return new Promise((resolve) => {
+    const overlay = el('div', { className: 'game-confirm-overlay run-perk-pick' });
+    const dialog = el('section', { className: 'game-confirm-dialog run-perk-dialog', role: 'dialog', ariaModal: 'true', ariaLabel: '특전 선택' });
+    let chosen: RunPerk | null = null;
+    const done = (p: RunPerk | null) => { overlay.remove(); resolve(p); };
+    const go = el('button', { type: 'button', className: 'primary game-confirm-accept', disabled: true, onclick: () => done(chosen) }, '특전 받고 출발');
+    const cards = RUN_PERK_LIST.map((id) => {
+      const d = RUN_PERKS[id];
+      const c = el('button', { type: 'button', className: `run-perk-card${d.ready ? '' : ' locked'}`, disabled: !d.ready, 'aria-pressed': 'false', onclick: () => {
+        chosen = id; go.disabled = false;
+        for (const x of cards) x.setAttribute('aria-pressed', String(x === c));
+      } }, el('b', { className: 'run-perk-icon', ariaHidden: 'true' }, d.icon), el('strong', {}, d.name), el('small', {}, d.note));
+      return c;
+    });
+    dialog.append(el('div', { className: 'game-confirm-crest', ariaHidden: 'true' }, '✦'), el('small', { className: 'game-confirm-kicker' }, '1장 돌파 보상'),
+      el('h2', {}, '특전 선택'), el('p', {}, '이번 원정에 한 번 적용됩니다. 다음 원정에서 다시 받으려면 1장을 다시 돌파해야 합니다.'),
+      el('div', { className: 'run-perk-cards' }, ...cards),
+      el('div', { className: 'game-confirm-actions' }, el('button', { type: 'button', className: 'game-confirm-cancel', onclick: () => done(null) }, '특전 없이 출발'), go));
+    overlay.append(dialog); document.body.append(overlay);
+  });
+}
+$('go').onclick = async () => {
   if (pendingStartCol < 0) return;
   const dev = !!army.developerMode, route = army.route;
+  const perk = !dev && perkEarned(localStorage) ? await choosePerk() : null;
+  if (!dev && perkEarned(localStorage)) spendPerk(localStorage); // one run, whether a perk was taken or not
   army = newArmy(draw.heroId, draw.kinds, runSeed, draw.face);
+  if (perk) { army.perk = perk; if (perk === 'prisoners') army.prisoners = []; }
   if (dev) { enableDeveloperArmy(army); army.route = route; }
   else beginHistory(army);
   const first = pendingStartCol, row = pendingStartRow;
@@ -2342,6 +2369,38 @@ function showRecoveryGuide(trigger: HTMLElement) {
     el('div', { className: 'game-confirm-actions' }, close));
   overlay.append(dialog); document.body.append(overlay); close.focus();
 }
+const PRISON_TAB = 4; // the roster's 포로 tab
+/** 포로 부대: those formed to be called into the fight, and those waiting; only here, and only in this 부대. */
+function prisonPanel(face: (k: UnitKind) => string): HTMLElement[] {
+  const list = army.prisoners ?? [], cap = PRISONER.caps(army.route.chapter);
+  const going = list.filter((p) => squadOf(p) > 0), waiting = list.filter((p) => squadOf(p) === 0), room = cap.muster - going.length;
+  const tierText = (p: Soldier) => `${p.tier ?? 1}등급`;
+  const promoteBtn = (p: Soldier) => prisonerPromotions(p).length ? [el('button', { className: 'slot-promote', type: 'button', onclick: (e: Event) => { e.stopPropagation(); openPrisonerPromotion(p); } }, '승급')] : [];
+  const marks = (p: Soldier) => [...promoteBtn(p), ...(p.hurt ? [el('em', { className: 'wound' }, '부상')] : [])];
+  const slot = (p: Soldier, out: boolean) => el('div', { className: `slot${out ? '' : ' bench-slot'}`, title: UNITS[p.kind].name },
+    el('span', { className: 'face' }, el('img', { src: face(p.kind), alt: '' }), el('i', {}, tierText(p))), el('b', {}, deadName(p.kind)), ...marks(p),
+    el('button', { className: out ? 'minus' : 'minus plus', ariaLabel: `${UNITS[p.kind].name} ${out ? '빼기' : '배치'}`, disabled: !out && room <= 0, innerHTML: icon(out ? 'minus' : 'plus'),
+      onclick: (e: Event) => { e.stopPropagation(); if (!out && room <= 0) return; p.squad = out ? 0 : 1; keep(); renderSetup(); } }));
+  const sortie = el('div', { className: 'sortie' }, el('h4', {}, el('span', {}, `포로 부대 출전 (${going.length})`), el('small', {}, `편성 ${going.length}/${cap.muster}`)),
+    el('div', { className: 'slots' }, ...(going.length ? going.map((p) => slot(p, true)) : [el('p', { className: 'empty' }, list.length ? '대기 중인 포로를 배치하세요' : '전투에서 쓰러뜨린 적이 5% 확률로 포로가 됩니다')])));
+  const camp = el('div', { className: 'bench' }, el('h4', {}, el('span', {}, `대기 포로 (${waiting.length}명)`), el('small', {}, `포로 ${list.length}/${cap.army}`)),
+    el('p', { className: 'sub' }, '전투 중 노예 버튼으로 불러오면 스스로 진형을 갖춰 전진합니다. 직접 조종할 수 없습니다.'),
+    el('div', { className: 'slots bench-slots' }, ...(waiting.length ? waiting.map((p) => slot(p, false)) : [el('p', { className: 'empty' }, '대기 중인 포로가 없습니다')])));
+  return [sortie, camp];
+}
+function openPrisonerPromotion(p: Soldier) {
+  const overlay = el('div', { className: 'game-confirm-overlay' });
+  const close = () => overlay.remove();
+  const choices = prisonerPromotions(p).map((s) => el('button', { type: 'button', className: 'primary game-confirm-accept', onclick: () => {
+    promotePrisoner(p, s); keep(); close(); sfx.ui('tab'); renderSetup();
+  } }, `${deadName(s.kind)} · ${s.tier}등급 (경험치 ${s.cost})`));
+  overlay.append(el('section', { className: 'game-confirm-dialog', role: 'dialog', ariaModal: 'true', ariaLabel: '포로 승급' },
+    el('div', { className: 'game-confirm-crest', ariaHidden: 'true' }, '⛓'), el('small', { className: 'game-confirm-kicker' }, `경험치 ${p.xp}`),
+    el('h2', {}, `${deadName(p.kind)} 승급`), el('div', { className: 'game-confirm-actions run-perk-promote' }, ...choices,
+      el('button', { type: 'button', className: 'game-confirm-cancel', onclick: close }, '닫기'))));
+  overlay.addEventListener('click', (e) => { if (e.target === overlay) close(); });
+  document.body.append(overlay);
+}
 function renderSetup() {
   const boss = here()?.type === 'boss', elite = here()?.type === 'elite';
   const goal = here()?.goal;
@@ -2375,6 +2434,11 @@ function renderSetup() {
     unitDrop(b, () => q);
     return b;
   }));
+  if (army.perk === 'prisoners') { // 포로 징집: the prisoners' own 부대, right of 3부대
+    const b = el('button', { role: 'tab', className: 'sq-prison', onclick: () => { squadTab = PRISON_TAB; renderSetup(); } }, `포로 (${(army.prisoners ?? []).filter((p) => squadOf(p) > 0).length})`);
+    b.setAttribute('aria-selected', String(squadTab === PRISON_TAB));
+    tabs.append(b);
+  } else if (squadTab === PRISON_TAB) squadTab = 1;
   const card = (img: string, lv: string, name: string, on: boolean, pick: () => void, back: () => void, ...marks: Node[]) => {
     const c = el('div', { className: `slot${on ? ' on' : ''}`, role: 'button', tabIndex: 0, title: name, onclick: () => twice(on, pick, () => { back(); keep(); renderSetup(); }) },
       el('span', { className: 'face' }, el('img', { src: img, alt: '' }), el('i', {}, lv)), el('b', {}, name), ...marks,
@@ -2452,7 +2516,7 @@ function renderSetup() {
     el('summary', {}, `전사자 명부 (${army.fallenVeterans.length}명)`),
     ...army.fallenVeterans.map(x => el('p', { className: 'sub' },
       `${soldierLabel(x)} · ${UNITS[x.kind].name} · 참전 ${x.history?.battles ?? 0}회 · 처치 ${x.history?.kills ?? 0}명 · ${x.island}번째 섬에서 전사`))) : null;
-  $('squads').replaceChildren(tabs, sortie, camp, ...(foes ? [foes] : []), ...(memorial ? [memorial] : []));
+  $('squads').replaceChildren(tabs, ...(squadTab === PRISON_TAB ? prisonPanel(face) : [sortie, camp]), ...(foes ? [foes] : []), ...(memorial ? [memorial] : []));
   // the heroes over the model: a face for each, to look at one
   $('setup-stage').querySelector('.hero-row')!.replaceChildren(...army.heroes.map((h) => {
     const b = el('button', { className: 'hero-face', title: h.name, onclick: () => { picked = { hero: h }; renderSetup(); } }, el('img', { src: portrait(h.kind, 0, 2.4, h.look), alt: h.name }));
@@ -2510,7 +2574,9 @@ function renderCards() {
     return c;
   };
   buildFormBar();
-  $('stance').replaceChildren(
+  const prison = battle.prisonerBench?.length || battle.prisonersCalled ? [el('button', { className: 'uc hold-btn prison-btn', id: 'prison-btn', title: '포로 부대 호출: 적이 들어오는 길로 등장해 스스로 진형을 갖춰 전진합니다 (한 전투에 한 번)',
+    onclick: () => { const n = callPrisoners(battle); if (n) { sfx.ui('tab'); toast(`포로 ${n}명 투입`); } } }, el('b', { className: 'fi' }, '⛓'), el('span', { className: 'nm' }, '노예'), el('small', {}, ''))] : [];
+  $('stance').replaceChildren(...prison,
     el('button', { className: 'uc form-btn', id: 'form-btn', onclick: () => formMenu() }, el('b', { className: 'fi' }, '◇'), el('span', { className: 'nm' }, '진형'), el('small', {}, '고른 유닛')),
     el('button', { className: 'uc hold-btn', id: 'hold-btn', onclick: () => toggleHold() }, el('b', { className: 'fi' }, '⛨'), el('span', { className: 'nm' }, '위치 사수'), el('small', {}, '꺼짐')),
     el('button', { className: 'uc hold-btn pace-btn', id: 'pace-btn', title: '발걸음 맞춤 (G): 켜 두면 이동 명령마다 고른 병력이 가장 느린 병사 속도에 맞춰 함께 이동', onclick: () => togglePace() }, el('b', { className: 'fi' }, '⇶'), el('span', { className: 'nm' }, '발걸음 맞춤'), el('small', {}, '꺼짐')));
@@ -2524,7 +2590,7 @@ function renderCards() {
     return c;
   }));
   $('cards').replaceChildren(
-    el('button', { className: 'uc all', onclick: () => select(battle.units.filter((u) => u.side === 'ally' && !u.fallen).map((u) => u.id)) },
+    el('button', { className: 'uc all', onclick: () => select(battle.units.filter((u) => u.side === 'ally' && !u.fallen && !u.prisoner).map((u) => u.id)) },
       el('span', { className: 'ic' }), el('span', { className: 'nm' }, '전체'), el('small', { id: 'sel-count' })),
     // a card for each squad with anyone in it, showing the kind most of it is
     ...Array.from({ length: 9 }, (_, i) => i + 1).flatMap((q) => { // 1~3 from the roster; Ctrl + 숫자 makes more in the fight
@@ -2582,7 +2648,9 @@ function updateHud() {
     const n = c.querySelector('.n');
     if (n) n.textContent = String(up.length);
   }
-  const alive = b.units.filter((u) => u.side === 'ally' && !u.fallen).length;
+  const alive = b.units.filter((u) => u.side === 'ally' && !u.fallen && !u.prisoner).length;
+  const pb = document.getElementById('prison-btn');
+  if (pb) { pb.classList.toggle('off', !!b.prisonersCalled); pb.querySelector('small')!.textContent = b.prisonersCalled ? `${b.units.filter((u) => u.prisoner && !u.fallen).length}명 전투 중` : `${b.prisonerBench?.length ?? 0}명 대기`; }
   const pickedHeroes = b.units.filter((u) => u.hero && !u.fallen && u.side === 'ally' && view.selected.has(u.id)).length;
   $('sel-count').textContent = view.selected.size ? `${view.selected.size}명 (${pickedHeroes}장수)` : `${alive}명`;
   $('cards').querySelector('.all')?.setAttribute('aria-pressed', String(alive > 0 && view.selected.size === alive));
@@ -2594,7 +2662,7 @@ function updateHud() {
 
 function select(ids: number[]) {
   view.selected.clear();
-  for (const id of ids) view.selected.add(id);
+  for (const id of ids) if (!battle?.units.find((u) => u.id === id)?.prisoner) view.selected.add(id); // 포로 부대 steers itself
   updateGameCursor();
 }
 
@@ -3053,6 +3121,7 @@ function finish(won: boolean) {
         ...(fresh.size ? [line('up promo', `승급 가능: ${[...fresh].map(([k, n]) => `${UNITS[k].name}${n > 1 ? ` ×${n}` : ''}`).join(', ')}`)] : []),
         ...(fresh.size || waiting ? [line('sub', `'부대'에서 승급${waiting ? ` · 대기 ${waiting}명` : ''}`)] : []),
         ...(rep.mastered.length ? [line('up star', `숙련 ★ 달성: ${[...new Set(rep.mastered)].map((k) => `${UNITS[k].name}${rep.mastered.filter((x) => x === k).length > 1 ? ` ×${rep.mastered.filter((x) => x === k).length}` : ''}`).join(', ')}`)] : []),
+        ...(rep.captured?.length ? [el('p', { className: 'hut up' }, `⛓ 포로 합류: ${rep.captured.map((k) => deadName(k)).join(', ')}`)] : []),
         ...(rep.huts ? [el('p', { className: rep.huts[0] === rep.huts[1] ? 'hut up' : 'hut', innerHTML: `${icon('house')}오두막 ${rep.huts[0]}/${rep.huts[1]} 지킴 · 보너스 금 +${Math.round(rep.huts[0] * HUTS.gold * rewardMul(army.route.chapter))}` })] : []),
         ...(rep.dead.length ? [line('dead', `전사: ${rep.deadNames.join(', ')}`)] : []),
         ...rep.named.map(x => line('up', `이름 획득: ${UNITS[x.kind].name} → ${x.name}`)),
@@ -3245,7 +3314,7 @@ canvas.addEventListener('pointercancel', (e) => { lastUnitClick = null; clearTim
 canvas.addEventListener('lostpointercapture', (e) => { if (pointers.has(e.pointerId)) resetBattleCursorGesture(); });
 canvas.addEventListener('wheel', (e) => { lastUnitClick = null; e.preventDefault(); view.zoom(e.deltaY < 0 ? 1.1 : 1 / 1.1); coachSaw.looked = true; }, { passive: false });
 
-const allies = () => battle.units.filter((u) => u.side === 'ally' && !u.fallen);
+const allies = () => battle.units.filter((u) => u.side === 'ally' && !u.fallen && !u.prisoner);
 
 /** Pointer capture, when the browser allows it (not while the pointer is locked: the lock already sends everything to the canvas). */
 function capture(e: Element, id: number) { try { e.setPointerCapture(id); } catch { /* locked */ } }

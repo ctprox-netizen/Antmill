@@ -1,11 +1,12 @@
 // The player's army between battles: soldiers, heroes, promotions, hiring, who died.
-import { realmsForChapter, rewardMul, HERO_LOOKS, HERO_NAMES, CAMP, CAMPAIGN, GOAL, HUTS, HERO_LEVEL, REP, type Formation, type EventId, HERO_PERKS, HIRE, ORIGINS, PEOPLES, isHouse, houseOf, capsAt, PERK_LEVELS, PROMOTIONS, RELICS, RELIC_DROP, RELIC_LIST, UNITS, MASTERY, finalKind, promoteCost, promoteXp, type GoalKind, type HeroKind, type Origin, type Realm, type Perk, type RelicFit, type RelicId, type RelicTier, type UnitKind } from './data.ts';
+import { realmsForChapter, rewardMul, HERO_LOOKS, HERO_NAMES, CAMP, CAMPAIGN, GOAL, HUTS, HERO_LEVEL, REP, type Formation, type EventId, HERO_PERKS, HIRE, ORIGINS, PEOPLES, isHouse, houseOf, capsAt, PERK_LEVELS, PROMOTIONS, RELICS, RELIC_DROP, RELIC_LIST, UNITS, MASTERY, finalKind, promoteCost, promoteXp, type GoalKind, type HeroKind, type Origin, type Realm, type Perk, type RelicFit, type RelicId, type RelicTier, type UnitKind, type RunPerk, PRISONER, FOE_TREES, foeLine, foeTierOf } from './data.ts';
+const BOSS_KINDS_ALL = new Set<UnitKind>(Object.values(FOE_TREES).map((t) => t.boss));
 import { rng } from './hex.ts';
 import { EQUIPMENT, equipmentTierForRow, rollEquipmentReward, type EquipmentId } from './equipment.ts';
 import { finished, makeRoute, realmOf, type HireSlot, type Place, type Route } from './route.ts';
 
 export interface SoldierHistory { battles: number; kills: number; survived: number; falls: number; bestIsland: number; wounds?: number; recoveries?: number }
-export interface Soldier { id: number; kind: UnitKind; xp: number; star?: boolean; form?: Formation; squad?: number; hurt?: boolean; equipment?: EquipmentId; history?: SoldierHistory; name?: string; nickname?: string; joinedAt?: number; namedAt?: number; nicknamedAt?: number; promotionHistory?: UnitKind[] } // history: 전투 이력; star: 숙련 ★; squad: 부대 1..SQUADS, 0 대기 (none: 1부대); hurt: 부상
+export interface Soldier { id: number; kind: UnitKind; xp: number; star?: boolean; form?: Formation; squad?: number; hurt?: boolean; equipment?: EquipmentId; history?: SoldierHistory; name?: string; nickname?: string; joinedAt?: number; namedAt?: number; nicknamedAt?: number; promotionHistory?: UnitKind[]; tier?: number } // history: 전투 이력; star: 숙련 ★; squad: 부대 1..SQUADS, 0 대기 (none: 1부대); hurt: 부상
 export interface Hero { equipment?: EquipmentId; id: number; name: string; kind: HeroKind; level: number; xp: number; perks: Perk[]; form?: Formation; squad?: number; look?: number; hurt?: boolean; history?: SoldierHistory } // squad: 부대 1..SQUADS, 0 대기 (none: 1부대), as a soldier; look: HERO_LOOKS index (none: 0)
 export interface FallenVeteran { id: number; kind: UnitKind; name: string; nickname?: string; history?: SoldierHistory; island: number }
 export interface Army {
@@ -26,6 +27,8 @@ export interface Army {
   formation?: Partial<Record<UnitKind, Formation>>; // 진형 by kind: only in 0.70–0.71 saves (each soldier and hero now holds its own)
   rep?: Partial<Record<Origin, number>>; // 출신 평판
   heroSquads?: boolean; // heroes are formed like soldiers (0.139): in older saves a hero's squad 0 meant 'apart, but fighting'
+  perk?: RunPerk; // 특전 chosen at the start of this run
+  prisoners?: Soldier[]; // 포로 징집: captured foes (tier: their 등급), squad 1 in the 포로 부대, 0 waiting
 }
 
 export const HERO_POOL: Omit<Hero, 'level' | 'xp' | 'perks'>[] = [
@@ -512,6 +515,23 @@ export function promote(s: Soldier, to: UnitKind) {
   s.kind = to;
 }
 
+/** 포로 징집: where a prisoner may climb, along its own people's tree (husk → root → a line, up the line), or a special's 등급. */
+export function prisonerSteps(p: Pick<Soldier, 'kind' | 'tier'>): { kind: UnitKind; tier: number; cost: number }[] {
+  const tier = p.tier ?? 1, line = foeLine(p.kind);
+  const tree = Object.values(FOE_TREES).find((t) => t.zero === p.kind || t.root === p.kind || t.lines.some((l) => l.includes(p.kind)) || t.specials.includes(p.kind));
+  if (!tree || BOSS_KINDS_ALL.has(p.kind)) return [];
+  if (p.kind === tree.zero) return [{ kind: tree.root, tier: 1, cost: PRISONER.xp[0] }];
+  if (p.kind === tree.root) return tree.lines.map((l) => ({ kind: l[0], tier: 1, cost: PRISONER.xp[1] }));
+  if (line) { const i = line.indexOf(p.kind); return i < line.length - 1 ? [{ kind: line[i + 1], tier: foeTierOf(i + 3), cost: PRISONER.xp[i + 2] }] : []; }
+  return tier < 3 ? [{ kind: p.kind, tier: tier + 1, cost: PRISONER.xp[tier + 1] }] : [];
+}
+export const prisonerPromotions = (p: Soldier) => prisonerSteps(p).filter((s) => p.xp >= s.cost);
+export function promotePrisoner(p: Soldier, to: { kind: UnitKind; tier: number }) {
+  const step = prisonerPromotions(p).find((s) => s.kind === to.kind && s.tier === to.tier);
+  if (!step) throw new Error(`${p.kind} cannot become ${to.kind}`);
+  p.xp -= step.cost; (p.promotionHistory ??= [p.kind]).push(to.kind); p.kind = to.kind; p.tier = to.tier;
+}
+
 export interface BattleResult {
   won: boolean;
   kills: Map<number, number>; // soldier id -> kills
@@ -521,9 +541,10 @@ export interface BattleResult {
   fallenHeroes: number[];
   shrine?: number; // 거점 사수: how much of the chapel still stands, 0..1
   huts?: [number, number]; // 오두막: standing, of how many
+  felled?: { kind: UnitKind; tier: number }[]; // 포로 징집: the foes of the scouted host the army put down
 }
 
-export interface Report { gold: number; newHero: boolean; levelUps: Hero[]; survivors: number; rescued: UnitKind | null; found: RelicId | null; foundEquipment: EquipmentId | null; mastered: UnitKind[]; noble?: UnitKind | 'full'; grown?: boolean; bonus: string | null; injured: string[]; recovered: { fought: string[]; reserve: string[] }; recoveryAttempts: { fought: number; reserve: number }; dead: UnitKind[]; deadNames: string[]; named: Soldier[]; nicknamed: Soldier[]; huts?: [number, number] }
+export interface Report { gold: number; newHero: boolean; levelUps: Hero[]; survivors: number; rescued: UnitKind | null; found: RelicId | null; foundEquipment: EquipmentId | null; mastered: UnitKind[]; noble?: UnitKind | 'full'; grown?: boolean; bonus: string | null; injured: string[]; recovered: { fought: string[]; reserve: string[] }; recoveryAttempts: { fought: number; reserve: number }; dead: UnitKind[]; deadNames: string[]; named: Soldier[]; nicknamed: Soldier[]; huts?: [number, number]; captured?: UnitKind[] }
 
 /** Record only completed victories: a failed attempt is rolled back to the pre-battle army. */
 export function recordBattleHistory(army: Army, res: BattleResult) {
@@ -640,19 +661,20 @@ export function settle(army: Army, res: BattleResult, boss: boolean, elite = fal
   army.gold = Math.max(0, army.gold + gold);
   const survivors = res.won ? [...res.xp.keys()].filter((id) => !res.fallen.includes(id)) : [];
   for (const [id, xp] of res.xp) {
-    const s = army.soldiers.find((x) => x.id === id);
+    const s = army.soldiers.find((x) => x.id === id) ?? army.prisoners?.find((x) => x.id === id);
     if (s) s.xp += Math.round((xp + (survivors.includes(id) ? CAMPAIGN.survivorXp + holdXp : 0)) * (owns(army, 'journal') ? 1.2 : 1));
   }
   // 대기: those left at camp still learn a little from an island won
-  if (res.won) for (const s of army.soldiers) if (!res.xp.has(s.id)) s.xp += Math.round(CAMPAIGN.benchXp * (owns(army, 'journal') ? 1.2 : 1));
+  if (res.won) for (const s of [...army.soldiers, ...(army.prisoners ?? [])]) if (!res.xp.has(s.id)) s.xp += Math.round(CAMPAIGN.benchXp * (owns(army, 'journal') ? 1.2 : 1));
   // First fall: a 50% chance to be wounded, otherwise no lasting effect; a wounded soldier who falls again dies.
   // A wound incurred in this battle cannot heal immediately; only earlier wounds are eligible.
   const injured: string[] = [], dead: UnitKind[] = [], deadNames: string[] = [];
-  for (const s of [...army.soldiers]) {
+  for (const s of [...army.soldiers, ...(army.prisoners ?? [])]) {
     if (!res.fallen.includes(s.id)) continue;
     if (s.hurt) {
       if (s.equipment) { const stock = army.equipmentInventory ??= {}; stock[s.equipment] = (stock[s.equipment] ?? 0) + 1; }
-      army.soldiers.splice(army.soldiers.indexOf(s), 1);
+      const list = army.soldiers.includes(s) ? army.soldiers : army.prisoners!;
+      list.splice(list.indexOf(s), 1);
       dead.push(s.kind);
       deadNames.push(soldierLabel(s));
       if (res.won && s.name) (army.fallenVeterans ??= []).push({ id: s.id, kind: s.kind, name: s.name, nickname: s.nickname, history: s.history && { ...s.history }, island: army.island });
@@ -671,7 +693,7 @@ export function settle(army: Army, res: BattleResult, boss: boolean, elite = fal
   const recoveryAttempts: Report['recoveryAttempts'] = { fought: 0, reserve: 0 };
   const { named, nicknamed } = awardVeteranNames(army, res);
   if (res.won) {
-    for (const unit of [...army.soldiers, ...army.heroes]) {
+    for (const unit of [...army.soldiers, ...(army.prisoners ?? []), ...army.heroes]) {
       if (!unit.hurt) continue;
       const hero = 'perks' in unit;
       const fell = hero ? res.fallenHeroes.includes(unit.id) : res.fallen.includes(unit.id);
@@ -715,8 +737,20 @@ export function settle(army: Army, res: BattleResult, boss: boolean, elite = fal
   else if (res.won && !boss && army.rand() < RELIC_DROP.battle + (goal === 'seal' ? GOAL.sealRelic : 0)) { found = draw(army, tierOf(army, RELIC_DROP.battleTiers)); if (found) take(army, found); }
   const equipmentReward = res.won ? rollEquipmentReward(army.rand, equipmentTierForRow(army.route.row), elite, boss) : null;
   if (equipmentReward) { foundEquipment = equipmentReward; const stock = army.equipmentInventory ??= {}; stock[foundEquipment] = (stock[foundEquipment] ?? 0) + 1; }
+  // 포로 징집: each of the host felled has a small chance to join the 포로 부대, while there is room
+  const captured: UnitKind[] = [];
+  if (army.perk === 'prisoners' && res.won && res.felled?.length) {
+    const cap = PRISONER.caps(army.route.chapter), list = army.prisoners ??= [];
+    for (const f of res.felled) {
+      if (list.length >= cap.army) break;
+      if (army.rand() >= PRISONER.chance) continue;
+      const going = list.filter((p) => (p.squad ?? 1) > 0).length;
+      list.push({ id: army.nextId++, kind: f.kind, tier: f.tier, xp: 0, squad: going < cap.muster ? 1 : 0, joinedAt: army.island });
+      captured.push(f.kind);
+    }
+  }
   if (res.won) army.island++;
   const bonus = !res.won || !goal ? null : goal === 'seal' ? '봉인 완료' : goal === 'hunt' ? `주술사 현상금 +${goalGold}금` : `성당 수호 +${goalGold}금 · 생존자 경험치 +${holdXp}`;
-  return { gold, newHero, levelUps, survivors: survivors.length, rescued, found, foundEquipment, mastered, noble, grown, bonus, injured, recovered, recoveryAttempts, dead, deadNames, named, nicknamed, huts: res.won ? res.huts : undefined };
+  return { gold, newHero, levelUps, survivors: survivors.length, rescued, found, foundEquipment, mastered, noble, grown, bonus, injured, recovered, recoveryAttempts, dead, deadNames, named, nicknamed, huts: res.won ? res.huts : undefined, ...(captured.length ? { captured } : {}) };
 }
 

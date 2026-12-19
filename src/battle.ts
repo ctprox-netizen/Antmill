@@ -1,6 +1,6 @@
 // One island battle to the last man, simulated without any drawing. Every unit moves and fights on its own;
 // tiles only decide where you can walk (cliffs need a ramp) and how high you stand.
-import { MACE_KINDS, inlandRealm, FOE_TREES, TACTICS, foeGrowth, growthStep, JARL, BOSS_KITS, bossKit, FOE_KIT, fieldMix, RAID, REALMS, MASS, BATTLE, COUNTERS, CAMPAIGN, CAPTAIN, ELITES, FIELDS, FOES, FORM, GENERAL, GOAL, HUTS, MODE, MODES, MORALE, type BattleMode, type Formation, type GoalKind, MASTERY, MELEE, PERKS, ROUTE, UNITS, WAVES, DIRECT_FIRE, foeTier, foeTiers, foeTierOf, stageMight, treeTier, foeLine, foeAt, foePower, wavesFor, type EliteKind, type Field, type Perk, type Realm, type RelicId, type UnitKind, type UnitStats } from './data.ts';
+import { MACE_KINDS, inlandRealm, FOE_TREES, TACTICS, foeGrowth, growthStep, JARL, BOSS_KITS, bossKit, FOE_KIT, fieldMix, RAID, REALMS, MASS, BATTLE, COUNTERS, CAMPAIGN, CAPTAIN, ELITES, FIELDS, FOES, FORM, GENERAL, GOAL, HUTS, MODE, MODES, MORALE, PRISONER, type BattleMode, type Formation, type GoalKind, MASTERY, MELEE, PERKS, ROUTE, UNITS, WAVES, DIRECT_FIRE, foeTier, foeTiers, foeTierOf, stageMight, treeTier, foeLine, foeAt, foePower, wavesFor, type EliteKind, type Field, type Perk, type Realm, type RelicId, type UnitKind, type UnitStats } from './data.ts';
 import { DIRS, TILE, dist, fromWorld, key, neighbours, rng, toWorld } from './hex.ts';
 import { makeContinentalBattlefield, linked, propAt, steps, walk, type Island, type Tile } from './island.ts';
 import { heroPower, PRISONERS, type Army, type BattleResult } from './army.ts';
@@ -68,6 +68,7 @@ export interface Unit {
   power: number; // health and damage multiplier (hero level, or the tier of one of the dead)
   tier: number; // the dead: 1 to 3; allies 0
   raised?: boolean; // a fallen body a shaman already called back up
+  prisoner?: boolean; // 포로 징집: a captured foe fighting for the army, steered by itself
   summoned?: boolean; // called in mid-fight beyond the scouted host (raised, horn guard, boat crew, a seal grave's endless stream): no gold, no experience
   hut?: number; // 오두막: the one of b.huts it is out to burn
   flee?: boolean; // a raider whose band broke: running for its boat, not fighting
@@ -197,6 +198,10 @@ export interface Battle {
   sealTurn?: number; // 무덤 봉인: which open grave sends the next of the dead
   seals?: number[]; // 무덤 봉인: seconds stood on each grave so far (GOAL.sealTime shuts it)
   pool?: [UnitKind, number][]; // 무덤 봉인: the dead still to come out of the graves, with their tiers
+  prisonerBench?: { id: number; kind: UnitKind; tier: number; hurt?: boolean }[]; // 포로 부대: those formed for this fight, not yet called
+  prisonersCalled?: boolean;
+  prisonerThink?: number; // when the squad next looks for where to go
+  felled?: { kind: UnitKind; tier: number }[]; // 포로 징집: the host's foes put down so far (a summoned foe, a general, a captain and a marked shaman never)
   sealLeft?: number; // 무덤 봉인: how many of the scouted host are still to come; those after are summoned
   nextBatch?: number;
   shrine?: { x: number; z: number; tile: Tile; hp: number; max: number }; // 거점 사수: the chapel
@@ -327,6 +332,11 @@ export function startBattle(island: Island, army: Army, seed: number, boss = fal
   else if (mode && !boss && !elite) setMode(b, mode);
   if (!goal && !boss && b.mode !== 'breach' && b.mode !== 'escort') setHuts(b, mixRand);
   setFeatures(b);
+  if (army.perk === 'prisoners') {
+    b.felled = [];
+    const cap = PRISONER.caps(army.route.chapter).muster;
+    b.prisonerBench = (army.prisoners ?? []).filter((p) => (p.squad ?? 1) > 0).slice(0, cap).map((p) => ({ id: p.id, kind: p.kind, tier: p.tier ?? 1, ...(p.hurt ? { hurt: true } : {}) }));
+  }
   return b;
 }
 
@@ -901,6 +911,59 @@ function bandMarch(b: Battle, u: Unit, dt: number): boolean {
   return true;
 }
 
+/** 포로 부대 (squad PRISON_SQUAD): it has no card and takes no orders from the player. */
+export const PRISON_SQUAD = 10;
+/** 포로 징집: call the formed prisoners in, the way the foe comes onto this ground (out of a grave, off a boat, or walking
+ *  in out of the mist), at the entry nearest the army. Once a fight; the number called. */
+export function callPrisoners(b: Battle): number {
+  if (b.prisonersCalled || !b.prisonerBench?.length || b.phase === 'over') return 0;
+  const us = b.units.filter((u) => alive(u) && u.side === 'ally');
+  const mx = us.reduce((a, u) => a + u.x, 0) / (us.length || 1), mz = us.reduce((a, u) => a + u.z, 0) / (us.length || 1);
+  const graves = b.island.graves, gi = graves.reduce((best, g, i) => { const w = toWorld(g), v = toWorld(graves[best]); return Math.hypot(w.x - mx, w.z - mz) < Math.hypot(v.x - mx, v.z - mz) ? i : best; }, 0);
+  const g = graves[gi], c = toWorld(b.island.camp), gw = toWorld(g);
+  const inland = inlandRealm(b.realm), boats = b.realm !== 'dead' && !inland;
+  if (boats) b.events.push({ type: 'land', grave: gi, sail: RAID.sail });
+  b.prisonersCalled = true;
+  const called = b.prisonerBench.map((p, i) => {
+    const u = addUnit(b, 'ally', p.kind, g, false, p.id, foePower(p.kind, p.tier) * FOES.might * (p.hurt ? CAMPAIGN.injury : 1));
+    u.tier = p.tier; u.prisoner = true; u.squad = PRISON_SQUAD; u.form = 'square';
+    if (p.hurt) u.wounded = true;
+    const a = i * 2.4, r = 0.3 + 0.25 * Math.sqrt(i);
+    place(b, u, u.x + Math.cos(a) * r, u.z + Math.sin(a) * r);
+    u.rising = inland ? 1.4 : boats ? RAID.sail + i * RAID.disembark + RAID.wade : 1.2;
+    if (inland) u.entryAt = gi;
+    if (boats) u.landAt = gi;
+    u.facing = Math.atan2(c.x - gw.x, c.z - gw.z);
+    b.events.push({ type: 'rise', id: u.id });
+    return u;
+  });
+  if (inland) for (const u of called) startLandWalk(b, u);
+  b.prisonerBench = [];
+  b.prisonerThink = 0;
+  return called.length;
+}
+/** The prisoners steer themselves: drawn up, they advance on the nearest foe; one that sees a foe close runs at it. */
+function prisonerStep(b: Battle) {
+  const men = b.units.filter((u) => u.prisoner && alive(u) && u.rising <= 0);
+  if (!men.length) return;
+  const foes = b.units.filter((o) => o.side === 'enemy' && alive(o) && o.rising <= 0);
+  for (const u of men) {
+    if (u.target && alive(u.target)) continue;
+    u.target = null;
+    let n: Unit | null = null;
+    for (const o of foes) if (d2(u, o) <= BATTLE.aggro && (!n || d2(u, o) < d2(u, n))) n = o;
+    if (n) { u.target = n; u.march = u.amove = false; } // 돌진: it breaks from the ranks for the foe in sight
+  }
+  if (b.t < (b.prisonerThink ?? 0)) return;
+  b.prisonerThink = b.t + PRISONER.rethink;
+  const free = men.filter((u) => !u.target);
+  if (!free.length || !foes.length) return;
+  const mx = free.reduce((a, u) => a + u.x, 0) / free.length, mz = free.reduce((a, u) => a + u.z, 0) / free.length;
+  const aim = foes.reduce((m, o) => (Math.hypot(o.x - mx, o.z - mz) < Math.hypot(m.x - mx, m.z - mz) ? o : m));
+  for (const u of free) u.form = 'square';
+  order(b, free.map((u) => u.id), { x: aim.x, z: aim.z }, false, true); // 진형: the square marches on, fighting what it meets
+}
+
 /** The next wave climbs out of its grave on the far side and comes straight for the army. */
 function rise(b: Battle) {
   if (b.goal === 'hunt' && GOAL.huntSilence) { // 주술사 사냥: a grave whose shaman is down stays still
@@ -1280,6 +1343,7 @@ export function step(b: Battle, dt: number) {
   b.t += dt;
   b.dt = dt;
   waves(b);
+  if (b.prisonersCalled) prisonerStep(b);
   runQueues(b);
   goalStep(b);
   if (b.mode) modeStep(b);
@@ -2672,6 +2736,7 @@ export function hurt(b: Battle, o: Unit, dmg: number, by: Unit, ranged: boolean,
     if (o.kind === 'shaman') for (const r of b.units) if (r.raisedBy === o.id && alive(r)) { r.hp = 0; r.fallen = true; b.events.push({ type: 'fall', id: r.id }); }
     if (o.side === 'ally') { b.fury++; if (rel(b, 'bloodFlag') && b.fury <= 5) b.events.push({ type: 'relic', relic: 'bloodFlag' }); }
     if (!o.summoned) by.kills++; // a summoned foe pays nothing: no gold, no experience
+    if (b.felled && o.side === 'enemy' && by.side === 'ally' && !o.summoned && !o.gen && !o.captain && !o.marked) b.felled.push({ kind: o.kind, tier: o.tier });
     if (has(by, 'momentum')) // 함성: the hero's kill fires up the blades around it
       for (const a of b.units) if (!a.hero && alive(a) && a.side === by.side && !UNITS[a.kind].ranged && d2(a, by) <= 4) a.rallyUntil = b.t + 5;
     if (!o.summoned) for (const a of b.units) if (a !== by && alive(a) && a.side === by.side && d2(a, o) <= CAMPAIGN.nearRadius) a.near++;
@@ -2764,6 +2829,7 @@ export function result(b: Battle): BattleResult {
     fallenHeroes: allies.filter((u) => u.fallen && u.hero).map((u) => u.armyId),
     ...(b.shrine ? { shrine: b.shrine.hp / b.shrine.max } : {}),
     ...(b.huts?.length ? { huts: [b.huts.filter((h) => h.hp > 0).length, b.huts.length] as [number, number] } : {}),
+    ...(b.felled ? { felled: b.felled } : {}),
   };
 }
 
