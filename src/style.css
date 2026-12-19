@@ -41,7 +41,8 @@ button:focus-visible { outline: 3px solid var(--hi); outline-offset: 2px; }
 #end-body { overflow: auto; min-height: 0; }
 #end-body.enter { animation: rise 0.35s ease-out both; }
 /* 등장 애니메이션이 멈춰 내용이 투명하게 남지 않도록, 끝날 시간 뒤에는 최종 상태로 고정 */
-#end-body.settled, #end-body.settled *:not(.taken) { animation: none !important; }
+/* the page's entrance is over: nothing of it may hang half-faded. The chest, its burst and the card it gives up play on (they start later, on a tap) */
+#end-body.settled, #end-body.settled *:not(.taken):not(.loot-box):not(.burst):not(.relic.revealed) { animation: none !important; }
 #end.sheet { max-width: 440px; text-align: center; }
 #end footer { justify-content: center; }
 #end .found, #end .loot { margin: 0 auto; }
@@ -7582,3 +7583,18 @@ img { -webkit-user-drag:none; user-select:none; }
 .hero-page .bio { margin: 10px 0; padding: 0; font-size: 13.5px; line-height: 1.6; color: #e8dcc0; }
 .hero-page .perk { font-size: 13px; line-height: 1.45; margin: 6px 0; }
 .game-confirm-dialog.hero-page p { max-width: none; }
+/* 전투 오른쪽 위: 퇴각·설정·일시정지만, 모두 같은 크기. 소리는 설정에, 단축키는 설정과 ? 키에, 시점 돌리기는 Q·E (터치 화면만 버튼) */
+#hud #mute, #hud #keyboard-help { display: none !important; }
+@media (pointer: fine) { #hud #rot-l, #hud #rot-r { display: none; } }
+#hud .top #retreat-flag { flex: 0 0 auto; }
+#hud .top .coin { flex: 0 0 auto; }
+@media (min-width: 900px) and (pointer: fine) { #hud .top .coin { width: 48px; height: 48px; } }
+#settings .keys-only { display: none; }
+@media (pointer: fine) { #settings h2.keys-only { display: block; } #settings .developer-setting.keys-only { display: flex; } }
+/* 확인창 버튼: the same painted wooden plaques as the village's, the one to go ahead lit */
+[data-ui="wood"] .game-confirm-actions button { border: 0; border-radius: 0; box-shadow: none; background: none; border-image: url('/assets/ui/zv-btn.webp') 20 36 fill / 10px 18px stretch; color: #f6e6c0; text-shadow: 0 1px 2px #000; font-weight: 800; }
+[data-ui="wood"] .game-confirm-actions button.primary, [data-ui="wood"] .game-confirm-actions .game-confirm-accept, [data-ui="wood"] .game-confirm-actions button:hover { border-image-source: url('/assets/ui/zv-btn-hi.webp'); color: #3a2410; text-shadow: none; }
+[data-ui="wood"] .game-confirm-actions button:disabled { filter: grayscale(.6) brightness(.8); }
+/* 확인창 틀: the retreat sheet's painted frame, not a plain rounded box */
+[data-ui="wood"] .game-confirm-dialog { border: 0; border-radius: 0; box-shadow: none; background: none; border-image: url('/assets/ui/zr-panel.webp') 70 fill / 30px stretch; padding: 30px 30px 26px; filter: drop-shadow(0 12px 30px rgba(0,0,0,.6)); }
+@media (max-height: 480px) { [data-ui="wood"] .game-confirm-dialog { border-image-width: 20px; padding: 18px 20px 14px; } }

@@ -516,7 +516,7 @@ $<HTMLFormElement>('developer-pin-form').onsubmit = e => {
 };
 $('settings-btn').onclick = openSettings;
 $('map-settings').onclick = openSettings;
-$('battle-settings').onclick = openSettings;
+$('battle-settings').onclick = () => { $<HTMLInputElement>('mute-all').checked = sfx.muted; openSettings(); };
 $('map-home').onclick = () => showTitle(); // the run is saved: 이어하기 brings it back
 // 원정 포기: from the map, after a confirmation; the run is recorded as abandoned and the save dropped
 $('map-give-up').onclick = async () => {
@@ -1294,6 +1294,8 @@ function sealedLoot(r: RelicId, opened: () => void = () => {}) {
   const tier = RELICS[r].tier;
   const wrap = el('div', { className: 'loot' });
   const box = el('button', { className: `loot-box t${tier}`, ariaLabel: '전리품 열기' }, el('span', { className: 'q' }, '?'), el('small', {}, '눌러서 열기'));
+  // the pictures the opening shows, fetched and decoded now, so the tap does not wait on them
+  for (const src of [`${UI_ART}chest-open.webp`, `${UI_ART}loot-rays.webp`, `${import.meta.env.BASE_URL}assets/relics/${r}.webp`]) { const im = new Image(); im.src = src; void im.decode?.().catch(() => {}); }
   box.onclick = () => {
     if (box.classList.contains('opening')) return;
     box.classList.add('opening');
@@ -2785,6 +2787,11 @@ $('keys-close').addEventListener('click', () => showKeys(false));
 const muteLabel = () => { $('mute').setAttribute('aria-label', sfx.muted ? '소리 켜기' : '소리 끄기'); $('mute').classList.toggle('off', sfx.muted); };
 muteLabel();
 $('mute').onclick = () => { sfx.toggle(); muteLabel(); };
+// 소리 끄기 lives in 설정 now (the battle's top row keeps only 퇴각·설정·일시정지)
+const muteAll = $<HTMLInputElement>('mute-all');
+muteAll.checked = sfx.muted;
+muteAll.onchange = () => { if (muteAll.checked !== sfx.muted) { sfx.toggle(); muteLabel(); } };
+$('settings-keys').onclick = () => { $('settings-close').click(); showKeys(true); };
 function setPaused(p: boolean) {
   paused = p;
   $('pause').classList.toggle('on', p);
