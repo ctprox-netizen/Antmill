@@ -308,7 +308,7 @@ export function startBattle(island: Island, army: Army, seed: number, boss = fal
   // the army starts together at its camp: the heroes and the soldiers mustered (대기 stays behind); the hurt at CAMPAIGN.injury
   const home = island.camp;
   for (const h of army.heroes.filter((x) => (x.squad ?? 1) > 0)) { // a hero at camp (대기) stays behind, as a soldier
-    const u = addUnit(b, 'ally', h.kind, home, true, h.id, heroPower(h) * (rel(b, 'crownHelm') ? 1.2 : 1) * (h.hurt ? CAMPAIGN.injury : 1), h.equipment);
+    const u = addUnit(b, 'ally', h.kind, home, true, h.id, heroPower(h, army.route.chapter) * (rel(b, 'crownHelm') ? 1.2 : 1) * (h.hurt ? CAMPAIGN.injury : 1), h.equipment);
     if (h.hurt) u.wounded = true;
     u.perks = new Set(h.perks);
     if (rel(b, 'cloak')) u.hp = u.maxHp *= 1.15;

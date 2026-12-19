@@ -7537,3 +7537,22 @@ img { -webkit-user-drag:none; user-select:none; }
 #form-menu { grid-template-columns: repeat(3, 66px); }
 #isle .isle-pic { display: inline-block; height: 1.5em; width: 1.5em; object-fit: contain; vertical-align: -0.38em; margin: 0 6px 0 -4px; filter: drop-shadow(0 1px 1px rgba(0,0,0,.6)); }
 #isle .isle-pic[hidden] { display: none; }
+
+/* 여관: heroes for hire under the soldiers' board */
+#village .hire-row.tavern { border-top: 1px dashed #8a6a3a88; padding-top: 5px; }
+#village .tavern-head { background: linear-gradient(180deg, #5a3a1c, #2e1e0e); border-color: #c99a4a; }
+#village .tavern-empty { grid-column: 2 / -1; align-self: center; margin: 0; color: #cbb68e; font-size: 13px; }
+#village .hero-hire { grid-column: span 2; border-color: #e2bd69; }
+#village .hero-hire .hire-tier b { color: #ffe2a0; }
+.hero-hire-dialog { max-width: min(560px, 94vw); max-height: 88vh; overflow: auto; text-align: left; }
+.hero-hire-top { display: flex; gap: 10px; align-items: center; }
+.hero-hire-top img { width: 72px; height: 72px; border-radius: 8px; background: #0003; }
+.hero-hire-top h2 { margin: 0 0 2px; }
+.hero-hire-top p { margin: 0; }
+.hero-hire-dialog .perk, .hero-entry .perk { margin: 6px 0; font-size: 13px; line-height: 1.4; }
+.perk .merit { display: block; opacity: .55; }
+.perk .merit.on { opacity: 1; color: #ffd37a; }
+.hero-swap { display: flex; gap: 6px; flex-wrap: wrap; margin: 6px 0; }
+.hero-swap button { display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 6px; min-width: 88px; }
+.hero-swap img { width: 44px; height: 44px; }
+.hero-entry .bio { font-size: 13px; line-height: 1.55; margin: 6px 0; color: #e8dcc0; }

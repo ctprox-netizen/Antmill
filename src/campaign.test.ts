@@ -3,8 +3,8 @@ import assert from 'node:assert/strict';
 import { makeIsland } from './island.ts';
 import { choices as routeChoices, go, finished } from './route.ts';
 import {
-  canChoose, canHire, choose as chooseRelic, hire, joinHero, learn, makeCamp,
-  meet, newArmy, perkChoice, promote, promotions, rollStart, settle, type Army,
+  canChoose, canHire, choose as chooseRelic, hire, joinHero, makeCamp,
+  meet, newArmy, promote, promotions, rollStart, settle, type Army,
 } from './army.ts';
 import { order, result, startBattle, step, type Battle } from './battle.ts';
 import { rng, toWorld } from './hex.ts';
@@ -45,13 +45,6 @@ function promoteReady(army: Army) {
       const to = promotions(s)[0];
       promote(s, to);
       count++;
-    }
-  }
-  for (const h of army.heroes) {
-    let picks = perkChoice(h);
-    while (picks) {
-      learn(h, picks[0]);
-      picks = perkChoice(h);
     }
   }
   return count;
@@ -118,7 +111,7 @@ function runCampaign(seed: number) {
           return acc;
         }, {} as Record<number, number>),
         mastered: army.soldiers.filter((s) => s.star).length,
-        heroLevels: army.heroes.map((h) => h.level),
+        heroBattles: army.heroes.map((h) => h.history?.battles ?? 0),
         heroPerks: army.heroes.reduce((n, h) => n + h.perks.length, 0),
         gold: army.gold,
       };

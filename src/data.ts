@@ -1135,7 +1135,7 @@ export const RELICS: Record<RelicId, { name: string; tier: RelicTier; note: stri
   horn: { tier: 2, name: '망루 나팔', note: '높은 곳에서 쏘는 보너스(사거리·피해) 두 배', fit: 'ranged' },
   mail: { tier: 2, name: '무거운 사슬 갑옷', note: '근접 병사가 받는 피해 -20%', cost: '근접 병사 이동 -15%', fit: 'melee' },
   contract: { tier: 2, name: '용병 계약서', note: '전투마다 2티어 용병 1명이 부대를 따라다니며 자동 엄호', cost: '전투마다 금 -15', fit: null },
-  seal: { tier: 2, name: '기사단 인장', note: '장수 경험치 +40%', fit: 'hero' },
+  seal: { tier: 2, name: '기사단 인장', note: '장수 공훈이 40% 빨리 쌓임', fit: 'hero' },
   ledger: { tier: 2, name: '몸값 장부', note: '정예 승리 금 +30. 포로를 못 데려오면 금 +60', fit: null },
   bloodFlag: { tier: 2, name: '피 묻은 깃발', note: '아군이 쓰러질 때마다 공격 +10% (최대 50%)', fit: null },
   pennant: { tier: 1, name: '부대 깃발', note: '전투 시작 사기 +20', fit: null },
@@ -1143,7 +1143,7 @@ export const RELICS: Record<RelicId, { name: string; tier: RelicTier; note: stri
   trophy: { tier: 2, name: '해골 전리품', note: '우두머리 처치 시 사기 +5 추가', fit: null },
   royalBanner: { tier: 3, name: '왕의 군기', note: '병사가 받는 피해 −15%', fit: null },
   goldQuiver: { tier: 3, name: '궁수대장의 화살통', note: '원거리 병사가 25% 확률로 한 번에 두 발', fit: 'ranged' },
-  crownHelm: { tier: 3, name: '정복자의 투구', note: '장수 즉시 +2레벨, 체력·공격 +20%', fit: 'hero' },
+  crownHelm: { tier: 3, name: '정복자의 투구', note: '장수 체력·공격 +20%', fit: 'hero' },
   wagon: { tier: 3, name: '보급 마차', note: '부대 상한 +2명, 앞으로 들를 마을마다 지원자 +1명', fit: null },
   ballista: { tier: 3, name: '성벽 쇠뇌 부품', note: '석궁 볼트가 일직선을 모두 꿰뚫는다', fit: 'xbow' },
 };

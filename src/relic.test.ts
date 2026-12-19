@@ -52,7 +52,7 @@ test('how often each tier turns up: about three relics a run, a legendary one no
   assert.ok(Math.abs(found / 400 - RELIC_DROP.battle) < 0.08, `${found}`);
 });
 
-test('relics that change the army: a wagon makes room, the levy roll cheapens hiring, the crown helm raises the heroes', () => {
+test('relics that change the army: a wagon makes room, the levy roll cheapens hiring, the crown helm acts in battle', () => {
   const army = newArmy(1, ['conscript'], 2);
   const before = army.route.rows.flat().filter((p) => p.type === 'village').reduce((n, p) => n + p.stock, 0);
   take(army, 'wagon');
@@ -60,9 +60,8 @@ test('relics that change the army: a wagon makes room, the levy roll cheapens hi
   assert.ok(army.route.rows.flat().filter((p) => p.type === 'village').reduce((n, p) => n + p.stock, 0) > before);
   take(army, 'levy');
   assert.equal(hireCost(army), CAMPAIGN.hireCost - RELIC_DROP.levyOff);
-  const lv = army.heroes[0].level;
   take(army, 'crownHelm');
-  assert.equal(army.heroes[0].level, lv + 2);
+  assert.ok(army.relics.includes('crownHelm'));
 });
 
 test('relics at work in battle: a canteen fills the melee, a sellsword joins, shields hold better', () => {
