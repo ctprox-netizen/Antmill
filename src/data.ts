@@ -799,7 +799,7 @@ export const REP = {
 export type GoalKind = 'seal' | 'hunt' | 'hold';
 export const GOALS: Record<GoalKind, { name: string; icon: string; note: string; reward: string }> = {
   seal: { name: '무덤 봉인', icon: '✚', note: '무덤 위에 서서 모두 봉인', reward: '유물 확률 +15%' },
-  hunt: { name: '주술사 사냥', icon: '◎', note: '숨은 주술사 3명 처치. 쓰러뜨린 주술사의 무덤에선 망자가 더 나오지 않음', reward: '금 +40' },
+  hunt: { name: '주술사 사냥', icon: '◎', note: '창병이 지키는 숨은 주술사 3명 처치. 쓰러뜨린 주술사의 무덤에선 망자가 더 나오지 않음', reward: '금 +40' },
   hold: { name: '거점 사수', icon: '♜', note: '성당을 지켜라', reward: '금 +30, 경험치 보너스' },
 };
 export const GOAL_LIST = Object.keys(GOALS) as GoalKind[];
@@ -826,6 +826,7 @@ export const GOAL = {
   shrineHp: 600, // the chapel's health on the first island, a little more further in
   shrineReach: 1.5, // how close the dead must come to strike the chapel
   shrineGuard: 2.2, // the dead turn on an ally this close instead of the chapel
+  huntEscort: 2, // spears guarding each hunted shaman, so riders alone cannot run them down
   huntGold: 40, holdGold: 30, holdXp: 25, sealRelic: 0.15,
 };
 
@@ -918,7 +919,7 @@ export const CAMP = { drillXp: 25, forageGold: 50, healChance: 0.3 };
 export type RunPerk = 'prisoners' | 'perk2' | 'perk3';
 export const RUN_PERKS: Record<RunPerk, { name: string; icon: string; note: string; ready: boolean }> = {
   prisoners: { name: '포로 징집', icon: '⛓', ready: true,
-    note: '쓰러뜨린 적(웨이브에 포함된 적만)이 5% 확률로 전투 후 포로 부대에 합류. 전투 중 노예 버튼으로 포로 부대를 불러오면 AI가 진형을 갖춰 전진하고 적을 보면 돌진.' },
+    note: '포로 부대 사용 가능\n적 처치 시 5% 확률로 포로 획득' },
   perk2: { name: '준비 중', icon: '?', ready: false, note: '다음 업데이트에 추가될 특전' },
   perk3: { name: '준비 중', icon: '?', ready: false, note: '다음 업데이트에 추가될 특전' },
 };
@@ -928,6 +929,7 @@ export const PRISONER = {
   chance: 0.05,
   caps: (chapter: number) => ({ muster: 3 + 3 * Math.max(1, chapter), army: 6 + 6 * Math.max(1, chapter) }), // 6·12, 9·18, 12·24, 15·30
   rethink: 1.5, // seconds between the squad's fresh advance orders
+  battleXp: 5, // every prisoner learns this much at the end of every fight, whatever it did
   xp: [20, 40, 100, 160, 220], // a prisoner's climb: husk → root, root → a line, then up the line (or a special's 등급), by the step it is on
 };
 export type EventId = 'armory' | 'refugees' | 'chapel' | 'merchant' | 'ruins'

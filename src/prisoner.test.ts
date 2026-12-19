@@ -63,7 +63,7 @@ test('the 포로 부대 is called once, enters on our side, cannot be ordered an
   for (let i = 0; i < 160; i++) step(b, 0.05);
   assert.ok(men.some((u, i) => Math.hypot(u.x - start[i][0], u.z - start[i][1]) > 1), 'they move off by themselves');
   const res = result(b);
-  assert.ok(res.xp.has(900) && res.xp.has(901), 'they learn as soldiers do');
+  assert.ok(res.xp.has(900) && res.xp.has(901), 'their fight is recorded (they still earn only the flat amount)');
 });
 
 test('a prisoner climbs its own people\'s tree', () => {
@@ -99,4 +99,11 @@ test('a captured herald quickens the army near it, and never the foe', () => {
   me.x = foe.x = drummer.x; me.z = foe.z = drummer.z;
   assert.ok(paceFor(b, me) < before[0], 'our soldier strikes faster beside the captured drummer');
   assert.equal(paceFor(b, foe), before[1], 'the foe gains nothing from it');
+});
+
+test('every prisoner gains the same experience after a fight, called in or not', () => {
+  const a = prisonArmy();
+  a.prisoners = [{ id: 900, kind: 'skeleton', tier: 1, xp: 0, squad: 1 }, { id: 901, kind: 'skeleton', tier: 1, xp: 0, squad: 0 }];
+  settle(a, { ...won([]), xp: new Map([[900, 40]]), kills: new Map([[900, 5]]) }, false);
+  assert.deepEqual(a.prisoners.map((p) => p.xp), [PRISONER.battleXp, PRISONER.battleXp]);
 });

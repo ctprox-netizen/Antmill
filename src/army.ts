@@ -661,11 +661,12 @@ export function settle(army: Army, res: BattleResult, boss: boolean, elite = fal
   army.gold = Math.max(0, army.gold + gold);
   const survivors = res.won ? [...res.xp.keys()].filter((id) => !res.fallen.includes(id)) : [];
   for (const [id, xp] of res.xp) {
-    const s = army.soldiers.find((x) => x.id === id) ?? army.prisoners?.find((x) => x.id === id);
+    const s = army.soldiers.find((x) => x.id === id);
     if (s) s.xp += Math.round((xp + (survivors.includes(id) ? CAMPAIGN.survivorXp + holdXp : 0)) * (owns(army, 'journal') ? 1.2 : 1));
   }
   // 대기: those left at camp still learn a little from an island won
-  if (res.won) for (const s of [...army.soldiers, ...(army.prisoners ?? [])]) if (!res.xp.has(s.id)) s.xp += Math.round(CAMPAIGN.benchXp * (owns(army, 'journal') ? 1.2 : 1));
+  for (const p of army.prisoners ?? []) p.xp += PRISONER.battleXp; // 포로: the same few points after every fight, called in, left out or waiting alike
+  if (res.won) for (const s of army.soldiers) if (!res.xp.has(s.id)) s.xp += Math.round(CAMPAIGN.benchXp * (owns(army, 'journal') ? 1.2 : 1));
   // First fall: a 50% chance to be wounded, otherwise no lasting effect; a wounded soldier who falls again dies.
   // A wound incurred in this battle cannot heal immediately; only earlier wounds are eligible.
   const injured: string[] = [], dead: UnitKind[] = [], deadNames: string[] = [];

@@ -648,3 +648,15 @@ test('a summoned foe pays no kill and no nearby experience', () => {
   hurt(b, make(false), 5, me, false, true);
   assert.equal(me.kills, 1); assert.equal(mate.near, 1);
 });
+
+test('each hunted shaman stands behind spears that stop a charge', () => {
+  const army = newArmy(1, ['spearman'], 9);
+  for (const realm of ['dead', 'north', 'south', 'west'] as const) {
+    army.route.realm = realm;
+    const b = startBattle(makeIsland(9), army, 9, false, false, 'hunt');
+    const shamans = b.units.filter((u) => u.marked);
+    const guards = b.units.filter((u) => u.side === 'enemy' && u.braced);
+    assert.equal(guards.length, shamans.length * 2, realm);
+    for (const s of shamans) assert.equal(guards.filter((g) => g.home === s.home).length, 2, `${realm}: two by each shaman`);
+  }
+});

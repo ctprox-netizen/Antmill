@@ -68,6 +68,7 @@ export interface Unit {
   power: number; // health and damage multiplier (hero level, or the tier of one of the dead)
   tier: number; // the dead: 1 to 3; allies 0
   raised?: boolean; // a fallen body a shaman already called back up
+  braced?: boolean; // stops a charge as a spear does, whatever it carries (a hunted shaman's guard)
   prisoner?: boolean; // 포로 징집: a captured foe fighting for the army, steered by itself
   summoned?: boolean; // called in mid-fight beyond the scouted host (raised, horn guard, boat crew, a seal grave's endless stream): no gold, no experience
   hut?: number; // 오두막: the one of b.huts it is out to burn
@@ -527,6 +528,15 @@ function setGoal(b: Battle, goal: GoalKind, r: () => number) {
       const spot = GOAL.huntAt >= 1 ? g : [...b.island.tiles.values()].filter((t) => !t.wall && !t.tree && t.ramp < 0 && dist(t, b.island.camp) >= 4).reduce((m, t) => { const w = toWorld(t), v = toWorld(m); return Math.hypot(w.x - want.x, w.z - want.z) < Math.hypot(v.x - want.x, v.z - want.z) ? t : m; }, g);
       u.home = toWorld(spot);
       place(b, u, u.home.x + Math.cos(i * 2.1) * 0.6 + (r() - 0.5) * 0.2, u.home.z + Math.sin(i * 2.1) * 0.6);
+      // its guard: spears between it and the army, so riders alone cannot run it down
+      const T = FOE_TREES[b.realm], spear = [T.root, ...T.lines.flat()].find((k) => UNITS[k].antiCharge) ?? T.root;
+      const hx = cw.x - u.home.x, hz = cw.z - u.home.z, hl = Math.hypot(hx, hz) || 1;
+      for (let k = 0; k < GOAL.huntEscort; k++) {
+        const e = addUnit(b, 'enemy', spear, spot, false, 0, foePower(spear, tier) * FOES.might);
+        e.tier = foeLine(spear) ? 1 : tier; e.home = u.home; e.braced = true;
+        const side = (k - (GOAL.huntEscort - 1) / 2) * 0.8;
+        place(b, e, u.home.x + (hx / hl) * 0.9 - (hz / hl) * side, u.home.z + (hz / hl) * 0.9 + (hx / hl) * side);
+      }
     }
   }
   if (goal === 'hold') { // the chapel stands halfway between the camp and the graves
@@ -2452,7 +2462,7 @@ function might(b: Battle, u: Unit, shoot: boolean) {
 // ---------- the general ----------
 const BOSSES = new Set<UnitKind>(['general', ...(Object.keys(BOSS_KITS) as UnitKind[])]);
 const genEvent = (b: Battle, u: Unit, move: GeneralMove) => { if (move === 'charge') shake(b, MORALE.charge); b.events.push({ type: 'boss', id: u.id, move, facing: u.facing }); };
-const spearman = (b: Battle, x: Unit) => UNITS[x.kind].antiCharge || (x.side === 'ally' && !UNITS[x.kind].ranged && aura(b, x, 'spearLine', 6));
+const spearman = (b: Battle, x: Unit) => UNITS[x.kind].antiCharge || !!x.braced || (x.side === 'ally' && !UNITS[x.kind].ranged && aura(b, x, 'spearLine', 6));
 
 /** The general's own moves, before its ordinary fighting. True while a move holds it (it does nothing else). */
 function general(b: Battle, u: Unit, dt: number): boolean {
