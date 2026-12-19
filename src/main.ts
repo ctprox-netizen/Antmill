@@ -1403,7 +1403,9 @@ const MAP_ART = `${import.meta.env.BASE_URL}assets/map/`;
 /** 지도 칸 그림 중 세력 전용본이 있는 것 (assets/map/<그림>-<세력>.webp). 없는 칸은 1장 그림을 쓴다. */
 const REALM_MAP_ART: Partial<Record<Realm, Set<string>>> = {
   north: new Set(['landing', 'battle', 'elite', 'boss', 'event', 'goal-seal', 'goal-hunt', 'goal-hold']),
-  south: new Set(['battle']),
+  south: new Set(['battle', 'elite', 'boss', 'event', 'goal-seal', 'goal-hunt', 'goal-hold']),
+  west: new Set(['battle', 'elite', 'boss', 'event', 'goal-seal', 'goal-hunt', 'goal-hold']),
+  white: new Set(['battle', 'elite', 'boss', 'event', 'goal-seal', 'goal-hunt', 'goal-hold']),
 };
 /** 전투 유형·목표·진형 아이콘 (assets/ui): 예전의 글자 기호(⚑ ⛟ ▣ …) 대신 그린 그림 */
 const UI_ART = `${import.meta.env.BASE_URL}assets/ui/`;

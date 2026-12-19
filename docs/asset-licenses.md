@@ -11,7 +11,7 @@
 | public/models/ GLB 16개 | Tripo AI Pro | 생성 기록 및 사용한 원본 이미지의 권리 확인. [약관](https://www.tripo3d.ai/terms) |
 | 메인 화면 main_menu.webp | ChatGPT 무료 | 생성 기록 보관. [약관](https://openai.com/policies/terms-of-use/) |
 | `public/assets/perks/prisoners.webp` (포로 징집 특전 카드) | Gemini Plus (소유자 제공, 2026-12-19 생성, 개별 ID 미확인) | 원본 16:9를 4:3 720×540으로 잘라 webp 변환. [약관](https://policies.google.com/terms) |
-| `public/assets/ui/mode-*.webp`(4), `ui/goal-*.webp`(3), `ui/form-*.webp`(6), `public/assets/crests/white.png`·`lion.png`·`wolf.png`, `public/assets/map/battle-south.webp` | Gemini (소유자 제공, 2026-12-19 생성, 요금제·개별 ID 미확인) | 1024 원본을 여백 정리 후 192~256으로 축소. 원본 오른쪽 아래의 Gemini 반짝이 표시(✦)를 제거함(form-wide는 방패 테두리와 겹쳐 같은 방패의 반대편 테두리로 덮음): **Gemini 약관의 표시 관련 조건 확인 필요**. [약관](https://policies.google.com/terms) |
+| `public/assets/ui/mode-*.webp`(4), `ui/goal-*.webp`(3), `ui/form-*.webp`(6), `public/assets/crests/white.png`·`lion.png`·`wolf.png`, `public/assets/map/{battle,elite,boss,event,goal-seal,goal-hunt,goal-hold}-{south,west,white}.webp`(21) | Gemini (소유자 제공, 2026-12-19 생성, 요금제·개별 ID 미확인) | 1024 원본을 여백 정리 후 192~256으로 축소. 원본 오른쪽 아래의 Gemini 반짝이 표시(✦)를 제거함(form-wide는 방패 테두리와 겹쳐 같은 방패의 반대편 테두리로 덮음): **Gemini 약관의 표시 관련 조건 확인 필요**. [약관](https://policies.google.com/terms) |
 | 그 외 일러스트·문장·아이콘 등 | Gemini Plus (소유자 진술 기준; 개별 파일과 예외 확인 필요) | 생성 기록 보관. [약관](https://policies.google.com/terms) |
 | public/assets/sfx/ui-*.mp3 및 b-*.mp3 (23개) | VARCO Sound 무료 | **상업용 출시 보류**: 상업 허용 플랜에서 재제작하거나 권리자 허가 확보. [공식 안내](https://sound.varco.ai/ko) |
 | public/assets/sfx/v-form-*.mp3 (4개) | ElevenLabs 무료 | **상업용 출시 보류**: 상업 허용 플랜에서 재제작하거나 권리자 허가 확보. 비상업 배포 시에도 출처 표기 조건 확인. [공식 안내](https://elevenlabs.io/docs/overview/administration/billing) |
