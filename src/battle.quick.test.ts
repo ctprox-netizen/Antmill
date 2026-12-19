@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { newArmy } from './army.ts';
 import { makeIsland, makeContinentalBattlefield, propAt, linked } from './island.ts';
 import { startBattle, step, tileAt, order, modeState, holdGround, stop, hurt, attack, mountedCharging, recordMountedStep, separate, addUnitAt, type Unit } from './battle.ts';
-import { BATTLE, UNITS, MORALE, codexRealmOrder, codexOriginOrder } from './data.ts';
+import { BATTLE, UNITS, codexRealmOrder, codexOriginOrder } from './data.ts';
 import { toWorld, dist } from './hex.ts';
 
 test('quick battle smoke: a battle initializes and advances without invalid unit state', () => {
@@ -468,19 +468,16 @@ test('a fast melee commander follows the rear of its escort once it is outside f
   const before=leader.x;for(let i=0;i<30;i++)step(b,.05);
   assert.ok(leader.x>before+.5,'commander advances normally with escorts gone');
 });
-test('wave leader death dazes for exactly 1.5 seconds, with existing range and damage bonus',()=>{
+test('사기 없음: a wave leader felled leaves the others of its wave fighting on, unstunned',()=>{
   const a=newArmy(1,['conscript'],23);
   const b=startBattle(makeContinentalBattlefield(23,'openfield'),a,23,false,false,undefined,{waves:[['skeleton','skeleton','armoredSkel']],tiers:[[1,1,3]]});
   b.nextWave=0;step(b,.01);
   const killer=b.units.find(u=>u.side==='ally')!,foes=b.units.filter(u=>u.side==='enemy'),lead=foes.find(u=>u.leader)!;
-  const pos=(u:Unit,x:number,z:number)=>{u.x=x;u.z=z;u.tile=tileAt(b,x,z)!;u.rising=0;};
-  pos(lead,0,0);pos(killer,0,0);pos(foes.find(u=>u!==lead)!,.9,0);
   const near=foes.find(u=>u!==lead)!;near.stun=0;
-  assert.equal(MORALE.daze,1.5);assert.equal(MORALE.dazeTake,1.2);
   hurt(b,lead,1e6,killer,false,true);
-  assert.ok(Math.abs(near.stun-1.5)<1e-6);assert.ok(Math.abs(near.dazeUntil!-b.t-1.5)<1e-6);
+  assert.equal(near.stun,0);
+  assert.ok(!('morale' in b));
 });
-
 test('boss enters behind its ordinary escorts without losing its special combat state',()=>{
   const a=newArmy(1,['conscript'],23);a.route.realm='west';
   const b=startBattle(makeContinentalBattlefield(23,'openfield'),a,23,true,false,undefined,{waves:[['ironShield','ironLevy','ironXbow','ironMarshal']],tiers:[[2,1,2,3]]});

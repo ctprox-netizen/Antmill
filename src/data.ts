@@ -773,22 +773,6 @@ export const FORM = {
   squadGap: 1.6, // at the start of a fight: this much open ground between one squad's square and the next
 };
 
-/** 사기: the army's heart in a fight, 0..100. The dead have none; they fall apart when their leader goes down. */
-export const MORALE = {
-  start: 100,
-  soldierFalls: -6, heroFalls: -25, charge: -5,
-  leaderKill: 10, heroKill: 2, bossKill: 15,
-  shaken: 40, // 흔들림: blows come slower
-  shakenPace: 1.1,
-  breaking: 20, // 동요: the badly hurt fall back to camp unless told otherwise
-  breakHp: 0.3,
-  heroReach: 4, // near a hero a soldier feels it one step less
-  daze: 1.5, dazeReach: 4, dazeTake: 1.2, // a wave's leader down: those of its wave close by stop short, and are easier to hit
-  pennant: 20, // 부대 깃발: starts this much higher (above 100)
-  psalter: 0.7, // 기도서: losses weigh this much
-  trophy: 5, // 해골 전리품: more for every leader felled
-};
-
 /** 출신 평판: how each people thinks of the army, built up over a run. */
 /** A village's hiring board: a row for each people, a few cells each, the people of the place offering most. */
 export const HIRE = {
@@ -1105,7 +1089,7 @@ export type RelicId =
   | 'whetstone' | 'arrows' | 'strap' | 'spearhead' | 'crank' | 'feather' | 'horseshoe' | 'levy' | 'bell' | 'journal'
   | 'canteen' | 'boots' | 'marchMap' | 'shell' | 'cloak' | 'pitch' | 'javQuiver' | 'helm' | 'rope' | 'drum'
   | 'coastFlag' | 'clanShield' | 'hammer' | 'ram' | 'horn' | 'mail' | 'contract' | 'seal' | 'ledger' | 'bloodFlag'
-  | 'royalBanner' | 'goldQuiver' | 'crownHelm' | 'wagon' | 'ballista' | 'pennant' | 'psalter' | 'trophy';
+  | 'royalBanner' | 'goldQuiver' | 'crownHelm' | 'wagon' | 'ballista';
 /** fit: which soldiers it helps, so an elite's spoils can be sure to hold one for the army at hand (army.ts fits). */
 export type RelicFit = 'melee' | 'ranged' | 'shield' | 'spear' | 'xbow' | 'forest' | 'mounted' | 'thrown' | 'hero' | null;
 export const RELICS: Record<RelicId, { name: string; tier: RelicTier; note: string; cost?: string; fit: RelicFit }> = {
@@ -1139,9 +1123,6 @@ export const RELICS: Record<RelicId, { name: string; tier: RelicTier; note: stri
   seal: { tier: 2, name: '기사단 인장', note: '장수 공훈이 40% 빨리 쌓임', fit: 'hero' },
   ledger: { tier: 2, name: '몸값 장부', note: '정예 승리 금 +30. 포로를 못 데려오면 금 +60', fit: null },
   bloodFlag: { tier: 2, name: '피 묻은 깃발', note: '아군이 쓰러질 때마다 공격 +10% (최대 50%)', fit: null },
-  pennant: { tier: 1, name: '부대 깃발', note: '전투 시작 사기 +20', fit: null },
-  psalter: { tier: 2, name: '낡은 기도서', note: '사기 하락 −30%', fit: null },
-  trophy: { tier: 2, name: '해골 전리품', note: '우두머리 처치 시 사기 +5 추가', fit: null },
   royalBanner: { tier: 3, name: '왕의 군기', note: '병사가 받는 피해 −15%', fit: null },
   goldQuiver: { tier: 3, name: '궁수대장의 화살통', note: '원거리 병사가 25% 확률로 한 번에 두 발', fit: 'ranged' },
   crownHelm: { tier: 3, name: '정복자의 투구', note: '장수 체력·공격 +20%', fit: 'hero' },

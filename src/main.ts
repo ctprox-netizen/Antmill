@@ -2,7 +2,7 @@
 import qrcode from 'qrcode-generator';
 import { registerSW } from 'virtual:pwa-register';
 import { PATCH_NOTES } from './patchnotes';
-import { rewardMul, RUN_PERKS, RUN_PERK_LIST, PRISONER, type RunPerk, codexOriginOrder, codexRealmOrder, realmsForChapter, inlandRealm, BOSS_MOVES, isHouse, houseOf, bossKit, FOE_KIT, FOE_TREES, foePower, treeKind, foeRealm as kindRealm, type Realm, GENERAL, JARL, HERO_LOOKS, BATTLE, COUNTERS, SHORT, type GoalKind, type EliteKind, type BattleMode, CAMP, CAMPAIGN, HUTS, ELITES, EVENTS, FORMATIONS, FORMATION_LIST, FORMATION_KEYS, GOALS, GOAL, MODES, MORALE, REP, type Formation, type Origin, FIELDS, FIELD_LIST, musterFor, foeTiers, lineup, HERO_LEVEL, FOES, ORIGINS, PEOPLES, capsAt, growthStep, PERKS, PERK_LEVELS, HERO_PERKS, PROMOTIONS, REALMS, RELICS, RELIC_DROP, RELIC_LIST, ROUTE, UNITS, MASTERY, finalKind, promoteCost, type Field, type Perk, type RelicId, type UnitKind } from './data.ts';
+import { rewardMul, RUN_PERKS, RUN_PERK_LIST, PRISONER, type RunPerk, codexOriginOrder, codexRealmOrder, realmsForChapter, inlandRealm, BOSS_MOVES, isHouse, houseOf, bossKit, FOE_KIT, FOE_TREES, foePower, treeKind, foeRealm as kindRealm, type Realm, GENERAL, JARL, HERO_LOOKS, BATTLE, COUNTERS, SHORT, type GoalKind, type EliteKind, type BattleMode, CAMP, CAMPAIGN, HUTS, ELITES, EVENTS, FORMATIONS, FORMATION_LIST, FORMATION_KEYS, GOALS, GOAL, MODES, REP, type Formation, type Origin, FIELDS, FIELD_LIST, musterFor, foeTiers, lineup, HERO_LEVEL, FOES, ORIGINS, PEOPLES, capsAt, growthStep, PERKS, PERK_LEVELS, HERO_PERKS, PROMOTIONS, REALMS, RELICS, RELIC_DROP, RELIC_LIST, ROUTE, UNITS, MASTERY, finalKind, promoteCost, type Field, type Perk, type RelicId, type UnitKind } from './data.ts';
 import { makeContinentalBattlefield, makeIsland } from './island.ts';
 import {
   HERO_POOL, campaignWon, canHire, heroPower, heroesLeft, hire, joinHero, armyMerit, meritOf, heroOffer, hireHero, heroCapOf, heroCostOf, newArmy, nextChapter, promote, promotions, nextXp, randomBand, soldierLabel,
@@ -861,8 +861,7 @@ function renderCodex() {
           const art = el('div', { className: 'art' }); art.innerHTML = RELIC_ART[r];
           return el('div', { className: `book t${t}${n ? '' : ' unseen'}` }, art, el('div', {},
             el('b', {}, n ? d.name : '???'), el('p', {}, n ? d.note : '미발견'),
-            ...(n && d.cost ? [el('p', { className: 'cost' }, `대신 ${d.cost}`)] : []),
-            ...(n > 1 ? [el('span', { className: 'n' }, `${n}번 챙김`)] : [])));
+            ...(n && d.cost ? [el('p', { className: 'cost' }, `대신 ${d.cost}`)] : [])));
         })];
     }));
   } else if (codexTab === 'equipment') {
@@ -2751,10 +2750,6 @@ function updateHud() {
   glass.style.setProperty('--p', `${(byCart ? Math.max(0, Math.min(1, (cartAt - cartNow) / (cartAt - escortWaveAt(b.wave - 1, b.waves.length) || 1))) : Math.min(1, secs / BATTLE.waveEvery)) * 100}%`);
   glass.querySelector('b')!.textContent = byCart ? `${Math.round(cartAt * 100)}%` : String(Math.ceil(secs));
   wave.querySelector('.skull b')!.textContent = String(left_);
-  const mor = wave.querySelector<HTMLElement>('.morale')!;
-  mor.querySelector('s')!.style.width = `${(b.morale / b.moraleMax) * 100}%`;
-  mor.className = `morale m${b.moraleLevel}`;
-  mor.title = `사기 ${Math.round(b.morale)}${b.moraleLevel === 2 ? ' · 동요' : b.moraleLevel === 1 ? ' · 흔들림' : ''}`;
   wave.title = `웨이브 ${b.wave}/${b.waves.length}` + (left ? (byCart ? ` · 수레 ${Math.round(cartAt * 100)}% 지점에서 다음 웨이브` : ` · 다음 ${Math.ceil(secs)}초`) : '') + ` · 남은 ${realmNow().foe} ${left_}`;
   const gen = foes.find((u) => (u.gen || u.captain) && !u.fallen && u.rising <= 0);
   $('boss-bar').hidden = !gen;
@@ -4080,7 +4075,6 @@ function frame(now: number) {
     if (scale > 0) sfx.hooves(battle); // riders on the move: their hoofbeats
     for (const e of battle.events) {
       if (e.type === 'fog') toast(battle.boss && e.last ? `${bossName()} 출현` : `${realmNow().foe} 출현`);
-      if (e.type === 'morale' && e.level) toast(e.level === 2 ? '동요! 부상병 후퇴' : '사기 저하');
       sfx.event(e, battle);
       if (e.type === 'relic') relicAtWork(e.relic);
       if (e.type === 'end') {

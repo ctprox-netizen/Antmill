@@ -1481,15 +1481,6 @@ export class View {
         this.pops.push({ el, v, t: 0.1 });
         break;
       }
-      case 'daze': { // a leader down: this one stops short
-        if (!v || this.pops.length > 14) break;
-        const el = document.createElement('div');
-        el.className = 'perk-pop miss-pop';
-        el.textContent = '멈칫';
-        this.overlay.append(el);
-        this.pops.push({ el, v, t: 0.4 });
-        break;
-      }
       case 'charging': { // 돌격: a rider at full gallop on a foe close ahead: called out over the rider, a trail of dust behind it
         if (!v) break;
         // riders charging together are one charge: one callout for the band, every rider still trails its dust

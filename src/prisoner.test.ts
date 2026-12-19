@@ -130,9 +130,7 @@ test('a body raised by a captured shaman is one use: it steers itself, earns not
   b.felled = [];
   hurt(b, foe, 5, body, false, true);
   assert.equal(b.felled.length, 0, 'its kills capture no one');
-  const morale = b.morale;
   hurt(b, body, body.hp + 1, foe, false, true);
-  assert.equal(b.morale, morale, 'its second fall costs no morale');
   const res = result(b);
   assert.ok(![...res.kills.keys(), ...res.xp.keys(), ...res.fallen].includes(0), 'nothing of it reaches the settling');
   assert.ok(res.fallen.includes(soldier.armyId), 'the soldier it was is still fallen');

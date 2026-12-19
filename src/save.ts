@@ -1,4 +1,5 @@
 import { heroDef, heroLook } from './heroes.ts';
+import { RELICS } from './data.ts';
 // The run in progress, kept in localStorage so it can be continued later. Pure apart from the storage passed in.
 import { rng } from './hex.ts';
 import { restoreDeveloperGold, type Army } from './army.ts';
@@ -26,6 +27,7 @@ export function load(store: Store, developer = false): Saved | null {
     if (!!s.army?.developerMode !== developer || s.format !== FORMAT || !s.army?.route || !Array.isArray(s.army.heroes) || !Array.isArray(s.army.soldiers) || (!s.army.heroes.length && !s.army.soldiers.length)) return null; // a landing preview is not a started expedition
     // the run's random stream is not kept; a fresh one from where the run stands is just as good
     for (const h of s.army.heroes) { const d = heroDef(h.id); if (d) { h.name = d.name; h.look = heroLook(d.id); } if (h.level !== undefined) { delete h.level; delete h.xp; h.perks = []; } } // 레벨이 없어진 뒤: 장수는 정해진 인물, 기술은 명부에서
+    s.army.relics = (s.army.relics ?? []).filter((r: string) => r in RELICS); // 사기 유물(부대 깃발·기도서·해골 전리품)이 없어진 뒤
     if (!s.army.heroSquads) { for (const h of s.army.heroes ?? []) if (!h.squad) h.squad = 1; s.army.heroSquads = true; } // a hero that stood apart now leads 1부대
     return { at: s.at === 'here' ? 'here' : 'map', army: restoreDeveloperGold({ relics: [], equipmentInventory: {}, ...s.army, rand: rng(s.army.seed * 31 + s.army.nextId) }) }; // a run saved before relics has none
   } catch {
