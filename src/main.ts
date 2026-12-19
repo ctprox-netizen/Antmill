@@ -947,7 +947,7 @@ function traitsOf(k: UnitKind): string[] {
   if (st.trueAim) out.push('회피 무시');
   if (st.shieldBreak) out.push(`방패 깨기: 방패 든 적에 ×${st.shieldBreak}`);
   if (st.cleave) out.push(`휩쓸기: 옆의 적 ${st.cleave}명까지 60%`);
-  if (st.charge) out.push(st.mounted ? '돌격: 평지에서 달려온 첫 타 2배' : '돌격: 첫 타 2배');
+  if (st.charge) out.push(st.mounted ? '돌격: 평지에서 달려온 첫 타 3배' : '돌격: 첫 타 2배');
   if (st.antiCharge) out.push('돌격 저지: 돌격을 멈추고 반격 2배');
   if (st.mounted) out.push('기마: 빠름, 비탈에서 느림');
   if (st.flank) out.push(`측면: 옆·뒤를 치면 ×${st.flank}`);

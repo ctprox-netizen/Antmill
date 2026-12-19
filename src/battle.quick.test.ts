@@ -212,7 +212,7 @@ test('swordbow slings its bow before melee, holds sword near the threshold, and 
   assert.ok(shots>0); assert.equal(u.citadelSword,false);
 });
 
-test('mounted charge requires 2.8 actual continuous flat hex spacings and resets on stop, turn or stun', () => {
+test('mounted charge requires 2.5 actual continuous flat hex spacings and resets on stop, turn or stun', () => {
   const b = startBattle(makeIsland(21,'plain'), newArmy(1,['lancer'],21),21);
   b.nextWave=Infinity;
   for(const t of b.island.tiles.values()) Object.assign(t,{h:0,ramp:-1,wall:false,tree:false,rock:false,mud:false});
@@ -221,7 +221,7 @@ test('mounted charge requires 2.8 actual continuous flat hex spacings and resets
   pos(r,-10,0); r.rising=0;
   const foe={...r,id:991,kind:'skeleton',side:'enemy',stun:1e9,hero:false,hp:10000,maxHp:10000,fallen:false,run:undefined} as Unit;
   pos(foe,7,0); b.units=[r,foe]; b.rand=()=>.1;
-  assert.equal(BATTLE.chargeRun,8.4);
+  assert.equal(BATTLE.chargeRun,7.5);
   // A former two-hex run-up is no longer sufficient to trigger a charge.
   pos(r,1,0); attack(b,[r.id],foe);
   for(let i=0;i<120 && !b.events.some(e=>e.type==='attack'&&e.id===r.id);i++)step(b,.05);
@@ -231,11 +231,11 @@ test('mounted charge requires 2.8 actual continuous flat hex spacings and resets
   attack(b,[r.id],foe);
   let called=0;
   for(let i=0;i<100 && !mountedCharging(r);i++){step(b,.05);called+=b.events.filter(e=>e.type==='charging').length;b.events.length=0;}
-  assert.ok(mountedCharging(r));assert.ok(r.run!>=8.4);assert.equal(called,1);
+  assert.ok(mountedCharging(r));assert.ok(r.run!>=BATTLE.chargeRun);assert.equal(called,1);
   stop(b,[r.id]); assert.equal(r.run,0); assert.equal(mountedCharging(r),false);
   pos(r,-10,0); attack(b,[r.id],foe);
-  for(let i=0;i<100 && (r.run??0)<8.4;i++)step(b,.05);
-  assert.ok(r.run!>=8.4);
+  for(let i=0;i<100 && (r.run??0)<BATTLE.chargeRun;i++)step(b,.05);
+  assert.ok(r.run!>=BATTLE.chargeRun);
   order(b,[r.id],{x:-13,z:0});step(b,.05);
   assert.ok(r.run!<1,'reversal starts a fresh run');
   r.stun=1;step(b,.05);assert.equal(r.run,0);

@@ -2276,7 +2276,7 @@ function strike(b: Battle, u: Unit, o: Unit) {
       hurt(b, u, UNITS[o.kind].dmg * o.power * BATTLE.spearVsChargeMul, o, false);
       return;
     }
-    dmg *= BATTLE.chargeHitMul * (u.side === 'ally' && rel(b, 'horseshoe') ? 1.3 : 1);
+    dmg *= (st.mounted ? BATTLE.chargeHitMul : BATTLE.footChargeHitMul) * (u.side === 'ally' && rel(b, 'horseshoe') ? 1.3 : 1);
     if (u.side === 'ally') b.events.push({ type: 'counter', id: o.id, word: '돌격!' });
   }
   // Even a missed lance thrust carries the horse onwards. A spear counter above
