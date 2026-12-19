@@ -1,9 +1,10 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { newArmy, settle, prisonerSteps, prisonerPromotions, promotePrisoner, type Army, type BattleResult, type Soldier } from './army.ts';
-import { startBattle, step, callPrisoners, result, hurt, PRISON_SQUAD } from './battle.ts';
+import { startBattle, step, callPrisoners, result, hurt, paceFor, PRISON_SQUAD } from './battle.ts';
 import { makeIsland } from './island.ts';
 import { PRISONER, FOE_TREES } from './data.ts';
+import { toWorld } from './hex.ts';
 
 const won = (felled: BattleResult['felled']): BattleResult => ({ won: true, kills: new Map(), xp: new Map(), heroKills: new Map(), fallen: [], fallenHeroes: [], felled });
 const prisonArmy = (): Army => { const a = newArmy(1, ['conscript'], 7); a.perk = 'prisoners'; a.prisoners = []; return a; };
@@ -45,7 +46,7 @@ test('only foes of the scouted host count as felled: a summoned one, a general a
   assert.equal(result(b).felled!.length, foes.length - 1);
 });
 
-test('the 포로 부대 is called once, enters at a foe entry, cannot be ordered and marches on the foe by itself', () => {
+test('the 포로 부대 is called once, enters on our side, cannot be ordered and marches on the foe by itself', () => {
   const a = prisonArmy();
   a.prisoners = [{ id: 900, kind: 'skeleton', tier: 1, xp: 0, squad: 1 }, { id: 901, kind: 'spearSkel', tier: 1, xp: 0, squad: 1 }, { id: 902, kind: 'skeleton', tier: 1, xp: 0, squad: 0 }];
   const b = startBattle(makeIsland(5), a, 5);
@@ -55,6 +56,8 @@ test('the 포로 부대 is called once, enters at a foe entry, cannot be ordered
   const men = b.units.filter((u) => u.prisoner);
   assert.equal(men.length, 2);
   assert.ok(men.every((u) => u.side === 'ally' && u.squad === PRISON_SQUAD && u.rising > 0));
+  const c = toWorld(b.island.camp), near = (u: { x: number; z: number }, p: { x: number; z: number }) => Math.hypot(u.x - p.x, u.z - p.z);
+  for (const u of men) assert.ok(b.island.graves.every((g) => near(u, c) < near(u, toWorld(g))), 'they come in on our side, by the camp');
   b.nextWave = 0;
   const start = men.map((u) => [u.x, u.z]);
   for (let i = 0; i < 160; i++) step(b, 0.05);
@@ -81,4 +84,19 @@ test('prisoners are wounded and die as soldiers do', () => {
   a.prisoners = [{ id: 900, kind: 'skeleton', tier: 1, xp: 0, squad: 1, hurt: true }];
   settle(a, { ...won([]), xp: new Map([[900, 5]]), fallen: [900] }, false);
   assert.equal(a.prisoners.length, 0, 'a wounded prisoner who falls again dies');
+});
+
+test('a captured herald quickens the army near it, and never the foe', () => {
+  const a = prisonArmy();
+  a.prisoners = [{ id: 900, kind: 'warDrummer', tier: 1, xp: 0, squad: 1 }];
+  const b = startBattle(makeIsland(5), a, 5);
+  const me = b.units.find((u) => u.side === 'ally' && !u.hero)!;
+  b.nextWave = 0; step(b, 0.05); step(b, 0.05);
+  const foe = b.units.find((u) => u.side === 'enemy')!;
+  const before = [paceFor(b, me), paceFor(b, foe)];
+  callPrisoners(b);
+  const drummer = b.units.find((u) => u.prisoner)!; drummer.rising = 0;
+  me.x = foe.x = drummer.x; me.z = foe.z = drummer.z;
+  assert.ok(paceFor(b, me) < before[0], 'our soldier strikes faster beside the captured drummer');
+  assert.equal(paceFor(b, foe), before[1], 'the foe gains nothing from it');
 });

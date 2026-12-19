@@ -917,27 +917,30 @@ export const PRISON_SQUAD = 10;
  *  in out of the mist), at the entry nearest the army. Once a fight; the number called. */
 export function callPrisoners(b: Battle): number {
   if (b.prisonersCalled || !b.prisonerBench?.length || b.phase === 'over') return 0;
-  const us = b.units.filter((u) => alive(u) && u.side === 'ally');
-  const mx = us.reduce((a, u) => a + u.x, 0) / (us.length || 1), mz = us.reduce((a, u) => a + u.z, 0) / (us.length || 1);
-  const graves = b.island.graves, gi = graves.reduce((best, g, i) => { const w = toWorld(g), v = toWorld(graves[best]); return Math.hypot(w.x - mx, w.z - mz) < Math.hypot(v.x - mx, v.z - mz) ? i : best; }, 0);
-  const g = graves[gi], c = toWorld(b.island.camp), gw = toWorld(g);
-  const inland = inlandRealm(b.realm), boats = b.realm !== 'dead' && !inland;
-  if (boats) b.events.push({ type: 'land', grave: gi, sail: RAID.sail });
+  // our side of the field: a spot behind the camp, away from where the foe comes in
+  const camp = b.island.camp, c = toWorld(camp), graves = b.island.graves;
+  const gx = graves.reduce((a, g) => a + toWorld(g).x, 0) / (graves.length || 1), gz = graves.reduce((a, g) => a + toWorld(g).z, 0) / (graves.length || 1);
+  const L = Math.hypot(c.x - gx, c.z - gz) || 1, bx = (c.x - gx) / L, bz = (c.z - gz) / L;
+  let at = { x: c.x, z: c.z }, tile = camp;
+  for (const d of [3.5, 3, 2.5, 2, 1.5, 1]) {
+    const p = { x: c.x + bx * d, z: c.z + bz * d }, t = tileAt(b, p.x, p.z);
+    if (t && !t.wall && !t.tree && t.h === camp.h && t.ramp < 0) { at = p; tile = t; break; }
+  }
+  const risen = b.realm === 'dead'; // the dead's ground: they climb out of it as the dead do; elsewhere they march in from behind
   b.prisonersCalled = true;
   const called = b.prisonerBench.map((p, i) => {
-    const u = addUnit(b, 'ally', p.kind, g, false, p.id, foePower(p.kind, p.tier) * FOES.might * (p.hurt ? CAMPAIGN.injury : 1));
+    const u = addUnit(b, 'ally', p.kind, tile, false, p.id, foePower(p.kind, p.tier) * FOES.might * (p.hurt ? CAMPAIGN.injury : 1));
     u.tier = p.tier; u.prisoner = true; u.squad = PRISON_SQUAD; u.form = 'square';
     if (p.hurt) u.wounded = true;
     const a = i * 2.4, r = 0.3 + 0.25 * Math.sqrt(i);
-    place(b, u, u.x + Math.cos(a) * r, u.z + Math.sin(a) * r);
-    u.rising = inland ? 1.4 : boats ? RAID.sail + i * RAID.disembark + RAID.wade : 1.2;
-    if (inland) u.entryAt = gi;
-    if (boats) u.landAt = gi;
-    u.facing = Math.atan2(c.x - gw.x, c.z - gw.z);
+    place(b, u, at.x + Math.cos(a) * r, at.z + Math.sin(a) * r);
+    u.rising = risen ? 1.2 : 1.4;
+    if (!risen) u.entryAt = 0;
+    u.facing = Math.atan2(-bx, -bz);
     b.events.push({ type: 'rise', id: u.id });
     return u;
   });
-  if (inland) for (const u of called) startLandWalk(b, u);
+  if (!risen) for (const u of called) { startLandWalk(b, u); u.entryAt = undefined; } // only the walk in: a prisoner has no foe's entry to run back to
   b.prisonerBench = [];
   b.prisonerThink = 0;
   return called.length;
@@ -1583,7 +1586,7 @@ function act(b: Battle, u: Unit, dt: number) {
     u.foe = null;
     return moveTo(b, u, toWorld(b.island.camp), dt);
   }
-  if (UNITS[u.kind].mounted && UNITS[u.kind].ranged && !u.home && !u.hold && !u.march && (u.side === 'enemy' || b.hunt)) {
+  if (UNITS[u.kind].mounted && UNITS[u.kind].ranged && !u.home && !u.hold && !u.march && (u.side === 'enemy' || b.hunt || u.prisoner)) {
     const near = nearestActiveEnemy(b,u);
     if (near) {
       u.foe=near; const d=d2(u,near), range=bowReach(u,near), dx=(u.x-near.x)/(d||1), dz=(u.z-near.z)/(d||1);
@@ -1623,11 +1626,11 @@ function act(b: Battle, u: Unit, dt: number) {
     }
   }
   // 남방: a blade steps back a moment after its blow; a thrower with throws left steps away from a foe on foot coming close
-  if (u.side === 'enemy' && UNITS[u.kind].kite && (u.ammo ?? 0) > 0 && (u.backUntil ?? 0) <= b.t) {
+  if ((u.side === 'enemy' || u.prisoner) && UNITS[u.kind].kite && (u.ammo ?? 0) > 0 && (u.backUntil ?? 0) <= b.t) {
     const near = b.units.find((o) => alive(o) && o.side !== u.side && o.rising <= 0 && !UNITS[o.kind].ranged && d2(u, o) <= FOE_KIT.kiteReach);
     if (near) { u.backUntil = b.t + FOE_KIT.kiteTime; u.backFrom = { x: near.x, z: near.z }; }
   }
-  if (u.side === 'enemy' && u.backFrom && (u.backUntil ?? 0) > b.t) {
+  if ((u.side === 'enemy' || u.prisoner) && u.backFrom && (u.backUntil ?? 0) > b.t) {
     const dx = u.x - u.backFrom.x, dz = u.z - u.backFrom.z, L = Math.hypot(dx, dz) || 1, to = { x: u.x + (dx / L) * 1.5, z: u.z + (dz / L) * 1.5 }, t = tileAt(b, to.x, to.z);
     if (t && !t.wall && Math.abs(t.h - u.tile.h) <= 1) return moveTo(b, u, to, dt);
     u.backUntil = 0; // nowhere to fall back to: stand and fight
@@ -2370,7 +2373,7 @@ function strike(b: Battle, u: Unit, o: Unit) {
   if (shoot && st.drill && b.units.filter((x) => x.side === u.side && alive(x) && UNITS[x.kind].drill && d2(x, u) <= FOE_KIT.drillReach).length >= FOE_KIT.drillCount) dmg *= st.drill;
   hurt(b, o, dmg, u, shoot);
   if (!shoot && st.stunHit && alive(o) && !o.gen) o.stun = Math.max(o.stun, st.stunHit * (o.hero ? 0.5 : 1)); // 철퇴: the blow staggers
-  if (!shoot && st.skirt && u.side === 'enemy' && b.rand() < 0.4) { u.backUntil = b.t + FOE_KIT.skirtTime; u.backFrom = { x: o.x, z: o.z }; } // 치고 빠지기
+  if (!shoot && st.skirt && (u.side === 'enemy' || u.prisoner) && b.rand() < 0.4) { u.backUntil = b.t + FOE_KIT.skirtTime; u.backFrom = { x: o.x, z: o.z }; } // 치고 빠지기
   if (u.cleave && !shoot) { // 휩쓸기: the swing carries on into whoever is packed beside the target, in front of the swinger
     const hit = b.units.filter((x) => x !== o && alive(x) && x.side === o.side && d2(x, o) <= TACTICS.cleaveReach && Math.cos(Math.atan2(x.x - u.x, x.z - u.z) - u.facing) > 0.2).slice(0, TACTICS.cleaveMax);
     if (hit.length) { b.events.push({ type: 'counter', id: u.id, word: '휩쓸기!' }); for (const x of hit) hurt(b, x, dmg * TACTICS.cleaveDmg, u, false); }
@@ -2423,7 +2426,7 @@ function pace(b: Battle, u: Unit, shoot: boolean) {
   if ((u.rallyUntil ?? 0) > b.t) m /= 1.3;
   if (u.gen?.raged) m *= GENERAL.ragePace; // two hands on the axe
   if (UNITS[u.kind].rage && u.hp < u.maxHp * 0.5) m *= 0.7; // 분노
-  if (u.side === 'enemy' && b.realm !== 'dead' && !UNITS[u.kind].herald && b.units.some((h) => UNITS[h.kind].herald && alive(h) && !h.flee && h.rising <= 0 && d2(h, u) <= RAID.hornReach)) m *= RAID.hornPace; // 뿔나팔
+  if ((u.side === 'ally' || b.realm !== 'dead') && !UNITS[u.kind].herald && b.units.some((h) => h.side === u.side && UNITS[h.kind].herald && alive(h) && !h.flee && h.rising <= 0 && d2(h, u) <= RAID.hornReach)) m *= RAID.hornPace; // 뿔나팔 (a captured herald sounds for the army)
   if (shoot && u.star && UNITS[u.kind].ammo !== undefined) m *= MASTERY.throwPace; // 숙련 투척병: quicker hands
   if (shoot && (u.burstUntil ?? 0) > b.t) m /= 3;
   if (u.side === 'ally' && XBOWS.has(u.kind) && aura(b, u, 'xbowDrill', 6)) m *= 0.85;
@@ -2835,3 +2838,5 @@ export function result(b: Battle): BattleResult {
 
 /** For the tests: one blow of u on o, as in a fight. */
 export const strikeFor = (b: Battle, u: Unit, o: Unit) => strike(b, u, o);
+/** For the tests: how much longer than usual u takes between blows (below 1: quicker). */
+export const paceFor = (b: Battle, u: Unit, shoot = false) => pace(b, u, shoot);
