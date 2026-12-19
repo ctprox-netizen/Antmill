@@ -2,6 +2,9 @@
 export interface PatchNote { v: string; d: string; items: string[] } // d: the day it shipped (KST, YYYY-MM-DD): the notes are tabbed by day
 
 export const PATCH_NOTES: PatchNote[] = [
+  { v: '0.185.1', d: '2026-12-19', items: [
+    '메인 화면을 0.184.2 이전의 정적 일러스트와 기존 메뉴 배경으로 복원. 나머지 0.185.0 게임플레이 개선 유지.',
+  ] },
   { v: '0.185.0', d: '2026-12-19', items: [
     '메인화면을 다층 일러스트 기반으로 재구성. 지휘관과 동료 용병 4명, 깃발·망토·나무·풀·구름·안개·파도·굴뚝 연기·새의 자연스러운 움직임 적용.',
     '메인화면 애니메이션은 최대 30 FPS로 실행하고 비활성 탭·메뉴 이탈·동작 줄이기 설정에서는 정지. 그래픽 환경에 따라 정지 일러스트로 대체.',
