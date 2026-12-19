@@ -882,14 +882,13 @@ function renderCodex() {
     }));
   } else if (codexTab === 'heroes') {
     $('codex-hint').textContent = `공용 장수는 어느 마을에서든, 지역 장수는 그 지역 마을에서만 고용 · 공훈: 출전 ${MERIT.battles.join('/')}회 또는 처치 ${MERIT.kills.join('/')}`;
-    $('codex-body').replaceChildren(...HERO_DEFS.map((d) => {
-      const st = UNITS[d.kind];
-      return el('div', { className: 'entry hero-entry' },
-        el('div', { className: 'who tap', onclick: () => unitCard(d.kind, 1, `장수 ${d.name} · ${d.weapon}`, portrait(d.kind, 0, 2.4, heroLook(d.id))) }, el('img', { src: portrait(d.kind, 0, 2.4, heroLook(d.id)), alt: '' }),
-          el('div', {}, el('b', {}, d.name), el('span', { className: 'cls' }, `${d.weapon} · ${d.origin}`), el('small', {}, d.region ? `지역 장수 · ${REALMS[d.region].name}` : '공용 장수'), el('small', {}, stat(st)))),
-        el('p', { className: 'bio' }, d.bio),
-        ...heroTraits(d));
-    }));
+    // a gallery of faces and names; a tap opens the hero's page (story, passive, skill)
+    const group = (title: string, ds: HeroDef[]) => [el('h3', { className: 'hero-gallery-h' }, title), el('div', { className: 'hero-gallery' }, ...ds.map((d) =>
+      el('button', { type: 'button', className: 'hero-card-c', title: `${d.name} · ${d.weapon}`, onclick: () => { sfx.ui('open'); heroPage(d); } },
+        el('img', { src: portrait(d.kind, 0, 3.0, heroLook(d.id), 256), alt: '' }), el('b', {}, d.name))))];
+    $('codex-body').replaceChildren(
+      ...group('공용 장수', HERO_DEFS.filter((d) => !d.region)),
+      ...(['dead', 'north', 'south', 'west', 'white'] as const).flatMap((r) => group(`지역 장수 · ${REALMS[r].name}`, HERO_DEFS.filter((d) => d.region === r))));
   } else {
     // 적군 병종: each foe on one tree, like the army's: the leader at the root, every kind beside it in the order they come,
     // each running on through its three tiers
@@ -1252,6 +1251,24 @@ function heroTraits(d: HeroDef, merit = -1): Node[] {
     el('p', { className: 'perk' }, el('b', {}, `${t.name} (${tag}${cd ? ` · ${cd}초` : ''})`), ` ${t.note}`,
       el('small', { className: `merit${merit >= at ? ' on' : ''}` }, ` 공훈 ${at}단계: ${up}`));
   return [line('패시브', d.passive, d.merit[0], 1), line('자동', d.skill, d.merit[1], 2, d.skill.cooldown)];
+}
+/** 도감: one hero's page, its figure large, who it is, its story, its passive and skill. */
+function heroPage(d: HeroDef) {
+  const overlay = el('div', { className: 'game-confirm-overlay hero-page-overlay', onclick: (e: Event) => { if (e.target === overlay) close(); } });
+  const close = () => { overlay.remove(); document.removeEventListener('keydown', esc); };
+  const esc = (e: KeyboardEvent) => { if (e.key === 'Escape') close(); };
+  document.addEventListener('keydown', esc);
+  const st = UNITS[d.kind];
+  overlay.append(el('section', { className: 'game-confirm-dialog hero-page', role: 'dialog', ariaModal: 'true', ariaLabel: d.name },
+    el('div', { className: 'hero-page-top' },
+      el('img', { src: portrait(d.kind, 0, 3.0, heroLook(d.id), 256), alt: '' }),
+      el('div', {}, el('h2', {}, d.name), el('p', { className: 'sub' }, d.short),
+        el('p', {}, `${d.weapon} · ${d.origin}`), el('p', { className: 'sub' }, d.region ? `지역 장수 · ${REALMS[d.region].name} 마을에서 고용` : '공용 장수 · 어느 마을에서든 고용'),
+        el('small', {}, `체력 ${st.hp} · 공격 ${st.dmg} · ${st.ranged ? `사거리 ${st.range}` : '근접'}${st.def ? ` · 방어 ${st.def}` : ''}`))),
+    el('p', { className: 'bio' }, d.bio),
+    ...heroTraits(d),
+    el('div', { className: 'game-confirm-actions' }, el('button', { className: 'primary', onclick: close }, '닫기'))));
+  document.body.append(overlay);
 }
 function heroSkills(h: Hero): Node[] {
   const d = heroDef(h.id);
@@ -1690,10 +1707,10 @@ const repLine = (o: Origin) => {
 };
 const repText = (o: Origin) => `${people(o)} ${REP.names[rankOf(army, o)]}`;
 function ensureVillageEquipmentStock(v: Place) {
- if (v.equipmentWares) return;
+ if (v.equipmentWares) { if (v.equipmentWares.length > ROUTE.villageWares) { v.equipmentWares = v.equipmentWares.slice(0, ROUTE.villageWares); keep('here'); } return; }
  const pool = EQUIPMENT_LIST.filter((id) => EQUIPMENT[id].tier <= equipmentTierForRow(army.route.row));
  v.equipmentWares = [];
- while (v.equipmentWares.length < Math.min(3, pool.length)) { const id = pool[Math.floor(army.rand() * pool.length)]; if (!v.equipmentWares.includes(id)) v.equipmentWares.push(id); }
+ while (v.equipmentWares.length < Math.min(ROUTE.villageWares, pool.length)) { const id = pool[Math.floor(army.rand() * pool.length)]; if (!v.equipmentWares.includes(id)) v.equipmentWares.push(id); }
  keep('here');
 }
 function showVillage(v: Place) {
@@ -1735,24 +1752,22 @@ function showVillage(v: Place) {
   // the gear stall stands at the board's right; the tree opens from beside 떠나기
   const codex = el('button', { id: 'village-tree-btn', className: 'plate-btn', type: 'button', onclick: () => { hireArmed = ''; treeFromTitle = true; treeBack = () => showVillage(v); show('tree'); renderTree(); } }, '병종 트리');
   $('leave').before(codex);
-  $('village-hire').replaceChildren(el('div', { className: 'hire-board' }, ...rows, heroTavern(v)), villageShop(v));
+  $('village-hire').replaceChildren(el('div', { className: 'hire-board' }, ...rows), el('div', { className: 'village-side' }, villageShop(v), heroTavern(v)));
 }
-/** The heroes staying at the village inn: none, one or two, each a fixed person; with the band full one must leave for another to join. */
+/** 여관, under the gear stall: the heroes staying in this village (none, one or two), each a fixed person; with the band full one must leave for another to join. */
 function heroTavern(v: Place): Node {
   const offer = heroOffer(army, v), cost = heroCostOf(army), cap = heroCapOf(army);
-  const head = el('div', { className: 'hire-people tavern-head' }, el('b', {}, '여관'), el('small', {}, `장수 ${army.heroes.length}/${cap}`));
-  if (!offer.length) return el('div', { className: 'hire-row tavern' }, head, el('p', { className: 'tavern-empty' }, '머무는 장수가 없다'));
-  const cells = offer.map((id) => {
+  const list = el('div', { className: 'stall-list' });
+  if (!offer.length) list.append(el('p', { className: 'stall-empty' }, '머무는 장수가 없다'));
+  for (const id of offer) {
     const d = heroDef(id)!;
-    const cell = el('button', { type: 'button', className: 'hire-cell hero-hire' + (army.gold < cost ? ' blocked' : ''), ariaLabel: `${d.name} ${cost}금` },
-      el('img', { src: portrait(d.kind, 0, 2.4, heroLook(d.id)), alt: '' }),
-      el('span', { className: 'hire-tier' }, el('b', {}, d.name), ` ${d.region ? '지역' : '공용'}`),
-      el('span', { className: 'hire-cost' }, `${cost}`));
-    cell.onclick = () => heroHireDialog(v, d);
-    hoverTip(cell, () => [el('b', {}, `${d.name} · ${d.weapon}`), el('p', {}, d.short), ...heroTraits(d), el('p', { className: 'tip-price' }, `금 ${cost}`)]);
-    return cell;
-  });
-  return el('div', { className: 'hire-row tavern' }, head, ...cells);
+    const ic = el('span', { className: 'equipment-icon hero-icon', ariaHidden: 'true' });
+    ic.style.backgroundImage = `url("${portrait(d.kind, 0, 2.4, heroLook(d.id))}"), radial-gradient(circle at 50% 40%, #5d4a32, #1d140b)`;
+    list.append(tipped(el('button', { type: 'button', className: 'stall-item hero-stay' + (army.gold < cost ? ' poor' : ''), onclick: () => { sfx.ui('item'); heroHireDialog(v, d); } },
+      ic, el('b', {}, d.name), el('small', {}, `${d.region ? '지역' : '공용'} · `, el('em', {}, String(cost)))),
+      () => [el('b', {}, `${d.name} · ${d.weapon}`), el('p', {}, d.short), ...heroTraits(d)]));
+  }
+  return el('aside', { className: 'stall inn' }, el('h3', {}, '여관', el('small', {}, ` 장수 ${army.heroes.length}/${cap}`)), list);
 }
 function heroHireDialog(v: Place, d: HeroDef) {
   const cost = heroCostOf(army), full = army.heroes.length >= heroCapOf(army), poor = army.gold < cost;

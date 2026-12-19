@@ -744,6 +744,7 @@ export const ROUTE = {
   eliteFrom: 3, // elites can appear from the fourth step
   eliteShare: 0.16, // of the places from eliteFrom on; about one in seven there is an elite
   villageShare: 0.08,
+  villageWares: 2, // gear a village's stall sells
   villageStock: 4, // recruits a village can spare; a village is a meaningful recovery stop
   campShare: 0.18, eventShare: 0.18, // more recovery and story stops offset two fewer route stages
   eliteCrowd: 0.85, // an elite island: one tier higher, and this many of the dead (its difficulty is tuned by number)

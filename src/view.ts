@@ -7,8 +7,8 @@ import { Figure, setUnitModel } from './figure.ts';
 import { Flora, swaying } from './flora.ts';
 import { buildDecor, piece } from './decor.ts';
 import { DIRS, TILE, fromWorld, key, ring, toWorld } from './hex.ts';
-import { BATTLE_MIN_ZOOM, continentalMist, linked, propAt, walk, type Island, type Tile } from './island.ts';
-import { wavePoints, CITADEL_SWAP, citadelWeaponBlend, hasSwordSwap, attackAnticipation, mountedCharging, type Battle, type Unit } from './battle.ts';
+import { BATTLE_MIN_ZOOM, continentalMist, linked, propAt, type Island, type Tile } from './island.ts';
+import { plannedWay, wavePoints, CITADEL_SWAP, citadelWeaponBlend, hasSwordSwap, attackAnticipation, mountedCharging, type Battle, type Unit } from './battle.ts';
 import { EQUIPMENT } from './equipment.ts';
 
 const MODELS = ['nature', 'flora', 'decor', 'build'] as const;
@@ -184,11 +184,8 @@ export class View {
     if (!members.length) return;
     const mx=members.reduce((v,u)=>v+u.x,0)/members.length,mz=members.reduce((v,u)=>v+u.z,0)/members.length;
     const u=members.reduce((a,c)=>Math.hypot(c.x-mx,c.z-mz)<Math.hypot(a.x-mx,a.z-mz)?c:a), post=u.post!;
-    const goal=b.island.tiles.get(key(fromWorld(post.x,post.z)));
-    if (!goal) return;
-    const path=walk(b.island,u.tile,t=>t===goal);
-    if (!path) return;
-    const points=[{x:u.x,z:u.z},...path.map(toWorld),post], pos:number[]=[];
+    if (!b.island.tiles.get(key(fromWorld(post.x,post.z)))) return;
+    const points=plannedWay(b,u,post), pos:number[]=[]; // the same way the unit will walk: straight where it can
     for(let i=1;i<points.length;i++){
       const a=points[i-1],c=points[i],n=Math.max(1,Math.ceil(Math.hypot(c.x-a.x,c.z-a.z)/.28));
       for(let j=0;j<n;j++)for(const k of [j,j+1]){

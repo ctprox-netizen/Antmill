@@ -2400,6 +2400,48 @@ function straightWay(b: Battle, u: Unit, p: { x: number; z: number }) {
   return true;
 }
 
+/** The way a unit will walk to a point, as the order line shows it: moveTo's own steering played forward on empty ground
+ *  (straight at the goal when it can be walked straight, else at the farthest tile of the path in sight, looked at again
+ *  every PATH.recheck), so the line drawn is the line walked, bar shoving and stepping round trees. */
+export function plannedWay(b: Battle, u: Unit, to: { x: number; z: number }): { x: number; z: number }[] {
+  const goal = tileAt(b, to.x, to.z);
+  const me = { x: u.x, z: u.z, tile: u.tile } as Unit;
+  const out = [{ x: u.x, z: u.z }];
+  if (!goal) return [...out, { x: to.x, z: to.z }];
+  const path = goal === me.tile || linked(me.tile, goal) ? [] : walk(b.island, me.tile, (t) => t === goal) ?? [];
+  const dt = 0.05, v = walkSpeed(u) * dt;
+  let aim = to;
+  for (let t = 0; t < 120 && d2(me, to) > 0.05; t += dt) {
+    while (path.length && path[0] === me.tile) path.shift();
+    if (Math.round(t / dt) % Math.round(PATH.recheck / dt) === 0) { // look again, as moveTo does
+      aim = to;
+      if (goal !== me.tile && !linked(me.tile, goal) && path.length && !straightWay(b, me, to)) {
+        let far: Tile | undefined;
+        for (let i = Math.min(path.length, PATH.look) - 1; !far && i >= 1; i--) if (straightWay(b, me, toWorld(path[i]))) far = path[i];
+        far ??= path[0];
+        aim = toWorld(far);
+        if (far === path[0]) for (let f = 0.1; f < 1; f += 0.1) { // round a cliff corner: via its own tile's centre
+          const px = me.x + (aim.x - me.x) * f, pz = me.z + (aim.z - me.z) * f, probe = tileAt(b, px, pz);
+          if ((probe !== me.tile && probe !== far) || !clearOfCliffs(b, probe!, px, pz)) { aim = toWorld(me.tile); break; }
+        }
+      }
+      const last = out[out.length - 1];
+      if (Math.hypot(me.x - last.x, me.z - last.z) > 0.02) out.push({ x: me.x, z: me.z });
+    }
+    const d = d2(me, aim);
+    if (d < 1e-4) { aim = to; continue; }
+    const k = Math.min(1, v / d), nx = me.x + (aim.x - me.x) * k, nz = me.z + (aim.z - me.z) * k, nt = tileAt(b, nx, nz);
+    if (!nt) break;
+    me.x = nx; me.z = nz; me.tile = nt;
+  }
+  out.push({ x: to.x, z: to.z });
+  // keep only the corners
+  return out.filter((p, i) => i === 0 || i === out.length - 1 || (() => {
+    const a = out[i - 1], c = out[i + 1], cross = (p.x - a.x) * (c.z - p.z) - (p.z - a.z) * (c.x - p.x);
+    return Math.abs(cross) > 0.004;
+  })());
+}
+
 function moveTo(b: Battle, u: Unit, to: { x: number; z: number }, dt: number) {
   // Only voluntary enemy walking is paused; stagger, knockback and allied orders still work.
   if (u.side === 'enemy' && !u.flee && (u.meleeRecoveryUntil ?? 0) > b.t) return;

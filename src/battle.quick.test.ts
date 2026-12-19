@@ -864,3 +864,25 @@ test('망자 무리: a wave of the dead of three or more marches as one band, th
   }
   assert.fail('no plain dead battle with a big enough first wave');
 });
+
+test('the order line is the way walked: straight where the ground allows, and the soldier keeps to it', async () => {
+  const { plannedWay } = await import('./battle.ts');
+  const segDist = (p: { x: number; z: number }, a: { x: number; z: number }, c: { x: number; z: number }) => { const dx = c.x - a.x, dz = c.z - a.z, l = dx * dx + dz * dz || 1, t = Math.max(0, Math.min(1, ((p.x - a.x) * dx + (p.z - a.z) * dz) / l)); return Math.hypot(p.x - a.x - t * dx, p.z - a.z - t * dz); };
+  let straight = 0, near = 0, runs = 0;
+  for (let seed = 1; seed <= 16; seed++) {
+    const army = newArmy(2, ['conscript'], seed), b = startBattle(makeIsland(seed), army, seed);
+    b.nextWave = Infinity;
+    for (const u of b.units) if (u.side === 'enemy' || u.hero) u.fallen = true;
+    const u = b.units.find((x) => x.side === 'ally' && !x.fallen)!;
+    const tiles = [...b.island.tiles.values()].filter((t) => !t.wall && !t.tree);
+    order(b, [u.id], toWorld(tiles[(seed * 37) % tiles.length]));
+    const way = plannedWay(b, u, u.post!);
+    assert.deepEqual(way.at(-1), { x: u.post!.x, z: u.post!.z });
+    if (way.length === 2) straight++;
+    let worst = 0;
+    for (let i = 0; i < 1200 && Math.hypot(u.x - u.post!.x, u.z - u.post!.z) > 0.3; i++) { step(b, 0.05); worst = Math.max(worst, Math.min(...way.slice(1).map((c, k) => segDist(u, way[k], c)))); }
+    runs++; if (worst < 1) near++;
+  }
+  assert.ok(straight >= 4, 'many orders are a single straight line');
+  assert.ok(near >= runs - 3, `the soldier keeps near the line drawn (${near}/${runs})`);
+});
