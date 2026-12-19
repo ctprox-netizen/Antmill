@@ -1,5 +1,5 @@
 // The player's army between battles: soldiers, heroes, promotions, hiring, who died.
-import { realmsForChapter, rewardMul, HERO_LOOKS, HERO_NAMES, CAMP, CAMPAIGN, GOAL, HUTS, HERO_LEVEL, REP, type Formation, HERO_PERKS, HIRE, ORIGINS, PEOPLES, isHouse, houseOf, capsAt, PERK_LEVELS, PROMOTIONS, RELICS, RELIC_DROP, RELIC_LIST, UNITS, MASTERY, finalKind, promoteCost, promoteXp, type GoalKind, type HeroKind, type Origin, type Realm, type Perk, type RelicFit, type RelicId, type RelicTier, type UnitKind } from './data.ts';
+import { realmsForChapter, rewardMul, HERO_LOOKS, HERO_NAMES, CAMP, CAMPAIGN, GOAL, HUTS, HERO_LEVEL, REP, type Formation, type EventId, HERO_PERKS, HIRE, ORIGINS, PEOPLES, isHouse, houseOf, capsAt, PERK_LEVELS, PROMOTIONS, RELICS, RELIC_DROP, RELIC_LIST, UNITS, MASTERY, finalKind, promoteCost, promoteXp, type GoalKind, type HeroKind, type Origin, type Realm, type Perk, type RelicFit, type RelicId, type RelicTier, type UnitKind } from './data.ts';
 import { rng } from './hex.ts';
 import { EQUIPMENT, equipmentTierForRow, rollEquipmentReward, type EquipmentId } from './equipment.ts';
 import { finished, makeRoute, realmOf, type HireSlot, type Place, type Route } from './route.ts';
@@ -257,11 +257,15 @@ export function makeCamp(army: Army, place: Place, choice: 0 | 1): string {
   return `금 +${gold}${recovery}`;
 }
 
+/** What a meeting on the road asks for its men (its first choice): its own price, and each later chapter's hiring surcharge on top. */
+export const EVENT_HIRE: Partial<Record<EventId, number>> = { refugees: 30, burnt: 30, whalers: 40, whiteDeserters: 50 };
+export const eventHirePrice = (army: Army, event: EventId) =>
+  (EVENT_HIRE[event] ?? 0) + Math.max(0, army.route.chapter - 1) * CAMPAIGN.hirePerChapter;
 /** Can this choice of a meeting on the road be taken now? (Taking in a refugee needs gold and room.) */
 export const canChoose = (army: Army, place: Place, choice: 0 | 1) =>
-  place.type === 'event' && place.stock > 0 && !(place.event === 'refugees' && choice === 0 && (army.gold < 30 || !hasRoom(army)))
-  && !(choice === 0 && ((place.event === 'burnt' && (army.gold < 30 || !hasRoom(army))) || (place.event === 'whalers' && (army.gold < 40 || !hasRoom(army))) || (place.event === 'trader' && army.gold < 60)))
-  && !(place.event === 'whiteDeserters' && choice === 0 && (army.gold < 50 || !hasRoom(army)))
+  place.type === 'event' && place.stock > 0 && !(place.event === 'refugees' && choice === 0 && (army.gold < eventHirePrice(army, 'refugees') || !hasRoom(army)))
+  && !(choice === 0 && ((place.event === 'burnt' && (army.gold < eventHirePrice(army, 'burnt') || !hasRoom(army))) || (place.event === 'whalers' && (army.gold < eventHirePrice(army, 'whalers') || !hasRoom(army))) || (place.event === 'trader' && army.gold < 60)))
+  && !(place.event === 'whiteDeserters' && choice === 0 && (army.gold < eventHirePrice(army, 'whiteDeserters') || !hasRoom(army)))
   && !(place.event === 'merchant' && (!wares(army, place)[choice] || army.gold < price(wares(army, place)[choice])));
 
 /** A meeting on the road: one of its two choices, once. Returns what happened, for the screen. */
@@ -282,13 +286,13 @@ export function meet(army: Army, place: Place, choice: 0 | 1): string {
     }
     case 'whiteDeserters': {
       if (choice === 1) { for (const s of army.soldiers) s.xp += x(15); return `병사 모두 경험치 +${x(15)}`; }
-      army.gold -= 50;
+      army.gold -= eventHirePrice(army, 'whiteDeserters');
       addRecruit(army, 'alpineRetainer');
       return '은고개 미늘창 종사 영입';
     }
     case 'refugees': {
       if (choice === 1) { for (const s of army.soldiers) s.xp += x(10); return `병사 모두 경험치 +${x(10)}`; }
-      army.gold -= 30;
+      army.gold -= eventHirePrice(army, 'refugees');
       const from = PEOPLES[Math.floor(army.rand() * PEOPLES.length)], kind = ORIGINS[from].recruit;
       addRecruit(army, kind);
       gainRep(army, from, 2); // word of it gets home
@@ -315,7 +319,7 @@ export function meet(army: Army, place: Place, choice: 0 | 1): string {
     case 'wreck': return choice === 0 ? `${g(80)} · ${injure(army)}` : g(35);
     case 'burnt': {
       if (choice === 1) { for (const s of army.soldiers) s.xp += x(15); return `병사 모두 경험치 +${x(15)}`; }
-      army.gold -= 30;
+      army.gold -= eventHirePrice(army, 'burnt');
       const got: string[] = [];
       for (let i = 0; i < 2 && hasRoom(army); i++) { const kind = ORIGINS[PEOPLES[Math.floor(army.rand() * PEOPLES.length)]].recruit; addRecruit(army, kind); got.push(UNITS[kind].name); }
       return `${got.join(', ')} 영입`;
@@ -333,7 +337,7 @@ export function meet(army: Army, place: Place, choice: 0 | 1): string {
     }
     case 'whalers': {
       if (choice === 1) return g(55);
-      army.gold -= 40;
+      army.gold -= eventHirePrice(army, 'whalers');
       const kind = ORIGINS.coast.recruit;
       addRecruit(army, kind);
       const s = army.soldiers[army.soldiers.length - 1];

@@ -6,7 +6,7 @@ import { rewardMul, codexOriginOrder, codexRealmOrder, realmsForChapter, inlandR
 import { makeContinentalBattlefield, makeIsland } from './island.ts';
 import {
   HERO_POOL, campaignWon, canHire, heroPower, heroesLeft, hire, joinHero, learn, newArmy, nextChapter, perkChoice, promote, promotions, nextXp, randomBand, soldierLabel,
-  rollStart, settle, capsOf, canChoose, makeCamp, meet, rankOf, repOf, type Army, type Hero, armyCap, choose, fits, hireCost, price, wares,
+  rollStart, settle, capsOf, canChoose, makeCamp, meet, rankOf, repOf, type Army, type Hero, armyCap, choose, fits, hireCost, price, wares, EVENT_HIRE, eventHirePrice,
   SQUADS, squadOf, heroSquadOf, nextSquad, nextHeroSquad, offeredFace, mustered, type Soldier, dismissSoldier, buyEquipment, equipEquipment, unequipEquipment,
   hireBoard, hireSlot, slotBlock, slotCost, slotOpen, enableDeveloperArmy, restoreDeveloperGold, goldText, developerChapter,
 } from './army.ts';
@@ -1804,7 +1804,8 @@ function showStop(p: Place, said = '') {
       proceed);
     return;
   }
-  const options = ev ? ev.options.map((t) => t.replace(/금 \+(\d+)/g, (_, n) => `금 +${Math.round(Number(n) * rewardMul(army.route.chapter))}`)) : [];
+  const options = ev ? ev.options.map((t, i) => (i === 0 && EVENT_HIRE[p.event!] !== undefined ? t.replace(`금 ${EVENT_HIRE[p.event!]}`, `금 ${eventHirePrice(army, p.event!)}`) : t)
+    .replace(/금 \+(\d+)/g, (_, n) => `금 +${Math.round(Number(n) * rewardMul(army.route.chapter))}`)) : [];
   $('village-hire').className = `event-layout event-${p.event ?? 'road'}`;
   $('village').classList.add('road-event');
   const art = p.event && ART_READY.has(p.event) ? p.event : null;

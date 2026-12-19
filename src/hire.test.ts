@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { hireBoard, hireCost, hireSlot, newArmy, slotCost, nextXp } from './army.ts';
+import { canChoose, eventHirePrice, meet, hireBoard, hireCost, hireSlot, newArmy, slotCost, nextXp } from './army.ts';
 import { CAMPAIGN, HIRE, UNITS, rewardMul } from './data.ts';
 import type { Place } from './route.ts';
 
@@ -197,4 +197,14 @@ test('each later chapter adds a flat surcharge to every hire', () => {
 test('fixed gold rewards grow by chapter', () => {
   assert.deepEqual([1, 2, 3].map(rewardMul), CAMPAIGN.fixedRewardMul);
   assert.equal(rewardMul(9), CAMPAIGN.fixedRewardMul.at(-1));
+});
+
+test('a road meeting that offers men asks more in each later chapter', () => {
+  const army = newArmy(1, ['conscript'], 41);
+  assert.equal(eventHirePrice(army, 'whalers'), 40);
+  army.route.chapter = 3; assert.equal(eventHirePrice(army, 'whalers'), 40 + 2 * CAMPAIGN.hirePerChapter);
+  const place = { type: 'event', event: 'burnt', origin: null, field: null, stock: 1, lane: 0, next: [] } as Place;
+  army.gold = 30; assert.equal(canChoose(army, place, 0), false);
+  army.gold = 30 + 2 * CAMPAIGN.hirePerChapter; assert.equal(canChoose(army, place, 0), true);
+  meet(army, place, 0); assert.equal(army.gold, 0);
 });
