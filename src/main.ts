@@ -2656,7 +2656,8 @@ function renderCards() {
     const h = army.heroes.find((x) => x.id === u.armyId)!;
     const c = el('button', { type: 'button', className: 'hero-chip', title: `${h.name} 고르기`, onclick: () => select([u.id]) },
       el('img', { src: portrait(u.kind, 0, 2.4, h.look), alt: '' }),
-      el('span', { className: 'who' }, el('b', {}, h.name), el('small', {}, `공훈 ${armyMerit(army, h)} · ${u.squad ?? 1}부대`), el('span', { className: 'hp' }, el('i'))));
+      el('span', { className: 'who' }, el('b', {}, h.name), el('small', {}, `공훈 ${armyMerit(army, h)} · ${u.squad ?? 1}부대`), el('span', { className: 'hp' }, el('i')),
+        ...(heroDef(h.id) ? [el('span', { className: 'sk', title: `${heroDef(h.id)!.skill.name}: ${heroDef(h.id)!.skill.note}` }, el('i'), el('em', {}, heroDef(h.id)!.skill.name))] : [])));
     c.dataset.g = `#${u.id}`;
     return c;
   }));
@@ -2730,6 +2731,12 @@ function updateHud() {
     c.querySelector<HTMLElement>('.hp i')!.style.width = `${(us.reduce((n, u) => n + (u.fallen ? 0 : u.hp), 0) / us.reduce((n, u) => n + u.maxHp, 0)) * 100}%`;
     const n = c.querySelector('.n');
     if (n) n.textContent = String(up.length);
+    const sk = c.querySelector<HTMLElement>('.sk'), hu = us[0];
+    if (sk && hu) { // 자동 기술: fills as it comes ready again
+      const cd = heroDef(hu.armyId)?.skill.cooldown ?? 1, left = Math.max(0, (hu.hReady ?? 0) - b.t);
+      sk.querySelector<HTMLElement>('i')!.style.width = `${(1 - left / cd) * 100}%`;
+      sk.classList.toggle('ready', left <= 0);
+    }
   }
   const alive = b.units.filter((u) => u.side === 'ally' && !u.fallen && !selfSteered(u)).length;
   const pb = document.getElementById('prison-btn');

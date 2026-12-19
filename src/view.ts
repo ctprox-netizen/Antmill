@@ -1526,11 +1526,12 @@ export class View {
         this.pops.push({ el, v, t: 0.5 });
         break;
       }
+      case 'heroSkill':
       case 'perk': {
         if (!v) break;
         const el = document.createElement('div');
-        el.className = 'perk-pop';
-        el.textContent = PERKS[e.perk].name;
+        el.className = e.type === 'heroSkill' && e.passive ? 'perk-pop perk-pop-passive' : 'perk-pop';
+        el.textContent = e.type === 'heroSkill' ? e.name : PERKS[e.perk].name;
         this.overlay.append(el);
         this.pops.push({ el, v, t: 0 });
         break;

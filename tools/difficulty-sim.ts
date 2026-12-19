@@ -18,13 +18,15 @@ for (const [ch,row,realm] of cases) {
     const kinds = Array.from({length:n},(_,i)=>recruits[i%3]);
     const army = newArmy(1, kinds as any, seed);
     const prog = ch===1 ? row/10*2 : ch===2 ? 2+row/10 : 3;
-    const heroes = ch===1 ? (row>=6?2:1) : ch===2 ? 2 : 3;
-    for (let h=2; h<=heroes; h++) joinHero(army, h);
-    army.heroes.forEach(h=>{ h.level = ch===1 ? 1+Math.floor(row/4) : ch===2 ? 4+Math.floor(row/4) : 7+Math.floor(row/4); });
+    const heroes = Math.min(3, ch); // 장수 상한: 장마다 한 명씩
+    for (const id of [2, 3].slice(0, heroes-1)) joinHero(army, id);
+    const fought = (ch-1)*10 + row; // 공훈: battles fought so far
+    army.heroes.forEach(h=>{ h.history = { battles: fought, kills: 0, survived: fought, falls: 0, bestIsland: 0 }; });
     army.soldiers.forEach((x,i)=>{ const steps = Math.floor(prog + (i%3===0?0.5:0)); for(let k=0;k<steps&&PROMOTIONS[x.kind];k++){const nx=PROMOTIONS[x.kind]!; x.xp=promoteXp(x.kind); promote(x,nx[(i+k)%nx.length]);} if (ch>=2 && i%2===0 && !PROMOTIONS[x.kind]) x.star = true; });
     army.route.chapter = ch; army.route.row = row; (army.route as any).realm = realm; army.island = (ch-1)*12+row+1;
     const b = startBattle(island, army, seed);
     b.hunt = true;
+    if (process.env.NOFX) for (const u of b.units) if (process.env.NOFX === '1' || u.hk === process.env.NOFX) u.hk = undefined; // 장수 효과 없이 비교
     let t=0; for (; t<480 && b.phase!=='over'; t+=0.05) step(b,0.05);
     const allies = b.units.filter(u=>u.side==='ally' && u.armyId>0);
     wins += b.won ? 1 : 0; time += t;

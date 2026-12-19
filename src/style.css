@@ -7556,3 +7556,8 @@ img { -webkit-user-drag:none; user-select:none; }
 .hero-swap button { display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 6px; min-width: 88px; }
 .hero-swap img { width: 44px; height: 44px; }
 .hero-entry .bio { font-size: 13px; line-height: 1.55; margin: 6px 0; color: #e8dcc0; }
+.perk-pop.perk-pop-passive { background: rgba(28, 44, 70, .85); color: #cfe6ff; }
+.hero-chip .sk { position: relative; display: block; height: 13px; border-radius: 3px; background: #00000066; overflow: hidden; }
+.hero-chip .sk i { position: absolute; inset: 0 auto 0 0; background: linear-gradient(90deg, #5a6f9a, #8fb0e8); }
+.hero-chip .sk.ready i { background: linear-gradient(90deg, #c9973a, #f7d98f); }
+.hero-chip .sk em { position: relative; display: block; padding: 0 5px; font-size: 10px; line-height: 13px; font-style: normal; color: #fff; text-shadow: 0 1px 2px #000; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
