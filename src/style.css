@@ -1460,7 +1460,7 @@ svg.ic { width: 1.2em; height: 1.2em; vertical-align: -0.24em; margin-right: .3e
 .route > svg > path { stroke:#e0c48b; stroke-width:3.2; stroke-dasharray:4 5; opacity:.9; }
 .route > svg > path.walked { stroke:#fff0a0; stroke-width:5; opacity:1; }
 .route > svg > path.ahead { stroke:#fff0a0; stroke-width:4.5; opacity:1; }
-.map-legend { display:flex; align-items:center; gap:6px; flex-wrap:nowrap; overflow-x:auto; scrollbar-width:thin; padding:5px 8px; min-height:34px; box-sizing:border-box; }
+.map-legend { display:flex; align-items:center; gap:6px; flex-wrap:nowrap; overflow-x:auto; --scroll-size:8px; padding:5px 8px; min-height:34px; box-sizing:border-box; }
 .legend-chip { display:inline-flex; align-items:center; gap:4px; flex:0 0 auto; padding:3px 7px; border-radius:6px; border:1px solid rgba(225,198,145,.48); background:rgba(35,27,18,.76); color:#f3e4c3; font:700 11px/1.2 system-ui,sans-serif; white-space:nowrap; }
 .legend-chip i { width:8px; height:8px; border-radius:2px; background:#a78b61; box-shadow:0 0 0 1px #20170f; }
 .legend-chip small { color:#ffe09a; font-size:10px; }
@@ -2816,8 +2816,8 @@ button { font-weight: 600; letter-spacing: -0.02em; }
     background:rgba(25,19,14,.78);
     box-shadow:0 8px 24px rgba(0,0,0,.32),inset 0 1px 0 rgba(255,235,190,.08);
     overflow-x:auto; overflow-y:visible;
-    scrollbar-width:thin;
-    scrollbar-color:rgba(218,178,103,.55) transparent;
+    --scroll-size:8px;
+    
   }
   .cards .uc { flex:0 0 96px; width:96px; min-height:116px; padding:8px 7px 9px; border-radius:11px; }
   .cards .uc img { width:66px; height:66px; margin-top:-22px; }
@@ -6955,7 +6955,7 @@ body > #update-status:not(:empty) {
     overflow-x: auto;
     overflow-y: hidden;
     padding: 1px 1px 4px;
-    scrollbar-width: thin;
+    --scroll-size: 8px;
     -webkit-overflow-scrolling: touch;
   }
   #setup .gear-shelf-item {
@@ -7619,3 +7619,38 @@ img { -webkit-user-drag:none; user-select:none; }
 #setup .gear-shelf .shelf-relics .mini.t2 { border-color: #6fa0d8; } #setup .gear-shelf .shelf-relics .mini.t3 { border-color: #ffcf5a; }
 #setup .gear-shelf .shelf-relics .mini svg { width: 86%; height: 86%; }
 #setup .gear-shelf .shelf-relics .gear-empty { grid-column: 1 / -1; }
+/* 그림 아이콘: 확인창 문장, 전투 명령 카드, 지도 좁은 화면 버튼, 호송 목적지 */
+.game-confirm-crest.has-art .crest-art { display: none; }
+[data-ui="wood"] .game-confirm-crest.has-art { width: 64px; height: 64px; border: 0; background: none; box-shadow: none; filter: drop-shadow(0 3px 5px rgba(0,0,0,.55)); }
+[data-ui="wood"] .game-confirm-crest.has-art .crest-art { display: block; width: 100%; height: 100%; object-fit: contain; }
+[data-ui="wood"] .game-confirm-crest.has-art .crest-glyph { display: none; }
+.uc .fi > .cmd-pic { display: block; height: 100%; width: auto; aspect-ratio: 1; margin: 0 auto; filter: drop-shadow(0 1px 2px rgba(0,0,0,.6)); }
+#hud #stance .uc .fi:has(.cmd-pic) { height: 30px; }
+@media (max-height: 400px) { #hud #stance .uc .fi:has(.cmd-pic) { height: 22px; } }
+[data-ui="wood"] #hud #escort-focus { background-image: url('/assets/ui/i-escort.webp'); }
+@media (max-width: 620px) {
+  #map #squads-btn::before, #map .map-dock > #map-settings::before, #map .map-dock > #map-give-up::before { content: ""; display: block; width: 30px; height: 30px; margin: 0 auto; background: center / contain no-repeat; font-size: 0; }
+  #map #squads-btn::before { background-image: url('/assets/ui/i-squads.webp'); }
+  #map .map-dock > #map-settings::before { background-image: url('/assets/ui/i-cog.webp'); }
+  #map .map-dock > #map-give-up::before { background-image: url('/assets/ui/i-flag.webp'); }
+}
+
+/* ---------- 스크롤 막대: 게임 전체에 놋쇠 손잡이와 어두운 나무 홈 ----------
+   그림으로 바꿀 때는 아래 두 변수만 고치면 된다, 예:
+   --scroll-thumb-art: url('/assets/ui/scroll-thumb.webp') center / 100% 100% no-repeat;
+   --scroll-track-art: url('/assets/ui/scroll-track.webp') center / 100% 100% no-repeat; */
+:root {
+  --scroll-size: 12px;
+  --scroll-thumb-art: linear-gradient(90deg, #5a3c16 0%, #b58a3e 22%, #f0cf7a 48%, #c99a4a 70%, #5a3c16 100%);
+  --scroll-thumb-art-hi: linear-gradient(90deg, #6b4a1c 0%, #d4a548 22%, #ffe39a 48%, #e0b45a 70%, #6b4a1c 100%);
+  --scroll-track-art: linear-gradient(90deg, #120b06 0%, #2e1f12 50%, #120b06 100%);
+}
+::-webkit-scrollbar { width: var(--scroll-size); height: var(--scroll-size); }
+::-webkit-scrollbar-track { background: var(--scroll-track-art); border-radius: 7px; box-shadow: inset 0 0 0 1px #6b4f2a, inset 0 2px 4px rgba(0,0,0,.7); }
+::-webkit-scrollbar-thumb { background: var(--scroll-thumb-art); border-radius: 7px; border: 2px solid transparent; background-clip: padding-box; box-shadow: inset 0 0 0 1px rgba(60,36,12,.9), inset 0 1px 0 rgba(255,240,190,.5); min-height: 36px; }
+::-webkit-scrollbar-thumb:horizontal { background-image: linear-gradient(180deg, #5a3c16 0%, #b58a3e 22%, #f0cf7a 48%, #c99a4a 70%, #5a3c16 100%); min-width: 36px; }
+::-webkit-scrollbar-thumb:hover { background: var(--scroll-thumb-art-hi); background-clip: padding-box; }
+::-webkit-scrollbar-button { display: none; width: 0; height: 0; }
+::-webkit-scrollbar-corner { background: transparent; }
+/* Firefox draws only colours */
+@supports not selector(::-webkit-scrollbar) { * { scrollbar-color: #c99a4a #1e140b; } }

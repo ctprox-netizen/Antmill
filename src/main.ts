@@ -204,7 +204,7 @@ function confirmAbandonExpedition(): Promise<boolean> {
   return new Promise((resolve) => {
     const overlay = el('div', { className: 'game-confirm-overlay' });
     const dialog = el('section', { className: 'game-confirm-dialog', role: 'dialog', ariaModal: 'true', ariaLabel: '원정 포기 확인' });
-    const crest = el('div', { className: 'game-confirm-crest', ariaHidden: 'true' }, '⚑');
+    const crest = confirmCrest('flag', '⚑');
     const kicker = el('small', { className: 'game-confirm-kicker' }, 'RETREAT ORDERS');
     const title = el('h2', {}, '원정을 포기할까요?');
     const message = el('p', {}, '지금까지의 원정 기록과 진행 상황이 사라집니다. 정말 물러나시겠습니까?');
@@ -242,7 +242,7 @@ async function enterNextChapter() {
   const go = el('button', { type: 'button', className: 'primary game-confirm-accept' }, '출정');
   overlay.append(el('section', { className: `game-confirm-dialog realm-${realm}`, role: 'dialog', ariaModal: 'true', ariaLabel: `${army.route.chapter}장` },
     ...(realm === 'dead' ? [] : [el('img', { className: 'chapter-scene', src: `${import.meta.env.BASE_URL}assets/${realm === 'north' ? 'ui/scene-north' : realm === 'white' ? 'story/white-1' : `story/${realm}-2`}.webp`, alt: '' })]),
-    el('div', { className: 'game-confirm-crest', ariaHidden: 'true' }, '⚓'),
+    confirmCrest('anchor', '⚓'),
     el('small', { className: 'game-confirm-kicker' }, `${army.route.chapter}장`),
     el('h2', {}, d.name),
     el('p', {}, d.intro),
@@ -295,7 +295,7 @@ function confirmQuit() {
     await getCurrentWindow().close();
   };
   overlay.addEventListener('click', (event) => { if (event.target === overlay) overlay.remove(); });
-  dialog.append(el('div', { className: 'game-confirm-crest', ariaHidden: 'true' }, '⚓'), el('h2', {}, '종료하시겠습니까?'),
+  dialog.append(confirmCrest('anchor', '⚓'), el('h2', {}, '종료하시겠습니까?'),
     el('p', {}, '진행 상황은 저장되어 있습니다.'), el('div', { className: 'game-confirm-actions' }, no, yes));
   overlay.append(dialog);
   document.body.append(overlay);
@@ -1413,7 +1413,7 @@ function choosePerk(): Promise<RunPerk | null> {
       } }, d.art ? el('img', { className: 'run-perk-art', src: `${import.meta.env.BASE_URL}assets/${d.art}`, alt: '' }) : el('b', { className: 'run-perk-icon', ariaHidden: 'true' }, d.icon), el('strong', {}, d.name), el('small', {}, d.note));
       return c;
     });
-    dialog.append(el('div', { className: 'game-confirm-crest', ariaHidden: 'true' }, '✦'), el('small', { className: 'game-confirm-kicker' }, '1장 돌파 보상'),
+    dialog.append(confirmCrest('star', '✦'), el('small', { className: 'game-confirm-kicker' }, '1장 돌파 보상'),
       el('h2', {}, '특전 선택'), el('p', {}, '이번 원정에 한 번 적용됩니다. 다음 원정에서 다시 받으려면 1장을 다시 돌파해야 합니다.'),
       el('div', { className: 'run-perk-cards' }, ...cards),
       el('div', { className: 'game-confirm-actions' }, el('button', { type: 'button', className: 'game-confirm-cancel', onclick: () => done(null) }, '특전 없이 출발'), go));
@@ -1445,6 +1445,12 @@ const REALM_MAP_ART: Partial<Record<Realm, Set<string>>> = {
 };
 /** 전투 유형·목표·진형 아이콘 (assets/ui): 예전의 글자 기호(⚑ ⛟ ▣ …) 대신 그린 그림 */
 const UI_ART = `${import.meta.env.BASE_URL}assets/ui/`;
+/** The round medal at the top of a confirm window: a painted one (assets/ui/crest-*), its old symbol kept for the paper theme. */
+function confirmCrest(art: 'flag' | 'anchor' | 'star' | 'chain', glyph: string) {
+  return el('div', { className: 'game-confirm-crest has-art', ariaHidden: 'true' }, el('img', { className: 'crest-art', src: `${UI_ART}crest-${art}.webp`, alt: '' }), el('span', { className: 'crest-glyph' }, glyph));
+}
+/** A command card's painted picture (assets/ui/cmd-*). */
+const cmdPic = (art: 'hold' | 'pace' | 'prison') => el('img', { className: 'cmd-pic', src: `${UI_ART}cmd-${art}.webp`, alt: '', draggable: false });
 const modeArt = (m: BattleMode) => `${UI_ART}mode-${m}.webp`;
 const goalArt = (g: GoalKind) => `${UI_ART}goal-${g}.webp`;
 const formArt = (f: Formation) => `${UI_ART}form-${f === 'wideSquare' ? 'wide' : f}.webp`;
@@ -2516,7 +2522,7 @@ function openPrisonerPromotion(p: Soldier) {
     promotePrisoner(p, s); keep(); close(); sfx.ui('tab'); renderSetup();
   } }, `${deadName(s.kind)} · ${s.tier}등급 (경험치 ${s.cost})`));
   overlay.append(el('section', { className: 'game-confirm-dialog', role: 'dialog', ariaModal: 'true', ariaLabel: '포로 승급' },
-    el('div', { className: 'game-confirm-crest', ariaHidden: 'true' }, '⛓'), el('small', { className: 'game-confirm-kicker' }, `경험치 ${p.xp}`),
+    confirmCrest('chain', '⛓'), el('small', { className: 'game-confirm-kicker' }, `경험치 ${p.xp}`),
     el('h2', {}, `${deadName(p.kind)} 승급`), el('div', { className: 'game-confirm-actions run-perk-promote' }, ...choices,
       el('button', { type: 'button', className: 'game-confirm-cancel', onclick: close }, '닫기'))));
   overlay.addEventListener('click', (e) => { if (e.target === overlay) close(); });
@@ -2698,11 +2704,11 @@ function renderCards() {
   };
   buildFormBar();
   const prison = battle.prisonerBench?.length || battle.prisonersCalled ? [el('button', { className: 'uc hold-btn prison-btn', id: 'prison-btn', title: '포로 부대 호출 (R): 아군 쪽에서 등장해 스스로 진형을 갖춰 전진합니다 (전투 시작 30초 후부터, 한 전투에 한 번)',
-    onclick: () => callPrisonerSquad() }, el('b', { className: 'fi' }, '⛓'), el('span', { className: 'nm' }, '노예'), el('small', {}, ''))] : [];
+    onclick: () => callPrisonerSquad() }, el('b', { className: 'fi' }, cmdPic('prison')), el('span', { className: 'nm' }, '노예'), el('small', {}, ''))] : [];
   $('stance').replaceChildren(...prison,
     el('button', { className: 'uc form-btn', id: 'form-btn', onclick: () => formMenu() }, el('b', { className: 'fi' }, '◇'), el('span', { className: 'nm' }, '진형'), el('small', {}, '고른 유닛')),
-    el('button', { className: 'uc hold-btn', id: 'hold-btn', onclick: () => toggleHold() }, el('b', { className: 'fi' }, '⛨'), el('span', { className: 'nm' }, '위치 사수'), el('small', {}, '꺼짐')),
-    el('button', { className: 'uc hold-btn pace-btn', id: 'pace-btn', title: '발걸음 맞춤 (G): 켜 두면 이동 명령마다 고른 병력이 가장 느린 병사 속도에 맞춰 함께 이동', onclick: () => togglePace() }, el('b', { className: 'fi' }, '⇶'), el('span', { className: 'nm' }, '발걸음 맞춤'), el('small', {}, '꺼짐')));
+    el('button', { className: 'uc hold-btn', id: 'hold-btn', onclick: () => toggleHold() }, el('b', { className: 'fi' }, cmdPic('hold')), el('span', { className: 'nm' }, '위치 사수'), el('small', {}, '꺼짐')),
+    el('button', { className: 'uc hold-btn pace-btn', id: 'pace-btn', title: '발걸음 맞춤 (G): 켜 두면 이동 명령마다 고른 병력이 가장 느린 병사 속도에 맞춰 함께 이동', onclick: () => togglePace() }, el('b', { className: 'fi' }, cmdPic('pace')), el('span', { className: 'nm' }, '발걸음 맞춤'), el('small', {}, '꺼짐')));
   // the heroes in this fight, top left: face, name and level, health; a tap picks that hero
   $('hero-panel').replaceChildren(...allies.filter((u) => u.hero).map((u) => {
     const h = army.heroes.find((x) => x.id === u.armyId)!;
