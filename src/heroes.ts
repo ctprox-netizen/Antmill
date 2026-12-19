@@ -145,6 +145,9 @@ export const HERO_DEFS: HeroDef[] = [
 ];
 
 export const heroDef = (id: number) => HERO_DEFS.find((h) => h.id === id);
+/** The look a hero's figure is drawn by: its own model (from 100 up), not one of the kind's five colours. */
+export const heroLook = (id: number) => 100 + id;
+export const lookColor = (look: number | undefined) => look !== undefined && look >= 100 ? heroDef(look - 100)?.look ?? 0 : look ?? 0;
 /** 시작 장수와 어느 마을에서든 나오는 공용 장수. */
 export const COMMON_HEROES = HERO_DEFS.filter((h) => h.region === null);
 /** 고용 비용: 장마다 오른다 (지역 장수도 같다). */

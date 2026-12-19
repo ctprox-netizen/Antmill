@@ -1327,11 +1327,11 @@ test('부대: a new soldier joins 1부대, moves on 1→2→3→대기→1, and 
 });
 
 test('장수: each hero is one person, with its own name and colour, in the fight too', () => {
-  for (const d of HERO_DEFS) { const a = newArmy(d.id, ['conscript'], 3), h = a.heroes[0]; assert.equal(h.name, d.name); assert.equal(h.look, d.look); }
+  for (const d of HERO_DEFS) { const a = newArmy(d.id, ['conscript'], 3), h = a.heroes[0]; assert.equal(h.name, d.name); assert.equal(h.look, 100 + d.id); }
   const army = newArmy(3, ['conscript'], 1);
   joinHero(army, 15);
   const b = startBattle(makeIsland(1), army, 1);
-  assert.equal(b.units.find((u) => u.hero && u.armyId === 15)!.look, HERO_DEFS.find((d) => d.id === 15)!.look);
+  assert.equal(b.units.find((u) => u.hero && u.armyId === 15)!.look, 115);
 });
 
 test('사기: falls bring it down to 흔들림 and 동요, a hero near steadies; a leader down stops its wave short; the general down ends it', () => {

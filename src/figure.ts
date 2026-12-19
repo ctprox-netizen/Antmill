@@ -4,6 +4,7 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { HERO_LOOKS, UNITS, treeKind, type UnitKind } from './data.ts';
+import { HERO_DEFS, heroLook, type HeroKey } from './heroes.ts';
 import { makeNeckRig } from './neckRig.ts';
 
 const GOLD = '#e8c14a', STEEL = '#c9ced6', DARK = '#2a2830', WOOD = '#7a5532', SKIN = '#e9c7a0', BONE = '#ede6d6';
@@ -18,6 +19,7 @@ interface Spec { body: string; trim: string; helm: Helm; weapon: Weapon; shield?
   whiteCross?: boolean; // white cross on crimson livery and banners
   throwKind?: 'javelin' | 'stone' | 'axe';
   backSword?: boolean; // 흑철 성채 가문: a two-handed sword across the back
+  look?: HeroLook; // 장수: its own head, weapon and trappings
 }
 
 // coast: blue, steel helmets, spears and crossbows / mountain: red-brown, beards, axes / forest: green-purple, hoods, bows and knives
@@ -157,6 +159,49 @@ const SPECS: Record<UnitKind, Spec> = {
 };
 for (const k of Object.keys(SPECS) as UnitKind[]) if (UNITS[k].ammo !== undefined) SPECS[k].throwKind = k==='axethrower'?'axe':k==='slinger'||k==='stoneSlinger'?'stone':'javelin';
 /** 설정 · 타격 표시: whether a struck figure glows red for a moment. */
+
+// 장수: every hero is its own person, drawn on its kind's body with its own weapon, head and trappings
+type HeroHead = 'nasal' | 'pot' | 'furhood' | 'arena' | 'brim' | 'beret' | 'leathercap';
+type HeroGear = 'keys' | 'fur' | 'backShield' | 'baton' | 'wraps' | 'handAxe' | 'shoulderCloth' | 'quiver' | 'leaf' | 'charm' | 'lantern'
+  | 'epaulette' | 'pouch' | 'flask' | 'rosary' | 'wolf' | 'boneNecklace' | 'rope' | 'waterskin' | 'bracer' | 'paviseBack' | 'apron' | 'tools' | 'slashed' | 'chestBand';
+interface HeroLook {
+  head?: HeroHead; // a head of its own, in place of the kind's helm
+  hair?: string; long?: boolean; beard?: string | null; band?: string; scar?: boolean; // a bare head
+  cross?: boolean; // 헤드윅: the great helm's eye slit cut as a cross
+  face?: { color: string; mark?: 'lighthouse' | 'chalice' | 'crescent' | 'stone' | 'scratched' }; // the shield's face
+  blade?: 'crossHilt' | 'hammer' | 'notched' | 'flamberge' | 'zwei' | 'ribbons' | 'wings' | 'harpoon' | 'heavy';
+  bowColor?: string;
+  hatColor?: string; feather?: string;
+  accent?: string; // the colour of small trappings (epaulettes, bands, the necklace)
+  gear?: HeroGear[];
+}
+const HERO_SPECS: Record<HeroKey, Partial<Spec>> = {
+  elin: { body: '#9aa6b4', trim: '#2f5d8a', helm: 'bare', cape: '#2f5d8a', plume: '#2f5d8a', gold: false, look: { head: 'nasal', face: { color: '#2f5d8a', mark: 'lighthouse' }, gear: ['keys'] } },
+  gunter: { body: '#7a6a58', trim: '#55585f', weapon: 'mace', shield: 'round', cape: '#5a4030', gold: false, look: { head: 'pot', beard: '#8a6a4a', face: { color: '#8a8478', mark: 'stone' }, blade: 'hammer', gear: ['fur'] } },
+  mira: { body: '#8a6a48', trim: '#b8342c', weapon: 'spear', helm: 'bare', cape: undefined, gold: false, look: { hair: '#3a2418', long: true, beard: null, band: '#b8342c', blade: 'ribbons', gear: ['backShield'] } },
+  oswin: { body: '#6f8296', trim: '#4a5a6e', helm: 'kettle', cape: '#4a5a6e', gold: false, look: { beard: '#c8c8c0', blade: 'wings', accent: '#2f5d8a', gear: ['baton', 'chestBand'] } },
+  bran: { body: '#5e6b3c', trim: '#6b4a2c', helm: 'bare', cape: undefined, gold: false, look: { hair: '#5a3a1e', beard: '#5a3a1e', blade: 'notched', gear: ['wraps', 'handAxe'] } },
+  ulric: { body: '#8a2a2a', trim: '#e8c14a', cape: undefined, gold: true, plume: '#d8342c', look: { head: 'arena', blade: 'flamberge', accent: '#b8202a', gear: ['shoulderCloth'] } },
+  kai: { body: '#3e5a4a', trim: '#2f6b5e', helm: 'hood', cape: '#2f6b5e', veil: '#2f6b5e', gold: false, look: { bowColor: '#3a2a1a', gear: ['quiver', 'leaf', 'charm'] } },
+  rowena: { body: '#c8d0d8', trim: '#7f97ab', helm: 'bare', cape: '#7f97ab', gold: false, look: { hair: '#d8c89a', long: true, beard: null, bowColor: '#ece6d6', gear: ['quiver', 'lantern'] } },
+  rothan: { body: '#2c4a32', trim: '#c9a64a', shield: undefined, cape: '#2c4a32', gold: true, look: { head: 'brim', hatColor: '#24382a', feather: '#4f8a3a', accent: '#c9a64a', gear: ['epaulette', 'pouch'] } },
+  hedwig: { body: '#e6e2d8', trim: '#b8bec8', helm: 'great', metal: '#d8dde4', shield: 'kite', cape: '#efece4', gold: false, look: { cross: true, face: { color: '#f2efe6', mark: 'chalice' }, blade: 'crossHilt', gear: ['flask', 'rosary'] } },
+  barak: { body: '#7a3028', trim: '#5a5a60', helm: 'bare', cape: '#6a6a6e', gold: false, look: { hair: '#b5452a', beard: '#b5452a', scar: true, blade: 'notched', gear: ['wolf'] } },
+  sigrid: { body: '#5a4030', trim: '#e8dcc0', weapon: 'spear', cape: undefined, gold: false, look: { head: 'furhood', hatColor: '#6b4a2c', blade: 'harpoon', accent: '#ece2c8', gear: ['boneNecklace', 'rope'] } },
+  kasim: { body: '#c8a878', trim: '#a8823a', helm: 'turban', weapon: 'scimitar', shield: 'round', veil: '#9aa0a8', cape: '#9f2c1d', gold: true, crescent: true, look: { face: { color: '#7a5a2a', mark: 'crescent' } } },
+  laila: { body: '#cdb88a', trim: '#2f8a86', helm: 'hood', weapon: 'bow', cape: '#d8c08a', veil: '#d8c08a', gold: false, look: { bowColor: '#6a3a1a', accent: '#c08a3a', gear: ['quiver', 'waterskin', 'bracer'] } },
+  marcel: { body: '#4a4c52', trim: '#7a7c82', helm: 'sallet', metal: '#3a3c42', shield: 'rect', plate: true, cape: '#6e6e72', gold: false, look: { face: { color: '#2a2b30', mark: 'scratched' } } },
+  odo: { body: '#7a6048', trim: '#6e7078', shield: undefined, cape: undefined, gold: false, look: { head: 'leathercap', hatColor: '#6b4a2c', blade: 'heavy', gear: ['paviseBack', 'apron', 'tools'] } },
+  urs: { body: '#4a6a3a', trim: '#c9ced6', helm: 'sallet', metal: '#c9ced6', weapon: 'halberd', cape: undefined, gold: false, look: { feather: '#3f8a3a', accent: '#3f8a3a', gear: ['fur', 'epaulette'] } },
+  bern: { body: '#c8302a', trim: '#ece6d6', cape: undefined, gold: false, look: { head: 'beret', hatColor: '#b8202a', feather: '#f4f0e8', blade: 'zwei', gear: ['slashed'] } },
+};
+const HERO_BY_LOOK = new Map(HERO_DEFS.map((d) => [heroLook(d.id), d.key]));
+/** The spec a hero is drawn from: its kind's, with its own look laid over. */
+function heroSpec(kind: UnitKind, look: number): Spec | null {
+  const k = HERO_BY_LOOK.get(look);
+  return k ? { ...SPECS[kind], ...HERO_SPECS[k] } : null;
+}
+
 export const HIT_GLOW = { on: (() => { try { return localStorage.getItem('isles-hitglow') !== '0'; } catch { return true; } })() };
 /** What each kind fights with: the battle's sounds follow it (a spear's thrust, a great blade's sweep, a bowstring). */
 
@@ -396,7 +441,73 @@ function build(s: Spec) {
     shape(head, new THREE.BoxGeometry(0.24, 0.035, 0.05), DARK, 0, 0.04, 0.21);
   };
   const beard = () => { const b = shape(head, new THREE.ConeGeometry(0.16, 0.28, 6), '#b5652e', 0, -0.12, 0.12); b.rotation.x = Math.PI; };
-  switch (s.helm) {
+  // 장수: a head of its own
+  const L = s.look;
+  const beardOf = (c: string) => { const b = shape(head, new THREE.ConeGeometry(0.16, 0.28, 6), c, 0, -0.12, 0.12); b.rotation.x = Math.PI; };
+  const feather = (c: string, x: number, y: number, z: number, tilt: number, side = 0) => { const f = shape(head, new THREE.ConeGeometry(0.05, 0.34, 5), c, x, y, z); f.rotation.set(tilt, 0, side); };
+  const face = (y = -0.06) => shape(head, new THREE.SphereGeometry(0.2, 8, 6), SKIN, 0, y);
+  const ownHead = (): boolean => {
+    if (!L) return false;
+    switch (L.head) {
+      case 'nasal': // a cone helm with a nose guard
+        face();
+        shape(head, new THREE.ConeGeometry(0.235, 0.32, 8), metal, 0, 0.13);
+        shape(head, new THREE.CylinderGeometry(0.235, 0.235, 0.05, 8), metal, 0, -0.02);
+        shape(head, new THREE.BoxGeometry(0.045, 0.17, 0.035), metal, 0, -0.08, 0.215);
+        if (s.plume) feather(s.plume, 0, 0.3, -0.05, -0.5);
+        return true;
+      case 'pot': // a thick round iron pot, cheek plates down to the beard
+        face(-0.07);
+        shape(head, new THREE.SphereGeometry(0.245, 8, 6, 0, Math.PI * 2, 0, Math.PI / 1.8), metal, 0, -0.01);
+        for (const x of [-1, 1]) shape(head, new THREE.BoxGeometry(0.06, 0.17, 0.15), metal, x * 0.18, -0.12, 0.06);
+        shape(head, new THREE.CylinderGeometry(0.25, 0.25, 0.035, 10), metal, 0, -0.01);
+        if (L.beard) beardOf(L.beard);
+        return true;
+      case 'furhood': { // a leather hood, fur round the face
+        face(-0.04);
+        shape(head, new THREE.SphereGeometry(0.25, 8, 6, Math.PI / 2 + 0.75, Math.PI * 2 - 1.5, 0, Math.PI / 1.5), L.hatColor ?? '#6b4a2c', 0, 0.01, 0, true);
+        shape(head, new THREE.TorusGeometry(0.17, 0.05, 5, 10), '#d8cfc0', 0, -0.03, 0.13);
+        return true;
+      }
+      case 'arena': // a great helm barred across the face, a tall plume
+        visor(metal);
+        shape(head, new THREE.ConeGeometry(0.21, 0.12, 8), metal, 0, 0.24);
+        for (const x of [-0.08, 0, 0.08]) shape(head, new THREE.BoxGeometry(0.025, 0.2, 0.03), DARK, x, -0.05, 0.225);
+        feather(s.plume ?? '#c0302a', 0, 0.42, -0.04, -0.35);
+        return true;
+      case 'brim': // a wide-brimmed hat, a feather at its side
+        face();
+        shape(head, new THREE.CylinderGeometry(0.15, 0.18, 0.17, 8), L.hatColor ?? DARK, 0, 0.13);
+        shape(head, new THREE.CylinderGeometry(0.34, 0.34, 0.03, 12), L.hatColor ?? DARK, 0, 0.05);
+        if (L.feather) feather(L.feather, 0.15, 0.2, -0.06, -0.3, -0.9);
+        return true;
+      case 'beret': { // a broad slashed beret, a great white feather
+        face();
+        const cap = shape(head, new THREE.SphereGeometry(0.27, 10, 6), L.hatColor ?? '#b8202a', 0.04, 0.13);
+        cap.scale.set(1, 0.32, 1); cap.rotation.z = 0.18;
+        if (L.feather) { feather(L.feather, 0.2, 0.24, -0.04, -0.2, -1.0); feather(L.feather, 0.16, 0.28, -0.1, -0.5, -0.8); }
+        return true;
+      }
+      case 'leathercap': // a work cap of leather, a short brim, a brand on its front
+        face();
+        shape(head, new THREE.SphereGeometry(0.22, 8, 5, 0, Math.PI * 2, 0, Math.PI / 2.3), L.hatColor ?? '#6b4a2c', 0, 0.03);
+        shape(head, new THREE.BoxGeometry(0.22, 0.025, 0.1), L.hatColor ?? '#6b4a2c', 0, 0.04, 0.22);
+        shape(head, new THREE.BoxGeometry(0.05, 0.04, 0.02), '#2a1a10', 0, 0.12, 0.2);
+        return true;
+    }
+    if (s.helm !== 'bare') return false;
+    // bare-headed: its own hair, maybe a beard, a band, a scar
+    shape(head, new THREE.SphereGeometry(0.21, 8, 6), SKIN);
+    const hair = L.hair ?? '#4a3020';
+    shape(head, new THREE.SphereGeometry(0.22, 8, 5, 0, Math.PI * 2, 0, L.long ? Math.PI / 2.2 : Math.PI / 3), hair, 0, 0.02);
+    if (L.long) { const back = shape(head, new THREE.BoxGeometry(0.3, 0.4, 0.1), hair, 0, -0.12, -0.15); back.rotation.x = 0.12; }
+    if (L.beard !== null) beardOf(L.beard ?? hair);
+    if (L.band) shape(head, new THREE.TorusGeometry(0.215, 0.025, 4, 12).rotateX(Math.PI / 2), L.band, 0, 0.06);
+    if (L.scar) { const c = shape(head, new THREE.BoxGeometry(0.022, 0.13, 0.012), '#a04a3a', 0.08, 0.03, 0.205); c.rotation.z = 0.35; }
+    return true;
+  };
+  if (!ownHead()) switch (s.helm) {
+
     case 'kettle':
       shape(head, new THREE.SphereGeometry(0.2, 8, 6), SKIN, 0, -0.08);
       shape(head, new THREE.SphereGeometry(0.22, 8, 6, 0, Math.PI * 2, 0, Math.PI / 2), metal);
@@ -467,6 +578,9 @@ function build(s: Spec) {
       break;
   }
 
+  if (L && !L.head && s.helm === 'kettle' && L.beard) beardOf(L.beard); // 오스윈: a grey beard under the kettle hat
+  if (L?.cross && (s.helm === 'great' || s.helm === 'crest')) shape(head, new THREE.BoxGeometry(0.035, 0.17, 0.05), DARK, 0, 0.02, 0.215); // 헤드윅: the eye slit cut as a cross
+  if (L?.feather && !L.head && s.helm === 'sallet') feather(L.feather, 0, 0.26, -0.08, -0.6); // 우르스: the silver pass's green feather
   if (s.house && s.helm !== 'crest') { // a lord's man wears the house's feather
     const f = shape(head, new THREE.ConeGeometry(0.06, 0.32, 5), s.house, 0, s.helm === 'kettle' ? 0.2 : 0.36, -0.05);
     f.rotation.x = -0.45;
@@ -532,12 +646,52 @@ function build(s: Spec) {
     const points = [-1,-.75,-.5,-.25,0,.25,.5,.75,1].map(t => new THREE.Vector3(0,t*height,-.28*t*t));
     for (let i=1;i<points.length;i++) {
       const a=points[i-1], b=points[i], delta=b.clone().sub(a), mid=a.clone().lerp(b,.5);
-      const m=shape(to,new THREE.CylinderGeometry(.023,.023,delta.length()+.012,6),s.gold?'#5a3010':WOOD,mid.x,mid.y,mid.z);
+      const m=shape(to,new THREE.CylinderGeometry(.023,.023,delta.length()+.012,6),s.look?.bowColor??(s.gold?'#5a3010':WOOD),mid.x,mid.y,mid.z);
       m.quaternion.setFromUnitVectors(ARM_AXIS,delta.normalize());
     }
     shape(to,new THREE.CylinderGeometry(.038,.038,.17,6),s.trim,0,0,0);
   };
-  switch (s.weapon) {
+  // 장수: weapons of their own, held the way their kind holds its own
+  const ownWeapon = (): boolean => {
+    switch (L?.blade) {
+      case 'crossHilt': { // 헤드윅: a long blade, a wide cross guard, a round pommel
+        if (s.weapon !== 'sword') return false;
+        const w = new THREE.Group(); w.rotation.z = -0.25; handR.add(w);
+        shape(w, new THREE.BoxGeometry(0.07, 0.68, 0.025), STEEL, 0, 0.39);
+        shape(w, new THREE.BoxGeometry(0.3, 0.035, 0.045), metal, 0, 0.06);
+        shape(w, new THREE.SphereGeometry(0.04, 6, 4), metal, 0, -0.06);
+        return true;
+      }
+      case 'hammer': { // 군터: a short war hammer, a square head and a spike behind
+        if (s.weapon !== 'mace') return false;
+        const w = new THREE.Group(); w.rotation.z = -0.3; handR.add(w);
+        shape(w, new THREE.CylinderGeometry(0.03, 0.03, 0.64, 6), '#3a2a1c', 0, 0.22);
+        shape(w, new THREE.BoxGeometry(0.15, 0.14, 0.26), metal, 0, 0.55, 0.04);
+        shape(w, new THREE.ConeGeometry(0.045, 0.16, 4).rotateX(-Math.PI / 2), metal, 0, 0.55, -0.16);
+        return true;
+      }
+      case 'notched': case 'flamberge': case 'zwei': { // 브란·바르크, 울릭, 베른
+        if (s.weapon !== 'greatsword' || !gripWeapon) return false;
+        const g = gripWeapon, zwei = L.blade === 'zwei', len = zwei ? 1.15 : 0.95;
+        if (L.blade === 'notched') {
+          shape(g, new THREE.BoxGeometry(0.11, 0.95, 0.035), STEEL, 0, 0.62);
+          for (const y of [0.45, 0.72, 0.95]) shape(g, new THREE.BoxGeometry(0.035, 0.045, 0.045), DARK, 0.05, y);
+        } else if (L.blade === 'flamberge') {
+          for (let i = 0; i < 8; i++) { const seg = shape(g, new THREE.BoxGeometry(0.08, 0.13, 0.03), STEEL, (i % 2 ? 1 : -1) * 0.018, 0.21 + i * 0.118); seg.rotation.z = (i % 2 ? 1 : -1) * 0.28; }
+          shape(g, new THREE.ConeGeometry(0.04, 0.1, 4), STEEL, 0, 1.17);
+        } else {
+          shape(g, new THREE.BoxGeometry(0.075, len, 0.035), STEEL, 0, 0.16 + len / 2);
+          for (const x of [-1, 1]) shape(g, new THREE.BoxGeometry(0.06, 0.03, 0.04), STEEL, x * 0.07, 0.38); // the parrying lugs
+        }
+        shape(g, new THREE.BoxGeometry(zwei ? 0.36 : 0.26, 0.045, 0.06), L.blade === 'flamberge' ? GOLD : metal, 0, 0.14);
+        shape(g, new THREE.CylinderGeometry(0.033, 0.033, zwei ? 0.42 : 0.34, 6), '#3a2a1c', 0, zwei ? -0.08 : -0.04);
+        shape(g, new THREE.SphereGeometry(0.048, 6, 4), L.blade === 'flamberge' ? GOLD : metal, 0, zwei ? -0.31 : -0.23);
+        return true;
+      }
+    }
+    return false;
+  };
+  if (!ownWeapon()) switch (s.weapon) {
     case 'spear': case 'pike': {
       const holder = lancePart ?? gripWeapon ?? handR;
       const len = s.weapon === 'pike' ? 2.0 : 1.4;
@@ -645,6 +799,18 @@ function build(s: Spec) {
       break;
     }
   }
+  // 장수: trimmings on a weapon of its kind
+  if (L?.blade === 'ribbons' || L?.blade === 'wings' || L?.blade === 'harpoon') {
+    const holder = gripWeapon ?? handR, len = s.weapon === 'pike' ? 2.0 : 1.4, tip = len - 0.2;
+    if (L.blade === 'ribbons') for (const x of [-1, 1]) { const r = shape(holder, new THREE.PlaneGeometry(0.045, 0.28), s.trim, x * 0.035, tip - 0.22, 0, true); r.rotation.z = x * 0.25; }
+    if (L.blade === 'wings') shape(holder, new THREE.BoxGeometry(0.26, 0.035, 0.035), blade, 0, tip - 0.14);
+    if (L.blade === 'harpoon') for (const x of [-1, 1]) { const b = shape(holder, new THREE.ConeGeometry(0.025, 0.12, 4), blade, x * 0.045, tip - 0.08); b.rotation.z = x * (Math.PI - 0.55); }
+  }
+  if (L?.blade === 'heavy' && crossbowPart) { // 오도: a heavier stock and a crank behind
+    shape(crossbowPart, new THREE.BoxGeometry(0.1, 0.08, 0.62), WOOD, -0.3, 0.04, 0.2);
+    shape(crossbowPart, new THREE.BoxGeometry(0.68, 0.05, 0.06), DARK, -0.3, 0.06, 0.44);
+    const crank = shape(crossbowPart, new THREE.CylinderGeometry(0.035, 0.035, 0.16, 6), STEEL, -0.3, 0.04, -0.1); crank.rotation.z = Math.PI / 2;
+  }
   // 피오르 가문: a lord's man looks it: a fur mantle on the shoulders, a tabard with the house's bar, the house's cross on the shield
   if (s.house) {
     shape(body, new THREE.TorusGeometry(0.27, 0.075, 5, 12).rotateX(Math.PI / 2), '#6b5a48', 0, 0.78); // fur mantle
@@ -711,8 +877,10 @@ function build(s: Spec) {
     shape(handL, new THREE.BoxGeometry(0.46, 0.66, 0.06), '#2a2b30', 0, 0.06, 0.1);
     shape(handL, new THREE.BoxGeometry(0.5, 0.04, 0.07), s.metal ?? STEEL, 0, 0.39, 0.1);
     shape(handL, new THREE.BoxGeometry(0.5, 0.04, 0.07), s.metal ?? STEEL, 0, -0.27, 0.1);
-    shape(handL, new THREE.BoxGeometry(0.08, 0.62, 0.02), s.tabard ?? '#7a1e1a', 0, 0.06, 0.135);
-    shape(handL, new THREE.SphereGeometry(0.06, 6, 4), s.gold ? GOLD : '#7a6a4a', 0, 0.06, 0.15);
+    if (!s.look?.face) { // a hero's shield shows its own face instead
+      shape(handL, new THREE.BoxGeometry(0.08, 0.62, 0.02), s.tabard ?? '#7a1e1a', 0, 0.06, 0.135);
+      shape(handL, new THREE.SphereGeometry(0.06, 6, 4), s.gold ? GOLD : '#7a6a4a', 0, 0.06, 0.15);
+    }
     handL.rotation.y = -0.35;
   } else if (s.shield) {
     const sh = s.shield === 'round' || s.shield === 'spiked' ? shape(handL, new THREE.CylinderGeometry(0.3, 0.3, 0.05, 10), s.trim, 0, 0, 0.1)
@@ -720,7 +888,7 @@ function build(s: Spec) {
     if (s.shield === 'round' || s.shield === 'spiked') sh.rotation.x = Math.PI / 2;
     handL.rotation.y = -0.35;
     const boss = s.shield === 'spiked' ? new THREE.ConeGeometry(0.08, 0.2, 6).rotateX(Math.PI / 2) : new THREE.SphereGeometry(0.07, 6, 4);
-    shape(handL, boss, s.gold ? GOLD : STEEL, 0, 0, s.shield === 'spiked' ? 0.2 : 0.14);
+    if (!s.look?.face) shape(handL, boss, s.gold ? GOLD : STEEL, 0, 0, s.shield === 'spiked' ? 0.2 : 0.14);
     if (s.house) { // the house's cross, quartering the shield's face
       const round = s.shield === 'round', h = round ? 0.56 : s.shield === 'tower' ? 0.68 : 0.44, w = round ? 0.56 : s.shield === 'tower' ? 0.4 : 0.3, y = s.shield === 'tower' ? 0.08 : 0;
       shape(handL, new THREE.BoxGeometry(0.07, h, 0.02), s.house, 0, y, 0.13);
@@ -731,6 +899,91 @@ function build(s: Spec) {
         shape(handL, new THREE.BoxGeometry(s.shield === 'tower' ? 0.46 : 0.36, 0.05, 0.06), GOLD, 0, s.shield === 'tower' ? 0.42 : 0.24, 0.1);
       else shape(handL, new THREE.TorusGeometry(0.3, 0.03, 4, 12), GOLD, 0, 0, 0.1);
     }
+  }
+
+  // 장수: the face of its shield, and what it carries about it
+  if (L?.face && s.shield) {
+    const f = L.face, round = s.shield === 'round' || s.shield === 'spiked', rect = s.shield === 'rect';
+    if (round) shape(handL, new THREE.CylinderGeometry(0.27, 0.27, 0.012, 12), f.color, 0, 0, 0.128).rotation.x = Math.PI / 2;
+    else shape(handL, new THREE.BoxGeometry(rect ? 0.42 : s.shield === 'tower' ? 0.4 : 0.3, rect ? 0.6 : s.shield === 'tower' ? 0.66 : 0.44, 0.012), f.color, 0, rect ? 0.06 : s.shield === 'tower' ? 0.08 : 0, rect ? 0.137 : 0.128);
+    const z = rect ? 0.146 : 0.137;
+    switch (f.mark) {
+      case 'lighthouse': // a white tower, its lamp lit
+        shape(handL, new THREE.BoxGeometry(0.06, 0.2, 0.012), '#f2f0ea', 0, -0.06, z);
+        shape(handL, new THREE.BoxGeometry(0.09, 0.05, 0.012), '#f2d36a', 0, 0.065, z);
+        shape(handL, new THREE.ConeGeometry(0.055, 0.06, 4), '#f2f0ea', 0, 0.12, z);
+        break;
+      case 'chalice': // a silver cup on a stem
+        shape(handL, new THREE.CylinderGeometry(0.075, 0.035, 0.09, 8), '#b8bec8', 0, 0.06, z).rotation.x = 0;
+        shape(handL, new THREE.BoxGeometry(0.022, 0.11, 0.012), '#b8bec8', 0, -0.04, z);
+        shape(handL, new THREE.BoxGeometry(0.1, 0.022, 0.012), '#b8bec8', 0, -0.1, z);
+        break;
+      case 'crescent': { const c = shape(handL, new THREE.TorusGeometry(0.13, 0.03, 4, 12, Math.PI * 1.3), GOLD, 0, 0, z + 0.01); c.rotation.z = -Math.PI * 0.15 - Math.PI / 2; break; }
+      case 'stone': for (const [x, y, w] of [[-0.12, 0.08, 0.14], [0.08, -0.1, 0.16], [0.1, 0.13, 0.1], [-0.08, -0.14, 0.1]]) shape(handL, new THREE.BoxGeometry(w, 0.02, 0.012), '#5e5a52', x, y, z); break;
+      case 'scratched': for (const y of [-0.08, 0.04, 0.16]) { const k = shape(handL, new THREE.BoxGeometry(0.3, 0.018, 0.012), '#8a8c92', 0, y, z); k.rotation.z = 0.5; } break;
+    }
+  }
+  if (L && s.helm === 'hood' && s.veil) shape(head, new THREE.BoxGeometry(0.2, 0.09, 0.03), s.veil, 0, -0.07, 0.22); // a cloth over the mouth, eyes left bare
+  const accent = L?.accent ?? s.trim;
+  const sleeve = (arm: THREE.Object3D, c: string) => { const b = shape(arm, new THREE.CylinderGeometry(0.064, 0.064, 0.05, 6), c, 0, -0.125, 0.12); b.rotation.x = Math.PI / 2; };
+  for (const g of L?.gear ?? []) switch (g) {
+    case 'keys': // a ring of gate keys at the right hip
+      shape(body, new THREE.TorusGeometry(0.045, 0.012, 4, 8), '#8a8e96', 0.22, 0.36, 0.2);
+      for (const x of [-0.02, 0, 0.02]) shape(body, new THREE.BoxGeometry(0.014, 0.08, 0.01), '#8a8e96', 0.22 + x, 0.29, 0.21);
+      break;
+    case 'fur': shape(body, new THREE.TorusGeometry(0.27, 0.08, 5, 12).rotateX(Math.PI / 2), '#6b5040', 0, 0.79); break; // a bear's fur on the shoulders
+    case 'wolf': { // a wolf's pelt, its head on the back of the neck
+      shape(body, new THREE.TorusGeometry(0.27, 0.08, 5, 12).rotateX(Math.PI / 2), '#6a6a6e', 0, 0.79);
+      shape(body, new THREE.BoxGeometry(0.17, 0.12, 0.2), '#5e5e62', 0, 0.88, -0.2);
+      shape(body, new THREE.BoxGeometry(0.09, 0.06, 0.1), '#4a4a4e', 0, 0.86, -0.06);
+      for (const x of [-1, 1]) shape(body, new THREE.ConeGeometry(0.035, 0.08, 4), '#5e5e62', x * 0.055, 0.97, -0.22);
+      break;
+    }
+    case 'backShield': { const b = shape(body, new THREE.CylinderGeometry(0.17, 0.17, 0.04, 10), '#8a5a32', 0, 0.55, -0.31); b.rotation.x = Math.PI / 2; shape(body, new THREE.SphereGeometry(0.04, 6, 4), STEEL, 0, 0.55, -0.34); break; }
+    case 'baton': { const b = shape(body, new THREE.BoxGeometry(0.035, 0.3, 0.035), '#5a3a1e', -0.24, 0.34, 0.16); b.rotation.z = 0.4; shape(body, new THREE.SphereGeometry(0.03, 6, 4), GOLD, -0.3, 0.47, 0.16); break; }
+    case 'chestBand': { const b = shape(body, new THREE.BoxGeometry(0.08, 0.62, 0.03), accent, 0, 0.55, 0.29); b.rotation.z = 0.6; break; }
+    case 'wraps': sleeve(armR, '#8a6a48'); sleeve(armL, '#8a6a48'); break;
+    case 'bracer': sleeve(armL, accent); break;
+    case 'handAxe': {
+      const w = new THREE.Group(); w.position.set(-0.25, 0.3, 0.1); w.rotation.z = 0.35; body.add(w);
+      shape(w, new THREE.CylinderGeometry(0.018, 0.018, 0.3, 5), WOOD, 0, 0);
+      shape(w, new THREE.BoxGeometry(0.1, 0.08, 0.02), STEEL, 0.05, 0.11);
+      break;
+    }
+    case 'shoulderCloth': { // one shoulder draped in crimson, front and back
+      for (const z of [0.25, -0.25]) { const c = shape(body, new THREE.BoxGeometry(0.2, 0.5, 0.03), accent, -0.12, 0.6, z); c.rotation.z = 0.5; }
+      shape(body, new THREE.SphereGeometry(0.13, 6, 4), accent, -0.25, 0.76, 0);
+      break;
+    }
+    case 'quiver': {
+      const q = new THREE.Group(); q.position.set(0.14, 0.64, -0.3); q.rotation.z = -0.35; body.add(q);
+      shape(q, new THREE.CylinderGeometry(0.07, 0.06, 0.46, 7), '#6a4a2c', 0, 0);
+      for (const x of [-0.025, 0.025]) shape(q, new THREE.BoxGeometry(0.03, 0.1, 0.012), '#ece6d6', x, 0.28, 0);
+      if (L?.gear?.includes('leaf')) shape(q, new THREE.PlaneGeometry(0.08, 0.13), '#5a8a3a', 0.06, 0.2, 0.03, true);
+      if (L?.gear?.includes('lantern')) { shape(q, new THREE.BoxGeometry(0.075, 0.1, 0.075), '#f2d36a', -0.09, -0.08, 0.02); shape(q, new THREE.BoxGeometry(0.09, 0.02, 0.09), DARK, -0.09, -0.02, 0.02); }
+      break;
+    }
+    case 'charm': shape(body, new THREE.ConeGeometry(0.025, 0.14, 4), '#d8cfa8', 0.21, 0.31, 0.22).rotation.x = Math.PI; break;
+    case 'epaulette': for (const x of [-1, 1]) shape(body, new THREE.BoxGeometry(0.14, 0.04, 0.17), accent, x * 0.27, 0.79, 0); break;
+    case 'pouch': shape(body, new THREE.BoxGeometry(0.1, 0.1, 0.06), '#5a3a1e', -0.22, 0.34, 0.2); break;
+    case 'flask': shape(body, new THREE.CylinderGeometry(0.038, 0.038, 0.1, 6), '#cfe3f0', 0.22, 0.33, 0.2); shape(body, new THREE.CylinderGeometry(0.02, 0.02, 0.03, 5), WOOD, 0.22, 0.395, 0.2); break;
+    case 'rosary': shape(body, new THREE.TorusGeometry(0.13, 0.012, 4, 12), '#5a3a1e', 0, 0.72, 0.24); shape(body, new THREE.BoxGeometry(0.022, 0.07, 0.012), '#c9ced6', 0, 0.58, 0.29); shape(body, new THREE.BoxGeometry(0.05, 0.02, 0.012), '#c9ced6', 0, 0.59, 0.29); break;
+    case 'boneNecklace':
+      shape(body, new THREE.TorusGeometry(0.17, 0.015, 4, 12).rotateX(Math.PI / 2), accent, 0, 0.8);
+      for (const x of [-0.07, 0, 0.07]) shape(body, new THREE.ConeGeometry(0.02, 0.07, 4), accent, x, 0.74, 0.22).rotation.x = Math.PI;
+      break;
+    case 'rope': { const r = shape(body, new THREE.TorusGeometry(0.09, 0.022, 4, 10), '#b8a070', -0.27, 0.38, 0.06); r.rotation.y = Math.PI / 2; break; }
+    case 'waterskin': { const w = shape(body, new THREE.SphereGeometry(0.09, 6, 5), '#8a5a32', -0.24, 0.32, 0.14); w.scale.set(0.8, 1.1, 0.7); break; }
+    case 'paviseBack': // a big square pavise on the back, a dark stripe down it
+      shape(body, new THREE.BoxGeometry(0.44, 0.6, 0.05), '#6a5a48', 0, 0.55, -0.35);
+      shape(body, new THREE.BoxGeometry(0.08, 0.6, 0.02), '#3a2e24', 0, 0.55, -0.38);
+      break;
+    case 'apron': shape(body, new THREE.BoxGeometry(0.34, 0.42, 0.03), '#5a3a20', 0, 0.32, 0.3); break;
+    case 'tools': for (const [x, h] of [[0.2, 0.16], [0.25, 0.12]]) shape(body, new THREE.BoxGeometry(0.03, h, 0.03), '#6e7078', x, 0.3, 0.2); break;
+    case 'slashed': // 백십자 용병: red and white slashed cloth, puffed sleeves
+      for (const x of [-0.12, 0, 0.12]) shape(body, new THREE.BoxGeometry(0.04, 0.3, 0.03), s.trim, x, 0.56, 0.29);
+      shape(armR, new THREE.SphereGeometry(0.1, 6, 5), s.trim, 0, -0.05, 0.02); shape(armL, new THREE.SphereGeometry(0.1, 6, 5), s.body, 0, -0.05, 0.02);
+      break;
   }
 
   // cape from tier 2; under a hood it is a cloak round the body instead
@@ -952,7 +1205,9 @@ export class Figure {
     this.kind = kind;
     this.spec = foeSpec(kind, tier);
     // a hero's colour: its cloak and trim (the first look is the red every hero once wore)
-    if (look && kind.startsWith('hero')) { const c = HERO_LOOKS[look % HERO_LOOKS.length].color; this.spec = { ...this.spec, trim: c, cape: c, plume: c }; }
+    const own = kind.startsWith('hero') ? heroSpec(kind, look) : null;
+    if (own) this.spec = own;
+    else if (look && kind.startsWith('hero')) { const c = HERO_LOOKS[look % HERO_LOOKS.length].color; this.spec = { ...this.spec, trim: c, cape: c, plume: c }; }
     const model = models.get(kind);
     if (model) {
       // sculpted soldiers are all one man's height: rank shows in kit, not stature (a rider is already sized to match;

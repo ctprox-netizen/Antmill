@@ -229,3 +229,14 @@ test('every procedural preview normalizes actual head-to-boot or hoof height, ig
   }
 });
 
+
+test('장수: every hero is built from its own look, and its outline differs from its kind\'s plain figure', async () => {
+  const { HERO_DEFS, heroLook } = await import('./heroes.ts');
+  for (const d of HERO_DEFS) {
+    const f = new Figure(d.kind, 0, heroLook(d.id));
+    f.update(0.05, false);
+    const own = new THREE.Box3().setFromObject(f.root), plain = new THREE.Box3().setFromObject(new Figure(d.kind).root);
+    assert.ok(Number.isFinite(own.min.x) && Number.isFinite(own.max.y), d.name);
+    assert.ok(!own.equals(plain), `${d.name} looks like any other ${d.kind}`);
+  }
+});
