@@ -668,7 +668,7 @@ export function modeState(b: Battle): { done: boolean; lost: boolean; text: stri
   if (b.mode === 'escort') {
     const p = b.cart!, sh = b.shrine!;
     const status = p.i >= p.path.length ? '도착' : foes.some((u) => u.rising <= 0 && d2(u, sh) <= MODE.cartBlock) ? '적군 방해 중' : b.units.some((u) => alive(u) && u.side === 'ally' && d2(u, sh) <= MODE.cartNear) ? '이동 중' : '호위 병력 필요';
-    return { done: p.i >= p.path.length, lost: sh.hp <= 0, text: `⛟ ${status} · ${Math.round((100 * Math.min(p.i - 1, p.path.length - 1)) / Math.max(1, p.path.length - 1))}% · 내구 ${Math.ceil((100 * sh.hp) / sh.max)}%` };
+    return { done: p.i >= p.path.length, lost: sh.hp <= 0, text: `⛟ ${status} · ${Math.round(100 * cartProgress(b))}% · 내구 ${Math.ceil((100 * sh.hp) / sh.max)}%` };
   }
   return { done: cleared, lost: false, text: `${MODES[b.mode!].icon} ${MODES[b.mode!].name} · 웨이브 ${b.wave} / ${b.waves.length}` };
 }
@@ -701,6 +701,23 @@ function modeStep(b: Battle) {
     sh.tile = tileAt(b, sh.x, sh.z) ?? sh.tile;
   }
 }
+
+/** 호송: how far along its road the cart has come, 0 at the start to 1 at the end. */
+export function cartProgress(b: Pick<Battle, 'cart' | 'shrine'>): number {
+  const p = b.cart, sh = b.shrine;
+  if (!p || !sh || p.path.length < 2) return 0;
+  let total = 0, done = 0;
+  for (let i = 1; i < p.path.length; i++) {
+    const seg = Math.hypot(p.path[i].x - p.path[i - 1].x, p.path[i].z - p.path[i - 1].z);
+    total += seg;
+    if (i < p.i) done += seg;
+    else if (i === p.i) done += Math.max(0, seg - Math.hypot(p.path[i].x - sh.x, p.path[i].z - sh.z));
+  }
+  return total > 0 ? Math.min(1, done / total) : 1;
+}
+
+/** 호송: the share of the road the cart must have rolled before wave w (1-based past the first) is called. */
+export const escortWaveAt = (w: number, waves: number) => (w / Math.max(1, waves)) * MODE.escortSpan;
 
 /** 호송: push every body off the cart; false if one could not be moved clear. */
 function clearCart(b: Battle): boolean {
@@ -1170,6 +1187,17 @@ export function lineOrder(b: Battle, ids: number[], a: { x: number; z: number },
   let fx = -lz, fz = lx; // facing: square to the line, the side the threat is on
   if ((threat.x - mid.x) * fx + (threat.z - mid.z) * fz < 0) { fx = -fx; fz = -fz; }
   const melee = members.filter((u) => !UNITS[u.kind].ranged), ranged = members.filter((u) => UNITS[u.kind].ranged);
+  const shape = groupForm(members);
+  if (shape !== 'base' && shape !== 'wall') {
+    // 선 대형 + 진형: the group keeps its formation's shape, laid along the line and centred on it, its front toward the threat
+    const along = (u: Unit) => (u.x - a.x) * lx + (u.z - a.z) * lz;
+    for (const [u, slot] of lineSlots(shape, [...melee, ...ranged], L, along)) {
+      const p = { x: mid.x + lx * slot.side + fx * slot.ahead, z: mid.z + lz * slot.side + fz * slot.ahead };
+      const at = tileAt(b, p.x, p.z);
+      u.post = offObstacles(b, at && !at.wall && (at === to || linked(at, to) || at.h === to.h) ? p : { x: mid.x + fx * slot.ahead, z: mid.z + fz * slot.ahead });
+    }
+    spreadPosts(b, members, to);
+  } else {
   const W = Math.max(1, Math.min(members.length, Math.floor(L / FORM.gap) + 1));
   const ranks: Unit[][] = [];
   for (const u of [...melee, ...ranged]) { if (!ranks.length || ranks[ranks.length - 1].length >= W) ranks.push([]); ranks[ranks.length - 1].push(u); }
@@ -1184,12 +1212,46 @@ export function lineOrder(b: Battle, ids: number[], a: { x: number; z: number },
       u.post = offObstacles(b, at && !at.wall ? p : { x: mid.x - fx * row * FORM.rank, z: mid.z - fz * row * FORM.rank });
     });
   });
+  }
   for (const u of members) {
     u.patrol = undefined; u.march = true; u.halt = 0; u.amove = fight; u.hold = false; u.homing = false; u.foe = null; u.target = null;
     u.kiteX = u.kiteZ = undefined; u.kiteUntil = 0; u.kiteTarget = undefined;
     u.wheelPhase = undefined; u.wheelTarget = undefined; u.wheelUntil = 0;
     u.lineFace = Math.atan2(fx, fz);
   }
+}
+
+/** 선 대형 + 진형: the spots of a formation laid along a line of length L, as offsets from the line's middle
+ *  (side: along the line; ahead: toward the threat, the line itself at 0). The group, fighters first, fills it front rank
+ *  first; within each rank each takes the spot nearest its own place along the line, so none cross on the way. */
+function lineSlots(shape: Formation, list: Unit[], L: number, along: (u: Unit) => number): [Unit, { side: number; ahead: number }][] {
+  const n = list.length, rows: { side: number; ahead: number }[][] = [];
+  const grid = (W: number, gapSide: number, gapRow: number, stagger = 0) => {
+    for (let i = 0, row = 0; i < n; row++) {
+      const inRow = Math.min(W, n - i), r: { side: number; ahead: number }[] = [];
+      for (let k = 0; k < inRow; k++, i++) r.push({ side: (k - (inRow - 1) / 2 + (row % 2 ? stagger : 0)) * gapSide, ahead: -row * gapRow });
+      rows.push(r);
+    }
+  };
+  if (shape === 'square') grid(Math.ceil(Math.sqrt(n)), FORM.gap, FORM.rank);
+  else if (shape === 'wideSquare') grid(Math.ceil(Math.sqrt(n)), FORM.wideGap, FORM.wideGap);
+  else if (shape === 'loose') grid(Math.max(1, Math.min(n, Math.floor(L / FORM.looseGap) + 1)), FORM.looseGap, FORM.looseGap * 0.85, 0.5);
+  else if (shape === 'wedge') for (let i = 0, row = 0; i < n; row++) {
+    const r: { side: number; ahead: number }[] = [];
+    for (let k = 0; k <= row && i < n; k++, i++) r.push({ side: (k - row / 2) * FORM.wedgeGap, ahead: -row * FORM.wedgeGap });
+    rows.push(r);
+  }
+  else grid(n, FORM.gap, FORM.rank);
+  // squares and wedges stand centred on the line with their middle rank on it; a loose screen keeps its front on the line
+  const depth = rows.length - 1, lift = shape === 'loose' ? 0 : (depth * (shape === 'wideSquare' ? FORM.wideGap : shape === 'wedge' ? FORM.wedgeGap : FORM.rank)) / 2;
+  const out: [Unit, { side: number; ahead: number }][] = [];
+  let i = 0;
+  for (const r of rows) {
+    const who = list.slice(i, i + r.length).sort((p, q) => along(p) - along(q)); i += r.length;
+    const spots = [...r].sort((p, q) => p.side - q.side);
+    who.forEach((u, k) => out.push([u, { side: spots[k].side, ahead: spots[k].ahead + lift }]));
+  }
+  return out;
 }
 
 /** Send allies after one foe: they chase it (around cliffs too) and fight it till it falls, then hold where they stand. */
@@ -1451,6 +1513,12 @@ function end(b: Battle, won: boolean) {
 function waves(b: Battle) {
   if (b.fog.size && b.t >= b.fogUntil) { b.fog.clear(); b.events.push({ type: 'fogLift' }); }
   if (b.wave >= b.waves.length) return;
+  // 호송: after the first, a wave rises when the cart has rolled far enough, not on a clock
+  if (b.mode === 'escort' && b.cart && b.wave > 0 && !b.hunt) {
+    const due = cartProgress(b) >= escortWaveAt(b.wave, b.waves.length);
+    if (!due) { b.nextWave = Infinity; return; }
+    if (b.nextWave === Infinity) b.nextWave = b.t + BATTLE.waveWarning;
+  }
   const cleared = b.wave > 0 && !b.units.some((u) => alive(u) && u.side === 'enemy');
   if (cleared) b.nextWave = Math.min(b.nextWave, b.t + BATTLE.waveWarning);
   if (!b.fog.size && b.t >= b.nextWave - BATTLE.waveWarning) {
@@ -1853,9 +1921,11 @@ function look(b: Battle, u: Unit) {
   // Allies retain their original aggro rules and assigned post; enemy pursuit uses current distance.
   const targetAnchor = anchor;
   const cur = u.foe && alive(u.foe) && !marching && !u.hold ? u.foe : null;
+  // 투척: a thrower with throws left also picks foes it can throw at from where it stands (below a cliff, say), not only ones it can walk to
+  const throwAt = (o: Unit) => st.ammo !== undefined && !st.ranged && shooting(u, o) && d2(u, o) <= bowReach(u, o) && sight(b, u, o);
   const keep = cur && (u.side === 'enemy'
     ? (u.engagedFoe !== cur || d2(u, cur) <= reach(u, cur) + 1)
-    : d2(targetAnchor, cur) <= aggro * 1.5 && hops(b, u.tile, Math.ceil(aggro / 2) + 2).has(cur.tile));
+    : (d2(targetAnchor, cur) <= aggro * 1.5 && hops(b, u.tile, Math.ceil(aggro / 2) + 2).has(cur.tile)) || throwAt(cur));
   const near = st.ranged || marching ? null : hops(b, u.tile, Math.ceil(aggro / 2));
   let best: Unit | null = null, bd = Infinity;
   for (const o of b.units) {
@@ -1865,7 +1935,7 @@ function look(b: Battle, u: Unit) {
       && (!!u.hold || keepsRange(u) || (UNITS[u.kind].mounted && UNITS[u.kind].charge));
     const ok = manualOnly ? inReach(u, o, b)
       : st.ranged ? d <= bowReach(u, o) && sight(b, u, o) && (u.side !== 'enemy' || canAcquire(o))
-      : marching ? inReach(u, o, b) : d2(targetAnchor, o) <= aggro && near!.has(o.tile)
+      : marching ? inReach(u, o, b) : ((d2(targetAnchor, o) <= aggro && near!.has(o.tile)) || throwAt(o))
         && canAcquire(o);
     const score = targetScore(b, u, o, d, anchor, st, marching);
     if (ok && score < bd) { best = o; bd = score; }

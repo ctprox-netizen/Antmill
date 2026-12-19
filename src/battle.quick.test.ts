@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { newArmy } from './army.ts';
-import { makeIsland, makeContinentalBattlefield, propAt } from './island.ts';
+import { makeIsland, makeContinentalBattlefield, propAt, linked } from './island.ts';
 import { startBattle, step, tileAt, order, modeState, holdGround, stop, hurt, attack, mountedCharging, recordMountedStep, separate, type Unit } from './battle.ts';
 import { BATTLE, UNITS, MORALE, codexRealmOrder, codexOriginOrder } from './data.ts';
 import { toWorld, dist } from './hex.ts';
@@ -745,4 +745,73 @@ test('직선 이동: on open level ground a move order walks a straight line, no
   }
   assert.ok(!u.march, 'it arrived');
   assert.ok(worst < 0.15, `it kept to the straight line (strayed ${worst.toFixed(2)})`);
+});
+
+test('투척: a slinger on high ground sent on an attack-move throws at a foe below the cliff instead of walking past', () => {
+  for (const seed of [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12]) {
+    const army = newArmy(1, ['slinger'], seed);
+    const battle = startBattle(makeIsland(seed), army, seed);
+    battle.nextWave = Infinity;
+    const u = battle.units.find((o) => o.side === 'ally' && !o.hero)!;
+    // a high tile with an unjoined lower tile beside it (a cliff), and another high tile to walk to
+    const tiles = [...battle.island.tiles.values()];
+    let hi = null as null | typeof tiles[0], lo = null as null | typeof tiles[0], far = null as null | typeof tiles[0];
+    for (const t of tiles) {
+      if (t.wall || t.tree || t.ramp >= 0 || t.h < 1) continue;
+      const below = tiles.find((o) => dist(o, t) === 1 && o.h === t.h - 1 && !o.wall && o.ramp < 0 && !linked(t, o));
+      const on = tiles.find((o) => dist(o, t) === 2 && o.h === t.h && !o.wall && !o.tree);
+      if (below && on) { hi = t; lo = below; far = on; break; }
+    }
+    if (!hi) continue;
+    const a = toWorld(hi), c = toWorld(lo!);
+    u.x = a.x; u.z = a.z; u.tile = hi; u.route = null; u.stun = 0; u.rising = 0; u.ammo = UNITS.slinger.ammo;
+    const foe: Unit = { ...u, id: 99201, side: 'enemy', kind: 'skeleton', armyId: 0, hero: false, x: c.x, z: c.z, tile: lo!,
+      post: null, foe: null, target: null, march: false, hp: 1e6, maxHp: 1e6, cd: 1e9, stun: 1e9, perks: undefined };
+    battle.units = [u, foe];
+    order(battle, [u.id], toWorld(far!), false, true);
+    for (let i = 0; i < 60; i++) step(battle, 0.05);
+    assert.equal(u.foe, foe, `seed ${seed}: it took the foe below as its target`);
+    assert.ok((u.ammo ?? 0) < UNITS.slinger.ammo!, `seed ${seed}: it threw`);
+    return;
+  }
+  assert.fail('no cliff found');
+});
+
+test('호송: after the first wave, the next waves rise as the cart rolls on, not on the clock', async () => {
+  const { cartProgress, escortWaveAt } = await import('./battle.ts');
+  const army = newArmy(1, ['swordsman', 'swordsman', 'swordsman'], 21);
+  const b = startBattle(makeIsland(21), army, 21, false, false, undefined, undefined, 'escort');
+  assert.equal(b.mode, 'escort');
+  assert.ok(b.waves.length >= 2, 'more than one wave');
+  // nobody walks with the cart: let the first wave rise, then stand a long time
+  for (const u of b.units) if (u.side === 'ally') u.stun = 1e9;
+  for (let t = 0; t < 120 && b.wave < 1; t += 0.05) step(b, 0.05);
+  assert.equal(b.wave, 1, 'the first wave still rises on its timer');
+  for (const u of b.units) if (u.side === 'enemy') u.fallen = true; // cleared
+  for (let t = 0; t < 120; t += 0.05) step(b, 0.05);
+  assert.equal(b.wave, 1, 'with the cart standing, no second wave however long it waits');
+  // roll the cart past the second wave's mark by hand
+  const need = escortWaveAt(1, b.waves.length);
+  while (cartProgress(b) < need + 0.02 && b.cart!.i < b.cart!.path.length) { const to = b.cart!.path[b.cart!.i]; b.shrine!.x = to.x; b.shrine!.z = to.z; b.cart!.i++; }
+  for (let t = 0; t < BATTLE.waveWarning + 1; t += 0.05) step(b, 0.05);
+  assert.equal(b.wave, 2, 'the second wave rises once the cart passes its mark');
+});
+
+test('선 대형 + 진형: a square keeps its square along the drawn line; free formation still fills the line', async () => {
+  const { lineOrder, setFormation } = await import('./battle.ts');
+  const army = newArmy(1, Array(9).fill('swordsman'), 31);
+  const b = startBattle(makeIsland(31), army, 31);
+  b.nextWave = Infinity;
+  const men = b.units.filter((u) => u.side === 'ally' && !u.hero);
+  const ids = men.map((u) => u.id);
+  const c = { x: men[0].x, z: men[0].z }, a = { x: c.x - 4, z: c.z }, e = { x: c.x + 4, z: c.z };
+  const spread = () => { const xs = men.map((u) => u.post!.x), zs = men.map((u) => u.post!.z); return [Math.max(...xs) - Math.min(...xs), Math.max(...zs) - Math.min(...zs)]; };
+  setFormation(b, ids, 'square');
+  lineOrder(b, ids, a, e);
+  const [w1, d1] = spread();
+  assert.ok(w1 < 3 && d1 > 1, `square: a block, not a long line (w ${w1.toFixed(2)}, d ${d1.toFixed(2)})`);
+  setFormation(b, ids, 'base');
+  lineOrder(b, ids, a, e);
+  const [w2, d2] = spread();
+  assert.ok(w2 > 5 && d2 < 0.5, `free: one long rank along the line (w ${w2.toFixed(2)}, d ${d2.toFixed(2)})`);
 });

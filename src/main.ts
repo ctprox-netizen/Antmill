@@ -15,7 +15,7 @@ import { EQUIPMENT, EQUIPMENT_LIST, EQUIPMENT_TIER_NAME, equipmentTierForRow, ty
 import { ICONS, PRIZE_ART, icon, iconAt, type IconName } from './icons.ts';
 import { rng } from './hex.ts';
 import { choices, commit, finished, go, unchoose, developerJump, hostStage, isCombatPlace, realmOf, routeStage, type Place } from './route.ts';
-import { attack, callPrisoners, selfSteered, clearQueue, queueOrder, lineOrder, goalState, modeState, holdGround, matchPace, stop, hostFor, hasSwordSwap, type Host, order, readyStats, result, setFormation, startBattle, startSkirmish, step, type Battle, type Unit } from './battle.ts';
+import { attack, callPrisoners, selfSteered, clearQueue, queueOrder, lineOrder, goalState, modeState, cartProgress, escortWaveAt, holdGround, matchPace, stop, hostFor, hasSwordSwap, type Host, order, readyStats, result, setFormation, startBattle, startSkirmish, step, type Battle, type Unit } from './battle.ts';
 /** The title skirmish: how much more the dead host is worth than the band, for about even odds (found by simulation). */
 const SKIRMISH_EDGE = 1.2; // the tree's T3–T4 kinds carry more than their health and blows show (armour, volleys, charges), so a little less of them
 import { Preview, View, kindColor, loadAssets, portrait, terrainPortrait, type PreviewMotion } from './view.ts';
@@ -517,6 +517,13 @@ $('settings-btn').onclick = openSettings;
 $('map-settings').onclick = openSettings;
 $('battle-settings').onclick = openSettings;
 $('map-home').onclick = () => showTitle(); // the run is saved: 이어하기 brings it back
+// 원정 포기: from the map, after a confirmation; the run is recorded as abandoned and the save dropped
+$('map-give-up').onclick = async () => {
+  if (!(await confirmAbandonExpedition())) return;
+  if (tutorial || practiceStage || testing) return showTitle(); // 연습 중에는 실제 저장 원정을 지우지 않음
+  if (tracking()) { archive(army, 'abandoned'); army.runHistory!.ended ??= Date.now(); }
+  drop(); showTitle();
+};
 // Reliable manual PWA updates: explicitly activate the waiting worker, then reload on controller change.
 let swRegistration: ServiceWorkerRegistration | undefined;
 let updateAvailable = false;
@@ -2617,14 +2624,16 @@ function updateHud() {
   const secs = Math.max(0, b.nextWave - b.t);
   const glass = wave.querySelector<HTMLElement>('.glass')!;
   glass.hidden = !left;
-  glass.style.setProperty('--p', `${Math.min(1, secs / BATTLE.waveEvery) * 100}%`);
-  glass.querySelector('b')!.textContent = String(Math.ceil(secs));
+  const byCart = b.mode === 'escort' && b.nextWave === Infinity && left > 0; // 호송: the next wave waits on the cart, not the clock
+  const cartAt = byCart ? escortWaveAt(b.wave, b.waves.length) : 0, cartNow = byCart ? cartProgress(b) : 0;
+  glass.style.setProperty('--p', `${(byCart ? Math.max(0, Math.min(1, (cartAt - cartNow) / (cartAt - escortWaveAt(b.wave - 1, b.waves.length) || 1))) : Math.min(1, secs / BATTLE.waveEvery)) * 100}%`);
+  glass.querySelector('b')!.textContent = byCart ? `${Math.round(cartAt * 100)}%` : String(Math.ceil(secs));
   wave.querySelector('.skull b')!.textContent = String(left_);
   const mor = wave.querySelector<HTMLElement>('.morale')!;
   mor.querySelector('s')!.style.width = `${(b.morale / b.moraleMax) * 100}%`;
   mor.className = `morale m${b.moraleLevel}`;
   mor.title = `사기 ${Math.round(b.morale)}${b.moraleLevel === 2 ? ' · 동요' : b.moraleLevel === 1 ? ' · 흔들림' : ''}`;
-  wave.title = `웨이브 ${b.wave}/${b.waves.length}` + (left ? ` · 다음 ${Math.ceil(secs)}초` : '') + ` · 남은 ${realmNow().foe} ${left_}`;
+  wave.title = `웨이브 ${b.wave}/${b.waves.length}` + (left ? (byCart ? ` · 수레 ${Math.round(cartAt * 100)}% 지점에서 다음 웨이브` : ` · 다음 ${Math.ceil(secs)}초`) : '') + ` · 남은 ${realmNow().foe} ${left_}`;
   const gen = foes.find((u) => (u.gen || u.captain) && !u.fallen && u.rising <= 0);
   $('boss-bar').hidden = !gen;
   if (gen) {
@@ -3099,7 +3108,12 @@ function finish(won: boolean) {
   $('recruit').hidden = true;
   // one small window at a time, in the middle of the screen: what happened, then the find, each skill, the new hero
   const steps: (() => void)[] = [];
-  const page = (head: string, ...kids: Node[]) => { title.textContent = head; body.replaceChildren(...kids); body.classList.remove('enter'); void body.offsetWidth; body.classList.add('enter'); };
+  const page = (head: string, ...kids: Node[]) => {
+    title.textContent = head; body.replaceChildren(...kids);
+    body.classList.remove('enter', 'settled'); void body.offsetWidth; body.classList.add('enter');
+    // 등장 애니메이션이 가끔 첫 장면(투명)에서 멈춰 보이는 일이 있어, 끝날 시간이 지나면 최종 상태로 고정
+    clearTimeout(settleTimer); settleTimer = setTimeout(() => body.classList.add('settled'), 900);
+  };
   steps.push(() => {
     if (!won) return page(battle.shrine && battle.shrine.hp <= 0 ? (battle.mode === 'escort' ? '수레 파괴' : '성당 함락') : '패배',
       el('p', { className: 'lost' }, beforeFight ? '병력은 싸움 전 그대로 남는다' : '원정이 끝났다'));
@@ -3187,6 +3201,7 @@ function finish(won: boolean) {
   show('end');
 }
 
+let settleTimer: ReturnType<typeof setTimeout> | undefined;
 let endStep = () => false;
 $('next').onclick = () => { if (endStep()) return; if (army.offer?.length) return showSpoils(); if (!army.developerMode && finished(army.route)) return enterNextChapter(); showMap(); };
 $('again').onclick = () => showTitle(); // after a loss the run is kept at the place: 이어하기 brings the fight back

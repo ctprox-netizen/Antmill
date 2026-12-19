@@ -681,10 +681,27 @@ export class View {
       if (k >= 1) sh.t = -1;
     }
     if (this.cart && b.shrine && b.cart) { // the cart rolls on, facing the way it goes
-      const sh = b.shrine, to = b.cart.path[Math.min(b.cart.i, b.cart.path.length - 1)];
-      const was = this.cart.position;
-      if (Math.hypot(sh.x - was.x, sh.z - was.z) > 0.002) this.cart.rotation.y = Math.atan2(to.x - sh.x, to.z - sh.z) || this.cart.rotation.y;
-      this.cart.position.set(sh.x, groundAt(b.island, sh.x, sh.z), sh.z);
+      const sh = b.shrine, to = b.cart.path[Math.min(b.cart.i, b.cart.path.length - 1)], c = this.cart, ud = c.userData;
+      const moved = ud.last ? Math.hypot(sh.x - ud.last.x, sh.z - ud.last.z) : 0;
+      ud.last = { x: sh.x, z: sh.z };
+      // turn smoothly toward the way it rolls (not snapped, and not stuck when the road runs straight along +z)
+      if (Math.hypot(to.x - sh.x, to.z - sh.z) > 0.05) {
+        const want = Math.atan2(to.x - sh.x, to.z - sh.z);
+        ud.heading ??= want;
+        let d = want - ud.heading; d = Math.atan2(Math.sin(d), Math.cos(d));
+        if (moved > 1e-4 || Math.abs(d) > 2.5) ud.heading += d * Math.min(1, moved * 3 + 0.02);
+      }
+      const h = ud.heading ?? c.rotation.y;
+      // sit on the ground under both wheels and the shaft tips: tilt with the slope instead of hovering level
+      const fx = Math.sin(h), fz = Math.cos(h), half = 0.75, track = 0.55;
+      const g0 = groundAt(b.island, sh.x, sh.z);
+      const front = groundAt(b.island, sh.x + fx * half, sh.z + fz * half), back = groundAt(b.island, sh.x - fx * half, sh.z - fz * half);
+      const left = groundAt(b.island, sh.x + fz * track, sh.z - fx * track), right = groundAt(b.island, sh.x - fz * track, sh.z + fx * track);
+      c.rotation.order = 'YXZ';
+      c.rotation.set(-Math.atan2(front - back, half * 2), h, Math.atan2(left - right, track * 2));
+      c.position.set(sh.x, Math.min(g0, (front + back) / 2, (left + right) / 2) + 0.01, sh.z);
+      // the wheels turn as far as the cart has rolled
+      if (ud.wheels && moved > 0) { const w = ud.wheels, r = w.pivot.rotation, k = moved / w.radius; if (w.axle === 'z') r.z -= k * Math.sign(Math.sin(w.turn) || 1) * -1; else r.x += k * (Math.cos(w.turn) < 0 ? -1 : 1); }
       this.cart.visible = sh.hp > 0;
       if (this.cartRing) {
         this.cartRing.position.set(sh.x, groundAt(b.island, sh.x, sh.z) + 0.05, sh.z);
@@ -1995,14 +2012,84 @@ function hut(island: Island, at: { x: number; z: number }, model: GLTF, realm: R
   return g;
 }
 
-/** 호송: a two-wheeled supply cart under a canvas cover, drawn along the road. */
+/** 호송: a two-wheeled supply cart under a canvas cover, drawn along the road.
+ *  The model is one mesh: its two wheels are found by shape (a thin round disc on each side of the axle) and split off
+ *  so they turn as it rolls, and the body is turned so its shafts lead the way it rolls. */
 function cart(island: Island, at: { x: number; z: number }, model: GLTF) {
   const g = new THREE.Group(), body = piece(model, 'cart', { len: 1.9 });
-  body.rotation.y = -Math.PI / 2; // the model's shafts point along x; the cart rolls along its own z
+  body.rotation.y = -Math.PI / 2; // as drawn before: the model's shafts along x
   g.add(body);
+  const wheels = splitWheels(body);
+  if (wheels) { g.userData.wheels = wheels; body.rotation.y = wheels.turn; }
   g.position.set(at.x, groundAt(island, at.x, at.z), at.z);
   g.userData.noMirror = true;
   return g;
+}
+
+/** Find the wheels in the cart mesh and lift them into a pivot at their hub. For each way the axle might run (model x or z)
+ *  the triangles wholly in the outer band across it are taken; they count as wheels only if they make two thin, round,
+ *  matching discs, one each side. Null (the model left whole) when no clean pair is found. */
+function splitWheels(body: THREE.Group): { pivot: THREE.Object3D; radius: number; axle: 'x' | 'z'; turn: number } | null {
+  const mesh = body.children[0] as THREE.Mesh | undefined;
+  if (!mesh?.isMesh) return null;
+  const geo = mesh.geometry, pos = geo.getAttribute('position');
+  if (!pos) return null;
+  geo.computeBoundingBox();
+  const bb = geo.boundingBox!;
+  const index = geo.getIndex(), tri = index ? index.count / 3 : pos.count / 3;
+  const at = (t: number, k: number) => (index ? index.getX(t * 3 + k) : t * 3 + k);
+  const get = (v: number, ax: 'x' | 'y' | 'z') => (ax === 'x' ? pos.getX(v) : ax === 'y' ? pos.getY(v) : pos.getZ(v));
+  type Box = { lo: number[]; hi: number[] };
+  const grow = (bx: Box, v: number) => (['x', 'y', 'z'] as const).forEach((ax, i) => { bx.lo[i] = Math.min(bx.lo[i], get(v, ax)); bx.hi[i] = Math.max(bx.hi[i], get(v, ax)); });
+  const box = (): Box => ({ lo: [Infinity, Infinity, Infinity], hi: [-Infinity, -Infinity, -Infinity] });
+  for (const axle of ['z', 'x'] as const) {
+    const ai = axle === 'x' ? 0 : 2, fwd = axle === 'x' ? 'z' : 'x', fi = 2 - ai;
+    const c = (bb.min[axle] + bb.max[axle]) / 2, half = (bb.max[axle] - bb.min[axle]) / 2;
+    if (half <= 0) continue;
+    const outer = (v: number) => Math.abs(get(v, axle) - c) > half * 0.62;
+    const keep: number[] = [], wheel: number[] = [], sides = [box(), box()];
+    for (let t = 0; t < tri; t++) {
+      if (outer(at(t, 0)) && outer(at(t, 1)) && outer(at(t, 2))) {
+        wheel.push(t);
+        const side = get(at(t, 0), axle) > c ? 1 : 0;
+        for (let k = 0; k < 3; k++) grow(sides[side], at(t, k));
+      } else keep.push(t);
+    }
+    if (wheel.length < 8 || wheel.length > tri * 0.45 || sides.some((s) => !isFinite(s.lo[0]))) continue;
+    const size = (s: Box, i: number) => s.hi[i] - s.lo[i];
+    const disc = (s: Box) => {
+      const thick = size(s, ai), tall = size(s, 1), long = size(s, fi);
+      return thick < Math.min(tall, long) * 0.6 && Math.abs(tall - long) < Math.max(tall, long) * 0.35; // thin and round
+    };
+    const [L, R] = sides;
+    if (!disc(L) || !disc(R) || Math.abs(size(L, 1) - size(R, 1)) > size(L, 1) * 0.25) continue; // two matching discs
+    const hub = new THREE.Vector3();
+    hub.setComponent(ai, c);
+    hub.y = (L.lo[1] + L.hi[1] + R.lo[1] + R.hi[1]) / 4;
+    hub.setComponent(fi, (L.lo[fi] + L.hi[fi] + R.lo[fi] + R.hi[fi]) / 4);
+    const build = (list: number[]) => {
+      const g2 = new THREE.BufferGeometry();
+      for (const name of Object.keys(geo.attributes)) g2.setAttribute(name, geo.getAttribute(name));
+      const idx: number[] = [];
+      for (const t of list) idx.push(at(t, 0), at(t, 1), at(t, 2));
+      g2.setIndex(idx);
+      return g2;
+    };
+    mesh.geometry = build(keep);
+    const spin = new THREE.Mesh(build(wheel), mesh.material);
+    spin.castShadow = spin.receiveShadow = true;
+    spin.position.copy(hub).negate();
+    const pivot = new THREE.Object3D();
+    pivot.position.copy(hub);
+    pivot.add(spin);
+    mesh.add(pivot); // inside the mesh: its scale and offset carry over
+    // the shafts reach farther from the hub than the back of the bed: that end leads
+    const ahead = bb.max[fwd] - hub.getComponent(fi), behind = hub.getComponent(fi) - bb.min[fwd];
+    const lead = ahead >= behind ? 1 : -1;
+    const turn = fwd === 'x' ? -lead * Math.PI / 2 : lead > 0 ? 0 : Math.PI; // the leading end to the group's +z
+    return { pivot, radius: Math.max(0.05, ((size(L, 1) + size(R, 1)) / 4) * mesh.scale.x), axle, turn };
+  }
+  return null;
 }
 
 /** 진지 돌파: a palisade section (sharpened logs leaning out, lashed to two rails), or a crate or barrel of stores. */

@@ -873,6 +873,7 @@ export const MODE = {
   cartNear: 3, // ...it rolls only with one of the living this close
   cartBlock: 1.4, // ...and stops while one of the foe stands this close
   cartRadius: 0.5, // ...and it is solid: bodies go round it, never through
+  escortSpan: 0.9, // ...after the first, each wave rises once the cart has rolled its share of this much of the road (3 waves: at 30% and 60%)
   guardRing: 1.9, bowRing: 1.1, guardGap: 0.9, stakeRing: 3.3, stakeRadius: 0.45, gatePost: 0.68, postRadius: 0.2, laneClear: 0.6, // 진지 돌파: palisade sections this far out from the banner, each this solid
   crateRing: 3.05, crateRadius: 0.3, // ...and stores piled about it
 };
