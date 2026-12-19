@@ -1360,7 +1360,7 @@ function choosePerk(): Promise<RunPerk | null> {
       const c = el('button', { type: 'button', className: `run-perk-card${d.ready ? '' : ' locked'}`, disabled: !d.ready, 'aria-pressed': 'false', onclick: () => {
         chosen = id; go.disabled = false;
         for (const x of cards) x.setAttribute('aria-pressed', String(x === c));
-      } }, el('b', { className: 'run-perk-icon', ariaHidden: 'true' }, d.icon), el('strong', {}, d.name), el('small', {}, d.note));
+      } }, d.art ? el('img', { className: 'run-perk-art', src: `${import.meta.env.BASE_URL}assets/${d.art}`, alt: '' }) : el('b', { className: 'run-perk-icon', ariaHidden: 'true' }, d.icon), el('strong', {}, d.name), el('small', {}, d.note));
       return c;
     });
     dialog.append(el('div', { className: 'game-confirm-crest', ariaHidden: 'true' }, '✦'), el('small', { className: 'game-confirm-kicker' }, '1장 돌파 보상'),

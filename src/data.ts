@@ -917,8 +917,8 @@ export const CAMP = { drillXp: 25, forageGold: 50, healChance: 0.3 };
 
 /** 특전: one chosen at the start of a run, earned by clearing chapter 1 in an earlier run (one use each time it is earned). */
 export type RunPerk = 'prisoners' | 'perk2' | 'perk3';
-export const RUN_PERKS: Record<RunPerk, { name: string; icon: string; note: string; ready: boolean }> = {
-  prisoners: { name: '포로 징집', icon: '⛓', ready: true,
+export const RUN_PERKS: Record<RunPerk, { name: string; icon: string; note: string; ready: boolean; art?: string }> = {
+  prisoners: { name: '포로 징집', icon: '⛓', ready: true, art: 'perks/prisoners.webp',
     note: '포로 부대 사용 가능\n적 처치 시 5% 확률로 포로 획득' },
   perk2: { name: '준비 중', icon: '?', ready: false, note: '다음 업데이트에 추가될 특전' },
   perk3: { name: '준비 중', icon: '?', ready: false, note: '다음 업데이트에 추가될 특전' },
