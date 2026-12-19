@@ -1,6 +1,6 @@
 // One island battle to the last man, simulated without any drawing. Every unit moves and fights on its own;
 // tiles only decide where you can walk (cliffs need a ramp) and how high you stand.
-import { MACE_KINDS, inlandRealm, FOE_TREES, TACTICS, foeGrowth, growthStep, JARL, BOSS_KITS, bossKit, FOE_KIT, fieldMix, RAID, REALMS, MASS, BATTLE, COUNTERS, CAMPAIGN, CAPTAIN, ELITES, FIELDS, FOES, FORM, GENERAL, GOAL, HUTS, MODE, MODES, MORALE, PRISONER, type BattleMode, type Formation, type GoalKind, MASTERY, MELEE, PERKS, ROUTE, UNITS, WAVES, DIRECT_FIRE, foeTier, foeTiers, foeTierOf, stageMight, treeTier, foeLine, foeAt, foePower, wavesFor, type EliteKind, type Field, type Perk, type Realm, type RelicId, type UnitKind, type UnitStats } from './data.ts';
+import { MACE_KINDS, inlandRealm, FOE_TREES, TACTICS, foeGrowth, growthStep, JARL, BOSS_KITS, bossKit, FOE_KIT, fieldMix, RAID, REALMS, MASS, BATTLE, COUNTERS, CAMPAIGN, CAPTAIN, ELITES, FIELDS, FOES, FORM, GENERAL, GOAL, HUTS, MODE, MODES, MORALE, PRISONER, CONTRACT, type BattleMode, type Formation, type GoalKind, MASTERY, MELEE, PERKS, ROUTE, UNITS, WAVES, DIRECT_FIRE, foeTier, foeTiers, foeTierOf, stageMight, treeTier, foeLine, foeAt, foePower, wavesFor, type EliteKind, type Field, type Perk, type Realm, type RelicId, type UnitKind, type UnitStats } from './data.ts';
 import { DIRS, TILE, dist, fromWorld, key, neighbours, rng, toWorld } from './hex.ts';
 import { makeContinentalBattlefield, linked, propAt, steps, walk, type Island, type Tile } from './island.ts';
 import { heroPower, PRISONERS, type Army, type BattleResult } from './army.ts';
@@ -68,6 +68,7 @@ export interface Unit {
   power: number; // health and damage multiplier (hero level, or the tier of one of the dead)
   tier: number; // the dead: 1 to 3; allies 0
   raised?: boolean; // a fallen body a shaman already called back up
+  sellsword?: boolean; // 용병 계약서: the hired blade of this fight, keeping by the army and covering it by itself
   braced?: boolean; // stops a charge as a spear does, whatever it carries (a hunted shaman's guard)
   prisoner?: boolean; // 포로 징집: a captured foe fighting for the army, steered by itself
   summoned?: boolean; // called in mid-fight beyond the scouted host (raised, horn guard, boat crew, a seal grave's endless stream): no gold, no experience
@@ -201,7 +202,8 @@ export interface Battle {
   pool?: [UnitKind, number][]; // 무덤 봉인: the dead still to come out of the graves, with their tiers
   prisonerBench?: { id: number; kind: UnitKind; tier: number; hurt?: boolean }[]; // 포로 부대: those formed for this fight, not yet called
   prisonersCalled?: boolean;
-  prisonerThink?: number; // when the squad next looks for where to go
+  prisonerThink?: number;
+  sellswordThink?: number; // when the sellsword next looks where the army has gone // when the squad next looks for where to go
   felled?: { kind: UnitKind; tier: number }[]; // 포로 징집: the host's foes put down so far (a summoned foe, a general, a captain and a marked shaman never)
   sealLeft?: number; // 무덤 봉인: how many of the scouted host are still to come; those after are summoned
   nextBatch?: number;
@@ -312,7 +314,7 @@ export function startBattle(island: Island, army: Army, seed: number, boss = fal
   }
   for (const s of army.soldiers.filter((x) => (x.squad ?? 1) > 0)) { const u = addUnit(b, 'ally', s.kind, home, false, s.id, (s.star ? MASTERY.power[s.kind] ?? 1.3 : 1) * (s.hurt ? CAMPAIGN.injury : 1), s.equipment); if (s.hurt) u.wounded = true; if (s.star) { u.star = true; if (u.ammo !== undefined) u.ammo += MASTERY.ammo; } }
   // 용병 계약서: a sellsword of the second tier for this fight only (no army id: it earns nothing and is not kept)
-  if (rel(b, 'contract')) b.events.push({ type: 'relic', relic: 'contract', id: addUnit(b, 'ally', PRISONERS[Math.floor(b.rand() * PRISONERS.length)], home, false, -1).id });
+  if (rel(b, 'contract')) { const s = addUnit(b, 'ally', PRISONERS[Math.floor(b.rand() * PRISONERS.length)], home, false, -1); s.sellsword = true; b.events.push({ type: 'relic', relic: 'contract', id: s.id }); }
   for (const u of b.units) {
     if (u.side !== 'ally' || u.hero) continue;
     const st = UNITS[u.kind];
@@ -325,6 +327,7 @@ export function startBattle(island: Island, army: Army, seed: number, boss = fal
     u.squad = u.hero ? army.heroes.find((h) => h.id === u.armyId)?.squad ?? 1 : army.soldiers.find((s) => s.id === u.armyId)?.squad ?? 1;
     if (u.hero) u.look = army.heroes.find((h) => h.id === u.armyId)?.look;
   }
+  for (const u of b.units) if (u.sellsword) u.squad = SELLSWORD_SQUAD; // no card: it keeps by the army by itself
   musterSquads(b);
   for (const u of b.units) if (u.side === 'ally') u.form = 'base'; // … but stands 자유 from then on: the next order keeps the block as it is, not a formation
   b.morale = b.moraleMax = MORALE.start + (rel(b, 'pennant') ? MORALE.pennant : 0);
@@ -921,6 +924,32 @@ function bandMarch(b: Battle, u: Unit, dt: number): boolean {
   return true;
 }
 
+/** 용병 계약서's sellsword: its own squad, with no card. */
+export const SELLSWORD_SQUAD = 11;
+/** Those that steer themselves: the 포로 부대 and the sellsword take no orders from the player. */
+export const selfSteered = (u: Unit) => !!u.prisoner || !!u.sellsword;
+/** The sellsword keeps close by the army and goes for any foe that comes near it, or near itself; with none, it walks back to the army. */
+function sellswordStep(b: Battle) {
+  const blades = b.units.filter((u) => u.sellsword && alive(u) && u.rising <= 0);
+  if (!blades.length) return;
+  const army = b.units.filter((u) => u.side === 'ally' && alive(u) && !selfSteered(u) && u.rising <= 0);
+  const foes = b.units.filter((o) => o.side === 'enemy' && alive(o) && o.rising <= 0);
+  const c = army.length ? { x: army.reduce((a, u) => a + u.x, 0) / army.length, z: army.reduce((a, u) => a + u.z, 0) / army.length } : null;
+  const rethink = b.t >= (b.sellswordThink ?? 0);
+  if (rethink) b.sellswordThink = b.t + CONTRACT.rethink;
+  for (const s of blades) {
+    const near = (o: Unit) => d2(o, s) <= BATTLE.aggro || (!!c && d2(o, c) <= CONTRACT.cover);
+    if (s.target && alive(s.target) && near(s.target)) continue;
+    let n: Unit | null = null;
+    for (const o of foes) if (near(o) && (!n || d2(s, o) < d2(s, n))) n = o;
+    s.target = n;
+    if (n) { s.march = s.amove = false; continue; }
+    if (rethink && c && d2(s, c) > CONTRACT.follow) { // back to the army's side, a step off its flank
+      const a = (s.id % 6) * Math.PI / 3;
+      order(b, [s.id], { x: c.x + Math.cos(a) * CONTRACT.follow * 0.7, z: c.z + Math.sin(a) * CONTRACT.follow * 0.7 });
+    }
+  }
+}
 /** 포로 부대 (squad PRISON_SQUAD): it has no card and takes no orders from the player. */
 export const PRISON_SQUAD = 10;
 /** 포로 징집: call the formed prisoners in, the way the foe comes onto this ground (out of a grave, off a boat, or walking
@@ -1357,6 +1386,7 @@ export function step(b: Battle, dt: number) {
   b.dt = dt;
   waves(b);
   if (b.prisonersCalled) prisonerStep(b);
+  sellswordStep(b);
   runQueues(b);
   goalStep(b);
   if (b.mode) modeStep(b);
@@ -2835,7 +2865,7 @@ export function result(b: Battle): BattleResult {
   const allies = b.units.filter((u) => u.side === 'ally' && !u.summoned && u.armyId > 0);
   return {
     won: !!b.won,
-    kills: new Map(allies.filter((u) => !u.hero).map((u) => [u.armyId, u.kills])),
+    kills: new Map([...allies.filter((u) => !u.hero).map((u): [number, number] => [u.armyId, u.kills]), ...(b.units.some((u) => u.sellsword) ? [[-1, b.units.filter((u) => u.sellsword).reduce((n, u) => n + u.kills, 0)] as [number, number]] : [])]), // the sellsword's kills pay gold (and nothing else)
     xp: new Map(allies.filter((u) => !u.hero).map((u) => [u.armyId,
       Math.round(CAMPAIGN.participationXp + u.kills * CAMPAIGN.xpPerKill + u.near * CAMPAIGN.xpNear)])),
     heroKills: new Map(allies.filter((u) => u.hero).map((u) => [u.armyId, u.kills])),

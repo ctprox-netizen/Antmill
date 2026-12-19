@@ -15,7 +15,7 @@ import { EQUIPMENT, EQUIPMENT_LIST, EQUIPMENT_TIER_NAME, equipmentTierForRow, ty
 import { ICONS, PRIZE_ART, icon, iconAt, type IconName } from './icons.ts';
 import { rng } from './hex.ts';
 import { choices, commit, finished, go, unchoose, developerJump, hostStage, isCombatPlace, realmOf, routeStage, type Place } from './route.ts';
-import { attack, callPrisoners, clearQueue, queueOrder, lineOrder, goalState, modeState, holdGround, matchPace, stop, hostFor, hasSwordSwap, type Host, order, readyStats, result, setFormation, startBattle, startSkirmish, step, type Battle, type Unit } from './battle.ts';
+import { attack, callPrisoners, selfSteered, clearQueue, queueOrder, lineOrder, goalState, modeState, holdGround, matchPace, stop, hostFor, hasSwordSwap, type Host, order, readyStats, result, setFormation, startBattle, startSkirmish, step, type Battle, type Unit } from './battle.ts';
 /** The title skirmish: how much more the dead host is worth than the band, for about even odds (found by simulation). */
 const SKIRMISH_EDGE = 1.2; // the tree's T3–T4 kinds carry more than their health and blows show (armour, volleys, charges), so a little less of them
 import { Preview, View, kindColor, loadAssets, portrait, terrainPortrait, type PreviewMotion } from './view.ts';
@@ -2591,7 +2591,7 @@ function renderCards() {
     return c;
   }));
   $('cards').replaceChildren(
-    el('button', { className: 'uc all', onclick: () => select(battle.units.filter((u) => u.side === 'ally' && !u.fallen && !u.prisoner).map((u) => u.id)) },
+    el('button', { className: 'uc all', onclick: () => select(battle.units.filter((u) => u.side === 'ally' && !u.fallen && !selfSteered(u)).map((u) => u.id)) },
       el('span', { className: 'ic' }), el('span', { className: 'nm' }, '전체'), el('small', { id: 'sel-count' })),
     // a card for each squad with anyone in it, showing the kind most of it is
     ...Array.from({ length: 9 }, (_, i) => i + 1).flatMap((q) => { // 1~3 from the roster; Ctrl + 숫자 makes more in the fight
@@ -2649,7 +2649,7 @@ function updateHud() {
     const n = c.querySelector('.n');
     if (n) n.textContent = String(up.length);
   }
-  const alive = b.units.filter((u) => u.side === 'ally' && !u.fallen && !u.prisoner).length;
+  const alive = b.units.filter((u) => u.side === 'ally' && !u.fallen && !selfSteered(u)).length;
   const pb = document.getElementById('prison-btn');
   if (pb) { pb.classList.toggle('off', !!b.prisonersCalled); pb.querySelector('small')!.textContent = b.prisonersCalled ? `${b.units.filter((u) => u.prisoner && !u.fallen).length}명 전투 중` : `${b.prisonerBench?.length ?? 0}명 대기`; }
   const pickedHeroes = b.units.filter((u) => u.hero && !u.fallen && u.side === 'ally' && view.selected.has(u.id)).length;
@@ -2663,7 +2663,7 @@ function updateHud() {
 
 function select(ids: number[]) {
   view.selected.clear();
-  for (const id of ids) if (!battle?.units.find((u) => u.id === id)?.prisoner) view.selected.add(id); // 포로 부대 steers itself
+  for (const id of ids) { const u = battle?.units.find((x) => x.id === id); if (!u || !selfSteered(u)) view.selected.add(id); } // 포로 부대 and the sellsword steer themselves
   updateGameCursor();
 }
 
@@ -3315,7 +3315,7 @@ canvas.addEventListener('pointercancel', (e) => { lastUnitClick = null; clearTim
 canvas.addEventListener('lostpointercapture', (e) => { if (pointers.has(e.pointerId)) resetBattleCursorGesture(); });
 canvas.addEventListener('wheel', (e) => { lastUnitClick = null; e.preventDefault(); view.zoom(e.deltaY < 0 ? 1.1 : 1 / 1.1); coachSaw.looked = true; }, { passive: false });
 
-const allies = () => battle.units.filter((u) => u.side === 'ally' && !u.fallen && !u.prisoner);
+const allies = () => battle.units.filter((u) => u.side === 'ally' && !u.fallen && !selfSteered(u));
 
 /** Pointer capture, when the browser allows it (not while the pointer is locked: the lock already sends everything to the canvas). */
 function capture(e: Element, id: number) { try { e.setPointerCapture(id); } catch { /* locked */ } }

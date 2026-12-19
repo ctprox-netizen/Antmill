@@ -660,3 +660,25 @@ test('each hunted shaman stands behind spears that stop a charge', () => {
     for (const s of shamans) assert.equal(guards.filter((g) => g.home === s.home).length, 2, `${realm}: two by each shaman`);
   }
 });
+
+test('the contract sellsword keeps by the army by itself, covers it, and its kills pay gold', async () => {
+  const { selfSteered, result: res, SELLSWORD_SQUAD } = await import('./battle.ts');
+  const army = newArmy(1, ['spearman', 'spearman'], 11);
+  army.relics = ['contract'];
+  const b = startBattle(makeIsland(11), army, 11);
+  b.nextWave = Infinity;
+  const s = b.units.find((u) => u.sellsword)!;
+  assert.ok(s && selfSteered(s) && s.squad === SELLSWORD_SQUAD);
+  const ours = b.units.filter((u) => u.side === 'ally' && !u.sellsword);
+  const x0 = ours.reduce((a, u) => a + u.x, 0) / ours.length, z0 = ours.reduce((a, u) => a + u.z, 0) / ours.length;
+  const goal = [...b.island.tiles.values()].map(toWorld).filter((p) => { const d = Math.hypot(p.x - x0, p.z - z0); return d > 5 && d < 8; })
+    .find((p) => { order(b, ours.map((u) => u.id), p); return ours.every((u) => u.march); })!;
+  assert.ok(goal, 'somewhere to march to');
+  for (let i = 0; i < 200; i++) step(b, 0.05);
+  const cx = ours.reduce((a, u) => a + u.x, 0) / ours.length, cz = ours.reduce((a, u) => a + u.z, 0) / ours.length;
+  assert.ok(Math.hypot(cx - x0, cz - z0) > 2.5, 'the army moved off');
+  assert.ok(Math.hypot(s.x - cx, s.z - cz) < 4, 'it followed the army');
+  s.kills = 3;
+  assert.equal(res(b).kills.get(-1), 3, 'its kills count for gold');
+  assert.ok(!res(b).xp.has(-1), 'but it learns nothing');
+});

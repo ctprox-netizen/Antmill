@@ -924,6 +924,8 @@ export const RUN_PERKS: Record<RunPerk, { name: string; icon: string; note: stri
   perk3: { name: '준비 중', icon: '?', ready: false, note: '다음 업데이트에 추가될 특전' },
 };
 export const RUN_PERK_LIST = Object.keys(RUN_PERKS) as RunPerk[];
+/** 용병 계약서: how far from the army the sellsword goes after a foe, and how far it lets the army get before it walks back. */
+export const CONTRACT = { cover: 7, follow: 2.5, rethink: 1 };
 /** 포로 징집: the chance a felled foe of the scouted host joins after the fight, and how many may go out / be kept, by chapter. */
 export const PRISONER = {
   chance: 0.05,
@@ -1113,7 +1115,7 @@ export const RELICS: Record<RelicId, { name: string; tier: RelicTier; note: stri
   ram: { tier: 2, name: '파성추 쇠머리', note: '방패 든 망자에게 피해 +50%', fit: null },
   horn: { tier: 2, name: '망루 나팔', note: '높은 곳에서 쏘는 보너스(사거리·피해) 두 배', fit: 'ranged' },
   mail: { tier: 2, name: '무거운 사슬 갑옷', note: '근접 병사가 받는 피해 -20%', cost: '근접 병사 이동 -15%', fit: 'melee' },
-  contract: { tier: 2, name: '용병 계약서', note: '전투마다 2티어 용병 1명 참전', cost: '전투마다 금 -15', fit: null },
+  contract: { tier: 2, name: '용병 계약서', note: '전투마다 2티어 용병 1명이 부대를 따라다니며 자동 엄호', cost: '전투마다 금 -15', fit: null },
   seal: { tier: 2, name: '기사단 인장', note: '장수 경험치 +40%', fit: 'hero' },
   ledger: { tier: 2, name: '몸값 장부', note: '정예 승리 금 +30. 포로를 못 데려오면 금 +60', fit: null },
   bloodFlag: { tier: 2, name: '피 묻은 깃발', note: '아군이 쓰러질 때마다 공격 +10% (최대 50%)', fit: null },
