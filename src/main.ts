@@ -11,7 +11,7 @@ import {
   hireBoard, hireSlot, slotBlock, slotCost, slotOpen, enableDeveloperArmy, restoreDeveloperGold, goldText, developerChapter,
 } from './army.ts';
 import { RELIC_ART } from './relicArt.ts';
-import { HERO_DEFS, MERIT, heroDef, type HeroDef } from './heroes.ts';
+import { HERO_DEFS, MERIT, heroDef, heroLook, lookColor, type HeroDef } from './heroes.ts';
 import { EQUIPMENT, EQUIPMENT_LIST, EQUIPMENT_TIER_NAME, equipmentTierForRow, type EquipmentStats, type EquipmentId } from './equipment.ts';
 import { ICONS, PRIZE_ART, icon, iconAt, type IconName } from './icons.ts';
 import { rng } from './hex.ts';
@@ -885,7 +885,7 @@ function renderCodex() {
     $('codex-body').replaceChildren(...HERO_DEFS.map((d) => {
       const st = UNITS[d.kind];
       return el('div', { className: 'entry hero-entry' },
-        el('div', { className: 'who tap', onclick: () => unitCard(d.kind, 1, `장수 ${d.name} · ${d.weapon}`) }, el('img', { src: portrait(d.kind, 0, 2.4, d.look), alt: '' }),
+        el('div', { className: 'who tap', onclick: () => unitCard(d.kind, 1, `장수 ${d.name} · ${d.weapon}`, portrait(d.kind, 0, 2.4, heroLook(d.id))) }, el('img', { src: portrait(d.kind, 0, 2.4, heroLook(d.id)), alt: '' }),
           el('div', {}, el('b', {}, d.name), el('span', { className: 'cls' }, `${d.weapon} · ${d.origin}`), el('small', {}, d.region ? `지역 장수 · ${REALMS[d.region].name}` : '공용 장수'), el('small', {}, stat(st)))),
         el('p', { className: 'bio' }, d.bio),
         ...heroTraits(d));
@@ -1745,7 +1745,7 @@ function heroTavern(v: Place): Node {
   const cells = offer.map((id) => {
     const d = heroDef(id)!;
     const cell = el('button', { type: 'button', className: 'hire-cell hero-hire' + (army.gold < cost ? ' blocked' : ''), ariaLabel: `${d.name} ${cost}금` },
-      el('img', { src: portrait(d.kind, 0, 2.4, d.look), alt: '' }),
+      el('img', { src: portrait(d.kind, 0, 2.4, heroLook(d.id)), alt: '' }),
       el('span', { className: 'hire-tier' }, el('b', {}, d.name), ` ${d.region ? '지역' : '공용'}`),
       el('span', { className: 'hire-cost' }, `${cost}`));
     cell.onclick = () => heroHireDialog(v, d);
@@ -1769,7 +1769,7 @@ function heroHireDialog(v: Place, d: HeroDef) {
   if (poor) actions.append(el('button', { disabled: true }, `금 부족 (${cost})`));
   else if (!full) actions.append(el('button', { className: 'primary', onclick: () => take() }, `고용 · 금 ${cost}`));
   dialog.append(
-    el('div', { className: 'hero-hire-top' }, el('img', { src: portrait(d.kind, 0, 2.4, d.look), alt: '' }),
+    el('div', { className: 'hero-hire-top' }, el('img', { src: portrait(d.kind, 0, 2.4, heroLook(d.id)), alt: '' }),
       el('div', {}, el('h2', {}, d.name), el('p', {}, `${d.weapon} · ${d.origin}${d.region ? ` · 지역 장수` : ''}`), el('p', { className: 'sub' }, d.short))),
     ...heroTraits(d),
     ...(full && !poor ? [el('p', { className: 'sub' }, `장수가 가득 찼다 (${heroCapOf(army)}명). 내보낼 장수를 고르면 금 ${cost}에 고용한다. 내보낸 장수의 공훈은 사라진다.`),
@@ -2589,7 +2589,7 @@ function renderSetup() {
   // the heroes over the model: a face for each, to look at one
   $('setup-stage').querySelector('.hero-row')!.replaceChildren(...army.heroes.map((h) => {
     const b = el('button', { className: 'hero-face', title: h.name, onclick: () => { picked = { hero: h }; renderSetup(); } }, el('img', { src: portrait(h.kind, 0, 2.4, h.look), alt: h.name }));
-    b.style.borderColor = HERO_LOOKS[h.look ?? 0].color;
+    b.style.borderColor = HERO_LOOKS[lookColor(h.look)].color;
     b.setAttribute('aria-pressed', String(pickedHero === h.id));
     return b;
   }));
