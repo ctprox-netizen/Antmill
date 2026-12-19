@@ -1978,18 +1978,22 @@ function act(b: Battle, u: Unit, dt: number) {
     else {
       u.foe = t;
       if (inReach(u, t, b)) return strike(b, u, t);
+      ridingShot(b, u);
       return moveTo(b, u, flankAim(b, u, t), dt);
     }
   }
   // 어택 땅: a foe met on the way is fought like any other; once none is left the march goes on
-  if (u.side === 'ally' && u.march && !(u.amove && u.foe && alive(u.foe))) {
+  // 궁기병: rides on with the march, an attack-move included, and shoots whatever comes in reach as it goes
+  const rideShoot = movingShooter(u);
+  if (u.side === 'ally' && u.march && (rideShoot || !(u.amove && u.foe && alive(u.foe)))) {
     if (d2(u, u.post!) < 0.3) {
       if (u.patrol) { const back = u.patrol; u.patrol = { x: u.post!.x, z: u.post!.z }; u.post = back; } // 순찰: turn back for the other end
       else { u.march = u.amove = false; if (u.lineFace !== undefined) { u.facing = u.lineFace; u.lineFace = undefined; } } // 선 대형: arrived, it turns to face the way the line was drawn
     }
-    else { // a direct move is a retreat/relocation, never interrupted by an automatic attack
+    else { // a direct move is a retreat/relocation, never interrupted by an automatic attack (a mounted archer shoots as it rides)
       u.foe = null;
       u.halt = 0;
+      if (rideShoot) ridingShot(b, u);
       return moveTo(b, u, u.post!, dt);
     }
   }
@@ -2440,6 +2444,21 @@ export function plannedWay(b: Battle, u: Unit, to: { x: number; z: number }): { 
     const a = out[i - 1], c = out[i + 1], cross = (p.x - a.x) * (c.z - p.z) - (p.z - a.z) * (c.x - p.x);
     return Math.abs(cross) > 0.004;
   })());
+}
+
+/** 무빙 샷: the army's mounted archers loose from the saddle without stopping. */
+const movingShooter = (u: Unit) => u.side === 'ally' && !u.hero && !!UNITS[u.kind].mounted && !!UNITS[u.kind].ranged && UNITS[u.kind].ammo === undefined;
+function ridingShot(b: Battle, u: Unit) {
+  if (!movingShooter(u)) return;
+  let mark = u.target && alive(u.target) && shooting(u, u.target) && d2(u, u.target) <= bowReach(u, u.target) && sight(b, u, u.target) ? u.target : null;
+  if (!mark) for (const o of b.units) {
+    if (!alive(o) || o.side === u.side || o.rising > 0 || !shooting(u, o)) continue;
+    if (d2(u, o) <= bowReach(u, o) && sight(b, u, o) && (!mark || d2(u, o) < d2(u, mark))) mark = o;
+  }
+  if (!mark) return;
+  const facing = u.facing;
+  strike(b, u, mark);
+  u.facing = facing; // it keeps riding the way it was going; the bow turns, not the horse
 }
 
 function moveTo(b: Battle, u: Unit, to: { x: number; z: number }, dt: number) {

@@ -735,17 +735,19 @@ $('notes-close').onclick = () => show('title');
 /** One piece of equipment's picture (public/assets/equipment/<id>.webp). */
 const equipArt = (id: string) => `url("${import.meta.env.BASE_URL}assets/equipment/${id}.webp")`;
 /** What a piece of equipment does, one line each (codex, the 장비 popup). */
+const signPct = (v: number) => `${v > 0 ? '+' : ''}${Math.round(v * 100)}%`;
 const equipEffects = (s: EquipmentStats) => [
   ...(s.hpFlat !== undefined ? [`체력 ${s.hpFlat > 0 ? '+' : ''}${s.hpFlat}`] : []),
   ...(s.dmgFlat !== undefined ? [`공격력 ${s.dmgFlat > 0 ? '+' : ''}${s.dmgFlat}`] : []),
   ...(s.speedFlat !== undefined ? [`이동 속도 ${s.speedFlat > 0 ? '+' : ''}${s.speedFlat}`] : []),
   ...(s.cooldownFlat !== undefined ? [`공격 간격 ${s.cooldownFlat > 0 ? '-' : '+'}${Math.abs(s.cooldownFlat).toFixed(2)}초`] : []),
-  ...(s.hp !== undefined ? [`체력 ${Math.round(s.hp * 100)}%`] : []),
-  ...(s.dmg !== undefined ? [`공격력 ${Math.round(s.dmg * 100)}%`] : []),
-  ...(s.speed !== undefined ? [`이동 속도 ${Math.round(s.speed * 100)}%`] : []),
+  ...(s.hp !== undefined ? [`체력 ${signPct(s.hp)}`] : []),
+  ...(s.dmg !== undefined ? [`공격력 ${signPct(s.dmg)}`] : []),
+  ...(s.speed !== undefined ? [`이동 속도 ${signPct(s.speed)}`] : []),
+  ...(s.cooldown !== undefined ? [`공격 간격 ${signPct(-s.cooldown)}`] : []),
   ...(s.def !== undefined ? [`방어력 +${s.def}`] : []),
-  ...(s.pierce !== undefined ? [`관통 +${Math.round(s.pierce * 100)}%p`] : []),
-  ...(s.eva !== undefined ? [`회피 +${s.eva}%p`] : []),
+  ...(s.pierce !== undefined ? [`방어력 관통 +${Math.round(s.pierce * 100)}%`] : []),
+  ...(s.eva !== undefined ? [`회피 +${s.eva}%`] : []),
   ...(s.shield !== undefined ? [`원거리 피해 ${Math.round((1 - s.shield) * 100)}% 감소`] : []),
 ];
 let codexTab: 'units' | 'foes' | 'heroes' | 'relics' | 'equipment' = 'units';
@@ -1290,6 +1292,26 @@ function confirmPick(cards: HTMLElement[], label: string, done: (i: number) => v
 }
 
 /** A find still wrapped: a ? to tap, which opens with a flash into the relic itself. */
+/** 결과창: what the fight brought, as pictures — gear found, who may be promoted, 숙련 ★, who joined, new names. */
+function gainStrip(rep: ReturnType<typeof settle>, fresh: Map<UnitKind, number>): Node[] {
+  const cards: Node[] = [];
+  const card = (pic: Node, label: string, cls: string, title: string, badge?: string) =>
+    cards.push(el('div', { className: `gain ${cls}`, title }, pic, ...(badge ? [el('i', {}, badge)] : []), el('small', {}, label)));
+  const face = (k: UnitKind, tier?: number) => el('img', { src: portrait(k, tier ?? UNITS[k].tier ?? 1, UNITS[k].mounted ? 2.4 : 3.0), alt: '' });
+  const count = (ks: UnitKind[]) => [...ks.reduce((m, k) => m.set(k, (m.get(k) ?? 0) + 1), new Map<UnitKind, number>())];
+  if (rep.foundEquipment) {
+    const id = rep.foundEquipment, item = EQUIPMENT[id], ic = el('span', { className: 'equipment-icon' });
+    ic.style.backgroundImage = `${equipArt(id)}, radial-gradient(circle at 50% 40%, #5d4a32, #1d140b)`;
+    card(ic, '장비 획득', `gear tier-${item.tier}`, `${item.name} · ${EQUIPMENT_TIER_NAME[item.tier]}`);
+  }
+  for (const [k, n] of fresh) card(face(k), '승급 가능', 'promo', `${UNITS[k].name} 승급 가능`, n > 1 ? `×${n}` : '▲');
+  for (const [k, n] of count(rep.mastered)) card(face(k), '숙련', 'star', `${UNITS[k].name} 숙련 ★`, n > 1 ? `★×${n}` : '★');
+  for (const [k, n] of count(rep.captured ?? [])) card(face(k), '포로 합류', 'join', `${deadName(k)} 포로 합류`, n > 1 ? `×${n}` : undefined);
+  if (rep.rescued) card(face(rep.rescued), '구출 합류', 'join', `${UNITS[rep.rescued].name} 합류`);
+  if (rep.noble && rep.noble !== 'full') card(face(rep.noble), '합류', 'join', `${UNITS[rep.noble].name} 합류`);
+  for (const x of rep.named) card(face(x.kind), x.name ?? '', 'named', `이름 획득: ${UNITS[x.kind].name} → ${x.name}`);
+  return cards.length ? [el('div', { className: 'gains' }, ...cards)] : [];
+}
 function sealedLoot(r: RelicId, opened: () => void = () => {}) {
   const tier = RELICS[r].tier;
   const wrap = el('div', { className: 'loot' });
@@ -2035,9 +2057,11 @@ const relicTipBody = (r: RelicId, extra: (Node | string)[] = []): (Node | string
   const d = RELICS[r];
   return [el('b', {}, el('span', { className: `rar rar-${d.tier}` }, `(${['', '일반', '희귀', '전설'][d.tier]})`), ` ${d.name}`), el('p', {}, d.note), ...(d.cost ? [el('p', { className: 'cost' }, `대신 ${d.cost}`)] : []), ...extra];
 };
+/** A piece of gear's effects, once each, as chips (the note says the same in words, so it is not shown beside them). */
+const gearChips = (id: EquipmentId) => el('div', { className: 'gear-effects' }, ...equipEffects(EQUIPMENT[id].stats).map((t) => el('span', {}, t)));
 const gearTipBody = (id: EquipmentId): (Node | string)[] => {
   const item = EQUIPMENT[id];
-  return [el('b', {}, `${item.name} · ${EQUIPMENT_TIER_NAME[item.tier]}`), el('p', {}, item.note), el('p', { className: 'tip-price' }, `금 ${item.price}`)];
+  return [el('b', {}, `${item.name} · ${EQUIPMENT_TIER_NAME[item.tier]}`), gearChips(id), el('p', { className: 'tip-price' }, `금 ${item.price}`)];
 };
 
 /** A relic at work: its picture in the row lights up; the ones that act on the whole army say so (not too often). */
@@ -2423,7 +2447,7 @@ function renderGearShelf() {
     const ic = el('span', { className: `equipment-icon tier-${item.tier}`, ariaHidden: 'true' });
     ic.style.backgroundImage = equipArt(id);
     const it = tipped(el('div', { className: `gear-shelf-item tier-${item.tier}` }, ic, el('b', {}, item.name), ...(stock[id]! > 1 ? [el('small', {}, `×${stock[id]}`)] : [])),
-      () => [...gearTipBody(id).slice(0, 2), el('div', { className: 'gear-effects' }, ...equipEffects(item.stats).map((t) => el('span', {}, t))), el('p', { className: 'tip-price' }, '병사 카드로 끌어다 놓으면 착용')]);
+      () => [...gearTipBody(id).slice(0, 2), el('p', { className: 'tip-price' }, '병사 카드로 끌어다 놓으면 착용')]);
     rosterDrag.source(it,'gear',id);
     list.append(it);
   }
@@ -3197,7 +3221,6 @@ function finish(won: boolean) {
   const ready = army.soldiers.filter((x) => promotions(x).length);
   const fresh = new Map<UnitKind, number>();
   for (const x of ready) if (!readyBefore.has(x)) fresh.set(x.kind, (fresh.get(x.kind) ?? 0) + 1);
-  const waiting = ready.length - [...fresh.values()].reduce((a, b) => a + b, 0);
   const next = $<HTMLButtonElement>('next'), again = $<HTMLButtonElement>('again'), body = $('end-body'), title = $('end-title');
   const done = won && campaignWon(army);
   if (tracking()) recordAttempt(army, res, rep, ((army.runHistory?.elapsedMs ?? 0) - attemptStart) / 1000, battle.waves.flat());
@@ -3228,29 +3251,24 @@ function finish(won: boolean) {
         prize('gold', PRIZE_ART.gold, `+${rep.gold}`, '획득 금화'),
         prize('kills', PRIZE_ART.kills, String(kills), '처치한 적'),
         prize('xp', PRIZE_ART.xp, `+${[...res.xp.values()].reduce((a, b) => a + b, 0)}`, '획득 경험치')),
+      ...gainStrip(rep, fresh),
       el('div', { className: 'scroll' },
         ...(done && army.route.chapter === 3 ? [el('div', { className: 'run-clear-message' }, el('b', {}, '제3장까지의 여정이 끝났습니다.'), el('p', {}, '제4장은 추후 업데이트될 예정입니다.'), el('p', {}, '끝까지 플레이해 주셔서 감사합니다!'))] : []),
         ...(done ? [line('up', `섬 ${army.island - 1}곳 · 장수 ${army.heroes.length}명 · 병사 ${army.soldiers.length}명`)] : []),
         line('sub', `보유 금: ${goldText(army)}` + (rep.survivors ? ` · 생존 병사 ${rep.survivors}명 보너스 경험치 +${CAMPAIGN.survivorXp}` : '')),
         ...(rep.bonus ? [line('up', rep.bonus)] : []),
-        ...(rep.foundEquipment ? [line('up', '장비 획득: ' + EQUIPMENT[rep.foundEquipment].name + ' · ' + EQUIPMENT_TIER_NAME[EQUIPMENT[rep.foundEquipment].tier])] : []),
         ...rep.levelUps.map((h) => el('p', { className: 'lvup' }, el('img', { src: portrait(h.kind, 0, 2.4, h.look), alt: '' }), el('span', {}, `★ ${h.name} 공훈 ${armyMerit(army, h)}단계! ★`), el('i', {}, String(armyMerit(army, h))))),
-        ...(fresh.size ? [line('up promo', `승급 가능: ${[...fresh].map(([k, n]) => `${UNITS[k].name}${n > 1 ? ` ×${n}` : ''}`).join(', ')}`)] : []),
-        ...(fresh.size || waiting ? [line('sub', `'부대'에서 승급${waiting ? ` · 대기 ${waiting}명` : ''}`)] : []),
-        ...(rep.mastered.length ? [line('up star', `숙련 ★ 달성: ${[...new Set(rep.mastered)].map((k) => `${UNITS[k].name}${rep.mastered.filter((x) => x === k).length > 1 ? ` ×${rep.mastered.filter((x) => x === k).length}` : ''}`).join(', ')}`)] : []),
-        ...(rep.captured?.length ? [el('p', { className: 'hut up' }, `⛓ 포로 합류: ${rep.captured.map((k) => deadName(k)).join(', ')}`)] : []),
         ...(rep.huts ? [el('p', { className: rep.huts[0] === rep.huts[1] ? 'hut up' : 'hut', innerHTML: `${icon('house')}오두막 ${rep.huts[0]}/${rep.huts[1]} 지킴 · 보너스 금 +${Math.round(rep.huts[0] * HUTS.gold * rewardMul(army.route.chapter))}` })] : []),
         ...(rep.dead.length ? [line('dead', `전사: ${rep.deadNames.join(', ')}`)] : []),
-        ...rep.named.map(x => line('up', `이름 획득: ${UNITS[x.kind].name} → ${x.name}`)),
         ...rep.nicknamed.map(x => line('up', `별명 획득: ${soldierLabel(x)}`)),
         ...(rep.injured.length ? [line('wound-t', `부상 ${rep.injured.length}명: ${rep.injured.join(', ')} · 체력·공격력 ${Math.round(CAMPAIGN.injury * 100)}%`)] : []),
         ...(rep.recoveryAttempts.fought ? [line(rep.recovered.fought.length ? 'up' : 'sub',
           `출전 부상 회복 (${recoveryPct(CAMPAIGN.recoveryFought)}): ${rep.recovered.fought.length}/${rep.recoveryAttempts.fought}명${rep.recovered.fought.length ? ' · ' + rep.recovered.fought.join(', ') : ''}`)] : []),
         ...(rep.recoveryAttempts.reserve ? [line(rep.recovered.reserve.length ? 'up' : 'sub',
           `대기 부상 회복 (${recoveryPct(CAMPAIGN.recoveryReserve)}): ${rep.recovered.reserve.length}/${rep.recoveryAttempts.reserve}명${rep.recovered.reserve.length ? ' · ' + rep.recovered.reserve.join(', ') : ''}`)] : []),
-        ...(rep.rescued ? [line('up', `포로 구출: ${UNITS[rep.rescued].name} 합류`)] : battle.elite ? [line('', '포로 구출 · 자리 없어 귀환')] : []),
+        ...(!rep.rescued && battle.elite ? [line('', '포로 구출 · 자리 없어 귀환')] : []),
         ...(rep.grown ? [line('up', `부대 성장: 정원 ${capsAt(army.route.chapter, GOAL.row + 1).army}명 · 출전 ${capsAt(army.route.chapter, GOAL.row + 1).muster}명`)] : []),
-        ...(rep.noble === 'full' ? [line('', `${UNITS[ORIGINS[houseOf(realmOf(army.route))].recruit].name} · 자리 없어 합류 못 함`)] : rep.noble ? [line('up', `${UNITS[rep.noble].name} 합류`)] : []),
+        ...(rep.noble === 'full' ? [line('', `${UNITS[ORIGINS[houseOf(realmOf(army.route))].recruit].name} · 자리 없어 합류 못 함`)] : []),
         ...(army.offer?.length ? [line('up', '정예 전리품: 다음에 선택')] : [])));
   });
   if (won && rep.found) steps.push(() => {

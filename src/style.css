@@ -7598,3 +7598,16 @@ img { -webkit-user-drag:none; user-select:none; }
 /* 확인창 틀: the retreat sheet's painted frame, not a plain rounded box */
 [data-ui="wood"] .game-confirm-dialog { border: 0; border-radius: 0; box-shadow: none; background: none; border-image: url('/assets/ui/zr-panel.webp') 70 fill / 30px stretch; padding: 30px 30px 26px; filter: drop-shadow(0 12px 30px rgba(0,0,0,.6)); }
 @media (max-height: 480px) { [data-ui="wood"] .game-confirm-dialog { border-image-width: 20px; padding: 18px 20px 14px; } }
+/* 결과창: the fight's gains as pictures, between the prize tiles and the lines */
+#end .gains { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; margin: 2px 0 6px; }
+#end .gain { position: relative; display: grid; justify-items: center; gap: 2px; width: 74px; padding: 5px 3px 4px; border-radius: 8px; border: 1px solid #8a6a3a; background: radial-gradient(circle at 50% 38%, #5a4328, #24170c 78%); color: #f7e6bf; animation: gain-in .35s ease-out both; }
+#end .gain img, #end .gain .equipment-icon { width: 52px; height: 52px; object-fit: contain; border-radius: 6px; }
+#end .gain .equipment-icon { display: block; background-position: center; background-size: 84% 84%, cover; background-repeat: no-repeat; }
+#end .gain small { font-size: 11px; font-weight: 800; line-height: 1.15; text-align: center; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
+#end .gain i { position: absolute; top: 3px; right: 3px; min-width: 18px; padding: 0 4px; border-radius: 9px; font: 900 11px/18px sans-serif; font-style: normal; text-align: center; color: #3a220a; background: #f2c766; box-shadow: 0 1px 2px #0008; }
+#end .gain.promo { border-color: #7fc06a; } #end .gain.promo i { background: #9be07a; }
+#end .gain.star { border-color: #f2c766; }
+#end .gain.gear.tier-2 { border-color: #6fa0d8; } #end .gain.gear.tier-3 { border-color: #b77fe0; } #end .gain.gear.tier-4 { border-color: #ffcf5a; }
+#end .gain.join { border-color: #d8b06a; }
+@keyframes gain-in { from { transform: scale(.7); opacity: 0; } to { transform: none; opacity: 1; } }
+@media (max-height: 480px) { #end .gain { width: 60px; } #end .gain img, #end .gain .equipment-icon { width: 40px; height: 40px; } }

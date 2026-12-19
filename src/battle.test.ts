@@ -269,8 +269,8 @@ test('어택 땅: a march stops for a foe met on the way, fights it down, then w
   }
 });
 
-test('bow, crossbow, hero ranged and horse archers ignore foes while directly moving', () => {
-  for (const kind of ['hunter', 'crossbow', 'horseArcher', 'heroBow', 'heroXbow'] as UnitKind[]) {
+test('bow, crossbow and hero ranged ignore foes while directly moving (mounted archers shoot from the saddle: battle.quick)', () => {
+  for (const kind of ['hunter', 'crossbow', 'heroBow', 'heroXbow'] as UnitKind[]) {
     const army = newArmy(1, ['hunter'], 7);
     const b = startBattle(makeIsland(7), army, 7);
     quiet(b);
