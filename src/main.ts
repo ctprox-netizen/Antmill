@@ -123,7 +123,7 @@ const assets = await loadAssets((d, n) => ($('load-pct').textContent = `${Math.r
 const view = new View(canvas, assets, $('bars'));
 view.audioOut = () => sfx.battleOut;
 const preview = new Preview($<HTMLCanvasElement>('preview'));
-const titleMotion = new TitleMotion($('title'), `${import.meta.env.BASE_URL}assets/ui/main_menu.webp`);
+const titleMotion = new TitleMotion($('title'), `${import.meta.env.BASE_URL}assets/ui/title-live/still.webp`);
 let codexDetailClose: (() => void) | null = null;
 $('loading').hidden = true;
 addEventListener('resize', () => view.resize());

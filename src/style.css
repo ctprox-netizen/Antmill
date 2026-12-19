@@ -201,7 +201,7 @@ button:focus-visible { outline: 3px solid var(--hi); outline-offset: 2px; }
 /* title screen: over a battle that plays itself */
 /* Title: a quiet, parchment-and-brass command panel; the live battlefield remains visible. */
 #title { position: fixed; inset: 0; pointer-events: none;
-  background: linear-gradient(90deg, rgba(10, 17, 21, .04) 0%, rgba(12, 19, 23, .10) 42%, rgba(13, 20, 23, .52) 70%, rgba(13, 20, 23, .76) 100%), url('/assets/ui/main_menu.webp') center / cover no-repeat, #11191d; }
+  background: linear-gradient(90deg, rgba(10, 17, 21, .04) 0%, rgba(12, 19, 23, .10) 42%, rgba(13, 20, 23, .52) 70%, rgba(13, 20, 23, .76) 100%), url('/assets/ui/title-live/still.webp') center / cover no-repeat, #11191d; }
 #title > * { pointer-events: auto; }
 .title-card { position: absolute; left: auto; right: max(4.5vw, env(safe-area-inset-right)); top: 50%; transform: translateY(-50%);
   width: clamp(270px, 24vw, 340px); padding: clamp(14px, 1.8vw, 24px);
@@ -6564,7 +6564,7 @@ body > #update-status:not(:empty) {
   #title {
     background-image:
       linear-gradient(90deg, rgba(12, 19, 23, .02) 0%, rgba(12, 19, 23, .02) 52%, rgba(12, 18, 21, .18) 70%, rgba(12, 18, 21, .42) 100%),
-      url('/assets/ui/main_menu.webp');
+      url('/assets/ui/title-live/still.webp');
     background-position: center;
     background-size: cover;
   }
@@ -6653,7 +6653,7 @@ body > #update-status:not(:empty) {
   #title {
     background-image:
       linear-gradient(90deg, rgba(10,17,21,.08), rgba(10,17,21,.28)),
-      url('/assets/ui/main_menu.webp');
+      url('/assets/ui/title-live/still.webp');
     background-position: 43% center;
     background-size: cover;
   }
@@ -7486,9 +7486,9 @@ img { -webkit-user-drag:none; user-select:none; }
    the exact same menu gradient and fixed controls. Static CSS art is the fallback. */
 #title > .title-art-motion { position: absolute; inset: 0; overflow: hidden; pointer-events: none; }
 #title > .title-art-motion[hidden] { display: none !important; }
-.title-art-plane { position: absolute; top: 0; left: 0; width: 1672px; height: 941px; transform-origin: 0 0; }
+.title-art-plane { position: absolute; top: 0; left: 0; width: 1536px; height: 864px; transform-origin: 0 0; }
 .title-art-plane > img { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
-.title-art-plane > canvas { position: absolute; display: block; pointer-events: none; }
+.title-art-plane > canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; pointer-events: none; }
 .title-art-plane > canvas[hidden] { display: none !important; }
 .title-art-motion::after { content: ""; position: absolute; inset: 0; background: linear-gradient(90deg, rgba(12,19,23,.02) 0%, rgba(12,19,23,.02) 52%, rgba(12,18,21,.18) 70%, rgba(12,18,21,.42) 100%); pointer-events: none; }
 @media (max-width: 700px) { .title-art-motion::after { background: linear-gradient(90deg, rgba(10,17,21,.08), rgba(10,17,21,.28)); } }
