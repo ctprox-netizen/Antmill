@@ -2,6 +2,11 @@
 export interface PatchNote { v: string; d: string; items: string[] } // d: the day it shipped (KST, YYYY-MM-DD): the notes are tabbed by day
 
 export const PATCH_NOTES: PatchNote[] = [
+  { v: '0.184.2', d: '2026-12-19', items: [
+    '메인화면 기존 일러스트의 붉은 깃발과 지휘관 망토가 바람에 흔들리고 안개·구름이 천천히 움직이도록 연출 개선.',
+    '메인화면에서 보이는 부분만 초당 24회 갱신하고 비활성 탭·화면 전환·동작 줄이기 설정 시 애니메이션 중단. 배경에 가려지는 기존 3D 모의 전투 연산과 렌더링 중단.',
+    '기존 메뉴 배치, 배경 이미지, BGM 유지.',
+  ] },
   { v: '0.184.1', d: '2026-12-19', items: [
     '전투 설정 버튼에 톱니바퀴 아이콘 적용. 퇴각 깃발 유지.',
     '전투 중 병사 충돌, 절벽 경계, 기병 표적 탐색 연산 개선. 대규모 전투의 공간 분할 충돌 검사 도입.',
