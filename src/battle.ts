@@ -2628,7 +2628,7 @@ function callUp(b: Battle, u: Unit) {
   body.raised = true;
   const n = addUnit(b, u.side, body.kind, body.tile, false, 0, body.power);
   n.tier = body.tier;
-  if (u.side === 'ally') { n.squad = u.squad; n.form = 'base'; } // (only in a test fight: it raises our own fallen)
+  if (u.side === 'ally') { n.squad = u.squad; n.form = 'base'; n.prisoner = u.prisoner; } // a captured shaman raises our own fallen: a one-use body that steers itself as the prisoners do
   n.raised = true;
   n.raisedBy = u.id;
   n.summoned = true;
@@ -2747,9 +2747,9 @@ export function hurt(b: Battle, o: Unit, dmg: number, by: Unit, ranged: boolean,
     }
     // a shaman down: those it called back up fall with it, for good
     if (o.kind === 'shaman') for (const r of b.units) if (r.raisedBy === o.id && alive(r)) { r.hp = 0; r.fallen = true; b.events.push({ type: 'fall', id: r.id }); }
-    if (o.side === 'ally') { b.fury++; if (rel(b, 'bloodFlag') && b.fury <= 5) b.events.push({ type: 'relic', relic: 'bloodFlag' }); }
+    if (o.side === 'ally' && !o.summoned) { b.fury++; if (rel(b, 'bloodFlag') && b.fury <= 5) b.events.push({ type: 'relic', relic: 'bloodFlag' }); }
     if (!o.summoned) by.kills++; // a summoned foe pays nothing: no gold, no experience
-    if (b.felled && o.side === 'enemy' && by.side === 'ally' && !o.summoned && !o.gen && !o.captain && !o.marked) b.felled.push({ kind: o.kind, tier: o.tier });
+    if (b.felled && o.side === 'enemy' && by.side === 'ally' && !o.summoned && !by.summoned && !o.gen && !o.captain && !o.marked) b.felled.push({ kind: o.kind, tier: o.tier });
     if (has(by, 'momentum')) // 함성: the hero's kill fires up the blades around it
       for (const a of b.units) if (!a.hero && alive(a) && a.side === by.side && !UNITS[a.kind].ranged && d2(a, by) <= 4) a.rallyUntil = b.t + 5;
     if (!o.summoned) for (const a of b.units) if (a !== by && alive(a) && a.side === by.side && d2(a, o) <= CAMPAIGN.nearRadius) a.near++;
@@ -2771,7 +2771,7 @@ export function hurt(b: Battle, o: Unit, dmg: number, by: Unit, ranged: boolean,
 
 /** 사기 and 붕괴: what a fall does to the hearts on both sides. */
 function fell(b: Battle, o: Unit, by: Unit) {
-  if (o.side === 'ally') { shake(b, o.hero ? MORALE.heroFalls : MORALE.soldierFalls); return; }
+  if (o.side === 'ally') { if (!o.summoned) shake(b, o.hero ? MORALE.heroFalls : MORALE.soldierFalls); return; } // a raised body falling again is no loss
   if (by.side !== 'ally') return;
   const big = o.gen || o.captain, lead = o.leader || o.kind === 'shaman';
   if (big) shake(b, MORALE.bossKill + (rel(b, 'trophy') ? MORALE.trophy : 0));
@@ -2831,7 +2831,8 @@ function groupForm(us: Unit[]): Formation {
 }
 
 export function result(b: Battle): BattleResult {
-  const allies = b.units.filter((u) => u.side === 'ally');
+  // only those the army keeps: a raised body or a sellsword (no army id) earns nothing and is not counted after the fight
+  const allies = b.units.filter((u) => u.side === 'ally' && !u.summoned && u.armyId > 0);
   return {
     won: !!b.won,
     kills: new Map(allies.filter((u) => !u.hero).map((u) => [u.armyId, u.kills])),

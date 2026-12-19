@@ -107,3 +107,33 @@ test('every prisoner gains the same experience after a fight, called in or not',
   settle(a, { ...won([]), xp: new Map([[900, 40]]), kills: new Map([[900, 5]]) }, false);
   assert.deepEqual(a.prisoners.map((p) => p.xp), [PRISONER.battleXp, PRISONER.battleXp]);
 });
+
+test('a body raised by a captured shaman is one use: it steers itself, earns nothing, costs no morale and leaves no trace', () => {
+  const a = prisonArmy();
+  a.prisoners = [{ id: 900, kind: 'shaman', tier: 1, xp: 0, squad: 1 }];
+  const b = startBattle(makeIsland(5), a, 5);
+  callPrisoners(b);
+  const shaman = b.units.find((u) => u.prisoner)!; shaman.rising = 0;
+  const soldier = b.units.find((u) => u.side === 'ally' && !u.hero && !u.prisoner)!;
+  soldier.x = shaman.x; soldier.z = shaman.z;
+  hurt(b, soldier, soldier.hp + 1, soldier, false, true); // a soldier of ours falls by the shaman
+  shaman.calls = 0;
+  b.nextWave = Infinity;
+  for (let i = 0; i < 40 && !b.units.some((u) => u.raisedBy === shaman.id); i++) step(b, 0.05);
+  const body = b.units.find((u) => u.raisedBy === shaman.id)!;
+  assert.ok(body, 'the shaman raises the fallen soldier');
+  assert.ok(body.summoned && body.prisoner && body.armyId === 0, 'a nameless body that steers itself');
+  const foe = { ...body, id: 999, side: 'enemy', prisoner: false, summoned: false, raisedBy: undefined, hp: 1, maxHp: 1, fallen: false, rising: 0 } as typeof body;
+  b.units.push(foe);
+  b.felled = [];
+  hurt(b, foe, 5, body, false, true);
+  assert.equal(b.felled.length, 0, 'its kills capture no one');
+  const morale = b.morale;
+  hurt(b, body, body.hp + 1, foe, false, true);
+  assert.equal(b.morale, morale, 'its second fall costs no morale');
+  const res = result(b);
+  assert.ok(![...res.kills.keys(), ...res.xp.keys(), ...res.fallen].includes(0), 'nothing of it reaches the settling');
+  assert.ok(res.fallen.includes(soldier.armyId), 'the soldier it was is still fallen');
+  const body2 = b.units.filter((u) => u.raisedBy === shaman.id);
+  assert.equal(body2.length, 1, 'never raised a second time');
+});
