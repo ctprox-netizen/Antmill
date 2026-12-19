@@ -583,3 +583,53 @@ test('spatial collision broad phase preserves ordered contacts, shoves and obsta
     assert.deepEqual(state(indexed), state(reference));
   }
 });
+
+test('fort ranged attrition triggers a limited sortie and then a return, leaving reserves', () => {
+  const seed=31, army=newArmy(1,['longbow'],seed);
+  const b=startBattle(makeIsland(seed,'openfield'),army,seed,false,false,undefined,
+    {waves:[['skeleton','skeleton','skeleton','skeleton','skeleton','skeleton','archerSkel']],tiers:[[2,1,1,1,1,1,1]]},'breach');
+  const shooter=b.units.find(u=>u.kind==='longbow')!;
+  const sortie=b.units.find(u=>u.guardRole==='sortie')!;
+  const reserve=b.units.find(u=>u.guardRole==='reserve'&&u.leader)!;
+  const ranged=b.units.find(u=>u.guardRole==='shooter')!;
+  assert.ok(sortie&&reserve&&ranged);
+  // A controlled, clear test battlefield; place defenders out of contact.
+  for(const t of b.island.tiles.values()){t.h=0;t.ramp=-1;t.wall=false;t.tree=false;t.rock=false;}
+  b.props=[];b.features=[];b.nextWave=Infinity;
+  // Retain the generated map, but choose a centre with a target 12 units away.
+  const center=b.island.tiles.get('0,0')!;
+  const far=b.island.tiles.get('4,0')!;
+  assert.ok(center&&far);
+  const c=toWorld(center), f=toWorld(far);
+  const set=(u:Unit,pos:{x:number;z:number})=>{u.x=pos.x;u.z=pos.z;u.tile=tileAt(b,pos.x,pos.z)!;u.home={...pos};u.foe=null;u.rising=0;u.cd=1e9;};
+  b.units=[shooter,sortie,reserve,ranged];
+  Object.assign(b.flag!,c,{tile:center});
+  set(shooter,f);shooter.stun=1e9;shooter.home=undefined;
+  set(sortie,c);set(reserve,{x:c.x,z:c.z-1.1});set(ranged,{x:c.x,z:c.z+1.1});
+  const measure=(u:Unit)=>Math.hypot(u.x-u.home!.x,u.z-u.home!.z);
+  for(let i=0;i<10;i++)step(b,.05);
+  assert.ok(measure(sortie)<.1,'not triggered without ranged hits');
+  hurt(b,reserve,8,shooter,true);
+  for(let i=0;i<60;i++)step(b,.05);
+  assert.ok(measure(sortie)>2,'sortie closes on distant shooter');
+  assert.ok(measure(ranged)>1,'ranged defender advances to firing position');
+  assert.ok(measure(reserve)<.5,'chief retains post');
+  b.fortThreat=undefined;
+  for(let i=0;i<120;i++)step(b,.05);
+  assert.ok(measure(sortie)<.8,'sortie returns when threat expires');
+  assert.ok(measure(reserve)<.5,'reserve still holds');
+});
+
+test('thrown axes gain their shield modifier and citadel sword pierce is distinct from bolts',()=>{
+  const b=startBattle(makeIsland(8,'openfield'),newArmy(1,['axethrower','ironHouseGuard'],8),8);
+  const axe=b.units.find(u=>u.kind==='axethrower')!, cross=b.units.find(u=>u.kind==='ironHouseGuard')!;
+  const victim:Unit={...axe,id:9990,side:'enemy',kind:'swordsman',hp:1000,maxHp:1000,hero:false,gearShield:1,gearDef:0,star:false,perks:undefined,foe:null};
+  b.units=[axe,cross,victim];
+  hurt(b,victim,20,axe,true);
+  assert.ok(Math.abs((1000-victim.hp)-(20-3)*.6*1.5)<1e-6,'shield bonus works on thrown axe');
+  victim.kind='ironclad';victim.hp=1000;
+  hurt(b,victim,40,cross,false);
+  assert.ok(Math.abs((1000-victim.hp)-(40-6*.8))<1e-6,'sword pierces only 20%');
+  victim.hp=1000;hurt(b,victim,40,cross,true);
+  assert.ok(Math.abs((1000-victim.hp)-(40-6*.3)*.5)<1e-6,'bolts retain 70% pierce');
+});

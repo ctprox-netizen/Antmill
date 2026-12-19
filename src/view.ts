@@ -7,7 +7,7 @@ import { Figure, setUnitModel } from './figure.ts';
 import { Flora, swaying } from './flora.ts';
 import { buildDecor, piece } from './decor.ts';
 import { DIRS, TILE, fromWorld, key, ring, toWorld } from './hex.ts';
-import { BATTLE_MIN_ZOOM, continentalMist, linked, propAt, type Island, type Tile } from './island.ts';
+import { BATTLE_MIN_ZOOM, continentalMist, linked, propAt, walk, type Island, type Tile } from './island.ts';
 import { wavePoints, CITADEL_SWAP, citadelWeaponBlend, hasSwordSwap, attackAnticipation, mountedCharging, type Battle, type Unit } from './battle.ts';
 import { EQUIPMENT } from './equipment.ts';
 
@@ -131,6 +131,76 @@ export class View {
   private pops: { el: HTMLElement; v: UnitView; t: number }[] = []; // skill and healing popups
   private marker: THREE.Mesh;
   private markerT = 0;
+  private terrainAid = false;
+  private terrainLines: THREE.LineSegments | null = null;
+  private routeLines: THREE.LineSegments | null = null;
+  private routeTime = 0;
+  private clearAidLine(line: THREE.LineSegments | null) {
+    if (!line) return;
+    this.scene.remove(line);
+    line.geometry.dispose();
+    (line.material as THREE.Material).dispose();
+  }
+  setTerrainAid(on: boolean) {
+    this.terrainAid = on;
+    if (this.terrainLines) this.terrainLines.visible = on;
+    else if (on && this.b) this.buildTerrainAid(this.b.island);
+  }
+  /** Draw only actual height boundaries: ochre means blocked, pale green means walkable. */
+  private buildTerrainAid(isl: Island) {
+    this.clearAidLine(this.terrainLines);
+    const pos: number[] = [], colors: number[] = [];
+    for (const a of isl.tiles.values()) for (const dir of DIRS.slice(0,3)) {
+      const b = isl.tiles.get(key({ q:a.q+dir.q,r:a.r+dir.r }));
+      if (!b || a.h === b.h) continue;
+      const open = linked(a,b), c = new THREE.Color(open ? '#c4e7a0' : '#ffb45e');
+      const low = a.h < b.h ? a : b, high = low === a ? b : a;
+      const l = toWorld(low), h = toWorld(high), dx = (h.x-l.x)/(2*TILE), dz = (h.z-l.z)/(2*TILE);
+      // Place a line slightly onto the upper terrace so it reads from above.
+      const x = (l.x+h.x)/2+dx*.24, z = (l.z+h.z)/2+dz*.24;
+      const span = TILE/Math.sqrt(3)*.88;
+      for (let i=0;i<6;i++) {
+        for (const k of [i,i+1]) {
+          const d = (k/6*2-1)*span, px=x-dz*d,pz=z+dx*d;
+          pos.push(px,groundAt(isl,px,pz)+.09,pz); colors.push(c.r,c.g,c.b);
+        }
+      }
+    }
+    const g = new THREE.BufferGeometry();
+    g.setAttribute('position',new THREE.Float32BufferAttribute(pos,3));
+    g.setAttribute('color',new THREE.Float32BufferAttribute(colors,3));
+    this.terrainLines = new THREE.LineSegments(g,new THREE.LineBasicMaterial({vertexColors:true,transparent:true,opacity:.9,depthWrite:false,toneMapped:false}));
+    this.terrainLines.visible = this.terrainAid;
+    this.scene.add(this.terrainLines);
+  }
+  /** A representative selected soldier's terrain path to its assigned post.
+   * Calculated once per order; dynamic obstacle avoidance may change the walk. */
+  clearOrderPath() { this.clearAidLine(this.routeLines); this.routeLines=null; this.routeTime=0; }
+  showOrderPath() {
+    this.clearOrderPath();
+    const b=this.b;
+    if (!b) return;
+    const members=b.units.filter(u=>this.selected.has(u.id)&&u.side==='ally'&&!u.fallen&&u.post&&u.march);
+    if (!members.length) return;
+    const mx=members.reduce((v,u)=>v+u.x,0)/members.length,mz=members.reduce((v,u)=>v+u.z,0)/members.length;
+    const u=members.reduce((a,c)=>Math.hypot(c.x-mx,c.z-mz)<Math.hypot(a.x-mx,a.z-mz)?c:a), post=u.post!;
+    const goal=b.island.tiles.get(key(fromWorld(post.x,post.z)));
+    if (!goal) return;
+    const path=walk(b.island,u.tile,t=>t===goal);
+    if (!path) return;
+    const points=[{x:u.x,z:u.z},...path.map(toWorld),post], pos:number[]=[];
+    for(let i=1;i<points.length;i++){
+      const a=points[i-1],c=points[i],n=Math.max(1,Math.ceil(Math.hypot(c.x-a.x,c.z-a.z)/.28));
+      for(let j=0;j<n;j++)for(const k of [j,j+1]){
+        const x=a.x+(c.x-a.x)*k/n,z=a.z+(c.z-a.z)*k/n;
+        pos.push(x,groundAt(b.island,x,z)+.13,z);
+      }
+    }
+    const g=new THREE.BufferGeometry();
+    g.setAttribute('position',new THREE.Float32BufferAttribute(pos,3));
+    this.routeLines=new THREE.LineSegments(g,new THREE.LineBasicMaterial({color:'#ffe7a5',transparent:true,opacity:.95,depthWrite:false,toneMapped:false}));
+    this.scene.add(this.routeLines); this.routeTime=3;
+  }
   private markerOn: Unit | null = null;
   private aiming = false;
   private world = new THREE.Group();
@@ -219,6 +289,8 @@ export class View {
     const haze=b.realm==='south'?DESERT_HAZE:HAZE;
     this.scene.background=haze;
     if(this.scene.fog instanceof THREE.Fog)this.scene.fog.color.copy(haze);
+    this.clearAidLine(this.terrainLines); this.terrainLines=null;
+    this.clearAidLine(this.routeLines); this.routeLines=null; this.routeTime=0;
     this.disposeWorld();
     this.clearFog();
     this.fogTarget = 0;
@@ -269,6 +341,7 @@ export class View {
     this.camera.zoom = Math.max(1.5, this.minZoom());
     this.camera.updateProjectionMatrix();
     this.buildIsland(b);
+    if (this.terrainAid) this.buildTerrainAid(b.island);
   }
 
   /** Dispose per-battle world resources without touching geometry/materials owned by loaded GLTF assets. */
@@ -842,6 +915,11 @@ export class View {
     }
     this.bits = this.bits.filter((p) => p.life < p.max);
 
+    if (this.routeLines) {
+      this.routeTime -= real;
+      (this.routeLines.material as THREE.LineBasicMaterial).opacity=Math.min(.95,Math.max(0,this.routeTime)*1.2);
+      if (this.routeTime <= 0) { this.clearAidLine(this.routeLines); this.routeLines=null; }
+    }
     if (!this.aiming) this.markerT -= real;
     this.marker.visible = this.markerT > 0;
     if (this.markerOn && this.marker.visible) this.marker.position.set(this.markerOn.x, groundAt(this.b!.island, this.markerOn.x, this.markerOn.z) + 0.06, this.markerOn.z);
@@ -2072,10 +2150,11 @@ function terrain(island: Island, realm: Realm = 'dead', preview = false) {
     toward(realm === 'white' && island.field === 'pass' ? 2 : 1, (1 - THREE.MathUtils.smoothstep(track, 0.015, 0.12)) * 0.38); // the worn paths
     if (tile?.mud) { c.lerp(mud, island.field === 'marsh' ? 0.86 : 0.72); toward(3, island.field === 'marsh' ? 0.86 : 0.72); } // the dark wet patch is the same tile that slows units
     if (tile?.rock) { c.lerp(realm === 'white' ? sand : dirt, island.field === 'pass' ? 0.62 : 0.35); toward(realm === 'white' ? 2 : 1, island.field === 'pass' ? 0.62 : 0.35); } // exposed stone around the boulder
-    c.lerp(high, Math.min(1, Math.max(0, (y - SHORE) / LEVEL)) * 0.22); // higher ground a shade lighter, so levels read at a glance
+    c.lerp(high, Math.min(1, Math.max(0, (y - SHORE) / LEVEL)) * 0.42); // higher ground a shade lighter, so levels read at a glance
     if (y < SEA_Y + 0.17) { c.copy(sand); toward(2, 1); }
     if (island.field === 'town' && (!island.continental || tile?.road) && y > SEA_Y + 0.17) { const k = 0.75 + 0.03 * Math.sin(x * 5) * Math.sin(z * 5); c.lerp(cobble, k); toward(4, k); } // paved streets
-    if ((!island.continental && (onCliff(island, x, z) || (nrm.getY(i) < 0.75 && rampAt(island, x, z) === null))) || (realm === 'white' && island.continental && nrm.getY(i) < 0.75 && rampAt(island, x, z) === null)) { rockAt(y, x); toward(5, 1); } // cliffs and the shore wall; a ramp's slope stays grass
+    if (onCliff(island, x, z) || (!island.continental && nrm.getY(i) < 0.75 && rampAt(island, x, z) === null)) { rockAt(y, x); toward(5, 1); } // cliffs and the shore wall; a ramp's slope stays grass
+    if (rampAt(island,x,z) !== null) { c.lerp(dirt,.42); toward(1,.4); } // climbable ramps have a worn-earth surface
     if (y > SEA_Y - 0.06 && y < SEA_Y + 0.08) c.lerp(foam, 0.75); // a pale line where rock meets water
     if (y <= SEA_Y - 0.06) c.copy(SEA);
     if (y < SEA_Y + 0.08) m.fill(0); // sea and the foam line stay plain
