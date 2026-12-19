@@ -4,5 +4,5 @@ import type { RelicId } from './data.ts';
 // Painted pictures, one per relic, kept inside an <svg> so every place that sizes the relic art still fits them.
 const base = (import.meta as { env?: { BASE_URL?: string } }).env?.BASE_URL ?? '/';
 const pic = (id: RelicId) => `<svg viewBox="0 0 64 64"><image href="${base}assets/relics/${id}.webp" width="64" height="64"/></svg>`;
-const IDS: RelicId[] = ['whetstone','arrows','strap','spearhead','crank','feather','horseshoe','levy','bell','journal','canteen','boots','marchMap','shell','cloak','pitch','javQuiver','helm','rope','drum','coastFlag','clanShield','hammer','ram','horn','mail','contract','seal','ledger','bloodFlag','pennant','psalter','trophy','royalBanner','goldQuiver','crownHelm','wagon','ballista'];
+const IDS: RelicId[] = ['whetstone','arrows','strap','spearhead','crank','feather','horseshoe','levy','bell','journal','canteen','boots','marchMap','shell','cloak','pitch','javQuiver','helm','rope','drum','coastFlag','clanShield','hammer','ram','horn','mail','contract','seal','ledger','bloodFlag','royalBanner','goldQuiver','crownHelm','wagon','ballista'];
 export const RELIC_ART = Object.fromEntries(IDS.map((id) => [id, pic(id)])) as Record<RelicId, string>;

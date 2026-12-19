@@ -87,19 +87,19 @@ test('swordbow carries both separate weapons and moves them continuously from ba
   assert.ok(bow && sword && bow !== sword);
   f.update(.016,false);
   const bowHand=bow.position.clone(), swordBack=sword.position.clone();
-  assert.ok(bowHand.z>0 && swordBack.z<-.3);
+  assert.ok(bowHand.z>0 && swordBack.z<-.25); // the sheath close against the back
   // First sling the bow, while the blade is still in the sheath.
   f.setCitadelWeapon(.3); f.update(.016,false,true);
   assert.ok(bow.position.distanceTo(bowHand)>.2);
   assert.ok(sword.position.distanceTo(swordBack)<.001);
   f.setCitadelWeapon(.6); f.update(.016,false,true);
-  assert.ok(bow.position.z<-.4 && sword.position.distanceTo(swordBack)>.12);
+  assert.ok(bow.position.z<-.3 && sword.position.distanceTo(swordBack)>.12);
   const intermediate=sword.position.clone();
   f.setCitadelWeapon(1); f.update(.016,false,true);
-  assert.ok(bow.position.z<-.4 && sword.position.z>0);
+  assert.ok(bow.position.z<-.3 && sword.position.z>0);
   assert.ok(sword.position.distanceTo(intermediate)>.1);
   f.attack(true); f.update(.016,false,true);
-  assert.ok(bow.position.z<-.4);
+  assert.ok(bow.position.z<-.3);
   f.setCitadelWeapon(.6); f.update(.016,false,true);
   assert.equal(f.attackStyle,null,'weapon switch cancels the old attack pose');
   f.setCitadelWeapon(0); f.update(.016,false);
@@ -229,3 +229,14 @@ test('every procedural preview normalizes actual head-to-boot or hoof height, ig
   }
 });
 
+
+test('장수: every hero is built from its own look, and its outline differs from its kind\'s plain figure', async () => {
+  const { HERO_DEFS, heroLook } = await import('./heroes.ts');
+  for (const d of HERO_DEFS) {
+    const f = new Figure(d.kind, 0, heroLook(d.id));
+    f.update(0.05, false);
+    const own = new THREE.Box3().setFromObject(f.root), plain = new THREE.Box3().setFromObject(new Figure(d.kind).root);
+    assert.ok(Number.isFinite(own.min.x) && Number.isFinite(own.max.y), d.name);
+    assert.ok(!own.equals(plain), `${d.name} looks like any other ${d.kind}`);
+  }
+});

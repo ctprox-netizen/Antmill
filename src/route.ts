@@ -123,7 +123,7 @@ export function makeRoute(seed: number, chapter: number, selectedRealm?: Realm):
       if (type === 'village' && ROUTE.restRows.some((v) => Math.abs(v - r) === 1)) type = 'battle';
     }
     p.type = type;
-    if (type === 'village') { p.origin = ORIGIN_LIST[Math.floor(rand() * 3)]; p.stock = ROUTE.villageStock; const pool = EQUIPMENT_LIST.filter((id) => EQUIPMENT[id].tier <= equipmentTierForRow(r)); p.equipmentWares = []; while (p.equipmentWares.length < Math.min(3, pool.length)) { const id = pool[Math.floor(rand() * pool.length)]; if (!p.equipmentWares.includes(id)) p.equipmentWares.push(id); } }
+    if (type === 'village') { p.origin = ORIGIN_LIST[Math.floor(rand() * 3)]; p.stock = ROUTE.villageStock; const pool = EQUIPMENT_LIST.filter((id) => EQUIPMENT[id].tier <= equipmentTierForRow(r)); p.equipmentWares = []; while (p.equipmentWares.length < Math.min(ROUTE.villageWares, pool.length)) { const id = pool[Math.floor(rand() * pool.length)]; if (!p.equipmentWares.includes(id)) p.equipmentWares.push(id); } }
     else if (type === 'camp') p.stock = 1;
     else if (type === 'event') { p.stock = 1; p.event = r === ROUTE.shopRow && i === shopAt ? 'merchant' : EVENT_LIST[Math.floor(rand() * EVENT_LIST.length)]; }
     // the very first battle is always the familiar coast; after that any field

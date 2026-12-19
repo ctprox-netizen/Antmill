@@ -2,7 +2,7 @@
 import { realmsForChapter, rewardMul, CAMP, CAMPAIGN, GOAL, HUTS, REP, type Formation, type EventId, HIRE, ORIGINS, PEOPLES, isHouse, houseOf, capsAt, PROMOTIONS, RELICS, RELIC_DROP, RELIC_LIST, UNITS, MASTERY, finalKind, promoteCost, promoteXp, type GoalKind, type HeroKind, type Origin, type Realm, type Perk, type RelicFit, type RelicId, type RelicTier, type UnitKind, type RunPerk, PRISONER, FOE_TREES, foeLine, foeTierOf } from './data.ts';
 const BOSS_KINDS_ALL = new Set<UnitKind>(Object.values(FOE_TREES).map((t) => t.boss));
 import { rng } from './hex.ts';
-import { HERO_FX, fx, COMMON_HEROES, HERO_CHAPTER_UP, HERO_DEFS, HERO_OFFER, MERIT, heroCap, heroDef, heroHireCost } from './heroes.ts';
+import { HERO_FX, fx, heroLook, COMMON_HEROES, HERO_CHAPTER_UP, HERO_DEFS, HERO_OFFER, MERIT, heroCap, heroDef, heroHireCost } from './heroes.ts';
 import { EQUIPMENT, equipmentTierForRow, rollEquipmentReward, type EquipmentId } from './equipment.ts';
 import { finished, makeRoute, realmOf, type HireSlot, type Place, type Route } from './route.ts';
 
@@ -32,13 +32,13 @@ export interface Army {
   prisoners?: Soldier[]; // 포로 징집: captured foes (tier: their 등급), squad 1 in the 포로 부대, 0 waiting
 }
 
-export const HERO_POOL: Pick<Hero, 'id' | 'name' | 'kind' | 'look'>[] = HERO_DEFS.map(({ id, name, kind, look }) => ({ id, name, kind, look }));
+export const HERO_POOL: Pick<Hero, 'id' | 'name' | 'kind' | 'look'>[] = HERO_DEFS.map(({ id, name, kind }) => ({ id, name, kind, look: heroLook(id) }));
 
 /** A hero's face: every hero is one fixed person, with its own name and colours. */
 export type HeroFace = { name: string; look: number };
 export function heroFace(id: number, _rand?: () => number): HeroFace {
   const d = heroDef(id)!;
-  return { name: d.name, look: d.look };
+  return { name: d.name, look: heroLook(d.id) };
 }
 export const offeredFace = (_army: Army, id: number) => heroFace(id);
 

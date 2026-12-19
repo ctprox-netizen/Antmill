@@ -2,8 +2,8 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { newArmy } from './army.ts';
 import { makeIsland, makeContinentalBattlefield, propAt, linked } from './island.ts';
-import { startBattle, step, tileAt, order, modeState, holdGround, stop, hurt, attack, mountedCharging, recordMountedStep, separate, type Unit } from './battle.ts';
-import { BATTLE, UNITS, MORALE, codexRealmOrder, codexOriginOrder } from './data.ts';
+import { startBattle, step, tileAt, order, modeState, holdGround, stop, hurt, attack, mountedCharging, recordMountedStep, separate, addUnitAt, type Unit } from './battle.ts';
+import { BATTLE, UNITS, codexRealmOrder, codexOriginOrder } from './data.ts';
 import { toWorld, dist } from './hex.ts';
 
 test('quick battle smoke: a battle initializes and advances without invalid unit state', () => {
@@ -468,19 +468,16 @@ test('a fast melee commander follows the rear of its escort once it is outside f
   const before=leader.x;for(let i=0;i<30;i++)step(b,.05);
   assert.ok(leader.x>before+.5,'commander advances normally with escorts gone');
 });
-test('wave leader death dazes for exactly 1.5 seconds, with existing range and damage bonus',()=>{
+test('사기 없음: a wave leader felled leaves the others of its wave fighting on, unstunned',()=>{
   const a=newArmy(1,['conscript'],23);
   const b=startBattle(makeContinentalBattlefield(23,'openfield'),a,23,false,false,undefined,{waves:[['skeleton','skeleton','armoredSkel']],tiers:[[1,1,3]]});
   b.nextWave=0;step(b,.01);
   const killer=b.units.find(u=>u.side==='ally')!,foes=b.units.filter(u=>u.side==='enemy'),lead=foes.find(u=>u.leader)!;
-  const pos=(u:Unit,x:number,z:number)=>{u.x=x;u.z=z;u.tile=tileAt(b,x,z)!;u.rising=0;};
-  pos(lead,0,0);pos(killer,0,0);pos(foes.find(u=>u!==lead)!,.9,0);
   const near=foes.find(u=>u!==lead)!;near.stun=0;
-  assert.equal(MORALE.daze,1.5);assert.equal(MORALE.dazeTake,1.2);
   hurt(b,lead,1e6,killer,false,true);
-  assert.ok(Math.abs(near.stun-1.5)<1e-6);assert.ok(Math.abs(near.dazeUntil!-b.t-1.5)<1e-6);
+  assert.equal(near.stun,0);
+  assert.ok(!('morale' in b));
 });
-
 test('boss enters behind its ordinary escorts without losing its special combat state',()=>{
   const a=newArmy(1,['conscript'],23);a.route.realm='west';
   const b=startBattle(makeContinentalBattlefield(23,'openfield'),a,23,true,false,undefined,{waves:[['ironShield','ironLevy','ironXbow','ironMarshal']],tiers:[[2,1,2,3]]});
@@ -863,4 +860,52 @@ test('망자 무리: a wave of the dead of three or more marches as one band, th
     return;
   }
   assert.fail('no plain dead battle with a big enough first wave');
+});
+
+test('the order line is the way walked: straight where the ground allows, and the soldier keeps to it', async () => {
+  const { plannedWay } = await import('./battle.ts');
+  const segDist = (p: { x: number; z: number }, a: { x: number; z: number }, c: { x: number; z: number }) => { const dx = c.x - a.x, dz = c.z - a.z, l = dx * dx + dz * dz || 1, t = Math.max(0, Math.min(1, ((p.x - a.x) * dx + (p.z - a.z) * dz) / l)); return Math.hypot(p.x - a.x - t * dx, p.z - a.z - t * dz); };
+  let straight = 0, near = 0, runs = 0;
+  for (let seed = 1; seed <= 16; seed++) {
+    const army = newArmy(2, ['conscript'], seed), b = startBattle(makeIsland(seed), army, seed);
+    b.nextWave = Infinity;
+    for (const u of b.units) if (u.side === 'enemy' || u.hero) u.fallen = true;
+    const u = b.units.find((x) => x.side === 'ally' && !x.fallen)!;
+    const tiles = [...b.island.tiles.values()].filter((t) => !t.wall && !t.tree);
+    order(b, [u.id], toWorld(tiles[(seed * 37) % tiles.length]));
+    const way = plannedWay(b, u, u.post!);
+    assert.deepEqual(way.at(-1), { x: u.post!.x, z: u.post!.z });
+    if (way.length === 2) straight++;
+    let worst = 0;
+    for (let i = 0; i < 1200 && Math.hypot(u.x - u.post!.x, u.z - u.post!.z) > 0.3; i++) { step(b, 0.05); worst = Math.max(worst, Math.min(...way.slice(1).map((c, k) => segDist(u, way[k], c)))); }
+    runs++; if (worst < 1) near++;
+  }
+  assert.ok(straight >= 4, 'many orders are a single straight line');
+  assert.ok(near >= runs - 3, `the soldier keeps near the line drawn (${near}/${runs})`);
+});
+
+test('무빙 샷: a mounted archer on a move order keeps riding and shoots what comes in reach; a foot archer only walks', () => {
+  const run = (kind: 'horseArcher' | 'longbow') => {
+    for (let seed = 1; seed < 40; seed++) {
+      const army = newArmy(2, [kind], seed), b = startBattle(makeIsland(seed), army, seed);
+      b.nextWave = Infinity;
+      const u = b.units.find((x) => x.kind === kind)!;
+      for (const x of b.units) if (x !== u) x.fallen = true;
+      // a straight, open run of 6 ahead, a foe standing 3 off its side half way
+      const to = { x: u.x + 6, z: u.z }, mid = { x: u.x + 3, z: u.z + 3 };
+      const open = (p: { x: number; z: number }) => { const t = tileAt(b, p.x, p.z); return !!t && !t.wall && !t.tree && t.h === u.tile.h && t.ramp < 0; };
+      if (![0.25, 0.5, 0.75, 1].every((k) => open({ x: u.x + 6 * k, z: u.z })) || !open(mid)) continue;
+      const foe = addUnitAt(b, 'enemy', 'skeleton', mid.x, mid.z);
+      foe.hp = foe.maxHp = 1e4; foe.stun = 1e9;
+      order(b, [u.id], to);
+      const x0 = u.x;
+      let shot = false;
+      for (let i = 0; i < 80 && u.march; i++) { step(b, 0.05); if (u.march && b.events.some((e) => e.type === 'shoot' && e.id === u.id)) shot = true; b.events.length = 0; }
+      return { moved: u.x - x0, shot };
+    }
+    throw new Error('no open ground');
+  };
+  const rider = run('horseArcher'), foot = run('longbow');
+  assert.ok(rider.shot && rider.moved > 3, `rider ${JSON.stringify(rider)}`);
+  assert.ok(!foot.shot, 'a foot archer on a move order holds its shots till it arrives');
 });

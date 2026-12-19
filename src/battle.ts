@@ -1,10 +1,10 @@
 // One island battle to the last man, simulated without any drawing. Every unit moves and fights on its own;
 // tiles only decide where you can walk (cliffs need a ramp) and how high you stand.
-import { MACE_KINDS, inlandRealm, FOE_TREES, TACTICS, foeGrowth, growthStep, JARL, BOSS_KITS, bossKit, FOE_KIT, FLANK, PATH, fieldMix, RAID, REALMS, MASS, BATTLE, COUNTERS, CAMPAIGN, CAPTAIN, ELITES, FIELDS, FOES, FORM, GENERAL, GOAL, HUTS, MODE, MODES, MORALE, PRISONER, CONTRACT, type BattleMode, type Formation, type GoalKind, MASTERY, MELEE, PERKS, ROUTE, UNITS, WAVES, DIRECT_FIRE, foeTier, foeTiers, foeTierOf, stageMight, treeTier, foeLine, foeAt, foePower, wavesFor, type EliteKind, type Field, type Perk, type Realm, type RelicId, type UnitKind, type UnitStats } from './data.ts';
+import { MACE_KINDS, inlandRealm, FOE_TREES, TACTICS, foeGrowth, growthStep, JARL, BOSS_KITS, bossKit, FOE_KIT, FLANK, PATH, fieldMix, RAID, REALMS, MASS, BATTLE, COUNTERS, CAMPAIGN, CAPTAIN, ELITES, FIELDS, FOES, FORM, GENERAL, GOAL, HUTS, MODE, MODES,  PRISONER, CONTRACT, type BattleMode, type Formation, type GoalKind, MASTERY, MELEE, PERKS, ROUTE, UNITS, WAVES, DIRECT_FIRE, foeTier, foeTiers, foeTierOf, stageMight, treeTier, foeLine, foeAt, foePower, wavesFor, type EliteKind, type Field, type Perk, type Realm, type RelicId, type UnitKind, type UnitStats } from './data.ts';
 import { DIRS, TILE, dist, fromWorld, key, neighbours, rng, toWorld } from './hex.ts';
 import { makeContinentalBattlefield, linked, propAt, steps, walk, type Island, type Tile } from './island.ts';
 import { heroPower, meritOf, PRISONERS, type Army, type BattleResult } from './army.ts';
-import { HERO_DEFS, HERO_FX, fx, heroDef, type HeroDef, type HeroKey } from './heroes.ts';
+import { HERO_DEFS, HERO_FX, fx, heroBody, heroDef, type HeroBody, type HeroDef, type HeroKey } from './heroes.ts';
 import { hostStage, realmOf, routeStage } from './route.ts';
 import { EQUIPMENT, type EquipmentId, type EquipmentStats } from './equipment.ts';
 
@@ -29,7 +29,6 @@ export interface Unit {
   leader?: boolean; // a wave commander: death dazes nearby wave members
   rearGroup?: number; // the actual entry group a commander follows, separate from other landings
   wave?: number; // the dead: which wave it rose with
-  dazeUntil?: number; // the dead: stopped short (멈칫) and easier to hit until then
   marked?: boolean; // 주술사 사냥: one of the shamans to hunt
   raisedBy?: number; // the shaman that called it back up: it falls again when that shaman does
   hushUntil?: number; // a shaman struck lately cannot raise till then
@@ -97,7 +96,7 @@ export interface Unit {
   meleeRecoveryUntil?: number; // enemy: remains planted after a melee swing
   coveringFoe?: Unit; // nearby ally that intervened while the engaged ally withdrew
   // 장수: who it is, its 공훈, its skill's cooldown, and what its passive and skill leave on those around
-  hk?: HeroKey; merit?: number; hReady?: number;
+  hk?: HeroKey; merit?: number; hReady?: number; hb?: HeroBody; // hb: the hero's own build (HERO_BODY)
   hDef?: number; hTake?: number; hPace?: number; hMove?: number; hEva?: number; // recomputed each step by heroField
   hGuardUntil?: number; hGuardCut?: number; // 방패 함성·도발 일격·철벽: blows taken are cut till then
   hHasteUntil?: number; hHaste?: number; // 전투 함성: strikes quicker till then
@@ -167,10 +166,8 @@ export type BattleEvent =
   | { type: 'relic'; relic: RelicId; id?: number } // a relic does its work at a moment worth showing (on someone, with id)
   | { type: 'fog'; tiles: string[]; last: boolean }
   | { type: 'fogLift' }
-  | { type: 'morale'; level: number } // 사기: 0 steady, 1 흔들림, 2 동요
   | { type: 'land'; grave: number; sail: number } // 북방: a boat sails in to this landing (sail: seconds; 0: it is already there)
   | { type: 'warcry'; id: number } // 북방: a band's square breaks into a charge
-  | { type: 'daze'; id: number } // a leader down: this one stops short
   | { type: 'sealed'; grave: number } // 무덤 봉인: a grave is shut
   | { type: 'shrine'; by: number } // 거점 사수: the dead strike the chapel
   | { type: 'hut'; by: number; hut: number; burnt: boolean } // a blow on a hut; burnt when it falls
@@ -201,7 +198,6 @@ export interface Battle {
   nextId: number;
   relics: Set<RelicId>; // the army's spoils at work in this fight
   dt?: number; // the last step's length
-  morale: number; moraleMax: number; moraleLevel: number; // 사기
   fury: number; // 피 묻은 깃발: allies fallen so far
   drumUntil: number; // 군악대 북: the army quickens until then
   hunt?: boolean; // a skirmish (the title screen): one host each, and both sides seek the other out to the last
@@ -316,7 +312,7 @@ export function startBattle(island: Island, army: Army, seed: number, boss = fal
   const mixRand = rng(seed * 31 + 11); // the huts and a goal's own setup
   const b: Battle = {
     island, n, realm: realmOf(army.route), foeMight: (army.route.chapter > 1 ? FOES.laterMight : 1) * stageMight(hostStage(army.route)) * (FOES.realmMight[realmOf(army.route)] ?? 1), boss, elite: !!elite, captain: kind ? waves[waves.length - 1].length - 1 : -1, waves, tiers, wave: 0, nextWave: BATTLE.firstWave, t: 0, units: [], phase: 'fight', fog: new Set(), fogUntil: Infinity,
-    events: [], won: null, rand: rng(seed), nextId: 1, relics: new Set(army.relics ?? []), fury: 0, drumUntil: 0, morale: 0, moraleMax: 0, moraleLevel: 0,
+    events: [], won: null, rand: rng(seed), nextId: 1, relics: new Set(army.relics ?? []), fury: 0, drumUntil: 0,
   };
   // the army starts together at its camp: the heroes and the soldiers mustered (대기 stays behind); the hurt at CAMPAIGN.injury
   const home = island.camp;
@@ -326,6 +322,8 @@ export function startBattle(island: Island, army: Army, seed: number, boss = fal
     u.perks = new Set(h.perks);
     const def = heroDef(h.id);
     if (def) { u.hk = def.key; u.merit = meritOf(h, rel(b, 'seal')); u.hReady = def.skill.cooldown * 0.35; }
+    const body = heroBody(h.id);
+    if (body) { u.hb = body; u.hp = u.maxHp *= body.hp; }
     if (rel(b, 'cloak')) u.hp = u.maxHp *= 1.15;
   }
   for (const s of army.soldiers.filter((x) => (x.squad ?? 1) > 0)) { const u = addUnit(b, 'ally', s.kind, home, false, s.id, (s.star ? MASTERY.power[s.kind] ?? 1.3 : 1) * (s.hurt ? CAMPAIGN.injury : 1), s.equipment); if (s.hurt) u.wounded = true; if (s.star) { u.star = true; if (u.ammo !== undefined) u.ammo += MASTERY.ammo; } }
@@ -346,7 +344,6 @@ export function startBattle(island: Island, army: Army, seed: number, boss = fal
   for (const u of b.units) if (u.sellsword) u.squad = SELLSWORD_SQUAD; // no card: it keeps by the army by itself
   musterSquads(b);
   for (const u of b.units) if (u.side === 'ally') u.form = 'base'; // … but stands 자유 from then on: the next order keeps the block as it is, not a formation
-  b.morale = b.moraleMax = MORALE.start + (rel(b, 'pennant') ? MORALE.pennant : 0);
   b.tactics = boss ? [] : rollTactics(n, seed, goal ? undefined : mode);
   if (goal) setGoal(b, goal, mixRand);
   else if (mode && !boss && !elite) setMode(b, mode);
@@ -1287,7 +1284,7 @@ export function attack(b: Battle, ids: number[], foe: Unit) {
 }
 
 /** A unit's own walking speed on open ground: its kind's, with its gear. */
-const walkSpeed = (u: Unit) => (UNITS[u.kind].speed * (1 + (u.gearSpeed ?? 0)) + (u.gearSpeedFlat ?? 0)) * (u.raider ? TACTICS.raidSpeed : 1) * (u.form === 'wedge' && u.march ? FORM.wedgeSpeed : 1);
+const walkSpeed = (u: Unit) => (UNITS[u.kind].speed * (u.hb?.speed ?? 1) * (1 + (u.gearSpeed ?? 0)) + (u.gearSpeedFlat ?? 0)) * (u.raider ? TACTICS.raidSpeed : 1) * (u.form === 'wedge' && u.march ? FORM.wedgeSpeed : 1);
 /** 발걸음 맞춤: on, the allies given march together at the pace of the slowest among them; off, each at its own. */
 export function matchPace(b: Battle, ids: number[], on: boolean) {
   const members = b.units.filter((u) => ids.includes(u.id) && alive(u) && u.side === 'ally');
@@ -1355,7 +1352,7 @@ const SHIELDED = (k: UnitKind) => UNITS[k].shield !== undefined;
 const SPEARS = (k: UnitKind) => !!UNITS[k].antiCharge;
 
 const XBOWS = new Set<UnitKind>(['crossbow', 'arbalest', 'repeater', 'paviseGuard', 'heroXbow']);
-const rangeOf = (u: Unit) => UNITS[u.kind].range + (u.star && u.kind === 'swordbow' ? 1 : 0) + (has(u, 'longHaft') ? 0.4 : 0) + (has(u, 'farShot') ? 1.5 : 0) + (u.farBonus ?? 0) + (u.hk === 'rowena' ? pv(u, HF.rowena.range) : 0);
+const rangeOf = (u: Unit) => UNITS[u.kind].range + (u.star && u.kind === 'swordbow' ? 1 : 0) + (has(u, 'longHaft') ? 0.4 : 0) + (has(u, 'farShot') ? 1.5 : 0) + (u.farBonus ?? 0) + (u.hk === 'rowena' ? pv(u, HF.rowena.range) : 0) + (u.hb?.range ?? 0);
 const foesNear = (b: Battle, u: Unit, r: number) => b.units.filter((o) => alive(o) && o.side !== u.side && o.rising <= 0 && d2(u, o) <= r);
 
 /** The next foe behind o, seen from u, within `behind` of it. */
@@ -1392,7 +1389,7 @@ const HF = HERO_FX;
 /** A passive's value (strengthened at 공훈 1), a skill's value (strengthened at 공훈 2). */
 const pv = (u: Unit, v: number | readonly [number, number]) => fx(v, (u.merit ?? 0) >= 1);
 const sv = (u: Unit, v: number | readonly [number, number]) => fx(v, (u.merit ?? 0) >= 2);
-const heroBase = (u: Unit) => UNITS[u.kind].dmg * u.power;
+const heroBase = (u: Unit) => UNITS[u.kind].dmg * u.power * (u.hb?.dmg ?? 1);
 const alliesNear = (b: Battle, u: Unit, r: number) => b.units.filter((x) => alive(x) && x.side === u.side && x.rising <= 0 && d2(x, u) <= r);
 /** Has it stood on the spot this long? */
 const stillFor = (b: Battle, u: Unit, s: number) => b.t - (u.movedAt ?? -99) >= s;
@@ -1635,24 +1632,26 @@ function burning(b: Battle, u: Unit) {
 /** How much faster (or slower) the army's spoils make it walk. */
 /** A soldier's or hero's numbers as they will go into the next fight: gear, 부상, 숙련 and the relics that always hold
  *  (not those that come and go in the fight, like 피의 깃발). For the 편성 card: plain numbers beside these. */
-export function readyStats(relics: readonly RelicId[], kind: UnitKind, o: { hero?: boolean; power?: number; star?: boolean; hurt?: boolean; gear?: EquipmentId } = {}) {
+export function readyStats(relics: readonly RelicId[], kind: UnitKind, o: { hero?: boolean; heroId?: number; power?: number; star?: boolean; hurt?: boolean; gear?: EquipmentId } = {}) {
+  const hb = o.heroId !== undefined ? heroBody(o.heroId) : undefined;
   const st = UNITS[kind], has = (r: RelicId) => relics.includes(r), sold = !o.hero, g: EquipmentStats = o.gear ? EQUIPMENT[o.gear].stats : {};
   let pow = (o.power ?? 1) * (o.star ? MASTERY.power[kind] ?? 1.3 : 1) * (o.hurt ? CAMPAIGN.injury : 1);
   if (o.hero && has('crownHelm')) pow *= 1.2;
   let hp = st.hp * pow * (1 + (g.hp ?? 0)) + (g.hpFlat ?? 0);
+  if (hb) hp *= hb.hp;
   if (o.hero && has('cloak')) hp *= 1.15;
   if (sold && !st.ranged && has('canteen')) hp *= 1.1;
-  let dmg = st.dmg * pow * (1 + (g.dmg ?? 0)) + (g.dmgFlat ?? 0);
+  let dmg = st.dmg * pow * (hb?.dmg ?? 1) * (1 + (g.dmg ?? 0)) + (g.dmgFlat ?? 0);
   if (sold && !st.ranged && has('whetstone')) dmg *= 1.08;
   if (sold && st.antiCharge) dmg *= (has('spearhead') ? 1.12 : 1) * (has('coastFlag') ? 1.2 : 1);
-  let cooldown = Math.max(0.25, st.cooldown * (1 - (g.cooldown ?? 0)) - (g.cooldownFlat ?? 0));
+  let cooldown = Math.max(0.25, st.cooldown * (hb?.cooldown ?? 1) * (1 - (g.cooldown ?? 0)) - (g.cooldownFlat ?? 0));
   if (sold && st.ranged && has('arrows')) cooldown *= 0.9;
   if (sold && XBOWS.has(kind) && has('crank')) cooldown *= 0.85;
-  let speed = st.speed * (1 + (g.speed ?? 0)) + (g.speedFlat ?? 0);
+  let speed = st.speed * (hb?.speed ?? 1) * (1 + (g.speed ?? 0)) + (g.speedFlat ?? 0);
   if (has('boots')) speed *= 1.08;
   if (sold && st.origin === 'forest' && has('feather')) speed *= 1.15;
   if (sold && !st.ranged && has('mail')) speed *= 0.85;
-  return { hp, dmg, cooldown, speed, def: (st.def ?? 0) + (g.def ?? 0) + (o.star ? MASTERY.def : 0), eva: (st.eva ?? 0) + (g.eva ?? 0) };
+  return { hp, dmg, cooldown, speed, def: (st.def ?? 0) + (g.def ?? 0) + (o.star ? MASTERY.def : 0) + (hb?.def ?? 0), eva: (st.eva ?? 0) + (g.eva ?? 0) + (hb?.eva ?? 0), range: st.range + (hb?.range ?? 0) };
 }
 
 function relicPace(b: Battle, u: Unit) {
@@ -1949,11 +1948,6 @@ function act(b: Battle, u: Unit, dt: number) {
   // A drawn sword fights the nearest close threat; explicit attack and move orders still take priority.
   if (citadelNear && (u.citadelSword || u.citadelSwap?.toSword) && !u.target && !(u.march && !u.amove)) u.foe = citadelNear;
 
-  // 동요: a soldier badly hurt falls back to the camp, unless it has been told where to go
-  if (soldier(u) && u.side === 'ally' && !UNITS[u.kind].ranged && !UNITS[u.kind].mounted && fear(b, u) >= 2 && u.hp < u.maxHp * MORALE.breakHp && !u.target && !u.march) {
-    u.foe = null;
-    return moveTo(b, u, toWorld(b.island.camp), dt);
-  }
   if (UNITS[u.kind].mounted && UNITS[u.kind].ranged && !u.home && !u.hold && !u.march && (u.side === 'enemy' || b.hunt || u.prisoner)) {
     const near = nearestActiveEnemy(b,u);
     if (near) {
@@ -1978,18 +1972,22 @@ function act(b: Battle, u: Unit, dt: number) {
     else {
       u.foe = t;
       if (inReach(u, t, b)) return strike(b, u, t);
+      ridingShot(b, u);
       return moveTo(b, u, flankAim(b, u, t), dt);
     }
   }
   // 어택 땅: a foe met on the way is fought like any other; once none is left the march goes on
-  if (u.side === 'ally' && u.march && !(u.amove && u.foe && alive(u.foe))) {
+  // 궁기병: rides on with the march, an attack-move included, and shoots whatever comes in reach as it goes
+  const rideShoot = movingShooter(u);
+  if (u.side === 'ally' && u.march && (rideShoot || !(u.amove && u.foe && alive(u.foe)))) {
     if (d2(u, u.post!) < 0.3) {
       if (u.patrol) { const back = u.patrol; u.patrol = { x: u.post!.x, z: u.post!.z }; u.post = back; } // 순찰: turn back for the other end
       else { u.march = u.amove = false; if (u.lineFace !== undefined) { u.facing = u.lineFace; u.lineFace = undefined; } } // 선 대형: arrived, it turns to face the way the line was drawn
     }
-    else { // a direct move is a retreat/relocation, never interrupted by an automatic attack
+    else { // a direct move is a retreat/relocation, never interrupted by an automatic attack (a mounted archer shoots as it rides)
       u.foe = null;
       u.halt = 0;
+      if (rideShoot) ridingShot(b, u);
       return moveTo(b, u, u.post!, dt);
     }
   }
@@ -2400,6 +2398,63 @@ function straightWay(b: Battle, u: Unit, p: { x: number; z: number }) {
   return true;
 }
 
+/** The way a unit will walk to a point, as the order line shows it: moveTo's own steering played forward on empty ground
+ *  (straight at the goal when it can be walked straight, else at the farthest tile of the path in sight, looked at again
+ *  every PATH.recheck), so the line drawn is the line walked, bar shoving and stepping round trees. */
+export function plannedWay(b: Battle, u: Unit, to: { x: number; z: number }): { x: number; z: number }[] {
+  const goal = tileAt(b, to.x, to.z);
+  const me = { x: u.x, z: u.z, tile: u.tile } as Unit;
+  const out = [{ x: u.x, z: u.z }];
+  if (!goal) return [...out, { x: to.x, z: to.z }];
+  const path = goal === me.tile || linked(me.tile, goal) ? [] : walk(b.island, me.tile, (t) => t === goal) ?? [];
+  const dt = 0.05, v = walkSpeed(u) * dt;
+  let aim = to;
+  for (let t = 0; t < 120 && d2(me, to) > 0.05; t += dt) {
+    while (path.length && path[0] === me.tile) path.shift();
+    if (Math.round(t / dt) % Math.round(PATH.recheck / dt) === 0) { // look again, as moveTo does
+      aim = to;
+      if (goal !== me.tile && !linked(me.tile, goal) && path.length && !straightWay(b, me, to)) {
+        let far: Tile | undefined;
+        for (let i = Math.min(path.length, PATH.look) - 1; !far && i >= 1; i--) if (straightWay(b, me, toWorld(path[i]))) far = path[i];
+        far ??= path[0];
+        aim = toWorld(far);
+        if (far === path[0]) for (let f = 0.1; f < 1; f += 0.1) { // round a cliff corner: via its own tile's centre
+          const px = me.x + (aim.x - me.x) * f, pz = me.z + (aim.z - me.z) * f, probe = tileAt(b, px, pz);
+          if ((probe !== me.tile && probe !== far) || !clearOfCliffs(b, probe!, px, pz)) { aim = toWorld(me.tile); break; }
+        }
+      }
+      const last = out[out.length - 1];
+      if (Math.hypot(me.x - last.x, me.z - last.z) > 0.02) out.push({ x: me.x, z: me.z });
+    }
+    const d = d2(me, aim);
+    if (d < 1e-4) { aim = to; continue; }
+    const k = Math.min(1, v / d), nx = me.x + (aim.x - me.x) * k, nz = me.z + (aim.z - me.z) * k, nt = tileAt(b, nx, nz);
+    if (!nt) break;
+    me.x = nx; me.z = nz; me.tile = nt;
+  }
+  out.push({ x: to.x, z: to.z });
+  // keep only the corners
+  return out.filter((p, i) => i === 0 || i === out.length - 1 || (() => {
+    const a = out[i - 1], c = out[i + 1], cross = (p.x - a.x) * (c.z - p.z) - (p.z - a.z) * (c.x - p.x);
+    return Math.abs(cross) > 0.004;
+  })());
+}
+
+/** 무빙 샷: the army's mounted archers loose from the saddle without stopping. */
+const movingShooter = (u: Unit) => u.side === 'ally' && !u.hero && !!UNITS[u.kind].mounted && !!UNITS[u.kind].ranged && UNITS[u.kind].ammo === undefined;
+function ridingShot(b: Battle, u: Unit) {
+  if (!movingShooter(u)) return;
+  let mark = u.target && alive(u.target) && shooting(u, u.target) && d2(u, u.target) <= bowReach(u, u.target) && sight(b, u, u.target) ? u.target : null;
+  if (!mark) for (const o of b.units) {
+    if (!alive(o) || o.side === u.side || o.rising > 0 || !shooting(u, o)) continue;
+    if (d2(u, o) <= bowReach(u, o) && sight(b, u, o) && (!mark || d2(u, o) < d2(u, mark))) mark = o;
+  }
+  if (!mark) return;
+  const facing = u.facing;
+  strike(b, u, mark);
+  u.facing = facing; // it keeps riding the way it was going; the bow turns, not the horse
+}
+
 function moveTo(b: Battle, u: Unit, to: { x: number; z: number }, dt: number) {
   // Only voluntary enemy walking is paused; stagger, knockback and allied orders still work.
   if (u.side === 'enemy' && !u.flee && (u.meleeRecoveryUntil ?? 0) > b.t) return;
@@ -2727,14 +2782,14 @@ export function hitChance(b: Battle, u: Unit, o: Unit, shoot: boolean) {
   let eva = (ot.eva ?? 0) + (o.gearEva ?? 0);
   if ((ot.mounted || ot.charge) && b.t - (o.movedAt ?? -1) < 0.2) eva += BATTLE.moveEva;
   if (ot.rage && o.hp < o.maxHp * 0.5) eva += 15; // 분노
-  eva += o.hEva ?? 0; // 숲의 눈, 모래바람
+  eva += (o.hEva ?? 0) + (o.hb?.eva ?? 0); // 숲의 눈, 모래바람; the hero's own build
   return Math.max(BATTLE.minHit, acc - eva);
 }
 
 /** 방어력 of a unit: the dead in armour grow thicker with their tier; a general that threw its shield away has none. */
 export function defOf(o: Unit) {
   if (o.gen?.raged) return 0;
-  return (UNITS[o.kind].def ?? 0) + (o.gearDef ?? 0) + (o.star ? MASTERY.def : 0) + (o.hDef ?? 0);
+  return (UNITS[o.kind].def ?? 0) + (o.gearDef ?? 0) + (o.star ? MASTERY.def : 0) + (o.hDef ?? 0) + (o.hb?.def ?? 0);
 }
 
 const DRAW_BOW_KINDS = new Set<UnitKind>(['hunter','longbow','marksman','swordbow','horseArcher','heroBow','archerSkel','bowSkel','wraithArcher']);
@@ -2761,7 +2816,7 @@ function strike(b: Battle, u: Unit, o: Unit) {
   if (u.side === 'enemy' && !shoot) u.meleeRecoveryUntil = b.t + BATTLE.meleeRecovery;
   const blow = !shoot && st.melee ? st.melee : st; // a thrower or archer fighting hand to hand
   if (shoot && has(u, 'burst') && fire(b, u, 'burst')) u.burstUntil = b.t + 5;
-  u.cd = Math.max(0.25, blow.cooldown * (1 - (u.gearCooldown ?? 0)) - (u.gearCooldownFlat ?? 0)) * (0.9 + b.rand() * 0.2) * pace(b, u, shoot);
+  u.cd = Math.max(0.25, blow.cooldown * (u.hb?.cooldown ?? 1) * (1 - (u.gearCooldown ?? 0)) - (u.gearCooldownFlat ?? 0)) * (0.9 + b.rand() * 0.2) * pace(b, u, shoot);
   const special = shoot && u.hShot ? u.hShot : null; // 불화살·관통 볼트·일제 장전: loosed with this shot
   if (special) u.hShot = undefined;
   const firstShot = shoot && u.hk === 'rothan' && u.firstShotWave !== b.wave; // 첫 발
@@ -2775,7 +2830,7 @@ function strike(b: Battle, u: Unit, o: Unit) {
   const shotEvent: Extract<BattleEvent, { type: 'shoot' }> | null = shoot ? { type: 'shoot', id: u.id, target: o.id, ...(flame ? { fire: true } : {}) } : null;
   b.events.push(shotEvent ?? { type: 'attack', id: u.id, target: o.id, ...(mountedImpact ? {charge: true} : {}) });
   if (shoot && u.ammo !== undefined) u.ammo = Math.max(0, u.ammo - 1);
-  let dmg = (u.power * blow.dmg + (u.gearDmgFlat ?? 0)) * (1 + Math.max(0, u.tile.h - o.tile.h) * BATTLE.heightDmg * (shoot && u.highShot ? 2 : 1)) * might(b, u, shoot);
+  let dmg = (u.power * blow.dmg * (u.hb?.dmg ?? 1) + (u.gearDmgFlat ?? 0)) * (1 + Math.max(0, u.tile.h - o.tile.h) * BATTLE.heightDmg * (shoot && u.highShot ? 2 : 1)) * might(b, u, shoot);
   if (!shoot && has(u, 'longHaft') && u.lastHit !== o.id) dmg *= 2;
   if (!shoot && u.form === 'wedge' && u.lastHit !== o.id) dmg *= FORM.wedgeHit; // 돌파: the wedge's first blow on each foe
   u.lastHit = o.id;
@@ -2878,7 +2933,6 @@ function strike(b: Battle, u: Unit, o: Unit) {
 /** How much faster than its kind's pace it strikes now (multiplier on the cooldown). */
 function pace(b: Battle, u: Unit, shoot: boolean) {
   let m = 1;
-  if (u.side === 'ally' && fear(b, u) >= 1) m *= MORALE.shakenPace; // 흔들림
   if (shoot && has(u, 'rapid')) m *= 0.67;
   if (!shoot && has(u, 'wideSweep')) m *= 1.15; // a wider swing takes longer
   if (u.side === 'ally' && XBOWS.has(u.kind) && aura(b, u, 'quickLoad', 6)) m *= 0.8;
@@ -2912,7 +2966,7 @@ function might(b: Battle, u: Unit, shoot: boolean) {
 
 // ---------- the general ----------
 const BOSSES = new Set<UnitKind>(['general', ...(Object.keys(BOSS_KITS) as UnitKind[])]);
-const genEvent = (b: Battle, u: Unit, move: GeneralMove) => { if (move === 'charge') shake(b, MORALE.charge); b.events.push({ type: 'boss', id: u.id, move, facing: u.facing }); };
+const genEvent = (b: Battle, u: Unit, move: GeneralMove) => { b.events.push({ type: 'boss', id: u.id, move, facing: u.facing }); };
 const spearman = (b: Battle, x: Unit) => UNITS[x.kind].antiCharge || !!x.braced || (x.hBraceUntil ?? 0) > b.t || (x.side === 'ally' && !UNITS[x.kind].ranged && aura(b, x, 'spearLine', 6));
 
 /** The general's own moves, before its ordinary fighting. True while a move holds it (it does nothing else). */
@@ -3148,7 +3202,6 @@ export function hurt(b: Battle, o: Unit, dmg: number, by: Unit, ranged: boolean,
   dmg *= (o.hTake ?? 1) * ((o.hGuardUntil ?? 0) > b.t ? 1 - (o.hGuardCut ?? 0) : 1); // 성문지기, 방패 함성, 도발 일격, 철벽, 광전
   if (ranged && o.hk === 'marcel') dmg *= 1 - pv(o, HF.marcel.arrowCut);
   if (ranged && o.hk === 'odo' && stillFor(b, o, 0.6)) dmg *= 1 - HF.odo.arrowCut;
-  if ((o.dazeUntil ?? 0) > b.t) dmg *= MORALE.dazeTake; // 멈칫
   if (soldier(o)) { // the army's spoils that guard its soldiers
     if (ot.shield !== undefined) dmg *= (rel(b, 'strap') ? 0.9 : 1) * (rel(b, 'clanShield') ? 0.8 : 1);
     if (!ot.ranged && rel(b, 'mail')) dmg *= 0.8;
@@ -3224,36 +3277,10 @@ export function hurt(b: Battle, o: Unit, dmg: number, by: Unit, ranged: boolean,
   }
 }
 
-/** 사기 and 붕괴: what a fall does to the hearts on both sides. */
+/** A fall: a leader's band breaks its march when its leader goes down. */
 function fell(b: Battle, o: Unit, by: Unit) {
-  if (o.side === 'ally') { if (!o.summoned) shake(b, o.hero ? MORALE.heroFalls : MORALE.soldierFalls); return; } // a raised body falling again is no loss
-  if (by.side !== 'ally') return;
-  const big = o.gen || o.captain, lead = o.leader || o.kind === 'shaman';
-  if (big) shake(b, MORALE.bossKill + (rel(b, 'trophy') ? MORALE.trophy : 0));
-  else if (lead) shake(b, MORALE.leaderKill + (rel(b, 'trophy') ? MORALE.trophy : 0));
-  else if (by.hero) shake(b, MORALE.heroKill);
-  // the dead falter: those of a leader's wave close by, or all of them when a captain falls
-  if (o.leader && o.band!==undefined) breakBand(b,o.band);
-  if (o.leader || o.captain)
-    for (const u of b.units) if (alive(u) && u.side === 'enemy' && !u.gen && !u.captain && u.rising <= 0 && (o.captain || (u.wave === o.wave && d2(u, o) <= MORALE.dazeReach))) {
-      u.stun = Math.max(u.stun, MORALE.daze);
-      u.dazeUntil = b.t + MORALE.daze;
-      b.events.push({ type: 'daze', id: u.id });
-    }
-}
-
-/** Move the army's 사기 (losses weigh less with the 기도서), and say when it crosses a line. */
-function shake(b: Battle, by: number) {
-  if (by < 0 && rel(b, 'psalter')) by *= MORALE.psalter;
-  b.morale = Math.max(0, Math.min(b.moraleMax, b.morale + by));
-  const level = b.morale <= MORALE.breaking ? 2 : b.morale <= MORALE.shaken ? 1 : 0;
-  if (level !== b.moraleLevel) { b.moraleLevel = level; b.events.push({ type: 'morale', level }); }
-}
-
-/** How hard the 사기 bites on one soldier: 0 not at all, 1 흔들림, 2 동요 (a step less near a hero; heroes never). */
-export function fear(b: Battle, u: Unit) {
-  if (u.hero || u.side !== 'ally' || !b.moraleLevel) return 0;
-  return Math.max(0, b.moraleLevel - (b.units.some((h) => h.hero && alive(h) && h.side === 'ally' && d2(h, u) <= MORALE.heroReach) ? 1 : 0));
+  if (o.side === 'ally' || by.side !== 'ally') return;
+  if (o.leader && o.band !== undefined) breakBand(b, o.band);
 }
 
 /** Set the 진형 of some allies, and have them form it up where they stand now. */
