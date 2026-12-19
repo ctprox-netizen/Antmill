@@ -1434,8 +1434,8 @@ const ART_READY = new Set<string>(['armory', 'refugees', 'chapel', 'wreck', 'bur
 const REALM_ART: Partial<Record<Realm, Record<string, string>>> = {
   north: { 'village-coast': '-north', 'village-mountain': '-north', 'village-forest': '-north', 'camp-night': '-north', 'trader-stall': '-north' },
   south: { 'village-coast': 'village-forest-south', 'village-mountain': '-south', 'village-forest': '-south', 'camp-night': '-south', 'trader-stall': '-south' },
-  white: { 'village-coast': '-west', 'village-mountain': 'village-coast-west', 'village-forest': '-west', 'trader-stall': '-west' },
-  west: { 'village-coast': '-west', 'village-mountain': 'village-coast-west', 'village-forest': '-west', 'trader-stall': '-west' },
+  white: { 'village-coast': 'village-white', 'village-mountain': 'village-white', 'village-forest': 'village-white', 'camp-night': '-white', 'trader-stall': '-white' }, // 백십자: 알프스 산간 마을·야영·행상인
+  west: { 'village-coast': '-west', 'village-mountain': 'village-coast-west', 'village-forest': '-west', 'camp-night': '-west', 'trader-stall': '-west' },
 };
 const realmArt = (base: string) => { const v = REALM_ART[realmOf(army.route)]?.[base] ?? ''; return v.startsWith('-') || !v ? base + v : v; };
 const eliteName = (e: EliteKind) => ELITES[e].name;
