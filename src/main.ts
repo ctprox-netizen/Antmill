@@ -2575,8 +2575,8 @@ function renderCards() {
     return c;
   };
   buildFormBar();
-  const prison = battle.prisonerBench?.length || battle.prisonersCalled ? [el('button', { className: 'uc hold-btn prison-btn', id: 'prison-btn', title: '포로 부대 호출: 적이 들어오는 길로 등장해 스스로 진형을 갖춰 전진합니다 (전투 시작 30초 후부터, 한 전투에 한 번)',
-    onclick: () => { const n = callPrisoners(battle); if (n) { sfx.ui('tab'); toast(`포로 ${n}명 투입`); } } }, el('b', { className: 'fi' }, '⛓'), el('span', { className: 'nm' }, '노예'), el('small', {}, ''))] : [];
+  const prison = battle.prisonerBench?.length || battle.prisonersCalled ? [el('button', { className: 'uc hold-btn prison-btn', id: 'prison-btn', title: '포로 부대 호출 (R): 아군 쪽에서 등장해 스스로 진형을 갖춰 전진합니다 (전투 시작 30초 후부터, 한 전투에 한 번)',
+    onclick: () => callPrisonerSquad() }, el('b', { className: 'fi' }, '⛓'), el('span', { className: 'nm' }, '노예'), el('small', {}, ''))] : [];
   $('stance').replaceChildren(...prison,
     el('button', { className: 'uc form-btn', id: 'form-btn', onclick: () => formMenu() }, el('b', { className: 'fi' }, '◇'), el('span', { className: 'nm' }, '진형'), el('small', {}, '고른 유닛')),
     el('button', { className: 'uc hold-btn', id: 'hold-btn', onclick: () => toggleHold() }, el('b', { className: 'fi' }, '⛨'), el('span', { className: 'nm' }, '위치 사수'), el('small', {}, '꺼짐')),
@@ -3502,6 +3502,11 @@ function togglePace() {
   updateHud();
   toast(paceOn ? '발걸음 맞춤 켜짐: 이동 명령마다 가장 느린 병사에 맞춤' : '발걸음 맞춤 꺼짐');
 }
+/** 포로 부대 호출: the 노예 button and the R key share it. The wait and the once-a-fight limit live in callPrisoners. */
+function callPrisonerSquad() {
+  const n = callPrisoners(battle);
+  if (n) { sfx.ui('tab'); toast(`포로 ${n}명 투입`); }
+}
 function toggleHold() {
   const ids = battle.units.filter((u) => view.selected.has(u.id) && !u.fallen && u.side === 'ally').map((u) => u.id);
   if (!ids.length) { sfx.ui('error'); toast('먼저 아군을 고르세요'); return; }
@@ -3633,6 +3638,7 @@ addEventListener('keydown', (e) => {
   else if (k === 't') { terrainAidInput.checked = !terrainAidInput.checked; terrainAidInput.onchange?.(e); }
   else if (k === 'h') toggleHold();
   else if (k === 'g') togglePace();
+  else if (k === 'r' && !e.ctrlKey && !e.metaKey && !e.altKey) callPrisonerSquad();
   else if (k === 'l' && !lockBtn.hidden) lockBtn.click(); // 마우스 가두기 (전체화면 + 잠금) 켜기/끄기
   else if (k === '+' || k === '=') view.zoom(1.12);
   else if (k === '-' || k === '_') view.zoom(1 / 1.12);
