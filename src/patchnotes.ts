@@ -2,6 +2,9 @@
 export interface PatchNote { v: string; d: string; items: string[] } // d: the day it shipped (KST, YYYY-MM-DD): the notes are tabbed by day
 
 export const PATCH_NOTES: PatchNote[] = [
+  { v: '0.186.2', d: '2026-12-19', items: [
+    '포로 부대 호출 단축키 추가: 전투 중 R 키로도 노예 부대를 투입할 수 있습니다. 전투 단축키 안내에도 표시됩니다.',
+  ] },
   { v: '0.186.1', d: '2026-12-19', items: [
     '포로 부대 출전 상한 하향: 1장 4명, 2장 6명, 3장 8명, 4장 10명으로 변경.',
     '노예 버튼에 대기시간 추가: 전투 시작 30초 후부터 호출 가능, 버튼에 남은 시간 표시.',
