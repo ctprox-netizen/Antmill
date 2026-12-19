@@ -955,7 +955,7 @@ export const PRISON_SQUAD = 10;
 /** 포로 징집: call the formed prisoners in, the way the foe comes onto this ground (out of a grave, off a boat, or walking
  *  in out of the mist), at the entry nearest the army. Once a fight; the number called. */
 export function callPrisoners(b: Battle): number {
-  if (b.prisonersCalled || !b.prisonerBench?.length || b.phase === 'over') return 0;
+  if (b.prisonersCalled || !b.prisonerBench?.length || b.phase === 'over' || b.t < PRISONER.callAfter) return 0;
   // our side of the field: a spot behind the camp, away from where the foe comes in
   const camp = b.island.camp, c = toWorld(camp), graves = b.island.graves;
   const gx = graves.reduce((a, g) => a + toWorld(g).x, 0) / (graves.length || 1), gz = graves.reduce((a, g) => a + toWorld(g).z, 0) / (graves.length || 1);

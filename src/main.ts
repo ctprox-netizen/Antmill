@@ -2575,7 +2575,7 @@ function renderCards() {
     return c;
   };
   buildFormBar();
-  const prison = battle.prisonerBench?.length || battle.prisonersCalled ? [el('button', { className: 'uc hold-btn prison-btn', id: 'prison-btn', title: '포로 부대 호출: 적이 들어오는 길로 등장해 스스로 진형을 갖춰 전진합니다 (한 전투에 한 번)',
+  const prison = battle.prisonerBench?.length || battle.prisonersCalled ? [el('button', { className: 'uc hold-btn prison-btn', id: 'prison-btn', title: '포로 부대 호출: 적이 들어오는 길로 등장해 스스로 진형을 갖춰 전진합니다 (전투 시작 30초 후부터, 한 전투에 한 번)',
     onclick: () => { const n = callPrisoners(battle); if (n) { sfx.ui('tab'); toast(`포로 ${n}명 투입`); } } }, el('b', { className: 'fi' }, '⛓'), el('span', { className: 'nm' }, '노예'), el('small', {}, ''))] : [];
   $('stance').replaceChildren(...prison,
     el('button', { className: 'uc form-btn', id: 'form-btn', onclick: () => formMenu() }, el('b', { className: 'fi' }, '◇'), el('span', { className: 'nm' }, '진형'), el('small', {}, '고른 유닛')),
@@ -2651,7 +2651,7 @@ function updateHud() {
   }
   const alive = b.units.filter((u) => u.side === 'ally' && !u.fallen && !selfSteered(u)).length;
   const pb = document.getElementById('prison-btn');
-  if (pb) { pb.classList.toggle('off', !!b.prisonersCalled); pb.querySelector('small')!.textContent = b.prisonersCalled ? `${b.units.filter((u) => u.prisoner && !u.fallen).length}명 전투 중` : `${b.prisonerBench?.length ?? 0}명 대기`; }
+  if (pb) { const wait = Math.ceil(PRISONER.callAfter - b.t); pb.classList.toggle('off', !!b.prisonersCalled || wait > 0); pb.querySelector('small')!.textContent = !b.prisonersCalled && wait > 0 ? `${wait}초 후` : b.prisonersCalled ? `${b.units.filter((u) => u.prisoner && !u.fallen).length}명 전투 중` : `${b.prisonerBench?.length ?? 0}명 대기`; }
   const pickedHeroes = b.units.filter((u) => u.hero && !u.fallen && u.side === 'ally' && view.selected.has(u.id)).length;
   $('sel-count').textContent = view.selected.size ? `${view.selected.size}명 (${pickedHeroes}장수)` : `${alive}명`;
   $('cards').querySelector('.all')?.setAttribute('aria-pressed', String(alive > 0 && view.selected.size === alive));

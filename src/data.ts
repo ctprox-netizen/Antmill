@@ -929,7 +929,8 @@ export const CONTRACT = { cover: 7, follow: 2.5, rethink: 1 };
 /** 포로 징집: the chance a felled foe of the scouted host joins after the fight, and how many may go out / be kept, by chapter. */
 export const PRISONER = {
   chance: 0.05,
-  caps: (chapter: number) => ({ muster: 3 + 3 * Math.max(1, chapter), army: 6 + 6 * Math.max(1, chapter) }), // 6·12, 9·18, 12·24, 15·30
+  caps: (chapter: number) => ({ muster: 2 + 2 * Math.max(1, chapter), army: 6 + 6 * Math.max(1, chapter) }), // 4·12, 6·18, 8·24, 10·30
+  callAfter: 30, // seconds into a fight before the 포로 부대 may be called
   rethink: 1.5, // seconds between the squad's fresh advance orders
   battleXp: 5, // every prisoner learns this much at the end of every fight, whatever it did
   xp: [20, 40, 100, 160, 220], // a prisoner's climb: husk → root, root → a line, then up the line (or a special's 등급), by the step it is on

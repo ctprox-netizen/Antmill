@@ -9,8 +9,8 @@ import { toWorld } from './hex.ts';
 const won = (felled: BattleResult['felled']): BattleResult => ({ won: true, kills: new Map(), xp: new Map(), heroKills: new Map(), fallen: [], fallenHeroes: [], felled });
 const prisonArmy = (): Army => { const a = newArmy(1, ['conscript'], 7); a.perk = 'prisoners'; a.prisoners = []; return a; };
 
-test('prisoner caps grow by chapter: 6·12, 9·18, 12·24, 15·30', () => {
-  assert.deepEqual([1, 2, 3, 4].map(PRISONER.caps), [{ muster: 6, army: 12 }, { muster: 9, army: 18 }, { muster: 12, army: 24 }, { muster: 15, army: 30 }]);
+test('prisoner caps grow by chapter: 4·12, 6·18, 8·24, 10·30', () => {
+  assert.deepEqual([1, 2, 3, 4].map(PRISONER.caps), [{ muster: 4, army: 12 }, { muster: 6, army: 18 }, { muster: 8, army: 24 }, { muster: 10, army: 30 }]);
 });
 
 test('without the perk nothing is captured; with it about one in twenty of the felled joins, up to the cap', () => {
@@ -51,6 +51,8 @@ test('the 포로 부대 is called once, enters on our side, cannot be ordered an
   a.prisoners = [{ id: 900, kind: 'skeleton', tier: 1, xp: 0, squad: 1 }, { id: 901, kind: 'spearSkel', tier: 1, xp: 0, squad: 1 }, { id: 902, kind: 'skeleton', tier: 1, xp: 0, squad: 0 }];
   const b = startBattle(makeIsland(5), a, 5);
   assert.equal(b.prisonerBench!.length, 2, 'only those formed');
+  assert.equal(callPrisoners(b), 0, 'not before the wait is up');
+  b.t = PRISONER.callAfter;
   assert.equal(callPrisoners(b), 2);
   assert.equal(callPrisoners(b), 0, 'once a fight');
   const men = b.units.filter((u) => u.prisoner);
@@ -94,7 +96,7 @@ test('a captured herald quickens the army near it, and never the foe', () => {
   b.nextWave = 0; step(b, 0.05); step(b, 0.05);
   const foe = b.units.find((u) => u.side === 'enemy')!;
   const before = [paceFor(b, me), paceFor(b, foe)];
-  callPrisoners(b);
+  b.t = PRISONER.callAfter; callPrisoners(b);
   const drummer = b.units.find((u) => u.prisoner)!; drummer.rising = 0;
   me.x = foe.x = drummer.x; me.z = foe.z = drummer.z;
   assert.ok(paceFor(b, me) < before[0], 'our soldier strikes faster beside the captured drummer');
@@ -112,7 +114,7 @@ test('a body raised by a captured shaman is one use: it steers itself, earns not
   const a = prisonArmy();
   a.prisoners = [{ id: 900, kind: 'shaman', tier: 1, xp: 0, squad: 1 }];
   const b = startBattle(makeIsland(5), a, 5);
-  callPrisoners(b);
+  b.t = PRISONER.callAfter; callPrisoners(b);
   const shaman = b.units.find((u) => u.prisoner)!; shaman.rising = 0;
   const soldier = b.units.find((u) => u.side === 'ally' && !u.hero && !u.prisoner)!;
   soldier.x = shaman.x; soldier.z = shaman.z;
