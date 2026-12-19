@@ -2,7 +2,7 @@
 import qrcode from 'qrcode-generator';
 import { registerSW } from 'virtual:pwa-register';
 import { PATCH_NOTES } from './patchnotes';
-import { rewardMul, RUN_PERKS, RUN_PERK_LIST, PRISONER, type RunPerk, codexOriginOrder, codexRealmOrder, realmsForChapter, inlandRealm, BOSS_MOVES, isHouse, houseOf, bossKit, FOE_KIT, FOE_TREES, foePower, treeKind, foeRealm as kindRealm, type Realm, GENERAL, JARL, HERO_LOOKS, BATTLE, COUNTERS, SHORT, type GoalKind, type EliteKind, CAMP, CAMPAIGN, HUTS, ELITES, EVENTS, FORMATIONS, FORMATION_LIST, FORMATION_KEYS, GOALS, GOAL, MODES, MORALE, REP, type Formation, type Origin, FIELDS, FIELD_LIST, musterFor, foeTiers, lineup, HERO_LEVEL, FOES, ORIGINS, PEOPLES, capsAt, growthStep, PERKS, PERK_LEVELS, HERO_PERKS, PROMOTIONS, REALMS, RELICS, RELIC_DROP, RELIC_LIST, ROUTE, UNITS, MASTERY, finalKind, promoteCost, type Field, type Perk, type RelicId, type UnitKind } from './data.ts';
+import { rewardMul, RUN_PERKS, RUN_PERK_LIST, PRISONER, type RunPerk, codexOriginOrder, codexRealmOrder, realmsForChapter, inlandRealm, BOSS_MOVES, isHouse, houseOf, bossKit, FOE_KIT, FOE_TREES, foePower, treeKind, foeRealm as kindRealm, type Realm, GENERAL, JARL, HERO_LOOKS, BATTLE, COUNTERS, SHORT, type GoalKind, type EliteKind, type BattleMode, CAMP, CAMPAIGN, HUTS, ELITES, EVENTS, FORMATIONS, FORMATION_LIST, FORMATION_KEYS, GOALS, GOAL, MODES, MORALE, REP, type Formation, type Origin, FIELDS, FIELD_LIST, musterFor, foeTiers, lineup, HERO_LEVEL, FOES, ORIGINS, PEOPLES, capsAt, growthStep, PERKS, PERK_LEVELS, HERO_PERKS, PROMOTIONS, REALMS, RELICS, RELIC_DROP, RELIC_LIST, ROUTE, UNITS, MASTERY, finalKind, promoteCost, type Field, type Perk, type RelicId, type UnitKind } from './data.ts';
 import { makeContinentalBattlefield, makeIsland } from './island.ts';
 import {
   HERO_POOL, campaignWon, canHire, heroPower, heroesLeft, hire, joinHero, learn, newArmy, nextChapter, perkChoice, promote, promotions, nextXp, randomBand, soldierLabel,
@@ -1400,6 +1400,24 @@ $('go').onclick = async () => {
 
 // ---------- the route map ----------
 const MAP_ART = `${import.meta.env.BASE_URL}assets/map/`;
+/** 지도 칸 그림 중 세력 전용본이 있는 것 (assets/map/<그림>-<세력>.webp). 없는 칸은 1장 그림을 쓴다. */
+const REALM_MAP_ART: Partial<Record<Realm, Set<string>>> = {
+  north: new Set(['landing', 'battle', 'elite', 'boss', 'event', 'goal-seal', 'goal-hunt', 'goal-hold']),
+  south: new Set(['battle']),
+};
+/** 전투 유형·목표·진형 아이콘 (assets/ui): 예전의 글자 기호(⚑ ⛟ ▣ …) 대신 그린 그림 */
+const UI_ART = `${import.meta.env.BASE_URL}assets/ui/`;
+const modeArt = (m: BattleMode) => `${UI_ART}mode-${m}.webp`;
+const goalArt = (g: GoalKind) => `${UI_ART}goal-${g}.webp`;
+const formArt = (f: Formation) => `${UI_ART}form-${f === 'wideSquare' ? 'wide' : f}.webp`;
+const formPic = (f: Formation) => el('img', { className: 'form-pic', src: formArt(f), alt: FORMATIONS[f].name, draggable: false });
+/** A formation picture in place of its old symbol; kept as is while the formation does not change (redrawn every frame). */
+function showForm(node: Element, f: Formation | null, fallback = '') {
+  const key = f ?? `-${fallback}`;
+  if ((node as HTMLElement).dataset.form === key) return;
+  (node as HTMLElement).dataset.form = key;
+  node.replaceChildren(...(f ? [formPic(f)] : fallback ? [fallback] : []));
+}
 const CHAPTER_NAMES = ['안개 낀 군도', '잿빛 해협', '마지막 성채'];
 // the chapter's realm names its ground, its goals, its elites and its chief
 /** Every realm's boss. */
@@ -1548,11 +1566,11 @@ function drawMap() {
     const art = firstLanding ? (inlandRealm(realmOf(r))?'battle':'landing') : p.type === 'boss' ? 'boss' : p.goal ? `goal-${p.goal}` : p.type === 'village' ? `village-${p.origin}`
       : p.event === 'merchant' || p.event === 'ruins' ? p.event : p.type === 'event' ? 'event' : p.type === 'goal' ? 'battle' : p.type;
     // 북방: its own pictures for the fights, the meetings and the landing
-    const artFile = realmOf(r) === 'north' && (/^(landing|boss|goal-|event$|battle$|elite$)/.test(art)) ? `${art}-north` : art; // the south and west have no coin pictures of their own yet: the first chapter's
+    const artFile = REALM_MAP_ART[realmOf(r)]?.has(art) ? `${art}-${realmOf(r)}` : art; // a realm's own coin picture where it has one, else the first chapter's
     const side = p.type === 'boss' ? rad * 1.5 : (rad - 4 * big) * 1.44; // inside the coin's face, not over its rim
     const picture = `<image class="map-art" href="${MAP_ART}${artFile}.webp" x="${(x - side / 2).toFixed(1)}" y="${(y - side / 2).toFixed(1)}" width="${side.toFixed(1)}" height="${side.toFixed(1)}"/>`;
     // 전투 유형: a small gold badge with its mark at the coin's upper right
-    const badge = p.mode && !been ? `<g class="mode-badge"><circle cx="${(x + rad * 0.66).toFixed(1)}" cy="${(y - rad * 0.6).toFixed(1)}" r="${(rad * 0.36).toFixed(1)}"/><text x="${(x + rad * 0.66).toFixed(1)}" y="${(y - rad * 0.6 + rad * 0.02).toFixed(1)}" style="font-size:${(rad * 0.4).toFixed(1)}px">${MODES[p.mode].icon}</text></g>` : '';
+    const badge = p.mode && !been ? `<g class="mode-badge"><circle cx="${(x + rad * 0.66).toFixed(1)}" cy="${(y - rad * 0.6).toFixed(1)}" r="${(rad * 0.36).toFixed(1)}"/><image href="${modeArt(p.mode)}" x="${(x + rad * 0.66 - rad * 0.3).toFixed(1)}" y="${(y - rad * 0.6 - rad * 0.3).toFixed(1)}" width="${(rad * 0.6).toFixed(1)}" height="${(rad * 0.6).toFixed(1)}"/></g>` : '';
     g.innerHTML = `<title>${name}</title>${waxSeal}${spikes}${current ? `<polygon class="current-halo" points="${corners}" aria-hidden="true"/>` : ''}${nodeShape}${picture}${badge}` + (been ? `<g class="been-mark"><circle cx="${(x + rad * 0.62).toFixed(1)}" cy="${(y + rad * 0.58).toFixed(1)}" r="${(rad * 0.34).toFixed(1)}"/>${iconAt('check', x + rad * 0.62, y + rad * 0.58, rad * 0.46)}</g>` : '');
     if (reachable && !dev) g.setAttribute('filter', 'url(#mglow)');
     // Node names stay in the selected-place panel; keep the map itself icon-only.
@@ -2654,14 +2672,24 @@ function updateHud() {
     $('boss-bar').querySelector('span')!.style.width = `${(gen.hp / gen.maxHp) * 100}%`;
   }
   // a goal island shows how the task stands in the banner itself (the small line is hidden on a phone)
-  $('isle').querySelector('b')!.textContent = testing ? '모의 전투' : tutorial ? '튜토리얼' : `${army.island}번째 섬 · ${b.goal ? goalState(b).text : b.mode ? modeState(b).text : b.island.bossLair ? REALMS[b.realm].lair : fieldName(b.island.field)}`;
+  { // 목표·전투 유형: its picture before the line, the old leading symbol dropped from the text
+    const art = testing || tutorial ? '' : b.goal ? goalArt(b.goal) : b.mode ? modeArt(b.mode) : '';
+    const state = b.goal ? goalState(b).text : b.mode ? modeState(b).text : '';
+    const line = testing ? '모의 전투' : tutorial ? '튜토리얼' : `${army.island}번째 섬 · ${state ? state.replace(/^\S+\s/, '') : b.island.bossLair ? REALMS[b.realm].lair : fieldName(b.island.field)}`;
+    const head = $('isle').querySelector('b')!;
+    let pic = head.querySelector<HTMLImageElement>('img.isle-pic'), words = head.querySelector<HTMLElement>('span.isle-text');
+    if (!words) { pic = el('img', { className: 'isle-pic', alt: '' }) as HTMLImageElement; words = el('span', { className: 'isle-text' }); head.replaceChildren(pic, words); }
+    if (art && !pic!.src.endsWith(art.split('/').pop()!)) pic!.src = art;
+    pic!.hidden = !art;
+    if (words.textContent !== line) words.textContent = line;
+  }
   $('isle').classList.toggle('keep', !!(b.goal || b.mode) && !testing && !tutorial); // a goal island's ribbon tells how the task stands, so it stays
   $('isle').querySelector('small')!.textContent = b.mode === 'escort' ? '수레 근처에서 호위 · 적 접근 시 정지 · 깃발까지 이동' : b.goal ? goalNote(b.goal) : b.mode ? (b.island.hillFort ? '언덕 위 진지 · ' : '') + MODES[b.mode].note : `웨이브 ${b.wave} / ${b.waves.length}`;
   for (const id of view.selected) if (b.units.find((u) => u.id === id)?.fallen) view.selected.delete(id);
   for (const c of document.querySelectorAll<HTMLElement>('#cards .uc[data-g], #hero-panel [data-g]')) {
     const us = cardUnits(c.dataset.g!);
     const fm = c.querySelector('.fm');
-    if (fm) { const fs = new Set(us.filter((u) => !u.fallen).map((u) => u.form)); const f = fs.size === 1 ? [...fs][0] : null; fm.textContent = f && f !== 'base' ? FORMATIONS[f].icon : ''; }
+    if (fm) { const fs = new Set(us.filter((u) => !u.fallen).map((u) => u.form)); const f = fs.size === 1 ? [...fs][0] : null; showForm(fm, f && f !== 'base' ? f : null); }
     const up = us.filter((u) => !u.fallen);
     c.classList.toggle('down', !up.length);
     c.setAttribute('aria-pressed', String(up.length > 0 && up.every((u) => view.selected.has(u.id))));
@@ -2675,7 +2703,7 @@ function updateHud() {
   const pickedHeroes = b.units.filter((u) => u.hero && !u.fallen && u.side === 'ally' && view.selected.has(u.id)).length;
   $('sel-count').textContent = view.selected.size ? `${view.selected.size}명 (${pickedHeroes}장수)` : `${alive}명`;
   $('cards').querySelector('.all')?.setAttribute('aria-pressed', String(alive > 0 && view.selected.size === alive));
-  { const f = selectedForm(); $('form-btn').querySelector('.fi')!.textContent = f ? FORMATIONS[f].icon : view.selected.size ? '±' : '◇'; $('form-btn').classList.toggle('off', !view.selected.size); }
+  { const f = selectedForm(); showForm($('form-btn').querySelector('.fi')!, f, view.selected.size ? '±' : '◇'); $('form-btn').classList.toggle('off', !view.selected.size); }
   { const f = selectedForm(), bar = $('form-bar'); bar.classList.toggle('off', !view.selected.size); for (const b of bar.querySelectorAll<HTMLElement>('button')) b.setAttribute('aria-pressed', String(b.dataset.f === f)); }
   { $('pace-btn').setAttribute('aria-pressed', String(paceOn)); $('pace-btn').querySelector('small')!.textContent = paceOn ? '켜짐' : '꺼짐'; }
   { const h = selectedHold(); $('hold-btn').classList.toggle('off', !view.selected.size); $('hold-btn').setAttribute('aria-pressed', String(h === true)); $('hold-btn').querySelector('small')!.textContent = h === true ? '켜짐' : h === null && view.selected.size ? '일부' : '꺼짐'; }
@@ -3559,7 +3587,7 @@ const FORM_BAR: Formation[] = FORMATION_KEYS.slice(0, 4);
 function buildFormBar() {
   $('form-bar').replaceChildren(...FORM_BAR.map((f, k) => {
     const b = el('button', { type: 'button', className: 'uc', title: `${FORMATIONS[f].name} (F${k + 1})`, onclick: (ev: Event) => { ev.stopPropagation(); if (!(ev instanceof MouseEvent) || primaryPress(ev.button)) applyForm(f); } },
-      el('b', { className: 'fi' }, FORMATIONS[f].icon), el('span', { className: 'nm' }, FORMATIONS[f].name), el('small', {}, `F${k + 1}`));
+      el('b', { className: 'fi' }, formPic(f)), el('span', { className: 'nm' }, FORMATIONS[f].name), el('small', {}, `F${k + 1}`));
     b.dataset.f = f;
     return b;
   }));
@@ -3574,7 +3602,7 @@ function formMenu() {
       ev.stopPropagation();
       if (ev instanceof MouseEvent && !primaryPress(ev.button)) return;
       menu.remove(); applyForm(f);
-    } }, el('b', {}, FORMATIONS[f].icon), el('span', {}, FORMATIONS[f].name), ...(coarse || !FORMATION_KEYS.includes(f) ? [] : [el('kbd', {}, `F${FORMATION_KEYS.indexOf(f) + 1}`)]));
+    } }, el('b', {}, formPic(f)), el('span', {}, FORMATIONS[f].name), ...(coarse || !FORMATION_KEYS.includes(f) ? [] : [el('kbd', {}, `F${FORMATION_KEYS.indexOf(f) + 1}`)]));
     b.setAttribute('aria-pressed', String(f === now));
     return b;
   }));
