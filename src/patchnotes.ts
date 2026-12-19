@@ -2,6 +2,10 @@
 export interface PatchNote { v: string; d: string; items: string[] } // d: the day it shipped (KST, YYYY-MM-DD): the notes are tabbed by day
 
 export const PATCH_NOTES: PatchNote[] = [
+  { v: '0.186.1', d: '2026-12-19', items: [
+    '포로 부대 출전 상한 하향: 1장 4명, 2장 6명, 3장 8명, 4장 10명으로 변경.',
+    '노예 버튼에 대기시간 추가: 전투 시작 30초 후부터 호출 가능, 버튼에 남은 시간 표시.',
+  ] },
   { v: '0.186.0', d: '2026-12-19', items: [
     '1장 돌파 후 다음 원정 시작 시 특전 선택 추가: 포로 징집(적 처치 시 5% 확률로 포로 획득, 편성 화면 포로 탭, 전투 중 노예 버튼으로 AI 포로 부대 호출).',
     '기병 돌격 거리 2.8칸→2.5칸, 돌격 피해 2배→3배로 변경. 보병 돌격은 2배 유지.',
