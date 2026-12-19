@@ -67,6 +67,12 @@ export interface UnitStats {
 }
 
 export const MELEE = 0.8;
+/** 직선 이동: a unit walks straight wherever nothing blocks the line, not tile centre to tile centre. */
+export const PATH = {
+  look: 8, // how many tiles ahead along the path it looks for a straight line
+  probe: 0.25, // spacing (world units) of the checks along a straight line
+  recheck: 0.3, // seconds before it looks again
+};
 /** 측면 우회: a fighter stuck behind a friend walks round to an open side of its foe. */
 export const FLANK = {
   look: 3.5, // only foes this close (world units) are walked round

@@ -712,3 +712,37 @@ test('측면 우회: a fighter behind a friend already engaged walks round to an
   assert.ok(Math.hypot(back.x - foe.x, back.z - foe.z) <= reachOf, 'the rear fighter reaches the foe');
   assert.ok(Math.abs(back.z - foe.z) > BATTLE.unitRadius, 'it came round the side, not through its friend');
 });
+
+test('직선 이동: on open level ground a move order walks a straight line, not a hex-grid zigzag', () => {
+  const army = newArmy(1, ['swordsman'], 9);
+  const battle = startBattle(makeIsland(9), army, 9);
+  battle.nextWave = Infinity;
+  const u = battle.units.find((o) => o.side === 'ally' && !o.hero)!;
+  battle.units = [u];
+  const plain = (x: number, z: number, h: number) => { const t = tileAt(battle, x, z); return !!t && !t.wall && !t.tree && !t.rock && t.ramp < 0 && t.h === h; };
+  // a level stretch about five tiles long, at an angle off the hex axes, with room either side
+  let from: { x: number; z: number } | null = null, to: { x: number; z: number } | null = null;
+  const ang = 0.35;
+  for (const t of battle.island.tiles.values()) {
+    if (from) break;
+    const a = toWorld(t), c = { x: a.x + Math.sin(ang) * 7, z: a.z + Math.cos(ang) * 7 };
+    let ok = true;
+    for (let k = 0; k <= 1 && ok; k += 0.05) for (const side of [-1.2, 0, 1.2]) {
+      const x = a.x + (c.x - a.x) * k + Math.cos(ang) * side, z = a.z + (c.z - a.z) * k - Math.sin(ang) * side;
+      if (!plain(x, z, t.h)) { ok = false; break; }
+    }
+    if (ok) { from = a; to = c; }
+  }
+  assert.ok(from && to, 'an open level stretch exists');
+  u.x = from!.x; u.z = from!.z; u.tile = tileAt(battle, u.x, u.z)!; u.route = null; u.stun = 0; u.rising = 0;
+  order(battle, [u.id], to!);
+  const goal = { ...u.post! };
+  const dx = goal.x - from!.x, dz = goal.z - from!.z, L = Math.hypot(dx, dz);
+  let worst = 0;
+  for (let i = 0; i < 200 && u.march; i++) {
+    step(battle, 0.05);
+    worst = Math.max(worst, Math.abs(((u.x - from!.x) * dz - (u.z - from!.z) * dx) / L));
+  }
+  assert.ok(!u.march, 'it arrived');
+  assert.ok(worst < 0.15, `it kept to the straight line (strayed ${worst.toFixed(2)})`);
+});

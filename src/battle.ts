@@ -1,6 +1,6 @@
 // One island battle to the last man, simulated without any drawing. Every unit moves and fights on its own;
 // tiles only decide where you can walk (cliffs need a ramp) and how high you stand.
-import { MACE_KINDS, inlandRealm, FOE_TREES, TACTICS, foeGrowth, growthStep, JARL, BOSS_KITS, bossKit, FOE_KIT, FLANK, fieldMix, RAID, REALMS, MASS, BATTLE, COUNTERS, CAMPAIGN, CAPTAIN, ELITES, FIELDS, FOES, FORM, GENERAL, GOAL, HUTS, MODE, MODES, MORALE, PRISONER, CONTRACT, type BattleMode, type Formation, type GoalKind, MASTERY, MELEE, PERKS, ROUTE, UNITS, WAVES, DIRECT_FIRE, foeTier, foeTiers, foeTierOf, stageMight, treeTier, foeLine, foeAt, foePower, wavesFor, type EliteKind, type Field, type Perk, type Realm, type RelicId, type UnitKind, type UnitStats } from './data.ts';
+import { MACE_KINDS, inlandRealm, FOE_TREES, TACTICS, foeGrowth, growthStep, JARL, BOSS_KITS, bossKit, FOE_KIT, FLANK, PATH, fieldMix, RAID, REALMS, MASS, BATTLE, COUNTERS, CAMPAIGN, CAPTAIN, ELITES, FIELDS, FOES, FORM, GENERAL, GOAL, HUTS, MODE, MODES, MORALE, PRISONER, CONTRACT, type BattleMode, type Formation, type GoalKind, MASTERY, MELEE, PERKS, ROUTE, UNITS, WAVES, DIRECT_FIRE, foeTier, foeTiers, foeTierOf, stageMight, treeTier, foeLine, foeAt, foePower, wavesFor, type EliteKind, type Field, type Perk, type Realm, type RelicId, type UnitKind, type UnitStats } from './data.ts';
 import { DIRS, TILE, dist, fromWorld, key, neighbours, rng, toWorld } from './hex.ts';
 import { makeContinentalBattlefield, linked, propAt, steps, walk, type Island, type Tile } from './island.ts';
 import { heroPower, PRISONERS, type Army, type BattleResult } from './army.ts';
@@ -78,7 +78,7 @@ export interface Unit {
   sea?: boolean; // off the shore: the dead sink (shoved or thrown), a living soldier swims back to camp and sits the fight out
   calls?: number; // shamans: when it may call up the next body
   facing: number; // radians, 0 = +z
-  route: { goal: string; from: Tile; path: Tile[] } | null;
+  route: { goal: string; from: Tile; path: Tile[]; sight?: { to: Tile | null; until: number } } | null; // sight: the farthest point along the path it can walk straight to
   prog?: { x: number; z: number; t: number }; // where it was when it last checked it was getting anywhere
   ghost?: number; // seconds of slipping past trees, to get unstuck
   ammo?: number; // throwers: throws left
@@ -2054,6 +2054,23 @@ function enemyWheel(b:Battle,u:Unit,dt:number):boolean {
 }
 
 /** Walk toward a point: straight when the way is open, else tile by tile. */
+/** 직선 이동: whether a body can walk the straight line from u to p: every tile it crosses
+ *  is open and joined to the one before (no cliff without a ramp, no building), and the body
+ *  keeps clear of every cliff face, tree and rock on the way. */
+function straightWay(b: Battle, u: Unit, p: { x: number; z: number }) {
+  const L = d2(u, p), n = Math.max(1, Math.ceil(L / PATH.probe));
+  let prev = u.tile;
+  for (let i = 1; i <= n; i++) {
+    const x = u.x + (p.x - u.x) * (i / n), z = u.z + (p.z - u.z) * (i / n), t = tileAt(b, x, z);
+    if (!t || t.wall) return false;
+    if (t !== prev && !linked(prev, t)) return false;
+    if (!clearOfCliffs(b, t, x, z)) return false;
+    if (solidsNear(b, x, z).some((o) => Math.hypot(o.x - x, o.z - z) < o.r + BATTLE.unitRadius && d2(p, o) > o.r + 0.5)) return false; // a tree or rock across the line
+    prev = t;
+  }
+  return true;
+}
+
 function moveTo(b: Battle, u: Unit, to: { x: number; z: number }, dt: number) {
   // Only voluntary enemy walking is paused; stagger, knockback and allied orders still work.
   if (u.side === 'enemy' && !u.flee && (u.meleeRecoveryUntil ?? 0) > b.t) return;
@@ -2083,11 +2100,25 @@ function moveTo(b: Battle, u: Unit, to: { x: number; z: number }, dt: number) {
     const next = route.path[0];
     if (!next) { u.route = null; return; }
     if (next !== u.tile && !linked(u.tile, next)) { u.route = null; return; } // knocked off the path; re-plan next tick
-    aim = toWorld(next); detour = true;
-    // Heading straight for the next tile would clip a third tile (round a cliff corner): go via our own centre.
-    for (let f = 0.1; f < 1; f += 0.1) {
-      const px = u.x + (aim.x - u.x) * f, pz = u.z + (aim.z - u.z) * f, probe = tileAt(b, px, pz);
-      if ((probe !== u.tile && probe !== next) || !clearOfCliffs(b, probe, px, pz)) { aim = toWorld(u.tile); break; }
+    // 직선 이동: walk straight at the goal, or at the farthest tile of the path in plain sight,
+    // instead of stepping from tile centre to tile centre (a zigzag on the hex grid).
+    const sight = route.sight && route.sight.until > b.t && (route.sight.to === null || route.path.includes(route.sight.to)) ? route.sight : null;
+    let far: Tile | null | undefined = sight ? sight.to : undefined;
+    if (far === undefined) {
+      far = straightWay(b, u, to) ? null : undefined;
+      for (let i = Math.min(route.path.length, PATH.look) - 1; far === undefined && i >= 1; i--)
+        if (straightWay(b, u, toWorld(route.path[i]))) far = route.path[i];
+      if (far === undefined) far = next;
+      route.sight = { to: far, until: b.t + PATH.recheck };
+    }
+    if (far === null) aim = to;
+    else {
+      aim = toWorld(far); detour = true;
+      // Heading straight for the next tile would clip a third tile (round a cliff corner): go via our own centre.
+      if (far === next) for (let f = 0.1; f < 1; f += 0.1) {
+        const px = u.x + (aim.x - u.x) * f, pz = u.z + (aim.z - u.z) * f, probe = tileAt(b, px, pz);
+        if ((probe !== u.tile && probe !== next) || !clearOfCliffs(b, probe, px, pz)) { aim = toWorld(u.tile); break; }
+      }
     }
   }
   let dx = aim.x - u.x, dz = aim.z - u.z;
