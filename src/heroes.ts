@@ -1,0 +1,184 @@
+// 장수 명부: 레벨 없이 패시브 하나와 자동 기술 하나를 가진 고정된 인물들.
+// 공용 장수는 어느 마을에서든, 지역 장수는 그 지역 마을에서만 고용할 수 있다. 시작 장수는 공용 장수 중에서 뽑는다.
+// 번호 1~5는 예전 장수(바르크·엘린·카이·미라·로탄)와 같아서, 예전 저장의 장수가 그대로 이어진다.
+import type { HeroKind, Realm } from './data.ts';
+
+export interface HeroTrait { name: string; note: string }
+export interface HeroSkill extends HeroTrait { cooldown: number }
+export type HeroKey = 'elin' | 'gunter' | 'mira' | 'oswin' | 'bran' | 'ulric' | 'kai' | 'rowena' | 'rothan' | 'hedwig' | 'barak' | 'sigrid' | 'kasim' | 'laila' | 'marcel' | 'odo' | 'urs' | 'bern';
+export interface HeroDef {
+  id: number;
+  key: HeroKey; // which passive and skill the battle gives it (HERO_FX)
+  name: string;
+  kind: HeroKind; // 바탕 병종: 능력치와 기본 모델
+  weapon: string; // 도감에 보이는 무기 이름 (예: 검방패 (곡도))
+  origin: string; // 출신
+  region: Realm | null; // 지역 장수: 이 지역 마을에서만 나온다. null: 공용
+  look: number; // HERO_LOOKS 색
+  short: string; // 고용 화면의 한 줄
+  bio: string; // 도감의 사연
+  passive: HeroTrait;
+  skill: HeroSkill;
+  merit: [string, string]; // 공훈 1단계(패시브 강화)·2단계(자동 기술 강화)
+}
+
+export const HERO_DEFS: HeroDef[] = [
+  // ---------- 공용 장수 9명 ----------
+  { id: 2, key: 'elin', name: '엘린', kind: 'heroSword', weapon: '검방패', origin: '해안 도시', region: null, look: 1,
+    short: '함락된 항구의 마지막 성문 수비대장',
+    bio: '망자가 바다에서 올라온 밤, 엘린은 항구 도시의 마지막 성문을 사흘 동안 지켰다. 성문 뒤에서는 피난민들이 배에 오르고 있었고, 마지막 배가 떠날 때까지 그녀는 한 걸음도 물러서지 않았다. 성문이 무너진 뒤 살아남은 병사는 일곱 명뿐이었다. 그날 이후 엘린은 누구도 뒤에 두고 가지 않는다. 방패 뒤에 선 사람은 끝까지 지키고, 앞에서 쓰러진 사람은 반드시 데려온다.',
+    passive: { name: '성문지기', note: '2초 동안 움직이지 않으면 받는 피해 -15%, 반경 2.5 아군 방어력 +1' },
+    skill: { name: '방패 함성', note: '반경 3 아군이 받는 피해 -15% (3초)', cooldown: 18 },
+    merit: ['성문지기 받는 피해 -25%', '방패 함성 5초'] },
+  { id: 6, key: 'gunter', name: '군터', kind: 'heroSword', weapon: '검방패 (전투 망치)', origin: '산악 부족', region: null, look: 4,
+    short: '무너진 산성의 고집 센 문지기',
+    bio: '돌로 쌓은 산성의 문지기였다. 부족 사람들은 그를 두고 성벽보다 군터가 먼저 무너지는 날은 오지 않을 거라고 농담하곤 했다. 성벽은 결국 무너졌지만, 그 말은 틀리지 않았다. 군터는 무너진 돌 더미 위에서 마지막까지 버텼고, 부족의 아이들이 산을 넘을 시간을 벌었다. 말수는 적고 고집은 세다. 그가 앞에 서면 아무도 그 자리를 지나가지 못한다.',
+    passive: { name: '바위 같은', note: '밀려나거나 기절하지 않음, 방어력 +2' },
+    skill: { name: '방패 돌진', note: '앞으로 2 돌진해 부딪힌 적을 밀치고 1초 기절', cooldown: 14 },
+    merit: ['방어력 +3', '방패 돌진 기절 1.5초'] },
+  { id: 4, key: 'mira', name: '미라', kind: 'heroSpear', weapon: '창', origin: '산악 부족', region: null, look: 3,
+    short: '마을은 잃었지만 길은 지킨 고갯길 창잡이',
+    bio: '고갯길 마을에서 나고 자랐다. 미라의 가문은 대대로 산길로 내려오는 약탈자를 창 하나로 막아 왔고, 그녀도 열다섯에 처음 고갯길에 섰다. 망자가 산을 넘어온 해, 마을은 불탔지만 미라가 지킨 고갯길로는 아무것도 지나가지 못했다. 그녀는 지금도 그것을 자랑으로 여긴다. 높은 곳에 서면 눈빛이 달라지고, 내려다보는 적에게는 한 치의 자비도 없다.',
+    passive: { name: '고갯길 사냥꾼', note: '자기보다 낮은 곳의 적에게 피해 +25%, 밀려나지 않음' },
+    skill: { name: '꿰뚫어 찌르기', note: '일직선의 적 3명에게 1.5배 피해', cooldown: 10 },
+    merit: ['낮은 곳 피해 +40%', '꿰뚫어 찌르기 5명'] },
+  { id: 7, key: 'oswin', name: '오스윈', kind: 'heroSpear', weapon: '날개창', origin: '해안 도시', region: null, look: 1,
+    short: '방진 서는 법부터 가르치는 노병 교관',
+    bio: '항구 수비대의 창병 교관이었다. 삼십 년 동안 신병들에게 방진 서는 법을 가르쳤고, 그가 가르친 병사들은 아무리 겁에 질려도 창끝을 내리지 않았다. 도시가 무너지던 날 오스윈의 제자들은 마지막까지 대열을 지켰고, 그는 그 대열의 맨 앞에 서 있었다. 지금도 새로 들어온 병사를 보면 습관처럼 창 잡는 손을 고쳐 준다. 엄하지만, 그 밑에서 오래 버틴 병사는 쉽게 죽지 않는다.',
+    passive: { name: '방진 교관', note: '반경 3 창병 방어력 +1, 돌격으로 받는 피해 -30%' },
+    skill: { name: '창 대열', note: '반경 3 근접병이 5초 동안 돌격을 막는다', cooldown: 14 },
+    merit: ['창병 방어력 +2', '창 대열 8초'] },
+  { id: 8, key: 'bran', name: '브란', kind: 'heroGreat', weapon: '양손검 (넓은 날)', origin: '숲 민족', region: null, look: 2,
+    short: '나무 대신 방패를 베는 벌목꾼',
+    bio: '숲의 벌목꾼이었다. 숲 민족 사이에서 브란의 도끼질은 유명했다. 한 번 휘두르면 아름드리나무도 쓰러졌다. 망자가 숲으로 밀려들던 날 그는 도끼를 버리고 쓰러진 경비대장의 대검을 집어 들었고, 그 뒤로 다시는 도끼를 잡지 않았다. 지금 그의 검에는 나무꾼 시절의 버릇이 그대로 남아 있다. 방패를 든 적을 보면 나무를 보듯 고개를 갸웃하고, 다음 순간 방패가 쪼개진다.',
+    passive: { name: '벌목꾼', note: '방패를 든 적과 나무 사이의 적에게 피해 +30%' },
+    skill: { name: '휩쓸기', note: '주변 적 모두에게 1.2배 피해', cooldown: 9 },
+    merit: ['방패·나무 사이 적 피해 +45%', '휩쓸기 1.5배'] },
+  { id: 9, key: 'ulric', name: '울릭', kind: 'heroGreat', weapon: '물결 날 양손검', origin: '해안 도시', region: null, look: 0,
+    short: '관중을 잃은 투기장의 스타',
+    bio: '항구 도시 투기장의 스타 검투사였다. 울릭이 모래판에 나오는 날이면 관중석이 가득 찼고, 그는 관중의 함성을 들으며 싸울 때 가장 강했다. 도시가 무너진 지금 관중은 사라졌다. 그래도 울릭은 여전히 화려하게 싸운다. 적이 자기를 보고 있다는 것만으로 충분하다고 말한다. 일대일 승부에서 그를 이긴 사람은 아직 아무도 없다.',
+    passive: { name: '투기장 출신', note: '주변 적이 한 명뿐이면 공격 속도 +30%' },
+    skill: { name: '도발 일격', note: '반경 4 적이 3초 동안 울릭을 노리고, 그동안 받는 피해 -30%', cooldown: 14 },
+    merit: ['일대일 공격 속도 +45%', '도발 일격 반경 6'] },
+  { id: 3, key: 'kai', name: '카이', kind: 'heroBow', weapon: '장궁', origin: '숲 민족', region: null, look: 2,
+    short: '불타는 숲에서 마지막 화살까지 쏜 사냥꾼',
+    bio: '숲 민족의 사냥꾼이었다. 망자를 막으려고 숲에 불을 놓던 날, 카이는 연기 속에 숨어 마지막 화살이 떨어질 때까지 쏘았다. 그날 불탄 숲은 그가 태어난 곳이었다. 카이는 그 이야기를 하지 않는다. 다만 나무 사이에 서면 말수가 줄고 눈빛이 달라진다. 잎사귀 하나 흔들리지 않는 곳에서도 그의 화살은 적을 찾아낸다.',
+    passive: { name: '숲의 눈', note: '나무에 가려진 적도 피해가 줄지 않음, 나무 위에서 회피 +15' },
+    skill: { name: '연속 사격', note: '3초 동안 공격 간격이 1/3', cooldown: 12 },
+    merit: ['나무 위 회피 +25', '연속 사격 5초'] },
+  { id: 10, key: 'rowena', name: '로웨나', kind: 'heroBow', weapon: '흰 장궁', origin: '해안 도시', region: null, look: 1,
+    short: '가장 먼저 보고 가장 먼저 쏘는 등대지기의 딸',
+    bio: '곶의 등대지기 딸. 어릴 때부터 등대 꼭대기에서 바다를 건너오는 배를 가장 먼저 찾아냈고, 해적이 오는 밤이면 아버지 옆에서 활을 쏘았다. 망자가 바다에서 올라온 밤에도 그녀는 등대를 지켰다. 등잔 기름이 다 떨어질 때까지 불을 밝혀 배들을 항구로 이끌었다. 지금도 화살통에 작은 등잔을 매달고 다닌다. 높은 곳에 오르면 그녀의 화살은 누구보다 멀리 날아간다.',
+    passive: { name: '등대지기', note: '높은 곳에서 얻는 사거리 보너스 2배, 사거리 +1' },
+    skill: { name: '불화살', note: '맞은 적 주변 2명까지 불이 번진다', cooldown: 12 },
+    merit: ['사거리 +2', '불화살 4명까지 번짐'] },
+  { id: 5, key: 'rothan', name: '로탄', kind: 'heroXbow', weapon: '왕실 쇠뇌', origin: '옛 왕국', region: null, look: 4,
+    short: '고향 왕도로 가는 길을 아는 왕실 쇠뇌 교관',
+    bio: '몰락한 옛 왕국 왕실 쇠뇌대의 교관이었다. 왕도가 무너지던 날의 일은 좀처럼 말하지 않는다. 다만 빛바랜 왕실 견장을 아직 떼지 않았고, 밤이면 혼자 쇠뇌를 손질하며 낮은 소리로 옛 군가를 흥얼거린다. 고향 왕도로 돌아가는 길을 아는 사람은 용병단에서 그뿐이다. 첫 화살은 반드시 맞힌다. 그것이 왕실 쇠뇌대의 규율이었고, 로탄은 아직도 그 규율을 지킨다.',
+    passive: { name: '첫 발', note: '웨이브가 나올 때마다 첫 사격은 반드시 맞고 피해 2배' },
+    skill: { name: '관통 볼트', note: '일직선의 적을 모두 관통하며 1.5배 피해', cooldown: 10 },
+    merit: ['첫 발 피해 3배', '관통 볼트 2배'] },
+
+  // ---------- 지역 장수: 망자 (1장) ----------
+  { id: 11, key: 'hedwig', name: '헤드윅', kind: 'heroSword', weapon: '검방패 (십자 장검)', origin: '안개섬 수도원', region: 'dead', look: 1,
+    short: '수도원의 동료들을 다시 잠들게 하려는 퇴마 기사',
+    bio: '안개섬 수도원의 퇴마 기사. 수도원은 섬의 무덤을 지키는 곳이었고, 헤드윅은 그 수도원을 지키는 기사였다. 어느 안개 낀 밤 무덤이 열리고 수도사들이 모두 망자가 되어 일어났을 때, 살아남은 것은 그 혼자였다. 그는 그날 지키지 못한 사람들을 다시 잠들게 하겠다고 맹세했다. 이제는 곁에 선 사람만큼은 절대 쓰러지게 두지 않겠다는 맹세도 함께 지고 다닌다.',
+    passive: { name: '수호의 맹세', note: '반경 3 아군이 쓰러질 피해를 받으면 20초에 한 번 체력 1로 버티게 함' },
+    skill: { name: '축성', note: '반경 3 아군 체력 10% 회복', cooldown: 20 },
+    merit: ['수호의 맹세 14초마다', '축성 회복 15%'] },
+
+  // ---------- 지역 장수: 북방 (2장) ----------
+  { id: 1, key: 'barak', name: '바르크', kind: 'heroGreat', weapon: '양손검 (이 빠진 대검)', origin: '피오르 가문', region: 'north', look: 0,
+    short: '주군을 잃고 바다를 건넌 피오르의 선봉장',
+    bio: '피오르 영주의 선봉장이었다. 붉은 돛의 침략자들이 영지를 삼킨 날, 바르크는 영주의 깃발 아래서 마지막까지 싸웠지만 주군은 쓰러졌고 그는 살아남았다. 그는 그날 뒤로 물러서지 않은 자신을 미워하고, 동시에 더 앞으로 나아가지 못한 자신을 더 미워한다. 이제 그는 적이 가장 많이 몰린 곳으로 뛰어든다. 둘러싸일수록 웃음소리가 커지는 사내다.',
+    passive: { name: '광전', note: '반경 1.5 안의 적 한 명당 공격 +8% (최대 32%), 적 셋 이상에게 둘러싸이면 받는 피해 +10%' },
+    skill: { name: '전투 함성', note: '반경 4 근접 아군 공격 속도 +25% (5초)', cooldown: 16 },
+    merit: ['적 한 명당 +10% (최대 40%)', '전투 함성 8초'] },
+  { id: 12, key: 'sigrid', name: '시그리드', kind: 'heroSpear', weapon: '작살', origin: '피오르 고래잡이 마을', region: 'north', look: 4,
+    short: '작살을 사람에게 던지게 된 고래잡이',
+    bio: '피오르 고래잡이 마을의 작살잡이. 시그리드는 얼음 바다에서 고래를 잡으며 자랐고, 마을에서 그녀보다 작살을 멀리 던지는 사람은 없었다. 침략자들이 고래잡이 배를 모조리 빼앗아 전함으로 바꾸자, 그녀는 처음으로 작살을 사람에게 던졌다. 큰 것을 쓰러뜨리는 법은 고래에게서 배웠다고 말한다. 말 위의 기병이든 갑옷 입은 거한이든, 그녀의 밧줄이 닿으면 끌려온다.',
+    passive: { name: '고래잡이', note: '기병과 큰 적에게 피해 +30%' },
+    skill: { name: '작살 던지기', note: '사거리 5 안의 가장 강한 적을 끌어오고 1초 기절', cooldown: 12 },
+    merit: ['큰 적 피해 +45%', '작살 기절 2초'] },
+
+  // ---------- 지역 장수: 남부 (2장) ----------
+  { id: 13, key: 'kasim', name: '카심', kind: 'heroSword', weapon: '곡도와 둥근 방패', origin: '황금 초승달 가문', region: 'south', look: 0,
+    short: '주인의 땅을 되찾을 칼을 모으는 근위대장',
+    bio: '황금 초승달 가문의 근위대장. 붉은 모래 연맹이 남방의 옛 귀족가들을 차례로 무너뜨릴 때, 카심은 어린 주인을 업고 사막을 건넜다. 주인은 지금 먼 오아시스에 숨어 있고, 카심은 언젠가 가문의 땅을 되찾을 칼과 금을 모으려 용병이 되었다. 정면으로 부딪히는 싸움은 하지 않는다. 적의 옆구리를 파고들어 대열을 무너뜨리는 것, 그것이 초승달 근위대의 싸움법이다.',
+    passive: { name: '초승달 근위', note: '적의 옆이나 뒤를 치면 피해 +40%' },
+    skill: { name: '파고드는 베기', note: '적 사이를 지나며 2명을 베고 1초 둔화', cooldown: 10 },
+    merit: ['측면 피해 +60%', '파고드는 베기 3명'] },
+  { id: 14, key: 'laila', name: '라일라', kind: 'heroBow', weapon: '합성궁', origin: '사막 대상', region: 'south', look: 2,
+    short: '모래바람을 뚫고 살아남은 대상의 길잡이',
+    bio: '사막 대상의 길잡이 척후. 라일라는 별과 바람만 보고 모래 바다를 건너는 법을 알았다. 연맹군이 대상을 습격한 날, 그녀는 혼자 모래바람을 뚫고 살아남았다. 그 뒤로 사막의 길을 팔아 먹고산다. 누구보다 빠르고 누구에게도 잡히지 않는다. 쫓아오는 적에게는 등을 보이지 않고, 달리면서도 정확히 쏜다.',
+    passive: { name: '모래바람', note: '이동 속도 +15%, 회피 +10' },
+    skill: { name: '부채 사격', note: '앞쪽 부채꼴로 화살 3발', cooldown: 12 },
+    merit: ['이동 속도 +25%, 회피 +15', '부채 사격 5발'] },
+
+  // ---------- 지역 장수: 철왕국 (2장) ----------
+  { id: 15, key: 'marcel', name: '마르셀', kind: 'heroSword', weapon: '장검과 대형 방패 (중갑)', origin: '철왕국 근위대', region: 'west', look: 4,
+    short: '마을을 불태우라는 명령을 거부한 탈영 기사',
+    bio: '철왕국 근위대의 기사였다. 항복한 마을을 불태우라는 명령을 받았을 때, 마르셀은 처음으로 명령을 거부했다. 그날 밤 그는 근위대를 떠났고, 갑옷에 새겨진 왕국의 문장을 스스로 긁어 지웠다. 지금도 그 갑옷을 입는다. 왕국의 것이 아니라 자기 것이라고 말한다. 쇠뇌의 화살비 속에서도 그는 꿈쩍하지 않고, 그 뒤에 선 사람들도 꿈쩍하지 않는다.',
+    passive: { name: '중갑 기사', note: '방어력 +3, 화살 피해 -20%, 이동 속도 -10%' },
+    skill: { name: '철벽', note: '4초 동안 받는 피해 -50%, 주변 적이 마르셀을 노림', cooldown: 18 },
+    merit: ['방어력 +5, 화살 피해 -30%', '철벽 6초'] },
+  { id: 16, key: 'odo', name: '오도', kind: 'heroXbow', weapon: '대형 쇠뇌와 파비스', origin: '철왕국 무기고', region: 'west', look: 3,
+    short: '자기가 만든 쇠뇌가 마을을 향하자 떠난 장인',
+    bio: '철왕국 무기고의 쇠뇌 장인. 오도가 만든 쇠뇌는 왕국에서 가장 정확했고, 그는 그것을 자랑으로 여겼다. 어느 날 자기가 만든 쇠뇌들이 굶주린 마을을 향해 줄지어 선 것을 보고, 그는 연장을 챙겨 무기고를 떠났다. 지금은 용병단의 쇠뇌를 손본다. 그가 손댄 쇠뇌는 더 빨리 장전되고 더 세게 쏜다. 큰 파비스를 등에 지고 다니며, 한 자리에 버티고 서서 쏠 때 가장 무섭다.',
+    passive: { name: '파비스', note: '제자리에서 쏘면 장전 -20%, 화살 피해 -40%' },
+    skill: { name: '일제 장전', note: '반경 5 석궁병의 다음 사격 피해 +50%', cooldown: 20 },
+    merit: ['장전 -35%', '일제 장전 +100%'] },
+
+  // ---------- 지역 장수: 백십자 (3장) ----------
+  { id: 17, key: 'urs', name: '우르스', kind: 'heroSpear', weapon: '미늘창', origin: '은고개 가문', region: 'white', look: 2,
+    short: '빼앗긴 고개를 되찾을 용병단을 찾던 미늘창 전사',
+    bio: '은고개 가문의 미늘창 전사. 백십자 연맹이 산간 교역로를 장악하면서 은고개 성주는 대대로 지켜 온 고개를 빼앗겼다. 우르스는 성주의 명을 받아 고개를 되찾아 줄 용병단을 찾아 산을 내려왔다. 미늘창의 갈고리로 방패를 걸어 젖히고, 도끼날로 그 틈을 찍는다. 연맹의 장창 방진도, 쇠뇌병의 파비스도 그의 앞에서는 오래 버티지 못한다.',
+    passive: { name: '미늘창', note: '방패를 든 적에게 1.5배 피해, 기병을 맞히면 1초 기절' },
+    skill: { name: '찍어 당기기', note: '앞의 적을 끌어와 넘어뜨림 (2초 기절)', cooldown: 12 },
+    merit: ['방패 든 적에게 2배', '찍어 당기기 기절 3초'] },
+  { id: 18, key: 'bern', name: '베른', kind: 'heroGreat', weapon: '츠바이핸더', origin: '백십자 연맹', region: 'white', look: 0,
+    short: '급료가 밀리자 미련 없이 떠난 두 배 급료의 대검병',
+    bio: '백십자 연맹의 대검병이었다. 연맹에서 대검병은 두 배의 급료를 받았다. 적의 장창 방진 앞에 맨 먼저 뛰어들어 창대를 베어 내는, 가장 위험한 일을 맡았기 때문이다. 연맹의 급료가 석 달째 밀리자 베른은 미련 없이 떠났다. 의리보다 금화를 믿는다고 당당히 말하지만, 돈을 제때 주는 한 그만큼 충성스러운 사람도 없다. 이기는 날이면 어디선가 금화를 더 챙겨 온다.',
+    passive: { name: '이중 급료', note: '전투에서 이기면 금 +10, 창을 든 적에게 피해 +30%' },
+    skill: { name: '창대 베기', note: '앞쪽 부채꼴의 적이 2초 동안 공격하지 못함', cooldown: 14 },
+    merit: ['승리 금 +20', '창대 베기 3초'] },
+];
+
+export const heroDef = (id: number) => HERO_DEFS.find((h) => h.id === id);
+/** 시작 장수와 어느 마을에서든 나오는 공용 장수. */
+export const COMMON_HEROES = HERO_DEFS.filter((h) => h.region === null);
+/** 고용 비용: 장마다 오른다 (지역 장수도 같다). */
+export const HERO_HIRE = { base: 120, perChapter: 60 };
+export const heroHireCost = (chapter: number) => HERO_HIRE.base + Math.max(0, chapter - 1) * HERO_HIRE.perChapter;
+/** 마을에서 고용할 수 있는 장수 수: 0명 40%, 1명 50%, 2명 10%. */
+export const HERO_OFFER = [0.4, 0.5, 0.1];
+/** 데리고 다닐 수 있는 장수 수: 장마다 하나씩, 1장 1명 ~ 3장 3명. */
+export const heroCap = (chapter: number) => Math.max(1, Math.min(3, chapter));
+/** 장별 기본 강화: 장이 바뀔 때마다 모든 장수의 체력·공격이 오른다. */
+export const HERO_CHAPTER_UP = 0.1;
+/** 공훈: 출전 전투 수나 처치 수가 기준을 넘으면 단계가 오른다. 1단계 패시브 강화, 2단계 자동 기술 강화. 내보내면 사라진다. */
+export const MERIT = { battles: [4, 10], kills: [30, 80], sealMul: 1.4 };
+
+/** 장수 효과의 수치: [기본, 공훈 강화]. 패시브는 공훈 1단계, 자동 기술은 공훈 2단계에서 두 번째 값을 쓴다. */
+export const HERO_FX = {
+  elin: { stillFor: 2, stillCut: [0.15, 0.25], auraDef: 1, auraR: 2.5, shoutR: 3, shoutCut: 0.15, shoutFor: [3, 5] },
+  gunter: { def: [2, 3], dashLen: 2, dashStun: [1, 1.5] },
+  mira: { lowDmg: [0.25, 0.4], lineN: [3, 5], lineMul: 1.5 },
+  oswin: { auraR: 3, spearDef: [1, 2], chargeCut: 0.3, braceR: 3, braceFor: [5, 8] },
+  bran: { shieldDmg: [0.3, 0.45], sweepMul: [1.2, 1.5], sweepR: 1.7 },
+  ulric: { aloneR: 2.5, alonePace: [0.3, 0.45], tauntR: [4, 6], tauntFor: 3, tauntCut: 0.3 },
+  kai: { treeEva: [15, 25], burstFor: [3, 5] },
+  rowena: { range: [1, 2], fireN: [2, 4] },
+  rothan: { firstMul: [2, 3], pierceMul: [1.5, 2] },
+  hedwig: { pledgeR: 3, pledgeEvery: [20, 14], healR: 3, heal: [0.1, 0.15], healBelow: 0.7 },
+  barak: { rageR: 1.5, rageEach: [0.08, 0.1], rageMax: [0.32, 0.4], crowdTake: 0.1, shoutR: 4, shoutPace: 0.25, shoutFor: [5, 8] },
+  sigrid: { bigDmg: [0.3, 0.45], reach: 5, stun: [1, 2] },
+  kasim: { flankDmg: [0.4, 0.6], cutN: [2, 3], slowFor: 1, slow: 0.5 },
+  laila: { speed: [0.15, 0.25], eva: [10, 15], arrows: [3, 5], arc: 0.82 },
+  marcel: { def: [3, 5], arrowCut: [0.2, 0.3], slow: 0.1, wallR: 3, wallFor: [4, 6], wallCut: 0.5 },
+  odo: { stillPace: [0.2, 0.35], arrowCut: 0.4, volleyR: 5, volleyMul: [1.5, 2] },
+  urs: { shieldMul: [1.5, 2], riderStun: 1, reach: 2.8, stun: [2, 3] },
+  bern: { gold: [10, 20], spearDmg: 0.3, cleaveR: 1.9, disarmFor: [2, 3] },
+} as const satisfies Record<HeroKey, Record<string, number | readonly [number, number]>>;
+/** The value at this merit step: a pair's first value before the step that strengthens it, its second from then on. */
+export const fx = (v: number | readonly [number, number], strong: boolean) => (typeof v === 'number' ? v : v[strong ? 1 : 0]);

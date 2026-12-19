@@ -40,6 +40,8 @@ button:focus-visible { outline: 3px solid var(--hi); outline-offset: 2px; }
 #end-body p { margin: 6px 0; }
 #end-body { overflow: auto; min-height: 0; }
 #end-body.enter { animation: rise 0.35s ease-out both; }
+/* 등장 애니메이션이 멈춰 내용이 투명하게 남지 않도록, 끝날 시간 뒤에는 최종 상태로 고정 */
+#end-body.settled, #end-body.settled *:not(.taken) { animation: none !important; }
 #end.sheet { max-width: 440px; text-align: center; }
 #end footer { justify-content: center; }
 #end .found, #end .loot { margin: 0 auto; }
@@ -7494,3 +7496,68 @@ img { -webkit-user-drag:none; user-select:none; }
 .run-perk-card.locked { opacity:.45; cursor:default; }
 .run-perk-promote { flex-wrap:wrap; }
 .sq-tabs:has(.sq-prison) { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+
+/* 지도 하단 메뉴: 메인·설정·포기는 왼쪽에 한 묶음, 부대는 오른쪽. 포기는 붉은 톤으로 구분하고 살짝 띄움 */
+#map .map-dock {
+  position: absolute; z-index: 4; left: max(10px, env(safe-area-inset-left)); bottom: max(8px, env(safe-area-inset-bottom));
+  display: flex; align-items: stretch; gap: 8px; margin: 0;
+}
+#map .map-dock > .plate-btn {
+  position: static; left: auto; right: auto; bottom: auto; transform: none; margin: 0;
+  min-width: 76px; min-height: 38px; padding: 6px 14px; font-size: 15px; font-weight: 800; white-space: nowrap;
+}
+#map .map-dock > #map-give-up { margin-left: 6px; min-width: 64px; color: #ffb4a2; text-shadow: 0 1px 2px #3a0d08; }
+#map .map-dock > #map-give-up:hover { color: #ffd2c6; }
+@media (max-height: 500px) {
+  #map .map-dock { gap: 6px; }
+  #map .map-dock > .plate-btn { min-width: 60px; min-height: 34px; padding: 4px 10px; font-size: 14px; }
+  #map .map-dock > #map-give-up { min-width: 52px; margin-left: 4px; }
+}
+@media (max-height: 599px) { #map .map-dock > .plate-btn { min-height: 32px; } }
+@media (pointer: fine) and (min-height: 600px) {
+  #map .map-dock > .plate-btn { min-width: 96px; min-height: 46px; font-size: 18px; }
+  #map .map-dock > #map-give-up { min-width: 80px; }
+}
+@media (max-width: 620px) {
+  #map .map-dock > .plate-btn { min-width: 44px; min-height: 44px; padding: 6px 3px; font-size: 0; }
+  #map .map-dock > #map-settings::before { content: "⚙"; font-size: 19px; }
+  #map .map-dock > #map-give-up::before { content: "⚑"; font-size: 18px; }
+}
+
+/* 포로 탭: 출전·대기 칸의 높이는 내용과 상관없이 고정 (편성할 때마다 칸이 커졌다 줄며 누를 자리가 바뀌지 않게). 넘치면 칸 안에서 스크롤 */
+#setup #squads .prison-box { flex: 1 1 0 !important; min-height: 0 !important; height: auto !important; max-height: none !important; overflow: hidden; }
+#setup #squads .prison-box.bench { flex-grow: 1.25 !important; }
+#setup #squads .prison-box > h4, #setup #squads .prison-box > .sub { flex: 0 0 auto; }
+#setup #squads .prison-box > .slots { flex: 1 1 0 !important; min-height: 0 !important; max-height: none !important; overflow-y: auto; }
+
+/* 전투 유형·목표·진형 그림 아이콘: 글자 기호 자리에 같은 크기로 (글자 크기를 따라감) */
+.form-pic { display: inline-block; height: 1.15em; width: 1.15em; object-fit: contain; vertical-align: middle; pointer-events: none; filter: drop-shadow(0 1px 1px rgba(0,0,0,.5)); }
+.uc .fm .form-pic { height: 18px; width: 18px; }
+#form-menu button > b { display: block; height: 34px; font-size: 34px; line-height: 34px; }
+#form-menu { grid-template-columns: repeat(3, 66px); }
+#isle .isle-pic { display: inline-block; height: 1.5em; width: 1.5em; object-fit: contain; vertical-align: -0.38em; margin: 0 6px 0 -4px; filter: drop-shadow(0 1px 1px rgba(0,0,0,.6)); }
+#isle .isle-pic[hidden] { display: none; }
+
+/* 여관: heroes for hire under the soldiers' board */
+#village .hire-row.tavern { border-top: 1px dashed #8a6a3a88; padding-top: 5px; }
+#village .tavern-head { background: linear-gradient(180deg, #5a3a1c, #2e1e0e); border-color: #c99a4a; }
+#village .tavern-empty { grid-column: 2 / -1; align-self: center; margin: 0; color: #cbb68e; font-size: 13px; }
+#village .hero-hire { grid-column: span 2; border-color: #e2bd69; }
+#village .hero-hire .hire-tier b { color: #ffe2a0; }
+.hero-hire-dialog { max-width: min(560px, 94vw); max-height: 88vh; overflow: auto; text-align: left; }
+.hero-hire-top { display: flex; gap: 10px; align-items: center; }
+.hero-hire-top img { width: 72px; height: 72px; border-radius: 8px; background: #0003; }
+.hero-hire-top h2 { margin: 0 0 2px; }
+.hero-hire-top p { margin: 0; }
+.hero-hire-dialog .perk, .hero-entry .perk { margin: 6px 0; font-size: 13px; line-height: 1.4; }
+.perk .merit { display: block; opacity: .55; }
+.perk .merit.on { opacity: 1; color: #ffd37a; }
+.hero-swap { display: flex; gap: 6px; flex-wrap: wrap; margin: 6px 0; }
+.hero-swap button { display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 6px; min-width: 88px; }
+.hero-swap img { width: 44px; height: 44px; }
+.hero-entry .bio { font-size: 13px; line-height: 1.55; margin: 6px 0; color: #e8dcc0; }
+.perk-pop.perk-pop-passive { background: rgba(28, 44, 70, .85); color: #cfe6ff; }
+.hero-chip .sk { position: relative; display: block; height: 13px; border-radius: 3px; background: #00000066; overflow: hidden; }
+.hero-chip .sk i { position: absolute; inset: 0 auto 0 0; background: linear-gradient(90deg, #5a6f9a, #8fb0e8); }
+.hero-chip .sk.ready i { background: linear-gradient(90deg, #c9973a, #f7d98f); }
+.hero-chip .sk em { position: relative; display: block; padding: 0 5px; font-size: 10px; line-height: 13px; font-style: normal; color: #fff; text-shadow: 0 1px 2px #000; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }

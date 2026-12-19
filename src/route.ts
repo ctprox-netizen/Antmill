@@ -8,7 +8,7 @@ export type PlaceType = 'battle' | 'elite' | 'village' | 'camp' | 'event' | 'goa
 // stock: recruits a village can still spare, or 1 while a camp's or meeting's choice is still to make
 /** One cell of a village's hiring board: who can be hired there; sold once taken. */
 export interface HireSlot { origin: Origin; kind: UnitKind; sold?: boolean }
-export interface Place { type: PlaceType; origin: Origin | null; field: Field | null; stock: number; lane: number; next: number[]; elite?: EliteKind; event?: EventId; goal?: GoalKind; mode?: BattleMode; wares?: RelicId[]; equipmentWares?: EquipmentId[]; cleared?: boolean; slots?: (HireSlot | null)[][] }
+export interface Place { type: PlaceType; origin: Origin | null; field: Field | null; stock: number; lane: number; next: number[]; elite?: EliteKind; event?: EventId; goal?: GoalKind; mode?: BattleMode; wares?: RelicId[]; equipmentWares?: EquipmentId[]; cleared?: boolean; slots?: (HireSlot | null)[][]; heroes?: number[] }
 // rows[r]: the places of step r, top to bottom; row -1: not started; trail: the column picked at each step so far
 export interface Route { chapter: number; rows: Place[][]; row: number; col: number; trail: number[]; realm?: Realm; tentative?: number; developerReturn?: { row: number; col: number; trail: number[] } } // tentative: a fight chosen but not yet begun (the column left from), still to be taken back // realm: missing in old saves = the dead
 
@@ -26,8 +26,8 @@ export const hostStage = (route: Pick<Route, 'chapter' | 'row'>): number => {
   if (route.chapter <= 1) return n;
   const local = n - (route.chapter - 1) * ROUTE.pace;
   // The first landing is a scouting fight: ease its stage by one, then catch up smoothly over the next map step.
-  const openingEase = Math.max(0, 2 - local);
-  return FOES.laterFrom + Math.max(0, local - 1) * FOES.laterStep - openingEase + Math.max(0, route.chapter - 2) * .4;
+  const openingEase = Math.max(0, 2 - local) * 0.5; // 2·3장 첫 상륙: 예전의 절반만 낮춘다 (한 단계 → 반 단계)
+  return FOES.laterFrom + Math.max(0, local - 1) * FOES.laterStep - openingEase + Math.max(0, route.chapter - 2) * 0.6; // 3장부터: 앞 장보다 조금 더 높게 시작 (예전 0.4)
 };
 export const realmOf = (route: Pick<Route, 'realm'>): Realm => route.realm ?? 'dead';
 /** The realm of a chapter: the dead first, then one drawn from the later ones (its own draw, so chapter one's map never changes). */

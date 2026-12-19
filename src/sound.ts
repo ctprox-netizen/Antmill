@@ -392,7 +392,7 @@ export class Sound {
       case 'rise': if (u?.landAt === undefined) this.rise(); break; // 상륙: no earth hissing loose
       case 'land': if (e.sail > 0) this.horn(); break; // a boat's horn as it comes in
       case 'warcry': this.cry(); break; // a square breaks into a charge
-      case 'perk': case 'relic': this.perk(); break;
+      case 'perk': case 'heroSkill': case 'relic': this.perk(); break;
       case 'fog': if (e.last && b.boss) this.drum(); break;
       case 'boss':
         if (e.move === 'windup' || e.move === 'throw') this.windup();

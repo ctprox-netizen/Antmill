@@ -2,10 +2,11 @@ import { test } from 'node:test';
 import { save, load } from './save.ts';
 import assert from 'node:assert/strict';
 import { linked, makeIsland, steps } from './island.ts';
-import { nextChapter, heroFace, offeredFace, nextHeroSquad, nextSquad, squadOf, SQUADS, campaignWon, learn, perkChoice, newArmy, rollStart, heroPower, promote, settle, hire, hireCost, rankOf, joinHero, PRISONERS, makeCamp, meet, canChoose, promotions, randomBand, type Army } from './army.ts';
+import { nextChapter, heroFace, offeredFace, nextHeroSquad, nextSquad, squadOf, SQUADS, campaignWon, newArmy, meritOf, heroOffer, hireHero, heroCapOf, heroCostOf, rollStart, heroPower, promote, settle, hire, hireCost, rankOf, joinHero, PRISONERS, makeCamp, meet, canChoose, promotions, randomBand, type Army } from './army.ts';
 import { attack, clearQueue, queueOrder, lineOrder, fear, has, holdGround, matchPace, stop, hostFor, hitChance, setFormation, startSkirmish, startBattle, step, result, tileAt, order, hurt, sight, strikeFor, type Battle, type Unit } from './battle.ts';
 import { DIRS, key, rng, toWorld } from './hex.ts';
 import { bossKit, isHouse, houseOf, foeRealm, FOE_TREES, foeLine, foeAt, foePower, treeKind, REALM_EVENTS, REALM_ELITES, LATER_REALMS, HERO_LOOKS, HERO_NAMES, COUNTERS, BATTLE, HUTS, CAMPAIGN, GENERAL, GOAL, MORALE, REP, FIELD_LIST, FIELDS, FOES, HERO_PERKS, PERKS, PERK_LEVELS, HERO_LEVEL, foeTier, foeTiers, stageMight, lineup, ORIGINS, PROMOTIONS, ROUTE, RAID, RAIDS, FOE_KIT, UNITS, MASTERY, finalKind, promoteXp, type Origin, type UnitKind } from './data.ts';
+import { HERO_DEFS, MERIT } from './heroes.ts';
 import { choices, go, hostStage, makeRoute, realmOf, type Place } from './route.ts';
 
 const start = (o: Origin, hero: number, seed: number) => newArmy(hero, Array(CAMPAIGN.startSoldiers).fill(ORIGINS[o].recruit), seed);
@@ -218,11 +219,13 @@ test('the army has room for armySize soldiers; villages mix origins', () => {
   assert.ok(!hire(army, v), 'village ran out');
 });
 
-test('winning a boss island earns a hero', () => {
+test('winning a boss island pays a relic, not a hero', () => {
   const army = start('coast', 1, 6);
   const res = { won: true, kills: new Map(), xp: new Map(), heroKills: new Map(), fallen: [], fallenHeroes: [] };
-  assert.ok(!settle(army, res, false).newHero);
-  assert.ok(settle(army, res, true).newHero);
+  assert.ok(!settle(army, res, false).bossRelic);
+  const rep = settle(army, res, true);
+  assert.ok(!rep.newHero);
+  assert.ok(rep.bossRelic && army.relics.includes(rep.bossRelic));
   assert.equal(army.island, 3);
 });
 
@@ -319,17 +322,19 @@ test('the starting draw, and heroes level up from kills and wins', () => {
     assert.equal(r.kinds.length, CAMPAIGN.startSoldiers);
     assert.ok(r.kinds.every((k) => UNITS[k].tier === 1), 'the draw only gives recruits');
   }
+  for (let seed = 1; seed < 50; seed++) assert.equal(HERO_DEFS.find((d) => d.id === rollStart(rng(seed)).heroId)!.region, null, 'the start draws a common hero');
   const army = start('coast', 1, 8);
   const h = army.heroes[0];
-  const rep = settle(army, { won: true, kills: new Map(), xp: new Map(), heroKills: new Map([[h.id, 1]]), fallen: [], fallenHeroes: [] }, false);
-  assert.equal(h.level, 1);
-  assert.equal(h.xp, HERO_LEVEL.xpPerKill + HERO_LEVEL.winXp);
-  h.xp = HERO_LEVEL.xpToNext(1) - 1;
-  assert.equal(rep.levelUps.length, 0);
-  const rep2 = settle(army, { won: true, kills: new Map(), xp: new Map(), heroKills: new Map([[h.id, 1]]), fallen: [], fallenHeroes: [] }, false);
-  assert.deepEqual(rep2.levelUps, [h]);
+  const win = (kills: number) => settle(army, { won: true, kills: new Map(), xp: new Map(), heroKills: new Map([[h.id, kills]]), fallen: [], fallenHeroes: [] }, false);
+  for (let i = 1; i < MERIT.battles[0]; i++) assert.equal(win(1).levelUps.length, 0);
+  assert.deepEqual(win(1).levelUps, [h], 'merit 1 after four battles');
+  assert.equal(meritOf(h), 1);
+  assert.equal(meritOf({ ...h, history: { battles: 0, kills: MERIT.kills[1], survived: 0, falls: 0, bestIsland: 0 } }), 2, 'or from kills alone');
+  assert.equal(meritOf({ ...h, history: { battles: 3, kills: 0, survived: 0, falls: 0, bestIsland: 0 } }, true), 1, 'the seal speeds it up');
   const b = startBattle(makeIsland(8), army, 8);
-  assert.equal(b.units.find((u) => u.hero)!.maxHp, UNITS[h.kind].hp * heroPower(h));
+  assert.equal(b.units.find((u) => u.hero)!.maxHp, UNITS[h.kind].hp * heroPower(h), 'chapter 1: the kind at full strength');
+  army.route.chapter = 3;
+  assert.ok(Math.abs(heroPower(h, 3) - 1.2) < 1e-9, '+10% a chapter');
 });
 
 test('allies standing still do not shuffle about ', () => {
@@ -646,7 +651,7 @@ test('a later chapter: its own realm, gold and the hurt healed, and a host that 
   assert.ok(LATER_REALMS.includes(realmOf(army.route)));
   assert.equal(army.gold, gold + CAMPAIGN.chapterGold);
   assert.ok(!army.soldiers[0].hurt);
-  assert.equal(hostStage({ chapter: 2, row: 0 }), FOES.laterFrom - 1, 'the first landing is one stage easier');
+  assert.equal(hostStage({ chapter: 2, row: 0 }), FOES.laterFrom - 0.5, 'the first landing is half a stage easier');
   assert.ok(hostStage({ chapter: 2, row: 8 }) > hostStage({ chapter: 2, row: 0 }));
   const b = startBattle(makeIsland(21), army, 21);
   assert.ok(Math.abs(b.foeMight - FOES.laterMight * stageMight(hostStage(army.route)) * (FOES.realmMight[realmOf(army.route)] ?? 1)) < 1e-9);
@@ -892,31 +897,49 @@ test('상성: a bane hits its dead harder, the dead hit their prey harder, other
   assert.equal(took(as(foe, 'shaman'), as(me, 'lancer'), false), 10 * COUNTERS.shaman!.mul, 'a rider on a shaman');
 });
 
-test('a hero learns one of two skills of its weapon at levels 3, 5 and 7, and nothing else', () => {
-  const army = start('coast', 4, 2); // 미라, a spear
-  const h = army.heroes[0];
-  assert.deepEqual(PERK_LEVELS, [3, 5, 7]);
-  assert.equal(perkChoice(h), null);
-  h.level = PERK_LEVELS[0];
-  assert.deepEqual(perkChoice(h), HERO_PERKS.heroSpear[0]);
-  assert.throws(() => learn(h, 'bash'));
-  learn(h, 'skewer');
-  assert.equal(perkChoice(h), null, 'nothing more until the next');
-  h.level = 10;
-  learn(h, perkChoice(h)![0]);
-  learn(h, perkChoice(h)![1]);
-  assert.equal(perkChoice(h), null);
-  assert.deepEqual(h.perks, ['skewer', 'spearLine', 'thrust']);
-  for (const pairs of Object.values(HERO_PERKS)) assert.equal(pairs.length, PERK_LEVELS.length);
-  const all = Object.values(HERO_PERKS).flat(2);
-  assert.equal(new Set(all).size, Object.keys(PERKS).length, 'every skill belongs to exactly one weapon and level');
+test('장수 명부: 18 fixed heroes, 9 common, 1 of the dead, 1-2 for each later realm, every one with a story, a passive and a skill', () => {
+  assert.equal(HERO_DEFS.length, 18);
+  assert.equal(new Set(HERO_DEFS.map((d) => d.id)).size, 18);
+  assert.equal(HERO_DEFS.filter((d) => d.region === null).length, 9);
+  assert.equal(HERO_DEFS.filter((d) => d.region === 'dead').length, 1);
+  for (const r of ['north', 'south', 'west', 'white'] as const) { const n = HERO_DEFS.filter((d) => d.region === r).length; assert.ok(n >= 1 && n <= 2, r); }
+  for (const d of HERO_DEFS) { assert.ok(d.bio.length > 120, d.name); assert.ok(d.passive.note && d.skill.cooldown > 0 && d.merit.length === 2, d.name); }
+  // the old five keep their ids
+  assert.deepEqual([1, 2, 3, 4, 5].map((id) => HERO_DEFS.find((d) => d.id === id)!.name), ['바르크', '엘린', '카이', '미라', '로탄']);
+});
+
+test('마을 여관: 0-2 heroes, of the realm or common, fixed per village; the cap grows by chapter; a full band swaps one out', () => {
+  const counts = [0, 0, 0];
+  for (let seed = 1; seed <= 400; seed++) {
+    const army = start('coast', 2, seed), v = village('coast');
+    army.route.chapter = 2; army.route.realm = 'south'; army.route.row = 3; army.route.col = 1;
+    const o = heroOffer(army, v);
+    counts[o.length]++;
+    assert.deepEqual(heroOffer(army, v), o, 'the same on a second look');
+    for (const id of o) { const d = HERO_DEFS.find((x) => x.id === id)!; assert.ok(d.region === null || d.region === 'south', d.name); assert.notEqual(id, 2); }
+  }
+  assert.ok(counts[0] > 120 && counts[0] < 200 && counts[1] > 160 && counts[1] < 240 && counts[2] > 20 && counts[2] < 70, String(counts));
+  const army = start('coast', 2, 1), v = village('coast');
+  v.heroes = [3, 7];
+  army.gold = 1000;
+  assert.equal(heroCapOf(army), 1);
+  assert.ok(!hireHero(army, v, 3), 'chapter 1: one hero only');
+  const cost = heroCostOf(army);
+  assert.ok(hireHero(army, v, 3, 2));
+  assert.deepEqual(army.heroes.map((h) => h.id), [3]);
+  assert.equal(army.gold, 1000 - cost);
+  assert.deepEqual(heroOffer(army, v), [7]);
+  army.route.chapter = 2;
+  assert.ok(heroCostOf(army) > cost, 'dearer each chapter');
+  assert.ok(hireHero(army, v, 7));
+  assert.equal(army.heroes.length, 2);
 });
 
 /** All five heroes at level 10, each with the A or B skill at every level. */
 function heroArmy(seed: number, pick: (i: number) => 0 | 1) {
   const army = veteranArmy('coast', seed);
   for (const id of [1, 3, 4, 5]) if (!army.heroes.some((h) => h.id === id)) joinHero(army, id);
-  army.heroes.forEach((h, i) => { h.level = 10; for (let c = perkChoice(h), n = 0; c; c = perkChoice(h), n++) learn(h, c[pick(i + n)]); });
+  army.heroes.forEach((h, i) => { h.perks = HERO_PERKS[h.kind].map((pair, n) => pair[pick(i + n)]); }); // the old skills, until each hero brings its own
   return army;
 }
 
@@ -1303,24 +1326,12 @@ test('부대: a new soldier joins 1부대, moves on 1→2→3→대기→1, and 
   assert.equal(load(mem)!.army.heroes[0].squad, 1);
 });
 
-test('장수: each kind comes under one of five names and five colours, drawn when it joins; the fight wears the colour', () => {
-  const names = new Map<number, Set<string>>(), looks = new Map<number, Set<number>>();
-  for (let seed = 1; seed <= 200; seed++) for (const id of [1, 2, 3, 4, 5]) {
-    const a = newArmy(id, ['conscript'], seed), h = a.heroes[0];
-    assert.ok(HERO_NAMES[h.kind].includes(h.name), h.name);
-    (names.get(id) ?? names.set(id, new Set()).get(id)!).add(h.name);
-    (looks.get(id) ?? looks.set(id, new Set()).get(id)!).add(h.look!);
-  }
-  for (const id of [1, 2, 3, 4, 5]) { assert.equal(names.get(id)!.size, 5, `names of ${id}`); assert.equal(looks.get(id)!.size, HERO_LOOKS.length, `looks of ${id}`); }
-  // one drawn for the start screen is the one that joins
-  const face = heroFace(3, rng(9)), army = newArmy(3, ['conscript'], 1, face);
-  assert.deepEqual({ name: army.heroes[0].name, look: army.heroes[0].look }, face);
-  // one offered after a boss is the one that joins, and the fight shows its colour
-  const offer = offeredFace(army, 4); joinHero(army, 4, offer);
-  const h = army.heroes.find((x) => x.id === 4)!;
-  assert.equal(h.name, offer.name);
+test('장수: each hero is one person, with its own name and colour, in the fight too', () => {
+  for (const d of HERO_DEFS) { const a = newArmy(d.id, ['conscript'], 3), h = a.heroes[0]; assert.equal(h.name, d.name); assert.equal(h.look, d.look); }
+  const army = newArmy(3, ['conscript'], 1);
+  joinHero(army, 15);
   const b = startBattle(makeIsland(1), army, 1);
-  assert.equal(b.units.find((u) => u.hero && u.armyId === 4)!.look, offer.look);
+  assert.equal(b.units.find((u) => u.hero && u.armyId === 15)!.look, HERO_DEFS.find((d) => d.id === 15)!.look);
 });
 
 test('사기: falls bring it down to 흔들림 and 동요, a hero near steadies; a leader down stops its wave short; the general down ends it', () => {
