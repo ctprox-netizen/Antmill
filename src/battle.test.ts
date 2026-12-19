@@ -6,7 +6,7 @@ import { nextChapter, heroFace, offeredFace, nextHeroSquad, nextSquad, squadOf, 
 import { attack, clearQueue, queueOrder, lineOrder, fear, has, holdGround, matchPace, stop, hostFor, hitChance, setFormation, startSkirmish, startBattle, step, result, tileAt, order, hurt, sight, strikeFor, type Battle, type Unit } from './battle.ts';
 import { DIRS, key, rng, toWorld } from './hex.ts';
 import { bossKit, isHouse, houseOf, foeRealm, FOE_TREES, foeLine, foeAt, foePower, treeKind, REALM_EVENTS, REALM_ELITES, LATER_REALMS, HERO_LOOKS, HERO_NAMES, COUNTERS, BATTLE, HUTS, CAMPAIGN, GENERAL, GOAL, MORALE, REP, FIELD_LIST, FIELDS, FOES, HERO_PERKS, PERKS, PERK_LEVELS, HERO_LEVEL, foeTier, foeTiers, stageMight, lineup, ORIGINS, PROMOTIONS, ROUTE, RAID, RAIDS, FOE_KIT, UNITS, MASTERY, finalKind, promoteXp, type Origin, type UnitKind } from './data.ts';
-import { HERO_DEFS, MERIT } from './heroes.ts';
+import { HERO_BODY, HERO_DEFS, MERIT } from './heroes.ts';
 import { choices, go, hostStage, makeRoute, realmOf, type Place } from './route.ts';
 
 const start = (o: Origin, hero: number, seed: number) => newArmy(hero, Array(CAMPAIGN.startSoldiers).fill(ORIGINS[o].recruit), seed);
@@ -332,7 +332,7 @@ test('the starting draw, and heroes level up from kills and wins', () => {
   assert.equal(meritOf({ ...h, history: { battles: 0, kills: MERIT.kills[1], survived: 0, falls: 0, bestIsland: 0 } }), 2, 'or from kills alone');
   assert.equal(meritOf({ ...h, history: { battles: 3, kills: 0, survived: 0, falls: 0, bestIsland: 0 } }, true), 1, 'the seal speeds it up');
   const b = startBattle(makeIsland(8), army, 8);
-  assert.equal(b.units.find((u) => u.hero)!.maxHp, UNITS[h.kind].hp * heroPower(h), 'chapter 1: the kind at full strength');
+  assert.ok(Math.abs(b.units.find((u) => u.hero)!.maxHp - UNITS[h.kind].hp * heroPower(h) * HERO_BODY.barak.hp) < 1e-6, 'chapter 1: the kind at full strength, in its own build');
   army.route.chapter = 3;
   assert.ok(Math.abs(heroPower(h, 3) - 1.2) < 1e-9, '+10% a chapter');
 });

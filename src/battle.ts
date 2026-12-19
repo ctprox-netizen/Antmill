@@ -4,7 +4,7 @@ import { MACE_KINDS, inlandRealm, FOE_TREES, TACTICS, foeGrowth, growthStep, JAR
 import { DIRS, TILE, dist, fromWorld, key, neighbours, rng, toWorld } from './hex.ts';
 import { makeContinentalBattlefield, linked, propAt, steps, walk, type Island, type Tile } from './island.ts';
 import { heroPower, meritOf, PRISONERS, type Army, type BattleResult } from './army.ts';
-import { HERO_DEFS, HERO_FX, fx, heroDef, type HeroDef, type HeroKey } from './heroes.ts';
+import { HERO_DEFS, HERO_FX, fx, heroBody, heroDef, type HeroBody, type HeroDef, type HeroKey } from './heroes.ts';
 import { hostStage, realmOf, routeStage } from './route.ts';
 import { EQUIPMENT, type EquipmentId, type EquipmentStats } from './equipment.ts';
 
@@ -97,7 +97,7 @@ export interface Unit {
   meleeRecoveryUntil?: number; // enemy: remains planted after a melee swing
   coveringFoe?: Unit; // nearby ally that intervened while the engaged ally withdrew
   // 장수: who it is, its 공훈, its skill's cooldown, and what its passive and skill leave on those around
-  hk?: HeroKey; merit?: number; hReady?: number;
+  hk?: HeroKey; merit?: number; hReady?: number; hb?: HeroBody; // hb: the hero's own build (HERO_BODY)
   hDef?: number; hTake?: number; hPace?: number; hMove?: number; hEva?: number; // recomputed each step by heroField
   hGuardUntil?: number; hGuardCut?: number; // 방패 함성·도발 일격·철벽: blows taken are cut till then
   hHasteUntil?: number; hHaste?: number; // 전투 함성: strikes quicker till then
@@ -326,6 +326,8 @@ export function startBattle(island: Island, army: Army, seed: number, boss = fal
     u.perks = new Set(h.perks);
     const def = heroDef(h.id);
     if (def) { u.hk = def.key; u.merit = meritOf(h, rel(b, 'seal')); u.hReady = def.skill.cooldown * 0.35; }
+    const body = heroBody(h.id);
+    if (body) { u.hb = body; u.hp = u.maxHp *= body.hp; }
     if (rel(b, 'cloak')) u.hp = u.maxHp *= 1.15;
   }
   for (const s of army.soldiers.filter((x) => (x.squad ?? 1) > 0)) { const u = addUnit(b, 'ally', s.kind, home, false, s.id, (s.star ? MASTERY.power[s.kind] ?? 1.3 : 1) * (s.hurt ? CAMPAIGN.injury : 1), s.equipment); if (s.hurt) u.wounded = true; if (s.star) { u.star = true; if (u.ammo !== undefined) u.ammo += MASTERY.ammo; } }
@@ -1287,7 +1289,7 @@ export function attack(b: Battle, ids: number[], foe: Unit) {
 }
 
 /** A unit's own walking speed on open ground: its kind's, with its gear. */
-const walkSpeed = (u: Unit) => (UNITS[u.kind].speed * (1 + (u.gearSpeed ?? 0)) + (u.gearSpeedFlat ?? 0)) * (u.raider ? TACTICS.raidSpeed : 1) * (u.form === 'wedge' && u.march ? FORM.wedgeSpeed : 1);
+const walkSpeed = (u: Unit) => (UNITS[u.kind].speed * (u.hb?.speed ?? 1) * (1 + (u.gearSpeed ?? 0)) + (u.gearSpeedFlat ?? 0)) * (u.raider ? TACTICS.raidSpeed : 1) * (u.form === 'wedge' && u.march ? FORM.wedgeSpeed : 1);
 /** 발걸음 맞춤: on, the allies given march together at the pace of the slowest among them; off, each at its own. */
 export function matchPace(b: Battle, ids: number[], on: boolean) {
   const members = b.units.filter((u) => ids.includes(u.id) && alive(u) && u.side === 'ally');
@@ -1355,7 +1357,7 @@ const SHIELDED = (k: UnitKind) => UNITS[k].shield !== undefined;
 const SPEARS = (k: UnitKind) => !!UNITS[k].antiCharge;
 
 const XBOWS = new Set<UnitKind>(['crossbow', 'arbalest', 'repeater', 'paviseGuard', 'heroXbow']);
-const rangeOf = (u: Unit) => UNITS[u.kind].range + (u.star && u.kind === 'swordbow' ? 1 : 0) + (has(u, 'longHaft') ? 0.4 : 0) + (has(u, 'farShot') ? 1.5 : 0) + (u.farBonus ?? 0) + (u.hk === 'rowena' ? pv(u, HF.rowena.range) : 0);
+const rangeOf = (u: Unit) => UNITS[u.kind].range + (u.star && u.kind === 'swordbow' ? 1 : 0) + (has(u, 'longHaft') ? 0.4 : 0) + (has(u, 'farShot') ? 1.5 : 0) + (u.farBonus ?? 0) + (u.hk === 'rowena' ? pv(u, HF.rowena.range) : 0) + (u.hb?.range ?? 0);
 const foesNear = (b: Battle, u: Unit, r: number) => b.units.filter((o) => alive(o) && o.side !== u.side && o.rising <= 0 && d2(u, o) <= r);
 
 /** The next foe behind o, seen from u, within `behind` of it. */
@@ -1392,7 +1394,7 @@ const HF = HERO_FX;
 /** A passive's value (strengthened at 공훈 1), a skill's value (strengthened at 공훈 2). */
 const pv = (u: Unit, v: number | readonly [number, number]) => fx(v, (u.merit ?? 0) >= 1);
 const sv = (u: Unit, v: number | readonly [number, number]) => fx(v, (u.merit ?? 0) >= 2);
-const heroBase = (u: Unit) => UNITS[u.kind].dmg * u.power;
+const heroBase = (u: Unit) => UNITS[u.kind].dmg * u.power * (u.hb?.dmg ?? 1);
 const alliesNear = (b: Battle, u: Unit, r: number) => b.units.filter((x) => alive(x) && x.side === u.side && x.rising <= 0 && d2(x, u) <= r);
 /** Has it stood on the spot this long? */
 const stillFor = (b: Battle, u: Unit, s: number) => b.t - (u.movedAt ?? -99) >= s;
@@ -1635,24 +1637,26 @@ function burning(b: Battle, u: Unit) {
 /** How much faster (or slower) the army's spoils make it walk. */
 /** A soldier's or hero's numbers as they will go into the next fight: gear, 부상, 숙련 and the relics that always hold
  *  (not those that come and go in the fight, like 피의 깃발). For the 편성 card: plain numbers beside these. */
-export function readyStats(relics: readonly RelicId[], kind: UnitKind, o: { hero?: boolean; power?: number; star?: boolean; hurt?: boolean; gear?: EquipmentId } = {}) {
+export function readyStats(relics: readonly RelicId[], kind: UnitKind, o: { hero?: boolean; heroId?: number; power?: number; star?: boolean; hurt?: boolean; gear?: EquipmentId } = {}) {
+  const hb = o.heroId !== undefined ? heroBody(o.heroId) : undefined;
   const st = UNITS[kind], has = (r: RelicId) => relics.includes(r), sold = !o.hero, g: EquipmentStats = o.gear ? EQUIPMENT[o.gear].stats : {};
   let pow = (o.power ?? 1) * (o.star ? MASTERY.power[kind] ?? 1.3 : 1) * (o.hurt ? CAMPAIGN.injury : 1);
   if (o.hero && has('crownHelm')) pow *= 1.2;
   let hp = st.hp * pow * (1 + (g.hp ?? 0)) + (g.hpFlat ?? 0);
+  if (hb) hp *= hb.hp;
   if (o.hero && has('cloak')) hp *= 1.15;
   if (sold && !st.ranged && has('canteen')) hp *= 1.1;
-  let dmg = st.dmg * pow * (1 + (g.dmg ?? 0)) + (g.dmgFlat ?? 0);
+  let dmg = st.dmg * pow * (hb?.dmg ?? 1) * (1 + (g.dmg ?? 0)) + (g.dmgFlat ?? 0);
   if (sold && !st.ranged && has('whetstone')) dmg *= 1.08;
   if (sold && st.antiCharge) dmg *= (has('spearhead') ? 1.12 : 1) * (has('coastFlag') ? 1.2 : 1);
-  let cooldown = Math.max(0.25, st.cooldown * (1 - (g.cooldown ?? 0)) - (g.cooldownFlat ?? 0));
+  let cooldown = Math.max(0.25, st.cooldown * (hb?.cooldown ?? 1) * (1 - (g.cooldown ?? 0)) - (g.cooldownFlat ?? 0));
   if (sold && st.ranged && has('arrows')) cooldown *= 0.9;
   if (sold && XBOWS.has(kind) && has('crank')) cooldown *= 0.85;
-  let speed = st.speed * (1 + (g.speed ?? 0)) + (g.speedFlat ?? 0);
+  let speed = st.speed * (hb?.speed ?? 1) * (1 + (g.speed ?? 0)) + (g.speedFlat ?? 0);
   if (has('boots')) speed *= 1.08;
   if (sold && st.origin === 'forest' && has('feather')) speed *= 1.15;
   if (sold && !st.ranged && has('mail')) speed *= 0.85;
-  return { hp, dmg, cooldown, speed, def: (st.def ?? 0) + (g.def ?? 0) + (o.star ? MASTERY.def : 0), eva: (st.eva ?? 0) + (g.eva ?? 0) };
+  return { hp, dmg, cooldown, speed, def: (st.def ?? 0) + (g.def ?? 0) + (o.star ? MASTERY.def : 0) + (hb?.def ?? 0), eva: (st.eva ?? 0) + (g.eva ?? 0) + (hb?.eva ?? 0), range: st.range + (hb?.range ?? 0) };
 }
 
 function relicPace(b: Battle, u: Unit) {
@@ -2788,14 +2792,14 @@ export function hitChance(b: Battle, u: Unit, o: Unit, shoot: boolean) {
   let eva = (ot.eva ?? 0) + (o.gearEva ?? 0);
   if ((ot.mounted || ot.charge) && b.t - (o.movedAt ?? -1) < 0.2) eva += BATTLE.moveEva;
   if (ot.rage && o.hp < o.maxHp * 0.5) eva += 15; // 분노
-  eva += o.hEva ?? 0; // 숲의 눈, 모래바람
+  eva += (o.hEva ?? 0) + (o.hb?.eva ?? 0); // 숲의 눈, 모래바람; the hero's own build
   return Math.max(BATTLE.minHit, acc - eva);
 }
 
 /** 방어력 of a unit: the dead in armour grow thicker with their tier; a general that threw its shield away has none. */
 export function defOf(o: Unit) {
   if (o.gen?.raged) return 0;
-  return (UNITS[o.kind].def ?? 0) + (o.gearDef ?? 0) + (o.star ? MASTERY.def : 0) + (o.hDef ?? 0);
+  return (UNITS[o.kind].def ?? 0) + (o.gearDef ?? 0) + (o.star ? MASTERY.def : 0) + (o.hDef ?? 0) + (o.hb?.def ?? 0);
 }
 
 const DRAW_BOW_KINDS = new Set<UnitKind>(['hunter','longbow','marksman','swordbow','horseArcher','heroBow','archerSkel','bowSkel','wraithArcher']);
@@ -2822,7 +2826,7 @@ function strike(b: Battle, u: Unit, o: Unit) {
   if (u.side === 'enemy' && !shoot) u.meleeRecoveryUntil = b.t + BATTLE.meleeRecovery;
   const blow = !shoot && st.melee ? st.melee : st; // a thrower or archer fighting hand to hand
   if (shoot && has(u, 'burst') && fire(b, u, 'burst')) u.burstUntil = b.t + 5;
-  u.cd = Math.max(0.25, blow.cooldown * (1 - (u.gearCooldown ?? 0)) - (u.gearCooldownFlat ?? 0)) * (0.9 + b.rand() * 0.2) * pace(b, u, shoot);
+  u.cd = Math.max(0.25, blow.cooldown * (u.hb?.cooldown ?? 1) * (1 - (u.gearCooldown ?? 0)) - (u.gearCooldownFlat ?? 0)) * (0.9 + b.rand() * 0.2) * pace(b, u, shoot);
   const special = shoot && u.hShot ? u.hShot : null; // 불화살·관통 볼트·일제 장전: loosed with this shot
   if (special) u.hShot = undefined;
   const firstShot = shoot && u.hk === 'rothan' && u.firstShotWave !== b.wave; // 첫 발
@@ -2836,7 +2840,7 @@ function strike(b: Battle, u: Unit, o: Unit) {
   const shotEvent: Extract<BattleEvent, { type: 'shoot' }> | null = shoot ? { type: 'shoot', id: u.id, target: o.id, ...(flame ? { fire: true } : {}) } : null;
   b.events.push(shotEvent ?? { type: 'attack', id: u.id, target: o.id, ...(mountedImpact ? {charge: true} : {}) });
   if (shoot && u.ammo !== undefined) u.ammo = Math.max(0, u.ammo - 1);
-  let dmg = (u.power * blow.dmg + (u.gearDmgFlat ?? 0)) * (1 + Math.max(0, u.tile.h - o.tile.h) * BATTLE.heightDmg * (shoot && u.highShot ? 2 : 1)) * might(b, u, shoot);
+  let dmg = (u.power * blow.dmg * (u.hb?.dmg ?? 1) + (u.gearDmgFlat ?? 0)) * (1 + Math.max(0, u.tile.h - o.tile.h) * BATTLE.heightDmg * (shoot && u.highShot ? 2 : 1)) * might(b, u, shoot);
   if (!shoot && has(u, 'longHaft') && u.lastHit !== o.id) dmg *= 2;
   if (!shoot && u.form === 'wedge' && u.lastHit !== o.id) dmg *= FORM.wedgeHit; // 돌파: the wedge's first blow on each foe
   u.lastHit = o.id;

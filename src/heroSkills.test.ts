@@ -59,7 +59,7 @@ test('엘린: standing still she takes less, the soldiers around stand firmer, a
 test('군터: no stun holds him, no blow shoves him, and 방패 돌진 knocks a foe down', () => {
   const { b, h, at } = field('gunter');
   h.stun = 5; tick(b); assert.equal(h.stun, 0);
-  assert.equal(defOf(h), (UNITS[h.kind].def ?? 0) + 2);
+  assert.equal(defOf(h), (UNITS[h.kind].def ?? 0) + 2 + h.hb!.def);
   const foe = at('skeleton', 2.6, 0); foe.stun = 0; h.foe = foe;
   const x0 = h.x; tick(b);
   assert.ok(used(b, h));
@@ -161,7 +161,7 @@ test('바르크·시그리드·카심·마르셀·우르스·베른: the fighter
   { const { b, h, at } = field('barak'); const x = at('swordsman', 1, 0, 'ally'), f = at('skeleton', 1.4, 0); f.stun = 99; tick(b); assert.ok(used(b, h)); assert.ok(x.hHasteUntil! > b.t && h.hHasteUntil! > b.t); }
   { const { b, h, at } = field('sigrid'); const f = at('armoredSkel', 4, 0); f.stun = 0; f.hp = f.maxHp = 1e4; const d0 = Math.hypot(f.x - h.x, f.z - h.z); tick(b); assert.ok(used(b, h)); assert.ok(Math.hypot(f.x - h.x, f.z - h.z) < d0 - 1.5, 'pulled in'); assert.ok(f.stun > 0); }
   { const { b, h, at } = field('kasim'); const f = at('skeleton', 0.9, 0), g = at('skeleton', 1.2, 0.6); f.stun = g.stun = 99; f.hp = f.maxHp = g.hp = g.maxHp = 1e4; h.foe = f; tick(b); assert.ok(used(b, h)); assert.ok(f.hp < 1e4 && g.hp < 1e4 && f.slowUntil! > b.t); }
-  { const { b, h, at } = field('marcel'); const fs = [at('skeleton', 1.5, 0), at('skeleton', -1.5, 0)]; tick(b); assert.ok(used(b, h)); assert.ok(h.hGuardCut === 0.5 && fs.every((f) => f.foe === h)); assert.equal(defOf(h), (UNITS[h.kind].def ?? 0) + 3); }
+  { const { b, h, at } = field('marcel'); const fs = [at('skeleton', 1.5, 0), at('skeleton', -1.5, 0)]; tick(b); assert.ok(used(b, h)); assert.ok(h.hGuardCut === 0.5 && fs.every((f) => f.foe === h)); assert.equal(defOf(h), (UNITS[h.kind].def ?? 0) + 3 + h.hb!.def); }
   { const { b, h, at } = field('urs'); const f = at('shieldSkel', 2.4, 0); f.stun = 0; f.hp = f.maxHp = 1e4; h.foe = f; tick(b); assert.ok(used(b, h)); assert.ok(f.stun >= 1.5); }
   { const { b, h, at } = field('bern'); const f = at('skeleton', 1, 0); f.stun = 0; f.hp = f.maxHp = 1e4; h.foe = f; tick(b); assert.ok(used(b, h)); assert.ok(f.disarmUntil! > b.t); }
 });
@@ -183,4 +183,17 @@ test('every hero, plain and at full 공훈, through whole battles: they end, not
     assert.equal(b.phase, 'over', `${d.name} ${merit}`);
     for (const u of b.units) assert.ok(Number.isFinite(u.x) && Number.isFinite(u.z) && Number.isFinite(u.hp) && u.hp <= u.maxHp + 1e-6, `${d.name}: ${u.kind}`);
   }
+});
+
+test('장수마다 몸이 다르다: no two heroes share the same build', async () => {
+  const { readyStats } = await import('./battle.ts');
+  const seen = new Map<string, string>();
+  for (const d of HERO_DEFS) {
+    const r = readyStats([], d.kind, { hero: true, heroId: d.id });
+    const key = [r.hp, r.dmg, r.cooldown, r.speed, r.def, r.eva, r.range].map((v) => v.toFixed(3)).join('/');
+    assert.ok(!seen.has(key), `${d.name} has the same build as ${seen.get(key)}`);
+    seen.set(key, d.name);
+  }
+  const army = newArmy(idOf('gunter'), ['conscript'], 2), b = startBattle(makeIsland(2), army, 2), h = b.units.find((u) => u.hero)!;
+  assert.ok(Math.abs(h.maxHp - UNITS[h.kind].hp * 1.2) < 1e-6, 'the battle uses the build too');
 });

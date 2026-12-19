@@ -1170,8 +1170,8 @@ function stage(into: string, p: Pick | null, extra: Node[] = []) {
   const one = 'soldier' in p && p.soldier !== undefined ? army?.soldiers.find((x) => x.id === p.soldier) ?? army?.prisoners?.find((x) => x.id === p.soldier) : undefined;
   const captive = !!one && !!army?.prisoners?.includes(one); // 포로: a foe's kind at its 등급, as strong as it fights when called
   const ppow = captive ? foePower(kind, one!.tier ?? 1) * FOES.might : pow;
-  const base = readyStats([], kind, { hero: !!h, power: ppow });
-  const now = readyStats(captive ? [] : army?.relics ?? [], kind, { hero: !!h, power: ppow, star: one?.star, hurt: (h ?? one)?.hurt, gear: (h ?? one)?.equipment });
+  const base = readyStats([], kind, { hero: !!h, heroId: h?.id, power: ppow });
+  const now = readyStats(captive ? [] : army?.relics ?? [], kind, { hero: !!h, heroId: h?.id, power: ppow, star: one?.star, hurt: (h ?? one)?.hurt, gear: (h ?? one)?.equipment });
   const num = (v: number, dp: number) => Math.round(v * 10 ** dp) / 10 ** dp;
   const shown = (k: keyof typeof base, dp: number, unit = '', lowBetter = false, tail = '') => {
     const a = num(base[k], dp), d = num(now[k] - base[k], dp);
@@ -1229,7 +1229,7 @@ function stage(into: string, p: Pick | null, extra: Node[] = []) {
     row('체력', shown('hp', 0, '', false, one || !stars ? '' : ` · ★${Math.round(now.hp * sp)}`), 'heart'),
     row('공격력', shown('dmg', 1, '', false, one || !stars ? '' : ` · ★${num(now.dmg * sp, 1)}`), 'sword'),
     row('공격 간격', shown('cooldown', 2, '초', true)),
-    row('사거리', st.ranged ? `${st.range} (원거리)` : '근접'),
+    row('사거리', st.ranged ? `${num(base.range, 1)} (원거리)` : base.range > st.range ? `근접 (${num(base.range, 1)})` : '근접'),
     row('이동 속도', shown('speed', 2)),
     row('방어력', shown('def', 0, '', false, one || !stars ? '' : ` · ★${now.def + MASTERY.def}`)),
     row('명중률', `${st.acc ?? 95}%${st.trueAim ? ' (회피 무시)' : ''}`),
@@ -1266,7 +1266,10 @@ function heroPage(d: HeroDef) {
       el('img', { src: portrait(d.kind, 0, 3.0, heroLook(d.id), 256), alt: '' }),
       el('div', {}, el('h2', {}, d.name), el('p', { className: 'sub' }, d.short),
         el('p', {}, `${d.weapon} · ${d.origin}`), el('p', { className: 'sub' }, d.region ? `지역 장수 · ${REALMS[d.region].name} 마을에서 고용` : '공용 장수 · 어느 마을에서든 고용'),
-        el('small', {}, `체력 ${st.hp} · 공격 ${st.dmg} · ${st.ranged ? `사거리 ${st.range}` : '근접'}${st.def ? ` · 방어 ${st.def}` : ''}`))),
+        el('small', { className: 'hero-build' }, (() => { // its own build, at chapter 1 strength
+          const r = readyStats([], d.kind, { hero: true, heroId: d.id }), n = (v: number) => Math.round(v * 10) / 10;
+          return `체력 ${Math.round(r.hp)} · 공격 ${n(r.dmg)} · 간격 ${n(r.cooldown)}초 · ${st.ranged ? `사거리 ${n(r.range)}` : '근접'} · 이동 ${n(r.speed)}${r.def ? ` · 방어 ${r.def}` : ''}${r.eva ? ` · 회피 ${r.eva}` : ''}`;
+        })()))),
     el('p', { className: 'bio' }, d.bio),
     ...heroTraits(d),
     el('div', { className: 'game-confirm-actions' }, el('button', { className: 'primary', onclick: close }, '닫기'))));
@@ -1376,7 +1379,7 @@ function roll() {
     const u = UNITS[kind];
     const role = isHero ? '시작 장수' : `시작 병사 ${i}`;
     const sub = isHero ? `${heroDef((c.pick as { hero: Hero }).hero.id)?.weapon ?? u.name} · ${heroDef((c.pick as { hero: Hero }).hero.id)?.passive.name ?? ''}` : `${u.tier ?? 1}티어 · ${u.ranged ? '원거리' : u.mounted ? '기병' : '근접'}`;
-    const rs = readyStats([], kind, { hero: isHero, power: 'hero' in c.pick ? heroPower(c.pick.hero) : 1 }); // as the preview counts it
+    const rs = readyStats([], kind, { hero: isHero, heroId: 'hero' in c.pick ? c.pick.hero.id : undefined, power: 'hero' in c.pick ? heroPower(c.pick.hero) : 1 }); // as the preview counts it
     const chip = (ic: string, v: number, label: string) => el('span', { className: 'ca-chip', title: label }, `${ic} ${fmt(v)}`);
     const b = el('button', { className: `card-a${isHero ? ' hero' : ''}${c.elite && !isHero ? ' elite' : ''}`, onclick: () => pickCard(i), 'aria-pressed': 'false' },
       el('img', { className: 'ca-fig', src: portrait(kind, 0, u.mounted ? 2.4 : 3.3, 'hero' in c.pick ? c.pick.hero.look ?? 0 : 0, 512), alt: '' }),
