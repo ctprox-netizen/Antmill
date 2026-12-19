@@ -1,5 +1,5 @@
 // The player's army between battles: soldiers, heroes, promotions, hiring, who died.
-import { realmsForChapter, HERO_LOOKS, HERO_NAMES, CAMP, CAMPAIGN, GOAL, HUTS, HERO_LEVEL, REP, type Formation, HERO_PERKS, HIRE, ORIGINS, PEOPLES, isHouse, houseOf, capsAt, PERK_LEVELS, PROMOTIONS, RELICS, RELIC_DROP, RELIC_LIST, UNITS, MASTERY, finalKind, promoteCost, promoteXp, type GoalKind, type HeroKind, type Origin, type Realm, type Perk, type RelicFit, type RelicId, type RelicTier, type UnitKind } from './data.ts';
+import { realmsForChapter, rewardMul, HERO_LOOKS, HERO_NAMES, CAMP, CAMPAIGN, GOAL, HUTS, HERO_LEVEL, REP, type Formation, HERO_PERKS, HIRE, ORIGINS, PEOPLES, isHouse, houseOf, capsAt, PERK_LEVELS, PROMOTIONS, RELICS, RELIC_DROP, RELIC_LIST, UNITS, MASTERY, finalKind, promoteCost, promoteXp, type GoalKind, type HeroKind, type Origin, type Realm, type Perk, type RelicFit, type RelicId, type RelicTier, type UnitKind } from './data.ts';
 import { rng } from './hex.ts';
 import { EQUIPMENT, equipmentTierForRow, rollEquipmentReward, type EquipmentId } from './equipment.ts';
 import { finished, makeRoute, realmOf, type HireSlot, type Place, type Route } from './route.ts';
@@ -140,7 +140,7 @@ function addRecruit(army: Army, kind: UnitKind) {
 
 /** Hire one recruit from a village, if it has any left and the army has gold and room. */
 export const hireCost = (army: Army, origin?: Origin | null) =>
-  CAMPAIGN.hireCost + Math.max(0, army.route.row) * CAMPAIGN.hirePerRow - (owns(army, 'levy') ? RELIC_DROP.levyOff : 0) - (origin && rankOf(army, origin) >= 1 ? REP.hireOff : 0);
+  CAMPAIGN.hireCost + Math.max(0, army.route.row) * CAMPAIGN.hirePerRow + Math.max(0, army.route.chapter - 1) * CAMPAIGN.hirePerChapter - (owns(army, 'levy') ? RELIC_DROP.levyOff : 0) - (origin && rankOf(army, origin) >= 1 ? REP.hireOff : 0);
 export const canHire = (army: Army, village: Place) =>
   village.type === 'village' && village.stock > 0 && army.gold >= hireCost(army, village.origin) && hasRoom(army);
 export function hire(army: Army, village: Place): boolean {
@@ -243,7 +243,7 @@ export function makeCamp(army: Army, place: Place, choice: 0 | 1): string {
   if (place.type !== 'camp' || place.stock <= 0) throw new Error('no camp');
   place.stock = 0;
   const more = owns(army, 'marchMap') ? 1.5 : 1;
-  const xp = Math.round(CAMP.drillXp * more), gold = Math.round(CAMP.forageGold * more);
+  const xp = Math.round(CAMP.drillXp * more), gold = Math.round(CAMP.forageGold * more * rewardMul(army.route.chapter));
   // Rest at camp: each wounded soldier or hero has an independent 30% chance to recover.
   const recovered: string[] = [];
   for (const unit of [...army.soldiers, ...army.heroes]) {
@@ -268,7 +268,7 @@ export const canChoose = (army: Army, place: Place, choice: 0 | 1) =>
 export function meet(army: Army, place: Place, choice: 0 | 1): string {
   if (!canChoose(army, place, choice)) throw new Error('cannot choose that');
   place.stock = 0;
-  const g = (n: number) => { const v = Math.round(n * (owns(army, 'shell') ? 1.3 : 1)); army.gold += v; return `금 +${v}`; }; // 순례자의 조가비: a little more from every meeting
+  const g = (n: number) => { const v = Math.round(n * rewardMul(army.route.chapter) * (owns(army, 'shell') ? 1.3 : 1)); army.gold += v; return `금 +${v}`; }; // 순례자의 조가비: a little more from every meeting
   const x = (n: number) => Math.round(n * (owns(army, 'shell') ? 1.3 : 1));
   switch (place.event!) {
     case 'whiteSmith':
@@ -628,9 +628,9 @@ export function settle(army: Army, res: BattleResult, boss: boolean, elite = fal
   if (owns(army, 'contract')) gold -= RELIC_DROP.contractGold; // the sellsword is paid, win or lose
   // a goal island's own reward
   const holdXp = res.won && goal === 'hold' ? Math.round(GOAL.holdXp * (res.shrine ?? 1)) : 0;
-  const goalGold = !res.won ? 0 : goal === 'hunt' ? GOAL.huntGold : goal === 'hold' ? GOAL.holdGold : 0;
+  const goalGold = Math.round((!res.won ? 0 : goal === 'hunt' ? GOAL.huntGold : goal === 'hold' ? GOAL.holdGold : 0) * rewardMul(army.route.chapter));
   gold += goalGold;
-  const hutGold = res.won && res.huts ? res.huts[0] * HUTS.gold : 0;
+  const hutGold = res.won && res.huts ? Math.round(res.huts[0] * HUTS.gold * rewardMul(army.route.chapter)) : 0;
   gold += hutGold;
   if (res.won && elite && owns(army, 'ledger')) gold += RELIC_DROP.ledgerGold + (hasRoom(army) ? 0 : RELIC_DROP.ledgerNoRoom);
   army.gold = Math.max(0, army.gold + gold);

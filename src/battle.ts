@@ -68,6 +68,7 @@ export interface Unit {
   power: number; // health and damage multiplier (hero level, or the tier of one of the dead)
   tier: number; // the dead: 1 to 3; allies 0
   raised?: boolean; // a fallen body a shaman already called back up
+  summoned?: boolean; // called in mid-fight beyond the scouted host (raised, horn guard, boat crew, a seal grave's endless stream): no gold, no experience
   hut?: number; // 오두막: the one of b.huts it is out to burn
   flee?: boolean; // a raider whose band broke: running for its boat, not fighting
   fled?: boolean; // reached the boat: gone from the fight, no kill to anyone
@@ -196,6 +197,7 @@ export interface Battle {
   sealTurn?: number; // 무덤 봉인: which open grave sends the next of the dead
   seals?: number[]; // 무덤 봉인: seconds stood on each grave so far (GOAL.sealTime shuts it)
   pool?: [UnitKind, number][]; // 무덤 봉인: the dead still to come out of the graves, with their tiers
+  sealLeft?: number; // 무덤 봉인: how many of the scouted host are still to come; those after are summoned
   nextBatch?: number;
   shrine?: { x: number; z: number; tile: Tile; hp: number; max: number }; // 거점 사수: the chapel
   huts?: Hut[]; // 오두막
@@ -501,6 +503,7 @@ function setGoal(b: Battle, goal: GoalKind, r: () => number) {
   if (goal === 'seal') { // no waves: the dead keep coming out of every grave not yet shut, until the lot have come
     b.seals = graves.map(() => 0);
     b.pool = b.waves.flatMap((w, i) => w.map((k, j): [UnitKind, number] => [k, b.tiers[i][j]]));
+    b.sealLeft = b.pool.length;
     b.waves = []; b.tiers = [];
     b.nextBatch = 0;
   }
@@ -741,6 +744,7 @@ function goalStep(b: Battle) {
       b.pool!.push([kind, tier]);
       const u = addUnit(b, 'enemy', kind, t, false, 0, foePower(kind, tier));
       u.tier = tier;
+      if ((b.sealLeft = (b.sealLeft ?? 0) - 1) < 0) u.summoned = true;
       place(b, u, u.x + Math.cos(k * 2.4) * 0.4, u.z + Math.sin(k * 2.4) * 0.4);
       u.rising = inlandRealm(b.realm) ? 1.4 : 1.2;
       if (inlandRealm(b.realm)) { u.entryAt=i; crew.push(u); }
@@ -2520,7 +2524,7 @@ function horn(b: Battle, u: Unit, ships = false) {
   (ships ? bossKit(u.kind).shipCrew : REALMS[b.realm].guards).forEach((named, i) => {
     const kind = foeAt(named, G.hornTier, b.rand);
     const n = addUnit(b, 'enemy', kind, g, false, 0, foePower(kind, G.hornTier) * FOES.might);
-    n.tier = G.hornTier; n.rearGroup=rearGroup;
+    n.tier = G.hornTier; n.rearGroup=rearGroup; n.summoned = true;
     place(b, n, n.x + Math.cos(i * 2.4) * 0.4, n.z + Math.sin(i * 2.4) * 0.4);
     n.rising = inland ? 1.4 : sea ? RAID.sail + i * RAID.disembark + RAID.wade : 1.2;
     if (inland) n.entryAt = b.island.graves.indexOf(g);
@@ -2550,6 +2554,7 @@ function callUp(b: Battle, u: Unit) {
   if (u.side === 'ally') { n.squad = u.squad; n.form = 'base'; } // (only in a test fight: it raises our own fallen)
   n.raised = true;
   n.raisedBy = u.id;
+  n.summoned = true;
   n.hp = n.maxHp * FOES.raiseHp;
   place(b, n, body.x, body.z);
   n.rising = 1.2;
@@ -2666,10 +2671,10 @@ export function hurt(b: Battle, o: Unit, dmg: number, by: Unit, ranged: boolean,
     // a shaman down: those it called back up fall with it, for good
     if (o.kind === 'shaman') for (const r of b.units) if (r.raisedBy === o.id && alive(r)) { r.hp = 0; r.fallen = true; b.events.push({ type: 'fall', id: r.id }); }
     if (o.side === 'ally') { b.fury++; if (rel(b, 'bloodFlag') && b.fury <= 5) b.events.push({ type: 'relic', relic: 'bloodFlag' }); }
-    by.kills++;
+    if (!o.summoned) by.kills++; // a summoned foe pays nothing: no gold, no experience
     if (has(by, 'momentum')) // 함성: the hero's kill fires up the blades around it
       for (const a of b.units) if (!a.hero && alive(a) && a.side === by.side && !UNITS[a.kind].ranged && d2(a, by) <= 4) a.rallyUntil = b.t + 5;
-    for (const a of b.units) if (a !== by && alive(a) && a.side === by.side && d2(a, o) <= CAMPAIGN.nearRadius) a.near++;
+    if (!o.summoned) for (const a of b.units) if (a !== by && alive(a) && a.side === by.side && d2(a, o) <= CAMPAIGN.nearRadius) a.near++;
     // the killing blow throws the body: further for a heavy blow and a light body, a little for an arrow
     const dx = o.x - by.x, dz = o.z - by.z, l = Math.hypot(dx, dz) || 1;
     const H = BATTLE.homerun, homer = !ranged && dmg >= BATTLE.heavyHit * H.ratio && massOf(o) <= H.maxMass;

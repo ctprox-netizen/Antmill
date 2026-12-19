@@ -1042,7 +1042,11 @@ export const CAMPAIGN = {
   goldPerKill: 4,
   hireCost: 40, // a recruit before the march begins; each step of the route adds hirePerRow
   hirePerRow: 4, // so the first village asks 52, the sixth step 60, the last village 72
+  hirePerChapter: 15, // each chapter after the first adds this to every hire, as the purse grows with the host
+  fixedRewardMul: [1, 1.5, 2], // by chapter: camp forage, road meetings, huts and objective bounties keep pace with the bigger fights
 };
+/** The share fixed gold rewards (camp, meetings, huts, objectives) pay in this chapter. */
+export const rewardMul = (chapter: number) => CAMPAIGN.fixedRewardMul[Math.min(CAMPAIGN.fixedRewardMul.length, Math.max(1, chapter)) - 1];
 
 /** Heroes level up from their own kills and from every island won. */
 export const HERO_LEVEL = {

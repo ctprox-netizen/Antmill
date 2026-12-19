@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { hireBoard, hireCost, hireSlot, newArmy, slotCost, nextXp } from './army.ts';
-import { HIRE, UNITS } from './data.ts';
+import { CAMPAIGN, HIRE, UNITS, rewardMul } from './data.ts';
 import type { Place } from './route.ts';
 
 const village = (): Place => ({ type: 'village', origin: 'coast', field: null, stock: 4, lane: 0, next: [] });
@@ -186,4 +186,15 @@ test('terminal tier-four soldiers have no next promotion, whereas tier-three mas
   const mastery = nextXp({id:3,kind:'guardsman',xp:0});
   assert.ok(Number.isFinite(mastery) && mastery>0);
   assert.equal(nextXp({id:3,kind:'guardsman',xp:0,star:true}),0);
+});
+
+test('each later chapter adds a flat surcharge to every hire', () => {
+  const army = newArmy(1, ['conscript'], 41);
+  army.route.row = 3; army.route.chapter = 2; assert.equal(hireCost(army), 52 + CAMPAIGN.hirePerChapter);
+  army.route.chapter = 3; assert.equal(hireCost(army), 52 + 2 * CAMPAIGN.hirePerChapter);
+});
+
+test('fixed gold rewards grow by chapter', () => {
+  assert.deepEqual([1, 2, 3].map(rewardMul), CAMPAIGN.fixedRewardMul);
+  assert.equal(rewardMul(9), CAMPAIGN.fixedRewardMul.at(-1));
 });

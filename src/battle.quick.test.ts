@@ -633,3 +633,18 @@ test('thrown axes gain their shield modifier and citadel sword pierce is distinc
   victim.hp=1000;hurt(b,victim,40,cross,true);
   assert.ok(Math.abs((1000-victim.hp)-(40-6*.3)*.5)<1e-6,'bolts retain 70% pierce');
 });
+
+test('a summoned foe pays no kill and no nearby experience', () => {
+  const army = newArmy(1, ['spearman', 'spearman'], 5);
+  const b = startBattle(makeIsland(5), army, 5);
+  b.nextWave = Infinity;
+  const [me, mate] = b.units.filter((u) => u.side === 'ally' && !u.hero);
+  const foe = b.units.find((u) => u.side === 'enemy') ?? null;
+  const target = foe ?? me;
+  const make = (summoned: boolean) => { const o = { ...target, id: 900 + Number(summoned), side: 'enemy', hero: false, hp: 1, maxHp: 1, fallen: false, summoned, x: me.x, z: me.z, tile: me.tile } as Unit; b.units.push(o); return o; };
+  mate.x = me.x; mate.z = me.z;
+  hurt(b, make(true), 5, me, false, true);
+  assert.equal(me.kills, 0); assert.equal(mate.near, 0);
+  hurt(b, make(false), 5, me, false, true);
+  assert.equal(me.kills, 1); assert.equal(mate.near, 1);
+});
