@@ -7,7 +7,7 @@ import { makeContinentalBattlefield, makeIsland } from './island.ts';
 import {
   HERO_POOL, campaignWon, canHire, heroPower, heroesLeft, hire, joinHero, learn, newArmy, nextChapter, perkChoice, promote, promotions, nextXp, randomBand, soldierLabel,
   rollStart, settle, capsOf, canChoose, makeCamp, meet, rankOf, repOf, type Army, type Hero, armyCap, choose, fits, hireCost, price, wares, EVENT_HIRE, eventHirePrice,
-  SQUADS, squadOf, heroSquadOf, prisonerPromotions, promotePrisoner, nextSquad, nextHeroSquad, offeredFace, mustered, type Soldier, dismissSoldier, buyEquipment, equipEquipment, unequipEquipment,
+  SQUADS, squadOf, heroSquadOf, prisonerPromotions, prisonerSteps, promotePrisoner, nextSquad, nextHeroSquad, offeredFace, mustered, type Soldier, dismissSoldier, buyEquipment, equipEquipment, unequipEquipment,
   hireBoard, hireSlot, slotBlock, slotCost, slotOpen, enableDeveloperArmy, restoreDeveloperGold, goldText, developerChapter,
 } from './army.ts';
 import { RELIC_ART } from './relicArt.ts';
@@ -1164,9 +1164,11 @@ function stage(into: string, p: Pick | null, extra: Node[] = []) {
   const STAT_KEY: Record<string, string> = { '체력': 'hp', '공격력': 'atk', '공격 간격': 'cd', '사거리': 'range', '이동 속도': 'speed', '방어력': 'def', '명중률': 'acc', '회피': 'eva' };
   const row = (k: string, v: string | Node, pic?: IconName) => el('div', { className: `stat st-${STAT_KEY[k] ?? 'x'}` }, el('span', { innerHTML: (pic ? icon(pic, `ic ${pic}`) : '') + k }), el('b', {}, v));
   // the plain number, then what gear, 부상, 숙련 and relics make of it for the next fight: 60 (+8)
-  const one = 'soldier' in p && p.soldier !== undefined ? army?.soldiers.find((x) => x.id === p.soldier) : undefined;
-  const base = readyStats([], kind, { hero: !!h, power: pow });
-  const now = readyStats(army?.relics ?? [], kind, { hero: !!h, power: pow, star: one?.star, hurt: (h ?? one)?.hurt, gear: (h ?? one)?.equipment });
+  const one = 'soldier' in p && p.soldier !== undefined ? army?.soldiers.find((x) => x.id === p.soldier) ?? army?.prisoners?.find((x) => x.id === p.soldier) : undefined;
+  const captive = !!one && !!army?.prisoners?.includes(one); // 포로: a foe's kind at its 등급, as strong as it fights when called
+  const ppow = captive ? foePower(kind, one!.tier ?? 1) * FOES.might : pow;
+  const base = readyStats([], kind, { hero: !!h, power: ppow });
+  const now = readyStats(captive ? [] : army?.relics ?? [], kind, { hero: !!h, power: ppow, star: one?.star, hurt: (h ?? one)?.hurt, gear: (h ?? one)?.equipment });
   const num = (v: number, dp: number) => Math.round(v * 10 ** dp) / 10 ** dp;
   const shown = (k: keyof typeof base, dp: number, unit = '', lowBetter = false, tail = '') => {
     const a = num(base[k], dp), d = num(now[k] - base[k], dp);
@@ -1194,6 +1196,11 @@ function stage(into: string, p: Pick | null, extra: Node[] = []) {
     const need = HERO_LEVEL.xpToNext(h.level);
     model.append(el('div', { className: 'model-xp' }, el('div', { className: 'xp-row' }, el('span', {}, `Lv ${h.level}`), el('span', {}, `${h.xp} / ${need} XP`)),
       el('div', { className: 'xp' }, el('i', { style: `width:${Math.min(100, h.xp / need * 100)}%` }))));
+  } else if (one && captive) { // 포로: how far to its next step up (승급 in the 포로 tab)
+    const steps = prisonerSteps(one), need = steps.length ? Math.min(...steps.map((x) => x.cost)) : 0, done = need === 0;
+    model.append(el('div', { className: 'model-xp' }, el('div', { className: 'xp-row' },
+      el('span', {}, done ? '최종 등급' : '포로 승급'), el('span', {}, done ? `누적 ${one.xp} XP` : `${one.xp} / ${need} XP`)),
+      el('div', { className: 'xp' }, el('i', { style: `width:${done ? 100 : Math.min(100, one.xp / Math.max(1, need) * 100)}%` }))));
   } else if (one) {
     const need = nextXp(one), done = need === 0, mastery = finalKind(one.kind);
     const label = mastery ? (done ? '숙련 완료' : '숙련') : (done ? '최종 승급 완료' : '승급');
@@ -1202,14 +1209,14 @@ function stage(into: string, p: Pick | null, extra: Node[] = []) {
       el('span', {}, label), el('span', {}, done ? (mastery ? '완료' : `누적 ${one.xp} XP`) : `${one.xp} / ${need} XP`)),
       el('div', { className: 'xp' }, el('i', { style: `width:${progress}%` }))));
   }
-  const label = h ? h.name : one?.name ? soldierLabel(one) : st.name;
+  const label = h ? h.name : one?.name ? soldierLabel(one) : captive ? deadName(kind) : st.name;
   const historyButton = el('button', { type: 'button', className: 'unit-history-open', onclick: () => {
     sfx.ui('tab'); openUnitHistory(label,h,one,historyButton,$(into).closest<HTMLElement>('.panel')!);
   } }, '전투 이력');
   historyButton.setAttribute('aria-haspopup','dialog');
   const identity = el('div', { className: 'stage-identity' },
     el('div', { className: 'stage-identity-title' }, el('h2', { className: h ? 'hero-heading' : '' }, label), historyButton),
-    el('p', { className: 'sub' }, h ? st.name : `${one?.name ? st.name + ' · ' : ''}${ORIGINS[st.origin!].name} ${st.tier}티어`));
+    el('p', { className: 'sub' }, h ? st.name : captive ? `${one?.name ? deadName(kind) + ' · ' : ''}포로 · ${one!.tier ?? 1}등급` : `${one?.name ? st.name + ' · ' : ''}${ORIGINS[st.origin!].name} ${st.tier}티어`));
   box.replaceChildren(
     identity,
     ...extra, // promotions and 숙련 first: on a phone the stats below may run off the card
@@ -1224,7 +1231,7 @@ function stage(into: string, p: Pick | null, extra: Node[] = []) {
     row('회피', shown('eva', 0, '%')),
     el('p', { className: 'note' }, st.note),
     ...(h ? heroSkills(h) : []),
-    ...(into === 'setup-stage' && one && !practiceStage ? [el('div', { className: 'dismiss-row' }, el('button', { type: 'button', className: 'dismiss-soldier', onclick: () => {
+    ...(into === 'setup-stage' && one && !captive && !practiceStage ? [el('div', { className: 'dismiss-row' }, el('button', { type: 'button', className: 'dismiss-soldier', onclick: () => {
       const overlay=el('div',{className:'game-confirm-overlay'});
       const dialog=el('section',{className:'game-confirm-dialog',role:'dialog',ariaModal:'true',ariaLabel:'병사 해고 확인'});
       const close=()=>overlay.remove();
@@ -2384,13 +2391,15 @@ function prisonPanel(face: (k: UnitKind) => string): HTMLElement[] {
   const tierText = (p: Soldier) => `${p.tier ?? 1}등급`;
   const promoteBtn = (p: Soldier) => prisonerPromotions(p).length ? [el('button', { className: 'slot-promote', type: 'button', onclick: (e: Event) => { e.stopPropagation(); openPrisonerPromotion(p); } }, '승급')] : [];
   const marks = (p: Soldier) => [...promoteBtn(p), ...(p.hurt ? [el('em', { className: 'wound' }, '부상')] : [])];
-  const slot = (p: Soldier, out: boolean) => el('div', { className: `slot${out ? '' : ' bench-slot'}`, title: UNITS[p.kind].name },
-    el('span', { className: 'face' }, el('img', { src: face(p.kind), alt: '' }), el('i', {}, tierText(p))), el('b', {}, deadName(p.kind)), ...marks(p),
+  const pickedId = picked && 'soldier' in picked ? picked.soldier : undefined;
+  const slot = (p: Soldier, out: boolean) => el('div', { className: `slot${out ? '' : ' bench-slot'}${pickedId === p.id ? ' on' : ''}`, title: p.name ? soldierLabel(p) : UNITS[p.kind].name,
+      onclick: () => { picked = { kind: p.kind, soldier: p.id }; sfx.ui('tab'); renderSetup(); } }, // 포로도 누르면 왼쪽에 능력치·전투 이력
+    el('span', { className: 'face' }, el('img', { src: face(p.kind), alt: '' }), el('i', {}, tierText(p))), el('b', {}, p.name ?? deadName(p.kind)), ...marks(p),
     el('button', { className: out ? 'minus' : 'minus plus', ariaLabel: `${UNITS[p.kind].name} ${out ? '빼기' : '배치'}`, disabled: !out && room <= 0, innerHTML: icon(out ? 'minus' : 'plus'),
       onclick: (e: Event) => { e.stopPropagation(); if (!out && room <= 0) return; p.squad = out ? 0 : 1; keep(); renderSetup(); } }));
-  const sortie = el('div', { className: 'sortie' }, el('h4', {}, el('span', {}, `포로 부대 출전 (${going.length})`), el('small', {}, `편성 ${going.length}/${cap.muster}`)),
+  const sortie = el('div', { className: 'sortie prison-box' }, el('h4', {}, el('span', {}, `포로 부대 출전 (${going.length})`), el('small', {}, `편성 ${going.length}/${cap.muster}`)),
     el('div', { className: 'slots' }, ...(going.length ? going.map((p) => slot(p, true)) : [el('p', { className: 'empty' }, list.length ? '대기 중인 포로를 배치하세요' : '전투에서 쓰러뜨린 적이 5% 확률로 포로가 됩니다')])));
-  const camp = el('div', { className: 'bench' }, el('h4', {}, el('span', {}, `대기 포로 (${waiting.length}명)`), el('small', {}, `포로 ${list.length}/${cap.army}`)),
+  const camp = el('div', { className: 'bench prison-box' }, el('h4', {}, el('span', {}, `대기 포로 (${waiting.length}명)`), el('small', {}, `포로 ${list.length}/${cap.army}`)),
     el('p', { className: 'sub' }, '전투 중 노예 버튼으로 불러오면 스스로 진형을 갖춰 전진합니다. 직접 조종할 수 없습니다.'),
     el('div', { className: 'slots bench-slots' }, ...(waiting.length ? waiting.map((p) => slot(p, false)) : [el('p', { className: 'empty' }, '대기 중인 포로가 없습니다')])));
   return [sortie, camp];
@@ -2538,7 +2547,9 @@ function renderSetup() {
     const x = army.soldiers.find((o) => o.id === (picked as { soldier: number }).soldier);
     picked = x ? { kind: x.kind, soldier: x.id } : null;
   }
-  if (picked && 'kind' in picked) {
+  const pickedCaptive = picked && 'soldier' in picked && picked.soldier !== undefined && army.prisoners?.find((x) => x.id === (picked as { soldier: number }).soldier);
+  if (pickedCaptive) picked = { kind: pickedCaptive.kind, soldier: pickedCaptive.id }; // a 포로 stays picked (its kind may have changed with a 승급)
+  else if (picked && 'kind' in picked) {
     const n = kinds.get(picked.kind) ?? 0;
     picked = n ? { ...picked, count: n, stars: army.soldiers.filter((x) => x.kind === (picked as { kind: UnitKind }).kind && x.star).length } : null;
   }

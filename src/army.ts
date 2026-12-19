@@ -557,7 +557,7 @@ export function recordBattleHistory(army: Army, res: BattleResult) {
     if (res.fallenHeroes.includes(hero.id)) h.falls++; else h.survived++;
     h.bestIsland = Math.max(h.bestIsland, army.island);
   }
-  for (const s of army.soldiers) {
+  for (const s of [...army.soldiers, ...(army.prisoners ?? [])]) { // 포로 too: called into the fight, it has its own record
     if (!res.xp.has(s.id)) continue; // soldiers waiting at camp did not take part
     const h = s.history ??= { battles: 0, kills: 0, survived: 0, falls: 0, bestIsland: 0 };
     h.battles++;
@@ -617,9 +617,9 @@ const veteranAwardRoll = (army: Army, s: Soldier, epithet: boolean): boolean =>
 export function awardVeteranNames(army: Army, res: BattleResult): { named: Soldier[]; nicknamed: Soldier[] } {
   const named: Soldier[] = [], nicknamed: Soldier[] = [];
   if (!res.won) return { named, nicknamed };
-  const taken = new Set([...army.heroes.map(h => h.name), ...army.soldiers.flatMap(s => s.name ? [s.name] : []),
+  const taken = new Set([...army.heroes.map(h => h.name), ...[...army.soldiers, ...(army.prisoners ?? [])].flatMap(s => s.name ? [s.name] : []),
     ...(army.fallenVeterans ?? []).map(s => s.name)]);
-  for (const s of army.soldiers) {
+  for (const s of [...army.soldiers, ...(army.prisoners ?? [])]) { // 포로 earn names and epithets in the fights they are called into
     if (!res.xp.has(s.id)) continue;
     if (!s.name && earnsName(s.history) && veteranAwardRoll(army, s, false)) {
       const pool = SOLDIER_NAMES[UNITS[s.kind].origin ?? 'coast'];

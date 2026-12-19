@@ -7523,3 +7523,9 @@ img { -webkit-user-drag:none; user-select:none; }
   #map .map-dock > #map-settings::before { content: "⚙"; font-size: 19px; }
   #map .map-dock > #map-give-up::before { content: "⚑"; font-size: 18px; }
 }
+
+/* 포로 탭: 출전·대기 칸의 높이는 내용과 상관없이 고정 (편성할 때마다 칸이 커졌다 줄며 누를 자리가 바뀌지 않게). 넘치면 칸 안에서 스크롤 */
+#setup #squads .prison-box { flex: 1 1 0 !important; min-height: 0 !important; height: auto !important; max-height: none !important; overflow: hidden; }
+#setup #squads .prison-box.bench { flex-grow: 1.25 !important; }
+#setup #squads .prison-box > h4, #setup #squads .prison-box > .sub { flex: 0 0 auto; }
+#setup #squads .prison-box > .slots { flex: 1 1 0 !important; min-height: 0 !important; max-height: none !important; overflow-y: auto; }

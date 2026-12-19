@@ -295,7 +295,7 @@ export const MASTERY = {
 };
 
 export const BATTLE = {
-  tempo: 0.8, // battles play at this share of real time: a calmer pace to read and order
+  tempo: 1, // battles play at this share of real time: a calmer pace to read and order
   marchHalt: 0.6, // a bow on the march stops this long to loose a shot, then walks on
   islandRadius: 8,
   graves: 3, // the dead rise at this many graves on the far side, one wave after another
