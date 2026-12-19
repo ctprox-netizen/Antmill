@@ -860,6 +860,8 @@ export class Figure {
   private seat = 0;
   private legs: THREE.Group[] = [];
   private solid: THREE.MeshLambertMaterial;
+  private ownedGeometry = new Set<THREE.BufferGeometry>();
+  private ownedMaterials = new Set<THREE.Material>();
   private cloth = new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true, side: THREE.DoubleSide });
   private spec: Spec;
   private ranged: boolean;
@@ -995,6 +997,7 @@ export class Figure {
           plug.scale.set(n.r, n.h, n.r);
           plug.position.set(model.head.at.x, model.head.at.y + n.y, model.head.at.z);
           this.body.add(plug);
+          this.ownedMaterials.add(plug.material);
         }
         if (model.skull) { // inside the head, turning with it
           const k = model.skull;
@@ -1002,6 +1005,7 @@ export class Figure {
           core.scale.set(k.r, k.h, k.r);
           core.position.set(k.x, k.y, k.z);
           this.head.add(core);
+          this.ownedMaterials.add(core.material);
         }
       }
       if (model.horse) {
@@ -1254,6 +1258,7 @@ export class Figure {
   /** 부상: went into the fight hurt — a white bandage round the head (the forehead, under any helmet's brim). */
   bandage() {
     const mat = new THREE.MeshLambertMaterial({ color: '#f2efe6', flatShading: true });
+    this.ownedMaterials.add(mat);
     if (this.head && this.headGeo) {
       this.headGeo.computeBoundingBox();
       const box = this.headGeo.boundingBox!, size = box.getSize(new THREE.Vector3()), mid = box.getCenter(new THREE.Vector3());
@@ -1262,10 +1267,12 @@ export class Figure {
       const band = new THREE.Mesh(new THREE.TorusGeometry(r * 0.84, size.y * 0.06, 5, 14).rotateX(Math.PI / 2), mat);
       band.position.set(mid.x, box.min.y + size.y * 0.46, mid.z); band.rotation.set(0.12, 0, 0.2); // slanted, as a bandage is wound
       this.head.add(band);
+      this.ownedGeometry.add(band.geometry);
     } else { // a figure built in parts: its head sits at 0.92 on the body, radius about 0.21
       const band = new THREE.Mesh(new THREE.TorusGeometry(0.215, 0.035, 5, 14).rotateX(Math.PI / 2), mat);
       band.position.set(0, this.head ? -0.02 : 0.9, 0); band.rotation.set(0.15, 0, 0.32);
       (this.head ?? this.body).add(band);
+      this.ownedGeometry.add(band.geometry);
     }
   }
 
@@ -1274,7 +1281,13 @@ export class Figure {
   /** Come ashore: up out of the shallows, no shaking loose of earth. */
   wade() { this.rise = 0; this.wading = true; }
   private wading = false;
-  dispose() { this.neckRig?.dispose(); this.solid.dispose(); this.cloth.dispose(); }
+  dispose() {
+    this.neckRig?.dispose(); this.solid.dispose(); this.cloth.dispose();
+    // Baked body/weapon shapes are shared. Only individually created accessories belong to this figure.
+    for (const geometry of this.ownedGeometry) geometry.dispose();
+    for (const material of this.ownedMaterials) material.dispose();
+    this.ownedGeometry.clear(); this.ownedMaterials.clear();
+  }
 
   /** Anatomical preview frame. Weapons, shields, banners and back equipment can be
    * baked into an arm or torso, so never use their outer extent as standing height.

@@ -959,6 +959,16 @@ function addUnit(b: Battle, side: Unit['side'], kind: UnitKind, tile: Tile, hero
 const alive = (u: Unit) => !u.fallen;
 export const tileAt = (b: Battle, x: number, z: number) => b.island.tiles.get(key(fromWorld(x, z)));
 const d2 = (a: { x: number; z: number }, b: { x: number; z: number }) => Math.hypot(a.x - b.x, a.z - b.z);
+/** Select the same closest active opponent as a stable distance sort, without allocating or sorting candidates. */
+function nearestActiveEnemy(b: Battle, u: Unit): Unit | undefined {
+  let near: Unit | undefined, best = Infinity;
+  for (const o of b.units) {
+    if (o.side === u.side || !alive(o) || o.rising > 0) continue;
+    const d = d2(u, o);
+    if (d < best) { best = d; near = o; }
+  }
+  return near;
+}
 
 /** Send some allies to a point on the island, in formation: melee in front facing the threat, heroes next, shooters behind. */
 export function order(b: Battle, ids: number[], c: { x: number; z: number }, instant = false, fight = false, patrol = false) {
@@ -1497,7 +1507,7 @@ function act(b: Battle, u: Unit, dt: number) {
     return moveTo(b, u, toWorld(b.island.camp), dt);
   }
   if (UNITS[u.kind].mounted && UNITS[u.kind].ranged && !u.home && !u.hold && !u.march && (u.side === 'enemy' || b.hunt)) {
-    const near = b.units.filter(o=>o.side!==u.side&&alive(o)&&o.rising<=0).sort((a,c)=>d2(u,a)-d2(u,c))[0];
+    const near = nearestActiveEnemy(b,u);
     if (near) {
       u.foe=near; const d=d2(u,near), range=bowReach(u,near), dx=(u.x-near.x)/(d||1), dz=(u.z-near.z)/(d||1);
       const desired=range*.82, radial=Math.max(-1,Math.min(1,(desired-d)/1.5));
@@ -1825,7 +1835,7 @@ function beginEnemyWheel(b:Battle,u:Unit,o:Unit,charged:boolean){
 function enemyWheel(b:Battle,u:Unit,dt:number):boolean {
   if(u.side!=='enemy'||!UNITS[u.kind].mounted||!UNITS[u.kind].charge){endEnemyWheel(b,u,true);return false;}
   const o=b.units.find(o=>o.id===u.wheelTarget&&alive(o)&&o.side!==u.side)
-    ?? b.units.filter(o=>alive(o)&&o.side!==u.side&&o.rising<=0).sort((a,c)=>d2(a,u)-d2(c,u))[0];
+    ?? nearestActiveEnemy(b,u);
   if(!o||u.wheelX===undefined||u.wheelZ===undefined||b.t>(u.wheelUntil??0)||u.tile.ramp>=0){endEnemyWheel(b,u,true);return false;}
   const p={x:u.wheelX,z:u.wheelZ},gap=d2(u,p);
   if(gap<.6){
@@ -1837,7 +1847,7 @@ function enemyWheel(b:Battle,u:Unit,dt:number):boolean {
     // Choose a fresh nearby target on re-entry; never pursue the previously
     // wounded, withdrawing soldier indefinitely.
     endEnemyWheel(b,u,false);
-    u.foe=b.units.filter(a=>alive(a)&&a.side!==u.side&&a.rising<=0).sort((a,c)=>d2(a,u)-d2(c,u))[0]??null;
+    u.foe=nearestActiveEnemy(b,u)??null;
     return false;
   }
   if(gap<(u.wheelGap??Infinity)-.12){u.wheelGap=gap;u.wheelProgressAt=b.t;}
@@ -1921,11 +1931,18 @@ function moveTo(b: Battle, u: Unit, to: { x: number; z: number }, dt: number) {
 }
 
 const EDGE = BATTLE.unitRadius + 0.04; // the drawn body, so it never sinks into a cliff face
+const CLIFF_PROBES = Array.from({ length: 12 }, (_, a) => ({
+  x: Math.cos(a * 0.5236) * EDGE, z: Math.sin(a * 0.5236) * EDGE,
+}));
+const SAFE_TILE_RADIUS_SQ = (TILE - EDGE - 1e-8) ** 2;
 
 /** Standing at a point on tile t keeps the body off higher ground it cannot climb (no sinking into a cliff wall). */
 function clearOfCliffs(b: Battle, t: Tile, px: number, pz: number) {
-  for (let a = 0; a < 12; a++) {
-    const o = tileAt(b, px + Math.cos(a * 0.5236) * EDGE, pz + Math.sin(a * 0.5236) * EDGE);
+  // TILE is the hex apothem: all probes are inside t when the entire body is in its inscribed circle.
+  const c = toWorld(t), dx = px - c.x, dz = pz - c.z;
+  if (dx * dx + dz * dz < SAFE_TILE_RADIUS_SQ) return true;
+  for (const probe of CLIFF_PROBES) {
+    const o = tileAt(b, px + probe.x, pz + probe.z);
     if (o && o !== t && (o.h > t.h || o.wall) && !linked(t, o)) return false;
   }
   return true;
@@ -2015,15 +2032,50 @@ function drift(b: Battle, dt: number) {
 
 /** Units push each other apart, and off trees. A unit busy fighting gives less ground.
  *  Bodies meeting fast (a shove, a rider at the gallop into the other side) knock each other on, by weight. */
-function separate(b: Battle, pace?: Map<Unit, readonly [number, number]>) {
-  const r = BATTLE.unitRadius * 2;
+export function separate(b: Battle, pace?: Map<Unit, readonly [number, number]>, gridThreshold = 128) {
+  const r = BATTLE.unitRadius * 2, rSq = r * r;
   const live = b.units.filter((u) => alive(u) && u.rising <= 0);
   const firm = new Map(live.map((u) => [u, u.foe && alive(u.foe) && inReach(u, u.foe, b) ? BATTLE.engagedGive : 0.65]));
+  // For large armies, index moving bodies by nearby cells. Query the lowest
+  // remaining index after each shove, so contact order and same-step chain reactions
+  // are identical to the original nested loop. Small fights avoid index overhead.
+  const cellSize = r * 2;
+  const buckets = live.length >= gridThreshold ? new Map<number, Set<number>>() : null;
+  const cells: number[] = [];
+  // World coordinates fit in a few dozen cells; a wide numeric stride avoids per-query string allocation.
+  const cellKey = (x: number, z: number) => Math.floor(x / cellSize) * 65536 + Math.floor(z / cellSize);
+  const updateCell = (i: number) => {
+    if (!buckets) return;
+    const u = live[i], next = cellKey(u.x, u.z), old = cells[i];
+    if (next === old) return;
+    if (old !== undefined) { const bucket = buckets.get(old)!; bucket.delete(i); if (!bucket.size) buckets.delete(old); }
+    let bucket = buckets.get(next);
+    if (!bucket) buckets.set(next, bucket = new Set());
+    bucket.add(i); cells[i] = next;
+  };
+  if (buckets) for (let i = 0; i < live.length; i++) updateCell(i);
+  const nextContact = (a: Unit, from: number) => {
+    if (!buckets) return from;
+    let best = live.length;
+    for (let x = Math.floor((a.x - r) / cellSize); x <= Math.floor((a.x + r) / cellSize); x++)
+      for (let z = Math.floor((a.z - r) / cellSize); z <= Math.floor((a.z + r) / cellSize); z++) {
+        const bucket = buckets.get(x * 65536 + z);
+        if (!bucket) continue;
+        for (const j of bucket) {
+          if (j < from || j >= best) continue;
+          const o = live[j], dx = o.x - a.x, dz = o.z - a.z;
+          if (dx * dx + dz * dz <= rSq) best = j;
+        }
+      }
+    return best;
+  };
   for (let pass = 0; pass < 2; pass++) for (let i = 0; i < live.length; i++) { // a second pass for pairs a cliff kept from parting
     const a = live[i];
-    for (let j = i + 1; j < live.length; j++) {
+    for (let j = buckets ? nextContact(a, i + 1) : i + 1; j < live.length; j = buckets ? nextContact(a, j + 1) : j + 1) {
       const o = live[j];
       const dx = o.x - a.x, dz = o.z - a.z;
+      // Most pairs are nowhere near each other. Keep the original exact distance for contacts.
+      if (dx * dx + dz * dz > rSq) continue;
       const d = Math.hypot(dx, dz);
       if (d >= r) continue;
       const nx = d ? dx / d : 1, nz = d ? dz / d : 0;
@@ -2042,25 +2094,29 @@ function separate(b: Battle, pace?: Map<Unit, readonly [number, number]>) {
       place(b, a, a.x - nx * overlap * (wa / sum), a.z - nz * overlap * (wa / sum));
       const left = overlap - ((ax - a.x) * nx + (az - a.z) * nz); // what a could not give, o gives
       place(b, o, o.x + nx * left, o.z + nz * left);
+      if (buckets) { updateCell(i); updateCell(j); }
     }
     for (const c of a.ghost ? [] : solidsNear(b, a.x, a.z)) {
       const dx = a.x - c.x, dz = a.z - c.z, d = Math.hypot(dx, dz);
       const min = c.r + BATTLE.unitRadius;
       if (d < min) place(b, a, c.x + (d ? dx / d : 1) * min, c.z + (d ? dz / d : 0) * min);
     }
+    if (buckets) updateCell(i);
   }
 }
 
 /** Nudge posts apart so no two bodies are told to stand in the same place (they'd shove each other forever). */
 function spreadPosts(b: Battle, members: Unit[], to: Tile) {
   const ok = (p: { x: number; z: number }) => { const t = tileAt(b, p.x, p.z); return !!t && (t === to || linked(t, to) || (dist(t, to) === 2 && t.h === to.h)); };
-  const gap = BATTLE.unitRadius * 2 + 0.04;
+  const gap = BATTLE.unitRadius * 2 + 0.04, gapSq = gap * gap;
   for (let it = 0; it < 20; it++) {
     let moved = false;
     for (let i = 0; i < members.length; i++)
       for (let j = i + 1; j < members.length; j++) {
         const a = members[i].post!, c = members[j].post!;
-        let dx = c.x - a.x, dz = c.z - a.z, d = Math.hypot(dx, dz);
+        let dx = c.x - a.x, dz = c.z - a.z;
+        if (dx * dx + dz * dz > gapSq) continue;
+        let d = Math.hypot(dx, dz);
         if (d >= gap) continue;
         if (d < 1e-6) { dx = Math.cos(i + j); dz = Math.sin(i + j); d = 1; }
         const push = (gap - d) / 2, nx = dx / d, nz = dz / d;
