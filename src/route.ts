@@ -26,8 +26,8 @@ export const hostStage = (route: Pick<Route, 'chapter' | 'row'>): number => {
   if (route.chapter <= 1) return n;
   const local = n - (route.chapter - 1) * ROUTE.pace;
   // The first landing is a scouting fight: ease its stage by one, then catch up smoothly over the next map step.
-  const openingEase = Math.max(0, 2 - local);
-  return FOES.laterFrom + Math.max(0, local - 1) * FOES.laterStep - openingEase + Math.max(0, route.chapter - 2) * .4;
+  const openingEase = Math.max(0, 2 - local) * 0.5; // 2·3장 첫 상륙: 예전의 절반만 낮춘다 (한 단계 → 반 단계)
+  return FOES.laterFrom + Math.max(0, local - 1) * FOES.laterStep - openingEase + Math.max(0, route.chapter - 2) * 0.6; // 3장부터: 앞 장보다 조금 더 높게 시작 (예전 0.4)
 };
 export const realmOf = (route: Pick<Route, 'realm'>): Realm => route.realm ?? 'dead';
 /** The realm of a chapter: the dead first, then one drawn from the later ones (its own draw, so chapter one's map never changes). */

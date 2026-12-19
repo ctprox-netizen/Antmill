@@ -847,3 +847,20 @@ test('포로: a prisoner called into a won fight gets a battle record, and can e
   for (let island = 1; island < 400 && !named; island++) { army.island = island; named = awardVeteranNames(army, res).named.includes(p as any); }
   assert.ok(named && (p as any).name, 'a long-serving prisoner is given a name');
 });
+
+test('망자 무리: a wave of the dead of three or more marches as one band, then breaks on the living', () => {
+  for (const seed of [61, 62, 63, 64, 65]) {
+    const army = newArmy(1, Array(7).fill('swordsman'), seed);
+    army.route.row = 6; army.island = 7;
+    const b = startBattle(makeIsland(seed), army, seed);
+    if (b.goal || b.mode || b.shrine) continue;
+    for (let t = 0; t < 20 && b.wave < 1; t += 0.05) step(b, 0.05);
+    const wave = b.units.filter((u) => u.side === 'enemy' && u.wave === 0);
+    if (wave.length < 3) continue;
+    assert.ok(wave.every((u) => u.band !== undefined), `seed ${seed}: the risen wave is one band`);
+    for (let t = 0; t < 120 && wave.some((u) => u.band !== undefined && !u.fallen); t += 0.05) step(b, 0.05);
+    assert.ok(wave.every((u) => u.band === undefined || u.fallen), `seed ${seed}: the band broke to fight`);
+    return;
+  }
+  assert.fail('no plain dead battle with a big enough first wave');
+});

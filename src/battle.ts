@@ -263,7 +263,7 @@ export function hostFor(field: Field, n: number, seed: number, boss = false, eli
     const rest = mix.filter(([k]) => k !== lopsided), sum = rest.reduce((a, [, v]) => a + v, 0) || 1;
     mix = [[lopsided, FOES.lopsidedShare], ...rest.map(([k, v]): [UnitKind, number] => [k, (v / sum) * (1 - FOES.lopsidedShare)])];
   }
-  const stageCrowd = (n <= 2 ? 1 : n <= 4 ? 0.9 : n <= 6 ? 0.95 : 1) * (1 + FOES.lateCrowd * Math.max(0, n - 3)); // keep the opening readable, then steadily restore full enemy numbers; more of them later, as most stay low tier
+  const stageCrowd = 1 + FOES.lateCrowd * Math.max(0, n - 3); // no eased middle any more: the host grows steadily from the first island // keep the opening readable, then steadily restore full enemy numbers; more of them later, as most stay low tier
   const waves = wavesFor(n).map((c) => Math.max(1, Math.round(c * FOES.count * stageCrowd * foeGrowth(grown) * (FIELDS[field].crowd ?? 1) * (elite ? ROUTE.eliteCrowd : boss ? ROUTE.bossCrowd : goal ? GOAL.crowd[goal] : mode ? MODES[mode].crowd : 1)))).map((count) => {
     const kinds: UnitKind[] = [];
     for (const [k, share] of mix) for (let c = Math.floor(share * count + mixRand()); c > 0 && kinds.length < count; c--) kinds.push(k);
@@ -1071,7 +1071,9 @@ function rise(b: Battle) {
     }
     if(group.some(commander))stageRear(b,group,b.island.graves[at],dir);
     const men=group.filter(u=>!u.gen);
-    if((inland||(boats&&!b.shrine&&b.goal!=='hunt'))&&men.length>=2&&(points.length===1||inland)){
+    // 망자도 무리를 지어 가장 느린 놈의 걸음으로 함께 오다가, 산 자가 가까워지면 한꺼번에 덮친다 (다른 세력의 무리 진격과 같은 규칙)
+    const deadHorde = b.realm === 'dead' && !b.shrine && !b.goal && men.length >= 3;
+    if((inland||(boats&&!b.shrine&&b.goal!=='hunt')||deadHorde)&&men.length>=2&&(points.length===1||inland)){
       // If a boss is present, preserve the full group's rear spawn footprint.
       formBand(b,points.length===1?b.wave:1000+b.wave*10+i,men,dir,group.some(u=>u.gen));
     }
@@ -1519,7 +1521,9 @@ function waves(b: Battle) {
     if (!due) { b.nextWave = Infinity; return; }
     if (b.nextWave === Infinity) b.nextWave = b.t + BATTLE.waveWarning;
   }
-  const cleared = b.wave > 0 && !b.units.some((u) => alive(u) && u.side === 'enemy');
+  // 웨이브 겹침: the next wave is called once the field is down to a few of the last (not only when it is empty)
+  const standing = b.units.filter((u) => alive(u) && u.side === 'enemy').length, last = b.waves[b.wave - 1]?.length ?? 0;
+  const cleared = b.wave > 0 && standing <= Math.floor(last * BATTLE.waveOverlap);
   if (cleared) b.nextWave = Math.min(b.nextWave, b.t + BATTLE.waveWarning);
   if (!b.fog.size && b.t >= b.nextWave - BATTLE.waveWarning) {
     b.fog = new Set(wavePoints(b, b.wave).map((i) => key(b.island.graves[i])));

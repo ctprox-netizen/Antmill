@@ -143,8 +143,8 @@ export const UNITS: Record<UnitKind, UnitStats> = {
   heroXbow: { name: '석궁 장수', ranged: true, pierce: 0.5, hp: 120, dmg: 17, cooldown: 2.7, range: 7, speed: 2.2, def: 1, acc: 90, eva: 5, note: '관통 사격. 방어력 절반 무시' },
   // 망자
   // 망자: 승급 트리 (FOE_TREES). 병사(T1)에서 방패·창·궁·돌격 네 갈래가 T4까지 오른다
-  boneHusk: { name: '망자 잔해', tier: 0, hp: 22, dmg: 4, cooldown: 1.5, range: MELEE, speed: 1.5, note: '반쯤 부서진 해골. 가장 약한 망자, 앞쪽 섬에 많음' },
-  skeleton: { name: '망자 병사', tier: 1, hp: 35, dmg: 6, cooldown: 1.4, range: MELEE, speed: 1.6, eva: 5, note: '기본 망자. 섬이 깊어지면 네 갈래로 나뉨' },
+  boneHusk: { name: '망자 잔해', tier: 0, hp: 28, dmg: 5, cooldown: 1.5, range: MELEE, speed: 1.5, note: '반쯤 부서진 해골. 가장 약한 망자, 앞쪽 섬에 많음' },
+  skeleton: { name: '망자 병사', tier: 1, hp: 40, dmg: 7, cooldown: 1.4, range: MELEE, speed: 1.6, eva: 5, note: '기본 망자. 섬이 깊어지면 네 갈래로 나뉨' },
   shieldSkel: { name: '방패 망자', tier: 2, hp: 45, dmg: 6, cooldown: 1.4, range: MELEE, speed: 1.5, shield: 0.4, def: 2, note: '화살 피해 40%만. 도끼에 약함' },
   armoredSkel: { name: '갑옷 망자', tier: 3, hp: 60, dmg: 9, cooldown: 1.5, range: MELEE, speed: 1.3, def: 5, note: '높은 방어력. 큰 한 방·관통에 약함' },
   boneKnight: { name: '망자 철갑기사', tier: 4, hp: 80, dmg: 12, cooldown: 1.5, range: MELEE + 0.1, speed: 1.3, shield: 0.5, def: 6, note: '녹슨 판금과 큰 방패. 화살 피해 50%, 석궁·투척에 약함' },
@@ -326,7 +326,8 @@ export const BATTLE = {
   aggro: 6, // how far an enemy notices allies; how far an ally strays from its post to fight
   slowMo: 0.2,
   firstWave: 5, // seconds before the first wave rises
-  waveEvery: 16, // seconds between waves (sooner once a wave is all down)
+  waveEvery: 13, // seconds between waves (sooner once a wave is nearly down)
+  waveOverlap: 0.3, // 웨이브 겹침: the next wave is called early once no more than this share of the last one still stands
   waveWarning: 3, // mist gathers on the grave this long before its wave rises
   waveNotice: 10, // the next wave's grave and count show this long before it rises
   mistLingers: 3, // and hangs about this long after
@@ -353,8 +354,8 @@ export const BATTLE = {
 
 /** Enemies per wave on the nth island fought (1-based). A boss island adds a general to its last wave. */
 export const WAVES = {
-  base: [1, 2, 3], // a gentler opening for one hero and three recruits
-  growth: [0.65, 0.65, 0.65], // the enemy count catches up by island 7, so only the opening is eased
+  base: [2, 3, 3], // the opening fight already asks for a real line (it was [1, 2, 3])
+  growth: [0.6, 0.6, 0.6], // the enemy count catches up by island 7, so only the opening is eased
   // from which island each kind of undead starts to rise (before that, its share goes to plain skeletons)
   from: { charger: 1, shieldSkel: 2, archerSkel: 3, armoredSkel: 4, spearSkel: 4, shaman: 5,
     // the north (2장): counted on the chapter's own climb, which starts at FOES.laterFrom
@@ -391,7 +392,7 @@ export const FOES = {
   might: 1.15, // health and damage of every one of the dead but the general
   // tier 3 archers loose two arrows at once; tier 3 chargers charge again after every run-up
   // later chapters: the host is sized and tiered as if on island laterFrom + laterStep per step of the chapter, and hits harder
-  laterFrom: 5, laterStep: 0.4, laterMight: 1.1,
+  laterFrom: 5, laterStep: 0.4, laterMight: 1.03,
   // 극단 편성: this share of ordinary islands from this island on send one kind as this share of the host
   lopsided: 0.08, lopsidedFrom: 3, lopsidedShare: 0.8,
   generalFirst: 0.8,
@@ -468,8 +469,9 @@ export const FOE_KIT = {
 /** 0.173: how a host spreads over a tree's tiers T0..T4 on the nth island. The low tiers stay the bulk the whole way;
  *  T3 joins from the 4th island to a fifth, T4 only from the 7th and only a few (also capped a fight, FOES.topCap). */
 export const tierShares = (n: number): [number, number, number, number, number] => {
-  const t0 = Math.max(0.12, 0.32 - 0.025 * (n - 1)), t1 = Math.max(0.2, 0.36 - 0.02 * (n - 1));
-  const t3 = n < 4 ? 0 : Math.min(0.2, 0.04 * (n - 3)), t4 = n < 7 ? 0 : Math.min(0.08, 0.03 + 0.01 * (n - 7));
+  // 0티어 fodder thins out fast after the opening; the third tier starts showing from the third island
+  const t0 = Math.max(0.12, 0.3 - 0.05 * (n - 1)), t1 = Math.max(0.2, 0.36 - 0.02 * (n - 1));
+  const t3 = n < 3 ? 0 : Math.min(0.2, 0.04 * (n - 2)), t4 = n < 7 ? 0 : Math.min(0.08, 0.03 + 0.01 * (n - 7));
   return [t0, t1, 1 - t0 - t1 - t3 - t4, t3, t4];
 };
 /** One soldier's tree tier (0..4) on the nth island. */

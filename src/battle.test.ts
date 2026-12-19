@@ -646,7 +646,7 @@ test('a later chapter: its own realm, gold and the hurt healed, and a host that 
   assert.ok(LATER_REALMS.includes(realmOf(army.route)));
   assert.equal(army.gold, gold + CAMPAIGN.chapterGold);
   assert.ok(!army.soldiers[0].hurt);
-  assert.equal(hostStage({ chapter: 2, row: 0 }), FOES.laterFrom - 1, 'the first landing is one stage easier');
+  assert.equal(hostStage({ chapter: 2, row: 0 }), FOES.laterFrom - 0.5, 'the first landing is half a stage easier');
   assert.ok(hostStage({ chapter: 2, row: 8 }) > hostStage({ chapter: 2, row: 0 }));
   const b = startBattle(makeIsland(21), army, 21);
   assert.ok(Math.abs(b.foeMight - FOES.laterMight * stageMight(hostStage(army.route)) * (FOES.realmMight[realmOf(army.route)] ?? 1)) < 1e-9);

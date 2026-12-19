@@ -116,10 +116,10 @@ test('one step of every chapter holds the three goal islands, one of each, and e
 });
 
 
-test('the opening gives a three-recruit army breathing room, then enemy numbers catch up by island seven', () => {
-  assert.deepEqual(WAVES.base, [1, 2, 3]);
-  assert.deepEqual(wavesFor(1), [1, 2, 3]);
-  assert.deepEqual(wavesFor(7), [4.9, 5.9, 6.9]);
+test('the opening fight already asks for a real line, and enemy numbers climb steadily to island seven', () => {
+  assert.deepEqual(WAVES.base, [2, 3, 3]);
+  assert.deepEqual(wavesFor(1), [2, 3, 3]);
+  assert.deepEqual(wavesFor(7).map((n) => Math.round(n * 10) / 10), [5.6, 6.6, 6.6]);
   assert.deepEqual(ROUTE.restRows, [3, 10], 'first guaranteed village is the fourth route step, the last just before the general');
 });
 
