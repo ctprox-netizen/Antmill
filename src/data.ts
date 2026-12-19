@@ -67,6 +67,15 @@ export interface UnitStats {
 }
 
 export const MELEE = 0.8;
+/** 측면 우회: a fighter stuck behind a friend walks round to an open side of its foe. */
+export const FLANK = {
+  look: 3.5, // only foes this close (world units) are walked round
+  spots: 16, // places tried on the ring round the foe
+  room: 0.95, // fraction of a body's width a spot must be clear of others
+  detour: 3, // at most this much longer than walking straight at the foe
+  crowd: 1.2, // extra cost per friend standing in the way of a spot
+  hold: 0.6, // seconds a chosen side is kept before choosing again
+};
 export const UNITS: Record<UnitKind, UnitStats> = {
   // 해안 도시: 창, 검방, 석궁. 갈래가 셋으로 넓게 퍼진다
   conscript: { name: '해안 징집병', shield: 0.8, tier: 1, origin: 'coast', hp: 60, dmg: 8, cooldown: 1.2, range: MELEE, speed: 2.2, def: 1, eva: 5, note: '창·방패 신병. 화살 조금 막음' },

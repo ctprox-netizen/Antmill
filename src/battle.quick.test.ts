@@ -682,3 +682,33 @@ test('the contract sellsword keeps by the army by itself, covers it, and its kil
   assert.equal(res(b).kills.get(-1), 3, 'its kills count for gold');
   assert.ok(!res(b).xp.has(-1), 'but it learns nothing');
 });
+
+test('측면 우회: a fighter behind a friend already engaged walks round to an open side of the foe', () => {
+  const army = newArmy(1, ['spearman'], 5);
+  const battle = startBattle(makeIsland(5), army, 5);
+  battle.nextWave = Infinity;
+  const ally = battle.units.find((u) => u.side === 'ally' && !u.hero)!;
+  // an open, level stretch: a plain tile whose ring of neighbours is plain and level too
+  const open = (t: ReturnType<typeof tileAt>) => !!t && !t.wall && !t.tree && !t.rock && !t.mud && t.ramp < 0;
+  const centre = [...battle.island.tiles.values()].find((t) => {
+    if (!open(t)) return false;
+    const c = toWorld(t);
+    for (let a = 0; a < 12; a++) for (const r of [1.2, 2.4]) {
+      const q = tileAt(battle, c.x + Math.sin(a / 12 * Math.PI * 2) * r, c.z + Math.cos(a / 12 * Math.PI * 2) * r);
+      if (!open(q) || q!.h !== t.h) return false;
+    }
+    return true;
+  })!;
+  assert.ok(centre, 'an open level stretch exists');
+  const c = toWorld(centre);
+  const at = (dx: number) => ({ x: c.x + dx, z: c.z, tile: tileAt(battle, c.x + dx, c.z)! });
+  const base = { ...ally, kind: 'swordsman' as const, post: null, lostFoe: undefined, rising: 0, fallen: false, think: 1e9, stun: 0, march: false, target: null, perks: undefined };
+  const foe: Unit = { ...base, id: 99101, side: 'enemy', kind: 'skeleton', armyId: 0, hero: false, ...at(1), hp: 1e6, maxHp: 1e6, cd: 1e9, stun: 1e9, foe: null };
+  const front: Unit = { ...base, id: 99102, ...at(0.25), hp: 1e6, maxHp: 1e6, cd: 1e9, stun: 1e9, foe };
+  const back: Unit = { ...base, id: 99103, ...at(-0.5), hp: 1e6, maxHp: 1e6, cd: 1e9, foe };
+  battle.units = [foe, front, back];
+  for (let i = 0; i < 40; i++) step(battle, 0.05);
+  const reachOf = (UNITS.swordsman.range ?? 0.8) + BATTLE.unitRadius;
+  assert.ok(Math.hypot(back.x - foe.x, back.z - foe.z) <= reachOf, 'the rear fighter reaches the foe');
+  assert.ok(Math.abs(back.z - foe.z) > BATTLE.unitRadius, 'it came round the side, not through its friend');
+});

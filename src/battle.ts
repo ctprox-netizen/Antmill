@@ -1,6 +1,6 @@
 // One island battle to the last man, simulated without any drawing. Every unit moves and fights on its own;
 // tiles only decide where you can walk (cliffs need a ramp) and how high you stand.
-import { MACE_KINDS, inlandRealm, FOE_TREES, TACTICS, foeGrowth, growthStep, JARL, BOSS_KITS, bossKit, FOE_KIT, fieldMix, RAID, REALMS, MASS, BATTLE, COUNTERS, CAMPAIGN, CAPTAIN, ELITES, FIELDS, FOES, FORM, GENERAL, GOAL, HUTS, MODE, MODES, MORALE, PRISONER, CONTRACT, type BattleMode, type Formation, type GoalKind, MASTERY, MELEE, PERKS, ROUTE, UNITS, WAVES, DIRECT_FIRE, foeTier, foeTiers, foeTierOf, stageMight, treeTier, foeLine, foeAt, foePower, wavesFor, type EliteKind, type Field, type Perk, type Realm, type RelicId, type UnitKind, type UnitStats } from './data.ts';
+import { MACE_KINDS, inlandRealm, FOE_TREES, TACTICS, foeGrowth, growthStep, JARL, BOSS_KITS, bossKit, FOE_KIT, FLANK, fieldMix, RAID, REALMS, MASS, BATTLE, COUNTERS, CAMPAIGN, CAPTAIN, ELITES, FIELDS, FOES, FORM, GENERAL, GOAL, HUTS, MODE, MODES, MORALE, PRISONER, CONTRACT, type BattleMode, type Formation, type GoalKind, MASTERY, MELEE, PERKS, ROUTE, UNITS, WAVES, DIRECT_FIRE, foeTier, foeTiers, foeTierOf, stageMight, treeTier, foeLine, foeAt, foePower, wavesFor, type EliteKind, type Field, type Perk, type Realm, type RelicId, type UnitKind, type UnitStats } from './data.ts';
 import { DIRS, TILE, dist, fromWorld, key, neighbours, rng, toWorld } from './hex.ts';
 import { makeContinentalBattlefield, linked, propAt, steps, walk, type Island, type Tile } from './island.ts';
 import { heroPower, PRISONERS, type Army, type BattleResult } from './army.ts';
@@ -90,6 +90,7 @@ export interface Unit {
   runStep?: {x:number;z:number}; runToward?: {x:number;z:number};
   chargeCalled?: boolean; // riders: this gallop has been called out as a charge
   grudge?: Unit; // whoever last shot it: a fighter with nothing else to do goes after them
+  flank?: { foe: Unit; a: number; until: number }; // 측면 우회: the open side of its foe it is walking round to
   lostFoe?: Unit; // enemy: a foe abandoned after it moved beyond attack range plus a small margin
   engagedFoe?: Unit; // enemy: target it has actually attacked
   meleeRecoveryUntil?: number; // enemy: remains planted after a melee swing
@@ -1650,7 +1651,7 @@ function act(b: Battle, u: Unit, dt: number) {
     else {
       u.foe = t;
       if (inReach(u, t, b)) return strike(b, u, t);
-      return moveTo(b, u, t, dt);
+      return moveTo(b, u, flankAim(b, u, t), dt);
     }
   }
   // 어택 땅: a foe met on the way is fought like any other; once none is left the march goes on
@@ -1687,7 +1688,7 @@ function act(b: Battle, u: Unit, dt: number) {
   if (manualOnly) { u.foe = null; return moveTo(b, u, u.post!, dt); } // 위치 사수: shoved off the spot, walk straight back
   // close in to fight hand to hand; an undead archer walks up until it can shoot
   if (foe && (!shooting(u, foe) || u.side === 'enemy' || UNITS[u.kind].ammo !== undefined))
-    return moveTo(b, u, foe, dt);
+    return moveTo(b, u, flankAim(b, u, foe), dt);
   // idle: nudges from neighbours are fine; only walk back once properly pushed out of place (no endless shuffling)
   // Back to the post at a walk that still fights (not a march): a new foe near the post turns it round on the spot
   if (u.side === 'ally') {
@@ -1703,6 +1704,50 @@ function act(b: Battle, u: Unit, dt: number) {
     && (!best || d2(u, o) < d2(u, best))) best = o;
   if (best) u.foe = best;
   else if (u.side === 'enemy') u.foe = null;
+}
+
+/** 측면 우회: a fighter on foot whose way to its foe is blocked by a friend already
+ * in front walks round to an open spot beside the foe instead of only pushing from behind.
+ * With no open spot within a short walk it keeps pressing straight on as before. */
+function flankAim(b: Battle, u: Unit, foe: Unit): { x: number; z: number } {
+  const st = UNITS[u.kind], R = BATTLE.unitRadius;
+  if ((st.mounted && st.charge) || shooting(u, foe)) { u.flank = undefined; return foe; }
+  const dFoe = d2(u, foe);
+  if (dFoe > FLANK.look) { u.flank = undefined; return foe; }
+  const ring = Math.max(R * 2 + 0.04, reach(u, foe));
+  const spot = (a: number) => ({ x: foe.x + Math.sin(a) * ring, z: foe.z + Math.cos(a) * ring });
+  // distance from p to the segment a→c
+  const off = (p: { x: number; z: number }, a: { x: number; z: number }, c: { x: number; z: number }) => {
+    const vx = c.x - a.x, vz = c.z - a.z, L = vx * vx + vz * vz || 1;
+    const k = Math.max(0, Math.min(1, ((p.x - a.x) * vx + (p.z - a.z) * vz) / L));
+    return Math.hypot(a.x + vx * k - p.x, a.z + vz * k - p.z);
+  };
+  const near = b.units.filter((o) => o !== u && o !== foe && alive(o) && o.rising <= 0 && d2(o, foe) < dFoe + 1.5);
+  const taken = (p: { x: number; z: number }) => near.some((o) => d2(o, p) < R * 2 * FLANK.room);
+  const usable = (p: { x: number; z: number }) => {
+    const t = tileAt(b, p.x, p.z);
+    return !!t && !t.wall && (t === foe.tile || linked(t, foe.tile)) && (t === u.tile || linked(t, u.tile) || dist(t, u.tile) <= 2)
+      && clearOfCliffs(b, t, p.x, p.z) && !solidsNear(b, p.x, p.z).some((o) => Math.hypot(o.x - p.x, o.z - p.z) < o.r + R);
+  };
+  // keep the side already chosen while it stays open, so it does not dither between the two
+  const f = u.flank;
+  if (f && f.foe === foe && f.until > b.t) { const p = spot(f.a); if (!taken(p) && usable(p)) return p; }
+  const friends = near.filter((o) => o.side === u.side);
+  const blocked = friends.some((o) => d2(o, foe) < dFoe - 0.1 && off(o, u, foe) < R * 2);
+  if (!blocked) { u.flank = undefined; return foe; }
+  let best: number | null = null, cost = Infinity;
+  const base = Math.atan2(u.x - foe.x, u.z - foe.z);
+  for (let i = 0; i < FLANK.spots; i++) {
+    const a = base + (i / FLANK.spots) * Math.PI * 2, p = spot(a);
+    if (taken(p) || !usable(p)) continue;
+    const walkLen = d2(u, p);
+    if (walkLen > dFoe + FLANK.detour) continue;
+    const c = walkLen + friends.filter((o) => off(o, u, p) < R * 1.6).length * FLANK.crowd;
+    if (c < cost) { cost = c; best = a; }
+  }
+  if (best === null) { u.flank = undefined; return foe; }
+  u.flank = { foe, a: best, until: b.t + FLANK.hold };
+  return spot(best);
 }
 
 /** Pick a target: the closest foe in range (shooters) or within the leash (everyone else). */
