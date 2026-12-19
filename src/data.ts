@@ -78,8 +78,8 @@ export const UNITS: Record<UnitKind, UnitStats> = {
   javelineer: { name: '해안 투창병', shield: 0.6, ammo: 5, closeIn: 1.4, pierce: 0.5, melee: { dmg: 14, cooldown: 1.1 }, tier: 3, origin: 'coast', hp: 104, dmg: 21, cooldown: 2.5, range: 4.5, speed: 2.2, ranged: true, def: 1, acc: 80, eva: 10, note: '투창 5자루: 맞으면 경직. 관통 50%' },
   crossbow: { name: '해안 석궁병', pierce: 0.5, tier: 2, origin: 'coast', hp: 42, dmg: 13, cooldown: 2.7, range: 8, speed: 2.0, ranged: true, acc: 90, eva: 5, note: '한 방이 강함. 관통 50%' },
   arbalest: { name: '해안 중석궁병', pierce: 0.7, tier: 3, origin: 'coast', hp: 46, dmg: 20, cooldown: 3.3, range: 10, speed: 1.9, ranged: true, def: 1, acc: 95, note: '최장 사거리, 관통 70%. 장전 느림' },
-  lancer: { name: '해안 창기병', tier: 3, origin: 'coast', mounted: true, charge: true, hp: 112, dmg: 13, cooldown: 1.4, range: MELEE + 0.3, speed: 4.0, def: 3, eva: 10, note: '평지 2.8칸 도움닫기 후 돌격 2배. 직접 이동으로 재돌격. 창병에 막힘' },
-  knight: { name: '해안 중기병', tier: 4, origin: 'coast', mounted: true, charge: true, hp: 180, dmg: 17, cooldown: 1.4, range: MELEE + 0.3, speed: 3.6, def: 6, note: '높은 방어. 평지 2.8칸 도움닫기 후 돌격 2배. 직접 이동으로 재돌격' },
+  lancer: { name: '해안 창기병', tier: 3, origin: 'coast', mounted: true, charge: true, hp: 112, dmg: 13, cooldown: 1.4, range: MELEE + 0.3, speed: 4.0, def: 3, eva: 10, note: '평지 2.5칸 도움닫기 후 돌격 3배. 직접 이동으로 재돌격. 창병에 막힘' },
+  knight: { name: '해안 중기병', tier: 4, origin: 'coast', mounted: true, charge: true, hp: 180, dmg: 17, cooldown: 1.4, range: MELEE + 0.3, speed: 3.6, def: 6, note: '높은 방어. 평지 2.5칸 도움닫기 후 돌격 3배. 직접 이동으로 재돌격' },
   repeater: { name: '해안 연노병', tier: 3, origin: 'coast', hp: 55, dmg: 9, cooldown: 0.95, range: 7, speed: 2.1, ranged: true, acc: 78, eva: 5, note: '연사. 방어력 없는 적에 강함' },
   paviseGuard: { name: '해안 방패 석궁병', tier: 3, origin: 'coast', hp: 82, dmg: 14, cooldown: 2.4, range: 7.5, speed: 1.55, ranged: true, shield: 0.45, def: 3, acc: 86, note: '큰 방패로 화살 피해 감소. 느리지만 잘 버팀' },
   // 산악 부족: 도끼와 갑옷. 두 갈래가 길게 이어진다
@@ -141,7 +141,7 @@ export const UNITS: Record<UnitKind, UnitStats> = {
   wraithArcher: { name: '망령 궁수', tier: 4, volley: 2, pierce: 0.3, hp: 40, dmg: 8, cooldown: 2.0, range: 7.5, speed: 1.7, ranged: true, acc: 78, eva: 20, note: '화살 둘, 관통 30%. 잘 피함' },
   charger: { name: '망자 돌격병', tier: 2, hp: 35, dmg: 8, cooldown: 1.2, range: MELEE, speed: 4.0, charge: true, def: 1, eva: 15, note: '빠름, 첫 타 2배, 달릴 때 회피. 창병에 막힘' },
   ghoul: { name: '망자 약탈귀', tier: 3, recharge: true, hp: 46, dmg: 10, cooldown: 1.1, range: MELEE, speed: 4.2, charge: true, def: 1, eva: 18, note: '빠지면 다시 돌격. 원거리를 노림, 창병에 막힘' },
-  boneRider: { name: '망자 기수', tier: 4, mounted: true, charge: true, hp: 62, dmg: 12, cooldown: 1.3, range: MELEE + 0.3, speed: 4.3, def: 1, eva: 10, note: '해골 말을 탄 기수. 평지 돌격 2배, 창병에 막힘' },
+  boneRider: { name: '망자 기수', tier: 4, mounted: true, charge: true, hp: 62, dmg: 12, cooldown: 1.3, range: MELEE + 0.3, speed: 4.3, def: 1, eva: 10, note: '해골 말을 탄 기수. 평지 돌격 3배, 창병에 막힘' },
   shaman: { name: '망자 주술사', hp: 30, dmg: 4, cooldown: 1.8, range: 5, speed: 1.5, ranged: true, acc: 70, eva: 25, note: '망자 부활. 맞으면 3초 멈춤, 쓰러지면 되살린 망자도 쓰러짐' },
   general: { name: '망자 장군', hp: 220, dmg: 16, cooldown: 1.8, range: MELEE + 0.3, speed: 1.4, def: 6, note: '장 보스. 격파 시 장수 영입' },
   // 북방 침략자 (2장 얼어붙은 해안): the living, from the sea; a broken band runs for its boats
@@ -315,8 +315,9 @@ export const BATTLE = {
   waveWarning: 3, // mist gathers on the grave this long before its wave rises
   waveNotice: 10, // the next wave's grave and count show this long before it rises
   mistLingers: 3, // and hangs about this long after
-  chargeHitMul: 2, // a charger's first blow (riders: every blow after a run-up on flat ground)
-  chargeRun: 8.4, // mounted: 2.8 hex spacings of uninterrupted forward movement
+  chargeHitMul: 3, // riders: every blow after a run-up on flat ground
+  footChargeHitMul: 2, // a foot charger's first blow
+  chargeRun: 7.5, // mounted: 2.5 hex spacings of uninterrupted forward movement
   footChargeRun: 3, // keep the existing recharging infantry rule
   chargeTurn: Math.PI / 3, // an abrupt 60-degree change in intent or ordinary movement resets the run
   chargeAvoidTurn: Math.PI * 0.61, // up to 110 degrees for a local obstacle detour with unchanged intent
@@ -798,7 +799,7 @@ export const REP = {
 export type GoalKind = 'seal' | 'hunt' | 'hold';
 export const GOALS: Record<GoalKind, { name: string; icon: string; note: string; reward: string }> = {
   seal: { name: '무덤 봉인', icon: '✚', note: '무덤 위에 서서 모두 봉인', reward: '유물 확률 +15%' },
-  hunt: { name: '주술사 사냥', icon: '◎', note: '숨은 주술사 3명 처치. 쓰러뜨린 주술사의 무덤에선 망자가 더 나오지 않음', reward: '금 +40' },
+  hunt: { name: '주술사 사냥', icon: '◎', note: '창병이 지키는 숨은 주술사 3명 처치. 쓰러뜨린 주술사의 무덤에선 망자가 더 나오지 않음', reward: '금 +40' },
   hold: { name: '거점 사수', icon: '♜', note: '성당을 지켜라', reward: '금 +30, 경험치 보너스' },
 };
 export const GOAL_LIST = Object.keys(GOALS) as GoalKind[];
@@ -825,6 +826,7 @@ export const GOAL = {
   shrineHp: 600, // the chapel's health on the first island, a little more further in
   shrineReach: 1.5, // how close the dead must come to strike the chapel
   shrineGuard: 2.2, // the dead turn on an ally this close instead of the chapel
+  huntEscort: 2, // spears guarding each hunted shaman, so riders alone cannot run them down
   huntGold: 40, holdGold: 30, holdXp: 25, sealRelic: 0.15,
 };
 
@@ -912,6 +914,26 @@ export const CAPTAIN = { power: 2 }; // health and damage, on top of tier 3
 
 /** Quiet places on the route: a camp (pick one of two) and chance meetings (one of a few, two choices each). */
 export const CAMP = { drillXp: 25, forageGold: 50, healChance: 0.3 };
+
+/** 특전: one chosen at the start of a run, earned by clearing chapter 1 in an earlier run (one use each time it is earned). */
+export type RunPerk = 'prisoners' | 'perk2' | 'perk3';
+export const RUN_PERKS: Record<RunPerk, { name: string; icon: string; note: string; ready: boolean; art?: string }> = {
+  prisoners: { name: '포로 징집', icon: '⛓', ready: true, art: 'perks/prisoners.webp',
+    note: '포로 부대 사용 가능\n적 처치 시 5% 확률로 포로 획득' },
+  perk2: { name: '준비 중', icon: '?', ready: false, note: '다음 업데이트에 추가될 특전' },
+  perk3: { name: '준비 중', icon: '?', ready: false, note: '다음 업데이트에 추가될 특전' },
+};
+export const RUN_PERK_LIST = Object.keys(RUN_PERKS) as RunPerk[];
+/** 용병 계약서: how far from the army the sellsword goes after a foe, and how far it lets the army get before it walks back. */
+export const CONTRACT = { cover: 7, follow: 2.5, rethink: 1 };
+/** 포로 징집: the chance a felled foe of the scouted host joins after the fight, and how many may go out / be kept, by chapter. */
+export const PRISONER = {
+  chance: 0.05,
+  caps: (chapter: number) => ({ muster: 3 + 3 * Math.max(1, chapter), army: 6 + 6 * Math.max(1, chapter) }), // 6·12, 9·18, 12·24, 15·30
+  rethink: 1.5, // seconds between the squad's fresh advance orders
+  battleXp: 5, // every prisoner learns this much at the end of every fight, whatever it did
+  xp: [20, 40, 100, 160, 220], // a prisoner's climb: husk → root, root → a line, then up the line (or a special's 등급), by the step it is on
+};
 export type EventId = 'armory' | 'refugees' | 'chapel' | 'merchant' | 'ruins'
   | 'wreck' | 'burnt' | 'captive' | 'ice' | 'whalers' | 'abbey' | 'storm' | 'trader' | 'whitePass' | 'whiteDeserters' | 'whiteSmith';
 /** head and line: the caption over the scene and its one bold line. */
@@ -1041,7 +1063,11 @@ export const CAMPAIGN = {
   goldPerKill: 4,
   hireCost: 40, // a recruit before the march begins; each step of the route adds hirePerRow
   hirePerRow: 4, // so the first village asks 52, the sixth step 60, the last village 72
+  hirePerChapter: 15, // each chapter after the first adds this to every hire, as the purse grows with the host
+  fixedRewardMul: [1, 1.5, 2], // by chapter: camp forage, road meetings, huts and objective bounties keep pace with the bigger fights
 };
+/** The share fixed gold rewards (camp, meetings, huts, objectives) pay in this chapter. */
+export const rewardMul = (chapter: number) => CAMPAIGN.fixedRewardMul[Math.min(CAMPAIGN.fixedRewardMul.length, Math.max(1, chapter)) - 1];
 
 /** Heroes level up from their own kills and from every island won. */
 export const HERO_LEVEL = {
@@ -1089,7 +1115,7 @@ export const RELICS: Record<RelicId, { name: string; tier: RelicTier; note: stri
   ram: { tier: 2, name: '파성추 쇠머리', note: '방패 든 망자에게 피해 +50%', fit: null },
   horn: { tier: 2, name: '망루 나팔', note: '높은 곳에서 쏘는 보너스(사거리·피해) 두 배', fit: 'ranged' },
   mail: { tier: 2, name: '무거운 사슬 갑옷', note: '근접 병사가 받는 피해 -20%', cost: '근접 병사 이동 -15%', fit: 'melee' },
-  contract: { tier: 2, name: '용병 계약서', note: '전투마다 2티어 용병 1명 참전', cost: '전투마다 금 -15', fit: null },
+  contract: { tier: 2, name: '용병 계약서', note: '전투마다 2티어 용병 1명이 부대를 따라다니며 자동 엄호', cost: '전투마다 금 -15', fit: null },
   seal: { tier: 2, name: '기사단 인장', note: '장수 경험치 +40%', fit: 'hero' },
   ledger: { tier: 2, name: '몸값 장부', note: '정예 승리 금 +30. 포로를 못 데려오면 금 +60', fit: null },
   bloodFlag: { tier: 2, name: '피 묻은 깃발', note: '아군이 쓰러질 때마다 공격 +10% (최대 50%)', fit: null },

@@ -212,7 +212,7 @@ test('swordbow slings its bow before melee, holds sword near the threshold, and 
   assert.ok(shots>0); assert.equal(u.citadelSword,false);
 });
 
-test('mounted charge requires 2.8 actual continuous flat hex spacings and resets on stop, turn or stun', () => {
+test('mounted charge requires 2.5 actual continuous flat hex spacings and resets on stop, turn or stun', () => {
   const b = startBattle(makeIsland(21,'plain'), newArmy(1,['lancer'],21),21);
   b.nextWave=Infinity;
   for(const t of b.island.tiles.values()) Object.assign(t,{h:0,ramp:-1,wall:false,tree:false,rock:false,mud:false});
@@ -221,7 +221,7 @@ test('mounted charge requires 2.8 actual continuous flat hex spacings and resets
   pos(r,-10,0); r.rising=0;
   const foe={...r,id:991,kind:'skeleton',side:'enemy',stun:1e9,hero:false,hp:10000,maxHp:10000,fallen:false,run:undefined} as Unit;
   pos(foe,7,0); b.units=[r,foe]; b.rand=()=>.1;
-  assert.equal(BATTLE.chargeRun,8.4);
+  assert.equal(BATTLE.chargeRun,7.5);
   // A former two-hex run-up is no longer sufficient to trigger a charge.
   pos(r,1,0); attack(b,[r.id],foe);
   for(let i=0;i<120 && !b.events.some(e=>e.type==='attack'&&e.id===r.id);i++)step(b,.05);
@@ -231,11 +231,11 @@ test('mounted charge requires 2.8 actual continuous flat hex spacings and resets
   attack(b,[r.id],foe);
   let called=0;
   for(let i=0;i<100 && !mountedCharging(r);i++){step(b,.05);called+=b.events.filter(e=>e.type==='charging').length;b.events.length=0;}
-  assert.ok(mountedCharging(r));assert.ok(r.run!>=8.4);assert.equal(called,1);
+  assert.ok(mountedCharging(r));assert.ok(r.run!>=BATTLE.chargeRun);assert.equal(called,1);
   stop(b,[r.id]); assert.equal(r.run,0); assert.equal(mountedCharging(r),false);
   pos(r,-10,0); attack(b,[r.id],foe);
-  for(let i=0;i<100 && (r.run??0)<8.4;i++)step(b,.05);
-  assert.ok(r.run!>=8.4);
+  for(let i=0;i<100 && (r.run??0)<BATTLE.chargeRun;i++)step(b,.05);
+  assert.ok(r.run!>=BATTLE.chargeRun);
   order(b,[r.id],{x:-13,z:0});step(b,.05);
   assert.ok(r.run!<1,'reversal starts a fresh run');
   r.stun=1;step(b,.05);assert.equal(r.run,0);
@@ -632,4 +632,53 @@ test('thrown axes gain their shield modifier and citadel sword pierce is distinc
   assert.ok(Math.abs((1000-victim.hp)-(40-6*.8))<1e-6,'sword pierces only 20%');
   victim.hp=1000;hurt(b,victim,40,cross,true);
   assert.ok(Math.abs((1000-victim.hp)-(40-6*.3)*.5)<1e-6,'bolts retain 70% pierce');
+});
+
+test('a summoned foe pays no kill and no nearby experience', () => {
+  const army = newArmy(1, ['spearman', 'spearman'], 5);
+  const b = startBattle(makeIsland(5), army, 5);
+  b.nextWave = Infinity;
+  const [me, mate] = b.units.filter((u) => u.side === 'ally' && !u.hero);
+  const foe = b.units.find((u) => u.side === 'enemy') ?? null;
+  const target = foe ?? me;
+  const make = (summoned: boolean) => { const o = { ...target, id: 900 + Number(summoned), side: 'enemy', hero: false, hp: 1, maxHp: 1, fallen: false, summoned, x: me.x, z: me.z, tile: me.tile } as Unit; b.units.push(o); return o; };
+  mate.x = me.x; mate.z = me.z;
+  hurt(b, make(true), 5, me, false, true);
+  assert.equal(me.kills, 0); assert.equal(mate.near, 0);
+  hurt(b, make(false), 5, me, false, true);
+  assert.equal(me.kills, 1); assert.equal(mate.near, 1);
+});
+
+test('each hunted shaman stands behind spears that stop a charge', () => {
+  const army = newArmy(1, ['spearman'], 9);
+  for (const realm of ['dead', 'north', 'south', 'west'] as const) {
+    army.route.realm = realm;
+    const b = startBattle(makeIsland(9), army, 9, false, false, 'hunt');
+    const shamans = b.units.filter((u) => u.marked);
+    const guards = b.units.filter((u) => u.side === 'enemy' && u.braced);
+    assert.equal(guards.length, shamans.length * 2, realm);
+    for (const s of shamans) assert.equal(guards.filter((g) => g.home === s.home).length, 2, `${realm}: two by each shaman`);
+  }
+});
+
+test('the contract sellsword keeps by the army by itself, covers it, and its kills pay gold', async () => {
+  const { selfSteered, result: res, SELLSWORD_SQUAD } = await import('./battle.ts');
+  const army = newArmy(1, ['spearman', 'spearman'], 11);
+  army.relics = ['contract'];
+  const b = startBattle(makeIsland(11), army, 11);
+  b.nextWave = Infinity;
+  const s = b.units.find((u) => u.sellsword)!;
+  assert.ok(s && selfSteered(s) && s.squad === SELLSWORD_SQUAD);
+  const ours = b.units.filter((u) => u.side === 'ally' && !u.sellsword);
+  const x0 = ours.reduce((a, u) => a + u.x, 0) / ours.length, z0 = ours.reduce((a, u) => a + u.z, 0) / ours.length;
+  const goal = [...b.island.tiles.values()].map(toWorld).filter((p) => { const d = Math.hypot(p.x - x0, p.z - z0); return d > 5 && d < 8; })
+    .find((p) => { order(b, ours.map((u) => u.id), p); return ours.every((u) => u.march); })!;
+  assert.ok(goal, 'somewhere to march to');
+  for (let i = 0; i < 200; i++) step(b, 0.05);
+  const cx = ours.reduce((a, u) => a + u.x, 0) / ours.length, cz = ours.reduce((a, u) => a + u.z, 0) / ours.length;
+  assert.ok(Math.hypot(cx - x0, cz - z0) > 2.5, 'the army moved off');
+  assert.ok(Math.hypot(s.x - cx, s.z - cz) < 4, 'it followed the army');
+  s.kills = 3;
+  assert.equal(res(b).kills.get(-1), 3, 'its kills count for gold');
+  assert.ok(!res(b).xp.has(-1), 'but it learns nothing');
 });

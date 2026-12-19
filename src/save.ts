@@ -55,3 +55,9 @@ export function noteRelic(store: Store, r: string) {
   seen[r] = (seen[r] ?? 0) + 1;
   try { store.setItem(SEEN, JSON.stringify(seen)); } catch { /* storage full or blocked */ }
 }
+
+// ---------- 특전: earned by clearing chapter 1, spent by the next run started (one run each time it is earned) ----------
+const PERK = 'isles-perk-earned';
+export const perkEarned = (store: Pick<Storage, 'getItem'>) => { try { return store.getItem(PERK) === '1'; } catch { return false; } };
+export function earnPerk(store: Pick<Storage, 'setItem'>) { try { store.setItem(PERK, '1'); } catch { /* no storage */ } }
+export function spendPerk(store: Pick<Storage, 'removeItem'>) { try { store.removeItem(PERK); } catch { /* no storage */ } }

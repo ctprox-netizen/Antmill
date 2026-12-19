@@ -598,7 +598,7 @@ test('a player-ordered rider gets a stronger first blow after a run-up, without 
   const blows: number[] = [];
   for (let i = 0; i < 400 && blows.length < 2; i++) { step(b, 0.05); for (const e of b.events.splice(0)) if (e.type === 'hit' && e.by === me.id) blows.push(e.dmg); }
   const plain = UNITS.lancer.dmg;
-  assert.equal(Math.round(blows[0]), plain * 2, 'the first blow is a charge');
+  assert.equal(Math.round(blows[0]), plain * BATTLE.chargeHitMul, 'the first blow is a charge');
   assert.equal(Math.round(blows[1]), plain, 'without another player-directed run-up, the next blow is ordinary');
 });
 
