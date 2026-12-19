@@ -31,3 +31,4 @@
 
 ## 장수 모델 (2026-12)
 - 장수 18명의 전투 모델은 `src/figure.ts`에서 코드로 그린다(기본 도형 조합). 외부 에셋 없음.
+- 2026-12 UI 아이콘 9종(crest-anchor/flag/star/chain, cmd-hold/pace/prison, i-squads, i-escort): Gemini 생성, 표시 제거. 약관 조건 확인 필요.
