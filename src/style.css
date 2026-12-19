@@ -7611,3 +7611,11 @@ img { -webkit-user-drag:none; user-select:none; }
 #end .gain.join { border-color: #d8b06a; }
 @keyframes gain-in { from { transform: scale(.7); opacity: 0; } to { transform: none; opacity: 1; } }
 @media (max-height: 480px) { #end .gain { width: 60px; } #end .gain img, #end .gain .equipment-icon { width: 40px; height: 40px; } }
+/* 부대 편성: the relics the army carries, below the gear shelf */
+#setup .gear-shelf .gear-shelf-list { flex: 1 1 0; }
+#setup .gear-shelf .shelf-relics-h { padding-top: 6px; border-top: 1px solid #b9955a44; }
+#setup .gear-shelf .shelf-relics { flex: 0 1 auto; max-height: 40%; overflow-y: auto; display: grid; grid-template-columns: repeat(auto-fill, minmax(36px, 1fr)); gap: 5px; scrollbar-width: none; }
+#setup .gear-shelf .shelf-relics .mini { width: 36px; height: 36px; display: grid; place-items: center; border-radius: 8px; background: radial-gradient(circle at 50% 40%, #5d4a32, #1d140b); border: 1px solid #8a6a3e; cursor: help; }
+#setup .gear-shelf .shelf-relics .mini.t2 { border-color: #6fa0d8; } #setup .gear-shelf .shelf-relics .mini.t3 { border-color: #ffcf5a; }
+#setup .gear-shelf .shelf-relics .mini svg { width: 86%; height: 86%; }
+#setup .gear-shelf .shelf-relics .gear-empty { grid-column: 1 / -1; }

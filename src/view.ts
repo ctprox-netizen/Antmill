@@ -587,6 +587,7 @@ export class View {
 
   private makeUnit(u: Unit): UnitView {
     const fig = new Figure(u.kind, u.tier, u.look);
+    fig.setAttackPace(UNITS[u.kind].cooldown); // the blow fills the time between blows
     if (u.wounded) fig.bandage();
     const root = fig.root;
     // Heroes use the older procedural figures while regular troops use normalized GLB models.

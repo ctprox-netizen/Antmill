@@ -2319,7 +2319,7 @@ function openEquipment() {
      else if (!equipEquipment(army, x.id, id)) { sfx.ui('error'); toast('남은 것이 없다. 다른 병사에게서 먼저 벗긴다.'); return; }
      keep(); renderSetup(); render();
     } }, el('img', { src: portrait(x.kind, 0, UNITS[x.kind].mounted ? 2.4 : 3.3), alt: '' }),
-     el('span', {}, el('b', {}, ('level' in x ? x.name : soldierLabel(x))), el('small', {}, on ? '착용중' : other ? `${other} 착용` : (x.squad ? `${x.squad}부대` : '대기')))));
+     el('span', {}, el('b', {}, ('perks' in x ? x.name : soldierLabel(x))), el('small', {}, on ? '착용중' : other ? `${other} 착용` : (x.squad ? `${x.squad}부대` : '대기')))));
    }
    pop.replaceChildren(el('h4', {}, el('button', { type: 'button', className: 'gear-back', ariaLabel: '뒤로', onclick: () => { picking = false; render(); } }, '‹'), item.name,
     el('small', {}, `남음 ${stock[id] ?? 0}`)), list);
@@ -2433,7 +2433,7 @@ function gearDrop(card: HTMLElement, x: Soldier | Hero) {
   rosterDrag.target(card,'gear',value => {
     const id=value as EquipmentId;
     if (!equipEquipment(army, x.id, id)) { sfx.ui('error'); return; }
-    sfx.ui('ok'); picked = 'level' in x ? { hero: x } : { kind: x.kind, soldier: x.id }; keep(); renderSetup();
+    sfx.ui('ok'); picked = 'perks' in x ? { hero: x } : { kind: x.kind, soldier: x.id }; keep(); renderSetup();
   });
 }
 /** The shelf of equipment at the roster's side: each piece kept, with its picture and name; dragged onto a soldier it is worn. */
@@ -2452,7 +2452,15 @@ function renderGearShelf() {
     list.append(it);
   }
   if (!owned.length) list.append(el('p', { className: 'gear-empty' }, worn ? '남은 장비 없음' : '보유 장비 없음'));
-  $('gear-shelf').replaceChildren(el('h4', {}, el('span', {}, '장비'), el('small', {}, worn ? `착용 ${worn}` : '')), list);
+  // 유물: what the army carries, below the gear; a hover tells what each does
+  const relics = el('div', { className: 'shelf-relics' }, ...army.relics.map((r) => {
+    const b = tipped(el('span', { className: `mini t${RELICS[r].tier}`, ariaLabel: RELICS[r].name }), () => relicTipBody(r));
+    b.innerHTML = RELIC_ART[r];
+    return b;
+  }));
+  if (!army.relics.length) relics.append(el('p', { className: 'gear-empty' }, '보유 유물 없음'));
+  $('gear-shelf').replaceChildren(el('h4', {}, el('span', {}, '장비'), el('small', {}, worn ? `착용 ${worn}` : '')), list,
+    el('h4', { className: 'shelf-relics-h' }, el('span', {}, '유물'), el('small', {}, army.relics.length ? `${army.relics.length}개` : '')), relics);
 }
 /** Shared recovery explanation in the roster; no extra height in the unit's stats panel. */
 const recoveryPct = (n: number) => `${Math.round(n * 100)}%`;

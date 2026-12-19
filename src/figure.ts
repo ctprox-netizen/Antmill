@@ -1125,8 +1125,14 @@ export class Figure {
   private gripArms: GripArm[] = [];
   private gripFrame: { move: Move; k: number } | null = null;
   private get twoHandGrip() { return this.gripArms.length === 2 && (this.great || (!this.shield && !this.horse && poleMelee(this.spec.weapon))); }
-  private get meleeAnticipation() { return this.great ? .46 : this.twoHandGrip ? .36 : .3; }
-  get anticipationWindow() { return this.bowPart || this.spec.weapon==='crossbow' ? .68 : this.meleeAnticipation; }
+  /** 공격 간격 (s): a slow striker winds up longer and recovers longer, so the gap between blows is filled by the blow itself. */
+  private attackGap = 0;
+  setAttackPace(cooldown: number) { this.attackGap = Number.isFinite(cooldown) && cooldown > 0 ? cooldown : 0; }
+  private get meleeAnticipation() { const base = this.great ? .46 : this.twoHandGrip ? .36 : .3; return Math.max(base, Math.min(this.attackGap * .4, .85)); }
+  get anticipationWindow() { return this.bowPart || this.spec.weapon==='crossbow' ? Math.max(.68, Math.min(this.attackGap * .45, 1)) : this.meleeAnticipation; }
+  /** How long the follow-through and recovery after a blow take: the clip's own, stretched toward a third of the gap. */
+  private recoveryFor(move: Move) { const rest = .52 * this.moveLength(move) / this.tempo; return Math.max(rest, Math.min(this.attackGap * .33, .9)); }
+  private isAttackMove(move: Move | null) { return !!move && move !== 'hit' && move !== 'guard' && move !== 'dodge' && move !== 'cheer' && move !== 'block'; }
   private moveLength(move: Move) {
     const attack = move === 'chop' || move === 'sweep' || move === 'upper' || move === 'heavySpin';
     const thrust = move === 'stab' || move === 'deepStab' || move === 'spearSweep';
@@ -1450,8 +1456,11 @@ export class Figure {
   }
   /** A visual-only anticipation. The simulation still decides if and when a blow occurs. */
   prepare(remaining: number, ranged: boolean) {
-    if (this.fell >= 0 || !Number.isFinite(remaining) || remaining < 0 || remaining > (ranged ? this.anticipationWindow : this.meleeAnticipation) ||
-        (this.move && !this.preparing)) return;
+    const window = ranged ? this.anticipationWindow : this.meleeAnticipation;
+    const recovering = !!this.move && !this.preparing && this.isAttackMove(this.move) && (this.t * this.tempo) / this.moveLength(this.move) > .6;
+    if (this.fell >= 0 || !Number.isFinite(remaining) || remaining < 0 || remaining > window ||
+        (this.move && !this.preparing && !recovering)) return;
+    if (recovering) { this.move = null; this.t = 0; } // the last blow's recovery gives way to the next wind-up
     if (!this.preparing || ranged !== this.prepRanged) {
       if (!ranged) this.nextStrikeHand();
       this.move = ranged ? this.rangedMove() : this.meleeMove();
@@ -1459,7 +1468,8 @@ export class Figure {
     }
     this.retreatingPose = false;
     const duration = this.moveLength(this.move!) / this.tempo;
-    this.t = Math.max(0, Math.min(.44 * duration, .48 * duration - remaining));
+    // the wind-up spread over the whole window: drawn back slowly from its start, still just short of the blow at the end
+    this.t = Math.max(0, Math.min(.44 * duration, .48 * duration * (1 - remaining / window)));
   }
   cancelPreparation() {
     if (this.preparing) this.retreatingPose = true;
@@ -1790,7 +1800,11 @@ export class Figure {
         this.t = Math.max(0, this.t - dt * 2.5);
         
       }
-      if (!this.preparing && !this.contactFrame && this.move) this.t += dt;
+      if (!this.preparing && !this.contactFrame && this.move) {
+        const len = this.moveLength(this.move) / this.tempo;
+        // after the blow lands: follow through and recover at the striker's own pace, not in a blink
+        this.t += this.isAttackMove(this.move) && this.attackGap > 0 && this.t >= .48 * len ? dt * (.52 * len) / this.recoveryFor(this.move) : dt;
+      }
       this.contactFrame = false;
       const k = clamp01((this.t * this.tempo) / this.moveLength(this.move));
       if (this.twoHandGrip) this.gripFrame = { move: this.move, k };
