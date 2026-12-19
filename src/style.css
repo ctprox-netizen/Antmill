@@ -7481,3 +7481,14 @@ img { -webkit-user-drag:none; user-select:none; }
 /* Optional battle diagnostics: non-interactive, lightweight and readable over terrain. */
 #perf-stats { position: absolute; left: 12px; top: max(78px, calc(env(safe-area-inset-top) + 70px)); z-index: 5; white-space: pre; font: 11px/1.45 monospace; color: #f5edcf; background: rgba(18,17,14,.84); border: 1px solid #a88b55; padding: 6px 8px; border-radius: 4px; pointer-events: none; }
 @media (max-width: 700px) { #perf-stats { top: max(106px, calc(env(safe-area-inset-top) + 96px)); font-size: 10px; } }
+
+/* Title painting: original cover crop, local cloth/weather deformation below
+   the exact same menu gradient and fixed controls. Static CSS art is the fallback. */
+#title > .title-art-motion { position: absolute; inset: 0; overflow: hidden; pointer-events: none; }
+#title > .title-art-motion[hidden] { display: none !important; }
+.title-art-plane { position: absolute; top: 0; left: 0; width: 1672px; height: 941px; transform-origin: 0 0; }
+.title-art-plane > img { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+.title-art-plane > canvas { position: absolute; display: block; pointer-events: none; }
+.title-art-plane > canvas[hidden] { display: none !important; }
+.title-art-motion::after { content: ""; position: absolute; inset: 0; background: linear-gradient(90deg, rgba(12,19,23,.02) 0%, rgba(12,19,23,.02) 52%, rgba(12,18,21,.18) 70%, rgba(12,18,21,.42) 100%); pointer-events: none; }
+@media (max-width: 700px) { .title-art-motion::after { background: linear-gradient(90deg, rgba(10,17,21,.08), rgba(10,17,21,.28)); } }

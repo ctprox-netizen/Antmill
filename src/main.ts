@@ -23,6 +23,7 @@ import { forget, load, noteRelic, save, seenRelics, noteEquipment, seenEquipment
 import { Sound, type UiSound, type VolumeKey } from './sound.ts';
 import { HIT_GLOW } from './figure.ts';
 import { playStory } from './story.ts';
+import { TitleMotion } from './titleMotion.ts';
 import { mouseReleaseAction, primaryPress, unitDoubleClick, type UnitClick } from './battleInput.ts';
 import { wholeMapViewBox, visibleRoutePaths } from './mapLayout.ts';
 import { tacticCards } from './tacticCards.ts';
@@ -122,6 +123,7 @@ const assets = await loadAssets((d, n) => ($('load-pct').textContent = `${Math.r
 const view = new View(canvas, assets, $('bars'));
 view.audioOut = () => sfx.battleOut;
 const preview = new Preview($<HTMLCanvasElement>('preview'));
+const titleMotion = new TitleMotion($('title'), `${import.meta.env.BASE_URL}assets/ui/main_menu.webp`);
 let codexDetailClose: (() => void) | null = null;
 $('loading').hidden = true;
 addEventListener('resize', () => view.resize());
@@ -3834,9 +3836,11 @@ function frame(now: number) {
   const real = Math.min(0.05, (now - last) / 1000);
   last = now;
   // time slows while you drag a selection or a card; a battle runs a little under real time throughout (BATTLE.tempo)
-  const held = (fighting || demo) && view.stopping(real) ? 0 : 1; // 히트스톱
+  const titleCovered = titleMotion.covering; // The opaque painting hides the 3D skirmish.
+  const liveDemo = demo && !titleCovered;
+  const held = (fighting || liveDemo) && view.stopping(real) ? 0 : 1; // 히트스톱
   const scale = (!fighting || paused ? 0 : boxing || dragging ? BATTLE.slowMo : 1) * BATTLE.tempo * held * view.finisherScale;
-  if (demo) { // the title screen's battle: no toasts or results; a fresh one a little after it ends
+  if (liveDemo) { // the title screen's battle: no toasts or results; a fresh one a little after it ends
     step(battle, real * BATTLE.tempo * held);
     view.orbit(real * 0.12);
     // the camera drifts after the fight: the middle of everyone still standing
@@ -3886,7 +3890,7 @@ function frame(now: number) {
   }
   // The battle canvas is CSS-hidden during roster setup; render only its visible preview.
   const viewStart = collectPerf ? performance.now() : 0;
-  if (fighting || demo || $('setup').hidden) view.frame(real * (fighting ? scale : demo ? BATTLE.tempo * held : 1), real);
+  if (fighting || (!titleCovered && (demo || $('setup').hidden))) view.frame(real * (fighting ? scale : liveDemo ? BATTLE.tempo * held : 1), real);
   if (collectPerf && frameMs > 0 && frameMs < 1000) {
     perfFrames.push(frameMs); perfSim += simMs; perfView += performance.now() - viewStart;
     if (frameMs > 50) perfSpikes++;
