@@ -773,7 +773,7 @@ function build(s: Spec) {
       shape(swordPart, new THREE.CylinderGeometry(.028, .028, .12, 6), WOOD, 0, -.025, 0);
       shape(swordPart, new THREE.SphereGeometry(.039, 6, 4), GOLD, 0, -.09, 0);
       const sheath = new THREE.Group();
-      sheath.position.set(.23, .85, -.40);
+      sheath.position.set(.2, .85, -.29); // against the back, not a hand's breadth behind it
       sheath.rotation.z = Math.PI - .43;
       shape(sheath, new THREE.BoxGeometry(.105, .47, .058), '#493422', 0, .28, 0);
       shape(sheath, new THREE.BoxGeometry(.115, .035, .068), GOLD, 0, .065, 0);
@@ -2210,9 +2210,10 @@ export class Figure {
       const desired = new THREE.Quaternion().setFromUnitVectors(handOffset.clone().normalize(), dir.normalize());
       arm.quaternion.slerp(desired, clamp01(strength));
     };
-    const backBow = new THREE.Vector3(-.18, .61, -.48);
-    const backBowQ = new THREE.Quaternion().setFromEuler(new THREE.Euler(0, 0, -.65));
-    const backSword = new THREE.Vector3(.23, .85, -.40);
+    // slung flat across the back (the bow's plane along the back, not standing out from it like a fin), close against it
+    const backBow = new THREE.Vector3(-.06, .6, -.34);
+    const backBowQ = new THREE.Quaternion().setFromEuler(new THREE.Euler(0, Math.PI / 2, -.65, 'ZYX'));
+    const backSword = new THREE.Vector3(.2, .85, -.29);
     const backSwordQ = new THREE.Quaternion().setFromEuler(new THREE.Euler(0, 0, Math.PI - .43));
     const sling = ease(clamp01(k / .43));
     const draw = ease(clamp01((k - .38) / .62));
