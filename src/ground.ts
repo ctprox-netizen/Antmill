@@ -16,7 +16,9 @@ export function levelAt(island: Island, x: number, z: number) {
   if (!t) {
     if (!island.continental) return SEA_LEVEL;
     const k = key(fromWorld(x, z));
-    return island.water?.has(k) ? island.seabed?.get(k) ?? WATER_LEVEL : island.massif?.has(k) ? MASSIF_LEVEL : 0; // 내륙 맵의 모양: a lake or the sea's edge, a wall of rock
+    const set = island.seabed?.get(k); // an authored level past the grid: the sea floor, or a forecourt
+    if (set !== undefined) return set;
+    return island.water?.has(k) ? WATER_LEVEL : island.massif?.has(k) ? MASSIF_LEVEL : 0; // 내륙 맵의 모양: a lake or the sea's edge, a wall of rock
   }
   if (t.ramp < 0) return t.h;
   const c = toWorld(t), d = toWorld(DIRS[t.ramp]);

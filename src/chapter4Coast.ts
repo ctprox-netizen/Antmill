@@ -84,6 +84,7 @@ export function makeChapter4Coast(seed = 401): Chapter4Coast {
     const k=key({q,r}); if(tiles.has(k)) continue;
     const x=q+r/2, a=Math.abs(x), edge=shore(Math.max(-8,Math.min(8,x)));
     if(r>edge && r>4){ const out=r-edge; water.add(k); seabed.set(k, out<=1?-.5:out<=2?-1:out<=4?-1.6:-2.2); }
+    else if(r<-10 && r>=-13 && a<=6.5) seabed.set(k,2); // the castle's forecourt behind the keep, level with the top terrace: the wall and its gate stand on it
     else if(r<-10 || (r<5 && a>5)) massif.add(k);
   }
   const island:Island={seed,coastAssault:true,continental:true,field:'coast',tiles,camp:landing,graves:[firstGate,reservePoint],water,massif,seabed};
