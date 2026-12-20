@@ -314,6 +314,9 @@ export class View {
   show(b: Battle) {
     this.b = b;
     this.warmed = false;
+    // 4장's fields run from the bottom left of the screen to the top right: the landing north from the beach, the ridge along its line
+    if (b.island.coastAssault) this.yaw = this.yawTarget = Math.PI / 4;
+    else if (b.clash?.dir) { const d = b.clash.dir; this.yaw = this.yawTarget = Math.atan2(-(d.x + d.z), d.x - d.z); }
     if (this.intro) { const done = this.intro.done; this.intro = null; done(); } // a new field: the old landing is over
     if (this.march) { const done = this.march.done; this.march = null; done(); }
     this.fleet = []; this.fleetT = -1; this.waterTex = this.glintTex = null; this.dist = this.distTarget = 40;
@@ -871,7 +874,7 @@ diffuseColor *= texture2D(map, wuv);
     // close on the gate, drawn back over the fight midway down the ridge, close in on the army as it gathers, then out to the
     // battle's own view (the HUD comes back once that is done)
     const close = m.zoom * 1.35, out = THREE.MathUtils.clamp((m.t - m.cam) / Math.max(0.1, m.end - m.cam), 0, 1), o = out * out * (3 - 2 * out);
-    this.camera.zoom = m.t >= m.cam ? close + (m.zoom - close) * o : s < 0.5 ? 1.15 + (0.78 - 1.15) * (s / 0.5) : 0.78 + (close - 0.78) * ((s - 0.5) / 0.5);
+    this.camera.zoom = close + (m.zoom - close) * o; // close all the way down the ridge, then out once at the army
     this.camera.updateProjectionMatrix();
     if (m.t >= m.end) {
       for (const v of this.units.values()) if (m.units.has(v.unit.id)) {
@@ -943,7 +946,7 @@ diffuseColor *= texture2D(map, wuv);
     this.focus.set(cx + (home.x - cx) * s, 0, cz + (home.z - cz) * s); // on the fleet itself, so it sits mid-screen
     this.glideTo = null;
     // close in on the boats as they row, drawn back to take in the whole beach as the men come ashore, then the battle's own view
-    const zk = s < 0.6 ? 1.35 + (0.82 - 1.35) * (s / 0.6) : 0.82 + (1 - 0.82) * ((s - 0.6) / 0.4);
+    const zk = 1.35 + (1 - 1.35) * s; // close on the fleet, then out once to the battle's own view as the men come ashore
     this.camera.zoom = THREE.MathUtils.clamp(it.zoom * zk, this.minZoom(), 5); this.camera.updateProjectionMatrix();
     if (it.t >= it.end) { // over: the battle takes the field as it stands
       for (const v of this.units.values()) if (it.units.has(v.unit.id)) {
@@ -2617,7 +2620,12 @@ function castleGate(island: Island, at = { x: 0, z: -31.2 }, yaw = 0) {
   const cloth = new THREE.MeshLambertMaterial({ color: '#1c1b1f', side: THREE.DoubleSide }), white = new THREE.MeshBasicMaterial({ color: '#d9d5c8', side: THREE.DoubleSide });
   let base = Infinity;
   for (let x = -19; x <= 19; x += 1) for (const dz of [-1, 1]) { const p = world(x, z + dz); base = Math.min(base, groundAt(island, p.x, p.z)); }
-  base -= 0.4; // sunk a little, so no gap shows under it where the ground rolls
+  // set on the ground at the gate's mouth (the lowest ground along the wall would bury the gateway where the ground rises to it);
+  // a footing of stone fills down to the lowest ground under the rest, so no gap shows where the ground rolls
+  let mouth = -Infinity;
+  for (let x = -2.2; x <= 2.2; x += 0.55) for (let dz = -1.6; dz <= 2.4; dz += 0.5) { const p = world(x, z + dz); mouth = Math.max(mouth, groundAt(island, p.x, p.z)); }
+  const low = base - 0.4; base = mouth - 0.02;
+  if (base - low > 0.05) { const f = new THREE.Mesh(new THREE.BoxGeometry(42.6, base - low, 4.8), stone2); f.position.set(0, low + (base - low) / 2, z); f.receiveShadow = true; g.add(f); }
   const box = (w: number, h: number, d: number, x: number, y: number, zz: number, m: THREE.Material = stone) => {
     const mesh = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), m); mesh.position.set(x, base + y, zz); mesh.castShadow = mesh.receiveShadow = true; g.add(mesh); return mesh;
   };

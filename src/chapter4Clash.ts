@@ -257,7 +257,7 @@ export function stepClashBattle(c: ClashBattle, dt: number) {
   });
   legionStep(c);
   // far enough up the ridge, or close by the gate: the commander rides out with his guard
-  if (!st.out && (climbed >= CLASH.rouse * c.map.length || b.units.some((u) => own(u) && dist(u, b.flag!) < 12))) {
+  if (!st.out && b.units.some((u) => own(u) && u.rising <= 0 && dist(u, b.flag!) < CLASH.rouseNear)) {
     st.out = true;
     for (const u of [c.commander, ...c.guards]) if (living(u)) { u.guard = false; u.home = undefined; u.guardRole = undefined; u.foe = null; u.think = 0; }
   }

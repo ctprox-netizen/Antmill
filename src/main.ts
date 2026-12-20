@@ -3049,7 +3049,7 @@ function updateHud() {
   wave.querySelector('.skull b')!.textContent = String(left_);
   wave.title = coast ? `검은왕관 수비군 · 남은 적 ${left_}` : `웨이브 ${b.wave}/${b.waves.length}` + (left ? (byCart ? ` · 수레 ${Math.round(cartAt * 100)}% 지점에서 다음 웨이브` : ` · 다음 ${Math.ceil(secs)}초`) : '') + ` · 남은 ${realmNow().foe} ${left_}`;
   const gen = foes.find((u) => (u.gen || u.captain) && !u.fallen && u.rising <= 0);
-  $('boss-bar').hidden = !gen;
+  $('boss-bar').hidden = !gen || (!!b.clash && !b.clash.out); // 능선 대회전: the commander's bar once he rides out, the army close by the gate
   if (gen) {
     $('boss-bar').querySelector('b')!.textContent = gen.gen ? bossName() : `대장 · ${UNITS[gen.kind].name}`;
     $('boss-bar').classList.toggle('raged', !!gen.gen?.raged);
