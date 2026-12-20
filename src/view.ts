@@ -615,7 +615,7 @@ export class View {
         this.world.add(g);
         // every boat under way from the first moment, each at its own pace: they come in strung out, not in step
         const own = Math.abs(Math.sin(b.island.seed * 12.9898 + i * 78.233) * 43758.5453) % 1;
-        this.fleet.push({ g, crew, x, z, bow: z - 1.2 * S, from: 30 + own * 6, sail: 6.4 + ((i * 0.618 + own) % 1) * 2.4, leave: Infinity });
+        this.fleet.push({ g, crew, x, z, bow: z - 1.2 * S, from: 43 + own * 7, sail: 9.4 + ((i * 0.618 + own) % 1) * 2.4, leave: Infinity }); // farther out and longer under way (0.201.2): the camera waits for them over open water first
       });
       // the sea off the beach: rippled water drifting slowly, see-through enough to show the sand of the shallows
       const cv = document.createElement('canvas'); cv.width = cv.height = 256;
@@ -718,9 +718,9 @@ diffuseColor *= texture2D(map, wuv);
     root.add(ring);
     this.scene.add(root);
     const v: UnitView = { unit: u, sx: u.x, sz: u.z, root, fig, ring, last: new THREE.Vector3(u.x, 0, u.z), gone: 0, y: groundAt(this.b!.island, u.x, u.z), speed: 0, running: false };
-    root.position.set(u.x, v.y, u.z);
+    root.position.set(u.x, v.y, u.z); root.rotation.y = u.facing; // already turned the way it faces: no swing round as it is first drawn
     if (u.landAt !== undefined) root.visible = u.rising <= (u.wade ?? RAID.wade); // 상륙: still aboard its boat
-    else if (u.rising > 0 && u.entryAt === undefined) { if (this.b!.realm !== 'dead' && u.side === 'enemy') fig.wade(); else fig.climb(); }
+    else if (u.rising > 0 && u.entryAt === undefined && !u.walkIn) { if (this.b!.realm !== 'dead' && u.side === 'enemy') fig.wade(); else fig.climb(); }
     return v;
   }
 
@@ -862,7 +862,10 @@ diffuseColor *= texture2D(map, wuv);
     const last = Math.max(0, ...plan.map((p) => p.at + p.walk)), shift = Math.max(0, CAM + 1.1 - last); // the column all but in as the camera arrives
     const units = new Map(plan.map((p) => [p.u.id, { at: p.at + shift, walk: p.walk, x: p.x, z: p.z }]));
     const camp = toWorld(b.island.camp), home = men.length ? { x: men.reduce((a, u) => a + u.x, 0) / men.length, z: men.reduce((a, u) => a + u.z, 0) / men.length } : camp;
-    return new Promise((done) => { this.march = { t: 0, hold: HOLD, cam: CAM, end: Math.max(CAM + 2, last + shift + 0.8), units, zoom: this.camera.zoom, from: { x: b.flag!.x, z: b.flag!.z }, home, done }; });
+    const boss = b.units.find((u) => u.id === b.clash!.commander) ?? b.flag!; // the camera opens on the knight-commander before his gate
+    // he stands high on the ridge, and the camera looks at the ground's zero: aim at that point under him along the line of sight
+    const h = groundAt(b.island, boss.x, boss.z), back = h / Math.tan(0.6), from = { x: boss.x - Math.sin(this.yawTarget) * back, z: boss.z - Math.cos(this.yawTarget) * back };
+    return new Promise((done) => { this.march = { t: 0, hold: HOLD, cam: CAM, end: Math.max(CAM + 2, last + shift + 0.8), units, zoom: this.camera.zoom, from, home, done }; });
   }
   skipMarch() { if (this.march) this.march.t = this.march.end; }
   private marchFrame(real: number) {
@@ -873,7 +876,7 @@ diffuseColor *= texture2D(map, wuv);
     this.glideTo = null;
     // close on the gate, drawn back over the fight midway down the ridge, close in on the army as it gathers, then out to the
     // battle's own view (the HUD comes back once that is done)
-    const close = m.zoom * 1.35, out = THREE.MathUtils.clamp((m.t - m.cam) / Math.max(0.1, m.end - m.cam), 0, 1), o = out * out * (3 - 2 * out);
+    const close = m.zoom * 1.2, out = THREE.MathUtils.clamp((m.t - m.cam) / Math.max(0.1, m.end - m.cam), 0, 1), o = out * out * (3 - 2 * out);
     this.camera.zoom = close + (m.zoom - close) * o; // close all the way down the ridge, then out once at the army
     this.camera.updateProjectionMatrix();
     if (m.t >= m.end) {
@@ -939,7 +942,7 @@ diffuseColor *= texture2D(map, wuv);
     // first the camera waits over open water where the boats will pass; they come into the picture, and as they go by it
     // takes up after them
     const LEAD = 3.6, at = this.fleet.reduce((a, boat) => a + boat.z + seaOut(boat, Math.min(1, LEAD / boat.sail)), 0) / this.fleet.length;
-    const w = THREE.MathUtils.clamp((it.t - LEAD * 0.6) / (LEAD * 0.7), 0, 1), ws = w * w * (3 - 2 * w);
+    const w = THREE.MathUtils.clamp((it.t - LEAD * 0.8) / (LEAD * 0.6), 0, 1), ws = w * w * (3 - 2 * w);
     cz = at + (cz - at) * ws;
     const home = toWorld(b.island.camp), ashore = Math.min(1, Math.max(0, (it.t - it.sail - 0.3) / Math.max(1, it.end - it.sail - 1)));
     const s = ashore * ashore * (3 - 2 * ashore); // from the fleet at sea to the men on the beach
@@ -1149,6 +1152,12 @@ diffuseColor *= texture2D(map, wuv);
         }
       } else if (u.landAt !== undefined && !v.root.visible) v.root.visible = true;
       if (u.entryWalk && u.rising > 0) landing=true; // walking animation follows simulated ground coordinates
+      if (u.walkIn && u.rising > 0) { // 능선 대회전: in out of the mist, at a walk, to where it stands
+        const w = u.walkIn, k = 1 - u.rising / w.t, x = w.x + (u.x - w.x) * k, z = w.z + (u.z - w.z) * k;
+        v.sx = x; v.sz = z; v.last.set(x, 0, z); v.y = groundAt(b.island, x, z); v.root.position.set(x, v.y, z);
+        v.root.rotation.y = Math.atan2(u.x - w.x, u.z - w.z); v.root.visible = true;
+        landing = true;
+      }
 
       const foe = u.foe && !u.foe.fallen ? u.foe : null;
       const fighting = !!foe && Math.hypot(foe.x - u.x, foe.z - u.z) < UNITS[u.kind].range + 1.2;
@@ -1366,11 +1375,11 @@ diffuseColor *= texture2D(map, wuv);
         t.shown = now;
         const f = hp / max;
         t.fill.style.width = `${f * 100}%`;
-        t.fill.style.background = cls === 'foe' ? '#ff5a4a' : f > 0.5 ? '#5fd35f' : f > 0.25 ? '#e8c440' : '#e8503a';
-        if (cls !== 'foe') t.text.textContent = now;
+        t.fill.style.background = cls === 'foe' ? '#ff5a4a' : cls === 'legion' ? '#8cc6ff' : f > 0.5 ? '#5fd35f' : f > 0.25 ? '#e8c440' : '#e8503a';
+        if (cls !== 'foe' && cls !== 'legion') t.text.textContent = now;
       }
       const big = BIG_BARS.matches; // PC: the bars are wider to hold bigger numbers (style.css)
-      const w = cls === 'foe' ? 32 : cls.includes('hero') ? (big ? 76 : 56) : big ? 66 : 46, h = cls === 'foe' ? 7 : big ? 18 : 14;
+      const w = cls === 'foe' || cls === 'legion' ? 32 : cls.includes('hero') ? (big ? 76 : 56) : big ? 66 : 46, h = cls === 'foe' || cls === 'legion' ? 7 : big ? 18 : 14;
       placed.push({ id, t, x: ((p.x + 1) / 2) * r.width, y: ((1 - p.y) / 2) * r.height, w, h });
     };
     const sh = b.shrine;
@@ -1381,6 +1390,7 @@ diffuseColor *= texture2D(map, wuv);
       const u = v.unit;
       if (u.fallen || u.rising > 0 || u.hp >= u.maxHp) continue; // a full bar says nothing: hide it
       if (u.side === 'enemy') tag(`u${u.id}`, 'foe', u.x, v.y + (u.kind === 'general' ? 1.35 : 0.9), u.z, u.hp, Math.round(u.maxHp));
+      else if (u.legion) tag(`u${u.id}`, 'legion', u.x, v.y + 0.9, u.z, u.hp, Math.round(u.maxHp));
       else tag(`u${u.id}`, u.hero ? 'hero' : this.selected.has(u.id) ? 'sel' : '', u.x, v.y + (u.hero ? 1.15 : 0.95) + (UNITS[u.kind].mounted ? 0.6 : 0), u.z, u.hp, Math.round(u.maxHp));
     }
     // Equipment identities stay visible even before a soldier takes damage.

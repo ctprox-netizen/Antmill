@@ -74,6 +74,7 @@ export interface Unit {
   raised?: boolean; // a fallen body a shaman already called back up
   sellsword?: boolean; // 용병 계약서: the hired blade of this fight, keeping by the army and covering it by itself
   braced?: boolean; // stops a charge as a spear does, whatever it carries (a hunted shaman's guard)
+  walkIn?: { x: number; z: number; t: number }; // 4장 대회전: coming in out of the mist from here, over t seconds (while rising): drawn walking, out of the fight
   outpost?: boolean; // 4장 대회전: one of a small camp's garrison: goes for whoever comes close, unlike the gate's ranks
   legion?: boolean; // 4장 대회전: one of the coalition's, steered by the field, not the player
   prisoner?: boolean; // 포로 징집: a captured foe fighting for the army, steered by itself

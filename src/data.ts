@@ -1372,12 +1372,13 @@ export const CLASH = {
   near: 12, // how strongly the draw favours edge spots near the army (world units along the ridge); far ones still come up now and then
   allyCap: 22, foeCap: 25, // most standing at once (the army's own, the camps' and the gate's men not counted)
   legionPower: 0.85, foePower: 1,
-  peoplePower: { coast: 0.95, mountain: 0.73, forest: 0.93 } as Record<string, number>, // the coalition's strength by its people, so each holds about as well
+  peoplePower: { coast: 1.11, mountain: 0.86, forest: 0.98 } as Record<string, number>, // the coalition's strength by its people, so each holds about as well
   legionKinds: ['swordsman', 'spearman', 'swordsman', 'crossbow', 'spearman', 'guardsman'] as UnitKind[],
-  foeKinds: ['crownShield', 'crownPike', 'crownMace', 'crownShield', 'crownCrossbow', 'crownHeavy'] as UnitKind[],
+  foeKinds: ['crownShield', 'crownPike', 'crownMace', 'crownShield', 'crownHeavy', 'crownPike', 'crownMace', 'crownShield', 'crownCrossbow'] as UnitKind[], // few shooters: one in nine
   outposts: [0.32, 0.62], // the Crown's two small camps on the crest, how far up the ridge (share of its length)
   garrison: ['crownHeavy', 'crownShield', 'crownPike', 'crownShield', 'crownCrossbow', 'crownMace'] as UnitKind[],
   fromCamp: 0.18, // the share of the Crown's arrivals each standing camp sends out
+  mistWalk: 7, // how far out in the mist each arrival starts walking in from (world units)
   preseed: 10, // fighters of each host already at it on the ridge when the army comes up
   marchSafe: 26, // while the army marches in, the Crown comes in no nearer its end of the ridge than this (world units along)
   rouseNear: 14, // the commander rides out from the gate when one of the army comes this near the banner
