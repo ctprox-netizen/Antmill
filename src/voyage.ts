@@ -141,7 +141,7 @@ export function sail(chapter: number, to: Isle, past: Isle[], names: Partial<Rec
     let skipped = false, done = false;
     const finish = async () => {
       if (done) return; done = true;
-      document.removeEventListener('keydown', key, true);
+      removeEventListener('keydown', key, true);
       if (skipped) curtain.style.transitionDuration = '.36s';
       curtain.classList.add('down');
       await wait(skipped ? 380 : 720);
@@ -157,7 +157,7 @@ export function sail(chapter: number, to: Isle, past: Isle[], names: Partial<Rec
     };
     // a click does nothing; Esc alone skips: the ship arrives at once and the curtain falls
     const key = (e: KeyboardEvent) => { if (e.key === 'Escape' || e.key === 'Enter' || e.key === ' ') { e.preventDefault(); e.stopImmediatePropagation(); if (e.key === 'Escape') skip(); } };
-    document.addEventListener('keydown', key, true);
+    addEventListener('keydown', key, true);
 
     let raf = 0;
     put(0);

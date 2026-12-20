@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { FOE_TREES, UNITS, REALM_ELITES, FIELD_LIST, REALM_EVENTS, PROMOTIONS, foeRealm, houseOf } from './data.ts';
 import { hostStage, makeRoute, drawRealm } from './route.ts';
 import { newArmy, meet, canChoose, enableDeveloperArmy, developerChapter, type Army } from './army.ts';
-import { addUnitAt, hostFor, startBattle, step, LASSO, HORSE_BOW } from './battle.ts';
+import { addUnitAt, hostFor, startBattle, step, LASSO } from './battle.ts';
 import { makeIsland } from './island.ts';
 import { Figure } from './figure.ts';
 const wolfRoute = (seed: number) => makeRoute(seed, 3, 'wolf');
@@ -52,14 +52,21 @@ test('blue wolf land battle runs; a lasso rider drags and throws down a soldier 
   void before;
 });
 
-test('a foe horse archer rides round its mark only for a while, then stands', () => {
+test('a foe horse archer shoots from the saddle until its quiver is empty, then rides in with the sabre', () => {
   const a = newArmy(1, ['spearman'], 79);
   wolfRoad(a);
   const b = startBattle(makeIsland(79, 'openfield'), a, 79, true);
   const ally = b.units.find((u) => u.side === 'ally' && !u.fallen)!;
   const h = addUnitAt(b, 'enemy', 'wolfHorseBow', ally.x + 5, ally.z);
-  for (let i = 0; i < Math.ceil((HORSE_BOW.orbitFor + 2) / .05); i++) step(b, .05);
-  if (h.hp > 0) assert.ok((h.orbitT ?? 0) >= HORSE_BOW.orbitFor - 0.1);
+  assert.equal(h.arrows, UNITS.wolfHorseBow.quiver);
+  let shots = 0, cuts = 0;
+  for (let i = 0; i < 1600 && h.hp > 0; i++) {
+    step(b, .05);
+    for (const ev of b.events) if ((ev.type === 'shoot' || ev.type === 'attack') && ev.id === h.id) { if (ev.type === 'shoot') shots++; else cuts++; }
+    b.events.length = 0;
+  }
+  assert.ok(shots >= 1 && shots <= UNITS.wolfHorseBow.quiver!, `shots ${shots}`);
+  if (h.arrows === 0) assert.ok(cuts > 0 || h.hp <= 0, 'out of arrows, it closes in to fight');
 });
 
 test('떠돌이 유목민 recruits a white hawk rider when there is room', () => {

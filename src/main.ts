@@ -991,6 +991,7 @@ function traitsOf(k: UnitKind): string[] {
   if (st.drill) out.push(`일제사격: ${FOE_KIT.drillCount}명 이상 모이면 ×${st.drill}`);
   if (st.herald) out.push('지휘: 주변 아군 공격이 빨라짐');
   if (st.ammo) out.push(`투척 ${st.ammo}회 · 붙으면 칼 (공격 ${st.melee!.dmg})`);
+  else if (st.quiver) out.push(`화살 ${st.quiver}발 · 다 쓰거나 붙으면 칼 (공격 ${st.melee!.dmg}) · 적에게서 떨어지면 다시 채움`);
   else if (st.closeIn) out.push(`적이 붙으면 칼 (공격 ${st.melee!.dmg})`);
   return out;
 }
@@ -1061,7 +1062,7 @@ function kitSkills(k: UnitKind, foe: string, rush: string, rain: string, wall: s
     [M.throw, `${K.throwEvery}초마다 ${K.throwFrom}~${K.throwRange} 거리(사수 우선)에 붉은 원(반경 ${K.throwRadius})을 표시하고 ${K.throwWind}초 뒤 ${rain}. 원 안 병사는 공격력 ×${K.throwDmg} 피해와 기절`],
     [M.wall, `체력 ${Math.round(K.wallAt * 100)}% 이하부터 ${K.wallEvery}초마다 ${wall} 반경 ${K.wallReach} 안의 적이 ${K.wallTime}초간 화살 피해 ${Math.round(JARL.wallCut * 100)}%만 받음`],
     [(k === 'ironMarshal' || k === 'whiteCaptain' || k === 'sandLord' || k === 'lionCommander' || k === 'wolfKhan') ? '육상 증원' : '증원 선단', `체력 ${K.shipsAt.map((x) => Math.round(x * 100) + '%').join('·')}에서 ${(k === 'ironMarshal' || k === 'whiteCaptain' || k === 'sandLord' || k === 'lionCommander' || k === 'wolfKhan') ? '안개 너머에서' : '배가 상륙해'} ${M.crew}이 대열을 짜고 진군`],
-    [host, k === 'whiteCaptain' ? '장창을 전열에 배치하고 쇠뇌 엄호 속에 진군. 근접 접촉 또는 장시간 정체 시 대열 해제.' : k === 'wolfKhan' ? '기병을 앞세워 넓게 펼쳐 진군. 맞으면 바로 흩어져 돌격하고, 궁기병은 거리를 두고 돌며 쏘다 말이 지치면 멈춰 섬. 칸은 위장 후퇴 뒤 다시 돌격.' : k === 'lionCommander' ? '검방병을 앞세우고 장궁 엄호 속에 진군. 화살로는 대열이 흩어지지 않고 근접 접촉 시 해제, 기사는 물러났다 다시 돌격.' : k === 'ironMarshal' ? '안개 너머에서 대열을 이루어 접근하고 첫 공격이 오가기 전까지 대열 유지.' : `보스전의 ${foe}은 방진을 갖춘 채 진군하고 화살을 맞아도 대열을 유지. 바로 앞까지 붙어야 흩어짐`],
+    [host, k === 'whiteCaptain' ? '장창을 전열에 배치하고 쇠뇌 엄호 속에 진군. 근접 접촉 또는 장시간 정체 시 대열 해제.' : k === 'wolfKhan' ? '기병을 앞세워 넓게 펼쳐 진군. 맞으면 바로 흩어져 돌격하고, 궁기병은 거리를 두고 돌며 쏘다 화살이 떨어지면 곡도로 돌격. 칸은 위장 후퇴 뒤 다시 돌격.' : k === 'lionCommander' ? '검방병을 앞세우고 장궁 엄호 속에 진군. 화살로는 대열이 흩어지지 않고 근접 접촉 시 해제, 기사는 물러났다 다시 돌격.' : k === 'ironMarshal' ? '안개 너머에서 대열을 이루어 접근하고 첫 공격이 오가기 전까지 대열 유지.' : `보스전의 ${foe}은 방진을 갖춘 채 진군하고 화살을 맞아도 대열을 유지. 바로 앞까지 붙어야 흩어짐`],
   ];
 }
 function unitCard(k: UnitKind, power = 1, sub?: string, pic = portrait(k), target: HTMLElement = $('codex'), anchor?: { x: number; y: number; y2?: number }, opener?: HTMLElement, actions: HTMLElement[] = [], modelTier = 0) {
@@ -3858,6 +3859,7 @@ function escape(): boolean {
 }
 addEventListener('keydown', (e) => {
   if (e.key !== 'Escape' || e.repeat) return;
+  if (document.querySelector('.voyage, .story')) return; // 항해·스토리: their own Esc skips them
   const t = e.target as HTMLElement | null;
   if (t && ['INPUT', 'TEXTAREA', 'SELECT'].includes(t.tagName)) { t.blur(); return; }
   if (escape()) { e.preventDefault(); e.stopImmediatePropagation(); }
@@ -3923,8 +3925,8 @@ addEventListener('blur', () => { held.clear(); mouse.in = false; });
 const mouse = { x: 0, y: 0, in: false };
 const EDGE = 10; // px from the window's edge
 // Coalesce raw mouse moves: native pointer motion stays instantaneous, but hit-tests run at most once per frame.
-addEventListener('pointermove', (e) => { if (e.pointerType !== 'mouse' || locked()) return; mouse.x = e.clientX; mouse.y = e.clientY; mouse.in = true; scheduleCursorUpdate(); });
-document.documentElement.addEventListener('mouseleave', () => { mouse.in = false; });
+addEventListener('pointermove', (e) => { if (e.pointerType !== 'mouse' || locked()) return; mouse.x = e.clientX; mouse.y = e.clientY; mouse.in = true; edgeCursor(); scheduleCursorUpdate(); });
+document.documentElement.addEventListener('mouseleave', () => { mouse.in = false; edgeCursor(); });
 addEventListener('pointerover', (e) => { if (e.pointerType === 'mouse' && !locked()) { mouse.x=e.clientX; mouse.y=e.clientY; mouse.in=true; scheduleCursorUpdate(); } });
 function keyPan(real: number) {
   const v = 700 * panSpeed * real; // screen pixels per second (설정 화면 이동 속도)
@@ -3965,6 +3967,19 @@ function positionVirtualCursor() {
   const [hotX, hotY] = CURSOR_HOTSPOTS[gameCursor ?? 'hourglass'];
   vcursor.style.transform = `translate(${vc.x - hotX}px, ${vc.y - hotY}px)`;
 }
+// Chromium and WebView2 drop a custom cursor whose picture would reach past the page's edge and show the system arrow
+// in its place (at the bottom and right, a strip as tall as the picture times the display scale). There the game hides
+// the system pointer and draws its own cursor at the mouse.
+const CURSOR_PX = 48; // the 32px picture, with room for an enlarged Windows pointer
+let softCursor = false;
+function edgeCursor() {
+  if (locked()) return;
+  const [hx, hy] = CURSOR_HOTSPOTS[gameCursor ?? 'iron-arrow'];
+  const x = mouse.x - hx, y = mouse.y - hy;
+  const out = mouse.in && !coarse && (x < 0 || y < 0 || x + CURSOR_PX > innerWidth || y + CURSOR_PX > innerHeight);
+  if (out !== softCursor) { softCursor = out; document.documentElement.toggleAttribute('data-soft-cursor', out); vcursor.hidden = !out; }
+  if (out) vcursor.style.transform = `translate(${x}px, ${y}px)`;
+}
 function setGameCursor(cursor: GameCursor) {
   if (gameCursor === cursor) return;
   gameCursor = cursor;
@@ -3972,6 +3987,7 @@ function setGameCursor(cursor: GameCursor) {
   root.dataset.gameCursor = cursor;
   root.style.setProperty('--game-cursor', nativeCursor(cursorBase, cursor));
   cursorImage.src = cursorImageSource(cursor);
+  if (softCursor) edgeCursor();
   if (locked()) positionVirtualCursor(); // different icon hotspots must not shift the effective click point
 }
 function cursorUI(target: Element | null, selected: boolean): CursorUI {
@@ -4002,7 +4018,7 @@ function updateGameCursor(x = locked() ? vc.x : mouse.x, y = locked() ? vc.y : m
   const ground = !!(hitTest && !foe && (!ally || !!aiming || gesture !== 'none') && view.pick(x, y));
   const rangedOnly = selected && selectedUnits.every(u => {
     const stats = UNITS[u.kind];
-    return !!stats.ranged && (stats.ammo === undefined || (u.ammo ?? 0) > 0)
+    return !!stats.ranged && (stats.ammo === undefined || (u.ammo ?? 0) > 0) && (stats.quiver === undefined || (u.arrows ?? 0) > 0)
       && (u.kind === 'swordbow' ? !(u.citadelSwap?.toSword ?? u.citadelSword)
         : !foe || !stats.closeIn || Math.hypot(u.x - foe.x, u.z - foe.z) >= stats.closeIn);
   });
@@ -4060,6 +4076,7 @@ function endLock() {
 lockBtn.addEventListener('click', () => (lockMode ? endLock() : startLock()));
 document.addEventListener('fullscreenchange', () => { if (!document.fullscreenElement && lockMode) endLock(); });
 document.addEventListener('pointerlockchange', () => {
+  if (locked() && softCursor) { softCursor = false; document.documentElement.removeAttribute('data-soft-cursor'); }
   vcursor.hidden = !locked();
   if (locked()) { mouse.in = true; placeCursor(); }
   else { resetBattleCursorGesture(); scheduleCursorUpdate(); }
