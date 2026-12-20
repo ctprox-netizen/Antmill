@@ -106,6 +106,7 @@ let toastTimer = 0;
 const islandSeed = () => runSeed * 97 + army.island;
 let at: At = 'map';
 let runScreen = '', lastRunCheckpoint = 0, attemptStart = 0;
+let musicHeld = false; // 항해 중: no music till the story begins
 const tracking = () => !!army?.runHistory && !army.runHistory.ended && !army.developerMode && !tutorial && !practiceStage && !testing;
 const archive = (a: Army, outcome: import('./runHistory.ts').Outcome) => { if (!archiveHistory(localStorage, a, outcome)) toast('저장 공간 부족: 원정 기록을 저장하지 못했습니다.'); };
 let practiceStage: 'village' | 'merchant' | 'roster' | null = null;
@@ -156,7 +157,10 @@ function show(id: (typeof SCREENS)[number]) {
   // Menu music is determined by the current screen, never the existence of a saved expedition.
   // During an expedition, keep the current realm's map theme through villages,
   // encounters, setup, battles and results until a dedicated battle/encounter theme exists.
-  if (menuScreen) {
+  if (musicHeld) {
+    sfx.musicOut();
+    sfx.mapMusicOut();
+  } else if (menuScreen) {
     sfx.mapMusicOut();
     sfx.musicIn();
   } else if (army?.route) {
@@ -236,9 +240,12 @@ async function voyageInto(realm: Realm) {
   const ch = army.route.chapter;
   const past: Isle[] = Array.from({ length: ch - 1 }, (_, i) => (i === 0 ? 'dead' : drawRealm(army.seed, i + 1)));
   const names: Partial<Record<Isle, string>> = { ...Object.fromEntries(Object.entries(REALMS).map(([k, d]) => [k, d.name])), lion: '황금사자 왕가', wolf: '푸른늑대 칸국', capital: '옛 왕도' };
-  const close = await sail(ch, realm, past, names);
+  musicHeld = true; sfx.musicOut(); sfx.mapMusicOut(); // the realm's theme would tell where the ship is going
+  let close: () => void;
+  try { close = await sail(ch, realm, past, names); } finally { musicHeld = false; }
   const story = playStory(realm); // the story's black screen is up at once, so the chart can go
   close();
+  sfx.mapMusicIn(realm); // the theme begins with the story
   await story;
 }
 /** The chapter's general is down and another chapter waits (개발자 모드 too, short of the last). */
@@ -249,9 +256,10 @@ async function enterNextChapter() {
   nextChapter(army);
   keep('map');
   holdRibbon = true;
-  showMap();
   const realm = realmOf(army.route), d = REALMS[realm];
-  await voyageInto(realm);
+  const sailing = voyageInto(realm); // the chart covers the screen first, the map is set up under it
+  showMap();
+  await sailing;
   const overlay = el('div', { className: 'game-confirm-overlay chapter-intro' });
   const go = el('button', { type: 'button', className: 'primary game-confirm-accept' }, '출정');
   overlay.append(el('section', { className: `game-confirm-dialog realm-${realm}`, role: 'dialog', ariaModal: 'true', ariaLabel: `${army.route.chapter}장` },
@@ -1359,8 +1367,9 @@ function startNewMap() {
   army.soldiers = [];
   pendingStartCol = -1; pendingStartRow = 0;
   holdRibbon = !army.developerMode;
+  const sailing = voyageInto(realmOf(army.route)); // the chart covers the screen first, the map is set up under it
   showMap();
-  void voyageInto(realmOf(army.route)).then(() => { if (army.developerMode) return; holdRibbon = false; announceChapter(); }); // 개발자 모드도 항해·스토리를 본다
+  void sailing.then(() => { if (army.developerMode) return; holdRibbon = false; announceChapter(); }); // 개발자 모드도 항해·스토리를 본다
 }
 function showBegin() {
   fighting = false;
@@ -1765,8 +1774,10 @@ $('dev-chapters').onclick = () => {
   const box = el('section', { className: 'game-confirm-dialog dev-chapter-dialog', role: 'dialog', ariaModal: 'true', ariaLabel: '개발자 모드 장 선택' });
   const jump = (chapter: number, realm: Realm) => {
     developerChapter(army, chapter, realm); pendingStartCol = -1; pendingStartRow = 0;
-    announced = 0; holdRibbon = false; overlay.remove(); showMap();
-    void voyageInto(realm); // 장을 건너뛰어도 항해·스토리를 본다
+    announced = 0; holdRibbon = false; overlay.remove();
+    const sailing = voyageInto(realm);
+    showMap();
+    void sailing; // 장을 건너뛰어도 항해·스토리를 본다
   };
   const names = (chapter: number): [Realm,string][] => realmsForChapter(chapter).map(r=>[r,r==='north'?'북방 침략자':r==='south'?'붉은 모래 연맹':r==='west'?'철왕국':REALMS[r].foe]);
   const row = (chapter: number) => el('div', { className: 'dev-chapter-row' },

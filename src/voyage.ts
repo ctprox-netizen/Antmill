@@ -73,13 +73,9 @@ export function sail(chapter: number, to: Isle, past: Isle[], names: Partial<Rec
       img.style.left = `${(d.x - d.w / 2) * H}px`; img.style.width = `${d.w * H}px`; img.style.top = `${d.y * H}px`;
       world.append(img); isleEls.set(id, img);
     }
-    const dpr = Math.min(devicePixelRatio || 1, 2, 8000 / W);
-    const ink = document.createElement('canvas'); ink.className = 'voyage-ink';
-    ink.width = Math.round(W * dpr); ink.height = Math.round(H * dpr); ink.style.width = `${W}px`; ink.style.height = `${H}px`;
-    const g = ink.getContext('2d')!; g.scale(dpr, dpr);
     const ship = document.createElement('img'); ship.className = 'voyage-ship'; ship.src = `${base}assets/map/ship.webp`; ship.alt = '';
     ship.style.width = `${0.13 * H}px`;
-    world.append(ink, ship);
+    world.append(ship);
     const caption = document.createElement('div'); caption.className = 'voyage-caption';
     caption.innerHTML = `<small>${chapter}장</small><b></b>`; caption.querySelector('b')!.textContent = names[to] ?? '';
     const curtain = document.createElement('div'); curtain.className = 'voyage-curtain';
@@ -88,32 +84,44 @@ export function sail(chapter: number, to: Isle, past: Isle[], names: Partial<Rec
     document.body.append(root);
 
     const path = course(from, to).map(([x, y]) => [x * H, y * H] as [number, number]);
+    const last = path.length - 1;
+    const at = (f: number): [number, number] => { const i = Math.min(last - 1, Math.floor(f)), t = f - i; return [path[i][0] + (path[i + 1][0] - path[i][0]) * t, path[i][1] + (path[i + 1][1] - path[i][1]) * t]; };
     const camAt = (x: number) => Math.max(0, Math.min(W - V, x - V / 2));
-    const goalX = ISLES[to].x * H;
-    const put = (i: number) => {
-      const [x, y] = path[i], [nx, ny] = path[Math.min(path.length - 1, i + 2)], [px, py] = path[Math.max(0, i - 2)];
-      const tilt = Math.atan2(ny - py, nx - px) * 0.25 + Math.sin(performance.now() / 260) * 0.035; // leans a little into the turn, rocks on the swell
-      ship.style.transform = `translate(${x}px, ${y}px) translate(-50%, -78%) rotate(${tilt}rad)`;
-      const t = i / (path.length - 1);
-      world.style.transform = `translateX(${-camAt(x + (goalX - x) * t * t)}px)`; // eases from the ship onto the island
-    };
-    // the wake: a dotted ink line behind the ship
-    let drawn = 0;
-    const trail = (upto: number) => {
+    const goal = ISLES[to], img = isleEls.get(to)!, goalX = goal.x * H;
+    // the ink (wake and pen ring): a canvas over just the stretch of sea sailed, moving with the chart, and only
+    // ever added to: nothing is redrawn, so the GPU is sent a fresh copy only when a dot or a stroke is added
+    const left = Math.min(path[0][0], goal.x * H - goal.w * H * 0.75) - 20, right = Math.max(path[last][0], goal.x * H + goal.w * H * 0.75) + 20;
+    const dpr = Math.min(devicePixelRatio || 1, 2), cw = right - left;
+    const ink = document.createElement('canvas'); ink.className = 'voyage-ink';
+    ink.width = Math.round(cw * dpr); ink.height = Math.round(H * dpr); ink.style.width = `${cw}px`; ink.style.height = `${H}px`; ink.style.left = `${left}px`;
+    world.insertBefore(ink, ship);
+    const g = ink.getContext('2d')!; g.setTransform(dpr, 0, 0, dpr, -left * dpr, 0);
+    let cam = 0, wake = -1, ringPts: [number, number][] | null = null, ringW: number[] = [], ringDrawn = 0;
+    const dotsTo = (upto: number) => {
       g.fillStyle = 'rgba(70, 52, 34, .55)';
-      for (; drawn <= upto; drawn++) if (drawn % 3 === 0) { const [x, y] = path[drawn]; g.beginPath(); g.arc(x, y + 0.012 * H, Math.max(1.4, H * 0.0032), 0, 7); g.fill(); }
+      const r = Math.max(1.4, H * 0.0032);
+      for (let i = wake + 1; i <= upto; i++) if (i % 3 === 0) { const [x, y] = path[i]; g.beginPath(); g.arc(x, y + 0.012 * H, r, 0, 7); g.fill(); }
+      wake = Math.max(wake, upto);
     };
-    const goal = ISLES[to], img = isleEls.get(to)!;
-    const ring = () => {
-      const ih = img.getBoundingClientRect().height || goal.w * H * 0.62;
-      return penRing(goal.x * H, goal.y * H, goal.w * H * 0.56, ih * 0.62);
-    };
-    const pen = (pts: [number, number][], from: number, upto: number) => {
+    const ringTo = (upto: number) => {
+      if (!ringPts) return;
       g.strokeStyle = 'rgba(166, 26, 22, .9)'; g.lineCap = 'round';
-      for (let i = Math.max(1, from); i <= upto; i++) {
-        const t = i / (pts.length - 1), w = (t < 0.06 ? 0.4 + (t / 0.06) * 0.6 : 1 - t * 0.55) * H * 0.0095 * (0.92 + Math.random() * 0.16);
-        g.lineWidth = w; g.beginPath(); g.moveTo(...pts[i - 1]); g.lineTo(...pts[i]); g.stroke();
-      }
+      for (let i = Math.max(1, ringDrawn + 1); i <= upto; i++) { g.lineWidth = ringW[i]; g.beginPath(); g.moveTo(...ringPts[i - 1]); g.lineTo(...ringPts[i]); g.stroke(); }
+      ringDrawn = Math.max(ringDrawn, upto);
+    };
+    const put = (f: number) => {
+      const [x, y] = at(f), [nx, ny] = at(Math.min(last, f + 2)), [px, py] = at(Math.max(0, f - 2));
+      const tilt = Math.atan2(ny - py, nx - px) * 0.25 + Math.sin(performance.now() / 260) * 0.035; // leans a little into the turn, rocks on the swell
+      ship.style.transform = `translate3d(${x}px, ${y}px, 0) translate(-50%, -78%) rotate(${tilt}rad)`;
+      const t = f / last;
+      cam = camAt(x + (goalX - x) * t * t); // eases from the ship onto the island
+      world.style.transform = `translate3d(${-cam}px, 0, 0)`;
+      if (Math.floor(f) > wake) dotsTo(Math.floor(f));
+    };
+    const makeRing = () => {
+      const ih = img.naturalWidth ? goal.w * H * img.naturalHeight / img.naturalWidth : goal.w * H * 0.62;
+      ringPts = penRing(goal.x * H, goal.y * H, goal.w * H * 0.56, ih * 0.62);
+      ringW = ringPts.map((_, i) => { const t = i / (ringPts!.length - 1); return (t < 0.06 ? 0.4 + (t / 0.06) * 0.6 : 1 - t * 0.55) * H * 0.0095 * (0.92 + Math.random() * 0.16); });
     };
     let skipped = false, done = false;
     const finish = async () => {
@@ -127,23 +135,25 @@ export function sail(chapter: number, to: Isle, past: Isle[], names: Partial<Rec
     const skip = () => {
       if (skipped || done) return; skipped = true;
       cancelAnimationFrame(raf);
-      trail(path.length - 1); put(path.length - 1);
+      if (!ringPts) makeRing();
+      put(last); ringTo(ringPts!.length - 1);
       img.classList.remove('fog'); caption.classList.add('on');
-      if (!ringDone) pen(ring(), 1, 200);
       void finish();
     };
     const key = (e: KeyboardEvent) => { if (e.key === 'Escape' || e.key === 'Enter' || e.key === ' ') { e.preventDefault(); e.stopImmediatePropagation(); skip(); } };
     root.addEventListener('click', skip);
     document.addEventListener('keydown', key, true);
 
-    let raf = 0, ringDone = false;
+    let raf = 0;
     put(0);
     if (still) { skip(); return; }
-    const SAIL = 2900, t0 = performance.now() + 450;
+    const SAIL = 2900;
+    let t0 = 0;
     const step = (now: number) => {
       if (skipped) return;
-      const u = Math.max(0, Math.min(1, (now - t0) / SAIL)), i = Math.round(ease(u) * (path.length - 1));
-      put(i); trail(i);
+      if (!t0) t0 = now + 350;
+      const u = Math.max(0, Math.min(1, (now - t0) / SAIL));
+      put(ease(u) * last);
       if (u < 1) { raf = requestAnimationFrame(step); return; }
       img.classList.remove('fog');
       void circle();
@@ -151,22 +161,25 @@ export function sail(chapter: number, to: Isle, past: Isle[], names: Partial<Rec
     const circle = async () => {
       await wait(250);
       if (skipped) return;
-      const pts = ring(), t1 = performance.now(), DUR = 900;
-      let k = 1;
+      makeRing();
+      const n = ringPts!.length - 1, DUR = 900;
+      let t1 = 0;
       await new Promise<void>((r) => {
         const go = (now: number) => {
           if (skipped) return r();
-          const u = Math.min(1, (now - t1) / DUR), upto = Math.round(ease(u) * (pts.length - 1));
-          pen(pts, k, upto); k = upto + 1;
+          if (!t1) t1 = now;
+          const u = Math.min(1, (now - t1) / DUR);
+          ringTo(Math.round(ease(u) * n));
           if (u < 1) raf = requestAnimationFrame(go); else r();
         };
         raf = requestAnimationFrame(go);
       });
-      ringDone = true;
       caption.classList.add('on');
       await wait(900);
       if (!skipped) void finish();
     };
-    raf = requestAnimationFrame(step);
+    // the pictures are decoded before the ship moves, so no frame waits on a big image
+    const pics = [...isleEls.values(), ship].map((im) => im.decode().catch(() => undefined));
+    void Promise.race([Promise.all(pics), wait(1500)]).then(() => { if (!skipped) raf = requestAnimationFrame(step); });
   });
 }
