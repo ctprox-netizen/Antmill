@@ -114,7 +114,7 @@ for i in range(195):
  h=random.uniform(.09,.26);cyl('grass tuft',(x,y,z+h/2),.10,h,random.choice(leaves),0,4)
 # Lighting and orthographic tactical screenshot
 scene=bpy.context.scene
-scene.render.engine='CYCLES';scene.cycles.device='CPU';scene.cycles.samples=16;scene.cycles.use_denoising=True;scene.render.resolution_x=1400;scene.render.resolution_y=1000;scene.render.resolution_percentage=100
+scene.render.engine='CYCLES';scene.cycles.device='CPU';scene.cycles.samples=32;scene.cycles.use_denoising=False;scene.render.resolution_x=1400;scene.render.resolution_y=1000;scene.render.resolution_percentage=100
 scene.world.color=(.42,.46,.55)
 bpy.ops.object.light_add(type='SUN',location=(0,0,20));sun=bpy.context.object;sun.rotation_euler=(math.radians(29),math.radians(-34),math.radians(-28));sun.data.energy=2.5;sun.data.angle=.12
 bpy.ops.object.light_add(type='AREA',location=(0,-8,24));bpy.context.object.data.energy=1100;bpy.context.object.data.shape='DISK';bpy.context.object.data.size=28
