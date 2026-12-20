@@ -316,7 +316,7 @@ export function meet(army: Army, place: Place, choice: 0 | 1): string {
     }
     case 'chapel': {
       if (choice === 1) return g(70);
-      return `장수 공훈 +2 출전${meritUps(army, 2)}`;
+      return `장수 출전 기록 +2 (공훈)${meritUps(army, 2)}`;
     }
     case 'merchant': {
       const r = wares(army, place)[choice];
@@ -341,7 +341,7 @@ export function meet(army: Army, place: Place, choice: 0 | 1): string {
     }
     case 'captive': {
       if (choice === 0) return g(70);
-      return `장수 공훈 +2 출전${meritUps(army, 2)}`;
+      return `장수 출전 기록 +2 (공훈)${meritUps(army, 2)}`;
     }
     case 'whitePass':
     case 'ice': {
@@ -362,7 +362,7 @@ export function meet(army: Army, place: Place, choice: 0 | 1): string {
     case 'abbey': {
       if (choice === 1) { const r = wares(army, place)[0]; take(army, r); return `${RELICS[r].name} 획득`; }
       const n = heal(army);
-      return `부상자 ${n}명 회복 · 장수 공훈 +1 출전${meritUps(army, 1)}`;
+      return `부상자 ${n}명 회복 · 장수 출전 기록 +1 (공훈)${meritUps(army, 1)}`;
     }
     case 'storm': return choice === 0 ? `부상자 ${heal(army)}명 회복` : `${g(40)} · ${injure(army)}`;
     case 'trader': {

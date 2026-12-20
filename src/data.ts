@@ -135,7 +135,7 @@ export const UNITS: Record<UnitKind, UnitStats> = {
   ironOathguard: { name: '성채 강철 쇠뇌병', origin: 'citadel', tier: 3, ranged: true, closeIn: 1.8, pierce: 0.6, meleePierce: 0.15, cleave: 1, melee: { dmg: 18, cooldown: 1.6 }, hp: 144, dmg: 21, cooldown: 3.0, range: 9, speed: 1.8, def: 5, acc: 92, eva: 5, note: '강철 쇠뇌 관통 60%, 긴 사거리. 양손검 휩쓸기' },
   ironHouseGuard: { name: '흑철 성채 쇠뇌기사', origin: 'citadel', tier: 4, ranged: true, closeIn: 1.8, pierce: 0.7, meleePierce: 0.2, cleave: 2, melee: { dmg: 21, cooldown: 1.6 }, hp: 170, dmg: 26, cooldown: 3.1, range: 9.5, speed: 1.75, def: 6, acc: 95, eva: 5, note: '가문의 최정예. 흑철 쇠뇌 관통 70%, 양손검 관통 20%, 휩쓸기' },
   // 장수
-  // 장수: 무기 다섯 갈래. 3·5·7레벨에 갈래마다 정해진 두 기술 중 하나를 배운다 (PERKS)
+  // 장수: 무기 다섯 갈래. 장수마다 정해진 패시브와 자동 기술은 heroes.ts
   heroSword: { name: '검방패 장수', shield: 0.6, hp: 175, dmg: 11, cooldown: 1.15, range: MELEE + 0.1, speed: 2.3, def: 2, eva: 5, note: '버티기. 화살 피해 60%' },
   heroSpear: { name: '창 장수', antiCharge: true, hp: 145, dmg: 11, cooldown: 1.25, range: MELEE + 0.5, speed: 2.3, def: 2, eva: 5, note: '길목 차단. 돌격 저지' },
   heroGreat: { name: '양손검 장수', cleave: 1, hp: 150, dmg: 15, cooldown: 1.5, range: MELEE + 0.2, speed: 2.3, def: 2, eva: 5, note: '광역 베기. 옆 적까지' },
@@ -947,7 +947,7 @@ export const EVENTS: Record<EventId, { name: string; text: string; options: [str
   refugees: { name: '피난민 무리', text: '싸울 사람을 찾는 무리',
     options: ['금 30: 1티어 병사 영입', '식량 나눔: 병사 경험치 +10'] },
   chapel: { name: '무너진 예배당', text: '헌금함이 남은 폐허',
-    options: ['기도: 장수 경험치 +60', '털기: 금 +70'] },
+    options: ['기도: 장수 출전 기록 +2', '털기: 금 +70'] },
   // the two below deal in relics: their options are written on the spot from the wares (main.ts)
   merchant: { name: '떠돌이 행상인', text: '유물 상점', options: ['', ''] },
   ruins: { name: '버려진 진지', text: '남은 유물 1개', options: ['', '팔기: 금 +50'] },
@@ -960,13 +960,13 @@ export const EVENTS: Record<EventId, { name: string; text: string; options: [str
   burnt: { name: '불탄 어촌', head: '불탄 어촌', line: '연기 속에 생존자가 모였다', text: '싸울 수 있는 자도 몇 있다',
     options: ['거두기: 금 30 · 1티어 병사 2명', '식량 나눔: 병사 경험치 +15'] },
   captive: { name: '사로잡은 침략자', head: '포로', line: '묶인 침략자가 무릎을 꿇었다', text: '몸값을 낼 자가 있다고 한다',
-    options: ['몸값 받기: 금 +70', '풀어주기: 장수 경험치 +50'] },
+    options: ['몸값 받기: 금 +70', '풀어주기: 장수 출전 기록 +2'] },
   ice: { name: '얼어붙은 호수', head: '얼어붙은 호수', line: '얇은 얼음 위로 판자 길', text: '건너면 빠르나 얼음이 운다',
     options: ['건너기: 병사 경험치 +25 · 부상 위험', '둘러가기: 금 +20'] },
   whalers: { name: '고래잡이', head: '고래잡이 무리', line: '작살 든 사내들이 일을 찾는다', text: '바다에 익은 손이다',
     options: ['고용: 금 40 · 해안 병사 1명, 바로 승급', '기름 사들여 팔기: 금 +55'] },
   abbey: { name: '약탈당한 수도원', head: '바닷가 수도원', line: '문이 부서지고 다친 이들이 누웠다', text: '수도사 하나가 홀로 돌본다',
-    options: ['돕기: 부상자 회복 · 장수 경험치 +30', '남은 것 챙기기: 유물 1개'] },
+    options: ['돕기: 부상자 회복 · 장수 출전 기록 +1', '남은 것 챙기기: 유물 1개'] },
   storm: { name: '눈보라', head: '눈보라', line: '바위굴에 몸을 피했다', text: '밤새 그칠 기미가 없다',
     options: ['쉬기: 부상자 회복', '강행군: 금 +40 · 병사 1명 부상'] },
   trader: { name: '안개 속 상인선', head: '안개 속 상인선', line: '모피와 호박을 실은 배', text: '먼 나라 상인이 값을 부른다',
