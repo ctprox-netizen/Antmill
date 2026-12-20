@@ -2281,6 +2281,12 @@ function fortResponse(b: Battle, u: Unit, dt: number): boolean {
   const local = b.units.some(o => alive(o) && o.side === 'ally' && d2(home,o) <= MODE.holdReach);
   const fire = b.units.find(o => alive(o) && o.side === 'ally' && inReach(u,o,b));
   if (fire) { u.foe = fire; strike(b,u,fire); return true; }
+  // Chapter 4 spear/shield/crossbow ranks keep their assigned frontage until the adapter releases them.
+  if (u.kind==='crownShield'||u.kind==='crownPike'||u.kind==='crownCrossbow'||u.kind==='crownGuard') {
+    u.foe=null;
+    if (d2(u,home)>.35) moveTo(b,u,home,dt);
+    return true;
+  }
   if (local && d2(u,home) <= MODE.holdReach) return false;
   if (attacker && (role === 'sortie' || role === 'shooter')) {
     const cap = role === 'sortie' ? MODE.sortieReach : MODE.holdReach;
@@ -3430,12 +3436,14 @@ export function hurt(b: Battle, o: Unit, dmg: number, by: Unit, ranged: boolean,
   }
   const pierce = has(by, 'bodkin') || by.bare ? 1 : Math.max(Math.min(1, ((!ranged ? bt.meleePierce ?? bt.pierce : bt.pierce) ?? 0) + (by.gearPierce ?? 0)), has(by, 'armorSplit') ? 0.4 : 0, !ranged && soldier(by) && rel(b, 'hammer') ? 0.25 : 0);
   // 방패 밀집: wall-bearers shoulder to shoulder are the harder to get through
-  const locked = ot.wall ? Math.min(FOE_KIT.wallMax, b.units.filter((w) => w !== o && w.side === o.side && UNITS[w.kind].wall && alive(w) && d2(w, o) <= FOE_KIT.wallReach).length) : 0;
+  const crownWall = o.kind==='crownShield'||o.kind==='crownHeavy'||o.kind==='crownGuard';
+  const frontal = Math.cos(Math.atan2(by.x-o.x,by.z-o.z)-o.facing)>.25;
+  const locked = ot.wall && (!crownWall||frontal) ? Math.min(FOE_KIT.wallMax, b.units.filter((w) => w !== o && w.side === o.side && UNITS[w.kind].wall && alive(w) && d2(w, o) <= FOE_KIT.wallReach).length) : 0;
   if (!plain) dmg = Math.max(dmg * BATTLE.defFloor, dmg - (defOf(o) + locked) * (1 - pierce)); // 방어력: off every blow, a small one most of all
   if (ranged && !has(by, 'bodkin')) dmg *= (ot.shield ?? 1) * (o.gearShield ?? 1);
   if (ranged) o.grudge = by;
   if (ranged && o.tile.tree && by.hk !== 'kai') dmg *= BATTLE.treeCover; // 숲의 눈 sees through
-  if (ranged && o.guard && b.mode === 'breach' && o.side !== by.side) {
+  if (ranged && o.guard && (b.mode === 'breach'||o.kind.startsWith('crown')) && o.side !== by.side) {
     const dx = by.x-o.x, dz = by.z-o.z, d = Math.hypot(dx,dz);
     if (d > .2 && b.units.some(w => {
       if (w === o || !alive(w) || w.side !== o.side || w.guardRole !== 'screen') return false;
