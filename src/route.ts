@@ -1,6 +1,6 @@
 // The route map of a chapter: paths that branch and meet across a grid of steps, left to right, ending at the general.
 // Pick one of the linked places in the next step. Pure.
-import { REALM_ELITES, REALM_EVENTS, FIELD_LIST, FOES, GOAL, GOAL_LIST, realmsForChapter, MODE, MODE_LIST, ROUTE, type BattleMode, type Realm, type EliteKind, type EventId, type Field, type GoalKind, type Origin, type RelicId, type UnitKind } from './data.ts';
+import { REALM_ELITES, REALM_EVENTS, FIELD_LIST, fieldFor, FOES, GOAL, GOAL_LIST, realmsForChapter, MODE, MODE_LIST, ROUTE, type BattleMode, type Realm, type EliteKind, type EventId, type Field, type GoalKind, type Origin, type RelicId, type UnitKind } from './data.ts';
 import { rng } from './hex.ts';
 import { EQUIPMENT, EQUIPMENT_LIST, equipmentTierForRow, type EquipmentId } from './equipment.ts';
 
@@ -127,7 +127,7 @@ export function makeRoute(seed: number, chapter: number, selectedRealm?: Realm):
     else if (type === 'camp') p.stock = 1;
     else if (type === 'event') { p.stock = 1; p.event = r === ROUTE.shopRow && i === shopAt ? 'merchant' : EVENT_LIST[Math.floor(rand() * EVENT_LIST.length)]; }
     // the very first battle is always the familiar coast; after that any field
-    else p.field = r === 0 ? 'coast' : FIELD_LIST[Math.floor(rand() * FIELD_LIST.length)];
+    else p.field = r === 0 && (realm === 'dead' || realm === 'north') ? 'coast' : fieldFor(realm, rand());
     if (type === 'elite') p.elite = ELITE_LIST[Math.floor(rand() * ELITE_LIST.length)];
   });
   }
@@ -139,7 +139,7 @@ export function makeRoute(seed: number, chapter: number, selectedRealm?: Realm):
     const next = p.next.map((j) => rows[r + 1][j]);
     if (next.length > 1 && next.every((q) => q.type === 'elite')) { next[0].type = 'battle'; delete next[0].elite; }
   }
-  rows[steps][0].field = FIELD_LIST[Math.floor(rand() * FIELD_LIST.length)];
+  rows[steps][0].field = fieldFor(realm, rand());
   // 전투 유형: some ordinary fights are set out another way (its own draw, so the map above stays as it was)
   const modeRand = rng(seed * 6007 + chapter * 31);
   rows.forEach((row, r) => row.forEach((p) => { const roll = modeRand(), pick = MODE_LIST[Math.floor(modeRand() * MODE_LIST.length)]; if (p.type === 'battle' && r >= MODE.from && roll < MODE.share) p.mode = pick; }));

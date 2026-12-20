@@ -192,7 +192,7 @@ export interface Battle {
   foeMight: number; // later chapters: every foe hits and lasts this much more
   boss: boolean;
   elite: boolean; // more of the dead, a tier higher: they hold a prisoner
-  bands?: Record<number, { formed: boolean; leader: number; dir: number; until: number; held: number }>; // 북방: each wave's square, while it holds
+  bands?: Record<number, { formed: boolean; leader: number; dir: number; until: number; held: number; ids?: number[]; volleyAt?: number; screen?: boolean; signal?: boolean; routed?: boolean }>; // 북방: each wave's square, while it holds; ids: who stood in it (백십자 morale); volleyAt: 사막 일제 투척; screen: 푸른늑대 위장 후퇴; signal: 황금사자 기사 선돌격
   captain: number; // an elite band's leader: its place in the last wave, or -1
   waves: UnitKind[][];
   tiers: number[][]; // the tier of each in waves
@@ -484,7 +484,7 @@ function setFeatures(b: Battle) {
     const ring = [...isl.tiles.values()].filter((t) => (b.mode === 'height' ? dist(t, isl.camp) >= 1 && dist(t, isl.camp) <= 2 && t.h === isl.camp.h : dist(t, isl.camp) === 2) && !t.wall && !t.tree && !t.mud && t.ramp < 0);
     guard(c, ring, b.mode === 'ring' ? 4 + Math.floor(r() * 2) : 2 + Math.floor(r() * 2));
   }
-  if (b.realm !== 'dead' && !isl.continental && isl.graves.length) { // the raiders' tent, a little inland of where the first boat comes in
+  if (b.realm !== 'dead' && isl.graves.length) { // the raiders' tent, a little inland of where the first boat comes in (inland: the host's camp by its first way in, or on its fort's hill)
     const g = isl.graves[0];
     const dry = (n: number) => [...isl.tiles.values()].filter((t) => dist(t, g) === n && !t.coast && !t.tree && !t.wall && !t.mud && t.ramp < 0); // never on the shore's edge: it would hang over the water
     const pool = dry(2);
@@ -748,7 +748,7 @@ export const escortWaveAt = (w: number, waves: number) => (w / Math.max(1, waves
 
 /** 호송: push every body off the cart; false if one could not be moved clear. */
 function clearCart(b: Battle): boolean {
-  const sh = b.shrine!, min = MODE.cartRadius + BATTLE.unitRadius;
+  const sh = b.shrine!, min = (b.cart ? MODE.cartRadius : GOAL.shrineRadius) + BATTLE.unitRadius;
   let clear = true;
   for (const u of b.units) {
     if (u.fallen || u.rising > 0) continue;
@@ -900,7 +900,76 @@ function formBand(b: Battle, wave: number, men: Unit[], dir: number, preserveSpa
   const entry=guide.entryAt??guide.landAt;
   if(entry!==undefined&&!preserveSpawn)stageRear(b,men,b.island.graves[entry],dir,slots);
   const ashore=Math.max(...men.map(u=>u.rising));
-  (b.bands??={})[wave]={formed:true,leader:guide.id,dir,until:b.t+ashore+(b.boss?RAID.bossHoldMax:RAID.holdMax),held:0};
+  (b.bands??={})[wave]={formed:true,leader:guide.id,dir,until:b.t+ashore+(b.boss?RAID.bossHoldMax:RAID.holdMax),held:0,ids:men.map(u=>u.id)};
+}
+
+/** 세력별 진격 방식, before the square's ordinary rules. True: this band's turn is decided here (it may have broken).
+ *  사막 연맹: in throwing range the javelins all fly at once, then the whole band charges a moment later.
+ *  푸른늑대: on sighting the living the horse archers ride out to harry them while the rest halt; the main body
+ *    falls on whoever chases close (or charges once it has waited its time), its lancers first.
+ *  황금사자: in sight the knights are sounded out ahead of the foot, which keep their square. */
+function bandTactic(b: Battle, wave: number, band: NonNullable<Battle['bands']>[number], men: Unit[], ashore: Unit[]): boolean | 'march' {
+  const living = b.units.filter((a) => alive(a) && a.side === 'ally' && a.rising <= 0);
+  const nearest = (o: Unit) => living.reduce((m, a) => Math.min(m, d2(a, o)), Infinity);
+  if (ashore.length < men.length || !living.length) return false;
+  if (b.realm === 'south') {
+    const throwers = men.filter((o) => UNITS[o.kind].ammo !== undefined && (o.ammo ?? 0) > 0);
+    if (!throwers.length) return false;
+    if (band.volleyAt === undefined) {
+      if (!throwers.some((o) => living.some((a) => inReach(o, a, b) && shooting(o, a)))) {
+        if (men.some((o) => nearest(o) <= RAID.volleyClose) || b.t >= band.until) { breakBand(b, wave); return true; } // caught too close to throw first, or waited its time
+        return 'march'; // keep the square on till the javelins can reach
+      }
+      band.volleyAt = b.t;
+      for (const o of throwers) { // 일제 투척: every javelin in the band, at once
+        const t = living.filter((a) => inReach(o, a, b) && shooting(o, a)).sort((a, c) => d2(o, a) - d2(o, c))[0];
+        if (t) { o.cd = 0; strike(b, o, t); }
+      }
+      return true;
+    }
+    if (b.t - band.volleyAt >= RAID.volleyCharge) { breakBand(b, wave); return true; }
+    for (const o of men) o.foe = null; // the javelins in the air: the band stands a breath before it runs in
+    return true;
+  }
+  if (b.realm === 'wolf') {
+    const archers = men.filter((o) => UNITS[o.kind].mounted && UNITS[o.kind].ranged);
+    if (!band.screen) {
+      if (!men.some((o) => nearest(o) <= RAID.screenSight)) return false;
+      band.screen = true;
+      for (const o of archers) { o.band = undefined; o.pace = undefined; } // the screen rides out on its own
+      b.events.push({ type: 'warcry', id: band.leader });
+      if (archers.length === men.length) { band.formed = false; return true; }
+    }
+    const main = men.filter((o) => o.band === wave);
+    if (main.some((o) => nearest(o) <= RAID.ambush) || b.t >= band.until) { breakBand(b, wave); return true; } // they came after the archers: the trap shuts
+    for (const o of main) { o.foe = null; o.pace = undefined; if (o.id === band.leader) o.facing = band.dir; } // the main body waits where it stood
+    return true;
+  }
+  if (b.realm === 'lion' && !band.signal) {
+    const knights = men.filter((o) => UNITS[o.kind].mounted && UNITS[o.kind].charge && o.id !== band.leader);
+    if (!knights.length || !men.some((o) => nearest(o) <= RAID.knightSignal)) return false;
+    band.signal = true;
+    for (const o of knights) { o.band = undefined; o.pace = undefined; } // 기사 선돌격: sounded out ahead; the foot keep their square
+    b.events.push({ type: 'warcry', id: knights[0].id });
+    return false;
+  }
+  return false;
+}
+
+/** 백십자 용병: a sellsword company that has lost three in ten of its men has earned its pay; half of those still
+ *  standing (never its captain or leader) turn for home. Checked each step for every square that took the field. */
+function mercenaryMorale(b: Battle) {
+  if (b.realm !== 'white' || b.boss || !b.bands) return;
+  for (const band of Object.values(b.bands)) {
+    if (band.routed || !band.ids || band.ids.length < 4) continue;
+    const men = band.ids.map((id) => b.units.find((u) => u.id === id)).filter((u): u is Unit => !!u);
+    const down = men.filter((u) => u.fallen && !u.fled).length;
+    if (down < band.ids.length * RAID.mercBreak) continue;
+    band.routed = true;
+    const standing = men.filter((u) => alive(u) && !u.gen && !u.captain && !u.leader && !u.flee).sort((a, c) => a.hp / a.maxHp - c.hp / c.maxHp);
+    for (const u of standing.slice(0, Math.floor(standing.length / 2))) { u.flee = true; u.band = undefined; u.target = null; }
+    if (standing.length >= 2) b.events.push({ type: 'counter', id: standing[0].id, word: '퇴각!' });
+  }
 }
 
 /** The square breaks: every man of it charges, the leader crying it. */
@@ -923,7 +992,10 @@ function bandMarch(b: Battle, u: Unit, dt: number): boolean {
   const ashore = men.filter((o) => o.rising <= 0);
   const disciplined = b.realm === 'west' || b.realm === 'white' || b.realm === 'lion';
   const reach = b.boss ? RAID.bossChargeRange : RAID.chargeRange; // 족장의 군세: the square holds till the living are nearly at its shields
-  if (!leader || ((b.realm === 'white' || b.realm === 'lion') && b.t > band.until + 15) || (!disciplined && (b.t >= band.until || ashore.some((o) => b.units.some((a) => alive(a) && a.side === 'ally' && d2(a, o) <= reach))))) { breakBand(b, u.band!); return false; }
+  const tactic = leader && !b.boss ? bandTactic(b, u.band!, band, men, ashore) : false; // 세력별 진격 방식
+  if (tactic === true) return u.band !== undefined;
+  if (tactic !== 'march' && (!leader || ((b.realm === 'white' || b.realm === 'lion') && b.t > band.until + 15) || (!disciplined && (b.t >= band.until || ashore.some((o) => b.units.some((a) => alive(a) && a.side === 'ally' && d2(a, o) <= reach)))))) { breakBand(b, u.band!); return false; }
+  if (!leader) return false;
   // Iron Kingdom: detection and elapsed time do not break ranks. A member may attack
   // from its formation only when it can actually strike; strike() releases that band.
   if (disciplined && u.cd <= 0) {
@@ -1782,6 +1854,7 @@ export function step(b: Battle, dt: number) {
   waves(b);
   if (b.prisonersCalled) prisonerStep(b);
   sellswordStep(b);
+  mercenaryMorale(b);
   runQueues(b);
   goalStep(b);
   if (b.mode) modeStep(b);
@@ -1805,7 +1878,7 @@ export function step(b: Battle, dt: number) {
   const pace = new Map(b.units.map((u) => { const p = was.get(u); return [u, p ? [(u.x - p[0]) / dt, (u.z - p[1]) / dt] as const : [0, 0] as const]; }));
   separate(b, pace);
   for (const u of b.units) if (alive(u)) unwedge(b, u);
-  if (b.cart && b.shrine && b.shrine.hp > 0) clearCart(b); // 호송: nobody ends a step inside the cart, however they were shoved
+  if (b.shrine && b.shrine.hp > 0) clearCart(b); // 호송's cart, 거점 사수's chapel: nobody ends a step inside it, however they were shoved
   // Separation may push a rider back after its attempted move. Only the
   // surviving forward progress counts, and no external shove adds momentum.
   for (const u of b.units) if (u.runAt === b.t && u.runStep) {
@@ -1875,7 +1948,7 @@ function waves(b: Battle) {
 }
 
 // Timed hybrids draw at their existing closeIn distance, not just when their current target is near.
-export const hasSwordSwap = (kind: UnitKind) => kind === 'swordbow' || UNITS[kind].origin === 'citadel' || UNITS[kind].ammo !== undefined;
+export const hasSwordSwap = (kind: UnitKind) => kind === 'swordbow' || UNITS[kind].origin === 'citadel' || UNITS[kind].ammo !== undefined || (!!UNITS[kind].mounted && UNITS[kind].quiver !== undefined); // 궁기병: the blade on its back
 export const CITADEL_SWAP = { draw: .75, sheath: .65 } as const;
 export function citadelWeaponBlend(u: Unit, now: number) {
   const s = u.citadelSwap;
@@ -1888,7 +1961,8 @@ function citadelWeapon(b: Battle, u: Unit): Unit | null {
   if (!hasSwordSwap(u.kind) || !st.closeIn) return null;
   // A small exit margin prevents swordbow weapon chatter when enemies hover at the boundary.
   const bladeMode = u.citadelSwap?.toSword ?? !!u.citadelSword;
-  const exhausted = st.ammo !== undefined && (u.ammo ?? 0) <= 0;
+  const archer = st.quiver !== undefined; // 궁기병: draws only once the quiver is spent, sheathes once it is half full again (no chatter over one arrow)
+  const exhausted = (st.ammo !== undefined && (u.ammo ?? 0) <= 0) || (archer && (u.arrows ?? 0) < (bladeMode ? st.quiver! * .5 : 1));
   let near: Unit | null = null, nearest = st.closeIn + (bladeMode ? .3 : 0);
   for (const o of b.units) {
     if (o.side === u.side || !alive(o) || o.rising > 0 || (u.tile !== o.tile && !linked(u.tile, o.tile))) continue;
@@ -1900,7 +1974,7 @@ function citadelWeapon(b: Battle, u: Unit): Unit | null {
     u.citadelSwap = undefined;
     u.think = 0;
   }
-  const toSword = exhausted || !!near;
+  const toSword = exhausted || (!!near && !archer);
   if (!u.citadelSwap && !!u.citadelSword !== toSword) {
     u.citadelSwap = { toSword, start: b.t, end: b.t + (toSword ? CITADEL_SWAP.draw : CITADEL_SWAP.sheath) };
   }
@@ -2043,7 +2117,7 @@ function act(b: Battle, u: Unit, dt: number) {
   // A drawn sword fights the nearest close threat; explicit attack and move orders still take priority.
   if (citadelNear && (u.citadelSword || u.citadelSwap?.toSword) && !u.target && !(u.march && !u.amove)) u.foe = citadelNear;
 
-  if (UNITS[u.kind].mounted && UNITS[u.kind].ranged && !u.home && !u.hold && !u.march && (u.side === 'enemy' || b.hunt || u.prisoner) && (u.arrows ?? 1) > 0) {
+  if (UNITS[u.kind].mounted && UNITS[u.kind].ranged && !u.home && !u.hold && !u.march && (u.side === 'enemy' || b.hunt || u.prisoner) && (u.arrows ?? 1) > 0 && !u.citadelSword && !u.citadelSwap) {
     const near = nearestActiveEnemy(b,u);
     // 궁기병: rides round its mark and shoots while the quiver holds; cornered up close it draws its sabre, and with the quiver empty it rides in to fight
     if (near) {
@@ -2354,7 +2428,7 @@ export function sight(b: Battle, u: { x: number; z: number; tile: Tile; kind?: U
 function shooting(u: Unit, o: Unit | null) {
   const st = UNITS[u.kind];
   if (!st.ranged) return false;
-  if (hasSwordSwap(u.kind)) return !u.citadelSword && (st.ammo === undefined || (u.ammo ?? 0) > 0);
+  if (hasSwordSwap(u.kind)) return !u.citadelSword && (st.ammo === undefined || (u.ammo ?? 0) > 0) && (st.quiver === undefined || (u.arrows ?? 0) > 0);
   if (st.ammo !== undefined && (u.ammo ?? 0) <= 0) return false;
   if (st.quiver !== undefined && (u.arrows ?? 0) <= 0) return false; // the quiver is empty: the sabre
   return !(o && st.closeIn && d2(u, o) < st.closeIn);
@@ -2448,6 +2522,10 @@ function endEnemyWheel(b:Battle,u:Unit,failed:boolean){
   u.wheelUntil=0;u.wheelRetryAt=failed?b.t+BATTLE.wheelRetry:b.t;
   resetMountedRun(u);u.foe=null;u.engagedFoe=undefined;u.lostFoe=undefined;u.think=0;
 }
+/** Riders that strike and ride off to come round again: lancers, and plain blade riders of the line too. */
+export const wheels = (kind: UnitKind) => { const st = UNITS[kind]; return !!st.mounted && (!!st.charge || (st.tier !== undefined && !st.ranged && !st.herald)); };
+/** ...and a horse archer once its blade is out: it rides in, cuts and wheels away like a lancer. */
+const wheelsNow = (u: Unit) => wheels(u.kind) || (!!UNITS[u.kind].mounted && UNITS[u.kind].quiver !== undefined && !!u.citadelSword);
 function beginEnemyWheel(b:Battle,u:Unit,o:Unit,charged:boolean){
   if(u.side!=='enemy'||u.wheelPhase||(u.wheelRetryAt??0)>b.t||u.tile.ramp>=0||u.stun>0||u.home||((u.leader||u.captain)&&commandEscorts(b,u).length))return;
   const pass=charged?wheelPoint(b,u,o,true):null;
@@ -2457,7 +2535,7 @@ function beginEnemyWheel(b:Battle,u:Unit,o:Unit,charged:boolean){
   u.wheelRetryAt=b.t+BATTLE.wheelRetry; // no clear lane: fight normally rather than freeze
 }
 function enemyWheel(b:Battle,u:Unit,dt:number):boolean {
-  if(u.side!=='enemy'||!UNITS[u.kind].mounted||!UNITS[u.kind].charge){endEnemyWheel(b,u,true);return false;}
+  if(u.side!=='enemy'||!wheelsNow(u)){endEnemyWheel(b,u,true);return false;}
   const o=b.units.find(o=>o.id===u.wheelTarget&&alive(o)&&o.side!==u.side)
     ?? nearestActiveEnemy(b,u);
   if(!o||u.wheelX===undefined||u.wheelZ===undefined||b.t>(u.wheelUntil??0)||u.tile.ramp>=0){endEnemyWheel(b,u,true);return false;}
@@ -2863,12 +2941,15 @@ function offObstacles(b: Battle, p: { x: number; z: number }) {
 
 /** Solid things a body at this point could bump into: the tree or hut on its tile. Boulders are visual and slow their tile, but do not block movement. */
 function solidsNear(b: Battle, x: number, z: number): { x: number; z: number; r: number }[] {
-  const t = tileAt(b, x, z), hut = b.huts?.find((h) => h.tile === t && h.hp > 0);
-  const out: { x: number; z: number; r: number }[] = t?.tree ? [{ ...propAt(t), r: BATTLE.treeRadius }] : hut ? [{ x: hut.x, z: hut.z, r: HUTS.radius }] : [];
+  const t = tileAt(b, x, z);
+  const out: { x: number; z: number; r: number }[] = t?.tree ? [{ ...propAt(t), r: BATTLE.treeRadius }] : [];
+  // a hut standing near (not only on this tile: one at a tile's edge is bumped into from the next tile too)
+  if (b.huts) for (const h of b.huts) if (h.hp > 0 && Math.abs(h.x - x) < 1.6 && Math.abs(h.z - z) < 1.6) out.push({ x: h.x, z: h.z, r: HUTS.radius });
   // 진지 돌파's palisade and stores; 호송's cart, wherever it has rolled
   if (b.props) for (const o of b.props) if (Math.abs(o.x - x) < 1.3 && Math.abs(o.z - z) < 1.3) out.push(o);
   if (b.features) for (const f of b.features) if (Math.abs(f.x - x) < 1.8 && Math.abs(f.z - z) < 1.8) out.push(...f.parts);
-  if (b.cart && b.shrine && b.shrine.hp > 0 && Math.abs(b.shrine.x - x) < 1.6 && Math.abs(b.shrine.z - z) < 1.6) out.push({ x: b.shrine.x, z: b.shrine.z, r: MODE.cartRadius });
+  // 호송's cart, and 거점 사수's chapel (its walls stand while it does)
+  if (b.shrine && b.shrine.hp > 0 && Math.abs(b.shrine.x - x) < 1.6 && Math.abs(b.shrine.z - z) < 1.6) out.push({ x: b.shrine.x, z: b.shrine.z, r: b.cart ? MODE.cartRadius : GOAL.shrineRadius });
   return out;
 }
 
@@ -2969,7 +3050,7 @@ function strike(b: Battle, u: Unit, o: Unit) {
   }
   // Even a missed lance thrust carries the horse onwards. A spear counter above
   // stops it instead. Non-charge melee hits try a safe retreat for another run.
-  if (u.side === 'enemy' && st.mounted && st.charge && !shoot && !u.gen && !u.flee)
+  if (u.side === 'enemy' && wheelsNow(u) && !shoot && !u.gen && !u.flee)
     beginEnemyWheel(b,u,o,mountedImpact);
   if (!firstShot && !special?.fire && !special?.pierce && b.rand() * 100 >= hitChance(b, u, o, shoot)) {
     b.events.push({ type: 'miss', id: o.id, by: u.id });

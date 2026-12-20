@@ -122,7 +122,7 @@ export const UNITS: Record<UnitKind, UnitStats> = {
   marksman: { name: '숲 명궁', trueAim: true, pierce: 0.3, tier: 4, origin: 'forest', hp: 50, dmg: 17, cooldown: 1.8, range: 10.5, speed: 2.9, ranged: true, def: 1, acc: 100, eva: 20, note: '회피 무시, 관통 30%. 최장 사거리' },
   swordbow: { name: '숲 검활병', closeIn: 1.8, melee: { dmg: 11, cooldown: 0.95 }, tier: 3, origin: 'forest', hp: 76, dmg: 12, cooldown: 1.2, range: 6, speed: 3.0, ranged: true, def: 1, acc: 90, eva: 20, note: '원거리는 활, 근접은 칼' },
   skirmisher: { name: '숲 습격병', tier: 2, origin: 'forest', hp: 62, dmg: 8, cooldown: 0.65, range: MELEE, speed: 3.2, eva: 30, note: '최고 회피, 빠름. 방어력에 약함' },
-  horseArcher: { name: '숲 궁기병', tier: 3, origin: 'forest', mounted: true, ranged: true, quiver: 14, closeIn: 1.6, melee: { dmg: 10, cooldown: 1.2 }, hp: 80, dmg: 11, cooldown: 1.5, range: 6.5, speed: 4.2, def: 1, acc: 85, eva: 20, note: '달리며 사격. 최고 속도. 화살 14발, 다 쏘면 칼로 싸움' },
+  horseArcher: { name: '숲 궁기병', tier: 3, origin: 'forest', mounted: true, ranged: true, quiver: 14, closeIn: 1.6, melee: { dmg: 10, cooldown: 1.2 }, hp: 80, dmg: 11, cooldown: 1.5, range: 6.5, speed: 4.2, def: 1, acc: 85, eva: 20, note: '달리며 사격. 최고 속도. 화살 14발, 다 쏘면 등의 검을 뽑아 치고 빠짐' },
   bladedancer: { name: '숲 쌍검병', tier: 3, origin: 'forest', hp: 90, dmg: 10, cooldown: 0.58, range: MELEE, speed: 3.4, def: 1, acc: 90, eva: 30, note: '높은 회피, 연타. 방어력에 약함' },
   forestWarrior: { name: '숲의 전사', tier: 2, origin: 'forest', hp: 92, dmg: 13, cooldown: 1.15, range: MELEE, speed: 2.8, def: 2, eva: 20, note: '빠른 기동력과 균형 잡힌 근접 전투' },
   greatsword: { name: '숲 대검병', tier: 3, origin: 'forest', hp: 120, dmg: 19, cooldown: 1.8, range: MELEE + 0.25, speed: 2.35, def: 2, cleave: 2, note: '넓게 휘둘러 전방의 적 여럿 공격' },
@@ -204,8 +204,8 @@ export const UNITS: Record<UnitKind, UnitStats> = {
   heavyMace: { name: '중갑 철퇴병', tier: 3, stunHit: 0.25, pierce: 0.35, hp: 68, dmg: 13, cooldown: 1.45, range: MELEE, speed: 1.5, def: 4, note: '무거운 철퇴. 경직, 방어력 35% 무시' },
   crusher: { name: '파쇄 중보병', tier: 4, stunHit: 0.35, pierce: 0.45, shieldBreak: 1.4, hp: 83, dmg: 17, cooldown: 1.6, range: MELEE + 0.15, speed: 1.45, def: 5, note: '전투 망치. 경직, 방패에 1.4배' },
   ironXbow: { name: '석궁병', tier: 2, flees: true, drill: 1.1, pierce: 0.5, hp: 34, dmg: 11, cooldown: 2.8, range: 7, speed: 1.6, ranged: true, acc: 85, note: '석궁. 넷 이상 모이면 일제사격 1.1배' },
-  heavyXbow: { name: '중장 석궁병', tier: 3, drill: 1.1, pierce: 0.6, shield: 0.6, hp: 43, dmg: 15, cooldown: 3.0, range: 7.5, speed: 1.5, ranged: true, def: 2, acc: 88, note: '갑옷 입은 석궁병. 일제사격 1.2배' },
-  ironPiercer: { name: '철갑 관통수', tier: 4, drill: 1.1, pierce: 0.8, shield: 0.55, hp: 52, dmg: 19, cooldown: 3.2, range: 8, speed: 1.5, ranged: true, def: 3, acc: 92, note: '관통 80%. 일제사격 1.2배' },
+  heavyXbow: { name: '중장 석궁병', tier: 3, drill: 1.1, pierce: 0.6, shield: 0.6, hp: 43, dmg: 15, cooldown: 3.0, range: 7.5, speed: 1.5, ranged: true, def: 2, acc: 88, note: '갑옷 입은 석궁병. 넷 이상 모이면 일제사격 1.1배' },
+  ironPiercer: { name: '철갑 관통수', tier: 4, drill: 1.1, pierce: 0.8, shield: 0.55, hp: 52, dmg: 19, cooldown: 3.2, range: 8, speed: 1.5, ranged: true, def: 3, acc: 92, note: '관통 80%. 넷 이상 모이면 일제사격 1.1배' },
   executioner: { name: '잿빛 집행관', cleave: 1, stunHit: 0.7, pierce: 0.4, hp: 100, dmg: 26, cooldown: 2.6, range: MELEE + 0.25, speed: 1.3, def: 6, note: '양손 망치. 느리지만 한 방에 경직, 앞의 둘을 침' },
   standardBearer: { name: '군기수', herald: true, hp: 48, dmg: 5, cooldown: 1.6, range: MELEE, speed: 1.5, def: 2, note: '근처 철왕국군 공격 빨라짐. 쓰러지면 무리가 흔들림' },
   ironMarshal: { name: '잿빛 원수', shield: 0.5, hp: 270, dmg: 17, cooldown: 1.8, range: MELEE + 0.3, speed: 1.35, def: 7, note: '장 보스. 진군 북·일제사격 명령·방패벽·방패 돌진, 배에서 증원' },
@@ -249,9 +249,9 @@ export const UNITS: Record<UnitKind, UnitStats> = {
   // 푸른늑대 칸국 (3장): a steppe khanate on horseback. Horse archers ride round and shoot, lancers ride in, sabres cut the flanks.
   wolfHerder: { name: '징집 목동', tier: 0, flees: true, hp: 34, dmg: 5, cooldown: 1.4, range: MELEE + 0.3, speed: 2.1, eva: 5, note: '채찍과 몽둥이를 든 목동. 가장 약한 칸국군' },
   wolfWarrior: { name: '초원 전사', tier: 1, flees: true, hp: 50, dmg: 8, cooldown: 1.3, range: MELEE, speed: 2.1, def: 1, eva: 8, note: '가죽 갑옷과 짧은 칼. 궁기병·창기병·곡도 세 갈래로 나뉨' },
-  wolfHorseBow: { name: '궁기병', tier: 2, flees: true, mounted: true, ranged: true, quiver: 10, closeIn: 1.6, melee: { dmg: 9, cooldown: 1.3 }, hp: 58, dmg: 8, cooldown: 1.8, range: 6, speed: 3.7, acc: 70, eva: 15, note: '화살 10발: 돌며 쏘다 화살이 떨어지면 곡도로 돌격. 따라잡히면 칼을 뽑음' },
-  wolfVetHorseBow: { name: '숙련 궁기병', tier: 3, mounted: true, ranged: true, quiver: 12, closeIn: 1.6, melee: { dmg: 11, cooldown: 1.25 }, hp: 72, dmg: 10, cooldown: 1.75, range: 6.5, speed: 3.8, def: 1, acc: 76, eva: 18, note: '화살 12발, 사거리 6.5. 다 쏘면 곡도로 돌격' },
-  wolfGuardHorseBow: { name: '친위 궁기병', tier: 4, mounted: true, ranged: true, quiver: 12, closeIn: 1.6, melee: { dmg: 13, cooldown: 1.2 }, volley: 2, pierce: 0.2, hp: 88, dmg: 9, cooldown: 1.9, range: 7, speed: 3.8, def: 2, acc: 80, eva: 18, note: '칸의 친위 궁기병. 한 시위에 화살 둘, 관통 20%. 12번 쏘면 곡도로 돌격' },
+  wolfHorseBow: { name: '궁기병', tier: 2, flees: true, mounted: true, ranged: true, quiver: 10, closeIn: 1.6, melee: { dmg: 9, cooldown: 1.3 }, hp: 58, dmg: 8, cooldown: 1.8, range: 6, speed: 3.7, acc: 70, eva: 15, note: '화살 10발: 돌며 쏘다 화살이 떨어지면 곡도를 뽑아 치고 빠짐' },
+  wolfVetHorseBow: { name: '숙련 궁기병', tier: 3, mounted: true, ranged: true, quiver: 12, closeIn: 1.6, melee: { dmg: 11, cooldown: 1.25 }, hp: 72, dmg: 10, cooldown: 1.75, range: 6.5, speed: 3.8, def: 1, acc: 76, eva: 18, note: '화살 12발, 사거리 6.5. 다 쏘면 곡도를 뽑아 치고 빠짐' },
+  wolfGuardHorseBow: { name: '친위 궁기병', tier: 4, mounted: true, ranged: true, quiver: 12, closeIn: 1.6, melee: { dmg: 13, cooldown: 1.2 }, volley: 2, pierce: 0.2, hp: 88, dmg: 9, cooldown: 1.9, range: 7, speed: 3.8, def: 2, acc: 80, eva: 18, note: '칸의 친위 궁기병. 한 시위에 화살 둘, 관통 20%. 12번 쏘면 곡도를 뽑아 치고 빠짐' },
   wolfLightHorse: { name: '경기병', tier: 2, flees: true, mounted: true, charge: true, hp: 74, dmg: 10, cooldown: 1.2, range: MELEE + 0.3, speed: 4.2, def: 1, eva: 12, note: '가벼운 창과 빠른 말. 평지 돌격, 원거리를 노림' },
   wolfLancer: { name: '창기병', tier: 3, mounted: true, charge: true, hp: 96, dmg: 13, cooldown: 1.3, range: MELEE + 0.4, speed: 4.0, def: 3, eva: 10, note: '긴 기병창. 돌격 후 물러나 다시 돌격' },
   wolfEliteLancer: { name: '정예 창기병', tier: 4, mounted: true, charge: true, hp: 122, dmg: 16, cooldown: 1.35, range: MELEE + 0.45, speed: 3.9, def: 5, eva: 8, note: '칸국 창기병의 정예. 가장 빠르고 긴 돌격' },
@@ -262,9 +262,9 @@ export const UNITS: Record<UnitKind, UnitStats> = {
   wolfLasso: { name: '올가미 기수', mounted: true, hp: 70, dmg: 8, cooldown: 1.2, range: MELEE + 0.2, speed: 4.3, def: 1, eva: 15, note: '올가미를 던져 병사 하나를 끌어당겨 넘어뜨림. 혼자 떨어진 병사를 노림' },
   wolfKhan: { name: '푸른늑대 칸', mounted: true, shield: 0.6, hp: 270, dmg: 18, cooldown: 1.5, range: MELEE + 0.45, speed: 2.4, def: 5, eva: 10, note: '장 보스. 늑대 함성·기마 돌격·화살비·위장 후퇴·육상 증원' },
   // 흰매 부족: a steppe clan that turned from the khan; horse archers who ride with us
-  hawkRider: { name: '흰매 종사', tier: 2, origin: 'hawk', mounted: true, ranged: true, quiver: 12, closeIn: 1.6, melee: { dmg: 11, cooldown: 1.3 }, hp: 100, dmg: 12, cooldown: 1.6, range: 6.5, speed: 4.1, def: 2, acc: 82, eva: 18, note: '흰매 부족 궁기병. 달리며 쏨, 가장 빠른 원거리. 화살 12발' },
-  hawkArcher: { name: '흰매 궁기병', tier: 3, origin: 'hawk', mounted: true, ranged: true, quiver: 14, closeIn: 1.6, melee: { dmg: 13, cooldown: 1.25 }, pierce: 0.2, hp: 126, dmg: 14, cooldown: 1.55, range: 7, speed: 4.1, def: 3, acc: 85, eva: 20, note: '숙련 궁기병. 사거리 7, 관통 20%. 화살 14발' },
-  hawkGuard: { name: '흰매 친위대', tier: 4, origin: 'hawk', mounted: true, ranged: true, quiver: 14, closeIn: 1.6, melee: { dmg: 15, cooldown: 1.2 }, volley: 2, pierce: 0.3, hp: 152, dmg: 12, cooldown: 1.65, range: 7.5, speed: 4.1, def: 4, acc: 88, eva: 20, note: '부족장의 친위대. 한 시위에 화살 둘, 관통 30%. 화살 14발' },
+  hawkRider: { name: '흰매 종사', tier: 2, origin: 'hawk', mounted: true, ranged: true, quiver: 12, closeIn: 1.6, melee: { dmg: 11, cooldown: 1.3 }, hp: 100, dmg: 12, cooldown: 1.6, range: 6.5, speed: 4.1, def: 2, acc: 82, eva: 18, note: '흰매 부족 궁기병. 달리며 쏨, 가장 빠른 원거리. 화살 12발, 다 쏘면 손도끼를 뽑아 치고 빠짐' },
+  hawkArcher: { name: '흰매 궁기병', tier: 3, origin: 'hawk', mounted: true, ranged: true, quiver: 14, closeIn: 1.6, melee: { dmg: 13, cooldown: 1.25 }, pierce: 0.2, hp: 126, dmg: 14, cooldown: 1.55, range: 7, speed: 4.1, def: 3, acc: 85, eva: 20, note: '숙련 궁기병. 사거리 7, 관통 20%. 화살 14발, 다 쏘면 손도끼를 뽑아 치고 빠짐' },
+  hawkGuard: { name: '흰매 친위대', tier: 4, origin: 'hawk', mounted: true, ranged: true, quiver: 14, closeIn: 1.6, melee: { dmg: 15, cooldown: 1.2 }, volley: 2, pierce: 0.3, hp: 152, dmg: 12, cooldown: 1.65, range: 7.5, speed: 4.1, def: 4, acc: 88, eva: 20, note: '부족장의 친위대. 한 시위에 화살 둘, 관통 30%. 화살 14발, 다 쏘면 손도끼를 뽑아 치고 빠짐' },
   ashenOathKnight: { name: '잿빛 장원 서약기사', tier: 4, origin: 'ashen', hp: 196, dmg: 25, cooldown: 1.8, range: MELEE + 0.45, speed: 1.7, def: 7, pierce: 0.5, shieldBreak: 1.5, stunHit: 0.4, cleave: 1, note: '가문의 최정예. 관통 50%, 방패에 1.5배, 강한 경직' },
 };
 
@@ -748,6 +748,8 @@ export const RAID = {
   // 진형: ashore, a band forms a square (melee in front, shooters behind, gap apart) and marches on at its slowest man's pace;
   // the living within chargeRange of any of them, or a blow taken, and the band breaks into a charge
   chargeRange: 6, gap: 0.85, leadPace: 0.85, catchUp: 1.2, straggle: 1.1,
+  // 세력별 진격: 사막 일제 투척 후 돌격까지, 푸른늑대 궁기병 출격 거리·주력 매복 거리, 황금사자 기사 선돌격 거리, 백십자 퇴각 손실
+  volleyCharge: 0.6, volleyClose: 2.5, screenSight: 11, ambush: 4.5, knightSignal: 9, mercBreak: 0.3,
   wait: 1.5, // the most the leader stands for stragglers at a time (one that cannot reach its place is left to follow)
   holdMax: 25, // seconds ashore before a square charges whatever it has met
   bossChargeRange: 2.6, bossHoldMax: 70, // 족장의 군세 (2장 보스): squares keep rank till the living are this close, arrows do not break them
@@ -821,6 +823,22 @@ export const FIELDS: Record<Field, { name: string; note: string; trees: number; 
     mix: { charger: 0.1, shieldSkel: 0.2, archerSkel: 0.1, armoredSkel: 0.18, spearSkel: 0.1, shaman: 0.06 } },
 };
 export const FIELD_LIST = Object.keys(FIELDS) as Field[];
+/** 세력별 지형 비중: each realm's battles lean toward the ground of its concept (the dead and the north keep an even draw). */
+export const REALM_FIELDS: Partial<Record<Realm, Partial<Record<Field, number>>>> = {
+  south: { pass: 3, openfield: 2, plain: 2, coast: 2, meadow: 1, forest: 1, marsh: 0.5, town: 1 }, // 협곡·사막 평원·바위 언덕
+  west: { plain: 3, meadow: 2, town: 2, forest: 1, marsh: 1.5, coast: 1, pass: 1, openfield: 1 }, // 잿빛 평원과 성읍
+  white: { pass: 3, coast: 3, forest: 2, meadow: 1, town: 1, plain: 0.5, marsh: 0.5, openfield: 0 }, // 산길·바위 산록·침엽수림
+  lion: { plain: 2, meadow: 2, town: 2, forest: 2, marsh: 1, coast: 1, pass: 0.5, openfield: 0.5 }, // 왕령의 들판·성읍·숲
+  wolf: { openfield: 2, meadow: 3, plain: 2, marsh: 1, forest: 1, coast: 1, pass: 1, town: 0.5 }, // 구릉 초원·강가
+};
+export const fieldFor = (realm: Realm, roll: number): Field => {
+  const w = REALM_FIELDS[realm];
+  if (!w) return FIELD_LIST[Math.floor(roll * FIELD_LIST.length)];
+  const total = FIELD_LIST.reduce((n, f) => n + (w[f] ?? 0), 0);
+  let left = roll * total;
+  for (const f of FIELD_LIST) { left -= w[f] ?? 0; if (left < 0) return f; }
+  return FIELD_LIST[FIELD_LIST.length - 1];
+};
 /** 성장: from chapter 2 the war grows: more soldiers kept, more sent into each fight, and the host grows to match.
  *  A step on landing in chapter 2, another once its 중간 목표 (GOAL.row) is behind. */
 export const GROWTH = {
@@ -933,6 +951,7 @@ export const GOAL = {
   huntSilence: true, // a hunted shaman down: its grave sends no more of the dead
   shrineHp: 600, // the chapel's health on the first island, a little more further in
   shrineReach: 1.5, // how close the dead must come to strike the chapel
+  shrineRadius: 0.62, // the chapel's walls: bodies go round it, never through
   shrineGuard: 2.2, // the dead turn on an ally this close instead of the chapel
   huntEscort: 2, // spears guarding each hunted shaman, so riders alone cannot run them down
   huntGold: 40, holdGold: 30, holdXp: 25, sealRelic: 0.15,

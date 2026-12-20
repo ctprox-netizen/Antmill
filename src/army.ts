@@ -263,7 +263,7 @@ export function gainRep(army: Army, o: Origin, n: number): boolean {
 }
 
 /** A camp: drill (every soldier learns some) or forage (gold). Once per camp. Returns what happened, for the screen. */
-export function makeCamp(army: Army, place: Place, choice: 0 | 1): string {
+export function makeCamp(army: Army, place: Place, choice: 0 | 1, healed?: { recovered: string[]; still: string[] }): string {
   if (place.type !== 'camp' || place.stock <= 0) throw new Error('no camp');
   place.stock = 0;
   const more = owns(army, 'marchMap') ? 1.5 : 1;
@@ -275,6 +275,7 @@ export function makeCamp(army: Army, place: Place, choice: 0 | 1): string {
     recoverUnit(unit);
     recovered.push('perks' in unit ? unit.name : soldierLabel(unit));
   }
+  if (healed) { healed.recovered.push(...recovered); healed.still.push(...[...army.soldiers, ...army.heroes].filter((u) => u.hurt).map((u) => ('perks' in u ? u.name : soldierLabel(u)))); }
   const recovery = recovered.length ? ` · 회복(${Math.round(heal * 100)}%): ${recovered.join(', ')}` : ' · 회복된 부상자 없음';
   if (choice === 0) { for (const s of army.soldiers) s.xp += xp; return `병사 모두 경험치 +${xp}${recovery}`; }
   army.gold += gold;

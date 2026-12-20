@@ -3,7 +3,7 @@ import qrcode from 'qrcode-generator';
 import { registerSW } from 'virtual:pwa-register';
 import { PATCH_NOTES } from './patchnotes';
 import { rewardMul, RELIC_TIER_NAME, bossRelics, PERK_FX, RUN_PERKS, RUN_PERK_LIST, PRISONER, type RunPerk, codexOriginOrder, codexRealmOrder, realmsForChapter, inlandRealm, BOSS_MOVES, isHouse, houseOf, bossKit, FOE_KIT, FOE_TREES, foePower, treeKind, foeRealm as kindRealm, type Realm, GENERAL, JARL, HERO_LOOKS, BATTLE, COUNTERS, SHORT, type GoalKind, type EliteKind, type BattleMode, CAMP, CAMPAIGN, HUTS, ELITES, EVENTS, FORMATIONS, FORMATION_LIST, FORMATION_KEYS, GOALS, GOAL, MODES, REP, type Formation, type Origin, FIELDS, FIELD_LIST, musterFor, foeTiers, lineup, HERO_LEVEL, FOES, ORIGINS, PEOPLES, capsAt, growthStep, PERKS, PERK_LEVELS, HERO_PERKS, PROMOTIONS, REALMS, RELICS, RELIC_DROP, RELIC_LIST, ROUTE, UNITS, MASTERY, finalKind, promoteCost, type Field, type Perk, type RelicId, type UnitKind } from './data.ts';
-import { makeContinentalBattlefield, makeIsland } from './island.ts';
+import { makeContinentalBattlefield, makeIsland, northGround, type Island } from './island.ts';
 import {
   HERO_POOL, campaignWon, canHire, heroPower, heroesLeft, hire, joinHero, armyMerit, meritOf, heroOffer, hireHero, heroCapOf, heroCostOf, newArmy, nextChapter, promote, promotions, nextXp, randomBand, soldierLabel,
   rollStart, settle, capsOf, canChoose, makeCamp, meet, rankOf, repOf, type Army, type Hero, armyCap, choose, fits, hireCost, price, priceFor, wares, EVENT_HIRE, eventHirePrice,
@@ -206,6 +206,24 @@ function showTitle() {
   view.setShift(Math.min(0.25, menu.right / innerWidth / 2));
 }
 $('version').textContent = `v${__VERSION__} · ${__BUILT__}`;
+/** 야영지 휴식: who of the wounded got back on their feet, and who is still hurt. */
+function campHealNotice(recovered: string[], still: string[]) {
+  const overlay = el('div', { className: 'game-confirm-overlay' });
+  const ok = el('button', { type: 'button', className: 'primary game-confirm-accept' }, '확인');
+  const list = (names: string[]) => el('p', { className: 'camp-heal-names' }, names.join(', '));
+  overlay.append(el('section', { className: 'game-confirm-dialog', role: 'dialog', ariaModal: 'true', ariaLabel: '야영지 휴식' },
+    el('div', { className: 'game-confirm-crest', ariaHidden: 'true' }, '✚'),
+    el('small', { className: 'game-confirm-kicker' }, '야영지 휴식'),
+    el('h2', {}, recovered.length ? `부상자 ${recovered.length}명 회복` : '회복한 부상자 없음'),
+    ...(recovered.length ? [el('p', {}, '회복:'), list(recovered)] : []),
+    ...(still.length ? [el('p', {}, '아직 부상:'), list(still)] : []),
+    el('div', { className: 'game-confirm-actions' }, ok)));
+  const close = () => overlay.remove();
+  ok.onclick = close;
+  overlay.addEventListener('click', (e) => { if (e.target === overlay) close(); });
+  document.body.append(overlay);
+  ok.focus();
+}
 function confirmAbandonExpedition(): Promise<boolean> {
   return new Promise((resolve) => {
     const overlay = el('div', { className: 'game-confirm-overlay' });
@@ -991,7 +1009,8 @@ function campaignIsland() {
   const realm = realmOf(army.route), field = here()?.field ?? 'coast', mode = here()?.mode, boss = here()?.type === 'boss';
   // The simulation previously discarded a generated coastal map in non-boss inland battles.
   return inlandRealm(realm) ? makeContinentalBattlefield(islandSeed(), field, mode, boss, realm)
-    : makeIsland(islandSeed(), field, army.developerMode ? routeStage(army.route) <= 3 : army.island <= 3, REALMS[realm].landing, mode, boss ? realm : undefined);
+    : northOwn(makeIsland(islandSeed(), field, army.developerMode ? routeStage(army.route) <= 3 : army.island <= 3, REALMS[realm].landing, mode, boss ? realm : undefined));
+  function northOwn(isl: Island) { return realm === 'north' && !boss && mode !== 'breach' && mode !== 'height' ? northGround(isl, islandSeed()) : isl; }
 }
 /** The dead a place on the map will send, fixed from the start: scouted at the fork, met in the fight. */
 const hostAt = (row: number, col: number): Host | null => {
@@ -1035,7 +1054,7 @@ function traitsOf(k: UnitKind): string[] {
   if (st.drill) out.push(`일제사격: ${FOE_KIT.drillCount}명 이상 모이면 ×${st.drill}`);
   if (st.herald) out.push('지휘: 주변 아군 공격이 빨라짐');
   if (st.ammo) out.push(`투척 ${st.ammo}회 · 붙으면 칼 (공격 ${st.melee!.dmg})`);
-  else if (st.quiver) out.push(`화살 ${st.quiver}발 · 다 쓰거나 붙으면 칼 (공격 ${st.melee!.dmg}) · 적에게서 떨어지면 다시 채움`);
+  else if (st.quiver) out.push(`화살 ${st.quiver}발 · 다 쓰면 등의 칼을 뽑아 치고 빠지기 (공격 ${st.melee!.dmg}) · 적에게서 떨어져 절반을 채우면 다시 활`);
   else if (st.closeIn) out.push(`적이 붙으면 칼 (공격 ${st.melee!.dmg})`);
   return out;
 }
@@ -2065,10 +2084,12 @@ function showStop(p: Place, said = '') {
       onclick: () => {
         if (selectedCampAction === null) return;
         const action = selectedCampAction;
-        const r = makeCamp(army, p, action);
+        const healed = { recovered: [] as string[], still: [] as string[] };
+        const r = makeCamp(army, p, action, healed);
         historyAction(army, (action === 0 ? '훈련: ' : '보급: ') + r);
         keep();
         showStop(p, `${action === 0 ? '훈련 완료' : '물자 정리 완료'} · ${r}`);
+        if (healed.recovered.length || healed.still.length) campHealNotice(healed.recovered, healed.still);
       } }, '선택한 활동 진행');
     function selectCampAction(action: 0 | 1) {
       selectedCampAction = action;
@@ -2104,7 +2125,10 @@ function showStop(p: Place, said = '') {
       el('span', { className: 'event-scene-ground' }));
   const marks: Record<string, [string, string]> = { armory: ['take', 'sell'], refugees: ['recruit', 'food'], chapel: ['pray', 'loot'],
     wreck: ['loot', 'sell'], burnt: ['recruit', 'food'], captive: ['sell', 'pray'], ice: ['fast', 'pouch'], whalers: ['recruit', 'sell'],
-    abbey: ['pray', 'relic'], storm: ['food', 'fast'], trader: ['relic', 'sell'] };
+    abbey: ['pray', 'relic'], storm: ['food', 'fast'], trader: ['relic', 'sell'],
+    whitePass: ['fast', 'sell'], whiteDeserters: ['recruit', 'food'], whiteSmith: ['promote', 'sell'], lionManor: ['loot', 'food'],
+    lionLevy: ['recruit', 'food'], lionKnights: ['recruit', 'food'], wolfNomads: ['recruit', 'food'], wolfCaravan: ['escort', 'relic'], wolfHorses: ['fast', 'sell'] };
+  const markOf = (i: number) => (p.event && marks[p.event]?.[i]) ?? (i === 0 ? 'take' : 'sell'); // every choice carries a painted icon, never a bare glyph
   const eventCopy = el('div', { className: 'event-scene-copy' },
     el('small', {}, ev?.head ?? (p.event === 'armory' ? '버려진 무기고' : p.event === 'refugees' ? '길 위의 피난민' : '무너진 예배당')),
     el('b', {}, ev?.line ?? (p.event === 'armory' ? '쓸 만한 장비를 찾아냈다' : p.event === 'refugees' ? '도움이 필요한 이들이 모여 있다' : '오래된 예배당에 작은 흔적이 남아 있다')),
@@ -2114,13 +2138,14 @@ function showStop(p: Place, said = '') {
     const [head, tail] = text.split(': ');
     const ok = canChoose(army, p, i as 0 | 1);
     return el('button', { className: `event-choice event-choice-${i + 1}`, type: 'button', disabled: !ok },
-      el('span', { className: `event-choice-mark${art && marks[art] ? ` ev-ic-${marks[art][i]}` : ''}` }, i === 0 ? '✦' : '◈'),
+      el('span', { className: `event-choice-mark ev-ic-${markOf(i)}` }),
       el('span', {}, el('b', {}, head), el('small', {}, tail ?? '')),
       el('span', { className: 'event-choice-arrow' }, '›'));
   }) : [];
   // 선택 후 결정: a choice is only picked by a tap; the 결정 button below carries it out (as at the camp and the spoils)
   const actions = el('div', { className: 'event-actions' }, ...(choices.length ? choices : [el('div', { className: 'event-spent' }, '이곳에서 할 수 있는 일은 모두 끝났습니다.')]));
   const decide = choices.length ? [confirmPick(choices, '결정', (i) => { const r = meet(army, p, i as 0 | 1); historyAction(army, heads[i] + ' · ' + r); keep(); showStop(p, `${heads[i]}. ${r}`); })] : [];
+  if (!said) $('village-text').textContent = ''; // the event's words sit on the board beside the picture, not twice
   $('village-hire').replaceChildren(scene, eventCopy, actions, ...decide);
 }
 $('leave').onclick = () => {
@@ -3069,11 +3094,10 @@ function tutorialEnd(won: boolean) {
 $('title-tutorial').onclick = startTutorial;
 
 // ---------- 모의 전투: both sides set by hand from every kind in the codex, for trying the balance; nothing is kept but the setup ----------
-type TestRow = [UnitKind, number, number]; // kind, tier (the dead only), count
+type TestRow = [UnitKind, number, number, number?]; // kind, tier (the dead only), count, 장수: HERO_DEFS id (one of each)
 type TestSetup = { ally: TestRow[]; foe: TestRow[]; field?: Field; auto?: boolean };
 const TEST_GROUPS: [string, UnitKind[]][] = [
   ...(Object.keys(ORIGINS) as Origin[]).map((o): [string, UnitKind[]] => [ORIGINS[o].name, (Object.keys(UNITS) as UnitKind[]).filter((k) => UNITS[k].origin === o)]),
-  ['장수', (Object.keys(UNITS) as UnitKind[]).filter((k) => k.startsWith('hero'))],
   ['망자', DEAD],
   ['침략자', RAIDERS],
   ['연맹군', treeKinds('south')],
@@ -3097,7 +3121,9 @@ let testing = false;
 const testHasGrade = (k: UnitKind) => FOE_KINDS.includes(k) && !treeKind(k);
 const testTotal = (list: TestRow[]) => list.reduce((sum, r) => sum + r[2], 0);
 const saveTest = () => localStorage.setItem(TEST_KEY, JSON.stringify(testSetup));
-const testPicture = (k: UnitKind, grade = 1) => el('img', { src: portrait(k, testHasGrade(k) ? grade : 0), alt: '', draggable: false });
+const testPicture = (k: UnitKind, grade = 1, hero?: number) => el('img', { src: hero ? portrait(k, 0, 2.4, heroLook(hero)) : portrait(k, testHasGrade(k) ? grade : 0), alt: '', draggable: false });
+const TEST_HEROES = '장수'; // the picker's tab of today's named heroes (HERO_DEFS), not the five old base kinds
+const testRowName = (r: TestRow) => (r[3] ? heroDef(r[3])?.name ?? UNITS[r[0]].name : UNITS[r[0]].name);
 let testPickSide: 'ally' | 'foe' | null = null;
 let testGroup = 0;
 let testTerrainReady = false;
@@ -3120,12 +3146,12 @@ function testRenderTerrain() {
 function renderTestRoster() {
   saveTest();
   const row = (list: TestRow[], i: number) => {
-    const r = list[i], name = UNITS[r[0]].name;
+    const r = list[i], name = testRowName(r), hero = !!r[3];
     const step = (d: number) => () => { r[2] = Math.max(1, Math.min(30, r[2] + d)); renderTestRoster(); };
     const grade = testHasGrade(r[0]) ? el('button', { className: 'test-grade', ariaLabel: `${name} 등급 변경`, onclick: () => { r[1] = r[1] % 3 + 1; renderTestRoster(); } }, `${r[1]}등급`) : null;
-    return el('div', { className: 'test-row' }, testPicture(r[0], r[1]),
-      el('div', { className: 'test-unit-copy' }, el('b', {}, name), ...(grade ? [grade] : [])),
-      el('div', { className: 'test-qty' },
+    return el('div', { className: 'test-row' }, testPicture(r[0], r[1], r[3]),
+      el('div', { className: 'test-unit-copy' }, el('b', {}, name), ...(grade ? [grade] : []), ...(hero ? [el('small', {}, heroDef(r[3]!)?.weapon ?? '')] : [])),
+      hero ? el('div', { className: 'test-qty' }, el('button', { className: 'del', ariaLabel: `${name} 삭제`, onclick: () => { list.splice(i, 1); renderTestRoster(); } }, '×')) : el('div', { className: 'test-qty' },
         el('button', { ariaLabel: `${name} 한 명 빼기`, disabled: r[2] <= 1, onclick: step(-1) }, '−'),
         el('b', {}, String(r[2])),
         el('button', { ariaLabel: `${name} 한 명 추가`, disabled: r[2] >= 30, onclick: step(1) }, '+'),
@@ -3143,23 +3169,39 @@ function testCatalogCounts() {
   const list = testSetup[testPickSide];
   $('test-picker-count').textContent = `${testTotal(list)}명 편성`;
   $('test-catalog').querySelectorAll<HTMLButtonElement>('button').forEach(card => {
-    const count = list.filter(r => r[0] === card.dataset.kind).reduce((n, r) => n + r[2], 0);
+    const count = card.dataset.hero ? list.filter(r => r[3] === Number(card.dataset.hero)).length : list.filter(r => r[0] === card.dataset.kind && !r[3]).reduce((n, r) => n + r[2], 0);
     const badge = card.querySelector<HTMLElement>('.test-added')!;
     badge.hidden = !count; badge.textContent = String(count);
     card.classList.toggle('on', count > 0);
   });
 }
 function renderTestCatalog() {
-  $('test-groups').replaceChildren(...TEST_GROUPS.map(([name], i) => {
+  const heroTab = TEST_GROUPS.length; // 장수 sits after the realms' tabs, its own list
+  $('test-groups').replaceChildren(...[...TEST_GROUPS.map(([name]) => name), ...(testPickSide === 'ally' ? [TEST_HEROES] : [])].map((name, i) => {
     const button = el('button', { className: i === testGroup ? 'on' : '', onclick: () => { testGroup = i; renderTestCatalog(); } }, name);
     button.setAttribute('aria-pressed', String(i === testGroup));
     return button;
   }));
+  if (testGroup === heroTab) {
+    $('test-catalog').replaceChildren(...HERO_DEFS.map(d => {
+      const card = el('button', { className: 'test-unit-card', ariaLabel: `${d.name} 추가`, onclick: () => {
+        if (!testPickSide) return;
+        const list = testSetup[testPickSide];
+        if (!list.some(r => r[3] === d.id)) list.push([d.kind, 1, 1, d.id]);
+        saveTest(); testCatalogCounts();
+      } }, testPicture(d.kind, 1, d.id), el('span', { className: 'test-card-name' }, d.name), el('span', { className: 'test-added', hidden: true }));
+      card.dataset.hero = String(d.id);
+      return card;
+    }));
+    $('test-catalog').scrollTop = 0;
+    testCatalogCounts();
+    return;
+  }
   $('test-catalog').replaceChildren(...TEST_GROUPS[testGroup][1].map(k => {
     const card = el('button', { className: 'test-unit-card', ariaLabel: `${UNITS[k].name} 추가`, onclick: () => {
       if (!testPickSide) return;
       const list = testSetup[testPickSide];
-      const row = list.find(r => r[0] === k && r[1] === 1 && r[2] < 30);
+      const row = list.find(r => r[0] === k && r[1] === 1 && r[2] < 30 && !r[3]);
       if (row) row[2]++;
       else list.push([k, 1, 1]);
       saveTest(); testCatalogCounts();
@@ -3202,7 +3244,8 @@ function startTest() {
   army.heroes = [];
   // each row of the allies is its own 부대 (from the third on, all in 3부대); a commander here is a plain soldier of its kind
   const tierOf = new Map<number, number>();
-  army.soldiers = testSetup.ally.flatMap(([kind, tier, n], i) => [...Array(n)].map(() => { const id = army.nextId++; tierOf.set(id, tier); return { id, kind, xp: 0, squad: Math.min(3, i + 1) }; }));
+  for (const [, , , hero] of testSetup.ally) if (hero && heroDef(hero) && !army.heroes.some(h => h.id === hero)) joinHero(army, hero); // 장수: with its own passive and skill
+  army.soldiers = testSetup.ally.filter(r => !r[3]).flatMap(([kind, tier, n], i) => [...Array(n)].map(() => { const id = army.nextId++; tierOf.set(id, tier); return { id, kind, xp: 0, squad: Math.min(3, i + 1) }; }));
   const testRealm=testSetup.foe.length?kindRealm(testSetup.foe[0][0]):undefined;
   if(testRealm && inlandRealm(testRealm) && testSetup.foe.every(([k])=>kindRealm(k)===testRealm))army.route.realm=testRealm;
   battle = startBattle(testRealm && inlandRealm(testRealm) && army.route.realm === testRealm
@@ -4199,7 +4242,7 @@ function tellTactics() {
     const deck = $('enemy-tactics-cards');
     deck.replaceChildren(...cards.map((c) => el('article', { className: 'tactic-card' },
       el('div', { className: 'tactic-card-title' }, el('span', { className: 'tactic-icon', ariaHidden: 'true' }, c.icon), el('b', {}, c.title)),
-      el('p', {}, c.detail), el('small', {}, c.advice))));
+      el('p', {}, c.detail))));
     deck.dataset.count = String(cards.length);
     panel.classList.remove('briefing-play');
     panel.hidden = false; void panel.offsetWidth;

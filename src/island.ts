@@ -18,6 +18,7 @@ export interface Tile extends Hex {
 export interface Island {
   continental?: boolean; // continuous dry land beyond the tactical grid
   inlandLayout?: InlandLayout;
+  northLayout?: 'iceflats' | 'runestones'; // 북방 전용 지형
   seed: number;
   field: Field;
   tiles: Map<string, Tile>;
@@ -55,9 +56,51 @@ export function makeIsland(seed: number, field: Field = 'coast', closeOpening = 
   return { ...island, seed, field };
 }
 
+/** 북방 전용 지형: the frozen coast's own grounds, laid over an ordinary island without touching its heights or slopes.
+ *  'iceflats': frozen tidal flats (slow ground) along the shore, broken ice heaped as rocks;
+ *  'runestones': rings of standing stones under dark pine groves. Camp, landings and their ways in stay clear. */
+export function northGround(island: Island, seed: number): Island {
+  const rand = rng(seed * 31 + 7);
+  if (rand() >= REALM_LAYOUT_SHARE) return island;
+  const kind = rand() < .5 ? 'iceflats' : 'runestones';
+  const tiles = new Map([...island.tiles].map(([k, t]) => [k, { ...t }]));
+  const camp = tiles.get(key(island.camp))!, graves = island.graves.map((g) => tiles.get(key(g))!);
+  const out: Island = { ...island, tiles, camp, graves, northLayout: kind };
+  const free = (t: Tile) => !t.wall && t.ramp < 0 && dist(t, camp) > 2 && graves.every((g) => dist(t, g) > 2);
+  const all = [...tiles.values()];
+  if (kind === 'iceflats') {
+    for (const t of all) if (free(t) && t.h === 0 && !t.tree) {
+      const shore = all.some((c) => c.coast && dist(c, t) <= 2);
+      if (rand() < (shore ? .55 : .12)) { t.mud = true; t.rock = false; }
+      else if (rand() < .06) { t.rock = true; t.mud = false; }
+    }
+  } else {
+    const inner = all.filter((t) => free(t) && !t.coast);
+    for (let n = 0; n < 3 && inner.length; n++) {
+      const c = inner[Math.floor(rand() * inner.length)];
+      for (const t of all) if (free(t) && dist(t, c) === 2 && t.h === c.h && rand() < .5) { t.rock = true; t.tree = t.mud = false; }
+    }
+    for (let n = 0; n < 4 && inner.length; n++) {
+      const c = inner[Math.floor(rand() * inner.length)];
+      for (const t of all) if (free(t) && !t.rock && dist(t, c) <= 1 && rand() < .7) { t.tree = true; t.mud = false; }
+    }
+  }
+  return graves.every((g) => approachLanes(out, g) >= 3) ? out : island;
+}
+
 /** Inland maps retain a wide, continuous tactical grid, but the terrain and streets vary by biome. */
 export const CONTINENTAL_RADIUS = 10;
-export type InlandLayout = 'open' | 'highland' | 'rolling' | 'valley' | 'gorge' | 'woodland' | 'wetland' | 'foothill' | 'village';
+export type InlandLayout = 'open' | 'highland' | 'rolling' | 'valley' | 'gorge' | 'woodland' | 'wetland' | 'foothill' | 'village'
+  | 'dunes' | 'mesa' | 'ashfield' | 'terraces' | 'summit' | 'pineRidge' | 'hedgerow' | 'ruinedKeep' | 'river' | 'kurgans';
+/** 세력 전용 지형: two grounds of each realm's own, drawn now and then in place of the field's usual layout. */
+export const REALM_LAYOUTS: Record<'west' | 'white' | 'south' | 'lion' | 'wolf', [InlandLayout, InlandLayout]> = {
+  south: ['dunes', 'mesa'], // 붉은 모래: dune ridges; flat-topped rock mesas
+  west: ['ashfield', 'terraces'], // 잿빛 평원: a burnt field of broken walls; stepped grey terraces
+  white: ['summit', 'pineRidge'], // 산간지대: a high plateau under peaks; two pine-clad ridges
+  lion: ['hedgerow', 'ruinedKeep'], // 왕령: hedged farmland on the royal road; an old keep on its rise
+  wolf: ['river', 'kurgans'], // 초원: a muddy river with fords; burial mounds and standing stones
+};
+export const REALM_LAYOUT_SHARE = 0.4;
 type InlandRealm = 'west' | 'white' | 'south' | 'lion' | 'wolf';
 export function makeContinentalBattlefield(seed: number, field: Field, mode?: BattleMode, boss = false, realm: InlandRealm = 'west'): Island {
   const rand = rng(seed), R = CONTINENTAL_RADIUS;
@@ -67,21 +110,24 @@ export function makeContinentalBattlefield(seed: number, field: Field, mode?: Ba
   const depth = 8;
   const entries = mode==='ring'?[at(D,depth),at(DIRS[(dir+1)%6],depth),at(DIRS[(dir+3)%6],depth),at(DIRS[(dir+4)%6],depth)]
     :[at(D,depth),add(at(D,depth-3),at(L,3)),add(at(D,depth-3),at(U,3))];
-  if(mode==='breach')entries[0]=at(D,2);
+  if(mode==='breach')entries[0]=at(D,4); // 진지: well out from the camp (six steps), not on its doorstep
   const fort=mode==='breach'?entries[0]:null;
-  const layout: InlandLayout = field==='openfield'?'open':field==='plain'?(rand()<.5?'open':'highland'):field==='meadow'?'rolling':
+  const base: InlandLayout = field==='openfield'?'open':field==='plain'?(rand()<.5?'open':'highland'):field==='meadow'?'rolling':
     field==='pass'?(rand()<.5?'valley':'gorge'):field==='forest'?'woodland':field==='marsh'?'wetland':field==='town'?'village':'foothill';
+  const own = mode!=='breach'&&mode!=='height'&&rand()<REALM_LAYOUT_SHARE ? REALM_LAYOUTS[realm][rand()<.5?0:1] : null;
+  const layout: InlandLayout = own ?? base;
   const angle=dir*Math.PI/3*(-1), ax=Math.cos(angle), az=Math.sin(angle), phase=rand()*Math.PI*2;
   function local(t:Hex){const x=t.q+t.r/2,z=t.r*Math.sqrt(3)/2;return {a:x*ax+z*az,c:-x*az+z*ax};}
   const cells=ring(R);
   const hillPool=ring(5).filter(p=>dist(p,center)>=1 && dist(p,home)>2);
   const pick=(pool:Hex[])=>pool[Math.floor(rand()*pool.length)];
-  const hillCount=layout==='rolling'?3:layout==='foothill'?3:layout==='woodland'?2:layout==='highland'?1:0;
+  const hillCount=layout==='rolling'?5:layout==='foothill'?4:layout==='woodland'?3:layout==='highland'?2:layout==='mesa'?3:layout==='summit'?3:layout==='kurgans'?6:0;
   const hills=Array.from({length:hillCount},()=>pick(hillPool));
   if(layout==='highland')hills[0]=add(at(D,1),at(rand()<.5?L:U,2));
-  const groves=Array.from({length:layout==='woodland'?5:3},()=>pick(hillPool));
+  const groves=Array.from({length:layout==='woodland'?6:layout==='summit'?5:4},()=>pick(hillPool));
   const tiles=new Map<string,Tile>();
-  const tall=realm!=='west'&&realm!=='lion'&&realm!=='wolf'; // 철왕국, 황금사자 and the steppe: low, rolling ground
+  const tall=realm!=='wolf'; // the steppe alone keeps to low, rolling ground (its burial mounds aside)
+  const keep=layout==='ruinedKeep'?pick(ring(3).filter(p=>dist(p,center)>=1&&dist(p,home)>3)):null;
   for(const p of cells){
     const {a,c}=local(p), bank=Math.abs(c-.65*Math.sin(a*.55+phase));
     const outer=dist(p,center)>=R-1, safe=dist(p,home)<=2||entries.some(g=>dist(p,g)<=2);
@@ -97,17 +143,33 @@ export function makeContinentalBattlefield(seed: number, field: Field, mode?: Ba
         h=bank>width+1.7&&tall?2:bank>width?1:0;
       }
       if(layout==='wetland')h=bank>4.2&&Math.sin(a*.7+phase)>.25?1:0;
+      // 세력 전용 지형
+      if(layout==='dunes'){const crest=Math.sin(a*.95+phase+.7*Math.sin(c*.45));h=crest>.86?2:crest>.45?1:0;}
+      if(layout==='mesa')h=hillDist<=1?2:hillDist===2?1:0;
+      if(layout==='terraces'){const step=a+.8*Math.sin(c*.5+phase);h=step>4.5?2:step>1.5?1:0;}
+      if(layout==='summit')h=hillDist<=1?2:1;
+      if(layout==='pineRidge'){const ridge=Math.abs(Math.abs(c-.5*Math.sin(a*.5+phase))-3.6);h=ridge<.7?2:ridge<1.8?1:0;}
+      if(layout==='ruinedKeep'&&keep){const d=dist(p,keep);h=d<=1?2:d<=3?1:0;}
+      if(layout==='kurgans')h=hillDist===0?2:hillDist===1?1:0;
+      if(layout==='river')h=bank>2.4&&bank<3.4&&Math.sin(a*.8+phase)>.3?1:0;
     }
     if(mode==='height'&&dist(p,home)<=2)h=1;
-    if(fort&&dist(p,fort)<=2)h=1;
+    if(fort){const d=dist(p,fort);if(d<=1)h=2;else if(d<=3)h=Math.max(h,1);} // 언덕 위 진지: a real hill, its top two levels up
     if(layout==='village'&&Math.abs(a)<6&&Math.abs(c)<5)road=Math.abs(c)<1.05||Math.abs(a)<1.05;
     const grove=groves.some(g=>dist(g,p)<=2);
-    const treeChance=realm==='south'?(layout==='woodland'?(grove ? .37 : .07):.012):realm==='wolf'?(layout==='woodland'?(grove ? .5 : .08):grove ? .04 : .008): // 대초원: open grass, birch only in its groves
-      layout==='woodland'?(grove ? .65 : .13):grove ? .09 : .025;
-    const rockChance=layout==='foothill' ? .22 : layout==='gorge'||layout==='valley' ? .12 : realm==='south'||realm==='wolf' ? .05 : .035;
-    const clear=safe||outer||road;
-    const tree=!clear&&rand()<treeChance, rock=!clear&&!tree&&rand()<rockChance;
-    const mud=!clear&&!tree&&!rock&&layout==='wetland'&&h===0&&bank<2.7&&rand()<.36;
+    const ownTree=layout==='dunes'?.004:layout==='mesa'?(hillDist===3?.05:.006):layout==='ashfield'?(grove?.22:.03):layout==='terraces'?(grove?.25:.03)
+      :layout==='summit'?(grove?.6:.1):layout==='pineRidge'?(h>0?.42:.03):layout==='ruinedKeep'?(grove?.35:.04)
+      :layout==='hedgerow'?((Math.abs(((a+20)%4.2)-2.1)>1.85||Math.abs(((c+20)%3.6)-1.8)>1.55)&&Math.abs(c)>1.1?.62:.01)
+      :layout==='river'?(bank>1.8&&bank<2.8?.3:grove?.12:.01):layout==='kurgans'?(grove?.1:.008):-1;
+    const treeChance=ownTree>=0?ownTree:realm==='south'?(layout==='woodland'?(grove ? .5 : .06):grove ? .06 : .01):realm==='wolf'?(layout==='woodland'?(grove ? .55 : .1):grove ? .12 : .01): // 사막 오아시스·초원 자작나무 숲만, 나머지는 트인 땅
+      layout==='woodland'?(grove ? .8 : .36):grove ? .35 : .05;
+    const rockChance=layout==='mesa'&&hillDist===3?.3:layout==='kurgans'&&hillDist===2?.25:layout==='terraces'?.1:layout==='ashfield'?.09:layout==='dunes'?.03
+      :layout==='foothill' ? .22 : layout==='gorge'||layout==='valley' ? .12 : realm==='south'||realm==='wolf' ? .06 : .045;
+    if(layout==='hedgerow'&&Math.abs(c)<1.05&&Math.abs(a)<R)road=true; // the royal road through the fields
+    const clear=safe||road; // the misty rim keeps its woods and stones too: the field does not end in a bare ring
+    const tree=!clear&&rand()<treeChance*(outer?1.3:1), rock=!clear&&!tree&&rand()<rockChance;
+    const wetGround=layout==='wetland'?(bank<3.8?.78:.3):layout==='river'?(bank<1.8&&Math.abs(Math.sin(a*.45+phase))>.28?.92:bank<3?.1:0):layout==='hedgerow'?.04:0;
+    const mud=!clear&&!tree&&!rock&&h===0&&rand()<wetGround;
     tiles.set(key(p),{...p,continental:true,h,ramp:-1,coast:false,tree,rock,mud,wall:false,road});
   }
   // A two-level escarpment may overlook low ground, but never strand a summit.
@@ -117,7 +179,7 @@ export function makeContinentalBattlefield(seed: number, field: Field, mode?: Ba
   if(layout==='village'){
     // Cluster buildings into blocks on either side of two intersecting roads; avoid camp and entry lanes.
     const blocks=cells.filter(p=>{const {a,c}=local(p);return Math.abs(a)<5.7&&Math.abs(c)<4.7&&Math.abs(a)>1.45&&Math.abs(c)>1.45&&dist(p,home)>2&&entries.every(g=>dist(p,g)>2);});
-    for(const p of blocks)if(rand()<.52){
+    for(const p of blocks)if(rand()<.7){
       const t=tiles.get(key(p))!;t.wall=true;t.tree=t.rock=t.mud=false;
       if(reachable(tiles,island.camp).size+count(tiles,t=>t.wall)<tiles.size)t.wall=false;
     }
@@ -125,6 +187,17 @@ export function makeContinentalBattlefield(seed: number, field: Field, mode?: Ba
     if(island.graves.some(g=>approachLanes(island,g)<3))for(const p of blocks){
       const t=tiles.get(key(p))!;if(!t.wall)continue;t.wall=false;
       if(island.graves.every(g=>approachLanes(island,g)>=3))break;
+    }
+  }
+  // 무너진 성벽: the burnt field's broken wall-lines and the old keep's ring, never cutting the ground in two or narrowing a way in
+  if(layout==='ashfield'||layout==='ruinedKeep'){
+    const cand:Tile[]=[];
+    if(layout==='ruinedKeep'&&keep){for(const p of ring(R))if(dist(p,keep)===2&&rand()<.7)cand.push(tiles.get(key(p))!);}
+    else for(let n=0;n<5;n++){const s=pick(hillPool),d=DIRS[Math.floor(rand()*6)];for(let i=0;i<3;i++)cand.push(tiles.get(key(add(s,{q:d.q*i,r:d.r*i})))!);}
+    for(const t of cand){
+      if(!t||t.wall||dist(t,home)<=2||entries.some(g=>dist(t,g)<=2))continue;
+      t.wall=true;t.tree=t.rock=t.mud=false;
+      if(reachable(tiles,island.camp).size+count(tiles,x=>x.wall)<tiles.size||island.graves.some(g=>approachLanes(island,g)<3))t.wall=false;
     }
   }
   // All inland approaches must remain traversable, including escort and ring objectives.

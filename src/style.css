@@ -6279,7 +6279,7 @@ body > #update-status:not(:empty) {
   [data-ui="wood"] #village.road-event .event-actions { gap: 12px; }
 }
 /* 선택 후 결정: the picked choice glows; the 결정 button sits centred under the choices */
-#village.road-event .event-choice.picked { outline: 3px solid #f2c96a; outline-offset: -2px; filter: brightness(1.12); box-shadow: 0 0 14px rgba(242, 201, 106, .55); }
+#village.road-event .event-choice.picked { filter: brightness(1.12); }
 #village-hire.event-layout .confirm-row { justify-content: center; margin-top: 2px; }
 #village-hire.event-layout .confirm-row .confirm { min-width: 200px; min-height: 42px; font-size: 16px; }
 @media (min-width: 900px) and (min-height: 640px) and (max-height: 819px) {
@@ -7190,7 +7190,7 @@ html.app #hud:has(#boss-bar:not([hidden])) ~ #toast.battle-toast {
 }
 #enemy-tactics-cards { display: flex; justify-content: center; flex-wrap: wrap; gap: 12px; }
 #enemy-tactics-cards .tactic-card {
-  width: min(260px, 38vw); box-sizing: border-box; padding: 16px 16px 14px;
+  width: min(220px, 38vw); box-sizing: border-box; padding: 16px 16px 14px;
   background: linear-gradient(160deg, #4a3023f5, #20140df7);
   border: 2px solid #c09c59; border-radius: 8px; box-shadow: 0 5px 18px #0009, inset 0 0 0 3px #2b190ecc;
   color: #f6ead2; text-align: left; font-family: 'Noto Sans KR', 'Malgun Gothic', sans-serif;
@@ -7743,3 +7743,36 @@ img { -webkit-user-drag:none; user-select:none; }
   box-shadow: 0 0 0 2px #f2c766, 0 0 18px #f0c560aa, 0 8px 16px #000b; }
 [data-ui="wood"] .run-perk-card[aria-pressed="true"]::after { content: '✓'; position: absolute; top: -9px; right: -9px; width: 24px; height: 24px; border-radius: 50%;
   display: grid; place-items: center; font: 900 14px/1 sans-serif; color: #3a220a; background: #f2c766; box-shadow: 0 2px 4px #000a; }
+/* 야영지 휴식: the names of the healed */
+.camp-heal-names { font-weight: 700; color: #f3e2b8; margin-top: 0; }
+
+/* 0.192.1: one layout for every road event: painted icons inside the plate, the board's words easy to read, no yellow rings */
+[data-ui="wood"] #village.road-event .event-choice .event-choice-mark.ev-ic-promote { background-image: url('/assets/ui/i-promote.webp'); }
+[data-ui="wood"] #village.road-event .event-choice .event-choice-mark.ev-ic-escort { background-image: url('/assets/ui/i-escort.webp'); }
+[data-ui="wood"] #village.road-event .event-choice.picked { border-image-source: url('/assets/ui/ev-plate-on.webp'); border-image-slice: 24 34 24 116 fill; }
+[data-ui="wood"] #village.road-event .event-choice b, [data-ui="wood"] #village.road-event .event-choice small { word-break: keep-all; }
+[data-ui="wood"] #village.road-event #village-hire .event-scene-copy:not(.ruins-find) { justify-content: center; gap: 8px; padding: clamp(14px, 2vw, 26px) clamp(16px, 2.2vw, 30px); }
+[data-ui="wood"] #village.road-event #village-hire .event-scene-copy:not(.ruins-find) small {
+  align-self: flex-start; font-size: clamp(12px, .55vw + 7px, 16px); font-weight: 700; letter-spacing: .04em; color: #f3d48c;
+  padding-bottom: 6px; border-bottom: 1px solid rgba(243, 212, 140, .4);
+}
+[data-ui="wood"] #village.road-event #village-hire .event-scene-copy:not(.ruins-find) b { font-size: clamp(15px, .7vw + 8px, 21px); line-height: 1.45; color: #fff3d6; word-break: keep-all; }
+[data-ui="wood"] #village.road-event #village-hire .event-scene-copy:not(.ruins-find) > span {
+  display: block; font-size: clamp(13px, .55vw + 7px, 17px); line-height: 1.5; color: #ecdab0; text-shadow: 0 1px 1px #000; word-break: keep-all;
+}
+#village.road-event #village-text:empty { display: none; }
+@media (max-height: 500px) {
+  [data-ui="wood"] #village.road-event #village-hire .event-scene-copy:not(.ruins-find) { gap: 4px; padding: 8px 12px; }
+  [data-ui="wood"] #village.road-event #village-hire .event-scene-copy:not(.ruins-find) small { font-size: 10px; padding-bottom: 3px; }
+  [data-ui="wood"] #village.road-event #village-hire .event-scene-copy:not(.ruins-find) b { font-size: 12px; }
+  [data-ui="wood"] #village.road-event #village-hire .event-scene-copy:not(.ruins-find) > span { font-size: 11px; }
+}
+/* no yellow focus or selection rings anywhere (codex units included): hover and picked states show by plate and brightness */
+:focus, :focus-visible { outline: none !important; }
+#codex button:focus, #codex [tabindex]:focus { box-shadow: none; }
+/* 0.192.1 모의 전투: the realm tabs stand in a column at the left of the catalog, big enough to hit */
+#test .test-picker:not([hidden]) { display: grid; grid-template-columns: minmax(118px, 15%) minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr); }
+#test .test-picker-head { grid-column: 1 / -1; }
+#test .test-groups { flex-direction: column; overflow-x: hidden; overflow-y: auto; min-height: 0; padding: 3px 2px; }
+#test .test-groups button { width: 100%; min-height: 44px; padding: 6px 8px; white-space: normal; line-height: 1.25; text-align: center; font-size: 13px; }
+@media (max-height: 500px) { #test .test-groups button { min-height: 34px; font-size: 11px; } }
