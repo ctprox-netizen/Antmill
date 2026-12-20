@@ -2,6 +2,9 @@
 export interface PatchNote { v: string; d: string; items: string[] } // d: the day it shipped (KST, YYYY-MM-DD): the notes are tabbed by day
 
 export const PATCH_NOTES: PatchNote[] = [
+  { v: '0.200.5', d: '2026-12-20', items: [
+    '4장 상륙 배 수 변경: 1부대부터 한 척에 4명씩 태워 출전 병력에 따라 최대 5척.',
+  ] },
   { v: '0.200.4', d: '2026-12-20', items: [
     '윈도우 앱 업데이트 확인이 GitHub 확인 횟수 초과(403)로 실패하던 문제 수정: 게임 사이트로 최신 버전 확인 후 직접 다운로드.',
   ] },
