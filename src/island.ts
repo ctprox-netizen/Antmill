@@ -112,7 +112,7 @@ export function makeContinentalBattlefield(seed: number, field: Field, mode?: Ba
     :[at(D,depth),add(at(D,depth-3),at(L,3)),add(at(D,depth-3),at(U,3))];
   if(mode==='breach')entries[0]=at(D,4); // 진지: well out from the camp (six steps), not on its doorstep
   const fort=mode==='breach'?entries[0]:null;
-  const base: InlandLayout = field==='openfield'?'open':field==='plain'?(rand()<.5?'open':'highland'):field==='meadow'?'rolling':
+  const base: InlandLayout = field==='openfield'?'open':field==='plain'?(rand()<.35?'open':'highland'):field==='meadow'?'rolling':
     field==='pass'?(rand()<.5?'valley':'gorge'):field==='forest'?'woodland':field==='marsh'?'wetland':field==='town'?'village':'foothill';
   const own = mode!=='breach'&&mode!=='height'&&rand()<REALM_LAYOUT_SHARE ? REALM_LAYOUTS[realm][rand()<.5?0:1] : null;
   const layout: InlandLayout = own ?? base;
@@ -121,7 +121,7 @@ export function makeContinentalBattlefield(seed: number, field: Field, mode?: Ba
   const cells=ring(R);
   const hillPool=ring(5).filter(p=>dist(p,center)>=1 && dist(p,home)>2);
   const pick=(pool:Hex[])=>pool[Math.floor(rand()*pool.length)];
-  const hillCount=layout==='rolling'?5:layout==='foothill'?4:layout==='woodland'?3:layout==='highland'?2:layout==='mesa'?3:layout==='summit'?3:layout==='kurgans'?6:0;
+  const hillCount=layout==='rolling'?5:layout==='foothill'?4:layout==='woodland'?3:layout==='highland'?2:layout==='mesa'?3:layout==='summit'?3:layout==='kurgans'?6:layout==='river'?3:0;
   const hills=Array.from({length:hillCount},()=>pick(hillPool));
   if(layout==='highland')hills[0]=add(at(D,1),at(rand()<.5?L:U,2));
   const groves=Array.from({length:layout==='woodland'?6:layout==='summit'?5:4},()=>pick(hillPool));
@@ -151,10 +151,10 @@ export function makeContinentalBattlefield(seed: number, field: Field, mode?: Ba
       if(layout==='pineRidge'){const ridge=Math.abs(Math.abs(c-.5*Math.sin(a*.5+phase))-3.6);h=ridge<.7?2:ridge<1.8?1:0;}
       if(layout==='ruinedKeep'&&keep){const d=dist(p,keep);h=d<=1?2:d<=3?1:0;}
       if(layout==='kurgans')h=hillDist===0?2:hillDist===1?1:0;
-      if(layout==='river')h=bank>2.4&&bank<3.4&&Math.sin(a*.8+phase)>.3?1:0;
+      if(layout==='river')h=bank>2.4&&bank<3.4&&Math.sin(a*.8+phase)>.3?1:bank>4.4&&hillDist<=2?1:0; // banks, and low rises on the steppe beyond
     }
-    if(mode==='height'&&dist(p,home)<=2)h=1;
-    if(fort){const d=dist(p,fort);if(d<=1)h=2;else if(d<=3)h=Math.max(h,1);} // 언덕 위 진지: a real hill, its top two levels up
+    if(mode==='height'){const d=dist(p,home);h=d<=2?2:d<=4?Math.max(h,1):Math.min(h,1);} // 고지 사수: a real hill, two levels up, the highest ground on the field
+    if(fort){const d=dist(p,fort);if(d<=2)h=2;else if(d<=4)h=Math.max(h,1);} // 언덕 위 진지: a real hill, its top two levels up and broad enough for a big host's camp
     if(layout==='village'&&Math.abs(a)<6&&Math.abs(c)<5)road=Math.abs(c)<1.05||Math.abs(a)<1.05;
     const grove=groves.some(g=>dist(g,p)<=2);
     const ownTree=layout==='dunes'?.004:layout==='mesa'?(hillDist===3?.05:.006):layout==='ashfield'?(grove?.22:.03):layout==='terraces'?(grove?.25:.03)

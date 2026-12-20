@@ -458,7 +458,7 @@ function build(s: Spec) {
   const throwPart = s.weapon === 'javelins' && !s.throwKind ? new THREE.Group() : null;
   const lancePart = s.horse && (s.weapon === 'spear' || s.weapon === 'pike') ? new THREE.Group() : null;
   const gripWeapon = separateMelee(s) ? new THREE.Group() : null;
-  const rigged = !!gripWeapon || !!s.backSword || bowWeapon(s.weapon);
+  const rigged = !!gripWeapon || !!s.backSword || bowWeapon(s.weapon) || s.weapon === 'crossbow'; // a crossbow: both hands on the stock
   const bowPart = bowWeapon(s.weapon) && s.weapon !== 'swordbow' && !s.horseMelee ? new THREE.Group() : null;
   const gripUpper = rigged ? new THREE.Group() : null, gripFore = rigged ? new THREE.Group() : null;
   if (gripUpper && gripFore) {
@@ -1328,6 +1328,9 @@ export class Figure {
   private weapon: THREE.Group | null = null; // a model's weapon, on its own so it can turn in the hand, be thrown or put away
   private weaponAt = new THREE.Vector3();
   private twoHanded = false;
+  private crossbowReload = 0;
+  /** A built crossbowman: jointed arms that hold the stock, right hand at the trigger, left under the fore-end. */
+  private get crossbowHands() { return this.twoHanded && !this.sculpted && this.gripArms.length === 2 && !!this.weapon; }
   private citadelXbow: THREE.Group | null = null;
   private citadelBlade: THREE.Group | null = null;
   private citadelBlend = 0;
@@ -1509,7 +1512,7 @@ export class Figure {
       }
       if (b.crossbowPart) {
         this.weapon = new THREE.Group(); this.weapon.name = 'held-crossbow';
-        this.twoHanded = true; this.weaponAt.set(.30,.50,.30); // carried a little out from the belly
+        this.twoHanded = true; this.weaponAt.set(.30,.50,.40); // carried out in front: the butt just clear of the belly
         this.weapon.position.copy(this.weaponAt); attach(b.crossbowPart,this.weapon);this.body.add(this.weapon);
       }
       if (b.throwPart) {
@@ -1575,6 +1578,7 @@ export class Figure {
     if (this.citadelBlade) this.poseHybridWeapon();
     this.poseGripWeapon();
     this.poseBow();
+    this.poseCrossbowHands();
     { // what this one fidgets with, by what it carries
       const w = this.spec.weapon, dead = this.spec.helm === 'skull' || kind === 'skeleton' || kind.endsWith('Skel');
       const f: Fidget[] = ['lookback', 'shuffle'];
@@ -1845,6 +1849,7 @@ export class Figure {
       else if (this.citadelBlade) this.poseHybridWeapon();
       this.poseGripWeapon();
       this.poseBow();
+      this.poseCrossbowHands();
       body.scale.set(size * sxz, size * sy, size * sxz);
       return;
     }
@@ -2267,6 +2272,7 @@ export class Figure {
     if (this.citadelBlade) this.poseHybridWeapon();
     this.poseGripWeapon();
     this.poseBow();
+    this.poseCrossbowHands();
     if (head && !this.sculpted) {
       head.rotation.x = THREE.MathUtils.clamp(head.rotation.x, -.28, .28);
       head.rotation.z = THREE.MathUtils.clamp(head.rotation.z, -.16, .16);
@@ -2319,6 +2325,27 @@ export class Figure {
       const length=Math.max(.225,distance*.5+.012), elbow=shoulder.clone().lerp(hand,.5).addScaledVector(bend,Math.sqrt(Math.max(0,length*length-distance*distance*.25)));
       for(const [part,from,to] of [[arm.upper,shoulder,elbow],[arm.fore,elbow,hand]] as const){
         const v=to.clone().sub(from), l=Math.max(.001,v.length());part.position.copy(from);part.quaternion.setFromUnitVectors(ARM_AXIS,v.divideScalar(l));part.scale.set(1,l/GRIP_SEGMENT,1);
+      }
+    }
+  }
+
+  /** Both hands stay on the crossbow: the right at the trigger, the left under the fore-end (the right lets go to span it on a reload). */
+  private poseCrossbowHands() {
+    if (!this.crossbowHands || this.fell >= 0) return;
+    const w = this.weapon!;
+    const on = (x: number, y: number, z: number) => new THREE.Vector3(x, y, z).applyQuaternion(w.quaternion).add(w.position);
+    const natural = (arm: THREE.Group) => CANONICAL_HAND.clone().applyQuaternion(arm.quaternion).add(arm.position);
+    const right = on(-.3, .0, .03).lerp(natural(this.armR), this.crossbowReload * .8), left = on(-.3, .0, .17);
+    this.armR.visible = this.armL.visible = false;
+    for (const arm of this.gripArms) {
+      arm.upper.visible = arm.fore.visible = true;
+      const shoulder = arm.side === 1 ? this.shR : this.shL, hand = arm.side === 1 ? right : left;
+      const delta = hand.clone().sub(shoulder), distance = Math.max(.001, delta.length()), along = delta.clone().divideScalar(distance);
+      const bend = new THREE.Vector3(arm.side, -.6, -.2); bend.addScaledVector(along, -bend.dot(along)).normalize();
+      const length = Math.max(.225, distance * .5 + .012), elbow = shoulder.clone().lerp(hand, .5).addScaledVector(bend, Math.sqrt(Math.max(0, length * length - distance * distance * .25)));
+      for (const [part, from, to] of [[arm.upper, shoulder, elbow], [arm.fore, elbow, hand]] as const) {
+        const v = to.clone().sub(from), l = Math.max(.001, v.length());
+        part.position.copy(from); part.quaternion.setFromUnitVectors(ARM_AXIS, v.divideScalar(l)); part.scale.set(1, l / GRIP_SEGMENT, 1);
       }
     }
   }
@@ -2552,10 +2579,12 @@ export class Figure {
       armL.rotation.x = armL.rotation.x * (1 - a) - 0.7 * a;
       w.rotation.y = this.aimYaw * a;
       w.position.y += 0.16 * a;
-      w.position.z += 0.30 * a; // shouldered: the butt rests on the chest's front, the stock out ahead of it, never through the body
+      if (!this.crossbowHands) w.position.z += 0.30 * a; // a model's crossbow: shouldered, the stock out ahead of the chest, never through the body
+      this.crossbowReload = 0;
       if (shooting) {
         const reload = ease(clamp01((k-.56)/.15))*(1-ease(clamp01((k-.86)/.14)));
-        w.position.z -= .07*strike+.08*reload; w.position.y -= .09*reload;
+        this.crossbowReload = reload;
+        w.position.z -= this.crossbowHands ? .03*strike+.02*reload : .07*strike+.08*reload; w.position.y -= .09*reload;
         w.rotation.x = -.18*strike-.40*reload;
         armR.rotation.x += .62*reload; armR.position.z -= .09*reload;
         armL.rotation.x += .25*reload;
