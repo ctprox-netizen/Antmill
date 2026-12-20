@@ -1,8 +1,9 @@
 // The drawn ground's height (pure: no Three.js), shared by the view and the battle (where a landing's boat lies).
 import { DIRS, TILE, fromWorld, key, toWorld } from './hex.ts';
-import { linked, type Island, type Tile } from './island.ts';
+import { MASSIF_LEVEL, WATER_LEVEL, linked, type Island, type Tile } from './island.ts';
 
 export const LEVEL = 1.3; // world height of one terrain level
+export const INLAND_LEVEL = .8; // ...inland, where the ground rolls on past the grid (it was .48: hills there read as flat)
 export const SHORE = 0.45; // how high even the lowest land stands out of the water
 const clamp = (v: number, a: number, b: number) => Math.min(b, Math.max(a, v));
 const smoothstep = (v: number, a: number, b: number) => { const t = clamp((v - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
@@ -12,7 +13,11 @@ export const SEA_Y = -0.2; // the water surface
 /** Terrain level (not world height) of the tile under a point; ramps rise across their tile. */
 export function levelAt(island: Island, x: number, z: number) {
   const t = island.tiles.get(key(fromWorld(x, z)));
-  if (!t) return island.continental ? 0 : SEA_LEVEL;
+  if (!t) {
+    if (!island.continental) return SEA_LEVEL;
+    const k = key(fromWorld(x, z));
+    return island.water?.has(k) ? WATER_LEVEL : island.massif?.has(k) ? MASSIF_LEVEL : 0; // 내륙 맵의 모양: a lake or the sea's edge, a wall of rock
+  }
   if (t.ramp < 0) return t.h;
   const c = toWorld(t), d = toWorld(DIRS[t.ramp]);
   const along = ((x - c.x) * d.x + (z - c.z) * d.z) / (2 * TILE * TILE); // -1 at the low edge .. 1 at the high edge
@@ -38,7 +43,7 @@ export function groundAt(island: Island, x: number, z: number, on?: Tile) {
     w += k;
   }
   const v = sum / w;
-  if (island.continental) return SHORE + v * .48 + .10 * Math.sin(x*.23+island.seed) * Math.cos(z*.21);
+  if (island.continental) return SHORE + v * INLAND_LEVEL + .10 * Math.sin(x*.23+island.seed) * Math.cos(z*.21);
   return v * LEVEL + SHORE * smoothstep(v, -0.35, -0.05); // land stands up out of the sea in a low wall
 }
 

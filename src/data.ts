@@ -894,6 +894,7 @@ export const FORM = {
   wedgeGap: 0.85, wedgeSpeed: 1.1, wedgeHit: 1.2, // 돌파: spacing in the wedge; its march speed; its first blow on arrival
   looseGap: 2.0, // 산개: this far apart side to side, a little less front to back
   freeReach: 3.3, // 자유: a group spread wider than this is drawn in to it
+  freeGather: 0.42, // 자유: how close a gathered crowd stands (the spiral's step: about 0.75 between neighbours)
   squadGap: 1.6, // at the start of a fight: this much open ground between one squad's square and the next
 };
 

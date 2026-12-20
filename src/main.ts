@@ -10,6 +10,7 @@ import {
   SQUADS, squadOf, heroSquadOf, prisonerPromotions, prisonerSteps, promotePrisoner, nextSquad, nextHeroSquad, offeredFace, mustered, type Soldier, dismissSoldier, buyEquipment, equipEquipment, unequipEquipment,
   hireBoard, hireSlot, slotBlock, slotCost, slotOpen, enableDeveloperArmy, restoreDeveloperGold, goldText, developerChapter,
   startPerk,
+  type Face,
 } from './army.ts';
 import { RELIC_ART } from './relicArt.ts';
 import { COMMON_HEROES, HERO_DEFS, MERIT, heroDef, heroLook, lookColor, type HeroDef } from './heroes.ts';
@@ -1385,8 +1386,15 @@ function confirmPick(cards: HTMLElement[], label: string, done: (i: number) => v
 /** 결과창: what the fight brought, as pictures — gear found, who may be promoted, 숙련 ★, who joined, new names. */
 function gainStrip(rep: ReturnType<typeof settle>, fresh: Map<UnitKind, number>): Node[] {
   const cards: Node[] = [];
-  const card = (pic: Node, label: string, cls: string, title: string, badge?: string) =>
-    cards.push(el('div', { className: `gain ${cls}`, title }, pic, ...(badge ? [el('i', {}, badge)] : []), el('small', {}, label)));
+  const card = (pic: Node, label: string, cls: string, title: string, badge?: string) => {
+    const c = el('div', { className: `gain ${cls}`, title }, pic, ...(badge ? [el('i', {}, badge)] : []), el('small', {}, label));
+    c.onclick = () => { // tap a picture: its name shows above it, tap again to hide
+      const open = c.querySelector('.gain-name');
+      document.querySelectorAll('#end .gain-name').forEach((n) => n.remove());
+      if (!open) c.append(el('b', { className: 'gain-name' }, title));
+    };
+    cards.push(c);
+  };
   const face = (k: UnitKind, tier?: number) => el('img', { src: portrait(k, tier ?? UNITS[k].tier ?? 1, UNITS[k].mounted ? 2.4 : 3.0), alt: '' });
   const count = (ks: UnitKind[]) => [...ks.reduce((m, k) => m.set(k, (m.get(k) ?? 0) + 1), new Map<UnitKind, number>())];
   if (rep.foundEquipment) {
@@ -1400,6 +1408,10 @@ function gainStrip(rep: ReturnType<typeof settle>, fresh: Map<UnitKind, number>)
   if (rep.rescued) card(face(rep.rescued), '구출 합류', 'join', `${UNITS[rep.rescued].name} 합류`);
   if (rep.noble && rep.noble !== 'full') card(face(rep.noble), '합류', 'join', `${UNITS[rep.noble].name} 합류`);
   for (const x of rep.named) card(face(x.kind), x.name ?? '', 'named', `이름 획득: ${UNITS[x.kind].name} → ${x.name}`);
+  const who = (f: Face) => f.hero ? el('img', { src: portrait(f.kind, 0, 2.4, f.look), alt: '' }) : face(f.kind);
+  for (const f of rep.faces?.dead ?? []) card(who(f), '전사', 'fallen', `전사: ${f.name}`, '✝');
+  for (const f of rep.faces?.injured ?? []) card(who(f), '부상', 'hurt', `부상: ${f.name}`, '✚');
+  for (const f of rep.faces?.recovered ?? []) card(who(f), '부상 회복', 'healed', `부상 회복: ${f.name}`, '♥');
   return cards.length ? [el('div', { className: 'gains' }, ...cards)] : [];
 }
 function sealedLoot(r: RelicId, opened: () => void = () => {}) {

@@ -1242,7 +1242,7 @@ function nearestActiveEnemy(b: Battle, u: Unit): Unit | undefined {
 }
 
 /** Send some allies to a point on the island, in formation: melee in front facing the threat, heroes next, shooters behind. */
-export function order(b: Battle, ids: number[], c: { x: number; z: number }, instant = false, fight = false, patrol = false) {
+export function order(b: Battle, ids: number[], c: { x: number; z: number }, instant = false, fight = false, patrol = false, keep = false) {
   const to = tileAt(b, c.x, c.z);
   if (!to) return;
   const members = b.units.filter((u) => ids.includes(u.id) && alive(u) && u.side === 'ally');
@@ -1280,10 +1280,14 @@ export function order(b: Battle, ids: number[], c: { x: number; z: number }, ins
   } else if (shape === 'loose') { // 산개: a wide, open grid, every other row half a step over
     const W = Math.ceil(Math.sqrt(all.length * 1.5)), rows = Math.ceil(all.length / W), dz = FORM.looseGap * 0.85;
     all.forEach((u, i) => { const row = Math.floor(i / W), inRow = Math.min(W, all.length - row * W); put(u, ((rows - 1) / 2 - row) * dz, ((i % W) - (inRow - 1) / 2 + (row % 2 ? 0.5 : 0)) * FORM.looseGap); });
-  } else { // 자유: no formation; each keeps its place in the group, a straggling one drawn in
+  } else if (keep) { // 자유, taken where they stand: each keeps its place in the group, a straggling one drawn in
     const mx = members.reduce((a, u) => a + u.x, 0) / members.length, mz = members.reduce((a, u) => a + u.z, 0) / members.length;
     const reach = Math.max(...members.map((u) => Math.hypot(u.x - mx, u.z - mz))), k = reach > FORM.freeReach ? FORM.freeReach / reach : 1;
     for (const u of members) { const ox = (u.x - mx) * k, oz = (u.z - mz) * k; put(u, ox * fx + oz * fz, ox * px + oz * pz); }
+  } else { // 자유, sent somewhere: no set shape; the group gathers close round the point, a loose crowd, blades to the front and bows behind
+    const spots = all.map((_, i) => { const r = FORM.freeGather * Math.sqrt(i), a = i * 2.39996; return { ahead: r * Math.cos(a), side: r * Math.sin(a) }; })
+      .sort((p, q) => q.ahead - p.ahead);
+    all.forEach((u, i) => put(u, spots[i].ahead, spots[i].side));
   }
   spreadPosts(b, members, to);
   for (const u of members) {
@@ -3596,14 +3600,14 @@ export function setFormation(b: Battle, ids: number[], f: Formation) {
   if (marching.length * 2 > going.length) {
     const dest = { x: marching.reduce((a, u) => a + u.post!.x, 0) / marching.length, z: marching.reduce((a, u) => a + u.post!.z, 0) / marching.length };
     const fight = marching.filter((u) => u.amove).length * 2 > marching.length, patrols = new Map(going.map((u) => [u, u.patrol]));
-    order(b, going.map((u) => u.id), dest, false, fight);
+    order(b, going.map((u) => u.id), dest, false, fight, false, true);
     for (const [u, p] of patrols) if (p) { u.patrol = p; u.amove = true; }
     return;
   }
   // where they stand: their middle, or the nearest of them to it when the middle is off the island
   const mid = { x: us.reduce((a, u) => a + u.x, 0) / us.length, z: us.reduce((a, u) => a + u.z, 0) / us.length };
   const at = tileAt(b, mid.x, mid.z) && !tileAt(b, mid.x, mid.z)!.wall ? mid : us.reduce((a, u) => (d2(u, mid) < d2(a, mid) ? u : a));
-  order(b, going.map((u) => u.id), { x: at.x, z: at.z });
+  order(b, going.map((u) => u.id), { x: at.x, z: at.z }, false, false, false, true);
 }
 
 /** The shape a group takes: the one most of them keep. */
