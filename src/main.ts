@@ -1667,6 +1667,7 @@ function drawMap() {
   const r = army.route;
   const realm = realmOf(r);
   $('map').dataset.realm = realm;
+  $('map').dataset.chapter = String(r.chapter); // 4장: its own chart of the coast
   $('dev-chapters').hidden = !army.developerMode;
   $('map').classList.toggle('developer-map', !!army.developerMode);
   $('map-title').innerHTML = `<b>제 ${r.chapter}장 · ${r.chapter === 1 ? CHAPTER_NAMES[0] : r.chapter === 4 ? (finished(r) ? '검은왕관 · 1번 노드 완료' : '검은왕관 · 해안 관문') : REALMS[realm].name}</b>`;

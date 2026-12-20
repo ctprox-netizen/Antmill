@@ -2,6 +2,9 @@
 export interface PatchNote { v: string; d: string; items: string[] } // d: the day it shipped (KST, YYYY-MM-DD): the notes are tabbed by day
 
 export const PATCH_NOTES: PatchNote[] = [
+  { v: '0.200.1', d: '2026-12-20', items: [
+    '4장 지도 배경 추가(개발자 모드 전용).',
+  ] },
   { v: '0.200.0', d: '2026-12-20', items: [
     '진지 돌파에서 적 수비병이 진지 가장자리에 서서 떨던 문제 수정.',
     '4장 검은왕관의 해안 시범 추가(개발자 모드 전용): 상륙 연출, 스토리 그림, 전용 BGM·문장·야영 그림.',

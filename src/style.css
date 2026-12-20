@@ -7457,6 +7457,7 @@ img { -webkit-user-drag:none; user-select:none; }
 #map[data-realm="white"] #route.route { background: url("/assets/map/background-white.webp") center / 100% 100% no-repeat, #dfd8b1; }
 #map[data-realm="lion"] #route.route { background: url("/assets/map/background-lion.webp") center / 100% 100% no-repeat, #e8dbb5; }
 #map[data-realm="wolf"] #route.route { background: url("/assets/map/background-wolf.webp") center / 100% 100% no-repeat, #e4dec1; }
+#map[data-chapter="4"] #route.route { background: url("/assets/map/background-crown.webp") center / 100% 100% no-repeat, #e6dcb8; }
 
 /* A compact, always discoverable recovery guide above the reserve roster. */
 .recovery-help { display:flex; width:100%; min-height:28px; padding:3px 7px; margin:0 0 5px; gap:5px 12px; flex-wrap:wrap; justify-content:space-between; align-items:center; font-size:12px; border:1px solid var(--rim); border-radius:5px; color:var(--ink); background:var(--well); }
