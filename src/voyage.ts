@@ -28,7 +28,8 @@ const ISLE_LIST = COLUMNS.flat();
 /** The ship's course from one place to the next: off the last island's shore, round the bend, to the new one's. */
 export function course(from: Isle | null, to: Isle, isles: Record<Isle, Spot>): [number, number][] {
   const a = isles[from ?? 'ruin'], b = isles[to];
-  const p0: [number, number] = [a.x + a.w * 0.36, a.y + 0.04];
+  // off the homeland's harbour pier (lower right of its picture), else off the last island's shore
+  const p0: [number, number] = from ? [a.x + a.w * 0.36, a.y + 0.04] : [a.x + a.w * 0.26, a.y + a.w * 0.142];
   const p3: [number, number] = [b.x - b.w * 0.42, b.y + 0.05];
   const bend = (p3[1] - p0[1]) * 0.25 + 0.08; // a little curve on the open sea
   const c1: [number, number] = [p0[0] + (p3[0] - p0[0]) * 0.35, p0[1] + bend];
@@ -80,7 +81,7 @@ export function sail(chapter: number, to: Isle, past: Isle[], names: Partial<Rec
       img.style.left = `${(d.x - d.w / 2) * H}px`; img.style.width = `${d.w * H}px`; img.style.top = `${d.y * H}px`;
       world.append(img); isleEls.set(id, img);
     }
-    { // the ruined homeland, always in plain view (until its picture exists, the ship just leaves from open sea)
+    { // the ruined homeland, always in plain view
       const d = ISLES.ruin, img = document.createElement('img');
       img.src = art('ruin'); img.alt = ''; img.className = 'voyage-isle home';
       img.onerror = () => img.remove();

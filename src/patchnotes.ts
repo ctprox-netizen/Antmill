@@ -2,6 +2,10 @@
 export interface PatchNote { v: string; d: string; items: string[] } // d: the day it shipped (KST, YYYY-MM-DD): the notes are tabbed by day
 
 export const PATCH_NOTES: PatchNote[] = [
+  { v: '0.189.1', d: '2026-12-20', items: [
+    '항해 지도에 출발지인 폐허가 된 대륙 추가: 1장 배가 대륙의 부두에서 출항.',
+    '1장 항해 시작 때 배가 화면 가운데에 보이도록 개선.',
+  ] },
   { v: '0.189.0', d: '2026-12-20', items: [
     '3장 새 세력 황금사자 왕령 추가: 기사·장궁병·중갑 보병 병종 트리, 사자 기사단장 보스, 전용 지도·마을·지형·배경음.',
     '아군 가문 잿빛 장원 가문(폴액스 기사)과 황금사자 사건 3종 추가.',
