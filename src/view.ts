@@ -280,7 +280,7 @@ export class View {
   orbit(da: number) { this.yaw += da; this.yawTarget += da; }
   /** 4장's authored fields: the drawn ground ends in a square, so the camera never shows past it. */
   /** Half the drawn ground, less a margin for raised ground (terrain(): 96 across, the ridge's 124). */
-  private groundEdge() { return this.b?.island.clash ? 76 : 46; }
+  private groundEdge() { return this.b?.island.clash ? 74 : 46; } // the camera's reach; the ground drawn runs well past it, since on the high ground at the near edge the view sees further down than on the flat (the sea showed in the corner)
   private walled() { return !!(this.b?.island.coastAssault || this.b?.island.clash); }
   /** How far the picture reaches from its centre over the ground, along world x and z, at a zoom (the camera turned as it is). */
   private reachAt(zoom: number) {
@@ -313,6 +313,7 @@ export class View {
 
   show(b: Battle) {
     this.b = b;
+    this.warmed = false;
     if (this.intro) { const done = this.intro.done; this.intro = null; done(); } // a new field: the old landing is over
     if (this.march) { const done = this.march.done; this.march = null; done(); }
     this.fleet = []; this.fleetT = -1; this.waterTex = this.glintTex = null; this.dist = this.distTarget = 40;
@@ -649,7 +650,7 @@ diffuseColor *= texture2D(map, wuv);
         };
         const seaMat = new THREE.MeshLambertMaterial({ map: tex, transparent: true, opacity: 0.86, depthWrite: false });
         swell(seaMat, 0.07, 0.035, 0.9);
-        const sea = new THREE.Mesh(new THREE.PlaneGeometry(260, 260, 160, 160), seaMat);
+        const sea = new THREE.Mesh(new THREE.PlaneGeometry(260, 260, 96, 96), seaMat);
         sea.rotation.x = -Math.PI / 2; sea.position.y = SEA_Y; sea.receiveShadow = true; sea.renderOrder = 1;
         this.world.add(sea);
         // a second, finer layer of glints drifting the other way, so the ripples cross and never sit still
@@ -666,7 +667,7 @@ diffuseColor *= texture2D(map, wuv);
           this.glintTex = glint;
           const gMat = new THREE.MeshBasicMaterial({ map: glint, transparent: true, opacity: 0.5, depthWrite: false, blending: THREE.AdditiveBlending });
           swell(gMat, 0.07, 0.05, 1.4);
-          const glints = new THREE.Mesh(new THREE.PlaneGeometry(260, 260, 160, 160), gMat);
+          const glints = new THREE.Mesh(new THREE.PlaneGeometry(260, 260, 96, 96), gMat);
           glints.rotation.x = -Math.PI / 2; glints.position.y = SEA_Y + 0.01; glints.renderOrder = 2;
           this.world.add(glints);
         }
@@ -828,6 +829,18 @@ diffuseColor *= texture2D(map, wuv);
   /** Skip the landing: every boat beached, every man where he stands. */
   skipLanding() { if (this.intro) this.intro.t = this.intro.end; if (this.fleetT >= 0) this.fleetT = 1e4; }
   get landingPlaying() { return !!this.intro; }
+  private warmed = false;
+  /** Before an entrance (the landing, the march): every man is hidden till his turn, and each kind seen for the first time
+   *  would stop the picture while its shaders are built. Build them all now, with everyone shown for the moment. */
+  private warmUp() {
+    const b = this.b!;
+    for (const u of b.units) if (!this.units.has(u.id)) this.units.set(u.id, this.makeUnit(u));
+    const hidden: THREE.Object3D[] = [];
+    this.scene.traverse((o) => { if (!o.visible) { o.visible = true; hidden.push(o); } });
+    this.renderer.compile(this.scene, this.camera);
+    for (const o of hidden) o.visible = false;
+    this.warmed = true;
+  }
 
   /** 4장 능선 대회전 진입: the camera starts at the gate and comes down the ridge over the fight already on, while the army
    *  marches up from below the field's south-west end two by two; by the time the camera reaches it, the last of the column
@@ -920,6 +933,11 @@ diffuseColor *= texture2D(map, wuv);
       cx += boat.x; cz += boat.z + seaOut(boat, this.fleetT < 0 ? 1 : Math.min(1, this.fleetT / boat.sail)); // the boats' own clock
     }
     cx /= this.fleet.length; cz /= this.fleet.length;
+    // first the camera waits over open water where the boats will pass; they come into the picture, and as they go by it
+    // takes up after them
+    const LEAD = 3.6, at = this.fleet.reduce((a, boat) => a + boat.z + seaOut(boat, Math.min(1, LEAD / boat.sail)), 0) / this.fleet.length;
+    const w = THREE.MathUtils.clamp((it.t - LEAD * 0.6) / (LEAD * 0.7), 0, 1), ws = w * w * (3 - 2 * w);
+    cz = at + (cz - at) * ws;
     const home = toWorld(b.island.camp), ashore = Math.min(1, Math.max(0, (it.t - it.sail - 0.3) / Math.max(1, it.end - it.sail - 1)));
     const s = ashore * ashore * (3 - 2 * ashore); // from the fleet at sea to the men on the beach
     this.focus.set(cx + (home.x - cx) * s, 0, cz + (home.z - cz) * s); // on the fleet itself, so it sits mid-screen
@@ -962,6 +980,7 @@ diffuseColor *= texture2D(map, wuv);
     if (this.fleetT >= 0) this.fleetFrame(real);
     if (this.intro) this.landingFrame(real);
     if (this.march) this.marchFrame(real);
+    if ((this.intro || this.march) && !this.warmed) this.warmUp();
     this.seaTime.value = this.clock;
     if (this.waterTex) { this.waterTex.offset.x = this.clock * 0.012; this.waterTex.offset.y = Math.sin(this.clock * 0.15) * 0.02; }
     if (this.glintTex) { this.glintTex.offset.x = -this.clock * 0.02; this.glintTex.offset.y = this.clock * 0.011 }
@@ -2753,7 +2772,7 @@ function groundPic(name: GroundPic) {
 
 function terrain(island: Island, realm: Realm = 'dead', preview = false) {
   const cold = realm === 'north';
-  const size = island.clash ? 156 : island.continental ? 96 : 34 * TILE, seg = preview ? 96 : island.clash ? 500 : island.continental ? 320 : Math.round(170 * TILE); // 능선 대회전: a wider field, more ground round it
+  const size = island.clash ? 168 : island.coastAssault ? 110 : island.continental ? 96 : 34 * TILE, seg = preview ? 96 : island.clash ? 540 : island.coastAssault ? 366 : island.continental ? 320 : Math.round(170 * TILE); // 능선 대회전: a wider field, more ground round it
   const geo = new THREE.PlaneGeometry(size, size, seg, seg).rotateX(-Math.PI / 2);
   const pos = geo.attributes.position;
   for (let i = 0; i < pos.count; i++) {
