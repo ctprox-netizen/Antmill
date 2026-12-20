@@ -321,7 +321,7 @@ export function startBattle(island: Island, army: Army, seed: number, boss = fal
     if (h.hurt) u.wounded = true;
     u.perks = new Set(h.perks);
     const def = heroDef(h.id);
-    if (def) { u.hk = def.key; u.merit = meritOf(h, rel(b, 'seal')); u.hReady = def.skill.cooldown * 0.35; }
+    if (def) { u.hk = def.key; u.merit = meritOf(h, rel(b, 'seal'), army.perk === 'command'); u.hReady = def.skill.cooldown * 0.35; }
     const body = heroBody(h.id);
     if (body) { u.hb = body; u.hp = u.maxHp *= body.hp; }
     if (rel(b, 'cloak')) u.hp = u.maxHp *= 1.15;

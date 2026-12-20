@@ -1,0 +1,104 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { hireBoard, heroOffer, makeCamp, meritOf, newArmy, settle, startPerk } from './army.ts';
+import { PERK_FX, RELIC_DROP, RUN_PERKS, RUN_PERK_LIST, UNITS, CAMPAIGN, type UnitKind } from './data.ts';
+import { EQUIPMENT } from './equipment.ts';
+import type { Place } from './route.ts';
+
+const village = (): Place => ({ type: 'village', origin: 'coast', field: null, stock: 0, lane: 0, next: [] });
+const won = (kills = 0, xp = new Map<number, number>()) => ({ won: true, kills: new Map([['skeleton' as UnitKind, kills]]), xp, heroKills: new Map(), fallen: [] as number[], fallenHeroes: [] as number[] });
+
+test('특전 11개: all ready, each with a name and a note; three are offered', () => {
+  assert.equal(RUN_PERK_LIST.length, 11);
+  for (const id of RUN_PERK_LIST) assert.ok(RUN_PERKS[id].ready && RUN_PERKS[id].name && RUN_PERKS[id].note, id);
+  assert.equal(PERK_FX.offered, 3);
+});
+
+test('노장의 경험: two first-tier recruits start a tier up; 대장장이 동행: a common piece to begin with', () => {
+  const army = newArmy(2, ['conscript', 'conscript', 'conscript', 'conscript'], 5);
+  startPerk(army, 'veterans');
+  assert.equal(army.soldiers.filter((s) => (UNITS[s.kind].tier ?? 1) === 2).length, 2);
+  assert.ok(army.soldiers.every((s) => s.xp === 0));
+  const b = newArmy(2, ['conscript'], 5);
+  startPerk(b, 'smith');
+  const gear = Object.entries(b.equipmentInventory ?? {});
+  assert.equal(gear.length, 1);
+  assert.equal(EQUIPMENT[gear[0][0] as keyof typeof EQUIPMENT].tier, 1);
+  const c = newArmy(2, ['conscript'], 5);
+  startPerk(c, 'prisoners');
+  assert.deepEqual(c.prisoners, []);
+});
+
+test('명성 높은 용병단: heroes stay at the inn more often', () => {
+  const empty = (perk?: 'renown') => {
+    let n = 0;
+    for (let seed = 1; seed <= 400; seed++) { const a = newArmy(2, ['conscript'], seed); if (perk) a.perk = perk; if (!heroOffer(a, village()).length) n++; }
+    return n / 400;
+  };
+  assert.ok(empty() > 0.32 && empty('renown') < 0.32, `${empty()} → ${empty('renown')}`);
+});
+
+test('고향의 지원: one more soldier for each people on the hiring board', () => {
+  let plain = 0, home = 0;
+  for (let seed = 1; seed <= 40; seed++) {
+    const a = newArmy(2, ['conscript'], seed), b = newArmy(2, ['conscript'], seed);
+    b.perk = 'homeland';
+    plain += hireBoard(a, village()).flat().filter(Boolean).length;
+    home += hireBoard(b, village()).flat().filter(Boolean).length;
+  }
+  assert.ok(home - plain >= 40 * 2, `${plain} → ${home}`);
+});
+
+test('숙련된 지휘관: merits come 30% sooner', () => {
+  const army = newArmy(2, ['conscript'], 3), h = army.heroes[0];
+  h.history = { battles: 3, kills: 0, survived: 0, falls: 0, bestIsland: 0 };
+  assert.equal(meritOf(h), 0);
+  assert.equal(meritOf(h, false, true), 0);
+  h.history.battles = 7;
+  assert.equal(meritOf(h), 1);
+  assert.equal(meritOf(h, false, true), 1);
+  h.history.battles = 8;
+  assert.equal(meritOf(h, false, true), 2, '8 battles × 1.3 reach the second step');
+  assert.equal(meritOf(h), 1);
+});
+
+test('노련한 교관단: more experience; 전리품 사냥꾼: more gold a kill', () => {
+  const a = newArmy(2, ['conscript'], 3), b = newArmy(2, ['conscript'], 3);
+  b.perk = 'drill';
+  const sa = a.soldiers[0], sb = b.soldiers[0];
+  settle(a, won(0, new Map([[sa.id, 50]])), false);
+  settle(b, won(0, new Map([[sb.id, 50]])), false);
+  assert.ok(sb.xp > sa.xp * 1.15, `${sa.xp} → ${sb.xp}`);
+  const c = newArmy(2, ['conscript'], 3), d = newArmy(2, ['conscript'], 3);
+  d.perk = 'plunder';
+  const gc = settle(c, won(12), false).gold, gd = settle(d, won(12), false).gold;
+  assert.equal(gd - gc, 12 * (PERK_FX.plunderGold - CAMPAIGN.goldPerKill));
+});
+
+test('야전 의무대: the camp heals half the wounded on average; a twice-fallen soldier sometimes lives', () => {
+  let healed = 0, total = 0;
+  for (let seed = 1; seed <= 200; seed++) {
+    const a = newArmy(2, ['conscript', 'conscript', 'conscript'], seed);
+    a.perk = 'medics';
+    for (const s of a.soldiers) s.hurt = true;
+    makeCamp(a, { type: 'camp', origin: null, field: null, stock: 1, lane: 0, next: [] }, 0);
+    healed += a.soldiers.filter((s) => !s.hurt).length; total += 3;
+  }
+  assert.ok(Math.abs(healed / total - PERK_FX.medicsHeal) < 0.07, String(healed / total));
+  let lived = 0;
+  for (let seed = 1; seed <= 300; seed++) {
+    const a = newArmy(2, ['conscript'], seed);
+    a.perk = 'medics';
+    const s = a.soldiers[0]; s.hurt = true;
+    settle(a, { ...won(), fallen: [s.id] }, false);
+    if (a.soldiers.includes(s)) lived++;
+  }
+  assert.ok(lived > 20 && lived < 75, String(lived));
+});
+
+test('전쟁 상인 연줄: four spoils to choose from after an elite', () => {
+  const army = newArmy(2, Array(6).fill('spearman'), 4);
+  army.perk = 'dealer';
+  settle(army, won(), false, true);
+  assert.equal(army.offer!.length, RELIC_DROP.eliteOffer + PERK_FX.dealerSpoils);
+});

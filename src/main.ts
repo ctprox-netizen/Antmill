@@ -2,16 +2,17 @@
 import qrcode from 'qrcode-generator';
 import { registerSW } from 'virtual:pwa-register';
 import { PATCH_NOTES } from './patchnotes';
-import { rewardMul, RUN_PERKS, RUN_PERK_LIST, PRISONER, type RunPerk, codexOriginOrder, codexRealmOrder, realmsForChapter, inlandRealm, BOSS_MOVES, isHouse, houseOf, bossKit, FOE_KIT, FOE_TREES, foePower, treeKind, foeRealm as kindRealm, type Realm, GENERAL, JARL, HERO_LOOKS, BATTLE, COUNTERS, SHORT, type GoalKind, type EliteKind, type BattleMode, CAMP, CAMPAIGN, HUTS, ELITES, EVENTS, FORMATIONS, FORMATION_LIST, FORMATION_KEYS, GOALS, GOAL, MODES, REP, type Formation, type Origin, FIELDS, FIELD_LIST, musterFor, foeTiers, lineup, HERO_LEVEL, FOES, ORIGINS, PEOPLES, capsAt, growthStep, PERKS, PERK_LEVELS, HERO_PERKS, PROMOTIONS, REALMS, RELICS, RELIC_DROP, RELIC_LIST, ROUTE, UNITS, MASTERY, finalKind, promoteCost, type Field, type Perk, type RelicId, type UnitKind } from './data.ts';
+import { rewardMul, PERK_FX, RUN_PERKS, RUN_PERK_LIST, PRISONER, type RunPerk, codexOriginOrder, codexRealmOrder, realmsForChapter, inlandRealm, BOSS_MOVES, isHouse, houseOf, bossKit, FOE_KIT, FOE_TREES, foePower, treeKind, foeRealm as kindRealm, type Realm, GENERAL, JARL, HERO_LOOKS, BATTLE, COUNTERS, SHORT, type GoalKind, type EliteKind, type BattleMode, CAMP, CAMPAIGN, HUTS, ELITES, EVENTS, FORMATIONS, FORMATION_LIST, FORMATION_KEYS, GOALS, GOAL, MODES, REP, type Formation, type Origin, FIELDS, FIELD_LIST, musterFor, foeTiers, lineup, HERO_LEVEL, FOES, ORIGINS, PEOPLES, capsAt, growthStep, PERKS, PERK_LEVELS, HERO_PERKS, PROMOTIONS, REALMS, RELICS, RELIC_DROP, RELIC_LIST, ROUTE, UNITS, MASTERY, finalKind, promoteCost, type Field, type Perk, type RelicId, type UnitKind } from './data.ts';
 import { makeContinentalBattlefield, makeIsland } from './island.ts';
 import {
   HERO_POOL, campaignWon, canHire, heroPower, heroesLeft, hire, joinHero, armyMerit, meritOf, heroOffer, hireHero, heroCapOf, heroCostOf, newArmy, nextChapter, promote, promotions, nextXp, randomBand, soldierLabel,
   rollStart, settle, capsOf, canChoose, makeCamp, meet, rankOf, repOf, type Army, type Hero, armyCap, choose, fits, hireCost, price, wares, EVENT_HIRE, eventHirePrice,
   SQUADS, squadOf, heroSquadOf, prisonerPromotions, prisonerSteps, promotePrisoner, nextSquad, nextHeroSquad, offeredFace, mustered, type Soldier, dismissSoldier, buyEquipment, equipEquipment, unequipEquipment,
   hireBoard, hireSlot, slotBlock, slotCost, slotOpen, enableDeveloperArmy, restoreDeveloperGold, goldText, developerChapter,
+  startPerk,
 } from './army.ts';
 import { RELIC_ART } from './relicArt.ts';
-import { HERO_DEFS, MERIT, heroDef, heroLook, lookColor, type HeroDef } from './heroes.ts';
+import { COMMON_HEROES, HERO_DEFS, MERIT, heroDef, heroLook, lookColor, type HeroDef } from './heroes.ts';
 import { EQUIPMENT, EQUIPMENT_LIST, EQUIPMENT_TIER_NAME, equipmentTierForRow, type EquipmentStats, type EquipmentId } from './equipment.ts';
 import { ICONS, PRIZE_ART, icon, iconAt, type IconName } from './icons.ts';
 import { rng } from './hex.ts';
@@ -1396,15 +1397,17 @@ function roll() {
 }
 $('reroll').onclick = () => roll();
 $('begin-back').onclick = () => { pendingStartCol = -1; showMap(); };
-/** 특전 선택: three slots, the first 포로 징집, the others still to come. Resolves to the perk chosen (null: none). */
+/** 특전 선택: three of the 특전 drawn at random (fixed by the run's seed). Resolves to the perk chosen (null: none). */
 function choosePerk(): Promise<RunPerk | null> {
+  const pool = RUN_PERK_LIST.filter((id) => RUN_PERKS[id].ready), r = rng(runSeed * 13 + 7), drawn: RunPerk[] = [];
+  while (drawn.length < Math.min(PERK_FX.offered, pool.length)) drawn.push(...pool.splice(Math.floor(r() * pool.length), 1));
   return new Promise((resolve) => {
     const overlay = el('div', { className: 'game-confirm-overlay run-perk-pick' });
     const dialog = el('section', { className: 'game-confirm-dialog run-perk-dialog', role: 'dialog', ariaModal: 'true', ariaLabel: '특전 선택' });
     let chosen: RunPerk | null = null;
     const done = (p: RunPerk | null) => { overlay.remove(); resolve(p); };
     const go = el('button', { type: 'button', className: 'primary game-confirm-accept', disabled: true, onclick: () => done(chosen) }, '특전 받고 출발');
-    const cards = RUN_PERK_LIST.map((id) => {
+    const cards = drawn.map((id) => {
       const d = RUN_PERKS[id];
       const c = el('button', { type: 'button', className: `run-perk-card${d.ready ? '' : ' locked'}`, disabled: !d.ready, 'aria-pressed': 'false', onclick: () => {
         chosen = id; go.disabled = false;
@@ -1419,13 +1422,31 @@ function choosePerk(): Promise<RunPerk | null> {
     overlay.append(dialog); document.body.append(overlay);
   });
 }
+/** 명성 높은 용병단: the drawn leader and two more of the common heroes; resolves to the one taken. */
+function chooseStartHero(drawn: number): Promise<number> {
+  const r = rng(runSeed * 29 + 11), others = COMMON_HEROES.filter((d) => d.id !== drawn).map((d) => d.id), ids = [drawn];
+  while (ids.length < PERK_FX.renownChoices && others.length) ids.push(...others.splice(Math.floor(r() * others.length), 1));
+  return new Promise((resolve) => {
+    const overlay = el('div', { className: 'game-confirm-overlay run-perk-pick' });
+    const dialog = el('section', { className: 'game-confirm-dialog run-perk-dialog', role: 'dialog', ariaModal: 'true', ariaLabel: '시작 장수 선택' });
+    const done = (id: number) => { overlay.remove(); resolve(id); };
+    dialog.append(confirmCrest('star', '✦'), el('small', { className: 'game-confirm-kicker' }, '명성 높은 용병단'), el('h2', {}, '시작 장수 선택'),
+      el('div', { className: 'hero-gallery start-heroes' }, ...ids.map((id) => {
+        const d = heroDef(id)!;
+        return el('button', { type: 'button', className: 'hero-card-c', title: `${d.name} · ${d.weapon}`, onclick: () => done(id) },
+          el('img', { src: portrait(d.kind, 0, 3.0, heroLook(id), 256), alt: '' }), el('b', {}, d.name), el('small', {}, d.passive.name));
+      })));
+    overlay.append(dialog); document.body.append(overlay);
+  });
+}
 $('go').onclick = async () => {
   if (pendingStartCol < 0) return;
   const dev = !!army.developerMode, route = army.route;
   const perk = !dev && perkEarned(localStorage) ? await choosePerk() : null;
   if (!dev && perkEarned(localStorage)) spendPerk(localStorage); // one run, whether a perk was taken or not
-  army = newArmy(draw.heroId, draw.kinds, runSeed, draw.face);
-  if (perk) { army.perk = perk; if (perk === 'prisoners') army.prisoners = []; }
+  const heroId = perk === 'renown' ? await chooseStartHero(draw.heroId) : draw.heroId; // 명성 높은 용병단: pick the leader from three
+  army = newArmy(heroId, draw.kinds, runSeed, heroId === draw.heroId ? draw.face : undefined);
+  if (perk) startPerk(army, perk);
   if (dev) { enableDeveloperArmy(army); army.route = route; }
   else beginHistory(army);
   const first = pendingStartCol, row = pendingStartRow;
@@ -1645,7 +1666,7 @@ function drawMap() {
         model.onclick = (event: MouseEvent) => { event.stopPropagation(); foeCard(host, kind, count, model); };
         models.append(model);
       }
-      $('map-gold').replaceChildren(nameplate, models);
+      $('map-gold').replaceChildren(nameplate, models, ...scouted(p));
       if (!reachable && !(current && isCombatPlace(p) && !p.cleared)) $('map-gold').append(el('span', { className: 'map-locked-note' }, '아직 갈 수 없는 곳'));
       placePop(g);
     };
@@ -1672,6 +1693,24 @@ function drawMap() {
   }));
   $('route').replaceChildren(svg);
   route.onclick = (e) => { if (!(e.target as Element).closest('.place')) closePop(); };
+}
+/** 지도 제작자: what a place off the battle path holds, told before the army goes there. */
+function scouted(p: Place): Node[] {
+  if (army.perk !== 'mapmaker' || p.cleared) return [];
+  const line = (label: string, ...rest: (Node | string)[]) => el('div', { className: 'map-scout' }, el('b', {}, label), ...rest);
+  if (p.type === 'village') {
+    const heroes = heroOffer(army, p), wares = p.equipmentWares ?? [];
+    return [
+      line('여관', ...(heroes.length ? heroes.map((id) => el('span', { className: 'scout-hero', title: heroDef(id)!.name }, el('img', { src: portrait(heroDef(id)!.kind, 0, 2.4, heroLook(id)), alt: '' }), heroDef(id)!.name)) : ['머무는 장수 없음'])),
+      line('장비', wares.length ? wares.map((id) => EQUIPMENT[id].name).join(', ') : '없음'),
+    ];
+  }
+  if (p.type === 'event' && p.event) {
+    if (p.event === 'merchant' || p.event === 'ruins') return [line(p.event === 'merchant' ? '유물' : '남은 유물', wares(army, p).map((r) => RELICS[r].name).join(', '))];
+    return [line('선택지', EVENTS[p.event].options.join(' / '))];
+  }
+  if (p.type === 'camp') return [line('야영지', `훈련 또는 보급, 부상 회복 ${Math.round(CAMP.healChance * 100)}%`)];
+  return [];
 }
 /** The tapped place's card sits beside its coin, on the side with more room, kept inside the screen. */
 function placePop(g: Element) {
@@ -1739,11 +1778,23 @@ const repLine = (o: Origin) => {
 };
 const repText = (o: Origin) => `${people(o)} ${REP.names[rankOf(army, o)]}`;
 function ensureVillageEquipmentStock(v: Place) {
- if (v.equipmentWares) { if (v.equipmentWares.length > ROUTE.villageWares) { v.equipmentWares = v.equipmentWares.slice(0, ROUTE.villageWares); keep('here'); } return; }
+ const pool0 = EQUIPMENT_LIST.filter((id) => EQUIPMENT[id].tier <= equipmentTierForRow(army.route.row));
+ if (v.equipmentWares) {
+  if (v.equipmentWares.length > ROUTE.villageWares && !v.extraWare) { v.equipmentWares = v.equipmentWares.slice(0, ROUTE.villageWares); keep('here'); }
+  // 대장장이 동행: one more piece on the stall, once per village (what is bought is not put back)
+  if (army.perk === 'smith' && !v.extraWare) {
+   v.extraWare = true;
+   const left = pool0.filter((id) => !v.equipmentWares!.includes(id));
+   if (left.length) v.equipmentWares.push(left[Math.floor(army.rand() * left.length)]);
+   keep('here');
+  }
+  return;
+ }
  const pool = EQUIPMENT_LIST.filter((id) => EQUIPMENT[id].tier <= equipmentTierForRow(army.route.row));
  v.equipmentWares = [];
  while (v.equipmentWares.length < Math.min(ROUTE.villageWares, pool.length)) { const id = pool[Math.floor(army.rand() * pool.length)]; if (!v.equipmentWares.includes(id)) v.equipmentWares.push(id); }
  keep('here');
+ if (army.perk === 'smith') ensureVillageEquipmentStock(v); // and the smith's extra piece
 }
 function showVillage(v: Place) {
   document.getElementById('village-shop-btn')?.remove(); document.getElementById('village-tree-btn')?.remove();

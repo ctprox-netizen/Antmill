@@ -918,13 +918,45 @@ export const CAPTAIN = { power: 2 }; // health and damage, on top of tier 3
 /** Quiet places on the route: a camp (pick one of two) and chance meetings (one of a few, two choices each). */
 export const CAMP = { drillXp: 25, forageGold: 50, healChance: 0.3 };
 
-/** 특전: one chosen at the start of a run, earned by clearing chapter 1 in an earlier run (one use each time it is earned). */
-export type RunPerk = 'prisoners' | 'perk2' | 'perk3';
+/** 특전: earned by clearing chapter 1 in an earlier run (one use each time it is earned). At the next start three of them,
+ *  drawn at random, are offered and one is taken. None asks anything back; each is about as big as 포로 징집. */
+export type RunPerk = 'prisoners' | 'renown' | 'command' | 'drill' | 'veterans' | 'homeland' | 'medics' | 'plunder' | 'smith' | 'dealer' | 'mapmaker';
 export const RUN_PERKS: Record<RunPerk, { name: string; icon: string; note: string; ready: boolean; art?: string }> = {
   prisoners: { name: '포로 징집', icon: '⛓', ready: true, art: 'perks/prisoners.webp',
     note: '포로 부대 사용 가능\n적 처치 시 5% 확률로 포로 획득' },
-  perk2: { name: '준비 중', icon: '?', ready: false, note: '다음 업데이트에 추가될 특전' },
-  perk3: { name: '준비 중', icon: '?', ready: false, note: '다음 업데이트에 추가될 특전' },
+  renown: { name: '명성 높은 용병단', icon: '⚜', ready: true, art: 'perks/renown.webp',
+    note: '시작 장수를 공용 장수 3명 중에서 선택\n여관에 장수가 머물 확률 증가' },
+  command: { name: '숙련된 지휘관', icon: '✪', ready: true,
+    note: '장수 공훈이 30% 빨리 쌓임' },
+  drill: { name: '노련한 교관단', icon: '⚔', ready: true, art: 'perks/drill.webp',
+    note: '병사가 얻는 경험치 +18%\n(승급·숙련이 약 15% 빨라짐)' },
+  veterans: { name: '노장의 경험', icon: '⛨', ready: true, art: 'perks/veterans.webp',
+    note: '원정 시작 시 1티어 병사 2명이 2티어로 승급' },
+  homeland: { name: '고향의 지원', icon: '⌂', ready: true,
+    note: '마을 고용판의 출신마다 병사 +1명' },
+  medics: { name: '야전 의무대', icon: '✚', ready: true, art: 'perks/medics.webp',
+    note: '야영지 부상 회복 확률 30% → 50%\n부상병이 다시 쓰러져도 15% 확률로 살아남음' },
+  plunder: { name: '전리품 사냥꾼', icon: '¤', ready: true,
+    note: '적 처치 금 4 → 5' },
+  smith: { name: '대장장이 동행', icon: '⚒', ready: true, art: 'perks/smith.webp',
+    note: '마을 장비 진열 2 → 3개\n원정 시작 시 일반 장비 1개' },
+  dealer: { name: '전쟁 상인 연줄', icon: '♜', ready: true, art: 'perks/dealer.webp',
+    note: '정예 전리품 선택지 3 → 4개\n행상인 유물 진열 +1' },
+  mapmaker: { name: '지도 제작자', icon: '✎', ready: true, art: 'perks/mapmaker.webp',
+    note: '지도에서 사건·야영·마을 칸의 내용을 미리 확인\n마을의 여관 장수와 장비도 미리 보임' },
+};
+/** What each 특전 changes, in one place. */
+export const PERK_FX = {
+  renownChoices: 3, renownOffer: [0.25, 0.6, 0.15],
+  commandMerit: 1.3,
+  drillXp: 1.18,
+  veterans: 2,
+  homeland: 1,
+  medicsHeal: 0.5, medicsSurvive: 0.15,
+  plunderGold: 5,
+  smithWares: 3,
+  dealerSpoils: 1, dealerWares: 1,
+  offered: 3, // how many 특전 are drawn for the pick
 };
 export const RUN_PERK_LIST = Object.keys(RUN_PERKS) as RunPerk[];
 /** 용병 계약서: how far from the army the sellsword goes after a foe, and how far it lets the army get before it walks back. */

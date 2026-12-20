@@ -1,9 +1,9 @@
 // The player's army between battles: soldiers, heroes, promotions, hiring, who died.
-import { realmsForChapter, rewardMul, CAMP, CAMPAIGN, GOAL, HUTS, REP, type Formation, type EventId, HIRE, ORIGINS, PEOPLES, isHouse, houseOf, capsAt, PROMOTIONS, RELICS, RELIC_DROP, RELIC_LIST, UNITS, MASTERY, finalKind, promoteCost, promoteXp, type GoalKind, type HeroKind, type Origin, type Realm, type Perk, type RelicFit, type RelicId, type RelicTier, type UnitKind, type RunPerk, PRISONER, FOE_TREES, foeLine, foeTierOf } from './data.ts';
+import { realmsForChapter, rewardMul, PERK_FX, CAMP, CAMPAIGN, GOAL, HUTS, REP, type Formation, type EventId, HIRE, ORIGINS, PEOPLES, isHouse, houseOf, capsAt, PROMOTIONS, RELICS, RELIC_DROP, RELIC_LIST, UNITS, MASTERY, finalKind, promoteCost, promoteXp, type GoalKind, type HeroKind, type Origin, type Realm, type Perk, type RelicFit, type RelicId, type RelicTier, type UnitKind, type RunPerk, PRISONER, FOE_TREES, foeLine, foeTierOf } from './data.ts';
 const BOSS_KINDS_ALL = new Set<UnitKind>(Object.values(FOE_TREES).map((t) => t.boss));
 import { rng } from './hex.ts';
 import { HERO_FX, fx, heroLook, COMMON_HEROES, HERO_CHAPTER_UP, HERO_DEFS, HERO_OFFER, MERIT, heroCap, heroDef, heroHireCost } from './heroes.ts';
-import { EQUIPMENT, equipmentTierForRow, rollEquipmentReward, type EquipmentId } from './equipment.ts';
+import { EQUIPMENT, EQUIPMENT_LIST, equipmentTierForRow, rollEquipmentReward, type EquipmentId } from './equipment.ts';
 import { finished, makeRoute, realmOf, type HireSlot, type Place, type Route } from './route.ts';
 
 export interface SoldierHistory { battles: number; kills: number; survived: number; falls: number; bestIsland: number; wounds?: number; recoveries?: number }
@@ -74,11 +74,11 @@ export function rollStart(rand: () => number): { heroId: number; kinds: UnitKind
 
 /** Health and damage multiplier from a hero's level. */
 /** 공훈 단계 0..2: 출전 전투 수나 처치 수가 기준에 닿으면 오른다 (기사단 인장이 있으면 40% 빨리). */
-export function meritOf(h: Hero, seal = false): 0 | 1 | 2 {
-  const m = seal ? MERIT.sealMul : 1, b = (h.history?.battles ?? 0) * m, k = (h.history?.kills ?? 0) * m;
+export function meritOf(h: Hero, seal = false, command = false): 0 | 1 | 2 {
+  const m = (seal ? MERIT.sealMul : 1) * (command ? PERK_FX.commandMerit : 1), b = (h.history?.battles ?? 0) * m, k = (h.history?.kills ?? 0) * m;
   return b >= MERIT.battles[1] || k >= MERIT.kills[1] ? 2 : b >= MERIT.battles[0] || k >= MERIT.kills[0] ? 1 : 0;
 }
-export const armyMerit = (army: Army, h: Hero) => meritOf(h, owns(army, 'seal'));
+export const armyMerit = (army: Army, h: Hero) => meritOf(h, owns(army, 'seal'), army.perk === 'command');
 
 /** Health and damage multiplier: every hero starts at its kind's full strength, and grows with each chapter. */
 export const heroPower = (_h: Hero, chapter = 1) => 1 + HERO_CHAPTER_UP * (Math.max(1, chapter) - 1);
@@ -90,16 +90,23 @@ export const heroesLeft = (army: Army) => HERO_POOL.filter((h) => !army.heroes.s
 /** The heroes a village offers: drawn once from the common heroes and those of the village's realm, none already with the army. */
 export function heroOffer(army: Army, village: Place): number[] {
   if (village.heroes) return village.heroes.filter((id) => !army.heroes.some((h) => h.id === id));
-  const r = rng(army.seed * 53 + army.route.chapter * 977 + army.route.row * 31 + army.route.col * 7 + 3);
-  const roll = r();
+  // seeded by where the village stands, so 지도 제작자 can show who is staying there before the army arrives
+  const at = placeAt(army, village);
+  const r = rng(army.seed * 53 + army.route.chapter * 977 + at.row * 31 + at.col * 7 + 3);
+  const roll = r(), odds = army.perk === 'renown' ? PERK_FX.renownOffer : HERO_OFFER;
   let n = 0;
-  for (let acc = 0; n < HERO_OFFER.length; n++) { acc += HERO_OFFER[n]; if (roll < acc) break; }
+  for (let acc = 0; n < odds.length; n++) { acc += odds[n]; if (roll < acc) break; }
   const realm = realmOf(army.route);
   const pool = HERO_DEFS.filter((d) => (d.region === null || d.region === realm) && !army.heroes.some((h) => h.id === d.id)).map((d) => d.id);
   const picked: number[] = [];
   while (picked.length < n && pool.length) picked.push(...pool.splice(Math.floor(r() * pool.length), 1));
   village.heroes = picked;
   return picked;
+}
+/** Where a place stands on the route (its row and column), or the army's own spot if it is not found. */
+function placeAt(army: Army, place: Place) {
+  for (let row = 0; row < army.route.rows.length; row++) { const col = army.route.rows[row].indexOf(place); if (col >= 0) return { row, col }; }
+  return { row: army.route.row, col: army.route.col };
 }
 export const heroCapOf = (army: Army) => heroCap(army.route.chapter);
 export const heroCostOf = (army: Army) => heroHireCost(army.route.chapter);
@@ -184,6 +191,7 @@ export function hireBoard(army: Army, village: Place): (HireSlot | null)[][] {
     while (i < room.length - 1 && (x -= room[i]) > 0) i++;
     count[i]++;
   }
+  if (army.perk === 'homeland') for (let i = 0; i < count.length; i++) count[i] = Math.min(HIRE.cols, count[i] + PERK_FX.homeland); // 고향의 지원
   // the village's own people always offer the most: strictly more than either other people
   const home = Math.max(0, PEOPLES.indexOf(village.origin ?? 'coast'));
   for (let guard = 0; guard < 40; guard++) {
@@ -261,13 +269,13 @@ export function makeCamp(army: Army, place: Place, choice: 0 | 1): string {
   const more = owns(army, 'marchMap') ? 1.5 : 1;
   const xp = Math.round(CAMP.drillXp * more), gold = Math.round(CAMP.forageGold * more * rewardMul(army.route.chapter));
   // Rest at camp: each wounded soldier or hero has an independent 30% chance to recover.
-  const recovered: string[] = [];
+  const recovered: string[] = [], heal = army.perk === 'medics' ? PERK_FX.medicsHeal : CAMP.healChance; // 야전 의무대
   for (const unit of [...army.soldiers, ...army.heroes]) {
-    if (!unit.hurt || army.rand() >= CAMP.healChance) continue;
+    if (!unit.hurt || army.rand() >= heal) continue;
     recoverUnit(unit);
     recovered.push('perks' in unit ? unit.name : soldierLabel(unit));
   }
-  const recovery = recovered.length ? ` · 회복(${Math.round(CAMP.healChance * 100)}%): ${recovered.join(', ')}` : ' · 회복된 부상자 없음';
+  const recovery = recovered.length ? ` · 회복(${Math.round(heal * 100)}%): ${recovered.join(', ')}` : ' · 회복된 부상자 없음';
   if (choice === 0) { for (const s of army.soldiers) s.xp += xp; return `병사 모두 경험치 +${xp}${recovery}`; }
   army.gold += gold;
   return `금 +${gold}${recovery}`;
@@ -456,7 +464,7 @@ export function offer(army: Army, n: number, odds: number[], fit = false): Relic
 
 /** What a merchant or the ruins hold: decided when first looked at, then kept with the place. */
 export function wares(army: Army, place: Place): RelicId[] {
-  if (!place.wares) place.wares = place.event === 'merchant' ? offer(army, RELIC_DROP.merchantWares, RELIC_DROP.merchantTiers) : offer(army, 1, RELIC_DROP.ruinsTiers);
+  if (!place.wares) place.wares = place.event === 'merchant' ? offer(army, RELIC_DROP.merchantWares + (army.perk === 'dealer' ? PERK_FX.dealerWares : 0), RELIC_DROP.merchantTiers) : offer(army, 1, RELIC_DROP.ruinsTiers);
   return place.wares;
 }
 
@@ -530,6 +538,27 @@ export function buyEquipment(army: Army, id: EquipmentId): boolean {
 export function equipEquipment(army: Army, soldierId: number, id: EquipmentId): boolean { const soldier=[...army.soldiers,...army.heroes].find(s=>s.id===soldierId); if(!soldier||equipmentCount(army,id)<1)return false; const stock=army.equipmentInventory??={}; stock[id]=(stock[id]??0)-1; if(stock[id]<=0)delete stock[id]; if(soldier.equipment)stock[soldier.equipment]=(stock[soldier.equipment]??0)+1; soldier.equipment=id; return true; }
 export function dismissSoldier(army: Army, id: number): boolean { const i=army.soldiers.findIndex(s=>s.id===id); if(i<0)return false; unequipEquipment(army,id); army.soldiers.splice(i,1); return true; }
 export function unequipEquipment(army: Army, soldierId: number): boolean { const soldier=[...army.soldiers,...army.heroes].find(s=>s.id===soldierId); if(!soldier?.equipment)return false; const stock=army.equipmentInventory??={}; stock[soldier.equipment]=(stock[soldier.equipment]??0)+1; delete soldier.equipment; return true; }
+/** What a 특전 gives the army at the very start of a run. */
+export function startPerk(army: Army, perk: RunPerk) {
+  army.perk = perk;
+  if (perk === 'prisoners') army.prisoners = [];
+  if (perk === 'veterans') { // 노장의 경험: two of the first-tier recruits already a step up
+    const raw = army.soldiers.filter((s) => (UNITS[s.kind].tier ?? 1) === 1 && (PROMOTIONS[s.kind] ?? []).length);
+    for (let k = 0; k < PERK_FX.veterans && raw.length; k++) {
+      const s = raw.splice(Math.floor(army.rand() * raw.length), 1)[0], ways = PROMOTIONS[s.kind]!;
+      const to = ways[Math.floor(army.rand() * ways.length)];
+      s.xp = promoteCost(s.kind, to);
+      promote(s, to);
+      s.xp = 0;
+    }
+  }
+  if (perk === 'smith') { // 대장장이 동행: a piece of common gear to begin with
+    const common = EQUIPMENT_LIST.filter((id) => EQUIPMENT[id].tier === 1);
+    const id = common[Math.floor(army.rand() * common.length)];
+    if (id) { const stock = army.equipmentInventory ??= {}; stock[id] = (stock[id] ?? 0) + 1; }
+  }
+}
+
 export function promote(s: Soldier, to: UnitKind) {
   if (!promotions(s).includes(to)) throw new Error(`${s.kind} cannot become ${to}`);
   s.xp -= promoteCost(s.kind, to);
@@ -672,7 +701,7 @@ export function settle(army: Army, res: BattleResult, boss: boolean, elite = fal
   const meritBefore = new Map(army.heroes.map((h) => [h.id, armyMerit(army, h)] as const));
   recordBattleHistory(army, res);
   const kills = [...res.kills.values(), ...res.heroKills.values()].reduce((a, b) => a + b, 0);
-  let gold = (res.won ? CAMPAIGN.goldWin + (owns(army, 'bell') ? RELIC_DROP.bellGold : 0) : 0) + kills * CAMPAIGN.goldPerKill;
+  let gold = (res.won ? CAMPAIGN.goldWin + (owns(army, 'bell') ? RELIC_DROP.bellGold : 0) : 0) + kills * (army.perk === 'plunder' ? PERK_FX.plunderGold : CAMPAIGN.goldPerKill); // 전리품 사냥꾼
   for (const h of army.heroes) if (res.won && heroDef(h.id)?.key === 'bern' && (res.heroKills.has(h.id) || res.fallenHeroes.includes(h.id))) gold += fx(HERO_FX.bern.gold, armyMerit(army, h) >= 1); // 이중 급료
   if (owns(army, 'contract')) gold -= RELIC_DROP.contractGold; // the sellsword is paid, win or lose
   // a goal island's own reward
@@ -684,19 +713,20 @@ export function settle(army: Army, res: BattleResult, boss: boolean, elite = fal
   if (res.won && elite && owns(army, 'ledger')) gold += RELIC_DROP.ledgerGold + (hasRoom(army) ? 0 : RELIC_DROP.ledgerNoRoom);
   army.gold = Math.max(0, army.gold + gold);
   const survivors = res.won ? [...res.xp.keys()].filter((id) => !res.fallen.includes(id)) : [];
+  const drill = army.perk === 'drill' ? PERK_FX.drillXp : 1; // 노련한 교관단
   for (const [id, xp] of res.xp) {
     const s = army.soldiers.find((x) => x.id === id);
-    if (s) s.xp += Math.round((xp + (survivors.includes(id) ? CAMPAIGN.survivorXp + holdXp : 0)) * (owns(army, 'journal') ? 1.2 : 1));
+    if (s) s.xp += Math.round((xp + (survivors.includes(id) ? CAMPAIGN.survivorXp + holdXp : 0)) * (owns(army, 'journal') ? 1.2 : 1) * drill);
   }
   // 대기: those left at camp still learn a little from an island won
   for (const p of army.prisoners ?? []) p.xp += PRISONER.battleXp; // 포로: the same few points after every fight, called in, left out or waiting alike
-  if (res.won) for (const s of army.soldiers) if (!res.xp.has(s.id)) s.xp += Math.round(CAMPAIGN.benchXp * (owns(army, 'journal') ? 1.2 : 1));
+  if (res.won) for (const s of army.soldiers) if (!res.xp.has(s.id)) s.xp += Math.round(CAMPAIGN.benchXp * (owns(army, 'journal') ? 1.2 : 1) * drill);
   // First fall: a 50% chance to be wounded, otherwise no lasting effect; a wounded soldier who falls again dies.
   // A wound incurred in this battle cannot heal immediately; only earlier wounds are eligible.
   const injured: string[] = [], dead: UnitKind[] = [], deadNames: string[] = [];
   for (const s of [...army.soldiers, ...(army.prisoners ?? [])]) {
     if (!res.fallen.includes(s.id)) continue;
-    if (s.hurt) {
+    if (s.hurt && !(army.perk === 'medics' && army.soldiers.includes(s) && army.rand() < PERK_FX.medicsSurvive)) { // 야전 의무대: now and then the twice-fallen pulls through, still hurt
       if (s.equipment) { const stock = army.equipmentInventory ??= {}; stock[s.equipment] = (stock[s.equipment] ?? 0) + 1; }
       const list = army.soldiers.includes(s) ? army.soldiers : army.prisoners!;
       list.splice(list.indexOf(s), 1);
@@ -756,7 +786,7 @@ export function settle(army: Army, res: BattleResult, boss: boolean, elite = fal
   // spoils: an elite's to choose from, now and then one from a plain island
   let found: RelicId | null = null;
   let foundEquipment: EquipmentId | null = null;
-  if (res.won && elite) army.offer = offer(army, RELIC_DROP.eliteOffer, army.route.row >= RELIC_DROP.lateRow ? RELIC_DROP.eliteTiersLate : RELIC_DROP.eliteTiers, true);
+  if (res.won && elite) army.offer = offer(army, RELIC_DROP.eliteOffer + (army.perk === 'dealer' ? PERK_FX.dealerSpoils : 0), army.route.row >= RELIC_DROP.lateRow ? RELIC_DROP.eliteTiersLate : RELIC_DROP.eliteTiers, true);
   else if (res.won && !boss && army.rand() < RELIC_DROP.battle + (goal === 'seal' ? GOAL.sealRelic : 0)) { found = draw(army, tierOf(army, RELIC_DROP.battleTiers)); if (found) take(army, found); }
   const equipmentReward = res.won ? rollEquipmentReward(army.rand, equipmentTierForRow(army.route.row), elite, boss) : null;
   if (equipmentReward) { foundEquipment = equipmentReward; const stock = army.equipmentInventory ??= {}; stock[foundEquipment] = (stock[foundEquipment] ?? 0) + 1; }
