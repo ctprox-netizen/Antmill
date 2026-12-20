@@ -327,10 +327,10 @@ test('the starting draw, and heroes level up from kills and wins', () => {
   const h = army.heroes[0];
   const win = (kills: number) => settle(army, { won: true, kills: new Map(), xp: new Map(), heroKills: new Map([[h.id, kills]]), fallen: [], fallenHeroes: [] }, false);
   for (let i = 1; i < MERIT.battles[0]; i++) assert.equal(win(1).levelUps.length, 0);
-  assert.deepEqual(win(1).levelUps, [h], 'merit 1 after four battles');
+  assert.deepEqual(win(1).levelUps, [h], 'merit 1 after eight battles');
   assert.equal(meritOf(h), 1);
   assert.equal(meritOf({ ...h, history: { battles: 0, kills: MERIT.kills[1], survived: 0, falls: 0, bestIsland: 0 } }), 2, 'or from kills alone');
-  assert.equal(meritOf({ ...h, history: { battles: 3, kills: 0, survived: 0, falls: 0, bestIsland: 0 } }, true), 1, 'the seal speeds it up');
+  assert.equal(meritOf({ ...h, history: { battles: 6, kills: 0, survived: 0, falls: 0, bestIsland: 0 } }, true), 1, 'the seal speeds it up');
   const b = startBattle(makeIsland(8), army, 8);
   assert.ok(Math.abs(b.units.find((u) => u.hero)!.maxHp - UNITS[h.kind].hp * heroPower(h) * HERO_BODY.barak.hp) < 1e-6, 'chapter 1: the kind at full strength, in its own build');
   army.route.chapter = 3;

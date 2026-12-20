@@ -1,7 +1,8 @@
 // 난이도 점검: node tools/difficulty-sim.ts (S=판 수, 기본 10). 대표 부대가 자동 전투(hunt)로 싸운 승률·전사율·남은 체력.
 // 유물·장비·플레이어 조작이 없어 절대값보다 변경 전후 비교와 장별 곡선 확인용.
 // Difficulty probe: representative armies per chapter step fight auto (hunt) battles; reports wins, losses, hp left.
-import { newArmy, joinHero, promote } from '../src/army.ts';
+import { newArmy, joinHero, promote, startPerk } from '../src/army.ts';
+import type { RunPerk } from '../src/data.ts';
 import { makeIsland } from '../src/island.ts';
 import { startBattle, step } from '../src/battle.ts';
 import { PROMOTIONS, promoteXp, musterFor, UNITS } from '../src/data.ts';
@@ -17,6 +18,9 @@ for (const [ch,row,realm] of cases) {
     const n = ch === 1 ? Math.min(musterFor(island.field, ch, row), 3 + Math.round(row * 0.6)) : musterFor(island.field, ch, row);
     const kinds = Array.from({length:n},(_,i)=>recruits[i%3]);
     const army = newArmy(1, kinds as any, seed);
+    const perk = process.env.PERK as RunPerk | undefined; // 특전 비교: PERK=command|veterans
+    if (perk === 'command') army.perk = 'command';
+    if (perk === 'veterans' && ch === 1) startPerk(army, 'veterans');
     const prog = ch===1 ? row/10*2 : ch===2 ? 2+row/10 : 3;
     const heroes = Math.min(3, ch); // 장수 상한: 장마다 한 명씩
     for (const id of [2, 3].slice(0, heroes-1)) joinHero(army, id);
