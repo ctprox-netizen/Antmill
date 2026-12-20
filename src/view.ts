@@ -60,6 +60,7 @@ interface UnitView {
 const ALLY = new THREE.Color('#4f8fe6');
 const CLASH_GAP = 0.09; // seconds between two clash thumps
 const GOLD = new THREE.Color('#ffcf4a');
+const LEGION = new THREE.Color('#9fc4ff'); // 4장 대회전: the coalition's fighters, ours but not under command
 /** World height of one terrain level. Tile meshes are one unit tall; we squash them so hills don't hide the fight. */
 // The look: a small island of tall pale rock standing in a still, hazy sea, soft muted colours, figures in strong colour.
 
@@ -276,6 +277,8 @@ export class View {
   /** Turn the camera smoothly by an angle (the title screen's slow drift). */
   orbit(da: number) { this.yaw += da; this.yawTarget += da; }
   /** 4장's authored fields: the drawn ground ends in a square, so the camera never shows past it. */
+  /** Half the drawn ground, less a margin for raised ground (terrain(): 96 across, the ridge's 124). */
+  private groundEdge() { return this.b?.island.clash ? 60 : 46; }
   private walled() { return !!(this.b?.island.coastAssault || this.b?.island.clash); }
   /** How far the picture reaches from its centre over the ground, along world x and z, at a zoom (the camera turned as it is). */
   private reachAt(zoom: number) {
@@ -283,12 +286,11 @@ export class View {
     const c = Math.abs(Math.cos(this.yaw)), s = Math.abs(Math.sin(this.yaw));
     return { x: across * c + deep * s, z: across * s + deep * c };
   }
-  private static readonly GROUND_EDGE = 46; // half the continental terrain (96), less a margin for raised ground
-  private minZoom() { if (this.walled()) { const r = this.reachAt(1); return Math.max(0.40, Math.max(r.x, r.z) / View.GROUND_EDGE); } return BATTLE_MIN_ZOOM; }
+  private minZoom() { if (this.walled()) { const r = this.reachAt(1); return Math.max(0.40, Math.max(r.x, r.z) / this.groundEdge()); } return BATTLE_MIN_ZOOM; }
   /** Keep the focus where the picture stays on the drawn ground. */
   private keepOnGround() {
     if (!this.walled() || this.intro) return;
-    const r = this.reachAt(this.camera.zoom), lx = Math.max(0, View.GROUND_EDGE - r.x), lz = Math.max(0, View.GROUND_EDGE - r.z);
+    const r = this.reachAt(this.camera.zoom), lx = Math.max(0, this.groundEdge() - r.x), lz = Math.max(0, this.groundEdge() - r.z);
     this.focus.x = THREE.MathUtils.clamp(this.focus.x, -lx, lx); this.focus.z = THREE.MathUtils.clamp(this.focus.z, -lz, lz);
     if (this.glideTo) { this.glideTo.x = THREE.MathUtils.clamp(this.glideTo.x, -lx, lx); this.glideTo.z = THREE.MathUtils.clamp(this.glideTo.z, -lz, lz); }
   }
@@ -296,7 +298,7 @@ export class View {
 
   private glideTo: THREE.Vector3 | null = null;
   /** Bring the camera smoothly over a spot on the field (a squad called up twice). A drag takes over at once. */
-  lookAt(x: number, z: number) { this.glideTo = new THREE.Vector3(x, 0, z).clampLength(0, this.walled() ? 46 : 14); }
+  lookAt(x: number, z: number) { this.glideTo = new THREE.Vector3(x, 0, z).clampLength(0, this.walled() ? this.groundEdge() : 14); }
   /** Move the camera focus by a screen drag in pixels. */
   pan(dx: number, dy: number) {
     const perPx = (this.camera.right - this.camera.left) / this.camera.zoom / this.canvas.clientWidth;
@@ -581,6 +583,7 @@ export class View {
           }
         }
       }
+      if (b.clash) this.world.add(castleGate(b.island, b.clash.gate, b.clash.facing)); // 능선 대회전: the capital's gate at the ridge's top
       if (!b.island.coastAssault) return; // no ships, sea or water reflection on inland battlefields
     }
     if (b.realm !== 'dead' && !b.island.coastAssault) for (const t of b.island.graves) { // out at sea till a band comes in on it; the boats to burn are there from the start
@@ -1075,8 +1078,8 @@ diffuseColor *= texture2D(map, wuv);
         const sel = this.selected.has(u.id);
         // gold: a sellsword, or a soldier in line under the king's banner
         const gold = u.armyId === -1; // a sellsword
-        (v.ring.material as THREE.MeshBasicMaterial).color.copy(sel ? SELECTED : gold ? GOLD : ALLY);
-        (v.ring.material as THREE.MeshBasicMaterial).opacity = sel || u.hero ? 0.95 : 0.5;
+        (v.ring.material as THREE.MeshBasicMaterial).color.copy(sel ? SELECTED : gold ? GOLD : u.legion ? LEGION : ALLY);
+        (v.ring.material as THREE.MeshBasicMaterial).opacity = sel || u.hero ? 0.95 : u.legion ? 0.35 : 0.5;
       }
     }
 
@@ -2504,13 +2507,15 @@ function fortProp(island: Island, o: { x: number; z: number; kind: 'stakes' | 'c
 
 /** 진지 돌파: the defenders' banner on a tall pole at the heart of their position. */
 /** 4장 상륙지: the curtain wall across the forecourt behind the keep, and its great gate standing open, the road on into the city. */
-function castleGate(island: Island) {
-  const g = new THREE.Group(), z = -31.2;
+function castleGate(island: Island, at = { x: 0, z: -31.2 }, yaw = 0) {
+  const g = new THREE.Group(), z = 0; // built facing +z about its own centre, then set down at `at`, turned by `yaw`
+  g.position.set(at.x, 0, at.z); g.rotation.y = yaw;
+  const world = (lx: number, lz: number) => ({ x: at.x + lx * Math.cos(yaw) + lz * Math.sin(yaw), z: at.z - lx * Math.sin(yaw) + lz * Math.cos(yaw) });
   const stone = new THREE.MeshLambertMaterial({ color: '#7d7a72' }), stone2 = new THREE.MeshLambertMaterial({ color: '#6c6961' });
   const dark = new THREE.MeshBasicMaterial({ color: '#15110d' }), wood = new THREE.MeshLambertMaterial({ color: '#5b3e27' }), iron = new THREE.MeshLambertMaterial({ color: '#2b2a29' });
   const cloth = new THREE.MeshLambertMaterial({ color: '#1c1b1f', side: THREE.DoubleSide }), white = new THREE.MeshBasicMaterial({ color: '#d9d5c8', side: THREE.DoubleSide });
   let base = Infinity;
-  for (let x = -19; x <= 19; x += 1) base = Math.min(base, groundAt(island, x, z - 1), groundAt(island, x, z + 1));
+  for (let x = -19; x <= 19; x += 1) for (const dz of [-1, 1]) { const p = world(x, z + dz); base = Math.min(base, groundAt(island, p.x, p.z)); }
   base -= 0.4; // sunk a little, so no gap shows under it where the ground rolls
   const box = (w: number, h: number, d: number, x: number, y: number, zz: number, m: THREE.Material = stone) => {
     const mesh = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), m); mesh.position.set(x, base + y, zz); mesh.castShadow = mesh.receiveShadow = true; g.add(mesh); return mesh;
@@ -2666,7 +2671,7 @@ function groundPic(name: GroundPic) {
 
 function terrain(island: Island, realm: Realm = 'dead', preview = false) {
   const cold = realm === 'north';
-  const size = island.continental ? 96 : 34 * TILE, seg = preview ? 96 : island.continental ? 320 : Math.round(170 * TILE);
+  const size = island.clash ? 124 : island.continental ? 96 : 34 * TILE, seg = preview ? 96 : island.clash ? 400 : island.continental ? 320 : Math.round(170 * TILE); // 능선 대회전: a wider field, more ground round it
   const geo = new THREE.PlaneGeometry(size, size, seg, seg).rotateX(-Math.PI / 2);
   const pos = geo.attributes.position;
   for (let i = 0; i < pos.count; i++) {
@@ -2722,7 +2727,7 @@ function terrain(island: Island, realm: Realm = 'dead', preview = false) {
     if (island.field === 'town' && (!island.continental || tile?.road) && y > SEA_Y + 0.17) { const k = 0.75 + 0.03 * Math.sin(x * 5) * Math.sin(z * 5); c.lerp(cobble, k); toward(4, k); } // paved streets
     if (tile?.trail && y > SEA_Y + 0.17) { const k = tile.trail === 'paved' ? 0.72 : 0.58; c.lerp(tile.trail === 'paved' ? cobble : dirt, k); toward(tile.trail === 'paved' ? 4 : 1, k); } // 3장의 진입로: the trail or road a host comes in by
     if (onCliff(island, x, z) || (!island.continental && nrm.getY(i) < 0.75 && rampAt(island, x, z) === null)) { rockAt(y, x); toward(5, 1); } // cliffs and the shore wall; a ramp's slope stays grass
-    if (island.massif && (island.massif.has(key(fromWorld(x, z))) || y > SHORE + 2.3 * INLAND_LEVEL)) { rockAt(y, x); toward(5, 1); } // 내륙 맵의 모양: the rock walls that bound the field
+    if (island.massif && (island.massif.has(key(fromWorld(x, z))) || y > SHORE + 2.3 * (island.relief ?? INLAND_LEVEL))) { rockAt(y, x); toward(5, 1); } // 내륙 맵의 모양: the rock walls that bound the field
     if (bank(tile)) { c.lerp(sand, .55); toward(2, .8); } // 내륙 맵의 물가: a lake or river bank
     if (rampAt(island,x,z) !== null) { c.lerp(dirt,.42); toward(1,.4); } // climbable ramps have a worn-earth surface
     if (island.coastAssault && (tile?.beach || (!tile && y > SEA_Y - 0.3 && beachNear(x, z)))) { c.copy(sand).lerp(pebble, 0.35 + 0.3 * scrub); toward(2, 1); } // 상륙지: a shingle beach running down into the water, no rock wall
@@ -2788,7 +2793,7 @@ diffuseColor.rgb *= mix(vec3(1.0), painted, groundOn);`);
   }
   if (island.continental && !preview) {
     const mist = new Float32Array(pos.count);
-    for (let i = 0; i < pos.count; i++) mist[i] = island.coastAssault ? coastMist(pos.getX(i), pos.getZ(i)) : continentalMist(pos.getX(i), pos.getZ(i));
+    for (let i = 0; i < pos.count; i++) mist[i] = island.coastAssault ? coastMist(pos.getX(i), pos.getZ(i)) : island.clash ? clashMist(pos.getX(i), pos.getZ(i), island.gate) : continentalMist(pos.getX(i), pos.getZ(i));
     geo.setAttribute('boundaryMist', new THREE.BufferAttribute(mist, 1));
     const terrainShader = mat.onBeforeCompile;
     mat.onBeforeCompile = (sh, renderer) => {
@@ -2811,6 +2816,16 @@ diffuseColor.rgb *= mix(vec3(1.0), painted, groundOn);`);
 function seaOut(boat: { from: number }, k: number) { return boat.from * (1 - k) * (1 - 0.45 * k) / 1; }
 
 /** 4장 상륙지: the land past the field fades into mist behind the keep and along the flanks; the sea side stays clear. */
+/** 능선 대회전: mist past the field's own rounded outline, kept off the forecourt and the gatehouse at the ridge's top. */
+function clashMist(x: number, z: number, gate?: { x: number; z: number }) {
+  const r = z / (TILE * Math.sqrt(3)), c = x / (TILE * 2);
+  const e = Math.pow((c / 12.6) ** 4 + (r / 9.4) ** 4, 0.25); // as chapter4Clash's outline
+  const noise = .35 * Math.sin(x * .47 + z * .18) + .22 * Math.cos(z * .64 - x * .15);
+  let t = Math.max(0, Math.min(1, (e - 1.0 + noise * 0.04) / 0.16));
+  if (gate) { const d = Math.hypot(x - gate.x, z - gate.z); t *= Math.max(0, Math.min(1, (d - 14) / 10)); }
+  return t * t * (3 - 2 * t);
+}
+
 function coastMist(x: number, z: number) {
   const noise = .35 * Math.sin(x * .47 + z * .18) + .22 * Math.cos(z * .64 - x * .15);
   const d = Math.max((-37 - z) / 5, (Math.abs(x) - 25) / 5 - (z > 18 ? 0.6 : 0)) + noise * 0.4;

@@ -11,7 +11,7 @@ const VOL_KEY = 'isles-vol';
 export type VolumeKey = 'master' | 'music' | 'map' | 'ui' | 'battle';
 const VOL_DEFAULT: Record<VolumeKey, number> = { master: 1, music: 0.2, map: 0.2, ui: 1, battle: 1 };
 /** A realm's map theme, or 4장's own two: the crossing to the shore and the siege of the keep. */
-export type Track = Realm | 'crown' | 'crownSiege';
+export type Track = Realm | 'crown' | 'crownSiege' | 'crownClash';
 const MAP_TRACKS: Record<Track, string> = {
   dead: 'Cold Archipelago.mp3',
   north: 'Frozen fjord path.mp3',
@@ -22,6 +22,7 @@ const MAP_TRACKS: Record<Track, string> = {
   wolf: 'Gathering of the Horde.mp3',
   crown: 'The Conquest of the Tide.mp3',
   crownSiege: 'Siege of the Iron Keep.mp3',
+  crownClash: 'Clash Beneath the Crown.mp3', // 4장 능선 대회전
 };
 // Alpine Passes is -17.8 LUFS versus the former west track at -14.3 LUFS.
 // +2.9 dB brings them close while leaving peak headroom and preserving the shared music slider.

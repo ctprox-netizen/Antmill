@@ -8,7 +8,7 @@ export type PlaceType = 'battle' | 'elite' | 'village' | 'camp' | 'event' | 'goa
 // stock: recruits a village can still spare, or 1 while a camp's or meeting's choice is still to make
 /** One cell of a village's hiring board: who can be hired there; sold once taken. */
 export interface HireSlot { origin: Origin; kind: UnitKind; sold?: boolean }
-export interface Place { type: PlaceType; origin: Origin | null; field: Field | null; stock: number; lane: number; next: number[]; elite?: EliteKind; event?: EventId; goal?: GoalKind; mode?: BattleMode; wares?: RelicId[]; equipmentWares?: EquipmentId[]; cleared?: boolean; slots?: (HireSlot | null)[][]; heroes?: number[]; extraWare?: boolean; coastAssault?: true }
+export interface Place { type: PlaceType; origin: Origin | null; field: Field | null; stock: number; lane: number; next: number[]; elite?: EliteKind; event?: EventId; goal?: GoalKind; mode?: BattleMode; wares?: RelicId[]; equipmentWares?: EquipmentId[]; cleared?: boolean; slots?: (HireSlot | null)[][]; heroes?: number[]; extraWare?: boolean; coastAssault?: true; clash?: true; stub?: true }
 // rows[r]: the places of step r, top to bottom; row -1: not started; trail: the column picked at each step so far
 export interface Route { chapter: number; rows: Place[][]; row: number; col: number; trail: number[]; realm?: Realm; tentative?: number; developerReturn?: { row: number; col: number; trail: number[] } } // tentative: a fight chosen but not yet begun (the column left from), still to be taken back // realm: missing in old saves = the dead
 
@@ -38,8 +38,19 @@ export const drawRealm = (seed: number, chapter: number): Realm => {
 
 const ORIGIN_LIST: Origin[] = ['coast', 'mountain', 'forest'];
 
+/** 4장's road past the coast: the second place still to be made (passed straight through), then the ridge battle before the gate.
+ *  A run saved with the coast alone has the rest added; what it has done there stays. */
+export function extendChapter4(route: Route): Route {
+  if (route.chapter !== 4 || route.rows.length > 1 || !route.rows[0]?.[0]?.coastAssault) return route;
+  const mid = (ROUTE.lanes - 1) / 2;
+  route.rows[0][0].next = [0];
+  route.rows.push([{ type: 'camp', origin: null, field: null, stock: 0, lane: mid, next: [0], stub: true }]);
+  route.rows.push([{ type: 'battle', origin: null, field: 'plain', stock: 0, lane: mid, next: [], clash: true }]);
+  return route;
+}
+
 export function makeRoute(seed: number, chapter: number, selectedRealm?: Realm): Route {
-  if (chapter === 4) return { chapter, rows: [[{ type: 'battle', origin: null, field: 'coast', stock: 0, lane: (ROUTE.lanes - 1)/2, next: [], coastAssault: true }]], row: -1, col: 0, trail: [], realm: 'west' };
+  if (chapter === 4) return extendChapter4({ chapter, rows: [[{ type: 'battle', origin: null, field: 'coast', stock: 0, lane: (ROUTE.lanes - 1)/2, next: [], coastAssault: true }]], row: -1, col: 0, trail: [], realm: 'west' });
   const rand = rng(seed * 7919 + chapter), realm = chapter === 1 ? 'dead' : selectedRealm && realmsForChapter(chapter).includes(selectedRealm) ? selectedRealm : drawRealm(seed, chapter);
   const EVENT_LIST = REALM_EVENTS[realm], ELITE_LIST = REALM_ELITES[realm];
   const steps = ROUTE.rows - 1; // the last row is the general alone

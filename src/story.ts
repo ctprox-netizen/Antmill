@@ -6,7 +6,10 @@ export interface Scene { img: string; text: string }
 
 /** The scenes per realm, in order. img is a file in public/assets/story/. */
 // The chapter-3 stories: 백십자, 황금사자, 푸른늑대.
-export const STORIES: Record<Realm | 'lion' | 'wolf' | 'crown', Scene[]> = {
+export const STORIES: Record<Realm | 'lion' | 'wolf' | 'crown' | 'clash', Scene[]> = {
+  clash: [ // 4장 3번 노드: the ridge before the gate
+    { img: 'crown-clash.webp', text: '왕도로 오르는 긴 능선 위에서 연합군과 검은왕관이 맞붙었다.\n그 난전을 뚫고 성문까지 가야 한다.' },
+  ],
   dead: [
     { img: 'dead-1.webp', text: '왕국은 긴 전쟁 끝에 무너졌다.\n왕의 깃발은 떨어졌고, 병사들은 뿔뿔이 흩어졌다.' },
     { img: 'dead-2.webp', text: '우리는 폐허 속에서 살아남은 병사들이었다.\n섬길 왕도, 돌아갈 고향도 없이 하나의 깃발 아래 다시 모였다.' },
@@ -49,7 +52,7 @@ export const STORIES: Record<Realm | 'lion' | 'wolf' | 'crown', Scene[]> = {
   ],
 };
 
-export function playStory(realm: Realm | 'crown'): Promise<void> {
+export function playStory(realm: Realm | 'crown' | 'clash'): Promise<void> {
   const scenes = STORIES[realm] ?? [];
   if (!scenes.length) return Promise.resolve();
   const base = import.meta.env.BASE_URL;

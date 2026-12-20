@@ -45,7 +45,7 @@ export function groundAt(island: Island, x: number, z: number, on?: Tile) {
     w += k;
   }
   const v = sum / w;
-  if (island.continental) return SHORE + v * INLAND_LEVEL + .10 * Math.sin(x*.23+island.seed) * Math.cos(z*.21);
+  if (island.continental) return SHORE + v * (island.relief ?? INLAND_LEVEL) + .10 * Math.sin(x*.23+island.seed) * Math.cos(z*.21);
   return v * LEVEL + SHORE * smoothstep(v, -0.35, -0.05); // land stands up out of the sea in a low wall
 }
 
