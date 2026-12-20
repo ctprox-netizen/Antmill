@@ -99,7 +99,8 @@ export interface Unit {
   hk?: HeroKey; merit?: number; hReady?: number; hb?: HeroBody; // hb: the hero's own build (HERO_BODY)
   houndsOut?: boolean; // 사냥개 조련사: its hounds are already loose
   lassoAt?: number; // 올가미 기수: when its next throw is ready
-  orbitT?: number; // 적 궁기병: seconds spent riding round its mark so far
+  arrows?: number; // 궁기병: arrows left in the quiver
+  restock?: number; // 궁기병: when the next arrow is taken back into the quiver, away from the fight
   sunderUntil?: number; // 갑옷 쪼개기: 기욤에게 맞은 갑옷이 벌어져 있는 동안 방어력이 깎인다
   hDef?: number; hTake?: number; hPace?: number; hMove?: number; hEva?: number; // recomputed each step by heroField
   hGuardUntil?: number; hGuardCut?: number; // 방패 함성·도발 일격·철벽: blows taken are cut till then
@@ -1118,7 +1119,7 @@ function addUnit(b: Battle, side: Unit['side'], kind: UnitKind, tile: Tile, hero
   const u: Unit = {
     id: b.nextId++, side, kind, hero, armyId, hp: st.hp * power * (1 + (gear?.hp ?? 0)) + (gear?.hpFlat ?? 0), maxHp: st.hp * power * (1 + (gear?.hp ?? 0)) + (gear?.hpFlat ?? 0), x: c.x, z: c.z, tile, post: null,
     march: false, foe: null, think: 0, cd: 0, stun: 0, rising: 0, charged: false, fallen: false, kills: 0, near: 0, power: power * (1 + (gear?.dmg ?? 0)), tier: 0, facing: 0, route: null,
-    ammo: st.ammo, equipment, gearDef: gear?.def, gearSpeed: gear?.speed, gearCooldown: gear?.cooldown, gearPierce: gear?.pierce, gearShield: gear?.shield, gearEva: gear?.eva, gearHpFlat: gear?.hpFlat, gearDmgFlat: gear?.dmgFlat, gearSpeedFlat: gear?.speedFlat, gearCooldownFlat: gear?.cooldownFlat,
+    ammo: st.ammo, arrows: st.quiver, equipment, gearDef: gear?.def, gearSpeed: gear?.speed, gearCooldown: gear?.cooldown, gearPierce: gear?.pierce, gearShield: gear?.shield, gearEva: gear?.eva, gearHpFlat: gear?.hpFlat, gearDmgFlat: gear?.dmgFlat, gearSpeedFlat: gear?.speedFlat, gearCooldownFlat: gear?.cooldownFlat,
   };
   b.units.push(u);
   return u;
@@ -1320,7 +1321,7 @@ export function stop(b: Battle, ids: number[]) {
 
 /** 위치 사수: on, those allies stay on their posts and only strike what comes into reach; off, they fight as before. */
 /** A shooter waits for orders where it was put; a thrower with nothing left to throw goes in like any fighter. */
-const keepsRange = (u: Unit) => !!UNITS[u.kind].ranged && (!u.citadelSword || u.citadelSwap?.toSword === false) && !(UNITS[u.kind].ammo !== undefined && (u.ammo ?? 0) <= 0);
+const keepsRange = (u: Unit) => !!UNITS[u.kind].ranged && (!u.citadelSword || u.citadelSwap?.toSword === false) && !(UNITS[u.kind].ammo !== undefined && (u.ammo ?? 0) <= 0) && !(UNITS[u.kind].quiver !== undefined && (u.arrows ?? 0) <= 0);
 
 export function holdGround(b: Battle, ids: number[], on: boolean) {
   for (const u of b.units) {
@@ -1960,6 +1961,12 @@ function act(b: Battle, u: Unit, dt: number) {
   u.cd -= dt;
   u.think -= dt;
   const citadelNear = citadelWeapon(b, u);
+  const quiver = UNITS[u.kind].quiver;
+  if (quiver !== undefined && (u.arrows ?? 0) < quiver) { // 화살통: away from the fight it fills the quiver again, an arrow at a time
+    const near = nearestActiveEnemy(b, u);
+    if (near && d2(u, near) < QUIVER.calm) u.restock = b.t + QUIVER.every;
+    else if (b.t >= (u.restock ??= b.t + QUIVER.every)) { u.arrows = (u.arrows ?? 0) + 1; u.restock = b.t + QUIVER.every; }
+  }
   if (u.star && u.ammo !== undefined && u.ammo > 0 && u.ammo < UNITS[u.kind].ammo! + MASTERY.ammo && b.t >= (u.refill ?? 0)) { if (u.refill !== undefined) u.ammo++; u.refill = b.t + MASTERY.refill; } // 숙련: picks its javelins back up
   if (u.flee) { // a broken raider runs for its boat; there it is gone
     if (u.wheelPhase) endEnemyWheel(b,u,true);
@@ -2028,16 +2035,17 @@ function act(b: Battle, u: Unit, dt: number) {
   // A drawn sword fights the nearest close threat; explicit attack and move orders still take priority.
   if (citadelNear && (u.citadelSword || u.citadelSwap?.toSword) && !u.target && !(u.march && !u.amove)) u.foe = citadelNear;
 
-  if (UNITS[u.kind].mounted && UNITS[u.kind].ranged && !u.home && !u.hold && !u.march && (u.side === 'enemy' || b.hunt || u.prisoner) && (u.side !== 'enemy' || (u.orbitT ?? 0) < HORSE_BOW.orbitFor)) {
+  if (UNITS[u.kind].mounted && UNITS[u.kind].ranged && !u.home && !u.hold && !u.march && (u.side === 'enemy' || b.hunt || u.prisoner) && (u.arrows ?? 1) > 0) {
     const near = nearestActiveEnemy(b,u);
+    // 궁기병: rides round its mark and shoots while the quiver holds; cornered up close it draws its sabre, and with the quiver empty it rides in to fight
     if (near) {
-      if (u.side === 'enemy') u.orbitT = (u.orbitT ?? 0) + dt; // 궁기병: the horses tire; after a while it stands and shoots where it is, and can be caught
       u.foe=near; const d=d2(u,near), range=bowReach(u,near), dx=(u.x-near.x)/(d||1), dz=(u.z-near.z)/(d||1);
       const desired=range*.82, radial=Math.max(-1,Math.min(1,(desired-d)/1.5));
       const side=u.kiteDir??1; const aim={x:u.x+(dx*radial-dz*side*.65)*2.2,z:u.z+(dz*radial+dx*side*.65)*2.2};
       const alt={x:u.x+(dx*radial+dz*side*.65)*2.2,z:u.z+(dz*radial-dx*side*.65)*2.2};
       const valid=(p:{x:number;z:number})=>{const t=tileAt(b,p.x,p.z);return !!t&&!t.wall&&Math.abs(t.h-u.tile.h)<=1;};
       if(valid(aim))moveTo(b,u,aim,dt); else if(valid(alt)){u.kiteDir=-side;moveTo(b,u,alt,dt);} else if(d>range)moveTo(b,u,near,dt);
+      else if(!shooting(u,near)){if(inReach(u,near,b))strike(b,u,near);return;} // cornered with a foe at its side: the sabre
       if(d>=Math.min(3,range*.48)&&inReach(u,near,b))strike(b,u,near);
       return;
     }
@@ -2340,6 +2348,7 @@ function shooting(u: Unit, o: Unit | null) {
   if (!st.ranged) return false;
   if (hasSwordSwap(u.kind)) return !u.citadelSword && (st.ammo === undefined || (u.ammo ?? 0) > 0);
   if (st.ammo !== undefined && (u.ammo ?? 0) <= 0) return false;
+  if (st.quiver !== undefined && (u.arrows ?? 0) <= 0) return false; // the quiver is empty: the sabre
   return !(o && st.closeIn && d2(u, o) < st.closeIn);
 }
 
@@ -2913,6 +2922,7 @@ function strike(b: Battle, u: Unit, o: Unit) {
   const shotEvent: Extract<BattleEvent, { type: 'shoot' }> | null = shoot ? { type: 'shoot', id: u.id, target: o.id, ...(flame ? { fire: true } : {}) } : null;
   b.events.push(shotEvent ?? { type: 'attack', id: u.id, target: o.id, ...(mountedImpact ? {charge: true} : {}) });
   if (shoot && u.ammo !== undefined) u.ammo = Math.max(0, u.ammo - 1);
+  if (shoot && u.arrows !== undefined) u.arrows = Math.max(0, u.arrows - 1); // 화살통: one draw, one arrow (a double draw too)
   let dmg = (u.power * blow.dmg * (u.hb?.dmg ?? 1) + (u.gearDmgFlat ?? 0)) * (1 + Math.max(0, u.tile.h - o.tile.h) * BATTLE.heightDmg * (shoot && u.highShot ? 2 : 1)) * might(b, u, shoot);
   if (!shoot && has(u, 'longHaft') && u.lastHit !== o.id) dmg *= 2;
   if (!shoot && u.form === 'wedge' && u.lastHit !== o.id) dmg *= FORM.wedgeHit; // 돌파: the wedge's first blow on each foe
@@ -3219,8 +3229,8 @@ function horn(b: Battle, u: Unit, ships = false) {
  * The hounds are summoned (no gold, no experience); a captured houndmaster's hounds run with the prisoners. */
 export const HOUNDS = { count: 2, wake: 10 };
 export const WOLF_KHAN = { feign: 2.5 };
-/** 적 궁기병: how long a foe's horse archer rides round its mark before its horse tires and it stands to shoot (no endless kiting). */
-export const HORSE_BOW = { orbitFor: 20 }; // 위장 후퇴: seconds the khan's riders ride away
+/** 궁기병 화살통: with no foe this near, an arrow comes back into the quiver every so many seconds. */
+export const QUIVER = { calm: 10, every: 1.5 };
 function houndStep(b: Battle) {
   for (const u of b.units) {
     if (u.kind !== 'lionHoundmaster' || u.houndsOut || !alive(u) || u.rising > 0) continue;

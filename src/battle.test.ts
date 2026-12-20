@@ -459,7 +459,7 @@ function duel(a: UnitKind, e: UnitKind, gap: number, seed = 5, field: 'coast' | 
   quiet(b);
   const [me] = b.units.filter((u) => !u.hero);
   for (const u of b.units) if (u !== me) u.fallen = true;
-  Object.assign(me, { kind: a, hp: UNITS[a].hp, maxHp: UNITS[a].hp, ammo: UNITS[a].ammo, post: null, cd: 0 });
+  Object.assign(me, { kind: a, hp: UNITS[a].hp, maxHp: UNITS[a].hp, ammo: UNITS[a].ammo, arrows: UNITS[a].quiver, post: null, cd: 0 });
   b.units.push({ ...me, id: 999, side: 'enemy', kind: e, hp: 1e6, maxHp: 1e6, ammo: undefined, x: me.x + gap, rising: 0, cd: 9, stun: 1e9, think: 0, foe: null, march: false, route: null, fallen: false });
   return { b, me, foe: b.units.at(-1)! as Unit };
 }

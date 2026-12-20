@@ -9,9 +9,12 @@ export type Spot = { x: number; y: number; w: number; chapter: number };
 const COLUMNS: Isle[][] = [['dead'], ['north', 'west', 'south'], ['white', 'lion', 'wolf'], ['capital']];
 const COL_X = [2.0, 3.15, 4.3, 5.45], ISLE_W = 0.8, STACK = 0.58; // in screen heights; the stacked ones are cut off at the edge
 export const WORLD_W = 6.3; // the chart's width in screen heights
-/** 폐허가 된 대륙: the ruined homeland the army sets out from, at the chart's left. Far enough in that the camera,
- * centred on the ship as it leaves the shore, never has to stop at the chart's edge. */
-const HOME: Spot = { x: 0.8, y: 0.5, w: 0.9, chapter: 0 };
+/** 폐허가 된 대륙: the ruined homeland the army sets out from. Its picture (4:3) is the continent's eastern shore, the
+ * land running off its left, top and bottom: it stands at the chart's left edge, the screen's full height. */
+const HOME_W = 4 / 3;
+const HOME: Spot = { x: HOME_W / 2, y: 0.5, w: HOME_W, chapter: 0 };
+/** Off the end of the homeland's pier (lower right of its shore), as a share of its picture's width and height. */
+const PIER = [0.7, 0.8] as const;
 /** Where every island lies for this run (in screen heights: x, y of its centre, w its width). route[c] is chapter c+1's island, if known. */
 export function chart(route: Isle[]): Record<Isle, Spot> {
   const out = { ruin: HOME } as Record<Isle, Spot>;
@@ -29,7 +32,7 @@ const ISLE_LIST = COLUMNS.flat();
 export function course(from: Isle | null, to: Isle, isles: Record<Isle, Spot>): [number, number][] {
   const a = isles[from ?? 'ruin'], b = isles[to];
   // off the homeland's harbour pier (lower right of its picture), else off the last island's shore
-  const p0: [number, number] = from ? [a.x + a.w * 0.36, a.y + 0.04] : [a.x + a.w * 0.26, a.y + a.w * 0.142];
+  const p0: [number, number] = from ? [a.x + a.w * 0.36, a.y + 0.04] : [a.x - a.w / 2 + a.w * PIER[0], a.y - 0.5 + PIER[1]];
   const p3: [number, number] = [b.x - b.w * 0.42, b.y + 0.05];
   const bend = (p3[1] - p0[1]) * 0.25 + 0.08; // a little curve on the open sea
   const c1: [number, number] = [p0[0] + (p3[0] - p0[0]) * 0.35, p0[1] + bend];
@@ -141,7 +144,7 @@ export function sail(chapter: number, to: Isle, past: Isle[], names: Partial<Rec
     let skipped = false, done = false;
     const finish = async () => {
       if (done) return; done = true;
-      document.removeEventListener('keydown', key, true);
+      removeEventListener('keydown', key, true);
       if (skipped) curtain.style.transitionDuration = '.36s';
       curtain.classList.add('down');
       await wait(skipped ? 380 : 720);
@@ -157,7 +160,7 @@ export function sail(chapter: number, to: Isle, past: Isle[], names: Partial<Rec
     };
     // a click does nothing; Esc alone skips: the ship arrives at once and the curtain falls
     const key = (e: KeyboardEvent) => { if (e.key === 'Escape' || e.key === 'Enter' || e.key === ' ') { e.preventDefault(); e.stopImmediatePropagation(); if (e.key === 'Escape') skip(); } };
-    document.addEventListener('keydown', key, true);
+    addEventListener('keydown', key, true);
 
     let raf = 0;
     put(0);

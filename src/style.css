@@ -6033,6 +6033,8 @@ html[data-game-cursor], html[data-game-cursor] *, html[data-game-cursor] *::befo
    the script's shape can lag a frame (or a press that redraws the screen leaves it stale), and that showed the plain arrow. */
 html[data-game-cursor="iron-arrow"] :is(button, a[href], [role="button"], [role="tab"], .tap, .place.open, .place.here):not(:disabled, [aria-disabled="true"], #hold-btn, #form-btn, #form-bar button, #form-menu button, #cards .uc.down),
 html[data-game-cursor="iron-arrow"] :is(button, a[href], [role="button"], [role="tab"], .tap, .place.open, .place.here):not(:disabled, [aria-disabled="true"], #hold-btn, #form-btn, #form-bar button, #form-menu button, #cards .uc.down) * { cursor: var(--cursor-gauntlet, pointer) !important; }
+/* Near the page's edge the browser will not draw a cursor picture: the system pointer is hidden there and #vcursor drawn instead (main.ts edgeCursor). */
+html[data-soft-cursor]:not(#no-a):not(#no-b), html[data-soft-cursor]:not(#no-a):not(#no-b) *, html[data-soft-cursor]:not(#no-a):not(#no-b) *::before, html[data-soft-cursor]:not(#no-a):not(#no-b) *::after { cursor: none !important; }
 /* Kept on screen (never seen) so every cursor picture is already loaded when it is first needed: a picture still loading shows the system arrow. */
 #cursor-warm { position: fixed; left: -4px; top: -4px; width: 1px; height: 1px; overflow: hidden; pointer-events: none; opacity: 0; }
 #cursor-warm i { display: block; width: 1px; height: 1px; }
@@ -7709,3 +7711,19 @@ img { -webkit-user-drag:none; user-select:none; }
 /* 여관 교체 확인: 떠날 장수의 얼굴 */
 .hero-dismiss-confirm { z-index: 10001; }
 .hero-dismiss-face { display: block; width: 84px; height: 84px; margin: 0 auto 6px; object-fit: contain; }
+/* 도감: the name alone on each card, set in the middle beside the portrait */
+#codex .tnode b, [data-ui] #codex .tnode b { grid-row: 1 / span 2; align-self: center; }
+/* 도감: the peoples / hosts unfold under their tab in the left column; the tree has all the board beside it */
+#codex #codex-tabs { max-height: 100%; overflow-y: auto; overflow-x: hidden; scrollbar-width: thin; }
+#codex #codex-tabs .codex-fold { display: flex; flex-direction: column; gap: 4px; margin: -2px 0 4px 10px; }
+#codex #codex-tabs .codex-fold button { display: flex; align-items: center; gap: 6px; min-width: 0; min-height: 34px; padding: 2px 10px; font-size: 13px; text-align: left; white-space: nowrap; }
+#codex #codex-tabs .codex-fold button img { width: 20px; height: 20px; flex: none; }
+#codex #codex-tabs button.has-fold::after { content: '▸'; margin-left: 6px; font-size: .8em; opacity: .8; }
+#codex #codex-tabs button.has-fold.open::after { content: '▾'; }
+#codex #codex-tabs { grid-row: 1 / 4; min-height: 0; }
+@media (min-width:1100px) and (min-height:650px) and (pointer:fine) {
+  #codex:has(#codex-sub[hidden]) #codex-body.units .tree { transform: none; }
+}
+#codex #codex-tabs { width: 150px; box-sizing: border-box; }
+#codex #codex-tabs .codex-fold { margin-left: 6px; gap: 3px; }
+#codex #codex-tabs .codex-fold button { min-height: 30px; padding: 2px 8px; font-size: 12.5px; line-height: 1.15; white-space: normal; }

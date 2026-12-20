@@ -132,7 +132,7 @@ test('항해: this run\u2019s island sits in the middle of its column, every cou
   assert.ok(isles.north.y < 0.5 && isles.west.y > 0.5);
   assert.equal(isles.dead.w, isles.south.w);
   assert.equal(isles.capital.w, isles.dead.w);
-  for (const d of Object.values(isles)) assert.ok(d.x - d.w / 2 > 0 && d.x + d.w / 2 < WORLD_W);
+  for (const d of Object.values(isles)) assert.ok(d.x - d.w / 2 >= 0 && d.x + d.w / 2 < WORLD_W);
   const c = course('dead', 'south', isles);
   assert.ok(c[0][0] > isles.dead.x && c.at(-1)![0] < isles.south.x);
   assert.ok(course(null, 'dead', isles)[0][0] < isles.dead.x - isles.dead.w / 2);
