@@ -1419,9 +1419,10 @@ function roll() {
 $('reroll').onclick = () => roll();
 $('begin-back').onclick = () => { pendingStartCol = -1; showMap(); };
 /** 특전 선택: three of the 특전 drawn at random (fixed by the run's seed). Resolves to the perk chosen (null: none). */
-function choosePerk(): Promise<RunPerk | null> {
+function choosePerk(all = false): Promise<RunPerk | null> {
   const pool = RUN_PERK_LIST.filter((id) => RUN_PERKS[id].ready), r = rng(runSeed * 13 + 7), drawn: RunPerk[] = [];
-  while (drawn.length < Math.min(PERK_FX.offered, pool.length)) drawn.push(...pool.splice(Math.floor(r() * pool.length), 1));
+  if (all) drawn.push(...pool); // 개발자 모드: every 특전, to test any of them
+  else while (drawn.length < Math.min(PERK_FX.offered, pool.length)) drawn.push(...pool.splice(Math.floor(r() * pool.length), 1));
   return new Promise((resolve) => {
     const overlay = el('div', { className: 'game-confirm-overlay run-perk-pick' });
     const dialog = el('section', { className: 'game-confirm-dialog run-perk-dialog', role: 'dialog', ariaModal: 'true', ariaLabel: '특전 선택' });
@@ -1436,9 +1437,9 @@ function choosePerk(): Promise<RunPerk | null> {
       } }, d.art ? el('img', { className: 'run-perk-art', src: `${import.meta.env.BASE_URL}assets/${d.art}`, alt: '' }) : el('b', { className: 'run-perk-icon', ariaHidden: 'true' }, d.icon), el('strong', {}, d.name), el('small', {}, d.note));
       return c;
     });
-    dialog.append(confirmCrest('star', '✦'), el('small', { className: 'game-confirm-kicker' }, '1장 돌파 보상'),
-      el('h2', {}, '특전 선택'), el('p', {}, '이번 원정에 한 번 적용됩니다. 다음 원정에서 다시 받으려면 1장을 다시 돌파해야 합니다.'),
-      el('div', { className: 'run-perk-cards' }, ...cards),
+    dialog.append(confirmCrest('star', '✦'), el('small', { className: 'game-confirm-kicker' }, all ? '개발자 모드' : '1장 돌파 보상'),
+      el('h2', {}, '특전 선택'), el('p', {}, all ? '시험할 특전을 고르세요. 개발자 모드에서는 원정마다 전체 특전 중에서 고릅니다.' : '이번 원정에 한 번 적용됩니다. 다음 원정에서 다시 받으려면 1장을 다시 돌파해야 합니다.'),
+      el('div', { className: `run-perk-cards${all ? ' all' : ''}` }, ...cards),
       el('div', { className: 'game-confirm-actions' }, el('button', { type: 'button', className: 'game-confirm-cancel', onclick: () => done(null) }, '특전 없이 출발'), go));
     overlay.append(dialog); document.body.append(overlay);
   });
@@ -1463,7 +1464,7 @@ function chooseStartHero(drawn: number): Promise<number> {
 $('go').onclick = async () => {
   if (pendingStartCol < 0) return;
   const dev = !!army.developerMode, route = army.route;
-  const perk = !dev && perkEarned(localStorage) ? await choosePerk() : null;
+  const perk = dev ? await choosePerk(true) : perkEarned(localStorage) ? await choosePerk() : null; // 개발자 모드: any 특전, every run
   if (!dev && perkEarned(localStorage)) spendPerk(localStorage); // one run, whether a perk was taken or not
   const heroId = perk === 'renown' ? await chooseStartHero(draw.heroId) : draw.heroId; // 명성 높은 용병단: pick the leader from three
   army = newArmy(heroId, draw.kinds, runSeed, heroId === draw.heroId ? draw.face : undefined);
