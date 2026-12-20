@@ -125,10 +125,15 @@ test('개발자 모드 전투 승리: every foe falls and the battle ends won', 
   assert.ok(b.events.some((e) => e.type === 'end'));
 });
 
-test('항해: every island sits on the chart, the course runs from shore to shore', async () => {
-  const { ISLES, WORLD_W, course } = await import('./voyage.ts');
-  for (const d of Object.values(ISLES)) assert.ok(d.x - d.w / 2 > 0 && d.x + d.w / 2 < WORLD_W && d.y > 0 && d.y < 1);
-  const c = course('dead', 'south');
-  assert.ok(c[0][0] > ISLES.dead.x && c.at(-1)![0] < ISLES.south.x);
-  assert.ok(course(null, 'dead')[0][0] < ISLES.dead.x - ISLES.dead.w / 2);
+test('항해: this run\u2019s island sits in the middle of its column, every course runs from shore to shore', async () => {
+  const { chart, WORLD_W, course } = await import('./voyage.ts');
+  const isles = chart(['dead', 'south']);
+  assert.equal(isles.south.y, 0.5);
+  assert.ok(isles.north.y < 0.5 && isles.west.y > 0.5);
+  assert.equal(isles.dead.w, isles.south.w);
+  assert.equal(isles.capital.w, isles.dead.w);
+  for (const d of Object.values(isles)) assert.ok(d.x - d.w / 2 > 0 && d.x + d.w / 2 < WORLD_W);
+  const c = course('dead', 'south', isles);
+  assert.ok(c[0][0] > isles.dead.x && c.at(-1)![0] < isles.south.x);
+  assert.ok(course(null, 'dead', isles)[0][0] < isles.dead.x - isles.dead.w / 2);
 });
