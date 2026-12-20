@@ -1144,6 +1144,8 @@ export class View {
     }
     const warned = this.waveWarn(b, r, seen);
     this.spawnMarks(b, r, seen, warned);
+    this.waveCue(b, r, warned, real);
+    this.drawMinimap(b, warned, real);
     for (const [id, t] of this.tags) if (!seen.has(id)) { t.el.remove(); this.tags.delete(id); }
   }
 
@@ -1172,8 +1174,169 @@ export class View {
     t.fill.textContent = off ? '➤' : '▼';
     t.fill.style.transform = off ? `rotate(${Math.atan2(y - cy, x - cx)}rad)` : '';
     t.el.classList.toggle('soon', left <= BATTLE.waveWarning);
+    t.el.classList.toggle('off', off);
     t.el.style.transform = `translate(${cx}px, ${cy}px) translate(-50%, -50%)`;
     return gi;
+  }
+
+  // 0.197: the next wave told louder — a filling ring on the ground, a glow at the screen's edge, a countdown bar
+  private cueRing: THREE.Group | null = null;
+  private cueFill: THREE.Mesh | null = null;
+  private cueEdge: HTMLElement | null = null;
+  private cueBar: { el: HTMLElement; fill: HTMLElement; text: HTMLElement; shown: string } | null = null;
+  private cueClock = 0;
+  private waveCue(b: Battle, r: DOMRect, gi: number, real: number) {
+    this.cueClock += real;
+    const on = gi >= 0;
+    const left = on ? b.nextWave - b.t : 0, k = on ? 1 - Math.max(0, Math.min(1, left / BATTLE.waveNotice)) : 0, soon = on && left <= BATTLE.waveWarning;
+    // 1. on the ground: a red ring on the spot, filling in as the moment comes
+    if (on && !this.cueRing) {
+      const g = new THREE.Group();
+      const ringMat = new THREE.MeshBasicMaterial({ color: 0xff4a3a, transparent: true, opacity: 0.85, depthWrite: false, side: THREE.DoubleSide });
+      const fillMat = new THREE.MeshBasicMaterial({ color: 0xff3a2a, transparent: true, opacity: 0.35, depthWrite: false, side: THREE.DoubleSide });
+      const ring = new THREE.Mesh(new THREE.RingGeometry(1.55, 1.8, 48).rotateX(-Math.PI / 2), ringMat);
+      const fill = new THREE.Mesh(new THREE.CircleGeometry(1.55, 48).rotateX(-Math.PI / 2), fillMat);
+      ring.renderOrder = fill.renderOrder = 3;
+      g.add(ring, fill);
+      this.cueRing = g; this.cueFill = fill;
+    }
+    if (this.cueRing) {
+      if (on && !this.cueRing.parent) this.scene.add(this.cueRing);
+      this.cueRing.visible = on;
+      if (on) {
+        const p = toWorld(b.island.graves[gi]);
+        this.cueRing.position.set(p.x, groundAt(b.island, p.x, p.z) + 0.06, p.z);
+        const pulse = soon ? 1 + 0.08 * Math.sin(this.cueClock * 14) : 1;
+        this.cueRing.scale.setScalar(pulse);
+        this.cueFill!.scale.setScalar(Math.max(0.02, k));
+        (this.cueFill!.material as THREE.MeshBasicMaterial).opacity = soon ? 0.45 + 0.2 * Math.sin(this.cueClock * 14) : 0.32;
+      }
+    }
+    // 2. off screen: the edge it lies past glows red
+    const tag = this.tags.get('wave');
+    const off = on && !!tag?.el.classList.contains('off');
+    if (!this.cueEdge) { this.cueEdge = document.createElement('div'); this.cueEdge.className = 'wave-edge'; this.overlay.append(this.cueEdge); }
+    this.cueEdge.hidden = !off;
+    if (off && tag) {
+      const m = /translate\(([-\d.]+)px, ([-\d.]+)px\)/.exec(tag.el.style.transform);
+      if (m) this.cueEdge.style.transform = `translate(${m[1]}px, ${m[2]}px) translate(-50%, -50%)`;
+      this.cueEdge.classList.toggle('soon', soon);
+    }
+    // 3. a countdown bar under the top bar
+    if (!this.cueBar) {
+      const el = document.createElement('div'), fill = document.createElement('i'), text = document.createElement('span');
+      el.className = 'wave-countdown'; el.append(fill, text); this.overlay.append(el);
+      this.cueBar = { el, fill, text, shown: '' };
+    }
+    this.cueBar.el.hidden = !on;
+    if (on) {
+      const now = `다음 적 · ${REALMS[b.realm].foe} ${b.waves[b.wave].length}명 · ${Math.ceil(left)}초`;
+      if (now !== this.cueBar.shown) { this.cueBar.shown = now; this.cueBar.text.textContent = now; }
+      this.cueBar.fill.style.width = `${(1 - k) * 100}%`;
+      this.cueBar.el.classList.toggle('soon', soon);
+    }
+  }
+
+  // 0.197: 전투 미니맵 — the field from above, turned with the camera; who stands where, where the foes come from, what the camera sees. Click or drag to look there.
+  private mini: { el: HTMLCanvasElement; ctx: CanvasRenderingContext2D; base: HTMLCanvasElement | null; cx: number; cz: number; s: number; t: number; drag: boolean } | null = null;
+  private static readonly MINI = 176;
+  private bakeMini(b: Battle) {
+    const m = this.mini!, n = View.MINI, isl = b.island;
+    const pts = [...isl.tiles.values()].map((t) => toWorld(t));
+    const extra = [...(isl.water ?? []), ...(isl.massif ?? [])].map((k) => { const [q, r] = k.split(',').map(Number); return toWorld({ q, r }); });
+    const all = [...pts, ...extra];
+    const cx = all.reduce((a, p) => a + p.x, 0) / all.length, cz = all.reduce((a, p) => a + p.z, 0) / all.length;
+    const R = Math.max(...pts.map((p) => Math.hypot(p.x - cx, p.z - cz))) + TILE * 1.6;
+    m.cx = cx; m.cz = cz; m.s = (n / 2 - 4) / R;
+    const base = document.createElement('canvas'); base.width = base.height = n * 2; // drawn at twice the size: crisp when turned
+    const c = base.getContext('2d')!, S = m.s * 2, hexR = (2 * TILE / Math.sqrt(3)) * S * 1.04;
+    const hex = (x: number, z: number, col: string) => {
+      const px = n + (x - cx) * S, py = n + (z - cz) * S;
+      c.beginPath();
+      for (let i = 0; i < 6; i++) { const a = Math.PI / 6 + (i * Math.PI) / 3; c.lineTo(px + hexR * Math.cos(a), py + hexR * Math.sin(a)); }
+      c.fillStyle = col; c.fill();
+    };
+    const keyOf = (k: string) => { const [q, r] = k.split(',').map(Number); return toWorld({ q, r }); };
+    for (const k of isl.water ?? []) { const p = keyOf(k); hex(p.x, p.z, '#3c6f8e'); }
+    for (const k of isl.massif ?? []) { const p = keyOf(k); hex(p.x, p.z, '#77726a'); }
+    const cold = b.realm === 'north' || b.realm === 'white';
+    const levels = b.realm === 'south' ? ['#b39466', '#c7a978', '#dcc08e', '#ead3a4'] : cold ? ['#8f9a8a', '#a8b2a2', '#c2cabd', '#dde2d8'] : ['#5f7a45', '#7a9355', '#98ac6a', '#b6c385'];
+    for (const t of isl.tiles.values()) {
+      const p = toWorld(t);
+      hex(p.x, p.z, t.wall ? '#4a4038' : t.road || t.trail ? '#a38c62' : t.mud ? '#5b583c' : levels[Math.max(0, Math.min(3, t.h))]);
+    }
+    m.base = base;
+  }
+  private drawMinimap(b: Battle, warned: number, real: number) {
+    if (!this.mini) {
+      const el = document.createElement('canvas'), n = View.MINI, dpr = Math.min(2, window.devicePixelRatio || 1);
+      el.className = 'battle-minimap'; el.width = el.height = Math.round(n * dpr);
+      el.title = '미니맵 · 누르거나 끌어서 그곳을 봅니다';
+      const ctx = el.getContext('2d')!; ctx.scale(dpr, dpr);
+      this.mini = { el, ctx, base: null, cx: 0, cz: 0, s: 1, t: 0, drag: false };
+      const look = (e: PointerEvent) => {
+        const m = this.mini!, rc = el.getBoundingClientRect(), k = n / rc.width;
+        const px = (e.clientX - rc.left) * k - n / 2, py = (e.clientY - rc.top) * k - n / 2, c = Math.cos(-this.yaw), sn = Math.sin(-this.yaw);
+        this.lookAt(m.cx + (c * px - sn * py) / m.s, m.cz + (sn * px + c * py) / m.s);
+      };
+      el.addEventListener('pointerdown', (e) => { e.stopPropagation(); e.preventDefault(); this.mini!.drag = true; el.setPointerCapture(e.pointerId); look(e); });
+      el.addEventListener('pointermove', (e) => { if (this.mini!.drag) look(e); });
+      const up = () => { this.mini!.drag = false; };
+      el.addEventListener('pointerup', up); el.addEventListener('pointercancel', up);
+      el.addEventListener('contextmenu', (e) => e.preventDefault());
+      el.addEventListener('wheel', (e) => e.stopPropagation());
+      this.overlay.append(el);
+    }
+    const m = this.mini;
+    m.t += real;
+    if (m.t < 1 / 15 && !m.drag) return; // fifteen times a second is plenty
+    const clock = this.cueClock; m.t = 0;
+    if (!m.base || (m.base as HTMLCanvasElement & { for?: Island }).for !== b.island) { this.bakeMini(b); (m.base as HTMLCanvasElement & { for?: Island }).for = b.island; }
+    const c = m.ctx, n = View.MINI, s = m.s;
+    c.clearRect(0, 0, n, n);
+    c.save();
+    c.beginPath(); c.arc(n / 2, n / 2, n / 2 - 1, 0, Math.PI * 2); c.clip();
+    const cont = !!b.island.continental;
+    c.fillStyle = cont ? '#2b2a22' : '#2d536b'; c.fillRect(0, 0, n, n);
+    c.translate(n / 2, n / 2); c.rotate(this.yaw);
+    c.drawImage(m.base!, -n / 2, -n / 2, n, n);
+    const at = (x: number, z: number) => [(x - m.cx) * s, (z - m.cz) * s] as const;
+    // where the foes still to come rise: a small red ring; the next one a pulsing red disc
+    if (b.phase === 'fight' && !b.hunt && b.wave < b.waves.length) {
+      const pts = new Set<number>();
+      for (let w = b.wave; w < b.waves.length; w++) for (const i of wavePoints(b, w)) pts.add(i);
+      for (const i of pts) {
+        const g = toWorld(b.island.graves[i]), [x, y] = at(g.x, g.z);
+        if (i === warned) {
+          const r = 6 + 2.5 * Math.sin(clock * 10);
+          c.fillStyle = 'rgba(255,60,40,.55)'; c.beginPath(); c.arc(x, y, r + 3, 0, Math.PI * 2); c.fill();
+          c.fillStyle = '#ff4a3a'; c.beginPath(); c.arc(x, y, 4, 0, Math.PI * 2); c.fill();
+        } else { c.strokeStyle = '#ff6a54'; c.lineWidth = 1.6; c.beginPath(); c.arc(x, y, 3.5, 0, Math.PI * 2); c.stroke(); }
+      }
+    }
+    // the camp
+    { const g = toWorld(b.island.camp), [x, y] = at(g.x, g.z); c.fillStyle = '#f0c560'; c.fillRect(x - 3, y - 3, 6, 6); }
+    // the soldiers: blue ours, red theirs; heroes and captains larger
+    for (const u of b.units) {
+      if (u.fallen || u.rising > 0) continue;
+      const [x, y] = at(u.x, u.z), big = u.hero || u.gen || u.captain;
+      c.fillStyle = u.side === 'ally' ? '#6fb6ff' : '#ff5844';
+      c.beginPath(); c.arc(x, y, big ? 3.4 : 2, 0, Math.PI * 2); c.fill();
+      if (big) { c.strokeStyle = '#fff6d8'; c.lineWidth = 1; c.stroke(); }
+    }
+    // what the camera sees: the screen's corners laid on the ground
+    const ray = new THREE.Raycaster(), plane = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0), hit = new THREE.Vector3();
+    c.strokeStyle = 'rgba(255,248,225,.9)'; c.lineWidth = 1.3; c.beginPath();
+    let any = false;
+    for (const [nx, ny] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) {
+      ray.setFromCamera(new THREE.Vector2(nx, ny), this.camera);
+      if (!ray.ray.intersectPlane(plane, hit)) continue;
+      const [x, y] = at(hit.x, hit.z);
+      if (any) c.lineTo(x, y); else { c.moveTo(x, y); any = true; }
+    }
+    if (any) { c.closePath(); c.stroke(); }
+    c.restore();
+    c.strokeStyle = '#c9a15e'; c.lineWidth = 2; c.beginPath(); c.arc(n / 2, n / 2, n / 2 - 1, 0, Math.PI * 2); c.stroke();
   }
 
   /** Where the foes still to come will rise or land: a small red mark on each spot, held to the screen's edge (pointing) when it is out of view. */
