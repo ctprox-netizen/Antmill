@@ -84,7 +84,10 @@ test('the prisoners called on the ridge come up just behind the army, not back a
 test('a run saved with the coast alone has the road on added, keeping what it did',()=>{
   const r=makeRoute(1,4); r.rows=[r.rows[0]]; r.rows[0][0].next=[]; r.rows[0][0].cleared=true; r.row=0;
   extendChapter4(r);
-  assert.equal(r.rows.length,3); assert.equal(r.rows[0][0].cleared,true); assert.deepEqual(r.rows[0][0].next,[0]);
-  assert.equal(r.rows[1][0].stub,true); assert.equal(r.rows[2][0].clash,true);
-  extendChapter4(r); assert.equal(r.rows.length,3);
+  assert.equal(r.rows.length,5); assert.equal(r.rows[0][0].cleared,true); assert.deepEqual(r.rows[0][0].next,[0]);
+  assert.equal(r.rows[1][0].stub,true); assert.ok(!r.rows[1][0].locked); assert.equal(r.rows[2][0].clash,true);
+  assert.ok(r.rows[3][0].locked&&r.rows[4][0].locked); assert.deepEqual(r.rows[4][0].next,[]);
+  extendChapter4(r); assert.equal(r.rows.length,5);
+  const old=makeRoute(1,4); old.rows=old.rows.slice(0,3); old.rows[2][0].next=[]; old.rows[2][0].cleared=true;
+  extendChapter4(old); assert.equal(old.rows.length,5); assert.deepEqual(old.rows[2][0].next,[0]); assert.equal(old.rows[2][0].cleared,true);
 });

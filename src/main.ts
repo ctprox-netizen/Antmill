@@ -1672,7 +1672,7 @@ function drawMap() {
   $('map').dataset.chapter = String(r.chapter); // 4장: its own chart of the coast
   $('dev-chapters').hidden = !army.developerMode;
   $('map').classList.toggle('developer-map', !!army.developerMode);
-  $('map-title').innerHTML = `<b>제 ${r.chapter}장 · ${r.chapter === 1 ? CHAPTER_NAMES[0] : r.chapter === 4 ? (finished(r) ? '검은왕관 · 1번 노드 완료' : '검은왕관 · 해안 관문') : REALMS[realm].name}</b>`;
+  $('map-title').innerHTML = `<b>제 ${r.chapter}장 · ${r.chapter === 1 ? CHAPTER_NAMES[0] : r.chapter === 4 ? `검은왕관 · ${r.rows[Math.max(0, r.row)]?.[0]?.clash ? '능선 대회전' : '해안 관문'}` : REALMS[realm].name}</b>`;
   // the chapter's ribbon shows once, the first time its chart opens, then fades away
   if (announced !== r.chapter && !holdRibbon) announceChapter(); // a redraw while it plays leaves it playing
   $('map-stats').innerHTML = purse();
@@ -1737,8 +1737,9 @@ function drawMap() {
     const g = document.createElementNS(ns, 'g');
     g.classList.add('place', p.type);
     if (p.type === 'village' && p.origin) g.classList.add(`origin-${p.origin}`);
-    const reachable = dev || (ri === r.row + 1 && open.has(i));
+    const reachable = !p.locked && (dev || (ri === r.row + 1 && open.has(i))); // 4장's later places are shut for now
     if (reachable) g.classList.add('open');
+    else if (p.locked) g.classList.add('unreachable', 'locked');
     else if (!visiblePaths.nodes[ri].has(i)) g.classList.add('unreachable', 'locked');
     else if (ri > r.row) g.classList.add('future-route');
     const current = ri === r.row && i === r.col;
@@ -1794,7 +1795,7 @@ function drawMap() {
       $('map-gold').hidden = false;
       const host = dev ? hostAt(ri, i) : originalHost;
       const detailLine = `${nodeLabel} · ${p.field ? fieldName(p.field) : p.type === 'village' ? ORIGINS[p.origin!].name : p.type === 'elite' ? eliteName(p.elite!) : p.type === 'event' ? EVENTS[p.event!].name : '경로 정보'}`;
-      const nameplate = el('div', { className: 'map-place-copy' }, el('b', {}, name), el('small', {}, detailLine), ...(p.coastAssault ? [el('small',{className:'mode-note'},'두 방어선을 돌파하고 거점을 3초간 점령')] : []), ...(p.clash ? [el('small',{className:'mode-note'},'연합군과 함께 능선을 따라 성문까지 돌파. 도중에 적 진지 2곳. 기사단장을 쓰러뜨리고 군기를 3초간 점령')] : []), ...(p.stub ? [el('small',{className:'mode-note'},'추후 업데이트 예정. 지나서 다음 전장으로 이동')] : []), ...(p.mode ? [el('small', { className: 'mode-note' }, MODES[p.mode].note)] : []), ...(host?.lopsided ? [el('small', { className: 'mode-note' }, `극단 편성: 적 대부분이 ${UNITS[host.lopsided].name}`)] : []), ...(p.type === 'village' && p.origin ? [el('small', { className: 'mode-note rep-note' }, repLine(p.origin))] : []));
+      const nameplate = el('div', { className: 'map-place-copy' }, el('b', {}, name), el('small', {}, detailLine), ...(p.coastAssault ? [el('small',{className:'mode-note'},'두 방어선을 돌파하고 거점을 3초간 점령')] : []), ...(p.clash ? [el('small',{className:'mode-note'},'연합군과 함께 능선을 따라 성문까지 돌파. 도중에 적 진지 2곳. 기사단장을 쓰러뜨리고 군기를 3초간 점령')] : []), ...(p.stub ? [el('small',{className:'mode-note'},p.locked ? '추후 업데이트 예정. 현재 비활성화' : '추후 업데이트 예정. 지나서 다음 전장으로 이동')] : []), ...(p.mode ? [el('small', { className: 'mode-note' }, MODES[p.mode].note)] : []), ...(host?.lopsided ? [el('small', { className: 'mode-note' }, `극단 편성: 적 대부분이 ${UNITS[host.lopsided].name}`)] : []), ...(p.type === 'village' && p.origin ? [el('small', { className: 'mode-note rep-note' }, repLine(p.origin))] : []));
       const models = el('div', { className: 'map-host-models', ariaLabel: '출전 병종' });
       if (host) for (const [kind, count] of hostCount(host)) {
         const model = el('button', { type: 'button', className: 'map-host-model', title: `${UNITS[kind].name} 정보 보기`, ariaLabel: `${UNITS[kind].name} ${count}명 정보 보기` },
@@ -1804,7 +1805,7 @@ function drawMap() {
         models.append(model);
       }
       $('map-gold').replaceChildren(nameplate, models, ...scouted(p));
-      if (!reachable && !(current && isCombatPlace(p) && !p.cleared)) $('map-gold').append(el('span', { className: 'map-locked-note' }, p.coastAssault && p.cleared ? '점령 완료' : '아직 갈 수 없는 곳'));
+      if (!reachable && !(current && isCombatPlace(p) && !p.cleared)) $('map-gold').append(el('span', { className: 'map-locked-note' }, p.coastAssault && p.cleared ? '점령 완료' : p.locked ? '준비 중 · 비활성화' : '아직 갈 수 없는 곳'));
       placePop(g);
     };
     // First click chooses the place; clicking the chosen place again enters it.
@@ -1903,7 +1904,7 @@ const foeLine = (f: Field, n: number, elite = false) => `${lineup(f, n, realmOf(
 function enter(col: number, row?: number) {
   const p = army.developerMode && row !== undefined ? developerJump(army.route, row, col) : go(army.route, col);
   keep('here');
-  if (p.stub) { toast('2번 노드는 준비 중입니다. 다음 전장으로 이동하세요.'); showMap(); return; }
+  if (p.stub) { toast('준비 중인 노드입니다. 다음 전장으로 이동하세요.'); showMap(); return; }
   if (p.clash) { void playStory('clash').then(() => showSetup(true)); return; } // 능선 대회전: the scene on the ridge first
   if (p.type === 'village') { keep('here'); showVillage(p); }
   else if (p.type === 'camp' || p.type === 'event') showStop(p);
