@@ -1366,10 +1366,10 @@ function startNewMap() {
   army.heroes = [];
   army.soldiers = [];
   pendingStartCol = -1; pendingStartRow = 0;
-  holdRibbon = !army.developerMode;
+  holdRibbon = true; // the ribbon waits for the voyage and the story
   const sailing = voyageInto(realmOf(army.route)); // the chart covers the screen first, the map is set up under it
   showMap();
-  void sailing.then(() => { if (army.developerMode) return; holdRibbon = false; announceChapter(); }); // 개발자 모드도 항해·스토리를 본다
+  void sailing.then(() => { holdRibbon = false; announceChapter(); }); // 개발자 모드도 항해·스토리를 보고 리본을 본다
 }
 function showBegin() {
   fighting = false;
@@ -1774,10 +1774,10 @@ $('dev-chapters').onclick = () => {
   const box = el('section', { className: 'game-confirm-dialog dev-chapter-dialog', role: 'dialog', ariaModal: 'true', ariaLabel: '개발자 모드 장 선택' });
   const jump = (chapter: number, realm: Realm) => {
     developerChapter(army, chapter, realm); pendingStartCol = -1; pendingStartRow = 0;
-    announced = 0; holdRibbon = false; overlay.remove();
+    announced = 0; holdRibbon = true; overlay.remove(); // the ribbon waits for the voyage and the story
     const sailing = voyageInto(realm);
     showMap();
-    void sailing; // 장을 건너뛰어도 항해·스토리를 본다
+    void sailing.then(() => { holdRibbon = false; announceChapter(); }); // 장을 건너뛰어도 항해·스토리를 본다
   };
   const names = (chapter: number): [Realm,string][] => realmsForChapter(chapter).map(r=>[r,r==='north'?'북방 침략자':r==='south'?'붉은 모래 연맹':r==='west'?'철왕국':REALMS[r].foe]);
   const row = (chapter: number) => el('div', { className: 'dev-chapter-row' },
