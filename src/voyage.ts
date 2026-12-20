@@ -3,16 +3,18 @@
 // chapter's story. The chart is wider than the screen: it follows the ship, showing about the chapter before and after.
 import type { Realm } from './data.ts';
 
-export type Isle = Realm | 'lion' | 'wolf' | 'capital';
+export type Isle = Realm | 'lion' | 'wolf' | 'capital' | 'ruin';
 export type Spot = { x: number; y: number; w: number; chapter: number };
 /** The islands of each chapter: the one the run went to (or goes to) sits in the middle, the others above and below. */
 const COLUMNS: Isle[][] = [['dead'], ['north', 'west', 'south'], ['white', 'lion', 'wolf'], ['capital']];
-const COL_X = [1.0, 2.15, 3.3, 4.45], ISLE_W = 0.8, STACK = 0.58; // in screen heights; the stacked ones are cut off at the edge
-export const WORLD_W = 5.3; // the chart's width in screen heights
-const ENTRY = { x: 0.08, y: 0.55 }; // the open sea the army first comes from
+const COL_X = [2.0, 3.15, 4.3, 5.45], ISLE_W = 0.8, STACK = 0.58; // in screen heights; the stacked ones are cut off at the edge
+export const WORLD_W = 6.3; // the chart's width in screen heights
+/** 폐허가 된 대륙: the ruined homeland the army sets out from, at the chart's left. Far enough in that the camera,
+ * centred on the ship as it leaves the shore, never has to stop at the chart's edge. */
+const HOME: Spot = { x: 0.8, y: 0.5, w: 0.9, chapter: 0 };
 /** Where every island lies for this run (in screen heights: x, y of its centre, w its width). route[c] is chapter c+1's island, if known. */
 export function chart(route: Isle[]): Record<Isle, Spot> {
-  const out = {} as Record<Isle, Spot>;
+  const out = { ruin: HOME } as Record<Isle, Spot>;
   COLUMNS.forEach((col, c) => {
     const mid = route[c] && col.includes(route[c]) ? route[c] : col[Math.floor(col.length / 2)];
     const rest = col.filter((id) => id !== mid);
@@ -25,8 +27,9 @@ const ISLE_LIST = COLUMNS.flat();
 
 /** The ship's course from one place to the next: off the last island's shore, round the bend, to the new one's. */
 export function course(from: Isle | null, to: Isle, isles: Record<Isle, Spot>): [number, number][] {
-  const a = from ? isles[from] : null, b = isles[to];
-  const p0: [number, number] = a ? [a.x + a.w * 0.36, a.y + 0.04] : [ENTRY.x, ENTRY.y];
+  const a = isles[from ?? 'ruin'], b = isles[to];
+  // off the homeland's harbour pier (lower right of its picture), else off the last island's shore
+  const p0: [number, number] = from ? [a.x + a.w * 0.36, a.y + 0.04] : [a.x + a.w * 0.26, a.y + a.w * 0.142];
   const p3: [number, number] = [b.x - b.w * 0.42, b.y + 0.05];
   const bend = (p3[1] - p0[1]) * 0.25 + 0.08; // a little curve on the open sea
   const c1: [number, number] = [p0[0] + (p3[0] - p0[0]) * 0.35, p0[1] + bend];
@@ -77,6 +80,13 @@ export function sail(chapter: number, to: Isle, past: Isle[], names: Partial<Rec
       if (id === to) img.classList.add('fog', 'goal');
       img.style.left = `${(d.x - d.w / 2) * H}px`; img.style.width = `${d.w * H}px`; img.style.top = `${d.y * H}px`;
       world.append(img); isleEls.set(id, img);
+    }
+    { // the ruined homeland, always in plain view
+      const d = ISLES.ruin, img = document.createElement('img');
+      img.src = art('ruin'); img.alt = ''; img.className = 'voyage-isle home';
+      img.onerror = () => img.remove();
+      img.style.left = `${(d.x - d.w / 2) * H}px`; img.style.width = `${d.w * H}px`; img.style.top = `${d.y * H}px`;
+      world.append(img);
     }
     const ship = document.createElement('img'); ship.className = 'voyage-ship'; ship.src = `${base}assets/map/ship.webp`; ship.alt = '';
     ship.style.width = `${0.13 * H}px`;
