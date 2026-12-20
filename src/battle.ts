@@ -604,6 +604,12 @@ function setMode(b: Battle, mode: BattleMode) {
       return Math.hypot(x - w.x - lx * k, z - w.z - lz * k) > r + MODE.laneClear;
     });
     const front0 = Math.atan2(dz, dx);
+    // each camp its own outline: stretched one way or another, its line bulging and pulled in, its wall reaching round
+    // further or less, a section here and there fallen (seeded by the island, apart from the battle's own dice)
+    const cr = rng(b.island.seed * 7 + 3), stretch = 1 + cr() * 0.5, axis = cr() * Math.PI, wob = [0, 1, 2].map(() => ({ k: 2 + Math.floor(cr() * 3), amp: 0.04 + cr() * 0.07, ph: cr() * 6.283 }));
+    const shapeRaw = (a: number) => 1 + (stretch - 1) * Math.cos(a - axis) ** 2 + wob.reduce((m, w) => m + w.amp * Math.cos(w.k * a + w.ph), 0);
+    let shapeMin = Infinity; for (let i = 0; i < 72; i++) shapeMin = Math.min(shapeMin, shapeRaw((i * Math.PI) / 36));
+    const shape = (a: number) => shapeRaw(a) / shapeMin; // never pulled in tighter than the round camp: the ranks still fit
     const all = b.waves.flatMap((w, i) => w.map((k, j) => ({ k, tier: b.tiers[i][j] })));
     const units = all.map(({ k, tier }) => { const u = addUnit(b, 'enemy', k, fort, false, 0, foePower(k, tier) * FOES.might); u.tier = tier; return u; });
     const chief = units.length >= 2 ? units.reduce((a, u) => (u.tier * 1e3 + u.maxHp > a.tier * 1e3 + a.maxHp ? u : a)) : null;
@@ -626,7 +632,7 @@ function setMode(b: Battle, mode: BattleMode) {
     const stakeRing = Math.min(MODE.stakeMax, Math.max(MODE.stakeRing, outer + MODE.stakeGap)), crateRing = stakeRing - (MODE.stakeRing - MODE.crateRing);
     rings.forEach((g, gi) => g.who.forEach((u, i) => {
       const a = front0 + (2 * Math.PI * (i + (gi % 2) * 0.5)) / g.who.length; // evenly all round, one facing the camp; the next ring between them
-      let r = g.r;
+      let r = g.r * shape(a);
       while (r > 0.3 && !level(f.x + Math.cos(a) * r, f.z + Math.sin(a) * r)) r *= 0.8; // a cliff edge pulls that post in
       place(b, u, f.x + Math.cos(a) * r, f.z + Math.sin(a) * r);
       u.facing = Math.atan2(Math.cos(a), Math.sin(a)); // looking out
@@ -647,12 +653,12 @@ function setMode(b: Battle, mode: BattleMode) {
     screens.slice(0, Math.floor(foot.length / 3)).forEach(u => u.guardRole = 'screen');
     // the position dressed: palisade sections in an arc across the front, an open gate in the middle (only its two posts are solid), corners at the ends, stores piled at the sides
     b.props = [];
-    const at = (deg: number, r = stakeRing) => { const a = front0 + (deg * Math.PI) / 180; return { a, x: f.x + Math.cos(a) * r, z: f.z + Math.sin(a) * r }; };
+    const at = (deg: number, r = stakeRing) => { const a = front0 + (deg * Math.PI) / 180, R = r * shape(a); return { a, x: f.x + Math.cos(a) * R, z: f.z + Math.sin(a) * R }; };
     // the gate looks down the way up: toward the nearest ramp that climbs onto the hilltop (straight at the camp when there is none)
     const ways = [...b.island.tiles.values()].filter((t) => t.ramp >= 0 && t.h === fort.h - 1 && dist(t, fort) <= 4).map(toWorld);
     const way = ways.sort((p, q) => Math.hypot(p.x - f.x, p.z - f.z) - Math.hypot(q.x - f.x, q.z - f.z))[0];
     let gr = stakeRing, ga = 0;
-    if (way) { ga = ((Math.atan2(way.z - f.z, way.x - f.x) - front0) * 180) / Math.PI; gr = Math.min(stakeRing, Math.hypot(way.x - f.x, way.z - f.z) - 1.7); }
+    if (way) { ga = ((Math.atan2(way.z - f.z, way.x - f.x) - front0) * 180) / Math.PI; gr = Math.min(stakeRing, (Math.hypot(way.x - f.x, way.z - f.z) - 1.7) / shape(front0 + (ga * Math.PI) / 180)); }
     const g = at(ga, gr), tx = -Math.sin(g.a), tz = Math.cos(g.a);
     const gateFits = flat(g.x, g.z) && [-1, 1].every((s) => flat(g.x + tx * s * MODE.gatePost, g.z + tz * s * MODE.gatePost) && lane(g.x + tx * s * MODE.gatePost, g.z + tz * s * MODE.gatePost, MODE.postRadius + 0.3 - MODE.laneClear));
     if (gateFits) {
@@ -660,18 +666,26 @@ function setMode(b: Battle, mode: BattleMode) {
       for (const s of [-1, 1]) b.props.push({ x: g.x + tx * s * MODE.gatePost, z: g.z + tz * s * MODE.gatePost, r: MODE.postRadius, kind: 'post', turn: 0 });
     }
     // palisade sections a section's width apart whatever the camp's size; a big camp's wall reaches further round its sides
-    const span = 90 + (stakeRing > MODE.stakeRing + 0.3 ? 25 : 0), first = 36 * MODE.stakeRing / stakeRing, stepDeg = 27 * MODE.stakeRing / stakeRing;
-    const sections: number[] = [];
-    for (let d = first; d < span - stepDeg * 0.5; d += stepDeg) sections.push(d);
-    sections.push(span);
-    for (const deg of sections.flatMap((d) => [-d, d])) {
-      const { a, x, z } = at(ga + deg);
-      if (level(x, z) && lane(x, z, MODE.stakeRadius)) b.props.push({ x, z, r: MODE.stakeRadius, kind: Math.abs(deg) === span ? 'corner' : 'stakes', turn: -a });
+    // the wall runs round from the gate to either side as far as this camp's (and a big camp further); its sections stay
+    // a section's width apart along the line however far out it bulges; now and then one has fallen and leaves a gap
+    const spanOf = () => 80 + cr() * 60 + (stakeRing > MODE.stakeRing + 0.3 ? 25 : 0);
+    const first = 36 * MODE.stakeRing / stakeRing, stepDeg = 27 * MODE.stakeRing / stakeRing;
+    let span = 90;
+    for (const side of [-1, 1]) {
+      const end = spanOf(); span = Math.max(span, end);
+      const degs: number[] = [];
+      for (let d = first; d < end - stepDeg * 0.4; d += stepDeg / shape(front0 + ((ga + side * d) * Math.PI) / 180)) degs.push(d);
+      degs.push(end);
+      degs.forEach((d, i) => {
+        if (i > 0 && i < degs.length - 1 && cr() < 0.12) return; // fallen: a gap in the wall
+        const { a, x, z } = at(ga + side * d);
+        if (level(x, z) && lane(x, z, MODE.stakeRadius)) b.props!.push({ x, z, r: MODE.stakeRadius, kind: i === degs.length - 1 ? 'corner' : 'stakes', turn: -a });
+      });
     }
     const stores: [number, 'crate' | 'barrel'][] = [[122 + span - 90, 'crate'], [-122 - span + 90, 'barrel'], [152, 'crate'], [-152, 'crate'], [180, 'barrel']];
     if (rest.length > 16) stores.push([137 + (span - 90) / 2, 'barrel'], [-137 - (span - 90) / 2, 'crate'], [166, 'crate'], [-166, 'barrel']);
     stores.forEach(([deg, kind], i) => {
-      const a = front0 + ((deg + ga) * Math.PI) / 180, x = f.x + Math.cos(a) * crateRing, z = f.z + Math.sin(a) * crateRing;
+      const a = front0 + ((deg + ga) * Math.PI) / 180, R = crateRing * shape(a), x = f.x + Math.cos(a) * R, z = f.z + Math.sin(a) * R;
       if (level(x, z) && lane(x, z, MODE.crateRadius)) b.props!.push({ x, z, r: MODE.crateRadius, kind, turn: i * 0.7 });
     });
     b.wave = b.waves.length;
@@ -870,11 +884,15 @@ function rearOrder(b:Battle,men:Unit[]) {
 /** Rows: ordinary troops occupy the vanguard and shooters the middle, all
  * commanders have a separate rearmost rank, even when the last row was short. */
 function rearRows(b:Battle,men:Unit[]) {
-  const {regular,chiefs}=rearOrder(b,men),cols=Math.max(1,Math.ceil(Math.sqrt(men.length)));
+  // a band mostly of riders comes on in open order: a wider front, more room between horses, not a dressed grid
+  const loose=men.filter(u=>UNITS[u.kind].mounted).length>=men.length*RAID.looseShare;
+  const {regular,chiefs}=rearOrder(b,men),cols=Math.max(1,Math.ceil(Math.sqrt(men.length)*(loose?RAID.looseWide:1)));
+  const gs=RAID.gap*(loose?RAID.looseSide:1),gf=RAID.gap*(loose?RAID.looseDepth:1);
   const slots=new Map<Unit,{f:number;s:number}>();
   const assign=(us:Unit[],start:number)=>us.forEach((u,k)=>{
     const row=Math.floor(k/cols),count=Math.min(cols,us.length-row*cols);
-    slots.set(u,{f:-(start+row)*RAID.gap,s:((k%cols)-(count-1)/2)*RAID.gap});
+    const jf=loose?(((u.id*37)%11)/11-.5)*RAID.looseJitter:0,js=loose?(((u.id*53)%13)/13-.5)*RAID.looseJitter:0;
+    slots.set(u,{f:-(start+row)*gf+jf,s:((k%cols)-(count-1)/2)*gs+js});
   });
   assign(regular,0);
   const minor=chiefs.filter(u=>!u.gen),bosses=chiefs.filter(u=>u.gen),rear=Math.ceil(regular.length/cols);

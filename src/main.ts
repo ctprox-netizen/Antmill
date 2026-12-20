@@ -1643,6 +1643,7 @@ function showMap() {
   drawMap();
 }
 /** The chapter's chart, drawn: on its own screen, or behind a stop on the road (a camp, a meeting, a village). */
+let pawnAt: { key: string; row: number; col: number; chapter: number } | null = null; // where the map's banner stood when last drawn
 function drawMap() {
   const r = army.route;
   const realm = realmOf(r);
@@ -1747,7 +1748,7 @@ function drawMap() {
     const picture = `<image class="map-art" href="${MAP_ART}${artFile}.webp" x="${(x - side / 2).toFixed(1)}" y="${(y - side / 2).toFixed(1)}" width="${side.toFixed(1)}" height="${side.toFixed(1)}"/>`;
     // 전투 유형: a small gold badge with its mark at the coin's upper right
     const badge = p.mode && !been ? `<g class="mode-badge"><circle cx="${(x + rad * 0.66).toFixed(1)}" cy="${(y - rad * 0.6).toFixed(1)}" r="${(rad * 0.36).toFixed(1)}"/><image href="${modeArt(p.mode)}" x="${(x + rad * 0.66 - rad * 0.3).toFixed(1)}" y="${(y - rad * 0.6 - rad * 0.3).toFixed(1)}" width="${(rad * 0.6).toFixed(1)}" height="${(rad * 0.6).toFixed(1)}"/></g>` : '';
-    g.innerHTML = `<title>${name}</title>${waxSeal}${spikes}${current ? `<polygon class="current-halo" points="${corners}" aria-hidden="true"/>` : ''}${nodeShape}${picture}${badge}` + (been ? `<g class="been-mark"><circle cx="${(x + rad * 0.62).toFixed(1)}" cy="${(y + rad * 0.58).toFixed(1)}" r="${(rad * 0.34).toFixed(1)}"/>${iconAt('check', x + rad * 0.62, y + rad * 0.58, rad * 0.46)}</g>` : '');
+    g.innerHTML = `<title>${name}</title>${waxSeal}${spikes}${current ? `<circle class="here-pulse" cx="${x}" cy="${y}" r="${(rad * 1.05).toFixed(1)}" aria-hidden="true"/><polygon class="current-halo" points="${corners}" aria-hidden="true"/>` : ''}${nodeShape}${picture}${badge}` + (been && current ? `<g class="been-mark"><circle cx="${(x + rad * 0.62).toFixed(1)}" cy="${(y + rad * 0.58).toFixed(1)}" r="${(rad * 0.34).toFixed(1)}"/>${iconAt('check', x + rad * 0.62, y + rad * 0.58, rad * 0.46)}</g>` : '');
     if (reachable && !dev) g.setAttribute('filter', 'url(#mglow)');
     // Node names stay in the selected-place panel; keep the map itself icon-only.
     const nodeLabel = firstLanding ? (inlandRealm(realmOf(r))?'진입로':'상륙지') : p.type === 'boss' ? REALMS[realmOf(r)].bossTitle : p.goal ? goalName(p.goal)
@@ -1804,6 +1805,35 @@ function drawMap() {
     g.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); tell(); } });
     svg.append(g);
   }));
+  // 내 위치: the army's banner stands on the place it is at; when it has moved on since the chart was last drawn it walks
+  // the road from the last place to this one
+  if (r.row >= 0 && r.rows[r.row]?.[r.col]) {
+    const here = pos(r.row, r.col), hr = radOf(r.row, r.rows[r.row][r.col]);
+    const pawn = document.createElementNS(ns, 'g');
+    pawn.classList.add('army-pawn'); pawn.setAttribute('aria-hidden', 'true');
+    const k = hr / 25 * 2.6; // drawn round its foot, scaled with the coin
+    pawn.innerHTML = `<g class="pawn-body" transform="scale(${k.toFixed(2)})"><ellipse class="pawn-shadow" cx="0" cy="0" rx="11" ry="3.5"/>`
+      + `<path class="pawn-pole" d="M0 0 V-46"/><path class="pawn-flag" d="M1 -45 H25 L19 -37.5 L25 -30 H1 Z"/><path class="pawn-flag-band" d="M1 -40 H22"/>`
+      + `<circle class="pawn-knob" cx="0" cy="-47" r="2.4"/><path class="pawn-shield" d="M-9 -22 H3 V-13 Q3 -5 -3 -2 Q-9 -5 -9 -13 Z"/></g>`;
+    const foot = { x: here.x - hr * 0.45, y: here.y - hr * 0.35 };
+    pawn.setAttribute('transform', `translate(${foot.x.toFixed(1)} ${foot.y.toFixed(1)})`);
+    svg.append(pawn);
+    const key = `${r.chapter}:${r.row}:${r.col}`, last = pawnAt;
+    pawnAt = { key, row: r.row, col: r.col, chapter: r.chapter };
+    if (last && last.key !== key && last.chapter === r.chapter && last.row === r.row - 1 && r.rows[last.row]?.[last.col] && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      const a = pos(last.row, last.col), ar = radOf(last.row, r.rows[last.row][last.col]), from = { x: a.x - ar * 0.45, y: a.y - ar * 0.35 };
+      const bend = (foot.x - from.x) * 0.48, t0 = performance.now(), T = 900;
+      const at = (t: number) => { const u = 1 - t; return { x: u * u * u * from.x + 3 * u * u * t * (from.x + bend) + 3 * u * t * t * (foot.x - bend) + t * t * t * foot.x, y: u * u * u * from.y + 3 * u * u * t * from.y + 3 * u * t * t * foot.y + t * t * t * foot.y }; };
+      pawn.classList.add('walking');
+      const tick = (now: number) => {
+        if (!pawn.isConnected) return;
+        const t = Math.min(1, (now - t0) / T), e = t < .5 ? 2 * t * t : 1 - (-2 * t + 2) ** 2 / 2, q = at(e);
+        pawn.setAttribute('transform', `translate(${q.x.toFixed(1)} ${q.y.toFixed(1)})`);
+        if (t < 1) requestAnimationFrame(tick); else pawn.classList.remove('walking');
+      };
+      requestAnimationFrame(tick);
+    }
+  }
   $('route').replaceChildren(svg);
   route.onclick = (e) => { if (!(e.target as Element).closest('.place')) closePop(); };
 }
@@ -3213,6 +3243,12 @@ function renderTestCatalog() {
         saveTest(); testCatalogCounts();
       } }, testPicture(d.kind, 1, d.id), el('span', { className: 'test-card-name' }, d.name), el('span', { className: 'test-added', hidden: true }));
       card.dataset.hero = String(d.id);
+      card.oncontextmenu = (e) => { // 우클릭: 장수 빼기
+        e.preventDefault();
+        if (!testPickSide) return;
+        const list = testSetup[testPickSide], i = list.findIndex(r => r[3] === d.id);
+        if (i >= 0) { list.splice(i, 1); saveTest(); testCatalogCounts(); }
+      };
       return card;
     }));
     $('test-catalog').scrollTop = 0;
@@ -3229,6 +3265,15 @@ function renderTestCatalog() {
       saveTest(); testCatalogCounts();
     } }, testPicture(k), el('span', { className: 'test-card-name' }, UNITS[k].name), el('span', { className: 'test-added', hidden: true }));
     card.dataset.kind = k;
+    card.oncontextmenu = (e) => { // 우클릭: 한 명 빼기 (가장 마지막에 넣은 줄부터)
+      e.preventDefault();
+      if (!testPickSide) return;
+      const list = testSetup[testPickSide];
+      for (let i = list.length - 1; i >= 0; i--) if (list[i][0] === k && !list[i][3]) {
+        if (--list[i][2] <= 0) list.splice(i, 1);
+        saveTest(); testCatalogCounts(); return;
+      }
+    };
     return card;
   }));
   $('test-catalog').scrollTop = 0;
