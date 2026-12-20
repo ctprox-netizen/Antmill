@@ -1515,8 +1515,8 @@ function choosePerk(all = false): Promise<RunPerk | null> {
       } }, d.art ? el('img', { className: 'run-perk-art', src: `${import.meta.env.BASE_URL}assets/${d.art}`, alt: '' }) : el('b', { className: 'run-perk-icon', ariaHidden: 'true' }, d.icon), el('strong', {}, d.name), el('small', {}, d.note));
       return c;
     });
-    dialog.append(confirmCrest('star', '✦'), el('small', { className: 'game-confirm-kicker' }, all ? '개발자 모드' : '1장 돌파 보상'),
-      el('h2', {}, '특전 선택'), el('p', {}, all ? '시험할 특전을 고르세요. 개발자 모드에서는 원정마다 전체 특전 중에서 고릅니다.' : '이번 원정에 한 번 적용됩니다. 다음 원정에서 다시 받으려면 1장을 다시 돌파해야 합니다.'),
+    dialog.append(confirmCrest('star', '✦'), el('small', { className: 'game-confirm-kicker' }, all ? '개발자 모드' : '1장 보스 도달 보상'),
+      el('h2', {}, '특전 선택'), el('p', {}, all ? '시험할 특전을 고르세요. 개발자 모드에서는 원정마다 전체 특전 중에서 고릅니다.' : '이번 원정에 한 번 적용됩니다. 다음 원정에서 다시 받으려면 1장 보스까지 다시 도달해야 합니다.'),
       el('div', { className: `run-perk-cards${all ? ' all' : ''}` }, ...cards),
       el('div', { className: 'game-confirm-actions' }, el('button', { type: 'button', className: 'game-confirm-cancel', onclick: () => done(null) }, '특전 없이 출발'), go));
     overlay.append(dialog); document.body.append(overlay);
@@ -2858,6 +2858,7 @@ $('start').onclick = () => {
   beforeFight = freeze(army);
   attemptStart = army.runHistory?.elapsedMs ?? 0;
   $('retreat-flag').hidden = false;
+  if (here()?.type === 'boss' && army.route.chapter === 1 && !army.developerMode) earnPerk(localStorage); // 특전: reaching the 1장 boss is enough, win or lose
   battle = startBattle(campaignIsland(), army, islandSeed(), here()?.type === 'boss', here()?.elite ?? here()?.type === 'elite', here()?.goal, hostHere() ?? undefined, here()?.mode);
   view.show(battle);
   show('hud'); devWinButton();

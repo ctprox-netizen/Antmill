@@ -2,6 +2,9 @@
 export interface PatchNote { v: string; d: string; items: string[] } // d: the day it shipped (KST, YYYY-MM-DD): the notes are tabbed by day
 
 export const PATCH_NOTES: PatchNote[] = [
+  { v: '0.196.0', d: '2026-12-20', items: [
+    '특전 조건 완화: 1장을 클리어하지 않아도 1장 보스전에 도달하기만 하면 다음 원정에서 특전을 고를 수 있음.',
+  ] },
   { v: '0.195.0', d: '2026-12-20', items: [
     '2장 이후 내륙 맵이 더 이상 늘 동그랗지 않음. 골짜기, 해안, 호수, 굽은 땅, 들쭉날쭉한 땅 등 여러 모양이 나오고, 호수·강물이나 바위 절벽이 맵의 일부를 막음. 진입로와 본진은 항상 이어짐.',
     '내륙 맵의 언덕 높이 차이를 키워 높낮이가 더 잘 보이게 함.',
