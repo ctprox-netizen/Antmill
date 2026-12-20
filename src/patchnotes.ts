@@ -2,6 +2,11 @@
 export interface PatchNote { v: string; d: string; items: string[] } // d: the day it shipped (KST, YYYY-MM-DD): the notes are tabbed by day
 
 export const PATCH_NOTES: PatchNote[] = [
+  { v: '0.191.1', d: '2026-12-20', items: [
+    '궁기병 무빙샷 개선: 말은 달리는 방향 그대로, 기수만 몸을 돌려 사격.',
+    '도감 병종 카드에 티어 표시 복구.',
+    '도감 세력 버튼 크기 확대.',
+  ] },
   { v: '0.191.0', d: '2026-12-20', items: [
     '모든 궁기병에 화살통 추가: 화살을 다 쓰거나 구석에 몰리면 곡도로 근접전, 적에게서 떨어지면 화살 보충.',
     '적 궁기병이 20초 뒤 멈춰 서던 규칙 제거.',

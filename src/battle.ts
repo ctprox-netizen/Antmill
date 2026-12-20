@@ -2046,7 +2046,7 @@ function act(b: Battle, u: Unit, dt: number) {
       const valid=(p:{x:number;z:number})=>{const t=tileAt(b,p.x,p.z);return !!t&&!t.wall&&Math.abs(t.h-u.tile.h)<=1;};
       if(valid(aim))moveTo(b,u,aim,dt); else if(valid(alt)){u.kiteDir=-side;moveTo(b,u,alt,dt);} else if(d>range)moveTo(b,u,near,dt);
       else if(!shooting(u,near)){if(inReach(u,near,b))strike(b,u,near);return;} // cornered with a foe at its side: the sabre
-      if(d>=Math.min(3,range*.48)&&inReach(u,near,b))strike(b,u,near);
+      if(d>=Math.min(3,range*.48)&&inReach(u,near,b)){const f=u.facing;strike(b,u,near);u.facing=f;} // 무빙샷: the horse runs on, the rider turns to shoot
       return;
     }
   }

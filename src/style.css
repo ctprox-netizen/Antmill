@@ -7711,8 +7711,6 @@ img { -webkit-user-drag:none; user-select:none; }
 /* 여관 교체 확인: 떠날 장수의 얼굴 */
 .hero-dismiss-confirm { z-index: 10001; }
 .hero-dismiss-face { display: block; width: 84px; height: 84px; margin: 0 auto 6px; object-fit: contain; }
-/* 도감: the name alone on each card, set in the middle beside the portrait */
-#codex .tnode b, [data-ui] #codex .tnode b { grid-row: 1 / span 2; align-self: center; }
 /* 도감: the peoples / hosts unfold under their tab in the left column; the tree has all the board beside it */
 #codex #codex-tabs { max-height: 100%; overflow-y: auto; overflow-x: hidden; scrollbar-width: thin; }
 #codex #codex-tabs .codex-fold { display: flex; flex-direction: column; gap: 4px; margin: -2px 0 4px 10px; }
@@ -7727,3 +7725,8 @@ img { -webkit-user-drag:none; user-select:none; }
 #codex #codex-tabs { width: 150px; box-sizing: border-box; }
 #codex #codex-tabs .codex-fold { margin-left: 6px; gap: 3px; }
 #codex #codex-tabs .codex-fold button { min-height: 30px; padding: 2px 8px; font-size: 12.5px; line-height: 1.15; white-space: normal; }
+/* 도감: the folded peoples / hosts half as large again */
+#codex #codex-tabs { width: 200px; }
+#codex #codex-tabs .codex-fold { gap: 5px; }
+#codex #codex-tabs .codex-fold button { min-height: 44px; padding: 3px 12px; font-size: 16px; gap: 8px; }
+#codex #codex-tabs .codex-fold button img { width: 28px; height: 28px; }
