@@ -1366,15 +1366,18 @@ export const RELIC_DROP = {
  *  coming in from either side and clash wherever they meet, while the army fights its way along the ridge to the gate. */
 export const CLASH = {
   deployed: 20, // ordinary soldiers taken in, as at the coast; heroes besides
-  first: 1.5, every: 9, // seconds to the first reinforcement, then between them (both sides at once)
-  bands: 2, // entries drawn each time, on each side
-  allyBand: 3, foeBand: 3, // fighters in each band
-  foeGrowEvery: 6, // every this many reinforcements a Crown band has one more
-  near: 12, // how strongly the draw favours entries near the army (world units along the ridge); far ones still come up now and then
-  allyCap: 22, foeCap: 30, // most standing at once (the army's own not counted)
-  legionPower: 0.95, foePower: 1,
+  first: 1, // seconds before the first fighters come in
+  allyEvery: 1.5, foeEvery: 1.4, // on average, seconds between one fighter and the next coming in, each side: one at a time, from anywhere along its edge
+  foeRamp: 300, // the Crown's arrivals quicken as the fight goes on: at this many seconds, twice as often
+  near: 12, // how strongly the draw favours edge spots near the army (world units along the ridge); far ones still come up now and then
+  allyCap: 22, foeCap: 25, // most standing at once (the army's own, the camps' and the gate's men not counted)
+  legionPower: 0.85, foePower: 1,
+  peoplePower: { coast: 0.95, mountain: 0.73, forest: 0.93 } as Record<string, number>, // the coalition's strength by its people, so each holds about as well
   legionKinds: ['swordsman', 'spearman', 'swordsman', 'crossbow', 'spearman', 'guardsman'] as UnitKind[],
   foeKinds: ['crownShield', 'crownPike', 'crownMace', 'crownShield', 'crownCrossbow', 'crownHeavy'] as UnitKind[],
+  outposts: [21, 41], // the Crown's two small camps on the crest, how far up the ridge (world units)
+  garrison: ['crownHeavy', 'crownShield', 'crownPike', 'crownShield', 'crownCrossbow', 'crownMace'] as UnitKind[],
+  fromCamp: 0.18, // the share of the Crown's arrivals each standing camp sends out
   rouse: 0.62, // the share of the ridge the army has climbed when the commander rides out from the gate
   commanderPower: 4.2, guards: 4,
   banner: 3, // seconds on the gate's banner (commander down) to win

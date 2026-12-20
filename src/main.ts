@@ -1794,7 +1794,7 @@ function drawMap() {
       $('map-gold').hidden = false;
       const host = dev ? hostAt(ri, i) : originalHost;
       const detailLine = `${nodeLabel} · ${p.field ? fieldName(p.field) : p.type === 'village' ? ORIGINS[p.origin!].name : p.type === 'elite' ? eliteName(p.elite!) : p.type === 'event' ? EVENTS[p.event!].name : '경로 정보'}`;
-      const nameplate = el('div', { className: 'map-place-copy' }, el('b', {}, name), el('small', {}, detailLine), ...(p.coastAssault ? [el('small',{className:'mode-note'},'두 방어선을 돌파하고 거점을 3초간 점령')] : []), ...(p.clash ? [el('small',{className:'mode-note'},'연합군과 함께 능선을 따라 성문까지 돌파. 기사단장을 쓰러뜨리고 군기를 3초간 점령')] : []), ...(p.stub ? [el('small',{className:'mode-note'},'추후 업데이트 예정. 지나서 다음 전장으로 이동')] : []), ...(p.mode ? [el('small', { className: 'mode-note' }, MODES[p.mode].note)] : []), ...(host?.lopsided ? [el('small', { className: 'mode-note' }, `극단 편성: 적 대부분이 ${UNITS[host.lopsided].name}`)] : []), ...(p.type === 'village' && p.origin ? [el('small', { className: 'mode-note rep-note' }, repLine(p.origin))] : []));
+      const nameplate = el('div', { className: 'map-place-copy' }, el('b', {}, name), el('small', {}, detailLine), ...(p.coastAssault ? [el('small',{className:'mode-note'},'두 방어선을 돌파하고 거점을 3초간 점령')] : []), ...(p.clash ? [el('small',{className:'mode-note'},'연합군과 함께 능선을 따라 성문까지 돌파. 도중에 적 진지 2곳. 기사단장을 쓰러뜨리고 군기를 3초간 점령')] : []), ...(p.stub ? [el('small',{className:'mode-note'},'추후 업데이트 예정. 지나서 다음 전장으로 이동')] : []), ...(p.mode ? [el('small', { className: 'mode-note' }, MODES[p.mode].note)] : []), ...(host?.lopsided ? [el('small', { className: 'mode-note' }, `극단 편성: 적 대부분이 ${UNITS[host.lopsided].name}`)] : []), ...(p.type === 'village' && p.origin ? [el('small', { className: 'mode-note rep-note' }, repLine(p.origin))] : []));
       const models = el('div', { className: 'map-host-models', ariaLabel: '출전 병종' });
       if (host) for (const [kind, count] of hostCount(host)) {
         const model = el('button', { type: 'button', className: 'map-host-model', title: `${UNITS[kind].name} 정보 보기`, ariaLabel: `${UNITS[kind].name} ${count}명 정보 보기` },
@@ -2778,7 +2778,7 @@ function renderSetup() {
   const mode = here()?.mode;
   const warn = boss ? `${bossName()}이 온다` : elite ? '정예' : goal ? `${GOALS[goal].icon} ${goalName(goal)}` : mode ? `${MODES[mode].icon} ${MODES[mode].name}` : '';
   $('setup-title').innerHTML = beforeBattle
-    ? here()?.coastAssault ? '<span class="plaque">4장 · 해안 관문 돌파</span><small class="note">두 방어선을 돌파하고 고지 거점을 3초간 점령</small>' : here()?.clash ? '<span class="plaque">4장 · 능선 대회전</span><small class="note">연합군과 검은왕관이 맞붙은 능선을 따라 성문까지 돌파. 기사단장을 쓰러뜨리고 군기를 3초간 점령</small>' : `<span class="plaque">${army.island}번째 섬 · ${fieldName(here()!.field!)}</span>${warn ? `<span class="isle-tag">${warn}</span>` : ''}<small class="note">${mode && !goal && !boss && !elite ? MODES[mode].note : FIELDS[here()!.field!].note}</small>`
+    ? here()?.coastAssault ? '<span class="plaque">4장 · 해안 관문 돌파</span><small class="note">두 방어선을 돌파하고 고지 거점을 3초간 점령</small>' : here()?.clash ? '<span class="plaque">4장 · 능선 대회전</span><small class="note">연합군과 검은왕관이 맞붙은 능선을 따라 성문까지 돌파. 도중에 적 진지 2곳. 기사단장을 쓰러뜨리고 군기를 3초간 점령</small>' : `<span class="plaque">${army.island}번째 섬 · ${fieldName(here()!.field!)}</span>${warn ? `<span class="isle-tag">${warn}</span>` : ''}<small class="note">${mode && !goal && !boss && !elite ? MODES[mode].note : FIELDS[here()!.field!].note}</small>`
     : `<span class="plaque">부대</span><small class="note">평판 ${PEOPLES.map((o) => `${people(o)} ${REP.names[rankOf(army, o)]}`).join(' · ')}</small>`;
   $('gold').innerHTML = purse();
   $('start').hidden = !beforeBattle;
@@ -2923,6 +2923,7 @@ $('start').onclick = () => {
   $('retreat-flag').hidden = false;
   if (here()?.type === 'boss' && army.route.chapter === 1 && !army.developerMode) earnPerk(localStorage); // 특전: reaching the 1장 boss is enough, win or lose
   battle = here()?.coastAssault ? startCoastBattle(army,islandSeed()).battle : here()?.clash ? startClashBattle(army,islandSeed()).battle : startBattle(campaignIsland(), army, islandSeed(), here()?.type === 'boss', here()?.elite ?? here()?.type === 'elite', here()?.goal, hostHere() ?? undefined, here()?.mode);
+  { const cl = clashFor(battle); if (cl) toast(`${ORIGINS[cl.people].name} 연합군이 함께 싸웁니다`); }
   view.show(battle);
   show('hud'); devWinButton();
   hudRelics();
@@ -3031,7 +3032,7 @@ function updateHud() {
   { // 목표·전투 유형: its picture before the line, the old leading symbol dropped from the text
     const art = testing || tutorial ? '' : b.goal ? goalArt(b.goal) : b.mode ? modeArt(b.mode) : '';
     const state = b.goal ? goalState(b).text : b.mode ? modeState(b).text : '';
-    const line = coast ? `해안 관문 · 거점 점령 ${b.flag!.held.toFixed(1)}/${CHAPTER4_COAST_RULES.captureSeconds}초` : clash ? (clash.commander.fallen ? `능선 대회전 · 성문 군기 점령 ${b.flag!.held.toFixed(1)}/3초` : b.clash!.out ? `능선 대회전 · ${COMMANDER_NAME} 출진!` : `능선 대회전 · 성문까지 ${Math.max(0, Math.round(100 - armyAlong(clash) / clash.map.length * 100))}%`) : testing ? '모의 전투' : tutorial ? '튜토리얼' : `${army.island}번째 섬 · ${state ? state.replace(/^\S+\s/, '') : b.island.bossLair ? REALMS[b.realm].lair : fieldName(b.island.field)}`;
+    const line = coast ? `해안 관문 · 거점 점령 ${b.flag!.held.toFixed(1)}/${CHAPTER4_COAST_RULES.captureSeconds}초` : clash ? (clash.commander.fallen ? `능선 대회전 · 성문 군기 점령 ${b.flag!.held.toFixed(1)}/3초` : b.clash!.out ? `능선 대회전 · ${COMMANDER_NAME} 출진!` : `능선 대회전 · 성문까지 ${Math.max(0, Math.round(100 - armyAlong(clash) / clash.map.length * 100))}% · 적 진지 ${b.clash!.outposts?.filter((o) => o.taken).length ?? 0}/${b.clash!.outposts?.length ?? 0} 함락`) : testing ? '모의 전투' : tutorial ? '튜토리얼' : `${army.island}번째 섬 · ${state ? state.replace(/^\S+\s/, '') : b.island.bossLair ? REALMS[b.realm].lair : fieldName(b.island.field)}`;
     const head = $('isle').querySelector('b')!;
     let pic = head.querySelector<HTMLImageElement>('img.isle-pic'), words = head.querySelector<HTMLElement>('span.isle-text');
     if (!words) { pic = el('img', { className: 'isle-pic', alt: '' }) as HTMLImageElement; words = el('span', { className: 'isle-text' }); head.replaceChildren(pic, words); }
@@ -3424,6 +3425,7 @@ $('retreat-restart').onclick = () => {
   attemptStart = army.runHistory?.elapsedMs ?? 0;
   chargeTold = false; throwTold = false;
   battle = here()?.coastAssault ? startCoastBattle(army,islandSeed()).battle : here()?.clash ? startClashBattle(army,islandSeed()).battle : startBattle(campaignIsland(), army, islandSeed(), here()?.type === 'boss', here()?.elite ?? here()?.type === 'elite', here()?.goal, hostHere() ?? undefined, here()?.mode);
+  { const cl = clashFor(battle); if (cl) toast(`${ORIGINS[cl.people].name} 연합군이 함께 싸웁니다`); }
   view.show(battle);
   retreatMenu.hidden = true;
   show('hud'); devWinButton();
@@ -4411,6 +4413,7 @@ function frame(now: number) {
     if (collectPerf) simMs = performance.now() - simStart;
     if (scale > 0) sfx.hooves(battle); // riders on the move: their hoofbeats
     for (const e of battle.events) {
+      if (e.type === 'outpost') { const o = battle.clash?.outposts; toast(`적 진지 함락! (${o?.filter((x) => x.taken).length ?? 0}/${o?.length ?? 0})`); }
       if (e.type === 'fog') toast(battle.boss && e.last ? `${bossName()} 출현` : `${realmNow().foe} 출현`);
       sfx.event(e, battle);
       if (e.type === 'relic') relicAtWork(e.relic);

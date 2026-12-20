@@ -124,6 +124,7 @@ export class View {
   private dustClock = 0;
   private dustCursor = 0;
   private shake = 0;
+  private campBanners: THREE.Group[] = []; // 능선 대회전: the banner over each of the Crown's small camps, taken down when it falls
   private clashAt = -1; // when the last clash thump started (audio clock)
   private chargeCalled = -9; // when a charge was last called out
   private stop = 0; // 히트스톱: the fight holds still this long after a crushing blow
@@ -584,6 +585,7 @@ export class View {
         }
       }
       if (b.clash) this.world.add(castleGate(b.island, b.clash.gate, b.clash.facing)); // 능선 대회전: the capital's gate at the ridge's top
+      this.campBanners = (b.clash?.outposts ?? []).map((o) => { const g = banner(b.island, o, b.realm); g.scale.setScalar(TILE * 1.3); g.visible = !o.taken; this.world.add(g); return g; }); // and the Crown's small camps short of it
       if (!b.island.coastAssault) return; // no ships, sea or water reflection on inland battlefields
     }
     if (b.realm !== 'dead' && !b.island.coastAssault) for (const t of b.island.graves) { // out at sea till a band comes in on it; the boats to burn are there from the start
@@ -1473,7 +1475,7 @@ diffuseColor *= texture2D(map, wuv);
     const m = this.mini!, n = View.MINI, isl = b.island;
     const pts = [...isl.tiles.values()].map((t) => toWorld(t));
     const extra = [...(isl.water ?? []), ...(isl.massif ?? [])].map((k) => { const [q, r] = k.split(',').map(Number); return toWorld({ q, r }); });
-    const all = [...pts, ...extra];
+    const all = isl.clash ? pts : [...pts, ...extra]; // 능선 대회전: the field alone (the castle hill past the gate would pull it off centre)
     const cx = all.reduce((a, p) => a + p.x, 0) / all.length, cz = all.reduce((a, p) => a + p.z, 0) / all.length;
     const R = Math.max(...pts.map((p) => Math.hypot(p.x - cx, p.z - cz))) + TILE * 1.6;
     m.cx = cx; m.cz = cz; m.s = (n / 2 - 4) / R;
@@ -1487,7 +1489,8 @@ diffuseColor *= texture2D(map, wuv);
     };
     const keyOf = (k: string) => { const [q, r] = k.split(',').map(Number); return toWorld({ q, r }); };
     for (const k of isl.water ?? []) { const p = keyOf(k); hex(p.x, p.z, '#3c6f8e'); }
-    for (const k of isl.massif ?? []) { const p = keyOf(k); hex(p.x, p.z, '#77726a'); }
+    for (const k of isl.massif ?? []) { const p = keyOf(k); if (!isl.clash || Math.hypot(p.x - cx, p.z - cz) < R) hex(p.x, p.z, '#77726a'); }
+    if (isl.clash) for (const k of isl.seabed?.keys() ?? []) { const p = keyOf(k); if (Math.hypot(p.x - cx, p.z - cz) < R) hex(p.x, p.z, '#8f8a74'); } // the forecourt before the gate
     const cold = b.realm === 'north' || b.realm === 'white';
     const levels = b.realm === 'south' ? ['#b39466', '#c7a978', '#dcc08e', '#ead3a4'] : cold ? ['#8f9a8a', '#a8b2a2', '#c2cabd', '#dde2d8'] : ['#5f7a45', '#7a9355', '#98ac6a', '#b6c385'];
     for (const t of isl.tiles.values()) {
@@ -1546,12 +1549,22 @@ diffuseColor *= texture2D(map, wuv);
     }
     // the camp
     { const g = toWorld(b.island.camp), [x, y] = at(g.x, g.z); c.fillStyle = '#f0c560'; c.fillRect(x - 3, y - 3, 6, 6); }
+    if (b.clash) { // 능선 대회전: the gate, a dark block with the banner before it
+      const [x, y] = at(b.clash.gate.x, b.clash.gate.z);
+      c.save(); c.translate(x, y); c.rotate(-b.clash.facing); c.fillStyle = '#3a3633'; c.fillRect(-9, -2.5, 18, 5); c.fillStyle = '#15110d'; c.fillRect(-2, -1, 4, 3.5); c.restore();
+      for (const o of b.clash.outposts ?? []) { // the Crown's small camps: red while they stand, grey once taken
+        const [ox, oy] = at(o.x, o.z); c.strokeStyle = o.taken ? '#8a8378' : '#ff5844'; c.lineWidth = 1.6;
+        c.beginPath(); c.arc(ox, oy, 5, 0, Math.PI * 2); c.stroke();
+        c.fillStyle = o.taken ? '#8a8378' : '#ff5844'; c.fillRect(ox - 0.6, oy - 6, 1.2, 5); c.fillRect(ox + 0.6, oy - 6, 3, 2);
+      }
+      if (b.flag) { const [fx, fy] = at(b.flag.x, b.flag.z); c.strokeStyle = '#ffd66b'; c.lineWidth = 1.5; c.beginPath(); c.arc(fx, fy, 4, 0, Math.PI * 2); c.stroke(); }
+    }
     // the soldiers: blue ours, red theirs; heroes and captains larger
     for (const u of b.units) {
       if (u.fallen || u.rising > 0) continue;
       const [x, y] = at(u.x, u.z), big = u.hero || u.gen || u.captain;
-      c.fillStyle = u.side === 'ally' ? '#6fb6ff' : '#ff5844';
-      c.beginPath(); c.arc(x, y, big ? 3.4 : 2, 0, Math.PI * 2); c.fill();
+      c.fillStyle = u.legion ? '#bfe0ff' : u.side === 'ally' ? '#6fb6ff' : '#ff5844'; // the coalition paler than the army
+      c.beginPath(); c.arc(x, y, big ? 3.4 : u.legion ? 1.6 : 2, 0, Math.PI * 2); c.fill();
       if (big) { c.strokeStyle = '#fff6d8'; c.lineWidth = 1; c.stroke(); }
     }
     // what the camera sees: the screen's corners laid on the ground
@@ -1863,6 +1876,13 @@ diffuseColor *= texture2D(map, wuv);
           this.burst(new THREE.Vector3(h.x, y + 0.5, h.z), '#ff8a3a', 8, 1.8, new THREE.Vector3(0, 1, 0), 0.07, 0.6, y);
           this.shake = Math.max(this.shake, 0.06);
         }
+        break;
+      }
+      case 'outpost': { // 능선 대회전: a small camp of the Crown's taken: its banner comes down
+        const i = b.clash?.outposts?.findIndex((o) => o.x === e.x && o.z === e.z) ?? -1;
+        if (this.campBanners[i]) this.campBanners[i].visible = false;
+        const y = groundAt(b.island, e.x, e.z);
+        this.burst(new THREE.Vector3(e.x, y + 0.3, e.z), '#ffcf4a', 22, 2.8, null, 0.08, 1.1, y);
         break;
       }
       case 'sealed': {

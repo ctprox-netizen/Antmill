@@ -2,9 +2,11 @@ import assert from 'node:assert/strict';
 import {test} from 'node:test';
 import {newArmy,type Army} from './army.ts';
 import {COMMON_HEROES} from './heroes.ts';
-import {makeChapter4Clash,startClashBattle,stepClashBattle,clashFor} from './chapter4Clash.ts';
+import {makeChapter4Clash,startClashBattle,stepClashBattle,clashFor,legionPeople,legionKindsOf} from './chapter4Clash.ts';
+import {dist as hexDist} from './hex.ts';
+import {UNITS} from './data.ts';
 import {extendChapter4,makeRoute} from './route.ts';
-import {tileAt} from './battle.ts';
+import {callPrisoners,tileAt} from './battle.ts';
 import {toWorld} from './hex.ts';
 import {CLASH} from './data.ts';
 
@@ -38,10 +40,46 @@ test('both hosts keep coming in, the coalition takes no orders, and the commande
 test('won only with the commander down and the banner held',()=>{
   const c=startClashBattle(army()),b=c.battle,g=toWorld(c.map.gate);
   for(const u of b.units)if(u.side==='enemy'){u.fallen=true;u.hp=0;}
-  c.next=Infinity;
+  c.nextAlly=c.nextFoe=Infinity;
   const hero=b.units.find(u=>u.hero)!; Object.assign(hero,g); hero.tile=c.map.gate; hero.hold=true; hero.post={...g};
   for(let i=0;i<100&&b.phase==='fight';i++)stepClashBattle(c,.05);
   assert.equal(b.won,true);
+});
+test('two small camps of the Crown on the crest, staked round with gaps, each held by its garrison; taken when it falls',()=>{
+  const m=makeChapter4Clash(431);
+  assert.equal(m.outposts.length,2);
+  for(const o of m.outposts){
+    assert.ok(!o.wall);
+    const ring=[...m.island.tiles.values()].filter(t=>hexDist(t,o)===2);
+    assert.ok(ring.filter(t=>t.wall).length>=4); assert.ok(ring.some(t=>!t.wall));
+  }
+  const c=startClashBattle(army()),b=c.battle;
+  assert.equal(c.garrisons.length,2); assert.ok(c.garrisons.every(g=>g.length===CLASH.garrison.length&&g.every(u=>u.guard&&u.outpost)));
+  for(const u of c.garrisons[0]){u.fallen=true;u.hp=0;}
+  stepClashBattle(c,.05);
+  assert.equal(b.clash!.outposts![0].taken,true); assert.equal(b.clash!.outposts![1].taken,false);
+});
+test('the coalition is of the people the army stands best with; level at the top, any of those',()=>{
+  const a=army(); a.rep={mountain:4,forest:2};
+  assert.equal(legionPeople(a,()=>0.99),'mountain');
+  a.rep={coast:3,forest:3};
+  assert.equal(legionPeople(a,()=>0),'coast'); assert.equal(legionPeople(a,()=>0.99),'forest');
+  a.rep={}; assert.equal(legionPeople(a,()=>0.5),'mountain');
+  for(const o of ['coast','mountain','forest'] as const) assert.ok(legionKindsOf(o).every(k=>UNITS[k].origin===o&&!UNITS[k].mounted));
+  const c=startClashBattle(Object.assign(army(),{rep:{forest:5}})),b=c.battle;
+  for(let i=0;i<10*20;i++)stepClashBattle(c,.05);
+  assert.ok(b.units.filter(u=>u.legion).every(u=>UNITS[u.kind].origin==='forest'));
+});
+test('the prisoners called on the ridge come up just behind the army, not back at the camp',()=>{
+  const a=army(); a.perk='prisoners'; a.prisoners=Array.from({length:4},(_,i)=>({id:900+i,kind:'crownShield',xp:0,squad:1,tier:1}));
+  const c=startClashBattle(a),b=c.battle,m=c.map;
+  const at=(s:number)=>({x:m.from.x+m.dir.x*s,z:m.from.z+m.dir.z*s});
+  const own=b.units.filter(u=>u.side==='ally'&&!u.legion);
+  own.forEach((u,i)=>{const p=at(38+(i%5)*.6);u.x=p.x+(i%3)*.5;u.z=p.z;u.tile=tileAt(b,u.x,u.z)!;});
+  b.t=40; assert.ok(callPrisoners(b)>0);
+  for(let i=0;i<40;i++)stepClashBattle(c,.05);
+  const along=(u:{x:number;z:number})=>(u.x-m.from.x)*m.dir.x+(u.z-m.from.z)*m.dir.z;
+  for(const u of b.units.filter(u=>u.prisoner)){ assert.ok(along(u)>28&&along(u)<38,`at ${along(u).toFixed(1)}`); assert.ok(!tileAt(b,u.x,u.z)!.wall); }
 });
 test('a run saved with the coast alone has the road on added, keeping what it did',()=>{
   const r=makeRoute(1,4); r.rows=[r.rows[0]]; r.rows[0][0].next=[]; r.rows[0][0].cleared=true; r.row=0;
