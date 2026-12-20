@@ -14,36 +14,38 @@ function army():Army{
 }
 const move=(u:Unit,t:Tile)=>{Object.assign(u,toWorld(t));u.tile=t;u.post=toWorld(t);u.foe=null;u.hold=true;};
 const down=(u:Unit)=>{u.fallen=true;u.hp=0;};
-test('28 real enemies are deployed at distinct walkable positions, with 20 soldiers and untouched roster',()=>{
+test('32 real enemies are deployed at distinct walkable positions, with 20 soldiers and untouched roster',()=>{
   const a=army(),before=JSON.stringify(a);
   for(const seed of [401,987]){
     const c=startCoastBattle(a,seed);
     assert.equal(c.battle.island,c.map.island);
-    assert.equal(c.enemies.length,28);
+    assert.equal(c.enemies.length,32);
     assert.equal(c.battle.units.filter(u=>u.side==='ally'&&!u.hero).length,20);
     assert.equal(c.battle.units.filter(u=>u.side==='ally'&&u.hero).length,1);
     assert.equal(JSON.stringify(a),before);
     const counts=c.enemies.reduce((o,m)=>(o[m.group]++,o),{front:0,reserve:0,objective:0});
-    assert.deepEqual(counts,{front:16,reserve:10,objective:2});
-    assert.equal(new Set(c.enemies.map(m=>m.unit.x+','+m.unit.z)).size,28);
+    assert.deepEqual(counts,{front:16,reserve:14,objective:2});
+    assert.equal(new Set(c.enemies.map(m=>m.unit.x+','+m.unit.z)).size,32);
     for(const m of c.enemies){
       assert.equal(m.unit.kind,COAST_ENEMY_TYPES[m.type].kind);
       assert.ok(m.unit.hp>0&&m.unit.guard&&!m.unit.rising);
       assert.equal(tileAt(c.battle,m.unit.x,m.unit.z),m.unit.tile);
-      assert.ok(!m.unit.tile.wall&&m.unit.tile.h===0);
+      assert.ok(!m.unit.tile.wall&&m.unit.tile.ramp<0&&m.unit.tile.h===(m.group==='objective'||(m.group==='reserve'&&['crossbow','shield','pike'].includes(m.type))?2:1));
     }
   }
 });
-test('no spontaneous enemy spawns and reserves remain posted until first line is broken',()=>{
+test('finite enemies, heavy support reacts first, knights and rear shooters remain posted',()=>{
   const c=startCoastBattle(army());
   for(let i=0;i<40;i++)stepCoastBattle(c,.05);
   assert.equal(c.policy.reserveReleased,false);
   assert.ok(c.enemies.filter(m=>m.group==='reserve').every(m=>m.unit.guard));
-  assert.equal(c.battle.units.filter(u=>u.side==='enemy').length,28);
+  assert.equal(c.battle.units.filter(u=>u.side==='enemy').length,32);
   c.enemies.filter(m=>m.group==='front').slice(0,8).forEach(m=>down(m.unit));
   stepCoastBattle(c,.05);
-  assert.equal(c.policy.reserveReleased,true);
-  assert.ok(c.enemies.filter(m=>m.group==='reserve').every(m=>!m.unit.guard&&!m.unit.home));
+  assert.equal(c.policy.supportReleased,true);
+  assert.equal(c.policy.reserveReleased,false);
+  assert.ok(c.enemies.filter(m=>m.type==='heavy').every(m=>!m.unit.guard&&!m.unit.home));
+  assert.ok(c.enemies.filter(m=>m.type==='knight'||(m.group==='reserve'&&['crossbow','shield','pike'].includes(m.type))).every(m=>m.unit.guard));
   assert.ok(c.enemies.filter(m=>m.group==='objective').every(m=>m.unit.guard));
 });
 test('crossing the gate independently releases reserves',()=>{
@@ -51,6 +53,8 @@ test('crossing the gate independently releases reserves',()=>{
   move(hero,c.map.reservePoint);
   stepCoastBattle(c,.05);
   assert.equal(c.policy.reserveReleased,true);
+  assert.ok(c.enemies.filter(m=>m.type==='knight').every(m=>!m.unit.guard));
+  assert.ok(c.enemies.filter(m=>m.group==='reserve'&&['crossbow','shield','pike'].includes(m.type)).every(m=>m.unit.guard));
 });
 test('real battle issues hits when attackers advance, finite enemy count',()=>{
   const c=startCoastBattle(army()),b=c.battle;
@@ -58,9 +62,24 @@ test('real battle issues hits when attackers advance, finite enemy count',()=>{
   for(let i=0;i<600&&b.phase==='fight';i++)stepCoastBattle(c,.05);
   assert.ok(b.events.some(e=>e.type==='hit'&&c.enemies.some(m=>m.unit.id===e.id)));
   assert.ok(b.events.some(e=>e.type==='hit'&&c.enemies.some(m=>m.unit.id===e.by)));
-  assert.equal(c.enemies.length,28);
+  assert.equal(c.enemies.length,32);
   assert.ok(c.counterattack,'ranged hit triggers counterattack');
   assert.ok(c.enemies.filter(m=>m.type==='assault').every(m=>!m.unit.guard||m.unit.fallen));
+});
+test('a real frontal attack crosses both ramps and captures with no scripted pauses',()=>{
+  const c=startCoastBattle(army(),401),b=c.battle;
+  let supportAt=0,knightsAt=0;
+  for(let i=0;i<2800&&b.phase==='fight';i++){
+    if(i%100===0)order(b,b.units.filter(u=>u.side==='ally'&&!u.fallen).map(u=>u.id),toWorld(c.map.objective),false,true);
+    stepCoastBattle(c,.05);
+    if(!supportAt&&c.policy.supportReleased)supportAt=b.t;
+    if(!knightsAt&&c.policy.reserveReleased)knightsAt=b.t;
+  }
+  assert.equal(b.won,true);
+  assert.ok(supportAt>0&&knightsAt>supportAt);
+  assert.ok(b.units.some(u=>u.side==='ally'&&!u.fallen&&u.tile.h===2));
+  assert.ok(b.t>=45&&b.t<140);
+  assert.equal(c.enemies.length,32);
 });
 test('eliminating enemies alone does not win; capture ends battle once',()=>{
   const c=startCoastBattle(army()),b=c.battle;
