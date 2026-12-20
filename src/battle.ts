@@ -74,6 +74,7 @@ export interface Unit {
   raised?: boolean; // a fallen body a shaman already called back up
   sellsword?: boolean; // 용병 계약서: the hired blade of this fight, keeping by the army and covering it by itself
   braced?: boolean; // stops a charge as a spear does, whatever it carries (a hunted shaman's guard)
+  legion?: boolean; // 4장 대회전: one of the coalition's, steered by the field, not the player
   prisoner?: boolean; // 포로 징집: a captured foe fighting for the army, steered by itself
   summoned?: boolean; // called in mid-fight beyond the scouted host (raised, horn guard, boat crew, a seal grave's endless stream): no gold, no experience
   hut?: number; // 오두막: the one of b.huts it is out to burn
@@ -219,6 +220,7 @@ export interface Battle {
   mode?: BattleMode; // 전투 유형 of an ordinary fight
   fortThreat?: { attacker: Unit; until: number }; // recent ranged hit on the garrison
   flag?: { x: number; z: number; tile: Tile; held: number }; // 진지 돌파: the defenders' banner, and how long it has been stood on
+  clash?: { outposts: { x: number; z: number; owner: 'ally' | 'enemy'; held: number }[]; home: { x: number; z: number; held: number }; commander: number; out: boolean }; // 4장 대회전, for the view and the HUD
   cart?: { path: { x: number; z: number }[]; i: number }; // 호송: the cart's road and the next point on it (the cart itself is b.shrine)
   props?: { x: number; z: number; r: number; kind: 'stakes' | 'corner' | 'gate' | 'post' | 'crate' | 'barrel'; turn: number }[]; // 진지 돌파: the palisade and stores round the banner (solid)
   sealTurn?: number; // 무덤 봉인: which open grave sends the next of the dead
@@ -1087,7 +1089,7 @@ function bandMarch(b: Battle, u: Unit, dt: number): boolean {
 /** 용병 계약서's sellsword: its own squad, with no card. */
 export const SELLSWORD_SQUAD = 11;
 /** Those that steer themselves: the 포로 부대 and the sellsword take no orders from the player. */
-export const selfSteered = (u: Unit) => !!u.prisoner || !!u.sellsword;
+export const selfSteered = (u: Unit) => !!u.prisoner || !!u.sellsword || !!u.legion;
 /** The sellsword keeps close by the army and goes for any foe that comes near it, or near itself; with none, it walks back to the army. */
 function sellswordStep(b: Battle) {
   const blades = b.units.filter((u) => u.sellsword && alive(u) && u.rising <= 0);

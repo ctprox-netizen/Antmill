@@ -256,25 +256,17 @@ function confirmAbandonExpedition(): Promise<boolean> {
   });
 }
 
-/** 항해: the sea chart, the ship to this chapter's island, then the chapter's story over it. */
+/** 항해: the sea chart, the ship to this chapter's island, then the chapter's story over it. 4장: to the old capital, under 검은왕관's story and crossing theme. */
 async function voyageInto(realm: Realm) {
-  const ch = army.route.chapter;
+  const ch = army.route.chapter, crown = ch === 4;
   const past: Isle[] = Array.from({ length: ch - 1 }, (_, i) => (i === 0 ? 'dead' : drawRealm(army.seed, i + 1)));
   const names: Partial<Record<Isle, string>> = { ...Object.fromEntries(Object.entries(REALMS).map(([k, d]) => [k, d.name])), lion: '황금사자 왕가', wolf: '푸른늑대 칸국', capital: '옛 왕도' };
   musicHeld = true; sfx.musicOut(); sfx.mapMusicOut(); // the realm's theme would tell where the ship is going
   let close: () => void;
-  try { close = await sail(ch, realm, past, names); } finally { musicHeld = false; }
-  const story = playStory(realm); // the story's black screen is up at once, so the chart can go
+  try { close = await sail(ch, crown ? 'capital' : realm, past, names); } finally { musicHeld = false; }
+  const story = playStory(crown ? 'crown' : realm); // the story's black screen is up at once, so the chart can go
   close();
-  sfx.mapMusicIn(realm); // the theme begins with the story
-  await story;
-}
-/** 4장: no chart to sail (the fleet's landing is the battle's own), only the chapter's story over its crossing theme. */
-async function crownStory() {
-  musicHeld = true; sfx.musicOut(); sfx.mapMusicOut();
-  const story = playStory('crown');
-  musicHeld = false;
-  sfx.mapMusicIn('crown');
+  sfx.mapMusicIn(crown ? 'crown' : realm); // the theme begins with the story
   await story;
 }
 /** The chapter's general is down and another chapter waits (개발자 모드 too, short of the last). */
@@ -286,7 +278,7 @@ async function enterNextChapter() {
   keep('map');
   holdRibbon = true;
   const realm = realmOf(army.route), d = REALMS[realm];
-  const sailing = army.route.chapter === 4 ? crownStory() : voyageInto(realm); // the chart covers the screen first, the map is set up under it
+  const sailing = voyageInto(realm); // the chart covers the screen first, the map is set up under it
   showMap();
   await sailing;
   const overlay = el('div', { className: 'game-confirm-overlay chapter-intro' });
@@ -1924,7 +1916,7 @@ $('dev-chapters').onclick = () => {
   const jump = (chapter: number, realm: Realm) => {
     developerChapter(army, chapter, realm); pendingStartCol = -1; pendingStartRow = 0;
     announced = 0; holdRibbon = true; overlay.remove(); // the ribbon waits for the voyage and the story
-    const sailing = chapter === 4 ? crownStory() : voyageInto(realm);
+    const sailing = voyageInto(realm);
     showMap();
     void sailing.then(() => { holdRibbon = false; announceChapter(); }); // 장을 건너뛰어도 항해·스토리를 본다
   };

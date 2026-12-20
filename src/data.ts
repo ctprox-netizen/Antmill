@@ -1361,3 +1361,20 @@ export const RELIC_DROP = {
   contractGold: 15, ledgerGold: 30, ledgerNoRoom: 60, bellGold: 10, levyOff: 10,
 };
 
+
+/** 4장 3번 노드 · 성문 앞 대회전: the coalition and the Black Crown feed a running battle down three roads while the army breaks through. */
+export const CLASH = {
+  deployed: 20, // ordinary soldiers taken in, as at the coast; heroes besides
+  first: 2, every: 11, // seconds to the first reinforcement, then between them (both sides at once)
+  allyPer: 2, foePer: 2, foeCentre: 1, // per road and reinforcement; the middle road's foe gets one more
+  foeGrowEvery: 5, // every this many reinforcements the foe sends one more per road
+  allyCap: 24, foeCap: 34, // most standing at once (the army's own not counted)
+  legionPower: 0.95, foePower: 1,
+  legionKinds: ['swordsman', 'spearman', 'swordsman', 'crossbow', 'spearman', 'guardsman'] as UnitKind[],
+  foeKinds: ['crownShield', 'crownPike', 'crownMace', 'crownShield', 'crownCrossbow', 'crownHeavy'] as UnitKind[],
+  outpostReach: 2.4, outpostGuard: 2.8, capture: 3, recapture: 4, // seconds the army stands alone on an outpost to take it; the foe alone to take it back
+  need: 2, // outposts held to bring the commander out
+  commanderPower: 4.2, guards: 4,
+  banner: 3, campLoss: 6, // seconds on the foe's banner (commander down) to win; the foe on ours to lose
+  rethink: 1.4, prune: 18,
+};

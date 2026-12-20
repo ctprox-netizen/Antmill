@@ -19,6 +19,7 @@ export interface Tile extends Hex {
 
 export interface Island {
   coastAssault?: true;
+  clash?: true; // 4장 3번 노드: the open field before the gate, three roads, a camp at each end
   continental?: boolean; // continuous dry land beyond the tactical grid
   inlandLayout?: InlandLayout;
   northLayout?: 'iceflats' | 'runestones'; // 북방 전용 지형
