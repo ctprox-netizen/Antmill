@@ -876,3 +876,14 @@ export function fillDeveloperXp(army: Army) {
     if (need > p.xp) p.xp = need;
   }
 }
+/** 개발자 모드 편성: one soldier of a kind straight into the army (no gold, no village), or the last of that kind taken out. */
+export function developerAdd(army: Army, kind: UnitKind) {
+  if (!army.developerMode) return;
+  addRecruit(army, kind);
+  fillDeveloperXp(army);
+}
+export function developerRemove(army: Army, kind: UnitKind): boolean {
+  if (!army.developerMode) return false;
+  const s = [...army.soldiers].reverse().find((x) => x.kind === kind);
+  return !!s && dismissSoldier(army, s.id);
+}

@@ -12,7 +12,7 @@ import {
   rollStart, settle, capsOf, canChoose, makeCamp, meet, rankOf, repOf, type Army, type Hero, armyCap, choose, fits, hireCost, price, priceFor, wares, EVENT_HIRE, eventHirePrice,
   SQUADS, squadOf, heroSquadOf, prisonerPromotions, prisonerSteps, promotePrisoner, nextSquad, nextHeroSquad, offeredFace, mustered, type Soldier, dismissSoldier, buyEquipment, equipEquipment, unequipEquipment,
   hireBoard, hireSlot, slotBlock, slotCost, slotOpen, enableDeveloperArmy, restoreDeveloperGold, goldText, developerChapter,
-  startPerk, fillDeveloperXp,
+  startPerk, fillDeveloperXp, developerAdd, developerRemove,
   type Face,
 } from './army.ts';
 import { RELIC_ART } from './relicArt.ts';
@@ -2774,8 +2774,45 @@ function openPrisonerPromotion(p: Soldier) {
   overlay.addEventListener('click', (e) => { if (e.target === overlay) close(); });
   document.body.append(overlay);
 }
+/** 개발자 모드 편성: the practice field's unit catalogue over the roster; left click adds one, right click takes one out. */
+function openDeveloperUnits() {
+  if (!army.developerMode) return;
+  let group = 0;
+  const overlay = el('div', { className: 'game-confirm-overlay' });
+  const box = el('section', { className: 'game-confirm-dialog dev-units-dialog', role: 'dialog', ariaModal: 'true', ariaLabel: '개발자 병종 추가' });
+  const tabs = el('div', { className: 'test-groups' }), list = el('div', { className: 'test-catalog' }), count = el('span', { className: 'dev-units-count' });
+  const counts = () => {
+    count.textContent = `${army.soldiers.length}명`;
+    list.querySelectorAll<HTMLButtonElement>('button').forEach((card) => {
+      const n = army.soldiers.filter((x) => x.kind === card.dataset.kind).length, badge = card.querySelector<HTMLElement>('.test-added')!;
+      badge.hidden = !n; badge.textContent = String(n); card.classList.toggle('on', n > 0);
+    });
+  };
+  const render = () => {
+    tabs.replaceChildren(...TEST_GROUPS.map(([name], i) => el('button', { className: i === group ? 'on' : '', onclick: () => { group = i; render(); } }, name)));
+    list.replaceChildren(...TEST_GROUPS[group][1].map((k) => {
+      const card = el('button', { className: 'test-unit-card', ariaLabel: `${UNITS[k].name} 추가`, onclick: () => { developerAdd(army, k); keep(); counts(); } },
+        testPicture(k), el('span', { className: 'test-card-name' }, UNITS[k].name), el('span', { className: 'test-added', hidden: true }));
+      card.dataset.kind = k;
+      card.oncontextmenu = (e) => { e.preventDefault(); if (developerRemove(army, k)) { keep(); counts(); } };
+      return card;
+    }));
+    list.scrollTop = 0; counts();
+  };
+  const close = () => { overlay.remove(); renderSetup(); };
+  box.append(el('div', { className: 'dev-units-head' }, el('h2', {}, '병종 추가'), count, el('small', {}, '좌클릭 추가 · 우클릭 빼기'), el('button', { type: 'button', className: 'primary', onclick: close }, '편성 완료')), tabs, list);
+  overlay.append(box); document.body.append(overlay);
+  overlay.onclick = (e) => { if (e.target === overlay) close(); };
+  render();
+}
+
 function renderSetup() {
   fillDeveloperXp(army); // 개발자 모드: always ready to promote
+  { // 개발자 모드: a button to add soldiers of any kind, beside 병종 트리
+    let add = document.getElementById('dev-add-units');
+    if (army.developerMode && !add) { add = el('button', { id: 'dev-add-units', className: 'plate-btn', type: 'button', onclick: openDeveloperUnits }, '병종 추가'); $('tree-btn').before(add); }
+    if (add) add.hidden = !army.developerMode;
+  }
   const boss = here()?.type === 'boss', elite = here()?.type === 'elite';
   const goal = here()?.goal;
   const mode = here()?.mode;
