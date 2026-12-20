@@ -2,6 +2,9 @@
 export interface PatchNote { v: string; d: string; items: string[] } // d: the day it shipped (KST, YYYY-MM-DD): the notes are tabbed by day
 
 export const PATCH_NOTES: PatchNote[] = [
+  { v: '0.190.1', d: '2026-12-20', items: [
+    '3장 세력 난이도 조정: 황금사자 왕가군과 푸른늑대 칸국군의 체력·공격력을 낮춰 백십자 용병연맹과 비슷하게 변경.',
+  ] },
   { v: '0.190.0', d: '2026-12-20', items: [
     '3장 새 세력 푸른늑대 초원 추가: 궁기병·창기병·곡도 병종 트리, 푸른늑대 칸 보스, 전용 지도·마을·지형·배경음.',
     '늑대기 기수(주변 기병 가속)·올가미 기수(병사를 끌어당겨 넘어뜨림) 특수병 추가.',
