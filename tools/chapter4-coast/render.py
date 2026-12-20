@@ -95,7 +95,7 @@ def boat(x,y,ang):
  beam(tr((0,0,.12)),tr((0,0,3.2)),.14,wood)
  beam(tr((-.94,0,2.9)),tr((.94,0,2.9)),.09,timber)
  mesh('furled canvas',[tr((-.95,-.05,2.92)),tr((.95,-.05,2.92)),tr((.90,.18,2.62)),tr((-.88,.18,2.62))],[(0,1,2,3)],sail)
-boat(-9,-19,-.16);boat(0,-19,.08);boat(9,-19,.18)
+boat(-9,-29,-.16);boat(0,-29,.08);boat(9,-29,.18)
 water=mat('cold blue sea',(.055,.21,.26),.32)
 n=water.node_tree.nodes; l=water.node_tree.links;p=n.get('Principled BSDF');noise=n.new('ShaderNodeTexNoise');noise.inputs['Scale'].default_value=8;noise.inputs['Detail'].default_value=2; bump=n.new('ShaderNodeBump');bump.inputs['Strength'].default_value=.19;bump.inputs['Distance'].default_value=.26;l.new(noise.outputs['Fac'],bump.inputs['Height']);l.new(bump.outputs['Normal'],p.inputs['Normal'])
 box('sea',(0,0,-.11),(260,260,.2),water)
@@ -112,5 +112,5 @@ scene.render.engine='CYCLES';scene.cycles.device='CPU';scene.cycles.samples=32;s
 scene.world.color=(.42,.46,.55)
 bpy.ops.object.light_add(type='SUN',location=(0,0,20));sun=bpy.context.object;sun.rotation_euler=(math.radians(29),math.radians(-34),math.radians(-28));sun.data.energy=2.5;sun.data.angle=.12
 bpy.ops.object.light_add(type='AREA',location=(0,-8,24));bpy.context.object.data.energy=1100;bpy.context.object.data.shape='DISK';bpy.context.object.data.size=28
-bpy.ops.object.camera_add(location=(30,-55,58));cam=bpy.context.object;cam.rotation_euler=(Vector((0,-2,0))-cam.location).to_track_quat('-Z','Y').to_euler();cam.data.type='ORTHO';cam.data.ortho_scale=61;scene.camera=cam
+bpy.ops.object.camera_add(location=(30,-55,58));cam=bpy.context.object;cam.rotation_euler=(Vector((0,-2,0))-cam.location).to_track_quat('-Z','Y').to_euler();cam.data.type='ORTHO';cam.data.ortho_scale=78;scene.camera=cam
 scene.view_settings.view_transform='AgX';scene.render.filepath=os.path.join(os.path.dirname(__file__),'ISLES-ch4-coast-frontal.png');bpy.ops.render.render(write_still=True)
