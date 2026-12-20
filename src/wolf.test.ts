@@ -1,20 +1,21 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { FOE_TREES, UNITS, REALM_ELITES, FIELD_LIST, REALM_EVENTS, PROMOTIONS, CHAPTER_THREE_REALMS, foeRealm, houseOf } from './data.ts';
-import { hostStage, makeRoute } from './route.ts';
-import { newArmy, meet, canChoose, fillMuster, type Army } from './army.ts';
+import { FOE_TREES, UNITS, REALM_ELITES, FIELD_LIST, REALM_EVENTS, PROMOTIONS, foeRealm, houseOf } from './data.ts';
+import { hostStage, makeRoute, drawRealm } from './route.ts';
+import { newArmy, meet, canChoose, enableDeveloperArmy, developerChapter, type Army } from './army.ts';
 import { addUnitAt, hostFor, startBattle, step, LASSO, HORSE_BOW } from './battle.ts';
 import { makeIsland } from './island.ts';
 import { Figure } from './figure.ts';
-// 푸른늑대 is not in the chapter-3 pool yet: its road is laid with the realm let in for that moment only
-const wolfRoute = (seed: number) => { CHAPTER_THREE_REALMS.push('wolf'); try { return makeRoute(seed, 3, 'wolf'); } finally { CHAPTER_THREE_REALMS.pop(); } };
-const wolfRoad = (a: Army) => { a.route = wolfRoute(a.seed); fillMuster(a); };
+const wolfRoute = (seed: number) => makeRoute(seed, 3, 'wolf');
+const wolfRoad = (a: Army) => { enableDeveloperArmy(a); developerChapter(a, 3, 'wolf'); };
 
 test('blue wolf roster, house, events and inland hosts are self-contained', () => {
   const t = FOE_TREES.wolf;
   const kinds = [t.zero, t.root, ...t.lines.flat(), ...t.specials, t.boss];
   assert.equal(new Set(kinds).size, 14);
   assert.equal(houseOf('wolf'), 'hawk');
+  const drawn = new Set(Array.from({ length: 60 }, (_, i) => drawRealm(i + 1, 3)));
+  assert.ok(drawn.has('wolf') && drawn.has('lion') && drawn.has('white'), 'all three chapter-3 realms come up');
   const r = wolfRoute(5);
   assert.equal(r.realm, 'wolf');
   for (const row of r.rows) for (const p of row) {

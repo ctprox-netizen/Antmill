@@ -5,7 +5,7 @@ import type { HeroKind, Realm } from './data.ts';
 
 export interface HeroTrait { name: string; note: string }
 export interface HeroSkill extends HeroTrait { cooldown: number }
-export type HeroKey = 'elin' | 'gunter' | 'mira' | 'oswin' | 'bran' | 'ulric' | 'kai' | 'rowena' | 'rothan' | 'hedwig' | 'barak' | 'sigrid' | 'kasim' | 'laila' | 'marcel' | 'odo' | 'urs' | 'bern' | 'guillaume' | 'matilda';
+export type HeroKey = 'elin' | 'gunter' | 'mira' | 'oswin' | 'bran' | 'ulric' | 'kai' | 'rowena' | 'rothan' | 'hedwig' | 'barak' | 'sigrid' | 'kasim' | 'laila' | 'marcel' | 'odo' | 'urs' | 'bern' | 'guillaume' | 'matilda' | 'bayar' | 'sorkhan';
 export interface HeroDef {
   id: number;
   key: HeroKey; // which passive and skill the battle gives it (HERO_FX)
@@ -156,6 +156,20 @@ export const HERO_DEFS: HeroDef[] = [
     passive: { name: '말뚝 사수', note: '기병에게 화살 피해 +30%, 마틸다와 주변 아군이 받는 돌격 피해 -40%' },
     skill: { name: '기병 저격', note: '사거리 안 가장 강한 기병(없으면 가장 강한 적)에게 강한 한 발, 1초 둔화', cooldown: 12 },
     merit: ['기병 화살 피해 +50%', '기병 저격 피해 +40%'] },
+
+  // ---------- 지역 장수: 푸른늑대 (3장) ----------
+  { id: 21, key: 'bayar', name: '바야르', kind: 'heroBow', weapon: '각궁', origin: '흰매 부족', region: 'wolf', look: 0,
+    short: '칸에게 형을 잃고 부족을 이끌고 떠난 흰매의 명궁',
+    bio: '흰매 부족은 대대로 푸른늑대 칸의 오른쪽 날개를 맡아 온 궁기병 부족이었다. 칸이 초원의 모든 부족에게 아들 하나씩을 볼모로 바치라 명했을 때, 족장이던 바야르의 형은 이를 거절했고 그날 밤 천막째 불탔다. 바야르는 남은 사람들을 수레에 태워 칸의 땅을 떠났다. 그는 서두르는 법이 없다. 달리는 말 위에서도, 걸어서도, 언제나 가장 먼 적부터 겨눈다. 흰매가 하늘에서 먼저 보고 먼저 내리꽂듯이.',
+    passive: { name: '달리며 쏘기', note: '이동 속도 +15%, 움직이며 쏘면 명중 +15' },
+    skill: { name: '흰매의 눈', note: '사거리 안 가장 먼 적에게 한 발과 표식. 표식이 붙은 적은 4초 동안 아군 화살 피해 +30%', cooldown: 12 },
+    merit: ['이동 속도 +25%', '표식 6초'] },
+  { id: 22, key: 'sorkhan', name: '소르칸', kind: 'heroSpear', weapon: '갈고리창', origin: '칸국에서 도망친 목동', region: 'wolf', look: 4,
+    short: '칸의 말을 돌보다 도망쳐, 기병을 말에서 끌어내리는 갈고리창 사내',
+    bio: '소르칸은 칸의 마구간에서 자랐다. 말을 길들이는 솜씨가 좋아 칸의 백마를 맡았지만, 백마가 다리를 다친 날 그 벌로 아버지가 끌려갔다. 소르칸은 그 밤 마구간에서 말 갈고리 하나를 들고 도망쳤다. 말이 어디를 밟고 어떻게 넘어지는지 누구보다 잘 안다. 그래서 그의 창은 말 탄 자를 찌르지 않는다. 걸어서, 당겨서, 땅바닥으로 끌어내린다.',
+    passive: { name: '말 끌어내리기', note: '기병에게 피해 +40%, 맞은 기병은 1초 동안 절반 속도' },
+    skill: { name: '갈고리 걸기', note: '앞의 기병 1명(없으면 가장 가까운 적)을 걸어 넘어뜨려 1.5초 기절, 돌격 끊음', cooldown: 13 },
+    merit: ['기병 피해 +60%', '갈고리 걸기 기절 2.5초'] },
 ];
 
 export const heroDef = (id: number) => HERO_DEFS.find((h) => h.id === id);
@@ -198,6 +212,8 @@ export const HERO_FX = {
   bern: { gold: [10, 20], spearDmg: 0.3, cleaveR: 1.9, disarmFor: [2, 3] },
   guillaume: { heavyDef: 4, heavyDmg: [0.4, 0.6], sunder: 2, sunderFor: 5, chopMul: 2.2, reach: 2.4, stun: [1.5, 2.5] },
   matilda: { riderDmg: [0.3, 0.5], chargeR: 3, chargeCut: 0.4, snipeMul: [2.5, 3.5], slowFor: 1 },
+  bayar: { speed: [0.15, 0.25], moveAcc: 15, markMul: 1.6, markFor: [4, 6], markDmg: 0.3 },
+  sorkhan: { riderDmg: [0.4, 0.6], slowFor: 1, reach: 2.8, stun: [1.5, 2.5], hookMul: 1.4 },
 } as const satisfies Record<HeroKey, Record<string, number | readonly [number, number]>>;
 /** The value at this merit step: a pair's first value before the step that strengthens it, its second from then on. */
 export const fx = (v: number | readonly [number, number], strong: boolean) => (typeof v === 'number' ? v : v[strong ? 1 : 0]);
@@ -223,6 +239,8 @@ export const HERO_BODY: Record<HeroKey, HeroBody> = {
   rowena: { hp: 0.9, dmg: 1.0, def: 0, speed: 1.0, cooldown: 1.05, range: 1, eva: 0 },
   laila: { hp: 0.95, dmg: 0.9, def: 0, speed: 1.15, cooldown: 0.9, range: 0, eva: 5 },
   matilda: { hp: 1.05, dmg: 1.1, def: 0, speed: 0.95, cooldown: 1.05, range: 0.5, eva: 0 },
+  bayar: { hp: 0.95, dmg: 1.0, def: 0, speed: 1.05, cooldown: 0.95, range: 0.3, eva: 5 },
+  sorkhan: { hp: 1.05, dmg: 1.05, def: 0, speed: 1.05, cooldown: 1.0, range: 0.4, eva: 0 },
   rothan: { hp: 1.0, dmg: 1.1, def: 0, speed: 1.0, cooldown: 1.0, range: 0.5, eva: 0 },
   odo: { hp: 1.1, dmg: 1.0, def: 1, speed: 0.9, cooldown: 0.9, range: 0, eva: 0 },
 };

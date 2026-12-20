@@ -105,6 +105,7 @@ export interface Unit {
   hGuardUntil?: number; hGuardCut?: number; // 방패 함성·도발 일격·철벽: blows taken are cut till then
   hHasteUntil?: number; hHaste?: number; // 전투 함성: strikes quicker till then
   hBraceUntil?: number; // 창 대열: stops a charge as a spear does till then
+  markUntil?: number; // 흰매의 눈: arrows bite deeper till then
   slowUntil?: number; // 파고드는 베기: walks at half pace till then
   disarmUntil?: number; // 창대 베기: cannot strike till then
   hShot?: { mul?: number; fire?: number; pierce?: number }; // the next shot: 불화살·관통 볼트·일제 장전
@@ -1446,6 +1447,7 @@ function heroField(b: Battle) {
       case 'laila': on(h).hMove! *= 1 + pv(h, HF.laila.speed); h.hEva! += pv(h, HF.laila.eva); break;
       case 'marcel': on(h).hDef! += pv(h, HF.marcel.def); h.hMove! *= 1 - HF.marcel.slow; break;
       case 'odo': if (stillFor(b, h, 0.6)) on(h).hPace! *= 1 - pv(h, HF.odo.stillPace); break;
+      case 'bayar': on(h).hMove! *= 1 + pv(h, HF.bayar.speed); break;
     }
   }
   for (const x of b.units) if ((x.sunderUntil ?? 0) > b.t) on(x).hDef! -= HF.guillaume.sunder; // 갑옷 쪼개기: plate split open for a while
@@ -1465,6 +1467,7 @@ function heroBlow(b: Battle, u: Unit, o: Unit, shoot: boolean, dmg: number) {
     case 'bern': if (ot.antiCharge) dmg *= 1 + HF.bern.spearDmg; break;
     case 'guillaume': if (!shoot && (ot.def ?? 0) >= HF.guillaume.heavyDef) dmg *= 1 + pv(u, HF.guillaume.heavyDmg); if (!shoot) o.sunderUntil = b.t + HF.guillaume.sunderFor; break;
     case 'matilda': if (shoot && ot.mounted) dmg *= 1 + pv(u, HF.matilda.riderDmg); break;
+    case 'sorkhan': if (!shoot && ot.mounted) { dmg *= 1 + pv(u, HF.sorkhan.riderDmg); o.slowUntil = Math.max(o.slowUntil ?? 0, b.t + HF.sorkhan.slowFor); } break;
     case 'barak': dmg *= 1 + Math.min(pv(u, HF.barak.rageMax), foesNear(b, u, HF.barak.rageR).length * pv(u, HF.barak.rageEach)); break;
   }
   return dmg;
@@ -1638,6 +1641,30 @@ const HERO_SKILLS: Record<HeroKey, (b: Battle, u: Unit, foe: Unit | null) => boo
     b.events.push({ type: 'shoot', id: u.id, target: prey.id });
     hurt(b, prey, heroBase(u) * sv(u, HF.matilda.snipeMul) * (UNITS[prey.kind].mounted ? 1 + pv(u, HF.matilda.riderDmg) : 1), u, true);
     if (alive(prey)) prey.slowUntil = b.t + HF.matilda.slowFor;
+    return true;
+  },
+  bayar: (b, u, foe) => {
+    if (!foe || !shooting(u, foe)) return false;
+    const prey = b.units.filter((o) => alive(o) && o.side !== u.side && o.rising <= 0 && d2(u, o) <= bowReach(u, o) && sight(b, u, o)).sort((p, q) => d2(u, q) - d2(u, p))[0];
+    if (!prey) return false;
+    u.facing = Math.atan2(prey.x - u.x, prey.z - u.z);
+    b.events.push({ type: 'shoot', id: u.id, target: prey.id });
+    prey.markUntil = b.t + sv(u, HF.bayar.markFor);
+    hurt(b, prey, heroBase(u) * HF.bayar.markMul, u, true);
+    if (alive(prey)) b.events.push({ type: 'counter', id: prey.id, word: '표식!' });
+    return true;
+  },
+  sorkhan: (b, u, foe) => {
+    const near = foesNear(b, u, HF.sorkhan.reach).sort((p, q) => d2(u, p) - d2(u, q));
+    const prey = near.find((o) => UNITS[o.kind].mounted) ?? (foe && !shooting(u, foe) && d2(u, foe) <= HF.sorkhan.reach ? foe : near[0]);
+    if (!prey) return false;
+    u.facing = Math.atan2(prey.x - u.x, prey.z - u.z);
+    b.events.push({ type: 'attack', id: u.id, target: prey.id });
+    hurt(b, prey, heroBase(u) * HF.sorkhan.hookMul * (UNITS[prey.kind].mounted ? 1 + pv(u, HF.sorkhan.riderDmg) : 1), u, false);
+    if (alive(prey)) {
+      prey.stun = Math.max(prey.stun, sv(u, HF.sorkhan.stun) * (prey.gen ? 0.5 : 1));
+      if (UNITS[prey.kind].mounted) { prey.run = 0; prey.chargeCalled = false; b.events.push({ type: 'counter', id: prey.id, word: '낙마!' }); }
+    }
     return true;
   },
 };
@@ -2834,6 +2861,7 @@ export function hitChance(b: Battle, u: Unit, o: Unit, shoot: boolean) {
   let acc = st.acc !== undefined && (shoot || !st.melee) ? st.acc : u.side === 'enemy' ? 90 : 95;
   if (shoot && st.trueAim) return acc;
   if (shoot && u.star && u.kind === 'horseArcher' && b.t - (u.movedAt ?? -1) < 0.2) acc += 15; // 숙련: rides and shoots true
+  if (shoot && u.hk === 'bayar' && b.t - (u.movedAt ?? -1) < 0.2) acc += HF.bayar.moveAcc; // 달리며 쏘기
   let eva = (ot.eva ?? 0) + (o.gearEva ?? 0);
   if ((ot.mounted || ot.charge) && b.t - (o.movedAt ?? -1) < 0.2) eva += BATTLE.moveEva;
   if (ot.rage && o.hp < o.maxHp * 0.5) eva += 15; // 분노
@@ -2890,6 +2918,7 @@ function strike(b: Battle, u: Unit, o: Unit) {
   if (!shoot && u.form === 'wedge' && u.lastHit !== o.id) dmg *= FORM.wedgeHit; // 돌파: the wedge's first blow on each foe
   u.lastHit = o.id;
   if (u.hk) dmg = heroBlow(b, u, o, shoot, dmg);
+  if (shoot && (o.markUntil ?? 0) > b.t && o.side !== u.side) dmg *= 1 + HF.bayar.markDmg; // 흰매의 눈: a marked foe
   if (special?.mul) dmg *= special.mul;
   if (special?.pierce) dmg *= special.pierce;
   if (firstShot) { dmg *= pv(u, HF.rothan.firstMul); b.events.push({ type: 'heroSkill', id: u.id, name: '첫 발', passive: true }); }

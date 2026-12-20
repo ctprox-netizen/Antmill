@@ -13,12 +13,12 @@ test('white cross roster, chapter pool, and inland hosts are self-contained', ()
   assert.equal(new Set(kinds).size,14);
   assert.deepEqual(realmsForChapter(1),['dead']);
   assert.deepEqual(realmsForChapter(2),['north','south','west']);
-  assert.deepEqual(realmsForChapter(3),['white','lion']);
+  assert.deepEqual(realmsForChapter(3),['white','lion','wolf']);
   assert.equal(houseOf('white'),'alpine');
   assert.deepEqual(PROMOTIONS.alpineRetainer,['alpineHalberd']);
   assert.ok(capsAt(3,0).army > capsAt(2,11).army);
   for(let i=1;i<=10;i++){
-    assert.ok(['white','lion'].includes(drawRealm(i,3)));
+    assert.ok(['white','lion','wolf'].includes(drawRealm(i,3)));
     const r=makeRoute(i,3,'white');
     assert.equal(r.rows.length,ROUTE.rows);
     for(const row of r.rows) for(const p of row){

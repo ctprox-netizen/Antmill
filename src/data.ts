@@ -433,7 +433,7 @@ export const MASS: Partial<Record<UnitKind, number>> = {
 
 export const FOES = {
   topCap: 0.1, // 0.173: at most this share of a fight's host (at least one) comes at the top tier (T4)
-  realmMight: { south: 0.88, west: 1.03, white: 0.97, lion: 0.95, wolf: 0.93 } as Partial<Record<Realm, number>>, // 0.173: the 2장 realms evened out (the south's flankers and riders hit harder than their numbers say)
+  realmMight: { south: 0.88, west: 1.03, white: 0.97, lion: 0.95, wolf: 1.05 } as Partial<Record<Realm, number>>, // 0.173: the 2장 realms evened out (the south's flankers and riders hit harder than their numbers say)
   lateMight: 0.04, // 0.173: and each foe this much stronger a step past the 3rd island (stageMight)
   lateCrowd: 0.06, // 0.173: the host grows this much a step past the 3rd island, for the strength the rarer high tiers no longer bring
   eliteUp: 0.4, // an elite fight: each soldier this likely one tree tier up (the cap still holds, one more allowed)
@@ -752,7 +752,7 @@ export const RAID = {
   bossChargeRange: 2.6, bossHoldMax: 70, // 족장의 군세 (2장 보스): squares keep rank till the living are this close, arrows do not break them
 };
 export const LATER_REALMS: Realm[] = ['north', 'south', 'west'];
-export const CHAPTER_THREE_REALMS: Realm[] = ['white', 'lion']; // the wolf faction will join this pool
+export const CHAPTER_THREE_REALMS: Realm[] = ['white', 'lion', 'wolf'];
 export const realmsForChapter = (chapter: number): Realm[] => chapter <= 1 ? ['dead'] : chapter === 2 ? LATER_REALMS : CHAPTER_THREE_REALMS;
 export const codexRealmOrder = () => [...new Set(Array.from({ length: CAMPAIGN.chapters }, (_, i) => realmsForChapter(i + 1)).flat())];
 export const codexOriginOrder = (): Origin[] => [...PEOPLES, ...new Set(codexRealmOrder().filter(r => r !== 'dead').map(houseOf))];

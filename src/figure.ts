@@ -236,6 +236,8 @@ const HERO_SPECS: Record<HeroKey, Partial<Spec>> = {
   urs: { body: '#4a6a3a', trim: '#c9ced6', helm: 'sallet', metal: '#c9ced6', weapon: 'halberd', cape: undefined, gold: false, look: { feather: '#3f8a3a', accent: '#3f8a3a', gear: ['fur', 'epaulette'] } },
   bern: { body: '#c8302a', trim: '#ece6d6', cape: undefined, gold: false, look: { head: 'beret', hatColor: '#b8202a', feather: '#f4f0e8', blade: 'zwei', gear: ['slashed'] } },
   guillaume: { body: '#6a6e76', trim: '#2c3a5a', helm: 'sallet', metal: '#9aa0a8', weapon: 'halberd', plate: true, ashen: true, cape: '#3a3e46', gold: false, look: { accent: '#c9ced6', gear: ['chestBand'] } },
+  bayar: { body: '#e4dcc8', trim: '#6a4a30', helm: 'fur', cape: '#8a6a44', gold: false, hawk: true, look: { bowColor: '#7a4a24', accent: '#f2efe6', gear: ['quiver', 'bracer'] } },
+  sorkhan: { body: '#7a6a4e', trim: '#4a3a26', helm: 'bare', cape: '#5a4a32', gold: false, lasso: true, look: { hair: '#2a2420', beard: '#2a2420', band: '#2f5a8a', blade: 'harpoon', gear: ['pouch'] } },
   matilda: { body: '#5a6a3a', trim: '#8a5a2c', helm: 'bare', cape: '#4a5a30', gold: false, look: { hair: '#8a4a24', long: true, beard: null, band: '#a8322b', bowColor: '#5a3a1e', gear: ['quiver', 'bracer', 'pouch'] } },
 };
 const HERO_BY_LOOK = new Map(HERO_DEFS.map((d) => [heroLook(d.id), d.key]));
