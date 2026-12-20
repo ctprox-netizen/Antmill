@@ -171,6 +171,8 @@ button:focus-visible { outline: 3px solid var(--hi); outline-offset: 2px; }
 .hb.hero { width: 54px; margin-left: -27px; border-color: #e8c14a; }
 .hb.foe { width: 30px; height: 5px; margin: -3px 0 0 -15px; border-radius: 2px; }
 .hb.foe span { display: none; }
+.hb.legion { width: 30px; height: 5px; margin: -3px 0 0 -15px; border-radius: 2px; } /* 능선 대회전: the coalition, not the player's to command: a plain bar like the foe's */
+.hb.legion span { display: none; }
 
 /* promotion tree: grows left to right, which fits a landscape phone */
 .tree-head { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }

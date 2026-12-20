@@ -126,11 +126,12 @@ export function legionPeople(army: Army, rand: () => number): Origin {
   const top = Math.max(...PEOPLES.map((o) => repOf(army, o))), best = PEOPLES.filter((o) => repOf(army, o) === top);
   return best[Math.floor(rand() * best.length)] ?? 'coast';
 }
-/** What that people sends: its 2티어 foot most of all, its 3티어 now and then (no riders: they would outrun the line). */
+/** What that people sends: its 2티어 foot most of all, its 3티어 now and then; few shooters (no 3티어 ones), and no riders
+ *  (they would outrun the line). */
 export function legionKindsOf(o: Origin): UnitKind[] {
-  const of = (t: number) => (Object.keys(UNITS) as UnitKind[]).filter((k) => UNITS[k].origin === o && (UNITS[k].tier ?? 1) === t && !UNITS[k].mounted);
-  const two = of(2), three = of(3);
-  return two.length ? [...two, ...two, ...three] : [...CLASH.legionKinds];
+  const of = (t: number, ranged: boolean) => (Object.keys(UNITS) as UnitKind[]).filter((k) => UNITS[k].origin === o && (UNITS[k].tier ?? 1) === t && !UNITS[k].mounted && !!UNITS[k].ranged === ranged);
+  const melee = of(2, false);
+  return melee.length ? [...melee, ...melee, ...melee, ...of(2, true), ...of(3, false)] : [...CLASH.legionKinds];
 }
 
 export function startClashBattle(army: Army, seed = 431): ClashBattle {
@@ -171,7 +172,7 @@ export function startClashBattle(army: Army, seed = 431): ClashBattle {
     const side = i % 2 ? 'enemy' : 'ally', f = 0.2 + 0.55 * ((Math.floor(i / 2) + b.rand() * 0.8) / CLASH.preseed);
     const sAt = f * map.length, k = side === 'ally' ? 1 : -1, d = k * (1.2 + b.rand() * 3.5);
     const p = { x: A.x + U.x * sAt + N.x * d, z: A.z + U.z * sAt + N.z * d }, t = tileAt(b, p.x, p.z);
-    if (t && !t.wall) arrive(enc, side, t);
+    if (t && !t.wall) arrive(enc, side, t, false);
   }
   return enc;
 }
@@ -190,8 +191,12 @@ function draw(c: ClashBattle, entries: Tile[], aim: number) {
   return entries[i];
 }
 
-/** One fighter comes in at a spot, on its own: no band, no ranks. */
-function arrive(c: ClashBattle, side: 'ally' | 'enemy', at: Tile) {
+/** The edge spot nearest a place along the ridge. */
+const nearestEdge = (edge: Tile[], to: Tile) => edge.reduce((m, t) => (Math.abs(along(toWorld(t)) - along(toWorld(to))) < Math.abs(along(toWorld(m)) - along(toWorld(to))) ? t : m));
+
+/** One fighter comes in at a spot, on its own: no band, no ranks; out of the mist past the edge, walking (`walk`), or already
+ *  on the field (the fight that is on when the army comes up). */
+function arrive(c: ClashBattle, side: 'ally' | 'enemy', at: Tile, walk = true) {
   const b = c.battle, kinds = side === 'ally' ? c.legionKinds : CLASH.foeKinds, s = toWorld(at);
   const kind = kinds[Math.floor(b.rand() * kinds.length)];
   const a = b.rand() * Math.PI * 2, r = b.rand() * 0.6, x = s.x + Math.cos(a) * r, z = s.z + Math.sin(a) * r;
@@ -202,6 +207,14 @@ function arrive(c: ClashBattle, side: 'ally' | 'enemy', at: Tile) {
   const k = Math.sign(across(u)) || 1;
   u.facing = Math.atan2(-k * N.x, -k * N.z); // facing up the slope, toward the crest
   if (side === 'ally') { u.legion = true; u.armyId = -2; u.squad = LEGION_SQUAD; u.post = null; }
+  if (walk) { // from out in the mist: past the gate, back past the camp's end, or straight out from its own side's edge
+    const m = c.map, g = toWorld(m.gate);
+    const out = at === m.gate ? { x: m.gateAt.x - x, z: m.gateAt.z - z } : at === m.camp ? { x: -U.x, z: -U.z } : { x: k * N.x, z: k * N.z };
+    const l = Math.hypot(out.x, out.z) || 1, d = at === m.gate ? Math.hypot(m.gateAt.x - g.x, m.gateAt.z - g.z) : CLASH.mistWalk;
+    u.walkIn = { x: x + (out.x / l) * d, z: z + (out.z / l) * d, t: d / 2.3 };
+    u.rising = u.walkIn.t;
+    u.facing = Math.atan2(-out.x, -out.z);
+  }
 }
 
 /** The coalition fights whatever is near; with nothing near, it goes for the nearest of the Crown's, or up the ridge. */
@@ -248,7 +261,7 @@ export function stepClashBattle(c: ClashBattle, dt: number) {
       // a camp still standing sends out its own now and then
       const camps = c.map.outposts.filter((_, i) => !st.outposts![i].taken);
       const edge = st.marching ? c.map.foeEdge.filter((t) => along(toWorld(t)) > CLASH.marchSafe) : c.map.foeEdge; // 행군 중: none come in by the army
-      arrive(c, 'enemy', camps.length && b.rand() < CLASH.fromCamp * camps.length ? draw(c, camps, climbed + 8) : draw(c, edge, climbed + 8));
+      arrive(c, 'enemy', camps.length && b.rand() < CLASH.fromCamp * camps.length ? nearestEdge(edge, draw(c, camps, climbed + 8)) : draw(c, edge, climbed + 8)); // a standing camp draws more in out of the mist by it
     }
   }
   c.garrisons.forEach((men, i) => {

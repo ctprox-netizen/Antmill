@@ -285,7 +285,10 @@ const ARM_AXIS = new THREE.Vector3(0, 1, 0);
 const GRIP_SEGMENT = .2;
 type GripPose = readonly [number, number, number, number, number, number]; // grip position, shaft direction
 const HEAVY_REST: GripPose = [.06,.64,.29, .12,.92,.32];
-const POLE_REST: GripPose = [.02,.56,.16, -.12,.40,.91];
+// a spear held low at the right hip, levelled at the foe: the butt clears the body on the right (it ran through the belly)
+const POLE_REST: GripPose = [.24,.44,.12, -.08,.16,.98];
+// at ease: upright in the right hand at the side, the butt by the foot, the left arm hanging free
+const POLE_CARRY: GripPose = [.36,.36,.06, .04,1,.10];
 const HEAVY_POSES: Partial<Record<Move, readonly GripPose[]>> = {
   chop: [HEAVY_REST, [.05,.98,.17, .10,.80,-.60], [.02,.61,.34, 0,-.12,1], [.03,.46,.26, -.12,-.42,.90], HEAVY_REST],
   sweep: [HEAVY_REST, [.27,.70,.11, .94,.25,-.22], [.02,.64,.34, -.28,.08,.96], [-.20,.59,.22, -.94,.15,.26], HEAVY_REST],
@@ -293,9 +296,10 @@ const HEAVY_POSES: Partial<Record<Move, readonly GripPose[]>> = {
   heavySpin: [HEAVY_REST, [.22,.84,.10, .76,.50,-.42], [.01,.62,.35, -.22,-.10,.97], [-.24,.49,.16, -.91,-.24,.32], HEAVY_REST],
 };
 const POLE_POSES: Partial<Record<Move, readonly GripPose[]>> = {
-  stab: [POLE_REST, [.03,.54,-.07, -.10,.20,.97], [.01,.59,.28, -.05,.05,1], [.01,.55,.17, -.12,.15,.98], POLE_REST],
-  deepStab: [POLE_REST, [.12,.48,-.09, -.12,.16,.98], [-.02,.60,.28, -.01,.03,1], [.02,.55,.18, -.09,.10,.99], POLE_REST],
-  spearSweep: [POLE_REST, [.14,.58,.04, .72,.13,.68], [.01,.59,.25, -.22,.04,.97], [-.12,.58,.16, -.70,.17,.69], POLE_REST],
+  // the thrusts drive from the hip line, drawn back beside the body, not through it
+  stab: [POLE_REST, [.27,.46,-.02, -.08,.14,.99], [.16,.52,.34, -.05,.05,1], [.22,.46,.18, -.08,.12,.99], POLE_REST],
+  deepStab: [POLE_REST, [.30,.44,-.05, -.10,.12,.99], [.12,.54,.38, -.01,.03,1], [.22,.46,.18, -.08,.10,.99], POLE_REST],
+  spearSweep: [POLE_REST, [.30,.52,.08, .72,.13,.68], [.14,.54,.30, -.22,.04,.97], [.02,.52,.22, -.70,.17,.69], POLE_REST],
 };
 const GRIP_KEYS = [0,.28,.48,.68,1] as const;
 type GripArm = { upper: THREE.Group; fore: THREE.Group; hand: THREE.Object3D; side: number };
@@ -1325,6 +1329,7 @@ export class Figure {
   private gripWeapon: THREE.Group | null = null;
   private gripArms: GripArm[] = [];
   private gripFrame: { move: Move; k: number } | null = null;
+  private poleLow = 0; // a spear: 0 carried upright at ease, 1 levelled with both hands
   private get twoHandGrip() { return this.gripArms.length === 2 && (this.great || (!this.shield && !this.horse && poleMelee(this.spec.weapon))); }
   /** 공격 간격 (s): a slow striker winds up longer and recovers longer, so the gap between blows is filled by the blow itself. */
   private attackGap = 0;
@@ -2382,6 +2387,12 @@ export class Figure {
     for (const arm of this.gripArms) arm.upper.visible = arm.fore.visible = active;
     const weapon = this.gripWeapon ?? (active ? this.citadelBlade : null);
     if (!weapon) return;
+    // a spearman at ease carries his spear upright in one hand; with a foe near (or fighting) both hands bring it down level
+    const poleNow = active && poleMelee(this.spec.weapon);
+    const lowered = poleNow ? Math.max(this.stance, this.ready, this.gripFrame ? 1 : 0) : 1;
+    this.poleLow = this.gripFrame ? 1 : this.poleLow + (lowered - this.poleLow) * 0.18; // a thrust takes both hands at once
+    const carrying = poleNow && this.poleLow < 0.5;
+    if (poleNow) { this.armL.visible = carrying; for (const arm of this.gripArms) if (arm.side !== 1) arm.upper.visible = arm.fore.visible = !carrying; }
     if (!active) {
       // Shield-bearers still wield their weapon one-handed until a shield is discarded.
       weapon.position.copy(CANONICAL_HAND).applyQuaternion(this.armR.quaternion).add(this.armR.position);
@@ -2389,7 +2400,7 @@ export class Figure {
       return;
     }
     const pole = poleMelee(this.spec.weapon);
-    const rest = pole ? POLE_REST : HEAVY_REST;
+    const lo = ease(clamp01(this.poleLow)), rest: GripPose = pole ? POLE_CARRY.map((c, i) => c + (POLE_REST[i] - c) * lo) as unknown as GripPose : HEAVY_REST;
     const frame = this.gripFrame;
     const poses = frame ? (pole ? POLE_POSES : HEAVY_POSES)[frame.move] : undefined;
     let a = rest, b = rest, k = 0;
@@ -2416,6 +2427,7 @@ export class Figure {
     const leftOffset = dir.clone().multiplyScalar(pole ? .20 : -.16);
     for (let pass=0;pass<2;pass++) {
       for (const arm of this.gripArms) {
+        if (carrying && arm.side !== 1) continue;
         const shoulder = arm.side === 1 ? this.shR : this.shL;
         const delta = weapon.position.clone().add(arm.side === 1 ? new THREE.Vector3() : leftOffset).sub(shoulder);
         const d = delta.length();
@@ -2423,6 +2435,7 @@ export class Figure {
       }
     }
     for (const arm of this.gripArms) {
+      if (carrying && arm.side !== 1) continue; // the left hand is off the shaft
       const shoulder = arm.side === 1 ? this.shR : this.shL;
       const hand = weapon.position.clone();
       if (arm.side !== 1) hand.add(leftOffset);
