@@ -41,6 +41,7 @@ export async function loadAssets(onProgress: (done: number, total: number) => vo
 
 interface UnitView {
   unit: Unit;
+  dashing?: boolean; // 순간 이동 (작살에 끌려옴, 장수의 돌진): drawn rushing across instead of popping up there
   sx: number; sz: number; // where the figure is drawn: it eases after the unit, so a body jostled back and forth in a crowd does not shiver
   root: THREE.Object3D;
   fig: Figure;
@@ -705,14 +706,15 @@ export class View {
     }
     if (this.cart && b.shrine && b.cart) { // the cart rolls on, facing the way it goes
       const sh = b.shrine, to = b.cart.path[Math.min(b.cart.i, b.cart.path.length - 1)], c = this.cart, ud = c.userData;
-      const moved = ud.last ? Math.hypot(sh.x - ud.last.x, sh.z - ud.last.z) : 0;
+      const mx = ud.last ? sh.x - ud.last.x : 0, mz = ud.last ? sh.z - ud.last.z : 0, moved = Math.hypot(mx, mz);
       ud.last = { x: sh.x, z: sh.z };
-      // turn smoothly toward the way it rolls (not snapped, and not stuck when the road runs straight along +z)
-      if (Math.hypot(to.x - sh.x, to.z - sh.z) > 0.05) {
-        const want = Math.atan2(to.x - sh.x, to.z - sh.z);
+      // face the way it actually rolls (the road's next point only until it first moves), turning over a short distance
+      if (ud.heading === undefined && Math.hypot(to.x - sh.x, to.z - sh.z) > 0.05) ud.heading = Math.atan2(to.x - sh.x, to.z - sh.z);
+      if (moved > 1e-4) {
+        const want = Math.atan2(mx, mz);
         ud.heading ??= want;
         let d = want - ud.heading; d = Math.atan2(Math.sin(d), Math.cos(d));
-        if (moved > 1e-4 || Math.abs(d) > 2.5) ud.heading += d * Math.min(1, moved * 3 + 0.02);
+        if (Math.abs(d) < 2.6) ud.heading += d * Math.min(1, moved * 5); // pushed back a little: it does not spin round
       }
       const h = ud.heading ?? c.rotation.y;
       // sit on the ground under both wheels and the shaft tips: tilt with the slope instead of hovering level
@@ -724,7 +726,7 @@ export class View {
       c.rotation.set(-Math.atan2(front - back, half * 2), h, Math.atan2(left - right, track * 2));
       c.position.set(sh.x, Math.min(g0, (front + back) / 2, (left + right) / 2) + 0.01, sh.z);
       // the wheels turn as far as the cart has rolled
-      if (ud.wheels && moved > 0) { const w = ud.wheels, r = w.pivot.rotation, k = moved / w.radius; if (w.axle === 'z') r.z -= k * Math.sign(Math.sin(w.turn) || 1) * -1; else r.x += k * (Math.cos(w.turn) < 0 ? -1 : 1); }
+      if (ud.wheels && moved > 0) for (const w of ud.wheels.list) w.rotation.x += moved / ud.wheels.radius;
       this.cart.visible = sh.hp > 0;
       if (this.cartRing) {
         this.cartRing.position.set(sh.x, groundAt(b.island, sh.x, sh.z) + 0.05, sh.z);
@@ -803,8 +805,14 @@ export class View {
         v.y = Math.max(target, v.y - v.fallV * dt);
         if (v.y <= target) v.fallV = 0;
       } else v.y += (target - v.y) * Math.min(1, dt * 12);
-      if (Math.hypot(u.x - v.sx, u.z - v.sz) > 1.5) { v.sx = u.x; v.sz = u.z; } // set down somewhere new: no gliding across
-      else { const k = Math.min(1, dt * 12); v.sx += (u.x - v.sx) * k; v.sz += (u.z - v.sz) * k; }
+      const far = Math.hypot(u.x - v.sx, u.z - v.sz);
+      if (far > 1.5 && (u.rising > 0 || u.fallen)) { v.sx = u.x; v.sz = u.z; v.dashing = false; } // set down somewhere new (coming in): no gliding across
+      else if (far > 1.5 || (v.dashing && far > 0.05)) { // moved in a flash by a skill (a harpoon's pull, a hero's leap): it rushes there, fast but seen
+        v.dashing = true;
+        const go = Math.min(far, dt * (u.side === 'enemy' ? DASH.pulled : DASH.rush) * Math.max(1, far / 4));
+        v.sx += ((u.x - v.sx) / far) * go; v.sz += ((u.z - v.sz) / far) * go;
+      } else {
+        v.dashing = false; const k = Math.min(1, dt * 12); v.sx += (u.x - v.sx) * k; v.sz += (u.z - v.sz) * k; }
       v.root.position.set(v.sx, v.y, v.sz);
       // the nearest foe: near enough (or a wave about to rise) and it stands ready; standing still, it turns to watch it
       let near: Unit | null = null, nd = 12;
@@ -871,8 +879,9 @@ export class View {
 
     // 돌격: a charging rider throws up a thick trail of earth behind it
     for (const v of this.units.values()) {
+      const dashTrail = !!v.dashing; // dragged or rushing: a streak of dust behind it
       const gallopIn = v.unit.rising > 0 && v.unit.entryAt !== undefined && this.b?.realm === 'wolf' && !!UNITS[v.unit.kind].mounted; // 푸른늑대: riders gallop in under their own dust
-      if (!(mountedCharging(v.unit) || gallopIn) || Math.random() > dt * 22 || this.dusts.length > 70) continue;
+      if (!(mountedCharging(v.unit) || gallopIn || dashTrail) || Math.random() > dt * 22 || this.dusts.length > 70) continue;
       const u = v.unit, back = new THREE.Vector3(-Math.sin(u.facing), 0, -Math.cos(u.facing));
       const mesh = this.takeDust('#b9a17b', 0.34);
       mesh.position.set(u.x, v.y + 0.06, u.z).addScaledVector(back, 0.45 + Math.random() * 0.2);
@@ -1234,6 +1243,17 @@ export class View {
       if (now !== this.cueBar.shown) { this.cueBar.shown = now; this.cueBar.text.textContent = now; }
       this.cueBar.fill.style.width = `${(1 - k) * 100}%`;
       this.cueBar.el.classList.toggle('soon', soon);
+      // always just under the battle's banner and the boss's bar, however the screen lays those out
+      let low = 0;
+      for (const id of ['isle', 'boss-bar', 'battle-headline']) {
+        const e = document.getElementById(id);
+        if (!e || e.hidden || !e.offsetParent && getComputedStyle(e).display !== 'contents') continue;
+        for (const r of [e.getBoundingClientRect(), ...[...e.children].map((c) => (c as HTMLElement).hidden ? null : c.getBoundingClientRect())]) if (r && r.height > 0) low = Math.max(low, r.bottom);
+      }
+      if (low > 0) {
+        const top = `${Math.round(low - this.overlay.getBoundingClientRect().top + 8)}px`;
+        if (this.cueBar.el.style.top !== top) this.cueBar.el.style.top = top;
+      }
     }
   }
 
@@ -1288,6 +1308,7 @@ export class View {
       this.overlay.append(el);
     }
     const m = this.mini;
+    if (!m.el.isConnected) this.overlay.append(m.el); // show() clears the overlay for each new battle: put the map back
     m.t += real;
     if (m.t < 1 / 15 && !m.drag) return; // fifteen times a second is plenty
     const clock = this.cueClock; m.t = 0;
@@ -2018,6 +2039,8 @@ export class Preview {
 // The battle still thinks in hex tiles (where you may walk, who stands higher). The ground we draw is one smooth
 // mesh over the same heights: blurred so coasts round off and cliffs become steep slopes, wobbled so nothing looks
 // hexagonal. Units stand on exactly the height the mesh shows, so they never sink into it.
+/** 순간 이동 so it can be seen: world units a second a body pulled by a harpoon / a hero rushing in is drawn moving at. */
+const DASH = { pulled: 13, rush: 26 };
 const SEA = new THREE.Color('#9fb3b0'); // still water; ground under it takes the same colour
 const MESH = { half: 17 * TILE, cell: (34 * TILE) / Math.round(170 * TILE) }; // the ground mesh's grid (terrain())
 /** Where a unit's feet go: on the drawn ground itself, read between the mesh's grid points so it never steps up or
@@ -2127,17 +2150,36 @@ function cart(island: Island, at: { x: number; z: number }, model: GLTF) {
   const g = new THREE.Group(), body = piece(model, 'cart', { len: 1.9 });
   body.rotation.y = -Math.PI / 2; // as drawn before: the model's shafts along x
   g.add(body);
-  const wheels = splitWheels(body);
-  if (wheels) { g.userData.wheels = wheels; body.rotation.y = wheels.turn; }
+  const found = splitWheels(body);
+  if (found) {
+    body.rotation.y = found.turn;
+    g.updateMatrixWorld(true);
+    const s = found.mesh.getWorldScale(new THREE.Vector3()).x, radius = found.r * s;
+    const wheels = found.hubs.map((h) => { const w = cartWheel(radius, Math.max(0.05, found.thick * s)); w.position.copy(found.mesh.localToWorld(h.clone())); g.add(w); return w; });
+    g.userData.wheels = { list: wheels, radius };
+  }
   g.position.set(at.x, groundAt(island, at.x, at.z), at.z);
   g.userData.noMirror = true;
   return g;
 }
 
+/** 호송: a spoked cart wheel drawn in code, its axle along x: rim, hub and spokes all one piece that turns together. */
+function cartWheel(r: number, thick: number) {
+  const wood = new THREE.MeshLambertMaterial({ color: '#6b4a2b', flatShading: true }), iron = new THREE.MeshLambertMaterial({ color: '#3c3a38', flatShading: true });
+  const w = new THREE.Group();
+  const rim = new THREE.Mesh(new THREE.TorusGeometry(r * 0.9, r * 0.1, 5, 14).rotateY(Math.PI / 2), wood);
+  const tyre = new THREE.Mesh(new THREE.TorusGeometry(r * 0.99, r * 0.035, 4, 14).rotateY(Math.PI / 2), iron);
+  const hub = new THREE.Mesh(new THREE.CylinderGeometry(r * 0.17, r * 0.17, thick * 1.4, 7).rotateZ(Math.PI / 2), wood);
+  w.add(rim, tyre, hub);
+  for (let i = 0; i < 8; i++) { const sp = new THREE.Mesh(new THREE.BoxGeometry(thick * 0.45, r * 1.7, r * 0.09), wood); sp.rotation.x = (i * Math.PI) / 8; w.add(sp); }
+  w.traverse((o) => { if ((o as THREE.Mesh).isMesh) o.castShadow = true; });
+  return w;
+}
+
 /** Find the wheels in the cart mesh and lift them into a pivot at their hub. For each way the axle might run (model x or z)
  *  the triangles wholly in the outer band across it are taken; they count as wheels only if they make two thin, round,
  *  matching discs, one each side. Null (the model left whole) when no clean pair is found. */
-function splitWheels(body: THREE.Group): { pivot: THREE.Object3D; radius: number; axle: 'x' | 'z'; turn: number } | null {
+function splitWheels(body: THREE.Group): { mesh: THREE.Mesh; hubs: THREE.Vector3[]; r: number; thick: number; turn: number } | null {
   const found = body.children[0] as THREE.Mesh | undefined;
   if (!found?.isMesh) return null;
   const mesh: THREE.Mesh = found;
@@ -2208,34 +2250,33 @@ function splitWheels(body: THREE.Group): { pivot: THREE.Object3D; radius: number
   }
   return null;
 
-  function lift(wheel: number[], keep: number[], axle: 'x' | 'z', L: Box, R: Box) {
-    const ai = axle === 'x' ? 0 : 2, fwd = axle === 'x' ? 'z' : 'x', fi = 2 - ai, c = (bb.min[axle] + bb.max[axle]) / 2;
+  function lift(_wheel: number[], _keep: number[], axle: 'x' | 'z', L: Box, R: Box) {
+    // the model's wheels come off whole (every triangle in either wheel's disc, rim and spokes alike) and are drawn
+    // again in code, so nothing of a wheel is left on the bed to stand still while the rest turns
+    const ai = axle === 'x' ? 0 : 2, fwd = axle === 'x' ? 'z' : 'x', fi = 2 - ai;
     const size = (s: Box, i: number) => s.hi[i] - s.lo[i];
-    const hub = new THREE.Vector3();
-    hub.setComponent(ai, c);
-    hub.y = (L.lo[1] + L.hi[1] + R.lo[1] + R.hi[1]) / 4;
-    hub.setComponent(fi, (L.lo[fi] + L.hi[fi] + R.lo[fi] + R.hi[fi]) / 4);
-    const build = (list: number[]) => {
-      const g2 = new THREE.BufferGeometry();
-      for (const name of Object.keys(geo.attributes)) g2.setAttribute(name, geo.getAttribute(name));
-      const idx: number[] = [];
-      for (const t of list) idx.push(at(t, 0), at(t, 1), at(t, 2));
-      g2.setIndex(idx);
-      return g2;
+    const r = (size(L, 1) + size(R, 1) + size(L, fi) + size(R, fi)) / 8;
+    const hubOf = (s: Box) => { const h = new THREE.Vector3(); h.setComponent(ai, (s.lo[ai] + s.hi[ai]) / 2); h.y = (s.lo[1] + s.hi[1]) / 2; h.setComponent(fi, (s.lo[fi] + s.hi[fi]) / 2); return h; };
+    const hubs = [hubOf(L), hubOf(R)], thick = Math.max(size(L, ai), size(R, ai));
+    const inWheel = (t: number) => {
+      const p = new THREE.Vector3();
+      for (let k = 0; k < 3; k++) p.add(new THREE.Vector3(pos.getX(at(t, k)), pos.getY(at(t, k)), pos.getZ(at(t, k))));
+      p.divideScalar(3);
+      return hubs.some((h) => Math.abs(p.getComponent(ai) - h.getComponent(ai)) <= thick * 0.75 + r * 0.08 && Math.hypot(p.y - h.y, p.getComponent(fi) - h.getComponent(fi)) <= r * 1.12);
     };
-    mesh.geometry = build(keep);
-    const spin = new THREE.Mesh(build(wheel), mesh.material);
-    spin.castShadow = spin.receiveShadow = true;
-    spin.position.copy(hub).negate();
-    const pivot = new THREE.Object3D();
-    pivot.position.copy(hub);
-    pivot.add(spin);
-    mesh.add(pivot); // inside the mesh: its scale and offset carry over
-    // the shafts reach farther from the hub than the back of the bed: that end leads
-    const ahead = bb.max[fwd] - hub.getComponent(fi), behind = hub.getComponent(fi) - bb.min[fwd];
+    const keep: number[] = [];
+    for (let t = 0; t < tri; t++) if (!inWheel(t)) keep.push(t);
+    const g2 = new THREE.BufferGeometry();
+    for (const name of Object.keys(geo.attributes)) g2.setAttribute(name, geo.getAttribute(name));
+    const idx: number[] = [];
+    for (const t of keep) idx.push(at(t, 0), at(t, 1), at(t, 2));
+    g2.setIndex(idx);
+    mesh.geometry = g2;
+    // the shafts reach farther from the hubs than the back of the bed: that end leads
+    const mid = (hubs[0].getComponent(fi) + hubs[1].getComponent(fi)) / 2, ahead = bb.max[fwd] - mid, behind = mid - bb.min[fwd];
     const lead = ahead >= behind ? 1 : -1;
     const turn = fwd === 'x' ? -lead * Math.PI / 2 : lead > 0 ? 0 : Math.PI; // the leading end to the group's +z
-    return { pivot, radius: Math.max(0.05, ((size(L, 1) + size(R, 1)) / 4) * mesh.scale.x), axle, turn };
+    return { mesh, hubs, r, thick, turn };
   }
 }
 

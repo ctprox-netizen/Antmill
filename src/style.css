@@ -7819,3 +7819,25 @@ img { -webkit-user-drag:none; user-select:none; }
 @media (pointer: fine) {
   #hud-relics { top: 14px; bottom: auto; left: 222px; max-width: max(48px, calc(50vw - 222px - 205px)); flex-wrap: wrap; }
 }
+/* 지도 내 위치: 부대 깃발 말, 현재 칸의 숨 쉬는 금빛 원, 다음 갈 곳 강조, 지나온 칸은 차분하게 */
+#map .route .army-pawn { pointer-events: none; }
+#map .route .army-pawn .pawn-body { animation: pawn-bob 1.6s ease-in-out infinite alternate; transform-box: fill-box; }
+#map .route .army-pawn.walking .pawn-body { animation: pawn-step .22s ease-in-out infinite alternate; }
+#map .route .army-pawn .pawn-shadow { fill: rgba(40, 24, 10, .38); }
+#map .route .army-pawn .pawn-pole { stroke: #3b2614; stroke-width: 2.6; stroke-linecap: round; }
+#map .route .army-pawn .pawn-flag { fill: #b8322a; stroke: #5a1810; stroke-width: 1.2; stroke-linejoin: round; filter: drop-shadow(0 1px 1px rgba(30, 15, 5, .6)); }
+#map .route .army-pawn .pawn-flag-band { stroke: #f2c766; stroke-width: 2; }
+#map .route .army-pawn .pawn-knob { fill: #f2c766; stroke: #6b4a1a; stroke-width: .8; }
+#map .route .army-pawn .pawn-shield { fill: #2f5e9a; stroke: #f2c766; stroke-width: 1.4; }
+@keyframes pawn-bob { from { transform: translateY(0); } to { transform: translateY(-3px); } }
+@keyframes pawn-step { from { transform: translateY(0) rotate(-3deg); } to { transform: translateY(-4px) rotate(3deg); } }
+#map #route.route .place.here .here-pulse { fill: rgba(255, 205, 90, .28); stroke: #ffd36b; stroke-width: 2.5; pointer-events: none; transform-box: fill-box; transform-origin: center; animation: here-pulse 1.8s ease-out infinite; }
+@keyframes here-pulse { from { transform: scale(.95); opacity: .95; } to { transform: scale(1.6); opacity: 0; } }
+#map #route.route .place.here > :is(.node-rim, .node-face, .map-art, .current-halo) { transform-box: view-box; }
+#map #route.route .place.open .node-rim { animation: open-shimmer 1.4s ease-in-out infinite alternate; }
+@keyframes open-shimmer { from { stroke: #e9c46a; } to { stroke: #fff3c4; } }
+#map .route > svg > path.ahead { stroke: #d9962c; stroke-width: 5; stroke-dasharray: none; filter: drop-shadow(0 0 3px rgba(255, 214, 120, .95)); }
+#map .route > svg > path.walked { stroke: #7a5532; stroke-width: 3.2; stroke-dasharray: 1.5 7; stroke-linecap: round; opacity: .8; filter: none; }
+#map #route.route .place.been:not(.here) { opacity: .62; }
+#map #route.route .place.been:not(.here) .map-art { filter: grayscale(.45) sepia(.25); }
+@media (prefers-reduced-motion: reduce) { #map .route .army-pawn .pawn-body, #map #route.route .place.here .here-pulse, #map #route.route .place.open .node-rim { animation: none; } }

@@ -151,7 +151,11 @@ test('inland realm variants preserve connected ground and three approach lanes a
    const seen=new Set([isl.camp]),queue=[isl.camp];
    for(let i=0;i<queue.length;i++)for(const t of steps(isl,queue[i]))if(!seen.has(t)){seen.add(t);queue.push(t);}
    assert.equal(seen.size,tiles.filter(t=>!t.wall).length,label+' connected');
-   assert.ok(isl.graves.every(g=>approachLanes(isl,g)>=3),label+' wide approaches');
+   if(mode==='height'){ // 고지 사수: the hill is climbed only by its ramps; the ways to its foot stay wide, and it has three ramps up each step
+    const ramps=(d:number)=>tiles.filter(t=>t.ramp>=0&&dist(t,isl.camp)===d+1);
+    assert.ok(ramps(4).length>=3&&ramps(2).length>=3,label+' ramps up the hill');
+    assert.ok(isl.graves.every(g=>{const foot=ramps(4).sort((a,b)=>dist(a,g)-dist(b,g))[0];return approachLanes(isl,g,foot)>=3;}),label+' wide approaches to the hill');
+   }else assert.ok(isl.graves.every(g=>approachLanes(isl,g)>=3),label+' wide approaches');
    assert.ok([isl.camp,...isl.graves].every(t=>!t.wall&&!t.tree&&!t.mud&&!t.rock),label+' clear positions');
    if(mode==='height'){assert.equal(isl.camp.h,2,label+' high camp');assert.ok(tiles.every(t=>t.h<=isl.camp.h),label+' the highest ground');}
    if(mode==='breach'){assert.equal(isl.graves[0].h,2,label+' fort hill');assert.ok(dist(isl.graves[0],isl.camp)>=6,label+' fort away from camp');}
