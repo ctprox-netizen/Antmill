@@ -282,7 +282,7 @@ export function makeCamp(army: Army, place: Place, choice: 0 | 1): string {
 }
 
 /** What a meeting on the road asks for its men (its first choice): its own price, and each later chapter's hiring surcharge on top. */
-export const EVENT_HIRE: Partial<Record<EventId, number>> = { refugees: 30, burnt: 30, whalers: 40, whiteDeserters: 50, lionKnights: 50 };
+export const EVENT_HIRE: Partial<Record<EventId, number>> = { refugees: 30, burnt: 30, whalers: 40, whiteDeserters: 50, lionKnights: 50, wolfNomads: 50 };
 export const eventHirePrice = (army: Army, event: EventId) =>
   (EVENT_HIRE[event] ?? 0) + Math.max(0, army.route.chapter - 1) * CAMPAIGN.hirePerChapter;
 /** Can this choice of a meeting on the road be taken now? (Taking in a refugee needs gold and room.) */
@@ -292,6 +292,7 @@ export const canChoose = (army: Army, place: Place, choice: 0 | 1) =>
   && !(place.event === 'whiteDeserters' && choice === 0 && (army.gold < eventHirePrice(army, 'whiteDeserters') || !hasRoom(army)))
   && !(place.event === 'lionKnights' && choice === 0 && (army.gold < eventHirePrice(army, 'lionKnights') || !hasRoom(army)))
   && !(place.event === 'lionLevy' && choice === 0 && !hasRoom(army))
+  && !(place.event === 'wolfNomads' && choice === 0 && (army.gold < eventHirePrice(army, 'wolfNomads') || !hasRoom(army)))
   && !(place.event === 'merchant' && (!wares(army, place)[choice] || army.gold < priceFor(army, wares(army, place)[choice])));
 
 /** A meeting on the road: one of its two choices, once. Returns what happened, for the screen. */
@@ -321,6 +322,23 @@ export function meet(army: Army, place: Place, choice: 0 | 1): string {
       army.gold -= eventHirePrice(army, 'lionKnights');
       addRecruit(army, 'ashenRetainer');
       return '잿빛 장원 종사 영입';
+    }
+    case 'wolfNomads': {
+      if (choice === 1) { for (const s of army.soldiers) s.xp += x(15); return `병사 모두 경험치 +${x(15)}`; }
+      army.gold -= eventHirePrice(army, 'wolfNomads');
+      addRecruit(army, 'hawkRider');
+      return '흰매 종사 영입';
+    }
+    case 'wolfCaravan': {
+      if (choice === 0) return `${g(60)} · ${injure(army)}`;
+      const r = wares(army, place)[0];
+      take(army, r);
+      return `${RELICS[r].name} 획득`;
+    }
+    case 'wolfHorses': {
+      if (choice === 1) return g(40);
+      for (const s of army.soldiers) s.xp += x(25);
+      return `병사 모두 경험치 +${x(25)}${army.rand() < 0.5 ? ` · 발길질: ${injure(army)}` : ' · 무사히 길들임'}`;
     }
     case 'lionLevy': {
       if (choice === 1) { for (const s of army.soldiers) s.xp += x(15); return `병사 모두 경험치 +${x(15)}`; }
@@ -670,6 +688,7 @@ const SOLDIER_NAMES: Record<Origin, readonly string[]> = {
   crescent: ['자히르','라심','카심','나딤','사미르','라피크','자이드','마지드','타리크','파리스','하딤','카림','나시르','하산','아지즈','살림','바시르','아민','라얀','사딕','무라드','이마드','할림','하킴'],
   alpine: ['루츠','엘리아스','하인츠','에른스트','루디','요한','울리히','베른트','콘라트','펠릭스','레오폴트','발터','오스카','루카스','루돌프','세베린','카스파르','마티아스','프란츠','니클라우스','안톤','브루노','로렌츠','에밀'],
   ashen: ['로베르','위그','고드프리','에드먼드','레지널드','앙리','티보','제프리','랄프','월터','브라이언','아이머','필립','가스통','루이','베르트랑','드로고','아모리','롤랑','에티엔'],
+  hawk: ['테무르','바야르','수부','알탄','보르추','젤메','카산','톡토아','무칼리','에센','바투','쿠빌','아르슬란','토곤','차간','수렌','오치르','강바트','바타르','다얀','시레트','후렌','엘베그','니르군'],
   citadel: ['알브릭','로데릭','오트마르','게르하르트','에른스트','볼프람','디트릭','하르트만','콘라트','루드비히','오스발트','건터','프리드릭','하인릭','아르민','브루노','발터','리히트','카스파르','슈테판','에버하르트','레온하르트','루퍼트','막시밀'],
 };
 export const soldierLabel = (s: Pick<Soldier, 'kind' | 'name' | 'nickname'>): string =>

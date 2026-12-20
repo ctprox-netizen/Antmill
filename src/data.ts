@@ -1,10 +1,10 @@
 // Every balance number lives here. Distances are in world units (a hex tile is 2 across), times in seconds.
-export type Origin = 'coast' | 'mountain' | 'forest' | 'noble' | 'crescent' | 'citadel' | 'alpine' | 'ashen';
+export type Origin = 'coast' | 'mountain' | 'forest' | 'noble' | 'crescent' | 'citadel' | 'alpine' | 'ashen' | 'hawk';
 /** The great houses of 2장: one to each realm, a row of its own in the village, its retainer the prize of the chapter's goal. */
-export const HOUSES: readonly Origin[] = ['noble', 'crescent', 'citadel', 'alpine', 'ashen'];
+export const HOUSES: readonly Origin[] = ['noble', 'crescent', 'citadel', 'alpine', 'ashen', 'hawk'];
 export const isHouse = (o?: Origin | null) => !!o && HOUSES.includes(o);
 /** The house whose lands a realm of 2장 is: the fjord lord in the north, the golden crescent in the south, the black-iron citadel in the west. */
-export const houseOf = (realm: string): Origin => (realm === 'south' ? 'crescent' : realm === 'west' ? 'citadel' : realm === 'white' ? 'alpine' : realm === 'lion' ? 'ashen' : 'noble');
+export const houseOf = (realm: string): Origin => (realm === 'south' ? 'crescent' : realm === 'west' ? 'citadel' : realm === 'white' ? 'alpine' : realm === 'lion' ? 'ashen' : realm === 'wolf' ? 'hawk' : 'noble');
 /** The three peoples who live on the islands: the villages, the starting draw and the prisoners come from these. */
 export const PEOPLES: Origin[] = ['coast', 'mountain', 'forest'];
 export type UnitKind =
@@ -25,7 +25,9 @@ export type UnitKind =
   | 'whiteServant' | 'whiteRecruit' | 'whiteSpear' | 'whitePike' | 'whiteVeteranPike' | 'whiteAxe' | 'whiteHalberd' | 'whiteVeteranHalberd' | 'whiteXbow' | 'whitePavise' | 'whiteVeteranXbow' | 'whiteBanner' | 'whiteGreatsword' | 'whiteCaptain'
   | 'alpineRetainer' | 'alpineHalberd' | 'alpineGuard'
   | 'lionPeasant' | 'lionMilitia' | 'lionSword' | 'lionManAtArms' | 'lionRoyalGuard' | 'lionSquire' | 'lionKnight' | 'lionHeavyHorse' | 'lionBow' | 'lionLongbow' | 'lionRoyalBow' | 'lionBanner' | 'lionHoundmaster' | 'lionHound' | 'lionCommander'
-  | 'ashenRetainer' | 'ashenKnight' | 'ashenOathKnight';
+  | 'ashenRetainer' | 'ashenKnight' | 'ashenOathKnight'
+  | 'wolfHerder' | 'wolfWarrior' | 'wolfHorseBow' | 'wolfVetHorseBow' | 'wolfGuardHorseBow' | 'wolfLightHorse' | 'wolfLancer' | 'wolfEliteLancer' | 'wolfSaber' | 'wolfHorseSword' | 'wolfCataphract' | 'wolfBanner' | 'wolfLasso' | 'wolfKhan'
+  | 'hawkRider' | 'hawkArcher' | 'hawkGuard';
 
 export interface UnitStats {
   name: string;
@@ -243,6 +245,25 @@ export const UNITS: Record<UnitKind, UnitStats> = {
   // 잿빛 장원 가문: knights who lost their land and horses to the lion, on foot with the poleaxe; it splits plate and staggers
   ashenRetainer: { name: '잿빛 장원 종사', tier: 2, origin: 'ashen', hp: 128, dmg: 16, cooldown: 1.6, range: MELEE + 0.35, speed: 1.8, def: 4, pierce: 0.3, shieldBreak: 1.3, stunHit: 0.2, note: '폴액스. 방어력 30% 무시, 방패에 1.3배, 맞으면 잠깐 경직' },
   ashenKnight: { name: '잿빛 장원 기사', tier: 3, origin: 'ashen', hp: 160, dmg: 20, cooldown: 1.7, range: MELEE + 0.4, speed: 1.75, def: 5, pierce: 0.4, shieldBreak: 1.4, stunHit: 0.3, cleave: 1, note: '판금 하마 기사. 관통 40%, 휩쓸기, 경직' },
+  // 푸른늑대 칸국 (3장): a steppe khanate on horseback. Horse archers ride round and shoot, lancers ride in, sabres cut the flanks.
+  wolfHerder: { name: '징집 목동', tier: 0, flees: true, hp: 34, dmg: 5, cooldown: 1.4, range: MELEE + 0.3, speed: 2.1, eva: 5, note: '채찍과 몽둥이를 든 목동. 가장 약한 칸국군' },
+  wolfWarrior: { name: '초원 전사', tier: 1, flees: true, hp: 50, dmg: 8, cooldown: 1.3, range: MELEE, speed: 2.1, def: 1, eva: 8, note: '가죽 갑옷과 짧은 칼. 궁기병·창기병·곡도 세 갈래로 나뉨' },
+  wolfHorseBow: { name: '궁기병', tier: 2, flees: true, mounted: true, ranged: true, hp: 58, dmg: 8, cooldown: 1.8, range: 6, speed: 3.7, acc: 70, eva: 15, note: '말 위의 짧은 활. 거리를 두고 돌며 쏨. 기병·창병으로 몰아붙이기' },
+  wolfVetHorseBow: { name: '숙련 궁기병', tier: 3, mounted: true, ranged: true, hp: 72, dmg: 10, cooldown: 1.75, range: 6.5, speed: 3.8, def: 1, acc: 76, eva: 18, note: '돌며 쏘는 궁기병. 사거리 6.5' },
+  wolfGuardHorseBow: { name: '친위 궁기병', tier: 4, mounted: true, ranged: true, volley: 2, pierce: 0.2, hp: 88, dmg: 9, cooldown: 1.9, range: 7, speed: 3.8, def: 2, acc: 80, eva: 18, note: '칸의 친위 궁기병. 한 시위에 화살 둘, 관통 20%' },
+  wolfLightHorse: { name: '경기병', tier: 2, flees: true, mounted: true, charge: true, hp: 74, dmg: 10, cooldown: 1.2, range: MELEE + 0.3, speed: 4.2, def: 1, eva: 12, note: '가벼운 창과 빠른 말. 평지 돌격, 원거리를 노림' },
+  wolfLancer: { name: '창기병', tier: 3, mounted: true, charge: true, hp: 96, dmg: 13, cooldown: 1.3, range: MELEE + 0.4, speed: 4.0, def: 3, eva: 10, note: '긴 기병창. 돌격 후 물러나 다시 돌격' },
+  wolfEliteLancer: { name: '정예 창기병', tier: 4, mounted: true, charge: true, hp: 122, dmg: 16, cooldown: 1.35, range: MELEE + 0.45, speed: 3.9, def: 5, eva: 8, note: '칸국 창기병의 정예. 가장 빠르고 긴 돌격' },
+  wolfSaber: { name: '곡도병', tier: 2, flees: true, flank: 1.4, hp: 68, dmg: 12, cooldown: 1.05, range: MELEE, speed: 2.3, def: 2, eva: 12, note: '휜 칼. 옆·뒤를 치면 1.4배' },
+  wolfHorseSword: { name: '기마 검병', tier: 3, mounted: true, flank: 1.4, cleave: 1, hp: 94, dmg: 13, cooldown: 1.05, range: MELEE + 0.2, speed: 3.9, def: 3, eva: 12, note: '말 위에서 휘두르는 곡도. 앞의 둘을 베고 옆·뒤 1.4배' },
+  wolfCataphract: { name: '중장 기병', tier: 4, mounted: true, charge: true, shield: 0.6, hp: 140, dmg: 17, cooldown: 1.4, range: MELEE + 0.3, speed: 3.5, def: 7, note: '비늘 갑옷과 마갑. 무거운 돌격, 화살 피해 60%' },
+  wolfBanner: { name: '늑대기 기수', herald: true, mounted: true, hp: 66, dmg: 5, cooldown: 1.6, range: MELEE, speed: 4.0, def: 2, eva: 10, note: '푸른늑대 군기. 근처 칸국군 공격 빨라지고 기병은 더 빨리 달림. 쓰러지면 무리가 흔들림' },
+  wolfLasso: { name: '올가미 기수', mounted: true, hp: 70, dmg: 8, cooldown: 1.2, range: MELEE + 0.2, speed: 4.3, def: 1, eva: 15, note: '올가미를 던져 병사 하나를 끌어당겨 넘어뜨림. 혼자 떨어진 병사를 노림' },
+  wolfKhan: { name: '푸른늑대 칸', mounted: true, shield: 0.6, hp: 270, dmg: 18, cooldown: 1.5, range: MELEE + 0.45, speed: 2.4, def: 5, eva: 10, note: '장 보스. 늑대 함성·기마 돌격·화살비·위장 후퇴·육상 증원' },
+  // 흰매 부족: a steppe clan that turned from the khan; horse archers who ride with us
+  hawkRider: { name: '흰매 종사', tier: 2, origin: 'hawk', mounted: true, ranged: true, hp: 100, dmg: 12, cooldown: 1.6, range: 6.5, speed: 4.1, def: 2, acc: 82, eva: 18, note: '흰매 부족 궁기병. 달리며 쏨, 가장 빠른 원거리' },
+  hawkArcher: { name: '흰매 궁기병', tier: 3, origin: 'hawk', mounted: true, ranged: true, pierce: 0.2, hp: 126, dmg: 14, cooldown: 1.55, range: 7, speed: 4.1, def: 3, acc: 85, eva: 20, note: '숙련 궁기병. 사거리 7, 관통 20%' },
+  hawkGuard: { name: '흰매 친위대', tier: 4, origin: 'hawk', mounted: true, ranged: true, volley: 2, pierce: 0.3, hp: 152, dmg: 12, cooldown: 1.65, range: 7.5, speed: 4.1, def: 4, acc: 88, eva: 20, note: '부족장의 친위대. 한 시위에 화살 둘, 관통 30%' },
   ashenOathKnight: { name: '잿빛 장원 서약기사', tier: 4, origin: 'ashen', hp: 196, dmg: 25, cooldown: 1.8, range: MELEE + 0.45, speed: 1.7, def: 7, pierce: 0.5, shieldBreak: 1.5, stunHit: 0.4, cleave: 1, note: '가문의 최정예. 관통 50%, 방패에 1.5배, 강한 경직' },
 };
 
@@ -254,6 +275,7 @@ export const ORIGINS: Record<Origin, { name: string; recruit: UnitKind; blurb: s
   crescent: { name: '황금 초승달 가문', recruit: 'sandRetainer', blurb: '붉은 모래 연맹에 맞서는 남방 옛 귀족가의 투창병. 던지고 곡도와 방패로 파고듦. 남방 2장 목표 보상, 또는 남방 마을에서 비싸게 고용' },
   alpine: { name: '은고개 가문', recruit: 'alpineRetainer', blurb: '고개를 빼앗긴 산간 성주의 미늘창 종사. 3장 중간 목표 보상 및 마을 고용' },
   ashen: { name: '잿빛 장원 가문', recruit: 'ashenRetainer', blurb: '황금사자 왕가에 영지와 말을 빼앗긴 옛 기사 가문의 하마 기사. 폴액스로 중갑을 쪼갬. 3장 중간 목표 보상 및 마을 고용' },
+  hawk: { name: '흰매 부족', recruit: 'hawkRider', blurb: '푸른늑대 칸에게 등을 돌린 초원 부족의 궁기병. 달리며 쏘고 가장 빠름. 3장 중간 목표 보상 및 마을 고용' },
   citadel: { name: '흑철 성채 가문', recruit: 'ironRetainer', blurb: '철왕국에 성을 빼앗긴 서방 성주가의 쇠뇌병. 멀리서 꿰뚫고 붙으면 양손검. 서방 2장 목표 보상, 또는 서방 마을에서 비싸게 고용' },
 };
 
@@ -286,6 +308,7 @@ export const PROMOTIONS: Partial<Record<UnitKind, UnitKind[]>> = {
   ironOathguard: ['ironHouseGuard'],
   alpineRetainer: ['alpineHalberd'], alpineHalberd: ['alpineGuard'],
   ashenRetainer: ['ashenKnight'], ashenKnight: ['ashenOathKnight'],
+  hawkRider: ['hawkArcher'], hawkArcher: ['hawkGuard'],
 };
 /** Experience a soldier of this kind needs to be promoted. */
 export const promoteXp = (k: UnitKind) => (isHouse(UNITS[k].origin) ? NOBLE_XP : [0, 40, 100, 160])[UNITS[k].tier ?? 1];
@@ -385,7 +408,7 @@ export const WAVES = {
     // the north (2장): counted on the chapter's own climb, which starts at FOES.laterFrom
     raider: 1, javelinRaider: 1, bowRaider: 5, shieldRaider: 5, spearRaider: 6, berserkRaider: 6, hornblower: 7, huscarl: 8,
     sandLevy: 1, javScout: 1, scimitar: 1, horseScout: 5, warDrummer: 7, sandGuard: 8,
-    ironLevy: 1, ironShield: 1, ironXbow: 1, maceman: 5, standardBearer: 7, executioner: 8, whiteSpear: 1, whiteAxe: 1, whiteXbow: 1, whiteBanner: 6, whiteGreatsword: 7, lionSword: 1, lionSquire: 1, lionBow: 1, lionHoundmaster: 5, lionBanner: 6 } as Partial<Record<UnitKind, number>>,
+    ironLevy: 1, ironShield: 1, ironXbow: 1, maceman: 5, standardBearer: 7, executioner: 8, whiteSpear: 1, whiteAxe: 1, whiteXbow: 1, whiteBanner: 6, whiteGreatsword: 7, lionSword: 1, lionSquire: 1, lionBow: 1, lionHoundmaster: 5, lionBanner: 6, wolfSaber: 1, wolfLightHorse: 1, wolfHorseBow: 1, wolfLasso: 5, wolfBanner: 6 } as Partial<Record<UnitKind, number>>,
 };
 
 /** The dead grow stronger smoothly: tier 1 early, tier 2 becomes standard by island 6, tier 3 by island 8. */
@@ -400,6 +423,8 @@ export const MASS: Partial<Record<UnitKind, number>> = {
   whiteSpear: 1.1, whitePike: 1.2, whiteVeteranPike: 1.4, whiteAxe: 1.1, whiteHalberd: 1.3, whiteVeteranHalberd: 1.5, whitePavise: 1.2, whiteVeteranXbow: 1.3, whiteGreatsword: 1.5, whiteCaptain: 4.5, alpineGuard: 1.5,
   lionPeasant: 0.85, lionMilitia: 1, lionSword: 1.1, lionManAtArms: 1.4, lionRoyalGuard: 1.6, lionSquire: 1.8, lionKnight: 2.1, lionHeavyHorse: 2.4, lionBow: 0.8, lionLongbow: 0.8, lionRoyalBow: 0.9, lionBanner: 1, lionHoundmaster: 0.9, lionHound: 0.5, lionCommander: 4.5,
   ashenRetainer: 1.3, ashenKnight: 1.5, ashenOathKnight: 1.7,
+  wolfHerder: 0.8, wolfWarrior: 0.9, wolfHorseBow: 1.6, wolfVetHorseBow: 1.7, wolfGuardHorseBow: 1.8, wolfLightHorse: 1.7, wolfLancer: 1.9, wolfEliteLancer: 2.1, wolfSaber: 0.9, wolfHorseSword: 1.9, wolfCataphract: 2.5, wolfBanner: 1.6, wolfLasso: 1.6, wolfKhan: 4.5,
+  hawkRider: 1.8, hawkArcher: 1.9, hawkGuard: 2,
   conscript: 0.9, javelineer: 0.85, crossbow: 0.85, arbalest: 0.9, repeater: 0.85, paviseGuard: 1.1, axethrower: 0.85, slinger: 0.85, stoneSlinger: 0.9, hammerer: 1.4, armorBreaker: 1.6, woodsman: 0.9, hunter: 0.8, longbow: 0.8, marksman: 0.8, skirmisher: 0.8,
   guardsman: 1.3, phalanx: 1.4, shieldbearer: 1.4, ironclad: 1.6, ironwall: 1.8, warlord: 1.4,
   lancer: 2, knight: 2.3, horseArcher: 1.8,
@@ -408,7 +433,7 @@ export const MASS: Partial<Record<UnitKind, number>> = {
 
 export const FOES = {
   topCap: 0.1, // 0.173: at most this share of a fight's host (at least one) comes at the top tier (T4)
-  realmMight: { south: 0.88, west: 1.03, white: 0.97, lion: 0.95 } as Partial<Record<Realm, number>>, // 0.173: the 2장 realms evened out (the south's flankers and riders hit harder than their numbers say)
+  realmMight: { south: 0.88, west: 1.03, white: 0.97, lion: 0.95, wolf: 0.93 } as Partial<Record<Realm, number>>, // 0.173: the 2장 realms evened out (the south's flankers and riders hit harder than their numbers say)
   lateMight: 0.04, // 0.173: and each foe this much stronger a step past the 3rd island (stageMight)
   lateCrowd: 0.06, // 0.173: the host grows this much a step past the 3rd island, for the strength the rarer high tiers no longer bring
   eliteUp: 0.4, // an elite fight: each soldier this likely one tree tier up (the cap still holds, one more allowed)
@@ -473,6 +498,10 @@ export const BOSS_KITS: Partial<Record<UnitKind, BossKit>> = {
   lionCommander: { ...JARL, rushFrom: 3, rushRange: 9, rushEvery: 9, rushSpeed: 3.0, rushDmg: 1.7, rushSplash: 1.1, rushStun: 1,
     throwFirst: 6, throwEvery: 11, throwWind: 1.6, throwRadius: 1.8, throwDmg: 0.9, throwStun: 0.5, throwRange: 11,
     wallAt: 0.5, wallEvery: 18, wallTime: 6, shipCrew: ['lionKnight', 'lionManAtArms', 'lionLongbow'] },
+  // 푸른늑대 칸: the longest, fastest ride, a wide arrow rain over the shooters, and a feigned flight when hurt
+  wolfKhan: { ...JARL, rushFrom: 3, rushRange: 10, rushEvery: 8, rushSpeed: 3.3, rushDmg: 1.6, rushSplash: 1, rushStun: 0.9,
+    throwFirst: 5, throwEvery: 10, throwWind: 1.5, throwRadius: 2, throwDmg: 0.8, throwStun: 0.4, throwRange: 11,
+    wallAt: 0.5, wallEvery: 18, wallTime: 5, shipCrew: ['wolfLancer', 'wolfVetHorseBow', 'wolfHorseSword'] },
   ironMarshal: { ...JARL, rushFrom: 2, rushRange: 6, rushEvery: 12, rushSpeed: 2.3, rushDmg: 1.4, rushSplash: 1.4, rushStun: 1.2,
     throwFirst: 7, throwEvery: 10, throwWind: 1.6, throwRadius: 1.8, throwDmg: 1.1, throwStun: 0.8, throwRange: 10,
     wallAt: 0.66, wallEvery: 16, wallReach: 6, wallTime: 8, shipCrew: ['executioner', 'ironShield', 'ironXbow'] },
@@ -483,6 +512,7 @@ export const BOSS_MOVES: Partial<Record<UnitKind, { cry: string; rush: string; t
   sandLord: { cry: '전고 함성', rush: '기마 돌진', throw: '투창 세례', wall: '모래바람', wallTip: '화살이 잘 안 통함, 근접으로 밀어붙이기', crew: '호위대와 기병' },
   whiteCaptain: { cry: '전열 정비', rush: '미늘창 돌격', throw: '쇠뇌 엄호 사격', wall: '방진 재정비', wallTip: '측면을 공략하고 집중 사격 구역에서 이탈', crew: '장창·미늘창·쇠뇌병' },
   lionCommander: { cry: '사자 군기 함성', rush: '기사단 돌격', throw: '장궁 일제사격', wall: '방패 전열', wallTip: '화살이 잘 안 통함, 창병으로 돌격을 막고 근접으로 밀어붙이기', crew: '기사·중갑 보병·장궁병' },
+  wolfKhan: { cry: '늑대 함성', rush: '기마 돌격', throw: '화살비', wall: '위장 후퇴', wallTip: '화살이 잘 안 통함, 쫓지 말고 창병으로 받아치기', crew: '창기병·궁기병·기마 검병' },
   ironMarshal: { cry: '진군 북', rush: '방패 돌진', throw: '일제사격 명령', wall: '방패벽', wallTip: '화살이 잘 안 통함, 근접으로 밀어붙이기', crew: '집행관과 방패병' },
 };
 /** 2장 보스 기술 표 for a unit kind (the jarl's when it has none). */
@@ -526,6 +556,7 @@ export const SHORT: Partial<Record<UnitKind, string>> = { raider: '약탈', shie
   sandLevy: '징집', scimitar: '곡도', twinScimitar: '쌍곡도', gladiator: '검투사', javScout: '척후', sandJavelin: '투창', heatJavelin: '열풍투창', horseScout: '정찰기병', horseRaider: '약탈기병', desertCavalry: '기병대', sandGuard: '호위대', warDrummer: '전고수', sandLord: '군주',
   whiteServant: '짐꾼', whiteRecruit: '신참', whiteSpear: '창병', whitePike: '장창', whiteVeteranPike: '정예장창', whiteAxe: '도끼', whiteHalberd: '미늘창', whiteVeteranHalberd: '정예미늘창', whiteXbow: '쇠뇌', whitePavise: '방패쇠뇌', whiteVeteranXbow: '정예쇠뇌', whiteBanner: '기수', whiteGreatsword: '대검', whiteCaptain: '총대장',
   lionPeasant: '농민', lionMilitia: '민병', lionSword: '검방', lionManAtArms: '중갑', lionRoyalGuard: '근위', lionSquire: '종사', lionKnight: '기사', lionHeavyHorse: '중기병', lionBow: '궁병', lionLongbow: '장궁', lionRoyalBow: '왕실장궁', lionBanner: '기수', lionHoundmaster: '조련사', lionHound: '사냥개', lionCommander: '기사단장',
+  wolfHerder: '목동', wolfWarrior: '전사', wolfHorseBow: '궁기병', wolfVetHorseBow: '숙련궁기', wolfGuardHorseBow: '친위궁기', wolfLightHorse: '경기병', wolfLancer: '창기병', wolfEliteLancer: '정예창기', wolfSaber: '곡도', wolfHorseSword: '기마검병', wolfCataphract: '중장기병', wolfBanner: '기수', wolfLasso: '올가미', wolfKhan: '칸', hawkRider: '흰매', hawkArcher: '흰매궁기', hawkGuard: '흰매친위',
   ironLevy: '징집', ironShield: '방패', heavyShield: '중방패', royalGuard: '근위대', maceman: '철퇴', heavyMace: '중철퇴', crusher: '파쇄', ironXbow: '석궁', heavyXbow: '중석궁', ironPiercer: '관통수', executioner: '집행관', standardBearer: '군기수', ironMarshal: '원수' };
 /** What a field's dead mostly are on the nth island, by the field's own table: its two biggest shares already risen. */
 export const lineup = (field: Field, n: number, realm: Realm = 'dead') =>
@@ -601,6 +632,11 @@ export const COUNTERS: Partial<Record<UnitKind, { bane: string; hits: (k: UnitKi
   lionSquire: { bane: '창', hits: isSpear, mul: 2.2, prey: '원거리', preys: isShooter, preyMul: 1.5 }, lionKnight: { bane: '창', hits: isSpear, mul: 2, prey: '원거리', preys: isShooter, preyMul: 1.6 }, lionHeavyHorse: { bane: '창', hits: isSpear, mul: 1.8, prey: '원거리', preys: isShooter, preyMul: 1.6 },
   lionBow: { bane: '기병', hits: isRider, mul: 2 }, lionLongbow: { bane: '기병', hits: isRider, mul: 1.8 }, lionRoyalBow: { bane: '기병', hits: isRider, mul: 1.6 },
   lionBanner: { bane: '활', hits: isBow, mul: 2 }, lionHoundmaster: { bane: '창', hits: isSpear, mul: 2, prey: '원거리', preys: isShooter, preyMul: 1.6 }, lionHound: { bane: '창', hits: isSpear, mul: 2, prey: '원거리', preys: isShooter, preyMul: 1.4 },
+  wolfHerder: { bane: '기병', hits: isRider, mul: 1.5 }, wolfWarrior: { bane: '활', hits: isBow, mul: 1.5 },
+  wolfHorseBow: { bane: '기병', hits: isRider, mul: 2 }, wolfVetHorseBow: { bane: '기병', hits: isRider, mul: 1.8 }, wolfGuardHorseBow: { bane: '기병', hits: isRider, mul: 1.6 },
+  wolfLightHorse: { bane: '창', hits: isSpear, mul: 2.2, prey: '원거리', preys: isShooter, preyMul: 1.5 }, wolfLancer: { bane: '창', hits: isSpear, mul: 2, prey: '원거리', preys: isShooter, preyMul: 1.6 }, wolfEliteLancer: { bane: '창', hits: isSpear, mul: 1.8, prey: '원거리', preys: isShooter, preyMul: 1.6 },
+  wolfSaber: { bane: '창', hits: isSpear, mul: 1.8 }, wolfHorseSword: { bane: '창', hits: isSpear, mul: 2 }, wolfCataphract: { bane: '석궁·투척', hits: isBolt, mul: 1.8 },
+  wolfBanner: { bane: '활', hits: isBow, mul: 2 }, wolfLasso: { bane: '활', hits: isBow, mul: 1.8 },
   whiteServant: { bane: '기병', hits: isRider, mul: 1.4 }, whiteRecruit: { bane: '활', hits: isBow, mul: 1.4 },
   whiteSpear: { bane: '활', hits: isBow, mul: 1.5 }, whitePike: { bane: '활', hits: isBow, mul: 1.5 }, whiteVeteranPike: { bane: '활', hits: isBow, mul: 1.4 },
   whiteAxe: { bane: '활', hits: isBow, mul: 1.5 }, whiteHalberd: { bane: '석궁·투척', hits: isBolt, mul: 1.5 }, whiteVeteranHalberd: { bane: '석궁·투척', hits: isBolt, mul: 1.4 },
@@ -610,8 +646,8 @@ const BANE: Partial<Record<UnitKind, string>> = Object.fromEntries(Object.entrie
 
 /** Kinds of battlefield. Each shapes the ground and which of the dead rise there (share of a wave; the rest are skeletons). */
 /** 무대: who the army fights in a chapter. The first chapter is always the dead; each later one is drawn from LATER_REALMS. */
-export type Realm = 'dead' | 'north' | 'south' | 'west' | 'white' | 'lion';
-export const inlandRealm = (realm: Realm): realm is 'west' | 'white' | 'south' | 'lion' => realm === 'west' || realm === 'white' || realm === 'south' || realm === 'lion';
+export type Realm = 'dead' | 'north' | 'south' | 'west' | 'white' | 'lion' | 'wolf';
+export const inlandRealm = (realm: Realm): realm is 'west' | 'white' | 'south' | 'lion' | 'wolf' => realm === 'west' || realm === 'white' || realm === 'south' || realm === 'lion' || realm === 'wolf';
 export const REALMS: Record<Realm, { name: string; foe: string; intro: string; filler: UnitKind; boss: UnitKind; guards: UnitKind[]; landing: boolean; herald: UnitKind; lair: string; bossTitle: string; sail?: string; fields?: Partial<Record<Field, string>>; goals?: Partial<Record<GoalKind, { name: string; note: string; count: string }>>; }> = {
   dead: { name: '안개 낀 군도', foe: '망자', intro: '무덤에서 망자가 일어난다', filler: 'skeleton', boss: 'general', guards: ['armoredSkel', 'shieldSkel'], landing: false, herald: 'shaman', lair: '망자의 왕릉', bossTitle: '장군' },
   north: { name: '얼어붙은 해안', foe: '침략자', intro: '망자는 물러갔다. 그러나 북쪽 바다에 붉은 돛이 보인다', filler: 'raider', boss: 'jarl', guards: ['huscarl', 'shieldRaider'], landing: true, herald: 'hornblower', lair: '족장의 상륙지', bossTitle: '족장',
@@ -626,6 +662,9 @@ export const REALMS: Record<Realm, { name: string; foe: string; intro: string; f
   lion: { name: '황금사자 왕령', foe: '황금사자 왕가군', intro: '옛 왕도로 가는 왕령 도로를 황금사자 왕가의 기사들이 막아섰다.', filler: 'lionMilitia', boss: 'lionCommander', guards: ['lionManAtArms', 'lionKnight'], landing: false, herald: 'lionBanner', lair: '사자 기사단장의 성채', bossTitle: '기사단장', sail: '#a8322b',
     goals: { seal: { name: '왕령 도로 봉쇄', note: '적의 진입로를 모두 확보. 이기면 잿빛 장원 종사 합류', count: '봉쇄' }, hunt: { name: '사자기 기수 사냥', note: '숨은 기수 3명 처치. 이기면 잿빛 장원 종사 합류', count: '기수' }, hold: { name: '장원 거점 사수', note: '거점을 지켜라. 이기면 잿빛 장원 종사 합류', count: '거점' } },
     fields: { coast: '강변 들판', plain: '황금 밀밭', openfield: '왕령 개활지', meadow: '완만한 구릉', pass: '성채로 가는 길', forest: '왕실 사냥림', marsh: '물레방아 습지', town: '왕령 장터 마을' } },
+  wolf: { name: '푸른늑대 초원', foe: '푸른늑대 칸국군', intro: '끝없는 초원 너머에서 푸른늑대 칸국의 기마 군단이 말발굽 소리를 울리며 다가온다.', filler: 'wolfWarrior', boss: 'wolfKhan', guards: ['wolfCataphract', 'wolfLancer'], landing: false, herald: 'wolfBanner', lair: '칸의 황금 천막', bossTitle: '칸', sail: '#2f5a8a',
+    goals: { seal: { name: '초원 길목 봉쇄', note: '적의 진입로를 모두 확보. 이기면 흰매 종사 합류', count: '봉쇄' }, hunt: { name: '늑대기 기수 사냥', note: '숨은 기수 3명 처치. 이기면 흰매 종사 합류', count: '기수' }, hold: { name: '유목 진영 사수', note: '거점을 지켜라. 이기면 흰매 종사 합류', count: '거점' } },
+    fields: { coast: '강가 초원', plain: '마른 초원', openfield: '끝없는 대초원', meadow: '완만한 구릉', pass: '바위 고개', forest: '자작나무 숲', marsh: '갈대 습지', town: '유목 진영' } },
   west: { name: '잿빛 평원', foe: '철왕국군', intro: '망자는 물러갔다. 그러나 평원 너머 잿빛 군기가 보인다', filler: 'ironLevy', boss: 'ironMarshal', guards: ['executioner', 'ironShield'], landing: false, herald: 'standardBearer', lair: '잿빛 왕실 전초 요새', bossTitle: '원수', sail: '#4a4c52',
     goals: { seal: { name: '진입로 봉쇄', note: '적 진입 지점을 모두 확보. 이기면 성채 쇠뇌 종사 합류', count: '봉쇄' }, hunt: { name: '군기수 사냥', note: '숨은 군기수 3명 처치. 쓰러뜨린 곳의 증원은 더 오지 않음. 이기면 성채 쇠뇌 종사 합류', count: '군기수' }, hold: { name: '봉화 지키기', note: '봉화를 지켜라. 이기면 성채 쇠뇌 종사 합류', count: '봉화' } },
     fields: { coast: '잿빛 평지', plain: '짓밟힌 평원', openfield: '잿빛 들판', meadow: '잿빛 구릉', pass: '완만한 고갯길', forest: '불탄 숲', marsh: '잿빛 습지', town: '점령당한 마을' } },
@@ -685,7 +724,18 @@ const LION_MIX: Record<Field, Partial<Record<UnitKind, number>>> = {
   marsh: { lionSword: .3, lionSquire: .05, lionBow: .2, lionBanner: .05, lionHoundmaster: .05 },
   town: { lionSword: .32, lionSquire: .08, lionBow: .14, lionBanner: .06, lionHoundmaster: .06 },
 };
-export const RAIDS: Record<Exclude<Realm, 'dead'>, Record<Field, Partial<Record<UnitKind, number>>>> = { north: NORTH_MIX, south: SOUTH_MIX, west: WEST_MIX, white: WHITE_MIX, lion: LION_MIX };
+/** 푸른늑대: riders everywhere, more of them the more open the ground; sabres on foot where it is close (the rest are steppe warriors). */
+const WOLF_MIX: Record<Field, Partial<Record<UnitKind, number>>> = {
+  coast: { wolfSaber: .2, wolfLightHorse: .16, wolfHorseBow: .16, wolfBanner: .05, wolfLasso: .05 },
+  plain: { wolfSaber: .16, wolfLightHorse: .2, wolfHorseBow: .18, wolfBanner: .05, wolfLasso: .05 },
+  openfield: { wolfSaber: .12, wolfLightHorse: .22, wolfHorseBow: .2, wolfBanner: .05, wolfLasso: .06 },
+  meadow: { wolfSaber: .18, wolfLightHorse: .16, wolfHorseBow: .18, wolfBanner: .05, wolfLasso: .05 },
+  pass: { wolfSaber: .3, wolfLightHorse: .08, wolfHorseBow: .14, wolfBanner: .05, wolfLasso: .04 },
+  forest: { wolfSaber: .3, wolfLightHorse: .06, wolfHorseBow: .1, wolfBanner: .06, wolfLasso: .04 },
+  marsh: { wolfSaber: .28, wolfLightHorse: .06, wolfHorseBow: .14, wolfBanner: .05, wolfLasso: .04 },
+  town: { wolfSaber: .26, wolfLightHorse: .1, wolfHorseBow: .14, wolfBanner: .06, wolfLasso: .05 },
+};
+export const RAIDS: Record<Exclude<Realm, 'dead'>, Record<Field, Partial<Record<UnitKind, number>>>> = { north: NORTH_MIX, south: SOUTH_MIX, west: WEST_MIX, white: WHITE_MIX, lion: LION_MIX, wolf: WOLF_MIX };
 /** A field's host mix in a realm. */
 export const fieldMix = (realm: Realm, field: Field) => (realm === 'dead' ? FIELDS[field].mix : RAIDS[realm][field]);
 /** 뿔나팔: raiders this close to a hornblower strike faster. (Raiders no longer break and run mid-fight: 0.131.) */
@@ -724,6 +774,8 @@ export const FOE_TREES: Record<Realm, { zero: UnitKind; root: UnitKind; lines: [
   white: { zero: 'whiteServant', root: 'whiteRecruit', boss: 'whiteCaptain', specials: ['whiteBanner','whiteGreatsword'], lines: [['whiteSpear','whitePike','whiteVeteranPike'], ['whiteAxe','whiteHalberd','whiteVeteranHalberd'], ['whiteXbow','whitePavise','whiteVeteranXbow']] },
   lion: { zero: 'lionPeasant', root: 'lionMilitia', boss: 'lionCommander', specials: ['lionBanner', 'lionHoundmaster'],
     lines: [['lionSword', 'lionManAtArms', 'lionRoyalGuard'], ['lionSquire', 'lionKnight', 'lionHeavyHorse'], ['lionBow', 'lionLongbow', 'lionRoyalBow']] },
+  wolf: { zero: 'wolfHerder', root: 'wolfWarrior', boss: 'wolfKhan', specials: ['wolfBanner', 'wolfLasso'],
+    lines: [['wolfHorseBow', 'wolfVetHorseBow', 'wolfGuardHorseBow'], ['wolfLightHorse', 'wolfLancer', 'wolfEliteLancer'], ['wolfSaber', 'wolfHorseSword', 'wolfCataphract']] },
   west: { zero: 'serf', root: 'ironLevy', boss: 'ironMarshal', specials: ['standardBearer', 'executioner'],
     lines: [['ironShield', 'heavyShield', 'royalGuard'], ['maceman', 'heavyMace', 'crusher'], ['ironXbow', 'heavyXbow', 'ironPiercer']] },
 };
@@ -921,7 +973,8 @@ export const MODE = {
 /** Elite islands each have a character: who rises there, and a captain who leads them (a tier 3 of that kind, much tougher). */
 export type EliteKind = 'shieldwall' | 'archers' | 'riders' | 'ritual' | 'raidWall' | 'berserks' | 'skirmish' | 'housecarls'
   | 'sandRiders' | 'javelinStorm' | 'bladeBand' | 'lordGuard' | 'ironWall' | 'boltLine' | 'maceBand' | 'marshalGuard' | 'whitePikeSquare' | 'whiteHalberdCompany' | 'whiteBoltGuard' | 'whiteCaptainGuard'
-  | 'lionKnightCharge' | 'lionShieldLine' | 'lionLongbowLine' | 'lionCommanderGuard';
+  | 'lionKnightCharge' | 'lionShieldLine' | 'lionLongbowLine' | 'lionCommanderGuard'
+  | 'wolfHorseArchers' | 'wolfLancerCharge' | 'wolfSaberBand' | 'wolfKhanGuard';
 export const ELITES: Record<EliteKind, { name: string; note: string; mix: Partial<Record<UnitKind, number>>; captain: UnitKind }> = {
   shieldwall: { name: '방패 대열', note: '방패·창 밀집. 도끼 추천', captain: 'shieldSkel',
     mix: { shieldSkel: 0.35, spearSkel: 0.25, armoredSkel: 0.15 } },
@@ -957,6 +1010,10 @@ export const ELITES: Record<EliteKind, { name: string; note: string; mix: Partia
   lionKnightCharge: { name: '기사단 돌격대', note: '기병 다수, 원거리를 노림. 창병 밀집 추천', captain: 'lionKnight', mix: { lionSquire: .45, lionSword: .12, lionBow: .08 } },
   lionShieldLine: { name: '검방 전열', note: '방패 보병 밀집. 도끼·석궁 추천', captain: 'lionManAtArms', mix: { lionSword: .45, lionMilitia: .15, lionBow: .1 } },
   lionLongbowLine: { name: '장궁 일제사격대', note: '장궁병 다수. 기병·방패로 흩기', captain: 'lionLongbow', mix: { lionBow: .4, lionSword: .25 } },
+  wolfHorseArchers: { name: '궁기병 무리', note: '돌며 쏘는 궁기병 다수. 기병·창병으로 몰아붙이기', captain: 'wolfVetHorseBow', mix: { wolfHorseBow: .4, wolfLightHorse: .12, wolfSaber: .1 } },
+  wolfLancerCharge: { name: '창기병 돌격대', note: '기병 다수, 원거리를 노림. 창병 밀집 추천', captain: 'wolfLancer', mix: { wolfLightHorse: .45, wolfHorseBow: .1, wolfLasso: .06 } },
+  wolfSaberBand: { name: '곡도 약탈대', note: '옆·뒤를 노리는 곡도병. 방패·창으로 대열 유지', captain: 'wolfHorseSword', mix: { wolfSaber: .45, wolfLasso: .08, wolfHorseBow: .1 } },
+  wolfKhanGuard: { name: '칸의 친위대', note: '기수 우선 처치', captain: 'wolfBanner', mix: { wolfLightHorse: .2, wolfHorseBow: .2, wolfBanner: .12 } },
   lionCommanderGuard: { name: '기사단장 친위대', note: '기수 우선 처치', captain: 'lionBanner', mix: { lionSword: .25, lionSquire: .15, lionBanner: .12 } },
   // 서방
   ironWall: { name: '철벽 방진', note: '붙어 선 방패병. 도끼·망치 추천', captain: 'ironShield',
@@ -971,7 +1028,7 @@ export const ELITES: Record<EliteKind, { name: string; note: string; mix: Partia
 /** Which elites each realm sends. */
 export const REALM_ELITES: Record<Realm, EliteKind[]> = { dead: ['shieldwall', 'archers', 'riders', 'ritual'], north: ['raidWall', 'berserks', 'skirmish', 'housecarls'],
   south: ['sandRiders', 'javelinStorm', 'bladeBand', 'lordGuard'], west: ['ironWall', 'boltLine', 'maceBand', 'marshalGuard'], white: ['whitePikeSquare','whiteHalberdCompany','whiteBoltGuard','whiteCaptainGuard'],
-  lion: ['lionKnightCharge', 'lionShieldLine', 'lionLongbowLine', 'lionCommanderGuard'] };
+  lion: ['lionKnightCharge', 'lionShieldLine', 'lionLongbowLine', 'lionCommanderGuard'], wolf: ['wolfHorseArchers', 'wolfLancerCharge', 'wolfSaberBand', 'wolfKhanGuard'] };
 export const ELITE_LIST = REALM_ELITES.dead;
 export const CAPTAIN = { power: 2 }; // health and damage, on top of tier 3
 
@@ -1033,7 +1090,7 @@ export const PRISONER = {
 };
 export type EventId = 'armory' | 'refugees' | 'chapel' | 'merchant' | 'ruins'
   | 'wreck' | 'burnt' | 'captive' | 'ice' | 'whalers' | 'abbey' | 'storm' | 'trader' | 'whitePass' | 'whiteDeserters' | 'whiteSmith'
-  | 'lionManor' | 'lionLevy' | 'lionKnights';
+  | 'lionManor' | 'lionLevy' | 'lionKnights' | 'wolfNomads' | 'wolfCaravan' | 'wolfHorses';
 /** head and line: the caption over the scene and its one bold line. */
 export const EVENTS: Record<EventId, { name: string; text: string; options: [string, string]; head?: string; line?: string }> = {
   armory: { name: '버려진 무기고', text: '녹슨 무기 더미',
@@ -1051,6 +1108,9 @@ export const EVENTS: Record<EventId, { name: string; text: string; options: [str
   lionManor: { name: '버려진 기사 영지', head: '왕령의 빈 영주관', line: '왕가에 땅을 빼앗긴 기사의 집이 비어 있다', text: '무너진 지붕 아래 쓸 만한 것이 남았을지 모른다', options: ['뒤지기: 유물 1개 · 병사 1명 부상', '마구간에서 쉬기: 부상자 회복'] },
   lionLevy: { name: '징발당한 농민들', head: '왕실 징발관', line: '기사들이 마을 장정을 묶어 끌고 간다', text: '징발관의 호위는 많지 않다', options: ['구출: 1티어 병사 2명 영입 · 병사 1명 부상', '식량 나눔: 병사 경험치 +15'] },
   lionKnights: { name: '몰락한 기사', head: '잿빛 장원 가문의 기사', line: '문장을 긁어 지운 기사들이 돌다리에 모였다', text: '말도 땅도 잃었지만 폴액스는 남았다', options: ['영입: 금 50 · 잿빛 장원 종사 1명', '식량 나눔: 병사 경험치 +15'] },
+  wolfNomads: { name: '떠돌이 유목민', head: '흰매 부족의 기수', line: '칸에게 등을 돌린 흰매 부족이 천막을 걷고 있다', text: '쫓기는 신세지만 활과 말은 남았다', options: ['영입: 금 50 · 흰매 종사 1명', '말젖술 나눔: 병사 경험치 +15'] },
+  wolfCaravan: { name: '습격당한 대상단', head: '불탄 대상단', line: '칸국 기병이 휩쓸고 간 수레 사이에 상인들이 숨어 있다', text: '살아남은 상인이 남은 짐을 내민다', options: ['호위해 주기: 금 +60 · 병사 1명 부상', '남은 짐 챙기기: 유물 1개'] },
+  wolfHorses: { name: '초원의 야생마', head: '야생마 무리', line: '주인 없는 말 떼가 물가에 모였다', text: '길들이면 쓸모가 있겠지만 발길질이 거칠다', options: ['길들이기: 병사 경험치 +25 · 부상 위험', '몰아다 팔기: 금 +40'] },
   // 북방
   wreck: { name: '난파선', head: '자갈 해변의 난파선', line: '부서진 배에 짐이 남았다', text: '뒤지려면 차가운 물에 들어가야 한다',
     options: ['뒤지기: 금 +80 · 병사 1명 부상', '겉만 챙기기: 금 +35'] },
@@ -1077,6 +1137,7 @@ export const REALM_EVENTS: Record<Realm, EventId[]> = {
   west: ['wreck', 'burnt', 'captive', 'whalers', 'abbey', 'trader'],
   white: ['whitePass','whiteDeserters','whiteSmith','chapel','merchant','ruins'],
   lion: ['lionManor', 'lionLevy', 'lionKnights', 'chapel', 'merchant', 'ruins'],
+  wolf: ['wolfNomads', 'wolfCaravan', 'wolfHorses', 'chapel', 'merchant', 'ruins'],
 };
 export const EVENT_LIST = REALM_EVENTS.dead;
 

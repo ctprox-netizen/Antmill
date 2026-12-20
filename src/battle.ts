@@ -98,6 +98,8 @@ export interface Unit {
   // 장수: who it is, its 공훈, its skill's cooldown, and what its passive and skill leave on those around
   hk?: HeroKey; merit?: number; hReady?: number; hb?: HeroBody; // hb: the hero's own build (HERO_BODY)
   houndsOut?: boolean; // 사냥개 조련사: its hounds are already loose
+  lassoAt?: number; // 올가미 기수: when its next throw is ready
+  orbitT?: number; // 적 궁기병: seconds spent riding round its mark so far
   sunderUntil?: number; // 갑옷 쪼개기: 기욤에게 맞은 갑옷이 벌어져 있는 동안 방어력이 깎인다
   hDef?: number; hTake?: number; hPace?: number; hMove?: number; hEva?: number; // recomputed each step by heroField
   hGuardUntil?: number; hGuardCut?: number; // 방패 함성·도발 일격·철벽: blows taken are cut till then
@@ -1689,14 +1691,18 @@ export function readyStats(relics: readonly RelicId[], kind: UnitKind, o: { hero
   return { hp, dmg, cooldown, speed, def: (st.def ?? 0) + (g.def ?? 0) + (o.star ? MASTERY.def : 0) + (hb?.def ?? 0), eva: (st.eva ?? 0) + (g.eva ?? 0) + (hb?.eva ?? 0), range: st.range + (hb?.range ?? 0) + (sold && st.ranged ? (has('royalBow') ? 1 : 0) + (XBOWS.has(kind) && has('siegeXbow') ? 1.5 : 0) : 0) };
 }
 
+/** 늑대기 기수: riders of its side close by ride this much faster. */
+export const WOLF_BANNER = { reach: 5, pace: 1.15 };
+const wolfBannerPace = (b: Battle, u: Unit) => UNITS[u.kind].mounted && u.kind !== 'wolfBanner'
+  && b.units.some((h) => h.kind === 'wolfBanner' && h.side === u.side && alive(h) && !h.flee && h.rising <= 0 && d2(h, u) <= WOLF_BANNER.reach) ? WOLF_BANNER.pace : 1;
 function relicPace(b: Battle, u: Unit) {
-  if (u.side !== 'ally') return 1;
+  if (u.side !== 'ally') return wolfBannerPace(b, u);
   let m = rel(b, 'boots') ? 1.08 : 1;
   if (b.t < b.drumUntil) m *= 1.3;
   if (soldier(u) && UNITS[u.kind].origin === 'forest' && rel(b, 'feather')) m *= 1.15;
   if (soldier(u) && !UNITS[u.kind].ranged && rel(b, 'mail')) m *= 0.85;
   if (rel(b, 'redSail') && b.t < 8) m *= 1.4; // 붉은 돛: into place before the foe is on them
-  if (UNITS[u.kind].mounted) m *= (rel(b, 'sandDrum') ? 1.1 : 1) * (rel(b, 'wolfPelt') ? 1.15 : 1);
+  if (UNITS[u.kind].mounted) m *= (rel(b, 'sandDrum') ? 1.1 : 1) * (rel(b, 'wolfPelt') ? 1.15 : 1) * wolfBannerPace(b, u);
   return m;
 }
 const burnFor = (b: Battle) => (rel(b, 'pitch') ? 5 : 3);
@@ -1745,6 +1751,7 @@ export function step(b: Battle, dt: number) {
   if (b.mode) modeStep(b);
   heroField(b);
   houndStep(b);
+  lassoStep(b);
   const was = new Map(b.units.map((u) => [u, [u.x, u.z] as const]));
   for (const u of b.units) if (alive(u)) {
     if (u.burn) burning(b, u);
@@ -1994,9 +2001,10 @@ function act(b: Battle, u: Unit, dt: number) {
   // A drawn sword fights the nearest close threat; explicit attack and move orders still take priority.
   if (citadelNear && (u.citadelSword || u.citadelSwap?.toSword) && !u.target && !(u.march && !u.amove)) u.foe = citadelNear;
 
-  if (UNITS[u.kind].mounted && UNITS[u.kind].ranged && !u.home && !u.hold && !u.march && (u.side === 'enemy' || b.hunt || u.prisoner)) {
+  if (UNITS[u.kind].mounted && UNITS[u.kind].ranged && !u.home && !u.hold && !u.march && (u.side === 'enemy' || b.hunt || u.prisoner) && (u.side !== 'enemy' || (u.orbitT ?? 0) < HORSE_BOW.orbitFor)) {
     const near = nearestActiveEnemy(b,u);
     if (near) {
+      if (u.side === 'enemy') u.orbitT = (u.orbitT ?? 0) + dt; // 궁기병: the horses tire; after a while it stands and shoots where it is, and can be caught
       u.foe=near; const d=d2(u,near), range=bowReach(u,near), dx=(u.x-near.x)/(d||1), dz=(u.z-near.z)/(d||1);
       const desired=range*.82, radial=Math.max(-1,Math.min(1,(desired-d)/1.5));
       const side=u.kiteDir??1; const aim={x:u.x+(dx*radial-dz*side*.65)*2.2,z:u.z+(dz*radial+dx*side*.65)*2.2};
@@ -3037,6 +3045,10 @@ function general(b: Battle, u: Unit, dt: number): boolean {
       g.wallAt = b.t + K.wallEvery;
       genEvent(b, u, 'shieldwall');
       for (const x of b.units) if (x.side === u.side && alive(x) && d2(x, u) <= K.wallReach) x.wallUntil = b.t + K.wallTime;
+      if (u.kind === 'wolfKhan') { // 위장 후퇴: the khan and its riders turn and ride off a moment, to come round again at the gallop
+        const near = nearestActiveEnemy(b, u);
+        if (near) for (const x of b.units) if (x.side === u.side && alive(x) && (x === u || UNITS[x.kind].mounted) && d2(x, u) <= K.wallReach) { x.backUntil = b.t + WOLF_KHAN.feign; x.backFrom = { x: near.x, z: near.z }; }
+      }
     }
     // 도끼 투척: a throwing axe marked on the ground where a man stood; it lands a moment later on whoever is still there
     if (g.throwUntil) {
@@ -3177,6 +3189,9 @@ function horn(b: Battle, u: Unit, ships = false) {
 /** 사냥개 조련사: once a fight is near, it slips two hounds off the leash, one at each side, to run down the shooters.
  * The hounds are summoned (no gold, no experience); a captured houndmaster's hounds run with the prisoners. */
 export const HOUNDS = { count: 2, wake: 10 };
+export const WOLF_KHAN = { feign: 2.5 };
+/** 적 궁기병: how long a foe's horse archer rides round its mark before its horse tires and it stands to shoot (no endless kiting). */
+export const HORSE_BOW = { orbitFor: 20 }; // 위장 후퇴: seconds the khan's riders ride away
 function houndStep(b: Battle) {
   for (const u of b.units) {
     if (u.kind !== 'lionHoundmaster' || u.houndsOut || !alive(u) || u.rising > 0) continue;
@@ -3192,6 +3207,31 @@ function houndStep(b: Battle) {
     }
     b.events.push({ type: 'skill', id: u.id });
     b.events.push({ type: 'counter', id: u.id, word: '사냥개!' });
+  }
+}
+
+/** 올가미 기수: now and then it throws its rope over a soldier standing a little apart, drags it a step and throws it down. */
+export const LASSO = { reach: 5.5, every: 9, first: 1.5, pull: 1, stun: 1.3, crowd: 2 };
+function lassoStep(b: Battle) {
+  for (const u of b.units) {
+    if (u.kind !== 'wolfLasso' || !alive(u) || u.rising > 0 || u.stun > 0 || u.flee) continue;
+    let best: Unit | undefined, score = Infinity;
+    for (const o of b.units) {
+      if (o.side === u.side || !alive(o) || o.rising > 0 || o.gen || o.hero || o.summoned) continue;
+      const d = d2(u, o);
+      if (d > LASSO.reach) continue;
+      const crowd = b.units.filter((w) => w !== o && w.side === o.side && alive(w) && d2(w, o) <= LASSO.crowd).length; // the one standing alone first
+      const sc = crowd * 3 + d;
+      if (sc < score) { score = sc; best = o; }
+    }
+    if (!best) continue;
+    if ((u.lassoAt ??= b.t + LASSO.first) > b.t) continue;
+    u.lassoAt = b.t + LASSO.every;
+    shove(best, u.x - best.x, u.z - best.z, LASSO.pull, u);
+    best.stun = Math.max(best.stun, LASSO.stun);
+    u.facing = Math.atan2(best.x - u.x, best.z - u.z);
+    b.events.push({ type: 'skill', id: u.id });
+    b.events.push({ type: 'counter', id: best.id, word: '올가미!' });
   }
 }
 

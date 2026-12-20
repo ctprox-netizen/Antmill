@@ -20,6 +20,9 @@ interface Spec { body: string; trim: string; helm: Helm; weapon: Weapon; shield?
   hound?: boolean; // 사냥개: a four-legged dog, no rider (its coat is `horse`)
   lion?: boolean; // 황금사자: a gold lion on a red surcoat, shield and banner
   ashen?: boolean; // 잿빛 장원 가문: a surcoat halved grey and blue, a silver tower on it
+  wolf?: boolean; // 푸른늑대: a blue steppe coat crossed over the chest, a silver wolf's head on it and on the banner
+  hawk?: boolean; // 흰매 부족: a pale coat with the white hawk's spread wings
+  lasso?: boolean; // 올가미 기수: a coil of rope at the left hand
   throwKind?: 'javelin' | 'stone' | 'axe';
   backSword?: boolean; // 흑철 성채 가문: a two-handed sword across the back
   look?: HeroLook; // 장수: its own head, weapon and trappings
@@ -173,6 +176,23 @@ const SPECS: Record<UnitKind, Spec> = {
   lionHoundmaster: { body:'#6a5236',trim:'#3e2e1e',helm:'hood',weapon:'spear',cape:'#4a3a26',size:.78,lion:true },
   lionHound: { body:'#8a6a44',trim:'#a8322b',helm:'bare',weapon:'dagger',size:.62,horse:'#8a6a44',hound:true },
   lionCommander: { body:'#c0c4ca',trim:'#a8322b',helm:'crown',weapon:'pike',shield:'kite',cape:'#a8322b',size:1.05,horse:'#f0ead8',barding:true,lion:true,plate:true,gold:true,plume:'#e8c14a' },
+  wolfHerder: { body:'#8a7656',trim:'#5a4a34',helm:'fur',weapon:'staff',size:.68 },
+  wolfWarrior: { body:'#3c5a80',trim:'#6a5236',helm:'fur',weapon:'dagger',size:.73,wolf:true },
+  wolfHorseBow: { body:'#3c5a80',trim:'#6a5236',helm:'fur',weapon:'bow',size:.74,horse:'#8a6a44',light:true,wolf:true },
+  wolfVetHorseBow: { body:'#34507a',trim:'#6a5236',helm:'fur',weapon:'bow',cape:'#2a4060',size:.78,horse:'#5a4030',light:true,wolf:true },
+  wolfGuardHorseBow: { body:'#2f4c78',trim:'#c9ced6',helm:'kettle',weapon:'bow',cape:'#24385a',size:.82,horse:'#d8d0c0',light:true,wolf:true,gold:true,plume:'#c9ced6' },
+  wolfLightHorse: { body:'#3c5a80',trim:'#6a5236',helm:'fur',weapon:'spear',size:.74,horse:'#9a7a50',light:true,wolf:true },
+  wolfLancer: { body:'#34507a',trim:'#8d939b',helm:'kettle',weapon:'pike',shield:'round',size:.8,horse:'#6a4a30',wolf:true,plume:'#2f5a8a' },
+  wolfEliteLancer: { body:'#8d939b',trim:'#2f4c78',helm:'kettle',weapon:'pike',shield:'round',cape:'#2a4060',size:.84,horse:'#3a2a20',wolf:true,plate:true,gold:true,plume:'#c9ced6' },
+  wolfSaber: { body:'#3c5a80',trim:'#6a5236',helm:'fur',weapon:'scimitar',shield:'buckler',size:.76,wolf:true },
+  wolfHorseSword: { body:'#34507a',trim:'#8d939b',helm:'kettle',weapon:'scimitar',shield:'round',cape:'#2a4060',size:.8,horse:'#7a5a3a',light:true,wolf:true },
+  wolfCataphract: { body:'#9aa0a8',trim:'#2f4c78',helm:'great',weapon:'pike',shield:'round',cape:'#24385a',size:.86,horse:'#5a5a5e',barding:true,wolf:true,plate:true,gold:true,plume:'#2f5a8a' },
+  wolfBanner: { body:'#2f4c78',trim:'#c9ced6',helm:'kettle',weapon:'banner',cape:'#2a4060',size:.8,horse:'#e6dfd2',light:true,wolf:true,gold:true },
+  wolfLasso: { body:'#4a6a8a',trim:'#6a5236',helm:'fur',weapon:'dagger',size:.76,horse:'#a08060',light:true,wolf:true,lasso:true },
+  wolfKhan: { body:'#2a4470',trim:'#c9ced6',helm:'crown',weapon:'scimitar',shield:'round',cape:'#1e3456',size:1.05,horse:'#f0ead8',barding:true,wolf:true,plate:true,gold:true,plume:'#c9ced6' },
+  hawkRider: { body:'#d8cfb8',trim:'#7a5a3a',helm:'fur',weapon:'bow',size:.8,horse:'#c8b89a',light:true,hawk:true },
+  hawkArcher: { body:'#e4dcc8',trim:'#6a4a30',helm:'kettle',weapon:'bow',cape:'#8a6a44',size:.86,horse:'#9a7a50',light:true,hawk:true,plume:'#f2efe6' },
+  hawkGuard: { body:'#eee8d8',trim:'#5a3e28',helm:'kettle',weapon:'bow',cape:'#7a5a3a',size:.92,horse:'#f0ead8',light:true,hawk:true,plate:true,gold:true,plume:'#f2efe6' },
   ashenRetainer: { body:'#6f747b',trim:'#2d4466',helm:'kettle',weapon:'halberd',size:.8,ashen:true,plate:true },
   ashenKnight: { body:'#8d939b',trim:'#2d4466',helm:'great',weapon:'halberd',cape:'#2d4466',size:.88,ashen:true,plate:true },
   ashenOathKnight: { body:'#b0b5bc',trim:'#2d4466',helm:'great',weapon:'halberd',cape:'#2d4466',size:.95,ashen:true,plate:true,gold:true,plume:'#c9ced6' },
@@ -768,7 +788,7 @@ function build(s: Spec) {
     }
     case 'banner': { // 군기: a tall pole, the kingdom's grey flag with its red bar
       shaft(handR, 2.0);
-      const flag = shape(handR, new THREE.PlaneGeometry(0.5, 0.36), s.whiteCross?'#a33f37':s.lion?'#a8322b':'#55575e', s.whiteCross||s.lion?0:0.26, 1.48, s.whiteCross||s.lion ? .25 : 0, true);
+      const flag = shape(handR, new THREE.PlaneGeometry(0.5, 0.36), s.whiteCross?'#a33f37':s.lion?'#a8322b':s.wolf?'#2f5a8a':'#55575e', s.whiteCross||s.lion||s.wolf?0:0.26, 1.48, s.whiteCross||s.lion||s.wolf ? .25 : 0, true);
       flag.rotation.y = Math.PI / 2;
       if(s.whiteCross) {
         shape(handR,new THREE.PlaneGeometry(.09,.28),'#eee7d6',.002,1.48,.25,true).rotation.y=Math.PI/2;
@@ -779,7 +799,12 @@ function build(s: Spec) {
         shape(handR,new THREE.PlaneGeometry(.09,.08),GOLD,.003,1.58,.29,true).rotation.y=Math.PI/2;
         shape(handR,new THREE.PlaneGeometry(.04,.12),GOLD,.003,1.52,.33,true).rotation.y=Math.PI/2;
       }
-      if(!s.whiteCross&&!s.lion) shape(handR, new THREE.PlaneGeometry(0.1, 0.36), s.cape ?? '#7a1e1a', 0.001, 1.48, 0.26, true).rotation.y = Math.PI / 2;
+      if(s.wolf) { // the silver wolf's head: a muzzle, two ears
+        shape(handR,new THREE.PlaneGeometry(.16,.12),'#dfe4ea',.002,1.47,.25,true).rotation.y=Math.PI/2;
+        shape(handR,new THREE.PlaneGeometry(.06,.06),'#dfe4ea',.003,1.45,.35,true).rotation.y=Math.PI/2;
+        for(const e of [-1,1]) shape(handR,new THREE.PlaneGeometry(.04,.07),'#dfe4ea',.003,1.56,.25+e*.05,true).rotation.y=Math.PI/2;
+      }
+      if(!s.whiteCross&&!s.lion&&!s.wolf) shape(handR, new THREE.PlaneGeometry(0.1, 0.36), s.cape ?? '#7a1e1a', 0.001, 1.48, 0.26, true).rotation.y = Math.PI / 2;
       shape(handR, new THREE.ConeGeometry(0.04, 0.14, 4), GOLD, 0, 1.74);
       break;
     }
@@ -890,6 +915,23 @@ function build(s: Spec) {
     shape(body,new THREE.BoxGeometry(.36,.51,.045),'#a8322b',0,.42,.28);
     shape(body,new THREE.BoxGeometry(.1,.18,.05),GOLD,0,.46,.31);
     shape(body,new THREE.BoxGeometry(.09,.08,.05),GOLD,.03,.58,.31);
+  }
+  if (s.wolf) { // 푸른늑대: the blue coat's crossed front, a silver wolf's head
+    shape(body,new THREE.BoxGeometry(.36,.51,.045),s.body,0,.42,.28);
+    shape(body,new THREE.BoxGeometry(.05,.4,.05),s.trim,.06,.44,.305).rotation.z=-.35;
+    shape(body,new THREE.BoxGeometry(.12,.09,.05),'#dfe4ea',-.07,.56,.31);
+    for(const e of [-1,1]) shape(body,new THREE.BoxGeometry(.03,.05,.05),'#dfe4ea',-.07+e*.04,.62,.31);
+    shape(body,new THREE.BoxGeometry(.38,.06,.05),'#5a4630',0,.24,.3); // the belt
+  }
+  if (s.hawk) { // 흰매 부족: a pale coat, the white hawk's wings spread on the chest
+    shape(body,new THREE.BoxGeometry(.36,.51,.045),s.body,0,.42,.28);
+    for(const e of [-1,1]) shape(body,new THREE.BoxGeometry(.14,.05,.05),'#ffffff',e*.08,.55,.31).rotation.z=e*.3;
+    shape(body,new THREE.BoxGeometry(.05,.12,.05),'#ffffff',0,.5,.31);
+    shape(body,new THREE.BoxGeometry(.38,.06,.05),s.trim,0,.24,.3);
+  }
+  if (s.lasso) { // 올가미: a coil of rope at the left hand
+    const c = shape(handL, new THREE.TorusGeometry(.13,.025,4,12), '#b89a64', 0, 0, .06);
+    c.rotation.y = Math.PI / 2;
   }
   if (s.ashen) { // 잿빛 장원 가문: halved grey and blue, a silver tower
     shape(body,new THREE.BoxGeometry(.18,.51,.045),'#8d9196',-.09,.42,.28);

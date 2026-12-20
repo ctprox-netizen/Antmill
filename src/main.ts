@@ -911,7 +911,7 @@ function renderCodex() {
         el('img', { src: portrait(d.kind, 0, 3.0, heroLook(d.id), 256), alt: '' }), el('b', {}, d.name))))];
     $('codex-body').replaceChildren(
       ...group('공용 장수', HERO_DEFS.filter((d) => !d.region)),
-      ...(['dead', 'north', 'south', 'west', 'white', 'lion'] as const).flatMap((r) => group(`지역 장수 · ${REALMS[r].name}`, HERO_DEFS.filter((d) => d.region === r))));
+      ...(['dead', 'north', 'south', 'west', 'white', 'lion', 'wolf'] as const).flatMap((r) => group(`지역 장수 · ${REALMS[r].name}`, HERO_DEFS.filter((d) => d.region === r))));
   } else {
     // 적군 병종: each foe on one tree, like the army's: the leader at the root, every kind beside it in the order they come,
     // each running on through its three tiers
@@ -1049,6 +1049,7 @@ const BOSS_SKILLS: Partial<Record<UnitKind, [string, string][]>> = {
   sandLord: kitSkills('sandLord', '연맹군', '말을 타고 가장 가까운 병사에게 달려듦', '하늘을 덮는 투창', '모래를 일으켜', '군주의 군세'),
   whiteCaptain: kitSkills('whiteCaptain','연맹군','미늘창을 앞세워 돌진','쇠뇌 엄호 사격','방진을 다시 갖춰','백십자 중대'),
   lionCommander: kitSkills('lionCommander', '왕가군', '기사들을 이끌고 가장 가까운 병사에게 돌격', '장궁병이 일제히 쏨', '방패를 맞대어', '기사단장의 군세'),
+  wolfKhan: kitSkills('wolfKhan', '칸국군', '말을 달려 가장 가까운 병사에게 돌격', '궁기병의 화살비', '기병을 흩어 물러나며', '칸의 기마 군단'),
   ironMarshal: kitSkills('ironMarshal', '철왕국군', '방패를 앞세우고 가장 가까운 병사를 들이받음', '석궁대가 일제히 쏨', '방패를 겹쳐 세워', '원수의 군세'),
 };
 /** The 2장 bosses after the jarl: its moves, under their own names and numbers. */
@@ -1059,8 +1060,8 @@ function kitSkills(k: UnitKind, foe: string, rush: string, rain: string, wall: s
     [M.rush, `${K.rushEvery}초마다 ${K.rushFrom}~${K.rushRange} 거리에서 ${rush}. 공격력 ×${K.rushDmg}, 주변 병사 ${K.rushStun}초 기절. 창병이 막으면 저지`],
     [M.throw, `${K.throwEvery}초마다 ${K.throwFrom}~${K.throwRange} 거리(사수 우선)에 붉은 원(반경 ${K.throwRadius})을 표시하고 ${K.throwWind}초 뒤 ${rain}. 원 안 병사는 공격력 ×${K.throwDmg} 피해와 기절`],
     [M.wall, `체력 ${Math.round(K.wallAt * 100)}% 이하부터 ${K.wallEvery}초마다 ${wall} 반경 ${K.wallReach} 안의 적이 ${K.wallTime}초간 화살 피해 ${Math.round(JARL.wallCut * 100)}%만 받음`],
-    [(k === 'ironMarshal' || k === 'whiteCaptain' || k === 'sandLord' || k === 'lionCommander') ? '육상 증원' : '증원 선단', `체력 ${K.shipsAt.map((x) => Math.round(x * 100) + '%').join('·')}에서 ${(k === 'ironMarshal' || k === 'whiteCaptain' || k === 'sandLord' || k === 'lionCommander') ? '안개 너머에서' : '배가 상륙해'} ${M.crew}이 대열을 짜고 진군`],
-    [host, k === 'whiteCaptain' ? '장창을 전열에 배치하고 쇠뇌 엄호 속에 진군. 근접 접촉 또는 장시간 정체 시 대열 해제.' : k === 'lionCommander' ? '검방병을 앞세우고 장궁 엄호 속에 진군. 화살로는 대열이 흩어지지 않고 근접 접촉 시 해제, 기사는 물러났다 다시 돌격.' : k === 'ironMarshal' ? '안개 너머에서 대열을 이루어 접근하고 첫 공격이 오가기 전까지 대열 유지.' : `보스전의 ${foe}은 방진을 갖춘 채 진군하고 화살을 맞아도 대열을 유지. 바로 앞까지 붙어야 흩어짐`],
+    [(k === 'ironMarshal' || k === 'whiteCaptain' || k === 'sandLord' || k === 'lionCommander' || k === 'wolfKhan') ? '육상 증원' : '증원 선단', `체력 ${K.shipsAt.map((x) => Math.round(x * 100) + '%').join('·')}에서 ${(k === 'ironMarshal' || k === 'whiteCaptain' || k === 'sandLord' || k === 'lionCommander' || k === 'wolfKhan') ? '안개 너머에서' : '배가 상륙해'} ${M.crew}이 대열을 짜고 진군`],
+    [host, k === 'whiteCaptain' ? '장창을 전열에 배치하고 쇠뇌 엄호 속에 진군. 근접 접촉 또는 장시간 정체 시 대열 해제.' : k === 'wolfKhan' ? '기병을 앞세워 넓게 펼쳐 진군. 맞으면 바로 흩어져 돌격하고, 궁기병은 거리를 두고 돌며 쏘다 말이 지치면 멈춰 섬. 칸은 위장 후퇴 뒤 다시 돌격.' : k === 'lionCommander' ? '검방병을 앞세우고 장궁 엄호 속에 진군. 화살로는 대열이 흩어지지 않고 근접 접촉 시 해제, 기사는 물러났다 다시 돌격.' : k === 'ironMarshal' ? '안개 너머에서 대열을 이루어 접근하고 첫 공격이 오가기 전까지 대열 유지.' : `보스전의 ${foe}은 방진을 갖춘 채 진군하고 화살을 맞아도 대열을 유지. 바로 앞까지 붙어야 흩어짐`],
   ];
 }
 function unitCard(k: UnitKind, power = 1, sub?: string, pic = portrait(k), target: HTMLElement = $('codex'), anchor?: { x: number; y: number; y2?: number }, opener?: HTMLElement, actions: HTMLElement[] = [], modelTier = 0) {
@@ -1922,7 +1923,7 @@ function confirmDismiss(h: Army['heroes'][number], incoming: string, cost: numbe
 }
 const PEOPLE_ORDER: Origin[] = ['coast', 'mountain', 'forest'];
 /** A people's mark (public/assets/crests): the anchor of the coast towns, the horned peak of the mountain clans, the oak of the forest folk, the cross and mace of the fjord lord's house; and the foes': the bone hand of the dead, the red shield of the raiders. */
-const CRESTS = ['coast', 'mountain', 'forest', 'noble', 'crescent', 'citadel', 'alpine', 'ashen', 'dead', 'north', 'south', 'west', 'white', 'lion'] as const;
+const CRESTS = ['coast', 'mountain', 'forest', 'noble', 'crescent', 'citadel', 'alpine', 'ashen', 'hawk', 'dead', 'north', 'south', 'west', 'white', 'lion', 'wolf'] as const;
 const crestReady = new Set<string>(); // the marks whose pictures have loaded: only those are drawn (no broken picture while one is missing)
 const CREST_FILE: Partial<Record<(typeof CRESTS)[number], string>> = { south: 'south-sun', west: 'west-sword', crescent: 'south-sand', citadel: 'west-iron' }; // renamed so no old cached picture shows
 const crestSrc = (o: (typeof CRESTS)[number]) => `${import.meta.env.BASE_URL}assets/crests/${CREST_FILE[o] ?? o}.png`;
@@ -3031,6 +3032,7 @@ const TEST_GROUPS: [string, UnitKind[]][] = [
   ['철왕국군', treeKinds('west')],
   ['백십자 용병연맹', treeKinds('white')],
   ['황금사자 왕가군', [...treeKinds('lion'), 'lionHound']],
+  ['푸른늑대 칸국군', treeKinds('wolf')],
 ];
 const TEST_KEY = 'isles-test';
 let testSetup: TestSetup = (() => {

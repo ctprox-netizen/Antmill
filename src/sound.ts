@@ -17,6 +17,7 @@ const MAP_TRACKS: Record<Realm, string> = {
   west: 'Iron Banner March.mp3',
   white: 'Alpine Passes.mp3',
   lion: 'Feudal March.mp3',
+  wolf: 'Caravan of the Southern Wind.mp3', // 푸른늑대: the southern caravan track stands in until the steppe's own arrives
 };
 // Alpine Passes is -17.8 LUFS versus the former west track at -14.3 LUFS.
 // +2.9 dB brings them close while leaving peak headroom and preserving the shared music slider.

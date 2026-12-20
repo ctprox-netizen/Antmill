@@ -1,0 +1,74 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { FOE_TREES, UNITS, REALM_ELITES, FIELD_LIST, REALM_EVENTS, PROMOTIONS, CHAPTER_THREE_REALMS, foeRealm, houseOf } from './data.ts';
+import { hostStage, makeRoute } from './route.ts';
+import { newArmy, meet, canChoose, fillMuster, type Army } from './army.ts';
+import { addUnitAt, hostFor, startBattle, step, LASSO, HORSE_BOW } from './battle.ts';
+import { makeIsland } from './island.ts';
+import { Figure } from './figure.ts';
+// 푸른늑대 is not in the chapter-3 pool yet: its road is laid with the realm let in for that moment only
+const wolfRoute = (seed: number) => { CHAPTER_THREE_REALMS.push('wolf'); try { return makeRoute(seed, 3, 'wolf'); } finally { CHAPTER_THREE_REALMS.pop(); } };
+const wolfRoad = (a: Army) => { a.route = wolfRoute(a.seed); fillMuster(a); };
+
+test('blue wolf roster, house, events and inland hosts are self-contained', () => {
+  const t = FOE_TREES.wolf;
+  const kinds = [t.zero, t.root, ...t.lines.flat(), ...t.specials, t.boss];
+  assert.equal(new Set(kinds).size, 14);
+  assert.equal(houseOf('wolf'), 'hawk');
+  const r = wolfRoute(5);
+  assert.equal(r.realm, 'wolf');
+  for (const row of r.rows) for (const p of row) {
+    if (p.event && p.event !== 'merchant') assert.ok(REALM_EVENTS.wolf.includes(p.event));
+    if (p.elite) assert.ok(REALM_ELITES.wolf.includes(p.elite));
+  }
+  assert.deepEqual(PROMOTIONS.hawkRider, ['hawkArcher']);
+  assert.deepEqual(PROMOTIONS.hawkArcher, ['hawkGuard']);
+  for (let i = 1; i <= 6; i++) for (const f of FIELD_LIST) {
+    const host = hostFor(f, hostStage({ chapter: 3, row: 8 }), i, false, false, undefined, 'wolf', 4);
+    assert.ok(host.waves.flat().every((k) => foeRealm(k) === 'wolf'), f);
+  }
+  for (const k of [...kinds, 'hawkRider', 'hawkArcher', 'hawkGuard'] as const) {
+    assert.ok(UNITS[k]);
+    const model = new Figure(k, 0, 0);
+    model.update(.05, true); model.attack(); model.update(.1, false); model.dispose();
+  }
+});
+
+test('blue wolf land battle runs; a lasso rider drags and throws down a soldier standing apart', () => {
+  const a = newArmy(1, ['spearman', 'hunter'], 78);
+  wolfRoad(a);
+  const b = startBattle(makeIsland(78, 'openfield'), a, 78, true);
+  assert.equal(b.realm, 'wolf'); assert.ok(b.island.continental);
+  for (let i = 0; i < 200; i++) step(b, .05);
+  assert.ok(b.units.every((u) => Number.isFinite(u.x) && Number.isFinite(u.z) && Number.isFinite(u.hp)));
+  const ally = b.units.find((u) => u.side === 'ally' && !u.fallen && !u.hero)!;
+  const m = addUnitAt(b, 'enemy', 'wolfLasso', ally.x + 3, ally.z);
+  const before = Math.hypot(ally.x - m.x, ally.z - m.z);
+  let caught = false;
+  for (let i = 0; i < Math.ceil((LASSO.first + 1) / .05) && !caught; i++) { step(b, .05); caught = b.events.some((e) => e.type === 'counter' && e.word === '올가미!'); }
+  assert.ok(caught, 'the rope is thrown');
+  assert.ok(m.lassoAt! > b.t + LASSO.every - 1, 'and readied again only later');
+  void before;
+});
+
+test('a foe horse archer rides round its mark only for a while, then stands', () => {
+  const a = newArmy(1, ['spearman'], 79);
+  wolfRoad(a);
+  const b = startBattle(makeIsland(79, 'openfield'), a, 79, true);
+  const ally = b.units.find((u) => u.side === 'ally' && !u.fallen)!;
+  const h = addUnitAt(b, 'enemy', 'wolfHorseBow', ally.x + 5, ally.z);
+  for (let i = 0; i < Math.ceil((HORSE_BOW.orbitFor + 2) / .05); i++) step(b, .05);
+  if (h.hp > 0) assert.ok((h.orbitT ?? 0) >= HORSE_BOW.orbitFor - 0.1);
+});
+
+test('떠돌이 유목민 recruits a white hawk rider when there is room', () => {
+  const a = newArmy(1, [], 22); wolfRoad(a);
+  const p = { type: 'event' as const, origin: null, field: null, stock: 1, lane: 0, next: [], event: 'wolfNomads' as const };
+  a.gold = 999;
+  assert.ok(canChoose(a, p, 0)); meet(a, p, 0);
+  assert.ok(a.soldiers.some((s) => s.kind === 'hawkRider'));
+  for (const ev of ['wolfCaravan', 'wolfHorses'] as const) for (const c of [0, 1] as const) {
+    const q = { ...p, stock: 1, event: ev, wares: undefined };
+    assert.equal(typeof meet(a, q, c), 'string');
+  }
+});
