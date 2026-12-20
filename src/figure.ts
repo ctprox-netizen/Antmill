@@ -8,7 +8,7 @@ import { HERO_DEFS, heroLook, type HeroKey } from './heroes.ts';
 import { makeNeckRig } from './neckRig.ts';
 
 const GOLD = '#e8c14a', STEEL = '#c9ced6', DARK = '#2a2830', WOOD = '#7a5532', SKIN = '#e9c7a0', BONE = '#ede6d6';
-type Helm = 'kettle' | 'great' | 'crest' | 'fur' | 'horned' | 'hood' | 'cap' | 'skull' | 'crown' | 'bare' | 'turban' | 'sallet';
+type Helm = 'kettle' | 'great' | 'crest' | 'fur' | 'horned' | 'hood' | 'cap' | 'skull' | 'crown' | 'bare' | 'turban' | 'sallet' | 'spire';
 type Weapon = 'staff' | 'javelins' | 'swordbow' | 'spear' | 'pike' | 'axe' | 'bigaxe' | 'axes' | 'dagger' | 'daggers' | 'bow' | 'longbow' | 'crossbow' | 'sword' | 'greatsword' | 'mace' | 'scimitar' | 'scimitars' | 'warhammer' | 'drum' | 'banner' | 'halberd';
 interface Spec { body: string; trim: string; helm: Helm; weapon: Weapon; shield?: 'kite' | 'round' | 'tower' | 'spiked' | 'buckler' | 'rect'; cape?: string; gold?: boolean; size: number; horse?: string; barding?: boolean; plume?: string; house?: string;
   metal?: string; // helm and blade colour, in place of steel (the iron kingdom's blackened iron)
@@ -23,6 +23,11 @@ interface Spec { body: string; trim: string; helm: Helm; weapon: Weapon; shield?
   wolf?: boolean; // 푸른늑대: a blue steppe coat crossed over the chest, a silver wolf's head on it and on the banner
   hawk?: boolean; // 흰매 부족: a pale coat with the white hawk's spread wings
   lasso?: boolean; // 올가미 기수: a coil of rope at the left hand
+  pelt?: boolean; // a wolf's pelt over the shoulders, its head on the back of the neck
+  backBow?: boolean; // a cased bow slung across the back
+  standard?: boolean; // 기사단장: a tall pole on the back, the house's flag above the head
+  poleaxe?: boolean; // 잿빛 장원: the halberd drawn as a knight's poleaxe (axe blade, hammer back, a short spike)
+  slashed?: string; // 은고개: puffed, slashed sleeves and a striped doublet in this colour, in place of plate
   throwKind?: 'javelin' | 'stone' | 'axe';
   backSword?: boolean; // 흑철 성채 가문: a two-handed sword across the back
   look?: HeroLook; // 장수: its own head, weapon and trappings
@@ -159,8 +164,8 @@ const SPECS: Record<UnitKind, Spec> = {
   whiteGreatsword: { body:'#7e8a8e',trim:'#73362d',helm:'great',weapon:'greatsword',cape:'#a54035',size:.95,whiteCross:true,plate:true,plume:'#eee6d5' },
   whiteCaptain: { body:'#b1b4aa',trim:'#a68d52',helm:'sallet',weapon:'halberd',cape:'#aa3e34',size:1.05,whiteCross:true,plate:true,gold:true,plume:'#eee6d5',metal:'#c0c5bd' },
   alpineRetainer: { body:'#547777',trim:'#314d50',helm:'kettle',weapon:'halberd',cape:'#214d52',size:.80,house:'#dfe4db' },
-  alpineHalberd: { body:'#678584',trim:'#2f5558',helm:'sallet',weapon:'halberd',cape:'#214d52',size:.89,house:'#dfe4db',plate:true,gold:true },
-  alpineGuard: { body:'#a4afad',trim:'#23484d',helm:'great',weapon:'halberd',cape:'#214d52',size:.96,house:'#dfe4db',plate:true,gold:true,plume:'#dfe4db' },
+  alpineHalberd: { body:'#678584',trim:'#2f5558',helm:'kettle',weapon:'halberd',cape:'#214d52',size:.89,house:'#dfe4db',slashed:'#dfe4db',plume:'#214d52',gold:true },
+  alpineGuard: { body:'#e6e8e0',trim:'#23484d',helm:'kettle',weapon:'halberd',cape:'#c43a32',size:.96,house:'#dfe4db',slashed:'#c43a32',metal:'#d8dce2',plume:'#c43a32' },
   lionPeasant: { body:'#8a7a5e',trim:'#5c4c36',helm:'cap',weapon:'staff',size:.68 },
   lionMilitia: { body:'#9a5a3e',trim:'#a8322b',helm:'kettle',weapon:'spear',shield:'kite',size:.73,lion:true },
   lionSword: { body:'#a8322b',trim:'#a8322b',helm:'kettle',weapon:'sword',shield:'kite',size:.78,lion:true },
@@ -175,7 +180,7 @@ const SPECS: Record<UnitKind, Spec> = {
   lionBanner: { body:'#a8322b',trim:'#a8322b',helm:'great',weapon:'banner',cape:'#a8322b',size:.81,lion:true,gold:true },
   lionHoundmaster: { body:'#6a5236',trim:'#3e2e1e',helm:'hood',weapon:'spear',cape:'#4a3a26',size:.78,lion:true },
   lionHound: { body:'#8a6a44',trim:'#a8322b',helm:'bare',weapon:'dagger',size:.62,horse:'#8a6a44',hound:true },
-  lionCommander: { body:'#c0c4ca',trim:'#a8322b',helm:'crown',weapon:'pike',shield:'kite',cape:'#a8322b',size:1.05,horse:'#f0ead8',barding:true,lion:true,plate:true,gold:true,plume:'#e8c14a' },
+  lionCommander: { body:'#c0c4ca',trim:'#a8322b',helm:'crown',weapon:'sword',shield:'kite',cape:'#d4a63a',size:1.05,horse:'#f0ead8',barding:true,lion:true,plate:true,gold:true,plume:'#e8c14a',standard:true },
   wolfHerder: { body:'#8a7656',trim:'#5a4a34',helm:'fur',weapon:'staff',size:.68 },
   wolfWarrior: { body:'#3c5a80',trim:'#6a5236',helm:'fur',weapon:'dagger',size:.73,wolf:true },
   wolfHorseBow: { body:'#3c5a80',trim:'#6a5236',helm:'fur',weapon:'bow',size:.74,horse:'#8a6a44',light:true,wolf:true },
@@ -189,13 +194,13 @@ const SPECS: Record<UnitKind, Spec> = {
   wolfCataphract: { body:'#9aa0a8',trim:'#2f4c78',helm:'great',weapon:'pike',shield:'round',cape:'#24385a',size:.86,horse:'#5a5a5e',barding:true,wolf:true,plate:true,gold:true,plume:'#2f5a8a' },
   wolfBanner: { body:'#2f4c78',trim:'#c9ced6',helm:'kettle',weapon:'banner',cape:'#2a4060',size:.8,horse:'#e6dfd2',light:true,wolf:true,gold:true },
   wolfLasso: { body:'#4a6a8a',trim:'#6a5236',helm:'fur',weapon:'dagger',size:.76,horse:'#a08060',light:true,wolf:true,lasso:true },
-  wolfKhan: { body:'#2a4470',trim:'#c9ced6',helm:'crown',weapon:'scimitar',shield:'round',cape:'#1e3456',size:1.05,horse:'#f0ead8',barding:true,wolf:true,plate:true,gold:true,plume:'#c9ced6' },
+  wolfKhan: { body:'#2a4470',trim:'#8a6a44',helm:'spire',weapon:'scimitar',cape:'#1e3456',size:1.05,horse:'#2a2420',light:true,wolf:true,pelt:true,backBow:true,gold:true,plume:'#2f5a8a' },
   hawkRider: { body:'#d8cfb8',trim:'#7a5a3a',helm:'fur',weapon:'bow',size:.8,horse:'#c8b89a',light:true,hawk:true },
   hawkArcher: { body:'#e4dcc8',trim:'#6a4a30',helm:'kettle',weapon:'bow',cape:'#8a6a44',size:.86,horse:'#9a7a50',light:true,hawk:true,plume:'#f2efe6' },
   hawkGuard: { body:'#eee8d8',trim:'#5a3e28',helm:'kettle',weapon:'bow',cape:'#7a5a3a',size:.92,horse:'#f0ead8',light:true,hawk:true,plate:true,gold:true,plume:'#f2efe6' },
-  ashenRetainer: { body:'#6f747b',trim:'#2d4466',helm:'kettle',weapon:'halberd',size:.8,ashen:true,plate:true },
-  ashenKnight: { body:'#8d939b',trim:'#2d4466',helm:'great',weapon:'halberd',cape:'#2d4466',size:.88,ashen:true,plate:true },
-  ashenOathKnight: { body:'#b0b5bc',trim:'#2d4466',helm:'great',weapon:'halberd',cape:'#2d4466',size:.95,ashen:true,plate:true,gold:true,plume:'#c9ced6' },
+  ashenRetainer: { body:'#6f747b',trim:'#2d4466',helm:'kettle',weapon:'halberd',size:.8,ashen:true,poleaxe:true,plate:true },
+  ashenKnight: { body:'#8d939b',trim:'#2d4466',helm:'great',weapon:'halberd',cape:'#2d4466',size:.88,ashen:true,poleaxe:true,plate:true },
+  ashenOathKnight: { body:'#b0b5bc',trim:'#2d4466',helm:'crest',weapon:'halberd',cape:'#2d4466',size:.95,ashen:true,poleaxe:true,plate:true,gold:true,plume:'#c9ced6' },
   ironMarshal: { body: '#2a2c32', trim: '#b8902e', helm: 'crown', weapon: 'mace', shield: 'rect', cape: '#7a1414', gold: true, size: 1.08, metal: '#2a2c32', tabard: '#7a1e1a', plate: true },
 };
 for (const k of Object.keys(SPECS) as UnitKind[]) if (UNITS[k].ammo !== undefined) SPECS[k].throwKind = k==='axethrower'?'axe':k==='slinger'||k==='stoneSlinger'?'stone':'javelin';
@@ -235,7 +240,7 @@ const HERO_SPECS: Record<HeroKey, Partial<Spec>> = {
   odo: { body: '#7a6048', trim: '#6e7078', shield: undefined, cape: undefined, gold: false, look: { head: 'leathercap', hatColor: '#6b4a2c', blade: 'heavy', gear: ['paviseBack', 'apron', 'tools'] } },
   urs: { body: '#4a6a3a', trim: '#c9ced6', helm: 'sallet', metal: '#c9ced6', weapon: 'halberd', cape: undefined, gold: false, look: { feather: '#3f8a3a', accent: '#3f8a3a', gear: ['fur', 'epaulette'] } },
   bern: { body: '#c8302a', trim: '#ece6d6', cape: undefined, gold: false, look: { head: 'beret', hatColor: '#b8202a', feather: '#f4f0e8', blade: 'zwei', gear: ['slashed'] } },
-  guillaume: { body: '#6a6e76', trim: '#2c3a5a', helm: 'sallet', metal: '#9aa0a8', weapon: 'halberd', plate: true, ashen: true, cape: '#3a3e46', gold: false, look: { accent: '#c9ced6', gear: ['chestBand'] } },
+  guillaume: { body: '#6a6e76', trim: '#2c3a5a', helm: 'sallet', metal: '#9aa0a8', weapon: 'halberd', poleaxe: true, plate: true, ashen: true, cape: '#3a3e46', gold: false, look: { accent: '#c9ced6', gear: ['chestBand'] } },
   bayar: { body: '#e4dcc8', trim: '#6a4a30', helm: 'fur', cape: '#8a6a44', gold: false, hawk: true, look: { bowColor: '#7a4a24', accent: '#f2efe6', gear: ['quiver', 'bracer'] } },
   sorkhan: { body: '#7a6a4e', trim: '#4a3a26', helm: 'bare', cape: '#5a4a32', gold: false, lasso: true, look: { hair: '#2a2420', beard: '#2a2420', band: '#2f5a8a', blade: 'harpoon', gear: ['pouch'] } },
   matilda: { body: '#5a6a3a', trim: '#8a5a2c', helm: 'bare', cape: '#4a5a30', gold: false, look: { hair: '#8a4a24', long: true, beard: null, band: '#a8322b', bowColor: '#5a3a1e', gear: ['quiver', 'bracer', 'pouch'] } },
@@ -557,6 +562,7 @@ function build(s: Spec) {
       shape(head, new THREE.SphereGeometry(0.2, 8, 6), SKIN, 0, -0.08);
       shape(head, new THREE.SphereGeometry(0.22, 8, 6, 0, Math.PI * 2, 0, Math.PI / 2), metal);
       shape(head, new THREE.CylinderGeometry(0.3, 0.3, 0.04, 10), metal);
+      if (s.slashed && s.plume) { feather(s.plume, 0.12, 0.22, -0.04, -0.5, -0.4); feather(s.slashed, 0.06, 0.24, -0.08, -0.6, -0.2); } // 은고개: a spray of feathers at the side
       break;
     case 'great':
       visor(metal);
@@ -610,6 +616,16 @@ function build(s: Spec) {
       shape(head, new THREE.BoxGeometry(0.3, 0.035, 0.05), DARK, 0, -0.02, 0.21);
       shape(head, new THREE.BoxGeometry(0.26, 0.12, 0.06), metal, 0, -0.13, 0.17); // the bevor over the chin
       if (s.gold) shape(head, new THREE.BoxGeometry(0.04, 0.2, 0.3), GOLD, 0, 0.18, 0); // a gilt comb
+      break;
+    }
+    case 'spire': { // 푸른늑대 칸: a tall pointed steppe helm on a fur brim, a long horsetail streaming from its point
+      face(-0.05);
+      shape(head, new THREE.TorusGeometry(0.22, 0.06, 5, 12).rotateX(Math.PI / 2), '#5a4632', 0, 0.02);
+      shape(head, new THREE.ConeGeometry(0.21, 0.5, 8), metal, 0, 0.3);
+      if (s.gold) for (let i = 0; i < 4; i++) shape(head, new THREE.BoxGeometry(0.03, 0.42, 0.02), GOLD, Math.sin(i * Math.PI / 2) * 0.12, 0.27, Math.cos(i * Math.PI / 2) * 0.12).rotation.set(Math.cos(i * Math.PI / 2) * 0.4, 0, -Math.sin(i * Math.PI / 2) * 0.4);
+      shape(head, new THREE.SphereGeometry(0.04, 6, 4), GOLD, 0, 0.57);
+      const tail = shape(head, new THREE.BoxGeometry(0.09, 0.62, 0.05), s.plume ?? '#2f5a8a', 0, 0.3, -0.2); tail.rotation.x = -0.45;
+      for (const x of [-1, 1]) shape(head, new THREE.BoxGeometry(0.06, 0.16, 0.12), '#5a4632', x * 0.19, -0.1, 0.02); // fur ear flaps
       break;
     }
     case 'skull':
@@ -746,6 +762,16 @@ function build(s: Spec) {
     }
     case 'halberd': {
       const holder = gripWeapon ?? handR;
+      if (s.poleaxe) { // a knight's poleaxe: shorter, a broad axe blade, a hammer at the back, a short spike and steel langets
+        shaft(holder, 1.6);
+        shape(holder, new THREE.ConeGeometry(.045, .18, 4), blade, 0, 1.4);
+        shape(holder, new THREE.BoxGeometry(.05, .2, .07), blade, 0, 1.24);
+        const ax = shape(holder, new THREE.BoxGeometry(.2, .26, .025), blade, .13, 1.22); ax.rotation.z = -.12;
+        shape(holder, new THREE.BoxGeometry(.13, .08, .08), DARK, -.1, 1.24);
+        shape(holder, new THREE.BoxGeometry(.035, .4, .035), blade, 0, 1.0);
+        if (s.gold) shape(holder, new THREE.BoxGeometry(.07, .05, .07), GOLD, 0, 1.13);
+        break;
+      }
       shaft(holder,1.9);
       shape(holder,new THREE.ConeGeometry(.06,.30,4),blade,0,1.55);
       const h = shape(holder,new THREE.CylinderGeometry(.23,.23,.045,7,1,false,0,Math.PI),blade,.08,1.24);
@@ -1011,6 +1037,27 @@ function build(s: Spec) {
     }
   }
   if (L && s.helm === 'hood' && s.veil) shape(head, new THREE.BoxGeometry(0.2, 0.09, 0.03), s.veil, 0, -0.07, 0.22); // a cloth over the mouth, eyes left bare
+  if (s.pelt) { // a wolf's pelt, its head on the back of the neck and its forepaws down the chest
+    shape(body, new THREE.TorusGeometry(0.28, 0.09, 5, 12).rotateX(Math.PI / 2), '#8a8c90', 0, 0.79);
+    shape(body, new THREE.BoxGeometry(0.19, 0.13, 0.22), '#7a7c80', 0, 0.9, -0.21);
+    shape(body, new THREE.BoxGeometry(0.1, 0.07, 0.12), '#5e6064', 0, 0.88, -0.05);
+    for (const x of [-1, 1]) { shape(body, new THREE.ConeGeometry(0.04, 0.09, 4), '#7a7c80', x * 0.06, 1.0, -0.23); shape(body, new THREE.BoxGeometry(0.06, 0.28, 0.04), '#8a8c90', x * 0.13, 0.62, 0.29); }
+  }
+  if (s.backBow) { // a bow in its case, slung across the back
+    const c = shape(body, new THREE.BoxGeometry(0.16, 0.62, 0.06), '#5a3a22', 0.05, 0.5, -0.31); c.rotation.z = 0.5;
+    shape(body, new THREE.BoxGeometry(0.17, 0.05, 0.07), s.gold ? GOLD : '#8a6a44', 0.05, 0.5, -0.33).rotation.z = 0.5;
+  }
+  if (s.standard) { // a commander's flag on a pole from the back, high over the helm
+    shape(body, new THREE.CylinderGeometry(0.025, 0.025, 1.5, 5), '#5a3a1e', 0, 1.05, -0.33);
+    const flag = shape(body, new THREE.PlaneGeometry(0.34, 0.46), s.lion ? '#a8322b' : s.trim, 0.19, 1.55, -0.33, true);
+    shape(body, new THREE.BoxGeometry(0.4, 0.03, 0.03), GOLD, 0.19, 1.8, -0.33);
+    if (s.lion) { shape(body, new THREE.PlaneGeometry(0.14, 0.24), GOLD, 0.19, 1.54, -0.325, true); shape(body, new THREE.PlaneGeometry(0.1, 0.09), GOLD, 0.22, 1.69, -0.325, true); }
+    flag.position.z -= 0.001; shape(body, new THREE.ConeGeometry(0.04, 0.14, 4), GOLD, 0, 1.87, -0.33);
+  }
+  if (s.slashed) { // 은고개: puffed shoulders and a doublet striped through with the house colour
+    for (const x of [-1, 1]) { const p = shape(body, new THREE.SphereGeometry(0.15, 8, 6), s.slashed, x * 0.28, 0.7); p.scale.set(1, 0.9, 1); shape(body, new THREE.BoxGeometry(0.04, 0.24, 0.3), s.trim, x * 0.28, 0.7, 0); }
+    for (const x of [-0.1, 0, 0.1]) shape(body, new THREE.BoxGeometry(0.045, 0.44, 0.04), x === 0 ? s.slashed : s.trim, x, 0.44, 0.3);
+  }
   const accent = L?.accent ?? s.trim;
   const sleeve = (arm: THREE.Object3D, c: string) => { const b = shape(arm, new THREE.CylinderGeometry(0.064, 0.064, 0.05, 6), c, 0, -0.125, 0.12); b.rotation.x = Math.PI / 2; };
   for (const g of L?.gear ?? []) switch (g) {
