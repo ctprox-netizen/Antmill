@@ -24,7 +24,7 @@ export type UnitKind =
   | 'ironLevy' | 'ironShield' | 'heavyShield' | 'royalGuard' | 'maceman' | 'heavyMace' | 'crusher' | 'ironXbow' | 'heavyXbow' | 'ironPiercer' | 'executioner' | 'standardBearer' | 'ironMarshal'
   | 'whiteServant' | 'whiteRecruit' | 'whiteSpear' | 'whitePike' | 'whiteVeteranPike' | 'whiteAxe' | 'whiteHalberd' | 'whiteVeteranHalberd' | 'whiteXbow' | 'whitePavise' | 'whiteVeteranXbow' | 'whiteBanner' | 'whiteGreatsword' | 'whiteCaptain'
   | 'alpineRetainer' | 'alpineHalberd' | 'alpineGuard'
-  | 'lionPeasant' | 'lionMilitia' | 'lionSword' | 'lionManAtArms' | 'lionRoyalGuard' | 'lionSquire' | 'lionKnight' | 'lionHeavyHorse' | 'lionBow' | 'lionLongbow' | 'lionRoyalBow' | 'lionBanner' | 'lionHoundmaster' | 'lionCommander'
+  | 'lionPeasant' | 'lionMilitia' | 'lionSword' | 'lionManAtArms' | 'lionRoyalGuard' | 'lionSquire' | 'lionKnight' | 'lionHeavyHorse' | 'lionBow' | 'lionLongbow' | 'lionRoyalBow' | 'lionBanner' | 'lionHoundmaster' | 'lionHound' | 'lionCommander'
   | 'ashenRetainer' | 'ashenKnight' | 'ashenOathKnight';
 
 export interface UnitStats {
@@ -237,7 +237,8 @@ export const UNITS: Record<UnitKind, UnitStats> = {
   lionLongbow: { name: '장궁병', tier: 3, ranged: true, pierce: 0.2, hp: 52, dmg: 12, cooldown: 2.2, range: 8.5, speed: 1.8, def: 1, acc: 82, eva: 5, note: '긴 장궁. 사거리 8.5, 관통 20%' },
   lionRoyalBow: { name: '왕실 장궁병', tier: 4, ranged: true, volley: 2, pierce: 0.25, hp: 64, dmg: 11, cooldown: 2.3, range: 9, speed: 1.75, def: 2, acc: 85, eva: 5, note: '한 시위에 화살 둘. 사거리 9, 관통 25%' },
   lionBanner: { name: '사자기 기수', herald: true, hp: 60, dmg: 5, cooldown: 1.6, range: MELEE, speed: 1.8, def: 3, note: '황금사자 군기. 근처 왕가군 공격 빨라짐. 쓰러지면 무리가 흔들림' },
-  lionHoundmaster: { name: '사냥개 조련사', charge: true, recharge: true, stunHit: 0.2, hp: 70, dmg: 11, cooldown: 0.95, range: MELEE, speed: 3.2, def: 1, eva: 15, note: '사냥개를 앞세워 궁수를 몰아침. 빠름, 첫 타 2배, 물리면 잠깐 경직' },
+  lionHoundmaster: { name: '사냥개 조련사', charge: true, recharge: true, stunHit: 0.2, hp: 70, dmg: 11, cooldown: 0.95, range: MELEE, speed: 3.2, def: 1, eva: 15, note: '싸움이 붙으면 사냥개 2마리를 풀어 궁수를 몰아침. 빠름, 첫 타 2배, 물리면 잠깐 경직' },
+  lionHound: { name: '사냥개', stunHit: 0.25, hp: 30, dmg: 6, cooldown: 0.7, range: MELEE, speed: 4.6, def: 0, eva: 20, note: '조련사가 풀어 놓는 사냥개. 아주 빠르고 궁수부터 물어뜯음, 물리면 잠깐 경직. 처치해도 보상 없음' },
   lionCommander: { name: '사자 기사단장', mounted: true, shield: 0.55, hp: 280, dmg: 19, cooldown: 1.6, range: MELEE + 0.45, speed: 2.1, def: 6, note: '장 보스. 군기 함성·기사단 돌격·장궁 일제사격·방패 전열·육상 증원' },
   // 잿빛 장원 가문: knights who lost their land and horses to the lion, on foot with the poleaxe; it splits plate and staggers
   ashenRetainer: { name: '잿빛 장원 종사', tier: 2, origin: 'ashen', hp: 128, dmg: 16, cooldown: 1.6, range: MELEE + 0.35, speed: 1.8, def: 4, pierce: 0.3, shieldBreak: 1.3, stunHit: 0.2, note: '폴액스. 방어력 30% 무시, 방패에 1.3배, 맞으면 잠깐 경직' },
@@ -397,7 +398,7 @@ export const MASS: Partial<Record<UnitKind, number>> = {
   sandLevy: 0.85, scimitar: 0.85, twinScimitar: 0.9, gladiator: 1.1, javScout: 0.8, sandJavelin: 0.8, heatJavelin: 0.85, horseScout: 1.6, horseRaider: 1.7, desertCavalry: 1.9, sandGuard: 1.3, warDrummer: 0.8, sandLord: 4,
   ironLevy: 1.1, ironShield: 1.4, heavyShield: 1.6, royalGuard: 1.8, maceman: 1.2, heavyMace: 1.4, crusher: 1.6, ironXbow: 0.9, heavyXbow: 1.1, ironPiercer: 1.2, executioner: 1.7, standardBearer: 1, ironMarshal: 4.5,
   whiteSpear: 1.1, whitePike: 1.2, whiteVeteranPike: 1.4, whiteAxe: 1.1, whiteHalberd: 1.3, whiteVeteranHalberd: 1.5, whitePavise: 1.2, whiteVeteranXbow: 1.3, whiteGreatsword: 1.5, whiteCaptain: 4.5, alpineGuard: 1.5,
-  lionPeasant: 0.85, lionMilitia: 1, lionSword: 1.1, lionManAtArms: 1.4, lionRoyalGuard: 1.6, lionSquire: 1.8, lionKnight: 2.1, lionHeavyHorse: 2.4, lionBow: 0.8, lionLongbow: 0.8, lionRoyalBow: 0.9, lionBanner: 1, lionHoundmaster: 0.9, lionCommander: 4.5,
+  lionPeasant: 0.85, lionMilitia: 1, lionSword: 1.1, lionManAtArms: 1.4, lionRoyalGuard: 1.6, lionSquire: 1.8, lionKnight: 2.1, lionHeavyHorse: 2.4, lionBow: 0.8, lionLongbow: 0.8, lionRoyalBow: 0.9, lionBanner: 1, lionHoundmaster: 0.9, lionHound: 0.5, lionCommander: 4.5,
   ashenRetainer: 1.3, ashenKnight: 1.5, ashenOathKnight: 1.7,
   conscript: 0.9, javelineer: 0.85, crossbow: 0.85, arbalest: 0.9, repeater: 0.85, paviseGuard: 1.1, axethrower: 0.85, slinger: 0.85, stoneSlinger: 0.9, hammerer: 1.4, armorBreaker: 1.6, woodsman: 0.9, hunter: 0.8, longbow: 0.8, marksman: 0.8, skirmisher: 0.8,
   guardsman: 1.3, phalanx: 1.4, shieldbearer: 1.4, ironclad: 1.6, ironwall: 1.8, warlord: 1.4,
@@ -524,7 +525,7 @@ export const DIRECT_FIRE: ReadonlySet<UnitKind> = new Set<UnitKind>([...CROSSBOW
 export const SHORT: Partial<Record<UnitKind, string>> = { raider: '약탈', shieldRaider: '방패벽', berserkRaider: '분노전사', javelinRaider: '투창', bowRaider: '사냥꾼', spearRaider: '수호자', huscarl: '호위병', hornblower: '뿔나팔', jarl: '족장', frostShield: '서리방패', warmonger: '전쟁광', bloodBreaker: '파쇄자', stormJavelin: '폭풍투창', skeleton: '병사', boneKnight: '철갑기사', pikeSkel: '장창', halberdSkel: '미늘창', bowSkel: '명궁', wraithArcher: '망령궁', ghoul: '약탈귀', boneRider: '기수', charger: '돌격', shieldSkel: '방패', archerSkel: '궁수', armoredSkel: '갑옷', spearSkel: '창병', shaman: '주술사', general: '장군', boneHusk: '잔해', thrall: '노예', sandSlave: '부역병', serf: '농노',
   sandLevy: '징집', scimitar: '곡도', twinScimitar: '쌍곡도', gladiator: '검투사', javScout: '척후', sandJavelin: '투창', heatJavelin: '열풍투창', horseScout: '정찰기병', horseRaider: '약탈기병', desertCavalry: '기병대', sandGuard: '호위대', warDrummer: '전고수', sandLord: '군주',
   whiteServant: '짐꾼', whiteRecruit: '신참', whiteSpear: '창병', whitePike: '장창', whiteVeteranPike: '정예장창', whiteAxe: '도끼', whiteHalberd: '미늘창', whiteVeteranHalberd: '정예미늘창', whiteXbow: '쇠뇌', whitePavise: '방패쇠뇌', whiteVeteranXbow: '정예쇠뇌', whiteBanner: '기수', whiteGreatsword: '대검', whiteCaptain: '총대장',
-  lionPeasant: '농민', lionMilitia: '민병', lionSword: '검방', lionManAtArms: '중갑', lionRoyalGuard: '근위', lionSquire: '종사', lionKnight: '기사', lionHeavyHorse: '중기병', lionBow: '궁병', lionLongbow: '장궁', lionRoyalBow: '왕실장궁', lionBanner: '기수', lionHoundmaster: '사냥개', lionCommander: '기사단장',
+  lionPeasant: '농민', lionMilitia: '민병', lionSword: '검방', lionManAtArms: '중갑', lionRoyalGuard: '근위', lionSquire: '종사', lionKnight: '기사', lionHeavyHorse: '중기병', lionBow: '궁병', lionLongbow: '장궁', lionRoyalBow: '왕실장궁', lionBanner: '기수', lionHoundmaster: '조련사', lionHound: '사냥개', lionCommander: '기사단장',
   ironLevy: '징집', ironShield: '방패', heavyShield: '중방패', royalGuard: '근위대', maceman: '철퇴', heavyMace: '중철퇴', crusher: '파쇄', ironXbow: '석궁', heavyXbow: '중석궁', ironPiercer: '관통수', executioner: '집행관', standardBearer: '군기수', ironMarshal: '원수' };
 /** What a field's dead mostly are on the nth island, by the field's own table: its two biggest shares already risen. */
 export const lineup = (field: Field, n: number, realm: Realm = 'dead') =>
@@ -599,7 +600,7 @@ export const COUNTERS: Partial<Record<UnitKind, { bane: string; hits: (k: UnitKi
   lionSword: { bane: '도끼', hits: isAxe, mul: 1.8 }, lionManAtArms: { bane: '석궁·투척', hits: isBolt, mul: 1.8 }, lionRoyalGuard: { bane: '석궁·투척', hits: isBolt, mul: 1.6 },
   lionSquire: { bane: '창', hits: isSpear, mul: 2.2, prey: '원거리', preys: isShooter, preyMul: 1.5 }, lionKnight: { bane: '창', hits: isSpear, mul: 2, prey: '원거리', preys: isShooter, preyMul: 1.6 }, lionHeavyHorse: { bane: '창', hits: isSpear, mul: 1.8, prey: '원거리', preys: isShooter, preyMul: 1.6 },
   lionBow: { bane: '기병', hits: isRider, mul: 2 }, lionLongbow: { bane: '기병', hits: isRider, mul: 1.8 }, lionRoyalBow: { bane: '기병', hits: isRider, mul: 1.6 },
-  lionBanner: { bane: '활', hits: isBow, mul: 2 }, lionHoundmaster: { bane: '창', hits: isSpear, mul: 2, prey: '원거리', preys: isShooter, preyMul: 1.6 },
+  lionBanner: { bane: '활', hits: isBow, mul: 2 }, lionHoundmaster: { bane: '창', hits: isSpear, mul: 2, prey: '원거리', preys: isShooter, preyMul: 1.6 }, lionHound: { bane: '창', hits: isSpear, mul: 2, prey: '원거리', preys: isShooter, preyMul: 1.4 },
   whiteServant: { bane: '기병', hits: isRider, mul: 1.4 }, whiteRecruit: { bane: '활', hits: isBow, mul: 1.4 },
   whiteSpear: { bane: '활', hits: isBow, mul: 1.5 }, whitePike: { bane: '활', hits: isBow, mul: 1.5 }, whiteVeteranPike: { bane: '활', hits: isBow, mul: 1.4 },
   whiteAxe: { bane: '활', hits: isBow, mul: 1.5 }, whiteHalberd: { bane: '석궁·투척', hits: isBolt, mul: 1.5 }, whiteVeteranHalberd: { bane: '석궁·투척', hits: isBolt, mul: 1.4 },

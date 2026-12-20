@@ -17,6 +17,7 @@ interface Spec { body: string; trim: string; helm: Helm; weapon: Weapon; shield?
   light?: boolean; // a light, long-legged desert horse
   hipBlade?: boolean; crescent?: boolean; // 황금 초승달 가문: a curved blade at the hip, the gold crescent on the chest
   whiteCross?: boolean; // white cross on crimson livery and banners
+  hound?: boolean; // 사냥개: a four-legged dog, no rider (its coat is `horse`)
   lion?: boolean; // 황금사자: a gold lion on a red surcoat, shield and banner
   ashen?: boolean; // 잿빛 장원 가문: a surcoat halved grey and blue, a silver tower on it
   throwKind?: 'javelin' | 'stone' | 'axe';
@@ -170,6 +171,7 @@ const SPECS: Record<UnitKind, Spec> = {
   lionRoyalBow: { body:'#a8322b',trim:'#a8322b',helm:'kettle',weapon:'longbow',cape:'#7a2420',size:.84,lion:true,gold:true },
   lionBanner: { body:'#a8322b',trim:'#a8322b',helm:'great',weapon:'banner',cape:'#a8322b',size:.81,lion:true,gold:true },
   lionHoundmaster: { body:'#6a5236',trim:'#3e2e1e',helm:'hood',weapon:'spear',cape:'#4a3a26',size:.78,lion:true },
+  lionHound: { body:'#8a6a44',trim:'#a8322b',helm:'bare',weapon:'dagger',size:.62,horse:'#8a6a44',hound:true },
   lionCommander: { body:'#c0c4ca',trim:'#a8322b',helm:'crown',weapon:'pike',shield:'kite',cape:'#a8322b',size:1.05,horse:'#f0ead8',barding:true,lion:true,plate:true,gold:true,plume:'#e8c14a' },
   ashenRetainer: { body:'#6f747b',trim:'#2d4466',helm:'kettle',weapon:'halberd',size:.8,ashen:true,plate:true },
   ashenKnight: { body:'#8d939b',trim:'#2d4466',helm:'great',weapon:'halberd',cape:'#2d4466',size:.88,ashen:true,plate:true },
@@ -1102,6 +1104,37 @@ function buildHorse(s: Spec, H = HORSE) {
   return { torso: bake(g), leg: bake(leg), seat: t - 0.3, hipY: H.leg, hips: hips(H) };
 }
 
+/** 사냥개: a lean hound on four legs, built in the horse's frame (torso, one leg swung four times) so it runs,
+ * bobs, lunges and falls the way a horse does, with no rider on it. A red lion collar from the royal kennels. */
+function buildHound(s: Spec) {
+  const g = new THREE.Group(), leg = new THREE.Group();
+  const coat = s.horse!, dark = '#3a2a1c', pale = '#c8a878';
+  const L = 0.24, len = 0.62, w = 0.22, h = 0.24, cy = L + h / 2 - 0.03, t = cy + h / 2;
+  const barrel = shape(g, new THREE.CapsuleGeometry(h / 2, len - h, 3, 8), coat, 0, cy, 0);
+  barrel.rotation.x = Math.PI / 2; barrel.scale.set(w / h, 1, 1);
+  shape(g, new THREE.BoxGeometry(w * 0.7, h * 0.5, len * 0.45), pale, 0, cy - h * 0.28, 0.05); // the pale belly
+  // a neck rising forward, the long head with its snout and dropped ears
+  const fz = len / 2 - 0.02;
+  shape(g, new THREE.BoxGeometry(0.13, 0.2, 0.14), coat, 0, t + 0.02, fz).rotation.x = 0.7;
+  const hy = t + 0.1, hz = fz + 0.1;
+  shape(g, new THREE.BoxGeometry(0.15, 0.14, 0.17), coat, 0, hy, hz);
+  shape(g, new THREE.BoxGeometry(0.09, 0.08, 0.15), coat, 0, hy - 0.025, hz + 0.14); // snout
+  shape(g, new THREE.BoxGeometry(0.05, 0.04, 0.04), dark, 0, hy - 0.005, hz + 0.22); // nose
+  for (const x of [-0.05, 0.05]) {
+    shape(g, new THREE.BoxGeometry(0.025, 0.025, 0.02), dark, x, hy + 0.03, hz + 0.08); // eyes
+    shape(g, new THREE.BoxGeometry(0.04, 0.11, 0.07), dark, x * 1.7, hy - 0.01, hz - 0.03).rotation.z = x > 0 ? -0.25 : 0.25; // ears
+  }
+  shape(g, new THREE.CylinderGeometry(0.085, 0.085, 0.04, 8), s.trim, 0, t + 0.0, fz + 0.04).rotation.x = 0.7; // collar
+  shape(g, new THREE.BoxGeometry(0.04, 0.04, 0.02), GOLD, 0, t - 0.05, fz + 0.11); // its lion tag
+  const tail = shape(g, new THREE.BoxGeometry(0.04, 0.26, 0.04), coat, 0, cy + 0.12, -len / 2 - 0.06);
+  tail.rotation.x = -0.7;
+  const r = 0.035;
+  shape(leg, new THREE.BoxGeometry(r * 2, L, r * 2), coat, 0, -L / 2, 0);
+  shape(leg, new THREE.BoxGeometry(r * 2.3, 0.05, r * 2.8), dark, 0, -L + 0.025, 0.012);
+  const x = w / 2 - r, z = len / 2 - r - 0.06;
+  return { torso: bake(g), leg: bake(leg), seat: t - 0.3, hipY: L, hips: [[-x, z], [x, z], [-x, -z], [x, -z]] as [number, number][] };
+}
+
 /** Flatten a group of plain coloured meshes into a solid mesh and a two-sided cloth mesh with vertex colours. */
 function bake(g: THREE.Object3D) {
   g.updateMatrixWorld(true);
@@ -1411,7 +1444,7 @@ export class Figure {
     this.root.add(this.body);
     if (this.spec.horse && !this.horse) {
       let h = horses.get(kind);
-      if (!h) { h = buildHorse(this.spec, this.spec.light ? LIGHT_HORSE : HORSE); horses.set(kind, h); }
+      if (!h) { h = this.spec.hound ? buildHound(this.spec) : buildHorse(this.spec, this.spec.light ? LIGHT_HORSE : HORSE); horses.set(kind, h); }
       const horse = new THREE.Group();
       const add = (part: ReturnType<typeof bake>, into: THREE.Object3D) => {
         for (const [geo, mat] of [[part.solid, this.solid], [part.cloth, this.cloth]] as const) if (geo) { const m = new THREE.Mesh(geo, mat); m.castShadow = true; into.add(m); }
@@ -1422,6 +1455,7 @@ export class Figure {
       this.root.add(horse);
       this.horse = horse;
       this.seat = h.seat;
+      if (this.spec.hound) this.body.visible = false; // a dog: only the beast, no one on it
     }
     this.ranged = !!UNITS[kind].ranged;
     this.stabber = this.spec.weapon === 'spear' || this.spec.weapon === 'pike' || this.spec.weapon === 'javelins';

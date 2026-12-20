@@ -3030,7 +3030,7 @@ const TEST_GROUPS: [string, UnitKind[]][] = [
   ['연맹군', treeKinds('south')],
   ['철왕국군', treeKinds('west')],
   ['백십자 용병연맹', treeKinds('white')],
-  ['황금사자 왕가군', treeKinds('lion')],
+  ['황금사자 왕가군', [...treeKinds('lion'), 'lionHound']],
 ];
 const TEST_KEY = 'isles-test';
 let testSetup: TestSetup = (() => {

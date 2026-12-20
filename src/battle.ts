@@ -97,6 +97,7 @@ export interface Unit {
   coveringFoe?: Unit; // nearby ally that intervened while the engaged ally withdrew
   // 장수: who it is, its 공훈, its skill's cooldown, and what its passive and skill leave on those around
   hk?: HeroKey; merit?: number; hReady?: number; hb?: HeroBody; // hb: the hero's own build (HERO_BODY)
+  houndsOut?: boolean; // 사냥개 조련사: its hounds are already loose
   sunderUntil?: number; // 갑옷 쪼개기: 기욤에게 맞은 갑옷이 벌어져 있는 동안 방어력이 깎인다
   hDef?: number; hTake?: number; hPace?: number; hMove?: number; hEva?: number; // recomputed each step by heroField
   hGuardUntil?: number; hGuardCut?: number; // 방패 함성·도발 일격·철벽: blows taken are cut till then
@@ -1743,6 +1744,7 @@ export function step(b: Battle, dt: number) {
   goalStep(b);
   if (b.mode) modeStep(b);
   heroField(b);
+  houndStep(b);
   const was = new Map(b.units.map((u) => [u, [u.x, u.z] as const]));
   for (const u of b.units) if (alive(u)) {
     if (u.burn) burning(b, u);
@@ -2124,6 +2126,7 @@ function targetScore(b: Battle, u: Unit, o: Unit, d: number, anchor: { x: number
   const spot = has(u, 'marksman') || (u.side === 'ally' && st.ranged && aura(b, u, 'marksman', 6));
   const mark = (spot && (o.kind === 'shaman' || o.kind === 'archerSkel' || o.kind === 'bowSkel' || o.kind === 'wraithArcher')) || (has(u, 'sniper') && (o.kind === 'general' || o.tier >= 3));
   let score = d * (mark ? 0.4 : 1);
+  if (u.kind === 'lionHound' && UNITS[o.kind].ranged) score *= 0.4; // 사냥개: the shooters first
   if (u.side === 'ally' && soldier(u) && !st.ranged && !marching && !u.target && !UNITS[u.kind].mounted) {
     if (SPEARS(u.kind) && (UNITS[o.kind].mounted || UNITS[o.kind].charge)) score *= 0.48;
     else if (SHIELDED(u.kind)) {
@@ -3169,6 +3172,27 @@ function horn(b: Battle, u: Unit, ships = false) {
   } // the boat's crew lands in rank too
   if(inland)for(const n of crew)startLandWalk(b,n);
   if (sea) b.events.push({ type: 'land', grave: b.island.graves.indexOf(g), sail: RAID.sail });
+}
+
+/** 사냥개 조련사: once a fight is near, it slips two hounds off the leash, one at each side, to run down the shooters.
+ * The hounds are summoned (no gold, no experience); a captured houndmaster's hounds run with the prisoners. */
+export const HOUNDS = { count: 2, wake: 10 };
+function houndStep(b: Battle) {
+  for (const u of b.units) {
+    if (u.kind !== 'lionHoundmaster' || u.houndsOut || !alive(u) || u.rising > 0) continue;
+    if (!b.units.some((o) => alive(o) && o.side !== u.side && o.rising <= 0 && d2(u, o) <= HOUNDS.wake)) continue;
+    u.houndsOut = true;
+    const fx = Math.sin(u.facing), fz = Math.cos(u.facing);
+    for (let i = 0; i < HOUNDS.count; i++) {
+      const side = i % 2 ? -1 : 1, x = u.x + fz * 0.6 * side + fx * 0.4, z = u.z - fx * 0.6 * side + fz * 0.4;
+      const t = tileAt(b, x, z), ok = t && !t.wall && (t === u.tile || linked(u.tile, t));
+      const n = addUnitAt(b, u.side, 'lionHound', ok ? x : u.x, ok ? z : u.z, u.power);
+      n.tier = u.tier; n.summoned = true; n.facing = u.facing; n.post = null;
+      if (u.side === 'ally') { n.squad = u.squad; n.form = 'base'; n.prisoner = u.prisoner; }
+    }
+    b.events.push({ type: 'skill', id: u.id });
+    b.events.push({ type: 'counter', id: u.id, word: '사냥개!' });
+  }
 }
 
 /** A shaman calls one of the fallen dead nearby back up now and then, weaker, and only once each. */
