@@ -87,3 +87,48 @@ test('allied defeat still ends via the combat engine',()=>{
   assert.equal(c.battle.won,false);
   assert.equal(c.policy.lost,true);
 });
+
+test('Black Crown IDs have their own stats, direct fire, counter and mace rules',async()=>{
+  const {UNITS,COUNTERS,DIRECT_FIRE,MACE_KINDS,realmsForChapter,FOE_TREES,PROMOTIONS}=await import('./data.ts');
+  const expected={crownShield:67,crownPike:86,crownCrossbow:43,crownMace:68,crownHeavy:83,crownKnight:108,crownGuard:108};
+  for(const [key,hp] of Object.entries(expected)){
+    const k=key as keyof typeof expected;
+    assert.equal(UNITS[k].hp,hp);
+    assert.ok(COUNTERS[k]);
+    assert.equal(UNITS[k].origin,undefined);
+    assert.ok(!Object.values(PROMOTIONS).some(list=>list?.includes(k)));
+    for(const r of [1,2,3].flatMap(realmsForChapter)) {
+      const t=FOE_TREES[r];
+      assert.ok(![t.root,t.zero,t.boss,...t.specials,...t.lines.flat()].includes(k));
+    }
+  }
+  assert.ok(DIRECT_FIRE.has('crownCrossbow')&&MACE_KINDS.has('crownMace'));
+  assert.ok(UNITS.crownKnight.charge&&UNITS.crownKnight.mounted);
+  assert.ok(UNITS.crownPike.antiCharge&&UNITS.crownPike.pikeRank);
+  assert.equal(UNITS.ironShield.hp,58);
+  assert.equal(UNITS.heavyShield.hp,72);
+  assert.equal(UNITS.royalGuard.hp,86);
+});
+test('each dedicated crown figure can be constructed with its own weapon',async()=>{
+  const {Figure,weaponOf}=await import('./figure.ts');
+  const expected={crownShield:'sword',crownPike:'pike',crownCrossbow:'crossbow',crownMace:'mace',crownHeavy:'sword',crownKnight:'pike',crownGuard:'spear'} as const;
+  for(const k of Object.keys(expected) as (keyof typeof expected)[]){
+    assert.equal(weaponOf(k),expected[k]);
+    const model=new Figure(k);
+    assert.ok(model.root.children.length>0);
+    model.dispose();
+  }
+});
+test('crown shield rank has directional defense, not rear immunity',async()=>{
+  const {hurt,addUnitAt}=await import('./battle.ts');
+  const damage=(front:boolean)=>{
+    const c=startCoastBattle(army()),b=c.battle;
+    const shields=c.enemies.filter(e=>e.type==='shield');
+    const target=shields[2].unit; target.facing=0;
+    const attacker=addUnitAt(b,'ally','ironLevy',target.x,target.z+(front?1:-1),1);
+    const before=target.hp;
+    hurt(b,target,20,attacker,false);
+    return before-target.hp;
+  };
+  assert.ok(damage(true)<damage(false),'frontal shield-neighbor protection should matter');
+});
