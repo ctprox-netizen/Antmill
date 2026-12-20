@@ -506,3 +506,4 @@ The formation is set with a 진형 button beside 전체 in the battle cards, for
 - 0.196.0 특전: 1장 보스전 시작 시 earnPerk (승패 무관), 안내 문구 '1장 보스 도달 보상'
 - 0.197.0 waveCue: 출현지 지면 링(채움=1-left/waveNotice, 3초 전 맥동), 화면 밖이면 .wave-edge 붉은 광원+큰 화살표, 상단 .wave-countdown 막대; main 5초 전 sfx.horn(); 전투 미니맵(.battle-minimap, 카메라 yaw로 회전, 타일 높이색 베이크, 유닛 점·출현지·카메라 범위, 클릭/드래그 lookAt); card-a-in 페이드 제거(장수 카드 투명 고착 방지)
 - 0.197.0(추가) 보스 전리품 확정 후 nextChapterDue→enterNextChapter, 비전투 시 view.frame 12fps 제한, data-minimap 좌/우 설정, #hud-relics 상단(left 222px) 배치(pointer:fine)
+- 0.198.0 지도 배경 6종 우하단 반짝이 워터마크(우·하단 76px, 약 66px) 인페인트 제거

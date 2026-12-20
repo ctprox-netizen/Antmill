@@ -2,6 +2,9 @@
 export interface PatchNote { v: string; d: string; items: string[] } // d: the day it shipped (KST, YYYY-MM-DD): the notes are tabbed by day
 
 export const PATCH_NOTES: PatchNote[] = [
+  { v: '0.198.0', d: '2026-12-20', items: [
+    '2장 이후 세력별 지도 배경 6종 오른쪽 아래에 남아 있던 반짝이 마크 제거.',
+  ] },
   { v: '0.197.0', d: '2026-12-20', items: [
     '전투 미니맵 추가: 왼쪽 아래 원형 지도에 아군(파랑)·적(빨강)·장수, 적 출현 지점, 지금 보고 있는 화면 범위를 표시. 누르거나 끌면 카메라가 그곳으로 이동.',
     '적 등장 예고 강화: 출현 지점 땅에 붉은 원이 생기고 시간이 갈수록 안쪽이 차오름. 출현 지점이 화면 밖이면 그쪽 가장자리가 붉게 빛나고 화살표가 커짐.',
