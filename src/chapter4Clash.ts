@@ -25,8 +25,10 @@ export interface Chapter4Clash {
   outposts: Tile[]; // the middles of the Crown's small camps on the crest, nearest the army first
 }
 // the ridge's ends in world units: the camp's end (south-west) and the gate's (north-east)
-const A = { x: -30, z: 13.5 }, B = { x: 30, z: -13.5 };
+const A = { x: -41, z: 14 }, B = { x: 41, z: -14 }; // (widened left and right in 0.201)
+const W = 17, H = 9.4; // the field's half-width and half-height in hex columns and rows: (c/W)^4 + (r/H)^4 <= 1 (view.ts's mist follows it)
 const LEN = Math.hypot(B.x - A.x, B.z - A.z), U = { x: (B.x - A.x) / LEN, z: (B.z - A.z) / LEN }, N = { x: -U.z, z: U.x }; // N: toward the south-east side
+const K = LEN / 65.8; // spots along the ridge were first laid out for a ridge 65.8 long
 const along = (p: P) => (p.x - A.x) * U.x + (p.z - A.z) * U.z;
 const across = (p: P) => (p.x - A.x) * N.x + (p.z - A.z) * N.z;
 
@@ -34,10 +36,10 @@ export function makeChapter4Clash(seed = 431): Chapter4Clash {
   const random = rng(seed), wob = rng(seed * 7 + 3), ph = [0, 0, 0, 0].map(() => wob() * Math.PI * 2);
   const tiles = new Map<string, Tile>();
   const crest = (s: number) => 2.4 * Math.sin(s * 0.085 + ph[0]) + 1.2 * Math.sin(s * 0.21 + ph[1]);
-  const saddle = (s: number) => Math.abs(s - 24) < 3.5 || Math.abs(s - 45) < 3.5; // two low places on the crest
-  for (let r = -10; r <= 10; r++) for (let q = -20; q <= 20; q++) {
+  const saddle = (s: number) => Math.abs(s - 24 * K) < 3.5 || Math.abs(s - 45 * K) < 3.5; // two low places on the crest
+  for (let r = -10; r <= 10; r++) for (let q = -26; q <= 26; q++) {
     const c = q + r / 2, p = toWorld({ q, r });
-    const edge = (c / 12.6) ** 4 + (r / 9.4) ** 4;
+    const edge = (c / W) ** 4 + (r / H) ** 4;
     if (edge > 1 + 0.06 * Math.sin(c * 0.9 + r * 0.7 + ph[2])) continue;
     const s = along(p), d = across(p) - crest(s), dd = Math.abs(d);
     let h = dd < 4.2 ? 2 : dd < 9.5 ? 1 : 0;
@@ -55,7 +57,7 @@ export function makeChapter4Clash(seed = 431): Chapter4Clash {
     const f = (x: Tile) => Math.abs(along(toWorld(x)) - s) + Math.abs(across(toWorld(x)) - crest(along(toWorld(x))));
     return f(t) < f(m) ? t : m;
   });
-  const outposts = CLASH.outposts.map(onCrest);
+  const outposts = CLASH.outposts.map((f) => onCrest(f * LEN));
   for (const o of outposts) {
     o.tree = false; delete o.rock; delete o.mud;
     const near = [...tiles.values()].filter((t) => hexDist(t, o) <= 2);
@@ -79,8 +81,8 @@ export function makeChapter4Clash(seed = 431): Chapter4Clash {
     const ring = all.filter((t) => t.coast && t.h === 0 && Math.sign(across(toWorld(t)) - crest(along(toWorld(t)))) === side);
     return ring.reduce((m, t) => (Math.abs(along(toWorld(t)) - s) < Math.abs(along(toWorld(m)) - s) ? t : m));
   };
-  const foeEntries = [10, 22, 34, 46, 57].map((s) => edgeOn(s, -1)).concat(gate);
-  const allyEntries = [8, 20, 32, 44, 55].map((s) => edgeOn(s, 1)).concat(camp);
+  const foeEntries = [10, 22, 34, 46, 57].map((s) => edgeOn(s * K, -1)).concat(gate);
+  const allyEntries = [8, 20, 32, 44, 55].map((s) => edgeOn(s * K, 1)).concat(camp);
   const edge = (side: number) => all.filter((t) => t.coast && t.h === 0 && !t.tree && Math.sign(across(toWorld(t)) - crest(along(toWorld(t)))) === side);
   const foeEdge = [...edge(-1), gate], allyEdge = [...edge(1), camp];
   for (const t of [camp, gate, ...foeEntries, ...allyEntries, ...foeEdge, ...allyEdge]) { delete t.rock; delete t.mud; }
@@ -88,7 +90,7 @@ export function makeChapter4Clash(seed = 431): Chapter4Clash {
   // past the gate's end: a forecourt level with the crest, the gatehouse on it, the castle's hill behind; open land elsewhere
   const gateAt = at(LEN + 5.5, crest(LEN));
   const massif = new Set<string>(), forecourt = new Map<string, number>();
-  for (let r = -24; r <= 24; r++) for (let q = -44; q <= 44; q++) {
+  for (let r = -24; r <= 24; r++) for (let q = -56; q <= 56; q++) {
     const k = key({ q, r }); if (tiles.has(k)) continue;
     const p = toWorld({ q, r }), s = along(p), d = Math.abs(across(p) - crest(Math.min(s, LEN)));
     if (s > LEN - 6 && s < LEN + 9 && d < 16) forecourt.set(k, 2);

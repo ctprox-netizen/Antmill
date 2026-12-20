@@ -279,7 +279,7 @@ export class View {
   orbit(da: number) { this.yaw += da; this.yawTarget += da; }
   /** 4장's authored fields: the drawn ground ends in a square, so the camera never shows past it. */
   /** Half the drawn ground, less a margin for raised ground (terrain(): 96 across, the ridge's 124). */
-  private groundEdge() { return this.b?.island.clash ? 60 : 46; }
+  private groundEdge() { return this.b?.island.clash ? 76 : 46; }
   private walled() { return !!(this.b?.island.coastAssault || this.b?.island.clash); }
   /** How far the picture reaches from its centre over the ground, along world x and z, at a zoom (the camera turned as it is). */
   private reachAt(zoom: number) {
@@ -2691,7 +2691,7 @@ function groundPic(name: GroundPic) {
 
 function terrain(island: Island, realm: Realm = 'dead', preview = false) {
   const cold = realm === 'north';
-  const size = island.clash ? 124 : island.continental ? 96 : 34 * TILE, seg = preview ? 96 : island.clash ? 400 : island.continental ? 320 : Math.round(170 * TILE); // 능선 대회전: a wider field, more ground round it
+  const size = island.clash ? 156 : island.continental ? 96 : 34 * TILE, seg = preview ? 96 : island.clash ? 500 : island.continental ? 320 : Math.round(170 * TILE); // 능선 대회전: a wider field, more ground round it
   const geo = new THREE.PlaneGeometry(size, size, seg, seg).rotateX(-Math.PI / 2);
   const pos = geo.attributes.position;
   for (let i = 0; i < pos.count; i++) {
@@ -2839,7 +2839,7 @@ function seaOut(boat: { from: number }, k: number) { return boat.from * (1 - k) 
 /** 능선 대회전: mist past the field's own rounded outline, kept off the forecourt and the gatehouse at the ridge's top. */
 function clashMist(x: number, z: number, gate?: { x: number; z: number }) {
   const r = z / (TILE * Math.sqrt(3)), c = x / (TILE * 2);
-  const e = Math.pow((c / 12.6) ** 4 + (r / 9.4) ** 4, 0.25); // as chapter4Clash's outline
+  const e = Math.pow((c / 17) ** 4 + (r / 9.4) ** 4, 0.25); // as chapter4Clash's outline (W, H)
   const noise = .35 * Math.sin(x * .47 + z * .18) + .22 * Math.cos(z * .64 - x * .15);
   let t = Math.max(0, Math.min(1, (e - 1.0 + noise * 0.04) / 0.16));
   if (gate) { const d = Math.hypot(x - gate.x, z - gate.z); t *= Math.max(0, Math.min(1, (d - 14) / 10)); }

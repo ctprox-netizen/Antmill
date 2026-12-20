@@ -1375,7 +1375,7 @@ export const CLASH = {
   peoplePower: { coast: 0.95, mountain: 0.73, forest: 0.93 } as Record<string, number>, // the coalition's strength by its people, so each holds about as well
   legionKinds: ['swordsman', 'spearman', 'swordsman', 'crossbow', 'spearman', 'guardsman'] as UnitKind[],
   foeKinds: ['crownShield', 'crownPike', 'crownMace', 'crownShield', 'crownCrossbow', 'crownHeavy'] as UnitKind[],
-  outposts: [21, 41], // the Crown's two small camps on the crest, how far up the ridge (world units)
+  outposts: [0.32, 0.62], // the Crown's two small camps on the crest, how far up the ridge (share of its length)
   garrison: ['crownHeavy', 'crownShield', 'crownPike', 'crownShield', 'crownCrossbow', 'crownMace'] as UnitKind[],
   fromCamp: 0.18, // the share of the Crown's arrivals each standing camp sends out
   rouse: 0.62, // the share of the ridge the army has climbed when the commander rides out from the gate
