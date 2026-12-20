@@ -10,8 +10,8 @@ dirs=[(1,0),(1,-1),(0,-1),(-1,0),(-1,1),(0,1)]
 def xyz(t):return (3*(t['q']+t['r']/2),-1.5*sqrt(3)*t['r'],.35+1.3*t['h'])
 def mat(n,c,rough=0.9):
  m=bpy.data.materials.new(n);m.diffuse_color=(*c,1);m.use_nodes=True;p=m.node_tree.nodes.get('Principled BSDF');p.inputs['Base Color'].default_value=(*c,1);p.inputs['Roughness'].default_value=rough;return m
-grass=[mat('grass '+str(i),(.22+i*.014,.27+i*.014,.115+i*.007)) for i in range(8)]
-sand=[mat('sand '+str(i),(.49+i*.016,.39+i*.014,.23+i*.012)) for i in range(6)]
+grass=[mat('grass '+str(i),(.26+i*.008,.31+i*.008,.14+i*.004)) for i in range(8)]
+sand=[mat('sand '+str(i),(.49+i*.009,.39+i*.008,.23+i*.006)) for i in range(6)]
 road=mat('worn gravel',(.37,.3,.19)); rock=[mat('rock '+str(i),(.21+i*.026,.22+i*.024,.20+i*.024)) for i in range(5)]
 wood=mat('weathered cedar',(.19,.112,.061)); timber=mat('timber beams',(.31,.187,.10)); stone=mat('fort masonry',(.42,.40,.34)); darkstone=mat('stone shadow',(.26,.25,.22)); iron=mat('iron',(.14,.14,.14)); fabric=mat('dark crimson',(.29,.045,.035)); sail=mat('linen',(.65,.53,.35)); leaves=[mat('leaves '+str(i),(.07+i*.018,.15+i*.026,.065+i*.009)) for i in range(4)]; foam=mat('foam',(.59,.72,.68))
 def mesh(n,vs,fs,m):
@@ -43,13 +43,7 @@ for t in tiles:
   a,b=corners[i],corners[(i+1)%6];mx,my=(a[0]+b[0])/2,(a[1]+b[1])/2
   nearest=min(dirs,key=lambda dr:(xyz({'q':t['q']+dr[0],'r':t['r']+dr[1],'h':0})[0]-mx)**2+(xyz({'q':t['q']+dr[0],'r':t['r']+dr[1],'h':0})[1]-my)**2)
   other=lookup.get((t['q']+nearest[0],t['r']+nearest[1]));low=xyz(other)[2] if other else -.7
-  if min(a[2],b[2])>low+.05:mesh('exposed cliff',[a,b,(b[0],b[1],low),(a[0],a[1],low)],[(0,1,2,3)],random.choice(rock) if other else random.choice(sand))
-  if not other and t['r']>=4:
-   # thin surf parallel to the beach
-   for k in range(2):
-    off=Vector((mx-x,my-y)).normalized()*(.26+k*.40)
-    aa=(a[0]+off.x,a[1]+off.y,.015);bb=(b[0]+off.x,b[1]+off.y,.015)
-    mesh('wash',[aa,bb,(bb[0]+off.x*.30,bb[1]+off.y*.30,.015),(aa[0]+off.x*.30,aa[1]+off.y*.30,.015)],[(0,1,2,3)],foam)
+  if max(a[2],b[2])>low+.05:mesh('exposed cliff',[a,b,(b[0],b[1],min(b[2],low)),(a[0],a[1],min(a[2],low))],[(0,1,2,3)],random.choice(rock) if other else random.choice(sand))
  if t.get('rock'):
   for k in range(3):
    bpy.ops.mesh.primitive_ico_sphere_add(subdivisions=1,radius=random.uniform(.26,.53),location=(x+random.uniform(-.75,.75),y+random.uniform(-.65,.65),z+.18));o=bpy.context.object;o.scale=(1.15,.8,.75);o.data.materials.append(random.choice(rock))
