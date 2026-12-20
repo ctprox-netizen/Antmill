@@ -6,7 +6,7 @@ import { rewardMul, PERK_FX, RUN_PERKS, RUN_PERK_LIST, PRISONER, type RunPerk, c
 import { makeContinentalBattlefield, makeIsland } from './island.ts';
 import {
   HERO_POOL, campaignWon, canHire, heroPower, heroesLeft, hire, joinHero, armyMerit, meritOf, heroOffer, hireHero, heroCapOf, heroCostOf, newArmy, nextChapter, promote, promotions, nextXp, randomBand, soldierLabel,
-  rollStart, settle, capsOf, canChoose, makeCamp, meet, rankOf, repOf, type Army, type Hero, armyCap, choose, fits, hireCost, price, wares, EVENT_HIRE, eventHirePrice,
+  rollStart, settle, capsOf, canChoose, makeCamp, meet, rankOf, repOf, type Army, type Hero, armyCap, choose, fits, hireCost, price, priceFor, wares, EVENT_HIRE, eventHirePrice,
   SQUADS, squadOf, heroSquadOf, prisonerPromotions, prisonerSteps, promotePrisoner, nextSquad, nextHeroSquad, offeredFace, mustered, type Soldier, dismissSoldier, buyEquipment, equipEquipment, unequipEquipment,
   hireBoard, hireSlot, slotBlock, slotCost, slotOpen, enableDeveloperArmy, restoreDeveloperGold, goldText, developerChapter,
   startPerk,
@@ -1642,7 +1642,8 @@ function drawMap() {
       : p.type === 'elite' ? '정예' : p.type === 'village' ? '마을' : p.type === 'camp' ? '야영지'
       : p.type === 'event' ? (p.event === 'merchant' ? '행상인' : p.event === 'ruins' ? '폐허' : '사건') : p.mode ? MODES[p.mode].name : '전투';
     // the next places are scouted: their whole host is known (the island number is certain only for them)
-    const originalHost = (!dev && reachable) || (current && isCombatPlace(p) && !p.cleared) ? hostAt(ri, i) : null;
+    const scoutAhead = army.perk === 'mapmaker' && isCombatPlace(p) && ri > r.row && ri <= r.row + PERK_FX.scoutRows; // 지도 제작자: two rows ahead
+    const originalHost = (!dev && (reachable || scoutAhead)) || (current && isCombatPlace(p) && !p.cleared) ? hostAt(ri, i) : null;
     // The footer is deliberately minimal: place name, enemy unit portraits, and the move action.
     const activate = () => {
       if (current && isCombatPlace(p) && !p.cleared) { showSetup(true); return; }
@@ -2206,12 +2207,12 @@ function relicStop(p: Place, said: string) {
     const cards = el('div', { className: 'merchant-goods' });
     const detail = el('div', { className: 'merchant-detail' });
     const refreshDetail = () => {
-      const r = ware[selected], d = RELICS[r], cost = price(r), canBuy = canChoose(army, p, selected);
+      const r = ware[selected], d = RELICS[r], cost = priceFor(army, r), canBuy = canChoose(army, p, selected);
       const art = el('div', { className: 'merchant-relic-art' }); art.innerHTML = RELIC_ART[r];
       detail.replaceChildren(el('small', {}, '상인이 추천하는 물품'), art, el('span', { className: `merchant-rarity rar rar-${d.tier}` }, '(' + (d.tier === 3 ? '전설' : d.tier === 2 ? '희귀' : '일반') + ')'), el('h2', {}, d.name), el('p', {}, d.note), ...(d.cost ? [el('p', { className: 'merchant-drawback' }, '단점 · ' + d.cost)] : []), ...(fits(army, r) && d.fit !== 'hero' ? [el('span', { className: 'merchant-fit' }, '✓ 현재 부대와 잘 맞는 유물')] : []), el('div', { className: 'merchant-price' }, el('span', {}, '판매 가격'), el('b', {}, '◉ ' + cost + ' 금')), el('button', { className: 'primary merchant-buy', type: 'button', disabled: !canBuy, onclick: () => pick(selected) }, canBuy ? '구매하기' : army.gold < cost ? '금화 부족' : '구매 불가'));
       cards.querySelectorAll<HTMLButtonElement>('.merchant-item').forEach((card, i) => { card.classList.toggle('selected', i === selected); card.setAttribute('aria-pressed', String(i === selected)); });
     };
-    ware.forEach((r, i) => { const d = RELICS[r], art = el('div', { className: 'art' }); art.innerHTML = RELIC_ART[r]; cards.append(tipped(el('button', { className: 'merchant-item', type: 'button', onclick: () => { selected = i as 0 | 1; refreshDetail(); } }, art, el('b', {}, d.name), el('small', {}, '금 ' + price(r)), el('span', { className: `rar rar-${d.tier}` }, `(${['', '일반', '희귀', '전설'][d.tier]})`)), () => relicTipBody(r, [el('p', { className: 'tip-price' }, `금 ${price(r)}`)]))); });
+    ware.forEach((r, i) => { const d = RELICS[r], art = el('div', { className: 'art' }); art.innerHTML = RELIC_ART[r]; cards.append(tipped(el('button', { className: 'merchant-item', type: 'button', onclick: () => { selected = i as 0 | 1; refreshDetail(); } }, art, el('b', {}, d.name), el('small', {}, '금 ' + priceFor(army, r)), el('span', { className: `rar rar-${d.tier}` }, `(${['', '일반', '희귀', '전설'][d.tier]})`)), () => relicTipBody(r, [el('p', { className: 'tip-price' }, `금 ${priceFor(army, r)}`)]))); });
     $('village-hire').replaceChildren(vendor, cards, detail); refreshDetail();
     stopPurse();
   } else {

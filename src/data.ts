@@ -925,13 +925,13 @@ export const RUN_PERKS: Record<RunPerk, { name: string; icon: string; note: stri
   prisoners: { name: '포로 징집', icon: '⛓', ready: true, art: 'perks/prisoners.webp',
     note: '포로 부대 사용 가능\n적 처치 시 5% 확률로 포로 획득' },
   renown: { name: '명성 높은 용병단', icon: '⚜', ready: true, art: 'perks/renown.webp',
-    note: '시작 장수를 공용 장수 3명 중에서 선택\n여관에 장수가 머물 확률 증가' },
+    note: '시작 장수를 공용 장수 3명 중에서 선택\n여관에 장수가 머물 확률 증가 · 장수 고용비 -20%' },
   command: { name: '숙련된 지휘관', icon: '✪', ready: true, art: 'perks/command.webp',
-    note: '장수 공훈이 30% 빨리 쌓임' },
+    note: '장수 공훈이 50% 빨리 쌓임' },
   drill: { name: '노련한 교관단', icon: '⚔', ready: true, art: 'perks/drill.webp',
     note: '병사가 얻는 경험치 +18%\n(승급·숙련이 약 15% 빨라짐)' },
   veterans: { name: '노장의 경험', icon: '⛨', ready: true, art: 'perks/veterans.webp',
-    note: '원정 시작 시 1티어 병사 2명이 2티어로 승급' },
+    note: '원정 시작 시 1티어 병사 2명이 2티어로 승급\n새 장을 시작할 때마다 1명 더 승급' },
   homeland: { name: '고향의 지원', icon: '⌂', ready: true, art: 'perks/homeland.webp',
     note: '마을 고용판의 출신마다 병사 +1명' },
   medics: { name: '야전 의무대', icon: '✚', ready: true, art: 'perks/medics.webp',
@@ -941,21 +941,22 @@ export const RUN_PERKS: Record<RunPerk, { name: string; icon: string; note: stri
   smith: { name: '대장장이 동행', icon: '⚒', ready: true, art: 'perks/smith.webp',
     note: '마을 장비 진열 2 → 3개\n원정 시작 시 일반 장비 1개' },
   dealer: { name: '전쟁 상인 연줄', icon: '♜', ready: true, art: 'perks/dealer.webp',
-    note: '정예 전리품 선택지 3 → 4개\n행상인 유물 진열 +1' },
+    note: '정예 전리품 선택지 3 → 4개\n행상인 유물 진열 +1 · 유물 값 -15%' },
   mapmaker: { name: '지도 제작자', icon: '✎', ready: true, art: 'perks/mapmaker.webp',
-    note: '지도에서 사건·야영·마을 칸의 내용을 미리 확인\n마을의 여관 장수와 장비도 미리 보임' },
+    note: '지도에서 사건·야영·마을 칸의 내용을 미리 확인\n마을의 여관 장수와 장비도 미리 보임\n두 줄 앞 전투 칸의 적 구성까지 보임' },
 };
 /** What each 특전 changes, in one place. */
 export const PERK_FX = {
   renownChoices: 3, renownOffer: [0.25, 0.6, 0.15],
-  commandMerit: 1.3,
+  commandMerit: 1.5,
   drillXp: 1.18,
   veterans: 2,
   homeland: 1,
   medicsHeal: 0.5, medicsSurvive: 0.15,
   plunderGold: 5,
   smithWares: 3,
-  dealerSpoils: 1, dealerWares: 1,
+  dealerSpoils: 1, dealerWares: 1, dealerPrice: 0.85,
+  renownHire: 0.8, veteransChapter: 1, scoutRows: 2,
   offered: 3, // how many 특전 are drawn for the pick
 };
 export const RUN_PERK_LIST = Object.keys(RUN_PERKS) as RunPerk[];

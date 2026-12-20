@@ -109,7 +109,7 @@ function placeAt(army: Army, place: Place) {
   return { row: army.route.row, col: army.route.col };
 }
 export const heroCapOf = (army: Army) => heroCap(army.route.chapter);
-export const heroCostOf = (army: Army) => heroHireCost(army.route.chapter);
+export const heroCostOf = (army: Army) => Math.round(heroHireCost(army.route.chapter) * (army.perk === 'renown' ? PERK_FX.renownHire : 1)); // 명성 높은 용병단: cheaper heroes
 /** Hire a hero from a village: with the band full, `replace` names the hero who leaves (its merits go with it). */
 export function hireHero(army: Army, village: Place, id: number, replace?: number): boolean {
   if (!heroOffer(army, village).includes(id) || army.gold < heroCostOf(army)) return false;
@@ -290,7 +290,7 @@ export const canChoose = (army: Army, place: Place, choice: 0 | 1) =>
   place.type === 'event' && place.stock > 0 && !(place.event === 'refugees' && choice === 0 && (army.gold < eventHirePrice(army, 'refugees') || !hasRoom(army)))
   && !(choice === 0 && ((place.event === 'burnt' && (army.gold < eventHirePrice(army, 'burnt') || !hasRoom(army))) || (place.event === 'whalers' && (army.gold < eventHirePrice(army, 'whalers') || !hasRoom(army))) || (place.event === 'trader' && army.gold < 60)))
   && !(place.event === 'whiteDeserters' && choice === 0 && (army.gold < eventHirePrice(army, 'whiteDeserters') || !hasRoom(army)))
-  && !(place.event === 'merchant' && (!wares(army, place)[choice] || army.gold < price(wares(army, place)[choice])));
+  && !(place.event === 'merchant' && (!wares(army, place)[choice] || army.gold < priceFor(army, wares(army, place)[choice])));
 
 /** A meeting on the road: one of its two choices, once. Returns what happened, for the screen. */
 export function meet(army: Army, place: Place, choice: 0 | 1): string {
@@ -328,7 +328,7 @@ export function meet(army: Army, place: Place, choice: 0 | 1): string {
     }
     case 'merchant': {
       const r = wares(army, place)[choice];
-      army.gold -= price(r);
+      army.gold -= priceFor(army, r);
       take(army, r);
       return `${RELICS[r].name} 구매`;
     }
@@ -411,6 +411,8 @@ function heal(army: Army): number {
 // ---------- relics ----------
 export const owns = (army: Army, r: RelicId) => army.relics.includes(r);
 export const price = (r: RelicId) => RELIC_DROP.price[RELICS[r].tier];
+/** What the merchant asks of this army: 전쟁 상인 연줄 pays less. */
+export const priceFor = (army: Army, r: RelicId) => Math.round(price(r) * (army.perk === 'dealer' ? PERK_FX.dealerPrice : 1));
 
 /** Draw a tier by its odds. */
 function tierOf(army: Army, odds: number[]): RelicTier {
@@ -521,6 +523,7 @@ export function nextChapter(army: Army) {
   for (const s of [...army.soldiers, ...army.heroes]) {
     if (s.hurt) recoverUnit(s);
   } // the long voyage heals the hurt
+  if (army.perk === 'veterans') promoteRecruits(army, PERK_FX.veteransChapter); // 노장의 경험: a seasoned hand each new chapter
   fillMuster(army); // a new chapter, a bigger muster
 }
 
@@ -538,19 +541,23 @@ export function buyEquipment(army: Army, id: EquipmentId): boolean {
 export function equipEquipment(army: Army, soldierId: number, id: EquipmentId): boolean { const soldier=[...army.soldiers,...army.heroes].find(s=>s.id===soldierId); if(!soldier||equipmentCount(army,id)<1)return false; const stock=army.equipmentInventory??={}; stock[id]=(stock[id]??0)-1; if(stock[id]<=0)delete stock[id]; if(soldier.equipment)stock[soldier.equipment]=(stock[soldier.equipment]??0)+1; soldier.equipment=id; return true; }
 export function dismissSoldier(army: Army, id: number): boolean { const i=army.soldiers.findIndex(s=>s.id===id); if(i<0)return false; unequipEquipment(army,id); army.soldiers.splice(i,1); return true; }
 export function unequipEquipment(army: Army, soldierId: number): boolean { const soldier=[...army.soldiers,...army.heroes].find(s=>s.id===soldierId); if(!soldier?.equipment)return false; const stock=army.equipmentInventory??={}; stock[soldier.equipment]=(stock[soldier.equipment]??0)+1; delete soldier.equipment; return true; }
+/** Promote up to n random first-tier soldiers one step (노장의 경험). */
+function promoteRecruits(army: Army, n: number) {
+  const raw = army.soldiers.filter((s) => (UNITS[s.kind].tier ?? 1) === 1 && (PROMOTIONS[s.kind] ?? []).length);
+  for (let k = 0; k < n && raw.length; k++) {
+    const s = raw.splice(Math.floor(army.rand() * raw.length), 1)[0], ways = PROMOTIONS[s.kind]!;
+    const to = ways[Math.floor(army.rand() * ways.length)];
+    s.xp = promoteCost(s.kind, to);
+    promote(s, to);
+    s.xp = 0;
+  }
+}
 /** What a 특전 gives the army at the very start of a run. */
 export function startPerk(army: Army, perk: RunPerk) {
   army.perk = perk;
   if (perk === 'prisoners') army.prisoners = [];
   if (perk === 'veterans') { // 노장의 경험: two of the first-tier recruits already a step up
-    const raw = army.soldiers.filter((s) => (UNITS[s.kind].tier ?? 1) === 1 && (PROMOTIONS[s.kind] ?? []).length);
-    for (let k = 0; k < PERK_FX.veterans && raw.length; k++) {
-      const s = raw.splice(Math.floor(army.rand() * raw.length), 1)[0], ways = PROMOTIONS[s.kind]!;
-      const to = ways[Math.floor(army.rand() * ways.length)];
-      s.xp = promoteCost(s.kind, to);
-      promote(s, to);
-      s.xp = 0;
-    }
+    promoteRecruits(army, PERK_FX.veterans);
   }
   if (perk === 'smith') { // 대장장이 동행: a piece of common gear to begin with
     const common = EQUIPMENT_LIST.filter((id) => EQUIPMENT[id].tier === 1);

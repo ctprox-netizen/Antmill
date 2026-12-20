@@ -49,14 +49,14 @@ test('고향의 지원: one more soldier for each people on the hiring board', (
   assert.ok(home - plain >= 40 * 2, `${plain} → ${home}`);
 });
 
-test('숙련된 지휘관: merits come 30% sooner', () => {
+test('숙련된 지휘관: merits come 50% sooner', () => {
   const army = newArmy(2, ['conscript'], 3), h = army.heroes[0];
   h.history = { battles: 7, kills: 0, survived: 0, falls: 0, bestIsland: 0 };
   assert.equal(meritOf(h), 0);
-  assert.equal(meritOf(h, false, true), 1, '7 battles × 1.3 reach the first step');
+  assert.equal(meritOf(h, false, true), 1, '7 battles × 1.5 reach the first step');
   h.history.battles = 19;
   assert.equal(meritOf(h), 1);
-  assert.equal(meritOf(h, false, true), 2, '19 battles × 1.3 reach the second');
+  assert.equal(meritOf(h, false, true), 2, '19 battles × 1.5 reach the second');
 });
 
 test('노련한 교관단: more experience; 전리품 사냥꾼: more gold a kill', () => {
@@ -98,4 +98,17 @@ test('전쟁 상인 연줄: four spoils to choose from after an elite', () => {
   army.perk = 'dealer';
   settle(army, won(), false, true);
   assert.equal(army.offer!.length, RELIC_DROP.eliteOffer + PERK_FX.dealerSpoils);
+});
+
+test('조정: 노장 새 장마다 1명, 명성 고용비 -20%, 상인 유물 값 -15%', async () => {
+  const { nextChapter, heroCostOf, price, priceFor } = await import('./army.ts');
+  const a = newArmy(2, ['conscript', 'conscript', 'conscript', 'conscript'], 9);
+  startPerk(a, 'veterans');
+  nextChapter(a);
+  assert.equal(a.soldiers.filter((s) => (UNITS[s.kind].tier ?? 1) === 2).length, 3);
+  const b = newArmy(2, ['conscript'], 9), c = newArmy(2, ['conscript'], 9);
+  c.perk = 'renown';
+  assert.equal(heroCostOf(c), Math.round(heroCostOf(b) * PERK_FX.renownHire));
+  c.perk = 'dealer';
+  assert.equal(priceFor(c, 'bell'), Math.round(price('bell') * PERK_FX.dealerPrice));
 });
