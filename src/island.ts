@@ -183,6 +183,7 @@ export function makeContinentalBattlefield(seed: number, field: Field, mode?: Ba
   // A two-level escarpment may overlook low ground, but never strand a summit.
   // Soften isolated high tiles bordering the protected clear approaches.
   for(const t of tiles.values())if(t.h===2&&neighbours(t).some(n=>(tiles.get(key(n))?.h??0)===0))t.h=1;
+  if(mode==='height')rampedHill(tiles,home,entries,rand);
   const island:Island={seed,field,continental:true,inlandLayout:layout,tiles,camp:tiles.get(key(home))!,graves:entries.map(g=>tiles.get(key(g))!),...(boss?{bossLair:realm}:{}),...(fort?{hillFort:true}:{})};
   cutOutline(island,rand,local,home,entries,mode,boss,layout);
   if(layout==='village'){
@@ -228,6 +229,44 @@ export function makeContinentalBattlefield(seed: number, field: Field, mode?: Ba
     }
   }
   return island;
+}
+
+/** 고지 사수 (내륙): the hill is a real height with cliff sides, climbed only by its ramps. Its top (two levels) and its
+ * shoulder (one level, a ring round the top) are cut off from the gentle inland slopes, low ground is cleared all round
+ * at its foot, and a few ramps go up: onto the shoulder from the sides the foe comes from, then from the shoulder onto
+ * the top at other points, so a climb winds round the hill under its archers. */
+function rampedHill(tiles: Map<string, Tile>, home: Hex, entries: Hex[], rand: () => number) {
+  const at = (h: Hex) => tiles.get(key(h));
+  for (const t of tiles.values()) {
+    const d = dist(t, home);
+    if (d <= 2) t.h = 2; else if (d <= 4) t.h = 1; else if (d <= 6) t.h = 0; // a moat of level ground round its foot
+    if (d <= 4) { t.continental = false; t.wall = false; } // cliffs: no walking up or down but by a ramp
+    if (d <= 6) t.mud = false;
+  }
+  const c = toWorld(home), angle = (t: Hex) => { const p = toWorld(t); return Math.atan2(p.z - c.z, p.x - c.x); };
+  const apart = (a: number, list: number[], gap: number) => list.every((b) => Math.abs(Math.atan2(Math.sin(a - b), Math.cos(a - b))) > gap);
+  // a ramp: a low tile at distance d+1 rising to its neighbour at distance d (that neighbour one level up)
+  const ramps = (d: number, want: number[], n: number, gap: number) => {
+    const used: number[] = [];
+    const cands = [...tiles.values()].filter((t) => dist(t, home) === d + 1).map((lo) => {
+      const k = DIRS.findIndex((dir) => { const hi = at(add(lo, dir)); return !!hi && dist(hi, home) === d && hi.h === lo.h + 1; });
+      return { lo, k, a: angle(lo) };
+    }).filter((x) => x.k >= 0);
+    // nearest first to each wanted bearing, then fill the rest spread round
+    const order = [...want.map((w) => cands.slice().sort((p, q) => Math.abs(Math.atan2(Math.sin(p.a - w), Math.cos(p.a - w))) - Math.abs(Math.atan2(Math.sin(q.a - w), Math.cos(q.a - w))))[0]), ...cands.sort(() => rand() - .5)];
+    for (const x of order) {
+      if (!x || used.length >= n || !apart(x.a, used, gap)) continue;
+      used.push(x.a);
+      x.lo.ramp = x.k; x.lo.tree = x.lo.rock = x.lo.mud = x.lo.wall = false; x.lo.continental = false;
+      const hi = at(add(x.lo, DIRS[x.k]))!; hi.tree = hi.rock = hi.wall = false;
+      const below = at(add(x.lo, DIRS[(x.k + 3) % 6])); if (below) { below.tree = below.rock = below.wall = false; } // room at its foot
+    }
+    return used;
+  };
+  const foe = entries.map(angle);
+  const outer = ramps(4, foe.length ? foe : [rand() * 6.283], 3, 1.2);
+  // onto the top: between the ramps up onto the shoulder, so a climb walks round under the top's bows
+  ramps(2, outer.map((a) => a + Math.PI / Math.max(2, outer.length)), 3, 1.2); // three, so a host still has three ways to the top
 }
 
 /** 내륙 맵의 모양: not every field is a round patch of land. A long valley between rock walls, a shore or a lake

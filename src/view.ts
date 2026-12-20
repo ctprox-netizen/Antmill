@@ -41,6 +41,7 @@ export async function loadAssets(onProgress: (done: number, total: number) => vo
 
 interface UnitView {
   unit: Unit;
+  dashing?: boolean; // 순간 이동 (작살에 끌려옴, 장수의 돌진): drawn rushing across instead of popping up there
   sx: number; sz: number; // where the figure is drawn: it eases after the unit, so a body jostled back and forth in a crowd does not shiver
   root: THREE.Object3D;
   fig: Figure;
@@ -804,8 +805,14 @@ export class View {
         v.y = Math.max(target, v.y - v.fallV * dt);
         if (v.y <= target) v.fallV = 0;
       } else v.y += (target - v.y) * Math.min(1, dt * 12);
-      if (Math.hypot(u.x - v.sx, u.z - v.sz) > 1.5) { v.sx = u.x; v.sz = u.z; } // set down somewhere new: no gliding across
-      else { const k = Math.min(1, dt * 12); v.sx += (u.x - v.sx) * k; v.sz += (u.z - v.sz) * k; }
+      const far = Math.hypot(u.x - v.sx, u.z - v.sz);
+      if (far > 1.5 && (u.rising > 0 || u.fallen)) { v.sx = u.x; v.sz = u.z; v.dashing = false; } // set down somewhere new (coming in): no gliding across
+      else if (far > 1.5 || (v.dashing && far > 0.05)) { // moved in a flash by a skill (a harpoon's pull, a hero's leap): it rushes there, fast but seen
+        v.dashing = true;
+        const go = Math.min(far, dt * (u.side === 'enemy' ? DASH.pulled : DASH.rush) * Math.max(1, far / 4));
+        v.sx += ((u.x - v.sx) / far) * go; v.sz += ((u.z - v.sz) / far) * go;
+      } else {
+        v.dashing = false; const k = Math.min(1, dt * 12); v.sx += (u.x - v.sx) * k; v.sz += (u.z - v.sz) * k; }
       v.root.position.set(v.sx, v.y, v.sz);
       // the nearest foe: near enough (or a wave about to rise) and it stands ready; standing still, it turns to watch it
       let near: Unit | null = null, nd = 12;
@@ -872,8 +879,9 @@ export class View {
 
     // 돌격: a charging rider throws up a thick trail of earth behind it
     for (const v of this.units.values()) {
+      const dashTrail = !!v.dashing; // dragged or rushing: a streak of dust behind it
       const gallopIn = v.unit.rising > 0 && v.unit.entryAt !== undefined && this.b?.realm === 'wolf' && !!UNITS[v.unit.kind].mounted; // 푸른늑대: riders gallop in under their own dust
-      if (!(mountedCharging(v.unit) || gallopIn) || Math.random() > dt * 22 || this.dusts.length > 70) continue;
+      if (!(mountedCharging(v.unit) || gallopIn || dashTrail) || Math.random() > dt * 22 || this.dusts.length > 70) continue;
       const u = v.unit, back = new THREE.Vector3(-Math.sin(u.facing), 0, -Math.cos(u.facing));
       const mesh = this.takeDust('#b9a17b', 0.34);
       mesh.position.set(u.x, v.y + 0.06, u.z).addScaledVector(back, 0.45 + Math.random() * 0.2);
@@ -2031,6 +2039,8 @@ export class Preview {
 // The battle still thinks in hex tiles (where you may walk, who stands higher). The ground we draw is one smooth
 // mesh over the same heights: blurred so coasts round off and cliffs become steep slopes, wobbled so nothing looks
 // hexagonal. Units stand on exactly the height the mesh shows, so they never sink into it.
+/** 순간 이동 so it can be seen: world units a second a body pulled by a harpoon / a hero rushing in is drawn moving at. */
+const DASH = { pulled: 13, rush: 26 };
 const SEA = new THREE.Color('#9fb3b0'); // still water; ground under it takes the same colour
 const MESH = { half: 17 * TILE, cell: (34 * TILE) / Math.round(170 * TILE) }; // the ground mesh's grid (terrain())
 /** Where a unit's feet go: on the drawn ground itself, read between the mesh's grid points so it never steps up or
