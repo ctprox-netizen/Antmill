@@ -2,6 +2,13 @@
 export interface PatchNote { v: string; d: string; items: string[] } // d: the day it shipped (KST, YYYY-MM-DD): the notes are tabbed by day
 
 export const PATCH_NOTES: PatchNote[] = [
+  { v: '0.188.0', d: '2026-12-20', items: [
+    '원정 특전 10종 추가: 1장 클리어 후 새 원정 시작 시 무작위 3개 중 하나 선택.',
+    '장 시작 항해 지도 연출 추가: 배가 그 장의 섬으로 항해, 도착 표시 후 스토리로 전환.',
+    '2·3장 스토리 문구 변경.',
+    '장수 공훈 조건 상향(출전 8/24회 또는 처치 60/200).',
+    '사건 선택지의 장수 보상 문구 수정.',
+  ] },
   { v: '0.187.0', d: '2026-12-20', items: [
     '장수 18명 패시브·자동 기술 전투 적용, 공훈 단계별 강화 및 장수별 고유 능력치 추가.',
     '장수 18명 고유 외형 추가. 장수 도감을 초상 갤러리와 상세 창으로 개선.',

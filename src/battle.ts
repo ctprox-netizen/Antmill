@@ -321,7 +321,7 @@ export function startBattle(island: Island, army: Army, seed: number, boss = fal
     if (h.hurt) u.wounded = true;
     u.perks = new Set(h.perks);
     const def = heroDef(h.id);
-    if (def) { u.hk = def.key; u.merit = meritOf(h, rel(b, 'seal')); u.hReady = def.skill.cooldown * 0.35; }
+    if (def) { u.hk = def.key; u.merit = meritOf(h, rel(b, 'seal'), army.perk === 'command'); u.hReady = def.skill.cooldown * 0.35; }
     const body = heroBody(h.id);
     if (body) { u.hb = body; u.hp = u.maxHp *= body.hp; }
     if (rel(b, 'cloak')) u.hp = u.maxHp *= 1.15;
@@ -1755,6 +1755,14 @@ export function step(b: Battle, dt: number) {
     if (g) for (const u of b.units) if (alive(u) && u.side === 'enemy') { u.fallen = true; if (b.realm !== 'dead' && UNITS[u.kind].flees) { u.fled = true; b.events.push({ type: 'fled', id: u.id }); } else { u.hp = 0; b.events.push({ type: 'fall', id: u.id }); } }
     end(b, true);
   }
+}
+
+/** 개발자 모드: every foe left falls and the battle is won at once. */
+export function forceWin(b: Battle) {
+  if (b.phase === 'over') return;
+  for (const u of b.units) if (alive(u) && u.side === 'enemy') { u.fallen = true; u.hp = 0; b.events.push({ type: 'fall', id: u.id }); }
+  b.wave = b.waves.length;
+  end(b, true);
 }
 
 function end(b: Battle, won: boolean) {

@@ -135,7 +135,7 @@ export const UNITS: Record<UnitKind, UnitStats> = {
   ironOathguard: { name: '성채 강철 쇠뇌병', origin: 'citadel', tier: 3, ranged: true, closeIn: 1.8, pierce: 0.6, meleePierce: 0.15, cleave: 1, melee: { dmg: 18, cooldown: 1.6 }, hp: 144, dmg: 21, cooldown: 3.0, range: 9, speed: 1.8, def: 5, acc: 92, eva: 5, note: '강철 쇠뇌 관통 60%, 긴 사거리. 양손검 휩쓸기' },
   ironHouseGuard: { name: '흑철 성채 쇠뇌기사', origin: 'citadel', tier: 4, ranged: true, closeIn: 1.8, pierce: 0.7, meleePierce: 0.2, cleave: 2, melee: { dmg: 21, cooldown: 1.6 }, hp: 170, dmg: 26, cooldown: 3.1, range: 9.5, speed: 1.75, def: 6, acc: 95, eva: 5, note: '가문의 최정예. 흑철 쇠뇌 관통 70%, 양손검 관통 20%, 휩쓸기' },
   // 장수
-  // 장수: 무기 다섯 갈래. 3·5·7레벨에 갈래마다 정해진 두 기술 중 하나를 배운다 (PERKS)
+  // 장수: 무기 다섯 갈래. 장수마다 정해진 패시브와 자동 기술은 heroes.ts
   heroSword: { name: '검방패 장수', shield: 0.6, hp: 175, dmg: 11, cooldown: 1.15, range: MELEE + 0.1, speed: 2.3, def: 2, eva: 5, note: '버티기. 화살 피해 60%' },
   heroSpear: { name: '창 장수', antiCharge: true, hp: 145, dmg: 11, cooldown: 1.25, range: MELEE + 0.5, speed: 2.3, def: 2, eva: 5, note: '길목 차단. 돌격 저지' },
   heroGreat: { name: '양손검 장수', cleave: 1, hp: 150, dmg: 15, cooldown: 1.5, range: MELEE + 0.2, speed: 2.3, def: 2, eva: 5, note: '광역 베기. 옆 적까지' },
@@ -918,13 +918,46 @@ export const CAPTAIN = { power: 2 }; // health and damage, on top of tier 3
 /** Quiet places on the route: a camp (pick one of two) and chance meetings (one of a few, two choices each). */
 export const CAMP = { drillXp: 25, forageGold: 50, healChance: 0.3 };
 
-/** 특전: one chosen at the start of a run, earned by clearing chapter 1 in an earlier run (one use each time it is earned). */
-export type RunPerk = 'prisoners' | 'perk2' | 'perk3';
+/** 특전: earned by clearing chapter 1 in an earlier run (one use each time it is earned). At the next start three of them,
+ *  drawn at random, are offered and one is taken. None asks anything back; each is about as big as 포로 징집. */
+export type RunPerk = 'prisoners' | 'renown' | 'command' | 'drill' | 'veterans' | 'homeland' | 'medics' | 'plunder' | 'smith' | 'dealer' | 'mapmaker';
 export const RUN_PERKS: Record<RunPerk, { name: string; icon: string; note: string; ready: boolean; art?: string }> = {
   prisoners: { name: '포로 징집', icon: '⛓', ready: true, art: 'perks/prisoners.webp',
     note: '포로 부대 사용 가능\n적 처치 시 5% 확률로 포로 획득' },
-  perk2: { name: '준비 중', icon: '?', ready: false, note: '다음 업데이트에 추가될 특전' },
-  perk3: { name: '준비 중', icon: '?', ready: false, note: '다음 업데이트에 추가될 특전' },
+  renown: { name: '명성 높은 용병단', icon: '⚜', ready: true, art: 'perks/renown.webp',
+    note: '시작 장수를 공용 장수 3명 중에서 선택\n여관에 장수가 머물 확률 증가 · 장수 고용비 -20%' },
+  command: { name: '숙련된 지휘관', icon: '✪', ready: true, art: 'perks/command.webp',
+    note: '장수 공훈이 50% 빨리 쌓임' },
+  drill: { name: '노련한 교관단', icon: '⚔', ready: true, art: 'perks/drill.webp',
+    note: '병사가 얻는 경험치 +18%\n(승급·숙련이 약 15% 빨라짐)' },
+  veterans: { name: '노장의 경험', icon: '⛨', ready: true, art: 'perks/veterans.webp',
+    note: '원정 시작 시 1티어 병사 2명이 2티어로 승급\n새 장을 시작할 때마다 1명 더 승급' },
+  homeland: { name: '고향의 지원', icon: '⌂', ready: true, art: 'perks/homeland.webp',
+    note: '마을 고용판의 출신마다 병사 +1명' },
+  medics: { name: '야전 의무대', icon: '✚', ready: true, art: 'perks/medics.webp',
+    note: '야영지 부상 회복 확률 30% → 50%\n부상병이 다시 쓰러져도 15% 확률로 살아남음' },
+  plunder: { name: '전리품 사냥꾼', icon: '¤', ready: true, art: 'perks/plunder.webp',
+    note: '적 처치 금 4 → 5' },
+  smith: { name: '대장장이 동행', icon: '⚒', ready: true, art: 'perks/smith.webp',
+    note: '마을 장비 진열 2 → 3개\n원정 시작 시 일반 장비 1개' },
+  dealer: { name: '전쟁 상인 연줄', icon: '♜', ready: true, art: 'perks/dealer.webp',
+    note: '정예 전리품 선택지 3 → 4개\n행상인 유물 진열 +1 · 유물 값 -15%' },
+  mapmaker: { name: '지도 제작자', icon: '✎', ready: true, art: 'perks/mapmaker.webp',
+    note: '지도에서 사건·야영·마을 칸의 내용을 미리 확인\n마을의 여관 장수와 장비도 미리 보임\n두 줄 앞 전투 칸의 적 구성까지 보임' },
+};
+/** What each 특전 changes, in one place. */
+export const PERK_FX = {
+  renownChoices: 3, renownOffer: [0.25, 0.6, 0.15],
+  commandMerit: 1.5,
+  drillXp: 1.18,
+  veterans: 2,
+  homeland: 1,
+  medicsHeal: 0.5, medicsSurvive: 0.15,
+  plunderGold: 5,
+  smithWares: 3,
+  dealerSpoils: 1, dealerWares: 1, dealerPrice: 0.85,
+  renownHire: 0.8, veteransChapter: 1, scoutRows: 2,
+  offered: 3, // how many 특전 are drawn for the pick
 };
 export const RUN_PERK_LIST = Object.keys(RUN_PERKS) as RunPerk[];
 /** 용병 계약서: how far from the army the sellsword goes after a foe, and how far it lets the army get before it walks back. */
@@ -947,7 +980,7 @@ export const EVENTS: Record<EventId, { name: string; text: string; options: [str
   refugees: { name: '피난민 무리', text: '싸울 사람을 찾는 무리',
     options: ['금 30: 1티어 병사 영입', '식량 나눔: 병사 경험치 +10'] },
   chapel: { name: '무너진 예배당', text: '헌금함이 남은 폐허',
-    options: ['기도: 장수 경험치 +60', '털기: 금 +70'] },
+    options: ['기도: 장수 출전 기록 +2', '털기: 금 +70'] },
   // the two below deal in relics: their options are written on the spot from the wares (main.ts)
   merchant: { name: '떠돌이 행상인', text: '유물 상점', options: ['', ''] },
   ruins: { name: '버려진 진지', text: '남은 유물 1개', options: ['', '팔기: 금 +50'] },
@@ -960,13 +993,13 @@ export const EVENTS: Record<EventId, { name: string; text: string; options: [str
   burnt: { name: '불탄 어촌', head: '불탄 어촌', line: '연기 속에 생존자가 모였다', text: '싸울 수 있는 자도 몇 있다',
     options: ['거두기: 금 30 · 1티어 병사 2명', '식량 나눔: 병사 경험치 +15'] },
   captive: { name: '사로잡은 침략자', head: '포로', line: '묶인 침략자가 무릎을 꿇었다', text: '몸값을 낼 자가 있다고 한다',
-    options: ['몸값 받기: 금 +70', '풀어주기: 장수 경험치 +50'] },
+    options: ['몸값 받기: 금 +70', '풀어주기: 장수 출전 기록 +2'] },
   ice: { name: '얼어붙은 호수', head: '얼어붙은 호수', line: '얇은 얼음 위로 판자 길', text: '건너면 빠르나 얼음이 운다',
     options: ['건너기: 병사 경험치 +25 · 부상 위험', '둘러가기: 금 +20'] },
   whalers: { name: '고래잡이', head: '고래잡이 무리', line: '작살 든 사내들이 일을 찾는다', text: '바다에 익은 손이다',
     options: ['고용: 금 40 · 해안 병사 1명, 바로 승급', '기름 사들여 팔기: 금 +55'] },
   abbey: { name: '약탈당한 수도원', head: '바닷가 수도원', line: '문이 부서지고 다친 이들이 누웠다', text: '수도사 하나가 홀로 돌본다',
-    options: ['돕기: 부상자 회복 · 장수 경험치 +30', '남은 것 챙기기: 유물 1개'] },
+    options: ['돕기: 부상자 회복 · 장수 출전 기록 +1', '남은 것 챙기기: 유물 1개'] },
   storm: { name: '눈보라', head: '눈보라', line: '바위굴에 몸을 피했다', text: '밤새 그칠 기미가 없다',
     options: ['쉬기: 부상자 회복', '강행군: 금 +40 · 병사 1명 부상'] },
   trader: { name: '안개 속 상인선', head: '안개 속 상인선', line: '모피와 호박을 실은 배', text: '먼 나라 상인이 값을 부른다',
