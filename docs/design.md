@@ -497,3 +497,5 @@ The formation is set with a 진형 button beside 전체 in the battle cards, for
 - 0.177.1 적 문장 crests/south-sun·west-sword(CREST_FILE south·west), 가문 문장은 south-sand·west-iron.
 - 0.177.2 피오르 가문 병종 이름 '영주가 →피오르', 남·서 목표 note의 합류 병종 이름 갱신.
 - 0.178.0 모병 티어: HIRE.tierShare 1장 [.85,.15,0], 2장 [.45,.45,.1] (veteranRow·veteranChance 제거, 장 전체 적용), 3티어 eliteExtra 90. 가문 줄 nobleCount [.6,.3,.1](1~3명), nobleUp 0.12로 3티어. climb()·pick() in army.ts.
+- 0.192.1 tacticCards: advice 필드 제거, detail 한 줄. 야영 회복 팝업 campHealNotice(makeCamp healed 인자). 석궁 note 1.1배.
+- 0.192.1 solidsNear: 민가 1.6 박스·예배당(GOAL.shrineRadius 0.62) 고체, clearCart를 예배당에도 적용. 궁기병 horseBlade(u) → figure.setHorseBlade(곡도 표시·ranged=false·sweep/upper). wheels(kind): 기병 중 charge 또는 tier 있는 비원거리·비전령 근접 기병도 적 쪽에서 치고 빠지기. 이벤트 marks 전 이벤트 지정(markOf 폴백), 문구는 왼쪽 판에 head/line/text, :focus 외곽선 전역 제거.

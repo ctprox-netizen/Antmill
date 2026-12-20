@@ -204,8 +204,8 @@ export const UNITS: Record<UnitKind, UnitStats> = {
   heavyMace: { name: '중갑 철퇴병', tier: 3, stunHit: 0.25, pierce: 0.35, hp: 68, dmg: 13, cooldown: 1.45, range: MELEE, speed: 1.5, def: 4, note: '무거운 철퇴. 경직, 방어력 35% 무시' },
   crusher: { name: '파쇄 중보병', tier: 4, stunHit: 0.35, pierce: 0.45, shieldBreak: 1.4, hp: 83, dmg: 17, cooldown: 1.6, range: MELEE + 0.15, speed: 1.45, def: 5, note: '전투 망치. 경직, 방패에 1.4배' },
   ironXbow: { name: '석궁병', tier: 2, flees: true, drill: 1.1, pierce: 0.5, hp: 34, dmg: 11, cooldown: 2.8, range: 7, speed: 1.6, ranged: true, acc: 85, note: '석궁. 넷 이상 모이면 일제사격 1.1배' },
-  heavyXbow: { name: '중장 석궁병', tier: 3, drill: 1.1, pierce: 0.6, shield: 0.6, hp: 43, dmg: 15, cooldown: 3.0, range: 7.5, speed: 1.5, ranged: true, def: 2, acc: 88, note: '갑옷 입은 석궁병. 일제사격 1.2배' },
-  ironPiercer: { name: '철갑 관통수', tier: 4, drill: 1.1, pierce: 0.8, shield: 0.55, hp: 52, dmg: 19, cooldown: 3.2, range: 8, speed: 1.5, ranged: true, def: 3, acc: 92, note: '관통 80%. 일제사격 1.2배' },
+  heavyXbow: { name: '중장 석궁병', tier: 3, drill: 1.1, pierce: 0.6, shield: 0.6, hp: 43, dmg: 15, cooldown: 3.0, range: 7.5, speed: 1.5, ranged: true, def: 2, acc: 88, note: '갑옷 입은 석궁병. 넷 이상 모이면 일제사격 1.1배' },
+  ironPiercer: { name: '철갑 관통수', tier: 4, drill: 1.1, pierce: 0.8, shield: 0.55, hp: 52, dmg: 19, cooldown: 3.2, range: 8, speed: 1.5, ranged: true, def: 3, acc: 92, note: '관통 80%. 넷 이상 모이면 일제사격 1.1배' },
   executioner: { name: '잿빛 집행관', cleave: 1, stunHit: 0.7, pierce: 0.4, hp: 100, dmg: 26, cooldown: 2.6, range: MELEE + 0.25, speed: 1.3, def: 6, note: '양손 망치. 느리지만 한 방에 경직, 앞의 둘을 침' },
   standardBearer: { name: '군기수', herald: true, hp: 48, dmg: 5, cooldown: 1.6, range: MELEE, speed: 1.5, def: 2, note: '근처 철왕국군 공격 빨라짐. 쓰러지면 무리가 흔들림' },
   ironMarshal: { name: '잿빛 원수', shield: 0.5, hp: 270, dmg: 17, cooldown: 1.8, range: MELEE + 0.3, speed: 1.35, def: 7, note: '장 보스. 진군 북·일제사격 명령·방패벽·방패 돌진, 배에서 증원' },
@@ -933,6 +933,7 @@ export const GOAL = {
   huntSilence: true, // a hunted shaman down: its grave sends no more of the dead
   shrineHp: 600, // the chapel's health on the first island, a little more further in
   shrineReach: 1.5, // how close the dead must come to strike the chapel
+  shrineRadius: 0.62, // the chapel's walls: bodies go round it, never through
   shrineGuard: 2.2, // the dead turn on an ally this close instead of the chapel
   huntEscort: 2, // spears guarding each hunted shaman, so riders alone cannot run them down
   huntGold: 40, holdGold: 30, holdXp: 25, sealRelic: 0.15,

@@ -206,6 +206,24 @@ function showTitle() {
   view.setShift(Math.min(0.25, menu.right / innerWidth / 2));
 }
 $('version').textContent = `v${__VERSION__} · ${__BUILT__}`;
+/** 야영지 휴식: who of the wounded got back on their feet, and who is still hurt. */
+function campHealNotice(recovered: string[], still: string[]) {
+  const overlay = el('div', { className: 'game-confirm-overlay' });
+  const ok = el('button', { type: 'button', className: 'primary game-confirm-accept' }, '확인');
+  const list = (names: string[]) => el('p', { className: 'camp-heal-names' }, names.join(', '));
+  overlay.append(el('section', { className: 'game-confirm-dialog', role: 'dialog', ariaModal: 'true', ariaLabel: '야영지 휴식' },
+    el('div', { className: 'game-confirm-crest', ariaHidden: 'true' }, '✚'),
+    el('small', { className: 'game-confirm-kicker' }, '야영지 휴식'),
+    el('h2', {}, recovered.length ? `부상자 ${recovered.length}명 회복` : '회복한 부상자 없음'),
+    ...(recovered.length ? [el('p', {}, '회복:'), list(recovered)] : []),
+    ...(still.length ? [el('p', {}, '아직 부상:'), list(still)] : []),
+    el('div', { className: 'game-confirm-actions' }, ok)));
+  const close = () => overlay.remove();
+  ok.onclick = close;
+  overlay.addEventListener('click', (e) => { if (e.target === overlay) close(); });
+  document.body.append(overlay);
+  ok.focus();
+}
 function confirmAbandonExpedition(): Promise<boolean> {
   return new Promise((resolve) => {
     const overlay = el('div', { className: 'game-confirm-overlay' });
@@ -2065,10 +2083,12 @@ function showStop(p: Place, said = '') {
       onclick: () => {
         if (selectedCampAction === null) return;
         const action = selectedCampAction;
-        const r = makeCamp(army, p, action);
+        const healed = { recovered: [] as string[], still: [] as string[] };
+        const r = makeCamp(army, p, action, healed);
         historyAction(army, (action === 0 ? '훈련: ' : '보급: ') + r);
         keep();
         showStop(p, `${action === 0 ? '훈련 완료' : '물자 정리 완료'} · ${r}`);
+        if (healed.recovered.length || healed.still.length) campHealNotice(healed.recovered, healed.still);
       } }, '선택한 활동 진행');
     function selectCampAction(action: 0 | 1) {
       selectedCampAction = action;
@@ -2104,7 +2124,10 @@ function showStop(p: Place, said = '') {
       el('span', { className: 'event-scene-ground' }));
   const marks: Record<string, [string, string]> = { armory: ['take', 'sell'], refugees: ['recruit', 'food'], chapel: ['pray', 'loot'],
     wreck: ['loot', 'sell'], burnt: ['recruit', 'food'], captive: ['sell', 'pray'], ice: ['fast', 'pouch'], whalers: ['recruit', 'sell'],
-    abbey: ['pray', 'relic'], storm: ['food', 'fast'], trader: ['relic', 'sell'] };
+    abbey: ['pray', 'relic'], storm: ['food', 'fast'], trader: ['relic', 'sell'],
+    whitePass: ['fast', 'sell'], whiteDeserters: ['recruit', 'food'], whiteSmith: ['promote', 'sell'], lionManor: ['loot', 'food'],
+    lionLevy: ['recruit', 'food'], lionKnights: ['recruit', 'food'], wolfNomads: ['recruit', 'food'], wolfCaravan: ['escort', 'relic'], wolfHorses: ['fast', 'sell'] };
+  const markOf = (i: number) => (p.event && marks[p.event]?.[i]) ?? (i === 0 ? 'take' : 'sell'); // every choice carries a painted icon, never a bare glyph
   const eventCopy = el('div', { className: 'event-scene-copy' },
     el('small', {}, ev?.head ?? (p.event === 'armory' ? '버려진 무기고' : p.event === 'refugees' ? '길 위의 피난민' : '무너진 예배당')),
     el('b', {}, ev?.line ?? (p.event === 'armory' ? '쓸 만한 장비를 찾아냈다' : p.event === 'refugees' ? '도움이 필요한 이들이 모여 있다' : '오래된 예배당에 작은 흔적이 남아 있다')),
@@ -2114,13 +2137,14 @@ function showStop(p: Place, said = '') {
     const [head, tail] = text.split(': ');
     const ok = canChoose(army, p, i as 0 | 1);
     return el('button', { className: `event-choice event-choice-${i + 1}`, type: 'button', disabled: !ok },
-      el('span', { className: `event-choice-mark${art && marks[art] ? ` ev-ic-${marks[art][i]}` : ''}` }, i === 0 ? '✦' : '◈'),
+      el('span', { className: `event-choice-mark ev-ic-${markOf(i)}` }),
       el('span', {}, el('b', {}, head), el('small', {}, tail ?? '')),
       el('span', { className: 'event-choice-arrow' }, '›'));
   }) : [];
   // 선택 후 결정: a choice is only picked by a tap; the 결정 button below carries it out (as at the camp and the spoils)
   const actions = el('div', { className: 'event-actions' }, ...(choices.length ? choices : [el('div', { className: 'event-spent' }, '이곳에서 할 수 있는 일은 모두 끝났습니다.')]));
   const decide = choices.length ? [confirmPick(choices, '결정', (i) => { const r = meet(army, p, i as 0 | 1); historyAction(army, heads[i] + ' · ' + r); keep(); showStop(p, `${heads[i]}. ${r}`); })] : [];
+  if (!said) $('village-text').textContent = ''; // the event's words sit on the board beside the picture, not twice
   $('village-hire').replaceChildren(scene, eventCopy, actions, ...decide);
 }
 $('leave').onclick = () => {
@@ -4199,7 +4223,7 @@ function tellTactics() {
     const deck = $('enemy-tactics-cards');
     deck.replaceChildren(...cards.map((c) => el('article', { className: 'tactic-card' },
       el('div', { className: 'tactic-card-title' }, el('span', { className: 'tactic-icon', ariaHidden: 'true' }, c.icon), el('b', {}, c.title)),
-      el('p', {}, c.detail), el('small', {}, c.advice))));
+      el('p', {}, c.detail))));
     deck.dataset.count = String(cards.length);
     panel.classList.remove('briefing-play');
     panel.hidden = false; void panel.offsetWidth;

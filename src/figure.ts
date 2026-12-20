@@ -470,6 +470,7 @@ function build(s: Spec) {
   }
   const swapXbow = s.backSword || s.weapon === 'swordbow' || s.throwKind ? new THREE.Group() : null, swapSword = swapXbow ? new THREE.Group() : null;
   const crossbowPart = s.weapon === 'crossbow' && !swapXbow ? new THREE.Group() : null;
+  const sabrePart = s.horse && s.weapon === 'bow' ? new THREE.Group() : null; // 궁기병: the sabre drawn when the quiver is spent or a foe rides in
   const metal = s.metal ?? (s.gold ? GOLD : STEEL), blade = s.metal ? '#8a8e96' : STEEL;
   shape(body, new THREE.CapsuleGeometry(0.28, 0.42, 3, 8), s.body, 0, 0.5);
   shape(body, new THREE.CylinderGeometry(0.29, 0.3, 0.07, 8), s.gold ? GOLD : s.trim, 0, 0.42);
@@ -844,7 +845,7 @@ function build(s: Spec) {
       shape(gripWeapon, new THREE.SphereGeometry(.048,6,4), GOLD, 0, -.23);
       break;
     }
-    case 'bow': bow(bowPart!, .50); break;
+    case 'bow': bow(bowPart!, .50); if (sabrePart) scimitar(sabrePart); break;
     case 'swordbow': {
       // Independent weapons, with a back scabbard that remains in place when the blade is drawn.
       const bowPart = swapXbow!, swordPart = swapSword!;
@@ -1134,7 +1135,7 @@ function build(s: Spec) {
   }
   const headY = head.position.y;
   head.position.y = 0;
-  return { body: bake(body), head: bake(head), headY, feet, gripWeapon: gripWeapon ? bake(gripWeapon) : null, gripUpper: gripUpper ? bake(gripUpper) : null, gripFore: gripFore ? bake(gripFore) : null, throwPart: throwPart ? bake(throwPart) : null, lancePart: lancePart ? bake(lancePart) : null, bowPart: bowPart ? bake(bowPart) : null, crossbowPart: crossbowPart ? bake(crossbowPart) : null, armR: bake(armR), armL: bake(armL), cape, swapXbow: swapXbow ? bake(swapXbow) : null, swapSword: swapSword ? bake(swapSword) : null };
+  return { body: bake(body), head: bake(head), headY, feet, gripWeapon: gripWeapon ? bake(gripWeapon) : null, gripUpper: gripUpper ? bake(gripUpper) : null, gripFore: gripFore ? bake(gripFore) : null, throwPart: throwPart ? bake(throwPart) : null, lancePart: lancePart ? bake(lancePart) : null, bowPart: bowPart ? bake(bowPart) : null, crossbowPart: crossbowPart ? bake(crossbowPart) : null, armR: bake(armR), armL: bake(armL), cape, swapXbow: swapXbow ? bake(swapXbow) : null, swapSword: swapSword ? bake(swapSword) : null, sabrePart: sabrePart ? bake(sabrePart) : null };
 }
 
 /** How a horse is shaped. Legs tuck into the body; the seat and hips follow from these. */
@@ -1315,6 +1316,8 @@ export class Figure {
   private twoHanded = false;
   private citadelXbow: THREE.Group | null = null;
   private citadelBlade: THREE.Group | null = null;
+  private sabre: THREE.Group | null = null;
+  private sabreOn = false;
   private citadelBlend = 0;
   private throwAvailable = true;
   setThrowAvailable(available: boolean) { this.throwAvailable=available; }
@@ -1488,6 +1491,11 @@ export class Figure {
         this.bowPart = new THREE.Group(); this.bowPart.name = 'held-bow';
         attach(b.bowPart,this.bowPart); this.body.add(this.bowPart);
       }
+      if (b.sabrePart) {
+        const sabre = new THREE.Group(); sabre.name = 'held-sabre';
+        sabre.position.set(0, -.12, .2); attach(b.sabrePart, sabre);
+        sabre.visible = false; this.armR.add(sabre); this.sabre = sabre;
+      }
       if (b.lancePart) {
         const lance = new THREE.Group(); lance.name = 'mounted-lance';
         lance.position.set(0, -.12, .2); attach(b.lancePart, lance); this.armR.add(lance); this.lancePart = lance;
@@ -1599,6 +1607,16 @@ export class Figure {
     this.great = !!this.spec.backSword && next >= 1;
     this.ranged = next < 1;
   }
+  /** 궁기병: the sabre in the right hand (and sabre cuts) while it fights up close, the bow otherwise. */
+  setHorseBlade(on: boolean) {
+    if (!this.sabre || on === this.sabreOn) return;
+    this.sabreOn = on;
+    this.sabre.visible = on;
+    this.ranged = !on;
+    if (this.heldArrow) this.heldArrow.visible = false;
+    // a half-drawn shot gives way at once: no bow wind-up that ends in a lunge
+    this.move = null; this.preparing = this.retreatingPose = this.contactFrame = false; this.lunge = -1;
+  }
   private nextStrikeHand() {
     if (this.spec.throwKind || !dualWeapon(this.spec.weapon)) return;
     if (!this.dualHands.length) this.dualHands = Math.random() < .5 ? [1,-1] : [-1,1];
@@ -1608,6 +1626,7 @@ export class Figure {
     let options: Move[];
     if (this.spec.throwKind) options = this.spec.throwKind==='axe'?['chop','sweep']:['chop','upper','stab'];
     else if (this.spec.backSword && this.great) options = ['chop', 'sweep', 'heavySpin'];
+    else if (this.sabreOn) options = ['sweep', 'upper'];
     else if (this.horse && !this.ranged) options = ['stab', 'lanceDrive', 'lanceSweep'];
     else if (this.spec.weapon === 'spear' || this.spec.weapon === 'pike') options = ['stab', 'deepStab', 'spearSweep'];
     else if (['bigaxe', 'greatsword', 'warhammer'].includes(this.spec.weapon)) options = ['chop', 'sweep', 'heavySpin'];

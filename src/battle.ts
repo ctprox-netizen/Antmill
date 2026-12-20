@@ -748,7 +748,7 @@ export const escortWaveAt = (w: number, waves: number) => (w / Math.max(1, waves
 
 /** 호송: push every body off the cart; false if one could not be moved clear. */
 function clearCart(b: Battle): boolean {
-  const sh = b.shrine!, min = MODE.cartRadius + BATTLE.unitRadius;
+  const sh = b.shrine!, min = (b.cart ? MODE.cartRadius : GOAL.shrineRadius) + BATTLE.unitRadius;
   let clear = true;
   for (const u of b.units) {
     if (u.fallen || u.rising > 0) continue;
@@ -1805,7 +1805,7 @@ export function step(b: Battle, dt: number) {
   const pace = new Map(b.units.map((u) => { const p = was.get(u); return [u, p ? [(u.x - p[0]) / dt, (u.z - p[1]) / dt] as const : [0, 0] as const]; }));
   separate(b, pace);
   for (const u of b.units) if (alive(u)) unwedge(b, u);
-  if (b.cart && b.shrine && b.shrine.hp > 0) clearCart(b); // 호송: nobody ends a step inside the cart, however they were shoved
+  if (b.shrine && b.shrine.hp > 0) clearCart(b); // 호송's cart, 거점 사수's chapel: nobody ends a step inside it, however they were shoved
   // Separation may push a rider back after its attempted move. Only the
   // surviving forward progress counts, and no external shove adds momentum.
   for (const u of b.units) if (u.runAt === b.t && u.runStep) {
@@ -2360,6 +2360,9 @@ function shooting(u: Unit, o: Unit | null) {
   return !(o && st.closeIn && d2(u, o) < st.closeIn);
 }
 
+/** 궁기병: is the sabre out (quiver spent, or a foe inside its close-in ring)? Drawn for the view. */
+export const horseBlade = (u: Unit) => UNITS[u.kind].quiver !== undefined && !shooting(u, u.foe && alive(u.foe) ? u.foe : null);
+
 const bowReach = (u: Unit, o: Unit) => rangeOf(u) + Math.max(0, u.tile.h - o.tile.h) * BATTLE.heightRange * (has(u, 'farShot') ? 2 : 1) * (u.highShot ? 2 : 1) * (u.hk === 'rowena' ? 2 : 1);
 const reach = (u: Unit, o: Unit) => (shooting(u, o) ? bowReach(u, o) : UNITS[u.kind].ranged ? MELEE : rangeOf(u));
 
@@ -2448,6 +2451,8 @@ function endEnemyWheel(b:Battle,u:Unit,failed:boolean){
   u.wheelUntil=0;u.wheelRetryAt=failed?b.t+BATTLE.wheelRetry:b.t;
   resetMountedRun(u);u.foe=null;u.engagedFoe=undefined;u.lostFoe=undefined;u.think=0;
 }
+/** Riders that strike and ride off to come round again: lancers, and plain blade riders of the line too. */
+export const wheels = (kind: UnitKind) => { const st = UNITS[kind]; return !!st.mounted && (!!st.charge || (st.tier !== undefined && !st.ranged && !st.herald)); };
 function beginEnemyWheel(b:Battle,u:Unit,o:Unit,charged:boolean){
   if(u.side!=='enemy'||u.wheelPhase||(u.wheelRetryAt??0)>b.t||u.tile.ramp>=0||u.stun>0||u.home||((u.leader||u.captain)&&commandEscorts(b,u).length))return;
   const pass=charged?wheelPoint(b,u,o,true):null;
@@ -2457,7 +2462,7 @@ function beginEnemyWheel(b:Battle,u:Unit,o:Unit,charged:boolean){
   u.wheelRetryAt=b.t+BATTLE.wheelRetry; // no clear lane: fight normally rather than freeze
 }
 function enemyWheel(b:Battle,u:Unit,dt:number):boolean {
-  if(u.side!=='enemy'||!UNITS[u.kind].mounted||!UNITS[u.kind].charge){endEnemyWheel(b,u,true);return false;}
+  if(u.side!=='enemy'||!wheels(u.kind)){endEnemyWheel(b,u,true);return false;}
   const o=b.units.find(o=>o.id===u.wheelTarget&&alive(o)&&o.side!==u.side)
     ?? nearestActiveEnemy(b,u);
   if(!o||u.wheelX===undefined||u.wheelZ===undefined||b.t>(u.wheelUntil??0)||u.tile.ramp>=0){endEnemyWheel(b,u,true);return false;}
@@ -2863,12 +2868,15 @@ function offObstacles(b: Battle, p: { x: number; z: number }) {
 
 /** Solid things a body at this point could bump into: the tree or hut on its tile. Boulders are visual and slow their tile, but do not block movement. */
 function solidsNear(b: Battle, x: number, z: number): { x: number; z: number; r: number }[] {
-  const t = tileAt(b, x, z), hut = b.huts?.find((h) => h.tile === t && h.hp > 0);
-  const out: { x: number; z: number; r: number }[] = t?.tree ? [{ ...propAt(t), r: BATTLE.treeRadius }] : hut ? [{ x: hut.x, z: hut.z, r: HUTS.radius }] : [];
+  const t = tileAt(b, x, z);
+  const out: { x: number; z: number; r: number }[] = t?.tree ? [{ ...propAt(t), r: BATTLE.treeRadius }] : [];
+  // a hut standing near (not only on this tile: one at a tile's edge is bumped into from the next tile too)
+  if (b.huts) for (const h of b.huts) if (h.hp > 0 && Math.abs(h.x - x) < 1.6 && Math.abs(h.z - z) < 1.6) out.push({ x: h.x, z: h.z, r: HUTS.radius });
   // 진지 돌파's palisade and stores; 호송's cart, wherever it has rolled
   if (b.props) for (const o of b.props) if (Math.abs(o.x - x) < 1.3 && Math.abs(o.z - z) < 1.3) out.push(o);
   if (b.features) for (const f of b.features) if (Math.abs(f.x - x) < 1.8 && Math.abs(f.z - z) < 1.8) out.push(...f.parts);
-  if (b.cart && b.shrine && b.shrine.hp > 0 && Math.abs(b.shrine.x - x) < 1.6 && Math.abs(b.shrine.z - z) < 1.6) out.push({ x: b.shrine.x, z: b.shrine.z, r: MODE.cartRadius });
+  // 호송's cart, and 거점 사수's chapel (its walls stand while it does)
+  if (b.shrine && b.shrine.hp > 0 && Math.abs(b.shrine.x - x) < 1.6 && Math.abs(b.shrine.z - z) < 1.6) out.push({ x: b.shrine.x, z: b.shrine.z, r: b.cart ? MODE.cartRadius : GOAL.shrineRadius });
   return out;
 }
 
@@ -2969,7 +2977,7 @@ function strike(b: Battle, u: Unit, o: Unit) {
   }
   // Even a missed lance thrust carries the horse onwards. A spear counter above
   // stops it instead. Non-charge melee hits try a safe retreat for another run.
-  if (u.side === 'enemy' && st.mounted && st.charge && !shoot && !u.gen && !u.flee)
+  if (u.side === 'enemy' && wheels(u.kind) && !shoot && !u.gen && !u.flee)
     beginEnemyWheel(b,u,o,mountedImpact);
   if (!firstShot && !special?.fire && !special?.pierce && b.rand() * 100 >= hitChance(b, u, o, shoot)) {
     b.events.push({ type: 'miss', id: o.id, by: u.id });
