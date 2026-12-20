@@ -241,6 +241,8 @@ async function voyageInto(realm: Realm) {
   close();
   await story;
 }
+/** The chapter's general is down and another chapter waits (개발자 모드 too, short of the last). */
+const nextChapterDue = () => finished(army.route) && (!army.developerMode || army.route.chapter < CAMPAIGN.chapters);
 /** Past a chapter's general: the next chapter's map, and a word on where the army has come to. */
 async function enterNextChapter() {
   if (army.route.chapter === 1 && !army.developerMode) earnPerk(localStorage); // 특전: the next run started may choose one
@@ -1358,8 +1360,7 @@ function startNewMap() {
   pendingStartCol = -1; pendingStartRow = 0;
   holdRibbon = !army.developerMode;
   showMap();
-  if (army.developerMode) return;
-  void voyageInto(realmOf(army.route)).then(() => { holdRibbon = false; announceChapter(); });
+  void voyageInto(realmOf(army.route)).then(() => { if (army.developerMode) return; holdRibbon = false; announceChapter(); }); // 개발자 모드도 항해·스토리를 본다
 }
 function showBegin() {
   fighting = false;
@@ -1765,6 +1766,7 @@ $('dev-chapters').onclick = () => {
   const jump = (chapter: number, realm: Realm) => {
     developerChapter(army, chapter, realm); pendingStartCol = -1; pendingStartRow = 0;
     announced = 0; holdRibbon = false; overlay.remove(); showMap();
+    void voyageInto(realm); // 장을 건너뛰어도 항해·스토리를 본다
   };
   const names = (chapter: number): [Realm,string][] => realmsForChapter(chapter).map(r=>[r,r==='north'?'북방 침략자':r==='south'?'붉은 모래 연맹':r==='west'?'철왕국':REALMS[r].foe]);
   const row = (chapter: number) => el('div', { className: 'dev-chapter-row' },
@@ -2047,7 +2049,7 @@ $('leave').onclick = () => {
   if (practiceStage === 'village') { practiceStage = 'merchant'; practiceMap(); return; }
   if (practiceStage === 'merchant') { if (!Object.values(army.equipmentInventory ?? {}).some((n) => n > 0)) army.equipmentInventory = { ...army.equipmentInventory, [EQUIPMENT_LIST[0]]: 1 }; practiceStage = 'roster'; practiceHint('4/4 · 부대 편성: 장비 아이콘을 병사에게 끌어 놓거나 선택해 장착하세요.'); showSetup(false); return; }
   if (spoils) { choose(army, null); spoils = false; $('leave').textContent = '떠나기'; }
-  if (!army.developerMode && finished(army.route)) return enterNextChapter();
+  if (nextChapterDue()) return enterNextChapter();
   showMap();
 };
 
@@ -3385,7 +3387,7 @@ function finish(won: boolean) {
 
 let settleTimer: ReturnType<typeof setTimeout> | undefined;
 let endStep = () => false;
-$('next').onclick = () => { if (endStep()) return; if (army.offer?.length) return showSpoils(); if (!army.developerMode && finished(army.route)) return enterNextChapter(); showMap(); };
+$('next').onclick = () => { if (endStep()) return; if (army.offer?.length) return showSpoils(); if (nextChapterDue()) return enterNextChapter(); showMap(); };
 $('again').onclick = () => showTitle(); // after a loss the run is kept at the place: 이어하기 brings the fight back
 $('retry').onclick = () => showSetup(true);
 $('give-up').onclick = async () => {
