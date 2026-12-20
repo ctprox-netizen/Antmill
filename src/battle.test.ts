@@ -1317,6 +1317,19 @@ test('진형: only the shape changes; a wall stands wide and shallow, 산개 far
   assert.ok(wedge.deep > 1 && wedge.wide > 1, `wedge ${wedge.wide.toFixed(1)}x${wedge.deep.toFixed(1)}`);
 });
 
+test('자유 대형: a right-click (or attack) order gathers the crowd at the point, not a copy of where they stood', () => {
+  const army = start('coast', 1, 4);
+  army.gold = 1000;
+  while (army.soldiers.length < 8 && hire(army, village('coast')));
+  const b = startBattle(makeIsland(4, 'town'), army, 4); quiet(b);
+  const us = b.units.filter((u) => u.side === 'ally');
+  us.forEach((u, i) => { u.form = 'base'; u.x += (i % 3) * 2.2; u.z += Math.floor(i / 3) * 2.2; }); // spread far apart
+  const to = toWorld(b.island.camp);
+  order(b, us.map((u) => u.id), to);
+  const far = Math.max(...us.map((u) => Math.hypot(u.post!.x - to.x, u.post!.z - to.z)));
+  assert.ok(far < 1.6, `everyone stands within ${far.toFixed(2)} of the click`);
+});
+
 test('부대: a new soldier joins 1부대, moves on 1→2→3→대기→1, and stands in its squad in the fight (대기 stays at camp); a hero is formed the same way', () => {
   const army = start('coast', 1, 4);
   army.gold = 1000;

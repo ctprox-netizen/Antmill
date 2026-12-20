@@ -10,7 +10,7 @@ import { DIRS, TILE, fromWorld, key, ring, toWorld } from './hex.ts';
 import { BATTLE_MIN_ZOOM, continentalMist, linked, propAt, type Island, type Tile } from './island.ts';
 import { plannedWay, wavePoints, CITADEL_SWAP, citadelWeaponBlend, hasSwordSwap, attackAnticipation, mountedCharging, type Battle, type Unit } from './battle.ts';
 import { EQUIPMENT } from './equipment.ts';
-import { BLUR, LEVEL, SEA_Y, SHORE, groundAt, levelAt, shipSpot, wobble } from './ground.ts';
+import { BLUR, INLAND_LEVEL, LEVEL, SEA_Y, SHORE, groundAt, levelAt, shipSpot, wobble } from './ground.ts';
 export { LEVEL, groundAt, shipSpot };
 
 const MODELS = ['nature', 'flora', 'decor', 'build'] as const;
@@ -1070,7 +1070,7 @@ export class View {
       placed.push({ id, t, x: ((p.x + 1) / 2) * r.width, y: ((1 - p.y) / 2) * r.height, w, h });
     };
     const sh = b.shrine;
-    if (sh) tag('shrine', 'hero shrine', sh.x, groundAt(b.island, sh.x, sh.z) + 2.1, sh.z, sh.hp, sh.max, REALMS[b.realm].goals?.hold?.count ?? '성당');
+    if (sh) tag('shrine', 'hero shrine', sh.x, groundAt(b.island, sh.x, sh.z) + 2.1, sh.z, sh.hp, sh.max, b.mode === 'escort' ? '수레' : REALMS[b.realm].goals?.hold?.count ?? '성당');
     // 오두막: the homes to keep, always marked with a name and their health while they stand
     b.huts?.forEach((h, i) => { if (h.hp > 0) tag(`hut${i}`, 'hut', h.x, groundAt(b.island, h.x, h.z) + 1.5, h.z, h.hp, h.max, '민가'); });
     for (const v of this.units.values()) {
@@ -1975,8 +1975,9 @@ function cart(island: Island, at: { x: number; z: number }, model: GLTF) {
  *  the triangles wholly in the outer band across it are taken; they count as wheels only if they make two thin, round,
  *  matching discs, one each side. Null (the model left whole) when no clean pair is found. */
 function splitWheels(body: THREE.Group): { pivot: THREE.Object3D; radius: number; axle: 'x' | 'z'; turn: number } | null {
-  const mesh = body.children[0] as THREE.Mesh | undefined;
-  if (!mesh?.isMesh) return null;
+  const found = body.children[0] as THREE.Mesh | undefined;
+  if (!found?.isMesh) return null;
+  const mesh: THREE.Mesh = found;
   const geo = mesh.geometry, pos = geo.getAttribute('position');
   if (!pos) return null;
   geo.computeBoundingBox();
@@ -2008,6 +2009,45 @@ function splitWheels(body: THREE.Group): { pivot: THREE.Object3D; radius: number
     };
     const [L, R] = sides;
     if (!disc(L) || !disc(R) || Math.abs(size(L, 1) - size(R, 1)) > size(L, 1) * 0.25) continue; // two matching discs
+    return lift(wheel, keep, axle, L, R);
+  }
+  // ...else a wheel modelled as its own piece (the other may be welded to the bed): find that one, and take the
+  // triangles in its mirror image across the cart for the other
+  const keyOf = (v: number) => `${pos.getX(v).toFixed(4)},${pos.getY(v).toFixed(4)},${pos.getZ(v).toFixed(4)}`;
+  const root = new Map<string, string>();
+  const find = (k: string): string => { let r = k; while (root.get(r) !== r) r = root.get(r)!; root.set(k, r); return r; };
+  for (let t = 0; t < tri; t++) {
+    const ks = [0, 1, 2].map((k) => keyOf(at(t, k)));
+    for (const k of ks) if (!root.has(k)) root.set(k, k);
+    root.set(find(ks[1]), find(ks[0])); root.set(find(ks[2]), find(ks[0]));
+  }
+  const parts = new Map<string, number[]>();
+  for (let t = 0; t < tri; t++) { const r = find(keyOf(at(t, 0))); if (!parts.has(r)) parts.set(r, []); parts.get(r)!.push(t); }
+  for (const part of parts.values()) {
+    if (part.length < 8 || part.length > tri * 0.4) continue;
+    const bx = box(); for (const t of part) for (let k = 0; k < 3; k++) grow(bx, at(t, k));
+    const ext = [0, 1, 2].map((i) => bx.hi[i] - bx.lo[i]);
+    for (const axle of ['x', 'z'] as const) {
+      const ai = axle === 'x' ? 0 : 2, fi = 2 - ai, c = (bb.min[axle] + bb.max[axle]) / 2, half = (bb.max[axle] - bb.min[axle]) / 2;
+      const mid = (bx.lo[ai] + bx.hi[ai]) / 2;
+      if (ext[ai] > Math.min(ext[1], ext[fi]) * 0.6 || Math.abs(ext[1] - ext[fi]) > Math.max(ext[1], ext[fi]) * 0.35 || Math.abs(mid - c) < half * 0.4) continue;
+      const pad = 0.02, mirror: Box = { lo: [...bx.lo], hi: [...bx.hi] };
+      mirror.lo[ai] = 2 * c - bx.hi[ai]; mirror.hi[ai] = 2 * c - bx.lo[ai];
+      const inside = (v: number) => (['x', 'y', 'z'] as const).every((ax, i) => get(v, ax) >= mirror.lo[i] - pad && get(v, ax) <= mirror.hi[i] + pad);
+      const own = new Set(part), other = [] as number[];
+      for (let t = 0; t < tri; t++) if (!own.has(t) && inside(at(t, 0)) && inside(at(t, 1)) && inside(at(t, 2))) other.push(t);
+      if (other.length < 8) continue;
+      const theirs = new Set(other), keep = [] as number[];
+      for (let t = 0; t < tri; t++) if (!own.has(t) && !theirs.has(t)) keep.push(t);
+      const ob = box(); for (const t of other) for (let k = 0; k < 3; k++) grow(ob, at(t, k));
+      return mid < c ? lift([...part, ...other], keep, axle, bx, ob) : lift([...part, ...other], keep, axle, ob, bx);
+    }
+  }
+  return null;
+
+  function lift(wheel: number[], keep: number[], axle: 'x' | 'z', L: Box, R: Box) {
+    const ai = axle === 'x' ? 0 : 2, fwd = axle === 'x' ? 'z' : 'x', fi = 2 - ai, c = (bb.min[axle] + bb.max[axle]) / 2;
+    const size = (s: Box, i: number) => s.hi[i] - s.lo[i];
     const hub = new THREE.Vector3();
     hub.setComponent(ai, c);
     hub.y = (L.lo[1] + L.hi[1] + R.lo[1] + R.hi[1]) / 4;
@@ -2034,7 +2074,6 @@ function splitWheels(body: THREE.Group): { pivot: THREE.Object3D; radius: number
     const turn = fwd === 'x' ? -lead * Math.PI / 2 : lead > 0 ? 0 : Math.PI; // the leading end to the group's +z
     return { pivot, radius: Math.max(0.05, ((size(L, 1) + size(R, 1)) / 4) * mesh.scale.x), axle, turn };
   }
-  return null;
 }
 
 /** 진지 돌파: a palisade section (sharpened logs leaning out, lashed to two rails), or a crate or barrel of stores. */
@@ -2122,18 +2161,22 @@ const GROUND = { grass: 7, forest: 7, pass: 9, dirt: 6, sand: 6, mud: 7, cobble:
   'south-grass': 7, 'south-dirt': 6, 'south-sand': 6, 'south-mud': 7, 'south-cobble': 3.6, 'west-grass': 7, 'west-mud': 7, 'west-cobble': 3.6,
   'white-grass': 7, 'white-dirt': 6, 'white-shingle': 4, 'white-mud': 7, 'white-cobble': 3.6, 'white-cliff': 4, 'white-forest': 7,
   'lion-grass': 7, 'lion-dirt': 7, 'lion-sand': 6, 'lion-mud': 7, 'lion-cobble': 3.6, 'lion-cliff': 4, 'lion-forest': 6,
-  'wolf-grass': 7, 'wolf-dirt': 6, 'wolf-sand': 6, 'wolf-mud': 7, 'wolf-cobble': 3.6, 'wolf-cliff': 4, 'wolf-forest': 6 } as const;
+  'wolf-grass': 7, 'wolf-dirt': 6, 'wolf-sand': 6, 'wolf-mud': 7, 'wolf-cobble': 3.6, 'wolf-cliff': 4, 'wolf-forest': 6,
+  shore: 6, 'south-shore': 6, 'wolf-shore': 6, 'lion-shore': 6, 'white-shore': 4, reeds: 4.5, 'south-cliff': 4, 'west-cliff': 4,
+  'west-dirt': 6, 'west-sand': 5, 'west-forest': 6, canyon: 6, plateau: 7 } as const;
+/** 0.195: the ground along a lake or river bank, by realm */
+const SHORE_PIC: Partial<Record<Realm, GroundPic>> = { south: 'south-shore', wolf: 'wolf-shore', lion: 'lion-shore', white: 'white-shore' };
 /** 0.174: the 2장 south and west lay their own ground: base colours (the pictures' own average) and pictures; a missing one falls back to the first chapter's. */
 const REALM_GROUND: Partial<Record<Realm, { grass: string; grass2: string; dark: string; high: string; sand: string; dirt: string; mud: string; cobble: string; rockTop: string; rockFoot: string; pics: GroundPic[] }>> = {
   south: { grass: '#ad9771', grass2: '#c2ab82', dark: '#8f7a57', high: '#e0c99c', sand: '#dfc394', dirt: '#c29f64', mud: '#794b35', cobble: '#d8ab7f', rockTop: '#d9a777', rockFoot: '#8a5a40',
-    pics: ['south-grass', 'south-dirt', 'south-sand', 'south-mud', 'south-cobble', 'cliff'] },
+    pics: ['south-grass', 'south-dirt', 'south-sand', 'south-mud', 'south-cobble', 'south-cliff'] },
   white: { grass: '#667d4d', grass2: '#83915f', dark: '#405239', high: '#a3b486', sand: '#b8aa91', dirt: '#887b64', mud: '#595a43', cobble: '#a19d8c', rockTop: '#babcb0', rockFoot: '#737a6b', pics: ['white-grass','white-dirt','white-shingle','white-mud','white-cobble','white-cliff'] },
   lion: { grass: '#76803e', grass2: '#8e9446', dark: '#58622e', high: '#a8a464', sand: '#c5b194', dirt: '#85674a', mud: '#463e2e', cobble: '#a48d6b', rockTop: '#cec3ac', rockFoot: '#857a66',
     pics: ['lion-grass', 'lion-dirt', 'lion-sand', 'lion-mud', 'lion-cobble', 'lion-cliff'] },
   wolf: { grass: '#928c56', grass2: '#a8995e', dark: '#6e6a3e', high: '#bcae78', sand: '#bfb9aa', dirt: '#b09470', mud: '#5e5646', cobble: '#a9977a', rockTop: '#c4bcac', rockFoot: '#7c7466',
     pics: ['wolf-grass', 'wolf-dirt', 'wolf-sand', 'wolf-mud', 'wolf-cobble', 'wolf-cliff'] }, // 푸른늑대 대초원: dry grass and sage, hoof-trodden earth, salt flats
   west: { grass: '#5d6553', grass2: '#6c735f', dark: '#4a5143', high: '#80857a', sand: '#8f8d86', dirt: '#7d7365', mud: '#4a463e', cobble: '#8a8a80', rockTop: '#a2a29e', rockFoot: '#5c5e62',
-    pics: ['west-grass', 'dirt', 'shingle', 'west-mud', 'west-cobble', 'cliff'] },
+    pics: ['west-grass', 'west-dirt', 'west-sand', 'west-mud', 'west-cobble', 'west-cliff'] },
 };
 type GroundPic = keyof typeof GROUND;
 const GROUND_ON = { value: 0 }; // stays off (plain colours) until every picture has loaded
@@ -2175,6 +2218,8 @@ function terrain(island: Island, realm: Realm = 'dead', preview = false) {
   if (realm === 'white' && island.field === 'forest') { grass.set('#566345'); grass2.set('#697950'); darkGrass.set('#394632'); }
   if (realm === 'wolf' && island.field === 'forest') { grass.set('#5e5a30'); grass2.set('#6e6838'); darkGrass.set('#40401f'); } // 자작나무 숲: fallen birch leaves over moss
   if (realm === 'lion' && island.field === 'forest') { grass.set('#5e5a34'); grass2.set('#6e6236'); darkGrass.set('#3e3c24'); } // 왕실 사냥림: oak leaves over moss
+  const water = island.water, bankMemo = new Map<Tile, boolean>();
+  const bank = (t: Tile | undefined) => { if (!t || !water?.size) return false; let b = bankMemo.get(t); if (b === undefined) { b = DIRS.some((d) => water.has(key({ q: t.q + d.q, r: t.r + d.r }))); bankMemo.set(t, b); } return b; };
   const rockAt = (y: number, x: number) => c.copy(rockFoot).lerp(rockTop, Math.min(1, (y - SEA_Y) / (LEVEL + SHORE))).multiplyScalar(0.96 + 0.04 * Math.sin(y * 30 + x * 2)); // pale at the lip, cool at the foot, faintly layered
   for (let i = 0; i < pos.count; i++) {
     const x = pos.getX(i), y = pos.getY(i), z = pos.getZ(i);
@@ -2195,6 +2240,8 @@ function terrain(island: Island, realm: Realm = 'dead', preview = false) {
     if (island.field === 'town' && (!island.continental || tile?.road) && y > SEA_Y + 0.17) { const k = 0.75 + 0.03 * Math.sin(x * 5) * Math.sin(z * 5); c.lerp(cobble, k); toward(4, k); } // paved streets
     if (tile?.trail && y > SEA_Y + 0.17) { const k = tile.trail === 'paved' ? 0.72 : 0.58; c.lerp(tile.trail === 'paved' ? cobble : dirt, k); toward(tile.trail === 'paved' ? 4 : 1, k); } // 3장의 진입로: the trail or road a host comes in by
     if (onCliff(island, x, z) || (!island.continental && nrm.getY(i) < 0.75 && rampAt(island, x, z) === null)) { rockAt(y, x); toward(5, 1); } // cliffs and the shore wall; a ramp's slope stays grass
+    if (island.massif && (island.massif.has(key(fromWorld(x, z))) || y > SHORE + 2.3 * INLAND_LEVEL)) { rockAt(y, x); toward(5, 1); } // 내륙 맵의 모양: the rock walls that bound the field
+    if (bank(tile)) { c.lerp(sand, .55); toward(2, .8); } // 내륙 맵의 물가: a lake or river bank
     if (rampAt(island,x,z) !== null) { c.lerp(dirt,.42); toward(1,.4); } // climbable ramps have a worn-earth surface
     if (y > SEA_Y - 0.06 && y < SEA_Y + 0.08) c.lerp(foam, 0.75); // a pale line where rock meets water
     if (y <= SEA_Y - 0.06) c.copy(SEA);
@@ -2213,6 +2260,14 @@ function terrain(island: Island, realm: Realm = 'dead', preview = false) {
   if (realm === 'white' && island.field === 'forest') pics[0] = 'white-forest';
   if (realm === 'lion' && island.field === 'forest') pics[0] = 'lion-forest';
   if (realm === 'wolf' && island.field === 'forest') pics[0] = 'wolf-forest';
+  if (realm === 'west' && island.field === 'forest') pics[0] = 'west-forest';
+  const lay = island.inlandLayout;
+  if (!cold && island.continental) {
+    if (island.water?.size) pics[2] = SHORE_PIC[realm] ?? 'shore'; // lake and river banks
+    if (island.field === 'marsh' || lay === 'wetland') pics[3] = 'reeds';
+    if (lay === 'gorge' || lay === 'valley' || lay === 'mesa' || (realm === 'south' && island.field === 'pass')) pics[1] = 'canyon';
+    if (lay === 'highland' || lay === 'summit' || (island.field === 'pass' && realm !== 'south')) pics[0] = 'plateau';
+  }
   if (!preview && pics.every((n) => groundPic(n))) {
     // Flat ground takes the picture from above (x, z); the cliff picture is stood up on the faces (along, height)
     // so its layers lie level, choosing x or z as "along" by which way the face looks.

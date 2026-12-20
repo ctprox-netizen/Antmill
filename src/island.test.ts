@@ -171,3 +171,16 @@ test('inland realm variants preserve connected ground and three approach lanes a
   assert.ok([...shapes.values()].every(s=>s.size>1),realm+' seed variation');
  }
 });
+
+test('내륙 맵 모양: about two in three inland fields are cut by a lake, shore or rock wall, and every one stays whole and reachable', async () => {
+  const { makeContinentalBattlefield } = await import('./island.ts');
+  let cut = 0, n = 0;
+  for (const realm of ['west', 'white', 'south', 'lion', 'wolf'] as const) for (let seed = 1; seed <= 24; seed++) {
+    const isl = makeContinentalBattlefield(seed * 7919, 'plain', undefined, false, realm);
+    n++;
+    if (isl.water?.size || isl.massif?.size) cut++;
+    for (const g of isl.graves) assert.ok(walk(isl, isl.camp, (t) => t === g) !== null, `${realm} ${seed}: each grave reaches the camp`);
+    for (const g of isl.graves) assert.ok(approachLanes(isl, g) >= 3, `${realm} ${seed}: a grave keeps 3 ways in`);
+  }
+  assert.ok(cut / n > 0.4 && cut / n < 0.9, `cut ${cut}/${n}`);
+});
