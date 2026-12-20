@@ -2281,8 +2281,8 @@ function fortResponse(b: Battle, u: Unit, dt: number): boolean {
   const local = b.units.some(o => alive(o) && o.side === 'ally' && d2(home,o) <= MODE.holdReach);
   const fire = b.units.find(o => alive(o) && o.side === 'ally' && inReach(u,o,b));
   if (fire) { u.foe = fire; strike(b,u,fire); return true; }
-  // Chapter 4 spear/shield/crossbow ranks keep their assigned frontage until the adapter releases them.
-  if (u.kind==='crownShield'||u.kind==='crownPike'||u.kind==='crownCrossbow'||u.kind==='crownGuard') {
+  // Chapter 4 garrison ranks keep their assigned frontage until the adapter releases them.
+  if (u.kind==='crownShield'||u.kind==='crownPike'||u.kind==='crownCrossbow'||u.kind==='crownGuard'||u.kind==='crownHeavy'||u.kind==='crownKnight') {
     u.foe=null;
     if (d2(u,home)>.35) moveTo(b,u,home,dt);
     return true;
