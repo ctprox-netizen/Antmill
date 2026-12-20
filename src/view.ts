@@ -84,7 +84,7 @@ export class View {
   private flora: Flora | null = null;
   /** 북방: each landing's longship, out of sight until its first band sails in (t: seconds into sailing in, or -1). */
   /** 4장 상륙: one boat per 부대, beached below the landing; playLanding() sails them in from the open sea first. */
-  private fleet: { g: THREE.Group; squad: number; x: number; z: number; bow: number; from: number; sail: number; leave: number }[] = [];
+  private fleet: { g: THREE.Group; crew: number[]; x: number; z: number; bow: number; from: number; sail: number; leave: number }[] = [];
   private fleetT = -1; private fleetSail = 7; // seconds since the landing began (-1: not sailing); how long a boat takes in
   private waterTex: THREE.CanvasTexture | null = null; // 4장: the sea's ripples, drifting
   private intro: { t: number; sail: number; units: Map<number, { at: number; walk: number; x: number; z: number; boat: number }>; end: number; zoom: number; done: () => void } | null = null;
@@ -572,16 +572,20 @@ export class View {
       this.ships.push({ g, x: at.x, z: at.z, dx: at.dx, dz: at.dz, hx: at.hx, hz: at.hz, gx: at.gx, gz: at.gz, S: at.S, t: -1, sail: 0 });
     }
     if (b.island.coastAssault) { // 상륙: a boat for each 부대 run up on the beach below the landing, side by side
-      const home = toWorld(b.island.camp), squads = [...new Set(b.units.filter((u) => u.side === 'ally').map((u) => u.squad ?? 1))].sort((x, y) => x - y);
+      // four to a boat, filled from 1부대 on (a boat may carry the end of one 부대 and the start of the next), up to five boats;
+      // a host too big for five boats of four crowds each boat a little more
+      const home = toWorld(b.island.camp), allies = b.units.filter((u) => u.side === 'ally').sort((x, y) => (x.squad ?? 1) - (y.squad ?? 1) || x.id - y.id);
+      const boats = Math.min(5, Math.max(1, Math.ceil(allies.length / 4))), per = Math.max(4, Math.ceil(allies.length / boats));
+      const crews = Array.from({ length: boats }, (_, i) => allies.slice(i * per, (i + 1) * per).map((u) => u.id)).filter((c, i) => c.length || i === 0);
       const shoreAt = (x: number) => { let z = home.z; while (z < home.z + 12 && groundAt(b.island, x, z) > SEA_Y) z += 0.25; return z; }; // the water's edge out from the landing
       const gap = 2.7;
-      squads.forEach((squad, i) => {
-        const g = longship(b.island, b.island.camp, 'north'), S = 1.25, x = home.x + (i - (squads.length - 1) / 2) * gap, z = shoreAt(x) + 1.15 * S - 0.25;
+      crews.forEach((crew, i) => {
+        const g = longship(b.island, b.island.camp, 'north'), S = 1.25, x = home.x + (i - (crews.length - 1) / 2) * gap, z = shoreAt(x) + 1.15 * S - 0.25;
         g.scale.setScalar(S); g.position.set(x, SEA_Y, z); g.rotation.y = 0; // bow on to the beach
         this.world.add(g);
         // every boat under way from the first moment, each at its own pace: they come in strung out, not in step
         const own = Math.abs(Math.sin(b.island.seed * 12.9898 + i * 78.233) * 43758.5453) % 1;
-        this.fleet.push({ g, squad, x, z, bow: z - 1.2 * S, from: 30 + own * 6, sail: 6.4 + ((i * 0.618 + own) % 1) * 2.4, leave: Infinity });
+        this.fleet.push({ g, crew, x, z, bow: z - 1.2 * S, from: 30 + own * 6, sail: 6.4 + ((i * 0.618 + own) % 1) * 2.4, leave: Infinity });
       });
       // the sea off the beach: rippled water drifting slowly, see-through enough to show the sand of the shallows
       const cv = document.createElement('canvas'); cv.width = cv.height = 256;
@@ -750,7 +754,7 @@ export class View {
     const STEP = 0.42, PACE = 1.9;
     let end = 0;
     this.fleet.forEach((boat, i) => {
-      const crew = b.units.filter((u) => u.side === 'ally' && !u.fallen && (u.squad ?? 1) === boat.squad)
+      const crew = b.units.filter((u) => !u.fallen && boat.crew.includes(u.id))
         .sort((x, y) => Math.hypot(x.x - boat.x, x.z - boat.bow) - Math.hypot(y.x - boat.x, y.z - boat.bow)); // the nearest stand first: nobody walks through the line
       crew.forEach((u, j) => {
         const x = boat.x + ((j % 3) - 1) * 0.25, z = boat.bow, at = boat.sail + 0.5 + j * STEP, walk = Math.hypot(u.x - x, u.z - z) / PACE;
