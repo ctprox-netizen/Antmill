@@ -97,7 +97,7 @@ export function sail(chapter: number, to: Isle, past: Isle[], names: Partial<Rec
     const caption = document.createElement('div'); caption.className = 'voyage-caption';
     caption.innerHTML = `<small>${chapter}장</small><b></b>`; caption.querySelector('b')!.textContent = names[to] ?? '';
     const curtain = document.createElement('div'); curtain.className = 'voyage-curtain';
-    const hint = document.createElement('div'); hint.className = 'voyage-hint'; hint.textContent = 'ESC 건너뛰기';
+    const hint = document.createElement('button'); hint.type = 'button'; hint.className = 'story-skip voyage-skip'; hint.textContent = 'ESC 건너뛰기'; // as the story's: top right, a press skips too
     root.append(world, caption, hint, curtain);
     document.body.append(root);
 
@@ -151,7 +151,7 @@ export function sail(chapter: number, to: Isle, past: Isle[], names: Partial<Rec
       resolve(() => root.remove());
     };
     const skip = () => {
-      if (skipped || done) return; skipped = true;
+      if (skipped || done) return; skipped = true; hint.remove();
       cancelAnimationFrame(raf);
       if (!ringPts) makeRing();
       put(last); ringTo(ringPts!.length - 1);
@@ -161,6 +161,7 @@ export function sail(chapter: number, to: Isle, past: Isle[], names: Partial<Rec
     // a click does nothing; Esc alone skips: the ship arrives at once and the curtain falls
     const key = (e: KeyboardEvent) => { if (e.key === 'Escape' || e.key === 'Enter' || e.key === ' ') { e.preventDefault(); e.stopImmediatePropagation(); if (e.key === 'Escape') skip(); } };
     addEventListener('keydown', key, true);
+    hint.addEventListener('click', (e) => { e.stopPropagation(); skip(); hint.remove(); });
 
     let raf = 0;
     put(0);

@@ -1684,7 +1684,7 @@ export class Preview {
   private kind: UnitKind | null = null;
   private look = 0;
   private turn = 0.6;
-  private detail: { kind: UnitKind; tier: number; motion: PreviewMotion; elapsed: number; next: number; parent: HTMLElement | null; oldKind: UnitKind | null; oldLook: number } | null = null;
+  private detail: { kind: UnitKind; tier: number; look: number; motion: PreviewMotion; elapsed: number; next: number; parent: HTMLElement | null; oldKind: UnitKind | null; oldLook: number } | null = null;
 
   constructor(readonly canvas: HTMLCanvasElement) {
     this.renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true });
@@ -1737,12 +1737,12 @@ export class Preview {
     this.fit();
   }
 
-  beginDetail(host: HTMLElement, kind: UnitKind, tier = 0) {
+  beginDetail(host: HTMLElement, kind: UnitKind, tier = 0, look = 0) {
     this.endDetail();
-    this.detail = { kind, tier, motion: 'idle', elapsed: 0, next: 0, parent: this.canvas.parentElement, oldKind: this.kind, oldLook: this.look };
+    this.detail = { kind, tier, look, motion: 'idle', elapsed: 0, next: 0, parent: this.canvas.parentElement, oldKind: this.kind, oldLook: this.look };
     host.append(this.canvas);
     this.turn = .6;
-    this.rebuild(kind, tier, 0);
+    this.rebuild(kind, tier, look);
     this.refresh();
   }
 
@@ -1767,7 +1767,7 @@ export class Preview {
     const d = this.detail;
     if (!d) return;
     d.motion = motion; d.elapsed = 0; d.next = 0;
-    this.rebuild(d.kind, d.tier, 0);
+    this.rebuild(d.kind, d.tier, d.look);
     if (motion === 'sword' || motion === 'sheathe') this.model?.setCitadelWeapon(1);
   }
 
@@ -1784,7 +1784,7 @@ export class Preview {
     } else if (m !== 'idle' && m !== 'run' && d.elapsed >= d.next) {
       d.next = d.elapsed + period;
       if (m === 'fall') {
-        this.rebuild(d.kind, d.tier, 0);
+        this.rebuild(d.kind, d.tier, d.look);
         this.model!.fall(!st.origin && !d.kind.startsWith('hero'));
       } else if (m === 'attack' || m === 'sword') this.model!.attack();
       else if (m === 'shoot') this.model!.shoot();
