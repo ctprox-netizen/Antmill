@@ -2890,7 +2890,6 @@ $('mute').onclick = () => { sfx.toggle(); muteLabel(); };
 const muteAll = $<HTMLInputElement>('mute-all');
 muteAll.checked = sfx.muted;
 muteAll.onchange = () => { if (muteAll.checked !== sfx.muted) { sfx.toggle(); muteLabel(); } };
-$('settings-keys').onclick = () => { $('settings-close').click(); showKeys(true); };
 function setPaused(p: boolean) {
   paused = p;
   $('pause').classList.toggle('on', p);
