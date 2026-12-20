@@ -82,8 +82,16 @@ export function playStory(realm: Realm | 'crown' | 'clash'): Promise<void> {
     const next = () => {
       if (++i >= scenes.length) return end();
       const s = scenes[i];
+      if (i > 0) { // a page turned: the last picture, as it stands, peels off to the left over the next one (no fade through black)
+        const old = pic.cloneNode() as HTMLDivElement;
+        old.className = 'story-pic story-page';
+        old.style.transform = getComputedStyle(pic).transform;
+        pic.after(old);
+        old.addEventListener('animationend', () => old.remove(), { once: true });
+        setTimeout(() => old.remove(), 1200);
+      }
       pic.style.backgroundImage = `url("${base}assets/story/${s.img}")`;
-      pic.classList.remove('go'); void pic.offsetWidth; pic.classList.add('go'); // restart the slow push-in
+      pic.classList.remove('go', 'first'); void pic.offsetWidth; pic.classList.add('go'); if (i === 0) pic.classList.add('first'); // restart the slow push-in
       text.textContent = s.text; fitText();
       [...dots.children].forEach((d, k) => d.classList.toggle('on', k === i));
     };

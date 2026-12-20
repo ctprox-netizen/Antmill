@@ -194,6 +194,13 @@ function draw(c: ClashBattle, entries: Tile[], aim: number) {
 /** The edge spot nearest a place along the ridge. */
 const nearestEdge = (edge: Tile[], to: Tile) => edge.reduce((m, t) => (Math.abs(along(toWorld(t)) - along(toWorld(to))) < Math.abs(along(toWorld(m)) - along(toWorld(to))) ? t : m));
 
+/** The far side's low edge, for a fighter of this side, about this far along the ridge. */
+function crossTo(c: ClashBattle, side: 'ally' | 'enemy', s: number): P {
+  const edge = side === 'enemy' ? c.map.allyEdge.filter((t) => t !== c.map.camp) : c.map.foeEdge.filter((t) => t !== c.map.gate);
+  const at = Math.max(4, Math.min(c.map.length - 6, s));
+  return toWorld(edge.reduce((m, t) => (Math.abs(along(toWorld(t)) - at) < Math.abs(along(toWorld(m)) - at) ? t : m)));
+}
+
 /** One fighter comes in at a spot, on its own: no band, no ranks; out of the mist past the edge, walking (`walk`), or already
  *  on the field (the fight that is on when the army comes up). */
 function arrive(c: ClashBattle, side: 'ally' | 'enemy', at: Tile, walk = true) {
@@ -207,6 +214,9 @@ function arrive(c: ClashBattle, side: 'ally' | 'enemy', at: Tile, walk = true) {
   const k = Math.sign(across(u)) || 1;
   u.facing = Math.atan2(-k * N.x, -k * N.z); // facing up the slope, toward the crest
   if (side === 'ally') { u.legion = true; u.armyId = -2; u.squad = LEGION_SQUAD; u.post = null; }
+  // each heads straight across the ridge for the far side's low edge, a little up or down from where it came in (from the
+  // gate: down the ridge), and fights only what it meets on the way
+  u.roam = { ...crossTo(c, side, along(u) + (at === c.map.gate ? -12 : (b.rand() - 0.5) * 8)), sight: CLASH.sight };
   if (walk) { // from out in the mist: past the gate, back past the camp's end, or straight out from its own side's edge
     const m = c.map, g = toWorld(m.gate);
     const out = at === m.gate ? { x: m.gateAt.x - x, z: m.gateAt.z - z } : at === m.camp ? { x: -U.x, z: -U.z } : { x: k * N.x, z: k * N.z };
@@ -217,28 +227,31 @@ function arrive(c: ClashBattle, side: 'ally' | 'enemy', at: Tile, walk = true) {
   }
 }
 
-/** The coalition fights whatever is near; with nothing near, it goes for the nearest of the Crown's, or up the ridge. */
+/** Both hosts: each fighter crosses the ridge for the far side and fights only what it meets on the way (within
+ *  CLASH.sight), so the fight spreads all along the crest rather than piling up in one or two places. Across, it works its way
+ *  along the far edge: the coalition up toward the gate, the Crown down toward the camp. */
 function legionStep(c: ClashBattle) {
   const b = c.battle;
   const men = b.units.filter((u) => u.legion && living(u) && u.rising <= 0);
   const gateMen = new Set([c.commander, ...c.guards]);
   const foes = b.units.filter((o) => o.side === 'enemy' && living(o) && o.rising <= 0 && !(gateMen.has(o) && !b.clash!.out));
   for (const u of men) {
-    if (u.target && living(u.target) && dist(u, u.target) <= BATTLE.aggro * 1.5) continue;
+    if (u.target && living(u.target) && dist(u, u.target) <= CLASH.sight * 1.3) continue;
     u.target = null;
     let n: Unit | null = null;
-    for (const o of foes) if (dist(u, o) <= BATTLE.aggro && (!n || dist(u, o) < dist(u, n))) n = o;
+    for (const o of foes) if (!o.guard && dist(u, o) <= BATTLE.aggro && (!n || dist(u, o) < dist(u, n))) n = o;
     if (n) { u.target = n; u.march = u.amove = false; }
   }
   if (b.t < c.think) return;
   c.think = b.t + CLASH.rethink;
-  const ahead = Math.min(c.map.length - 8, armyAlong(c) + 10);
-  const up = { x: A.x + U.x * ahead, z: A.z + U.z * ahead };
+  for (const u of b.units) if (u.roam && u.side === 'enemy' && living(u) && u.rising <= 0 && dist(u, u.roam) < 2.5)
+    u.roam = { ...crossTo(c, 'enemy', along(u) - 10), sight: CLASH.sight };
   for (const u of men) if (!u.target) {
+    if (u.roam && dist(u, u.roam) < 2.5) u.roam = { ...crossTo(c, 'ally', along(u) + 10), sight: CLASH.sight };
     let n: Unit | null = null;
-    for (const o of foes) if (!o.guard && dist(u, o) < 26 && (!n || dist(u, o) < dist(u, n))) n = o; // the camps' men they fight only when by them
-    const to = n ?? up;
-    if (tileAt(b, to.x, to.z)) order(b, [u.id], to, false, true);
+    for (const o of foes) if (!o.guard && dist(u, o) < CLASH.sight && (!n || dist(u, o) < dist(u, n))) n = o; // the camps' men they fight only when by them
+    const to = n ?? u.roam;
+    if (to && tileAt(b, to.x, to.z) && !(u.march && !n && u.post && dist(u.post, to) < 0.5)) order(b, [u.id], to, false, true);
   }
 }
 

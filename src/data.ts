@@ -1378,6 +1378,7 @@ export const CLASH = {
   outposts: [0.32, 0.62], // the Crown's two small camps on the crest, how far up the ridge (share of its length)
   garrison: ['crownHeavy', 'crownShield', 'crownPike', 'crownShield', 'crownCrossbow', 'crownMace'] as UnitKind[],
   fromCamp: 0.18, // the share of the Crown's arrivals each standing camp sends out
+  sight: 7, // how near a foe must be before a fighter of either host turns on it; otherwise it presses on across the ridge
   mistWalk: 7, // how far out in the mist each arrival starts walking in from (world units)
   preseed: 10, // fighters of each host already at it on the ridge when the army comes up
   marchSafe: 26, // while the army marches in, the Crown comes in no nearer its end of the ridge than this (world units along)

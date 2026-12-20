@@ -74,6 +74,7 @@ export interface Unit {
   raised?: boolean; // a fallen body a shaman already called back up
   sellsword?: boolean; // 용병 계약서: the hired blade of this fight, keeping by the army and covering it by itself
   braced?: boolean; // stops a charge as a spear does, whatever it carries (a hunted shaman's guard)
+  roam?: { x: number; z: number; sight: number }; // 4장 대회전: a fighter of the Crown's host heads here, and only turns on a foe within sight
   walkIn?: { x: number; z: number; t: number }; // 4장 대회전: coming in out of the mist from here, over t seconds (while rising): drawn walking, out of the fight
   outpost?: boolean; // 4장 대회전: one of a small camp's garrison: goes for whoever comes close, unlike the gate's ranks
   legion?: boolean; // 4장 대회전: one of the coalition's, steered by the field, not the player
@@ -2264,6 +2265,11 @@ function act(b: Battle, u: Unit, dt: number) {
     if (!manualOnly && u.homing) { if (d2(u, u.post!) < 0.3) u.homing = false; else moveTo(b, u, u.post!, dt); }
     return;
   }
+  if (u.roam) { // 대회전: nothing in sight, so on across the ridge to where it was sent
+    u.foe = null;
+    if (d2(u, u.roam) > 0.8) moveTo(b, u, u.roam, dt);
+    return;
+  }
   // Ordinary enemies keep advancing toward the nearest living ally. A previously abandoned
   // target is skipped only while it remains beyond this enemy's attack range plus a small margin.
   let best: Unit | null = null;
@@ -2467,7 +2473,7 @@ function look(b: Battle, u: Unit) {
   // Ordinary enemies keep advancing toward the nearest living soldier even when outside local combat range.
   // Skip the target just abandoned while it remains beyond this enemy's attack reach plus a small margin.
   if (!best && u.side === 'enemy') {
-    for (const o of b.units) if (alive(o) && o.side === 'ally'
+    for (const o of b.units) if (alive(o) && o.side === 'ally' && (!u.roam || (o.rising <= 0 && d2(u, o) <= u.roam.sight))
       && !(u.lostFoe === o && d2(u, o) > reach(u, o) + 1)
       && (!best || d2(u, o) < d2(u, best))) best = o;
   }

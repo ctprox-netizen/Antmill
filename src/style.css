@@ -6505,7 +6505,10 @@ body > #update-status:not(:empty) {
 /* 컷신 (story.ts): a full-screen painting, slowly pushing in, with the line of story over a dark foot. */
 .story { position: fixed; inset: 0; z-index: 9000; background: #000; cursor: pointer; user-select: none; overflow: hidden; }
 .story-pic { position: absolute; inset: 0; background: center / cover no-repeat; }
-.story-pic.go { animation: story-in .35s ease-out, story-push 14s linear forwards; }
+.story-pic.go { animation: story-push 14s linear forwards; }
+.story-pic.go.first { animation: story-in .35s ease-out, story-push 14s linear forwards; }
+.story-pic.story-page { transform-origin: left center; box-shadow: 12px 0 30px rgba(0,0,0,.55); animation: story-page .6s cubic-bezier(.45,.05,.55,.95) forwards; }
+@keyframes story-page { to { transform: perspective(1600px) rotateY(-80deg) translateX(-30%); opacity: .2; box-shadow: 40px 0 60px rgba(0,0,0,.2); } }
 @keyframes story-in { from { opacity: 0; } }
 @keyframes story-push { from { transform: scale(1); } to { transform: scale(1.07); } }
 .story::after { content: ""; position: absolute; inset: auto 0 0; height: 48%; pointer-events: none; background: linear-gradient(transparent, rgba(0,0,0,.72) 40%, rgba(0,0,0,.95)); }
@@ -6522,7 +6525,7 @@ body > #update-status:not(:empty) {
 .story-dots i { width: 8px; height: 8px; border-radius: 50%; background: rgba(243,230,200,.3); }
 .story-dots i.on { background: #e8c37a; }
 .story-skip { position: absolute; z-index: 1; top: 18px; right: 20px; padding: 9px 15px; border: 1px solid rgba(243,230,200,.5); border-radius: 5px; background: rgba(0,0,0,.65); color: #fff1d9; font-family: 'Noto Sans KR', 'Malgun Gothic', 'Apple SD Gothic Neo', sans-serif; font-weight: 700; font-size: clamp(13px, 1vw, 17px); cursor: pointer; }
-@media (prefers-reduced-motion: reduce) { .story-pic.go { animation: story-in .35s ease-out; } }
+@media (prefers-reduced-motion: reduce) { .story-pic.go { animation: none; } .story-pic.go.first { animation: story-in .35s ease-out; } .story-pic.story-page { animation: story-in .35s ease-out reverse forwards; } }
 
 /* 0.169.2: the painted chest glows along its own outline (the old square box-shadow pulse showed as a clipped square), with room above so the glow is never cut. */
 [data-ui="wood"] #end .loot-box {
@@ -7847,3 +7850,6 @@ img { -webkit-user-drag:none; user-select:none; }
 /* 4장 상륙 연출: only the skip button over the landing */
 #hud.cinematic > * { visibility: hidden; pointer-events: none; }
 .landing-skip { position: fixed; z-index: 50; }
+/* 개발자 장 선택: a scrolling dialog over a blurred backdrop could vanish from the screen on some GPUs (still clickable) */
+.game-confirm-overlay:has(.dev-chapter-dialog) { backdrop-filter: none; background: rgba(8,12,14,.88); }
+.dev-chapter-dialog { isolation: isolate; transform: translateZ(0); }
