@@ -797,14 +797,16 @@ export class View {
     it.t += real;
     let cx = 0, cz = 0;
     for (const boat of this.fleet) { // where the fleet is coming in (the camera follows that, not the boats already going)
-      cx += boat.x; cz += boat.z + seaOut(boat, Math.min(1, it.t / boat.sail));
+      cx += boat.x; cz += boat.z + seaOut(boat, this.fleetT < 0 ? 1 : Math.min(1, this.fleetT / boat.sail)); // the boats' own clock
     }
     cx /= this.fleet.length; cz /= this.fleet.length;
     const home = toWorld(b.island.camp), ashore = Math.min(1, Math.max(0, (it.t - it.sail - 0.3) / Math.max(1, it.end - it.sail - 1)));
     const s = ashore * ashore * (3 - 2 * ashore); // from the fleet at sea to the men on the beach
     this.focus.set(cx + (home.x - cx) * s, 0, cz + (home.z - cz) * s); // on the fleet itself, so it sits mid-screen
     this.glideTo = null;
-    this.camera.zoom = Math.max(this.minZoom(), it.zoom * (0.72 + 0.28 * s)); this.camera.updateProjectionMatrix(); // drawn back to take in the fleet, in again on the beach
+    // close in on the boats as they row, drawn back to take in the whole beach as the men come ashore, then the battle's own view
+    const zk = s < 0.6 ? 1.35 + (0.82 - 1.35) * (s / 0.6) : 0.82 + (1 - 0.82) * ((s - 0.6) / 0.4);
+    this.camera.zoom = THREE.MathUtils.clamp(it.zoom * zk, this.minZoom(), 5); this.camera.updateProjectionMatrix();
     if (it.t >= it.end) { // over: the battle takes the field as it stands
       for (const v of this.units.values()) if (it.units.has(v.unit.id)) {
         const u = v.unit; v.sx = u.x; v.sz = u.z; v.last.set(u.x, 0, u.z); v.root.visible = !u.fallen; v.ring.visible = true;

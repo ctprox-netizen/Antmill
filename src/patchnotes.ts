@@ -2,6 +2,9 @@
 export interface PatchNote { v: string; d: string; items: string[] } // d: the day it shipped (KST, YYYY-MM-DD): the notes are tabbed by day
 
 export const PATCH_NOTES: PatchNote[] = [
+  { v: '0.200.3', d: '2026-12-20', items: [
+    '4장 상륙 연출 카메라 변경: 항해 중에는 선단을 가까이 따라가고, 상륙하면서 해안 전체로 줌아웃.',
+  ] },
   { v: '0.200.2', d: '2026-12-20', items: [
     '4장 전장 지형 개선(개발자 모드 전용): 잘린 섬 대신 이어지는 땅, 물결 텍스처 바다와 얕은 해안, 적 진지 뒤쪽 안개, 가장자리에 떠 있던 바위 제거.',
     '4장 상륙 연출 개선: 배마다 다른 속도로 해안 도착, 하선을 마친 배는 뱃머리를 돌려 바다로 퇴장.',
