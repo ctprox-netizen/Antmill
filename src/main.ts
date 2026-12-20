@@ -370,6 +370,7 @@ $('continue').onclick = () => {
 type Hand = 'left' | 'right';
 const handOf = (): Hand => { try { return localStorage.getItem('isles-hand') === 'right' ? 'right' : 'left'; } catch { return 'left'; } };
 document.documentElement.dataset.hand = handOf();
+document.documentElement.dataset.minimap = (() => { try { return localStorage.getItem('isles-minimap') === 'right' ? 'right' : 'left'; } catch { return 'left'; } })(); // 0.197: which corner the battle minimap sits in
 // 소리: four sliders, kept between visits (the music's waits for music)
 for (const r of $('vol-pick').querySelectorAll<HTMLInputElement>('input[data-vol]')) {
   const k = r.dataset.vol as VolumeKey, out = r.nextElementSibling as HTMLOutputElement;
@@ -410,6 +411,12 @@ for (const b of $('hand-pick').querySelectorAll<HTMLElement>('button')) b.onclic
   document.documentElement.dataset.hand = b.dataset.hand!;
   try { localStorage.setItem('isles-hand', b.dataset.hand!); } catch { /* storage blocked: this visit only */ }
   handPick();
+};
+const minimapPick = () => { for (const b of $('minimap-pick').querySelectorAll<HTMLElement>('button')) b.setAttribute('aria-checked', String(b.dataset.side === document.documentElement.dataset.minimap)); };
+for (const b of $('minimap-pick').querySelectorAll<HTMLElement>('button')) b.onclick = () => {
+  document.documentElement.dataset.minimap = b.dataset.side!;
+  try { localStorage.setItem('isles-minimap', b.dataset.side!); } catch { /* this visit only */ }
+  minimapPick();
 };
 const glowPick = () => { for (const b of $('glow-pick').querySelectorAll<HTMLElement>('button')) b.setAttribute('aria-checked', String((b.dataset.glow === 'on') === HIT_GLOW.on)); };
 for (const b of $('glow-pick').querySelectorAll<HTMLElement>('button')) b.onclick = () => {
@@ -521,7 +528,7 @@ addEventListener('keydown', (e) => {
 let settingsPaused = false;
 function openSettings() {
   if (!$('settings').hidden) return;
-  handPick(); glowPick(); winPick(); alwaysConfineInput.checked = alwaysConfine;
+  handPick(); minimapPick(); glowPick(); winPick(); alwaysConfineInput.checked = alwaysConfine;
   renderDeveloperSetting();
   settingsPaused = paused;
   if (fighting) { setPaused(true); releasePointerLock(); held.clear(); }
@@ -1368,6 +1375,7 @@ function heroSkills(h: Hero): Node[] {
   return d ? heroTraits(d, army ? armyMerit(army, h) : meritOf(h)) : [];
 }
 
+let hornedWave = -1, hornedIn: object | null = null; // the wave (and fight) the warning horn last sounded for
 /** Choose by tapping a card, then a confirm button: nothing is taken on the first tap. */
 function confirmPick(cards: HTMLElement[], label: string, done: (i: number) => void) {
   const ok = el('button', { className: 'primary confirm', disabled: true }, label);
@@ -2293,7 +2301,7 @@ function showSpoils() {
   const cardRow = el('div', { className: 'spoils-cards' }, ...cards);
   const confirm = confirmPick(cards, '전리품 챙기기', (i) => {
     const r = offer[i];
-    choose(army, r); if (!army.developerMode) noteRelic(localStorage, r); spoils = false; $('leave').textContent = '떠나기'; keep('map'); toast(`${RELICS[r].name} 획득`); showMap();
+    choose(army, r); if (!army.developerMode) noteRelic(localStorage, r); spoils = false; $('leave').textContent = '떠나기'; keep('map'); toast(`${RELICS[r].name} 획득`); if (nextChapterDue()) { void enterNextChapter(); return; } showMap();
   });
   $('village-hire').replaceChildren(scene, el('div', { className: 'spoils-pick' }, cardRow, confirm));
   $('leave').textContent = '건너뛰기';
@@ -2929,6 +2937,7 @@ function updateHud() {
   const glass = wave.querySelector<HTMLElement>('.glass')!;
   glass.hidden = !left;
   const byCart = b.mode === 'escort' && b.nextWave === Infinity && left > 0; // 호송: the next wave waits on the cart, not the clock
+  if (left && !byCart && !b.hunt && b.phase === 'fight' && secs <= 5 && secs > 0 && (hornedWave !== b.wave || hornedIn !== b)) { hornedWave = b.wave; hornedIn = b; sfx.horn(); } // 0.197: a horn five seconds before each wave
   const cartAt = byCart ? escortWaveAt(b.wave, b.waves.length) : 0, cartNow = byCart ? cartProgress(b) : 0;
   glass.style.setProperty('--p', `${(byCart ? Math.max(0, Math.min(1, (cartAt - cartNow) / (cartAt - escortWaveAt(b.wave - 1, b.waves.length) || 1))) : Math.min(1, secs / BATTLE.waveEvery)) * 100}%`);
   glass.querySelector('b')!.textContent = byCart ? `${Math.round(cartAt * 100)}%` : String(Math.ceil(secs));
@@ -3856,10 +3865,10 @@ function callPrisonerSquad() {
   const n = callPrisoners(battle);
   if (n) { sfx.ui('tab'); toast(`포로 ${n}명 투입`); }
 }
-function toggleHold() {
+function toggleHold(onlyOn = false) { // onlyOn: the H key only ever sets 위치 사수 (a second press keeps it); the button still toggles
   const ids = battle.units.filter((u) => view.selected.has(u.id) && !u.fallen && u.side === 'ally').map((u) => u.id);
   if (!ids.length) { sfx.ui('error'); toast('먼저 아군을 고르세요'); return; }
-  const on = selectedHold() !== true;
+  const on = onlyOn || selectedHold() !== true;
   clearQueue(battle, ids); holdGround(battle, ids, on);
   updateHud();
   toast(on ? `${ids.length}명 위치 사수` : `${ids.length}명 사수 해제`);
@@ -3986,7 +3995,7 @@ addEventListener('keydown', (e) => {
   else if (k === 'q') view.rotate(-1);
   else if (k === 'e') view.rotate(1);
   else if (k === 't') { terrainAidInput.checked = !terrainAidInput.checked; terrainAidInput.onchange?.(e); }
-  else if (k === 'h') toggleHold();
+  else if (k === 'h') toggleHold(true);
   else if (k === 'g') togglePace();
   else if (k === 'r' && !e.ctrlKey && !e.metaKey && !e.altKey) callPrisonerSquad();
   else if (k === 'l' && !lockBtn.hidden) lockBtn.click(); // 마우스 가두기 (전체화면 + 잠금) 켜기/끄기
@@ -4266,6 +4275,7 @@ function tellTactics() {
 let chargeTold = false, throwTold = false; // the general's first charge of a battle gets a word of advice
 document.addEventListener('visibilitychange', () => { if (document.hidden && tracking() && ['map','village','setup','hud'].includes(runScreen)) keep(); });
 let perfBattle: Battle | null = null, perfFrames: number[] = [], perfSim = 0, perfView = 0, perfAt = 0, perfSpikes = 0;
+let idleView = 0;
 function frame(now: number) {
   const collectPerf = fighting && !paused && !document.hidden && (perfEnabled.checked || quality === 'auto');
   if ((!collectPerf && perfBattle !== null) || (collectPerf && perfBattle !== battle)) {
@@ -4335,7 +4345,8 @@ function frame(now: number) {
   }
   // The battle canvas is CSS-hidden during roster setup; render only its visible preview.
   const viewStart = collectPerf ? performance.now() : 0;
-  if (fighting || demo || $('setup').hidden) view.frame(real * (fighting ? scale : demo ? BATTLE.tempo * held : 1), real);
+  if (fighting || demo) { idleView = 0; view.frame(real * (fighting ? scale : BATTLE.tempo * held), real); }
+  else if ($('setup').hidden && (idleView += real) >= 1 / 12) { view.frame(idleView, idleView); idleView = 0; } // 0.197: behind the result, spoils and map screens the field only idles: a dozen frames a second, not sixty (the boss's spoils stuttered)
   if (collectPerf && frameMs > 0 && frameMs < 1000) {
     perfFrames.push(frameMs); perfSim += simMs; perfView += performance.now() - viewStart;
     if (frameMs > 50) perfSpikes++;
