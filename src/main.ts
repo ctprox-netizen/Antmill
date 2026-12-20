@@ -2918,7 +2918,26 @@ $('start').onclick = () => {
   setPaused(false);
   select([]);
   renderCards();
+  if (battle.island.coastAssault) landingIntro(battle);
 };
+
+/** 4장 상륙: the fleet sails in and each 부대 comes ashore before the fight starts. The battle waits, the HUD steps aside;
+ *  a button (or Esc) skips it. */
+let landingPlaying = false;
+function landingIntro(b: Battle) {
+  landingPlaying = true;
+  setPaused(true);
+  $('hud').classList.add('cinematic');
+  const skip = document.createElement('button'); skip.type = 'button'; skip.className = 'story-skip landing-skip'; skip.textContent = 'ESC 건너뛰기';
+  skip.onclick = () => view.skipLanding();
+  document.body.append(skip);
+  void view.playLanding().then(() => {
+    skip.remove();
+    $('hud').classList.remove('cinematic');
+    landingPlaying = false;
+    if (battle === b && fighting) setPaused(false);
+  });
+}
 
 // ---------- battle HUD: a card for each hero and each 부대, select all, how many are selected ----------
 /** Who a card stands for: a hero by id (#7), or every soldier of one squad (q2). */
@@ -3063,6 +3082,7 @@ const muteAll = $<HTMLInputElement>('mute-all');
 muteAll.checked = sfx.muted;
 muteAll.onchange = () => { if (muteAll.checked !== sfx.muted) { sfx.toggle(); muteLabel(); } };
 function setPaused(p: boolean) {
+  if (landingPlaying && !p) return; // 상륙 연출 중: the fight starts once everyone is ashore
   paused = p;
   $('pause').classList.toggle('on', p);
   $('pause').setAttribute('aria-label', p ? '이어하기' : '일시정지');

@@ -7841,3 +7841,6 @@ img { -webkit-user-drag:none; user-select:none; }
 #map #route.route .place.been:not(.here) { opacity: .62; }
 #map #route.route .place.been:not(.here) .map-art { filter: grayscale(.45) sepia(.25); }
 @media (prefers-reduced-motion: reduce) { #map .route .army-pawn .pawn-body, #map #route.route .place.here .here-pulse, #map #route.route .place.open .node-rim { animation: none; } }
+/* 4장 상륙 연출: only the skip button over the landing */
+#hud.cinematic > * { visibility: hidden; pointer-events: none; }
+.landing-skip { position: fixed; z-index: 50; }

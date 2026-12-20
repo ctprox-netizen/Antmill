@@ -83,6 +83,10 @@ export class View {
   private units = new Map<number, UnitView>();
   private flora: Flora | null = null;
   /** 북방: each landing's longship, out of sight until its first band sails in (t: seconds into sailing in, or -1). */
+  /** 4장 상륙: one boat per 부대, beached below the landing; playLanding() sails them in from the open sea first. */
+  private fleet: { g: THREE.Group; squad: number; x: number; z: number; bow: number; from: number; delay: number }[] = [];
+  private intro: { t: number; sail: number; units: Map<number, { at: number; walk: number; x: number; z: number; boat: number }>; end: number; done: () => void } | null = null;
+  private dist = 40; private distTarget = 40;
   private ships: { g: THREE.Group; x: number; z: number; dx: number; dz: number; hx: number; hz: number; gx: number; gz: number; S: number; t: number; sail: number }[] = [];
   private seals: { fill: THREE.Mesh; rim: THREE.Mesh; done: boolean }[] = []; // 무덤 봉인: a gold disc fills each grave as it is shut
   private ground: THREE.Object3D | null = null;
@@ -285,6 +289,8 @@ export class View {
 
   show(b: Battle) {
     this.b = b;
+    if (this.intro) { const done = this.intro.done; this.intro = null; done(); } // a new field: the old landing is over
+    this.fleet = []; this.dist = this.distTarget = 40;
     const haze=b.realm==='south'?DESERT_HAZE:HAZE;
     this.scene.background=haze;
     if(this.scene.fog instanceof THREE.Fog)this.scene.fog.color.copy(haze);
@@ -563,9 +569,17 @@ export class View {
       this.world.add(g);
       this.ships.push({ g, x: at.x, z: at.z, dx: at.dx, dz: at.dz, hx: at.hx, hz: at.hz, gx: at.gx, gz: at.gz, S: at.S, t: -1, sail: 0 });
     }
-    if (b.island.coastAssault) {
-      const beach=[...b.island.tiles.values()].filter(t=>t.r===10 && Math.abs(t.q+t.r/2)<=5);
-      for(const t of beach.filter(t=>Math.abs(t.q+t.r/2)===4 || t.q+t.r/2===0)) { const g=longship(b.island,t,'north'); const p=toWorld(t); g.position.set(p.x,SEA_Y,p.z+3.9); g.rotation.y=0; this.world.add(g); }
+    if (b.island.coastAssault) { // 상륙: a boat for each 부대 run up on the beach below the landing, side by side
+      const home = toWorld(b.island.camp), squads = [...new Set(b.units.filter((u) => u.side === 'ally').map((u) => u.squad ?? 1))].sort((x, y) => x - y);
+      let shore = home.z; // the water's edge straight out to sea from the landing
+      while (shore < home.z + 12 && groundAt(b.island, home.x, shore) > SEA_Y) shore += 0.25;
+      const gap = 2.7;
+      squads.forEach((squad, i) => {
+        const g = longship(b.island, b.island.camp, 'north'), S = 1.25, x = home.x + (i - (squads.length - 1) / 2) * gap, z = shore + 1.15 * S - 0.25;
+        g.scale.setScalar(S); g.position.set(x, SEA_Y, z); g.rotation.y = 0; // bow on to the beach
+        this.world.add(g);
+        this.fleet.push({ g, squad, x, z, bow: z - 1.2 * S, from: 34 + (i % 2) * 3, delay: Math.abs(i - (squads.length - 1) / 2) * 0.45 });
+      });
     }
     // the island mirrored in a still, hazy sea: a flipped copy of the land below the water line, seen through it
     const above = [new THREE.Plane(new THREE.Vector3(0, 1, 0), -SEA_Y + 0.03)], below = [new THREE.Plane(new THREE.Vector3(0, -1, 0), SEA_Y - 0.03)];
@@ -696,11 +710,81 @@ export class View {
     this.stopCool = t + HITSTOP.gap;
   }
 
+  /** 4장 상륙 연출: the fleet sails in from the open sea with the camera following it, runs up on the beach, and each 부대
+   *  climbs down from its own boat one man at a time and walks up to where it stands. Drawing only: the battle waits (the
+   *  caller holds it paused) and every man ends where the battle already put him. Resolves when it is over or skipped. */
+  playLanding(): Promise<void> {
+    const b = this.b;
+    if (!b || !this.fleet.length) return Promise.resolve();
+    const units = new Map<number, { at: number; walk: number; x: number; z: number; boat: number }>();
+    const SAIL = 7, STEP = 0.42, PACE = 1.9;
+    let end = 0;
+    this.fleet.forEach((boat, i) => {
+      const crew = b.units.filter((u) => u.side === 'ally' && !u.fallen && (u.squad ?? 1) === boat.squad)
+        .sort((x, y) => Math.hypot(x.x - boat.x, x.z - boat.bow) - Math.hypot(y.x - boat.x, y.z - boat.bow)); // the nearest stand first: nobody walks through the line
+      crew.forEach((u, j) => {
+        const x = boat.x + ((j % 3) - 1) * 0.25, z = boat.bow, at = boat.delay + SAIL + 0.5 + j * STEP, walk = Math.hypot(u.x - x, u.z - z) / PACE;
+        units.set(u.id, { at, walk, x, z, boat: i });
+        end = Math.max(end, at + walk);
+      });
+    });
+    this.distTarget = 27;
+    return new Promise((done) => { this.intro = { t: 0, sail: SAIL, units, end: end + 0.7, done }; });
+  }
+  /** Skip the landing: every boat beached, every man where he stands. */
+  skipLanding() { if (this.intro) this.intro.t = this.intro.end; }
+  get landingPlaying() { return !!this.intro; }
+
+  /** Where the landing has got to: boats in from the sea, the camera on the fleet and then on the men coming ashore. */
+  private landingFrame(real: number) {
+    const it = this.intro!, b = this.b!;
+    it.t += real;
+    let cx = 0, cz = 0;
+    for (const boat of this.fleet) {
+      const k = Math.min(1, Math.max(0, (it.t - boat.delay) / it.sail)), out = boat.from * (1 - k) ** 2;
+      boat.g.position.set(boat.x, SEA_Y + (k < 1 ? Math.sin(this.clock * 1.7 + boat.x) * 0.04 : 0), boat.z + out);
+      boat.g.rotation.z = k < 1 ? Math.sin(this.clock * 1.3 + boat.x) * 0.04 : 0; // rolling on the swell till it grounds
+      cx += boat.g.position.x; cz += boat.g.position.z;
+    }
+    cx /= this.fleet.length; cz /= this.fleet.length;
+    const home = toWorld(b.island.camp), ashore = Math.min(1, Math.max(0, (it.t - it.sail - 0.3) / Math.max(1, it.end - it.sail - 1)));
+    const s = ashore * ashore * (3 - 2 * ashore); // from the fleet at sea to the men on the beach
+    this.focus.set(cx + (home.x - cx) * s, 0, cz - 3 + (home.z - cz + 3) * s);
+    this.glideTo = null;
+    if (it.t >= it.end) { // over: the battle takes the field as it stands
+      for (const boat of this.fleet) { boat.g.position.set(boat.x, SEA_Y, boat.z); boat.g.rotation.z = 0; }
+      for (const v of this.units.values()) if (it.units.has(v.unit.id)) {
+        const u = v.unit; v.sx = u.x; v.sz = u.z; v.last.set(u.x, 0, u.z); v.root.visible = !u.fallen; v.ring.visible = true;
+        v.y = groundAt(b.island, u.x, u.z); v.root.position.set(u.x, v.y, u.z); v.root.rotation.y = u.facing;
+      }
+      this.focus.set(home.x, 0, home.z);
+      this.distTarget = 40;
+      const done = it.done; this.intro = null; done();
+    }
+  }
+  /** One man in the landing: aboard (unseen), down off the prow and up the beach at a walk, then standing in his place. */
+  private landingUnit(v: UnitView, real: number) {
+    const it = this.intro!, u = v.unit, plan = it.units.get(u.id), b = this.b!;
+    if (!plan) return false;
+    const k = (it.t - plan.at) / Math.max(0.1, plan.walk);
+    v.root.visible = k >= 0; v.ring.visible = k >= 1;
+    if (k < 0) return true;
+    const f = Math.min(1, k), x = plan.x + (u.x - plan.x) * f, z = plan.z + (u.z - plan.z) * f;
+    v.sx = x; v.sz = z; v.last.set(x, 0, z);
+    v.y = Math.max(groundAt(b.island, x, z), SEA_Y - 0.25 + 0.25 * f); // down into the shallows off the bow, then up the sand
+    v.root.position.set(x, v.y, z);
+    if (k < 1) v.root.rotation.y = Math.atan2(u.x - plan.x, u.z - plan.z);
+    else v.root.rotation.y += Math.atan2(Math.sin(u.facing - v.root.rotation.y), Math.cos(u.facing - v.root.rotation.y)) * Math.min(1, real * 4);
+    v.fig.update(real, k < 1);
+    return true;
+  }
+
   frame(dt: number, real = dt) {
     this.clock += real;
     const b = this.b;
     if (!b) return;
     for (const e of b.events.splice(0)) this.onEvent(e);
+    if (this.intro) this.landingFrame(real);
     for (const sh of this.ships) if (sh.t >= 0) { // 상륙: in from beyond the screen, slowing as it runs up on the beach
       sh.t += dt;
       const k = Math.min(1, sh.t / sh.sail), out = RAID.sailFrom * (1 - k) ** 2; // distance still to go
@@ -781,6 +865,7 @@ export class View {
     for (const u of b.units) {
       let v = this.units.get(u.id);
       if (!v) { v = this.makeUnit(u); this.units.set(u.id, v); }
+      if (this.intro && this.landingUnit(v, real)) continue;
       if (u.fallen) {
         if (!v.root.visible) continue; // gone from the field: nothing left to move or draw
         if (v.sea) { this.overboard(v, dt); continue; }
@@ -995,8 +1080,9 @@ export class View {
       else { this.focus.lerp(this.glideTo, Math.min(1, real * 9)); if (this.focus.distanceTo(this.glideTo) < 0.02) { this.focus.copy(this.glideTo); this.glideTo = null; } }
     }
     this.yaw += (this.yawTarget - this.yaw) * Math.min(1, real * 8);
+    this.dist += (this.distTarget - this.dist) * Math.min(1, real * 1.5);
     const pitch = 0.6;
-    const offset = new THREE.Vector3(Math.sin(this.yaw) * Math.cos(pitch), Math.sin(pitch), Math.cos(this.yaw) * Math.cos(pitch)).multiplyScalar(40);
+    const offset = new THREE.Vector3(Math.sin(this.yaw) * Math.cos(pitch), Math.sin(pitch), Math.cos(this.yaw) * Math.cos(pitch)).multiplyScalar(this.dist);
     this.camera.position.copy(this.focus).add(offset);
     if (this.shake > 0.002) { // a heavy blow jolts the camera, briefly
       this.camera.position.x += (Math.random() - 0.5) * this.shake;
