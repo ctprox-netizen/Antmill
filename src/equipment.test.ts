@@ -71,12 +71,12 @@ test('equipment reward chance is exactly one roll: elite 55%, ordinary 16%, boss
 });
 
 
-test('generated village shops have three finite offers within the unlocked tier', () => {
+test('generated village shops have ROUTE.villageWares (2) finite offers within the unlocked tier', () => {
  const route=makeRoute(816,1);
  assert.ok(route.rows[ROUTE.restRows[1]].some(place=>place.type==='village'));
  route.rows.forEach((row,index)=>row.filter(place=>place.type==='village').forEach(place=>{
-  assert.equal(place.equipmentWares?.length,3);
-  assert.equal(new Set(place.equipmentWares).size,3);
+  assert.equal(place.equipmentWares?.length,ROUTE.villageWares);
+  assert.equal(new Set(place.equipmentWares).size,ROUTE.villageWares);
   for(const id of place.equipmentWares??[]) assert.ok(EQUIPMENT[id].tier<=equipmentTierForRow(index));
  }));
 });
