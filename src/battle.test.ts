@@ -1244,6 +1244,27 @@ test('goal islands: graves are shut by standing on them, the marked shamans hunt
   for (const g in tally) assert.ok(tally[g] >= 3, `${g}: won ${tally[g]}/6`);
 });
 
+test('거점 사수: a horse archer shoots at the chapel from range, and strikes it only up close', () => {
+  const army = veteranArmy('coast', 3);
+  const b = startBattle(makeIsland(3), army, 3, false, false, 'hold');
+  for (const u of b.units) if (u.side === 'ally' && !u.hero) { u.hp = 0; u.fallen = true; }
+  for (const u of b.units) if (u.hero) u.hp = u.maxHp = 1e6, u.post = { x: u.x, z: u.z };
+  const riders: Unit[] = [];
+  b.shrine!.hp = 1e6;
+  let shots = 0;
+  for (let i = 0; i < 1200; i++) {
+    for (const u of b.units) if (riders.length < 3 && u.side === 'enemy' && !u.gen && !riders.includes(u)) { u.kind = 'wolfHorseBow'; u.arrows = UNITS.wolfHorseBow.quiver; riders.push(u); }
+    step(b, 0.05);
+    for (const e of b.events) if (e.type === 'shrine' && riders.some((r) => r.id === e.by)) {
+      const r = riders.find((x) => x.id === e.by)!, d = Math.hypot(r.x - b.shrine!.x, r.z - b.shrine!.z);
+      if (e.ranged) shots++;
+      else assert.ok(d <= GOAL.shrineReach + 0.01, `a melee blow on the chapel only from beside it (${d.toFixed(2)})`);
+    }
+    b.events.length = 0;
+  }
+  assert.ok(shots > 0, 'arrows loosed at the chapel');
+});
+
 test('거점 사수: the dead go for the chapel, and losing it loses the island', () => {
   const army = veteranArmy('coast', 3);
   const b = startBattle(makeIsland(3), army, 3, false, false, 'hold');

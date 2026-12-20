@@ -826,10 +826,10 @@ export const FIELD_LIST = Object.keys(FIELDS) as Field[];
 /** 세력별 지형 비중: each realm's battles lean toward the ground of its concept (the dead and the north keep an even draw). */
 export const REALM_FIELDS: Partial<Record<Realm, Partial<Record<Field, number>>>> = {
   south: { pass: 3, openfield: 2, plain: 2, coast: 2, meadow: 1, forest: 1, marsh: 0.5, town: 1 }, // 협곡·사막 평원·바위 언덕
-  west: { plain: 3, meadow: 2, town: 2, forest: 1, marsh: 1.5, coast: 1, pass: 1, openfield: 1 }, // 잿빛 평원과 성읍
+  west: { plain: 3, meadow: 2, town: 2, forest: 1, marsh: 1, coast: 1.5, pass: 1.5, openfield: 0.5 }, // 잿빛 평원과 성읍
   white: { pass: 3, coast: 3, forest: 2, meadow: 1, town: 1, plain: 0.5, marsh: 0.5, openfield: 0 }, // 산길·바위 산록·침엽수림
-  lion: { plain: 2, meadow: 2, town: 2, forest: 2, marsh: 1, coast: 1, pass: 0.5, openfield: 0.5 }, // 왕령의 들판·성읍·숲
-  wolf: { openfield: 2, meadow: 3, plain: 2, marsh: 1, forest: 1, coast: 1, pass: 1, town: 0.5 }, // 구릉 초원·강가
+  lion: { plain: 2, meadow: 2, town: 2, forest: 2, marsh: 0.5, coast: 1.5, pass: 1, openfield: 0.3 }, // 왕령의 들판·성읍·숲
+  wolf: { openfield: 1, meadow: 3, plain: 2, marsh: 0.5, forest: 1.5, coast: 1.5, pass: 1.5, town: 0.5 }, // 구릉 초원·강가
 };
 export const fieldFor = (realm: Realm, roll: number): Field => {
   const w = REALM_FIELDS[realm];
@@ -986,7 +986,7 @@ export const MODE = {
   cartBlock: 1.4, // ...and stops while one of the foe stands this close
   cartRadius: 0.5, // ...and it is solid: bodies go round it, never through
   escortSpan: 0.9, // ...after the first, each wave rises once the cart has rolled its share of this much of the road (3 waves: at 30% and 60%)
-  guardRing: 1.9, bowRing: 1.1, guardGap: 0.9, stakeRing: 3.3, stakeRadius: 0.45, gatePost: 0.68, postRadius: 0.2, laneClear: 0.6, // 진지 돌파: palisade sections this far out from the banner, each this solid
+  guardRing: 2.2, bowRing: 1.25, guardGap: 1.35, ringStep: 0.8, stakeGap: 1.3, stakeMax: 5.4, stakeRing: 3.3, stakeRadius: 0.45, gatePost: 0.68, postRadius: 0.2, laneClear: 0.6, // 진지 돌파: palisade sections this far out from the banner, each this solid
   crateRing: 3.05, crateRadius: 0.3, // ...and stores piled about it
 };
 

@@ -615,6 +615,29 @@ export class View {
   get finisherScale() { return this.finisher && this.finisher.t < 2.5 ? 0.22 : 1; }
 
   /** A short, one-shot close-up on the killing blow that ends the battle. */
+  /** An arrow, bolt, stone or javelin off a shooter toward a point (a unit, or the chapel's wall). */
+  private loose(b: Battle, v: UnitView, to: THREE.Vector3, targetId: number, fire: boolean, finisherCandidate: boolean) {
+    const kind = v.unit.kind, sling = kind === 'slinger' || kind === 'stoneSlinger';
+    // what flies: a stone from a sling, a turning axe, a long javelin, else an arrow or bolt
+    const mesh = sling
+      ? new THREE.Mesh(new THREE.DodecahedronGeometry(kind === 'stoneSlinger' ? 0.085 : 0.065), new THREE.MeshLambertMaterial({ color: '#8f8676', flatShading: true }))
+      : kind === 'axethrower'
+        ? new THREE.Mesh(new THREE.BoxGeometry(0.03, 0.2, 0.16), new THREE.MeshLambertMaterial({ color: '#6e6a63', flatShading: true }))
+        : new THREE.Mesh(new THREE.CylinderGeometry(0.02, 0.02, kind === 'javelineer' ? 0.7 : 0.4, 4).rotateX(Math.PI / 2), new THREE.MeshBasicMaterial({ color: kind === 'shaman' ? '#7cf0b0' : fire ? '#ff8a2a' : '#3b2a1a' }));
+    if (sling || kind === 'axethrower') mesh.userData.spin = sling ? 9 : 16;
+    const from = v.root.position.clone().setY(v.y + 0.5);
+    // a bolt or a throw flies nearly flat; an arrow is loosed high and drops in; either way it clears the ground between
+    const d = Math.hypot(to.x - from.x, to.z - from.z), crossbow = CROSSBOW_SHOTS.has(kind), flat = crossbow || DIRECT_FIRE.has(v.unit.kind);
+    let arc = crossbow ? 0 : flat ? 0.05 + 0.02 * d : Math.min(2.4, 0.3 + 0.2 * d);
+    for (let i = 1; !crossbow && i < 12; i++) {
+      const k = i / 12, gx = from.x + (to.x - from.x) * k, gz = from.z + (to.z - from.z) * k;
+      const need = groundAt(b.island, gx, gz) + 0.2 - (from.y + (to.y - from.y) * k);
+      if (need > 0) arc = Math.max(arc, need / (4 * k * (1 - k)));
+    }
+    mesh.position.copy(from);
+    this.scene.add(mesh);
+    this.bolts.push({ mesh, from, to, t: 0, arc, dur: crossbow ? .10 + d*.012 : (flat ? 0.2 : 0.3) + d * (flat ? 0.015 : 0.03), shooterId: v.unit.id, targetId, finisherCandidate });
+  }
   playFinisher(byId: number, targetId: number) {
     if (this.finisher) return;
     const by = this.units.get(byId), target = this.units.get(targetId);
@@ -1338,28 +1361,7 @@ export class View {
         v?.fig.shoot(true);
         this.combatSound(v?.unit, b.units.find((u) => u.id === e.target), true, false, false);
         const t = b.units.find((u) => u.id === e.target);
-        if (v && t) {
-          const kind = v.unit.kind, sling = kind === 'slinger' || kind === 'stoneSlinger';
-          // what flies: a stone from a sling, a turning axe, a long javelin, else an arrow or bolt
-          const mesh = sling
-            ? new THREE.Mesh(new THREE.DodecahedronGeometry(kind === 'stoneSlinger' ? 0.085 : 0.065), new THREE.MeshLambertMaterial({ color: '#8f8676', flatShading: true }))
-            : kind === 'axethrower'
-              ? new THREE.Mesh(new THREE.BoxGeometry(0.03, 0.2, 0.16), new THREE.MeshLambertMaterial({ color: '#6e6a63', flatShading: true }))
-              : new THREE.Mesh(new THREE.CylinderGeometry(0.02, 0.02, kind === 'javelineer' ? 0.7 : 0.4, 4).rotateX(Math.PI / 2), new THREE.MeshBasicMaterial({ color: kind === 'shaman' ? '#7cf0b0' : e.fire ? '#ff8a2a' : '#3b2a1a' }));
-          if (sling || kind === 'axethrower') mesh.userData.spin = sling ? 9 : 16;
-          const from = v.root.position.clone().setY(v.y + 0.5), to = new THREE.Vector3(t.x, (this.units.get(t.id)?.y ?? groundAt(b.island, t.x, t.z)) + 0.4, t.z);
-          // a bolt or a throw flies nearly flat; an arrow is loosed high and drops in; either way it clears the ground between
-          const d = Math.hypot(to.x - from.x, to.z - from.z), crossbow = CROSSBOW_SHOTS.has(kind), flat = crossbow || DIRECT_FIRE.has(v.unit.kind);
-          let arc = crossbow ? 0 : flat ? 0.05 + 0.02 * d : Math.min(2.4, 0.3 + 0.2 * d);
-          for (let i = 1; !crossbow && i < 12; i++) {
-            const k = i / 12, gx = from.x + (to.x - from.x) * k, gz = from.z + (to.z - from.z) * k;
-            const need = groundAt(b.island, gx, gz) + 0.2 - (from.y + (to.y - from.y) * k);
-            if (need > 0) arc = Math.max(arc, need / (4 * k * (1 - k)));
-          }
-          mesh.position.copy(from);
-          this.scene.add(mesh);
-          this.bolts.push({ mesh, from, to, t: 0, arc, dur: crossbow ? .10 + d*.012 : (flat ? 0.2 : 0.3) + d * (flat ? 0.015 : 0.03), shooterId: e.id, targetId: e.target, finisherCandidate: !!e.finisherCandidate });
-        }
+        if (v && t) this.loose(b, v, new THREE.Vector3(t.x, (this.units.get(t.id)?.y ?? groundAt(b.island, t.x, t.z)) + 0.4, t.z), e.target, !!e.fire, !!e.finisherCandidate);
         break;
       }
       case 'hit': {
@@ -1442,7 +1444,14 @@ export class View {
       }
       case 'shrine': { // a blow on the chapel: dust off its wall
         const by = b.units.find((u) => u.id === e.by), sh = b.shrine;
-        if (by) this.units.get(by.id)?.fig.attack(true);
+        const bv = by ? this.units.get(by.id) : undefined;
+        if (bv && e.ranged) { // a bow or crossbow shoots at the chapel; only a blade walks up and strikes it
+          if (hasSwordSwap(bv.unit.kind)) bv.fig.setCitadelWeapon(0);
+          bv.fig.shoot(true);
+          if (sh) this.loose(b, bv, new THREE.Vector3(sh.x, groundAt(b.island, sh.x, sh.z) + 0.5, sh.z), -1, false, false);
+          break;
+        }
+        bv?.fig.attack(true);
         if (sh && by) {
           const y = groundAt(b.island, sh.x, sh.z), d = new THREE.Vector3(by.x - sh.x, 0, by.z - sh.z).normalize();
           this.burst(new THREE.Vector3(sh.x, y + 0.5, sh.z).addScaledVector(d, 0.45), '#cdbf9a', 4, 1.4, d, 0.07, 0.4, y);

@@ -180,7 +180,7 @@ export type BattleEvent =
   | { type: 'land'; grave: number; sail: number } // 북방: a boat sails in to this landing (sail: seconds; 0: it is already there)
   | { type: 'warcry'; id: number } // 북방: a band's square breaks into a charge
   | { type: 'sealed'; grave: number } // 무덤 봉인: a grave is shut
-  | { type: 'shrine'; by: number } // 거점 사수: the dead strike the chapel
+  | { type: 'shrine'; by: number; ranged?: boolean } // 거점 사수: the dead strike the chapel (ranged: an arrow or bolt loosed at it)
   | { type: 'hut'; by: number; hut: number; burnt: boolean } // a blow on a hut; burnt when it falls
   | { type: 'end'; won: boolean };
 
@@ -608,13 +608,22 @@ function setMode(b: Battle, mode: BattleMode) {
     const units = all.map(({ k, tier }) => { const u = addUnit(b, 'enemy', k, fort, false, 0, foePower(k, tier) * FOES.might); u.tier = tier; return u; });
     const chief = units.length >= 2 ? units.reduce((a, u) => (u.tier * 1e3 + u.maxHp > a.tier * 1e3 + a.maxHp ? u : a)) : null;
     if (chief) chief.leader = true;
-    // rings round the flag: blades on the outer ones, bows within; each ring takes as many as stand a pace apart
-    const rings = [{ r: MODE.guardRing, bow: false }, { r: MODE.guardRing + 0.45, bow: false }, { r: MODE.bowRing, bow: true }, { r: MODE.bowRing * 0.5, bow: true }]
-      .map((g) => ({ ...g, cap: Math.max(1, Math.floor((2 * Math.PI * g.r) / MODE.guardGap)), who: [] as Unit[] }));
-    const fill = (list: Unit[], order: typeof rings) => { for (const u of list) { const g = order.find((x) => x.who.length < x.cap) ?? order[0]; g.who.push(u); } };
+    // rings round the flag, as many as the host needs: bows on the inner ones, blades outside them, each ring a pace and more apart
+    // (a big host makes a big camp: the rings, the palisade and the stores all stand further out)
     const rest = units.filter((u) => u !== chief);
-    fill(rest.filter((u) => !UNITS[u.kind].ranged), [rings[0], rings[1], rings[2], rings[3]]);
-    fill(rest.filter((u) => UNITS[u.kind].ranged), [rings[2], rings[3], rings[0], rings[1]]);
+    const bows = rest.filter((u) => UNITS[u.kind].ranged), blades = rest.filter((u) => !UNITS[u.kind].ranged);
+    const ringsFor = (list: Unit[], start: number) => {
+      const out: { r: number; who: Unit[] }[] = [];
+      for (let r = start, i = 0; i < list.length; r += MODE.ringStep) {
+        const cap = Math.max(1, Math.floor((2 * Math.PI * r) / MODE.guardGap));
+        out.push({ r, who: list.slice(i, i + cap) }); i += cap;
+      }
+      return out;
+    };
+    const bowRings = ringsFor(bows, MODE.bowRing);
+    const rings = [...bowRings, ...ringsFor(blades, Math.max(MODE.guardRing, (bowRings.at(-1)?.r ?? 0) + MODE.ringStep))];
+    const outer = rings.reduce((m, g) => Math.max(m, g.r), MODE.guardRing);
+    const stakeRing = Math.min(MODE.stakeMax, Math.max(MODE.stakeRing, outer + MODE.stakeGap)), crateRing = stakeRing - (MODE.stakeRing - MODE.crateRing);
     rings.forEach((g, gi) => g.who.forEach((u, i) => {
       const a = front0 + (2 * Math.PI * (i + (gi % 2) * 0.5)) / g.who.length; // evenly all round, one facing the camp; the next ring between them
       let r = g.r;
@@ -638,25 +647,32 @@ function setMode(b: Battle, mode: BattleMode) {
     screens.slice(0, Math.floor(foot.length / 3)).forEach(u => u.guardRole = 'screen');
     // the position dressed: palisade sections in an arc across the front, an open gate in the middle (only its two posts are solid), corners at the ends, stores piled at the sides
     b.props = [];
-    const at = (deg: number, r = MODE.stakeRing) => { const a = front0 + (deg * Math.PI) / 180; return { a, x: f.x + Math.cos(a) * r, z: f.z + Math.sin(a) * r }; };
+    const at = (deg: number, r = stakeRing) => { const a = front0 + (deg * Math.PI) / 180; return { a, x: f.x + Math.cos(a) * r, z: f.z + Math.sin(a) * r }; };
     // the gate looks down the way up: toward the nearest ramp that climbs onto the hilltop (straight at the camp when there is none)
     const ways = [...b.island.tiles.values()].filter((t) => t.ramp >= 0 && t.h === fort.h - 1 && dist(t, fort) <= 4).map(toWorld);
     const way = ways.sort((p, q) => Math.hypot(p.x - f.x, p.z - f.z) - Math.hypot(q.x - f.x, q.z - f.z))[0];
-    let gr = MODE.stakeRing, ga = 0;
-    if (way) { ga = ((Math.atan2(way.z - f.z, way.x - f.x) - front0) * 180) / Math.PI; gr = Math.min(MODE.stakeRing, Math.hypot(way.x - f.x, way.z - f.z) - 1.7); }
+    let gr = stakeRing, ga = 0;
+    if (way) { ga = ((Math.atan2(way.z - f.z, way.x - f.x) - front0) * 180) / Math.PI; gr = Math.min(stakeRing, Math.hypot(way.x - f.x, way.z - f.z) - 1.7); }
     const g = at(ga, gr), tx = -Math.sin(g.a), tz = Math.cos(g.a);
     const gateFits = flat(g.x, g.z) && [-1, 1].every((s) => flat(g.x + tx * s * MODE.gatePost, g.z + tz * s * MODE.gatePost) && lane(g.x + tx * s * MODE.gatePost, g.z + tz * s * MODE.gatePost, MODE.postRadius + 0.3 - MODE.laneClear));
     if (gateFits) {
       b.props.push({ x: g.x, z: g.z, r: 0, kind: 'gate', turn: -g.a });
       for (const s of [-1, 1]) b.props.push({ x: g.x + tx * s * MODE.gatePost, z: g.z + tz * s * MODE.gatePost, r: MODE.postRadius, kind: 'post', turn: 0 });
     }
-    for (const deg of [-90, -62, -36, 36, 62, 90]) {
+    // palisade sections a section's width apart whatever the camp's size; a big camp's wall reaches further round its sides
+    const span = 90 + (stakeRing > MODE.stakeRing + 0.3 ? 25 : 0), first = 36 * MODE.stakeRing / stakeRing, stepDeg = 27 * MODE.stakeRing / stakeRing;
+    const sections: number[] = [];
+    for (let d = first; d < span - stepDeg * 0.5; d += stepDeg) sections.push(d);
+    sections.push(span);
+    for (const deg of sections.flatMap((d) => [-d, d])) {
       const { a, x, z } = at(ga + deg);
-      if (level(x, z) && lane(x, z, MODE.stakeRadius)) b.props.push({ x, z, r: MODE.stakeRadius, kind: Math.abs(deg) === 90 ? 'corner' : 'stakes', turn: -a });
+      if (level(x, z) && lane(x, z, MODE.stakeRadius)) b.props.push({ x, z, r: MODE.stakeRadius, kind: Math.abs(deg) === span ? 'corner' : 'stakes', turn: -a });
     }
-    [[122, 'crate'], [-122, 'barrel'], [152, 'crate'], [-152, 'crate'], [180, 'barrel']].forEach(([deg, kind], i) => {
-      const a = front0 + (((deg as number) + ga) * Math.PI) / 180, x = f.x + Math.cos(a) * MODE.crateRing, z = f.z + Math.sin(a) * MODE.crateRing;
-      if (level(x, z) && lane(x, z, MODE.crateRadius)) b.props!.push({ x, z, r: MODE.crateRadius, kind: kind as 'crate' | 'barrel', turn: i * 0.7 });
+    const stores: [number, 'crate' | 'barrel'][] = [[122 + span - 90, 'crate'], [-122 - span + 90, 'barrel'], [152, 'crate'], [-152, 'crate'], [180, 'barrel']];
+    if (rest.length > 16) stores.push([137 + (span - 90) / 2, 'barrel'], [-137 - (span - 90) / 2, 'crate'], [166, 'crate'], [-166, 'barrel']);
+    stores.forEach(([deg, kind], i) => {
+      const a = front0 + ((deg + ga) * Math.PI) / 180, x = f.x + Math.cos(a) * crateRing, z = f.z + Math.sin(a) * crateRing;
+      if (level(x, z) && lane(x, z, MODE.crateRadius)) b.props!.push({ x, z, r: MODE.crateRadius, kind, turn: i * 0.7 });
     });
     b.wave = b.waves.length;
   }
@@ -1000,11 +1016,11 @@ function bandMarch(b: Battle, u: Unit, dt: number): boolean {
   // from its formation only when it can actually strike; strike() releases that band.
   if (disciplined && u.cd <= 0) {
     const sh = b.shrine;
-    if (sh && d2(u, sh) <= Math.max(GOAL.shrineReach, UNITS[u.kind].range ?? 0)) {
+    if (sh && d2(u, sh) <= shrineReachOf(u)) {
       u.cd = UNITS[u.kind].cooldown;
       sh.hp = Math.max(0, sh.hp - UNITS[u.kind].dmg * u.power);
       u.facing = Math.atan2(sh.x-u.x, sh.z-u.z);
-      b.events.push({ type: 'shrine', by: u.id });
+      b.events.push(shrineBlow(u));
       breakBand(b, u.band!); return true;
     }
     const target = b.units.filter((a) => alive(a) && a.side === 'ally' && inReach(u, a, b)).sort((a, c) => d2(u, a) - d2(u, c))[0];
@@ -2096,13 +2112,13 @@ function act(b: Battle, u: Unit, dt: number) {
   // 거점 사수: the dead go for the chapel, turning only on the living that stand close
   if (b.shrine && u.side === 'enemy' && !u.gen && u.kind !== 'shaman' && u.think <= 0) { u.think = 0.3; look(b, u); }
   if (b.shrine && u.side === 'enemy' && !u.gen && u.kind !== 'shaman' && !(u.foe && alive(u.foe) && d2(u, u.foe) <= GOAL.shrineGuard)) {
-    const sh = b.shrine, reach = Math.max(GOAL.shrineReach, UNITS[u.kind].range ?? 0);
+    const sh = b.shrine, reach = shrineReachOf(u);
     if (d2(u, sh) > reach) { u.foe = null; return moveTo(b, u, sh, dt); }
-    if (u.cd <= 0) {
+    if (u.cd <= 0 && !u.citadelSwap) {
       u.cd = UNITS[u.kind].cooldown;
       sh.hp = Math.max(0, sh.hp - UNITS[u.kind].dmg * u.power);
       u.facing = Math.atan2(sh.x - u.x, sh.z - u.z);
-      b.events.push({ type: 'shrine', by: u.id });
+      b.events.push(shrineBlow(u));
     }
     return;
   }
@@ -2434,6 +2450,14 @@ function shooting(u: Unit, o: Unit | null) {
   return !(o && st.closeIn && d2(u, o) < st.closeIn);
 }
 
+/** 거점 사수: a bow or crossbow shoots at the chapel from its own range; a blade (or an empty quiver) must walk up to it. */
+const shrineReachOf = (u: Unit) => Math.max(GOAL.shrineReach, shooting(u, null) ? UNITS[u.kind].range ?? 0 : 0);
+function shrineBlow(u: Unit): Extract<BattleEvent, { type: 'shrine' }> {
+  const ranged = shooting(u, null) && !u.citadelSwap;
+  if (ranged && u.ammo !== undefined) u.ammo = Math.max(0, u.ammo - 1);
+  if (ranged && u.arrows !== undefined) u.arrows = Math.max(0, u.arrows - 1);
+  return ranged ? { type: 'shrine', by: u.id, ranged } : { type: 'shrine', by: u.id };
+}
 const bowReach = (u: Unit, o: Unit) => rangeOf(u) + Math.max(0, u.tile.h - o.tile.h) * BATTLE.heightRange * (has(u, 'farShot') ? 2 : 1) * (u.highShot ? 2 : 1) * (u.hk === 'rowena' ? 2 : 1);
 const reach = (u: Unit, o: Unit) => (shooting(u, o) ? bowReach(u, o) : UNITS[u.kind].ranged ? MELEE : rangeOf(u));
 

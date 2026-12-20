@@ -153,7 +153,7 @@ test('inland realm variants preserve connected ground and three approach lanes a
    assert.equal(seen.size,tiles.filter(t=>!t.wall).length,label+' connected');
    assert.ok(isl.graves.every(g=>approachLanes(isl,g)>=3),label+' wide approaches');
    assert.ok([isl.camp,...isl.graves].every(t=>!t.wall&&!t.tree&&!t.mud&&!t.rock),label+' clear positions');
-   if(mode==='height')assert.equal(isl.camp.h,1,label+' high camp');
+   if(mode==='height'){assert.equal(isl.camp.h,2,label+' high camp');assert.ok(tiles.every(t=>t.h<=isl.camp.h),label+' the highest ground');}
    if(mode==='breach'){assert.equal(isl.graves[0].h,2,label+' fort hill');assert.ok(dist(isl.graves[0],isl.camp)>=6,label+' fort away from camp');}
    if(mode)continue;
    layouts.add(isl.inlandLayout!);
