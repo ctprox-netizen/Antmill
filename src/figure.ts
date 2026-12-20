@@ -678,6 +678,8 @@ function build(s: Spec) {
     const w = new THREE.Group(); w.rotation.z = -0.25; to.add(w);
     shape(w, new THREE.BoxGeometry(0.07, len, 0.025), STEEL, 0, len / 2 + 0.05);
     shape(w, new THREE.BoxGeometry(0.22, 0.04, 0.05), GOLD, 0, 0.06);
+    shape(w, new THREE.CylinderGeometry(0.026, 0.03, 0.15, 6), '#3a2a1c', 0, -0.03); // the grip: seen when it hangs on the back
+    shape(w, new THREE.SphereGeometry(0.038, 6, 4), GOLD, 0, -0.12);
   };
   // 철퇴: a steel haft with a flanged head, a gold-capped one from tier 3
   const mace = (to: THREE.Object3D) => {
@@ -693,6 +695,8 @@ function build(s: Spec) {
     const w = new THREE.Group(); w.rotation.z = -0.25; to.add(w);
     for (let i = 0; i < 4; i++) { const seg = shape(w, new THREE.BoxGeometry(0.06 + i * 0.012, 0.17, 0.02), blade, -i * i * 0.012, 0.12 + i * 0.15); seg.rotation.z = i * 0.12; }
     shape(w, new THREE.BoxGeometry(0.16, 0.035, 0.05), s.gold ? GOLD : '#6a3a1a', 0, 0.04);
+    shape(w, new THREE.CylinderGeometry(0.024, 0.028, 0.14, 6), '#3a2a1c', 0, -0.04); // the grip
+    const pommel = shape(w, new THREE.BoxGeometry(0.05, 0.05, 0.04), s.gold ? GOLD : '#6a3a1a', 0.015, -0.12); pommel.rotation.z = 0.5;
   };
   // 전투 망치: a long haft, a square iron head with a spike behind
   const warhammer = (to: THREE.Object3D) => {

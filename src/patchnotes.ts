@@ -2,6 +2,9 @@
 export interface PatchNote { v: string; d: string; items: string[] } // d: the day it shipped (KST, YYYY-MM-DD): the notes are tabbed by day
 
 export const PATCH_NOTES: PatchNote[] = [
+  { v: '0.199.1', d: '2026-12-20', items: [
+    '투척병·궁기병류의 칼에 손잡이가 없던 문제 수정.',
+  ] },
   { v: '0.199.0', d: '2026-12-20', items: [
     '고지 사수 언덕 변경: 내륙 전장에서도 절벽으로 둘러싸여 비탈길로만 오를 수 있는 언덕으로 생성, 적 수 소폭 증가.',
     '2장부터 적 무리가 민가를 지나치던 문제 수정: 가까운 민가는 대형을 풀고 불태우러 감.',
