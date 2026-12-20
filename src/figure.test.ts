@@ -172,7 +172,7 @@ test('mounted lance stays forward during the real charge and returns upright whe
 });
 test('archers grip the center with a drawn nock, then release the held arrow', () => {
   for(const kind of ['hunter','longbow','marksman','horseArcher','heroBow','archerSkel','bowSkel','wraithArcher','swordbow'] as UnitKind[]){
-    const f=new Figure(kind), bow=f.root.getObjectByName(kind==='swordbow'?'swordbow-bow':'held-bow')!;
+    const f=new Figure(kind), bow=f.root.getObjectByName(kind==='swordbow'||kind==='horseArcher'?'swordbow-bow':'held-bow') // 궁기병: its bow, like the swordbow's, can be slung for the blade!;
     const arrow=f.root.getObjectByName('nocked-arrow')!, hand=f.root.getObjectByName('grip-hand-left')!;
     assert.ok(bow&&arrow&&hand,kind);
     f.prepare(.035,true);f.update(.016,false,true);

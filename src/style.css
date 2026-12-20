@@ -7770,3 +7770,9 @@ img { -webkit-user-drag:none; user-select:none; }
 /* no yellow focus or selection rings anywhere (codex units included): hover and picked states show by plate and brightness */
 :focus, :focus-visible { outline: none !important; }
 #codex button:focus, #codex [tabindex]:focus { box-shadow: none; }
+/* 0.192.1 모의 전투: the realm tabs stand in a column at the left of the catalog, big enough to hit */
+#test .test-picker:not([hidden]) { display: grid; grid-template-columns: minmax(118px, 15%) minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr); }
+#test .test-picker-head { grid-column: 1 / -1; }
+#test .test-groups { flex-direction: column; overflow-x: hidden; overflow-y: auto; min-height: 0; padding: 3px 2px; }
+#test .test-groups button { width: 100%; min-height: 44px; padding: 6px 8px; white-space: normal; line-height: 1.25; text-align: center; font-size: 13px; }
+@media (max-height: 500px) { #test .test-groups button { min-height: 34px; font-size: 11px; } }

@@ -484,7 +484,7 @@ function setFeatures(b: Battle) {
     const ring = [...isl.tiles.values()].filter((t) => (b.mode === 'height' ? dist(t, isl.camp) >= 1 && dist(t, isl.camp) <= 2 && t.h === isl.camp.h : dist(t, isl.camp) === 2) && !t.wall && !t.tree && !t.mud && t.ramp < 0);
     guard(c, ring, b.mode === 'ring' ? 4 + Math.floor(r() * 2) : 2 + Math.floor(r() * 2));
   }
-  if (b.realm !== 'dead' && !isl.continental && isl.graves.length) { // the raiders' tent, a little inland of where the first boat comes in
+  if (b.realm !== 'dead' && isl.graves.length) { // the raiders' tent, a little inland of where the first boat comes in (inland: the host's camp by its first way in, or on its fort's hill)
     const g = isl.graves[0];
     const dry = (n: number) => [...isl.tiles.values()].filter((t) => dist(t, g) === n && !t.coast && !t.tree && !t.wall && !t.mud && t.ramp < 0); // never on the shore's edge: it would hang over the water
     const pool = dry(2);
@@ -1875,7 +1875,7 @@ function waves(b: Battle) {
 }
 
 // Timed hybrids draw at their existing closeIn distance, not just when their current target is near.
-export const hasSwordSwap = (kind: UnitKind) => kind === 'swordbow' || UNITS[kind].origin === 'citadel' || UNITS[kind].ammo !== undefined;
+export const hasSwordSwap = (kind: UnitKind) => kind === 'swordbow' || UNITS[kind].origin === 'citadel' || UNITS[kind].ammo !== undefined || (!!UNITS[kind].mounted && UNITS[kind].quiver !== undefined); // 궁기병: the blade on its back
 export const CITADEL_SWAP = { draw: .75, sheath: .65 } as const;
 export function citadelWeaponBlend(u: Unit, now: number) {
   const s = u.citadelSwap;
@@ -1888,7 +1888,8 @@ function citadelWeapon(b: Battle, u: Unit): Unit | null {
   if (!hasSwordSwap(u.kind) || !st.closeIn) return null;
   // A small exit margin prevents swordbow weapon chatter when enemies hover at the boundary.
   const bladeMode = u.citadelSwap?.toSword ?? !!u.citadelSword;
-  const exhausted = st.ammo !== undefined && (u.ammo ?? 0) <= 0;
+  const archer = st.quiver !== undefined; // 궁기병: draws only once the quiver is spent, sheathes once it is half full again (no chatter over one arrow)
+  const exhausted = (st.ammo !== undefined && (u.ammo ?? 0) <= 0) || (archer && (u.arrows ?? 0) < (bladeMode ? st.quiver! * .5 : 1));
   let near: Unit | null = null, nearest = st.closeIn + (bladeMode ? .3 : 0);
   for (const o of b.units) {
     if (o.side === u.side || !alive(o) || o.rising > 0 || (u.tile !== o.tile && !linked(u.tile, o.tile))) continue;
@@ -1900,7 +1901,7 @@ function citadelWeapon(b: Battle, u: Unit): Unit | null {
     u.citadelSwap = undefined;
     u.think = 0;
   }
-  const toSword = exhausted || !!near;
+  const toSword = exhausted || (!!near && !archer);
   if (!u.citadelSwap && !!u.citadelSword !== toSword) {
     u.citadelSwap = { toSword, start: b.t, end: b.t + (toSword ? CITADEL_SWAP.draw : CITADEL_SWAP.sheath) };
   }
@@ -2043,7 +2044,7 @@ function act(b: Battle, u: Unit, dt: number) {
   // A drawn sword fights the nearest close threat; explicit attack and move orders still take priority.
   if (citadelNear && (u.citadelSword || u.citadelSwap?.toSword) && !u.target && !(u.march && !u.amove)) u.foe = citadelNear;
 
-  if (UNITS[u.kind].mounted && UNITS[u.kind].ranged && !u.home && !u.hold && !u.march && (u.side === 'enemy' || b.hunt || u.prisoner) && (u.arrows ?? 1) > 0) {
+  if (UNITS[u.kind].mounted && UNITS[u.kind].ranged && !u.home && !u.hold && !u.march && (u.side === 'enemy' || b.hunt || u.prisoner) && (u.arrows ?? 1) > 0 && !u.citadelSword && !u.citadelSwap) {
     const near = nearestActiveEnemy(b,u);
     // 궁기병: rides round its mark and shoots while the quiver holds; cornered up close it draws its sabre, and with the quiver empty it rides in to fight
     if (near) {
@@ -2354,14 +2355,11 @@ export function sight(b: Battle, u: { x: number; z: number; tile: Tile; kind?: U
 function shooting(u: Unit, o: Unit | null) {
   const st = UNITS[u.kind];
   if (!st.ranged) return false;
-  if (hasSwordSwap(u.kind)) return !u.citadelSword && (st.ammo === undefined || (u.ammo ?? 0) > 0);
+  if (hasSwordSwap(u.kind)) return !u.citadelSword && (st.ammo === undefined || (u.ammo ?? 0) > 0) && (st.quiver === undefined || (u.arrows ?? 0) > 0);
   if (st.ammo !== undefined && (u.ammo ?? 0) <= 0) return false;
   if (st.quiver !== undefined && (u.arrows ?? 0) <= 0) return false; // the quiver is empty: the sabre
   return !(o && st.closeIn && d2(u, o) < st.closeIn);
 }
-
-/** 궁기병: is the sabre out (quiver spent, or a foe inside its close-in ring)? Drawn for the view. */
-export const horseBlade = (u: Unit) => UNITS[u.kind].quiver !== undefined && !shooting(u, u.foe && alive(u.foe) ? u.foe : null);
 
 const bowReach = (u: Unit, o: Unit) => rangeOf(u) + Math.max(0, u.tile.h - o.tile.h) * BATTLE.heightRange * (has(u, 'farShot') ? 2 : 1) * (u.highShot ? 2 : 1) * (u.hk === 'rowena' ? 2 : 1);
 const reach = (u: Unit, o: Unit) => (shooting(u, o) ? bowReach(u, o) : UNITS[u.kind].ranged ? MELEE : rangeOf(u));
@@ -2453,6 +2451,8 @@ function endEnemyWheel(b:Battle,u:Unit,failed:boolean){
 }
 /** Riders that strike and ride off to come round again: lancers, and plain blade riders of the line too. */
 export const wheels = (kind: UnitKind) => { const st = UNITS[kind]; return !!st.mounted && (!!st.charge || (st.tier !== undefined && !st.ranged && !st.herald)); };
+/** ...and a horse archer once its blade is out: it rides in, cuts and wheels away like a lancer. */
+const wheelsNow = (u: Unit) => wheels(u.kind) || (!!UNITS[u.kind].mounted && UNITS[u.kind].quiver !== undefined && !!u.citadelSword);
 function beginEnemyWheel(b:Battle,u:Unit,o:Unit,charged:boolean){
   if(u.side!=='enemy'||u.wheelPhase||(u.wheelRetryAt??0)>b.t||u.tile.ramp>=0||u.stun>0||u.home||((u.leader||u.captain)&&commandEscorts(b,u).length))return;
   const pass=charged?wheelPoint(b,u,o,true):null;
@@ -2462,7 +2462,7 @@ function beginEnemyWheel(b:Battle,u:Unit,o:Unit,charged:boolean){
   u.wheelRetryAt=b.t+BATTLE.wheelRetry; // no clear lane: fight normally rather than freeze
 }
 function enemyWheel(b:Battle,u:Unit,dt:number):boolean {
-  if(u.side!=='enemy'||!wheels(u.kind)){endEnemyWheel(b,u,true);return false;}
+  if(u.side!=='enemy'||!wheelsNow(u)){endEnemyWheel(b,u,true);return false;}
   const o=b.units.find(o=>o.id===u.wheelTarget&&alive(o)&&o.side!==u.side)
     ?? nearestActiveEnemy(b,u);
   if(!o||u.wheelX===undefined||u.wheelZ===undefined||b.t>(u.wheelUntil??0)||u.tile.ramp>=0){endEnemyWheel(b,u,true);return false;}
@@ -2977,7 +2977,7 @@ function strike(b: Battle, u: Unit, o: Unit) {
   }
   // Even a missed lance thrust carries the horse onwards. A spear counter above
   // stops it instead. Non-charge melee hits try a safe retreat for another run.
-  if (u.side === 'enemy' && wheels(u.kind) && !shoot && !u.gen && !u.flee)
+  if (u.side === 'enemy' && wheelsNow(u) && !shoot && !u.gen && !u.flee)
     beginEnemyWheel(b,u,o,mountedImpact);
   if (!firstShot && !special?.fire && !special?.pierce && b.rand() * 100 >= hitChance(b, u, o, shoot)) {
     b.events.push({ type: 'miss', id: o.id, by: u.id });

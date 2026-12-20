@@ -8,7 +8,7 @@ import { Flora, swaying } from './flora.ts';
 import { buildDecor, piece } from './decor.ts';
 import { DIRS, TILE, fromWorld, key, ring, toWorld } from './hex.ts';
 import { BATTLE_MIN_ZOOM, continentalMist, linked, propAt, type Island, type Tile } from './island.ts';
-import { plannedWay, wavePoints, CITADEL_SWAP, citadelWeaponBlend, hasSwordSwap, horseBlade, attackAnticipation, mountedCharging, type Battle, type Unit } from './battle.ts';
+import { plannedWay, wavePoints, CITADEL_SWAP, citadelWeaponBlend, hasSwordSwap, attackAnticipation, mountedCharging, type Battle, type Unit } from './battle.ts';
 import { EQUIPMENT } from './equipment.ts';
 import { BLUR, LEVEL, SEA_Y, SHORE, groundAt, levelAt, shipSpot, wobble } from './ground.ts';
 export { LEVEL, groundAt, shipSpot };
@@ -831,7 +831,6 @@ export class View {
       const fighting = !!foe && Math.hypot(foe.x - u.x, foe.z - u.z) < UNITS[u.kind].range + 1.2;
       if (u.ammo !== undefined) v.fig.setThrowAvailable(u.ammo>0);
       if (hasSwordSwap(u.kind)) v.fig.setCitadelWeapon(citadelWeaponBlend(u, b.t));
-      else if (UNITS[u.kind].quiver !== undefined) v.fig.setHorseBlade(horseBlade(u));
       const charging = mountedCharging(u);
       const anticipation = !v.running && !landing && !charging ? attackAnticipation(b, u, v.fig.anticipationWindow) : null;
       if (anticipation === null) v.fig.cancelPreparation();
@@ -1318,7 +1317,6 @@ export class View {
     switch (e.type) {
       case 'attack': {
         if (v?.unit.citadelSword) v.fig.setCitadelWeapon(1);
-        if (v && UNITS[v.unit.kind].quiver !== undefined) v.fig.setHorseBlade(true);
         v?.fig.attack(true, !!e.charge);
         const target = b.units.find((u) => u.id === e.target);
         if (v && target) { this.weaponTrail(v.unit, target); this.combatSound(v.unit, target, false, false, false); }

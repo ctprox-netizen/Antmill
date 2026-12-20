@@ -10,7 +10,7 @@ import { makeNeckRig } from './neckRig.ts';
 const GOLD = '#e8c14a', STEEL = '#c9ced6', DARK = '#2a2830', WOOD = '#7a5532', SKIN = '#e9c7a0', BONE = '#ede6d6';
 type Helm = 'kettle' | 'great' | 'crest' | 'fur' | 'horned' | 'hood' | 'cap' | 'skull' | 'crown' | 'bare' | 'turban' | 'sallet' | 'spire';
 type Weapon = 'staff' | 'javelins' | 'swordbow' | 'spear' | 'pike' | 'axe' | 'bigaxe' | 'axes' | 'dagger' | 'daggers' | 'bow' | 'longbow' | 'crossbow' | 'sword' | 'greatsword' | 'mace' | 'scimitar' | 'scimitars' | 'warhammer' | 'drum' | 'banner' | 'halberd';
-interface Spec { body: string; trim: string; helm: Helm; weapon: Weapon; shield?: 'kite' | 'round' | 'tower' | 'spiked' | 'buckler' | 'rect'; cape?: string; gold?: boolean; size: number; horse?: string; barding?: boolean; plume?: string; house?: string;
+interface Spec { horseMelee?: 'sword' | 'scimitar' | 'axe'; /* 궁기병: the blade slung on its back, drawn once the quiver is spent */ body: string; trim: string; helm: Helm; weapon: Weapon; shield?: 'kite' | 'round' | 'tower' | 'spiked' | 'buckler' | 'rect'; cape?: string; gold?: boolean; size: number; horse?: string; barding?: boolean; plume?: string; house?: string;
   metal?: string; // helm and blade colour, in place of steel (the iron kingdom's blackened iron)
   sash?: string; veil?: string; // 남방: a cloth sash at the waist, a cloth across the face
   tabard?: string; plate?: boolean; // 서방: a surcoat with the kingdom's bar, plate on the shoulders
@@ -78,7 +78,7 @@ const SPECS: Record<UnitKind, Spec> = {
   marksman: { body: '#1f3f1c', trim: '#10240e', helm: 'hood', weapon: 'longbow', cape: '#0c2a0a', gold: true, size: 0.9 },
   swordbow: { body: '#7a9a3a', trim: '#4a6020', helm: 'hood', weapon: 'swordbow', cape: '#b6dc4a', gold: true, size: 0.8 },
   skirmisher: { body: '#6d55a0', trim: '#45356a', helm: 'hood', weapon: 'dagger', cape: '#7d4fc0', size: 0.72 },
-  horseArcher: { body: '#5d7a3a', trim: '#3a4c22', helm: 'hood', weapon: 'bow', cape: '#8ab040', gold: true, size: 0.72, horse: '#a0703a' },
+  horseArcher: { horseMelee: 'sword', body: '#5d7a3a', trim: '#3a4c22', helm: 'hood', weapon: 'bow', cape: '#8ab040', gold: true, size: 0.72, horse: '#a0703a' },
   bladedancer: { body: '#a04a90', trim: '#62285a', helm: 'cap', weapon: 'daggers', cape: '#d04fb8', gold: true, size: 0.8 },
   forestWarrior: { body: '#527b3e', trim: '#304c27', helm: 'hood', weapon: 'sword', cape: '#739b4c', size: 0.78 },
   greatsword: { body: '#456d36', trim: '#263f20', helm: 'hood', weapon: 'greatsword', cape: '#729d45', gold: true, size: 0.9 },
@@ -183,9 +183,9 @@ const SPECS: Record<UnitKind, Spec> = {
   lionCommander: { body:'#c0c4ca',trim:'#a8322b',helm:'crown',weapon:'sword',shield:'kite',cape:'#d4a63a',size:1.05,horse:'#f0ead8',barding:true,lion:true,plate:true,gold:true,plume:'#e8c14a',standard:true },
   wolfHerder: { body:'#8a7656',trim:'#5a4a34',helm:'fur',weapon:'staff',size:.68 },
   wolfWarrior: { body:'#3c5a80',trim:'#6a5236',helm:'fur',weapon:'dagger',size:.73,wolf:true },
-  wolfHorseBow: { body:'#3c5a80',trim:'#6a5236',helm:'fur',weapon:'bow',size:.74,horse:'#8a6a44',light:true,wolf:true },
-  wolfVetHorseBow: { body:'#34507a',trim:'#6a5236',helm:'fur',weapon:'bow',cape:'#2a4060',size:.78,horse:'#5a4030',light:true,wolf:true },
-  wolfGuardHorseBow: { body:'#2f4c78',trim:'#c9ced6',helm:'kettle',weapon:'bow',cape:'#24385a',size:.82,horse:'#d8d0c0',light:true,wolf:true,gold:true,plume:'#c9ced6' },
+  wolfHorseBow: { horseMelee: 'scimitar', body:'#3c5a80',trim:'#6a5236',helm:'fur',weapon:'bow',size:.74,horse:'#8a6a44',light:true,wolf:true },
+  wolfVetHorseBow: { horseMelee: 'scimitar', body:'#34507a',trim:'#6a5236',helm:'fur',weapon:'bow',cape:'#2a4060',size:.78,horse:'#5a4030',light:true,wolf:true },
+  wolfGuardHorseBow: { horseMelee: 'scimitar', body:'#2f4c78',trim:'#c9ced6',helm:'kettle',weapon:'bow',cape:'#24385a',size:.82,horse:'#d8d0c0',light:true,wolf:true,gold:true,plume:'#c9ced6' },
   wolfLightHorse: { body:'#3c5a80',trim:'#6a5236',helm:'fur',weapon:'spear',size:.74,horse:'#9a7a50',light:true,wolf:true },
   wolfLancer: { body:'#34507a',trim:'#8d939b',helm:'kettle',weapon:'pike',shield:'round',size:.8,horse:'#6a4a30',wolf:true,plume:'#2f5a8a' },
   wolfEliteLancer: { body:'#8d939b',trim:'#2f4c78',helm:'kettle',weapon:'pike',shield:'round',cape:'#2a4060',size:.84,horse:'#3a2a20',wolf:true,plate:true,gold:true,plume:'#c9ced6' },
@@ -195,9 +195,9 @@ const SPECS: Record<UnitKind, Spec> = {
   wolfBanner: { body:'#2f4c78',trim:'#c9ced6',helm:'kettle',weapon:'banner',cape:'#2a4060',size:.8,horse:'#e6dfd2',light:true,wolf:true,gold:true },
   wolfLasso: { body:'#4a6a8a',trim:'#6a5236',helm:'fur',weapon:'dagger',size:.76,horse:'#a08060',light:true,wolf:true,lasso:true },
   wolfKhan: { body:'#2a4470',trim:'#8a6a44',helm:'spire',weapon:'scimitar',cape:'#1e3456',size:1.05,horse:'#2a2420',light:true,wolf:true,pelt:true,backBow:true,gold:true,plume:'#2f5a8a' },
-  hawkRider: { body:'#d8cfb8',trim:'#7a5a3a',helm:'fur',weapon:'bow',size:.8,horse:'#c8b89a',light:true,hawk:true },
-  hawkArcher: { body:'#e4dcc8',trim:'#6a4a30',helm:'kettle',weapon:'bow',cape:'#8a6a44',size:.86,horse:'#9a7a50',light:true,hawk:true,plume:'#f2efe6' },
-  hawkGuard: { body:'#eee8d8',trim:'#5a3e28',helm:'kettle',weapon:'bow',cape:'#7a5a3a',size:.92,horse:'#f0ead8',light:true,hawk:true,plate:true,gold:true,plume:'#f2efe6' },
+  hawkRider: { horseMelee: 'axe', body:'#d8cfb8',trim:'#7a5a3a',helm:'fur',weapon:'bow',size:.8,horse:'#c8b89a',light:true,hawk:true },
+  hawkArcher: { horseMelee: 'axe', body:'#e4dcc8',trim:'#6a4a30',helm:'kettle',weapon:'bow',cape:'#8a6a44',size:.86,horse:'#9a7a50',light:true,hawk:true,plume:'#f2efe6' },
+  hawkGuard: { horseMelee: 'axe', body:'#eee8d8',trim:'#5a3e28',helm:'kettle',weapon:'bow',cape:'#7a5a3a',size:.92,horse:'#f0ead8',light:true,hawk:true,plate:true,gold:true,plume:'#f2efe6' },
   ashenRetainer: { body:'#6f747b',trim:'#2d4466',helm:'kettle',weapon:'halberd',size:.8,ashen:true,poleaxe:true,plate:true },
   ashenKnight: { body:'#8d939b',trim:'#2d4466',helm:'great',weapon:'halberd',cape:'#2d4466',size:.88,ashen:true,poleaxe:true,plate:true },
   ashenOathKnight: { body:'#b0b5bc',trim:'#2d4466',helm:'crest',weapon:'halberd',cape:'#2d4466',size:.95,ashen:true,poleaxe:true,plate:true,gold:true,plume:'#c9ced6' },
@@ -459,7 +459,7 @@ function build(s: Spec) {
   const lancePart = s.horse && (s.weapon === 'spear' || s.weapon === 'pike') ? new THREE.Group() : null;
   const gripWeapon = separateMelee(s) ? new THREE.Group() : null;
   const rigged = !!gripWeapon || !!s.backSword || bowWeapon(s.weapon);
-  const bowPart = bowWeapon(s.weapon) && s.weapon !== 'swordbow' ? new THREE.Group() : null;
+  const bowPart = bowWeapon(s.weapon) && s.weapon !== 'swordbow' && !s.horseMelee ? new THREE.Group() : null;
   const gripUpper = rigged ? new THREE.Group() : null, gripFore = rigged ? new THREE.Group() : null;
   if (gripUpper && gripFore) {
     shape(gripUpper, new THREE.CylinderGeometry(.065, .085, GRIP_SEGMENT, 6), s.body, 0, GRIP_SEGMENT / 2);
@@ -468,9 +468,8 @@ function build(s: Spec) {
     shape(gripFore, new THREE.SphereGeometry(.065, 6, 4), s.body, 0, 0);
     shape(gripFore, new THREE.SphereGeometry(.076, 6, 4), s.trim, 0, GRIP_SEGMENT);
   }
-  const swapXbow = s.backSword || s.weapon === 'swordbow' || s.throwKind ? new THREE.Group() : null, swapSword = swapXbow ? new THREE.Group() : null;
+  const swapXbow = s.backSword || s.weapon === 'swordbow' || s.throwKind || s.horseMelee ? new THREE.Group() : null, swapSword = swapXbow ? new THREE.Group() : null;
   const crossbowPart = s.weapon === 'crossbow' && !swapXbow ? new THREE.Group() : null;
-  const sabrePart = s.horse && s.weapon === 'bow' ? new THREE.Group() : null; // 궁기병: the sabre drawn when the quiver is spent or a foe rides in
   const metal = s.metal ?? (s.gold ? GOLD : STEEL), blade = s.metal ? '#8a8e96' : STEEL;
   shape(body, new THREE.CapsuleGeometry(0.28, 0.42, 3, 8), s.body, 0, 0.5);
   shape(body, new THREE.CylinderGeometry(0.29, 0.3, 0.07, 8), s.gold ? GOLD : s.trim, 0, 0.42);
@@ -845,7 +844,22 @@ function build(s: Spec) {
       shape(gripWeapon, new THREE.SphereGeometry(.048,6,4), GOLD, 0, -.23);
       break;
     }
-    case 'bow': bow(bowPart!, .50); if (sabrePart) scimitar(sabrePart); break;
+    case 'bow': {
+      if (!s.horseMelee) { bow(bowPart!, .50); break; }
+      // 궁기병: the bow in hand, its own blade slung on the back (drawn and sheathed as the swordbow's is)
+      bow(swapXbow!, .46);
+      if (s.horseMelee === 'axe') axe(swapSword!, false);
+      else if (s.horseMelee === 'scimitar') scimitar(swapSword!);
+      else sword(swapSword!, .5);
+      if (s.horseMelee !== 'axe') {
+        const sheath = new THREE.Group();
+        sheath.position.set(.2, .85, -.29); sheath.rotation.z = Math.PI - .43;
+        shape(sheath, new THREE.BoxGeometry(.11, .5, .06), s.trim, 0, .29, 0);
+        shape(sheath, new THREE.BoxGeometry(.12, .035, .07), s.gold ? GOLD : DARK, 0, .065, 0);
+        body.add(sheath);
+      }
+      break;
+    }
     case 'swordbow': {
       // Independent weapons, with a back scabbard that remains in place when the blade is drawn.
       const bowPart = swapXbow!, swordPart = swapSword!;
@@ -1135,7 +1149,7 @@ function build(s: Spec) {
   }
   const headY = head.position.y;
   head.position.y = 0;
-  return { body: bake(body), head: bake(head), headY, feet, gripWeapon: gripWeapon ? bake(gripWeapon) : null, gripUpper: gripUpper ? bake(gripUpper) : null, gripFore: gripFore ? bake(gripFore) : null, throwPart: throwPart ? bake(throwPart) : null, lancePart: lancePart ? bake(lancePart) : null, bowPart: bowPart ? bake(bowPart) : null, crossbowPart: crossbowPart ? bake(crossbowPart) : null, armR: bake(armR), armL: bake(armL), cape, swapXbow: swapXbow ? bake(swapXbow) : null, swapSword: swapSword ? bake(swapSword) : null, sabrePart: sabrePart ? bake(sabrePart) : null };
+  return { body: bake(body), head: bake(head), headY, feet, gripWeapon: gripWeapon ? bake(gripWeapon) : null, gripUpper: gripUpper ? bake(gripUpper) : null, gripFore: gripFore ? bake(gripFore) : null, throwPart: throwPart ? bake(throwPart) : null, lancePart: lancePart ? bake(lancePart) : null, bowPart: bowPart ? bake(bowPart) : null, crossbowPart: crossbowPart ? bake(crossbowPart) : null, armR: bake(armR), armL: bake(armL), cape, swapXbow: swapXbow ? bake(swapXbow) : null, swapSword: swapSword ? bake(swapSword) : null };
 }
 
 /** How a horse is shaped. Legs tuck into the body; the seat and hips follow from these. */
@@ -1316,8 +1330,6 @@ export class Figure {
   private twoHanded = false;
   private citadelXbow: THREE.Group | null = null;
   private citadelBlade: THREE.Group | null = null;
-  private sabre: THREE.Group | null = null;
-  private sabreOn = false;
   private citadelBlend = 0;
   private throwAvailable = true;
   setThrowAvailable(available: boolean) { this.throwAvailable=available; }
@@ -1491,18 +1503,13 @@ export class Figure {
         this.bowPart = new THREE.Group(); this.bowPart.name = 'held-bow';
         attach(b.bowPart,this.bowPart); this.body.add(this.bowPart);
       }
-      if (b.sabrePart) {
-        const sabre = new THREE.Group(); sabre.name = 'held-sabre';
-        sabre.position.set(0, -.12, .2); attach(b.sabrePart, sabre);
-        sabre.visible = false; this.armR.add(sabre); this.sabre = sabre;
-      }
       if (b.lancePart) {
         const lance = new THREE.Group(); lance.name = 'mounted-lance';
         lance.position.set(0, -.12, .2); attach(b.lancePart, lance); this.armR.add(lance); this.lancePart = lance;
       }
       if (b.crossbowPart) {
         this.weapon = new THREE.Group(); this.weapon.name = 'held-crossbow';
-        this.twoHanded = true; this.weaponAt.set(.30,.50,.20);
+        this.twoHanded = true; this.weaponAt.set(.30,.50,.30); // carried a little out from the belly
         this.weapon.position.copy(this.weaponAt); attach(b.crossbowPart,this.weapon);this.body.add(this.weapon);
       }
       if (b.throwPart) {
@@ -1517,8 +1524,9 @@ export class Figure {
           if (geo.cloth) { const mesh = new THREE.Mesh(geo.cloth, this.cloth); mesh.castShadow = true; g.add(mesh); }
           this.body.add(g); return g;
         };
-        this.citadelXbow = part(b.swapXbow, this.spec.throwKind === 'javelin' ? 'held-javelin' : this.spec.throwKind ? 'held-throwable' : kind === 'swordbow' ? 'swordbow-bow' : 'citadel-crossbow');
-        this.citadelBlade = part(b.swapSword, kind === 'swordbow' ? 'swordbow-sword' : 'citadel-greatsword');
+        const slung = kind === 'swordbow' || !!this.spec.horseMelee;
+        this.citadelXbow = part(b.swapXbow, this.spec.throwKind === 'javelin' ? 'held-javelin' : this.spec.throwKind ? 'held-throwable' : slung ? 'swordbow-bow' : 'citadel-crossbow');
+        this.citadelBlade = part(b.swapSword, slung ? 'swordbow-sword' : 'citadel-greatsword');
       }
       if (b.cape) { this.cape = new THREE.Group(); this.cape.position.set(0, CAPE_TOP, -0.3); this.body.add(this.cape); }
       for (const [part, into] of [[b.body, this.body], [b.armR, this.armR], [b.armL, this.armL], ...(b.cape && this.cape ? [[b.cape, this.cape] as const] : [])] as const) {
@@ -1530,7 +1538,7 @@ export class Figure {
         }
       }
     }
-    if (this.kind === 'swordbow') this.bowPart = this.citadelXbow;
+    if (this.kind === 'swordbow' || this.spec.horseMelee) this.bowPart = this.citadelXbow;
     if (this.bowPart) {
       for (let i=0;i<2;i++) {
         const line = new THREE.Mesh(BOW_STRING_GEO,BOW_STRING_MAT); line.name = 'bowstring-'+i;
@@ -1600,22 +1608,12 @@ export class Figure {
     if (!this.citadelBlade) return;
     const next = clamp01(blend);
     // Drop a previous attack pose as soon as the swordbow actually switches weapon.
-    if ((this.kind === 'swordbow' || this.spec.throwKind) && next !== this.citadelBlend && next > 0 && next < 1) {
+    if ((this.kind === 'swordbow' || this.spec.throwKind || this.spec.horseMelee) && next !== this.citadelBlend && next > 0 && next < 1) {
       this.move = null; this.preparing = this.retreatingPose = this.contactFrame = false; this.lunge = -1;
     }
     this.citadelBlend = next;
     this.great = !!this.spec.backSword && next >= 1;
     this.ranged = next < 1;
-  }
-  /** 궁기병: the sabre in the right hand (and sabre cuts) while it fights up close, the bow otherwise. */
-  setHorseBlade(on: boolean) {
-    if (!this.sabre || on === this.sabreOn) return;
-    this.sabreOn = on;
-    this.sabre.visible = on;
-    this.ranged = !on;
-    if (this.heldArrow) this.heldArrow.visible = false;
-    // a half-drawn shot gives way at once: no bow wind-up that ends in a lunge
-    this.move = null; this.preparing = this.retreatingPose = this.contactFrame = false; this.lunge = -1;
   }
   private nextStrikeHand() {
     if (this.spec.throwKind || !dualWeapon(this.spec.weapon)) return;
@@ -1626,7 +1624,7 @@ export class Figure {
     let options: Move[];
     if (this.spec.throwKind) options = this.spec.throwKind==='axe'?['chop','sweep']:['chop','upper','stab'];
     else if (this.spec.backSword && this.great) options = ['chop', 'sweep', 'heavySpin'];
-    else if (this.sabreOn) options = ['sweep', 'upper'];
+    else if (this.spec.horseMelee && !this.ranged) options = this.spec.horseMelee === 'axe' ? ['chop', 'sweep'] : ['sweep', 'upper']; // 궁기병's drawn blade, not a lance
     else if (this.horse && !this.ranged) options = ['stab', 'lanceDrive', 'lanceSweep'];
     else if (this.spec.weapon === 'spear' || this.spec.weapon === 'pike') options = ['stab', 'deepStab', 'spearSweep'];
     else if (['bigaxe', 'greatsword', 'warhammer'].includes(this.spec.weapon)) options = ['chop', 'sweep', 'heavySpin'];
@@ -1843,7 +1841,7 @@ export class Figure {
         if (head) { head.rotation.x = 0.5 * k; head.rotation.z = 0.35 * k * Math.sign(Math.sin(this.seed)); }
         if (hh) hh.rotation.x = 0.6 * k;
       }
-      if (this.kind === 'swordbow' && this.citadelBlade) this.poseSwordbow(false);
+      if ((this.kind === 'swordbow' || this.spec.horseMelee) && this.citadelBlade) this.poseSwordbow(false);
       else if (this.citadelBlade) this.poseHybridWeapon();
       this.poseGripWeapon();
       this.poseBow();
@@ -2281,7 +2279,7 @@ export class Figure {
   private poseBow() {
     const bow=this.bowPart;
     if (!bow) return;
-    const hybrid=this.kind==='swordbow', stowed=hybrid && this.citadelBlend>0;
+    const hybrid=this.kind==='swordbow'||!!this.spec.horseMelee, stowed=hybrid && this.citadelBlend>0;
     const grip=(arm: THREE.Group)=>CANONICAL_HAND.clone().applyQuaternion(arm.quaternion).add(arm.position);
     const shot=!stowed && this.fell<0 && this.move && ['shoot','shootBrace','shootTwist'].includes(this.move);
     const k=shot?clamp01(this.t*this.tempo/this.moveLength(this.move!)+1e-8):0;
@@ -2289,14 +2287,19 @@ export class Figure {
     const draw=shot?ease(clamp01((k-.08)/.31))*(1-ease(clamp01((k-.48)/.09))):0;
     const radius=this.spec.weapon==='longbow'?.70:hybrid?.46:.50;
     const height=.035;
+    // 측면 사격 자세: the shoulders turn side-on to the mark (left one forward) and the head turns back to it,
+    // so the bow stands out ahead and the drawing hand stops in front of the chest rather than inside it
+    const twist=shot?.62*lift:0;
+    if (twist) { this.body.rotation.y+=twist; if (this.head) this.head.rotation.y-=twist*.9; }
+    const toBody=(v:THREE.Vector3)=>v.applyQuaternion(this.body.quaternion.clone().invert());
     if (!stowed) {
-      const rest=grip(this.armL), aim=new THREE.Vector3(-.28,.76,.43);
+      const rest=grip(this.armL), aim=toBody(new THREE.Vector3(-.05,.79,this.spec.weapon==='longbow'?.74:.68));
       const neutral=this.armL.quaternion.clone(), target=new THREE.Quaternion().setFromEuler(new THREE.Euler(-.04,0,0));
       target.premultiply(this.body.quaternion.clone().invert());
       bow.position.copy(rest).lerp(aim,lift);
       bow.quaternion.copy(neutral).slerp(target,lift);
     }
-    const end=new THREE.Vector3(0,height,-.28-.25*draw);
+    const end=new THREE.Vector3(0,height,-.28-(this.spec.weapon==='longbow'?.14:.1)*draw); // a short visible draw: the nock stays out in front of the chest
     for(let i=0;i<2;i++){
       const tip=new THREE.Vector3(0,i?radius:-radius,-.28), d=end.clone().sub(tip), len=d.length();
       const line=this.bowStrings[i]; line.position.copy(tip).lerp(end,.5);line.quaternion.setFromUnitVectors(ARM_AXIS,d.normalize());line.scale.set(1,len,1);
@@ -2306,7 +2309,7 @@ export class Figure {
     // One hand is exactly on the central grip. The other follows the nock until release, then follows through to the cheek.
     this.armR.visible=this.armL.visible=false;
     const nock=end.clone().applyQuaternion(bow.quaternion).add(bow.position);
-    const released=new THREE.Vector3(.11,.77,.00);
+    const released=toBody(new THREE.Vector3(.12,.8,.3));
     const right=k>=.08&&k<.48?nock:grip(this.armR).lerp(k<.48?nock:released,lift);
     for(const arm of this.gripArms){
       arm.upper.visible=arm.fore.visible=true;
@@ -2387,7 +2390,7 @@ export class Figure {
   }
 
   private poseHybridWeapon() {
-    if (this.kind === 'swordbow') this.poseSwordbow();
+    if (this.kind === 'swordbow' || this.spec.horseMelee) this.poseSwordbow();
     else this.poseCitadel();
   }
 
@@ -2549,7 +2552,7 @@ export class Figure {
       armL.rotation.x = armL.rotation.x * (1 - a) - 0.7 * a;
       w.rotation.y = this.aimYaw * a;
       w.position.y += 0.16 * a;
-      w.position.z += 0.12 * a;
+      w.position.z += 0.30 * a; // shouldered: the butt rests on the chest's front, the stock out ahead of it, never through the body
       if (shooting) {
         const reload = ease(clamp01((k-.56)/.15))*(1-ease(clamp01((k-.86)/.14)));
         w.position.z -= .07*strike+.08*reload; w.position.y -= .09*reload;
