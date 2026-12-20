@@ -6,7 +6,7 @@ export interface Scene { img: string; text: string }
 
 /** The scenes per realm, in order. img is a file in public/assets/story/. */
 // The chapter-3 stories: 백십자, 황금사자, 푸른늑대.
-export const STORIES: Record<Realm | 'lion' | 'wolf', Scene[]> = {
+export const STORIES: Record<Realm | 'lion' | 'wolf' | 'crown', Scene[]> = {
   dead: [
     { img: 'dead-1.webp', text: '왕국은 긴 전쟁 끝에 무너졌다.\n왕의 깃발은 떨어졌고, 병사들은 뿔뿔이 흩어졌다.' },
     { img: 'dead-2.webp', text: '우리는 폐허 속에서 살아남은 병사들이었다.\n섬길 왕도, 돌아갈 고향도 없이 하나의 깃발 아래 다시 모였다.' },
@@ -37,6 +37,11 @@ export const STORIES: Record<Realm | 'lion' | 'wolf', Scene[]> = {
     { img: 'wolf-2.webp', text: '초원을 지배하는 푸른늑대 칸국이 우리의 행군을 알아차렸다.\n그들의 기마군이 푸른 깃발 아래 모여들었다.' },
     { img: 'wolf-3.webp', text: '말발굽 소리와 함께 기마군이 사방에서 몰려왔다.\n포위망 너머에는 옛 왕도로 가는 뱃길이 있었다.' },
   ],
+  crown: [ // 4장 검은왕관의 해안
+    { img: 'crown-1.webp', text: '옛 왕도로 가는 마지막 바다를 건넜다.\n그러나 해안은 검은왕관의 깃발로 뒤덮여 있었다.' },
+    { img: 'crown-2.webp', text: '그들은 계단식 고지 위에 목책과 성벽을 겹겹이 쌓았다.\n관문을 뚫지 못하면 왕도로 가는 길은 없었다.' },
+    { img: 'crown-3.webp', text: '배는 하나둘 해변에 닿았다.\n우리는 다시 깃발을 들고 첫 관문으로 향했다.' },
+  ],
   west: [
     { img: 'west-1.webp', text: '우리는 다시 바다를 건너 서쪽의 넓은 섬에 닿았다.\n평원과 오래된 요새가 이어진, 척박하지만 지키기 좋은 땅이었다.' },
     { img: 'west-2.webp', text: '그러나 이 땅은 잿빛 철왕국이 노리던 곳이었다.\n철갑을 두른 군대가 국경을 넘어 마을과 요새를 장악하기 시작했다.' },
@@ -44,7 +49,7 @@ export const STORIES: Record<Realm | 'lion' | 'wolf', Scene[]> = {
   ],
 };
 
-export function playStory(realm: Realm): Promise<void> {
+export function playStory(realm: Realm | 'crown'): Promise<void> {
   const scenes = STORIES[realm] ?? [];
   if (!scenes.length) return Promise.resolve();
   const base = import.meta.env.BASE_URL;

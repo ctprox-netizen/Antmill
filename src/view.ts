@@ -83,6 +83,10 @@ export class View {
   private units = new Map<number, UnitView>();
   private flora: Flora | null = null;
   /** 북방: each landing's longship, out of sight until its first band sails in (t: seconds into sailing in, or -1). */
+  /** 4장 상륙: one boat per 부대, beached below the landing; playLanding() sails them in from the open sea first. */
+  private fleet: { g: THREE.Group; squad: number; x: number; z: number; bow: number; from: number; delay: number }[] = [];
+  private intro: { t: number; sail: number; units: Map<number, { at: number; walk: number; x: number; z: number; boat: number }>; end: number; done: () => void } | null = null;
+  private dist = 40; private distTarget = 40;
   private ships: { g: THREE.Group; x: number; z: number; dx: number; dz: number; hx: number; hz: number; gx: number; gz: number; S: number; t: number; sail: number }[] = [];
   private seals: { fill: THREE.Mesh; rim: THREE.Mesh; done: boolean }[] = []; // 무덤 봉인: a gold disc fills each grave as it is shut
   private ground: THREE.Object3D | null = null;
@@ -267,12 +271,12 @@ export class View {
   rotate(dir: 1 | -1) { this.yawTarget += (dir * Math.PI) / 2; }
   /** Turn the camera smoothly by an angle (the title screen's slow drift). */
   orbit(da: number) { this.yaw += da; this.yawTarget += da; }
-  private minZoom() { return BATTLE_MIN_ZOOM; }
+  private minZoom() { return this.b?.island.coastAssault ? 0.40 : BATTLE_MIN_ZOOM; }
   zoom(f: number) { this.camera.zoom = THREE.MathUtils.clamp(this.camera.zoom * f, this.minZoom(), 5); this.camera.updateProjectionMatrix(); }
 
   private glideTo: THREE.Vector3 | null = null;
   /** Bring the camera smoothly over a spot on the field (a squad called up twice). A drag takes over at once. */
-  lookAt(x: number, z: number) { this.glideTo = new THREE.Vector3(x, 0, z).clampLength(0, 14); }
+  lookAt(x: number, z: number) { this.glideTo = new THREE.Vector3(x, 0, z).clampLength(0, this.b?.island.coastAssault ? 34 : 14); }
   /** Move the camera focus by a screen drag in pixels. */
   pan(dx: number, dy: number) {
     const perPx = (this.camera.right - this.camera.left) / this.camera.zoom / this.canvas.clientWidth;
@@ -280,11 +284,13 @@ export class View {
     const fwd = new THREE.Vector3(-Math.sin(this.yaw), 0, -Math.cos(this.yaw));
     this.glideTo = null;
     this.focus.addScaledVector(right, -dx * perPx).addScaledVector(fwd, (dy * perPx) / Math.sin(0.6));
-    this.focus.clampLength(0, 14);
+    this.focus.clampLength(0, this.b?.island.coastAssault ? 34 : 14);
   }
 
   show(b: Battle) {
     this.b = b;
+    if (this.intro) { const done = this.intro.done; this.intro = null; done(); } // a new field: the old landing is over
+    this.fleet = []; this.dist = this.distTarget = 40;
     const haze=b.realm==='south'?DESERT_HAZE:HAZE;
     this.scene.background=haze;
     if(this.scene.fog instanceof THREE.Fog)this.scene.fog.color.copy(haze);
@@ -557,11 +563,22 @@ export class View {
       }
       return; // no ships, sea or water reflection on inland battlefields
     }
-    if (b.realm !== 'dead') for (const t of b.island.graves) { // out at sea till a band comes in on it; the boats to burn are there from the start
+    if (b.realm !== 'dead' && !b.island.coastAssault) for (const t of b.island.graves) { // out at sea till a band comes in on it; the boats to burn are there from the start
       const g = longship(b.island, t, b.realm), at = shipSpot(b.island, t);
       g.visible = b.goal === 'seal';
       this.world.add(g);
       this.ships.push({ g, x: at.x, z: at.z, dx: at.dx, dz: at.dz, hx: at.hx, hz: at.hz, gx: at.gx, gz: at.gz, S: at.S, t: -1, sail: 0 });
+    }
+    if (b.island.coastAssault) { // 상륙: a boat for each 부대 run up on the beach below the landing, side by side
+      const home = toWorld(b.island.camp), squads = [...new Set(b.units.filter((u) => u.side === 'ally').map((u) => u.squad ?? 1))].sort((x, y) => x - y);
+      const shoreAt = (x: number) => { let z = home.z; while (z < home.z + 12 && groundAt(b.island, x, z) > SEA_Y) z += 0.25; return z; }; // the water's edge out from the landing
+      const gap = 2.7;
+      squads.forEach((squad, i) => {
+        const g = longship(b.island, b.island.camp, 'north'), S = 1.25, x = home.x + (i - (squads.length - 1) / 2) * gap, z = shoreAt(x) + 1.15 * S - 0.25;
+        g.scale.setScalar(S); g.position.set(x, SEA_Y, z); g.rotation.y = 0; // bow on to the beach
+        this.world.add(g);
+        this.fleet.push({ g, squad, x, z, bow: z - 1.2 * S, from: 34 + (i % 2) * 3, delay: Math.abs(i - (squads.length - 1) / 2) * 0.45 });
+      });
     }
     // the island mirrored in a still, hazy sea: a flipped copy of the land below the water line, seen through it
     const above = [new THREE.Plane(new THREE.Vector3(0, 1, 0), -SEA_Y + 0.03)], below = [new THREE.Plane(new THREE.Vector3(0, -1, 0), SEA_Y - 0.03)];
@@ -692,11 +709,81 @@ export class View {
     this.stopCool = t + HITSTOP.gap;
   }
 
+  /** 4장 상륙 연출: the fleet sails in from the open sea with the camera following it, runs up on the beach, and each 부대
+   *  climbs down from its own boat one man at a time and walks up to where it stands. Drawing only: the battle waits (the
+   *  caller holds it paused) and every man ends where the battle already put him. Resolves when it is over or skipped. */
+  playLanding(): Promise<void> {
+    const b = this.b;
+    if (!b || !this.fleet.length) return Promise.resolve();
+    const units = new Map<number, { at: number; walk: number; x: number; z: number; boat: number }>();
+    const SAIL = 7, STEP = 0.42, PACE = 1.9;
+    let end = 0;
+    this.fleet.forEach((boat, i) => {
+      const crew = b.units.filter((u) => u.side === 'ally' && !u.fallen && (u.squad ?? 1) === boat.squad)
+        .sort((x, y) => Math.hypot(x.x - boat.x, x.z - boat.bow) - Math.hypot(y.x - boat.x, y.z - boat.bow)); // the nearest stand first: nobody walks through the line
+      crew.forEach((u, j) => {
+        const x = boat.x + ((j % 3) - 1) * 0.25, z = boat.bow, at = boat.delay + SAIL + 0.5 + j * STEP, walk = Math.hypot(u.x - x, u.z - z) / PACE;
+        units.set(u.id, { at, walk, x, z, boat: i });
+        end = Math.max(end, at + walk);
+      });
+    });
+    this.distTarget = 27;
+    return new Promise((done) => { this.intro = { t: 0, sail: SAIL, units, end: end + 0.7, done }; });
+  }
+  /** Skip the landing: every boat beached, every man where he stands. */
+  skipLanding() { if (this.intro) this.intro.t = this.intro.end; }
+  get landingPlaying() { return !!this.intro; }
+
+  /** Where the landing has got to: boats in from the sea, the camera on the fleet and then on the men coming ashore. */
+  private landingFrame(real: number) {
+    const it = this.intro!, b = this.b!;
+    it.t += real;
+    let cx = 0, cz = 0;
+    for (const boat of this.fleet) {
+      const k = Math.min(1, Math.max(0, (it.t - boat.delay) / it.sail)), out = boat.from * (1 - k) ** 2;
+      boat.g.position.set(boat.x, SEA_Y + (k < 1 ? Math.sin(this.clock * 1.7 + boat.x) * 0.04 : 0), boat.z + out);
+      boat.g.rotation.z = k < 1 ? Math.sin(this.clock * 1.3 + boat.x) * 0.04 : 0; // rolling on the swell till it grounds
+      cx += boat.g.position.x; cz += boat.g.position.z;
+    }
+    cx /= this.fleet.length; cz /= this.fleet.length;
+    const home = toWorld(b.island.camp), ashore = Math.min(1, Math.max(0, (it.t - it.sail - 0.3) / Math.max(1, it.end - it.sail - 1)));
+    const s = ashore * ashore * (3 - 2 * ashore); // from the fleet at sea to the men on the beach
+    this.focus.set(cx + (home.x - cx) * s, 0, cz - 3 + (home.z - cz + 3) * s);
+    this.glideTo = null;
+    if (it.t >= it.end) { // over: the battle takes the field as it stands
+      for (const boat of this.fleet) { boat.g.position.set(boat.x, SEA_Y, boat.z); boat.g.rotation.z = 0; }
+      for (const v of this.units.values()) if (it.units.has(v.unit.id)) {
+        const u = v.unit; v.sx = u.x; v.sz = u.z; v.last.set(u.x, 0, u.z); v.root.visible = !u.fallen; v.ring.visible = true;
+        v.y = groundAt(b.island, u.x, u.z); v.root.position.set(u.x, v.y, u.z); v.root.rotation.y = u.facing;
+      }
+      this.focus.set(home.x, 0, home.z);
+      this.distTarget = 40;
+      const done = it.done; this.intro = null; done();
+    }
+  }
+  /** One man in the landing: aboard (unseen), down off the prow and up the beach at a walk, then standing in his place. */
+  private landingUnit(v: UnitView, real: number) {
+    const it = this.intro!, u = v.unit, plan = it.units.get(u.id), b = this.b!;
+    if (!plan) return false;
+    const k = (it.t - plan.at) / Math.max(0.1, plan.walk);
+    v.root.visible = k >= 0; v.ring.visible = k >= 1;
+    if (k < 0) return true;
+    const f = Math.min(1, k), x = plan.x + (u.x - plan.x) * f, z = plan.z + (u.z - plan.z) * f;
+    v.sx = x; v.sz = z; v.last.set(x, 0, z);
+    v.y = Math.max(groundAt(b.island, x, z), SEA_Y - 0.25 + 0.25 * f); // down into the shallows off the bow, then up the sand
+    v.root.position.set(x, v.y, z);
+    if (k < 1) v.root.rotation.y = Math.atan2(u.x - plan.x, u.z - plan.z);
+    else v.root.rotation.y += Math.atan2(Math.sin(u.facing - v.root.rotation.y), Math.cos(u.facing - v.root.rotation.y)) * Math.min(1, real * 4);
+    v.fig.update(real, k < 1);
+    return true;
+  }
+
   frame(dt: number, real = dt) {
     this.clock += real;
     const b = this.b;
     if (!b) return;
     for (const e of b.events.splice(0)) this.onEvent(e);
+    if (this.intro) this.landingFrame(real);
     for (const sh of this.ships) if (sh.t >= 0) { // 상륙: in from beyond the screen, slowing as it runs up on the beach
       sh.t += dt;
       const k = Math.min(1, sh.t / sh.sail), out = RAID.sailFrom * (1 - k) ** 2; // distance still to go
@@ -747,7 +834,7 @@ export class View {
       if (Math.random() < 0.04) this.burst(new THREE.Vector3(f.x, f.y + 0.5, f.z), '#ffb04a', 1, 0.9, new THREE.Vector3(0, 1, 0), 0.035, 0.7, f.y);
     }
     if (this.flagRing && b.flag) {
-      const f = Math.min(1, b.flag.held / MODE.flagTime);
+      const f = Math.min(1, b.flag.held / (b.island.coastAssault ? 3 : MODE.flagTime));
       this.flagRing.fill.scale.setScalar(Math.max(0.001, f));
       (this.flagRing.rim.material as THREE.MeshBasicMaterial).opacity = f >= 1 ? 1 : 0.45 + 0.3 * Math.sin(b.t * 4);
     }
@@ -777,6 +864,7 @@ export class View {
     for (const u of b.units) {
       let v = this.units.get(u.id);
       if (!v) { v = this.makeUnit(u); this.units.set(u.id, v); }
+      if (this.intro && this.landingUnit(v, real)) continue;
       if (u.fallen) {
         if (!v.root.visible) continue; // gone from the field: nothing left to move or draw
         if (v.sea) { this.overboard(v, dt); continue; }
@@ -991,8 +1079,9 @@ export class View {
       else { this.focus.lerp(this.glideTo, Math.min(1, real * 9)); if (this.focus.distanceTo(this.glideTo) < 0.02) { this.focus.copy(this.glideTo); this.glideTo = null; } }
     }
     this.yaw += (this.yawTarget - this.yaw) * Math.min(1, real * 8);
+    this.dist += (this.distTarget - this.dist) * Math.min(1, real * 1.5);
     const pitch = 0.6;
-    const offset = new THREE.Vector3(Math.sin(this.yaw) * Math.cos(pitch), Math.sin(pitch), Math.cos(this.yaw) * Math.cos(pitch)).multiplyScalar(40);
+    const offset = new THREE.Vector3(Math.sin(this.yaw) * Math.cos(pitch), Math.sin(pitch), Math.cos(this.yaw) * Math.cos(pitch)).multiplyScalar(this.dist);
     this.camera.position.copy(this.focus).add(offset);
     if (this.shake > 0.002) { // a heavy blow jolts the camera, briefly
       this.camera.position.x += (Math.random() - 0.5) * this.shake;
@@ -1323,7 +1412,7 @@ export class View {
     c.drawImage(m.base!, -n / 2, -n / 2, n, n);
     const at = (x: number, z: number) => [(x - m.cx) * s, (z - m.cz) * s] as const;
     // where the foes still to come rise: a small red ring; the next one a pulsing red disc
-    if (b.phase === 'fight' && !b.hunt && b.wave < b.waves.length) {
+    if (!b.island.coastAssault && b.phase === 'fight' && !b.hunt && b.wave < b.waves.length) {
       const pts = new Set<number>();
       for (let w = b.wave; w < b.waves.length; w++) for (const i of wavePoints(b, w)) pts.add(i);
       for (const i of pts) {
@@ -2326,6 +2415,16 @@ function buildings(island: Island, model: GLTF, realm: Realm) {
   for (const t of island.tiles.values()) {
     if (!t.wall) continue;
     let { x, z } = toWorld(t);
+    if (t.coastDefense) {
+      const g = new THREE.Group();
+      const mat = new THREE.MeshLambertMaterial({color:t.coastDefense==='palisade'?'#70513a':'#777771'});
+      const box=(w:number,h:number,d:number,x:number,y:number)=>{ const m=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),mat); m.position.set(x,y,0); m.castShadow=true; m.receiveShadow=true; g.add(m); };
+      if(t.coastDefense==='palisade') {
+        for(let i=0;i<8;i++){ const m=new THREE.Mesh(new THREE.CylinderGeometry(.13,.19,1.55,6),mat); m.position.set((i-3.5)*.32,.77,0); m.castShadow=true; g.add(m); const tip=new THREE.Mesh(new THREE.ConeGeometry(.14,.28,6),mat); tip.position.set(m.position.x,1.68,0);g.add(tip); }
+        box(2.68,.15,.38,0,.5);box(2.68,.15,.38,0,1.1);
+      } else { const tower=t.coastDefense==='tower'; const h=tower?3:1.75; box(tower?2.1:2.8,h,tower?2.1:.62,0,h/2);for(let i=0;i<4;i++)box(.38,.4,tower?1.9:.62,(i-1.5)*(tower?.48:.7),h+.2); }
+      g.position.set(x,groundAt(island,x,z),z);g.userData.noMirror=true;out.push(g);continue;
+    }
     const h = ((t.q * 5 + t.r * 3) % 4 + 4) % 4;
     // a house on the shore steps back from the edge and shrinks, so it never hangs out over the sea wall
     const sea = DIRS.filter((d) => !island.tiles.has(key({ q: t.q + d.q, r: t.r + d.r })));
@@ -2422,6 +2521,20 @@ function terrain(island: Island, realm: Realm = 'dead', preview = false) {
   if (realm === 'white' && island.field === 'forest') { grass.set('#566345'); grass2.set('#697950'); darkGrass.set('#394632'); }
   if (realm === 'wolf' && island.field === 'forest') { grass.set('#5e5a30'); grass2.set('#6e6838'); darkGrass.set('#40401f'); } // 자작나무 숲: fallen birch leaves over moss
   if (realm === 'lion' && island.field === 'forest') { grass.set('#5e5a34'); grass2.set('#6e6236'); darkGrass.set('#3e3c24'); } // 왕실 사냥림: oak leaves over moss
+  // 4장 상륙지: how far a point lies out from the island (in tiles, smoothed), for the shallows' colour; and whether a beach is close by
+  const shallow = new THREE.Color('#b8d6b3'), deep = new THREE.Color('#3f7782'), pebble = new THREE.Color('#8c8578');
+  const seaRing = new Map<string, number>();
+  if (island.coastAssault) {
+    let front = [...island.tiles.values()].filter((t) => t.coast).map((t) => key(t));
+    for (const k of front) seaRing.set(k, 0);
+    for (let d = 1; d <= 10; d++) {
+      const next: string[] = [];
+      for (const k of front) { const [q, r] = k.split(',').map(Number); for (const dd of DIRS) { const n = key({ q: q + dd.q, r: r + dd.r }); if (!seaRing.has(n) && !island.tiles.has(n)) { seaRing.set(n, d); next.push(n); } } }
+      front = next;
+    }
+  }
+  const seaDist = (x: number, z: number) => { let s = 0; for (const [dx, dz, k] of BLUR) s += (seaRing.get(key(fromWorld(x + dx * 2, z + dz * 2))) ?? 11) * k; return s / 8; };
+  const beachNear = (x: number, z: number) => DIRS.some((d) => { const w = toWorld(d); return island.tiles.get(key(fromWorld(x + w.x * 0.45, z + w.z * 0.45)))?.beach; });
   const water = island.water, bankMemo = new Map<Tile, boolean>();
   const bank = (t: Tile | undefined) => { if (!t || !water?.size) return false; let b = bankMemo.get(t); if (b === undefined) { b = DIRS.some((d) => water.has(key({ q: t.q + d.q, r: t.r + d.r }))); bankMemo.set(t, b); } return b; };
   const rockAt = (y: number, x: number) => c.copy(rockFoot).lerp(rockTop, Math.min(1, (y - SEA_Y) / (LEVEL + SHORE))).multiplyScalar(0.96 + 0.04 * Math.sin(y * 30 + x * 2)); // pale at the lip, cool at the foot, faintly layered
@@ -2447,8 +2560,15 @@ function terrain(island: Island, realm: Realm = 'dead', preview = false) {
     if (island.massif && (island.massif.has(key(fromWorld(x, z))) || y > SHORE + 2.3 * INLAND_LEVEL)) { rockAt(y, x); toward(5, 1); } // 내륙 맵의 모양: the rock walls that bound the field
     if (bank(tile)) { c.lerp(sand, .55); toward(2, .8); } // 내륙 맵의 물가: a lake or river bank
     if (rampAt(island,x,z) !== null) { c.lerp(dirt,.42); toward(1,.4); } // climbable ramps have a worn-earth surface
-    if (y > SEA_Y - 0.06 && y < SEA_Y + 0.08) c.lerp(foam, 0.75); // a pale line where rock meets water
-    if (y <= SEA_Y - 0.06) c.copy(SEA);
+    if (island.coastAssault && (tile?.beach || (!tile && y > SEA_Y - 0.3 && beachNear(x, z)))) { c.copy(sand).lerp(pebble, 0.35 + 0.3 * scrub); toward(2, 1); } // 상륙지: a shingle beach running down into the water, no rock wall
+    else if (y > SEA_Y - 0.06 && y < SEA_Y + 0.08) c.lerp(foam, 0.75); // a pale line where rock meets water
+    if (y <= SEA_Y - 0.06) {
+      c.copy(SEA);
+      if (island.coastAssault) { // 상륙지의 바다: shallows over sand by the shore, deeper blue-green further out, in broad uneven patches
+        const near = seaDist(x, z), patch = 0.5 + 0.5 * Math.sin(x * 0.19 + Math.sin(z * 0.13) * 2.3) * Math.cos(z * 0.17 - x * 0.07);
+        c.copy(shallow).lerp(deep, Math.min(1, near / 9) * (0.75 + 0.25 * patch)).lerp(SEA, 0.25 * (1 - patch));
+      }
+    }
     if (y < SEA_Y + 0.08) m.fill(0); // sea and the foam line stay plain
     colors.set([c.r, c.g, c.b], i * 3);
     surfA.set([m[0], m[1], m[2], m[3]], i * 4);

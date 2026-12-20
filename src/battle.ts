@@ -37,6 +37,8 @@ export interface Unit {
   huntGrave?: number; // 주술사 사냥: the grave a marked shaman keeps
   queue?: Plan[]; // 명령 예약 (Shift): orders to take up one after another, each once the one before is done
   guardRole?: 'reserve' | 'sortie' | 'screen' | 'shooter';
+  fortChase?: { id: number; d: number; t: number }; // 진지 돌파: the attacker in the camp a guard is after, and when it last got nearer
+  fortLeash?: number; // 진지 돌파: until then the guard keeps its post (its last chase got nowhere)
   guard?: boolean; // 진지 돌파: a defender at its post (home), stirring only when the living come close
   band?: number; // 북방: the wave whose square it marches in, while the square holds
   slot?: { f: number; s: number }; // its place in that square: ahead (f) and to the side (s) of the square's centre front
@@ -2326,7 +2328,26 @@ function fortResponse(b: Battle, u: Unit, dt: number): boolean {
   const local = b.units.some(o => alive(o) && o.side === 'ally' && d2(home,o) <= MODE.holdReach);
   const fire = b.units.find(o => alive(o) && o.side === 'ally' && inReach(u,o,b));
   if (fire) { u.foe = fire; strike(b,u,fire); return true; }
-  if (local && d2(u,home) <= MODE.holdReach) return false;
+  // Chapter 4 garrison ranks keep their assigned frontage until the adapter releases them.
+  if (u.kind==='crownShield'||u.kind==='crownPike'||u.kind==='crownCrossbow'||u.kind==='crownGuard'||u.kind==='crownHeavy'||u.kind==='crownKnight') {
+    u.foe=null;
+    if (d2(u,home)>.35) moveTo(b,u,home,dt);
+    return true;
+  }
+  // An attacker inside the camp: go for the nearest one that is inside too. (It used to hand over to the ordinary chase, which
+  // could pick a foe outside the camp: one step after it, past the edge, back home, a step after it again: a guard that
+  // stood trembling at the camp's edge.)
+  // If the way to it runs out of the camp, or it gets no nearer (another guard in the way, a wall), it goes back to its post
+  // for a while instead of pushing at the edge.
+  if (local && (u.fortLeash ?? 0) <= b.t) {
+    let near: Unit | null = null;
+    for (const o of b.units) if (alive(o) && o.side === 'ally' && d2(home,o) <= MODE.holdReach && (!near || d2(u,o) < d2(u,near))) near = o;
+    const chase = u.fortChase, gap = near ? d2(u,near) : 0;
+    if (near && chase?.id === near.id && gap < chase.d - .3) { chase.d = gap; chase.t = b.t; }
+    else if (near && chase?.id !== near.id) u.fortChase = { id: near.id, d: gap, t: b.t };
+    if (near && (d2(u,home) > MODE.holdReach + .6 || b.t - u.fortChase!.t > 2)) { u.fortLeash = b.t + 4; u.fortChase = undefined; near = null; }
+    if (near) { u.foe = near; moveTo(b,u,near,dt); return true; }
+  }
   if (attacker && (role === 'sortie' || role === 'shooter')) {
     const cap = role === 'sortie' ? MODE.sortieReach : MODE.holdReach;
     if (d2(u,home) < cap) {
@@ -3483,12 +3504,14 @@ export function hurt(b: Battle, o: Unit, dmg: number, by: Unit, ranged: boolean,
   }
   const pierce = has(by, 'bodkin') || by.bare ? 1 : Math.max(Math.min(1, ((!ranged ? bt.meleePierce ?? bt.pierce : bt.pierce) ?? 0) + (by.gearPierce ?? 0)), has(by, 'armorSplit') ? 0.4 : 0, !ranged && soldier(by) && rel(b, 'hammer') ? 0.25 : 0);
   // 방패 밀집: wall-bearers shoulder to shoulder are the harder to get through
-  const locked = ot.wall ? Math.min(FOE_KIT.wallMax, b.units.filter((w) => w !== o && w.side === o.side && UNITS[w.kind].wall && alive(w) && d2(w, o) <= FOE_KIT.wallReach).length) : 0;
+  const crownWall = o.kind==='crownShield'||o.kind==='crownHeavy'||o.kind==='crownGuard';
+  const frontal = Math.cos(Math.atan2(by.x-o.x,by.z-o.z)-o.facing)>.25;
+  const locked = ot.wall && (!crownWall||frontal) ? Math.min(FOE_KIT.wallMax, b.units.filter((w) => w !== o && w.side === o.side && UNITS[w.kind].wall && alive(w) && d2(w, o) <= FOE_KIT.wallReach).length) : 0;
   if (!plain) dmg = Math.max(dmg * BATTLE.defFloor, dmg - (defOf(o) + locked) * (1 - pierce)); // 방어력: off every blow, a small one most of all
   if (ranged && !has(by, 'bodkin')) dmg *= (ot.shield ?? 1) * (o.gearShield ?? 1);
   if (ranged) o.grudge = by;
   if (ranged && o.tile.tree && by.hk !== 'kai') dmg *= BATTLE.treeCover; // 숲의 눈 sees through
-  if (ranged && o.guard && b.mode === 'breach' && o.side !== by.side) {
+  if (ranged && o.guard && (b.mode === 'breach'||o.kind.startsWith('crown')) && o.side !== by.side) {
     const dx = by.x-o.x, dz = by.z-o.z, d = Math.hypot(dx,dz);
     if (d > .2 && b.units.some(w => {
       if (w === o || !alive(w) || w.side !== o.side || w.guardRole !== 'screen') return false;

@@ -534,7 +534,7 @@ export function choose(army: Army, r: RelicId | null) {
   army.offer = undefined;
 }
 /** Has the army beaten the last general of the last chapter? */
-export const campaignWon = (army: Army) => !army.developerMode && finished(army.route) && army.route.chapter >= CAMPAIGN.chapters;
+export const campaignWon = (army: Army) => !army.developerMode && finished(army.route) && army.route.chapter >= CAMPAIGN.released && army.route.rows[army.route.row]?.[army.route.col]?.type === 'boss';
 
 /** Gold is inexhaustible only for separately flagged developer expeditions. A finite
  * getter avoids Infinity becoming null in JSON saves; all existing economy operations work. */
@@ -550,7 +550,7 @@ export function enableDeveloperArmy(army: Army): Army {
 export const goldText = (army: Army) => army.developerMode ? '∞' : String(army.gold);
 /** Jump to the existing realm's actual encounter data at the requested chapter difficulty. */
 export function developerChapter(army: Army, chapter: number, realm: Realm) {
-  if (!army.developerMode || ![1, 2, 3].includes(chapter) || !realmsForChapter(chapter).includes(realm)) throw new Error('invalid developer chapter');
+  if (!army.developerMode || ![1, 2, 3, 4].includes(chapter) || !realmsForChapter(chapter).includes(realm)) throw new Error('invalid developer chapter');
   army.route = makeRoute(army.seed, chapter, realm);
   army.offer = undefined;
   fillMuster(army);
