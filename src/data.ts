@@ -702,7 +702,7 @@ export const RAID = {
   bossChargeRange: 2.6, bossHoldMax: 70, // 족장의 군세 (2장 보스): squares keep rank till the living are this close, arrows do not break them
 };
 export const LATER_REALMS: Realm[] = ['north', 'south', 'west'];
-export const CHAPTER_THREE_REALMS: Realm[] = ['white']; // lion and wolf factions will join this pool
+export const CHAPTER_THREE_REALMS: Realm[] = ['white', 'lion']; // the wolf faction will join this pool
 export const realmsForChapter = (chapter: number): Realm[] => chapter <= 1 ? ['dead'] : chapter === 2 ? LATER_REALMS : CHAPTER_THREE_REALMS;
 export const codexRealmOrder = () => [...new Set(Array.from({ length: CAMPAIGN.chapters }, (_, i) => realmsForChapter(i + 1)).flat())];
 export const codexOriginOrder = (): Origin[] => [...PEOPLES, ...new Set(codexRealmOrder().filter(r => r !== 'dead').map(houseOf))];

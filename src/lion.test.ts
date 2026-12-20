@@ -1,10 +1,9 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { FOE_TREES, UNITS, REALM_ELITES, FIELD_LIST, REALM_EVENTS, PROMOTIONS, foeRealm, houseOf } from './data.ts';
-import { hostStage, makeRoute } from './route.ts';
-import { newArmy, enableDeveloperArmy, meet, canChoose, type Army } from './army.ts';
-// Until 황금사자 joins the chapter-3 pool, a developer chapter cannot pick it: lay its road directly.
-const lionRoad = (a: Army) => { enableDeveloperArmy(a); a.route = { ...makeRoute(a.seed, 3), realm: 'lion' }; };
+import { hostStage, makeRoute, drawRealm } from './route.ts';
+import { newArmy, enableDeveloperArmy, developerChapter, meet, canChoose, type Army } from './army.ts';
+const lionRoad = (a: Army) => { enableDeveloperArmy(a); developerChapter(a, 3, 'lion'); };
 import { addUnitAt, hostFor, startBattle, step, HOUNDS } from './battle.ts';
 import { makeIsland } from './island.ts';
 import { Figure } from './figure.ts';
@@ -14,6 +13,14 @@ test('golden lion roster, house, events and inland hosts are self-contained', ()
   const kinds = [t.zero, t.root, ...t.lines.flat(), ...t.specials, t.boss];
   assert.equal(new Set(kinds).size, 14);
   assert.equal(houseOf('lion'), 'ashen');
+  const drawn = new Set(Array.from({ length: 40 }, (_, i) => drawRealm(i + 1, 3)));
+  assert.ok(drawn.has('lion') && drawn.has('white'), 'both chapter-3 realms come up');
+  const r = makeRoute(5, 3, 'lion');
+  assert.equal(r.realm, 'lion');
+  for (const row of r.rows) for (const p of row) {
+    if (p.event && p.event !== 'merchant') assert.ok(REALM_EVENTS.lion.includes(p.event));
+    if (p.elite) assert.ok(REALM_ELITES.lion.includes(p.elite));
+  }
   assert.deepEqual(PROMOTIONS.ashenRetainer, ['ashenKnight']);
   assert.ok(REALM_EVENTS.lion.includes('lionKnights') && REALM_ELITES.lion.length >= 3);
   for (let i = 1; i <= 6; i++) for (const f of FIELD_LIST) {
