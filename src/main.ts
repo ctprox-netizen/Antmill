@@ -1464,7 +1464,7 @@ function chooseStartHero(drawn: number): Promise<number> {
 $('go').onclick = async () => {
   if (pendingStartCol < 0) return;
   const dev = !!army.developerMode, route = army.route;
-  const perk = dev ? await choosePerk(true) : perkEarned(localStorage) ? await choosePerk() : null; // 개발자 모드: any 특전, every run
+  const perk = dev || perkEarned(localStorage) ? await choosePerk() : null; // 개발자 모드: the usual three, every run
   if (!dev && perkEarned(localStorage)) spendPerk(localStorage); // one run, whether a perk was taken or not
   const heroId = perk === 'renown' ? await chooseStartHero(draw.heroId) : draw.heroId; // 명성 높은 용병단: pick the leader from three
   army = newArmy(heroId, draw.kinds, runSeed, heroId === draw.heroId ? draw.face : undefined);
