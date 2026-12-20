@@ -48,10 +48,10 @@ export function startCoastBattle(army:Army,seed=401):CoastBattle {
   const flag=toWorld(map.objective);
   b.flag={...flag,tile:map.objective,held:0};
   const enemies:CoastEnemy[]=[];
-  function line(group:CoastEnemyGroup,type:CoastEnemyType,z:number,xs:number[]) {
+  function line(group:CoastEnemyGroup,type:CoastEnemyType,h:number,z:number,xs:number[]) {
     for(const x of xs){
       const t=tileAt(b,x,z);
-      if(!t || t.wall || t.h!==0) throw new Error('Invalid crown deployment '+type+' '+x+' '+z+' '+JSON.stringify(t));
+      if(!t || t.wall || t.h!==h || t.ramp>=0) throw new Error('Invalid crown deployment '+type+' '+x+' '+z+' '+JSON.stringify(t));
       const def=COAST_ENEMY_TYPES[type];
       const u=addUnitAt(b,'enemy',def.kind,x,z,def.power);
       u.tier=UNITS[def.kind].tier??1;
@@ -60,15 +60,17 @@ export function startCoastBattle(army:Army,seed=401):CoastBattle {
       enemies.push({unit:u,type,group});
     }
   }
-  const first=toWorld(map.firstGate).z, rear=toWorld(map.reservePoint).z;
-  line('front','shield',first+.7,[-3,-1.8,-.6,.6,1.8,3]);
-  line('front','pike',first-.25,[-2.4,-.8,.8,2.4]);
-  line('front','crossbow',first-2.2,[-4.2,-1.4,1.4,4.2]);
-  line('front','assault',first+2,[-4.3,4.3]);
-  line('reserve','heavy',rear-1.5,[-4.5,-1.5,1.5,4.5]);
-  line('reserve','crossbow',rear-3.3,[-3,3]);
-  line('reserve','knight',rear-4.7,[-5,-1.7,1.7,5]);
-  line('objective','guard',flag.z+.4,[-1.1,1.1]);
+  const first=toWorld(map.firstGate).z, rear=toWorld(map.reservePoint).z, final=toWorld(map.finalGate).z;
+  line('front','shield',1,first+.7,[-3,-1.8,-.6,.6,1.8,3]);
+  line('front','pike',1,first-.25,[-2.4,-.8,.8,2.4]);
+  line('front','crossbow',1,first-2.2,[-4.2,-1.4,1.4,4.2]);
+  line('front','assault',1,first+2,[-4.3,4.3]);
+  line('reserve','heavy',1,rear,[-4.5,-1.5,1.5,4.5]);
+  line('reserve','shield',2,final+.7,[-1.1,1.1]);
+  line('reserve','pike',2,final-.25,[-2.2,2.2]);
+  line('reserve','crossbow',2,final-2.598,[-3,3]);
+  line('reserve','knight',1,rear-5.196,[-5,-1.7,1.7,5]);
+  line('objective','guard',2,flag.z+.4,[-1.1,1.1]);
   return {battle:b,map,enemies,policy:initialCoastAssault(),counterattack:false};
 }
 
@@ -81,9 +83,10 @@ export function stepCoastBattle(coast:CoastBattle,dt:number) {
   // does not all abandon the gate. This also works before the enemy is in melee.
   const eventStart=b.events.length;
   step(b,dt);
-  if(!coast.counterattack && b.events.slice(eventStart).some(e=>e.type==='hit'&&e.ranged&&
+  const frontHits=b.events.slice(eventStart).filter(e=>e.type==='hit'&&
       coast.enemies.some(m=>m.group==='front'&&m.unit.id===e.id)&&
-      b.units.some(u=>u.id===e.by&&u.side==='ally'))){
+      b.units.some(u=>u.id===e.by&&u.side==='ally'));
+  if(!coast.counterattack && frontHits.some(e=>e.type==='hit'&&e.ranged)){
     coast.counterattack=true;
     for(const m of coast.enemies)if(m.group==='front'&&m.type==='assault'&&living(m.unit))activate(m.unit);
   }
@@ -93,12 +96,15 @@ export function stepCoastBattle(coast:CoastBattle,dt:number) {
   const next=advanceCoastAssault(coast.policy,{
     dt,livingAllies:allies.length,
     livingFirstLine:coast.enemies.filter(m=>m.group==='front'&&living(m.unit)).length,
-    allyBeyondFirstLine:allies.some(u=>u.z<frontZ-.9),
+    frontUnderAttack:frontHits.length>0,
+    allyBeyondFirstLine:allies.some(u=>u.tile.h>=1&&u.z<frontZ-1.5),
     alliesAtObjective:allies.filter(u=>distance(u,flag)<=MODE.flagReach).length,
     enemiesAtObjective:b.units.filter(u=>u.side==='enemy'&&living(u)&&distance(u,flag)<=MODE.flagGuard).length,
   });
   coast.policy=next.state;
-  if(next.releaseReserve)for(const m of coast.enemies)if(m.group!=='objective'&&living(m.unit))activate(m.unit);
+  if(next.releaseSupport)for(const m of coast.enemies)if(m.group==='reserve'&&m.type==='heavy'&&living(m.unit))activate(m.unit);
+  if(next.releaseReserve)for(const m of coast.enemies)
+    if((m.type==='knight'||(m.group==='front'&&m.type!=='crossbow'))&&living(m.unit))activate(m.unit);
   flag.held=coast.policy.heldSeconds;
   if(coast.policy.won&&b.phase==='fight'){
     b.phase='over'; b.won=true;
