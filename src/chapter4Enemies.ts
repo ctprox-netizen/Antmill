@@ -1,4 +1,4 @@
-// Independent chapter 4 node 1 combat adapter. No changes to shared engine/route.
+// Independent chapter 4 node 1 adapter, using dedicated Black Crown unit IDs.
 import { addUnitAt, startBattle, step, tileAt, type Battle, type Unit } from './battle.ts';
 import { type Army } from './army.ts';
 import { MODE, UNITS, type UnitKind } from './data.ts';
@@ -6,15 +6,15 @@ import { toWorld } from './hex.ts';
 import { advanceCoastAssault, CHAPTER4_COAST_RULES, initialCoastAssault, makeChapter4Coast, type CoastAssaultState, type Chapter4Coast } from './chapter4Coast.ts';
 
 export const COAST_ENEMY_FACTION = { id: 'blackCrown', name: '검은왕관 수비군' } as const;
-// Existing combat profiles and models are deliberate placeholders, not new global unit kinds.
+// Separate enemy profiles use the regular engine, not aliases of earlier factions.
 export const COAST_ENEMY_TYPES = {
-  shield: { name:'왕관 방패병', kind:'ironShield', power:1.1, role:'screen' },
-  pike: { name:'왕관 장창병', kind:'whitePike', power:1, role:'reserve' },
-  crossbow: { name:'왕관 쇠뇌병', kind:'heavyXbow', power:1, role:'shooter' },
-  assault: { name:'왕관 철퇴병', kind:'heavyMace', power:1, role:'sortie' },
-  heavy: { name:'왕관 중갑병', kind:'heavyShield', power:1, role:'screen' },
-  knight: { name:'왕관 창기병', kind:'lionKnight', power:1, role:'reserve' },
-  guard: { name:'왕관 친위병', kind:'royalGuard', power:1.12, role:'reserve' },
+  shield: { name:'왕관 방패병', kind:'crownShield', power:1, role:'screen' },
+  pike: { name:'왕관 장창병', kind:'crownPike', power:1, role:'reserve' },
+  crossbow: { name:'왕관 쇠뇌병', kind:'crownCrossbow', power:1, role:'shooter' },
+  assault: { name:'왕관 철퇴병', kind:'crownMace', power:1, role:'sortie' },
+  heavy: { name:'왕관 중갑병', kind:'crownHeavy', power:1, role:'screen' },
+  knight: { name:'왕관 창기병', kind:'crownKnight', power:1, role:'reserve' },
+  guard: { name:'왕관 친위병', kind:'crownGuard', power:1, role:'reserve' },
 } as const satisfies Record<string,{name:string;kind:UnitKind;power:number;role:NonNullable<Unit['guardRole']>}>;
 export type CoastEnemyType = keyof typeof COAST_ENEMY_TYPES;
 export type CoastEnemyGroup = 'front'|'reserve'|'objective';
@@ -61,9 +61,9 @@ export function startCoastBattle(army:Army,seed=401):CoastBattle {
     }
   }
   const first=toWorld(map.firstGate).z, rear=toWorld(map.reservePoint).z;
-  line('front','shield',first+.7,[-5,-3,-1,1,3,5]);
-  line('front','pike',first-.65,[-3.6,-1.2,1.2,3.6]);
-  line('front','crossbow',first-2.2,[-5,-1.7,1.7,5]);
+  line('front','shield',first+.7,[-3,-1.8,-.6,.6,1.8,3]);
+  line('front','pike',first-.25,[-2.4,-.8,.8,2.4]);
+  line('front','crossbow',first-2.2,[-4.2,-1.4,1.4,4.2]);
   line('front','assault',first+2,[-4.3,4.3]);
   line('reserve','heavy',rear-1.5,[-4.5,-1.5,1.5,4.5]);
   line('reserve','crossbow',rear-3.3,[-3,3]);
@@ -98,7 +98,7 @@ export function stepCoastBattle(coast:CoastBattle,dt:number) {
     enemiesAtObjective:b.units.filter(u=>u.side==='enemy'&&living(u)&&distance(u,flag)<=MODE.flagGuard).length,
   });
   coast.policy=next.state;
-  if(next.releaseReserve)for(const m of coast.enemies)if(m.group==='reserve'&&living(m.unit))activate(m.unit);
+  if(next.releaseReserve)for(const m of coast.enemies)if(m.group!=='objective'&&living(m.unit))activate(m.unit);
   flag.held=coast.policy.heldSeconds;
   if(coast.policy.won&&b.phase==='fight'){
     b.phase='over'; b.won=true;
