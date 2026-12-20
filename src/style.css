@@ -6029,6 +6029,13 @@ body:has(#setup:not([hidden])) #game { visibility: hidden; }
 
 /* The nine forged cursor shapes also apply to the Windows pointer and ordinary browser UI. */
 html[data-game-cursor], html[data-game-cursor] *, html[data-game-cursor] *::before, html[data-game-cursor] *::after { cursor: var(--game-cursor, default) !important; }
+/* Buttons take the gauntlet from the browser's own hover, at once, without waiting for the script to notice the move:
+   the script's shape can lag a frame (or a press that redraws the screen leaves it stale), and that showed the plain arrow. */
+html[data-game-cursor="iron-arrow"] :is(button, a[href], [role="button"], [role="tab"], .tap, .place.open, .place.here):not(:disabled, [aria-disabled="true"], #hold-btn, #form-btn, #form-bar button, #form-menu button, #cards .uc.down),
+html[data-game-cursor="iron-arrow"] :is(button, a[href], [role="button"], [role="tab"], .tap, .place.open, .place.here):not(:disabled, [aria-disabled="true"], #hold-btn, #form-btn, #form-bar button, #form-menu button, #cards .uc.down) * { cursor: var(--cursor-gauntlet, pointer) !important; }
+/* Kept on screen (never seen) so every cursor picture is already loaded when it is first needed: a picture still loading shows the system arrow. */
+#cursor-warm { position: fixed; left: -4px; top: -4px; width: 1px; height: 1px; overflow: hidden; pointer-events: none; opacity: 0; }
+#cursor-warm i { display: block; width: 1px; height: 1px; }
 
 /* 패치 노트 */
 .notes-list { max-height: min(62vh, 560px); overflow-y: auto; padding-right: 6px; text-align: left; }
@@ -7698,3 +7705,7 @@ img { -webkit-user-drag:none; user-select:none; }
 .rar.rar-4, .relic .pip.rar-4 { color: #ff7a45; }
 #village.merchant-shop .rar.rar-4 { color: #b8431a; }
 .relic:has(.pip.rar-4) .art { border-color: #ff7a45; box-shadow: 0 0 10px rgba(255, 122, 69, .45); }
+
+/* 여관 교체 확인: 떠날 장수의 얼굴 */
+.hero-dismiss-confirm { z-index: 10001; }
+.hero-dismiss-face { display: block; width: 84px; height: 84px; margin: 0 auto 6px; object-fit: contain; }

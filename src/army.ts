@@ -282,7 +282,7 @@ export function makeCamp(army: Army, place: Place, choice: 0 | 1): string {
 }
 
 /** What a meeting on the road asks for its men (its first choice): its own price, and each later chapter's hiring surcharge on top. */
-export const EVENT_HIRE: Partial<Record<EventId, number>> = { refugees: 30, burnt: 30, whalers: 40, whiteDeserters: 50 };
+export const EVENT_HIRE: Partial<Record<EventId, number>> = { refugees: 30, burnt: 30, whalers: 40, whiteDeserters: 50, lionKnights: 50 };
 export const eventHirePrice = (army: Army, event: EventId) =>
   (EVENT_HIRE[event] ?? 0) + Math.max(0, army.route.chapter - 1) * CAMPAIGN.hirePerChapter;
 /** Can this choice of a meeting on the road be taken now? (Taking in a refugee needs gold and room.) */
@@ -290,6 +290,8 @@ export const canChoose = (army: Army, place: Place, choice: 0 | 1) =>
   place.type === 'event' && place.stock > 0 && !(place.event === 'refugees' && choice === 0 && (army.gold < eventHirePrice(army, 'refugees') || !hasRoom(army)))
   && !(choice === 0 && ((place.event === 'burnt' && (army.gold < eventHirePrice(army, 'burnt') || !hasRoom(army))) || (place.event === 'whalers' && (army.gold < eventHirePrice(army, 'whalers') || !hasRoom(army))) || (place.event === 'trader' && army.gold < 60)))
   && !(place.event === 'whiteDeserters' && choice === 0 && (army.gold < eventHirePrice(army, 'whiteDeserters') || !hasRoom(army)))
+  && !(place.event === 'lionKnights' && choice === 0 && (army.gold < eventHirePrice(army, 'lionKnights') || !hasRoom(army)))
+  && !(place.event === 'lionLevy' && choice === 0 && !hasRoom(army))
   && !(place.event === 'merchant' && (!wares(army, place)[choice] || army.gold < priceFor(army, wares(army, place)[choice])));
 
 /** A meeting on the road: one of its two choices, once. Returns what happened, for the screen. */
@@ -313,6 +315,24 @@ export function meet(army: Army, place: Place, choice: 0 | 1): string {
       army.gold -= eventHirePrice(army, 'whiteDeserters');
       addRecruit(army, 'alpineRetainer');
       return '은고개 미늘창 종사 영입';
+    }
+    case 'lionKnights': {
+      if (choice === 1) { for (const s of army.soldiers) s.xp += x(15); return `병사 모두 경험치 +${x(15)}`; }
+      army.gold -= eventHirePrice(army, 'lionKnights');
+      addRecruit(army, 'ashenRetainer');
+      return '잿빛 장원 종사 영입';
+    }
+    case 'lionLevy': {
+      if (choice === 1) { for (const s of army.soldiers) s.xp += x(15); return `병사 모두 경험치 +${x(15)}`; }
+      const hurt = injure(army), got: string[] = []; // the escort is cut down first: one of ours is hurt in the fight, then the freed men join
+      for (let i = 0; i < 2 && hasRoom(army); i++) { const from = PEOPLES[Math.floor(army.rand() * PEOPLES.length)], kind = ORIGINS[from].recruit; addRecruit(army, kind); got.push(UNITS[kind].name); }
+      return `${got.join(', ')} 영입 · ${hurt}`;
+    }
+    case 'lionManor': {
+      if (choice === 1) return `부상자 ${heal(army)}명 회복`;
+      const r = wares(army, place)[0];
+      take(army, r);
+      return `${RELICS[r].name} 획득 · ${injure(army)}`;
     }
     case 'refugees': {
       if (choice === 1) { for (const s of army.soldiers) s.xp += x(10); return `병사 모두 경험치 +${x(10)}`; }
@@ -649,6 +669,7 @@ const SOLDIER_NAMES: Record<Origin, readonly string[]> = {
   noble: ['하콘','에이릭','스벤','라그나르','토르스텐','오라브','비다르','요룬','시구르','하랄','롤프','비요른','아르네','크누트','할바르','군나르','레스벤','스티그','헬기','핀','마그누스','레이다르','토르핀','케틸'],
   crescent: ['자히르','라심','카심','나딤','사미르','라피크','자이드','마지드','타리크','파리스','하딤','카림','나시르','하산','아지즈','살림','바시르','아민','라얀','사딕','무라드','이마드','할림','하킴'],
   alpine: ['루츠','엘리아스','하인츠','에른스트','루디','요한','울리히','베른트','콘라트','펠릭스','레오폴트','발터','오스카','루카스','루돌프','세베린','카스파르','마티아스','프란츠','니클라우스','안톤','브루노','로렌츠','에밀'],
+  ashen: ['로베르','위그','고드프리','에드먼드','레지널드','앙리','티보','제프리','랄프','월터','브라이언','아이머','필립','가스통','루이','베르트랑','드로고','아모리','롤랑','에티엔'],
   citadel: ['알브릭','로데릭','오트마르','게르하르트','에른스트','볼프람','디트릭','하르트만','콘라트','루드비히','오스발트','건터','프리드릭','하인릭','아르민','브루노','발터','리히트','카스파르','슈테판','에버하르트','레온하르트','루퍼트','막시밀'],
 };
 export const soldierLabel = (s: Pick<Soldier, 'kind' | 'name' | 'nickname'>): string =>

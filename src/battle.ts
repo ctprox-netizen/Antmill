@@ -97,6 +97,7 @@ export interface Unit {
   coveringFoe?: Unit; // nearby ally that intervened while the engaged ally withdrew
   // 장수: who it is, its 공훈, its skill's cooldown, and what its passive and skill leave on those around
   hk?: HeroKey; merit?: number; hReady?: number; hb?: HeroBody; // hb: the hero's own build (HERO_BODY)
+  sunderUntil?: number; // 갑옷 쪼개기: 기욤에게 맞은 갑옷이 벌어져 있는 동안 방어력이 깎인다
   hDef?: number; hTake?: number; hPace?: number; hMove?: number; hEva?: number; // recomputed each step by heroField
   hGuardUntil?: number; hGuardCut?: number; // 방패 함성·도발 일격·철벽: blows taken are cut till then
   hHasteUntil?: number; hHaste?: number; // 전투 함성: strikes quicker till then
@@ -913,9 +914,9 @@ function bandMarch(b: Battle, u: Unit, dt: number): boolean {
   const men = b.units.filter((o) => o.band === u.band && alive(o));
   const leader = men.find((o) => o.id === band.leader);
   const ashore = men.filter((o) => o.rising <= 0);
-  const disciplined = b.realm === 'west' || b.realm === 'white';
+  const disciplined = b.realm === 'west' || b.realm === 'white' || b.realm === 'lion';
   const reach = b.boss ? RAID.bossChargeRange : RAID.chargeRange; // 족장의 군세: the square holds till the living are nearly at its shields
-  if (!leader || (b.realm === 'white' && b.t > band.until + 15) || (!disciplined && (b.t >= band.until || ashore.some((o) => b.units.some((a) => alive(a) && a.side === 'ally' && d2(a, o) <= reach))))) { breakBand(b, u.band!); return false; }
+  if (!leader || ((b.realm === 'white' || b.realm === 'lion') && b.t > band.until + 15) || (!disciplined && (b.t >= band.until || ashore.some((o) => b.units.some((a) => alive(a) && a.side === 'ally' && d2(a, o) <= reach))))) { breakBand(b, u.band!); return false; }
   // Iron Kingdom: detection and elapsed time do not break ranks. A member may attack
   // from its formation only when it can actually strike; strike() releases that band.
   if (disciplined && u.cd <= 0) {
@@ -1444,6 +1445,7 @@ function heroField(b: Battle) {
       case 'odo': if (stillFor(b, h, 0.6)) on(h).hPace! *= 1 - pv(h, HF.odo.stillPace); break;
     }
   }
+  for (const x of b.units) if ((x.sunderUntil ?? 0) > b.t) on(x).hDef! -= HF.guillaume.sunder; // 갑옷 쪼개기: plate split open for a while
 }
 
 /** A hero's own blow, made heavier by its passive against the foes it knows best. */
@@ -1458,6 +1460,8 @@ function heroBlow(b: Battle, u: Unit, o: Unit, shoot: boolean, dmg: number) {
       break;
     case 'urs': if (shielded(o)) dmg *= pv(u, HF.urs.shieldMul); break;
     case 'bern': if (ot.antiCharge) dmg *= 1 + HF.bern.spearDmg; break;
+    case 'guillaume': if (!shoot && (ot.def ?? 0) >= HF.guillaume.heavyDef) dmg *= 1 + pv(u, HF.guillaume.heavyDmg); if (!shoot) o.sunderUntil = b.t + HF.guillaume.sunderFor; break;
+    case 'matilda': if (shoot && ot.mounted) dmg *= 1 + pv(u, HF.matilda.riderDmg); break;
     case 'barak': dmg *= 1 + Math.min(pv(u, HF.barak.rageMax), foesNear(b, u, HF.barak.rageR).length * pv(u, HF.barak.rageEach)); break;
   }
   return dmg;
@@ -1610,6 +1614,27 @@ const HERO_SKILLS: Record<HeroKey, (b: Battle, u: Unit, foe: Unit | null) => boo
     u.facing = Math.atan2(foe.x - u.x, foe.z - u.z);
     b.events.push({ type: 'attack', id: u.id, target: foe.id });
     for (const x of cut) { hurt(b, x, heroBase(u) * 0.8, u, false); if (alive(x) && !x.gen) x.disarmUntil = b.t + sv(u, HF.bern.disarmFor); }
+    return true;
+  },
+  guillaume: (b, u, foe) => {
+    const prey = foe && !shooting(u, foe) && d2(u, foe) <= HF.guillaume.reach ? foe : foesNear(b, u, HF.guillaume.reach).sort((p, q) => d2(u, p) - d2(u, q))[0];
+    if (!prey) return false;
+    u.facing = Math.atan2(prey.x - u.x, prey.z - u.z);
+    b.events.push({ type: 'attack', id: u.id, target: prey.id });
+    hurt(b, prey, heroBase(u) * HF.guillaume.chopMul, u, false);
+    if (alive(prey)) { prey.sunderUntil = b.t + HF.guillaume.sunderFor; prey.stun = Math.max(prey.stun, sv(u, HF.guillaume.stun) * (prey.gen ? 0.5 : 1)); }
+    return true;
+  },
+  matilda: (b, u, foe) => {
+    if (!foe || !shooting(u, foe)) return false;
+    const marks = b.units.filter((o) => alive(o) && o.side !== u.side && o.rising <= 0 && d2(u, o) <= bowReach(u, o) && sight(b, u, o));
+    const riders = marks.filter((o) => UNITS[o.kind].mounted);
+    const prey = (riders.length ? riders : marks).sort((p, q) => q.maxHp - p.maxHp)[0];
+    if (!prey) return false;
+    u.facing = Math.atan2(prey.x - u.x, prey.z - u.z);
+    b.events.push({ type: 'shoot', id: u.id, target: prey.id });
+    hurt(b, prey, heroBase(u) * sv(u, HF.matilda.snipeMul) * (UNITS[prey.kind].mounted ? 1 + pv(u, HF.matilda.riderDmg) : 1), u, true);
+    if (alive(prey)) prey.slowUntil = b.t + HF.matilda.slowFor;
     return true;
   },
 };
@@ -2825,7 +2850,7 @@ function strike(b: Battle, u: Unit, o: Unit) {
   }
   if (u.cd > 0) return;
   if ((u.disarmUntil ?? 0) > b.t) return; // 창대 베기: its weapon knocked aside
-  if ((b.realm === 'west' || (b.realm === 'white' && !shooting(u,o))) && u.side !== o.side) {
+  if ((b.realm === 'west' || ((b.realm === 'white' || b.realm === 'lion') && !shooting(u,o))) && u.side !== o.side) {
     if (u.side === 'enemy' && u.band !== undefined) breakBand(b, u.band);
     if (o.side === 'enemy' && o.band !== undefined) breakBand(b, o.band);
   }
@@ -2882,6 +2907,7 @@ function strike(b: Battle, u: Unit, o: Unit) {
     if (u.side === 'ally' && st.mounted && rel(b, 'lionLance')) for (const x of b.units) if (x.side !== u.side && alive(x) && !x.gen && d2(x, o) <= 2.25) x.stun = Math.max(x.stun, 0.5); // 사자 문장 마상창
     if (u.side === 'ally') b.events.push({ type: 'counter', id: o.id, word: '돌격!' });
     if (o.side === 'ally' && b.units.some((h) => h.hk === 'oswin' && alive(h) && h.side === o.side && d2(h, o) <= HF.oswin.auraR)) dmg *= 1 - HF.oswin.chargeCut; // 방진 교관
+    if (b.units.some((h) => h.hk === 'matilda' && alive(h) && h.side === o.side && d2(h, o) <= HF.matilda.chargeR)) dmg *= 1 - HF.matilda.chargeCut; // 말뚝 사수
   }
   // Even a missed lance thrust carries the horse onwards. A spear counter above
   // stops it instead. Non-charge melee hits try a safe retreat for another run.
@@ -3177,8 +3203,8 @@ export function pikeRankSupported(b: Battle, u: Unit, foe: Unit) {
 /** Damage o. `plain`: burning, or a share taken for someone else: nothing pushes back, blocks or answers it. */
 export function hurt(b: Battle, o: Unit, dmg: number, by: Unit, ranged: boolean, plain = false) {
   const ot = UNITS[o.kind], bt = UNITS[by.kind];
-  if (b.realm === 'west' || b.realm === 'white') {
-    if (o.side !== by.side && (b.realm !== 'white' || !ranged)) {
+  if (b.realm === 'west' || b.realm === 'white' || b.realm === 'lion') {
+    if (o.side !== by.side && ((b.realm !== 'white' && b.realm !== 'lion') || !ranged)) {
       if (o.side === 'enemy' && o.band !== undefined) breakBand(b, o.band);
       if (by.side === 'enemy' && by.band !== undefined) breakBand(b, by.band);
     }

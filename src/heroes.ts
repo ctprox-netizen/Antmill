@@ -5,7 +5,7 @@ import type { HeroKind, Realm } from './data.ts';
 
 export interface HeroTrait { name: string; note: string }
 export interface HeroSkill extends HeroTrait { cooldown: number }
-export type HeroKey = 'elin' | 'gunter' | 'mira' | 'oswin' | 'bran' | 'ulric' | 'kai' | 'rowena' | 'rothan' | 'hedwig' | 'barak' | 'sigrid' | 'kasim' | 'laila' | 'marcel' | 'odo' | 'urs' | 'bern';
+export type HeroKey = 'elin' | 'gunter' | 'mira' | 'oswin' | 'bran' | 'ulric' | 'kai' | 'rowena' | 'rothan' | 'hedwig' | 'barak' | 'sigrid' | 'kasim' | 'laila' | 'marcel' | 'odo' | 'urs' | 'bern' | 'guillaume' | 'matilda';
 export interface HeroDef {
   id: number;
   key: HeroKey; // which passive and skill the battle gives it (HERO_FX)
@@ -142,6 +142,20 @@ export const HERO_DEFS: HeroDef[] = [
     passive: { name: '이중 급료', note: '전투에서 이기면 금 +10, 창을 든 적에게 피해 +30%' },
     skill: { name: '창대 베기', note: '앞쪽 부채꼴의 적이 2초 동안 공격하지 못함', cooldown: 14 },
     merit: ['승리 금 +20', '창대 베기 3초'] },
+
+  // ---------- 지역 장수: 황금사자 (3장) ----------
+  { id: 19, key: 'guillaume', name: '기욤', kind: 'heroGreat', weapon: '폴액스', origin: '잿빛 장원 가문', region: 'lion', look: 3,
+    short: '말도 영지도 잃고 폴액스 한 자루만 남은 장원의 후계자',
+    bio: '잿빛 장원은 대대로 황금사자 왕가에 기사를 바쳐 온 작은 영지였다. 왕이 전쟁 비용을 대지 못한 영주들의 땅을 거두어 총신들에게 나눠 줄 때, 잿빛 장원도 그렇게 사라졌다. 아버지는 항의하러 왕도에 갔다가 돌아오지 못했고, 기욤에게 남은 것은 낡은 판금 갑옷과 폴액스뿐이었다. 말을 살 돈도 없어 걸어서 싸운다. 하지만 걸어서 싸우는 기사가 얼마나 무서운지, 말 위에서 내려다보던 자들은 아직 모른다.',
+    passive: { name: '갑옷 쪼개기', note: '방어력이 높은 적에게 피해 +40%, 때린 적의 방어력 5초 동안 -2' },
+    skill: { name: '내려찍기', note: '앞의 적 1명에게 큰 피해, 1.5초 기절', cooldown: 12 },
+    merit: ['중갑 피해 +60%', '내려찍기 기절 2.5초'] },
+  { id: 20, key: 'matilda', name: '마틸다', kind: 'heroBow', weapon: '장궁', origin: '왕령 자유민', region: 'lion', look: 2,
+    short: '마을 장정을 끌고 가던 기사들에게 처음 활을 겨눈 사냥꾼',
+    bio: '왕령의 숲가 마을에서 사냥으로 먹고살던 자유민. 왕가의 징발관이 마을 장정을 모조리 끌고 가려던 날, 마틸다는 이웃들과 함께 숲길에 말뚝을 박고 기다렸다. 그날 돌격해 온 기사들의 말은 말뚝 앞에서 멈췄고, 그 뒤로 그녀는 왕령 어디에도 돌아갈 수 없게 되었다. 중기병이 땅을 울리며 달려와도 그녀는 물러서지 않는다. 가장 앞에서 달려오는 기사부터, 투구의 틈을 노려 쏜다.',
+    passive: { name: '말뚝 사수', note: '기병에게 화살 피해 +30%, 마틸다와 주변 아군이 받는 돌격 피해 -40%' },
+    skill: { name: '기병 저격', note: '사거리 안 가장 강한 기병(없으면 가장 강한 적)에게 강한 한 발, 1초 둔화', cooldown: 12 },
+    merit: ['기병 화살 피해 +50%', '기병 저격 피해 +40%'] },
 ];
 
 export const heroDef = (id: number) => HERO_DEFS.find((h) => h.id === id);
@@ -182,6 +196,8 @@ export const HERO_FX = {
   odo: { stillPace: [0.2, 0.35], arrowCut: 0.4, volleyR: 5, volleyMul: [1.5, 2] },
   urs: { shieldMul: [1.5, 2], riderStun: 1, reach: 2.8, stun: [2, 3] },
   bern: { gold: [10, 20], spearDmg: 0.3, cleaveR: 1.9, disarmFor: [2, 3] },
+  guillaume: { heavyDef: 4, heavyDmg: [0.4, 0.6], sunder: 2, sunderFor: 5, chopMul: 2.2, reach: 2.4, stun: [1.5, 2.5] },
+  matilda: { riderDmg: [0.3, 0.5], chargeR: 3, chargeCut: 0.4, snipeMul: [2.5, 3.5], slowFor: 1 },
 } as const satisfies Record<HeroKey, Record<string, number | readonly [number, number]>>;
 /** The value at this merit step: a pair's first value before the step that strengthens it, its second from then on. */
 export const fx = (v: number | readonly [number, number], strong: boolean) => (typeof v === 'number' ? v : v[strong ? 1 : 0]);
@@ -202,9 +218,11 @@ export const HERO_BODY: Record<HeroKey, HeroBody> = {
   ulric: { hp: 0.95, dmg: 1.0, def: 0, speed: 1.1, cooldown: 0.9, range: 0, eva: 5 },
   barak: { hp: 1.15, dmg: 1.1, def: -1, speed: 1.0, cooldown: 1.05, range: 0, eva: 0 },
   bern: { hp: 1.0, dmg: 1.15, def: 0, speed: 0.95, cooldown: 1.1, range: 0, eva: 0 },
+  guillaume: { hp: 1.15, dmg: 1.1, def: 1, speed: 0.9, cooldown: 1.15, range: 0, eva: 0 },
   kai: { hp: 1.0, dmg: 1.05, def: 0, speed: 1.0, cooldown: 0.95, range: 0, eva: 5 },
   rowena: { hp: 0.9, dmg: 1.0, def: 0, speed: 1.0, cooldown: 1.05, range: 1, eva: 0 },
   laila: { hp: 0.95, dmg: 0.9, def: 0, speed: 1.15, cooldown: 0.9, range: 0, eva: 5 },
+  matilda: { hp: 1.05, dmg: 1.1, def: 0, speed: 0.95, cooldown: 1.05, range: 0.5, eva: 0 },
   rothan: { hp: 1.0, dmg: 1.1, def: 0, speed: 1.0, cooldown: 1.0, range: 0.5, eva: 0 },
   odo: { hp: 1.1, dmg: 1.0, def: 1, speed: 0.9, cooldown: 0.9, range: 0, eva: 0 },
 };

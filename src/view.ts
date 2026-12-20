@@ -2135,7 +2135,7 @@ function buildings(island: Island, model: GLTF, realm: Realm) {
     const sea = DIRS.filter((d) => !island.tiles.has(key({ q: t.q + d.q, r: t.r + d.r })));
     for (const d of sea) { const w = toWorld(d); x -= w.x * 0.12; z -= w.z * 0.12; }
     const fit = sea.length ? 0.78 : 1;
-    const name = realm === 'dead' || realm === 'white' || realm === 'south' || realm === 'west' ? ['cottageThatch', 'cottageShingle', 'cottageThatch', 'cottageShingle'][h] : ['fisherBurnt', 'fisherHut', 'cottageBurnt', 'fisherBurnt'][h];
+    const name = realm === 'dead' || realm === 'white' || realm === 'south' || realm === 'west' || realm === 'lion' ? ['cottageThatch', 'cottageShingle', 'cottageThatch', 'cottageShingle'][h] : ['fisherBurnt', 'fisherHut', 'cottageBurnt', 'fisherBurnt'][h];
     const g = piece(model, name, { len: 2.15 * fit });
     g.position.set(x, groundAt(island, x, z), z);
     g.rotation.y = (h % 3) * (Math.PI / 3) + ((t.q * 3 + t.r) % 2) * 0.3;
@@ -2173,6 +2173,8 @@ const REALM_GROUND: Partial<Record<Realm, { grass: string; grass2: string; dark:
   south: { grass: '#ad9771', grass2: '#c2ab82', dark: '#8f7a57', high: '#e0c99c', sand: '#dfc394', dirt: '#c29f64', mud: '#794b35', cobble: '#d8ab7f', rockTop: '#d9a777', rockFoot: '#8a5a40',
     pics: ['south-grass', 'south-dirt', 'south-sand', 'south-mud', 'south-cobble', 'cliff'] },
   white: { grass: '#667d4d', grass2: '#83915f', dark: '#405239', high: '#a3b486', sand: '#b8aa91', dirt: '#887b64', mud: '#595a43', cobble: '#a19d8c', rockTop: '#babcb0', rockFoot: '#737a6b', pics: ['white-grass','white-dirt','white-shingle','white-mud','white-cobble','white-cliff'] },
+  lion: { grass: '#7f9150', grass2: '#a9a35e', dark: '#5c7040', high: '#c3b878', sand: '#cdb98c', dirt: '#9c8256', mud: '#5e5038', cobble: '#b0a48c', rockTop: '#cfc3a8', rockFoot: '#7d7464',
+    pics: ['grass', 'dirt', 'sand', 'mud', 'cobble', 'cliff'] },
   west: { grass: '#5d6553', grass2: '#6c735f', dark: '#4a5143', high: '#80857a', sand: '#8f8d86', dirt: '#7d7365', mud: '#4a463e', cobble: '#8a8a80', rockTop: '#a2a29e', rockFoot: '#5c5e62',
     pics: ['west-grass', 'dirt', 'shingle', 'west-mud', 'west-cobble', 'cliff'] },
 };

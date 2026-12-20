@@ -911,7 +911,7 @@ function renderCodex() {
         el('img', { src: portrait(d.kind, 0, 3.0, heroLook(d.id), 256), alt: '' }), el('b', {}, d.name))))];
     $('codex-body').replaceChildren(
       ...group('공용 장수', HERO_DEFS.filter((d) => !d.region)),
-      ...(['dead', 'north', 'south', 'west', 'white'] as const).flatMap((r) => group(`지역 장수 · ${REALMS[r].name}`, HERO_DEFS.filter((d) => d.region === r))));
+      ...(['dead', 'north', 'south', 'west', 'white', 'lion'] as const).flatMap((r) => group(`지역 장수 · ${REALMS[r].name}`, HERO_DEFS.filter((d) => d.region === r))));
   } else {
     // 적군 병종: each foe on one tree, like the army's: the leader at the root, every kind beside it in the order they come,
     // each running on through its three tiers
@@ -1048,6 +1048,7 @@ const BOSS_SKILLS: Partial<Record<UnitKind, [string, string][]>> = {
   ],
   sandLord: kitSkills('sandLord', '연맹군', '말을 타고 가장 가까운 병사에게 달려듦', '하늘을 덮는 투창', '모래를 일으켜', '군주의 군세'),
   whiteCaptain: kitSkills('whiteCaptain','연맹군','미늘창을 앞세워 돌진','쇠뇌 엄호 사격','방진을 다시 갖춰','백십자 중대'),
+  lionCommander: kitSkills('lionCommander', '왕가군', '기사들을 이끌고 가장 가까운 병사에게 돌격', '장궁병이 일제히 쏨', '방패를 맞대어', '기사단장의 군세'),
   ironMarshal: kitSkills('ironMarshal', '철왕국군', '방패를 앞세우고 가장 가까운 병사를 들이받음', '석궁대가 일제히 쏨', '방패를 겹쳐 세워', '원수의 군세'),
 };
 /** The 2장 bosses after the jarl: its moves, under their own names and numbers. */
@@ -1058,8 +1059,8 @@ function kitSkills(k: UnitKind, foe: string, rush: string, rain: string, wall: s
     [M.rush, `${K.rushEvery}초마다 ${K.rushFrom}~${K.rushRange} 거리에서 ${rush}. 공격력 ×${K.rushDmg}, 주변 병사 ${K.rushStun}초 기절. 창병이 막으면 저지`],
     [M.throw, `${K.throwEvery}초마다 ${K.throwFrom}~${K.throwRange} 거리(사수 우선)에 붉은 원(반경 ${K.throwRadius})을 표시하고 ${K.throwWind}초 뒤 ${rain}. 원 안 병사는 공격력 ×${K.throwDmg} 피해와 기절`],
     [M.wall, `체력 ${Math.round(K.wallAt * 100)}% 이하부터 ${K.wallEvery}초마다 ${wall} 반경 ${K.wallReach} 안의 적이 ${K.wallTime}초간 화살 피해 ${Math.round(JARL.wallCut * 100)}%만 받음`],
-    [(k === 'ironMarshal' || k === 'whiteCaptain' || k === 'sandLord') ? '육상 증원' : '증원 선단', `체력 ${K.shipsAt.map((x) => Math.round(x * 100) + '%').join('·')}에서 ${(k === 'ironMarshal' || k === 'whiteCaptain' || k === 'sandLord') ? '안개 너머에서' : '배가 상륙해'} ${M.crew}이 대열을 짜고 진군`],
-    [host, k === 'whiteCaptain' ? '장창을 전열에 배치하고 쇠뇌 엄호 속에 진군. 근접 접촉 또는 장시간 정체 시 대열 해제.' : k === 'ironMarshal' ? '안개 너머에서 대열을 이루어 접근하고 첫 공격이 오가기 전까지 대열 유지.' : `보스전의 ${foe}은 방진을 갖춘 채 진군하고 화살을 맞아도 대열을 유지. 바로 앞까지 붙어야 흩어짐`],
+    [(k === 'ironMarshal' || k === 'whiteCaptain' || k === 'sandLord' || k === 'lionCommander') ? '육상 증원' : '증원 선단', `체력 ${K.shipsAt.map((x) => Math.round(x * 100) + '%').join('·')}에서 ${(k === 'ironMarshal' || k === 'whiteCaptain' || k === 'sandLord' || k === 'lionCommander') ? '안개 너머에서' : '배가 상륙해'} ${M.crew}이 대열을 짜고 진군`],
+    [host, k === 'whiteCaptain' ? '장창을 전열에 배치하고 쇠뇌 엄호 속에 진군. 근접 접촉 또는 장시간 정체 시 대열 해제.' : k === 'lionCommander' ? '검방병을 앞세우고 장궁 엄호 속에 진군. 화살로는 대열이 흩어지지 않고 근접 접촉 시 해제, 기사는 물러났다 다시 돌격.' : k === 'ironMarshal' ? '안개 너머에서 대열을 이루어 접근하고 첫 공격이 오가기 전까지 대열 유지.' : `보스전의 ${foe}은 방진을 갖춘 채 진군하고 화살을 맞아도 대열을 유지. 바로 앞까지 붙어야 흩어짐`],
   ];
 }
 function unitCard(k: UnitKind, power = 1, sub?: string, pic = portrait(k), target: HTMLElement = $('codex'), anchor?: { x: number; y: number; y2?: number }, opener?: HTMLElement, actions: HTMLElement[] = [], modelTier = 0) {
@@ -1484,6 +1485,7 @@ const REALM_MAP_ART: Partial<Record<Realm, Set<string>>> = {
   south: new Set(['battle', 'elite', 'boss', 'event', 'goal-seal', 'goal-hunt', 'goal-hold']),
   west: new Set(['battle', 'elite', 'boss', 'event', 'goal-seal', 'goal-hunt', 'goal-hold']),
   white: new Set(['battle', 'elite', 'boss', 'event', 'goal-seal', 'goal-hunt', 'goal-hold']),
+  lion: new Set(['battle', 'elite', 'boss', 'event', 'goal-seal', 'goal-hunt', 'goal-hold']),
 };
 /** 전투 유형·목표·진형 아이콘 (assets/ui): 예전의 글자 기호(⚑ ⛟ ▣ …) 대신 그린 그림 */
 const UI_ART = `${import.meta.env.BASE_URL}assets/ui/`;
@@ -1513,12 +1515,13 @@ const fieldName = (f: Field) => realmNow().fields?.[f] ?? FIELDS[f].name;
 const goalName = (g: GoalKind) => realmNow().goals?.[g]?.name ?? GOALS[g].name;
 const goalNote = (g: GoalKind) => realmNow().goals?.[g]?.note ?? GOALS[g].note;
 /** Road meetings that have their own picture (assets/ui/ev-<id>.webp); the rest draw a plain scene. */
-const ART_READY = new Set<string>(['armory', 'refugees', 'chapel', 'wreck', 'burnt', 'captive', 'ice', 'whalers', 'abbey', 'storm', 'trader', 'whitePass', 'whiteDeserters', 'whiteSmith']);
+const ART_READY = new Set<string>(['armory', 'refugees', 'chapel', 'wreck', 'burnt', 'captive', 'ice', 'whalers', 'abbey', 'storm', 'trader', 'whitePass', 'whiteDeserters', 'whiteSmith', 'lionManor', 'lionLevy', 'lionKnights']);
 // a later realm's own pictures (snowbound north, desert south, grey west); a picture it lacks yet falls back as listed, else to the first chapter's
 const REALM_ART: Partial<Record<Realm, Record<string, string>>> = {
   north: { 'village-coast': '-north', 'village-mountain': '-north', 'village-forest': '-north', 'camp-night': '-north', 'trader-stall': '-north' },
   south: { 'village-coast': 'village-forest-south', 'village-mountain': '-south', 'village-forest': '-south', 'camp-night': '-south', 'trader-stall': '-south' },
   white: { 'village-coast': 'village-white', 'village-mountain': 'village-white', 'village-forest': 'village-white', 'camp-night': '-white', 'trader-stall': '-white' }, // 백십자: 알프스 산간 마을·야영·행상인
+  lion: { 'village-coast': 'village-lion', 'village-mountain': 'village-lion', 'village-forest': 'village-lion', 'camp-night': '-lion', 'trader-stall': '-lion' }, // 황금사자: 왕령 농경 마을·야영·행상인
   west: { 'village-coast': '-west', 'village-mountain': 'village-coast-west', 'village-forest': '-west', 'camp-night': '-west', 'trader-stall': '-west' },
 };
 const realmArt = (base: string) => { const v = REALM_ART[realmOf(army.route)]?.[base] ?? ''; return v.startsWith('-') || !v ? base + v : v; };
@@ -1897,14 +1900,29 @@ function heroHireDialog(v: Place, d: HeroDef) {
       el('div', {}, el('h2', {}, d.name), el('p', {}, `${d.weapon} · ${d.origin}${d.region ? ` · 지역 장수` : ''}`), el('p', { className: 'sub' }, d.short))),
     ...heroTraits(d),
     ...(full && !poor ? [el('p', { className: 'sub' }, `장수가 가득 찼다 (${heroCapOf(army)}명). 내보낼 장수를 고르면 금 ${cost}에 고용한다. 내보낸 장수의 공훈은 사라진다.`),
-      el('div', { className: 'hero-swap' }, ...army.heroes.map((h) => el('button', { type: 'button', onclick: () => take(h.id) },
+      el('div', { className: 'hero-swap' }, ...army.heroes.map((h) => el('button', { type: 'button', onclick: () => confirmDismiss(h, d.name, cost, () => take(h.id)) },
         el('img', { src: portrait(h.kind, 0, 2.4, h.look), alt: '' }), el('b', {}, h.name), el('small', {}, `공훈 ${armyMerit(army, h)}단계 · 내보내기`))))] : []),
     actions);
   overlay.append(dialog); document.body.append(overlay);
 }
+/** 여관 교체: 내보내는 장수와 그 공훈은 돌아오지 않으니, 한 번 더 묻는다. */
+function confirmDismiss(h: Army['heroes'][number], incoming: string, cost: number, yes: () => void) {
+  const overlay = el('div', { className: 'game-confirm-overlay hero-dismiss-confirm' });
+  const dialog = el('section', { className: 'game-confirm-dialog', role: 'dialog', ariaModal: 'true', ariaLabel: `${h.name} 내보내기 확인` });
+  const close = () => overlay.remove();
+  const no = el('button', { type: 'button', className: 'game-confirm-cancel', onclick: close }, '취소');
+  const ok = el('button', { type: 'button', className: 'primary game-confirm-accept', onclick: () => { close(); yes(); } }, '내보내기');
+  overlay.addEventListener('click', (event) => { if (event.target === overlay) close(); });
+  const merit = armyMerit(army, h);
+  dialog.append(el('img', { className: 'hero-dismiss-face', src: portrait(h.kind, 0, 2.4, h.look), alt: '' }), el('h2', {}, `정말 ${h.name}을(를) 내보내시겠습니까?`),
+    el('p', {}, `${incoming}을(를) 금 ${cost}에 고용하고 ${h.name}은(는) 떠납니다.${merit ? ` 공훈 ${merit}단계도 사라집니다.` : ''}`),
+    el('div', { className: 'game-confirm-actions' }, no, ok));
+  overlay.append(dialog); document.body.append(overlay);
+  no.focus();
+}
 const PEOPLE_ORDER: Origin[] = ['coast', 'mountain', 'forest'];
 /** A people's mark (public/assets/crests): the anchor of the coast towns, the horned peak of the mountain clans, the oak of the forest folk, the cross and mace of the fjord lord's house; and the foes': the bone hand of the dead, the red shield of the raiders. */
-const CRESTS = ['coast', 'mountain', 'forest', 'noble', 'crescent', 'citadel', 'alpine', 'dead', 'north', 'south', 'west', 'white'] as const;
+const CRESTS = ['coast', 'mountain', 'forest', 'noble', 'crescent', 'citadel', 'alpine', 'ashen', 'dead', 'north', 'south', 'west', 'white', 'lion'] as const;
 const crestReady = new Set<string>(); // the marks whose pictures have loaded: only those are drawn (no broken picture while one is missing)
 const CREST_FILE: Partial<Record<(typeof CRESTS)[number], string>> = { south: 'south-sun', west: 'west-sword', crescent: 'south-sand', citadel: 'west-iron' }; // renamed so no old cached picture shows
 const crestSrc = (o: (typeof CRESTS)[number]) => `${import.meta.env.BASE_URL}assets/crests/${CREST_FILE[o] ?? o}.png`;
@@ -3012,6 +3030,7 @@ const TEST_GROUPS: [string, UnitKind[]][] = [
   ['연맹군', treeKinds('south')],
   ['철왕국군', treeKinds('west')],
   ['백십자 용병연맹', treeKinds('white')],
+  ['황금사자 왕가군', treeKinds('lion')],
 ];
 const TEST_KEY = 'isles-test';
 let testSetup: TestSetup = (() => {
@@ -3931,6 +3950,13 @@ const cursorImages = Object.keys(CURSOR_HOTSPOTS).map((k) => {
   const image = new Image(); image.src = cursorImageSource(k as GameCursor); return image;
 });
 void cursorImages;
+// The native cursor pictures (.cur and their stand-ins) load only once some element shows them: warm them all now.
+{
+  const warm = el('div', { id: 'cursor-warm', ariaHidden: 'true' });
+  for (const k of Object.keys(CURSOR_HOTSPOTS) as GameCursor[]) { const i = el('i'); i.style.setProperty('cursor', nativeCursor(cursorBase, k), 'important'); i.style.backgroundImage = `url("${cursorBase}assets/cursors/${k}.cur")`; warm.append(i); }
+  document.body.append(warm);
+  document.documentElement.style.setProperty('--cursor-gauntlet', nativeCursor(cursorBase, 'gauntlet'));
+}
 function positionVirtualCursor() {
   const [hotX, hotY] = CURSOR_HOTSPOTS[gameCursor ?? 'hourglass'];
   vcursor.style.transform = `translate(${vc.x - hotX}px, ${vc.y - hotY}px)`;

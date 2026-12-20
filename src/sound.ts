@@ -16,10 +16,12 @@ const MAP_TRACKS: Record<Realm, string> = {
   south: 'Caravan of the Southern Wind.mp3',
   west: 'Iron Banner March.mp3',
   white: 'Alpine Passes.mp3',
+  lion: 'Feudal March.mp3',
 };
 // Alpine Passes is -17.8 LUFS versus the former west track at -14.3 LUFS.
 // +2.9 dB brings them close while leaving peak headroom and preserving the shared music slider.
-const MAP_TRACK_GAIN: Partial<Record<Realm, number>> = { white: 1.4 };
+// Feudal March is -15.4 LUFS: +0.7 dB brings it level with the other map tracks (about -14.7 LUFS).
+const MAP_TRACK_GAIN: Partial<Record<Realm, number>> = { white: 1.4, lion: 1.08 };
 const XBOWS = new Set(['crossbow', 'arbalest', 'repeater', 'heroXbow', 'ironRetainer', 'ironOathguard', 'ironHouseGuard','whiteXbow','whitePavise','whiteVeteranXbow']);
 /** The menu sounds: a plain press, a menu opening and closing, a choice made, a step back, a refusal, a tab, a thing picked. */
 export type UiSound = 'click' | 'open' | 'close' | 'ok' | 'cancel' | 'error' | 'tab' | 'item';
