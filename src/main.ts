@@ -730,7 +730,7 @@ $('share-copy').onclick = async () => {
 $('share-close').onclick = () => show('title');
 $('title-history').onclick = () => { show('run-history'); showRunHistory($('run-history-body'), localStorage); };
 $('run-history-close').onclick = () => showTitle();
-$('title-codex').onclick = () => { show('codex'); renderCodex(); };
+$('title-codex').onclick = () => { show('codex'); codexFold = true; renderCodex(); };
 $('codex-close').onclick = () => show('title');
 // 패치 노트: a tab for each day (newest first); a day's tab holds every version shipped that day
 const noteDay = (d: string) => { const [, m, day] = d.split('-').map(Number); return `${m}월 ${day}일`; };
@@ -814,7 +814,7 @@ function originCap(box: HTMLElement, space: HTMLElement, fill: number) {
     const kept = [...box.childNodes];
     cap = Infinity;
     for (const o of Object.keys(ORIGINS) as (keyof typeof ORIGINS)[]) {
-      box.replaceChildren(treeOf(o));
+      box.replaceChildren(treeOf(o, !!box.closest('#codex')));
       fitTree(box, space, fill);
       cap = Math.min(cap, Number(box.querySelector<HTMLElement>(':scope > .br')?.style.zoom || 1));
     }
@@ -853,9 +853,14 @@ function fitCodexTree() {
   if (!$('tree').hidden) fitTree($('tree-body'), $('tree-body'), 1, originCap($('tree-body'), $('tree-body'), 1));
 }
 window.addEventListener('resize', () => requestAnimationFrame(fitCodexTree));
+/** 아군·적군 병종: the peoples (or hosts) unfold under the tab itself; the same tab again, or another, folds them. */
+let codexFold = true;
 function renderCodex() {
-  $('codex-tabs').replaceChildren(...([['units', '아군 병종'], ['foes', '적군 병종'], ['heroes', '장수'], ['relics', '유물'], ['equipment', '장비']] as const).map(([t, name]) =>
-    el('button', { className: t === codexTab ? 'on' : '', onclick: () => { codexTab = t; renderCodex(); } }, name)));
+  const fold = el('div', { className: 'codex-fold' });
+  $('codex-tabs').replaceChildren(...([['units', '아군 병종'], ['foes', '적군 병종'], ['heroes', '장수'], ['relics', '유물'], ['equipment', '장비']] as const).flatMap(([t, name]) => {
+    const tab = el('button', { className: `${t === codexTab ? 'on' : ''}${(t === 'units' || t === 'foes') ? ` has-fold${t === codexTab && codexFold ? ' open' : ''}` : ''}`, onclick: () => { codexFold = t === codexTab ? !codexFold : true; codexTab = t; renderCodex(); } }, name);
+    return t === codexTab && codexFold && (t === 'units' || t === 'foes') ? [tab, fold] : [tab];
+  }));
   const stat = (st: (typeof UNITS)[UnitKind], p = 1) =>
     `체력 ${Math.round(st.hp * p)} · 공격 ${Math.round(st.dmg * p * 10) / 10} · ${st.ranged ? `사거리 ${st.range}` : '근접'}${st.def ? ` · 방어 ${st.def}` : ''}${st.eva ? ` · 회피 ${st.eva}` : ''}`;
   $('codex-body').className = codexTab === 'relics' ? 'codex relic-book' : codexTab === 'equipment' ? 'codex equipment-book' : 'codex';
@@ -866,9 +871,8 @@ function renderCodex() {
     // the peoples sit in the head and the hint in the foot, so the tree gets the height between
     $('codex-hint').textContent = '병종을 눌러 자세히 보기';
     $('codex-body').className = 'codex units';
-    $('codex-sub').hidden = false;
-    $('codex-sub').replaceChildren(...originTabs(renderCodex));
-    $('codex-body').replaceChildren(el('div', { className: 'tree' }, treeOf(treeOrigin)));
+    fold.replaceChildren(...originTabs(renderCodex));
+    $('codex-body').replaceChildren(el('div', { className: 'tree' }, treeOf(treeOrigin, true)));
     fitCodexTree(); requestAnimationFrame(fitCodexTree); // at once (no frame drawn at the wrong size), and again once shown
   } else if (codexTab === 'relics') {
     // every relic: those ever taken on this device show what they are, the rest only their shape
@@ -918,8 +922,7 @@ function renderCodex() {
     const north = foeRealm !== 'dead', T = FOE_TREES[foeRealm], boss = T.boss, who = REALMS[foeRealm].foe;
     $('codex-hint').textContent = '';
     $('codex-body').className = 'codex units foes';
-    $('codex-sub').hidden = false;
-    $('codex-sub').replaceChildren(...codexRealmOrder().map((r) =>
+    fold.replaceChildren(...codexRealmOrder().map((r) =>
       el('button', { className: r === foeRealm ? 'on' : '', onclick: () => { foeRealm = r; renderCodex(); } }, crest(r, 'tab-crest'), REALMS[r].foe)));
     const power = (k: UnitKind, t: number) => (k === boss ? (t === 1 ? FOES.generalFirst : 1 + FOES.generalPerTier * (t - 1)) : foePower(k, t)) * (north ? FOES.laterMight : 1);
     const node = (k: UnitKind, t: number, kids: HTMLElement[] = []) => {
@@ -928,9 +931,7 @@ function renderCodex() {
       const card = el('button', { className: `tnode t${tree ? Math.max(1, Math.min(3, (st.tier ?? 1))) : t} own foe-node${k === boss ? ' boss' : ''}`, type: 'button',
         onclick: () => unitCard(k, pw, `${who} · ${grade}`, portrait(k, t, big), $('codex'), undefined, undefined, [], t) },
         el('img', { src: portrait(k, t, big), alt: '' }),
-        el('b', {}, st.name),
-        el('small', {}, `${grade} · 체력 ${Math.round(st.hp * pw)}`));
-      card.title = st.note;
+        el('b', {}, st.name));
       return el('div', { className: 'br' }, card, ...(kids.length ? [el('div', { className: 'kids' }, ...kids)] : []));
     };
     // the root and its lines, T2 → T3 → T4; the specials beside it, growing by 등급
@@ -1162,6 +1163,10 @@ function openCodexDetail(k: UnitKind, tier: number, stats: HTMLElement) {
       el('div', { className: 'codex-detail-left' }, stage, controls),
       stats));
   const overlay = el('div', { className: 'codex-detail-overlay' }, dialog);
+  // a press and release both outside the window close it, as Esc does (a model turned past the window's edge does not)
+  let downOutside = false;
+  overlay.addEventListener('pointerdown', (e) => { downOutside = e.target === overlay; });
+  overlay.addEventListener('click', (e) => { if (downOutside && e.target === overlay) codexDetailClose?.(); downOutside = false; });
   document.body.append(overlay);
   $('codex').inert = true;
   codexDetailClose = () => {
@@ -2325,7 +2330,8 @@ function renderTree() {
 const originTabs = (redo: () => void) => codexOriginOrder().map((o) =>
   el('button', { className: o === treeOrigin ? 'on' : '', onclick: () => { treeOrigin = o; redo(); } }, crest(o, 'tab-crest'), ORIGINS[o].name));
 /** One origin's promotion tree. From the title (the codex) a tap tells what a kind does; in a run it picks that kind in the roster. */
-function treeOf(origin: keyof typeof ORIGINS): HTMLElement {
+/** bare (도감): the names alone on the cards, what each does is in its popup. */
+function treeOf(origin: keyof typeof ORIGINS, bare = false): HTMLElement {
   const node = (k: UnitKind, from?: UnitKind): HTMLElement => {
     const st = UNITS[k], mine = treeFromTitle ? [] : army.soldiers.filter((s) => s.kind === k);
     const sources = !treeFromTitle && from ? army.soldiers.filter((s) => s.kind === from) : [];
@@ -2346,11 +2352,11 @@ function treeOf(origin: keyof typeof ORIGINS): HTMLElement {
     },
       el('img', { src: portrait(k), alt: '' }),
       el('b', {}, st.name.replace(/^\S+ /, '')),
-      el('small', {}, `${st.tier}티어 · ${finalKind(k) ? '완성 ★' : st.ranged ? '원거리' : '근접'}`),
+      ...(bare ? [] : [el('small', {}, `${st.tier}티어 · ${finalKind(k) ? '완성 ★' : st.ranged ? '원거리' : '근접'}`)]),
       ...(mine.length ? [el('i', {}, `×${mine.length}`)] : []),
       ...(locked ? [el('em', { className: 'xp-locked-label' }, `경험치 ${Math.max(0, ...sources.map((s) => s.xp))}/${cost}`)] : []),
-      ...(finalKind(k) ? [el('em', { className: 'fast' }, `승급 ${MASTERY.fastXp}`)] : []));
-    card.title = locked ? `${UNITS[from!].name} 경험치 부족: ${Math.max(0, ...sources.map((s) => s.xp))}/${cost}` : st.note;
+      ...(finalKind(k) && !bare ? [el('em', { className: 'fast' }, `승급 ${MASTERY.fastXp}`)] : []));
+    if (!bare) card.title = locked ? `${UNITS[from!].name} 경험치 부족: ${Math.max(0, ...sources.map((s) => s.xp))}/${cost}` : st.note;
     const kids = PROMOTIONS[k] ?? [];
     return el('div', { className: 'br' }, card, ...(kids.length ? [el('div', { className: 'kids' }, ...kids.map((child) => node(child, k)))] : []));
   };
