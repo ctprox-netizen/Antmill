@@ -1372,7 +1372,7 @@ export const CLASH = {
   near: 12, // how strongly the draw favours edge spots near the army (world units along the ridge); far ones still come up now and then
   allyCap: 22, foeCap: 25, // most standing at once (the army's own, the camps' and the gate's men not counted)
   legionPower: 0.85, foePower: 1,
-  peoplePower: { coast: 1.11, mountain: 0.86, forest: 0.98 } as Record<string, number>, // the coalition's strength by its people, so each holds about as well
+  peoplePower: { coast: 1.11, mountain: 0.92, forest: 0.96 } as Record<string, number>, // the coalition's strength by its people, so each holds about as well
   legionKinds: ['swordsman', 'spearman', 'swordsman', 'crossbow', 'spearman', 'guardsman'] as UnitKind[],
   foeKinds: ['crownShield', 'crownPike', 'crownMace', 'crownShield', 'crownHeavy', 'crownPike', 'crownMace', 'crownShield', 'crownCrossbow'] as UnitKind[], // few shooters: one in nine
   outposts: [0.32, 0.62], // the Crown's two small camps on the crest, how far up the ridge (share of its length)
