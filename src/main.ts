@@ -12,7 +12,7 @@ import {
   rollStart, settle, capsOf, canChoose, makeCamp, meet, rankOf, repOf, type Army, type Hero, armyCap, choose, fits, hireCost, price, priceFor, wares, EVENT_HIRE, eventHirePrice,
   SQUADS, squadOf, heroSquadOf, prisonerPromotions, prisonerSteps, promotePrisoner, nextSquad, nextHeroSquad, offeredFace, mustered, type Soldier, dismissSoldier, buyEquipment, equipEquipment, unequipEquipment,
   hireBoard, hireSlot, slotBlock, slotCost, slotOpen, enableDeveloperArmy, restoreDeveloperGold, goldText, developerChapter,
-  startPerk,
+  startPerk, fillDeveloperXp,
   type Face,
 } from './army.ts';
 import { RELIC_ART } from './relicArt.ts';
@@ -1658,6 +1658,7 @@ function announceChapter() {
   head.onanimationend = () => head.classList.remove('announce');
 }
 function showMap() {
+  fillDeveloperXp(army);
   fighting = false;
   keep('map');
   show('map');
@@ -2774,6 +2775,7 @@ function openPrisonerPromotion(p: Soldier) {
   document.body.append(overlay);
 }
 function renderSetup() {
+  fillDeveloperXp(army); // 개발자 모드: always ready to promote
   const boss = here()?.type === 'boss', elite = here()?.type === 'elite';
   const goal = here()?.goal;
   const mode = here()?.mode;

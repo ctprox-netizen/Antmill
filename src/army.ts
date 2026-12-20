@@ -863,3 +863,16 @@ export function settle(army: Army, res: BattleResult, boss: boolean, elite = fal
   return { gold, newHero, levelUps, bossRelic, survivors: survivors.length, rescued, found, foundEquipment, mastered, noble, grown, bonus, injured, recovered, recoveryAttempts, dead, deadNames, named, nicknamed, huts: res.won ? res.huts : undefined, ...(captured.length ? { captured } : {}), faces };
 }
 
+
+/** 개발자 모드: every soldier (and prisoner) always has the experience for its dearest next step, so any promotion can be tried. */
+export function fillDeveloperXp(army: Army) {
+  if (!army.developerMode) return;
+  for (const s of army.soldiers) {
+    const need = Math.max(0, ...(PROMOTIONS[s.kind] ?? []).map((to) => promoteCost(s.kind, to)));
+    if (need > s.xp) s.xp = need;
+  }
+  for (const p of army.prisoners ?? []) {
+    const need = Math.max(0, ...prisonerSteps(p).map((s) => s.cost));
+    if (need > p.xp) p.xp = need;
+  }
+}
