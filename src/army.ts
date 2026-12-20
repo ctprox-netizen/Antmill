@@ -1,5 +1,5 @@
 // The player's army between battles: soldiers, heroes, promotions, hiring, who died.
-import { realmsForChapter, rewardMul, PERK_FX, CAMP, CAMPAIGN, GOAL, HUTS, REP, type Formation, type EventId, HIRE, ORIGINS, PEOPLES, isHouse, houseOf, capsAt, PROMOTIONS, RELICS, RELIC_DROP, RELIC_LIST, UNITS, MASTERY, finalKind, promoteCost, promoteXp, type GoalKind, type HeroKind, type Origin, type Realm, type Perk, type RelicFit, type RelicId, type RelicTier, type UnitKind, type RunPerk, PRISONER, FOE_TREES, foeLine, foeTierOf } from './data.ts';
+import { realmsForChapter, rewardMul, PERK_FX, CAMP, CAMPAIGN, GOAL, HUTS, REP, type Formation, type EventId, HIRE, ORIGINS, PEOPLES, isHouse, houseOf, capsAt, PROMOTIONS, RELICS, bossRelics, RELIC_DROP, RELIC_LIST, UNITS, MASTERY, finalKind, promoteCost, promoteXp, type GoalKind, type HeroKind, type Origin, type Realm, type Perk, type RelicFit, type RelicId, type RelicTier, type UnitKind, type RunPerk, PRISONER, FOE_TREES, foeLine, foeTierOf } from './data.ts';
 const BOSS_KINDS_ALL = new Set<UnitKind>(Object.values(FOE_TREES).map((t) => t.boss));
 import { rng } from './hex.ts';
 import { HERO_FX, fx, heroLook, COMMON_HEROES, HERO_CHAPTER_UP, HERO_DEFS, HERO_OFFER, MERIT, heroCap, heroDef, heroHireCost } from './heroes.ts';
@@ -709,6 +709,7 @@ export function settle(army: Army, res: BattleResult, boss: boolean, elite = fal
   recordBattleHistory(army, res);
   const kills = [...res.kills.values(), ...res.heroKills.values()].reduce((a, b) => a + b, 0);
   let gold = (res.won ? CAMPAIGN.goldWin + (owns(army, 'bell') ? RELIC_DROP.bellGold : 0) : 0) + kills * (army.perk === 'plunder' ? PERK_FX.plunderGold : CAMPAIGN.goldPerKill); // 전리품 사냥꾼
+  if (owns(army, 'goldCrescent')) gold = Math.round(gold * 1.25); // 황금 초승달 장식: the fight's own pay, a quarter more
   for (const h of army.heroes) if (res.won && heroDef(h.id)?.key === 'bern' && (res.heroKills.has(h.id) || res.fallenHeroes.includes(h.id))) gold += fx(HERO_FX.bern.gold, armyMerit(army, h) >= 1); // 이중 급료
   if (owns(army, 'contract') && army.gold >= RELIC_DROP.contractGold) gold -= RELIC_DROP.contractGold; // the sellsword is paid after the fight, win or lose: with less in the purse before it, none came
   // a goal island's own reward
@@ -777,7 +778,10 @@ export function settle(army: Army, res: BattleResult, boss: boolean, elite = fal
   // 공훈: the battle was already counted in each hero's history; name those who reached a new step
   const levelUps: Hero[] = army.heroes.filter((h) => meritBefore.has(h.id) && armyMerit(army, h) > meritBefore.get(h.id)!);
   const newHero = false; // heroes are hired in villages now; a boss pays a relic instead
-  const bossRelic = res.won && boss ? draw(army, tierOf(army, RELIC_DROP.eliteTiersLate)) : null;
+  // 보스 전리품: the boss's own two spoils, one to choose (shown like an elite's spoils); none left, a relic as before
+  const bossPick = res.won && boss ? bossRelics(realmOf(army.route)).filter((r) => !owns(army, r)) : [];
+  if (bossPick.length) army.offer = bossPick;
+  const bossRelic = res.won && boss && !bossPick.length ? draw(army, tierOf(army, RELIC_DROP.eliteTiersLate)) : null;
   if (bossRelic) take(army, bossRelic);
   // the prisoner joins if there is room (with none, it is set free and goes home)
   const rescued = res.won && elite && hasRoom(army) ? PRISONERS[Math.floor(army.rand() * PRISONERS.length)] : null;

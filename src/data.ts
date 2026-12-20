@@ -1117,15 +1117,18 @@ export const HERO_LEVEL = {
 };
 
 // ---------- relics: spoils that shape a build ----------
-export type RelicTier = 1 | 2 | 3;
+export type RelicTier = 1 | 2 | 3 | 4; // 4: 보스 전리품, only from a chapter's boss
+export const RELIC_TIER_NAME = ['', '일반', '희귀', '전설', '보스 전리품'] as const;
 export type RelicId =
   | 'whetstone' | 'arrows' | 'strap' | 'spearhead' | 'crank' | 'feather' | 'horseshoe' | 'levy' | 'bell' | 'journal'
   | 'canteen' | 'boots' | 'marchMap' | 'shell' | 'cloak' | 'pitch' | 'javQuiver' | 'helm' | 'rope' | 'drum'
   | 'coastFlag' | 'clanShield' | 'hammer' | 'ram' | 'horn' | 'mail' | 'contract' | 'seal' | 'ledger' | 'bloodFlag'
-  | 'royalBanner' | 'goldQuiver' | 'crownHelm' | 'wagon' | 'ballista';
+  | 'royalBanner' | 'goldQuiver' | 'crownHelm' | 'wagon' | 'ballista'
+  | 'generalHelm' | 'tombSeal' | 'jarlMace' | 'redSail' | 'sandDrum' | 'goldCrescent' | 'marshalBaton' | 'siegeXbow' | 'captainPurse' | 'whitePikes'
+  | 'lionLance' | 'royalBow' | 'wolfPelt' | 'khanBow';
 /** fit: which soldiers it helps, so an elite's spoils can be sure to hold one for the army at hand (army.ts fits). */
 export type RelicFit = 'melee' | 'ranged' | 'shield' | 'spear' | 'xbow' | 'forest' | 'mounted' | 'thrown' | 'hero' | null;
-export const RELICS: Record<RelicId, { name: string; tier: RelicTier; note: string; cost?: string; fit: RelicFit }> = {
+export const RELICS: Record<RelicId, { name: string; tier: RelicTier; note: string; cost?: string; fit: RelicFit; boss?: Realm | 'lion' | 'wolf' }> = {
   whetstone: { tier: 1, name: '숫돌', note: '근접 병사 공격력 +8%', fit: 'melee' },
   arrows: { tier: 1, name: '화살 다발', note: '원거리 병사 공격 간격 -10%', fit: 'ranged' },
   strap: { tier: 1, name: '방패 가죽끈', note: '방패 든 병사가 받는 피해 -10%', fit: 'shield' },
@@ -1161,8 +1164,25 @@ export const RELICS: Record<RelicId, { name: string; tier: RelicTier; note: stri
   crownHelm: { tier: 3, name: '정복자의 투구', note: '장수 체력·공격 +20%', fit: 'hero' },
   wagon: { tier: 3, name: '보급 마차', note: '부대 상한 +2명, 앞으로 들를 마을마다 지원자 +1명', fit: null },
   ballista: { tier: 3, name: '성벽 쇠뇌 부품', note: '석궁 볼트가 일직선을 모두 꿰뚫는다', fit: 'xbow' },
+  // 보스 전리품: each chapter boss leaves two; one is chosen. Never in an elite's spoils or on a merchant's cloth.
+  generalHelm: { tier: 4, boss: 'dead', name: '장군의 검은 투구', note: '장수가 전투마다 한 번, 쓰러질 피해를 받으면 체력 50%로 버팀', fit: 'hero' },
+  tombSeal: { tier: 4, boss: 'dead', name: '왕릉의 군령패', note: '적 웨이브가 나타날 때마다 12초간 아군 공격 +20%', fit: null },
+  jarlMace: { tier: 4, boss: 'north', name: '족장의 철퇴', note: '장수의 근접 공격 3번마다 주변 적 0.8초 기절', fit: 'hero' },
+  redSail: { tier: 4, boss: 'north', name: '붉은 돛', note: '전투 시작 후 8초간 아군 이동 +40%', fit: null },
+  sandDrum: { tier: 4, boss: 'south', name: '모래 군주의 전고', note: '기병·투척 병사 피해 +30%, 기병 이동 +10%', fit: 'mounted' },
+  goldCrescent: { tier: 4, boss: 'south', name: '황금 초승달 장식', note: '전투에서 얻는 금(승리·처치) +25%', fit: null },
+  marshalBaton: { tier: 4, boss: 'west', name: '원수의 지휘봉', note: '제자리에 멈춰 있는 아군이 받는 피해 -25%', fit: null },
+  siegeXbow: { tier: 4, boss: 'west', name: '철왕국 공성 쇠뇌', note: '석궁 사거리 +1.5', fit: 'xbow' },
+  captainPurse: { tier: 4, boss: 'white', name: '총대장의 금화 자루', note: '전투마다 3티어 용병 1명이 부대를 따라다니며 자동 엄호', fit: null },
+  whitePikes: { tier: 4, boss: 'white', name: '백십자 장창 묶음', note: '창병이 기병 돌격을 막을 때 반격 피해 +50%, 기절 +1초', fit: 'spear' },
+  lionLance: { tier: 4, boss: 'lion', name: '사자 문장 마상창', note: '기병 돌격 피해 +40%, 돌격에 맞은 적 주변 0.5초 기절', fit: 'mounted' },
+  royalBow: { tier: 4, boss: 'lion', name: '왕실 장궁', note: '원거리 병사 사거리 +1, 멈춰서 쏘면 피해 +20%', fit: 'ranged' },
+  wolfPelt: { tier: 4, boss: 'wolf', name: '칸의 늑대 가죽', note: '말 탄 병사 이동 +15%, 움직이는 아군이 받는 원거리 피해 -20%', fit: 'mounted' },
+  khanBow: { tier: 4, boss: 'wolf', name: '칸의 뿔활', note: '원거리 공격이 20% 확률로 적 이동을 1초간 절반으로 늦춤', fit: 'ranged' },
 };
 export const RELIC_LIST = Object.keys(RELICS) as RelicId[];
+/** A chapter boss's two spoils (lion and wolf are ready for their factions). */
+export const bossRelics = (realm: string): RelicId[] => RELIC_LIST.filter((r) => RELICS[r].boss === realm);
 /** Where relics come from, and how likely each tier is (1, 2, 3). Tuned so a run finds about three, and a third-tier one about one run in four. */
 export const RELIC_DROP = {
   battle: 0.4, battleTiers: [0.9, 0.1, 0], // a plain island won: now and then one, nearly always common

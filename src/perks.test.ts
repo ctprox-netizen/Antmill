@@ -150,3 +150,33 @@ test('용병 계약서: no fee in the purse before the fight, no sellsword and n
   settle(poor, { ...won(), won: false }, false);
   assert.equal(poor.gold, before, 'not charged when none came');
 });
+
+test('보스 전리품: two per boss, never drawn as ordinary spoils, each with a picture', async () => {
+  const { RELICS, RELIC_LIST, bossRelics } = await import('./data.ts');
+  const { existsSync } = await import('node:fs');
+  for (const r of ['dead', 'north', 'south', 'west', 'white', 'lion', 'wolf']) assert.equal(bossRelics(r).length, 2, r);
+  for (const r of RELIC_LIST) assert.ok(existsSync(new URL(`../public/assets/relics/${r}.webp`, import.meta.url)), r);
+  for (let seed = 1; seed <= 40; seed++) {
+    const a = newArmy(2, Array(6).fill('spearman'), seed);
+    settle(a, won(), false, true);
+    assert.ok(a.offer!.every((r) => RELICS[r].tier < 4));
+  }
+});
+
+test('보스 전리품 at work: the helm saves a hero once, the purse brings a third-tier sellsword, sail and crescent', async () => {
+  const { startBattle, hurt } = await import('./battle.ts');
+  const { makeIsland } = await import('./island.ts');
+  const { UNITS } = await import('./data.ts');
+  const a = newArmy(2, ['conscript'], 8); a.relics = ['generalHelm', 'captainPurse', 'redSail'];
+  const b = startBattle(makeIsland(8), a, 8);
+  const hero = b.units.find((u) => u.hero && u.side === 'ally')!, foe = b.units.find((u) => u.side === 'enemy') ?? { ...hero, side: 'enemy' as const, id: 999, hero: false };
+  hurt(b, hero, hero.maxHp * 5, foe as typeof hero, false, true);
+  assert.ok(!hero.fallen && Math.abs(hero.hp - hero.maxHp * 0.5) < 1e-6);
+  hurt(b, hero, hero.maxHp * 5, foe as typeof hero, false, true);
+  assert.ok(hero.fallen, 'only once a fight');
+  const s = b.units.find((u) => u.sellsword)!;
+  assert.equal(UNITS[s.kind].tier, 3);
+  const rich = newArmy(2, ['conscript'], 8), plain = newArmy(2, ['conscript'], 8); rich.relics = ['goldCrescent'];
+  const res = { ...won(20) };
+  assert.equal(settle(rich, res, false).gold, Math.round(settle(plain, res, false).gold * 1.25));
+});

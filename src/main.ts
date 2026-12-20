@@ -2,7 +2,7 @@
 import qrcode from 'qrcode-generator';
 import { registerSW } from 'virtual:pwa-register';
 import { PATCH_NOTES } from './patchnotes';
-import { rewardMul, PERK_FX, RUN_PERKS, RUN_PERK_LIST, PRISONER, type RunPerk, codexOriginOrder, codexRealmOrder, realmsForChapter, inlandRealm, BOSS_MOVES, isHouse, houseOf, bossKit, FOE_KIT, FOE_TREES, foePower, treeKind, foeRealm as kindRealm, type Realm, GENERAL, JARL, HERO_LOOKS, BATTLE, COUNTERS, SHORT, type GoalKind, type EliteKind, type BattleMode, CAMP, CAMPAIGN, HUTS, ELITES, EVENTS, FORMATIONS, FORMATION_LIST, FORMATION_KEYS, GOALS, GOAL, MODES, REP, type Formation, type Origin, FIELDS, FIELD_LIST, musterFor, foeTiers, lineup, HERO_LEVEL, FOES, ORIGINS, PEOPLES, capsAt, growthStep, PERKS, PERK_LEVELS, HERO_PERKS, PROMOTIONS, REALMS, RELICS, RELIC_DROP, RELIC_LIST, ROUTE, UNITS, MASTERY, finalKind, promoteCost, type Field, type Perk, type RelicId, type UnitKind } from './data.ts';
+import { rewardMul, RELIC_TIER_NAME, bossRelics, PERK_FX, RUN_PERKS, RUN_PERK_LIST, PRISONER, type RunPerk, codexOriginOrder, codexRealmOrder, realmsForChapter, inlandRealm, BOSS_MOVES, isHouse, houseOf, bossKit, FOE_KIT, FOE_TREES, foePower, treeKind, foeRealm as kindRealm, type Realm, GENERAL, JARL, HERO_LOOKS, BATTLE, COUNTERS, SHORT, type GoalKind, type EliteKind, type BattleMode, CAMP, CAMPAIGN, HUTS, ELITES, EVENTS, FORMATIONS, FORMATION_LIST, FORMATION_KEYS, GOALS, GOAL, MODES, REP, type Formation, type Origin, FIELDS, FIELD_LIST, musterFor, foeTiers, lineup, HERO_LEVEL, FOES, ORIGINS, PEOPLES, capsAt, growthStep, PERKS, PERK_LEVELS, HERO_PERKS, PROMOTIONS, REALMS, RELICS, RELIC_DROP, RELIC_LIST, ROUTE, UNITS, MASTERY, finalKind, promoteCost, type Field, type Perk, type RelicId, type UnitKind } from './data.ts';
 import { makeContinentalBattlefield, makeIsland } from './island.ts';
 import {
   HERO_POOL, campaignWon, canHire, heroPower, heroesLeft, hire, joinHero, armyMerit, meritOf, heroOffer, hireHero, heroCapOf, heroCostOf, newArmy, nextChapter, promote, promotions, nextXp, randomBand, soldierLabel,
@@ -875,9 +875,9 @@ function renderCodex() {
     const seen = seenRelics(localStorage);
     const found = RELIC_LIST.filter((r) => seen[r]).length;
     $('codex-hint').textContent = `발견 ${found}/${RELIC_LIST.length}`;
-    $('codex-body').replaceChildren(...([1, 2, 3] as const).flatMap((t) => {
+    $('codex-body').replaceChildren(...([1, 2, 3, 4] as const).flatMap((t) => {
       const list = RELIC_LIST.filter((r) => RELICS[r].tier === t);
-      return [el('h3', {}, el('span', { className: `rar rar-${t}` }, `${['', '일반', '희귀', '전설'][t]} 유물 `), el('small', {}, `${list.filter((r) => seen[r]).length}/${list.length}`)),
+      return [el('h3', {}, el('span', { className: `rar rar-${t}` }, `${RELIC_TIER_NAME[t]}${t === 4 ? '' : ' 유물'} `), el('small', {}, `${list.filter((r) => seen[r]).length}/${list.length}`)),
         ...list.map((r) => {
           const n = seen[r] ?? 0, d = RELICS[r];
           const art = el('div', { className: 'art' }); art.innerHTML = RELIC_ART[r];
@@ -2071,7 +2071,7 @@ function relicCard(r: RelicId, extra: { price?: number; fit?: boolean; onclick?:
   const d = RELICS[r];
   const art = el('div', { className: 'art' }); art.innerHTML = RELIC_ART[r];
   return el(extra.onclick ? 'button' : 'div', { className: `relic t${d.tier}`, onclick: extra.onclick ?? null, disabled: !!extra.disabled },
-    art, el('span', { className: `pip rar rar-${d.tier}` }, `(${['', '일반', '희귀', '전설'][d.tier]})`), el('b', {}, d.name), el('p', {}, d.note),
+    art, el('span', { className: `pip rar rar-${d.tier}` }, `(${RELIC_TIER_NAME[d.tier]})`), el('b', {}, d.name), el('p', {}, d.note),
     ...(d.cost ? [el('p', { className: 'cost' }, `대신 ${d.cost}`)] : []),
     ...(extra.fit ? [el('span', { className: 'fit' }, '지금 부대와 맞음')] : []),
     ...(extra.price !== undefined ? [el('span', { className: 'price' }, `금 ${extra.price}`)] : []));
@@ -2104,7 +2104,7 @@ function relicTip(r: RelicId, from: HTMLElement) {
   const tip = $('relic-tip'), d = RELICS[r];
   if (!tip.hidden && tip.dataset.r === r) { tip.hidden = true; return; }
   tip.dataset.r = r;
-  tip.replaceChildren(el('b', {}, el('span', { className: `rar rar-${d.tier}` }, `(${['', '일반', '희귀', '전설'][d.tier]})`), ` ${d.name}`), el('p', {}, d.note), ...(d.cost ? [el('p', { className: 'cost' }, `대신 ${d.cost}`)] : []));
+  tip.replaceChildren(el('b', {}, el('span', { className: `rar rar-${d.tier}` }, `(${RELIC_TIER_NAME[d.tier]})`), ` ${d.name}`), el('p', {}, d.note), ...(d.cost ? [el('p', { className: 'cost' }, `대신 ${d.cost}`)] : []));
   const at = from.getBoundingClientRect();
   tip.style.left = `${Math.max(8, Math.min(innerWidth - 270, at.left))}px`;
   tip.style.top = 'auto';
@@ -2140,7 +2140,7 @@ const unitTip = (k: UnitKind, extra: (Node | string)[] = []): (Node | string)[] 
 };
 const relicTipBody = (r: RelicId, extra: (Node | string)[] = []): (Node | string)[] => {
   const d = RELICS[r];
-  return [el('b', {}, el('span', { className: `rar rar-${d.tier}` }, `(${['', '일반', '희귀', '전설'][d.tier]})`), ` ${d.name}`), el('p', {}, d.note), ...(d.cost ? [el('p', { className: 'cost' }, `대신 ${d.cost}`)] : []), ...extra];
+  return [el('b', {}, el('span', { className: `rar rar-${d.tier}` }, `(${RELIC_TIER_NAME[d.tier]})`), ` ${d.name}`), el('p', {}, d.note), ...(d.cost ? [el('p', { className: 'cost' }, `대신 ${d.cost}`)] : []), ...extra];
 };
 /** A piece of gear's effects, once each, as chips (the note says the same in words, so it is not shown beside them). */
 const gearChips = (id: EquipmentId) => el('div', { className: 'gear-effects' }, ...equipEffects(EQUIPMENT[id].stats).map((t) => el('span', {}, t)));
@@ -2178,8 +2178,9 @@ function showSpoils() {
   $('village').classList.remove('village-recruit', 'merchant-shop', 'ruins-encounter', 'camp-encounter', 'event-layout', 'road-event');
   $('village').classList.add('elite-spoils', 'road-event');
   spoils = true;
-  $('village-title').textContent = '정예 격파 · 전리품';
-  $('village-text').textContent = '적이 남긴 유물 하나를 골라 챙긴다.';
+  const bossSpoils = (army.offer ?? []).some((r) => RELICS[r].tier === 4);
+  $('village-title').textContent = bossSpoils ? '보스 격파 · 보스 전리품' : '정예 격파 · 전리품';
+  $('village-text').textContent = bossSpoils ? '보스가 남긴 전리품 둘 중 하나를 골라 챙긴다. 보스에게서만 얻을 수 있다.' : '적이 남긴 유물 하나를 골라 챙긴다.';
   stopPurse();
   $('village-hire').className = 'spoils-layout';
   const offer = army.offer ?? [];
@@ -2234,10 +2235,10 @@ function relicStop(p: Place, said: string) {
     const refreshDetail = () => {
       const r = ware[selected], d = RELICS[r], cost = priceFor(army, r), canBuy = canChoose(army, p, selected);
       const art = el('div', { className: 'merchant-relic-art' }); art.innerHTML = RELIC_ART[r];
-      detail.replaceChildren(el('small', {}, '상인이 추천하는 물품'), art, el('span', { className: `merchant-rarity rar rar-${d.tier}` }, '(' + (d.tier === 3 ? '전설' : d.tier === 2 ? '희귀' : '일반') + ')'), el('h2', {}, d.name), el('p', {}, d.note), ...(d.cost ? [el('p', { className: 'merchant-drawback' }, '단점 · ' + d.cost)] : []), ...(fits(army, r) && d.fit !== 'hero' ? [el('span', { className: 'merchant-fit' }, '✓ 현재 부대와 잘 맞는 유물')] : []), el('div', { className: 'merchant-price' }, el('span', {}, '판매 가격'), el('b', {}, '◉ ' + cost + ' 금')), el('button', { className: 'primary merchant-buy', type: 'button', disabled: !canBuy, onclick: () => pick(selected) }, canBuy ? '구매하기' : army.gold < cost ? '금화 부족' : '구매 불가'));
+      detail.replaceChildren(el('small', {}, '상인이 추천하는 물품'), art, el('span', { className: `merchant-rarity rar rar-${d.tier}` }, '(' + (d.tier === 4 ? '보스 전리품' : d.tier === 3 ? '전설' : d.tier === 2 ? '희귀' : '일반') + ')'), el('h2', {}, d.name), el('p', {}, d.note), ...(d.cost ? [el('p', { className: 'merchant-drawback' }, '단점 · ' + d.cost)] : []), ...(fits(army, r) && d.fit !== 'hero' ? [el('span', { className: 'merchant-fit' }, '✓ 현재 부대와 잘 맞는 유물')] : []), el('div', { className: 'merchant-price' }, el('span', {}, '판매 가격'), el('b', {}, '◉ ' + cost + ' 금')), el('button', { className: 'primary merchant-buy', type: 'button', disabled: !canBuy, onclick: () => pick(selected) }, canBuy ? '구매하기' : army.gold < cost ? '금화 부족' : '구매 불가'));
       cards.querySelectorAll<HTMLButtonElement>('.merchant-item').forEach((card, i) => { card.classList.toggle('selected', i === selected); card.setAttribute('aria-pressed', String(i === selected)); });
     };
-    ware.forEach((r, i) => { const d = RELICS[r], art = el('div', { className: 'art' }); art.innerHTML = RELIC_ART[r]; cards.append(tipped(el('button', { className: 'merchant-item', type: 'button', onclick: () => { selected = i as 0 | 1; refreshDetail(); } }, art, el('b', {}, d.name), el('small', {}, '금 ' + priceFor(army, r)), el('span', { className: `rar rar-${d.tier}` }, `(${['', '일반', '희귀', '전설'][d.tier]})`)), () => relicTipBody(r, [el('p', { className: 'tip-price' }, `금 ${priceFor(army, r)}`)]))); });
+    ware.forEach((r, i) => { const d = RELICS[r], art = el('div', { className: 'art' }); art.innerHTML = RELIC_ART[r]; cards.append(tipped(el('button', { className: 'merchant-item', type: 'button', onclick: () => { selected = i as 0 | 1; refreshDetail(); } }, art, el('b', {}, d.name), el('small', {}, '금 ' + priceFor(army, r)), el('span', { className: `rar rar-${d.tier}` }, `(${RELIC_TIER_NAME[d.tier]})`)), () => relicTipBody(r, [el('p', { className: 'tip-price' }, `금 ${priceFor(army, r)}`)]))); });
     $('village-hire').replaceChildren(vendor, cards, detail); refreshDetail();
     stopPurse();
   } else {
@@ -2251,7 +2252,7 @@ function relicStop(p: Place, said: string) {
     if (r) art.innerHTML = RELIC_ART[r];
     const copy = el('div', { className: 'event-scene-copy ruins-find' }, art,
       el('div', { className: 'ruins-find-text' },
-        el('small', {}, d ? `(${['', '일반', '희귀', '전설'][d.tier]})` : '수색 결과'),
+        el('small', {}, d ? `(${RELIC_TIER_NAME[d.tier]})` : '수색 결과'),
         el('b', {}, d?.name ?? '오래된 보급품'),
         el('em', {}, d?.note ?? '쓸 만한 물자가 남아 있다.'),
         ...(d?.cost ? [el('em', { className: 'ruins-drawback' }, '대신 ' + d.cost)] : [])));

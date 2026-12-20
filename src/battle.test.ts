@@ -5,7 +5,7 @@ import { linked, makeIsland, steps } from './island.ts';
 import { nextChapter, heroFace, offeredFace, nextHeroSquad, nextSquad, squadOf, SQUADS, campaignWon, newArmy, meritOf, heroOffer, hireHero, heroCapOf, heroCostOf, rollStart, heroPower, promote, settle, hire, hireCost, rankOf, joinHero, PRISONERS, makeCamp, meet, canChoose, promotions, randomBand, type Army } from './army.ts';
 import { attack, clearQueue, queueOrder, lineOrder, has, holdGround, matchPace, stop, hostFor, hitChance, setFormation, startSkirmish, startBattle, step, result, tileAt, order, hurt, sight, strikeFor, type Battle, type Unit } from './battle.ts';
 import { DIRS, key, rng, toWorld } from './hex.ts';
-import { bossKit, isHouse, houseOf, foeRealm, FOE_TREES, foeLine, foeAt, foePower, treeKind, REALM_EVENTS, REALM_ELITES, LATER_REALMS, HERO_LOOKS, HERO_NAMES, COUNTERS, BATTLE, HUTS, CAMPAIGN, GENERAL, GOAL, REP, FIELD_LIST, FIELDS, FOES, HERO_PERKS, PERKS, PERK_LEVELS, HERO_LEVEL, foeTier, foeTiers, stageMight, lineup, ORIGINS, PROMOTIONS, ROUTE, RAID, RAIDS, FOE_KIT, UNITS, MASTERY, finalKind, promoteXp, type Origin, type UnitKind } from './data.ts';
+import { RELICS, bossKit, isHouse, houseOf, foeRealm, FOE_TREES, foeLine, foeAt, foePower, treeKind, REALM_EVENTS, REALM_ELITES, LATER_REALMS, HERO_LOOKS, HERO_NAMES, COUNTERS, BATTLE, HUTS, CAMPAIGN, GENERAL, GOAL, REP, FIELD_LIST, FIELDS, FOES, HERO_PERKS, PERKS, PERK_LEVELS, HERO_LEVEL, foeTier, foeTiers, stageMight, lineup, ORIGINS, PROMOTIONS, ROUTE, RAID, RAIDS, FOE_KIT, UNITS, MASTERY, finalKind, promoteXp, type Origin, type UnitKind } from './data.ts';
 import { HERO_BODY, HERO_DEFS, MERIT } from './heroes.ts';
 import { choices, go, hostStage, makeRoute, realmOf, type Place } from './route.ts';
 
@@ -219,14 +219,18 @@ test('the army has room for armySize soldiers; villages mix origins', () => {
   assert.ok(!hire(army, v), 'village ran out');
 });
 
-test('winning a boss island pays a relic, not a hero', () => {
+test('winning a boss island offers its two 보스 전리품, not a hero; with both taken, a relic as before', () => {
   const army = start('coast', 1, 6);
   const res = { won: true, kills: new Map(), xp: new Map(), heroKills: new Map(), fallen: [], fallenHeroes: [] };
   assert.ok(!settle(army, res, false).bossRelic);
   const rep = settle(army, res, true);
   assert.ok(!rep.newHero);
-  assert.ok(rep.bossRelic && army.relics.includes(rep.bossRelic));
+  assert.deepEqual(army.offer, ['generalHelm', 'tombSeal']);
+  assert.ok(army.offer!.every((r) => RELICS[r].tier === 4));
   assert.equal(army.island, 3);
+  army.relics.push('generalHelm', 'tombSeal'); army.offer = undefined;
+  const again = settle(army, res, true);
+  assert.ok(again.bossRelic && RELICS[again.bossRelic].tier < 4 && army.relics.includes(again.bossRelic));
 });
 
 test('selected units go to the point tapped, not the tile centre, without attacking during a direct move', () => {

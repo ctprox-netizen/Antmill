@@ -7694,3 +7694,7 @@ img { -webkit-user-drag:none; user-select:none; }
 /* 튜토리얼: 다음 opens once the step's task is done, and asks to be pressed */
 #coach-skip:not(:disabled).primary { animation: coach-ready 1.4s ease-in-out infinite; }
 @keyframes coach-ready { 50% { box-shadow: 0 0 0 3px rgba(255, 214, 120, .55); } }
+/* 보스 전리품: the boss's own spoils, in ember red */
+.rar.rar-4, .relic .pip.rar-4 { color: #ff7a45; }
+#village.merchant-shop .rar.rar-4 { color: #b8431a; }
+.relic:has(.pip.rar-4) .art { border-color: #ff7a45; box-shadow: 0 0 10px rgba(255, 122, 69, .45); }
