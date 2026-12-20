@@ -112,3 +112,23 @@ test('조정: 노장 새 장마다 1명, 명성 고용비 -20%, 상인 유물 �
   c.perk = 'dealer';
   assert.equal(priceFor(c, 'bell'), Math.round(price('bell') * PERK_FX.dealerPrice));
 });
+
+test('개발자 모드 전투 승리: every foe falls and the battle ends won', async () => {
+  const { startBattle, forceWin, step } = await import('./battle.ts');
+  const { makeIsland } = await import('./island.ts');
+  const b = startBattle(makeIsland(77), newArmy(1, ['conscript', 'conscript'], 77), 77);
+  for (let i = 0; i < 60; i++) step(b, 0.05);
+  forceWin(b);
+  assert.equal(b.phase, 'over');
+  assert.equal(b.won, true);
+  assert.ok(b.units.filter((u) => u.side === 'enemy').every((u) => u.fallen));
+  assert.ok(b.events.some((e) => e.type === 'end'));
+});
+
+test('항해: every island sits on the chart, the course runs from shore to shore', async () => {
+  const { ISLES, WORLD_W, course } = await import('./voyage.ts');
+  for (const d of Object.values(ISLES)) assert.ok(d.x - d.w / 2 > 0 && d.x + d.w / 2 < WORLD_W && d.y > 0 && d.y < 1);
+  const c = course('dead', 'south');
+  assert.ok(c[0][0] > ISLES.dead.x && c.at(-1)![0] < ISLES.south.x);
+  assert.ok(course(null, 'dead')[0][0] < ISLES.dead.x - ISLES.dead.w / 2);
+});

@@ -1757,6 +1757,14 @@ export function step(b: Battle, dt: number) {
   }
 }
 
+/** 개발자 모드: every foe left falls and the battle is won at once. */
+export function forceWin(b: Battle) {
+  if (b.phase === 'over') return;
+  for (const u of b.units) if (alive(u) && u.side === 'enemy') { u.fallen = true; u.hp = 0; b.events.push({ type: 'fall', id: u.id }); }
+  b.wave = b.waves.length;
+  end(b, true);
+}
+
 function end(b: Battle, won: boolean) {
   b.phase = 'over';
   b.won = won;

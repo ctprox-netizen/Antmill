@@ -722,6 +722,7 @@ body:has(#share:not([hidden])) #turn { display: none !important; }
 .test-add { min-height: 36px; font-size: 14px; }
 #test-result { font-size: 14px; }
 #test-quit { pointer-events: auto; min-height: 40px; padding: 0 14px; font-size: 14px; }
+#dev-win { pointer-events: auto; min-height: 40px; padding: 0 14px; font-size: 14px; color: #ffe9a8; border-color: #c9a24a; }
 /* 정찰: the scouted host of a place, wave by wave, under its name */
 #map-gold .host, #setup-title .host { display: block; font-size: 12px; line-height: 1.35; color: var(--dim); margin-top: 2px; }
 #map-gold .host:first-of-type, #setup-title .host:first-of-type { color: var(--danger); }
@@ -7661,3 +7662,20 @@ img { -webkit-user-drag:none; user-select:none; }
 #map-gold .scout-hero img { width: 22px; height: 22px; object-fit: contain; }
 .start-heroes { grid-template-columns: repeat(3, minmax(96px, 1fr)); margin: 6px 0 2px; }
 .start-heroes .hero-card-c small { font-size: 11px; color: #e8c98a; }
+
+/* 항해: the sea chart between chapters (src/voyage.ts) */
+.voyage { position: fixed; inset: 0; z-index: 8990; overflow: hidden; background: #8fa1a0; cursor: pointer; user-select: none; animation: voyage-in .45s ease-out; }
+@keyframes voyage-in { from { opacity: 0; } }
+.voyage-world { position: absolute; top: 0; bottom: 0; left: 0; background-repeat: repeat; background-size: auto 62%; will-change: transform; }
+.voyage-world::after { content: ""; position: absolute; inset: 0; pointer-events: none; box-shadow: inset 0 0 18vh rgba(60, 44, 24, .45); }
+.voyage-isle { position: absolute; height: auto; transform: translateY(-50%); transition: filter .9s ease, opacity .9s ease; filter: drop-shadow(0 .6vh .8vh rgba(40, 30, 20, .25)); }
+.voyage-isle.fog { filter: saturate(.25) brightness(1.06) blur(.6px); opacity: .55; }
+.voyage-ink { position: absolute; left: 0; top: 0; pointer-events: none; }
+.voyage-ship { position: absolute; left: 0; top: 0; height: auto; pointer-events: none; filter: drop-shadow(0 .8vh .6vh rgba(30, 24, 16, .35)); }
+.voyage-caption { position: absolute; left: 50%; bottom: 7vh; transform: translate(-50%, 1vh); opacity: 0; transition: opacity .6s ease, transform .6s ease; text-align: center; color: #f5ead0; text-shadow: 0 2px 8px rgba(0,0,0,.7); pointer-events: none; }
+.voyage-caption.on { opacity: 1; transform: translate(-50%, 0); }
+.voyage-caption small { display: block; font-size: 2.4vh; letter-spacing: .3em; color: #e7c98b; }
+.voyage-caption b { display: block; font-size: 5vh; font-weight: 700; letter-spacing: .06em; }
+.voyage-hint { position: absolute; right: 2vh; bottom: 2vh; font-size: 1.9vh; color: rgba(255, 246, 225, .75); text-shadow: 0 1px 4px rgba(0,0,0,.6); pointer-events: none; }
+.voyage-curtain { position: absolute; left: 0; right: 0; top: 0; height: 0; background: #000; transition: height .7s cubic-bezier(.55, 0, .45, 1); }
+.voyage-curtain.down { height: 100%; }

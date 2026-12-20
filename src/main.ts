@@ -16,8 +16,8 @@ import { COMMON_HEROES, HERO_DEFS, MERIT, heroDef, heroLook, lookColor, type Her
 import { EQUIPMENT, EQUIPMENT_LIST, EQUIPMENT_TIER_NAME, equipmentTierForRow, type EquipmentStats, type EquipmentId } from './equipment.ts';
 import { ICONS, PRIZE_ART, icon, iconAt, type IconName } from './icons.ts';
 import { rng } from './hex.ts';
-import { choices, commit, finished, go, unchoose, developerJump, hostStage, isCombatPlace, realmOf, routeStage, type Place } from './route.ts';
-import { attack, callPrisoners, selfSteered, clearQueue, queueOrder, lineOrder, goalState, modeState, cartProgress, escortWaveAt, holdGround, matchPace, stop, hostFor, hasSwordSwap, type Host, order, readyStats, result, setFormation, startBattle, startSkirmish, step, type Battle, type Unit } from './battle.ts';
+import { choices, commit, finished, go, unchoose, developerJump, drawRealm, hostStage, isCombatPlace, realmOf, routeStage, type Place } from './route.ts';
+import { attack, callPrisoners, forceWin, selfSteered, clearQueue, queueOrder, lineOrder, goalState, modeState, cartProgress, escortWaveAt, holdGround, matchPace, stop, hostFor, hasSwordSwap, type Host, order, readyStats, result, setFormation, startBattle, startSkirmish, step, type Battle, type Unit } from './battle.ts';
 /** The title skirmish: how much more the dead host is worth than the band, for about even odds (found by simulation). */
 const SKIRMISH_EDGE = 1.2; // the tree's T3–T4 kinds carry more than their health and blows show (armour, volleys, charges), so a little less of them
 import { Preview, View, kindColor, loadAssets, portrait, terrainPortrait, type PreviewMotion } from './view.ts';
@@ -25,6 +25,7 @@ import { forget, load, noteRelic, save, seenRelics, noteEquipment, seenEquipment
 import { Sound, type UiSound, type VolumeKey } from './sound.ts';
 import { HIT_GLOW } from './figure.ts';
 import { playStory } from './story.ts';
+import { sail, type Isle } from './voyage.ts';
 import { mouseReleaseAction, primaryPress, unitDoubleClick, type UnitClick } from './battleInput.ts';
 import { wholeMapViewBox, visibleRoutePaths } from './mapLayout.ts';
 import { tacticCards } from './tacticCards.ts';
@@ -230,6 +231,16 @@ function confirmAbandonExpedition(): Promise<boolean> {
   });
 }
 
+/** 항해: the sea chart, the ship to this chapter's island, then the chapter's story over it. */
+async function voyageInto(realm: Realm) {
+  const ch = army.route.chapter;
+  const past: Isle[] = Array.from({ length: ch - 1 }, (_, i) => (i === 0 ? 'dead' : drawRealm(army.seed, i + 1)));
+  const names: Partial<Record<Isle, string>> = { ...Object.fromEntries(Object.entries(REALMS).map(([k, d]) => [k, d.name])), lion: '황금사자 왕가', wolf: '푸른늑대 칸국', capital: '옛 왕도' };
+  const close = await sail(ch, realm, past, names);
+  const story = playStory(realm); // the story's black screen is up at once, so the chart can go
+  close();
+  await story;
+}
 /** Past a chapter's general: the next chapter's map, and a word on where the army has come to. */
 async function enterNextChapter() {
   if (army.route.chapter === 1 && !army.developerMode) earnPerk(localStorage); // 특전: the next run started may choose one
@@ -238,7 +249,7 @@ async function enterNextChapter() {
   holdRibbon = true;
   showMap();
   const realm = realmOf(army.route), d = REALMS[realm];
-  await playStory(realm);
+  await voyageInto(realm);
   const overlay = el('div', { className: 'game-confirm-overlay chapter-intro' });
   const go = el('button', { type: 'button', className: 'primary game-confirm-accept' }, '출정');
   overlay.append(el('section', { className: `game-confirm-dialog realm-${realm}`, role: 'dialog', ariaModal: 'true', ariaLabel: `${army.route.chapter}장` },
@@ -1348,7 +1359,7 @@ function startNewMap() {
   holdRibbon = !army.developerMode;
   showMap();
   if (army.developerMode) return;
-  void playStory(realmOf(army.route)).then(() => { holdRibbon = false; announceChapter(); });
+  void voyageInto(realmOf(army.route)).then(() => { holdRibbon = false; announceChapter(); });
 }
 function showBegin() {
   fighting = false;
@@ -2730,7 +2741,7 @@ $('start').onclick = () => {
   $('retreat-flag').hidden = false;
   battle = startBattle(campaignIsland(), army, islandSeed(), here()?.type === 'boss', here()?.elite ?? here()?.type === 'elite', here()?.goal, hostHere() ?? undefined, here()?.mode);
   view.show(battle);
-  show('hud');
+  show('hud'); devWinButton();
   hudRelics();
   fighting = true;
   requestLock(); // 전투 시작 클릭의 사용자 제스처 안에서 기본 마우스 가두기
@@ -2949,7 +2960,7 @@ function startTutorial() {
   battle.tiers = battle.waves.map((w) => w.map(() => 1));
   view.show(battle);
   tutorial = true;
-  show('hud');
+  show('hud'); devWinButton();
   hideHudRelics();
   fighting = true;
   requestLock(); // 전투 시작 클릭의 사용자 제스처 안에서 기본 마우스 가두기
@@ -3125,7 +3136,7 @@ function startTest() {
   Object.assign(battle, { waves: [host], tiers: [tiers], powers: [powers], captain: -1, nextWave: 1, hunt: !!testSetup.auto, huts: undefined });
   view.show(battle);
   testing = true;
-  show('hud');
+  show('hud'); devWinButton();
   hideHudRelics();
   $('test-quit').hidden = false;
   $('retreat-flag').hidden = true;
@@ -3150,6 +3161,9 @@ function testEnd(won: boolean | null) {
   show('test');
 }
 $('test-quit').onclick = () => testEnd(null);
+/** 개발자 모드 전투에만: the battle won at once, to move on quickly. */
+function devWinButton() { $('dev-win').hidden = !(army?.developerMode && !tutorial && !testing && !practiceStage); }
+$('dev-win').onclick = () => { if (fighting && battle.phase !== 'over') forceWin(battle); };
 
 // Campaign retreat flag: pause first, then choose a safe destination.
 let retreatWasPaused = false;
@@ -3172,7 +3186,7 @@ $('retreat-restart').onclick = () => {
   battle = startBattle(campaignIsland(), army, islandSeed(), here()?.type === 'boss', here()?.elite ?? here()?.type === 'elite', here()?.goal, hostHere() ?? undefined, here()?.mode);
   view.show(battle);
   retreatMenu.hidden = true;
-  show('hud');
+  show('hud'); devWinButton();
   hudRelics();
   fighting = true;
   requestLock(); // 재시작 클릭으로도 전투 중 자동 가두기 유지
