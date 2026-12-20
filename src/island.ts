@@ -32,6 +32,7 @@ export interface Island {
   /** 내륙 맵의 모양: the outline the field was cut to; cells taken out of the grid are water or a rock massif (keys) */
   inlandShape?: InlandShape;
   water?: Set<string>;
+  seabed?: Map<string, number>; // 4장 상륙지: the sea floor's level by hex, shallow by the beach and deeper out (else WATER_LEVEL)
   massif?: Set<string>;
 }
 export type InlandShape = 'round' | 'valley' | 'shore' | 'lake' | 'bend' | 'ragged';

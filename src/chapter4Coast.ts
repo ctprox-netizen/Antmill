@@ -56,7 +56,7 @@ export function makeChapter4Coast(seed = 401): Chapter4Coast {
   for (const t of tiles.values()) {
     t.coast = neighbours(t).some(n=>!tiles.has(key(n)));
     // Decoration never obstructs the playable ramps, gates or charge yards.
-    if (Math.abs(col(t))>5 && random()<.42) t.rock=true;
+    if (Math.abs(col(t))>5 && !t.coast && random()<.42) t.rock=true; // never on the edge: a boulder there stands half off the land
     if (Math.abs(col(t))>5 && !t.coast && t.r<1 && random()<.28) t.tree=true;
   }
   const get = (x:number,r:number) => {
@@ -77,7 +77,16 @@ export function makeChapter4Coast(seed = 401): Chapter4Coast {
   }
   const landing=get(0,9), approach=get(0,6), firstGate=get(0,2),
     reservePoint=get(0,-1), finalGate=get(0,-6), objective=get(0,-9);
-  const island:Island={seed,coastAssault:true,field:'coast',tiles,camp:landing,graves:[firstGate,reservePoint]};
+  // The land goes on past the field, as on the mainland: the sea only off the beach (shallow by the sand, deeper out), rock
+  // heights behind the keep and along the flanks above the beach, low dunes beside the beach, all of it lost in mist.
+  const water=new Set<string>(), massif=new Set<string>(), seabed=new Map<string,number>();
+  for(let r=-26;r<=30;r++) for(let q=-44;q<=44;q++){
+    const k=key({q,r}); if(tiles.has(k)) continue;
+    const x=q+r/2, a=Math.abs(x), edge=shore(Math.max(-8,Math.min(8,x)));
+    if(r>edge && r>4){ const out=r-edge; water.add(k); seabed.set(k, out<=1?-.5:out<=2?-1:out<=4?-1.6:-2.2); }
+    else if(r<-10 || (r<5 && a>5)) massif.add(k);
+  }
+  const island:Island={seed,coastAssault:true,continental:true,field:'coast',tiles,camp:landing,graves:[firstGate,reservePoint],water,massif,seabed};
   return {island,landing,approach,firstGate,reservePoint,finalGate,objective,defenses};
 }
 
