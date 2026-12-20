@@ -28,7 +28,7 @@ test('the ridge: walkable entries on both sides, the camp low at one end and the
 test('both hosts keep coming in, the coalition takes no orders, and the commander rides out once the army is far up',()=>{
   const c=startClashBattle(army()),b=c.battle;
   assert.equal(clashFor(b),c);
-  assert.equal(b.units.filter(u=>u.side==='ally'&&!u.hero).length,CLASH.deployed);
+  assert.equal(b.units.filter(u=>u.side==='ally'&&!u.hero&&!u.legion).length,CLASH.deployed);
   for(let i=0;i<20*20&&b.phase==='fight';i++)stepClashBattle(c,.05);
   assert.ok(b.units.some(u=>u.legion)); assert.ok(b.units.some(u=>u.side==='enemy'&&!u.guard));
   assert.ok(b.units.filter(u=>u.legion).every(u=>u.armyId<0));

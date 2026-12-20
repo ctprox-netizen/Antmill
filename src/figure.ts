@@ -1754,6 +1754,8 @@ export class Figure {
 
   fall(crumble = false) { this.fell = 0; this.move = null; this.preparing = false; this.contactFrame = false; this.crumble = crumble; this.flash = 1; }
   climb() { this.rise = 0; }
+  /** Done coming in at once: a man marched in (4장 대회전) is not one climbing out of the earth. */
+  settle() { if (this.rise >= 0) this.rise = 1.2; }
   /** Come ashore: up out of the shallows, no shaking loose of earth. */
   wade() { this.rise = 0; this.wading = true; }
   private wading = false;

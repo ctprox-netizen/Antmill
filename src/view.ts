@@ -90,6 +90,7 @@ export class View {
   private waterTex: THREE.CanvasTexture | null = null; // 4장: the sea's ripples, drifting
   private glintTex: THREE.CanvasTexture | null = null; // …and the finer glints over them, the other way
   private seaTime = { value: 0 };
+  private march: { t: number; hold: number; cam: number; end: number; units: Map<number, { at: number; walk: number; x: number; z: number }>; zoom: number; from: { x: number; z: number }; home: { x: number; z: number }; done: () => void } | null = null; // 능선 대회전 진입
   private intro: { t: number; sail: number; units: Map<number, { at: number; walk: number; x: number; z: number; boat: number }>; end: number; zoom: number; done: () => void } | null = null;
   private dist = 40; private distTarget = 40;
   private ships: { g: THREE.Group; x: number; z: number; dx: number; dz: number; hx: number; hz: number; gx: number; gz: number; S: number; t: number; sail: number }[] = [];
@@ -290,7 +291,7 @@ export class View {
   private minZoom() { if (this.walled()) { const r = this.reachAt(1); return Math.max(0.40, Math.max(r.x, r.z) / this.groundEdge()); } return BATTLE_MIN_ZOOM; }
   /** Keep the focus where the picture stays on the drawn ground. */
   private keepOnGround() {
-    if (!this.walled() || this.intro) return;
+    if (!this.walled() || this.intro || this.march) return;
     const r = this.reachAt(this.camera.zoom), lx = Math.max(0, this.groundEdge() - r.x), lz = Math.max(0, this.groundEdge() - r.z);
     this.focus.x = THREE.MathUtils.clamp(this.focus.x, -lx, lx); this.focus.z = THREE.MathUtils.clamp(this.focus.z, -lz, lz);
     if (this.glideTo) { this.glideTo.x = THREE.MathUtils.clamp(this.glideTo.x, -lx, lx); this.glideTo.z = THREE.MathUtils.clamp(this.glideTo.z, -lz, lz); }
@@ -313,6 +314,7 @@ export class View {
   show(b: Battle) {
     this.b = b;
     if (this.intro) { const done = this.intro.done; this.intro = null; done(); } // a new field: the old landing is over
+    if (this.march) { const done = this.march.done; this.march = null; done(); }
     this.fleet = []; this.fleetT = -1; this.waterTex = this.glintTex = null; this.dist = this.distTarget = 40;
     const haze=b.realm==='south'?DESERT_HAZE:HAZE;
     this.scene.background=haze;
@@ -827,6 +829,64 @@ diffuseColor *= texture2D(map, wuv);
   skipLanding() { if (this.intro) this.intro.t = this.intro.end; if (this.fleetT >= 0) this.fleetT = 1e4; }
   get landingPlaying() { return !!this.intro; }
 
+  /** 4장 능선 대회전 진입: the camera starts at the gate and comes down the ridge over the fight already on, while the army
+   *  marches up from below the field's south-west end two by two; by the time the camera reaches it, the last of the column
+   *  is coming in to its place. Drawing only: the army stands (out of the fight) where the battle put it till this is over. */
+  playMarch(): Promise<void> {
+    const b = this.b;
+    if (!b?.clash?.from || !b.clash.dir || !b.flag) return Promise.resolve();
+    const A = b.clash.from, U = b.clash.dir, N = { x: -U.z, z: U.x }, S = { x: A.x - U.x * 15, z: A.z - U.z * 15 };
+    const men = b.units.filter((u) => u.side === 'ally' && !u.legion && !u.fallen)
+      .sort((p, q) => Math.hypot(q.x - S.x, q.z - S.z) - Math.hypot(p.x - S.x, p.z - S.z)); // the farthest places filled first: nobody walks through the line
+    const STEP = 0.3, PACE = 2.1, HOLD = 1.4, CAM = 8.2; // seconds: on the gate, then down the ridge till the camera is over the army
+    const plan = men.map((u, j) => {
+      const lat = (j % 2 ? 1 : -1) * 0.5, x = S.x + N.x * lat, z = S.z + N.z * lat;
+      return { u, at: Math.floor(j / 2) * STEP, walk: Math.hypot(u.x - x, u.z - z) / PACE, x, z };
+    });
+    const last = Math.max(0, ...plan.map((p) => p.at + p.walk)), shift = Math.max(0, CAM + 1.1 - last); // the column all but in as the camera arrives
+    const units = new Map(plan.map((p) => [p.u.id, { at: p.at + shift, walk: p.walk, x: p.x, z: p.z }]));
+    const camp = toWorld(b.island.camp), home = men.length ? { x: men.reduce((a, u) => a + u.x, 0) / men.length, z: men.reduce((a, u) => a + u.z, 0) / men.length } : camp;
+    return new Promise((done) => { this.march = { t: 0, hold: HOLD, cam: CAM, end: Math.max(CAM + 2, last + shift + 0.8), units, zoom: this.camera.zoom, from: { x: b.flag!.x, z: b.flag!.z }, home, done }; });
+  }
+  skipMarch() { if (this.march) this.march.t = this.march.end; }
+  private marchFrame(real: number) {
+    const m = this.march!, b = this.b!;
+    m.t += real;
+    const k = THREE.MathUtils.clamp((m.t - m.hold) / (m.cam - m.hold), 0, 1), s = k * k * (3 - 2 * k);
+    this.focus.set(m.from.x + (m.home.x - m.from.x) * s, 0, m.from.z + (m.home.z - m.from.z) * s);
+    this.glideTo = null;
+    // close on the gate, drawn back over the fight midway down the ridge, close in on the army as it gathers, then out to the
+    // battle's own view (the HUD comes back once that is done)
+    const close = m.zoom * 1.35, out = THREE.MathUtils.clamp((m.t - m.cam) / Math.max(0.1, m.end - m.cam), 0, 1), o = out * out * (3 - 2 * out);
+    this.camera.zoom = m.t >= m.cam ? close + (m.zoom - close) * o : s < 0.5 ? 1.15 + (0.78 - 1.15) * (s / 0.5) : 0.78 + (close - 0.78) * ((s - 0.5) / 0.5);
+    this.camera.updateProjectionMatrix();
+    if (m.t >= m.end) {
+      for (const v of this.units.values()) if (m.units.has(v.unit.id)) {
+        const u = v.unit; v.sx = u.x; v.sz = u.z; v.last.set(u.x, 0, u.z); v.root.visible = !u.fallen; v.ring.visible = true;
+        v.y = groundAt(b.island, u.x, u.z); v.root.position.set(u.x, v.y, u.z); v.root.rotation.y = u.facing;
+      }
+      this.focus.set(m.home.x, 0, m.home.z);
+      this.camera.zoom = m.zoom; this.camera.updateProjectionMatrix();
+      const done = m.done; this.march = null; done();
+    }
+  }
+  /** One man of the column: unseen till his turn, then up from below the field at a march, then standing in his place. */
+  private marchUnit(v: UnitView, real: number) {
+    const m = this.march!, u = v.unit, plan = m.units.get(u.id), b = this.b!;
+    if (!plan) return false;
+    const k = (m.t - plan.at) / Math.max(0.1, plan.walk);
+    v.root.visible = k >= 0; v.ring.visible = k >= 1;
+    v.fig.settle(); // out of the fight while it marches, it is no dead man rising (that pose would sink it to the helmet)
+    if (k < 0) return true;
+    const f = Math.min(1, k), x = plan.x + (u.x - plan.x) * f, z = plan.z + (u.z - plan.z) * f;
+    v.sx = x; v.sz = z; v.last.set(x, 0, z);
+    v.y = groundAt(b.island, x, z); v.root.position.set(x, v.y, z);
+    if (k < 1) v.root.rotation.y = Math.atan2(u.x - plan.x, u.z - plan.z);
+    else v.root.rotation.y += Math.atan2(Math.sin(u.facing - v.root.rotation.y), Math.cos(u.facing - v.root.rotation.y)) * Math.min(1, real * 4);
+    v.fig.update(real, k < 1);
+    return true;
+  }
+
   /** The boats: in from the open sea, run up on the beach, and once their men are off, turned about and away until the haze
    *  takes them. Real time, so they keep going once the fight has begun. */
   private fleetFrame(real: number) {
@@ -901,6 +961,7 @@ diffuseColor *= texture2D(map, wuv);
     for (const e of b.events.splice(0)) this.onEvent(e);
     if (this.fleetT >= 0) this.fleetFrame(real);
     if (this.intro) this.landingFrame(real);
+    if (this.march) this.marchFrame(real);
     this.seaTime.value = this.clock;
     if (this.waterTex) { this.waterTex.offset.x = this.clock * 0.012; this.waterTex.offset.y = Math.sin(this.clock * 0.15) * 0.02; }
     if (this.glintTex) { this.glintTex.offset.x = -this.clock * 0.02; this.glintTex.offset.y = this.clock * 0.011 }
@@ -985,6 +1046,7 @@ diffuseColor *= texture2D(map, wuv);
       let v = this.units.get(u.id);
       if (!v) { v = this.makeUnit(u); this.units.set(u.id, v); }
       if (this.intro && this.landingUnit(v, real)) continue;
+      if (this.march && this.marchUnit(v, real)) continue;
       if (u.fallen) {
         if (!v.root.visible) continue; // gone from the field: nothing left to move or draw
         if (v.sea) { this.overboard(v, dt); continue; }
@@ -1198,7 +1260,7 @@ diffuseColor *= texture2D(map, wuv);
       if (this.finisher) this.glideTo = null;
       else { this.focus.lerp(this.glideTo, Math.min(1, real * 9)); if (this.focus.distanceTo(this.glideTo) < 0.02) { this.focus.copy(this.glideTo); this.glideTo = null; } }
     }
-    if (this.walled() && !this.intro && this.camera.zoom < this.minZoom()) { this.camera.zoom = this.minZoom(); this.camera.updateProjectionMatrix(); }
+    if (this.walled() && !this.intro && !this.march && this.camera.zoom < this.minZoom()) { this.camera.zoom = this.minZoom(); this.camera.updateProjectionMatrix(); }
     this.keepOnGround();
     this.yaw += (this.yawTarget - this.yaw) * Math.min(1, real * 8);
     this.dist += (this.distTarget - this.dist) * Math.min(1, real * 1.5);

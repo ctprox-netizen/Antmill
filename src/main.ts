@@ -2924,7 +2924,6 @@ $('start').onclick = () => {
   $('retreat-flag').hidden = false;
   if (here()?.type === 'boss' && army.route.chapter === 1 && !army.developerMode) earnPerk(localStorage); // 특전: reaching the 1장 boss is enough, win or lose
   battle = here()?.coastAssault ? startCoastBattle(army,islandSeed()).battle : here()?.clash ? startClashBattle(army,islandSeed()).battle : startBattle(campaignIsland(), army, islandSeed(), here()?.type === 'boss', here()?.elite ?? here()?.type === 'elite', here()?.goal, hostHere() ?? undefined, here()?.mode);
-  { const cl = clashFor(battle); if (cl) toast(`${ORIGINS[cl.people].name} 연합군이 함께 싸웁니다`); }
   view.show(battle);
   show('hud'); devWinButton();
   hudRelics();
@@ -2935,6 +2934,7 @@ $('start').onclick = () => {
   select([]);
   renderCards();
   if (battle.island.coastAssault) landingIntro(battle);
+  if (battle.island.clash) marchIntro(battle);
 };
 
 /** 4장 상륙: the fleet sails in and each 부대 comes ashore before the fight starts. The battle waits, the HUD steps aside;
@@ -2952,6 +2952,33 @@ function landingIntro(b: Battle) {
     $('hud').classList.remove('cinematic');
     landingPlaying = false;
     if (battle === b && fighting) setPaused(false);
+  });
+}
+
+/** 4장 능선 대회전 진입: the camera comes down the ridge from the gate over the fight already on, the army marching up from
+ *  below. The fight goes on meanwhile; the army is out of it (nobody can strike it, no foe comes in near it) and takes no
+ *  orders till it is up. A button (or Esc) skips it. */
+let marchPlaying = false, marchToken = 0;
+function marchIntro(b: Battle) {
+  marchPlaying = true;
+  const token = ++marchToken;
+  const own = b.units.filter((u) => u.side === 'ally' && !u.legion && !u.fallen);
+  for (const u of own) u.rising = 1e4; // out of the fight till the column is up
+  b.clash!.marching = true;
+  select([]);
+  $('hud').classList.add('cinematic');
+  const skip = document.createElement('button'); skip.type = 'button'; skip.className = 'story-skip landing-skip'; skip.textContent = 'ESC 건너뛰기';
+  skip.onclick = () => view.skipMarch();
+  document.body.append(skip);
+  void view.playMarch().then(() => {
+    skip.remove();
+    for (const u of own) u.rising = 0;
+    if (token !== marchToken) return; // a restart began another: that one has its own
+    $('hud').classList.remove('cinematic');
+    marchPlaying = false;
+    if (battle !== b) return;
+    if (b.clash) b.clash.marching = false;
+    const cl = clashFor(b); if (cl) toast(`${ORIGINS[cl.people].name} 연합군과 합류!`);
   });
 }
 
@@ -3075,6 +3102,7 @@ function updateHud() {
 
 function select(ids: number[]) {
   view.selected.clear();
+  if (marchPlaying) { updateGameCursor(); return; } // 행군 중: no orders yet
   for (const id of ids) { const u = battle?.units.find((x) => x.id === id); if (!u || !selfSteered(u)) view.selected.add(id); } // 포로 부대 and the sellsword steer themselves
   updateGameCursor();
 }
@@ -3426,7 +3454,6 @@ $('retreat-restart').onclick = () => {
   attemptStart = army.runHistory?.elapsedMs ?? 0;
   chargeTold = false; throwTold = false;
   battle = here()?.coastAssault ? startCoastBattle(army,islandSeed()).battle : here()?.clash ? startClashBattle(army,islandSeed()).battle : startBattle(campaignIsland(), army, islandSeed(), here()?.type === 'boss', here()?.elite ?? here()?.type === 'elite', here()?.goal, hostHere() ?? undefined, here()?.mode);
-  { const cl = clashFor(battle); if (cl) toast(`${ORIGINS[cl.people].name} 연합군이 함께 싸웁니다`); }
   view.show(battle);
   retreatMenu.hidden = true;
   show('hud'); devWinButton();
@@ -3438,6 +3465,7 @@ $('retreat-restart').onclick = () => {
   renderCards();
   updateHud();
   if (battle.island.coastAssault) landingIntro(battle); // 4장 상륙: the fleet comes in again, lands the army and rows away
+  if (battle.island.clash) marchIntro(battle); // 능선 대회전: down from the gate again, the army marching up
 };
 $('retreat-map').onclick = () => {
   if (beforeFight) army = thaw(beforeFight);

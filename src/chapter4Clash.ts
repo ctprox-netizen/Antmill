@@ -162,10 +162,17 @@ export function startClashBattle(army: Army, seed = 431): ClashBattle {
       return u;
     });
   });
-  b.clash = { commander: commander.id, out: false, gate: map.gateAt, facing: map.gateFacing, outposts: map.outposts.map((o) => ({ ...toWorld(o), taken: false })) };
+  b.clash = { commander: commander.id, out: false, gate: map.gateAt, facing: map.gateFacing, outposts: map.outposts.map((o) => ({ ...toWorld(o), taken: false })), from: map.from, dir: map.dir };
   const people = legionPeople(army, b.rand);
   const enc: ClashBattle = { battle: b, map, people, legionKinds: legionKindsOf(people), nextAlly: CLASH.first, nextFoe: CLASH.first, think: 0, commander, guards, garrisons, dead: new Map() };
   encounters.set(b, enc);
+  // the fight is already on when the army comes up: both hosts at it along the middle of the ridge
+  for (let i = 0; i < CLASH.preseed * 2; i++) {
+    const side = i % 2 ? 'enemy' : 'ally', f = 0.2 + 0.55 * ((Math.floor(i / 2) + b.rand() * 0.8) / CLASH.preseed);
+    const sAt = f * map.length, k = side === 'ally' ? 1 : -1, d = k * (1.2 + b.rand() * 3.5);
+    const p = { x: A.x + U.x * sAt + N.x * d, z: A.z + U.z * sAt + N.z * d }, t = tileAt(b, p.x, p.z);
+    if (t && !t.wall) arrive(enc, side, t);
+  }
   return enc;
 }
 
@@ -240,7 +247,8 @@ export function stepClashBattle(c: ClashBattle, dt: number) {
     if (b.units.filter((u) => u.side === 'enemy' && living(u) && !u.guard).length < CLASH.foeCap) {
       // a camp still standing sends out its own now and then
       const camps = c.map.outposts.filter((_, i) => !st.outposts![i].taken);
-      arrive(c, 'enemy', camps.length && b.rand() < CLASH.fromCamp * camps.length ? draw(c, camps, climbed + 8) : draw(c, c.map.foeEdge, climbed + 8));
+      const edge = st.marching ? c.map.foeEdge.filter((t) => along(toWorld(t)) > CLASH.marchSafe) : c.map.foeEdge; // 행군 중: none come in by the army
+      arrive(c, 'enemy', camps.length && b.rand() < CLASH.fromCamp * camps.length ? draw(c, camps, climbed + 8) : draw(c, edge, climbed + 8));
     }
   }
   c.garrisons.forEach((men, i) => {
