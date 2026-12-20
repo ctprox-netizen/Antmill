@@ -74,6 +74,8 @@ export interface Unit {
   raised?: boolean; // a fallen body a shaman already called back up
   sellsword?: boolean; // 용병 계약서: the hired blade of this fight, keeping by the army and covering it by itself
   braced?: boolean; // stops a charge as a spear does, whatever it carries (a hunted shaman's guard)
+  outpost?: boolean; // 4장 대회전: one of a small camp's garrison: goes for whoever comes close, unlike the gate's ranks
+  legion?: boolean; // 4장 대회전: one of the coalition's, steered by the field, not the player
   prisoner?: boolean; // 포로 징집: a captured foe fighting for the army, steered by itself
   summoned?: boolean; // called in mid-fight beyond the scouted host (raised, horn guard, boat crew, a seal grave's endless stream): no gold, no experience
   hut?: number; // 오두막: the one of b.huts it is out to burn
@@ -184,7 +186,8 @@ export type BattleEvent =
   | { type: 'sealed'; grave: number } // 무덤 봉인: a grave is shut
   | { type: 'shrine'; by: number; ranged?: boolean } // 거점 사수: the dead strike the chapel (ranged: an arrow or bolt loosed at it)
   | { type: 'hut'; by: number; hut: number; burnt: boolean } // a blow on a hut; burnt when it falls
-  | { type: 'end'; won: boolean };
+  | { type: 'end'; won: boolean }
+  | { type: 'outpost'; x: number; z: number }; // 4장 대회전: a small camp of the Crown's has fallen
 
 export interface Battle {
   island: Island;
@@ -219,6 +222,7 @@ export interface Battle {
   mode?: BattleMode; // 전투 유형 of an ordinary fight
   fortThreat?: { attacker: Unit; until: number }; // recent ranged hit on the garrison
   flag?: { x: number; z: number; tile: Tile; held: number }; // 진지 돌파: the defenders' banner, and how long it has been stood on
+  clash?: { commander: number; out: boolean; gate: { x: number; z: number }; facing: number; outposts?: { x: number; z: number; taken: boolean }[]; from?: { x: number; z: number }; dir?: { x: number; z: number }; marching?: boolean }; // 4장 능선 대회전: the commander, whether he has ridden out; the gatehouse past the field's end
   cart?: { path: { x: number; z: number }[]; i: number }; // 호송: the cart's road and the next point on it (the cart itself is b.shrine)
   props?: { x: number; z: number; r: number; kind: 'stakes' | 'corner' | 'gate' | 'post' | 'crate' | 'barrel'; turn: number }[]; // 진지 돌파: the palisade and stores round the banner (solid)
   sealTurn?: number; // 무덤 봉인: which open grave sends the next of the dead
@@ -1087,7 +1091,7 @@ function bandMarch(b: Battle, u: Unit, dt: number): boolean {
 /** 용병 계약서's sellsword: its own squad, with no card. */
 export const SELLSWORD_SQUAD = 11;
 /** Those that steer themselves: the 포로 부대 and the sellsword take no orders from the player. */
-export const selfSteered = (u: Unit) => !!u.prisoner || !!u.sellsword;
+export const selfSteered = (u: Unit) => !!u.prisoner || !!u.sellsword || !!u.legion;
 /** The sellsword keeps close by the army and goes for any foe that comes near it, or near itself; with none, it walks back to the army. */
 function sellswordStep(b: Battle) {
   const blades = b.units.filter((u) => u.sellsword && alive(u) && u.rising <= 0);
@@ -1119,11 +1123,30 @@ export function callPrisoners(b: Battle): number {
   // our side of the field: a spot behind the camp, away from where the foe comes in
   const camp = b.island.camp, c = toWorld(camp), graves = b.island.graves;
   const gx = graves.reduce((a, g) => a + toWorld(g).x, 0) / (graves.length || 1), gz = graves.reduce((a, g) => a + toWorld(g).z, 0) / (graves.length || 1);
-  const L = Math.hypot(c.x - gx, c.z - gz) || 1, bx = (c.x - gx) / L, bz = (c.z - gz) / L;
+  const L = Math.hypot(c.x - gx, c.z - gz) || 1;
+  let bx = (c.x - gx) / L, bz = (c.z - gz) / L;
   let at = { x: c.x, z: c.z }, tile = camp;
   for (const d of [3.5, 3, 2.5, 2, 1.5, 1]) {
     const p = { x: c.x + bx * d, z: c.z + bz * d }, t = tileAt(b, p.x, p.z);
     if (t && !t.wall && !t.tree && t.h === camp.h && t.ramp < 0) { at = p; tile = t; break; }
+  }
+  // 4장's long fields (the landing, the ridge): the camp is left far behind, so they come up behind the army where it stands now
+  const men = b.island.coastAssault || b.island.clash ? b.units.filter((u) => u.side === 'ally' && !u.legion && !u.prisoner && alive(u) && u.rising <= 0) : [];
+  let walkFrom: { x: number; z: number } | null = null;
+  if (men.length) {
+    const mx = men.reduce((a, u) => a + u.x, 0) / men.length, mz = men.reduce((a, u) => a + u.z, 0) / men.length;
+    const l = Math.hypot(c.x - mx, c.z - mz);
+    if (l > 6) {
+      const kx = (c.x - mx) / l, kz = (c.z - mz) / l, ok = (p: { x: number; z: number }) => { const t = tileAt(b, p.x, p.z); return t && !t.wall && !t.tree ? t : null; };
+      for (const d of [5, 4, 3, 2, 1, 0]) {
+        const p = { x: mx + kx * d, z: mz + kz * d }, t = ok(p);
+        if (!t) continue;
+        at = p; tile = t; bx = kx; bz = kz;
+        const from = { x: p.x + kx * 3, z: p.z + kz * 3 };
+        walkFrom = ok(from) ? from : null;
+        break;
+      }
+    }
   }
   const risen = b.realm === 'dead'; // the dead's ground: they climb out of it as the dead do; elsewhere they march in from behind
   b.prisonersCalled = true;
@@ -1134,12 +1157,13 @@ export function callPrisoners(b: Battle): number {
     const a = i * 2.4, r = 0.3 + 0.25 * Math.sqrt(i);
     place(b, u, at.x + Math.cos(a) * r, at.z + Math.sin(a) * r);
     u.rising = risen ? 1.2 : 1.4;
-    if (!risen) u.entryAt = 0;
+    if (walkFrom) { u.entryWalk = { x: u.x, z: u.z }; place(b, u, walkFrom.x + Math.cos(a) * r, walkFrom.z + Math.sin(a) * r); u.rising = 1.6; } // walking up from behind
+    else if (!risen) u.entryAt = 0;
     u.facing = Math.atan2(-bx, -bz);
     b.events.push({ type: 'rise', id: u.id });
     return u;
   });
-  if (!risen) for (const u of called) { startLandWalk(b, u); u.entryAt = undefined; } // only the walk in: a prisoner has no foe's entry to run back to
+  if (!risen && !walkFrom) for (const u of called) { startLandWalk(b, u); u.entryAt = undefined; } // only the walk in: a prisoner has no foe's entry to run back to
   b.prisonerBench = [];
   b.prisonerThink = 0;
   return called.length;
@@ -2329,7 +2353,7 @@ function fortResponse(b: Battle, u: Unit, dt: number): boolean {
   const fire = b.units.find(o => alive(o) && o.side === 'ally' && inReach(u,o,b));
   if (fire) { u.foe = fire; strike(b,u,fire); return true; }
   // Chapter 4 garrison ranks keep their assigned frontage until the adapter releases them.
-  if (u.kind==='crownShield'||u.kind==='crownPike'||u.kind==='crownCrossbow'||u.kind==='crownGuard'||u.kind==='crownHeavy'||u.kind==='crownKnight') {
+  if (!u.outpost && (u.kind==='crownShield'||u.kind==='crownPike'||u.kind==='crownCrossbow'||u.kind==='crownGuard'||u.kind==='crownHeavy'||u.kind==='crownKnight')) {
     u.foe=null;
     if (d2(u,home)>.35) moveTo(b,u,home,dt);
     return true;

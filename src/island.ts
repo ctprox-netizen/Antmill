@@ -19,6 +19,9 @@ export interface Tile extends Hex {
 
 export interface Island {
   coastAssault?: true;
+  clash?: true; // 4장 3번 노드: the long ridge up to the old capital's gate
+  relief?: number; // world height of a level on continental ground, where it is not INLAND_LEVEL (the ridge stands up higher)
+  gate?: { x: number; z: number }; // 능선 대회전: where the capital's gatehouse stands, so the mist keeps clear of it
   continental?: boolean; // continuous dry land beyond the tactical grid
   inlandLayout?: InlandLayout;
   northLayout?: 'iceflats' | 'runestones'; // 북방 전용 지형
