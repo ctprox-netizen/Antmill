@@ -1008,6 +1008,11 @@ function bandMarch(b: Battle, u: Unit, dt: number): boolean {
   const ashore = men.filter((o) => o.rising <= 0);
   const disciplined = b.realm === 'west' || b.realm === 'white' || b.realm === 'lion';
   const reach = b.boss ? RAID.bossChargeRange : RAID.chargeRange; // 족장의 군세: the square holds till the living are nearly at its shields
+  // 오두막: a square that comes near a standing hut, with no one living closer, breaks so its men can burn it
+  // (in rank they would march past: the hut rule in act() only runs for men out of formation)
+  if (leader && !b.boss && b.huts && b.realm !== 'dead' && ashore.length === men.length && ashore.some((o) => !UNITS[o.kind].ranged && b.huts!.some((h) => h.hp > 0 && d2(o, h) <= HUTS.pull && !b.units.some((a) => alive(a) && a.side === 'ally' && d2(a, o) < d2(o, h))))) {
+    breakBand(b, u.band!); return false;
+  }
   const tactic = leader && !b.boss ? bandTactic(b, u.band!, band, men, ashore) : false; // 세력별 진격 방식
   if (tactic === true) return u.band !== undefined;
   if (tactic !== 'march' && (!leader || ((b.realm === 'white' || b.realm === 'lion') && b.t > band.until + 15) || (!disciplined && (b.t >= band.until || ashore.some((o) => b.units.some((a) => alive(a) && a.side === 'ally' && d2(a, o) <= reach)))))) { breakBand(b, u.band!); return false; }
@@ -1039,7 +1044,9 @@ function bandMarch(b: Battle, u: Unit, dt: number): boolean {
     let near: Unit | null = null;
     for (const a of b.units) if (alive(a) && a.side === 'ally' && (!near || d2(leader, a) < d2(leader, near))) near = a;
     if (!near) return true;
-    const target = disciplined && b.shrine ? b.shrine : near;
+    // a standing hut nearer than the living draws the square toward it
+    const hut = b.realm === 'dead' ? undefined : b.huts?.filter((h) => h.hp > 0).sort((p, q) => d2(leader, p) - d2(leader, q))[0];
+    const target = disciplined && b.shrine ? b.shrine : hut && d2(leader, hut) + 2 < d2(leader, near) ? hut : near;
     const want = Math.atan2(target.x - leader.x, target.z - leader.z);
     let turn = Math.atan2(Math.sin(want - band.dir), Math.cos(want - band.dir));
     band.dir += Math.max(-dt * 0.6, Math.min(dt * 0.6, turn)); // a square wheels slowly
