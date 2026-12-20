@@ -1251,6 +1251,7 @@ export const HERO_PERKS: Record<HeroKind, [Perk, Perk][]> = {
 
 export const CAMPAIGN = {
   chapters: 4, // chapter four starts with its coastal assault; final boss not yet authored
+  released: 3, // chapters an ordinary run plays: 4장 is open in 개발자 모드 only until it is finished
   chapterGold: 160, // between chapters: a purse for the road (enough for the bigger muster, see GROWTH), and the hurt are healed
   armySize: 14, // soldiers kept; heroes come on top
   muster: 7, // soldiers that go into one fight (the rest wait at camp); FIELDS[f].muster moves it per field

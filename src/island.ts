@@ -14,6 +14,7 @@ export interface Tile extends Hex {
   road?: boolean; // paved or worn settlement streets
   trail?: 'dirt' | 'paved'; // 3장의 진입로: the mountain trail (백십자) or the royal road (황금사자) a host comes in by, edge to entry
   wall: boolean; // a building: nobody walks or shoots through it
+  beach?: boolean; // 4장 상륙지: sand running down into the water, no shore wall
 }
 
 export interface Island {

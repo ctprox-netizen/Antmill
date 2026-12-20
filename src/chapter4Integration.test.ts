@@ -11,7 +11,8 @@ test('chapter 3 -> 4 carries actual army, single node locks until victory, save 
  const a=newArmy(1,['conscript'],42);
  a.route=makeRoute(42,3,'white'); a.route.row=a.route.rows.length-1;a.route.col=0;a.route.rows.at(-1)![0].cleared=true;
  const ids=a.soldiers.map(s=>s.id); const heroes=a.heroes.map(h=>h.id);
- assert.equal(campaignWon(a),false);
+ assert.equal(campaignWon(a),true); // 4장 is open in 개발자 모드 only: an ordinary run ends with chapter 3
+ a.developerMode=true; assert.equal(campaignWon(a),false);
  nextChapter(a);assert.equal(a.route.chapter,4); assert.deepEqual(a.soldiers.map(s=>s.id),ids);assert.deepEqual(a.heroes.map(h=>h.id),heroes);
  assert.deepEqual(capsOf(a),{army:32,muster:20});assert.equal(musterFor('coast',4,0),20);
  assert.deepEqual(choices(a.route),[0]);const p=go(a.route,0);commit(a.route);
@@ -24,7 +25,7 @@ test('chapter 3 -> 4 carries actual army, single node locks until victory, save 
  assert.equal(c.battle.won,true);p.cleared=true;settle(a,result(c.battle),false,false);
  assert.equal(finished(a.route),true);assert.equal(campaignWon(a),false);assert.deepEqual(choices(a.route),[]);
  const mem=new Map<string,string>();const store={getItem:(k:string)=>mem.get(k)??null,setItem:(k:string,v:string)=>{mem.set(k,v);},removeItem:(k:string)=>{mem.delete(k);}};
- save(store,a,'map');const loaded=load(store)!;assert.equal(loaded.army.route.rows[0][0].cleared,true);assert.equal(campaignWon(loaded.army),false);
+ save(store,a,"map");const loaded=load(store,true)!;assert.equal(loaded.army.route.rows[0][0].cleared,true);assert.equal(campaignWon(loaded.army),false);
 });
 test('developer can jump into actual chapter 4 node without changing army',()=>{
  const a=enableDeveloperArmy(newArmy(1,['conscript'],43));const s=a.soldiers[0];developerChapter(a,4,'west');

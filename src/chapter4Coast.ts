@@ -29,17 +29,28 @@ export function makeChapter4Coast(seed = 401): Chapter4Coast {
   // 21 rows, three broad fighting terraces, two full-width ramp approaches.
   // Side ridges change height at the second climb, remaining unlinked to the
   // central corridor on every row; only the frontal gate openings are walkable.
+  // The outline is the coast's own, not a box: the flanks come and go row by row, the back corners are worn away, and the
+  // beach below the landing is cut by shallow sandy bays. All of it stays inside the drawn ground (|x| <= 8, rows -10..10),
+  // and the middle of the beach, where the fleet runs in, keeps its full depth.
+  const wave = rng(seed * 13 + 5), ph = [0, 0, 0, 0, 0].map(() => wave() * Math.PI * 2);
+  const flank = (r: number) => Math.max(6, Math.min(8, Math.round(7.3 + 1.1 * Math.sin(r * 0.55 + ph[0]) + 0.6 * Math.sin(r * 1.3 + ph[1]))));
+  const shore = (x: number) => { // the last row of sand at this x
+    const v = 9.2 + 1.1 * Math.sin(x * 0.42 + ph[2]) + 0.7 * Math.sin(x * 0.97 + ph[3]);
+    return Math.abs(x) <= 2 ? 10 : Math.round(Math.max(Math.abs(x) <= 5 ? 9 : 7, Math.min(10, v)));
+  };
   for (let r = -10; r <= 10; r++) {
     const level = r >= 5 ? 0 : r >= -4 ? 1 : 2;
-    for (let q = -16; q <= 16; q++) {
+    for (let q = -22; q <= 22; q++) {
       const x = q + r / 2, a = Math.abs(x);
-      if (a > 8) continue;
+      if (a > flank(r)) continue;
       const central = a <= 5;
+      if (r > shore(x)) continue; // the sea's edge
+      if (!central && r <= -9 && a > 6 + Math.sin(x * 0.8 + ph[4]) + (r + 10)) continue; // the back corners worn round
       const h = central ? level : r <= -4 ? 0 : 2;
       const ramp = central && (r===5 || r===-4) && a<=4.5 ? (x<0?1:2) : -1;
       const road = central && (ramp>=0 || (r<=6 && a<=1.5));
       tiles.set(key({q,r}), {q,r,h,ramp,coast:false,tree:false,wall:false,
-        ...(road ? {road:true,trail:'dirt' as const} : {})});
+        ...(road ? {road:true,trail:'dirt' as const} : {}), ...(h===0 && r>=8 ? {beach:true} : {})});
     }
   }
   for (const t of tiles.values()) {

@@ -168,7 +168,7 @@ function show(id: (typeof SCREENS)[number]) {
     sfx.musicIn();
   } else if (army?.route) {
     sfx.musicOut();
-    sfx.mapMusicIn(realmOf(army.route));
+    sfx.mapMusicIn(army.route.chapter === 4 ? (id === 'hud' ? 'crownSiege' : 'crown') : realmOf(army.route)); // 4장: its own crossing theme, and the siege's in battle
   } else {
     sfx.musicOut();
     sfx.mapMusicOut();
@@ -269,8 +269,16 @@ async function voyageInto(realm: Realm) {
   sfx.mapMusicIn(realm); // the theme begins with the story
   await story;
 }
+/** 4장: no chart to sail (the fleet's landing is the battle's own), only the chapter's story over its crossing theme. */
+async function crownStory() {
+  musicHeld = true; sfx.musicOut(); sfx.mapMusicOut();
+  const story = playStory('crown');
+  musicHeld = false;
+  sfx.mapMusicIn('crown');
+  await story;
+}
 /** The chapter's general is down and another chapter waits (개발자 모드 too, short of the last). */
-const nextChapterDue = () => finished(army.route) && !!here()?.cleared && army.route.chapter < CAMPAIGN.chapters;
+const nextChapterDue = () => finished(army.route) && !!here()?.cleared && army.route.chapter < (army.developerMode ? CAMPAIGN.chapters : CAMPAIGN.released); // 4장: 개발자 모드 only for now
 /** Past a chapter's general: the next chapter's map, and a word on where the army has come to. */
 async function enterNextChapter() {
   if (army.route.chapter === 1 && !army.developerMode) earnPerk(localStorage); // 특전: the next run started may choose one
@@ -278,7 +286,7 @@ async function enterNextChapter() {
   keep('map');
   holdRibbon = true;
   const realm = realmOf(army.route), d = REALMS[realm];
-  const sailing = army.route.chapter === 4 ? Promise.resolve() : voyageInto(realm); // the chart covers the screen first, the map is set up under it
+  const sailing = army.route.chapter === 4 ? crownStory() : voyageInto(realm); // the chart covers the screen first, the map is set up under it
   showMap();
   await sailing;
   const overlay = el('div', { className: 'game-confirm-overlay chapter-intro' });
@@ -995,8 +1003,8 @@ function renderCodex() {
     $('codex-hint').textContent = '';
     $('codex-body').className = 'codex units foes';
     fold.replaceChildren(...codexRealmOrder().map((r) =>
-      el('button', { className: !crownCodex && r === foeRealm ? 'on' : '', onpointerenter: () => warmCodex(`r:${r}`), onclick: () => { crownCodex = false; foeRealm = r; renderCodex(); } }, crest(r, 'tab-crest'), REALMS[r].foe)), el('button', { className: crownCodex ? 'on' : '', onclick: () => { crownCodex = true; renderCodex(); } }, COAST_ENEMY_FACTION.name));
-    if (crownCodex) {
+      el('button', { className: !crownCodex && r === foeRealm ? 'on' : '', onpointerenter: () => warmCodex(`r:${r}`), onclick: () => { crownCodex = false; foeRealm = r; renderCodex(); } }, crest(r, 'tab-crest'), REALMS[r].foe)), ...(army?.developerMode ? [el('button', { className: crownCodex ? 'on' : '', onclick: () => { crownCodex = true; renderCodex(); } }, crest('crown', 'tab-crest'), COAST_ENEMY_FACTION.name)] : []));
+    if (crownCodex && army?.developerMode) {
       $('codex-body').replaceChildren(el('div',{className:'foe-board'},el('div',{className:'tree'},el('div',{className:'kids'},...Object.values(COAST_ENEMY_TYPES).map(({kind,power})=>el('div',{className:'br'},el('button',{className:'tnode own foe-node',type:'button',onclick:()=>unitCard(kind,power,COAST_ENEMY_FACTION.name,portrait(kind,0,2.4),$('codex'))},el('img',{src:portrait(kind,0,2.4),alt:''}),el('b',{},UNITS[kind].name),el('small',{},`${UNITS[kind].tier}티어`))))))));
       fitCodexTree(); requestAnimationFrame(fitCodexTree); return;
     }
@@ -1622,7 +1630,7 @@ const REALM_ART: Partial<Record<Realm, Record<string, string>>> = {
   wolf: { 'village-coast': 'village-wolf', 'village-mountain': 'village-wolf', 'village-forest': 'village-wolf', 'camp-night': '-wolf', 'trader-stall': '-wolf' }, // 푸른늑대: 목책 유목 마을·초원 야영·대상 천막
   west: { 'village-coast': '-west', 'village-mountain': 'village-coast-west', 'village-forest': '-west', 'camp-night': '-west', 'trader-stall': '-west' },
 };
-const realmArt = (base: string) => { const v = REALM_ART[realmOf(army.route)]?.[base] ?? ''; return v.startsWith('-') || !v ? base + v : v; };
+const realmArt = (base: string) => { if (army.route.chapter === 4 && base === 'camp-night') return 'camp-night-crown'; const v = REALM_ART[realmOf(army.route)]?.[base] ?? ''; return v.startsWith('-') || !v ? base + v : v; };
 const eliteName = (e: EliteKind) => ELITES[e].name;
 const bossName = () => UNITS[realmNow().boss].name;
 /** Gold, soldiers and relics on a small plate: a coin, a helmet, a medal. */
@@ -1907,7 +1915,7 @@ $('dev-chapters').onclick = () => {
   const jump = (chapter: number, realm: Realm) => {
     developerChapter(army, chapter, realm); pendingStartCol = -1; pendingStartRow = 0;
     announced = 0; holdRibbon = true; overlay.remove(); // the ribbon waits for the voyage and the story
-    const sailing = chapter === 4 ? Promise.resolve() : voyageInto(realm);
+    const sailing = chapter === 4 ? crownStory() : voyageInto(realm);
     showMap();
     void sailing.then(() => { holdRibbon = false; announceChapter(); }); // 장을 건너뛰어도 항해·스토리를 본다
   };
@@ -2050,7 +2058,7 @@ function confirmDismiss(h: Army['heroes'][number], incoming: string, cost: numbe
 }
 const PEOPLE_ORDER: Origin[] = ['coast', 'mountain', 'forest'];
 /** A people's mark (public/assets/crests): the anchor of the coast towns, the horned peak of the mountain clans, the oak of the forest folk, the cross and mace of the fjord lord's house; and the foes': the bone hand of the dead, the red shield of the raiders. */
-const CRESTS = ['coast', 'mountain', 'forest', 'noble', 'crescent', 'citadel', 'alpine', 'ashen', 'hawk', 'dead', 'north', 'south', 'west', 'white', 'lion', 'wolf'] as const;
+const CRESTS = ['coast', 'mountain', 'forest', 'noble', 'crescent', 'citadel', 'alpine', 'ashen', 'hawk', 'dead', 'north', 'south', 'west', 'white', 'lion', 'wolf', 'crown'] as const;
 const crestReady = new Set<string>(); // the marks whose pictures have loaded: only those are drawn (no broken picture while one is missing)
 const CREST_FILE: Partial<Record<(typeof CRESTS)[number], string>> = { south: 'south-sun', west: 'west-sword', crescent: 'south-sand', citadel: 'west-iron' }; // renamed so no old cached picture shows
 const crestSrc = (o: (typeof CRESTS)[number]) => `${import.meta.env.BASE_URL}assets/crests/${CREST_FILE[o] ?? o}.png`;

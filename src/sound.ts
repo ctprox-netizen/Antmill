@@ -10,7 +10,9 @@ const VOL_KEY = 'isles-vol';
 /** Settings volumes: master, title music, regional map music, UI and battle. 0 to 1. */
 export type VolumeKey = 'master' | 'music' | 'map' | 'ui' | 'battle';
 const VOL_DEFAULT: Record<VolumeKey, number> = { master: 1, music: 0.2, map: 0.2, ui: 1, battle: 1 };
-const MAP_TRACKS: Record<Realm, string> = {
+/** A realm's map theme, or 4장's own two: the crossing to the shore and the siege of the keep. */
+export type Track = Realm | 'crown' | 'crownSiege';
+const MAP_TRACKS: Record<Track, string> = {
   dead: 'Cold Archipelago.mp3',
   north: 'Frozen fjord path.mp3',
   south: 'Caravan of the Southern Wind.mp3',
@@ -18,12 +20,14 @@ const MAP_TRACKS: Record<Realm, string> = {
   white: 'Alpine Passes.mp3',
   lion: 'Feudal March.mp3',
   wolf: 'Gathering of the Horde.mp3',
+  crown: 'The Conquest of the Tide.mp3',
+  crownSiege: 'Siege of the Iron Keep.mp3',
 };
 // Alpine Passes is -17.8 LUFS versus the former west track at -14.3 LUFS.
 // +2.9 dB brings them close while leaving peak headroom and preserving the shared music slider.
 // Feudal March is -15.4 LUFS: +0.7 dB brings it level with the other map tracks (about -14.7 LUFS).
 // Gathering of the Horde is -13.9 LUFS: -0.8 dB brings it to the same level.
-const MAP_TRACK_GAIN: Partial<Record<Realm, number>> = { white: 1.4, lion: 1.08, wolf: 0.91 };
+const MAP_TRACK_GAIN: Partial<Record<Track, number>> = { white: 1.4, lion: 1.08, wolf: 0.91 };
 const XBOWS = new Set(['crossbow', 'arbalest', 'repeater', 'heroXbow', 'ironRetainer', 'ironOathguard', 'ironHouseGuard','whiteXbow','whitePavise','whiteVeteranXbow']);
 /** The menu sounds: a plain press, a menu opening and closing, a choice made, a step back, a refusal, a tab, a thing picked. */
 export type UiSound = 'click' | 'open' | 'close' | 'ok' | 'cancel' | 'error' | 'tab' | 'item';
@@ -45,10 +49,10 @@ export class Sound {
   private musicSource: AudioBufferSourceNode | null = null;
   private musicRequested = false;
   private musicLoading = false;
-  private mapBuffers = new Map<Realm, AudioBuffer>();
-  private mapLoading = new Set<Realm>();
-  private mapRequested: Realm | null = null;
-  private mapActive: { realm: Realm; source: AudioBufferSourceNode; gain: GainNode } | null = null;
+  private mapBuffers = new Map<Track, AudioBuffer>();
+  private mapLoading = new Set<Track>();
+  private mapRequested: Track | null = null;
+  private mapActive: { realm: Track; source: AudioBufferSourceNode; gain: GainNode } | null = null;
   private bus: Partial<Record<Exclude<VolumeKey, 'master'>, GainNode>> = {};
   readonly vol: Record<VolumeKey, number> = { ...VOL_DEFAULT, ...(() => { try { const saved = JSON.parse(localStorage.getItem(VOL_KEY) ?? '{}') as Partial<Record<VolumeKey, number>>; const music = saved.music ?? saved.map ?? VOL_DEFAULT.music; return { ...saved, music, map: music }; } catch { return {}; } })() };
   private noise: AudioBuffer | null = null;
@@ -150,7 +154,7 @@ export class Sound {
   }
 
   /** Load one regional map theme after Web Audio has been unlocked by a user gesture. */
-  private async loadMapMusic(ctx: AudioContext, realm: Realm) {
+  private async loadMapMusic(ctx: AudioContext, realm: Track) {
     if (this.mapLoading.has(realm) || this.mapBuffers.has(realm)) return;
     this.mapLoading.add(realm);
     try {
@@ -173,7 +177,7 @@ export class Sound {
     gain.gain.linearRampToValueAtTime(target, now + seconds);
   }
 
-  private startMapLoop(realm: Realm) {
+  private startMapLoop(realm: Track) {
     if (!this.ctx || !this.bus.map) return;
     if (this.mapActive?.realm === realm) {
       this.rampGain(this.mapActive.gain, MAP_TRACK_GAIN[realm] ?? 1, 1.8);
@@ -198,7 +202,7 @@ export class Sound {
   }
 
   /** Start or crossfade to the map theme for the current realm. */
-  mapMusicIn(realm: Realm) {
+  mapMusicIn(realm: Track) {
     this.mapRequested = realm;
     this.wake();
     if (this.ctx?.state === 'suspended') void this.ctx.resume();

@@ -571,11 +571,10 @@ export class View {
     }
     if (b.island.coastAssault) { // 상륙: a boat for each 부대 run up on the beach below the landing, side by side
       const home = toWorld(b.island.camp), squads = [...new Set(b.units.filter((u) => u.side === 'ally').map((u) => u.squad ?? 1))].sort((x, y) => x - y);
-      let shore = home.z; // the water's edge straight out to sea from the landing
-      while (shore < home.z + 12 && groundAt(b.island, home.x, shore) > SEA_Y) shore += 0.25;
+      const shoreAt = (x: number) => { let z = home.z; while (z < home.z + 12 && groundAt(b.island, x, z) > SEA_Y) z += 0.25; return z; }; // the water's edge out from the landing
       const gap = 2.7;
       squads.forEach((squad, i) => {
-        const g = longship(b.island, b.island.camp, 'north'), S = 1.25, x = home.x + (i - (squads.length - 1) / 2) * gap, z = shore + 1.15 * S - 0.25;
+        const g = longship(b.island, b.island.camp, 'north'), S = 1.25, x = home.x + (i - (squads.length - 1) / 2) * gap, z = shoreAt(x) + 1.15 * S - 0.25;
         g.scale.setScalar(S); g.position.set(x, SEA_Y, z); g.rotation.y = 0; // bow on to the beach
         this.world.add(g);
         this.fleet.push({ g, squad, x, z, bow: z - 1.2 * S, from: 34 + (i % 2) * 3, delay: Math.abs(i - (squads.length - 1) / 2) * 0.45 });
@@ -2522,6 +2521,20 @@ function terrain(island: Island, realm: Realm = 'dead', preview = false) {
   if (realm === 'white' && island.field === 'forest') { grass.set('#566345'); grass2.set('#697950'); darkGrass.set('#394632'); }
   if (realm === 'wolf' && island.field === 'forest') { grass.set('#5e5a30'); grass2.set('#6e6838'); darkGrass.set('#40401f'); } // 자작나무 숲: fallen birch leaves over moss
   if (realm === 'lion' && island.field === 'forest') { grass.set('#5e5a34'); grass2.set('#6e6236'); darkGrass.set('#3e3c24'); } // 왕실 사냥림: oak leaves over moss
+  // 4장 상륙지: how far a point lies out from the island (in tiles, smoothed), for the shallows' colour; and whether a beach is close by
+  const shallow = new THREE.Color('#b8d6b3'), deep = new THREE.Color('#3f7782'), pebble = new THREE.Color('#8c8578');
+  const seaRing = new Map<string, number>();
+  if (island.coastAssault) {
+    let front = [...island.tiles.values()].filter((t) => t.coast).map((t) => key(t));
+    for (const k of front) seaRing.set(k, 0);
+    for (let d = 1; d <= 10; d++) {
+      const next: string[] = [];
+      for (const k of front) { const [q, r] = k.split(',').map(Number); for (const dd of DIRS) { const n = key({ q: q + dd.q, r: r + dd.r }); if (!seaRing.has(n) && !island.tiles.has(n)) { seaRing.set(n, d); next.push(n); } } }
+      front = next;
+    }
+  }
+  const seaDist = (x: number, z: number) => { let s = 0; for (const [dx, dz, k] of BLUR) s += (seaRing.get(key(fromWorld(x + dx * 2, z + dz * 2))) ?? 11) * k; return s / 8; };
+  const beachNear = (x: number, z: number) => DIRS.some((d) => { const w = toWorld(d); return island.tiles.get(key(fromWorld(x + w.x * 0.45, z + w.z * 0.45)))?.beach; });
   const water = island.water, bankMemo = new Map<Tile, boolean>();
   const bank = (t: Tile | undefined) => { if (!t || !water?.size) return false; let b = bankMemo.get(t); if (b === undefined) { b = DIRS.some((d) => water.has(key({ q: t.q + d.q, r: t.r + d.r }))); bankMemo.set(t, b); } return b; };
   const rockAt = (y: number, x: number) => c.copy(rockFoot).lerp(rockTop, Math.min(1, (y - SEA_Y) / (LEVEL + SHORE))).multiplyScalar(0.96 + 0.04 * Math.sin(y * 30 + x * 2)); // pale at the lip, cool at the foot, faintly layered
@@ -2547,8 +2560,15 @@ function terrain(island: Island, realm: Realm = 'dead', preview = false) {
     if (island.massif && (island.massif.has(key(fromWorld(x, z))) || y > SHORE + 2.3 * INLAND_LEVEL)) { rockAt(y, x); toward(5, 1); } // 내륙 맵의 모양: the rock walls that bound the field
     if (bank(tile)) { c.lerp(sand, .55); toward(2, .8); } // 내륙 맵의 물가: a lake or river bank
     if (rampAt(island,x,z) !== null) { c.lerp(dirt,.42); toward(1,.4); } // climbable ramps have a worn-earth surface
-    if (y > SEA_Y - 0.06 && y < SEA_Y + 0.08) c.lerp(foam, 0.75); // a pale line where rock meets water
-    if (y <= SEA_Y - 0.06) c.copy(SEA);
+    if (island.coastAssault && (tile?.beach || (!tile && y > SEA_Y - 0.3 && beachNear(x, z)))) { c.copy(sand).lerp(pebble, 0.35 + 0.3 * scrub); toward(2, 1); } // 상륙지: a shingle beach running down into the water, no rock wall
+    else if (y > SEA_Y - 0.06 && y < SEA_Y + 0.08) c.lerp(foam, 0.75); // a pale line where rock meets water
+    if (y <= SEA_Y - 0.06) {
+      c.copy(SEA);
+      if (island.coastAssault) { // 상륙지의 바다: shallows over sand by the shore, deeper blue-green further out, in broad uneven patches
+        const near = seaDist(x, z), patch = 0.5 + 0.5 * Math.sin(x * 0.19 + Math.sin(z * 0.13) * 2.3) * Math.cos(z * 0.17 - x * 0.07);
+        c.copy(shallow).lerp(deep, Math.min(1, near / 9) * (0.75 + 0.25 * patch)).lerp(SEA, 0.25 * (1 - patch));
+      }
+    }
     if (y < SEA_Y + 0.08) m.fill(0); // sea and the foam line stay plain
     colors.set([c.r, c.g, c.b], i * 3);
     surfA.set([m[0], m[1], m[2], m[3]], i * 4);

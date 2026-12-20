@@ -534,7 +534,7 @@ export function choose(army: Army, r: RelicId | null) {
   army.offer = undefined;
 }
 /** Has the army beaten the last general of the last chapter? */
-export const campaignWon = (army: Army) => !army.developerMode && finished(army.route) && army.route.chapter >= CAMPAIGN.chapters && army.route.rows[army.route.row]?.[army.route.col]?.type === 'boss';
+export const campaignWon = (army: Army) => !army.developerMode && finished(army.route) && army.route.chapter >= CAMPAIGN.released && army.route.rows[army.route.row]?.[army.route.col]?.type === 'boss';
 
 /** Gold is inexhaustible only for separately flagged developer expeditions. A finite
  * getter avoids Infinity becoming null in JSON saves; all existing economy operations work. */
