@@ -774,7 +774,7 @@ export const RAID = {
 };
 export const LATER_REALMS: Realm[] = ['north', 'south', 'west'];
 export const CHAPTER_THREE_REALMS: Realm[] = ['white', 'lion', 'wolf'];
-export const realmsForChapter = (chapter: number): Realm[] => chapter <= 1 ? ['dead'] : chapter === 2 ? LATER_REALMS : CHAPTER_THREE_REALMS;
+export const realmsForChapter = (chapter: number): Realm[] => chapter <= 1 ? ['dead'] : chapter === 2 ? LATER_REALMS : chapter === 4 ? ['west'] : CHAPTER_THREE_REALMS;
 export const codexRealmOrder = () => [...new Set(Array.from({ length: CAMPAIGN.chapters }, (_, i) => realmsForChapter(i + 1)).flat())];
 export const codexOriginOrder = (): Origin[] => [...PEOPLES, ...new Set(codexRealmOrder().filter(r => r !== 'dead').map(houseOf))];
 export const MACE_KINDS: ReadonlySet<UnitKind> = new Set<UnitKind>(['retainer','oathshield','oathguard','maceman','heavyMace','whiteServant','ironMarshal','crownMace']);
@@ -844,10 +844,10 @@ export const FIELD_LIST = Object.keys(FIELDS) as Field[];
 /** 세력별 지형 비중: each realm's battles lean toward the ground of its concept (the dead and the north keep an even draw). */
 export const REALM_FIELDS: Partial<Record<Realm, Partial<Record<Field, number>>>> = {
   south: { pass: 3, openfield: 2, plain: 2, coast: 2, meadow: 1, forest: 1, marsh: 0.5, town: 1 }, // 협곡·사막 평원·바위 언덕
-  west: { plain: 3, meadow: 2, town: 2, forest: 1, marsh: 1.5, coast: 1, pass: 1, openfield: 1 }, // 잿빛 평원과 성읍
+  west: { plain: 3, meadow: 2, town: 2, forest: 1, marsh: 1, coast: 1.5, pass: 1.5, openfield: 0.5 }, // 잿빛 평원과 성읍
   white: { pass: 3, coast: 3, forest: 2, meadow: 1, town: 1, plain: 0.5, marsh: 0.5, openfield: 0 }, // 산길·바위 산록·침엽수림
-  lion: { plain: 2, meadow: 2, town: 2, forest: 2, marsh: 1, coast: 1, pass: 0.5, openfield: 0.5 }, // 왕령의 들판·성읍·숲
-  wolf: { openfield: 2, meadow: 3, plain: 2, marsh: 1, forest: 1, coast: 1, pass: 1, town: 0.5 }, // 구릉 초원·강가
+  lion: { plain: 2, meadow: 2, town: 2, forest: 2, marsh: 0.5, coast: 1.5, pass: 1, openfield: 0.3 }, // 왕령의 들판·성읍·숲
+  wolf: { openfield: 1, meadow: 3, plain: 2, marsh: 0.5, forest: 1.5, coast: 1.5, pass: 1.5, town: 0.5 }, // 구릉 초원·강가
 };
 export const fieldFor = (realm: Realm, roll: number): Field => {
   const w = REALM_FIELDS[realm];
@@ -867,12 +867,13 @@ export const GROWTH = {
 export const growthStep = (chapter: number, row: number) => Math.max(0, (chapter - 1) * 2 - (row > GOAL.row ? 0 : 1));
 const grown = (list: number[], n: number) => list[Math.min(n, list.length - 1)];
 export const capsAt = (chapter: number, row: number) => {
+  if (chapter === 4) return { army: 32, muster: 20 };
   const n = growthStep(chapter, row);
   return { army: CAMPAIGN.armySize + grown(GROWTH.army, n), muster: CAMPAIGN.muster + grown(GROWTH.muster, n) };
 };
 export const foeGrowth = (n: number) => 1 + grown(GROWTH.foes, n);
 /** 출전: how many soldiers a field takes (open ground more, narrow less), on top of where the campaign stands */
-export const musterFor = (f: Field, chapter = 1, row = -1) => capsAt(chapter, row).muster + (FIELDS[f].muster ?? 0);
+export const musterFor = (f: Field, chapter = 1, row = -1) => capsAt(chapter, row).muster + (chapter === 4 ? 0 : FIELDS[f].muster ?? 0);
 export const wavesFor = (n: number) => WAVES.base.map((b, i) => b + (n - 1) * WAVES.growth[i]); // fractional: rounded per field
 
 /** The route map of a chapter: steps of places to pick from, left to right, then the general alone. */
@@ -912,6 +913,7 @@ export const FORM = {
   wedgeGap: 0.85, wedgeSpeed: 1.1, wedgeHit: 1.2, // 돌파: spacing in the wedge; its march speed; its first blow on arrival
   looseGap: 2.0, // 산개: this far apart side to side, a little less front to back
   freeReach: 3.3, // 자유: a group spread wider than this is drawn in to it
+  freeGather: 0.42, // 자유: how close a gathered crowd stands (the spiral's step: about 0.75 between neighbours)
   squadGap: 1.6, // at the start of a fight: this much open ground between one squad's square and the next
 };
 
@@ -1004,7 +1006,7 @@ export const MODE = {
   cartBlock: 1.4, // ...and stops while one of the foe stands this close
   cartRadius: 0.5, // ...and it is solid: bodies go round it, never through
   escortSpan: 0.9, // ...after the first, each wave rises once the cart has rolled its share of this much of the road (3 waves: at 30% and 60%)
-  guardRing: 1.9, bowRing: 1.1, guardGap: 0.9, stakeRing: 3.3, stakeRadius: 0.45, gatePost: 0.68, postRadius: 0.2, laneClear: 0.6, // 진지 돌파: palisade sections this far out from the banner, each this solid
+  guardRing: 2.2, bowRing: 1.25, guardGap: 1.35, ringStep: 0.8, stakeGap: 1.3, stakeMax: 5.4, stakeRing: 3.3, stakeRadius: 0.45, gatePost: 0.68, postRadius: 0.2, laneClear: 0.6, // 진지 돌파: palisade sections this far out from the banner, each this solid
   crateRing: 3.05, crateRadius: 0.3, // ...and stores piled about it
 };
 
@@ -1246,7 +1248,7 @@ export const HERO_PERKS: Record<HeroKind, [Perk, Perk][]> = {
 };
 
 export const CAMPAIGN = {
-  chapters: 3, // temporary end while chapter four is under development // beat the last general of the last chapter and the run is won
+  chapters: 4, // chapter four starts with its coastal assault; final boss not yet authored
   chapterGold: 160, // between chapters: a purse for the road (enough for the bigger muster, see GROWTH), and the hurt are healed
   armySize: 14, // soldiers kept; heroes come on top
   muster: 7, // soldiers that go into one fight (the rest wait at camp); FIELDS[f].muster moves it per field

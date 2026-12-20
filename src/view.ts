@@ -10,7 +10,7 @@ import { DIRS, TILE, fromWorld, key, ring, toWorld } from './hex.ts';
 import { BATTLE_MIN_ZOOM, continentalMist, linked, propAt, type Island, type Tile } from './island.ts';
 import { plannedWay, wavePoints, CITADEL_SWAP, citadelWeaponBlend, hasSwordSwap, attackAnticipation, mountedCharging, type Battle, type Unit } from './battle.ts';
 import { EQUIPMENT } from './equipment.ts';
-import { BLUR, LEVEL, SEA_Y, SHORE, groundAt, levelAt, shipSpot, wobble } from './ground.ts';
+import { BLUR, INLAND_LEVEL, LEVEL, SEA_Y, SHORE, groundAt, levelAt, shipSpot, wobble } from './ground.ts';
 export { LEVEL, groundAt, shipSpot };
 
 const MODELS = ['nature', 'flora', 'decor', 'build'] as const;
@@ -266,12 +266,12 @@ export class View {
   rotate(dir: 1 | -1) { this.yawTarget += (dir * Math.PI) / 2; }
   /** Turn the camera smoothly by an angle (the title screen's slow drift). */
   orbit(da: number) { this.yaw += da; this.yawTarget += da; }
-  private minZoom() { return BATTLE_MIN_ZOOM; }
+  private minZoom() { return this.b?.island.coastAssault ? 0.40 : BATTLE_MIN_ZOOM; }
   zoom(f: number) { this.camera.zoom = THREE.MathUtils.clamp(this.camera.zoom * f, this.minZoom(), 5); this.camera.updateProjectionMatrix(); }
 
   private glideTo: THREE.Vector3 | null = null;
   /** Bring the camera smoothly over a spot on the field (a squad called up twice). A drag takes over at once. */
-  lookAt(x: number, z: number) { this.glideTo = new THREE.Vector3(x, 0, z).clampLength(0, 14); }
+  lookAt(x: number, z: number) { this.glideTo = new THREE.Vector3(x, 0, z).clampLength(0, this.b?.island.coastAssault ? 34 : 14); }
   /** Move the camera focus by a screen drag in pixels. */
   pan(dx: number, dy: number) {
     const perPx = (this.camera.right - this.camera.left) / this.camera.zoom / this.canvas.clientWidth;
@@ -279,7 +279,7 @@ export class View {
     const fwd = new THREE.Vector3(-Math.sin(this.yaw), 0, -Math.cos(this.yaw));
     this.glideTo = null;
     this.focus.addScaledVector(right, -dx * perPx).addScaledVector(fwd, (dy * perPx) / Math.sin(0.6));
-    this.focus.clampLength(0, 14);
+    this.focus.clampLength(0, this.b?.island.coastAssault ? 34 : 14);
   }
 
   show(b: Battle) {
@@ -556,11 +556,15 @@ export class View {
       }
       return; // no ships, sea or water reflection on inland battlefields
     }
-    if (b.realm !== 'dead') for (const t of b.island.graves) { // out at sea till a band comes in on it; the boats to burn are there from the start
+    if (b.realm !== 'dead' && !b.island.coastAssault) for (const t of b.island.graves) { // out at sea till a band comes in on it; the boats to burn are there from the start
       const g = longship(b.island, t, b.realm), at = shipSpot(b.island, t);
       g.visible = b.goal === 'seal';
       this.world.add(g);
       this.ships.push({ g, x: at.x, z: at.z, dx: at.dx, dz: at.dz, hx: at.hx, hz: at.hz, gx: at.gx, gz: at.gz, S: at.S, t: -1, sail: 0 });
+    }
+    if (b.island.coastAssault) {
+      const beach=[...b.island.tiles.values()].filter(t=>t.r===10 && Math.abs(t.q+t.r/2)<=5);
+      for(const t of beach.filter(t=>Math.abs(t.q+t.r/2)===4 || t.q+t.r/2===0)) { const g=longship(b.island,t,'north'); const p=toWorld(t); g.position.set(p.x,SEA_Y,p.z+3.9); g.rotation.y=0; this.world.add(g); }
     }
     // the island mirrored in a still, hazy sea: a flipped copy of the land below the water line, seen through it
     const above = [new THREE.Plane(new THREE.Vector3(0, 1, 0), -SEA_Y + 0.03)], below = [new THREE.Plane(new THREE.Vector3(0, -1, 0), SEA_Y - 0.03)];
@@ -615,6 +619,29 @@ export class View {
   get finisherScale() { return this.finisher && this.finisher.t < 2.5 ? 0.22 : 1; }
 
   /** A short, one-shot close-up on the killing blow that ends the battle. */
+  /** An arrow, bolt, stone or javelin off a shooter toward a point (a unit, or the chapel's wall). */
+  private loose(b: Battle, v: UnitView, to: THREE.Vector3, targetId: number, fire: boolean, finisherCandidate: boolean) {
+    const kind = v.unit.kind, sling = kind === 'slinger' || kind === 'stoneSlinger';
+    // what flies: a stone from a sling, a turning axe, a long javelin, else an arrow or bolt
+    const mesh = sling
+      ? new THREE.Mesh(new THREE.DodecahedronGeometry(kind === 'stoneSlinger' ? 0.085 : 0.065), new THREE.MeshLambertMaterial({ color: '#8f8676', flatShading: true }))
+      : kind === 'axethrower'
+        ? new THREE.Mesh(new THREE.BoxGeometry(0.03, 0.2, 0.16), new THREE.MeshLambertMaterial({ color: '#6e6a63', flatShading: true }))
+        : new THREE.Mesh(new THREE.CylinderGeometry(0.02, 0.02, kind === 'javelineer' ? 0.7 : 0.4, 4).rotateX(Math.PI / 2), new THREE.MeshBasicMaterial({ color: kind === 'shaman' ? '#7cf0b0' : fire ? '#ff8a2a' : '#3b2a1a' }));
+    if (sling || kind === 'axethrower') mesh.userData.spin = sling ? 9 : 16;
+    const from = v.root.position.clone().setY(v.y + 0.5);
+    // a bolt or a throw flies nearly flat; an arrow is loosed high and drops in; either way it clears the ground between
+    const d = Math.hypot(to.x - from.x, to.z - from.z), crossbow = CROSSBOW_SHOTS.has(kind), flat = crossbow || DIRECT_FIRE.has(v.unit.kind);
+    let arc = crossbow ? 0 : flat ? 0.05 + 0.02 * d : Math.min(2.4, 0.3 + 0.2 * d);
+    for (let i = 1; !crossbow && i < 12; i++) {
+      const k = i / 12, gx = from.x + (to.x - from.x) * k, gz = from.z + (to.z - from.z) * k;
+      const need = groundAt(b.island, gx, gz) + 0.2 - (from.y + (to.y - from.y) * k);
+      if (need > 0) arc = Math.max(arc, need / (4 * k * (1 - k)));
+    }
+    mesh.position.copy(from);
+    this.scene.add(mesh);
+    this.bolts.push({ mesh, from, to, t: 0, arc, dur: crossbow ? .10 + d*.012 : (flat ? 0.2 : 0.3) + d * (flat ? 0.015 : 0.03), shooterId: v.unit.id, targetId, finisherCandidate });
+  }
   playFinisher(byId: number, targetId: number) {
     if (this.finisher) return;
     const by = this.units.get(byId), target = this.units.get(targetId);
@@ -722,7 +749,7 @@ export class View {
       if (Math.random() < 0.04) this.burst(new THREE.Vector3(f.x, f.y + 0.5, f.z), '#ffb04a', 1, 0.9, new THREE.Vector3(0, 1, 0), 0.035, 0.7, f.y);
     }
     if (this.flagRing && b.flag) {
-      const f = Math.min(1, b.flag.held / MODE.flagTime);
+      const f = Math.min(1, b.flag.held / (b.island.coastAssault ? 3 : MODE.flagTime));
       this.flagRing.fill.scale.setScalar(Math.max(0.001, f));
       (this.flagRing.rim.material as THREE.MeshBasicMaterial).opacity = f >= 1 ? 1 : 0.45 + 0.3 * Math.sin(b.t * 4);
     }
@@ -1047,7 +1074,7 @@ export class View {
       placed.push({ id, t, x: ((p.x + 1) / 2) * r.width, y: ((1 - p.y) / 2) * r.height, w, h });
     };
     const sh = b.shrine;
-    if (sh) tag('shrine', 'hero shrine', sh.x, groundAt(b.island, sh.x, sh.z) + 2.1, sh.z, sh.hp, sh.max, REALMS[b.realm].goals?.hold?.count ?? '성당');
+    if (sh) tag('shrine', 'hero shrine', sh.x, groundAt(b.island, sh.x, sh.z) + 2.1, sh.z, sh.hp, sh.max, b.mode === 'escort' ? '수레' : REALMS[b.realm].goals?.hold?.count ?? '성당');
     // 오두막: the homes to keep, always marked with a name and their health while they stand
     b.huts?.forEach((h, i) => { if (h.hp > 0) tag(`hut${i}`, 'hut', h.x, groundAt(b.island, h.x, h.z) + 1.5, h.z, h.hp, h.max, '민가'); });
     for (const v of this.units.values()) {
@@ -1121,6 +1148,8 @@ export class View {
     }
     const warned = this.waveWarn(b, r, seen);
     this.spawnMarks(b, r, seen, warned);
+    this.waveCue(b, r, warned, real);
+    this.drawMinimap(b, warned, real);
     for (const [id, t] of this.tags) if (!seen.has(id)) { t.el.remove(); this.tags.delete(id); }
   }
 
@@ -1149,8 +1178,169 @@ export class View {
     t.fill.textContent = off ? '➤' : '▼';
     t.fill.style.transform = off ? `rotate(${Math.atan2(y - cy, x - cx)}rad)` : '';
     t.el.classList.toggle('soon', left <= BATTLE.waveWarning);
+    t.el.classList.toggle('off', off);
     t.el.style.transform = `translate(${cx}px, ${cy}px) translate(-50%, -50%)`;
     return gi;
+  }
+
+  // 0.197: the next wave told louder — a filling ring on the ground, a glow at the screen's edge, a countdown bar
+  private cueRing: THREE.Group | null = null;
+  private cueFill: THREE.Mesh | null = null;
+  private cueEdge: HTMLElement | null = null;
+  private cueBar: { el: HTMLElement; fill: HTMLElement; text: HTMLElement; shown: string } | null = null;
+  private cueClock = 0;
+  private waveCue(b: Battle, r: DOMRect, gi: number, real: number) {
+    this.cueClock += real;
+    const on = gi >= 0;
+    const left = on ? b.nextWave - b.t : 0, k = on ? 1 - Math.max(0, Math.min(1, left / BATTLE.waveNotice)) : 0, soon = on && left <= BATTLE.waveWarning;
+    // 1. on the ground: a red ring on the spot, filling in as the moment comes
+    if (on && !this.cueRing) {
+      const g = new THREE.Group();
+      const ringMat = new THREE.MeshBasicMaterial({ color: 0xff4a3a, transparent: true, opacity: 0.85, depthWrite: false, side: THREE.DoubleSide });
+      const fillMat = new THREE.MeshBasicMaterial({ color: 0xff3a2a, transparent: true, opacity: 0.35, depthWrite: false, side: THREE.DoubleSide });
+      const ring = new THREE.Mesh(new THREE.RingGeometry(1.55, 1.8, 48).rotateX(-Math.PI / 2), ringMat);
+      const fill = new THREE.Mesh(new THREE.CircleGeometry(1.55, 48).rotateX(-Math.PI / 2), fillMat);
+      ring.renderOrder = fill.renderOrder = 3;
+      g.add(ring, fill);
+      this.cueRing = g; this.cueFill = fill;
+    }
+    if (this.cueRing) {
+      if (on && !this.cueRing.parent) this.scene.add(this.cueRing);
+      this.cueRing.visible = on;
+      if (on) {
+        const p = toWorld(b.island.graves[gi]);
+        this.cueRing.position.set(p.x, groundAt(b.island, p.x, p.z) + 0.06, p.z);
+        const pulse = soon ? 1 + 0.08 * Math.sin(this.cueClock * 14) : 1;
+        this.cueRing.scale.setScalar(pulse);
+        this.cueFill!.scale.setScalar(Math.max(0.02, k));
+        (this.cueFill!.material as THREE.MeshBasicMaterial).opacity = soon ? 0.45 + 0.2 * Math.sin(this.cueClock * 14) : 0.32;
+      }
+    }
+    // 2. off screen: the edge it lies past glows red
+    const tag = this.tags.get('wave');
+    const off = on && !!tag?.el.classList.contains('off');
+    if (!this.cueEdge) { this.cueEdge = document.createElement('div'); this.cueEdge.className = 'wave-edge'; this.overlay.append(this.cueEdge); }
+    this.cueEdge.hidden = !off;
+    if (off && tag) {
+      const m = /translate\(([-\d.]+)px, ([-\d.]+)px\)/.exec(tag.el.style.transform);
+      if (m) this.cueEdge.style.transform = `translate(${m[1]}px, ${m[2]}px) translate(-50%, -50%)`;
+      this.cueEdge.classList.toggle('soon', soon);
+    }
+    // 3. a countdown bar under the top bar
+    if (!this.cueBar) {
+      const el = document.createElement('div'), fill = document.createElement('i'), text = document.createElement('span');
+      el.className = 'wave-countdown'; el.append(fill, text); this.overlay.append(el);
+      this.cueBar = { el, fill, text, shown: '' };
+    }
+    this.cueBar.el.hidden = !on;
+    if (on) {
+      const now = `다음 적 · ${REALMS[b.realm].foe} ${b.waves[b.wave].length}명 · ${Math.ceil(left)}초`;
+      if (now !== this.cueBar.shown) { this.cueBar.shown = now; this.cueBar.text.textContent = now; }
+      this.cueBar.fill.style.width = `${(1 - k) * 100}%`;
+      this.cueBar.el.classList.toggle('soon', soon);
+    }
+  }
+
+  // 0.197: 전투 미니맵 — the field from above, turned with the camera; who stands where, where the foes come from, what the camera sees. Click or drag to look there.
+  private mini: { el: HTMLCanvasElement; ctx: CanvasRenderingContext2D; base: HTMLCanvasElement | null; cx: number; cz: number; s: number; t: number; drag: boolean } | null = null;
+  private static readonly MINI = 176;
+  private bakeMini(b: Battle) {
+    const m = this.mini!, n = View.MINI, isl = b.island;
+    const pts = [...isl.tiles.values()].map((t) => toWorld(t));
+    const extra = [...(isl.water ?? []), ...(isl.massif ?? [])].map((k) => { const [q, r] = k.split(',').map(Number); return toWorld({ q, r }); });
+    const all = [...pts, ...extra];
+    const cx = all.reduce((a, p) => a + p.x, 0) / all.length, cz = all.reduce((a, p) => a + p.z, 0) / all.length;
+    const R = Math.max(...pts.map((p) => Math.hypot(p.x - cx, p.z - cz))) + TILE * 1.6;
+    m.cx = cx; m.cz = cz; m.s = (n / 2 - 4) / R;
+    const base = document.createElement('canvas'); base.width = base.height = n * 2; // drawn at twice the size: crisp when turned
+    const c = base.getContext('2d')!, S = m.s * 2, hexR = (2 * TILE / Math.sqrt(3)) * S * 1.04;
+    const hex = (x: number, z: number, col: string) => {
+      const px = n + (x - cx) * S, py = n + (z - cz) * S;
+      c.beginPath();
+      for (let i = 0; i < 6; i++) { const a = Math.PI / 6 + (i * Math.PI) / 3; c.lineTo(px + hexR * Math.cos(a), py + hexR * Math.sin(a)); }
+      c.fillStyle = col; c.fill();
+    };
+    const keyOf = (k: string) => { const [q, r] = k.split(',').map(Number); return toWorld({ q, r }); };
+    for (const k of isl.water ?? []) { const p = keyOf(k); hex(p.x, p.z, '#3c6f8e'); }
+    for (const k of isl.massif ?? []) { const p = keyOf(k); hex(p.x, p.z, '#77726a'); }
+    const cold = b.realm === 'north' || b.realm === 'white';
+    const levels = b.realm === 'south' ? ['#b39466', '#c7a978', '#dcc08e', '#ead3a4'] : cold ? ['#8f9a8a', '#a8b2a2', '#c2cabd', '#dde2d8'] : ['#5f7a45', '#7a9355', '#98ac6a', '#b6c385'];
+    for (const t of isl.tiles.values()) {
+      const p = toWorld(t);
+      hex(p.x, p.z, t.wall ? '#4a4038' : t.road || t.trail ? '#a38c62' : t.mud ? '#5b583c' : levels[Math.max(0, Math.min(3, t.h))]);
+    }
+    m.base = base;
+  }
+  private drawMinimap(b: Battle, warned: number, real: number) {
+    if (!this.mini) {
+      const el = document.createElement('canvas'), n = View.MINI, dpr = Math.min(2, window.devicePixelRatio || 1);
+      el.className = 'battle-minimap'; el.width = el.height = Math.round(n * dpr);
+      el.title = '미니맵 · 누르거나 끌어서 그곳을 봅니다';
+      const ctx = el.getContext('2d')!; ctx.scale(dpr, dpr);
+      this.mini = { el, ctx, base: null, cx: 0, cz: 0, s: 1, t: 0, drag: false };
+      const look = (e: PointerEvent) => {
+        const m = this.mini!, rc = el.getBoundingClientRect(), k = n / rc.width;
+        const px = (e.clientX - rc.left) * k - n / 2, py = (e.clientY - rc.top) * k - n / 2, c = Math.cos(-this.yaw), sn = Math.sin(-this.yaw);
+        this.lookAt(m.cx + (c * px - sn * py) / m.s, m.cz + (sn * px + c * py) / m.s);
+      };
+      el.addEventListener('pointerdown', (e) => { e.stopPropagation(); e.preventDefault(); this.mini!.drag = true; el.setPointerCapture(e.pointerId); look(e); });
+      el.addEventListener('pointermove', (e) => { if (this.mini!.drag) look(e); });
+      const up = () => { this.mini!.drag = false; };
+      el.addEventListener('pointerup', up); el.addEventListener('pointercancel', up);
+      el.addEventListener('contextmenu', (e) => e.preventDefault());
+      el.addEventListener('wheel', (e) => e.stopPropagation());
+      this.overlay.append(el);
+    }
+    const m = this.mini;
+    m.t += real;
+    if (m.t < 1 / 15 && !m.drag) return; // fifteen times a second is plenty
+    const clock = this.cueClock; m.t = 0;
+    if (!m.base || (m.base as HTMLCanvasElement & { for?: Island }).for !== b.island) { this.bakeMini(b); (m.base as HTMLCanvasElement & { for?: Island }).for = b.island; }
+    const c = m.ctx, n = View.MINI, s = m.s;
+    c.clearRect(0, 0, n, n);
+    c.save();
+    c.beginPath(); c.arc(n / 2, n / 2, n / 2 - 1, 0, Math.PI * 2); c.clip();
+    const cont = !!b.island.continental;
+    c.fillStyle = cont ? '#2b2a22' : '#2d536b'; c.fillRect(0, 0, n, n);
+    c.translate(n / 2, n / 2); c.rotate(this.yaw);
+    c.drawImage(m.base!, -n / 2, -n / 2, n, n);
+    const at = (x: number, z: number) => [(x - m.cx) * s, (z - m.cz) * s] as const;
+    // where the foes still to come rise: a small red ring; the next one a pulsing red disc
+    if (!b.island.coastAssault && b.phase === 'fight' && !b.hunt && b.wave < b.waves.length) {
+      const pts = new Set<number>();
+      for (let w = b.wave; w < b.waves.length; w++) for (const i of wavePoints(b, w)) pts.add(i);
+      for (const i of pts) {
+        const g = toWorld(b.island.graves[i]), [x, y] = at(g.x, g.z);
+        if (i === warned) {
+          const r = 6 + 2.5 * Math.sin(clock * 10);
+          c.fillStyle = 'rgba(255,60,40,.55)'; c.beginPath(); c.arc(x, y, r + 3, 0, Math.PI * 2); c.fill();
+          c.fillStyle = '#ff4a3a'; c.beginPath(); c.arc(x, y, 4, 0, Math.PI * 2); c.fill();
+        } else { c.strokeStyle = '#ff6a54'; c.lineWidth = 1.6; c.beginPath(); c.arc(x, y, 3.5, 0, Math.PI * 2); c.stroke(); }
+      }
+    }
+    // the camp
+    { const g = toWorld(b.island.camp), [x, y] = at(g.x, g.z); c.fillStyle = '#f0c560'; c.fillRect(x - 3, y - 3, 6, 6); }
+    // the soldiers: blue ours, red theirs; heroes and captains larger
+    for (const u of b.units) {
+      if (u.fallen || u.rising > 0) continue;
+      const [x, y] = at(u.x, u.z), big = u.hero || u.gen || u.captain;
+      c.fillStyle = u.side === 'ally' ? '#6fb6ff' : '#ff5844';
+      c.beginPath(); c.arc(x, y, big ? 3.4 : 2, 0, Math.PI * 2); c.fill();
+      if (big) { c.strokeStyle = '#fff6d8'; c.lineWidth = 1; c.stroke(); }
+    }
+    // what the camera sees: the screen's corners laid on the ground
+    const ray = new THREE.Raycaster(), plane = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0), hit = new THREE.Vector3();
+    c.strokeStyle = 'rgba(255,248,225,.9)'; c.lineWidth = 1.3; c.beginPath();
+    let any = false;
+    for (const [nx, ny] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) {
+      ray.setFromCamera(new THREE.Vector2(nx, ny), this.camera);
+      if (!ray.ray.intersectPlane(plane, hit)) continue;
+      const [x, y] = at(hit.x, hit.z);
+      if (any) c.lineTo(x, y); else { c.moveTo(x, y); any = true; }
+    }
+    if (any) { c.closePath(); c.stroke(); }
+    c.restore();
+    c.strokeStyle = '#c9a15e'; c.lineWidth = 2; c.beginPath(); c.arc(n / 2, n / 2, n / 2 - 1, 0, Math.PI * 2); c.stroke();
   }
 
   /** Where the foes still to come will rise or land: a small red mark on each spot, held to the screen's edge (pointing) when it is out of view. */
@@ -1338,28 +1528,7 @@ export class View {
         v?.fig.shoot(true);
         this.combatSound(v?.unit, b.units.find((u) => u.id === e.target), true, false, false);
         const t = b.units.find((u) => u.id === e.target);
-        if (v && t) {
-          const kind = v.unit.kind, sling = kind === 'slinger' || kind === 'stoneSlinger';
-          // what flies: a stone from a sling, a turning axe, a long javelin, else an arrow or bolt
-          const mesh = sling
-            ? new THREE.Mesh(new THREE.DodecahedronGeometry(kind === 'stoneSlinger' ? 0.085 : 0.065), new THREE.MeshLambertMaterial({ color: '#8f8676', flatShading: true }))
-            : kind === 'axethrower'
-              ? new THREE.Mesh(new THREE.BoxGeometry(0.03, 0.2, 0.16), new THREE.MeshLambertMaterial({ color: '#6e6a63', flatShading: true }))
-              : new THREE.Mesh(new THREE.CylinderGeometry(0.02, 0.02, kind === 'javelineer' ? 0.7 : 0.4, 4).rotateX(Math.PI / 2), new THREE.MeshBasicMaterial({ color: kind === 'shaman' ? '#7cf0b0' : e.fire ? '#ff8a2a' : '#3b2a1a' }));
-          if (sling || kind === 'axethrower') mesh.userData.spin = sling ? 9 : 16;
-          const from = v.root.position.clone().setY(v.y + 0.5), to = new THREE.Vector3(t.x, (this.units.get(t.id)?.y ?? groundAt(b.island, t.x, t.z)) + 0.4, t.z);
-          // a bolt or a throw flies nearly flat; an arrow is loosed high and drops in; either way it clears the ground between
-          const d = Math.hypot(to.x - from.x, to.z - from.z), crossbow = CROSSBOW_SHOTS.has(kind), flat = crossbow || DIRECT_FIRE.has(v.unit.kind);
-          let arc = crossbow ? 0 : flat ? 0.05 + 0.02 * d : Math.min(2.4, 0.3 + 0.2 * d);
-          for (let i = 1; !crossbow && i < 12; i++) {
-            const k = i / 12, gx = from.x + (to.x - from.x) * k, gz = from.z + (to.z - from.z) * k;
-            const need = groundAt(b.island, gx, gz) + 0.2 - (from.y + (to.y - from.y) * k);
-            if (need > 0) arc = Math.max(arc, need / (4 * k * (1 - k)));
-          }
-          mesh.position.copy(from);
-          this.scene.add(mesh);
-          this.bolts.push({ mesh, from, to, t: 0, arc, dur: crossbow ? .10 + d*.012 : (flat ? 0.2 : 0.3) + d * (flat ? 0.015 : 0.03), shooterId: e.id, targetId: e.target, finisherCandidate: !!e.finisherCandidate });
-        }
+        if (v && t) this.loose(b, v, new THREE.Vector3(t.x, (this.units.get(t.id)?.y ?? groundAt(b.island, t.x, t.z)) + 0.4, t.z), e.target, !!e.fire, !!e.finisherCandidate);
         break;
       }
       case 'hit': {
@@ -1442,7 +1611,14 @@ export class View {
       }
       case 'shrine': { // a blow on the chapel: dust off its wall
         const by = b.units.find((u) => u.id === e.by), sh = b.shrine;
-        if (by) this.units.get(by.id)?.fig.attack(true);
+        const bv = by ? this.units.get(by.id) : undefined;
+        if (bv && e.ranged) { // a bow or crossbow shoots at the chapel; only a blade walks up and strikes it
+          if (hasSwordSwap(bv.unit.kind)) bv.fig.setCitadelWeapon(0);
+          bv.fig.shoot(true);
+          if (sh) this.loose(b, bv, new THREE.Vector3(sh.x, groundAt(b.island, sh.x, sh.z) + 0.5, sh.z), -1, false, false);
+          break;
+        }
+        bv?.fig.attack(true);
         if (sh && by) {
           const y = groundAt(b.island, sh.x, sh.z), d = new THREE.Vector3(by.x - sh.x, 0, by.z - sh.z).normalize();
           this.burst(new THREE.Vector3(sh.x, y + 0.5, sh.z).addScaledVector(d, 0.45), '#cdbf9a', 4, 1.4, d, 0.07, 0.4, y);
@@ -1966,8 +2142,9 @@ function cart(island: Island, at: { x: number; z: number }, model: GLTF) {
  *  the triangles wholly in the outer band across it are taken; they count as wheels only if they make two thin, round,
  *  matching discs, one each side. Null (the model left whole) when no clean pair is found. */
 function splitWheels(body: THREE.Group): { pivot: THREE.Object3D; radius: number; axle: 'x' | 'z'; turn: number } | null {
-  const mesh = body.children[0] as THREE.Mesh | undefined;
-  if (!mesh?.isMesh) return null;
+  const found = body.children[0] as THREE.Mesh | undefined;
+  if (!found?.isMesh) return null;
+  const mesh: THREE.Mesh = found;
   const geo = mesh.geometry, pos = geo.getAttribute('position');
   if (!pos) return null;
   geo.computeBoundingBox();
@@ -1999,6 +2176,45 @@ function splitWheels(body: THREE.Group): { pivot: THREE.Object3D; radius: number
     };
     const [L, R] = sides;
     if (!disc(L) || !disc(R) || Math.abs(size(L, 1) - size(R, 1)) > size(L, 1) * 0.25) continue; // two matching discs
+    return lift(wheel, keep, axle, L, R);
+  }
+  // ...else a wheel modelled as its own piece (the other may be welded to the bed): find that one, and take the
+  // triangles in its mirror image across the cart for the other
+  const keyOf = (v: number) => `${pos.getX(v).toFixed(4)},${pos.getY(v).toFixed(4)},${pos.getZ(v).toFixed(4)}`;
+  const root = new Map<string, string>();
+  const find = (k: string): string => { let r = k; while (root.get(r) !== r) r = root.get(r)!; root.set(k, r); return r; };
+  for (let t = 0; t < tri; t++) {
+    const ks = [0, 1, 2].map((k) => keyOf(at(t, k)));
+    for (const k of ks) if (!root.has(k)) root.set(k, k);
+    root.set(find(ks[1]), find(ks[0])); root.set(find(ks[2]), find(ks[0]));
+  }
+  const parts = new Map<string, number[]>();
+  for (let t = 0; t < tri; t++) { const r = find(keyOf(at(t, 0))); if (!parts.has(r)) parts.set(r, []); parts.get(r)!.push(t); }
+  for (const part of parts.values()) {
+    if (part.length < 8 || part.length > tri * 0.4) continue;
+    const bx = box(); for (const t of part) for (let k = 0; k < 3; k++) grow(bx, at(t, k));
+    const ext = [0, 1, 2].map((i) => bx.hi[i] - bx.lo[i]);
+    for (const axle of ['x', 'z'] as const) {
+      const ai = axle === 'x' ? 0 : 2, fi = 2 - ai, c = (bb.min[axle] + bb.max[axle]) / 2, half = (bb.max[axle] - bb.min[axle]) / 2;
+      const mid = (bx.lo[ai] + bx.hi[ai]) / 2;
+      if (ext[ai] > Math.min(ext[1], ext[fi]) * 0.6 || Math.abs(ext[1] - ext[fi]) > Math.max(ext[1], ext[fi]) * 0.35 || Math.abs(mid - c) < half * 0.4) continue;
+      const pad = 0.02, mirror: Box = { lo: [...bx.lo], hi: [...bx.hi] };
+      mirror.lo[ai] = 2 * c - bx.hi[ai]; mirror.hi[ai] = 2 * c - bx.lo[ai];
+      const inside = (v: number) => (['x', 'y', 'z'] as const).every((ax, i) => get(v, ax) >= mirror.lo[i] - pad && get(v, ax) <= mirror.hi[i] + pad);
+      const own = new Set(part), other = [] as number[];
+      for (let t = 0; t < tri; t++) if (!own.has(t) && inside(at(t, 0)) && inside(at(t, 1)) && inside(at(t, 2))) other.push(t);
+      if (other.length < 8) continue;
+      const theirs = new Set(other), keep = [] as number[];
+      for (let t = 0; t < tri; t++) if (!own.has(t) && !theirs.has(t)) keep.push(t);
+      const ob = box(); for (const t of other) for (let k = 0; k < 3; k++) grow(ob, at(t, k));
+      return mid < c ? lift([...part, ...other], keep, axle, bx, ob) : lift([...part, ...other], keep, axle, ob, bx);
+    }
+  }
+  return null;
+
+  function lift(wheel: number[], keep: number[], axle: 'x' | 'z', L: Box, R: Box) {
+    const ai = axle === 'x' ? 0 : 2, fwd = axle === 'x' ? 'z' : 'x', fi = 2 - ai, c = (bb.min[axle] + bb.max[axle]) / 2;
+    const size = (s: Box, i: number) => s.hi[i] - s.lo[i];
     const hub = new THREE.Vector3();
     hub.setComponent(ai, c);
     hub.y = (L.lo[1] + L.hi[1] + R.lo[1] + R.hi[1]) / 4;
@@ -2025,7 +2241,6 @@ function splitWheels(body: THREE.Group): { pivot: THREE.Object3D; radius: number
     const turn = fwd === 'x' ? -lead * Math.PI / 2 : lead > 0 ? 0 : Math.PI; // the leading end to the group's +z
     return { pivot, radius: Math.max(0.05, ((size(L, 1) + size(R, 1)) / 4) * mesh.scale.x), axle, turn };
   }
-  return null;
 }
 
 /** 진지 돌파: a palisade section (sharpened logs leaning out, lashed to two rails), or a crate or barrel of stores. */
@@ -2074,6 +2289,16 @@ function buildings(island: Island, model: GLTF, realm: Realm) {
   for (const t of island.tiles.values()) {
     if (!t.wall) continue;
     let { x, z } = toWorld(t);
+    if (t.coastDefense) {
+      const g = new THREE.Group();
+      const mat = new THREE.MeshLambertMaterial({color:t.coastDefense==='palisade'?'#70513a':'#777771'});
+      const box=(w:number,h:number,d:number,x:number,y:number)=>{ const m=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),mat); m.position.set(x,y,0); m.castShadow=true; m.receiveShadow=true; g.add(m); };
+      if(t.coastDefense==='palisade') {
+        for(let i=0;i<8;i++){ const m=new THREE.Mesh(new THREE.CylinderGeometry(.13,.19,1.55,6),mat); m.position.set((i-3.5)*.32,.77,0); m.castShadow=true; g.add(m); const tip=new THREE.Mesh(new THREE.ConeGeometry(.14,.28,6),mat); tip.position.set(m.position.x,1.68,0);g.add(tip); }
+        box(2.68,.15,.38,0,.5);box(2.68,.15,.38,0,1.1);
+      } else { const tower=t.coastDefense==='tower'; const h=tower?3:1.75; box(tower?2.1:2.8,h,tower?2.1:.62,0,h/2);for(let i=0;i<4;i++)box(.38,.4,tower?1.9:.62,(i-1.5)*(tower?.48:.7),h+.2); }
+      g.position.set(x,groundAt(island,x,z),z);g.userData.noMirror=true;out.push(g);continue;
+    }
     const h = ((t.q * 5 + t.r * 3) % 4 + 4) % 4;
     // a house on the shore steps back from the edge and shrinks, so it never hangs out over the sea wall
     const sea = DIRS.filter((d) => !island.tiles.has(key({ q: t.q + d.q, r: t.r + d.r })));
@@ -2113,18 +2338,22 @@ const GROUND = { grass: 7, forest: 7, pass: 9, dirt: 6, sand: 6, mud: 7, cobble:
   'south-grass': 7, 'south-dirt': 6, 'south-sand': 6, 'south-mud': 7, 'south-cobble': 3.6, 'west-grass': 7, 'west-mud': 7, 'west-cobble': 3.6,
   'white-grass': 7, 'white-dirt': 6, 'white-shingle': 4, 'white-mud': 7, 'white-cobble': 3.6, 'white-cliff': 4, 'white-forest': 7,
   'lion-grass': 7, 'lion-dirt': 7, 'lion-sand': 6, 'lion-mud': 7, 'lion-cobble': 3.6, 'lion-cliff': 4, 'lion-forest': 6,
-  'wolf-grass': 7, 'wolf-dirt': 6, 'wolf-sand': 6, 'wolf-mud': 7, 'wolf-cobble': 3.6, 'wolf-cliff': 4, 'wolf-forest': 6 } as const;
+  'wolf-grass': 7, 'wolf-dirt': 6, 'wolf-sand': 6, 'wolf-mud': 7, 'wolf-cobble': 3.6, 'wolf-cliff': 4, 'wolf-forest': 6,
+  shore: 6, 'south-shore': 6, 'wolf-shore': 6, 'lion-shore': 6, 'white-shore': 4, reeds: 4.5, 'south-cliff': 4, 'west-cliff': 4,
+  'west-dirt': 6, 'west-sand': 5, 'west-forest': 6, canyon: 6, plateau: 7 } as const;
+/** 0.195: the ground along a lake or river bank, by realm */
+const SHORE_PIC: Partial<Record<Realm, GroundPic>> = { south: 'south-shore', wolf: 'wolf-shore', lion: 'lion-shore', white: 'white-shore' };
 /** 0.174: the 2장 south and west lay their own ground: base colours (the pictures' own average) and pictures; a missing one falls back to the first chapter's. */
 const REALM_GROUND: Partial<Record<Realm, { grass: string; grass2: string; dark: string; high: string; sand: string; dirt: string; mud: string; cobble: string; rockTop: string; rockFoot: string; pics: GroundPic[] }>> = {
   south: { grass: '#ad9771', grass2: '#c2ab82', dark: '#8f7a57', high: '#e0c99c', sand: '#dfc394', dirt: '#c29f64', mud: '#794b35', cobble: '#d8ab7f', rockTop: '#d9a777', rockFoot: '#8a5a40',
-    pics: ['south-grass', 'south-dirt', 'south-sand', 'south-mud', 'south-cobble', 'cliff'] },
+    pics: ['south-grass', 'south-dirt', 'south-sand', 'south-mud', 'south-cobble', 'south-cliff'] },
   white: { grass: '#667d4d', grass2: '#83915f', dark: '#405239', high: '#a3b486', sand: '#b8aa91', dirt: '#887b64', mud: '#595a43', cobble: '#a19d8c', rockTop: '#babcb0', rockFoot: '#737a6b', pics: ['white-grass','white-dirt','white-shingle','white-mud','white-cobble','white-cliff'] },
   lion: { grass: '#76803e', grass2: '#8e9446', dark: '#58622e', high: '#a8a464', sand: '#c5b194', dirt: '#85674a', mud: '#463e2e', cobble: '#a48d6b', rockTop: '#cec3ac', rockFoot: '#857a66',
     pics: ['lion-grass', 'lion-dirt', 'lion-sand', 'lion-mud', 'lion-cobble', 'lion-cliff'] },
   wolf: { grass: '#928c56', grass2: '#a8995e', dark: '#6e6a3e', high: '#bcae78', sand: '#bfb9aa', dirt: '#b09470', mud: '#5e5646', cobble: '#a9977a', rockTop: '#c4bcac', rockFoot: '#7c7466',
     pics: ['wolf-grass', 'wolf-dirt', 'wolf-sand', 'wolf-mud', 'wolf-cobble', 'wolf-cliff'] }, // 푸른늑대 대초원: dry grass and sage, hoof-trodden earth, salt flats
   west: { grass: '#5d6553', grass2: '#6c735f', dark: '#4a5143', high: '#80857a', sand: '#8f8d86', dirt: '#7d7365', mud: '#4a463e', cobble: '#8a8a80', rockTop: '#a2a29e', rockFoot: '#5c5e62',
-    pics: ['west-grass', 'dirt', 'shingle', 'west-mud', 'west-cobble', 'cliff'] },
+    pics: ['west-grass', 'west-dirt', 'west-sand', 'west-mud', 'west-cobble', 'west-cliff'] },
 };
 type GroundPic = keyof typeof GROUND;
 const GROUND_ON = { value: 0 }; // stays off (plain colours) until every picture has loaded
@@ -2166,6 +2395,8 @@ function terrain(island: Island, realm: Realm = 'dead', preview = false) {
   if (realm === 'white' && island.field === 'forest') { grass.set('#566345'); grass2.set('#697950'); darkGrass.set('#394632'); }
   if (realm === 'wolf' && island.field === 'forest') { grass.set('#5e5a30'); grass2.set('#6e6838'); darkGrass.set('#40401f'); } // 자작나무 숲: fallen birch leaves over moss
   if (realm === 'lion' && island.field === 'forest') { grass.set('#5e5a34'); grass2.set('#6e6236'); darkGrass.set('#3e3c24'); } // 왕실 사냥림: oak leaves over moss
+  const water = island.water, bankMemo = new Map<Tile, boolean>();
+  const bank = (t: Tile | undefined) => { if (!t || !water?.size) return false; let b = bankMemo.get(t); if (b === undefined) { b = DIRS.some((d) => water.has(key({ q: t.q + d.q, r: t.r + d.r }))); bankMemo.set(t, b); } return b; };
   const rockAt = (y: number, x: number) => c.copy(rockFoot).lerp(rockTop, Math.min(1, (y - SEA_Y) / (LEVEL + SHORE))).multiplyScalar(0.96 + 0.04 * Math.sin(y * 30 + x * 2)); // pale at the lip, cool at the foot, faintly layered
   for (let i = 0; i < pos.count; i++) {
     const x = pos.getX(i), y = pos.getY(i), z = pos.getZ(i);
@@ -2186,6 +2417,8 @@ function terrain(island: Island, realm: Realm = 'dead', preview = false) {
     if (island.field === 'town' && (!island.continental || tile?.road) && y > SEA_Y + 0.17) { const k = 0.75 + 0.03 * Math.sin(x * 5) * Math.sin(z * 5); c.lerp(cobble, k); toward(4, k); } // paved streets
     if (tile?.trail && y > SEA_Y + 0.17) { const k = tile.trail === 'paved' ? 0.72 : 0.58; c.lerp(tile.trail === 'paved' ? cobble : dirt, k); toward(tile.trail === 'paved' ? 4 : 1, k); } // 3장의 진입로: the trail or road a host comes in by
     if (onCliff(island, x, z) || (!island.continental && nrm.getY(i) < 0.75 && rampAt(island, x, z) === null)) { rockAt(y, x); toward(5, 1); } // cliffs and the shore wall; a ramp's slope stays grass
+    if (island.massif && (island.massif.has(key(fromWorld(x, z))) || y > SHORE + 2.3 * INLAND_LEVEL)) { rockAt(y, x); toward(5, 1); } // 내륙 맵의 모양: the rock walls that bound the field
+    if (bank(tile)) { c.lerp(sand, .55); toward(2, .8); } // 내륙 맵의 물가: a lake or river bank
     if (rampAt(island,x,z) !== null) { c.lerp(dirt,.42); toward(1,.4); } // climbable ramps have a worn-earth surface
     if (y > SEA_Y - 0.06 && y < SEA_Y + 0.08) c.lerp(foam, 0.75); // a pale line where rock meets water
     if (y <= SEA_Y - 0.06) c.copy(SEA);
@@ -2204,6 +2437,14 @@ function terrain(island: Island, realm: Realm = 'dead', preview = false) {
   if (realm === 'white' && island.field === 'forest') pics[0] = 'white-forest';
   if (realm === 'lion' && island.field === 'forest') pics[0] = 'lion-forest';
   if (realm === 'wolf' && island.field === 'forest') pics[0] = 'wolf-forest';
+  if (realm === 'west' && island.field === 'forest') pics[0] = 'west-forest';
+  const lay = island.inlandLayout;
+  if (!cold && island.continental) {
+    if (island.water?.size) pics[2] = SHORE_PIC[realm] ?? 'shore'; // lake and river banks
+    if (island.field === 'marsh' || lay === 'wetland') pics[3] = 'reeds';
+    if (lay === 'gorge' || lay === 'valley' || lay === 'mesa' || (realm === 'south' && island.field === 'pass')) pics[1] = 'canyon';
+    if (lay === 'highland' || lay === 'summit' || (island.field === 'pass' && realm !== 'south')) pics[0] = 'plateau';
+  }
   if (!preview && pics.every((n) => groundPic(n))) {
     // Flat ground takes the picture from above (x, z); the cliff picture is stood up on the faces (along, height)
     // so its layers lie level, choosing x or z as "along" by which way the face looks.

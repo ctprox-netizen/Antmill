@@ -534,7 +534,7 @@ export function choose(army: Army, r: RelicId | null) {
   army.offer = undefined;
 }
 /** Has the army beaten the last general of the last chapter? */
-export const campaignWon = (army: Army) => !army.developerMode && finished(army.route) && army.route.chapter >= CAMPAIGN.chapters;
+export const campaignWon = (army: Army) => !army.developerMode && finished(army.route) && army.route.chapter >= CAMPAIGN.chapters && army.route.rows[army.route.row]?.[army.route.col]?.type === 'boss';
 
 /** Gold is inexhaustible only for separately flagged developer expeditions. A finite
  * getter avoids Infinity becoming null in JSON saves; all existing economy operations work. */
@@ -550,7 +550,7 @@ export function enableDeveloperArmy(army: Army): Army {
 export const goldText = (army: Army) => army.developerMode ? '∞' : String(army.gold);
 /** Jump to the existing realm's actual encounter data at the requested chapter difficulty. */
 export function developerChapter(army: Army, chapter: number, realm: Realm) {
-  if (!army.developerMode || ![1, 2, 3].includes(chapter) || !realmsForChapter(chapter).includes(realm)) throw new Error('invalid developer chapter');
+  if (!army.developerMode || ![1, 2, 3, 4].includes(chapter) || !realmsForChapter(chapter).includes(realm)) throw new Error('invalid developer chapter');
   army.route = makeRoute(army.seed, chapter, realm);
   army.offer = undefined;
   fillMuster(army);
@@ -641,7 +641,9 @@ export interface BattleResult {
   felled?: { kind: UnitKind; tier: number }[]; // 포로 징집: the foes of the scouted host the army put down
 }
 
-export interface Report { gold: number; newHero: boolean; levelUps: Hero[]; bossRelic?: RelicId | null; survivors: number; rescued: UnitKind | null; found: RelicId | null; foundEquipment: EquipmentId | null; mastered: UnitKind[]; noble?: UnitKind | 'full'; grown?: boolean; bonus: string | null; injured: string[]; recovered: { fought: string[]; reserve: string[] }; recoveryAttempts: { fought: number; reserve: number }; dead: UnitKind[]; deadNames: string[]; named: Soldier[]; nicknamed: Soldier[]; huts?: [number, number]; captured?: UnitKind[] }
+export interface Report { gold: number; newHero: boolean; levelUps: Hero[]; bossRelic?: RelicId | null; survivors: number; rescued: UnitKind | null; found: RelicId | null; foundEquipment: EquipmentId | null; mastered: UnitKind[]; noble?: UnitKind | 'full'; grown?: boolean; bonus: string | null; injured: string[]; recovered: { fought: string[]; reserve: string[] }; recoveryAttempts: { fought: number; reserve: number }; dead: UnitKind[]; deadNames: string[]; named: Soldier[]; nicknamed: Soldier[]; huts?: [number, number]; captured?: UnitKind[]; faces?: { dead: Face[]; injured: Face[]; recovered: Face[] } }
+/** 결과창의 얼굴: who fell, was hurt or healed, as a picture with a name */
+export interface Face { kind: UnitKind; name: string; hero?: boolean; look?: number }
 
 /** Record only completed victories: a failed attempt is rolled back to the pre-battle army. */
 export function recordBattleHistory(army: Army, res: BattleResult) {
@@ -773,6 +775,7 @@ export function settle(army: Army, res: BattleResult, boss: boolean, elite = fal
   // First fall: a 50% chance to be wounded, otherwise no lasting effect; a wounded soldier who falls again dies.
   // A wound incurred in this battle cannot heal immediately; only earlier wounds are eligible.
   const injured: string[] = [], dead: UnitKind[] = [], deadNames: string[] = [];
+  const faces: NonNullable<Report['faces']> = { dead: [], injured: [], recovered: [] };
   for (const s of [...army.soldiers, ...(army.prisoners ?? [])]) {
     if (!res.fallen.includes(s.id)) continue;
     if (s.hurt && !(army.perk === 'medics' && army.soldiers.includes(s) && army.rand() < PERK_FX.medicsSurvive)) { // 야전 의무대: now and then the twice-fallen pulls through, still hurt
@@ -780,17 +783,17 @@ export function settle(army: Army, res: BattleResult, boss: boolean, elite = fal
       const list = army.soldiers.includes(s) ? army.soldiers : army.prisoners!;
       list.splice(list.indexOf(s), 1);
       dead.push(s.kind);
-      deadNames.push(soldierLabel(s));
+      deadNames.push(soldierLabel(s)); faces.dead.push({ kind: s.kind, name: soldierLabel(s) });
       if (res.won && s.name) (army.fallenVeterans ??= []).push({ id: s.id, kind: s.kind, name: s.name, nickname: s.nickname, history: s.history && { ...s.history }, island: army.island });
     } else if (army.rand() < CAMPAIGN.woundChance) {
       s.hurt = true;
       if (res.won && s.history) s.history.wounds = (s.history.wounds ?? 0) + 1;
-      injured.push(soldierLabel(s));
+      injured.push(soldierLabel(s)); faces.injured.push({ kind: s.kind, name: soldierLabel(s) });
     }
     // Otherwise the soldier returns to the roster unhurt.
   }
   for (const h of army.heroes) { // heroes can be wounded but are never permanently lost
-    if (res.fallenHeroes.includes(h.id)) { if (!h.hurt && res.won && h.history) h.history.wounds = (h.history.wounds ?? 0) + 1; h.hurt = true; injured.push(h.name); }
+    if (res.fallenHeroes.includes(h.id)) { if (!h.hurt && res.won && h.history) h.history.wounds = (h.history.wounds ?? 0) + 1; h.hurt = true; injured.push(h.name); faces.injured.push({ kind: h.kind, name: h.name, hero: true, look: h.look }); }
   }
   // Surviving wounded soldiers stay in the roster; permanent casualties have already been removed.
   const recovered: Report['recovered'] = { fought: [], reserve: [] };
@@ -810,6 +813,7 @@ export function settle(army: Army, res: BattleResult, boss: boolean, elite = fal
       if (recoveryRoll(army, unit.id) < (fought ? CAMPAIGN.recoveryFought : CAMPAIGN.recoveryReserve)) {
         recoverUnit(unit);
         recovered[group].push(hero ? unit.name : soldierLabel(unit));
+        faces.recovered.push(hero ? { kind: unit.kind, name: unit.name, hero: true, look: unit.look } : { kind: unit.kind, name: soldierLabel(unit) });
       }
     }
   }
@@ -856,6 +860,6 @@ export function settle(army: Army, res: BattleResult, boss: boolean, elite = fal
   }
   if (res.won) army.island++;
   const bonus = !res.won || !goal ? null : goal === 'seal' ? '봉인 완료' : goal === 'hunt' ? `주술사 현상금 +${goalGold}금` : `성당 수호 +${goalGold}금 · 생존자 경험치 +${holdXp}`;
-  return { gold, newHero, levelUps, bossRelic, survivors: survivors.length, rescued, found, foundEquipment, mastered, noble, grown, bonus, injured, recovered, recoveryAttempts, dead, deadNames, named, nicknamed, huts: res.won ? res.huts : undefined, ...(captured.length ? { captured } : {}) };
+  return { gold, newHero, levelUps, bossRelic, survivors: survivors.length, rescued, found, foundEquipment, mastered, noble, grown, bonus, injured, recovered, recoveryAttempts, dead, deadNames, named, nicknamed, huts: res.won ? res.huts : undefined, ...(captured.length ? { captured } : {}), faces };
 }
 

@@ -1,5 +1,5 @@
 // Independent chapter 4 node 1 adapter, using dedicated Black Crown unit IDs.
-import { addUnitAt, startBattle, step, tileAt, type Battle, type Unit } from './battle.ts';
+import { addUnitAt, startBattle, step, tileAt, type Battle, type Unit, type Host } from './battle.ts';
 import { type Army } from './army.ts';
 import { MODE, UNITS, type UnitKind } from './data.ts';
 import { toWorld } from './hex.ts';
@@ -22,6 +22,13 @@ export interface CoastEnemy { unit:Unit; type:CoastEnemyType; group:CoastEnemyGr
 export interface CoastBattle {
   battle:Battle; map:Chapter4Coast; enemies:CoastEnemy[];
   policy:CoastAssaultState; counterattack:boolean;
+}
+const encounters = new WeakMap<Battle,CoastBattle>();
+export const coastFor = (battle:Battle) => encounters.get(battle);
+export function coastHost():Host {
+  const counts:Record<CoastEnemyType,number>={shield:8,pike:6,crossbow:6,assault:2,heavy:4,knight:4,guard:2};
+  const kinds=Object.entries(counts).flatMap(([k,n])=>Array<UnitKind>(n).fill(COAST_ENEMY_TYPES[k as CoastEnemyType].kind));
+  return {waves:[kinds],tiers:[kinds.map(k=>UNITS[k].tier??1)]};
 }
 const living = (u:Unit) => !u.fallen;
 const distance = (a:{x:number;z:number},b:{x:number;z:number})=>Math.hypot(a.x-b.x,a.z-b.z);
@@ -71,7 +78,9 @@ export function startCoastBattle(army:Army,seed=401):CoastBattle {
   line('reserve','crossbow',2,final-2.598,[-3,3]);
   line('reserve','knight',1,rear-5.196,[-5,-1.7,1.7,5]);
   line('objective','guard',2,flag.z+.4,[-1.1,1.1]);
-  return {battle:b,map,enemies,policy:initialCoastAssault(),counterattack:false};
+  const encounter={battle:b,map,enemies,policy:initialCoastAssault(),counterattack:false};
+  encounters.set(b,encounter);
+  return encounter;
 }
 
 /** Use instead of step() for this encounter. Combat is still the real engine,

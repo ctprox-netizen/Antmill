@@ -3,6 +3,7 @@ import { BATTLE, FIELDS, type BattleMode, type Field } from './data.ts';
 import { DIRS, TILE, add, dist, fromWorld, key, neighbours, ring, rng, toWorld, type Hex } from './hex.ts';
 
 export interface Tile extends Hex {
+  coastDefense?: 'palisade' | 'stoneWall' | 'tower';
   continental?: boolean; // gentle terrain, no impassable height steps
   h: number; // ground level 0..2
   ramp: number; // -1, or the direction (DIRS index) of the higher neighbour this ramp climbs to
@@ -16,6 +17,7 @@ export interface Tile extends Hex {
 }
 
 export interface Island {
+  coastAssault?: true;
   continental?: boolean; // continuous dry land beyond the tactical grid
   inlandLayout?: InlandLayout;
   northLayout?: 'iceflats' | 'runestones'; // 북방 전용 지형
@@ -26,7 +28,15 @@ export interface Island {
   graves: Tile[]; // where the waves of the dead rise, across the island from the camp
   bossLair?: 'dead' | 'north' | 'south' | 'west' | 'white' | 'lion' | 'wolf'; // chapter bosses have distinct arenas by realm
   hillFort?: boolean; // 진지 돌파 on a hill: the foe's position (graves[0]) is the top of the highest ground
+  /** 내륙 맵의 모양: the outline the field was cut to; cells taken out of the grid are water or a rock massif (keys) */
+  inlandShape?: InlandShape;
+  water?: Set<string>;
+  massif?: Set<string>;
 }
+export type InlandShape = 'round' | 'valley' | 'shore' | 'lake' | 'bend' | 'ragged';
+/** How often each outline is cut (the rest stay round), and the levels water and rock stand at. */
+export const INLAND_SHAPES: [InlandShape, number][] = [['round', 2], ['valley', 2], ['shore', 2], ['lake', 2], ['bend', 1.5], ['ragged', 1.5]];
+export const WATER_LEVEL = -2.2, MASSIF_LEVEL = 3.4;
 
 /** 족장의 상륙지: at most this far apart along a terrace step, the slopes up it */
 const LAIR_RAMP_GAP = 3;
@@ -112,7 +122,7 @@ export function makeContinentalBattlefield(seed: number, field: Field, mode?: Ba
     :[at(D,depth),add(at(D,depth-3),at(L,3)),add(at(D,depth-3),at(U,3))];
   if(mode==='breach')entries[0]=at(D,4); // 진지: well out from the camp (six steps), not on its doorstep
   const fort=mode==='breach'?entries[0]:null;
-  const base: InlandLayout = field==='openfield'?'open':field==='plain'?(rand()<.5?'open':'highland'):field==='meadow'?'rolling':
+  const base: InlandLayout = field==='openfield'?'open':field==='plain'?(rand()<.35?'open':'highland'):field==='meadow'?'rolling':
     field==='pass'?(rand()<.5?'valley':'gorge'):field==='forest'?'woodland':field==='marsh'?'wetland':field==='town'?'village':'foothill';
   const own = mode!=='breach'&&mode!=='height'&&rand()<REALM_LAYOUT_SHARE ? REALM_LAYOUTS[realm][rand()<.5?0:1] : null;
   const layout: InlandLayout = own ?? base;
@@ -121,7 +131,7 @@ export function makeContinentalBattlefield(seed: number, field: Field, mode?: Ba
   const cells=ring(R);
   const hillPool=ring(5).filter(p=>dist(p,center)>=1 && dist(p,home)>2);
   const pick=(pool:Hex[])=>pool[Math.floor(rand()*pool.length)];
-  const hillCount=layout==='rolling'?5:layout==='foothill'?4:layout==='woodland'?3:layout==='highland'?2:layout==='mesa'?3:layout==='summit'?3:layout==='kurgans'?6:0;
+  const hillCount=layout==='rolling'?5:layout==='foothill'?4:layout==='woodland'?3:layout==='highland'?2:layout==='mesa'?3:layout==='summit'?3:layout==='kurgans'?6:layout==='river'?3:0;
   const hills=Array.from({length:hillCount},()=>pick(hillPool));
   if(layout==='highland')hills[0]=add(at(D,1),at(rand()<.5?L:U,2));
   const groves=Array.from({length:layout==='woodland'?6:layout==='summit'?5:4},()=>pick(hillPool));
@@ -151,10 +161,10 @@ export function makeContinentalBattlefield(seed: number, field: Field, mode?: Ba
       if(layout==='pineRidge'){const ridge=Math.abs(Math.abs(c-.5*Math.sin(a*.5+phase))-3.6);h=ridge<.7?2:ridge<1.8?1:0;}
       if(layout==='ruinedKeep'&&keep){const d=dist(p,keep);h=d<=1?2:d<=3?1:0;}
       if(layout==='kurgans')h=hillDist===0?2:hillDist===1?1:0;
-      if(layout==='river')h=bank>2.4&&bank<3.4&&Math.sin(a*.8+phase)>.3?1:0;
+      if(layout==='river')h=bank>2.4&&bank<3.4&&Math.sin(a*.8+phase)>.3?1:bank>4.4&&hillDist<=2?1:0; // banks, and low rises on the steppe beyond
     }
-    if(mode==='height'&&dist(p,home)<=2)h=1;
-    if(fort){const d=dist(p,fort);if(d<=1)h=2;else if(d<=3)h=Math.max(h,1);} // 언덕 위 진지: a real hill, its top two levels up
+    if(mode==='height'){const d=dist(p,home);h=d<=2?2:d<=4?Math.max(h,1):Math.min(h,1);} // 고지 사수: a real hill, two levels up, the highest ground on the field
+    if(fort){const d=dist(p,fort);if(d<=2)h=2;else if(d<=4)h=Math.max(h,1);} // 언덕 위 진지: a real hill, its top two levels up and broad enough for a big host's camp
     if(layout==='village'&&Math.abs(a)<6&&Math.abs(c)<5)road=Math.abs(c)<1.05||Math.abs(a)<1.05;
     const grove=groves.some(g=>dist(g,p)<=2);
     const ownTree=layout==='dunes'?.004:layout==='mesa'?(hillDist===3?.05:.006):layout==='ashfield'?(grove?.22:.03):layout==='terraces'?(grove?.25:.03)
@@ -176,6 +186,7 @@ export function makeContinentalBattlefield(seed: number, field: Field, mode?: Ba
   // Soften isolated high tiles bordering the protected clear approaches.
   for(const t of tiles.values())if(t.h===2&&neighbours(t).some(n=>(tiles.get(key(n))?.h??0)===0))t.h=1;
   const island:Island={seed,field,continental:true,inlandLayout:layout,tiles,camp:tiles.get(key(home))!,graves:entries.map(g=>tiles.get(key(g))!),...(boss?{bossLair:realm}:{}),...(fort?{hillFort:true}:{})};
+  cutOutline(island,rand,local,home,entries,mode,boss,layout);
   if(layout==='village'){
     // Cluster buildings into blocks on either side of two intersecting roads; avoid camp and entry lanes.
     const blocks=cells.filter(p=>{const {a,c}=local(p);return Math.abs(a)<5.7&&Math.abs(c)<4.7&&Math.abs(a)>1.45&&Math.abs(c)>1.45&&dist(p,home)>2&&entries.every(g=>dist(p,g)>2);});
@@ -219,6 +230,53 @@ export function makeContinentalBattlefield(seed: number, field: Field, mode?: Ba
     }
   }
   return island;
+}
+
+/** 내륙 맵의 모양: not every field is a round patch of land. A long valley between rock walls, a shore or a lake
+ * edging it with water, a bend round a rocky spur, or a ragged rim. The camp, the ways in (and the road each host
+ * comes along from the map's edge) are never cut; if a cut would leave the ground in pieces or narrow a way in, the
+ * field stays round. */
+function cutOutline(island: Island, rand: () => number, local: (t: Hex) => { a: number; c: number }, home: Hex, entries: Hex[], mode: BattleMode | undefined, boss: boolean, layout: InlandLayout) {
+  island.inlandShape = 'round';
+  if (boss || mode === 'breach' || layout === 'village' || layout === 'valley' || layout === 'gorge') return; // a town keeps its streets, a pass its own walls
+  const total = INLAND_SHAPES.reduce((n, [, w]) => n + w, 0);
+  let roll = rand() * total, shape: InlandShape = 'round';
+  for (const [k, w] of INLAND_SHAPES) { roll -= w; if (roll < 0) { shape = k; break; } }
+  const side = rand() < .5 ? 1 : -1, phase = rand() * Math.PI * 2, R = CONTINENTAL_RADIUS;
+  const lake = { a: -1 + rand() * 4, c: side * (2.6 + rand() * 1.4), r: 1.7 + rand() * .9 };
+  const wob = (a: number, c: number) => .55 * Math.sin(a * .9 + phase) + .35 * Math.sin(c * 1.3 - phase * .7);
+  const cut = (p: Hex): 'water' | 'massif' | null => {
+    const { a, c } = local(p), w = wob(a, c);
+    if (shape === 'valley') return Math.abs(c - 1.2 * Math.sin(a * .32 + phase)) > 4.6 + w ? 'massif' : null;
+    if (shape === 'shore') return side * c > 4.2 + .9 * Math.sin(a * .45 + phase) + w ? 'water' : null;
+    if (shape === 'lake') return Math.hypot(a - lake.a, (c - lake.c) * .85) < lake.r + .4 * w ? 'water' : null;
+    if (shape === 'bend') return Math.hypot(a - 1.5, c - side * 7.2) < 5 + w ? 'massif' : dist(p, { q: 0, r: 0 }) > R - 2 + w ? 'massif' : null;
+    if (shape === 'ragged') return dist(p, { q: 0, r: 0 }) > R - 2.6 + 1.6 * w ? (Math.sin(a * .6 + c * .4 + phase) > .2 ? 'water' : 'massif') : null;
+    return null;
+  };
+  if (shape === 'round') return;
+  const h = local(home), ways = entries.map(local);
+  const onRoad = (p: Hex) => { const q = local(p); return ways.some((g) => {
+    const dx = g.a - h.a, dz = g.c - h.c, l = Math.hypot(dx, dz) || 1, ux = dx / l, uz = dz / l; // from the way in on out to the map's edge
+    const t = Math.max(0, Math.min(R + 3, (q.a - g.a) * ux + (q.c - g.c) * uz));
+    return Math.hypot(q.a - g.a - ux * t, q.c - g.c - uz * t) < 1.7;
+  }); };
+  const safe = (p: Hex) => dist(p, home) <= 2 || entries.some((g) => dist(p, g) <= 2) || onRoad(p);
+  const taken = new Map<string, Tile>(), water = new Set<string>(), massif = new Set<string>();
+  for (const t of [...island.tiles.values()]) {
+    if (safe(t)) continue;
+    const k = cut(t); if (!k) continue;
+    taken.set(key(t), t); island.tiles.delete(key(t)); (k === 'water' ? water : massif).add(key(t));
+  }
+  const ok = taken.size >= 8 && reachable(island.tiles, island.camp).size + count(island.tiles, (t) => t.wall) >= island.tiles.size
+    && island.graves.every((g) => approachLanes(island, g) >= 3);
+  if (!ok) { for (const [k, t] of taken) island.tiles.set(k, t); return; }
+  // ground by the water runs down to it; ground under the rock walls is a foot of rough land, not a two-level drop
+  for (const t of island.tiles.values()) {
+    const by = neighbours(t).map(key);
+    if (by.some((k) => water.has(k))) { t.h = 0; t.tree = false; t.rock = false; }
+  }
+  island.inlandShape = shape; island.water = water; island.massif = massif;
 }
 
 /** One camera range for every terrain and screen aspect. */

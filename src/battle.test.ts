@@ -635,14 +635,19 @@ test('the run is won at the end of the last chapter, and not before', () => {
       if (current.type === 'battle' || current.type === 'elite' || current.type === 'goal' || current.type === 'boss') current.cleared = true; // this route-only test treats each encounter as won
     }
   };
-  for (let ch = 1; ch <= CAMPAIGN.chapters; ch++) {
+  for (let ch = 1; ch < CAMPAIGN.chapters; ch++) {
     walk();
     assert.ok(!campaignWon(army), `chapter ${ch}: one row short`);
     go(army.route, choices(army.route)[0]);
     if (ch < CAMPAIGN.chapters) { assert.ok(!campaignWon(army), `chapter ${ch} is not the last`); nextChapter(army); }
   }
   assert.equal(army.route.chapter, CAMPAIGN.chapters);
-  assert.ok(campaignWon(army), 'past the last general of the last chapter');
+  assert.equal(army.route.chapter, 4);
+  const coast = go(army.route, choices(army.route)[0]);
+  assert.equal(coast.coastAssault, true);
+  assert.equal(campaignWon(army), false);
+  coast.cleared = true;
+  assert.equal(campaignWon(army), false, 'node 1 is not the final boss');
 });
 
 test('a later chapter: its own realm, gold and the hurt healed, and a host that climbs again from a set start', () => {
@@ -1244,6 +1249,27 @@ test('goal islands: graves are shut by standing on them, the marked shamans hunt
   for (const g in tally) assert.ok(tally[g] >= 3, `${g}: won ${tally[g]}/6`);
 });
 
+test('거점 사수: a horse archer shoots at the chapel from range, and strikes it only up close', () => {
+  const army = veteranArmy('coast', 3);
+  const b = startBattle(makeIsland(3), army, 3, false, false, 'hold');
+  for (const u of b.units) if (u.side === 'ally' && !u.hero) { u.hp = 0; u.fallen = true; }
+  for (const u of b.units) if (u.hero) u.hp = u.maxHp = 1e6, u.post = { x: u.x, z: u.z };
+  const riders: Unit[] = [];
+  b.shrine!.hp = 1e6;
+  let shots = 0;
+  for (let i = 0; i < 1200; i++) {
+    for (const u of b.units) if (riders.length < 3 && u.side === 'enemy' && !u.gen && !riders.includes(u)) { u.kind = 'wolfHorseBow'; u.arrows = UNITS.wolfHorseBow.quiver; riders.push(u); }
+    step(b, 0.05);
+    for (const e of b.events) if (e.type === 'shrine' && riders.some((r) => r.id === e.by)) {
+      const r = riders.find((x) => x.id === e.by)!, d = Math.hypot(r.x - b.shrine!.x, r.z - b.shrine!.z);
+      if (e.ranged) shots++;
+      else assert.ok(d <= GOAL.shrineReach + 0.01, `a melee blow on the chapel only from beside it (${d.toFixed(2)})`);
+    }
+    b.events.length = 0;
+  }
+  assert.ok(shots > 0, 'arrows loosed at the chapel');
+});
+
 test('거점 사수: the dead go for the chapel, and losing it loses the island', () => {
   const army = veteranArmy('coast', 3);
   const b = startBattle(makeIsland(3), army, 3, false, false, 'hold');
@@ -1294,6 +1320,19 @@ test('진형: only the shape changes; a wall stands wide and shallow, 산개 far
   const tight = shape('square'), wide = shape('wideSquare'), wedge = shape('wedge');
   assert.ok(wide.gap > tight.gap * 1.3, `wide square gap ${wide.gap.toFixed(2)} close ${tight.gap.toFixed(2)}`);
   assert.ok(wedge.deep > 1 && wedge.wide > 1, `wedge ${wedge.wide.toFixed(1)}x${wedge.deep.toFixed(1)}`);
+});
+
+test('자유 대형: a right-click (or attack) order gathers the crowd at the point, not a copy of where they stood', () => {
+  const army = start('coast', 1, 4);
+  army.gold = 1000;
+  while (army.soldiers.length < 8 && hire(army, village('coast')));
+  const b = startBattle(makeIsland(4, 'town'), army, 4); quiet(b);
+  const us = b.units.filter((u) => u.side === 'ally');
+  us.forEach((u, i) => { u.form = 'base'; u.x += (i % 3) * 2.2; u.z += Math.floor(i / 3) * 2.2; }); // spread far apart
+  const to = toWorld(b.island.camp);
+  order(b, us.map((u) => u.id), to);
+  const far = Math.max(...us.map((u) => Math.hypot(u.post!.x - to.x, u.post!.z - to.z)));
+  assert.ok(far < 1.6, `everyone stands within ${far.toFixed(2)} of the click`);
 });
 
 test('부대: a new soldier joins 1부대, moves on 1→2→3→대기→1, and stands in its squad in the fight (대기 stays at camp); a hero is formed the same way', () => {

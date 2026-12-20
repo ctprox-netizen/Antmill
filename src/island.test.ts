@@ -153,7 +153,7 @@ test('inland realm variants preserve connected ground and three approach lanes a
    assert.equal(seen.size,tiles.filter(t=>!t.wall).length,label+' connected');
    assert.ok(isl.graves.every(g=>approachLanes(isl,g)>=3),label+' wide approaches');
    assert.ok([isl.camp,...isl.graves].every(t=>!t.wall&&!t.tree&&!t.mud&&!t.rock),label+' clear positions');
-   if(mode==='height')assert.equal(isl.camp.h,1,label+' high camp');
+   if(mode==='height'){assert.equal(isl.camp.h,2,label+' high camp');assert.ok(tiles.every(t=>t.h<=isl.camp.h),label+' the highest ground');}
    if(mode==='breach'){assert.equal(isl.graves[0].h,2,label+' fort hill');assert.ok(dist(isl.graves[0],isl.camp)>=6,label+' fort away from camp');}
    if(mode)continue;
    layouts.add(isl.inlandLayout!);
@@ -170,4 +170,17 @@ test('inland realm variants preserve connected ground and three approach lanes a
   assert.ok(layouts.size>=9,realm+' layouts');
   assert.ok([...shapes.values()].every(s=>s.size>1),realm+' seed variation');
  }
+});
+
+test('내륙 맵 모양: about two in three inland fields are cut by a lake, shore or rock wall, and every one stays whole and reachable', async () => {
+  const { makeContinentalBattlefield } = await import('./island.ts');
+  let cut = 0, n = 0;
+  for (const realm of ['west', 'white', 'south', 'lion', 'wolf'] as const) for (let seed = 1; seed <= 24; seed++) {
+    const isl = makeContinentalBattlefield(seed * 7919, 'plain', undefined, false, realm);
+    n++;
+    if (isl.water?.size || isl.massif?.size) cut++;
+    for (const g of isl.graves) assert.ok(walk(isl, isl.camp, (t) => t === g) !== null, `${realm} ${seed}: each grave reaches the camp`);
+    for (const g of isl.graves) assert.ok(approachLanes(isl, g) >= 3, `${realm} ${seed}: a grave keeps 3 ways in`);
+  }
+  assert.ok(cut / n > 0.4 && cut / n < 0.9, `cut ${cut}/${n}`);
 });

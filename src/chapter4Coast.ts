@@ -55,7 +55,7 @@ export function makeChapter4Coast(seed = 401): Chapter4Coast {
   };
   const defenses: CoastDefense[]=[];
   const block=(t:Tile,kind:CoastDefense['kind'])=>{
-    t.wall=true; t.tree=false; delete t.rock; delete t.road; delete t.trail;
+    t.coastDefense=kind; t.wall=true; t.tree=false; delete t.rock; delete t.road; delete t.trail;
     defenses.push({tile:t,kind});
   };
   for(const t of tiles.values()){
@@ -66,7 +66,7 @@ export function makeChapter4Coast(seed = 401): Chapter4Coast {
   }
   const landing=get(0,9), approach=get(0,6), firstGate=get(0,2),
     reservePoint=get(0,-1), finalGate=get(0,-6), objective=get(0,-9);
-  const island:Island={seed,field:'coast',tiles,camp:landing,graves:[firstGate,reservePoint]};
+  const island:Island={seed,coastAssault:true,field:'coast',tiles,camp:landing,graves:[firstGate,reservePoint]};
   return {island,landing,approach,firstGate,reservePoint,finalGate,objective,defenses};
 }
 
