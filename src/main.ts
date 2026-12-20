@@ -1487,6 +1487,7 @@ const REALM_MAP_ART: Partial<Record<Realm, Set<string>>> = {
   west: new Set(['battle', 'elite', 'boss', 'event', 'goal-seal', 'goal-hunt', 'goal-hold']),
   white: new Set(['battle', 'elite', 'boss', 'event', 'goal-seal', 'goal-hunt', 'goal-hold']),
   lion: new Set(['battle', 'elite', 'boss', 'event', 'goal-seal', 'goal-hunt', 'goal-hold']),
+  wolf: new Set(['battle', 'elite', 'boss', 'event', 'goal-seal', 'goal-hunt', 'goal-hold']),
 };
 /** 전투 유형·목표·진형 아이콘 (assets/ui): 예전의 글자 기호(⚑ ⛟ ▣ …) 대신 그린 그림 */
 const UI_ART = `${import.meta.env.BASE_URL}assets/ui/`;
