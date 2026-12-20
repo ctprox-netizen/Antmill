@@ -7,6 +7,9 @@ export default defineConfig({
   // shown at the foot of the title screen; bump package.json's version with every change that ships
   define: { __VERSION__: JSON.stringify(version), __BUILT__: JSON.stringify(new Date().toISOString().slice(0, 10)) },
   plugins: [
+    // version.json: what the Windows app reads to see whether a newer version is out when GitHub's API turns it away (its
+    // unsigned limit is 60 looks an hour from one address)
+    { name: 'version-file', generateBundle() { this.emitFile({ type: 'asset', fileName: 'version.json', source: JSON.stringify({ version }) }); } },
     VitePWA({
       registerType: 'prompt',
       injectRegister: null,

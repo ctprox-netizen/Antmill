@@ -604,9 +604,17 @@ async function appUpdate(manual = false) {
   updateBusy = true;
   try {
     if (manual) updateStatus.textContent = '최신 버전을 확인하고 있습니다…';
-    const r = await fetch('https://api.github.com/repos/ctprox-netizen/Antmill/releases/latest', { cache: 'no-store' });
-    if (!r.ok) throw new Error(`GitHub 응답 오류 (${r.status})`);
-    const rel = await r.json() as { tag_name: string; assets: { name: string; browser_download_url: string }[] };
+    type Release = { tag_name: string; assets: { name: string; browser_download_url: string }[] };
+    let rel: Release;
+    const r = await fetch('https://api.github.com/repos/ctprox-netizen/Antmill/releases/latest', { cache: 'no-store' }).catch(() => null);
+    if (r?.ok) rel = await r.json() as Release;
+    else { // GitHub's API turned us away (403: too many looks from this address within the hour): ask the game's own site
+      // which version is out, and fetch that version's file straight from its release (no API needed)
+      const site = await fetch(`https://ctprox-netizen.github.io/Antmill/version.json?t=${Date.now()}`, { cache: 'no-store' }).catch(() => null);
+      if (!site?.ok) throw new Error(r?.status === 403 ? 'GitHub 확인 횟수 초과. 잠시 후 다시 시도하세요.' : `GitHub 응답 오류 (${r?.status ?? '연결 실패'})`);
+      const out = (await site.json() as { version: string }).version, base = `https://github.com/ctprox-netizen/Antmill/releases/download/app-v${out}/`;
+      rel = { tag_name: `app-v${out}`, assets: [{ name: 'Isles_portable.exe', browser_download_url: base + 'Isles_portable.exe' }] };
+    }
     const v = rel.tag_name.replace(/^app-v/, '');
     if (!newer(v, __VERSION__)) {
       if (manual) updateStatusText(`현재 최신 버전입니다. (v${__VERSION__})`);
