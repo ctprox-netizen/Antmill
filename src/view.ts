@@ -267,12 +267,12 @@ export class View {
   rotate(dir: 1 | -1) { this.yawTarget += (dir * Math.PI) / 2; }
   /** Turn the camera smoothly by an angle (the title screen's slow drift). */
   orbit(da: number) { this.yaw += da; this.yawTarget += da; }
-  private minZoom() { return BATTLE_MIN_ZOOM; }
+  private minZoom() { return this.b?.island.coastAssault ? 0.40 : BATTLE_MIN_ZOOM; }
   zoom(f: number) { this.camera.zoom = THREE.MathUtils.clamp(this.camera.zoom * f, this.minZoom(), 5); this.camera.updateProjectionMatrix(); }
 
   private glideTo: THREE.Vector3 | null = null;
   /** Bring the camera smoothly over a spot on the field (a squad called up twice). A drag takes over at once. */
-  lookAt(x: number, z: number) { this.glideTo = new THREE.Vector3(x, 0, z).clampLength(0, 14); }
+  lookAt(x: number, z: number) { this.glideTo = new THREE.Vector3(x, 0, z).clampLength(0, this.b?.island.coastAssault ? 34 : 14); }
   /** Move the camera focus by a screen drag in pixels. */
   pan(dx: number, dy: number) {
     const perPx = (this.camera.right - this.camera.left) / this.camera.zoom / this.canvas.clientWidth;
@@ -280,7 +280,7 @@ export class View {
     const fwd = new THREE.Vector3(-Math.sin(this.yaw), 0, -Math.cos(this.yaw));
     this.glideTo = null;
     this.focus.addScaledVector(right, -dx * perPx).addScaledVector(fwd, (dy * perPx) / Math.sin(0.6));
-    this.focus.clampLength(0, 14);
+    this.focus.clampLength(0, this.b?.island.coastAssault ? 34 : 14);
   }
 
   show(b: Battle) {
@@ -557,11 +557,15 @@ export class View {
       }
       return; // no ships, sea or water reflection on inland battlefields
     }
-    if (b.realm !== 'dead') for (const t of b.island.graves) { // out at sea till a band comes in on it; the boats to burn are there from the start
+    if (b.realm !== 'dead' && !b.island.coastAssault) for (const t of b.island.graves) { // out at sea till a band comes in on it; the boats to burn are there from the start
       const g = longship(b.island, t, b.realm), at = shipSpot(b.island, t);
       g.visible = b.goal === 'seal';
       this.world.add(g);
       this.ships.push({ g, x: at.x, z: at.z, dx: at.dx, dz: at.dz, hx: at.hx, hz: at.hz, gx: at.gx, gz: at.gz, S: at.S, t: -1, sail: 0 });
+    }
+    if (b.island.coastAssault) {
+      const beach=[...b.island.tiles.values()].filter(t=>t.r===10 && Math.abs(t.q+t.r/2)<=5);
+      for(const t of beach.filter(t=>Math.abs(t.q+t.r/2)===4 || t.q+t.r/2===0)) { const g=longship(b.island,t,'north'); const p=toWorld(t); g.position.set(p.x,SEA_Y,p.z+3.9); g.rotation.y=0; this.world.add(g); }
     }
     // the island mirrored in a still, hazy sea: a flipped copy of the land below the water line, seen through it
     const above = [new THREE.Plane(new THREE.Vector3(0, 1, 0), -SEA_Y + 0.03)], below = [new THREE.Plane(new THREE.Vector3(0, -1, 0), SEA_Y - 0.03)];
@@ -747,7 +751,7 @@ export class View {
       if (Math.random() < 0.04) this.burst(new THREE.Vector3(f.x, f.y + 0.5, f.z), '#ffb04a', 1, 0.9, new THREE.Vector3(0, 1, 0), 0.035, 0.7, f.y);
     }
     if (this.flagRing && b.flag) {
-      const f = Math.min(1, b.flag.held / MODE.flagTime);
+      const f = Math.min(1, b.flag.held / (b.island.coastAssault ? 3 : MODE.flagTime));
       this.flagRing.fill.scale.setScalar(Math.max(0.001, f));
       (this.flagRing.rim.material as THREE.MeshBasicMaterial).opacity = f >= 1 ? 1 : 0.45 + 0.3 * Math.sin(b.t * 4);
     }
@@ -1323,7 +1327,7 @@ export class View {
     c.drawImage(m.base!, -n / 2, -n / 2, n, n);
     const at = (x: number, z: number) => [(x - m.cx) * s, (z - m.cz) * s] as const;
     // where the foes still to come rise: a small red ring; the next one a pulsing red disc
-    if (b.phase === 'fight' && !b.hunt && b.wave < b.waves.length) {
+    if (!b.island.coastAssault && b.phase === 'fight' && !b.hunt && b.wave < b.waves.length) {
       const pts = new Set<number>();
       for (let w = b.wave; w < b.waves.length; w++) for (const i of wavePoints(b, w)) pts.add(i);
       for (const i of pts) {
@@ -2326,6 +2330,16 @@ function buildings(island: Island, model: GLTF, realm: Realm) {
   for (const t of island.tiles.values()) {
     if (!t.wall) continue;
     let { x, z } = toWorld(t);
+    if (t.coastDefense) {
+      const g = new THREE.Group();
+      const mat = new THREE.MeshLambertMaterial({color:t.coastDefense==='palisade'?'#70513a':'#777771'});
+      const box=(w:number,h:number,d:number,x:number,y:number)=>{ const m=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),mat); m.position.set(x,y,0); m.castShadow=true; m.receiveShadow=true; g.add(m); };
+      if(t.coastDefense==='palisade') {
+        for(let i=0;i<8;i++){ const m=new THREE.Mesh(new THREE.CylinderGeometry(.13,.19,1.55,6),mat); m.position.set((i-3.5)*.32,.77,0); m.castShadow=true; g.add(m); const tip=new THREE.Mesh(new THREE.ConeGeometry(.14,.28,6),mat); tip.position.set(m.position.x,1.68,0);g.add(tip); }
+        box(2.68,.15,.38,0,.5);box(2.68,.15,.38,0,1.1);
+      } else { const tower=t.coastDefense==='tower'; const h=tower?3:1.75; box(tower?2.1:2.8,h,tower?2.1:.62,0,h/2);for(let i=0;i<4;i++)box(.38,.4,tower?1.9:.62,(i-1.5)*(tower?.48:.7),h+.2); }
+      g.position.set(x,groundAt(island,x,z),z);g.userData.noMirror=true;out.push(g);continue;
+    }
     const h = ((t.q * 5 + t.r * 3) % 4 + 4) % 4;
     // a house on the shore steps back from the edge and shrinks, so it never hangs out over the sea wall
     const sea = DIRS.filter((d) => !island.tiles.has(key({ q: t.q + d.q, r: t.r + d.r })));

@@ -27,7 +27,8 @@ export type UnitKind =
   | 'lionPeasant' | 'lionMilitia' | 'lionSword' | 'lionManAtArms' | 'lionRoyalGuard' | 'lionSquire' | 'lionKnight' | 'lionHeavyHorse' | 'lionBow' | 'lionLongbow' | 'lionRoyalBow' | 'lionBanner' | 'lionHoundmaster' | 'lionHound' | 'lionCommander'
   | 'ashenRetainer' | 'ashenKnight' | 'ashenOathKnight'
   | 'wolfHerder' | 'wolfWarrior' | 'wolfHorseBow' | 'wolfVetHorseBow' | 'wolfGuardHorseBow' | 'wolfLightHorse' | 'wolfLancer' | 'wolfEliteLancer' | 'wolfSaber' | 'wolfHorseSword' | 'wolfCataphract' | 'wolfBanner' | 'wolfLasso' | 'wolfKhan'
-  | 'hawkRider' | 'hawkArcher' | 'hawkGuard';
+  | 'hawkRider' | 'hawkArcher' | 'hawkGuard'
+  | 'crownShield' | 'crownPike' | 'crownCrossbow' | 'crownMace' | 'crownHeavy' | 'crownKnight' | 'crownGuard';
 
 export interface UnitStats {
   name: string;
@@ -88,6 +89,14 @@ export const FLANK = {
   hold: 0.6, // seconds a chosen side is kept before choosing again
 };
 export const UNITS: Record<UnitKind, UnitStats> = {
+  // Chapter 4, Black Crown: enemy-only independent unit definitions (not in the chapter 1–3 pools).
+  crownShield: { name: '왕관 방패병', tier: 2, hp: 67, dmg: 7, cooldown: 1.5, range: MELEE, speed: 1.4, def: 3, wall: true, shield: .4, note: '밀집 방패벽. 정면에서 강하고 도끼에 취약' },
+  crownPike: { name: '왕관 장창병', tier: 3, hp: 86, dmg: 13, cooldown: 1.55, range: MELEE + .78, speed: 1.72, antiCharge: true, pikeRank: true, def: 3, note: '방패벽 뒤에서 장창으로 보병과 기병을 저지' },
+  crownCrossbow: { name: '왕관 쇠뇌병', tier: 3, hp: 43, dmg: 15, cooldown: 3, range: 7.5, speed: 1.5, ranged: true, def: 2, acc: 88, drill: 1.1, pierce: .6, shield: .6, note: '직사 쇠뇌와 일제사격. 기병에 취약' },
+  crownMace: { name: '왕관 철퇴병', tier: 3, hp: 68, dmg: 13, cooldown: 1.45, range: MELEE, speed: 1.5, def: 4, stunHit: .25, pierce: .35, note: '철퇴의 경직과 넉백. 방어선 피격 시 역습' },
+  crownHeavy: { name: '왕관 중갑병', tier: 3, hp: 83, dmg: 9, cooldown: 1.5, range: MELEE, speed: 1.35, def: 5, wall: true, shield: .35, note: '두꺼운 판금 및 방패. 예비대 전열' },
+  crownKnight: { name: '왕관 창기병', tier: 3, hp: 108, dmg: 14, cooldown: 1.35, range: MELEE + .3, speed: 3.8, mounted: true, charge: true, def: 5, eva: 5, note: '예비대 돌격. 장창에 취약' },
+  crownGuard: { name: '왕관 친위병', tier: 4, hp: 108, dmg: 12.1, cooldown: 1.45, range: MELEE + .3, speed: 1.35, def: 6, wall: true, antiCharge: true, shield: .3, note: '최종 거점 수비. 정면 방패벽과 돌격 저지' },
   // 해안 도시: 창, 검방, 석궁. 갈래가 셋으로 넓게 퍼진다
   conscript: { name: '해안 징집병', shield: 0.8, tier: 1, origin: 'coast', hp: 60, dmg: 8, cooldown: 1.2, range: MELEE, speed: 2.2, def: 1, eva: 5, note: '창·방패 신병. 화살 조금 막음' },
   spearman: { name: '해안 창병', tier: 2, origin: 'coast', hp: 80, dmg: 9, cooldown: 1.3, range: MELEE + 0.3, speed: 2.0, antiCharge: true, def: 2, eva: 5, note: '돌격 저지, 반격 2배' },
@@ -415,6 +424,7 @@ export const WAVES = {
 /** The dead grow stronger smoothly: tier 1 early, tier 2 becomes standard by island 6, tier 3 by island 8. */
 /** 무게: how far a blow or a collision sends a body. Default 1. Bones fly; armour, shields and horses hold. */
 export const MASS: Partial<Record<UnitKind, number>> = {
+  crownShield:1.4, crownPike:1.2, crownCrossbow:1.1, crownMace:1.4, crownHeavy:1.6, crownKnight:2.1, crownGuard:1.8,
   skeleton: 0.75, archerSkel: 0.7, shaman: 0.7, charger: 0.85, spearSkel: 1.1, shieldSkel: 1.3, armoredSkel: 1.5, general: 4,
   boneKnight: 1.7, pikeSkel: 1.15, halberdSkel: 1.3, bowSkel: 0.75, wraithArcher: 0.8, ghoul: 0.9, boneRider: 2,
   shieldRaider: 1.3, spearRaider: 1.35, frostShield: 1.6, warmonger: 1.1, bloodBreaker: 1.4, huscarl: 1.4, jarl: 4,
@@ -551,9 +561,10 @@ export const stageMight = (n: number) => 1 + FOES.lateMight * Math.max(0, n - 3)
 export const foeTiers = (n: number): [number, number] => { const sh = tierShares(n); return [1, sh[4] > 0 ? 3 : sh[3] > 0 ? 2 : 1]; };
 
 /** Direct fire: crossbows and throwers shoot flat and need a clear line from eye to target; bows loose high and can drop a shot over a rise. */
-export const CROSSBOW_SHOTS: ReadonlySet<UnitKind> = new Set<UnitKind>(['crossbow','arbalest','repeater','paviseGuard','heroXbow','ironRetainer','ironOathguard','ironHouseGuard','ironXbow','heavyXbow','ironPiercer','whiteXbow','whitePavise','whiteVeteranXbow']);
+export const CROSSBOW_SHOTS: ReadonlySet<UnitKind> = new Set<UnitKind>(['crossbow','arbalest','repeater','paviseGuard','heroXbow','ironRetainer','ironOathguard','ironHouseGuard','ironXbow','heavyXbow','ironPiercer','whiteXbow','whitePavise','whiteVeteranXbow','crownCrossbow']);
 export const DIRECT_FIRE: ReadonlySet<UnitKind> = new Set<UnitKind>([...CROSSBOW_SHOTS, 'javelineer', 'axethrower', 'slinger', 'stoneSlinger']);
-export const SHORT: Partial<Record<UnitKind, string>> = { raider: '약탈', shieldRaider: '방패벽', berserkRaider: '분노전사', javelinRaider: '투창', bowRaider: '사냥꾼', spearRaider: '수호자', huscarl: '호위병', hornblower: '뿔나팔', jarl: '족장', frostShield: '서리방패', warmonger: '전쟁광', bloodBreaker: '파쇄자', stormJavelin: '폭풍투창', skeleton: '병사', boneKnight: '철갑기사', pikeSkel: '장창', halberdSkel: '미늘창', bowSkel: '명궁', wraithArcher: '망령궁', ghoul: '약탈귀', boneRider: '기수', charger: '돌격', shieldSkel: '방패', archerSkel: '궁수', armoredSkel: '갑옷', spearSkel: '창병', shaman: '주술사', general: '장군', boneHusk: '잔해', thrall: '노예', sandSlave: '부역병', serf: '농노',
+export const SHORT: Partial<Record<UnitKind, string>> = {
+  crownShield:'방패', crownPike:'장창', crownCrossbow:'쇠뇌', crownMace:'철퇴', crownHeavy:'중갑', crownKnight:'창기', crownGuard:'친위', raider: '약탈', shieldRaider: '방패벽', berserkRaider: '분노전사', javelinRaider: '투창', bowRaider: '사냥꾼', spearRaider: '수호자', huscarl: '호위병', hornblower: '뿔나팔', jarl: '족장', frostShield: '서리방패', warmonger: '전쟁광', bloodBreaker: '파쇄자', stormJavelin: '폭풍투창', skeleton: '병사', boneKnight: '철갑기사', pikeSkel: '장창', halberdSkel: '미늘창', bowSkel: '명궁', wraithArcher: '망령궁', ghoul: '약탈귀', boneRider: '기수', charger: '돌격', shieldSkel: '방패', archerSkel: '궁수', armoredSkel: '갑옷', spearSkel: '창병', shaman: '주술사', general: '장군', boneHusk: '잔해', thrall: '노예', sandSlave: '부역병', serf: '농노',
   sandLevy: '징집', scimitar: '곡도', twinScimitar: '쌍곡도', gladiator: '검투사', javScout: '척후', sandJavelin: '투창', heatJavelin: '열풍투창', horseScout: '정찰기병', horseRaider: '약탈기병', desertCavalry: '기병대', sandGuard: '호위대', warDrummer: '전고수', sandLord: '군주',
   whiteServant: '짐꾼', whiteRecruit: '신참', whiteSpear: '창병', whitePike: '장창', whiteVeteranPike: '정예장창', whiteAxe: '도끼', whiteHalberd: '미늘창', whiteVeteranHalberd: '정예미늘창', whiteXbow: '쇠뇌', whitePavise: '방패쇠뇌', whiteVeteranXbow: '정예쇠뇌', whiteBanner: '기수', whiteGreatsword: '대검', whiteCaptain: '총대장',
   lionPeasant: '농민', lionMilitia: '민병', lionSword: '검방', lionManAtArms: '중갑', lionRoyalGuard: '근위', lionSquire: '종사', lionKnight: '기사', lionHeavyHorse: '중기병', lionBow: '궁병', lionLongbow: '장궁', lionRoyalBow: '왕실장궁', lionBanner: '기수', lionHoundmaster: '조련사', lionHound: '사냥개', lionCommander: '기사단장',
@@ -576,6 +587,13 @@ const isShooter = (k: UnitKind) => !!UNITS[k].ranged && !k.startsWith('hero');
  * on count `preyMul` times. Shields against arrows, axes against shields and spears against a charge work on top.
  */
 export const COUNTERS: Partial<Record<UnitKind, { bane: string; hits: (k: UnitKind) => boolean; mul: number; prey?: string; preys?: (k: UnitKind) => boolean; preyMul?: number }>> = {
+  crownShield: { bane:'도끼', hits:isAxe, mul:2 },
+  crownPike: { bane:'활', hits:isBow, mul:1.5 },
+  crownCrossbow: { bane:'기병', hits:isRider, mul:1.8 },
+  crownMace: { bane:'석궁·투척', hits:isBolt, mul:1.8 },
+  crownHeavy: { bane:'도끼', hits:isAxe, mul:1.8 },
+  crownKnight: { bane:'창', hits:isSpear, mul:2, prey:'원거리', preys:isShooter, preyMul:1.6 },
+  crownGuard: { bane:'도끼', hits:isAxe, mul:1.8, prey:'기병', preys:isRider, preyMul:1.6 },
   charger: { bane: '창', hits: isSpear, mul: 2.2, prey: '원거리', preys: isShooter, preyMul: 1.6 },
   shieldSkel: { bane: '도끼·기병', hits: (k) => isAxe(k) || isRider(k), mul: 1.6 },
   archerSkel: { bane: '기병·방패', hits: isRider, mul: 1.8 },
@@ -758,10 +776,10 @@ export const RAID = {
 };
 export const LATER_REALMS: Realm[] = ['north', 'south', 'west'];
 export const CHAPTER_THREE_REALMS: Realm[] = ['white', 'lion', 'wolf'];
-export const realmsForChapter = (chapter: number): Realm[] => chapter <= 1 ? ['dead'] : chapter === 2 ? LATER_REALMS : CHAPTER_THREE_REALMS;
+export const realmsForChapter = (chapter: number): Realm[] => chapter <= 1 ? ['dead'] : chapter === 2 ? LATER_REALMS : chapter === 4 ? ['west'] : CHAPTER_THREE_REALMS;
 export const codexRealmOrder = () => [...new Set(Array.from({ length: CAMPAIGN.chapters }, (_, i) => realmsForChapter(i + 1)).flat())];
 export const codexOriginOrder = (): Origin[] => [...PEOPLES, ...new Set(codexRealmOrder().filter(r => r !== 'dead').map(houseOf))];
-export const MACE_KINDS: ReadonlySet<UnitKind> = new Set<UnitKind>(['retainer','oathshield','oathguard','maceman','heavyMace','whiteServant','ironMarshal']);
+export const MACE_KINDS: ReadonlySet<UnitKind> = new Set<UnitKind>(['retainer','oathshield','oathguard','maceman','heavyMace','whiteServant','ironMarshal','crownMace']);
 
 /**
  * 적 승급 트리: like the army's own. Each realm has a root (T1) and lines that climb T2 → T3 → T4; specials and the
@@ -851,12 +869,13 @@ export const GROWTH = {
 export const growthStep = (chapter: number, row: number) => Math.max(0, (chapter - 1) * 2 - (row > GOAL.row ? 0 : 1));
 const grown = (list: number[], n: number) => list[Math.min(n, list.length - 1)];
 export const capsAt = (chapter: number, row: number) => {
+  if (chapter === 4) return { army: 32, muster: 20 };
   const n = growthStep(chapter, row);
   return { army: CAMPAIGN.armySize + grown(GROWTH.army, n), muster: CAMPAIGN.muster + grown(GROWTH.muster, n) };
 };
 export const foeGrowth = (n: number) => 1 + grown(GROWTH.foes, n);
 /** 출전: how many soldiers a field takes (open ground more, narrow less), on top of where the campaign stands */
-export const musterFor = (f: Field, chapter = 1, row = -1) => capsAt(chapter, row).muster + (FIELDS[f].muster ?? 0);
+export const musterFor = (f: Field, chapter = 1, row = -1) => capsAt(chapter, row).muster + (chapter === 4 ? 0 : FIELDS[f].muster ?? 0);
 export const wavesFor = (n: number) => WAVES.base.map((b, i) => b + (n - 1) * WAVES.growth[i]); // fractional: rounded per field
 
 /** The route map of a chapter: steps of places to pick from, left to right, then the general alone. */
@@ -1231,7 +1250,7 @@ export const HERO_PERKS: Record<HeroKind, [Perk, Perk][]> = {
 };
 
 export const CAMPAIGN = {
-  chapters: 3, // temporary end while chapter four is under development // beat the last general of the last chapter and the run is won
+  chapters: 4, // chapter four starts with its coastal assault; final boss not yet authored
   chapterGold: 160, // between chapters: a purse for the road (enough for the bigger muster, see GROWTH), and the hurt are healed
   armySize: 14, // soldiers kept; heroes come on top
   muster: 7, // soldiers that go into one fight (the rest wait at camp); FIELDS[f].muster moves it per field

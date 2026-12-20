@@ -37,7 +37,7 @@ function currentNode(a: Army): RunNode | undefined {
   const key = [r.chapter, r.row, r.col].join(':');
   let n = h.nodes.find(x => x.key === key);
   if (!n) {
-    n = { key, chapter: r.chapter, realm: r.realm ?? 'dead', row: r.row, col: r.col, type: p.type, field: p.field ?? undefined, detail: p.event ?? p.goal ?? p.elite ?? p.origin ?? undefined, before: copy(h.current), after: snapshot(a), attempts: [], actions: [] };
+    n = { key, chapter: r.chapter, realm: r.chapter===4?'blackCrown':r.realm ?? 'dead', row: r.row, col: r.col, type: p.type, field: p.field ?? undefined, detail: p.event ?? p.goal ?? p.elite ?? p.origin ?? undefined, before: copy(h.current), after: snapshot(a), attempts: [], actions: [] };
     h.nodes.push(n);
   }
   return n;
@@ -45,7 +45,7 @@ function currentNode(a: Army): RunNode | undefined {
 export function syncHistory(a: Army, initial = false): void {
   const h = a.runHistory;
   if (!h || h.ended || a.developerMode) return;
-  h.chapters[a.route.chapter] = a.route.realm ?? 'dead';
+  h.chapters[a.route.chapter] = a.route.chapter===4?'blackCrown':a.route.realm ?? 'dead';
   const n = currentNode(a);
   const live = [...a.heroes.map(x => member(x, true)), ...a.soldiers.map(x => member(x))];
   const keys = new Set(live.map(x => x.key));

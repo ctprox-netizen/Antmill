@@ -10,7 +10,7 @@ import { makeNeckRig } from './neckRig.ts';
 const GOLD = '#e8c14a', STEEL = '#c9ced6', DARK = '#2a2830', WOOD = '#7a5532', SKIN = '#e9c7a0', BONE = '#ede6d6';
 type Helm = 'kettle' | 'great' | 'crest' | 'fur' | 'horned' | 'hood' | 'cap' | 'skull' | 'crown' | 'bare' | 'turban' | 'sallet' | 'spire';
 type Weapon = 'staff' | 'javelins' | 'swordbow' | 'spear' | 'pike' | 'axe' | 'bigaxe' | 'axes' | 'dagger' | 'daggers' | 'bow' | 'longbow' | 'crossbow' | 'sword' | 'greatsword' | 'mace' | 'scimitar' | 'scimitars' | 'warhammer' | 'drum' | 'banner' | 'halberd';
-interface Spec { horseMelee?: 'sword' | 'scimitar' | 'axe'; /* 궁기병: the blade slung on its back, drawn once the quiver is spent */ body: string; trim: string; helm: Helm; weapon: Weapon; shield?: 'kite' | 'round' | 'tower' | 'spiked' | 'buckler' | 'rect'; cape?: string; gold?: boolean; size: number; horse?: string; barding?: boolean; plume?: string; house?: string;
+interface Spec { crownMark?: boolean; horseMelee?: 'sword' | 'scimitar' | 'axe'; /* 궁기병: the blade slung on its back, drawn once the quiver is spent */ body: string; trim: string; helm: Helm; weapon: Weapon; shield?: 'kite' | 'round' | 'tower' | 'spiked' | 'buckler' | 'rect'; cape?: string; gold?: boolean; size: number; horse?: string; barding?: boolean; plume?: string; house?: string;
   metal?: string; // helm and blade colour, in place of steel (the iron kingdom's blackened iron)
   sash?: string; veil?: string; // 남방: a cloth sash at the waist, a cloth across the face
   tabard?: string; plate?: boolean; // 서방: a surcoat with the kingdom's bar, plate on the shoulders
@@ -35,6 +35,14 @@ interface Spec { horseMelee?: 'sword' | 'scimitar' | 'axe'; /* 궁기병: the bl
 
 // coast: blue, steel helmets, spears and crossbows / mountain: red-brown, beards, axes / forest: green-purple, hoods, bows and knives
 const SPECS: Record<UnitKind, Spec> = {
+  // Black Crown: separate procedural figures, blackened plate, charcoal cloth and muted brass insignia.
+  crownShield: { body:'#35383c', trim:'#22242a', helm:'kettle', weapon:'sword', shield:'tower', cape:'#302f37', size:.80, metal:'#5c6168', plate:true, crownMark:true },
+  crownPike: { body:'#44454a', trim:'#282730', helm:'sallet', weapon:'pike', cape:'#302f37', size:.84, metal:'#777b80', plate:true, crownMark:true },
+  crownCrossbow: { body:'#55565a', trim:'#2e2e35', helm:'kettle', weapon:'crossbow', cape:'#302f37', size:.81, metal:'#66696e', plate:true, crownMark:true },
+  crownMace: { body:'#3b3d44', trim:'#26252b', helm:'great', weapon:'mace', cape:'#3b3030', size:.90, metal:'#686c72', plate:true, crownMark:true },
+  crownHeavy: { body:'#4c4e55', trim:'#22242a', helm:'great', weapon:'sword', shield:'tower', cape:'#28272c', size:.94, metal:'#555960', plate:true, crownMark:true },
+  crownKnight: { body:'#4a4d53', trim:'#2d2930', helm:'crest', weapon:'pike', shield:'kite', cape:'#302f37', size:.86, horse:'#3b3531', barding:true, metal:'#666970', plate:true, plume:'#b79a5c', crownMark:true },
+  crownGuard: { body:'#51545c', trim:'#211f25', helm:'crest', weapon:'spear', shield:'tower', cape:'#242229', size:.98, metal:'#777a80', plate:true, gold:true, plume:'#bca06d', crownMark:true },
   conscript: { body: '#5a77a8', trim: '#3b4f74', helm: 'kettle', weapon: 'spear', shield: 'kite', size: 0.7 },
   spearman: { body: '#4a6fb0', trim: '#2c4577', helm: 'great', weapon: 'spear', cape: '#3d7be0', size: 0.74 },
   pikeman: { body: '#2c4d97', trim: '#1b2f63', helm: 'great', weapon: 'pike', cape: '#1b3c9e', gold: true, size: 0.82 },
@@ -984,6 +992,15 @@ function build(s: Spec) {
     shape(body,new THREE.BoxGeometry(.18,.51,.045),'#8d9196',-.09,.42,.28);
     shape(body,new THREE.BoxGeometry(.18,.51,.045),'#2d4466',.09,.42,.28);
     shape(body,new THREE.BoxGeometry(.1,.16,.05),'#d8dce2',0,.47,.31);
+  }
+  if (s.crownMark) { // a low-relief three-point brass crown on charcoal cloth
+    const brass='#b99b61';
+    shape(body,new THREE.BoxGeometry(.34,.49,.04),'#28262b',0,.42,.28);
+    shape(body,new THREE.BoxGeometry(.23,.035,.05),brass,0,.48,.31);
+    for (const x of [-.084,0,.084]) {
+      shape(body,new THREE.BoxGeometry(.035,x===0?.13:.09,.05),brass,x,.53,.31);
+      shape(body,new THREE.ConeGeometry(.027,.045,4),brass,x,x===0?.61:.59,.31);
+    }
   }
   if (s.tabard) { // 서방: the kingdom's surcoat, one red bar down it
     shape(body, new THREE.BoxGeometry(0.34, 0.55, 0.04), '#2a2b30', 0, 0.42, 0.27);

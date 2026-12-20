@@ -3,6 +3,7 @@ import { BATTLE, FIELDS, type BattleMode, type Field } from './data.ts';
 import { DIRS, TILE, add, dist, fromWorld, key, neighbours, ring, rng, toWorld, type Hex } from './hex.ts';
 
 export interface Tile extends Hex {
+  coastDefense?: 'palisade' | 'stoneWall' | 'tower';
   continental?: boolean; // gentle terrain, no impassable height steps
   h: number; // ground level 0..2
   ramp: number; // -1, or the direction (DIRS index) of the higher neighbour this ramp climbs to
@@ -16,6 +17,7 @@ export interface Tile extends Hex {
 }
 
 export interface Island {
+  coastAssault?: true;
   continental?: boolean; // continuous dry land beyond the tactical grid
   inlandLayout?: InlandLayout;
   northLayout?: 'iceflats' | 'runestones'; // 북방 전용 지형

@@ -42,7 +42,7 @@ export function showRunHistory(root: HTMLElement, store: Storage) {
     root.replaceChildren(button('← 기록 목록',list),el('h2',labels[r.outcome??'abandoned']+' · '+new Date(r.ended!).toLocaleString('ko-KR')));
     if(r.partial)root.append(el('p','기존 저장에서 이어진 원정입니다. 업데이트 이후 기록만 포함됩니다.','sub'));
     const summary=el('div','','rh-facts'); for(const f of facts(r)) summary.append(el('span',f)); root.append(summary);
-    root.append(el('h3','지역'),el('p',Object.entries(r.chapters).map(([c,k])=>c+'장 '+name(REALMS,k)).join(' → ')));
+    root.append(el('h3','지역'),el('p',Object.entries(r.chapters).map(([c,k])=>c+'장 '+(k==='blackCrown'?'검은왕관':name(REALMS,k))).join(' → ')));
     root.append(el('h3','병력 변화'),composition(r.initial));
     const chart=el('div','','rh-chart'), points=[r.initial,...r.nodes.map(n=>n.after)], max=Math.max(1,...points.map(s=>s.count));
     for(const [i,s] of points.entries()) { const bar=el('div','','rh-bar'); bar.style.height=(s.count/max*100)+'%'; bar.setAttribute('aria-label',(i===0?'시작':i+'번째 거점')+' '+s.count+'명'); bar.append(el('span',String(s.count))); chart.append(bar); }

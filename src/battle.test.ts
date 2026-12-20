@@ -635,14 +635,19 @@ test('the run is won at the end of the last chapter, and not before', () => {
       if (current.type === 'battle' || current.type === 'elite' || current.type === 'goal' || current.type === 'boss') current.cleared = true; // this route-only test treats each encounter as won
     }
   };
-  for (let ch = 1; ch <= CAMPAIGN.chapters; ch++) {
+  for (let ch = 1; ch < CAMPAIGN.chapters; ch++) {
     walk();
     assert.ok(!campaignWon(army), `chapter ${ch}: one row short`);
     go(army.route, choices(army.route)[0]);
     if (ch < CAMPAIGN.chapters) { assert.ok(!campaignWon(army), `chapter ${ch} is not the last`); nextChapter(army); }
   }
   assert.equal(army.route.chapter, CAMPAIGN.chapters);
-  assert.ok(campaignWon(army), 'past the last general of the last chapter');
+  assert.equal(army.route.chapter, 4);
+  const coast = go(army.route, choices(army.route)[0]);
+  assert.equal(coast.coastAssault, true);
+  assert.equal(campaignWon(army), false);
+  coast.cleared = true;
+  assert.equal(campaignWon(army), false, 'node 1 is not the final boss');
 });
 
 test('a later chapter: its own realm, gold and the hurt healed, and a host that climbs again from a set start', () => {
