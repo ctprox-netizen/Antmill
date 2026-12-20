@@ -145,6 +145,9 @@ export const HERO_DEFS: HeroDef[] = [
 ];
 
 export const heroDef = (id: number) => HERO_DEFS.find((h) => h.id === id);
+/** The look a hero's figure is drawn by: its own model (from 100 up), not one of the kind's five colours. */
+export const heroLook = (id: number) => 100 + id;
+export const lookColor = (look: number | undefined) => look !== undefined && look >= 100 ? heroDef(look - 100)?.look ?? 0 : look ?? 0;
 /** 시작 장수와 어느 마을에서든 나오는 공용 장수. */
 export const COMMON_HEROES = HERO_DEFS.filter((h) => h.region === null);
 /** 고용 비용: 장마다 오른다 (지역 장수도 같다). */
@@ -182,3 +185,27 @@ export const HERO_FX = {
 } as const satisfies Record<HeroKey, Record<string, number | readonly [number, number]>>;
 /** The value at this merit step: a pair's first value before the step that strengthens it, its second from then on. */
 export const fx = (v: number | readonly [number, number], strong: boolean) => (typeof v === 'number' ? v : v[strong ? 1 : 0]);
+
+/** 장수마다 다른 몸: 바탕 병종의 능력치에 곱하는 체력·공격·이동·공격 간격, 더하는 방어·사거리·회피. 같은 몸을 가진 장수는 없다. */
+export interface HeroBody { hp: number; dmg: number; def: number; speed: number; cooldown: number; range: number; eva: number }
+export const HERO_BODY: Record<HeroKey, HeroBody> = {
+  elin: { hp: 1.05, dmg: 0.95, def: 0, speed: 1.0, cooldown: 1.0, range: 0, eva: 0 },
+  gunter: { hp: 1.2, dmg: 0.9, def: 1, speed: 0.9, cooldown: 1.05, range: 0, eva: 0 },
+  hedwig: { hp: 1.1, dmg: 0.9, def: 0, speed: 0.95, cooldown: 1.0, range: 0, eva: 0 },
+  kasim: { hp: 0.9, dmg: 1.1, def: -1, speed: 1.1, cooldown: 0.9, range: 0, eva: 5 },
+  marcel: { hp: 1.15, dmg: 0.95, def: 1, speed: 0.9, cooldown: 1.1, range: 0, eva: 0 },
+  mira: { hp: 0.95, dmg: 1.1, def: 0, speed: 1.05, cooldown: 0.95, range: 0.2, eva: 0 },
+  oswin: { hp: 1.1, dmg: 0.9, def: 1, speed: 0.9, cooldown: 1.05, range: 0.3, eva: 0 },
+  sigrid: { hp: 1.1, dmg: 1.05, def: 0, speed: 0.95, cooldown: 1.0, range: 0, eva: 0 },
+  urs: { hp: 1.0, dmg: 1.15, def: 0, speed: 0.95, cooldown: 1.1, range: 0.2, eva: 0 },
+  bran: { hp: 1.1, dmg: 1.05, def: 0, speed: 1.0, cooldown: 1.0, range: 0, eva: 0 },
+  ulric: { hp: 0.95, dmg: 1.0, def: 0, speed: 1.1, cooldown: 0.9, range: 0, eva: 5 },
+  barak: { hp: 1.15, dmg: 1.1, def: -1, speed: 1.0, cooldown: 1.05, range: 0, eva: 0 },
+  bern: { hp: 1.0, dmg: 1.15, def: 0, speed: 0.95, cooldown: 1.1, range: 0, eva: 0 },
+  kai: { hp: 1.0, dmg: 1.05, def: 0, speed: 1.0, cooldown: 0.95, range: 0, eva: 5 },
+  rowena: { hp: 0.9, dmg: 1.0, def: 0, speed: 1.0, cooldown: 1.05, range: 1, eva: 0 },
+  laila: { hp: 0.95, dmg: 0.9, def: 0, speed: 1.15, cooldown: 0.9, range: 0, eva: 5 },
+  rothan: { hp: 1.0, dmg: 1.1, def: 0, speed: 1.0, cooldown: 1.0, range: 0.5, eva: 0 },
+  odo: { hp: 1.1, dmg: 1.0, def: 1, speed: 0.9, cooldown: 0.9, range: 0, eva: 0 },
+};
+export const heroBody = (id: number): HeroBody | undefined => { const d = heroDef(id); return d ? HERO_BODY[d.key] : undefined; };

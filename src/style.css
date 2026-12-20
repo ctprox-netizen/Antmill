@@ -41,7 +41,8 @@ button:focus-visible { outline: 3px solid var(--hi); outline-offset: 2px; }
 #end-body { overflow: auto; min-height: 0; }
 #end-body.enter { animation: rise 0.35s ease-out both; }
 /* 등장 애니메이션이 멈춰 내용이 투명하게 남지 않도록, 끝날 시간 뒤에는 최종 상태로 고정 */
-#end-body.settled, #end-body.settled *:not(.taken) { animation: none !important; }
+/* the page's entrance is over: nothing of it may hang half-faded. The chest, its burst and the card it gives up play on (they start later, on a tap) */
+#end-body.settled, #end-body.settled *:not(.taken):not(.loot-box):not(.burst):not(.relic.revealed) { animation: none !important; }
 #end.sheet { max-width: 440px; text-align: center; }
 #end footer { justify-content: center; }
 #end .found, #end .loot { margin: 0 auto; }
@@ -1459,7 +1460,7 @@ svg.ic { width: 1.2em; height: 1.2em; vertical-align: -0.24em; margin-right: .3e
 .route > svg > path { stroke:#e0c48b; stroke-width:3.2; stroke-dasharray:4 5; opacity:.9; }
 .route > svg > path.walked { stroke:#fff0a0; stroke-width:5; opacity:1; }
 .route > svg > path.ahead { stroke:#fff0a0; stroke-width:4.5; opacity:1; }
-.map-legend { display:flex; align-items:center; gap:6px; flex-wrap:nowrap; overflow-x:auto; scrollbar-width:thin; padding:5px 8px; min-height:34px; box-sizing:border-box; }
+.map-legend { display:flex; align-items:center; gap:6px; flex-wrap:nowrap; overflow-x:auto; --scroll-size:8px; padding:5px 8px; min-height:34px; box-sizing:border-box; }
 .legend-chip { display:inline-flex; align-items:center; gap:4px; flex:0 0 auto; padding:3px 7px; border-radius:6px; border:1px solid rgba(225,198,145,.48); background:rgba(35,27,18,.76); color:#f3e4c3; font:700 11px/1.2 system-ui,sans-serif; white-space:nowrap; }
 .legend-chip i { width:8px; height:8px; border-radius:2px; background:#a78b61; box-shadow:0 0 0 1px #20170f; }
 .legend-chip small { color:#ffe09a; font-size:10px; }
@@ -2815,8 +2816,8 @@ button { font-weight: 600; letter-spacing: -0.02em; }
     background:rgba(25,19,14,.78);
     box-shadow:0 8px 24px rgba(0,0,0,.32),inset 0 1px 0 rgba(255,235,190,.08);
     overflow-x:auto; overflow-y:visible;
-    scrollbar-width:thin;
-    scrollbar-color:rgba(218,178,103,.55) transparent;
+    --scroll-size:8px;
+    
   }
   .cards .uc { flex:0 0 96px; width:96px; min-height:116px; padding:8px 7px 9px; border-radius:11px; }
   .cards .uc img { width:66px; height:66px; margin-top:-22px; }
@@ -6954,7 +6955,7 @@ body > #update-status:not(:empty) {
     overflow-x: auto;
     overflow-y: hidden;
     padding: 1px 1px 4px;
-    scrollbar-width: thin;
+    --scroll-size: 8px;
     -webkit-overflow-scrolling: touch;
   }
   #setup .gear-shelf-item {
@@ -7538,12 +7539,6 @@ img { -webkit-user-drag:none; user-select:none; }
 #isle .isle-pic { display: inline-block; height: 1.5em; width: 1.5em; object-fit: contain; vertical-align: -0.38em; margin: 0 6px 0 -4px; filter: drop-shadow(0 1px 1px rgba(0,0,0,.6)); }
 #isle .isle-pic[hidden] { display: none; }
 
-/* 여관: heroes for hire under the soldiers' board */
-#village .hire-row.tavern { border-top: 1px dashed #8a6a3a88; padding-top: 5px; }
-#village .tavern-head { background: linear-gradient(180deg, #5a3a1c, #2e1e0e); border-color: #c99a4a; }
-#village .tavern-empty { grid-column: 2 / -1; align-self: center; margin: 0; color: #cbb68e; font-size: 13px; }
-#village .hero-hire { grid-column: span 2; border-color: #e2bd69; }
-#village .hero-hire .hire-tier b { color: #ffe2a0; }
 .hero-hire-dialog { max-width: min(560px, 94vw); max-height: 88vh; overflow: auto; text-align: left; }
 .hero-hire-top { display: flex; gap: 10px; align-items: center; }
 .hero-hire-top img { width: 72px; height: 72px; border-radius: 8px; background: #0003; }
@@ -7561,3 +7556,101 @@ img { -webkit-user-drag:none; user-select:none; }
 .hero-chip .sk i { position: absolute; inset: 0 auto 0 0; background: linear-gradient(90deg, #5a6f9a, #8fb0e8); }
 .hero-chip .sk.ready i { background: linear-gradient(90deg, #c9973a, #f7d98f); }
 .hero-chip .sk em { position: relative; display: block; padding: 0 5px; font-size: 10px; line-height: 13px; font-style: normal; color: #fff; text-shadow: 0 1px 2px #000; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+/* 진형 그림: laid out as a block in its slot, not on a text line (the line's alignment pushed it up past the slot's top and cut it off) */
+.uc .fi > .form-pic, #form-menu button > b > .form-pic { display: block; height: 100%; width: auto; aspect-ratio: 1; margin: 0 auto; }
+#hud #form-bar .uc .fi { height: 38px; margin-top: -4px; }
+/* 마을: the gear stall above, the inn below, in one column at the right of the hiring board */
+#village .village-side { flex: 0 0 clamp(132px, 19%, 230px); display: flex; flex-direction: column; gap: 6px; min-height: 0; }
+#village .village-side > .stall { flex: 1 1 0; min-height: 0; }
+[data-ui="wood"] #village .village-side > .stall { flex-basis: 0; }
+[data-ui="wood"] #village .stall.inn { border-image-source: url('/assets/ui/zv-inn.webp'); }
+#village .stall.inn h3 small { font: 700 11px 'Noto Sans KR', sans-serif; color: #d9c08a; }
+#village .stall-item .hero-icon { background-size: 118% 118%, cover; background-position: 50% 22%, center; }
+#village .stall-item.hero-stay.poor { opacity: .6; }
+/* 도감 장수: a gallery of faces; a tap opens the hero's page */
+.hero-gallery-h { margin: 10px 4px 6px; font: 800 14px 'Nanum Myeongjo', 'Noto Serif KR', serif; color: #f6d88e; }
+.hero-gallery-h:first-child { margin-top: 2px; }
+.hero-gallery { display: grid; grid-template-columns: repeat(auto-fill, minmax(104px, 1fr)); gap: 8px; }
+.hero-card-c { display: grid; justify-items: center; gap: 2px; padding: 6px 4px 8px; border-radius: 9px; border: 1px solid #8a6a3a; background: radial-gradient(circle at 50% 38%, #5a4328, #24170c 78%); color: #f7e6bf; cursor: pointer; transition: transform .12s, border-color .12s; }
+.hero-card-c:hover, .hero-card-c:focus-visible { transform: translateY(-2px); border-color: #f2c766; }
+.hero-card-c img { width: 92px; height: 92px; object-fit: contain; }
+.hero-card-c b { font-size: 14px; }
+.game-confirm-dialog.hero-page { width: min(620px, 94vw); max-width: min(620px, 94vw); max-height: 90vh; overflow: auto; text-align: left; }
+.hero-page-top { display: flex; gap: 14px; align-items: center; }
+.hero-page-top img { width: 140px; height: 140px; flex: 0 0 140px; border-radius: 10px; background: radial-gradient(circle at 50% 40%, #5d4a32, #1d140b); }
+.hero-page-top h2 { margin: 0 0 2px; }
+.hero-page-top p { margin: 2px 0; }
+.hero-page .bio { margin: 10px 0; padding: 0; font-size: 13.5px; line-height: 1.6; color: #e8dcc0; }
+.hero-page .perk { font-size: 13px; line-height: 1.45; margin: 6px 0; }
+.game-confirm-dialog.hero-page p { max-width: none; }
+/* 전투 오른쪽 위: 퇴각·설정·일시정지만, 모두 같은 크기. 소리는 설정에, 단축키는 설정과 ? 키에, 시점 돌리기는 Q·E (터치 화면만 버튼) */
+#hud #mute, #hud #keyboard-help { display: none !important; }
+@media (pointer: fine) { #hud #rot-l, #hud #rot-r { display: none; } }
+#hud .top #retreat-flag { flex: 0 0 auto; }
+#hud .top .coin { flex: 0 0 auto; }
+@media (min-width: 900px) and (pointer: fine) { #hud .top .coin { width: 48px; height: 48px; } }
+#settings .keys-only { display: none; }
+@media (pointer: fine) { #settings h2.keys-only { display: block; } #settings .developer-setting.keys-only { display: flex; } }
+/* 확인창 버튼: the same painted wooden plaques as the village's, the one to go ahead lit */
+[data-ui="wood"] .game-confirm-actions button { border: 0; border-radius: 0; box-shadow: none; background: none; border-image: url('/assets/ui/zv-btn.webp') 20 36 fill / 10px 18px stretch; color: #f6e6c0; text-shadow: 0 1px 2px #000; font-weight: 800; }
+[data-ui="wood"] .game-confirm-actions button.primary, [data-ui="wood"] .game-confirm-actions .game-confirm-accept, [data-ui="wood"] .game-confirm-actions button:hover { border-image-source: url('/assets/ui/zv-btn-hi.webp'); color: #3a2410; text-shadow: none; }
+[data-ui="wood"] .game-confirm-actions button:disabled { filter: grayscale(.6) brightness(.8); }
+/* 확인창 틀: the retreat sheet's painted frame, not a plain rounded box */
+[data-ui="wood"] .game-confirm-dialog { border: 0; border-radius: 0; box-shadow: none; background: none; border-image: url('/assets/ui/zr-panel.webp') 70 fill / 30px stretch; padding: 30px 30px 26px; filter: drop-shadow(0 12px 30px rgba(0,0,0,.6)); }
+@media (max-height: 480px) { [data-ui="wood"] .game-confirm-dialog { border-image-width: 20px; padding: 18px 20px 14px; } }
+/* 결과창: the fight's gains as pictures, between the prize tiles and the lines */
+#end .gains { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; margin: 2px 0 6px; }
+#end .gain { position: relative; display: grid; justify-items: center; gap: 2px; width: 74px; padding: 5px 3px 4px; border-radius: 8px; border: 1px solid #8a6a3a; background: radial-gradient(circle at 50% 38%, #5a4328, #24170c 78%); color: #f7e6bf; animation: gain-in .35s ease-out both; }
+#end .gain img, #end .gain .equipment-icon { width: 52px; height: 52px; object-fit: contain; border-radius: 6px; }
+#end .gain .equipment-icon { display: block; background-position: center; background-size: 84% 84%, cover; background-repeat: no-repeat; }
+#end .gain small { font-size: 11px; font-weight: 800; line-height: 1.15; text-align: center; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
+#end .gain i { position: absolute; top: 3px; right: 3px; min-width: 18px; padding: 0 4px; border-radius: 9px; font: 900 11px/18px sans-serif; font-style: normal; text-align: center; color: #3a220a; background: #f2c766; box-shadow: 0 1px 2px #0008; }
+#end .gain.promo { border-color: #7fc06a; } #end .gain.promo i { background: #9be07a; }
+#end .gain.star { border-color: #f2c766; }
+#end .gain.gear.tier-2 { border-color: #6fa0d8; } #end .gain.gear.tier-3 { border-color: #b77fe0; } #end .gain.gear.tier-4 { border-color: #ffcf5a; }
+#end .gain.join { border-color: #d8b06a; }
+@keyframes gain-in { from { transform: scale(.7); opacity: 0; } to { transform: none; opacity: 1; } }
+@media (max-height: 480px) { #end .gain { width: 60px; } #end .gain img, #end .gain .equipment-icon { width: 40px; height: 40px; } }
+/* 부대 편성: the relics the army carries, below the gear shelf */
+#setup .gear-shelf .gear-shelf-list { flex: 1 1 0; }
+#setup .gear-shelf .shelf-relics-h { padding-top: 6px; border-top: 1px solid #b9955a44; }
+#setup .gear-shelf .shelf-relics { flex: 0 1 auto; max-height: 40%; overflow-y: auto; display: grid; grid-template-columns: repeat(auto-fill, minmax(36px, 1fr)); gap: 5px; scrollbar-width: none; }
+#setup .gear-shelf .shelf-relics .mini { width: 36px; height: 36px; display: grid; place-items: center; border-radius: 8px; background: radial-gradient(circle at 50% 40%, #5d4a32, #1d140b); border: 1px solid #8a6a3e; cursor: help; }
+#setup .gear-shelf .shelf-relics .mini.t2 { border-color: #6fa0d8; } #setup .gear-shelf .shelf-relics .mini.t3 { border-color: #ffcf5a; }
+#setup .gear-shelf .shelf-relics .mini svg { width: 86%; height: 86%; }
+#setup .gear-shelf .shelf-relics .gear-empty { grid-column: 1 / -1; }
+/* 그림 아이콘: 확인창 문장, 전투 명령 카드, 지도 좁은 화면 버튼, 호송 목적지 */
+.game-confirm-crest.has-art .crest-art { display: none; }
+[data-ui="wood"] .game-confirm-crest.has-art { width: 64px; height: 64px; border: 0; background: none; box-shadow: none; filter: drop-shadow(0 3px 5px rgba(0,0,0,.55)); }
+[data-ui="wood"] .game-confirm-crest.has-art .crest-art { display: block; width: 100%; height: 100%; object-fit: contain; }
+[data-ui="wood"] .game-confirm-crest.has-art .crest-glyph { display: none; }
+.uc .fi > .cmd-pic { display: block; height: 100%; width: auto; aspect-ratio: 1; margin: 0 auto; filter: drop-shadow(0 1px 2px rgba(0,0,0,.6)); }
+#hud #stance .uc .fi:has(.cmd-pic) { height: 30px; }
+@media (max-height: 400px) { #hud #stance .uc .fi:has(.cmd-pic) { height: 22px; } }
+[data-ui="wood"] #hud #escort-focus { background-image: url('/assets/ui/i-escort.webp'); }
+@media (max-width: 620px) {
+  #map #squads-btn::before, #map .map-dock > #map-settings::before, #map .map-dock > #map-give-up::before { content: ""; display: block; width: 30px; height: 30px; margin: 0 auto; background: center / contain no-repeat; font-size: 0; }
+  #map #squads-btn::before { background-image: url('/assets/ui/i-squads.webp'); }
+  #map .map-dock > #map-settings::before { background-image: url('/assets/ui/i-cog.webp'); }
+  #map .map-dock > #map-give-up::before { background-image: url('/assets/ui/i-flag.webp'); }
+}
+
+/* ---------- 스크롤 막대: 게임 전체에 놋쇠 손잡이와 어두운 나무 홈 ----------
+   그림으로 바꿀 때는 아래 두 변수만 고치면 된다, 예:
+   --scroll-thumb-art: url('/assets/ui/scroll-thumb.webp') center / 100% 100% no-repeat;
+   --scroll-track-art: url('/assets/ui/scroll-track.webp') center / 100% 100% no-repeat; */
+:root {
+  --scroll-size: 12px;
+  --scroll-thumb-art: linear-gradient(90deg, #5a3c16 0%, #b58a3e 22%, #f0cf7a 48%, #c99a4a 70%, #5a3c16 100%);
+  --scroll-thumb-art-hi: linear-gradient(90deg, #6b4a1c 0%, #d4a548 22%, #ffe39a 48%, #e0b45a 70%, #6b4a1c 100%);
+  --scroll-track-art: linear-gradient(90deg, #120b06 0%, #2e1f12 50%, #120b06 100%);
+}
+::-webkit-scrollbar { width: var(--scroll-size); height: var(--scroll-size); }
+::-webkit-scrollbar-track { background: var(--scroll-track-art); border-radius: 7px; box-shadow: inset 0 0 0 1px #6b4f2a, inset 0 2px 4px rgba(0,0,0,.7); }
+::-webkit-scrollbar-thumb { background: var(--scroll-thumb-art); border-radius: 7px; border: 2px solid transparent; background-clip: padding-box; box-shadow: inset 0 0 0 1px rgba(60,36,12,.9), inset 0 1px 0 rgba(255,240,190,.5); min-height: 36px; }
+::-webkit-scrollbar-thumb:horizontal { background-image: linear-gradient(180deg, #5a3c16 0%, #b58a3e 22%, #f0cf7a 48%, #c99a4a 70%, #5a3c16 100%); min-width: 36px; }
+::-webkit-scrollbar-thumb:hover { background: var(--scroll-thumb-art-hi); background-clip: padding-box; }
+::-webkit-scrollbar-button { display: none; width: 0; height: 0; }
+::-webkit-scrollbar-corner { background: transparent; }
+/* Firefox draws only colours */
+@supports not selector(::-webkit-scrollbar) { * { scrollbar-color: #c99a4a #1e140b; } }
