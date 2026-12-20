@@ -192,7 +192,7 @@ export interface Battle {
   foeMight: number; // later chapters: every foe hits and lasts this much more
   boss: boolean;
   elite: boolean; // more of the dead, a tier higher: they hold a prisoner
-  bands?: Record<number, { formed: boolean; leader: number; dir: number; until: number; held: number }>; // 북방: each wave's square, while it holds
+  bands?: Record<number, { formed: boolean; leader: number; dir: number; until: number; held: number; ids?: number[]; volleyAt?: number; screen?: boolean; signal?: boolean; routed?: boolean }>; // 북방: each wave's square, while it holds; ids: who stood in it (백십자 morale); volleyAt: 사막 일제 투척; screen: 푸른늑대 위장 후퇴; signal: 황금사자 기사 선돌격
   captain: number; // an elite band's leader: its place in the last wave, or -1
   waves: UnitKind[][];
   tiers: number[][]; // the tier of each in waves
@@ -900,7 +900,76 @@ function formBand(b: Battle, wave: number, men: Unit[], dir: number, preserveSpa
   const entry=guide.entryAt??guide.landAt;
   if(entry!==undefined&&!preserveSpawn)stageRear(b,men,b.island.graves[entry],dir,slots);
   const ashore=Math.max(...men.map(u=>u.rising));
-  (b.bands??={})[wave]={formed:true,leader:guide.id,dir,until:b.t+ashore+(b.boss?RAID.bossHoldMax:RAID.holdMax),held:0};
+  (b.bands??={})[wave]={formed:true,leader:guide.id,dir,until:b.t+ashore+(b.boss?RAID.bossHoldMax:RAID.holdMax),held:0,ids:men.map(u=>u.id)};
+}
+
+/** 세력별 진격 방식, before the square's ordinary rules. True: this band's turn is decided here (it may have broken).
+ *  사막 연맹: in throwing range the javelins all fly at once, then the whole band charges a moment later.
+ *  푸른늑대: on sighting the living the horse archers ride out to harry them while the rest halt; the main body
+ *    falls on whoever chases close (or charges once it has waited its time), its lancers first.
+ *  황금사자: in sight the knights are sounded out ahead of the foot, which keep their square. */
+function bandTactic(b: Battle, wave: number, band: NonNullable<Battle['bands']>[number], men: Unit[], ashore: Unit[]): boolean | 'march' {
+  const living = b.units.filter((a) => alive(a) && a.side === 'ally' && a.rising <= 0);
+  const nearest = (o: Unit) => living.reduce((m, a) => Math.min(m, d2(a, o)), Infinity);
+  if (ashore.length < men.length || !living.length) return false;
+  if (b.realm === 'south') {
+    const throwers = men.filter((o) => UNITS[o.kind].ammo !== undefined && (o.ammo ?? 0) > 0);
+    if (!throwers.length) return false;
+    if (band.volleyAt === undefined) {
+      if (!throwers.some((o) => living.some((a) => inReach(o, a, b) && shooting(o, a)))) {
+        if (men.some((o) => nearest(o) <= RAID.volleyClose) || b.t >= band.until) { breakBand(b, wave); return true; } // caught too close to throw first, or waited its time
+        return 'march'; // keep the square on till the javelins can reach
+      }
+      band.volleyAt = b.t;
+      for (const o of throwers) { // 일제 투척: every javelin in the band, at once
+        const t = living.filter((a) => inReach(o, a, b) && shooting(o, a)).sort((a, c) => d2(o, a) - d2(o, c))[0];
+        if (t) { o.cd = 0; strike(b, o, t); }
+      }
+      return true;
+    }
+    if (b.t - band.volleyAt >= RAID.volleyCharge) { breakBand(b, wave); return true; }
+    for (const o of men) o.foe = null; // the javelins in the air: the band stands a breath before it runs in
+    return true;
+  }
+  if (b.realm === 'wolf') {
+    const archers = men.filter((o) => UNITS[o.kind].mounted && UNITS[o.kind].ranged);
+    if (!band.screen) {
+      if (!men.some((o) => nearest(o) <= RAID.screenSight)) return false;
+      band.screen = true;
+      for (const o of archers) { o.band = undefined; o.pace = undefined; } // the screen rides out on its own
+      b.events.push({ type: 'warcry', id: band.leader });
+      if (archers.length === men.length) { band.formed = false; return true; }
+    }
+    const main = men.filter((o) => o.band === wave);
+    if (main.some((o) => nearest(o) <= RAID.ambush) || b.t >= band.until) { breakBand(b, wave); return true; } // they came after the archers: the trap shuts
+    for (const o of main) { o.foe = null; o.pace = undefined; if (o.id === band.leader) o.facing = band.dir; } // the main body waits where it stood
+    return true;
+  }
+  if (b.realm === 'lion' && !band.signal) {
+    const knights = men.filter((o) => UNITS[o.kind].mounted && UNITS[o.kind].charge && o.id !== band.leader);
+    if (!knights.length || !men.some((o) => nearest(o) <= RAID.knightSignal)) return false;
+    band.signal = true;
+    for (const o of knights) { o.band = undefined; o.pace = undefined; } // 기사 선돌격: sounded out ahead; the foot keep their square
+    b.events.push({ type: 'warcry', id: knights[0].id });
+    return false;
+  }
+  return false;
+}
+
+/** 백십자 용병: a sellsword company that has lost three in ten of its men has earned its pay; half of those still
+ *  standing (never its captain or leader) turn for home. Checked each step for every square that took the field. */
+function mercenaryMorale(b: Battle) {
+  if (b.realm !== 'white' || b.boss || !b.bands) return;
+  for (const band of Object.values(b.bands)) {
+    if (band.routed || !band.ids || band.ids.length < 4) continue;
+    const men = band.ids.map((id) => b.units.find((u) => u.id === id)).filter((u): u is Unit => !!u);
+    const down = men.filter((u) => u.fallen && !u.fled).length;
+    if (down < band.ids.length * RAID.mercBreak) continue;
+    band.routed = true;
+    const standing = men.filter((u) => alive(u) && !u.gen && !u.captain && !u.leader && !u.flee).sort((a, c) => a.hp / a.maxHp - c.hp / c.maxHp);
+    for (const u of standing.slice(0, Math.floor(standing.length / 2))) { u.flee = true; u.band = undefined; u.target = null; }
+    if (standing.length >= 2) b.events.push({ type: 'counter', id: standing[0].id, word: '퇴각!' });
+  }
 }
 
 /** The square breaks: every man of it charges, the leader crying it. */
@@ -923,7 +992,10 @@ function bandMarch(b: Battle, u: Unit, dt: number): boolean {
   const ashore = men.filter((o) => o.rising <= 0);
   const disciplined = b.realm === 'west' || b.realm === 'white' || b.realm === 'lion';
   const reach = b.boss ? RAID.bossChargeRange : RAID.chargeRange; // 족장의 군세: the square holds till the living are nearly at its shields
-  if (!leader || ((b.realm === 'white' || b.realm === 'lion') && b.t > band.until + 15) || (!disciplined && (b.t >= band.until || ashore.some((o) => b.units.some((a) => alive(a) && a.side === 'ally' && d2(a, o) <= reach))))) { breakBand(b, u.band!); return false; }
+  const tactic = leader && !b.boss ? bandTactic(b, u.band!, band, men, ashore) : false; // 세력별 진격 방식
+  if (tactic === true) return u.band !== undefined;
+  if (tactic !== 'march' && (!leader || ((b.realm === 'white' || b.realm === 'lion') && b.t > band.until + 15) || (!disciplined && (b.t >= band.until || ashore.some((o) => b.units.some((a) => alive(a) && a.side === 'ally' && d2(a, o) <= reach)))))) { breakBand(b, u.band!); return false; }
+  if (!leader) return false;
   // Iron Kingdom: detection and elapsed time do not break ranks. A member may attack
   // from its formation only when it can actually strike; strike() releases that band.
   if (disciplined && u.cd <= 0) {
@@ -1782,6 +1854,7 @@ export function step(b: Battle, dt: number) {
   waves(b);
   if (b.prisonersCalled) prisonerStep(b);
   sellswordStep(b);
+  mercenaryMorale(b);
   runQueues(b);
   goalStep(b);
   if (b.mode) modeStep(b);

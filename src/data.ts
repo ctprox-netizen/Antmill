@@ -748,6 +748,8 @@ export const RAID = {
   // 진형: ashore, a band forms a square (melee in front, shooters behind, gap apart) and marches on at its slowest man's pace;
   // the living within chargeRange of any of them, or a blow taken, and the band breaks into a charge
   chargeRange: 6, gap: 0.85, leadPace: 0.85, catchUp: 1.2, straggle: 1.1,
+  // 세력별 진격: 사막 일제 투척 후 돌격까지, 푸른늑대 궁기병 출격 거리·주력 매복 거리, 황금사자 기사 선돌격 거리, 백십자 퇴각 손실
+  volleyCharge: 0.6, volleyClose: 2.5, screenSight: 11, ambush: 4.5, knightSignal: 9, mercBreak: 0.3,
   wait: 1.5, // the most the leader stands for stragglers at a time (one that cannot reach its place is left to follow)
   holdMax: 25, // seconds ashore before a square charges whatever it has met
   bossChargeRange: 2.6, bossHoldMax: 70, // 족장의 군세 (2장 보스): squares keep rank till the living are this close, arrows do not break them

@@ -1980,3 +1980,22 @@ test('명령 예약: a queued order waits till the one before is done, then the 
   clearQueue(b, ids);
   assert.ok(us.every((u) => !u.queue?.length), 'an order given now drops what was waiting');
 });
+
+test('each realm comes on its own way: desert volley, steppe screen, royal knights first, sellswords that break', async () => {
+  const { makeContinentalBattlefield } = await import('./island.ts');
+  const seen = { south: 'volleyAt', wolf: 'screen', lion: 'signal', white: 'routed' } as const;
+  for (const realm of Object.keys(seen) as (keyof typeof seen)[]) {
+    let hit = false;
+    for (let seed = 1; seed <= 6 && !hit; seed++) {
+      const army = newArmy(2, ['conscript', 'spearman', 'crossbow', 'conscript', 'spearman', 'crossbow', 'conscript', 'hunter'], seed);
+      army.route.realm = realm; army.route.chapter = 2;
+      const b = startBattle(makeContinentalBattlefield(seed, 'plain', undefined, false, realm), army, seed);
+      b.hunt = true;
+      for (let i = 0; i < 20 * 120 && b.phase !== 'over'; i++) step(b, 0.05);
+      hit = Object.values(b.bands ?? {}).some((band) => band[seen[realm]] !== undefined && band[seen[realm]] !== false);
+      assert.equal(b.phase, 'over', `${realm}/${seed} the fight ends`);
+      if (realm === 'white' && hit) assert.ok(b.units.some((u) => u.fled), 'sellswords left the field');
+    }
+    assert.ok(hit, realm + ' tactic used');
+  }
+});
