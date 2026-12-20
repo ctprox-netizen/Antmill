@@ -1516,13 +1516,14 @@ const fieldName = (f: Field) => realmNow().fields?.[f] ?? FIELDS[f].name;
 const goalName = (g: GoalKind) => realmNow().goals?.[g]?.name ?? GOALS[g].name;
 const goalNote = (g: GoalKind) => realmNow().goals?.[g]?.note ?? GOALS[g].note;
 /** Road meetings that have their own picture (assets/ui/ev-<id>.webp); the rest draw a plain scene. */
-const ART_READY = new Set<string>(['armory', 'refugees', 'chapel', 'wreck', 'burnt', 'captive', 'ice', 'whalers', 'abbey', 'storm', 'trader', 'whitePass', 'whiteDeserters', 'whiteSmith', 'lionManor', 'lionLevy', 'lionKnights']);
+const ART_READY = new Set<string>(['armory', 'refugees', 'chapel', 'wreck', 'burnt', 'captive', 'ice', 'whalers', 'abbey', 'storm', 'trader', 'whitePass', 'whiteDeserters', 'whiteSmith', 'lionManor', 'lionLevy', 'lionKnights', 'wolfNomads', 'wolfCaravan', 'wolfHorses']);
 // a later realm's own pictures (snowbound north, desert south, grey west); a picture it lacks yet falls back as listed, else to the first chapter's
 const REALM_ART: Partial<Record<Realm, Record<string, string>>> = {
   north: { 'village-coast': '-north', 'village-mountain': '-north', 'village-forest': '-north', 'camp-night': '-north', 'trader-stall': '-north' },
   south: { 'village-coast': 'village-forest-south', 'village-mountain': '-south', 'village-forest': '-south', 'camp-night': '-south', 'trader-stall': '-south' },
   white: { 'village-coast': 'village-white', 'village-mountain': 'village-white', 'village-forest': 'village-white', 'camp-night': '-white', 'trader-stall': '-white' }, // 백십자: 알프스 산간 마을·야영·행상인
   lion: { 'village-coast': 'village-lion', 'village-mountain': 'village-lion', 'village-forest': 'village-lion', 'camp-night': '-lion', 'trader-stall': '-lion' }, // 황금사자: 왕령 농경 마을·야영·행상인
+  wolf: { 'village-coast': 'village-wolf', 'village-mountain': 'village-wolf', 'village-forest': 'village-wolf', 'camp-night': '-wolf', 'trader-stall': '-wolf' }, // 푸른늑대: 목책 유목 마을·초원 야영·대상 천막
   west: { 'village-coast': '-west', 'village-mountain': 'village-coast-west', 'village-forest': '-west', 'camp-night': '-west', 'trader-stall': '-west' },
 };
 const realmArt = (base: string) => { const v = REALM_ART[realmOf(army.route)]?.[base] ?? ''; return v.startsWith('-') || !v ? base + v : v; };
