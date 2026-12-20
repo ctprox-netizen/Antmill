@@ -4012,19 +4012,9 @@ function positionVirtualCursor() {
   const [hotX, hotY] = CURSOR_HOTSPOTS[gameCursor ?? 'hourglass'];
   vcursor.style.transform = `translate(${vc.x - hotX}px, ${vc.y - hotY}px)`;
 }
-// Chromium and WebView2 drop a custom cursor whose picture would reach past the page's edge and show the system arrow
-// in its place (at the bottom and right, a strip as tall as the picture times the display scale). There the game hides
-// the system pointer and draws its own cursor at the mouse.
-const CURSOR_PX = 48; // the 32px picture, with room for an enlarged Windows pointer
+// 화면 가장자리에서는 브라우저가 커서 그림을 그리지 않아 시스템 기본 커서가 보인다. 가짜 커서는 반응이 늦어 쓰지 않는다.
 let softCursor = false;
-function edgeCursor() {
-  if (locked()) return;
-  const [hx, hy] = CURSOR_HOTSPOTS[gameCursor ?? 'iron-arrow'];
-  const x = mouse.x - hx, y = mouse.y - hy;
-  const out = mouse.in && !coarse && (x < 0 || y < 0 || x + CURSOR_PX > innerWidth || y + CURSOR_PX > innerHeight);
-  if (out !== softCursor) { softCursor = out; document.documentElement.toggleAttribute('data-soft-cursor', out); vcursor.hidden = !out; }
-  if (out) vcursor.style.transform = `translate(${x}px, ${y}px)`;
-}
+function edgeCursor() {}
 function setGameCursor(cursor: GameCursor) {
   if (gameCursor === cursor) return;
   gameCursor = cursor;

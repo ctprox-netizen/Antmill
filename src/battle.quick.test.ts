@@ -142,7 +142,8 @@ test('inland waves walk on real ground in formation rather than aboard ships', (
   assert.ok(foes.every(u=>u.landAt===undefined && u.rising>0 && u.entryWalk && u.entryAt!==undefined && u.band!==undefined),realm);
   assert.ok(!b.events.some(e=>e.type==='land'));
   const start=foes.map(u=>({x:u.x,z:u.z,goal:{...u.entryWalk!}}));
-  for(let i=0;i<29;i++)step(b,.05);
+  const walkIn=Math.max(...foes.map(u=>u.rising)); // 3장 세력은 더 긴 행군으로 들어온다
+  for(let i=0;i<Math.ceil(walkIn/.05)+1;i++)step(b,.05);
   foes.forEach((u,i)=>{
    assert.ok(Math.hypot(u.x-start[i].x,u.z-start[i].z)>1,realm+' walks');
    assert.ok(Math.hypot(u.x-start[i].goal.x,u.z-start[i].goal.z)<.4,realm+' reaches entry');

@@ -347,6 +347,10 @@ export class Sound {
   fallAlly() { if (this.ready('fall', 0.1)) this.hiss(0.3, 250, 0.7, 0.3, 'lowpass', 90); }
   rise() { if (this.ready('rise', 0.4)) this.hiss(0.6, 200, 0.5, 0.2, 'lowpass', 600); }
   drum() { if (this.ready('drum', 1)) for (let i = 0; i < 3; i++) this.tone('sine', 90, 45, 0.35, 0.5, i * 0.42); }
+  /** 황금사자: a bright fanfare as the knights ride in */
+  trumpet() { if (this.ready('trumpet', 4)) [[392, 0], [523, 0.22], [659, 0.44], [784, 0.66]].forEach(([f, t]) => { this.tone('square', f, f, t === 0.66 ? 0.7 : 0.2, 0.05, t); this.tone('sawtooth', f * 2, f * 2, t === 0.66 ? 0.7 : 0.2, 0.015, t); }); }
+  /** 백십자: the marching drums, a steady double beat */
+  marchDrum() { if (this.ready('march', 4)) for (let i = 0; i < 6; i++) this.tone('sine', i % 2 ? 70 : 95, 45, 0.25, i % 2 ? 0.35 : 0.5, i * 0.36); }
   horn() { if (this.ready('horn', 1)) { this.tone('sawtooth', 110, 104, 1.6, 0.16, 0, 1.5); this.tone('sawtooth', 165, 156, 1.6, 0.08, 0.02, 1.5); } }
   sweep() { if (this.ready('sweep', 0.3)) { this.hiss(0.45, 700, 1, 0.5, 'bandpass', 150); this.tone('triangle', 120, 50, 0.3, 0.3, 0.1); } }
   windup() { if (this.ready('windup', 0.3)) this.hiss(0.8, 200, 2, 0.12, 'bandpass', 900); }
@@ -393,7 +397,8 @@ export class Sound {
       case 'shoot': this.shoot(!!u && XBOWS.has(u.kind), u ? weaponOf(u.kind) : ''); break;
       case 'hit': this.hit(e.dmg >= 20 && !e.ranged); break;
       case 'fall': if (u?.side === 'enemy') this.bones(); else this.fallAlly(); break;
-      case 'rise': if (u?.landAt === undefined) this.rise(); break; // 상륙: no earth hissing loose
+      case 'rise': if (u?.landAt !== undefined) break; // 상륙: no earth hissing loose
+        if (u?.entryAt !== undefined && b.realm === 'white') this.marchDrum(); else if (u?.entryAt !== undefined && b.realm === 'lion') this.trumpet(); else if (u?.entryAt !== undefined && b.realm === 'wolf') this.gallop(); else this.rise(); break; // 3장: each host's own entrance
       case 'land': if (e.sail > 0) this.horn(); break; // a boat's horn as it comes in
       case 'warcry': this.cry(); break; // a square breaks into a charge
       case 'perk': case 'heroSkill': case 'relic': this.perk(); break;

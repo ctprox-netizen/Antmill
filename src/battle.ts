@@ -2,6 +2,7 @@
 // tiles only decide where you can walk (cliffs need a ramp) and how high you stand.
 import { MACE_KINDS, inlandRealm, FOE_TREES, TACTICS, foeGrowth, growthStep, JARL, BOSS_KITS, bossKit, FOE_KIT, FLANK, PATH, fieldMix, RAID, REALMS, MASS, BATTLE, COUNTERS, CAMPAIGN, CAPTAIN, ELITES, FIELDS, FOES, FORM, GENERAL, GOAL, HUTS, MODE, MODES,  PRISONER, CONTRACT, type BattleMode, type Formation, type GoalKind, MASTERY, MELEE, PERKS, ROUTE, UNITS, WAVES, DIRECT_FIRE, foeTier, foeTiers, foeTierOf, stageMight, treeTier, foeLine, foeAt, foePower, wavesFor, type EliteKind, type Field, type Perk, type Realm, type RelicId, type UnitKind, type UnitStats, RELIC_DROP, PROMOTIONS } from './data.ts';
 import { DIRS, TILE, dist, fromWorld, key, neighbours, rng, toWorld } from './hex.ts';
+import { shipSpot } from './ground.ts';
 import { makeContinentalBattlefield, linked, propAt, steps, walk, type Island, type Tile } from './island.ts';
 import { heroPower, meritOf, PRISONERS, type Army, type BattleResult } from './army.ts';
 import { HERO_DEFS, HERO_FX, fx, heroBody, heroDef, type HeroBody, type HeroDef, type HeroKey } from './heroes.ts';
@@ -42,6 +43,7 @@ export interface Unit {
   entryAt?: number; // inland entry index, never a boat
   entryWalk?: {x:number;z:number}; // the actual ground position a fog entrant walks toward
   landAt?: number; // 북방: the landing (grave index) whose boat brought it
+  wade?: number; // 상륙: seconds from its boat's rail up the beach (the further the boat lies, the longer)
   pace?: number; // 발걸음 맞춤: on an order's march it walks no faster than this (the slowest of the group it was matched with)
   patrol?: { x: number; z: number }; // 순찰 (P): the other end of the beat; on reaching its post the unit turns back there, an 어택 땅 each way
   amove?: boolean; // allies on a march that stop to fight whatever they meet (어택 땅), then walk on
@@ -812,7 +814,7 @@ function goalStep(b: Battle) {
       u.tier = tier;
       if ((b.sealLeft = (b.sealLeft ?? 0) - 1) < 0) u.summoned = true;
       place(b, u, u.x + Math.cos(k * 2.4) * 0.4, u.z + Math.sin(k * 2.4) * 0.4);
-      u.rising = inlandRealm(b.realm) ? 1.4 : 1.2;
+      u.rising = inlandRealm(b.realm) ? entryTime(b, kind) : 1.2;
       if (inlandRealm(b.realm)) { u.entryAt=i; crew.push(u); }
       u.facing = Math.atan2(c.x - u.x, c.z - u.z);
       b.events.push({ type: 'rise', id: u.id });
@@ -1058,8 +1060,14 @@ function rise(b: Battle) {
   const points = wavePoints(b, b.wave), gi = points[0], g = b.island.graves[gi], c = toWorld(b.island.camp);
   const inland = inlandRealm(b.realm), boats = b.realm !== 'dead' && !inland, sail = b.goal === 'seal' ? 0 : RAID.sail; // the boats to burn lie at the landings from the start
   if (boats) for (const p of points) b.events.push({ type: 'land', grave: p, sail });
+  // 푸른늑대: the riders come in from every entry, flanking; the foot (and the khan) from the wave's own
+  const spread = inland && b.mode !== 'breach' && entryOf(b)?.spread ? [...new Set([...points, ...b.island.graves.map((_, k) => k)])] : points;
+  let rideN = 0, footN = 0; const ranks = new Map<number, number>();
   b.waves[b.wave].forEach((kind, n) => {
-    const tier = b.tiers[b.wave][n], at = points[n % points.length], i = Math.floor(n / points.length);
+    const rider = spread !== points && !!UNITS[kind].mounted && !BOSSES.has(kind);
+    const at = spread === points ? points[n % points.length] : rider ? spread[rideN++ % spread.length] : points[footN++ % points.length];
+    const i = spread === points ? Math.floor(n / points.length) : ranks.get(at) ?? 0; ranks.set(at, i + 1);
+    const tier = b.tiers[b.wave][n];
     const lead = b.wave === b.waves.length - 1 && n === b.captain;
     const u = addUnit(b, 'enemy', kind, b.island.graves[at], false, 0, b.powers?.[b.wave]?.[n] ?? (BOSSES.has(kind) ? (tier === 1 ? FOES.generalFirst : 1 + FOES.generalPerTier * (tier - 1)) : foePower(kind, tier) * FOES.might * (lead ? CAPTAIN.power : 1)));
     u.tier = tier;
@@ -1067,7 +1075,7 @@ function rise(b: Battle) {
     if (BOSSES.has(kind)) u.gen = { sweepAt: b.t + 4, windUntil: 0, windFacing: 0, chargeAt: b.t + 6, charge: null, chargeUntil: 0, raged: false, hornAt: Infinity, horns: 0, ...(BOSS_KITS[kind] ? { cryAt: b.t + bossKit(kind).cryFirst, ships: 0, chargeAt: b.t + 4, throwAt: b.t + bossKit(kind).throwFirst, wallAt: Infinity } : {}) };
     const a = i * 2.4, r = 0.3 + 0.25 * Math.sqrt(i);
     place(b, u, u.x + Math.cos(a) * r, u.z + Math.sin(a) * r);
-    u.rising = inland ? (b.mode !== 'breach' ? 1.4 : 0) : boats ? sail + i * RAID.disembark + RAID.wade : 1.2;
+    u.rising = inland ? (b.mode !== 'breach' ? entryTime(b, kind) : 0) : boats ? sail + i * RAID.disembark + (u.wade = wadeFor(b, at)) : 1.2;
     if (inland) u.entryAt = at;
     if (boats) u.landAt = at;
     u.facing = Math.atan2(c.x - u.x, c.z - u.z);
@@ -1085,7 +1093,7 @@ function rise(b: Battle) {
   if (risen.length >= 2) risen.reduce((a, u) => (rank(u) > rank(a) ? u : a)).leader = true;
   // A separate entry has its own rear. Bosses remain free to use their special
   // attacks; they and elite captains still physically arrive behind escorts.
-  for(const [i,at] of points.entries()){
+  for(const [i,at] of spread.entries()){
     const group=b.units.filter(u=>u.side==='enemy'&&u.wave===b.wave&&u.rearGroup===b.wave*100+at);
     if(!group.length)continue;
     const pos=toWorld(b.island.graves[at]),dir=Math.atan2(c.x-pos.x,c.z-pos.z);
@@ -1100,7 +1108,7 @@ function rise(b: Battle) {
     const deadHorde = b.realm === 'dead' && !b.shrine && !b.goal && men.length >= 3;
     if((inland||(boats&&!b.shrine&&b.goal!=='hunt')||deadHorde)&&men.length>=2&&(points.length===1||inland)){
       // If a boss is present, preserve the full group's rear spawn footprint.
-      formBand(b,points.length===1?b.wave:1000+b.wave*10+i,men,dir,group.some(u=>u.gen));
+      formBand(b,spread.length===1?b.wave:1000+b.wave*10+i,men,dir,group.some(u=>u.gen));
     }
     if(inland && b.mode!=='breach')for(const u of group)startLandWalk(b,u);
   }
@@ -1933,7 +1941,7 @@ function rearCommand(b:Battle,u:Unit,dt:number) {
 function startLandWalk(b:Battle,u:Unit){
   if(u.rising<=0||u.entryAt===undefined)return;
   const home=toWorld(b.island.camp),x=u.x,z=u.z,dx=x-home.x,dz=z-home.z,len=Math.hypot(dx,dz)||1;
-  for(const distance of [4.2,3.2,2.2,1.2]){
+  for(const distance of entryOf(b)?[entryOf(b)!.walk,5.2,4.2,3.2,2.2,1.2]:[4.2,3.2,2.2,1.2]){
     let last=u.tile,valid=true;
     for(let i=1;i<=12;i++){
       const t=tileAt(b,x+dx/len*distance*i/12,z+dz/len*distance*i/12);
@@ -3209,7 +3217,7 @@ function horn(b: Battle, u: Unit, ships = false) {
     const n = addUnit(b, 'enemy', kind, g, false, 0, foePower(kind, G.hornTier) * FOES.might);
     n.tier = G.hornTier; n.rearGroup=rearGroup; n.summoned = true;
     place(b, n, n.x + Math.cos(i * 2.4) * 0.4, n.z + Math.sin(i * 2.4) * 0.4);
-    n.rising = inland ? 1.4 : sea ? RAID.sail + i * RAID.disembark + RAID.wade : 1.2;
+    n.rising = inland ? 1.4 : sea ? RAID.sail + i * RAID.disembark + (n.wade = wadeFor(b, b.island.graves.indexOf(g))) : 1.2;
     if (inland) n.entryAt = b.island.graves.indexOf(g);
     if (sea) n.landAt = b.island.graves.indexOf(g);
     n.facing = Math.atan2(c.x - n.x, c.z - n.z);
@@ -3229,6 +3237,24 @@ function horn(b: Battle, u: Unit, ships = false) {
  * The hounds are summoned (no gold, no experience); a captured houndmaster's hounds run with the prisoners. */
 export const HOUNDS = { count: 2, wake: 10 };
 export const WOLF_KHAN = { feign: 2.5 };
+/** 3장의 등장: each host comes on in its own way, from the map's edge (walk: how far out it starts) instead of out of the
+ *  mist by its entry point. 백십자 marches in as one block to its drums; 황금사자's knights ride in ahead of the foot
+ *  (horse / foot: seconds the walk in takes); 푸른늑대's riders gallop in together under their dust (spread: every entry at once, tried and left off: split, they came in piecemeal and fell easily). */
+export const ENTRY = {
+  white: { walk: 6, foot: 3.2, horse: 3.2, spread: false },
+  lion: { walk: 6, foot: 3.6, horse: 2.0, spread: false },
+  wolf: { walk: 6, foot: 3.0, horse: 1.7, spread: false },
+} as const;
+/** 상륙: how long a landing's men take from the boat's rail to the shore (at a walk, never less than RAID.wade). */
+function wadeFor(b: Battle, at: number) {
+  const t = b.island.graves[at];
+  if (!t) return RAID.wade;
+  const c = toWorld(t), sp = shipSpot(b.island, t);
+  return Math.max(RAID.wade, (Math.hypot(sp.gx - c.x, sp.gz - c.z) + 0.6) / RAID.wadeSpeed);
+}
+const entryOf = (b: Battle) => (ENTRY as Partial<Record<string, (typeof ENTRY)[keyof typeof ENTRY]>>)[b.realm];
+/** Seconds a host's entrant takes to walk in (the time it cannot yet be fought). */
+const entryTime = (b: Battle, kind: UnitKind) => { const e = entryOf(b); return e ? (UNITS[kind].mounted && !BOSSES.has(kind) ? e.horse : e.foot) : 1.4; };
 /** 궁기병 화살통: with no foe this near, an arrow comes back into the quiver every so many seconds. */
 export const QUIVER = { calm: 10, every: 1.5 };
 function houndStep(b: Battle) {

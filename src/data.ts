@@ -744,7 +744,7 @@ export const RAID = {
   hornReach: 4, hornPace: 0.8,
   // 상륙: each band's boat sails in from beyond the screen (sail s), then its men step off one after another (disembark s each)
   // and wade ashore from the prow (wade s). Aboard they cannot be struck.
-  sail: 3.5, disembark: 0.12, wade: 0.8, sailFrom: 16,
+  sail: 3.5, disembark: 0.12, wade: 0.8, wadeSpeed: 2.2, sailFrom: 16, // wadeSpeed: world units a second off the boat
   // 진형: ashore, a band forms a square (melee in front, shooters behind, gap apart) and marches on at its slowest man's pace;
   // the living within chargeRange of any of them, or a blow taken, and the band breaks into a charge
   chargeRange: 6, gap: 0.85, leadPace: 0.85, catchUp: 1.2, straggle: 1.1,

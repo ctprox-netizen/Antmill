@@ -6508,19 +6508,14 @@ body > #update-status:not(:empty) {
 @keyframes story-push { from { transform: scale(1); } to { transform: scale(1.07); } }
 .story::after { content: ""; position: absolute; inset: auto 0 0; height: 48%; pointer-events: none; background: linear-gradient(transparent, rgba(0,0,0,.72) 40%, rgba(0,0,0,.95)); }
 .story-text {
-  position: absolute; z-index: 1; left: 50%; bottom: 9%; width: min(1320px, 88vw); margin: 0; transform: translateX(-50%);
+  position: absolute; z-index: 1; left: 50%; bottom: 9%; width: 92vw; margin: 0; transform: translateX(-50%);
   color: #fff7e6; text-align: center;
   font-family: 'Noto Sans KR', 'Malgun Gothic', 'Apple SD Gothic Neo', system-ui, sans-serif;
-  font-size: clamp(22px, 2.3vw, 42px); font-weight: 700; line-height: 1.55; letter-spacing: -0.015em;
-  text-shadow: 0 2px 3px #000, 0 4px 12px #000c; white-space: pre-line; word-break: keep-all; overflow-wrap: break-word;
+  font-size: clamp(16px, 1.75vw, 32px); font-weight: 700; line-height: 1.6; letter-spacing: -0.015em;
+  text-shadow: 0 2px 3px #000, 0 4px 12px #000c; white-space: pre; /* always the two lines as written: story.ts shrinks a line too wide to fit */
 }
-@media (max-height: 650px) {
-  .story-text { font-size: clamp(18px, 2.4vw, 28px); width: 90vw; bottom: 10%; line-height: 1.45; }
-}
-@media (max-height: 380px) {
-  .story-text { font-size: clamp(16px, 2.4vw, 21px); bottom: 11%; line-height: 1.4; }
-}
-@media (max-width: 600px) { .story-text { font-size: clamp(17px, 4.5vw, 23px); width: 90vw; } }
+@media (max-height: 650px) { .story-text { font-size: clamp(15px, 2vw, 24px); bottom: 10%; line-height: 1.5; } }
+@media (max-height: 380px) { .story-text { font-size: clamp(14px, 2vw, 19px); bottom: 11%; line-height: 1.45; } }
 .story-dots { position: absolute; z-index: 1; left: 50%; bottom: 4%; display: flex; gap: 10px; transform: translateX(-50%); }
 .story-dots i { width: 8px; height: 8px; border-radius: 50%; background: rgba(243,230,200,.3); }
 .story-dots i.on { background: #e8c37a; }
@@ -7732,3 +7727,19 @@ img { -webkit-user-drag:none; user-select:none; }
 #codex #codex-tabs .codex-fold button img { width: 28px; height: 28px; }
 /* 항해: the same skip button as the story's, top right */
 .voyage .voyage-skip { z-index: 3; }
+/* 특전 선택 (나무 UI): 흰 카드 대신 패널과 같은 어두운 가죽·금테 카드. 고르면 금빛으로 떠오르고 나머지는 한 톤 가라앉는다 */
+[data-ui="wood"] .run-perk-card { position: relative; gap: 7px; padding: 10px 10px 14px; border: 1px solid #8a6a3a; border-radius: 10px;
+  background: radial-gradient(120% 90% at 50% 0%, #5a4328 0%, #2c1d10 70%, #20150b 100%); color: #f6e6c0;
+  box-shadow: inset 0 0 0 1px #00000066, inset 0 1px 0 #c9a25a33, 0 3px 8px #0007; transition: transform .14s ease, box-shadow .14s ease, filter .14s ease, border-color .14s ease; }
+[data-ui="wood"] .run-perk-card .run-perk-art { border-radius: 6px; border: 1px solid #b08a4a88; box-shadow: 0 2px 6px #0009; }
+[data-ui="wood"] .run-perk-card .run-perk-icon { color: #f2c766; text-shadow: 0 2px 4px #000; }
+[data-ui="wood"] .game-confirm-dialog .run-perk-card strong { display: block; width: 100%; padding: 4px 0 5px; border-top: 1px solid #c9a25a55; border-bottom: 1px solid #c9a25a55;
+  background: linear-gradient(90deg, transparent, #f2c76622 18%, #f2c76622 82%, transparent); color: #ffd98a; font-size: 16px; letter-spacing: .02em; text-shadow: 0 1px 2px #000; }
+[data-ui="wood"] .game-confirm-dialog .run-perk-card small { color: #eadbb8; text-shadow: 0 1px 1px #0008; }
+[data-ui="wood"] .run-perk-card:hover:not(:disabled) { border-color: #d8a73a; transform: translateY(-2px); box-shadow: inset 0 0 0 1px #00000066, 0 6px 14px #000a, 0 0 10px #f0c56044; }
+[data-ui="wood"] .run-perk-cards:has([aria-pressed="true"]) .run-perk-card:not([aria-pressed="true"]) { filter: brightness(.72) saturate(.8); }
+[data-ui="wood"] .run-perk-card[aria-pressed="true"] { border-color: #f2c766; transform: translateY(-3px); filter: none;
+  background: radial-gradient(120% 90% at 50% 0%, #6e5230 0%, #36230f 70%, #24170b 100%);
+  box-shadow: 0 0 0 2px #f2c766, 0 0 18px #f0c560aa, 0 8px 16px #000b; }
+[data-ui="wood"] .run-perk-card[aria-pressed="true"]::after { content: '✓'; position: absolute; top: -9px; right: -9px; width: 24px; height: 24px; border-radius: 50%;
+  display: grid; place-items: center; font: 900 14px/1 sans-serif; color: #3a220a; background: #f2c766; box-shadow: 0 2px 4px #000a; }
