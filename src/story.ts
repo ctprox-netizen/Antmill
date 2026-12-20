@@ -13,17 +13,17 @@ export const STORIES: Record<Realm | 'lion' | 'wolf', Scene[]> = {
     { img: 'dead-3.webp', text: '새로운 삶을 찾아 도착한 이름 모를 군도.\n그러나 이곳에는 죽어서도 전쟁을 멈추지 못한 자들이 있었다.' },
   ],
   north: [
-    { img: 'north-1.webp', text: '우리는 군도를 떠나 북쪽 바다의 얼어붙은 섬에 도착했다. 새로운 터전을 찾기에는 척박한 땅이었지만, 적어도 다시 시작할 기회는 있어 보였다.' },
-    { img: 'north-2.webp', text: '그러나 해안 너머에서 거대한 함대가 모습을 드러냈다. 얼음과 강철로 무장한 북방의 전사들이 남쪽으로 내려오고 있었다.' },
-    { img: 'north-3.webp', text: '그들은 이 땅을 차지하기 위해 마을과 요새를 공격하기 시작했다. 우리가 정착하려던 땅은 순식간에 전쟁터로 변했다.' },
+    { img: 'north-1.webp', text: '우리는 군도를 떠나 북쪽 바다의 얼어붙은 섬에 도착했다.\n척박한 땅이었지만, 다시 시작할 기회는 있어 보였다.' },
+    { img: 'north-2.webp', text: '그러나 해안 너머에서 거대한 함대가 모습을 드러냈다.\n얼음과 강철로 무장한 북방의 전사들이 내려오고 있었다.' },
+    { img: 'north-3.webp', text: '그들은 이 땅을 차지하려 마을과 요새를 공격하기 시작했다.\n우리가 정착하려던 땅은 순식간에 전쟁터로 변했다.' },
   ],
   south: [
-    { img: 'south-1.webp', text: '우리는 군도를 떠나 남쪽 바다의 따뜻한 섬에 도착했다.\n모래 언덕 사이로 오아시스와 교역로가 이어진 곳. 새로운 삶을 시작하기에 나쁘지 않은 땅이었다.' },
-    { img: 'south-2.webp', text: '그러나 이 지역의 교역로와 도시들은 이미 남방 붉은 모래 연맹의 영향력 아래 있었다.\n그들은 자신들의 영역에 들어온 낯선 무리를 달가워하지 않았다.' },
+    { img: 'south-1.webp', text: '우리는 군도를 떠나 남쪽 바다의 따뜻한 섬에 도착했다.\n오아시스와 교역로가 이어진, 새 삶을 시작하기 좋은 땅이었다.' },
+    { img: 'south-2.webp', text: '그러나 이곳의 교역로와 도시들은 붉은 모래 연맹의 손아래 있었다.\n그들은 자신들의 영역에 들어온 낯선 무리를 달가워하지 않았다.' },
     { img: 'south-3.webp', text: '붉은 연맹의 전사들이 빠른 기병과 투창을 앞세워 우리를 공격했다.\n새로운 터전을 마련하려던 계획은 또다시 전쟁으로 뒤덮였다.' },
   ],
   white: [
-    { img: 'white-1.webp', text: '새로운 터전을 찾던 우리는 옛 왕국의 뱃길 지도를 손에 넣었다.\n그 뱃길은 우리가 떠나온 고향으로 이어지고, 첫 기항지는 눈 덮인 산맥의 섬이었다.' },
+    { img: 'white-1.webp', text: '새로운 터전을 찾던 우리는 옛 왕국의 뱃길 지도를 손에 넣었다.\n고향으로 이어지는 그 뱃길의 첫 기항지는 눈 덮인 산맥의 섬이었다.' },
     { img: 'white-2.webp', text: '고갯길은 백십자 용병연맹이 장악하고 있었다.\n그들은 장창과 미늘창을 앞세워 우리의 길을 막았다.' },
     { img: 'white-3.webp', text: '고개 너머 항구에서는 옛 왕도로 가는 뱃길이 열려 있었다.\n우리는 더 이상 물러서지 않기로 했다.' },
   ],
@@ -38,9 +38,9 @@ export const STORIES: Record<Realm | 'lion' | 'wolf', Scene[]> = {
     { img: 'wolf-3.webp', text: '말발굽 소리와 함께 기마군이 사방에서 몰려왔다.\n포위망 너머에는 옛 왕도로 가는 뱃길이 있었다.' },
   ],
   west: [
-    { img: 'west-1.webp', text: '우리는 다시 바다를 건너 서쪽의 넓은 섬에 닿았다.\n끝없는 평원과 오래된 요새가 이어진 땅. 척박하지만 외부의 위협을 막기에는 적합해 보였다.' },
-    { img: 'west-2.webp', text: '그러나 이 지역은 잿빛 철왕국의 영토 확장 계획에 포함되어 있었다.\n철갑을 두른 군대가 국경을 넘어오며 주변의 마을과 요새를 장악하기 시작했다.' },
-    { img: 'west-3.webp', text: '철왕국의 군대는 방패벽과 쇠뇌를 앞세워 우리의 거점을 압박했다.\n우리는 또다시 무기를 들어야 했다. 이번에는 물러설 곳을 만들기 위해서였다.' },
+    { img: 'west-1.webp', text: '우리는 다시 바다를 건너 서쪽의 넓은 섬에 닿았다.\n평원과 오래된 요새가 이어진, 척박하지만 지키기 좋은 땅이었다.' },
+    { img: 'west-2.webp', text: '그러나 이 땅은 잿빛 철왕국이 노리던 곳이었다.\n철갑을 두른 군대가 국경을 넘어 마을과 요새를 장악하기 시작했다.' },
+    { img: 'west-3.webp', text: '철왕국의 군대는 방패벽과 쇠뇌를 앞세워 우리의 거점을 압박했다.\n우리는 또다시 무기를 들었다. 이번에는 물러설 곳을 지키기 위해.' },
   ],
 };
 
@@ -61,13 +61,22 @@ export function playStory(realm: Realm): Promise<void> {
     dots.append(...scenes.map(() => document.createElement('i')));
     root.append(pic, text, dots, skip);
     let i = -1;
-    const end = () => { document.removeEventListener('keydown', key, true); root.remove(); resolve(); };
+    // two lines, never wrapped: a line too wide for the screen shrinks the text until it fits
+    const fitText = () => {
+      text.style.fontSize = '';
+      if (!text.isConnected) return;
+      let px = parseFloat(getComputedStyle(text).fontSize);
+      while (text.scrollWidth > text.clientWidth + 1 && px > 11) text.style.fontSize = `${(px *= 0.94)}px`;
+    };
+    const onResize = () => fitText();
+    addEventListener('resize', onResize);
+    const end = () => { removeEventListener('resize', onResize); document.removeEventListener('keydown', key, true); root.remove(); resolve(); };
     const next = () => {
       if (++i >= scenes.length) return end();
       const s = scenes[i];
       pic.style.backgroundImage = `url("${base}assets/story/${s.img}")`;
       pic.classList.remove('go'); void pic.offsetWidth; pic.classList.add('go'); // restart the slow push-in
-      text.textContent = s.text;
+      text.textContent = s.text; fitText();
       [...dots.children].forEach((d, k) => d.classList.toggle('on', k === i));
     };
     const key = (e: KeyboardEvent) => {

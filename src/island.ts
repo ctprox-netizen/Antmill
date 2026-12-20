@@ -1,6 +1,6 @@
 // Island generation and walking. Pure: same seed, same island.
 import { BATTLE, FIELDS, type BattleMode, type Field } from './data.ts';
-import { DIRS, TILE, add, dist, key, neighbours, ring, rng, toWorld, type Hex } from './hex.ts';
+import { DIRS, TILE, add, dist, fromWorld, key, neighbours, ring, rng, toWorld, type Hex } from './hex.ts';
 
 export interface Tile extends Hex {
   continental?: boolean; // gentle terrain, no impassable height steps
@@ -11,6 +11,7 @@ export interface Tile extends Hex {
   rock?: boolean; // exposed boulders: visual landmarks that apply a small tile-level movement penalty
   mud?: boolean; // soft wet ground: slows movement, especially mounted units
   road?: boolean; // paved or worn settlement streets
+  trail?: 'dirt' | 'paved'; // 3장의 진입로: the mountain trail (백십자) or the royal road (황금사자) a host comes in by, edge to entry
   wall: boolean; // a building: nobody walks or shoots through it
 }
 
@@ -129,6 +130,20 @@ export function makeContinentalBattlefield(seed: number, field: Field, mode?: Ba
   // All inland approaches must remain traversable, including escort and ring objectives.
   if(reachable(tiles,island.camp).size+count(tiles,t=>t.wall)<tiles.size){
     for(const t of tiles.values())if(t.h===2)t.h=1;
+  }
+  // 3장의 진입로: the mercenaries march down a mountain trail, the royal host up its paved road, from the map's edge to
+  // each entry point: flat, clear ground (a host never comes in over a ridge or out of a wood)
+  if((realm==='white'||realm==='lion')&&mode!=='breach'){
+    const h0=toWorld(home);
+    for(const g of island.graves){
+      const p=toWorld(g),dx=p.x-h0.x,dz=p.z-h0.z,len=Math.hypot(dx,dz)||1;
+      for(let s=-TILE;s<TILE*2*(CONTINENTAL_RADIUS+2);s+=TILE*.5){
+        const t=tiles.get(key(fromWorld(p.x+dx/len*s,p.z+dz/len*s)));
+        if(!t)break;
+        if(t.wall)continue;
+        t.trail=realm==='white'?'dirt':'paved';t.tree=t.rock=t.mud=false;t.h=0;
+      }
+    }
   }
   return island;
 }

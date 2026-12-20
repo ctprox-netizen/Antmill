@@ -10,6 +10,8 @@ import { DIRS, TILE, fromWorld, key, ring, toWorld } from './hex.ts';
 import { BATTLE_MIN_ZOOM, continentalMist, linked, propAt, type Island, type Tile } from './island.ts';
 import { plannedWay, wavePoints, CITADEL_SWAP, citadelWeaponBlend, hasSwordSwap, attackAnticipation, mountedCharging, type Battle, type Unit } from './battle.ts';
 import { EQUIPMENT } from './equipment.ts';
+import { BLUR, LEVEL, SEA_Y, SHORE, groundAt, levelAt, shipSpot, wobble } from './ground.ts';
+export { LEVEL, groundAt, shipSpot };
 
 const MODELS = ['nature', 'flora', 'decor', 'build'] as const;
 // Tripo coast models are preserved under public/models/units but paused. Use the original procedural figures consistently.
@@ -59,8 +61,7 @@ const CLASH_GAP = 0.09; // seconds between two clash thumps
 const GOLD = new THREE.Color('#ffcf4a');
 /** World height of one terrain level. Tile meshes are one unit tall; we squash them so hills don't hide the fight. */
 // The look: a small island of tall pale rock standing in a still, hazy sea, soft muted colours, figures in strong colour.
-export const LEVEL = 1.3; // world height of one terrain level
-const SHORE = 0.45; // how high even the lowest land stands out of the water
+
 const HAZE = new THREE.Color('#b7c4c0');
 const DESERT_HAZE=new THREE.Color('#c5b499'); // sky, distance and the sea's far reaches
 const FIG = 1.4; // figures drawn larger than life, so they read with the whole island in view
@@ -81,7 +82,7 @@ export class View {
   private units = new Map<number, UnitView>();
   private flora: Flora | null = null;
   /** 북방: each landing's longship, out of sight until its first band sails in (t: seconds into sailing in, or -1). */
-  private ships: { g: THREE.Group; x: number; z: number; dx: number; dz: number; S: number; t: number; sail: number }[] = [];
+  private ships: { g: THREE.Group; x: number; z: number; dx: number; dz: number; hx: number; hz: number; gx: number; gz: number; S: number; t: number; sail: number }[] = [];
   private seals: { fill: THREE.Mesh; rim: THREE.Mesh; done: boolean }[] = []; // 무덤 봉인: a gold disc fills each grave as it is shut
   private ground: THREE.Object3D | null = null;
   private readonly sun: THREE.DirectionalLight;
@@ -531,12 +532,12 @@ export class View {
     this.ships = [];
     if (b.island.continental) {
       // Soft banks of ground mist hide the outer entry ranks, while the battlefield remains dry land.
-      if (b.mode !== 'breach') {
+      if (b.mode !== 'breach' && b.realm !== 'white' && b.realm !== 'lion') { // 3장: 백십자 and 황금사자 march in in plain sight; the steppe comes out of its own dust
         const canvas = document.createElement('canvas'); canvas.width=canvas.height=128;
         const ctx=canvas.getContext('2d');
         if (ctx) {
           const g=ctx.createRadialGradient(64,64,5,64,64,64);
-          const dust=b.realm==='south'?'210,183,142':'184,194,177';
+          const dust=b.realm==='south'?'210,183,142':b.realm==='wolf'?'190,168,124':'184,194,177';
           g.addColorStop(0,'rgba('+dust+',0.94)'); g.addColorStop(.44,'rgba('+dust+',0.65)'); g.addColorStop(1,'rgba('+dust+',0)');
           ctx.fillStyle=g; ctx.fillRect(0,0,128,128);
           this.entryMist=new THREE.CanvasTexture(canvas); this.entryMist.colorSpace=THREE.SRGBColorSpace;
@@ -559,7 +560,7 @@ export class View {
       const g = longship(b.island, t, b.realm), at = shipSpot(b.island, t);
       g.visible = b.goal === 'seal';
       this.world.add(g);
-      this.ships.push({ g, x: at.x, z: at.z, dx: at.dx, dz: at.dz, S: at.S, t: -1, sail: 0 });
+      this.ships.push({ g, x: at.x, z: at.z, dx: at.dx, dz: at.dz, hx: at.hx, hz: at.hz, gx: at.gx, gz: at.gz, S: at.S, t: -1, sail: 0 });
     }
     // the island mirrored in a still, hazy sea: a flipped copy of the land below the water line, seen through it
     const above = [new THREE.Plane(new THREE.Vector3(0, 1, 0), -SEA_Y + 0.03)], below = [new THREE.Plane(new THREE.Vector3(0, -1, 0), SEA_Y - 0.03)];
@@ -603,7 +604,7 @@ export class View {
     this.scene.add(root);
     const v: UnitView = { unit: u, sx: u.x, sz: u.z, root, fig, ring, last: new THREE.Vector3(u.x, 0, u.z), gone: 0, y: groundAt(this.b!.island, u.x, u.z), speed: 0, running: false };
     root.position.set(u.x, v.y, u.z);
-    if (u.landAt !== undefined) root.visible = u.rising <= RAID.wade; // 상륙: still aboard its boat
+    if (u.landAt !== undefined) root.visible = u.rising <= (u.wade ?? RAID.wade); // 상륙: still aboard its boat
     else if (u.rising > 0 && u.entryAt === undefined) { if (this.b!.realm !== 'dead' && u.side === 'enemy') fig.wade(); else fig.climb(); }
     return v;
   }
@@ -676,6 +677,7 @@ export class View {
       sh.t += dt;
       const k = Math.min(1, sh.t / sh.sail), out = RAID.sailFrom * (1 - k) ** 2; // distance still to go
       sh.g.position.set(sh.x + sh.dx * out, SEA_Y, sh.z + sh.dz * out);
+      sh.g.rotation.y = shipYaw(sh, k); // bow on as it sails in, swinging alongside the shore at the end
       if (k >= 1) sh.t = -1;
     }
     if (this.cart && b.shrine && b.cart) { // the cart rolls on, facing the way it goes
@@ -812,9 +814,10 @@ export class View {
       let landing = false;
       if (u.landAt !== undefined && u.rising > 0) {
         const sh = this.ships[u.landAt];
-        v.root.visible = u.rising <= RAID.wade;
+        const wade = u.wade ?? RAID.wade;
+        v.root.visible = u.rising <= wade;
         if (sh && v.root.visible) {
-          const k = 1 - u.rising / RAID.wade, bx = sh.x - sh.dx * 1.15 * sh.S, bz = sh.z - sh.dz * 1.15 * sh.S;
+          const k = 1 - u.rising / wade, bx = sh.gx, bz = sh.gz; // off the rail nearest the landing, then up the beach
           const x = bx + (u.x - bx) * k, z = bz + (u.z - bz) * k;
           v.sx = x; v.sz = z; v.y = Math.max(groundAt(b.island, x, z), SEA_Y) + 0.2 * (1 - k);
           v.root.position.set(x, v.y, z);
@@ -845,7 +848,8 @@ export class View {
 
     // 돌격: a charging rider throws up a thick trail of earth behind it
     for (const v of this.units.values()) {
-      if (!mountedCharging(v.unit) || Math.random() > dt * 22 || this.dusts.length > 70) continue;
+      const gallopIn = v.unit.rising > 0 && v.unit.entryAt !== undefined && this.b?.realm === 'wolf' && !!UNITS[v.unit.kind].mounted; // 푸른늑대: riders gallop in under their own dust
+      if (!(mountedCharging(v.unit) || gallopIn) || Math.random() > dt * 22 || this.dusts.length > 70) continue;
       const u = v.unit, back = new THREE.Vector3(-Math.sin(u.facing), 0, -Math.cos(u.facing));
       const mesh = this.takeDust('#b9a17b', 0.34);
       mesh.position.set(u.x, v.y + 0.06, u.z).addScaledVector(back, 0.45 + Math.random() * 0.2);
@@ -1479,7 +1483,7 @@ export class View {
         const sh = this.ships[e.grave];
         if (!sh) break;
         sh.g.visible = true;
-        if (e.sail > 0) { sh.t = 0; sh.sail = e.sail; sh.g.position.set(sh.x + sh.dx * RAID.sailFrom, SEA_Y, sh.z + sh.dz * RAID.sailFrom); }
+        if (e.sail > 0) { sh.t = 0; sh.sail = e.sail; sh.g.position.set(sh.x + sh.dx * RAID.sailFrom, SEA_Y, sh.z + sh.dz * RAID.sailFrom); sh.g.rotation.y = shipYaw(sh, 0); }
         break;
       }
       case 'warcry': { // 북방: a square breaks into a charge, its leader crying it
@@ -1684,7 +1688,7 @@ export class Preview {
   private kind: UnitKind | null = null;
   private look = 0;
   private turn = 0.6;
-  private detail: { kind: UnitKind; tier: number; motion: PreviewMotion; elapsed: number; next: number; parent: HTMLElement | null; oldKind: UnitKind | null; oldLook: number } | null = null;
+  private detail: { kind: UnitKind; tier: number; look: number; motion: PreviewMotion; elapsed: number; next: number; parent: HTMLElement | null; oldKind: UnitKind | null; oldLook: number } | null = null;
 
   constructor(readonly canvas: HTMLCanvasElement) {
     this.renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true });
@@ -1737,12 +1741,12 @@ export class Preview {
     this.fit();
   }
 
-  beginDetail(host: HTMLElement, kind: UnitKind, tier = 0) {
+  beginDetail(host: HTMLElement, kind: UnitKind, tier = 0, look = 0) {
     this.endDetail();
-    this.detail = { kind, tier, motion: 'idle', elapsed: 0, next: 0, parent: this.canvas.parentElement, oldKind: this.kind, oldLook: this.look };
+    this.detail = { kind, tier, look, motion: 'idle', elapsed: 0, next: 0, parent: this.canvas.parentElement, oldKind: this.kind, oldLook: this.look };
     host.append(this.canvas);
     this.turn = .6;
-    this.rebuild(kind, tier, 0);
+    this.rebuild(kind, tier, look);
     this.refresh();
   }
 
@@ -1767,7 +1771,7 @@ export class Preview {
     const d = this.detail;
     if (!d) return;
     d.motion = motion; d.elapsed = 0; d.next = 0;
-    this.rebuild(d.kind, d.tier, 0);
+    this.rebuild(d.kind, d.tier, d.look);
     if (motion === 'sword' || motion === 'sheathe') this.model?.setCitadelWeapon(1);
   }
 
@@ -1784,7 +1788,7 @@ export class Preview {
     } else if (m !== 'idle' && m !== 'run' && d.elapsed >= d.next) {
       d.next = d.elapsed + period;
       if (m === 'fall') {
-        this.rebuild(d.kind, d.tier, 0);
+        this.rebuild(d.kind, d.tier, d.look);
         this.model!.fall(!st.origin && !d.kind.startsWith('hero'));
       } else if (m === 'attack' || m === 'sword') this.model!.attack();
       else if (m === 'shoot') this.model!.shoot();
@@ -1842,43 +1846,7 @@ export class Preview {
 // The battle still thinks in hex tiles (where you may walk, who stands higher). The ground we draw is one smooth
 // mesh over the same heights: blurred so coasts round off and cliffs become steep slopes, wobbled so nothing looks
 // hexagonal. Units stand on exactly the height the mesh shows, so they never sink into it.
-const SEA_LEVEL = -0.6; // in levels, what the sea floor near land counts as
-const SEA_Y = -0.2; // the water surface
 const SEA = new THREE.Color('#9fb3b0'); // still water; ground under it takes the same colour
-
-/** Terrain level (not world height) of the tile under a point; ramps rise across their tile. */
-function levelAt(island: Island, x: number, z: number) {
-  const t = island.tiles.get(key(fromWorld(x, z)));
-  if (!t) return island.continental ? 0 : SEA_LEVEL;
-  if (t.ramp < 0) return t.h;
-  const c = toWorld(t), d = toWorld(DIRS[t.ramp]);
-  const along = ((x - c.x) * d.x + (z - c.z) * d.z) / (2 * TILE * TILE); // -1 at the low edge .. 1 at the high edge
-  return t.h + THREE.MathUtils.clamp((along + 1) * 0.6, 0, 1);
-}
-
-const BLUR = [[0, 0, 2], ...[...Array(6)].map((_, i) => [Math.cos(i * 1.047 + 0.3) * 0.38 * TILE, Math.sin(i * 1.047 + 0.3) * 0.38 * TILE, 1])];
-
-/** World height of the drawn ground at a point. */
-export function groundAt(island: Island, x: number, z: number, on?: Tile) {
-  let [wx, wz] = wobble(island, x, z);
-  let here = island.tiles.get(key(fromWorld(wx, wz)));
-  // a unit at the lip of a drop stands on its own tile: the wobble must not tip it onto the ground below (or the sea),
-  // or it would sink and pop back up as it walks along the edge
-  if (on && here !== on && (!here || (here.h !== on.h && !linked(here, on)))) { wx = x; wz = z; here = island.tiles.get(key(fromWorld(wx, wz))); }
-  const mine = levelAt(island, wx, wz);
-  let sum = 0, w = 0;
-  for (const [dx, dz, k] of BLUR) {
-    const o = island.tiles.get(key(fromWorld(wx + dx, wz + dz)));
-    // blur the coast and along ramps, but never across a cliff: plateaus stay flat right up to a sharp edge
-    const cliff = here && o && o !== here && o.h !== here.h && !linked(here, o);
-    sum += (cliff ? mine : levelAt(island, wx + dx, wz + dz)) * k;
-    w += k;
-  }
-  const v = sum / w;
-  if (island.continental) return SHORE + v * .48 + .10 * Math.sin(x*.23+island.seed) * Math.cos(z*.21);
-  return v * LEVEL + SHORE * THREE.MathUtils.smoothstep(v, -0.35, -0.05); // land stands up out of the sea in a low wall
-}
-
 const MESH = { half: 17 * TILE, cell: (34 * TILE) / Math.round(170 * TILE) }; // the ground mesh's grid (terrain())
 /** Where a unit's feet go: on the drawn ground itself, read between the mesh's grid points so it never steps up or
  * down in jumps as it walks; a grid point across a cliff from the unit's own tile counts at the unit's own height,
@@ -1897,13 +1865,6 @@ export function standAt(island: Island, x: number, z: number, on: Tile) {
   };
   const a = h(ix, iz), b = h(ix + 1, iz), c = h(ix, iz + 1), d = h(ix + 1, iz + 1);
   return (a * (1 - fx) + b * fx) * (1 - fz) + (c * (1 - fx) + d * fx) * fz;
-}
-
-/** The same gentle sideways wobble everywhere, so tile edges never draw straight lines. */
-function wobble(island: Island, x: number, z: number) {
-  const s = island.seed % 97;
-  // small enough (0.13) that a unit kept off a cliff wall (battle.ts EDGE) is never drawn on the wrong side of it
-  return [x + 0.13 * Math.sin(0.9 * z + 1.7 * Math.sin(0.5 * x + s) + s), z + 0.13 * Math.sin(0.8 * x + 1.3 * Math.sin(0.6 * z - s) + 2 * s)];
 }
 
 /** Is this point on the face of a cliff, i.e. between two land tiles you cannot walk between? */
@@ -1930,40 +1891,15 @@ function rampAt(island: Island, x: number, z: number) {
 /** Town houses on the wall tiles: a plastered box under a pitched roof, in a few colours, turned to the hex. */
 /** 거점 사수: a small stone chapel with a bell tower, on the tile it stands on. */
 /** 오두막: a small thatched home, the island's people */
-/** 북방: where a landing's longship lies: the way out to sea and how far, so no part of the hull touches the ground. */
-export function shipSpot(island: Island, t: Tile) {
-  const c = toWorld(t);
-  // which way the sea lies, and how far out: the whole hull (prow to stern, both rails) must float clear of every tile
-  // tested against the ground as drawn (its coast wobbles and blurs past the tiles), with a margin all round
-  const S = TILE * 0.9, HALF_L = 1.2 * S + 0.35, HALF_W = 0.4 * S + 0.35;
-  const land = (x: number, z: number) => island.tiles.has(key(fromWorld(x, z))) || groundAt(island, x, z) > SEA_Y - 0.02;
-  const clearAt = (ux: number, uz: number, dist: number) => {
-    const cx = c.x + ux * dist, cz = c.z + uz * dist;
-    for (let a = -1; a <= 1; a += 0.125) for (const w of [-1, -0.5, 0, 0.5, 1])
-      if (land(cx + ux * a * HALF_L - uz * w * HALF_W, cz + uz * a * HALF_L + ux * w * HALF_W)) return false;
-    return true;
-  };
-  let dx = 0, dz = 1, best = Infinity;
-  for (const d of DIRS) {
-    if (island.tiles.has(key({ q: t.q + d.q, r: t.r + d.r }))) continue;
-    const o = toWorld({ q: t.q + d.q, r: t.r + d.r }), ux = (o.x - c.x) / Math.hypot(o.x - c.x, o.z - c.z), uz = (o.z - c.z) / Math.hypot(o.x - c.x, o.z - c.z);
-    for (let dist = 1.5; dist < Math.min(best, 12); dist += 0.25)
-      if (clearAt(ux, uz, dist)) { best = dist; dx = ux; dz = uz; break; }
-  }
-  if (best === Infinity) { // a narrow bay: look every way, further out
-    for (let i = 0; i < 12; i++) {
-      const ux = Math.sin((i * Math.PI) / 6), uz = Math.cos((i * Math.PI) / 6);
-      for (let dist = 1.5; dist < Math.min(best, 20); dist += 0.25)
-        if (clearAt(ux, uz, dist)) { best = dist; dx = ux; dz = uz; break; }
-    }
-  }
-  if (best === Infinity) best = 1.5 + HALF_L; // no clear water anywhere near: at least put the stern off the beach
-  return { x: c.x + dx * best, z: c.z + dz * best, dx, dz, S, clear: best !== 1.5 + HALF_L || clearAt(dx, dz, best) };
+/** 북방: a longship's heading as it sails in (k 0..1): bow on to the shore, turning to lie as it will at the end. */
+function shipYaw(sh: { dx: number; dz: number; hx: number; hz: number }, k: number) {
+  const a = Math.atan2(sh.dx, sh.dz), b = Math.atan2(sh.hx, sh.hz), d = Math.atan2(Math.sin(b - a), Math.cos(b - a)), e = Math.max(0, (k - 0.55) / 0.45);
+  return a + d * e * e * (3 - 2 * e);
 }
 
 /** 북방: a longship run in at a landing, its striped sail still up, riding clear of the shore. */
 function longship(island: Island, t: Tile, realm: Realm = 'north') {
-  const { x, z, dx, dz, S } = shipSpot(island, t);
+  const { x, z, hx, hz, S } = shipSpot(island, t);
   const g = new THREE.Group();
   // each fleet its own: the north's red-and-white, the south's red with ochre, the west's ash grey with a red bar on a tarred hull
   const LOOK = { north: { hull: '#5a3e28', dark: '#3a281a', shields: ['#e8dcc4', '#b8322a'], sail: ['#b8322a', '#e8dcc4', '#b8322a', '#e8dcc4', '#b8322a'] },
@@ -1995,7 +1931,7 @@ function longship(island: Island, t: Tile, realm: Realm = 'north') {
   g.add(sail);
   // the prow points at the beach, the stern out to sea
   g.position.set(x, SEA_Y, z);
-  g.rotation.y = Math.atan2(dx, dz);
+  g.rotation.y = Math.atan2(hx, hz);
   g.scale.setScalar(S);
   g.userData.noMirror = true;
   return g;
@@ -2248,6 +2184,7 @@ function terrain(island: Island, realm: Realm = 'dead', preview = false) {
     c.lerp(high, Math.min(1, Math.max(0, (y - SHORE) / LEVEL)) * 0.42); // higher ground a shade lighter, so levels read at a glance
     if (y < SEA_Y + 0.17) { c.copy(sand); toward(2, 1); }
     if (island.field === 'town' && (!island.continental || tile?.road) && y > SEA_Y + 0.17) { const k = 0.75 + 0.03 * Math.sin(x * 5) * Math.sin(z * 5); c.lerp(cobble, k); toward(4, k); } // paved streets
+    if (tile?.trail && y > SEA_Y + 0.17) { const k = tile.trail === 'paved' ? 0.72 : 0.58; c.lerp(tile.trail === 'paved' ? cobble : dirt, k); toward(tile.trail === 'paved' ? 4 : 1, k); } // 3장의 진입로: the trail or road a host comes in by
     if (onCliff(island, x, z) || (!island.continental && nrm.getY(i) < 0.75 && rampAt(island, x, z) === null)) { rockAt(y, x); toward(5, 1); } // cliffs and the shore wall; a ramp's slope stays grass
     if (rampAt(island,x,z) !== null) { c.lerp(dirt,.42); toward(1,.4); } // climbable ramps have a worn-earth surface
     if (y > SEA_Y - 0.06 && y < SEA_Y + 0.08) c.lerp(foam, 0.75); // a pale line where rock meets water

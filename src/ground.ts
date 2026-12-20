@@ -1,0 +1,98 @@
+// The drawn ground's height (pure: no Three.js), shared by the view and the battle (where a landing's boat lies).
+import { DIRS, TILE, fromWorld, key, toWorld } from './hex.ts';
+import { linked, type Island, type Tile } from './island.ts';
+
+export const LEVEL = 1.3; // world height of one terrain level
+export const SHORE = 0.45; // how high even the lowest land stands out of the water
+const clamp = (v: number, a: number, b: number) => Math.min(b, Math.max(a, v));
+const smoothstep = (v: number, a: number, b: number) => { const t = clamp((v - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
+const SEA_LEVEL = -0.6; // in levels, what the sea floor near land counts as
+export const SEA_Y = -0.2; // the water surface
+
+/** Terrain level (not world height) of the tile under a point; ramps rise across their tile. */
+export function levelAt(island: Island, x: number, z: number) {
+  const t = island.tiles.get(key(fromWorld(x, z)));
+  if (!t) return island.continental ? 0 : SEA_LEVEL;
+  if (t.ramp < 0) return t.h;
+  const c = toWorld(t), d = toWorld(DIRS[t.ramp]);
+  const along = ((x - c.x) * d.x + (z - c.z) * d.z) / (2 * TILE * TILE); // -1 at the low edge .. 1 at the high edge
+  return t.h + clamp((along + 1) * 0.6, 0, 1);
+}
+
+export const BLUR = [[0, 0, 2], ...[...Array(6)].map((_, i) => [Math.cos(i * 1.047 + 0.3) * 0.38 * TILE, Math.sin(i * 1.047 + 0.3) * 0.38 * TILE, 1])];
+
+/** World height of the drawn ground at a point. */
+export function groundAt(island: Island, x: number, z: number, on?: Tile) {
+  let [wx, wz] = wobble(island, x, z);
+  let here = island.tiles.get(key(fromWorld(wx, wz)));
+  // a unit at the lip of a drop stands on its own tile: the wobble must not tip it onto the ground below (or the sea),
+  // or it would sink and pop back up as it walks along the edge
+  if (on && here !== on && (!here || (here.h !== on.h && !linked(here, on)))) { wx = x; wz = z; here = island.tiles.get(key(fromWorld(wx, wz))); }
+  const mine = levelAt(island, wx, wz);
+  let sum = 0, w = 0;
+  for (const [dx, dz, k] of BLUR) {
+    const o = island.tiles.get(key(fromWorld(wx + dx, wz + dz)));
+    // blur the coast and along ramps, but never across a cliff: plateaus stay flat right up to a sharp edge
+    const cliff = here && o && o !== here && o.h !== here.h && !linked(here, o);
+    sum += (cliff ? mine : levelAt(island, wx + dx, wz + dz)) * k;
+    w += k;
+  }
+  const v = sum / w;
+  if (island.continental) return SHORE + v * .48 + .10 * Math.sin(x*.23+island.seed) * Math.cos(z*.21);
+  return v * LEVEL + SHORE * smoothstep(v, -0.35, -0.05); // land stands up out of the sea in a low wall
+}
+
+/** The same gentle sideways wobble everywhere, so tile edges never draw straight lines. */
+export function wobble(island: Island, x: number, z: number) {
+  const s = island.seed % 97;
+  // small enough (0.13) that a unit kept off a cliff wall (battle.ts EDGE) is never drawn on the wrong side of it
+  return [x + 0.13 * Math.sin(0.9 * z + 1.7 * Math.sin(0.5 * x + s) + s), z + 0.13 * Math.sin(0.8 * x + 1.3 * Math.sin(0.6 * z - s) + 2 * s)];
+}
+
+/** 북방: where a landing's longship lies, run in as close to the landing as the water lets it: which way it came in from
+ * the sea (dx, dz), which way its stern points (hx, hz: often along the shore rather than straight out), and the point on
+ * its rail nearest the landing (gx, gz), where its men step off. No part of the hull touches the ground. Cached. */
+const SPOTS = new WeakMap<Island, Map<Tile, ShipSpot>>();
+export type ShipSpot = { x: number; z: number; dx: number; dz: number; hx: number; hz: number; gx: number; gz: number; S: number; clear: boolean };
+export function shipSpot(island: Island, t: Tile): ShipSpot {
+  let m = SPOTS.get(island);
+  if (!m) SPOTS.set(island, (m = new Map()));
+  let at = m.get(t);
+  if (!at) m.set(t, (at = findShipSpot(island, t)));
+  return at;
+}
+function findShipSpot(island: Island, t: Tile): ShipSpot {
+  const c = toWorld(t);
+  // tested against the ground as drawn (its coast wobbles and blurs past the tiles), with a small margin all round
+  const S = TILE * 0.9, BODY = 1.15 * S, HALF_L = BODY + 0.2, HALF_W = 0.4 * S + 0.18;
+  const land = (x: number, z: number) => island.tiles.has(key(fromWorld(x, z))) || groundAt(island, x, z) > SEA_Y - 0.02;
+  const clearAt = (cx: number, cz: number, hx: number, hz: number) => {
+    for (let a = -1; a <= 1; a += 0.125) for (const w of [-1, -0.5, 0, 0.5, 1])
+      if (land(cx + hx * a * HALF_L - hz * w * HALF_W, cz + hz * a * HALF_L + hx * w * HALF_W)) return false;
+    return true;
+  };
+  const rail = (cx: number, cz: number, hx: number, hz: number) => { // the hull's nearest point to the landing, on its centre line
+    const along = Math.max(-BODY * 0.85, Math.min(BODY * 0.85, (c.x - cx) * hx + (c.z - cz) * hz));
+    return { gx: cx + hx * along, gz: cz + hz * along };
+  };
+  let best: ShipSpot | null = null, gap = Infinity;
+  for (let i = 0; i < 24; i++) {
+    const ux = Math.sin((i * Math.PI) / 12), uz = Math.cos((i * Math.PI) / 12);
+    for (const turn of [0, 0.6, -0.6, 1.2, -1.2, Math.PI / 2, -Math.PI / 2]) {
+      const hx = ux * Math.cos(turn) - uz * Math.sin(turn), hz = ux * Math.sin(turn) + uz * Math.cos(turn);
+      for (let dist = 0.75; dist < 14; dist += 0.25) {
+        if (dist - HALF_L > gap) break; // can only be further than the best already found
+        const cx = c.x + ux * dist, cz = c.z + uz * dist;
+        if (!clearAt(cx, cz, hx, hz)) continue;
+        const g = rail(cx, cz, hx, hz), d = Math.hypot(g.gx - c.x, g.gz - c.z) + Math.abs(turn) * 0.15; // a little in favour of prow first
+        if (d < gap) { gap = d; best = { x: cx, z: cz, dx: ux, dz: uz, hx, hz, ...g, S, clear: true }; }
+        break;
+      }
+    }
+  }
+  if (best) return best;
+  // no clear water anywhere near: at least put the stern off the beach, out the first open side
+  const d = DIRS.find((d) => !island.tiles.has(key({ q: t.q + d.q, r: t.r + d.r }))) ?? DIRS[0], o = toWorld(d), l = Math.hypot(o.x, o.z), ux = o.x / l, uz = o.z / l;
+  const x = c.x + ux * (1.5 + HALF_L), z = c.z + uz * (1.5 + HALF_L);
+  return { x, z, dx: ux, dz: uz, hx: ux, hz: uz, ...rail(x, z, ux, uz), S, clear: false };
+}

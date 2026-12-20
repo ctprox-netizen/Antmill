@@ -730,7 +730,48 @@ $('share-copy').onclick = async () => {
 $('share-close').onclick = () => show('title');
 $('title-history').onclick = () => { show('run-history'); showRunHistory($('run-history-body'), localStorage); };
 $('run-history-close').onclick = () => showTitle();
-$('title-codex').onclick = () => { show('codex'); codexFold = true; renderCodex(); };
+$('title-codex').onclick = () => { show('codex'); codexFold = true; renderCodex(); warmCodex(); };
+/** Every picture the codex shows is drawn the first time it is needed (a model built and rendered for each card), so
+ *  the first look at a people or host stalled while a dozen were drawn at once. Draw them all ahead, one at a time in
+ *  the browser's idle moments, from a little after the game starts; a people or host the pointer rests on goes first. */
+const codexJobs = new Map<string, (() => void)[]>();
+let codexWarm = false, codexWarming = false;
+function codexQueue() {
+  if (codexJobs.size) return;
+  const tree = (into: (() => void)[], k: UnitKind) => { into.push(() => portrait(k)); for (const c of PROMOTIONS[k] ?? []) tree(into, c); };
+  for (const o of codexOriginOrder()) { const jobs: (() => void)[] = []; tree(jobs, ORIGINS[o].recruit); codexJobs.set(`o:${o}`, jobs); }
+  for (const r of codexRealmOrder()) {
+    const T = FOE_TREES[r], big = (k: UnitKind) => (k === T.boss ? 2.2 : UNITS[k].mounted ? 2.4 : 3), jobs: (() => void)[] = [];
+    const at = (k: UnitKind, t: number) => jobs.push(() => portrait(k, t, big(k)));
+    at(T.boss, 1); at(T.zero, 1); at(T.root, 1);
+    for (const l of T.lines) l.forEach((k) => at(k, 1));
+    for (const k of T.specials) for (const t of [1, 2, 3]) at(k, t);
+    codexJobs.set(`r:${r}`, jobs);
+  }
+  codexJobs.set('heroes', HERO_DEFS.map((d) => () => portrait(d.kind, 0, 3.0, heroLook(d.id), 256)));
+}
+const idleCall = (f: () => void) => ('requestIdleCallback' in window ? requestIdleCallback(f, { timeout: 250 }) : setTimeout(f, 16));
+function warmCodex(first?: string) {
+  if (codexWarm) return;
+  codexQueue();
+  if (first && codexJobs.has(first)) { const jobs = codexJobs.get(first)!; codexJobs.delete(first); codexJobs.set(first, jobs); codexFirst = first; }
+  if (codexWarming) return;
+  codexWarming = true;
+  const next = () => {
+    const t0 = performance.now();
+    while (performance.now() - t0 < 8) {
+      const key = codexFirst && codexJobs.has(codexFirst) ? codexFirst : codexJobs.keys().next().value;
+      if (key === undefined) { codexWarm = true; codexWarming = false; return; }
+      const jobs = codexJobs.get(key)!, job = jobs.shift();
+      if (!jobs.length) codexJobs.delete(key);
+      job?.();
+    }
+    if ($('codex').hidden) setTimeout(() => idleCall(next), 120); else setTimeout(next, 0); // the title's battle: a picture now and then, never a stutter; the codex open: on at once
+  };
+  idleCall(next);
+}
+let codexFirst: string | undefined;
+setTimeout(() => warmCodex(), 4000);
 $('codex-close').onclick = () => show('title');
 // 패치 노트: a tab for each day (newest first); a day's tab holds every version shipped that day
 const noteDay = (d: string) => { const [, m, day] = d.split('-').map(Number); return `${m}월 ${day}일`; };
@@ -858,20 +899,21 @@ let codexFold = true;
 function renderCodex() {
   const fold = el('div', { className: 'codex-fold' });
   $('codex-tabs').replaceChildren(...([['units', '아군 병종'], ['foes', '적군 병종'], ['heroes', '장수'], ['relics', '유물'], ['equipment', '장비']] as const).flatMap(([t, name]) => {
-    const tab = el('button', { className: `${t === codexTab ? 'on' : ''}${(t === 'units' || t === 'foes') ? ` has-fold${t === codexTab && codexFold ? ' open' : ''}` : ''}`, onclick: () => { codexFold = t === codexTab ? !codexFold : true; codexTab = t; renderCodex(); } }, name);
+    const tab = el('button', { onpointerenter: () => warmCodex(t === 'foes' ? `r:${foeRealm}` : t === 'heroes' ? 'heroes' : t === 'units' ? `o:${treeOrigin}` : undefined), className: `${t === codexTab ? 'on' : ''}${(t === 'units' || t === 'foes') ? ` has-fold${t === codexTab && codexFold ? ' open' : ''}` : ''}`, onclick: () => { codexFold = t === codexTab ? !codexFold : true; codexTab = t; renderCodex(); } }, name);
     return t === codexTab && codexFold && (t === 'units' || t === 'foes') ? [tab, fold] : [tab];
   }));
   const stat = (st: (typeof UNITS)[UnitKind], p = 1) =>
     `체력 ${Math.round(st.hp * p)} · 공격 ${Math.round(st.dmg * p * 10) / 10} · ${st.ranged ? `사거리 ${st.range}` : '근접'}${st.def ? ` · 방어 ${st.def}` : ''}${st.eva ? ` · 회피 ${st.eva}` : ''}`;
   $('codex-body').className = codexTab === 'relics' ? 'codex relic-book' : codexTab === 'equipment' ? 'codex equipment-book' : 'codex';
   $('codex-sub').hidden = true;
-  $('codex-hint').hidden = codexTab === 'foes';
+  $('codex-hint').hidden = true; // 도감: nothing written above the board
   if (codexTab === 'units') {
     treeFromTitle = true;
     // the peoples sit in the head and the hint in the foot, so the tree gets the height between
     $('codex-hint').textContent = '병종을 눌러 자세히 보기';
     $('codex-body').className = 'codex units';
     fold.replaceChildren(...originTabs(renderCodex));
+    fold.querySelectorAll<HTMLElement>('button').forEach((b, i) => b.addEventListener('pointerenter', () => warmCodex(`o:${codexOriginOrder()[i]}`)));
     $('codex-body').replaceChildren(el('div', { className: 'tree' }, treeOf(treeOrigin, true)));
     fitCodexTree(); requestAnimationFrame(fitCodexTree); // at once (no frame drawn at the wrong size), and again once shown
   } else if (codexTab === 'relics') {
@@ -923,7 +965,7 @@ function renderCodex() {
     $('codex-hint').textContent = '';
     $('codex-body').className = 'codex units foes';
     fold.replaceChildren(...codexRealmOrder().map((r) =>
-      el('button', { className: r === foeRealm ? 'on' : '', onclick: () => { foeRealm = r; renderCodex(); } }, crest(r, 'tab-crest'), REALMS[r].foe)));
+      el('button', { className: r === foeRealm ? 'on' : '', onpointerenter: () => warmCodex(`r:${r}`), onclick: () => { foeRealm = r; renderCodex(); } }, crest(r, 'tab-crest'), REALMS[r].foe)));
     const power = (k: UnitKind, t: number) => (k === boss ? (t === 1 ? FOES.generalFirst : 1 + FOES.generalPerTier * (t - 1)) : foePower(k, t)) * (north ? FOES.laterMight : 1);
     const node = (k: UnitKind, t: number, kids: HTMLElement[] = []) => {
       const st = UNITS[k], big = k === boss ? 2.2 : st.mounted ? 2.4 : 3, pw = power(k, t), tree = treeKind(k);
@@ -1128,7 +1170,7 @@ function unitCard(k: UnitKind, power = 1, sub?: string, pic = portrait(k), targe
 }
 
 /** Full-size animated unit inspection. The map and promotion tooltips keep their compact behavior. */
-function openCodexDetail(k: UnitKind, tier: number, stats: HTMLElement) {
+function openCodexDetail(k: UnitKind, tier: number, stats: HTMLElement, look = 0, name = UNITS[k].name) {
   codexDetailClose?.();
   const st = UNITS[k], previousFocus = document.activeElement as HTMLElement | null;
   const head = stats.querySelector<HTMLElement>('.head')!;
@@ -1158,8 +1200,8 @@ function openCodexDetail(k: UnitKind, tier: number, stats: HTMLElement) {
   stage.onpointermove = e => { if (!drag || drag.id !== e.pointerId) return; preview.rotateDetail(e.clientX - drag.x); drag.x = e.clientX; };
   stage.onlostpointercapture = stage.onpointerup = stage.onpointercancel = () => { drag = null; };
   const close = el('button', { className: 'primary codex-detail-close', type: 'button', onclick: () => codexDetailClose?.() }, '닫기');
-  const dialog = el('div', { className: 'codex-detail-dialog', role: 'dialog', ariaModal: 'true', ariaLabel: st.name },
-    el('header', { className: 'codex-detail-head' }, el('div', {}, el('h2', {}, st.name), ...(subtitle ? [el('small', {}, subtitle)] : [])), close),
+  const dialog = el('div', { className: 'codex-detail-dialog', role: 'dialog', ariaModal: 'true', ariaLabel: name },
+    el('header', { className: 'codex-detail-head' }, el('div', {}, el('h2', {}, name), ...(subtitle ? [el('small', {}, subtitle)] : [])), close),
     el('div', { className: 'codex-detail-body' },
       el('div', { className: 'codex-detail-left' }, stage, controls),
       stats));
@@ -1177,7 +1219,7 @@ function openCodexDetail(k: UnitKind, tier: number, stats: HTMLElement) {
     $('codex').inert = false;
     if (previousFocus?.isConnected) previousFocus.focus({ preventScroll: true });
   };
-  preview.beginDetail(stage, k, tier);
+  preview.beginDetail(stage, k, tier, look);
   close.focus({ preventScroll: true });
 }
 
@@ -1285,25 +1327,21 @@ function heroTraits(d: HeroDef, merit = -1): Node[] {
   return [line('패시브', d.passive, d.merit[0], 1), line('자동', d.skill, d.merit[1], 2, d.skill.cooldown)];
 }
 /** 도감: one hero's page, its figure large, who it is, its story, its passive and skill. */
+/** 장수 도감: the same window as a kind's — the turning model and its motions on the left, the hero's page beside it. */
 function heroPage(d: HeroDef) {
-  const overlay = el('div', { className: 'game-confirm-overlay hero-page-overlay', onclick: (e: Event) => { if (e.target === overlay) close(); } });
-  const close = () => { overlay.remove(); document.removeEventListener('keydown', esc); };
-  const esc = (e: KeyboardEvent) => { if (e.key === 'Escape') close(); };
-  document.addEventListener('keydown', esc);
-  const st = UNITS[d.kind];
-  overlay.append(el('section', { className: 'game-confirm-dialog hero-page', role: 'dialog', ariaModal: 'true', ariaLabel: d.name },
-    el('div', { className: 'hero-page-top' },
-      el('img', { src: portrait(d.kind, 0, 3.0, heroLook(d.id), 256), alt: '' }),
-      el('div', {}, el('h2', {}, d.name), el('p', { className: 'sub' }, d.short),
-        el('p', {}, `${d.weapon} · ${d.origin}`), el('p', { className: 'sub' }, d.region ? `지역 장수 · ${REALMS[d.region].name} 마을에서 고용` : '공용 장수 · 어느 마을에서든 고용'),
-        el('small', { className: 'hero-build' }, (() => { // its own build, at chapter 1 strength
-          const r = readyStats([], d.kind, { hero: true, heroId: d.id }), n = (v: number) => Math.round(v * 10) / 10;
-          return `체력 ${Math.round(r.hp)} · 공격 ${n(r.dmg)} · 간격 ${n(r.cooldown)}초 · ${st.ranged ? `사거리 ${n(r.range)}` : '근접'} · 이동 ${n(r.speed)}${r.def ? ` · 방어 ${r.def}` : ''}${r.eva ? ` · 회피 ${r.eva}` : ''}`;
-        })()))),
-    el('p', { className: 'bio' }, d.bio),
-    ...heroTraits(d),
-    el('div', { className: 'game-confirm-actions' }, el('button', { className: 'primary', onclick: close }, '닫기'))));
-  document.body.append(overlay);
+  const r = readyStats([], d.kind, { hero: true, heroId: d.id }), st = UNITS[d.kind], n = (v: number) => String(Math.round(v * 10) / 10);
+  const row = (name: string, v: string) => el('div', { className: 'stat' }, el('span', {}, name), el('b', {}, v));
+  const card = el('div', { className: 'unit-card' },
+    el('div', { className: 'head' }, el('small', {}, `${d.weapon} · ${d.origin} · ${d.region ? `지역 장수 · ${REALMS[d.region].name}` : '공용 장수'}`)),
+    el('p', { className: 'note' }, d.short),
+    el('div', { className: 'grid' },
+      row('체력', String(Math.round(r.hp))), row('공격력', n(r.dmg)),
+      row('공격 간격', `${n(r.cooldown)}초`), row('초당 피해', n(r.dmg / r.cooldown)),
+      row('사거리', st.ranged ? n(r.range) : '근접'), row('이동', n(r.speed)),
+      row('방어력', String(r.def ?? 0)), row('회피', `${r.eva ?? 0}%`)),
+    el('p', { className: 'trait hero-bio' }, d.bio),
+    ...heroTraits(d));
+  openCodexDetail(d.kind, 0, card, heroLook(d.id), d.name);
 }
 function heroSkills(h: Hero): Node[] {
   const d = heroDef(h.id);
@@ -3974,19 +4012,9 @@ function positionVirtualCursor() {
   const [hotX, hotY] = CURSOR_HOTSPOTS[gameCursor ?? 'hourglass'];
   vcursor.style.transform = `translate(${vc.x - hotX}px, ${vc.y - hotY}px)`;
 }
-// Chromium and WebView2 drop a custom cursor whose picture would reach past the page's edge and show the system arrow
-// in its place (at the bottom and right, a strip as tall as the picture times the display scale). There the game hides
-// the system pointer and draws its own cursor at the mouse.
-const CURSOR_PX = 48; // the 32px picture, with room for an enlarged Windows pointer
+// 화면 가장자리에서는 브라우저가 커서 그림을 그리지 않아 시스템 기본 커서가 보인다. 가짜 커서는 반응이 늦어 쓰지 않는다.
 let softCursor = false;
-function edgeCursor() {
-  if (locked()) return;
-  const [hx, hy] = CURSOR_HOTSPOTS[gameCursor ?? 'iron-arrow'];
-  const x = mouse.x - hx, y = mouse.y - hy;
-  const out = mouse.in && !coarse && (x < 0 || y < 0 || x + CURSOR_PX > innerWidth || y + CURSOR_PX > innerHeight);
-  if (out !== softCursor) { softCursor = out; document.documentElement.toggleAttribute('data-soft-cursor', out); vcursor.hidden = !out; }
-  if (out) vcursor.style.transform = `translate(${x}px, ${y}px)`;
-}
+function edgeCursor() {}
 function setGameCursor(cursor: GameCursor) {
   if (gameCursor === cursor) return;
   gameCursor = cursor;
