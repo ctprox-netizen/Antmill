@@ -795,6 +795,14 @@ export class View {
       dyaw = Math.atan2(Math.sin(dyaw), Math.cos(dyaw));
       // a turn of more than a right angle held for only a moment (pushed back and forth while stuck) is not followed at full speed
       v.root.rotation.y += dyaw * Math.min(1, dt * (watching ? 3 : Math.abs(dyaw) > 1.8 ? 4 : 8));
+      { // 무빙샷: a mounted archer with a mark in bow reach turns in the saddle toward it, whichever way the horse runs
+        const st = UNITS[u.kind], f = u.foe;
+        let turn = 0;
+        if (st.mounted && st.ranged && f && !f.fallen && (st.quiver === undefined || (u.arrows ?? 0) > 0) && Math.hypot(f.x - u.x, f.z - u.z) <= st.range + 1.5) {
+          turn = Math.atan2(f.x - u.x, f.z - u.z) - v.root.rotation.y; turn = Math.atan2(Math.sin(turn), Math.cos(turn));
+        }
+        v.fig.riderTurn = turn;
+      }
       if (dt > 0) {
         v.speed += (Math.hypot(v.sx - v.last.x, v.sz - v.last.z) / dt - v.speed) * Math.min(1, dt * 5);
         v.running = v.speed > (v.running ? 0.35 : 0.8);

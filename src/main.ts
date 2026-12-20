@@ -931,7 +931,8 @@ function renderCodex() {
       const card = el('button', { className: `tnode t${tree ? Math.max(1, Math.min(3, (st.tier ?? 1))) : t} own foe-node${k === boss ? ' boss' : ''}`, type: 'button',
         onclick: () => unitCard(k, pw, `${who} · ${grade}`, portrait(k, t, big), $('codex'), undefined, undefined, [], t) },
         el('img', { src: portrait(k, t, big), alt: '' }),
-        el('b', {}, st.name));
+        el('b', {}, st.name),
+        el('small', {}, grade));
       return el('div', { className: 'br' }, card, ...(kids.length ? [el('div', { className: 'kids' }, ...kids)] : []));
     };
     // the root and its lines, T2 → T3 → T4; the specials beside it, growing by 등급
@@ -2330,7 +2331,7 @@ function renderTree() {
 const originTabs = (redo: () => void) => codexOriginOrder().map((o) =>
   el('button', { className: o === treeOrigin ? 'on' : '', onclick: () => { treeOrigin = o; redo(); } }, crest(o, 'tab-crest'), ORIGINS[o].name));
 /** One origin's promotion tree. From the title (the codex) a tap tells what a kind does; in a run it picks that kind in the roster. */
-/** bare (도감): the names alone on the cards, what each does is in its popup. */
+/** bare (도감): the name and tier alone on the cards, what each does is in its popup. */
 function treeOf(origin: keyof typeof ORIGINS, bare = false): HTMLElement {
   const node = (k: UnitKind, from?: UnitKind): HTMLElement => {
     const st = UNITS[k], mine = treeFromTitle ? [] : army.soldiers.filter((s) => s.kind === k);
@@ -2352,7 +2353,7 @@ function treeOf(origin: keyof typeof ORIGINS, bare = false): HTMLElement {
     },
       el('img', { src: portrait(k), alt: '' }),
       el('b', {}, st.name.replace(/^\S+ /, '')),
-      ...(bare ? [] : [el('small', {}, `${st.tier}티어 · ${finalKind(k) ? '완성 ★' : st.ranged ? '원거리' : '근접'}`)]),
+      el('small', {}, bare ? `${st.tier}티어` : `${st.tier}티어 · ${finalKind(k) ? '완성 ★' : st.ranged ? '원거리' : '근접'}`),
       ...(mine.length ? [el('i', {}, `×${mine.length}`)] : []),
       ...(locked ? [el('em', { className: 'xp-locked-label' }, `경험치 ${Math.max(0, ...sources.map((s) => s.xp))}/${cost}`)] : []),
       ...(finalKind(k) && !bare ? [el('em', { className: 'fast' }, `승급 ${MASTERY.fastXp}`)] : []));

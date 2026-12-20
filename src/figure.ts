@@ -1319,6 +1319,9 @@ export class Figure {
   private throwAvailable = true;
   setThrowAvailable(available: boolean) { this.throwAvailable=available; }
   private aimYaw = 0;
+  /** 무빙샷: how far the rider turns in the saddle (radians, left +) to shoot while the horse runs on; the view sets it */
+  riderTurn = 0;
+  private riderTurnNow = 0;
   private aim = 0; // 0..1: a crossbow raised to the shoulder
   private throwPart: THREE.Group | null = null;
   private lancePart: THREE.Group | null = null;
@@ -1759,11 +1762,17 @@ export class Figure {
     const at = this.bodyAt;
     const seat = this.sculpted ? at.y * size : this.horse ? this.seat * this.spec.size * 1.15 : 0;
     body.position.set(at.x * size, seat, at.z * size);
-    body.rotation.set(0, 0, 0);
+    if (this.horse) { const lim = 1.9, want = Math.max(-lim, Math.min(lim, this.riderTurn)); this.riderTurnNow += (want - this.riderTurnNow) * Math.min(1, dt * 7); }
+    else this.riderTurnNow = 0;
+    body.rotation.set(0, this.riderTurnNow, 0); // a mounted archer twists in the saddle, the horse runs straight on
     if (this.horse) { this.horse.position.set(0, 0, 0); this.horse.rotation.set(0, 0, 0); for (const l of this.legs) l.rotation.x = 0; }
     armR.position.copy(this.shR); armR.rotation.set(0, 0, 0);
     armL.position.copy(this.shL); armL.rotation.set(0, 0, 0);
     for (const { leg, hip } of this.legsAt) { leg.position.copy(hip); leg.rotation.set(0, 0, 0); }
+    if (this.horse && this.riderTurnNow) { // 무빙샷: only the rider's body turns, the legs stay astride the horse
+      const t = -this.riderTurnNow, c = Math.cos(t), sn = Math.sin(t);
+      for (const { leg, hip } of this.legsAt) { leg.position.set(hip.x * c + hip.z * sn, hip.y, -hip.x * sn + hip.z * c); leg.rotation.y = t; }
+    }
     if (this.weapon) { this.weapon.position.copy(this.weaponAt); this.weapon.rotation.set(0, 0, 0); }
     const head = this.head, hh = this.hhead;
     if (head) { head.position.copy(this.headAt); head.rotation.set(0, 0, 0); }
@@ -1859,11 +1868,11 @@ export class Figure {
       // legs stride against the arms: the right leg back as the right arm comes forward
       this.legsAt.forEach(({ leg }, i) => { leg.rotation.x = (i ? -1 : 1) * Math.sin(this.phase) * (this.sculpted ? .55 : .45) * gait; });
       if (legged) {
-        body.rotation.y = Math.sin(this.phase) * 0.07 * gait; // the hips turn with each stride
+        body.rotation.y += Math.sin(this.phase) * 0.07 * gait; // the hips turn with each stride
         armL.rotation.z = -0.06 * gait; armR.rotation.z = 0.06 * gait; // arms clear of the body
       }
       if (head) { // the head stays level and looking ahead, nodding a little with the steps
-        head.rotation.y = -body.rotation.y * 0.8;
+        head.rotation.y = -(body.rotation.y - this.riderTurnNow) * 0.8;
         head.rotation.x = -body.rotation.x * 0.7 + Math.sin(this.phase * 2) * 0.04;
       }
     } else {
