@@ -4,7 +4,8 @@
 | 범위 | 제작 서비스/요금제 | 출시 전 확인 |
 | --- | --- | --- |
 | 메인 및 지역 BGM 5곡 (루트 MP3 및 public/assets/music/ 빌드 복사본) | Suno Pro | 구독 중 제작·다운로드 증빙 보관. [공식 안내](https://help.suno.com/en/articles/9601665) |
-| 백십자 지역 BGM `public/assets/music/Alpine Passes.mp3` | 프로젝트 소유자 제공 MP3 (생성 서비스·요금제·생성 ID 미확인) | 출시 전 생성 기록·약관·상업 이용 및 재배포 권리 확인 필요. |
+| 백십자 지역 BGM `public/assets/music/Alpine Passes.mp3` | Suno Pro (기존 BGM과 같은 곳에서 제작, 2026-12-20 소유자 확인) | 구독 중 제작·다운로드 증빙 보관. [공식 안내](https://help.suno.com/en/articles/9601665) |
+| 황금사자 지역 BGM `public/assets/music/Feudal March.mp3` | Suno Pro (기존 BGM과 같은 곳에서 제작, 2026-12-20 소유자 확인) | 구독 중 제작·다운로드 증빙 보관. [공식 안내](https://help.suno.com/en/articles/9601665) |
 | 백십자 인카운터 `public/assets/ui/ev-white*.webp` 3장 및 `public/assets/terrain/white-*.webp` 7장 | 프로젝트 소유자 제공 생성 이미지 (개별 생성 ID·요금제 미확인) | 출시 전 생성 기록·상업 이용 및 재배포 조건 확인, 일부 텍스처의 원본 워터마크 보존 및 표시 조건 점검. |
 | 백십자 팩션 문장 `public/assets/crests/white.png` | 프로젝트 소유자 제공 생성 이미지 A안 (개별 생성 ID·요금제 미확인) | 원본 시안에서 선택 문장 분리 및 투명 PNG 변환. 출시 전 생성 기록·상업 이용 및 재배포 조건 확인 필요. |
 | 은고개 가문 문장 `public/assets/crests/alpine.png` | 프로젝트 소유자 제공 생성 이미지 C안 (개별 생성 ID·요금제 미확인) | 원본 시안에서 선택 문장 분리 및 투명 PNG 변환. 출시 전 생성 기록·상업 이용 및 재배포 조건 확인 필요. |
@@ -13,8 +14,10 @@
 | `public/assets/perks/prisoners.webp` (포로 징집 특전 카드) | Gemini Plus (소유자 제공, 2026-12-19 생성, 개별 ID 미확인) | 원본 16:9를 4:3 720×540으로 잘라 webp 변환. [약관](https://policies.google.com/terms) |
 | `public/assets/perks/{renown,command,drill,veterans,homeland,medics,plunder,smith,dealer,mapmaker}.webp` (특전 카드 10장) | Gemini Plus (소유자 제공, 2026-12-20 생성, 개별 ID 미확인) | Gemini 표식 제거 후 4:3 960×720 webp 변환. [약관](https://policies.google.com/terms) |
 | `public/assets/voyage/{dead,north,south,west,white,lion,wolf,capital,sea}.webp`, `public/assets/map/ship.webp` (항해 지도 섬·바다·배) | Gemini Plus (소유자 제공, 2026-12-20 생성, 개별 ID 미확인) | 흰 배경 투명 처리, 바다는 가장자리를 잘라 반복 이음, 표식 제거. [약관](https://policies.google.com/terms) |
+| `public/assets/relics/{generalHelm,tombSeal,jarlMace,redSail,sandDrum,goldCrescent,marshalBaton,siegeXbow,captainPurse,whitePikes,lionLance,royalBow,wolfPelt,khanBow}.webp` (보스 전리품 14종) | Gemini Plus (소유자 제공, 2026-12-20 생성, 투명 PNG, 개별 ID 미확인) | 표식 제거, 정사각 192px webp. [약관](https://policies.google.com/terms) |
 | `public/assets/ui/mode-*.webp`(4), `ui/goal-*.webp`(3), `ui/form-*.webp`(6), `public/assets/crests/white.png`·`lion.png`·`wolf.png`, `public/assets/map/{battle,elite,boss,event,goal-seal,goal-hunt,goal-hold}-{south,west,white}.webp`(21) | Gemini (소유자 제공, 2026-12-19 생성, 요금제·개별 ID 미확인) | 1024 원본을 여백 정리 후 192~256으로 축소. 원본 오른쪽 아래의 Gemini 반짝이 표시(✦)를 제거함(form-wide는 방패 테두리와 겹쳐 같은 방패의 반대편 테두리로 덮음): **Gemini 약관의 표시 관련 조건 확인 필요**. [약관](https://policies.google.com/terms) |
 | `public/assets/camp-night-west.webp`, `camp-night-white.webp`, `trader-stall-white.webp`, `village-white.webp` | Gemini (소유자 제공, 2026-12-19 생성, 요금제·개별 ID 미확인) | 1344×756 원본을 1600×900으로 확대. 오른쪽 아래 Gemini 표시(✦)를 주변 픽셀로 메워 제거(소유자 요청): **Gemini 약관의 표시 관련 조건 확인 필요**. [약관](https://policies.google.com/terms) |
+| 황금사자 3장 그림: `public/assets/crests/ashen.png`, `public/assets/ui/ev-{lionManor,lionLevy,lionKnights}.webp`, `public/assets/{village,camp-night,trader-stall}-lion.webp`, `public/assets/map/{battle,elite,boss,event,goal-hold,goal-hunt,goal-seal}-lion.webp`, `public/assets/terrain/lion-{grass,dirt,sand,mud,cobble,cliff,forest}.webp` | Gemini Plus (소유자 제공, 2026-12-20 생성, 개별 ID 미확인) | 크기 맞춤·webp 변환, 생성 표식 제거, 지형은 512 타일 이음매 보정 후 회색 기준 명암 그림으로 변환. [약관](https://policies.google.com/terms) |
 | 그 외 일러스트·문장·아이콘 등 | Gemini Plus (소유자 진술 기준; 개별 파일과 예외 확인 필요) | 생성 기록 보관. [약관](https://policies.google.com/terms) |
 | public/assets/sfx/ui-*.mp3 및 b-*.mp3 (23개) | VARCO Sound 무료 | **상업용 출시 보류**: 상업 허용 플랜에서 재제작하거나 권리자 허가 확보. [공식 안내](https://sound.varco.ai/ko) |
 | public/assets/sfx/v-form-*.mp3 (4개) | ElevenLabs 무료 | **상업용 출시 보류**: 상업 허용 플랜에서 재제작하거나 권리자 허가 확보. 비상업 배포 시에도 출처 표기 조건 확인. [공식 안내](https://elevenlabs.io/docs/overview/administration/billing) |
@@ -32,5 +35,5 @@
 외부 에셋을 추가할 때는 파일 경로, 작성자/생성 서비스, 생성 당시 요금제, 생성 일시 또는 작업 ID, 약관 링크, 상업 이용·재배포 조건을 기록한다.
 
 ## 장수 모델 (2026-12)
-- 장수 18명의 전투 모델은 `src/figure.ts`에서 코드로 그린다(기본 도형 조합). 외부 에셋 없음.
+- 장수 20명의 전투 모델은 `src/figure.ts`에서 코드로 그린다(기본 도형 조합). 외부 에셋 없음.
 - 2026-12 UI 아이콘 9종(crest-anchor/flag/star/chain, cmd-hold/pace/prison, i-squads, i-escort): Gemini 생성, 표시 제거. 약관 조건 확인 필요.

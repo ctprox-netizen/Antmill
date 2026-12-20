@@ -21,5 +21,5 @@ test('all three Chapter 3 prologues contain separate artwork and Korean two-line
     });
   }
   assert.equal(files.size, 9);
-  assert.deepEqual(realmsForChapter(3), ['white'], 'unimplemented factions must remain disabled');
+  assert.deepEqual(realmsForChapter(3), ['white', 'lion'], 'unimplemented factions must remain disabled');
 });

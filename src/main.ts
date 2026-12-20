@@ -2,7 +2,7 @@
 import qrcode from 'qrcode-generator';
 import { registerSW } from 'virtual:pwa-register';
 import { PATCH_NOTES } from './patchnotes';
-import { rewardMul, PERK_FX, RUN_PERKS, RUN_PERK_LIST, PRISONER, type RunPerk, codexOriginOrder, codexRealmOrder, realmsForChapter, inlandRealm, BOSS_MOVES, isHouse, houseOf, bossKit, FOE_KIT, FOE_TREES, foePower, treeKind, foeRealm as kindRealm, type Realm, GENERAL, JARL, HERO_LOOKS, BATTLE, COUNTERS, SHORT, type GoalKind, type EliteKind, type BattleMode, CAMP, CAMPAIGN, HUTS, ELITES, EVENTS, FORMATIONS, FORMATION_LIST, FORMATION_KEYS, GOALS, GOAL, MODES, REP, type Formation, type Origin, FIELDS, FIELD_LIST, musterFor, foeTiers, lineup, HERO_LEVEL, FOES, ORIGINS, PEOPLES, capsAt, growthStep, PERKS, PERK_LEVELS, HERO_PERKS, PROMOTIONS, REALMS, RELICS, RELIC_DROP, RELIC_LIST, ROUTE, UNITS, MASTERY, finalKind, promoteCost, type Field, type Perk, type RelicId, type UnitKind } from './data.ts';
+import { rewardMul, RELIC_TIER_NAME, bossRelics, PERK_FX, RUN_PERKS, RUN_PERK_LIST, PRISONER, type RunPerk, codexOriginOrder, codexRealmOrder, realmsForChapter, inlandRealm, BOSS_MOVES, isHouse, houseOf, bossKit, FOE_KIT, FOE_TREES, foePower, treeKind, foeRealm as kindRealm, type Realm, GENERAL, JARL, HERO_LOOKS, BATTLE, COUNTERS, SHORT, type GoalKind, type EliteKind, type BattleMode, CAMP, CAMPAIGN, HUTS, ELITES, EVENTS, FORMATIONS, FORMATION_LIST, FORMATION_KEYS, GOALS, GOAL, MODES, REP, type Formation, type Origin, FIELDS, FIELD_LIST, musterFor, foeTiers, lineup, HERO_LEVEL, FOES, ORIGINS, PEOPLES, capsAt, growthStep, PERKS, PERK_LEVELS, HERO_PERKS, PROMOTIONS, REALMS, RELICS, RELIC_DROP, RELIC_LIST, ROUTE, UNITS, MASTERY, finalKind, promoteCost, type Field, type Perk, type RelicId, type UnitKind } from './data.ts';
 import { makeContinentalBattlefield, makeIsland } from './island.ts';
 import {
   HERO_POOL, campaignWon, canHire, heroPower, heroesLeft, hire, joinHero, armyMerit, meritOf, heroOffer, hireHero, heroCapOf, heroCostOf, newArmy, nextChapter, promote, promotions, nextXp, randomBand, soldierLabel,
@@ -875,9 +875,9 @@ function renderCodex() {
     const seen = seenRelics(localStorage);
     const found = RELIC_LIST.filter((r) => seen[r]).length;
     $('codex-hint').textContent = `발견 ${found}/${RELIC_LIST.length}`;
-    $('codex-body').replaceChildren(...([1, 2, 3] as const).flatMap((t) => {
+    $('codex-body').replaceChildren(...([1, 2, 3, 4] as const).flatMap((t) => {
       const list = RELIC_LIST.filter((r) => RELICS[r].tier === t);
-      return [el('h3', {}, el('span', { className: `rar rar-${t}` }, `${['', '일반', '희귀', '전설'][t]} 유물 `), el('small', {}, `${list.filter((r) => seen[r]).length}/${list.length}`)),
+      return [el('h3', {}, el('span', { className: `rar rar-${t}` }, `${RELIC_TIER_NAME[t]}${t === 4 ? '' : ' 유물'} `), el('small', {}, `${list.filter((r) => seen[r]).length}/${list.length}`)),
         ...list.map((r) => {
           const n = seen[r] ?? 0, d = RELICS[r];
           const art = el('div', { className: 'art' }); art.innerHTML = RELIC_ART[r];
@@ -911,7 +911,7 @@ function renderCodex() {
         el('img', { src: portrait(d.kind, 0, 3.0, heroLook(d.id), 256), alt: '' }), el('b', {}, d.name))))];
     $('codex-body').replaceChildren(
       ...group('공용 장수', HERO_DEFS.filter((d) => !d.region)),
-      ...(['dead', 'north', 'south', 'west', 'white'] as const).flatMap((r) => group(`지역 장수 · ${REALMS[r].name}`, HERO_DEFS.filter((d) => d.region === r))));
+      ...(['dead', 'north', 'south', 'west', 'white', 'lion'] as const).flatMap((r) => group(`지역 장수 · ${REALMS[r].name}`, HERO_DEFS.filter((d) => d.region === r))));
   } else {
     // 적군 병종: each foe on one tree, like the army's: the leader at the root, every kind beside it in the order they come,
     // each running on through its three tiers
@@ -1048,6 +1048,7 @@ const BOSS_SKILLS: Partial<Record<UnitKind, [string, string][]>> = {
   ],
   sandLord: kitSkills('sandLord', '연맹군', '말을 타고 가장 가까운 병사에게 달려듦', '하늘을 덮는 투창', '모래를 일으켜', '군주의 군세'),
   whiteCaptain: kitSkills('whiteCaptain','연맹군','미늘창을 앞세워 돌진','쇠뇌 엄호 사격','방진을 다시 갖춰','백십자 중대'),
+  lionCommander: kitSkills('lionCommander', '왕가군', '기사들을 이끌고 가장 가까운 병사에게 돌격', '장궁병이 일제히 쏨', '방패를 맞대어', '기사단장의 군세'),
   ironMarshal: kitSkills('ironMarshal', '철왕국군', '방패를 앞세우고 가장 가까운 병사를 들이받음', '석궁대가 일제히 쏨', '방패를 겹쳐 세워', '원수의 군세'),
 };
 /** The 2장 bosses after the jarl: its moves, under their own names and numbers. */
@@ -1058,8 +1059,8 @@ function kitSkills(k: UnitKind, foe: string, rush: string, rain: string, wall: s
     [M.rush, `${K.rushEvery}초마다 ${K.rushFrom}~${K.rushRange} 거리에서 ${rush}. 공격력 ×${K.rushDmg}, 주변 병사 ${K.rushStun}초 기절. 창병이 막으면 저지`],
     [M.throw, `${K.throwEvery}초마다 ${K.throwFrom}~${K.throwRange} 거리(사수 우선)에 붉은 원(반경 ${K.throwRadius})을 표시하고 ${K.throwWind}초 뒤 ${rain}. 원 안 병사는 공격력 ×${K.throwDmg} 피해와 기절`],
     [M.wall, `체력 ${Math.round(K.wallAt * 100)}% 이하부터 ${K.wallEvery}초마다 ${wall} 반경 ${K.wallReach} 안의 적이 ${K.wallTime}초간 화살 피해 ${Math.round(JARL.wallCut * 100)}%만 받음`],
-    [(k === 'ironMarshal' || k === 'whiteCaptain' || k === 'sandLord') ? '육상 증원' : '증원 선단', `체력 ${K.shipsAt.map((x) => Math.round(x * 100) + '%').join('·')}에서 ${(k === 'ironMarshal' || k === 'whiteCaptain' || k === 'sandLord') ? '안개 너머에서' : '배가 상륙해'} ${M.crew}이 대열을 짜고 진군`],
-    [host, k === 'whiteCaptain' ? '장창을 전열에 배치하고 쇠뇌 엄호 속에 진군. 근접 접촉 또는 장시간 정체 시 대열 해제.' : k === 'ironMarshal' ? '안개 너머에서 대열을 이루어 접근하고 첫 공격이 오가기 전까지 대열 유지.' : `보스전의 ${foe}은 방진을 갖춘 채 진군하고 화살을 맞아도 대열을 유지. 바로 앞까지 붙어야 흩어짐`],
+    [(k === 'ironMarshal' || k === 'whiteCaptain' || k === 'sandLord' || k === 'lionCommander') ? '육상 증원' : '증원 선단', `체력 ${K.shipsAt.map((x) => Math.round(x * 100) + '%').join('·')}에서 ${(k === 'ironMarshal' || k === 'whiteCaptain' || k === 'sandLord' || k === 'lionCommander') ? '안개 너머에서' : '배가 상륙해'} ${M.crew}이 대열을 짜고 진군`],
+    [host, k === 'whiteCaptain' ? '장창을 전열에 배치하고 쇠뇌 엄호 속에 진군. 근접 접촉 또는 장시간 정체 시 대열 해제.' : k === 'lionCommander' ? '검방병을 앞세우고 장궁 엄호 속에 진군. 화살로는 대열이 흩어지지 않고 근접 접촉 시 해제, 기사는 물러났다 다시 돌격.' : k === 'ironMarshal' ? '안개 너머에서 대열을 이루어 접근하고 첫 공격이 오가기 전까지 대열 유지.' : `보스전의 ${foe}은 방진을 갖춘 채 진군하고 화살을 맞아도 대열을 유지. 바로 앞까지 붙어야 흩어짐`],
   ];
 }
 function unitCard(k: UnitKind, power = 1, sub?: string, pic = portrait(k), target: HTMLElement = $('codex'), anchor?: { x: number; y: number; y2?: number }, opener?: HTMLElement, actions: HTMLElement[] = [], modelTier = 0) {
@@ -1366,10 +1367,10 @@ function startNewMap() {
   army.heroes = [];
   army.soldiers = [];
   pendingStartCol = -1; pendingStartRow = 0;
-  holdRibbon = !army.developerMode;
+  holdRibbon = true; // the ribbon waits for the voyage and the story
   const sailing = voyageInto(realmOf(army.route)); // the chart covers the screen first, the map is set up under it
   showMap();
-  void sailing.then(() => { if (army.developerMode) return; holdRibbon = false; announceChapter(); }); // 개발자 모드도 항해·스토리를 본다
+  void sailing.then(() => { holdRibbon = false; announceChapter(); }); // 개발자 모드도 항해·스토리를 보고 리본을 본다
 }
 function showBegin() {
   fighting = false;
@@ -1419,9 +1420,10 @@ function roll() {
 $('reroll').onclick = () => roll();
 $('begin-back').onclick = () => { pendingStartCol = -1; showMap(); };
 /** 특전 선택: three of the 특전 drawn at random (fixed by the run's seed). Resolves to the perk chosen (null: none). */
-function choosePerk(): Promise<RunPerk | null> {
+function choosePerk(all = false): Promise<RunPerk | null> {
   const pool = RUN_PERK_LIST.filter((id) => RUN_PERKS[id].ready), r = rng(runSeed * 13 + 7), drawn: RunPerk[] = [];
-  while (drawn.length < Math.min(PERK_FX.offered, pool.length)) drawn.push(...pool.splice(Math.floor(r() * pool.length), 1));
+  if (all) drawn.push(...pool); // 개발자 모드: every 특전, to test any of them
+  else while (drawn.length < Math.min(PERK_FX.offered, pool.length)) drawn.push(...pool.splice(Math.floor(r() * pool.length), 1));
   return new Promise((resolve) => {
     const overlay = el('div', { className: 'game-confirm-overlay run-perk-pick' });
     const dialog = el('section', { className: 'game-confirm-dialog run-perk-dialog', role: 'dialog', ariaModal: 'true', ariaLabel: '특전 선택' });
@@ -1436,9 +1438,9 @@ function choosePerk(): Promise<RunPerk | null> {
       } }, d.art ? el('img', { className: 'run-perk-art', src: `${import.meta.env.BASE_URL}assets/${d.art}`, alt: '' }) : el('b', { className: 'run-perk-icon', ariaHidden: 'true' }, d.icon), el('strong', {}, d.name), el('small', {}, d.note));
       return c;
     });
-    dialog.append(confirmCrest('star', '✦'), el('small', { className: 'game-confirm-kicker' }, '1장 돌파 보상'),
-      el('h2', {}, '특전 선택'), el('p', {}, '이번 원정에 한 번 적용됩니다. 다음 원정에서 다시 받으려면 1장을 다시 돌파해야 합니다.'),
-      el('div', { className: 'run-perk-cards' }, ...cards),
+    dialog.append(confirmCrest('star', '✦'), el('small', { className: 'game-confirm-kicker' }, all ? '개발자 모드' : '1장 돌파 보상'),
+      el('h2', {}, '특전 선택'), el('p', {}, all ? '시험할 특전을 고르세요. 개발자 모드에서는 원정마다 전체 특전 중에서 고릅니다.' : '이번 원정에 한 번 적용됩니다. 다음 원정에서 다시 받으려면 1장을 다시 돌파해야 합니다.'),
+      el('div', { className: `run-perk-cards${all ? ' all' : ''}` }, ...cards),
       el('div', { className: 'game-confirm-actions' }, el('button', { type: 'button', className: 'game-confirm-cancel', onclick: () => done(null) }, '특전 없이 출발'), go));
     overlay.append(dialog); document.body.append(overlay);
   });
@@ -1463,7 +1465,7 @@ function chooseStartHero(drawn: number): Promise<number> {
 $('go').onclick = async () => {
   if (pendingStartCol < 0) return;
   const dev = !!army.developerMode, route = army.route;
-  const perk = !dev && perkEarned(localStorage) ? await choosePerk() : null;
+  const perk = dev || perkEarned(localStorage) ? await choosePerk() : null; // 개발자 모드: the usual three, every run
   if (!dev && perkEarned(localStorage)) spendPerk(localStorage); // one run, whether a perk was taken or not
   const heroId = perk === 'renown' ? await chooseStartHero(draw.heroId) : draw.heroId; // 명성 높은 용병단: pick the leader from three
   army = newArmy(heroId, draw.kinds, runSeed, heroId === draw.heroId ? draw.face : undefined);
@@ -1483,6 +1485,7 @@ const REALM_MAP_ART: Partial<Record<Realm, Set<string>>> = {
   south: new Set(['battle', 'elite', 'boss', 'event', 'goal-seal', 'goal-hunt', 'goal-hold']),
   west: new Set(['battle', 'elite', 'boss', 'event', 'goal-seal', 'goal-hunt', 'goal-hold']),
   white: new Set(['battle', 'elite', 'boss', 'event', 'goal-seal', 'goal-hunt', 'goal-hold']),
+  lion: new Set(['battle', 'elite', 'boss', 'event', 'goal-seal', 'goal-hunt', 'goal-hold']),
 };
 /** 전투 유형·목표·진형 아이콘 (assets/ui): 예전의 글자 기호(⚑ ⛟ ▣ …) 대신 그린 그림 */
 const UI_ART = `${import.meta.env.BASE_URL}assets/ui/`;
@@ -1512,12 +1515,13 @@ const fieldName = (f: Field) => realmNow().fields?.[f] ?? FIELDS[f].name;
 const goalName = (g: GoalKind) => realmNow().goals?.[g]?.name ?? GOALS[g].name;
 const goalNote = (g: GoalKind) => realmNow().goals?.[g]?.note ?? GOALS[g].note;
 /** Road meetings that have their own picture (assets/ui/ev-<id>.webp); the rest draw a plain scene. */
-const ART_READY = new Set<string>(['armory', 'refugees', 'chapel', 'wreck', 'burnt', 'captive', 'ice', 'whalers', 'abbey', 'storm', 'trader', 'whitePass', 'whiteDeserters', 'whiteSmith']);
+const ART_READY = new Set<string>(['armory', 'refugees', 'chapel', 'wreck', 'burnt', 'captive', 'ice', 'whalers', 'abbey', 'storm', 'trader', 'whitePass', 'whiteDeserters', 'whiteSmith', 'lionManor', 'lionLevy', 'lionKnights']);
 // a later realm's own pictures (snowbound north, desert south, grey west); a picture it lacks yet falls back as listed, else to the first chapter's
 const REALM_ART: Partial<Record<Realm, Record<string, string>>> = {
   north: { 'village-coast': '-north', 'village-mountain': '-north', 'village-forest': '-north', 'camp-night': '-north', 'trader-stall': '-north' },
   south: { 'village-coast': 'village-forest-south', 'village-mountain': '-south', 'village-forest': '-south', 'camp-night': '-south', 'trader-stall': '-south' },
   white: { 'village-coast': 'village-white', 'village-mountain': 'village-white', 'village-forest': 'village-white', 'camp-night': '-white', 'trader-stall': '-white' }, // 백십자: 알프스 산간 마을·야영·행상인
+  lion: { 'village-coast': 'village-lion', 'village-mountain': 'village-lion', 'village-forest': 'village-lion', 'camp-night': '-lion', 'trader-stall': '-lion' }, // 황금사자: 왕령 농경 마을·야영·행상인
   west: { 'village-coast': '-west', 'village-mountain': 'village-coast-west', 'village-forest': '-west', 'camp-night': '-west', 'trader-stall': '-west' },
 };
 const realmArt = (base: string) => { const v = REALM_ART[realmOf(army.route)]?.[base] ?? ''; return v.startsWith('-') || !v ? base + v : v; };
@@ -1774,10 +1778,10 @@ $('dev-chapters').onclick = () => {
   const box = el('section', { className: 'game-confirm-dialog dev-chapter-dialog', role: 'dialog', ariaModal: 'true', ariaLabel: '개발자 모드 장 선택' });
   const jump = (chapter: number, realm: Realm) => {
     developerChapter(army, chapter, realm); pendingStartCol = -1; pendingStartRow = 0;
-    announced = 0; holdRibbon = false; overlay.remove();
+    announced = 0; holdRibbon = true; overlay.remove(); // the ribbon waits for the voyage and the story
     const sailing = voyageInto(realm);
     showMap();
-    void sailing; // 장을 건너뛰어도 항해·스토리를 본다
+    void sailing.then(() => { holdRibbon = false; announceChapter(); }); // 장을 건너뛰어도 항해·스토리를 본다
   };
   const names = (chapter: number): [Realm,string][] => realmsForChapter(chapter).map(r=>[r,r==='north'?'북방 침략자':r==='south'?'붉은 모래 연맹':r==='west'?'철왕국':REALMS[r].foe]);
   const row = (chapter: number) => el('div', { className: 'dev-chapter-row' },
@@ -1896,14 +1900,29 @@ function heroHireDialog(v: Place, d: HeroDef) {
       el('div', {}, el('h2', {}, d.name), el('p', {}, `${d.weapon} · ${d.origin}${d.region ? ` · 지역 장수` : ''}`), el('p', { className: 'sub' }, d.short))),
     ...heroTraits(d),
     ...(full && !poor ? [el('p', { className: 'sub' }, `장수가 가득 찼다 (${heroCapOf(army)}명). 내보낼 장수를 고르면 금 ${cost}에 고용한다. 내보낸 장수의 공훈은 사라진다.`),
-      el('div', { className: 'hero-swap' }, ...army.heroes.map((h) => el('button', { type: 'button', onclick: () => take(h.id) },
+      el('div', { className: 'hero-swap' }, ...army.heroes.map((h) => el('button', { type: 'button', onclick: () => confirmDismiss(h, d.name, cost, () => take(h.id)) },
         el('img', { src: portrait(h.kind, 0, 2.4, h.look), alt: '' }), el('b', {}, h.name), el('small', {}, `공훈 ${armyMerit(army, h)}단계 · 내보내기`))))] : []),
     actions);
   overlay.append(dialog); document.body.append(overlay);
 }
+/** 여관 교체: 내보내는 장수와 그 공훈은 돌아오지 않으니, 한 번 더 묻는다. */
+function confirmDismiss(h: Army['heroes'][number], incoming: string, cost: number, yes: () => void) {
+  const overlay = el('div', { className: 'game-confirm-overlay hero-dismiss-confirm' });
+  const dialog = el('section', { className: 'game-confirm-dialog', role: 'dialog', ariaModal: 'true', ariaLabel: `${h.name} 내보내기 확인` });
+  const close = () => overlay.remove();
+  const no = el('button', { type: 'button', className: 'game-confirm-cancel', onclick: close }, '취소');
+  const ok = el('button', { type: 'button', className: 'primary game-confirm-accept', onclick: () => { close(); yes(); } }, '내보내기');
+  overlay.addEventListener('click', (event) => { if (event.target === overlay) close(); });
+  const merit = armyMerit(army, h);
+  dialog.append(el('img', { className: 'hero-dismiss-face', src: portrait(h.kind, 0, 2.4, h.look), alt: '' }), el('h2', {}, `정말 ${h.name}을(를) 내보내시겠습니까?`),
+    el('p', {}, `${incoming}을(를) 금 ${cost}에 고용하고 ${h.name}은(는) 떠납니다.${merit ? ` 공훈 ${merit}단계도 사라집니다.` : ''}`),
+    el('div', { className: 'game-confirm-actions' }, no, ok));
+  overlay.append(dialog); document.body.append(overlay);
+  no.focus();
+}
 const PEOPLE_ORDER: Origin[] = ['coast', 'mountain', 'forest'];
 /** A people's mark (public/assets/crests): the anchor of the coast towns, the horned peak of the mountain clans, the oak of the forest folk, the cross and mace of the fjord lord's house; and the foes': the bone hand of the dead, the red shield of the raiders. */
-const CRESTS = ['coast', 'mountain', 'forest', 'noble', 'crescent', 'citadel', 'alpine', 'dead', 'north', 'south', 'west', 'white'] as const;
+const CRESTS = ['coast', 'mountain', 'forest', 'noble', 'crescent', 'citadel', 'alpine', 'ashen', 'dead', 'north', 'south', 'west', 'white', 'lion'] as const;
 const crestReady = new Set<string>(); // the marks whose pictures have loaded: only those are drawn (no broken picture while one is missing)
 const CREST_FILE: Partial<Record<(typeof CRESTS)[number], string>> = { south: 'south-sun', west: 'west-sword', crescent: 'south-sand', citadel: 'west-iron' }; // renamed so no old cached picture shows
 const crestSrc = (o: (typeof CRESTS)[number]) => `${import.meta.env.BASE_URL}assets/crests/${CREST_FILE[o] ?? o}.png`;
@@ -2070,7 +2089,7 @@ function relicCard(r: RelicId, extra: { price?: number; fit?: boolean; onclick?:
   const d = RELICS[r];
   const art = el('div', { className: 'art' }); art.innerHTML = RELIC_ART[r];
   return el(extra.onclick ? 'button' : 'div', { className: `relic t${d.tier}`, onclick: extra.onclick ?? null, disabled: !!extra.disabled },
-    art, el('span', { className: `pip rar rar-${d.tier}` }, `(${['', '일반', '희귀', '전설'][d.tier]})`), el('b', {}, d.name), el('p', {}, d.note),
+    art, el('span', { className: `pip rar rar-${d.tier}` }, `(${RELIC_TIER_NAME[d.tier]})`), el('b', {}, d.name), el('p', {}, d.note),
     ...(d.cost ? [el('p', { className: 'cost' }, `대신 ${d.cost}`)] : []),
     ...(extra.fit ? [el('span', { className: 'fit' }, '지금 부대와 맞음')] : []),
     ...(extra.price !== undefined ? [el('span', { className: 'price' }, `금 ${extra.price}`)] : []));
@@ -2103,7 +2122,7 @@ function relicTip(r: RelicId, from: HTMLElement) {
   const tip = $('relic-tip'), d = RELICS[r];
   if (!tip.hidden && tip.dataset.r === r) { tip.hidden = true; return; }
   tip.dataset.r = r;
-  tip.replaceChildren(el('b', {}, el('span', { className: `rar rar-${d.tier}` }, `(${['', '일반', '희귀', '전설'][d.tier]})`), ` ${d.name}`), el('p', {}, d.note), ...(d.cost ? [el('p', { className: 'cost' }, `대신 ${d.cost}`)] : []));
+  tip.replaceChildren(el('b', {}, el('span', { className: `rar rar-${d.tier}` }, `(${RELIC_TIER_NAME[d.tier]})`), ` ${d.name}`), el('p', {}, d.note), ...(d.cost ? [el('p', { className: 'cost' }, `대신 ${d.cost}`)] : []));
   const at = from.getBoundingClientRect();
   tip.style.left = `${Math.max(8, Math.min(innerWidth - 270, at.left))}px`;
   tip.style.top = 'auto';
@@ -2139,7 +2158,7 @@ const unitTip = (k: UnitKind, extra: (Node | string)[] = []): (Node | string)[] 
 };
 const relicTipBody = (r: RelicId, extra: (Node | string)[] = []): (Node | string)[] => {
   const d = RELICS[r];
-  return [el('b', {}, el('span', { className: `rar rar-${d.tier}` }, `(${['', '일반', '희귀', '전설'][d.tier]})`), ` ${d.name}`), el('p', {}, d.note), ...(d.cost ? [el('p', { className: 'cost' }, `대신 ${d.cost}`)] : []), ...extra];
+  return [el('b', {}, el('span', { className: `rar rar-${d.tier}` }, `(${RELIC_TIER_NAME[d.tier]})`), ` ${d.name}`), el('p', {}, d.note), ...(d.cost ? [el('p', { className: 'cost' }, `대신 ${d.cost}`)] : []), ...extra];
 };
 /** A piece of gear's effects, once each, as chips (the note says the same in words, so it is not shown beside them). */
 const gearChips = (id: EquipmentId) => el('div', { className: 'gear-effects' }, ...equipEffects(EQUIPMENT[id].stats).map((t) => el('span', {}, t)));
@@ -2177,8 +2196,9 @@ function showSpoils() {
   $('village').classList.remove('village-recruit', 'merchant-shop', 'ruins-encounter', 'camp-encounter', 'event-layout', 'road-event');
   $('village').classList.add('elite-spoils', 'road-event');
   spoils = true;
-  $('village-title').textContent = '정예 격파 · 전리품';
-  $('village-text').textContent = '적이 남긴 유물 하나를 골라 챙긴다.';
+  const bossSpoils = (army.offer ?? []).some((r) => RELICS[r].tier === 4);
+  $('village-title').textContent = bossSpoils ? '보스 격파 · 보스 전리품' : '정예 격파 · 전리품';
+  $('village-text').textContent = bossSpoils ? '보스가 남긴 전리품 둘 중 하나를 골라 챙긴다. 보스에게서만 얻을 수 있다.' : '적이 남긴 유물 하나를 골라 챙긴다.';
   stopPurse();
   $('village-hire').className = 'spoils-layout';
   const offer = army.offer ?? [];
@@ -2233,10 +2253,10 @@ function relicStop(p: Place, said: string) {
     const refreshDetail = () => {
       const r = ware[selected], d = RELICS[r], cost = priceFor(army, r), canBuy = canChoose(army, p, selected);
       const art = el('div', { className: 'merchant-relic-art' }); art.innerHTML = RELIC_ART[r];
-      detail.replaceChildren(el('small', {}, '상인이 추천하는 물품'), art, el('span', { className: `merchant-rarity rar rar-${d.tier}` }, '(' + (d.tier === 3 ? '전설' : d.tier === 2 ? '희귀' : '일반') + ')'), el('h2', {}, d.name), el('p', {}, d.note), ...(d.cost ? [el('p', { className: 'merchant-drawback' }, '단점 · ' + d.cost)] : []), ...(fits(army, r) && d.fit !== 'hero' ? [el('span', { className: 'merchant-fit' }, '✓ 현재 부대와 잘 맞는 유물')] : []), el('div', { className: 'merchant-price' }, el('span', {}, '판매 가격'), el('b', {}, '◉ ' + cost + ' 금')), el('button', { className: 'primary merchant-buy', type: 'button', disabled: !canBuy, onclick: () => pick(selected) }, canBuy ? '구매하기' : army.gold < cost ? '금화 부족' : '구매 불가'));
+      detail.replaceChildren(el('small', {}, '상인이 추천하는 물품'), art, el('span', { className: `merchant-rarity rar rar-${d.tier}` }, '(' + (d.tier === 4 ? '보스 전리품' : d.tier === 3 ? '전설' : d.tier === 2 ? '희귀' : '일반') + ')'), el('h2', {}, d.name), el('p', {}, d.note), ...(d.cost ? [el('p', { className: 'merchant-drawback' }, '단점 · ' + d.cost)] : []), ...(fits(army, r) && d.fit !== 'hero' ? [el('span', { className: 'merchant-fit' }, '✓ 현재 부대와 잘 맞는 유물')] : []), el('div', { className: 'merchant-price' }, el('span', {}, '판매 가격'), el('b', {}, '◉ ' + cost + ' 금')), el('button', { className: 'primary merchant-buy', type: 'button', disabled: !canBuy, onclick: () => pick(selected) }, canBuy ? '구매하기' : army.gold < cost ? '금화 부족' : '구매 불가'));
       cards.querySelectorAll<HTMLButtonElement>('.merchant-item').forEach((card, i) => { card.classList.toggle('selected', i === selected); card.setAttribute('aria-pressed', String(i === selected)); });
     };
-    ware.forEach((r, i) => { const d = RELICS[r], art = el('div', { className: 'art' }); art.innerHTML = RELIC_ART[r]; cards.append(tipped(el('button', { className: 'merchant-item', type: 'button', onclick: () => { selected = i as 0 | 1; refreshDetail(); } }, art, el('b', {}, d.name), el('small', {}, '금 ' + priceFor(army, r)), el('span', { className: `rar rar-${d.tier}` }, `(${['', '일반', '희귀', '전설'][d.tier]})`)), () => relicTipBody(r, [el('p', { className: 'tip-price' }, `금 ${priceFor(army, r)}`)]))); });
+    ware.forEach((r, i) => { const d = RELICS[r], art = el('div', { className: 'art' }); art.innerHTML = RELIC_ART[r]; cards.append(tipped(el('button', { className: 'merchant-item', type: 'button', onclick: () => { selected = i as 0 | 1; refreshDetail(); } }, art, el('b', {}, d.name), el('small', {}, '금 ' + priceFor(army, r)), el('span', { className: `rar rar-${d.tier}` }, `(${RELIC_TIER_NAME[d.tier]})`)), () => relicTipBody(r, [el('p', { className: 'tip-price' }, `금 ${priceFor(army, r)}`)]))); });
     $('village-hire').replaceChildren(vendor, cards, detail); refreshDetail();
     stopPurse();
   } else {
@@ -2250,7 +2270,7 @@ function relicStop(p: Place, said: string) {
     if (r) art.innerHTML = RELIC_ART[r];
     const copy = el('div', { className: 'event-scene-copy ruins-find' }, art,
       el('div', { className: 'ruins-find-text' },
-        el('small', {}, d ? `(${['', '일반', '희귀', '전설'][d.tier]})` : '수색 결과'),
+        el('small', {}, d ? `(${RELIC_TIER_NAME[d.tier]})` : '수색 결과'),
         el('b', {}, d?.name ?? '오래된 보급품'),
         el('em', {}, d?.note ?? '쓸 만한 물자가 남아 있다.'),
         ...(d?.cost ? [el('em', { className: 'ruins-drawback' }, '대신 ' + d.cost)] : [])));
@@ -3010,6 +3030,7 @@ const TEST_GROUPS: [string, UnitKind[]][] = [
   ['연맹군', treeKinds('south')],
   ['철왕국군', treeKinds('west')],
   ['백십자 용병연맹', treeKinds('white')],
+  ['황금사자 왕가군', [...treeKinds('lion'), 'lionHound']],
 ];
 const TEST_KEY = 'isles-test';
 let testSetup: TestSetup = (() => {
@@ -3929,6 +3950,13 @@ const cursorImages = Object.keys(CURSOR_HOTSPOTS).map((k) => {
   const image = new Image(); image.src = cursorImageSource(k as GameCursor); return image;
 });
 void cursorImages;
+// The native cursor pictures (.cur and their stand-ins) load only once some element shows them: warm them all now.
+{
+  const warm = el('div', { id: 'cursor-warm', ariaHidden: 'true' });
+  for (const k of Object.keys(CURSOR_HOTSPOTS) as GameCursor[]) { const i = el('i'); i.style.setProperty('cursor', nativeCursor(cursorBase, k), 'important'); i.style.backgroundImage = `url("${cursorBase}assets/cursors/${k}.cur")`; warm.append(i); }
+  document.body.append(warm);
+  document.documentElement.style.setProperty('--cursor-gauntlet', nativeCursor(cursorBase, 'gauntlet'));
+}
 function positionVirtualCursor() {
   const [hotX, hotY] = CURSOR_HOTSPOTS[gameCursor ?? 'hourglass'];
   vcursor.style.transform = `translate(${vc.x - hotX}px, ${vc.y - hotY}px)`;

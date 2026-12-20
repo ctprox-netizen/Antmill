@@ -5,7 +5,7 @@ import { linked, makeIsland, steps } from './island.ts';
 import { nextChapter, heroFace, offeredFace, nextHeroSquad, nextSquad, squadOf, SQUADS, campaignWon, newArmy, meritOf, heroOffer, hireHero, heroCapOf, heroCostOf, rollStart, heroPower, promote, settle, hire, hireCost, rankOf, joinHero, PRISONERS, makeCamp, meet, canChoose, promotions, randomBand, type Army } from './army.ts';
 import { attack, clearQueue, queueOrder, lineOrder, has, holdGround, matchPace, stop, hostFor, hitChance, setFormation, startSkirmish, startBattle, step, result, tileAt, order, hurt, sight, strikeFor, type Battle, type Unit } from './battle.ts';
 import { DIRS, key, rng, toWorld } from './hex.ts';
-import { bossKit, isHouse, houseOf, foeRealm, FOE_TREES, foeLine, foeAt, foePower, treeKind, REALM_EVENTS, REALM_ELITES, LATER_REALMS, HERO_LOOKS, HERO_NAMES, COUNTERS, BATTLE, HUTS, CAMPAIGN, GENERAL, GOAL, REP, FIELD_LIST, FIELDS, FOES, HERO_PERKS, PERKS, PERK_LEVELS, HERO_LEVEL, foeTier, foeTiers, stageMight, lineup, ORIGINS, PROMOTIONS, ROUTE, RAID, RAIDS, FOE_KIT, UNITS, MASTERY, finalKind, promoteXp, type Origin, type UnitKind } from './data.ts';
+import { RELICS, bossKit, isHouse, houseOf, foeRealm, FOE_TREES, foeLine, foeAt, foePower, treeKind, REALM_EVENTS, REALM_ELITES, LATER_REALMS, HERO_LOOKS, HERO_NAMES, COUNTERS, BATTLE, HUTS, CAMPAIGN, GENERAL, GOAL, REP, FIELD_LIST, FIELDS, FOES, HERO_PERKS, PERKS, PERK_LEVELS, HERO_LEVEL, foeTier, foeTiers, stageMight, lineup, ORIGINS, PROMOTIONS, ROUTE, RAID, RAIDS, FOE_KIT, UNITS, MASTERY, finalKind, promoteXp, type Origin, type UnitKind } from './data.ts';
 import { HERO_BODY, HERO_DEFS, MERIT } from './heroes.ts';
 import { choices, go, hostStage, makeRoute, realmOf, type Place } from './route.ts';
 
@@ -219,14 +219,18 @@ test('the army has room for armySize soldiers; villages mix origins', () => {
   assert.ok(!hire(army, v), 'village ran out');
 });
 
-test('winning a boss island pays a relic, not a hero', () => {
+test('winning a boss island offers its two 보스 전리품, not a hero; with both taken, a relic as before', () => {
   const army = start('coast', 1, 6);
   const res = { won: true, kills: new Map(), xp: new Map(), heroKills: new Map(), fallen: [], fallenHeroes: [] };
   assert.ok(!settle(army, res, false).bossRelic);
   const rep = settle(army, res, true);
   assert.ok(!rep.newHero);
-  assert.ok(rep.bossRelic && army.relics.includes(rep.bossRelic));
+  assert.deepEqual(army.offer, ['generalHelm', 'tombSeal']);
+  assert.ok(army.offer!.every((r) => RELICS[r].tier === 4));
   assert.equal(army.island, 3);
+  army.relics.push('generalHelm', 'tombSeal'); army.offer = undefined;
+  const again = settle(army, res, true);
+  assert.ok(again.bossRelic && RELICS[again.bossRelic].tier < 4 && army.relics.includes(again.bossRelic));
 });
 
 test('selected units go to the point tapped, not the tile centre, without attacking during a direct move', () => {
@@ -897,12 +901,12 @@ test('상성: a bane hits its dead harder, the dead hit their prey harder, other
   assert.equal(took(as(foe, 'shaman'), as(me, 'lancer'), false), 10 * COUNTERS.shaman!.mul, 'a rider on a shaman');
 });
 
-test('장수 명부: 18 fixed heroes, 9 common, 1 of the dead, 1-2 for each later realm, every one with a story, a passive and a skill', () => {
-  assert.equal(HERO_DEFS.length, 18);
-  assert.equal(new Set(HERO_DEFS.map((d) => d.id)).size, 18);
+test('장수 명부: 20 fixed heroes, 9 common, 1 of the dead, 1-2 for each later realm, every one with a story, a passive and a skill', () => {
+  assert.equal(HERO_DEFS.length, 20);
+  assert.equal(new Set(HERO_DEFS.map((d) => d.id)).size, 20);
   assert.equal(HERO_DEFS.filter((d) => d.region === null).length, 9);
   assert.equal(HERO_DEFS.filter((d) => d.region === 'dead').length, 1);
-  for (const r of ['north', 'south', 'west', 'white'] as const) { const n = HERO_DEFS.filter((d) => d.region === r).length; assert.ok(n >= 1 && n <= 2, r); }
+  for (const r of ['north', 'south', 'west', 'white', 'lion'] as const) { const n = HERO_DEFS.filter((d) => d.region === r).length; assert.ok(n >= 1 && n <= 2, r); }
   for (const d of HERO_DEFS) { assert.ok(d.bio.length > 120, d.name); assert.ok(d.passive.note && d.skill.cooldown > 0 && d.merit.length === 2, d.name); }
   // the old five keep their ids
   assert.deepEqual([1, 2, 3, 4, 5].map((id) => HERO_DEFS.find((d) => d.id === id)!.name), ['바르크', '엘린', '카이', '미라', '로탄']);

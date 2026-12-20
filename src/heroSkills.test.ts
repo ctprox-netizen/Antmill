@@ -166,6 +166,11 @@ test('바르크·시그리드·카심·마르셀·우르스·베른: the fighter
   { const { b, h, at } = field('bern'); const f = at('skeleton', 1, 0); f.stun = 0; f.hp = f.maxHp = 1e4; h.foe = f; tick(b); assert.ok(used(b, h)); assert.ok(f.disarmUntil! > b.t); }
 });
 
+test('기욤·마틸다: 내려찍기 stuns and splits plate; 기병 저격 seeks the rider; 말뚝 사수 blunts a charge', () => {
+  { const { b, h, at } = field('guillaume'); const f = at('armoredSkel', 1.2, 0); f.stun = 0; f.hp = f.maxHp = 1e4; h.foe = f; const d0 = defOf(f); tick(b); assert.ok(used(b, h)); assert.ok(f.stun >= 1.4 && f.hp < 1e4); tick(b); assert.equal(defOf(f), d0 - HERO_FX.guillaume.sunder); }
+  { const { b, h, at } = field('matilda'); const foot = at('armoredSkel', 4, 0), rider = at('lionKnight', 5, 1); for (const f of [foot, rider]) { f.stun = 99; f.hp = f.maxHp = 1e4; } foot.maxHp = 2e4; h.foe = foot; tick(b); assert.ok(used(b, h)); assert.ok(rider.hp < 1e4 && rider.slowUntil! > b.t, 'the rider, not the bigger man on foot'); }
+});
+
 test('베른: a won battle he fought in pays more gold', () => {
   const plain = newArmy(idOf('elin'), ['conscript'], 3), paid = newArmy(idOf('bern'), ['conscript'], 3);
   const res = (a: typeof plain) => ({ won: true, kills: new Map(), xp: new Map(), heroKills: new Map([[a.heroes[0].id, 0]]), fallen: [], fallenHeroes: [] });

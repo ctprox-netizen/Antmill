@@ -4,27 +4,31 @@
 import type { Realm } from './data.ts';
 
 export type Isle = Realm | 'lion' | 'wolf' | 'capital';
-/** Where each island lies, in screen heights: x, y of its centre, w its width. */
-export const ISLES: Record<Isle, { x: number; y: number; w: number; chapter: number }> = {
-  dead: { x: 1.0, y: 0.5, w: 0.8, chapter: 1 },
-  north: { x: 2.05, y: 0.21, w: 0.54, chapter: 2 },
-  west: { x: 2.42, y: 0.52, w: 0.54, chapter: 2 },
-  south: { x: 2.05, y: 0.83, w: 0.54, chapter: 2 },
-  white: { x: 3.45, y: 0.21, w: 0.54, chapter: 3 },
-  lion: { x: 3.82, y: 0.52, w: 0.54, chapter: 3 },
-  wolf: { x: 3.45, y: 0.83, w: 0.54, chapter: 3 },
-  capital: { x: 4.95, y: 0.5, w: 0.84, chapter: 4 },
-};
-export const WORLD_W = 5.75; // the chart's width in screen heights
-const ENTRY = { x: 0.12, y: 0.6 }; // the open sea the army first comes from
-const ISLE_LIST = Object.keys(ISLES) as Isle[];
+export type Spot = { x: number; y: number; w: number; chapter: number };
+/** The islands of each chapter: the one the run went to (or goes to) sits in the middle, the others above and below. */
+const COLUMNS: Isle[][] = [['dead'], ['north', 'west', 'south'], ['white', 'lion', 'wolf'], ['capital']];
+const COL_X = [1.0, 2.15, 3.3, 4.45], ISLE_W = 0.8, STACK = 0.58; // in screen heights; the stacked ones are cut off at the edge
+export const WORLD_W = 5.3; // the chart's width in screen heights
+const ENTRY = { x: 0.08, y: 0.55 }; // the open sea the army first comes from
+/** Where every island lies for this run (in screen heights: x, y of its centre, w its width). route[c] is chapter c+1's island, if known. */
+export function chart(route: Isle[]): Record<Isle, Spot> {
+  const out = {} as Record<Isle, Spot>;
+  COLUMNS.forEach((col, c) => {
+    const mid = route[c] && col.includes(route[c]) ? route[c] : col[Math.floor(col.length / 2)];
+    const rest = col.filter((id) => id !== mid);
+    out[mid] = { x: COL_X[c], y: 0.5, w: ISLE_W, chapter: c + 1 };
+    rest.forEach((id, k) => { out[id] = { x: COL_X[c], y: 0.5 + (k === 0 ? -STACK : STACK), w: ISLE_W, chapter: c + 1 }; });
+  });
+  return out;
+}
+const ISLE_LIST = COLUMNS.flat();
 
 /** The ship's course from one place to the next: off the last island's shore, round the bend, to the new one's. */
-export function course(from: Isle | null, to: Isle): [number, number][] {
-  const a = from ? ISLES[from] : null, b = ISLES[to];
+export function course(from: Isle | null, to: Isle, isles: Record<Isle, Spot>): [number, number][] {
+  const a = from ? isles[from] : null, b = isles[to];
   const p0: [number, number] = a ? [a.x + a.w * 0.36, a.y + 0.04] : [ENTRY.x, ENTRY.y];
   const p3: [number, number] = [b.x - b.w * 0.42, b.y + 0.05];
-  const bend = (p3[1] - p0[1]) * 0.25 + (p0[1] < 0.5 ? 0.1 : -0.1); // a little curve, away from the middle island
+  const bend = (p3[1] - p0[1]) * 0.25 + 0.08; // a little curve on the open sea
   const c1: [number, number] = [p0[0] + (p3[0] - p0[0]) * 0.35, p0[1] + bend];
   const c2: [number, number] = [p0[0] + (p3[0] - p0[0]) * 0.7, p3[1] + bend * 0.6];
   return Array.from({ length: 121 }, (_, i) => {
@@ -56,6 +60,7 @@ const wait = (ms: number) => new Promise<void>((r) => setTimeout(r, ms));
  */
 export function sail(chapter: number, to: Isle, past: Isle[], names: Partial<Record<Isle, string>>): Promise<() => void> {
   const from = past.length ? past[past.length - 1] : null;
+  const ISLES = chart([...past, to]);
   const base = import.meta.env.BASE_URL, art = (n: string) => `${base}assets/voyage/${n}.webp`;
   const still = document.documentElement.hasAttribute('data-reduce-motion') || matchMedia('(prefers-reduced-motion: reduce)').matches;
   return new Promise((resolve) => {
@@ -79,11 +84,11 @@ export function sail(chapter: number, to: Isle, past: Isle[], names: Partial<Rec
     const caption = document.createElement('div'); caption.className = 'voyage-caption';
     caption.innerHTML = `<small>${chapter}장</small><b></b>`; caption.querySelector('b')!.textContent = names[to] ?? '';
     const curtain = document.createElement('div'); curtain.className = 'voyage-curtain';
-    const hint = document.createElement('div'); hint.className = 'voyage-hint'; hint.textContent = '눌러서 건너뛰기';
+    const hint = document.createElement('div'); hint.className = 'voyage-hint'; hint.textContent = 'ESC 건너뛰기';
     root.append(world, caption, hint, curtain);
     document.body.append(root);
 
-    const path = course(from, to).map(([x, y]) => [x * H, y * H] as [number, number]);
+    const path = course(from, to, ISLES).map(([x, y]) => [x * H, y * H] as [number, number]);
     const last = path.length - 1;
     const at = (f: number): [number, number] => { const i = Math.min(last - 1, Math.floor(f)), t = f - i; return [path[i][0] + (path[i + 1][0] - path[i][0]) * t, path[i][1] + (path[i + 1][1] - path[i][1]) * t]; };
     const camAt = (x: number) => Math.max(0, Math.min(W - V, x - V / 2));
@@ -140,8 +145,8 @@ export function sail(chapter: number, to: Isle, past: Isle[], names: Partial<Rec
       img.classList.remove('fog'); caption.classList.add('on');
       void finish();
     };
-    const key = (e: KeyboardEvent) => { if (e.key === 'Escape' || e.key === 'Enter' || e.key === ' ') { e.preventDefault(); e.stopImmediatePropagation(); skip(); } };
-    root.addEventListener('click', skip);
+    // a click does nothing; Esc alone skips: the ship arrives at once and the curtain falls
+    const key = (e: KeyboardEvent) => { if (e.key === 'Escape' || e.key === 'Enter' || e.key === ' ') { e.preventDefault(); e.stopImmediatePropagation(); if (e.key === 'Escape') skip(); } };
     document.addEventListener('keydown', key, true);
 
     let raf = 0;

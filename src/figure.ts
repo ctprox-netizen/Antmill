@@ -17,6 +17,9 @@ interface Spec { body: string; trim: string; helm: Helm; weapon: Weapon; shield?
   light?: boolean; // a light, long-legged desert horse
   hipBlade?: boolean; crescent?: boolean; // 황금 초승달 가문: a curved blade at the hip, the gold crescent on the chest
   whiteCross?: boolean; // white cross on crimson livery and banners
+  hound?: boolean; // 사냥개: a four-legged dog, no rider (its coat is `horse`)
+  lion?: boolean; // 황금사자: a gold lion on a red surcoat, shield and banner
+  ashen?: boolean; // 잿빛 장원 가문: a surcoat halved grey and blue, a silver tower on it
   throwKind?: 'javelin' | 'stone' | 'axe';
   backSword?: boolean; // 흑철 성채 가문: a two-handed sword across the back
   look?: HeroLook; // 장수: its own head, weapon and trappings
@@ -155,6 +158,24 @@ const SPECS: Record<UnitKind, Spec> = {
   alpineRetainer: { body:'#547777',trim:'#314d50',helm:'kettle',weapon:'halberd',cape:'#214d52',size:.80,house:'#dfe4db' },
   alpineHalberd: { body:'#678584',trim:'#2f5558',helm:'sallet',weapon:'halberd',cape:'#214d52',size:.89,house:'#dfe4db',plate:true,gold:true },
   alpineGuard: { body:'#a4afad',trim:'#23484d',helm:'great',weapon:'halberd',cape:'#214d52',size:.96,house:'#dfe4db',plate:true,gold:true,plume:'#dfe4db' },
+  lionPeasant: { body:'#8a7a5e',trim:'#5c4c36',helm:'cap',weapon:'staff',size:.68 },
+  lionMilitia: { body:'#9a5a3e',trim:'#a8322b',helm:'kettle',weapon:'spear',shield:'kite',size:.73,lion:true },
+  lionSword: { body:'#a8322b',trim:'#a8322b',helm:'kettle',weapon:'sword',shield:'kite',size:.78,lion:true },
+  lionManAtArms: { body:'#8d939b',trim:'#a8322b',helm:'great',weapon:'sword',shield:'kite',size:.84,lion:true,plate:true },
+  lionRoyalGuard: { body:'#b5bac2',trim:'#a8322b',helm:'great',weapon:'sword',shield:'kite',cape:'#a8322b',size:.9,lion:true,plate:true,gold:true,plume:'#e8c14a' },
+  lionSquire: { body:'#a8322b',trim:'#a8322b',helm:'kettle',weapon:'spear',shield:'kite',size:.74,horse:'#7a5236',lion:true },
+  lionKnight: { body:'#9aa0a8',trim:'#a8322b',helm:'great',weapon:'pike',shield:'kite',cape:'#a8322b',size:.8,horse:'#5a4030',lion:true,plate:true },
+  lionHeavyHorse: { body:'#b5bac2',trim:'#a8322b',helm:'great',weapon:'pike',shield:'kite',cape:'#a8322b',size:.84,horse:'#e6dfd2',barding:true,lion:true,plate:true,gold:true,plume:'#a8322b' },
+  lionBow: { body:'#7a5a3a',trim:'#a8322b',helm:'cap',weapon:'bow',size:.74,lion:true },
+  lionLongbow: { body:'#6e5a3c',trim:'#a8322b',helm:'kettle',weapon:'longbow',size:.8,lion:true },
+  lionRoyalBow: { body:'#a8322b',trim:'#a8322b',helm:'kettle',weapon:'longbow',cape:'#7a2420',size:.84,lion:true,gold:true },
+  lionBanner: { body:'#a8322b',trim:'#a8322b',helm:'great',weapon:'banner',cape:'#a8322b',size:.81,lion:true,gold:true },
+  lionHoundmaster: { body:'#6a5236',trim:'#3e2e1e',helm:'hood',weapon:'spear',cape:'#4a3a26',size:.78,lion:true },
+  lionHound: { body:'#8a6a44',trim:'#a8322b',helm:'bare',weapon:'dagger',size:.62,horse:'#8a6a44',hound:true },
+  lionCommander: { body:'#c0c4ca',trim:'#a8322b',helm:'crown',weapon:'pike',shield:'kite',cape:'#a8322b',size:1.05,horse:'#f0ead8',barding:true,lion:true,plate:true,gold:true,plume:'#e8c14a' },
+  ashenRetainer: { body:'#6f747b',trim:'#2d4466',helm:'kettle',weapon:'halberd',size:.8,ashen:true,plate:true },
+  ashenKnight: { body:'#8d939b',trim:'#2d4466',helm:'great',weapon:'halberd',cape:'#2d4466',size:.88,ashen:true,plate:true },
+  ashenOathKnight: { body:'#b0b5bc',trim:'#2d4466',helm:'great',weapon:'halberd',cape:'#2d4466',size:.95,ashen:true,plate:true,gold:true,plume:'#c9ced6' },
   ironMarshal: { body: '#2a2c32', trim: '#b8902e', helm: 'crown', weapon: 'mace', shield: 'rect', cape: '#7a1414', gold: true, size: 1.08, metal: '#2a2c32', tabard: '#7a1e1a', plate: true },
 };
 for (const k of Object.keys(SPECS) as UnitKind[]) if (UNITS[k].ammo !== undefined) SPECS[k].throwKind = k==='axethrower'?'axe':k==='slinger'||k==='stoneSlinger'?'stone':'javelin';
@@ -194,6 +215,8 @@ const HERO_SPECS: Record<HeroKey, Partial<Spec>> = {
   odo: { body: '#7a6048', trim: '#6e7078', shield: undefined, cape: undefined, gold: false, look: { head: 'leathercap', hatColor: '#6b4a2c', blade: 'heavy', gear: ['paviseBack', 'apron', 'tools'] } },
   urs: { body: '#4a6a3a', trim: '#c9ced6', helm: 'sallet', metal: '#c9ced6', weapon: 'halberd', cape: undefined, gold: false, look: { feather: '#3f8a3a', accent: '#3f8a3a', gear: ['fur', 'epaulette'] } },
   bern: { body: '#c8302a', trim: '#ece6d6', cape: undefined, gold: false, look: { head: 'beret', hatColor: '#b8202a', feather: '#f4f0e8', blade: 'zwei', gear: ['slashed'] } },
+  guillaume: { body: '#6a6e76', trim: '#2c3a5a', helm: 'sallet', metal: '#9aa0a8', weapon: 'halberd', plate: true, ashen: true, cape: '#3a3e46', gold: false, look: { accent: '#c9ced6', gear: ['chestBand'] } },
+  matilda: { body: '#5a6a3a', trim: '#8a5a2c', helm: 'bare', cape: '#4a5a30', gold: false, look: { hair: '#8a4a24', long: true, beard: null, band: '#a8322b', bowColor: '#5a3a1e', gear: ['quiver', 'bracer', 'pouch'] } },
 };
 const HERO_BY_LOOK = new Map(HERO_DEFS.map((d) => [heroLook(d.id), d.key]));
 /** The spec a hero is drawn from: its kind's, with its own look laid over. */
@@ -745,13 +768,18 @@ function build(s: Spec) {
     }
     case 'banner': { // 군기: a tall pole, the kingdom's grey flag with its red bar
       shaft(handR, 2.0);
-      const flag = shape(handR, new THREE.PlaneGeometry(0.5, 0.36), s.whiteCross?'#a33f37':'#55575e', s.whiteCross?0:0.26, 1.48, s.whiteCross ? .25 : 0, true);
+      const flag = shape(handR, new THREE.PlaneGeometry(0.5, 0.36), s.whiteCross?'#a33f37':s.lion?'#a8322b':'#55575e', s.whiteCross||s.lion?0:0.26, 1.48, s.whiteCross||s.lion ? .25 : 0, true);
       flag.rotation.y = Math.PI / 2;
       if(s.whiteCross) {
         shape(handR,new THREE.PlaneGeometry(.09,.28),'#eee7d6',.002,1.48,.25,true).rotation.y=Math.PI/2;
         shape(handR,new THREE.PlaneGeometry(.32,.08),'#eee7d6',.003,1.48,.25,true).rotation.y=Math.PI/2;
       }
-      if(!s.whiteCross) shape(handR, new THREE.PlaneGeometry(0.1, 0.36), s.cape ?? '#7a1e1a', 0.001, 1.48, 0.26, true).rotation.y = Math.PI / 2;
+      if(s.lion) { // the gold lion rampant: a body, a raised head and a paw
+        shape(handR,new THREE.PlaneGeometry(.1,.2),GOLD,.002,1.46,.25,true).rotation.y=Math.PI/2;
+        shape(handR,new THREE.PlaneGeometry(.09,.08),GOLD,.003,1.58,.29,true).rotation.y=Math.PI/2;
+        shape(handR,new THREE.PlaneGeometry(.04,.12),GOLD,.003,1.52,.33,true).rotation.y=Math.PI/2;
+      }
+      if(!s.whiteCross&&!s.lion) shape(handR, new THREE.PlaneGeometry(0.1, 0.36), s.cape ?? '#7a1e1a', 0.001, 1.48, 0.26, true).rotation.y = Math.PI / 2;
       shape(handR, new THREE.ConeGeometry(0.04, 0.14, 4), GOLD, 0, 1.74);
       break;
     }
@@ -858,6 +886,16 @@ function build(s: Spec) {
     shape(body,new THREE.BoxGeometry(.08,.28,.05),'#eee7d6',0,.45,.31);
     shape(body,new THREE.BoxGeometry(.25,.08,.05),'#eee7d6',0,.46,.31);
   }
+  if (s.lion) { // 황금사자: a red surcoat with the gold lion on the chest
+    shape(body,new THREE.BoxGeometry(.36,.51,.045),'#a8322b',0,.42,.28);
+    shape(body,new THREE.BoxGeometry(.1,.18,.05),GOLD,0,.46,.31);
+    shape(body,new THREE.BoxGeometry(.09,.08,.05),GOLD,.03,.58,.31);
+  }
+  if (s.ashen) { // 잿빛 장원 가문: halved grey and blue, a silver tower
+    shape(body,new THREE.BoxGeometry(.18,.51,.045),'#8d9196',-.09,.42,.28);
+    shape(body,new THREE.BoxGeometry(.18,.51,.045),'#2d4466',.09,.42,.28);
+    shape(body,new THREE.BoxGeometry(.1,.16,.05),'#d8dce2',0,.47,.31);
+  }
   if (s.tabard) { // 서방: the kingdom's surcoat, one red bar down it
     shape(body, new THREE.BoxGeometry(0.34, 0.55, 0.04), '#2a2b30', 0, 0.42, 0.27);
     shape(body, new THREE.BoxGeometry(0.08, 0.55, 0.045), s.tabard, 0, 0.42, 0.28);
@@ -889,6 +927,11 @@ function build(s: Spec) {
     handL.rotation.y = -0.35;
     const boss = s.shield === 'spiked' ? new THREE.ConeGeometry(0.08, 0.2, 6).rotateX(Math.PI / 2) : new THREE.SphereGeometry(0.07, 6, 4);
     if (!s.look?.face) shape(handL, boss, s.gold ? GOLD : STEEL, 0, 0, s.shield === 'spiked' ? 0.2 : 0.14);
+    if (s.lion && !s.look?.face) { // the gold lion on the red shield
+      const y = s.shield === 'tower' ? 0.08 : 0;
+      shape(handL, new THREE.BoxGeometry(0.1, 0.18, 0.02), GOLD, 0, y + 0.02, 0.135);
+      shape(handL, new THREE.BoxGeometry(0.08, 0.07, 0.02), GOLD, 0.03, y + 0.13, 0.135);
+    }
     if (s.house) { // the house's cross, quartering the shield's face
       const round = s.shield === 'round', h = round ? 0.56 : s.shield === 'tower' ? 0.68 : 0.44, w = round ? 0.56 : s.shield === 'tower' ? 0.4 : 0.3, y = s.shield === 'tower' ? 0.08 : 0;
       shape(handL, new THREE.BoxGeometry(0.07, h, 0.02), s.house, 0, y, 0.13);
@@ -1059,6 +1102,37 @@ function buildHorse(s: Spec, H = HORSE) {
   shape(leg, lg, coat, 0, -H.leg / 2, 0);
   shape(leg, new THREE.BoxGeometry(H.legR * 2.3, 0.07, H.legR * 2.5), dark, 0, -H.leg + 0.035, 0.01);
   return { torso: bake(g), leg: bake(leg), seat: t - 0.3, hipY: H.leg, hips: hips(H) };
+}
+
+/** 사냥개: a lean hound on four legs, built in the horse's frame (torso, one leg swung four times) so it runs,
+ * bobs, lunges and falls the way a horse does, with no rider on it. A red lion collar from the royal kennels. */
+function buildHound(s: Spec) {
+  const g = new THREE.Group(), leg = new THREE.Group();
+  const coat = s.horse!, dark = '#3a2a1c', pale = '#c8a878';
+  const L = 0.24, len = 0.62, w = 0.22, h = 0.24, cy = L + h / 2 - 0.03, t = cy + h / 2;
+  const barrel = shape(g, new THREE.CapsuleGeometry(h / 2, len - h, 3, 8), coat, 0, cy, 0);
+  barrel.rotation.x = Math.PI / 2; barrel.scale.set(w / h, 1, 1);
+  shape(g, new THREE.BoxGeometry(w * 0.7, h * 0.5, len * 0.45), pale, 0, cy - h * 0.28, 0.05); // the pale belly
+  // a neck rising forward, the long head with its snout and dropped ears
+  const fz = len / 2 - 0.02;
+  shape(g, new THREE.BoxGeometry(0.13, 0.2, 0.14), coat, 0, t + 0.02, fz).rotation.x = 0.7;
+  const hy = t + 0.1, hz = fz + 0.1;
+  shape(g, new THREE.BoxGeometry(0.15, 0.14, 0.17), coat, 0, hy, hz);
+  shape(g, new THREE.BoxGeometry(0.09, 0.08, 0.15), coat, 0, hy - 0.025, hz + 0.14); // snout
+  shape(g, new THREE.BoxGeometry(0.05, 0.04, 0.04), dark, 0, hy - 0.005, hz + 0.22); // nose
+  for (const x of [-0.05, 0.05]) {
+    shape(g, new THREE.BoxGeometry(0.025, 0.025, 0.02), dark, x, hy + 0.03, hz + 0.08); // eyes
+    shape(g, new THREE.BoxGeometry(0.04, 0.11, 0.07), dark, x * 1.7, hy - 0.01, hz - 0.03).rotation.z = x > 0 ? -0.25 : 0.25; // ears
+  }
+  shape(g, new THREE.CylinderGeometry(0.085, 0.085, 0.04, 8), s.trim, 0, t + 0.0, fz + 0.04).rotation.x = 0.7; // collar
+  shape(g, new THREE.BoxGeometry(0.04, 0.04, 0.02), GOLD, 0, t - 0.05, fz + 0.11); // its lion tag
+  const tail = shape(g, new THREE.BoxGeometry(0.04, 0.26, 0.04), coat, 0, cy + 0.12, -len / 2 - 0.06);
+  tail.rotation.x = -0.7;
+  const r = 0.035;
+  shape(leg, new THREE.BoxGeometry(r * 2, L, r * 2), coat, 0, -L / 2, 0);
+  shape(leg, new THREE.BoxGeometry(r * 2.3, 0.05, r * 2.8), dark, 0, -L + 0.025, 0.012);
+  const x = w / 2 - r, z = len / 2 - r - 0.06;
+  return { torso: bake(g), leg: bake(leg), seat: t - 0.3, hipY: L, hips: [[-x, z], [x, z], [-x, -z], [x, -z]] as [number, number][] };
 }
 
 /** Flatten a group of plain coloured meshes into a solid mesh and a two-sided cloth mesh with vertex colours. */
@@ -1370,7 +1444,7 @@ export class Figure {
     this.root.add(this.body);
     if (this.spec.horse && !this.horse) {
       let h = horses.get(kind);
-      if (!h) { h = buildHorse(this.spec, this.spec.light ? LIGHT_HORSE : HORSE); horses.set(kind, h); }
+      if (!h) { h = this.spec.hound ? buildHound(this.spec) : buildHorse(this.spec, this.spec.light ? LIGHT_HORSE : HORSE); horses.set(kind, h); }
       const horse = new THREE.Group();
       const add = (part: ReturnType<typeof bake>, into: THREE.Object3D) => {
         for (const [geo, mat] of [[part.solid, this.solid], [part.cloth, this.cloth]] as const) if (geo) { const m = new THREE.Mesh(geo, mat); m.castShadow = true; into.add(m); }
@@ -1381,6 +1455,7 @@ export class Figure {
       this.root.add(horse);
       this.horse = horse;
       this.seat = h.seat;
+      if (this.spec.hound) this.body.visible = false; // a dog: only the beast, no one on it
     }
     this.ranged = !!UNITS[kind].ranged;
     this.stabber = this.spec.weapon === 'spear' || this.spec.weapon === 'pike' || this.spec.weapon === 'javelins';

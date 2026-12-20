@@ -22,7 +22,7 @@ export interface Island {
   tiles: Map<string, Tile>;
   camp: Tile; // where the army starts
   graves: Tile[]; // where the waves of the dead rise, across the island from the camp
-  bossLair?: 'dead' | 'north' | 'south' | 'west' | 'white'; // chapter bosses have distinct arenas by realm
+  bossLair?: 'dead' | 'north' | 'south' | 'west' | 'white' | 'lion'; // chapter bosses have distinct arenas by realm
   hillFort?: boolean; // 진지 돌파 on a hill: the foe's position (graves[0]) is the top of the highest ground
 }
 
@@ -33,8 +33,8 @@ const LAIR_LANDING = [7, 10] as const;
 const LAIR_LANDING_SOUTH = [6, 9] as const;
 const LAIR_LANDING_WEST = [8, 11] as const;
 
-export function makeIsland(seed: number, field: Field = 'coast', closeOpening = false, landing = false, mode?: BattleMode, lair?: 'dead' | 'north' | 'south' | 'west' | 'white'): Island {
-  if (lair === 'west' || lair === 'white' || lair === 'south') return makeContinentalBattlefield(seed, field, mode, true, lair);
+export function makeIsland(seed: number, field: Field = 'coast', closeOpening = false, landing = false, mode?: BattleMode, lair?: 'dead' | 'north' | 'south' | 'west' | 'white' | 'lion'): Island {
+  if (lair === 'west' || lair === 'white' || lair === 'south' || lair === 'lion') return makeContinentalBattlefield(seed, field, mode, true, lair);
   // Authored boss arenas and deliberate high-ground/fortress missions retain their geometry.
   if (lair || mode === 'breach' || mode === 'height') return makeIslandCandidate(seed, field, closeOpening, landing, mode, lair);
   // A single blocking tile must not decide an ordinary encounter. Relocate bad landings first;
@@ -57,7 +57,7 @@ export function makeIsland(seed: number, field: Field = 'coast', closeOpening = 
 /** Inland maps retain a wide, continuous tactical grid, but the terrain and streets vary by biome. */
 export const CONTINENTAL_RADIUS = 10;
 export type InlandLayout = 'open' | 'highland' | 'rolling' | 'valley' | 'gorge' | 'woodland' | 'wetland' | 'foothill' | 'village';
-type InlandRealm = 'west' | 'white' | 'south';
+type InlandRealm = 'west' | 'white' | 'south' | 'lion';
 export function makeContinentalBattlefield(seed: number, field: Field, mode?: BattleMode, boss = false, realm: InlandRealm = 'west'): Island {
   const rand = rng(seed), R = CONTINENTAL_RADIUS;
   const dir = Math.floor(rand()*6), D = DIRS[dir], L = DIRS[(dir+1)%6], U = DIRS[(dir+5)%6];
@@ -80,7 +80,7 @@ export function makeContinentalBattlefield(seed: number, field: Field, mode?: Ba
   if(layout==='highland')hills[0]=add(at(D,1),at(rand()<.5?L:U,2));
   const groves=Array.from({length:layout==='woodland'?5:3},()=>pick(hillPool));
   const tiles=new Map<string,Tile>();
-  const tall=realm!=='west';
+  const tall=realm!=='west'&&realm!=='lion'; // 철왕국 and 황금사자: low, rolling farmland
   for(const p of cells){
     const {a,c}=local(p), bank=Math.abs(c-.65*Math.sin(a*.55+phase));
     const outer=dist(p,center)>=R-1, safe=dist(p,home)<=2||entries.some(g=>dist(p,g)<=2);

@@ -2135,7 +2135,7 @@ function buildings(island: Island, model: GLTF, realm: Realm) {
     const sea = DIRS.filter((d) => !island.tiles.has(key({ q: t.q + d.q, r: t.r + d.r })));
     for (const d of sea) { const w = toWorld(d); x -= w.x * 0.12; z -= w.z * 0.12; }
     const fit = sea.length ? 0.78 : 1;
-    const name = realm === 'dead' || realm === 'white' || realm === 'south' || realm === 'west' ? ['cottageThatch', 'cottageShingle', 'cottageThatch', 'cottageShingle'][h] : ['fisherBurnt', 'fisherHut', 'cottageBurnt', 'fisherBurnt'][h];
+    const name = realm === 'dead' || realm === 'white' || realm === 'south' || realm === 'west' || realm === 'lion' ? ['cottageThatch', 'cottageShingle', 'cottageThatch', 'cottageShingle'][h] : ['fisherBurnt', 'fisherHut', 'cottageBurnt', 'fisherBurnt'][h];
     const g = piece(model, name, { len: 2.15 * fit });
     g.position.set(x, groundAt(island, x, z), z);
     g.rotation.y = (h % 3) * (Math.PI / 3) + ((t.q * 3 + t.r) % 2) * 0.3;
@@ -2167,12 +2167,15 @@ function mudPools(island: Island) {
 // plain vertex colours below. Each surface has its own picture and span (world units one picture covers).
 const GROUND = { grass: 7, forest: 7, pass: 9, dirt: 6, sand: 6, mud: 7, cobble: 3.6, cliff: 4, snow: 7, pine: 7, frost: 6, shingle: 4, ice: 7, ash: 6, snowcliff: 4,
   'south-grass': 7, 'south-dirt': 6, 'south-sand': 6, 'south-mud': 7, 'south-cobble': 3.6, 'west-grass': 7, 'west-mud': 7, 'west-cobble': 3.6,
-  'white-grass': 7, 'white-dirt': 6, 'white-shingle': 4, 'white-mud': 7, 'white-cobble': 3.6, 'white-cliff': 4, 'white-forest': 7 } as const;
+  'white-grass': 7, 'white-dirt': 6, 'white-shingle': 4, 'white-mud': 7, 'white-cobble': 3.6, 'white-cliff': 4, 'white-forest': 7,
+  'lion-grass': 7, 'lion-dirt': 7, 'lion-sand': 6, 'lion-mud': 7, 'lion-cobble': 3.6, 'lion-cliff': 4, 'lion-forest': 6 } as const;
 /** 0.174: the 2장 south and west lay their own ground: base colours (the pictures' own average) and pictures; a missing one falls back to the first chapter's. */
 const REALM_GROUND: Partial<Record<Realm, { grass: string; grass2: string; dark: string; high: string; sand: string; dirt: string; mud: string; cobble: string; rockTop: string; rockFoot: string; pics: GroundPic[] }>> = {
   south: { grass: '#ad9771', grass2: '#c2ab82', dark: '#8f7a57', high: '#e0c99c', sand: '#dfc394', dirt: '#c29f64', mud: '#794b35', cobble: '#d8ab7f', rockTop: '#d9a777', rockFoot: '#8a5a40',
     pics: ['south-grass', 'south-dirt', 'south-sand', 'south-mud', 'south-cobble', 'cliff'] },
   white: { grass: '#667d4d', grass2: '#83915f', dark: '#405239', high: '#a3b486', sand: '#b8aa91', dirt: '#887b64', mud: '#595a43', cobble: '#a19d8c', rockTop: '#babcb0', rockFoot: '#737a6b', pics: ['white-grass','white-dirt','white-shingle','white-mud','white-cobble','white-cliff'] },
+  lion: { grass: '#76803e', grass2: '#8e9446', dark: '#58622e', high: '#a8a464', sand: '#c5b194', dirt: '#85674a', mud: '#463e2e', cobble: '#a48d6b', rockTop: '#cec3ac', rockFoot: '#857a66',
+    pics: ['lion-grass', 'lion-dirt', 'lion-sand', 'lion-mud', 'lion-cobble', 'lion-cliff'] },
   west: { grass: '#5d6553', grass2: '#6c735f', dark: '#4a5143', high: '#80857a', sand: '#8f8d86', dirt: '#7d7365', mud: '#4a463e', cobble: '#8a8a80', rockTop: '#a2a29e', rockFoot: '#5c5e62',
     pics: ['west-grass', 'dirt', 'shingle', 'west-mud', 'west-cobble', 'cliff'] },
 };
@@ -2214,6 +2217,7 @@ function terrain(island: Island, realm: Realm = 'dead', preview = false) {
   const RG = REALM_GROUND[realm];
   if (RG) { grass.set(RG.grass); grass2.set(RG.grass2); darkGrass.set(RG.dark); high.set(RG.high); sand.set(RG.sand); dirt.set(RG.dirt); mud.set(RG.mud); cobble.set(RG.cobble); rockTop.set(RG.rockTop); rockFoot.set(RG.rockFoot); }
   if (realm === 'white' && island.field === 'forest') { grass.set('#566345'); grass2.set('#697950'); darkGrass.set('#394632'); }
+  if (realm === 'lion' && island.field === 'forest') { grass.set('#5e5a34'); grass2.set('#6e6236'); darkGrass.set('#3e3c24'); } // 왕실 사냥림: oak leaves over moss
   const rockAt = (y: number, x: number) => c.copy(rockFoot).lerp(rockTop, Math.min(1, (y - SEA_Y) / (LEVEL + SHORE))).multiplyScalar(0.96 + 0.04 * Math.sin(y * 30 + x * 2)); // pale at the lip, cool at the foot, faintly layered
   for (let i = 0; i < pos.count; i++) {
     const x = pos.getX(i), y = pos.getY(i), z = pos.getZ(i);
@@ -2249,6 +2253,7 @@ function terrain(island: Island, realm: Realm = 'dead', preview = false) {
   // 북방: snow for grass, frozen earth for paths, shingle on the beach, ice for the wet, ash in the burnt town, rime on the rock
   const pics = (RG ? [...RG.pics] : cold ? [lawn, 'frost', 'shingle', 'ice', 'ash', 'snowcliff'] : [lawn, 'dirt', 'sand', 'mud', 'cobble', 'cliff']) as GroundPic[];
   if (realm === 'white' && island.field === 'forest') pics[0] = 'white-forest';
+  if (realm === 'lion' && island.field === 'forest') pics[0] = 'lion-forest';
   if (!preview && pics.every((n) => groundPic(n))) {
     // Flat ground takes the picture from above (x, z); the cliff picture is stood up on the faces (along, height)
     // so its layers lie level, choosing x or z as "along" by which way the face looks.

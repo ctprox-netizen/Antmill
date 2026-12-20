@@ -6029,6 +6029,13 @@ body:has(#setup:not([hidden])) #game { visibility: hidden; }
 
 /* The nine forged cursor shapes also apply to the Windows pointer and ordinary browser UI. */
 html[data-game-cursor], html[data-game-cursor] *, html[data-game-cursor] *::before, html[data-game-cursor] *::after { cursor: var(--game-cursor, default) !important; }
+/* Buttons take the gauntlet from the browser's own hover, at once, without waiting for the script to notice the move:
+   the script's shape can lag a frame (or a press that redraws the screen leaves it stale), and that showed the plain arrow. */
+html[data-game-cursor="iron-arrow"] :is(button, a[href], [role="button"], [role="tab"], .tap, .place.open, .place.here):not(:disabled, [aria-disabled="true"], #hold-btn, #form-btn, #form-bar button, #form-menu button, #cards .uc.down),
+html[data-game-cursor="iron-arrow"] :is(button, a[href], [role="button"], [role="tab"], .tap, .place.open, .place.here):not(:disabled, [aria-disabled="true"], #hold-btn, #form-btn, #form-bar button, #form-menu button, #cards .uc.down) * { cursor: var(--cursor-gauntlet, pointer) !important; }
+/* Kept on screen (never seen) so every cursor picture is already loaded when it is first needed: a picture still loading shows the system arrow. */
+#cursor-warm { position: fixed; left: -4px; top: -4px; width: 1px; height: 1px; overflow: hidden; pointer-events: none; opacity: 0; }
+#cursor-warm i { display: block; width: 1px; height: 1px; }
 
 /* 패치 노트 */
 .notes-list { max-height: min(62vh, 560px); overflow-y: auto; padding-right: 6px; text-align: left; }
@@ -7492,6 +7499,9 @@ img { -webkit-user-drag:none; user-select:none; }
 /* 특전 선택 · 포로 부대 */
 .game-confirm-dialog.run-perk-dialog { width:min(720px,94vw); }
 .run-perk-cards { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:10px; margin:10px 0 4px; }
+.run-perk-cards.all { grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); max-height: 56vh; overflow-y: auto; padding-right: 4px; }
+.run-perk-cards.all .run-perk-card { padding: 8px; }
+.run-perk-cards.all .run-perk-art { max-height: 70px; object-fit: cover; }
 .run-perk-card { display:flex; flex-direction:column; align-items:center; gap:6px; padding:14px 10px; border:1px solid #c9bfa3; border-radius:10px; background:#fbf7ec; color:#2a2633; text-align:center; cursor:pointer; }
 .run-perk-card .run-perk-icon { font-size:28px; line-height:1; }
 .run-perk-card .run-perk-art { width:100%; aspect-ratio:4/3; object-fit:cover; border-radius:6px; display:block; }
@@ -7667,7 +7677,7 @@ img { -webkit-user-drag:none; user-select:none; }
 .start-heroes .hero-card-c small { font-size: 11px; color: #e8c98a; }
 
 /* 항해: the sea chart between chapters (src/voyage.ts) */
-.voyage { position: fixed; inset: 0; z-index: 8990; overflow: hidden; background: #000; cursor: pointer; user-select: none; }
+.voyage { position: fixed; inset: 0; z-index: 8990; overflow: hidden; background: #000; cursor: default; user-select: none; }
 .voyage-world { animation: voyage-in .5s ease-out; }
 @keyframes voyage-in { from { opacity: 0; } }
 .voyage-world { position: absolute; top: 0; bottom: 0; left: 0; background-repeat: repeat; background-size: auto 62%; will-change: transform; }
@@ -7691,3 +7701,11 @@ img { -webkit-user-drag:none; user-select:none; }
 /* 튜토리얼: 다음 opens once the step's task is done, and asks to be pressed */
 #coach-skip:not(:disabled).primary { animation: coach-ready 1.4s ease-in-out infinite; }
 @keyframes coach-ready { 50% { box-shadow: 0 0 0 3px rgba(255, 214, 120, .55); } }
+/* 보스 전리품: the boss's own spoils, in ember red */
+.rar.rar-4, .relic .pip.rar-4 { color: #ff7a45; }
+#village.merchant-shop .rar.rar-4 { color: #b8431a; }
+.relic:has(.pip.rar-4) .art { border-color: #ff7a45; box-shadow: 0 0 10px rgba(255, 122, 69, .45); }
+
+/* 여관 교체 확인: 떠날 장수의 얼굴 */
+.hero-dismiss-confirm { z-index: 10001; }
+.hero-dismiss-face { display: block; width: 84px; height: 84px; margin: 0 auto 6px; object-fit: contain; }
