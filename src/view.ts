@@ -1007,7 +1007,7 @@ export class View {
     });
     const seen = new Set<string>();
     const placed: { id: string; t: { el: HTMLElement }; x: number; y: number; w: number; h: number }[] = [];
-    const tag = (id: string, cls: string, x: number, y: number, z: number, hp: number, max: number) => {
+    const tag = (id: string, cls: string, x: number, y: number, z: number, hp: number, max: number, name?: string) => {
       const p = new THREE.Vector3(x, y, z).project(this.camera);
       if (p.z > 1 || p.x < -1.2 || p.x > 1.2 || p.y < -1.2 || p.y > 1.2) return;
       seen.add(id);
@@ -1019,8 +1019,9 @@ export class View {
         t = { el, fill, text, shown: '' };
         this.tags.set(id, t);
       }
-      const className = `hb ${cls}`;
+      const className = `hb ${cls}${name ? ' named' : ''}`;
       if (t.el.className !== className) t.el.className = className;
+      if (name && t.el.dataset.name !== name) t.el.dataset.name = name; // 지킬 것: its name above the bar
       const now = `${Math.ceil(hp)}/${max}`;
       if (now !== t.shown) {
         t.shown = now;
@@ -1034,8 +1035,9 @@ export class View {
       placed.push({ id, t, x: ((p.x + 1) / 2) * r.width, y: ((1 - p.y) / 2) * r.height, w, h });
     };
     const sh = b.shrine;
-    if (sh) tag('shrine', 'hero shrine', sh.x, groundAt(b.island, sh.x, sh.z) + 2.1, sh.z, sh.hp, sh.max);
-    b.huts?.forEach((h, i) => { if (h.hp > 0 && h.hp < h.max) tag(`hut${i}`, 'hut', h.x, groundAt(b.island, h.x, h.z) + 1.5, h.z, h.hp, h.max); });
+    if (sh) tag('shrine', 'hero shrine', sh.x, groundAt(b.island, sh.x, sh.z) + 2.1, sh.z, sh.hp, sh.max, REALMS[b.realm].goals?.hold?.count ?? '성당');
+    // 오두막: the homes to keep, always marked with a name and their health while they stand
+    b.huts?.forEach((h, i) => { if (h.hp > 0) tag(`hut${i}`, 'hut', h.x, groundAt(b.island, h.x, h.z) + 1.5, h.z, h.hp, h.max, '민가'); });
     for (const v of this.units.values()) {
       const u = v.unit;
       if (u.fallen || u.rising > 0 || u.hp >= u.maxHp) continue; // a full bar says nothing: hide it

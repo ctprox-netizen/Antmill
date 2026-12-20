@@ -106,6 +106,7 @@ let toastTimer = 0;
 const islandSeed = () => runSeed * 97 + army.island;
 let at: At = 'map';
 let runScreen = '', lastRunCheckpoint = 0, attemptStart = 0;
+let musicHeld = false; // 항해 중: no music till the story begins
 const tracking = () => !!army?.runHistory && !army.runHistory.ended && !army.developerMode && !tutorial && !practiceStage && !testing;
 const archive = (a: Army, outcome: import('./runHistory.ts').Outcome) => { if (!archiveHistory(localStorage, a, outcome)) toast('저장 공간 부족: 원정 기록을 저장하지 못했습니다.'); };
 let practiceStage: 'village' | 'merchant' | 'roster' | null = null;
@@ -156,7 +157,10 @@ function show(id: (typeof SCREENS)[number]) {
   // Menu music is determined by the current screen, never the existence of a saved expedition.
   // During an expedition, keep the current realm's map theme through villages,
   // encounters, setup, battles and results until a dedicated battle/encounter theme exists.
-  if (menuScreen) {
+  if (musicHeld) {
+    sfx.musicOut();
+    sfx.mapMusicOut();
+  } else if (menuScreen) {
     sfx.mapMusicOut();
     sfx.musicIn();
   } else if (army?.route) {
@@ -236,20 +240,26 @@ async function voyageInto(realm: Realm) {
   const ch = army.route.chapter;
   const past: Isle[] = Array.from({ length: ch - 1 }, (_, i) => (i === 0 ? 'dead' : drawRealm(army.seed, i + 1)));
   const names: Partial<Record<Isle, string>> = { ...Object.fromEntries(Object.entries(REALMS).map(([k, d]) => [k, d.name])), lion: '황금사자 왕가', wolf: '푸른늑대 칸국', capital: '옛 왕도' };
-  const close = await sail(ch, realm, past, names);
+  musicHeld = true; sfx.musicOut(); sfx.mapMusicOut(); // the realm's theme would tell where the ship is going
+  let close: () => void;
+  try { close = await sail(ch, realm, past, names); } finally { musicHeld = false; }
   const story = playStory(realm); // the story's black screen is up at once, so the chart can go
   close();
+  sfx.mapMusicIn(realm); // the theme begins with the story
   await story;
 }
+/** The chapter's general is down and another chapter waits (개발자 모드 too, short of the last). */
+const nextChapterDue = () => finished(army.route) && (!army.developerMode || army.route.chapter < CAMPAIGN.chapters);
 /** Past a chapter's general: the next chapter's map, and a word on where the army has come to. */
 async function enterNextChapter() {
   if (army.route.chapter === 1 && !army.developerMode) earnPerk(localStorage); // 특전: the next run started may choose one
   nextChapter(army);
   keep('map');
   holdRibbon = true;
-  showMap();
   const realm = realmOf(army.route), d = REALMS[realm];
-  await voyageInto(realm);
+  const sailing = voyageInto(realm); // the chart covers the screen first, the map is set up under it
+  showMap();
+  await sailing;
   const overlay = el('div', { className: 'game-confirm-overlay chapter-intro' });
   const go = el('button', { type: 'button', className: 'primary game-confirm-accept' }, '출정');
   overlay.append(el('section', { className: `game-confirm-dialog realm-${realm}`, role: 'dialog', ariaModal: 'true', ariaLabel: `${army.route.chapter}장` },
@@ -1357,9 +1367,9 @@ function startNewMap() {
   army.soldiers = [];
   pendingStartCol = -1; pendingStartRow = 0;
   holdRibbon = !army.developerMode;
+  const sailing = voyageInto(realmOf(army.route)); // the chart covers the screen first, the map is set up under it
   showMap();
-  if (army.developerMode) return;
-  void voyageInto(realmOf(army.route)).then(() => { holdRibbon = false; announceChapter(); });
+  void sailing.then(() => { if (army.developerMode) return; holdRibbon = false; announceChapter(); }); // 개발자 모드도 항해·스토리를 본다
 }
 function showBegin() {
   fighting = false;
@@ -1764,7 +1774,10 @@ $('dev-chapters').onclick = () => {
   const box = el('section', { className: 'game-confirm-dialog dev-chapter-dialog', role: 'dialog', ariaModal: 'true', ariaLabel: '개발자 모드 장 선택' });
   const jump = (chapter: number, realm: Realm) => {
     developerChapter(army, chapter, realm); pendingStartCol = -1; pendingStartRow = 0;
-    announced = 0; holdRibbon = false; overlay.remove(); showMap();
+    announced = 0; holdRibbon = false; overlay.remove();
+    const sailing = voyageInto(realm);
+    showMap();
+    void sailing; // 장을 건너뛰어도 항해·스토리를 본다
   };
   const names = (chapter: number): [Realm,string][] => realmsForChapter(chapter).map(r=>[r,r==='north'?'북방 침략자':r==='south'?'붉은 모래 연맹':r==='west'?'철왕국':REALMS[r].foe]);
   const row = (chapter: number) => el('div', { className: 'dev-chapter-row' },
@@ -2047,7 +2060,7 @@ $('leave').onclick = () => {
   if (practiceStage === 'village') { practiceStage = 'merchant'; practiceMap(); return; }
   if (practiceStage === 'merchant') { if (!Object.values(army.equipmentInventory ?? {}).some((n) => n > 0)) army.equipmentInventory = { ...army.equipmentInventory, [EQUIPMENT_LIST[0]]: 1 }; practiceStage = 'roster'; practiceHint('4/4 · 부대 편성: 장비 아이콘을 병사에게 끌어 놓거나 선택해 장착하세요.'); showSetup(false); return; }
   if (spoils) { choose(army, null); spoils = false; $('leave').textContent = '떠나기'; }
-  if (!army.developerMode && finished(army.route)) return enterNextChapter();
+  if (nextChapterDue()) return enterNextChapter();
   showMap();
 };
 
@@ -2890,7 +2903,6 @@ $('mute').onclick = () => { sfx.toggle(); muteLabel(); };
 const muteAll = $<HTMLInputElement>('mute-all');
 muteAll.checked = sfx.muted;
 muteAll.onchange = () => { if (muteAll.checked !== sfx.muted) { sfx.toggle(); muteLabel(); } };
-$('settings-keys').onclick = () => { $('settings-close').click(); showKeys(true); };
 function setPaused(p: boolean) {
   paused = p;
   $('pause').classList.toggle('on', p);
@@ -3212,6 +3224,7 @@ $('retreat-title').onclick = () => {
 };
 let coachStep = -1; // -1: no guide showing
 const coachSaw = { ordered: false, looked: false };
+let coachReady = false; // the step's task is done: 다음 may be pressed (the guide never moves on by itself)
 function coach(step: number) {
   coachStep = step;
   if (step === 0) { coachSaw.ordered = false; coachSaw.looked = false; }
@@ -3224,8 +3237,21 @@ function coach(step: number) {
   $('coach-step').textContent = `훈련 ${step + 1} / ${COACH.length}`;
   $('coach-next').hidden = step < COACH.length - 1;
   $('coach-next').textContent = '싸우기';
-  $('coach-skip').hidden = step === COACH.length - 1;
-  $('coach-skip').textContent = '건너뛰기';
+  coachReady = false;
+  const skip = $<HTMLButtonElement>('coach-skip');
+  skip.hidden = step === COACH.length - 1;
+  skip.textContent = '다음';
+  skip.disabled = true; // only once the step's task is done
+  skip.classList.remove('primary');
+}
+/** The step's task done: say so, and let 다음 be pressed. */
+function coachDoneStep() {
+  if (coachReady) return;
+  coachReady = true;
+  const skip = $<HTMLButtonElement>('coach-skip');
+  skip.disabled = false; skip.classList.add('primary');
+  $('coach-hint').textContent = '✓ 잘했습니다. 다 읽었다면 다음을 누르세요.';
+  sfx.ui('ok');
 }
 function coachDone() {
   const over = coachStep >= COACH.length;
@@ -3237,11 +3263,9 @@ function coachDone() {
 function coachTick() {
   if (coachStep < 0 || coachStep >= COACH.length) return;
   if (coachStep < COACH.length - 1) battle.nextWave = Math.max(battle.nextWave, battle.t + BATTLE.firstWave);
-  if (coachStep === 0 && view.selected.size) coach(1);
-  else if (coachStep === 1 && coachSaw.ordered) coach(2);
-  else if (coachStep === 2 && coachSaw.looked) coach(3);
+  if ((coachStep === 0 && view.selected.size) || (coachStep === 1 && coachSaw.ordered) || (coachStep === 2 && coachSaw.looked)) coachDoneStep();
 }
-$('coach-skip').onclick = () => { if (coachStep >= 0 && coachStep < COACH.length - 1) coach(coachStep + 1); else coachDone(); };
+$('coach-skip').onclick = () => { if (!coachReady && coachStep >= 0 && coachStep < COACH.length - 1) return; if (coachStep >= 0 && coachStep < COACH.length - 1) coach(coachStep + 1); else coachDone(); };
 $('coach-next').onclick = coachDone;
 $('coach-exit').onclick = () => {
   if (!tutorial) return;
@@ -3386,7 +3410,7 @@ function finish(won: boolean) {
 
 let settleTimer: ReturnType<typeof setTimeout> | undefined;
 let endStep = () => false;
-$('next').onclick = () => { if (endStep()) return; if (army.offer?.length) return showSpoils(); if (!army.developerMode && finished(army.route)) return enterNextChapter(); showMap(); };
+$('next').onclick = () => { if (endStep()) return; if (army.offer?.length) return showSpoils(); if (nextChapterDue()) return enterNextChapter(); showMap(); };
 $('again').onclick = () => showTitle(); // after a loss the run is kept at the place: 이어하기 brings the fight back
 $('retry').onclick = () => showSetup(true);
 $('give-up').onclick = async () => {

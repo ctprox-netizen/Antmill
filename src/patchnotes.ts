@@ -2,6 +2,12 @@
 export interface PatchNote { v: string; d: string; items: string[] } // d: the day it shipped (KST, YYYY-MM-DD): the notes are tabbed by day
 
 export const PATCH_NOTES: PatchNote[] = [
+  { v: '0.188.1', d: '2026-12-20', items: [
+    '항해 연출이 처음부터 바다 지도로 시작하도록 수정, 지역 음악이 스토리와 함께 시작되도록 변경, 끊김 개선.',
+    '전투 중 지켜야 할 민가·거점에 이름과 체력 상시 표시.',
+    '튜토리얼 단계가 과제 완료 후 다음 버튼으로 넘어가도록 변경.',
+    '설정의 단축키 보기 항목 제거.',
+  ] },
   { v: '0.188.0', d: '2026-12-20', items: [
     '원정 특전 10종 추가: 1장 클리어 후 새 원정 시작 시 무작위 3개 중 하나 선택.',
     '장 시작 항해 지도 연출 추가: 배가 그 장의 섬으로 항해, 도착 표시 후 스토리로 전환.',

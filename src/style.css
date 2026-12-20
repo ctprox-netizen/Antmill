@@ -697,6 +697,9 @@ p.dead { color: #ff5a4a; font-weight: 800; }
 h3 small.over { color: #ff5a4a; font-weight: 800; }
 .list .squad.bench { opacity: .85; border: 2px dashed #6b5537; }
 .hb.hut { border-color: #b08a4a; }
+.hb.named { overflow: visible; }
+.hb.named i { border-radius: 2px; }
+.hb.named::before { content: attr(data-name); position: absolute; left: 50%; bottom: calc(100% + 2px); transform: translateX(-50%); white-space: nowrap; font: 700 10px/1.2 system-ui, sans-serif; color: #ffe7b0; text-shadow: 0 0 3px #000, 0 0 2px #000; pointer-events: none; }
 
 /* share: a corner button on the title screen, and a QR code to open the game on another phone */
 .title-share { position: absolute; right: max(14px, env(safe-area-inset-right)); top: max(14px, env(safe-area-inset-top)); min-height: 40px; padding: 0 16px; font-size: 15px; }
@@ -7664,14 +7667,18 @@ img { -webkit-user-drag:none; user-select:none; }
 .start-heroes .hero-card-c small { font-size: 11px; color: #e8c98a; }
 
 /* 항해: the sea chart between chapters (src/voyage.ts) */
-.voyage { position: fixed; inset: 0; z-index: 8990; overflow: hidden; background: #8fa1a0; cursor: pointer; user-select: none; animation: voyage-in .45s ease-out; }
+.voyage { position: fixed; inset: 0; z-index: 8990; overflow: hidden; background: #000; cursor: pointer; user-select: none; }
+.voyage-world { animation: voyage-in .5s ease-out; }
 @keyframes voyage-in { from { opacity: 0; } }
 .voyage-world { position: absolute; top: 0; bottom: 0; left: 0; background-repeat: repeat; background-size: auto 62%; will-change: transform; }
 .voyage-world::after { content: ""; position: absolute; inset: 0; pointer-events: none; box-shadow: inset 0 0 18vh rgba(60, 44, 24, .45); }
-.voyage-isle { position: absolute; height: auto; transform: translateY(-50%); transition: filter .9s ease, opacity .9s ease; filter: drop-shadow(0 .6vh .8vh rgba(40, 30, 20, .25)); }
-.voyage-isle.fog { filter: saturate(.25) brightness(1.06) blur(.6px); opacity: .55; }
-.voyage-ink { position: absolute; left: 0; top: 0; pointer-events: none; }
-.voyage-ship { position: absolute; left: 0; top: 0; height: auto; pointer-events: none; filter: drop-shadow(0 .8vh .6vh rgba(30, 24, 16, .35)); }
+.voyage-isle { position: absolute; height: auto; transform: translateY(-50%); transition: opacity .9s ease; }
+.voyage-isle.fog { filter: saturate(.25) brightness(1.06); opacity: .55; }
+.voyage-isle.goal { transition: opacity .9s ease, filter .9s ease; }
+.voyage-ink { position: absolute; top: 0; pointer-events: none; }
+.voyage-world::after { box-shadow: none; }
+.voyage::before { content: ""; position: absolute; inset: 0; z-index: 1; pointer-events: none; box-shadow: inset 0 0 18vh rgba(60, 44, 24, .45); }
+.voyage-ship { position: absolute; left: 0; top: 0; height: auto; pointer-events: none; will-change: transform; }
 .voyage-caption { position: absolute; left: 50%; bottom: 7vh; transform: translate(-50%, 1vh); opacity: 0; transition: opacity .6s ease, transform .6s ease; text-align: center; color: #f5ead0; text-shadow: 0 2px 8px rgba(0,0,0,.7); pointer-events: none; }
 .voyage-caption.on { opacity: 1; transform: translate(-50%, 0); }
 .voyage-caption small { display: block; font-size: 2.4vh; letter-spacing: .3em; color: #e7c98b; }
@@ -7679,3 +7686,8 @@ img { -webkit-user-drag:none; user-select:none; }
 .voyage-hint { position: absolute; right: 2vh; bottom: 2vh; font-size: 1.9vh; color: rgba(255, 246, 225, .75); text-shadow: 0 1px 4px rgba(0,0,0,.6); pointer-events: none; }
 .voyage-curtain { position: absolute; left: 0; right: 0; top: 0; height: 0; background: #000; transition: height .7s cubic-bezier(.55, 0, .45, 1); }
 .voyage-curtain.down { height: 100%; }
+.voyage-caption, .voyage-hint { z-index: 2; }
+.voyage-curtain { z-index: 3; }
+/* 튜토리얼: 다음 opens once the step's task is done, and asks to be pressed */
+#coach-skip:not(:disabled).primary { animation: coach-ready 1.4s ease-in-out infinite; }
+@keyframes coach-ready { 50% { box-shadow: 0 0 0 3px rgba(255, 214, 120, .55); } }
