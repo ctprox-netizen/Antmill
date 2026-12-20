@@ -3224,6 +3224,7 @@ $('retreat-title').onclick = () => {
 };
 let coachStep = -1; // -1: no guide showing
 const coachSaw = { ordered: false, looked: false };
+let coachReady = false; // the step's task is done: 다음 may be pressed (the guide never moves on by itself)
 function coach(step: number) {
   coachStep = step;
   if (step === 0) { coachSaw.ordered = false; coachSaw.looked = false; }
@@ -3236,8 +3237,21 @@ function coach(step: number) {
   $('coach-step').textContent = `훈련 ${step + 1} / ${COACH.length}`;
   $('coach-next').hidden = step < COACH.length - 1;
   $('coach-next').textContent = '싸우기';
-  $('coach-skip').hidden = step === COACH.length - 1;
-  $('coach-skip').textContent = '건너뛰기';
+  coachReady = false;
+  const skip = $<HTMLButtonElement>('coach-skip');
+  skip.hidden = step === COACH.length - 1;
+  skip.textContent = '다음';
+  skip.disabled = true; // only once the step's task is done
+  skip.classList.remove('primary');
+}
+/** The step's task done: say so, and let 다음 be pressed. */
+function coachDoneStep() {
+  if (coachReady) return;
+  coachReady = true;
+  const skip = $<HTMLButtonElement>('coach-skip');
+  skip.disabled = false; skip.classList.add('primary');
+  $('coach-hint').textContent = '✓ 잘했습니다. 다 읽었다면 다음을 누르세요.';
+  sfx.ui('ok');
 }
 function coachDone() {
   const over = coachStep >= COACH.length;
@@ -3249,11 +3263,9 @@ function coachDone() {
 function coachTick() {
   if (coachStep < 0 || coachStep >= COACH.length) return;
   if (coachStep < COACH.length - 1) battle.nextWave = Math.max(battle.nextWave, battle.t + BATTLE.firstWave);
-  if (coachStep === 0 && view.selected.size) coach(1);
-  else if (coachStep === 1 && coachSaw.ordered) coach(2);
-  else if (coachStep === 2 && coachSaw.looked) coach(3);
+  if ((coachStep === 0 && view.selected.size) || (coachStep === 1 && coachSaw.ordered) || (coachStep === 2 && coachSaw.looked)) coachDoneStep();
 }
-$('coach-skip').onclick = () => { if (coachStep >= 0 && coachStep < COACH.length - 1) coach(coachStep + 1); else coachDone(); };
+$('coach-skip').onclick = () => { if (!coachReady && coachStep >= 0 && coachStep < COACH.length - 1) return; if (coachStep >= 0 && coachStep < COACH.length - 1) coach(coachStep + 1); else coachDone(); };
 $('coach-next').onclick = coachDone;
 $('coach-exit').onclick = () => {
   if (!tutorial) return;

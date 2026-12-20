@@ -7688,3 +7688,6 @@ img { -webkit-user-drag:none; user-select:none; }
 .voyage-curtain.down { height: 100%; }
 .voyage-caption, .voyage-hint { z-index: 2; }
 .voyage-curtain { z-index: 3; }
+/* 튜토리얼: 다음 opens once the step's task is done, and asks to be pressed */
+#coach-skip:not(:disabled).primary { animation: coach-ready 1.4s ease-in-out infinite; }
+@keyframes coach-ready { 50% { box-shadow: 0 0 0 3px rgba(255, 214, 120, .55); } }
