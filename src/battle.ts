@@ -98,11 +98,14 @@ export interface Unit {
   // 장수: who it is, its 공훈, its skill's cooldown, and what its passive and skill leave on those around
   hk?: HeroKey; merit?: number; hReady?: number; hb?: HeroBody; // hb: the hero's own build (HERO_BODY)
   houndsOut?: boolean; // 사냥개 조련사: its hounds are already loose
+  lassoAt?: number; // 올가미 기수: when its next throw is ready
+  orbitT?: number; // 적 궁기병: seconds spent riding round its mark so far
   sunderUntil?: number; // 갑옷 쪼개기: 기욤에게 맞은 갑옷이 벌어져 있는 동안 방어력이 깎인다
   hDef?: number; hTake?: number; hPace?: number; hMove?: number; hEva?: number; // recomputed each step by heroField
   hGuardUntil?: number; hGuardCut?: number; // 방패 함성·도발 일격·철벽: blows taken are cut till then
   hHasteUntil?: number; hHaste?: number; // 전투 함성: strikes quicker till then
   hBraceUntil?: number; // 창 대열: stops a charge as a spear does till then
+  markUntil?: number; // 흰매의 눈: arrows bite deeper till then
   slowUntil?: number; // 파고드는 베기: walks at half pace till then
   disarmUntil?: number; // 창대 베기: cannot strike till then
   hShot?: { mul?: number; fire?: number; pierce?: number }; // the next shot: 불화살·관통 볼트·일제 장전
@@ -1444,6 +1447,7 @@ function heroField(b: Battle) {
       case 'laila': on(h).hMove! *= 1 + pv(h, HF.laila.speed); h.hEva! += pv(h, HF.laila.eva); break;
       case 'marcel': on(h).hDef! += pv(h, HF.marcel.def); h.hMove! *= 1 - HF.marcel.slow; break;
       case 'odo': if (stillFor(b, h, 0.6)) on(h).hPace! *= 1 - pv(h, HF.odo.stillPace); break;
+      case 'bayar': on(h).hMove! *= 1 + pv(h, HF.bayar.speed); break;
     }
   }
   for (const x of b.units) if ((x.sunderUntil ?? 0) > b.t) on(x).hDef! -= HF.guillaume.sunder; // 갑옷 쪼개기: plate split open for a while
@@ -1463,6 +1467,7 @@ function heroBlow(b: Battle, u: Unit, o: Unit, shoot: boolean, dmg: number) {
     case 'bern': if (ot.antiCharge) dmg *= 1 + HF.bern.spearDmg; break;
     case 'guillaume': if (!shoot && (ot.def ?? 0) >= HF.guillaume.heavyDef) dmg *= 1 + pv(u, HF.guillaume.heavyDmg); if (!shoot) o.sunderUntil = b.t + HF.guillaume.sunderFor; break;
     case 'matilda': if (shoot && ot.mounted) dmg *= 1 + pv(u, HF.matilda.riderDmg); break;
+    case 'sorkhan': if (!shoot && ot.mounted) { dmg *= 1 + pv(u, HF.sorkhan.riderDmg); o.slowUntil = Math.max(o.slowUntil ?? 0, b.t + HF.sorkhan.slowFor); } break;
     case 'barak': dmg *= 1 + Math.min(pv(u, HF.barak.rageMax), foesNear(b, u, HF.barak.rageR).length * pv(u, HF.barak.rageEach)); break;
   }
   return dmg;
@@ -1638,6 +1643,30 @@ const HERO_SKILLS: Record<HeroKey, (b: Battle, u: Unit, foe: Unit | null) => boo
     if (alive(prey)) prey.slowUntil = b.t + HF.matilda.slowFor;
     return true;
   },
+  bayar: (b, u, foe) => {
+    if (!foe || !shooting(u, foe)) return false;
+    const prey = b.units.filter((o) => alive(o) && o.side !== u.side && o.rising <= 0 && d2(u, o) <= bowReach(u, o) && sight(b, u, o)).sort((p, q) => d2(u, q) - d2(u, p))[0];
+    if (!prey) return false;
+    u.facing = Math.atan2(prey.x - u.x, prey.z - u.z);
+    b.events.push({ type: 'shoot', id: u.id, target: prey.id });
+    prey.markUntil = b.t + sv(u, HF.bayar.markFor);
+    hurt(b, prey, heroBase(u) * HF.bayar.markMul, u, true);
+    if (alive(prey)) b.events.push({ type: 'counter', id: prey.id, word: '표식!' });
+    return true;
+  },
+  sorkhan: (b, u, foe) => {
+    const near = foesNear(b, u, HF.sorkhan.reach).sort((p, q) => d2(u, p) - d2(u, q));
+    const prey = near.find((o) => UNITS[o.kind].mounted) ?? (foe && !shooting(u, foe) && d2(u, foe) <= HF.sorkhan.reach ? foe : near[0]);
+    if (!prey) return false;
+    u.facing = Math.atan2(prey.x - u.x, prey.z - u.z);
+    b.events.push({ type: 'attack', id: u.id, target: prey.id });
+    hurt(b, prey, heroBase(u) * HF.sorkhan.hookMul * (UNITS[prey.kind].mounted ? 1 + pv(u, HF.sorkhan.riderDmg) : 1), u, false);
+    if (alive(prey)) {
+      prey.stun = Math.max(prey.stun, sv(u, HF.sorkhan.stun) * (prey.gen ? 0.5 : 1));
+      if (UNITS[prey.kind].mounted) { prey.run = 0; prey.chargeCalled = false; b.events.push({ type: 'counter', id: prey.id, word: '낙마!' }); }
+    }
+    return true;
+  },
 };
 const DEF_OF = Object.fromEntries(HERO_DEFS.map((d) => [d.key, d])) as Record<HeroKey, HeroDef>;
 function heroSkill(b: Battle, u: Unit) {
@@ -1689,14 +1718,18 @@ export function readyStats(relics: readonly RelicId[], kind: UnitKind, o: { hero
   return { hp, dmg, cooldown, speed, def: (st.def ?? 0) + (g.def ?? 0) + (o.star ? MASTERY.def : 0) + (hb?.def ?? 0), eva: (st.eva ?? 0) + (g.eva ?? 0) + (hb?.eva ?? 0), range: st.range + (hb?.range ?? 0) + (sold && st.ranged ? (has('royalBow') ? 1 : 0) + (XBOWS.has(kind) && has('siegeXbow') ? 1.5 : 0) : 0) };
 }
 
+/** 늑대기 기수: riders of its side close by ride this much faster. */
+export const WOLF_BANNER = { reach: 5, pace: 1.15 };
+const wolfBannerPace = (b: Battle, u: Unit) => UNITS[u.kind].mounted && u.kind !== 'wolfBanner'
+  && b.units.some((h) => h.kind === 'wolfBanner' && h.side === u.side && alive(h) && !h.flee && h.rising <= 0 && d2(h, u) <= WOLF_BANNER.reach) ? WOLF_BANNER.pace : 1;
 function relicPace(b: Battle, u: Unit) {
-  if (u.side !== 'ally') return 1;
+  if (u.side !== 'ally') return wolfBannerPace(b, u);
   let m = rel(b, 'boots') ? 1.08 : 1;
   if (b.t < b.drumUntil) m *= 1.3;
   if (soldier(u) && UNITS[u.kind].origin === 'forest' && rel(b, 'feather')) m *= 1.15;
   if (soldier(u) && !UNITS[u.kind].ranged && rel(b, 'mail')) m *= 0.85;
   if (rel(b, 'redSail') && b.t < 8) m *= 1.4; // 붉은 돛: into place before the foe is on them
-  if (UNITS[u.kind].mounted) m *= (rel(b, 'sandDrum') ? 1.1 : 1) * (rel(b, 'wolfPelt') ? 1.15 : 1);
+  if (UNITS[u.kind].mounted) m *= (rel(b, 'sandDrum') ? 1.1 : 1) * (rel(b, 'wolfPelt') ? 1.15 : 1) * wolfBannerPace(b, u);
   return m;
 }
 const burnFor = (b: Battle) => (rel(b, 'pitch') ? 5 : 3);
@@ -1745,6 +1778,7 @@ export function step(b: Battle, dt: number) {
   if (b.mode) modeStep(b);
   heroField(b);
   houndStep(b);
+  lassoStep(b);
   const was = new Map(b.units.map((u) => [u, [u.x, u.z] as const]));
   for (const u of b.units) if (alive(u)) {
     if (u.burn) burning(b, u);
@@ -1994,9 +2028,10 @@ function act(b: Battle, u: Unit, dt: number) {
   // A drawn sword fights the nearest close threat; explicit attack and move orders still take priority.
   if (citadelNear && (u.citadelSword || u.citadelSwap?.toSword) && !u.target && !(u.march && !u.amove)) u.foe = citadelNear;
 
-  if (UNITS[u.kind].mounted && UNITS[u.kind].ranged && !u.home && !u.hold && !u.march && (u.side === 'enemy' || b.hunt || u.prisoner)) {
+  if (UNITS[u.kind].mounted && UNITS[u.kind].ranged && !u.home && !u.hold && !u.march && (u.side === 'enemy' || b.hunt || u.prisoner) && (u.side !== 'enemy' || (u.orbitT ?? 0) < HORSE_BOW.orbitFor)) {
     const near = nearestActiveEnemy(b,u);
     if (near) {
+      if (u.side === 'enemy') u.orbitT = (u.orbitT ?? 0) + dt; // 궁기병: the horses tire; after a while it stands and shoots where it is, and can be caught
       u.foe=near; const d=d2(u,near), range=bowReach(u,near), dx=(u.x-near.x)/(d||1), dz=(u.z-near.z)/(d||1);
       const desired=range*.82, radial=Math.max(-1,Math.min(1,(desired-d)/1.5));
       const side=u.kiteDir??1; const aim={x:u.x+(dx*radial-dz*side*.65)*2.2,z:u.z+(dz*radial+dx*side*.65)*2.2};
@@ -2826,6 +2861,7 @@ export function hitChance(b: Battle, u: Unit, o: Unit, shoot: boolean) {
   let acc = st.acc !== undefined && (shoot || !st.melee) ? st.acc : u.side === 'enemy' ? 90 : 95;
   if (shoot && st.trueAim) return acc;
   if (shoot && u.star && u.kind === 'horseArcher' && b.t - (u.movedAt ?? -1) < 0.2) acc += 15; // 숙련: rides and shoots true
+  if (shoot && u.hk === 'bayar' && b.t - (u.movedAt ?? -1) < 0.2) acc += HF.bayar.moveAcc; // 달리며 쏘기
   let eva = (ot.eva ?? 0) + (o.gearEva ?? 0);
   if ((ot.mounted || ot.charge) && b.t - (o.movedAt ?? -1) < 0.2) eva += BATTLE.moveEva;
   if (ot.rage && o.hp < o.maxHp * 0.5) eva += 15; // 분노
@@ -2882,6 +2918,7 @@ function strike(b: Battle, u: Unit, o: Unit) {
   if (!shoot && u.form === 'wedge' && u.lastHit !== o.id) dmg *= FORM.wedgeHit; // 돌파: the wedge's first blow on each foe
   u.lastHit = o.id;
   if (u.hk) dmg = heroBlow(b, u, o, shoot, dmg);
+  if (shoot && (o.markUntil ?? 0) > b.t && o.side !== u.side) dmg *= 1 + HF.bayar.markDmg; // 흰매의 눈: a marked foe
   if (special?.mul) dmg *= special.mul;
   if (special?.pierce) dmg *= special.pierce;
   if (firstShot) { dmg *= pv(u, HF.rothan.firstMul); b.events.push({ type: 'heroSkill', id: u.id, name: '첫 발', passive: true }); }
@@ -3037,6 +3074,10 @@ function general(b: Battle, u: Unit, dt: number): boolean {
       g.wallAt = b.t + K.wallEvery;
       genEvent(b, u, 'shieldwall');
       for (const x of b.units) if (x.side === u.side && alive(x) && d2(x, u) <= K.wallReach) x.wallUntil = b.t + K.wallTime;
+      if (u.kind === 'wolfKhan') { // 위장 후퇴: the khan and its riders turn and ride off a moment, to come round again at the gallop
+        const near = nearestActiveEnemy(b, u);
+        if (near) for (const x of b.units) if (x.side === u.side && alive(x) && (x === u || UNITS[x.kind].mounted) && d2(x, u) <= K.wallReach) { x.backUntil = b.t + WOLF_KHAN.feign; x.backFrom = { x: near.x, z: near.z }; }
+      }
     }
     // 도끼 투척: a throwing axe marked on the ground where a man stood; it lands a moment later on whoever is still there
     if (g.throwUntil) {
@@ -3177,6 +3218,9 @@ function horn(b: Battle, u: Unit, ships = false) {
 /** 사냥개 조련사: once a fight is near, it slips two hounds off the leash, one at each side, to run down the shooters.
  * The hounds are summoned (no gold, no experience); a captured houndmaster's hounds run with the prisoners. */
 export const HOUNDS = { count: 2, wake: 10 };
+export const WOLF_KHAN = { feign: 2.5 };
+/** 적 궁기병: how long a foe's horse archer rides round its mark before its horse tires and it stands to shoot (no endless kiting). */
+export const HORSE_BOW = { orbitFor: 20 }; // 위장 후퇴: seconds the khan's riders ride away
 function houndStep(b: Battle) {
   for (const u of b.units) {
     if (u.kind !== 'lionHoundmaster' || u.houndsOut || !alive(u) || u.rising > 0) continue;
@@ -3192,6 +3236,31 @@ function houndStep(b: Battle) {
     }
     b.events.push({ type: 'skill', id: u.id });
     b.events.push({ type: 'counter', id: u.id, word: '사냥개!' });
+  }
+}
+
+/** 올가미 기수: now and then it throws its rope over a soldier standing a little apart, drags it a step and throws it down. */
+export const LASSO = { reach: 5.5, every: 9, first: 1.5, pull: 1, stun: 1.3, crowd: 2 };
+function lassoStep(b: Battle) {
+  for (const u of b.units) {
+    if (u.kind !== 'wolfLasso' || !alive(u) || u.rising > 0 || u.stun > 0 || u.flee) continue;
+    let best: Unit | undefined, score = Infinity;
+    for (const o of b.units) {
+      if (o.side === u.side || !alive(o) || o.rising > 0 || o.gen || o.hero || o.summoned) continue;
+      const d = d2(u, o);
+      if (d > LASSO.reach) continue;
+      const crowd = b.units.filter((w) => w !== o && w.side === o.side && alive(w) && d2(w, o) <= LASSO.crowd).length; // the one standing alone first
+      const sc = crowd * 3 + d;
+      if (sc < score) { score = sc; best = o; }
+    }
+    if (!best) continue;
+    if ((u.lassoAt ??= b.t + LASSO.first) > b.t) continue;
+    u.lassoAt = b.t + LASSO.every;
+    shove(best, u.x - best.x, u.z - best.z, LASSO.pull, u);
+    best.stun = Math.max(best.stun, LASSO.stun);
+    u.facing = Math.atan2(best.x - u.x, best.z - u.z);
+    b.events.push({ type: 'skill', id: u.id });
+    b.events.push({ type: 'counter', id: best.id, word: '올가미!' });
   }
 }
 

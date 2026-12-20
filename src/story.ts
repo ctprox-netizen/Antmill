@@ -5,7 +5,7 @@ import type { Realm } from './data.ts';
 export interface Scene { img: string; text: string }
 
 /** The scenes per realm, in order. img is a file in public/assets/story/. */
-// The lion and wolf stories are prepared now, but neither faction enters the campaign pool until implemented.
+// The chapter-3 stories: 백십자, 황금사자, 푸른늑대.
 export const STORIES: Record<Realm | 'lion' | 'wolf', Scene[]> = {
   dead: [
     { img: 'dead-1.webp', text: '왕국은 긴 전쟁 끝에 무너졌다.\n왕의 깃발은 떨어졌고, 병사들은 뿔뿔이 흩어졌다.' },

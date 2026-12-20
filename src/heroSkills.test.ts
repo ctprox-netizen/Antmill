@@ -202,3 +202,8 @@ test('장수마다 몸이 다르다: no two heroes share the same build', async 
   const army = newArmy(idOf('gunter'), ['conscript'], 2), b = startBattle(makeIsland(2), army, 2), h = b.units.find((u) => u.hero)!;
   assert.ok(Math.abs(h.maxHp - UNITS[h.kind].hp * 1.2) < 1e-6, 'the battle uses the build too');
 });
+
+test('바야르·소르칸: 흰매의 눈 marks the farthest foe for allied arrows; 갈고리 걸기 throws down the rider', () => {
+  { const { b, h, at } = field('bayar'); const near = at('skeleton', 3, 0), far = at('skeleton', 6.5, 0); for (const f of [near, far]) { f.stun = 99; f.hp = f.maxHp = 1e4; } h.foe = near; tick(b); assert.ok(used(b, h)); assert.ok(far.markUntil! > b.t && far.hp < 1e4, 'the farthest is marked'); }
+  { const { b, h, at } = field('sorkhan'); const foot = at('skeleton', 1, 0), rider = at('wolfLancer', 2, 0.5); for (const f of [foot, rider]) { f.stun = 0; f.hp = f.maxHp = 1e4; } h.foe = foot; tick(b); assert.ok(used(b, h)); assert.ok(rider.stun >= 1.4 && rider.hp < 1e4 && (rider.run ?? 0) === 0, 'the rider is hooked'); }
+});
