@@ -137,3 +137,16 @@ test('항해: this run\u2019s island sits in the middle of its column, every cou
   assert.ok(c[0][0] > isles.dead.x && c.at(-1)![0] < isles.south.x);
   assert.ok(course(null, 'dead', isles)[0][0] < isles.dead.x - isles.dead.w / 2);
 });
+
+test('용병 계약서: no fee in the purse before the fight, no sellsword and nothing paid', async () => {
+  const { startBattle } = await import('./battle.ts');
+  const { makeIsland } = await import('./island.ts');
+  const { RELIC_DROP } = await import('./data.ts');
+  const poor = newArmy(1, ['conscript'], 5); poor.relics = ['contract']; poor.gold = RELIC_DROP.contractGold - 1;
+  assert.ok(!startBattle(makeIsland(5), poor, 5).units.some((u) => u.sellsword));
+  const rich = newArmy(1, ['conscript'], 5); rich.relics = ['contract']; rich.gold = 100;
+  assert.ok(startBattle(makeIsland(5), rich, 5).units.some((u) => u.sellsword));
+  const before = poor.gold;
+  settle(poor, { ...won(), won: false }, false);
+  assert.equal(poor.gold, before, 'not charged when none came');
+});
