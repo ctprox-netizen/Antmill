@@ -2,6 +2,10 @@
 export interface PatchNote { v: string; d: string; items: string[] } // d: the day it shipped (KST, YYYY-MM-DD): the notes are tabbed by day
 
 export const PATCH_NOTES: PatchNote[] = [
+  { v: '0.202.1', d: '2026-12-21', items: [
+    '4장 상륙 연출에서 배가 물살을 가르는 뱃머리 물결과 뒤로 남는 항적 추가.',
+    '4장 상륙 배가 파도에 좌우·앞뒤로 불규칙하게 흔들리는 효과 추가.',
+  ] },
   { v: '0.202.0', d: '2026-12-21', items: [
     '4장 경로 9칸으로 확장: 전투 노드 사이마다 야영·마을·사건 휴식 노드 추가.',
     '4장 2번 노드 공성 자재 호위 추가: 숲길로 수레를 호송하고, 살아남은 수레만큼 공성전 충차 강화.',

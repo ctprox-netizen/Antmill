@@ -86,6 +86,7 @@ export class View {
   /** 북방: each landing's longship, out of sight until its first band sails in (t: seconds into sailing in, or -1). */
   /** 4장 상륙: one boat per 부대, beached below the landing; playLanding() sails them in from the open sea first. */
   private fleet: { g: THREE.Group; crew: number[]; x: number; z: number; bow: number; from: number; sail: number; leave: number }[] = [];
+  private wake: Wake | null = null; // 4장 상륙: the foam the boats cut and leave behind them
   private fleetT = -1; private fleetSail = 7; // seconds since the landing began (-1: not sailing); how long a boat takes in
   private waterTex: THREE.CanvasTexture | null = null; // 4장: the sea's ripples, drifting
   private glintTex: THREE.CanvasTexture | null = null; // …and the finer glints over them, the other way
@@ -322,7 +323,7 @@ export class View {
     else if (b.clash?.dir || b.island.axis) { const d = (b.clash?.dir ?? b.island.axis)!; this.yaw = this.yawTarget = Math.atan2(-(d.x + d.z), d.x - d.z); }
     if (this.intro) { const done = this.intro.done; this.intro = null; done(); } // a new field: the old landing is over
     if (this.march) { const done = this.march.done; this.march = null; done(); }
-    this.fleet = []; this.fleetT = -1; this.waterTex = this.glintTex = null; this.dist = this.distTarget = 40;
+    this.fleet = []; this.wake = null; this.fleetT = -1; this.waterTex = this.glintTex = null; this.dist = this.distTarget = 40;
     const haze=b.realm==='south'?DESERT_HAZE:HAZE;
     this.scene.background=haze;
     if(this.scene.fog instanceof THREE.Fog)this.scene.fog.color.copy(haze);
@@ -640,6 +641,7 @@ export class View {
         const own = Math.abs(Math.sin(b.island.seed * 12.9898 + i * 78.233) * 43758.5453) % 1;
         this.fleet.push({ g, crew, x, z, bow: z - 1.2 * S, from: 43 + own * 7, sail: 9.4 + ((i * 0.618 + own) % 1) * 2.4, leave: Infinity }); // farther out and longer under way (0.201.2): the camera waits for them over open water first
       });
+      this.wake = makeWake(); this.world.add(this.wake.mesh);
       // the sea off the beach: rippled water drifting slowly, see-through enough to show the sand of the shallows
       const cv = document.createElement('canvas'); cv.width = cv.height = 256;
       const cx = cv.getContext('2d');
@@ -954,21 +956,29 @@ diffuseColor *= texture2D(map, wuv);
     const t = (this.fleetT += real);
     let sailing = false;
     for (const boat of this.fleet) {
-      const g = boat.g, roll = Math.sin(this.clock * 1.3 + boat.x) * 0.04, bob = Math.sin(this.clock * 1.7 + boat.x) * 0.04;
+      // on the swell: a roll, a pitch and a little yaw from a few unrelated waves each, so no two boats (and no two moments) rock alike
+      const c = this.clock, o = boat.x * 1.7 + boat.from;
+      const roll = Math.sin(c * 1.3 + o) * 0.035 + Math.sin(c * 0.53 + o * 2.3) * 0.025 + Math.sin(c * 2.9 + o * 0.7) * 0.008;
+      const pitch = Math.sin(c * 1.05 + o * 1.4) * 0.018 + Math.sin(c * 0.41 + o * 3.1) * 0.01;
+      const yaw = Math.sin(c * 0.37 + o * 0.9) * 0.018 + Math.sin(c * 0.83 + o * 2.6) * 0.008;
+      const g = boat.g, bob = Math.sin(c * 1.7 + o) * 0.04 + Math.sin(c * 0.71 + o * 1.9) * 0.025;
       if (t < boat.leave) {
         const k = Math.min(1, t / boat.sail);
         g.position.set(boat.x, SEA_Y + (k < 1 ? bob : 0), boat.z + seaOut(boat, k));
-        g.rotation.set(0, 0, k < 1 ? roll : 0); // rolling on the swell till it grounds
+        const sea = k < 1 ? 1 - Math.max(0, (k - 0.85) / 0.15) : 0; // rocking, easing off as it runs up the sand
+        g.rotation.set(pitch * sea, yaw * sea, roll * sea); // rolling on the swell till it grounds
         sailing = true;
         continue;
       }
       const d = t - boat.leave, turn = Math.min(1, d / 2.2), ease = turn * turn * (3 - 2 * turn), away = Math.max(0, d - 1.4) ** 2 * 0.8;
       // pushed off and swung round, bow to the sea, then rowing out faster and faster
       g.position.set(boat.x + Math.sin(ease * Math.PI) * 0.8, SEA_Y + bob * ease, boat.z + 0.9 * ease + away);
-      g.rotation.set(0, Math.PI * ease, roll * ease);
+      g.rotation.set(pitch * ease, Math.PI * ease + yaw * ease, roll * ease);
       g.visible = away < 46;
       if (g.visible) sailing = true;
     }
+    if (this.wake) wakeFrame(this.wake, this.fleet, real);
+    if (this.wake?.flecks.length) sailing = true; // the last foam fades out before the sea is left alone
     if (!sailing) this.fleetT = -1;
   }
 
@@ -3156,6 +3166,67 @@ diffuseColor.rgb *= mix(vec3(1.0), painted, groundOn);`);
   const mesh = new THREE.Mesh(geo, mat);
   mesh.receiveShadow = true;
   return mesh;
+}
+
+/** 4장 상륙: the wake. Flat flecks of foam on the water: thrown out to either side at the bow (spreading into a V as the
+ *  boat goes on), and a churned trail at the stern; each widens and shrinks away. One instanced mesh for the whole fleet. */
+interface Fleck { x: number; z: number; vx: number; vz: number; age: number; life: number; size: number; spin: number }
+interface Wake { mesh: THREE.InstancedMesh; flecks: Fleck[]; last: Map<THREE.Object3D, { x: number; z: number; owe: number }> }
+const WAKE_MAX = 900;
+function makeWake(): Wake {
+  const cv = document.createElement('canvas'); cv.width = cv.height = 64;
+  const cx = cv.getContext('2d')!;
+  const grad = cx.createRadialGradient(32, 32, 2, 32, 32, 31);
+  grad.addColorStop(0, 'rgba(255,255,255,0.95)'); grad.addColorStop(0.45, 'rgba(240,250,250,0.6)'); grad.addColorStop(1, 'rgba(230,245,245,0)');
+  cx.fillStyle = grad; cx.fillRect(0, 0, 64, 64);
+  const tex = new THREE.CanvasTexture(cv);
+  const mat = new THREE.MeshBasicMaterial({ map: tex, transparent: true, depthWrite: false, opacity: 0.74 });
+  const geo = new THREE.PlaneGeometry(1, 1); geo.rotateX(-Math.PI / 2);
+  const mesh = new THREE.InstancedMesh(geo, mat, WAKE_MAX);
+  mesh.count = 0; mesh.frustumCulled = false; mesh.renderOrder = 2; mesh.userData.noMirror = true;
+  return { mesh, flecks: [], last: new Map() };
+}
+const wakeM = new THREE.Matrix4(), wakeQ = new THREE.Quaternion(), wakeS = new THREE.Vector3(), wakeP = new THREE.Vector3(), wakeUp = new THREE.Vector3(0, 1, 0);
+function wakeFrame(w: Wake, fleet: { g: THREE.Group }[], real: number) {
+  const dt = Math.min(real, 0.1);
+  if (dt > 0) for (const { g } of fleet) {
+    const was = w.last.get(g), x = g.position.x, z = g.position.z;
+    w.last.set(g, { x, z, owe: was?.owe ?? 0 });
+    if (!was || !g.visible) continue;
+    const dx = x - was.x, dz = z - was.z, sp = Math.hypot(dx, dz) / dt;
+    if (sp < 0.25 || sp > 40) continue; // aground, or a jump (skipped)
+    const fx = dx / (sp * dt), fz = dz / (sp * dt), sx = -fz, sz = fx; // heading, and across it
+    const S = g.scale.x, k = Math.min(1, sp / 4);
+    const cur = w.last.get(g)!; cur.owe += dt * (12 + 22 * k); // flecks owed this frame, by speed
+    while (cur.owe >= 1) {
+      cur.owe -= 1;
+      if (w.flecks.length >= WAKE_MAX) w.flecks.shift();
+      const r = Math.random(), side = Math.random() < 0.5 ? -1 : 1;
+      if (r < 0.55) { // the bow wave: off either side of the stem, out and a little back
+        const out = 1.1 + Math.random() * 0.6;
+        w.flecks.push({ x: x + fx * 1.15 * S + sx * side * 0.25 * S, z: z + fz * 1.15 * S + sz * side * 0.25 * S,
+          vx: sx * side * out * (0.6 + k) - fx * 0.3, vz: sz * side * out * (0.6 + k) - fz * 0.3, age: 0, life: 2.2 + Math.random() * 1.6, size: 0.27 + 0.22 * k, spin: Math.random() * 6 });
+      } else { // the stern: churned water left behind, drifting a little apart
+        const j = (Math.random() - 0.5) * 0.6 * S;
+        w.flecks.push({ x: x - fx * 1.2 * S + sx * j, z: z - fz * 1.2 * S + sz * j,
+          vx: sx * (Math.random() - 0.5) * 0.4, vz: sz * (Math.random() - 0.5) * 0.4, age: 0, life: 2.8 + Math.random() * 1.8, size: 0.42 + 0.28 * k, spin: Math.random() * 6 });
+      }
+    }
+  }
+  let n = 0;
+  for (let i = 0; i < w.flecks.length; i++) {
+    const f = w.flecks[i];
+    f.age += dt;
+    if (f.age >= f.life) continue;
+    const drag = Math.exp(-1.6 * dt); f.vx *= drag; f.vz *= drag;
+    f.x += f.vx * dt; f.z += f.vz * dt;
+    const a = f.age / f.life, grow = f.size * (1 + 1.2 * a) * (a < 0.12 ? a / 0.12 : 1) * (1 - a * a); // swell out, then shrink away
+    w.flecks[n++] = f;
+    wakeQ.setFromAxisAngle(wakeUp, f.spin); wakeS.set(grow * 1.6, 1, grow); wakeP.set(f.x, SEA_Y + 0.03, f.z);
+    wakeM.compose(wakeP, wakeQ, wakeS); w.mesh.setMatrixAt(n - 1, wakeM);
+  }
+  w.flecks.length = n;
+  w.mesh.count = n; w.mesh.instanceMatrix.needsUpdate = true;
 }
 
 /** 4장 상륙: how far out a boat still is at k (0..1) of its run in: rowing at a steady stroke, easing only at the end as it
