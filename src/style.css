@@ -7730,6 +7730,8 @@ img { -webkit-user-drag:none; user-select:none; }
 #codex #codex-tabs button.has-fold::after { content: '▸'; margin-left: 6px; font-size: .8em; opacity: .8; }
 #codex #codex-tabs button.has-fold.open::after { content: '▾'; }
 #codex #codex-tabs { grid-row: 1 / 4; min-height: 0; }
+#codex #codex-tabs { flex-wrap: nowrap; } /* one column that scrolls: wrapped, a short screen pushed the rest into a clipped second column */
+#codex #codex-tabs > * { flex: none; }
 @media (min-width:1100px) and (min-height:650px) and (pointer:fine) {
   #codex:has(#codex-sub[hidden]) #codex-body.units .tree { transform: none; }
 }
@@ -7925,3 +7927,10 @@ img { -webkit-user-drag:none; user-select:none; }
 .stats .traits { grid-column: 1 / -1; }
 .stats .traits button.trait { min-height: 0; min-width: 0; height: auto; margin: 0; padding: 2px 8px; font-size: 12px; line-height: 16px; letter-spacing: 0; text-transform: none; box-shadow: none; background-image: none; transform: none; }
 .stats .traits button.trait.hidden { padding: 2px 9px; }
+/* 도감 on a short (phone) screen: the folded peoples / hosts no larger than the tabs above them */
+@media (max-height:500px) {
+  #codex #codex-tabs { width: 170px; }
+  #codex #codex-tabs .codex-fold { gap: 3px; }
+  #codex #codex-tabs .codex-fold button { min-height: 34px; padding: 2px 8px; font-size: 13px; gap: 6px; }
+  #codex #codex-tabs .codex-fold button img { width: 22px; height: 22px; }
+}
