@@ -530,3 +530,4 @@ The formation is set with a 진형 button beside 전체 in the battle cards, for
   · 철벽수호병 도발(battle.ts 하드코딩)을 SkillKey 'taunt'로 skillsOf에 등록, note 중복 문구 정리
   · 스토리: 'prologue'(dead-1·dead-2)를 1장 항해 전에, 'dead'는 도착 3장면(dead-arrive·dead-shore·dead-3)으로 재구성. 새 그림 표식 inpaint
 - 0.209.0: 도감 상단 문구를 병종별 한 줄 이야기(src/lore.ts)로 교체. 없는 병종은 기존 요약.
+- 0.209.0: 지도 화면 지휘 책상 배치(desk/map-bar/map-corner/map-piece 그림), 장 제목은 위 띠로.

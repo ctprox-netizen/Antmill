@@ -1853,6 +1853,7 @@ function drawMap() {
   $('dev-chapters').hidden = !army.developerMode;
   $('map').classList.toggle('developer-map', !!army.developerMode);
   $('map-title').innerHTML = `<b>제 ${r.chapter}장 · ${r.chapter === 1 ? CHAPTER_NAMES[0] : r.chapter === 4 ? `검은왕관 · ${ch4Stage(r)}` : REALMS[realm].name}</b>`;
+  $('map-bar-title').textContent = $('map-title').textContent;
   // the chapter's ribbon shows once, the first time its chart opens, then fades away
   if (announced !== r.chapter && !holdRibbon) announceChapter(); // a redraw while it plays leaves it playing
   $('map-stats').innerHTML = purse();
@@ -1951,7 +1952,7 @@ function drawMap() {
     const picture = `<image class="map-art" href="${MAP_ART}${artFile}.webp" x="${(x - side / 2).toFixed(1)}" y="${(y - side / 2).toFixed(1)}" width="${side.toFixed(1)}" height="${side.toFixed(1)}"/>`;
     // 전투 유형: a small gold badge with its mark at the coin's upper right
     const badge = p.mode && !been ? `<g class="mode-badge"><circle cx="${(x + rad * 0.66).toFixed(1)}" cy="${(y - rad * 0.6).toFixed(1)}" r="${(rad * 0.36).toFixed(1)}"/><image href="${modeArt(p.mode)}" x="${(x + rad * 0.66 - rad * 0.3).toFixed(1)}" y="${(y - rad * 0.6 - rad * 0.3).toFixed(1)}" width="${(rad * 0.6).toFixed(1)}" height="${(rad * 0.6).toFixed(1)}"/></g>` : '';
-    g.innerHTML = `<title>${name}</title>${waxSeal}${spikes}${current ? `<circle class="here-pulse" cx="${x}" cy="${y}" r="${(rad * 1.05).toFixed(1)}" aria-hidden="true"/><polygon class="current-halo" points="${corners}" aria-hidden="true"/>` : ''}${nodeShape}${picture}${badge}` + (been && current ? `<g class="been-mark"><circle cx="${(x + rad * 0.62).toFixed(1)}" cy="${(y + rad * 0.58).toFixed(1)}" r="${(rad * 0.34).toFixed(1)}"/>${iconAt('check', x + rad * 0.62, y + rad * 0.58, rad * 0.46)}</g>` : '');
+    g.innerHTML = `<title>${name}</title>${waxSeal}${spikes}${current ? `<circle class="here-pulse" cx="${x}" cy="${y}" r="${(rad * 1.05).toFixed(1)}" aria-hidden="true"/><polygon class="current-halo" points="${corners}" aria-hidden="true"/>` : ''}${nodeShape}${picture}${badge}${current ? `<image class="map-piece" href="${MAP_ART}map-piece.webp" x="${(x - rad * 1.55).toFixed(1)}" y="${(y - rad * 1.95).toFixed(1)}" width="${(rad * 1.05).toFixed(1)}" height="${(rad * 1.5).toFixed(1)}" aria-hidden="true"/>` : ''}` + (been && current ? `<g class="been-mark"><circle cx="${(x + rad * 0.62).toFixed(1)}" cy="${(y + rad * 0.58).toFixed(1)}" r="${(rad * 0.34).toFixed(1)}"/>${iconAt('check', x + rad * 0.62, y + rad * 0.58, rad * 0.46)}</g>` : '');
     if (reachable && !dev) g.setAttribute('filter', 'url(#mglow)');
     // Node names stay in the selected-place panel; keep the map itself icon-only.
     const nodeLabel = p.coastAssault ? '상륙 작전' : p.clash ? '공성전' : p.convoy ? '호송' : p.street ? '시가전' : p.stub ? '준비 중' : firstLanding ? (inlandRealm(realmOf(r))?'진입로':'상륙지') : p.type === 'boss' ? REALMS[realmOf(r)].bossTitle : p.goal ? goalName(p.goal)
