@@ -1,12 +1,14 @@
-// 4장 3번 노드 · 능선 대회전: a long ridge runs from the coalition's camp (south-west) up to the old capital's gate
-// (north-east). The Black Crown keeps coming up its north-west slope out of the mist, and out of the gate; the coalition up
-// its south-east slope and out of its camp; they clash wherever they meet. The entries near the army are drawn the most,
-// so the fighting goes on around it and moves up the ridge with it. Far up the ridge the commander rides out of the gate;
-// with him down, the army takes the banner at the gate.
-import { addUnitAt, order, startBattle, step, tileAt, type Battle, type Unit } from './battle.ts';
+// 4장 3번 노드 · 공성전: a long ridge runs from the coalition's camp (south-west) up to the old capital (north-east). Across it,
+// short of the castle, stands a stone curtain wall with its gate on the road and a tower at either hand; the Black Crown holds it,
+// shooters along the wall's walk, a garrison in each tower and a yard full of shields behind the gate. The coalition keeps coming
+// up out of its camp and the mist, throws itself at the wall and dies there, and every so often drags a ram up the road to the
+// gate. The wall never falls to them alone: the army climbs the towers' ladders and takes them (every man of a tower and its
+// stretch of wall down: no more shots from there), and gets a ram to the gate alive. Through the gate, the commander rides out;
+// with him down, the army takes the banner before the castle gate.
+import { addUnitAt, hurt, order, startBattle, step, tileAt, type Battle, type Unit } from './battle.ts';
 import { repOf, type Army } from './army.ts';
 import { BATTLE, CLASH, PEOPLES, UNITS, type Origin, type UnitKind } from './data.ts';
-import { dist as hexDist, key, neighbours, rng, toWorld } from './hex.ts';
+import { DIRS, dist as hexDist, key, neighbours, rng, toWorld } from './hex.ts';
 import { type Island, type Tile } from './island.ts';
 
 export const CLASH_FOE = { id: 'blackCrown', name: '검은왕관 본대' } as const;
@@ -15,14 +17,22 @@ export const LEGION_SQUAD = 12;
 export const COMMANDER_NAME = '왕관 기사단장';
 
 type P = { x: number; z: number };
+/** A place one of the Crown's holds: on the wall's walk (its tower's stretch), in a tower, or in the yard (tower -1). */
+export interface Post { x: number; z: number; kind: UnitKind; tower: number; wall?: boolean }
 export interface Chapter4Clash {
   island: Island;
-  camp: Tile; gate: Tile; // the army's start, the banner before the gate
+  camp: Tile; gate: Tile; // the army's start, the banner before the castle gate
   from: P; dir: P; length: number; // the ridge's line: from the camp end, its direction, how long
+  crest: (s: number) => number; // the ridge's crest line: how far across from the line, this far along
   foeEntries: Tile[]; allyEntries: Tile[]; // marked spots along each side's edge (the mist banks stand over the Crown's)
-  foeEdge: Tile[]; allyEdge: Tile[]; // every spot each side's fighters may come in at: its low edge, and the gate or the camp
-  gateAt: P; gateFacing: number; // where the gatehouse stands past the field's end, and the way it looks (radians, y)
-  outposts: Tile[]; // the middles of the Crown's small camps on the crest, nearest the army first
+  allyEdge: Tile[]; // every spot the coalition may come in at: the low edge short of the wall, and the camp
+  gateAt: P; gateFacing: number; // where the castle's gatehouse stands past the field's end, and the way it looks (radians, y)
+  wallAt: number; // how far along the ridge the curtain wall stands
+  wallGate: Tile[]; // the curtain wall's gate (shut: a wall till it is broken)
+  towers: Tile[]; // the middles of the two towers
+  ladders: Tile[]; // the scaling ladders up to the towers, from outside
+  posts: Post[];
+  ramFront: number; // how far along a ram stops, its head at the gate
 }
 // the ridge's ends in world units: the camp's end (south-west) and the gate's (north-east)
 const A = { x: -41, z: 14 }, B = { x: 41, z: -14 }; // (widened left and right in 0.201)
@@ -31,12 +41,14 @@ const LEN = Math.hypot(B.x - A.x, B.z - A.z), U = { x: (B.x - A.x) / LEN, z: (B.
 const K = LEN / 65.8; // spots along the ridge were first laid out for a ridge 65.8 long
 const along = (p: P) => (p.x - A.x) * U.x + (p.z - A.z) * U.z;
 const across = (p: P) => (p.x - A.x) * N.x + (p.z - A.z) * N.z;
+const BAND = 1.4; // half the wall's thickness along the ridge: no step from one side to the other misses it
 
 export function makeChapter4Clash(seed = 431): Chapter4Clash {
   const random = rng(seed), wob = rng(seed * 7 + 3), ph = [0, 0, 0, 0].map(() => wob() * Math.PI * 2);
   const tiles = new Map<string, Tile>();
   const crest = (s: number) => 2.4 * Math.sin(s * 0.085 + ph[0]) + 1.2 * Math.sin(s * 0.21 + ph[1]);
-  const saddle = (s: number) => Math.abs(s - 24 * K) < 3.5 || Math.abs(s - 45 * K) < 3.5; // two low places on the crest
+  const saddle = (s: number) => Math.abs(s - 24 * K) < 3.5; // a low place on the crest
+  const WALL = CLASH.wallAt * LEN;
   for (let r = -10; r <= 10; r++) for (let q = -26; q <= 26; q++) {
     const c = q + r / 2, p = toWorld({ q, r });
     const edge = (c / W) ** 4 + (r / H) ** 4;
@@ -44,49 +56,74 @@ export function makeChapter4Clash(seed = 431): Chapter4Clash {
     const s = along(p), d = across(p) - crest(s), dd = Math.abs(d);
     let h = dd < 4.2 ? 2 : dd < 9.5 ? 1 : 0;
     if (h === 2 && (saddle(s) || s < 7)) h = 1;
+    if (s > WALL - 8) h = 2; // before the wall and behind it: the ridge's top, levelled
+    else if (s > WALL - 14) h = Math.max(h, 1); // and a step down from it, so no cliff cuts the way up
+    const clear = s > WALL - 6 && s < WALL + 4; // nothing to hide behind under the wall
     const road = dd < 1.3 && s > 3;
-    const tree = !road && h === 1 && random() < 0.1, rock = !road && !tree && random() < (h === 2 ? 0.07 : 0.04);
-    const mud = !road && !tree && !rock && h === 0 && random() < 0.06;
+    const tree = !road && !clear && h === 1 && random() < 0.1, rock = !road && !clear && !tree && random() < (h === 2 ? 0.07 : 0.04);
+    const mud = !road && !clear && !tree && !rock && h === 0 && random() < 0.06;
     tiles.set(key({ q, r }), { q, r, h, ramp: -1, coast: false, continental: true, tree, rock, wall: false,
       ...(mud ? { mud: true } : {}), ...(road ? { road: true, trail: 'dirt' as const } : {}) });
   }
   for (const t of tiles.values()) t.coast = neighbours(t).some((n) => !tiles.has(key(n)));
-  // the Crown's two small camps on the crest, short of the gate: a ring of stakes, open where the road runs through and here
-  // and there between
-  const onCrest = (s: number) => [...tiles.values()].reduce((m, t) => {
-    const f = (x: Tile) => Math.abs(along(toWorld(x)) - s) + Math.abs(across(toWorld(x)) - crest(along(toWorld(x))));
-    return f(t) < f(m) ? t : m;
-  });
-  const outposts = CLASH.outposts.map((f) => onCrest(f * LEN));
-  for (const o of outposts) {
-    o.tree = false; delete o.rock; delete o.mud;
-    const near = [...tiles.values()].filter((t) => hexDist(t, o) <= 2);
-    const ring = near.filter((t) => hexDist(t, o) === 2).sort((a, b) => Math.atan2(toWorld(a).z - toWorld(o).z, toWorld(a).x - toWorld(o).x) - Math.atan2(toWorld(b).z - toWorld(o).z, toWorld(b).x - toWorld(o).x));
-    ring.forEach((t, i) => { if (!t.road && i % 4 !== 1) { t.coastDefense = 'palisade'; t.wall = true; t.tree = false; delete t.rock; delete t.mud; } });
-    for (const t of near) if (!t.wall) { t.tree = false; delete t.rock; delete t.mud; }
+  const at = (s: number, d: number) => ({ x: A.x + U.x * s + N.x * d, z: A.z + U.z * s + N.z * d });
+  const S = (t: Tile) => along(toWorld(t)), X = (t: Tile) => across(toWorld(t));
+  const nearestOf = (list: Tile[], p: P) => list.reduce((m, t) => { const w = toWorld(t), v = toWorld(m); return Math.hypot(w.x - p.x, w.z - p.z) < Math.hypot(v.x - p.x, v.z - p.z) ? t : m; });
+  // the curtain wall: every tile in a band across the ridge, edge to edge, raised a level and cut off from the ground about it
+  const band = [...tiles.values()].filter((t) => Math.abs(S(t) - WALL) < BAND);
+  const raise = (t: Tile) => { t.h = 3; t.continental = false; t.rampart = true; t.tree = false; delete t.rock; delete t.mud; delete t.road; delete t.trail; };
+  band.forEach(raise);
+  const c0 = crest(WALL), mid = at(WALL, c0);
+  // its gate on the road: shut, a wall that nobody walks or shoots through till it is broken
+  const gateMid = nearestOf(band, mid);
+  const wallGate = band.filter((t) => Math.hypot(toWorld(t).x - toWorld(gateMid).x, toWorld(t).z - toWorld(gateMid).z) < 1.7);
+  for (const t of wallGate) { t.h = 2; t.continental = true; delete t.rampart; t.gate = true; t.wall = true; t.road = true; t.trail = 'dirt'; }
+  // a tower at either hand: the band there thickened about its middle
+  const towers = [-1, 1].map((k) => nearestOf(band.filter((t) => !t.gate), at(WALL, c0 + k * CLASH.towerOff)));
+  for (const o of towers) for (const t of tiles.values()) if (hexDist(t, o) <= 1 && !t.gate) { raise(t); t.tower = true; }
+  // the scaling ladders: from the levelled ground outside up onto each tower (the only way up the wall)
+  const ladders: Tile[] = [];
+  for (const o of towers) {
+    const foot = [...tiles.values()].filter((t) => !t.rampart && !t.gate && S(t) < WALL && neighbours(t).some((n) => tiles.get(key(n))?.tower && hexDist(n, o) <= 1))
+      .sort((a, b) => Math.abs(X(a) - X(o)) - Math.abs(X(b) - X(o))).slice(0, 2);
+    for (const t of foot) {
+      const up = DIRS.findIndex((d) => !!tiles.get(key({ q: t.q + d.q, r: t.r + d.r }))?.tower);
+      t.ramp = up; t.ladder = true; t.tree = false; delete t.rock; delete t.mud;
+      ladders.push(t);
+    }
   }
-  const camped = (t: Tile) => outposts.some((o) => hexDist(t, o) <= 3);
-  // a few broken palisades on the slopes, left from earlier fighting
-  const slopes = [...tiles.values()].filter((t) => t.h === 1 && !t.road && !t.tree && !t.coast && !camped(t));
-  for (let i = 0; i < 7 && slopes.length; i++) {
+  // the old broken palisades on the slopes, left from earlier fighting, well short of the wall
+  const slopes = [...tiles.values()].filter((t) => t.h === 1 && !t.road && !t.tree && !t.coast && S(t) < WALL - 12);
+  for (let i = 0; i < 6 && slopes.length; i++) {
     const t = slopes.splice(Math.floor(random() * slopes.length), 1)[0];
     t.coastDefense = 'palisade'; t.wall = true; delete t.rock; delete t.mud;
   }
-  const all = [...tiles.values()].filter((t) => !t.wall);
-  const nearest = (p: P) => all.reduce((m, t) => { const w = toWorld(t), v = toWorld(m); return Math.hypot(w.x - p.x, w.z - p.z) < Math.hypot(v.x - p.x, v.z - p.z) ? t : m; });
-  const at = (s: number, d: number) => ({ x: A.x + U.x * s + N.x * d, z: A.z + U.z * s + N.z * d });
+  const all = [...tiles.values()].filter((t) => !t.wall && !t.rampart);
+  const nearest = (p: P) => nearestOf(all, p);
   const camp = nearest(at(5, 0)), gate = nearest(at(LEN - 4, crest(LEN - 4)));
-  // the entries: edge tiles of the low ground, strung along the ridge on either side
   const edgeOn = (s: number, side: number) => {
-    const ring = all.filter((t) => t.coast && t.h === 0 && Math.sign(across(toWorld(t)) - crest(along(toWorld(t)))) === side);
-    return ring.reduce((m, t) => (Math.abs(along(toWorld(t)) - s) < Math.abs(along(toWorld(m)) - s) ? t : m));
+    const ring = all.filter((t) => t.coast && !t.ladder && Math.sign(X(t) - crest(S(t))) === side);
+    return ring.reduce((m, t) => (Math.abs(S(t) - s) < Math.abs(S(m) - s) ? t : m));
   };
-  const foeEntries = [10, 22, 34, 46, 57].map((s) => edgeOn(s * K, -1)).concat(gate);
-  const allyEntries = [8, 20, 32, 44, 55].map((s) => edgeOn(s * K, 1)).concat(camp);
-  const edge = (side: number) => all.filter((t) => t.coast && t.h === 0 && !t.tree && Math.sign(across(toWorld(t)) - crest(along(toWorld(t)))) === side);
-  const foeEdge = [...edge(-1), gate], allyEdge = [...edge(1), camp];
-  for (const t of [camp, gate, ...foeEntries, ...allyEntries, ...foeEdge, ...allyEdge]) { delete t.rock; delete t.mud; }
+  const short = (t: Tile) => S(t) < WALL - 10; // the coalition comes in well short of the wall
+  const allyEntries = [8, 20, 32].flatMap((s) => [edgeOn(s * K, 1), edgeOn(s * K, -1)]).concat(camp);
+  const foeEntries = [WALL + 5, LEN - 8].map((s) => edgeOn(s, -1)).concat(gate);
+  const allyEdge = [...all.filter((t) => t.coast && t.h === 0 && !t.tree && short(t)), camp];
+  for (const t of [camp, gate, ...foeEntries, ...allyEntries, ...allyEdge]) { delete t.rock; delete t.mud; }
   for (const t of [camp, gate, ...foeEntries, ...allyEntries]) t.tree = false;
+  // the Crown's posts: a crossbowman on every stretch of the wall's walk that looks out over the ground before it, each tower's
+  // garrison on its top, and two ranks of shields in the yard behind the gate
+  const posts: Post[] = [];
+  const outward = (t: Tile) => neighbours(t).some((n) => { const o = tiles.get(key(n)); return !!o && !o.rampart && !o.gate && S(o) < WALL; });
+  for (const t of band) if (t.rampart && !t.tower && outward(t)) posts.push({ ...toWorld(t), kind: CLASH.wallKind, tower: X(t) < c0 ? 0 : 1, wall: true });
+  towers.forEach((o, i) => {
+    const top = [o, ...[...tiles.values()].filter((t) => t.tower && hexDist(t, o) === 1)];
+    CLASH.towerKinds.forEach((kind, j) => { const w = toWorld(top[j % top.length]); posts.push({ x: w.x, z: w.z, kind, tower: i }); });
+  });
+  CLASH.yardKinds.forEach((kind, j) => {
+    const row = j < 5 ? 0 : 1, n = row ? 3 : 5, k = row ? j - 5 : j, p = at(WALL + 2.4 + row * 1.3, c0 + (k - (n - 1) / 2) * 1.15);
+    posts.push({ ...p, kind, tower: -1 });
+  });
   // past the gate's end: a forecourt level with the crest, the gatehouse on it, the castle's hill behind; open land elsewhere
   const gateAt = at(LEN + 5.5, crest(LEN));
   const massif = new Set<string>(), forecourt = new Map<string, number>();
@@ -96,17 +133,21 @@ export function makeChapter4Clash(seed = 431): Chapter4Clash {
     if (s > LEN - 6 && s < LEN + 9 && d < 16) forecourt.set(k, 2);
     else if (s >= LEN + 9 || (s > LEN - 14 && d < 26 && across(p) < 0)) massif.add(k);
   }
-  const island: Island = { seed, clash: true, relief: 1.5, gate: gateAt, continental: true, field: 'plain', tiles, camp, graves: foeEntries.slice(0, -1), massif, seabed: forecourt }; // graves: the Crown's edge entries (the mist banks stand over them), not the gate
-  return { island, camp, gate, from: A, dir: U, length: LEN, foeEntries, allyEntries, foeEdge, allyEdge, gateAt, gateFacing: Math.atan2(-U.x, -U.z), outposts };
+  const island: Island = { seed, clash: true, relief: 1.5, gate: gateAt, continental: true, field: 'plain', tiles, camp, graves: foeEntries.slice(0, -1), massif, seabed: forecourt }; // graves: the mist banks on the Crown's side, past the wall
+  return { island, camp, gate, from: A, dir: U, length: LEN, crest, foeEntries, allyEntries, allyEdge, gateAt, gateFacing: Math.atan2(-U.x, -U.z),
+    wallAt: WALL, wallGate, towers, ladders, posts, ramFront: WALL - BAND - 1.1 };
 }
 
 export interface ClashBattle {
   battle: Battle; map: Chapter4Clash;
-  nextAlly: number; nextFoe: number; think: number;
+  nextAlly: number; nextFoe: number; nextRam: number; think: number;
   people: Origin; legionKinds: UnitKind[]; // the coalition's people (the army's best friends among the villages) and its fighters
   commander: Unit; guards: Unit[];
-  garrisons: Unit[][]; // each camp's men, in the order of map.outposts
+  held: (Unit | null)[]; // who holds each of map.posts (null: empty, to be filled from the castle while its tower stands)
+  garrisons: Unit[][]; // each tower's men, its stretch of wall's included, in the order of map.towers (kept up as posts are filled)
   dead: Map<Unit, number>; // when a fighter of either host fell, to clear it away later
+  ramId: number;
+  bolt: number[]; // when each tower's great crossbow may loose again
 }
 const encounters = new WeakMap<Battle, ClashBattle>();
 export const clashFor = (b: Battle) => encounters.get(b);
@@ -114,6 +155,7 @@ const dist = (a: P, b: P) => Math.hypot(a.x - b.x, a.z - b.z);
 const living = (u: Unit) => !u.fallen;
 /** The army's own: not the coalition's. */
 const own = (u: Unit) => u.side === 'ally' && !u.legion && living(u);
+const onRidge = (m: Chapter4Clash, s: number, d = 0) => ({ x: A.x + U.x * s + N.x * (m.crest(s) + d), z: A.z + U.z * s + N.z * (m.crest(s) + d) });
 
 /** What stands at the gate from the start, for the prep screen and the record (the bands that come later are endless). */
 export function clashHost() {
@@ -146,34 +188,28 @@ export function startClashBattle(army: Army, seed = 431): ClashBattle {
   const post = (kind: UnitKind, p: P, power: number) => {
     const u = addUnitAt(b, 'enemy', kind, p.x, p.z, power);
     u.tier = UNITS[kind].tier ?? 1; u.facing = Math.atan2(-map.dir.x, -map.dir.z);
-    u.home = { x: u.x, z: u.z }; u.guard = true; u.guardRole = 'screen';
+    u.home = { x: u.x, z: u.z }; u.guard = true; u.guardRole = UNITS[kind].ranged ? 'shooter' : 'screen';
     return u;
   };
   const commander = post('crownKnight', { x: g.x + map.dir.x * 0.8, z: g.z + map.dir.z * 0.8 }, CLASH.commanderPower);
   commander.captain = true;
   const side = { x: -map.dir.z, z: map.dir.x };
   const guards = [...Array(CLASH.guards)].map((_, i) => post('crownGuard', { x: g.x - map.dir.x * 1.2 + side.x * (i - 1.5) * 1.05, z: g.z - map.dir.z * 1.2 + side.z * (i - 1.5) * 1.05 }, CLASH.foePower));
-  // each small camp: a handful about its middle, holding it; they go for whoever comes close, and no further
-  const garrisons = map.outposts.map((o) => {
-    const m = toWorld(o);
-    return CLASH.garrison.map((kind, i) => {
-      const a = (i / CLASH.garrison.length) * Math.PI * 2, r = i === 0 ? 0 : 2.1;
-      const u = post(kind, { x: m.x + Math.cos(a) * r, z: m.z + Math.sin(a) * r }, CLASH.foePower);
-      u.outpost = true; u.guardRole = UNITS[kind].ranged ? 'shooter' : 'reserve';
-      return u;
-    });
-  });
-  b.clash = { commander: commander.id, out: false, gate: map.gateAt, facing: map.gateFacing, outposts: map.outposts.map((o) => ({ ...toWorld(o), taken: false })), from: map.from, dir: map.dir };
+  // the wall manned: every post held from the start (they hold their places and strike whatever comes in reach)
+  const held: (Unit | null)[] = map.posts.map((p) => post(p.kind, p, CLASH.foePower));
+  const garrisons = map.towers.map((_, i) => held.filter((u, j): u is Unit => !!u && map.posts[j].tower === i));
+  b.clash = { commander: commander.id, out: false, gate: map.gateAt, facing: map.gateFacing, outposts: map.towers.map((o) => ({ ...toWorld(o), taken: false })), from: map.from, dir: map.dir,
+    rams: [], gateHp: CLASH.gateHp, gateMax: CLASH.gateHp, breached: false };
   const people = legionPeople(army, b.rand);
-  const enc: ClashBattle = { battle: b, map, people, legionKinds: legionKindsOf(people), nextAlly: CLASH.first, nextFoe: CLASH.first, think: 0, commander, guards, garrisons, dead: new Map() };
+  const enc: ClashBattle = { battle: b, map, people, legionKinds: legionKindsOf(people), nextAlly: CLASH.first, nextFoe: CLASH.refill, nextRam: CLASH.ramFirst + CLASH.ramEvery, think: 0,
+    commander, guards, held, garrisons, dead: new Map(), ramId: 0, bolt: [] };
   encounters.set(b, enc);
-  // the fight is already on when the army comes up: both hosts at it along the middle of the ridge
-  for (let i = 0; i < CLASH.preseed * 2; i++) {
-    const side = i % 2 ? 'enemy' : 'ally', f = 0.2 + 0.55 * ((Math.floor(i / 2) + b.rand() * 0.8) / CLASH.preseed);
-    const sAt = f * map.length, k = side === 'ally' ? 1 : -1, d = k * (1.2 + b.rand() * 3.5);
-    const p = { x: A.x + U.x * sAt + N.x * d, z: A.z + U.z * sAt + N.z * d }, t = tileAt(b, p.x, p.z);
-    if (t && !t.wall) arrive(enc, side, t, false);
+  // the siege is already on when the army comes up: the coalition at the foot of the wall, and a ram on its way up the road
+  for (let i = 0; i < CLASH.preseed; i++) {
+    const s = map.wallAt - 3 - b.rand() * 6, p = onRidge(map, s, (b.rand() - 0.5) * 18), t = tileAt(b, p.x, p.z);
+    if (t && !t.wall && !t.rampart && !t.ladder) arrive(enc, t, false);
   }
+  launchRam(enc, map.wallAt - 34); // (in the bolts' reach about when the army comes up)
   return enc;
 }
 
@@ -191,67 +227,155 @@ function draw(c: ClashBattle, entries: Tile[], aim: number) {
   return entries[i];
 }
 
-/** The edge spot nearest a place along the ridge. */
-const nearestEdge = (edge: Tile[], to: Tile) => edge.reduce((m, t) => (Math.abs(along(toWorld(t)) - along(toWorld(to))) < Math.abs(along(toWorld(m)) - along(toWorld(to))) ? t : m));
-
-/** The far side's low edge, for a fighter of this side, about this far along the ridge. */
-function crossTo(c: ClashBattle, side: 'ally' | 'enemy', s: number): P {
-  const edge = side === 'enemy' ? c.map.allyEdge.filter((t) => t !== c.map.camp) : c.map.foeEdge.filter((t) => t !== c.map.gate);
-  const at = Math.max(4, Math.min(c.map.length - 6, s));
-  return toWorld(edge.reduce((m, t) => (Math.abs(along(toWorld(t)) - at) < Math.abs(along(toWorld(m)) - at) ? t : m)));
+/** Where a coalition man heads: the foot of the wall, somewhere along it; once the gate is down, through it for the yard. */
+function siegeAim(c: ClashBattle): P {
+  const b = c.battle, m = c.map;
+  if (b.clash!.breached) return onRidge(m, m.wallAt + 3 + b.rand() * (m.length - m.wallAt - 7), (b.rand() - 0.5) * 8);
+  for (let k = 0; k < 8; k++) {
+    const p = onRidge(m, m.wallAt - BAND - 1.5 - b.rand() * 3.5, (b.rand() - 0.5) * 22), t = tileAt(b, p.x, p.z);
+    if (t && !t.wall && !t.rampart && !t.ladder) return p;
+  }
+  return onRidge(m, m.wallAt - 4);
 }
 
-/** One fighter comes in at a spot, on its own: no band, no ranks; out of the mist past the edge, walking (`walk`), or already
- *  on the field (the fight that is on when the army comes up). */
-function arrive(c: ClashBattle, side: 'ally' | 'enemy', at: Tile, walk = true) {
-  const b = c.battle, kinds = side === 'ally' ? c.legionKinds : CLASH.foeKinds, s = toWorld(at);
-  const kind = kinds[Math.floor(b.rand() * kinds.length)];
+/** One coalition fighter comes in at a spot, on its own: out of the mist past the edge or the camp, walking (`walk`), or
+ *  already on the field (the siege that is on when the army comes up). */
+function arrive(c: ClashBattle, at: Tile, walk = true, kind?: UnitKind) {
+  const b = c.battle, kinds = c.legionKinds, s = toWorld(at);
+  kind ??= kinds[Math.floor(b.rand() * kinds.length)];
   const a = b.rand() * Math.PI * 2, r = b.rand() * 0.6, x = s.x + Math.cos(a) * r, z = s.z + Math.sin(a) * r;
   const t = tileAt(b, x, z);
-  if (!t || t.wall) return;
-  const u = addUnitAt(b, side, kind, x, z, side === 'ally' ? CLASH.legionPower * (CLASH.peoplePower[c.people] ?? 1) : CLASH.foePower);
+  if (!t || t.wall || t.rampart) return null;
+  const u = addUnitAt(b, 'ally', kind, x, z, CLASH.legionPower * (CLASH.peoplePower[c.people] ?? 1));
   u.tier = UNITS[kind].tier ?? 1;
   const k = Math.sign(across(u)) || 1;
-  u.facing = Math.atan2(-k * N.x, -k * N.z); // facing up the slope, toward the crest
-  if (side === 'ally') { u.legion = true; u.armyId = -2; u.squad = LEGION_SQUAD; u.post = null; }
-  // each heads straight across the ridge for the far side's low edge, a little up or down from where it came in (from the
-  // gate: down the ridge), and fights only what it meets on the way
-  u.roam = { ...crossTo(c, side, along(u) + (at === c.map.gate ? -12 : (b.rand() - 0.5) * 8)), sight: CLASH.sight };
-  if (walk) { // from out in the mist: past the gate, back past the camp's end, or straight out from its own side's edge
-    const m = c.map, g = toWorld(m.gate);
-    const out = at === m.gate ? { x: m.gateAt.x - x, z: m.gateAt.z - z } : at === m.camp ? { x: -U.x, z: -U.z } : { x: k * N.x, z: k * N.z };
-    const l = Math.hypot(out.x, out.z) || 1, d = at === m.gate ? Math.hypot(m.gateAt.x - g.x, m.gateAt.z - g.z) : CLASH.mistWalk;
+  u.facing = Math.atan2(U.x, U.z); // facing up the ridge, toward the wall
+  u.legion = true; u.armyId = -2; u.squad = LEGION_SQUAD; u.post = null;
+  u.roam = { ...siegeAim(c), sight: CLASH.sight };
+  if (walk) { // from out in the mist: back past the camp's end, or straight out from its own side's edge
+    const out = at === c.map.camp ? { x: -U.x, z: -U.z } : { x: k * N.x, z: k * N.z };
+    const l = Math.hypot(out.x, out.z) || 1, d = CLASH.mistWalk;
     u.walkIn = { x: x + (out.x / l) * d, z: z + (out.z / l) * d, t: d / 2.3 };
     u.rising = u.walkIn.t;
     u.facing = Math.atan2(-out.x, -out.z);
   }
+  return u;
 }
 
-/** Both hosts: each fighter crosses the ridge for the far side and fights only what it meets on the way (within
- *  CLASH.sight), so the fight spreads all along the crest rather than piling up in one or two places. Across, it works its way
- *  along the far edge: the coalition up toward the gate, the Crown down toward the camp. */
-function legionStep(c: ClashBattle) {
-  const b = c.battle;
-  const men = b.units.filter((u) => u.legion && living(u) && u.rising <= 0);
+/** One of the Crown's comes out to fill an empty post: along the wall's walk from its tower, or into the yard from the castle. */
+function refill(c: ClashBattle, i: number) {
+  const b = c.battle, p = c.map.posts[i];
+  const u = addUnitAt(b, 'enemy', p.kind, p.x, p.z, CLASH.foePower);
+  u.tier = UNITS[p.kind].tier ?? 1; u.facing = Math.atan2(-U.x, -U.z);
+  u.home = { x: u.x, z: u.z }; u.guard = true; u.guardRole = UNITS[p.kind].ranged ? 'shooter' : 'screen';
+  const from = p.tower >= 0 ? toWorld(c.map.towers[p.tower]) : c.map.gateAt;
+  const d = Math.max(0.5, dist(from, p));
+  u.walkIn = { x: from.x, z: from.z, t: d / 2.3 }; u.rising = u.walkIn.t;
+  c.held[i] = u;
+  if (p.tower >= 0) c.garrisons[p.tower].push(u);
+}
+
+/** The coalition sets a ram on the road, this far along, its crew with it. */
+function launchRam(c: ClashBattle, s = 4) {
+  const b = c.battle, m = c.map, id = ++c.ramId, p = onRidge(m, s);
+  b.clash!.rams!.push({ id, s, x: p.x, z: p.z, yaw: Math.atan2(U.x, U.z) });
+  const melee = c.legionKinds.filter((k) => !UNITS[k].ranged);
+  for (let j = 0; j < CLASH.ramCrew; j++) {
+    const spot = tileAt(b, p.x, p.z) ?? m.camp, u = arrive(c, spot, s < 8, melee[Math.floor(b.rand() * melee.length)] ?? c.legionKinds[0]);
+    if (u) { u.crew = id; u.roam = undefined; u.hold = true; }
+  }
+}
+
+/** The rams: up the road at their crews' pace, the head of the column at the gate beating on it; with no crew left, wrecked. */
+function ramStep(c: ClashBattle, dt: number) {
+  const b = c.battle, st = b.clash!, m = c.map;
+  for (const r of st.rams!) {
+    if (r.wreck !== undefined) continue;
+    const crew = b.units.filter((u) => u.crew === r.id && living(u));
+    if (!crew.length) { r.wreck = b.t; b.events.push({ type: 'ramDown', x: r.x, z: r.z }); continue; }
+    const ready = crew.filter((u) => u.rising <= 0), pull = ready.length / CLASH.ramCrew;
+    const ahead = st.rams!.some((o) => o !== r && o.wreck === undefined && o.s > r.s && o.s - r.s < 3.6); // no closer than its length behind another
+    if (r.s < m.ramFront && !ahead) r.s = Math.min(m.ramFront, r.s + CLASH.ramSpeed * pull * dt);
+    const p = onRidge(m, r.s), q = onRidge(m, Math.min(r.s + 0.5, m.length));
+    r.x = p.x; r.z = p.z; r.yaw = Math.atan2(q.x - p.x, q.z - p.z);
+    // the crew: two at either side, walking it along; under the army's shields if two of its own stand close
+    ready.forEach((u, j) => {
+      const side = j % 2 ? 1 : -1, back = Math.floor(j / 2) * 1.1 - 0.4, fx = Math.sin(r.yaw), fz = Math.cos(r.yaw);
+      const at = { x: r.x + fz * side * 0.75 - fx * back, z: r.z - fx * side * 0.75 - fz * back };
+      u.post = at; u.target = null; u.march = u.amove = false;
+      const tt = tileAt(b, at.x, at.z);
+      if (tt && !tt.wall && !tt.rampart) { u.x = at.x; u.z = at.z; u.tile = tt; }
+      u.facing = r.yaw;
+      u.cover = b.units.filter((o) => own(o) && dist(o, u) < 2.6).length >= 2;
+    });
+    // at the gate: beat on it (with both towers standing, only under the army's shields does it tell)
+    if (!st.breached && r.s >= m.ramFront - 0.01 && ready.length) {
+      const before = st.gateHp!, towersUp = st.outposts!.every((o) => !o.taken), shielded = ready.some((u) => u.cover);
+      st.gateHp = Math.max(0, before - (towersUp && !shielded ? 0 : pull) * dt);
+      r.hitAt = b.t;
+      if (Math.floor(before / 1.5) !== Math.floor(st.gateHp / 1.5)) b.events.push({ type: 'gate', x: r.x, z: r.z, broken: false });
+      if (st.gateHp <= 0) breach(c);
+    }
+  }
+  st.rams = st.rams!.filter((r) => r.wreck === undefined || b.t - r.wreck < 6);
+  // no ram at it: the gate shored up again while a tower stands
+  if (!st.breached && st.outposts!.some((o) => !o.taken) && !st.rams!.some((r) => r.hitAt !== undefined && b.t - r.hitAt < 1))
+    st.gateHp = Math.min(st.gateMax!, st.gateHp! + CLASH.gateMend * dt);
+  // each standing tower's great crossbow: a heavy bolt at the nearest of a ram's crew in reach, now and then
+  st.outposts!.forEach((o, i) => {
+    if (o.taken || b.t < (c.bolt[i] ?? 0)) return;
+    const shooter = c.garrisons[i].find((u) => living(u) && u.rising <= 0 && UNITS[u.kind].ranged && !c.map.posts[c.held.indexOf(u)]?.wall) ?? c.garrisons[i].find((u) => living(u) && u.rising <= 0);
+    if (!shooter) return;
+    let prey: Unit | null = null;
+    for (const u of b.units) if (u.crew !== undefined && living(u) && u.rising <= 0 && dist(u, o) < CLASH.towerReach && (!prey || dist(u, o) < dist(prey, o))) prey = u;
+    if (!prey) return;
+    c.bolt[i] = b.t + CLASH.towerEvery * (0.85 + 0.3 * b.rand());
+    b.events.push({ type: 'shoot', id: shooter.id, target: prey.id });
+    hurt(b, prey, CLASH.towerBolt, shooter, true, true);
+  });
+}
+
+/** The gate gives way: the way through is open, every walker plans its way again, and the coalition pours in. */
+function breach(c: ClashBattle) {
+  const b = c.battle, st = b.clash!;
+  st.breached = true;
+  for (const t of c.map.wallGate) t.wall = false;
+  const g = toWorld(c.map.wallGate[0]);
+  b.events.push({ type: 'gate', x: g.x, z: g.z, broken: true });
+  for (const u of b.units) {
+    u.route = null;
+    if (u.crew !== undefined) { u.crew = undefined; u.hold = false; u.cover = false; }
+    if (u.legion) u.roam = { ...siegeAim(c), sight: CLASH.sight };
+  }
+}
+
+/** The coalition fights whatever it meets on the ground near it; otherwise it makes for the wall's foot (or, the gate down,
+ *  the yard), and a man idle by a ram short of hands takes a place at it. One who gets up on the wall is thrown down. */
+function legionStep(c: ClashBattle, dt: number) {
+  const b = c.battle, st = b.clash!;
+  for (const u of b.units) if (u.legion && living(u) && u.tile.rampart) { u.hp -= u.maxHp * CLASH.legionWallDrain * dt; if (u.hp <= 0) { u.hp = 0; u.fallen = true; } }
+  const men = b.units.filter((u) => u.legion && living(u) && u.rising <= 0 && u.crew === undefined);
   const gateMen = new Set([c.commander, ...c.guards]);
-  const foes = b.units.filter((o) => o.side === 'enemy' && living(o) && o.rising <= 0 && !(gateMen.has(o) && !b.clash!.out));
+  const foes = b.units.filter((o) => o.side === 'enemy' && living(o) && o.rising <= 0 && !o.tile.rampart && !(gateMen.has(o) && !st.out));
   for (const u of men) {
-    if (u.target && living(u.target) && dist(u, u.target) <= CLASH.sight * 1.3) continue;
+    if (u.target && living(u.target) && dist(u, u.target) <= CLASH.sight * 1.3 && !u.target.tile.rampart) continue;
     u.target = null;
     let n: Unit | null = null;
-    for (const o of foes) if (!o.guard && dist(u, o) <= BATTLE.aggro && (!n || dist(u, o) < dist(u, n))) n = o;
+    for (const o of foes) if (dist(u, o) <= BATTLE.aggro && (!n || dist(u, o) < dist(u, n))) n = o;
     if (n) { u.target = n; u.march = u.amove = false; }
   }
   if (b.t < c.think) return;
   c.think = b.t + CLASH.rethink;
-  for (const u of b.units) if (u.roam && u.side === 'enemy' && living(u) && u.rising <= 0 && dist(u, u.roam) < 2.5)
-    u.roam = { ...crossTo(c, 'enemy', along(u) - 10), sight: CLASH.sight };
   for (const u of men) if (!u.target) {
-    if (u.roam && dist(u, u.roam) < 2.5) u.roam = { ...crossTo(c, 'ally', along(u) + 10), sight: CLASH.sight };
+    const ram = UNITS[u.kind].ranged || st.breached ? undefined : st.rams!.find((r) => r.wreck === undefined && dist(u, r) < 5 && b.units.filter((o) => o.crew === r.id && living(o)).length < CLASH.ramCrew);
+    if (ram) { u.crew = ram.id; u.roam = undefined; u.hold = true; u.march = u.amove = false; continue; }
     let n: Unit | null = null;
-    for (const o of foes) if (!o.guard && dist(u, o) < CLASH.sight && (!n || dist(u, o) < dist(u, n))) n = o; // the camps' men they fight only when by them
+    for (const o of foes) if (dist(u, o) < CLASH.sight && (!n || dist(u, o) < dist(u, n))) n = o;
+    if (u.roam && st.breached && dist(u, u.roam) < 1.5) u.roam = { ...siegeAim(c), sight: CLASH.sight };
     const to = n ?? u.roam;
-    if (to && tileAt(b, to.x, to.z) && !(u.march && !n && u.post && dist(u.post, to) < 0.5)) order(b, [u.id], to, false, true);
+    if (!to || !tileAt(b, to.x, to.z)) continue;
+    if (!n && (dist(u, to) < 1.2 || (u.march && u.post && dist(u.post, to) < 0.5))) continue; // there already, or on its way
+    order(b, [u.id], to, false, true);
   }
 }
 
@@ -262,27 +386,35 @@ export function stepClashBattle(c: ClashBattle, dt: number) {
   step(b, dt);
   if ((b.phase as Battle['phase']) === 'over') return;
   const st = b.clash!, climbed = armyAlong(c);
-  // one at a time, at uneven gaps, each side from anywhere along its edge
+  // the coalition: one at a time, at uneven gaps, from anywhere along its edge short of the wall; a ram now and then
   const gap = (every: number) => every * (0.35 + 1.3 * b.rand());
   while (b.t >= c.nextAlly) {
     c.nextAlly += gap(CLASH.allyEvery);
-    if (b.units.filter((u) => u.legion && living(u)).length < CLASH.allyCap) arrive(c, 'ally', draw(c, c.map.allyEdge, climbed - 2));
+    if (b.units.filter((u) => u.legion && living(u)).length < CLASH.allyCap) arrive(c, draw(c, c.map.allyEdge, Math.max(climbed, c.map.wallAt - 20)));
   }
+  if (b.t >= c.nextRam) { c.nextRam = b.t + CLASH.ramEvery; if (!st.breached) launchRam(c); }
+  // the Crown: an empty post filled from the castle, while its tower stands (the yard's while the gate does); once the gate is
+  // down, more come out of the castle into the yard, loose
   while (b.t >= c.nextFoe) {
-    c.nextFoe += gap(CLASH.foeEvery / (1 + b.t / CLASH.foeRamp));
-    if (b.units.filter((u) => u.side === 'enemy' && living(u) && !u.guard).length < CLASH.foeCap) {
-      // a camp still standing sends out its own now and then
-      const camps = c.map.outposts.filter((_, i) => !st.outposts![i].taken);
-      const edge = st.marching ? c.map.foeEdge.filter((t) => along(toWorld(t)) > CLASH.marchSafe) : c.map.foeEdge; // 행군 중: none come in by the army
-      arrive(c, 'enemy', camps.length && b.rand() < CLASH.fromCamp * camps.length ? nearestEdge(edge, draw(c, camps, climbed + 8)) : draw(c, edge, climbed + 8)); // a standing camp draws more in out of the mist by it
+    c.nextFoe += gap(st.breached ? CLASH.foeEvery / (1 + b.t / CLASH.foeRamp) : CLASH.refill);
+    const empty = c.map.posts.map((_, i) => i).filter((i) => (!c.held[i] || !living(c.held[i]!)) && (c.map.posts[i].tower < 0 ? !st.breached : !st.outposts![c.map.posts[i].tower].taken));
+    if (empty.length) refill(c, empty[Math.floor(b.rand() * empty.length)]);
+    else if (st.breached && b.units.filter((u) => u.side === 'enemy' && living(u) && !u.guard).length < CLASH.foeCap) {
+      const kind = CLASH.foeKinds[Math.floor(b.rand() * CLASH.foeKinds.length)], g = toWorld(c.map.gate);
+      const u = addUnitAt(b, 'enemy', kind, g.x, g.z, CLASH.foePower);
+      u.tier = UNITS[kind].tier ?? 1; u.facing = Math.atan2(-U.x, -U.z);
+      u.roam = { ...onRidge(c.map, c.map.wallAt + 2), sight: CLASH.sight };
+      const d = dist(c.map.gateAt, g); u.walkIn = { x: c.map.gateAt.x, z: c.map.gateAt.z, t: d / 2.3 }; u.rising = u.walkIn.t;
     }
   }
+  // a tower is taken when every man of it and its stretch of wall is down (none coming along the walk either)
   c.garrisons.forEach((men, i) => {
     const o = st.outposts![i];
     if (!o.taken && men.every((u) => !living(u))) { o.taken = true; b.events.push({ type: 'outpost', x: o.x, z: o.z }); }
   });
-  legionStep(c);
-  // far enough up the ridge, or close by the gate: the commander rides out with his guard
+  ramStep(c, dt);
+  legionStep(c, dt);
+  // close by the banner: the commander rides out with his guard
   if (!st.out && b.units.some((u) => own(u) && u.rising <= 0 && dist(u, b.flag!) < CLASH.rouseNear)) {
     st.out = true;
     for (const u of [c.commander, ...c.guards]) if (living(u)) { u.guard = false; u.home = undefined; u.guardRole = undefined; u.foe = null; u.think = 0; }
@@ -299,6 +431,10 @@ export function stepClashBattle(c: ClashBattle, dt: number) {
   for (const u of b.units) if (u.fallen && !c.dead.has(u) && (u.legion || u.side === 'enemy')) c.dead.set(u, b.t);
   if (c.dead.size > 40) {
     const gone = new Set([...c.dead].filter(([, t]) => b.t - t > CLASH.prune).map(([u]) => u));
-    if (gone.size) { b.units = b.units.filter((u) => !gone.has(u)); for (const u of gone) c.dead.delete(u); }
+    if (gone.size) {
+      b.units = b.units.filter((u) => !gone.has(u)); for (const u of gone) c.dead.delete(u);
+      c.garrisons = c.garrisons.map((g) => g.filter((u) => !gone.has(u))); // a pruned man is long dead: a garrison of none is a taken tower
+      c.held = c.held.map((u) => (u && gone.has(u) ? null : u));
+    }
   }
 }

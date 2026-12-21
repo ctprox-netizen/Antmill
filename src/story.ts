@@ -8,7 +8,7 @@ export interface Scene { img: string; text: string }
 // The chapter-3 stories: 백십자, 황금사자, 푸른늑대.
 export const STORIES: Record<Realm | 'lion' | 'wolf' | 'crown' | 'clash', Scene[]> = {
   clash: [ // 4장 3번 노드: the ridge before the gate
-    { img: 'crown-clash.webp', text: '왕도로 오르는 긴 능선 위에서 연합군과 검은왕관이 맞붙었다.\n그 난전을 뚫고 성문까지 가야 한다.' },
+    { img: 'crown-clash.webp', text: '왕도를 가로막은 검은왕관의 성벽 앞에서 연합군이 공성을 시작했다.\n망루를 빼앗고 충차를 지켜 성문을 부숴야 한다.' },
   ],
   dead: [
     { img: 'dead-1.webp', text: '왕국은 긴 전쟁 끝에 무너졌다.\n왕의 깃발은 떨어졌고, 병사들은 뿔뿔이 흩어졌다.' },

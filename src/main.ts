@@ -1673,7 +1673,7 @@ function drawMap() {
   $('map').dataset.chapter = String(r.chapter); // 4장: its own chart of the coast
   $('dev-chapters').hidden = !army.developerMode;
   $('map').classList.toggle('developer-map', !!army.developerMode);
-  $('map-title').innerHTML = `<b>제 ${r.chapter}장 · ${r.chapter === 1 ? CHAPTER_NAMES[0] : r.chapter === 4 ? `검은왕관 · ${r.rows[Math.max(0, r.row)]?.[0]?.clash ? '능선 대회전' : '해안 관문'}` : REALMS[realm].name}</b>`;
+  $('map-title').innerHTML = `<b>제 ${r.chapter}장 · ${r.chapter === 1 ? CHAPTER_NAMES[0] : r.chapter === 4 ? `검은왕관 · ${r.rows[Math.max(0, r.row)]?.[0]?.clash ? '성벽 공성전' : '해안 관문'}` : REALMS[realm].name}</b>`;
   // the chapter's ribbon shows once, the first time its chart opens, then fades away
   if (announced !== r.chapter && !holdRibbon) announceChapter(); // a redraw while it plays leaves it playing
   $('map-stats').innerHTML = purse();
@@ -1747,7 +1747,7 @@ function drawMap() {
     if (current) g.classList.add('here');
     if (!dev && (ri < r.row || (ri === r.row && i !== r.col))) g.classList.add('past');
     if (ri < r.row && r.trail[ri] === i) g.classList.add('been');
-    const name = p.coastAssault ? '해안 관문 돌파' : p.clash ? '능선 대회전' : p.stub ? '준비 중인 전장' : !practiceStage && r.row < 0 && ri === 0 ? `${fieldName(p.field!)} ${inlandRealm(realmOf(r))?'진입로':'상륙지'}` : p.type === 'village' ? `${ORIGINS[p.origin!].name} 마을` : p.type === 'boss' ? `${bossName()} · ${fieldName(p.field!)}`
+    const name = p.coastAssault ? '해안 관문 돌파' : p.clash ? '성벽 공성전' : p.stub ? '준비 중인 전장' : !practiceStage && r.row < 0 && ri === 0 ? `${fieldName(p.field!)} ${inlandRealm(realmOf(r))?'진입로':'상륙지'}` : p.type === 'village' ? `${ORIGINS[p.origin!].name} 마을` : p.type === 'boss' ? `${bossName()} · ${fieldName(p.field!)}`
       : p.type === 'elite' ? `정예 · ${eliteName(p.elite!)}` : p.type === 'camp' ? '야영지' : p.goal ? goalName(p.goal) : p.mode ? `${MODES[p.mode].name} · ${fieldName(p.field!)}`
       : p.event === 'merchant' ? '행상인' : p.event === 'ruins' ? '버려진 진지' : p.type === 'event' ? '갈림길' : fieldName(p.field!);
     const firstLanding = !practiceStage && r.row < 0 && ri === 0;
@@ -2818,7 +2818,7 @@ function renderSetup() {
   const mode = here()?.mode;
   const warn = boss ? `${bossName()}이 온다` : elite ? '정예' : goal ? `${GOALS[goal].icon} ${goalName(goal)}` : mode ? `${MODES[mode].icon} ${MODES[mode].name}` : '';
   $('setup-title').innerHTML = beforeBattle
-    ? here()?.coastAssault ? '<span class="plaque">4장 · 해안 관문 돌파</span><small class="note">두 방어선을 돌파하고 고지 거점을 3초간 점령</small>' : here()?.clash ? '<span class="plaque">4장 · 능선 대회전</span><small class="note">연합군과 검은왕관이 맞붙은 능선을 따라 성문까지 돌파. 도중에 적 진지 2곳. 기사단장을 쓰러뜨리고 군기를 3초간 점령</small>' : `<span class="plaque">${army.island}번째 섬 · ${fieldName(here()!.field!)}</span>${warn ? `<span class="isle-tag">${warn}</span>` : ''}<small class="note">${mode && !goal && !boss && !elite ? MODES[mode].note : FIELDS[here()!.field!].note}</small>`
+    ? here()?.coastAssault ? '<span class="plaque">4장 · 해안 관문 돌파</span><small class="note">두 방어선을 돌파하고 고지 거점을 3초간 점령</small>' : here()?.clash ? '<span class="plaque">4장 · 공성전</span><small class="note">검은왕관이 지키는 성벽을 연합군과 함께 공략. 사다리로 망루 2곳을 점령하고 충차를 호위해 성문을 부순 뒤, 기사단장을 쓰러뜨리고 군기를 3초간 점령</small>' : `<span class="plaque">${army.island}번째 섬 · ${fieldName(here()!.field!)}</span>${warn ? `<span class="isle-tag">${warn}</span>` : ''}<small class="note">${mode && !goal && !boss && !elite ? MODES[mode].note : FIELDS[here()!.field!].note}</small>`
     : `<span class="plaque">부대</span><small class="note">평판 ${PEOPLES.map((o) => `${people(o)} ${REP.names[rankOf(army, o)]}`).join(' · ')}</small>`;
   $('gold').innerHTML = purse();
   $('start').hidden = !beforeBattle;
@@ -3099,7 +3099,7 @@ function updateHud() {
   { // 목표·전투 유형: its picture before the line, the old leading symbol dropped from the text
     const art = testing || tutorial ? '' : b.goal ? goalArt(b.goal) : b.mode ? modeArt(b.mode) : '';
     const state = b.goal ? goalState(b).text : b.mode ? modeState(b).text : '';
-    const line = coast ? `해안 관문 · 거점 점령 ${b.flag!.held.toFixed(1)}/${CHAPTER4_COAST_RULES.captureSeconds}초` : clash ? (clash.commander.fallen ? `능선 대회전 · 성문 군기 점령 ${b.flag!.held.toFixed(1)}/3초` : b.clash!.out ? `능선 대회전 · ${COMMANDER_NAME} 출진!` : `능선 대회전 · 성문까지 ${Math.max(0, Math.round(100 - armyAlong(clash) / clash.map.length * 100))}% · 적 진지 ${b.clash!.outposts?.filter((o) => o.taken).length ?? 0}/${b.clash!.outposts?.length ?? 0} 함락`) : testing ? '모의 전투' : tutorial ? '튜토리얼' : `${army.island}번째 섬 · ${state ? state.replace(/^\S+\s/, '') : b.island.bossLair ? REALMS[b.realm].lair : fieldName(b.island.field)}`;
+    const line = coast ? `해안 관문 · 거점 점령 ${b.flag!.held.toFixed(1)}/${CHAPTER4_COAST_RULES.captureSeconds}초` : clash ? (clash.commander.fallen ? `공성전 · 성문 군기 점령 ${b.flag!.held.toFixed(1)}/3초` : b.clash!.out ? `공성전 · ${COMMANDER_NAME} 출진!` : b.clash!.breached ? `공성전 · 성문 돌파! 안뜰의 ${COMMANDER_NAME}에게` : `공성전 · 성문 ${Math.round((b.clash!.gateHp ?? 0) / (b.clash!.gateMax ?? 1) * 100)}% · 망루 ${b.clash!.outposts?.filter((o) => o.taken).length ?? 0}/${b.clash!.outposts?.length ?? 0} 함락`) : testing ? '모의 전투' : tutorial ? '튜토리얼' : `${army.island}번째 섬 · ${state ? state.replace(/^\S+\s/, '') : b.island.bossLair ? REALMS[b.realm].lair : fieldName(b.island.field)}`;
     const head = $('isle').querySelector('b')!;
     let pic = head.querySelector<HTMLImageElement>('img.isle-pic'), words = head.querySelector<HTMLElement>('span.isle-text');
     if (!words) { pic = el('img', { className: 'isle-pic', alt: '' }) as HTMLImageElement; words = el('span', { className: 'isle-text' }); head.replaceChildren(pic, words); }
@@ -3654,7 +3654,7 @@ function finish(won: boolean) {
         prize('xp', PRIZE_ART.xp, `+${[...res.xp.values()].reduce((a, b) => a + b, 0)}`, '획득 경험치')),
       ...gainStrip(rep, fresh),
       el('div', { className: 'scroll' },
-        ...(completedPlace?.coastAssault ? [el('div',{className:'run-clear-message'},el('b',{},'해안 관문을 돌파했습니다.'),el('p',{},'2번 노드는 준비 중입니다. 지도에서 능선 대회전으로 이동하세요.'))] : []),
+        ...(completedPlace?.coastAssault ? [el('div',{className:'run-clear-message'},el('b',{},'해안 관문을 돌파했습니다.'),el('p',{},'2번 노드는 준비 중입니다. 지도에서 성벽 공성전으로 이동하세요.'))] : []),
         ...(completedPlace?.clash ? [el('div',{className:'run-clear-message'},el('b',{},'왕도 성문을 돌파했습니다.'),el('p',{},'다음 전장은 추후 업데이트됩니다. 원정은 저장됩니다.'))] : []),
         ...(army.route.chapter === 3 && completedPlace?.type === 'boss' ? [el('div', { className: 'run-clear-message' }, el('b', {}, '제3장을 돌파했습니다.'), el('p', {}, '검은왕관의 해안으로 이동합니다.'))] : []),
         ...(done ? [line('up', `섬 ${army.island - 1}곳 · 장수 ${army.heroes.length}명 · 병사 ${army.soldiers.length}명`)] : []),
@@ -4481,7 +4481,8 @@ function frame(now: number) {
     if (collectPerf) simMs = performance.now() - simStart;
     if (scale > 0) sfx.hooves(battle); // riders on the move: their hoofbeats
     for (const e of battle.events) {
-      if (e.type === 'outpost') { const o = battle.clash?.outposts; toast(`적 진지 함락! (${o?.filter((x) => x.taken).length ?? 0}/${o?.length ?? 0})`); }
+      if (e.type === 'outpost') { const o = battle.clash?.outposts; toast(`망루 함락! (${o?.filter((x) => x.taken).length ?? 0}/${o?.length ?? 0}) 그쪽 성벽의 사격이 멈춥니다`); }
+      if (e.type === 'gate' && e.broken) toast('성문 돌파! 안뜰로 진격하세요');
       if (e.type === 'fog') toast(battle.boss && e.last ? `${bossName()} 출현` : `${realmNow().foe} 출현`);
       sfx.event(e, battle);
       if (e.type === 'relic') relicAtWork(e.relic);

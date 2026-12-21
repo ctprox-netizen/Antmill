@@ -1375,13 +1375,24 @@ export const CLASH = {
   peoplePower: { coast: 1.11, mountain: 0.92, forest: 0.96 } as Record<string, number>, // the coalition's strength by its people, so each holds about as well
   legionKinds: ['swordsman', 'spearman', 'swordsman', 'crossbow', 'spearman', 'guardsman'] as UnitKind[],
   foeKinds: ['crownShield', 'crownPike', 'crownMace', 'crownShield', 'crownHeavy', 'crownPike', 'crownMace', 'crownShield', 'crownCrossbow'] as UnitKind[], // few shooters: one in nine
-  outposts: [0.32, 0.62], // the Crown's two small camps on the crest, how far up the ridge (share of its length)
-  garrison: ['crownHeavy', 'crownShield', 'crownPike', 'crownShield', 'crownCrossbow', 'crownMace'] as UnitKind[],
-  fromCamp: 0.18, // the share of the Crown's arrivals each standing camp sends out
-  sight: 7, // how near a foe must be before a fighter of either host turns on it; otherwise it presses on across the ridge
+  // 공성: a stone curtain wall across the ridge, its gate on the road, a tower at either hand; the Crown holds it
+  wallAt: 0.6, // how far up the ridge the wall stands (share of its length)
+  towerOff: 7.5, // how far out from the gate each tower stands, across the ridge (world units)
+  towerKinds: ['crownHeavy', 'crownShield', 'crownCrossbow', 'crownPike', 'crownCrossbow'] as UnitKind[], // each tower's garrison
+  wallKind: 'crownCrossbow' as UnitKind, // one on every stretch of the wall's walk facing out
+  yardKinds: ['crownShield', 'crownHeavy', 'crownPike', 'crownShield', 'crownMace', 'crownHeavy', 'crownPike', 'crownShield'] as UnitKind[], // in the yard behind the gate
+  refill: 6, // on average, seconds between one of the Crown's coming out of the castle to fill an empty post, while a tower stands
+  wallCover: 0.5, // arrows at a man on the wall's walk do this share
+  legionWallDrain: 0.4, // a coalition man who gets up on the wall is thrown down: this share of his life a second
+  ramEvery: 38, ramFirst: 6, // seconds between the coalition's rams, and before the first
+  ramCrew: 4, ramSpeed: 0.75, // its crew, and its pace with all of them at it (world units a second)
+  ramCover: 0.4, // arrows at a crewman with two of the army close by do this share
+  gateHp: 36, // seconds of a full crew's ramming to break the gate
+  gateMend: 0.3, // while a tower stands, the gate is shored up again this fast (gate seconds a second) when no ram is at it
+  towerEvery: 2, towerReach: 18, towerBolt: 46, // each standing tower's great crossbow: a bolt this often at a ram's crewman this near, this heavy
+  sight: 7, // how near a foe must be before a coalition man (or one of the Crown's loose after the gate is down) turns on it
   mistWalk: 7, // how far out in the mist each arrival starts walking in from (world units)
   preseed: 10, // fighters of each host already at it on the ridge when the army comes up
-  marchSafe: 26, // while the army marches in, the Crown comes in no nearer its end of the ridge than this (world units along)
   rouseNear: 14, // the commander rides out from the gate when one of the army comes this near the banner
   commanderPower: 4.2, guards: 4,
   banner: 3, // seconds on the gate's banner (commander down) to win
