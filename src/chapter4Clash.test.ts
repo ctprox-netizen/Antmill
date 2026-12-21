@@ -102,13 +102,23 @@ test('the prisoners called on the ridge come up just behind the army, not back a
   const along=(u:{x:number;z:number})=>(u.x-m.from.x)*m.dir.x+(u.z-m.from.z)*m.dir.z;
   for(const u of b.units.filter(u=>u.prisoner)){ assert.ok(along(u)>28&&along(u)<38,`at ${along(u).toFixed(1)}`); assert.ok(!tileAt(b,u.x,u.z)!.wall); }
 });
-test('a run saved with the coast alone has the road on added, keeping what it did',()=>{
-  const r=makeRoute(1,4); r.rows=[r.rows[0]]; r.rows[0][0].next=[]; r.rows[0][0].cleared=true; r.row=0;
-  extendChapter4(r);
-  assert.equal(r.rows.length,5); assert.equal(r.rows[0][0].cleared,true); assert.deepEqual(r.rows[0][0].next,[0]);
-  assert.equal(r.rows[1][0].stub,true); assert.ok(!r.rows[1][0].locked); assert.equal(r.rows[2][0].clash,true);
-  assert.ok(r.rows[3][0].locked&&r.rows[4][0].locked); assert.deepEqual(r.rows[4][0].next,[]);
-  extendChapter4(r); assert.equal(r.rows.length,5);
-  const old=makeRoute(1,4); old.rows=old.rows.slice(0,3); old.rows[2][0].next=[]; old.rows[2][0].cleared=true;
-  extendChapter4(old); assert.equal(old.rows.length,5); assert.deepEqual(old.rows[2][0].next,[0]); assert.equal(old.rows[2][0].cleared,true);
+test('4장 road: five fights, a rest of two ways between each; older saves laid out anew, keeping what they did',()=>{
+  const r=makeRoute(1,4);
+  assert.equal(r.rows.length,9);
+  assert.ok(r.rows[0][0].coastAssault&&r.rows[2][0].convoy&&r.rows[4][0].clash&&r.rows[6][0].street);
+  assert.ok(r.rows[8][0].type==='boss'&&r.rows[8][0].locked);
+  for(const i of [1,3,5,7]) { assert.equal(r.rows[i].length,2); for(const p of r.rows[i]) assert.deepEqual(p.next,[0]); }
+  for(const i of [0,2,4,6]) assert.deepEqual(r.rows[i][0].next,[0,1]);
+  assert.deepEqual(r.rows[1].map(p=>p.type),['camp','village']); assert.equal(r.rows[3][1].event,'siegePrep'); assert.equal(r.rows[7][1].event,'royalSpy');
+  assert.ok(r.rows[3][0].equipmentWares!.length>0);
+  // the coast alone (the first 4장 saves)
+  const c=makeRoute(1,4); c.rows=[c.rows[0]]; c.rows[0][0].next=[]; c.rows[0][0].cleared=true; c.row=0;
+  extendChapter4(c); assert.equal(c.rows.length,9); assert.equal(c.rows[0][0].cleared,true); assert.equal(c.row,0);
+  extendChapter4(c); assert.equal(c.rows.length,9);
+  // the five-place road, standing at the ridge battle: now the siege, the convoy before it counted as come through
+  const o=makeRoute(1,4), stub=(locked:boolean)=>({type:'camp' as const,origin:null,field:null,stock:0,lane:1,next:[0],stub:true as const,...(locked?{locked:true as const}:{})});
+  o.rows=[[{...o.rows[0][0],next:[0],cleared:true}],[stub(false)],[{type:'battle',origin:null,field:'plain',stock:0,lane:1,next:[0],clash:true,cleared:true}],[stub(true)],[{...stub(true),next:[]}]];
+  o.row=2; o.col=0; o.trail=[0,0,0];
+  extendChapter4(o);
+  assert.equal(o.rows.length,9); assert.equal(o.row,4); assert.equal(o.trail.length,5); assert.equal(o.rows[4][0].cleared,true); assert.equal(o.rows[2][0].cleared,true); assert.equal(o.ch4?.carts,2);
 });

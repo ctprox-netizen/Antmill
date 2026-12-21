@@ -227,6 +227,7 @@ export interface Battle {
   mode?: BattleMode; // 전투 유형 of an ordinary fight
   fortThreat?: { attacker: Unit; until: number }; // recent ranged hit on the garrison
   flag?: { x: number; z: number; tile: Tile; held: number }; // 진지 돌파: the defenders' banner, and how long it has been stood on
+  street?: { bars: { x: number; z: number; hp: number; max: number; broken: boolean }[]; prison: { x: number; z: number; held: number; freed: boolean } }; // 4장 시가전: the barricades across the streets, the prison and how long it has been stood at
   clash?: { commander: number; out: boolean; gate: { x: number; z: number }; facing: number; outposts?: { x: number; z: number; taken: boolean }[]; from?: { x: number; z: number }; dir?: { x: number; z: number }; marching?: boolean; rams?: { id: number; s: number; x: number; z: number; yaw: number; wreck?: number; hitAt?: number }[]; gateHp?: number; gateMax?: number; breached?: boolean }; // 4장 능선 대회전: the commander, whether he has ridden out; the gatehouse past the field's end
   cart?: { path: { x: number; z: number }[]; i: number }; // 호송: the cart's road and the next point on it (the cart itself is b.shrine)
   props?: { x: number; z: number; r: number; kind: 'stakes' | 'corner' | 'gate' | 'post' | 'crate' | 'barrel'; turn: number }[]; // 진지 돌파: the palisade and stores round the banner (solid)
@@ -1136,7 +1137,7 @@ export function callPrisoners(b: Battle): number {
     if (t && !t.wall && !t.tree && t.h === camp.h && t.ramp < 0) { at = p; tile = t; break; }
   }
   // 4장's long fields (the landing, the ridge): the camp is left far behind, so they come up behind the army where it stands now
-  const men = b.island.coastAssault || b.island.clash ? b.units.filter((u) => u.side === 'ally' && !u.legion && !u.prisoner && alive(u) && u.rising <= 0) : [];
+  const men = b.island.coastAssault || b.island.clash || b.island.convoy || b.island.street ? b.units.filter((u) => u.side === 'ally' && !u.legion && !u.prisoner && alive(u) && u.rising <= 0) : [];
   let walkFrom: { x: number; z: number } | null = null;
   if (men.length) {
     const mx = men.reduce((a, u) => a + u.x, 0) / men.length, mz = men.reduce((a, u) => a + u.z, 0) / men.length;
@@ -3546,7 +3547,7 @@ export function hurt(b: Battle, o: Unit, dmg: number, by: Unit, ranged: boolean,
   if (ranged && !has(by, 'bodkin')) dmg *= (ot.shield ?? 1) * (o.gearShield ?? 1);
   if (ranged) o.grudge = by;
   if (ranged && o.tile.tree && by.hk !== 'kai') dmg *= BATTLE.treeCover;
-  if (ranged && o.tile.rampart && b.clash) dmg *= CLASH.wallCover; // 공성: the parapet takes most of what is shot up at the wall
+  if (ranged && o.tile.rampart && (b.clash || b.island.street)) dmg *= CLASH.wallCover; // 공성: the parapet takes most of what is shot up at the wall
   if (ranged && o.cover) dmg *= CLASH.ramCover; // 공성: a ram's crew under the army's shields // 숲의 눈 sees through
   if (ranged && o.guard && (b.mode === 'breach'||o.kind.startsWith('crown')) && o.side !== by.side) {
     const dx = by.x-o.x, dz = by.z-o.z, d = Math.hypot(dx,dz);

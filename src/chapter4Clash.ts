@@ -148,6 +148,14 @@ export interface ClashBattle {
   dead: Map<Unit, number>; // when a fighter of either host fell, to clear it away later
   ramId: number;
   bolt: number[]; // when each tower's great crossbow may loose again
+  boost: SiegeBoost;
+}
+/** What the road before brought to the siege: carts through the forest (the first rams better manned, all of them sooner),
+ *  and the engineers' one preparation (every ram an extra man and the gate mended at half the pace, or the great crossbows slower). */
+export interface SiegeBoost { carts: number; strongRams: number; extraCrew: number; mend: number; boltEvery: number; ramEvery: number }
+export function siegeBoost(marks?: { carts?: number; prep?: 0 | 1 }): SiegeBoost {
+  const carts = Math.max(0, Math.min(3, marks?.carts ?? 0));
+  return { carts, strongRams: carts, extraCrew: marks?.prep === 0 ? 1 : 0, mend: marks?.prep === 0 ? 0.5 : 1, boltEvery: marks?.prep === 1 ? 1.6 : 1, ramEvery: CLASH.ramEvery - CLASH.cartRamSooner * carts };
 }
 const encounters = new WeakMap<Battle, ClashBattle>();
 export const clashFor = (b: Battle) => encounters.get(b);
@@ -202,7 +210,8 @@ export function startClashBattle(army: Army, seed = 431): ClashBattle {
     rams: [], gateHp: CLASH.gateHp, gateMax: CLASH.gateHp, breached: false };
   const people = legionPeople(army, b.rand);
   const enc: ClashBattle = { battle: b, map, people, legionKinds: legionKindsOf(people), nextAlly: CLASH.first, nextFoe: CLASH.refill, nextRam: CLASH.ramFirst + CLASH.ramEvery, think: 0,
-    commander, guards, held, garrisons, dead: new Map(), ramId: 0, bolt: [] };
+    commander, guards, held, garrisons, dead: new Map(), ramId: 0, bolt: [], boost: siegeBoost(army.route.ch4) };
+  enc.nextRam = CLASH.ramFirst + enc.boost.ramEvery;
   encounters.set(b, enc);
   // the siege is already on when the army comes up: the coalition at the foot of the wall, and a ram on its way up the road
   for (let i = 0; i < CLASH.preseed; i++) {
@@ -280,7 +289,8 @@ function launchRam(c: ClashBattle, s = 4) {
   const b = c.battle, m = c.map, id = ++c.ramId, p = onRidge(m, s);
   b.clash!.rams!.push({ id, s, x: p.x, z: p.z, yaw: Math.atan2(U.x, U.z) });
   const melee = c.legionKinds.filter((k) => !UNITS[k].ranged);
-  for (let j = 0; j < CLASH.ramCrew; j++) {
+  const strong = c.boost.strongRams > 0 && s >= 4 ? (c.boost.strongRams--, CLASH.cartCrew) : 0; // a ram the carts brought: better made, better manned
+  for (let j = 0; j < CLASH.ramCrew + c.boost.extraCrew + strong; j++) {
     const spot = tileAt(b, p.x, p.z) ?? m.camp, u = arrive(c, spot, s < 8, melee[Math.floor(b.rand() * melee.length)] ?? c.legionKinds[0]);
     if (u) { u.crew = id; u.roam = undefined; u.hold = true; }
   }
@@ -293,7 +303,7 @@ function ramStep(c: ClashBattle, dt: number) {
     if (r.wreck !== undefined) continue;
     const crew = b.units.filter((u) => u.crew === r.id && living(u));
     if (!crew.length) { r.wreck = b.t; b.events.push({ type: 'ramDown', x: r.x, z: r.z }); continue; }
-    const ready = crew.filter((u) => u.rising <= 0), pull = ready.length / CLASH.ramCrew;
+    const ready = crew.filter((u) => u.rising <= 0), pull = Math.min(1.5, ready.length / CLASH.ramCrew);
     const ahead = st.rams!.some((o) => o !== r && o.wreck === undefined && o.s > r.s && o.s - r.s < 3.6); // no closer than its length behind another
     if (r.s < m.ramFront && !ahead) r.s = Math.min(m.ramFront, r.s + CLASH.ramSpeed * pull * dt);
     const p = onRidge(m, r.s), q = onRidge(m, Math.min(r.s + 0.5, m.length));
@@ -320,7 +330,7 @@ function ramStep(c: ClashBattle, dt: number) {
   st.rams = st.rams!.filter((r) => r.wreck === undefined || b.t - r.wreck < 6);
   // no ram at it: the gate shored up again while a tower stands
   if (!st.breached && st.outposts!.some((o) => !o.taken) && !st.rams!.some((r) => r.hitAt !== undefined && b.t - r.hitAt < 1))
-    st.gateHp = Math.min(st.gateMax!, st.gateHp! + CLASH.gateMend * dt);
+    st.gateHp = Math.min(st.gateMax!, st.gateHp! + CLASH.gateMend * c.boost.mend * dt);
   // each standing tower's great crossbow: a heavy bolt at the nearest of a ram's crew in reach, now and then
   st.outposts!.forEach((o, i) => {
     if (o.taken || b.t < (c.bolt[i] ?? 0)) return;
@@ -329,7 +339,7 @@ function ramStep(c: ClashBattle, dt: number) {
     let prey: Unit | null = null;
     for (const u of b.units) if (u.crew !== undefined && living(u) && u.rising <= 0 && dist(u, o) < CLASH.towerReach && (!prey || dist(u, o) < dist(prey, o))) prey = u;
     if (!prey) return;
-    c.bolt[i] = b.t + CLASH.towerEvery * (0.85 + 0.3 * b.rand());
+    c.bolt[i] = b.t + CLASH.towerEvery * c.boost.boltEvery * (0.85 + 0.3 * b.rand());
     b.events.push({ type: 'shoot', id: shooter.id, target: prey.id });
     hurt(b, prey, CLASH.towerBolt, shooter, true, true);
   });
@@ -392,7 +402,7 @@ export function stepClashBattle(c: ClashBattle, dt: number) {
     c.nextAlly += gap(CLASH.allyEvery);
     if (b.units.filter((u) => u.legion && living(u)).length < CLASH.allyCap) arrive(c, draw(c, c.map.allyEdge, Math.max(climbed, c.map.wallAt - 20)));
   }
-  if (b.t >= c.nextRam) { c.nextRam = b.t + CLASH.ramEvery; if (!st.breached) launchRam(c); }
+  if (b.t >= c.nextRam) { c.nextRam = b.t + c.boost.ramEvery; if (!st.breached) launchRam(c); }
   // the Crown: an empty post filled from the castle, while its tower stands (the yard's while the gate does); once the gate is
   // down, more come out of the castle into the yard, loose
   while (b.t >= c.nextFoe) {

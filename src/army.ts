@@ -294,6 +294,7 @@ export const canChoose = (army: Army, place: Place, choice: 0 | 1) =>
   && !(place.event === 'lionKnights' && choice === 0 && (army.gold < eventHirePrice(army, 'lionKnights') || !hasRoom(army)))
   && !(place.event === 'lionLevy' && choice === 0 && !hasRoom(army))
   && !(place.event === 'wolfNomads' && choice === 0 && (army.gold < eventHirePrice(army, 'wolfNomads') || !hasRoom(army)))
+  && !(place.event === 'royalSpy' && choice === 0 && army.gold < 60)
   && !(place.event === 'merchant' && (!wares(army, place)[choice] || army.gold < priceFor(army, wares(army, place)[choice])));
 
 /** A meeting on the road: one of its two choices, once. Returns what happened, for the screen. */
@@ -370,6 +371,15 @@ export function meet(army: Army, place: Place, choice: 0 | 1): string {
       army.gold -= priceFor(army, r);
       take(army, r);
       return `${RELICS[r].name} 구매`;
+    }
+    case 'siegePrep': { // 4장: what the siege gets from it (chapter4Clash reads route.ch4.prep)
+      army.route.ch4 = { ...army.route.ch4, prep: choice };
+      return choice === 0 ? '충차 보강 완료 · 공성전 충차 승무원 +1' : '망루 정찰 완료 · 공성전 큰 쇠뇌 사격이 느려짐';
+    }
+    case 'royalSpy': {
+      if (choice === 1) { for (const s of army.soldiers) s.xp += x(15); return `병사 모두 경험치 +${x(15)}`; }
+      army.gold -= 60; army.route.ch4 = { ...army.route.ch4, spy: true };
+      return '밀정 고용 · 왕궁 정보 확보';
     }
     case 'ruins': {
       if (choice === 1) return g(RELIC_DROP.ruinsGold);

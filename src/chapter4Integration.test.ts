@@ -23,11 +23,12 @@ test('chapter 3 -> 4 carries actual army, single node locks until victory, save 
  const u=c.battle.units.find(u=>u.side==='ally')!;Object.assign(u,toWorld(c.map.objective));u.tile=c.map.objective;u.hold=true;u.post=toWorld(c.map.objective);
  for(let i=0;i<80&&c.battle.phase==='fight';i++)stepCoastBattle(c,.05);
  assert.equal(c.battle.won,true);p.cleared=true;settle(a,result(c.battle),false,false);
- assert.equal(finished(a.route),false);assert.equal(campaignWon(a),false);assert.deepEqual(choices(a.route),[0]); // on past the coast: the place still to be made, then the ridge
- const stub=go(a.route,0);assert.equal(stub.stub,true);assert.deepEqual(choices(a.route),[0]);
- const ridge=go(a.route,0);assert.equal(ridge.clash,true);assert.equal(finished(a.route),false);ridge.cleared=true;assert.deepEqual(choices(a.route),[0]);assert.equal(a.route.rows[3][0].locked,true);assert.equal(a.route.rows[4][0].locked,true);
+ assert.equal(finished(a.route),false);assert.equal(campaignWon(a),false);assert.deepEqual(choices(a.route),[0,1]); // on past the coast: a rest of two ways, then the convoy
+ const rest=go(a.route,1);assert.equal(rest.type,'village');assert.deepEqual(choices(a.route),[0]);
+ const convoy=go(a.route,0);assert.equal(convoy.convoy,true);assert.deepEqual(choices(a.route),[]);convoy.cleared=true;assert.deepEqual(choices(a.route),[0,1]);
+ assert.equal(a.route.rows[8][0].locked,true);
  const mem=new Map<string,string>();const store={getItem:(k:string)=>mem.get(k)??null,setItem:(k:string,v:string)=>{mem.set(k,v);},removeItem:(k:string)=>{mem.delete(k);}};
- save(store,a,"map");const loaded=load(store,true)!;assert.equal(loaded.army.route.rows[0][0].cleared,true);assert.equal(loaded.army.route.rows.length,5);assert.equal(campaignWon(loaded.army),false);
+ save(store,a,"map");const loaded=load(store,true)!;assert.equal(loaded.army.route.rows[0][0].cleared,true);assert.equal(loaded.army.route.rows.length,9);assert.equal(campaignWon(loaded.army),false);
 });
 test('developer can jump into actual chapter 4 node without changing army',()=>{
  const a=enableDeveloperArmy(newArmy(1,['conscript'],43));const s=a.soldiers[0];developerChapter(a,4,'west');

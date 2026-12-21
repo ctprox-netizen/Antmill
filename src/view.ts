@@ -2,7 +2,7 @@
 import * as THREE from 'three';
 import { GLTFLoader, type GLTF } from 'three/addons/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
-import { BATTLE, CLASH, DIRECT_FIRE, CROSSBOW_SHOTS, GENERAL, bossKit, GOAL, MODE, PERKS, RAID, REALMS, UNITS, type Realm, type UnitKind } from './data.ts';
+import { BATTLE, CLASH, STREET, DIRECT_FIRE, CROSSBOW_SHOTS, GENERAL, bossKit, GOAL, MODE, PERKS, RAID, REALMS, UNITS, type Realm, type UnitKind } from './data.ts';
 import { Figure, setUnitModel } from './figure.ts';
 import { Flora, swaying } from './flora.ts';
 import { buildDecor, piece } from './decor.ts';
@@ -136,6 +136,7 @@ export class View {
   private fans: { mesh: THREE.Mesh; u: Battle['units'][number]; t: number; at?: boolean }[] = []; // the general's swing, marked on the ground while the axe goes up
   // health bars drawn as page elements over the canvas: crisp text at any zoom (allies; enemies get a thin line)
   private huts: THREE.Group[] = []; // 오두막, by b.huts index
+  private barricades: THREE.Group[] = []; // 시가전: each barricade's timber, hidden once it falls
   private cart: THREE.Group | null = null; // 호송: the supply cart, rolled along with b.shrine
   private cartRing: THREE.Mesh | null = null; // ...and the ground it must be stood within to roll
   private fires: { flames: THREE.Mesh[]; light: THREE.PointLight; x: number; y: number; z: number }[] = []; // 모닥불 진지
@@ -282,8 +283,8 @@ export class View {
   orbit(da: number) { this.yaw += da; this.yawTarget += da; }
   /** 4장's authored fields: the drawn ground ends in a square, so the camera never shows past it. */
   /** Half the drawn ground, less a margin for raised ground (terrain(): 96 across, the ridge's 124). */
-  private groundEdge() { return this.b?.island.clash ? 74 : 46; } // the camera's reach; the ground drawn runs well past it, since on the high ground at the near edge the view sees further down than on the flat (the sea showed in the corner)
-  private walled() { return !!(this.b?.island.coastAssault || this.b?.island.clash); }
+  private groundEdge() { return longField(this.b?.island) ? 74 : 46; } // the camera's reach; the ground drawn runs well past it, since on the high ground at the near edge the view sees further down than on the flat (the sea showed in the corner)
+  private walled() { return !!(this.b?.island.coastAssault || longField(this.b?.island)); }
   /** How far the picture reaches from its centre over the ground, along world x and z, at a zoom (the camera turned as it is). */
   private reachAt(zoom: number) {
     const across = Math.max(Math.abs(this.camera.left), Math.abs(this.camera.right)) / zoom, deep = Math.max(Math.abs(this.camera.top), Math.abs(this.camera.bottom)) / Math.sin(0.6) / zoom;
@@ -318,7 +319,7 @@ export class View {
     this.warmed = false;
     // 4장's fields run from the bottom left of the screen to the top right: the landing north from the beach, the ridge along its line
     if (b.island.coastAssault) this.yaw = this.yawTarget = Math.PI / 4;
-    else if (b.clash?.dir) { const d = b.clash.dir; this.yaw = this.yawTarget = Math.atan2(-(d.x + d.z), d.x - d.z); }
+    else if (b.clash?.dir || b.island.axis) { const d = (b.clash?.dir ?? b.island.axis)!; this.yaw = this.yawTarget = Math.atan2(-(d.x + d.z), d.x - d.z); }
     if (this.intro) { const done = this.intro.done; this.intro = null; done(); } // a new field: the old landing is over
     if (this.march) { const done = this.march.done; this.march = null; done(); }
     this.fleet = []; this.fleetT = -1; this.waterTex = this.glintTex = null; this.dist = this.distTarget = 40;
@@ -481,7 +482,7 @@ export class View {
         // clear of cliff edges all round, so nothing hangs out over a drop
         for (const [ox, oz] of [[0, 0], [0.3, 0], [-0.3, 0], [0, 0.3], [0, -0.3]]) if (onCliff(isl, x + ox, z + oz) || rampAt(isl, x + ox, z + oz) !== null || !isl.tiles.has(key(fromWorld(x + ox, z + oz)))) return null;
         const t = isl.tiles.get(key(fromWorld(x, z)));
-        if (!t || t.wall) return null;
+        if (!t || t.wall || t.rampart) return null;
         if (t.tree) { const p = propAt(t); if (Math.hypot(p.x - x, p.z - z) < 0.45) return null; }
         const y = groundAt(isl, x, z);
         return y < SEA_Y + 0.2 ? null : y;
@@ -526,6 +527,18 @@ export class View {
     });
     if (b.shrine && b.cart) {
       this.cart = cart(b.island, b.shrine, this.assets.build); this.world.add(this.cart);
+      if (b.island.convoy) { // 공성 자재 호위: the train behind the lead wagon, the ram's frame and then the ladders (the last lost first)
+        const ram = ramModel(); ram.scale.setScalar(0.62); ram.position.set(0, 0, -2.3); this.cart.add(ram);
+        const ladders = new THREE.Group(), wood = new THREE.MeshLambertMaterial({ color: '#7a5634' }), dark = new THREE.MeshLambertMaterial({ color: '#4a3220' });
+        const bed = new THREE.Mesh(new THREE.BoxGeometry(0.9, 0.1, 1.9), dark); bed.position.y = 0.36; ladders.add(bed);
+        for (const x of [-0.5, 0.5]) for (const z of [-0.65, 0.65]) { const w = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.24, 0.1, 10), dark); w.rotation.z = Math.PI / 2; w.position.set(x, 0.24, z); ladders.add(w); }
+        for (const [y, x] of [[0.5, -0.18], [0.5, 0.18], [0.62, 0]]) {
+          for (const side of [-0.17, 0.17]) { const rail = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.05, 2.6), wood); rail.position.set(x + side, y, 0); ladders.add(rail); }
+          for (let k = -4; k <= 4; k++) { const rung = new THREE.Mesh(new THREE.BoxGeometry(0.34, 0.035, 0.04), wood); rung.position.set(x, y, k * 0.3); ladders.add(rung); }
+        }
+        ladders.position.z = -4.6; ladders.traverse((o) => { o.castShadow = true; }); this.cart.add(ladders);
+        this.cart.userData.train = [ram, ladders];
+      }
       this.cartRing = new THREE.Mesh(new THREE.RingGeometry(MODE.cartNear - 0.07, MODE.cartNear, 48).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: GOLD, transparent: true, opacity: 0.45, depthWrite: false }));
       this.cartRing.userData.noMirror = true;
       this.world.add(this.cartRing);
@@ -570,7 +583,7 @@ export class View {
     this.ships = [];
     if (b.island.continental) {
       // Soft banks of ground mist hide the outer entry ranks, while the battlefield remains dry land.
-      if (b.mode !== 'breach' && b.realm !== 'white' && b.realm !== 'lion' && !b.island.coastAssault) { // 3장: 백십자 and 황금사자 march in in plain sight; the steppe comes out of its own dust
+      if (b.mode !== 'breach' && b.realm !== 'white' && b.realm !== 'lion' && !b.island.coastAssault && !b.island.convoy && !b.island.street) { // 3장: 백십자 and 황금사자 march in in plain sight; the steppe comes out of its own dust
         const canvas = document.createElement('canvas'); canvas.width=canvas.height=128;
         const ctx=canvas.getContext('2d');
         if (ctx) {
@@ -594,6 +607,12 @@ export class View {
       }
       if (b.clash) this.world.add(castleGate(b.island, b.clash.gate, b.clash.facing)); // 능선 대회전: the capital's gate at the ridge's top
       if (b.clash) { const w = siegeWorks(b.island, b.clash.dir ?? { x: 1, z: 0 }); this.world.add(w.group); this.siege = { doors: w.doors, rubble: w.rubble, gate: w.gate }; this.rams.clear(); } // 공성: the curtain wall, its towers, gate and ladders
+      if (b.island.street && b.island.gate && b.island.axis) { // 시가전: the town's houses (and the prison), the barricades across it, the palace gate at the end
+        const ax = b.island.axis;
+        this.world.add(castleGate(b.island, b.island.gate, Math.atan2(-ax.x, -ax.z)));
+        const w = siegeWorks(b.island, ax, true); this.world.add(w.group); this.siege = { doors: [], rubble: w.rubble, gate: null };
+        this.barricades = barricadeWorks(b.island); for (const g of this.barricades) this.world.add(g);
+      } else this.barricades = [];
       this.campBanners = (b.clash?.outposts ?? []).map((o) => { const g = banner(b.island, o, b.realm); g.scale.setScalar(TILE * 1.3); g.visible = !o.taken; this.world.add(g); return g; }); // and the Crown's small camps short of it
       if (!b.island.coastAssault) return; // no ships, sea or water reflection on inland battlefields
     }
@@ -1042,6 +1061,7 @@ diffuseColor *= texture2D(map, wuv);
       // the wheels turn as far as the cart has rolled
       if (ud.wheels && moved > 0) for (const w of ud.wheels.list) w.rotation.x += moved / ud.wheels.radius;
       this.cart.visible = sh.hp > 0;
+      if (ud.train) { const left = Math.ceil((sh.hp / sh.max) * 3 - 1e-6); (ud.train as THREE.Object3D[]).forEach((o, i) => (o.visible = left >= i + 2)); } // 호위: a cart lost, the rearmost gone
       if (this.cartRing) {
         this.cartRing.position.set(sh.x, groundAt(b.island, sh.x, sh.z) + 0.05, sh.z);
         this.cartRing.visible = sh.hp > 0 && b.cart.i < b.cart.path.length && b.phase === 'fight';
@@ -1407,6 +1427,11 @@ diffuseColor *= texture2D(map, wuv);
     if (sh) tag('shrine', 'hero shrine', sh.x, groundAt(b.island, sh.x, sh.z) + 2.1, sh.z, sh.hp, sh.max, b.mode === 'escort' ? '수레' : REALMS[b.realm].goals?.hold?.count ?? '성당');
     // 오두막: the homes to keep, always marked with a name and their health while they stand
     b.huts?.forEach((h, i) => { if (h.hp > 0) tag(`hut${i}`, 'hut', h.x, groundAt(b.island, h.x, h.z) + 1.5, h.z, h.hp, h.max, '민가'); });
+    if (b.street) { // 시가전: the barricade in the way, and the prison door till it is opened
+      const k = b.street.bars.findIndex((x) => !x.broken);
+      if (k >= 0) { const x = b.street.bars[k]; tag(`bar${k}`, 'hero shrine', x.x, groundAt(b.island, x.x, x.z) + 2.4, x.z, x.hp, x.max, '바리케이드'); }
+      const pr = b.street.prison; if (!pr.freed) tag('prison', 'hut', pr.x, groundAt(b.island, pr.x, pr.z) + 2.6, pr.z, pr.held, STREET.freeTime, '감옥');
+    }
     if (b.clash && !b.clash.breached && this.siege?.gate) { const g = this.siege.gate; tag('siegeGate', 'hero shrine', g.x, g.y + 3.1, g.z, b.clash.gateHp ?? 0, b.clash.gateMax ?? 1, '성문'); } // 공성: the gate's strength
     for (const r of b.clash?.rams ?? []) if (r.wreck === undefined) { const n = b.units.filter((u) => u.crew === r.id && !u.fallen).length; tag(`ram${r.id}`, 'hut', r.x, groundAt(b.island, r.x, r.z) + 1.9, r.z, n, CLASH.ramCrew, '충차'); }
     for (const v of this.units.values()) {
@@ -1701,7 +1726,7 @@ diffuseColor *= texture2D(map, wuv);
 
   /** Where the foes still to come will rise or land: a small red mark on each spot, held to the screen's edge (pointing) when it is out of view. */
   private spawnMarks(b: Battle, r: DOMRect, seen: Set<string>, warned: number) {
-    if (b.phase !== 'fight' || b.hunt || b.wave >= b.waves.length || b.island.coastAssault || b.island.clash) return; // 4장's fields bring their foes their own way
+    if (b.phase !== 'fight' || b.hunt || b.wave >= b.waves.length || b.island.coastAssault || longField(b.island)) return; // 4장's fields bring their foes their own way
     const left = new Set<number>();
     for (let w = b.wave; w < b.waves.length; w++) for (const i of wavePoints(b, w)) left.add(i);
     for (const i of left) {
@@ -1998,6 +2023,7 @@ diffuseColor *= texture2D(map, wuv);
       case 'gate': { // 공성: a ram's blow on the gate; or the gate gives way
         const y = groundAt(b.island, e.x, e.z);
         if (e.broken) {
+          if (b.street) b.street.bars.forEach((x, i) => { if (x.broken && this.barricades[i]) this.barricades[i].visible = false; }); // 시가전: a barricade down
           for (const d of this.siege?.doors ?? []) d.visible = false;
           if (this.siege) this.siege.rubble.visible = true;
           this.burst(new THREE.Vector3(e.x, y + 1, e.z), '#8a7e6a', 34, 3.2, null, 0.12, 1.4, y);
@@ -2666,9 +2692,9 @@ function fortProp(island: Island, o: { x: number; z: number; kind: 'stakes' | 'c
 /** 4장 공성: the curtain wall across the ridge as the battle has it in its tiles: a stone course under every tile of the wall's
  *  walk (its towers paler) with a parapet of merlons along its open edges, the gate shut between two piers, and a scaling ladder
  *  up each tower from outside. `dir` is the ridge's direction (the wall runs across it). */
-function siegeWorks(island: Island, dir: { x: number; z: number }) {
+function siegeWorks(island: Island, dir: { x: number; z: number }, town = false) {
   const group = new THREE.Group(); group.userData.noMirror = true;
-  const stone = new THREE.MeshLambertMaterial({ color: '#7f7a70' }), tower = new THREE.MeshLambertMaterial({ color: '#958f83' }), wood = new THREE.MeshLambertMaterial({ color: '#5b3e27' }), iron = new THREE.MeshLambertMaterial({ color: '#2b2a29' });
+  const stone = new THREE.MeshLambertMaterial({ color: town ? '#b9a78a' : '#7f7a70' }), tower = new THREE.MeshLambertMaterial({ color: town ? '#5f5a55' : '#958f83' }), wood = new THREE.MeshLambertMaterial({ color: '#5b3e27' }), iron = new THREE.MeshLambertMaterial({ color: '#2b2a29' });
   const nb = DIRS.map((d) => toWorld(d)), corner = Math.atan2(nb[0].x, nb[0].z) + Math.PI / 6;
   const at = (t: { q: number; r: number }) => island.tiles.get(key(t));
   const walk = [...island.tiles.values()].filter((t) => t.rampart);
@@ -2680,15 +2706,27 @@ function siegeWorks(island: Island, dir: { x: number; z: number }) {
     list.forEach((t, i) => {
       const c = toWorld(t), top = groundAt(island, c.x, c.z) + 0.03;
       const low = Math.min(...nb.map((d) => groundAt(island, c.x + d.x * 0.62, c.z + d.z * 0.62))) - 0.4;
-      m4.compose(new THREE.Vector3(c.x, low, c.z), q.setFromAxisAngle(up, corner), new THREE.Vector3(1, Math.max(0.1, top - low), 1)); mesh.setMatrixAt(i, m4);
+      const wide = town ? 1.34 : 1; // 시가전: a house a little wider than its spot, over the slope the ground makes down to the street
+      m4.compose(new THREE.Vector3(c.x, low, c.z), q.setFromAxisAngle(up, corner), new THREE.Vector3(wide, Math.max(0.1, top - low), wide)); mesh.setMatrixAt(i, m4);
     });
     mesh.castShadow = mesh.receiveShadow = true; group.add(mesh);
+    if (town) { // its flat roof of red tiles, and a dark timber band under the eaves
+      const roof = new THREE.InstancedMesh(prism, new THREE.MeshLambertMaterial({ color: mat === tower ? '#3f3b38' : '#a4583c' }), list.length);
+      const band = new THREE.InstancedMesh(prism, new THREE.MeshLambertMaterial({ color: '#5a3f2a' }), list.length);
+      list.forEach((t, i) => {
+        const c = toWorld(t), top = groundAt(island, c.x, c.z) + 0.03;
+        m4.compose(new THREE.Vector3(c.x, top - 0.02, c.z), q.setFromAxisAngle(up, corner), new THREE.Vector3(1.36, 0.06, 1.36)); roof.setMatrixAt(i, m4);
+        m4.compose(new THREE.Vector3(c.x, top - 0.42, c.z), q.setFromAxisAngle(up, corner), new THREE.Vector3(1.35, 0.12, 1.35)); band.setMatrixAt(i, m4);
+      });
+      roof.receiveShadow = true; band.castShadow = true; group.add(roof, band);
+    }
   };
   course(walk.filter((t) => !t.tower), stone); course(walk.filter((t) => t.tower), tower);
   // the parapet: two merlons on every edge of the walk that gives onto open ground; a tower's taller
   const spots: { x: number; y: number; z: number; yaw: number; h: number }[] = [];
   for (const t of walk) {
     const c = toWorld(t), top = groundAt(island, c.x, c.z);
+    if (town && !t.tower) continue; // 시가전: no battlements on houses (the prison keeps its own)
     nb.forEach((d, k) => {
       const o = at({ q: t.q + DIRS[k].q, r: t.r + DIRS[k].r });
       if (o?.rampart || o?.gate) return;
@@ -2731,6 +2769,23 @@ function siegeWorks(island: Island, dir: { x: number; z: number }) {
     group.add(g);
   }
   return { group, doors, rubble, gate };
+}
+
+/** 4장 시가전: each barricade drawn on its spots: crates, an overturned cart's planks and sharpened stakes leaning toward the gate end. */
+function barricadeWorks(island: Island): THREE.Group[] {
+  const groups: THREE.Group[] = [], wood = new THREE.MeshLambertMaterial({ color: '#6e4b2c' }), dark = new THREE.MeshLambertMaterial({ color: '#4a3220' }), pale = new THREE.MeshLambertMaterial({ color: '#8b6a44' });
+  const ax = island.axis ?? { x: 1, z: 0 }, yaw = Math.atan2(ax.x, ax.z);
+  for (const t of island.tiles.values()) {
+    if (t.barricade === undefined) continue;
+    const g = (groups[t.barricade] ??= Object.assign(new THREE.Group(), { userData: { noMirror: true } }));
+    const c = toWorld(t), y = groundAt(island, c.x, c.z), seed = Math.abs(t.q * 31 + t.r * 17);
+    const add = (geo: THREE.BufferGeometry, m: THREE.Material, x: number, yy: number, z: number, ry: number, rx = 0) => { const o = new THREE.Mesh(geo, m); o.position.set(c.x + x, y + yy, c.z + z); o.rotation.set(rx, ry, 0); o.castShadow = o.receiveShadow = true; g.add(o); };
+    add(new THREE.BoxGeometry(0.8, 0.7, 0.8), seed % 2 ? wood : pale, -0.3, 0.35, 0.2, yaw + seed * 0.3);
+    add(new THREE.BoxGeometry(0.6, 0.55, 0.6), dark, 0.35, 0.28, -0.25, yaw - seed * 0.2);
+    add(new THREE.BoxGeometry(1.7, 0.12, 0.5), wood, 0, 0.95, 0, yaw + Math.PI / 2 + (seed % 3 - 1) * 0.3, 0.25);
+    for (let k = -1; k <= 1; k++) add(new THREE.CylinderGeometry(0.03, 0.07, 1.3, 5), pale, -Math.sin(yaw) * 0 + Math.cos(yaw) * k * 0.45 - ax.x * 0.5, 0.5, -Math.sin(yaw) * k * 0.45 - ax.z * 0.5, 0, -0.7);
+  }
+  return groups.filter(Boolean);
 }
 
 /** 4장 공성: the coalition's ram: a roofed timber frame on four wheels, the iron-headed log slung under it (child 0, swung at the gate). */
@@ -2919,7 +2974,7 @@ function groundPic(name: GroundPic) {
 
 function terrain(island: Island, realm: Realm = 'dead', preview = false) {
   const cold = realm === 'north';
-  const size = island.clash ? 168 : island.coastAssault ? 110 : island.continental ? 96 : 34 * TILE, seg = preview ? 96 : island.clash ? 540 : island.coastAssault ? 366 : island.continental ? 320 : Math.round(170 * TILE); // 능선 대회전: a wider field, more ground round it
+  const size = longField(island) ? 168 : island.coastAssault ? 110 : island.continental ? 96 : 34 * TILE, seg = preview ? 96 : longField(island) ? 540 : island.coastAssault ? 366 : island.continental ? 320 : Math.round(170 * TILE); // 능선 대회전: a wider field, more ground round it
   const geo = new THREE.PlaneGeometry(size, size, seg, seg).rotateX(-Math.PI / 2);
   const pos = geo.attributes.position;
   for (let i = 0; i < pos.count; i++) {
@@ -3041,7 +3096,7 @@ diffuseColor.rgb *= mix(vec3(1.0), painted, groundOn);`);
   }
   if (island.continental && !preview) {
     const mist = new Float32Array(pos.count);
-    for (let i = 0; i < pos.count; i++) mist[i] = island.coastAssault ? coastMist(pos.getX(i), pos.getZ(i)) : island.clash ? clashMist(pos.getX(i), pos.getZ(i), island.gate) : continentalMist(pos.getX(i), pos.getZ(i));
+    for (let i = 0; i < pos.count; i++) mist[i] = island.coastAssault ? coastMist(pos.getX(i), pos.getZ(i)) : longField(island) ? clashMist(pos.getX(i), pos.getZ(i), island.gate) : continentalMist(pos.getX(i), pos.getZ(i));
     geo.setAttribute('boundaryMist', new THREE.BufferAttribute(mist, 1));
     const terrainShader = mat.onBeforeCompile;
     mat.onBeforeCompile = (sh, renderer) => {
@@ -3065,6 +3120,9 @@ function seaOut(boat: { from: number }, k: number) { return boat.from * (1 - k) 
 
 /** 4장 상륙지: the land past the field fades into mist behind the keep and along the flanks; the sea side stays clear. */
 /** 능선 대회전: mist past the field's own rounded outline, kept off the forecourt and the gatehouse at the ridge's top. */
+/** 4장's long fields (the forest valley, the ridge, the streets): one outline, one reach for the camera. */
+const longField = (island?: Island) => !!(island?.clash || island?.convoy || island?.street);
+
 function clashMist(x: number, z: number, gate?: { x: number; z: number }) {
   const r = z / (TILE * Math.sqrt(3)), c = x / (TILE * 2);
   const e = Math.pow((c / 17) ** 4 + (r / 9.4) ** 4, 0.25); // as chapter4Clash's outline (W, H)
