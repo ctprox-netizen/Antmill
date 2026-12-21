@@ -22,7 +22,7 @@ import { COMMON_HEROES, HERO_DEFS, MERIT, heroDef, heroLook, lookColor, type Her
 import { EQUIPMENT, EQUIPMENT_LIST, EQUIPMENT_TIER_NAME, equipmentTierForRow, type EquipmentStats, type EquipmentId } from './equipment.ts';
 import { ICONS, PRIZE_ART, icon, iconAt, type IconName } from './icons.ts';
 import { rng } from './hex.ts';
-import { skillsOf, SKILL_INFO, SKILL_LIST, type SkillKey } from './skills.ts';
+import { skillsOf, skillValue, SKILL_INFO, SKILL_LIST, SKILL_RANGE, type SkillKey } from './skills.ts';
 import { soldierMods, shownTraits } from './traits.ts';
 import { TRAIT, TRAITS, WOUNDS, type TraitId, type WoundId } from './data.ts';
 import { choices, commit, finished, go, unchoose, developerJump, drawRealm, hostStage, isCombatPlace, realmOf, routeStage, type Place } from './route.ts';
@@ -816,7 +816,7 @@ function warmCodex(first?: string) {
 }
 let codexFirst: string | undefined;
 setTimeout(() => warmCodex(), 4000);
-$('codex-close').onclick = () => show('title');
+$('codex-close').onclick = () => { document.querySelector('.holder-pop')?.remove(); show('title'); };
 // 패치 노트: a tab for each day (newest first); a day's tab holds every version shipped that day
 const noteDay = (d: string) => { const [, m, day] = d.split('-').map(Number); return `${m}월 ${day}일`; };
 function showNotesDay(d: string) {
@@ -942,6 +942,7 @@ window.addEventListener('resize', () => requestAnimationFrame(fitCodexTree));
 /** 아군·적군 병종: the peoples (or hosts) unfold under the tab itself; the same tab again, or another, folds them. */
 let codexFold = true;
 function renderCodex() {
+  document.querySelector('.holder-pop')?.remove(); $('codex-body').onscroll = null;
   const fold = el('div', { className: 'codex-fold' });
   $('codex-tabs').replaceChildren(...([['units', '아군 병종'], ['foes', '적군 병종'], ['heroes', '장수'], ['skills', '특수 기술'], ['traits', '기질'], ['relics', '유물'], ['equipment', '장비']] as const).flatMap(([t, name]) => {
     const tab = el('button', { onpointerenter: () => warmCodex(t === 'foes' ? `r:${foeRealm}` : t === 'heroes' ? 'heroes' : t === 'units' ? `o:${treeOrigin}` : undefined), className: `${t === codexTab ? 'on' : ''}${(t === 'units' || t === 'foes') ? ` has-fold${t === codexTab && codexFold ? ' open' : ''}` : ''}`, onclick: () => { codexFold = t === codexTab ? !codexFold : true; codexTab = t; renderCodex(); } }, name);
@@ -962,24 +963,34 @@ function renderCodex() {
     $('codex-body').replaceChildren(el('div', { className: 'tree' }, treeOf(treeOrigin, true)));
     fitCodexTree(); requestAnimationFrame(fitCodexTree); // at once (no frame drawn at the wrong size), and again once shown
   } else if (codexTab === 'skills') {
-    // every 특수 기술: what it does, and which kinds have it (allies by name, foes in a short list)
+    // every 특수 기술: what it does, the range of its numbers, and a button that shows who has it
     $('codex-body').className = 'codex skill-book';
     const kinds = Object.keys(UNITS) as UnitKind[];
     const holders = (key: SkillKey) => kinds.filter((k) => skillsOf(k).some((x) => x.key === key));
+    const range = (key: SkillKey, list: UnitKind[]) => {
+      const vals = list.map((k) => skillValue(k, key)).filter((v): v is number => v !== undefined);
+      return vals.length && SKILL_RANGE[key] ? SKILL_RANGE[key]!(Math.min(...vals), Math.max(...vals)) : '';
+    };
     const card = (key: SkillKey) => {
       const all = holders(key), ours = all.filter((k) => UNITS[k].origin), foes = all.filter((k) => !UNITS[k].origin);
-      return el('div', { className: 'skill-entry' }, el('b', {}, SKILL_INFO[key].name), el('p', {}, SKILL_INFO[key].about),
-        ...(ours.length ? [el('p', { className: 'who' }, el('em', {}, '아군'), ours.map((k) => UNITS[k].name).join(', '))] : []),
-        ...(foes.length ? [el('p', { className: 'who foe' }, el('em', {}, '적군'), `${[...new Set(foes.map(deadName))].slice(0, 8).join(', ')}${foes.length > 8 ? ` 외 ${foes.length - 8}종` : ''}`)] : []));
+      const line = (who: string, cls: string, list: UnitKind[]) => { const r = range(key, list); return list.length && r ? [el('div', { className: `skill-range ${cls}` }, el('span', {}, who), el('b', {}, r))] : []; };
+      const fixed = !SKILL_RANGE[key];
+      return el('article', { className: 'skill-entry' },
+        el('header', {}, el('b', {}, SKILL_INFO[key].name), el('small', {}, [ours.length ? `아군 ${ours.length}` : '', foes.length ? `적 ${foes.length}` : ''].filter(Boolean).join(' · '))),
+        el('p', {}, SKILL_INFO[key].about),
+        ...(fixed ? [el('div', { className: 'skill-range fixed' }, el('span', {}, '수치'), el('b', {}, '모든 병종 동일'))] : [...line('아군', 'ally', ours), ...line('적군', 'foe', foes)]),
+        el('button', { type: 'button', className: 'holder-btn', onclick: (e: Event) => { e.stopPropagation(); holderPop(e.currentTarget as HTMLElement, key, ours, foes); } }, `보유 병종 ${all.length}`, el('i', {}, '▸')));
     };
     const ally = SKILL_LIST.filter((key) => holders(key).some((k) => UNITS[k].origin)), foe = SKILL_LIST.filter((key) => !ally.includes(key) && holders(key).length);
-    $('codex-body').replaceChildren(el('h3', {}, `아군 병종 기술 `, el('small', {}, `${ally.length}종 · 병종 화면에서 기술 이름을 누르면 그 병종의 수치`)), el('div', { className: 'skill-grid' }, ...ally.map(card)),
-      el('h3', {}, `적 전용 기술 `, el('small', {}, `${foe.length}종`)), el('div', { className: 'skill-grid' }, ...foe.map(card)));
+    const head = (title: string, note: string) => el('h3', { className: 'book-head' }, el('span', {}, title), el('small', {}, note));
+    $('codex-body').replaceChildren(head('아군 병종 기술', `${ally.length}종 · 병종 화면에서 기술 이름을 누르면 그 병종의 수치`), el('div', { className: 'skill-grid' }, ...ally.map(card)),
+      head('적 전용 기술', `${foe.length}종`), el('div', { className: 'skill-grid' }, ...foe.map(card)));
+    $('codex-body').onscroll = () => document.querySelector('.holder-pop')?.remove();
   } else if (codexTab === 'traits') {
     // every 기질 a soldier can be born with, the scars wounds leave, and the wounds themselves
     $('codex-body').className = 'codex skill-book trait-book';
     const ids = Object.keys(TRAITS) as TraitId[];
-    const group = (title: string, note: string, list: TraitId[]) => [el('h3', {}, `${title} `, el('small', {}, `${list.length}종 · ${note}`)),
+    const group = (title: string, note: string, list: TraitId[]) => [el('h3', { className: 'book-head' }, el('span', {}, title), el('small', {}, `${list.length}종 · ${note}`)),
       el('div', { className: 'skill-grid' }, ...list.map((id) => el('div', { className: `skill-entry trait-entry ${traitClass(id)}` }, el('b', {}, TRAITS[id].name), el('p', {}, TRAITS[id].note))))];
     const wounds = (Object.keys(WOUNDS) as WoundId[]);
     $('codex-body').replaceChildren(
@@ -989,7 +1000,7 @@ function renderCodex() {
       ...group('양날', '장점과 대가가 함께', ids.filter((id) => !TRAITS[id].scar && !TRAITS[id].rare && TRAITS[id].mixed)),
       ...group('희귀', `${Math.round(TRAIT.rare * 100)}% 확률`, ids.filter((id) => !TRAITS[id].scar && TRAITS[id].rare)),
       ...group('흉터', '부상이 나은 뒤 남음', ids.filter((id) => TRAITS[id].scar)),
-      el('h3', {}, '부상 ', el('small', {}, `${wounds.length}종 · 회복될 때까지`)),
+      el('h3', { className: 'book-head' }, el('span', {}, '부상'), el('small', {}, `${wounds.length}종 · 회복될 때까지`)),
       el('div', { className: 'skill-grid' }, ...wounds.map((w) => el('div', { className: 'skill-entry trait-entry wound' }, el('b', {}, WOUNDS[w].name), el('p', {}, WOUNDS[w].note), el('p', { className: 'who' }, el('em', {}, '흉터'), TRAITS[WOUNDS[w].scar].name)))));
   } else if (codexTab === 'relics') {
     // every relic: those ever taken on this device show what they are, the rest only their shape
@@ -1097,6 +1108,37 @@ const hostShort = (h: Host) => `${hostCount(h).map(([k, c]) => `${deadName(k)} $
 const hostBane = (h: Host) => { const t = hostCount(h).filter(([k]) => COUNTERS[k]).map(([k]) => `${deadName(k)}→${COUNTERS[k]!.bane}`); return t.length ? ` · 상성 ${t.join(', ')}` : ''; };
 const hostBanes = (h: Host) => hostCount(h).filter(([k]) => COUNTERS[k]).map(([k]) => `${deadName(k)}→${COUNTERS[k]!.bane}${COUNTERS[k]!.prey ? `(${COUNTERS[k]!.prey}에 강함)` : ''}`).join(' · ') || '없음';
 
+/** 도감 · 특수 기술: the kinds that have a skill, as a bubble by its button: each one's model, name and its own number.
+ *  A tap on one opens its full page. */
+function holderPop(btn: HTMLElement, key: SkillKey, ours: UnitKind[], foes: UnitKind[]) {
+  const was = document.querySelector<HTMLElement>('.holder-pop');
+  was?.remove();
+  if (was?.dataset.of === key) return; // the same button again: just close
+  const fmt = SKILL_RANGE[key];
+  const tile = (k: UnitKind, foe: boolean) => {
+    const v = skillValue(k, key);
+    return el('button', { type: 'button', className: `holder-tile${foe ? ' foe' : ''}`, onclick: (e: Event) => { e.stopPropagation(); pop.remove(); unitCard(k, 1, undefined, portrait(k), $('codex')); } },
+      el('img', { src: portrait(k, 0, UNITS[k].mounted ? 2.4 : 2.8), alt: '' }), el('b', {}, UNITS[k].name),
+      ...(v !== undefined && fmt ? [el('small', {}, fmt(v, v))] : UNITS[k].origin ? [el('small', {}, `${ORIGINS[UNITS[k].origin!].name} · ${UNITS[k].tier}티어`)] : []));
+  };
+  const part = (title: string, list: UnitKind[], foe: boolean) => list.length ? [el('h4', {}, title, el('small', {}, `${list.length}`)), el('div', { className: 'holder-grid' }, ...list.map((k) => tile(k, foe)))] : [];
+  const pop = el('div', { className: 'holder-pop', role: 'dialog', ariaLabel: `${SKILL_INFO[key].name} 보유 병종` },
+    el('header', {}, el('b', {}, SKILL_INFO[key].name), el('span', {}, '보유 병종 · 눌러서 자세히'),
+      el('button', { type: 'button', className: 'holder-x', ariaLabel: '닫기', onclick: (e: Event) => { e.stopPropagation(); pop.remove(); } }, '✕')),
+    el('div', { className: 'holder-body' }, ...part('아군', ours, false), ...part('적군', foes, true)));
+  pop.dataset.of = key;
+  document.body.append(pop);
+  // under the button when it fits, else above; its tail points at the button
+  const r = btn.getBoundingClientRect(), p = pop.getBoundingClientRect(), m = 8, vw = innerWidth, vh = innerHeight;
+  const left = Math.max(m, Math.min(vw - p.width - m, r.left + r.width / 2 - p.width / 2));
+  const below = r.bottom + 10, above = r.top - p.height - 10;
+  const top = below + p.height <= vh - m ? below : above >= m ? above : Math.max(m, vh - p.height - m);
+  pop.style.left = `${left}px`; pop.style.top = `${top}px`;
+  pop.classList.toggle('above', top < r.top);
+  pop.style.setProperty('--tail', `${Math.max(14, Math.min(p.width - 26, r.left + r.width / 2 - left - 6))}px`);
+  sfx.ui('open');
+  closeOnOutside(pop, btn, '.holder-btn');
+}
 /** What a kind's stats do, one short line each. */
 const traitsOf = (k: UnitKind): string[] => skillsOf(k).map((x) => `${x.name}: ${x.text}`);
 /** 특수 기술 chips: the names in a row, a click opens the exact numbers in a bubble. */

@@ -40,9 +40,46 @@ export const SKILL_INFO: Record<SkillKey, { name: string; about: string }> = {
 export const SKILL_LIST = Object.keys(SKILL_INFO) as SkillKey[];
 
 /** One kind's skills, each with its own numbers. */
-export function skillsOf(k: UnitKind): { key: SkillKey; name: string; text: string }[] {
-  const st = UNITS[k], out: { key: SkillKey; name: string; text: string }[] = [];
-  const add = (key: SkillKey, text: string, name = SKILL_INFO[key].name) => out.push({ key, name, text });
+export interface UnitSkill { key: SkillKey; name: string; text: string; val?: number }
+/** How a skill's number reads, one kind's value or the range over many (the 도감's 수치 범위). Skills with none have fixed numbers. */
+export const SKILL_RANGE: Partial<Record<SkillKey, (lo: number, hi: number) => string>> = {
+  shield: (lo, hi) => `원거리 피해 ${span(lo, hi, '%')} 감소`,
+  guard: (lo, hi) => `근접 피해 ${span(lo, hi, '%')} 감소`,
+  pierce: (lo, hi) => `방어력 ${span(lo, hi, '%')} 무시`,
+  shieldBreak: (lo, hi) => `방패 든 상대에게 ×${span(lo, hi)}`,
+  cleave: (lo, hi) => `옆의 적 ${span(lo, hi, '명')}`,
+  flank: (lo, hi) => `옆·뒤 공격 ×${span(lo, hi)}`,
+  stunHit: (lo, hi) => `상대 ${span(lo, hi, '초')} 멈춤`,
+  volley: (lo, hi) => `한 번에 ${span(lo, hi, '발')}`,
+  throw: (lo, hi) => `투척 ${span(lo, hi, '회')}`,
+  quiver: (lo, hi) => `화살 ${span(lo, hi, '발')}`,
+  closeIn: (lo, hi) => `근접 공격력 ${span(lo, hi)}`,
+  drill: (lo, hi) => `사격 피해 ×${span(lo, hi)}`,
+};
+const span = (lo: number, hi: number, unit = '') => lo === hi ? `${lo}${unit}` : `${lo}${unit} ~ ${hi}${unit}`;
+/** One kind's value of a skill, in the units SKILL_RANGE reads. */
+export function skillValue(k: UnitKind, key: SkillKey): number | undefined {
+  const st = UNITS[k], r = (v: number) => Math.round(v * 100) / 100;
+  switch (key) {
+    case 'shield': return st.shield === undefined ? undefined : Math.round((1 - st.shield) * 100);
+    case 'guard': return st.guard === undefined ? undefined : Math.round((1 - st.guard) * 100);
+    case 'pierce': { const v = Math.max(st.pierce ?? 0, st.meleePierce ?? 0); return v ? Math.round(v * 100) : undefined; }
+    case 'shieldBreak': return st.shieldBreak && r(st.shieldBreak);
+    case 'cleave': return st.cleave;
+    case 'flank': return st.flank && r(st.flank);
+    case 'stunHit': return st.stunHit && r(st.stunHit);
+    case 'volley': return st.volley;
+    case 'throw': return st.ammo;
+    case 'quiver': return st.quiver;
+    case 'closeIn': return st.melee?.dmg;
+    case 'drill': return st.drill && r(st.drill);
+    default: return undefined;
+  }
+}
+
+export function skillsOf(k: UnitKind): UnitSkill[] {
+  const st = UNITS[k], out: UnitSkill[] = [];
+  const add = (key: SkillKey, text: string, name = SKILL_INFO[key].name) => out.push({ key, name, text, val: skillValue(k, key) });
   if (st.shield !== undefined) add('shield', `화살·투척 피해 ${cut(st.shield)} 감소 (받는 피해 ${pct(st.shield)})`);
   if (st.guard) add('guard', `근접 피해 ${cut(st.guard)} 감소 (받는 피해 ${pct(st.guard)})`);
   if (st.meleePierce !== undefined) add('pierce', `사격은 방어력 ${pct(st.pierce ?? 0)}, 근접은 ${pct(st.meleePierce)} 무시`);
