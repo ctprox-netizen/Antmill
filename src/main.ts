@@ -1,6 +1,7 @@
 // Screens, input and the game loop.
 import qrcode from 'qrcode-generator';
 import { registerSW } from 'virtual:pwa-register';
+import { LORE } from './lore.ts';
 import { coastFor, coastHost, startCoastBattle, stepCoastBattle, COAST_ENEMY_TYPES, COAST_ENEMY_FACTION } from './chapter4Enemies.ts';
 import { CHAPTER4_COAST_RULES } from './chapter4Coast.ts';
 import { streetFor, streetHost, startStreetBattle, stepStreetBattle, laneProgress, freedSoldiers } from './chapter4Street.ts';
@@ -272,6 +273,7 @@ async function voyageInto(realm: Realm) {
   const past: Isle[] = Array.from({ length: ch - 1 }, (_, i) => (i === 0 ? 'dead' : drawRealm(army.seed, i + 1)));
   const names: Partial<Record<Isle, string>> = { ...Object.fromEntries(Object.entries(REALMS).map(([k, d]) => [k, d.name])), lion: '황금사자 왕가', wolf: '푸른늑대 칸국', capital: '옛 왕도' };
   musicHeld = true; sfx.musicOut(); sfx.mapMusicOut(); // the realm's theme would tell where the ship is going
+  if (ch === 1) await playStory('prologue'); // a new run: the fall and the setting out first, then the voyage, then what the islands hold
   let close: () => void;
   try { close = await sail(ch, crown ? 'capital' : realm, past, names); } finally { musicHeld = false; }
   const story = playStory(crown ? 'crown' : realm); // the story's black screen is up at once, so the chart can go
@@ -1233,7 +1235,7 @@ function unitCard(k: UnitKind, power = 1, sub?: string, pic = portrait(k), targe
     el('div', { className: 'unit-card' },
       el('div', { className: 'head' }, el('img', { src: pic, alt: '' }), el('div', {}, el('b', {}, st.name),
         el('small', {}, sub ?? (st.origin ? `${ORIGINS[st.origin].name} · ${st.tier}티어${finalKind(k) ? ' · 완성' : ''}` : '')))),
-      el('p', { className: 'note' }, st.note),
+      el('p', { className: target === $('codex') && LORE[k] ? 'note lore' : 'note' }, target === $('codex') ? LORE[k] ?? st.note : st.note),
       el('div', { className: 'grid' },
         row('체력', String(Math.round(st.hp * power))), row('공격력', r1(st.dmg * power)),
         row('공격 간격', `${st.cooldown}초`), row('초당 피해', r1((st.dmg * power) / st.cooldown)),

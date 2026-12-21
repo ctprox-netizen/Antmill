@@ -527,3 +527,6 @@ The formation is set with a 진형 button beside 전체 in the battle cards, for
   · 고용 hireCard(): peersOf(티어 평균·최대) 대비 statBar 막대, 기질 칩, 가격·부대 보유 수·승급 경로. 고용 칸 기질 em hover 시 그 기질 설명(떠나면 카드 복귀), 미니 막대·보유 수·승급 경로 줄은 제외. 상태창 행 전부 아이콘(clock/bow/target/boot/shield/eye/dodge). bornTraits: 숨은 기질 보유 시 TRAIT.third(0.04) 확률로 보이는 기질 하나 더(기존 추첨 뒤에 추가해 기존 병사 불변). 습지·사막 마을 아이콘 새 그림
   · 승급 카드(promo2-card) button→div role=button(키보드 Enter/Space 유지), 특수 기술은 skillChips(tipChip) 재사용
   · 승급 카드: 특수 기술 없는 병종은 "특수 기술 없음" 흐린 칩(줄 높이 유지, 설명 문구 칩 제거)
+  · 철벽수호병 도발(battle.ts 하드코딩)을 SkillKey 'taunt'로 skillsOf에 등록, note 중복 문구 정리
+  · 스토리: 'prologue'(dead-1·dead-2)를 1장 항해 전에, 'dead'는 도착 3장면(dead-arrive·dead-shore·dead-3)으로 재구성. 새 그림 표식 inpaint
+- 0.209.0: 도감 상단 문구를 병종별 한 줄 이야기(src/lore.ts)로 교체. 없는 병종은 기존 요약.
