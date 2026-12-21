@@ -612,6 +612,7 @@ export class View {
         this.world.add(castleGate(b.island, b.island.gate, Math.atan2(-ax.x, -ax.z)));
         const w = siegeWorks(b.island, ax, true); this.world.add(w.group); this.siege = { doors: [], rubble: w.rubble, gate: null };
         this.barricades = barricadeWorks(b.island); for (const g of this.barricades) this.world.add(g);
+        this.world.add(townHouses(b.island));
       } else this.barricades = [];
       this.campBanners = (b.clash?.outposts ?? []).map((o) => { const g = banner(b.island, o, b.realm); g.scale.setScalar(TILE * 1.3); g.visible = !o.taken; this.world.add(g); return g; }); // and the Crown's small camps short of it
       if (!b.island.coastAssault) return; // no ships, sea or water reflection on inland battlefields
@@ -2771,6 +2772,39 @@ function siegeWorks(island: Island, dir: { x: number; z: number }, town = false)
   return { group, doors, rubble, gate };
 }
 
+/** 4장 시가전: the town's big houses, each standing apart: pale walls, a steep roof of its own colour, a door and windows. */
+function townHouses(island: Island) {
+  const group = new THREE.Group(); group.userData.noMirror = true;
+  const ax = island.axis ?? { x: 1, z: 0 }, yaw = Math.atan2(ax.x, ax.z);
+  const roofs = ['#c4513b', '#3d6aa8', '#4c8746', '#b98a2c', '#7b4f98', '#a33d4f'].map((c) => new THREE.MeshLambertMaterial({ color: c, flatShading: true }));
+  const wall = new THREE.MeshLambertMaterial({ color: '#eee4cf', side: THREE.DoubleSide }), trim = new THREE.MeshLambertMaterial({ color: '#7a5636' }), glass = new THREE.MeshLambertMaterial({ color: '#2f3f55' }), base = new THREE.MeshLambertMaterial({ color: '#8d8579' });
+  // the roof: a long three-sided prism, its ridge along the house
+  for (const h of island.houses ?? []) {
+    const spots = [...island.tiles.values()].filter((t) => t.house === h.id);
+    if (!spots.length) continue;
+    const c = spots.map(toWorld).reduce((a, p) => ({ x: a.x + p.x / spots.length, z: a.z + p.z / spots.length }), { x: 0, z: 0 });
+    const y = groundAt(island, c.x, c.z), g = new THREE.Group(); g.position.set(c.x, y, c.z);
+    const turn = (h.id % 2) * Math.PI / 2; g.rotation.y = yaw + turn; // every other house side-on, so the town does not look stamped out
+    const L = 5.0, D = 4.2, Hh = 2.2 + (h.id % 3) * 0.35;
+    const add = (geo: THREE.BufferGeometry, m: THREE.Material, x: number, yy: number, z: number) => { const o = new THREE.Mesh(geo, m); o.position.set(x, yy, z); o.castShadow = o.receiveShadow = true; g.add(o); return o; };
+    add(new THREE.BoxGeometry(L + 0.3, 0.3, D + 0.3), base, 0, 0.15, 0);
+    add(new THREE.BoxGeometry(L, Hh, D), wall, 0, Hh / 2 + 0.1, 0);
+    const pitch = 0.62, half = (D / 2 + 0.35) / Math.cos(pitch), rise = Math.tan(pitch) * (D / 2 + 0.35);
+    for (const side of [-1, 1]) { const r0 = add(new THREE.BoxGeometry(L + 0.6, 0.16, half), roofs[h.id % roofs.length], 0, Hh + 0.1 + rise / 2, side * (D / 2 + 0.35) / 2); r0.rotation.x = side * pitch; }
+    const gable = new THREE.Shape([new THREE.Vector2(-D / 2, 0), new THREE.Vector2(D / 2, 0), new THREE.Vector2(0, rise * 0.92)]);
+    for (const end of [-1, 1]) { const gg = add(new THREE.ShapeGeometry(gable), wall, end * (L / 2 - 0.01), Hh + 0.1, 0); gg.rotation.y = Math.PI / 2; (gg.material as THREE.MeshLambertMaterial).side = THREE.DoubleSide; }
+    add(new THREE.BoxGeometry(L + 0.04, 0.14, D + 0.04), trim, 0, Hh + 0.08, 0);
+    // the door on the long side toward the middle of the town, windows either side, on both long sides
+    for (const side of [-1, 1]) {
+      add(new THREE.BoxGeometry(0.9, 1.35, 0.08), side === 1 ? trim : glass, 0, side === 1 ? 0.78 : 1.3, side * (D / 2 + 0.02)).scale.y = side === 1 ? 1 : 0.5;
+      for (const x of [-1.6, 1.6]) add(new THREE.BoxGeometry(0.7, 0.62, 0.08), glass, x, 1.35, side * (D / 2 + 0.02));
+    }
+    if (h.id % 3 === 0) add(new THREE.BoxGeometry(0.5, 1.2, 0.5), base, L * 0.28, Hh + 1.2, -D * 0.18); // a chimney now and then
+    group.add(g);
+  }
+  return group;
+}
+
 /** 4장 시가전: each barricade drawn on its spots: crates, an overturned cart's planks and sharpened stakes leaning toward the gate end. */
 function barricadeWorks(island: Island): THREE.Group[] {
   const groups: THREE.Group[] = [], wood = new THREE.MeshLambertMaterial({ color: '#6e4b2c' }), dark = new THREE.MeshLambertMaterial({ color: '#4a3220' }), pale = new THREE.MeshLambertMaterial({ color: '#8b6a44' });
@@ -2780,10 +2814,15 @@ function barricadeWorks(island: Island): THREE.Group[] {
     const g = (groups[t.barricade] ??= Object.assign(new THREE.Group(), { userData: { noMirror: true } }));
     const c = toWorld(t), y = groundAt(island, c.x, c.z), seed = Math.abs(t.q * 31 + t.r * 17);
     const add = (geo: THREE.BufferGeometry, m: THREE.Material, x: number, yy: number, z: number, ry: number, rx = 0) => { const o = new THREE.Mesh(geo, m); o.position.set(c.x + x, y + yy, c.z + z); o.rotation.set(rx, ry, 0); o.castShadow = o.receiveShadow = true; g.add(o); };
-    add(new THREE.BoxGeometry(0.8, 0.7, 0.8), seed % 2 ? wood : pale, -0.3, 0.35, 0.2, yaw + seed * 0.3);
-    add(new THREE.BoxGeometry(0.6, 0.55, 0.6), dark, 0.35, 0.28, -0.25, yaw - seed * 0.2);
-    add(new THREE.BoxGeometry(1.7, 0.12, 0.5), wood, 0, 0.95, 0, yaw + Math.PI / 2 + (seed % 3 - 1) * 0.3, 0.25);
-    for (let k = -1; k <= 1; k++) add(new THREE.CylinderGeometry(0.03, 0.07, 1.3, 5), pale, -Math.sin(yaw) * 0 + Math.cos(yaw) * k * 0.45 - ax.x * 0.5, 0.5, -Math.sin(yaw) * k * 0.45 - ax.z * 0.5, 0, -0.7);
+    // a log across the way, crossed stakes along it (their points out toward the gate end), now and then a crate or barrel behind
+    const log = new THREE.Mesh(new THREE.CylinderGeometry(0.17, 0.19, 2.7, 7), dark); log.rotation.set(0, yaw, Math.PI / 2); log.position.set(c.x, y + 0.55, c.z); log.castShadow = true; g.add(log);
+    const side = { x: Math.cos(yaw), z: -Math.sin(yaw) }; // across the way (the log's line)
+    for (const k of [-0.9, 0, 0.9]) for (const lean of [-0.75, 0.75]) {
+      const st = new THREE.Mesh(new THREE.CylinderGeometry(0.025, 0.07, 1.6, 5), seed % 2 ? pale : wood);
+      st.position.set(c.x + side.x * k, y + 0.6, c.z + side.z * k); st.rotation.order = 'YXZ'; st.rotation.set(lean, yaw, 0); st.castShadow = true; g.add(st);
+    }
+    if (seed % 3 === 0) add(new THREE.BoxGeometry(0.62, 0.55, 0.62), wood, ax.x * 0.75, 0.28, ax.z * 0.75, yaw + seed * 0.3);
+    else if (seed % 3 === 1) add(new THREE.CylinderGeometry(0.26, 0.26, 0.62, 8), pale, ax.x * 0.75 + side.x * 0.4, 0.31, ax.z * 0.75 + side.z * 0.4, 0);
   }
   return groups.filter(Boolean);
 }
@@ -2886,7 +2925,7 @@ function chapel(island: Island, at: { x: number; z: number }, model: GLTF) {
 function buildings(island: Island, model: GLTF, realm: Realm) {
   const out: THREE.Group[] = [];
   for (const t of island.tiles.values()) {
-    if (!t.wall) continue;
+    if (!t.wall || t.house !== undefined || t.barricade !== undefined) continue; // 시가전: its houses and barricades are drawn on their own
     let { x, z } = toWorld(t);
     if (t.coastDefense) {
       const g = new THREE.Group();
@@ -3222,7 +3261,7 @@ export function terrainPortrait(island: Island): string {
     extentX=Math.max(extentX,Math.abs(x)); extentZ=Math.max(extentZ,Math.abs(z));
     if(t.tree) { add(0,x,y+.33*TILE,z); add(1,x,y+1.05*TILE,z); }
     if(t.rock) add(2,x,y+.2*TILE,z);
-    if(t.wall) { add(3,x,y+.38*TILE,z); add(4,x,y+.98*TILE,z); }
+    if(t.wall && t.house === undefined && t.barricade === undefined) { add(3,x,y+.38*TILE,z); add(4,x,y+.98*TILE,z); }
     if(t.mud) add(5,x,y+.035,z);
   }
   const aspect=240/150, half=Math.max((extentX+TILE*2)/aspect,extentZ*.75+TILE*2.2);

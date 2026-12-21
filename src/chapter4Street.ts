@@ -20,7 +20,11 @@ const LEN = Math.hypot(B.x - A.x, B.z - A.z), U = { x: (B.x - A.x) / LEN, z: (B.
 const along = (p: P) => (p.x - A.x) * U.x + (p.z - A.z) * U.z;
 const across = (p: P) => (p.x - A.x) * N.x + (p.z - A.z) * N.z;
 const BAND = 1.4; // half a barricade's thickness along the street: no step from one side to the other misses it
-
+// 넓은 마을: wide streets and open squares, big houses standing apart between them (a house is solid: nobody walks or shoots
+// through it); before each barricade two flat-roofed watch houses with crossbowmen on top, a ladder up to each
+export const AVENUES = [-8.7, 0, 8.7], AVENUE_HALF = 1.3; // paved streets along the way up (across offsets from the town's line)
+const CROSS = [15, 35, 51, 64].map((s) => s * (LEN / 86.6)), CROSS_HALF = 1.3; // ...and across it
+const HOUSE_R = 2.7; // a big house: its middle spot and the six round it
 export interface Chapter4Street {
   island: Island; camp: Tile; square: Tile; // the army's start, the banner in the palace square
   street: (s: number) => number; // the main street's line: how far across from the field's line, this far along
@@ -35,21 +39,31 @@ export interface Chapter4Street {
 
 export function makeChapter4Street(seed = 617): Chapter4Street {
   const random = rng(seed), wob = rng(seed * 3 + 7), ph = [0, 0, 0].map(() => wob() * Math.PI * 2);
-  const street = (s: number) => 1.6 * Math.sin(s * 0.06 + ph[0]) + 0.8 * Math.sin(s * 0.17 + ph[1]);
+  const street = (s: number) => 0.5 * Math.sin(s * 0.05 + ph[0]); // a planned town: its streets run nearly straight
   const bars = STREET.bars.map((f) => f * LEN), squareFrom = 0.8 * LEN;
-  const alleyAt = [12, 21, 35, 52, 63].map((f) => f * (LEN / 87)); // cross alleys, between the barricades
-  const prisonAt = (bars[0] + bars[1]) / 2, prisonSide = random() < 0.5 ? -1 : 1;
+  // the houses: in every stretch between the cross streets and the barricades long enough, one each side of the middle street and
+  // one further out, nudged a little; now and then a garden instead
+  const lines = [6, ...CROSS, ...bars, squareFrom].sort((x, y) => x - y);
+  const houses: { s: number; d: number; id: number }[] = [];
+  for (let i = 0; i < lines.length - 1; i++) {
+    const gap = lines[i + 1] - lines[i];
+    if (gap < 7.2) continue;
+    const mid = (lines[i] + lines[i + 1]) / 2;
+    for (const d of [-13.2, -4.4, 4.4, 13.2]) if (random() < 0.85) houses.push({ s: mid + (random() - 0.5) * Math.max(0, gap - 7.2), d: d + (random() - 0.5) * 0.8, id: houses.length + 1 });
+  }
+  const houseAt = (s: number, d: number) => houses.find((h) => Math.hypot(h.s - s, h.d - d) < HOUSE_R);
   const tiles = new Map<string, Tile>();
   for (let r = -10; r <= 10; r++) for (let q = -26; q <= 26; q++) {
     const c = q + r / 2, p = toWorld({ q, r });
     if ((c / W) ** 4 + (r / H) ** 4 > 1 + 0.06 * Math.sin(c * 0.9 + r * 0.7 + ph[2])) continue;
     const s = along(p), dd = across(p) - street(s), d = Math.abs(dd);
-    const open = s < 6 || s > squareFrom || d < 2.0 || alleyAt.some((a) => Math.abs(s - a) < 1.2) || (d > 6.4 && d < 8.4); // the street, the alleys, the back lanes, the gate end, the square
-    const house = !open; // the blocks: a row either side of the main street, and the back rows past the lanes
+    const avenue = AVENUES.some((a) => Math.abs(dd - a) < AVENUE_HALF), cross = CROSS.some((c) => Math.abs(s - c) < CROSS_HALF);
+    const h = s > 6 && s < squareFrom ? houseAt(s, dd) : undefined;
     const t: Tile = { q, r, h: 0, ramp: -1, coast: false, continental: true, tree: false, wall: false };
-    if (house) { t.h = 1; t.continental = false; t.rampart = true; }
-    else if (d < 2.0 || s > squareFrom) { t.road = true; t.trail = 'paved'; }
-    else if (random() < 0.04) t.rock = true;
+    if (h) { t.wall = true; t.house = h.id; }
+    else if (avenue || cross || s > squareFrom || s < 6) { t.road = true; t.trail = 'paved'; }
+    else if (random() < 0.05) t.tree = true; // the gardens and the greens between the houses
+    else if (random() < 0.03) t.rock = true;
     tiles.set(key({ q, r }), t);
   }
   for (const t of tiles.values()) t.coast = neighbours(t).some((n) => !tiles.has(key(n)));
@@ -57,46 +71,46 @@ export function makeChapter4Street(seed = 617): Chapter4Street {
   const at = (s: number, d = 0) => ({ x: A.x + U.x * s + N.x * (street(s) + d), z: A.z + U.z * s + N.z * (street(s) + d) });
   const all = [...tiles.values()];
   const nearestOf = (list: Tile[], p: P) => list.reduce((m, t) => { const w = toWorld(t), v = toWorld(m); return Math.hypot(w.x - p.x, w.z - p.z) < Math.hypot(v.x - p.x, v.z - p.z) ? t : m; });
-  // the barricades: every ground spot in a band across the town; the houses in it a storey taller, so no roof runs past it
+  // the barricades: every open spot in a band across the whole town (a house in it stands as it is)
   const barTiles = bars.map((b, i) => {
-    const band = all.filter((t) => Math.abs(S(t) - b) < BAND);
-    for (const t of band) {
-      if (t.rampart) { t.h = 2; continue; }
-      t.wall = true; t.barricade = i; delete t.rock;
-    }
-    return band.filter((t) => t.barricade === i);
+    const band = all.filter((t) => Math.abs(S(t) - b) < BAND && !t.house);
+    for (const t of band) { t.wall = true; t.barricade = i; t.tree = false; delete t.rock; }
+    return band;
   });
-  // the prison: a block of its own off the street, taller than the houses (no way up), its door on the street
-  const prisonMid = nearestOf(all.filter((t) => t.rampart), at(prisonAt, prisonSide * 4.2));
-  const prison = prisonMid;
-  for (const t of all) if (t.rampart && Math.hypot(toWorld(t).x - toWorld(prisonMid).x, toWorld(t).z - toWorld(prisonMid).z) < 2.4) { t.h = 2; t.tower = true; }
-  const prisonDoor = nearestOf(all.filter((t) => !t.rampart && !t.wall && Math.abs(X(t)) < 2), at(prisonAt, prisonSide * 1.4));
-  // the rooftop posts: houses giving onto the street a few steps short of each barricade; a ladder up to a house there
+  const houseTiles = (id: number) => all.filter((t) => t.house === id);
+  const raise = (id: number, h: number) => { for (const t of houseTiles(id)) { t.wall = false; delete t.house; t.h = h; t.continental = false; t.rampart = true; if (h === 2) t.tower = true; } };
+  // the prison: a house of its own between the first barricade and the second, taller (no way up), its door on the street
+  const between = houses.filter((x) => x.s > bars[0] + 3 && x.s < bars[1] - 3).sort((x, y) => Math.abs(y.d) - Math.abs(x.d) || x.s - y.s);
+  const pr = between[0] ?? houses[0];
+  const prisonTiles = houseTiles(pr.id), prison = nearestOf(prisonTiles, at(pr.s, pr.d));
+  raise(pr.id, 2);
+  const prisonDoor = nearestOf(all.filter((t) => !t.rampart && !t.wall && !t.tree), at(pr.s, pr.d + (pr.d > 0 ? -HOUSE_R - 1 : HOUSE_R + 1)));
+  // the watch houses: the two inner houses nearest each barricade on the gate side, flat-roofed, crossbowmen on top, a ladder up
   const roofs: Tile[][] = [], ladders: Tile[] = [];
   bars.forEach((b, i) => {
-    const front = all.filter((t) => t.rampart && !t.tower && t.h === 1 && S(t) > b - 11 && S(t) < b - BAND - 0.3 && neighbours(t).some((n) => { const o = tiles.get(key(n)); return !!o && !o.rampart && !o.wall && Math.abs(X(o)) < 2.2; }));
+    const watch = houses.filter((x) => x !== pr && x.s < b && x.s > b - 14 && Math.abs(x.d) < 8 && houseTiles(x.id).length).sort((x, y) => y.s - x.s).slice(0, 2);
     const pick: Tile[] = [];
-    for (const side of [-1, 1]) {
-      const mine = front.filter((t) => Math.sign(X(t)) === side).sort((p, q) => S(q) - S(p));
-      for (let k = 0; k < mine.length && pick.filter((t) => Math.sign(X(t)) === side).length < Math.ceil(STREET.roofs[i] / 2); k++) if (!pick.some((o) => Math.hypot(toWorld(o).x - toWorld(mine[k]).x, toWorld(o).z - toWorld(mine[k]).z) < 1.9)) pick.push(mine[k]);
-    }
-    roofs.push(pick.slice(0, STREET.roofs[i]));
-    for (const side of [-1, 1]) {
-      const foot = all.filter((t) => !t.rampart && !t.wall && Math.abs(X(t)) < 2 && S(t) > b - 12 && S(t) < b - 5 && Math.sign(X(t)) === side
-        && DIRS.some((d) => { const o = tiles.get(key({ q: t.q + d.q, r: t.r + d.r })); return !!o?.rampart && o.h === 1 && !o.tower; })).sort((p, q) => S(q) - S(p))[0];
+    for (const w of watch) {
+      const list = houseTiles(w.id);
+      raise(w.id, 1);
+      const mine = list.sort((p, q) => S(q) - S(p));
+      for (const t of mine) if (pick.length < STREET.roofs[i] && pick.filter((o) => list.includes(o)).length < Math.ceil(STREET.roofs[i] / 2) && !pick.some((o) => Math.hypot(toWorld(o).x - toWorld(t).x, toWorld(o).z - toWorld(t).z) < 2)) pick.push(t);
+      const foot = all.filter((t) => !t.rampart && !t.wall && !t.tree && S(t) < w.s && DIRS.some((d) => list.includes(tiles.get(key({ q: t.q + d.q, r: t.r + d.r }))!)))
+        .sort((p, q) => Math.abs(X(p)) - Math.abs(X(q)))[0];
       if (!foot) continue;
-      foot.ramp = DIRS.findIndex((d) => { const o = tiles.get(key({ q: foot.q + d.q, r: foot.r + d.r })); return !!o?.rampart && o.h === 1 && !o.tower; });
+      foot.ramp = DIRS.findIndex((d) => list.includes(tiles.get(key({ q: foot.q + d.q, r: foot.r + d.r }))!));
       foot.ladder = true; delete foot.rock;
       ladders.push(foot);
     }
+    roofs.push(pick);
   });
   const ground = all.filter((t) => !t.rampart && !t.wall);
   const camp = nearestOf(ground, at(4)), square = nearestOf(ground, at(LEN - 6));
   // where the counterattack comes out: back-lane and alley spots a little past each barricade
-  const alleys = bars.map((b) => ground.filter((t) => S(t) > b + BAND + 1 && S(t) < b + 9 && Math.abs(X(t)) > 5));
-  for (const t of [camp, square, prisonDoor]) delete t.rock;
+  const alleys = bars.map((b) => ground.filter((t) => S(t) > b + BAND + 2 && S(t) < b + 10 && Math.abs(X(t)) > 10));
+  for (const t of [camp, square, prisonDoor]) { delete t.rock; t.tree = false; }
   const palace = at(LEN + 5.5);
-  const island: Island = { seed, street: true, continental: true, relief: 1.9, field: 'plain', tiles, camp, graves: [square], axis: U, gate: palace };
+  const island: Island = { seed, street: true, continental: true, relief: 1.9, field: 'plain', houses: houses.filter((h) => all.some((t) => t.house === h.id)).map((h) => ({ ...at(h.s, h.d), id: h.id })), tiles, camp, graves: [square], axis: U, gate: palace };
   return { island, camp, square, street, bars, barTiles, roofs, ladders, prison, prisonDoor, alleys, palace, length: LEN };
 }
 
@@ -105,6 +119,7 @@ export interface StreetBattle {
   defenders: Unit[][]; // the men behind each barricade
   wanted: Map<Unit, P>; // where an army man was sent past a standing barricade (held at it till it falls)
   held: Map<Unit, P>; // ...and the spot before it he was held at instead
+  front: Tile[][]; // each barricade's open spots on the gate side, touching it
   jailers: Unit[];
   captain: Unit; squareGuard: Unit[];
   freed: Unit[];
@@ -142,20 +157,22 @@ export function startStreetBattle(army: Army, seed = 617): StreetBattle {
     u.home = { x: u.x, z: u.z }; u.guard = true; u.guardRole = UNITS[kind].ranged ? 'shooter' : 'screen';
     return u;
   };
-  const spotBehind = (s: number, j: number, n: number) => {
-    for (let k = 0; k < 6; k++) { const p = { x: A.x + U.x * (s + BAND + 1.6 + (k % 2) * 1.1) + N.x * (map.street(s) + (j - (n - 1) / 2) * 1.05 + k * 0.3), z: A.z + U.z * (s + BAND + 1.6 + (k % 2) * 1.1) + N.z * (map.street(s) + (j - (n - 1) / 2) * 1.05 + k * 0.3) }; const t = tileAt(b, p.x, p.z); if (t && !t.wall && !t.rampart) return p; }
+  const spotBehind = (s: number, j: number) => { // behind it, a few to each avenue, the middle two the most
+    const av = [AVENUES[1], AVENUES[2], AVENUES[0], AVENUES[3]][j % 4], row = Math.floor(j / 4);
+    for (let k = 0; k < 8; k++) { const ss = s + BAND + 1.8 + row * 1.2 + (k % 3) * 0.5, dd = av + ((k % 2) - 0.5) * 0.9; const p = { x: A.x + U.x * ss + N.x * (map.street(ss) + dd), z: A.z + U.z * ss + N.z * (map.street(ss) + dd) }; const t = tileAt(b, p.x, p.z); if (t && !t.wall && !t.rampart) return p; }
     return toWorld(map.square);
   };
-  const defenders = map.bars.map((s, i) => STREET.defenders[i].map((kind, j, list) => post(kind, spotBehind(s, j, list.length))));
+  const defenders = map.bars.map((s, i) => STREET.defenders[i].map((kind, j, list) => post(kind, spotBehind(s, j))));
   map.roofs.forEach((list) => list.forEach((t) => post(STREET.roofKind, toWorld(t))));
   const door = toWorld(map.prisonDoor);
-  const jailers = STREET.jailers.map((kind, j) => post(kind, { x: door.x + U.x * (j - 1.5) * 1.0, z: door.z + U.z * (j - 1.5) * 1.0 }));
+  const openNear = (p: P) => { for (const r of [0, 0.6, 1.2]) for (let a = 0; a < 6; a++) { const q = { x: p.x + Math.cos(a) * r, z: p.z + Math.sin(a) * r }, t = tileAt(b, q.x, q.z); if (t && !t.wall && !t.rampart) return q; } return door; };
+  const jailers = STREET.jailers.map((kind, j) => post(kind, openNear({ x: door.x + U.x * (j - 1.5) * 1.0, z: door.z + U.z * (j - 1.5) * 1.0 })));
   const captain = post(STREET.captain, { x: sq.x + U.x * 1.2, z: sq.z + U.z * 1.2 }, STREET.captainPower);
   captain.captain = true;
   const squareGuard = STREET.square.map((kind, j, l) => post(kind, { x: sq.x - U.x * 1.4 + N.x * (j - (l.length - 1) / 2) * 1.1, z: sq.z - U.z * 1.4 + N.z * (j - (l.length - 1) / 2) * 1.1 }));
   b.street = { bars: map.barTiles.map((list, i) => { const w = toWorld(nearestTo(list, at0(map, map.bars[i]))); return { x: w.x, z: w.z, hp: STREET.barHp[i], max: STREET.barHp[i], broken: false }; }),
     prison: { ...door, held: 0, freed: false } };
-  const c: StreetBattle = { battle: b, map, defenders, wanted: new Map(), held: new Map(), jailers, captain, squareGuard, freed: [], people: legionPeople(army, () => 0), dead: new Map() };
+  const c: StreetBattle = { battle: b, map, defenders, wanted: new Map(), held: new Map(), front: map.barTiles.map((list, i) => [...new Set(list.flatMap((t) => neighbours(t).map((n) => map.island.tiles.get(key(n))).filter((o): o is Tile => !!o && !o.wall && !o.rampart && o.barricade === undefined && along(toWorld(o)) < map.bars[i])))]), jailers, captain, squareGuard, freed: [], people: legionPeople(army, () => 0), dead: new Map() };
   encounters.set(b, c);
   return c;
 }
@@ -214,11 +231,8 @@ export function stepStreetBattle(c: StreetBattle, dt: number) {
     for (const u of b.units) {
       if (!own(u) || !u.post || u.post === c.held.get(u) || along(u.post) < s - BAND - 1.6) continue;
       c.wanted.set(u, u.post);
-      const p = u.post, d = Math.max(-7.5, Math.min(7.5, across(p) - c.map.street(along(p))));
-      search: for (const across0 of [d, d * 0.5, 0]) for (let back = BAND + 1.1; back < BAND + 6; back += 0.4) { // the nearest open spot short of it, about where he was sent across
-        const hold = s - back, q = { x: A.x + U.x * hold + N.x * (c.map.street(hold) + across0), z: A.z + U.z * hold + N.z * (c.map.street(hold) + across0) }, t = tileAt(b, q.x, q.z);
-        if (t && !t.wall && !t.rampart) { u.post = q; break search; }
-      }
+      const p = u.post, front = c.front[k]; // the open spots right before it: the one nearest where he was sent
+      if (front.length) { const t = front.reduce((m, o) => (dist(toWorld(o), p) < dist(toWorld(m), p) ? o : m)); u.post = toWorld(t); }
       c.held.set(u, u.post); u.route = null;
     }
     // hacked at by every army man close to it
@@ -226,7 +240,7 @@ export function stepStreetBattle(c: StreetBattle, dt: number) {
     for (const u of b.units) {
       if (!(own(u) || (u.prisoner && living(u))) || u.rising > 0) continue;
       if (Math.abs(along(u) - s) > BAND + 3) continue;
-      const near = tiles.some((p) => dist(p, u) <= STREET.hackReach);
+      const near = tiles.some((p) => dist(p, u) <= STREET.hackReach) || c.front[k].includes(u.tile);
       if (near) blows += UNITS[u.kind].ranged ? STREET.hackRanged : STREET.hack;
     }
     if (blows > 0) {

@@ -1389,7 +1389,7 @@ export const STREET = {
   bars: [0.3, 0.5, 0.68], // where the three barricades stand along the street (share of its length)
   barHp: [130, 160, 190], // how much hacking each takes
   hack: 1, hackRanged: 0.25, // a soldier at it takes this much off a second (a shooter less)
-  hackReach: 2.5, // how close to a barricade spot a soldier must be to hack at it
+  hackReach: 3.2, // how close to a barricade spot a soldier must be to hack at it
   defenders: [['crownShield', 'crownPike', 'crownShield', 'crownMace', 'crownPike'], ['crownShield', 'crownHeavy', 'crownPike', 'crownMace', 'crownPike', 'crownShield'],
     ['crownHeavy', 'crownGuard', 'crownPike', 'crownHeavy', 'crownMace', 'crownPike', 'crownShield']] as UnitKind[][], // behind each barricade
   roofs: [4, 4, 5], roofKind: 'crownCrossbow' as UnitKind, // crossbowmen on the rooftops before each
