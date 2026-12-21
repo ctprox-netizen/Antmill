@@ -2,6 +2,9 @@
 export interface PatchNote { v: string; d: string; items: string[] } // d: the day it shipped (KST, YYYY-MM-DD): the notes are tabbed by day
 
 export const PATCH_NOTES: PatchNote[] = [
+  { v: '0.209.1', d: '2026-12-21', items: [
+    '지도 부대 관리 버튼 글씨를 더 잘 보이는 굵은 고딕체로 변경.',
+  ] },
   { v: '0.209.0', d: '2026-12-21', items: [
     '지도 부대 관리 버튼과 ESC 메뉴 버튼을 새 그림으로 교체. 마을 부족 칸 이름을 가운데 정렬하고 더 잘 보이는 글꼴로.',
     '지도 칸에 마우스를 올리면 이름과 핵심 한 줄만, 누르면 자세한 정보. 메인·설정·포기 버튼은 ESC 메뉴 창으로 모음.',
