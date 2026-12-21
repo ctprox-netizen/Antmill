@@ -1,6 +1,6 @@
 {
   "name": "isles",
-  "version": "0.206.1",
+  "version": "0.207.0",
   "scripts": {
     "dev": "vite",
     "build": "tsc --noEmit && vite build",
@@ -9,7 +9,7 @@
     "tauri": "tauri",
     "predev": "node tools/copy-title-assets.mjs",
     "prebuild": "node tools/copy-title-assets.mjs",
-    "test:quick": "node --test src/battle.quick.test.ts src/equipment.test.ts src/hire.test.ts src/island.test.ts src/patchnotes.test.ts src/relic.test.ts src/route.test.ts src/save.test.ts src/history.test.ts src/battleInput.test.ts src/mapLayout.test.ts src/tacticCards.test.ts src/cursorState.test.ts src/neckRig.test.ts src/figure.test.ts src/white.test.ts src/runHistory.test.ts",
+    "test:quick": "node --test src/battle.quick.test.ts src/equipment.test.ts src/hire.test.ts src/island.test.ts src/patchnotes.test.ts src/relic.test.ts src/route.test.ts src/save.test.ts src/history.test.ts src/battleInput.test.ts src/mapLayout.test.ts src/tacticCards.test.ts src/cursorState.test.ts src/neckRig.test.ts src/figure.test.ts src/white.test.ts src/runHistory.test.ts src/factions.test.ts",
     "test:full": "node --test src/*.test.ts"
   },
   "private": true,
@@ -29,3 +29,4 @@
     "vite-plugin-pwa": "^2.0.0"
   }
 }
+

@@ -5,7 +5,7 @@ const BOSS_KINDS_ALL = new Set<UnitKind>(Object.values(FOE_TREES).map((t) => t.b
 import { rng } from './hex.ts';
 import { HERO_FX, fx, heroLook, COMMON_HEROES, HERO_CHAPTER_UP, HERO_DEFS, HERO_OFFER, MERIT, heroCap, heroDef, heroHireCost } from './heroes.ts';
 import { EQUIPMENT, EQUIPMENT_LIST, equipmentTierForRow, rollEquipmentReward, type EquipmentId } from './equipment.ts';
-import { finished, makeRoute, realmOf, type HireSlot, type Place, type Route } from './route.ts';
+import { finished, makeRoute, realmOf, routePeoples, type HireSlot, type Place, type Route } from './route.ts';
 
 export interface SoldierHistory { battles: number; kills: number; survived: number; falls: number; bestIsland: number; wounds?: number; recoveries?: number }
 export interface Soldier { id: number; kind: UnitKind; xp: number; star?: boolean; form?: Formation; squad?: number; hurt?: boolean; wound?: WoundId; traits?: TraitId[]; hidden?: TraitId; scars?: TraitId[]; equipment?: EquipmentId; history?: SoldierHistory; name?: string; nickname?: string; joinedAt?: number; namedAt?: number; nicknamedAt?: number; promotionHistory?: UnitKind[]; tier?: number } // history: 전투 이력; star: 숙련 ★; squad: 부대 1..SQUADS, 0 대기 (none: 1부대); hurt: 부상
@@ -66,10 +66,10 @@ export function newArmy(heroId: number, kinds: UnitKind[], seed: number, face?: 
 }
 
 /** The starting draw: one hero and CAMPAIGN.startSoldiers recruits (tier 1) of any origin. */
-export function rollStart(rand: () => number): { heroId: number; kinds: UnitKind[]; face: HeroFace } {
+export function rollStart(rand: () => number, peoples: Origin[] = PEOPLES): { heroId: number; kinds: UnitKind[]; face: HeroFace } {
   const pick = <T>(xs: readonly T[]) => xs[Math.floor(rand() * xs.length)];
   const heroId = pick(COMMON_HEROES).id;
-  const kinds = [...Array(CAMPAIGN.startSoldiers)].map(() => ORIGINS[pick(PEOPLES)].recruit);
+  const kinds = [...Array(CAMPAIGN.startSoldiers)].map(() => ORIGINS[pick(peoples)].recruit);
   return { heroId, kinds, face: heroFace(heroId, rand) };
 }
 
@@ -183,29 +183,36 @@ export function hire(army: Army, village: Place): boolean {
 // ---------- a village's hiring board ----------
 /** The board of a village, made when first looked at and kept with the place:
  *  a row for each people, its own people offering the most, now and then a 2티어 further along the route. */
+/** The saved board can be opened unchanged even after the available cultures change. */
+export function hirePeoples(army: Army, village: Place): Origin[] {
+  const selected = [...routePeoples(army.route)];
+  if (village.origin && PEOPLES.includes(village.origin) && !selected.includes(village.origin)) selected[2] = village.origin;
+  return selected;
+}
 export function hireBoard(army: Army, village: Place): (HireSlot | null)[][] {
   if (village.slots) return traitBoard(army, village.slots);
+  const peoples = hirePeoples(army, village);
   const share = HIRE.tierShare[Math.min(2, Math.max(1, army.route.chapter))];
   // the village's own stock, not the purse's: a few soldiers shared out unevenly, a people may offer none
   const total = HIRE.stockMin + Math.floor(army.rand() * (HIRE.stockMax - HIRE.stockMin + 1));
-  const weight = PEOPLES.map(() => army.rand() ** 2 + 0.02);
-  const count = PEOPLES.map(() => 0);
+  const weight = peoples.map(() => army.rand() ** 2 + 0.02);
+  const count = peoples.map(() => 0);
   for (let k = 0; k < total; k++) {
-    const room = PEOPLES.map((_, i) => (count[i] < HIRE.cols ? weight[i] : 0));
+    const room = peoples.map((_, i) => (count[i] < HIRE.cols ? weight[i] : 0));
     let x = army.rand() * room.reduce((a, b) => a + b, 0), i = 0;
     while (i < room.length - 1 && (x -= room[i]) > 0) i++;
     count[i]++;
   }
   if (army.perk === 'homeland') for (let i = 0; i < count.length; i++) count[i] = Math.min(HIRE.cols, count[i] + PERK_FX.homeland); // 고향의 지원
   // the village's own people always offer the most: strictly more than either other people
-  const home = Math.max(0, PEOPLES.indexOf(village.origin ?? 'coast'));
+  const home = Math.max(0, peoples.indexOf(village.origin ?? 'coast'));
   for (let guard = 0; guard < 40; guard++) {
     const rival = count.findIndex((n, i) => i !== home && n >= count[home] && n > 0);
     if (rival < 0) break;
     count[rival]--;
     if (count[home] < HIRE.cols) count[home]++;
   }
-  village.slots = PEOPLES.map((o, pi) => {
+  village.slots = peoples.map((o, pi) => {
     // filled from the left, lowest tier first, the rest of the row left empty
     const kinds = Array.from({ length: count[pi] }, () => climb(army, ORIGINS[o].recruit, pick(army, share)))
       .sort((x, y) => (UNITS[x].tier ?? 1) - (UNITS[y].tier ?? 1));
@@ -359,7 +366,7 @@ export function meet(army: Army, place: Place, choice: 0 | 1): string {
     case 'lionLevy': {
       if (choice === 1) { for (const s of army.soldiers) s.xp += x(15); return `병사 모두 경험치 +${x(15)}`; }
       const hurt = injure(army), got: string[] = []; // the escort is cut down first: one of ours is hurt in the fight, then the freed men join
-      for (let i = 0; i < 2 && hasRoom(army); i++) { const from = PEOPLES[Math.floor(army.rand() * PEOPLES.length)], kind = ORIGINS[from].recruit; addRecruit(army, kind); got.push(UNITS[kind].name); }
+      for (let i = 0; i < 2 && hasRoom(army); i++) { const from = routePeoples(army.route)[Math.floor(army.rand() * routePeoples(army.route).length)], kind = ORIGINS[from].recruit; addRecruit(army, kind); got.push(UNITS[kind].name); }
       return `${got.join(', ')} 영입 · ${hurt}`;
     }
     case 'lionManor': {
@@ -371,7 +378,7 @@ export function meet(army: Army, place: Place, choice: 0 | 1): string {
     case 'refugees': {
       if (choice === 1) { for (const s of army.soldiers) s.xp += x(10); return `병사 모두 경험치 +${x(10)}`; }
       army.gold -= eventHirePrice(army, 'refugees');
-      const from = PEOPLES[Math.floor(army.rand() * PEOPLES.length)], kind = ORIGINS[from].recruit;
+      const from = routePeoples(army.route)[Math.floor(army.rand() * routePeoples(army.route).length)], kind = ORIGINS[from].recruit;
       addRecruit(army, kind);
       gainRep(army, from, 2); // word of it gets home
       return `${UNITS[kind].name} 영입`;
@@ -407,7 +414,7 @@ export function meet(army: Army, place: Place, choice: 0 | 1): string {
       if (choice === 1) { for (const s of army.soldiers) s.xp += x(15); return `병사 모두 경험치 +${x(15)}`; }
       army.gold -= eventHirePrice(army, 'burnt');
       const got: string[] = [];
-      for (let i = 0; i < 2 && hasRoom(army); i++) { const kind = ORIGINS[PEOPLES[Math.floor(army.rand() * PEOPLES.length)]].recruit; addRecruit(army, kind); got.push(UNITS[kind].name); }
+      for (let i = 0; i < 2 && hasRoom(army); i++) { const kind = ORIGINS[routePeoples(army.route)[Math.floor(army.rand() * routePeoples(army.route).length)]].recruit; addRecruit(army, kind); got.push(UNITS[kind].name); }
       return `${got.join(', ')} 영입`;
     }
     case 'captive': {
@@ -423,11 +430,12 @@ export function meet(army: Army, place: Place, choice: 0 | 1): string {
     case 'whalers': {
       if (choice === 1) return g(55);
       army.gold -= eventHirePrice(army, 'whalers');
-      const kind = ORIGINS.coast.recruit;
+      const from = routePeoples(army.route).includes('coast') ? 'coast' : routePeoples(army.route)[0];
+      const kind = ORIGINS[from].recruit;
       addRecruit(army, kind);
       const s = army.soldiers[army.soldiers.length - 1];
       s.xp = Math.max(s.xp, promoteXp(s.kind));
-      gainRep(army, 'coast', 1);
+      gainRep(army, from, 1);
       return `${UNITS[kind].name} 영입 · 바로 승급 가능`;
     }
     case 'abbey': {
@@ -582,13 +590,22 @@ export const goldText = (army: Army) => army.developerMode ? '∞' : String(army
 /** Jump to the existing realm's actual encounter data at the requested chapter difficulty. */
 export function developerChapter(army: Army, chapter: number, realm: Realm) {
   if (!army.developerMode || ![1, 2, 3, 4].includes(chapter) || !realmsForChapter(chapter).includes(realm)) throw new Error('invalid developer chapter');
-  army.route = makeRoute(army.seed, chapter, realm);
+  army.route = makeRoute(army.seed, chapter, realm, chapter > 1 ? closestPeople(army, chapter) : undefined, routePeoples(army.route));
   army.offer = undefined;
   fillMuster(army);
 }
+/** Equal reputation: deterministic draw among the previously available tied cultures. */
+export function closestPeople(army: Army, chapter: number): Origin {
+  const top = Math.max(...PEOPLES.map(o => repOf(army,o)));
+  const tied = PEOPLES.filter(o => repOf(army,o) === top);
+  const prior = tied.filter(o => routePeoples(army.route).includes(o));
+  const pool = prior.length ? prior : tied;
+  return pool[Math.floor(rng(army.seed*1777+chapter*37)()*pool.length)];
+}
 /** After the last boss of a route, a new and harder chapter begins. */
 export function nextChapter(army: Army) {
-  army.route = makeRoute(army.seed, army.route.chapter + 1);
+  const chapter = army.route.chapter + 1;
+  army.route = makeRoute(army.seed, chapter, undefined, closestPeople(army, chapter), routePeoples(army.route));
   army.gold += CAMPAIGN.chapterGold; // a purse for the new road
   for (const s of [...army.soldiers, ...army.heroes]) {
     if (s.hurt) recoverUnit(s, army);
@@ -715,6 +732,8 @@ export function honorTitle(h?: SoldierHistory): string {
 export const VETERAN = { nameBattles: 7, exceptionalBattles: 6, exceptionalKills: 20,
   epithetBattles: 14, exceptionalEpithetBattles: 12, exceptionalEpithetKills: 40, awardChance: 0.25 } as const;
 const SOLDIER_NAMES: Record<Origin, readonly string[]> = {
+  wetland: ['브램','로언','오윈','해럴','에드윈','토빈','코먼','펜릭','웨런','메릭','엘든','리브','헤론','카덴','오든','레빈'],
+  nomad: ['나빌','라시드','아델','카말','자말','라피','하디','사파르','이산','누리','아딜','바히르','말릭','자말','아심','사힐'],
   coast: ['레온','마렌','오스릭','다리안','로웬','에드릭','세드릭','루칸','발렌','코린','테오','레나르','보렌','아델','요렌','가렌','마르셀','토렌','실반','코벨','로렌','베릭','하렌','아르노'],
   mountain: ['브란','울릭','하르드','토르벤','그롬','보른','스테인','도르간','크라스','바르딘','할덴','브레그','울프','오르만','드루크','카르넨','로크','베른','그라드','에르그','토르크','마그룬','바르스','호르딘'],
   forest: ['실렌','리안','아렌','네리스','엘란','페린','로이','이벨','린드','아르벨','타린','레일','니렌','세린','알윈','시온','에일','마엘','에렌','로빈','에스린','일렌','다엘','테린'],
@@ -776,6 +795,7 @@ export function awardVeteranNames(army: Army, res: BattleResult): { named: Soldi
 
 /** Who an elite island may hold prisoner: a soldier one promotion up from any of the three peoples' recruits. */
 export const PRISONERS: UnitKind[] = PEOPLES.flatMap((o) => PROMOTIONS[ORIGINS[o].recruit] ?? []);
+export const availablePrisoners = (army: Army) => PRISONERS.filter(k => routePeoples(army.route).includes(UNITS[k].origin!));
 
 /** Settle a battle: xp, gold, a hero for a fallen general, a freed prisoner for an elite island, and the next island. */
 export function settle(army: Army, res: BattleResult, boss: boolean, elite = false, goal?: GoalKind): Report {
@@ -868,7 +888,8 @@ export function settle(army: Army, res: BattleResult, boss: boolean, elite = fal
   const bossRelic = res.won && boss && !bossPick.length ? draw(army, tierOf(army, RELIC_DROP.eliteTiersLate)) : null;
   if (bossRelic) take(army, bossRelic);
   // the prisoner joins if there is room (with none, it is set free and goes home)
-  const rescued = res.won && elite && hasRoom(army) ? PRISONERS[Math.floor(army.rand() * PRISONERS.length)] : null;
+  const recruitPool = availablePrisoners(army);
+  const rescued = res.won && elite && hasRoom(army) ? recruitPool[Math.floor(army.rand() * recruitPool.length)] : null;
   if (rescued) addRecruit(army, rescued);
   // 2장: a goal won brings the local ruling house's retainer (with no room, it cannot join).
   // Past the chapter's goal the army grows again: count the extra room before granting the noble.
@@ -926,3 +947,4 @@ export function developerRemove(army: Army, kind: UnitKind): boolean {
   const s = [...army.soldiers].reverse().find((x) => x.kind === kind);
   return !!s && dismissSoldier(army, s.id);
 }
+

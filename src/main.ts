@@ -16,6 +16,7 @@ import {
   hireBoard, hireSlot, slotBlock, slotCost, slotOpen, enableDeveloperArmy, restoreDeveloperGold, goldText, developerChapter,
   startPerk, fillDeveloperXp, developerAdd, developerRemove,
   type Face,
+  hirePeoples
 } from './army.ts';
 import { RELIC_ART } from './relicArt.ts';
 import { COMMON_HEROES, HERO_DEFS, MERIT, heroDef, heroLook, lookColor, type HeroDef } from './heroes.ts';
@@ -25,7 +26,7 @@ import { rng } from './hex.ts';
 import { skillsOf, skillValue, SKILL_INFO, SKILL_LIST, SKILL_RANGE, type SkillKey } from './skills.ts';
 import { soldierMods, shownTraits } from './traits.ts';
 import { TRAIT, TRAITS, WOUNDS, type TraitId, type WoundId } from './data.ts';
-import { choices, commit, finished, go, unchoose, developerJump, drawRealm, hostStage, isCombatPlace, realmOf, routeStage, type Place } from './route.ts';
+import { routePeoples, choices, commit, finished, go, unchoose, developerJump, drawRealm, hostStage, isCombatPlace, realmOf, routeStage, type Place } from './route.ts';
 import { attack, callPrisoners, forceWin, selfSteered, clearQueue, queueOrder, lineOrder, goalState, modeState, cartProgress, escortWaveAt, holdGround, matchPace, stop, hostFor, hasSwordSwap, type Host, order, readyStats, result, setFormation, startBattle, startSkirmish, step, type Battle, type Unit } from './battle.ts';
 /** The title skirmish: how much more the dead host is worth than the band, for about even odds (found by simulation). */
 const SKIRMISH_EDGE = 1.2; // the tree's T3–T4 kinds carry more than their health and blows show (armour, volleys, charges), so a little less of them
@@ -1570,13 +1571,13 @@ function showBegin() {
   drawRand = rng(runSeed);
   roll();
   $('begin-title').textContent = `${inlandRealm(realmOf(army.route))?'진입':'상륙'} 전 부대 편성 · ${army.route.rows[pendingStartRow][pendingStartCol]?.field ? fieldName(army.route.rows[pendingStartRow][pendingStartCol].field!) : '선택한 거점'} 지역`;
-  $('begin-hint').textContent = `장수 1명과 병사 ${CAMPAIGN.startSoldiers}명으로 출발합니다. 카드를 눌러 능력치를 확인하고, 다시 뽑기는 횟수 제한 없이 이용할 수 있습니다.`;
+  $('begin-hint').textContent = `이번 원정: ${routePeoples(army.route).map(o => ORIGINS[o].name).join(" · ")}. 장수 1명과 병사 ${CAMPAIGN.startSoldiers}명으로 출발합니다. 다시 뽑기는 제한 없이 이용할 수 있습니다.`;
   $('go').textContent = army.developerMode ? '부대 확정 · 이동' : '부대 확정 · 전투 시작';
   show('begin');
 }
 
 function roll() {
-  draw = rollStart(drawRand);
+  draw = rollStart(drawRand, routePeoples(army.route));
   const h: Hero = { ...HERO_POOL.find((x) => x.id === draw.heroId)!, ...draw.face, perks: [] };
   const cards: { pick: Pick; title: string; sub: string; elite: boolean }[] = [
     { pick: { hero: h }, title: h.name, sub: `장수 · ${UNITS[h.kind].name}`, elite: true },
@@ -2075,7 +2076,7 @@ function showVillage(v: Place) {
   document.getElementById('village-shop-btn')?.remove(); document.getElementById('village-tree-btn')?.remove();
   ensureVillageEquipmentStock(v);
   show('village');
-  $('village').classList.remove('merchant-shop', 'ruins-encounter', 'camp-encounter', 'event-layout', 'road-event', 'elite-spoils', 'village-theme--forest', 'village-theme--coast', 'village-theme--mountain');
+  $('village').classList.remove('merchant-shop', 'ruins-encounter', 'camp-encounter', 'event-layout', 'road-event', 'elite-spoils', 'village-theme--forest', 'village-theme--coast', 'village-theme--mountain', 'village-theme--wetland', 'village-theme--nomad');
   $('village').classList.add('village-recruit', `village-theme--${v.origin!}`);
   $('village').style.setProperty('--village-bg-image', `url("${import.meta.env.BASE_URL}assets/${realmArt(`village-${v.origin!}`)}.webp")`);
   if (practiceStage === 'village') practiceHint(army.soldiers.length <= practiceBase ? '2/4 · 병사 고용: 마음에 드는 병사 카드를 두 번 눌러 부대에 넣으세요.' : '3/4 · 장비 구매: 오른쪽 장비 상점에서 장비를 사세요. 다 샀다면 떠나기.');
@@ -2087,7 +2088,7 @@ function showVillage(v: Place) {
   stopPurse(`남은 병사 ${v.stock}명`);
   $('village-hire').className = 'hire-layout';
   const rows = board.map((_, ri) => {
-    const origin = PEOPLE_ORDER[ri] ?? houseOf(realmOf(army.route)); // a fourth row: the local ruling house's retainers (2장)
+    const origin = board[ri].find(slot => slot)?.origin ?? hirePeoples(army,v)[ri] ?? houseOf(realmOf(army.route)); // a fourth row: the local ruling house's retainers (2장)
     // the people's own column: its mark, its name, how it regards the army; nothing else
     const head = el('div', { className: `hire-people origin-${origin}` + (isHouse(origin) ? ' origin-noble' : '') + (origin === v.origin ? ' home' : '') },
       crest(origin),
@@ -2170,9 +2171,9 @@ function confirmDismiss(h: Army['heroes'][number], incoming: string, cost: numbe
   overlay.append(dialog); document.body.append(overlay);
   no.focus();
 }
-const PEOPLE_ORDER: Origin[] = ['coast', 'mountain', 'forest'];
+
 /** A people's mark (public/assets/crests): the anchor of the coast towns, the horned peak of the mountain clans, the oak of the forest folk, the cross and mace of the fjord lord's house; and the foes': the bone hand of the dead, the red shield of the raiders. */
-const CRESTS = ['coast', 'mountain', 'forest', 'noble', 'crescent', 'citadel', 'alpine', 'ashen', 'hawk', 'dead', 'north', 'south', 'west', 'white', 'lion', 'wolf', 'crown'] as const;
+const CRESTS = ['coast', 'mountain', 'forest', 'wetland','nomad', 'noble', 'crescent', 'citadel', 'alpine', 'ashen', 'hawk', 'dead', 'north', 'south', 'west', 'white', 'lion', 'wolf', 'crown'] as const;
 const crestReady = new Set<string>(); // the marks whose pictures have loaded: only those are drawn (no broken picture while one is missing)
 const CREST_FILE: Partial<Record<(typeof CRESTS)[number], string>> = { south: 'south-sun', west: 'west-sword', crescent: 'south-sand', citadel: 'west-iron' }; // renamed so no old cached picture shows
 const crestSrc = (o: (typeof CRESTS)[number]) => `${import.meta.env.BASE_URL}assets/crests/${CREST_FILE[o] ?? o}.png`;
@@ -2924,7 +2925,7 @@ function renderSetup() {
   const warn = boss ? `${bossName()}이 온다` : elite ? '정예' : goal ? `${GOALS[goal].icon} ${goalName(goal)}` : mode ? `${MODES[mode].icon} ${MODES[mode].name}` : '';
   $('setup-title').innerHTML = beforeBattle
     ? here()?.street ? `<span class="plaque">4장 · 왕도 시가전</span><small class="note">집들이 가른 세 갈래 길로 왕궁 광장까지. 연합군은 세 라인 모두로 진격하지만 바리케이드는 우리 병사만 부술 수 있다. 병종에 맞는 라인을 골라 2겹을 돌파하면 광장 진입. 라인을 더 뚫을수록 광장 수비가 빠져나온다. 감옥(우 라인) 문 앞을 3초간 지키면 포로 합류. 근위대장을 쓰러뜨리고 군기를 3초간 점령<br>${STREET.lanes.map((l) => `${l.name} ${l.title}(${l.bane} 유리)`).join(' / ')}</small>` : here()?.convoy ? '<span class="plaque">4장 · 공성 자재 호위</span><small class="note">충차 부품과 사다리 수레를 숲길 끝까지 호송. 수레는 아군이 곁에 있어야 움직이고, 양쪽 숲에서 매복이 나온다. 살아남은 수레만큼 공성전 충차 강화</small>' : here()?.coastAssault ? '<span class="plaque">4장 · 해안 관문 돌파</span><small class="note">두 방어선을 돌파하고 고지 거점을 3초간 점령</small>' : here()?.clash ? '<span class="plaque">4장 · 공성전</span><small class="note">검은왕관이 지키는 성벽을 연합군과 함께 공략. 사다리로 망루 2곳을 점령하고 충차를 호위해 성문을 부순 뒤, 기사단장을 쓰러뜨리고 군기를 3초간 점령</small>' : `<span class="plaque">${army.island}번째 섬 · ${fieldName(here()!.field!)}</span>${warn ? `<span class="isle-tag">${warn}</span>` : ''}<small class="note">${mode && !goal && !boss && !elite ? MODES[mode].note : FIELDS[here()!.field!].note}</small>`
-    : `<span class="plaque">부대</span><small class="note">평판 ${PEOPLES.map((o) => `${people(o)} ${REP.names[rankOf(army, o)]}`).join(' · ')}</small>`;
+    : `<span class="plaque">부대</span><small class="note">평판 ${routePeoples(army.route).map((o) => `${people(o)} ${REP.names[rankOf(army, o)]}`).join(' · ')}</small>`;
   $('gold').innerHTML = purse();
   $('start').hidden = !beforeBattle;
   const cap = beforeBattle ? musterFor(here()?.field ?? 'coast', army.route.chapter, army.route.row) : capsOf(army).muster, going = mustered(army).length;
@@ -4697,3 +4698,4 @@ function frame(now: number) {
 requestAnimationFrame(frame);
 // A first visit goes straight into the short tutorial battle; it can be left at any time
 if (firstVisit()) startTutorial(); else showTitle();
+

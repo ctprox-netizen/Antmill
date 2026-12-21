@@ -8042,3 +8042,16 @@ img { -webkit-user-drag:none; user-select:none; }
   .skill-book .skill-entry header b { font-size: 13.5px; } .skill-book .skill-entry > p { font-size: 11.5px; }
   .holder-pop { max-height: calc(100vh - 16px); } .holder-tile img { width: 52px; height: 52px; } .holder-grid { grid-template-columns: repeat(auto-fill, minmax(84px, 1fr)); }
 }
+
+
+/* New recruiting cultures: subdued reed green and ochre, matching the village artwork. */
+#village.village-recruit.village-theme--wetland {
+  --recruit-accent:#c0c99a; --recruit-edge:#78815a; --well:rgba(40,48,34,.86);
+}
+#village.village-recruit.village-theme--nomad {
+  --recruit-accent:#e6c489; --recruit-edge:#ad8950; --well:rgba(57,43,28,.87);
+}
+.route .place.village.origin-wetland .node-face { fill:#737d4c; }
+.route .place.village.origin-wetland .node-rim { fill:#b3bf8d; stroke:#424b30; }
+.route .place.village.origin-nomad .node-face { fill:#b38a49; }
+.route .place.village.origin-nomad .node-rim { fill:#e3bd78; stroke:#694c24; }

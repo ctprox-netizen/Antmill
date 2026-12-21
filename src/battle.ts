@@ -5,7 +5,7 @@ import { soldierMods } from './traits.ts';
 import { DIRS, TILE, dist, fromWorld, key, neighbours, rng, toWorld } from './hex.ts';
 import { shipSpot } from './ground.ts';
 import { makeContinentalBattlefield, linked, propAt, steps, walk, type Island, type Tile } from './island.ts';
-import { heroPower, meritOf, PRISONERS, type Army, type BattleResult } from './army.ts';
+import { heroPower, meritOf, availablePrisoners, type Army, type BattleResult } from './army.ts';
 import { HERO_DEFS, HERO_FX, fx, heroBody, heroDef, type HeroBody, type HeroDef, type HeroKey } from './heroes.ts';
 import { hostStage, realmOf, routeStage } from './route.ts';
 import { EQUIPMENT, type EquipmentId, type EquipmentStats } from './equipment.ts';
@@ -354,8 +354,8 @@ export function startBattle(island: Island, army: Army, seed: number, boss = fal
   for (const s of army.soldiers.filter((x) => (x.squad ?? 1) > 0)) { const u = addUnit(b, 'ally', s.kind, home, false, s.id, s.star ? MASTERY.power[s.kind] ?? 1.3 : 1, s.equipment); traitUnit(u, soldierMods(army.seed, s)); if (s.hurt) u.wounded = true; if (s.star) { u.star = true; if (u.ammo !== undefined) u.ammo += MASTERY.ammo; } } // 기질 · 흉터 · 부상의 종류 (a soldier's wound is its own kind)
   // 용병 계약서: a sellsword of the second tier for this fight only (no army id: it earns nothing and is not kept)
   // 총대장의 금화 자루: a sellsword of the third tier, every fight, unpaid
-  if (rel(b, 'captainPurse')) { const pool = PRISONERS.flatMap((k) => PROMOTIONS[k] ?? []); const s = addUnit(b, 'ally', pool[Math.floor(b.rand() * pool.length)], home, false, -1); s.sellsword = true; b.events.push({ type: 'relic', relic: 'captainPurse', id: s.id }); }
-  if (rel(b, 'contract') && army.gold >= RELIC_DROP.contractGold) { const s = addUnit(b, 'ally', PRISONERS[Math.floor(b.rand() * PRISONERS.length)], home, false, -1); s.sellsword = true; b.events.push({ type: 'relic', relic: 'contract', id: s.id }); }
+  if (rel(b, 'captainPurse')) { const pool = availablePrisoners(army).flatMap((k) => PROMOTIONS[k] ?? []); const s = addUnit(b, 'ally', pool[Math.floor(b.rand() * pool.length)], home, false, -1); s.sellsword = true; b.events.push({ type: 'relic', relic: 'captainPurse', id: s.id }); }
+  if (rel(b, 'contract') && army.gold >= RELIC_DROP.contractGold) { const s = addUnit(b, 'ally', availablePrisoners(army)[Math.floor(b.rand() * availablePrisoners(army).length)], home, false, -1); s.sellsword = true; b.events.push({ type: 'relic', relic: 'contract', id: s.id }); }
   for (const u of b.units) {
     if (u.side !== 'ally' || u.hero) continue;
     const st = UNITS[u.kind];
@@ -3736,3 +3736,4 @@ export function result(b: Battle): BattleResult {
 export const strikeFor = (b: Battle, u: Unit, o: Unit) => strike(b, u, o);
 /** For the tests: how much longer than usual u takes between blows (below 1: quicker). */
 export const paceFor = (b: Battle, u: Unit, shoot = false) => pace(b, u, shoot);
+

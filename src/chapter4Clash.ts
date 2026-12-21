@@ -1,3 +1,4 @@
+import { routePeoples } from './route.ts';
 // 4장 3번 노드 · 공성전: a long ridge runs from the coalition's camp (south-west) up to the old capital (north-east). Across it,
 // short of the castle, stands a stone curtain wall with its gate on the road and a tower at either hand; the Black Crown holds it,
 // shooters along the wall's walk, a garrison in each tower and a yard full of shields behind the gate. The coalition keeps coming
@@ -174,7 +175,8 @@ export function clashHost() {
 /** The coalition's people: the one of the three the army stands best with; with none ahead, any of those level at the top. */
 export function legionPeople(army: Army, rand: () => number): Origin {
   const top = Math.max(...PEOPLES.map((o) => repOf(army, o))), best = PEOPLES.filter((o) => repOf(army, o) === top);
-  return best[Math.floor(rand() * best.length)] ?? 'coast';
+  const active = best.filter(o => routePeoples(army.route).includes(o)), pool = active.length ? active : best;
+  return pool[Math.floor(rand() * pool.length)] ?? 'coast';
 }
 /** What that people sends: its 2티어 foot most of all, its 3티어 now and then; few shooters (no 3티어 ones), and no riders
  *  (they would outrun the line). */
@@ -448,3 +450,4 @@ export function stepClashBattle(c: ClashBattle, dt: number) {
     }
   }
 }
+

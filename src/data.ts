@@ -1,13 +1,14 @@
 // Every balance number lives here. Distances are in world units (a hex tile is 2 across), times in seconds.
-export type Origin = 'coast' | 'mountain' | 'forest' | 'noble' | 'crescent' | 'citadel' | 'alpine' | 'ashen' | 'hawk';
+export type Origin = 'wetland' | 'nomad' | 'coast' | 'mountain' | 'forest' | 'noble' | 'crescent' | 'citadel' | 'alpine' | 'ashen' | 'hawk';
 /** The great houses of 2장: one to each realm, a row of its own in the village, its retainer the prize of the chapter's goal. */
 export const HOUSES: readonly Origin[] = ['noble', 'crescent', 'citadel', 'alpine', 'ashen', 'hawk'];
 export const isHouse = (o?: Origin | null) => !!o && HOUSES.includes(o);
 /** The house whose lands a realm of 2장 is: the fjord lord in the north, the golden crescent in the south, the black-iron citadel in the west. */
 export const houseOf = (realm: string): Origin => (realm === 'south' ? 'crescent' : realm === 'west' ? 'citadel' : realm === 'white' ? 'alpine' : realm === 'lion' ? 'ashen' : realm === 'wolf' ? 'hawk' : 'noble');
 /** The three peoples who live on the islands: the villages, the starting draw and the prisoners come from these. */
-export const PEOPLES: Origin[] = ['coast', 'mountain', 'forest'];
+export const PEOPLES: Origin[] = ['coast', 'mountain', 'forest', 'wetland', 'nomad'];
 export type UnitKind =
+  | 'nomadRecruit' | 'nomadSaber' | 'nomadShield' | 'nomadGuard' | 'nomadJavelin' | 'nomadVeteranJav' | 'nomadEliteJav' | 'nomadBow' | 'nomadComposite' | 'nomadEliteBow' | 'nomadTwin' | 'nomadHorseBow' | 'marshRecruit' | 'marshBill' | 'marshGlaive' | 'marshReaper' | 'marshPike' | 'marshMace' | 'marshVeteranMace' | 'marshGuard' | 'marshSpearShield' | 'marshSling' | 'marshVeteranSling' | 'marshCrossbow'
   | 'conscript' | 'spearman' | 'pikeman' | 'phalanx' | 'swordsman' | 'guardsman' | 'javelineer' | 'crossbow' | 'arbalest' | 'repeater' | 'paviseGuard'
   | 'highlander' | 'axeman' | 'warlord' | 'berserker' | 'axethrower' | 'shieldbearer' | 'ironclad' | 'ironwall' | 'hammerer' | 'armorBreaker' | 'slinger' | 'stoneSlinger'
   | 'woodsman' | 'hunter' | 'longbow' | 'marksman' | 'swordbow' | 'skirmisher' | 'bladedancer' | 'horseArcher' | 'forestWarrior' | 'greatsword' | 'forestGuardian'
@@ -89,6 +90,30 @@ export const FLANK = {
   hold: 0.6, // seconds a chosen side is kept before choosing again
 };
 export const UNITS: Record<UnitKind, UnitStats> = {
+  nomadRecruit: { name: '사막 징집병', origin:'nomad', tier:1, hp:62, dmg:8, cooldown:1.15, range:MELEE, speed:2.5, def:1, eva:8, note:'기동성 있는 근접 전투' },
+  nomadSaber: { name: '사막 곡도병', origin:'nomad', tier:2, hp:91, dmg:11, cooldown:0.95, range:MELEE, speed:2.55, def:2, shield:.72,eva:12, note:'기동성 있는 근접 전투' },
+  nomadShield: { name: '사막 방패병', origin:'nomad', tier:3, hp:126, dmg:13, cooldown:1.1, range:MELEE, speed:2.25, def:4, shield:.52,eva:8, note:'기동성 있는 근접 전투' },
+  nomadGuard: { name: '사막 중갑방패병', origin:'nomad', tier:4, hp:164, dmg:16, cooldown:1.15, range:MELEE, speed:2.05, def:6, shield:.48,eva:5, note:'기동성 있는 근접 전투' },
+  nomadJavelin: { name: '사막 투창병', origin:'nomad', tier:2, hp:77, dmg:16, cooldown:2.1, range:4.5, speed:2.55, def:1, ranged:true,ammo:5,closeIn:1.4,pierce:.35,meleePierce:0,acc:79,melee:{dmg:11,cooldown:1.05}, note:'투척 후 근접무기 전환' },
+  nomadVeteranJav: { name: '사막 숙련투창병', origin:'nomad', tier:3, hp:100, dmg:21, cooldown:2.1, range:5, speed:2.55, def:2, ranged:true,ammo:6,closeIn:1.4,pierce:.45,meleePierce:0,acc:83,shield:.68,melee:{dmg:14,cooldown:1.0}, note:'투척 후 근접무기 전환' },
+  nomadEliteJav: { name: '사막 정예투창병', origin:'nomad', tier:4, hp:132, dmg:25, cooldown:2.1, range:5.5, speed:2.5, def:3, ranged:true,ammo:7,closeIn:1.4,pierce:.5,meleePierce:0,acc:87,shield:.65,melee:{dmg:17,cooldown:1.0}, note:'투척 후 근접무기 전환' },
+  nomadBow: { name: '사막 궁병', origin:'nomad', tier:2, hp:55, dmg:10, cooldown:1.35, range:6.5, speed:2.5, def:1, ranged:true,acc:82,eva:10, note:'원거리 견제' },
+  nomadComposite: { name: '사막 복합궁병', origin:'nomad', tier:3, hp:73, dmg:15, cooldown:1.5, range:7.5, speed:2.5, def:2, ranged:true,acc:88,eva:10, note:'원거리 견제' },
+  nomadEliteBow: { name: '사막 정예궁병', origin:'nomad', tier:4, hp:89, dmg:19, cooldown:1.6, range:8.5, speed:2.4, def:3, ranged:true,acc:92,eva:10,pierce:.2, note:'원거리 견제' },
+  nomadTwin: { name: '사막 쌍곡도병', origin:'nomad', tier:3, hp:105, dmg:12, cooldown:0.75, range:MELEE, speed:2.8, def:2, eva:17, note:'기동성 있는 근접 전투' },
+  nomadHorseBow: { name: '사막 기마궁병', origin:'nomad', tier:3, hp:91, dmg:12, cooldown:1.65, range:7, speed:4, def:2, mounted:true,ranged:true,quiver:14,closeIn:1.6,melee:{dmg:12,cooldown:1.1},acc:84,eva:15, note:'기마궁술·화살 소진 후 곡도' },
+  marshRecruit: { name: '습지 징집병', origin:'wetland', tier:1, hp:67, dmg:8, cooldown:1.25, range:MELEE+.15, speed:2.15, def:1, eva:5, note:'기동성 있는 근접 전투' },
+  marshBill: { name: '습지 갈고리창병', origin:'wetland', tier:2, hp:92, dmg:13, cooldown:1.4, range:MELEE+.4, speed:2.05, def:2, antiCharge:true,shieldBreak:1.2, note:'장병기 돌격 저지' },
+  marshGlaive: { name: '습지 언월도병', origin:'wetland', tier:3, hp:121, dmg:18, cooldown:1.65, range:MELEE+.45, speed:1.95, def:3, cleave:1,shieldBreak:1.25, note:'전방 다수 공격' },
+  marshReaper: { name: '습지 장병기 수호병', origin:'wetland', tier:4, hp:153, dmg:23, cooldown:1.8, range:MELEE+.55, speed:1.9, def:5, cleave:2,shieldBreak:1.3, note:'전방 다수 공격' },
+  marshPike: { name: '습지 장창병', origin:'wetland', tier:3, hp:112, dmg:13, cooldown:1.35, range:MELEE+.65, speed:2, def:3, antiCharge:true, note:'장병기 돌격 저지' },
+  marshMace: { name: '습지 철퇴방패병', origin:'wetland', tier:2, hp:104, dmg:11, cooldown:1.3, range:MELEE, speed:1.95, def:3, shield:.62,pierce:.2, note:'갑옷 관통·방패 방어' },
+  marshVeteranMace: { name: '습지 중철퇴병', origin:'wetland', tier:3, hp:137, dmg:15, cooldown:1.4, range:MELEE, speed:1.85, def:5, shield:.56,pierce:.35, note:'갑옷 관통·방패 방어' },
+  marshGuard: { name: '습지 철갑수호병', origin:'wetland', tier:4, hp:171, dmg:18, cooldown:1.45, range:MELEE, speed:1.75, def:6, shield:.5,pierce:.45, note:'갑옷 관통·방패 방어' },
+  marshSpearShield: { name: '습지 방패창병', origin:'wetland', tier:3, hp:132, dmg:12, cooldown:1.3, range:MELEE+.35, speed:1.9, def:4, shield:.55,antiCharge:true, note:'장병기 돌격 저지' },
+  marshSling: { name: '습지 투석병', origin:'wetland', tier:2, hp:74, dmg:13, cooldown:1.7, range:5.5, speed:2.3, def:1, ranged:true,ammo:6,closeIn:1.4,acc:78,melee:{dmg:10,cooldown:1.15}, note:'투척 후 근접무기 전환' },
+  marshVeteranSling: { name: '습지 숙련투석병', origin:'wetland', tier:3, hp:99, dmg:18, cooldown:1.85, range:6.5, speed:2.2, def:2, ranged:true,ammo:7,closeIn:1.4,acc:84,melee:{dmg:13,cooldown:1.1}, note:'투척 후 근접무기 전환' },
+  marshCrossbow: { name: '습지 사냥쇠뇌병', origin:'wetland', tier:3, hp:76, dmg:18, cooldown:2.7, range:8, speed:2.1, def:2, ranged:true,acc:88,pierce:.55, note:'원거리 견제' },
   // Chapter 4, Black Crown: enemy-only independent unit definitions (not in the chapter 1–3 pools).
   crownShield: { name: '왕관 방패병', tier: 2, hp: 67, dmg: 7, cooldown: 1.5, range: MELEE, speed: 1.4, def: 3, wall: true, shield: .4, note: '밀집 방패벽. 정면에서 강하고 도끼에 취약' },
   crownPike: { name: '왕관 장창병', tier: 3, hp: 86, dmg: 13, cooldown: 1.55, range: MELEE + .78, speed: 1.72, antiCharge: true, pikeRank: true, def: 3, note: '방패벽 뒤에서 장창으로 보병과 기병을 저지' },
@@ -281,6 +306,8 @@ export const ORIGINS: Record<Origin, { name: string; recruit: UnitKind; blurb: s
   coast: { name: '해안 도시', recruit: 'conscript', blurb: '창과 석궁의 정규군. 방패벽과 원거리에 강하다' },
   mountain: { name: '산악 부족', recruit: 'highlander', blurb: '방패와 도끼의 중보병. 느리지만 버틴다' },
   forest: { name: '숲 민족', recruit: 'woodsman', blurb: '사냥꾼과 쌍검. 빠르지만 맞으면 약하다' },
+  wetland: { name:'습지 주민', recruit:'marshRecruit', blurb:'언월도와 철퇴, 긴 무기와 갑옷 관통 중심' },
+  nomad: { name:'사막 유목민', recruit:'nomadRecruit', blurb:'곡도와 복합궁, 투창으로 중거리 교전' },
   noble: { name: '피오르 가문', recruit: 'retainer', blurb: '땅을 빼앗긴 북방 영주의 철퇴 방패병. 2장 중간 목표 보상, 또는 2장 마을에서 드물게 비싸게 고용' },
   crescent: { name: '황금 초승달 가문', recruit: 'sandRetainer', blurb: '붉은 모래 연맹에 맞서는 남방 옛 귀족가의 투창병. 던지고 곡도와 방패로 파고듦. 남방 2장 목표 보상, 또는 남방 마을에서 비싸게 고용' },
   alpine: { name: '은고개 가문', recruit: 'alpineRetainer', blurb: '고개를 빼앗긴 산간 성주의 미늘창 종사. 3장 중간 목표 보상 및 마을 고용' },
@@ -291,6 +318,19 @@ export const ORIGINS: Record<Origin, { name: string; recruit: UnitKind; blurb: s
 
 // Not every line is the same shape: coast spreads three ways, mountain runs two long lines, forest is quick and short.
 export const PROMOTIONS: Partial<Record<UnitKind, UnitKind[]>> = {
+  nomadRecruit: ['nomadSaber', 'nomadJavelin', 'nomadBow'],
+  nomadSaber: ['nomadShield', 'nomadTwin'],
+  nomadShield: ['nomadGuard'],
+  nomadJavelin: ['nomadVeteranJav'],
+  nomadVeteranJav: ['nomadEliteJav'],
+  nomadBow: ['nomadComposite', 'nomadHorseBow'],
+  nomadComposite: ['nomadEliteBow'],
+  marshRecruit: ['marshBill', 'marshMace', 'marshSling'],
+  marshBill: ['marshGlaive', 'marshPike'],
+  marshGlaive: ['marshReaper'],
+  marshMace: ['marshVeteranMace', 'marshSpearShield'],
+  marshVeteranMace: ['marshGuard'],
+  marshSling: ['marshVeteranSling', 'marshCrossbow'],
   conscript: ['spearman', 'swordsman', 'crossbow'],
   spearman: ['pikeman'],
   pikeman: ['phalanx'],
@@ -561,8 +601,8 @@ export const stageMight = (n: number) => 1 + FOES.lateMight * Math.max(0, n - 3)
 export const foeTiers = (n: number): [number, number] => { const sh = tierShares(n); return [1, sh[4] > 0 ? 3 : sh[3] > 0 ? 2 : 1]; };
 
 /** Direct fire: crossbows and throwers shoot flat and need a clear line from eye to target; bows loose high and can drop a shot over a rise. */
-export const CROSSBOW_SHOTS: ReadonlySet<UnitKind> = new Set<UnitKind>(['crossbow','arbalest','repeater','paviseGuard','heroXbow','ironRetainer','ironOathguard','ironHouseGuard','ironXbow','heavyXbow','ironPiercer','whiteXbow','whitePavise','whiteVeteranXbow','crownCrossbow']);
-export const DIRECT_FIRE: ReadonlySet<UnitKind> = new Set<UnitKind>([...CROSSBOW_SHOTS, 'javelineer', 'axethrower', 'slinger', 'stoneSlinger']);
+export const CROSSBOW_SHOTS: ReadonlySet<UnitKind> = new Set<UnitKind>(['crossbow','arbalest','repeater','paviseGuard','heroXbow','ironRetainer','ironOathguard','ironHouseGuard','ironXbow','heavyXbow','ironPiercer','whiteXbow','whitePavise','whiteVeteranXbow','crownCrossbow','marshCrossbow']);
+export const DIRECT_FIRE: ReadonlySet<UnitKind> = new Set<UnitKind>([...CROSSBOW_SHOTS, 'javelineer', 'axethrower', 'slinger', 'stoneSlinger','nomadJavelin','nomadVeteranJav','nomadEliteJav','marshSling','marshVeteranSling']);
 export const SHORT: Partial<Record<UnitKind, string>> = {
   crownShield:'방패', crownPike:'장창', crownCrossbow:'쇠뇌', crownMace:'철퇴', crownHeavy:'중갑', crownKnight:'창기', crownGuard:'친위', raider: '약탈', shieldRaider: '방패벽', berserkRaider: '분노전사', javelinRaider: '투창', bowRaider: '사냥꾼', spearRaider: '수호자', huscarl: '호위병', hornblower: '뿔나팔', jarl: '족장', frostShield: '서리방패', warmonger: '전쟁광', bloodBreaker: '파쇄자', stormJavelin: '폭풍투창', skeleton: '병사', boneKnight: '철갑기사', pikeSkel: '장창', halberdSkel: '미늘창', bowSkel: '명궁', wraithArcher: '망령궁', ghoul: '약탈귀', boneRider: '기수', charger: '돌격', shieldSkel: '방패', archerSkel: '궁수', armoredSkel: '갑옷', spearSkel: '창병', shaman: '주술사', general: '장군', boneHusk: '잔해', thrall: '노예', sandSlave: '부역병', serf: '농노',
   sandLevy: '징집', scimitar: '곡도', twinScimitar: '쌍곡도', gladiator: '검투사', javScout: '척후', sandJavelin: '투창', heatJavelin: '열풍투창', horseScout: '정찰기병', horseRaider: '약탈기병', desertCavalry: '기병대', sandGuard: '호위대', warDrummer: '전고수', sandLord: '군주',
@@ -579,8 +619,8 @@ export const lineup = (field: Field, n: number, realm: Realm = 'dead') =>
 const isSpear = (k: UnitKind) => !!UNITS[k].antiCharge;
 const isAxe = (k: UnitKind) => !!UNITS[k].shieldBreak;
 const isRider = (k: UnitKind) => !!UNITS[k].mounted;
-const isBolt = (k: UnitKind) => ['crossbow', 'arbalest', 'javelineer', 'heroXbow', 'axethrower', 'slinger', 'stoneSlinger'].includes(k); // heavy shot: bolts, javelins, axes
-const isBow = (k: UnitKind) => ['hunter', 'longbow', 'marksman', 'swordbow', 'horseArcher', 'heroBow', 'repeater'].includes(k); // quick shot: bows and the repeater
+const isBolt = (k: UnitKind) => ['crossbow','arbalest','javelineer','heroXbow','axethrower','slinger','stoneSlinger','marshCrossbow','marshSling','marshVeteranSling','nomadJavelin','nomadVeteranJav','nomadEliteJav'].includes(k); // heavy shot: bolts, javelins, axes
+const isBow = (k: UnitKind) => ['hunter','longbow','marksman','swordbow','horseArcher','heroBow','repeater','nomadBow','nomadComposite','nomadEliteBow','nomadHorseBow'].includes(k); // quick shot: bows and the repeater
 const isShooter = (k: UnitKind) => !!UNITS[k].ranged && !k.startsWith('hero');
 /**
  * 상성: each of the dead has its bane, whose blows on it count `mul` times; some have a prey, whom their own blows
@@ -779,7 +819,7 @@ export const CHAPTER_THREE_REALMS: Realm[] = ['white', 'lion', 'wolf'];
 export const realmsForChapter = (chapter: number): Realm[] => chapter <= 1 ? ['dead'] : chapter === 2 ? LATER_REALMS : chapter === 4 ? ['west'] : CHAPTER_THREE_REALMS;
 export const codexRealmOrder = () => [...new Set(Array.from({ length: CAMPAIGN.chapters }, (_, i) => realmsForChapter(i + 1)).flat())];
 export const codexOriginOrder = (): Origin[] => [...PEOPLES, ...new Set(codexRealmOrder().filter(r => r !== 'dead').map(houseOf))];
-export const MACE_KINDS: ReadonlySet<UnitKind> = new Set<UnitKind>(['retainer','oathshield','oathguard','maceman','heavyMace','whiteServant','ironMarshal','crownMace']);
+export const MACE_KINDS: ReadonlySet<UnitKind> = new Set<UnitKind>(['retainer','oathshield','oathguard','maceman','heavyMace','whiteServant','ironMarshal','crownMace','marshMace','marshVeteranMace','marshGuard']);
 
 /**
  * 적 승급 트리: like the army's own. Each realm has a root (T1) and lines that climb T2 → T3 → T4; specials and the
@@ -1508,7 +1548,7 @@ export const CLASH = {
   near: 12, // how strongly the draw favours edge spots near the army (world units along the ridge); far ones still come up now and then
   allyCap: 22, foeCap: 25, // most standing at once (the army's own, the camps' and the gate's men not counted)
   legionPower: 0.85, foePower: 1,
-  peoplePower: { coast: 1.11, mountain: 0.92, forest: 0.96 } as Record<string, number>, // the coalition's strength by its people, so each holds about as well
+  peoplePower: { coast: 1.11, mountain: 0.92, forest: 0.96, wetland: 1, nomad: 1 } as Record<string, number>, // the coalition's strength by its people, so each holds about as well
   legionKinds: ['swordsman', 'spearman', 'swordsman', 'crossbow', 'spearman', 'guardsman'] as UnitKind[],
   foeKinds: ['crownShield', 'crownPike', 'crownMace', 'crownShield', 'crownHeavy', 'crownPike', 'crownMace', 'crownShield', 'crownCrossbow'] as UnitKind[], // few shooters: one in nine
   // 공성: a stone curtain wall across the ridge, its gate on the road, a tower at either hand; the Crown holds it
@@ -1535,3 +1575,4 @@ export const CLASH = {
   banner: 3, // seconds on the gate's banner (commander down) to win
   rethink: 1.4, prune: 18,
 };
+
