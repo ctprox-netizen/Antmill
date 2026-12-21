@@ -524,3 +524,6 @@ The formation is set with a 진형 button beside 전체 in the battle cards, for
   · 4장 공성: 연합 사수는 사거리 안 성벽 위 적 사격, 근접은 성문 ±5 집결(siegeAim wide). playMarch HOLD 2.2/CAM 12.5, 확대 1.08. siegeField(): 공성 전장 장식(화살 인스턴스·그을림·사다리·방패·수레·섶단·진영 천막·모닥불·깃발·연기), 충돌 없음
   · 우호 부족 혜택 제거(ALLY_ROW·slotOpen·hireCost·home 행): 고정 민족 선택만 남김
   · village-wetland/nomad 아이콘: 표식 제거·여백 크롭·192px로 다른 마을과 통일
+  · 고용 hireCard(): peersOf(티어 평균·최대) 대비 statBar 막대, 기질 칩, 가격·부대 보유 수·승급 경로. 고용 칸 기질 em hover 시 그 기질 설명(떠나면 카드 복귀), 미니 막대·보유 수·승급 경로 줄은 제외. 상태창 행 전부 아이콘(clock/bow/target/boot/shield/eye/dodge). bornTraits: 숨은 기질 보유 시 TRAIT.third(0.04) 확률로 보이는 기질 하나 더(기존 추첨 뒤에 추가해 기존 병사 불변). 습지·사막 마을 아이콘 새 그림
+  · 승급 카드(promo2-card) button→div role=button(키보드 Enter/Space 유지), 특수 기술은 skillChips(tipChip) 재사용
+  · 승급 카드: 특수 기술 없는 병종은 "특수 기술 없음" 흐린 칩(줄 높이 유지, 설명 문구 칩 제거)

@@ -22,6 +22,11 @@ export const ICONS = {
   minus: `<path d="M6 12h12" ${S} stroke-width="3"/>`,
   retry: `<path d="M19 12a7 7 0 1 1-2.1-5" ${S} stroke-width="2.4"/><path d="M20.5 3.5v5h-5" ${S} stroke-width="2.4"/>`,
   flag: `<path d="M5 3v18" ${S} stroke-width="2.4"/><path d="M6 4h12l-3 4.5 3 4.5H6z" fill="currentColor"/>`,
+  clock: `<circle cx="12" cy="12" r="8.5" ${S} stroke-width="2.2"/><path d="M12 7.5V12l3.2 2.2" ${S} stroke-width="2.4"/>`,
+  boot: `<path d="M7 3h6v9.5l6.2 2.6c.9.4 1.3 1.1 1.3 2V20H4.5v-3.2L7 15z" fill="currentColor"/>`,
+  bow: `<path d="M6 3.5c7 2.5 9.5 10 8 17" ${S} stroke-width="2.2"/><path d="M6 3.5L14 20.5" ${S} stroke-width="1.2"/><path d="M4 12h15M16 9.5l3 2.5-3 2.5" ${S} stroke-width="2"/>`,
+  eye: `<path d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12z" ${S} stroke-width="2"/><circle cx="12" cy="12" r="3.2" fill="currentColor"/>`,
+  dodge: `<path d="M4 6l7 6-7 6" ${S} stroke-width="2.4"/><path d="M12 6l7 6-7 6" ${S} stroke-width="2.4" opacity=".55"/>`,
   star: `<path d="M12 2.8l2.8 5.9 6.4.8-4.7 4.4 1.2 6.4L12 17.1l-5.7 3.2 1.2-6.4-4.7-4.4 6.4-.8z" fill="currentColor"/>`,
 } as const;
 export type IconName = keyof typeof ICONS;

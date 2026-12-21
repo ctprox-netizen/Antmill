@@ -26,7 +26,7 @@ import { rng } from './hex.ts';
 import { skillsOf, skillValue, SKILL_INFO, SKILL_LIST, SKILL_RANGE, type SkillKey } from './skills.ts';
 import { soldierMods, shownTraits } from './traits.ts';
 import { TRAIT, TRAITS, WOUNDS, type TraitId, type WoundId } from './data.ts';
-import { routePeoples, choices, commit, finished, go, unchoose, developerJump, drawRealm, hostStage, isCombatPlace, realmOf, routeStage, type Place } from './route.ts';
+import { routePeoples, choices, commit, finished, go, unchoose, developerJump, drawRealm, hostStage, isCombatPlace, realmOf, routeStage, type Place, type HireSlot } from './route.ts';
 import { attack, callPrisoners, forceWin, selfSteered, clearQueue, queueOrder, lineOrder, goalState, modeState, cartProgress, escortWaveAt, holdGround, matchPace, stop, hostFor, hasSwordSwap, type Host, order, readyStats, result, setFormation, startBattle, startSkirmish, step, type Battle, type Unit } from './battle.ts';
 /** The title skirmish: how much more the dead host is worth than the band, for about even odds (found by simulation). */
 const SKIRMISH_EDGE = 1.2; // the tree's T3–T4 kinds carry more than their health and blows show (armour, volleys, charges), so a little less of them
@@ -1412,12 +1412,12 @@ function stage(into: string, p: Pick | null, extra: Node[] = []) {
     // a group with 숙련 ★ among them (none picked out): their stronger numbers after a ★
     row('체력', shown('hp', 0, '', false, one || !stars ? '' : ` · ★${Math.round(now.hp * sp)}`), 'heart'),
     row('공격력', shown('dmg', 1, '', false, one || !stars ? '' : ` · ★${num(now.dmg * sp, 1)}`), 'sword'),
-    row('공격 간격', shown('cooldown', 2, '초', true)),
-    row('사거리', st.ranged ? `${num(base.range, 1)} (원거리)` : base.range > st.range ? `근접 (${num(base.range, 1)})` : '근접'),
-    row('이동 속도', shown('speed', 2)),
-    row('방어력', shown('def', 0, '', false, one || !stars ? '' : ` · ★${now.def + MASTERY.def}`)),
-    row('명중률', `${st.acc ?? 95}%${st.trueAim ? ' (회피 무시)' : ''}`),
-    row('회피', shown('eva', 0, '%')),
+    row('공격 간격', shown('cooldown', 2, '초', true), 'clock'),
+    row('사거리', st.ranged ? `${num(base.range, 1)} (원거리)` : base.range > st.range ? `근접 (${num(base.range, 1)})` : '근접', st.ranged ? 'bow' : 'target'),
+    row('이동 속도', shown('speed', 2), 'boot'),
+    row('방어력', shown('def', 0, '', false, one || !stars ? '' : ` · ★${now.def + MASTERY.def}`), 'shield'),
+    row('명중률', `${st.acc ?? 95}%${st.trueAim ? ' (회피 무시)' : ''}`, 'eye'),
+    row('회피', shown('eva', 0, '%'), 'dodge'),
     ...(h ? [] : skillChips(kind)),
     el('p', { className: 'note' }, st.note),
     ...(h ? heroSkills(h) : []),
@@ -2178,10 +2178,17 @@ function showVillage(v: Place) {
         ...(!slot.sold && (slot.traits?.length || slot.hidden) ? [el('span', { className: 'hire-trait' }, ...(slot.traits ?? []).map((t) => el('em', { className: traitClass(t) }, TRAITS[t].name)), ...(slot.hidden ? [el('em', { className: 'hidden' }, '?')] : []))] : []),
         ...(!slot.sold && !slotOpen(army, slot, ci) ? [el('i', { className: 'hire-lock', ariaHidden: 'true' })] : []));
       if (!slot.sold) cell.onclick = () => tapHire(v, ri, ci);
-      hoverTip(cell, () => unitTip(slot.kind, [el('p', { className: 'tip-price' }, slot.sold ? '매진' : `금 ${slotCost(army, slot)}`),
-        ...(!slot.sold ? (slot.traits ?? []).map((t) => el('p', { className: `tip-trait ${TRAITS[t].mixed ? 'mixed' : TRAITS[t].good ? 'up' : 'down'}` }, `기질 · ${TRAITS[t].name}: ${TRAITS[t].note}`)) : []),
-        ...(!slot.sold && slot.traits && !slot.traits.length ? [el('p', { className: 'tip-trait' }, '평범함: 타고난 기질 없음')] : []),
-        ...(!slot.sold && slot.hidden ? [el('p', { className: 'tip-trait' }, '숨은 기질 하나: 첫 출전 후 드러남')] : []), ...(block ? [el('p', { className: 'cost' }, block)] : [])]));
+      hoverTip(cell, () => hireCard(slot.kind, slot, slotCost(army, slot), block));
+      // a 기질 chip on the cell: the mouse on it shows that 기질's note alone; off it, the soldier's card again
+      cell.querySelectorAll<HTMLElement>('.hire-trait em').forEach((em, i) => {
+        const t = slot.traits?.[i], note = t ? [el('b', {}, TRAITS[t].name), el('p', {}, TRAITS[t].note)] : [el('b', {}, '? 숨은 기질'), el('p', {}, '첫 출전 후 드러남')];
+        em.addEventListener('mouseenter', () => {
+          const tip = $('relic-tip'); tip.replaceChildren(el('div', { className: 'tb-note' }, ...note)); tip.classList.add('hover-tip'); tip.hidden = false;
+          const at = em.getBoundingClientRect(); tip.style.top = 'auto'; tip.style.bottom = `${innerHeight - at.top + 6}px`;
+          tip.style.left = `${Math.max(8, Math.min(innerWidth - tip.offsetWidth - 8, at.left + at.width / 2 - tip.offsetWidth / 2))}px`;
+        });
+        em.addEventListener('mouseleave', () => cell.dispatchEvent(new MouseEvent('mouseenter')));
+      });
       return cell;
     });
     return el('div', { className: 'hire-row' }, head, ...cells);
@@ -2480,12 +2487,49 @@ function hoverTip(from: HTMLElement, body: () => (Node | string)[]) {
 const tipped = <T extends HTMLElement>(e: T, body: () => (Node | string)[]): T => { hoverTip(e, body); return e; };
 const fmt = (n: number) => Number.isInteger(n) ? String(n) : n.toFixed(2).replace(/0$/, '');
 /** A kind of soldier, in a few lines: what it is, what it is worth in a fight. */
-const unitTip = (k: UnitKind, extra: (Node | string)[] = []): (Node | string)[] => {
+/** How a kind stands among the army's own kinds of its tier: each number against the best and the average of them. */
+const PEER_STATS = ['hp', 'dmg', 'cooldown', 'range', 'speed', 'def'] as const;
+type PeerStat = typeof PEER_STATS[number];
+const peerCache = new Map<number, Record<PeerStat, { avg: number; max: number; min: number }>>();
+function peersOf(tier: number) {
+  let got = peerCache.get(tier);
+  if (got) return got;
+  const kinds = (Object.keys(UNITS) as UnitKind[]).filter((k) => UNITS[k].origin && UNITS[k].origin! in ORIGINS && (UNITS[k].tier ?? 1) === tier);
+  got = Object.fromEntries(PEER_STATS.map((s) => { const v = kinds.map((k) => Number(UNITS[k][s] ?? 0)); return [s, { avg: v.reduce((a, b) => a + b, 0) / Math.max(1, v.length), max: Math.max(1e-6, ...v), min: Math.min(...v) }]; })) as Record<PeerStat, { avg: number; max: number; min: number }>;
+  peerCache.set(tier, got);
+  return got;
+}
+/** One stat as a line: its picture, its name, a bar against the tier's best, and the number (green above the average, red below). */
+function statBar(k: UnitKind, s: PeerStat, label: string, pic: IconName, text?: string) {
+  const u = UNITS[k], v = Number(u[s] ?? 0), p = peersOf(u.tier ?? 1)[s], low = s === 'cooldown';
+  const melee = s === 'range' && !u.ranged; // a blade's reach does not measure against bows
+  const f = melee ? 0.15 : low ? (p.max - v + p.min) / Math.max(1e-6, p.max) : v / p.max, rel = low ? p.avg - v : v - p.avg, near = melee || Math.abs(rel) <= p.avg * 0.06;
+  const bar = el('i', { className: 'tb-bar' }, el('i', {}));
+  (bar.firstChild as HTMLElement).style.width = `${Math.round(Math.max(0.08, Math.min(1, f)) * 100)}%`;
+  return el('div', { className: `tb-stat ${near ? '' : rel > 0 ? 'up' : 'down'}` }, el('span', { innerHTML: icon(pic, `ic ${pic}`) }), el('small', {}, label), bar, el('b', {}, text ?? fmt(v)));
+}
+/** The hiring board's card for one soldier: who it is, its 기질 first (what tells one from another of its kind), its numbers
+ *  as bars against its tier, then what it costs and what it would add to the band. */
+function hireCard(k: UnitKind, slot: HireSlot, cost: number, block: string | null): (Node | string)[] {
   const u = UNITS[k];
-  return [el('b', {}, `${u.name} · ${u.tier ?? 1}티어`),
-    el('p', { className: 'tip-stats' }, `체력 ${fmt(u.hp)} · 공격 ${fmt(u.dmg)} · 간격 ${fmt(u.cooldown)}초 · 사거리 ${fmt(u.range)} · 이동 ${fmt(u.speed)}${u.def ? ` · 방어 ${u.def}` : ''}`),
-    ...(u.note ? [el('p', {}, u.note)] : []), ...extra];
-};
+  // 기질 as the status card has them: names only (a mouse on a cell's chip shows the note)
+  const traits = slot.sold ? [] : [
+    ...(slot.traits ?? []).map((t) => el('span', { className: `trait ${traitClass(t)}` }, TRAITS[t].name)),
+    ...(slot.traits && !slot.traits.length ? [el('span', { className: 'trait plain' }, '평범함')] : []),
+    ...(slot.hidden ? [el('span', { className: 'trait hidden' }, '?')] : []),
+  ];
+  const poor = !army.developerMode && !slot.sold && army.gold < cost;
+  return [el('div', { className: 'tb-card' },
+    el('div', { className: 'tb-head' }, el('img', { src: portrait(k, u.tier ?? 1, u.mounted ? 2.4 : 3.3), alt: '' }),
+      el('div', {}, el('strong', {}, u.name), el('span', { className: 'tb-tier' }, `${u.tier ?? 1}티어`), ...(u.origin && u.origin in ORIGINS ? [el('small', {}, ORIGINS[u.origin as Origin].name)] : []), ...(u.note ? [el('p', {}, u.note)] : []))),
+    ...(traits.length ? [el('div', { className: 'traits tb-traits' }, ...traits)] : []),
+    el('div', { className: 'tb-stats' },
+      statBar(k, 'hp', '체력', 'heart'), statBar(k, 'dmg', '공격', 'sword'), statBar(k, 'cooldown', '간격', 'clock', `${fmt(u.cooldown)}초`),
+      statBar(k, 'range', '사거리', u.ranged ? 'bow' : 'target', u.ranged ? fmt(u.range) : '근접'), statBar(k, 'speed', '이동', 'boot'), statBar(k, 'def', '방어', 'shield')),
+    el('div', { className: 'tb-foot' },
+      el('span', { className: `tb-price${poor ? ' poor' : ''}`, innerHTML: slot.sold ? '매진' : `${icon('coin')} ${cost}` })),
+    ...(block ? [el('p', { className: 'tb-block' }, block)] : []))];
+}
 const relicTipBody = (r: RelicId, extra: (Node | string)[] = []): (Node | string)[] => {
   const d = RELICS[r];
   return [el('b', {}, el('span', { className: `rar rar-${d.tier}` }, `(${RELIC_TIER_NAME[d.tier]})`), ` ${d.name}`), el('p', {}, d.note), ...(d.cost ? [el('p', { className: 'cost' }, `대신 ${d.cost}`)] : []), ...extra];
@@ -2817,15 +2861,17 @@ function openPromotion(soldier: Soldier) {
     const cards = options.map((k) => {
       const u = UNITS[k], on = k === target, locked = !ready.includes(k), cost = promoteCost(soldier.kind, k);
       const tags = [u.mounted ? '기병' : '', u.ranged ? '원거리' : '근접', u.antiCharge ? '돌격 저지' : '', u.charge ? '돌격' : '', u.shield !== undefined && u.shield < 1 ? '방패' : ''].filter(Boolean);
-      const traits = traitsOf(k);
-      return el('button', { type: 'button', className: `promo2-card${on ? ' selected' : ''}${u.ranged ? ' ranged' : ''}${locked ? ' locked' : ''}`, 'aria-pressed': String(on),
-        onclick: () => { if (target === k) { if (!locked) promoteTo(k); } else { target = k; sfx.ui('tab'); render(); } } },
+      const pick = () => { if (target === k) { if (!locked) promoteTo(k); } else { target = k; sfx.ui('tab'); render(); } };
+      // a div, not a button: the 특수 기술 chips inside are buttons of their own (a mouse over one shows what it does)
+      const card = el('div', { role: 'button', tabIndex: 0, className: `promo2-card${on ? ' selected' : ''}${u.ranged ? ' ranged' : ''}${locked ? ' locked' : ''}`, 'aria-pressed': String(on),
+        onclick: pick, onkeydown: (e: KeyboardEvent) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); pick(); } } },
         el('div', { className: 'promo2-figure' }, el('img', { src: portrait(k, 0, u.mounted ? 2.4 : 3.3, 0, 512), alt: '' }),
           el('div', { className: 'promo2-name' }, el('b', {}, u.name), el('small', {}, tags.join(' · '))),
           el('span', { className: 'promo2-flag' }, locked ? `경험치 부족 ${soldier.xp} / ${cost}` : on ? '한 번 더 누르면 승급' : `경험치 ${cost}`)),
         el('div', { className: 'promo2-stats' }, ...PROMO_STATS.map((s) => bar(k, s))),
-        el('div', { className: 'promo2-traits' }, ...(traits.length ? traits : [u.note]).map((t) => el('span', {}, `✦ ${t}`))),
+        ...(skillsOf(k).length ? skillChips(k) : [el('div', { className: 'traits skills' }, el('span', { className: 'trait none' }, '특수 기술 없음'))]), // the row kept, so every card's 승급 계통 starts level
         lineOf(k));
+      return card;
     });
     const body = el('div', { className: 'promotion-dialog promo2' },
       el('header', { className: 'promo-head' }, el('div', { className: 'promo-kicker' }, '전장의 성장 · 병종 승급'), el('h2', {}, '어떤 병사로 성장시킬까요?'),

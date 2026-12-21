@@ -1382,6 +1382,7 @@ export const TRAIT = {
   rare: 0.06, // ...otherwise one of the rare ones this often
   mixed: 0.25, // ...otherwise a two-edged one this often
   goodShare: 0.6, // ...otherwise a strength this often, a weakness the rest
+  third: 0.04, // and of those with a hidden one, this few have a third in plain sight (about 1 in 100 recruits)
   second: 0.3, // a second, hidden 기질 this often (a plain one too): found out after the soldier's first fight
   secondGood: 0.4, secondMixed: 0.25, // the hidden one: a strength, a two-edged one, or else a weakness
   scarChance: 0.3, // a wound that heals leaves its scar this often (no cap on how many: each part and side scars once)
