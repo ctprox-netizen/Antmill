@@ -7934,3 +7934,11 @@ img { -webkit-user-drag:none; user-select:none; }
   #codex #codex-tabs .codex-fold button { min-height: 34px; padding: 2px 8px; font-size: 13px; gap: 6px; }
   #codex #codex-tabs .codex-fold button img { width: 22px; height: 22px; }
 }
+/* 승급 창: a back button always in sight, on a desktop too (Esc and the backdrop were the only ways out there) */
+.promo-head { position: relative; }
+.promo2-close, .promo2-close:is(button) { display: inline-flex; align-items: center; justify-content: center; position: absolute; top: 0; right: 0; width: auto; min-width: 0; min-height: 36px; padding: 0 14px; font-size: 14px; font-weight: 800; white-space: nowrap; }
+@media (pointer: coarse) { .promo2-close { display: inline-flex; min-height: 40px; } }
+/* 기질 칩: 병종 이름을 가리지 않도록 가격 바로 위로 */
+#village .hire-cell .hire-trait { position: relative; left: auto; right: auto; top: auto; justify-content: center; max-width: 100%; margin-bottom: 1px; order: 0; }
+#village .hire-cell .hire-cost { order: 1; }
+@media (min-width: 900px) { #village .hire-cell .hire-trait em { font-size: 11px; line-height: 15px; padding: 0 5px; } }
