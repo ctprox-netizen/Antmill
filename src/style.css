@@ -5994,7 +5994,7 @@ body:has(#setup:not([hidden])) #game { visibility: hidden; }
 #map[data-realm="west"] #route.route { background: url("/assets/map/background-west.webp") center / 100% 100% no-repeat, #e2dccb; }
 /* All regional charts use the same usable width, including coastal illustration. */
 
-.chapter-intro .chapter-scene { display: block; width: calc(100% + 2px); max-height: 38vh; object-fit: cover; border-radius: 6px; margin: -4px 0 10px; }
+.chapter-intro .chapter-scene { display: block; width: 100%; box-sizing: border-box; max-height: 38vh; object-fit: cover; border-radius: 6px; margin: -4px 0 10px; }
 .chapter-intro .chapter-gift { color: #ffd45c; font-weight: 700; }
 /* 편성 card: what gear, 부상 and relics add to a plain number */
 .stat .stat-delta { font-style: normal; font-weight: 800; }
@@ -8255,3 +8255,4 @@ body[data-tut="battle"][data-coach="3"] #coach-next { animation: tut-glow 1.1s e
 [data-ui] #map #squads-btn.map-btn { font: 800 19px 'Noto Sans KR', 'Malgun Gothic', sans-serif !important; letter-spacing: .04em; color: #fff3d6 !important;
   text-shadow: 0 0 2px #000, 0 1px 2px #000, 0 0 6px rgba(0,0,0,.8) !important; }
 @media (max-height: 600px) { [data-ui] #map #squads-btn.map-btn { font-size: 15px !important; } }
+.chapter-intro .game-confirm-dialog { overflow-x: hidden; }

@@ -303,7 +303,7 @@ async function enterNextChapter() {
     confirmCrest('anchor', '⚓'),
     el('small', { className: 'game-confirm-kicker' }, `${army.route.chapter}장`),
     el('h2', {}, army.route.chapter === 4 ? '검은왕관의 해안' : d.name),
-    el('p', {}, army.route.chapter === 4 ? '검은왕관 수비군이 해안의 관문을 막고 있다. 살아남은 병력으로 두 방어선을 돌파하고 고지의 거점을 점령하라.' : d.intro),
+    el('p', {}, army.route.chapter === 4 ? '옛 왕도로 가는 마지막 해안을 검은왕관 수비군이 막고 있다. 두 방어선을 돌파하고 고지의 거점을 점령하라.' : d.intro),
     el('p', { className: 'chapter-gift' }, `금화 +${CAMPAIGN.chapterGold} · 부상자 회복`),
     el('p', { className: 'chapter-gift' }, `부대 정원 ${capsOf(army).army}명 · 출전 ${capsOf(army).muster}명`),
     el('div', { className: 'game-confirm-actions' }, go)));
