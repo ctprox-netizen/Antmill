@@ -7730,6 +7730,8 @@ img { -webkit-user-drag:none; user-select:none; }
 #codex #codex-tabs button.has-fold::after { content: '▸'; margin-left: 6px; font-size: .8em; opacity: .8; }
 #codex #codex-tabs button.has-fold.open::after { content: '▾'; }
 #codex #codex-tabs { grid-row: 1 / 4; min-height: 0; }
+#codex #codex-tabs { flex-wrap: nowrap; } /* one column that scrolls: wrapped, a short screen pushed the rest into a clipped second column */
+#codex #codex-tabs > * { flex: none; }
 @media (min-width:1100px) and (min-height:650px) and (pointer:fine) {
   #codex:has(#codex-sub[hidden]) #codex-body.units .tree { transform: none; }
 }
@@ -7925,3 +7927,18 @@ img { -webkit-user-drag:none; user-select:none; }
 .stats .traits { grid-column: 1 / -1; }
 .stats .traits button.trait { min-height: 0; min-width: 0; height: auto; margin: 0; padding: 2px 8px; font-size: 12px; line-height: 16px; letter-spacing: 0; text-transform: none; box-shadow: none; background-image: none; transform: none; }
 .stats .traits button.trait.hidden { padding: 2px 9px; }
+/* 도감 on a short (phone) screen: the folded peoples / hosts no larger than the tabs above them */
+@media (max-height:500px) {
+  #codex #codex-tabs { width: 170px; }
+  #codex #codex-tabs .codex-fold { gap: 3px; }
+  #codex #codex-tabs .codex-fold button { min-height: 34px; padding: 2px 8px; font-size: 13px; gap: 6px; }
+  #codex #codex-tabs .codex-fold button img { width: 22px; height: 22px; }
+}
+/* 승급 창: a back button always in sight, on a desktop too (Esc and the backdrop were the only ways out there) */
+.promo-head { position: relative; }
+.promo2-close, .promo2-close:is(button) { display: inline-flex; align-items: center; justify-content: center; position: absolute; top: 0; right: 0; width: auto; min-width: 0; min-height: 36px; padding: 0 14px; font-size: 14px; font-weight: 800; white-space: nowrap; }
+@media (pointer: coarse) { .promo2-close { display: inline-flex; min-height: 40px; } }
+/* 기질 칩: 병종 이름을 가리지 않도록 가격 바로 위로 */
+#village .hire-cell .hire-trait { position: relative; left: auto; right: auto; top: auto; justify-content: center; max-width: 100%; margin-bottom: 1px; order: 0; }
+#village .hire-cell .hire-cost { order: 1; }
+@media (min-width: 900px) { #village .hire-cell .hire-trait em { font-size: 11px; line-height: 15px; padding: 0 5px; } }
