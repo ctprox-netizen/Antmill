@@ -22,6 +22,8 @@ import { COMMON_HEROES, HERO_DEFS, MERIT, heroDef, heroLook, lookColor, type Her
 import { EQUIPMENT, EQUIPMENT_LIST, EQUIPMENT_TIER_NAME, equipmentTierForRow, type EquipmentStats, type EquipmentId } from './equipment.ts';
 import { ICONS, PRIZE_ART, icon, iconAt, type IconName } from './icons.ts';
 import { rng } from './hex.ts';
+import { soldierMods, shownTraits } from './traits.ts';
+import { TRAIT, TRAITS, WOUNDS, type TraitId, type WoundId } from './data.ts';
 import { choices, commit, finished, go, unchoose, developerJump, drawRealm, hostStage, isCombatPlace, realmOf, routeStage, type Place } from './route.ts';
 import { attack, callPrisoners, forceWin, selfSteered, clearQueue, queueOrder, lineOrder, goalState, modeState, cartProgress, escortWaveAt, holdGround, matchPace, stop, hostFor, hasSwordSwap, type Host, order, readyStats, result, setFormation, startBattle, startSkirmish, step, type Battle, type Unit } from './battle.ts';
 /** The title skirmish: how much more the dead host is worth than the band, for about even odds (found by simulation). */
@@ -1294,7 +1296,7 @@ function stage(into: string, p: Pick | null, extra: Node[] = []) {
   const captive = !!one && !!army?.prisoners?.includes(one); // 포로: a foe's kind at its 등급, as strong as it fights when called
   const ppow = captive ? foePower(kind, one!.tier ?? 1) * FOES.might : pow;
   const base = readyStats([], kind, { hero: !!h, heroId: h?.id, power: ppow });
-  const now = readyStats(captive ? [] : army?.relics ?? [], kind, { hero: !!h, heroId: h?.id, power: ppow, star: one?.star, hurt: (h ?? one)?.hurt, gear: (h ?? one)?.equipment });
+  const now = readyStats(captive ? [] : army?.relics ?? [], kind, { hero: !!h, heroId: h?.id, power: ppow, star: one?.star, hurt: h?.hurt, gear: (h ?? one)?.equipment, mods: one && !captive && army ? soldierMods(army.seed, one, true) : undefined });
   const num = (v: number, dp: number) => Math.round(v * 10 ** dp) / 10 ** dp;
   const shown = (k: keyof typeof base, dp: number, unit = '', lowBetter = false, tail = '') => {
     const a = num(base[k], dp), d = num(now[k] - base[k], dp);
@@ -1347,6 +1349,7 @@ function stage(into: string, p: Pick | null, extra: Node[] = []) {
     el('p', { className: 'sub' }, h ? st.name : captive ? `${one?.name ? deadName(kind) + ' · ' : ''}포로 · ${one!.tier ?? 1}등급` : `${one?.name ? st.name + ' · ' : ''}${ORIGINS[st.origin!].name} ${st.tier}티어`));
   box.replaceChildren(
     identity,
+    ...(one && !captive && army ? traitChips(one) : []),
     ...extra, // promotions and 숙련 first: on a phone the stats below may run off the card
     // a group with 숙련 ★ among them (none picked out): their stronger numbers after a ★
     row('체력', shown('hp', 0, '', false, one || !stars ? '' : ` · ★${Math.round(now.hp * sp)}`), 'heart'),
@@ -1370,6 +1373,32 @@ function stage(into: string, p: Pick | null, extra: Node[] = []) {
   );
 }
 
+/** A 기질's colour: a scar, a rare one, a two-edged one, a strength or a weakness. */
+const traitClass = (id: TraitId) => { const d = TRAITS[id]; return d.scar ? 'scar' : d.rare ? 'rare' : d.mixed ? 'mixed' : d.good ? 'good' : 'bad'; };
+/** 기질 · 흉터 · 부상: a soldier's chips under its name, the names alone; a click opens its note in a small bubble. */
+function traitChips(s: Soldier): Node[] {
+  const t = shownTraits(army.seed, s);
+  const chip = (cls: string, name: string, note: string) => {
+    const c = el('button', { type: 'button', className: `trait ${cls}`, ariaLabel: `${name}: ${note}` }, name);
+    c.onclick = (e: Event) => {
+      e.stopPropagation();
+      const open = [...c.parentElement!.querySelectorAll<HTMLElement>('.trait-tip')].some((n) => n.dataset.of === name);
+      document.querySelectorAll('.traits .trait-tip').forEach((n) => n.remove());
+      if (!open) { // the bubble spans the chips' row (never past the panel); its tail points at the chip
+        const tip = el('span', { className: 'trait-tip', role: 'tooltip' }, note);
+        tip.style.setProperty('--tail', `${c.offsetLeft + Math.min(c.offsetWidth / 2, 18) - 6}px`);
+        c.parentElement!.append(tip); tip.dataset.of = name; sfx.ui('tab');
+      }
+    };
+    return c;
+  };
+  const named = (id: TraitId) => chip(traitClass(id), TRAITS[id].name, TRAITS[id].note);
+  const chips = [...(t.traits.length ? t.traits.map(named) : [chip('plain', '평범함', '타고난 기질 없음')]),
+    ...(t.hidden ? [chip('hidden', '?', '숨은 기질: 첫 출전 후 드러남')] : []), ...t.scars.map(named),
+    ...(s.hurt ? [chip('wound', WOUNDS[s.wound ?? 'body'].name, WOUNDS[s.wound ?? 'body'].note)] : [])];
+  return [el('div', { className: 'traits' }, ...chips)];
+}
+document.addEventListener('click', () => document.querySelectorAll('.traits .trait-tip').forEach((n) => n.remove())); // a click elsewhere closes the bubble
 /** A hero's passive, its automatic skill and what its merits add: lit up as they are earned. */
 function heroTraits(d: HeroDef, merit = -1): Node[] {
   const line = (tag: string, t: { name: string; note: string }, up: string, at: number, cd?: number) =>
@@ -2016,9 +2045,13 @@ function showVillage(v: Place) {
         el('img', { src: portrait(slot.kind, u.tier ?? 1, u.mounted ? 2.4 : 3.3), alt: '' }),
         el('span', { className: 'hire-tier' }, el('b', {}, u.name.replace(/^\S+ /, '')), ` ${u.tier ?? 1}티어`),
         el('span', { className: 'hire-cost' }, slot.sold ? '매진' : `${slotCost(army, slot)}`),
+        ...(!slot.sold && (slot.traits?.length || slot.hidden) ? [el('span', { className: 'hire-trait' }, ...(slot.traits ?? []).map((t) => el('em', { className: traitClass(t) }, TRAITS[t].name)), ...(slot.hidden ? [el('em', { className: 'hidden' }, '?')] : []))] : []),
         ...(!slot.sold && !slotOpen(army, slot, ci) ? [el('i', { className: 'hire-lock', ariaHidden: 'true' })] : []));
       if (!slot.sold) cell.onclick = () => tapHire(v, ri, ci);
-      hoverTip(cell, () => unitTip(slot.kind, [el('p', { className: 'tip-price' }, slot.sold ? '매진' : `금 ${slotCost(army, slot)}`), ...(block ? [el('p', { className: 'cost' }, block)] : [])]));
+      hoverTip(cell, () => unitTip(slot.kind, [el('p', { className: 'tip-price' }, slot.sold ? '매진' : `금 ${slotCost(army, slot)}`),
+        ...(!slot.sold ? (slot.traits ?? []).map((t) => el('p', { className: `tip-trait ${TRAITS[t].mixed ? 'mixed' : TRAITS[t].good ? 'up' : 'down'}` }, `기질 · ${TRAITS[t].name}: ${TRAITS[t].note}`)) : []),
+        ...(!slot.sold && slot.traits && !slot.traits.length ? [el('p', { className: 'tip-trait' }, '평범함: 타고난 기질 없음')] : []),
+        ...(!slot.sold && slot.hidden ? [el('p', { className: 'tip-trait' }, '숨은 기질 하나: 첫 출전 후 드러남')] : []), ...(block ? [el('p', { className: 'cost' }, block)] : [])]));
       return cell;
     });
     return el('div', { className: 'hire-row' }, head, ...cells);
@@ -2123,7 +2156,7 @@ function tapHire(v: Place, row: number, col: number) {
   if (block) { sfx.ui('error'); hireArmed = ''; showVillage(v); return toast(`${u.name} · ${block}`); }
   if (hireArmed !== key || hireArmedAt !== v) { sfx.ui('item'); hireArmed = key; hireArmedAt = v; showVillage(v); return; }
   hireArmed = '';
-  if (hireSlot(army, v, row, col)) { sfx.ui('ok'); keep('here'); showVillage(v); toast(`${u.name} 고용`); }
+  if (hireSlot(army, v, row, col)) { sfx.ui('ok'); keep('here'); showVillage(v); toast(`${u.name} 고용 · ${slot.traits?.length ? slot.traits.map((t) => TRAITS[t].name).join(', ') : '평범함'}${slot.hidden ? ' · 숨은 기질 ?' : ''}`); }
 }
 /** A camp or a meeting on the road: two choices, one to take. The village panel shows it. */
 function showStop(p: Place, said = '') {
@@ -2754,7 +2787,7 @@ function showRecoveryGuide(trigger: HTMLElement) {
     el('div', { className: 'recovery-guide-rows' }, ...rows.map(([name, chance]) =>
       el('div', {}, el('span', {}, name), el('b', {}, chance)))),
     el('p', {}, '병사와 영웅 모두 개별 판정. 이번 전투에서 쓰러진 유닛은 즉시 회복하지 않습니다. 패배한 전투는 진행에 반영되지 않습니다.'),
-    el('p', { className: 'wound-t' }, `부상 시 체력·공격력 ${recoveryPct(CAMPAIGN.injury)}. 부상병이 다시 쓰러지면 전사 (영웅 제외).`),
+    el('p', { className: 'wound-t' }, `병사 부상은 부위마다 다름: ${(['armR', 'legR', 'head', 'body'] as WoundId[]).map((w) => `${WOUNDS[w].name.replace(/^오른/, '')}${w.endsWith('R') ? '(좌·우)' : ''} ${WOUNDS[w].note}`).join(' / ')}. 회복해도 ${Math.round(TRAIT.scarChance * 100)}% 확률로 그 부위·방향의 흉터가 남음 (개수 제한 없음). 영웅은 체력·공격력 ${recoveryPct(CAMPAIGN.injury)}. 부상병이 다시 쓰러지면 전사 (영웅 제외).`),
     el('div', { className: 'game-confirm-actions' }, close));
   overlay.append(dialog); document.body.append(overlay); close.focus();
 }
@@ -3689,7 +3722,9 @@ function finish(won: boolean) {
         ...(rep.huts ? [el('p', { className: rep.huts[0] === rep.huts[1] ? 'hut up' : 'hut', innerHTML: `${icon('house')}오두막 ${rep.huts[0]}/${rep.huts[1]} 지킴 · 보너스 금 +${Math.round(rep.huts[0] * HUTS.gold * rewardMul(army.route.chapter))}` })] : []),
         ...(rep.dead.length ? [line('dead', `전사: ${rep.deadNames.join(', ')}`)] : []),
         ...rep.nicknamed.map(x => line('up', `별명 획득: ${soldierLabel(x)}`)),
-        ...(rep.injured.length ? [line('wound-t', `부상 ${rep.injured.length}명: ${rep.injured.join(', ')} · 체력·공격력 ${Math.round(CAMPAIGN.injury * 100)}%`)] : []),
+        ...(rep.injured.length ? [line('wound-t', `부상 ${rep.injured.length}명: ${rep.injured.join(', ')}`)] : []),
+        ...(rep.scarred?.length ? [line('wound-t', `흉터: ${rep.scarred.join(', ')}`)] : []),
+        ...(rep.revealed?.length ? [line('up', `기질 발견: ${rep.revealed.join(', ')}`)] : []),
         ...(rep.recoveryAttempts.fought ? [line(rep.recovered.fought.length ? 'up' : 'sub',
           `출전 부상 회복 (${recoveryPct(CAMPAIGN.recoveryFought)}): ${rep.recovered.fought.length}/${rep.recoveryAttempts.fought}명${rep.recovered.fought.length ? ' · ' + rep.recovered.fought.join(', ') : ''}`)] : []),
         ...(rep.recoveryAttempts.reserve ? [line(rep.recovered.reserve.length ? 'up' : 'sub',

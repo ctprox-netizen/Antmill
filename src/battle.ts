@@ -1,6 +1,7 @@
 // One island battle to the last man, simulated without any drawing. Every unit moves and fights on its own;
 // tiles only decide where you can walk (cliffs need a ramp) and how high you stand.
-import { CLASH, MACE_KINDS, inlandRealm, FOE_TREES, TACTICS, foeGrowth, growthStep, JARL, BOSS_KITS, bossKit, FOE_KIT, FLANK, PATH, fieldMix, RAID, REALMS, MASS, BATTLE, COUNTERS, CAMPAIGN, CAPTAIN, ELITES, FIELDS, FOES, FORM, GENERAL, GOAL, HUTS, MODE, MODES,  PRISONER, CONTRACT, type BattleMode, type Formation, type GoalKind, MASTERY, MELEE, PERKS, ROUTE, UNITS, WAVES, DIRECT_FIRE, foeTier, foeTiers, foeTierOf, stageMight, treeTier, foeLine, foeAt, foePower, wavesFor, type EliteKind, type Field, type Perk, type Realm, type RelicId, type UnitKind, type UnitStats, RELIC_DROP, PROMOTIONS } from './data.ts';
+import { CLASH, MACE_KINDS, inlandRealm, FOE_TREES, TACTICS, foeGrowth, growthStep, JARL, BOSS_KITS, bossKit, FOE_KIT, FLANK, PATH, fieldMix, RAID, REALMS, MASS, BATTLE, COUNTERS, CAMPAIGN, CAPTAIN, ELITES, FIELDS, FOES, FORM, GENERAL, GOAL, HUTS, MODE, MODES,  PRISONER, CONTRACT, type BattleMode, type Formation, type GoalKind, MASTERY, MELEE, PERKS, ROUTE, UNITS, WAVES, DIRECT_FIRE, foeTier, foeTiers, foeTierOf, stageMight, treeTier, foeLine, foeAt, foePower, wavesFor, type EliteKind, type Field, type Perk, type Realm, type RelicId, type UnitKind, type UnitStats, RELIC_DROP, PROMOTIONS, type TraitMods } from './data.ts';
+import { soldierMods } from './traits.ts';
 import { DIRS, TILE, dist, fromWorld, key, neighbours, rng, toWorld } from './hex.ts';
 import { shipSpot } from './ground.ts';
 import { makeContinentalBattlefield, linked, propAt, steps, walk, type Island, type Tile } from './island.ts';
@@ -350,7 +351,7 @@ export function startBattle(island: Island, army: Army, seed: number, boss = fal
     if (body) { u.hb = body; u.hp = u.maxHp *= body.hp; }
     if (rel(b, 'cloak')) u.hp = u.maxHp *= 1.15;
   }
-  for (const s of army.soldiers.filter((x) => (x.squad ?? 1) > 0)) { const u = addUnit(b, 'ally', s.kind, home, false, s.id, (s.star ? MASTERY.power[s.kind] ?? 1.3 : 1) * (s.hurt ? CAMPAIGN.injury : 1), s.equipment); if (s.hurt) u.wounded = true; if (s.star) { u.star = true; if (u.ammo !== undefined) u.ammo += MASTERY.ammo; } }
+  for (const s of army.soldiers.filter((x) => (x.squad ?? 1) > 0)) { const u = addUnit(b, 'ally', s.kind, home, false, s.id, s.star ? MASTERY.power[s.kind] ?? 1.3 : 1, s.equipment); traitUnit(u, soldierMods(army.seed, s)); if (s.hurt) u.wounded = true; if (s.star) { u.star = true; if (u.ammo !== undefined) u.ammo += MASTERY.ammo; } } // 기질 · 흉터 · 부상의 종류 (a soldier's wound is its own kind)
   // 용병 계약서: a sellsword of the second tier for this fight only (no army id: it earns nothing and is not kept)
   // 총대장의 금화 자루: a sellsword of the third tier, every fight, unpaid
   if (rel(b, 'captainPurse')) { const pool = PRISONERS.flatMap((k) => PROMOTIONS[k] ?? []); const s = addUnit(b, 'ally', pool[Math.floor(b.rand() * pool.length)], home, false, -1); s.sellsword = true; b.events.push({ type: 'relic', relic: 'captainPurse', id: s.id }); }
@@ -1278,6 +1279,15 @@ function addUnit(b: Battle, side: Unit['side'], kind: UnitKind, tile: Tile, hero
   return u;
 }
 
+/** A soldier's 기질, scars and wound on its unit: more or less of each number. */
+function traitUnit(u: Unit, m: TraitMods) {
+  if (m.hp) { u.hp *= Math.max(0.2, 1 + m.hp); u.maxHp = u.hp; }
+  if (m.dmg) u.power *= Math.max(0.2, 1 + m.dmg);
+  if (m.def) u.gearDef = (u.gearDef ?? 0) + m.def;
+  if (m.speed) u.gearSpeed = (u.gearSpeed ?? 0) + m.speed;
+  if (m.cooldown) u.gearCooldown = (u.gearCooldown ?? 0) + m.cooldown;
+  if (m.eva) u.gearEva = (u.gearEva ?? 0) + m.eva;
+}
 const alive = (u: Unit) => !u.fallen;
 /** Tests: put a unit down at a point. */
 export function addUnitAt(b: Battle, side: Unit['side'], kind: UnitKind, x: number, z: number, power = 1): Unit {
@@ -1853,27 +1863,29 @@ function burning(b: Battle, u: Unit) {
 /** How much faster (or slower) the army's spoils make it walk. */
 /** A soldier's or hero's numbers as they will go into the next fight: gear, 부상, 숙련 and the relics that always hold
  *  (not those that come and go in the fight, like 피의 깃발). For the 편성 card: plain numbers beside these. */
-export function readyStats(relics: readonly RelicId[], kind: UnitKind, o: { hero?: boolean; heroId?: number; power?: number; star?: boolean; hurt?: boolean; gear?: EquipmentId } = {}) {
+export function readyStats(relics: readonly RelicId[], kind: UnitKind, o: { hero?: boolean; heroId?: number; power?: number; star?: boolean; hurt?: boolean; gear?: EquipmentId; mods?: TraitMods } = {}) {
+  const m = o.mods ?? {}; // a soldier's 기질, scars and wound (its hurt then comes in here, not as the plain CAMPAIGN.injury)
   const hb = o.heroId !== undefined ? heroBody(o.heroId) : undefined;
   const st = UNITS[kind], has = (r: RelicId) => relics.includes(r), sold = !o.hero, g: EquipmentStats = o.gear ? EQUIPMENT[o.gear].stats : {};
   let pow = (o.power ?? 1) * (o.star ? MASTERY.power[kind] ?? 1.3 : 1) * (o.hurt ? CAMPAIGN.injury : 1);
   if (o.hero && has('crownHelm')) pow *= 1.2;
   let hp = st.hp * pow * (1 + (g.hp ?? 0)) + (g.hpFlat ?? 0);
   if (hb) hp *= hb.hp;
+  hp *= Math.max(0.2, 1 + (m.hp ?? 0));
   if (o.hero && has('cloak')) hp *= 1.15;
   if (sold && !st.ranged && has('canteen')) hp *= 1.1;
-  let dmg = st.dmg * pow * (hb?.dmg ?? 1) * (1 + (g.dmg ?? 0)) + (g.dmgFlat ?? 0);
+  let dmg = st.dmg * pow * (hb?.dmg ?? 1) * (1 + (g.dmg ?? 0)) * Math.max(0.2, 1 + (m.dmg ?? 0)) + (g.dmgFlat ?? 0);
   if (sold && !st.ranged && has('whetstone')) dmg *= 1.08;
   if (sold && st.antiCharge) dmg *= (has('spearhead') ? 1.12 : 1) * (has('coastFlag') ? 1.2 : 1);
-  let cooldown = Math.max(0.25, st.cooldown * (hb?.cooldown ?? 1) * (1 - (g.cooldown ?? 0)) - (g.cooldownFlat ?? 0));
+  let cooldown = Math.max(0.25, st.cooldown * (hb?.cooldown ?? 1) * (1 - (g.cooldown ?? 0) - (m.cooldown ?? 0)) - (g.cooldownFlat ?? 0));
   if (sold && st.ranged && has('arrows')) cooldown *= 0.9;
   if (sold && XBOWS.has(kind) && has('crank')) cooldown *= 0.85;
-  let speed = st.speed * (hb?.speed ?? 1) * (1 + (g.speed ?? 0)) + (g.speedFlat ?? 0);
+  let speed = st.speed * (hb?.speed ?? 1) * (1 + (g.speed ?? 0) + (m.speed ?? 0)) + (g.speedFlat ?? 0);
   if (has('boots')) speed *= 1.08;
   if (st.mounted) speed *= (has('sandDrum') ? 1.1 : 1) * (has('wolfPelt') ? 1.15 : 1);
   if (sold && st.origin === 'forest' && has('feather')) speed *= 1.15;
   if (sold && !st.ranged && has('mail')) speed *= 0.85;
-  return { hp, dmg, cooldown, speed, def: (st.def ?? 0) + (g.def ?? 0) + (o.star ? MASTERY.def : 0) + (hb?.def ?? 0), eva: (st.eva ?? 0) + (g.eva ?? 0) + (hb?.eva ?? 0), range: st.range + (hb?.range ?? 0) + (sold && st.ranged ? (has('royalBow') ? 1 : 0) + (XBOWS.has(kind) && has('siegeXbow') ? 1.5 : 0) : 0) };
+  return { hp, dmg, cooldown, speed, def: (st.def ?? 0) + (g.def ?? 0) + (m.def ?? 0) + (o.star ? MASTERY.def : 0) + (hb?.def ?? 0), eva: (st.eva ?? 0) + (g.eva ?? 0) + (m.eva ?? 0) + (hb?.eva ?? 0), range: st.range + (hb?.range ?? 0) + (sold && st.ranged ? (has('royalBow') ? 1 : 0) + (XBOWS.has(kind) && has('siegeXbow') ? 1.5 : 0) : 0) };
 }
 
 /** 늑대기 기수: riders of its side close by ride this much faster. */

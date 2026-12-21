@@ -7898,3 +7898,30 @@ img { -webkit-user-drag:none; user-select:none; }
 .model-xp .xp-row { flex-wrap: wrap; column-gap: 6px; }
 .model-xp .xp-row > span { word-break: keep-all; overflow-wrap: anywhere; }
 @media (max-height: 520px) { .model-xp .xp-row { font-size: 10px; line-height: 1.25; } .model-xp .xp-row > span:last-child { flex-basis: 100%; } }
+
+/* 기질 · 흉터 · 부상: chips under a soldier's name in its card, and on hiring cells */
+.traits { position: relative; display: flex; flex-wrap: wrap; gap: 3px; margin: 2px 0 4px; }
+.traits .trait { display: inline-block; padding: 1px 7px; border-radius: 9px; font: inherit; font-size: 11px; font-weight: 800; line-height: 16px; white-space: nowrap; border: 1px solid rgba(0,0,0,.25); cursor: pointer; }
+.traits .trait:hover { filter: brightness(1.15); }
+.traits .trait-tip { position: absolute; left: 0; top: calc(100% + 6px); z-index: 20; width: max-content; max-width: 100%; box-sizing: border-box; padding: 4px 8px; border-radius: 6px; background: #1d150c; color: #f3e6c8; border: 1px solid #b98d45; font-size: 11px; font-weight: 600; line-height: 15px; white-space: normal; text-align: left; box-shadow: 0 3px 10px rgba(0,0,0,.5); pointer-events: none; }
+.traits .trait-tip::before { content: ''; position: absolute; left: var(--tail, 10px); top: -6px; border: 6px solid transparent; border-top: 0; border-bottom-color: #b98d45; }
+.traits .trait.good { background: #2f5a2a; color: #e6f7d8; }
+.traits .trait.bad { background: #5a3a2a; color: #f6dccb; }
+.traits .trait.rare { background: linear-gradient(#b9862a, #8a5a12); color: #fff4d0; border-color: #ffd977; }
+.traits .trait.mixed { background: #5a4a1a; color: #ffe9b0; border-color: #c9a04a; }
+.traits .trait.plain { background: #3a3a34; color: #bbb5a5; }
+.traits .trait.scar { background: #4a3a4a; color: #ecdcef; }
+.traits .trait.hidden { background: #333; color: #ddd; border-style: dashed; border-color: #999; }
+.traits .trait.wound { background: #8a2a1a; color: #fff; }
+#village .hire-cell .hire-trait { position: absolute; left: 2px; right: 2px; top: 14px; z-index: 1; display: flex; flex-wrap: wrap; gap: 2px; pointer-events: none; }
+#village .hire-cell .hire-trait em { font-style: normal; font-size: 8px; font-weight: 800; line-height: 11px; padding: 0 3px; border-radius: 3px; color: #fff; white-space: nowrap; }
+#village .hire-cell .hire-trait em.good { background: rgba(47,90,42,.9); }
+#village .hire-cell .hire-trait em.bad { background: rgba(110,60,40,.9); }
+#village .hire-cell .hire-trait em.rare { background: #b9862a; box-shadow: 0 0 4px #ffd977; }
+#village .hire-cell .hire-trait em.mixed { background: rgba(120,95,30,.92); }
+#village .hire-cell .hire-trait em.hidden { background: rgba(40,40,40,.9); }
+.tip-trait.up { color: #9fe08a; } .tip-trait.mixed { color: #f0cf7a; } .tip-trait.down { color: #ff9a7e; }
+/* the chips are buttons: none of the panel's own button looks */
+.stats .traits { grid-column: 1 / -1; }
+.stats .traits button.trait { min-height: 0; min-width: 0; height: auto; margin: 0; padding: 2px 8px; font-size: 12px; line-height: 16px; letter-spacing: 0; text-transform: none; box-shadow: none; background-image: none; transform: none; }
+.stats .traits button.trait.hidden { padding: 2px 9px; }
