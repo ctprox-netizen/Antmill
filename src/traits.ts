@@ -25,6 +25,12 @@ export function bornTraits(key: number): Born {
     : kind < TRAIT.rare ? from(RARE) : kind < TRAIT.rare + TRAIT.mixed ? from(MIXED) : pick < TRAIT.goodShare ? from(GOOD) : from(BAD);
   const born: Born = { traits: first ? [first] : [] };
   if (r() < TRAIT.second) { const w = r(); born.hidden = from(w < TRAIT.secondGood ? GOOD : w < TRAIT.secondGood + TRAIT.secondMixed ? MIXED : BAD, first); }
+  // very seldom a third: a second 기질 in plain sight (drawn after all the rest, so no other soldier changes)
+  if (first && born.hidden && r() < TRAIT.third) {
+    const w = r(), list = w < TRAIT.secondGood ? GOOD : w < TRAIT.secondGood + TRAIT.secondMixed ? MIXED : BAD;
+    const ok = list.filter((t) => !clash(t, first) && !clash(t, born.hidden!));
+    if (ok.length) born.traits.push(ok[Math.floor(r() * ok.length)]);
+  }
   return born;
 }
 /** The key of a soldier already in the army (start, events, rescues): the run and its id. */

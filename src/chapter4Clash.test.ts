@@ -4,7 +4,7 @@ import {newArmy,type Army} from './army.ts';
 import {COMMON_HEROES} from './heroes.ts';
 import {makeChapter4Clash,startClashBattle,stepClashBattle,clashFor,legionPeople,legionKindsOf} from './chapter4Clash.ts';
 import {UNITS} from './data.ts';
-import {extendChapter4,makeRoute} from './route.ts';
+import {extendChapter4,makeRoute,routePeoples} from './route.ts';
 import {callPrisoners,tileAt} from './battle.ts';
 import {walk,type Tile} from './island.ts';
 import {toWorld} from './hex.ts';
@@ -85,7 +85,7 @@ test('the coalition is of the people the army stands best with; level at the top
   assert.equal(legionPeople(a,()=>0.99),'mountain');
   a.rep={coast:3,forest:3};
   assert.equal(legionPeople(a,()=>0),'coast'); assert.equal(legionPeople(a,()=>0.99),'forest');
-  a.rep={}; assert.equal(legionPeople(a,()=>0.5),'mountain');
+  a.rep={}; assert.ok(routePeoples(a.route).includes(legionPeople(a,()=>0.5))); // all level: one of the route's own peoples
   for(const o of ['coast','mountain','forest'] as const) assert.ok(legionKindsOf(o).every(k=>UNITS[k].origin===o&&!UNITS[k].mounted));
   const c=startClashBattle(Object.assign(army(),{rep:{forest:5}})),b=c.battle;
   for(let i=0;i<10*20;i++)stepClashBattle(c,.05);

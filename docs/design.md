@@ -516,3 +516,19 @@ The formation is set with a 진형 button beside 전체 in the battle cards, for
 - 0.197.0(추가) 보스 전리품 확정 후 nextChapterDue→enterNextChapter, 비전투 시 view.frame 12fps 제한, data-minimap 좌/우 설정, #hud-relics 상단(left 222px) 배치(pointer:fine)
 - 0.198.0 지도 배경 6종 우하단 반짝이 워터마크(우·하단 76px, 약 66px) 인페인트 제거
 - 0.208.0 army.ally(우호 부족): enterNextChapter에서 2·3장 직전 chooseAlly(그 장 routePeoples 3택)→nextChapter(army, ally) 고정 민족, 나머지 2는 drawPeoples 무작위+룰렛 연출 revealPeoples, 마을 home 행=ally·최소 ALLY_ROW 3, slotOpen·hireCost 할인, 4장 해제. 전역 기록 탭(요약 타일/병사 카드/경로 노드)+초상 칩. tipChip 마우스 hover 표시·이탈 시 닫힘
+- 0.209.0 튜토리얼: 첫 방문 welcome()(흐름 4단계·훈련/바로 시작), tutFocus(body[data-tut]=map|hire|shop|equip|battle)로 다음 대상 발광+금테+#tut-badge, 코치 체크리스트·짧은 문구, 첫 웨이브 1명, 패배 시 tutFrozen으로 다시 해보기·승리 시 new-run
+  · 1장 시작도 revealPeoples(1, null, …) 세 칸 모두 추첨. chapter4Clash 테스트의 낡은 'mountain' 기대값을 route 민족 포함 검사로 수정
+  · PC .hb 확대 규칙에서 legion 제외, 충차 막대는 crewMax(ramCrew+extraCrew+strong) 기준
+  · 충차 병사 crewSlot 고정 + 자리로 걸어서 이동(순간이동·자리 섞임 제거)
+  · 원거리 피해 표시 지연: view.holdForBolt가 날아가는 bolt에 hit/fall 이벤트를 보관했다 착탄 시 재생, 체력바는 u.hp+비행 중 피해(inFlight)로 표시. 시뮬레이션 수치·타이밍은 그대로
+  · 4장 공성: 연합 사수는 사거리 안 성벽 위 적 사격, 근접은 성문 ±5 집결(siegeAim wide). playMarch HOLD 2.2/CAM 12.5, 확대 1.08. siegeField(): 공성 전장 장식(화살 인스턴스·그을림·사다리·방패·수레·섶단·진영 천막·모닥불·깃발·연기), 충돌 없음
+  · 우호 부족 혜택 제거(ALLY_ROW·slotOpen·hireCost·home 행): 고정 민족 선택만 남김
+  · village-wetland/nomad 아이콘: 표식 제거·여백 크롭·192px로 다른 마을과 통일
+  · 고용 hireCard(): peersOf(티어 평균·최대) 대비 statBar 막대, 기질 칩, 가격·부대 보유 수·승급 경로. 고용 칸 기질 em hover 시 그 기질 설명(떠나면 카드 복귀), 미니 막대·보유 수·승급 경로 줄은 제외. 상태창 행 전부 아이콘(clock/bow/target/boot/shield/eye/dodge). bornTraits: 숨은 기질 보유 시 TRAIT.third(0.04) 확률로 보이는 기질 하나 더(기존 추첨 뒤에 추가해 기존 병사 불변). 습지·사막 마을 아이콘 새 그림
+  · 승급 카드(promo2-card) button→div role=button(키보드 Enter/Space 유지), 특수 기술은 skillChips(tipChip) 재사용
+  · 승급 카드: 특수 기술 없는 병종은 "특수 기술 없음" 흐린 칩(줄 높이 유지, 설명 문구 칩 제거)
+  · 철벽수호병 도발(battle.ts 하드코딩)을 SkillKey 'taunt'로 skillsOf에 등록, note 중복 문구 정리
+  · 스토리: 'prologue'(dead-1·dead-2)를 1장 항해 전에, 'dead'는 도착 3장면(dead-arrive·dead-shore·dead-3)으로 재구성. 새 그림 표식 inpaint
+- 0.209.0: 도감 상단 문구를 병종별 한 줄 이야기(src/lore.ts)로 교체. 없는 병종은 기존 요약.
+- 0.209.0: 지도 화면 지휘 책상 배치(desk/map-bar/map-corner/map-piece 그림), 장 제목은 위 띠로.
+- 0.209.0: 지도 칸 설명 2단(마우스 요약/클릭 상세), ESC 지도 메뉴, 마을 부족판 zv-people2.

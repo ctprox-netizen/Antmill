@@ -6,14 +6,18 @@ export interface Scene { img: string; text: string }
 
 /** The scenes per realm, in order. img is a file in public/assets/story/. */
 // The chapter-3 stories: 백십자, 황금사자, 푸른늑대.
-export const STORIES: Record<Realm | 'lion' | 'wolf' | 'crown' | 'clash', Scene[]> = {
+export const STORIES: Record<Realm | 'lion' | 'wolf' | 'crown' | 'clash' | 'prologue', Scene[]> = {
+  prologue: [ // a new run, before the first voyage: how the band came to be
+    { img: 'dead-1.webp', text: '왕국은 긴 전쟁 끝에 무너졌다.\n왕의 깃발은 떨어졌고, 병사들은 뿔뿔이 흩어졌다.' },
+    { img: 'dead-2.webp', text: '섬길 왕도, 돌아갈 고향도 없는 병사들이 하나의 깃발 아래 다시 모였다.\n우리는 폐허가 된 항구를 떠나 이름 모를 바다로 나아갔다.' },
+  ],
   clash: [ // 4장 3번 노드: the ridge before the gate
     { img: 'crown-clash.webp', text: '왕도를 가로막은 검은왕관의 성벽 앞에서 연합군이 공성을 시작했다.\n망루를 빼앗고 충차를 지켜 성문을 부숴야 한다.' },
   ],
-  dead: [
-    { img: 'dead-1.webp', text: '왕국은 긴 전쟁 끝에 무너졌다.\n왕의 깃발은 떨어졌고, 병사들은 뿔뿔이 흩어졌다.' },
-    { img: 'dead-2.webp', text: '우리는 폐허 속에서 살아남은 병사들이었다.\n섬길 왕도, 돌아갈 고향도 없이 하나의 깃발 아래 다시 모였다.' },
-    { img: 'dead-3.webp', text: '새로운 삶을 찾아 도착한 이름 모를 군도.\n그러나 이곳에는 죽어서도 전쟁을 멈추지 못한 자들이 있었다.' },
+  dead: [ // 1장: what the band finds once the voyage is over (the past is told before it, in the prologue)
+    { img: 'dead-arrive.webp', text: '긴 항해 끝의 새벽, 안개 속에서 낯선 군도가 모습을 드러냈다.\n절벽 위에는 주인 잃은 망루만이 바다를 내려다보고 있었다.' },
+    { img: 'dead-shore.webp', text: '해안 마을은 텅 비어 있었다.\n무너진 집과 부두 곁에는 무덤과 녹슨 무기만이 남아 있었다.' },
+    { img: 'dead-3.webp', text: '밤이 오자 묻혀 있던 자들이 무덤에서 일어났다.\n이 섬의 망자들은 죽어서도 전쟁을 멈추지 못하고 있었다.' },
   ],
   north: [
     { img: 'north-1.webp', text: '우리는 군도를 떠나 북쪽 바다의 얼어붙은 섬에 도착했다.\n척박한 땅이었지만, 다시 시작할 기회는 있어 보였다.' },
@@ -52,7 +56,7 @@ export const STORIES: Record<Realm | 'lion' | 'wolf' | 'crown' | 'clash', Scene[
   ],
 };
 
-export function playStory(realm: Realm | 'crown' | 'clash'): Promise<void> {
+export function playStory(realm: Realm | 'crown' | 'clash' | 'prologue'): Promise<void> {
   const scenes = STORIES[realm] ?? [];
   if (!scenes.length) return Promise.resolve();
   const base = import.meta.env.BASE_URL;

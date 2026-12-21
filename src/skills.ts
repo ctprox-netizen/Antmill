@@ -3,7 +3,7 @@ import { BATTLE, FOE_KIT, RAID, TACTICS, UNITS, type UnitKind } from './data.ts'
 
 export type SkillKey = 'shield' | 'guard' | 'pierce' | 'trueAim' | 'shieldBreak' | 'cleave' | 'charge' | 'antiCharge' | 'mounted'
   | 'flank' | 'stunHit' | 'rage' | 'volley' | 'throw' | 'quiver' | 'closeIn'
-  | 'skirt' | 'kite' | 'pikeRank' | 'wall' | 'drill' | 'herald' | 'recharge' | 'flees';
+  | 'skirt' | 'kite' | 'pikeRank' | 'wall' | 'drill' | 'herald' | 'recharge' | 'flees' | 'taunt';
 
 const pct = (v: number) => `${Math.round(v * 100)}%`;
 const cut = (mul: number) => `${Math.round((1 - mul) * 100)}%`;
@@ -29,6 +29,7 @@ export const SKILL_INFO: Record<SkillKey, { name: string; about: string }> = {
   skirt: { name: '치고 빠지기', about: `때린 뒤 ${FOE_KIT.skirtTime}초 동안 물러난다.` },
   kite: { name: '견제', about: `던질 것이 남아 있을 때 보병이 ${FOE_KIT.kiteReach} 안으로 붙으면 ${FOE_KIT.kiteTime}초 물러나며 던진다.` },
   pikeRank: { name: '장창 대열', about: '같은 방향을 보는 근접 장창병 2명 이상이 주변에 있으면 정면 근접 공격 +12%, 받는 피해 -18%.' },
+  taunt: { name: '도발', about: '가까이 있는 근접 적(장군 제외)이 다른 병사보다 이 병사를 먼저 노린다.' },
   wall: { name: '방패 밀집', about: `붙어 선 방패병마다 방어력 +1 (최대 +${FOE_KIT.wallMax}).` },
   drill: { name: '일제사격', about: `쇠뇌병 ${FOE_KIT.drillCount}명 이상이 ${FOE_KIT.drillReach} 안에 모이면 사격 피해가 오른다.` },
   herald: { name: '지휘', about: `반경 ${RAID.hornReach} 안의 같은 편 공격 간격이 ${cut(RAID.hornPace)} 짧아진다.` },
@@ -101,6 +102,7 @@ export function skillsOf(k: UnitKind): UnitSkill[] {
   if (st.skirt) add('skirt', SKILL_INFO.skirt.about);
   if (st.kite) add('kite', SKILL_INFO.kite.about);
   if (st.pikeRank) add('pikeRank', SKILL_INFO.pikeRank.about);
+  if (k === 'ironwall') add('taunt', '3.5 거리 안의 근접 적(장군 제외)이 다른 병사보다 이 병사를 먼저 노림'); // battle.ts: the dead close by go for it first
   if (st.wall) add('wall', SKILL_INFO.wall.about);
   if (st.drill) add('drill', `쇠뇌병 ${FOE_KIT.drillCount}명 이상 모이면 사격 피해 ×${st.drill}`);
   if (st.herald) add('herald', SKILL_INFO.herald.about);

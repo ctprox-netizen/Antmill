@@ -242,11 +242,11 @@ function draw(c: ClashBattle, entries: Tile[], aim: number) {
 }
 
 /** Where a coalition man heads: the foot of the wall, somewhere along it; once the gate is down, through it for the yard. */
-function siegeAim(c: ClashBattle): P {
+function siegeAim(c: ClashBattle, wide = true): P {
   const b = c.battle, m = c.map;
   if (b.clash!.breached) return onRidge(m, m.wallAt + 3 + b.rand() * (m.length - m.wallAt - 7), (b.rand() - 0.5) * 8);
   for (let k = 0; k < 8; k++) {
-    const p = onRidge(m, m.wallAt - BAND - 1.5 - b.rand() * 3.5, (b.rand() - 0.5) * 22), t = tileAt(b, p.x, p.z);
+    const p = onRidge(m, m.wallAt - BAND - 1.5 - b.rand() * 3.5, (b.rand() - 0.5) * (wide ? 22 : 10)), t = tileAt(b, p.x, p.z); // blades by the gate and its rams, shooters all along
     if (t && !t.wall && !t.rampart && !t.ladder) return p;
   }
   return onRidge(m, m.wallAt - 4);
@@ -265,7 +265,7 @@ function arrive(c: ClashBattle, at: Tile, walk = true, kind?: UnitKind) {
   const k = Math.sign(across(u)) || 1;
   u.facing = Math.atan2(U.x, U.z); // facing up the ridge, toward the wall
   u.legion = true; u.armyId = -2; u.squad = LEGION_SQUAD; u.post = null;
-  u.roam = { ...siegeAim(c), sight: CLASH.sight };
+  u.roam = { ...siegeAim(c, !!UNITS[kind].ranged), sight: CLASH.sight };
   if (walk) { // from out in the mist: back past the camp's end, or straight out from its own side's edge
     const out = at === c.map.camp ? { x: -U.x, z: -U.z } : { x: k * N.x, z: k * N.z };
     const l = Math.hypot(out.x, out.z) || 1, d = CLASH.mistWalk;
@@ -295,7 +295,9 @@ function launchRam(c: ClashBattle, s = 4) {
   b.clash!.rams!.push({ id, s, x: p.x, z: p.z, yaw: Math.atan2(U.x, U.z) });
   const melee = c.legionKinds.filter((k) => !UNITS[k].ranged);
   const strong = c.boost.strongRams > 0 && s >= 4 ? (c.boost.strongRams--, CLASH.cartCrew) : 0; // a ram the carts brought: better made, better manned
-  for (let j = 0; j < CLASH.ramCrew + c.boost.extraCrew + strong; j++) {
+  const crewMax = CLASH.ramCrew + c.boost.extraCrew + strong;
+  b.clash!.rams!.at(-1)!.crewMax = crewMax; // the bar over it counts its crew against this
+  for (let j = 0; j < crewMax; j++) {
     const spot = tileAt(b, p.x, p.z) ?? m.camp, u = arrive(c, spot, s < 8, melee[Math.floor(b.rand() * melee.length)] ?? c.legionKinds[0]);
     if (u) { u.crew = id; u.roam = undefined; u.hold = true; }
   }
@@ -314,12 +316,17 @@ function ramStep(c: ClashBattle, dt: number) {
     const p = onRidge(m, r.s), q = onRidge(m, Math.min(r.s + 0.5, m.length));
     r.x = p.x; r.z = p.z; r.yaw = Math.atan2(q.x - p.x, q.z - p.z);
     // the crew: two at either side, walking it along; under the army's shields if two of its own stand close
-    ready.forEach((u, j) => {
-      const side = j % 2 ? 1 : -1, back = Math.floor(j / 2) * 1.1 - 0.4, fx = Math.sin(r.yaw), fz = Math.cos(r.yaw);
+    // each keeps its own place at the ram (a fallen or new hand never reshuffles the rest), and walks to it rather than jumping
+    const taken = new Set(crew.map((u) => u.crewSlot).filter((n) => n !== undefined));
+    for (const u of ready) if (u.crewSlot === undefined) { let n = 0; while (taken.has(n)) n++; u.crewSlot = n; taken.add(n); }
+    ready.forEach((u) => {
+      const j = u.crewSlot!, side = j % 2 ? 1 : -1, back = Math.floor(j / 2) * 1.1 - 0.4, fx = Math.sin(r.yaw), fz = Math.cos(r.yaw);
       const at = { x: r.x + fz * side * 0.75 - fx * back, z: r.z - fx * side * 0.75 - fz * back };
       u.post = at; u.target = null; u.march = u.amove = false;
-      const tt = tileAt(b, at.x, at.z);
-      if (tt && !tt.wall && !tt.rampart) { u.x = at.x; u.z = at.z; u.tile = tt; }
+      const dx = at.x - u.x, dz = at.z - u.z, d = Math.hypot(dx, dz), stepLen = Math.min(d, (CLASH.ramSpeed * 1.5 + 2.5) * dt);
+      const nx = d > 0 ? u.x + dx / d * stepLen : u.x, nz = d > 0 ? u.z + dz / d * stepLen : u.z;
+      const tt = tileAt(b, nx, nz);
+      if (tt && !tt.wall && !tt.rampart) { u.x = nx; u.z = nz; u.tile = tt; }
       u.facing = r.yaw;
       u.cover = b.units.filter((o) => own(o) && dist(o, u) < 2.6).length >= 2;
     });
@@ -371,12 +378,16 @@ function legionStep(c: ClashBattle, dt: number) {
   for (const u of b.units) if (u.legion && living(u) && u.tile.rampart) { u.hp -= u.maxHp * CLASH.legionWallDrain * dt; if (u.hp <= 0) { u.hp = 0; u.fallen = true; } }
   const men = b.units.filter((u) => u.legion && living(u) && u.rising <= 0 && u.crew === undefined);
   const gateMen = new Set([c.commander, ...c.guards]);
-  const foes = b.units.filter((o) => o.side === 'enemy' && living(o) && o.rising <= 0 && !o.tile.rampart && !(gateMen.has(o) && !st.out));
+  const all = b.units.filter((o) => o.side === 'enemy' && living(o) && o.rising <= 0 && !(gateMen.has(o) && !st.out));
+  const foes = all.filter((o) => !o.tile.rampart);
   for (const u of men) {
-    if (u.target && living(u.target) && dist(u, u.target) <= CLASH.sight * 1.3 && !u.target.tile.rampart) continue;
+    // a shooter at the wall's foot looses at the men on it (a blade can only wait for the gate)
+    const shot = UNITS[u.kind].ranged ? (UNITS[u.kind].range ?? 6) : 0;
+    if (u.target && living(u.target) && dist(u, u.target) <= CLASH.sight * 1.3 && (!u.target.tile.rampart || dist(u, u.target) <= shot)) continue;
     u.target = null;
     let n: Unit | null = null;
     for (const o of foes) if (dist(u, o) <= BATTLE.aggro && (!n || dist(u, o) < dist(u, n))) n = o;
+    if (!n && shot) for (const o of all) if (o.tile.rampart && dist(u, o) <= shot && (!n || dist(u, o) < dist(u, n))) n = o;
     if (n) { u.target = n; u.march = u.amove = false; }
   }
   if (b.t < c.think) return;
