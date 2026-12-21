@@ -1384,22 +1384,35 @@ export const CONVOY = {
   prune: 25,
 };
 /** 4장 4번 노드 · 시가전: the streets inside the gate, up to the palace square. */
+/** 4장 4번 노드 · 시가전: three lanes through the town to the palace square, each held its own way. */
+export interface StreetLane { name: string; title: string; d: number; barHp: [number, number]; defenders: [UnitKind[], UnitKind[]]; roofs: [number, number]; push: UnitKind[]; bane: string }
 export const STREET = {
   deployed: 20,
-  bars: [0.3, 0.5, 0.68], // where the three barricades stand along the street (share of its length)
-  barHp: [130, 160, 190], // how much hacking each takes
-  hack: 1, hackRanged: 0.25, // a soldier at it takes this much off a second (a shooter less)
+  bars: [0.34, 0.6], // where each lane's two barricades stand (share of the way)
+  lanes: [
+    { name: '좌', title: '사격 라인', d: -10.5, barHp: [90, 120], bane: '기병·방패',
+      defenders: [['crownCrossbow', 'crownCrossbow', 'crownShield', 'crownCrossbow'], ['crownCrossbow', 'crownShield', 'crownCrossbow', 'crownCrossbow', 'crownShield']],
+      roofs: [3, 3], push: ['crownShield', 'crownCrossbow', 'crownMace'] },
+    { name: '중', title: '정면 라인', d: 0, barHp: [160, 200], bane: '도끼·철퇴',
+      defenders: [['crownHeavy', 'crownHeavy', 'crownPike', 'crownShield', 'crownHeavy'], ['crownGuard', 'crownHeavy', 'crownGuard', 'crownPike', 'crownHeavy', 'crownHeavy']],
+      roofs: [0, 0], push: ['crownHeavy', 'crownShield', 'crownPike'] },
+    { name: '우', title: '기병 라인', d: 10.5, barHp: [110, 140], bane: '창',
+      defenders: [['crownKnight', 'crownPike', 'crownKnight', 'crownShield'], ['crownKnight', 'crownKnight', 'crownPike', 'crownKnight', 'crownMace']],
+      roofs: [0, 0], push: ['crownKnight', 'crownMace', 'crownKnight'] },
+  ] as StreetLane[],
+  hack: 1, hackRanged: 0.25, // a soldier at a barricade takes this much off it a second (a shooter less); the coalition cannot
   hackReach: 3.2, // how close to a barricade spot a soldier must be to hack at it
-  defenders: [['crownShield', 'crownPike', 'crownShield', 'crownMace', 'crownPike'], ['crownShield', 'crownHeavy', 'crownPike', 'crownMace', 'crownPike', 'crownShield'],
-    ['crownHeavy', 'crownGuard', 'crownPike', 'crownHeavy', 'crownMace', 'crownPike', 'crownShield']] as UnitKind[][], // behind each barricade
-  roofs: [4, 4, 5], roofKind: 'crownCrossbow' as UnitKind, // crossbowmen on the rooftops before each
-  counter: [['crownMace', 'crownShield', 'crownMace', 'crownPike', 'crownCrossbow', 'crownShield'], ['crownKnight', 'crownMace', 'crownShield', 'crownMace', 'crownPike', 'crownKnight', 'crownCrossbow'], ['crownKnight', 'crownKnight', 'crownHeavy', 'crownMace', 'crownPike', 'crownKnight', 'crownMace', 'crownCrossbow']] as UnitKind[][], // out of the alleys ahead when each falls
+  roofKind: 'crownCrossbow' as UnitKind,
+  pushEvery: 23, pushCap: 7, // the Crown pushes down each lane now and then, this many of its pushers at most in a lane
+  allyEvery: 2.4, allyCap: 18, legionPower: 0.8, // the coalition up every lane, one at a time
+  sight: 7,
+  drawOut: 2, // square guards drawn out into a lane once it is broken through (past the first)
   jailers: ['crownShield', 'crownMace', 'crownPike', 'crownCrossbow'] as UnitKind[],
-  square: ['crownGuard', 'crownGuard', 'crownGuard', 'crownHeavy', 'crownHeavy', 'crownPike'] as UnitKind[], // before the palace
+  square: ['crownGuard', 'crownGuard', 'crownGuard', 'crownHeavy', 'crownHeavy', 'crownPike', 'crownGuard', 'crownHeavy'] as UnitKind[], // before the palace
   captain: 'crownKnight' as UnitKind, captainPower: 2.2,
   freeTime: 3, // seconds at the prison door, its jailers down, to open it
   prisoners: 6, // who walks out: fighters of the coalition's people (they join the 포로 부대 after)
-  banner: 3, foePower: 1.15, mistWalk: 6, prune: 25,
+  banner: 3, foePower: 1.25, mistWalk: 6, prune: 25,
 };
 export const CLASH = {
   deployed: 20, // ordinary soldiers taken in, as at the coast; heroes besides

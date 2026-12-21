@@ -227,7 +227,7 @@ export interface Battle {
   mode?: BattleMode; // 전투 유형 of an ordinary fight
   fortThreat?: { attacker: Unit; until: number }; // recent ranged hit on the garrison
   flag?: { x: number; z: number; tile: Tile; held: number }; // 진지 돌파: the defenders' banner, and how long it has been stood on
-  street?: { bars: { x: number; z: number; hp: number; max: number; broken: boolean }[]; prison: { x: number; z: number; held: number; freed: boolean } }; // 4장 시가전: the barricades across the streets, the prison and how long it has been stood at
+  street?: { bars: { x: number; z: number; hp: number; max: number; broken: boolean; lane: number; k: number }[]; prison: { x: number; z: number; held: number; freed: boolean } }; // 4장 시가전: the barricades across the streets, the prison and how long it has been stood at
   clash?: { commander: number; out: boolean; gate: { x: number; z: number }; facing: number; outposts?: { x: number; z: number; taken: boolean }[]; from?: { x: number; z: number }; dir?: { x: number; z: number }; marching?: boolean; rams?: { id: number; s: number; x: number; z: number; yaw: number; wreck?: number; hitAt?: number }[]; gateHp?: number; gateMax?: number; breached?: boolean }; // 4장 능선 대회전: the commander, whether he has ridden out; the gatehouse past the field's end
   cart?: { path: { x: number; z: number }[]; i: number }; // 호송: the cart's road and the next point on it (the cart itself is b.shrine)
   props?: { x: number; z: number; r: number; kind: 'stakes' | 'corner' | 'gate' | 'post' | 'crate' | 'barrel'; turn: number }[]; // 진지 돌파: the palisade and stores round the banner (solid)

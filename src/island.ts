@@ -25,7 +25,7 @@ export interface Island {
   clash?: true; // 4장 3번 노드: the long ridge up to the old capital's gate
   convoy?: true; // 4장 2번 노드: the forest valley the siege train comes up
   street?: true; // 4장 4번 노드: the streets inside the gate, up to the palace square
-  houses?: { x: number; z: number; id: number }[]; // 시가전: each big house's middle
+  houses?: { x: number; z: number; id: number; len?: number; dep?: number }[]; // 시가전: each big house's middle
   axis?: { x: number; z: number }; // 4장's long fields: the way the army goes (the camera looks along it)
   relief?: number; // world height of a level on continental ground, where it is not INLAND_LEVEL (the ridge stands up higher)
   gate?: { x: number; z: number }; // 능선 대회전: where the capital's gatehouse stands, so the mist keeps clear of it

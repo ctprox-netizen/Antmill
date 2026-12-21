@@ -611,7 +611,7 @@ export class View {
         const ax = b.island.axis;
         this.world.add(castleGate(b.island, b.island.gate, Math.atan2(-ax.x, -ax.z)));
         const w = siegeWorks(b.island, ax, true); this.world.add(w.group); this.siege = { doors: [], rubble: w.rubble, gate: null };
-        this.barricades = barricadeWorks(b.island); for (const g of this.barricades) this.world.add(g);
+        this.barricades = barricadeWorks(b.island); for (const g of this.barricades) if (g) this.world.add(g);
         this.world.add(townHouses(b.island));
       } else this.barricades = [];
       this.campBanners = (b.clash?.outposts ?? []).map((o) => { const g = banner(b.island, o, b.realm); g.scale.setScalar(TILE * 1.3); g.visible = !o.taken; this.world.add(g); return g; }); // and the Crown's small camps short of it
@@ -907,6 +907,8 @@ diffuseColor *= texture2D(map, wuv);
     }
     for (const [id, g] of this.rams) if (!live.has(id)) { this.world.remove(g); this.rams.delete(id); }
   }
+  /** How close an entrance starts before it draws back to the battle's view: closer on a phone, where the same step in reads small. */
+  private introClose(desk: number, phone: number) { const el = this.renderer.domElement; return Math.min(el.clientWidth, el.clientHeight) < 600 ? phone : desk; }
   skipMarch() { if (this.march) this.march.t = this.march.end; }
   private marchFrame(real: number) {
     const m = this.march!, b = this.b!;
@@ -916,7 +918,7 @@ diffuseColor *= texture2D(map, wuv);
     this.glideTo = null;
     // close on the gate, drawn back over the fight midway down the ridge, close in on the army as it gathers, then out to the
     // battle's own view (the HUD comes back once that is done)
-    const close = m.zoom * 1.2, out = THREE.MathUtils.clamp((m.t - m.cam) / Math.max(0.1, m.end - m.cam), 0, 1), o = out * out * (3 - 2 * out);
+    const close = m.zoom * this.introClose(1.3, 1.7), out = THREE.MathUtils.clamp((m.t - m.cam) / Math.max(0.1, m.end - m.cam), 0, 1), o = out * out * (3 - 2 * out);
     this.camera.zoom = close + (m.zoom - close) * o; // close all the way down the ridge, then out once at the army
     this.camera.updateProjectionMatrix();
     if (m.t >= m.end) {
@@ -989,7 +991,7 @@ diffuseColor *= texture2D(map, wuv);
     this.focus.set(cx + (home.x - cx) * s, 0, cz + (home.z - cz) * s); // on the fleet itself, so it sits mid-screen
     this.glideTo = null;
     // close in on the boats as they row, drawn back to take in the whole beach as the men come ashore, then the battle's own view
-    const zk = 1.35 + (1 - 1.35) * s; // close on the fleet, then out once to the battle's own view as the men come ashore
+    const near = this.introClose(1.35, 1.75), zk = near + (1 - near) * s; // close on the fleet, then out once to the battle's own view as the men come ashore
     this.camera.zoom = THREE.MathUtils.clamp(it.zoom * zk, this.minZoom(), 5); this.camera.updateProjectionMatrix();
     if (it.t >= it.end) { // over: the battle takes the field as it stands
       for (const v of this.units.values()) if (it.units.has(v.unit.id)) {
@@ -1429,8 +1431,10 @@ diffuseColor *= texture2D(map, wuv);
     // 오두막: the homes to keep, always marked with a name and their health while they stand
     b.huts?.forEach((h, i) => { if (h.hp > 0) tag(`hut${i}`, 'hut', h.x, groundAt(b.island, h.x, h.z) + 1.5, h.z, h.hp, h.max, '민가'); });
     if (b.street) { // 시가전: the barricade in the way, and the prison door till it is opened
-      const k = b.street.bars.findIndex((x) => !x.broken);
-      if (k >= 0) { const x = b.street.bars[k]; tag(`bar${k}`, 'hero shrine', x.x, groundAt(b.island, x.x, x.z) + 2.4, x.z, x.hp, x.max, '바리케이드'); }
+      for (let lane = 0; lane < STREET.lanes.length; lane++) { // each lane's barricade in the way
+        const k = b.street.bars.findIndex((x) => x.lane === lane && !x.broken);
+        if (k >= 0) { const x = b.street.bars[k], l = STREET.lanes[lane]; tag(`bar${k}`, 'hero shrine', x.x, groundAt(b.island, x.x, x.z) + 2.4, x.z, x.hp, x.max, `${l.name} ${l.title}`); }
+      }
       const pr = b.street.prison; if (!pr.freed) tag('prison', 'hut', pr.x, groundAt(b.island, pr.x, pr.z) + 2.6, pr.z, pr.held, STREET.freeTime, '감옥');
     }
     if (b.clash && !b.clash.breached && this.siege?.gate) { const g = this.siege.gate; tag('siegeGate', 'hero shrine', g.x, g.y + 3.1, g.z, b.clash.gateHp ?? 0, b.clash.gateMax ?? 1, '성문'); } // 공성: the gate's strength
@@ -2784,8 +2788,9 @@ function townHouses(island: Island) {
     if (!spots.length) continue;
     const c = spots.map(toWorld).reduce((a, p) => ({ x: a.x + p.x / spots.length, z: a.z + p.z / spots.length }), { x: 0, z: 0 });
     const y = groundAt(island, c.x, c.z), g = new THREE.Group(); g.position.set(c.x, y, c.z);
-    const turn = (h.id % 2) * Math.PI / 2; g.rotation.y = yaw + turn; // every other house side-on, so the town does not look stamped out
-    const L = 5.0, D = 4.2, Hh = 2.2 + (h.id % 3) * 0.35;
+    const row = h.len !== undefined; // a row house: its ridge along the lane, as long and deep as its spots
+    const turn = row ? Math.PI / 2 : (h.id % 2) * Math.PI / 2; g.rotation.y = yaw + turn; // every other big house side-on, so the town does not look stamped out
+    const L = row ? Math.min(7.4, h.len! - 0.5) : 5.0, D = row ? Math.min(4.6, h.dep! - 0.4) : 4.2, Hh = 2.2 + (h.id % 3) * 0.35;
     const add = (geo: THREE.BufferGeometry, m: THREE.Material, x: number, yy: number, z: number) => { const o = new THREE.Mesh(geo, m); o.position.set(x, yy, z); o.castShadow = o.receiveShadow = true; g.add(o); return o; };
     add(new THREE.BoxGeometry(L + 0.3, 0.3, D + 0.3), base, 0, 0.15, 0);
     add(new THREE.BoxGeometry(L, Hh, D), wall, 0, Hh / 2 + 0.1, 0);
@@ -2797,7 +2802,7 @@ function townHouses(island: Island) {
     // the door on the long side toward the middle of the town, windows either side, on both long sides
     for (const side of [-1, 1]) {
       add(new THREE.BoxGeometry(0.9, 1.35, 0.08), side === 1 ? trim : glass, 0, side === 1 ? 0.78 : 1.3, side * (D / 2 + 0.02)).scale.y = side === 1 ? 1 : 0.5;
-      for (const x of [-1.6, 1.6]) add(new THREE.BoxGeometry(0.7, 0.62, 0.08), glass, x, 1.35, side * (D / 2 + 0.02));
+      for (const x of [-L * 0.32, L * 0.32]) add(new THREE.BoxGeometry(0.7, 0.62, 0.08), glass, x, 1.35, side * (D / 2 + 0.02));
     }
     if (h.id % 3 === 0) add(new THREE.BoxGeometry(0.5, 1.2, 0.5), base, L * 0.28, Hh + 1.2, -D * 0.18); // a chimney now and then
     group.add(g);
@@ -2824,7 +2829,7 @@ function barricadeWorks(island: Island): THREE.Group[] {
     if (seed % 3 === 0) add(new THREE.BoxGeometry(0.62, 0.55, 0.62), wood, ax.x * 0.75, 0.28, ax.z * 0.75, yaw + seed * 0.3);
     else if (seed % 3 === 1) add(new THREE.CylinderGeometry(0.26, 0.26, 0.62, 8), pale, ax.x * 0.75 + side.x * 0.4, 0.31, ax.z * 0.75 + side.z * 0.4, 0);
   }
-  return groups.filter(Boolean);
+  return groups; // by barricade index (a gap where one has no spots)
 }
 
 /** 4장 공성: the coalition's ram: a roofed timber frame on four wheels, the iron-headed log slung under it (child 0, swung at the gate). */
