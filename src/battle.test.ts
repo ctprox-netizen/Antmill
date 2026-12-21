@@ -5,7 +5,7 @@ import { linked, makeIsland, steps } from './island.ts';
 import { nextChapter, heroFace, offeredFace, nextHeroSquad, nextSquad, squadOf, SQUADS, campaignWon, newArmy, meritOf, heroOffer, hireHero, heroCapOf, heroCostOf, rollStart, heroPower, promote, settle, hire, hireCost, rankOf, joinHero, PRISONERS, makeCamp, meet, canChoose, promotions, randomBand, type Army } from './army.ts';
 import { attack, clearQueue, queueOrder, lineOrder, has, holdGround, matchPace, stop, hostFor, hitChance, setFormation, startSkirmish, startBattle, step, result, tileAt, order, hurt, sight, strikeFor, type Battle, type Unit } from './battle.ts';
 import { DIRS, key, rng, toWorld } from './hex.ts';
-import { RELICS, bossKit, isHouse, houseOf, foeRealm, FOE_TREES, foeLine, foeAt, foePower, treeKind, REALM_EVENTS, REALM_ELITES, LATER_REALMS, HERO_LOOKS, HERO_NAMES, COUNTERS, BATTLE, HUTS, CAMPAIGN, GENERAL, GOAL, REP, FIELD_LIST, FIELDS, FOES, HERO_PERKS, PERKS, PERK_LEVELS, HERO_LEVEL, foeTier, foeTiers, stageMight, lineup, ORIGINS, PROMOTIONS, ROUTE, RAID, RAIDS, FOE_KIT, UNITS, MASTERY, finalKind, promoteXp, type Origin, type UnitKind } from './data.ts';
+import { RELICS, bossKit, isHouse, houseOf, foeRealm, FOE_TREES, foeLine, foeAt, foePower, treeKind, REALM_EVENTS, REALM_ELITES, LATER_REALMS, HERO_LOOKS, HERO_NAMES, COUNTERS, BATTLE, HUTS, CAMPAIGN, GENERAL, GOAL, REP, FIELD_LIST, FIELDS, FOES, HERO_PERKS, PERKS, PERK_LEVELS, HERO_LEVEL, foeTier, foeTiers, stageMight, lineup, ORIGINS, PROMOTIONS, ROUTE, RAID, RAIDS, FOE_KIT, UNITS, MASTERY, WOUNDS, finalKind, promoteXp, type Origin, type UnitKind } from './data.ts';
 import { HERO_BODY, HERO_DEFS, MERIT } from './heroes.ts';
 import { choices, go, hostStage, makeRoute, realmOf, type Place } from './route.ts';
 
@@ -453,8 +453,10 @@ test('a chaser turns on a foe that is clearly closer, but not one only slightly 
 });
 
 /** A quiet battle with one ally of `a` and one enemy of `e` standing `gap` apart. */
+/** Soldiers with no 기질 at all: plain numbers for the tests that count them. */
+function plainTraits(army: Army) { for (const s of army.soldiers) { s.traits = []; delete s.hidden; s.scars = []; } return army; }
 function duel(a: UnitKind, e: UnitKind, gap: number, seed = 5, field: 'coast' | 'openfield' = 'coast') {
-  const army = start('coast', 1, seed);
+  const army = plainTraits(start('coast', 1, seed));
   const b = startBattle(makeIsland(seed, field), army, seed);
   quiet(b);
   const [me] = b.units.filter((u) => !u.hero);
@@ -1450,6 +1452,7 @@ test('부상: first fall has a 50% wound chance, a second fall while hurt is fat
   const army = start('coast', 1, 4);
   army.gold = 1000;
   while (army.soldiers.length < 3 && hire(army, village('coast')));
+  plainTraits(army);
   const [a, c] = army.soldiers, h = army.heroes[0];
   const win = (fallen: number[], heroes: number[] = []) => {
     const b = startBattle(makeIsland(4), army, 4);
@@ -1460,7 +1463,8 @@ test('부상: first fall has a 50% wound chance, a second fall while hurt is fat
   assert.ok(a.hurt && h.hurt && !c.hurt); assert.equal(r.injured.length, 2);
   const b = startBattle(makeIsland(4), army, 4);
   const ua = b.units.find((u) => u.armyId === a.id && !u.hero)!, uc = b.units.find((u) => u.armyId === c.id && !u.hero)!;
-  assert.equal(ua.maxHp, uc.maxHp * CAMPAIGN.injury, 'wounded soldiers enter at reduced strength');
+  assert.ok(Math.abs(ua.maxHp - uc.maxHp * (1 + (WOUNDS[a.wound!].mods.hp ?? 0))) < 1e-6, 'wounded soldiers enter weakened by their wound');
+  assert.ok(ua.wounded && a.wound);
   r = win([a.id], [h.id]);
   assert.ok(!army.soldiers.includes(a), 'a wounded soldier who falls again dies'); assert.deepEqual(r.dead, [a.kind]);
   assert.ok(army.heroes.includes(h) && h.hurt, 'a hero never dies');

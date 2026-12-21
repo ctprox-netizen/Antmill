@@ -1,13 +1,13 @@
 // The route map of a chapter: paths that branch and meet across a grid of steps, left to right, ending at the general.
 // Pick one of the linked places in the next step. Pure.
-import { REALM_ELITES, REALM_EVENTS, FIELD_LIST, fieldFor, FOES, GOAL, GOAL_LIST, realmsForChapter, MODE, MODE_LIST, ROUTE, type BattleMode, type Realm, type EliteKind, type EventId, type Field, type GoalKind, type Origin, type RelicId, type UnitKind } from './data.ts';
+import { REALM_ELITES, REALM_EVENTS, FIELD_LIST, fieldFor, FOES, GOAL, GOAL_LIST, realmsForChapter, MODE, MODE_LIST, ROUTE, type BattleMode, type Realm, type EliteKind, type EventId, type Field, type GoalKind, type Origin, type RelicId, type UnitKind , type TraitId } from './data.ts';
 import { rng } from './hex.ts';
 import { EQUIPMENT, EQUIPMENT_LIST, equipmentTierForRow, type EquipmentId } from './equipment.ts';
 
 export type PlaceType = 'battle' | 'elite' | 'village' | 'camp' | 'event' | 'goal' | 'boss';
 // stock: recruits a village can still spare, or 1 while a camp's or meeting's choice is still to make
 /** One cell of a village's hiring board: who can be hired there; sold once taken. */
-export interface HireSlot { origin: Origin; kind: UnitKind; sold?: boolean }
+export interface HireSlot { origin: Origin; kind: UnitKind; sold?: boolean; traits?: TraitId[]; hidden?: TraitId } // traits: the would-be soldier's 기질 (hidden: a second, unseen till its first fight)
 export interface Place { type: PlaceType; origin: Origin | null; field: Field | null; stock: number; lane: number; next: number[]; elite?: EliteKind; event?: EventId; goal?: GoalKind; mode?: BattleMode; wares?: RelicId[]; equipmentWares?: EquipmentId[]; cleared?: boolean; slots?: (HireSlot | null)[][]; heroes?: number[]; extraWare?: boolean; coastAssault?: true; clash?: true; convoy?: true; street?: true; stub?: true; locked?: true; title?: string; allyVillage?: true; skipped?: true }
 // rows[r]: the places of step r, top to bottom; row -1: not started; trail: the column picked at each step so far
 /** 4장's road keeps what one place leaves for the next: the carts that came through the forest (for the siege's rams), the

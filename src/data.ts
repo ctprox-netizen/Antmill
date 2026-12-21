@@ -1255,6 +1255,61 @@ export const HERO_PERKS: Record<HeroKind, [Perk, Perk][]> = {
   heroXbow: [['bodkin', 'quickLoad'], ['pierceBolt', 'pavise'], ['sniper', 'xbowDrill']],
 };
 
+// ---------- 기질 · 부상 · 흉터: what makes one soldier unlike the next ----------
+/** What a 기질, a wound or a scar does to a soldier, each a fraction added on (hp 0.12: 체력 +12%). cooldown: faster when
+ *  positive (공격 간격 줄어듦); def: flat armour; eva: 회피 points (0.06 = 6%p); xp: experience gained; wound: the chance to be
+ *  wounded on falling; recover: the chance to recover. */
+export interface TraitMods { hp?: number; dmg?: number; def?: number; speed?: number; cooldown?: number; eva?: number; xp?: number; wound?: number; recover?: number }
+export type TraitId = 'stout' | 'strong' | 'swift' | 'deft' | 'nimble' | 'tough' | 'learner' | 'hardy' | 'mender'
+  | 'frail' | 'timid' | 'slow' | 'clumsy' | 'unlucky' | 'dull'
+  | 'champion' | 'ironBody' | 'prodigy'
+  | 'stiffArm' | 'limp' | 'grim' | 'survivor';
+export interface TraitDef { name: string; note: string; good: boolean; rare?: boolean; scar?: boolean; mods: TraitMods; not?: TraitId }
+export const TRAITS: Record<TraitId, TraitDef> = {
+  // 타고난 장점
+  stout: { name: '다부진 몸', note: '체력 +12%', good: true, mods: { hp: 0.12 }, not: 'frail' },
+  strong: { name: '장사', note: '공격력 +12%', good: true, mods: { dmg: 0.12 }, not: 'timid' },
+  swift: { name: '날랜 발', note: '이동 속도 +12%', good: true, mods: { speed: 0.12 }, not: 'slow' },
+  deft: { name: '빠른 손', note: '공격 간격 -10%', good: true, mods: { cooldown: 0.1 }, not: 'clumsy' },
+  nimble: { name: '몸놀림', note: '회피 +6%', good: true, mods: { eva: 6 } },
+  tough: { name: '맷집', note: '방어력 +1', good: true, mods: { def: 1 } },
+  learner: { name: '눈썰미', note: '경험치 +25%', good: true, mods: { xp: 0.25 }, not: 'dull' },
+  hardy: { name: '질긴 목숨', note: '쓰러져도 부상 확률 -40%', good: true, mods: { wound: -0.4 }, not: 'unlucky' },
+  mender: { name: '빠른 회복', note: '부상 회복 확률 +50%', good: true, mods: { recover: 0.5 } },
+  // 타고난 약점
+  frail: { name: '허약함', note: '체력 -10%', good: false, mods: { hp: -0.1 }, not: 'stout' },
+  timid: { name: '소심함', note: '공격력 -10%', good: false, mods: { dmg: -0.1 }, not: 'strong' },
+  slow: { name: '느림보', note: '이동 속도 -12%', good: false, mods: { speed: -0.12 }, not: 'swift' },
+  clumsy: { name: '서툰 손', note: '공격 간격 +10%', good: false, mods: { cooldown: -0.1 }, not: 'deft' },
+  unlucky: { name: '불운', note: '쓰러지면 부상 확률 +40%', good: false, mods: { wound: 0.4 }, not: 'hardy' },
+  dull: { name: '둔함', note: '경험치 -20%', good: false, mods: { xp: -0.2 }, not: 'learner' },
+  // 드문 기질: the find of a village
+  champion: { name: '타고난 용사', note: '체력·공격력 +20%', good: true, rare: true, mods: { hp: 0.2, dmg: 0.2 } },
+  ironBody: { name: '강철 몸', note: '방어력 +2, 부상 확률 -50%', good: true, rare: true, mods: { def: 2, wound: -0.5 } },
+  prodigy: { name: '천재', note: '경험치 +60%, 공격 간격 -8%', good: true, rare: true, mods: { xp: 0.6, cooldown: 0.08 } },
+  // 흉터: what a wound may leave behind once it heals
+  stiffArm: { name: '굳은 팔', note: '공격력 -6% (팔 부상의 흉터)', good: false, scar: true, mods: { dmg: -0.06 } },
+  limp: { name: '절뚝거림', note: '이동 속도 -8% (다리 부상의 흉터)', good: false, scar: true, mods: { speed: -0.08 } },
+  grim: { name: '험상궂은 흉터', note: '공격력 +6% (머리 부상의 흉터)', good: true, scar: true, mods: { dmg: 0.06 } },
+  survivor: { name: '죽다 살아남', note: '방어력 +1, 부상 확률 -25% (몸통 부상의 흉터)', good: true, scar: true, mods: { def: 1, wound: -0.25 } },
+};
+export type WoundId = 'arm' | 'leg' | 'head' | 'body';
+/** 부상의 종류: each hurts a soldier its own way till it heals (heroes keep the plain CAMPAIGN.injury), and may scar. */
+export const WOUNDS: Record<WoundId, { name: string; note: string; mods: TraitMods; scar: TraitId }> = {
+  arm: { name: '팔 부상', note: '공격력 -30%, 공격 간격 +10%', mods: { dmg: -0.3, cooldown: -0.1 }, scar: 'stiffArm' },
+  leg: { name: '다리 부상', note: '이동 속도 -30%, 회피 -5%', mods: { speed: -0.3, eva: -5 }, scar: 'limp' },
+  head: { name: '머리 부상', note: '체력·공격력 -15%', mods: { hp: -0.15, dmg: -0.15 }, scar: 'grim' },
+  body: { name: '몸통 부상', note: '체력 -30%', mods: { hp: -0.3 }, scar: 'survivor' },
+};
+export const TRAIT = {
+  rare: 0.06, // a recruit's 기질 is one of the rare ones this often
+  goodShare: 0.65, // ...otherwise a strength this often, a weakness the rest
+  second: 0.35, // a second, hidden 기질 this often: found out after the soldier's first fight
+  secondGood: 0.5,
+  scarChance: 0.3, // a wound that heals leaves its scar this often
+  maxScars: 2,
+};
+
 export const CAMPAIGN = {
   chapters: 4, // chapter four starts with its coastal assault; final boss not yet authored
   released: 3, // chapters an ordinary run plays: 4장 is open in 개발자 모드 only until it is finished
