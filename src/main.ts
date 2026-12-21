@@ -206,6 +206,7 @@ function showTitle() {
   tutorial = false;
   practiceStage = null;
   $('practice-guide').hidden = true;
+  tutFocus(null);
   $('leave').textContent = '떠나기';
   coachStep = -1;
   $('coach').hidden = true;
@@ -1574,7 +1575,7 @@ function startNewMap() {
   holdRibbon = true; // the ribbon waits for the voyage and the story
   const sailing = voyageInto(realmOf(army.route)); // the chart covers the screen first, the map is set up under it
   showMap();
-  void sailing.then(() => { holdRibbon = false; announceChapter(); }); // 개발자 모드도 항해·스토리를 보고 리본을 본다
+  void sailing.then(async () => { await revealPeoples(1, null, routePeoples(army.route)); holdRibbon = false; announceChapter(); }); // 1장: all three peoples drawn by the reels; 개발자 모드도 항해·스토리를 보고 리본을 본다
 }
 function showBegin() {
   fighting = false;
@@ -1678,12 +1679,12 @@ function chooseAlly(chapter: number): Promise<Origin> {
   });
 }
 /** The chosen people is set; the other two of the new chapter spin through the rest and land on the drawn ones. */
-function revealPeoples(chapter: number, ally: Origin, drawn: Origin[]): Promise<void> {
+function revealPeoples(chapter: number, ally: Origin | null, drawn: Origin[]): Promise<void> {
   return new Promise((resolve) => {
     const face = (o: Origin) => { const k = ORIGINS[o].recruit; return portrait(k, UNITS[k].tier ?? 1, UNITS[k].mounted ? 2.4 : 3.0, 0, 256); };
     const pics = Object.fromEntries(PEOPLES.map((o) => [o, face(o)])) as Record<Origin, string>;
     const overlay = el('div', { className: 'game-confirm-overlay run-perk-pick ally-pick ally-reveal' });
-    const go = el('button', { type: 'button', className: 'primary game-confirm-accept', disabled: true, onclick: () => { overlay.remove(); sfx.ui('ok'); resolve(); } }, '출항');
+    const go = el('button', { type: 'button', className: 'primary game-confirm-accept', disabled: true, onclick: () => { overlay.remove(); sfx.ui('ok'); resolve(); } }, ally ? '출항' : '원정 시작');
     const slot = (o: Origin, fixed: boolean) => {
       const img = el('img', { className: 'run-perk-art ally-fig', src: pics[o], alt: '' }) as HTMLImageElement, name = el('strong', {}, ORIGINS[o].name);
       const card = el('div', { className: `run-perk-card ally-card ${fixed ? 'locked' : 'spinning'}` }, img, name, el('small', { className: 'ally-rep' }, fixed ? '우호 부족' : '추첨 중…'));
@@ -1692,13 +1693,13 @@ function revealPeoples(chapter: number, ally: Origin, drawn: Origin[]): Promise<
     const pool = PEOPLES.filter((o) => o !== ally), spins = drawn.map(() => slot(pool[0], false));
     overlay.append(el('section', { className: 'game-confirm-dialog run-perk-dialog ally-dialog', role: 'dialog', ariaModal: 'true', ariaLabel: `${chapter}장 민족` },
       confirmCrest('star', '✦'), el('small', { className: 'game-confirm-kicker' }, `${chapter}장`), el('h2', {}, '이번 장의 민족'),
-      el('p', {}, '나머지 두 민족은 무작위로 정해집니다.'),
-      el('div', { className: 'run-perk-cards ally-cards' }, slot(ally, true).card, ...spins.map((s) => s.card)),
+      el('p', {}, ally ? '나머지 두 민족은 무작위로 정해집니다.' : '이번 원정에서 병사를 내줄 세 민족을 뽑습니다.'),
+      el('div', { className: 'run-perk-cards ally-cards' }, ...(ally ? [slot(ally, true).card] : []), ...spins.map((s) => s.card)),
       el('div', { className: 'game-confirm-actions' }, go)));
     document.body.append(overlay);
     const quick = matchMedia('(prefers-reduced-motion: reduce)').matches;
     spins.forEach((s, i) => {
-      let n = 0; const stops = quick ? 0 : 16 + i * 8;
+      let n = 0; const stops = quick ? 0 : 14 + i * 6;
       const tick = () => {
         if (n >= stops) {
           s.set(drawn[i]); s.card.classList.replace('spinning', 'landed');
@@ -1706,7 +1707,7 @@ function revealPeoples(chapter: number, ally: Origin, drawn: Origin[]): Promise<
           sfx.ui('tab'); if (i === spins.length - 1) go.disabled = false; return;
         }
         s.set(pool[(n + i * 2) % pool.length]); n++;
-        setTimeout(tick, 40 + n * n * 0.6); // slows to a stop
+        setTimeout(tick, 40 + n * n * 0.5); // slows to a stop
       };
       tick();
     });
@@ -2152,7 +2153,7 @@ function showVillage(v: Place) {
   $('village').classList.remove('merchant-shop', 'ruins-encounter', 'camp-encounter', 'event-layout', 'road-event', 'elite-spoils', 'village-theme--forest', 'village-theme--coast', 'village-theme--mountain', 'village-theme--wetland', 'village-theme--nomad');
   $('village').classList.add('village-recruit', `village-theme--${v.origin!}`);
   $('village').style.setProperty('--village-bg-image', `url("${import.meta.env.BASE_URL}assets/${realmArt(`village-${v.origin!}`)}.webp")`);
-  if (practiceStage === 'village') practiceHint(army.soldiers.length <= practiceBase ? '2/4 · 병사 고용: 마음에 드는 병사 카드를 두 번 눌러 부대에 넣으세요.' : '3/4 · 장비 구매: 오른쪽 장비 상점에서 장비를 사세요. 다 샀다면 떠나기.');
+  if (practiceStage === 'village') practiceHint(army.soldiers.length <= practiceBase ? '2/4 · 병사 고용: 빛나는 병사 칸을 두 번 눌러 부대에 넣으세요.' : '3/4 · 장비 구매: 오른쪽 장비 상점에서 장비를 사세요. 다 샀다면 떠나기.', army.soldiers.length <= practiceBase ? 'hire' : 'shop');
   const o = ORIGINS[v.origin!];
   const board = hireBoard(army, v);
   keep('here');
@@ -2296,7 +2297,7 @@ function showStop(p: Place, said = '') {
   $('village-title').textContent = p.title ?? (ev ? ev.name : '야영지');
   $('village-text').textContent = said || (ev ? ev.text : '휴식: 하나 선택');
   stopPurse();
-  if (practiceStage === 'merchant') practiceHint('3/4 · 유물을 선택하고 구매하세요. 떠나기로 부대 편성 훈련.');
+  if (practiceStage === 'merchant') practiceHint('3/4 · 유물을 선택하고 구매하세요. 떠나기로 부대 편성 훈련.', 'shop');
   if (p.event === 'merchant' || p.event === 'ruins') return relicStop(p, said);
   if (p.type === 'camp') {
     $('village').classList.add('camp-encounter');
@@ -2406,7 +2407,7 @@ function showStop(p: Place, said = '') {
   $('village-hire').replaceChildren(scene, eventCopy, actions, ...decide);
 }
 $('leave').onclick = () => {
-  if (practiceStage === 'village' || practiceStage === 'merchant') { if (!Object.values(army.equipmentInventory ?? {}).some((n) => n > 0)) army.equipmentInventory = { ...army.equipmentInventory, [EQUIPMENT_LIST[0]]: 1 }; practiceStage = 'roster'; practiceHint('4/4 · 장비 장착: 장비 아이콘을 병사에게 끌어 놓거나 선택해 장착하세요. 끝나면 전투 훈련.'); showSetup(false); return; }
+  if (practiceStage === 'village' || practiceStage === 'merchant') { if (!Object.values(army.equipmentInventory ?? {}).some((n) => n > 0)) army.equipmentInventory = { ...army.equipmentInventory, [EQUIPMENT_LIST[0]]: 1 }; practiceStage = 'roster'; practiceHint('4/4 · 장비 장착: 장비 아이콘을 병사에게 끌어 놓거나 선택해 장착하세요. 끝나면 전투 훈련.', 'equip'); showSetup(false); return; }
   if (spoils) { choose(army, null); spoils = false; $('leave').textContent = '떠나기'; }
   if (nextChapterDue()) return enterNextChapter();
   showMap();
@@ -3370,27 +3371,27 @@ const COACH = {
         title: '먼저, 부대를 선택하세요',
         body: coarse
           ? '화면 아래 부대 카드를 한 번 누르세요. 선택된 부대는 표시가 바뀝니다. 여러 부대를 함께 움직이려면 카드를 길게 눌러 끌어 선택하세요.'
-          : '전장 위 아군을 마우스로 드래그해 선택하세요. 여러 병사를 한꺼번에 선택할 수 있습니다.',
-        hint: coarse ? '해보기: 아래 부대 카드 누르기' : '해보기: 아군이 있는 곳을 드래그',
+          : '내 병사들(파란 깃발) 위를 마우스 왼쪽 버튼으로 끌어 네모를 그리면 선택됩니다.',
+        hint: coarse ? '👆 아래 부대 카드 누르기' : '🖱 왼쪽 버튼 누른 채 아군 위로 끌기',
       },
       {
         title: '선택한 부대에 명령을 내리세요',
         body: coarse
           ? '부대 카드를 전장 위 원하는 곳으로 끌어 놓으면 진격합니다. 이미 선택했다면 빈 땅을 눌러 이동시키고, 적을 누르면 공격합니다.'
-          : '마우스 오른쪽 버튼으로 땅을 누르면 이동, 적을 누르면 공격합니다. 오른쪽 버튼을 누른 채 드래그하면 대형을 펼칠 수 있습니다.',
-        hint: coarse ? '해보기: 부대 카드를 빈 땅으로 끌기' : '해보기: 땅이나 적을 우클릭',
+          : '선택한 채로 땅을 마우스 오른쪽 버튼으로 누르면 그곳으로 이동합니다. 적을 누르면 공격합니다.',
+        hint: coarse ? '👆 부대 카드를 빈 땅으로 끌기' : '🖱 빈 땅을 오른쪽 클릭',
       },
       {
         title: '전장을 살피고 유리한 위치를 잡으세요',
         body: coarse
           ? '한 손가락으로 끌어 화면을 이동하고, 두 손가락을 벌리거나 모아 확대·축소하세요.'
-          : '마우스 휠로 확대·축소하고, 화면 가장자리나 방향키로 전장을 살펴보세요.',
-        hint: coarse ? '해보기: 전장을 끌거나 두 손가락으로 확대' : '해보기: 휠을 굴려 확대·축소',
+          : '마우스 휠로 확대·축소하고, 방향키나 화면 가장자리로 시점을 옮깁니다.',
+        hint: coarse ? '👆 전장을 끌거나 두 손가락으로 확대' : '🖱 휠 굴리기',
       },
       {
         title: '이제 실제 전투입니다',
-        body: '근접 병력은 적의 앞을 막고, 원거리 병력은 뒤에서 지원하게 배치하세요. 진형 버튼으로 대형을 바꿀 수 있습니다. 안개가 낀 곳에서는 망자가 나타날 수 있으니 방심하지 마세요.',
-        hint: '준비가 끝났다면 싸우기를 눌러 전투를 시작하세요.',
+        body: '곧 적(빨간색)이 나타납니다. 칼 든 병사는 앞에, 활 든 병사는 뒤에 두세요. 적을 모두 쓰러뜨리면 승리합니다.',
+        hint: '준비되면 싸우기를 누르세요.',
       },
     ][i];
   },
@@ -3404,6 +3405,30 @@ function firstVisit() {
   } catch { return false; } // storage blocked: never force it on every visit
 }
 function tutored() { try { localStorage.setItem(TUTORED, '1'); } catch { /* storage blocked: this visit only */ } }
+let tutFrozen: string | null = null, tutRetry = false;
+/** 훈련 모드: a gold frame and badge on every screen of the tutorial, and the one thing to touch next glowing. */
+function tutFocus(step: string | null) {
+  if (step) document.body.dataset.tut = step; else { delete document.body.dataset.tut; delete document.body.dataset.coach; }
+  let badge = document.getElementById('tut-badge');
+  if (!badge) { badge = el('div', { id: 'tut-badge' }, '훈련 모드 · 저장되지 않음'); document.body.append(badge); }
+  badge.hidden = !step;
+}
+/** A first visit: say what this is, and let them choose the short training or the real thing. */
+function welcome() {
+  showTitle();
+  const overlay = el('div', { className: 'game-confirm-overlay tut-welcome' });
+  const flow = ['지도에서 길 고르기', '마을에서 병사 모으기', '실시간 전투', '장 끝의 적 장군 격파'];
+  const go = (train: boolean) => { overlay.remove(); sfx.ui('ok'); if (train) startTutorial(); else tutored(); };
+  overlay.append(el('section', { className: 'game-confirm-dialog', role: 'dialog', ariaModal: 'true', ariaLabel: '처음 오셨나요' },
+    confirmCrest('star', '✦'), el('small', { className: 'game-confirm-kicker' }, '환영합니다'), el('h2', {}, '처음 오셨나요?'),
+    el('p', {}, '용병 부대를 이끌고 섬들을 건너는 전략 게임입니다. 한 판은 이렇게 흘러갑니다.'),
+    el('ol', { className: 'tut-flow' }, ...flow.map((t) => el('li', {}, t))),
+    el('p', {}, '3분짜리 훈련에서 하나씩 직접 해볼 수 있습니다. 훈련은 원정에 저장되지 않습니다.'),
+    el('div', { className: 'game-confirm-actions' },
+      el('button', { type: 'button', onclick: () => go(false) }, '바로 시작'),
+      el('button', { type: 'button', className: 'primary game-confirm-accept', onclick: () => go(true) }, '훈련 시작'))));
+  document.body.append(overlay);
+}
 function startTutorial() {
   tutored();
   demo = false;
@@ -3421,7 +3446,8 @@ function startTutorialBattle() {
   $('retreat-flag').hidden = true;
   demo = false;
   battle = startBattle(makeIsland(4242, 'coast'), army, 4242);
-  battle.waves = [['skeleton', 'skeleton'], ['skeleton', 'charger', 'skeleton']];
+  tutFrozen = freeze(army); // 다시 해보기 starts from the same army
+  battle.waves = [['skeleton'], ['skeleton', 'skeleton', 'charger']]; // one at first: the very first fight is hard to lose
   battle.tiers = battle.waves.map((w) => w.map(() => 1));
   view.show(battle);
   tutorial = true;
@@ -3434,6 +3460,7 @@ function startTutorialBattle() {
   setPaused(false);
   select([]);
   renderCards();
+  tutFocus('battle');
   coach(0);
 }
 /** The tutorial battle is over: a word, and back to the title. */
@@ -3441,14 +3468,18 @@ function tutorialEnd(won: boolean) {
   fighting = false;
   coachStep = COACH.length;
   $('coach').hidden = false;
+  tutRetry = !won;
+  $('coach-title').textContent = won ? '훈련 완료!' : '아쉽게 졌습니다';
   $('coach-text').textContent = won
-    ? '승리! 원정: 지도에서 길을 골라 망자 장군 격파'
-    : '패배. 근접은 앞, 사수는 뒤, 높은 곳에서';
+    ? '진짜 원정에서는 지도에서 길을 골라 싸우고, 마을에서 병사를 모아, 장 끝의 적 장군을 쓰러뜨리면 됩니다.'
+    : '근접 병사는 앞에, 활 쏘는 병사는 뒤에 두면 훨씬 쉬워집니다. 한 번 더 해보세요.';
+  $('coach-hint').textContent = '';
   $('coach-step').textContent = '';
   $('coach-skip').hidden = true;
-  $('coach-exit').hidden = true;
+  $('coach-exit').hidden = false;
+  $('coach-exit').textContent = '타이틀로';
   $('coach-next').hidden = false;
-  $('coach-next').textContent = '훈련 완료';
+  $('coach-next').textContent = won ? '진짜 원정 시작 ▶' : '다시 해보기';
 }
 $('title-tutorial').onclick = startTutorial;
 
@@ -3724,7 +3755,9 @@ function coach(step: number) {
   $('coach-title').textContent = page.title;
   $('coach-text').textContent = page.body;
   $('coach-hint').textContent = page.hint;
-  $('coach-step').textContent = `훈련 ${step + 1} / ${COACH.length}`;
+  $('coach-step').textContent = ['선택', '명령', '시점', '전투'].map((n, i) => `${i < step ? '✓' : i === step ? '▶' : '○'} ${n}`).join('   ');
+  $('coach-exit').textContent = '훈련 종료';
+  document.body.dataset.coach = String(step);
   $('coach-next').hidden = step < COACH.length - 1;
   $('coach-next').textContent = '싸우기';
   coachReady = false;
@@ -3747,7 +3780,8 @@ function coachDone() {
   const over = coachStep >= COACH.length;
   coachStep = -1;
   $('coach').hidden = true;
-  if (over) { tutorial = false; showTitle(); }
+  if (over && tutRetry && tutFrozen) { army = thaw(tutFrozen); tutRetry = false; startTutorialBattle(); return; }
+  if (over) { tutorial = false; showTitle(); $('new-run').click(); }
 }
 /** Every frame of the first island: move the guide on once its step is done; the dead do not rise meanwhile. */
 function coachTick() {
@@ -3767,7 +3801,8 @@ $('coach-exit').onclick = () => {
 };
 
 // A separate practice expedition uses the real map, village, merchant and roster without saving.
-function practiceHint(message: string) {
+function practiceHint(message: string, focus?: string) {
+  tutFocus(focus ?? document.body.dataset.tut ?? 'map');
   const split = message.indexOf(' · ');
   $('practice-step').textContent = split < 0 ? '원정 훈련' : `원정 훈련 ${message.slice(0, split)}`;
   $('practice-text').textContent = split < 0 ? message : message.slice(split + 3);
@@ -3782,7 +3817,7 @@ function practiceMap() {
       ? { type: 'village', origin: 'coast', field: null, stock: 5, lane: p.lane, next: p.next }
       : { type: 'event', origin: null, field: null, event: 'merchant', stock: 1, lane: p.lane, next: p.next };
   }
-  practiceHint('1/4 · 원정 지도: 길을 따라 전투·마을·보스로 나아갑니다. 갈 수 있는 마을을 두 번 눌러 방문하세요.');
+  practiceHint('1/4 · 원정 지도: 길을 따라 전투·마을·보스로 나아갑니다. 빛나는 마을을 두 번 눌러 방문하세요.', 'map');
   showMap();
 }
 $('practice-skip').onclick = () => showTitle();
@@ -4770,5 +4805,5 @@ function frame(now: number) {
 }
 requestAnimationFrame(frame);
 // A first visit goes straight into the short tutorial battle; it can be left at any time
-if (firstVisit()) startTutorial(); else showTitle();
+if (firstVisit()) welcome(); else showTitle();
 
