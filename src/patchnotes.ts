@@ -2,6 +2,9 @@
 export interface PatchNote { v: string; d: string; items: string[] } // d: the day it shipped (KST, YYYY-MM-DD): the notes are tabbed by day
 
 export const PATCH_NOTES: PatchNote[] = [
+  { v: '0.202.2', d: '2026-12-21', items: [
+    '4장 상륙 배의 뱃머리가 물과 맞닿는 부분에 물살을 가르는 물보라 추가.',
+  ] },
   { v: '0.202.1', d: '2026-12-21', items: [
     '4장 상륙 연출에서 배가 물살을 가르는 뱃머리 물결과 뒤로 남는 항적 추가.',
     '4장 상륙 배가 파도에 좌우·앞뒤로 불규칙하게 흔들리는 효과 추가.',
