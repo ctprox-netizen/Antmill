@@ -2,6 +2,12 @@
 export interface PatchNote { v: string; d: string; items: string[] } // d: the day it shipped (KST, YYYY-MM-DD): the notes are tabbed by day
 
 export const PATCH_NOTES: PatchNote[] = [
+  { v: '0.204.0', d: '2026-12-21', items: [
+    '튜토리얼 순서 변경: 원정 지도 → 병사 고용 → 장비 구매 → 장비 장착 → 전투 훈련.',
+    '승급 창에 뒤로 버튼 추가.',
+    '마을 고용판의 기질 표시를 가격 위로 옮겨 병종 이름이 가려지던 문제 수정.',
+    '모바일 도감 목록이 사라지던 문제 수정.',
+  ] },
   { v: '0.203.0', d: '2026-12-21', items: [
     '병사 기질 추가: 고용할 때 장점·약점·양날·희귀 기질 중 하나를 타고나거나 평범하게 태어남. 고용판에서 미리 확인 가능.',
     '숨은 기질 추가: 일부 병사는 첫 출전 뒤에야 드러나는 두 번째 기질 보유.',
