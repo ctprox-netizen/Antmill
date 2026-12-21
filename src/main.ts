@@ -1375,14 +1375,30 @@ function stage(into: string, p: Pick | null, extra: Node[] = []) {
 
 /** A 기질's colour: a scar, a rare one, a two-edged one, a strength or a weakness. */
 const traitClass = (id: TraitId) => { const d = TRAITS[id]; return d.scar ? 'scar' : d.rare ? 'rare' : d.mixed ? 'mixed' : d.good ? 'good' : 'bad'; };
-/** 기질 · 흉터 · 부상: a soldier's chips under its name, each with its note on hover or tap. */
+/** 기질 · 흉터 · 부상: a soldier's chips under its name, the names alone; a click opens its note in a small bubble. */
 function traitChips(s: Soldier): Node[] {
   const t = shownTraits(army.seed, s);
-  const chip = (id: TraitId) => { const d = TRAITS[id]; return el('span', { className: `trait ${traitClass(id)}`, title: `${d.name}: ${d.note}` }, d.name, el('small', {}, d.note)); };
-  const chips = [...(t.traits.length ? t.traits.map(chip) : [el('span', { className: 'trait plain', title: '평범함: 타고난 기질 없음' }, '평범함')]), ...(t.hidden ? [el('span', { className: 'trait hidden', title: '숨은 기질: 첫 출전 후 드러남' }, '?', el('small', {}, '첫 출전 후 드러남'))] : []), ...t.scars.map(chip),
-    ...(s.hurt ? [(() => { const w = WOUNDS[s.wound ?? 'body']; return el('span', { className: 'trait wound', title: `${w.name}: ${w.note}` }, w.name, el('small', {}, w.note)); })()] : [])];
+  const chip = (cls: string, name: string, note: string) => {
+    const c = el('button', { type: 'button', className: `trait ${cls}`, ariaLabel: `${name}: ${note}` }, name);
+    c.onclick = (e: Event) => {
+      e.stopPropagation();
+      const open = [...c.parentElement!.querySelectorAll<HTMLElement>('.trait-tip')].some((n) => n.dataset.of === name);
+      document.querySelectorAll('.traits .trait-tip').forEach((n) => n.remove());
+      if (!open) { // the bubble spans the chips' row (never past the panel); its tail points at the chip
+        const tip = el('span', { className: 'trait-tip', role: 'tooltip' }, note);
+        tip.style.setProperty('--tail', `${c.offsetLeft + Math.min(c.offsetWidth / 2, 18) - 6}px`);
+        c.parentElement!.append(tip); tip.dataset.of = name; sfx.ui('tab');
+      }
+    };
+    return c;
+  };
+  const named = (id: TraitId) => chip(traitClass(id), TRAITS[id].name, TRAITS[id].note);
+  const chips = [...(t.traits.length ? t.traits.map(named) : [chip('plain', '평범함', '타고난 기질 없음')]),
+    ...(t.hidden ? [chip('hidden', '?', '숨은 기질: 첫 출전 후 드러남')] : []), ...t.scars.map(named),
+    ...(s.hurt ? [chip('wound', WOUNDS[s.wound ?? 'body'].name, WOUNDS[s.wound ?? 'body'].note)] : [])];
   return [el('div', { className: 'traits' }, ...chips)];
 }
+document.addEventListener('click', () => document.querySelectorAll('.traits .trait-tip').forEach((n) => n.remove())); // a click elsewhere closes the bubble
 /** A hero's passive, its automatic skill and what its merits add: lit up as they are earned. */
 function heroTraits(d: HeroDef, merit = -1): Node[] {
   const line = (tag: string, t: { name: string; note: string }, up: string, at: number, cd?: number) =>

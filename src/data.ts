@@ -1326,8 +1326,8 @@ export type WoundId = 'armL' | 'armR' | 'legL' | 'legR' | 'head' | 'body';
 export const WOUNDS: Record<WoundId, { name: string; note: string; mods: TraitMods; scar: TraitId }> = {
   armL: { name: '왼팔 부상', note: '공격력 -30%, 공격 간격 +10%', mods: { dmg: -0.3, cooldown: -0.1 }, scar: 'stiffArmL' },
   armR: { name: '오른팔 부상', note: '공격력 -30%, 공격 간격 +10%', mods: { dmg: -0.3, cooldown: -0.1 }, scar: 'stiffArmR' },
-  legL: { name: '왼다리 부상', note: '이동 속도 -30%, 회피 -5%', mods: { speed: -0.3, eva: -5 }, scar: 'limpL' },
-  legR: { name: '오른다리 부상', note: '이동 속도 -30%, 회피 -5%', mods: { speed: -0.3, eva: -5 }, scar: 'limpR' },
+  legL: { name: '왼다리 부상', note: '이동 속도 -30%, 체력 -15%, 회피 -5%', mods: { speed: -0.3, hp: -0.15, eva: -5 }, scar: 'limpL' },
+  legR: { name: '오른다리 부상', note: '이동 속도 -30%, 체력 -15%, 회피 -5%', mods: { speed: -0.3, hp: -0.15, eva: -5 }, scar: 'limpR' },
   head: { name: '머리 부상', note: '체력·공격력 -15%', mods: { hp: -0.15, dmg: -0.15 }, scar: 'grim' },
   body: { name: '몸통 부상', note: '체력 -30%', mods: { hp: -0.3 }, scar: 'survivor' },
 };

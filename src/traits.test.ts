@@ -59,7 +59,7 @@ test('기질 on the field: a soldier fights with its traits and wound, not the p
   b.traits = ['stout']; delete b.hidden; b.scars = []; b.hurt = true; b.wound = 'legL';
   const bt = startBattle(makeIsland(3), army, 3);
   const ua = bt.units.find((u) => u.armyId === a.id)!, ub = bt.units.find((u) => u.armyId === b.id)!;
-  assert.ok(Math.abs(ub.maxHp / ua.maxHp - (1 + TRAITS.stout.mods.hp!)) < 1e-6);
+  assert.ok(Math.abs(ub.maxHp / ua.maxHp - (1 + TRAITS.stout.mods.hp! + WOUNDS.legL.mods.hp!)) < 1e-6);
   assert.ok(Math.abs(ub.power - ua.power) < 1e-9, 'a leg wound leaves the arm alone');
   assert.ok((ub.gearSpeed ?? 0) - (ua.gearSpeed ?? 0) < -0.29);
   assert.ok(ub.wounded);
