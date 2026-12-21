@@ -3171,7 +3171,7 @@ diffuseColor.rgb *= mix(vec3(1.0), painted, groundOn);`);
 /** 4장 상륙: the wake. Flat flecks of foam on the water: thrown out to either side at the bow (spreading into a V as the
  *  boat goes on), and a churned trail at the stern; each widens and shrinks away. One instanced mesh for the whole fleet. */
 interface Fleck { x: number; z: number; vx: number; vz: number; age: number; life: number; size: number; spin: number }
-interface Wake { mesh: THREE.InstancedMesh; flecks: Fleck[]; last: Map<THREE.Object3D, { x: number; z: number; owe: number }> }
+interface Wake { mesh: THREE.InstancedMesh; flecks: Fleck[]; last: Map<THREE.Object3D, { x: number; z: number; owe: number; sp: number }>; bows: Map<THREE.Object3D, THREE.Group>; bowMat: THREE.MeshBasicMaterial; bowGeo: THREE.BufferGeometry }
 const WAKE_MAX = 900;
 function makeWake(): Wake {
   const cv = document.createElement('canvas'); cv.width = cv.height = 64;
@@ -3184,25 +3184,74 @@ function makeWake(): Wake {
   const geo = new THREE.PlaneGeometry(1, 1); geo.rotateX(-Math.PI / 2);
   const mesh = new THREE.InstancedMesh(geo, mat, WAKE_MAX);
   mesh.count = 0; mesh.frustumCulled = false; mesh.renderOrder = 2; mesh.userData.noMirror = true;
-  return { mesh, flecks: [], last: new Map() };
+  // the bow's own white water: a streaked band of foam peeling off along each side of the stem where it meets the sea
+  const bc = document.createElement('canvas'); bc.width = 64; bc.height = 128;
+  const bx = bc.getContext('2d')!;
+  for (let i = 0; i < 140; i++) { // streaks running back from the stem (the canvas top), thick and bright at the front, thinning out
+    const y = Math.random() * 128, f = 0.75, x = 6 + Math.random() * 52, w = 2 + Math.random() * 6 * f, h = 6 + Math.random() * 22;
+    bx.fillStyle = `rgba(255,255,255,${(0.25 + 0.6 * f) * (0.5 + Math.random() * 0.5)})`;
+    bx.beginPath(); bx.ellipse(x, y, w, h, 0, 0, Math.PI * 2); bx.fill();
+  }
+  const btex = new THREE.CanvasTexture(bc); btex.wrapS = btex.wrapT = THREE.RepeatWrapping;
+  // ...seen through a mask that stays put while the streaks run: soft along both long edges, fading in at the stem and out behind
+  const mc = document.createElement('canvas'); mc.width = 64; mc.height = 128;
+  const mx = mc.getContext('2d')!, img = mx.createImageData(64, 128);
+  for (let y = 0; y < 128; y++) for (let x = 0; x < 64; x++) {
+    const u = x / 63, v = y / 127, edge = Math.sin(Math.PI * u) ** 1.5, front = Math.min(1, v / 0.08), back = (1 - v) ** 1.4;
+    const a = Math.round(255 * edge * front * back), i = (y * 64 + x) * 4;
+    img.data[i] = img.data[i + 1] = img.data[i + 2] = a; img.data[i + 3] = 255;
+  }
+  mx.putImageData(img, 0, 0);
+  const bowMat = new THREE.MeshBasicMaterial({ map: btex, alphaMap: new THREE.CanvasTexture(mc), transparent: true, depthWrite: false, opacity: 0.9 });
+  const bowGeo = new THREE.PlaneGeometry(1, 1); bowGeo.rotateX(-Math.PI / 2); bowGeo.translate(0, 0, 0.5); // from its front edge back
+  return { mesh, flecks: [], last: new Map(), bows: new Map(), bowMat, bowGeo };
 }
 const wakeM = new THREE.Matrix4(), wakeQ = new THREE.Quaternion(), wakeS = new THREE.Vector3(), wakeP = new THREE.Vector3(), wakeUp = new THREE.Vector3(0, 1, 0);
 function wakeFrame(w: Wake, fleet: { g: THREE.Group }[], real: number) {
   const dt = Math.min(real, 0.1);
   if (dt > 0) for (const { g } of fleet) {
     const was = w.last.get(g), x = g.position.x, z = g.position.z;
-    w.last.set(g, { x, z, owe: was?.owe ?? 0 });
-    if (!was || !g.visible) continue;
-    const dx = x - was.x, dz = z - was.z, sp = Math.hypot(dx, dz) / dt;
-    if (sp < 0.25 || sp > 40) continue; // aground, or a jump (skipped)
-    const fx = dx / (sp * dt), fz = dz / (sp * dt), sx = -fz, sz = fx; // heading, and across it
-    const S = g.scale.x, k = Math.min(1, sp / 4);
-    const cur = w.last.get(g)!; cur.owe += dt * (12 + 22 * k); // flecks owed this frame, by speed
+    w.last.set(g, { x, z, owe: was?.owe ?? 0, sp: was?.sp ?? 0 });
+    const cur = w.last.get(g)!;
+    let bow = w.bows.get(g);
+    if (!bow) { // two bands, one down each side of the stem, splayed out a little from the hull
+      bow = new THREE.Group(); bow.userData.noMirror = true;
+      for (const side of [-1, 1]) { const m = new THREE.Mesh(w.bowGeo, w.bowMat); m.renderOrder = 3; m.userData.side = side; bow.add(m); }
+      w.bows.set(g, bow); w.mesh.parent?.add(bow);
+    }
+    if (!was || !g.visible) { bow.visible = false; continue; }
+    const dx = x - was.x, dz = z - was.z, raw = Math.hypot(dx, dz) / dt;
+    if (raw > 40) { bow.visible = false; continue; } // a jump (skipped)
+    cur.sp += (raw - cur.sp) * Math.min(1, dt * 4); // smoothed, so the foam swells and dies away rather than flickers
+    const sp = cur.sp;
+    // the bow's white water, where the stem meets the sea: as wide and long as the boat is quick, always shifting a little
+    const S = g.scale.x, kb = Math.min(1, sp / 3.5);
+    bow.visible = kb > 0.05;
+    if (bow.visible && raw > 0.05) {
+      const hx = dx / (raw * dt), hz = dz / (raw * dt), head = Math.atan2(hx, hz);
+      bow.position.set(x + hx * 1.12 * S, SEA_Y + 0.05, z + hz * 1.12 * S); bow.rotation.y = head;
+      const t = performance.now() / 1000;
+      for (const m of bow.children) {
+        const side = m.userData.side as number, flick = 1 + 0.08 * Math.sin(t * 9 + side * 2) + 0.05 * Math.sin(t * 23 + side);
+        m.rotation.y = Math.PI + side * (0.5 + 0.06 * Math.sin(t * 3.1 + side)); // back along the hull, splayed out
+        m.position.set(side * 0.1 * S, 0, -0.05 * S);
+        m.scale.set((0.36 + 0.3 * kb) * S * flick, 1, (0.75 + 1.0 * kb) * S * flick);
+      }
+      w.bowMat.opacity = 0.6 + 0.4 * kb;
+      (w.bowMat.map as THREE.Texture).offset.y = -t * 0.9; // the streaks running back along the hull
+    }
+    if (sp < 0.25) continue; // aground
+    const fx = dx / (raw * dt), fz = dz / (raw * dt), sx = -fz, sz = fx; // heading, and across it
+    const k = Math.min(1, sp / 4);
+    cur.owe += dt * (12 + 22 * k); // flecks owed this frame, by speed
     while (cur.owe >= 1) {
       cur.owe -= 1;
       if (w.flecks.length >= WAKE_MAX) w.flecks.shift();
       const r = Math.random(), side = Math.random() < 0.5 ? -1 : 1;
-      if (r < 0.55) { // the bow wave: off either side of the stem, out and a little back
+      if (r < 0.2) { // froth broken right at the stem: small, quick to go, hardly moving off
+        w.flecks.push({ x: x + fx * 1.2 * S + sx * side * 0.12 * S, z: z + fz * 1.2 * S + sz * side * 0.12 * S,
+          vx: sx * side * 0.5 + fx * 0.2, vz: sz * side * 0.5 + fz * 0.2, age: 0, life: 0.6 + Math.random() * 0.5, size: 0.2 + 0.15 * k, spin: Math.random() * 6 });
+      } else if (r < 0.6) { // the bow wave: off either side of the stem, out and a little back
         const out = 1.1 + Math.random() * 0.6;
         w.flecks.push({ x: x + fx * 1.15 * S + sx * side * 0.25 * S, z: z + fz * 1.15 * S + sz * side * 0.25 * S,
           vx: sx * side * out * (0.6 + k) - fx * 0.3, vz: sz * side * out * (0.6 + k) - fz * 0.3, age: 0, life: 2.2 + Math.random() * 1.6, size: 0.27 + 0.22 * k, spin: Math.random() * 6 });
