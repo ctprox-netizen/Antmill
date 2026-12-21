@@ -15,6 +15,7 @@ interface Spec { billhook?: boolean; crownMark?: boolean; horseMelee?: 'sword' |
   sash?: string; veil?: string; // 남방: a cloth sash at the waist, a cloth across the face
   tabard?: string; plate?: boolean; // 서방: a surcoat with the kingdom's bar, plate on the shoulders
   light?: boolean; // a light, long-legged desert horse
+  camel?: boolean; // 낙타: tall legs, a long low neck and a hump
   hipBlade?: boolean; crescent?: boolean; // 황금 초승달 가문: a curved blade at the hip, the gold crescent on the chest
   whiteCross?: boolean; // white cross on crimson livery and banners
   hound?: boolean; // 사냥개: a four-legged dog, no rider (its coat is `horse`)
@@ -55,6 +56,8 @@ const SPECS: Record<UnitKind, Spec> = {
   marshMace: { body:'#7b805f',trim:'#514a35',helm:'kettle',weapon:'mace',shield:'rect',size:0.79,gold:false,metal:'#8a9080' },
   marshVeteranMace: { body:'#687151',trim:'#514a35',helm:'sallet',weapon:'mace',shield:'rect',tabard:'#77805a',size:0.85,gold:false,metal:'#8a9080' },
   marshGuard: { body:'#555f43',trim:'#514a35',helm:'sallet',weapon:'mace',shield:'rect',plate:true,tabard:'#77805a',size:0.90,gold:true,metal:'#8a9080' },
+  nomadCamel: { body:'#7d6a4a',trim:'#41666a',helm:'turban',weapon:'halberd',shield:'round',horse:'#c9a46c',camel:true,cape:'#426a68',sash:'#426a68',veil:'#d6c29b',size:0.86,gold:true,metal:'#a39a82' },
+  marshTowerShield: { body:'#555f43',trim:'#514a35',helm:'kettle',weapon:'spear',shield:'tower',plate:true,tabard:'#77805a',size:0.92,gold:true,metal:'#8a9080' },
   marshSpearShield: { body:'#687151',trim:'#514a35',helm:'kettle',weapon:'spear',shield:'rect',tabard:'#77805a',size:0.85,gold:false,metal:'#8a9080' },
   marshSling: { body:'#7b805f',trim:'#514a35',helm:'cap',weapon:'javelins',throwKind:'stone',size:0.79,gold:false,metal:'#8a9080' },
   marshVeteranSling: { body:'#687151',trim:'#514a35',helm:'kettle',weapon:'javelins',throwKind:'stone',tabard:'#77805a',size:0.85,gold:false,metal:'#8a9080' },
@@ -1215,6 +1218,8 @@ type HorseShape = {
 const HORSE: HorseShape = { body: 'oct', w: 0.52, h: 0.38, len: 0.8, leg: 0.22, legR: 0.075, neck: 0.22, tilt: 0.6, head: 1.1, round: false };
 /** 남방: a light, long-legged horse with a slim body and a high head. */
 const LIGHT_HORSE: HorseShape = { body: 'round', w: 0.42, h: 0.32, len: 0.82, leg: 0.3, legR: 0.055, neck: 0.28, tilt: 0.45, head: 0.95, round: true };
+/** 낙타: long legs, a long neck thrust forward, a small head. */
+const CAMEL: HorseShape = { body: 'round', w: 0.44, h: 0.36, len: 0.86, leg: 0.48, legR: 0.055, neck: 0.42, tilt: 0.95, head: 0.85, round: true };
 const top = (H: HorseShape) => H.leg + H.h - 0.04;
 const hips = (H: HorseShape): [number, number][] => {
   const x = H.w / 2 - H.legR - 0.03, z = H.len / 2 - H.legR - 0.08;
@@ -1256,6 +1261,10 @@ function buildHorse(s: Spec, H = HORSE) {
   shape(g, new THREE.BoxGeometry(0.06, H.neck * 0.9, 0.1), dark, 0, t - 0.02 + ny, fz + nx - 0.08).rotation.x = H.tilt; // mane
   const tail = shape(g, new THREE.BoxGeometry(0.08, 0.3, 0.1), dark, 0, cy, -H.len / 2 - 0.08);
   tail.rotation.x = -0.45;
+  if (s.camel) { // the hump behind the seat, a tuft of darker wool on it
+    const hu = shape(g, new THREE.SphereGeometry(0.17, 8, 6), coat, 0, t + 0.06, -0.2); hu.scale.set(1, 0.9, 1.25);
+    shape(g, new THREE.SphereGeometry(0.08, 6, 4), '#8a6a44', 0, t + 0.2, -0.2);
+  }
   if (s.barding) barrel(0.06, s.cape ?? s.trim, true);
   shape(g, new THREE.BoxGeometry(H.w + 0.04, 0.05, 0.4), s.cape ?? s.trim, 0, t + 0.01, -0.02, true); // saddle cloth
   if (s.gold) shape(g, new THREE.BoxGeometry(H.w + 0.06, 0.02, 0.42), GOLD, 0, t - 0.01, -0.02);
@@ -1613,7 +1622,7 @@ export class Figure {
     this.root.add(this.body);
     if (this.spec.horse && !this.horse) {
       let h = horses.get(kind);
-      if (!h) { h = this.spec.hound ? buildHound(this.spec) : buildHorse(this.spec, this.spec.light ? LIGHT_HORSE : HORSE); horses.set(kind, h); }
+      if (!h) { h = this.spec.hound ? buildHound(this.spec) : buildHorse(this.spec, this.spec.camel ? CAMEL : this.spec.light ? LIGHT_HORSE : HORSE); horses.set(kind, h); }
       const horse = new THREE.Group();
       const add = (part: ReturnType<typeof bake>, into: THREE.Object3D) => {
         for (const [geo, mat] of [[part.solid, this.solid], [part.cloth, this.cloth]] as const) if (geo) { const m = new THREE.Mesh(geo, mat); m.castShadow = true; into.add(m); }

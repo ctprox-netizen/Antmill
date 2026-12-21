@@ -45,8 +45,8 @@ test('new cultures have complete reachable promotion trees and renderable animat
       for(const n of PROMOTIONS[k]??[]) { assert.equal(UNITS[n].tier!,UNITS[k].tier!+1);walk(n); }
     };
     walk(ORIGINS[o].recruit);
-    assert.equal(visited.size,12);
-    assert.equal(Object.values(UNITS).filter(u=>u.origin===o).length,12);
+    assert.equal(visited.size,13);
+    assert.equal(Object.values(UNITS).filter(u=>u.origin===o).length,13);
     for(const k of visited) {
       const f=new Figure(k);
       assert.ok(f.root.children.length);
@@ -162,7 +162,7 @@ test('new culture codex entries, mastery, attack counters, swaps and crossbow re
         assert.ok(skillsOf(k).some(s=>s.key==='throw'));
         assert.ok(COUNTERS.crownMace!.hits(k));
       }
-      if(st.mounted) assert.ok(hasSwordSwap(k));
+      if(st.mounted && st.ranged) assert.ok(hasSwordSwap(k));
     }
   }
   assert.ok(CROSSBOW_SHOTS.has('marshCrossbow'));

@@ -3598,6 +3598,16 @@ export function hurt(b: Battle, o: Unit, dmg: number, by: Unit, ranged: boolean,
     if (rel(b, 'sandDrum') && (UNITS[by.kind].mounted || (ranged && by.ammo !== undefined))) dmg *= 1.3; // 모래 군주의 전고: riders and throwers
     if (ranged && soldier(by) && rel(b, 'royalBow') && stillFor(b, by, 0.6)) dmg *= 1.2; // 왕실 장궁: a steady loose
   }
+  // 높은 안장: a camel rider over men on foot
+  if (!ranged && by.side !== o.side) {
+    if (bt.highSaddle && !ot.mounted) dmg *= 1.3;
+    if (ot.highSaddle && !bt.mounted) dmg *= 0.8;
+  }
+  // 거목 방벽: the great shield planted after standing a second, for itself and those close by
+  if (ranged) {
+    if (ot.bigWall && stillFor(b, o, 1)) dmg *= 0.4;
+    else if (b.units.some((w) => w !== o && UNITS[w.kind].bigWall && alive(w) && w.side === o.side && d2(w, o) <= 1.8 && stillFor(b, w, 1))) dmg *= 0.5;
+  }
   // 방패벽: a shieldbearer close by takes the arrows meant for those behind it
   if (ranged && o.side === 'ally' && o.kind !== 'shieldbearer' && b.units.some((w) => w.kind === 'shieldbearer' && alive(w) && w.side === 'ally' && d2(w, o) <= 1.8)) dmg *= BATTLE.wallCut;
   if (by.side === 'ally' && o.side === 'enemy' && ot.shield !== undefined && rel(b, 'ram')) dmg *= 1.5;

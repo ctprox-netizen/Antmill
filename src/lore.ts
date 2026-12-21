@@ -50,6 +50,7 @@ export const LORE: Partial<Record<UnitKind, string>> = {
   marshMace: '"갑옷이 단단하면 더 세게 치면 된다."',
   marshVeteranMace: '수많은 늪 전쟁을 넘긴 쇠뭉치. 손잡이가 닳아 반들거린다.',
   marshGuard: '물에 가라앉지 않는 철갑. 습지 대장장이들의 자랑.',
+  marshTowerShield: '늪가의 고목을 통째로 깎은 방패. 그가 멈춰 서면 그곳이 성벽이 된다.',
   marshSpearShield: '방패로 버티고 창으로 찌른다. 늪의 수문을 지키던 방식 그대로.',
   marshSling: '강가의 매끈한 돌은 가장 좋은 탄환이다.',
   marshVeteranSling: '물수제비를 뜨던 아이가 자라 투구를 깨는 사내가 되었다.',
@@ -66,6 +67,7 @@ export const LORE: Partial<Record<UnitKind, string>> = {
   nomadComposite: '뿔과 힘줄로 만든 활. 작지만 누구보다 멀리 쏜다.',
   nomadEliteBow: '별을 보고 길을 찾고, 별을 보고 과녁을 찾는다.',
   nomadTwin: '두 개의 초승달이 번갈아 떠오른다.',
+  nomadCamel: '말보다 높은 곳에서 내려친다. 사막의 보병들은 그 그림자만 봐도 고개를 숙였다.',
   nomadHorseBow: '말과 사람이 한 몸처럼 달린다. 화살이 떨어지면 칼을 뽑는다.',
   // 영웅
   heroSword: '무너진 왕국에서 마지막까지 깃발을 지킨 자.',
