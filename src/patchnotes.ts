@@ -2,6 +2,11 @@
 export interface PatchNote { v: string; d: string; items: string[] } // d: the day it shipped (KST, YYYY-MM-DD): the notes are tabbed by day
 
 export const PATCH_NOTES: PatchNote[] = [
+  { v: '0.209.2', d: '2026-12-21', items: [
+    '2장 시작 카드 문구를 장별 스토리(북방·남방·서방)에 맞게 수정. 4장 시작 카드 문구 다듬기.',
+    '장 시작 카드 아래에 가로 스크롤바가 생기던 문제 수정.',
+    '설정의 전술 지형 표시 옆 설명 글자 제거.',
+  ] },
   { v: '0.209.1', d: '2026-12-21', items: [
     '지도 부대 관리 버튼 글씨를 더 잘 보이는 굵은 고딕체로 변경.',
   ] },
