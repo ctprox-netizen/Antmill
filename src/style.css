@@ -4,6 +4,9 @@
   -webkit-tap-highlight-color: transparent;
 }
 
+/* ...and on anything else tappable (the story's whole screen turns a page): no flash anywhere. */
+html, .story, .story * { -webkit-tap-highlight-color: transparent; }
+
 html, body { margin: 0; height: 100%; overflow: hidden; background: #1d3b4a; color: var(--ink);
   font: 15px/1.4 system-ui, -apple-system, 'Apple SD Gothic Neo', 'Noto Sans KR', sans-serif; touch-action: none; user-select: none; -webkit-user-select: none; }
 #game { position: fixed; inset: 0; width: 100%; height: 100%; display: block; }
@@ -2118,8 +2121,10 @@ svg.ic { width: 1.2em; height: 1.2em; vertical-align: -0.24em; margin-right: .3e
   position:fixed; inset:0; z-index:20000; display:grid; place-items:center;
   padding:max(16px,env(safe-area-inset-top)) 16px max(16px,env(safe-area-inset-bottom));
   background:rgba(8,12,14,.76); backdrop-filter:blur(3px);
+  overflow-y:auto; overscroll-behavior:contain; touch-action:pan-y; /* a dialog taller than a phone held sideways scrolls, never cut off */
 }
 .game-confirm-dialog {
+  max-height:calc(100dvh - 24px); overflow-y:auto; touch-action:pan-y;
   width:min(360px,100%); box-sizing:border-box; padding:22px 20px 18px;
   text-align:center; color:var(--ink); background:var(--wood);
   border:2px solid var(--rim); border-radius:13px;
@@ -6505,7 +6510,10 @@ body > #update-status:not(:empty) {
 /* 컷신 (story.ts): a full-screen painting, slowly pushing in, with the line of story over a dark foot. */
 .story { position: fixed; inset: 0; z-index: 9000; background: #000; cursor: pointer; user-select: none; overflow: hidden; }
 .story-pic { position: absolute; inset: 0; background: center / cover no-repeat; }
-.story-pic.go { animation: story-in .35s ease-out, story-push 14s linear forwards; }
+.story-pic.go { animation: story-push 14s linear forwards; }
+.story-pic.go.first { animation: story-in .35s ease-out, story-push 14s linear forwards; }
+.story-pic.story-page { transform-origin: left center; box-shadow: 12px 0 30px rgba(0,0,0,.55); animation: story-page .6s cubic-bezier(.45,.05,.55,.95) forwards; }
+@keyframes story-page { to { transform: perspective(1600px) rotateY(-80deg) translateX(-30%); opacity: .2; box-shadow: 40px 0 60px rgba(0,0,0,.2); } }
 @keyframes story-in { from { opacity: 0; } }
 @keyframes story-push { from { transform: scale(1); } to { transform: scale(1.07); } }
 .story::after { content: ""; position: absolute; inset: auto 0 0; height: 48%; pointer-events: none; background: linear-gradient(transparent, rgba(0,0,0,.72) 40%, rgba(0,0,0,.95)); }
@@ -6522,7 +6530,7 @@ body > #update-status:not(:empty) {
 .story-dots i { width: 8px; height: 8px; border-radius: 50%; background: rgba(243,230,200,.3); }
 .story-dots i.on { background: #e8c37a; }
 .story-skip { position: absolute; z-index: 1; top: 18px; right: 20px; padding: 9px 15px; border: 1px solid rgba(243,230,200,.5); border-radius: 5px; background: rgba(0,0,0,.65); color: #fff1d9; font-family: 'Noto Sans KR', 'Malgun Gothic', 'Apple SD Gothic Neo', sans-serif; font-weight: 700; font-size: clamp(13px, 1vw, 17px); cursor: pointer; }
-@media (prefers-reduced-motion: reduce) { .story-pic.go { animation: story-in .35s ease-out; } }
+@media (prefers-reduced-motion: reduce) { .story-pic.go { animation: none; } .story-pic.go.first { animation: story-in .35s ease-out; } .story-pic.story-page { animation: story-in .35s ease-out reverse forwards; } }
 
 /* 0.169.2: the painted chest glows along its own outline (the old square box-shadow pulse showed as a clipped square), with room above so the glow is never cut. */
 [data-ui="wood"] #end .loot-box {
@@ -7847,3 +7855,46 @@ img { -webkit-user-drag:none; user-select:none; }
 /* 4장 상륙 연출: only the skip button over the landing */
 #hud.cinematic > * { visibility: hidden; pointer-events: none; }
 .landing-skip { position: fixed; z-index: 50; }
+/* 개발자 장 선택: a scrolling dialog over a blurred backdrop could vanish from the screen on some GPUs (still clickable) */
+.game-confirm-overlay:has(.dev-chapter-dialog) { backdrop-filter: none; background: rgba(8,12,14,.88); }
+.dev-chapter-dialog { isolation: isolate; transform: translateZ(0); }
+/* 개발자 병종 추가 */
+.dev-units-dialog { width: min(920px, 96vw); max-width: none; height: min(620px, 92dvh); display: flex; flex-direction: column; gap: 8px; text-align: left; }
+.dev-units-head { display: flex; align-items: center; gap: 12px; }
+.dev-units-head h2 { margin: 0; }
+.dev-units-head small { color: var(--dim); flex: 1; }
+.dev-units-dialog .test-groups { flex: none; }
+.dev-units-dialog .test-catalog { flex: 1; min-height: 0; overflow-y: auto; }
+
+.dev-units-dialog .test-terrain-card.on, .dev-units-dialog .test-unit-card.on, .dev-units-dialog .test-groups button.on { border-color:#eec875; box-shadow:inset 0 0 0 1px #eec875,0 0 5px #dca64677; color:#ffe5a2; }
+.dev-units-dialog .test-groups button { flex:0 0 auto; white-space:nowrap; padding:5px 12px; min-height:36px; font-size:13px; }
+.dev-units-dialog .test-unit-card { display:flex; flex-direction:column; align-items:center; justify-content:flex-start; gap:3px; min-width:0; padding:5px 3px; position:relative; background:radial-gradient(ellipse at 50% 40%,#635e49,#241b13 73%); border:1px solid var(--edge,#80633b); border-radius:9px; color:#f1dfb6; }
+.dev-units-dialog .test-unit-card img { width:min(100%,90px); aspect-ratio:1; object-fit:contain; }
+.dev-units-dialog .test-card-name { font-size:12px; line-height:1.25; white-space:normal; overflow-wrap:anywhere; text-align:center; min-height:2.5em; }
+.dev-units-dialog .test-added { position:absolute; top:4px; right:4px; border-radius:12px; min-width:22px; text-align:center; padding:2px 5px; font-size:12px; font-weight:800; background:#eac476; color:#2e2114; }
+.dev-units-dialog .test-groups { display:flex; gap:5px; overflow-x:auto; padding:3px; }
+.dev-units-dialog .test-catalog { display:grid; grid-template-columns:repeat(auto-fill,minmax(96px,1fr)); grid-auto-rows:max-content; align-content:start; gap:8px; padding:4px; }
+
+/* 특전 선택 on a phone held sideways: everything on one screen (smaller art, no crest), the buttons always in reach */
+@media (max-height: 520px) {
+  .game-confirm-dialog.run-perk-dialog { width:min(760px,96vw); }
+  .run-perk-dialog .game-confirm-crest { display:none; }
+  .run-perk-dialog h2 { margin:2px 0 4px; font-size:16px; }
+  .run-perk-dialog > p { margin-bottom:6px; font-size:11.5px; line-height:1.4; max-width:none; }
+  .run-perk-cards { gap:8px; margin:4px 0 6px; }
+  .run-perk-card, [data-ui="wood"] .run-perk-card { padding:6px 7px 8px; gap:4px; }
+  .run-perk-card .run-perk-art { aspect-ratio:auto; height:clamp(60px,26vh,120px); }
+  .game-confirm-dialog .run-perk-card strong, [data-ui="wood"] .game-confirm-dialog .run-perk-card strong { font-size:13px; padding:2px 0 3px; }
+  .game-confirm-dialog .run-perk-card small { font-size:11px; line-height:1.35; }
+  .run-perk-dialog .game-confirm-actions button { min-height:36px; }
+  .run-perk-cards.all { max-height:42vh; }
+}
+@media (max-height: 360px) {
+  .run-perk-dialog > p { display:none; }
+  .run-perk-card .run-perk-art { height:clamp(48px,20vh,80px); }
+  .run-perk-dialog .game-confirm-kicker { display:none; }
+}
+/* A narrow model box (phones): the merit line stacks under its label instead of breaking letter by letter */
+.model-xp .xp-row { flex-wrap: wrap; column-gap: 6px; }
+.model-xp .xp-row > span { word-break: keep-all; overflow-wrap: anywhere; }
+@media (max-height: 520px) { .model-xp .xp-row { font-size: 10px; line-height: 1.25; } .model-xp .xp-row > span:last-child { flex-basis: 100%; } }

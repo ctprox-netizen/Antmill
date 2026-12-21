@@ -1,6 +1,6 @@
 // One island battle to the last man, simulated without any drawing. Every unit moves and fights on its own;
 // tiles only decide where you can walk (cliffs need a ramp) and how high you stand.
-import { MACE_KINDS, inlandRealm, FOE_TREES, TACTICS, foeGrowth, growthStep, JARL, BOSS_KITS, bossKit, FOE_KIT, FLANK, PATH, fieldMix, RAID, REALMS, MASS, BATTLE, COUNTERS, CAMPAIGN, CAPTAIN, ELITES, FIELDS, FOES, FORM, GENERAL, GOAL, HUTS, MODE, MODES,  PRISONER, CONTRACT, type BattleMode, type Formation, type GoalKind, MASTERY, MELEE, PERKS, ROUTE, UNITS, WAVES, DIRECT_FIRE, foeTier, foeTiers, foeTierOf, stageMight, treeTier, foeLine, foeAt, foePower, wavesFor, type EliteKind, type Field, type Perk, type Realm, type RelicId, type UnitKind, type UnitStats, RELIC_DROP, PROMOTIONS } from './data.ts';
+import { CLASH, MACE_KINDS, inlandRealm, FOE_TREES, TACTICS, foeGrowth, growthStep, JARL, BOSS_KITS, bossKit, FOE_KIT, FLANK, PATH, fieldMix, RAID, REALMS, MASS, BATTLE, COUNTERS, CAMPAIGN, CAPTAIN, ELITES, FIELDS, FOES, FORM, GENERAL, GOAL, HUTS, MODE, MODES,  PRISONER, CONTRACT, type BattleMode, type Formation, type GoalKind, MASTERY, MELEE, PERKS, ROUTE, UNITS, WAVES, DIRECT_FIRE, foeTier, foeTiers, foeTierOf, stageMight, treeTier, foeLine, foeAt, foePower, wavesFor, type EliteKind, type Field, type Perk, type Realm, type RelicId, type UnitKind, type UnitStats, RELIC_DROP, PROMOTIONS } from './data.ts';
 import { DIRS, TILE, dist, fromWorld, key, neighbours, rng, toWorld } from './hex.ts';
 import { shipSpot } from './ground.ts';
 import { makeContinentalBattlefield, linked, propAt, steps, walk, type Island, type Tile } from './island.ts';
@@ -74,6 +74,8 @@ export interface Unit {
   raised?: boolean; // a fallen body a shaman already called back up
   sellsword?: boolean; // 용병 계약서: the hired blade of this fight, keeping by the army and covering it by itself
   braced?: boolean; // stops a charge as a spear does, whatever it carries (a hunted shaman's guard)
+  roam?: { x: number; z: number; sight: number };
+  crew?: number; cover?: boolean; // 4장 공성: one of a ram's crew (the ram's id); under the army's shields (arrows do less) // 4장 대회전: a fighter of the Crown's host heads here, and only turns on a foe within sight
   walkIn?: { x: number; z: number; t: number }; // 4장 대회전: coming in out of the mist from here, over t seconds (while rising): drawn walking, out of the fight
   outpost?: boolean; // 4장 대회전: one of a small camp's garrison: goes for whoever comes close, unlike the gate's ranks
   legion?: boolean; // 4장 대회전: one of the coalition's, steered by the field, not the player
@@ -188,7 +190,9 @@ export type BattleEvent =
   | { type: 'shrine'; by: number; ranged?: boolean } // 거점 사수: the dead strike the chapel (ranged: an arrow or bolt loosed at it)
   | { type: 'hut'; by: number; hut: number; burnt: boolean } // a blow on a hut; burnt when it falls
   | { type: 'end'; won: boolean }
-  | { type: 'outpost'; x: number; z: number }; // 4장 대회전: a small camp of the Crown's has fallen
+  | { type: 'outpost'; x: number; z: number } // 4장 공성: a tower of the wall has fallen
+  | { type: 'gate'; x: number; z: number; broken: boolean } // 4장 공성: the ram strikes the gate; or the gate gives way
+  | { type: 'ramDown'; x: number; z: number }; // 4장 공성: a ram left without its crew is wrecked
 
 export interface Battle {
   island: Island;
@@ -223,7 +227,8 @@ export interface Battle {
   mode?: BattleMode; // 전투 유형 of an ordinary fight
   fortThreat?: { attacker: Unit; until: number }; // recent ranged hit on the garrison
   flag?: { x: number; z: number; tile: Tile; held: number }; // 진지 돌파: the defenders' banner, and how long it has been stood on
-  clash?: { commander: number; out: boolean; gate: { x: number; z: number }; facing: number; outposts?: { x: number; z: number; taken: boolean }[]; from?: { x: number; z: number }; dir?: { x: number; z: number }; marching?: boolean }; // 4장 능선 대회전: the commander, whether he has ridden out; the gatehouse past the field's end
+  street?: { bars: { x: number; z: number; hp: number; max: number; broken: boolean; lane: number; k: number }[]; prison: { x: number; z: number; held: number; freed: boolean } }; // 4장 시가전: the barricades across the streets, the prison and how long it has been stood at
+  clash?: { commander: number; out: boolean; gate: { x: number; z: number }; facing: number; outposts?: { x: number; z: number; taken: boolean }[]; from?: { x: number; z: number }; dir?: { x: number; z: number }; marching?: boolean; rams?: { id: number; s: number; x: number; z: number; yaw: number; wreck?: number; hitAt?: number }[]; gateHp?: number; gateMax?: number; breached?: boolean }; // 4장 능선 대회전: the commander, whether he has ridden out; the gatehouse past the field's end
   cart?: { path: { x: number; z: number }[]; i: number }; // 호송: the cart's road and the next point on it (the cart itself is b.shrine)
   props?: { x: number; z: number; r: number; kind: 'stakes' | 'corner' | 'gate' | 'post' | 'crate' | 'barrel'; turn: number }[]; // 진지 돌파: the palisade and stores round the banner (solid)
   sealTurn?: number; // 무덤 봉인: which open grave sends the next of the dead
@@ -1132,7 +1137,7 @@ export function callPrisoners(b: Battle): number {
     if (t && !t.wall && !t.tree && t.h === camp.h && t.ramp < 0) { at = p; tile = t; break; }
   }
   // 4장's long fields (the landing, the ridge): the camp is left far behind, so they come up behind the army where it stands now
-  const men = b.island.coastAssault || b.island.clash ? b.units.filter((u) => u.side === 'ally' && !u.legion && !u.prisoner && alive(u) && u.rising <= 0) : [];
+  const men = b.island.coastAssault || b.island.clash || b.island.convoy || b.island.street ? b.units.filter((u) => u.side === 'ally' && !u.legion && !u.prisoner && alive(u) && u.rising <= 0) : [];
   let walkFrom: { x: number; z: number } | null = null;
   if (men.length) {
     const mx = men.reduce((a, u) => a + u.x, 0) / men.length, mz = men.reduce((a, u) => a + u.z, 0) / men.length;
@@ -2264,6 +2269,11 @@ function act(b: Battle, u: Unit, dt: number) {
     if (!manualOnly && u.homing) { if (d2(u, u.post!) < 0.3) u.homing = false; else moveTo(b, u, u.post!, dt); }
     return;
   }
+  if (u.roam) { // 대회전: nothing in sight, so on across the ridge to where it was sent
+    u.foe = null;
+    if (d2(u, u.roam) > 0.8) moveTo(b, u, u.roam, dt);
+    return;
+  }
   // Ordinary enemies keep advancing toward the nearest living ally. A previously abandoned
   // target is skipped only while it remains beyond this enemy's attack range plus a small margin.
   let best: Unit | null = null;
@@ -2351,7 +2361,7 @@ function fortResponse(b: Battle, u: Unit, dt: number): boolean {
     && d2(flag, threat.attacker) <= MODE.sortieReach ? threat.attacker : null;
   const role = u.guardRole ?? 'reserve';
   const local = b.units.some(o => alive(o) && o.side === 'ally' && d2(home,o) <= MODE.holdReach);
-  const fire = b.units.find(o => alive(o) && o.side === 'ally' && inReach(u,o,b));
+  const fire = (b.clash && b.units.find(o => o.crew !== undefined && alive(o) && inReach(u,o,b))) || b.units.find(o => alive(o) && o.side === 'ally' && inReach(u,o,b)); // 공성: a ram's crew first
   if (fire) { u.foe = fire; strike(b,u,fire); return true; }
   // Chapter 4 garrison ranks keep their assigned frontage until the adapter releases them.
   if (!u.outpost && (u.kind==='crownShield'||u.kind==='crownPike'||u.kind==='crownCrossbow'||u.kind==='crownGuard'||u.kind==='crownHeavy'||u.kind==='crownKnight')) {
@@ -2450,6 +2460,7 @@ function look(b: Battle, u: Unit) {
   let best: Unit | null = null, bd = Infinity;
   for (const o of b.units) {
     if (!alive(o) || o.side === u.side || o.rising > 0) continue;
+    if (u.legion && !st.ranged && o.tile.rampart) continue; // 공성: the coalition does not go up the ladders after the wall's men
     const d = d2(u, o);
     const manualOnly = u.side === 'ally' && !u.target && !u.march
       && (!!u.hold || keepsRange(u) || (UNITS[u.kind].mounted && UNITS[u.kind].charge));
@@ -2461,13 +2472,13 @@ function look(b: Battle, u: Unit) {
     if (ok && score < bd) { best = o; bd = score; }
   }
   // shot at from beyond its leash with nothing closer to fight: go and get the shooter
-  if (!best && !u.hold && !st.ranged && !marching && u.grudge && alive(u.grudge)
+  if (!best && !u.hold && !st.ranged && !marching && u.grudge && alive(u.grudge) && !(u.legion && u.grudge.tile.rampart)
     && (u.side !== 'enemy' || canAcquire(u.grudge))
     && d2(u, u.grudge) <= aggro * 2) { best = u.grudge; bd = d2(u, best); }
   // Ordinary enemies keep advancing toward the nearest living soldier even when outside local combat range.
   // Skip the target just abandoned while it remains beyond this enemy's attack reach plus a small margin.
   if (!best && u.side === 'enemy') {
-    for (const o of b.units) if (alive(o) && o.side === 'ally'
+    for (const o of b.units) if (alive(o) && o.side === 'ally' && (!u.roam || (o.rising <= 0 && d2(u, o) <= u.roam.sight))
       && !(u.lostFoe === o && d2(u, o) > reach(u, o) + 1)
       && (!best || d2(u, o) < d2(u, best))) best = o;
   }
@@ -3535,7 +3546,9 @@ export function hurt(b: Battle, o: Unit, dmg: number, by: Unit, ranged: boolean,
   if (!plain) dmg = Math.max(dmg * BATTLE.defFloor, dmg - (defOf(o) + locked) * (1 - pierce)); // 방어력: off every blow, a small one most of all
   if (ranged && !has(by, 'bodkin')) dmg *= (ot.shield ?? 1) * (o.gearShield ?? 1);
   if (ranged) o.grudge = by;
-  if (ranged && o.tile.tree && by.hk !== 'kai') dmg *= BATTLE.treeCover; // 숲의 눈 sees through
+  if (ranged && o.tile.tree && by.hk !== 'kai') dmg *= BATTLE.treeCover;
+  if (ranged && o.tile.rampart && (b.clash || b.island.street)) dmg *= CLASH.wallCover; // 공성: the parapet takes most of what is shot up at the wall
+  if (ranged && o.cover) dmg *= CLASH.ramCover; // 공성: a ram's crew under the army's shields // 숲의 눈 sees through
   if (ranged && o.guard && (b.mode === 'breach'||o.kind.startsWith('crown')) && o.side !== by.side) {
     const dx = by.x-o.x, dz = by.z-o.z, d = Math.hypot(dx,dz);
     if (d > .2 && b.units.some(w => {

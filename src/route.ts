@@ -8,9 +8,12 @@ export type PlaceType = 'battle' | 'elite' | 'village' | 'camp' | 'event' | 'goa
 // stock: recruits a village can still spare, or 1 while a camp's or meeting's choice is still to make
 /** One cell of a village's hiring board: who can be hired there; sold once taken. */
 export interface HireSlot { origin: Origin; kind: UnitKind; sold?: boolean }
-export interface Place { type: PlaceType; origin: Origin | null; field: Field | null; stock: number; lane: number; next: number[]; elite?: EliteKind; event?: EventId; goal?: GoalKind; mode?: BattleMode; wares?: RelicId[]; equipmentWares?: EquipmentId[]; cleared?: boolean; slots?: (HireSlot | null)[][]; heroes?: number[]; extraWare?: boolean; coastAssault?: true; clash?: true; stub?: true; locked?: true }
+export interface Place { type: PlaceType; origin: Origin | null; field: Field | null; stock: number; lane: number; next: number[]; elite?: EliteKind; event?: EventId; goal?: GoalKind; mode?: BattleMode; wares?: RelicId[]; equipmentWares?: EquipmentId[]; cleared?: boolean; slots?: (HireSlot | null)[][]; heroes?: number[]; extraWare?: boolean; coastAssault?: true; clash?: true; convoy?: true; street?: true; stub?: true; locked?: true; title?: string; allyVillage?: true; skipped?: true }
 // rows[r]: the places of step r, top to bottom; row -1: not started; trail: the column picked at each step so far
-export interface Route { chapter: number; rows: Place[][]; row: number; col: number; trail: number[]; realm?: Realm; tentative?: number; developerReturn?: { row: number; col: number; trail: number[] } } // tentative: a fight chosen but not yet begun (the column left from), still to be taken back // realm: missing in old saves = the dead
+/** 4장's road keeps what one place leaves for the next: the carts that came through the forest (for the siege's rams), the
+ *  siege's preparation chosen, and the palace spy hired (for the boss, once it is made). */
+export interface Chapter4Marks { carts?: number; prep?: 0 | 1; spy?: boolean }
+export interface Route { chapter: number; rows: Place[][]; row: number; col: number; trail: number[]; realm?: Realm; tentative?: number; developerReturn?: { row: number; col: number; trail: number[] }; ch4?: Chapter4Marks } // tentative: a fight chosen but not yet begun (the column left from), still to be taken back // realm: missing in old saves = the dead
 
 /** Difficulty follows map progress, not wins; fixed recruiting villages grant a rest step without adding enemy strength. */
 export const routeStage = (route: Pick<Route, 'chapter' | 'row'>): number => {
@@ -38,22 +41,44 @@ export const drawRealm = (seed: number, chapter: number): Realm => {
 
 const ORIGIN_LIST: Origin[] = ['coast', 'mountain', 'forest'];
 
-/** 4장's road past the coast: the second place still to be made (passed straight through), then the ridge battle before the gate.
- *  A run saved with the coast alone has the rest added; what it has done there stays. */
+/** 4장's road: five fights with a rest between each, two ways to rest every time.
+ *  해안 관문 → [교두보 | 연합 마을] → 자재 호위 → [연합군 진영 | 공성 준비] → 성벽 공성 → [임시 거점 | 약탈한 병기고]
+ *  → 시가전 → [마지막 야영 | 왕궁 밀정] → 보스(준비 중). Older saves (the coast alone, or the five-place road) are laid out anew,
+ *  what was won kept. */
+export const CH4_ROWS = 9;
 export function extendChapter4(route: Route): Route {
   if (route.chapter !== 4 || !route.rows[0]?.[0]?.coastAssault) return route;
-  const mid = (ROUTE.lanes - 1) / 2;
-  const stub = (locked: boolean): Place => ({ type: 'camp', origin: null, field: null, stock: 0, lane: mid, next: [0], stub: true, ...(locked ? { locked: true as const } : {}) });
-  // 1 해안 관문 · 2 준비 중 (passed through) · 3 능선 대회전 · 4, 5 준비 중 (shut for now)
-  if (route.rows.length === 1) {
-    route.rows[0][0].next = [0];
-    route.rows.push([stub(false)]);
-    route.rows.push([{ type: 'battle', origin: null, field: 'plain', stock: 0, lane: mid, next: [], clash: true }]);
-  }
-  if (route.rows.length === 3 && route.rows[2][0]?.clash) {
-    route.rows[2][0].next = [0];
-    route.rows.push([stub(true)], [{ ...stub(true), next: [] }]);
-  }
+  if (route.rows.length === CH4_ROWS && route.rows[2]?.[0]?.convoy) return route;
+  const mid = (ROUTE.lanes - 1) / 2, both = [0, 1], one = [0];
+  const lanes = (r: Place[]) => { r.forEach((p, i) => (p.lane = r.length === 1 ? mid : mid + (i ? 1 : -1))); return r; };
+  const camp = (title: string, next = one): Place => ({ type: 'camp', origin: null, field: null, stock: 1, lane: mid, next, title });
+  const event = (id: EventId, title: string): Place => ({ type: 'event', origin: null, field: null, stock: 1, lane: mid, next: one, event: id, title });
+  const village = (title: string, row: number, shop: boolean): Place => {
+    const rand = rng(row * 97 + 4001), pool = EQUIPMENT_LIST.filter((id) => EQUIPMENT[id].tier <= equipmentTierForRow(row)), wares: EquipmentId[] = [];
+    while (shop && wares.length < Math.min(ROUTE.villageWares, pool.length)) { const id = pool[Math.floor(rand() * pool.length)]; if (!wares.includes(id)) wares.push(id); }
+    return { type: 'village', origin: 'coast', field: null, stock: ROUTE.villageStock, lane: mid, next: one, title, allyVillage: true, equipmentWares: wares };
+  };
+  const fight = (flag: 'convoy' | 'clash' | 'street', field: Field): Place => ({ type: 'battle', origin: null, field, stock: 0, lane: mid, next: both, [flag]: true });
+  const old = route.rows, coast = old[0][0], oldClash = old.find((r) => r[0]?.clash)?.[0];
+  coast.next = both;
+  const rows: Place[][] = [
+    [coast],
+    lanes([camp('해안 교두보'), village('연합 마을', 1, false)]),
+    [fight('convoy', 'forest')],
+    lanes([village('연합군 진영', 3, true), event('siegePrep', '공성 준비')]),
+    [oldClash ? { ...oldClash, next: both, lane: mid } : fight('clash', 'plain')],
+    lanes([camp('성문 안 임시 거점'), event('ruins', '약탈한 병기고')]),
+    [fight('street', 'plain')],
+    lanes([camp('마지막 야영'), event('royalSpy', '왕궁 밀정')]),
+    [{ type: 'boss', origin: null, field: 'plain', stock: 0, lane: mid, next: [], stub: true, locked: true }],
+  ];
+  // where the player stood on the old road: the coast and the place after it as they were; the old ridge battle is the siege now
+  // (the convoy before it, never offered on that road, counts as come through)
+  const at = route.row, onClash = at >= 2 && old.length > 2;
+  if (onClash) { rows[2][0].cleared = true; rows[2][0].skipped = true; route.ch4 = { ...route.ch4, carts: route.ch4?.carts ?? 2 }; }
+  route.rows = rows;
+  if (at >= 1) { route.row = onClash ? 4 : 1; route.col = 0; route.trail = onClash ? [0, 0, 0, 0, 0] : [0, 0]; }
+  if (route.developerReturn) delete route.developerReturn;
   return route;
 }
 

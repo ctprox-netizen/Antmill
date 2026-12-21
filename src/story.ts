@@ -8,7 +8,7 @@ export interface Scene { img: string; text: string }
 // The chapter-3 stories: 백십자, 황금사자, 푸른늑대.
 export const STORIES: Record<Realm | 'lion' | 'wolf' | 'crown' | 'clash', Scene[]> = {
   clash: [ // 4장 3번 노드: the ridge before the gate
-    { img: 'crown-clash.webp', text: '왕도로 오르는 긴 능선 위에서 연합군과 검은왕관이 맞붙었다.\n그 난전을 뚫고 성문까지 가야 한다.' },
+    { img: 'crown-clash.webp', text: '왕도를 가로막은 검은왕관의 성벽 앞에서 연합군이 공성을 시작했다.\n망루를 빼앗고 충차를 지켜 성문을 부숴야 한다.' },
   ],
   dead: [
     { img: 'dead-1.webp', text: '왕국은 긴 전쟁 끝에 무너졌다.\n왕의 깃발은 떨어졌고, 병사들은 뿔뿔이 흩어졌다.' },
@@ -82,8 +82,16 @@ export function playStory(realm: Realm | 'crown' | 'clash'): Promise<void> {
     const next = () => {
       if (++i >= scenes.length) return end();
       const s = scenes[i];
+      if (i > 0) { // a page turned: the last picture, as it stands, peels off to the left over the next one (no fade through black)
+        const old = pic.cloneNode() as HTMLDivElement;
+        old.className = 'story-pic story-page';
+        old.style.transform = getComputedStyle(pic).transform;
+        pic.after(old);
+        old.addEventListener('animationend', () => old.remove(), { once: true });
+        setTimeout(() => old.remove(), 1200);
+      }
       pic.style.backgroundImage = `url("${base}assets/story/${s.img}")`;
-      pic.classList.remove('go'); void pic.offsetWidth; pic.classList.add('go'); // restart the slow push-in
+      pic.classList.remove('go', 'first'); void pic.offsetWidth; pic.classList.add('go'); if (i === 0) pic.classList.add('first'); // restart the slow push-in
       text.textContent = s.text; fitText();
       [...dots.children].forEach((d, k) => d.classList.toggle('on', k === i));
     };

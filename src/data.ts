@@ -1132,7 +1132,8 @@ export const PRISONER = {
 };
 export type EventId = 'armory' | 'refugees' | 'chapel' | 'merchant' | 'ruins'
   | 'wreck' | 'burnt' | 'captive' | 'ice' | 'whalers' | 'abbey' | 'storm' | 'trader' | 'whitePass' | 'whiteDeserters' | 'whiteSmith'
-  | 'lionManor' | 'lionLevy' | 'lionKnights' | 'wolfNomads' | 'wolfCaravan' | 'wolfHorses';
+  | 'lionManor' | 'lionLevy' | 'lionKnights' | 'wolfNomads' | 'wolfCaravan' | 'wolfHorses'
+  | 'siegePrep' | 'royalSpy'; // 4장's own (set on its road, never drawn)
 /** head and line: the caption over the scene and its one bold line. */
 export const EVENTS: Record<EventId, { name: string; text: string; options: [string, string]; head?: string; line?: string }> = {
   armory: { name: '버려진 무기고', text: '녹슨 무기 더미',
@@ -1153,6 +1154,11 @@ export const EVENTS: Record<EventId, { name: string; text: string; options: [str
   wolfNomads: { name: '떠돌이 유목민', head: '흰매 부족의 기수', line: '칸에게 등을 돌린 흰매 부족이 천막을 걷고 있다', text: '쫓기는 신세지만 활과 말은 남았다', options: ['영입: 금 50 · 흰매 종사 1명', '말젖술 나눔: 병사 경험치 +15'] },
   wolfCaravan: { name: '습격당한 대상단', head: '불탄 대상단', line: '칸국 기병이 휩쓸고 간 수레 사이에 상인들이 숨어 있다', text: '살아남은 상인이 남은 짐을 내민다', options: ['호위해 주기: 금 +60 · 병사 1명 부상', '남은 짐 챙기기: 유물 1개'] },
   wolfHorses: { name: '초원의 야생마', head: '야생마 무리', line: '주인 없는 말 떼가 물가에 모였다', text: '길들이면 쓸모가 있겠지만 발길질이 거칠다', options: ['길들이기: 병사 경험치 +25 · 부상 위험', '몰아다 팔기: 금 +40'] },
+  // 4장: on its road only
+  siegePrep: { name: '공성 준비', head: '연합군 공병대', line: '공병들이 성벽 공략에 쓸 장비를 손본다', text: '성벽 공성전 전에 한 가지만 준비할 시간이 있다',
+    options: ['충차 보강: 공성전 충차 승무원 +1 · 성문 수리 절반', '망루 정찰: 공성전 망루 큰 쇠뇌 사격 간격 +60%'] },
+  royalSpy: { name: '왕궁 밀정', head: '왕궁의 밀정', line: '왕궁 시종 하나가 몰래 연합군 진영을 찾았다', text: '금을 주면 왕궁 안의 사정을 알려 주겠다고 한다',
+    options: ['고용: 금 60 · 보스전 정보 확보 (5노드 공개 시 적용)', '돌려보내기: 병사 경험치 +15'] },
   // 북방
   wreck: { name: '난파선', head: '자갈 해변의 난파선', line: '부서진 배에 짐이 남았다', text: '뒤지려면 차가운 물에 들어가야 한다',
     options: ['뒤지기: 금 +80 · 병사 1명 부상', '겉만 챙기기: 금 +35'] },
@@ -1364,6 +1370,50 @@ export const RELIC_DROP = {
 
 /** 4장 3번 노드 · 능선 대회전: on a long ridge running up to the old capital's gate, the coalition and the Black Crown keep
  *  coming in from either side and clash wherever they meet, while the army fights its way along the ridge to the gate. */
+/** 4장 2번 노드 · 공성 자재 호위: the siege train through the forest valley. */
+export const CONVOY = {
+  deployed: 20, // ordinary soldiers taken in, heroes besides
+  carts: 3, cartHp: 450, // the train: three carts, each this strong (one wagon on the field, its strength split three ways)
+  ambushAt: [0.06, 0.22, 0.4, 0.58, 0.76], // how far along the train is when each ambush breaks from the woods
+  ambushBand: [5, 6, 6, 7, 8], // ...each side's men in it (the first from one side only)
+  raidAt: [0.33, 0.68], raidBand: 4, // when riders come down the road behind it for the carts, and how many
+  footKinds: ['crownShield', 'crownMace', 'crownPike', 'crownShield', 'crownCrossbow', 'crownMace'] as UnitKind[],
+  raidKind: 'crownKnight' as UnitKind,
+  foePower: 1,
+  mistWalk: 6, // how far out of the woods past the edge an ambusher walks in from
+  prune: 25,
+};
+/** 4장 4번 노드 · 시가전: the streets inside the gate, up to the palace square. */
+/** 4장 4번 노드 · 시가전: three lanes through the town to the palace square, each held its own way. */
+export interface StreetLane { name: string; title: string; d: number; barHp: [number, number]; defenders: [UnitKind[], UnitKind[]]; roofs: [number, number]; push: UnitKind[]; bane: string }
+export const STREET = {
+  deployed: 20,
+  bars: [0.34, 0.6], // where each lane's two barricades stand (share of the way)
+  lanes: [
+    { name: '좌', title: '사격 라인', d: -10.5, barHp: [90, 120], bane: '기병·방패',
+      defenders: [['crownCrossbow', 'crownCrossbow', 'crownShield', 'crownCrossbow'], ['crownCrossbow', 'crownShield', 'crownCrossbow', 'crownCrossbow', 'crownShield']],
+      roofs: [3, 3], push: ['crownShield', 'crownCrossbow', 'crownMace'] },
+    { name: '중', title: '정면 라인', d: 0, barHp: [160, 200], bane: '도끼·철퇴',
+      defenders: [['crownHeavy', 'crownHeavy', 'crownPike', 'crownShield', 'crownHeavy'], ['crownGuard', 'crownHeavy', 'crownGuard', 'crownPike', 'crownHeavy', 'crownHeavy']],
+      roofs: [0, 0], push: ['crownHeavy', 'crownShield', 'crownPike'] },
+    { name: '우', title: '기병 라인', d: 10.5, barHp: [110, 140], bane: '창',
+      defenders: [['crownKnight', 'crownPike', 'crownKnight', 'crownShield'], ['crownKnight', 'crownKnight', 'crownPike', 'crownKnight', 'crownMace']],
+      roofs: [0, 0], push: ['crownKnight', 'crownMace', 'crownKnight'] },
+  ] as StreetLane[],
+  hack: 1, hackRanged: 0.25, // a soldier at a barricade takes this much off it a second (a shooter less); the coalition cannot
+  hackReach: 3.2, // how close to a barricade spot a soldier must be to hack at it
+  roofKind: 'crownCrossbow' as UnitKind,
+  pushEvery: 23, pushCap: 7, // the Crown pushes down each lane now and then, this many of its pushers at most in a lane
+  allyEvery: 2.4, allyCap: 18, legionPower: 0.8, // the coalition up every lane, one at a time
+  sight: 7,
+  drawOut: 2, // square guards drawn out into a lane once it is broken through (past the first)
+  jailers: ['crownShield', 'crownMace', 'crownPike', 'crownCrossbow'] as UnitKind[],
+  square: ['crownGuard', 'crownGuard', 'crownGuard', 'crownHeavy', 'crownHeavy', 'crownPike', 'crownGuard', 'crownHeavy'] as UnitKind[], // before the palace
+  captain: 'crownKnight' as UnitKind, captainPower: 2.2,
+  freeTime: 3, // seconds at the prison door, its jailers down, to open it
+  prisoners: 6, // who walks out: fighters of the coalition's people (they join the 포로 부대 after)
+  banner: 3, foePower: 1.25, mistWalk: 6, prune: 25,
+};
 export const CLASH = {
   deployed: 20, // ordinary soldiers taken in, as at the coast; heroes besides
   first: 1, // seconds before the first fighters come in
@@ -1372,15 +1422,28 @@ export const CLASH = {
   near: 12, // how strongly the draw favours edge spots near the army (world units along the ridge); far ones still come up now and then
   allyCap: 22, foeCap: 25, // most standing at once (the army's own, the camps' and the gate's men not counted)
   legionPower: 0.85, foePower: 1,
-  peoplePower: { coast: 1.11, mountain: 0.86, forest: 0.98 } as Record<string, number>, // the coalition's strength by its people, so each holds about as well
+  peoplePower: { coast: 1.11, mountain: 0.92, forest: 0.96 } as Record<string, number>, // the coalition's strength by its people, so each holds about as well
   legionKinds: ['swordsman', 'spearman', 'swordsman', 'crossbow', 'spearman', 'guardsman'] as UnitKind[],
   foeKinds: ['crownShield', 'crownPike', 'crownMace', 'crownShield', 'crownHeavy', 'crownPike', 'crownMace', 'crownShield', 'crownCrossbow'] as UnitKind[], // few shooters: one in nine
-  outposts: [0.32, 0.62], // the Crown's two small camps on the crest, how far up the ridge (share of its length)
-  garrison: ['crownHeavy', 'crownShield', 'crownPike', 'crownShield', 'crownCrossbow', 'crownMace'] as UnitKind[],
-  fromCamp: 0.18, // the share of the Crown's arrivals each standing camp sends out
+  // 공성: a stone curtain wall across the ridge, its gate on the road, a tower at either hand; the Crown holds it
+  wallAt: 0.6, // how far up the ridge the wall stands (share of its length)
+  towerOff: 7.5, // how far out from the gate each tower stands, across the ridge (world units)
+  towerKinds: ['crownHeavy', 'crownShield', 'crownCrossbow', 'crownPike', 'crownCrossbow'] as UnitKind[], // each tower's garrison
+  wallKind: 'crownCrossbow' as UnitKind, // one on every stretch of the wall's walk facing out
+  yardKinds: ['crownShield', 'crownHeavy', 'crownPike', 'crownShield', 'crownMace', 'crownHeavy', 'crownPike', 'crownShield'] as UnitKind[], // in the yard behind the gate
+  refill: 6, // on average, seconds between one of the Crown's coming out of the castle to fill an empty post, while a tower stands
+  wallCover: 0.5, // arrows at a man on the wall's walk do this share
+  legionWallDrain: 0.4, // a coalition man who gets up on the wall is thrown down: this share of his life a second
+  cartRamSooner: 5, cartCrew: 2, // 2노드 호송: each cart come through brings the rams this much sooner, and mans one ram this much better
+  ramEvery: 38, ramFirst: 6, // seconds between the coalition's rams, and before the first
+  ramCrew: 4, ramSpeed: 0.75, // its crew, and its pace with all of them at it (world units a second)
+  ramCover: 0.4, // arrows at a crewman with two of the army close by do this share
+  gateHp: 36, // seconds of a full crew's ramming to break the gate
+  gateMend: 0.3, // while a tower stands, the gate is shored up again this fast (gate seconds a second) when no ram is at it
+  towerEvery: 2, towerReach: 18, towerBolt: 46, // each standing tower's great crossbow: a bolt this often at a ram's crewman this near, this heavy
+  sight: 7, // how near a foe must be before a coalition man (or one of the Crown's loose after the gate is down) turns on it
   mistWalk: 7, // how far out in the mist each arrival starts walking in from (world units)
   preseed: 10, // fighters of each host already at it on the ridge when the army comes up
-  marchSafe: 26, // while the army marches in, the Crown comes in no nearer its end of the ridge than this (world units along)
   rouseNear: 14, // the commander rides out from the gate when one of the army comes this near the banner
   commanderPower: 4.2, guards: 4,
   banner: 3, // seconds on the gate's banner (commander down) to win
