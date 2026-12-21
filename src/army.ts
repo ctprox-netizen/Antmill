@@ -12,6 +12,7 @@ export interface Soldier { id: number; kind: UnitKind; xp: number; star?: boolea
 export interface Hero { equipment?: EquipmentId; id: number; name: string; kind: HeroKind; level?: number; xp?: number; perks: Perk[]; form?: Formation; squad?: number; look?: number; hurt?: boolean; history?: SoldierHistory } // squad: 부대 1..SQUADS, 0 대기 (none: 1부대), as a soldier; look: HERO_LOOKS index (none: 0)
 export interface FallenVeteran { id: number; kind: UnitKind; name: string; nickname?: string; history?: SoldierHistory; island: number }
 export interface Army {
+  ally?: Origin; // 0.199: 우호 부족 — chosen at the end of 1장 and 2장: its row in every village of the next chapter is the fullest, always open, cheaper
   runHistory?: import('./runHistory.ts').RunHistory;
   developerMode?: true;
   fallenVeterans?: FallenVeteran[];
@@ -166,9 +167,11 @@ function addRecruit(army: Army, kind: UnitKind, born?: { traits?: TraitId[]; hid
 /** Every soldier with its 기질 (old saves; those who joined by a road event or a rescue get theirs here). */
 export function giveTraits(army: Army) { for (const s of army.soldiers) ensureTraits(army.seed, s); }
 
+/** 우호 부족: at least this many of its soldiers in every village. */
+export const ALLY_ROW = 3;
 /** Hire one recruit from a village, if it has any left and the army has gold and room. */
 export const hireCost = (army: Army, origin?: Origin | null) =>
-  CAMPAIGN.hireCost + Math.max(0, army.route.row) * CAMPAIGN.hirePerRow + Math.max(0, army.route.chapter - 1) * CAMPAIGN.hirePerChapter - (owns(army, 'levy') ? RELIC_DROP.levyOff : 0) - (origin && rankOf(army, origin) >= 1 ? REP.hireOff : 0);
+  CAMPAIGN.hireCost + Math.max(0, army.route.row) * CAMPAIGN.hirePerRow + Math.max(0, army.route.chapter - 1) * CAMPAIGN.hirePerChapter - (owns(army, 'levy') ? RELIC_DROP.levyOff : 0) - (origin && (rankOf(army, origin) >= 1 || origin === army.ally) ? REP.hireOff : 0);
 export const canHire = (army: Army, village: Place) =>
   village.type === 'village' && village.stock > 0 && army.gold >= hireCost(army, village.origin) && hasRoom(army);
 export function hire(army: Army, village: Place): boolean {
@@ -198,7 +201,8 @@ export function hireBoard(army: Army, village: Place): (HireSlot | null)[][] {
   }
   if (army.perk === 'homeland') for (let i = 0; i < count.length; i++) count[i] = Math.min(HIRE.cols, count[i] + PERK_FX.homeland); // 고향의 지원
   // the village's own people always offer the most: strictly more than either other people
-  const home = Math.max(0, PEOPLES.indexOf(village.origin ?? 'coast'));
+  const home = Math.max(0, PEOPLES.indexOf(army.ally ?? village.origin ?? 'coast'));
+  if (army.ally) count[home] = Math.max(count[home], Math.min(HIRE.cols, ALLY_ROW)); // 우호 부족: never a thin row
   for (let guard = 0; guard < 40; guard++) {
     const rival = count.findIndex((n, i) => i !== home && n >= count[home] && n > 0);
     if (rival < 0) break;
@@ -244,7 +248,7 @@ export const slotCost = (army: Army, slot: HireSlot) => {
   return hireCost(army, slot.origin) + (t > 1 ? HIRE.veteranExtra : 0) + (t > base && t >= 3 ? HIRE.eliteExtra : 0) + (isHouse(slot.origin) ? HIRE.nobleExtra : 0);
 };
 /** Cells right of the open ones need 호의 with that people. */
-export const slotOpen = (army: Army, slot: HireSlot, col: number) => col < HIRE.open || rankOf(army, slot.origin) >= 1;
+export const slotOpen = (army: Army, slot: HireSlot, col: number) => col < HIRE.open || rankOf(army, slot.origin) >= 1 || slot.origin === army.ally;
 /** Why a cell cannot be hired now, or '' if it can. */
 export function slotBlock(army: Army, slot: HireSlot, col: number): string {
   if (slot.sold) return '매진';
