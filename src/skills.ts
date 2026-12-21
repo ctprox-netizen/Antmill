@@ -1,0 +1,109 @@
+// 병종 특수 기술: what a kind's stats do in a fight, with the real numbers, for the codex and the roster.
+import { BATTLE, FOE_KIT, RAID, TACTICS, UNITS, type UnitKind } from './data.ts';
+
+export type SkillKey = 'shield' | 'guard' | 'pierce' | 'trueAim' | 'shieldBreak' | 'cleave' | 'charge' | 'antiCharge' | 'mounted'
+  | 'flank' | 'stunHit' | 'rage' | 'volley' | 'throw' | 'quiver' | 'closeIn'
+  | 'skirt' | 'kite' | 'pikeRank' | 'wall' | 'drill' | 'herald' | 'recharge' | 'flees';
+
+const pct = (v: number) => `${Math.round(v * 100)}%`;
+const cut = (mul: number) => `${Math.round((1 - mul) * 100)}%`;
+
+/** Every skill: its name and what it does in general (the 기술 codex). The numbers that differ by kind are in skillsOf. */
+export const SKILL_INFO: Record<SkillKey, { name: string; about: string }> = {
+  shield: { name: '방패', about: '화살·투척 무기에 받는 피해가 줄어든다. 병종마다 줄어드는 정도가 다르다.' },
+  guard: { name: '방패 막기', about: '근접 공격으로 받는 피해가 줄어든다.' },
+  pierce: { name: '관통', about: '공격할 때 상대 방어력의 일부를 무시한다. 중갑 상대에 강하다.' },
+  trueAim: { name: '명궁', about: '화살이 상대의 회피를 무시하고 명중률 그대로 맞는다.' },
+  shieldBreak: { name: '방패 깨기', about: '방패를 든 상대에게 피해가 배로 들어간다.' },
+  cleave: { name: '휩쓸기', about: `근접 공격이 대상 옆의 적까지 함께 벤다. 추가로 맞는 적은 ${pct(TACTICS.cleaveDmg)} 피해.` },
+  charge: { name: '돌격', about: `기병은 평지에서 달려와 친 타격이 ×${BATTLE.chargeHitMul}, 보병 돌격은 첫 타격이 ×${BATTLE.footChargeHitMul}. 돌격 저지 병종에게 막히면 ${BATTLE.chargeStun}초 멈춘다.` },
+  antiCharge: { name: '돌격 저지', about: `달려오는 돌격을 멈춰 세우고, 돌격해 온 상대에게 반격 피해 ×${BATTLE.spearVsChargeMul}.` },
+  mounted: { name: '기마', about: `이동이 빠르지만 비탈에서는 ${pct(BATTLE.slopeSlow)} 느려진다.` },
+  flank: { name: '측면 공격', about: '상대의 옆이나 뒤를 치면 피해가 배로 들어간다.' },
+  stunHit: { name: '경직', about: '때릴 때마다 상대를 잠깐 멈춰 세운다.' },
+  rage: { name: '분노', about: '체력이 절반 아래로 떨어지면 공격 간격이 30% 짧아지고(공격 속도 약 +43%) 회피가 +15 오른다.' },
+  volley: { name: '연사', about: '한 번 쏠 때 화살이나 투창을 두 발 날린다.' },
+  throw: { name: '투척', about: '정해진 횟수만큼 던진 뒤, 다 쓰거나 적이 붙으면 칼을 뽑아 근접전을 한다.' },
+  quiver: { name: '화살통', about: '화살을 다 쓰면 칼을 뽑아 치고 빠지며, 적에게서 떨어져 화살을 절반 채우면 다시 활을 든다.' },
+  closeIn: { name: '근접 전환', about: '적이 가까이 붙으면 활·쇠뇌 대신 칼로 싸운다.' },
+  skirt: { name: '치고 빠지기', about: `때린 뒤 ${FOE_KIT.skirtTime}초 동안 물러난다.` },
+  kite: { name: '견제', about: `던질 것이 남아 있을 때 보병이 ${FOE_KIT.kiteReach} 안으로 붙으면 ${FOE_KIT.kiteTime}초 물러나며 던진다.` },
+  pikeRank: { name: '장창 대열', about: '같은 방향을 보는 근접 장창병 2명 이상이 주변에 있으면 정면 근접 공격 +12%, 받는 피해 -18%.' },
+  wall: { name: '방패 밀집', about: `붙어 선 방패병마다 방어력 +1 (최대 +${FOE_KIT.wallMax}).` },
+  drill: { name: '일제사격', about: `쇠뇌병 ${FOE_KIT.drillCount}명 이상이 ${FOE_KIT.drillReach} 안에 모이면 사격 피해가 오른다.` },
+  herald: { name: '지휘', about: `반경 ${RAID.hornReach} 안의 같은 편 공격 간격이 ${cut(RAID.hornPace)} 짧아진다.` },
+  recharge: { name: '재돌격', about: `${BATTLE.footChargeRun}만큼 다시 달리면 또 돌격 타격을 넣는다.` },
+  flees: { name: '도주', about: '부대가 무너지면 싸움을 버리고 배나 진영으로 달아난다.' },
+};
+
+/** The order skills are shown in, the ones allies can have first. */
+export const SKILL_LIST = Object.keys(SKILL_INFO) as SkillKey[];
+
+/** One kind's skills, each with its own numbers. */
+export interface UnitSkill { key: SkillKey; name: string; text: string; val?: number }
+/** How a skill's number reads, one kind's value or the range over many (the 도감's 수치 범위). Skills with none have fixed numbers. */
+export const SKILL_RANGE: Partial<Record<SkillKey, (lo: number, hi: number) => string>> = {
+  shield: (lo, hi) => `원거리 피해 ${span(lo, hi, '%')} 감소`,
+  guard: (lo, hi) => `근접 피해 ${span(lo, hi, '%')} 감소`,
+  pierce: (lo, hi) => `방어력 ${span(lo, hi, '%')} 무시`,
+  shieldBreak: (lo, hi) => `방패 든 상대에게 ×${span(lo, hi)}`,
+  cleave: (lo, hi) => `옆의 적 ${span(lo, hi, '명')}`,
+  flank: (lo, hi) => `옆·뒤 공격 ×${span(lo, hi)}`,
+  stunHit: (lo, hi) => `상대 ${span(lo, hi, '초')} 멈춤`,
+  volley: (lo, hi) => `한 번에 ${span(lo, hi, '발')}`,
+  throw: (lo, hi) => `투척 ${span(lo, hi, '회')}`,
+  quiver: (lo, hi) => `화살 ${span(lo, hi, '발')}`,
+  closeIn: (lo, hi) => `근접 공격력 ${span(lo, hi)}`,
+  drill: (lo, hi) => `사격 피해 ×${span(lo, hi)}`,
+};
+const span = (lo: number, hi: number, unit = '') => lo === hi ? `${lo}${unit}` : `${lo}${unit} ~ ${hi}${unit}`;
+/** One kind's value of a skill, in the units SKILL_RANGE reads. */
+export function skillValue(k: UnitKind, key: SkillKey): number | undefined {
+  const st = UNITS[k], r = (v: number) => Math.round(v * 100) / 100;
+  switch (key) {
+    case 'shield': return st.shield === undefined ? undefined : Math.round((1 - st.shield) * 100);
+    case 'guard': return st.guard === undefined ? undefined : Math.round((1 - st.guard) * 100);
+    case 'pierce': { const v = Math.max(st.pierce ?? 0, st.meleePierce ?? 0); return v ? Math.round(v * 100) : undefined; }
+    case 'shieldBreak': return st.shieldBreak && r(st.shieldBreak);
+    case 'cleave': return st.cleave;
+    case 'flank': return st.flank && r(st.flank);
+    case 'stunHit': return st.stunHit && r(st.stunHit);
+    case 'volley': return st.volley;
+    case 'throw': return st.ammo;
+    case 'quiver': return st.quiver;
+    case 'closeIn': return st.melee?.dmg;
+    case 'drill': return st.drill && r(st.drill);
+    default: return undefined;
+  }
+}
+
+export function skillsOf(k: UnitKind): UnitSkill[] {
+  const st = UNITS[k], out: UnitSkill[] = [];
+  const add = (key: SkillKey, text: string, name = SKILL_INFO[key].name) => out.push({ key, name, text, val: skillValue(k, key) });
+  if (st.shield !== undefined) add('shield', `화살·투척 피해 ${cut(st.shield)} 감소 (받는 피해 ${pct(st.shield)})`);
+  if (st.guard) add('guard', `근접 피해 ${cut(st.guard)} 감소 (받는 피해 ${pct(st.guard)})`);
+  if (st.meleePierce !== undefined) add('pierce', `사격은 방어력 ${pct(st.pierce ?? 0)}, 근접은 ${pct(st.meleePierce)} 무시`);
+  else if (st.pierce) add('pierce', `상대 방어력 ${pct(st.pierce)} 무시`, st.origin === 'noble' ? '철퇴' : SKILL_INFO.pierce.name);
+  if (st.trueAim) add('trueAim', '화살이 상대 회피를 무시');
+  if (st.shieldBreak) add('shieldBreak', `방패 든 상대에게 피해 ×${st.shieldBreak}`);
+  if (st.cleave) add('cleave', `대상 옆의 적 ${st.cleave}명까지 ${pct(TACTICS.cleaveDmg)} 피해`);
+  if (st.charge) add('charge', st.mounted ? `평지에서 달려와 친 타격 ×${BATTLE.chargeHitMul}. 돌격 저지에 막히면 ${BATTLE.chargeStun}초 멈춤` : `첫 타격 ×${BATTLE.footChargeHitMul}`);
+  if (st.recharge) add('recharge', `${BATTLE.footChargeRun}만큼 다시 달리면 또 돌격`);
+  if (st.antiCharge) add('antiCharge', `돌격을 멈추고 돌격해 온 상대에게 반격 ×${BATTLE.spearVsChargeMul}`);
+  if (st.mounted) add('mounted', `이동이 빠름. 비탈에서 ${pct(BATTLE.slopeSlow)} 느려짐`);
+  if (st.flank) add('flank', `옆·뒤를 치면 피해 ×${st.flank}`);
+  if (st.stunHit) add('stunHit', `맞은 상대 ${st.stunHit}초 멈춤`);
+  if (st.rage) add('rage', SKILL_INFO.rage.about);
+  if (st.volley && st.volley > 1) add('volley', `한 번에 ${st.volley}발`);
+  if (st.ammo) add('throw', `${st.ammo}회 던진 뒤, 또는 적이 붙으면 칼 (근접 공격력 ${st.melee!.dmg})`);
+  else if (st.quiver) add('quiver', `화살 ${st.quiver}발. 다 쓰면 칼로 치고 빠짐 (근접 공격력 ${st.melee!.dmg}), 떨어져서 절반 채우면 다시 활`);
+  else if (st.closeIn) add('closeIn', `적이 ${st.closeIn} 안으로 붙으면 칼 (근접 공격력 ${st.melee!.dmg})`);
+  if (st.skirt) add('skirt', SKILL_INFO.skirt.about);
+  if (st.kite) add('kite', SKILL_INFO.kite.about);
+  if (st.pikeRank) add('pikeRank', SKILL_INFO.pikeRank.about);
+  if (st.wall) add('wall', SKILL_INFO.wall.about);
+  if (st.drill) add('drill', `쇠뇌병 ${FOE_KIT.drillCount}명 이상 모이면 사격 피해 ×${st.drill}`);
+  if (st.herald) add('herald', SKILL_INFO.herald.about);
+  if (st.flees) add('flees', SKILL_INFO.flees.about);
+  return out;
+}
