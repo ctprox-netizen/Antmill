@@ -82,13 +82,20 @@ export function playStory(realm: Realm | 'crown' | 'clash'): Promise<void> {
     const next = () => {
       if (++i >= scenes.length) return end();
       const s = scenes[i];
-      if (i > 0) { // a page turned: the last picture, as it stands, peels off to the left over the next one (no fade through black)
-        const old = pic.cloneNode() as HTMLDivElement;
-        old.className = 'story-pic story-page';
-        old.style.transform = getComputedStyle(pic).transform;
-        pic.after(old);
-        old.addEventListener('animationend', () => old.remove(), { once: true });
-        setTimeout(() => old.remove(), 1200);
+      if (i > 0) { // a page turned like a sketchbook's: the last picture, opaque, lifts from the bottom and flips up over the binding at the top
+        const leaf = document.createElement('div'); leaf.className = 'story-leaf';
+        const front = pic.cloneNode() as HTMLDivElement;
+        front.className = 'story-pic story-leaf-front';
+        front.style.transform = getComputedStyle(pic).transform;
+        const shade = document.createElement('i'); shade.className = 'story-leaf-shade';
+        const back = document.createElement('div'); back.className = 'story-leaf-back';
+        leaf.append(front, shade, back);
+        const under = document.createElement('i'); under.className = 'story-under-shade'; // the next page lies in the lifting page's shadow
+        pic.after(under, leaf);
+        const done = () => { leaf.remove(); under.remove(); };
+        leaf.addEventListener('animationend', (e) => { if (e.target === leaf) done(); });
+        setTimeout(done, 1400);
+        text.classList.remove('fresh'); void text.offsetWidth; text.classList.add('fresh');
       }
       pic.style.backgroundImage = `url("${base}assets/story/${s.img}")`;
       pic.classList.remove('go', 'first'); void pic.offsetWidth; pic.classList.add('go'); if (i === 0) pic.classList.add('first'); // restart the slow push-in

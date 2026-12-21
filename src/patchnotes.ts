@@ -2,6 +2,10 @@
 export interface PatchNote { v: string; d: string; items: string[] } // d: the day it shipped (KST, YYYY-MM-DD): the notes are tabbed by day
 
 export const PATCH_NOTES: PatchNote[] = [
+  { v: '0.206.0', d: '2026-12-21', items: [
+    '스토리 그림 넘김 연출을 반투명 회전에서 스케치북처럼 위로 넘기는 방식으로 변경.',
+    '전투 알림("망자 출현" 등)이 다음 적 카운트다운 막대와 겹치던 문제 수정.',
+  ] },
   { v: '0.205.0', d: '2026-12-21', items: [
     '도감에 특수 기술 탭 추가: 기술마다 설명과 아군·적군 수치 범위 표시.',
     '보유 병종 버튼 추가: 3D 모델과 이름, 병종별 수치를 말풍선으로 표시. 누르면 상세 보기.',

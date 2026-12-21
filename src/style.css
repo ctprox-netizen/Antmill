@@ -6512,8 +6512,20 @@ body > #update-status:not(:empty) {
 .story-pic { position: absolute; inset: 0; background: center / cover no-repeat; }
 .story-pic.go { animation: story-push 14s linear forwards; }
 .story-pic.go.first { animation: story-in .35s ease-out, story-push 14s linear forwards; }
-.story-pic.story-page { transform-origin: left center; box-shadow: 12px 0 30px rgba(0,0,0,.55); animation: story-page .6s cubic-bezier(.45,.05,.55,.95) forwards; }
-@keyframes story-page { to { transform: perspective(1600px) rotateY(-80deg) translateX(-30%); opacity: .2; box-shadow: 40px 0 60px rgba(0,0,0,.2); } }
+/* 스케치북 넘김: the page hinges on the binding at the top, lifts from the bottom and flips up and over, never see-through */
+.story { perspective: 1600px; perspective-origin: 50% 100%; }
+.story-leaf { position: absolute; inset: 0; transform-origin: 50% 0; transform-style: preserve-3d; animation: story-flip .7s cubic-bezier(.55,.05,.45,1) forwards; will-change: transform; }
+.story-leaf > .story-leaf-front, .story-leaf > .story-leaf-shade { backface-visibility: hidden; -webkit-backface-visibility: hidden; }
+.story-leaf-front { animation: none !important; }
+.story-leaf-shade { position: absolute; inset: 0; pointer-events: none; background: linear-gradient(0deg, rgba(0,0,0,.55), rgba(0,0,0,.15) 55%, transparent); opacity: 0; animation: story-leaf-dark .7s ease-in forwards; }
+.story-leaf-back { position: absolute; inset: 0; transform: rotateX(180deg); backface-visibility: hidden; -webkit-backface-visibility: hidden;
+  background: radial-gradient(ellipse at 50% 30%, #f1e6cc, #d9c8a2 80%), #e6d8b8; box-shadow: inset 0 0 60px rgba(90,60,20,.35); }
+.story-under-shade { position: absolute; inset: 0; pointer-events: none; background: linear-gradient(180deg, rgba(0,0,0,.7), rgba(0,0,0,.25) 60%, rgba(0,0,0,.1)); animation: story-under .7s ease-out forwards; }
+@keyframes story-flip { 0% { transform: rotateX(0deg); } 100% { transform: rotateX(100deg); } }
+@keyframes story-leaf-dark { to { opacity: 1; } }
+@keyframes story-under { from { opacity: 1; } to { opacity: 0; } }
+.story-text.fresh { animation: story-text-in .45s ease-out .35s both; }
+@keyframes story-text-in { from { opacity: 0; transform: translateX(-50%) translateY(6px); } to { opacity: 1; transform: translateX(-50%); } }
 @keyframes story-in { from { opacity: 0; } }
 @keyframes story-push { from { transform: scale(1); } to { transform: scale(1.07); } }
 .story::after { content: ""; position: absolute; inset: auto 0 0; height: 48%; pointer-events: none; background: linear-gradient(transparent, rgba(0,0,0,.72) 40%, rgba(0,0,0,.95)); }
@@ -6530,7 +6542,7 @@ body > #update-status:not(:empty) {
 .story-dots i { width: 8px; height: 8px; border-radius: 50%; background: rgba(243,230,200,.3); }
 .story-dots i.on { background: #e8c37a; }
 .story-skip { position: absolute; z-index: 1; top: 18px; right: 20px; padding: 9px 15px; border: 1px solid rgba(243,230,200,.5); border-radius: 5px; background: rgba(0,0,0,.65); color: #fff1d9; font-family: 'Noto Sans KR', 'Malgun Gothic', 'Apple SD Gothic Neo', sans-serif; font-weight: 700; font-size: clamp(13px, 1vw, 17px); cursor: pointer; }
-@media (prefers-reduced-motion: reduce) { .story-pic.go { animation: none; } .story-pic.go.first { animation: story-in .35s ease-out; } .story-pic.story-page { animation: story-in .35s ease-out reverse forwards; } }
+@media (prefers-reduced-motion: reduce) { .story-pic.go { animation: none; } .story-pic.go.first { animation: story-in .35s ease-out; } .story-leaf, .story-leaf-shade, .story-under-shade { animation-duration: .01s; } .story-text.fresh { animation: none; } }
 
 /* 0.169.2: the painted chest glows along its own outline (the old square box-shadow pulse showed as a clipped square), with room above so the glow is never cut. */
 [data-ui="wood"] #end .loot-box {
