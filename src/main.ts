@@ -14,8 +14,9 @@ import {
   rollStart, settle, capsOf, canChoose, makeCamp, meet, rankOf, repOf, type Army, type Hero, armyCap, choose, fits, hireCost, price, priceFor, wares, EVENT_HIRE, eventHirePrice,
   SQUADS, squadOf, heroSquadOf, prisonerPromotions, prisonerSteps, promotePrisoner, nextSquad, nextHeroSquad, offeredFace, mustered, type Soldier, dismissSoldier, buyEquipment, equipEquipment, unequipEquipment,
   hireBoard, hireSlot, slotBlock, slotCost, slotOpen, enableDeveloperArmy, restoreDeveloperGold, goldText, developerChapter,
-  startPerk, fillDeveloperXp, developerAdd, developerRemove,
+  startPerk, ALLY_ROW, fillDeveloperXp, developerAdd, developerRemove,
   type Face,
+  hirePeoples
 } from './army.ts';
 import { RELIC_ART } from './relicArt.ts';
 import { COMMON_HEROES, HERO_DEFS, MERIT, heroDef, heroLook, lookColor, type HeroDef } from './heroes.ts';
@@ -25,7 +26,7 @@ import { rng } from './hex.ts';
 import { skillsOf, skillValue, SKILL_INFO, SKILL_LIST, SKILL_RANGE, type SkillKey } from './skills.ts';
 import { soldierMods, shownTraits } from './traits.ts';
 import { TRAIT, TRAITS, WOUNDS, type TraitId, type WoundId } from './data.ts';
-import { choices, commit, finished, go, unchoose, developerJump, drawRealm, hostStage, isCombatPlace, realmOf, routeStage, type Place } from './route.ts';
+import { routePeoples, choices, commit, finished, go, unchoose, developerJump, drawRealm, hostStage, isCombatPlace, realmOf, routeStage, type Place } from './route.ts';
 import { attack, callPrisoners, forceWin, selfSteered, clearQueue, queueOrder, lineOrder, goalState, modeState, cartProgress, escortWaveAt, holdGround, matchPace, stop, hostFor, hasSwordSwap, type Host, order, readyStats, result, setFormation, startBattle, startSkirmish, step, type Battle, type Unit } from './battle.ts';
 /** The title skirmish: how much more the dead host is worth than the band, for about even odds (found by simulation). */
 const SKIRMISH_EDGE = 1.2; // the tree's T3–T4 kinds carry more than their health and blows show (armour, volleys, charges), so a little less of them
@@ -104,7 +105,8 @@ const el = <K extends keyof HTMLElementTagNameMap>(tag: K, props: Record<string,
   return e;
 };
 
-let runSeed = Date.now() % 100000;
+const newRunSeed = () => Math.floor(Math.random() * 524288); // independent from clock; bounded to keep legacy terrain seed arithmetic precise
+let runSeed = newRunSeed();
 let army: Army;
 // The PIN unlocks only this session; campaign identity is fixed in each separate save.
 let developerUnlocked = false;
@@ -281,7 +283,10 @@ const nextChapterDue = () => finished(army.route) && !!here()?.cleared && army.r
 /** Past a chapter's general: the next chapter's map, and a word on where the army has come to. */
 async function enterNextChapter() {
   if (army.route.chapter === 1 && !army.developerMode) earnPerk(localStorage); // 특전: the next run started may choose one
-  nextChapter(army);
+  const nextCh = army.route.chapter + 1;
+  army.ally = nextCh <= 3 ? await chooseAlly(nextCh) : undefined; // 2장·3장 each begin with a people chosen to march with; 4장 goes by the real 평판
+  nextChapter(army, army.ally);
+  if (army.ally) await revealPeoples(nextCh, army.ally, routePeoples(army.route).filter((o) => o !== army.ally));
   keep('map');
   holdRibbon = true;
   const realm = realmOf(army.route), d = REALMS[realm];
@@ -772,7 +777,7 @@ $('share-copy').onclick = async () => {
   } catch { /* cancelled */ }
 };
 $('share-close').onclick = () => show('title');
-$('title-history').onclick = () => { show('run-history'); showRunHistory($('run-history-body'), localStorage); };
+$('title-history').onclick = () => { show('run-history'); showRunHistory($('run-history-body'), localStorage, (k) => portrait(k as UnitKind, UNITS[k as UnitKind]?.tier ?? 1, UNITS[k as UnitKind]?.mounted ? 2.4 : 3.0, 0, 96)); };
 $('run-history-close').onclick = () => showTitle();
 $('title-codex').onclick = () => { show('codex'); codexFold = true; renderCodex(); warmCodex(); };
 /** Every picture the codex shows is drawn the first time it is needed (a model built and rendered for each card), so
@@ -1429,15 +1434,21 @@ function stage(into: string, p: Pick | null, extra: Node[] = []) {
 /** A chip with a name; a click opens its note in a small bubble under the row (기질, 흉터, 부상, 특수 기술). */
 function tipChip(cls: string, name: string, note: string) {
   const c = el('button', { type: 'button', className: `trait ${cls}`, ariaLabel: `${name}: ${note}` }, name);
+  const shown = () => [...(c.parentElement?.querySelectorAll<HTMLElement>('.trait-tip') ?? [])].some((n) => n.dataset.of === name);
+  const hide = () => document.querySelectorAll('.traits .trait-tip').forEach((n) => n.remove());
+  const show = (sound: boolean) => { // the bubble spans the chips' row (never past the panel); its tail points at the chip
+    hide();
+    const tip = el('span', { className: 'trait-tip', role: 'tooltip' }, note);
+    tip.style.setProperty('--tail', `${c.offsetLeft + Math.min(c.offsetWidth / 2, 18) - 6}px`);
+    c.parentElement!.append(tip); tip.dataset.of = name; if (sound) sfx.ui('tab');
+  };
+  // 0.199: a mouse shows the note while it rests on the chip and takes it away when it leaves; a tap still opens and closes it
+  c.addEventListener('pointerenter', (e) => { if (e.pointerType === 'mouse') show(false); });
+  c.addEventListener('pointerleave', (e) => { if (e.pointerType === 'mouse' && shown()) hide(); });
   c.onclick = (e: Event) => {
     e.stopPropagation();
-    const open = [...c.parentElement!.querySelectorAll<HTMLElement>('.trait-tip')].some((n) => n.dataset.of === name);
-    document.querySelectorAll('.traits .trait-tip').forEach((n) => n.remove());
-    if (!open) { // the bubble spans the chips' row (never past the panel); its tail points at the chip
-      const tip = el('span', { className: 'trait-tip', role: 'tooltip' }, note);
-      tip.style.setProperty('--tail', `${c.offsetLeft + Math.min(c.offsetWidth / 2, 18) - 6}px`);
-      c.parentElement!.append(tip); tip.dataset.of = name; sfx.ui('tab');
-    }
+    if ((e as PointerEvent).pointerType === 'mouse') return; // the hover already shows it
+    if (shown()) hide(); else show(true);
   };
   return c;
 }
@@ -1553,7 +1564,7 @@ let pendingStartCol = -1;
 let pendingStartRow = 0;
 function startNewMap() {
   fighting = false;
-  runSeed = Date.now() % 100000;
+  runSeed = newRunSeed();
   army = newArmy(1, [], runSeed);
   if (developerUnlocked) enableDeveloperArmy(army);
   // The commander and recruits are deliberately not chosen until a landing site is selected.
@@ -1570,13 +1581,13 @@ function showBegin() {
   drawRand = rng(runSeed);
   roll();
   $('begin-title').textContent = `${inlandRealm(realmOf(army.route))?'진입':'상륙'} 전 부대 편성 · ${army.route.rows[pendingStartRow][pendingStartCol]?.field ? fieldName(army.route.rows[pendingStartRow][pendingStartCol].field!) : '선택한 거점'} 지역`;
-  $('begin-hint').textContent = `장수 1명과 병사 ${CAMPAIGN.startSoldiers}명으로 출발합니다. 카드를 눌러 능력치를 확인하고, 다시 뽑기는 횟수 제한 없이 이용할 수 있습니다.`;
+  $('begin-hint').textContent = `이번 원정: ${routePeoples(army.route).map(o => ORIGINS[o].name).join(" · ")}. 장수 1명과 병사 ${CAMPAIGN.startSoldiers}명으로 출발합니다. 다시 뽑기는 제한 없이 이용할 수 있습니다.`;
   $('go').textContent = army.developerMode ? '부대 확정 · 이동' : '부대 확정 · 전투 시작';
   show('begin');
 }
 
 function roll() {
-  draw = rollStart(drawRand);
+  draw = rollStart(drawRand, routePeoples(army.route));
   const h: Hero = { ...HERO_POOL.find((x) => x.id === draw.heroId)!, ...draw.face, perks: [] };
   const cards: { pick: Pick; title: string; sub: string; elite: boolean }[] = [
     { pick: { hero: h }, title: h.name, sub: `장수 · ${UNITS[h.kind].name}`, elite: true },
@@ -1636,6 +1647,69 @@ function choosePerk(all = false): Promise<RunPerk | null> {
       el('div', { className: `run-perk-cards${all ? ' all' : ''}` }, ...cards),
       el('div', { className: 'game-confirm-actions' }, el('button', { type: 'button', className: 'game-confirm-cancel', onclick: () => done(null) }, '특전 없이 출발'), go));
     overlay.append(dialog); document.body.append(overlay);
+  });
+}
+/** 우호 부족: at the end of 1장 and 2장, the people the next chapter's villages favour (its row the fullest, always open, cheaper). */
+function chooseAlly(chapter: number): Promise<Origin> {
+  return new Promise((resolve) => {
+    const overlay = el('div', { className: 'game-confirm-overlay run-perk-pick ally-pick' });
+    const dialog = el('section', { className: 'game-confirm-dialog run-perk-dialog ally-dialog', role: 'dialog', ariaModal: 'true', ariaLabel: '우호 부족 선택' });
+    let chosen: Origin | null = null;
+    const go = el('button', { type: 'button', className: 'primary game-confirm-accept', disabled: true, onclick: () => { if (!chosen) return; overlay.remove(); sfx.ui('ok'); toast(`${ORIGINS[chosen].name} · ${chapter}장 우호 부족`); resolve(chosen); } }, '함께 가기');
+    const line = (o: Origin) => { const k = ORIGINS[o].recruit; return [k, ...(PROMOTIONS[k] ?? [])].map((x) => UNITS[x].name).join(' · '); };
+    const cards = routePeoples(army.route).map((o) => {
+      const k = ORIGINS[o].recruit;
+      const c = el('button', { type: 'button', className: `run-perk-card ally-card ${o}`, 'aria-pressed': 'false', onclick: () => {
+        chosen = o; go.disabled = false; sfx.ui('tab');
+        for (const x of cards) x.setAttribute('aria-pressed', String(x === c));
+      } },
+        el('img', { className: 'run-perk-art ally-fig', src: portrait(k, UNITS[k].tier ?? 1, UNITS[k].mounted ? 2.4 : 3.0, 0, 256), alt: '' }),
+        el('strong', {}, ORIGINS[o].name),
+        el('small', { className: 'ally-rep' }, `평판 ${REP.names[rankOf(army, o)]}`),
+        el('small', {}, ORIGINS[o].blurb),
+        el('small', { className: 'ally-line' }, line(o)));
+      return c;
+    });
+    dialog.append(confirmCrest('star', '✦'), el('small', { className: 'game-confirm-kicker' }, `${chapter - 1}장 돌파`),
+      el('h2', {}, '앞으로 함께할 부족'), el('p', {}, `${chapter}장 동안 고른 부족이 모든 마을에서 병사를 가장 많이(최소 ${ALLY_ROW}명) 내주고, 그 줄은 항상 열려 있으며 고용비도 싸집니다.`),
+      el('div', { className: 'run-perk-cards ally-cards' }, ...cards),
+      el('div', { className: 'game-confirm-actions' }, go));
+    overlay.append(dialog); document.body.append(overlay);
+  });
+}
+/** The chosen people is set; the other two of the new chapter spin through the rest and land on the drawn ones. */
+function revealPeoples(chapter: number, ally: Origin, drawn: Origin[]): Promise<void> {
+  return new Promise((resolve) => {
+    const face = (o: Origin) => { const k = ORIGINS[o].recruit; return portrait(k, UNITS[k].tier ?? 1, UNITS[k].mounted ? 2.4 : 3.0, 0, 256); };
+    const pics = Object.fromEntries(PEOPLES.map((o) => [o, face(o)])) as Record<Origin, string>;
+    const overlay = el('div', { className: 'game-confirm-overlay run-perk-pick ally-pick ally-reveal' });
+    const go = el('button', { type: 'button', className: 'primary game-confirm-accept', disabled: true, onclick: () => { overlay.remove(); sfx.ui('ok'); resolve(); } }, '출항');
+    const slot = (o: Origin, fixed: boolean) => {
+      const img = el('img', { className: 'run-perk-art ally-fig', src: pics[o], alt: '' }) as HTMLImageElement, name = el('strong', {}, ORIGINS[o].name);
+      const card = el('div', { className: `run-perk-card ally-card ${fixed ? 'locked' : 'spinning'}` }, img, name, el('small', { className: 'ally-rep' }, fixed ? '우호 부족' : '추첨 중…'));
+      return { card, set: (x: Origin) => { img.src = pics[x]; name.textContent = ORIGINS[x].name; card.className = `run-perk-card ally-card spinning ${x}`; } };
+    };
+    const pool = PEOPLES.filter((o) => o !== ally), spins = drawn.map(() => slot(pool[0], false));
+    overlay.append(el('section', { className: 'game-confirm-dialog run-perk-dialog ally-dialog', role: 'dialog', ariaModal: 'true', ariaLabel: `${chapter}장 민족` },
+      confirmCrest('star', '✦'), el('small', { className: 'game-confirm-kicker' }, `${chapter}장`), el('h2', {}, '이번 장의 민족'),
+      el('p', {}, '나머지 두 민족은 무작위로 정해집니다.'),
+      el('div', { className: 'run-perk-cards ally-cards' }, slot(ally, true).card, ...spins.map((s) => s.card)),
+      el('div', { className: 'game-confirm-actions' }, go)));
+    document.body.append(overlay);
+    const quick = matchMedia('(prefers-reduced-motion: reduce)').matches;
+    spins.forEach((s, i) => {
+      let n = 0; const stops = quick ? 0 : 16 + i * 8;
+      const tick = () => {
+        if (n >= stops) {
+          s.set(drawn[i]); s.card.classList.replace('spinning', 'landed');
+          (s.card.querySelector('.ally-rep') as HTMLElement).textContent = '무작위';
+          sfx.ui('tab'); if (i === spins.length - 1) go.disabled = false; return;
+        }
+        s.set(pool[(n + i * 2) % pool.length]); n++;
+        setTimeout(tick, 40 + n * n * 0.6); // slows to a stop
+      };
+      tick();
+    });
   });
 }
 /** 명성 높은 용병단: the drawn leader and two more of the common heroes; resolves to the one taken. */
@@ -2075,7 +2149,7 @@ function showVillage(v: Place) {
   document.getElementById('village-shop-btn')?.remove(); document.getElementById('village-tree-btn')?.remove();
   ensureVillageEquipmentStock(v);
   show('village');
-  $('village').classList.remove('merchant-shop', 'ruins-encounter', 'camp-encounter', 'event-layout', 'road-event', 'elite-spoils', 'village-theme--forest', 'village-theme--coast', 'village-theme--mountain');
+  $('village').classList.remove('merchant-shop', 'ruins-encounter', 'camp-encounter', 'event-layout', 'road-event', 'elite-spoils', 'village-theme--forest', 'village-theme--coast', 'village-theme--mountain', 'village-theme--wetland', 'village-theme--nomad');
   $('village').classList.add('village-recruit', `village-theme--${v.origin!}`);
   $('village').style.setProperty('--village-bg-image', `url("${import.meta.env.BASE_URL}assets/${realmArt(`village-${v.origin!}`)}.webp")`);
   if (practiceStage === 'village') practiceHint(army.soldiers.length <= practiceBase ? '2/4 · 병사 고용: 마음에 드는 병사 카드를 두 번 눌러 부대에 넣으세요.' : '3/4 · 장비 구매: 오른쪽 장비 상점에서 장비를 사세요. 다 샀다면 떠나기.');
@@ -2087,11 +2161,11 @@ function showVillage(v: Place) {
   stopPurse(`남은 병사 ${v.stock}명`);
   $('village-hire').className = 'hire-layout';
   const rows = board.map((_, ri) => {
-    const origin = PEOPLE_ORDER[ri] ?? houseOf(realmOf(army.route)); // a fourth row: the local ruling house's retainers (2장)
+    const origin = board[ri].find(slot => slot)?.origin ?? hirePeoples(army,v)[ri] ?? houseOf(realmOf(army.route)); // a fourth row: the local ruling house's retainers (2장)
     // the people's own column: its mark, its name, how it regards the army; nothing else
     const head = el('div', { className: `hire-people origin-${origin}` + (isHouse(origin) ? ' origin-noble' : '') + (origin === v.origin ? ' home' : '') },
       crest(origin),
-      el('b', {}, ORIGINS[origin].name), el('small', {}, isHouse(origin) ? '귀한 손님' : REP.names[rankOf(army, origin)]));
+      el('b', {}, ORIGINS[origin].name), el('small', {}, isHouse(origin) ? '귀한 손님' : REP.names[rankOf(army, origin)] + (origin === army.ally ? ' · 우호 부족' : '')));
     const cells = board[ri].map((slot, ci) => {
       if (!slot) return el('div', { className: 'hire-cell empty' });
       const block = slotBlock(army, slot, ci), u = UNITS[slot.kind];
@@ -2170,9 +2244,9 @@ function confirmDismiss(h: Army['heroes'][number], incoming: string, cost: numbe
   overlay.append(dialog); document.body.append(overlay);
   no.focus();
 }
-const PEOPLE_ORDER: Origin[] = ['coast', 'mountain', 'forest'];
+
 /** A people's mark (public/assets/crests): the anchor of the coast towns, the horned peak of the mountain clans, the oak of the forest folk, the cross and mace of the fjord lord's house; and the foes': the bone hand of the dead, the red shield of the raiders. */
-const CRESTS = ['coast', 'mountain', 'forest', 'noble', 'crescent', 'citadel', 'alpine', 'ashen', 'hawk', 'dead', 'north', 'south', 'west', 'white', 'lion', 'wolf', 'crown'] as const;
+const CRESTS = ['coast', 'mountain', 'forest', 'wetland','nomad', 'noble', 'crescent', 'citadel', 'alpine', 'ashen', 'hawk', 'dead', 'north', 'south', 'west', 'white', 'lion', 'wolf', 'crown'] as const;
 const crestReady = new Set<string>(); // the marks whose pictures have loaded: only those are drawn (no broken picture while one is missing)
 const CREST_FILE: Partial<Record<(typeof CRESTS)[number], string>> = { south: 'south-sun', west: 'west-sword', crescent: 'south-sand', citadel: 'west-iron' }; // renamed so no old cached picture shows
 const crestSrc = (o: (typeof CRESTS)[number]) => `${import.meta.env.BASE_URL}assets/crests/${CREST_FILE[o] ?? o}.png`;
@@ -2924,7 +2998,7 @@ function renderSetup() {
   const warn = boss ? `${bossName()}이 온다` : elite ? '정예' : goal ? `${GOALS[goal].icon} ${goalName(goal)}` : mode ? `${MODES[mode].icon} ${MODES[mode].name}` : '';
   $('setup-title').innerHTML = beforeBattle
     ? here()?.street ? `<span class="plaque">4장 · 왕도 시가전</span><small class="note">집들이 가른 세 갈래 길로 왕궁 광장까지. 연합군은 세 라인 모두로 진격하지만 바리케이드는 우리 병사만 부술 수 있다. 병종에 맞는 라인을 골라 2겹을 돌파하면 광장 진입. 라인을 더 뚫을수록 광장 수비가 빠져나온다. 감옥(우 라인) 문 앞을 3초간 지키면 포로 합류. 근위대장을 쓰러뜨리고 군기를 3초간 점령<br>${STREET.lanes.map((l) => `${l.name} ${l.title}(${l.bane} 유리)`).join(' / ')}</small>` : here()?.convoy ? '<span class="plaque">4장 · 공성 자재 호위</span><small class="note">충차 부품과 사다리 수레를 숲길 끝까지 호송. 수레는 아군이 곁에 있어야 움직이고, 양쪽 숲에서 매복이 나온다. 살아남은 수레만큼 공성전 충차 강화</small>' : here()?.coastAssault ? '<span class="plaque">4장 · 해안 관문 돌파</span><small class="note">두 방어선을 돌파하고 고지 거점을 3초간 점령</small>' : here()?.clash ? '<span class="plaque">4장 · 공성전</span><small class="note">검은왕관이 지키는 성벽을 연합군과 함께 공략. 사다리로 망루 2곳을 점령하고 충차를 호위해 성문을 부순 뒤, 기사단장을 쓰러뜨리고 군기를 3초간 점령</small>' : `<span class="plaque">${army.island}번째 섬 · ${fieldName(here()!.field!)}</span>${warn ? `<span class="isle-tag">${warn}</span>` : ''}<small class="note">${mode && !goal && !boss && !elite ? MODES[mode].note : FIELDS[here()!.field!].note}</small>`
-    : `<span class="plaque">부대</span><small class="note">평판 ${PEOPLES.map((o) => `${people(o)} ${REP.names[rankOf(army, o)]}`).join(' · ')}</small>`;
+    : `<span class="plaque">부대</span><small class="note">평판 ${routePeoples(army.route).map((o) => `${people(o)} ${REP.names[rankOf(army, o)]}`).join(' · ')}</small>`;
   $('gold').innerHTML = purse();
   $('start').hidden = !beforeBattle;
   const cap = beforeBattle ? musterFor(here()?.field ?? 'coast', army.route.chapter, army.route.row) : capsOf(army).muster, going = mustered(army).length;
@@ -4697,3 +4771,4 @@ function frame(now: number) {
 requestAnimationFrame(frame);
 // A first visit goes straight into the short tutorial battle; it can be left at any time
 if (firstVisit()) startTutorial(); else showTitle();
+

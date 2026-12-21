@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { canChoose, eventHirePrice, meet, hireBoard, hireCost, hireSlot, newArmy, slotCost, nextXp } from './army.ts';
-import { CAMPAIGN, HIRE, UNITS, rewardMul } from './data.ts';
+import { canChoose, eventHirePrice, meet, hireBoard, hirePeoples, hireCost, hireSlot, newArmy, slotCost, nextXp } from './army.ts';
+import { CAMPAIGN, HIRE, PEOPLES, UNITS, rewardMul } from './data.ts';
 import type { Place } from './route.ts';
 
 const village = (): Place => ({ type: 'village', origin: 'coast', field: null, stock: 4, lane: 0, next: [] });
@@ -56,12 +56,12 @@ test('hiring a cell sells it, takes its price and adds the soldier', () => {
 });
 
 test("the village's own people always offer the most", () => {
-  for (let seed = 1; seed < 60; seed++) for (const origin of ['coast', 'mountain', 'forest'] as const) {
+  for (let seed = 1; seed < 60; seed++) for (const origin of PEOPLES) {
     const army = newArmy(1, [], seed);
     army.gold = 45 + seed * 9;
     const v: Place = { ...village(), origin };
     const n = hireBoard(army, v).map((row) => row.filter(Boolean).length);
-    const i = ['coast', 'mountain', 'forest'].indexOf(origin);
+    const i = hirePeoples(army,v).indexOf(origin);
     for (let j = 0; j < 3; j++) if (j !== i) assert.ok(n[i] > n[j], `${origin} ${n}`);
   }
 });
@@ -208,3 +208,4 @@ test('a road meeting that offers men asks more in each later chapter', () => {
   army.gold = 30 + 2 * CAMPAIGN.hirePerChapter; assert.equal(canChoose(army, place, 0), true);
   meet(army, place, 0); assert.equal(army.gold, 0);
 });
+

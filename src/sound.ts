@@ -29,7 +29,7 @@ const MAP_TRACKS: Record<Track, string> = {
 // Feudal March is -15.4 LUFS: +0.7 dB brings it level with the other map tracks (about -14.7 LUFS).
 // Gathering of the Horde is -13.9 LUFS: -0.8 dB brings it to the same level.
 const MAP_TRACK_GAIN: Partial<Record<Track, number>> = { white: 1.4, lion: 1.08, wolf: 0.91 };
-const XBOWS = new Set(['crossbow', 'arbalest', 'repeater', 'heroXbow', 'ironRetainer', 'ironOathguard', 'ironHouseGuard','whiteXbow','whitePavise','whiteVeteranXbow']);
+const XBOWS = new Set(['crossbow', 'arbalest', 'repeater', 'heroXbow', 'ironRetainer', 'ironOathguard', 'ironHouseGuard','whiteXbow','whitePavise','whiteVeteranXbow','marshCrossbow']);
 /** The menu sounds: a plain press, a menu opening and closing, a choice made, a step back, a refusal, a tab, a thing picked. */
 export type UiSound = 'click' | 'open' | 'close' | 'ok' | 'cancel' | 'error' | 'tab' | 'item';
 const UI_SOUNDS: UiSound[] = ['click', 'open', 'close', 'ok', 'cancel', 'error', 'tab', 'item'];
@@ -423,3 +423,4 @@ export class Sound {
     }
   }
 }
+

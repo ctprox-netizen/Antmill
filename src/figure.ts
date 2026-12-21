@@ -10,7 +10,7 @@ import { makeNeckRig } from './neckRig.ts';
 const GOLD = '#e8c14a', STEEL = '#c9ced6', DARK = '#2a2830', WOOD = '#7a5532', SKIN = '#e9c7a0', BONE = '#ede6d6';
 type Helm = 'kettle' | 'great' | 'crest' | 'fur' | 'horned' | 'hood' | 'cap' | 'skull' | 'crown' | 'bare' | 'turban' | 'sallet' | 'spire';
 type Weapon = 'staff' | 'javelins' | 'swordbow' | 'spear' | 'pike' | 'axe' | 'bigaxe' | 'axes' | 'dagger' | 'daggers' | 'bow' | 'longbow' | 'crossbow' | 'sword' | 'greatsword' | 'mace' | 'scimitar' | 'scimitars' | 'warhammer' | 'drum' | 'banner' | 'halberd';
-interface Spec { crownMark?: boolean; horseMelee?: 'sword' | 'scimitar' | 'axe'; /* 궁기병: the blade slung on its back, drawn once the quiver is spent */ body: string; trim: string; helm: Helm; weapon: Weapon; shield?: 'kite' | 'round' | 'tower' | 'spiked' | 'buckler' | 'rect'; cape?: string; gold?: boolean; size: number; horse?: string; barding?: boolean; plume?: string; house?: string;
+interface Spec { billhook?: boolean; crownMark?: boolean; horseMelee?: 'sword' | 'scimitar' | 'axe'; /* 궁기병: the blade slung on its back, drawn once the quiver is spent */ body: string; trim: string; helm: Helm; weapon: Weapon; shield?: 'kite' | 'round' | 'tower' | 'spiked' | 'buckler' | 'rect'; cape?: string; gold?: boolean; size: number; horse?: string; barding?: boolean; plume?: string; house?: string;
   metal?: string; // helm and blade colour, in place of steel (the iron kingdom's blackened iron)
   sash?: string; veil?: string; // 남방: a cloth sash at the waist, a cloth across the face
   tabard?: string; plate?: boolean; // 서방: a surcoat with the kingdom's bar, plate on the shoulders
@@ -35,6 +35,30 @@ interface Spec { crownMark?: boolean; horseMelee?: 'sword' | 'scimitar' | 'axe';
 
 // coast: blue, steel helmets, spears and crossbows / mountain: red-brown, beards, axes / forest: green-purple, hoods, bows and knives
 const SPECS: Record<UnitKind, Spec> = {
+  nomadRecruit: { body:'#c8ae7a',trim:'#41666a',helm:'turban',weapon:'spear',sash:'#426a68',veil:'#d6c29b',size:0.74,gold:false,metal:'#9d947e' },
+  nomadSaber: { body:'#b79863',trim:'#41666a',helm:'turban',weapon:'scimitar',shield:'buckler',sash:'#426a68',veil:'#d6c29b',size:0.79,gold:false,metal:'#9d947e' },
+  nomadShield: { body:'#8e7550',trim:'#41666a',helm:'sallet',weapon:'scimitar',shield:'round',sash:'#426a68',veil:'#d6c29b',size:0.85,gold:false,metal:'#9d947e' },
+  nomadGuard: { body:'#82735d',trim:'#41666a',helm:'spire',weapon:'scimitar',shield:'round',plate:true,sash:'#426a68',veil:'#d6c29b',size:0.90,gold:true,metal:'#9d947e' },
+  nomadJavelin: { body:'#b79863',trim:'#41666a',helm:'turban',weapon:'javelins',throwKind:'javelin',hipBlade:true,sash:'#426a68',veil:'#d6c29b',size:0.79,gold:false,metal:'#9d947e' },
+  nomadVeteranJav: { body:'#8e7550',trim:'#41666a',helm:'turban',weapon:'javelins',throwKind:'javelin',hipBlade:true,shield:'buckler',sash:'#426a68',veil:'#d6c29b',size:0.85,gold:false,metal:'#9d947e' },
+  nomadEliteJav: { body:'#82735d',trim:'#41666a',helm:'spire',weapon:'javelins',throwKind:'javelin',hipBlade:true,shield:'round',plate:true,sash:'#426a68',veil:'#d6c29b',size:0.90,gold:true,metal:'#9d947e' },
+  nomadBow: { body:'#b79863',trim:'#41666a',helm:'turban',weapon:'bow',sash:'#426a68',veil:'#d6c29b',size:0.79,gold:false,metal:'#9d947e' },
+  nomadComposite: { body:'#8e7550',trim:'#41666a',helm:'turban',weapon:'bow',sash:'#426a68',veil:'#d6c29b',size:0.85,gold:false,metal:'#9d947e' },
+  nomadEliteBow: { body:'#82735d',trim:'#41666a',helm:'spire',weapon:'bow',plate:true,sash:'#426a68',veil:'#d6c29b',size:0.90,gold:true,metal:'#9d947e' },
+  nomadTwin: { body:'#8e7550',trim:'#41666a',helm:'turban',weapon:'scimitars',sash:'#426a68',veil:'#d6c29b',size:0.85,gold:false,metal:'#9d947e' },
+  nomadHorseBow: { body:'#8e7550',trim:'#41666a',helm:'turban',weapon:'bow',horse:'#9b7956',horseMelee:'scimitar',light:true,sash:'#426a68',veil:'#d6c29b',size:0.85,gold:false,metal:'#9d947e' },
+  marshRecruit: { body:'#969168',trim:'#514a35',helm:'cap',weapon:'spear',size:0.74,gold:false,metal:'#8a9080' },
+  marshBill: { body:'#7b805f',trim:'#514a35',helm:'kettle',weapon:'halberd',billhook:true,size:0.79,gold:false,metal:'#8a9080' },
+  marshGlaive: { body:'#687151',trim:'#514a35',helm:'sallet',weapon:'halberd',billhook:true,tabard:'#77805a',size:0.85,gold:false,metal:'#8a9080' },
+  marshReaper: { body:'#555f43',trim:'#514a35',helm:'sallet',weapon:'halberd',billhook:true,plate:true,tabard:'#77805a',size:0.90,gold:true,metal:'#8a9080' },
+  marshPike: { body:'#687151',trim:'#514a35',helm:'kettle',weapon:'pike',tabard:'#77805a',size:0.85,gold:false,metal:'#8a9080' },
+  marshMace: { body:'#7b805f',trim:'#514a35',helm:'kettle',weapon:'mace',shield:'rect',size:0.79,gold:false,metal:'#8a9080' },
+  marshVeteranMace: { body:'#687151',trim:'#514a35',helm:'sallet',weapon:'mace',shield:'rect',tabard:'#77805a',size:0.85,gold:false,metal:'#8a9080' },
+  marshGuard: { body:'#555f43',trim:'#514a35',helm:'sallet',weapon:'mace',shield:'rect',plate:true,tabard:'#77805a',size:0.90,gold:true,metal:'#8a9080' },
+  marshSpearShield: { body:'#687151',trim:'#514a35',helm:'kettle',weapon:'spear',shield:'rect',tabard:'#77805a',size:0.85,gold:false,metal:'#8a9080' },
+  marshSling: { body:'#7b805f',trim:'#514a35',helm:'cap',weapon:'javelins',throwKind:'stone',size:0.79,gold:false,metal:'#8a9080' },
+  marshVeteranSling: { body:'#687151',trim:'#514a35',helm:'kettle',weapon:'javelins',throwKind:'stone',tabard:'#77805a',size:0.85,gold:false,metal:'#8a9080' },
+  marshCrossbow: { body:'#687151',trim:'#514a35',helm:'cap',weapon:'crossbow',tabard:'#77805a',size:0.85,gold:false,metal:'#8a9080' },
   // Black Crown: separate procedural figures, blackened plate, charcoal cloth and muted brass insignia.
   crownShield: { body:'#35383c', trim:'#22242a', helm:'kettle', weapon:'sword', shield:'tower', cape:'#302f37', size:.80, metal:'#5c6168', plate:true, crownMark:true },
   crownPike: { body:'#44454a', trim:'#282730', helm:'sallet', weapon:'pike', cape:'#302f37', size:.84, metal:'#777b80', plate:true, crownMark:true },
@@ -211,7 +235,7 @@ const SPECS: Record<UnitKind, Spec> = {
   ashenOathKnight: { body:'#b0b5bc',trim:'#2d4466',helm:'crest',weapon:'halberd',cape:'#2d4466',size:.95,ashen:true,poleaxe:true,plate:true,gold:true,plume:'#c9ced6' },
   ironMarshal: { body: '#2a2c32', trim: '#b8902e', helm: 'crown', weapon: 'mace', shield: 'rect', cape: '#7a1414', gold: true, size: 1.08, metal: '#2a2c32', tabard: '#7a1e1a', plate: true },
 };
-for (const k of Object.keys(SPECS) as UnitKind[]) if (UNITS[k].ammo !== undefined) SPECS[k].throwKind = k==='axethrower'?'axe':k==='slinger'||k==='stoneSlinger'?'stone':'javelin';
+for (const k of Object.keys(SPECS) as UnitKind[]) if (UNITS[k].ammo !== undefined) SPECS[k].throwKind ??= k==='axethrower'?'axe':k==='slinger'||k==='stoneSlinger'?'stone':'javelin';
 /** 설정 · 타격 표시: whether a struck figure glows red for a moment. */
 
 // 장수: every hero is its own person, drawn on its kind's body with its own weapon, head and trappings
@@ -778,6 +802,12 @@ function build(s: Spec) {
     }
     case 'halberd': {
       const holder = gripWeapon ?? handR;
+      if (s.billhook) {
+        shaft(holder, 1.85);
+        const edge = new THREE.Shape(); edge.moveTo(-.045,0); edge.lineTo(-.055,.41); edge.quadraticCurveTo(.20,.50,.24,.28); edge.quadraticCurveTo(.13,.37,.09,.19); edge.lineTo(.16,.04); edge.closePath();
+        shape(holder,new THREE.ExtrudeGeometry(edge,{depth:.035,bevelEnabled:false}),blade,0,1.25,-.018);
+        shape(holder,new THREE.BoxGeometry(.08,.25,.075),blade,0,1.28); break;
+      }
       if (s.poleaxe) { // a knight's poleaxe: shorter, a broad axe blade, a hammer at the back, a short spike and steel langets
         shaft(holder, 1.6);
         shape(holder, new THREE.ConeGeometry(.045, .18, 4), blade, 0, 1.4);
@@ -2648,4 +2678,5 @@ export class Figure {
     w.visible = this.thrown <= 0;
   }
 }
+
 
