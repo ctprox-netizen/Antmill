@@ -532,3 +532,4 @@ The formation is set with a 진형 button beside 전체 in the battle cards, for
 - 0.209.0: 도감 상단 문구를 병종별 한 줄 이야기(src/lore.ts)로 교체. 없는 병종은 기존 요약.
 - 0.209.0: 지도 화면 지휘 책상 배치(desk/map-bar/map-corner/map-piece 그림), 장 제목은 위 띠로.
 - 0.209.0: 지도 칸 설명 2단(마우스 요약/클릭 상세), ESC 지도 메뉴, 마을 부족판 zv-people2.
+- 0.209.1: 부대 관리 버튼 글꼴 고딕 굵게.
