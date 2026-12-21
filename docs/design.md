@@ -520,3 +520,7 @@ The formation is set with a 진형 button beside 전체 in the battle cards, for
   · 1장 시작도 revealPeoples(1, null, …) 세 칸 모두 추첨. chapter4Clash 테스트의 낡은 'mountain' 기대값을 route 민족 포함 검사로 수정
   · PC .hb 확대 규칙에서 legion 제외, 충차 막대는 crewMax(ramCrew+extraCrew+strong) 기준
   · 충차 병사 crewSlot 고정 + 자리로 걸어서 이동(순간이동·자리 섞임 제거)
+  · 원거리 피해 표시 지연: view.holdForBolt가 날아가는 bolt에 hit/fall 이벤트를 보관했다 착탄 시 재생, 체력바는 u.hp+비행 중 피해(inFlight)로 표시. 시뮬레이션 수치·타이밍은 그대로
+  · 4장 공성: 연합 사수는 사거리 안 성벽 위 적 사격, 근접은 성문 ±5 집결(siegeAim wide). playMarch HOLD 2.2/CAM 12.5, 확대 1.08. siegeField(): 공성 전장 장식(화살 인스턴스·그을림·사다리·방패·수레·섶단·진영 천막·모닥불·깃발·연기), 충돌 없음
+  · 우호 부족 혜택 제거(ALLY_ROW·slotOpen·hireCost·home 행): 고정 민족 선택만 남김
+  · village-wetland/nomad 아이콘: 표식 제거·여백 크롭·192px로 다른 마을과 통일

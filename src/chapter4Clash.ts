@@ -242,11 +242,11 @@ function draw(c: ClashBattle, entries: Tile[], aim: number) {
 }
 
 /** Where a coalition man heads: the foot of the wall, somewhere along it; once the gate is down, through it for the yard. */
-function siegeAim(c: ClashBattle): P {
+function siegeAim(c: ClashBattle, wide = true): P {
   const b = c.battle, m = c.map;
   if (b.clash!.breached) return onRidge(m, m.wallAt + 3 + b.rand() * (m.length - m.wallAt - 7), (b.rand() - 0.5) * 8);
   for (let k = 0; k < 8; k++) {
-    const p = onRidge(m, m.wallAt - BAND - 1.5 - b.rand() * 3.5, (b.rand() - 0.5) * 22), t = tileAt(b, p.x, p.z);
+    const p = onRidge(m, m.wallAt - BAND - 1.5 - b.rand() * 3.5, (b.rand() - 0.5) * (wide ? 22 : 10)), t = tileAt(b, p.x, p.z); // blades by the gate and its rams, shooters all along
     if (t && !t.wall && !t.rampart && !t.ladder) return p;
   }
   return onRidge(m, m.wallAt - 4);
@@ -265,7 +265,7 @@ function arrive(c: ClashBattle, at: Tile, walk = true, kind?: UnitKind) {
   const k = Math.sign(across(u)) || 1;
   u.facing = Math.atan2(U.x, U.z); // facing up the ridge, toward the wall
   u.legion = true; u.armyId = -2; u.squad = LEGION_SQUAD; u.post = null;
-  u.roam = { ...siegeAim(c), sight: CLASH.sight };
+  u.roam = { ...siegeAim(c, !!UNITS[kind].ranged), sight: CLASH.sight };
   if (walk) { // from out in the mist: back past the camp's end, or straight out from its own side's edge
     const out = at === c.map.camp ? { x: -U.x, z: -U.z } : { x: k * N.x, z: k * N.z };
     const l = Math.hypot(out.x, out.z) || 1, d = CLASH.mistWalk;
@@ -378,12 +378,16 @@ function legionStep(c: ClashBattle, dt: number) {
   for (const u of b.units) if (u.legion && living(u) && u.tile.rampart) { u.hp -= u.maxHp * CLASH.legionWallDrain * dt; if (u.hp <= 0) { u.hp = 0; u.fallen = true; } }
   const men = b.units.filter((u) => u.legion && living(u) && u.rising <= 0 && u.crew === undefined);
   const gateMen = new Set([c.commander, ...c.guards]);
-  const foes = b.units.filter((o) => o.side === 'enemy' && living(o) && o.rising <= 0 && !o.tile.rampart && !(gateMen.has(o) && !st.out));
+  const all = b.units.filter((o) => o.side === 'enemy' && living(o) && o.rising <= 0 && !(gateMen.has(o) && !st.out));
+  const foes = all.filter((o) => !o.tile.rampart);
   for (const u of men) {
-    if (u.target && living(u.target) && dist(u, u.target) <= CLASH.sight * 1.3 && !u.target.tile.rampart) continue;
+    // a shooter at the wall's foot looses at the men on it (a blade can only wait for the gate)
+    const shot = UNITS[u.kind].ranged ? (UNITS[u.kind].range ?? 6) : 0;
+    if (u.target && living(u.target) && dist(u, u.target) <= CLASH.sight * 1.3 && (!u.target.tile.rampart || dist(u, u.target) <= shot)) continue;
     u.target = null;
     let n: Unit | null = null;
     for (const o of foes) if (dist(u, o) <= BATTLE.aggro && (!n || dist(u, o) < dist(u, n))) n = o;
+    if (!n && shot) for (const o of all) if (o.tile.rampart && dist(u, o) <= shot && (!n || dist(u, o) < dist(u, n))) n = o;
     if (n) { u.target = n; u.march = u.amove = false; }
   }
   if (b.t < c.think) return;

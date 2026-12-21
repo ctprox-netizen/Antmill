@@ -14,7 +14,7 @@ import {
   rollStart, settle, capsOf, canChoose, makeCamp, meet, rankOf, repOf, type Army, type Hero, armyCap, choose, fits, hireCost, price, priceFor, wares, EVENT_HIRE, eventHirePrice,
   SQUADS, squadOf, heroSquadOf, prisonerPromotions, prisonerSteps, promotePrisoner, nextSquad, nextHeroSquad, offeredFace, mustered, type Soldier, dismissSoldier, buyEquipment, equipEquipment, unequipEquipment,
   hireBoard, hireSlot, slotBlock, slotCost, slotOpen, enableDeveloperArmy, restoreDeveloperGold, goldText, developerChapter,
-  startPerk, ALLY_ROW, fillDeveloperXp, developerAdd, developerRemove,
+  startPerk, fillDeveloperXp, developerAdd, developerRemove,
   type Face,
   hirePeoples
 } from './army.ts';
@@ -1650,7 +1650,7 @@ function choosePerk(all = false): Promise<RunPerk | null> {
     overlay.append(dialog); document.body.append(overlay);
   });
 }
-/** 우호 부족: at the end of 1장 and 2장, the people the next chapter's villages favour (its row the fullest, always open, cheaper). */
+/** 우호 부족: at the end of 1장 and 2장, the one people sure to recruit in the next chapter (the other two are drawn). */
 function chooseAlly(chapter: number): Promise<Origin> {
   return new Promise((resolve) => {
     const overlay = el('div', { className: 'game-confirm-overlay run-perk-pick ally-pick' });
@@ -1672,7 +1672,7 @@ function chooseAlly(chapter: number): Promise<Origin> {
       return c;
     });
     dialog.append(confirmCrest('star', '✦'), el('small', { className: 'game-confirm-kicker' }, `${chapter - 1}장 돌파`),
-      el('h2', {}, '앞으로 함께할 부족'), el('p', {}, `${chapter}장 동안 고른 부족이 모든 마을에서 병사를 가장 많이(최소 ${ALLY_ROW}명) 내주고, 그 줄은 항상 열려 있으며 고용비도 싸집니다.`),
+      el('h2', {}, '앞으로 함께할 부족'), el('p', {}, `고른 부족은 ${chapter}장에도 병사를 내줍니다. 나머지 두 민족은 무작위로 정해집니다.`),
       el('div', { className: 'run-perk-cards ally-cards' }, ...cards),
       el('div', { className: 'game-confirm-actions' }, go));
     overlay.append(dialog); document.body.append(overlay);
@@ -2166,7 +2166,7 @@ function showVillage(v: Place) {
     // the people's own column: its mark, its name, how it regards the army; nothing else
     const head = el('div', { className: `hire-people origin-${origin}` + (isHouse(origin) ? ' origin-noble' : '') + (origin === v.origin ? ' home' : '') },
       crest(origin),
-      el('b', {}, ORIGINS[origin].name), el('small', {}, isHouse(origin) ? '귀한 손님' : REP.names[rankOf(army, origin)] + (origin === army.ally ? ' · 우호 부족' : '')));
+      el('b', {}, ORIGINS[origin].name), el('small', {}, isHouse(origin) ? '귀한 손님' : REP.names[rankOf(army, origin)]));
     const cells = board[ri].map((slot, ci) => {
       if (!slot) return el('div', { className: 'hire-cell empty' });
       const block = slotBlock(army, slot, ci), u = UNITS[slot.kind];
