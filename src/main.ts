@@ -140,7 +140,7 @@ let codexDetailClose: (() => void) | null = null;
 $('loading').hidden = true;
 addEventListener('resize', () => view.resize());
 view.resize();
-if (import.meta.env.DEV) Object.assign(window, { game: { get battle() { return battle; }, get army() { return army; }, view, step, order, stop: (p: Place) => showStop(p), map: () => showMap(), village: (p: Place) => showVillage(p), spoils: () => showSpoils(), promote: (s: Soldier) => openPromotion(s), shop: (p: Place) => openEquipmentShop(p), finish: (w: boolean) => finish(w), nextChapter: () => enterNextChapter(), sfx, fakeLock: (on: boolean) => { fakeLock = on; document.dispatchEvent(new Event('pointerlockchange')); } } });
+if (import.meta.env.DEV) Object.assign(window, { game: { get battle() { return battle; }, get army() { return army; }, view, step, order, stop: (p: Place) => showStop(p), map: () => showMap(), village: (p: Place) => showVillage(p), spoils: () => showSpoils(), promote: (s: Soldier) => openPromotion(s), shop: (p: Place) => openEquipmentShop(p), finish: (w: boolean) => finish(w), nextChapter: () => enterNextChapter(), sfx, toast: (t: string) => toast(t), fakeLock: (on: boolean) => { fakeLock = on; document.dispatchEvent(new Event('pointerlockchange')); } } });
 
 let briefingBattle: Battle | null = null;
 let briefingTimer = 0;
@@ -3717,7 +3717,15 @@ function toast(text: string) {
   const notice = $('toast');
   notice.textContent = text;
   notice.classList.toggle('battle-toast', fighting);
+  notice.style.removeProperty('top'); notice.style.removeProperty('bottom');
   notice.hidden = false;
+  // a battle notice never sits on the 다음 적 countdown or the banners above it: if it would, it moves just under them
+  if (fighting) {
+    const n = notice.getBoundingClientRect();
+    const low = [...document.querySelectorAll<HTMLElement>('.wave-countdown, #isle, #boss-bar')].filter((e) => !e.hidden && e.getClientRects().length > 0)
+      .map((e) => e.getBoundingClientRect()).filter((r) => r.height > 0 && r.bottom > n.top && r.top < n.bottom).reduce((m, r) => Math.max(m, r.bottom), 0);
+    if (low > 0) { notice.style.setProperty('top', `${Math.round(low + 6)}px`, 'important'); notice.style.setProperty('bottom', 'auto', 'important'); }
+  }
   clearTimeout(toastTimer);
   toastTimer = window.setTimeout(() => {
     notice.hidden = true;
