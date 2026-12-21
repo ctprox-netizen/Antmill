@@ -2,6 +2,10 @@
 export interface PatchNote { v: string; d: string; items: string[] } // d: the day it shipped (KST, YYYY-MM-DD): the notes are tabbed by day
 
 export const PATCH_NOTES: PatchNote[] = [
+  { v: '0.206.1', d: '2026-12-21', items: [
+    '스토리 그림 넘김을 0.7초 디졸브로 변경하고 확대 폭을 3%로 축소. 장면 설명은 전환 후 부드럽게 표시.',
+    '스토리 종료 시 암전 후 다음 화면으로 전환. 동작 줄이기 설정 및 연속 클릭 방지 적용.',
+  ] },
   { v: '0.206.0', d: '2026-12-21', items: [
     '스토리 그림 넘김 연출을 반투명 회전에서 스케치북처럼 위로 넘기는 방식으로 변경.',
     '전투 알림("망자 출현" 등)이 다음 적 카운트다운 막대와 겹치던 문제 수정.',

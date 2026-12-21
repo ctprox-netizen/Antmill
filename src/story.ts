@@ -78,23 +78,44 @@ export function playStory(realm: Realm | 'crown' | 'clash'): Promise<void> {
     };
     const onResize = () => fitText();
     addEventListener('resize', onResize);
-    const end = () => { removeEventListener('resize', onResize); document.removeEventListener('keydown', key, true); root.remove(); resolve(); };
+    const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const dissolveMs = reducedMotion ? 150 : 700;
+    const blackoutMs = reducedMotion ? 100 : 450;
+    let ending = false;
+    let transitionUntil = 0;
+    const end = () => {
+      if (ending) return;
+      ending = true;
+      removeEventListener('resize', onResize);
+      document.removeEventListener('keydown', key, true);
+      const curtain = document.createElement('div');
+      curtain.className = 'story-curtain';
+      curtain.setAttribute('aria-hidden', 'true');
+      document.body.append(curtain);
+      void curtain.offsetWidth;
+      curtain.classList.add('black');
+      window.setTimeout(() => {
+        root.remove();
+        resolve(); // mount the destination beneath the fully black curtain
+        requestAnimationFrame(() => requestAnimationFrame(() => {
+          curtain.classList.remove('black');
+          window.setTimeout(() => curtain.remove(), blackoutMs + 50);
+        }));
+      }, blackoutMs);
+    };
     const next = () => {
+      if (ending || performance.now() < transitionUntil) return;
       if (++i >= scenes.length) return end();
       const s = scenes[i];
-      if (i > 0) { // a page turned like a sketchbook's: the last picture, opaque, lifts from the bottom and flips up over the binding at the top
-        const leaf = document.createElement('div'); leaf.className = 'story-leaf';
-        const front = pic.cloneNode() as HTMLDivElement;
-        front.className = 'story-pic story-leaf-front';
-        front.style.transform = getComputedStyle(pic).transform;
-        const shade = document.createElement('i'); shade.className = 'story-leaf-shade';
-        const back = document.createElement('div'); back.className = 'story-leaf-back';
-        leaf.append(front, shade, back);
-        const under = document.createElement('i'); under.className = 'story-under-shade'; // the next page lies in the lifting page's shadow
-        pic.after(under, leaf);
-        const done = () => { leaf.remove(); under.remove(); };
-        leaf.addEventListener('animationend', (e) => { if (e.target === leaf) done(); });
-        setTimeout(done, 1400);
+      if (i > 0) {
+        // Keep the outgoing painting opaque at its current scale; dissolve it over the new painting.
+        const old = pic.cloneNode() as HTMLDivElement;
+        old.className = 'story-pic story-dissolve';
+        old.style.transform = getComputedStyle(pic).transform;
+        pic.after(old);
+        old.addEventListener('animationend', () => old.remove(), { once: true });
+        window.setTimeout(() => old.remove(), dissolveMs + 50);
+        transitionUntil = performance.now() + dissolveMs;
         text.classList.remove('fresh'); void text.offsetWidth; text.classList.add('fresh');
       }
       pic.style.backgroundImage = `url("${base}assets/story/${s.img}")`;
@@ -104,7 +125,7 @@ export function playStory(realm: Realm | 'crown' | 'clash'): Promise<void> {
     };
     const key = (e: KeyboardEvent) => {
       if (e.key === 'Escape') { e.preventDefault(); e.stopImmediatePropagation(); end(); }
-      else if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); e.stopPropagation(); next(); }
+      else if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); e.stopPropagation(); if (!e.repeat) next(); }
     };
     root.addEventListener('click', (e) => { if (e.target !== skip) next(); }); // click, not pointerdown: the last one must not fall through to the map under it
     skip.onclick = end;
