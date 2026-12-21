@@ -1532,7 +1532,7 @@ const perHead = (b: Battle, side: Unit['side'], kind: (k: UnitKind) => boolean, 
 const SHIELDED = (k: UnitKind) => UNITS[k].shield !== undefined;
 const SPEARS = (k: UnitKind) => !!UNITS[k].antiCharge;
 
-const XBOWS = new Set<UnitKind>(['crossbow', 'arbalest', 'repeater', 'paviseGuard', 'heroXbow']);
+const XBOWS = new Set<UnitKind>(['crossbow', 'arbalest', 'repeater', 'paviseGuard', 'heroXbow', 'marshCrossbow']);
 const rangeOf = (u: Unit) => UNITS[u.kind].range + (u.relicRange ?? 0) + (u.star && u.kind === 'swordbow' ? 1 : 0) + (has(u, 'longHaft') ? 0.4 : 0) + (has(u, 'farShot') ? 1.5 : 0) + (u.farBonus ?? 0) + (u.hk === 'rowena' ? pv(u, HF.rowena.range) : 0) + (u.hb?.range ?? 0);
 const foesNear = (b: Battle, u: Unit, r: number) => b.units.filter((o) => alive(o) && o.side !== u.side && o.rising <= 0 && d2(u, o) <= r);
 
@@ -3095,7 +3095,7 @@ export function defOf(o: Unit) {
   return (UNITS[o.kind].def ?? 0) + (o.gearDef ?? 0) + (o.star ? MASTERY.def : 0) + (o.hDef ?? 0) + (o.hb?.def ?? 0);
 }
 
-const DRAW_BOW_KINDS = new Set<UnitKind>(['hunter','longbow','marksman','swordbow','horseArcher','heroBow','archerSkel','bowSkel','wraithArcher']);
+const DRAW_BOW_KINDS = new Set<UnitKind>(['hunter','longbow','marksman','swordbow','horseArcher','heroBow','archerSkel','bowSkel','wraithArcher','nomadBow','nomadComposite','nomadEliteBow','nomadHorseBow']);
 const BOW_DRAW_SECONDS = .6;
 function strike(b: Battle, u: Unit, o: Unit) {
   u.facing = Math.atan2(o.x - u.x, o.z - u.z);

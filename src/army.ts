@@ -507,7 +507,7 @@ function draw(army: Army, tier: RelicTier, not: RelicId[] = []): RelicId | null 
   return null;
 }
 
-const XBOW = new Set<UnitKind>(['crossbow', 'arbalest', 'repeater']);
+const XBOW = new Set<UnitKind>(['crossbow', 'arbalest', 'repeater', 'marshCrossbow']);
 /** Does this relic suit the army's soldiers? (a fit of null suits nobody in particular) */
 export function fits(army: Army, r: RelicId): boolean {
   const n = (f: (k: UnitKind) => boolean) => army.soldiers.filter((s) => f(s.kind)).length;

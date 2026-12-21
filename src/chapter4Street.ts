@@ -264,7 +264,7 @@ function freePrison(c: StreetBattle) {
   st.freed = true;
   const pm = toWorld(c.map.prison);
   for (let i = 0; i < STREET.prisoners; i++) {
-    const kind = kinds[i % kinds.length] ?? 'swordsman';
+    const kind = kinds[Math.floor(b.rand() * kinds.length)] ?? 'swordsman';
     const a = i * 2.4, r = 0.3 + 0.25 * Math.sqrt(i);
     const u = addUnitAt(b, 'ally', kind, st.x + Math.cos(a) * r, st.z + Math.sin(a) * r, 1);
     u.tier = UNITS[kind].tier ?? 1; u.prisoner = true; u.squad = PRISON_SQUAD; u.form = 'square'; u.post = null;
@@ -348,3 +348,4 @@ export function stepStreetBattle(c: StreetBattle, dt: number) {
 export function freedSoldiers(c: StreetBattle, nextId: () => number): Soldier[] {
   return c.freed.filter(living).map((u) => ({ id: nextId(), kind: u.kind, tier: UNITS[u.kind].tier ?? 1, xp: 0, squad: 1 }));
 }
+

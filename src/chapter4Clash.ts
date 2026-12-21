@@ -175,15 +175,18 @@ export function clashHost() {
 /** The coalition's people: the one of the three the army stands best with; with none ahead, any of those level at the top. */
 export function legionPeople(army: Army, rand: () => number): Origin {
   const top = Math.max(...PEOPLES.map((o) => repOf(army, o))), best = PEOPLES.filter((o) => repOf(army, o) === top);
-  const active = best.filter(o => routePeoples(army.route).includes(o)), pool = active.length ? active : best;
-  return pool[Math.floor(rand() * pool.length)] ?? 'coast';
+  const cultures = routePeoples(army.route), active = best.filter(o => cultures.includes(o)), pool = active.length ? active : best;
+  // The first culture on chapter 4's route is the honored ally chosen at chapter transition.
+  return (army.route.chapter === 4 ? cultures.find(o => pool.includes(o)) ?? pool[0] : pool[Math.floor(rand() * pool.length)]) ?? 'coast';
 }
 /** What that people sends: its 2티어 foot most of all, its 3티어 now and then; few shooters (no 3티어 ones), and no riders
  *  (they would outrun the line). */
 export function legionKindsOf(o: Origin): UnitKind[] {
   const of = (t: number, ranged: boolean) => (Object.keys(UNITS) as UnitKind[]).filter((k) => UNITS[k].origin === o && (UNITS[k].tier ?? 1) === t && !UNITS[k].mounted && !!UNITS[k].ranged === ranged);
   const melee = of(2, false);
-  return melee.length ? [...melee, ...melee, ...melee, ...of(2, true), ...of(3, false)] : [...CLASH.legionKinds];
+  // Equal category shares regardless of the number of branches in a culture's tree.
+  const weighted = (pool: UnitKind[], weight: number) => pool.flatMap(k => Array<UnitKind>(Math.round(12 * weight / pool.length)).fill(k));
+  return melee.length ? [...weighted(melee, 6), ...weighted(of(2, true), 1), ...weighted(of(3, false), 2)] : [...CLASH.legionKinds];
 }
 
 export function startClashBattle(army: Army, seed = 431): ClashBattle {

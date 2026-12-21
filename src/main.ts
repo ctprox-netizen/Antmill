@@ -105,7 +105,8 @@ const el = <K extends keyof HTMLElementTagNameMap>(tag: K, props: Record<string,
   return e;
 };
 
-let runSeed = Date.now() % 100000;
+const newRunSeed = () => Math.floor(Math.random() * 524288); // independent from clock; bounded to keep legacy terrain seed arithmetic precise
+let runSeed = newRunSeed();
 let army: Army;
 // The PIN unlocks only this session; campaign identity is fixed in each separate save.
 let developerUnlocked = false;
@@ -1554,7 +1555,7 @@ let pendingStartCol = -1;
 let pendingStartRow = 0;
 function startNewMap() {
   fighting = false;
-  runSeed = Date.now() % 100000;
+  runSeed = newRunSeed();
   army = newArmy(1, [], runSeed);
   if (developerUnlocked) enableDeveloperArmy(army);
   // The commander and recruits are deliberately not chosen until a landing site is selected.
