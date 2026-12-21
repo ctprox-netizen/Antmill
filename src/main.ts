@@ -14,7 +14,7 @@ import {
   rollStart, settle, capsOf, canChoose, makeCamp, meet, rankOf, repOf, type Army, type Hero, armyCap, choose, fits, hireCost, price, priceFor, wares, EVENT_HIRE, eventHirePrice,
   SQUADS, squadOf, heroSquadOf, prisonerPromotions, prisonerSteps, promotePrisoner, nextSquad, nextHeroSquad, offeredFace, mustered, type Soldier, dismissSoldier, buyEquipment, equipEquipment, unequipEquipment,
   hireBoard, hireSlot, slotBlock, slotCost, slotOpen, enableDeveloperArmy, restoreDeveloperGold, goldText, developerChapter,
-  startPerk, fillDeveloperXp, developerAdd, developerRemove,
+  startPerk, ALLY_ROW, fillDeveloperXp, developerAdd, developerRemove,
   type Face,
   hirePeoples
 } from './army.ts';
@@ -283,7 +283,10 @@ const nextChapterDue = () => finished(army.route) && !!here()?.cleared && army.r
 /** Past a chapter's general: the next chapter's map, and a word on where the army has come to. */
 async function enterNextChapter() {
   if (army.route.chapter === 1 && !army.developerMode) earnPerk(localStorage); // 특전: the next run started may choose one
-  nextChapter(army);
+  const nextCh = army.route.chapter + 1;
+  army.ally = nextCh <= 3 ? await chooseAlly(nextCh) : undefined; // 2장·3장 each begin with a people chosen to march with; 4장 goes by the real 평판
+  nextChapter(army, army.ally);
+  if (army.ally) await revealPeoples(nextCh, army.ally, routePeoples(army.route).filter((o) => o !== army.ally));
   keep('map');
   holdRibbon = true;
   const realm = realmOf(army.route), d = REALMS[realm];
@@ -774,7 +777,7 @@ $('share-copy').onclick = async () => {
   } catch { /* cancelled */ }
 };
 $('share-close').onclick = () => show('title');
-$('title-history').onclick = () => { show('run-history'); showRunHistory($('run-history-body'), localStorage); };
+$('title-history').onclick = () => { show('run-history'); showRunHistory($('run-history-body'), localStorage, (k) => portrait(k as UnitKind, UNITS[k as UnitKind]?.tier ?? 1, UNITS[k as UnitKind]?.mounted ? 2.4 : 3.0, 0, 96)); };
 $('run-history-close').onclick = () => showTitle();
 $('title-codex').onclick = () => { show('codex'); codexFold = true; renderCodex(); warmCodex(); };
 /** Every picture the codex shows is drawn the first time it is needed (a model built and rendered for each card), so
@@ -1431,15 +1434,21 @@ function stage(into: string, p: Pick | null, extra: Node[] = []) {
 /** A chip with a name; a click opens its note in a small bubble under the row (기질, 흉터, 부상, 특수 기술). */
 function tipChip(cls: string, name: string, note: string) {
   const c = el('button', { type: 'button', className: `trait ${cls}`, ariaLabel: `${name}: ${note}` }, name);
+  const shown = () => [...(c.parentElement?.querySelectorAll<HTMLElement>('.trait-tip') ?? [])].some((n) => n.dataset.of === name);
+  const hide = () => document.querySelectorAll('.traits .trait-tip').forEach((n) => n.remove());
+  const show = (sound: boolean) => { // the bubble spans the chips' row (never past the panel); its tail points at the chip
+    hide();
+    const tip = el('span', { className: 'trait-tip', role: 'tooltip' }, note);
+    tip.style.setProperty('--tail', `${c.offsetLeft + Math.min(c.offsetWidth / 2, 18) - 6}px`);
+    c.parentElement!.append(tip); tip.dataset.of = name; if (sound) sfx.ui('tab');
+  };
+  // 0.199: a mouse shows the note while it rests on the chip and takes it away when it leaves; a tap still opens and closes it
+  c.addEventListener('pointerenter', (e) => { if (e.pointerType === 'mouse') show(false); });
+  c.addEventListener('pointerleave', (e) => { if (e.pointerType === 'mouse' && shown()) hide(); });
   c.onclick = (e: Event) => {
     e.stopPropagation();
-    const open = [...c.parentElement!.querySelectorAll<HTMLElement>('.trait-tip')].some((n) => n.dataset.of === name);
-    document.querySelectorAll('.traits .trait-tip').forEach((n) => n.remove());
-    if (!open) { // the bubble spans the chips' row (never past the panel); its tail points at the chip
-      const tip = el('span', { className: 'trait-tip', role: 'tooltip' }, note);
-      tip.style.setProperty('--tail', `${c.offsetLeft + Math.min(c.offsetWidth / 2, 18) - 6}px`);
-      c.parentElement!.append(tip); tip.dataset.of = name; sfx.ui('tab');
-    }
+    if ((e as PointerEvent).pointerType === 'mouse') return; // the hover already shows it
+    if (shown()) hide(); else show(true);
   };
   return c;
 }
@@ -1638,6 +1647,69 @@ function choosePerk(all = false): Promise<RunPerk | null> {
       el('div', { className: `run-perk-cards${all ? ' all' : ''}` }, ...cards),
       el('div', { className: 'game-confirm-actions' }, el('button', { type: 'button', className: 'game-confirm-cancel', onclick: () => done(null) }, '특전 없이 출발'), go));
     overlay.append(dialog); document.body.append(overlay);
+  });
+}
+/** 우호 부족: at the end of 1장 and 2장, the people the next chapter's villages favour (its row the fullest, always open, cheaper). */
+function chooseAlly(chapter: number): Promise<Origin> {
+  return new Promise((resolve) => {
+    const overlay = el('div', { className: 'game-confirm-overlay run-perk-pick ally-pick' });
+    const dialog = el('section', { className: 'game-confirm-dialog run-perk-dialog ally-dialog', role: 'dialog', ariaModal: 'true', ariaLabel: '우호 부족 선택' });
+    let chosen: Origin | null = null;
+    const go = el('button', { type: 'button', className: 'primary game-confirm-accept', disabled: true, onclick: () => { if (!chosen) return; overlay.remove(); sfx.ui('ok'); toast(`${ORIGINS[chosen].name} · ${chapter}장 우호 부족`); resolve(chosen); } }, '함께 가기');
+    const line = (o: Origin) => { const k = ORIGINS[o].recruit; return [k, ...(PROMOTIONS[k] ?? [])].map((x) => UNITS[x].name).join(' · '); };
+    const cards = routePeoples(army.route).map((o) => {
+      const k = ORIGINS[o].recruit;
+      const c = el('button', { type: 'button', className: `run-perk-card ally-card ${o}`, 'aria-pressed': 'false', onclick: () => {
+        chosen = o; go.disabled = false; sfx.ui('tab');
+        for (const x of cards) x.setAttribute('aria-pressed', String(x === c));
+      } },
+        el('img', { className: 'run-perk-art ally-fig', src: portrait(k, UNITS[k].tier ?? 1, UNITS[k].mounted ? 2.4 : 3.0, 0, 256), alt: '' }),
+        el('strong', {}, ORIGINS[o].name),
+        el('small', { className: 'ally-rep' }, `평판 ${REP.names[rankOf(army, o)]}`),
+        el('small', {}, ORIGINS[o].blurb),
+        el('small', { className: 'ally-line' }, line(o)));
+      return c;
+    });
+    dialog.append(confirmCrest('star', '✦'), el('small', { className: 'game-confirm-kicker' }, `${chapter - 1}장 돌파`),
+      el('h2', {}, '앞으로 함께할 부족'), el('p', {}, `${chapter}장 동안 고른 부족이 모든 마을에서 병사를 가장 많이(최소 ${ALLY_ROW}명) 내주고, 그 줄은 항상 열려 있으며 고용비도 싸집니다.`),
+      el('div', { className: 'run-perk-cards ally-cards' }, ...cards),
+      el('div', { className: 'game-confirm-actions' }, go));
+    overlay.append(dialog); document.body.append(overlay);
+  });
+}
+/** The chosen people is set; the other two of the new chapter spin through the rest and land on the drawn ones. */
+function revealPeoples(chapter: number, ally: Origin, drawn: Origin[]): Promise<void> {
+  return new Promise((resolve) => {
+    const face = (o: Origin) => { const k = ORIGINS[o].recruit; return portrait(k, UNITS[k].tier ?? 1, UNITS[k].mounted ? 2.4 : 3.0, 0, 256); };
+    const pics = Object.fromEntries(PEOPLES.map((o) => [o, face(o)])) as Record<Origin, string>;
+    const overlay = el('div', { className: 'game-confirm-overlay run-perk-pick ally-pick ally-reveal' });
+    const go = el('button', { type: 'button', className: 'primary game-confirm-accept', disabled: true, onclick: () => { overlay.remove(); sfx.ui('ok'); resolve(); } }, '출항');
+    const slot = (o: Origin, fixed: boolean) => {
+      const img = el('img', { className: 'run-perk-art ally-fig', src: pics[o], alt: '' }) as HTMLImageElement, name = el('strong', {}, ORIGINS[o].name);
+      const card = el('div', { className: `run-perk-card ally-card ${fixed ? 'locked' : 'spinning'}` }, img, name, el('small', { className: 'ally-rep' }, fixed ? '우호 부족' : '추첨 중…'));
+      return { card, set: (x: Origin) => { img.src = pics[x]; name.textContent = ORIGINS[x].name; card.className = `run-perk-card ally-card spinning ${x}`; } };
+    };
+    const pool = PEOPLES.filter((o) => o !== ally), spins = drawn.map(() => slot(pool[0], false));
+    overlay.append(el('section', { className: 'game-confirm-dialog run-perk-dialog ally-dialog', role: 'dialog', ariaModal: 'true', ariaLabel: `${chapter}장 민족` },
+      confirmCrest('star', '✦'), el('small', { className: 'game-confirm-kicker' }, `${chapter}장`), el('h2', {}, '이번 장의 민족'),
+      el('p', {}, '나머지 두 민족은 무작위로 정해집니다.'),
+      el('div', { className: 'run-perk-cards ally-cards' }, slot(ally, true).card, ...spins.map((s) => s.card)),
+      el('div', { className: 'game-confirm-actions' }, go)));
+    document.body.append(overlay);
+    const quick = matchMedia('(prefers-reduced-motion: reduce)').matches;
+    spins.forEach((s, i) => {
+      let n = 0; const stops = quick ? 0 : 16 + i * 8;
+      const tick = () => {
+        if (n >= stops) {
+          s.set(drawn[i]); s.card.classList.replace('spinning', 'landed');
+          (s.card.querySelector('.ally-rep') as HTMLElement).textContent = '무작위';
+          sfx.ui('tab'); if (i === spins.length - 1) go.disabled = false; return;
+        }
+        s.set(pool[(n + i * 2) % pool.length]); n++;
+        setTimeout(tick, 40 + n * n * 0.6); // slows to a stop
+      };
+      tick();
+    });
   });
 }
 /** 명성 높은 용병단: the drawn leader and two more of the common heroes; resolves to the one taken. */
@@ -2093,7 +2165,7 @@ function showVillage(v: Place) {
     // the people's own column: its mark, its name, how it regards the army; nothing else
     const head = el('div', { className: `hire-people origin-${origin}` + (isHouse(origin) ? ' origin-noble' : '') + (origin === v.origin ? ' home' : '') },
       crest(origin),
-      el('b', {}, ORIGINS[origin].name), el('small', {}, isHouse(origin) ? '귀한 손님' : REP.names[rankOf(army, origin)]));
+      el('b', {}, ORIGINS[origin].name), el('small', {}, isHouse(origin) ? '귀한 손님' : REP.names[rankOf(army, origin)] + (origin === army.ally ? ' · 우호 부족' : '')));
     const cells = board[ri].map((slot, ci) => {
       if (!slot) return el('div', { className: 'hire-cell empty' });
       const block = slotBlock(army, slot, ci), u = UNITS[slot.kind];

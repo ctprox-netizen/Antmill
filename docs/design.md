@@ -515,3 +515,4 @@ The formation is set with a 진형 button beside 전체 in the battle cards, for
 - 0.197.0 waveCue: 출현지 지면 링(채움=1-left/waveNotice, 3초 전 맥동), 화면 밖이면 .wave-edge 붉은 광원+큰 화살표, 상단 .wave-countdown 막대; main 5초 전 sfx.horn(); 전투 미니맵(.battle-minimap, 카메라 yaw로 회전, 타일 높이색 베이크, 유닛 점·출현지·카메라 범위, 클릭/드래그 lookAt); card-a-in 페이드 제거(장수 카드 투명 고착 방지)
 - 0.197.0(추가) 보스 전리품 확정 후 nextChapterDue→enterNextChapter, 비전투 시 view.frame 12fps 제한, data-minimap 좌/우 설정, #hud-relics 상단(left 222px) 배치(pointer:fine)
 - 0.198.0 지도 배경 6종 우하단 반짝이 워터마크(우·하단 76px, 약 66px) 인페인트 제거
+- 0.208.0 army.ally(우호 부족): enterNextChapter에서 2·3장 직전 chooseAlly(그 장 routePeoples 3택)→nextChapter(army, ally) 고정 민족, 나머지 2는 drawPeoples 무작위+룰렛 연출 revealPeoples, 마을 home 행=ally·최소 ALLY_ROW 3, slotOpen·hireCost 할인, 4장 해제. 전역 기록 탭(요약 타일/병사 카드/경로 노드)+초상 칩. tipChip 마우스 hover 표시·이탈 시 닫힘
