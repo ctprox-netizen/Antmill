@@ -29,6 +29,10 @@ export function load(store: Store, developer = false): Saved | null {
     // the run's random stream is not kept; a fresh one from where the run stands is just as good
     for (const h of s.army.heroes) { const d = heroDef(h.id); if (d) { h.name = d.name; h.look = heroLook(d.id); } if (h.level !== undefined) { delete h.level; delete h.xp; h.perks = []; } } // 레벨이 없어진 뒤: 장수는 정해진 인물, 기술은 명부에서
     s.army.relics = (s.army.relics ?? []).filter((r: string) => r in RELICS); // 사기 유물(부대 깃발·기도서·해골 전리품)이 없어진 뒤
+    for (const x of s.army.soldiers) { // 부상 · 흉터 before left and right: the old arm and leg went to the right
+      if (x.wound === 'arm' || x.wound === 'leg') x.wound += 'R';
+      if (Array.isArray(x.scars)) x.scars = x.scars.map((t: string) => t === 'stiffArm' || t === 'limp' ? t + 'R' : t);
+    }
     extendChapter4(s.army.route); // 4장: the road past the coast, for a run saved with the coast alone
     if (!s.army.heroSquads) { for (const h of s.army.heroes ?? []) if (!h.squad) h.squad = 1; s.army.heroSquads = true; } // a hero that stood apart now leads 1부대
     return { at: s.at === 'here' ? 'here' : 'map', army: restoreDeveloperGold({ relics: [], equipmentInventory: {}, ...s.army, rand: rng(s.army.seed * 31 + s.army.nextId) }) }; // a run saved before relics has none

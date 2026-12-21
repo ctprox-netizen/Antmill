@@ -1259,55 +1259,86 @@ export const HERO_PERKS: Record<HeroKind, [Perk, Perk][]> = {
 /** What a 기질, a wound or a scar does to a soldier, each a fraction added on (hp 0.12: 체력 +12%). cooldown: faster when
  *  positive (공격 간격 줄어듦); def: flat armour; eva: 회피 points (0.06 = 6%p); xp: experience gained; wound: the chance to be
  *  wounded on falling; recover: the chance to recover. */
-export interface TraitMods { hp?: number; dmg?: number; def?: number; speed?: number; cooldown?: number; eva?: number; xp?: number; wound?: number; recover?: number }
-export type TraitId = 'stout' | 'strong' | 'swift' | 'deft' | 'nimble' | 'tough' | 'learner' | 'hardy' | 'mender'
-  | 'frail' | 'timid' | 'slow' | 'clumsy' | 'unlucky' | 'dull'
-  | 'champion' | 'ironBody' | 'prodigy'
-  | 'stiffArm' | 'limp' | 'grim' | 'survivor';
-export interface TraitDef { name: string; note: string; good: boolean; rare?: boolean; scar?: boolean; mods: TraitMods; not?: TraitId }
+export interface TraitMods { hp?: number; dmg?: number; def?: number; speed?: number; cooldown?: number; eva?: number; xp?: number; wound?: number; recover?: number; gold?: number } // gold: 금 brought in (or spent) when it fights in a won battle and stands at the end
+export type TraitId =
+  | 'stout' | 'strong' | 'swift' | 'deft' | 'nimble' | 'tough' | 'learner' | 'hardy' | 'mender' | 'looter' | 'steady' | 'soldierKin'
+  | 'frail' | 'timid' | 'slow' | 'clumsy' | 'unlucky' | 'dull' | 'lumbering' | 'thinSkin' | 'slowHealer' | 'spendthrift' | 'sickly'
+  | 'reckless' | 'careful' | 'brute' | 'wiry' | 'bloodthirsty' | 'shirker' | 'glutton' | 'gambler' | 'hothead' | 'lateBloomer'
+  | 'champion' | 'ironBody' | 'prodigy' | 'shadowStep' | 'luckyStar' | 'giant'
+  | 'stiffArmL' | 'stiffArmR' | 'limpL' | 'limpR' | 'grim' | 'survivor';
+/** good: a strength (false: a weakness); mixed: a strength with its price; rare: the find of a village; scar: left by a wound.
+ *  not: 기질 it never comes with (its opposite). */
+export interface TraitDef { name: string; note: string; good: boolean; mixed?: boolean; rare?: boolean; scar?: boolean; mods: TraitMods; not?: TraitId[] }
 export const TRAITS: Record<TraitId, TraitDef> = {
   // 타고난 장점
-  stout: { name: '다부진 몸', note: '체력 +12%', good: true, mods: { hp: 0.12 }, not: 'frail' },
-  strong: { name: '장사', note: '공격력 +12%', good: true, mods: { dmg: 0.12 }, not: 'timid' },
-  swift: { name: '날랜 발', note: '이동 속도 +12%', good: true, mods: { speed: 0.12 }, not: 'slow' },
-  deft: { name: '빠른 손', note: '공격 간격 -10%', good: true, mods: { cooldown: 0.1 }, not: 'clumsy' },
-  nimble: { name: '몸놀림', note: '회피 +6%', good: true, mods: { eva: 6 } },
-  tough: { name: '맷집', note: '방어력 +1', good: true, mods: { def: 1 } },
-  learner: { name: '눈썰미', note: '경험치 +25%', good: true, mods: { xp: 0.25 }, not: 'dull' },
-  hardy: { name: '질긴 목숨', note: '쓰러져도 부상 확률 -40%', good: true, mods: { wound: -0.4 }, not: 'unlucky' },
-  mender: { name: '빠른 회복', note: '부상 회복 확률 +50%', good: true, mods: { recover: 0.5 } },
+  stout: { name: '다부진 몸', note: '체력 +12%', good: true, mods: { hp: 0.12 }, not: ['frail', 'sickly', 'wiry'] },
+  strong: { name: '장사', note: '공격력 +12%', good: true, mods: { dmg: 0.12 }, not: ['timid'] },
+  swift: { name: '날랜 발', note: '이동 속도 +12%', good: true, mods: { speed: 0.12 }, not: ['slow', 'brute'] },
+  deft: { name: '빠른 손', note: '공격 간격 -10%', good: true, mods: { cooldown: 0.1 }, not: ['clumsy'] },
+  nimble: { name: '몸놀림', note: '회피 +6%', good: true, mods: { eva: 6 }, not: ['lumbering'] },
+  tough: { name: '맷집', note: '방어력 +1', good: true, mods: { def: 1 }, not: ['thinSkin'] },
+  learner: { name: '눈썰미', note: '경험치 +25%', good: true, mods: { xp: 0.25 }, not: ['dull'] },
+  hardy: { name: '질긴 목숨', note: '쓰러져도 부상 확률 -40%', good: true, mods: { wound: -0.4 }, not: ['unlucky'] },
+  mender: { name: '빠른 회복', note: '부상 회복 확률 +50%', good: true, mods: { recover: 0.5 }, not: ['slowHealer', 'sickly'] },
+  looter: { name: '손버릇', note: '승리 후 살아남으면 금 +3', good: true, mods: { gold: 3 }, not: ['spendthrift'] },
+  steady: { name: '침착함', note: '공격 간격 -5%, 회피 +3%', good: true, mods: { cooldown: 0.05, eva: 3 }, not: ['hothead'] },
+  soldierKin: { name: '군인 집안', note: '방어력 +1, 경험치 +10%', good: true, mods: { def: 1, xp: 0.1 } },
   // 타고난 약점
-  frail: { name: '허약함', note: '체력 -10%', good: false, mods: { hp: -0.1 }, not: 'stout' },
-  timid: { name: '소심함', note: '공격력 -10%', good: false, mods: { dmg: -0.1 }, not: 'strong' },
-  slow: { name: '느림보', note: '이동 속도 -12%', good: false, mods: { speed: -0.12 }, not: 'swift' },
-  clumsy: { name: '서툰 손', note: '공격 간격 +10%', good: false, mods: { cooldown: -0.1 }, not: 'deft' },
-  unlucky: { name: '불운', note: '쓰러지면 부상 확률 +40%', good: false, mods: { wound: 0.4 }, not: 'hardy' },
-  dull: { name: '둔함', note: '경험치 -20%', good: false, mods: { xp: -0.2 }, not: 'learner' },
+  frail: { name: '허약함', note: '체력 -10%', good: false, mods: { hp: -0.1 }, not: ['stout', 'brute', 'giant'] },
+  timid: { name: '소심함', note: '공격력 -10%', good: false, mods: { dmg: -0.1 }, not: ['strong', 'reckless'] },
+  slow: { name: '느림보', note: '이동 속도 -12%', good: false, mods: { speed: -0.12 }, not: ['swift', 'wiry', 'shadowStep'] },
+  clumsy: { name: '서툰 손', note: '공격 간격 +10%', good: false, mods: { cooldown: -0.1 }, not: ['deft'] },
+  unlucky: { name: '불운', note: '쓰러지면 부상 확률 +40%', good: false, mods: { wound: 0.4 }, not: ['hardy', 'luckyStar'] },
+  dull: { name: '둔함', note: '경험치 -20%', good: false, mods: { xp: -0.2 }, not: ['learner', 'lateBloomer', 'prodigy'] },
+  lumbering: { name: '굼뜬 몸', note: '회피 -5%', good: false, mods: { eva: -5 }, not: ['nimble', 'shadowStep'] },
+  thinSkin: { name: '무른 살', note: '방어력 -1', good: false, mods: { def: -1 }, not: ['tough', 'ironBody'] },
+  slowHealer: { name: '더딘 회복', note: '부상 회복 확률 -40%', good: false, mods: { recover: -0.4 }, not: ['mender'] },
+  spendthrift: { name: '낭비벽', note: '승리 후 살아남으면 금 -2', good: false, mods: { gold: -2 }, not: ['looter', 'gambler'] },
+  sickly: { name: '병약함', note: '체력 -6%, 부상 회복 확률 -20%', good: false, mods: { hp: -0.06, recover: -0.2 }, not: ['stout', 'mender'] },
+  // 양날: a strength with its price
+  reckless: { name: '무모함', note: '공격력 +18%, 방어력 -1', good: true, mixed: true, mods: { dmg: 0.18, def: -1 }, not: ['careful', 'timid', 'shirker'] },
+  careful: { name: '신중함', note: '방어력 +1, 회피 +4%, 공격력 -8%', good: true, mixed: true, mods: { def: 1, eva: 4, dmg: -0.08 }, not: ['reckless', 'bloodthirsty'] },
+  brute: { name: '우락부락', note: '체력 +20%, 이동 속도 -10%', good: true, mixed: true, mods: { hp: 0.2, speed: -0.1 }, not: ['wiry', 'frail', 'swift'] },
+  wiry: { name: '깡마른 체구', note: '이동 속도 +12%, 체력 -10%', good: true, mixed: true, mods: { speed: 0.12, hp: -0.1 }, not: ['brute', 'stout', 'slow'] },
+  bloodthirsty: { name: '피에 굶주림', note: '공격력 +15%, 공격 간격 -8%, 부상 확률 +30%', good: true, mixed: true, mods: { dmg: 0.15, cooldown: 0.08, wound: 0.3 }, not: ['careful', 'shirker'] },
+  shirker: { name: '몸 사림', note: '회피 +10%, 부상 확률 -30%, 공격력 -15%', good: true, mixed: true, mods: { eva: 10, wound: -0.3, dmg: -0.15 }, not: ['reckless', 'bloodthirsty'] },
+  glutton: { name: '대식가', note: '체력 +15%, 승리 후 금 -2', good: true, mixed: true, mods: { hp: 0.15, gold: -2 } },
+  gambler: { name: '노름꾼', note: '승리 후 금 +5, 경험치 -15%', good: true, mixed: true, mods: { gold: 5, xp: -0.15 }, not: ['spendthrift'] },
+  hothead: { name: '다혈질', note: '공격 간격 -12%, 회피 -5%', good: true, mixed: true, mods: { cooldown: 0.12, eva: -5 }, not: ['steady'] },
+  lateBloomer: { name: '대기만성', note: '경험치 +40%, 공격력 -8%', good: true, mixed: true, mods: { xp: 0.4, dmg: -0.08 }, not: ['dull'] },
   // 드문 기질: the find of a village
   champion: { name: '타고난 용사', note: '체력·공격력 +20%', good: true, rare: true, mods: { hp: 0.2, dmg: 0.2 } },
   ironBody: { name: '강철 몸', note: '방어력 +2, 부상 확률 -50%', good: true, rare: true, mods: { def: 2, wound: -0.5 } },
   prodigy: { name: '천재', note: '경험치 +60%, 공격 간격 -8%', good: true, rare: true, mods: { xp: 0.6, cooldown: 0.08 } },
+  shadowStep: { name: '그림자 걸음', note: '회피 +12%, 이동 속도 +10%', good: true, rare: true, mods: { eva: 12, speed: 0.1 } },
+  luckyStar: { name: '행운의 별', note: '부상 확률 -60%, 회피 +5%, 승리 후 금 +2', good: true, rare: true, mods: { wound: -0.6, eva: 5, gold: 2 } },
+  giant: { name: '거인의 피', note: '체력 +35%, 공격력 +10%, 이동 속도 -8%', good: true, rare: true, mods: { hp: 0.35, dmg: 0.1, speed: -0.08 } },
   // 흉터: what a wound may leave behind once it heals
-  stiffArm: { name: '굳은 팔', note: '공격력 -6% (팔 부상의 흉터)', good: false, scar: true, mods: { dmg: -0.06 } },
-  limp: { name: '절뚝거림', note: '이동 속도 -8% (다리 부상의 흉터)', good: false, scar: true, mods: { speed: -0.08 } },
+  stiffArmL: { name: '굳은 왼팔', note: '공격력 -6% (왼팔 부상의 흉터)', good: false, scar: true, mods: { dmg: -0.06 } },
+  stiffArmR: { name: '굳은 오른팔', note: '공격력 -6% (오른팔 부상의 흉터)', good: false, scar: true, mods: { dmg: -0.06 } },
+  limpL: { name: '왼다리 절뚝임', note: '이동 속도 -8% (왼다리 부상의 흉터)', good: false, scar: true, mods: { speed: -0.08 } },
+  limpR: { name: '오른다리 절뚝임', note: '이동 속도 -8% (오른다리 부상의 흉터)', good: false, scar: true, mods: { speed: -0.08 } },
   grim: { name: '험상궂은 흉터', note: '공격력 +6% (머리 부상의 흉터)', good: true, scar: true, mods: { dmg: 0.06 } },
   survivor: { name: '죽다 살아남', note: '방어력 +1, 부상 확률 -25% (몸통 부상의 흉터)', good: true, scar: true, mods: { def: 1, wound: -0.25 } },
 };
-export type WoundId = 'arm' | 'leg' | 'head' | 'body';
+export type WoundId = 'armL' | 'armR' | 'legL' | 'legR' | 'head' | 'body';
 /** 부상의 종류: each hurts a soldier its own way till it heals (heroes keep the plain CAMPAIGN.injury), and may scar. */
 export const WOUNDS: Record<WoundId, { name: string; note: string; mods: TraitMods; scar: TraitId }> = {
-  arm: { name: '팔 부상', note: '공격력 -30%, 공격 간격 +10%', mods: { dmg: -0.3, cooldown: -0.1 }, scar: 'stiffArm' },
-  leg: { name: '다리 부상', note: '이동 속도 -30%, 회피 -5%', mods: { speed: -0.3, eva: -5 }, scar: 'limp' },
+  armL: { name: '왼팔 부상', note: '공격력 -30%, 공격 간격 +10%', mods: { dmg: -0.3, cooldown: -0.1 }, scar: 'stiffArmL' },
+  armR: { name: '오른팔 부상', note: '공격력 -30%, 공격 간격 +10%', mods: { dmg: -0.3, cooldown: -0.1 }, scar: 'stiffArmR' },
+  legL: { name: '왼다리 부상', note: '이동 속도 -30%, 회피 -5%', mods: { speed: -0.3, eva: -5 }, scar: 'limpL' },
+  legR: { name: '오른다리 부상', note: '이동 속도 -30%, 회피 -5%', mods: { speed: -0.3, eva: -5 }, scar: 'limpR' },
   head: { name: '머리 부상', note: '체력·공격력 -15%', mods: { hp: -0.15, dmg: -0.15 }, scar: 'grim' },
   body: { name: '몸통 부상', note: '체력 -30%', mods: { hp: -0.3 }, scar: 'survivor' },
 };
 export const TRAIT = {
-  rare: 0.06, // a recruit's 기질 is one of the rare ones this often
-  goodShare: 0.65, // ...otherwise a strength this often, a weakness the rest
-  second: 0.35, // a second, hidden 기질 this often: found out after the soldier's first fight
-  secondGood: 0.5,
-  scarChance: 0.3, // a wound that heals leaves its scar this often
-  maxScars: 2,
+  none: 0.18, // a recruit is born plain (no 기질 to be seen) this often
+  rare: 0.06, // ...otherwise one of the rare ones this often
+  mixed: 0.25, // ...otherwise a two-edged one this often
+  goodShare: 0.6, // ...otherwise a strength this often, a weakness the rest
+  second: 0.3, // a second, hidden 기질 this often (a plain one too): found out after the soldier's first fight
+  secondGood: 0.4, secondMixed: 0.25, // the hidden one: a strength, a two-edged one, or else a weakness
+  scarChance: 0.3, // a wound that heals leaves its scar this often (no cap on how many: each part and side scars once)
 };
 
 export const CAMPAIGN = {

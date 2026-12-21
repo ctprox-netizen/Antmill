@@ -9,7 +9,7 @@ import { RELICS, bossKit, isHouse, houseOf, foeRealm, FOE_TREES, foeLine, foeAt,
 import { HERO_BODY, HERO_DEFS, MERIT } from './heroes.ts';
 import { choices, go, hostStage, makeRoute, realmOf, type Place } from './route.ts';
 
-const start = (o: Origin, hero: number, seed: number) => newArmy(hero, Array(CAMPAIGN.startSoldiers).fill(ORIGINS[o].recruit), seed);
+const start = (o: Origin, hero: number, seed: number) => plainTraits(newArmy(hero, Array(CAMPAIGN.startSoldiers).fill(ORIGINS[o].recruit), seed)); // no 기질: plain numbers (traits.test.ts tries them)
 const village = (origin: Origin): Place => ({ type: 'village', origin, stock: 99, next: [] });
 
 /** Twelve promoted soldiers (spread over every branch, some to the top) and both heroes. */
@@ -1291,6 +1291,7 @@ test('진형: only the shape changes; a wall stands wide and shallow, 산개 far
   const army = start('coast', 1, 4);
   army.gold = 1000;
   while (army.soldiers.length < 5 && hire(army, village('coast')));
+  plainTraits(army);
   army.soldiers[0].form = 'loose';
   const b = startBattle(makeIsland(4, 'town'), army, 4); quiet(b);
   const ids = b.units.filter((u) => u.side === 'ally').map((u) => u.id);

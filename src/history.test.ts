@@ -262,6 +262,7 @@ test('defeat never heals; fallen heroes stay wounded; a failed recovery remains 
 });
 test('camp activity and chapter transition keep their original recovery rates and count in history',()=>{
   const a=newArmy(1,['conscript','conscript'],7),[x,y]=a.soldiers;
+  for(const s of a.soldiers){s.traits=[];delete s.hidden;} // no 기질: the plain recovery rates
   x.hurt=y.hurt=true;
   let roll=0;a.rand=()=>[.29,.30][roll++]??.9;
   const camp={type:'camp' as const,stock:1,origin:null,field:null,lane:0,next:[]};

@@ -1373,11 +1373,13 @@ function stage(into: string, p: Pick | null, extra: Node[] = []) {
   );
 }
 
+/** A 기질's colour: a scar, a rare one, a two-edged one, a strength or a weakness. */
+const traitClass = (id: TraitId) => { const d = TRAITS[id]; return d.scar ? 'scar' : d.rare ? 'rare' : d.mixed ? 'mixed' : d.good ? 'good' : 'bad'; };
 /** 기질 · 흉터 · 부상: a soldier's chips under its name, each with its note on hover or tap. */
 function traitChips(s: Soldier): Node[] {
   const t = shownTraits(army.seed, s);
-  const chip = (id: TraitId) => { const d = TRAITS[id]; return el('span', { className: `trait ${d.scar ? 'scar' : d.rare ? 'rare' : d.good ? 'good' : 'bad'}`, title: `${d.name}: ${d.note}` }, d.name, el('small', {}, d.note)); };
-  const chips = [...t.traits.map(chip), ...(t.hidden ? [el('span', { className: 'trait hidden', title: '숨은 기질: 첫 출전 후 드러남' }, '?', el('small', {}, '첫 출전 후 드러남'))] : []), ...t.scars.map(chip),
+  const chip = (id: TraitId) => { const d = TRAITS[id]; return el('span', { className: `trait ${traitClass(id)}`, title: `${d.name}: ${d.note}` }, d.name, el('small', {}, d.note)); };
+  const chips = [...(t.traits.length ? t.traits.map(chip) : [el('span', { className: 'trait plain', title: '평범함: 타고난 기질 없음' }, '평범함')]), ...(t.hidden ? [el('span', { className: 'trait hidden', title: '숨은 기질: 첫 출전 후 드러남' }, '?', el('small', {}, '첫 출전 후 드러남'))] : []), ...t.scars.map(chip),
     ...(s.hurt ? [(() => { const w = WOUNDS[s.wound ?? 'body']; return el('span', { className: 'trait wound', title: `${w.name}: ${w.note}` }, w.name, el('small', {}, w.note)); })()] : [])];
   return [el('div', { className: 'traits' }, ...chips)];
 }
@@ -2027,11 +2029,12 @@ function showVillage(v: Place) {
         el('img', { src: portrait(slot.kind, u.tier ?? 1, u.mounted ? 2.4 : 3.3), alt: '' }),
         el('span', { className: 'hire-tier' }, el('b', {}, u.name.replace(/^\S+ /, '')), ` ${u.tier ?? 1}티어`),
         el('span', { className: 'hire-cost' }, slot.sold ? '매진' : `${slotCost(army, slot)}`),
-        ...(!slot.sold && slot.traits?.length ? [el('span', { className: 'hire-trait' }, ...slot.traits.map((t) => el('em', { className: TRAITS[t].rare ? 'rare' : TRAITS[t].good ? 'good' : 'bad' }, TRAITS[t].name)), ...(slot.hidden ? [el('em', { className: 'hidden' }, '?')] : []))] : []),
+        ...(!slot.sold && (slot.traits?.length || slot.hidden) ? [el('span', { className: 'hire-trait' }, ...(slot.traits ?? []).map((t) => el('em', { className: traitClass(t) }, TRAITS[t].name)), ...(slot.hidden ? [el('em', { className: 'hidden' }, '?')] : []))] : []),
         ...(!slot.sold && !slotOpen(army, slot, ci) ? [el('i', { className: 'hire-lock', ariaHidden: 'true' })] : []));
       if (!slot.sold) cell.onclick = () => tapHire(v, ri, ci);
       hoverTip(cell, () => unitTip(slot.kind, [el('p', { className: 'tip-price' }, slot.sold ? '매진' : `금 ${slotCost(army, slot)}`),
-        ...(!slot.sold ? (slot.traits ?? []).map((t) => el('p', { className: `tip-trait ${TRAITS[t].good ? 'up' : 'down'}` }, `기질 · ${TRAITS[t].name}: ${TRAITS[t].note}`)) : []),
+        ...(!slot.sold ? (slot.traits ?? []).map((t) => el('p', { className: `tip-trait ${TRAITS[t].mixed ? 'mixed' : TRAITS[t].good ? 'up' : 'down'}` }, `기질 · ${TRAITS[t].name}: ${TRAITS[t].note}`)) : []),
+        ...(!slot.sold && slot.traits && !slot.traits.length ? [el('p', { className: 'tip-trait' }, '평범함: 타고난 기질 없음')] : []),
         ...(!slot.sold && slot.hidden ? [el('p', { className: 'tip-trait' }, '숨은 기질 하나: 첫 출전 후 드러남')] : []), ...(block ? [el('p', { className: 'cost' }, block)] : [])]));
       return cell;
     });
@@ -2137,7 +2140,7 @@ function tapHire(v: Place, row: number, col: number) {
   if (block) { sfx.ui('error'); hireArmed = ''; showVillage(v); return toast(`${u.name} · ${block}`); }
   if (hireArmed !== key || hireArmedAt !== v) { sfx.ui('item'); hireArmed = key; hireArmedAt = v; showVillage(v); return; }
   hireArmed = '';
-  if (hireSlot(army, v, row, col)) { sfx.ui('ok'); keep('here'); showVillage(v); toast(`${u.name} 고용${slot.traits?.length ? ` · ${slot.traits.map((t) => TRAITS[t].name).join(', ')}${slot.hidden ? ' · 숨은 기질 ?' : ''}` : ''}`); }
+  if (hireSlot(army, v, row, col)) { sfx.ui('ok'); keep('here'); showVillage(v); toast(`${u.name} 고용 · ${slot.traits?.length ? slot.traits.map((t) => TRAITS[t].name).join(', ') : '평범함'}${slot.hidden ? ' · 숨은 기질 ?' : ''}`); }
 }
 /** A camp or a meeting on the road: two choices, one to take. The village panel shows it. */
 function showStop(p: Place, said = '') {
@@ -2768,7 +2771,7 @@ function showRecoveryGuide(trigger: HTMLElement) {
     el('div', { className: 'recovery-guide-rows' }, ...rows.map(([name, chance]) =>
       el('div', {}, el('span', {}, name), el('b', {}, chance)))),
     el('p', {}, '병사와 영웅 모두 개별 판정. 이번 전투에서 쓰러진 유닛은 즉시 회복하지 않습니다. 패배한 전투는 진행에 반영되지 않습니다.'),
-    el('p', { className: 'wound-t' }, `병사 부상은 부위마다 다름: ${(Object.keys(WOUNDS) as WoundId[]).map((w) => `${WOUNDS[w].name}(${WOUNDS[w].note})`).join(', ')}. 회복해도 ${Math.round(TRAIT.scarChance * 100)}% 확률로 흉터가 남음. 영웅은 체력·공격력 ${recoveryPct(CAMPAIGN.injury)}. 부상병이 다시 쓰러지면 전사 (영웅 제외).`),
+    el('p', { className: 'wound-t' }, `병사 부상은 부위마다 다름: ${(['armR', 'legR', 'head', 'body'] as WoundId[]).map((w) => `${WOUNDS[w].name.replace(/^오른/, '')}${w.endsWith('R') ? '(좌·우)' : ''} ${WOUNDS[w].note}`).join(' / ')}. 회복해도 ${Math.round(TRAIT.scarChance * 100)}% 확률로 그 부위·방향의 흉터가 남음 (개수 제한 없음). 영웅은 체력·공격력 ${recoveryPct(CAMPAIGN.injury)}. 부상병이 다시 쓰러지면 전사 (영웅 제외).`),
     el('div', { className: 'game-confirm-actions' }, close));
   overlay.append(dialog); document.body.append(overlay); close.focus();
 }
