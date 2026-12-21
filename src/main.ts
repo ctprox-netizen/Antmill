@@ -584,6 +584,24 @@ $('settings-btn').onclick = openSettings;
 $('map-settings').onclick = openSettings;
 $('battle-settings').onclick = () => { $<HTMLInputElement>('mute-all').checked = sfx.muted; openSettings(); };
 $('map-home').onclick = () => showTitle(); // the run is saved: 이어하기 brings it back
+/** The map's menu, on Esc or the ☰ plate: back to the title, settings, or giving the run up. */
+$('map-menu').onclick = () => {
+  if (document.querySelector('.game-confirm-overlay.map-menu')) return;
+  const overlay = el('div', { className: 'game-confirm-overlay map-menu' });
+  const close = () => overlay.remove();
+  const go = (id: string) => () => { close(); $(id).click(); };
+  const resume = el('button', { type: 'button', className: 'primary game-confirm-cancel' }, '원정 계속하기');
+  resume.onclick = close;
+  overlay.append(el('section', { className: 'game-confirm-dialog', role: 'dialog', ariaModal: 'true', ariaLabel: '메뉴' },
+    el('small', { className: 'game-confirm-kicker' }, 'MENU'), el('h2', {}, '메뉴'),
+    el('div', { className: 'map-menu-list' }, resume,
+      el('button', { type: 'button', onclick: go('map-home') }, '메인 화면으로'),
+      el('button', { type: 'button', onclick: go('map-settings') }, '설정'),
+      el('button', { type: 'button', className: 'danger', onclick: go('map-give-up') }, '원정 포기'))));
+  overlay.addEventListener('click', (e) => { if (e.target === overlay) close(); });
+  document.body.append(overlay);
+  resume.focus();
+};
 // 원정 포기: from the map, after a confirmation; the run is recorded as abandoned and the save dropped
 $('map-give-up').onclick = async () => {
   if (!(await confirmAbandonExpedition())) return;
@@ -1972,11 +1990,22 @@ function drawMap() {
       else enter(i, dev ? ri : undefined);
     };
     /** The place told in the small card beside its coin: shown on hover, kept while the coin is chosen. */
-    const describe = () => {
+    const describe = (full = false) => {
       $('map-gold').hidden = false;
       const host = dev ? hostAt(ri, i) : originalHost;
-      const detailLine = `${nodeLabel} · ${p.field ? fieldName(p.field) : p.type === 'village' ? ORIGINS[p.origin!].name : p.type === 'elite' ? eliteName(p.elite!) : p.type === 'event' ? EVENTS[p.event!].name : '경로 정보'}`;
-      const nameplate = el('div', { className: 'map-place-copy' }, el('b', {}, name), el('small', {}, detailLine), ...(p.coastAssault ? [el('small',{className:'mode-note'},'두 방어선을 돌파하고 거점을 3초간 점령')] : []), ...(p.clash ? [el('small',{className:'mode-note'},'사다리로 망루를 점령하고 충차를 호위해 성문 돌파. 기사단장을 쓰러뜨리고 군기를 3초간 점령' + (r.ch4?.carts !== undefined ? ` · 호송한 수레 ${r.ch4.carts}대` : ''))] : []), ...(p.convoy ? [el('small',{className:'mode-note'},'숲길로 충차 부품과 사다리 수레를 성벽까지 호송. 살아남은 수레만큼 공성전 충차 강화')] : []), ...(p.street ? [el('small',{className:'mode-note'},'세 갈래 길 중 병종에 맞는 라인을 골라 바리케이드 2겹 돌파. 한 라인만 뚫어도 광장 진입 · ' + STREET.lanes.map((l) => `${l.name} ${l.title}(${l.bane} 유리)`).join(' / '))] : []), ...(p.stub ? [el('small',{className:'mode-note'},p.locked ? '추후 업데이트 예정. 현재 비활성화' : '추후 업데이트 예정. 지나서 다음 전장으로 이동')] : []), ...(p.mode ? [el('small', { className: 'mode-note' }, MODES[p.mode].note)] : []), ...(host?.lopsided ? [el('small', { className: 'mode-note' }, `극단 편성: 적 대부분이 ${UNITS[host.lopsided].name}`)] : []), ...(p.type === 'village' && p.origin ? [el('small', { className: 'mode-note rep-note' }, repLine(p.origin))] : []));
+      const shut = !reachable && !(current && isCombatPlace(p) && !p.cleared);
+      $('map-gold').classList.toggle('brief', !full);
+      if (!full) { // hover: the name and one line of marks; the whole story waits for a tap
+        const marks: string[] = [];
+        if (p.mode) marks.push(MODES[p.mode].name);
+        if (host) marks.push(`⚔ 적 ${hostCount(host).reduce((n, [, c]) => n + c, 0)}명`);
+        if (p.type === 'village' && p.origin) marks.push(isHouse(p.origin) ? '🤝 귀한 손님' : `🤝 ${REP.names[rankOf(army, p.origin)]} ${repOf(army, p.origin)}/${REP.ranks[REP.ranks.length - 1]}`);
+        if (shut) marks.push(p.coastAssault && p.cleared ? '✓ 점령' : '🔒');
+        $('map-gold').replaceChildren(el('div', { className: 'map-place-copy' }, el('b', {}, name), ...(marks.length ? [el('small', { className: 'map-brief' }, marks.join(' · '))] : [])));
+        placePop(g);
+        return;
+      }
+      const nameplate = el('div', { className: 'map-place-copy' }, el('b', {}, name), ...(p.coastAssault ? [el('small',{className:'mode-note'},'두 방어선을 돌파하고 거점을 3초간 점령')] : []), ...(p.clash ? [el('small',{className:'mode-note'},'사다리로 망루를 점령하고 충차를 호위해 성문 돌파. 기사단장을 쓰러뜨리고 군기를 3초간 점령' + (r.ch4?.carts !== undefined ? ` · 호송한 수레 ${r.ch4.carts}대` : ''))] : []), ...(p.convoy ? [el('small',{className:'mode-note'},'숲길로 충차 부품과 사다리 수레를 성벽까지 호송. 살아남은 수레만큼 공성전 충차 강화')] : []), ...(p.street ? [el('small',{className:'mode-note'},'세 갈래 길 중 병종에 맞는 라인을 골라 바리케이드 2겹 돌파. 한 라인만 뚫어도 광장 진입 · ' + STREET.lanes.map((l) => `${l.name} ${l.title}(${l.bane} 유리)`).join(' / '))] : []), ...(p.stub ? [el('small',{className:'mode-note'},p.locked ? '추후 업데이트 예정. 현재 비활성화' : '추후 업데이트 예정. 지나서 다음 전장으로 이동')] : []), ...(p.mode ? [el('small', { className: 'mode-note' }, MODES[p.mode].note)] : []), ...(host?.lopsided ? [el('small', { className: 'mode-note' }, `극단 편성: 적 대부분이 ${UNITS[host.lopsided].name}`)] : []), ...(p.type === 'village' && p.origin ? [el('small', { className: 'mode-note rep-note' }, repLine(p.origin).replace('친밀도: ', '🤝 '))] : []));
       const models = el('div', { className: 'map-host-models', ariaLabel: '출전 병종' });
       if (host) for (const [kind, count] of hostCount(host)) {
         const model = el('button', { type: 'button', className: 'map-host-model', title: `${UNITS[kind].name} 정보 보기`, ariaLabel: `${UNITS[kind].name} ${count}명 정보 보기` },
@@ -1994,10 +2023,10 @@ function drawMap() {
       if (g.classList.contains('chosen')) { activate(); return; }
       for (const o of svg.querySelectorAll('.chosen')) o.classList.remove('chosen');
       g.classList.add('chosen');
-      describe();
+      describe(true);
     };
-    (g as unknown as { describe: () => void }).describe = describe;
-    g.addEventListener('mouseenter', describe);
+    (g as unknown as { describe: () => void }).describe = () => describe(true);
+    g.addEventListener('mouseenter', () => { if (!g.classList.contains('chosen')) describe(); });
     g.addEventListener('mouseleave', () => {
       const chosen = svg.querySelector('.chosen') as unknown as { describe?: () => void } | null;
       if (chosen?.describe) chosen.describe(); else $('map-gold').hidden = true;
@@ -2169,7 +2198,8 @@ function showVillage(v: Place) {
     // the people's own column: its mark, its name, how it regards the army; nothing else
     const head = el('div', { className: `hire-people origin-${origin}` + (isHouse(origin) ? ' origin-noble' : '') + (origin === v.origin ? ' home' : '') },
       crest(origin),
-      el('b', {}, ORIGINS[origin].name), el('small', {}, isHouse(origin) ? '귀한 손님' : REP.names[rankOf(army, origin)]));
+      el('b', {}, ORIGINS[origin].name));
+    hoverTip(head, () => [el('b', {}, ORIGINS[origin].name), el('p', {}, repLine(origin))]); // regard told on the mouse, not written on the board
     const cells = board[ri].map((slot, ci) => {
       if (!slot) return el('div', { className: 'hire-cell empty' });
       const block = slotBlock(army, slot, ci), u = UNITS[slot.kind];
@@ -4388,7 +4418,7 @@ const visible = (el: Element | null): el is HTMLElement => !!el && !(el as HTMLE
 const lastOf = (sel: string) => { const all = [...document.querySelectorAll(sel)].filter(visible); return all[all.length - 1] as HTMLElement | undefined; };
 const BACK: Partial<Record<typeof SCREENS[number], string>> = {
   settings: 'settings-close', notes: 'notes-close', share: 'share-close', test: 'test-close', codex: 'codex-close', 'run-history': 'run-history-close', tree: 'tree-close',
-  begin: 'begin-back', setup: 'back', village: 'leave', map: 'map-home',
+  begin: 'begin-back', setup: 'back', village: 'leave', map: 'map-menu',
 };
 function escape(): boolean {
   if (rosterDrag.cancel()) return true;
