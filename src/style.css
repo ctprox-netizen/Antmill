@@ -7942,3 +7942,34 @@ img { -webkit-user-drag:none; user-select:none; }
 #village .hire-cell .hire-trait { position: relative; left: auto; right: auto; top: auto; justify-content: center; max-width: 100%; margin-bottom: 1px; order: 0; }
 #village .hire-cell .hire-cost { order: 1; }
 @media (min-width: 900px) { #village .hire-cell .hire-trait em { font-size: 11px; line-height: 15px; padding: 0 5px; } }
+/* 특수 기술: the kind's skills as chips (병종 카드, 편성 화면); the exact numbers in the bubble */
+.traits .trait.skill { background: #24405a; color: #dcecff; border-color: #6f9cc8; }
+.unit-card-wrap .unit-card .traits button.trait, .codex-detail-stats .traits button.trait, .stats .traits button.trait.skill { min-height: 0; min-width: 0; width: auto; height: auto; margin: 0; padding: 2px 8px; font-size: 12px; line-height: 16px; letter-spacing: 0; text-transform: none; box-shadow: none; background-image: none; transform: none; }
+.unit-card .traits .trait::before { content: none; }
+.unit-card .traits .trait-tip, .stats .traits .trait-tip { font-size: 12px; line-height: 16px; }
+.map-unit-tooltip-wrap .unit-card .traits button.trait { font-size: 10px; padding: 1px 6px; line-height: 13px; }
+/* 도감 · 특수 기술 / 기질: a grid of entries under each heading */
+.codex.skill-book { display: block; overflow: auto; }
+.skill-book h3 { margin: 12px 0 6px; font-size: 15px; }
+.skill-book h3:first-child { margin-top: 2px; }
+.skill-book h3 small { color: var(--dim); font-weight: 400; font-size: 12px; }
+.skill-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 8px; }
+.skill-entry { padding: 8px 10px; border-radius: 8px; background: #1a120acc; border: 1px solid #6f9cc8; border-left-width: 4px; }
+.skill-entry b { display: block; font-size: 14px; color: #dcecff; margin-bottom: 3px; }
+.skill-entry p { margin: 2px 0; font-size: 12px; line-height: 1.45; color: #efe2c6; }
+.skill-entry p.who { color: var(--dim); font-size: 11px; }
+.skill-entry p.who em { font-style: normal; font-weight: 800; margin-right: 5px; color: #9fd0ff; }
+.skill-entry p.who.foe em { color: #ff9a7e; }
+.trait-entry.good { border-color: #5f9a52; } .trait-entry.good b { color: #c9f0b5; }
+.trait-entry.bad { border-color: #9a6a52; } .trait-entry.bad b { color: #f6c9b0; }
+.trait-entry.mixed { border-color: #c9a04a; } .trait-entry.mixed b { color: #ffe09a; }
+.trait-entry.rare { border-color: #ffd977; box-shadow: 0 0 6px #ffd97755; } .trait-entry.rare b { color: #ffe9a8; }
+.trait-entry.scar { border-color: #9a7aa0; } .trait-entry.scar b { color: #ecdcef; }
+.trait-entry.wound { border-color: #c0452a; } .trait-entry.wound b { color: #ffc2b0; }
+.trait-entry p.who em { color: #ecdcef; }
+.trait-book-lead { margin: 2px 0 4px; font-size: 12px; color: var(--dim); }
+@media (max-height: 500px) { .skill-grid { grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); gap: 6px; } .skill-entry { padding: 6px 8px; } .skill-entry b { font-size: 13px; } .skill-entry p { font-size: 11px; } }
+.skill-book .skill-entry p { display: block; min-width: 0; overflow-wrap: anywhere; word-break: keep-all; }
+.skill-book .skill-entry p.who em { display: inline; }
+.skill-book .skill-entry { min-width: 0; }
+@media (min-width: 1100px) and (min-height: 600px) { .codex-detail-stats .traits button.trait { font-size: 15px; line-height: 20px; padding: 3px 11px; } .codex-detail-stats .traits .trait-tip { font-size: 14px; line-height: 19px; } }
