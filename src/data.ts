@@ -372,7 +372,7 @@ export const promoteCost = (from: UnitKind, to: UnitKind) => (finalKind(to) ? MA
 export const MASTERY = {
   fastXp: 70, // tier 2 to a tier-3 line end, instead of 100
   xp: 100, // more experience after that for the star
-  power: { guardsman: 1.2, javelineer: 1.28, axethrower: 1.28, arbalest: 1.2, repeater: 1.45, swordbow: 1.35, bladedancer: 1.25, horseArcher: 1.4, paviseGuard: 1.2, stoneSlinger: 1.2 } as Partial<Record<UnitKind, number>>, // health and damage: the lines that fall off most get the most
+  power: { guardsman: 1.2, javelineer: 1.28, axethrower: 1.28, arbalest: 1.2, repeater: 1.45, swordbow: 1.35, bladedancer: 1.25, horseArcher: 1.4, paviseGuard: 1.2, stoneSlinger: 1.2, nomadTwin: 1.25, nomadHorseBow: 1.3, marshPike: 1.25, marshSpearShield: 1.2, marshVeteranSling: 1.2, marshCrossbow: 1.2 } as Partial<Record<UnitKind, number>>, // health and damage: the lines that fall off most get the most
   def: 2, // and 방어력
   ammo: 3, // throwers: more to throw
   refill: 3, // and one picked up again every this many seconds
@@ -388,6 +388,12 @@ export const MASTERY = {
     horseArcher: '달리며 쏠 때 명중 +15',
     paviseGuard: '정지 사격 시 화살 피해 추가 감소',
     stoneSlinger: '돌 +3, 투척 속도 증가, 경직 강화',
+    nomadTwin: '쌍곡도 전투 숙련',
+    nomadHorseBow: '기마궁술 숙련',
+    marshPike: '장창 전투 숙련',
+    marshSpearShield: '방패창 전투 숙련',
+    marshVeteranSling: '돌 +3, 투척 속도 증가, 남은 돌이 있을 때 3초마다 회수',
+    marshCrossbow: '쇠뇌 사격 숙련',
   } as Partial<Record<UnitKind, string>>,
 };
 
