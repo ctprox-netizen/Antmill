@@ -5771,7 +5771,7 @@ body:has(#setup:not([hidden])) #game { visibility: hidden; }
   #draw .draw-role, #draw .draw-unit-type { font-size: 12.5px; }
   #squads i, #squads small, #squads b { font-size: 13px; }
   #hud #bars span { font-size: 14px; }
-  #hud #bars .hb:not(.lead):not(.foe) { width: 64px; height: 16px; margin: -8px 0 0 -32px; }
+  #hud #bars .hb:not(.lead):not(.foe):not(.legion) { width: 64px; height: 16px; margin: -8px 0 0 -32px; }
   #hud #bars .hb.hero { width: 74px; margin-left: -37px; }
   #hud #bars .hb:not(.lead) span { font-size: 12px; line-height: 16px; letter-spacing: 0; }
   #hud #isle small { font-size: 13px; }

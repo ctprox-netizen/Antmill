@@ -295,7 +295,9 @@ function launchRam(c: ClashBattle, s = 4) {
   b.clash!.rams!.push({ id, s, x: p.x, z: p.z, yaw: Math.atan2(U.x, U.z) });
   const melee = c.legionKinds.filter((k) => !UNITS[k].ranged);
   const strong = c.boost.strongRams > 0 && s >= 4 ? (c.boost.strongRams--, CLASH.cartCrew) : 0; // a ram the carts brought: better made, better manned
-  for (let j = 0; j < CLASH.ramCrew + c.boost.extraCrew + strong; j++) {
+  const crewMax = CLASH.ramCrew + c.boost.extraCrew + strong;
+  b.clash!.rams!.at(-1)!.crewMax = crewMax; // the bar over it counts its crew against this
+  for (let j = 0; j < crewMax; j++) {
     const spot = tileAt(b, p.x, p.z) ?? m.camp, u = arrive(c, spot, s < 8, melee[Math.floor(b.rand() * melee.length)] ?? c.legionKinds[0]);
     if (u) { u.crew = id; u.roam = undefined; u.hold = true; }
   }
@@ -314,12 +316,17 @@ function ramStep(c: ClashBattle, dt: number) {
     const p = onRidge(m, r.s), q = onRidge(m, Math.min(r.s + 0.5, m.length));
     r.x = p.x; r.z = p.z; r.yaw = Math.atan2(q.x - p.x, q.z - p.z);
     // the crew: two at either side, walking it along; under the army's shields if two of its own stand close
-    ready.forEach((u, j) => {
-      const side = j % 2 ? 1 : -1, back = Math.floor(j / 2) * 1.1 - 0.4, fx = Math.sin(r.yaw), fz = Math.cos(r.yaw);
+    // each keeps its own place at the ram (a fallen or new hand never reshuffles the rest), and walks to it rather than jumping
+    const taken = new Set(crew.map((u) => u.crewSlot).filter((n) => n !== undefined));
+    for (const u of ready) if (u.crewSlot === undefined) { let n = 0; while (taken.has(n)) n++; u.crewSlot = n; taken.add(n); }
+    ready.forEach((u) => {
+      const j = u.crewSlot!, side = j % 2 ? 1 : -1, back = Math.floor(j / 2) * 1.1 - 0.4, fx = Math.sin(r.yaw), fz = Math.cos(r.yaw);
       const at = { x: r.x + fz * side * 0.75 - fx * back, z: r.z - fx * side * 0.75 - fz * back };
       u.post = at; u.target = null; u.march = u.amove = false;
-      const tt = tileAt(b, at.x, at.z);
-      if (tt && !tt.wall && !tt.rampart) { u.x = at.x; u.z = at.z; u.tile = tt; }
+      const dx = at.x - u.x, dz = at.z - u.z, d = Math.hypot(dx, dz), stepLen = Math.min(d, (CLASH.ramSpeed * 1.5 + 2.5) * dt);
+      const nx = d > 0 ? u.x + dx / d * stepLen : u.x, nz = d > 0 ? u.z + dz / d * stepLen : u.z;
+      const tt = tileAt(b, nx, nz);
+      if (tt && !tt.wall && !tt.rampart) { u.x = nx; u.z = nz; u.tile = tt; }
       u.facing = r.yaw;
       u.cover = b.units.filter((o) => own(o) && dist(o, u) < 2.6).length >= 2;
     });

@@ -518,3 +518,5 @@ The formation is set with a 진형 button beside 전체 in the battle cards, for
 - 0.208.0 army.ally(우호 부족): enterNextChapter에서 2·3장 직전 chooseAlly(그 장 routePeoples 3택)→nextChapter(army, ally) 고정 민족, 나머지 2는 drawPeoples 무작위+룰렛 연출 revealPeoples, 마을 home 행=ally·최소 ALLY_ROW 3, slotOpen·hireCost 할인, 4장 해제. 전역 기록 탭(요약 타일/병사 카드/경로 노드)+초상 칩. tipChip 마우스 hover 표시·이탈 시 닫힘
 - 0.209.0 튜토리얼: 첫 방문 welcome()(흐름 4단계·훈련/바로 시작), tutFocus(body[data-tut]=map|hire|shop|equip|battle)로 다음 대상 발광+금테+#tut-badge, 코치 체크리스트·짧은 문구, 첫 웨이브 1명, 패배 시 tutFrozen으로 다시 해보기·승리 시 new-run
   · 1장 시작도 revealPeoples(1, null, …) 세 칸 모두 추첨. chapter4Clash 테스트의 낡은 'mountain' 기대값을 route 민족 포함 검사로 수정
+  · PC .hb 확대 규칙에서 legion 제외, 충차 막대는 crewMax(ramCrew+extraCrew+strong) 기준
+  · 충차 병사 crewSlot 고정 + 자리로 걸어서 이동(순간이동·자리 섞임 제거)
