@@ -8,7 +8,7 @@ export const houseOf = (realm: string): Origin => (realm === 'south' ? 'crescent
 /** The three peoples who live on the islands: the villages, the starting draw and the prisoners come from these. */
 export const PEOPLES: Origin[] = ['coast', 'mountain', 'forest', 'wetland', 'nomad'];
 export type UnitKind =
-  | 'nomadRecruit' | 'nomadSaber' | 'nomadShield' | 'nomadGuard' | 'nomadJavelin' | 'nomadVeteranJav' | 'nomadEliteJav' | 'nomadBow' | 'nomadComposite' | 'nomadEliteBow' | 'nomadTwin' | 'nomadHorseBow' | 'marshRecruit' | 'marshBill' | 'marshGlaive' | 'marshReaper' | 'marshPike' | 'marshMace' | 'marshVeteranMace' | 'marshGuard' | 'marshSpearShield' | 'marshSling' | 'marshVeteranSling' | 'marshCrossbow'
+  | 'nomadRecruit' | 'nomadSaber' | 'nomadShield' | 'nomadGuard' | 'nomadJavelin' | 'nomadVeteranJav' | 'nomadEliteJav' | 'nomadBow' | 'nomadComposite' | 'nomadEliteBow' | 'nomadTwin' | 'nomadHorseBow' | 'marshRecruit' | 'marshBill' | 'marshGlaive' | 'marshReaper' | 'marshPike' | 'marshMace' | 'marshVeteranMace' | 'marshGuard' | 'marshSpearShield' | 'marshSling' | 'marshVeteranSling' | 'marshCrossbow' | 'nomadCamel' | 'marshTowerShield'
   | 'conscript' | 'spearman' | 'pikeman' | 'phalanx' | 'swordsman' | 'guardsman' | 'javelineer' | 'crossbow' | 'arbalest' | 'repeater' | 'paviseGuard'
   | 'highlander' | 'axeman' | 'warlord' | 'berserker' | 'axethrower' | 'shieldbearer' | 'ironclad' | 'ironwall' | 'hammerer' | 'armorBreaker' | 'slinger' | 'stoneSlinger'
   | 'woodsman' | 'hunter' | 'longbow' | 'marksman' | 'swordbow' | 'skirmisher' | 'bladedancer' | 'horseArcher' | 'forestWarrior' | 'greatsword' | 'forestGuardian'
@@ -44,6 +44,8 @@ export interface UnitStats {
   eva?: number; // 회피 %: taken off the attacker's 명중률
   trueAim?: boolean; // 명궁: its shots ignore 회피
   antiCharge?: boolean;
+  highSaddle?: boolean; // 높은 안장: melee on and from foot soldiers
+  bigWall?: boolean; // 거목 방벽: planted after standing still a while
   charge?: boolean;
   mounted?: boolean; // on horseback: fast, slowed on slopes; a mounted charge needs a run-up on flat ground
   shield?: number; // damage taken from arrows and thrown weapons, multiplier
@@ -93,6 +95,7 @@ export const UNITS: Record<UnitKind, UnitStats> = {
   nomadRecruit: { name: '사막 징집병', origin:'nomad', tier:1, hp:62, dmg:8, cooldown:1.15, range:MELEE, speed:2.5, def:1, eva:8, note:'기동성 있는 근접 전투' },
   nomadSaber: { name: '사막 곡도병', origin:'nomad', tier:2, hp:100, dmg:12, cooldown:0.95, range:MELEE, speed:2.55, def:2, shield:.65,eva:12, note:'기동성 있는 근접 전투' },
   nomadShield: { name: '사막 방패병', origin:'nomad', tier:3, hp:126, dmg:13, cooldown:1.1, range:MELEE, speed:2.25, def:4, shield:.52,eva:8, note:'기동성 있는 근접 전투' },
+  nomadCamel: { name: '사막 낙타기수', origin:'nomad', tier:4, mounted:true, highSaddle:true, hp:168, dmg:16, cooldown:1.3, range:MELEE+.45, speed:3.3, def:5, shield:.45, eva:4, note:'높은 안장: 보병에게 근접 피해 +30%, 보병에게 받는 근접 피해 -20%' },
   nomadGuard: { name: '사막 중갑방패병', origin:'nomad', tier:4, hp:156, dmg:15, cooldown:1.15, range:MELEE, speed:2.05, def:6, shield:.55,eva:5, note:'기동성 있는 근접 전투' },
   nomadJavelin: { name: '사막 투창병', origin:'nomad', tier:2, hp:85, dmg:16, cooldown:2.1, range:4.5, speed:2.55, def:1, ranged:true,ammo:5,closeIn:1.4,pierce:.35,meleePierce:0,acc:79,melee:{dmg:12,cooldown:1.05}, note:'투척 후 근접무기 전환' },
   nomadVeteranJav: { name: '사막 숙련투창병', origin:'nomad', tier:3, hp:100, dmg:21, cooldown:2.1, range:5, speed:2.55, def:2, ranged:true,ammo:6,closeIn:1.4,pierce:.45,meleePierce:0,acc:83,shield:.68,melee:{dmg:14,cooldown:1.0}, note:'투척 후 근접무기 전환' },
@@ -110,6 +113,7 @@ export const UNITS: Record<UnitKind, UnitStats> = {
   marshMace: { name: '습지 철퇴방패병', origin:'wetland', tier:2, hp:98, dmg:10, cooldown:1.3, range:MELEE, speed:1.95, def:3, shield:.62,pierce:.2, note:'갑옷 관통·방패 방어' },
   marshVeteranMace: { name: '습지 중철퇴병', origin:'wetland', tier:3, hp:137, dmg:15, cooldown:1.4, range:MELEE, speed:1.85, def:5, shield:.56,pierce:.35, note:'갑옷 관통·방패 방어' },
   marshGuard: { name: '습지 철갑수호병', origin:'wetland', tier:4, hp:165, dmg:16, cooldown:1.45, range:MELEE, speed:1.75, def:6, shield:.5,pierce:.4, note:'갑옷 관통·방패 방어' },
+  marshTowerShield: { name: '습지 거목방패병', origin:'wetland', tier:4, hp:178, dmg:11, cooldown:1.4, range:MELEE+.35, speed:1.45, def:6, shield:.6, antiCharge:true, bigWall:true, note:'거목 방벽: 1초 멈춰 서면 자신 화살 피해 -60%, 가까운 아군 화살 피해 -50%' },
   marshSpearShield: { name: '습지 방패창병', origin:'wetland', tier:3, hp:132, dmg:12, cooldown:1.3, range:MELEE+.35, speed:1.9, def:4, shield:.55,antiCharge:true, note:'장병기 돌격 저지' },
   marshSling: { name: '습지 투석병', origin:'wetland', tier:2, hp:74, dmg:13, cooldown:1.7, range:5.5, speed:2.3, def:1, ranged:true,ammo:6,closeIn:1.4,acc:78,melee:{dmg:10,cooldown:1.15}, note:'투척 후 근접무기 전환' },
   marshVeteranSling: { name: '습지 숙련투석병', origin:'wetland', tier:3, hp:99, dmg:18, cooldown:1.85, range:6.5, speed:2.2, def:2, ranged:true,ammo:7,closeIn:1.4,acc:84,melee:{dmg:13,cooldown:1.1}, note:'투척 후 근접무기 전환' },
@@ -320,7 +324,7 @@ export const ORIGINS: Record<Origin, { name: string; recruit: UnitKind; blurb: s
 export const PROMOTIONS: Partial<Record<UnitKind, UnitKind[]>> = {
   nomadRecruit: ['nomadSaber', 'nomadJavelin', 'nomadBow'],
   nomadSaber: ['nomadShield', 'nomadTwin'],
-  nomadShield: ['nomadGuard'],
+  nomadShield: ['nomadGuard', 'nomadCamel'],
   nomadJavelin: ['nomadVeteranJav'],
   nomadVeteranJav: ['nomadEliteJav'],
   nomadBow: ['nomadComposite', 'nomadHorseBow'],
@@ -330,6 +334,7 @@ export const PROMOTIONS: Partial<Record<UnitKind, UnitKind[]>> = {
   marshGlaive: ['marshReaper'],
   marshMace: ['marshVeteranMace', 'marshSpearShield'],
   marshVeteranMace: ['marshGuard'],
+  marshSpearShield: ['marshTowerShield'],
   marshSling: ['marshVeteranSling', 'marshCrossbow'],
   conscript: ['spearman', 'swordsman', 'crossbow'],
   spearman: ['pikeman'],
@@ -372,7 +377,7 @@ export const promoteCost = (from: UnitKind, to: UnitKind) => (finalKind(to) ? MA
 export const MASTERY = {
   fastXp: 70, // tier 2 to a tier-3 line end, instead of 100
   xp: 100, // more experience after that for the star
-  power: { guardsman: 1.2, javelineer: 1.28, axethrower: 1.28, arbalest: 1.2, repeater: 1.45, swordbow: 1.35, bladedancer: 1.25, horseArcher: 1.4, paviseGuard: 1.2, stoneSlinger: 1.2, nomadTwin: 1.25, nomadHorseBow: 1.3, marshPike: 1.25, marshSpearShield: 1.2, marshVeteranSling: 1.2, marshCrossbow: 1.2 } as Partial<Record<UnitKind, number>>, // health and damage: the lines that fall off most get the most
+  power: { guardsman: 1.2, javelineer: 1.28, axethrower: 1.28, arbalest: 1.2, repeater: 1.45, swordbow: 1.35, bladedancer: 1.25, horseArcher: 1.4, paviseGuard: 1.2, stoneSlinger: 1.2, nomadTwin: 1.25, nomadHorseBow: 1.3, marshPike: 1.25, marshVeteranSling: 1.2, marshCrossbow: 1.2 } as Partial<Record<UnitKind, number>>, // health and damage: the lines that fall off most get the most
   def: 2, // and 방어력
   ammo: 3, // throwers: more to throw
   refill: 3, // and one picked up again every this many seconds
@@ -391,7 +396,6 @@ export const MASTERY = {
     nomadTwin: '쌍곡도 전투 숙련',
     nomadHorseBow: '기마궁술 숙련',
     marshPike: '장창 전투 숙련',
-    marshSpearShield: '방패창 전투 숙련',
     marshVeteranSling: '돌 +3, 투척 속도 증가, 남은 돌이 있을 때 3초마다 회수',
     marshCrossbow: '쇠뇌 사격 숙련',
   } as Partial<Record<UnitKind, string>>,

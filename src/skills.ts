@@ -3,7 +3,7 @@ import { BATTLE, FOE_KIT, RAID, TACTICS, UNITS, type UnitKind } from './data.ts'
 
 export type SkillKey = 'shield' | 'guard' | 'pierce' | 'trueAim' | 'shieldBreak' | 'cleave' | 'charge' | 'antiCharge' | 'mounted'
   | 'flank' | 'stunHit' | 'rage' | 'volley' | 'throw' | 'quiver' | 'closeIn'
-  | 'skirt' | 'kite' | 'pikeRank' | 'wall' | 'drill' | 'herald' | 'recharge' | 'flees' | 'taunt';
+  | 'skirt' | 'kite' | 'pikeRank' | 'wall' | 'drill' | 'herald' | 'recharge' | 'flees' | 'taunt' | 'highSaddle' | 'bigWall' | 'escort' | 'shieldWall' | 'rally' | 'lasso' | 'hounds' | 'raise';
 
 const pct = (v: number) => `${Math.round(v * 100)}%`;
 const cut = (mul: number) => `${Math.round((1 - mul) * 100)}%`;
@@ -30,6 +30,14 @@ export const SKILL_INFO: Record<SkillKey, { name: string; about: string }> = {
   kite: { name: '견제', about: `던질 것이 남아 있을 때 보병이 ${FOE_KIT.kiteReach} 안으로 붙으면 ${FOE_KIT.kiteTime}초 물러나며 던진다.` },
   pikeRank: { name: '장창 대열', about: '같은 방향을 보는 근접 장창병 2명 이상이 주변에 있으면 정면 근접 공격 +12%, 받는 피해 -18%.' },
   taunt: { name: '도발', about: '가까이 있는 근접 적(장군 제외)이 다른 병사보다 이 병사를 먼저 노린다.' },
+  highSaddle: { name: '높은 안장', about: '보병에게 주는 근접 피해 +30%, 보병에게 받는 근접 피해 -20%. 기병끼리는 효과 없음.' },
+  bigWall: { name: '거목 방벽', about: '1초 이상 멈춰 서면 큰 방패를 땅에 박는다. 자신이 받는 화살·투척 피해 -60%, 1.8 거리 안 아군 -50%.' },
+  escort: { name: '호위', about: `가까이 있는 아군이 맞으면 그 피해의 ${pct(BATTLE.guardShare)}를 대신 받는다(체력 30% 이상일 때).` },
+  shieldWall: { name: '방패벽', about: `1.8 거리 안 아군이 받는 화살·투척 피해 ${cut(BATTLE.wallCut)} 감소.` },
+  rally: { name: '기수 깃발', about: '반경 5 안 같은 편 기병의 이동 속도 +15%.' },
+  lasso: { name: '올가미', about: '9초마다 5.5 거리 안에서 홀로 떨어진 병사를 끌어당겨 1.3초 쓰러뜨린다.' },
+  hounds: { name: '사냥개 풀기', about: '적이 10 거리 안에 들어오면 사냥개 2마리를 풀어놓는다.' },
+  raise: { name: '망자 일으키기', about: '6초마다 5 거리 안의 쓰러진 아군 하나를 체력 60%로 다시 일으킨다. 맞으면 주문이 끊긴다.' },
   wall: { name: '방패 밀집', about: `붙어 선 방패병마다 방어력 +1 (최대 +${FOE_KIT.wallMax}).` },
   drill: { name: '일제사격', about: `쇠뇌병 ${FOE_KIT.drillCount}명 이상이 ${FOE_KIT.drillReach} 안에 모이면 사격 피해가 오른다.` },
   herald: { name: '지휘', about: `반경 ${RAID.hornReach} 안의 같은 편 공격 간격이 ${cut(RAID.hornPace)} 짧아진다.` },
@@ -103,6 +111,14 @@ export function skillsOf(k: UnitKind): UnitSkill[] {
   if (st.kite) add('kite', SKILL_INFO.kite.about);
   if (st.pikeRank) add('pikeRank', SKILL_INFO.pikeRank.about);
   if (k === 'ironwall') add('taunt', '3.5 거리 안의 근접 적(장군 제외)이 다른 병사보다 이 병사를 먼저 노림'); // battle.ts: the dead close by go for it first
+  if (st.highSaddle) add('highSaddle', '보병에게 근접 피해 ×1.3, 보병에게 받는 근접 피해 ×0.8');
+  if (st.bigWall) add('bigWall', '1초 멈추면 자신 원거리 피해 -60%, 가까운 아군 -50%');
+  if (k === 'guardsman') add('escort', `1.6 거리 안 아군이 받는 피해 ${pct(BATTLE.guardShare)}를 대신 받음`); // battle.ts: 근위병 호위
+  if (k === 'shieldbearer') add('shieldWall', `1.8 거리 안 아군 화살 피해 ${cut(BATTLE.wallCut)} 감소`); // battle.ts: 방패벽
+  if (k === 'wolfBanner') add('rally', SKILL_INFO.rally.about);
+  if (k === 'wolfLasso') add('lasso', SKILL_INFO.lasso.about);
+  if (k === 'lionHoundmaster') add('hounds', SKILL_INFO.hounds.about);
+  if (k === 'shaman') add('raise', SKILL_INFO.raise.about);
   if (st.wall) add('wall', SKILL_INFO.wall.about);
   if (st.drill) add('drill', `쇠뇌병 ${FOE_KIT.drillCount}명 이상 모이면 사격 피해 ×${st.drill}`);
   if (st.herald) add('herald', SKILL_INFO.herald.about);
