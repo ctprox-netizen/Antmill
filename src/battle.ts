@@ -3200,7 +3200,7 @@ function strike(b: Battle, u: Unit, o: Unit) {
     const hit = b.units.filter((x) => x !== o && alive(x) && x.side === o.side && d2(x, o) <= TACTICS.cleaveReach && Math.cos(Math.atan2(x.x - u.x, x.z - u.z) - u.facing) > 0.2).slice(0, TACTICS.cleaveMax);
     if (hit.length) { b.events.push({ type: 'counter', id: u.id, word: '휩쓸기!' }); for (const x of hit) hurt(b, x, dmg * TACTICS.cleaveDmg, u, false); }
   }
-  if (shoot && st.ammo !== undefined && alive(o) && !o.gen) o.stun = Math.max(o.stun, BATTLE.throwStun * (u.star ? 2 : 1));
+  if (shoot && st.ammo !== undefined && alive(o) && !o.gen) o.stun = Math.max(o.stun, (st.throwStun ?? BATTLE.throwStun) * (u.star ? 2 : 1));
   u.bare = false;
   if (shoot && u.star && u.kind === 'arbalest') { const x = behind(b, u, o, 3); if (x) hurt(b, x, dmg * 0.8, u, true); } // 숙련: one more through // a javelin or thrown axe staggers
   if (flame) for (const x of [o, ...b.units.filter((x) => x !== o && alive(x) && x.side === o.side && x.rising <= 0 && d2(x, o) <= (special?.fire ? 1.8 : 1)).sort((p, q) => d2(o, p) - d2(o, q)).slice(0, special?.fire ?? Infinity)]) if (alive(x)) x.burn = { until: b.t + burnFor(b), dps: 4 * u.power, by: u, tick: b.t + 0.5, spread: !special?.fire };
@@ -3604,12 +3604,13 @@ export function hurt(b: Battle, o: Unit, dmg: number, by: Unit, ranged: boolean,
     if (ot.highSaddle && !bt.mounted) dmg *= 0.8;
   }
   // 거목 방벽: the great shield planted after standing a second, for itself and those close by
+  // 방벽: only the strongest nearby wall protection applies; no aura stacking.
   if (ranged) {
     if (ot.bigWall && stillFor(b, o, 1)) dmg *= 0.4;
     else if (b.units.some((w) => w !== o && UNITS[w.kind].bigWall && alive(w) && w.side === o.side && d2(w, o) <= 1.8 && stillFor(b, w, 1))) dmg *= 0.5;
+    else if (o.side === 'ally' && !ot.shieldWall && b.units.some((w) => w !== o && UNITS[w.kind].shieldWall && alive(w) && w.side === o.side && d2(w, o) <= 1.8)) dmg *= BATTLE.wallCut;
+    if (o.star && o.kind === 'paviseGuard' && stillFor(b, o, 0.6)) dmg *= 0.8;
   }
-  // 방패벽: a shieldbearer close by takes the arrows meant for those behind it
-  if (ranged && o.side === 'ally' && o.kind !== 'shieldbearer' && b.units.some((w) => w.kind === 'shieldbearer' && alive(w) && w.side === 'ally' && d2(w, o) <= 1.8)) dmg *= BATTLE.wallCut;
   if (by.side === 'ally' && o.side === 'enemy' && ot.shield !== undefined && rel(b, 'ram')) dmg *= 1.5;
   if (!plain && !ranged && has(o, 'block') && Math.cos(Math.atan2(by.x - o.x, by.z - o.z) - o.facing) > 0 && b.rand() < 0.3) dmg = 0;
   // 수호자: a hero close by takes near a third of a soldier's blow

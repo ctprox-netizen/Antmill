@@ -197,3 +197,70 @@ test('높은 안장 and 거목 방벽 change the damage they should', async () =
   const moving = [arrow(wall), arrow(mate)];
   assert.ok(Math.abs(still[0] / moving[0] - 0.4) < 0.02 && Math.abs(still[1] / moving[1] - 0.5) < 0.02);
 });
+
+test('mountain shield wall survives promotion and only the strongest wall protects', async () => {
+  const { startSkirmish, addUnitAt, hurt } = await import('./battle.ts');
+  const { makeIsland } = await import('./island.ts');
+  const { BATTLE } = await import('./data.ts');
+  const b = startSkirmish(makeIsland(5), newArmy(1, ['conscript'], 5), 5);
+  const mate = b.units.find(u => u.kind === 'conscript')!;
+  b.units = [mate]; b.t = 5;
+  const foe = addUnitAt(b, 'enemy', 'skeleton', mate.x, mate.z);
+  const shield = addUnitAt(b, 'ally', 'shieldbearer', mate.x, mate.z);
+  const loss = () => { mate.hp = mate.maxHp; const h = mate.hp; hurt(b, mate, 30, foe, true); return h - mate.hp; };
+  shield.fallen = true; const base = loss(); shield.fallen = false;
+  for (const k of ['shieldbearer', 'ironclad', 'ironwall'] as const) {
+    shield.kind = k;
+    assert.ok(skillsOf(k).some(s => s.key === 'shieldWall'));
+    assert.ok(Math.abs(loss() / base - BATTLE.wallCut) < 1e-6);
+  }
+  const tower = addUnitAt(b, 'ally', 'marshTowerShield', mate.x, mate.z);
+  tower.movedAt = -99;
+  assert.ok(Math.abs(loss() / base - .5) < 1e-6, 'not .375 from stacking');
+  tower.movedAt = b.t;
+  assert.ok(Math.abs(loss() / base - .75) < 1e-6, 'moving tower leaves mountain wall in effect');
+});
+
+test('five culture balance: projectile subclasses, mass, mace and mastery match actual rules', async () => {
+  const { MASS, MACE_KINDS } = await import('./data.ts');
+  for (const [k0, st] of Object.entries(UNITS)) if (st.origin === 'wetland' || st.origin === 'nomad') assert.ok(MASS[k0 as UnitKind]! > 0, k0);
+  assert.ok(MASS.nomadCamel! > MASS.nomadHorseBow!);
+  assert.ok(MASS.marshTowerShield! > MASS.marshPike!);
+  for (const k of ['paviseGuard', 'crossbow', 'marshCrossbow', 'nomadEliteJav'] as const) assert.ok(COUNTERS.crownMace!.hits(k), k);
+  assert.ok(!COUNTERS.crownMace!.hits('repeater'));
+  for (const k of ['marshMace','marshVeteranMace','marshGuard','retainer','oathshield','oathguard'] as const) {
+    assert.ok(MACE_KINDS.has(k)); assert.ok(UNITS[k].stunHit! > 0);
+    assert.ok(skillsOf(k).some(s => s.key === 'stunHit'));
+  }
+  assert.ok(UNITS.stoneSlinger.throwStun! > UNITS.marshVeteranSling.throwStun!);
+  assert.ok(UNITS.stoneSlinger.dmg > UNITS.marshVeteranSling.dmg);
+  assert.ok(UNITS.stoneSlinger.ammo! < UNITS.marshVeteranSling.ammo!);
+  assert.ok(skillsOf('nomadSaber').some(s => s.key === 'flank'));
+  assert.ok(skillsOf('nomadTwin').some(s => s.key === 'flank'));
+});
+
+test('flank, throw stagger and mastered pavise actually affect a fight', async () => {
+  const { startSkirmish, addUnitAt, hurt, strikeFor } = await import('./battle.ts');
+  const { makeIsland } = await import('./island.ts');
+  const b = startSkirmish(makeIsland(5), newArmy(1, ['conscript'], 5), 5);
+  const mate = b.units.find(u => u.kind === 'conscript')!;
+  b.units = []; b.rand = () => 0; b.t = 5;
+  const enemy = addUnitAt(b, 'enemy', 'skeleton', mate.x, mate.z);
+  const blade = addUnitAt(b, 'ally', 'nomadTwin', mate.x, mate.z);
+  blade.x += .8; enemy.hp = enemy.maxHp = 999;
+  const swing = () => { blade.cd = 0; const hp = enemy.hp; strikeFor(b, blade, enemy); return hp - enemy.hp; };
+  enemy.facing = Math.PI / 2; const front = swing();
+  enemy.facing = -Math.PI / 2; const rear = swing();
+  assert.ok(front > 0 && rear > front * 1.2);
+  for (const k of ['stoneSlinger', 'marshVeteranSling'] as const) {
+    const sling = addUnitAt(b, 'ally', k, mate.x, mate.z);
+    sling.x += 3; sling.cd = 0; enemy.stun = 0;
+    strikeFor(b, sling, enemy);
+    assert.equal(enemy.stun, UNITS[k].throwStun);
+  }
+  const pavise = addUnitAt(b, 'ally', 'paviseGuard', mate.x, mate.z);
+  pavise.star = true;
+  const shot = () => { pavise.hp = pavise.maxHp; const hp = pavise.hp; hurt(b, pavise, 30, enemy, true); return hp - pavise.hp; };
+  pavise.movedAt = b.t; const moving = shot(); pavise.movedAt = b.t - 1;
+  assert.ok(moving > 0 && Math.abs(shot() / moving - .8) < 1e-6);
+});
