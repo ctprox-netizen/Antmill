@@ -2,6 +2,9 @@
 export interface PatchNote { v: string; d: string; items: string[] } // d: the day it shipped (KST, YYYY-MM-DD): the notes are tabbed by day
 
 export const PATCH_NOTES: PatchNote[] = [
+  { v: '0.210.1', d: '2026-12-22', items: [
+    '사막 낙타기수의 혹을 크게 키워 잘 보이게 수정.',
+  ] },
   { v: '0.210.0', d: '2026-12-21', items: [
     '새 병종 사막 낙타기수(4티어): 글레이브와 방패를 든 낙타 기병. 높은 안장으로 보병에게 주는 근접 피해 +30%, 받는 근접 피해 -20%.',
     '새 병종 습지 거목방패병(4티어): 1초 멈춰 서면 거목 방벽. 자신 화살 피해 -60%, 가까운 아군 -50%. 습지 방패창병에서 승급.',
