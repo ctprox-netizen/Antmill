@@ -405,6 +405,7 @@ export const BATTLE = {
   spearVsChargeMul: 2,
   heightRange: 2, // extra range per level a shooter stands above its target
   heightDmg: 0.15, // extra damage per level above
+  uphillMelee: 0.1, uphillMin: 0.7, // 오르막 근접: a blow struck up at a foe on higher ground loses this much per level, down to uphillMin
   treeCover: 0.6, // arrows that hit someone close beside a tree (treeNear of its trunk) do this much
   treeNear: 1.0, // 나무 곁: this close (world units) to a trunk counts as among the trees: cover, a slower step
   treeBlock: 0.5, // a shot passing this close to a trunk is caught in its branches
