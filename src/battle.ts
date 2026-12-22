@@ -89,7 +89,7 @@ export interface Unit {
   sea?: boolean; // off the shore: the dead sink (shoved or thrown), a living soldier swims back to camp and sits the fight out
   calls?: number; // shamans: when it may call up the next body
   facing: number; // radians, 0 = +z
-  commandMove?: { revision:number; at?: {x:number;z:number}; until:number }; // once per adopted directive
+  commandMove?: { revision:number; role?:CommandRole; at?: {x:number;z:number}; until:number }; // once per adopted directive
   lastArcNotice?: number;
   combatTurnAt?: number; // one combat turn per simulation tick
   combatTurnTarget?: Unit;
@@ -2145,7 +2145,7 @@ function act(b: Battle, u: Unit, dt: number) {
     u.rising=Math.max(0,u.rising-dt);return;
   }
   if (u.stun > 0 && u.hk === 'gunter') u.stun = 0; // 바위 같은
-  if (u.stun > 0) { resetMountedRun(u); if (u.wheelPhase) endEnemyWheel(b,u,true); u.stun -= dt; if (u.gen) u.gen.windUntil = 0; return; } // a stunned general drops its swing
+  if (u.stun > 0) { if(u.commandMove)u.commandMove.at=undefined; resetMountedRun(u); if (u.wheelPhase) endEnemyWheel(b,u,true); u.stun -= dt; if (u.gen) u.gen.windUntil = 0; return; } // a stunned general drops its swing
   if (u.perks && !(u.side === 'ally' && u.march && !u.amove)) autos(b, u);
   if (u.hk && !(u.side === 'ally' && u.march && !u.amove)) heroSkill(b, u);
   u.cd -= dt;
@@ -2406,7 +2406,7 @@ export function updateEnemyCommands(b:Battle) {
     if(seen.length<COMMAND.minObserved)continue;
     const profile=threatProfile(seen.map(o=>({kind:o.kind,ranged:shooting(o,null)})));
     const own=men.map(u=>({id:u.id,kind:u.kind,ranged:shooting(u,null)}));
-    const doctrine=chooseDoctrine(b.realm,profile.dominant,own,Math.abs(key*37+men[0].id)%7);
+    const doctrine=chooseDoctrine(b.realm,profile.dominant,own,Math.abs(key*37)%7);
     const old=b.enemyCommands?.[key];
     const same=old?.doctrine===doctrine&&old.threat===profile.dominant;
     const focus={x:seen.reduce((n,o)=>n+o.x,0)/seen.length,z:seen.reduce((n,o)=>n+o.z,0)/seen.length};
@@ -2445,14 +2445,17 @@ function commandManoeuvre(b:Battle,u:Unit,dt:number):boolean {
   const plan=activeEnemyCommand(b,u);
   if(!plan||!commandMember(u)||u.band!==undefined||plan.doctrine==='normal'||u.raider||u.wheelPhase||
       u.engagedFoe||u.lostFoe||u.coveringFoe||u.regroup||(u.meleeRecoveryUntil??0)>b.t||(u.tauntUntil??0)>b.t||(u.backUntil??0)>b.t||
-      (u.run??0)>=BATTLE.chargeRun*.5||u.citadelSwap)return false;
+      (u.run??0)>=BATTLE.chargeRun*.5||u.citadelSwap){
+    if(u.commandMove?.at)u.commandMove.at=undefined;
+    return false;
+  }
   const role=plan.roles[u.id];
-  if(role!=='flank'&&role!=='screen'&&role!=='reserve')return false;
+  if(role!=='flank'&&role!=='screen'&&role!=='reserve'){if(u.commandMove?.at)u.commandMove.at=undefined;return false;}
   const foes=b.units.filter(o=>o.side==='ally'&&alive(o)&&o.rising<=0&&d2(u,o)<3);
-  if(foes.some(o=>d2(u,o)<1.8||inReach(u,o,b))){u.commandMove={revision:plan.revision,until:0};return false;}
+  if(foes.some(o=>d2(u,o)<1.8||inReach(u,o,b))){u.commandMove={revision:plan.revision,role,until:0};return false;}
   let move=u.commandMove;
   if(move?.revision!==plan.revision){
-    move=u.commandMove={revision:plan.revision,until:b.t+COMMAND.manoeuvre};
+    move=u.commandMove={revision:plan.revision,role,until:b.t+COMMAND.manoeuvre};
     const dx=plan.focus.x-u.x,dz=plan.focus.z-u.z,L=Math.hypot(dx,dz);
     if(role==='flank'&&L>=3&&L<=COMMAND.sight){
       // Waypoint is only a short lateral shift; the normal cavalry charge
@@ -2463,9 +2466,9 @@ function commandManoeuvre(b:Battle,u:Unit,dt:number):boolean {
         if(straightWay(b,u,p)&&tileAt(b,p.x,p.z)?.h===u.tile.h){move.at=p;break;}
       }
     }else if(role==='screen'||role==='reserve'){
-      const mates=b.units.filter(o=>o!==u&&o.side===u.side&&o.rearGroup===u.rearGroup&&alive(o)&&o.rising<=0&&d2(u,o)<4);
+      const mates=b.units.filter(o=>o!==u&&o.side===u.side&&o.rearGroup===u.rearGroup&&commandMember(o)&&d2(u,o)<4);
       const shooter=mates.filter(o=>shooting(o,null)).sort((a,c)=>d2(u,a)-d2(u,c))[0]??
-        (role==='screen'&&plan.doctrine==='shieldAdvance'?mates.find(o=>plan.roles[o.id]==='front'&&!UNITS[o.kind].mounted):undefined);
+        (role==='screen'&&(plan.doctrine==='shieldAdvance'||plan.doctrine==='pikeScreen')?mates.find(o=>plan.roles[o.id]==='front'&&!UNITS[o.kind].mounted):undefined);
       if(shooter){
         const x=plan.focus.x-shooter.x,z=plan.focus.z-shooter.z,len=Math.hypot(x,z)||1;
         const gap=role==='reserve'?(UNITS[u.kind].mounted?-.8:.8):1.45;
@@ -2474,7 +2477,11 @@ function commandManoeuvre(b:Battle,u:Unit,dt:number):boolean {
       }
     }
   }
-  if(!move.at||b.t>=move.until||d2(u,move.at)<.4){move.at=undefined;return false;}
+  if(!move.at||move.role!==role||b.t>=move.until||d2(u,move.at)<.4||
+      tileAt(b,move.at.x,move.at.z)?.h!==u.tile.h||!straightWay(b,u,move.at)||
+      solidsNear(b,move.at.x,move.at.z).some(o=>d2(o,move.at!)<o.r+BATTLE.unitRadius)){
+    move.at=undefined;return false;
+  }
   u.foe=null;moveTo(b,u,move.at,dt);return true;
 }
 

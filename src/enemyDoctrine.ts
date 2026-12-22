@@ -67,16 +67,19 @@ export function assignCommandRoles(plan:Doctrine,own:readonly CommandTroop[],thr
   for(const t of sorted)roles[t.id]=t.ranged?'fire':'front';
   const limit=Math.max(1,Math.floor(sorted.length/3));
   if(plan==='wideAttack'||plan==='mountedFlank'){
-    const mobile=sorted.filter(plan==='mountedFlank'?isRider:isMobile).sort((a,b)=>UNITS[b.kind].speed-UNITS[a.kind].speed||a.id-b.id);
+    const mobile=sorted.filter(t=>plan==='mountedFlank'?isRider(t):isMobile(t)&&(threat!=='spear'||!isRider(t))).sort((a,b)=>UNITS[b.kind].speed-UNITS[a.kind].speed||a.id-b.id);
     for(const t of mobile.slice(0,limit))roles[t.id]='flank';
   }
   if(plan==='pikeScreen'||plan==='screenedFire'||plan==='shieldAdvance'||plan==='rangedProbe'){
     const screen=sorted.filter(plan==='pikeScreen'?isSpear:isShield);
-    for(const t of screen.slice(0,limit))roles[t.id]='screen';
-    if(plan==='pikeScreen'&&sorted.length>=5&&screen.length>=2)roles[screen[1].id]='reserve';
+    // Shared cap: screens and reserves together never exceed one third.
+    const reserve=plan==='rangedProbe'&&threat==='spear'&&sorted.some(t=>t.ranged)
+      ?sorted.filter(isRider).slice(0,limit):[];
+    for(const t of reserve)roles[t.id]='reserve';
+    const chosen=screen.slice(0,limit-reserve.length);
+    for(const t of chosen)roles[t.id]='screen';
+    if(plan==='pikeScreen'&&chosen.length>=2)roles[chosen[chosen.length-1].id]='reserve';
   }
-  if(plan==='rangedProbe'&&threat==='spear'&&sorted.some(t=>t.ranged))
-    for(const t of sorted.filter(isRider).slice(0,limit))roles[t.id]='reserve';
   if(plan==='armourFocus')for(const t of sorted.filter(isPiercer))roles[t.id]='fire';
   return roles;
 }

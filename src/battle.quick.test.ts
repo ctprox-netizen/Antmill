@@ -1060,3 +1060,68 @@ test('a local command changes only after observation and preparation; no RNG, di
   b.hunt=true;assert.equal(activeEnemyCommand(b,men[0]),undefined);b.hunt=false;
   b.t=13;allies.forEach(u=>pos(u,25,0));updateEnemyCommands(b);assert.equal(b.enemyCommands?.[101],undefined);
 });
+
+test('command role budgets are shared and a spear-heavy enemy never receives a cavalry flank fallback',async()=>{
+  const {chooseDoctrine,assignCommandRoles}=await import('./enemyDoctrine.ts');
+  const roster=[
+    {id:1,kind:'lionKnight',ranged:false},{id:2,kind:'whiteSpear',ranged:false},
+    {id:3,kind:'whiteSpear',ranged:false},{id:4,kind:'whiteXbow',ranged:true},
+    {id:5,kind:'swordsman',ranged:false},{id:6,kind:'lionKnight',ranged:false},
+  ] as const;
+  // Use a known fast unshielded foot troop to force the wide fallback.
+  const mobile={id:7,kind:'lionHound' as const,ranged:false};
+  const own=[...roster.slice(0,6),mobile];
+  for(let n=3;n<=own.length;n++){
+    const group=own.slice(0,n);
+    for(const doctrine of ['pikeScreen','screenedFire','rangedProbe','shieldAdvance','wideAttack','mountedFlank'] as const){
+      const roles=assignCommandRoles(doctrine,group,'spear');
+      assert.ok(Object.values(roles).filter(r=>r==='screen'||r==='reserve'||r==='flank').length<=Math.floor(n/3),doctrine);
+    }
+  }
+  const group=[roster[0],roster[5],mobile];
+  assert.equal(chooseDoctrine('lion','spear',group),'wideAttack');
+  const roles=assignCommandRoles('wideAttack',group,'spear');
+  assert.equal(roles[1],'front');assert.equal(roles[6],'front');assert.equal(roles[7],'flank');
+});
+
+test('command detour is permanently cancelled by a blocked route or a stun in the same directive',()=>{
+  for(const interruption of ['wall','stun','contact','role'] as const){
+    const b=startBattle(makeContinentalBattlefield(23,'openfield'),newArmy(1,['crossbow','crossbow','crossbow'],23),23);
+    b.nextWave=Infinity;b.realm='lion';b.t=1;
+    for(const t of b.island.tiles.values())Object.assign(t,{h:0,ramp:-1,wall:false,tree:false,rock:false,mud:false});
+    const allies=b.units.filter(u=>u.side==='ally'&&u.kind==='crossbow');b.units=[...allies];
+    const pos=(u:Unit,x:number,z:number)=>Object.assign(u,{x,z,tile:tileAt(b,x,z)!});
+    allies.forEach((u,i)=>{pos(u,6,i-1);u.stun=1e9});
+    const men=(['lionKnight','lionSword','lionBow'] as const).map((kind,i)=>{const u=addUnitAt(b,'enemy',kind,-1,i*2);u.rearGroup=101;return u;});
+    updateEnemyCommands(b);b.t=2;
+    const rider=men[0],plan=activeEnemyCommand(b,rider)!;assert.equal(plan.roles[rider.id],'flank');
+    const dest={x:-1,z:-2};
+    rider.commandMove={revision:plan.revision,role:'flank',at:dest,until:3.8};
+    const tile=tileAt(b,dest.x,dest.z)!;
+    if(interruption==='wall')tile.wall=true;
+    if(interruption==='stun')rider.stun=.1;
+    if(interruption==='contact')pos(allies[0],0,0);
+    if(interruption==='role')plan.roles[rider.id]='front';
+    step(b,.05);assert.equal(rider.commandMove?.at,undefined,interruption);
+    tile.wall=false;rider.stun=0;pos(allies[0],6,-1);plan.roles[rider.id]='flank';
+    step(b,.05);assert.equal(rider.commandMove?.at,undefined,'must not resume '+interruption);
+  }
+});
+
+test('an opaque wall prevents observation and loss of the first scout does not change a stable doctrine variant',()=>{
+  const b=startBattle(makeContinentalBattlefield(23,'openfield'),newArmy(1,['crossbow','crossbow','crossbow'],23),23);
+  b.nextWave=Infinity;b.realm='wolf';b.t=1;
+  for(const t of b.island.tiles.values())Object.assign(t,{h:0,ramp:-1,wall:false,tree:false,rock:false,mud:false});
+  const allies=b.units.filter(u=>u.side==='ally'&&u.kind==='crossbow');b.units=[...allies];
+  allies.forEach((u,i)=>Object.assign(u,{x:5,z:i-1,tile:tileAt(b,5,i-1)!}));
+  const men=(['lionSword','lionKnight','lionSword','lionBow','lionKnight'] as const).map((kind,i)=>{const u=addUnitAt(b,'enemy',kind,-2,(i-2)*.4);u.rearGroup=7;return u;});
+  const wall=new Set<ReturnType<typeof tileAt>>();
+  for(let z=-4;z<=4;z+=.1)wall.add(tileAt(b,1,z));
+  for(const t of wall)if(t)t.wall=true;
+  updateEnemyCommands(b);assert.equal(b.enemyCommands?.[7],undefined);
+  for(const t of wall)if(t)t.wall=false;
+  b.t=7;updateEnemyCommands(b);const first=b.enemyCommands?.[7];assert.ok(first);assert.equal(first.doctrine,'rangedProbe');
+  men[0].fallen=true;b.t=13;updateEnemyCommands(b);
+  assert.equal(b.enemyCommands?.[7]?.doctrine,first.doctrine);
+  assert.equal(b.enemyCommands?.[7]?.revision,first.revision);
+});
