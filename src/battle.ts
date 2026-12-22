@@ -3256,7 +3256,8 @@ export function plannedWay(b: Battle, u: Unit, to: { x: number; z: number }): { 
 }
 
 /** 무빙 샷: the army's mounted archers loose from the saddle without stopping. */
-const movingShooter = (u: Unit) => u.side === 'ally' && !u.hero && !!UNITS[u.kind].mounted && !!UNITS[u.kind].ranged && UNITS[u.kind].ammo === undefined;
+const movingShooter = (u: Unit) => u.side === 'ally' && ((!u.hero && !!UNITS[u.kind].mounted && !!UNITS[u.kind].ranged && UNITS[u.kind].ammo === undefined)
+  || u.hk === 'bayar'); // 달리며 쏘기: 바야르 shoots on the move like a horse archer
 function ridingShot(b: Battle, u: Unit) {
   if (!movingShooter(u)) return;
   let mark = u.target && alive(u.target) && shooting(u, u.target) && d2(u, u.target) <= bowReach(u, u.target) && sight(b, u, u.target) ? u.target : null;
