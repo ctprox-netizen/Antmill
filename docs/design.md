@@ -560,3 +560,11 @@ The formation is set with a 진형 button beside 전체 in the battle cards, for
 - 비교 재현: `node tools/benchmark-command-ai.mjs --operations --stage=5 --compact`, `--operations --stage=6 --army=12 --compact --holdout`, `--operations --stage=7 --army=12 --compact` (큰 병력 검증은 테스트용으로 대기 병력도 편성). 기존 지휘 AI와 분대 AI ON/OFF 동일 조건 216쌍: 적 승리 140→140, 아군 쓰러짐 1953→1953, 시간 초과 0, 분대 작전 실행 12/216. 직접 조성한 압박 전열/기동·화력 병력 배치 `node tools/benchmark-operation-formation.mjs` 72쌍: 적 승리 35→38, 적 쓰러짐 308→295, 아군 쓰러짐 277→276, 시간 초과 0, 실행 48/72. 북방 9→11, 남방 12→12, 철왕국 0→0, 백십자 0→0, 사자 7→8, 늑대 7→7. 인위적으로 작전 성립 조건을 마련한 별도 표본이며, 일반 캠페인 효과 증명은 제한적. 실제 플레이 체감/순수 어택땅 직접 비교 미검증.
 - 배포용 패치노트 후보: '적군의 근접 전열이 아군을 붙잡으면 주변 기동부대가 노출된 사수를 함께 공격하고, 적 사수는 조건에 맞는 공동 지원 사격을 실시합니다. 작전 실패 시 즉시 일반 전투로 복귀합니다.'
 - 0.213.1: 저지 전용 동작 braceThrust (figure.ts), attack 이벤트 brace 플래그.
+- 0.213.2: 중기병 165/17/6 (체급 정상화).
+- 0.213.2: eventShare .26, show() 배경 지도 재그리기 생략, wave-edge 완화, pincerGap 8.
+- 0.213.2: 기병 선회(horseTurnRadius·horseMinTurn·horseMinPace·horseAccel/Brake, Unit.gait), 고용 토스트 이름만.
+- 0.213.2: 여관 세로 카드, 기질 파랑/주황, arcNotice 조절, 가문 이름 축약, hold 봉화 shrineToward .35 · shrineGraveGap 7.
+- 0.213.2: 선택 후 창 높이 유지(kept-height), 붕대 부위(head/arm/leg), 장수는 편성 상한 밖.
+- 0.213.2: #unit-panel(선택 유닛 정보) 미니맵 반대쪽 아래, 미니맵 기본 오른쪽.
+- 0.213.2: 적 전술은 출전 화면(setupTactics, 같은 rollTactics), 지도 툴팁 trait-tip 인라인.
+- 0.213.2: bookStop() 공통 그림책 틀(상점·야영·진지), ev-book 1120×720, breakCharge(기절·감속·적 밀침).

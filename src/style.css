@@ -8291,7 +8291,7 @@ body[data-tut="battle"][data-coach="3"] #coach-next { animation: tut-glow 1.1s e
 }
 
 /* ---------- 그림책형 사건 화면: picture left with the story over it, choice cards right ---------- */
-[data-ui] #village.ev-book { width: min(1480px, 94vw) !important; max-width: none !important; height: min(820px, 90vh) !important; max-height: none !important;
+[data-ui] #village.ev-book { width: min(1120px, calc(100% - 32px)) !important; max-width: none !important; height: min(720px, calc(100dvh - 28px)) !important; max-height: none !important;
   padding: 0 !important; display: block !important; overflow: hidden !important; border-radius: 14px; }
 [data-ui] #village.ev-book > #village-title, [data-ui] #village.ev-book > #village-text { display: none !important; }
 [data-ui] #village.ev-book #village-hire.evb { position: absolute; inset: 0; display: grid !important; grid-template-columns: 47% 1fr; gap: 0 !important; padding: 0 !important; margin: 0 !important;
@@ -8430,3 +8430,79 @@ body[data-tut="battle"][data-coach="3"] #coach-next { animation: tut-glow 1.1s e
   [data-ui] #village.ev-book .evb-card .evb-body b { margin-bottom: 2px !important; }
   #village.ev-book .evb-confirm { padding-top: 4px; }
 }
+/* 0.213.2: the off-screen wave glow, calmer: a soft amber breath instead of a red strobe; "soon" only brightens, it never flashes */
+.wave-edge { width: 280px; height: 280px; background: radial-gradient(circle, rgba(255,140,50,.42), rgba(255,110,40,.16) 42%, transparent 70%); animation: wave-edge-breathe 2.4s ease-in-out infinite alternate; }
+.wave-edge.soon { animation: wave-edge-breathe 1.6s ease-in-out infinite alternate; background: radial-gradient(circle, rgba(255,90,40,.55), rgba(255,80,30,.22) 42%, transparent 70%); }
+@keyframes wave-edge-breathe { from { opacity: .55; } to { opacity: .85; } }
+/* 0.213.2 여관: tall cards with the whole 3D figure, two side by side */
+#village .stall.inn .inn-cards { display: grid !important; grid-template-columns: 1fr 1fr; gap: 8px; align-content: start; overflow: visible; }
+#village .stall.inn .inn-cards .stall-empty { grid-column: 1 / -1; }
+#village .stall.inn .inn-card { position: relative; display: flex; flex-direction: column; padding: 0; min-height: 0; border-radius: 8px; overflow: hidden; cursor: pointer;
+  border: 2px solid #b08a4a; background: radial-gradient(circle at 50% 38%, #6a5236, #24180d 75%); box-shadow: inset 0 0 0 1px #000a, 0 3px 8px #0008; color: #f3e6c8; transition: transform .12s, border-color .12s; }
+#village .stall.inn .inn-card:hover { border-color: #f0cd72; transform: translateY(-2px); }
+#village .stall.inn .inn-card.poor { filter: grayscale(.4) brightness(.8); }
+#village .stall.inn .inn-fig { display: block; width: 100%; aspect-ratio: 3 / 4; object-fit: cover; object-position: 50% 45%; }
+#village .stall.inn .inn-name { display: block; padding: 4px 6px 6px; text-align: center; background: linear-gradient(transparent, #0009 30%); margin-top: -18px; position: relative; }
+#village .stall.inn .inn-name b { display: block; font: 800 13px 'Noto Sans KR', sans-serif; color: #fff1cf; text-shadow: 0 1px 2px #000; }
+#village .stall.inn .inn-name small { font: 700 11px 'Noto Sans KR', sans-serif; color: #d9c08a; }
+#village .stall.inn .inn-name em { font-style: normal; color: #f6dc95; }
+/* 0.213.2 기질: good in blue, bad in orange-red (told apart with red-green colour blindness too) */
+.traits .trait.good { background: #24508f; color: #e2eeff; }
+.traits .trait.bad { background: #8a3a1c; color: #ffe2cf; }
+#village .hire-cell .hire-trait em.good { background: rgba(36,80,150,.95); color: #eaf2ff; }
+#village .hire-cell .hire-trait em.bad { background: rgba(140,56,24,.95); color: #ffe6d4; }
+.trait-entry.good { border-color: #4f86d6; } .trait-entry.good b { color: #b9d6ff; }
+.trait-entry.bad { border-color: #c0703f; } .trait-entry.bad b { color: #ffc9a4; }
+.skill-book .trait-entry.good::before { background: #4f86d6; } .skill-book .trait-entry.bad::before { background: #c0603a; }
+#village .hire-people > b { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
+/* a stop's answer keeps the question's height: the bar stays at the bottom, the answer sits in the middle of the freed room */
+#village.kept-height { display: flex !important; flex-direction: column; }
+#village.kept-height > #village-hire { flex: 0 0 auto; }
+#village.kept-height > footer { margin-top: auto; }
+.sortie h4 small .over { color: var(--danger); font-weight: 700; }
+/* 승리 화면: a wound shown on the picture (tap the card), a found trait over the head */
+#end .gain .gain-pic { position: relative; display: block; width: 52px; height: 52px; }
+#end .gain .gain-pic em.wound-spot { position: absolute; width: 18px; height: 18px; margin: -9px 0 0 -9px; border-radius: 50%; border: 2px solid #ffd36a; box-shadow: 0 0 8px 2px rgba(255,200,90,.85); opacity: 0; pointer-events: none; }
+#end .gain:has(.gain-name) .gain-pic em.wound-spot { opacity: 1; animation: wound-ping 1.1s ease-in-out infinite; }
+@keyframes wound-ping { 0%,100% { transform: scale(.8); } 50% { transform: scale(1.25); } }
+#end .gain.revealed { border-color: #6b8fc4; }
+#end .gain .gain-pic em.trait-pop { position: absolute; left: 50%; top: -7px; transform: translateX(-50%); white-space: nowrap; font-style: normal; font-size: 10.5px; font-weight: 800; padding: 1px 6px; border-radius: 6px; color: #fff; background: rgba(36,80,150,.95); border: 1px solid #4f86d6; box-shadow: 0 2px 4px rgba(0,0,0,.45); animation: trait-rise .5s ease-out both; }
+#end .gain .gain-pic em.trait-pop.bad { background: rgba(140,56,24,.95); border-color: #c0703f; }
+#end .gain .gain-pic em.trait-pop.mixed { background: rgba(110,80,30,.95); border-color: #c9a050; }
+#end .gain .gain-pic em.trait-pop.rare { background: rgba(96,60,140,.95); border-color: #a888e0; }
+@keyframes trait-rise { from { opacity: 0; transform: translate(-50%, 6px); } to { opacity: 1; transform: translate(-50%, 0); } }
+@media (max-height: 480px) { #end .gain .gain-pic { width: 40px; height: 40px; } }
+/* 선택 유닛 정보: bottom corner opposite the minimap */
+#unit-panel { position: absolute; z-index: 6; left: 12px; bottom: 12px; width: 330px; display: flex; gap: 8px; padding: 8px; border-radius: 10px; border: 1px solid #8a6a3a; background: linear-gradient(#2c2016f2, #1a120bf2); box-shadow: 0 4px 14px #000a; color: #f3e6c8; pointer-events: auto; font-size: 12px; }
+[data-minimap="left"] #unit-panel { left: auto; right: 12px; }
+#unit-panel .up-pic { position: relative; flex: 0 0 96px; height: 120px; border-radius: 8px; background: radial-gradient(circle at 50% 40%, #5a4632, #1b130c); overflow: hidden; }
+#unit-panel .up-pic img { width: 100%; height: 100%; object-fit: contain; }
+#unit-panel .up-pic em { position: absolute; left: 0; right: 0; bottom: 0; font-style: normal; text-align: center; font-size: 10.5px; background: #000a; }
+#unit-panel .up-body { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 4px; }
+#unit-panel .up-head { display: flex; align-items: baseline; gap: 6px; } #unit-panel .up-head b { font-size: 14px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; } #unit-panel .up-head small { color: #c9b48a; white-space: nowrap; }
+#unit-panel .up-hp { position: relative; height: 13px; border-radius: 4px; background: #000a; overflow: hidden; }
+#unit-panel .up-hp i { position: absolute; inset: 0 auto 0 0; background: linear-gradient(#5f9be0, #2f63a8); }
+#unit-panel .up-hp span { position: relative; display: block; text-align: center; font-size: 10px; line-height: 13px; font-weight: 700; text-shadow: 0 1px 1px #000; }
+#unit-panel .up-stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 2px 14px; }
+#unit-panel .up-stats span { display: flex; justify-content: space-between; } #unit-panel .up-stats small { color: #b9a37a; } #unit-panel .up-stats b { font-weight: 700; }
+#unit-panel .up-gear { display: flex; align-items: center; gap: 5px; color: #e2cf9f; } #unit-panel .up-gear-ic { width: 18px; height: 18px; background: #0006 center/contain no-repeat; border-radius: 3px; }
+#unit-panel .up-chips { display: flex; flex-wrap: wrap; gap: 3px; }
+#unit-panel .up-chip { padding: 1px 6px; border-radius: 5px; font-size: 10.5px; font-weight: 700; background: #4a3a26; border: 1px solid #7a6040; }
+#unit-panel .up-chip.good { background: rgba(36,80,150,.95); border-color: #4f86d6; } #unit-panel .up-chip.bad { background: rgba(140,56,24,.95); border-color: #c0703f; }
+#unit-panel .up-chip.mixed { background: rgba(110,80,30,.95); border-color: #c9a050; } #unit-panel .up-chip.rare { background: rgba(96,60,140,.95); border-color: #a888e0; }
+#unit-panel .up-chip.scar { background: #555; border-color: #888; } #unit-panel .up-chip.wound { background: #f2efe6; color: #5a2a14; border-color: #c0703f; } #unit-panel .up-chip.hidden-t { background: #333; border-color: #777; }
+#unit-panel .up-chip.way { background: #3a3024; border-color: #6a583c; color: #e8d6a8; }
+@media (max-height: 560px) { #unit-panel { width: 270px; } #unit-panel .up-pic { flex-basis: 70px; height: 90px; } }
+#unit-panel .up-row { display: flex; align-items: flex-start; gap: 6px; padding-top: 3px; border-top: 1px solid #ffffff1a; }
+#unit-panel .up-row > small { flex: 0 0 26px; color: #b9a37a; font-size: 10.5px; line-height: 17px; }
+/* 지도 툴팁: the card clips what floats past it, so a skill's bubble takes its own line inside the card instead */
+.map-unit-tooltip-wrap .traits { flex-wrap: wrap; }
+.map-unit-tooltip-wrap .traits .trait-tip { position: relative; top: auto; left: auto; flex: 0 0 100%; max-width: 100%; margin-top: 6px; white-space: normal; }
+/* 출전 화면의 적 전술 */
+#setup .setup-tactics { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 6px; margin-top: 6px; font-size: 13px; }
+#setup .setup-tactics > b { color: #e8c46a; margin-right: 2px; }
+#setup .setup-tactic { display: inline-flex; align-items: center; gap: 5px; padding: 3px 9px; border-radius: 7px; border: 1px solid #b98d45; background: linear-gradient(#3a2a1a, #24180e); color: #f3e6c8; }
+#setup .setup-tactic i { font-style: normal; color: #ffd36a; } #setup .setup-tactic small { color: #c9b48a; }
+/* 그림책 틀의 유물 아이콘: the relic's own picture inside the round frame */
+#village.ev-book .evb-ic.evb-relic { display: grid; place-items: center; overflow: hidden; }
+#village.ev-book .evb-ic.evb-relic svg { width: 70%; height: 70%; }
