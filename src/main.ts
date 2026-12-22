@@ -3346,6 +3346,16 @@ function renderCards() {
 
 /** 선택 유닛 정보: the picked man's picture, health, numbers, gear, 기질 and kind's ways, in the corner away from the minimap. */
 let unitPanelFor = -1;
+/** A chip row that would run past its width keeps what fits and folds the rest into “+N”, whose hover lists them (the panel's height never changes). */
+function foldChips(row: HTMLElement) {
+  const chips = [...row.children] as HTMLElement[];
+  if (row.scrollWidth <= row.clientWidth + 1 || chips.length < 2) return;
+  const more = el('span', { className: 'up-chip more' }, '');
+  row.append(more);
+  const hidden: HTMLElement[] = [];
+  while (row.scrollWidth > row.clientWidth + 1 && chips.length > 1) { const c = chips.pop()!; c.remove(); hidden.unshift(c); more.textContent = `+${hidden.length}`; }
+  tipped(more, () => hidden.map((c) => el('p', {}, c.textContent ?? '')));
+}
 function updateUnitPanel() {
   const panel = $('unit-panel');
   const picked = battle.units.filter((u) => view.selected.has(u.id) && !u.fallen);
@@ -3398,6 +3408,7 @@ function updateUnitPanel() {
         // each its own row, named: what the kind does, what the man is, where he is hurt
         ...([['특성', ways], ['기질', chips], ['부상', hurts]] as [string, Node[]][])
           .map(([k, xs]) => el('div', { className: 'up-row' }, el('small', {}, k), el('div', { className: 'up-chips' }, ...(xs.length ? xs : [el('span', { className: 'up-chip none' }, '없음')])))))); // all three rows always: the panel keeps one height
+    panel.querySelectorAll<HTMLElement>('.up-chips').forEach(foldChips); // many 기질·흉터: what fits, then +N
   }
   const frac = Math.max(0, Math.min(1, u.hp / u.maxHp));
   (panel.querySelector('.up-hp i') as HTMLElement).style.width = `${frac * 100}%`;
