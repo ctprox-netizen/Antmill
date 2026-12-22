@@ -1337,8 +1337,8 @@ function foeSpec(kind: UnitKind, tier: number): Spec {
 const horses = new Map<UnitKind, ReturnType<typeof buildHorse>>();
 
 // ---------- moving ----------
-export type Move = 'chop' | 'sweep' | 'upper' | 'stab' | 'deepStab' | 'spearSweep' | 'lanceDrive' | 'lanceSweep' | 'heavySpin' | 'shoot' | 'shootBrace' | 'shootTwist' | 'hit' | 'guard' | 'dodge' | 'cheer' | 'block';
-const LENGTH: Record<Move, number> = { chop: 0.48, sweep: 0.46, upper: 0.44, stab: 0.42, deepStab: 0.5, spearSweep: 0.48, lanceDrive: 0.46, lanceSweep: 0.5, heavySpin: 0.62, shoot: 0.38, shootBrace: 0.44, shootTwist: 0.46, hit: 0.3, guard: 0.4, dodge: 0.34, cheer: 0.9, block: 0.9 };
+export type Move = 'chop' | 'sweep' | 'upper' | 'stab' | 'deepStab' | 'spearSweep' | 'lanceDrive' | 'braceThrust' | 'lanceSweep' | 'heavySpin' | 'shoot' | 'shootBrace' | 'shootTwist' | 'hit' | 'guard' | 'dodge' | 'cheer' | 'block';
+const LENGTH: Record<Move, number> = { chop: 0.48, sweep: 0.46, upper: 0.44, stab: 0.42, deepStab: 0.5, spearSweep: 0.48, lanceDrive: 0.46, braceThrust: 0.62, lanceSweep: 0.5, heavySpin: 0.62, shoot: 0.38, shootBrace: 0.44, shootTwist: 0.46, hit: 0.3, guard: 0.4, dodge: 0.34, cheer: 0.9, block: 0.9 };
 const SWINGS: Move[] = ['chop', 'sweep', 'upper'];
 const ease = (k: number) => k * k * (3 - 2 * k);
 const clamp01 = (k: number) => Math.min(1, Math.max(0, k));
@@ -1744,6 +1744,14 @@ export class Figure {
     if (ranged && contact && (this.throwPart || this.spec.throwKind)) this.thrown = .42;
   }
   attack(contact = false, charging = false) { this.commitAttack(false, contact, charging); }
+  /** 저지: the set-spear thrust that stops a charge, a big two-handed drive with a lunge. */
+  brace() {
+    if (this.fell >= 0) return;
+    this.preparing = false;
+    this.play('braceThrust');
+    this.t = 0; // from the crouch: a short sink behind the shaft, then the drive
+    this.lunge = 0;
+  }
   shoot(contact = false) { this.commitAttack(true, contact); }
   get attackStyle(): Move | null { return this.move; }
   /** Took a blow: flash, get shoved back, and flinch or (with a shield) brace behind it. */
@@ -2129,6 +2137,19 @@ export class Figure {
           if (this.legsAt[1]) this.legsAt[1].leg.rotation.x += 0.18 * wind;
           if (head) head.rotation.x += 0.16 * strike;
           squash();
+          break;
+        case 'braceThrust': // 저지: sink low behind the planted shaft, both hands on it, then drive it up into the oncoming chest
+          armL.rotation.x = restL - 1.15 * wind - 0.55 * strike - 0.2 * follow;
+          armL.position.z += 0.06 * wind + 0.12 * strike;
+          armR.rotation.x = 1.15 * wind - 1.05 * strike - 0.2 * follow;
+          armR.position.z += -0.1 * wind + 0.24 * strike - 0.04 * follow;
+          body.position.y -= 0.22 * wind + 0.06 * strike;
+          body.position.z += 0.5 * strike + 0.12 * follow - 0.18 * wind;
+          body.rotation.x += 0.12 * strike - 0.24 * wind - 0.04 * follow;
+          if (this.legsAt[0]) this.legsAt[0].leg.rotation.x -= 0.4 * wind + 0.25 * strike;
+          if (this.legsAt[1]) this.legsAt[1].leg.rotation.x += 0.32 * wind + 0.12 * strike;
+          if (head) head.rotation.x += 0.2 * strike - 0.1 * wind;
+          sy *= 1 - 0.06 * wind + 0.03 * strike; sxz *= 1 + 0.03 * wind;
           break;
         case 'spearSweep': // turn the hips first, then sweep the shaft across the front
           armR.rotation.x = 0.75 * wind + 0.35 * strike - 0.1 * follow;
@@ -2677,6 +2698,10 @@ export class Figure {
       arm = -2.6 * wind - 1.0 * strike - 0.2 * follow;
       tilt = 1.25;
       if (k > 0.5 && this.thrown <= 0) this.thrown = 0.7;
+    } else if (this.move === 'braceThrust') {
+      // the point starts low by the ground, butt braced, then rises level-to-up as it is driven home
+      arm += 0.55 * wind - 0.6 * strike - 0.1 * follow;
+      tilt += 0.15 * wind + 0.95 * strike + 0.5 * follow;
     } else if (this.move === 'stab' || this.move === 'deepStab' || this.move === 'lanceDrive') {
       // a thrust: draw the weapon back, then drive it level through the shoulder and torso
       arm += (this.move === 'lanceDrive' ? 0.28 : 0.35) * wind - 0.55 * strike - 0.08 * follow;
