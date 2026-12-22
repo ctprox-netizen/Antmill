@@ -2161,7 +2161,8 @@ function act(b: Battle, u: Unit, dt: number) {
     u.rising=Math.max(0,u.rising-dt);return;
   }
   if (u.stun > 0 && u.hk === 'gunter') u.stun = 0; // 바위 같은
-  if (u.stun > 0) { if(u.commandMove)u.commandMove.at=undefined; resetMountedRun(u); if (u.wheelPhase) endEnemyWheel(b,u,true); u.stun -= dt; if (u.gen) u.gen.windUntil = 0; return; } // a stunned general drops its swing
+  if ((u.slowUntil ?? 0) > b.t) breakCharge(u); // slowed by a foe: no charge
+  if (u.stun > 0) { if(u.commandMove)u.commandMove.at=undefined; breakCharge(u); if (u.wheelPhase) endEnemyWheel(b,u,true); u.stun -= dt; if (u.gen) u.gen.windUntil = 0; return; } // a stunned general drops its swing
   if (u.perks && !(u.side === 'ally' && u.march && !u.amove)) autos(b, u);
   if (u.hk && !(u.side === 'ally' && u.march && !u.amove)) heroSkill(b, u);
   u.cd -= dt;
@@ -3021,6 +3022,14 @@ export function attackAnticipation(b: Battle, u: Unit, window = .3): boolean | n
   return shooting(u, foe);
 }
 
+/** Any hold put on it by a foe (기절·감속·밀려남) breaks a charge at once: a rider's run-up is lost, a foot charger's first rush is spent. */
+function breakCharge(u: Unit) {
+  const st = UNITS[u.kind];
+  if (u.gen?.charge) { u.gen.charge = null; u.gen.chargeUntil = 0; } // a general's own rush (돌격 기술) too
+  if (!st.charge) return;
+  if (st.mounted) resetMountedRun(u);
+  else { u.charged = true; u.run = 0; u.chargeCalled = false; }
+}
 function resetMountedRun(u: Unit) {
   if (!UNITS[u.kind].mounted || !UNITS[u.kind].charge) return;
   u.run = 0; u.runHeading = u.runIntent = undefined; u.runAt = u.runTryAt = undefined;
@@ -3359,6 +3368,7 @@ const massOf = (u: Unit) => (u.hk === 'gunter' || u.hk === 'mira' ? 6 : MASS[u.k
 function shove(u: Unit, dx: number, dz: number, dist: number, by?: Unit) {
   if (unpushed(u)) return; // 바위 같은, 고갯길 사냥꾼
   if (by) u.shover = by;
+  if (by && by.side !== u.side && dist >= 1) breakCharge(u); // thrown back by a foe's move (not the little give of an ordinary blow): the charge is broken
   const l = Math.hypot(dx, dz) || 1, v = (dist * BATTLE.friction) / massOf(u);
   u.kv = capKv({ x: (u.kv?.x ?? 0) + (dx / l) * v, z: (u.kv?.z ?? 0) + (dz / l) * v });
 }
