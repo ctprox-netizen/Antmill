@@ -8513,16 +8513,16 @@ body[data-tut="battle"][data-coach="3"] #coach-next { animation: tut-glow 1.1s e
 @media (min-width: 1100px) { .marker-note { font-size: 14px; padding: 4px 10px; } .uc .tr i { font-size: 12px; line-height: 15px; min-width: 15px; } }
 
 /* 0.213.4 전투 진입 잉크 번짐: dark sepia (never pure black), soft feathered edge, eased; reduced motion gets a plain gentle fade */
-@property --ink { syntax: '<percentage>'; inherits: false; initial-value: 0%; }
+@property --ink-wipe-r { syntax: '<percentage>'; inherits: false; initial-value: 0%; }
 #ink-wipe { position: fixed; inset: 0; z-index: 200; pointer-events: none; display: none;
   background: radial-gradient(ellipse at 50% 50%, #2b2117 0%, #1f1811 70%, #1a140e 100%); }
 #ink-wipe.cover, #ink-wipe.reveal { display: block; pointer-events: auto; }
-#ink-wipe.cover { -webkit-mask-image: radial-gradient(circle at 50% 55%, #000 var(--ink), transparent calc(var(--ink) + 22%));
-  mask-image: radial-gradient(circle at 50% 55%, #000 var(--ink), transparent calc(var(--ink) + 22%)); animation: ink-in .6s cubic-bezier(.45,.05,.35,1) forwards; }
-#ink-wipe.reveal { -webkit-mask-image: radial-gradient(circle at 50% 50%, transparent var(--ink), #000 calc(var(--ink) + 26%));
-  mask-image: radial-gradient(circle at 50% 50%, transparent var(--ink), #000 calc(var(--ink) + 26%)); animation: ink-out .8s cubic-bezier(.4,0,.2,1) forwards; }
-@keyframes ink-in { from { --ink: -22%; } to { --ink: 110%; } }
-@keyframes ink-out { from { --ink: -26%; } to { --ink: 110%; } }
+#ink-wipe.cover { -webkit-mask-image: radial-gradient(circle at 50% 55%, #000 var(--ink-wipe-r), transparent calc(var(--ink-wipe-r) + 22%));
+  mask-image: radial-gradient(circle at 50% 55%, #000 var(--ink-wipe-r), transparent calc(var(--ink-wipe-r) + 22%)); animation: ink-in .6s cubic-bezier(.45,.05,.35,1) forwards; }
+#ink-wipe.reveal { -webkit-mask-image: radial-gradient(circle at 50% 50%, transparent var(--ink-wipe-r), #000 calc(var(--ink-wipe-r) + 26%));
+  mask-image: radial-gradient(circle at 50% 50%, transparent var(--ink-wipe-r), #000 calc(var(--ink-wipe-r) + 26%)); animation: ink-out .8s cubic-bezier(.4,0,.2,1) forwards; }
+@keyframes ink-in { from { --ink-wipe-r: -22%; } to { --ink-wipe-r: 110%; } }
+@keyframes ink-out { from { --ink-wipe-r: -26%; } to { --ink-wipe-r: 110%; } }
 @media (prefers-reduced-motion: reduce) {
   #ink-wipe.cover, #ink-wipe.reveal { -webkit-mask-image: none; mask-image: none; }
   #ink-wipe.cover { animation: ink-fade-in .4s ease forwards; } #ink-wipe.reveal { animation: ink-fade-out .5s ease forwards; }
@@ -8532,3 +8532,14 @@ body[data-tut="battle"][data-coach="3"] #coach-next { animation: tut-glow 1.1s e
 
 #unit-panel .up-chip.hero-perk { border-color: #e2bd69; color: #ffe7a8; }
 #unit-panel .up-chip.more { border-style: dashed; color: #f0d79a; cursor: help; }
+
+/* 0.213.5 지도: the relics sit on the top bar right beside the purse (not off at the far left by the chapter's name), in a matching plate */
+#map .map-corner .purse { order: 2; }
+#map .map-corner #map-relics { order: 1; width: auto; max-width: 40vw; margin: 0 2px 0 auto; padding: 3px 8px; border-radius: 8px;
+  background: linear-gradient(#3a2a1a, #24180e); border: 1px solid #b98d45; box-shadow: inset 0 0 0 1px #00000066; gap: 5px; }
+#map .map-corner #map-relics .mini { flex-basis: 30px; width: 30px; height: 30px; }
+#map .map-corner #map-relics .mini svg { width: 24px; height: 24px; }
+/* where the army has already been: an ink-stamped, faded coin (a dashed brown rim, no glow), so it never reads as a place to go */
+#map #route.route .place.been:not(.here) { opacity: .85 !important; filter: sepia(.55) saturate(.6) !important; }
+#map #route.route .place.been:not(.here) .node-rim { stroke: #7a5a33 !important; stroke-width: 2px !important; stroke-dasharray: 5 3; animation: none !important; filter: none !important; }
+#map #route.route .place.been:not(.here) { cursor: default; }

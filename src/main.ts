@@ -3419,8 +3419,10 @@ function updateHud() {
   const b = battle;
   updateUnitPanel();
   { // the next-wave bar hangs just under the ribbon, however many lines the ribbon has (a goal's line makes it taller)
-    const r = (document.getElementById('battle-headline') ?? $('isle')).getBoundingClientRect(), hud = $('hud').getBoundingClientRect();
-    if (r.height) document.documentElement.style.setProperty('--below-ribbon', `${Math.round(r.bottom - hud.top + 6)}px`);
+    // the lowest of what is shown up there (the ribbon, a boss's bar): its container has no height of its own, so each is measured
+    const hud = $('hud').getBoundingClientRect();
+    const low = Math.max(0, ...['isle', 'boss-bar'].map((id) => document.getElementById(id)).filter((e): e is HTMLElement => !!e && !e.hidden).map((e) => e.getBoundingClientRect()).filter((r) => r.height > 0).map((r) => r.bottom));
+    if (low) document.documentElement.style.setProperty('--below-ribbon', `${Math.round(low - hud.top + 6)}px`);
   }
   const coast = coastFor(b), clash = clashFor(b);
   $('escort-focus').hidden = !b.cart;
