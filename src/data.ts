@@ -405,8 +405,10 @@ export const BATTLE = {
   spearVsChargeMul: 2,
   heightRange: 2, // extra range per level a shooter stands above its target
   heightDmg: 0.15, // extra damage per level above
-  treeCover: 0.6, // arrows that hit someone among trees do this much
-  sightTrees: 2, // a shot is blocked by this many wooded tiles in between (any building blocks it)
+  treeCover: 0.6, // arrows that hit someone close beside a tree (treeNear of its trunk) do this much
+  treeNear: 1.0, // 나무 곁: this close (world units) to a trunk counts as among the trees: cover, a slower step
+  treeBlock: 0.5, // a shot passing this close to a trunk is caught in its branches
+  sightTrees: 2, // a shot is blocked by this many trees in its way (any building blocks it)
 };
 
 /** Enemies per wave on the nth island fought (1-based). A boss island adds a general to its last wave. */

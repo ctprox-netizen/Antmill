@@ -1,9 +1,9 @@
 import { test } from 'node:test';
 import { save, load } from './save.ts';
 import assert from 'node:assert/strict';
-import { linked, makeIsland, steps } from './island.ts';
+import { linked, makeIsland, propAt, steps } from './island.ts';
 import { nextChapter, heroFace, offeredFace, nextHeroSquad, nextSquad, squadOf, SQUADS, campaignWon, newArmy, meritOf, heroOffer, hireHero, heroCapOf, heroCostOf, rollStart, heroPower, promote, settle, hire, hireCost, rankOf, joinHero, PRISONERS, makeCamp, meet, canChoose, promotions, randomBand, type Army } from './army.ts';
-import { attack, clearQueue, queueOrder, lineOrder, has, holdGround, matchPace, stop, hostFor, hitChance, setFormation, startSkirmish, startBattle, step, result, tileAt, order, hurt, sight, strikeFor, type Battle, type Unit } from './battle.ts';
+import { attack, clearQueue, queueOrder, lineOrder, has, holdGround, matchPace, stop, hostFor, hitChance, setFormation, startSkirmish, startBattle, step, result, tileAt, order, hurt, sight, strikeFor, forgetTrees, type Battle, type Unit } from './battle.ts';
 import { DIRS, key, rng, toWorld } from './hex.ts';
 import { RELICS, bossKit, isHouse, houseOf, foeRealm, FOE_TREES, foeLine, foeAt, foePower, treeKind, REALM_EVENTS, REALM_ELITES, LATER_REALMS, HERO_LOOKS, HERO_NAMES, COUNTERS, BATTLE, HUTS, CAMPAIGN, GENERAL, GOAL, REP, FIELD_LIST, FIELDS, FOES, HERO_PERKS, PERKS, PERK_LEVELS, HERO_LEVEL, foeTier, foeTiers, stageMight, lineup, ORIGINS, PROMOTIONS, ROUTE, RAID, RAIDS, FOE_KIT, UNITS, MASTERY, WOUNDS, finalKind, promoteXp, type Origin, type UnitKind } from './data.ts';
 import { HERO_BODY, HERO_DEFS, MERIT } from './heroes.ts';
@@ -714,16 +714,23 @@ test('a building blocks a shot, so do a cliff and a stand of trees; one tree doe
   const put = (u: Unit, t: (typeof line)[number]) => { const c = toWorld(t); u.x = c.x; u.z = c.z; u.tile = t; };
   put(me, line[0]); put(foe, line[4]);
   const mid = line[2];
-  const clear = () => { for (const t of b.island.tiles.values()) { t.wall = false; t.tree = false; t.h = 0; } };
+  const clear = () => { for (const t of b.island.tiles.values()) { t.wall = false; t.tree = false; t.h = 0; } forgetTrees(b.island); };
   clear();
   assert.ok(sight(b, me, foe), 'open ground');
   mid.wall = true;
   assert.ok(!sight(b, me, foe), 'a building in between');
   mid.wall = false;
-  mid.tree = true;
+  // trees count by their trunks: a shot along the line through two trunks is caught, through one it gets by
+  const p1 = propAt(line[1]), p3 = propAt(line[3]), dl = Math.hypot(p3.x - p1.x, p3.z - p1.z), ux = (p3.x - p1.x) / dl, uz = (p3.z - p1.z) / dl;
+  const at = (u: Unit, x: number, z: number) => { u.x = x; u.z = z; u.tile = tileAt(b, x, z) ?? u.tile; };
+  at(me, p1.x - ux * 1.6, p1.z - uz * 1.6); at(foe, p3.x + ux * 1.6, p3.z + uz * 1.6);
+  line[1].tree = true; forgetTrees(b.island);
   assert.ok(sight(b, me, foe), 'one tree');
-  line[1].tree = line[3].tree = true;
+  line[3].tree = true; forgetTrees(b.island);
   assert.ok(!sight(b, me, foe), 'a wood');
+  at(me, p1.x - ux * 1.6 + uz * 1.2, p1.z - uz * 1.6 - ux * 1.2); at(foe, p3.x + ux * 1.6 + uz * 1.2, p3.z + uz * 1.6 - ux * 1.2);
+  assert.ok(sight(b, me, foe), 'trees in those tiles, but the shot passes beside their trunks');
+  put(me, line[0]); put(foe, line[4]);
   clear();
   mid.h = 1;
   assert.ok(!sight(b, me, foe), 'a cliff higher than both');

@@ -1610,7 +1610,7 @@ function heroField(b: Battle) {
       case 'gunter': on(h).hDef! += pv(h, HF.gunter.def); break;
       case 'oswin': for (const x of alliesNear(b, h, HF.oswin.auraR)) if (SPEARS(x.kind)) on(x).hDef! += pv(h, HF.oswin.spearDef); break;
       case 'ulric': if (foesNear(b, h, HF.ulric.aloneR).length === 1) on(h).hPace! /= 1 + pv(h, HF.ulric.alonePace); break;
-      case 'kai': if (h.tile.tree) on(h).hEva! += pv(h, HF.kai.treeEva); break;
+      case 'kai': if (nearTree(b, h.x, h.z)) on(h).hEva! += pv(h, HF.kai.treeEva); break;
       case 'barak': if (foesNear(b, h, HF.barak.rageR).length >= 3) on(h).hTake! *= 1 + HF.barak.crowdTake; break;
       case 'laila': on(h).hMove! *= 1 + pv(h, HF.laila.speed); h.hEva! += pv(h, HF.laila.eva); break;
       case 'marcel': on(h).hDef! += pv(h, HF.marcel.def); h.hMove! *= 1 - HF.marcel.slow; break;
@@ -1626,7 +1626,7 @@ function heroBlow(b: Battle, u: Unit, o: Unit, shoot: boolean, dmg: number) {
   const ot = UNITS[o.kind];
   switch (u.hk) {
     case 'mira': if (o.tile.h < u.tile.h) dmg *= 1 + pv(u, HF.mira.lowDmg); break;
-    case 'bran': if (shielded(o) || o.tile.tree) dmg *= 1 + pv(u, HF.bran.shieldDmg); break;
+    case 'bran': if (shielded(o) || nearTree(b, o.x, o.z)) dmg *= 1 + pv(u, HF.bran.shieldDmg); break;
     case 'sigrid': if (bigFoe(o)) dmg *= 1 + pv(u, HF.sigrid.bigDmg); break;
     case 'kasim':
       if (!shoot && Math.cos(Math.atan2(u.x - o.x, u.z - o.z) - o.facing) < FOE_KIT.flankArc) { dmg *= 1 + pv(u, HF.kasim.flankDmg); b.events.push({ type: 'counter', id: o.id, word: '측면!' }); }
@@ -2528,14 +2528,38 @@ export function sight(b: Battle, u: { x: number; z: number; tile: Tile; kind?: U
     const y0 = levelOf(b, u.x, u.z) + EYE, y1 = levelOf(b, o.x, o.z) + CHEST;
     for (let i = 1; i < n; i++) if (levelOf(b, u.x + ((o.x - u.x) * i) / n, u.z + ((o.z - u.z) * i) / n) > y0 + ((y1 - y0) * i) / n) return false;
   }
-  const woods = new Set<Tile>();
   for (let i = 1; i < n; i++) {
     const t = tileAt(b, u.x + ((o.x - u.x) * i) / n, u.z + ((o.z - u.z) * i) / n);
     if (!t || t === u.tile || t === o.tile) continue;
     if (t.wall || t.h > top) return false;
-    if (t.tree) woods.add(t);
   }
-  return woods.size < BATTLE.sightTrees;
+  // trees: each trunk the line passes close to catches the shot, not the ones the shooter or its mark stands beside
+  const lx = o.x - u.x, lz = o.z - u.z, l2 = lx * lx + lz * lz || 1, pad = BATTLE.treeBlock;
+  const x0 = Math.min(u.x, o.x) - pad, x1 = Math.max(u.x, o.x) + pad, z0 = Math.min(u.z, o.z) - pad, z1 = Math.max(u.z, o.z) + pad;
+  let woods = 0;
+  for (const p of treesOf(b.island)) {
+    if (p.x < x0 || p.x > x1 || p.z < z0 || p.z > z1) continue;
+    if (Math.hypot(p.x - u.x, p.z - u.z) <= BATTLE.treeNear || Math.hypot(p.x - o.x, p.z - o.z) <= BATTLE.treeNear) continue;
+    const k = Math.max(0, Math.min(1, ((p.x - u.x) * lx + (p.z - u.z) * lz) / l2));
+    if (Math.hypot(u.x + lx * k - p.x, u.z + lz * k - p.z) <= pad && ++woods >= BATTLE.sightTrees) return false;
+  }
+  return true;
+}
+/** Every tree's trunk on a field (island.ts propAt), worked out once. */
+const TREES = new WeakMap<Island, { x: number; z: number }[]>();
+/** Trees never change mid-battle; a test that moves them forgets the list. */
+export const forgetTrees = (isl: Island) => TREES.delete(isl);
+export const treesOf = (isl: Island) => { let t = TREES.get(isl); if (!t) TREES.set(isl, t = [...isl.tiles.values()].filter((x) => x.tree).map(propAt)); return t; };
+/** 나무 곁: close beside a tree's trunk (its own tile or the next), not merely inside a tile that has one somewhere. */
+export function nearTree(b: Battle, x: number, z: number) {
+  const t = tileAt(b, x, z);
+  if (!t) return false;
+  for (const n of [t, ...DIRS.map((d) => b.island.tiles.get(key({ q: t.q + d.q, r: t.r + d.r })))]) {
+    if (!n?.tree) continue;
+    const p = propAt(n);
+    if (Math.hypot(p.x - x, p.z - z) <= BATTLE.treeNear) return true;
+  }
+  return false;
 }
 
 /** Is it fighting at range against this foe right now? Throwers stop when out of throws; blade-and-bow draws the blade up close. */
@@ -2810,7 +2834,7 @@ function moveTo(b: Battle, u: Unit, to: { x: number; z: number }, dt: number) {
   // Ground conditions affect actual movement, not just the terrain's appearance.
   // Mud is especially punishing for horses; woodland slows every formation slightly.
   const groundPace = (u.tile.mud ? (st.mounted ? 0.58 : 0.8) : 1)
-    * (u.tile.tree ? (st.mounted ? 0.78 : 0.92) : 1)
+    * (nearTree(b, u.x, u.z) ? (st.mounted ? 0.78 : 0.92) : 1)
     * (u.tile.rock ? (st.mounted ? 0.84 : 0.93) : 1);
   const own = walkSpeed(u), stride = u.pace && (u.march || u.band !== undefined) ? Math.min(own, u.pace) : own; // 발걸음 맞춤: a march goes at the group's slowest
   const v = Math.min(d, (has(u, 'block') ? 0.8 : 1) * (u.hMove ?? 1) * ((u.slowUntil ?? 0) > b.t ? HF.kasim.slow : 1) * relicPace(b, u) * stride * groundPace * (st.mounted && u.tile.ramp >= 0 && !(u.side === 'ally' && rel(b, 'rope')) ? BATTLE.slopeSlow : 1) * dt);
@@ -3558,7 +3582,7 @@ export function hurt(b: Battle, o: Unit, dmg: number, by: Unit, ranged: boolean,
   if (!plain) dmg = Math.max(dmg * BATTLE.defFloor, dmg - (defOf(o) + locked) * (1 - pierce)); // 방어력: off every blow, a small one most of all
   if (ranged && !has(by, 'bodkin')) dmg *= (ot.shield ?? 1) * (o.gearShield ?? 1);
   if (ranged) o.grudge = by;
-  if (ranged && o.tile.tree && by.hk !== 'kai') dmg *= BATTLE.treeCover;
+  if (ranged && by.hk !== 'kai' && nearTree(b, o.x, o.z)) dmg *= BATTLE.treeCover;
   if (ranged && o.tile.rampart && (b.clash || b.island.street)) dmg *= CLASH.wallCover; // 공성: the parapet takes most of what is shot up at the wall
   if (ranged && o.cover) dmg *= CLASH.ramCover; // 공성: a ram's crew under the army's shields // 숲의 눈 sees through
   if (ranged && o.guard && (b.mode === 'breach'||o.kind.startsWith('crown')) && o.side !== by.side) {
