@@ -15,6 +15,7 @@ interface Spec { billhook?: boolean; crownMark?: boolean; horseMelee?: 'sword' |
   sash?: string; veil?: string; // 남방: a cloth sash at the waist, a cloth across the face
   tabard?: string; plate?: boolean; // 서방: a surcoat with the kingdom's bar, plate on the shoulders
   light?: boolean; // a light, long-legged desert horse
+  greatShield?: boolean; // 거목방패병: a tower shield the height of a man
   camel?: boolean; // 낙타: tall legs, a long low neck and a hump
   hipBlade?: boolean; crescent?: boolean; // 황금 초승달 가문: a curved blade at the hip, the gold crescent on the chest
   whiteCross?: boolean; // white cross on crimson livery and banners
@@ -57,7 +58,7 @@ const SPECS: Record<UnitKind, Spec> = {
   marshVeteranMace: { body:'#687151',trim:'#514a35',helm:'sallet',weapon:'mace',shield:'rect',tabard:'#77805a',size:0.85,gold:false,metal:'#8a9080' },
   marshGuard: { body:'#555f43',trim:'#514a35',helm:'sallet',weapon:'mace',shield:'rect',plate:true,tabard:'#77805a',size:0.90,gold:true,metal:'#8a9080' },
   nomadCamel: { body:'#7d6a4a',trim:'#41666a',helm:'turban',weapon:'halberd',shield:'round',horse:'#c9a46c',camel:true,sash:'#426a68',veil:'#d6c29b',size:0.86,gold:true,metal:'#a39a82' },
-  marshTowerShield: { body:'#555f43',trim:'#514a35',helm:'kettle',weapon:'spear',shield:'tower',plate:true,tabard:'#77805a',size:0.92,gold:true,metal:'#8a9080' },
+  marshTowerShield: { body:'#555f43',trim:'#514a35',helm:'kettle',weapon:'spear',shield:'tower',greatShield:true,plate:true,tabard:'#77805a',size:0.92,gold:true,metal:'#8a9080' },
   marshSpearShield: { body:'#687151',trim:'#514a35',helm:'kettle',weapon:'spear',shield:'rect',tabard:'#77805a',size:0.85,gold:false,metal:'#8a9080' },
   marshSling: { body:'#7b805f',trim:'#514a35',helm:'cap',weapon:'javelins',throwKind:'stone',size:0.79,gold:false,metal:'#8a9080' },
   marshVeteranSling: { body:'#687151',trim:'#514a35',helm:'kettle',weapon:'javelins',throwKind:'stone',tabard:'#77805a',size:0.85,gold:false,metal:'#8a9080' },
@@ -1064,9 +1065,11 @@ function build(s: Spec) {
     }
     handL.rotation.y = -0.35;
   } else if (s.shield) {
+    const G = s.greatShield ? 1.3 : 1; // 거목 방패: the tower shield made half as big again
     const sh = s.shield === 'round' || s.shield === 'spiked' ? shape(handL, new THREE.CylinderGeometry(0.3, 0.3, 0.05, 10), s.trim, 0, 0, 0.1)
-      : shape(handL, new THREE.BoxGeometry(s.shield === 'tower' ? 0.44 : 0.34, s.shield === 'tower' ? 0.72 : 0.48, 0.05), s.trim, 0, s.shield === 'tower' ? 0.08 : 0, 0.1);
+      : shape(handL, new THREE.BoxGeometry(s.shield === 'tower' ? 0.44 * G : 0.34, s.shield === 'tower' ? 0.72 * G : 0.48, s.greatShield ? 0.09 : 0.05), s.greatShield ? '#6b5434' : s.trim, 0, s.shield === 'tower' ? 0.08 * G : 0, 0.1);
     if (s.shield === 'round' || s.shield === 'spiked') sh.rotation.x = Math.PI / 2;
+    if (s.greatShield) for (const x of [-0.1, 0.1]) shape(handL, new THREE.BoxGeometry(0.025, 0.72 * G, 0.02), '#4a3a24', x, 0.08 * G, 0.15); // the planks of the old tree
     handL.rotation.y = -0.35;
     const boss = s.shield === 'spiked' ? new THREE.ConeGeometry(0.08, 0.2, 6).rotateX(Math.PI / 2) : new THREE.SphereGeometry(0.07, 6, 4);
     if (!s.look?.face) shape(handL, boss, s.gold ? GOLD : STEEL, 0, 0, s.shield === 'spiked' ? 0.2 : 0.14);
@@ -1082,7 +1085,7 @@ function build(s: Spec) {
     }
     if (s.gold) {
       if (s.shield === 'tower' || s.shield === 'kite')
-        shape(handL, new THREE.BoxGeometry(s.shield === 'tower' ? 0.46 : 0.36, 0.05, 0.06), GOLD, 0, s.shield === 'tower' ? 0.42 : 0.24, 0.1);
+        shape(handL, new THREE.BoxGeometry(s.shield === 'tower' ? 0.46 * G : 0.36, 0.05, s.greatShield ? 0.1 : 0.06), GOLD, 0, s.shield === 'tower' ? 0.42 * G + 0.04 * (G - 1) : 0.24, 0.1);
       else shape(handL, new THREE.TorusGeometry(0.3, 0.03, 4, 12), GOLD, 0, 0, 0.1);
     }
   }
