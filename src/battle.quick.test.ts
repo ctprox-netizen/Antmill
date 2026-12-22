@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { newArmy } from './army.ts';
 import { makeIsland, makeContinentalBattlefield, propAt, linked } from './island.ts';
-import { attackArc, realmTargetWeight, strikeFor, startBattle, step, tileAt, order, modeState, holdGround, stop, hurt, attack, mountedCharging, recordMountedStep, separate, addUnitAt, type Unit } from './battle.ts';
+import { attackArc, realmTargetWeight, activeEnemyCommand, updateEnemyCommands, commandTargetWeight, strikeFor, startBattle, step, tileAt, order, modeState, holdGround, stop, hurt, attack, mountedCharging, recordMountedStep, separate, addUnitAt, type Unit } from './battle.ts';
 import { BATTLE, UNITS, codexRealmOrder, codexOriginOrder } from './data.ts';
 import { toWorld, dist } from './hex.ts';
 
@@ -1007,4 +1007,56 @@ test('a wounded white-cross infantryman may regroup once, then resumes normal co
   assert.equal(man.regrouped,true);
   for(let i=0;i<70;i++)step(b,.05);
   assert.equal(b.events.filter(e=>e.type==='counter'&&e.id===man.id&&e.word==='재집결!').length,1);
+});
+
+test('command doctrine profiles actual weapons, available roles and faction preferences', async()=>{
+  const {threatProfile,chooseDoctrine,assignCommandRoles}=await import('./enemyDoctrine.ts');
+  const own=[{id:1,kind:'lionKnight',ranged:false},{id:2,kind:'swordsman',ranged:false},{id:3,kind:'whiteXbow',ranged:true},{id:4,kind:'whiteSpear',ranged:false},{id:5,kind:'whiteSpear',ranged:false},{id:6,kind:'lionKnight',ranged:false}] as const;
+  const seen=(kind:Unit['kind'],ranged=false)=>Array.from({length:4},()=>({kind,ranged}));
+  assert.equal(threatProfile(seen('crossbow',true)).dominant,'ranged');
+  assert.equal(threatProfile(seen('spearman')).dominant,'spear');
+  assert.equal(threatProfile(seen('lancer')).dominant,'cavalry');
+  assert.equal(threatProfile(seen('swordsman')).dominant,'shield');
+  assert.equal(threatProfile(seen('ironclad')).dominant,'armour');
+  assert.equal(threatProfile(seen('spearman').slice(0,2)).dominant,'mixed');
+  assert.equal(threatProfile([...seen('crossbow',true),...seen('spearman')]).dominant,'mixed');
+  assert.equal(chooseDoctrine('north','ranged',own),'shieldAdvance');
+  assert.equal(chooseDoctrine('white','ranged',own),'screenedFire');
+  assert.equal(chooseDoctrine('lion','ranged',own),'mountedFlank');
+  assert.equal(chooseDoctrine('dead','ranged',own),'normal');
+  assert.equal(chooseDoctrine('lion','spear',own.filter(o=>o.kind==='lionKnight')),'normal');
+  assert.equal(chooseDoctrine('white','cavalry',own.filter(o=>o.ranged)),'rangedProbe');
+  const roles=assignCommandRoles('pikeScreen',own);
+  assert.equal(roles[4],'screen');assert.equal(roles[5],'reserve');
+  assert.equal(roles[3],'fire');
+  assert.equal(Object.values(assignCommandRoles('mountedFlank',own)).filter(x=>x==='flank').length,2);
+  assert.equal(assignCommandRoles('rangedProbe',own,'spear')[1],'reserve');
+});
+
+test('a local command changes only after observation and preparation; no RNG, distant or special battle orders',()=>{
+  const b=startBattle(makeContinentalBattlefield(23,'openfield'),newArmy(1,['crossbow','crossbow','crossbow','crossbow'],23),23);
+  b.nextWave=Infinity;b.realm='lion';b.t=1;
+  for(const t of b.island.tiles.values())Object.assign(t,{h:0,ramp:-1,wall:false,tree:false,rock:false,mud:false});
+  const allies=b.units.filter(u=>u.side==='ally'&&u.kind==='crossbow');
+  b.units=[...allies];
+  const pos=(u:Unit,x:number,z:number)=>Object.assign(u,{x,z,tile:tileAt(b,x,z)!});
+  allies.forEach((u,i)=>{pos(u,6,i-1);u.stun=1e9});
+  const riders=['lionKnight','lionKnight','lionSword','lionBow','lionSword'] as const;
+  const men=riders.map((k,i)=>{const u=addUnitAt(b,'enemy',k,-1,i-2);u.rearGroup=101;return u;});
+  const oldRand=b.rand;b.rand=()=>{throw Error('command consumed RNG')};
+  updateEnemyCommands(b);assert.equal(b.enemyCommands?.[101]?.doctrine,'mountedFlank');
+  assert.equal(activeEnemyCommand(b,men[0]),undefined);
+  b.t=2;assert.equal(activeEnemyCommand(b,men[0])?.doctrine,'mountedFlank');
+  const original=men[0].z;
+  b.rand=oldRand;
+  for(let i=0;i<10;i++)step(b,.05);
+  assert.ok(men.some(u=>u.commandMove?.revision===1),'role issued actual waypoint');
+  assert.ok(Math.abs(men[0].z-original)>.1);
+  allies.forEach((u,i)=>{u.kind='spearman';pos(u,6,i-1);});
+  b.t=5;updateEnemyCommands(b);assert.equal(b.enemyCommands?.[101]?.threat,'ranged');
+  b.t=7;men.forEach((u,i)=>{pos(u,-1,i-2);u.flee=false;u.hp=u.maxHp;u.rising=0;u.guard=undefined;u.home=undefined;u.roam=undefined;});updateEnemyCommands(b);assert.equal(b.enemyCommands?.[101]?.threat,'spear');
+  b.t=8;assert.equal(activeEnemyCommand(b,men[0])?.doctrine,'rangedProbe');
+  assert.ok(commandTargetWeight(b,men[0],allies[0])>=1);
+  b.hunt=true;assert.equal(activeEnemyCommand(b,men[0]),undefined);b.hunt=false;
+  b.t=13;allies.forEach(u=>pos(u,25,0));updateEnemyCommands(b);assert.equal(b.enemyCommands?.[101],undefined);
 });
