@@ -2707,19 +2707,18 @@ function gainRow(g: Gain): HTMLElement {
   if (g.k === 'relic') hoverTip(row, () => [RELICS[g.id].note]);
   return row;
 }
-/** The 판정 도장: the chance as a bar that fills, then a stamp — 성공 (blue, ○) or 실패 (orange, ✕). */
+/** 동전 던지기: a coin tossed up, spinning, landing 앞면 (성공) or 뒷면 (실패); the chance written beside it. */
 function rollStamp(roll: { p: number; won: boolean }): HTMLElement {
   return el('div', { className: `evr-roll ${roll.won ? 'won' : 'lost'}` },
-    el('span', { className: 'evr-odds' }, `확률 ${Math.round(roll.p * 100)}%`),
-    el('span', { className: 'evr-bar' }, el('i', { style: `--to:${Math.round(roll.p * 100)}%` })),
-    el('span', { className: 'evr-stamp' }, roll.won ? '○ 성공' : '✕ 실패'));
+    el('div', { className: 'evr-coin' }, el('div', { className: 'coin' }, el('i', { className: 'face head' }), el('i', { className: 'face tail' }))),
+    el('div', { className: 'evr-coin-say' }, el('small', {}, `성공 확률 ${Math.round(roll.p * 100)}%`), el('b', {}, roll.won ? '앞면 — 성공' : '뒷면 — 실패')));
 }
 /** The story page's reading column (슬더스식): which scene of how many, what the last choice came to, then the scene's own words. */
 function storyNarr(p: Place, text: string): HTMLElement {
   const st = STORIES[p.event!]!; const ids = Object.keys(st.scenes); const at = Math.max(0, ids.indexOf(p.scene ?? st.start));
   const steps = el('div', { className: 'evn-steps' }, ...ids.map((_, i) => el('i', { className: i < at ? 'past' : i === at ? 'now' : '' })), el('span', {}, `장면 ${at + 1}`));
   const prev = p.scene && p.storyLast ? [el('div', { className: 'evn-prev' },
-    el('span', { className: 'evn-was' }, `▸ ${p.storyLast.head}${p.storyLast.roll ? (p.storyLast.roll.won ? ' · ○ 성공' : ' · ✕ 실패') : ''}`),
+    el('span', { className: 'evn-was' }, `▸ ${p.storyLast.head}${p.storyLast.roll ? (p.storyLast.roll.won ? ' · 앞면, 성공' : ' · 뒷면, 실패') : ''}`),
     el('p', {}, p.storyLast.line),
     ...(p.storyLast.gains.length ? [el('div', { className: 'evr small' }, el('div', { className: 'evr-rows' }, ...p.storyLast.gains.map(gainRow)))] : []))] : [];
   return el('div', { className: 'evn' }, steps, ...prev, el('p', { className: 'evn-now' }, text), el('small', { className: 'evn-hint' }, '하나를 고르세요 · 고른 뒤에는 되돌릴 수 없습니다'));
@@ -2736,7 +2735,7 @@ function echoPop(list: { line: string; gains: Gain[] }[]) {
 /** The whole result: stamp, one line of what happened, then each gain as a row (rows come in one by one). */
 function resultView(r: StoryLast, head = '결과', small = false): HTMLElement {
   const rows = r.gains.map(gainRow);
-  rows.forEach((x, i) => x.style.setProperty('--d', `${(r.roll ? 0.75 : 0.15) + i * 0.12}s`));
+  rows.forEach((x, i) => x.style.setProperty('--d', `${(r.roll ? 1.3 : 0.15) + i * 0.12}s`));
   return el('div', { className: `evr${small ? ' small' : ''}` },
     el('div', { className: 'evr-top' }, el('small', {}, head), ...(r.head ? [el('b', {}, r.head)] : [])),
     ...(r.roll ? [rollStamp(r.roll)] : []),
