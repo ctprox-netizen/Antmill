@@ -574,3 +574,4 @@ The formation is set with a 진형 button beside 전체 in the battle cards, for
 - 0.213.4: hunt 승리 = 표적 3 + 남은 적 전멸, 표적 피격 시 모든 적이 공격자에게 집결(3초 간격, home 해제).
 - 0.213.4 추가: 잉크 전환(#ink-wipe), 투사체 도착 판정(b.flying, flightTime=view와 같은 비행시간), 범위선택 놓는 곳 무관, 건물 타격 바라보기·전체 휘두르기, 성당 내륙(2칸 땅), 몸통 붕대 반지름 0.36×몸통.
 - 0.213.5: @property --ink가 전역 글씨색 --ink를 덮어쓴 문제 → --ink-wipe-r로 개명. 게이지 위치는 #isle/#boss-bar 실제 아래 끝 기준. 지도 지나온 칸 세피아·점선, 유물은 금 옆.
+- 0.213.6: 투척병 어택땅 시 keepsRange 수동대기 예외(사거리 밖 정지 버그), DIRECT_FIRE 하향 사격은 지면선 검사 생략, 건물 공격 중 view 구경 끄기(u.atWork), 기질 색 파랑/빨강/노랑/보라 + goodShare .7, 이벤트 그림책 버튼·칩·글씨 정리.

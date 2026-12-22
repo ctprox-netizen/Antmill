@@ -1173,7 +1173,7 @@ diffuseColor *= texture2D(map, wuv);
         if (d < nd) { nd = d; near = o; }
       }
       v.fig.alert = nd < 9 || (waveSoon && u.side === 'ally') ? 1 : 0;
-      const watching = !v.running && near && nd < 12 && !(u.foe && !u.foe.fallen);
+      const watching = !v.running && near && nd < 12 && !(u.foe && !u.foe.fallen) && !(u.atWork !== undefined && b.t - u.atWork < 0.6);
       let dyaw = (watching ? Math.atan2(near!.x - u.x, near!.z - u.z) : u.facing) - v.root.rotation.y;
       dyaw = Math.atan2(Math.sin(dyaw), Math.cos(dyaw));
       // a turn of more than a right angle held for only a moment (pushed back and forth while stuck) is not followed at full speed
