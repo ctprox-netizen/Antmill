@@ -82,6 +82,8 @@ export const STORY_WINS: Record<string, { chips: (a: Army) => Chip[]; give: (a: 
   stash: { chips: (a) => [{ t: `금 +${goldOf(a, 110)}`, c: 'g' }], give: (a) => gainGold(a, 110) },
   ship: { chips: (a) => [{ t: `금 +${goldOf(a, 120)}`, c: 'g' }, { t: '유물 1개', c: 'b' }], give: (a, p) => { gainGold(a, 120); relic(a, p); } },
 };
+/** The prize a meeting's fight is for, as chips (shown on the battle setup). */
+export const storyPrizeChips = (a: Army, p: Place): Chip[] => (p.storyWin && STORY_WINS[p.storyWin] ? STORY_WINS[p.storyWin].chips(a) : []);
 const fight = (prize: keyof typeof STORY_WINS, say: string): Outcome => ({ fx: () => say, fight: prize });
 const end = (fx: Outcome['fx']): Outcome => ({ fx });
 const pct = (n: number) => `${Math.round(n * 100)}%`;
@@ -99,9 +101,9 @@ export const STORIES: Partial<Record<EventId, Story>> = {
         chips: () => [{ t: '부상자 모두 회복', c: 'g' }], win: end((a) => { healAll(a); return '고요한 예배당에서 하룻밤을 쉬었다.'; }) },
     ] },
     crypt: { line: '지하 납골당', text: '관이 줄지어 있다. 그중 하나가 안에서 긁히는 소리를 낸다.', choices: [
-      { ic: 'loot', title: '조용히 관을 연다', chips: () => [{ t: '50%: 유물 1개', c: 'b' }, { t: '50%: 망자가 깨어나 전투', c: 'f' }],
+      { ic: 'loot', title: '조용히 관을 연다', chips: () => [{ t: '50%: 유물 1개', c: 'b' }, { t: '50%: 망자와 전투', c: 'f' }],
         odds: () => 0.5, win: end((a, p) => { relic(a, p); return '잠든 기사의 부장품이 그대로 남아 있었다.'; }), lose: fight('crypt', '뚜껑이 튕겨 나가고 망자들이 일어선다!') },
-      { ic: 'escort', title: '횃불을 들고 쓸어버린다', chips: (a) => [{ t: '⚔ 전투', c: 'f' }, ...STORY_WINS.crypt.chips(a)], win: fight('crypt', '병사들이 횃불을 들고 납골당으로 내려간다.') },
+      { ic: 'escort', title: '횃불을 들고 쓸어버린다', chips: (a) => [{ t: '⚔ 전투 · 이기면', c: 'f' }, ...STORY_WINS.crypt.chips(a)], win: fight('crypt', '병사들이 횃불을 들고 납골당으로 내려간다.') },
       { ic: 'fast', title: '조용히 물러난다', chips: (a) => [{ t: `금 +${goldOf(a, 20)}`, c: 'g' }], win: end((a) => { gainGold(a, 20); return '계단에 떨어진 헌금 몇 닢만 줍고 올라왔다.'; }) },
     ] },
   } },
@@ -109,7 +111,7 @@ export const STORIES: Partial<Record<EventId, Story>> = {
     road: { line: '싸울 사람을 찾는 무리', text: '굶주린 피난민들이 길을 막고 도움을 청한다. 언덕 너머로 망자 떼의 그림자가 보인다.', choices: [
       { ic: 'recruit', title: '젊은이를 데려간다', gold: 30, chips: () => [{ t: '금 -30', c: 'r' }, { t: '병사 1명 합류', c: 'g' }], win: end((a) => { pay(a, 30); recruit(a, 1); return '가족에게 은화를 쥐여 주고 젊은이 하나를 데려왔다.'; }) },
       { ic: 'food', title: '식량을 나눈다', chips: () => [{ t: '병사 경험치 +10', c: 'g' }, { t: '뒷날 보답이 있을지도', c: 'n' }], win: end((a) => { xpAll(a, 10); flag(a, 'fedRefugees'); later(); return '피난민들이 은혜를 잊지 않겠다고 한다.'; }) },
-      { ic: 'escort', title: '쫓아오는 망자를 막아선다', chips: (a) => [{ t: '⚔ 전투', c: 'f' }, ...STORY_WINS.refugees.chips(a)], win: fight('refugees', '부대가 피난민 앞을 막아선다.') },
+      { ic: 'escort', title: '쫓아오는 망자를 막아선다', chips: (a) => [{ t: '⚔ 전투 · 이기면', c: 'f' }, ...STORY_WINS.refugees.chips(a)], win: fight('refugees', '부대가 피난민 앞을 막아선다.') },
       { ic: 'escort', title: '창벽을 세워 무사히 호위한다', need: { label: '창병 3명 이상', ok: (a) => count(a, spears) >= 3 },
         chips: () => [{ t: '병사 1명 합류', c: 'g' }, { t: '병사 경험치 +10', c: 'g' }], win: end((a) => { recruit(a, 1); xpAll(a, 10); return '창끝이 늘어서자 망자들이 감히 다가오지 못했다.'; }) },
     ] },
@@ -148,7 +150,7 @@ export const STORIES: Partial<Record<EventId, Story>> = {
       { ic: 'relic', title: '호박을 산다', gold: 60, chips: () => [{ t: '금 -60', c: 'r' }, { t: '유물 1개', c: 'b' }], win: end((a, p) => { pay(a, 60); relic(a, p); return '상인이 호박을 비단에 싸서 건넸다.'; }) },
       { ic: 'sell', title: '모피를 판다', chips: (a) => [{ t: `금 +${goldOf(a, 40)}`, c: 'g' }], win: end((a) => { gainGold(a, 40); return '쓸모없던 모피가 제값을 받았다.'; }) },
       { ic: 'take', title: '선장실에서 큰 거래를 한다', need: { label: '금 100 이상', ok: (a) => a.gold >= 100 }, chips: () => [{ t: '다음 장면', c: 'n' }], win: { fx: () => '선장이 지도와 작은 상자를 내놓는다.', next: 'cabin' } },
-      { ic: 'escort', title: '배를 턴다', chips: (a) => [{ t: '⚔ 전투', c: 'f' }, ...STORY_WINS.ship.chips(a), { t: '소문이 퍼진다', c: 'r' }], win: { fx: (a) => { flag(a, 'robbedTrader'); return '병사들이 갑판으로 뛰어오른다.'; }, fight: 'ship' } },
+      { ic: 'escort', title: '배를 턴다', chips: (a) => [{ t: '⚔ 전투 · 이기면', c: 'f' }, ...STORY_WINS.ship.chips(a), { t: '소문이 퍼진다', c: 'r' }], win: { fx: (a) => { flag(a, 'robbedTrader'); return '병사들이 갑판으로 뛰어오른다.'; }, fight: 'ship' } },
     ] },
     cabin: { line: '선장실', text: '지도에는 해안의 숨은 보급고가, 상자에는 낯선 물건이 들어 있다.', choices: [
       { ic: 'take', title: '보물 지도를 산다', gold: 50, chips: () => [{ t: '금 -50', c: 'r' }, { t: '몇 걸음 뒤 숨은 보급고', c: 'n' }], win: end((a) => { pay(a, 50); flag(a, 'traderMap'); later(); return '지도를 접어 품에 넣었다.'; }) },

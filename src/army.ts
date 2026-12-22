@@ -836,7 +836,7 @@ export const PRISONERS: UnitKind[] = PEOPLES.flatMap((o) => PROMOTIONS[ORIGINS[o
 export const availablePrisoners = (army: Army) => PRISONERS.filter(k => routePeoples(army.route).includes(UNITS[k].origin!));
 
 /** Settle a battle: xp, gold, a hero for a fallen general, a freed prisoner for an elite island, and the next island. */
-export function settle(army: Army, res: BattleResult, boss: boolean, elite = false, goal?: GoalKind): Report {
+export function settle(army: Army, res: BattleResult, boss: boolean, elite = false, goal?: GoalKind, story = false): Report { // story: a fight a road meeting led to — only its promised prize, no spoils of its own
   const meritBefore = new Map(army.heroes.map((h) => [h.id, armyMerit(army, h)] as const));
   recordBattleHistory(army, res);
   const kills = [...res.kills.values(), ...res.heroKills.values()].reduce((a, b) => a + b, 0);
@@ -854,6 +854,7 @@ export function settle(army: Army, res: BattleResult, boss: boolean, elite = fal
   giveTraits(army);
   // 손버릇 · 노름꾼 · 낭비벽 · 대식가: those who fought a won battle and stand at the end bring in (or spend) their own gold
   if (res.won) for (const s of army.soldiers) if (res.xp.has(s.id) && !res.fallen.includes(s.id)) gold += modsOf(army, s).gold ?? 0;
+  if (story) gold = owns(army, 'contract') && army.gold >= RELIC_DROP.contractGold ? -RELIC_DROP.contractGold : 0; // the sellsword is still paid
   army.gold = Math.max(0, army.gold + gold);
   const survivors = res.won ? [...res.xp.keys()].filter((id) => !res.fallen.includes(id)) : [];
   const drill = army.perk === 'drill' ? PERK_FX.drillXp : 1; // 노련한 교관단
@@ -941,12 +942,12 @@ export function settle(army: Army, res: BattleResult, boss: boolean, elite = fal
   let found: RelicId | null = null;
   let foundEquipment: EquipmentId | null = null;
   if (res.won && elite) army.offer = offer(army, RELIC_DROP.eliteOffer + (army.perk === 'dealer' ? PERK_FX.dealerSpoils : 0), army.route.row >= RELIC_DROP.lateRow ? RELIC_DROP.eliteTiersLate : RELIC_DROP.eliteTiers, true);
-  else if (res.won && !boss && army.rand() < RELIC_DROP.battle + (goal === 'seal' ? GOAL.sealRelic : 0)) { found = draw(army, tierOf(army, RELIC_DROP.battleTiers)); if (found) take(army, found); }
-  const equipmentReward = res.won ? rollEquipmentReward(army.rand, equipmentTierForRow(army.route.row), elite, boss) : null;
+  else if (res.won && !boss && !story && army.rand() < RELIC_DROP.battle + (goal === 'seal' ? GOAL.sealRelic : 0)) { found = draw(army, tierOf(army, RELIC_DROP.battleTiers)); if (found) take(army, found); }
+  const equipmentReward = res.won && !story ? rollEquipmentReward(army.rand, equipmentTierForRow(army.route.row), elite, boss) : null;
   if (equipmentReward) { foundEquipment = equipmentReward; const stock = army.equipmentInventory ??= {}; stock[foundEquipment] = (stock[foundEquipment] ?? 0) + 1; }
   // 포로 징집: each of the host felled has a small chance to join the 포로 부대, while there is room
   const captured: UnitKind[] = [];
-  if (army.perk === 'prisoners' && res.won && res.felled?.length) {
+  if (army.perk === 'prisoners' && res.won && !story && res.felled?.length) {
     const cap = PRISONER.caps(army.route.chapter), list = army.prisoners ??= [];
     for (const f of res.felled) {
       if (list.length >= cap.army) break;

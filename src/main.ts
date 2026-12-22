@@ -20,7 +20,7 @@ import {
   hirePeoples
 } from './army.ts';
 import { RELIC_ART } from './relicArt.ts';
-import { STORIES, gainText, sceneOf, storyBlock, storyChoose, storyEchoes, storyPrize, storyToFight, type Gain, type StoryLast } from './roadStory.ts';
+import { STORIES, gainText, storyPrizeChips, sceneOf, storyBlock, storyChoose, storyEchoes, storyPrize, storyToFight, type Gain, type StoryLast } from './roadStory.ts';
 import { COMMON_HEROES, HERO_DEFS, MERIT, heroDef, heroLook, lookColor, type HeroDef } from './heroes.ts';
 import { EQUIPMENT, EQUIPMENT_LIST, EQUIPMENT_TIER_NAME, equipmentTierForRow, type EquipmentStats, type EquipmentId } from './equipment.ts';
 import { ICONS, PRIZE_ART, icon, iconAt, type IconName } from './icons.ts';
@@ -2694,7 +2694,7 @@ function gainRow(g: Gain): HTMLElement {
   let name = gainText(g), sub = '', big = '';
   switch (g.k) {
     case 'gold': ui('i-coins'); name = '금화'; big = `${g.n >= 0 ? '+' : '−'}${Math.abs(g.n)}`; break;
-    case 'relic': ic.innerHTML = RELIC_ART[g.id]; ic.classList.add('relic'); name = RELICS[g.id].name; sub = RELICS[g.id].note; big = '유물'; break;
+    case 'relic': pic(`${import.meta.env.BASE_URL}assets/relics/${g.id}.webp`); ic.classList.add('relic'); name = RELICS[g.id].name; sub = RELICS[g.id].note; big = '유물'; break;
     case 'recruit': pic(portrait(g.kind, UNITS[g.kind].tier ?? 1)); ic.classList.add('face'); name = UNITS[g.kind].name; sub = '부대에 합류'; big = '+1'; break;
     case 'hurt': pic(portrait(g.kind, UNITS[g.kind].tier ?? 1)); ic.classList.add('face', 'hurt'); name = UNITS[g.kind].name; sub = `부상 · ${g.what}`; big = '부상'; break;
     case 'trait': pic(portrait(g.kind, UNITS[g.kind].tier ?? 1)); ic.classList.add('face'); name = UNITS[g.kind].name; sub = TRAITS[g.trait].note; break;
@@ -3210,8 +3210,10 @@ function renderSetup() {
   const goal = here()?.goal;
   const mode = here()?.mode;
   const warn = boss ? `${bossName()}이 온다` : elite ? '정예' : goal ? `${GOALS[goal].icon} ${goalName(goal)}` : mode ? `${MODES[mode].icon} ${MODES[mode].name}` : '';
+  const promised = beforeBattle && here()?.storyWin ? storyPrizeChips(army, here()!).map((c) => c.t).join(' · ') : '';
   $('setup-title').innerHTML = beforeBattle
-    ? here()?.street ? `<span class="plaque">4장 · 왕도 시가전</span><small class="note">집들이 가른 세 갈래 길로 왕궁 광장까지. 연합군은 세 라인 모두로 진격하지만 바리케이드는 우리 병사만 부술 수 있다. 병종에 맞는 라인을 골라 2겹을 돌파하면 광장 진입. 라인을 더 뚫을수록 광장 수비가 빠져나온다. 감옥(우 라인) 문 앞을 3초간 지키면 포로 합류. 근위대장을 쓰러뜨리고 군기를 3초간 점령<br>${STREET.lanes.map((l) => `${l.name} ${l.title}(${l.bane} 유리)`).join(' / ')}</small>` : here()?.convoy ? '<span class="plaque">4장 · 공성 자재 호위</span><small class="note">충차 부품과 사다리 수레를 숲길 끝까지 호송. 수레는 아군이 곁에 있어야 움직이고, 양쪽 숲에서 매복이 나온다. 살아남은 수레만큼 공성전 충차 강화</small>' : here()?.coastAssault ? '<span class="plaque">4장 · 해안 관문 돌파</span><small class="note">두 방어선을 돌파하고 고지 거점을 3초간 점령</small>' : here()?.clash ? '<span class="plaque">4장 · 공성전</span><small class="note">검은왕관이 지키는 성벽을 연합군과 함께 공략. 사다리로 망루 2곳을 점령하고 충차를 호위해 성문을 부순 뒤, 기사단장을 쓰러뜨리고 군기를 3초간 점령</small>' : `<span class="plaque">${army.island}번째 섬 · ${fieldName(here()!.field!)}</span>${warn ? `<span class="isle-tag">${warn}</span>` : ''}<small class="note">${mode && !goal && !boss && !elite ? MODES[mode].note : FIELDS[here()!.field!].note}</small>`
+    ? promised ? `<span class="plaque">⚔ 이야기 전투</span><small class="note">이기면 약속된 보상: <b>${promised}</b> · 일반 전투 보상(금·전리품)은 없습니다</small>`
+    : here()?.street ? `<span class="plaque">4장 · 왕도 시가전</span><small class="note">집들이 가른 세 갈래 길로 왕궁 광장까지. 연합군은 세 라인 모두로 진격하지만 바리케이드는 우리 병사만 부술 수 있다. 병종에 맞는 라인을 골라 2겹을 돌파하면 광장 진입. 라인을 더 뚫을수록 광장 수비가 빠져나온다. 감옥(우 라인) 문 앞을 3초간 지키면 포로 합류. 근위대장을 쓰러뜨리고 군기를 3초간 점령<br>${STREET.lanes.map((l) => `${l.name} ${l.title}(${l.bane} 유리)`).join(' / ')}</small>` : here()?.convoy ? '<span class="plaque">4장 · 공성 자재 호위</span><small class="note">충차 부품과 사다리 수레를 숲길 끝까지 호송. 수레는 아군이 곁에 있어야 움직이고, 양쪽 숲에서 매복이 나온다. 살아남은 수레만큼 공성전 충차 강화</small>' : here()?.coastAssault ? '<span class="plaque">4장 · 해안 관문 돌파</span><small class="note">두 방어선을 돌파하고 고지 거점을 3초간 점령</small>' : here()?.clash ? '<span class="plaque">4장 · 공성전</span><small class="note">검은왕관이 지키는 성벽을 연합군과 함께 공략. 사다리로 망루 2곳을 점령하고 충차를 호위해 성문을 부순 뒤, 기사단장을 쓰러뜨리고 군기를 3초간 점령</small>' : `<span class="plaque">${army.island}번째 섬 · ${fieldName(here()!.field!)}</span>${warn ? `<span class="isle-tag">${warn}</span>` : ''}<small class="note">${mode && !goal && !boss && !elite ? MODES[mode].note : FIELDS[here()!.field!].note}</small>`
     : `<span class="plaque">부대</span><small class="note">평판 ${routePeoples(army.route).map((o) => `${people(o)} ${REP.names[rankOf(army, o)]}`).join(' · ')}</small>`;
   if (beforeBattle && !special()) $('setup-title').append(setupTactics());
   $('gold').innerHTML = purse();
@@ -4155,8 +4157,9 @@ function finish(won: boolean) {
   // A route node is complete only after its encounter is actually won.
   const completedPlace = here();
   if (won && completedPlace && isCombatPlace(completedPlace)) completedPlace.cleared = true;
-  const storyGot = won && completedPlace ? storyPrize(army, completedPlace) : null; // a meeting turned fight: its prize
-  if (storyGot?.length) { historyAction(army, `이야기 전투 승리 · ${storyGot.map(gainText).join(' · ')}`); setTimeout(() => echoPop([{ line: '싸움에서 이겨 약속된 것을 손에 넣었다.', gains: storyGot }]), 600); }
+  const storyFight = !!completedPlace?.storyWin; // a meeting turned fight: only its promised prize, no spoils of its own
+  const storyGot = won && completedPlace ? storyPrize(army, completedPlace) : null;
+  if (storyGot?.length) historyAction(army, `이야기 전투 승리 · ${storyGot.map(gainText).join(' · ')}`);
   const cartsHome = won && completedPlace?.convoy ? convoyCarts(battle) : null; // 공성 자재 호위: what the siege gets
   if (cartsHome !== null) army.route.ch4 = { ...army.route.ch4, carts: cartsHome };
   const sb = won && completedPlace?.street ? streetFor(battle) : undefined; // 시가전: the freed who lived join the 포로 부대 (room allowing)
@@ -4164,7 +4167,7 @@ function finish(won: boolean) {
   if (coachStep >= 0) { coachStep = -1; $('coach').hidden = true; }
   const res = result(battle);
   const readyBefore = new Set(army.soldiers.filter((x) => promotions(x).length));
-  const rep = settle(army, res, battle.boss, battle.elite, battle.goal);
+  const rep = settle(army, res, battle.boss, battle.elite, battle.goal, storyFight);
   // soldiers that earned a promotion in this fight (the rest still waiting are only counted)
   const ready = army.soldiers.filter((x) => promotions(x).length);
   const fresh = new Map<UnitKind, number>();
@@ -4195,12 +4198,13 @@ function finish(won: boolean) {
       el('div', { className: `prize ${cls}` }, el('span', { className: 'art', innerHTML: art }), el('b', {}, n), el('small', {}, label));
     const line = (cls: string, ...kids: (Node | string)[]) => el('p', { className: cls }, ...kids);
     page(completedPlace?.coastAssault ? '4장 1번 노드 클리어!' : completedPlace?.convoy ? '4장 2번 노드 클리어!' : completedPlace?.clash ? '4장 3번 노드 클리어!' : completedPlace?.street ? '4장 4번 노드 클리어!' : done ? `${army.route.chapter}장 클리어!` : battle.boss ? `${bossName()} 격파` : battle.goal ? `${goalName(battle.goal)} 성공` : battle.mode ? `${MODES[battle.mode].name} 성공` : `승리 · ${army.island - 1}번째 섬`,
-      el('div', { className: 'prizes' },
-        prize('gold', PRIZE_ART.gold, `+${rep.gold}`, '획득 금화'),
+      el('div', { className: `prizes${storyFight ? ' two' : ''}` },
+        ...(storyFight ? [] : [prize('gold', PRIZE_ART.gold, `+${rep.gold}`, '획득 금화')]),
         prize('kills', PRIZE_ART.kills, String(kills), '처치한 적'),
         prize('xp', PRIZE_ART.xp, `+${[...res.xp.values()].reduce((a, b) => a + b, 0)}`, '획득 경험치')),
       ...gainStrip(rep, fresh),
       el('div', { className: 'scroll' },
+        ...(storyGot ? [el('div', { className: 'end-story' }, resultView({ head: '약속된 보상', line: '싸움에서 이겨 약속된 것을 손에 넣었다. 이 싸움에는 따로 전리품이 없다.', gains: storyGot }, '⚔ 이야기 전투'))] : []),
         ...(completedPlace?.coastAssault ? [el('div',{className:'run-clear-message'},el('b',{},'해안 관문을 돌파했습니다.'),el('p',{},'해안 교두보나 연합 마을에서 숨을 고른 뒤 숲길로 공성 자재를 호송하세요.'))] : []),
         ...(completedPlace?.street ? [el('div',{className:'run-clear-message'},el('b',{},'왕궁 광장을 장악했습니다.'),el('p',{},(freedJoin ? `해방한 포로 ${freedJoin}명이 포로 부대에 합류했습니다. ` : '') + '왕궁 결전은 추후 업데이트됩니다. 원정은 저장됩니다.'))] : []),
         ...(cartsHome !== null ? [el('div',{className:'run-clear-message'},el('b',{},`수레 ${cartsHome}/${CONVOY.carts}대가 성벽 아래에 도착했습니다.`),el('p',{},cartsHome ? `공성전의 첫 충차 ${cartsHome}대가 더 많은 병력으로 출발하고, 충차가 ${cartsHome * CLASH.cartRamSooner}초 더 자주 옵니다.` : '자재는 모두 잃었지만 길은 열렸습니다.'))] : []),
@@ -4210,7 +4214,7 @@ function finish(won: boolean) {
         line('sub', `보유 금: ${goldText(army)}` + (rep.survivors ? ` · 생존 병사 ${rep.survivors}명 보너스 경험치 +${CAMPAIGN.survivorXp}` : '')),
         ...(rep.bonus ? [line('up', rep.bonus)] : []),
         ...rep.levelUps.map((h) => el('p', { className: 'lvup' }, el('img', { src: portrait(h.kind, 0, 2.4, h.look), alt: '' }), el('span', {}, `★ ${h.name} 공훈 ${armyMerit(army, h)}단계! ★`), el('i', {}, String(armyMerit(army, h))))),
-        ...(rep.huts ? [el('p', { className: rep.huts[0] === rep.huts[1] ? 'hut up' : 'hut', innerHTML: `${icon('house')}오두막 ${rep.huts[0]}/${rep.huts[1]} 지킴 · 보너스 금 +${Math.round(rep.huts[0] * HUTS.gold * rewardMul(army.route.chapter))}` })] : []),
+        ...(rep.huts && !storyFight ? [el('p', { className: rep.huts[0] === rep.huts[1] ? 'hut up' : 'hut', innerHTML: `${icon('house')}오두막 ${rep.huts[0]}/${rep.huts[1]} 지킴 · 보너스 금 +${Math.round(rep.huts[0] * HUTS.gold * rewardMul(army.route.chapter))}` })] : []),
         ...(rep.dead.length ? [line('dead', `전사: ${rep.deadNames.join(', ')}`)] : []),
         ...rep.nicknamed.map(x => line('up', `별명 획득: ${soldierLabel(x)}`)),
         ...(rep.scarred?.length ? [line('wound-t', `흉터: ${rep.scarred.join(', ')}`)] : []),
