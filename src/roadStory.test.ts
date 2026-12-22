@@ -14,7 +14,8 @@ test('every story: each choice of each scene resolves without error, going on, e
       const a = army(seed), p = place(event as EventId); p.scene = id; p.storyLoot = 30; p.storyDigs = 1;
       if (storyBlock(a, c)) continue;
       const r = storyChoose(a, p, i);
-      assert.ok(r.say.length > 3, `${event}/${id}/${i}`);
+      assert.ok(r.say.length > 3 && r.line.length > 3, `${event}/${id}/${i}`);
+      if (r.roll) assert.ok(r.roll.p > 0 && r.roll.p < 1);
       if (r.next) assert.ok(st!.scenes[r.next], `${event}: no scene ${r.next}`);
       if (r.fight) assert.ok(STORY_WINS[r.fight], `${event}: no prize ${r.fight}`);
       if (!r.next && !r.fight) assert.equal(p.stock, 0, 'an ending closes the meeting');
@@ -46,7 +47,7 @@ test('a fight from a meeting: the place becomes a battle, its prize paid once wh
   const r = storyChoose(a, p, sceneOf(p)!.choices.findIndex((c) => c.title === '배를 턴다'));
   assert.equal(r.fight, 'ship'); storyToFight(a, p);
   assert.equal(p.type, 'battle'); assert.ok(p.field);
-  const g = a.gold; assert.ok(storyPrize(a, p)); assert.ok(a.gold > g); assert.equal(storyPrize(a, p), null, 'paid once');
+  const g = a.gold; assert.ok(storyPrize(a, p)?.some((x) => x.k === 'gold')); assert.ok(a.gold > g); assert.equal(storyPrize(a, p), null, 'paid once');
 });
 
 test('뒷이야기: a freed captive comes back with a recruit two steps on, once; a new chapter forgets it', () => {
@@ -54,7 +55,7 @@ test('뒷이야기: a freed captive comes back with a recruit two steps on, once
   storyChoose(a, p, 1);
   assert.deepEqual(storyEchoes(a), [], 'not yet');
   a.route.row += 2; const said = storyEchoes(a);
-  assert.equal(said.length, 1); assert.match(said[0], /돌아왔다/); assert.equal(a.soldiers.length, n + 1);
+  assert.equal(said.length, 1); assert.match(said[0].line, /돌아왔다/); assert.equal(said[0].gains[0].k, 'recruit'); assert.equal(a.soldiers.length, n + 1);
   assert.deepEqual(storyEchoes(a), [], 'once');
   const b = army(6); storyChoose(b, place('captive'), 1); b.route.chapter = 2; b.route.row = 9; assert.deepEqual(storyEchoes(b), []);
 });

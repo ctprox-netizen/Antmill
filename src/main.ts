@@ -20,7 +20,7 @@ import {
   hirePeoples
 } from './army.ts';
 import { RELIC_ART } from './relicArt.ts';
-import { STORIES, sceneOf, storyBlock, storyChoose, storyEchoes, storyPrize, storyToFight } from './roadStory.ts';
+import { STORIES, gainText, sceneOf, storyBlock, storyChoose, storyEchoes, storyPrize, storyToFight, type Gain, type StoryLast } from './roadStory.ts';
 import { COMMON_HEROES, HERO_DEFS, MERIT, heroDef, heroLook, lookColor, type HeroDef } from './heroes.ts';
 import { EQUIPMENT, EQUIPMENT_LIST, EQUIPMENT_TIER_NAME, equipmentTierForRow, type EquipmentStats, type EquipmentId } from './equipment.ts';
 import { ICONS, PRIZE_ART, icon, iconAt, type IconName } from './icons.ts';
@@ -2389,7 +2389,7 @@ function showStop(p: Place, said = '') {
   if (practiceStage === 'merchant') practiceHint('3/4 · 유물을 선택하고 구매하세요. 떠나기로 부대 편성 훈련.', 'shop');
   if (p.event === 'merchant' || p.event === 'ruins') return relicStop(p, said);
   const echoes = storyEchoes(army); // 뒷이야기: what an earlier meeting set going pays out here
-  if (echoes.length) { for (const e of echoes) historyAction(army, e); keep(); toast(echoes.join(' / ')); }
+  if (echoes.length) { for (const e of echoes) historyAction(army, `${e.line} · ${e.gains.map(gainText).join(' · ')}`); keep(); echoPop(echoes); }
   if (p.type === 'event' && p.event && STORIES[p.event]) return storyStop(p, said);
   if (p.type === 'camp') {
     $('village-title').textContent = p.title ?? '야영지';
@@ -2650,7 +2650,7 @@ function showSpoils() {
 interface BookCard { ic?: string; art?: string; title: string; chips: { t: string; c: 'g' | 'r' | 'f' | 'b' | 'n' }[]; block?: string | null; tip?: () => (Node | string)[] }
 /** The one frame every stop on the road shares (사건·행상인·야영지·진지): the picture and its story on the left; on the right the title,
  *  its kind, one line of guidance, the choice cards and the button that settles it, or, once done, the result. */
-function bookStop(o: { art: string; kicker: string; line: string; text: string; tag: string; lead: string; cards: BookCard[] | null; go: string; onGo: (i: number) => void; result?: string; resultHead?: string }) {
+function bookStop(o: { art: string; kicker: string; line: string; text: string; tag: string; lead: string; leadNode?: HTMLElement; resultNode?: HTMLElement; leave?: string; cards: BookCard[] | null; go: string; onGo: (i: number) => void; result?: string; resultHead?: string }) {
   $('village-hire').className = 'event-layout evb';
   $('village').classList.add('road-event', 'ev-book');
   const story = el('div', { className: 'evb-story' }, el('small', {}, o.kicker), el('h2', {}, o.line), el('p', {}, o.text));
@@ -2662,8 +2662,7 @@ function bookStop(o: { art: string; kicker: string; line: string; text: string; 
     if (c.art) ic.innerHTML = c.art;
     const card = el('button', { className: 'evb-card event-choice', type: 'button', disabled: !!c.block, ariaPressed: 'false' }, ic,
       el('span', { className: 'evb-body' }, el('b', {}, c.title),
-        el('span', { className: 'evb-chips' }, ...c.chips.map((x) => el('span', { className: `chip ${x.c}` }, x.t))),
-        ...(c.block ? [el('small', { className: 'evb-block' }, c.block)] : [])));
+        el('span', { className: 'evb-chips' }, ...(c.block ? [el('span', { className: 'chip lock' }, c.block)] : []), ...c.chips.map((x) => el('span', { className: `chip ${x.c}` }, x.t)))));
     if (c.tip) hoverTip(card, c.tip);
     card.addEventListener('click', () => {
       if (go.dataset.done) return;
@@ -2677,11 +2676,85 @@ function bookStop(o: { art: string; kicker: string; line: string; text: string; 
   const side = el('div', { className: 'evb-side' },
     el('div', { className: 'evb-head' }, el('h1', {}, $('village-title').textContent ?? ''), el('span', { className: 'evb-tag' }, o.tag)),
     ...(o.cards
-      ? [el('p', { className: 'evb-lead' }, o.lead), el('div', { className: 'evb-cards' }, ...cards), el('div', { className: 'evb-confirm' }, go)]
-      : [el('div', { className: 'evb-result' }, el('small', {}, o.resultHead ?? '결과'), el('p', {}, o.result ?? ''))]));
+      ? [o.leadNode ?? el('p', { className: 'evb-lead' }, o.lead), el('div', { className: 'evb-cards' }, ...cards), el('div', { className: 'evb-confirm' }, go)]
+      : [o.resultNode ?? resultView(looseResult(o.result ?? ''), o.resultHead ?? '결과')]));
   $('village-text').textContent = '';
-  $('leave').textContent = o.cards ? '떠나기' : '계속';
+  $('leave').textContent = o.leave ?? (o.cards ? '떠나기' : '계속');
   $('village-hire').replaceChildren(picture, side);
+}
+/** One gained or lost thing as a row: a picture, what it is, and its sign (blue for good, orange for bad: 색약에도 구분되게 기호도 함께). */
+function gainRow(g: Gain): HTMLElement {
+  const bad = (g.k === 'gold' && g.n < 0) || g.k === 'hurt' || (g.k === 'trait' && !TRAITS[g.trait].good);
+  const ic = el('span', { className: 'evr-ic' });
+  const pic = (src: string) => { ic.style.backgroundImage = `url('${src}')`; };
+  const ui = (n: string) => pic(`${import.meta.env.BASE_URL}assets/ui/${n}.webp`);
+  let name = gainText(g), sub = '', big = '';
+  switch (g.k) {
+    case 'gold': ui('i-coins'); name = '금화'; big = `${g.n >= 0 ? '+' : '−'}${Math.abs(g.n)}`; break;
+    case 'relic': ic.innerHTML = RELIC_ART[g.id]; ic.classList.add('relic'); name = RELICS[g.id].name; sub = RELICS[g.id].note; big = '유물'; break;
+    case 'recruit': pic(portrait(g.kind, UNITS[g.kind].tier ?? 1)); ic.classList.add('face'); name = UNITS[g.kind].name; sub = '부대에 합류'; big = '+1'; break;
+    case 'hurt': pic(portrait(g.kind, UNITS[g.kind].tier ?? 1)); ic.classList.add('face', 'hurt'); name = UNITS[g.kind].name; sub = `부상 · ${g.what}`; big = '부상'; break;
+    case 'trait': pic(portrait(g.kind, UNITS[g.kind].tier ?? 1)); ic.classList.add('face'); name = UNITS[g.kind].name; sub = TRAITS[g.trait].note; break;
+    case 'xp': ui('ev-recruit'); name = '병사 모두 경험치'; big = `+${g.n}`; break;
+    case 'merit': ui('ev-pray'); name = '장수 출전 기록'; sub = g.ups.replace(/^ · /, ''); big = `+${g.n}`; break;
+    case 'heal': ui('ev-pray'); name = '부상자 회복'; big = `${g.n}명`; break;
+    case 'later': ui('ev-take'); name = '이 선택은 뒷날 다시 돌아옵니다'; break;
+    case 'none': ui('ev-take'); break;
+  }
+  const row = el('div', { className: `evr-row g-${g.k}${bad ? ' bad' : g.k === 'later' || g.k === 'none' ? ' plain' : ' good'}` }, ic,
+    el('span', { className: 'evr-txt' }, el('b', {}, name), ...(sub ? [el('small', {}, sub)] : [])),
+    ...(g.k === 'trait' ? [el('span', { className: `trait ${traitClass(g.trait)}` }, TRAITS[g.trait].name)] : big ? [el('span', { className: 'evr-big' }, big)] : []));
+  if (g.k === 'relic') hoverTip(row, () => [RELICS[g.id].note]);
+  return row;
+}
+/** The 판정 도장: the chance as a bar that fills, then a stamp — 성공 (blue, ○) or 실패 (orange, ✕). */
+function rollStamp(roll: { p: number; won: boolean }): HTMLElement {
+  return el('div', { className: `evr-roll ${roll.won ? 'won' : 'lost'}` },
+    el('span', { className: 'evr-odds' }, `확률 ${Math.round(roll.p * 100)}%`),
+    el('span', { className: 'evr-bar' }, el('i', { style: `--to:${Math.round(roll.p * 100)}%` })),
+    el('span', { className: 'evr-stamp' }, roll.won ? '○ 성공' : '✕ 실패'));
+}
+/** The story page's reading column (슬더스식): which scene of how many, what the last choice came to, then the scene's own words. */
+function storyNarr(p: Place, text: string): HTMLElement {
+  const st = STORIES[p.event!]!; const ids = Object.keys(st.scenes); const at = Math.max(0, ids.indexOf(p.scene ?? st.start));
+  const steps = el('div', { className: 'evn-steps' }, ...ids.map((_, i) => el('i', { className: i < at ? 'past' : i === at ? 'now' : '' })), el('span', {}, `장면 ${at + 1}`));
+  const prev = p.scene && p.storyLast ? [el('div', { className: 'evn-prev' },
+    el('span', { className: 'evn-was' }, `▸ ${p.storyLast.head}${p.storyLast.roll ? (p.storyLast.roll.won ? ' · ○ 성공' : ' · ✕ 실패') : ''}`),
+    el('p', {}, p.storyLast.line),
+    ...(p.storyLast.gains.length ? [el('div', { className: 'evr small' }, el('div', { className: 'evr-rows' }, ...p.storyLast.gains.map(gainRow)))] : []))] : [];
+  return el('div', { className: 'evn' }, steps, ...prev, el('p', { className: 'evn-now' }, text), el('small', { className: 'evn-hint' }, '하나를 고르세요 · 고른 뒤에는 되돌릴 수 없습니다'));
+}
+/** 뒷이야기: a card over the screen telling what an earlier choice came to; click or wait to close. */
+function echoPop(list: { line: string; gains: Gain[] }[]) {
+  document.getElementById('evr-echo')?.remove();
+  const pop = el('div', { id: 'evr-echo', className: 'evr-echo' }, ...list.map((e) => resultView({ head: '지난 선택이 돌아왔다', line: e.line, gains: e.gains }, '📜 뒷이야기')),
+    el('small', { className: 'evr-close' }, '클릭하여 닫기'));
+  pop.onclick = () => pop.remove();
+  document.body.append(pop);
+  setTimeout(() => pop.remove(), 9000);
+}
+/** The whole result: stamp, one line of what happened, then each gain as a row (rows come in one by one). */
+function resultView(r: StoryLast, head = '결과', small = false): HTMLElement {
+  const rows = r.gains.map(gainRow);
+  rows.forEach((x, i) => x.style.setProperty('--d', `${(r.roll ? 0.75 : 0.15) + i * 0.12}s`));
+  return el('div', { className: `evr${small ? ' small' : ''}` },
+    el('div', { className: 'evr-top' }, el('small', {}, head), ...(r.head ? [el('b', {}, r.head)] : [])),
+    ...(r.roll ? [rollStamp(r.roll)] : []),
+    ...(r.line ? [el('p', { className: 'evr-line' }, r.line)] : []),
+    ...(rows.length ? [el('div', { className: 'evr-rows' }, ...rows)] : []));
+}
+/** An older meeting's plain result text, split into rows the same way (금 +N, 유물, 합류, 부상 ...). */
+function looseResult(text: string): StoryLast {
+  const m = text.match(/^([^.·]{1,24})\. (.+)$/s); // "고른 것. 일어난 일 · 금 +40 · ..."
+  const head = m ? m[1] : ''; const parts = (m ? m[2] : text).split(' · ').map((x) => x.trim()).filter(Boolean);
+  const gains: Gain[] = []; const words: string[] = [];
+  for (const t of parts) {
+    const gold = t.match(/^금\s*([+\-−])\s*(\d+)$/);
+    if (gold) gains.push({ k: 'gold', n: (gold[1] === '+' ? 1 : -1) * Number(gold[2]) });
+    else if (/[+\-−]\d|\d+명|합류|부상|획득|회복|기질|공훈/.test(t)) gains.push({ k: 'none', what: t });
+    else words.push(t);
+  }
+  return { head, line: words.join(' '), gains };
 }
 /** 이야기 이벤트: the scene's choices as cards (locked ones show why, gambles their odds); a choice may go on to the next
  *  scene, end the meeting, or turn it into a fight whose prize is paid when won. */
@@ -2697,11 +2770,12 @@ function storyStop(p: Place, said: string) {
     const title = typeof c.title === 'string' ? c.title : c.title(army, p);
     const chips = c.chips(army, p);
     if (c.odds && !chips.some((x) => /%/.test(x.t))) chips.unshift({ t: `성공 ${Math.round(c.odds(army, p) * 100)}%`, c: 'f' });
-    return { ic: c.ic, title: c.need ? `[${c.need.label}] ${title}` : title, chips, block };
+    return { ic: c.ic, title: c.need && !block ? `[${c.need.label}] ${title}` : title, chips, block };
   });
   const text = sc && !done ? (typeof sc.text === 'string' ? sc.text : sc.text(army, p)) : ev.text;
-  bookStop({ art, kicker: `${realmName} · ${ev.head ?? ev.name}`, line: (!done && sc?.line) || ev.line || ev.name, text, tag: '이야기',
-    lead: p.storyNote && !done ? p.storyNote : '하나를 고르세요. 고른 뒤에는 되돌릴 수 없습니다.', go: '결정', cards,
+  bookStop({ art, kicker: `${realmName} · ${ev.head ?? ev.name}`, line: (!done && sc?.line) || ev.line || ev.name, text: done ? text : '', tag: '이야기',
+    lead: '', leadNode: done ? undefined : storyNarr(p, text),
+    resultNode: done && p.storyLast ? resultView(p.storyLast) : undefined, go: '결정', cards,
     onGo: (i) => {
       const r = storyChoose(army, p, i);
       historyAction(army, r.say);
@@ -4071,7 +4145,7 @@ function finish(won: boolean) {
   const completedPlace = here();
   if (won && completedPlace && isCombatPlace(completedPlace)) completedPlace.cleared = true;
   const storyGot = won && completedPlace ? storyPrize(army, completedPlace) : null; // a meeting turned fight: its prize
-  if (storyGot) { historyAction(army, `이야기 전투 승리 · ${storyGot}`); setTimeout(() => toast(`전투 보상 · ${storyGot}`), 600); }
+  if (storyGot?.length) { historyAction(army, `이야기 전투 승리 · ${storyGot.map(gainText).join(' · ')}`); setTimeout(() => echoPop([{ line: '싸움에서 이겨 약속된 것을 손에 넣었다.', gains: storyGot }]), 600); }
   const cartsHome = won && completedPlace?.convoy ? convoyCarts(battle) : null; // 공성 자재 호위: what the siege gets
   if (cartsHome !== null) army.route.ch4 = { ...army.route.ch4, carts: cartsHome };
   const sb = won && completedPlace?.street ? streetFor(battle) : undefined; // 시가전: the freed who lived join the 포로 부대 (room allowing)
