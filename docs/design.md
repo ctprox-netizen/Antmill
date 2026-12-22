@@ -566,3 +566,4 @@ The formation is set with a 진형 button beside 전체 in the battle cards, for
 - 0.213.2: 여관 세로 카드, 기질 파랑/주황, arcNotice 조절, 가문 이름 축약, hold 봉화 shrineToward .35 · shrineGraveGap 7.
 - 0.213.2: 선택 후 창 높이 유지(kept-height), 붕대 부위(head/arm/leg), 장수는 편성 상한 밖.
 - 0.213.2: #unit-panel(선택 유닛 정보) 미니맵 반대쪽 아래, 미니맵 기본 오른쪽.
+- 0.213.2: 적 전술은 출전 화면(setupTactics, 같은 rollTactics), 지도 툴팁 trait-tip 인라인.
