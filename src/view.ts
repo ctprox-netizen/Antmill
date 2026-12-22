@@ -560,10 +560,10 @@ export class View {
       }
     }
     else if (b.shrine) this.world.add(chapel(b.island, b.shrine, this.assets.build));
+    for (const o of b.props ?? []) if (o.kind !== 'post') this.world.add(fortProp(b.island, o, this.assets.build)); // 진지 돌파's camp, a held chapel's palisade
     if (b.flag) {
       const f = b.flag, y = groundAt(b.island, f.x, f.z) + 0.04;
       this.world.add(banner(b.island, f, b.realm));
-      for (const o of b.props ?? []) if (o.kind !== 'post') this.world.add(fortProp(b.island, o, this.assets.build));
       const rim = new THREE.Mesh(new THREE.RingGeometry(MODE.flagReach - 0.08, MODE.flagReach, 40).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: GOLD, transparent: true, opacity: 0.7, depthWrite: false }));
       const fill = new THREE.Mesh(new THREE.CircleGeometry(MODE.flagReach - 0.08, 40).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: GOLD, transparent: true, opacity: 0.35, depthWrite: false }));
       rim.position.set(f.x, y, f.z); fill.position.set(f.x, y + 0.005, f.z); fill.scale.setScalar(0.001);

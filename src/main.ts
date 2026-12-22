@@ -2210,8 +2210,10 @@ function showVillage(v: Place) {
   stopPurse(`남은 병사 ${v.stock}명`);
   $('village-hire').className = 'hire-layout';
   const rows = board.map((_, ri) => {
-    const origin = board[ri].find(slot => slot)?.origin ?? hirePeoples(army,v)[ri] ?? houseOf(realmOf(army.route)); // a fourth row: the local ruling house's retainers (2장)
-    const foreign = ri >= 4;
+    const peoples = hirePeoples(army, v), houseRow = ri === peoples.length;
+    // a fourth row: the ruling house's retainers (2장), or another house of the 장 (외지) in their place
+    const origin = board[ri].find(slot => slot)?.origin ?? peoples[ri] ?? (houseRow && v.foreignHouse ? v.foreignHouse : houseOf(realmOf(army.route)));
+    const foreign = isHouse(origin) && origin !== houseOf(realmOf(army.route));
     // Keep the faction name independent of the foreign-hire marker.
     const head = el('div', { className: `hire-people origin-${origin}` + (isHouse(origin) ? ' origin-noble' : '') + (origin === v.origin ? ' home' : '') + (foreign ? ' hire-foreign' : '') },
       crest(origin),
@@ -3342,14 +3344,18 @@ function updateUnitPanel() {
       ['이동', num(st.speed * (1 + (m.speed ?? 0)))],
       ['처치', String(u.kills ?? 0)],
     ];
-    const ways = [st.mounted ? '기병' : '', st.ranged ? '원거리' : '근접', st.antiCharge ? '돌격 저지' : '', st.charge ? '돌격' : '', st.shield !== undefined && st.shield < 1 ? '방패' : '', st.pierce ? '관통' : '', st.cleave ? '휩쓸기' : '', st.rage ? '분노' : ''].filter(Boolean);
+    // 특성: the kind's own skills (the same names and notes as the roster), a hover tells what each does
+    const tipOf = (n: HTMLElement, name: string, note: string) => tipped(n, () => [el('b', {}, name), el('p', {}, note)]);
+    const ways = skillsOf(u.kind).map((x) => tipOf(el('span', { className: 'up-chip way' }, x.name), x.name, x.text));
+    if (!ways.length) ways.push(tipOf(el('span', { className: 'up-chip way' }, st.ranged ? '원거리' : '근접'), st.ranged ? '원거리' : '근접', st.ranged ? `사거리 ${st.range}에서 공격` : '가까이 붙어 싸움'));
     const chips: Node[] = [], hurts: Node[] = [];
     if (sold && army) {
       const t = shownTraits(army.seed, sold);
-      for (const id of [...t.traits, ...t.scars]) chips.push(el('span', { className: `up-chip ${traitClass(id)}`, title: TRAITS[id].note }, TRAITS[id].name));
-      if (t.hidden) chips.push(el('span', { className: 'up-chip hidden-t', title: '첫 전투를 치르면 드러납니다' }, '숨은 기질 ?'));
+      for (const id of [...t.traits, ...t.scars]) chips.push(tipOf(el('span', { className: `up-chip ${traitClass(id)}` }, TRAITS[id].name), TRAITS[id].name, TRAITS[id].note));
+      if (!t.traits.length && !t.scars.length) chips.push(tipOf(el('span', { className: 'up-chip' }, '평범함'), '평범함', '타고난 기질 없음'));
+      if (t.hidden) chips.push(tipOf(el('span', { className: 'up-chip hidden-t' }, '숨은 기질 ?'), '숨은 기질', '첫 전투를 치르면 드러납니다'));
     }
-    if (u.wounded) hurts.push(el('span', { className: 'up-chip wound', title: sold?.wound ? WOUNDS[sold.wound].note : '' }, sold?.wound ? WOUNDS[sold.wound].name : '부상'));
+    if (u.wounded) { const w = sold?.wound ? WOUNDS[sold.wound] : null; hurts.push(tipOf(el('span', { className: 'up-chip wound' }, w ? w.name : '부상'), w ? w.name : '부상', w ? w.note : '다친 채 출전: 약해짐')); }
     const gear = u.equipment ? EQUIPMENT[u.equipment] : null;
     const gi = el('span', { className: 'up-gear-ic' }); if (u.equipment) gi.style.backgroundImage = equipArt(u.equipment);
     panel.replaceChildren(
@@ -3360,8 +3366,8 @@ function updateUnitPanel() {
         el('div', { className: 'up-stats' }, ...stats.map(([k, v]) => el('span', {}, el('small', {}, k), el('b', {}, v)))),
         el('div', { className: 'up-gear' }, gi, el('span', {}, gear ? gear.name : '장비 없음')),
         // each its own row, named: what the kind does, what the man is, where he is hurt
-        ...([['특성', ways.map((w) => el('span', { className: 'up-chip way' }, w))], ['기질', chips], ['부상', hurts]] as [string, Node[]][])
-          .filter(([, xs]) => xs.length).map(([k, xs]) => el('div', { className: 'up-row' }, el('small', {}, k), el('div', { className: 'up-chips' }, ...xs)))));
+        ...([['특성', ways], ['기질', chips], ['부상', hurts]] as [string, Node[]][])
+          .map(([k, xs]) => el('div', { className: 'up-row' }, el('small', {}, k), el('div', { className: 'up-chips' }, ...(xs.length ? xs : [el('span', { className: 'up-chip none' }, '없음')])))))); // all three rows always: the panel keeps one height
   }
   const frac = Math.max(0, Math.min(1, u.hp / u.maxHp));
   (panel.querySelector('.up-hp i') as HTMLElement).style.width = `${frac * 100}%`;
@@ -3371,6 +3377,10 @@ function updateUnitPanel() {
 function updateHud() {
   const b = battle;
   updateUnitPanel();
+  { // the next-wave bar hangs just under the ribbon, however many lines the ribbon has (a goal's line makes it taller)
+    const r = (document.getElementById('battle-headline') ?? $('isle')).getBoundingClientRect(), hud = $('hud').getBoundingClientRect();
+    if (r.height) document.documentElement.style.setProperty('--below-ribbon', `${Math.round(r.bottom - hud.top + 6)}px`);
+  }
   const coast = coastFor(b), clash = clashFor(b);
   $('escort-focus').hidden = !b.cart;
   const foes = b.units.filter((u) => u.side === 'enemy');

@@ -568,3 +568,6 @@ The formation is set with a 진형 button beside 전체 in the battle cards, for
 - 0.213.2: #unit-panel(선택 유닛 정보) 미니맵 반대쪽 아래, 미니맵 기본 오른쪽.
 - 0.213.2: 적 전술은 출전 화면(setupTactics, 같은 rollTactics), 지도 툴팁 trait-tip 인라인.
 - 0.213.2: bookStop() 공통 그림책 틀(상점·야영·진지), ev-book 1120×720, breakCharge(기절·감속·적 밀침).
+- 0.213.3: foreignNobleChance .15, 같은 장 가문만. #unit-panel 칩 hover 설명, 세 줄 고정.
+- 0.213.3: foreignNobleChance .15, 같은 장 가문만. #unit-panel 칩 hover 설명, 세 줄 고정.
+- 0.213.3: 외지 귀족은 귀족 줄 대체(Place.foreignHouse), hold 성당 shrineToward -0.25 · 간격 10 · 목책 반원(shrineStakes 2.6), props는 깃발 없이도 그림.
