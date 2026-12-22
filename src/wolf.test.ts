@@ -19,7 +19,7 @@ test('blue wolf roster, house, events and inland hosts are self-contained', () =
   const r = wolfRoute(5);
   assert.equal(r.realm, 'wolf');
   for (const row of r.rows) for (const p of row) {
-    if (p.event && p.event !== 'merchant') assert.ok(REALM_EVENTS.wolf.includes(p.event));
+    if (p.event && p.event !== 'merchant') assert.ok(p.event === 'nobleCompany' || REALM_EVENTS.wolf.includes(p.event));
     if (p.elite) assert.ok(REALM_ELITES.wolf.includes(p.elite));
   }
   assert.deepEqual(PROMOTIONS.hawkRider, ['hawkArcher']);

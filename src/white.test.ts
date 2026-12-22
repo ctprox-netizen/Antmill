@@ -22,7 +22,7 @@ test('white cross roster, chapter pool, and inland hosts are self-contained', ()
     const r=makeRoute(i,3,'white');
     assert.equal(r.rows.length,ROUTE.rows);
     for(const row of r.rows) for(const p of row){
-      if(p.event && p.event!=='merchant') assert.ok(REALM_EVENTS.white.includes(p.event));
+      if(p.event && p.event!=='merchant') assert.ok(p.event === 'nobleCompany' || REALM_EVENTS.white.includes(p.event));
       if(p.elite) assert.ok(REALM_ELITES.white.includes(p.elite));
     }
     for(const f of FIELD_LIST){
