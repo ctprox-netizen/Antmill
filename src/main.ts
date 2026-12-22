@@ -3371,8 +3371,60 @@ function renderCards() {
   );
 }
 
+/** 선택 유닛 정보: the picked man's picture, health, numbers, gear, 기질 and kind's ways, in the corner away from the minimap. */
+let unitPanelFor = -1;
+function updateUnitPanel() {
+  const panel = $('unit-panel');
+  const picked = battle.units.filter((u) => view.selected.has(u.id) && !u.fallen);
+  const u = picked[0];
+  if (!u || $('hud').hidden) { panel.hidden = true; unitPanelFor = -1; return; }
+  panel.hidden = false;
+  if (unitPanelFor !== u.id) {
+    unitPanelFor = u.id;
+    const st = UNITS[u.kind];
+    const hero = u.hero && u.side === 'ally' ? army?.heroes.find((h) => h.id === u.armyId) : undefined;
+    const sold = !u.hero && u.side === 'ally' ? army?.soldiers.find((x) => x.id === u.armyId) ?? army?.prisoners?.find((x) => x.id === u.armyId) : undefined;
+    const m: Partial<Record<string, number>> = sold && army ? soldierMods(army.seed, sold) as Partial<Record<string, number>> : {};
+    const src = portrait(u.kind, hero ? 0 : u.side === 'ally' ? st.tier ?? 1 : u.tier, st.mounted ? 2.4 : 3.0, hero ? hero.look ?? 0 : 0, 256, u.wounded ? u.woundAt ?? 'head' : undefined);
+    const name = hero ? hero.name : sold ? soldierLabel(sold) : st.name;
+    const num = (v: number) => (Math.round(v * 10) / 10).toString();
+    const stats: [string, string][] = [
+      ['공격', num(st.dmg * (u.power ?? 1) * (1 + (m.dmg ?? 0)) + (u.gearDmgFlat ?? 0))],
+      ['방어', num((st.def ?? 0) + (u.gearDef ?? 0) + (m.def ?? 0))],
+      ['간격', `${num(st.cooldown)}초`],
+      ['사거리', num(st.range)],
+      ['이동', num(st.speed * (1 + (m.speed ?? 0)))],
+      ['처치', String(u.kills ?? 0)],
+    ];
+    const ways = [st.mounted ? '기병' : '', st.ranged ? '원거리' : '근접', st.antiCharge ? '돌격 저지' : '', st.charge ? '돌격' : '', st.shield !== undefined && st.shield < 1 ? '방패' : '', st.pierce ? '관통' : '', st.cleave ? '휩쓸기' : '', st.rage ? '분노' : ''].filter(Boolean);
+    const chips: Node[] = [], hurts: Node[] = [];
+    if (sold && army) {
+      const t = shownTraits(army.seed, sold);
+      for (const id of [...t.traits, ...t.scars]) chips.push(el('span', { className: `up-chip ${traitClass(id)}`, title: TRAITS[id].note }, TRAITS[id].name));
+      if (t.hidden) chips.push(el('span', { className: 'up-chip hidden-t', title: '첫 전투를 치르면 드러납니다' }, '숨은 기질 ?'));
+    }
+    if (u.wounded) hurts.push(el('span', { className: 'up-chip wound', title: sold?.wound ? WOUNDS[sold.wound].note : '' }, sold?.wound ? WOUNDS[sold.wound].name : '부상'));
+    const gear = u.equipment ? EQUIPMENT[u.equipment] : null;
+    const gi = el('span', { className: 'up-gear-ic' }); if (u.equipment) gi.style.backgroundImage = equipArt(u.equipment);
+    panel.replaceChildren(
+      el('div', { className: 'up-pic' }, el('img', { src, alt: '' }), ...(picked.length > 1 ? [el('em', {}, `${picked.length}명 선택`)] : [])),
+      el('div', { className: 'up-body' },
+        el('div', { className: 'up-head' }, el('b', {}, name), el('small', {}, hero ? `장수 · 공훈 ${army ? armyMerit(army, hero) : ''}` : `${u.side === 'enemy' ? '적 · ' : ''}${st.tier ?? u.tier}티어${u.star ? ' ★' : ''}`)),
+        el('div', { className: 'up-hp' }, el('i'), el('span')),
+        el('div', { className: 'up-stats' }, ...stats.map(([k, v]) => el('span', {}, el('small', {}, k), el('b', {}, v)))),
+        el('div', { className: 'up-gear' }, gi, el('span', {}, gear ? gear.name : '장비 없음')),
+        // each its own row, named: what the kind does, what the man is, where he is hurt
+        ...([['특성', ways.map((w) => el('span', { className: 'up-chip way' }, w))], ['기질', chips], ['부상', hurts]] as [string, Node[]][])
+          .filter(([, xs]) => xs.length).map(([k, xs]) => el('div', { className: 'up-row' }, el('small', {}, k), el('div', { className: 'up-chips' }, ...xs)))));
+  }
+  const frac = Math.max(0, Math.min(1, u.hp / u.maxHp));
+  (panel.querySelector('.up-hp i') as HTMLElement).style.width = `${frac * 100}%`;
+  panel.querySelector('.up-hp span')!.textContent = `${Math.ceil(u.hp)} / ${Math.round(u.maxHp)}`;
+  panel.querySelectorAll('.up-stats b')[5].textContent = String(u.kills ?? 0);
+}
 function updateHud() {
   const b = battle;
+  updateUnitPanel();
   const coast = coastFor(b), clash = clashFor(b);
   $('escort-focus').hidden = !b.cart;
   const foes = b.units.filter((u) => u.side === 'enemy');
