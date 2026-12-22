@@ -313,24 +313,36 @@ export function makeCamp(army: Army, place: Place, choice: 0 | 1, healed?: { rec
 export const EVENT_HIRE: Partial<Record<EventId, number>> = { refugees: 30, burnt: 30, whalers: 40, whiteDeserters: 50, lionKnights: 50, wolfNomads: 50 };
 export const eventHirePrice = (army: Army, event: EventId) =>
   (EVENT_HIRE[event] ?? 0) + Math.max(0, army.route.chapter - 1) * CAMPAIGN.hirePerChapter;
-/** Can this choice of a meeting on the road be taken now? (Taking in a refugee needs gold and room.) */
-export const canChoose = (army: Army, place: Place, choice: 0 | 1 | 2): boolean => {
-  if (place.type !== 'event' || place.stock <= 0) return false;
-  if (place.event === 'nobleCompany') {
-    if (choice === 2) return true;
+/** Why the choice is unavailable; the UI and commit guard share the same rules. */
+export const eventChoiceBlock = (army: Army, place: Place, choice: 0 | 1 | 2): string | null => {
+  if (place.type !== 'event' || place.stock <= 0) return '이미 종료된 사건';
+  const event = place.event;
+  if (event === 'nobleCompany') {
+    if (choice === 2) return null;
     const [n, gold] = choice === 0 ? [NOBLE_COMPANY.bulk, NOBLE_COMPANY.bulkCost] : [NOBLE_COMPANY.partial, NOBLE_COMPANY.partialCost];
-    return army.route.chapter >= 2 && army.route.chapter <= 3 && realmOf(army.route) !== 'dead' && army.gold >= gold && army.soldiers.length + n <= armyCap(army);
+    if (army.route.chapter < 2 || army.route.chapter > 3 || realmOf(army.route) === 'dead') return '현재 지역에서 영입 불가';
+    const reasons: string[] = [];
+    if (army.gold < gold) reasons.push('금화 부족');
+    if (army.soldiers.length + n > armyCap(army)) reasons.push('정원 부족');
+    return reasons.join(' · ') || null;
   }
-  if (choice === 2) return false;
-  return place.type === 'event' && place.stock > 0 && !(place.event === 'refugees' && choice === 0 && (army.gold < eventHirePrice(army, 'refugees') || !hasRoom(army)))
-  && !(choice === 0 && ((place.event === 'burnt' && (army.gold < eventHirePrice(army, 'burnt') || !hasRoom(army))) || (place.event === 'whalers' && (army.gold < eventHirePrice(army, 'whalers') || !hasRoom(army))) || (place.event === 'trader' && army.gold < 60)))
-  && !(place.event === 'whiteDeserters' && choice === 0 && (army.gold < eventHirePrice(army, 'whiteDeserters') || !hasRoom(army)))
-  && !(place.event === 'lionKnights' && choice === 0 && (army.gold < eventHirePrice(army, 'lionKnights') || !hasRoom(army)))
-  && !(place.event === 'lionLevy' && choice === 0 && !hasRoom(army))
-  && !(place.event === 'wolfNomads' && choice === 0 && (army.gold < eventHirePrice(army, 'wolfNomads') || !hasRoom(army)))
-  && !(place.event === 'royalSpy' && choice === 0 && army.gold < 60)
-  && !(place.event === 'merchant' && (!wares(army, place)[choice] || army.gold < priceFor(army, wares(army, place)[choice])));
+  if (choice === 2) return '선택지 없음';
+  if (choice === 0 && event && EVENT_HIRE[event] !== undefined) {
+    const reasons: string[] = [];
+    if (army.gold < eventHirePrice(army, event)) reasons.push('금화 부족');
+    if (!hasRoom(army)) reasons.push('정원 부족');
+    return reasons.join(' · ') || null;
+  }
+  if (choice === 0 && event === 'lionLevy' && !hasRoom(army)) return '정원 부족';
+  if (choice === 0 && (event === 'trader' || event === 'royalSpy') && army.gold < 60) return '금화 부족';
+  if (event === 'merchant') {
+    const item = wares(army, place)[choice];
+    if (!item) return '상품 없음';
+    if (army.gold < priceFor(army, item)) return '금화 부족';
+  }
+  return null;
 };
+export const canChoose = (army: Army, place: Place, choice: 0 | 1 | 2): boolean => eventChoiceBlock(army, place, choice) === null;
 
 /** A meeting on the road: one of its two choices, once. Returns what happened, for the screen. */
 export function meet(army: Army, place: Place, choice: 0 | 1 | 2): string {

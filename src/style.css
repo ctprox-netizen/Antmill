@@ -8344,3 +8344,89 @@ body[data-tut="battle"][data-coach="3"] #coach-next { animation: tut-glow 1.1s e
 [data-ui] #village.ev-book > footer { border: 0 !important; border-top: 1px solid #5a4126 !important; box-shadow: none !important; outline: 0 !important; }
 [data-ui] #village.ev-book .evb-card .evb-body b { font: 900 clamp(18px, 1.6vw, 28px) 'Noto Sans KR', sans-serif !important; color: #fff1cf !important; margin: 0 0 10px !important; }
 #village.ev-book .evb-story h2, #village.ev-book .evb-result p { word-break: keep-all; }
+
+/* Event book: reserve real space for resources and confirmation, never overlay a card. */
+[data-ui] #village.ev-book:not([hidden]) {
+  --ev-pad: clamp(22px, 2.8vw, 48px);
+  display: grid !important; grid-template-columns: 47% minmax(0, 1fr); gap: 0 !important;
+  grid-template-rows: minmax(0, 1fr) auto;
+  background: linear-gradient(#3d2716, #2a1a0e) !important;
+}
+[data-ui] #village.ev-book[hidden] { display: none !important; }
+[data-ui] #village.ev-book #village-hire.evb { display: contents !important; position: static !important; }
+#village.ev-book .evb-art { grid-column: 1; grid-row: 1 / 3; min-width: 0; min-height: 0; }
+#village.ev-book .evb-side {
+  grid-column: 2; grid-row: 1; min-width: 0;
+  padding: clamp(20px, 2.4vw, 40px) var(--ev-pad) 4px;
+  overflow: hidden;
+}
+#village.ev-book .evb-head, #village.ev-book .evb-lead, #village.ev-book .evb-confirm { flex: 0 0 auto; }
+#village.ev-book .evb-head h1 { overflow-wrap: anywhere; word-break: keep-all; min-width: 0; }
+#village.ev-book .evb-cards {
+  flex: 1 1 auto; min-height: 0; overflow-y: auto; overflow-x: hidden;
+  padding: 4px; margin: -4px; scrollbar-width: thin; overscroll-behavior: contain; touch-action: pan-y;
+}
+[data-ui] #village.ev-book .evb-card {
+  flex: 0 0 auto; min-width: 0; grid-template-columns: clamp(60px, 5vw, 92px) minmax(0, 1fr);
+  box-sizing: border-box;
+}
+[data-ui] #village.ev-book .evb-card.picked { transform: none; }
+[data-ui] #village.ev-book .evb-card:disabled { opacity: .65; filter: none; }
+#village.ev-book .evb-body { min-width: 0; }
+#village.ev-book .evb-body b { overflow-wrap: anywhere; word-break: keep-all; }
+#village.ev-book .chip { white-space: normal; overflow-wrap: anywhere; min-height: 0; line-height: 1.3; max-width: 100%; }
+#village.ev-book .chip.n { background: #3d3329; color: #d6c8ae; border: 1px solid #79664e; }
+#village.ev-book .evb-block { display: block; margin-top: 6px; font-size: clamp(11px, .9vw, 14px); color: #ffb0a0; word-break: keep-all; }
+#village.ev-book .evb-confirm { display: flex; justify-content: flex-end; padding: 10px 0 5px; }
+#village.ev-book .evb-go:disabled { opacity: .4; cursor: not-allowed; }
+#village.ev-book .evb-result { overflow-y: auto; min-height: 0; }
+[data-ui] #village.ev-book > footer {
+  grid-column: 2; grid-row: 2; position: static !important; inset: auto !important;
+  margin: 0 var(--ev-pad) 22px !important; min-width: 0; padding: 10px 0 0 !important;
+  gap: 6px; flex-wrap: wrap; align-content: center;
+}
+#village.ev-book footer #village-gold.stop-purse { flex-wrap: wrap; white-space: normal; max-width: 100%; }
+#village.ev-book footer #village-gold.stop-purse span { white-space: nowrap; }
+
+/* Short / landscape mobile windows: keep the whole event usable without shrinking the art to a strip. */
+@media (max-height: 700px), (max-width: 1000px) {
+  [data-ui] #village.ev-book:not([hidden]) { --ev-pad: clamp(10px, 2vw, 24px); }
+  #village.ev-book .evb-side { padding: 13px var(--ev-pad) 3px; }
+  #village.ev-book .evb-head { gap: 5px 9px; margin-bottom: 3px; }
+  #village.ev-book .evb-head h1 { font-size: clamp(18px, 2.15vw, 28px); }
+  #village.ev-book .evb-tag { font-size: 10px; padding: 1px 6px; }
+  #village.ev-book .evb-lead { font-size: 12px; margin-bottom: 8px; line-height: 1.3; }
+  #village.ev-book .evb-cards { gap: 8px; }
+  [data-ui] #village.ev-book .evb-card { grid-template-columns: clamp(38px, 5vw, 65px) minmax(0, 1fr); gap: 9px; padding: 8px 10px !important; border-radius: 8px !important; }
+  [data-ui] #village.ev-book .evb-ic { width: clamp(38px, 5vw, 65px) !important; height: clamp(38px, 5vw, 65px) !important; border-width: 2px; }
+  [data-ui] #village.ev-book .evb-card .evb-body b { font-size: clamp(14px, 1.6vw, 21px) !important; margin: 0 0 4px !important; }
+  #village.ev-book .evb-chips { gap: 4px; }
+  #village.ev-book .chip { font-size: 11px; padding: 2px 7px; }
+  #village.ev-book .evb-block { font-size: 10px; margin-top: 3px; }
+  #village.ev-book .evb-confirm { padding: 6px 0 3px; }
+  #village.ev-book .evb-go { padding: 5px 22px; font-size: 14px; min-height: 30px; }
+  [data-ui] #village.ev-book > footer { margin-bottom: 9px !important; padding-top: 5px !important; }
+  #village.ev-book footer #village-gold.stop-purse { font-size: 12px; min-height: 28px; padding: 0 4px; }
+  #village.ev-book footer #village-gold.stop-purse span { padding: 0 4px; gap: 2px; }
+  #village.ev-book footer #village-gold.stop-purse span:not(.stop-extra)::before { width: 16px; height: 16px; }
+  [data-ui] #village.ev-book > footer #leave { min-width: 0; min-height: 30px; padding: 4px 14px; font-size: 13px; }
+  #village.ev-book .evb-story small { font-size: 11px; margin-bottom: 4px; }
+  #village.ev-book .evb-story h2 { font-size: clamp(15px, 1.8vw, 24px); }
+  #village.ev-book .evb-story p { font-size: clamp(11px, 1.15vw, 16px); margin-top: 4px; }
+}
+/* Portrait fallback keeps the background intact behind the existing rotate prompt. */
+@media (max-width: 600px) and (orientation: portrait) {
+  [data-ui] #village.ev-book:not([hidden]) { grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(125px, 32%) minmax(0, 1fr) auto; }
+  #village.ev-book .evb-art { grid-column: 1; grid-row: 1; border-right: 0; border-bottom: 2px solid #c9a35a; }
+  #village.ev-book .evb-side { grid-column: 1; grid-row: 2; }
+  [data-ui] #village.ev-book > footer { grid-column: 1; grid-row: 3; }
+  #village.ev-book .evb-story { bottom: 4%; }
+}
+@media (max-height: 480px) {
+  #village.ev-book .evb-side { padding-top: 9px; }
+  #village.ev-book .evb-cards { gap: 6px; }
+  [data-ui] #village.ev-book .evb-card { padding: 5px 9px !important; gap: 7px; grid-template-columns: 34px minmax(0, 1fr); }
+  [data-ui] #village.ev-book .evb-ic { width: 34px !important; height: 34px !important; }
+  [data-ui] #village.ev-book .evb-card .evb-body b { margin-bottom: 2px !important; }
+  #village.ev-book .evb-confirm { padding-top: 4px; }
+}
