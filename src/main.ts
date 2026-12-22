@@ -2776,9 +2776,11 @@ function storyStop(p: Place, said: string) {
   $('village-title').textContent = ev.name;
   const cards: BookCard[] | null = done ? null : sc!.choices.map((c) => {
     const block = storyBlock(army, c);
+    const devOpen = !!army.developerMode && !!c.need && !c.need.ok(army); // shown open, marked so the tester knows
     const title = typeof c.title === 'string' ? c.title : c.title(army, p);
     const chips = c.chips(army, p);
     if (c.odds && !chips.some((x) => /%/.test(x.t))) chips.unshift({ t: `성공 ${Math.round(c.odds(army, p) * 100)}%`, c: 'f' });
+    if (devOpen) chips.unshift({ t: `개발자: ${c.need!.label} 무시`, c: 'n' });
     return { ic: c.ic, title: c.need && !block ? `[${c.need.label}] ${title}` : title, chips, block };
   });
   const text = sc && !done ? (typeof sc.text === 'string' ? sc.text : sc.text(army, p)) : ev.text;

@@ -70,7 +70,7 @@ export function mark(s: Soldier | undefined, t: TraitId) {
 }
 const count = (a: Army, test: (s: Soldier) => boolean) => a.soldiers.filter(test).length;
 const ofPeople = (o: string) => (s: Soldier) => UNITS[s.kind].origin === o;
-const spears = (s: Soldier) => /spear|pike|창/.test(s.kind + UNITS[s.kind].name);
+const spears = (s: Soldier) => /창/.test(UNITS[s.kind].name) && !/투창|창기/.test(UNITS[s.kind].name) && !UNITS[s.kind].ranged; // a spear wall: 창병·장창병·미늘창, not throwers or lancers
 const heroOf = (a: Army, kind: string) => a.heroes.some((h) => h.kind === kind && !h.hurt);
 const flag = (a: Army, id: string) => { (a.storyFlags ??= []).push({ id, row: a.route.row, chapter: a.route.chapter }); };
 export const hasFlag = (a: Army, id: string) => !!a.storyFlags?.some((f) => f.id === id);
@@ -169,6 +169,7 @@ export interface StoryResult { head: string; line: string; roll?: { p: number; w
 export const sceneOf = (p: Place): Scene | null => { const st = p.event ? STORIES[p.event] : undefined; return st ? st.scenes[p.scene ?? st.start] ?? null : null; };
 /** Why a choice cannot be taken, or null. */
 export function storyBlock(a: Army, c: StoryChoice): string | null {
+  if (a.developerMode) return null; // 개발자 모드: every choice open, to try each branch
   if (c.need && !c.need.ok(a)) return `🔒 ${c.need.label} 필요`;
   if (c.gold && a.gold < c.gold) return '금화 부족';
   return null;

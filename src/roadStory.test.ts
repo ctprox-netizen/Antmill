@@ -59,3 +59,16 @@ test('뒷이야기: a freed captive comes back with a recruit two steps on, once
   assert.deepEqual(storyEchoes(a), [], 'once');
   const b = army(6); storyChoose(b, place('captive'), 1); b.route.chapter = 2; b.route.row = 9; assert.deepEqual(storyEchoes(b), []);
 });
+
+test('개발자 모드: a locked choice opens', () => {
+  const a = army(3); a.soldiers = a.soldiers.filter((s) => s.kind !== 'pikeman'); a.developerMode = true;
+  const p = place('refugees'), wall = sceneOf(p)!.choices.findIndex((c) => c.need?.label.includes('창병'));
+  assert.equal(storyBlock(a, sceneOf(p)!.choices[wall]), null);
+  assert.ok(storyChoose(a, p, wall).say);
+});
+test('a spear wall counts 창병·장창병, not throwers or lancers', () => {
+  const a = army(2); a.soldiers = a.soldiers.filter((s) => s.kind !== 'pikeman');
+  for (const k of ['javelineer', 'javelineer', 'lancer'] as const) a.soldiers.push({ ...a.soldiers[0], id: 900 + a.soldiers.length, kind: k });
+  const wall = sceneOf(place('refugees'))!.choices.find((c) => c.need?.label.includes('창병'))!;
+  assert.ok(storyBlock(a, wall), 'throwers and lancers are no spear wall');
+});
