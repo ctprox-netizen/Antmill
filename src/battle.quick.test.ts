@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { newArmy } from './army.ts';
 import { makeIsland, makeContinentalBattlefield, propAt, linked } from './island.ts';
-import { attackArc, realmTargetWeight, activeEnemyCommand, updateEnemyCommands, updateEnemyOperations, commandTargetWeight, commandShotValue, strikeFor, startBattle, step, tileAt, order, modeState, holdGround, stop, hurt, attack, mountedCharging, recordMountedStep, separate, addUnitAt, type Unit } from './battle.ts';
+import { attackArc, realmTargetWeight, activeEnemyCommand, updateEnemyCommands, updateEnemyOperations, commandTargetWeight, commandShotValue, strikeFor, startBattle, step, tileAt, order, modeState, holdGround, stop, hurt, attack, mountedCharging, recordMountedStep, separate, addUnitAt, nearTree, type Unit } from './battle.ts';
 import { BATTLE, UNITS, codexRealmOrder, codexOriginOrder } from './data.ts';
 import { toWorld, dist } from './hex.ts';
 
@@ -1224,4 +1224,15 @@ test('a two-member operation also aborts when one of the mobile soldiers is lost
   mobile[0].fallen=true;step(b,.05);
   assert.equal(mobile[1].operationMove?.done,true);
   assert.equal(mobile[1].operationMove?.failed,true);
+});
+
+test('나무 곁: 엄폐는 나무 칸이 아니라 실제 나무 줄기 가까이에서만',()=>{
+  const b=startBattle(makeContinentalBattlefield(23,'openfield'),newArmy(1,['conscript'],23),23);
+  for(const t of b.island.tiles.values())Object.assign(t,{h:0,ramp:-1,wall:false,tree:false,rock:false,mud:false});
+  const t=tileAt(b,0,0)!; t.tree=true;
+  const p=propAt(t), c=toWorld(t);
+  assert.ok(nearTree(b,p.x+0.5,p.z), '줄기 옆');
+  const far={x:c.x-(p.x-c.x)*0.9,z:c.z-(p.z-c.z)*0.9}; // the far side of the same tile
+  assert.equal(tileAt(b,far.x,far.z),t);
+  assert.ok(!nearTree(b,far.x,far.z), '같은 칸이라도 나무에서 멀면 엄폐 없음');
 });

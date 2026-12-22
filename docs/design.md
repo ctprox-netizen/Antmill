@@ -571,3 +571,5 @@ The formation is set with a 진형 button beside 전체 in the battle cards, for
 - 0.213.3: foreignNobleChance .15, 같은 장 가문만. #unit-panel 칩 hover 설명, 세 줄 고정.
 - 0.213.3: foreignNobleChance .15, 같은 장 가문만. #unit-panel 칩 hover 설명, 세 줄 고정.
 - 0.213.3: 외지 귀족은 귀족 줄 대체(Place.foreignHouse), hold 성당 shrineToward -0.25 · 간격 10 · 목책 반원(shrineStakes 2.6), props는 깃발 없이도 그림.
+- 0.213.4: hunt 승리 = 표적 3 + 남은 적 전멸, 표적 피격 시 모든 적이 공격자에게 집결(3초 간격, home 해제).
+- 0.213.4 추가: 잉크 전환(#ink-wipe), 투사체 도착 판정(b.flying, flightTime=view와 같은 비행시간), 범위선택 놓는 곳 무관, 건물 타격 바라보기·전체 휘두르기, 성당 내륙(2칸 땅), 몸통 붕대 반지름 0.36×몸통.

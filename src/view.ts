@@ -1339,6 +1339,15 @@ diffuseColor *= texture2D(map, wuv);
     }
     if (!this.aiming) this.markerT -= real;
     this.marker.visible = this.markerT > 0;
+    if (this.markerNote && this.notePos) { // the ground's word over the spot just ordered: stays a little longer than the ring
+      const show = this.markerT > -0.9 && !!this.b;
+      this.markerNote.hidden = !show;
+      if (show) {
+        const p = new THREE.Vector3(this.notePos.x, groundAt(this.b!.island, this.notePos.x, this.notePos.z) + 0.9, this.notePos.z).project(this.camera);
+        this.markerNote.style.transform = `translate(${((p.x + 1) / 2) * this.canvas.clientWidth}px, ${((1 - p.y) / 2) * this.canvas.clientHeight}px) translate(-50%, -100%)`;
+        this.markerNote.style.opacity = String(Math.min(1, (this.markerT + 0.9) * 2));
+      }
+    }
     if (this.markerOn && this.marker.visible) this.marker.position.set(this.markerOn.x, groundAt(this.b!.island, this.markerOn.x, this.markerOn.z) + 0.06, this.markerOn.z);
     (this.marker.material as THREE.MeshBasicMaterial).opacity = Math.min(1, this.markerT * 1.5);
     this.marker.scale.setScalar(1 + Math.max(0, this.markerT - 0.6) * 2.5); // a small ring that tightens onto the spot
@@ -2029,7 +2038,7 @@ diffuseColor *= texture2D(map, wuv);
           if (sh) this.loose(b, bv, new THREE.Vector3(sh.x, groundAt(b.island, sh.x, sh.z) + 0.5, sh.z), -1, false, false);
           break;
         }
-        bv?.fig.attack(true);
+        bv?.fig.attack(false); // a building gets no wind-up from a foe in reach: the whole swing, from the top
         if (sh && by) {
           const y = groundAt(b.island, sh.x, sh.z), d = new THREE.Vector3(by.x - sh.x, 0, by.z - sh.z).normalize();
           this.burst(new THREE.Vector3(sh.x, y + 0.5, sh.z).addScaledVector(d, 0.45), '#cdbf9a', 4, 1.4, d, 0.07, 0.4, y);
@@ -2038,7 +2047,7 @@ diffuseColor *= texture2D(map, wuv);
       }
       case 'hut': { // a blow on a hut: splinters; burnt, it falls in, smoking
         const by = b.units.find((u) => u.id === e.by), h = b.huts?.[e.hut], g = this.huts[e.hut];
-        if (by) this.units.get(by.id)?.fig.attack(true);
+        if (by) this.units.get(by.id)?.fig.attack(false); // the whole swing, from the top (no wind-up as with a foe)
         if (!h) break;
         const y = groundAt(b.island, h.x, h.z);
         if (by) { const d = new THREE.Vector3(by.x - h.x, 0, by.z - h.z).normalize(); this.burst(new THREE.Vector3(h.x, y + 0.4, h.z).addScaledVector(d, 0.4), '#a8835a', 4, 1.3, d, 0.07, 0.4, y); }
@@ -2284,7 +2293,11 @@ diffuseColor *= texture2D(map, wuv);
   }
 
   /** A small ring where a move was ordered: orange for 어택 땅, white for a plain move, red and riding on the foe for an attack. */
-  showMarker(x: number, z: number, foe?: Unit, force = false) {
+  private markerNote: HTMLElement | null = null;
+  private notePos: { x: number; z: number } | null = null;
+  showMarker(x: number, z: number, foe?: Unit, force = false, note = '') {
+    if (!this.markerNote) { this.markerNote = document.createElement('div'); this.markerNote.className = 'marker-note'; this.overlay.append(this.markerNote); }
+    this.markerNote.textContent = note; this.notePos = note ? { x, z } : null; this.markerNote.hidden = !note;
     this.markerOn = foe ?? null;
     (this.marker.material as THREE.MeshBasicMaterial).color.set(foe ? '#ff5a4a' : force ? '#ffffff' : '#ffa53a');
     this.marker.position.set(x, groundAt(this.b!.island, x, z) + 0.06, z);

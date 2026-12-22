@@ -28,7 +28,7 @@ import { skillsOf, skillValue, SKILL_INFO, SKILL_LIST, SKILL_RANGE, type SkillKe
 import { soldierMods, shownTraits } from './traits.ts';
 import { TRAIT, TRAITS, WOUNDS, type TraitId, type WoundId } from './data.ts';
 import { routePeoples, choices, commit, finished, go, unchoose, developerJump, drawRealm, hostStage, isCombatPlace, realmOf, routeStage, type Place, type HireSlot } from './route.ts';
-import { rollTactics, attack, callPrisoners, forceWin, selfSteered, clearQueue, queueOrder, lineOrder, goalState, modeState, cartProgress, escortWaveAt, holdGround, matchPace, stop, hostFor, hasSwordSwap, type Host, order, readyStats, result, setFormation, startBattle, startSkirmish, step, type Battle, type Unit } from './battle.ts';
+import { rollTactics, attack, terrainAt, callPrisoners, forceWin, selfSteered, clearQueue, queueOrder, lineOrder, goalState, modeState, cartProgress, escortWaveAt, holdGround, matchPace, stop, hostFor, hasSwordSwap, type Host, order, readyStats, result, setFormation, startBattle, startSkirmish, step, type Battle, type Unit } from './battle.ts';
 /** The title skirmish: how much more the dead host is worth than the band, for about even odds (found by simulation). */
 const SKIRMISH_EDGE = 1.2; // the tree's T3–T4 kinds carry more than their health and blows show (armour, volleys, charges), so a little less of them
 import { Preview, View, kindColor, loadAssets, portrait, woundSpot, terrainPortrait, type PreviewMotion } from './view.ts';
@@ -148,6 +148,28 @@ if (import.meta.env.DEV) Object.assign(window, { game: { get battle() { return b
 let briefingBattle: Battle | null = null;
 let briefingTimer = 0;
 const SCREENS = ['title', 'settings', 'notes', 'share', 'test', 'codex', 'run-history', 'begin', 'map', 'village', 'setup', 'tree', 'hud', 'end'] as const;
+/** 전투 진입: soft sepia ink spreads over the chart, the field is set up underneath, then the ink thins away. No flash, no pure black. */
+function inkLayer() {
+  let ink = document.getElementById('ink-wipe');
+  if (!ink) { ink = el('div', { id: 'ink-wipe', ariaHidden: 'true' }); document.body.append(ink); }
+  return ink;
+}
+function inkCover(then: () => void) {
+  const ink = inkLayer();
+  ink.className = 'cover';
+  let done = false;
+  const go = () => { if (done) return; done = true; requestAnimationFrame(() => then()); };
+  ink.addEventListener('animationend', go, { once: true });
+  setTimeout(go, 900); // never left waiting
+}
+function inkReveal() {
+  const ink = inkLayer();
+  setTimeout(() => {
+    ink.className = 'reveal';
+    ink.addEventListener('animationend', () => { ink.className = ''; }, { once: true });
+    setTimeout(() => { if (ink.className === 'reveal') ink.className = ''; }, 1400);
+  }, 120);
+}
 function show(id: (typeof SCREENS)[number]) {
   runScreen = id;
   $('village').style.minHeight = ''; // set again only by a stop answering its own choice
@@ -3211,24 +3233,27 @@ function renderSetup() {
 $('start').onclick = () => {
   if (!mustered(army).length && !army.heroes.some((h) => heroSquadOf(h) > 0)) { sfx.ui('error'); toast('출전할 병력이 없습니다'); return; }
   { const cap = musterFor(here()?.field ?? 'coast', army.route.chapter, army.route.row), going = mustered(army).length; if (going > cap) { sfx.ui('error'); toast(`이 전장은 병사 ${cap}명까지 출전합니다 (현재 ${going}명)`); renderSetup(); return; } }
-  chargeTold = false; throwTold = false;
-  commit(army.route); keep('here');
-  beforeFight = freeze(army);
-  attemptStart = army.runHistory?.elapsedMs ?? 0;
-  $('retreat-flag').hidden = false;
-  if (here()?.type === 'boss' && army.route.chapter === 1 && !army.developerMode) earnPerk(localStorage); // 특전: reaching the 1장 boss is enough, win or lose
-  battle = here()?.coastAssault ? startCoastBattle(army,islandSeed()).battle : here()?.clash ? startClashBattle(army,islandSeed()).battle : here()?.convoy ? startConvoyBattle(army,islandSeed()).battle : here()?.street ? startStreetBattle(army,islandSeed()).battle : startBattle(campaignIsland(), army, islandSeed(), here()?.type === 'boss', here()?.elite ?? here()?.type === 'elite', here()?.goal, hostHere() ?? undefined, here()?.mode);
-  view.show(battle);
-  show('hud'); devWinButton();
-  hudRelics();
-  fighting = true;
   requestLock(); // 전투 시작 클릭의 사용자 제스처 안에서 기본 마우스 가두기
-  paused = false;
-  setPaused(false);
-  select([]);
-  renderCards();
-  if (battle.island.coastAssault) landingIntro(battle);
-  if (battle.island.clash) marchIntro(battle);
+  inkCover(() => {
+    chargeTold = false; throwTold = false;
+    commit(army.route); keep('here');
+    beforeFight = freeze(army);
+    attemptStart = army.runHistory?.elapsedMs ?? 0;
+    $('retreat-flag').hidden = false;
+    if (here()?.type === 'boss' && army.route.chapter === 1 && !army.developerMode) earnPerk(localStorage); // 특전: reaching the 1장 boss is enough, win or lose
+    battle = here()?.coastAssault ? startCoastBattle(army,islandSeed()).battle : here()?.clash ? startClashBattle(army,islandSeed()).battle : here()?.convoy ? startConvoyBattle(army,islandSeed()).battle : here()?.street ? startStreetBattle(army,islandSeed()).battle : startBattle(campaignIsland(), army, islandSeed(), here()?.type === 'boss', here()?.elite ?? here()?.type === 'elite', here()?.goal, hostHere() ?? undefined, here()?.mode);
+    view.show(battle);
+    show('hud'); devWinButton();
+    hudRelics();
+    fighting = true;
+    paused = false;
+    setPaused(false);
+    select([]);
+    renderCards();
+    if (battle.island.coastAssault) landingIntro(battle);
+    if (battle.island.clash) marchIntro(battle);
+    inkReveal();
+  });
 };
 
 /** 4장 상륙: the fleet sails in and each 부대 comes ashore before the fight starts. The battle waits, the HUD steps aside;
@@ -3285,7 +3310,7 @@ function renderCards() {
     const c = el('button', { className: 'uc', onclick: () => select(cardUnits(g).filter((u) => !u.fallen).map((u) => u.id)) },
       el('img', { src: portrait(kind, 0, 2.4, look), alt: '' }), el('span', { className: name.length > 4 ? 'nm long' : 'nm' }, name), el('span', { className: 'hp' }, el('i')));
     if (lv) c.append(el('span', { className: 'lv' }, String(lv)));
-    else c.append(el('span', { className: 'n' }), el('span', { className: 'fm' }));
+    else c.append(el('span', { className: 'n' }), el('span', { className: 'fm' }), el('span', { className: 'tr' }));
     c.dataset.g = g;
     return c;
   };
@@ -3321,6 +3346,16 @@ function renderCards() {
 
 /** 선택 유닛 정보: the picked man's picture, health, numbers, gear, 기질 and kind's ways, in the corner away from the minimap. */
 let unitPanelFor = -1;
+/** A chip row that would run past its width keeps what fits and folds the rest into “+N”, whose hover lists them (the panel's height never changes). */
+function foldChips(row: HTMLElement) {
+  const chips = [...row.children] as HTMLElement[];
+  if (row.scrollWidth <= row.clientWidth + 1 || chips.length < 2) return;
+  const more = el('span', { className: 'up-chip more' }, '');
+  row.append(more);
+  const hidden: HTMLElement[] = [];
+  while (row.scrollWidth > row.clientWidth + 1 && chips.length > 1) { const c = chips.pop()!; c.remove(); hidden.unshift(c); more.textContent = `+${hidden.length}`; }
+  tipped(more, () => hidden.map((c) => el('p', {}, c.textContent ?? '')));
+}
 function updateUnitPanel() {
   const panel = $('unit-panel');
   const picked = battle.units.filter((u) => view.selected.has(u.id) && !u.fallen);
@@ -3347,6 +3382,11 @@ function updateUnitPanel() {
     // 특성: the kind's own skills (the same names and notes as the roster), a hover tells what each does
     const tipOf = (n: HTMLElement, name: string, note: string) => tipped(n, () => [el('b', {}, name), el('p', {}, note)]);
     const ways = skillsOf(u.kind).map((x) => tipOf(el('span', { className: 'up-chip way' }, x.name), x.name, x.text));
+    { // a hero: its passive and its automatic skill come first, each with its note on the mouse
+      const d = hero ? heroDef(hero.id) : undefined;
+      if (d) ways.unshift(tipOf(el('span', { className: 'up-chip way hero-perk' }, d.passive.name), `${d.passive.name} (패시브)`, d.passive.note),
+        tipOf(el('span', { className: 'up-chip way hero-perk' }, d.skill.name), `${d.skill.name} (자동 · ${d.skill.cooldown}초)`, d.skill.note));
+    }
     if (!ways.length) ways.push(tipOf(el('span', { className: 'up-chip way' }, st.ranged ? '원거리' : '근접'), st.ranged ? '원거리' : '근접', st.ranged ? `사거리 ${st.range}에서 공격` : '가까이 붙어 싸움'));
     const chips: Node[] = [], hurts: Node[] = [];
     if (sold && army) {
@@ -3368,6 +3408,7 @@ function updateUnitPanel() {
         // each its own row, named: what the kind does, what the man is, where he is hurt
         ...([['특성', ways], ['기질', chips], ['부상', hurts]] as [string, Node[]][])
           .map(([k, xs]) => el('div', { className: 'up-row' }, el('small', {}, k), el('div', { className: 'up-chips' }, ...(xs.length ? xs : [el('span', { className: 'up-chip none' }, '없음')])))))); // all three rows always: the panel keeps one height
+    panel.querySelectorAll<HTMLElement>('.up-chips').forEach(foldChips); // many 기질·흉터: what fits, then +N
   }
   const frac = Math.max(0, Math.min(1, u.hp / u.maxHp));
   (panel.querySelector('.up-hp i') as HTMLElement).style.width = `${frac * 100}%`;
@@ -3436,6 +3477,16 @@ function updateHud() {
     c.querySelector<HTMLElement>('.hp i')!.style.width = `${(us.reduce((n, u) => n + (u.fallen ? 0 : u.hp), 0) / us.reduce((n, u) => n + u.maxHp, 0)) * 100}%`;
     const n = c.querySelector('.n');
     if (n) n.textContent = String(up.length);
+    const tr = c.querySelector<HTMLElement>('.tr');
+    if (tr) { // 지형 표시: the ground half the squad or more stands on
+      const ts = up.map((u) => terrainAt(b, u.x, u.z)), half = (f: (t: ReturnType<typeof terrainAt>) => boolean) => ts.length > 0 && ts.filter(f).length * 2 >= ts.length;
+      const marks = [half((t) => t.high > 0) ? '▲' : '', half((t) => t.tree) ? '♣' : '', half((t) => t.mud) ? '≈' : ''].join('');
+      if (tr.dataset.m !== marks) {
+        tr.dataset.m = marks;
+        tr.replaceChildren(...[...marks].map((m) => el('i', { className: m === '▲' ? 'hi' : m === '♣' ? 'wood' : 'mud' }, m)));
+        c.title = [marks.includes('▲') ? '고지: 아래 적에게 피해 증가, 사수 사거리 증가' : '', marks.includes('♣') ? '나무 곁: 화살 피해 감소' : '', marks.includes('≈') ? '진흙: 이동 느림' : ''].filter(Boolean).join(' · ');
+      }
+    }
     const sk = c.querySelector<HTMLElement>('.sk'), hu = us[0];
     if (sk && hu) { // 자동 기술: fills as it comes ready again
       const cd = heroDef(hu.armyId)?.skill.cooldown ?? 1, left = Math.max(0, (hu.hReady ?? 0) - b.t);
@@ -4189,7 +4240,8 @@ canvas.addEventListener('pointerup', (e) => {
   if (p.pointerType === 'mouse') {
     // Shift: 명령 예약 (the order waits its turn) · 선택 추가/제외; Ctrl: 같은 병종 모두
     const later = e.shiftKey, same = e.ctrlKey || e.metaKey;
-    const action = mouseReleaseAction(p.button, !!aiming, wasBox, wasLine, onBattlefield(e.clientX, e.clientY));
+    // a box begun on the field still selects when it is let go over the HUD (a panel, the cards, the minimap): only where it started counts
+    const action = mouseReleaseAction(p.button, !!aiming, wasBox, wasLine, (wasBox && p.button === 0 && !aiming) || onBattlefield(e.clientX, e.clientY));
     if (action !== 'select' || later || same) lastUnitClick = null;
     switch (action) {
       case 'aim-cancel': if (!later) aim(null); break;
@@ -4297,7 +4349,7 @@ function command(x: number, y: number, mode?: Aim, later = false) {
       const hit = view.pick(x, y);
       if (!hit) return false;
       queueOrder(battle, ids, { kind: mode === 'attack' ? 'amove' : mode === 'patrol' ? 'patrol' : 'move', at: hit, pace: paceOn });
-      view.showMarker(hit.x, hit.z, undefined, mode !== 'attack' && mode !== 'patrol');
+      view.showMarker(hit.x, hit.z, undefined, mode !== 'attack' && mode !== 'patrol', terrainNote(hit.x, hit.z));
     }
     lastGround.t = -1e9;
     ripple(x, y, foe ? 'foe' : 'later');
@@ -4313,12 +4365,20 @@ function command(x: number, y: number, mode?: Aim, later = false) {
     lastGround = fight || mode ? { x, y, t: -1e9 } : { x, y, t: now };
     matchPace(battle, [...view.selected], paceOn);
     order(battle, [...view.selected], hit, false, fight, mode === 'patrol');
-    view.showMarker(hit.x, hit.z, undefined, !fight);
+    view.showMarker(hit.x, hit.z, undefined, !fight, terrainNote(hit.x, hit.z));
     view.showOrderPath();
   }
   coachSaw.ordered = true;
   ripple(x, y, foe ? 'foe' : '');
   return true;
+}
+/** 지형 한마디: what the ground at an ordered spot gives, shown over the marker (empty on plain ground). */
+function terrainNote(x: number, z: number) {
+  const t = terrainAt(battle, x, z), out: string[] = [];
+  if (t.high > 0) out.push(`▲ 고지 ${t.high}단 · 아래로 피해 +${Math.round(t.high * BATTLE.heightDmg * 100)}%`);
+  if (t.tree) out.push(`♣ 나무 곁 · 화살 피해 -${Math.round((1 - BATTLE.treeCover) * 100)}%`);
+  if (t.mud) out.push('≈ 진흙 · 이동 느림');
+  return out.join('  ');
 }
 /** 선 대형: the line's two ends on the ground; the chosen allies spread along it, facing away from it toward the foe. */
 function lineCommand(x0: number, y0: number, x1: number, y1: number, later = false) {
@@ -4329,7 +4389,7 @@ function lineCommand(x0: number, y0: number, x1: number, y1: number, later = fal
   matchPace(battle, [...view.selected], paceOn);
   lineOrder(battle, [...view.selected], a, c);
   view.showOrderPath();
-  view.showMarker((a.x + c.x) / 2, (a.z + c.z) / 2, undefined, true);
+  view.showMarker((a.x + c.x) / 2, (a.z + c.z) / 2, undefined, true, terrainNote((a.x + c.x) / 2, (a.z + c.z) / 2));
   coachSaw.ordered = true;
   ripple(x0, y0, ''); ripple(x1, y1, '');
   return true;
@@ -4799,7 +4859,7 @@ function setupTactics() {
   const mode = !boss && !elite ? p?.mode : undefined;
   const odd = hostHere()?.lopsided;
   const cards = tacticCards({ realm: realmOf(army.route), boss, elite, goal, mode, tactics: boss ? [] : rollTactics(routeStage(army.route), islandSeed(), goal ? undefined : p?.mode), lopsidedName: odd ? UNITS[odd].name : undefined });
-  return el('div', { className: 'setup-tactics' }, el('b', {}, '적 전술'), ...cards.map((c) => el('span', { className: 'setup-tactic', title: c.detail }, el('i', { ariaHidden: 'true' }, c.icon), el('strong', {}, c.title), el('small', {}, c.detail))));
+  return el('div', { className: 'setup-tactics' }, el('b', {}, '적 전술'), el('div', { className: 'st-list' }, ...cards.map((c) => el('span', { className: 'setup-tactic', title: c.detail }, el('i', { ariaHidden: 'true' }, c.icon), el('strong', {}, c.title), el('small', {}, c.detail)))));
 }
 /** Present every encounter's briefing once, including the default approach. */
 function tellTactics() {
