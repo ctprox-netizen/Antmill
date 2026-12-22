@@ -735,22 +735,22 @@ export const inlandRealm = (realm: Realm): realm is 'west' | 'white' | 'south' |
 export const REALMS: Record<Realm, { name: string; foe: string; intro: string; filler: UnitKind; boss: UnitKind; guards: UnitKind[]; landing: boolean; herald: UnitKind; lair: string; bossTitle: string; sail?: string; fields?: Partial<Record<Field, string>>; goals?: Partial<Record<GoalKind, { name: string; note: string; count: string }>>; }> = {
   dead: { name: '안개 낀 군도', foe: '망자', intro: '무덤에서 망자가 일어난다', filler: 'skeleton', boss: 'general', guards: ['armoredSkel', 'shieldSkel'], landing: false, herald: 'shaman', lair: '망자의 왕릉', bossTitle: '장군' },
   north: { name: '얼어붙은 해안', foe: '침략자', intro: '군도를 떠나 얼어붙은 북쪽 섬에 닿았다. 그러나 수평선 너머로 북방 전사들의 붉은 돛이 몰려온다', filler: 'raider', boss: 'jarl', guards: ['huscarl', 'shieldRaider'], landing: true, herald: 'hornblower', lair: '족장의 상륙지', bossTitle: '족장',
-    goals: { seal: { name: '배 불태우기', note: '상륙 지점에 서서 배를 모두 불태움. 이기면 피오르 철퇴 종사 합류', count: '불태움' }, hunt: { name: '뿔나팔수 사냥', note: '숨은 뿔나팔수 3명 처치. 쓰러뜨린 곳의 배는 더 오지 않음. 이기면 피오르 철퇴 종사 합류', count: '뿔나팔수' }, hold: { name: '봉화 지키기', note: '봉화를 지켜라. 이기면 피오르 철퇴 종사 합류', count: '봉화' } },
+    goals: { seal: { name: '배 불태우기', note: '상륙 지점에 서서 배를 모두 불태움. 이기면 피오르 철퇴 종사 합류', count: '불태움' }, hunt: { name: '뿔나팔수 사냥', note: '숨은 뿔나팔수 3명과 남은 적 모두 처치. 건드리면 적이 몰려옴. 쓰러뜨린 곳의 배는 더 오지 않음. 이기면 피오르 철퇴 종사 합류', count: '뿔나팔수' }, hold: { name: '봉화 지키기', note: '봉화를 지켜라. 이기면 피오르 철퇴 종사 합류', count: '봉화' } },
     fields: { coast: '눈 덮인 해변', plain: '설원', openfield: '얼어붙은 들판', meadow: '눈 덮인 구릉', pass: '피오르 협곡', forest: '침엽수림', marsh: '얼어붙은 개펄', town: '불탄 어촌' } },
   south: { name: '붉은 모래 사막', foe: '연맹군', intro: '군도를 떠나 따뜻한 남쪽 섬에 닿았다. 그러나 오아시스와 교역로는 붉은 모래 연맹의 손아래 있다', filler: 'sandLevy', boss: 'sandLord', guards: ['sandGuard', 'horseScout'], landing: false, herald: 'warDrummer', lair: '에미르의 모래 요새', bossTitle: '군주', sail: '#b0442a',
-    goals: { seal: { name: '사막 진입로 봉쇄', note: '적의 진입로를 모두 확보. 이기면 초승달 투창 종사 합류', count: '봉쇄' }, hunt: { name: '전고수 사냥', note: '숨은 전고수 3명 처치. 쓰러뜨린 곳의 증원은 더 오지 않음. 이기면 초승달 투창 종사 합류', count: '전고수' }, hold: { name: '봉화 지키기', note: '봉화를 지켜라. 이기면 초승달 투창 종사 합류', count: '봉화' } },
+    goals: { seal: { name: '사막 진입로 봉쇄', note: '적의 진입로를 모두 확보. 이기면 초승달 투창 종사 합류', count: '봉쇄' }, hunt: { name: '전고수 사냥', note: '숨은 전고수 3명과 남은 적 모두 처치. 건드리면 적이 몰려옴. 쓰러뜨린 곳의 증원은 더 오지 않음. 이기면 초승달 투창 종사 합류', count: '전고수' }, hold: { name: '봉화 지키기', note: '봉화를 지켜라. 이기면 초승달 투창 종사 합류', count: '봉화' } },
     fields: { coast: '붉은 바위 산기슭', plain: '마른 평원', openfield: '모래 벌판', meadow: '모래 구릉', pass: '바위 협곡', forest: '야자 오아시스', marsh: '염분 습지', town: '사막 교역 마을' } },
   white: { name: '백십자 산간지대', foe: '백십자 용병연맹', intro: '산간 교역로를 장악한 백십자 용병연맹의 장창대가 우리 앞을 가로막았다.', filler: 'whiteRecruit', boss: 'whiteCaptain', guards: ['whiteGreatsword','whitePike'], landing: false, herald: 'whiteBanner', lair: '연맹 총대장의 고개 요새', bossTitle: '총대장', sail: '#9b3430',
-    goals: { seal: { name: '고개 진입로 봉쇄', note: '적의 진입로를 모두 확보. 이기면 은고개 미늘창 종사 합류', count: '봉쇄' }, hunt: { name: '연맹 군기수 사냥', note: '숨은 기수 3명 처치. 이기면 은고개 미늘창 종사 합류', count: '기수' }, hold: { name: '고갯길 거점 사수', note: '거점을 지켜라. 이기면 은고개 미늘창 종사 합류', count: '거점' } },
+    goals: { seal: { name: '고개 진입로 봉쇄', note: '적의 진입로를 모두 확보. 이기면 은고개 미늘창 종사 합류', count: '봉쇄' }, hunt: { name: '연맹 군기수 사냥', note: '숨은 기수 3명과 남은 적 모두 처치. 건드리면 적이 몰려옴. 이기면 은고개 미늘창 종사 합류', count: '기수' }, hold: { name: '고갯길 거점 사수', note: '거점을 지켜라. 이기면 은고개 미늘창 종사 합류', count: '거점' } },
     fields: { coast: '산기슭 길목', plain: '목초 평원', openfield: '넓은 산간 초원', meadow: '구릉 목초지', pass: '험준한 산길', forest: '침엽수림', marsh: '계곡 습지', town: '산악 교역 마을' } },
   lion: { name: '황금사자 왕령', foe: '황금사자 왕가군', intro: '옛 왕도로 가는 왕령 도로를 황금사자 왕가의 기사들이 막아섰다.', filler: 'lionMilitia', boss: 'lionCommander', guards: ['lionManAtArms', 'lionKnight'], landing: false, herald: 'lionBanner', lair: '사자 기사단장의 성채', bossTitle: '기사단장', sail: '#a8322b',
-    goals: { seal: { name: '왕령 도로 봉쇄', note: '적의 진입로를 모두 확보. 이기면 잿빛 장원 종사 합류', count: '봉쇄' }, hunt: { name: '사자기 기수 사냥', note: '숨은 기수 3명 처치. 이기면 잿빛 장원 종사 합류', count: '기수' }, hold: { name: '장원 거점 사수', note: '거점을 지켜라. 이기면 잿빛 장원 종사 합류', count: '거점' } },
+    goals: { seal: { name: '왕령 도로 봉쇄', note: '적의 진입로를 모두 확보. 이기면 잿빛 장원 종사 합류', count: '봉쇄' }, hunt: { name: '사자기 기수 사냥', note: '숨은 기수 3명과 남은 적 모두 처치. 건드리면 적이 몰려옴. 이기면 잿빛 장원 종사 합류', count: '기수' }, hold: { name: '장원 거점 사수', note: '거점을 지켜라. 이기면 잿빛 장원 종사 합류', count: '거점' } },
     fields: { coast: '강변 들판', plain: '황금 밀밭', openfield: '왕령 개활지', meadow: '완만한 구릉', pass: '성채로 가는 길', forest: '왕실 사냥림', marsh: '물레방아 습지', town: '왕령 장터 마을' } },
   wolf: { name: '푸른늑대 초원', foe: '푸른늑대 칸국군', intro: '끝없는 초원 너머에서 푸른늑대 칸국의 기마 군단이 말발굽 소리를 울리며 다가온다.', filler: 'wolfWarrior', boss: 'wolfKhan', guards: ['wolfCataphract', 'wolfLancer'], landing: false, herald: 'wolfBanner', lair: '칸의 황금 천막', bossTitle: '칸', sail: '#2f5a8a',
-    goals: { seal: { name: '초원 길목 봉쇄', note: '적의 진입로를 모두 확보. 이기면 흰매 종사 합류', count: '봉쇄' }, hunt: { name: '늑대기 기수 사냥', note: '숨은 기수 3명 처치. 이기면 흰매 종사 합류', count: '기수' }, hold: { name: '유목 진영 사수', note: '거점을 지켜라. 이기면 흰매 종사 합류', count: '거점' } },
+    goals: { seal: { name: '초원 길목 봉쇄', note: '적의 진입로를 모두 확보. 이기면 흰매 종사 합류', count: '봉쇄' }, hunt: { name: '늑대기 기수 사냥', note: '숨은 기수 3명과 남은 적 모두 처치. 건드리면 적이 몰려옴. 이기면 흰매 종사 합류', count: '기수' }, hold: { name: '유목 진영 사수', note: '거점을 지켜라. 이기면 흰매 종사 합류', count: '거점' } },
     fields: { coast: '강가 초원', plain: '마른 초원', openfield: '끝없는 대초원', meadow: '완만한 구릉', pass: '바위 고개', forest: '자작나무 숲', marsh: '갈대 습지', town: '유목 진영' } },
   west: { name: '잿빛 평원', foe: '철왕국군', intro: '군도를 떠나 서쪽의 넓은 섬에 닿았다. 그러나 잿빛 철왕국의 군대가 국경을 넘어 이 땅을 노린다', filler: 'ironLevy', boss: 'ironMarshal', guards: ['executioner', 'ironShield'], landing: false, herald: 'standardBearer', lair: '잿빛 왕실 전초 요새', bossTitle: '원수', sail: '#4a4c52',
-    goals: { seal: { name: '진입로 봉쇄', note: '적 진입 지점을 모두 확보. 이기면 성채 쇠뇌 종사 합류', count: '봉쇄' }, hunt: { name: '군기수 사냥', note: '숨은 군기수 3명 처치. 쓰러뜨린 곳의 증원은 더 오지 않음. 이기면 성채 쇠뇌 종사 합류', count: '군기수' }, hold: { name: '봉화 지키기', note: '봉화를 지켜라. 이기면 성채 쇠뇌 종사 합류', count: '봉화' } },
+    goals: { seal: { name: '진입로 봉쇄', note: '적 진입 지점을 모두 확보. 이기면 성채 쇠뇌 종사 합류', count: '봉쇄' }, hunt: { name: '군기수 사냥', note: '숨은 군기수 3명과 남은 적 모두 처치. 건드리면 적이 몰려옴. 쓰러뜨린 곳의 증원은 더 오지 않음. 이기면 성채 쇠뇌 종사 합류', count: '군기수' }, hold: { name: '봉화 지키기', note: '봉화를 지켜라. 이기면 성채 쇠뇌 종사 합류', count: '봉화' } },
     fields: { coast: '잿빛 평지', plain: '짓밟힌 평원', openfield: '잿빛 들판', meadow: '잿빛 구릉', pass: '완만한 고갯길', forest: '불탄 숲', marsh: '잿빛 습지', town: '점령당한 마을' } },
 };
 /** 북방: who comes ashore on each kind of ground (the rest are plain raiders). */
@@ -1015,7 +1015,7 @@ export const REP = {
 export type GoalKind = 'seal' | 'hunt' | 'hold';
 export const GOALS: Record<GoalKind, { name: string; icon: string; note: string; reward: string }> = {
   seal: { name: '무덤 봉인', icon: '✚', note: '무덤 위에 서서 모두 봉인', reward: '유물 확률 +15%' },
-  hunt: { name: '주술사 사냥', icon: '◎', note: '창병이 지키는 숨은 주술사 3명 처치. 쓰러뜨린 주술사의 무덤에선 망자가 더 나오지 않음', reward: '금 +40' },
+  hunt: { name: '주술사 사냥', icon: '◎', note: '창병이 지키는 숨은 주술사 3명과 남은 적 모두 처치(건드리면 적이 몰려옴). 쓰러뜨린 주술사의 무덤에선 망자가 더 나오지 않음', reward: '금 +40' },
   hold: { name: '거점 사수', icon: '♜', note: '성당을 지켜라', reward: '금 +30, 경험치 보너스' },
 };
 export const GOAL_LIST = Object.keys(GOALS) as GoalKind[];

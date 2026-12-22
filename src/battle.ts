@@ -33,6 +33,7 @@ export interface Unit {
   rearGroup?: number; // the actual entry group a commander follows, separate from other landings
   wave?: number; // the dead: which wave it rose with
   marked?: boolean; // 주술사 사냥: one of the shamans to hunt
+  calledAt?: number; // 기수 사냥: when it last called the field down on its attacker
   raisedBy?: number; // the shaman that called it back up: it falls again when that shaman does
   hushUntil?: number; // a shaman struck lately cannot raise till then
   home?: { x: number; z: number }; // where a marked shaman waits
@@ -859,7 +860,8 @@ export function goalState(b: Battle): { done: boolean; lost: boolean; text: stri
   }
   if (b.goal === 'hunt') {
     const left = b.units.filter((u) => u.marked && alive(u)).length;
-    return { done: left === 0, lost: false, text: `◎ ${REALMS[b.realm].goals?.hunt?.count ?? '주술사'} ${3 - left}/3` };
+    // the bearers down and the last of their men too
+    return { done: left === 0 && !foes.length, lost: false, text: `◎ ${REALMS[b.realm].goals?.hunt?.count ?? '주술사'} ${3 - left}/3` };
   }
   if (b.goal === 'hold') {
     const sh = b.shrine!;
@@ -4044,6 +4046,11 @@ const chargeBraced = (b:Battle, defender:Unit, attacker:Unit) =>
 /** Damage o. `plain`: burning, or a share taken for someone else: nothing pushes back, blocks or answers it. */
 export function hurt(b: Battle, o: Unit, dmg: number, by: Unit, ranged: boolean, plain = false) {
   const ot = UNITS[o.kind], bt = UNITS[by.kind];
+  // 기수 사냥: a hunted bearer struck calls the whole field down on whoever struck it
+  if (o.marked && by.side === 'ally' && b.goal === 'hunt' && (o.calledAt ?? -99) + 3 < b.t) {
+    o.calledAt = b.t;
+    for (const u of b.units) if (alive(u) && u.side === 'enemy' && !u.marked && u.rising <= 0 && !u.flee) { u.home = undefined; u.braced = false; u.target = by; u.foe = by; u.march = false; u.amove = false; u.hold = false; u.homing = false; u.halt = 0; }
+  }
   const arc = plain || o.side===by.side ? 'front' : attackArc(o,by);
   // Keep specialised flank bonuses as the strongest effect, not a second multiplier.
   // Ranged weapons gain directional shield bypass, not extra base damage.
