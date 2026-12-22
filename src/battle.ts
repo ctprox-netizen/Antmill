@@ -621,6 +621,14 @@ function setGoal(b: Battle, goal: GoalKind, r: () => number) {
     const tile = pool.reduce((best, t) => (d2(toWorld(t), mid) < d2(toWorld(best), mid) ? t : best));
     const max = Math.round(GOAL.shrineHp * (1 + 0.08 * (b.n - 1)));
     b.shrine = { ...toWorld(tile), tile, hp: max, max };
+    // a palisade in an arc across the side the foe comes from, an open gate straight down the middle, the back left open
+    const sw = toWorld(tile), face = Math.atan2(gz - sw.z, gx - sw.x);
+    const level = (x: number, z: number) => { const t = tileAt(b, x, z); return !!t && !t.wall && !t.tree && t.ramp < 0 && t.h === tile.h && !graves.includes(t) && Math.hypot(x - c.x, z - c.z) > 1.2; };
+    b.props ??= [];
+    for (const deg of [-100, -78, -56, -34, 34, 56, 78, 100]) {
+      const a = face + (deg * Math.PI) / 180, x = sw.x + Math.cos(a) * GOAL.shrineStakes, z = sw.z + Math.sin(a) * GOAL.shrineStakes;
+      if (level(x, z)) b.props.push({ x, z, r: MODE.stakeRadius, kind: Math.abs(deg) === 100 ? 'corner' : 'stakes', turn: -a });
+    }
   }
 }
 

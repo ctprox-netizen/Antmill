@@ -1256,11 +1256,17 @@ test('goal islands: graves are shut by standing on them, the marked shamans hunt
   for (const g in tally) assert.ok(tally[g] >= 3, `${g}: won ${tally[g]}/6`);
 });
 
+function awayFromChapel(b: Battle) {
+  const sh = b.shrine!, far = [...b.island.tiles.values()].filter((t) => !t.wall && t.ramp < 0).map(toWorld)
+    .reduce((a, w) => (Math.hypot(w.x - sh.x, w.z - sh.z) > Math.hypot(a.x - sh.x, a.z - sh.z) ? w : a));
+  for (const u of b.units) if (u.hero) { u.hp = u.maxHp = 1e6; u.x = far.x; u.z = far.z; u.post = { x: far.x, z: far.z }; }
+}
+
 test('거점 사수: a horse archer shoots at the chapel from range, and strikes it only up close', () => {
   const army = veteranArmy('coast', 3);
   const b = startBattle(makeIsland(3), army, 3, false, false, 'hold');
   for (const u of b.units) if (u.side === 'ally' && !u.hero) { u.hp = 0; u.fallen = true; }
-  for (const u of b.units) if (u.hero) u.hp = u.maxHp = 1e6, u.post = { x: u.x, z: u.z };
+  awayFromChapel(b); // the chapel stands behind the camp now: send the heroes off where they do not screen it
   const riders: Unit[] = [];
   b.shrine!.hp = 1e6;
   let shots = 0;
@@ -1281,7 +1287,7 @@ test('거점 사수: the dead go for the chapel, and losing it loses the island'
   const army = veteranArmy('coast', 3);
   const b = startBattle(makeIsland(3), army, 3, false, false, 'hold');
   for (const u of b.units) if (u.side === 'ally' && !u.hero) { u.hp = 0; u.fallen = true; } // only the heroes, kept away at camp
-  for (const u of b.units) if (u.hero) u.hp = u.maxHp = 1e6, u.post = { x: u.x, z: u.z };
+  awayFromChapel(b); // the chapel stands behind the camp now: send the heroes off where they do not screen it
   b.shrine!.hp = 30;
   run(b, 200);
   assert.equal(b.won, false);

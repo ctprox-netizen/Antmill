@@ -222,15 +222,16 @@ export function hireBoard(army: Army, village: Place): (HireSlot | null)[][] {
   // 2장: a dedicated row for the local ruling house; each realm supplies its own noble household.
   const realm = realmOf(army.route);
   if (realm !== 'dead') {
-    const house = houseOf(realm);
+    // now and then the retainers in the row are another house of this 장 (외지) instead of the local one: the same count and the same odds of a 3티어
+    let house = houseOf(realm);
+    if (army.route.chapter >= 2 && army.rand() < HIRE.foreignNobleChance) {
+      const foreign = realmsForChapter(army.route.chapter).map(houseOf).filter(o => o !== house);
+      if (foreign.length) house = foreign[Math.floor(army.rand() * foreign.length)];
+    }
     const n = HIRE.nobleMin + pick(army, HIRE.nobleCount);
     const kinds = Array.from({ length: n }, () => climb(army, ORIGINS[house].recruit, army.rand() < HIRE.nobleUp ? 1 : 0)).sort((x, y) => (UNITS[x].tier ?? 1) - (UNITS[y].tier ?? 1));
     village.slots.push(Array.from({ length: HIRE.cols }, (_, c) => (c < n ? { origin: house, kind: kinds[c] } : null)));
-    if (army.route.chapter >= 2 && army.rand() < HIRE.foreignNobleChance) {
-      const foreign = HOUSES.filter(o => o !== house);
-      const origin = foreign[Math.floor(army.rand() * foreign.length)];
-      village.slots.push(Array.from({ length: HIRE.cols }, (_, c) => c === 0 ? { origin, kind: ORIGINS[origin].recruit } : null));
-    }
+    if (house !== houseOf(realm)) village.foreignHouse = house; // even an empty row still says whose it is
   }
   village.stock = village.slots.flat().filter(Boolean).length; // what is left to hire, as the map tells it
   return traitBoard(army, village.slots);

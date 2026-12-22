@@ -216,7 +216,7 @@ test('a road meeting that offers men asks more in each later chapter', () => {
 });
 
 
-test('rare local fifth noble is hireable after three hires, and foreign offers are additional, saved, and rare', () => {
+test('rare local fifth noble is hireable after three hires; a foreign house of the same 장 takes the ruling house row, saved, now and then', () => {
   let foreign = 0, five = 0;
   for (let seed = 1; seed <= 1500; seed++) {
     const a = newArmy(1, [], seed);
@@ -229,22 +229,19 @@ test('rare local fifth noble is hireable after three hires, and foreign offers a
       for (const i of [0,1,2,3,4]) assert.ok(hireSlot(a,v,3,i));
       assert.equal(a.soldiers.length,5);
     }
-    if (board[4]) {
+    assert.equal(board.length, 4); // never a fifth row: a foreign house takes the ruling house's row
+    if (v.foreignHouse) {
       foreign++;
-      const actual = board[4].filter(Boolean);
-      assert.equal(actual.length,1);
-      assert.ok(HOUSES.includes(actual[0]!.origin));
-      assert.notEqual(actual[0]!.origin,houseOf('south'));
-      assert.equal(actual[0]!.kind,ORIGINS[actual[0]!.origin].recruit);
+      assert.ok([houseOf('north'), houseOf('west')].includes(v.foreignHouse)); // only another house of the same 장
+      assert.ok(board[3].every((x) => !x || x.origin === v.foreignHouse));
       const before = JSON.stringify(board);
       assert.equal(JSON.stringify(hireBoard(a,v)), before);
       const restored = JSON.parse(JSON.stringify(v)) as Place;
       assert.equal(JSON.stringify(hireBoard(a,restored)),before);
-      assert.ok(hireSlot(a,v,4,0));
     }
   }
   assert.ok(five > 0 && five < 40, String(five));
-  assert.ok(foreign > 75 && foreign < 155, String(foreign));
+  assert.ok(foreign > 170 && foreign < 290, String(foreign)); // HIRE.foreignNobleChance 15% of 1500
 });
 
 test('noble company hires exact local retainers at the quoted price, with atomic money and capacity checks', async () => {

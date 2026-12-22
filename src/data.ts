@@ -998,7 +998,7 @@ export const HIRE = {
   eliteExtra: 90, // a 3티어 costs this much more than a recruit
   nobleMin: 0, nobleMax: 5, // 2장: the local ruling house's retainers, in a row of their own
   nobleCount: [0.35, 0.42, 0.13, 0.05, 0.04, 0.01], // zero is common, rare large retinues still possible
-  foreignNobleChance: 0.075, // one additional retainer from another house
+  foreignNobleChance: 0.15, // one additional retainer from another house
   nobleUp: 0.12, // a house's cell holds a 3티어 rarely
   nobleExtra: 100, // on top of a 2티어's price: about three times a recruit
 };
@@ -1040,8 +1040,8 @@ export const GOAL = {
   huntAt: 0.75, // where a hunted shaman waits, of the way from the camp to its grave (1: at the grave)
   huntSilence: true, // a hunted shaman down: its grave sends no more of the dead
   shrineHp: 600, // the chapel's health on the first island, a little more further in
-  shrineToward: 0.35, // 봉화·예배당: how far from the camp toward the graves it stands (was halfway)
-  shrineGraveGap: 7, // and never closer than this to any grave the enemy climbs out of
+  shrineToward: -0.25, shrineStakes: 2.6, // 봉화·예배당: behind the camp, away from the graves (negative: the far side); its palisade this far out
+  shrineGraveGap: 10, // and never closer than this to any grave the enemy climbs out of
   shrineReach: 1.5, // how close the dead must come to strike the chapel
   shrineRadius: 0.62, // the chapel's walls: bodies go round it, never through
   shrineGuard: 2.2, // the dead turn on an ally this close instead of the chapel
