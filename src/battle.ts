@@ -207,6 +207,7 @@ export interface Battle {
   captain: number; // an elite band's leader: its place in the last wave, or -1
   waves: UnitKind[][];
   tiers: number[][]; // the tier of each in waves
+  allyAtk?: number; // 룬 비석: the army's blows this fight
   wave: number; // the next wave to rise
   nextWave: number; // when it rises
   t: number;
@@ -3594,6 +3595,7 @@ export function hurt(b: Battle, o: Unit, dmg: number, by: Unit, ranged: boolean,
   if (o.side === 'ally' && rel(b, 'marshalBaton') && stillFor(b, o, 0.6)) dmg *= 0.75; // 원수의 지휘봉: holding still
   if (ranged && o.side === 'ally' && rel(b, 'wolfPelt') && !stillFor(b, o, 0.3)) dmg *= 0.8; // 칸의 늑대 가죽: on the move
   if (by.side === 'ally' && o.side === 'enemy') { // the boss spoils that sharpen the blow
+    if (b.allyAtk) dmg *= b.allyAtk;
     if ((b.tombUntil ?? 0) > b.t) dmg *= 1.2; // 왕릉의 군령패
     if (rel(b, 'sandDrum') && (UNITS[by.kind].mounted || (ranged && by.ammo !== undefined))) dmg *= 1.3; // 모래 군주의 전고: riders and throwers
     if (ranged && soldier(by) && rel(b, 'royalBow') && stillFor(b, by, 0.6)) dmg *= 1.2; // 왕실 장궁: a steady loose

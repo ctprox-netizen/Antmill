@@ -1,3 +1,4 @@
+import { fightDuel } from './duel.ts';
 // Screens, input and the game loop.
 import qrcode from 'qrcode-generator';
 import { registerSW } from 'virtual:pwa-register';
@@ -12,7 +13,7 @@ import { CONVOY, CLASH, STREET, rewardMul, RELIC_TIER_NAME, bossRelics, PERK_FX,
 import { makeContinentalBattlefield, makeIsland, northGround, type Island } from './island.ts';
 import {
   HERO_POOL, campaignWon, canHire, heroPower, heroesLeft, hire, joinHero, armyMerit, meritOf, heroOffer, hireHero, heroCapOf, heroCostOf, newArmy, nextChapter, promote, promotions, nextXp, randomBand, soldierLabel,
-  rollStart, settle, capsOf, canChoose, makeCamp, meet, rankOf, repOf, type Army, type Hero, armyCap, choose, fits, hireCost, price, priceFor, wares, EVENT_HIRE, eventHirePrice,
+  rollStart, settle, capsOf, canChoose, makeCamp, meet, roadFightBonus, rankOf, repOf, type Army, type Hero, armyCap, choose, fits, hireCost, price, priceFor, wares, EVENT_HIRE, eventHirePrice,
   SQUADS, squadOf, heroSquadOf, prisonerPromotions, prisonerSteps, promotePrisoner, nextSquad, nextHeroSquad, offeredFace, mustered, type Soldier, dismissSoldier, buyEquipment, equipEquipment, unequipEquipment,
   hireBoard, hireSlot, slotBlock, slotCost, slotOpen, enableDeveloperArmy, restoreDeveloperGold, goldText, developerChapter,
   startPerk, fillDeveloperXp, developerAdd, developerRemove,
@@ -1120,6 +1121,15 @@ const hostAt = (row: number, col: number): Host | null => {
   if (!p?.field || !['battle', 'elite', 'goal', 'boss'].includes(p.type)) return null;
   return hostFor(p.field, hostStage({ chapter: army.route.chapter, row }), runSeed * 97 + 1009 * (row + 1) + 31 * col + army.route.chapter * 7, p.type === 'boss', p.elite ?? p.type === 'elite', p.goal, realmOf(army.route), growthStep(army.route.chapter, row), p.mode);
 };
+/** 길 위의 사건이 남긴 것, spent on the next fight: 맑은 샘 (health), 룬 비석 (blows), 봉인된 무덤·룬 비석 (more foes). */
+function roadMarks(b: Battle) {
+  const m = army.nextFight;
+  if (!m) return;
+  delete army.nextFight;
+  if (m.hp) for (const u of b.units) if (u.side === 'ally' && !u.hero) { u.maxHp *= m.hp; u.hp = u.maxHp; }
+  if (m.atk) b.allyAtk = m.atk;
+  if (m.foes && m.foes > 1) b.waves.forEach((w, i) => { const n = Math.round(w.length * (m.foes! - 1)); for (let j = 0; j < n; j++) { w.push(w[j % w.length]); b.tiers[i].push(b.tiers[i][j % w.length]); } });
+}
 const hostHere = () => (army.route.row < 0 ? null : hostAt(army.route.row, army.route.col));
 /** Every kind in it, most first: "돌격 4·방패 2·병사 3". */
 const hostCount = (h: Host) => {
@@ -1946,7 +1956,7 @@ function drawMap() {
     if (!dev && (ri < r.row || (ri === r.row && i !== r.col))) g.classList.add('past');
     if (ri < r.row && r.trail[ri] === i) g.classList.add('been');
     // 랜덤 이벤트: a meeting on the road is not known till the army walks into it
-    const veiled = !dev && p.type === 'event' && !current && !(ri < r.row && r.trail[ri] === i);
+    const veiled = !dev && p.type === 'event' && !p.known && !current && !(ri < r.row && r.trail[ri] === i);
     const name = veiled ? '알 수 없는 사건' : p.coastAssault ? '해안 관문 돌파' : p.clash ? '성벽 공성전' : p.convoy ? '공성 자재 호위' : p.street ? '왕도 시가전' : p.title ? p.title : p.stub ? (p.type === 'boss' ? '왕궁 결전 · 준비 중' : '준비 중인 전장') : !practiceStage && r.row < 0 && ri === 0 ? `${fieldName(p.field!)} ${inlandRealm(realmOf(r))?'진입로':'상륙지'}` : p.type === 'village' ? `${ORIGINS[p.origin!].name} 마을` : p.type === 'boss' ? `${bossName()} · ${fieldName(p.field!)}`
       : p.type === 'elite' ? `정예 · ${eliteName(p.elite!)}` : p.type === 'camp' ? '야영지' : p.goal ? goalName(p.goal) : p.mode ? `${MODES[p.mode].name} · ${fieldName(p.field!)}`
       : p.event === 'merchant' ? '행상인' : p.event === 'ruins' ? '버려진 진지' : p.type === 'event' ? '갈림길' : fieldName(p.field!);
@@ -2429,7 +2439,11 @@ function showStop(p: Place, said = '') {
     wreck: ['loot', 'sell'], burnt: ['recruit', 'food'], captive: ['sell', 'pray'], ice: ['fast', 'pouch'], whalers: ['recruit', 'sell'],
     abbey: ['pray', 'relic'], storm: ['food', 'fast'], trader: ['relic', 'sell'],
     whitePass: ['fast', 'sell'], whiteDeserters: ['recruit', 'food'], whiteSmith: ['promote', 'sell'], lionManor: ['loot', 'food'],
-    lionLevy: ['recruit', 'food'], lionKnights: ['recruit', 'food'], wolfNomads: ['recruit', 'food'], wolfCaravan: ['escort', 'relic'], wolfHorses: ['fast', 'sell'] };
+    lionLevy: ['recruit', 'food'], lionKnights: ['recruit', 'food'], wolfNomads: ['recruit', 'food'], wolfCaravan: ['escort', 'relic'], wolfHorses: ['fast', 'sell'],
+    mercs: ['recruit', 'food'], fieldHospital: ['pray', 'food'], duel: ['escort', 'food'], gamble: ['pouch', 'food'], oldMap: ['fast', 'sell'], spring: ['food', 'sell'],
+    hunt: ['fast', 'sell'], deserter: ['recruit', 'pray'], smith: ['take', 'sell'], oldField: ['loot', 'pray'], brokenCart: ['loot', 'food'], storyteller: ['pray', 'food'],
+    plague: ['pray', 'fast'], instructor: ['promote', 'food'], ambush: ['escort', 'fast'], tomb: ['relic', 'loot'], lantern: ['fast', 'food'], watchman: ['recruit', 'sell'],
+    runestone: ['escort', 'sell'], oasis: ['food', 'sell'], sandstorm: ['fast', 'pouch'], slavers: ['recruit', 'sell'], ironMine: ['take', 'sell'], taxman: ['pouch', 'escort'], boltNest: ['relic', 'take'] };
   const markOf = (i: number) => (p.event && marks[p.event]?.[i]) ?? (i === 0 ? 'take' : 'sell'); // every choice carries a painted icon, never a bare glyph
   const eventCopy = el('div', { className: 'event-scene-copy' },
     el('small', {}, (p.event === 'nobleCompany' ? ORIGINS[houseOf(realmOf(army.route))].name : ev?.head) ?? (p.event === 'armory' ? '버려진 무기고' : p.event === 'refugees' ? '길 위의 피난민' : '무너진 예배당')),
@@ -2446,7 +2460,13 @@ function showStop(p: Place, said = '') {
   }) : [];
   // 선택 후 결정: a choice is only picked by a tap; the 결정 button below carries it out (as at the camp and the spoils)
   const actions = el('div', { className: 'event-actions' }, ...(choices.length ? choices : [el('div', { className: 'event-spent' }, '이곳에서 할 수 있는 일은 모두 끝났습니다.')]));
-  const decide = choices.length ? [confirmPick(choices, '결정', (i) => { const r = meet(army, p, i as 0 | 1 | 2); historyAction(army, heads[i] + ' · ' + r); keep(); showStop(p, `${heads[i]}. ${r}`); })] : [];
+  const decide = choices.length ? [confirmPick(choices, '결정', (i) => {
+    let r = p.event === 'duel' && i === 0 ? fightDuel(army, p) : meet(army, p, i as 0 | 1 | 2);
+    if (p.event === 'storyteller' && i === 0) { const boss = REALMS[realmOf(army.route)].boss; r += ` · ${UNITS[boss].name}: ${(BOSS_SKILLS[boss] ?? []).map(([n]) => n).join(', ') || '알려진 기술 없음'}`; }
+    historyAction(army, heads[i] + ' · ' + r); keep();
+    if (p.type === 'battle') { toast(r); showSetup(true); return; } // 전투로 이어지는 사건: the place is a battle now
+    showStop(p, `${heads[i]}. ${r}`);
+  })] : [];
   if (!said) $('village-text').textContent = ''; // the event's words sit on the board beside the picture, not twice
   $('village-hire').replaceChildren(scene, eventCopy, actions, ...decide);
 }
@@ -3226,6 +3246,7 @@ $('start').onclick = () => {
   $('retreat-flag').hidden = false;
   if (here()?.type === 'boss' && army.route.chapter === 1 && !army.developerMode) earnPerk(localStorage); // 특전: reaching the 1장 boss is enough, win or lose
   battle = here()?.coastAssault ? startCoastBattle(army,islandSeed()).battle : here()?.clash ? startClashBattle(army,islandSeed()).battle : here()?.convoy ? startConvoyBattle(army,islandSeed()).battle : here()?.street ? startStreetBattle(army,islandSeed()).battle : startBattle(campaignIsland(), army, islandSeed(), here()?.type === 'boss', here()?.elite ?? here()?.type === 'elite', here()?.goal, hostHere() ?? undefined, here()?.mode);
+  roadMarks(battle);
   view.show(battle);
   show('hud'); devWinButton();
   hudRelics();
@@ -3798,6 +3819,7 @@ $('retreat-restart').onclick = () => {
   attemptStart = army.runHistory?.elapsedMs ?? 0;
   chargeTold = false; throwTold = false;
   battle = here()?.coastAssault ? startCoastBattle(army,islandSeed()).battle : here()?.clash ? startClashBattle(army,islandSeed()).battle : here()?.convoy ? startConvoyBattle(army,islandSeed()).battle : here()?.street ? startStreetBattle(army,islandSeed()).battle : startBattle(campaignIsland(), army, islandSeed(), here()?.type === 'boss', here()?.elite ?? here()?.type === 'elite', here()?.goal, hostHere() ?? undefined, here()?.mode);
+  roadMarks(battle);
   view.show(battle);
   retreatMenu.hidden = true;
   show('hud'); devWinButton();
@@ -3939,6 +3961,8 @@ function finish(won: boolean) {
   const res = result(battle);
   const readyBefore = new Set(army.soldiers.filter((x) => promotions(x).length));
   const rep = settle(army, res, battle.boss, battle.elite, battle.goal);
+  const roadBonus = won && completedPlace?.fromEvent ? roadFightBonus(army, completedPlace, rep) : '';
+  if (roadBonus) toast(roadBonus);
   // soldiers that earned a promotion in this fight (the rest still waiting are only counted)
   const ready = army.soldiers.filter((x) => promotions(x).length);
   const fresh = new Map<UnitKind, number>();

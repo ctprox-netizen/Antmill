@@ -1,10 +1,10 @@
 // The player's army between battles: soldiers, heroes, promotions, hiring, who died.
-import { realmsForChapter, rewardMul, PERK_FX, CAMP, CAMPAIGN, GOAL, HUTS, REP, HOUSES, NOBLE_COMPANY, type Formation, type EventId, HIRE, ORIGINS, PEOPLES, isHouse, houseOf, capsAt, PROMOTIONS, RELICS, bossRelics, RELIC_DROP, RELIC_LIST, UNITS, MASTERY, finalKind, promoteCost, promoteXp, type GoalKind, type HeroKind, type Origin, type Realm, type Perk, type RelicFit, type RelicId, type RelicTier, type UnitKind, type RunPerk, PRISONER, FOE_TREES, foeLine, foeTierOf, TRAITS, WOUNDS, type TraitId, type WoundId } from './data.ts';
+import { realmsForChapter, rewardMul, PERK_FX, CAMP, CAMPAIGN, GOAL, HUTS, REP, HOUSES, NOBLE_COMPANY, type Formation, type EventId, type BattleMode, fieldFor, HIRE, ORIGINS, PEOPLES, isHouse, houseOf, capsAt, PROMOTIONS, RELICS, bossRelics, RELIC_DROP, RELIC_LIST, UNITS, MASTERY, finalKind, promoteCost, promoteXp, type GoalKind, type HeroKind, type Origin, type Realm, type Perk, type RelicFit, type RelicId, type RelicTier, type UnitKind, type RunPerk, PRISONER, FOE_TREES, foeLine, foeTierOf, TRAITS, WOUNDS, type TraitId, type WoundId } from './data.ts';
 import { bornTraits, ensureTraits, rollScar, rollWound, slotKey, soldierMods } from './traits.ts';
 const BOSS_KINDS_ALL = new Set<UnitKind>(Object.values(FOE_TREES).map((t) => t.boss));
 import { rng } from './hex.ts';
 import { HERO_FX, fx, heroLook, COMMON_HEROES, HERO_CHAPTER_UP, HERO_DEFS, HERO_OFFER, MERIT, heroCap, heroDef, heroHireCost } from './heroes.ts';
-import { EQUIPMENT, EQUIPMENT_LIST, equipmentTierForRow, rollEquipmentReward, type EquipmentId } from './equipment.ts';
+import { EQUIPMENT, EQUIPMENT_LIST, drawEquipment, equipmentTierForRow, rollEquipmentReward, type EquipmentId } from './equipment.ts';
 import { finished, makeRoute, realmOf, routePeoples, type HireSlot, type Place, type Route } from './route.ts';
 
 export interface SoldierHistory { battles: number; kills: number; survived: number; falls: number; bestIsland: number; wounds?: number; recoveries?: number }
@@ -29,6 +29,8 @@ export interface Army {
   offer?: RelicId[]; // an elite's spoils, still to choose from (kept in the save, so a reload does not lose them)
   formation?: Partial<Record<UnitKind, Formation>>; // 진형 by kind: only in 0.70–0.71 saves (each soldier and hero now holds its own)
   rep?: Partial<Record<Origin, number>>; // 출신 평판
+  nextFight?: { atk?: number; hp?: number; foes?: number }; // 길 위의 사건이 남긴 것: the next fight's own marks (룬 비석, 맑은 샘, 봉인된 무덤)
+  plague?: true; // 역병 마을을 피해 감: the next camp heals half as well
   heroSquads?: boolean; // heroes are formed like soldiers (0.139): in older saves a hero's squad 0 meant 'apart, but fighting'
   perk?: RunPerk; // 특전 chosen at the start of this run
   prisoners?: Soldier[]; // 포로 징집: captured foes (tier: their 등급), squad 1 in the 포로 부대, 0 waiting
@@ -296,7 +298,8 @@ export function makeCamp(army: Army, place: Place, choice: 0 | 1, healed?: { rec
   const more = owns(army, 'marchMap') ? 1.5 : 1;
   const xp = Math.round(CAMP.drillXp * more), gold = Math.round(CAMP.forageGold * more * rewardMul(army.route.chapter));
   // Rest at camp: each wounded soldier or hero has an independent 30% chance to recover.
-  const recovered: string[] = [], heal = army.perk === 'medics' ? PERK_FX.medicsHeal : CAMP.healChance; // 야전 의무대
+  const recovered: string[] = [], heal = (army.perk === 'medics' ? PERK_FX.medicsHeal : CAMP.healChance) * (army.plague ? 0.5 : 1); // 야전 의무대; 역병을 외면한 대가
+  delete army.plague;
   for (const unit of [...army.soldiers, ...army.heroes]) {
     if (!unit.hurt || army.rand() >= heal * (1 + (modsOf(army, unit).recover ?? 0))) continue; // 빠른 회복
     recoverUnit(unit, army);
@@ -329,8 +332,43 @@ export const canChoose = (army: Army, place: Place, choice: 0 | 1 | 2): boolean 
   && !(place.event === 'lionLevy' && choice === 0 && !hasRoom(army))
   && !(place.event === 'wolfNomads' && choice === 0 && (army.gold < eventHirePrice(army, 'wolfNomads') || !hasRoom(army)))
   && !(place.event === 'royalSpy' && choice === 0 && army.gold < 60)
+  && !(choice === 0 && army.gold < (ROAD_COST[place.event!] ?? 0))
+  && !(choice === 0 && ['mercs', 'deserter', 'watchman'].includes(place.event!) && !hasRoom(army))
+  && !(choice === 1 && place.event === 'sandstorm' && army.gold < 20)
+  && !(choice === 0 && place.event === 'fieldHospital' && !hurtCount(army))
+  && !(choice === 1 && place.event === 'fieldHospital' && !hurtCount(army))
+  && !(choice === 0 && place.event === 'duel' && !army.heroes.some((h) => !h.hurt))
+  && !(choice === 0 && place.event === 'slavers' && !hasRoom(army))
   && !(place.event === 'merchant' && (!wares(army, place)[choice] || army.gold < priceFor(army, wares(army, place)[choice])));
 };
+
+/** What the first choice of a road meeting costs in gold (canChoose checks it, meet takes it). */
+export const ROAD_COST: Partial<Record<EventId, number>> = { mercs: 80, fieldHospital: 40, gamble: 50, smith: 40, storyteller: 10, plague: 30, instructor: 60 };
+const hurtCount = (army: Army) => [...army.soldiers, ...army.heroes].filter((u) => u.hurt).length;
+/** A road meeting that turns into a fight: the place becomes a battle where it stands (main.ts takes the army to the setup). */
+export const ROAD_FIGHT: Partial<Record<EventId, { choice: 0 | 1; mode?: BattleMode }>> = {
+  ambush: { choice: 0, mode: 'breach' }, // 역매복: the foe's camp, taken unawares
+  wolfCaravan: { choice: 0, mode: 'escort' }, // 대상단 호위: the carts brought through
+  taxman: { choice: 1 }, // 징세관 호위대
+  lantern: { choice: 0, mode: 'ring' }, // 등불의 함정: surrounded in the fog (when the lantern lies)
+};
+export function roadFight(army: Army, place: Place, mode?: BattleMode) {
+  place.fromEvent = place.event;
+  place.type = 'battle';
+  place.field = fieldFor(realmOf(army.route), army.rand());
+  if (mode) place.mode = mode; else delete place.mode;
+  place.cleared = false;
+}
+/** What a won road fight pays on top of the battle's own spoils. */
+export function roadFightBonus(army: Army, place: Place, rep: Report): string {
+  const g = (n: number) => { const v = Math.round(n * rewardMul(army.route.chapter)); army.gold += v; rep.gold += v; return `금 +${v}`; };
+  switch (place.fromEvent) {
+    case 'ambush': { army.gold += rep.gold; const v = rep.gold; rep.gold *= 2; return `기습 성공: 금 +${v}`; }
+    case 'wolfCaravan': return `대상단의 사례: ${g(120)}`;
+    case 'taxman': return `징세관의 금고: ${g(90)}`;
+    default: return '';
+  }
+}
 
 /** A meeting on the road: one of its two choices, once. Returns what happened, for the screen. */
 export function meet(army: Army, place: Place, choice: 0 | 1 | 2): string {
@@ -346,6 +384,11 @@ export function meet(army: Army, place: Place, choice: 0 | 1 | 2): string {
     return `${UNITS[kind].name} ${n}명 영입 · 금 -${gold}`;
   }
   if (choice === 2) throw new Error('cannot choose that');
+  const fight = ROAD_FIGHT[place.event!];
+  if (fight && fight.choice === choice && (place.event !== 'lantern' || army.rand() < 0.5)) { // 등불: half the time a trap
+    roadFight(army, place, fight.mode);
+    return place.event === 'lantern' ? '등불이 꺼지자 안개 속에서 적이 에워싼다' : '전투 준비';
+  }
   const g = (n: number) => { const v = Math.round(n * rewardMul(army.route.chapter) * (owns(army, 'shell') ? 1.3 : 1)); army.gold += v; return `금 +${v}`; }; // 순례자의 조가비: a little more from every meeting
   const x = (n: number) => Math.round(n * (owns(army, 'shell') ? 1.3 : 1));
   switch (place.event!) {
@@ -432,6 +475,130 @@ export function meet(army: Army, place: Place, choice: 0 | 1 | 2): string {
       take(army, r);
       return `${RELICS[r].name} 획득`;
     }
+    // 공통
+    case 'mercs': {
+      if (choice === 1) { for (const s of army.soldiers) s.xp += x(5); return `병사 모두 경험치 +${x(5)}`; }
+      army.gold -= ROAD_COST.mercs!;
+      const pool = (Object.keys(UNITS) as UnitKind[]).filter((k) => UNITS[k].tier === 3 && routePeoples(army.route).includes(UNITS[k].origin as Origin));
+      const kind = pool[Math.floor(army.rand() * pool.length)];
+      addRecruit(army, kind);
+      return `${UNITS[kind].name} 고용 · 금 -${ROAD_COST.mercs}`;
+    }
+    case 'fieldHospital': {
+      if (choice === 0) { army.gold -= ROAD_COST.fieldHospital!; return `부상자 ${heal(army)}명 회복 · 금 -${ROAD_COST.fieldHospital}`; }
+      const one = [...army.soldiers, ...army.heroes].find((u) => u.hurt)!;
+      recoverUnit(one, army);
+      return `${'perks' in one ? one.name : UNITS[one.kind].name} 회복`;
+    }
+    case 'duel': { // choice 0 is fought in main.ts (duel.ts) and settled by duelOutcome
+      for (const s of army.soldiers) s.xp += x(5); return `병사 모두 경험치 +${x(5)}`;
+    }
+    case 'gamble': {
+      if (choice === 1) { for (const s of army.soldiers) s.xp += x(5); return `병사 모두 경험치 +${x(5)}`; }
+      if (army.rand() < 0.5) { army.gold += ROAD_COST.gamble!; return `주사위가 웃었다 · 금 +${ROAD_COST.gamble}`; }
+      army.gold -= ROAD_COST.gamble!; return `판돈을 잃었다 · 금 -${ROAD_COST.gamble}`;
+    }
+    case 'oldMap': {
+      if (choice === 1) return g(30);
+      let n = 0;
+      for (const row of army.route.rows.slice(army.route.row + 1)) for (const p of row) if (p.type === 'event' && !p.known) { p.known = true; n++; }
+      return n ? `앞길의 랜덤 이벤트 ${n}곳의 정체를 알아냄` : '앞길에 남은 사건이 없다';
+    }
+    case 'spring': {
+      if (choice === 1) return g(25);
+      army.nextFight = { ...army.nextFight, hp: 1.1 };
+      return '다음 전투 병사 체력 +10%';
+    }
+    case 'hunt': {
+      if (choice === 1) return g(35);
+      for (const s of army.soldiers) s.xp += x(15);
+      return `병사 모두 경험치 +${x(15)}${army.rand() < 0.5 ? ` · 멧돼지에 받힘: ${injure(army)}` : ' · 무사히 돌아옴'}`;
+    }
+    case 'deserter': {
+      if (choice === 1) return `장수 출전 기록 +1 (공훈)${meritUps(army, 1)}`;
+      const kind = ORIGINS[routePeoples(army.route)[Math.floor(army.rand() * routePeoples(army.route).length)]].recruit;
+      addRecruit(army, kind);
+      if (army.rand() < 0.3) { const v = Math.min(army.gold, 20); army.gold -= v; return `${UNITS[kind].name} 합류 · 밤사이 금 -${v} 사라짐`; }
+      return `${UNITS[kind].name} 합류`;
+    }
+    case 'ironMine':
+    case 'smith': {
+      if (choice === 1) return g(place.event === 'smith' ? 30 : 70);
+      if (place.event === 'smith') army.gold -= ROAD_COST.smith!;
+      const id = drawEquipment(army.rand, equipmentTierForRow(army.route.row));
+      army.equipmentInventory = { ...army.equipmentInventory, [id]: equipmentCount(army, id) + 1 };
+      return `${EQUIPMENT[id].name} 획득${place.event === 'smith' ? ` · 금 -${ROAD_COST.smith}` : ''}`;
+    }
+    case 'tomb':
+    case 'boltNest':
+    case 'oldField': {
+      if (choice === 1) {
+        if (place.event === 'tomb') { army.nextFight = { ...army.nextFight, foes: Math.max(army.nextFight?.foes ?? 1, 1.2) }; return `${g(100)} · 무덤에서 깨어난 망자가 다음 전투에 가세`; }
+        const ranged = place.event === 'boltNest';
+        for (const s of army.soldiers) if (!ranged || UNITS[s.kind].ranged) s.xp += x(ranged ? 20 : 15);
+        return `${ranged ? '원거리 병사' : '병사 모두'} 경험치 +${x(ranged ? 20 : 15)}`;
+      }
+      const r = wares(army, place)[0];
+      take(army, r);
+      return `${RELICS[r].name} 획득${place.event === 'oldField' && army.rand() < 0.5 ? ` · ${injure(army)}` : ''}`;
+    }
+    case 'brokenCart': {
+      if (choice === 1) { for (const s of army.soldiers) s.xp += x(5); return `병사 모두 경험치 +${x(5)}`; }
+      return `${g(40)} · ${injure(army)}`;
+    }
+    case 'storyteller': { // choice 0: main.ts adds the boss's skills to the line
+      if (choice === 1) { for (const s of army.soldiers) s.xp += x(10); return `병사 모두 경험치 +${x(10)}`; }
+      army.gold -= ROAD_COST.storyteller!;
+      return `금 -${ROAD_COST.storyteller}`;
+    }
+    case 'plague': {
+      if (choice === 1) { army.plague = true; return '마을을 피해 갔다 · 다음 야영지 회복 확률 절반'; }
+      army.gold -= ROAD_COST.plague!;
+      for (const o of routePeoples(army.route)) gainRep(army, o, 2);
+      return `금 -${ROAD_COST.plague} · 모든 부족 우호도 +2`;
+    }
+    case 'instructor': {
+      if (choice === 1) { for (const s of army.soldiers) s.xp += x(10); return `병사 모두 경험치 +${x(10)}`; }
+      const s = army.soldiers.filter((x) => PROMOTIONS[x.kind]).sort((a, b) => b.xp - a.xp)[0];
+      if (!s) return '가르칠 병사가 없다';
+      army.gold -= ROAD_COST.instructor!;
+      s.xp = Math.max(s.xp, promoteXp(s.kind));
+      return `${UNITS[s.kind].name} 1명 즉시 승급 가능 · 금 -${ROAD_COST.instructor}`;
+    }
+    case 'ambush': return g(15); // choice 0 is the fight (ROAD_FIGHT)
+    case 'lantern': { // choice 0: the lantern leads to treasure, or (main.ts) into the fog's trap
+      if (choice === 1) { for (const s of army.soldiers) s.xp += x(5); return `병사 모두 경험치 +${x(5)}`; }
+      const r = wares(army, place)[0];
+      take(army, r);
+      return `등불 끝에 숨겨진 보물 · ${RELICS[r].name} · ${g(40)}`;
+    }
+    case 'watchman': {
+      if (choice === 1) return g(40);
+      const kind = ORIGINS[routePeoples(army.route)[Math.floor(army.rand() * routePeoples(army.route).length)]].recruit;
+      addRecruit(army, kind);
+      const s = army.soldiers[army.soldiers.length - 1], up = PROMOTIONS[s.kind];
+      if (up) { const to = up[Math.floor(army.rand() * up.length)]; s.xp += promoteCost(s.kind, to); promote(s, to); }
+      return `${UNITS[s.kind].name} 합류`;
+    }
+    case 'runestone': {
+      if (choice === 1) return g(50);
+      army.nextFight = { ...army.nextFight, atk: 1.1, foes: Math.max(army.nextFight?.foes ?? 1, 1.15) };
+      return '맹세했다 · 다음 전투 아군 공격 +10%, 적 15% 증원';
+    }
+    case 'oasis': return choice === 0 ? `부상자 ${heal(army)}명 회복` : g(60);
+    case 'sandstorm': {
+      if (choice === 1) { army.gold -= 20; return '우회했다 · 금 -20'; }
+      for (const s of army.soldiers) s.xp += x(20);
+      return `병사 모두 경험치 +${x(20)}${army.rand() < 0.5 ? ` · ${injure(army)}` : ' · 무사히 버팀'}`;
+    }
+    case 'slavers': {
+      if (choice === 1) { gainRep(army, 'nomad', -3); return `${g(80)} · 사막 우호도 -3`; }
+      const got: string[] = [];
+      for (let i = 0; i < 2 && hasRoom(army); i++) { addRecruit(army, ORIGINS.nomad.recruit); got.push(UNITS[ORIGINS.nomad.recruit].name); }
+      gainRep(army, 'nomad', 3);
+      return `${got.join(', ')} 합류 · 사막 우호도 +3`;
+    }
+    case 'taxman': { army.gold -= Math.min(army.gold, 40); return '세금을 냈다 · 금 -40'; } // choice 1 is the fight
     // 북방
     case 'wreck': return choice === 0 ? `${g(80)} · ${injure(army)}` : g(35);
     case 'burnt': {

@@ -1193,7 +1193,10 @@ export const PRISONER = {
 export type EventId = 'armory' | 'refugees' | 'chapel' | 'merchant' | 'ruins'
   | 'wreck' | 'burnt' | 'captive' | 'ice' | 'whalers' | 'abbey' | 'storm' | 'trader' | 'whitePass' | 'whiteDeserters' | 'whiteSmith'
   | 'lionManor' | 'lionLevy' | 'lionKnights' | 'wolfNomads' | 'wolfCaravan' | 'wolfHorses'
-  | 'nobleCompany' | 'siegePrep' | 'royalSpy'; // 4장's own (set on its road, never drawn)
+  | 'nobleCompany' | 'siegePrep' | 'royalSpy' // 4장's own (set on its road, never drawn)
+  | 'mercs' | 'fieldHospital' | 'duel' | 'gamble' | 'oldMap' | 'spring' | 'hunt' | 'deserter' | 'smith' | 'oldField'
+  | 'brokenCart' | 'storyteller' | 'plague' | 'instructor' | 'ambush' // 공통: every realm's roads
+  | 'tomb' | 'lantern' | 'watchman' | 'runestone' | 'oasis' | 'sandstorm' | 'slavers' | 'ironMine' | 'taxman' | 'boltNest';
 /** head and line: the caption over the scene and its one bold line. */
 export const EVENTS: Record<EventId, { name: string; text: string; options: [string, string] | [string, string, string]; head?: string; line?: string }> = {
   nobleCompany: { name: '몰락한 가문의 병사들', head: '떠돌이 정예병', line: '섬길 주군을 잃은 종사들이 새 일자리를 찾는다', text: '함께 싸워 온 병사들이 용병단에 합류하려 한다.',
@@ -1214,13 +1217,68 @@ export const EVENTS: Record<EventId, { name: string; text: string; options: [str
   lionLevy: { name: '징발당한 농민들', head: '왕실 징발관', line: '기사들이 마을 장정을 묶어 끌고 간다', text: '징발관의 호위는 많지 않다', options: ['구출: 1티어 병사 2명 영입 · 병사 1명 부상', '식량 나눔: 병사 경험치 +15'] },
   lionKnights: { name: '몰락한 기사', head: '잿빛 장원 가문의 기사', line: '문장을 긁어 지운 기사들이 돌다리에 모였다', text: '말도 땅도 잃었지만 폴액스는 남았다', options: ['영입: 금 50 · 잿빛 장원 종사 1명', '식량 나눔: 병사 경험치 +15'] },
   wolfNomads: { name: '떠돌이 유목민', head: '흰매 부족의 기수', line: '칸에게 등을 돌린 흰매 부족이 천막을 걷고 있다', text: '쫓기는 신세지만 활과 말은 남았다', options: ['영입: 금 50 · 흰매 종사 1명', '말젖술 나눔: 병사 경험치 +15'] },
-  wolfCaravan: { name: '습격당한 대상단', head: '불탄 대상단', line: '칸국 기병이 휩쓸고 간 수레 사이에 상인들이 숨어 있다', text: '살아남은 상인이 남은 짐을 내민다', options: ['호위해 주기: 금 +60 · 병사 1명 부상', '남은 짐 챙기기: 유물 1개'] },
+  wolfCaravan: { name: '습격당한 대상단', head: '불탄 대상단', line: '칸국 기병이 휩쓸고 간 수레 사이에 상인들이 숨어 있다', text: '살아남은 상인이 남은 짐을 내민다', options: ['호위해 주기: 호송 전투 · 승리 시 금 +120', '남은 짐 챙기기: 유물 1개'] },
   wolfHorses: { name: '초원의 야생마', head: '야생마 무리', line: '주인 없는 말 떼가 물가에 모였다', text: '길들이면 쓸모가 있겠지만 발길질이 거칠다', options: ['길들이기: 병사 경험치 +25 · 부상 위험', '몰아다 팔기: 금 +40'] },
   // 4장: on its road only
   siegePrep: { name: '공성 준비', head: '연합군 공병대', line: '공병들이 성벽 공략에 쓸 장비를 손본다', text: '성벽 공성전 전에 한 가지만 준비할 시간이 있다',
     options: ['충차 보강: 공성전 충차 승무원 +1 · 성문 수리 절반', '망루 정찰: 공성전 망루 큰 쇠뇌 사격 간격 +60%'] },
   royalSpy: { name: '왕궁 밀정', head: '왕궁의 밀정', line: '왕궁 시종 하나가 몰래 연합군 진영을 찾았다', text: '금을 주면 왕궁 안의 사정을 알려 주겠다고 한다',
     options: ['고용: 금 60 · 보스전 정보 확보 (5노드 공개 시 적용)', '돌려보내기: 병사 경험치 +15'] },
+  // 공통: every realm's roads
+  mercs: { name: '떠돌이 용병단', head: '떠돌이 용병단', line: '값만 맞으면 누구 편에도 서는 자들', text: '우두머리가 손가락 세 개를 펴 보인다',
+    options: ['고용: 금 80 · 3티어 병사 1명', '거절: 병사 경험치 +5'] },
+  fieldHospital: { name: '야전 치료소', head: '길가의 야전 치료소', line: '약초 냄새 나는 천막에 의원이 있다', text: '돈을 내면 모두 돌봐 주겠단다',
+    options: ['치료: 금 40 · 부상자 전원 회복', '약초만 얻기: 부상자 1명 회복'] },
+  duel: { name: '결투 신청', head: '적의 용사', line: '적 용사가 홀로 나와 칼끝을 겨눈다', text: '이기면 그가 가진 것을, 지면 이름을 잃는다',
+    options: ['결투: 장수 1명이 1대1로 싸움 · 승리 시 유물과 금, 패배 시 장수 부상', '무시: 병사 경험치 +5'] },
+  gamble: { name: '도박판', head: '길가의 도박판', line: '주사위 굴러가는 소리', text: '판돈만 걸면 누구든 앉을 수 있다',
+    options: ['판돈 걸기: 금 50 · 반반 확률로 두 배 또는 전부 잃음', '구경: 병사 경험치 +5'] },
+  oldMap: { name: '낡은 지도', head: '버려진 짐', line: '빛바랜 지도에 붉은 표시가 남았다', text: '이 근방 길이 적혀 있다',
+    options: ['읽기: 앞길의 랜덤 이벤트 정체 공개', '팔기: 금 +30'] },
+  spring: { name: '맑은 샘', head: '바위틈의 샘', line: '차갑고 맑은 물이 솟는다', text: '병사들이 앞다퉈 물통을 채운다',
+    options: ['쉬어 가기: 다음 전투 병사 체력 +10%', '물 팔기: 금 +25'] },
+  hunt: { name: '사냥터', head: '사슴이 뛰노는 숲', line: '짐승 발자국이 잔뜩 찍혀 있다', text: '사냥은 좋은 훈련이지만 다칠 수도 있다',
+    options: ['사냥: 병사 경험치 +15 · 부상 위험', '고기 팔기: 금 +35'] },
+  deserter: { name: '탈영병', head: '숨어 있던 탈영병', line: '군복을 벗어 던진 병사가 떨고 있다', text: '받아 주면 싸우겠다고 한다',
+    options: ['받아주기: 1티어 병사 1명 · 도둑질 위험', '돌려보내기: 장수 출전 기록 +1'] },
+  smith: { name: '떠돌이 대장장이', head: '떠돌이 대장장이', line: '수레에 모루를 싣고 다니는 장인', text: '쓸 만한 물건을 몇 개 만들어 두었다',
+    options: ['사기: 금 40 · 장비 1개', '고철 팔기: 금 +30'] },
+  oldField: { name: '옛 전장', head: '잊힌 전장', line: '녹슨 칼과 뼈가 풀숲에 흩어져 있다', text: '쓸 만한 것이 묻혀 있을지 모른다',
+    options: ['뒤지기: 유물 1개 · 부상 위험', '묻어주기: 병사 경험치 +15'] },
+  brokenCart: { name: '부서진 짐수레', head: '길 막은 짐수레', line: '바퀴 빠진 수레 옆에서 상인이 한숨을 쉰다', text: '고쳐 주면 사례하겠단다',
+    options: ['고쳐 주기: 금 +40 · 병사 1명 부상', '지나치기: 병사 경험치 +5'] },
+  storyteller: { name: '이야기꾼', head: '선술집 이야기꾼', line: '이 땅의 우두머리 이야기를 안다는 노인', text: '술 한 잔이면 무엇이든 말해 준다',
+    options: ['이야기 듣기: 금 10 · 이번 장 보스의 기술 공개', '술만 마시기: 병사 경험치 +10'] },
+  plague: { name: '역병 도는 마을', head: '역병 도는 마을', line: '문마다 흰 천이 걸려 있다', text: '약을 나눠 주면 소문이 퍼질 것이다',
+    options: ['약 나눠 주기: 금 30 · 모든 부족 우호도 +2', '피해 가기: 다음 야영지 회복 확률 절반'] },
+  instructor: { name: '은퇴한 교관', head: '은퇴한 교관', line: '흉터투성이 노병이 장작을 팬다', text: '한 명쯤은 제대로 가르쳐 주겠단다',
+    options: ['훈련 맡기기: 금 60 · 병사 1명 즉시 승급 가능', '조언 듣기: 병사 경험치 +10'] },
+  ambush: { name: '매복 흔적', head: '매복의 흔적', line: '덤불 속에 적이 숨었던 자리가 있다', text: '아직 근처에서 쉬고 있을 것이다',
+    options: ['역매복: 적 진지를 기습하는 전투 · 승리 시 금 2배', '돌아가기: 금 +15'] },
+  // 1장
+  tomb: { name: '봉인된 무덤', head: '봉인된 무덤', line: '쇠사슬로 감긴 석관이 놓여 있다', text: '봉인 아래서 무언가 긁는 소리가 난다',
+    options: ['봉인 지키기: 유물 1개', '파헤치기: 금 +100 · 다음 전투 적 증원'] },
+  lantern: { name: '안개 속 등불', head: '안개 속 등불', line: '안개 너머에서 등불 하나가 흔들린다', text: '누가 들고 있는지는 보이지 않는다',
+    options: ['따라가기: 보물 또는 함정 전투', '무시: 병사 경험치 +5'] },
+  watchman: { name: '마지막 파수꾼', head: '마지막 파수꾼', line: '무너진 망루에 노병 하나가 남았다', text: '지킬 것이 사라졌으니 함께 가겠단다',
+    options: ['합류: 2티어 병사 1명', '보급품 받기: 금 +40'] },
+  // 북방
+  runestone: { name: '룬 비석', head: '전사의 룬 비석', line: '피로 새긴 룬이 희미하게 빛난다', text: '맹세하면 힘을 주지만 적도 깨어난다',
+    options: ['맹세: 다음 전투 아군 공격 +10% · 적 15% 증원', '비석 깨기: 금 +50'] },
+  // 남방
+  oasis: { name: '오아시스', head: '숨은 오아시스', line: '모래 언덕 사이에 야자수가 서 있다', text: '물도 그늘도 넉넉하다',
+    options: ['쉬기: 부상자 회복', '물 팔기: 금 +60'] },
+  sandstorm: { name: '모래폭풍', head: '모래폭풍', line: '하늘이 누렇게 물든다', text: '버틸 것인가, 돌아갈 것인가',
+    options: ['버티기: 병사 경험치 +20 · 부상 위험', '우회하기: 금 -20'] },
+  slavers: { name: '노예상 행렬', head: '노예상 행렬', line: '사슬에 묶인 사막 사람들이 끌려간다', text: '노예상은 값을 부른다',
+    options: ['풀어주기: 병사 2명 · 사막 우호도 +3', '거래하기: 금 +80 · 사막 우호도 -3'] },
+  // 서방
+  ironMine: { name: '철광산', head: '버려진 철광산', line: '갱도 입구에 광석 수레가 남았다', text: '대장간 도구도 그대로다',
+    options: ['장비 만들기: 장비 1개', '광석 팔기: 금 +70'] },
+  taxman: { name: '왕국 징세관', head: '철왕국 징세관', line: '징세관이 호위병을 거느리고 길을 막는다', text: '통행세를 내라고 한다',
+    options: ['세금 내기: 금 -40', '거부하기: 징세관 호위대와 전투 · 승리 시 금 +90'] },
+  boltNest: { name: '버려진 쇠뇌 진지', head: '버려진 쇠뇌 진지', line: '쇠뇌와 화살통이 진지에 남았다', text: '쓸 만한 것이 꽤 있다',
+    options: ['쇠뇌 챙기기: 유물 1개', '화살 챙기기: 원거리 병사 경험치 +20'] },
   // 북방
   wreck: { name: '난파선', head: '자갈 해변의 난파선', line: '부서진 배에 짐이 남았다', text: '뒤지려면 차가운 물에 들어가야 한다',
     options: ['뒤지기: 금 +80 · 병사 1명 부상', '겉만 챙기기: 금 +35'] },
@@ -1240,14 +1298,17 @@ export const EVENTS: Record<EventId, { name: string; text: string; options: [str
     options: ['호박 사기: 금 60 · 유물 1개', '모피 팔기: 금 +40'] },
 };
 /** The meetings each realm's roads hold (the merchant also stands at the shop row). */
+const COMMON_EVENTS: EventId[] = ['armory', 'refugees', 'chapel', 'merchant', 'ruins', 'mercs', 'fieldHospital', 'duel', 'gamble', 'oldMap',
+  'spring', 'hunt', 'deserter', 'smith', 'oldField', 'brokenCart', 'storyteller', 'plague', 'instructor', 'ambush'];
+const SEA_EVENTS: EventId[] = ['wreck', 'burnt', 'captive', 'whalers', 'abbey', 'trader']; // 2장: the islands' shores
 export const REALM_EVENTS: Record<Realm, EventId[]> = {
-  dead: ['armory', 'refugees', 'chapel', 'merchant', 'ruins'],
-  north: ['wreck', 'burnt', 'captive', 'ice', 'whalers', 'abbey', 'storm', 'trader'],
-  south: ['wreck', 'burnt', 'captive', 'whalers', 'abbey', 'trader'],
-  west: ['wreck', 'burnt', 'captive', 'whalers', 'abbey', 'trader'],
-  white: ['whitePass','whiteDeserters','whiteSmith','chapel','merchant','ruins'],
-  lion: ['lionManor', 'lionLevy', 'lionKnights', 'chapel', 'merchant', 'ruins'],
-  wolf: ['wolfNomads', 'wolfCaravan', 'wolfHorses', 'chapel', 'merchant', 'ruins'],
+  dead: [...COMMON_EVENTS, 'tomb', 'lantern', 'watchman'],
+  north: [...COMMON_EVENTS, ...SEA_EVENTS, 'ice', 'storm', 'runestone'],
+  south: [...COMMON_EVENTS, ...SEA_EVENTS, 'oasis', 'sandstorm', 'slavers'],
+  west: [...COMMON_EVENTS, ...SEA_EVENTS, 'ironMine', 'taxman', 'boltNest'],
+  white: [...COMMON_EVENTS, 'whitePass', 'whiteDeserters', 'whiteSmith'],
+  lion: [...COMMON_EVENTS, 'lionManor', 'lionLevy', 'lionKnights'],
+  wolf: [...COMMON_EVENTS, 'wolfNomads', 'wolfCaravan', 'wolfHorses'],
 };
 export const EVENT_LIST = REALM_EVENTS.dead;
 

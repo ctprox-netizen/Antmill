@@ -1605,7 +1605,7 @@ test('북방: raiders land from boats and fight to the end: no band runs mid-fig
 });
 
 test('북방 사건: every meeting on the frozen coast can be met both ways, and says what it did', () => {
-  for (const id of REALM_EVENTS.north) for (const c of [0, 1] as const) {
+  for (const id of ['wreck', 'burnt', 'captive', 'ice', 'whalers', 'abbey', 'storm', 'trader', 'runestone'] as const) for (const c of [0, 1] as const) { // the coast's own (the common ones: roadEvents.test.ts)
     const army = veteranArmy('coast', 3);
     army.soldiers.length = 8; army.gold = 200;
     army.soldiers[0].hurt = true;
