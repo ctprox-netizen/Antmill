@@ -1805,7 +1805,7 @@ const fieldName = (f: Field) => realmNow().fields?.[f] ?? FIELDS[f].name;
 const goalName = (g: GoalKind) => realmNow().goals?.[g]?.name ?? GOALS[g].name;
 const goalNote = (g: GoalKind) => realmNow().goals?.[g]?.note ?? GOALS[g].note;
 /** Road meetings that have their own picture (assets/ui/ev-<id>.webp); the rest draw a plain scene. */
-const ART_READY = new Set<string>(['armory', 'refugees', 'chapel', 'wreck', 'burnt', 'captive', 'ice', 'whalers', 'abbey', 'storm', 'trader', 'whitePass', 'whiteDeserters', 'whiteSmith', 'lionManor', 'lionLevy', 'lionKnights', 'wolfNomads', 'wolfCaravan', 'wolfHorses']);
+const ART_READY = new Set<string>(['armory', 'refugees', 'chapel', 'wreck', 'burnt', 'captive', 'ice', 'whalers', 'abbey', 'storm', 'trader', 'whitePass', 'whiteDeserters', 'whiteSmith', 'lionManor', 'lionLevy', 'lionKnights', 'wolfNomads', 'wolfCaravan', 'wolfHorses', 'nobleCompany']);
 // a later realm's own pictures (snowbound north, desert south, grey west); a picture it lacks yet falls back as listed, else to the first chapter's
 const REALM_ART: Partial<Record<Realm, Record<string, string>>> = {
   north: { 'village-coast': '-north', 'village-mountain': '-north', 'village-forest': '-north', 'camp-night': '-north', 'trader-stall': '-north' },
@@ -2411,7 +2411,7 @@ function showStop(p: Place, said = '') {
     .replace(/금 \+(\d+)/g, (_, n) => `금 +${Math.round(Number(n) * rewardMul(army.route.chapter))}`)) : [];
   $('village-hire').className = `event-layout event-${p.event ?? 'road'}`;
   $('village').classList.add('road-event');
-  const art = p.event === 'nobleCompany' ? 'lionKnights' : p.event && ART_READY.has(p.event) ? p.event : null;
+  const art = p.event && ART_READY.has(p.event) ? p.event : null;
   const scene = art
     ? el('div', { className: 'event-scene event-art', 'aria-hidden': 'true' },
       el('img', { className: 'event-illustration', src: `${import.meta.env.BASE_URL}assets/ui/ev-${art}.webp`, alt: '', decoding: 'async' }))
