@@ -12,7 +12,7 @@ import { CONVOY, CLASH, STREET, rewardMul, RELIC_TIER_NAME, bossRelics, PERK_FX,
 import { makeContinentalBattlefield, makeIsland, northGround, type Island } from './island.ts';
 import {
   HERO_POOL, campaignWon, canHire, heroPower, heroesLeft, hire, joinHero, armyMerit, meritOf, heroOffer, hireHero, heroCapOf, heroCostOf, newArmy, nextChapter, promote, promotions, nextXp, randomBand, soldierLabel,
-  rollStart, settle, capsOf, canChoose, makeCamp, meet, rankOf, repOf, type Army, type Hero, armyCap, choose, fits, hireCost, price, priceFor, wares, EVENT_HIRE, eventHirePrice,
+  rollStart, settle, capsOf, canChoose, eventChoiceBlock, makeCamp, meet, rankOf, repOf, type Army, type Hero, armyCap, choose, fits, hireCost, price, priceFor, wares, EVENT_HIRE, eventHirePrice,
   SQUADS, squadOf, heroSquadOf, prisonerPromotions, prisonerSteps, promotePrisoner, nextSquad, nextHeroSquad, offeredFace, mustered, type Soldier, dismissSoldier, buyEquipment, equipEquipment, unequipEquipment,
   hireBoard, hireSlot, slotBlock, slotCost, slotOpen, enableDeveloperArmy, restoreDeveloperGold, goldText, developerChapter,
   startPerk, fillDeveloperXp, developerAdd, developerRemove,
@@ -2413,7 +2413,7 @@ function showStop(p: Place, said = '') {
   }
   const options = ev ? ev.options.map((t, i) => (i === 0 && EVENT_HIRE[p.event!] !== undefined ? t.replace(`금 ${EVENT_HIRE[p.event!]}`, `금 ${eventHirePrice(army, p.event!)}`) : t)
     .replace(/금 \+(\d+)/g, (_, n) => `금 +${Math.round(Number(n) * rewardMul(army.route.chapter))}`)) : [];
-  // 그림책형: the picture on the left with the story over it, the choices as cards on the right, 결정 inside the one picked
+  // 그림책형: the picture and story on the left, choice cards and independent confirmation on the right
   $('village-hire').className = `event-layout evb event-${p.event ?? 'road'}`;
   $('village').classList.add('road-event', 'ev-book');
   $('village').classList.toggle('ev-open', p.stock > 0);
@@ -2430,37 +2430,44 @@ function showStop(p: Place, said = '') {
     el('h2', {}, ev?.line ?? (p.event === 'armory' ? '쓸 만한 장비를 찾아냈다' : p.event === 'refugees' ? '도움이 필요한 이들이 모여 있다' : '오래된 예배당에 작은 흔적이 남아 있다')),
     el('p', {}, ev?.text ?? '길 위에서 뜻밖의 만남이 기다립니다.'));
   const picture = el('div', { className: 'evb-art' }, el('img', { src: `${import.meta.env.BASE_URL}${art}`, alt: '', decoding: 'async' }), story);
-  /** A choice's outcome, one chip each: 보상 green, 위험 red, 전투 orange, 유물·장비 blue. */
-  const chipClass = (t: string) => /전투/.test(t) ? 'f' : /부상|위험|잃|-\d/.test(t) ? 'r' : /유물|장비/.test(t) ? 'b' : 'g';
+  /** Separate costs, benefits, risk and neutral information. */
+  const chipClass = (t: string) => /^금\s+-?\d/.test(t) ? 'r' : /^비용 없음$/.test(t) ? 'n' : /부상자 회복/.test(t) ? 'g' : /부상|위험|잃|-\d/.test(t) ? 'r' : /전투/.test(t) ? 'f' : /유물|장비/.test(t) ? 'b' : 'g';
+  const chipText = (t: string) => t.replace(/^금 (\d+)/, '금 -$1');
   const heads = options.map((text) => text.split(': ')[0]);
-  const go = el('button', { className: 'evb-go', type: 'button' }, '결정 ›');
+  const go = el('button', { className: 'evb-go', type: 'button', disabled: true }, '결정 ›');
   let pick = -1;
   const cards = p.stock > 0 ? options.map((text, i) => {
     const [head, tail] = text.split(': ');
-    const ok = canChoose(army, p, i as 0 | 1 | 2);
+    const block = eventChoiceBlock(army, p, i as 0 | 1 | 2);
+    const ok = block === null;
+    const costHead = /^금 \d+$/.test(head);
+    const chips = [...(costHead ? [head] : []), ...(tail ?? '').split(' · ').filter(Boolean)];
     const fight = /전투/.test(tail ?? '');
-    const card = el('button', { className: `evb-card event-choice${fight ? ' fight' : ''}`, type: 'button', disabled: !ok, 'aria-pressed': 'false' },
+    const card = el('button', { className: `evb-card event-choice${fight ? ' fight' : ''}`, type: 'button', disabled: !ok, ariaPressed: 'false' },
       el('span', { className: `evb-ic event-choice-mark ev-ic-${markOf(i)}` }),
-      el('span', { className: 'evb-body' }, el('b', {}, head),
-        el('span', { className: 'evb-chips' }, ...(tail ?? '').split(' · ').filter(Boolean).map((t) => el('span', { className: `chip ${chipClass(t)}` }, t)))));
+      el('span', { className: 'evb-body' }, el('b', {}, costHead ? '병사 영입' : head),
+        el('span', { className: 'evb-chips' }, ...chips.map((t) => el('span', { className: `chip ${chipClass(t)}` }, chipText(t)))),
+        ...(block ? [el('small', { className: 'evb-block' }, block)] : [])));
     card.addEventListener('click', () => {
       if (go.dataset.done) return;
       pick = i;
       cards.forEach((c, j) => { c.classList.toggle('picked', j === i); c.setAttribute('aria-pressed', String(j === i)); });
-      card.append(go);
+      go.disabled = false;
+      go.setAttribute('aria-label', `${costHead ? '병사 영입' : head} 결정`);
     });
     return card;
   }) : [];
   go.onclick = (e: MouseEvent) => {
     e.stopPropagation();
-    if (pick < 0 || go.dataset.done) return;
+    if (pick < 0 || go.dataset.done || !canChoose(army, p, pick as 0 | 1 | 2)) return;
     go.dataset.done = '1';
+    go.disabled = true;
     const r = meet(army, p, pick as 0 | 1 | 2); historyAction(army, heads[pick] + ' · ' + r); keep(); showStop(p, `${heads[pick]}. ${r}`);
   };
   const side = el('div', { className: 'evb-side' },
     el('div', { className: 'evb-head' }, el('h1', {}, $('village-title').textContent ?? ''), el('span', { className: 'evb-tag' }, '랜덤 이벤트')),
     ...(p.stock > 0
-      ? [el('p', { className: 'evb-lead' }, '하나를 고르세요. 고른 뒤에는 되돌릴 수 없습니다.'), el('div', { className: 'evb-cards' }, ...cards)]
+      ? [el('p', { className: 'evb-lead' }, '하나를 고르세요. 고른 뒤에는 되돌릴 수 없습니다.'), el('div', { className: 'evb-cards' }, ...cards), el('div', { className: 'evb-confirm' }, go)]
       : [el('div', { className: 'evb-result' }, el('small', {}, '결과'), el('p', {}, said || '이곳에서 할 수 있는 일은 모두 끝났습니다.'))]));
   $('village-text').textContent = '';
   $('leave').textContent = p.stock > 0 ? '떠나기' : '계속';

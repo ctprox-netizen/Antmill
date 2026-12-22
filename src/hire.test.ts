@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { canChoose, eventHirePrice, meet, hireBoard, hirePeoples, hireCost, hireSlot, newArmy, slotCost, nextXp } from './army.ts';
+import { canChoose, eventChoiceBlock, armyCap, eventHirePrice, meet, hireBoard, hirePeoples, hireCost, hireSlot, newArmy, slotCost, nextXp } from './army.ts';
 import { CAMPAIGN, HIRE, NOBLE_COMPANY, HOUSES, ORIGINS, houseOf, PEOPLES, UNITS, rewardMul } from './data.ts';
 import type { Place } from './route.ts';
 
@@ -266,4 +266,24 @@ test('noble company hires exact local retainers at the quoted price, with atomic
   assert.equal(canChoose(a,p,0),false); assert.ok(canChoose(a,p,1));
   assert.equal(canChoose(a,{...p,event:'chapel'},2),false);
   a.soldiers.push({id:999,kind:'conscript',xp:0}); assert.equal(canChoose(a,p,1),false); assert.ok(canChoose(a,p,2));
+});
+
+
+test('road choice UI reports the exact blocking reasons without changing the eligibility rule', () => {
+  const a = newArmy(1, [], 42);
+  a.route.chapter = 2; a.route.realm = 'north';
+  const p: Place = { type:'event', event:'nobleCompany', stock:1, lane:0, next:[], origin:null, field:null };
+  a.gold = 100;
+  assert.equal(eventChoiceBlock(a, p, 0), '금화 부족');
+  a.soldiers = Array.from({ length: armyCap(a)-1 }, (_,i)=>({id:i+1,kind:'conscript',xp:0}));
+  assert.equal(eventChoiceBlock(a, p, 1), '금화 부족 · 정원 부족');
+  a.gold = 1000;
+  assert.equal(eventChoiceBlock(a, p, 1), '정원 부족');
+  assert.equal(eventChoiceBlock(a, p, 2), null);
+  assert.equal(eventChoiceBlock(a, {...p,event:'refugees'}, 0), null);
+  a.soldiers.push({id:999,kind:'conscript',xp:0});
+  assert.equal(eventChoiceBlock(a, {...p,event:'refugees'}, 0), '정원 부족');
+  a.gold = 0;
+  assert.equal(eventChoiceBlock(a, {...p,event:'royalSpy'}, 0), '금화 부족');
+  assert.equal(eventChoiceBlock(a, {...p,stock:0}, 2), '이미 종료된 사건');
 });
