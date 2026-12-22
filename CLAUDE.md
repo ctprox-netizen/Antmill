@@ -10,7 +10,7 @@ Design decisions: `docs/design.md`. UI text is Korean.
 - On explicit deployment authorization, follow the release procedure in AGENTS.md. Talk to the user in Korean.
 - 사용자에게 보이는 모든 문장은 한국어로 쓴다. 작업 중 도구 호출 사이에 쓰는 한 줄 메모도 포함한다(영어로 쓰면 사용자가 읽지 못한다). 코드·커밋 메시지는 예외.
 - 속도: 고치는 동안에는 관련 테스트 파일만 돌린다(`npx tsx --test --test-name-pattern=... src/x.test.ts`). 전체 `npm test`(약 4분)와 build는 커밋 직전에 한 번만 돌린다. 화면 확인 스크린샷은 꼭 필요한 화면만 찍고, 같은 화면을 여러 번 다시 찍지 않는다. 오래 걸리는 작업 중에는 무엇을 하는지 한국어로 짧게 알린다.
-- 화면 캡처: 컨테이너에 GPU가 없어 3D를 CPU로 그린다(게임 첫 로딩 1분 이상). 캡처는 1600×900으로, `waitForFunction` 대기는 150초로 한다. 1920×1080은 실패가 잦다.
+- 화면 캡처: 항상 `tools/shot-boot.cjs`의 `boot()`로 시작한다(dev 서버 `npx vite --port 5199` 필요). 타이틀 화면에는 `game.army`가 없어서, army를 기다리는 스크립트는 시간 초과로 실패한다. `__TAURI_INTERNALS__ = {}` 흉내는 넣지 않는다(시작 시 오류). 캡처는 1600×900으로 한다.
 
 ## Code
 

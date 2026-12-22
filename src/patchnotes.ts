@@ -2,6 +2,9 @@
 export interface PatchNote { v: string; d: string; items: string[] } // d: the day it shipped (KST, YYYY-MM-DD): the notes are tabbed by day
 
 export const PATCH_NOTES: PatchNote[] = [
+  { v: '0.213.7', d: '2026-12-22', items: [
+    '이벤트 화면(상인 등): 낮은 해상도에서 두 번째 선택지가 아래로 잘리던 문제 수정.',
+  ] },
   { v: '0.213.6', d: '2026-12-22', items: [
     '투척 병종(투창·투척도끼·투석 등 18종 전부 점검): 공격 이동 중 적을 잡고도 사거리 밖에 멈춰 서서 던지지 않던 문제 수정. 이제 사거리까지 다가가 던짐.',
     '높은 곳에서 아래로 던지기·쏘기: 자기 절벽 가장자리에 막혀 아래 적을 못 맞히던 문제 수정(투창·투석·쇠뇌).',

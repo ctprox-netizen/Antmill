@@ -8577,3 +8577,13 @@ body[data-tut="battle"][data-coach="3"] #coach-next { animation: tut-glow 1.1s e
 .skill-book .trait-entry.bad::before { background: #c83030 !important; } .skill-book .trait-entry.mixed::before { background: #f0c020 !important; }
 .tip-trait.down { color: #ff7a7a !important; } .tip-trait.mixed { color: #ffd84a !important; } .tip-trait.up { color: #8cc4ff !important; }
 .tb-trait.mixed { border-color: #ffd84a !important; } .tb-trait.mixed b { color: #ffe066 !important; }
+/* 0.213.7: on a shorter screen two cards and the confirm button fit without scrolling (the second card was cut off at 900px) */
+@media (max-height: 1000px) {
+  [data-ui] #village.ev-book .evb-card { padding: 10px 16px !important; gap: 12px; grid-template-columns: 54px minmax(0, 1fr); }
+  [data-ui] #village.ev-book .evb-ic { width: 54px !important; height: 54px !important; }
+  [data-ui] #village.ev-book .evb-card .evb-body b { margin-bottom: 6px !important; font-size: clamp(16px, 1.4vw, 22px) !important; }
+  #village.ev-book .evb-chips { gap: 5px; }
+  #village.ev-book .chip { padding: 2px 10px; }
+  #village.ev-book .evb-cards { gap: 10px; }
+  #village.ev-book .evb-lead { margin-bottom: 10px; padding-bottom: 10px; }
+}
