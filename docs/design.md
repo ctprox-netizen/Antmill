@@ -577,3 +577,4 @@ The formation is set with a 진형 button beside 전체 in the battle cards, for
 - 0.213.6: 투척병 어택땅 시 keepsRange 수동대기 예외(사거리 밖 정지 버그), DIRECT_FIRE 하향 사격은 지면선 검사 생략, 건물 공격 중 view 구경 끄기(u.atWork), 기질 색 파랑/빨강/노랑/보라 + goodShare .7, 이벤트 그림책 버튼·칩·글씨 정리.
 - 0.213.6: 바야르 movingShooter 포함(이동 명령 중 사격), 패시브 설명 갱신.
 - 0.213.7: 이벤트 그림책 max-height:1000px 촘촘 배치. 캡처 도우미 tools/shot-boot.cjs (타이틀엔 army 없음).
+- 0.213.7: 이벤트 그림책 새 그림 틀(evb-frame/card/card-on/btn/btn-down/btn-off/tag/rule.webp, border-image). 카드 높이 --ch 고정으로 원형 자리 유지, 동전형 아이콘은 128%로 테두리 숨김.
