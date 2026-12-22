@@ -173,3 +173,27 @@ test('new culture codex entries, mastery, attack counters, swaps and crossbow re
   assert.equal(boosted.range,normal.range+1.5);
   assert.equal(boosted.cooldown,normal.cooldown*.85);
 });
+
+test('높은 안장 and 거목 방벽 change the damage they should', async () => {
+  const { startSkirmish, step, hurt } = await import('./battle.ts');
+  const { makeIsland } = await import('./island.ts');
+  const army = newArmy(1, ['nomadCamel', 'marshTowerShield', 'conscript'], 5);
+  const b = startSkirmish(makeIsland(5), army, 5);
+  for (let i = 0; i < 40 && !b.units.some((u) => u.side === 'enemy'); i++) step(b, 0.05);
+  const camel = b.units.find((u) => u.kind === 'nomadCamel')!, wall = b.units.find((u) => u.kind === 'marshTowerShield')!, mate = b.units.find((u) => u.kind === 'conscript')!;
+  const foe = b.units.find((u) => u.side === 'enemy' && !UNITS[u.kind].mounted && UNITS[u.kind].shield === undefined)!;
+  assert.ok(camel && wall && mate && foe);
+  const loss = (o: typeof foe, f: () => void) => { o.hp = o.maxHp; const h = o.hp; f(); const d = h - o.hp; o.hp = o.maxHp; return d; };
+  const saddle = (on: boolean, f: () => number) => { UNITS.nomadCamel.highSaddle = on; try { return f(); } finally { UNITS.nomadCamel.highSaddle = true; } };
+  const dealt = (on: boolean) => saddle(on, () => loss(foe, () => hurt(b, foe, 40, camel, false)));
+  assert.ok(dealt(true) / dealt(false) > 1.2); // ×1.3 before what comes off after
+  const taken = (on: boolean) => saddle(on, () => loss(camel, () => hurt(b, camel, 40, foe, false)));
+  assert.ok(Math.abs(taken(true) / taken(false) - 0.8) < 0.02);
+  // 거목 방벽: standing a second, for itself and a mate at its shoulder; moving, nothing
+  Object.assign(mate, { x: wall.x + 0.6, z: wall.z, movedAt: -99 }); wall.movedAt = -99; b.t = Math.max(b.t, 5);
+  const arrow = (o: typeof foe) => loss(o, () => hurt(b, o, 40, foe, true));
+  const still = [arrow(wall), arrow(mate)];
+  wall.movedAt = b.t;
+  const moving = [arrow(wall), arrow(mate)];
+  assert.ok(Math.abs(still[0] / moving[0] - 0.4) < 0.02 && Math.abs(still[1] / moving[1] - 0.5) < 0.02);
+});

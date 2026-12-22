@@ -56,7 +56,7 @@ const SPECS: Record<UnitKind, Spec> = {
   marshMace: { body:'#7b805f',trim:'#514a35',helm:'kettle',weapon:'mace',shield:'rect',size:0.79,gold:false,metal:'#8a9080' },
   marshVeteranMace: { body:'#687151',trim:'#514a35',helm:'sallet',weapon:'mace',shield:'rect',tabard:'#77805a',size:0.85,gold:false,metal:'#8a9080' },
   marshGuard: { body:'#555f43',trim:'#514a35',helm:'sallet',weapon:'mace',shield:'rect',plate:true,tabard:'#77805a',size:0.90,gold:true,metal:'#8a9080' },
-  nomadCamel: { body:'#7d6a4a',trim:'#41666a',helm:'turban',weapon:'halberd',shield:'round',horse:'#c9a46c',camel:true,cape:'#426a68',sash:'#426a68',veil:'#d6c29b',size:0.86,gold:true,metal:'#a39a82' },
+  nomadCamel: { body:'#7d6a4a',trim:'#41666a',helm:'turban',weapon:'halberd',shield:'round',horse:'#c9a46c',camel:true,sash:'#426a68',veil:'#d6c29b',size:0.86,gold:true,metal:'#a39a82' },
   marshTowerShield: { body:'#555f43',trim:'#514a35',helm:'kettle',weapon:'spear',shield:'tower',plate:true,tabard:'#77805a',size:0.92,gold:true,metal:'#8a9080' },
   marshSpearShield: { body:'#687151',trim:'#514a35',helm:'kettle',weapon:'spear',shield:'rect',tabard:'#77805a',size:0.85,gold:false,metal:'#8a9080' },
   marshSling: { body:'#7b805f',trim:'#514a35',helm:'cap',weapon:'javelins',throwKind:'stone',size:0.79,gold:false,metal:'#8a9080' },
@@ -1262,8 +1262,8 @@ function buildHorse(s: Spec, H = HORSE) {
   const tail = shape(g, new THREE.BoxGeometry(0.08, 0.3, 0.1), dark, 0, cy, -H.len / 2 - 0.08);
   tail.rotation.x = -0.45;
   if (s.camel) { // the hump behind the seat, a tuft of darker wool on it
-    const hu = shape(g, new THREE.SphereGeometry(0.17, 8, 6), coat, 0, t + 0.06, -0.2); hu.scale.set(1, 0.9, 1.25);
-    shape(g, new THREE.SphereGeometry(0.08, 6, 4), '#8a6a44', 0, t + 0.2, -0.2);
+    const hu = shape(g, new THREE.SphereGeometry(0.25, 10, 8), coat, 0, t + 0.1, -0.3); hu.scale.set(0.95, 1.15, 1.2);
+    shape(g, new THREE.SphereGeometry(0.11, 6, 4), '#8a6a44', 0, t + 0.36, -0.3);
   }
   if (s.barding) barrel(0.06, s.cape ?? s.trim, true);
   shape(g, new THREE.BoxGeometry(H.w + 0.04, 0.05, 0.4), s.cape ?? s.trim, 0, t + 0.01, -0.02, true); // saddle cloth
