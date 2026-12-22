@@ -2466,7 +2466,7 @@ function showStop(p: Place, said = '') {
     el('div', { className: 'evb-head' }, el('h1', {}, $('village-title').textContent ?? ''), el('span', { className: 'evb-tag' }, '랜덤 이벤트')),
     ...(p.stock > 0
       ? [el('p', { className: 'evb-lead' }, '하나를 고르세요. 고른 뒤에는 되돌릴 수 없습니다.'), el('div', { className: 'evb-cards' }, ...cards), el('div', { className: 'evb-confirm' }, go)]
-      : [el('div', { className: 'evb-result' }, el('small', {}, '결과'), el('p', {}, said || '이곳에서 할 수 있는 일은 모두 끝났습니다.'))]));
+      : [resultView(looseResult(said || '이곳에서 할 수 있는 일은 모두 끝났습니다.'))]));
   $('village-text').textContent = '';
   $('leave').textContent = p.stock > 0 ? '떠나기' : '계속';
   $('village-hire').replaceChildren(picture, side);
@@ -2684,7 +2684,10 @@ function bookStop(o: { art: string; kicker: string; line: string; text: string; 
 }
 /** One gained or lost thing as a row: a picture, what it is, and its sign (blue for good, orange for bad: 색약에도 구분되게 기호도 함께). */
 function gainRow(g: Gain): HTMLElement {
-  const bad = (g.k === 'gold' && g.n < 0) || g.k === 'hurt' || (g.k === 'trait' && !TRAITS[g.trait].good);
+  const nothing = g.k === 'none' && /없음|(^|\s)0명/.test(g.what);
+  const looseBad = g.k === 'none' && !nothing && (/사망|잃|−\d|-\d|도망|불운/.test(g.what) || (/부상/.test(g.what) && !/회복/.test(g.what)));
+  const looseGood = g.k === 'none' && !nothing && !looseBad && /\+\d|합류|회복|획득/.test(g.what);
+  const bad = looseBad || (g.k === 'gold' && g.n < 0) || g.k === 'hurt' || (g.k === 'trait' && !TRAITS[g.trait].good);
   const ic = el('span', { className: 'evr-ic' });
   const pic = (src: string) => { ic.style.backgroundImage = `url('${src}')`; };
   const ui = (n: string) => pic(`${import.meta.env.BASE_URL}assets/ui/${n}.webp`);
@@ -2699,9 +2702,14 @@ function gainRow(g: Gain): HTMLElement {
     case 'merit': ui('ev-pray'); name = '장수 출전 기록'; sub = g.ups.replace(/^ · /, ''); big = `+${g.n}`; break;
     case 'heal': ui('ev-pray'); name = '부상자 회복'; big = `${g.n}명`; break;
     case 'later': ui('ev-take'); name = '이 선택은 뒷날 다시 돌아옵니다'; break;
-    case 'none': ui('ev-take'); break;
+    case 'none': { // an older meeting's line: guess its picture and sign from the words
+      const t = g.what;
+      ui(/경험치/.test(t) ? 'ev-recruit' : /합류|모집/.test(t) ? 'ev-recruit' : /회복|기도|출전|공훈/.test(t) ? 'ev-pray' : /유물/.test(t) ? 'ev-take' : /식량|보급/.test(t) ? 'ev-food' : 'ev-take');
+      const m = t.match(/^(.*?)\s*([+\-−]\d+%?|[1-9]\d*명)(?:\s*\(([^)]*)\))?(\s*회복)?$/); if (m) { name = m[1] + (m[4] ?? ''); big = m[2].replace('-', '−'); if (m[3]) sub = m[3]; }
+      break;
+    }
   }
-  const row = el('div', { className: `evr-row g-${g.k}${bad ? ' bad' : g.k === 'later' || g.k === 'none' ? ' plain' : ' good'}` }, ic,
+  const row = el('div', { className: `evr-row g-${g.k}${bad ? ' bad' : g.k === 'later' || (g.k === 'none' && !looseGood) ? ' plain' : ' good'}` }, ic,
     el('span', { className: 'evr-txt' }, el('b', {}, name), ...(sub ? [el('small', {}, sub)] : [])),
     ...(g.k === 'trait' ? [el('span', { className: `trait ${traitClass(g.trait)}` }, TRAITS[g.trait].name)] : big ? [el('span', { className: 'evr-big' }, big)] : []));
   if (g.k === 'relic') hoverTip(row, () => [RELICS[g.id].note]);
@@ -2746,6 +2754,8 @@ function resultView(r: StoryLast, head = '결과', small = false): HTMLElement {
 function looseResult(text: string): StoryLast {
   const m = text.match(/^([^.·]{1,24})\. (.+)$/s); // "고른 것. 일어난 일 · 금 +40 · ..."
   const head = m ? m[1] : ''; const parts = (m ? m[2] : text).split(' · ').map((x) => x.trim()).filter(Boolean);
+  let lead = head;
+  if (!lead && parts.length > 1 && parts[0].length <= 16 && !/\d/.test(parts[0])) lead = parts.shift()!;
   const gains: Gain[] = []; const words: string[] = [];
   for (const t of parts) {
     const gold = t.match(/^금\s*([+\-−])\s*(\d+)$/);
@@ -2753,7 +2763,7 @@ function looseResult(text: string): StoryLast {
     else if (/[+\-−]\d|\d+명|합류|부상|획득|회복|기질|공훈/.test(t)) gains.push({ k: 'none', what: t });
     else words.push(t);
   }
-  return { head, line: words.join(' '), gains };
+  return { head: lead, line: words.join(' '), gains };
 }
 /** 이야기 이벤트: the scene's choices as cards (locked ones show why, gambles their odds); a choice may go on to the next
  *  scene, end the meeting, or turn it into a fight whose prize is paid when won. */
