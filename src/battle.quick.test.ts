@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { newArmy } from './army.ts';
 import { makeIsland, makeContinentalBattlefield, propAt, linked } from './island.ts';
-import { startBattle, step, tileAt, order, modeState, holdGround, stop, hurt, attack, mountedCharging, recordMountedStep, separate, addUnitAt, type Unit } from './battle.ts';
+import { attackArc, realmTargetWeight, strikeFor, startBattle, step, tileAt, order, modeState, holdGround, stop, hurt, attack, mountedCharging, recordMountedStep, separate, addUnitAt, type Unit } from './battle.ts';
 import { BATTLE, UNITS, codexRealmOrder, codexOriginOrder } from './data.ts';
 import { toWorld, dist } from './hex.ts';
 
@@ -383,7 +383,7 @@ test('hostile cavalry blocked by an anti-charge spear cannot pass behind it',()=
   const ally=b.units.find(u=>u.kind==='spearman')!;
   const enemy:Unit={...ally,id:999,side:'enemy',kind:'boneRider',hero:false,stun:0,cd:0,rising:0,hp:1e6,maxHp:1e6,foe:null,target:null,post:null,think:0,route:null};
   const pos=(u:Unit,x:number,z:number)=>{u.x=x;u.z=z;u.tile=tileAt(b,x,z)!;};
-  pos(enemy,-15,0);pos(ally,0,0);ally.stun=1e9;ally.hp=ally.maxHp=1e6;b.units=[ally,enemy];b.rand=()=>.1;
+  pos(enemy,-15,0);pos(ally,0,0);ally.facing=-Math.PI/2;ally.stun=1e9;ally.hp=ally.maxHp=1e6;b.units=[ally,enemy];b.rand=()=>.1;
   for(let i=0;i<160;i++){
     step(b,.05);
     if(b.events.some(e=>e.type==='counter'&&e.id===enemy.id&&e.word==='저지!'))break;
@@ -625,7 +625,7 @@ test('thrown axes gain their shield modifier and citadel sword pierce is distinc
   b.units=[axe,cross,victim];
   hurt(b,victim,20,axe,true);
   assert.ok(Math.abs((1000-victim.hp)-(20-3)*.6*1.5)<1e-6,'shield bonus works on thrown axe');
-  victim.kind='ironclad';victim.hp=1000;
+  victim.kind='ironclad';victim.facing=Math.atan2(cross.x-victim.x,cross.z-victim.z);victim.hp=1000;
   hurt(b,victim,40,cross,false);
   assert.ok(Math.abs((1000-victim.hp)-(40-6*.8))<1e-6,'sword pierces only 20%');
   victim.hp=1000;hurt(b,victim,40,cross,true);
@@ -911,3 +911,100 @@ test('무빙 샷: a mounted archer on a move order keeps riding and shoots what 
   assert.ok(!foot.shot, 'a foot archer on a move order holds its shots till it arrives');
 });
 
+
+test('directional combat preserves armour, weakens shield protection laterally and bypasses it from behind',()=>{
+  const b=startBattle(makeContinentalBattlefield(23,'openfield'),newArmy(1,['swordsman'],23),23);
+  b.nextWave=Infinity;
+  for(const t of b.island.tiles.values())Object.assign(t,{h:0,ramp:-1,wall:false,tree:false,rock:false,mud:false});
+  const holder=b.units.find(u=>u.kind==='swordsman')!;
+  const attacker:Unit={...holder,id:99021,side:'enemy',kind:'swordsman',hero:false,perks:undefined,gearShield:undefined,gearDef:undefined};
+  Object.assign(holder,{x:0,z:0,tile:tileAt(b,0,0)!,facing:0,gearShield:undefined,gearDef:undefined,perks:undefined,hp:1000,maxHp:1000});
+  b.units=[holder,attacker]; b.rand=()=>.9;
+  const damage=(x:number,z:number,ranged:boolean)=>{
+    Object.assign(attacker,{x,z,tile:tileAt(b,x,z)!});holder.hp=1000;
+    hurt(b,holder,20,attacker,ranged);return 1000-holder.hp;
+  };
+  assert.equal(attackArc(holder,{x:0,z:1}),'front');
+  assert.equal(attackArc(holder,{x:1,z:0}),'side');
+  assert.equal(attackArc(holder,{x:0,z:-1}),'rear');
+  assert.equal(attackArc(holder,holder),'front');
+  const approx=(a:number,c:number)=>assert.ok(Math.abs(a-c)<1e-6,`${a} != ${c}`);
+  approx(damage(0,1,false),17);approx(damage(1,0,false),19);approx(damage(0,-1,false),21);
+  approx(damage(0,3,true),17*.6);approx(damage(3,0,true),17*.8);approx(damage(0,-3,true),17);
+  // Enemy defenders use exactly the same directional rules.
+  holder.side='enemy';attacker.side='ally';
+  approx(damage(0,1,false),17);approx(damage(0,-1,false),21);
+});
+test('a held infantry unit cannot instantly reverse its combat facing',()=>{
+  const {b,ally,enemy}=withdrawalFixture();
+  ally.hold=true;ally.facing=0;ally.cd=0;ally.stun=0;
+  enemy.x=ally.x;enemy.z=ally.z-.6;enemy.tile=ally.tile;enemy.stun=1e9;
+  ally.foe=enemy;b.dt=.05;b.t=1;
+  strikeFor(b,ally,enemy);
+  assert.ok(Math.abs(ally.facing)<.5);
+  assert.ok(!b.events.some(e=>e.type==='attack'&&e.id===ally.id));
+  for(let i=0;i<12;i++){b.t+=.05;strikeFor(b,ally,enemy);}
+  assert.ok(b.events.some(e=>e.type==='attack'&&e.id===ally.id),'turn completes and normal attack resumes');
+});
+test('realm-specific mounted target weighting respects spears, range and player orders',()=>{
+  const b=startBattle(makeContinentalBattlefield(23,'openfield'),newArmy(1,['spearman','crossbow'],23),23);b.nextWave=Infinity;b.realm='lion';
+  const spear=b.units.find(u=>u.kind==='spearman')!,bow=b.units.find(u=>u.kind==='crossbow')!;
+  const knight:Unit={...spear,id:99022,side:'enemy',kind:'lionKnight',hero:false,post:null,foe:null,target:null};
+  const pos=(u:Unit,x:number,z:number)=>Object.assign(u,{x,z,tile:tileAt(b,x,z)!});
+  pos(knight,0,0);pos(spear,4,0);pos(bow,0,5);b.units=[knight,spear,bow];
+  assert.ok(realmTargetWeight(b,knight,bow)<realmTargetWeight(b,knight,spear));
+  pos(spear,0,4);
+  assert.ok(realmTargetWeight(b,knight,bow)>=1,'protected ranged troop is not treated as exposed');
+  pos(bow,0,10);
+  assert.equal(realmTargetWeight(b,knight,bow),1,'does not expand acquisition range');
+  assert.equal(realmTargetWeight(b,spear,knight),1,'player unit unchanged');
+  b.mode='breach';pos(bow,0,5);assert.equal(realmTargetWeight(b,knight,bow),1,'special objectives retain existing AI');
+});
+
+test('ordinary lance charge is stopped only by a frontal spear, not by a spear facing away',()=>{
+  for(const front of [true,false]){
+    const b=startBattle(makeContinentalBattlefield(23,'openfield'),newArmy(1,['spearman'],23),23);
+    b.nextWave=Infinity;
+    for(const t of b.island.tiles.values())Object.assign(t,{h:0,ramp:-1,wall:false,tree:false,rock:false,mud:false});
+    const spear=b.units.find(u=>u.kind==='spearman')!;
+    const rider:Unit={...spear,id:99023,side:'enemy',kind:'boneRider',hero:false,stun:0,cd:0,rising:0,hp:1e6,maxHp:1e6,foe:null,target:null,post:null,think:0,route:null};
+    const pos=(u:Unit,x:number,z:number)=>Object.assign(u,{x,z,tile:tileAt(b,x,z)!});
+    pos(rider,-15,0);pos(spear,0,0);spear.facing=front?-Math.PI/2:Math.PI/2;spear.stun=1e9;spear.hp=spear.maxHp=1e6;
+    b.units=[spear,rider];b.rand=()=>.1;
+    for(let i=0;i<180&&!b.events.some(e=>e.type==='attack'&&e.id===rider.id);i++)step(b,.05);
+    assert.ok(b.events.some(e=>e.type==='attack'&&e.id===rider.id&&e.charge));
+    assert.equal(b.events.some(e=>e.type==='counter'&&e.id===rider.id&&e.word==='저지!'),front);
+    assert.equal(spear.hp<1e6,!front);
+  }
+});
+
+test('royal cavalry selects an exposed shooter, and a nearby spear screen changes its preference',()=>{
+  const b=startBattle(makeContinentalBattlefield(23,'openfield'),newArmy(1,['spearman','crossbow'],23),23);
+  b.nextWave=Infinity;b.realm='lion';b.t=10;
+  for(const t of b.island.tiles.values())Object.assign(t,{h:0,ramp:-1,wall:false,tree:false,rock:false,mud:false});
+  const spear=b.units.find(u=>u.kind==='spearman')!,bow=b.units.find(u=>u.kind==='crossbow')!;
+  const rider:Unit={...spear,id:99024,side:'enemy',kind:'lionKnight',hero:false,stun:0,cd:0,rising:0,foe:null,target:null,post:null,think:0};
+  const pos=(u:Unit,x:number,z:number)=>Object.assign(u,{x,z,tile:tileAt(b,x,z)!});
+  pos(rider,0,0);pos(spear,4,0);pos(bow,0,5);spear.stun=bow.stun=1e9;b.units=[spear,bow,rider];
+  step(b,.05);assert.equal(rider.foe,bow);
+  pos(spear,0,3);pos(bow,0,5);rider.think=0;
+  step(b,.05);assert.equal(rider.foe,spear);
+});
+test('a wounded white-cross infantryman may regroup once, then resumes normal combat',()=>{
+  const b=startBattle(makeContinentalBattlefield(23,'openfield'),newArmy(1,['spearman'],23),23);
+  b.nextWave=Infinity;b.realm='white';b.t=10;
+  for(const t of b.island.tiles.values())Object.assign(t,{h:0,ramp:-1,wall:false,tree:false,rock:false,mud:false});
+  const foe=b.units.find(u=>u.kind==='spearman')!;
+  const man:Unit={...foe,id:99025,side:'enemy',kind:'whiteSpear',hero:false,stun:0,cd:0,rising:0,foe,post:null,think:100,hp:20,maxHp:70};
+  const mate:Unit={...man,id:99026,stun:1e9,hp:70};
+  const pos=(u:Unit,x:number,z:number)=>Object.assign(u,{x,z,tile:tileAt(b,x,z)!});
+  pos(man,0,0);pos(mate,-2.5,0);pos(foe,3,0);foe.stun=1e9;b.units=[foe,man,mate];
+  step(b,.05);assert.ok(man.regroup);assert.ok(man.regrouped);
+  const start=man.x;
+  for(let i=0;i<35;i++)step(b,.05);
+  assert.ok(man.x<start,'moves toward friendly rear');
+  assert.equal(man.regroup,undefined,'bounded regroup completed');
+  assert.equal(man.regrouped,true);
+  for(let i=0;i<70;i++)step(b,.05);
+  assert.equal(b.events.filter(e=>e.type==='counter'&&e.id===man.id&&e.word==='재집결!').length,1);
+});

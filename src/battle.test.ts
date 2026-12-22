@@ -531,6 +531,7 @@ test('lancers and knights do not chase or wheel without player orders', () => {
 
 test('branch rules: 방어력 comes off every blow but a floor gets through, bolts pierce it, shields stop arrows, axes break shields', () => {
   const { b, me, foe } = duel('swordsman', 'skeleton', 1);
+  me.facing=Math.atan2(foe.x-me.x,foe.z-me.z);foe.facing=Math.atan2(me.x-foe.x,me.z-foe.z); // isolate frontal armour/counter math
   const took = (o: Unit, by: Unit, ranged: boolean, dmg = 10) => { const hp = o.hp; hurt(b, o, dmg, by, ranged); return Math.round((hp - o.hp) * 1e6) / 1e6; };
   const as = (u: Unit, k: UnitKind) => { u.kind = k; return u; };
   foe.tier = 1;
@@ -901,6 +902,7 @@ test('정찰: the host a place sends is fixed before the fight, the fight brings
 
 test('상성: a bane hits its dead harder, the dead hit their prey harder, others plainly', () => {
   const { b, me, foe } = duel('spearman', 'charger', 1);
+  me.facing=Math.atan2(foe.x-me.x,foe.z-me.z);foe.facing=Math.atan2(me.x-foe.x,me.z-foe.z); // isolate frontal armour/counter math
   const took = (o: Unit, by: Unit, ranged: boolean) => { const hp = o.hp; hurt(b, o, 10, by, ranged); return Math.round((hp - o.hp) * 1e6) / 1e6; };
   const as = (u: Unit, k: UnitKind) => { u.kind = k; return u; };
   foe.tier = 1;
@@ -1300,7 +1302,7 @@ test('진형: only the shape changes; a wall stands wide and shallow, 산개 far
   const [a, c] = b.units.filter((u) => u.side === 'ally' && !u.hero);
   const foe = { ...a, id: 999, side: 'enemy', kind: 'archerSkel', hero: false } as Unit;
   a.form = 'wall'; c.form = 'base'; a.hp = c.hp = a.maxHp = c.maxHp = 1000;
-  hurt(b, a, 20, foe, true); hurt(b, c, 20, foe, true);
+  for(const u of [a,c]){foe.x=u.x+Math.sin(u.facing)*2;foe.z=u.z+Math.cos(u.facing)*2;hurt(b,u,20,foe,true);} // equal frontal hits, independent of formation
   assert.equal(a.hp, c.hp);
   // the shape, measured across (side to side) and along (front to back) the line facing the graves
   const shape = (f: 'base' | 'wall' | 'loose' | 'square' | 'wideSquare' | 'wedge') => {

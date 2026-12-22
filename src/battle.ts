@@ -88,6 +88,12 @@ export interface Unit {
   sea?: boolean; // off the shore: the dead sink (shoved or thrown), a living soldier swims back to camp and sits the fight out
   calls?: number; // shamans: when it may call up the next body
   facing: number; // radians, 0 = +z
+  lastArcNotice?: number;
+  combatTurnAt?: number; // one combat turn per simulation tick
+  combatTurnTarget?: Unit;
+  tacticalFlank?: { foe: Unit; until: number }; // bounded optional detour, once per target
+  regroup?: { at: {x:number;z:number}; until:number };
+  regrouped?: boolean; // one local withdrawal per mercenary
   route: { goal: string; from: Tile; path: Tile[]; sight?: { to: Tile | null; until: number } } | null; // sight: the farthest point along the path it can walk straight to
   prog?: { x: number; z: number; t: number }; // where it was when it last checked it was getting anywhere
   ghost?: number; // seconds of slipping past trees, to get unstuck
@@ -1629,7 +1635,7 @@ function heroBlow(b: Battle, u: Unit, o: Unit, shoot: boolean, dmg: number) {
     case 'bran': if (shielded(o) || o.tile.tree) dmg *= 1 + pv(u, HF.bran.shieldDmg); break;
     case 'sigrid': if (bigFoe(o)) dmg *= 1 + pv(u, HF.sigrid.bigDmg); break;
     case 'kasim':
-      if (!shoot && Math.cos(Math.atan2(u.x - o.x, u.z - o.z) - o.facing) < FOE_KIT.flankArc) { dmg *= 1 + pv(u, HF.kasim.flankDmg); b.events.push({ type: 'counter', id: o.id, word: '측면!' }); }
+      if (!shoot && attackArc(o,u)!=='front') { dmg *= 1 + pv(u, HF.kasim.flankDmg); b.events.push({ type: 'counter', id: o.id, word: '측면!' }); }
       break;
     case 'urs': if (shielded(o)) dmg *= pv(u, HF.urs.shieldMul); break;
     case 'bern': if (ot.antiCharge) dmg *= 1 + HF.bern.spearDmg; break;
@@ -2262,6 +2268,17 @@ function act(b: Battle, u: Unit, dt: number) {
     u.backUntil = 0; // nowhere to fall back to: stand and fight
   }
   const foe = u.foe && alive(u.foe) ? u.foe : null;
+  if (u.side==='enemy' && b.realm==='white' && !b.boss && !b.mode && !b.goal && !b.clash && !u.guard && !u.home && !u.roam && !commander(u) && !UNITS[u.kind].ranged && !UNITS[u.kind].mounted && !u.wheelPhase) {
+    const close=b.units.some(x=>x.side!==u.side&&alive(x)&&x.rising<=0&&inReach(x,u,b)&&!shooting(x,u));
+    if(!close && !u.regrouped && u.hp/u.maxHp<.45 && foe) {
+      const mate=b.units.filter(x=>x!==u&&x.side===u.side&&alive(x)&&x.rising<=0&&!x.flee&&!UNITS[x.kind].ranged&&x.hp/x.maxHp>.6&&d2(u,x)>1&&d2(u,x)<3.5&&d2(x,foe)>d2(u,foe)+.7&&straightWay(b,u,x)).sort((a,c)=>d2(a,u)-d2(c,u))[0];
+      if(mate){u.regrouped=true;u.regroup={at:{x:mate.x,z:mate.z},until:b.t+1.4};b.events.push({type:'counter',id:u.id,word:'재집결!'});}
+    }
+    if(u.regroup){
+      if(!close&&b.t<u.regroup.until&&d2(u,u.regroup.at)>.6){u.foe=null;return moveTo(b,u,u.regroup.at,dt);}
+      u.regroup=undefined;u.think=0;
+    }
+  }
   if (foe && inReach(u, foe, b)) return strike(b, u, foe);
   // Allied ranged troops and mounted lancers/knights are passive by default:
   // they may attack a foe already in reach, but only player orders can move them.
@@ -2324,7 +2341,11 @@ function flankAim(b: Battle, u: Unit, foe: Unit): { x: number; z: number } {
   if (f && f.foe === foe && f.until > b.t) { const p = spot(f.a); if (!taken(p) && usable(p)) return p; }
   const friends = near.filter((o) => o.side === u.side);
   const blocked = friends.some((o) => d2(o, foe) < dFoe - 0.1 && off(o, u, foe) < R * 2);
-  if (!blocked) { u.flank = undefined; return foe; }
+  const tactical = u.side==='enemy' && b.realm==='south' && !!st.flank && !u.gen && !u.guard && !u.home && !u.roam && !b.boss && !b.goal && !b.mode && !b.clash
+    && dFoe<=3.5 && friends.some(x=>x.foe===foe&&inReach(x,foe,b))
+    && (!u.tacticalFlank || u.tacticalFlank.foe!==foe || u.tacticalFlank.until>b.t);
+  if (!blocked && !tactical) { u.flank = undefined; return foe; }
+  if(tactical && u.tacticalFlank?.foe!==foe)u.tacticalFlank={foe,until:b.t+1.6};
   let best: number | null = null, cost = Infinity;
   const base = Math.atan2(u.x - foe.x, u.z - foe.z);
   for (let i = 0; i < FLANK.spots; i++) {
@@ -2332,12 +2353,40 @@ function flankAim(b: Battle, u: Unit, foe: Unit): { x: number; z: number } {
     if (taken(p) || !usable(p)) continue;
     const walkLen = d2(u, p);
     if (walkLen > dFoe + FLANK.detour) continue;
-    const c = walkLen + friends.filter((o) => off(o, u, p) < R * 1.6).length * FLANK.crowd;
+    const c = walkLen + friends.filter((o) => off(o, u, p) < R * 1.6).length * FLANK.crowd + (tactical && attackArc(foe,p)==='front'?1.5:0);
     if (c < cost) { cost = c; best = a; }
   }
   if (best === null) { u.flank = undefined; return foe; }
-  u.flank = { foe, a: best, until: b.t + FLANK.hold };
+  u.flank = { foe, a: best, until: tactical ? Math.min(b.t + FLANK.hold,u.tacticalFlank!.until) : b.t + FLANK.hold };
   return spot(best);
+}
+
+/** Local, role-based tactics. Never extends detection or pursuit and never
+ * overrides special missions, leaders, garrisons or the player's own orders. */
+export function realmTargetWeight(b:Battle,u:Unit,o:Unit): number {
+  if(u.side!=='enemy'||u.gen||u.guard||u.home||u.roam||b.goal||b.mode||b.boss||b.clash||u.band!==undefined||commander(u))return 1;
+  const st=UNITS[u.kind],ot=UNITS[o.kind],d=d2(u,o);
+  if(d>8||b.realm==='dead')return 1;
+  if(!st.ranged && !st.mounted && inReach(u,o,b))return .65;
+  const near=(x:Unit,r:number)=>alive(x)&&x.rising<=0&&d2(x,o)<=r;
+  const screened=()=>b.units.some(x=>x.side===o.side&&x!==o&&near(x,2.4)&&!!UNITS[x.kind].antiCharge);
+  const supported=()=>b.units.some(x=>x!==u&&x.side===u.side&&near(x,2.2)&&!UNITS[x.kind].mounted&&!UNITS[x.kind].ranged);
+  const cavalry=!!st.mounted && !shooting(u,o);
+  if(cavalry&&(b.realm==='lion'||b.realm==='wolf'||b.realm==='south')){
+    if(ot.antiCharge||screened())return 1.45;
+    if(ot.ranged)return .62;
+    return attackArc(o,u)==='front'?1:.88;
+  }
+  if(b.realm==='north'&&!st.ranged&&!st.mounted)return supported()?.78:1;
+  if((b.realm==='west'||b.realm==='white')&&!st.ranged){
+    if(st.antiCharge&&(ot.mounted||ot.charge))return .65;
+    const threatened=b.units.some(x=>x.side===u.side&&x!==u&&UNITS[x.kind].ranged&&near(x,3));
+    return threatened?.72:supported()?.87:1;
+  }
+  if(b.realm==='south'&&!st.ranged&&st.flank)return attackArc(o,u)==='front'?1:.72;
+  if((b.realm==='west'||b.realm==='white'||b.realm==='lion')&&st.ranged)
+    return (ot.shield??1)<.7&&attackArc(o,u)==='front'?1.14:ot.ranged&&!screened()?.83:1;
+  return 1;
 }
 
 /** Pick a target: the closest foe in range (shooters) or within the leash (everyone else). */
@@ -2361,7 +2410,7 @@ function targetScore(b: Battle, u: Unit, o: Unit, d: number, anchor: { x: number
       if (o.hp / o.maxHp < 0.45) score *= 0.9;
     }
   }
-  return score;
+  return score * realmTargetWeight(b,u,o);
 }
 
 /** Garrison-only behavior. Reserve units may fight locally, but never join
@@ -2480,8 +2529,9 @@ function look(b: Battle, u: Unit) {
       : st.ranged ? d <= bowReach(u, o) && sight(b, u, o) && (u.side !== 'enemy' || canAcquire(o))
       : marching ? inReach(u, o, b) : ((d2(targetAnchor, o) <= aggro && near!.has(o.tile)) || throwAt(o))
         && canAcquire(o);
+    if (!ok) continue;
     const score = targetScore(b, u, o, d, anchor, st, marching);
-    if (ok && score < bd) { best = o; bd = score; }
+    if (score < bd) { best = o; bd = score; }
   }
   // shot at from beyond its leash with nothing closer to fight: go and get the shooter
   if (!best && !u.hold && !st.ranged && !marching && u.grudge && alive(u.grudge) && !(u.legion && u.grudge.tile.rampart)
@@ -3098,7 +3148,19 @@ export function defOf(o: Unit) {
 const DRAW_BOW_KINDS = new Set<UnitKind>(['hunter','longbow','marksman','swordbow','horseArcher','heroBow','archerSkel','bowSkel','wraithArcher','nomadBow','nomadComposite','nomadEliteBow','nomadHorseBow']);
 const BOW_DRAW_SECONDS = .6;
 function strike(b: Battle, u: Unit, o: Unit) {
-  u.facing = Math.atan2(o.x - u.x, o.z - u.z);
+  const want=Math.atan2(o.x-u.x,o.z-u.z);
+  // A foot soldier pivots rather than snapping 180 degrees on contact. Mounted
+  // charges and moving shots keep their established heading/momentum rules.
+  if (!u.gen && !UNITS[u.kind].mounted && !shooting(u,o) && d2(u,o)>.05 && (u.combatTurnTarget || u.hold)) {
+    const delta=Math.atan2(Math.sin(want-u.facing),Math.cos(want-u.facing));
+    if (u.combatTurnAt!==b.t) {
+      const turn=8*Math.min(.1,b.dt || .05);
+      u.facing+=Math.max(-turn,Math.min(turn,delta));
+      u.combatTurnAt=b.t;
+    }
+    if (Math.cos(want-u.facing)<.5) return;
+  } else u.facing=want;
+  if(!shooting(u,o))u.combatTurnTarget=o;
   if (u.citadelSwap) return;
   const isBow = DRAW_BOW_KINDS.has(u.kind) && shooting(u,o);
   if (isBow) {
@@ -3157,7 +3219,7 @@ function strike(b: Battle, u: Unit, o: Unit) {
     u.run = 0;
     u.chargeCalled = false;
     u.charged = true;
-    if (UNITS[o.kind].antiCharge || (o.hBraceUntil ?? 0) > b.t || (o.side === 'ally' && !UNITS[o.kind].ranged && aura(b, o, 'spearLine', 6))) {
+    if (chargeBraced(b,o,u)) {
       const pikes = o.side === 'ally' && rel(b, 'whitePikes'); // 백십자 장창 묶음
       u.stun = BATTLE.chargeStun + (o.side === 'ally' && aura(b, o, 'spearLine', 6) ? 1 : 0) + (pikes ? 1 : 0); // 창 대열: held a moment longer
       b.events.push({ type: 'counter', id: u.id, word: '저지!' });
@@ -3188,7 +3250,7 @@ function strike(b: Battle, u: Unit, o: Unit) {
     return;
   }
   // 곡도: a blow on a foe's side or back, while it faces someone else
-  if (!shoot && st.flank && Math.cos(Math.atan2(u.x - o.x, u.z - o.z) - o.facing) < FOE_KIT.flankArc) { dmg *= st.flank; b.events.push({ type: 'counter', id: o.id, word: '측면!' }); }
+  if (!shoot && st.flank && attackArc(o,u)!=='front') { dmg *= st.flank; b.events.push({ type: 'counter', id: o.id, word: '측면!' }); }
   // 일제사격: crossbows in a body loose together
   if (shoot && st.drill && b.units.filter((x) => x.side === u.side && alive(x) && UNITS[x.kind].drill && d2(x, u) <= FOE_KIT.drillReach).length >= FOE_KIT.drillCount) dmg *= st.drill;
   hurt(b, o, dmg, u, shoot);
@@ -3532,9 +3594,32 @@ export function pikeRankSupported(b: Battle, u: Unit, foe: Unit) {
   if (Math.cos(Math.atan2(foe.x-u.x,foe.z-u.z)-u.facing) < .35) return false;
   return b.units.filter(a=>a!==u && a.side===u.side && alive(a) && a.rising<=0 && a.stun<=0 && UNITS[a.kind].pikeRank && d2(a,u)<=1.8 && Math.cos(a.facing-u.facing)>.3).length>=2;
 }
+/** Direction is evaluated from the defender's actual facing, not the attacker's.
+ * At overlapping positions there is no meaningful angle: treat it as frontal. */
+export function attackArc(defender: Pick<Unit,'x'|'z'|'facing'>, attacker: {x:number;z:number}): 'front'|'side'|'rear' {
+  const dx=attacker.x-defender.x,dz=attacker.z-defender.z;
+  if (Math.hypot(dx,dz)<.05) return 'front';
+  const dot=Math.cos(Math.atan2(dx,dz)-defender.facing);
+  return dot>=.5?'front':dot<=-.5?'rear':'side';
+}
+const directionalGuard = (arc: ReturnType<typeof attackArc>, multiplier: number) =>
+  1-(1-multiplier)*(arc==='front'?1:arc==='side'?.5:0);
+const chargeBraced = (b:Battle, defender:Unit, attacker:Unit) =>
+  spearman(b,defender) && attackArc(defender,attacker)==='front';
+
 /** Damage o. `plain`: burning, or a share taken for someone else: nothing pushes back, blocks or answers it. */
 export function hurt(b: Battle, o: Unit, dmg: number, by: Unit, ranged: boolean, plain = false) {
   const ot = UNITS[o.kind], bt = UNITS[by.kind];
+  const arc = plain || o.side===by.side ? 'front' : attackArc(o,by);
+  // Keep specialised flank bonuses as the strongest effect, not a second multiplier.
+  // Ranged weapons gain directional shield bypass, not extra base damage.
+  if (!plain && !ranged && o.side!==by.side && !by.gen && !bt.flank && by.hk!=='kasim' && arc!=='front') {
+    dmg *= arc==='rear'?1.2:1.1;
+    if ((o.lastArcNotice ?? -Infinity)+1.2 <= b.t) {
+      o.lastArcNotice=b.t;
+      b.events.push({type:'counter',id:o.id,word:arc==='rear'?'후방!':'측면!'});
+    }
+  }
   if (b.realm === 'west' || b.realm === 'white' || b.realm === 'lion') {
     if (o.side !== by.side && ((b.realm !== 'white' && b.realm !== 'lion') || !ranged)) {
       if (o.side === 'enemy' && o.band !== undefined) breakBand(b, o.band);
@@ -3552,11 +3637,9 @@ export function hurt(b: Battle, o: Unit, dmg: number, by: Unit, ranged: boolean,
   }
   const pierce = has(by, 'bodkin') || by.bare ? 1 : Math.max(Math.min(1, ((!ranged ? bt.meleePierce ?? bt.pierce : bt.pierce) ?? 0) + (by.gearPierce ?? 0)), has(by, 'armorSplit') ? 0.4 : 0, !ranged && soldier(by) && rel(b, 'hammer') ? 0.25 : 0);
   // 방패 밀집: wall-bearers shoulder to shoulder are the harder to get through
-  const crownWall = o.kind==='crownShield'||o.kind==='crownHeavy'||o.kind==='crownGuard';
-  const frontal = Math.cos(Math.atan2(by.x-o.x,by.z-o.z)-o.facing)>.25;
-  const locked = ot.wall && (!crownWall||frontal) ? Math.min(FOE_KIT.wallMax, b.units.filter((w) => w !== o && w.side === o.side && UNITS[w.kind].wall && alive(w) && d2(w, o) <= FOE_KIT.wallReach).length) : 0;
+  const locked = ot.wall && arc !== 'rear' ? (arc==='side'?.5:1)* Math.min(FOE_KIT.wallMax, b.units.filter((w) => w !== o && w.side === o.side && UNITS[w.kind].wall && alive(w) && d2(w, o) <= FOE_KIT.wallReach).length) : 0;
   if (!plain) dmg = Math.max(dmg * BATTLE.defFloor, dmg - (defOf(o) + locked) * (1 - pierce)); // 방어력: off every blow, a small one most of all
-  if (ranged && !has(by, 'bodkin')) dmg *= (ot.shield ?? 1) * (o.gearShield ?? 1);
+  if (ranged && !has(by, 'bodkin')) dmg *= directionalGuard(arc,(ot.shield ?? 1) * (o.gearShield ?? 1));
   if (ranged) o.grudge = by;
   if (ranged && o.tile.tree && by.hk !== 'kai') dmg *= BATTLE.treeCover;
   if (ranged && o.tile.rampart && (b.clash || b.island.street)) dmg *= CLASH.wallCover; // 공성: the parapet takes most of what is shot up at the wall
@@ -3575,10 +3658,10 @@ export function hurt(b: Battle, o: Unit, dmg: number, by: Unit, ranged: boolean,
     dmg *= k;
     if (k > 1 && by.side === 'ally') b.events.push({ type: 'counter', id: o.id, word: '방패 깨기' });
   }
-  if (ranged && has(o, 'pavise')) dmg *= 0.4;
+  if (ranged && has(o, 'pavise')) dmg *= directionalGuard(arc,.4);
   if (ranged && o.side === 'ally' && aura(b, o, 'shieldDrill', 4)) dmg *= 1 - perHead(b, o.side, SHIELDED, 0.15);
   if (!ranged && has(o, 'spearWall')) dmg *= 0.8;
-  if (!ranged && ot.guard) dmg *= ot.guard; // 방패 막기: the shield takes melee blows too
+  if (!ranged && ot.guard) dmg *= directionalGuard(arc,ot.guard); // 방패 막기: the shield takes melee blows too
   if ((o.standUntil ?? 0) > b.t) dmg = 0; // 최후의 저항: nothing gets through
   if (has(o, 'guardian') || has(o, 'unyielding')) dmg *= has(o, 'guardian') ? 1.1 : 1.15; // the price of guarding others, of fighting on
   if ((o.braceUntil ?? 0) > b.t) dmg *= 0.5;
