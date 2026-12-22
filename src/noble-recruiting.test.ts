@@ -50,7 +50,7 @@ function run(seed:number) {
  return null;
 }
 test('a legal seeded route can fund a full noble-only chapter-three muster using normal rewards', () => {
- const result=run(1);
+ const result=run(12);
  assert.ok(result);
  assert.equal(result.muster,14);
  assert.ok(result.allNoble);

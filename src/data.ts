@@ -988,8 +988,8 @@ export const HIRE = {
   tierShare: { 1: [0.85, 0.15, 0], 2: [0.45, 0.45, 0.1] } as Record<number, number[]>, // a common cell's 1·2·3티어 share by chapter: 1장 mostly recruits, 2장 recruits and 2티어 alike, a 3티어 now and then
   veteranExtra: 40, // a 2티어 costs this much more
   eliteExtra: 90, // a 3티어 costs this much more than a recruit
-  nobleMin: 1, nobleMax: 5, // 2장: the local ruling house's retainers, in a row of their own
-  nobleCount: [0.55, 0.28, 0.12, 0.04, 0.01], // rare large retinues
+  nobleMin: 0, nobleMax: 5, // 2장: the local ruling house's retainers, in a row of their own
+  nobleCount: [0.35, 0.42, 0.13, 0.05, 0.04, 0.01], // zero is common, rare large retinues still possible
   foreignNobleChance: 0.075, // one additional retainer from another house
   nobleUp: 0.12, // a house's cell holds a 3티어 rarely
   nobleExtra: 100, // on top of a 2티어's price: about three times a recruit
