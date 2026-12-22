@@ -1339,6 +1339,15 @@ diffuseColor *= texture2D(map, wuv);
     }
     if (!this.aiming) this.markerT -= real;
     this.marker.visible = this.markerT > 0;
+    if (this.markerNote && this.notePos) { // the ground's word over the spot just ordered: stays a little longer than the ring
+      const show = this.markerT > -0.9 && !!this.b;
+      this.markerNote.hidden = !show;
+      if (show) {
+        const p = new THREE.Vector3(this.notePos.x, groundAt(this.b!.island, this.notePos.x, this.notePos.z) + 0.9, this.notePos.z).project(this.camera);
+        this.markerNote.style.transform = `translate(${((p.x + 1) / 2) * this.canvas.clientWidth}px, ${((1 - p.y) / 2) * this.canvas.clientHeight}px) translate(-50%, -100%)`;
+        this.markerNote.style.opacity = String(Math.min(1, (this.markerT + 0.9) * 2));
+      }
+    }
     if (this.markerOn && this.marker.visible) this.marker.position.set(this.markerOn.x, groundAt(this.b!.island, this.markerOn.x, this.markerOn.z) + 0.06, this.markerOn.z);
     (this.marker.material as THREE.MeshBasicMaterial).opacity = Math.min(1, this.markerT * 1.5);
     this.marker.scale.setScalar(1 + Math.max(0, this.markerT - 0.6) * 2.5); // a small ring that tightens onto the spot
@@ -2284,7 +2293,11 @@ diffuseColor *= texture2D(map, wuv);
   }
 
   /** A small ring where a move was ordered: orange for 어택 땅, white for a plain move, red and riding on the foe for an attack. */
-  showMarker(x: number, z: number, foe?: Unit, force = false) {
+  private markerNote: HTMLElement | null = null;
+  private notePos: { x: number; z: number } | null = null;
+  showMarker(x: number, z: number, foe?: Unit, force = false, note = '') {
+    if (!this.markerNote) { this.markerNote = document.createElement('div'); this.markerNote.className = 'marker-note'; this.overlay.append(this.markerNote); }
+    this.markerNote.textContent = note; this.notePos = note ? { x, z } : null; this.markerNote.hidden = !note;
     this.markerOn = foe ?? null;
     (this.marker.material as THREE.MeshBasicMaterial).color.set(foe ? '#ff5a4a' : force ? '#ffffff' : '#ffa53a');
     this.marker.position.set(x, groundAt(this.b!.island, x, z) + 0.06, z);

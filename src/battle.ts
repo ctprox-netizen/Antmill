@@ -3008,6 +3008,11 @@ const TREES = new WeakMap<Island, { x: number; z: number }[]>();
 /** Trees never change mid-battle; a test that moves them forgets the list. */
 export const forgetTrees = (isl: Island) => TREES.delete(isl);
 export const treesOf = (isl: Island) => { let t = TREES.get(isl); if (!t) TREES.set(isl, t = [...isl.tiles.values()].filter((x) => x.tree).map(propAt)); return t; };
+/** What the ground gives at a spot: its level, a tree close by, mud (the HUD's terrain marks and the order note). */
+export function terrainAt(b: Battle, x: number, z: number) {
+  const t = tileAt(b, x, z);
+  return { high: t?.h ?? 0, tree: nearTree(b, x, z), mud: !!t?.mud };
+}
 /** 나무 곁: close beside a tree's trunk (its own tile or the next), not merely inside a tile that has one somewhere. */
 export function nearTree(b: Battle, x: number, z: number) {
   const t = tileAt(b, x, z);
@@ -3652,7 +3657,8 @@ function strike(b: Battle, u: Unit, o: Unit) {
   b.events.push(shotEvent ?? { type: 'attack', id: u.id, target: o.id, ...(mountedImpact ? {charge: true} : {}) });
   if (shoot && u.ammo !== undefined) u.ammo = Math.max(0, u.ammo - 1);
   if (shoot && u.arrows !== undefined) u.arrows = Math.max(0, u.arrows - 1); // 화살통: one draw, one arrow (a double draw too)
-  let dmg = (u.power * blow.dmg * (u.hb?.dmg ?? 1) + (u.gearDmgFlat ?? 0)) * (1 + Math.max(0, u.tile.h - o.tile.h) * BATTLE.heightDmg * (shoot && u.highShot ? 2 : 1)) * might(b, u, shoot);
+  let dmg = (u.power * blow.dmg * (u.hb?.dmg ?? 1) + (u.gearDmgFlat ?? 0)) * (1 + Math.max(0, u.tile.h - o.tile.h) * BATTLE.heightDmg * (shoot && u.highShot ? 2 : 1)) * might(b, u, shoot)
+    * (shoot ? 1 : Math.max(BATTLE.uphillMin, 1 - Math.max(0, o.tile.h - u.tile.h) * BATTLE.uphillMelee)); // 오르막 근접: striking up a slope is harder
   if (!shoot && has(u, 'longHaft') && u.lastHit !== o.id) dmg *= 2;
   if (!shoot && u.form === 'wedge' && u.lastHit !== o.id) dmg *= FORM.wedgeHit; // 돌파: the wedge's first blow on each foe
   u.lastHit = o.id;

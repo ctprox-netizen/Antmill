@@ -2061,3 +2061,16 @@ test('each realm comes on its own way: desert volley, steppe screen, royal knigh
     assert.ok(hit, realm + ' tactic used');
   }
 });
+
+test('오르막 근접: 높은 곳의 적을 아래에서 치면 약해지고, 위에서 치면 세진다', () => {
+  const army = newArmy(1, ['spearman'], 5);
+  const b = startBattle(makeIsland(5, 'plain'), army, 5); quiet(b);
+  const me = b.units.find((u) => u.side === 'ally')!;
+  const axe = { ...me, id: 990, side: 'enemy', kind: 'raider', hero: false, hp: 500, maxHp: 500, power: 1, cd: 0, stun: 0, fallen: false } as Unit;
+  axe.x = me.x + 0.9; b.units.push(axe);
+  me.facing = Math.atan2(axe.x - me.x, axe.z - me.z); me.hp = me.maxHp = 9999; me.cd = 99;
+  const blow = (mine: number, its: number) => { me.tile = { ...me.tile, h: mine }; axe.tile = { ...me.tile, h: its }; const h = me.hp; axe.cd = 0; (b as any).rand = () => 0; strikeFor(b, axe, me); return h - me.hp; };
+  const flat = blow(0, 0), up = blow(1, 0), down = blow(0, 1);
+  assert.ok(up < flat * 0.95 && up > flat * 0.8, `uphill ${flat} → ${up}`);
+  assert.ok(down > flat * 1.1, `downhill ${flat} → ${down}`);
+});

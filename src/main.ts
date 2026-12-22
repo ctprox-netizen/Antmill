@@ -28,7 +28,7 @@ import { skillsOf, skillValue, SKILL_INFO, SKILL_LIST, SKILL_RANGE, type SkillKe
 import { soldierMods, shownTraits } from './traits.ts';
 import { TRAIT, TRAITS, WOUNDS, type TraitId, type WoundId } from './data.ts';
 import { routePeoples, choices, commit, finished, go, unchoose, developerJump, drawRealm, hostStage, isCombatPlace, realmOf, routeStage, type Place, type HireSlot } from './route.ts';
-import { rollTactics, attack, callPrisoners, forceWin, selfSteered, clearQueue, queueOrder, lineOrder, goalState, modeState, cartProgress, escortWaveAt, holdGround, matchPace, stop, hostFor, hasSwordSwap, type Host, order, readyStats, result, setFormation, startBattle, startSkirmish, step, type Battle, type Unit } from './battle.ts';
+import { rollTactics, attack, terrainAt, callPrisoners, forceWin, selfSteered, clearQueue, queueOrder, lineOrder, goalState, modeState, cartProgress, escortWaveAt, holdGround, matchPace, stop, hostFor, hasSwordSwap, type Host, order, readyStats, result, setFormation, startBattle, startSkirmish, step, type Battle, type Unit } from './battle.ts';
 /** The title skirmish: how much more the dead host is worth than the band, for about even odds (found by simulation). */
 const SKIRMISH_EDGE = 1.2; // the tree's T3–T4 kinds carry more than their health and blows show (armour, volleys, charges), so a little less of them
 import { Preview, View, kindColor, loadAssets, portrait, woundSpot, terrainPortrait, type PreviewMotion } from './view.ts';
@@ -3285,7 +3285,7 @@ function renderCards() {
     const c = el('button', { className: 'uc', onclick: () => select(cardUnits(g).filter((u) => !u.fallen).map((u) => u.id)) },
       el('img', { src: portrait(kind, 0, 2.4, look), alt: '' }), el('span', { className: name.length > 4 ? 'nm long' : 'nm' }, name), el('span', { className: 'hp' }, el('i')));
     if (lv) c.append(el('span', { className: 'lv' }, String(lv)));
-    else c.append(el('span', { className: 'n' }), el('span', { className: 'fm' }));
+    else c.append(el('span', { className: 'n' }), el('span', { className: 'fm' }), el('span', { className: 'tr' }));
     c.dataset.g = g;
     return c;
   };
@@ -3436,6 +3436,16 @@ function updateHud() {
     c.querySelector<HTMLElement>('.hp i')!.style.width = `${(us.reduce((n, u) => n + (u.fallen ? 0 : u.hp), 0) / us.reduce((n, u) => n + u.maxHp, 0)) * 100}%`;
     const n = c.querySelector('.n');
     if (n) n.textContent = String(up.length);
+    const tr = c.querySelector<HTMLElement>('.tr');
+    if (tr) { // 지형 표시: the ground half the squad or more stands on
+      const ts = up.map((u) => terrainAt(b, u.x, u.z)), half = (f: (t: ReturnType<typeof terrainAt>) => boolean) => ts.length > 0 && ts.filter(f).length * 2 >= ts.length;
+      const marks = [half((t) => t.high > 0) ? '▲' : '', half((t) => t.tree) ? '♣' : '', half((t) => t.mud) ? '≈' : ''].join('');
+      if (tr.dataset.m !== marks) {
+        tr.dataset.m = marks;
+        tr.replaceChildren(...[...marks].map((m) => el('i', { className: m === '▲' ? 'hi' : m === '♣' ? 'wood' : 'mud' }, m)));
+        c.title = [marks.includes('▲') ? '고지: 아래 적에게 피해 증가, 사수 사거리 증가' : '', marks.includes('♣') ? '나무 곁: 화살 피해 감소' : '', marks.includes('≈') ? '진흙: 이동 느림' : ''].filter(Boolean).join(' · ');
+      }
+    }
     const sk = c.querySelector<HTMLElement>('.sk'), hu = us[0];
     if (sk && hu) { // 자동 기술: fills as it comes ready again
       const cd = heroDef(hu.armyId)?.skill.cooldown ?? 1, left = Math.max(0, (hu.hReady ?? 0) - b.t);
@@ -4297,7 +4307,7 @@ function command(x: number, y: number, mode?: Aim, later = false) {
       const hit = view.pick(x, y);
       if (!hit) return false;
       queueOrder(battle, ids, { kind: mode === 'attack' ? 'amove' : mode === 'patrol' ? 'patrol' : 'move', at: hit, pace: paceOn });
-      view.showMarker(hit.x, hit.z, undefined, mode !== 'attack' && mode !== 'patrol');
+      view.showMarker(hit.x, hit.z, undefined, mode !== 'attack' && mode !== 'patrol', terrainNote(hit.x, hit.z));
     }
     lastGround.t = -1e9;
     ripple(x, y, foe ? 'foe' : 'later');
@@ -4313,12 +4323,20 @@ function command(x: number, y: number, mode?: Aim, later = false) {
     lastGround = fight || mode ? { x, y, t: -1e9 } : { x, y, t: now };
     matchPace(battle, [...view.selected], paceOn);
     order(battle, [...view.selected], hit, false, fight, mode === 'patrol');
-    view.showMarker(hit.x, hit.z, undefined, !fight);
+    view.showMarker(hit.x, hit.z, undefined, !fight, terrainNote(hit.x, hit.z));
     view.showOrderPath();
   }
   coachSaw.ordered = true;
   ripple(x, y, foe ? 'foe' : '');
   return true;
+}
+/** 지형 한마디: what the ground at an ordered spot gives, shown over the marker (empty on plain ground). */
+function terrainNote(x: number, z: number) {
+  const t = terrainAt(battle, x, z), out: string[] = [];
+  if (t.high > 0) out.push(`▲ 고지 ${t.high}단 · 아래로 피해 +${Math.round(t.high * BATTLE.heightDmg * 100)}%`);
+  if (t.tree) out.push(`♣ 나무 곁 · 화살 피해 -${Math.round((1 - BATTLE.treeCover) * 100)}%`);
+  if (t.mud) out.push('≈ 진흙 · 이동 느림');
+  return out.join('  ');
 }
 /** 선 대형: the line's two ends on the ground; the chosen allies spread along it, facing away from it toward the foe. */
 function lineCommand(x0: number, y0: number, x1: number, y1: number, later = false) {
@@ -4329,7 +4347,7 @@ function lineCommand(x0: number, y0: number, x1: number, y1: number, later = fal
   matchPace(battle, [...view.selected], paceOn);
   lineOrder(battle, [...view.selected], a, c);
   view.showOrderPath();
-  view.showMarker((a.x + c.x) / 2, (a.z + c.z) / 2, undefined, true);
+  view.showMarker((a.x + c.x) / 2, (a.z + c.z) / 2, undefined, true, terrainNote((a.x + c.x) / 2, (a.z + c.z) / 2));
   coachSaw.ordered = true;
   ripple(x0, y0, ''); ripple(x1, y1, '');
   return true;
