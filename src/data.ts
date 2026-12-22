@@ -139,7 +139,7 @@ export const UNITS: Record<UnitKind, UnitStats> = {
   crossbow: { name: '해안 석궁병', pierce: 0.5, tier: 2, origin: 'coast', hp: 42, dmg: 13, cooldown: 2.7, range: 8, speed: 2.0, ranged: true, acc: 90, eva: 5, note: '한 방이 강함. 관통 50%' },
   arbalest: { name: '해안 중석궁병', pierce: 0.7, tier: 3, origin: 'coast', hp: 46, dmg: 20, cooldown: 3.3, range: 10, speed: 1.9, ranged: true, def: 1, acc: 95, note: '최장 사거리, 관통 70%. 장전 느림' },
   lancer: { name: '해안 창기병', tier: 3, origin: 'coast', mounted: true, charge: true, hp: 112, dmg: 13, cooldown: 1.4, range: MELEE + 0.3, speed: 4.0, def: 3, eva: 10, note: '평지 2.5칸 도움닫기 후 돌격 3배. 직접 이동으로 재돌격. 창병에 막힘' },
-  knight: { name: '해안 중기병', tier: 4, origin: 'coast', mounted: true, charge: true, hp: 200, dmg: 19, cooldown: 1.4, range: MELEE + 0.3, speed: 3.6, def: 7, note: '높은 방어. 평지 2.5칸 도움닫기 후 돌격 3배. 직접 이동으로 재돌격' },
+  knight: { name: '해안 중기병', tier: 4, origin: 'coast', mounted: true, charge: true, hp: 165, dmg: 17, cooldown: 1.4, range: MELEE + 0.3, speed: 3.6, def: 6, note: '높은 방어. 평지 2.5칸 도움닫기 후 돌격 3배. 직접 이동으로 재돌격' },
   repeater: { name: '해안 연노병', tier: 3, origin: 'coast', hp: 55, dmg: 9, cooldown: 0.95, range: 7, speed: 2.1, ranged: true, acc: 78, eva: 5, note: '연사. 방어력 없는 적에 강함' },
   paviseGuard: { name: '해안 방패 석궁병', tier: 3, origin: 'coast', hp: 82, dmg: 14, cooldown: 2.4, range: 7.5, speed: 1.55, ranged: true, shield: 0.45, def: 3, acc: 86, note: '큰 방패로 화살 피해 감소. 느리지만 잘 버팀' },
   // 산악 부족: 도끼와 갑옷. 두 갈래가 길게 이어진다
@@ -455,6 +455,12 @@ export const BATTLE = {
   slopeSlow: 0.5, // riders on a ramp move this much slower
   chargeStun: 1.5, // ...unless it runs into a spearman
   spearVsChargeMul: 2,
+  horseTurnRadius: 1.4, // 선회: the tightest circle a horse turns at full speed (a slower horse turns tighter)
+  horseMinTurn: 0.9, // radians a second it can always turn, even at a walk: still an arc, never a spin on the spot
+  horseMinPace: 0.35, // the share of its speed it slows to for a turn of a right angle or more
+  horseAccel: 0.9, horseBrake: 2.2, // how fast it picks up pace again, and reins in
+  horseSettle: 0.5, // within this of where it is going it may simply step there (no circling round the very spot)
+  arcNoticeEach: 8, arcNoticeGap: 1.5, // 측면!/후방!: once per foe in this many seconds, and no two calls closer than this on the whole field
   braceShove: 1.8, // how far a stopped rider is thrown back off the spear
   braceCooldown: 3, // seconds before the same spear can stop another charge: one spearman no longer holds off a whole troop of horse
   heightRange: 2, // extra range per level a shooter stands above its target
@@ -950,7 +956,7 @@ export const ROUTE = {
   villageShare: 0.08,
   villageWares: 2, // gear a village's stall sells
   villageStock: 4, // recruits a village can spare; a village is a meaningful recovery stop
-  campShare: 0.18, eventShare: 0.18, // more recovery and story stops offset two fewer route stages
+  campShare: 0.18, eventShare: 0.26, // more recovery and story stops offset two fewer route stages
   eliteCrowd: 0.85, // an elite island: one tier higher, and this many of the dead (its difficulty is tuned by number)
   bossCrowd: 0.8, // fewer escorts: the general, not a wall of lesser dead, is the climax
 };
@@ -1034,6 +1040,8 @@ export const GOAL = {
   huntAt: 0.75, // where a hunted shaman waits, of the way from the camp to its grave (1: at the grave)
   huntSilence: true, // a hunted shaman down: its grave sends no more of the dead
   shrineHp: 600, // the chapel's health on the first island, a little more further in
+  shrineToward: 0.35, // 봉화·예배당: how far from the camp toward the graves it stands (was halfway)
+  shrineGraveGap: 7, // and never closer than this to any grave the enemy climbs out of
   shrineReach: 1.5, // how close the dead must come to strike the chapel
   shrineRadius: 0.62, // the chapel's walls: bodies go round it, never through
   shrineGuard: 2.2, // the dead turn on an ally this close instead of the chapel
@@ -1046,7 +1054,7 @@ export type BattleMode = 'breach' | 'height' | 'ring' | 'escort';
 /** 적 전술: how often the foe fights with a plan, and how hard each plan bites. */
 export const TACTICS = {
   from: 4, twoFrom: 7, none: 0.35, two: 0.2, // from which island; from which two at once; chance of none; chance of a second
-  pincerGap: 3, // 협공: seconds between the two waves of a pair
+  pincerGap: 8, // 협공: seconds between the two waves of a pair (3 let a second full wave land before the first was even met)
   cleaveShare: 0.3, cleaveReach: 1.1, cleaveMax: 3, cleaveDmg: 0.6, // 휩쓸기: share of a wave's fighters, how far beside the target, how many, how hard
   raidShare: 0.25, raidSpeed: 1.25, // 기습: share of a wave's fighters, how much faster they run
 };

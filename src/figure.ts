@@ -1787,9 +1787,38 @@ export class Figure {
     }
   }
   /** 부상: went into the fight hurt — a white bandage round the head (the forehead, under any helmet's brim). */
-  bandage() {
+  /** Bandage the wounded place; returns the cloth, so a picture can find where it sits. */
+  bandage(where: 'head' | 'body' | 'armL' | 'armR' | 'legL' | 'legR' = 'head'): THREE.Object3D | null {
     const mat = new THREE.MeshLambertMaterial({ color: '#f2efe6', flatShading: true });
     this.ownedMaterials.add(mat);
+    // an arm or a leg: wound round the limb itself, a little above its middle; a limb with no mesh of its own falls back to the head
+    const limb = where === 'armL' ? this.armL : where === 'armR' ? this.armR : where === 'legL' ? (this.legsAt[1] ?? this.legsAt[0])?.leg : where === 'legR' ? this.legsAt[0]?.leg : where === 'body' ? this.body : null;
+    let first: THREE.Object3D | null = null;
+    if (limb) {
+      this.root.updateMatrixWorld(true);
+      // the limb's own flesh only: its direct meshes, not the shield, weapon or (for the body) the arms and head hung on it
+      const box = new THREE.Box3();
+      for (const ch of limb.children) if ((ch as THREE.Mesh).isMesh && !(ch as THREE.Mesh).userData.weapon) box.expandByObject(ch);
+      if (!box.isEmpty()) {
+        const size = box.getSize(new THREE.Vector3()), c = box.getCenter(new THREE.Vector3());
+        const body = where === 'body';
+        const at = limb.worldToLocal(new THREE.Vector3(c.x, box.min.y + size.y * (body ? 0.45 : where.startsWith('arm') ? 0.55 : 0.6), c.z));
+        const wr = limb.getWorldScale(new THREE.Vector3()).x || 1;
+        // sized off the torso, so a sleeve holding a shield or a thin leg still gets a band that shows
+        const torso = new THREE.Box3();
+        for (const ch of this.body.children) if ((ch as THREE.Mesh).isMesh) torso.expandByObject(ch);
+        const tw = torso.isEmpty() ? Math.max(size.x, size.z) : Math.max(torso.getSize(new THREE.Vector3()).x, torso.getSize(new THREE.Vector3()).z);
+        const r = tw * (body ? 0.3 : 0.12) / wr;
+        for (const [dy, tilt] of [[0, 0.18], [r * (body ? 0.4 : 0.9), -0.12]] as const) { // two turns of cloth, crossed a little
+          const band = new THREE.Mesh(new THREE.TorusGeometry(r, r * (body ? 0.16 : 0.34), 5, 12).rotateX(Math.PI / 2), mat);
+          band.position.set(at.x, at.y + dy, at.z); band.rotation.z = tilt;
+          limb.add(band);
+          this.ownedGeometry.add(band.geometry);
+          first ??= band;
+        }
+        return first;
+      }
+    }
     if (this.head && this.headGeo) {
       this.headGeo.computeBoundingBox();
       const box = this.headGeo.boundingBox!, size = box.getSize(new THREE.Vector3()), mid = box.getCenter(new THREE.Vector3());
@@ -1799,11 +1828,13 @@ export class Figure {
       band.position.set(mid.x, box.min.y + size.y * 0.46, mid.z); band.rotation.set(0.12, 0, 0.2); // slanted, as a bandage is wound
       this.head.add(band);
       this.ownedGeometry.add(band.geometry);
+      return band;
     } else { // a figure built in parts: its head sits at 0.92 on the body, radius about 0.21
       const band = new THREE.Mesh(new THREE.TorusGeometry(0.215, 0.035, 5, 14).rotateX(Math.PI / 2), mat);
       band.position.set(0, this.head ? -0.02 : 0.9, 0); band.rotation.set(0.15, 0, 0.32);
       (this.head ?? this.body).add(band);
       this.ownedGeometry.add(band.geometry);
+      return band;
     }
   }
 

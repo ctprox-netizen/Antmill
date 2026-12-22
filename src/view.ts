@@ -2,7 +2,7 @@
 import * as THREE from 'three';
 import { GLTFLoader, type GLTF } from 'three/addons/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
-import { BATTLE, CLASH, STREET, DIRECT_FIRE, CROSSBOW_SHOTS, GENERAL, bossKit, GOAL, MODE, PERKS, RAID, REALMS, UNITS, type Realm, type UnitKind } from './data.ts';
+import { type WoundId, BATTLE, CLASH, STREET, DIRECT_FIRE, CROSSBOW_SHOTS, GENERAL, bossKit, GOAL, MODE, PERKS, RAID, REALMS, UNITS, type Realm, type UnitKind } from './data.ts';
 import { Figure, setUnitModel } from './figure.ts';
 import { Flora, swaying } from './flora.ts';
 import { buildDecor, piece } from './decor.ts';
@@ -730,7 +730,7 @@ diffuseColor *= texture2D(map, wuv);
   private makeUnit(u: Unit): UnitView {
     const fig = new Figure(u.kind, u.tier, u.look);
     fig.setAttackPace(UNITS[u.kind].cooldown); // the blow fills the time between blows
-    if (u.wounded) fig.bandage();
+    if (u.wounded) fig.bandage(u.woundAt ?? 'head'); // where the wound is (a hero's: the head)
     const root = fig.root;
     // Heroes use the older procedural figures while regular troops use normalized GLB models.
     // Bring hero silhouettes down to the same footing scale, while keeping a slightly larger base ring.
@@ -3503,8 +3503,10 @@ export function terrainPortrait(island: Island): string {
   return url;
 }
 
-export function portrait(kind: UnitKind, tier = 0, scale = 2.4, look = 0, px = 128): string {
-  const id = `${kind}${tier}${scale}${look ? `L${look}` : ''}${px === 128 ? '' : `@${px}`}`;
+/** Where a wounded portrait's bandage sits in its picture, 0..1 from the top left. */
+export const woundSpot = new Map<string, { x: number; y: number }>();
+export function portrait(kind: UnitKind, tier = 0, scale = 2.4, look = 0, px = 128, wound?: WoundId): string {
+  const id = `${kind}${tier}${scale}${look ? `L${look}` : ''}${px === 128 ? '' : `@${px}`}${wound ? `W${wound}` : ''}`;
   const hit = stills.get(id);
   if (hit) return hit;
   const still = stillRenderer();
@@ -3513,6 +3515,7 @@ export function portrait(kind: UnitKind, tier = 0, scale = 2.4, look = 0, px = 1
   f.root.scale.setScalar(scale);
   f.root.rotation.y = 0.5;
   f.update(0, false);
+  const cloth = wound ? f.bandage(wound) : null;
   still.scene.add(f.root);
   // The model is already scaled in world space. Do not multiply its bounds by a second
   // reference scale: that pushed compact portraits much too far from the camera.
@@ -3528,10 +3531,13 @@ export function portrait(kind: UnitKind, tier = 0, scale = 2.4, look = 0, px = 1
     still.cam.lookAt(c); still.cam.updateProjectionMatrix();
   }
   still.r.render(still.scene, still.cam);
+  let spot: { x: number; y: number } | null = null;
+  if (cloth) { f.root.updateMatrixWorld(true); const p = cloth.getWorldPosition(new THREE.Vector3()).project(still.cam); spot = { x: (p.x + 1) / 2, y: (1 - p.y) / 2 }; }
   still.scene.remove(f.root);
   f.dispose();
   const url = still.r.domElement.toDataURL();
   stills.set(id, url);
+  if (spot) woundSpot.set(url, spot);
   return url;
 }
 const BIT = new THREE.BoxGeometry(1, 1, 1);

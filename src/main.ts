@@ -31,7 +31,7 @@ import { routePeoples, choices, commit, finished, go, unchoose, developerJump, d
 import { attack, callPrisoners, forceWin, selfSteered, clearQueue, queueOrder, lineOrder, goalState, modeState, cartProgress, escortWaveAt, holdGround, matchPace, stop, hostFor, hasSwordSwap, type Host, order, readyStats, result, setFormation, startBattle, startSkirmish, step, type Battle, type Unit } from './battle.ts';
 /** The title skirmish: how much more the dead host is worth than the band, for about even odds (found by simulation). */
 const SKIRMISH_EDGE = 1.2; // the tree's T3–T4 kinds carry more than their health and blows show (armour, volleys, charges), so a little less of them
-import { Preview, View, kindColor, loadAssets, portrait, terrainPortrait, type PreviewMotion } from './view.ts';
+import { Preview, View, kindColor, loadAssets, portrait, woundSpot, terrainPortrait, type PreviewMotion } from './view.ts';
 import { forget, load, noteRelic, save, seenRelics, noteEquipment, seenEquipment, perkEarned, earnPerk, spendPerk, type At } from './save.ts';
 import { Sound, type UiSound, type VolumeKey } from './sound.ts';
 import { HIT_GLOW } from './figure.ts';
@@ -150,17 +150,20 @@ let briefingTimer = 0;
 const SCREENS = ['title', 'settings', 'notes', 'share', 'test', 'codex', 'run-history', 'begin', 'map', 'village', 'setup', 'tree', 'hud', 'end'] as const;
 function show(id: (typeof SCREENS)[number]) {
   runScreen = id;
+  $('village').style.minHeight = ''; // set again only by a stop answering its own choice
+  $('village').classList.remove('kept-height');
   codexDetailClose?.();
   // Map unit details are anchored to a map model, so never carry them across screens.
   document.querySelectorAll('.map-unit-tooltip-wrap, .gear-pop').forEach((node) => node.remove());
   const fresh = id === 'hud' && $('hud').hidden; // a fight just starting (not a return from a pause)
-  for (const s of SCREENS) $(s).hidden = s !== id;
-  if (id === 'hud') tellTactics();
-  else { clearTimeout(briefingTimer); $('enemy-tactics').hidden = true; }
   // a stop on the road is told over the chart, not over the last field
   const overChart = (id === 'village' || id === 'begin') && !!army?.route;
+  const chartUp = overChart && !$('map').hidden && $('map').classList.contains('backdrop'); // already behind this stop: leave it be, so its glow does not restart on every hire
+  for (const s of SCREENS) if (!(chartUp && s === 'map')) $(s).hidden = s !== id;
+  if (id === 'hud') tellTactics();
+  else { clearTimeout(briefingTimer); $('enemy-tactics').hidden = true; }
   $('map').classList.toggle('backdrop', overChart);
-  if (overChart) { $('map').hidden = false; closePop(); drawMap(); }
+  if (overChart && !chartUp) { $('map').hidden = false; closePop(); drawMap(); }
   $('relic-tip').hidden = true;
   // the island's ribbon shows as the fight begins, then fades away like the chapter's on the chart
   if (fresh) { const isle = $('isle'); isle.classList.remove('announce'); requestAnimationFrame(() => requestAnimationFrame(() => isle.classList.add('announce'))); } // after the field's first heavy frames, so none of it is lost to them
@@ -388,7 +391,7 @@ $('continue').onclick = () => {
 type Hand = 'left' | 'right';
 const handOf = (): Hand => { try { return localStorage.getItem('isles-hand') === 'right' ? 'right' : 'left'; } catch { return 'left'; } };
 document.documentElement.dataset.hand = handOf();
-document.documentElement.dataset.minimap = (() => { try { return localStorage.getItem('isles-minimap') === 'right' ? 'right' : 'left'; } catch { return 'left'; } })(); // 0.197: which corner the battle minimap sits in
+document.documentElement.dataset.minimap = (() => { try { return localStorage.getItem('isles-minimap') === 'left' ? 'left' : 'right'; } catch { return 'right'; } })(); // 0.197: which corner the battle minimap sits in
 // 소리: four sliders, kept between visits (the music's waits for music)
 for (const r of $('vol-pick').querySelectorAll<HTMLInputElement>('input[data-vol]')) {
   const k = r.dataset.vol as VolumeKey, out = r.nextElementSibling as HTMLOutputElement;
@@ -1558,7 +1561,17 @@ function gainStrip(rep: ReturnType<typeof settle>, fresh: Map<UnitKind, number>)
   for (const x of rep.named) card(face(x.kind), x.name ?? '', 'named', `이름 획득: ${UNITS[x.kind].name} → ${x.name}`);
   const who = (f: Face) => f.hero ? el('img', { src: portrait(f.kind, 0, 2.4, f.look), alt: '' }) : face(f.kind);
   for (const f of rep.faces?.dead ?? []) card(who(f), '전사', 'fallen', `전사: ${f.name}`, '✝');
-  for (const f of rep.faces?.injured ?? []) card(who(f), '부상', 'hurt', `부상: ${f.name}`, '✚');
+  for (const f of rep.faces?.injured ?? []) { // the bandaged picture; tapped, the wounded place glows on it
+    const src = portrait(f.kind, f.hero ? 0 : UNITS[f.kind].tier ?? 1, f.hero ? 2.4 : UNITS[f.kind].mounted ? 2.4 : 3.0, f.look ?? 0, 128, f.wound ?? 'head');
+    const pic = el('span', { className: 'gain-pic' }, el('img', { src, alt: '' }));
+    const spot = woundSpot.get(src);
+    if (spot) { const m = el('em', { className: 'wound-spot' }); m.style.left = `${spot.x * 100}%`; m.style.top = `${spot.y * 100}%`; pic.append(m); }
+    card(pic, f.wound ? WOUNDS[f.wound].name : '부상', 'hurt', `${f.name} · ${f.wound ? WOUNDS[f.wound].name : '부상'}`, '✚');
+  }
+  for (const f of rep.faces?.revealed ?? []) { // the trait found, written over the man's head
+    const t = TRAITS[f.trait!], pic = el('span', { className: 'gain-pic' }, face(f.kind), el('em', { className: `trait-pop ${traitClass(f.trait!)}` }, t.name));
+    card(pic, '기질 발견', 'revealed', `${f.name} · ${t.name}: ${t.note}`);
+  }
   for (const f of rep.faces?.recovered ?? []) card(who(f), '부상 회복', 'healed', `부상 회복: ${f.name}`, '♥');
   return cards.length ? [el('div', { className: 'gains' }, ...cards)] : [];
 }
@@ -2201,7 +2214,7 @@ function showVillage(v: Place) {
     // Keep the faction name independent of the foreign-hire marker.
     const head = el('div', { className: `hire-people origin-${origin}` + (isHouse(origin) ? ' origin-noble' : '') + (origin === v.origin ? ' home' : '') + (foreign ? ' hire-foreign' : '') },
       crest(origin),
-      el('b', {}, ORIGINS[origin].name),
+      el('b', {}, ORIGINS[origin].name.replace(/ 가문$/, '')), // on the board a house goes by its name alone (the crest says it is a house); the full name is in the tip
       ...(foreign ? [el('span', { className: 'hire-foreign-badge', title: '외지 귀족' }, '외지')] : []));
     hoverTip(head, () => [el('b', {}, ORIGINS[origin].name), el('p', {}, repLine(origin))]); // regard told on the mouse, not written on the board
     const cells = board[ri].map((slot, ci) => {
@@ -2238,14 +2251,14 @@ function showVillage(v: Place) {
 /** 여관, under the gear stall: the heroes staying in this village (none, one or two), each a fixed person; with the band full one must leave for another to join. */
 function heroTavern(v: Place): Node {
   const offer = heroOffer(army, v), cost = heroCostOf(army), cap = heroCapOf(army);
-  const list = el('div', { className: 'stall-list' });
+  const list = el('div', { className: 'stall-list inn-cards' });
   if (!offer.length) list.append(el('p', { className: 'stall-empty' }, '머무는 장수가 없다'));
   for (const id of offer) {
     const d = heroDef(id)!;
-    const ic = el('span', { className: 'equipment-icon hero-icon', ariaHidden: 'true' });
-    ic.style.backgroundImage = `url("${portrait(d.kind, 0, 2.4, heroLook(d.id))}"), radial-gradient(circle at 50% 40%, #5d4a32, #1d140b)`;
-    list.append(tipped(el('button', { type: 'button', className: 'stall-item hero-stay' + (army.gold < cost ? ' poor' : ''), onclick: () => { sfx.ui('item'); heroHireDialog(v, d); } },
-      ic, el('b', {}, d.name), el('small', {}, `${d.region ? '지역' : '공용'} · `, el('em', {}, String(cost)))),
+    // a tall card with the whole figure, two side by side, instead of a small round face in a row
+    const fig = el('img', { className: 'inn-fig', src: portrait(d.kind, 0, UNITS[d.kind].mounted ? 2.4 : 3.3, heroLook(d.id), 256), alt: '' });
+    list.append(tipped(el('button', { type: 'button', className: 'inn-card hero-stay' + (army.gold < cost ? ' poor' : ''), onclick: () => { sfx.ui('item'); heroHireDialog(v, d); } },
+      fig, el('span', { className: 'inn-name' }, el('b', {}, d.name), el('small', {}, `${d.region ? '지역' : '공용'} · `, el('em', {}, String(cost))))),
       () => [el('b', {}, `${d.name} · ${d.weapon}`), el('p', {}, d.short), ...heroTraits(d)]));
   }
   return el('aside', { className: 'stall inn' }, el('h3', {}, '여관', el('small', {}, ` 장수 ${army.heroes.length}/${cap}`)), list);
@@ -2330,12 +2343,18 @@ function tapHire(v: Place, row: number, col: number) {
   if (block) { sfx.ui('error'); hireArmed = ''; showVillage(v); return toast(`${u.name} · ${block}`); }
   if (hireArmed !== key || hireArmedAt !== v) { sfx.ui('item'); hireArmed = key; hireArmedAt = v; showVillage(v); return; }
   hireArmed = '';
-  if (hireSlot(army, v, row, col)) { sfx.ui('ok'); keep('here'); showVillage(v); toast(`${u.name} 고용 · ${slot.traits?.length ? slot.traits.map((t) => TRAITS[t].name).join(', ') : '평범함'}${slot.hidden ? ' · 숨은 기질 ?' : ''}`); }
+  if (hireSlot(army, v, row, col)) { sfx.ui('ok'); keep('here'); showVillage(v); toast(`${u.name} 고용`); }
 }
 /** A camp or a meeting on the road: two choices, one to take. The village panel shows it. */
+let lastStop: Place | null = null;
 function showStop(p: Place, said = '') {
   document.getElementById('village-shop-btn')?.remove(); document.getElementById('village-tree-btn')?.remove();
+  // the answer to a choice keeps the window as tall as the question was: no jump in height once picked
+  const keepH = said && lastStop === p && !$('village').hidden ? $('village').getBoundingClientRect().height : 0;
+  lastStop = p;
   show('village');
+  if (keepH) $('village').style.minHeight = `${keepH}px`;
+  $('village').classList.toggle('kept-height', !!keepH);
   $('village').classList.remove('village-recruit', 'merchant-shop', 'ruins-encounter', 'camp-encounter', 'road-event', 'elite-spoils', 'ev-book', 'ev-open'); $('leave').textContent = '떠나기';
   const ev = p.type === 'event' ? EVENTS[p.event!] : null;
   $('village-title').textContent = p.title ?? (ev ? ev.name : '야영지');
@@ -3160,24 +3179,26 @@ function renderSetup() {
   for (const [i, x] of mine.entries()) { gearDrop(soldierCards[i], x); unitDrag(soldierCards[i], `s:${x.id}`); }
   const bench = inSquad(0);
   const room = Math.max(0, cap - going);
-  const open = Math.min(room, Math.max(1, 4 - heroIn - soldierCards.length));
-  const adds = Array.from({ length: bench.length ? open : 0 }, () => el('button', { className: 'slot add', onclick: () => {
+  // the 편성 cap counts soldiers only: a resting hero may always join, even with every soldier's place taken
+  const restingHeroes = army.heroes.filter((h) => heroSquadOf(h) === 0).length;
+  const open = room > 0 && bench.length ? Math.min(room, Math.max(1, 4 - heroIn - soldierCards.length)) : restingHeroes ? 1 : 0;
+  const adds = Array.from({ length: open }, () => el('button', { className: 'slot add', onclick: () => {
     const row = $('squads').querySelector('.bench');
     row?.classList.remove('flash'); void (row as HTMLElement | null)?.offsetWidth; row?.classList.add('flash');
-  } }, el('span', { innerHTML: icon('plus') }), el('small', {}, '병사 추가')));
+  } }, el('span', { innerHTML: icon('plus') }), el('small', {}, room > 0 && bench.length ? '병사 추가' : '장수 추가')));
   const n = heroIn + soldierCards.length;
-  const sortie = el('div', { className: 'sortie' }, el('h4', {}, el('span', {}, `${squadTab}부대 출전 (${n})`), el('small', { className: going > cap ? 'over' : '' }, `전체 ${going}/${cap}`)),
+  const sortie = el('div', { className: 'sortie' }, el('h4', {}, el('span', {}, `${squadTab}부대 출전 (${n})`), el('small', { className: 'sortie-count' }, `장수 ${army.heroes.filter((h) => heroSquadOf(h) > 0).length}/${heroCapOf(army)} · `, el('span', { className: going > cap ? 'over' : '' }, `병사 ${going}/${cap}`))),
     el('div', { className: 'slots' }, ...heroCards, ...soldierCards, ...adds, ...(n || adds.length ? [] : [el('p', { className: 'empty' }, bench.length ? '' : '대기 병력이 없다')])));
   // camp: every one waiting as a card, the same as in the 부대: the ready to promote first, then by tier, the hurt last
-  const benchCard = (img: string, lv: string, name: string, on: boolean, pick: () => void, join: () => void, ...marks: Node[]) => {
-    const c = el('div', { className: `slot bench-slot${on ? ' on' : ''}`, role: 'button', tabIndex: 0, title: name, onclick: () => twice(on, pick, () => { if (room <= 0) return; join(); keep(); renderSetup(); }) },
+  const benchCard = (img: string, lv: string, name: string, on: boolean, pick: () => void, join: () => void, ok: boolean, ...marks: Node[]) => {
+    const c = el('div', { className: `slot bench-slot${on ? ' on' : ''}`, role: 'button', tabIndex: 0, title: name, onclick: () => twice(on, pick, () => { if (!ok) return; join(); keep(); renderSetup(); }) },
       el('span', { className: 'face' }, el('img', { src: img, alt: '' }), el('i', {}, lv)), el('b', {}, name), ...marks,
-      el('button', { className: 'minus plus', ariaLabel: `${name} 배치`, disabled: room <= 0, innerHTML: icon('plus'), onclick: (e: Event) => { e.stopPropagation(); join(); keep(); renderSetup(); } }));
+      el('button', { className: 'minus plus', ariaLabel: `${name} 배치`, disabled: !ok, innerHTML: icon('plus'), onclick: (e: Event) => { e.stopPropagation(); join(); keep(); renderSetup(); } }));
     c.addEventListener('keydown', (e) => { if (e.key === 'Enter') pick(); });
     return c;
   };
   const restHeroes = army.heroes.filter((h) => heroSquadOf(h) === 0).map((h) => benchCard(portrait(h.kind, 0, 2.4, h.look), `공훈 ${armyMerit(army, h)}`, h.name, pickedHero === h.id,
-    () => { picked = { hero: h }; renderSetup(); }, () => { h.squad = squadTab; picked = { hero: h }; },
+    () => { picked = { hero: h }; renderSetup(); }, () => { h.squad = squadTab; picked = { hero: h }; }, true,
     ...(h.hurt ? [el('em', { className: 'wound' }, '부상')] : []), ...gearMark(h)));
   restHeroes.forEach((c, i) => { const h=army.heroes.filter((h)=>heroSquadOf(h)===0)[i]; gearDrop(c,h);unitDrag(c,`h:${h.id}`); });
   const waitingCards = [...bench].sort((a, c) =>
@@ -3185,7 +3206,7 @@ function renderSetup() {
     (UNITS[c.kind].tier ?? 0) - (UNITS[a.kind].tier ?? 0) || a.kind.localeCompare(c.kind) ||
     Number(!!a.hurt) - Number(!!c.hurt) || a.id - c.id).map((x) => {
     const c = benchCard(face(x.kind), `${UNITS[x.kind].tier ?? ''}티어${x.star ? '★' : ''}`, x.name ?? short(x.kind), pickedId === x.id,
-      () => { picked = { kind: x.kind, soldier: x.id }; renderSetup(); }, () => { x.squad = squadTab; picked = { kind: x.kind, soldier: x.id }; },
+      () => { picked = { kind: x.kind, soldier: x.id }; renderSetup(); }, () => { x.squad = squadTab; picked = { kind: x.kind, soldier: x.id }; }, room > 0,
       ...(promotions(x).length ? [el('button', { className: 'slot-promote', type: 'button', onclick: (e: Event) => { e.stopPropagation(); openPromotion(x); } }, '승급')] : []),
       ...(x.hurt ? [el('em', { className: 'wound' }, '부상')] : []), ...gearMark(x));
     gearDrop(c, x); unitDrag(c, `s:${x.id}`);
@@ -4010,9 +4031,7 @@ function finish(won: boolean) {
         ...(rep.huts ? [el('p', { className: rep.huts[0] === rep.huts[1] ? 'hut up' : 'hut', innerHTML: `${icon('house')}오두막 ${rep.huts[0]}/${rep.huts[1]} 지킴 · 보너스 금 +${Math.round(rep.huts[0] * HUTS.gold * rewardMul(army.route.chapter))}` })] : []),
         ...(rep.dead.length ? [line('dead', `전사: ${rep.deadNames.join(', ')}`)] : []),
         ...rep.nicknamed.map(x => line('up', `별명 획득: ${soldierLabel(x)}`)),
-        ...(rep.injured.length ? [line('wound-t', `부상 ${rep.injured.length}명: ${rep.injured.join(', ')}`)] : []),
         ...(rep.scarred?.length ? [line('wound-t', `흉터: ${rep.scarred.join(', ')}`)] : []),
-        ...(rep.revealed?.length ? [line('up', `기질 발견: ${rep.revealed.join(', ')}`)] : []),
         ...(rep.recoveryAttempts.fought ? [line(rep.recovered.fought.length ? 'up' : 'sub',
           `출전 부상 회복 (${recoveryPct(CAMPAIGN.recoveryFought)}): ${rep.recovered.fought.length}/${rep.recoveryAttempts.fought}명${rep.recovered.fought.length ? ' · ' + rep.recovered.fought.join(', ') : ''}`)] : []),
         ...(rep.recoveryAttempts.reserve ? [line(rep.recovered.reserve.length ? 'up' : 'sub',
