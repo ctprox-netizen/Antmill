@@ -3084,7 +3084,7 @@ export function hitChance(b: Battle, u: Unit, o: Unit, shoot: boolean) {
   if (shoot && u.hk === 'bayar' && b.t - (u.movedAt ?? -1) < 0.2) acc += HF.bayar.moveAcc; // 달리며 쏘기
   let eva = (ot.eva ?? 0) + (o.gearEva ?? 0);
   if ((ot.mounted || ot.charge) && b.t - (o.movedAt ?? -1) < 0.2) eva += BATTLE.moveEva;
-  if (ot.rage && o.hp < o.maxHp * 0.5) eva += 15; // 분노
+  if (ot.rage && o.hp < o.maxHp * (o.kind === 'berserker' ? 0.6 : 0.5)) eva += 15; // 분노
   eva += (o.hEva ?? 0) + (o.hb?.eva ?? 0); // 숲의 눈, 모래바람; the hero's own build
   return Math.max(BATTLE.minHit, acc - eva);
 }
@@ -3246,7 +3246,7 @@ function pace(b: Battle, u: Unit, shoot: boolean) {
   if (u.side === 'ally' && XBOWS.has(u.kind) && aura(b, u, 'quickLoad', 6)) m *= 0.8;
   if ((u.rallyUntil ?? 0) > b.t) m /= 1.3;
   if (u.gen?.raged) m *= GENERAL.ragePace; // two hands on the axe
-  if (UNITS[u.kind].rage && u.hp < u.maxHp * 0.5) m *= 0.7; // 분노
+  if (UNITS[u.kind].rage && u.hp < u.maxHp * (u.kind === 'berserker' ? 0.6 : 0.5)) m *= u.kind === 'berserker' ? 0.6 : 0.7; // 분노 (광전사: sooner and harder)
   if ((u.side === 'ally' || b.realm !== 'dead') && !UNITS[u.kind].herald && b.units.some((h) => h.side === u.side && UNITS[h.kind].herald && alive(h) && !h.flee && h.rising <= 0 && d2(h, u) <= RAID.hornReach)) m *= RAID.hornPace; // 뿔나팔 (a captured herald sounds for the army)
   if (shoot && u.star && UNITS[u.kind].ammo !== undefined) m *= MASTERY.throwPace; // 숙련 투척병: quicker hands
   if (shoot && (u.burstUntil ?? 0) > b.t) m /= 3;
