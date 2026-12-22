@@ -1224,6 +1224,8 @@ test('a two-member operation also aborts when one of the mobile soldiers is lost
   mobile[0].fallen=true;step(b,.05);
   assert.equal(mobile[1].operationMove?.done,true);
   assert.equal(mobile[1].operationMove?.failed,true);
+});
+
 test('나무 곁: 엄폐는 나무 칸이 아니라 실제 나무 줄기 가까이에서만',()=>{
   const b=startBattle(makeContinentalBattlefield(23,'openfield'),newArmy(1,['conscript'],23),23);
   for(const t of b.island.tiles.values())Object.assign(t,{h:0,ramp:-1,wall:false,tree:false,rock:false,mud:false});

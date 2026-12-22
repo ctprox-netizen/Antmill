@@ -2038,7 +2038,7 @@ diffuseColor *= texture2D(map, wuv);
           if (sh) this.loose(b, bv, new THREE.Vector3(sh.x, groundAt(b.island, sh.x, sh.z) + 0.5, sh.z), -1, false, false);
           break;
         }
-        bv?.fig.attack(true);
+        bv?.fig.attack(false); // a building gets no wind-up from a foe in reach: the whole swing, from the top
         if (sh && by) {
           const y = groundAt(b.island, sh.x, sh.z), d = new THREE.Vector3(by.x - sh.x, 0, by.z - sh.z).normalize();
           this.burst(new THREE.Vector3(sh.x, y + 0.5, sh.z).addScaledVector(d, 0.45), '#cdbf9a', 4, 1.4, d, 0.07, 0.4, y);
@@ -2047,7 +2047,7 @@ diffuseColor *= texture2D(map, wuv);
       }
       case 'hut': { // a blow on a hut: splinters; burnt, it falls in, smoking
         const by = b.units.find((u) => u.id === e.by), h = b.huts?.[e.hut], g = this.huts[e.hut];
-        if (by) this.units.get(by.id)?.fig.attack(true);
+        if (by) this.units.get(by.id)?.fig.attack(false); // the whole swing, from the top (no wind-up as with a foe)
         if (!h) break;
         const y = groundAt(b.island, h.x, h.z);
         if (by) { const d = new THREE.Vector3(by.x - h.x, 0, by.z - h.z).normalize(); this.burst(new THREE.Vector3(h.x, y + 0.4, h.z).addScaledVector(d, 0.4), '#a8835a', 4, 1.3, d, 0.07, 0.4, y); }

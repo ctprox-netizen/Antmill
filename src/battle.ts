@@ -1,6 +1,6 @@
 // One island battle to the last man, simulated without any drawing. Every unit moves and fights on its own;
 // tiles only decide where you can walk (cliffs need a ramp) and how high you stand.
-import { type WoundId, CLASH, MACE_KINDS, inlandRealm, FOE_TREES, TACTICS, foeGrowth, growthStep, JARL, BOSS_KITS, bossKit, FOE_KIT, FLANK, PATH, fieldMix, RAID, REALMS, MASS, BATTLE, COUNTERS, CAMPAIGN, CAPTAIN, ELITES, FIELDS, FOES, FORM, GENERAL, GOAL, HUTS, MODE, MODES,  PRISONER, CONTRACT, type BattleMode, type Formation, type GoalKind, MASTERY, MELEE, PERKS, ROUTE, UNITS, WAVES, DIRECT_FIRE, foeTier, foeTiers, foeTierOf, stageMight, treeTier, foeLine, foeAt, foePower, wavesFor, type EliteKind, type Field, type Perk, type Realm, type RelicId, type UnitKind, type UnitStats, RELIC_DROP, PROMOTIONS, type TraitMods } from './data.ts';
+import { type WoundId, CROSSBOW_SHOTS, CLASH, MACE_KINDS, inlandRealm, FOE_TREES, TACTICS, foeGrowth, growthStep, JARL, BOSS_KITS, bossKit, FOE_KIT, FLANK, PATH, fieldMix, RAID, REALMS, MASS, BATTLE, COUNTERS, CAMPAIGN, CAPTAIN, ELITES, FIELDS, FOES, FORM, GENERAL, GOAL, HUTS, MODE, MODES,  PRISONER, CONTRACT, type BattleMode, type Formation, type GoalKind, MASTERY, MELEE, PERKS, ROUTE, UNITS, WAVES, DIRECT_FIRE, foeTier, foeTiers, foeTierOf, stageMight, treeTier, foeLine, foeAt, foePower, wavesFor, type EliteKind, type Field, type Perk, type Realm, type RelicId, type UnitKind, type UnitStats, RELIC_DROP, PROMOTIONS, type TraitMods } from './data.ts';
 import { soldierMods } from './traits.ts';
 import { COMMAND, DOCTRINE_LABEL, assignCommandRoles, chooseDoctrine, threatProfile, type CommandRole, type Doctrine, type Threat } from './enemyDoctrine.ts';
 import { DIRS, TILE, dist, fromWorld, key, neighbours, rng, toWorld } from './hex.ts';
@@ -216,7 +216,14 @@ export interface EnemyOperation {
   mobile:number[]; fire:number[]; points:Record<number,{x:number;z:number}>;
   started:number; until:number; announced?:boolean;
 }
+/** How long a shot is in the air: the same flight the view draws (a bolt or a throw flat and quick, an arrow high and slower). */
+function flightTime(u: Unit, o: Unit) {
+  const d = Math.hypot(o.x - u.x, o.z - u.z);
+  if (CROSSBOW_SHOTS.has(u.kind)) return 0.1 + d * 0.012;
+  return DIRECT_FIRE.has(u.kind) ? 0.2 + d * 0.015 : 0.3 + d * 0.03;
+}
 export interface Battle {
+  flying?: { at: number; run: () => void }[]; // shots in the air, landing at their time
   enemyOperations?:EnemyOperation[];
   enemyOperationNext?:number;
   enemyOperationSerial?:number;
@@ -617,14 +624,17 @@ function setGoal(b: Battle, goal: GoalKind, r: () => number) {
     const mid = { x: c.x + (gx - c.x) * GOAL.shrineToward, z: c.z + (gz - c.z) * GOAL.shrineToward };
     const open = [...b.island.tiles.values()].filter((t) => !t.wall && !t.tree && t.ramp < 0 && t !== b.island.camp && !graves.includes(t));
     const room = (t: Tile) => Math.min(...gs.map((g) => d2(toWorld(t), g)));
-    const clear = open.filter((t) => room(t) >= GOAL.shrineGraveGap);
+    // well inland: every tile within two of it is land, the nearest ring level and clear, so the chapel and its palisade never hang out over the water
+    const all = [...b.island.tiles.values()];
+    const inland = (t: Tile) => { const ring = all.filter((x) => dist(x, t) <= 2); return ring.length >= 19 && ring.every((x) => dist(x, t) > 1 || (!x.wall && x.ramp < 0 && x.h === t.h)); };
+    const clear = open.filter((t) => room(t) >= GOAL.shrineGraveGap && inland(t));
     const pool = clear.length ? clear : [open.reduce((best, t) => (room(t) > room(best) ? t : best))]; // a small island: as far from every grave as it allows
     const tile = pool.reduce((best, t) => (d2(toWorld(t), mid) < d2(toWorld(best), mid) ? t : best));
     const max = Math.round(GOAL.shrineHp * (1 + 0.08 * (b.n - 1)));
     b.shrine = { ...toWorld(tile), tile, hp: max, max };
     // a palisade in an arc across the side the foe comes from, an open gate straight down the middle, the back left open
     const sw = toWorld(tile), face = Math.atan2(gz - sw.z, gx - sw.x);
-    const level = (x: number, z: number) => { const t = tileAt(b, x, z); return !!t && !t.wall && !t.tree && t.ramp < 0 && t.h === tile.h && !graves.includes(t) && Math.hypot(x - c.x, z - c.z) > 1.2; };
+    const level = (x: number, z: number) => { const t = tileAt(b, x, z), out = tileAt(b, sw.x + (x - sw.x) * 1.35, sw.z + (z - sw.z) * 1.35); return !!t && !!out && !out.wall && !t.wall && !t.tree && t.ramp < 0 && t.h === tile.h && !graves.includes(t) && Math.hypot(x - c.x, z - c.z) > 1.2; };
     b.props ??= [];
     for (const deg of [-100, -78, -56, -34, 34, 56, 78, 100]) {
       const a = face + (deg * Math.PI) / 180, x = sw.x + Math.cos(a) * GOAL.shrineStakes, z = sw.z + Math.sin(a) * GOAL.shrineStakes;
@@ -1983,6 +1993,10 @@ export function step(b: Battle, dt: number) {
   if (b.phase === 'over' || dt <= 0) return;
   b.t += dt;
   b.dt = dt;
+  if (b.flying?.length) { // arrows, bolts and javelins arriving now
+    const due = b.flying.filter((f) => f.at <= b.t);
+    if (due.length) { b.flying = b.flying.filter((f) => f.at > b.t); for (const f of due) f.run(); }
+  }
   waves(b);
   if (b.prisonersCalled) prisonerStep(b);
   sellswordStep(b);
@@ -2218,6 +2232,7 @@ function act(b: Battle, u: Unit, dt: number) {
     if (h && h.hp > 0 && !(u.foe && alive(u.foe) && d2(u, u.foe) <= GOAL.shrineGuard)) {
       if (u.think <= 0) u.think = 0.4;
       if (d2(u, h) > GOAL.shrineReach) { u.foe = null; return moveTo(b, u, h, dt); }
+      u.facing = Math.atan2(h.x - u.x, h.z - u.z); // at the hut: keep facing it between blows
       if (u.cd <= 0) {
         u.cd = UNITS[u.kind].cooldown;
         h.hp = Math.max(0, h.hp - UNITS[u.kind].dmg * u.power);
@@ -2233,6 +2248,7 @@ function act(b: Battle, u: Unit, dt: number) {
   if (b.shrine && u.side === 'enemy' && !u.gen && u.kind !== 'shaman' && !(u.foe && alive(u.foe) && d2(u, u.foe) <= GOAL.shrineGuard)) {
     const sh = b.shrine, reach = shrineReachOf(u);
     if (d2(u, sh) > reach) { u.foe = null; return moveTo(b, u, sh, dt); }
+    u.facing = Math.atan2(sh.x - u.x, sh.z - u.z); // at the wall: keep facing it between blows
     if (u.cd <= 0 && !u.citadelSwap) {
       u.cd = UNITS[u.kind].cooldown;
       sh.hp = Math.max(0, sh.hp - UNITS[u.kind].dmg * u.power);
@@ -3698,72 +3714,78 @@ function strike(b: Battle, u: Unit, o: Unit) {
     if (o.side === 'ally' && b.units.some((h) => h.hk === 'oswin' && alive(h) && h.side === o.side && d2(h, o) <= HF.oswin.auraR)) dmg *= 1 - HF.oswin.chargeCut; // 방진 교관
     if (b.units.some((h) => h.hk === 'matilda' && alive(h) && h.side === o.side && d2(h, o) <= HF.matilda.chargeR)) dmg *= 1 - HF.matilda.chargeCut; // 말뚝 사수
   }
-  // Even a missed lance thrust carries the horse onwards. A spear counter above
-  // stops it instead. Non-charge melee hits try a safe retreat for another run.
-  if (u.side === 'enemy' && wheelsNow(u) && !shoot && !u.gen && !u.flee)
-    beginEnemyWheel(b,u,o,mountedImpact);
-  if (!firstShot && !special?.fire && !special?.pierce && b.rand() * 100 >= hitChance(b, u, o, shoot)) {
-    b.events.push({ type: 'miss', id: o.id, by: u.id });
-    if (o.star && o.kind === 'bladedancer' && !shoot && alive(o) && o.stun <= 0) { b.events.push({ type: 'attack', id: o.id, target: u.id }); hurt(b, u, UNITS.bladedancer.dmg * o.power, o, false); } // 숙련: a dodge answered at once
-    return;
-  }
-  if (shoot && u.star && u.kind === 'repeater') u.bare = ((u.shots = (u.shots ?? 0) + 1) % 3) === 0; // 숙련: every third bolt goes through
-  if (!shoot && u.star && u.kind === 'swordbow') dmg *= 1.3;
-  // 돌파 찌르기: everyone in a line in front, not just the one
-  if (!shoot && fire(b, u, 'thrust')) {
-    const line = foesNear(b, u, rangeOf(u) + 1.6).filter((x) => x === o || Math.cos(Math.atan2(x.x - u.x, x.z - u.z) - u.facing) > 0.85);
-    for (const x of line.sort((p, q) => d2(u, p) - d2(u, q)).slice(0, 5)) hurt(b, x, dmg * 2, u, false);
-    return;
-  }
-  // 곡도: a blow on a foe's side or back, while it faces someone else
-  if (!shoot && st.flank && attackArc(o,u)!=='front') { dmg *= st.flank; b.events.push({ type: 'counter', id: o.id, word: '측면!' }); }
-  // 일제사격: crossbows in a body loose together
-  if (shoot && st.drill && b.units.filter((x) => x.side === u.side && alive(x) && UNITS[x.kind].drill && d2(x, u) <= FOE_KIT.drillReach).length >= FOE_KIT.drillCount) dmg *= st.drill;
-  hurt(b, o, dmg, u, shoot);
-  if (special?.pierce) for (let x = behind(b, u, o, 3), seen = new Set([o]); x && !seen.has(x); x = behind(b, u, x, 3)) { seen.add(x); hurt(b, x, dmg, u, true); } // 관통 볼트
-  if (u.hk === 'urs' && !shoot && UNITS[o.kind].mounted && alive(o) && !o.gen) o.stun = Math.max(o.stun, HF.urs.riderStun); // 미늘창: a rider hooked off balance
-  if (!shoot && st.stunHit && alive(o) && !o.gen) o.stun = Math.max(o.stun, st.stunHit * (o.hero ? 0.5 : 1)); // 철퇴: the blow staggers
-  if (!shoot && st.skirt && (u.side === 'enemy' || u.prisoner) && b.rand() < 0.4) { u.backUntil = b.t + FOE_KIT.skirtTime; u.backFrom = { x: o.x, z: o.z }; } // 치고 빠지기
-  if (u.cleave && !shoot) { // 휩쓸기: the swing carries on into whoever is packed beside the target, in front of the swinger
-    const hit = b.units.filter((x) => x !== o && alive(x) && x.side === o.side && d2(x, o) <= TACTICS.cleaveReach && Math.cos(Math.atan2(x.x - u.x, x.z - u.z) - u.facing) > 0.2).slice(0, TACTICS.cleaveMax);
-    if (hit.length) { b.events.push({ type: 'counter', id: u.id, word: '휩쓸기!' }); for (const x of hit) hurt(b, x, dmg * TACTICS.cleaveDmg, u, false); }
-  }
-  if (shoot && st.ammo !== undefined && alive(o) && !o.gen) o.stun = Math.max(o.stun, (st.throwStun ?? BATTLE.throwStun) * (u.star ? 2 : 1));
-  u.bare = false;
-  if (shoot && u.star && u.kind === 'arbalest') { const x = behind(b, u, o, 3); if (x) hurt(b, x, dmg * 0.8, u, true); } // 숙련: one more through // a javelin or thrown axe staggers
-  if (flame) for (const x of [o, ...b.units.filter((x) => x !== o && alive(x) && x.side === o.side && x.rising <= 0 && d2(x, o) <= (special?.fire ? 1.8 : 1)).sort((p, q) => d2(o, p) - d2(o, q)).slice(0, special?.fire ?? Infinity)]) if (alive(x)) x.burn = { until: b.t + burnFor(b), dps: 4 * u.power, by: u, tick: b.t + 0.5, spread: !special?.fire };
-  if (shoot && soldier(u) && rel(b, 'goldQuiver') && alive(o) && b.rand() < 0.25) { // 궁수대장의 화살통: two on the string
-    b.events.push({ type: 'shoot', id: u.id, target: o.id }, { type: 'relic', relic: 'goldQuiver', id: u.id });
-    hurt(b, o, dmg, u, true);
-  }
-  if (shoot && soldier(u) && XBOWS.has(u.kind) && rel(b, 'ballista')) { // 성벽 쇠뇌 부품: the bolt goes on through the whole line
-    const hit = new Set([o]);
-    for (let x = behind(b, u, o, 3); x && !hit.has(x); x = behind(b, u, x, 3)) { hit.add(x); hurt(b, x, dmg * 0.7, u, true); }
-    if (hit.size > 1) b.events.push({ type: 'relic', relic: 'ballista', id: u.id });
-  }
-  for (let v = 1; shoot && v < (st.volley ?? 1) && alive(o); v++) { // a second arrow on the same string, two javelins in one throw
-    b.events.push({ type: 'shoot', id: u.id, target: o.id });
-    hurt(b, o, dmg, u, true);
-  }
-  if (shoot && fire(b, u, 'pierceBolt')) { const x = behind(b, u, o, 3); if (x) hurt(b, x, dmg, u, true); }
-  // 꿰뚫는 볼트: the hero's crossbowmen drive their bolts on through, a little spent
-  if (shoot && !u.hero && u.side === 'ally' && XBOWS.has(u.kind) && aura(b, u, 'pierceBolt', 6)) { const x = behind(b, u, o, 3); if (x) hurt(b, x, dmg * 0.6, u, true); }
-  if (!shoot && has(u, 'skewer')) { const x = behind(b, u, o, 1); if (x) hurt(b, x, dmg * 0.6, u, false); }
-  // 일제 사격 지휘: the shooters around loose one more each at the same mark
-  if (shoot && alive(o) && fire(b, u, 'volley'))
-    for (const x of b.units) {
-      if (x === u || !alive(x) || x.side !== u.side || !shooting(x, o) || d2(x, u) > 6 || d2(x, o) > bowReach(x, o) || !sight(b, x, o)) continue;
-      b.events.push({ type: 'shoot', id: x.id, target: o.id });
-      hurt(b, o, UNITS[x.kind].dmg * x.power, x, true);
+  // the rest is the blow landing: a shot is loosed at a living foe now and only lands when it gets there (the arrow's flight);
+  // whatever is done to the target or the shooter meanwhile, a target already down by then is simply missed
+  const land = () => {
+    // Even a missed lance thrust carries the horse onwards. A spear counter above
+    // stops it instead. Non-charge melee hits try a safe retreat for another run.
+    if (u.side === 'enemy' && wheelsNow(u) && !shoot && !u.gen && !u.flee)
+      beginEnemyWheel(b,u,o,mountedImpact);
+    if (!firstShot && !special?.fire && !special?.pierce && b.rand() * 100 >= hitChance(b, u, o, shoot)) {
+      b.events.push({ type: 'miss', id: o.id, by: u.id });
+      if (o.star && o.kind === 'bladedancer' && !shoot && alive(o) && o.stun <= 0) { b.events.push({ type: 'attack', id: o.id, target: u.id }); hurt(b, u, UNITS.bladedancer.dmg * o.power, o, false); } // 숙련: a dodge answered at once
+      return;
     }
-  // a great swing carries on into whoever else stands in front, within reach
-  for (let n = shoot ? 0 : (st.cleave ?? 0) + (has(u, 'wideSweep') ? 2 : 0), i = 0; n > 0 && i < b.units.length; i++) {
-    const x = b.units[i];
-    if (x === o || !alive(x) || x.side === u.side || x.rising > 0 || d2(u, x) > (st.origin === 'citadel' ? MELEE : st.range) + BATTLE.unitRadius * 2) continue;
-    if (Math.cos(Math.atan2(x.x - u.x, x.z - u.z) - u.facing) < 0.3) continue;
-    hurt(b, x, dmg * 0.6, u, false);
-    n--;
-  }
+    if (shoot && u.star && u.kind === 'repeater') u.bare = ((u.shots = (u.shots ?? 0) + 1) % 3) === 0; // 숙련: every third bolt goes through
+    if (!shoot && u.star && u.kind === 'swordbow') dmg *= 1.3;
+    // 돌파 찌르기: everyone in a line in front, not just the one
+    if (!shoot && fire(b, u, 'thrust')) {
+      const line = foesNear(b, u, rangeOf(u) + 1.6).filter((x) => x === o || Math.cos(Math.atan2(x.x - u.x, x.z - u.z) - u.facing) > 0.85);
+      for (const x of line.sort((p, q) => d2(u, p) - d2(u, q)).slice(0, 5)) hurt(b, x, dmg * 2, u, false);
+      return;
+    }
+    // 곡도: a blow on a foe's side or back, while it faces someone else
+    if (!shoot && st.flank && attackArc(o,u)!=='front') { dmg *= st.flank; b.events.push({ type: 'counter', id: o.id, word: '측면!' }); }
+    // 일제사격: crossbows in a body loose together
+    if (shoot && st.drill && b.units.filter((x) => x.side === u.side && alive(x) && UNITS[x.kind].drill && d2(x, u) <= FOE_KIT.drillReach).length >= FOE_KIT.drillCount) dmg *= st.drill;
+    hurt(b, o, dmg, u, shoot);
+    if (special?.pierce) for (let x = behind(b, u, o, 3), seen = new Set([o]); x && !seen.has(x); x = behind(b, u, x, 3)) { seen.add(x); hurt(b, x, dmg, u, true); } // 관통 볼트
+    if (u.hk === 'urs' && !shoot && UNITS[o.kind].mounted && alive(o) && !o.gen) o.stun = Math.max(o.stun, HF.urs.riderStun); // 미늘창: a rider hooked off balance
+    if (!shoot && st.stunHit && alive(o) && !o.gen) o.stun = Math.max(o.stun, st.stunHit * (o.hero ? 0.5 : 1)); // 철퇴: the blow staggers
+    if (!shoot && st.skirt && (u.side === 'enemy' || u.prisoner) && b.rand() < 0.4) { u.backUntil = b.t + FOE_KIT.skirtTime; u.backFrom = { x: o.x, z: o.z }; } // 치고 빠지기
+    if (u.cleave && !shoot) { // 휩쓸기: the swing carries on into whoever is packed beside the target, in front of the swinger
+      const hit = b.units.filter((x) => x !== o && alive(x) && x.side === o.side && d2(x, o) <= TACTICS.cleaveReach && Math.cos(Math.atan2(x.x - u.x, x.z - u.z) - u.facing) > 0.2).slice(0, TACTICS.cleaveMax);
+      if (hit.length) { b.events.push({ type: 'counter', id: u.id, word: '휩쓸기!' }); for (const x of hit) hurt(b, x, dmg * TACTICS.cleaveDmg, u, false); }
+    }
+    if (shoot && st.ammo !== undefined && alive(o) && !o.gen) o.stun = Math.max(o.stun, (st.throwStun ?? BATTLE.throwStun) * (u.star ? 2 : 1));
+    u.bare = false;
+    if (shoot && u.star && u.kind === 'arbalest') { const x = behind(b, u, o, 3); if (x) hurt(b, x, dmg * 0.8, u, true); } // 숙련: one more through // a javelin or thrown axe staggers
+    if (flame) for (const x of [o, ...b.units.filter((x) => x !== o && alive(x) && x.side === o.side && x.rising <= 0 && d2(x, o) <= (special?.fire ? 1.8 : 1)).sort((p, q) => d2(o, p) - d2(o, q)).slice(0, special?.fire ?? Infinity)]) if (alive(x)) x.burn = { until: b.t + burnFor(b), dps: 4 * u.power, by: u, tick: b.t + 0.5, spread: !special?.fire };
+    if (shoot && soldier(u) && rel(b, 'goldQuiver') && alive(o) && b.rand() < 0.25) { // 궁수대장의 화살통: two on the string
+      b.events.push({ type: 'shoot', id: u.id, target: o.id }, { type: 'relic', relic: 'goldQuiver', id: u.id });
+      hurt(b, o, dmg, u, true);
+    }
+    if (shoot && soldier(u) && XBOWS.has(u.kind) && rel(b, 'ballista')) { // 성벽 쇠뇌 부품: the bolt goes on through the whole line
+      const hit = new Set([o]);
+      for (let x = behind(b, u, o, 3); x && !hit.has(x); x = behind(b, u, x, 3)) { hit.add(x); hurt(b, x, dmg * 0.7, u, true); }
+      if (hit.size > 1) b.events.push({ type: 'relic', relic: 'ballista', id: u.id });
+    }
+    for (let v = 1; shoot && v < (st.volley ?? 1) && alive(o); v++) { // a second arrow on the same string, two javelins in one throw
+      b.events.push({ type: 'shoot', id: u.id, target: o.id });
+      hurt(b, o, dmg, u, true);
+    }
+    if (shoot && fire(b, u, 'pierceBolt')) { const x = behind(b, u, o, 3); if (x) hurt(b, x, dmg, u, true); }
+    // 꿰뚫는 볼트: the hero's crossbowmen drive their bolts on through, a little spent
+    if (shoot && !u.hero && u.side === 'ally' && XBOWS.has(u.kind) && aura(b, u, 'pierceBolt', 6)) { const x = behind(b, u, o, 3); if (x) hurt(b, x, dmg * 0.6, u, true); }
+    if (!shoot && has(u, 'skewer')) { const x = behind(b, u, o, 1); if (x) hurt(b, x, dmg * 0.6, u, false); }
+    // 일제 사격 지휘: the shooters around loose one more each at the same mark
+    if (shoot && alive(o) && fire(b, u, 'volley'))
+      for (const x of b.units) {
+        if (x === u || !alive(x) || x.side !== u.side || !shooting(x, o) || d2(x, u) > 6 || d2(x, o) > bowReach(x, o) || !sight(b, x, o)) continue;
+        b.events.push({ type: 'shoot', id: x.id, target: o.id });
+        hurt(b, o, UNITS[x.kind].dmg * x.power, x, true);
+      }
+    // a great swing carries on into whoever else stands in front, within reach
+    for (let n = shoot ? 0 : (st.cleave ?? 0) + (has(u, 'wideSweep') ? 2 : 0), i = 0; n > 0 && i < b.units.length; i++) {
+      const x = b.units[i];
+      if (x === o || !alive(x) || x.side === u.side || x.rising > 0 || d2(u, x) > (st.origin === 'citadel' ? MELEE : st.range) + BATTLE.unitRadius * 2) continue;
+      if (Math.cos(Math.atan2(x.x - u.x, x.z - u.z) - u.facing) < 0.3) continue;
+      hurt(b, x, dmg * 0.6, u, false);
+      n--;
+    }
+  };
+  if (shoot) (b.flying ??= []).push({ at: b.t + flightTime(u, o), run: () => { if (alive(o)) land(); } });
+  else land();
 }
 
 /** How much faster than its kind's pace it strikes now (multiplier on the cooldown). */

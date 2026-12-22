@@ -256,6 +256,7 @@ test('flank, throw stagger and mastered pavise actually affect a fight', async (
     const sling = addUnitAt(b, 'ally', k, mate.x, mate.z);
     sling.x += 3; sling.cd = 0; enemy.stun = 0;
     strikeFor(b, sling, enemy);
+    for (const f of b.flying?.splice(0) ?? []) f.run(); // the stone lands (shots hit on arrival)
     assert.equal(enemy.stun, UNITS[k].throwStun);
   }
   const pavise = addUnitAt(b, 'ally', 'paviseGuard', mate.x, mate.z);

@@ -7728,7 +7728,7 @@ img { -webkit-user-drag:none; user-select:none; }
 .relic:has(.pip.rar-4) .art { border-color: #ff7a45; box-shadow: 0 0 10px rgba(255, 122, 69, .45); }
 
 /* 여관 교체 확인: 떠날 장수의 얼굴 */
-.hero-dismiss-confirm { z-index: 10001; }
+.hero-dismiss-confirm { z-index: 20010; } /* above the hire dialog it was opened from (20000) */
 .hero-dismiss-face { display: block; width: 84px; height: 84px; margin: 0 auto 6px; object-fit: contain; }
 /* 도감: the peoples / hosts unfold under their tab in the left column; the tree has all the board beside it */
 #codex #codex-tabs { max-height: 100%; overflow-y: auto; overflow-x: hidden; scrollbar-width: thin; }
@@ -8493,10 +8493,12 @@ body[data-tut="battle"][data-coach="3"] #coach-next { animation: tut-glow 1.1s e
 .map-unit-tooltip-wrap .traits { flex-wrap: wrap; }
 .map-unit-tooltip-wrap .traits .trait-tip { position: relative; top: auto; left: auto; flex: 0 0 100%; max-width: 100%; margin-top: 6px; white-space: normal; }
 /* 출전 화면의 적 전술 */
-#setup .setup-tactics { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 6px; margin-top: 6px; font-size: 13px; }
-#setup .setup-tactics > b { color: #e8c46a; margin-right: 2px; }
-#setup .setup-tactic { display: inline-flex; align-items: center; gap: 5px; padding: 3px 9px; border-radius: 7px; border: 1px solid #b98d45; background: linear-gradient(#3a2a1a, #24180e); color: #f3e6c8; }
-#setup .setup-tactic i { font-style: normal; color: #ffd36a; } #setup .setup-tactic small { color: #c9b48a; }
+/* 적 전술: the heading in its own column, the cards stacked one under another at one width, every icon and name on one line */
+#setup .setup-tactics { display: flex; justify-content: center; align-items: center; gap: 10px; margin-top: 8px; font-size: 13px; }
+#setup .setup-tactics > b { color: #e8c46a; white-space: nowrap; padding-right: 10px; border-right: 1px solid #b98d4566; }
+#setup .setup-tactics .st-list { display: grid; row-gap: 5px; }
+#setup .setup-tactic { display: grid; grid-template-columns: 18px max-content 1fr; align-items: center; column-gap: 6px; padding: 4px 12px 4px 8px; text-align: left; border-radius: 7px; border: 1px solid #b98d45; background: linear-gradient(#3a2a1a, #24180e); color: #f3e6c8; }
+#setup .setup-tactic i { font-style: normal; color: #ffd36a; text-align: center; } #setup .setup-tactic small { color: #c9b48a; }
 /* 그림책 틀의 유물 아이콘: the relic's own picture inside the round frame */
 #village.ev-book .evb-ic.evb-relic { display: grid; place-items: center; overflow: hidden; }
 #village.ev-book .evb-ic.evb-relic svg { width: 70%; height: 70%; }
@@ -8509,3 +8511,23 @@ body[data-tut="battle"][data-coach="3"] #coach-next { animation: tut-glow 1.1s e
 .uc .tr i.hi { background: #b9862acc; } .uc .tr i.wood { background: #2f6a2acc; } .uc .tr i.mud { background: #6b4a2acc; }
 .marker-note { position: absolute; left: 0; top: 0; z-index: 5; pointer-events: none; white-space: nowrap; padding: 3px 8px; border-radius: 6px; background: #1d150cdd; border: 1px solid #b98d45aa; color: #ffe9b0; font-size: 12px; font-weight: 700; text-shadow: 0 1px 1px #000; }
 @media (min-width: 1100px) { .marker-note { font-size: 14px; padding: 4px 10px; } .uc .tr i { font-size: 12px; line-height: 15px; min-width: 15px; } }
+
+/* 0.213.4 전투 진입 잉크 번짐: dark sepia (never pure black), soft feathered edge, eased; reduced motion gets a plain gentle fade */
+@property --ink { syntax: '<percentage>'; inherits: false; initial-value: 0%; }
+#ink-wipe { position: fixed; inset: 0; z-index: 200; pointer-events: none; display: none;
+  background: radial-gradient(ellipse at 50% 50%, #2b2117 0%, #1f1811 70%, #1a140e 100%); }
+#ink-wipe.cover, #ink-wipe.reveal { display: block; pointer-events: auto; }
+#ink-wipe.cover { -webkit-mask-image: radial-gradient(circle at 50% 55%, #000 var(--ink), transparent calc(var(--ink) + 22%));
+  mask-image: radial-gradient(circle at 50% 55%, #000 var(--ink), transparent calc(var(--ink) + 22%)); animation: ink-in .6s cubic-bezier(.45,.05,.35,1) forwards; }
+#ink-wipe.reveal { -webkit-mask-image: radial-gradient(circle at 50% 50%, transparent var(--ink), #000 calc(var(--ink) + 26%));
+  mask-image: radial-gradient(circle at 50% 50%, transparent var(--ink), #000 calc(var(--ink) + 26%)); animation: ink-out .8s cubic-bezier(.4,0,.2,1) forwards; }
+@keyframes ink-in { from { --ink: -22%; } to { --ink: 110%; } }
+@keyframes ink-out { from { --ink: -26%; } to { --ink: 110%; } }
+@media (prefers-reduced-motion: reduce) {
+  #ink-wipe.cover, #ink-wipe.reveal { -webkit-mask-image: none; mask-image: none; }
+  #ink-wipe.cover { animation: ink-fade-in .4s ease forwards; } #ink-wipe.reveal { animation: ink-fade-out .5s ease forwards; }
+}
+@keyframes ink-fade-in { from { opacity: 0; } to { opacity: 1; } }
+@keyframes ink-fade-out { from { opacity: 1; } to { opacity: 0; } }
+
+#unit-panel .up-chip.hero-perk { border-color: #e2bd69; color: #ffe7a8; }

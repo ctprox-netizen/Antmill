@@ -148,6 +148,28 @@ if (import.meta.env.DEV) Object.assign(window, { game: { get battle() { return b
 let briefingBattle: Battle | null = null;
 let briefingTimer = 0;
 const SCREENS = ['title', 'settings', 'notes', 'share', 'test', 'codex', 'run-history', 'begin', 'map', 'village', 'setup', 'tree', 'hud', 'end'] as const;
+/** 전투 진입: soft sepia ink spreads over the chart, the field is set up underneath, then the ink thins away. No flash, no pure black. */
+function inkLayer() {
+  let ink = document.getElementById('ink-wipe');
+  if (!ink) { ink = el('div', { id: 'ink-wipe', ariaHidden: 'true' }); document.body.append(ink); }
+  return ink;
+}
+function inkCover(then: () => void) {
+  const ink = inkLayer();
+  ink.className = 'cover';
+  let done = false;
+  const go = () => { if (done) return; done = true; requestAnimationFrame(() => then()); };
+  ink.addEventListener('animationend', go, { once: true });
+  setTimeout(go, 900); // never left waiting
+}
+function inkReveal() {
+  const ink = inkLayer();
+  setTimeout(() => {
+    ink.className = 'reveal';
+    ink.addEventListener('animationend', () => { ink.className = ''; }, { once: true });
+    setTimeout(() => { if (ink.className === 'reveal') ink.className = ''; }, 1400);
+  }, 120);
+}
 function show(id: (typeof SCREENS)[number]) {
   runScreen = id;
   $('village').style.minHeight = ''; // set again only by a stop answering its own choice
@@ -3211,24 +3233,27 @@ function renderSetup() {
 $('start').onclick = () => {
   if (!mustered(army).length && !army.heroes.some((h) => heroSquadOf(h) > 0)) { sfx.ui('error'); toast('출전할 병력이 없습니다'); return; }
   { const cap = musterFor(here()?.field ?? 'coast', army.route.chapter, army.route.row), going = mustered(army).length; if (going > cap) { sfx.ui('error'); toast(`이 전장은 병사 ${cap}명까지 출전합니다 (현재 ${going}명)`); renderSetup(); return; } }
-  chargeTold = false; throwTold = false;
-  commit(army.route); keep('here');
-  beforeFight = freeze(army);
-  attemptStart = army.runHistory?.elapsedMs ?? 0;
-  $('retreat-flag').hidden = false;
-  if (here()?.type === 'boss' && army.route.chapter === 1 && !army.developerMode) earnPerk(localStorage); // 특전: reaching the 1장 boss is enough, win or lose
-  battle = here()?.coastAssault ? startCoastBattle(army,islandSeed()).battle : here()?.clash ? startClashBattle(army,islandSeed()).battle : here()?.convoy ? startConvoyBattle(army,islandSeed()).battle : here()?.street ? startStreetBattle(army,islandSeed()).battle : startBattle(campaignIsland(), army, islandSeed(), here()?.type === 'boss', here()?.elite ?? here()?.type === 'elite', here()?.goal, hostHere() ?? undefined, here()?.mode);
-  view.show(battle);
-  show('hud'); devWinButton();
-  hudRelics();
-  fighting = true;
   requestLock(); // 전투 시작 클릭의 사용자 제스처 안에서 기본 마우스 가두기
-  paused = false;
-  setPaused(false);
-  select([]);
-  renderCards();
-  if (battle.island.coastAssault) landingIntro(battle);
-  if (battle.island.clash) marchIntro(battle);
+  inkCover(() => {
+    chargeTold = false; throwTold = false;
+    commit(army.route); keep('here');
+    beforeFight = freeze(army);
+    attemptStart = army.runHistory?.elapsedMs ?? 0;
+    $('retreat-flag').hidden = false;
+    if (here()?.type === 'boss' && army.route.chapter === 1 && !army.developerMode) earnPerk(localStorage); // 특전: reaching the 1장 boss is enough, win or lose
+    battle = here()?.coastAssault ? startCoastBattle(army,islandSeed()).battle : here()?.clash ? startClashBattle(army,islandSeed()).battle : here()?.convoy ? startConvoyBattle(army,islandSeed()).battle : here()?.street ? startStreetBattle(army,islandSeed()).battle : startBattle(campaignIsland(), army, islandSeed(), here()?.type === 'boss', here()?.elite ?? here()?.type === 'elite', here()?.goal, hostHere() ?? undefined, here()?.mode);
+    view.show(battle);
+    show('hud'); devWinButton();
+    hudRelics();
+    fighting = true;
+    paused = false;
+    setPaused(false);
+    select([]);
+    renderCards();
+    if (battle.island.coastAssault) landingIntro(battle);
+    if (battle.island.clash) marchIntro(battle);
+    inkReveal();
+  });
 };
 
 /** 4장 상륙: the fleet sails in and each 부대 comes ashore before the fight starts. The battle waits, the HUD steps aside;
@@ -3347,6 +3372,11 @@ function updateUnitPanel() {
     // 특성: the kind's own skills (the same names and notes as the roster), a hover tells what each does
     const tipOf = (n: HTMLElement, name: string, note: string) => tipped(n, () => [el('b', {}, name), el('p', {}, note)]);
     const ways = skillsOf(u.kind).map((x) => tipOf(el('span', { className: 'up-chip way' }, x.name), x.name, x.text));
+    { // a hero: its passive and its automatic skill come first, each with its note on the mouse
+      const d = hero ? heroDef(hero.id) : undefined;
+      if (d) ways.unshift(tipOf(el('span', { className: 'up-chip way hero-perk' }, d.passive.name), `${d.passive.name} (패시브)`, d.passive.note),
+        tipOf(el('span', { className: 'up-chip way hero-perk' }, d.skill.name), `${d.skill.name} (자동 · ${d.skill.cooldown}초)`, d.skill.note));
+    }
     if (!ways.length) ways.push(tipOf(el('span', { className: 'up-chip way' }, st.ranged ? '원거리' : '근접'), st.ranged ? '원거리' : '근접', st.ranged ? `사거리 ${st.range}에서 공격` : '가까이 붙어 싸움'));
     const chips: Node[] = [], hurts: Node[] = [];
     if (sold && army) {
@@ -4199,7 +4229,8 @@ canvas.addEventListener('pointerup', (e) => {
   if (p.pointerType === 'mouse') {
     // Shift: 명령 예약 (the order waits its turn) · 선택 추가/제외; Ctrl: 같은 병종 모두
     const later = e.shiftKey, same = e.ctrlKey || e.metaKey;
-    const action = mouseReleaseAction(p.button, !!aiming, wasBox, wasLine, onBattlefield(e.clientX, e.clientY));
+    // a box begun on the field still selects when it is let go over the HUD (a panel, the cards, the minimap): only where it started counts
+    const action = mouseReleaseAction(p.button, !!aiming, wasBox, wasLine, (wasBox && p.button === 0 && !aiming) || onBattlefield(e.clientX, e.clientY));
     if (action !== 'select' || later || same) lastUnitClick = null;
     switch (action) {
       case 'aim-cancel': if (!later) aim(null); break;
@@ -4817,7 +4848,7 @@ function setupTactics() {
   const mode = !boss && !elite ? p?.mode : undefined;
   const odd = hostHere()?.lopsided;
   const cards = tacticCards({ realm: realmOf(army.route), boss, elite, goal, mode, tactics: boss ? [] : rollTactics(routeStage(army.route), islandSeed(), goal ? undefined : p?.mode), lopsidedName: odd ? UNITS[odd].name : undefined });
-  return el('div', { className: 'setup-tactics' }, el('b', {}, '적 전술'), ...cards.map((c) => el('span', { className: 'setup-tactic', title: c.detail }, el('i', { ariaHidden: 'true' }, c.icon), el('strong', {}, c.title), el('small', {}, c.detail))));
+  return el('div', { className: 'setup-tactics' }, el('b', {}, '적 전술'), el('div', { className: 'st-list' }, ...cards.map((c) => el('span', { className: 'setup-tactic', title: c.detail }, el('i', { ariaHidden: 'true' }, c.icon), el('strong', {}, c.title), el('small', {}, c.detail)))));
 }
 /** Present every encounter's briefing once, including the default approach. */
 function tellTactics() {

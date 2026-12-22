@@ -1808,9 +1808,10 @@ export class Figure {
         const torso = new THREE.Box3();
         for (const ch of this.body.children) if ((ch as THREE.Mesh).isMesh) torso.expandByObject(ch);
         const tw = torso.isEmpty() ? Math.max(size.x, size.z) : Math.max(torso.getSize(new THREE.Vector3()).x, torso.getSize(new THREE.Vector3()).z);
-        const r = tw * (body ? 0.3 : 0.12) / wr;
+        // the body: wound round the outside of the torso itself (a band narrower than the torso sank out of sight inside a robe or mail)
+        const r = body ? Math.max(size.x, size.z) * 0.36 / wr : tw * 0.12 / wr;
         for (const [dy, tilt] of [[0, 0.18], [r * (body ? 0.4 : 0.9), -0.12]] as const) { // two turns of cloth, crossed a little
-          const band = new THREE.Mesh(new THREE.TorusGeometry(r, r * (body ? 0.16 : 0.34), 5, 12).rotateX(Math.PI / 2), mat);
+          const band = new THREE.Mesh(new THREE.TorusGeometry(r, r * (body ? 0.12 : 0.34), 5, 14).rotateX(Math.PI / 2), mat);
           band.position.set(at.x, at.y + dy, at.z); band.rotation.z = tilt;
           limb.add(band);
           this.ownedGeometry.add(band.geometry);
