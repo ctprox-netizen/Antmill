@@ -33,6 +33,7 @@ export interface Unit {
   rearGroup?: number; // the actual entry group a commander follows, separate from other landings
   wave?: number; // the dead: which wave it rose with
   marked?: boolean; // 주술사 사냥: one of the shamans to hunt
+  atWork?: number; // last time it stood hitting a building (shrine, hut)
   calledAt?: number; // 기수 사냥: when it last called the field down on its attacker
   raisedBy?: number; // the shaman that called it back up: it falls again when that shaman does
   hushUntil?: number; // a shaman struck lately cannot raise till then
@@ -2233,6 +2234,7 @@ function act(b: Battle, u: Unit, dt: number) {
       if (u.think <= 0) u.think = 0.4;
       if (d2(u, h) > GOAL.shrineReach) { u.foe = null; return moveTo(b, u, h, dt); }
       u.facing = Math.atan2(h.x - u.x, h.z - u.z); // at the hut: keep facing it between blows
+      u.atWork = b.t; // the view keeps it looking at what it hits, not at a passer-by
       if (u.cd <= 0) {
         u.cd = UNITS[u.kind].cooldown;
         h.hp = Math.max(0, h.hp - UNITS[u.kind].dmg * u.power);
@@ -2249,6 +2251,7 @@ function act(b: Battle, u: Unit, dt: number) {
     const sh = b.shrine, reach = shrineReachOf(u);
     if (d2(u, sh) > reach) { u.foe = null; return moveTo(b, u, sh, dt); }
     u.facing = Math.atan2(sh.x - u.x, sh.z - u.z); // at the wall: keep facing it between blows
+      u.atWork = b.t; // the view keeps it looking at what it hits, not at a passer-by
     if (u.cd <= 0 && !u.citadelSwap) {
       u.cd = UNITS[u.kind].cooldown;
       sh.hp = Math.max(0, sh.hp - UNITS[u.kind].dmg * u.power);
@@ -2342,7 +2345,8 @@ function act(b: Battle, u: Unit, dt: number) {
   // they may attack a foe already in reach, but only player orders can move them.
   // An explicit attack-move (or patrol) authorizes mounted melee pursuit during the march.
   // Idle riders still never chase and the enemy-only automatic wheel is unchanged.
-  const manualOnly = u.side === 'ally' && (!!u.hold || keepsRange(u)
+  // 어택 땅: a thrower picks its foe from further than it can throw, so on an attack-move it walks up into range (never stands short of it)
+  const manualOnly = u.side === 'ally' && (!!u.hold || (keepsRange(u) && !(u.march && u.amove))
     || (UNITS[u.kind].mounted && UNITS[u.kind].charge && !(u.march && u.amove)));
   if (manualOnly && !(u.hold && u.post && d2(u, u.post) > 0.6)) return;
   if (manualOnly) { u.foe = null; return moveTo(b, u, u.post!, dt); } // 위치 사수: shoved off the spot, walk straight back
@@ -2998,7 +3002,8 @@ const EYE = 0.8, CHEST = 0.4; // in levels: where a flat shot leaves from and wh
 export function sight(b: Battle, u: { x: number; z: number; tile: Tile; kind?: UnitKind }, o: { x: number; z: number; tile: Tile }) {
   const d = d2(u, o), n = Math.ceil(d / 0.2); // fine enough not to skip a cliff's corner
   const top = Math.max(u.tile.h, o.tile.h);
-  if (u.kind && DIRECT_FIRE.has(u.kind)) {
+  // a flat shot from higher ground down onto lower is never caught by its own cliff's edge (the high ground's edge)
+  if (u.kind && DIRECT_FIRE.has(u.kind) && levelOf(b, u.x, u.z) <= levelOf(b, o.x, o.z) + 0.25) {
     const y0 = levelOf(b, u.x, u.z) + EYE, y1 = levelOf(b, o.x, o.z) + CHEST;
     for (let i = 1; i < n; i++) if (levelOf(b, u.x + ((o.x - u.x) * i) / n, u.z + ((o.z - u.z) * i) / n) > y0 + ((y1 - y0) * i) / n) return false;
   }
@@ -3251,7 +3256,8 @@ export function plannedWay(b: Battle, u: Unit, to: { x: number; z: number }): { 
 }
 
 /** 무빙 샷: the army's mounted archers loose from the saddle without stopping. */
-const movingShooter = (u: Unit) => u.side === 'ally' && !u.hero && !!UNITS[u.kind].mounted && !!UNITS[u.kind].ranged && UNITS[u.kind].ammo === undefined;
+const movingShooter = (u: Unit) => u.side === 'ally' && ((!u.hero && !!UNITS[u.kind].mounted && !!UNITS[u.kind].ranged && UNITS[u.kind].ammo === undefined)
+  || u.hk === 'bayar'); // 달리며 쏘기: 바야르 shoots on the move like a horse archer
 function ridingShot(b: Battle, u: Unit) {
   if (!movingShooter(u)) return;
   let mark = u.target && alive(u.target) && shooting(u, u.target) && d2(u, u.target) <= bowReach(u, u.target) && sight(b, u, u.target) ? u.target : null;

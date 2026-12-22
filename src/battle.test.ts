@@ -735,9 +735,9 @@ test('a building blocks a shot, so do a cliff and a stand of trees; one tree doe
   clear();
   mid.h = 1;
   assert.ok(!sight(b, me, foe), 'a cliff higher than both');
-  // a bow lofts its arrow over a ridge no higher than itself; a crossbow shoots flat and the ridge is in the way
+  // from the high ground down, ground no higher than the shooter never hides the foe (bow or flat shot alike)
   me.tile.h = 1;
-  assert.ok(!sight(b, me, foe), 'a crossbow: the ridge hides the foe below');
+  assert.ok(sight(b, me, foe), 'a crossbow on the high ground shoots down past its own edge');
   me.kind = 'hunter';
   assert.ok(sight(b, me, foe), 'a bow shooting down from the top');
   me.tile.h = 0; foe.tile.h = 1;
