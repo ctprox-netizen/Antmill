@@ -2195,10 +2195,12 @@ function showVillage(v: Place) {
   $('village-hire').className = 'hire-layout';
   const rows = board.map((_, ri) => {
     const origin = board[ri].find(slot => slot)?.origin ?? hirePeoples(army,v)[ri] ?? houseOf(realmOf(army.route)); // a fourth row: the local ruling house's retainers (2장)
-    // the people's own column: its mark, its name, how it regards the army; nothing else
-    const head = el('div', { className: `hire-people origin-${origin}` + (isHouse(origin) ? ' origin-noble' : '') + (origin === v.origin ? ' home' : '') },
+    const foreign = ri >= 4;
+    // Keep the faction name independent of the foreign-hire marker.
+    const head = el('div', { className: `hire-people origin-${origin}` + (isHouse(origin) ? ' origin-noble' : '') + (origin === v.origin ? ' home' : '') + (foreign ? ' hire-foreign' : '') },
       crest(origin),
-      el('b', {}, (ri >= 4 ? '외지 · ' : '') + ORIGINS[origin].name));
+      el('b', {}, ORIGINS[origin].name),
+      ...(foreign ? [el('span', { className: 'hire-foreign-badge', title: '외지 귀족' }, '외지')] : []));
     hoverTip(head, () => [el('b', {}, ORIGINS[origin].name), el('p', {}, repLine(origin))]); // regard told on the mouse, not written on the board
     const cells = board[ri].map((slot, ci) => {
       if (!slot) return el('div', { className: 'hire-cell empty' });

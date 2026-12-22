@@ -2,6 +2,10 @@
 export interface PatchNote { v: string; d: string; items: string[] } // d: the day it shipped (KST, YYYY-MM-DD): the notes are tabbed by day
 
 export const PATCH_NOTES: PatchNote[] = [
+  { v: '0.211.1', d: '2026-12-22', items: [
+    '외지 귀족 모병 행에 가문 이름과 분리된 외지 배지를 표시.',
+    '외지 귀족 등장 시 기존 네 행의 높이를 유지하고 추가 행은 세로 스크롤로 표시. 가문 이름의 줄바꿈을 방지하도록 글자 크기 조절.',
+  ] },
   { v: '0.211.0', d: '2026-12-22', items: [
     '아군 5부족 밸런스 개선: 산악 방패병·중갑병·철벽수호병의 주변 아군 원거리 피해 25% 감소를 승급 후에도 유지. 거목 방벽과 겹치면 강한 효과만 적용.',
     '습지·사막 병종 26종의 충돌 질량 설정. 낙타기수와 거목방패병의 충돌 무게 보강.',
