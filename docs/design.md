@@ -576,3 +576,6 @@ The formation is set with a 진형 button beside 전체 in the battle cards, for
 - 0.213.5: @property --ink가 전역 글씨색 --ink를 덮어쓴 문제 → --ink-wipe-r로 개명. 게이지 위치는 #isle/#boss-bar 실제 아래 끝 기준. 지도 지나온 칸 세피아·점선, 유물은 금 옆.
 - 0.213.6: 투척병 어택땅 시 keepsRange 수동대기 예외(사거리 밖 정지 버그), DIRECT_FIRE 하향 사격은 지면선 검사 생략, 건물 공격 중 view 구경 끄기(u.atWork), 기질 색 파랑/빨강/노랑/보라 + goodShare .7, 이벤트 그림책 버튼·칩·글씨 정리.
 - 0.213.6: 바야르 movingShooter 포함(이동 명령 중 사격), 패시브 설명 갱신.
+- 0.213.7: 이벤트 그림책 max-height:1000px 촘촘 배치. 캡처 도우미 tools/shot-boot.cjs (타이틀엔 army 없음).
+- 0.213.7: 이벤트 그림책 새 그림 틀(evb-frame/card/card-on/btn/btn-down/btn-off/tag/rule.webp, border-image). 카드 높이 --ch 고정으로 원형 자리 유지, 동전형 아이콘은 128%로 테두리 숨김.
+- 0.214.0: 이야기 이벤트 엔진 src/roadStory.ts (장면·조건 잠금·동전 판정·기질·전투 연결 storyWin·뒷이야기 storyFlags) 5종 전환. 결과창 resultView/gainRow (StoryLast gains, 기존 문장은 looseResult로 분해). 동전 coin-head/tail.webp.
