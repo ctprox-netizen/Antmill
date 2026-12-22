@@ -988,11 +988,14 @@ export const HIRE = {
   tierShare: { 1: [0.85, 0.15, 0], 2: [0.45, 0.45, 0.1] } as Record<number, number[]>, // a common cell's 1·2·3티어 share by chapter: 1장 mostly recruits, 2장 recruits and 2티어 alike, a 3티어 now and then
   veteranExtra: 40, // a 2티어 costs this much more
   eliteExtra: 90, // a 3티어 costs this much more than a recruit
-  nobleMin: 1, nobleMax: 3, // 2장: the local ruling house's retainers, in a row of their own
-  nobleCount: [0.6, 0.3, 0.1], // one mostly, two now and then, three rarely
+  nobleMin: 1, nobleMax: 5, // 2장: the local ruling house's retainers, in a row of their own
+  nobleCount: [0.55, 0.28, 0.12, 0.04, 0.01], // rare large retinues
+  foreignNobleChance: 0.075, // one additional retainer from another house
   nobleUp: 0.12, // a house's cell holds a 3티어 rarely
   nobleExtra: 100, // on top of a 2티어's price: about three times a recruit
 };
+
+export const NOBLE_COMPANY = { chance: 0.30, bulk: 5, bulkCost: 900, partial: 2, partialCost: 380 };
 
 export const REP = {
   ranks: [0, 3], // 낯섦 · 호의
@@ -1190,9 +1193,11 @@ export const PRISONER = {
 export type EventId = 'armory' | 'refugees' | 'chapel' | 'merchant' | 'ruins'
   | 'wreck' | 'burnt' | 'captive' | 'ice' | 'whalers' | 'abbey' | 'storm' | 'trader' | 'whitePass' | 'whiteDeserters' | 'whiteSmith'
   | 'lionManor' | 'lionLevy' | 'lionKnights' | 'wolfNomads' | 'wolfCaravan' | 'wolfHorses'
-  | 'siegePrep' | 'royalSpy'; // 4장's own (set on its road, never drawn)
+  | 'nobleCompany' | 'siegePrep' | 'royalSpy'; // 4장's own (set on its road, never drawn)
 /** head and line: the caption over the scene and its one bold line. */
-export const EVENTS: Record<EventId, { name: string; text: string; options: [string, string]; head?: string; line?: string }> = {
+export const EVENTS: Record<EventId, { name: string; text: string; options: [string, string] | [string, string, string]; head?: string; line?: string }> = {
+  nobleCompany: { name: '몰락한 가문의 병사들', head: '떠돌이 정예병', line: '섬길 주군을 잃은 종사들이 새 일자리를 찾는다', text: '함께 싸워 온 병사들이 용병단에 합류하려 한다.',
+    options: [`전원 영입: 금 ${NOBLE_COMPANY.bulkCost} · 귀족병종 ${NOBLE_COMPANY.bulk}명`, `일부 영입: 금 ${NOBLE_COMPANY.partialCost} · 귀족병종 ${NOBLE_COMPANY.partial}명`, '거절: 비용 없음'] },
   armory: { name: '버려진 무기고', text: '녹슨 무기 더미',
     options: ['챙기기: 병사 1명 즉시 승급', '팔기: 금 +45'] },
   refugees: { name: '피난민 무리', text: '싸울 사람을 찾는 무리',

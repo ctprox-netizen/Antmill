@@ -2198,7 +2198,7 @@ function showVillage(v: Place) {
     // the people's own column: its mark, its name, how it regards the army; nothing else
     const head = el('div', { className: `hire-people origin-${origin}` + (isHouse(origin) ? ' origin-noble' : '') + (origin === v.origin ? ' home' : '') },
       crest(origin),
-      el('b', {}, ORIGINS[origin].name));
+      el('b', {}, (ri >= 4 ? '외지 · ' : '') + ORIGINS[origin].name));
     hoverTip(head, () => [el('b', {}, ORIGINS[origin].name), el('p', {}, repLine(origin))]); // regard told on the mouse, not written on the board
     const cells = board[ri].map((slot, ci) => {
       if (!slot) return el('div', { className: 'hire-cell empty' });
@@ -2229,7 +2229,7 @@ function showVillage(v: Place) {
   // the gear stall stands at the board's right; the tree opens from beside 떠나기
   const codex = el('button', { id: 'village-tree-btn', className: 'plate-btn', type: 'button', onclick: () => { hireArmed = ''; treeFromTitle = true; treeBack = () => showVillage(v); show('tree'); renderTree(); } }, '병종 트리');
   $('leave').before(codex);
-  $('village-hire').replaceChildren(el('div', { className: 'hire-board' }, ...rows), el('div', { className: 'village-side' }, villageShop(v), heroTavern(v)));
+  $('village-hire').replaceChildren(el('div', { className: 'hire-board' + (rows.length > 4 ? ' hire-board-expanded' : '') }, ...rows), el('div', { className: 'village-side' }, villageShop(v), heroTavern(v)));
 }
 /** 여관, under the gear stall: the heroes staying in this village (none, one or two), each a fixed person; with the band full one must leave for another to join. */
 function heroTavern(v: Place): Node {
@@ -2411,7 +2411,7 @@ function showStop(p: Place, said = '') {
     .replace(/금 \+(\d+)/g, (_, n) => `금 +${Math.round(Number(n) * rewardMul(army.route.chapter))}`)) : [];
   $('village-hire').className = `event-layout event-${p.event ?? 'road'}`;
   $('village').classList.add('road-event');
-  const art = p.event && ART_READY.has(p.event) ? p.event : null;
+  const art = p.event === 'nobleCompany' ? 'lionKnights' : p.event && ART_READY.has(p.event) ? p.event : null;
   const scene = art
     ? el('div', { className: 'event-scene event-art', 'aria-hidden': 'true' },
       el('img', { className: 'event-illustration', src: `${import.meta.env.BASE_URL}assets/ui/ev-${art}.webp`, alt: '', decoding: 'async' }))
@@ -2421,20 +2421,20 @@ function showStop(p: Place, said = '') {
       el('span', { className: 'event-scene-structure' }),
       el('span', { className: 'event-scene-object' }),
       el('span', { className: 'event-scene-ground' }));
-  const marks: Record<string, [string, string]> = { armory: ['take', 'sell'], refugees: ['recruit', 'food'], chapel: ['pray', 'loot'],
+  const marks: Record<string, [string, string] | [string, string, string]> = { nobleCompany: ['recruit', 'recruit', 'fast'], armory: ['take', 'sell'], refugees: ['recruit', 'food'], chapel: ['pray', 'loot'],
     wreck: ['loot', 'sell'], burnt: ['recruit', 'food'], captive: ['sell', 'pray'], ice: ['fast', 'pouch'], whalers: ['recruit', 'sell'],
     abbey: ['pray', 'relic'], storm: ['food', 'fast'], trader: ['relic', 'sell'],
     whitePass: ['fast', 'sell'], whiteDeserters: ['recruit', 'food'], whiteSmith: ['promote', 'sell'], lionManor: ['loot', 'food'],
     lionLevy: ['recruit', 'food'], lionKnights: ['recruit', 'food'], wolfNomads: ['recruit', 'food'], wolfCaravan: ['escort', 'relic'], wolfHorses: ['fast', 'sell'] };
   const markOf = (i: number) => (p.event && marks[p.event]?.[i]) ?? (i === 0 ? 'take' : 'sell'); // every choice carries a painted icon, never a bare glyph
   const eventCopy = el('div', { className: 'event-scene-copy' },
-    el('small', {}, ev?.head ?? (p.event === 'armory' ? '버려진 무기고' : p.event === 'refugees' ? '길 위의 피난민' : '무너진 예배당')),
+    el('small', {}, (p.event === 'nobleCompany' ? ORIGINS[houseOf(realmOf(army.route))].name : ev?.head) ?? (p.event === 'armory' ? '버려진 무기고' : p.event === 'refugees' ? '길 위의 피난민' : '무너진 예배당')),
     el('b', {}, ev?.line ?? (p.event === 'armory' ? '쓸 만한 장비를 찾아냈다' : p.event === 'refugees' ? '도움이 필요한 이들이 모여 있다' : '오래된 예배당에 작은 흔적이 남아 있다')),
     el('span', {}, ev?.text ?? '길 위에서 뜻밖의 만남이 기다립니다.'));
   const heads = options.map((text) => text.split(': ')[0]);
   const choices = p.stock > 0 ? options.map((text, i) => {
     const [head, tail] = text.split(': ');
-    const ok = canChoose(army, p, i as 0 | 1);
+    const ok = canChoose(army, p, i as 0 | 1 | 2);
     return el('button', { className: `event-choice event-choice-${i + 1}`, type: 'button', disabled: !ok },
       el('span', { className: `event-choice-mark ev-ic-${markOf(i)}` }),
       el('span', {}, el('b', {}, head), el('small', {}, tail ?? '')),
@@ -2442,7 +2442,7 @@ function showStop(p: Place, said = '') {
   }) : [];
   // 선택 후 결정: a choice is only picked by a tap; the 결정 button below carries it out (as at the camp and the spoils)
   const actions = el('div', { className: 'event-actions' }, ...(choices.length ? choices : [el('div', { className: 'event-spent' }, '이곳에서 할 수 있는 일은 모두 끝났습니다.')]));
-  const decide = choices.length ? [confirmPick(choices, '결정', (i) => { const r = meet(army, p, i as 0 | 1); historyAction(army, heads[i] + ' · ' + r); keep(); showStop(p, `${heads[i]}. ${r}`); })] : [];
+  const decide = choices.length ? [confirmPick(choices, '결정', (i) => { const r = meet(army, p, i as 0 | 1 | 2); historyAction(army, heads[i] + ' · ' + r); keep(); showStop(p, `${heads[i]}. ${r}`); })] : [];
   if (!said) $('village-text').textContent = ''; // the event's words sit on the board beside the picture, not twice
   $('village-hire').replaceChildren(scene, eventCopy, actions, ...decide);
 }

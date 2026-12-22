@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { canChoose, eventHirePrice, meet, hireBoard, hirePeoples, hireCost, hireSlot, newArmy, slotCost, nextXp } from './army.ts';
-import { CAMPAIGN, HIRE, PEOPLES, UNITS, rewardMul } from './data.ts';
+import { CAMPAIGN, HIRE, NOBLE_COMPANY, HOUSES, ORIGINS, houseOf, PEOPLES, UNITS, rewardMul } from './data.ts';
 import type { Place } from './route.ts';
 
 const village = (): Place => ({ type: 'village', origin: 'coast', field: null, stock: 4, lane: 0, next: [] });
@@ -156,10 +156,10 @@ test('a full army past the chapter-2 goal still takes the retainer: the room gro
   assert.equal(army.soldiers.length, 21);
 });
 
-test('the tiers on offer: 1장 mostly recruits, 2장 recruits and 2티어 alike with a 3티어 now and then; a house one to three, a 3티어 rarely', () => {
+test('the tiers on offer: 1장 mostly recruits, 2장 recruits and 2티어 alike with a 3티어 now and then; a house one to five, a 3티어 rarely', () => {
   const tally = (chapter: number, realm?: 'north' | 'south' | 'west') => {
-    const t = [0, 0, 0, 0], house = [0, 0, 0, 0], houseTier = [0, 0, 0, 0];
-    for (let seed = 1; seed < 400; seed++) {
+    const t = [0, 0, 0, 0], house = [0, 0, 0, 0, 0, 0], houseTier = [0, 0, 0, 0];
+    for (let seed = 1; seed < 1500; seed++) {
       const army = newArmy(1, [], seed);
       army.route.chapter = chapter;
       if (realm) army.route.realm = realm;
@@ -174,9 +174,9 @@ test('the tiers on offer: 1장 mostly recruits, 2장 recruits and 2티어 alike 
   assert.ok(one.t1 > 0.78 && one.t2 > 0.08 && one.t3 === 0, JSON.stringify(one));
   const two = tally(2, 'south');
   assert.ok(two.t1 > 0.35 && two.t1 < 0.55 && two.t2 > 0.35 && two.t2 < 0.55 && two.t3 > 0.05 && two.t3 < 0.16, JSON.stringify(two));
-  const [, h1, h2, h3] = two.house;
+  const [, h1, h2, h3, h4, h5] = two.house;
   assert.equal(two.house[0], 0, 'always at least one');
-  assert.ok(h1 > h2 && h2 > h3 && h3 > 0, `house counts ${two.house}`);
+  assert.ok(h1 > h2 && h2 > h3 && h3 > h4 && h4 > h5 && h5 > 0, `house counts ${two.house}`);
   assert.ok(two.houseTier[3] > 0 && two.houseTier[3] < two.houseTier[2] / 4, `house tiers ${two.houseTier}`);
 });
 
@@ -209,3 +209,55 @@ test('a road meeting that offers men asks more in each later chapter', () => {
   meet(army, place, 0); assert.equal(army.gold, 0);
 });
 
+
+test('rare local fifth noble is hireable after three hires, and foreign offers are additional, saved, and rare', () => {
+  let foreign = 0, five = 0;
+  for (let seed = 1; seed <= 1500; seed++) {
+    const a = newArmy(1, [], seed);
+    a.route.chapter = 2; a.route.realm = 'south'; a.gold = 9999;
+    const v = village(), board = hireBoard(a,v);
+    const count = board[3].filter(Boolean).length;
+    if (count === 5) {
+      five++;
+      assert.equal(hireSlot(a,v,3,4),false);
+      for (const i of [0,1,2,3,4]) assert.ok(hireSlot(a,v,3,i));
+      assert.equal(a.soldiers.length,5);
+    }
+    if (board[4]) {
+      foreign++;
+      const actual = board[4].filter(Boolean);
+      assert.equal(actual.length,1);
+      assert.ok(HOUSES.includes(actual[0]!.origin));
+      assert.notEqual(actual[0]!.origin,houseOf('south'));
+      assert.equal(actual[0]!.kind,ORIGINS[actual[0]!.origin].recruit);
+      const before = JSON.stringify(board);
+      assert.equal(JSON.stringify(hireBoard(a,v)), before);
+      const restored = JSON.parse(JSON.stringify(v)) as Place;
+      assert.equal(JSON.stringify(hireBoard(a,restored)),before);
+      assert.ok(hireSlot(a,v,4,0));
+    }
+  }
+  assert.ok(five > 0 && five < 40, String(five));
+  assert.ok(foreign > 75 && foreign < 155, String(foreign));
+});
+
+test('noble company hires exact local retainers at the quoted price, with atomic money and capacity checks', async () => {
+  const { armyCap } = await import('./army.ts');
+  const company = (): Place => ({type:'event',event:'nobleCompany',stock:1,lane:0,next:[],origin:null,field:null});
+  for (const realm of ['north','south','west','white','lion','wolf'] as const) for (const choice of [0,1,2] as const) {
+    const a = newArmy(1,[],17); a.route.chapter = ['north','south','west'].includes(realm) ? 2 : 3; a.route.realm = realm;
+    a.gold = 900;
+    const p = company(), count = choice===0?NOBLE_COMPANY.bulk:choice===1?NOBLE_COMPANY.partial:0, cost = choice===0?NOBLE_COMPANY.bulkCost:choice===1?NOBLE_COMPANY.partialCost:0;
+    assert.ok(canChoose(a,p,choice));
+    assert.ok(meet(a,p,choice));
+    assert.equal(a.gold,900-cost); assert.equal(a.soldiers.length,count);
+    assert.ok(a.soldiers.every(s=>s.kind===ORIGINS[houseOf(realm)].recruit));
+    assert.equal(p.stock,0); assert.throws(()=>meet(a,p,choice));
+  }
+  const a = newArmy(1,[],42); a.route.chapter=2; a.route.realm='north'; a.gold=899; const p=company();
+  assert.equal(canChoose(a,p,0),false); assert.throws(()=>meet(a,p,0)); assert.equal(p.stock,1);
+  a.gold=900; a.soldiers=Array.from({length:armyCap(a)-2},(_,i)=>({id:i+1,kind:'conscript',xp:0}));
+  assert.equal(canChoose(a,p,0),false); assert.ok(canChoose(a,p,1));
+  assert.equal(canChoose(a,{...p,event:'chapel'},2),false);
+  a.soldiers.push({id:999,kind:'conscript',xp:0}); assert.equal(canChoose(a,p,1),false); assert.ok(canChoose(a,p,2));
+});

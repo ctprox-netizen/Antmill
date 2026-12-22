@@ -1623,7 +1623,7 @@ test('북방 사건: every meeting on the frozen coast can be met both ways, and
   const elites = route.rows.flat().filter((p) => p.type === 'elite').map((p) => p.elite!);
   const realm = realmOf(route);
   assert.notEqual(realm, 'dead');
-  for (const e of events) assert.ok([...REALM_EVENTS[realm], 'merchant'].includes(e), e);
+  for (const e of events) assert.ok([...REALM_EVENTS[realm], 'merchant', 'nobleCompany'].includes(e), e);
   for (const e of elites) assert.ok(REALM_ELITES[realm].includes(e), e);
 });
 
