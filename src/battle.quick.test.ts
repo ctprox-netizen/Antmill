@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { newArmy } from './army.ts';
 import { makeIsland, makeContinentalBattlefield, propAt, linked } from './island.ts';
-import { attackArc, realmTargetWeight, activeEnemyCommand, updateEnemyCommands, commandTargetWeight, strikeFor, startBattle, step, tileAt, order, modeState, holdGround, stop, hurt, attack, mountedCharging, recordMountedStep, separate, addUnitAt, type Unit } from './battle.ts';
+import { attackArc, realmTargetWeight, activeEnemyCommand, updateEnemyCommands, commandTargetWeight, commandShotValue, strikeFor, startBattle, step, tileAt, order, modeState, holdGround, stop, hurt, attack, mountedCharging, recordMountedStep, separate, addUnitAt, type Unit } from './battle.ts';
 import { BATTLE, UNITS, codexRealmOrder, codexOriginOrder } from './data.ts';
 import { toWorld, dist } from './hex.ts';
 
@@ -1025,6 +1025,7 @@ test('command doctrine profiles actual weapons, available roles and faction pref
   assert.equal(chooseDoctrine('lion','ranged',own),'mountedFlank');
   assert.equal(chooseDoctrine('dead','ranged',own),'normal');
   assert.equal(chooseDoctrine('lion','spear',own.filter(o=>o.kind==='lionKnight')),'normal');
+  assert.equal(chooseDoctrine('lion','shield',own.filter(o=>o.kind==='swordsman')),'normal');
   assert.equal(chooseDoctrine('white','cavalry',own.filter(o=>o.ranged)),'rangedProbe');
   const roles=assignCommandRoles('pikeScreen',own);
   assert.equal(roles[4],'screen');assert.equal(roles[5],'reserve');
@@ -1050,8 +1051,8 @@ test('a local command changes only after observation and preparation; no RNG, di
   const original=men[0].z;
   b.rand=oldRand;
   for(let i=0;i<10;i++)step(b,.05);
-  assert.ok(men.some(u=>u.commandMove?.revision===1),'role issued actual waypoint');
-  assert.ok(Math.abs(men[0].z-original)>.1);
+  assert.ok(men.every(u=>!u.commandMove?.at),'no false flank without a pinned front');
+  assert.ok(Math.abs(men[0].z-original)>.1||men[0].x>-1,'normal movement continues');
   allies.forEach((u,i)=>{u.kind='spearman';pos(u,6,i-1);});
   b.t=5;updateEnemyCommands(b);assert.equal(b.enemyCommands?.[101]?.threat,'ranged');
   b.t=7;men.forEach((u,i)=>{pos(u,-1,i-2);u.flee=false;u.hp=u.maxHp;u.rising=0;u.guard=undefined;u.home=undefined;u.roam=undefined;});updateEnemyCommands(b);assert.equal(b.enemyCommands?.[101]?.threat,'spear');
@@ -1124,4 +1125,42 @@ test('an opaque wall prevents observation and loss of the first scout does not c
   men[0].fallen=true;b.t=13;updateEnemyCommands(b);
   assert.equal(b.enemyCommands?.[7]?.doctrine,first.doctrine);
   assert.equal(b.enemyCommands?.[7]?.revision,first.revision);
+});
+
+test('a flank opens only behind real front pressure and stops when support falls',()=>{
+  const b=startBattle(makeContinentalBattlefield(23,'openfield'),newArmy(1,['crossbow','crossbow','crossbow','swordsman'],23),23);
+  b.nextWave=Infinity;b.realm='lion';b.t=1;
+  for(const t of b.island.tiles.values())Object.assign(t,{h:0,ramp:-1,wall:false,tree:false,rock:false,mud:false});
+  const pos=(u:Unit,x:number,z:number)=>Object.assign(u,{x,z,tile:tileAt(b,x,z)!});
+  const allies=b.units.filter(u=>u.side==='ally'&&!u.hero);b.units=[...allies];
+  const front=allies.find(u=>u.kind==='swordsman')!,bows=allies.filter(u=>u.kind==='crossbow');
+  pos(front,3,2);bows.forEach((u,i)=>pos(u,5+i*.5,-.5+i*.3));allies.forEach(u=>u.stun=1e9);
+  const rider=addUnitAt(b,'enemy','lionKnight',0,0);
+  const support=addUnitAt(b,'enemy','lionSword',2.3,2);
+  const mate=addUnitAt(b,'enemy','lionBow',0,2);
+  for(const u of [rider,support,mate])u.rearGroup=101;
+  support.foe=front;support.think=10;support.cd=10;
+  updateEnemyCommands(b);b.t=2;
+  assert.equal(activeEnemyCommand(b,rider)?.doctrine,'mountedFlank');
+  step(b,.05);
+  assert.ok(rider.commandMove?.at,'supported flank has an actual waypoint');
+  assert.equal(rider.commandMove?.supportId,support.id);
+  assert.ok(b.events.some(e=>e.type==='counter'&&e.id===rider.id&&e.word==='기동부대 우회!'));
+  support.fallen=true;step(b,.05);
+  assert.equal(rider.commandMove?.at,undefined);
+  assert.ok(!rider.fallen);
+});
+
+test('fire assessment accounts for armour, shield orientation and available HP, not armour class alone',()=>{
+  const b=startBattle(makeContinentalBattlefield(23,'openfield'),newArmy(1,['swordsman','crossbow'],23),23);
+  b.realm='west';b.nextWave=Infinity;b.t=2;
+  for(const t of b.island.tiles.values())Object.assign(t,{h:0,ramp:-1,wall:false,tree:false,rock:false,mud:false});
+  const x=addUnitAt(b,'enemy','ironXbow',0,0),shield=b.units.find(u=>u.kind==='swordsman')!;
+  Object.assign(shield,{x:4,z:0,tile:tileAt(b,4,0)!,facing:-Math.PI/2});
+  const front=commandShotValue(b,x,shield);
+  shield.facing=Math.PI/2;
+  const rear=commandShotValue(b,x,shield);
+  assert.ok(rear>front);
+  shield.gearDef=12;assert.ok(commandShotValue(b,x,shield)<rear);
+  shield.standUntil=3;assert.equal(commandShotValue(b,x,shield),0);
 });

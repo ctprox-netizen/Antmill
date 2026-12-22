@@ -37,7 +37,7 @@ const doctrine:Record<Realm,Record<Threat,Doctrine>>={
 };
 export const DOCTRINE_LABEL:Record<Doctrine,string>={
   normal:'기존 전술',shieldAdvance:'방패 엄호 진격!',screenedFire:'엄호 사격!',wideAttack:'산개 우회!',mountedFlank:'기동부대 우회!',
-  pikeScreen:'창병 엄호!',rangedProbe:'원거리 견제!',armourFocus:'중갑 집중 공격!',closeRanks:'전열 집결!',
+  pikeScreen:'창병 엄호!',rangedProbe:'원거리 견제!',armourFocus:'중갑 집중 공격!',closeRanks:'전열 공조!',
 };
 const isSpear=(t:CommandTroop)=>!t.ranged&&!!UNITS[t.kind].antiCharge;
 const isShield=(t:CommandTroop)=>!t.ranged&&!UNITS[t.kind].mounted&&(UNITS[t.kind].shield??1)<=.7;
@@ -56,6 +56,9 @@ export function chooseDoctrine(realm:Realm,threat:Threat,own:readonly CommandTro
   if(plan==='pikeScreen'&&!has(isSpear))plan=has(t=>t.ranged)?'rangedProbe':'normal';
   if(plan==='rangedProbe'&&!has(t=>t.ranged))plan=has(t=>isMobile(t)&&(!isRider(t)||threat!=='spear'))?'wideAttack':'normal';
   if(plan==='armourFocus'&&!has(isPiercer))plan=has(isMobile)?'wideAttack':'normal';
+  // A shield advance is a response to incoming missiles, not an answer
+  // to an opposing shield wall; absent mobile attackers, fight normally.
+  if(plan==='shieldAdvance'&&threat!=='ranged')plan='normal';
   // A stable group-derived variant, rather than consuming campaign RNG or
   // changing its mind every few seconds. Only alternate if the role exists.
   if(variant===0&&plan==='mountedFlank'&&has(t=>t.ranged)&&realm==='wolf')plan='rangedProbe';

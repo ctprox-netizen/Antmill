@@ -2,7 +2,7 @@
 // tiles only decide where you can walk (cliffs need a ramp) and how high you stand.
 import { CLASH, MACE_KINDS, inlandRealm, FOE_TREES, TACTICS, foeGrowth, growthStep, JARL, BOSS_KITS, bossKit, FOE_KIT, FLANK, PATH, fieldMix, RAID, REALMS, MASS, BATTLE, COUNTERS, CAMPAIGN, CAPTAIN, ELITES, FIELDS, FOES, FORM, GENERAL, GOAL, HUTS, MODE, MODES,  PRISONER, CONTRACT, type BattleMode, type Formation, type GoalKind, MASTERY, MELEE, PERKS, ROUTE, UNITS, WAVES, DIRECT_FIRE, foeTier, foeTiers, foeTierOf, stageMight, treeTier, foeLine, foeAt, foePower, wavesFor, type EliteKind, type Field, type Perk, type Realm, type RelicId, type UnitKind, type UnitStats, RELIC_DROP, PROMOTIONS, type TraitMods } from './data.ts';
 import { soldierMods } from './traits.ts';
-import { COMMAND, DOCTRINE_LABEL, assignCommandRoles, chooseDoctrine, formationScale, threatProfile, type CommandRole, type Doctrine, type Threat } from './enemyDoctrine.ts';
+import { COMMAND, DOCTRINE_LABEL, assignCommandRoles, chooseDoctrine, threatProfile, type CommandRole, type Doctrine, type Threat } from './enemyDoctrine.ts';
 import { DIRS, TILE, dist, fromWorld, key, neighbours, rng, toWorld } from './hex.ts';
 import { shipSpot } from './ground.ts';
 import { makeContinentalBattlefield, linked, propAt, steps, walk, type Island, type Tile } from './island.ts';
@@ -89,7 +89,8 @@ export interface Unit {
   sea?: boolean; // off the shore: the dead sink (shoved or thrown), a living soldier swims back to camp and sits the fight out
   calls?: number; // shamans: when it may call up the next body
   facing: number; // radians, 0 = +z
-  commandMove?: { revision:number; role?:CommandRole; at?: {x:number;z:number}; until:number }; // once per adopted directive
+  commandMove?: { revision:number; role?:CommandRole; at?: {x:number;z:number}; until:number; targetId?:number; supportId?:number; hp?:number; gap?:number; progressAt?:number }; // once per adopted directive
+  commandShotAt?:number; commandShotBest?:number;
   lastArcNotice?: number;
   combatTurnAt?: number; // one combat turn per simulation tick
   combatTurnTarget?: Unit;
@@ -203,7 +204,7 @@ export type BattleEvent =
   | { type: 'gate'; x: number; z: number; broken: boolean } // 4장 공성: the ram strikes the gate; or the gate gives way
   | { type: 'ramDown'; x: number; z: number }; // 4장 공성: a ram left without its crew is wrecked
 
-export interface EnemyCommandPlan { threat:Threat; doctrine:Doctrine; roles:Record<number,CommandRole>; focus:{x:number;z:number}; revision:number; readyAt:number; expires:number; }
+export interface EnemyCommandPlan { announced?:boolean; threat:Threat; doctrine:Doctrine; roles:Record<number,CommandRole>; focus:{x:number;z:number}; revision:number; readyAt:number; expires:number; }
 
 export interface Battle {
   enemyCommands?: Record<number,EnemyCommandPlan>;
@@ -1079,12 +1080,8 @@ function bandMarch(b: Battle, u: Unit, dt: number): boolean {
   const F = { x: Math.sin(band.dir), z: Math.cos(band.dir) }, S = { x: F.z, z: -F.x };
   const spot = (o: Unit) => {
     const df = o.slot!.f - leader.slot!.f, ds = o.slot!.s - leader.slot!.s;
-    const plan=activeEnemyCommand(b,leader);
-    const scale=plan?formationScale(plan.doctrine):1;
-    const forward=plan?.roles[o.id]==='screen'&&o!==leader?.6:0;
-    const p={x:leader.x+F.x*(df+forward)+S.x*ds*scale,z:leader.z+F.z*(df+forward)+S.z*ds*scale};
-    const tile=tileAt(b,p.x,p.z);
-    if((scale!==1||forward!==0)&&tile&&!tile.wall&&tile.h===leader.tile.h&&clearOfCliffs(b,tile,p.x,p.z)&&!solidsNear(b,p.x,p.z).some(x=>d2(x,p)<x.r+BATTLE.unitRadius))return p;
+    // Do not disrupt a marching band's established slots: re-spacing used to
+    // make the whole column wait for stragglers even while under fire.
     return { x: leader.x + F.x * df + S.x * ds, z: leader.z + F.z * df + S.z * ds };
   };
   if (u === leader) {
@@ -2411,78 +2408,160 @@ export function updateEnemyCommands(b:Battle) {
     const same=old?.doctrine===doctrine&&old.threat===profile.dominant;
     const focus={x:seen.reduce((n,o)=>n+o.x,0)/seen.length,z:seen.reduce((n,o)=>n+o.z,0)/seen.length};
     next[key]={threat:profile.dominant,doctrine,roles:assignCommandRoles(doctrine,own,profile.dominant),focus,
-      revision:same?old!.revision:b.t,readyAt:same?old!.readyAt:b.t+COMMAND.prep,expires:b.t+COMMAND.interval+.1};
-    // Announcement visible to the player. Not a passive buff and no RNG used.
-    if(!same&&doctrine!=='normal')b.events.push({type:'counter',id:men[0].id,word:DOCTRINE_LABEL[doctrine]});
+      revision:same?old!.revision:b.t,readyAt:same?old!.readyAt:b.t+COMMAND.prep,expires:b.t+COMMAND.interval+.1,announced:same?old!.announced:false};
   }
   b.enemyCommands=next;
 }
 
-/** Reweight only targets already admitted by the ordinary acquisition rules. */
+function announceCommand(b:Battle,u:Unit,plan:EnemyCommandPlan) {
+  if(!plan.announced){plan.announced=true;b.events.push({type:'counter',id:u.id,word:DOCTRINE_LABEL[plan.doctrine]});}
+}
+/** Local opportunities, never a reason to wait or extend acquisition range. */
+function commandVisible(b:Battle,u:Unit,o:Unit) {
+  return alive(o)&&o.rising<=0&&d2(u,o)<=COMMAND.sight&&sight(b,u,o);
+}
+function commandPressure(b:Battle,u:Unit,o:Unit) {
+  // The vanguard must actually be pinning this target, not just approaching.
+  return b.units.find(m=>m!==u&&commandMember(m)&&d2(m,u)<7&&
+    !shooting(m,o)&&!UNITS[m.kind].mounted&&m.stun<=0&&
+    (m.foe===o||m.engagedFoe===o)&&inReach(m,o,b));
+}
+function commandExposed(b:Battle,u:Unit,o:Unit) {
+  return commandVisible(b,u,o)&&shooting(o,null)&&!UNITS[o.kind].antiCharge&&
+    !b.units.some(p=>p.side===o.side&&p!==o&&alive(p)&&p.rising<=0&&UNITS[p.kind].antiCharge&&d2(p,o)<2.5);
+}
+/** Approximate the actual useful damage of an available shot, not raw armour
+ * class. It includes armour, facing, shields, cover, hit chance and overkill.
+ * It only changes an AI's selection, never combat damage or combat RNG. */
+export function commandShotValue(b:Battle,u:Unit,o:Unit) {
+  const st=UNITS[u.kind],ot=UNITS[o.kind];
+  const pierce=Math.max(0,Math.min(1,(st.pierce??0)+(u.gearPierce??0)));
+  const arc=attackArc(o,u);
+  let raw=st.dmg*u.power;
+  const hunter=COUNTERS[u.kind];if(hunter?.preys?.(o.kind))raw*=hunter.preyMul??1;
+  let dmg=Math.max(raw*BATTLE.defFloor,raw-defOf(o)*(1-pierce));
+  dmg*=directionalGuard(arc,(ot.shield??1)*(o.gearShield??1));
+  if(has(o,'pavise'))dmg*=directionalGuard(arc,.4);
+  if(o.tile.tree)dmg*=BATTLE.treeCover;
+  if((o.standUntil??0)>b.t)return 0;
+  const chance=Math.max(BATTLE.minHit,(st.acc??85)-(ot.eva??0))/100;
+  // Finishing a soldier removes its attacks; avoid needless overkill.
+  return (Math.min(o.hp,dmg)+(dmg>=o.hp?Math.min(raw,o.maxHp*.15):0))*chance;
+}
+
+/** Reweight targets only when a concrete combat opportunity exists. */
 export function commandTargetWeight(b:Battle,u:Unit,o:Unit):number {
   const plan=activeEnemyCommand(b,u);
-  if(!plan||!commandMember(u)||d2(u,o)>COMMAND.sight||!plan.roles[u.id]||plan.doctrine==='normal')return 1;
+  if(!plan||plan.doctrine==='normal'||!commandMember(u)||!plan.roles[u.id]||!commandVisible(b,u,o))return 1;
   const role=plan.roles[u.id],st=UNITS[u.kind],ot=UNITS[o.kind];
-  // Never ignore a nearby enemy actually in contact to seek a more distant one.
-  if(!shooting(u,o)&&inReach(u,o,b))return .75;
-  if(plan.threat==='spear'&&st.mounted&&!shooting(u,o)&&ot.antiCharge)return 1.4;
-  if(role==='screen'||role==='reserve')return (ot.mounted||ot.charge) ? .66 : 1;
-  if(role==='flank'){
-    if(ot.antiCharge&&st.mounted)return 1.4;
-    return shooting(o,null)?.76:attackArc(o,u)==='front'?1:.87;
+  // Already committed to contact, charge or a special pursuit: don't retarget.
+  if(u.engagedFoe&&alive(u.engagedFoe)&&inReach(u,u.engagedFoe,b))return 1;
+  if((u.run??0)>=BATTLE.chargeRun*.5||u.wheelPhase||u.lostFoe)return 1;
+  if(shooting(u,o)&&inReach(u,o,b)){
+    if(plan.doctrine==='armourFocus'||plan.doctrine==='screenedFire'||plan.doctrine==='rangedProbe'){
+      // Relative yield among currently shootable targets only. Never march
+      // toward an armoured victim when a useful shot is available here.
+      const value=commandShotValue(b,u,o);
+      if(u.commandShotAt!==b.t){
+        u.commandShotAt=b.t;u.commandShotBest=value;
+        for(const q of b.units)if(q.side==='ally'&&q!==o&&alive(q)&&q.rising<=0&&inReach(u,q,b)&&shooting(u,q))u.commandShotBest=Math.max(u.commandShotBest,commandShotValue(b,u,q));
+      }
+      const best=u.commandShotBest??value;
+      if(best<=0)return 1;
+      const useful=value/best;
+      return useful>=.85? .68 : useful<.45 ? 1.25 : 1;
+    }
+    return 1;
   }
-  if(plan.doctrine==='rangedProbe'&&shooting(u,o))return ot.antiCharge?.72:1;
-  if(plan.doctrine==='armourFocus'&&role==='fire')return (ot.def??0)>=5?.72:1;
-  if(plan.doctrine==='screenedFire'&&role==='fire')return shooting(o,null)?.78:1;
-  if(plan.doctrine==='shieldAdvance'&&role==='front')return shooting(o,null)?.9:1;
+  if(!shooting(u,o)&&inReach(u,o,b))return 1;
+  if(role==='flank'&&commandExposed(b,u,o)){
+    // A real exposed shot is attractive only once another soldier pins
+    // the front. Let existing cavalry charge AI finish the attack.
+    if(b.units.some(q=>q.side==='ally'&&q!==o&&commandPressure(b,u,q)&&d2(q,o)<5)&&
+       d2(u,o)<=d2(u,nearestActiveEnemy(b,u)??o)+2.5)return .72;
+  }
+  if((plan.doctrine==='closeRanks'||plan.doctrine==='shieldAdvance')&&role==='front'&&
+    !st.mounted&&!shooting(u,o)&&d2(u,o)<=d2(u,nearestActiveEnemy(b,u)??o)+.8&&commandPressure(b,u,o))return .78;
+  if((role==='screen'||role==='reserve')&&UNITS[u.kind].antiCharge&&ot.mounted&&
+    b.units.some(m=>m.side===u.side&&m!==u&&commandMember(m)&&shooting(m,null)&&
+      d2(m,o)<3.5&&d2(u,o)<=3.5))return .72;
+  if(plan.threat==='spear'&&st.mounted&&ot.antiCharge&&
+     b.units.some(q=>q.side==='ally'&&q!==o&&!UNITS[q.kind].antiCharge&&commandVisible(b,u,q)&&d2(u,q)<=d2(u,o)+1.5))return 1.15;
   return 1;
 }
 
-/** Brief role-based movement after a band releases. One verified waypoint per
- * directive, no long detours, no holding an army forever, and no charge reset
- * or pursuit extension on an already engaged unit. */
-function commandManoeuvre(b:Battle,u:Unit,dt:number):boolean {
-  const plan=activeEnemyCommand(b,u);
-  if(!plan||!commandMember(u)||u.band!==undefined||plan.doctrine==='normal'||u.raider||u.wheelPhase||
-      u.engagedFoe||u.lostFoe||u.coveringFoe||u.regroup||(u.meleeRecoveryUntil??0)>b.t||(u.tauntUntil??0)>b.t||(u.backUntil??0)>b.t||
-      (u.run??0)>=BATTLE.chargeRun*.5||u.citadelSwap){
-    if(u.commandMove?.at)u.commandMove.at=undefined;
-    return false;
-  }
-  const role=plan.roles[u.id];
-  if(role!=='flank'&&role!=='screen'&&role!=='reserve'){if(u.commandMove?.at)u.commandMove.at=undefined;return false;}
-  const foes=b.units.filter(o=>o.side==='ally'&&alive(o)&&o.rising<=0&&d2(u,o)<3);
-  if(foes.some(o=>d2(u,o)<1.8||inReach(u,o,b))){u.commandMove={revision:plan.revision,role,until:0};return false;}
-  let move=u.commandMove;
-  if(move?.revision!==plan.revision){
-    move=u.commandMove={revision:plan.revision,role,until:b.t+COMMAND.manoeuvre};
-    const dx=plan.focus.x-u.x,dz=plan.focus.z-u.z,L=Math.hypot(dx,dz);
-    if(role==='flank'&&L>=3&&L<=COMMAND.sight){
-      // Waypoint is only a short lateral shift; the normal cavalry charge
-      // and pathfinder then take over as usual.
-      const side=u.id%2?1:-1;
-      for(const sign of [side,-side]){
-        const p={x:u.x+dx/L*.7+dz/L*sign*2.2,z:u.z+dz/L*.7-dx/L*sign*2.2};
-        if(straightWay(b,u,p)&&tileAt(b,p.x,p.z)?.h===u.tile.h){move.at=p;break;}
+function safeCommandPoint(b:Battle,u:Unit,p:{x:number;z:number}) {
+  return tileAt(b,p.x,p.z)?.h===u.tile.h&&straightWay(b,u,p)&&
+    !solidsNear(b,p.x,p.z).some(o=>d2(o,p)<o.r+BATTLE.unitRadius);
+}
+/** Select a short advance toward a real target/ally, never a blind sideways
+ * step. A pinned vanguard and an exposed enemy are required for flanking. */
+function commandWaypoint(b:Battle,u:Unit,role:CommandRole) {
+  const enemies=b.units.filter(o=>o.side==='ally'&&commandVisible(b,u,o));
+  const nearest=enemies.reduce((n,o)=>Math.min(n,d2(u,o)),Infinity);
+  const mates=b.units.filter(m=>m!==u&&commandMember(m)&&d2(m,u)<5&&m.stun<=0);
+  if(role==='flank'){
+    for(const target of enemies.filter(o=>commandExposed(b,u,o)).sort((a,c)=>d2(u,a)-d2(u,c))){
+      if(d2(u,target)>nearest+2.5||d2(u,target)<2.5)continue;
+      const pinned=enemies.find(q=>q!==target&&d2(q,target)<5&&commandPressure(b,u,q));
+      const support=pinned&&commandPressure(b,u,pinned);
+      if(!support)continue;
+      const dx=target.x-u.x,dz=target.z-u.z,L=Math.hypot(dx,dz);
+      const advance=Math.min(1.7,L-1);
+      const candidates=[1,-1].map(sign=>({x:u.x+dx/L*advance+dz/L*sign*.6,z:u.z+dz/L*advance-dx/L*sign*.6}));
+      for(const p of candidates){
+        if(d2(p,target)>=L-.8||!safeCommandPoint(b,u,p))continue;
+        // Do not ride through the spears protecting the front.
+        if(UNITS[u.kind].mounted&&enemies.some(q=>UNITS[q.kind].antiCharge&&d2(p,q)<2.2))continue;
+        return {at:p,targetId:target.id,supportId:support.id};
       }
-    }else if(role==='screen'||role==='reserve'){
-      const mates=b.units.filter(o=>o!==u&&o.side===u.side&&o.rearGroup===u.rearGroup&&commandMember(o)&&d2(u,o)<4);
-      const shooter=mates.filter(o=>shooting(o,null)).sort((a,c)=>d2(u,a)-d2(u,c))[0]??
-        (role==='screen'&&(plan.doctrine==='shieldAdvance'||plan.doctrine==='pikeScreen')?mates.find(o=>plan.roles[o.id]==='front'&&!UNITS[o.kind].mounted):undefined);
-      if(shooter){
-        const x=plan.focus.x-shooter.x,z=plan.focus.z-shooter.z,len=Math.hypot(x,z)||1;
-        const gap=role==='reserve'?(UNITS[u.kind].mounted?-.8:.8):1.45;
-        const p={x:shooter.x+x/len*gap,z:shooter.z+z/len*gap};
-        if(d2(u,p)<4&&straightWay(b,u,p)&&tileAt(b,p.x,p.z)?.h===u.tile.h)move.at=p;
+    }
+  }else if(role==='screen'){
+    // Intercept only an actual nearby threat to a friendly shooter; never
+    // retreat to a notional formation position or leave a fight to do so.
+    for(const support of mates.filter(m=>shooting(m,null)).sort((a,c)=>d2(u,a)-d2(u,c))){
+      for(const target of enemies.filter(o=>d2(support,o)<3.5&&!shooting(o,null)).sort((a,c)=>d2(a,support)-d2(c,support))){
+        const L=d2(support,target),gap=Math.min(1.3,L*.65);
+        if(L<.5||d2(u,target)>nearest+1.3)continue;
+        const p={x:support.x+(target.x-support.x)/L*gap,z:support.z+(target.z-support.z)/L*gap};
+        if(d2(u,p)>.4&&d2(u,p)<=1.8&&d2(p,target)<d2(u,target)-.3&&safeCommandPoint(b,u,p))
+          return {at:p,targetId:target.id,supportId:support.id};
       }
     }
   }
-  if(!move.at||move.role!==role||b.t>=move.until||d2(u,move.at)<.4||
-      tileAt(b,move.at.x,move.at.z)?.h!==u.tile.h||!straightWay(b,u,move.at)||
-      solidsNear(b,move.at.x,move.at.z).some(o=>d2(o,move.at!)<o.r+BATTLE.unitRadius)){
-    move.at=undefined;return false;
+  // Reserves still advance with the group; no passive waiting/retreat.
+  return undefined;
+}
+
+function commandManoeuvre(b:Battle,u:Unit,dt:number):boolean {
+  const plan=activeEnemyCommand(b,u);
+  const cancel=()=>{if(u.commandMove)u.commandMove.at=undefined;return false;};
+  if(!plan||!commandMember(u)||u.band!==undefined||plan.doctrine==='normal'||u.raider||u.wheelPhase||
+      u.engagedFoe||u.lostFoe||u.coveringFoe||u.regroup||(u.meleeRecoveryUntil??0)>b.t||(u.tauntUntil??0)>b.t||(u.backUntil??0)>b.t||
+      (u.run??0)>=BATTLE.chargeRun*.5||u.citadelSwap)return cancel();
+  const role=plan.roles[u.id];
+  if(role!=='flank'&&role!=='screen')return cancel();
+  if(b.units.some(o=>o.side==='ally'&&alive(o)&&o.rising<=0&&(d2(u,o)<1.8||inReach(u,o,b)))){
+    u.commandMove={revision:plan.revision,role,until:0};return false;
   }
-  u.foe=null;moveTo(b,u,move.at,dt);return true;
+  let move=u.commandMove;
+  if(move?.revision!==plan.revision||(!move.at&&move.until<0&&b.t>=-move.until)){
+    const waypoint=commandWaypoint(b,u,role);
+    // No opportunity yet: fight normally, check again after a short interval,
+    // rather than standing idle or permanently missing the opening.
+    if(!waypoint){u.commandMove={revision:plan.revision,role,until:-(b.t+.4)};return false;}
+    move=u.commandMove={revision:plan.revision,role,until:b.t+Math.min(COMMAND.manoeuvre,1.1),...waypoint,hp:u.hp,gap:d2(u,waypoint.at),progressAt:b.t};
+  }
+  if(!move.at||move.role!==role||b.t>=move.until||d2(u,move.at)<.4||!safeCommandPoint(b,u,move.at))return cancel();
+  const target=b.units.find(o=>o.id===move.targetId),support=b.units.find(o=>o.id===move.supportId);
+  if(!target||!support||!commandVisible(b,u,target)||!commandMember(support)||support.stun>0||u.hp<(move.hp??u.hp)-u.maxHp*.08||
+      (role==='flank'&&(!commandExposed(b,u,target)||!((support.foe&&alive(support.foe)&&inReach(support,support.foe,b))||(support.engagedFoe&&alive(support.engagedFoe)&&inReach(support,support.engagedFoe,b)))))||
+      (role==='screen'&&(!shooting(support,null)||d2(support,target)>3.5))||
+      d2(move.at,target)>=d2(u,target)+.2)return cancel();
+  const gap=d2(u,move.at);
+  if(gap<(move.gap??Infinity)-.1){move.gap=gap;move.progressAt=b.t;}
+  if(b.t-(move.progressAt??b.t)>.35)return cancel();
+  announceCommand(b,u,plan);u.foe=null;moveTo(b,u,move.at,dt);return true;
 }
 
 /** Local, role-based tactics. Never extends detection or pursuit and never
@@ -2671,6 +2750,8 @@ function look(b: Battle, u: Unit) {
   // stay on the current foe unless someone else is clearly closer (the margin stops it flipping between two)
   if (keep && !(best && best !== cur && bd < targetScore(b, u, cur!, d2(u, cur!), anchor, st, marching) - BATTLE.retarget)) return;
   u.foe = best;
+  const plan=activeEnemyCommand(b,u);
+  if(best&&plan&&!plan.announced&&commandTargetWeight(b,u,best)<1)announceCommand(b,u,plan);
 }
 
 /** Tiles within n steps' walk. */
