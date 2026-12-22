@@ -116,6 +116,7 @@ export interface Unit {
   hGuardUntil?: number; hGuardCut?: number; // 방패 함성·도발 일격·철벽: blows taken are cut till then
   hHasteUntil?: number; hHaste?: number; // 전투 함성: strikes quicker till then
   hBraceUntil?: number; // 창 대열: stops a charge as a spear does till then
+  braceReadyAt?: number; // 저지: a spear that has just stopped a horse needs a moment before it can stop the next
   markUntil?: number; // 흰매의 눈: arrows bite deeper till then
   slowUntil?: number; // 파고드는 베기: walks at half pace till then
   disarmUntil?: number; // 창대 베기: cannot strike till then
@@ -3157,10 +3158,14 @@ function strike(b: Battle, u: Unit, o: Unit) {
     u.run = 0;
     u.chargeCalled = false;
     u.charged = true;
-    if (UNITS[o.kind].antiCharge || (o.hBraceUntil ?? 0) > b.t || (o.side === 'ally' && !UNITS[o.kind].ranged && aura(b, o, 'spearLine', 6))) {
+    if ((o.braceReadyAt ?? 0) <= b.t && (UNITS[o.kind].antiCharge || (o.hBraceUntil ?? 0) > b.t || (o.side === 'ally' && !UNITS[o.kind].ranged && aura(b, o, 'spearLine', 6)))) {
+      o.braceReadyAt = b.t + BATTLE.braceCooldown;
       const pikes = o.side === 'ally' && rel(b, 'whitePikes'); // 백십자 장창 묶음
       u.stun = BATTLE.chargeStun + (o.side === 'ally' && aura(b, o, 'spearLine', 6) ? 1 : 0) + (pikes ? 1 : 0); // 창 대열: held a moment longer
       b.events.push({ type: 'counter', id: u.id, word: '저지!' });
+      b.events.push({ type: 'attack', id: o.id, target: u.id }); // the spear thrusts into the horse's chest...
+      o.facing = Math.atan2(u.x - o.x, u.z - o.z);
+      shove(u, u.x - o.x, u.z - o.z, BATTLE.braceShove, o); // ...and the rider is thrown back off it
       hurt(b, u, UNITS[o.kind].dmg * o.power * BATTLE.spearVsChargeMul * (pikes ? 1.5 : 1), o, false);
       return;
     }
