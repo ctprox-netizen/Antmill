@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { newArmy } from './army.ts';
 import { makeIsland, makeContinentalBattlefield, propAt, linked } from './island.ts';
-import { attackArc, realmTargetWeight, activeEnemyCommand, updateEnemyCommands, commandTargetWeight, commandShotValue, strikeFor, startBattle, step, tileAt, order, modeState, holdGround, stop, hurt, attack, mountedCharging, recordMountedStep, separate, addUnitAt, type Unit } from './battle.ts';
+import { attackArc, realmTargetWeight, activeEnemyCommand, updateEnemyCommands, updateEnemyOperations, commandTargetWeight, commandShotValue, strikeFor, startBattle, step, tileAt, order, modeState, holdGround, stop, hurt, attack, mountedCharging, recordMountedStep, separate, addUnitAt, type Unit } from './battle.ts';
 import { BATTLE, UNITS, codexRealmOrder, codexOriginOrder } from './data.ts';
 import { toWorld, dist } from './hex.ts';
 
@@ -1163,4 +1163,65 @@ test('fire assessment accounts for armour, shield orientation and available HP, 
   assert.ok(rear>front);
   shield.gearDef=12;assert.ok(commandShotValue(b,x,shield)<rear);
   shield.standUntil=3;assert.equal(commandShotValue(b,x,shield),0);
+});
+
+function operationFixture(){
+  const b=startBattle(makeContinentalBattlefield(23,'openfield'),newArmy(1,['crossbow','crossbow','swordsman'],23),23);
+  b.nextWave=Infinity;b.realm='lion';b.t=1;
+  for(const t of b.island.tiles.values())Object.assign(t,{h:0,ramp:-1,wall:false,tree:false,rock:false,mud:false});
+  const allies=b.units.filter(u=>u.side==='ally'&&!u.hero);b.units=[...allies];
+  const pos=(u:Unit,x:number,z:number)=>Object.assign(u,{x,z,tile:tileAt(b,x,z)!});
+  const pinned=allies.find(u=>u.kind==='swordsman')!,bows=allies.filter(u=>u.kind==='crossbow');
+  pos(pinned,3,0);pos(bows[0],5,0);pos(bows[1],6,1);allies.forEach(u=>{u.stun=1e9;u.hp=1e6;u.maxHp=1e6;});
+  const front=[addUnitAt(b,'enemy','lionSword',2.3,0),addUnitAt(b,'enemy','lionSword',3,.8)];
+  const mobile=[addUnitAt(b,'enemy','lionKnight',0,-.8),addUnitAt(b,'enemy','lionKnight',0,.8)];
+  const fire=[addUnitAt(b,'enemy','lionBow',-1,-2),addUnitAt(b,'enemy','lionBow',-1,2)];
+  [...front,...mobile,...fire].forEach((u,i)=>{u.rearGroup=i<3?101:102;u.cd=10;});
+  front.forEach(u=>{u.foe=pinned;u.think=10;});
+  return {b,pinned,bows,front,mobile,fire,pos};
+}
+test('a coordinated mobile element uses one target and shared flank side only after two front soldiers engage',()=>{
+  const {b,pinned,bows,front,mobile}=operationFixture();
+  front[1].foe=null;updateEnemyOperations(b);assert.deepEqual(b.enemyOperations,[]);
+  front[1].foe=pinned;b.t=1.5;updateEnemyOperations(b);
+  const op=b.enemyOperations?.[0];assert.ok(op);assert.equal(op.kind,'flank');
+  assert.equal(op.target,bows[0].id);assert.equal(op.pinned,pinned.id);
+  assert.deepEqual(new Set(op.mobile),new Set(mobile.map(u=>u.id)));
+  const initial=mobile.map(u=>u.x);
+  step(b,.05);
+  assert.ok(mobile.every((u,i)=>u.operationMove?.id===op.id&&u.x>initial[i]),'both move in the same simulation tick');
+  assert.equal(b.events.filter(e=>e.type==='counter'&&e.word==='별동대 협공!').length,1);
+  for(const u of front)u.fallen=true;
+  step(b,.05);
+  assert.ok(mobile.every(u=>u.operationMove?.done),'both abandon the joint command when the front collapses');
+});
+test('group attacks cannot release on hidden or spear-protected routes, small groups, or special missions',()=>{
+  for(const obstacle of ['spear','small','boss','wall'] as const){
+    const {b,pinned,bows,mobile}=operationFixture();
+    if(obstacle==='spear'){pinned.kind='spearman';}
+    if(obstacle==='small')mobile[1].fallen=true;
+    if(obstacle==='boss')b.boss=true;
+    if(obstacle==='wall')for(let z=-3;z<=3;z+=.1){const t=tileAt(b,1,z);if(t)t.wall=true;}
+    updateEnemyOperations(b);
+    assert.ok(!(b.enemyOperations??[]).some(op=>op.kind==='flank'),obstacle);
+  }
+});
+test('a support volley assigns ready shooters to a common finishable target without changing cooldowns',()=>{
+  const {b,pinned,mobile,fire,bows,pos}=operationFixture();
+  for(const u of mobile){u.kind='lionSword';u.rearGroup=102;}
+  pinned.hp=6;pinned.maxHp=100;bows.forEach((u,i)=>pos(u,14,i));
+  for(const u of fire)u.cd=.3;
+  updateEnemyOperations(b);
+  const op=b.enemyOperations?.find(op=>op.kind==='volley');assert.ok(op);
+  assert.equal(op.target,pinned.id);assert.equal(op.fire.length,2);
+  assert.ok(fire.every(u=>u.cd===.3),'no cooldown reset');
+});
+
+test('a two-member operation also aborts when one of the mobile soldiers is lost',()=>{
+  const {b,mobile}=operationFixture();
+  updateEnemyOperations(b);assert.ok(b.enemyOperations?.length);
+  step(b,.05);assert.ok(mobile[1].operationMove);
+  mobile[0].fallen=true;step(b,.05);
+  assert.equal(mobile[1].operationMove?.done,true);
+  assert.equal(mobile[1].operationMove?.failed,true);
 });

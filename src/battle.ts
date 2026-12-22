@@ -91,6 +91,7 @@ export interface Unit {
   facing: number; // radians, 0 = +z
   commandMove?: { revision:number; role?:CommandRole; at?: {x:number;z:number}; until:number; targetId?:number; supportId?:number; hp?:number; gap?:number; progressAt?:number }; // once per adopted directive
   commandShotAt?:number; commandShotBest?:number;
+  operationMove?:{id:number; hp:number; distance:number; progressAt:number; done?:boolean; failed?:boolean};
   lastArcNotice?: number;
   combatTurnAt?: number; // one combat turn per simulation tick
   combatTurnTarget?: Unit;
@@ -206,7 +207,16 @@ export type BattleEvent =
 
 export interface EnemyCommandPlan { announced?:boolean; threat:Threat; doctrine:Doctrine; roles:Record<number,CommandRole>; focus:{x:number;z:number}; revision:number; readyAt:number; expires:number; }
 
+export interface EnemyOperation {
+  id:number; kind:'flank'|'volley'; front:number[]; pinned:number; target:number;
+  mobile:number[]; fire:number[]; points:Record<number,{x:number;z:number}>;
+  started:number; until:number; announced?:boolean;
+}
 export interface Battle {
+  enemyOperations?:EnemyOperation[];
+  enemyOperationNext?:number;
+  enemyOperationSerial?:number;
+  enemyOperationUsed?:Set<string>;
   enemyCommands?: Record<number,EnemyCommandPlan>;
   enemyCommandNext?: number;
   island: Island;
@@ -1960,6 +1970,7 @@ export function step(b: Battle, dt: number) {
   sellswordStep(b);
   mercenaryMorale(b);
   updateEnemyCommands(b);
+  updateEnemyOperations(b);
   runQueues(b);
   goalStep(b);
   if (b.mode) modeStep(b);
@@ -2278,6 +2289,7 @@ function act(b: Battle, u: Unit, dt: number) {
     u.backUntil = 0; // nowhere to fall back to: stand and fight
   }
   const foe = u.foe && alive(u.foe) ? u.foe : null;
+  if (operationManoeuvre(b,u,dt)) return;
   if (commandManoeuvre(b,u,dt)) return;
   if (u.side==='enemy' && b.realm==='white' && !b.boss && !b.mode && !b.goal && !b.clash && !u.guard && !u.home && !u.roam && !commander(u) && !UNITS[u.kind].ranged && !UNITS[u.kind].mounted && !u.wheelPhase) {
     const close=b.units.some(x=>x.side!==u.side&&alive(x)&&x.rising<=0&&inReach(x,u,b)&&!shooting(x,u));
@@ -2433,7 +2445,7 @@ function commandExposed(b:Battle,u:Unit,o:Unit) {
 /** Approximate the actual useful damage of an available shot, not raw armour
  * class. It includes armour, facing, shields, cover, hit chance and overkill.
  * It only changes an AI's selection, never combat damage or combat RNG. */
-export function commandShotValue(b:Battle,u:Unit,o:Unit) {
+export function commandShotValue(b:Battle,u:Unit,o:Unit,finishBonus=true) {
   const st=UNITS[u.kind],ot=UNITS[o.kind];
   const pierce=Math.max(0,Math.min(1,(st.pierce??0)+(u.gearPierce??0)));
   const arc=attackArc(o,u);
@@ -2446,7 +2458,7 @@ export function commandShotValue(b:Battle,u:Unit,o:Unit) {
   if((o.standUntil??0)>b.t)return 0;
   const chance=Math.max(BATTLE.minHit,(st.acc??85)-(ot.eva??0))/100;
   // Finishing a soldier removes its attacks; avoid needless overkill.
-  return (Math.min(o.hp,dmg)+(dmg>=o.hp?Math.min(raw,o.maxHp*.15):0))*chance;
+  return (Math.min(o.hp,dmg)+(finishBonus&&dmg>=o.hp?Math.min(raw,o.maxHp*.15):0))*chance;
 }
 
 /** Reweight targets only when a concrete combat opportunity exists. */
@@ -2494,6 +2506,176 @@ function safeCommandPoint(b:Battle,u:Unit,p:{x:number;z:number}) {
   return tileAt(b,p.x,p.z)?.h===u.tile.h&&straightWay(b,u,p)&&
     !solidsNear(b,p.x,p.z).some(o=>d2(o,p)<o.r+BATTLE.unitRadius);
 }
+// Operations coordinate nearby elements across arrival groups. They rely on
+// existing orders/cooldowns, never put a unit on a waiting post or release a band.
+const OPERATION={interval:.4,minLocal:6,minFront:2,minMobile:2,maxMobile:4,maxFire:3,window:2,walkWindow:1.1} as const;
+function operationReady(u:Unit) {
+  return commandMember(u)&&u.band===undefined&&u.stun<=0&&!u.raider&&!u.lostFoe&&!u.wheelPhase&&!u.regroup&&!u.citadelSwap;
+}
+function operationFree(b:Battle,u:Unit) {
+  return operationReady(u)&&!(u.engagedFoe&&alive(u.engagedFoe))&&!u.coveringFoe&&
+    (u.run??0)<BATTLE.chargeRun*.5&&(u.tauntUntil??0)<=b.t&&(u.backUntil??0)<=b.t&&(u.meleeRecoveryUntil??0)<=b.t;
+}
+function operationFront(b:Battle,u:Unit,target:Unit) {
+  return operationReady(u)&&!UNITS[u.kind].mounted&&!shooting(u,target)&&
+    (u.foe===target||u.engagedFoe===target)&&inReach(u,target,b);
+}
+function operationFrontNear(b:Battle,u:Unit,pinned:Unit) {
+  const o=u.engagedFoe??u.foe;
+  return !!o&&alive(o)&&d2(o,pinned)<3.2&&operationFront(b,u,o);
+}
+function operationFireReady(b:Battle,u:Unit,pinned:Unit) {
+  // A ranged fighter that has already fired may participate at its next
+  // normal reload, but never turn away from a melee engagement or a taunt.
+  if(!operationReady(u)||u.cd>.7||u.coveringFoe||(u.tauntUntil??0)>b.t||
+    !shooting(u,pinned)||!inReach(u,pinned,b))return false;
+  const current=u.engagedFoe??u.foe;
+  return !current||!alive(current)||!inReach(u,current,b)||shooting(u,current);
+}
+function operationMobile(u:Unit) {
+  const st=UNITS[u.kind];
+  return !shooting(u,null)&&(!!st.mounted||st.speed>=2.25&&!st.antiCharge&&(st.shield??1)>.7);
+}
+function operationPinned(b:Battle,pinned:Unit,front:number[]) {
+  return alive(pinned)&&front.some(id=>{const m=b.units.find(u=>u.id===id);return !!m&&operationFrontNear(b,m,pinned);});
+}
+function operationMobileIntact(b:Battle,op:EnemyOperation,target:Unit) {
+  return op.mobile.filter(id=>{
+    const m=b.units.find(u=>u.id===id);
+    return !!m&&operationReady(m)&&commandVisible(b,m,target)&&!(m.operationMove?.id===op.id&&m.operationMove.failed);
+  }).length>=OPERATION.minMobile;
+}
+function operationMember(b:Battle,u:Unit) {
+  if(!commandEnabled(b)||b.enemyOperationNext===Infinity||u.side!=='enemy')return undefined;
+  return b.enemyOperations?.find(op=>b.t<op.until&&(op.mobile.includes(u.id)||op.fire.includes(u.id)||op.front.includes(u.id)));
+}
+function operationAnnounce(b:Battle,u:Unit,op:EnemyOperation) {
+  if(!op.announced){op.announced=true;b.events.push({type:'counter',id:u.id,word:op.kind==='flank'?'별동대 협공!':'집중 지원 사격!'});}
+}
+function operationThreat(b:Battle,u:Unit,target:Unit,p:{x:number;z:number}) {
+  if(!UNITS[u.kind].mounted)return false;
+  // Check the entire short approach rather than only its endpoint.
+  const dx=p.x-u.x,dz=p.z-u.z,L=dx*dx+dz*dz||1;
+  return b.units.some(o=>{
+    if(o.side!=='ally'||!UNITS[o.kind].antiCharge||!commandVisible(b,u,o))return false;
+    const t=Math.max(0,Math.min(1,((o.x-u.x)*dx+(o.z-u.z)*dz)/L));
+    return d2(o,{x:u.x+dx*t,z:u.z+dz*t})<2.2||d2(o,target)<2.5;
+  });
+}
+export function updateEnemyOperations(b:Battle) {
+  if(!commandEnabled(b)||b.enemyCommandNext===Infinity||b.t<(b.enemyOperationNext??0))return;
+  b.enemyOperationNext=b.t+OPERATION.interval;
+  const troops=b.units.filter(operationReady),enemies=b.units.filter(o=>o.side==='ally'&&alive(o)&&o.rising<=0);
+  const byId=new Map(troops.map(u=>[u.id,u]));
+  const operations=(b.enemyOperations??[]).filter(op=>{
+    const target=enemies.find(o=>o.id===op.target),pinned=enemies.find(o=>o.id===op.pinned);
+    if(b.t>=op.until||!target||!pinned||!operationPinned(b,pinned,op.front))return false;
+    if(op.kind==='flank')return operationMobileIntact(b,op,target);
+    const ids=op.fire;
+    return ids.filter(id=>{const m=byId.get(id);return m&&commandVisible(b,m,target);}).length>=2;
+  });
+  b.enemyOperations=operations;
+  if(troops.length<OPERATION.minLocal)return;
+  const occupied=new Set(operations.flatMap(op=>[...op.front,...op.mobile,...op.fire]));
+  const used=b.enemyOperationUsed??=new Set();
+  for(const pinned of enemies){
+    if(operations.length>=2)break;
+    const front=troops.filter(u=>!occupied.has(u.id)&&operationFrontNear(b,u,pinned));
+    if(front.length<OPERATION.minFront||!front.some(u=>operationFront(b,u,pinned)))continue;
+    const near=troops.filter(u=>!occupied.has(u.id)&&d2(u,pinned)<7);
+    if(near.length<OPERATION.minLocal)continue;
+    // A short, coherent sweep is released only once the vanguard is engaged.
+    // Everybody in the mobile element must see the SAME unprotected shooter.
+    const mobiles=near.filter(u=>operationFree(b,u)&&operationMobile(u)&&
+      !enemies.some(o=>d2(u,o)<1.8||inReach(u,o,b)));
+    let created:EnemyOperation|undefined;
+    if(mobiles.length>=OPERATION.minMobile){
+      for(const target of enemies.filter(o=>o!==pinned&&d2(o,pinned)<5&&shooting(o,null)).sort((a,c)=>d2(a,pinned)-d2(c,pinned)||a.id-c.id)){
+        if(used.has('f'+target.id))continue;
+        const candidates=mobiles.filter(u=>commandExposed(b,u,target)&&d2(u,target)>=2.5&&
+          d2(u,target)<=d2(u,nearestActiveEnemy(b,u)??target)+2.5).sort((a,c)=>d2(a,target)-d2(c,target)||a.id-c.id);
+        if(candidates.length<OPERATION.minMobile)continue;
+        // Shared side selected for maximum safe participation, never an
+        // individual left/right decision. Slots keep the element separated.
+        const center={x:candidates.reduce((n,u)=>n+u.x,0)/candidates.length,z:candidates.reduce((n,u)=>n+u.z,0)/candidates.length};
+        const dx=target.x-center.x,dz=target.z-center.z,L=Math.hypot(dx,dz)||1;
+        for(const sign of [1,-1]){
+          const points:EnemyOperation['points']={},members:number[]=[];
+          for(const u of candidates){
+            if(members.length>=OPERATION.maxMobile)break;
+            const ux=target.x-u.x,uz=target.z-u.z,D=Math.hypot(ux,uz)||1;
+            const p={x:u.x+ux/D*1.45+dz/L*sign*.55,z:u.z+uz/D*1.45-dx/L*sign*.55};
+            if(d2(p,target)>D-.65||!safeCommandPoint(b,u,p)||operationThreat(b,u,target,p)||
+              Object.values(points).some(q=>d2(q,p)<BATTLE.unitRadius*2))continue;
+            points[u.id]=p;members.push(u.id);
+          }
+          if(members.length<OPERATION.minMobile)continue;
+          created={id:b.enemyOperationSerial=(b.enemyOperationSerial??0)+1,kind:'flank',front:front.slice(0,3).map(u=>u.id),
+            pinned:pinned.id,target:target.id,mobile:members,fire:[],points,started:b.t,until:b.t+OPERATION.window};
+          used.add('f'+target.id);break;
+        }
+        if(created)break;
+      }
+    }
+    // A support volley is a target assignment only: no cooldown reset, no
+    // withholding a shot. Commit when 2+ ready weapons can finish a front foe.
+    const shooters=near.filter(u=>operationFireReady(b,u,pinned))
+      .filter(u=>{
+        const value=commandShotValue(b,u,pinned);
+        const best=enemies.reduce((n,o)=>shooting(u,o)&&inReach(u,o,b)?Math.max(n,commandShotValue(b,u,o)):n,0);
+        return value>0&&value>=best*.8;
+      }).sort((a,c)=>commandShotValue(b,c,pinned)-commandShotValue(b,a,pinned)||a.id-c.id);
+    if(shooters.length>=2&&!used.has('v'+pinned.id)){
+      const fire:number[]=[];let damage=0;
+      for(const u of shooters.slice(0,OPERATION.maxFire)){
+        fire.push(u.id);damage+=commandShotValue(b,u,pinned,false);
+        if(fire.length>=2&&damage>=pinned.hp)break;
+      }
+      if(damage>=pinned.hp&&commandShotValue(b,shooters[0],pinned,false)<pinned.hp){
+        if(created){created.fire=fire;used.add('v'+pinned.id);}
+        else{created={id:b.enemyOperationSerial=(b.enemyOperationSerial??0)+1,kind:'volley',front:front.slice(0,3).map(u=>u.id),
+          pinned:pinned.id,target:pinned.id,mobile:[],fire,points:{},started:b.t,until:b.t+OPERATION.window};used.add('v'+pinned.id);}
+      }
+    }
+    if(created){
+      operations.push(created);
+      for(const id of [...created.front,...created.mobile,...created.fire])occupied.add(id);
+    }
+  }
+}
+function operationTargetWeight(b:Battle,u:Unit,o:Unit) {
+  const op=operationMember(b,u);
+  if(!op||!commandVisible(b,u,o))return 1;
+  const pinned=b.units.find(q=>q.id===op.pinned);
+  if(!pinned||!operationPinned(b,pinned,op.front))return 1;
+  if(op.fire.includes(u.id)&&o===pinned&&operationFireReady(b,u,pinned))return .56;
+  if(operationFree(b,u)&&op.mobile.includes(u.id)&&o.id===op.target&&operationMobileIntact(b,op,o)&&!(u.operationMove?.id===op.id&&u.operationMove.failed)&&commandExposed(b,u,o)&&
+     d2(u,o)<=d2(u,nearestActiveEnemy(b,u)??o)+2.5&&!operationThreat(b,u,o,o))return .6;
+  return 1;
+}
+function operationManoeuvre(b:Battle,u:Unit,dt:number) {
+  const op=operationMember(b,u);
+  if(!op||!op.mobile.includes(u.id)){if(u.operationMove)u.operationMove.done=true;return false;}
+  const p=op.points[u.id],target=b.units.find(o=>o.id===op.target),pinned=b.units.find(o=>o.id===op.pinned);
+  if(!p)return false;
+  if(u.operationMove?.id!==op.id)u.operationMove={id:op.id,hp:u.hp,distance:d2(u,p),progressAt:b.t};
+  const state=u.operationMove;
+  const cancel=(failed=true)=>{state.done=true;state.failed=failed;return false;};
+  if(state.done)return false;
+  if(d2(u,p)<.4||(u.run??0)>=BATTLE.chargeRun*.5)return cancel(false);
+  // Contacts, charges, damage, blocked paths and failed support never hold
+  // the soldier back: this immediately returns to the old combat AI.
+  if(!operationFree(b,u)||!target||!pinned||!operationMobileIntact(b,op,target)||!operationPinned(b,pinned,op.front)||
+     !commandExposed(b,u,target)||b.t>=op.started+OPERATION.walkWindow||
+     !safeCommandPoint(b,u,p)||operationThreat(b,u,target,p)||
+     u.hp<state.hp-u.maxHp*.08||d2(p,target)>=d2(u,target)+.2||
+     b.units.some(o=>o.side==='ally'&&alive(o)&&o.rising<=0&&(d2(u,o)<1.8||inReach(u,o,b))))return cancel();
+  const gap=d2(u,p);
+  if(gap<state.distance-.1){state.distance=gap;state.progressAt=b.t;}
+  if(b.t-state.progressAt>.35)return cancel();
+  operationAnnounce(b,u,op);u.foe=null;moveTo(b,u,p,dt);return true;
+}
+
 /** Select a short advance toward a real target/ally, never a blind sideways
  * step. A pinned vanguard and an exposed enemy are required for flanking. */
 function commandWaypoint(b:Battle,u:Unit,role:CommandRole) {
@@ -2613,7 +2795,7 @@ function targetScore(b: Battle, u: Unit, o: Unit, d: number, anchor: { x: number
       if (o.hp / o.maxHp < 0.45) score *= 0.9;
     }
   }
-  return score * Math.max(.48,Math.min(1.8,realmTargetWeight(b,u,o)*commandTargetWeight(b,u,o)));
+  return score * Math.max(.48,Math.min(1.8,realmTargetWeight(b,u,o)*commandTargetWeight(b,u,o)*operationTargetWeight(b,u,o)));
 }
 
 /** Garrison-only behavior. Reserve units may fight locally, but never join
@@ -2752,6 +2934,8 @@ function look(b: Battle, u: Unit) {
   u.foe = best;
   const plan=activeEnemyCommand(b,u);
   if(best&&plan&&!plan.announced&&commandTargetWeight(b,u,best)<1)announceCommand(b,u,plan);
+  const op=operationMember(b,u);
+  if(best&&op&&!op.announced&&operationTargetWeight(b,u,best)<1)operationAnnounce(b,u,op);
 }
 
 /** Tiles within n steps' walk. */
