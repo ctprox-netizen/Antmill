@@ -292,6 +292,16 @@ export function gainRep(army: Army, o: Origin, n: number): boolean {
 }
 
 /** A camp: drill (every soldier learns some) or forage (gold). Once per camp. Returns what happened, for the screen. */
+/** The camp's rest: each wounded soldier or hero recovers at the camp's chance (times mult); the names of those who did. */
+export function campHeal(army: Army, mult = 1): string[] {
+  const out: string[] = [], heal = (army.perk === 'medics' ? PERK_FX.medicsHeal : CAMP.healChance) * mult;
+  for (const unit of [...army.soldiers, ...army.heroes]) {
+    if (!unit.hurt || army.rand() >= heal * (1 + (modsOf(army, unit).recover ?? 0))) continue;
+    recoverUnit(unit, army); out.push('perks' in unit ? unit.name : soldierLabel(unit));
+  }
+  return out;
+}
+export const campHealPct = (army: Army, mult = 1) => Math.round(Math.min(1, (army.perk === 'medics' ? PERK_FX.medicsHeal : CAMP.healChance) * mult) * 100);
 export function makeCamp(army: Army, place: Place, choice: 0 | 1, healed?: { recovered: string[]; still: string[] }): string {
   if (place.type !== 'camp' || place.stock <= 0) throw new Error('no camp');
   place.stock = 0;

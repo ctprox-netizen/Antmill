@@ -6,12 +6,12 @@ import { STORIES, STORY_WINS, sceneOf, storyBlock, storyChoose, storyEchoes, sto
 import type { EventId } from './data.ts';
 
 const army = (seed: number) => { const a = newArmy(1, ['conscript', 'pikeman', 'pikeman', 'pikeman', 'crossbow', 'hunter'], seed); a.route = makeRoute(seed, 1); a.route.row = 2; a.gold = 500; return a; };
-const place = (event: EventId): Place => ({ type: 'event', event, origin: null, field: null, stock: 1, lane: 0, next: [] });
+const place = (event: EventId | 'camp'): Place => (event === 'camp' ? { type: 'camp', origin: null, field: null, stock: 1, lane: 0, next: [] } : { type: 'event', event, origin: null, field: null, stock: 1, lane: 0, next: [] });
 
 test('every story: each choice of each scene resolves without error, going on, ending or turning to a fight', () => {
   for (const [event, st] of Object.entries(STORIES)) for (const [id, sc] of Object.entries(st!.scenes)) sc.choices.forEach((c, i) => {
     for (const seed of [1, 2, 3, 4, 5, 6]) {
-      const a = army(seed), p = place(event as EventId); p.scene = id; p.storyLoot = 30; p.storyDigs = 1;
+      const a = army(seed), p = place(event as EventId | 'camp'); p.scene = id; if (seed % 2) a.soldiers[0].hurt = true; p.storyLoot = 30; p.storyDigs = 1;
       if (storyBlock(a, c)) continue;
       const r = storyChoose(a, p, i);
       assert.ok(r.say.length > 3 && r.line.length > 3, `${event}/${id}/${i}`);
@@ -71,4 +71,16 @@ test('a spear wall counts 창병·장창병, not throwers or lancers', () => {
   for (const k of ['javelineer', 'javelineer', 'lancer'] as const) a.soldiers.push({ ...a.soldiers[0], id: 900 + a.soldiers.length, kind: k });
   const wall = sceneOf(place('refugees'))!.choices.find((c) => c.need?.label.includes('창병'))!;
   assert.ok(storyBlock(a, wall), 'throwers and lancers are no spear wall');
+});
+
+test('every road meeting, both shops and the camp play as stories; every fight has a prize and every later echo is known', () => {
+  const all = ['nobleCompany','armory','refugees','chapel','merchant','ruins','whitePass','whiteDeserters','whiteSmith','lionManor','lionLevy','lionKnights','wolfNomads','wolfCaravan','wolfHorses','siegePrep','royalSpy','wreck','burnt','captive','ice','whalers','abbey','storm','trader','camp'];
+  for (const k of all) assert.ok(STORIES[k as EventId], `${k} has no story`);
+  for (const k of all) for (const sc of Object.values(STORIES[k as EventId]!.scenes)) assert.ok(sc.choices.length >= 2 && sc.choices.length <= 4, `${k}: ${sc.choices.length} choices`);
+});
+test('the camp heals at its chance and pays; the merchant sells its wares at their price', () => {
+  const a = army(8), p = place('camp'); a.soldiers[0].hurt = true; const g = a.gold;
+  const r = storyChoose(a, p, 1); assert.ok(a.gold > g); assert.ok(r.gains.some((x) => x.k === 'gold')); assert.ok(r.gains.some((x) => x.k === 'none' && /회복/.test(x.what)));
+  const b = army(9), m = place('merchant'); const g2 = b.gold; const got = storyChoose(b, m, 0);
+  assert.equal(b.relics.length, 1); assert.ok(b.gold < g2); assert.ok(got.gains.some((x) => x.k === 'relic'));
 });

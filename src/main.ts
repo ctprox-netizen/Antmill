@@ -20,7 +20,7 @@ import {
   hirePeoples
 } from './army.ts';
 import { RELIC_ART } from './relicArt.ts';
-import { STORIES, gainText, storyPrizeChips, sceneOf, storyBlock, storyChoose, storyEchoes, storyPrize, storyToFight, type Gain, type StoryLast } from './roadStory.ts';
+import { STORIES, gainText, storyKey, storyPrizeChips, sceneOf, storyBlock, storyChoose, storyEchoes, storyPrize, storyToFight, type Gain, type StoryLast } from './roadStory.ts';
 import { COMMON_HEROES, HERO_DEFS, MERIT, heroDef, heroLook, lookColor, type HeroDef } from './heroes.ts';
 import { EQUIPMENT, EQUIPMENT_LIST, EQUIPMENT_TIER_NAME, equipmentTierForRow, type EquipmentStats, type EquipmentId } from './equipment.ts';
 import { ICONS, PRIZE_ART, icon, iconAt, type IconName } from './icons.ts';
@@ -2387,10 +2387,11 @@ function showStop(p: Place, said = '') {
   $('village-text').textContent = said || (ev ? ev.text : '휴식: 하나 선택');
   stopPurse();
   if (practiceStage === 'merchant') practiceHint('3/4 · 유물을 선택하고 구매하세요. 떠나기로 부대 편성 훈련.', 'shop');
-  if (p.event === 'merchant' || p.event === 'ruins') return relicStop(p, said);
   const echoes = storyEchoes(army); // 뒷이야기: what an earlier meeting set going pays out here
   if (echoes.length) { for (const e of echoes) historyAction(army, `${e.line} · ${e.gains.map(gainText).join(' · ')}`); keep(); echoPop(echoes); }
-  if (p.type === 'event' && p.event && STORIES[p.event]) return storyStop(p, said);
+  const sk = storyKey(p);
+  if ((p.type === 'event' || p.type === 'camp') && sk && STORIES[sk as keyof typeof STORIES]) return storyStop(p, said);
+  if (p.event === 'merchant' || p.event === 'ruins') return relicStop(p, said);
   if (p.type === 'camp') {
     $('village-title').textContent = p.title ?? '야영지';
     const heal = { t: `부상 회복 ${recoveryPct(CAMP.healChance)}`, c: 'g' as const };
@@ -2723,13 +2724,13 @@ function rollStamp(roll: { p: number; won: boolean }): HTMLElement {
 }
 /** The story page's reading column (슬더스식): which scene of how many, what the last choice came to, then the scene's own words. */
 function storyNarr(p: Place, text: string): HTMLElement {
-  const st = STORIES[p.event!]!; const ids = Object.keys(st.scenes); const at = Math.max(0, ids.indexOf(p.scene ?? st.start));
+  const st = STORIES[storyKey(p) as keyof typeof STORIES]!; const ids = Object.keys(st.scenes); const at = Math.max(0, ids.indexOf(p.scene ?? st.start));
   const steps = el('div', { className: 'evn-steps' }, ...ids.map((_, i) => el('i', { className: i < at ? 'past' : i === at ? 'now' : '' })), el('span', {}, `장면 ${at + 1}`));
   const prev = p.scene && p.storyLast ? [el('div', { className: 'evn-prev' },
     el('span', { className: 'evn-was' }, `▸ ${p.storyLast.head}${p.storyLast.roll ? (p.storyLast.roll.won ? ' · 앞면, 성공' : ' · 뒷면, 실패') : ''}`),
     el('p', {}, p.storyLast.line),
     ...(p.storyLast.gains.length ? [el('div', { className: 'evr small' }, el('div', { className: 'evr-rows' }, ...p.storyLast.gains.map(gainRow)))] : []))] : [];
-  return el('div', { className: 'evn' }, steps, ...prev, el('p', { className: 'evn-now' }, text), el('small', { className: 'evn-hint' }, '하나를 고르세요 · 고른 뒤에는 되돌릴 수 없습니다'));
+  return el('div', { className: 'evn' }, ...(ids.length > 1 ? [steps] : []), ...prev, el('p', { className: 'evn-now' }, text), el('small', { className: 'evn-hint' }, '하나를 고르세요 · 고른 뒤에는 되돌릴 수 없습니다'));
 }
 /** 뒷이야기: a card over the screen telling what an earlier choice came to; click or wait to close. */
 function echoPop(list: { line: string; gains: Gain[] }[]) {
@@ -2769,26 +2770,31 @@ function looseResult(text: string): StoryLast {
  *  scene, end the meeting, or turn it into a fight whose prize is paid when won. */
 function storyStop(p: Place, said: string) {
   const sc = sceneOf(p);
-  const ev = EVENTS[p.event!];
+  const camp = p.type === 'camp';
+  const ev = camp ? { name: p.title ?? '야영지', head: '휴식', line: '불가에 모여 숨을 고른다', text: '다음 여정을 준비할 시간입니다.' } : p.event === 'merchant' ? { ...EVENTS.merchant, name: '떠돌이 상인', head: '행상' } : p.event === 'ruins' ? { ...EVENTS.ruins, name: p.title ?? '버려진 진지', head: '수색' } : EVENTS[p.event!];
   const realmName = REALMS[realmOf(army.route)].name;
-  const art = `assets/ui/ev-${p.event}.webp`;
+  const art = camp ? `assets/${realmArt('camp-night')}.webp` : p.event === 'merchant' ? `assets/${realmArt('trader-stall')}.webp` : p.event === 'ruins' ? 'assets/ui/scene-outpost.webp' : `assets/ui/ev-${p.event}.webp`;
+  const tag = camp ? '휴식' : p.event === 'merchant' ? '상점' : p.event === 'ruins' ? '수색' : '이야기';
   const done = p.stock <= 0 || !sc;
   $('village-title').textContent = ev.name;
   const cards: BookCard[] | null = done ? null : sc!.choices.map((c) => {
-    const block = storyBlock(army, c);
+    const block = storyBlock(army, c, p);
     const devOpen = !!army.developerMode && !!c.need && !c.need.ok(army); // shown open, marked so the tester knows
     const title = typeof c.title === 'string' ? c.title : c.title(army, p);
     const chips = c.chips(army, p);
     if (c.odds && !chips.some((x) => /%/.test(x.t))) chips.unshift({ t: `성공 ${Math.round(c.odds(army, p) * 100)}%`, c: 'f' });
     if (devOpen) chips.unshift({ t: `개발자: ${c.need!.label} 무시`, c: 'n' });
-    return { ic: c.ic, title: c.need && !block ? `[${c.need.label}] ${title}` : title, chips, block };
+    const relicArt = c.art?.(army, p);
+    return { ...(relicArt ? { art: RELIC_ART[relicArt] } : { ic: c.ic }), title: c.need && !block ? `[${c.need.label}] ${title}` : title, chips, block };
   });
   const text = sc && !done ? (typeof sc.text === 'string' ? sc.text : sc.text(army, p)) : ev.text;
-  bookStop({ art, kicker: `${realmName} · ${ev.head ?? ev.name}`, line: (!done && sc?.line) || ev.line || ev.name, text: done ? text : '', tag: '이야기',
+  bookStop({ art, kicker: `${realmName} · ${ev.head ?? ev.name}`, line: (!done && sc?.line) || ev.line || ev.name, text: done ? text : '', tag,
     lead: '', leadNode: done ? undefined : storyNarr(p, text),
     resultNode: done && p.storyLast ? resultView(p.storyLast) : undefined, go: '결정', cards,
     onGo: (i) => {
+      const had = army.relics.length;
       const r = storyChoose(army, p, i);
+      if (!practiceStage && !army.developerMode) for (const x of army.relics.slice(had)) noteRelic(localStorage, x); // the codex learns each new relic
       historyAction(army, r.say);
       if (r.fight) { storyToFight(army, p); keep(); toast(r.say); showSetup(true); return; }
       keep();
