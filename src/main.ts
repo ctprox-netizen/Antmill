@@ -2416,7 +2416,7 @@ function showStop(p: Place, said = '') {
   // 그림책형: the picture and story on the left, choice cards and independent confirmation on the right
   $('village-hire').className = `event-layout evb event-${p.event ?? 'road'}`;
   $('village').classList.add('road-event', 'ev-book');
-  $('village').classList.toggle('ev-open', p.stock > 0);
+  $('village').classList.toggle('ev-open', p.stock > 0 && options.some((_, i) => canChoose(army, p, i as 0 | 1 | 2))); // nothing it can take: free to walk on
   const art = p.event && ART_READY.has(p.event) ? `assets/ui/ev-${p.event}.webp` : `assets/${realmArt('camp-night')}.webp`;
   const marks: Record<string, [string, string] | [string, string, string]> = { nobleCompany: ['recruit', 'recruit', 'fast'], armory: ['take', 'sell'], refugees: ['recruit', 'food'], chapel: ['pray', 'loot'],
     wreck: ['loot', 'sell'], burnt: ['recruit', 'food'], captive: ['sell', 'pray'], ice: ['fast', 'pouch'], whalers: ['recruit', 'sell'],
@@ -4474,6 +4474,8 @@ function escape(): boolean {
   }
   if (practiceStage || tutorial) { showTitle(); return true; }
   if (!$('title').hidden && '__TAURI_INTERNALS__' in window) { confirmQuit(); return true; }
+  if (!$('village').hidden && $('village').classList.contains('ev-open')) { toast('선택지를 하나 골라야 떠날 수 있습니다'); return true; } // 사건: no walking away from it unanswered
+  if (!$('village').hidden && visible($('leave')) && !($('leave') as HTMLButtonElement).disabled) { $('leave').click(); return true; } // over the map: its own way out first
   for (const id of SCREENS) {
     const b = BACK[id];
     if (b && !$(id).hidden) { const btn = $(b); if (visible(btn) && !(btn as HTMLButtonElement).disabled) btn.click(); return true; }
