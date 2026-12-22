@@ -20,6 +20,7 @@ import {
   hirePeoples
 } from './army.ts';
 import { RELIC_ART } from './relicArt.ts';
+import { STORIES, sceneOf, storyBlock, storyChoose, storyEchoes, storyPrize, storyToFight } from './roadStory.ts';
 import { COMMON_HEROES, HERO_DEFS, MERIT, heroDef, heroLook, lookColor, type HeroDef } from './heroes.ts';
 import { EQUIPMENT, EQUIPMENT_LIST, EQUIPMENT_TIER_NAME, equipmentTierForRow, type EquipmentStats, type EquipmentId } from './equipment.ts';
 import { ICONS, PRIZE_ART, icon, iconAt, type IconName } from './icons.ts';
@@ -2387,6 +2388,9 @@ function showStop(p: Place, said = '') {
   stopPurse();
   if (practiceStage === 'merchant') practiceHint('3/4 · 유물을 선택하고 구매하세요. 떠나기로 부대 편성 훈련.', 'shop');
   if (p.event === 'merchant' || p.event === 'ruins') return relicStop(p, said);
+  const echoes = storyEchoes(army); // 뒷이야기: what an earlier meeting set going pays out here
+  if (echoes.length) { for (const e of echoes) historyAction(army, e); keep(); toast(echoes.join(' / ')); }
+  if (p.type === 'event' && p.event && STORIES[p.event]) return storyStop(p, said);
   if (p.type === 'camp') {
     $('village-title').textContent = p.title ?? '야영지';
     const heal = { t: `부상 회복 ${recoveryPct(CAMP.healChance)}`, c: 'g' as const };
@@ -2678,6 +2682,36 @@ function bookStop(o: { art: string; kicker: string; line: string; text: string; 
   $('village-text').textContent = '';
   $('leave').textContent = o.cards ? '떠나기' : '계속';
   $('village-hire').replaceChildren(picture, side);
+}
+/** 이야기 이벤트: the scene's choices as cards (locked ones show why, gambles their odds); a choice may go on to the next
+ *  scene, end the meeting, or turn it into a fight whose prize is paid when won. */
+function storyStop(p: Place, said: string) {
+  const sc = sceneOf(p);
+  const ev = EVENTS[p.event!];
+  const realmName = REALMS[realmOf(army.route)].name;
+  const art = `assets/ui/ev-${p.event}.webp`;
+  const done = p.stock <= 0 || !sc;
+  $('village-title').textContent = ev.name;
+  const cards: BookCard[] | null = done ? null : sc!.choices.map((c) => {
+    const block = storyBlock(army, c);
+    const title = typeof c.title === 'string' ? c.title : c.title(army, p);
+    const chips = c.chips(army, p);
+    if (c.odds && !chips.some((x) => /%/.test(x.t))) chips.unshift({ t: `성공 ${Math.round(c.odds(army, p) * 100)}%`, c: 'f' });
+    return { ic: c.ic, title: c.need ? `[${c.need.label}] ${title}` : title, chips, block };
+  });
+  const text = sc && !done ? (typeof sc.text === 'string' ? sc.text : sc.text(army, p)) : ev.text;
+  bookStop({ art, kicker: `${realmName} · ${ev.head ?? ev.name}`, line: (!done && sc?.line) || ev.line || ev.name, text, tag: '이야기',
+    lead: p.storyNote && !done ? p.storyNote : '하나를 고르세요. 고른 뒤에는 되돌릴 수 없습니다.', go: '결정', cards,
+    onGo: (i) => {
+      const r = storyChoose(army, p, i);
+      historyAction(army, r.say);
+      if (r.fight) { storyToFight(army, p); keep(); toast(r.say); showSetup(true); return; }
+      keep();
+      // 장면 전환: the page dims and slides away, the next scene turns in (a plain fade when motion is reduced)
+      const book = $('village-hire');
+      book.classList.add('evb-turn-out');
+      setTimeout(() => { showStop(p, r.say); const nb = $('village-hire'); nb.classList.remove('evb-turn-out'); nb.classList.add(r.next ? 'evb-turn-in' : 'evb-end-in'); setTimeout(() => nb.classList.remove('evb-turn-in', 'evb-end-in'), 700); }, 320);
+    }, resultHead: '결과', result: said || p.storyNote || '이곳에서 할 수 있는 일은 모두 끝났습니다.' });
 }
 const tierName = (t: number) => t === 4 ? '보스 전리품' : t === 3 ? '전설' : t === 2 ? '희귀' : '일반';
 function relicStop(p: Place, said: string) {
@@ -4036,6 +4070,8 @@ function finish(won: boolean) {
   // A route node is complete only after its encounter is actually won.
   const completedPlace = here();
   if (won && completedPlace && isCombatPlace(completedPlace)) completedPlace.cleared = true;
+  const storyGot = won && completedPlace ? storyPrize(army, completedPlace) : null; // a meeting turned fight: its prize
+  if (storyGot) { historyAction(army, `이야기 전투 승리 · ${storyGot}`); setTimeout(() => toast(`전투 보상 · ${storyGot}`), 600); }
   const cartsHome = won && completedPlace?.convoy ? convoyCarts(battle) : null; // 공성 자재 호위: what the siege gets
   if (cartsHome !== null) army.route.ch4 = { ...army.route.ch4, carts: cartsHome };
   const sb = won && completedPlace?.street ? streetFor(battle) : undefined; // 시가전: the freed who lived join the 포로 부대 (room allowing)

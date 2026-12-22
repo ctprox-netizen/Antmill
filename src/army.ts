@@ -12,6 +12,7 @@ export interface Soldier { id: number; kind: UnitKind; xp: number; star?: boolea
 export interface Hero { equipment?: EquipmentId; id: number; name: string; kind: HeroKind; level?: number; xp?: number; perks: Perk[]; form?: Formation; squad?: number; look?: number; hurt?: boolean; history?: SoldierHistory } // squad: 부대 1..SQUADS, 0 대기 (none: 1부대), as a soldier; look: HERO_LOOKS index (none: 0)
 export interface FallenVeteran { id: number; kind: UnitKind; name: string; nickname?: string; history?: SoldierHistory; island: number }
 export interface Army {
+  storyFlags?: { id: string; row: number; chapter: number; done?: true }[]; // 이벤트의 뒷이야기: what a road meeting set going, paid out some steps later
   ally?: Origin; // 우호 부족 — chosen at the end of 1장 and 2장: the next chapter's one fixed people (no other favour)
   runHistory?: import('./runHistory.ts').RunHistory;
   developerMode?: true;
@@ -158,7 +159,7 @@ export function nextHeroSquad(h: Hero) { h.squad = (heroSquadOf(h) + 1) % (SQUAD
 /** A hero's 부대, as a soldier's: 0 waits at camp. */
 export const heroSquadOf = (h: Hero) => h.squad ?? 1;
 
-function addRecruit(army: Army, kind: UnitKind, born?: { traits?: TraitId[]; hidden?: TraitId }) {
+export function addRecruit(army: Army, kind: UnitKind, born?: { traits?: TraitId[]; hidden?: TraitId }) {
   const s: Soldier = { id: army.nextId++, kind, xp: 0, joinedAt: army.island, ...(mustered(army).length >= capsOf(army).muster ? { squad: 0 } : {}) }; // a full muster: it waits at camp
   if (born?.traits) { s.traits = [...born.traits]; if (born.hidden) s.hidden = born.hidden; } // the 기질 the hiring board showed
   else ensureTraits(army.seed, s);
@@ -492,7 +493,7 @@ export function meet(army: Army, place: Place, choice: 0 | 1 | 2): string {
 }
 
 /** One soldier who is still whole is hurt (a hurt one who falls is lost: so nobody already hurt is picked). */
-function injure(army: Army): string {
+export function injure(army: Army): string {
   const whole = army.soldiers.filter((s) => !s.hurt);
   if (!whole.length) return '다친 이 없음';
   const s = whole[Math.floor(army.rand() * whole.length)];
@@ -517,7 +518,7 @@ const modsOf = (army: Army, u: Soldier | Hero) => ('perks' in u || !army.soldier
 export const recoveryRoll = (army: Army, id: number) => rng(army.seed * 131 + id * 7919 + army.island * 104729 + 32452843)();
 
 /** Everyone hurt is well again; how many. */
-function heal(army: Army): number {
+export function heal(army: Army): number {
   const hurt = [...army.soldiers, ...army.heroes].filter((s) => s.hurt);
   for (const s of hurt) recoverUnit(s, army);
   return hurt.length;
@@ -586,7 +587,7 @@ export function wares(army: Army, place: Place): RelicId[] {
 }
 
 /** Count extra battles toward every hero's merit; names those who reached a new step. */
-function meritUps(army: Army, battles: number) {
+export function meritUps(army: Army, battles: number) {
   const ups: string[] = [];
   for (const h of army.heroes) {
     const before = armyMerit(army, h);
