@@ -1,6 +1,6 @@
 // The route map of a chapter: paths that branch and meet across a grid of steps, left to right, ending at the general.
 // Pick one of the linked places in the next step. Pure.
-import { PEOPLES, REALM_ELITES, REALM_EVENTS, FIELD_LIST, fieldFor, FOES, GOAL, GOAL_LIST, realmsForChapter, MODE, MODE_LIST, ROUTE, type BattleMode, type Realm, type EliteKind, type EventId, type Field, type GoalKind, type Origin, type RelicId, type UnitKind , type TraitId } from './data.ts';
+import { PEOPLES, NOBLE_COMPANY, REALM_ELITES, REALM_EVENTS, FIELD_LIST, fieldFor, FOES, GOAL, GOAL_LIST, realmsForChapter, MODE, MODE_LIST, ROUTE, type BattleMode, type Realm, type EliteKind, type EventId, type Field, type GoalKind, type Origin, type RelicId, type UnitKind , type TraitId } from './data.ts';
 import { rng } from './hex.ts';
 import { EQUIPMENT, EQUIPMENT_LIST, equipmentTierForRow, type EquipmentId } from './equipment.ts';
 
@@ -206,6 +206,14 @@ export function makeRoute(seed: number, chapter: number, selectedRealm?: Realm, 
   for (const o of peoples) if (!counts.get(o)) {
     const extra = villages.find(p => (counts.get(p.origin!) ?? 0) > 1);
     if (extra) { counts.set(extra.origin!, counts.get(extra.origin!)! - 1); extra.origin = o; counts.set(o, 1); }
+  }
+  // A single campaign-wide draw, independent of realm, chapter and the ordinary map RNG.
+  if (chapter === 2 || chapter === 3) {
+    const rare = rng(seed * 13007 + 8731);
+    if (rare() < NOBLE_COMPANY.chance && chapter === (rare() < 0.5 ? 2 : 3)) {
+      const candidates = rows.slice(4, 10).flat().filter(p => p.type === 'event' && p.event !== 'merchant');
+      if (candidates.length) candidates[Math.floor(rare() * candidates.length)].event = 'nobleCompany';
+    }
   }
   return { chapter, peoples, rows, row: -1, col: 0, trail: [], realm };
 }

@@ -33,7 +33,7 @@ export const SKILL_INFO: Record<SkillKey, { name: string; about: string }> = {
   highSaddle: { name: '높은 안장', about: '보병에게 주는 근접 피해 +30%, 보병에게 받는 근접 피해 -20%. 기병끼리는 효과 없음.' },
   bigWall: { name: '거목 방벽', about: '1초 이상 멈춰 서면 큰 방패를 땅에 박는다. 자신이 받는 화살·투척 피해 -60%, 1.8 거리 안 아군 -50%.' },
   escort: { name: '호위', about: `가까이 있는 아군이 맞으면 그 피해의 ${pct(BATTLE.guardShare)}를 대신 받는다(체력 30% 이상일 때).` },
-  shieldWall: { name: '방패벽', about: `1.8 거리 안 아군이 받는 화살·투척 피해 ${cut(BATTLE.wallCut)} 감소.` },
+  shieldWall: { name: '방패벽', about: `1.8 거리 안 방패벽 병종이 아닌 아군의 화살·투척 피해 ${cut(BATTLE.wallCut)} 감소. 거목 방벽과 중첩되지 않는다.` },
   rally: { name: '기수 깃발', about: '반경 5 안 같은 편 기병의 이동 속도 +15%.' },
   lasso: { name: '올가미', about: '9초마다 5.5 거리 안에서 홀로 떨어진 병사를 끌어당겨 1.3초 쓰러뜨린다.' },
   hounds: { name: '사냥개 풀기', about: '적이 10 거리 안에 들어오면 사냥개 2마리를 풀어놓는다.' },
@@ -104,7 +104,7 @@ export function skillsOf(k: UnitKind): UnitSkill[] {
   if (st.stunHit) add('stunHit', `맞은 상대 ${st.stunHit}초 멈춤`);
   if (st.rage) add('rage', SKILL_INFO.rage.about);
   if (st.volley && st.volley > 1) add('volley', `한 번에 ${st.volley}발`);
-  if (st.ammo) add('throw', `${st.ammo}회 던진 뒤, 또는 적이 붙으면 칼 (근접 공격력 ${st.melee!.dmg})`);
+  if (st.ammo) add('throw', `${st.ammo}회 던진 뒤, 또는 적이 붙으면 칼 (근접 공격력 ${st.melee!.dmg}), 투척 적중 시 경직 ${st.throwStun ?? BATTLE.throwStun}초`);
   else if (st.quiver) add('quiver', `화살 ${st.quiver}발. 다 쓰면 칼로 치고 빠짐 (근접 공격력 ${st.melee!.dmg}), 떨어져서 절반 채우면 다시 활`);
   else if (st.closeIn) add('closeIn', `적이 ${st.closeIn} 안으로 붙으면 칼 (근접 공격력 ${st.melee!.dmg})`);
   if (st.skirt) add('skirt', SKILL_INFO.skirt.about);
@@ -112,9 +112,9 @@ export function skillsOf(k: UnitKind): UnitSkill[] {
   if (st.pikeRank) add('pikeRank', SKILL_INFO.pikeRank.about);
   if (k === 'ironwall') add('taunt', '3.5 거리 안의 근접 적(장군 제외)이 다른 병사보다 이 병사를 먼저 노림'); // battle.ts: the dead close by go for it first
   if (st.highSaddle) add('highSaddle', '보병에게 근접 피해 ×1.3, 보병에게 받는 근접 피해 ×0.8');
-  if (st.bigWall) add('bigWall', '1초 멈추면 자신 원거리 피해 -60%, 가까운 아군 -50%');
+  if (st.bigWall) add('bigWall', '1초 멈추면 자신 원거리 피해 -60%, 가까운 아군 -50% (다른 방벽 효과와 중첩 없음)');
   if (k === 'guardsman') add('escort', `1.6 거리 안 아군이 받는 피해 ${pct(BATTLE.guardShare)}를 대신 받음`); // battle.ts: 근위병 호위
-  if (k === 'shieldbearer') add('shieldWall', `1.8 거리 안 아군 화살 피해 ${cut(BATTLE.wallCut)} 감소`); // battle.ts: 방패벽
+  if (st.shieldWall) add('shieldWall', `1.8 거리 안 방패벽 병종이 아닌 아군 원거리 피해 ${cut(BATTLE.wallCut)} 감소 (거목 방벽과 중첩 없음)`); // battle.ts: 방패벽
   if (k === 'wolfBanner') add('rally', SKILL_INFO.rally.about);
   if (k === 'wolfLasso') add('lasso', SKILL_INFO.lasso.about);
   if (k === 'lionHoundmaster') add('hounds', SKILL_INFO.hounds.about);

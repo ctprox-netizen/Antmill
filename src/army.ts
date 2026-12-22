@@ -1,5 +1,5 @@
 // The player's army between battles: soldiers, heroes, promotions, hiring, who died.
-import { realmsForChapter, rewardMul, PERK_FX, CAMP, CAMPAIGN, GOAL, HUTS, REP, type Formation, type EventId, HIRE, ORIGINS, PEOPLES, isHouse, houseOf, capsAt, PROMOTIONS, RELICS, bossRelics, RELIC_DROP, RELIC_LIST, UNITS, MASTERY, finalKind, promoteCost, promoteXp, type GoalKind, type HeroKind, type Origin, type Realm, type Perk, type RelicFit, type RelicId, type RelicTier, type UnitKind, type RunPerk, PRISONER, FOE_TREES, foeLine, foeTierOf, TRAITS, WOUNDS, type TraitId, type WoundId } from './data.ts';
+import { realmsForChapter, rewardMul, PERK_FX, CAMP, CAMPAIGN, GOAL, HUTS, REP, HOUSES, NOBLE_COMPANY, type Formation, type EventId, HIRE, ORIGINS, PEOPLES, isHouse, houseOf, capsAt, PROMOTIONS, RELICS, bossRelics, RELIC_DROP, RELIC_LIST, UNITS, MASTERY, finalKind, promoteCost, promoteXp, type GoalKind, type HeroKind, type Origin, type Realm, type Perk, type RelicFit, type RelicId, type RelicTier, type UnitKind, type RunPerk, PRISONER, FOE_TREES, foeLine, foeTierOf, TRAITS, WOUNDS, type TraitId, type WoundId } from './data.ts';
 import { bornTraits, ensureTraits, rollScar, rollWound, slotKey, soldierMods } from './traits.ts';
 const BOSS_KINDS_ALL = new Set<UnitKind>(Object.values(FOE_TREES).map((t) => t.boss));
 import { rng } from './hex.ts';
@@ -226,6 +226,11 @@ export function hireBoard(army: Army, village: Place): (HireSlot | null)[][] {
     const n = HIRE.nobleMin + pick(army, HIRE.nobleCount);
     const kinds = Array.from({ length: n }, () => climb(army, ORIGINS[house].recruit, army.rand() < HIRE.nobleUp ? 1 : 0)).sort((x, y) => (UNITS[x].tier ?? 1) - (UNITS[y].tier ?? 1));
     village.slots.push(Array.from({ length: HIRE.cols }, (_, c) => (c < n ? { origin: house, kind: kinds[c] } : null)));
+    if (army.route.chapter >= 2 && army.rand() < HIRE.foreignNobleChance) {
+      const foreign = HOUSES.filter(o => o !== house);
+      const origin = foreign[Math.floor(army.rand() * foreign.length)];
+      village.slots.push(Array.from({ length: HIRE.cols }, (_, c) => c === 0 ? { origin, kind: ORIGINS[origin].recruit } : null));
+    }
   }
   village.stock = village.slots.flat().filter(Boolean).length; // what is left to hire, as the map tells it
   return traitBoard(army, village.slots);
@@ -309,8 +314,15 @@ export const EVENT_HIRE: Partial<Record<EventId, number>> = { refugees: 30, burn
 export const eventHirePrice = (army: Army, event: EventId) =>
   (EVENT_HIRE[event] ?? 0) + Math.max(0, army.route.chapter - 1) * CAMPAIGN.hirePerChapter;
 /** Can this choice of a meeting on the road be taken now? (Taking in a refugee needs gold and room.) */
-export const canChoose = (army: Army, place: Place, choice: 0 | 1) =>
-  place.type === 'event' && place.stock > 0 && !(place.event === 'refugees' && choice === 0 && (army.gold < eventHirePrice(army, 'refugees') || !hasRoom(army)))
+export const canChoose = (army: Army, place: Place, choice: 0 | 1 | 2): boolean => {
+  if (place.type !== 'event' || place.stock <= 0) return false;
+  if (place.event === 'nobleCompany') {
+    if (choice === 2) return true;
+    const [n, gold] = choice === 0 ? [NOBLE_COMPANY.bulk, NOBLE_COMPANY.bulkCost] : [NOBLE_COMPANY.partial, NOBLE_COMPANY.partialCost];
+    return army.route.chapter >= 2 && army.route.chapter <= 3 && realmOf(army.route) !== 'dead' && army.gold >= gold && army.soldiers.length + n <= armyCap(army);
+  }
+  if (choice === 2) return false;
+  return place.type === 'event' && place.stock > 0 && !(place.event === 'refugees' && choice === 0 && (army.gold < eventHirePrice(army, 'refugees') || !hasRoom(army)))
   && !(choice === 0 && ((place.event === 'burnt' && (army.gold < eventHirePrice(army, 'burnt') || !hasRoom(army))) || (place.event === 'whalers' && (army.gold < eventHirePrice(army, 'whalers') || !hasRoom(army))) || (place.event === 'trader' && army.gold < 60)))
   && !(place.event === 'whiteDeserters' && choice === 0 && (army.gold < eventHirePrice(army, 'whiteDeserters') || !hasRoom(army)))
   && !(place.event === 'lionKnights' && choice === 0 && (army.gold < eventHirePrice(army, 'lionKnights') || !hasRoom(army)))
@@ -318,11 +330,22 @@ export const canChoose = (army: Army, place: Place, choice: 0 | 1) =>
   && !(place.event === 'wolfNomads' && choice === 0 && (army.gold < eventHirePrice(army, 'wolfNomads') || !hasRoom(army)))
   && !(place.event === 'royalSpy' && choice === 0 && army.gold < 60)
   && !(place.event === 'merchant' && (!wares(army, place)[choice] || army.gold < priceFor(army, wares(army, place)[choice])));
+};
 
 /** A meeting on the road: one of its two choices, once. Returns what happened, for the screen. */
-export function meet(army: Army, place: Place, choice: 0 | 1): string {
+export function meet(army: Army, place: Place, choice: 0 | 1 | 2): string {
   if (!canChoose(army, place, choice)) throw new Error('cannot choose that');
   place.stock = 0;
+  if (place.event === 'nobleCompany') {
+    if (choice === 2) return '정예병들을 돌려보냈다';
+    const [n, gold] = choice === 0 ? [NOBLE_COMPANY.bulk, NOBLE_COMPANY.bulkCost] : [NOBLE_COMPANY.partial, NOBLE_COMPANY.partialCost];
+    const house = houseOf(realmOf(army.route)), kind = ORIGINS[house].recruit;
+    army.gold -= gold;
+    for (let i = 0; i < n; i++) addRecruit(army, kind);
+    gainRep(army, house, n);
+    return `${UNITS[kind].name} ${n}명 영입 · 금 -${gold}`;
+  }
+  if (choice === 2) throw new Error('cannot choose that');
   const g = (n: number) => { const v = Math.round(n * rewardMul(army.route.chapter) * (owns(army, 'shell') ? 1.3 : 1)); army.gold += v; return `금 +${v}`; }; // 순례자의 조가비: a little more from every meeting
   const x = (n: number) => Math.round(n * (owns(army, 'shell') ? 1.3 : 1));
   switch (place.event!) {
