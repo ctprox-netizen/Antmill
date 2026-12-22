@@ -2184,7 +2184,7 @@ function showVillage(v: Place) {
   document.getElementById('village-shop-btn')?.remove(); document.getElementById('village-tree-btn')?.remove();
   ensureVillageEquipmentStock(v);
   show('village');
-  $('village').classList.remove('merchant-shop', 'ruins-encounter', 'camp-encounter', 'event-layout', 'road-event', 'elite-spoils', 'village-theme--forest', 'village-theme--coast', 'village-theme--mountain', 'village-theme--wetland', 'village-theme--nomad');
+  $('village').classList.remove('ev-book', 'ev-open', 'merchant-shop', 'ruins-encounter', 'camp-encounter', 'event-layout', 'road-event', 'elite-spoils', 'village-theme--forest', 'village-theme--coast', 'village-theme--mountain', 'village-theme--wetland', 'village-theme--nomad'); if (!spoils) $('leave').textContent = '떠나기';
   $('village').classList.add('village-recruit', `village-theme--${v.origin!}`);
   $('village').style.setProperty('--village-bg-image', `url("${import.meta.env.BASE_URL}assets/${realmArt(`village-${v.origin!}`)}.webp")`);
   if (practiceStage === 'village') practiceHint(army.soldiers.length <= practiceBase ? '2/4 · 병사 고용: 빛나는 병사 칸을 두 번 눌러 부대에 넣으세요.' : '3/4 · 장비 구매: 오른쪽 장비 상점에서 장비를 사세요. 다 샀다면 떠나기.', army.soldiers.length <= practiceBase ? 'hire' : 'shop');
@@ -2336,7 +2336,7 @@ function tapHire(v: Place, row: number, col: number) {
 function showStop(p: Place, said = '') {
   document.getElementById('village-shop-btn')?.remove(); document.getElementById('village-tree-btn')?.remove();
   show('village');
-  $('village').classList.remove('village-recruit', 'merchant-shop', 'ruins-encounter', 'camp-encounter', 'road-event', 'elite-spoils');
+  $('village').classList.remove('village-recruit', 'merchant-shop', 'ruins-encounter', 'camp-encounter', 'road-event', 'elite-spoils', 'ev-book', 'ev-open'); $('leave').textContent = '떠나기';
   const ev = p.type === 'event' ? EVENTS[p.event!] : null;
   $('village-title').textContent = p.title ?? (ev ? ev.name : '야영지');
   $('village-text').textContent = said || (ev ? ev.text : '휴식: 하나 선택');
@@ -2413,42 +2413,58 @@ function showStop(p: Place, said = '') {
   }
   const options = ev ? ev.options.map((t, i) => (i === 0 && EVENT_HIRE[p.event!] !== undefined ? t.replace(`금 ${EVENT_HIRE[p.event!]}`, `금 ${eventHirePrice(army, p.event!)}`) : t)
     .replace(/금 \+(\d+)/g, (_, n) => `금 +${Math.round(Number(n) * rewardMul(army.route.chapter))}`)) : [];
-  $('village-hire').className = `event-layout event-${p.event ?? 'road'}`;
-  $('village').classList.add('road-event');
-  const art = p.event && ART_READY.has(p.event) ? p.event : null;
-  const scene = art
-    ? el('div', { className: 'event-scene event-art', 'aria-hidden': 'true' },
-      el('img', { className: 'event-illustration', src: `${import.meta.env.BASE_URL}assets/ui/ev-${art}.webp`, alt: '', decoding: 'async' }))
-    : el('div', { className: 'event-scene', 'aria-hidden': 'true' },
-      el('span', { className: 'event-scene-sky' }),
-      el('span', { className: 'event-scene-moon' }),
-      el('span', { className: 'event-scene-structure' }),
-      el('span', { className: 'event-scene-object' }),
-      el('span', { className: 'event-scene-ground' }));
+  // 그림책형: the picture on the left with the story over it, the choices as cards on the right, 결정 inside the one picked
+  $('village-hire').className = `event-layout evb event-${p.event ?? 'road'}`;
+  $('village').classList.add('road-event', 'ev-book');
+  $('village').classList.toggle('ev-open', p.stock > 0);
+  const art = p.event && ART_READY.has(p.event) ? `assets/ui/ev-${p.event}.webp` : `assets/${realmArt('camp-night')}.webp`;
   const marks: Record<string, [string, string] | [string, string, string]> = { nobleCompany: ['recruit', 'recruit', 'fast'], armory: ['take', 'sell'], refugees: ['recruit', 'food'], chapel: ['pray', 'loot'],
     wreck: ['loot', 'sell'], burnt: ['recruit', 'food'], captive: ['sell', 'pray'], ice: ['fast', 'pouch'], whalers: ['recruit', 'sell'],
     abbey: ['pray', 'relic'], storm: ['food', 'fast'], trader: ['relic', 'sell'],
     whitePass: ['fast', 'sell'], whiteDeserters: ['recruit', 'food'], whiteSmith: ['promote', 'sell'], lionManor: ['loot', 'food'],
     lionLevy: ['recruit', 'food'], lionKnights: ['recruit', 'food'], wolfNomads: ['recruit', 'food'], wolfCaravan: ['escort', 'relic'], wolfHorses: ['fast', 'sell'] };
   const markOf = (i: number) => (p.event && marks[p.event]?.[i]) ?? (i === 0 ? 'take' : 'sell'); // every choice carries a painted icon, never a bare glyph
-  const eventCopy = el('div', { className: 'event-scene-copy' },
-    el('small', {}, (p.event === 'nobleCompany' ? ORIGINS[houseOf(realmOf(army.route))].name : ev?.head) ?? (p.event === 'armory' ? '버려진 무기고' : p.event === 'refugees' ? '길 위의 피난민' : '무너진 예배당')),
-    el('b', {}, ev?.line ?? (p.event === 'armory' ? '쓸 만한 장비를 찾아냈다' : p.event === 'refugees' ? '도움이 필요한 이들이 모여 있다' : '오래된 예배당에 작은 흔적이 남아 있다')),
-    el('span', {}, ev?.text ?? '길 위에서 뜻밖의 만남이 기다립니다.'));
+  const realmName = p.event === 'nobleCompany' ? ORIGINS[houseOf(realmOf(army.route))].name : REALMS[realmOf(army.route)].name;
+  const story = el('div', { className: 'evb-story' },
+    el('small', {}, `${realmName} · ${ev?.head ?? '사건'}`),
+    el('h2', {}, ev?.line ?? (p.event === 'armory' ? '쓸 만한 장비를 찾아냈다' : p.event === 'refugees' ? '도움이 필요한 이들이 모여 있다' : '오래된 예배당에 작은 흔적이 남아 있다')),
+    el('p', {}, ev?.text ?? '길 위에서 뜻밖의 만남이 기다립니다.'));
+  const picture = el('div', { className: 'evb-art' }, el('img', { src: `${import.meta.env.BASE_URL}${art}`, alt: '', decoding: 'async' }), story);
+  /** A choice's outcome, one chip each: 보상 green, 위험 red, 전투 orange, 유물·장비 blue. */
+  const chipClass = (t: string) => /전투/.test(t) ? 'f' : /부상|위험|잃|-\d/.test(t) ? 'r' : /유물|장비/.test(t) ? 'b' : 'g';
   const heads = options.map((text) => text.split(': ')[0]);
-  const choices = p.stock > 0 ? options.map((text, i) => {
+  const go = el('button', { className: 'evb-go', type: 'button' }, '결정 ›');
+  let pick = -1;
+  const cards = p.stock > 0 ? options.map((text, i) => {
     const [head, tail] = text.split(': ');
     const ok = canChoose(army, p, i as 0 | 1 | 2);
-    return el('button', { className: `event-choice event-choice-${i + 1}`, type: 'button', disabled: !ok },
-      el('span', { className: `event-choice-mark ev-ic-${markOf(i)}` }),
-      el('span', {}, el('b', {}, head), el('small', {}, tail ?? '')),
-      el('span', { className: 'event-choice-arrow' }, '›'));
+    const fight = /전투/.test(tail ?? '');
+    const card = el('button', { className: `evb-card event-choice${fight ? ' fight' : ''}`, type: 'button', disabled: !ok, 'aria-pressed': 'false' },
+      el('span', { className: `evb-ic event-choice-mark ev-ic-${markOf(i)}` }),
+      el('span', { className: 'evb-body' }, el('b', {}, head),
+        el('span', { className: 'evb-chips' }, ...(tail ?? '').split(' · ').filter(Boolean).map((t) => el('span', { className: `chip ${chipClass(t)}` }, t)))));
+    card.addEventListener('click', () => {
+      if (go.dataset.done) return;
+      pick = i;
+      cards.forEach((c, j) => { c.classList.toggle('picked', j === i); c.setAttribute('aria-pressed', String(j === i)); });
+      card.append(go);
+    });
+    return card;
   }) : [];
-  // 선택 후 결정: a choice is only picked by a tap; the 결정 button below carries it out (as at the camp and the spoils)
-  const actions = el('div', { className: 'event-actions' }, ...(choices.length ? choices : [el('div', { className: 'event-spent' }, '이곳에서 할 수 있는 일은 모두 끝났습니다.')]));
-  const decide = choices.length ? [confirmPick(choices, '결정', (i) => { const r = meet(army, p, i as 0 | 1 | 2); historyAction(army, heads[i] + ' · ' + r); keep(); showStop(p, `${heads[i]}. ${r}`); })] : [];
-  if (!said) $('village-text').textContent = ''; // the event's words sit on the board beside the picture, not twice
-  $('village-hire').replaceChildren(scene, eventCopy, actions, ...decide);
+  go.onclick = (e: MouseEvent) => {
+    e.stopPropagation();
+    if (pick < 0 || go.dataset.done) return;
+    go.dataset.done = '1';
+    const r = meet(army, p, pick as 0 | 1 | 2); historyAction(army, heads[pick] + ' · ' + r); keep(); showStop(p, `${heads[pick]}. ${r}`);
+  };
+  const side = el('div', { className: 'evb-side' },
+    el('div', { className: 'evb-head' }, el('h1', {}, $('village-title').textContent ?? ''), el('span', { className: 'evb-tag' }, '랜덤 이벤트')),
+    ...(p.stock > 0
+      ? [el('p', { className: 'evb-lead' }, '하나를 고르세요. 고른 뒤에는 되돌릴 수 없습니다.'), el('div', { className: 'evb-cards' }, ...cards)]
+      : [el('div', { className: 'evb-result' }, el('small', {}, '결과'), el('p', {}, said || '이곳에서 할 수 있는 일은 모두 끝났습니다.'))]));
+  $('village-text').textContent = '';
+  $('leave').textContent = p.stock > 0 ? '떠나기' : '계속';
+  $('village-hire').replaceChildren(picture, side);
 }
 $('leave').onclick = () => {
   if (practiceStage === 'village' || practiceStage === 'merchant') { if (!Object.values(army.equipmentInventory ?? {}).some((n) => n > 0)) army.equipmentInventory = { ...army.equipmentInventory, [EQUIPMENT_LIST[0]]: 1 }; practiceStage = 'roster'; practiceHint('4/4 · 장비 장착: 장비 아이콘을 병사에게 끌어 놓거나 선택해 장착하세요. 끝나면 전투 훈련.', 'equip'); showSetup(false); return; }
@@ -2604,7 +2620,7 @@ let spoils = false;
 function showSpoils() {
   document.getElementById('village-shop-btn')?.remove();
   show('village');
-  $('village').classList.remove('village-recruit', 'merchant-shop', 'ruins-encounter', 'camp-encounter', 'event-layout', 'road-event');
+  $('village').classList.remove('ev-book', 'ev-open', 'village-recruit', 'merchant-shop', 'ruins-encounter', 'camp-encounter', 'event-layout', 'road-event');
   $('village').classList.add('elite-spoils', 'road-event');
   spoils = true;
   const bossSpoils = (army.offer ?? []).some((r) => RELICS[r].tier === 4);

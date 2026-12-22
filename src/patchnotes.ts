@@ -2,6 +2,11 @@
 export interface PatchNote { v: string; d: string; items: string[] } // d: the day it shipped (KST, YYYY-MM-DD): the notes are tabbed by day
 
 export const PATCH_NOTES: PatchNote[] = [
+  { v: '0.212.0', d: '2026-12-22', items: [
+    '사건 화면을 그림책형으로 개편: 왼쪽에 큰 그림과 상황 글, 오른쪽에 선택지 카드. 보상·위험·유물을 색깔 딱지로 표시하고 결정 버튼은 고른 카드 안에.',
+    '전투·야영지·마을이 아닌 지도 칸은 들어가기 전까지 무엇인지 모르는 랜덤 이벤트로 표시.',
+    '습지 거목방패병의 방패를 크게 키우고 통나무 판자 무늬 추가.',
+  ] },
   { v: '0.211.1', d: '2026-12-22', items: [
     '외지 귀족 모병 행에 가문 이름과 분리된 외지 배지를 표시.',
     '외지 귀족 등장 시 기존 네 행의 높이를 유지하고 추가 행은 세로 스크롤로 표시. 가문 이름의 줄바꿈을 방지하도록 글자 크기 조절.',

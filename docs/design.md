@@ -536,3 +536,4 @@ The formation is set with a 진형 button beside 전체 in the battle cards, for
 - 0.209.2: 2장 REALMS.intro를 스토리 장면과 일치하게 수정.
 - 0.210.0: 낙타기수(highSaddle)·거목방패병(bigWall) 추가, 병종명 하드코딩 능력 6종 기술 칩 등록.
 - 0.210.1: 낙타 혹 확대, 높은 안장·거목 방벽 테스트.
+- 0.212.0: 사건 화면 그림책형(ev-book), 이벤트 칸 숨김(veiled), 거목 방패 확대.
