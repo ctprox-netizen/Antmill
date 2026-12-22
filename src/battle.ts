@@ -176,7 +176,7 @@ export type GeneralMove = 'windup' | 'sweep' | 'charge' | 'stopped' | 'rage' | '
 
 
 export type BattleEvent =
-  | { type: 'attack'; id: number; target: number; charge?: boolean }
+  | { type: 'attack'; id: number; target: number; charge?: boolean; brace?: boolean }
   | { type: 'shoot'; id: number; target: number; fire?: boolean; finisherCandidate?: boolean }
   | { type: 'finisherAim'; id: number; target: number }
   | { type: 'hit'; id: number; by: number; dmg: number; ranged: boolean }
@@ -3614,7 +3614,7 @@ function strike(b: Battle, u: Unit, o: Unit) {
       const pikes = o.side === 'ally' && rel(b, 'whitePikes'); // 백십자 장창 묶음
       u.stun = BATTLE.chargeStun + (o.side === 'ally' && aura(b, o, 'spearLine', 6) ? 1 : 0) + (pikes ? 1 : 0); // 창 대열: held a moment longer
       b.events.push({ type: 'counter', id: u.id, word: '저지!' });
-      b.events.push({ type: 'attack', id: o.id, target: u.id }); // the spear thrusts into the horse's chest...
+      b.events.push({ type: 'attack', id: o.id, target: u.id, brace: true }); // the spear thrusts into the horse's chest...
       o.facing = Math.atan2(u.x - o.x, u.z - o.z);
       shove(u, u.x - o.x, u.z - o.z, BATTLE.braceShove, o); // ...and the rider is thrown back off it
       hurt(b, u, UNITS[o.kind].dmg * o.power * BATTLE.spearVsChargeMul * (pikes ? 1.5 : 1), o, false);

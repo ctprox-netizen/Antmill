@@ -1916,7 +1916,7 @@ diffuseColor *= texture2D(map, wuv);
     switch (e.type) {
       case 'attack': {
         if (v?.unit.citadelSword) v.fig.setCitadelWeapon(1);
-        v?.fig.attack(true, !!e.charge);
+        if (e.brace) v?.fig.brace(); else v?.fig.attack(true, !!e.charge);
         const target = b.units.find((u) => u.id === e.target);
         if (v && target) { this.weaponTrail(v.unit, target); this.combatSound(v.unit, target, false, false, false); }
         break;

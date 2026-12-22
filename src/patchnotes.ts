@@ -2,6 +2,9 @@
 export interface PatchNote { v: string; d: string; items: string[] } // d: the day it shipped (KST, YYYY-MM-DD): the notes are tabbed by day
 
 export const PATCH_NOTES: PatchNote[] = [
+  { v: '0.213.1', d: '2026-12-22', items: [
+    '창병 저지 전용 동작: 창대를 받치고 낮게 웅크렸다가 두 손으로 창을 크게 내질러 돌격해 온 적을 막음.',
+  ] },
   { v: '0.213.0', d: '2026-12-22', items: [
     '부족 대표 병종 강화 (비용 변동 없음).',
     '숲 명궁: 체력 50→58, 공격력 17→19, 관통 30→40%, 사거리 10.5→11.',
