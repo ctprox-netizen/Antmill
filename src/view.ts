@@ -2,7 +2,7 @@
 import * as THREE from 'three';
 import { GLTFLoader, type GLTF } from 'three/addons/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
-import { BATTLE, CLASH, STREET, DIRECT_FIRE, CROSSBOW_SHOTS, GENERAL, bossKit, BOSS_SAY, BOSS_OWN, BOSS_EPITHET, GOAL, MODE, PERKS, RAID, REALMS, UNITS, type Realm, type UnitKind } from './data.ts';
+import { type WoundId, BATTLE, CLASH, STREET, DIRECT_FIRE, CROSSBOW_SHOTS, GENERAL, bossKit, BOSS_SAY, BOSS_OWN, BOSS_EPITHET, GOAL, MODE, PERKS, RAID, REALMS, UNITS, type Realm, type UnitKind } from './data.ts';
 import { Figure, setUnitModel } from './figure.ts';
 import { Flora, swaying } from './flora.ts';
 import { buildDecor, piece } from './decor.ts';
@@ -102,7 +102,7 @@ export class View {
   private readonly sun: THREE.DirectionalLight;
   private fog = new THREE.Group();
   private fogTarget = 0;
-  private bolts: { mesh: THREE.Mesh; from: THREE.Vector3; to: THREE.Vector3; t: number; arc: number; dur: number; shooterId: number; targetId: number; finisherCandidate?: boolean; finisher?: boolean }[] = [];
+  private bolts: { mesh: THREE.Mesh; from: THREE.Vector3; to: THREE.Vector3; t: number; arc: number; dur: number; shooterId: number; targetId: number; finisherCandidate?: boolean; finisher?: boolean; pending?: number; held?: Battle['events'][number][] }[] = [];
   private bits: { m: THREE.Mesh; v: THREE.Vector3; floor: number; life: number; max: number; size: number; spin: THREE.Vector3 }[] = [];
   private trails: { mesh: THREE.Mesh; life: number; max: number }[] = [];
   /** Set by main: the battle sound bus, or null when there is none yet or the sound is off. */
@@ -642,10 +642,10 @@ export class View {
       }
     }
     else if (b.shrine) this.world.add(chapel(b.island, b.shrine, this.assets.build));
+    for (const o of b.props ?? []) if (o.kind !== 'post') this.world.add(fortProp(b.island, o, this.assets.build)); // 진지 돌파's camp, a held chapel's palisade
     if (b.flag) {
       const f = b.flag, y = groundAt(b.island, f.x, f.z) + 0.04;
       this.world.add(banner(b.island, f, b.realm));
-      for (const o of b.props ?? []) if (o.kind !== 'post') this.world.add(fortProp(b.island, o, this.assets.build));
       const rim = new THREE.Mesh(new THREE.RingGeometry(MODE.flagReach - 0.08, MODE.flagReach, 40).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: GOLD, transparent: true, opacity: 0.7, depthWrite: false }));
       const fill = new THREE.Mesh(new THREE.CircleGeometry(MODE.flagReach - 0.08, 40).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: GOLD, transparent: true, opacity: 0.35, depthWrite: false }));
       rim.position.set(f.x, y, f.z); fill.position.set(f.x, y + 0.005, f.z); fill.scale.setScalar(0.001);
@@ -689,6 +689,7 @@ export class View {
         }
       }
       if (b.clash) this.world.add(castleGate(b.island, b.clash.gate, b.clash.facing)); // 능선 대회전: the capital's gate at the ridge's top
+      if (b.clash) this.world.add(siegeField(b.island, b.clash.dir ?? { x: 1, z: 0 }, Math.round(Math.abs(b.clash.gate.x * 131 + b.clash.gate.z * 71)) + 7)); // the field before the wall: a fight already some days on
       if (b.clash) { const w = siegeWorks(b.island, b.clash.dir ?? { x: 1, z: 0 }); this.world.add(w.group); this.siege = { doors: w.doors, rubble: w.rubble, gate: w.gate }; this.rams.clear(); } // 공성: the curtain wall, its towers, gate and ladders
       if (b.island.street && b.island.gate && b.island.axis) { // 시가전: the town's houses (and the prison), the barricades across it, the palace gate at the end
         const ax = b.island.axis;
@@ -811,7 +812,7 @@ diffuseColor *= texture2D(map, wuv);
   private makeUnit(u: Unit): UnitView {
     const fig = new Figure(u.kind, u.tier, u.look);
     fig.setAttackPace(UNITS[u.kind].cooldown); // the blow fills the time between blows
-    if (u.wounded) fig.bandage();
+    if (u.wounded) fig.bandage(u.woundAt ?? 'head'); // where the wound is (a hero's: the head)
     const root = fig.root;
     // Heroes use the older procedural figures while regular troops use normalized GLB models.
     // Bring hero silhouettes down to the same footing scale, while keeping a slightly larger base ring.
@@ -839,13 +840,13 @@ diffuseColor *= texture2D(map, wuv);
   /** A short, one-shot close-up on the killing blow that ends the battle. */
   /** An arrow, bolt, stone or javelin off a shooter toward a point (a unit, or the chapel's wall). */
   private loose(b: Battle, v: UnitView, to: THREE.Vector3, targetId: number, fire: boolean, finisherCandidate: boolean) {
-    const kind = v.unit.kind, sling = kind === 'slinger' || kind === 'stoneSlinger';
+    const kind = v.unit.kind, sling = kind === 'slinger' || kind === 'stoneSlinger' || kind === 'marshSling' || kind === 'marshVeteranSling';
     // what flies: a stone from a sling, a turning axe, a long javelin, else an arrow or bolt
     const mesh = sling
-      ? new THREE.Mesh(new THREE.DodecahedronGeometry(kind === 'stoneSlinger' ? 0.085 : 0.065), new THREE.MeshLambertMaterial({ color: '#8f8676', flatShading: true }))
+      ? new THREE.Mesh(new THREE.DodecahedronGeometry((kind === 'stoneSlinger' || kind === 'marshVeteranSling') ? 0.085 : 0.065), new THREE.MeshLambertMaterial({ color: '#8f8676', flatShading: true }))
       : kind === 'axethrower'
         ? new THREE.Mesh(new THREE.BoxGeometry(0.03, 0.2, 0.16), new THREE.MeshLambertMaterial({ color: '#6e6a63', flatShading: true }))
-        : new THREE.Mesh(new THREE.CylinderGeometry(0.02, 0.02, kind === 'javelineer' ? 0.7 : 0.4, 4).rotateX(Math.PI / 2), new THREE.MeshBasicMaterial({ color: kind === 'shaman' ? '#7cf0b0' : fire ? '#ff8a2a' : '#3b2a1a' }));
+        : new THREE.Mesh(new THREE.CylinderGeometry(0.02, 0.02, (kind === 'javelineer' || kind === 'nomadJavelin' || kind === 'nomadVeteranJav' || kind === 'nomadEliteJav') ? 0.7 : 0.4, 4).rotateX(Math.PI / 2), new THREE.MeshBasicMaterial({ color: kind === 'shaman' ? '#7cf0b0' : fire ? '#ff8a2a' : '#3b2a1a' }));
     if (sling || kind === 'axethrower') mesh.userData.spin = sling ? 9 : 16;
     const from = v.root.position.clone().setY(v.y + 0.5);
     // a bolt or a throw flies nearly flat; an arrow is loosed high and drops in; either way it clears the ground between
@@ -961,7 +962,7 @@ diffuseColor *= texture2D(map, wuv);
     const A = b.clash.from, U = b.clash.dir, N = { x: -U.z, z: U.x }, S = { x: A.x - U.x * 15, z: A.z - U.z * 15 };
     const men = b.units.filter((u) => u.side === 'ally' && !u.legion && !u.fallen)
       .sort((p, q) => Math.hypot(q.x - S.x, q.z - S.z) - Math.hypot(p.x - S.x, p.z - S.z)); // the farthest places filled first: nobody walks through the line
-    const STEP = 0.3, PACE = 2.1, HOLD = 1.4, CAM = 8.2; // seconds: on the gate, then down the ridge till the camera is over the army
+    const STEP = 0.3, PACE = 2.1, HOLD = 2.2, CAM = 12.5; // seconds: on the gate, then down the ridge till the camera is over the army
     const plan = men.map((u, j) => {
       const lat = (j % 2 ? 1 : -1) * 0.5, x = S.x + N.x * lat, z = S.z + N.z * lat;
       return { u, at: Math.floor(j / 2) * STEP, walk: Math.hypot(u.x - x, u.z - z) / PACE, x, z };
@@ -1002,7 +1003,7 @@ diffuseColor *= texture2D(map, wuv);
     this.glideTo = null;
     // close on the gate, drawn back over the fight midway down the ridge, close in on the army as it gathers, then out to the
     // battle's own view (the HUD comes back once that is done)
-    const close = m.zoom * this.introClose(1.3, 1.7), out = THREE.MathUtils.clamp((m.t - m.cam) / Math.max(0.1, m.end - m.cam), 0, 1), o = out * out * (3 - 2 * out);
+    const close = m.zoom * this.introClose(1.08, 1.35), out = THREE.MathUtils.clamp((m.t - m.cam) / Math.max(0.1, m.end - m.cam), 0, 1), o = out * out * (3 - 2 * out);
     this.camera.zoom = close + (m.zoom - close) * o; // close all the way down the ridge, then out once at the army
     this.camera.updateProjectionMatrix();
     if (m.t >= m.end) {
@@ -1277,7 +1278,7 @@ diffuseColor *= texture2D(map, wuv);
         if (d < nd) { nd = d; near = o; }
       }
       v.fig.alert = nd < 9 || (waveSoon && u.side === 'ally') ? 1 : 0;
-      const watching = !v.running && near && nd < 12 && !(u.foe && !u.foe.fallen);
+      const watching = !v.running && near && nd < 12 && !(u.foe && !u.foe.fallen) && !(u.atWork !== undefined && b.t - u.atWork < 0.6);
       let dyaw = (watching ? Math.atan2(near!.x - u.x, near!.z - u.z) : u.facing) - v.root.rotation.y;
       dyaw = Math.atan2(Math.sin(dyaw), Math.cos(dyaw));
       // a turn of more than a right angle held for only a moment (pushed back and forth while stuck) is not followed at full speed
@@ -1425,6 +1426,8 @@ diffuseColor *= texture2D(map, wuv);
       // Keep the battle camera steady during the arrow flight. The finisher
       // camera starts only on impact and frames the actual defeated target.
       if (bolt.t >= 1) {
+        const held = bolt.held; bolt.held = undefined; bolt.pending = 0;
+        for (const e of held ?? []) this.onEvent(e); // the hit (and a fall) shows as the arrow lands, not as it leaves the string
         if (bolt.finisher) this.playFinisher(bolt.shooterId, bolt.targetId);
         this.scene.remove(bolt.mesh);
         bolt.mesh.geometry.dispose();
@@ -1582,13 +1585,14 @@ diffuseColor *= texture2D(map, wuv);
       const pr = b.street.prison; if (!pr.freed) tag('prison', 'hut', pr.x, groundAt(b.island, pr.x, pr.z) + 2.6, pr.z, pr.held, STREET.freeTime, '감옥');
     }
     if (b.clash && !b.clash.breached && this.siege?.gate) { const g = this.siege.gate; tag('siegeGate', 'hero shrine', g.x, g.y + 3.1, g.z, b.clash.gateHp ?? 0, b.clash.gateMax ?? 1, '성문'); } // 공성: the gate's strength
-    for (const r of b.clash?.rams ?? []) if (r.wreck === undefined) { const n = b.units.filter((u) => u.crew === r.id && !u.fallen).length; tag(`ram${r.id}`, 'hut', r.x, groundAt(b.island, r.x, r.z) + 1.9, r.z, n, CLASH.ramCrew, '충차'); }
+    for (const r of b.clash?.rams ?? []) if (r.wreck === undefined) { const n = b.units.filter((u) => u.crew === r.id && !u.fallen).length; tag(`ram${r.id}`, 'hut', r.x, groundAt(b.island, r.x, r.z) + 1.9, r.z, n, Math.max(n, r.crewMax ?? CLASH.ramCrew), '충차 인원'); }
     for (const v of this.units.values()) {
       const u = v.unit;
-      if (u.fallen || u.rising > 0 || u.hp >= u.maxHp) continue; // a full bar says nothing: hide it
-      if (u.side === 'enemy') tag(`u${u.id}`, 'foe', u.x, v.y + (u.kind === 'general' ? 1.35 : 0.9), u.z, u.hp, Math.round(u.maxHp));
-      else if (u.legion) tag(`u${u.id}`, 'legion', u.x, v.y + 0.9, u.z, u.hp, Math.round(u.maxHp));
-      else tag(`u${u.id}`, u.hero ? 'hero' : this.selected.has(u.id) ? 'sel' : '', u.x, v.y + (u.hero ? 1.15 : 0.95) + (UNITS[u.kind].mounted ? 0.6 : 0), u.z, u.hp, Math.round(u.maxHp));
+      const air = this.inFlight(u.id), hp = Math.min(u.maxHp, Math.max(0, u.hp) + air); // an arrow on its way has not struck yet
+      if ((u.fallen && !air) || u.rising > 0 || hp >= u.maxHp) continue; // a full bar says nothing: hide it
+      if (u.side === 'enemy') tag(`u${u.id}`, 'foe', u.x, v.y + (u.kind === 'general' ? 1.35 : 0.9), u.z, hp, Math.round(u.maxHp));
+      else if (u.legion) tag(`u${u.id}`, 'legion', u.x, v.y + 0.9, u.z, hp, Math.round(u.maxHp));
+      else tag(`u${u.id}`, u.hero ? 'hero' : this.selected.has(u.id) ? 'sel' : '', u.x, v.y + (u.hero ? 1.15 : 0.95) + (UNITS[u.kind].mounted ? 0.6 : 0), u.z, hp, Math.round(u.maxHp));
     }
     // Equipment identities stay visible even before a soldier takes damage.
     for (const v of this.units.values()) {
@@ -2031,13 +2035,22 @@ diffuseColor *= texture2D(map, wuv);
     } catch { /* Audio is optional; combat visuals must work when sound is unavailable. */ }
   }
 
+  /** An arrow still in the air at this target: keep the event (and the damage it shows) till it lands. */
+  private holdForBolt(e: Battle['events'][number], by: number | undefined, target: number, dmg: number) {
+    const bolt = [...this.bolts].reverse().find((x) => x.t < 1 && x.targetId === target && (by === undefined ? !!x.held?.length : x.shooterId === by));
+    if (!bolt) return false;
+    (bolt.held ??= []).push(e); bolt.pending = (bolt.pending ?? 0) + dmg;
+    return true;
+  }
+  /** Damage still flying at a unit: its bar keeps the health it has till the arrow lands. */
+  private inFlight(id: number) { let n = 0; for (const x of this.bolts) if (x.targetId === id && x.t < 1) n += x.pending ?? 0; return n; }
   private onEvent(e: Battle['events'][number]) {
     const b = this.b!;
     const v = 'id' in e && e.id !== undefined ? this.units.get(e.id) : undefined;
     switch (e.type) {
       case 'attack': {
         if (v?.unit.citadelSword) v.fig.setCitadelWeapon(1);
-        v?.fig.attack(true, !!e.charge);
+        if (e.brace) v?.fig.brace(); else v?.fig.attack(true, !!e.charge);
         const target = b.units.find((u) => u.id === e.target);
         if (v && target) { this.weaponTrail(v.unit, target); this.combatSound(v.unit, target, false, false, false); }
         break;
@@ -2063,6 +2076,7 @@ diffuseColor *= texture2D(map, wuv);
       }
       case 'hit': {
         if (!v) break;
+        if (e.ranged && e.dmg > 0 && this.holdForBolt(e, e.by, e.id, e.dmg)) break;
         const by = b.units.find((u) => u.id === e.by);
         if (e.dmg <= 0) break; // blocked/negated blows do not play a hit reaction
         const attacker = by ? UNITS[by.kind] : undefined;
@@ -2098,6 +2112,7 @@ diffuseColor *= texture2D(map, wuv);
       }
       case 'fall': {
         if (!v) break;
+        if (this.holdForBolt(e, undefined, v.unit.id, 0)) break;
         const enemy = v.unit.side === 'enemy';
         const fly = e.fly ?? 0;
         if (v.sea) { v.fig.fall(false); break; } // into the sea: limp, no heap of bones
@@ -2148,7 +2163,7 @@ diffuseColor *= texture2D(map, wuv);
           if (sh) this.loose(b, bv, new THREE.Vector3(sh.x, groundAt(b.island, sh.x, sh.z) + 0.5, sh.z), -1, false, false);
           break;
         }
-        bv?.fig.attack(true);
+        bv?.fig.attack(false); // a building gets no wind-up from a foe in reach: the whole swing, from the top
         if (sh && by) {
           const y = groundAt(b.island, sh.x, sh.z), d = new THREE.Vector3(by.x - sh.x, 0, by.z - sh.z).normalize();
           this.burst(new THREE.Vector3(sh.x, y + 0.5, sh.z).addScaledVector(d, 0.45), '#cdbf9a', 4, 1.4, d, 0.07, 0.4, y);
@@ -2157,7 +2172,7 @@ diffuseColor *= texture2D(map, wuv);
       }
       case 'hut': { // a blow on a hut: splinters; burnt, it falls in, smoking
         const by = b.units.find((u) => u.id === e.by), h = b.huts?.[e.hut], g = this.huts[e.hut];
-        if (by) this.units.get(by.id)?.fig.attack(true);
+        if (by) this.units.get(by.id)?.fig.attack(false); // the whole swing, from the top (no wind-up as with a foe)
         if (!h) break;
         const y = groundAt(b.island, h.x, h.z);
         if (by) { const d = new THREE.Vector3(by.x - h.x, 0, by.z - h.z).normalize(); this.burst(new THREE.Vector3(h.x, y + 0.4, h.z).addScaledVector(d, 0.4), '#a8835a', 4, 1.3, d, 0.07, 0.4, y); }
@@ -2908,6 +2923,94 @@ function fortProp(island: Island, o: { x: number; z: number; kind: 'stakes' | 'c
 /** 4장 공성: the curtain wall across the ridge as the battle has it in its tiles: a stone course under every tile of the wall's
  *  walk (its towers paler) with a parapet of merlons along its open edges, the gate shut between two piers, and a scaling ladder
  *  up each tower from outside. `dir` is the ridge's direction (the wall runs across it). */
+/** 공성: the ground short of the wall dressed as a siege some days old: the coalition's tents and fires at its own end,
+ *  arrows stuck all over the slope under the wall, scorched patches, broken ladders, wrecked carts and shields, banners on
+ *  poles, smoke going up. Drawing only: nothing here stands in anyone's way. */
+function siegeField(island: Island, dir: { x: number; z: number }, seed: number) {
+  const group = new THREE.Group(); group.userData.noMirror = true;
+  let r = (seed * 9301 + 49297) % 233280; const rand = () => (r = (r * 9301 + 49297) % 233280) / 233280;
+  const l = Math.hypot(dir.x, dir.z) || 1, U = { x: dir.x / l, z: dir.z / l }, N = { x: -U.z, z: U.x };
+  const tiles = [...island.tiles.values()];
+  const wallTiles = tiles.filter((t) => t.rampart || t.gate || t.tower);
+  if (!wallTiles.length) return group;
+  const along = (p: { x: number; z: number }) => p.x * U.x + p.z * U.z, across = (p: { x: number; z: number }) => p.x * N.x + p.z * N.z;
+  const wallAt = Math.min(...wallTiles.map((t) => along(toWorld(t))));
+  const open = tiles.filter((t) => !t.wall && !t.rampart && !t.ladder && !t.tower && !t.gate).map((t) => ({ t, p: toWorld(t) })).filter(({ p }) => along(p) < wallAt - 1.2);
+  if (!open.length) return group;
+  const back = Math.min(...open.map(({ p }) => along(p)));
+  const y = (x: number, z: number) => groundAt(island, x, z);
+  const mat = (c: string, o?: Partial<THREE.MeshLambertMaterialParameters>) => new THREE.MeshLambertMaterial({ color: c, ...o });
+  const canvas = mat('#cdbb94'), canvas2 = mat('#b49a6c'), wood = mat('#5b3e24'), dark = mat('#2d2419'), iron = mat('#6c6a66'), cloth = mat('#2f5d8c'), red = mat('#8a2f24');
+  const scorch = new THREE.MeshBasicMaterial({ color: '#1d1710', transparent: true, opacity: 0.45, depthWrite: false });
+  const smoke = new THREE.MeshBasicMaterial({ color: '#8d8a84', transparent: true, opacity: 0.22, depthWrite: false });
+  const add = (m: THREE.Object3D, x: number, z: number, lift = 0, yaw = rand() * Math.PI * 2) => { m.position.set(x, y(x, z) + lift, z); m.rotation.y = yaw; group.add(m); return m; };
+  const jit = (p: { x: number; z: number }, d = TILE * 0.6) => ({ x: p.x + (rand() - 0.5) * d * 2, z: p.z + (rand() - 0.5) * d * 2 });
+  // arrows: one instanced mesh of shafts, thickest on the slope under the wall
+  const shaft = new THREE.CylinderGeometry(0.018, 0.018, 0.7, 4); shaft.translate(0, 0.25, 0);
+  const arrows: THREE.Matrix4[] = [];
+  for (const { p } of open) {
+    const near = 1 - Math.min(1, (wallAt - along(p)) / 16), n = Math.floor(near * near * 9 * rand());
+    for (let i = 0; i < n; i++) {
+      const q = jit(p), e = new THREE.Euler((rand() - 0.5) * 0.9, rand() * Math.PI * 2, (rand() - 0.5) * 0.9);
+      arrows.push(new THREE.Matrix4().compose(new THREE.Vector3(q.x, y(q.x, q.z) - 0.05, q.z), new THREE.Quaternion().setFromEuler(e), new THREE.Vector3(1, 1, 1)));
+    }
+  }
+  if (arrows.length) { const im = new THREE.InstancedMesh(shaft, mat('#4a3a26'), arrows.length); arrows.forEach((m4, i) => im.setMatrixAt(i, m4)); group.add(im); }
+  // scorched ground and the things the fight has left
+  const disc = new THREE.CircleGeometry(1, 14); disc.rotateX(-Math.PI / 2);
+  for (const { p } of open) {
+    const d = wallAt - along(p), k = rand();
+    if (d < 14 && k < 0.16) { const m = add(new THREE.Mesh(disc, scorch), jit(p).x, jit(p).z, 0.03); m.scale.setScalar(0.8 + rand() * 1.4); }
+    else if (d < 12 && k < 0.22) { // a broken ladder down on the ground
+      const g = new THREE.Group();
+      for (const side of [-0.28, 0.28]) { const rail = new THREE.Mesh(new THREE.BoxGeometry(0.07, 0.07, 2.2 + rand()), wood); rail.position.x = side; g.add(rail); }
+      for (let i = 0; i < 5; i++) { const rung = new THREE.Mesh(new THREE.BoxGeometry(0.6, 0.05, 0.05), wood); rung.position.z = -0.9 + i * 0.42; g.add(rung); }
+      g.rotation.z = (rand() - 0.5) * 0.3; const q = jit(p); add(g, q.x, q.z, 0.05);
+    } else if (k < 0.26) { // a round shield lying where it fell
+      const sh = new THREE.Mesh(new THREE.CylinderGeometry(0.32, 0.32, 0.05, 10), rand() < 0.5 ? cloth : red); sh.rotation.x = (rand() - 0.5) * 0.4; const q = jit(p); add(sh, q.x, q.z, 0.04);
+    } else if (d > 10 && k < 0.29) { // a wrecked cart: a box on its side, a wheel off
+      const g = new THREE.Group(); const box = new THREE.Mesh(new THREE.BoxGeometry(1.1, 0.5, 0.7), wood); box.position.y = 0.25; box.rotation.z = 0.5; g.add(box);
+      const wheel = new THREE.Mesh(new THREE.CylinderGeometry(0.34, 0.34, 0.08, 10), dark); wheel.position.set(0.9, 0.04, 0.3); g.add(wheel);
+      const q = jit(p); add(g, q.x, q.z);
+    } else if (d > 6 && k < 0.31) { // a stack of fascines and stakes for the next push
+      const g = new THREE.Group();
+      for (let i = 0; i < 4; i++) { const b = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.14, 1.4, 6), wood); b.rotation.z = Math.PI / 2; b.position.set(0, 0.14 + (i % 2) * 0.24, -0.3 + i * 0.2 - (i % 2) * 0.1); g.add(b); }
+      const q = jit(p); add(g, q.x, q.z);
+    }
+  }
+  // the coalition's camp at its own end: tents in rough rows, a fire before each few, banners, smoke
+  const camp = open.filter(({ p }) => along(p) < back + 9 && Math.abs(across(p)) > 2.4);
+  const tent = new THREE.ConeGeometry(0.9, 1.3, 4); tent.translate(0, 0.65, 0);
+  const ridgeTent = new THREE.CylinderGeometry(0.75, 0.75, 1.8, 3, 1); ridgeTent.rotateZ(Math.PI / 2); ridgeTent.translate(0, 0.38, 0);
+  let fires = 0;
+  for (const { p } of camp) {
+    const k = rand();
+    if (k < 0.42) { const q = jit(p, TILE * 0.35); const m = new THREE.Mesh(rand() < 0.5 ? tent : ridgeTent, rand() < 0.5 ? canvas : canvas2); add(m, q.x, q.z, 0, Math.atan2(U.x, U.z) + (rand() - 0.5) * 0.4); }
+    else if (k < 0.5 && fires < 8) {
+      fires++;
+      const q = jit(p, TILE * 0.3), g = new THREE.Group();
+      for (let i = 0; i < 5; i++) { const log = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.05, 0.6, 5), dark); log.rotation.set(Math.PI / 2 - 0.5, i * 1.26, 0); log.position.y = 0.12; g.add(log); }
+      const ember = new THREE.Mesh(new THREE.SphereGeometry(0.16, 6, 4), new THREE.MeshBasicMaterial({ color: '#ff8a2a' })); ember.position.y = 0.12; g.add(ember);
+      for (let i = 0; i < 4; i++) { const puff = new THREE.Mesh(new THREE.SphereGeometry(0.4 + i * 0.25, 7, 5), smoke); puff.position.set(i * 0.25, 0.8 + i * 1.1, i * 0.18); g.add(puff); }
+      add(g, q.x, q.z);
+    } else if (k < 0.56) {
+      const g = new THREE.Group(); const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.04, 2.6, 5), wood); pole.position.y = 1.3; g.add(pole);
+      const flag = new THREE.Mesh(new THREE.PlaneGeometry(0.7, 0.9), new THREE.MeshLambertMaterial({ color: rand() < 0.5 ? '#2f5d8c' : '#c9a45a', side: THREE.DoubleSide })); flag.position.set(0.36, 2.1, 0); g.add(flag);
+      const q = jit(p); add(g, q.x, q.z);
+    } else if (k < 0.62) { // crates and barrels of the camp's stores
+      const g = new THREE.Group();
+      for (let i = 0; i < 3; i++) { const c = rand() < 0.5 ? new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.5, 0.5), wood) : new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.22, 0.55, 8), iron); c.position.set((i - 1) * 0.55, 0.26, (rand() - 0.5) * 0.3); g.add(c); }
+      const q = jit(p); add(g, q.x, q.z);
+    }
+  }
+  // smoke rising from the burnt ground under the wall
+  for (let i = 0; i < 5; i++) {
+    const { p } = open[Math.floor(rand() * open.length)]; if (wallAt - along(p) > 12) continue;
+    const g = new THREE.Group(); for (let j = 0; j < 5; j++) { const puff = new THREE.Mesh(new THREE.SphereGeometry(0.5 + j * 0.35, 7, 5), smoke); puff.position.set(j * 0.4, 0.6 + j * 1.4, j * 0.2); g.add(puff); }
+    add(g, p.x, p.z);
+  }
+  return group;
+}
 function siegeWorks(island: Island, dir: { x: number; z: number }, town = false) {
   const group = new THREE.Group(); group.userData.noMirror = true;
   const stone = new THREE.MeshLambertMaterial({ color: town ? '#b9a78a' : '#7f7a70' }), tower = new THREE.MeshLambertMaterial({ color: town ? '#5f5a55' : '#958f83' }), wood = new THREE.MeshLambertMaterial({ color: '#5b3e27' }), iron = new THREE.MeshLambertMaterial({ color: '#2b2a29' });
@@ -3601,8 +3704,10 @@ export function terrainPortrait(island: Island): string {
   return url;
 }
 
-export function portrait(kind: UnitKind, tier = 0, scale = 2.4, look = 0, px = 128): string {
-  const id = `${kind}${tier}${scale}${look ? `L${look}` : ''}${px === 128 ? '' : `@${px}`}`;
+/** Where a wounded portrait's bandage sits in its picture, 0..1 from the top left. */
+export const woundSpot = new Map<string, { x: number; y: number }>();
+export function portrait(kind: UnitKind, tier = 0, scale = 2.4, look = 0, px = 128, wound?: WoundId): string {
+  const id = `${kind}${tier}${scale}${look ? `L${look}` : ''}${px === 128 ? '' : `@${px}`}${wound ? `W${wound}` : ''}`;
   const hit = stills.get(id);
   if (hit) return hit;
   const still = stillRenderer();
@@ -3611,6 +3716,7 @@ export function portrait(kind: UnitKind, tier = 0, scale = 2.4, look = 0, px = 1
   f.root.scale.setScalar(scale);
   f.root.rotation.y = 0.5;
   f.update(0, false);
+  const cloth = wound ? f.bandage(wound) : null;
   still.scene.add(f.root);
   // The model is already scaled in world space. Do not multiply its bounds by a second
   // reference scale: that pushed compact portraits much too far from the camera.
@@ -3626,14 +3732,18 @@ export function portrait(kind: UnitKind, tier = 0, scale = 2.4, look = 0, px = 1
     still.cam.lookAt(c); still.cam.updateProjectionMatrix();
   }
   still.r.render(still.scene, still.cam);
+  let spot: { x: number; y: number } | null = null;
+  if (cloth) { f.root.updateMatrixWorld(true); const p = cloth.getWorldPosition(new THREE.Vector3()).project(still.cam); spot = { x: (p.x + 1) / 2, y: (1 - p.y) / 2 }; }
   still.scene.remove(f.root);
   f.dispose();
   const url = still.r.domElement.toDataURL();
   stills.set(id, url);
+  if (spot) woundSpot.set(url, spot);
   return url;
 }
 const BIT = new THREE.BoxGeometry(1, 1, 1);
 const DUST_GEO = new THREE.IcosahedronGeometry(0.12, 1);
 const FLAME_GEO = new THREE.ConeGeometry(0.22, 0.85, 6).translate(0, 0.3, 0);
 const BIT_MATS = new Map<string, THREE.Material>();
+
 

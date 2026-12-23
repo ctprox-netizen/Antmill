@@ -100,7 +100,7 @@
     <label class="set-h" for="always-confine">항상 마우스 가두기</label>
     <div class="settings-check"><input type="checkbox" id="always-confine" aria-label="항상 마우스 가두기"></div>
     <label class="set-h" for="terrain-aid">전술 지형 표시</label>
-    <div class="settings-check"><input type="checkbox" id="terrain-aid" aria-label="전술 지형 표시"><small>주황: 통과 불가 · 연녹색: 통과 가능 (T)</small></div>
+    <div class="settings-check"><input type="checkbox" id="terrain-aid" aria-label="전술 지형 표시"></div>
     <h2 class="set-h">타격 표시</h2>
     <div id="glow-pick" class="ui-pick" role="radiogroup" aria-label="타격 표시">
       <button data-glow="on" role="radio"><b>붉은빛</b><small>맞은 병사가 잠깐 붉게 빛난다</small></button>
@@ -171,13 +171,15 @@
   </section>
 
   <section id="map" class="panel sheet" hidden aria-labelledby="map-title">
+    <div class="map-bar map-bar-top"><span id="map-bar-title" class="map-bar-title"></span></div><div class="map-bar map-bar-bottom" aria-hidden="true"></div>
+    <div class="map-pins" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
     <header><h1 id="map-title" class="plaque"></h1></header>
     <div id="route" class="route"></div>
     <div class="map-corner"><span id="map-stats" class="purse"></span><div id="map-relics" class="relic-row" hidden></div></div>
     <div id="map-gold" class="map-pop" hidden></div>
     <button id="dev-chapters" class="plate-btn" hidden>개발자 · 장 선택</button>
-    <div class="map-dock" role="toolbar" aria-label="지도 메뉴"><button id="map-home" class="plate-btn map-btn" title="메인 화면 (원정은 저장됨)">메인</button><button id="map-settings" class="plate-btn map-settings" title="설정">설정</button><button id="map-give-up" class="plate-btn map-give-up" title="원정 포기">포기</button></div>
-    <button id="squads-btn" class="plate-btn map-btn">부대</button>
+    <div class="map-dock" role="toolbar" aria-label="지도 메뉴"><button id="map-menu" class="plate-btn map-menu-btn" title="메뉴 (ESC)" aria-label="메뉴 (ESC)"><kbd>ESC</kbd>메뉴</button><button id="map-home" class="plate-btn map-btn" title="메인 화면 (원정은 저장됨)">메인</button><button id="map-settings" class="plate-btn map-settings" title="설정">설정</button><button id="map-give-up" class="plate-btn map-give-up" title="원정 포기">포기</button></div>
+    <button id="squads-btn" class="plate-btn map-btn">부대 관리</button>
   </section>
 
   <section id="village" class="panel sheet" hidden aria-labelledby="village-title">
@@ -223,6 +225,7 @@
     <div id="cards" class="cards"></div>
     <div id="stance" class="stance"></div>
     <div id="form-bar" role="toolbar" aria-label="진형"></div>
+    <div id="unit-panel" hidden></div>
     <div id="enemy-tactics" hidden role="status" aria-live="polite"><h2>적 전술</h2><div id="enemy-tactics-cards"></div></div>
     <div id="hud-relics" class="relic-row folded" hidden></div>
     <button id="hud-relic-toggle" type="button" hidden aria-expanded="false"></button>

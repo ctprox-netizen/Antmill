@@ -1,17 +1,19 @@
 // The player's army between battles: soldiers, heroes, promotions, hiring, who died.
-import { realmsForChapter, rewardMul, PERK_FX, CAMP, CAMPAIGN, GOAL, HUTS, REP, type Formation, type EventId, HIRE, ORIGINS, PEOPLES, isHouse, houseOf, capsAt, PROMOTIONS, RELICS, bossRelics, RELIC_DROP, RELIC_LIST, UNITS, MASTERY, finalKind, promoteCost, promoteXp, type GoalKind, type HeroKind, type Origin, type Realm, type Perk, type RelicFit, type RelicId, type RelicTier, type UnitKind, type RunPerk, PRISONER, FOE_TREES, foeLine, foeTierOf, TRAITS, WOUNDS, type TraitId, type WoundId } from './data.ts';
+import { realmsForChapter, rewardMul, PERK_FX, CAMP, CAMPAIGN, GOAL, HUTS, REP, HOUSES, NOBLE_COMPANY, type Formation, type EventId, HIRE, ORIGINS, PEOPLES, isHouse, houseOf, capsAt, PROMOTIONS, RELICS, bossRelics, RELIC_DROP, RELIC_LIST, UNITS, MASTERY, finalKind, promoteCost, promoteXp, type GoalKind, type HeroKind, type Origin, type Realm, type Perk, type RelicFit, type RelicId, type RelicTier, type UnitKind, type RunPerk, PRISONER, FOE_TREES, foeLine, foeTierOf, TRAITS, WOUNDS, type TraitId, type WoundId } from './data.ts';
 import { bornTraits, ensureTraits, rollScar, rollWound, slotKey, soldierMods } from './traits.ts';
 const BOSS_KINDS_ALL = new Set<UnitKind>(Object.values(FOE_TREES).map((t) => t.boss));
 import { rng } from './hex.ts';
 import { HERO_FX, fx, heroLook, COMMON_HEROES, HERO_CHAPTER_UP, HERO_DEFS, HERO_OFFER, MERIT, heroCap, heroDef, heroHireCost } from './heroes.ts';
 import { EQUIPMENT, EQUIPMENT_LIST, equipmentTierForRow, rollEquipmentReward, type EquipmentId } from './equipment.ts';
-import { finished, makeRoute, realmOf, type HireSlot, type Place, type Route } from './route.ts';
+import { finished, makeRoute, realmOf, routePeoples, type HireSlot, type Place, type Route } from './route.ts';
 
 export interface SoldierHistory { battles: number; kills: number; survived: number; falls: number; bestIsland: number; wounds?: number; recoveries?: number }
 export interface Soldier { id: number; kind: UnitKind; xp: number; star?: boolean; form?: Formation; squad?: number; hurt?: boolean; wound?: WoundId; traits?: TraitId[]; hidden?: TraitId; scars?: TraitId[]; equipment?: EquipmentId; history?: SoldierHistory; name?: string; nickname?: string; joinedAt?: number; namedAt?: number; nicknamedAt?: number; promotionHistory?: UnitKind[]; tier?: number } // history: 전투 이력; star: 숙련 ★; squad: 부대 1..SQUADS, 0 대기 (none: 1부대); hurt: 부상
 export interface Hero { equipment?: EquipmentId; id: number; name: string; kind: HeroKind; level?: number; xp?: number; perks: Perk[]; form?: Formation; squad?: number; look?: number; hurt?: boolean; history?: SoldierHistory } // squad: 부대 1..SQUADS, 0 대기 (none: 1부대), as a soldier; look: HERO_LOOKS index (none: 0)
 export interface FallenVeteran { id: number; kind: UnitKind; name: string; nickname?: string; history?: SoldierHistory; island: number }
 export interface Army {
+  storyFlags?: { id: string; row: number; chapter: number; done?: true }[]; // 이벤트의 뒷이야기: what a road meeting set going, paid out some steps later
+  ally?: Origin; // 우호 부족 — chosen at the end of 1장 and 2장: the next chapter's one fixed people (no other favour)
   runHistory?: import('./runHistory.ts').RunHistory;
   developerMode?: true;
   fallenVeterans?: FallenVeteran[];
@@ -66,10 +68,10 @@ export function newArmy(heroId: number, kinds: UnitKind[], seed: number, face?: 
 }
 
 /** The starting draw: one hero and CAMPAIGN.startSoldiers recruits (tier 1) of any origin. */
-export function rollStart(rand: () => number): { heroId: number; kinds: UnitKind[]; face: HeroFace } {
+export function rollStart(rand: () => number, peoples: Origin[] = PEOPLES): { heroId: number; kinds: UnitKind[]; face: HeroFace } {
   const pick = <T>(xs: readonly T[]) => xs[Math.floor(rand() * xs.length)];
   const heroId = pick(COMMON_HEROES).id;
-  const kinds = [...Array(CAMPAIGN.startSoldiers)].map(() => ORIGINS[pick(PEOPLES)].recruit);
+  const kinds = [...Array(CAMPAIGN.startSoldiers)].map(() => ORIGINS[pick(peoples)].recruit);
   return { heroId, kinds, face: heroFace(heroId, rand) };
 }
 
@@ -98,7 +100,10 @@ export function heroOffer(army: Army, village: Place): number[] {
   let n = 0;
   for (let acc = 0; n < odds.length; n++) { acc += odds[n]; if (roll < acc) break; }
   const realm = realmOf(army.route);
-  const pool = HERO_DEFS.filter((d) => (d.region === null || d.region === realm) && !army.heroes.some((h) => h.id === d.id)).map((d) => d.id);
+  // a hero stays at one inn of a row: the villages beside this one (already looked at, or before it in the row) keep theirs
+  const row = army.route.rows[at.row] ?? [];
+  const elsewhere = new Set(row.flatMap((pl, c) => (pl === village || pl.type !== 'village' ? [] : pl.heroes ?? (c < at.col ? heroOffer(army, pl) : []))));
+  const pool = HERO_DEFS.filter((d) => (d.region === null || d.region === realm) && !army.heroes.some((h) => h.id === d.id) && !elsewhere.has(d.id)).map((d) => d.id);
   const picked: number[] = [];
   while (picked.length < n && pool.length) picked.push(...pool.splice(Math.floor(r() * pool.length), 1));
   village.heroes = picked;
@@ -157,7 +162,7 @@ export function nextHeroSquad(h: Hero) { h.squad = (heroSquadOf(h) + 1) % (SQUAD
 /** A hero's 부대, as a soldier's: 0 waits at camp. */
 export const heroSquadOf = (h: Hero) => h.squad ?? 1;
 
-function addRecruit(army: Army, kind: UnitKind, born?: { traits?: TraitId[]; hidden?: TraitId }) {
+export function addRecruit(army: Army, kind: UnitKind, born?: { traits?: TraitId[]; hidden?: TraitId }) {
   const s: Soldier = { id: army.nextId++, kind, xp: 0, joinedAt: army.island, ...(mustered(army).length >= capsOf(army).muster ? { squad: 0 } : {}) }; // a full muster: it waits at camp
   if (born?.traits) { s.traits = [...born.traits]; if (born.hidden) s.hidden = born.hidden; } // the 기질 the hiring board showed
   else ensureTraits(army.seed, s);
@@ -168,7 +173,7 @@ export function giveTraits(army: Army) { for (const s of army.soldiers) ensureTr
 
 /** Hire one recruit from a village, if it has any left and the army has gold and room. */
 export const hireCost = (army: Army, origin?: Origin | null) =>
-  CAMPAIGN.hireCost + Math.max(0, army.route.row) * CAMPAIGN.hirePerRow + Math.max(0, army.route.chapter - 1) * CAMPAIGN.hirePerChapter - (owns(army, 'levy') ? RELIC_DROP.levyOff : 0) - (origin && rankOf(army, origin) >= 1 ? REP.hireOff : 0);
+  CAMPAIGN.hireCost + Math.max(0, army.route.row) * CAMPAIGN.hirePerRow + Math.max(0, army.route.chapter - 1) * CAMPAIGN.hirePerChapter - (owns(army, 'levy') ? RELIC_DROP.levyOff : 0) - (origin && (rankOf(army, origin) >= 1) ? REP.hireOff : 0);
 export const canHire = (army: Army, village: Place) =>
   village.type === 'village' && village.stock > 0 && army.gold >= hireCost(army, village.origin) && hasRoom(army);
 export function hire(army: Army, village: Place): boolean {
@@ -183,29 +188,36 @@ export function hire(army: Army, village: Place): boolean {
 // ---------- a village's hiring board ----------
 /** The board of a village, made when first looked at and kept with the place:
  *  a row for each people, its own people offering the most, now and then a 2티어 further along the route. */
+/** The saved board can be opened unchanged even after the available cultures change. */
+export function hirePeoples(army: Army, village: Place): Origin[] {
+  const selected = [...routePeoples(army.route)];
+  if (village.origin && PEOPLES.includes(village.origin) && !selected.includes(village.origin)) selected[2] = village.origin;
+  return selected;
+}
 export function hireBoard(army: Army, village: Place): (HireSlot | null)[][] {
-  if (village.slots) return traitBoard(army, village.slots);
+  if (village.slots) return traitBoard(army, village.slots, village);
+  const peoples = hirePeoples(army, village);
   const share = HIRE.tierShare[Math.min(2, Math.max(1, army.route.chapter))];
   // the village's own stock, not the purse's: a few soldiers shared out unevenly, a people may offer none
   const total = HIRE.stockMin + Math.floor(army.rand() * (HIRE.stockMax - HIRE.stockMin + 1));
-  const weight = PEOPLES.map(() => army.rand() ** 2 + 0.02);
-  const count = PEOPLES.map(() => 0);
+  const weight = peoples.map(() => army.rand() ** 2 + 0.02);
+  const count = peoples.map(() => 0);
   for (let k = 0; k < total; k++) {
-    const room = PEOPLES.map((_, i) => (count[i] < HIRE.cols ? weight[i] : 0));
+    const room = peoples.map((_, i) => (count[i] < HIRE.cols ? weight[i] : 0));
     let x = army.rand() * room.reduce((a, b) => a + b, 0), i = 0;
     while (i < room.length - 1 && (x -= room[i]) > 0) i++;
     count[i]++;
   }
   if (army.perk === 'homeland') for (let i = 0; i < count.length; i++) count[i] = Math.min(HIRE.cols, count[i] + PERK_FX.homeland); // 고향의 지원
   // the village's own people always offer the most: strictly more than either other people
-  const home = Math.max(0, PEOPLES.indexOf(village.origin ?? 'coast'));
+  const home = Math.max(0, peoples.indexOf(village.origin ?? 'coast'));
   for (let guard = 0; guard < 40; guard++) {
     const rival = count.findIndex((n, i) => i !== home && n >= count[home] && n > 0);
     if (rival < 0) break;
     count[rival]--;
     if (count[home] < HIRE.cols) count[home]++;
   }
-  village.slots = PEOPLES.map((o, pi) => {
+  village.slots = peoples.map((o, pi) => {
     // filled from the left, lowest tier first, the rest of the row left empty
     const kinds = Array.from({ length: count[pi] }, () => climb(army, ORIGINS[o].recruit, pick(army, share)))
       .sort((x, y) => (UNITS[x].tier ?? 1) - (UNITS[y].tier ?? 1));
@@ -214,19 +226,26 @@ export function hireBoard(army: Army, village: Place): (HireSlot | null)[][] {
   // 2장: a dedicated row for the local ruling house; each realm supplies its own noble household.
   const realm = realmOf(army.route);
   if (realm !== 'dead') {
-    const house = houseOf(realm);
+    // now and then the retainers in the row are another house of this 장 (외지) instead of the local one: the same count and the same odds of a 3티어
+    let house = houseOf(realm);
+    if (army.route.chapter >= 2 && army.rand() < HIRE.foreignNobleChance) {
+      const foreign = realmsForChapter(army.route.chapter).map(houseOf).filter(o => o !== house);
+      if (foreign.length) house = foreign[Math.floor(army.rand() * foreign.length)];
+    }
     const n = HIRE.nobleMin + pick(army, HIRE.nobleCount);
     const kinds = Array.from({ length: n }, () => climb(army, ORIGINS[house].recruit, army.rand() < HIRE.nobleUp ? 1 : 0)).sort((x, y) => (UNITS[x].tier ?? 1) - (UNITS[y].tier ?? 1));
     village.slots.push(Array.from({ length: HIRE.cols }, (_, c) => (c < n ? { origin: house, kind: kinds[c] } : null)));
+    if (house !== houseOf(realm)) village.foreignHouse = house; // even an empty row still says whose it is
   }
   village.stock = village.slots.flat().filter(Boolean).length; // what is left to hire, as the map tells it
-  return traitBoard(army, village.slots);
+  return traitBoard(army, village.slots, village);
 }
 /** Each would-be soldier on a board its 기질 (fixed by the run and the cell: looking again shows the same men). */
-function traitBoard(army: Army, slots: (HireSlot | null)[][]) {
+function traitBoard(army: Army, slots: (HireSlot | null)[][], village: Place) {
+  const at = placeAt(army, village); // the village's own place, not where the army stands: two villages never share their men
   slots.forEach((row, ri) => row.forEach((slot, ci) => {
     if (!slot || slot.traits) return;
-    const b = bornTraits(slotKey(army.seed, army.route.row + army.route.chapter * 40, ri, ci, slot.kind));
+    const b = bornTraits(slotKey(army.seed, at.row + army.route.chapter * 40 + at.col * 1000, ri, ci, slot.kind));
     slot.traits = b.traits; if (b.hidden) slot.hidden = b.hidden;
   }));
   return slots;
@@ -277,6 +296,16 @@ export function gainRep(army: Army, o: Origin, n: number): boolean {
 }
 
 /** A camp: drill (every soldier learns some) or forage (gold). Once per camp. Returns what happened, for the screen. */
+/** The camp's rest: each wounded soldier or hero recovers at the camp's chance (times mult); the names of those who did. */
+export function campHeal(army: Army, mult = 1): string[] {
+  const out: string[] = [], heal = (army.perk === 'medics' ? PERK_FX.medicsHeal : CAMP.healChance) * mult;
+  for (const unit of [...army.soldiers, ...army.heroes]) {
+    if (!unit.hurt || army.rand() >= heal * (1 + (modsOf(army, unit).recover ?? 0))) continue;
+    recoverUnit(unit, army); out.push('perks' in unit ? unit.name : soldierLabel(unit));
+  }
+  return out;
+}
+export const campHealPct = (army: Army, mult = 1) => Math.round(Math.min(1, (army.perk === 'medics' ? PERK_FX.medicsHeal : CAMP.healChance) * mult) * 100);
 export function makeCamp(army: Army, place: Place, choice: 0 | 1, healed?: { recovered: string[]; still: string[] }): string {
   if (place.type !== 'camp' || place.stock <= 0) throw new Error('no camp');
   place.stock = 0;
@@ -300,21 +329,51 @@ export function makeCamp(army: Army, place: Place, choice: 0 | 1, healed?: { rec
 export const EVENT_HIRE: Partial<Record<EventId, number>> = { refugees: 30, burnt: 30, whalers: 40, whiteDeserters: 50, lionKnights: 50, wolfNomads: 50 };
 export const eventHirePrice = (army: Army, event: EventId) =>
   (EVENT_HIRE[event] ?? 0) + Math.max(0, army.route.chapter - 1) * CAMPAIGN.hirePerChapter;
-/** Can this choice of a meeting on the road be taken now? (Taking in a refugee needs gold and room.) */
-export const canChoose = (army: Army, place: Place, choice: 0 | 1) =>
-  place.type === 'event' && place.stock > 0 && !(place.event === 'refugees' && choice === 0 && (army.gold < eventHirePrice(army, 'refugees') || !hasRoom(army)))
-  && !(choice === 0 && ((place.event === 'burnt' && (army.gold < eventHirePrice(army, 'burnt') || !hasRoom(army))) || (place.event === 'whalers' && (army.gold < eventHirePrice(army, 'whalers') || !hasRoom(army))) || (place.event === 'trader' && army.gold < 60)))
-  && !(place.event === 'whiteDeserters' && choice === 0 && (army.gold < eventHirePrice(army, 'whiteDeserters') || !hasRoom(army)))
-  && !(place.event === 'lionKnights' && choice === 0 && (army.gold < eventHirePrice(army, 'lionKnights') || !hasRoom(army)))
-  && !(place.event === 'lionLevy' && choice === 0 && !hasRoom(army))
-  && !(place.event === 'wolfNomads' && choice === 0 && (army.gold < eventHirePrice(army, 'wolfNomads') || !hasRoom(army)))
-  && !(place.event === 'royalSpy' && choice === 0 && army.gold < 60)
-  && !(place.event === 'merchant' && (!wares(army, place)[choice] || army.gold < priceFor(army, wares(army, place)[choice])));
+/** Why the choice is unavailable; the UI and commit guard share the same rules. */
+export const eventChoiceBlock = (army: Army, place: Place, choice: 0 | 1 | 2): string | null => {
+  if (place.type !== 'event' || place.stock <= 0) return '이미 종료된 사건';
+  const event = place.event;
+  if (event === 'nobleCompany') {
+    if (choice === 2) return null;
+    const [n, gold] = choice === 0 ? [NOBLE_COMPANY.bulk, NOBLE_COMPANY.bulkCost] : [NOBLE_COMPANY.partial, NOBLE_COMPANY.partialCost];
+    if (army.route.chapter < 2 || army.route.chapter > 3 || realmOf(army.route) === 'dead') return '현재 지역에서 영입 불가';
+    const reasons: string[] = [];
+    if (army.gold < gold) reasons.push('금화 부족');
+    if (army.soldiers.length + n > armyCap(army)) reasons.push('정원 부족');
+    return reasons.join(' · ') || null;
+  }
+  if (choice === 2) return '선택지 없음';
+  if (choice === 0 && event && EVENT_HIRE[event] !== undefined) {
+    const reasons: string[] = [];
+    if (army.gold < eventHirePrice(army, event)) reasons.push('금화 부족');
+    if (!hasRoom(army)) reasons.push('정원 부족');
+    return reasons.join(' · ') || null;
+  }
+  if (choice === 0 && event === 'lionLevy' && !hasRoom(army)) return '정원 부족';
+  if (choice === 0 && (event === 'trader' || event === 'royalSpy') && army.gold < 60) return '금화 부족';
+  if (event === 'merchant') {
+    const item = wares(army, place)[choice];
+    if (!item) return '상품 없음';
+    if (army.gold < priceFor(army, item)) return '금화 부족';
+  }
+  return null;
+};
+export const canChoose = (army: Army, place: Place, choice: 0 | 1 | 2): boolean => eventChoiceBlock(army, place, choice) === null;
 
 /** A meeting on the road: one of its two choices, once. Returns what happened, for the screen. */
-export function meet(army: Army, place: Place, choice: 0 | 1): string {
+export function meet(army: Army, place: Place, choice: 0 | 1 | 2): string {
   if (!canChoose(army, place, choice)) throw new Error('cannot choose that');
   place.stock = 0;
+  if (place.event === 'nobleCompany') {
+    if (choice === 2) return '정예병들을 돌려보냈다';
+    const [n, gold] = choice === 0 ? [NOBLE_COMPANY.bulk, NOBLE_COMPANY.bulkCost] : [NOBLE_COMPANY.partial, NOBLE_COMPANY.partialCost];
+    const house = houseOf(realmOf(army.route)), kind = ORIGINS[house].recruit;
+    army.gold -= gold;
+    for (let i = 0; i < n; i++) addRecruit(army, kind);
+    gainRep(army, house, n);
+    return `${UNITS[kind].name} ${n}명 영입 · 금 -${gold}`;
+  }
+  if (choice === 2) throw new Error('cannot choose that');
   const g = (n: number) => { const v = Math.round(n * rewardMul(army.route.chapter) * (owns(army, 'shell') ? 1.3 : 1)); army.gold += v; return `금 +${v}`; }; // 순례자의 조가비: a little more from every meeting
   const x = (n: number) => Math.round(n * (owns(army, 'shell') ? 1.3 : 1));
   switch (place.event!) {
@@ -359,7 +418,7 @@ export function meet(army: Army, place: Place, choice: 0 | 1): string {
     case 'lionLevy': {
       if (choice === 1) { for (const s of army.soldiers) s.xp += x(15); return `병사 모두 경험치 +${x(15)}`; }
       const hurt = injure(army), got: string[] = []; // the escort is cut down first: one of ours is hurt in the fight, then the freed men join
-      for (let i = 0; i < 2 && hasRoom(army); i++) { const from = PEOPLES[Math.floor(army.rand() * PEOPLES.length)], kind = ORIGINS[from].recruit; addRecruit(army, kind); got.push(UNITS[kind].name); }
+      for (let i = 0; i < 2 && hasRoom(army); i++) { const from = routePeoples(army.route)[Math.floor(army.rand() * routePeoples(army.route).length)], kind = ORIGINS[from].recruit; addRecruit(army, kind); got.push(UNITS[kind].name); }
       return `${got.join(', ')} 영입 · ${hurt}`;
     }
     case 'lionManor': {
@@ -371,7 +430,7 @@ export function meet(army: Army, place: Place, choice: 0 | 1): string {
     case 'refugees': {
       if (choice === 1) { for (const s of army.soldiers) s.xp += x(10); return `병사 모두 경험치 +${x(10)}`; }
       army.gold -= eventHirePrice(army, 'refugees');
-      const from = PEOPLES[Math.floor(army.rand() * PEOPLES.length)], kind = ORIGINS[from].recruit;
+      const from = routePeoples(army.route)[Math.floor(army.rand() * routePeoples(army.route).length)], kind = ORIGINS[from].recruit;
       addRecruit(army, kind);
       gainRep(army, from, 2); // word of it gets home
       return `${UNITS[kind].name} 영입`;
@@ -407,7 +466,7 @@ export function meet(army: Army, place: Place, choice: 0 | 1): string {
       if (choice === 1) { for (const s of army.soldiers) s.xp += x(15); return `병사 모두 경험치 +${x(15)}`; }
       army.gold -= eventHirePrice(army, 'burnt');
       const got: string[] = [];
-      for (let i = 0; i < 2 && hasRoom(army); i++) { const kind = ORIGINS[PEOPLES[Math.floor(army.rand() * PEOPLES.length)]].recruit; addRecruit(army, kind); got.push(UNITS[kind].name); }
+      for (let i = 0; i < 2 && hasRoom(army); i++) { const kind = ORIGINS[routePeoples(army.route)[Math.floor(army.rand() * routePeoples(army.route).length)]].recruit; addRecruit(army, kind); got.push(UNITS[kind].name); }
       return `${got.join(', ')} 영입`;
     }
     case 'captive': {
@@ -423,11 +482,12 @@ export function meet(army: Army, place: Place, choice: 0 | 1): string {
     case 'whalers': {
       if (choice === 1) return g(55);
       army.gold -= eventHirePrice(army, 'whalers');
-      const kind = ORIGINS.coast.recruit;
+      const from = routePeoples(army.route).includes('coast') ? 'coast' : routePeoples(army.route)[0];
+      const kind = ORIGINS[from].recruit;
       addRecruit(army, kind);
       const s = army.soldiers[army.soldiers.length - 1];
       s.xp = Math.max(s.xp, promoteXp(s.kind));
-      gainRep(army, 'coast', 1);
+      gainRep(army, from, 1);
       return `${UNITS[kind].name} 영입 · 바로 승급 가능`;
     }
     case 'abbey': {
@@ -447,7 +507,7 @@ export function meet(army: Army, place: Place, choice: 0 | 1): string {
 }
 
 /** One soldier who is still whole is hurt (a hurt one who falls is lost: so nobody already hurt is picked). */
-function injure(army: Army): string {
+export function injure(army: Army): string {
   const whole = army.soldiers.filter((s) => !s.hurt);
   if (!whole.length) return '다친 이 없음';
   const s = whole[Math.floor(army.rand() * whole.length)];
@@ -472,7 +532,7 @@ const modsOf = (army: Army, u: Soldier | Hero) => ('perks' in u || !army.soldier
 export const recoveryRoll = (army: Army, id: number) => rng(army.seed * 131 + id * 7919 + army.island * 104729 + 32452843)();
 
 /** Everyone hurt is well again; how many. */
-function heal(army: Army): number {
+export function heal(army: Army): number {
   const hurt = [...army.soldiers, ...army.heroes].filter((s) => s.hurt);
   for (const s of hurt) recoverUnit(s, army);
   return hurt.length;
@@ -499,7 +559,7 @@ function draw(army: Army, tier: RelicTier, not: RelicId[] = []): RelicId | null 
   return null;
 }
 
-const XBOW = new Set<UnitKind>(['crossbow', 'arbalest', 'repeater']);
+const XBOW = new Set<UnitKind>(['crossbow', 'arbalest', 'repeater', 'marshCrossbow']);
 /** Does this relic suit the army's soldiers? (a fit of null suits nobody in particular) */
 export function fits(army: Army, r: RelicId): boolean {
   const n = (f: (k: UnitKind) => boolean) => army.soldiers.filter((s) => f(s.kind)).length;
@@ -541,7 +601,7 @@ export function wares(army: Army, place: Place): RelicId[] {
 }
 
 /** Count extra battles toward every hero's merit; names those who reached a new step. */
-function meritUps(army: Army, battles: number) {
+export function meritUps(army: Army, battles: number) {
   const ups: string[] = [];
   for (const h of army.heroes) {
     const before = armyMerit(army, h);
@@ -582,13 +642,22 @@ export const goldText = (army: Army) => army.developerMode ? '∞' : String(army
 /** Jump to the existing realm's actual encounter data at the requested chapter difficulty. */
 export function developerChapter(army: Army, chapter: number, realm: Realm) {
   if (!army.developerMode || ![1, 2, 3, 4].includes(chapter) || !realmsForChapter(chapter).includes(realm)) throw new Error('invalid developer chapter');
-  army.route = makeRoute(army.seed, chapter, realm);
+  army.route = makeRoute(army.seed, chapter, realm, chapter > 1 ? closestPeople(army, chapter) : undefined, routePeoples(army.route));
   army.offer = undefined;
   fillMuster(army);
 }
+/** Equal reputation: deterministic draw among the previously available tied cultures. */
+export function closestPeople(army: Army, chapter: number): Origin {
+  const top = Math.max(...PEOPLES.map(o => repOf(army,o)));
+  const tied = PEOPLES.filter(o => repOf(army,o) === top);
+  const prior = tied.filter(o => routePeoples(army.route).includes(o));
+  const pool = prior.length ? prior : tied;
+  return pool[Math.floor(rng(army.seed*1777+chapter*37)()*pool.length)];
+}
 /** After the last boss of a route, a new and harder chapter begins. */
-export function nextChapter(army: Army) {
-  army.route = makeRoute(army.seed, army.route.chapter + 1);
+export function nextChapter(army: Army, chosen?: Origin) {
+  const chapter = army.route.chapter + 1;
+  army.route = makeRoute(army.seed, chapter, undefined, chosen ?? closestPeople(army, chapter), routePeoples(army.route));
   army.gold += CAMPAIGN.chapterGold; // a purse for the new road
   for (const s of [...army.soldiers, ...army.heroes]) {
     if (s.hurt) recoverUnit(s, army);
@@ -672,9 +741,9 @@ export interface BattleResult {
   felled?: { kind: UnitKind; tier: number }[]; // 포로 징집: the foes of the scouted host the army put down
 }
 
-export interface Report { gold: number; newHero: boolean; levelUps: Hero[]; bossRelic?: RelicId | null; survivors: number; rescued: UnitKind | null; found: RelicId | null; foundEquipment: EquipmentId | null; mastered: UnitKind[]; noble?: UnitKind | 'full'; grown?: boolean; bonus: string | null; injured: string[]; recovered: { fought: string[]; reserve: string[] }; recoveryAttempts: { fought: number; reserve: number }; dead: UnitKind[]; deadNames: string[]; named: Soldier[]; nicknamed: Soldier[]; huts?: [number, number]; captured?: UnitKind[]; faces?: { dead: Face[]; injured: Face[]; recovered: Face[] }; scarred?: string[]; revealed?: string[] } // scarred: healed wounds that left a scar; revealed: 숨은 기질 found
+export interface Report { gold: number; newHero: boolean; levelUps: Hero[]; bossRelic?: RelicId | null; survivors: number; rescued: UnitKind | null; found: RelicId | null; foundEquipment: EquipmentId | null; mastered: UnitKind[]; noble?: UnitKind | 'full'; grown?: boolean; bonus: string | null; injured: string[]; recovered: { fought: string[]; reserve: string[] }; recoveryAttempts: { fought: number; reserve: number }; dead: UnitKind[]; deadNames: string[]; named: Soldier[]; nicknamed: Soldier[]; huts?: [number, number]; captured?: UnitKind[]; faces?: { dead: Face[]; injured: Face[]; recovered: Face[]; revealed?: Face[] }; scarred?: string[]; revealed?: string[] } // scarred: healed wounds that left a scar; revealed: 숨은 기질 found
 /** 결과창의 얼굴: who fell, was hurt or healed, as a picture with a name */
-export interface Face { kind: UnitKind; name: string; hero?: boolean; look?: number }
+export interface Face { kind: UnitKind; name: string; hero?: boolean; look?: number; wound?: WoundId; trait?: TraitId }
 
 /** Record only completed victories: a failed attempt is rolled back to the pre-battle army. */
 export function recordBattleHistory(army: Army, res: BattleResult) {
@@ -715,6 +784,8 @@ export function honorTitle(h?: SoldierHistory): string {
 export const VETERAN = { nameBattles: 7, exceptionalBattles: 6, exceptionalKills: 20,
   epithetBattles: 14, exceptionalEpithetBattles: 12, exceptionalEpithetKills: 40, awardChance: 0.25 } as const;
 const SOLDIER_NAMES: Record<Origin, readonly string[]> = {
+  wetland: ['브램','로언','오윈','해럴','에드윈','토빈','코먼','펜릭','웨런','메릭','엘든','리브','헤론','카덴','오든','레빈'],
+  nomad: ['나빌','라시드','아델','카말','자말','라피','하디','사파르','이산','누리','아딜','바히르','말릭','자말','아심','사힐'],
   coast: ['레온','마렌','오스릭','다리안','로웬','에드릭','세드릭','루칸','발렌','코린','테오','레나르','보렌','아델','요렌','가렌','마르셀','토렌','실반','코벨','로렌','베릭','하렌','아르노'],
   mountain: ['브란','울릭','하르드','토르벤','그롬','보른','스테인','도르간','크라스','바르딘','할덴','브레그','울프','오르만','드루크','카르넨','로크','베른','그라드','에르그','토르크','마그룬','바르스','호르딘'],
   forest: ['실렌','리안','아렌','네리스','엘란','페린','로이','이벨','린드','아르벨','타린','레일','니렌','세린','알윈','시온','에일','마엘','에렌','로빈','에스린','일렌','다엘','테린'],
@@ -776,9 +847,10 @@ export function awardVeteranNames(army: Army, res: BattleResult): { named: Soldi
 
 /** Who an elite island may hold prisoner: a soldier one promotion up from any of the three peoples' recruits. */
 export const PRISONERS: UnitKind[] = PEOPLES.flatMap((o) => PROMOTIONS[ORIGINS[o].recruit] ?? []);
+export const availablePrisoners = (army: Army) => PRISONERS.filter(k => routePeoples(army.route).includes(UNITS[k].origin!));
 
 /** Settle a battle: xp, gold, a hero for a fallen general, a freed prisoner for an elite island, and the next island. */
-export function settle(army: Army, res: BattleResult, boss: boolean, elite = false, goal?: GoalKind): Report {
+export function settle(army: Army, res: BattleResult, boss: boolean, elite = false, goal?: GoalKind, story = false): Report { // story: a fight a road meeting led to — only its promised prize, no spoils of its own
   const meritBefore = new Map(army.heroes.map((h) => [h.id, armyMerit(army, h)] as const));
   recordBattleHistory(army, res);
   const kills = [...res.kills.values(), ...res.heroKills.values()].reduce((a, b) => a + b, 0);
@@ -796,6 +868,7 @@ export function settle(army: Army, res: BattleResult, boss: boolean, elite = fal
   giveTraits(army);
   // 손버릇 · 노름꾼 · 낭비벽 · 대식가: those who fought a won battle and stand at the end bring in (or spend) their own gold
   if (res.won) for (const s of army.soldiers) if (res.xp.has(s.id) && !res.fallen.includes(s.id)) gold += modsOf(army, s).gold ?? 0;
+  if (story) gold = owns(army, 'contract') && army.gold >= RELIC_DROP.contractGold ? -RELIC_DROP.contractGold : 0; // the sellsword is still paid
   army.gold = Math.max(0, army.gold + gold);
   const survivors = res.won ? [...res.xp.keys()].filter((id) => !res.fallen.includes(id)) : [];
   const drill = army.perk === 'drill' ? PERK_FX.drillXp : 1; // 노련한 교관단
@@ -809,7 +882,7 @@ export function settle(army: Army, res: BattleResult, boss: boolean, elite = fal
   // First fall: a 50% chance to be wounded, otherwise no lasting effect; a wounded soldier who falls again dies.
   // A wound incurred in this battle cannot heal immediately; only earlier wounds are eligible.
   const injured: string[] = [], dead: UnitKind[] = [], deadNames: string[] = [];
-  const faces: NonNullable<Report['faces']> = { dead: [], injured: [], recovered: [] };
+  const faces: NonNullable<Report['faces']> = { dead: [], injured: [], recovered: [], revealed: [] };
   for (const s of [...army.soldiers, ...(army.prisoners ?? [])]) {
     if (!res.fallen.includes(s.id)) continue;
     if (s.hurt && !(army.perk === 'medics' && army.soldiers.includes(s) && army.rand() < PERK_FX.medicsSurvive)) { // 야전 의무대: now and then the twice-fallen pulls through, still hurt
@@ -823,7 +896,7 @@ export function settle(army: Army, res: BattleResult, boss: boolean, elite = fal
       s.hurt = true;
       const w = army.soldiers.includes(s) ? (s.wound = rollWound(army.seed, s.id, army.island)) : undefined; // which wound: its own dice
       if (res.won && s.history) s.history.wounds = (s.history.wounds ?? 0) + 1;
-      injured.push(soldierLabel(s) + (w ? `(${WOUNDS[w].name})` : '')); faces.injured.push({ kind: s.kind, name: soldierLabel(s) });
+      injured.push(soldierLabel(s) + (w ? `(${WOUNDS[w].name})` : '')); faces.injured.push({ kind: s.kind, name: soldierLabel(s), ...(w ? { wound: w } : {}) });
     }
     // Otherwise the soldier returns to the roster unhurt.
   }
@@ -835,7 +908,7 @@ export function settle(army: Army, res: BattleResult, boss: boolean, elite = fal
   const recoveryAttempts: Report['recoveryAttempts'] = { fought: 0, reserve: 0 };
   const scarred: string[] = [], revealed: string[] = [];
   // 숨은 기질: a soldier's first fight shows what it is made of
-  for (const s of army.soldiers) if (s.hidden && res.xp.has(s.id)) { (s.traits ??= []).push(s.hidden); revealed.push(`${soldierLabel(s)}: ${TRAITS[s.hidden].name}`); delete s.hidden; }
+  for (const s of army.soldiers) if (s.hidden && res.xp.has(s.id)) { (s.traits ??= []).push(s.hidden); revealed.push(`${soldierLabel(s)}: ${TRAITS[s.hidden].name}`); faces.revealed!.push({ kind: s.kind, name: soldierLabel(s), trait: s.hidden }); delete s.hidden; }
   const { named, nicknamed } = awardVeteranNames(army, res);
   if (res.won) {
     for (const unit of [...army.soldiers, ...(army.prisoners ?? []), ...army.heroes]) {
@@ -868,7 +941,8 @@ export function settle(army: Army, res: BattleResult, boss: boolean, elite = fal
   const bossRelic = res.won && boss && !bossPick.length ? draw(army, tierOf(army, RELIC_DROP.eliteTiersLate)) : null;
   if (bossRelic) take(army, bossRelic);
   // the prisoner joins if there is room (with none, it is set free and goes home)
-  const rescued = res.won && elite && hasRoom(army) ? PRISONERS[Math.floor(army.rand() * PRISONERS.length)] : null;
+  const recruitPool = availablePrisoners(army);
+  const rescued = res.won && elite && hasRoom(army) ? recruitPool[Math.floor(army.rand() * recruitPool.length)] : null;
   if (rescued) addRecruit(army, rescued);
   // 2장: a goal won brings the local ruling house's retainer (with no room, it cannot join).
   // Past the chapter's goal the army grows again: count the extra room before granting the noble.
@@ -882,12 +956,12 @@ export function settle(army: Army, res: BattleResult, boss: boolean, elite = fal
   let found: RelicId | null = null;
   let foundEquipment: EquipmentId | null = null;
   if (res.won && elite) army.offer = offer(army, RELIC_DROP.eliteOffer + (army.perk === 'dealer' ? PERK_FX.dealerSpoils : 0), army.route.row >= RELIC_DROP.lateRow ? RELIC_DROP.eliteTiersLate : RELIC_DROP.eliteTiers, true);
-  else if (res.won && !boss && army.rand() < RELIC_DROP.battle + (goal === 'seal' ? GOAL.sealRelic : 0)) { found = draw(army, tierOf(army, RELIC_DROP.battleTiers)); if (found) take(army, found); }
-  const equipmentReward = res.won ? rollEquipmentReward(army.rand, equipmentTierForRow(army.route.row), elite, boss) : null;
+  else if (res.won && !boss && !story && army.rand() < RELIC_DROP.battle + (goal === 'seal' ? GOAL.sealRelic : 0)) { found = draw(army, tierOf(army, RELIC_DROP.battleTiers)); if (found) take(army, found); }
+  const equipmentReward = res.won && !story ? rollEquipmentReward(army.rand, equipmentTierForRow(army.route.row), elite, boss) : null;
   if (equipmentReward) { foundEquipment = equipmentReward; const stock = army.equipmentInventory ??= {}; stock[foundEquipment] = (stock[foundEquipment] ?? 0) + 1; }
   // 포로 징집: each of the host felled has a small chance to join the 포로 부대, while there is room
   const captured: UnitKind[] = [];
-  if (army.perk === 'prisoners' && res.won && res.felled?.length) {
+  if (army.perk === 'prisoners' && res.won && !story && res.felled?.length) {
     const cap = PRISONER.caps(army.route.chapter), list = army.prisoners ??= [];
     for (const f of res.felled) {
       if (list.length >= cap.army) break;
@@ -926,3 +1000,4 @@ export function developerRemove(army: Army, kind: UnitKind): boolean {
   const s = [...army.soldiers].reverse().find((x) => x.kind === kind);
   return !!s && dismissSoldier(army, s.id);
 }
+

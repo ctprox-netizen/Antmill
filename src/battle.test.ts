@@ -531,6 +531,7 @@ test('lancers and knights do not chase or wheel without player orders', () => {
 
 test('branch rules: 방어력 comes off every blow but a floor gets through, bolts pierce it, shields stop arrows, axes break shields', () => {
   const { b, me, foe } = duel('swordsman', 'skeleton', 1);
+  me.facing=Math.atan2(foe.x-me.x,foe.z-me.z);foe.facing=Math.atan2(me.x-foe.x,me.z-foe.z); // isolate frontal armour/counter math
   const took = (o: Unit, by: Unit, ranged: boolean, dmg = 10) => { const hp = o.hp; hurt(b, o, dmg, by, ranged); return Math.round((hp - o.hp) * 1e6) / 1e6; };
   const as = (u: Unit, k: UnitKind) => { u.kind = k; return u; };
   foe.tier = 1;
@@ -734,9 +735,9 @@ test('a building blocks a shot, so do a cliff and a stand of trees; one tree doe
   clear();
   mid.h = 1;
   assert.ok(!sight(b, me, foe), 'a cliff higher than both');
-  // a bow lofts its arrow over a ridge no higher than itself; a crossbow shoots flat and the ridge is in the way
+  // from the high ground down, ground no higher than the shooter never hides the foe (bow or flat shot alike)
   me.tile.h = 1;
-  assert.ok(!sight(b, me, foe), 'a crossbow: the ridge hides the foe below');
+  assert.ok(sight(b, me, foe), 'a crossbow on the high ground shoots down past its own edge');
   me.kind = 'hunter';
   assert.ok(sight(b, me, foe), 'a bow shooting down from the top');
   me.tile.h = 0; foe.tile.h = 1;
@@ -908,6 +909,7 @@ test('정찰: the host a place sends is fixed before the fight, the fight brings
 
 test('상성: a bane hits its dead harder, the dead hit their prey harder, others plainly', () => {
   const { b, me, foe } = duel('spearman', 'charger', 1);
+  me.facing=Math.atan2(foe.x-me.x,foe.z-me.z);foe.facing=Math.atan2(me.x-foe.x,me.z-foe.z); // isolate frontal armour/counter math
   const took = (o: Unit, by: Unit, ranged: boolean) => { const hp = o.hp; hurt(b, o, 10, by, ranged); return Math.round((hp - o.hp) * 1e6) / 1e6; };
   const as = (u: Unit, k: UnitKind) => { u.kind = k; return u; };
   foe.tier = 1;
@@ -1261,11 +1263,17 @@ test('goal islands: graves are shut by standing on them, the marked shamans hunt
   for (const g in tally) assert.ok(tally[g] >= 3, `${g}: won ${tally[g]}/6`);
 });
 
+function awayFromChapel(b: Battle) {
+  const sh = b.shrine!, far = [...b.island.tiles.values()].filter((t) => !t.wall && t.ramp < 0).map(toWorld)
+    .reduce((a, w) => (Math.hypot(w.x - sh.x, w.z - sh.z) > Math.hypot(a.x - sh.x, a.z - sh.z) ? w : a));
+  for (const u of b.units) if (u.hero) { u.hp = u.maxHp = 1e6; u.x = far.x; u.z = far.z; u.post = { x: far.x, z: far.z }; }
+}
+
 test('거점 사수: a horse archer shoots at the chapel from range, and strikes it only up close', () => {
   const army = veteranArmy('coast', 3);
   const b = startBattle(makeIsland(3), army, 3, false, false, 'hold');
   for (const u of b.units) if (u.side === 'ally' && !u.hero) { u.hp = 0; u.fallen = true; }
-  for (const u of b.units) if (u.hero) u.hp = u.maxHp = 1e6, u.post = { x: u.x, z: u.z };
+  awayFromChapel(b); // the chapel stands behind the camp now: send the heroes off where they do not screen it
   const riders: Unit[] = [];
   b.shrine!.hp = 1e6;
   let shots = 0;
@@ -1286,7 +1294,7 @@ test('거점 사수: the dead go for the chapel, and losing it loses the island'
   const army = veteranArmy('coast', 3);
   const b = startBattle(makeIsland(3), army, 3, false, false, 'hold');
   for (const u of b.units) if (u.side === 'ally' && !u.hero) { u.hp = 0; u.fallen = true; } // only the heroes, kept away at camp
-  for (const u of b.units) if (u.hero) u.hp = u.maxHp = 1e6, u.post = { x: u.x, z: u.z };
+  awayFromChapel(b); // the chapel stands behind the camp now: send the heroes off where they do not screen it
   b.shrine!.hp = 30;
   run(b, 200);
   assert.equal(b.won, false);
@@ -1307,7 +1315,7 @@ test('진형: only the shape changes; a wall stands wide and shallow, 산개 far
   const [a, c] = b.units.filter((u) => u.side === 'ally' && !u.hero);
   const foe = { ...a, id: 999, side: 'enemy', kind: 'archerSkel', hero: false } as Unit;
   a.form = 'wall'; c.form = 'base'; a.hp = c.hp = a.maxHp = c.maxHp = 1000;
-  hurt(b, a, 20, foe, true); hurt(b, c, 20, foe, true);
+  for(const u of [a,c]){foe.x=u.x+Math.sin(u.facing)*2;foe.z=u.z+Math.cos(u.facing)*2;hurt(b,u,20,foe,true);} // equal frontal hits, independent of formation
   assert.equal(a.hp, c.hp);
   // the shape, measured across (side to side) and along (front to back) the line facing the graves
   const shape = (f: 'base' | 'wall' | 'loose' | 'square' | 'wideSquare' | 'wedge') => {
@@ -1561,7 +1569,7 @@ test('AUDIT: chapter-one heroes and full troop roster, deterministic duel sample
 test('궁수 계열의 기본 화력과 고지대 추가 피해가 조정되어 있다', () => {
   assert.equal(UNITS.hunter.dmg, 9);
   assert.equal(UNITS.longbow.dmg, 15);
-  assert.equal(UNITS.marksman.dmg, 17);
+  assert.equal(UNITS.marksman.dmg, 19);
   assert.equal(UNITS.horseArcher.dmg, 11);
   assert.equal(UNITS.horseArcher.cooldown, 1.5);
   assert.equal(UNITS.heroBow.dmg, 9);
@@ -1630,7 +1638,7 @@ test('북방 사건: every meeting on the frozen coast can be met both ways, and
   const elites = route.rows.flat().filter((p) => p.type === 'elite').map((p) => p.elite!);
   const realm = realmOf(route);
   assert.notEqual(realm, 'dead');
-  for (const e of events) assert.ok([...REALM_EVENTS[realm], 'merchant'].includes(e), e);
+  for (const e of events) assert.ok([...REALM_EVENTS[realm], 'merchant', 'nobleCompany'].includes(e), e);
   for (const e of elites) assert.ok(REALM_ELITES[realm].includes(e), e);
 });
 

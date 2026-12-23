@@ -1,13 +1,14 @@
 // Every balance number lives here. Distances are in world units (a hex tile is 2 across), times in seconds.
-export type Origin = 'coast' | 'mountain' | 'forest' | 'noble' | 'crescent' | 'citadel' | 'alpine' | 'ashen' | 'hawk';
+export type Origin = 'wetland' | 'nomad' | 'coast' | 'mountain' | 'forest' | 'noble' | 'crescent' | 'citadel' | 'alpine' | 'ashen' | 'hawk';
 /** The great houses of 2장: one to each realm, a row of its own in the village, its retainer the prize of the chapter's goal. */
 export const HOUSES: readonly Origin[] = ['noble', 'crescent', 'citadel', 'alpine', 'ashen', 'hawk'];
 export const isHouse = (o?: Origin | null) => !!o && HOUSES.includes(o);
 /** The house whose lands a realm of 2장 is: the fjord lord in the north, the golden crescent in the south, the black-iron citadel in the west. */
 export const houseOf = (realm: string): Origin => (realm === 'south' ? 'crescent' : realm === 'west' ? 'citadel' : realm === 'white' ? 'alpine' : realm === 'lion' ? 'ashen' : realm === 'wolf' ? 'hawk' : 'noble');
 /** The three peoples who live on the islands: the villages, the starting draw and the prisoners come from these. */
-export const PEOPLES: Origin[] = ['coast', 'mountain', 'forest'];
+export const PEOPLES: Origin[] = ['coast', 'mountain', 'forest', 'wetland', 'nomad'];
 export type UnitKind =
+  | 'nomadRecruit' | 'nomadSaber' | 'nomadShield' | 'nomadGuard' | 'nomadJavelin' | 'nomadVeteranJav' | 'nomadEliteJav' | 'nomadBow' | 'nomadComposite' | 'nomadEliteBow' | 'nomadTwin' | 'nomadHorseBow' | 'marshRecruit' | 'marshBill' | 'marshGlaive' | 'marshReaper' | 'marshPike' | 'marshMace' | 'marshVeteranMace' | 'marshGuard' | 'marshSpearShield' | 'marshSling' | 'marshVeteranSling' | 'marshCrossbow' | 'nomadCamel' | 'marshTowerShield'
   | 'conscript' | 'spearman' | 'pikeman' | 'phalanx' | 'swordsman' | 'guardsman' | 'javelineer' | 'crossbow' | 'arbalest' | 'repeater' | 'paviseGuard'
   | 'highlander' | 'axeman' | 'warlord' | 'berserker' | 'axethrower' | 'shieldbearer' | 'ironclad' | 'ironwall' | 'hammerer' | 'armorBreaker' | 'slinger' | 'stoneSlinger'
   | 'woodsman' | 'hunter' | 'longbow' | 'marksman' | 'swordbow' | 'skirmisher' | 'bladedancer' | 'horseArcher' | 'forestWarrior' | 'greatsword' | 'forestGuardian'
@@ -43,6 +44,10 @@ export interface UnitStats {
   eva?: number; // 회피 %: taken off the attacker's 명중률
   trueAim?: boolean; // 명궁: its shots ignore 회피
   antiCharge?: boolean;
+  highSaddle?: boolean; // 높은 안장: melee on and from foot soldiers
+  shieldWall?: boolean; // 산악 방패병 계열: nearby allies receive ranged protection
+  throwStun?: number; // optional duration for a thrown projectile
+  bigWall?: boolean; // 거목 방벽: planted after standing still a while
   charge?: boolean;
   mounted?: boolean; // on horseback: fast, slowed on slopes; a mounted charge needs a run-up on flat ground
   shield?: number; // damage taken from arrows and thrown weapons, multiplier
@@ -89,6 +94,32 @@ export const FLANK = {
   hold: 0.6, // seconds a chosen side is kept before choosing again
 };
 export const UNITS: Record<UnitKind, UnitStats> = {
+  nomadRecruit: { name: '사막 징집병', origin:'nomad', tier:1, hp:62, dmg:8, cooldown:1.15, range:MELEE, speed:2.5, def:1, eva:8, note:'기동성 있는 근접 전투' },
+  nomadSaber: { name: '사막 곡도병', origin:'nomad', tier:2, hp:100, dmg:12, cooldown:0.95, range:MELEE, speed:2.55, def:2, shield:.65,eva:12, flank:1.15, note:'곡도 측후방 공격 1.15배' },
+  nomadShield: { name: '사막 방패병', origin:'nomad', tier:3, hp:126, dmg:13, cooldown:1.1, range:MELEE, speed:2.25, def:4, shield:.52,eva:8, note:'기동성 있는 근접 전투' },
+  nomadCamel: { name: '사막 낙타기수', origin:'nomad', tier:4, mounted:true, highSaddle:true, hp:168, dmg:16, cooldown:1.3, range:MELEE+.45, speed:3.3, def:5, shield:.45, eva:4, note:'높은 안장: 보병에게 근접 피해 +30%, 보병에게 받는 근접 피해 -20%' },
+  nomadGuard: { name: '사막 중갑방패병', origin:'nomad', tier:4, hp:156, dmg:15, cooldown:1.15, range:MELEE, speed:2.05, def:6, shield:.55,eva:5, note:'기동성 있는 근접 전투' },
+  nomadJavelin: { name: '사막 투창병', origin:'nomad', tier:2, hp:85, dmg:16, cooldown:2.1, range:4.5, speed:2.55, def:1, ranged:true,ammo:5,closeIn:1.4,pierce:.35,meleePierce:0,acc:79,melee:{dmg:12,cooldown:1.05}, note:'투척 후 근접무기 전환' },
+  nomadVeteranJav: { name: '사막 숙련투창병', origin:'nomad', tier:3, hp:100, dmg:21, cooldown:2.1, range:5, speed:2.55, def:2, ranged:true,ammo:6,closeIn:1.4,pierce:.45,meleePierce:0,acc:83,shield:.68,melee:{dmg:14,cooldown:1.0}, note:'투척 후 근접무기 전환' },
+  nomadEliteJav: { name: '사막 정예투창병', origin:'nomad', tier:4, hp:132, dmg:25, cooldown:2.1, range:5.5, speed:2.5, def:3, ranged:true,ammo:7,closeIn:1.4,pierce:.5,meleePierce:0,acc:87,shield:.65,melee:{dmg:17,cooldown:1.0}, note:'투척 후 근접무기 전환' },
+  nomadBow: { name: '사막 궁병', origin:'nomad', tier:2, hp:55, dmg:10, cooldown:1.35, range:6.5, speed:2.5, def:1, ranged:true,acc:82,eva:10, note:'원거리 견제' },
+  nomadComposite: { name: '사막 복합궁병', origin:'nomad', tier:3, hp:64, dmg:15, cooldown:1.5, range:7.5, speed:2.5, def:1, ranged:true,acc:88,eva:10, note:'원거리 견제' },
+  nomadEliteBow: { name: '사막 정예궁병', origin:'nomad', tier:4, hp:76, dmg:19, cooldown:1.6, range:8.5, speed:2.4, def:2, ranged:true,acc:92,eva:10,pierce:.2, note:'원거리 견제' },
+  nomadTwin: { name: '사막 쌍곡도병', origin:'nomad', tier:3, hp:105, dmg:12, cooldown:0.75, range:MELEE, speed:2.8, def:2, eva:17, flank:1.25, note:'쌍곡도 연타·측후방 공격 1.25배' },
+  nomadHorseBow: { name: '사막 기마궁병', origin:'nomad', tier:3, hp:91, dmg:12, cooldown:1.65, range:7, speed:4, def:2, mounted:true,ranged:true,quiver:14,closeIn:1.6,melee:{dmg:12,cooldown:1.1},acc:84,eva:15, note:'기마궁술·화살 소진 후 곡도' },
+  marshRecruit: { name: '습지 징집병', origin:'wetland', tier:1, hp:67, dmg:8, cooldown:1.25, range:MELEE+.15, speed:2.15, def:1, eva:5, note:'기동성 있는 근접 전투' },
+  marshBill: { name: '습지 갈고리창병', origin:'wetland', tier:2, hp:86, dmg:11, cooldown:1.4, range:MELEE+.4, speed:2.05, def:2, antiCharge:true,shieldBreak:1.2, note:'장병기 돌격 저지' },
+  marshGlaive: { name: '습지 언월도병', origin:'wetland', tier:3, hp:116, dmg:17, cooldown:1.65, range:MELEE+.45, speed:1.95, def:3, cleave:1,shieldBreak:1.25, note:'전방 다수 공격' },
+  marshReaper: { name: '습지 장병기 수호병', origin:'wetland', tier:4, hp:153, dmg:21, cooldown:1.8, range:MELEE+.55, speed:1.9, def:5, cleave:2,shieldBreak:1.3, note:'전방 다수 공격' },
+  marshPike: { name: '습지 장창병', origin:'wetland', tier:3, hp:112, dmg:12, cooldown:1.35, range:MELEE+.65, speed:2, def:2, antiCharge:true, note:'장병기 돌격 저지' },
+  marshMace: { stunHit: 0.2, name: '습지 철퇴방패병', origin:'wetland', tier:2, hp:98, dmg:10, cooldown:1.3, range:MELEE, speed:1.95, def:3, shield:.62,pierce:.2, note:'갑옷 관통·방패 방어' },
+  marshVeteranMace: { stunHit: 0.25, name: '습지 중철퇴병', origin:'wetland', tier:3, hp:137, dmg:15, cooldown:1.4, range:MELEE, speed:1.85, def:5, shield:.56,pierce:.35, note:'갑옷 관통·방패 방어' },
+  marshGuard: { stunHit: 0.35, name: '습지 철갑수호병', origin:'wetland', tier:4, hp:165, dmg:16, cooldown:1.45, range:MELEE, speed:1.75, def:6, shield:.5,pierce:.4, note:'갑옷 관통·방패 방어' },
+  marshTowerShield: { name: '습지 거목방패병', origin:'wetland', tier:4, hp:178, dmg:13, cooldown:1.4, range:MELEE+.35, speed:1.45, def:6, shield:.6, antiCharge:true, bigWall:true, note:'거목 방벽: 1초 멈춰 서면 자신 화살 피해 -60%, 가까운 아군 화살 피해 -50%' },
+  marshSpearShield: { name: '습지 방패창병', origin:'wetland', tier:3, hp:132, dmg:12, cooldown:1.3, range:MELEE+.35, speed:1.9, def:4, shield:.55,antiCharge:true, note:'장병기 돌격 저지' },
+  marshSling: { name: '습지 투석병', origin:'wetland', tier:2, hp:74, dmg:13, cooldown:1.7, range:5.5, speed:2.3, def:1, ranged:true,ammo:6,closeIn:1.4,acc:78,melee:{dmg:10,cooldown:1.15}, note:'투척 후 근접무기 전환' },
+  marshVeteranSling: { name: '습지 숙련투석병', origin:'wetland', tier:3, hp:99, dmg:17, cooldown:1.85, range:6.5, speed:2.2, def:2, ranged:true,ammo:8,throwStun:.4,closeIn:1.4,acc:84,melee:{dmg:13,cooldown:1.1}, note:'돌 8발, 지속 견제·경직 0.4초' },
+  marshCrossbow: { name: '습지 사냥쇠뇌병', origin:'wetland', tier:3, hp:63, dmg:17, cooldown:2.7, range:8, speed:2.1, def:2, ranged:true,acc:88,pierce:.55, note:'원거리 견제' },
   // Chapter 4, Black Crown: enemy-only independent unit definitions (not in the chapter 1–3 pools).
   crownShield: { name: '왕관 방패병', tier: 2, hp: 67, dmg: 7, cooldown: 1.5, range: MELEE, speed: 1.4, def: 3, wall: true, shield: .4, note: '밀집 방패벽. 정면에서 강하고 도끼에 취약' },
   crownPike: { name: '왕관 장창병', tier: 3, hp: 86, dmg: 13, cooldown: 1.55, range: MELEE + .78, speed: 1.72, antiCharge: true, pikeRank: true, def: 3, note: '방패벽 뒤에서 장창으로 보병과 기병을 저지' },
@@ -108,27 +139,27 @@ export const UNITS: Record<UnitKind, UnitStats> = {
   crossbow: { name: '해안 석궁병', pierce: 0.5, tier: 2, origin: 'coast', hp: 42, dmg: 13, cooldown: 2.7, range: 8, speed: 2.0, ranged: true, acc: 90, eva: 5, note: '한 방이 강함. 관통 50%' },
   arbalest: { name: '해안 중석궁병', pierce: 0.7, tier: 3, origin: 'coast', hp: 46, dmg: 20, cooldown: 3.3, range: 10, speed: 1.9, ranged: true, def: 1, acc: 95, note: '최장 사거리, 관통 70%. 장전 느림' },
   lancer: { name: '해안 창기병', tier: 3, origin: 'coast', mounted: true, charge: true, hp: 112, dmg: 13, cooldown: 1.4, range: MELEE + 0.3, speed: 4.0, def: 3, eva: 10, note: '평지 2.5칸 도움닫기 후 돌격 3배. 직접 이동으로 재돌격. 창병에 막힘' },
-  knight: { name: '해안 중기병', tier: 4, origin: 'coast', mounted: true, charge: true, hp: 180, dmg: 17, cooldown: 1.4, range: MELEE + 0.3, speed: 3.6, def: 6, note: '높은 방어. 평지 2.5칸 도움닫기 후 돌격 3배. 직접 이동으로 재돌격' },
+  knight: { name: '해안 중기병', tier: 4, origin: 'coast', mounted: true, charge: true, hp: 165, dmg: 17, cooldown: 1.4, range: MELEE + 0.3, speed: 3.6, def: 6, note: '높은 방어. 평지 2.5칸 도움닫기 후 돌격 3배. 직접 이동으로 재돌격' },
   repeater: { name: '해안 연노병', tier: 3, origin: 'coast', hp: 55, dmg: 9, cooldown: 0.95, range: 7, speed: 2.1, ranged: true, acc: 78, eva: 5, note: '연사. 방어력 없는 적에 강함' },
   paviseGuard: { name: '해안 방패 석궁병', tier: 3, origin: 'coast', hp: 82, dmg: 14, cooldown: 2.4, range: 7.5, speed: 1.55, ranged: true, shield: 0.45, def: 3, acc: 86, note: '큰 방패로 화살 피해 감소. 느리지만 잘 버팀' },
   // 산악 부족: 도끼와 갑옷. 두 갈래가 길게 이어진다
   highlander: { name: '산악 징집병', tier: 1, origin: 'mountain', hp: 74, dmg: 7, cooldown: 1.3, range: MELEE, speed: 1.8, def: 2, eva: 5, note: '튼튼한 도끼 신병' },
   axeman: { name: '산악 도끼병', shieldBreak: 1.5, tier: 2, origin: 'mountain', hp: 108, dmg: 15, cooldown: 1.5, range: MELEE, speed: 1.8, def: 2, acc: 90, eva: 5, note: '크게 베기. 방패에 1.5배' },
   warlord: { name: '산악 양손도끼병', shieldBreak: 1.5, cleave: 2, tier: 3, origin: 'mountain', hp: 130, dmg: 19, cooldown: 1.9, range: MELEE + 0.2, speed: 1.8, def: 3, acc: 85, note: '앞의 적 셋 베기. 방패에 1.5배' },
-  berserker: { name: '산악 광전사', shieldBreak: 1.5, rage: true, tier: 4, origin: 'mountain', hp: 165, dmg: 15, cooldown: 1.1, range: MELEE, speed: 2.4, def: 3, acc: 90, eva: 15, note: '쌍도끼 연타. 체력 절반 아래: 분노' },
+  berserker: { name: '산악 광전사', shieldBreak: 1.5, rage: true, tier: 4, origin: 'mountain', hp: 180, dmg: 17, cooldown: 1.1, range: MELEE, speed: 2.4, def: 3, acc: 90, eva: 15, note: '쌍도끼 연타. 체력 60% 아래: 분노(공격 속도 대폭 상승·회피 상승)' },
   axethrower: { name: '산악 투척도끼병', shieldBreak: 1.5, ammo: 5, closeIn: 1.4, melee: { dmg: 15, cooldown: 1.3 }, tier: 3, origin: 'mountain', hp: 108, dmg: 20, cooldown: 2.4, range: 4, speed: 1.9, ranged: true, def: 1, acc: 75, eva: 10, note: '투척 도끼 5자루: 맞으면 경직. 투척·근접 방패에 1.5배' },
-  shieldbearer: { name: '산악 방패병', shield: 0.55, tier: 2, origin: 'mountain', hp: 120, dmg: 8, cooldown: 1.4, range: MELEE, speed: 1.6, def: 4, note: '방패벽: 뒤 아군 화살 피해 -25%' },
-  ironclad: { name: '산악 중갑병', shield: 0.5, tier: 3, origin: 'mountain', hp: 145, dmg: 9, cooldown: 1.4, range: MELEE, speed: 1.5, def: 6, note: '높은 방어력. 화살에 강함' },
-  ironwall: { name: '산악 철벽수호병', shield: 0.4, tier: 4, origin: 'mountain', hp: 175, dmg: 10, cooldown: 1.4, range: MELEE, speed: 1.5, def: 7, note: '최고 방어력. 도발: 망자가 먼저 노림' },
+  shieldbearer: { name: '산악 방패병', shieldWall: true, shield: 0.55, tier: 2, origin: 'mountain', hp: 120, dmg: 8, cooldown: 1.4, range: MELEE, speed: 1.6, def: 4, note: '방패벽: 뒤 아군 화살 피해 -25%' },
+  ironclad: { name: '산악 중갑병', shieldWall: true, shield: 0.5, tier: 3, origin: 'mountain', hp: 145, dmg: 9, cooldown: 1.4, range: MELEE, speed: 1.5, def: 6, note: '높은 방어력. 주변 아군 화살 피해 -25%' },
+  ironwall: { name: '산악 철벽수호병', shieldWall: true, shield: 0.4, tier: 4, origin: 'mountain', hp: 175, dmg: 10, cooldown: 1.4, range: MELEE, speed: 1.5, def: 7, note: '가장 단단한 방패병. 주변 아군 화살 피해 -25%' },
   hammerer: { name: '산악 전투망치병', pierce: 0.4, tier: 3, origin: 'mountain', hp: 138, dmg: 21, cooldown: 1.8, range: MELEE + 0.15, speed: 1.55, def: 4, note: '느리지만 강한 일격. 방어력 40% 무시' },
   armorBreaker: { name: '산악 갑옷 파쇄병', pierce: 0.7, tier: 4, origin: 'mountain', hp: 165, dmg: 25, cooldown: 2.2, range: MELEE + 0.2, speed: 1.45, def: 5, note: '중장갑 적 제압. 방어력 70% 무시' },
   slinger: { name: '산악 투석병', ammo: 5, closeIn: 1.5, melee: { dmg: 11, cooldown: 1.4 }, tier: 2, origin: 'mountain', hp: 85, dmg: 14, cooldown: 1.8, range: 5.5, speed: 1.85, ranged: true, def: 1, acc: 78, note: '돌 5발 투척. 원거리 견제 후 근접전' },
-  stoneSlinger: { name: '산악 강철 투석병', ammo: 6, closeIn: 1.5, melee: { dmg: 14, cooldown: 1.3 }, tier: 3, origin: 'mountain', hp: 104, dmg: 19, cooldown: 1.95, range: 6.5, speed: 1.9, ranged: true, def: 2, acc: 84, note: '무거운 돌 6발. 강한 피해와 경직' },
+  stoneSlinger: { name: '산악 강철 투석병', ammo: 6, throwStun: 0.65, closeIn: 1.5, melee: { dmg: 14, cooldown: 1.3 }, tier: 3, origin: 'mountain', hp: 104, dmg: 19, cooldown: 1.95, range: 6.5, speed: 1.9, ranged: true, def: 2, acc: 84, note: '무거운 돌 6발. 경직 0.65초' },
   // 숲 민족: 활과 칼. 빠르다
   woodsman: { name: '숲 징집병', tier: 1, origin: 'forest', hp: 60, dmg: 7, cooldown: 1.0, range: MELEE, speed: 2.8, eva: 15, note: '빠른 단검 신병' },
   hunter: { name: '숲 단궁병', tier: 2, origin: 'forest', hp: 48, dmg: 9, cooldown: 1.15, range: 6, speed: 2.8, ranged: true, acc: 80, eva: 15, note: '빠른 연사, 빠른 이동' },
   longbow: { name: '숲 장궁병', tier: 3, origin: 'forest', hp: 46, dmg: 15, cooldown: 1.7, range: 9, speed: 2.8, ranged: true, acc: 85, eva: 15, note: '먼 사거리, 빠른 사격. 고지 추천' },
-  marksman: { name: '숲 명궁', trueAim: true, pierce: 0.3, tier: 4, origin: 'forest', hp: 50, dmg: 17, cooldown: 1.8, range: 10.5, speed: 2.9, ranged: true, def: 1, acc: 100, eva: 20, note: '회피 무시, 관통 30%. 최장 사거리' },
+  marksman: { name: '숲 명궁', trueAim: true, pierce: 0.4, tier: 4, origin: 'forest', hp: 58, dmg: 19, cooldown: 1.8, range: 11, speed: 2.9, ranged: true, def: 1, acc: 100, eva: 20, note: '회피 무시, 관통 40%. 최장 사거리' },
   swordbow: { name: '숲 검활병', closeIn: 1.8, melee: { dmg: 11, cooldown: 0.95 }, tier: 3, origin: 'forest', hp: 76, dmg: 12, cooldown: 1.2, range: 6, speed: 3.0, ranged: true, def: 1, acc: 90, eva: 20, note: '원거리는 활, 근접은 칼' },
   skirmisher: { name: '숲 습격병', tier: 2, origin: 'forest', hp: 62, dmg: 8, cooldown: 0.65, range: MELEE, speed: 3.2, eva: 30, note: '최고 회피, 빠름. 방어력에 약함' },
   horseArcher: { name: '숲 궁기병', tier: 3, origin: 'forest', mounted: true, ranged: true, quiver: 14, closeIn: 1.6, melee: { dmg: 10, cooldown: 1.2 }, hp: 80, dmg: 11, cooldown: 1.5, range: 6.5, speed: 4.2, def: 1, acc: 85, eva: 20, note: '달리며 사격. 최고 속도. 화살 14발, 다 쏘면 등의 검을 뽑아 치고 빠짐' },
@@ -137,9 +168,9 @@ export const UNITS: Record<UnitKind, UnitStats> = {
   greatsword: { name: '숲 대검병', tier: 3, origin: 'forest', hp: 120, dmg: 19, cooldown: 1.8, range: MELEE + 0.25, speed: 2.35, def: 2, cleave: 2, note: '넓게 휘둘러 전방의 적 여럿 공격' },
   forestGuardian: { name: '숲의 수호자', tier: 4, origin: 'forest', hp: 150, dmg: 22, cooldown: 1.75, range: MELEE + 0.3, speed: 2.25, def: 4, cleave: 3, note: '넓은 범위의 강력한 베기. 다수전에 강함' },
   // 북방 피오르 가문: a slow, armoured mace-and-shield household.
-  retainer: { name: '피오르 철퇴 종사', shield: 0.5, guard: 0.9, pierce: 0.25, tier: 2, origin: 'noble', hp: 120, dmg: 10, cooldown: 1.2, range: MELEE, speed: 1.8, def: 5, eva: 5, note: '철퇴로 갑옷을 뭉갬. 근접 피해 10% 막음' },
-  oathshield: { name: '피오르 서약 철퇴병', shield: 0.45, guard: 0.8, pierce: 0.35, tier: 3, origin: 'noble', hp: 190, dmg: 13, cooldown: 1.25, range: MELEE, speed: 1.7, def: 7, note: '두꺼운 갑옷. 철퇴 관통, 근접 피해 20% 막음' },
-  oathguard: { name: '피오르 맹세의 방패', shield: 0.4, guard: 0.75, pierce: 0.45, tier: 4, origin: 'noble', hp: 240, dmg: 16, cooldown: 1.25, range: MELEE, speed: 1.65, def: 8, note: '판금과 금장 철퇴. 최고 체급, 근접 피해 25% 막음' },
+  retainer: { stunHit: 0.2, name: '피오르 철퇴 종사', shield: 0.5, guard: 0.9, pierce: 0.25, tier: 2, origin: 'noble', hp: 120, dmg: 10, cooldown: 1.2, range: MELEE, speed: 1.8, def: 5, eva: 5, note: '철퇴로 갑옷을 뭉갬. 근접 피해 10% 막음' },
+  oathshield: { stunHit: 0.25, name: '피오르 서약 철퇴병', shield: 0.45, guard: 0.8, pierce: 0.35, tier: 3, origin: 'noble', hp: 190, dmg: 13, cooldown: 1.25, range: MELEE, speed: 1.7, def: 7, note: '두꺼운 갑옷. 철퇴 관통, 근접 피해 20% 막음' },
+  oathguard: { stunHit: 0.35, name: '피오르 맹세의 방패', shield: 0.4, guard: 0.75, pierce: 0.45, tier: 4, origin: 'noble', hp: 240, dmg: 16, cooldown: 1.25, range: MELEE, speed: 1.65, def: 8, note: '판금과 금장 철퇴. 최고 체급, 근접 피해 25% 막음' },
   // 남방 황금 초승달 가문: javelin, one-handed curved blade and shield; throws first, then cuts in at the side.
   sandRetainer: { name: '초승달 투창 종사', origin: 'crescent', tier: 2, ranged: true, ammo: 4, closeIn: 1.4, pierce: 0.4, shield: 0.6, flank: 1.3, melee: { dmg: 12, cooldown: 1.0 }, hp: 112, dmg: 15, cooldown: 2.4, range: 4.5, speed: 2.5, def: 3, acc: 80, eva: 12, note: '투창 4자루: 맞으면 경직. 곡도와 방패로 근접, 측면 공격 1.3배' },
   sandOathguard: { name: '초승달 곡도 투창병', origin: 'crescent', tier: 3, ranged: true, ammo: 5, closeIn: 1.4, pierce: 0.5, shield: 0.5, flank: 1.4, melee: { dmg: 15, cooldown: 0.95 }, hp: 150, dmg: 18, cooldown: 2.3, range: 4.8, speed: 2.6, def: 4, acc: 82, eva: 14, note: '투창 5자루, 관통 50%. 곡도 연타, 측면 공격 1.4배' },
@@ -219,7 +250,7 @@ export const UNITS: Record<UnitKind, UnitStats> = {
   standardBearer: { name: '군기수', herald: true, hp: 48, dmg: 5, cooldown: 1.6, range: MELEE, speed: 1.5, def: 2, note: '근처 철왕국군 공격 빨라짐. 쓰러지면 무리가 흔들림' },
   ironMarshal: { name: '잿빛 원수', shield: 0.5, hp: 270, dmg: 17, cooldown: 1.8, range: MELEE + 0.3, speed: 1.35, def: 7, note: '장 보스. 처형·일제사격 명령·방패벽, 육상 증원' },
   // 백십자 용병연맹: hired companies of mountain towns, no cavalry. Pikes lead the column.
-  whiteServant: { name: '연맹 짐꾼', tier: 0, hp: 38, dmg: 5, cooldown: 1.4, range: MELEE, speed: 2.1, eva: 5, note: '낡은 철퇴와 작업복' },
+  whiteServant: { stunHit: 0.1, name: '연맹 짐꾼', tier: 0, hp: 38, dmg: 5, cooldown: 1.4, range: MELEE, speed: 2.1, eva: 5, note: '낡은 철퇴와 작업복' },
   whiteRecruit: { name: '신참 용병', tier: 1, hp: 54, dmg: 8, cooldown: 1.45, range: MELEE + 0.25, speed: 1.95, antiCharge: true, def: 1, note: '짧은 창. 장창·미늘창·쇠뇌 세 갈래' },
   whiteSpear: { name: '연맹 창병', tier: 2, hp: 70, dmg: 10, cooldown: 1.45, range: MELEE + 0.42, speed: 1.85, antiCharge: true, pikeRank: true, def: 2, note: '인접 창병과 정면 대열 방어·공격 보너스' },
   whitePike: { name: '연맹 장창병', tier: 3, hp: 86, dmg: 13, cooldown: 1.55, range: MELEE + 0.78, speed: 1.72, antiCharge: true, pikeRank: true, def: 3, note: '긴 장창. 뒤줄 찌르기와 전열 엄호' },
@@ -281,6 +312,8 @@ export const ORIGINS: Record<Origin, { name: string; recruit: UnitKind; blurb: s
   coast: { name: '해안 도시', recruit: 'conscript', blurb: '창과 석궁의 정규군. 방패벽과 원거리에 강하다' },
   mountain: { name: '산악 부족', recruit: 'highlander', blurb: '방패와 도끼의 중보병. 느리지만 버틴다' },
   forest: { name: '숲 민족', recruit: 'woodsman', blurb: '사냥꾼과 쌍검. 빠르지만 맞으면 약하다' },
+  wetland: { name:'습지 주민', recruit:'marshRecruit', blurb:'언월도와 철퇴, 긴 무기와 갑옷 관통 중심' },
+  nomad: { name:'사막 유목민', recruit:'nomadRecruit', blurb:'곡도와 복합궁, 투창으로 중거리 교전' },
   noble: { name: '피오르 가문', recruit: 'retainer', blurb: '땅을 빼앗긴 북방 영주의 철퇴 방패병. 2장 중간 목표 보상, 또는 2장 마을에서 드물게 비싸게 고용' },
   crescent: { name: '황금 초승달 가문', recruit: 'sandRetainer', blurb: '붉은 모래 연맹에 맞서는 남방 옛 귀족가의 투창병. 던지고 곡도와 방패로 파고듦. 남방 2장 목표 보상, 또는 남방 마을에서 비싸게 고용' },
   alpine: { name: '은고개 가문', recruit: 'alpineRetainer', blurb: '고개를 빼앗긴 산간 성주의 미늘창 종사. 3장 중간 목표 보상 및 마을 고용' },
@@ -291,6 +324,20 @@ export const ORIGINS: Record<Origin, { name: string; recruit: UnitKind; blurb: s
 
 // Not every line is the same shape: coast spreads three ways, mountain runs two long lines, forest is quick and short.
 export const PROMOTIONS: Partial<Record<UnitKind, UnitKind[]>> = {
+  nomadRecruit: ['nomadSaber', 'nomadJavelin', 'nomadBow'],
+  nomadSaber: ['nomadShield', 'nomadTwin'],
+  nomadShield: ['nomadGuard', 'nomadCamel'],
+  nomadJavelin: ['nomadVeteranJav'],
+  nomadVeteranJav: ['nomadEliteJav'],
+  nomadBow: ['nomadComposite', 'nomadHorseBow'],
+  nomadComposite: ['nomadEliteBow'],
+  marshRecruit: ['marshBill', 'marshMace', 'marshSling'],
+  marshBill: ['marshGlaive', 'marshPike'],
+  marshGlaive: ['marshReaper'],
+  marshMace: ['marshVeteranMace', 'marshSpearShield'],
+  marshVeteranMace: ['marshGuard'],
+  marshSpearShield: ['marshTowerShield'],
+  marshSling: ['marshVeteranSling', 'marshCrossbow'],
   conscript: ['spearman', 'swordsman', 'crossbow'],
   spearman: ['pikeman'],
   pikeman: ['phalanx'],
@@ -332,7 +379,7 @@ export const promoteCost = (from: UnitKind, to: UnitKind) => (finalKind(to) ? MA
 export const MASTERY = {
   fastXp: 70, // tier 2 to a tier-3 line end, instead of 100
   xp: 100, // more experience after that for the star
-  power: { guardsman: 1.2, javelineer: 1.28, axethrower: 1.28, arbalest: 1.2, repeater: 1.45, swordbow: 1.35, bladedancer: 1.25, horseArcher: 1.4, paviseGuard: 1.2, stoneSlinger: 1.2 } as Partial<Record<UnitKind, number>>, // health and damage: the lines that fall off most get the most
+  power: { guardsman: 1.2, javelineer: 1.28, axethrower: 1.28, arbalest: 1.2, repeater: 1.45, swordbow: 1.35, bladedancer: 1.25, horseArcher: 1.4, paviseGuard: 1.2, stoneSlinger: 1.2, nomadTwin: 1.25, nomadHorseBow: 1.3, marshPike: 1.25, marshVeteranSling: 1.2, marshCrossbow: 1.2 } as Partial<Record<UnitKind, number>>, // health and damage: the lines that fall off most get the most
   def: 2, // and 방어력
   ammo: 3, // throwers: more to throw
   refill: 3, // and one picked up again every this many seconds
@@ -346,8 +393,13 @@ export const MASTERY = {
     swordbow: '근접 공격 +30%, 사거리 +1',
     bladedancer: '피하면 바로 반격',
     horseArcher: '달리며 쏠 때 명중 +15',
-    paviseGuard: '정지 사격 시 화살 피해 추가 감소',
-    stoneSlinger: '돌 +3, 투척 속도 증가, 경직 강화',
+    paviseGuard: '0.6초 정지 시 화살·투척 피해 추가 20% 감소',
+    stoneSlinger: '돌 +3, 빨리 던짐, 남은 돌이 있을 때 3초마다 회수, 경직 1.3초',
+    nomadTwin: '기존 측후방 공격 유지',
+    nomadHorseBow: '기존 기마궁술 유지',
+    marshPike: '기존 돌격 저지 유지',
+    marshVeteranSling: '돌 +3, 빨리 던짐, 남은 돌이 있을 때 3초마다 회수, 경직 0.8초',
+    marshCrossbow: '기존 관통 사격 유지',
   } as Partial<Record<UnitKind, string>>,
 };
 
@@ -403,6 +455,14 @@ export const BATTLE = {
   slopeSlow: 0.5, // riders on a ramp move this much slower
   chargeStun: 1.5, // ...unless it runs into a spearman
   spearVsChargeMul: 2,
+  horseTurnRadius: 1.4, // 선회: the tightest circle a horse turns at full speed (a slower horse turns tighter)
+  horseMinTurn: 0.9, // radians a second it can always turn, even at a walk: still an arc, never a spin on the spot
+  horseMinPace: 0.35, // the share of its speed it slows to for a turn of a right angle or more
+  horseAccel: 0.9, horseBrake: 2.2, // how fast it picks up pace again, and reins in
+  horseSettle: 0.5, // within this of where it is going it may simply step there (no circling round the very spot)
+  arcNoticeEach: 8, arcNoticeGap: 1.5, // 측면!/후방!: once per foe in this many seconds, and no two calls closer than this on the whole field
+  braceShove: 1.8, // how far a stopped rider is thrown back off the spear
+  braceCooldown: 3, // seconds before the same spear can stop another charge: one spearman no longer holds off a whole troop of horse
   heightRange: 2, // extra range per level a shooter stands above its target
   heightDmg: 0.15, // extra damage per level above
   uphillMelee: 0.1, uphillMin: 0.7, // 오르막 근접: a blow struck up at a foe on higher ground loses this much per level, down to uphillMin
@@ -442,6 +502,11 @@ export const MASS: Partial<Record<UnitKind, number>> = {
   conscript: 0.9, javelineer: 0.85, crossbow: 0.85, arbalest: 0.9, repeater: 0.85, paviseGuard: 1.1, axethrower: 0.85, slinger: 0.85, stoneSlinger: 0.9, hammerer: 1.4, armorBreaker: 1.6, woodsman: 0.9, hunter: 0.8, longbow: 0.8, marksman: 0.8, skirmisher: 0.8,
   guardsman: 1.3, phalanx: 1.4, shieldbearer: 1.4, ironclad: 1.6, ironwall: 1.8, warlord: 1.4,
   lancer: 2, knight: 2.3, horseArcher: 1.8,
+  nomadRecruit: 0.9, nomadSaber: 1, nomadShield: 1.2, nomadGuard: 1.5, nomadCamel: 2.3,
+  nomadJavelin: 0.9, nomadVeteranJav: 1, nomadEliteJav: 1.1, nomadBow: 0.8, nomadComposite: 0.85, nomadEliteBow: 0.9, nomadTwin: 0.95, nomadHorseBow: 1.8,
+  marshRecruit: 1, marshBill: 1.1, marshGlaive: 1.3, marshReaper: 1.5, marshPike: 1.2,
+  marshMace: 1.3, marshVeteranMace: 1.5, marshGuard: 1.7, marshSpearShield: 1.4, marshTowerShield: 1.9,
+  marshSling: 0.85, marshVeteranSling: 0.9, marshCrossbow: 0.9,
   heroSword: 1.4, heroSpear: 1.4, heroGreat: 1.5, heroBow: 1.3, heroXbow: 1.3,
 };
 
@@ -631,8 +696,8 @@ export const stageMight = (n: number) => 1 + FOES.lateMight * Math.max(0, n - 3)
 export const foeTiers = (n: number): [number, number] => { const sh = tierShares(n); return [1, sh[4] > 0 ? 3 : sh[3] > 0 ? 2 : 1]; };
 
 /** Direct fire: crossbows and throwers shoot flat and need a clear line from eye to target; bows loose high and can drop a shot over a rise. */
-export const CROSSBOW_SHOTS: ReadonlySet<UnitKind> = new Set<UnitKind>(['crossbow','arbalest','repeater','paviseGuard','heroXbow','ironRetainer','ironOathguard','ironHouseGuard','ironXbow','heavyXbow','ironPiercer','whiteXbow','whitePavise','whiteVeteranXbow','crownCrossbow']);
-export const DIRECT_FIRE: ReadonlySet<UnitKind> = new Set<UnitKind>([...CROSSBOW_SHOTS, 'javelineer', 'axethrower', 'slinger', 'stoneSlinger']);
+export const CROSSBOW_SHOTS: ReadonlySet<UnitKind> = new Set<UnitKind>(['crossbow','arbalest','repeater','paviseGuard','heroXbow','ironRetainer','ironOathguard','ironHouseGuard','ironXbow','heavyXbow','ironPiercer','whiteXbow','whitePavise','whiteVeteranXbow','crownCrossbow','marshCrossbow']);
+export const DIRECT_FIRE: ReadonlySet<UnitKind> = new Set<UnitKind>([...CROSSBOW_SHOTS, 'javelineer', 'axethrower', 'slinger', 'stoneSlinger','nomadJavelin','nomadVeteranJav','nomadEliteJav','marshSling','marshVeteranSling']);
 export const SHORT: Partial<Record<UnitKind, string>> = {
   crownShield:'방패', crownPike:'장창', crownCrossbow:'쇠뇌', crownMace:'철퇴', crownHeavy:'중갑', crownKnight:'창기', crownGuard:'친위', raider: '약탈', shieldRaider: '방패벽', berserkRaider: '분노전사', javelinRaider: '투창', bowRaider: '사냥꾼', spearRaider: '수호자', huscarl: '호위병', hornblower: '뿔나팔', jarl: '족장', frostShield: '서리방패', warmonger: '전쟁광', bloodBreaker: '파쇄자', stormJavelin: '폭풍투창', skeleton: '병사', boneKnight: '철갑기사', pikeSkel: '장창', halberdSkel: '미늘창', bowSkel: '명궁', wraithArcher: '망령궁', ghoul: '약탈귀', boneRider: '기수', charger: '돌격', shieldSkel: '방패', archerSkel: '궁수', armoredSkel: '갑옷', spearSkel: '창병', shaman: '주술사', general: '장군', boneHusk: '잔해', thrall: '노예', sandSlave: '부역병', serf: '농노',
   sandLevy: '징집', scimitar: '곡도', twinScimitar: '쌍곡도', gladiator: '검투사', javScout: '척후', sandJavelin: '투창', heatJavelin: '열풍투창', horseScout: '정찰기병', horseRaider: '약탈기병', desertCavalry: '기병대', sandGuard: '호위대', warDrummer: '전고수', sandLord: '군주',
@@ -649,8 +714,8 @@ export const lineup = (field: Field, n: number, realm: Realm = 'dead') =>
 const isSpear = (k: UnitKind) => !!UNITS[k].antiCharge;
 const isAxe = (k: UnitKind) => !!UNITS[k].shieldBreak;
 const isRider = (k: UnitKind) => !!UNITS[k].mounted;
-const isBolt = (k: UnitKind) => ['crossbow', 'arbalest', 'javelineer', 'heroXbow', 'axethrower', 'slinger', 'stoneSlinger'].includes(k); // heavy shot: bolts, javelins, axes
-const isBow = (k: UnitKind) => ['hunter', 'longbow', 'marksman', 'swordbow', 'horseArcher', 'heroBow', 'repeater'].includes(k); // quick shot: bows and the repeater
+const isBolt = (k: UnitKind) => (CROSSBOW_SHOTS.has(k) && k !== 'repeater') || UNITS[k].ammo !== undefined; // heavy shot: bolts, javelins, axes
+const isBow = (k: UnitKind) => ['hunter','longbow','marksman','swordbow','horseArcher','heroBow','repeater','nomadBow','nomadComposite','nomadEliteBow','nomadHorseBow'].includes(k); // quick shot: bows and the repeater
 const isShooter = (k: UnitKind) => !!UNITS[k].ranged && !k.startsWith('hero');
 /**
  * 상성: each of the dead has its bane, whose blows on it count `mul` times; some have a prey, whom their own blows
@@ -739,23 +804,23 @@ export type Realm = 'dead' | 'north' | 'south' | 'west' | 'white' | 'lion' | 'wo
 export const inlandRealm = (realm: Realm): realm is 'west' | 'white' | 'south' | 'lion' | 'wolf' => realm === 'west' || realm === 'white' || realm === 'south' || realm === 'lion' || realm === 'wolf';
 export const REALMS: Record<Realm, { name: string; foe: string; intro: string; filler: UnitKind; boss: UnitKind; guards: UnitKind[]; landing: boolean; herald: UnitKind; lair: string; bossTitle: string; sail?: string; fields?: Partial<Record<Field, string>>; goals?: Partial<Record<GoalKind, { name: string; note: string; count: string }>>; }> = {
   dead: { name: '안개 낀 군도', foe: '망자', intro: '무덤에서 망자가 일어난다', filler: 'skeleton', boss: 'general', guards: ['armoredSkel', 'shieldSkel'], landing: false, herald: 'shaman', lair: '망자의 왕릉', bossTitle: '장군' },
-  north: { name: '얼어붙은 해안', foe: '침략자', intro: '망자는 물러갔다. 그러나 북쪽 바다에 붉은 돛이 보인다', filler: 'raider', boss: 'jarl', guards: ['huscarl', 'shieldRaider'], landing: true, herald: 'hornblower', lair: '족장의 상륙지', bossTitle: '족장',
-    goals: { seal: { name: '배 불태우기', note: '상륙 지점에 서서 배를 모두 불태움. 이기면 피오르 철퇴 종사 합류', count: '불태움' }, hunt: { name: '뿔나팔수 사냥', note: '숨은 뿔나팔수 3명 처치. 쓰러뜨린 곳의 배는 더 오지 않음. 이기면 피오르 철퇴 종사 합류', count: '뿔나팔수' }, hold: { name: '봉화 지키기', note: '봉화를 지켜라. 이기면 피오르 철퇴 종사 합류', count: '봉화' } },
+  north: { name: '얼어붙은 해안', foe: '침략자', intro: '군도를 떠나 얼어붙은 북쪽 섬에 닿았다. 그러나 수평선 너머로 북방 전사들의 붉은 돛이 몰려온다', filler: 'raider', boss: 'jarl', guards: ['huscarl', 'shieldRaider'], landing: true, herald: 'hornblower', lair: '족장의 상륙지', bossTitle: '족장',
+    goals: { seal: { name: '배 불태우기', note: '상륙 지점에 서서 배를 모두 불태움. 이기면 피오르 철퇴 종사 합류', count: '불태움' }, hunt: { name: '뿔나팔수 사냥', note: '숨은 뿔나팔수 3명과 남은 적 모두 처치. 건드리면 적이 몰려옴. 쓰러뜨린 곳의 배는 더 오지 않음. 이기면 피오르 철퇴 종사 합류', count: '뿔나팔수' }, hold: { name: '봉화 지키기', note: '봉화를 지켜라. 이기면 피오르 철퇴 종사 합류', count: '봉화' } },
     fields: { coast: '눈 덮인 해변', plain: '설원', openfield: '얼어붙은 들판', meadow: '눈 덮인 구릉', pass: '피오르 협곡', forest: '침엽수림', marsh: '얼어붙은 개펄', town: '불탄 어촌' } },
-  south: { name: '붉은 모래 사막', foe: '연맹군', intro: '망자는 물러갔다. 그러나 남쪽 사막의 안개 너머 연맹군이 다가온다', filler: 'sandLevy', boss: 'sandLord', guards: ['sandGuard', 'horseScout'], landing: false, herald: 'warDrummer', lair: '에미르의 모래 요새', bossTitle: '군주', sail: '#b0442a',
-    goals: { seal: { name: '사막 진입로 봉쇄', note: '적의 진입로를 모두 확보. 이기면 초승달 투창 종사 합류', count: '봉쇄' }, hunt: { name: '전고수 사냥', note: '숨은 전고수 3명 처치. 쓰러뜨린 곳의 증원은 더 오지 않음. 이기면 초승달 투창 종사 합류', count: '전고수' }, hold: { name: '봉화 지키기', note: '봉화를 지켜라. 이기면 초승달 투창 종사 합류', count: '봉화' } },
+  south: { name: '붉은 모래 사막', foe: '연맹군', intro: '군도를 떠나 따뜻한 남쪽 섬에 닿았다. 그러나 오아시스와 교역로는 붉은 모래 연맹의 손아래 있다', filler: 'sandLevy', boss: 'sandLord', guards: ['sandGuard', 'horseScout'], landing: false, herald: 'warDrummer', lair: '에미르의 모래 요새', bossTitle: '군주', sail: '#b0442a',
+    goals: { seal: { name: '사막 진입로 봉쇄', note: '적의 진입로를 모두 확보. 이기면 초승달 투창 종사 합류', count: '봉쇄' }, hunt: { name: '전고수 사냥', note: '숨은 전고수 3명과 남은 적 모두 처치. 건드리면 적이 몰려옴. 쓰러뜨린 곳의 증원은 더 오지 않음. 이기면 초승달 투창 종사 합류', count: '전고수' }, hold: { name: '봉화 지키기', note: '봉화를 지켜라. 이기면 초승달 투창 종사 합류', count: '봉화' } },
     fields: { coast: '붉은 바위 산기슭', plain: '마른 평원', openfield: '모래 벌판', meadow: '모래 구릉', pass: '바위 협곡', forest: '야자 오아시스', marsh: '염분 습지', town: '사막 교역 마을' } },
   white: { name: '백십자 산간지대', foe: '백십자 용병연맹', intro: '산간 교역로를 장악한 백십자 용병연맹의 장창대가 우리 앞을 가로막았다.', filler: 'whiteRecruit', boss: 'whiteCaptain', guards: ['whiteGreatsword','whitePike'], landing: false, herald: 'whiteBanner', lair: '연맹 총대장의 고개 요새', bossTitle: '총대장', sail: '#9b3430',
-    goals: { seal: { name: '고개 진입로 봉쇄', note: '적의 진입로를 모두 확보. 이기면 은고개 미늘창 종사 합류', count: '봉쇄' }, hunt: { name: '연맹 군기수 사냥', note: '숨은 기수 3명 처치. 이기면 은고개 미늘창 종사 합류', count: '기수' }, hold: { name: '고갯길 거점 사수', note: '거점을 지켜라. 이기면 은고개 미늘창 종사 합류', count: '거점' } },
+    goals: { seal: { name: '고개 진입로 봉쇄', note: '적의 진입로를 모두 확보. 이기면 은고개 미늘창 종사 합류', count: '봉쇄' }, hunt: { name: '연맹 군기수 사냥', note: '숨은 기수 3명과 남은 적 모두 처치. 건드리면 적이 몰려옴. 이기면 은고개 미늘창 종사 합류', count: '기수' }, hold: { name: '고갯길 거점 사수', note: '거점을 지켜라. 이기면 은고개 미늘창 종사 합류', count: '거점' } },
     fields: { coast: '산기슭 길목', plain: '목초 평원', openfield: '넓은 산간 초원', meadow: '구릉 목초지', pass: '험준한 산길', forest: '침엽수림', marsh: '계곡 습지', town: '산악 교역 마을' } },
   lion: { name: '황금사자 왕령', foe: '황금사자 왕가군', intro: '옛 왕도로 가는 왕령 도로를 황금사자 왕가의 기사들이 막아섰다.', filler: 'lionMilitia', boss: 'lionCommander', guards: ['lionManAtArms', 'lionKnight'], landing: false, herald: 'lionBanner', lair: '사자 기사단장의 성채', bossTitle: '기사단장', sail: '#a8322b',
-    goals: { seal: { name: '왕령 도로 봉쇄', note: '적의 진입로를 모두 확보. 이기면 잿빛 장원 종사 합류', count: '봉쇄' }, hunt: { name: '사자기 기수 사냥', note: '숨은 기수 3명 처치. 이기면 잿빛 장원 종사 합류', count: '기수' }, hold: { name: '장원 거점 사수', note: '거점을 지켜라. 이기면 잿빛 장원 종사 합류', count: '거점' } },
+    goals: { seal: { name: '왕령 도로 봉쇄', note: '적의 진입로를 모두 확보. 이기면 잿빛 장원 종사 합류', count: '봉쇄' }, hunt: { name: '사자기 기수 사냥', note: '숨은 기수 3명과 남은 적 모두 처치. 건드리면 적이 몰려옴. 이기면 잿빛 장원 종사 합류', count: '기수' }, hold: { name: '장원 거점 사수', note: '거점을 지켜라. 이기면 잿빛 장원 종사 합류', count: '거점' } },
     fields: { coast: '강변 들판', plain: '황금 밀밭', openfield: '왕령 개활지', meadow: '완만한 구릉', pass: '성채로 가는 길', forest: '왕실 사냥림', marsh: '물레방아 습지', town: '왕령 장터 마을' } },
   wolf: { name: '푸른늑대 초원', foe: '푸른늑대 칸국군', intro: '끝없는 초원 너머에서 푸른늑대 칸국의 기마 군단이 말발굽 소리를 울리며 다가온다.', filler: 'wolfWarrior', boss: 'wolfKhan', guards: ['wolfCataphract', 'wolfLancer'], landing: false, herald: 'wolfBanner', lair: '칸의 황금 천막', bossTitle: '칸', sail: '#2f5a8a',
-    goals: { seal: { name: '초원 길목 봉쇄', note: '적의 진입로를 모두 확보. 이기면 흰매 종사 합류', count: '봉쇄' }, hunt: { name: '늑대기 기수 사냥', note: '숨은 기수 3명 처치. 이기면 흰매 종사 합류', count: '기수' }, hold: { name: '유목 진영 사수', note: '거점을 지켜라. 이기면 흰매 종사 합류', count: '거점' } },
+    goals: { seal: { name: '초원 길목 봉쇄', note: '적의 진입로를 모두 확보. 이기면 흰매 종사 합류', count: '봉쇄' }, hunt: { name: '늑대기 기수 사냥', note: '숨은 기수 3명과 남은 적 모두 처치. 건드리면 적이 몰려옴. 이기면 흰매 종사 합류', count: '기수' }, hold: { name: '유목 진영 사수', note: '거점을 지켜라. 이기면 흰매 종사 합류', count: '거점' } },
     fields: { coast: '강가 초원', plain: '마른 초원', openfield: '끝없는 대초원', meadow: '완만한 구릉', pass: '바위 고개', forest: '자작나무 숲', marsh: '갈대 습지', town: '유목 진영' } },
-  west: { name: '잿빛 평원', foe: '철왕국군', intro: '망자는 물러갔다. 그러나 평원 너머 잿빛 군기가 보인다', filler: 'ironLevy', boss: 'ironMarshal', guards: ['executioner', 'ironShield'], landing: false, herald: 'standardBearer', lair: '잿빛 왕실 전초 요새', bossTitle: '원수', sail: '#4a4c52',
-    goals: { seal: { name: '진입로 봉쇄', note: '적 진입 지점을 모두 확보. 이기면 성채 쇠뇌 종사 합류', count: '봉쇄' }, hunt: { name: '군기수 사냥', note: '숨은 군기수 3명 처치. 쓰러뜨린 곳의 증원은 더 오지 않음. 이기면 성채 쇠뇌 종사 합류', count: '군기수' }, hold: { name: '봉화 지키기', note: '봉화를 지켜라. 이기면 성채 쇠뇌 종사 합류', count: '봉화' } },
+  west: { name: '잿빛 평원', foe: '철왕국군', intro: '군도를 떠나 서쪽의 넓은 섬에 닿았다. 그러나 잿빛 철왕국의 군대가 국경을 넘어 이 땅을 노린다', filler: 'ironLevy', boss: 'ironMarshal', guards: ['executioner', 'ironShield'], landing: false, herald: 'standardBearer', lair: '잿빛 왕실 전초 요새', bossTitle: '원수', sail: '#4a4c52',
+    goals: { seal: { name: '진입로 봉쇄', note: '적 진입 지점을 모두 확보. 이기면 성채 쇠뇌 종사 합류', count: '봉쇄' }, hunt: { name: '군기수 사냥', note: '숨은 군기수 3명과 남은 적 모두 처치. 건드리면 적이 몰려옴. 쓰러뜨린 곳의 증원은 더 오지 않음. 이기면 성채 쇠뇌 종사 합류', count: '군기수' }, hold: { name: '봉화 지키기', note: '봉화를 지켜라. 이기면 성채 쇠뇌 종사 합류', count: '봉화' } },
     fields: { coast: '잿빛 평지', plain: '짓밟힌 평원', openfield: '잿빛 들판', meadow: '잿빛 구릉', pass: '완만한 고갯길', forest: '불탄 숲', marsh: '잿빛 습지', town: '점령당한 마을' } },
 };
 /** 북방: who comes ashore on each kind of ground (the rest are plain raiders). */
@@ -849,7 +914,7 @@ export const CHAPTER_THREE_REALMS: Realm[] = ['white', 'lion', 'wolf'];
 export const realmsForChapter = (chapter: number): Realm[] => chapter <= 1 ? ['dead'] : chapter === 2 ? LATER_REALMS : chapter === 4 ? ['west'] : CHAPTER_THREE_REALMS;
 export const codexRealmOrder = () => [...new Set(Array.from({ length: CAMPAIGN.chapters }, (_, i) => realmsForChapter(i + 1)).flat())];
 export const codexOriginOrder = (): Origin[] => [...PEOPLES, ...new Set(codexRealmOrder().filter(r => r !== 'dead').map(houseOf))];
-export const MACE_KINDS: ReadonlySet<UnitKind> = new Set<UnitKind>(['retainer','oathshield','oathguard','maceman','heavyMace','whiteServant','ironMarshal','crownMace']);
+export const MACE_KINDS: ReadonlySet<UnitKind> = new Set<UnitKind>(['retainer','oathshield','oathguard','maceman','heavyMace','whiteServant','ironMarshal','crownMace','crusher','hammerer','armorBreaker','marshMace','marshVeteranMace','marshGuard']);
 
 /**
  * 적 승급 트리: like the army's own. Each realm has a root (T1) and lines that climb T2 → T3 → T4; specials and the
@@ -961,7 +1026,7 @@ export const ROUTE = {
   villageShare: 0.08,
   villageWares: 2, // gear a village's stall sells
   villageStock: 4, // recruits a village can spare; a village is a meaningful recovery stop
-  campShare: 0.18, eventShare: 0.18, // more recovery and story stops offset two fewer route stages
+  campShare: 0.18, eventShare: 0.26, // more recovery and story stops offset two fewer route stages
   eliteCrowd: 0.85, // an elite island: one tier higher, and this many of the dead (its difficulty is tuned by number)
   bossCrowd: 0.8, // fewer escorts: the general, not a wall of lesser dead, is the climax
 };
@@ -1001,11 +1066,14 @@ export const HIRE = {
   tierShare: { 1: [0.85, 0.15, 0], 2: [0.45, 0.45, 0.1] } as Record<number, number[]>, // a common cell's 1·2·3티어 share by chapter: 1장 mostly recruits, 2장 recruits and 2티어 alike, a 3티어 now and then
   veteranExtra: 40, // a 2티어 costs this much more
   eliteExtra: 90, // a 3티어 costs this much more than a recruit
-  nobleMin: 1, nobleMax: 3, // 2장: the local ruling house's retainers, in a row of their own
-  nobleCount: [0.6, 0.3, 0.1], // one mostly, two now and then, three rarely
+  nobleMin: 0, nobleMax: 5, // 2장: the local ruling house's retainers, in a row of their own
+  nobleCount: [0.35, 0.42, 0.13, 0.05, 0.04, 0.01], // zero is common, rare large retinues still possible
+  foreignNobleChance: 0.15, // one additional retainer from another house
   nobleUp: 0.12, // a house's cell holds a 3티어 rarely
   nobleExtra: 100, // on top of a 2티어's price: about three times a recruit
 };
+
+export const NOBLE_COMPANY = { chance: 0.30, bulk: 5, bulkCost: 900, partial: 2, partialCost: 380 };
 
 export const REP = {
   ranks: [0, 3], // 낯섦 · 호의
@@ -1017,7 +1085,7 @@ export const REP = {
 export type GoalKind = 'seal' | 'hunt' | 'hold';
 export const GOALS: Record<GoalKind, { name: string; icon: string; note: string; reward: string }> = {
   seal: { name: '무덤 봉인', icon: '✚', note: '무덤 위에 서서 모두 봉인', reward: '유물 확률 +15%' },
-  hunt: { name: '주술사 사냥', icon: '◎', note: '창병이 지키는 숨은 주술사 3명 처치. 쓰러뜨린 주술사의 무덤에선 망자가 더 나오지 않음', reward: '금 +40' },
+  hunt: { name: '주술사 사냥', icon: '◎', note: '창병이 지키는 숨은 주술사 3명과 남은 적 모두 처치(건드리면 적이 몰려옴). 쓰러뜨린 주술사의 무덤에선 망자가 더 나오지 않음', reward: '금 +40' },
   hold: { name: '거점 사수', icon: '♜', note: '성당을 지켜라', reward: '금 +30, 경험치 보너스' },
 };
 export const GOAL_LIST = Object.keys(GOALS) as GoalKind[];
@@ -1042,6 +1110,8 @@ export const GOAL = {
   huntAt: 0.75, // where a hunted shaman waits, of the way from the camp to its grave (1: at the grave)
   huntSilence: true, // a hunted shaman down: its grave sends no more of the dead
   shrineHp: 600, // the chapel's health on the first island, a little more further in
+  shrineToward: -0.25, shrineStakes: 2.6, // 봉화·예배당: behind the camp, away from the graves (negative: the far side); its palisade this far out
+  shrineGraveGap: 10, // and never closer than this to any grave the enemy climbs out of
   shrineReach: 1.5, // how close the dead must come to strike the chapel
   shrineRadius: 0.62, // the chapel's walls: bodies go round it, never through
   shrineGuard: 2.2, // the dead turn on an ally this close instead of the chapel
@@ -1054,7 +1124,7 @@ export type BattleMode = 'breach' | 'height' | 'ring' | 'escort';
 /** 적 전술: how often the foe fights with a plan, and how hard each plan bites. */
 export const TACTICS = {
   from: 4, twoFrom: 7, none: 0.35, two: 0.2, // from which island; from which two at once; chance of none; chance of a second
-  pincerGap: 3, // 협공: seconds between the two waves of a pair
+  pincerGap: 8, // 협공: seconds between the two waves of a pair (3 let a second full wave land before the first was even met)
   cleaveShare: 0.3, cleaveReach: 1.1, cleaveMax: 3, cleaveDmg: 0.6, // 휩쓸기: share of a wave's fighters, how far beside the target, how many, how hard
   raidShare: 0.25, raidSpeed: 1.25, // 기습: share of a wave's fighters, how much faster they run
 };
@@ -1203,9 +1273,11 @@ export const PRISONER = {
 export type EventId = 'armory' | 'refugees' | 'chapel' | 'merchant' | 'ruins'
   | 'wreck' | 'burnt' | 'captive' | 'ice' | 'whalers' | 'abbey' | 'storm' | 'trader' | 'whitePass' | 'whiteDeserters' | 'whiteSmith'
   | 'lionManor' | 'lionLevy' | 'lionKnights' | 'wolfNomads' | 'wolfCaravan' | 'wolfHorses'
-  | 'siegePrep' | 'royalSpy'; // 4장's own (set on its road, never drawn)
+  | 'nobleCompany' | 'siegePrep' | 'royalSpy'; // 4장's own (set on its road, never drawn)
 /** head and line: the caption over the scene and its one bold line. */
-export const EVENTS: Record<EventId, { name: string; text: string; options: [string, string]; head?: string; line?: string }> = {
+export const EVENTS: Record<EventId, { name: string; text: string; options: [string, string] | [string, string, string]; head?: string; line?: string }> = {
+  nobleCompany: { name: '몰락한 가문의 병사들', head: '떠돌이 정예병', line: '섬길 주군을 잃은 종사들이 새 일자리를 찾는다', text: '함께 싸워 온 병사들이 용병단에 합류하려 한다.',
+    options: [`전원 영입: 금 ${NOBLE_COMPANY.bulkCost} · 귀족병종 ${NOBLE_COMPANY.bulk}명`, `일부 영입: 금 ${NOBLE_COMPANY.partialCost} · 귀족병종 ${NOBLE_COMPANY.partial}명`, '거절: 비용 없음'] },
   armory: { name: '버려진 무기고', text: '녹슨 무기 더미',
     options: ['챙기기: 병사 1명 즉시 승급', '팔기: 금 +45'] },
   refugees: { name: '피난민 무리', text: '싸울 사람을 찾는 무리',
@@ -1348,8 +1420,8 @@ export const TRAITS: Record<TraitId, TraitDef> = {
   nimble: { name: '몸놀림', note: '회피 +6%', good: true, mods: { eva: 6 }, not: ['lumbering'] },
   tough: { name: '맷집', note: '방어력 +1', good: true, mods: { def: 1 }, not: ['thinSkin'] },
   learner: { name: '눈썰미', note: '경험치 +25%', good: true, mods: { xp: 0.25 }, not: ['dull'] },
-  hardy: { name: '질긴 목숨', note: '쓰러져도 부상 확률 -40%', good: true, mods: { wound: -0.4 }, not: ['unlucky'] },
-  mender: { name: '빠른 회복', note: '부상 회복 확률 +50%', good: true, mods: { recover: 0.5 }, not: ['slowHealer', 'sickly'] },
+  hardy: { name: '질긴 목숨', note: '쓰러져도 부상 확률 40% 감소', good: true, mods: { wound: -0.4 }, not: ['unlucky'] },
+  mender: { name: '빠른 회복', note: '부상 회복 확률 50% 증가', good: true, mods: { recover: 0.5 }, not: ['slowHealer', 'sickly'] },
   looter: { name: '손버릇', note: '승리 후 살아남으면 금 +3', good: true, mods: { gold: 3 }, not: ['spendthrift'] },
   steady: { name: '침착함', note: '공격 간격 -5%, 회피 +3%', good: true, mods: { cooldown: 0.05, eva: 3 }, not: ['hothead'] },
   soldierKin: { name: '군인 집안', note: '방어력 +1, 경험치 +10%', good: true, mods: { def: 1, xp: 0.1 } },
@@ -1358,30 +1430,30 @@ export const TRAITS: Record<TraitId, TraitDef> = {
   timid: { name: '소심함', note: '공격력 -10%', good: false, mods: { dmg: -0.1 }, not: ['strong', 'reckless'] },
   slow: { name: '느림보', note: '이동 속도 -12%', good: false, mods: { speed: -0.12 }, not: ['swift', 'wiry', 'shadowStep'] },
   clumsy: { name: '서툰 손', note: '공격 간격 +10%', good: false, mods: { cooldown: -0.1 }, not: ['deft'] },
-  unlucky: { name: '불운', note: '쓰러지면 부상 확률 +40%', good: false, mods: { wound: 0.4 }, not: ['hardy', 'luckyStar'] },
+  unlucky: { name: '불운', note: '쓰러지면 부상 확률 40% 증가', good: false, mods: { wound: 0.4 }, not: ['hardy', 'luckyStar'] },
   dull: { name: '둔함', note: '경험치 -20%', good: false, mods: { xp: -0.2 }, not: ['learner', 'lateBloomer', 'prodigy'] },
   lumbering: { name: '굼뜬 몸', note: '회피 -5%', good: false, mods: { eva: -5 }, not: ['nimble', 'shadowStep'] },
   thinSkin: { name: '무른 살', note: '방어력 -1', good: false, mods: { def: -1 }, not: ['tough', 'ironBody'] },
-  slowHealer: { name: '더딘 회복', note: '부상 회복 확률 -40%', good: false, mods: { recover: -0.4 }, not: ['mender'] },
+  slowHealer: { name: '더딘 회복', note: '부상 회복 확률 40% 감소', good: false, mods: { recover: -0.4 }, not: ['mender'] },
   spendthrift: { name: '낭비벽', note: '승리 후 살아남으면 금 -2', good: false, mods: { gold: -2 }, not: ['looter', 'gambler'] },
-  sickly: { name: '병약함', note: '체력 -6%, 부상 회복 확률 -20%', good: false, mods: { hp: -0.06, recover: -0.2 }, not: ['stout', 'mender'] },
+  sickly: { name: '병약함', note: '체력 -6%, 부상 회복 확률 20% 감소', good: false, mods: { hp: -0.06, recover: -0.2 }, not: ['stout', 'mender'] },
   // 양날: a strength with its price
   reckless: { name: '무모함', note: '공격력 +18%, 방어력 -1', good: true, mixed: true, mods: { dmg: 0.18, def: -1 }, not: ['careful', 'timid', 'shirker'] },
   careful: { name: '신중함', note: '방어력 +1, 회피 +4%, 공격력 -8%', good: true, mixed: true, mods: { def: 1, eva: 4, dmg: -0.08 }, not: ['reckless', 'bloodthirsty'] },
   brute: { name: '우락부락', note: '체력 +20%, 이동 속도 -10%', good: true, mixed: true, mods: { hp: 0.2, speed: -0.1 }, not: ['wiry', 'frail', 'swift'] },
   wiry: { name: '깡마른 체구', note: '이동 속도 +12%, 체력 -10%', good: true, mixed: true, mods: { speed: 0.12, hp: -0.1 }, not: ['brute', 'stout', 'slow'] },
-  bloodthirsty: { name: '피에 굶주림', note: '공격력 +15%, 공격 간격 -8%, 부상 확률 +30%', good: true, mixed: true, mods: { dmg: 0.15, cooldown: 0.08, wound: 0.3 }, not: ['careful', 'shirker'] },
-  shirker: { name: '몸 사림', note: '회피 +10%, 부상 확률 -30%, 공격력 -15%', good: true, mixed: true, mods: { eva: 10, wound: -0.3, dmg: -0.15 }, not: ['reckless', 'bloodthirsty'] },
+  bloodthirsty: { name: '피에 굶주림', note: '공격력 +15%, 공격 간격 -8%, 부상 확률 30% 증가', good: true, mixed: true, mods: { dmg: 0.15, cooldown: 0.08, wound: 0.3 }, not: ['careful', 'shirker'] },
+  shirker: { name: '몸 사림', note: '회피 +10%, 부상 확률 30% 감소, 공격력 -15%', good: true, mixed: true, mods: { eva: 10, wound: -0.3, dmg: -0.15 }, not: ['reckless', 'bloodthirsty'] },
   glutton: { name: '대식가', note: '체력 +15%, 승리 후 금 -2', good: true, mixed: true, mods: { hp: 0.15, gold: -2 } },
   gambler: { name: '노름꾼', note: '승리 후 금 +5, 경험치 -15%', good: true, mixed: true, mods: { gold: 5, xp: -0.15 }, not: ['spendthrift'] },
   hothead: { name: '다혈질', note: '공격 간격 -12%, 회피 -5%', good: true, mixed: true, mods: { cooldown: 0.12, eva: -5 }, not: ['steady'] },
   lateBloomer: { name: '대기만성', note: '경험치 +40%, 공격력 -8%', good: true, mixed: true, mods: { xp: 0.4, dmg: -0.08 }, not: ['dull'] },
   // 드문 기질: the find of a village
   champion: { name: '타고난 용사', note: '체력·공격력 +20%', good: true, rare: true, mods: { hp: 0.2, dmg: 0.2 } },
-  ironBody: { name: '강철 몸', note: '방어력 +2, 부상 확률 -50%', good: true, rare: true, mods: { def: 2, wound: -0.5 } },
+  ironBody: { name: '강철 몸', note: '방어력 +2, 부상 확률 50% 감소', good: true, rare: true, mods: { def: 2, wound: -0.5 } },
   prodigy: { name: '천재', note: '경험치 +60%, 공격 간격 -8%', good: true, rare: true, mods: { xp: 0.6, cooldown: 0.08 } },
   shadowStep: { name: '그림자 걸음', note: '회피 +12%, 이동 속도 +10%', good: true, rare: true, mods: { eva: 12, speed: 0.1 } },
-  luckyStar: { name: '행운의 별', note: '부상 확률 -60%, 회피 +5%, 승리 후 금 +2', good: true, rare: true, mods: { wound: -0.6, eva: 5, gold: 2 } },
+  luckyStar: { name: '행운의 별', note: '부상 확률 60% 감소, 회피 +5%, 승리 후 금 +2', good: true, rare: true, mods: { wound: -0.6, eva: 5, gold: 2 } },
   giant: { name: '거인의 피', note: '체력 +35%, 공격력 +10%, 이동 속도 -8%', good: true, rare: true, mods: { hp: 0.35, dmg: 0.1, speed: -0.08 } },
   // 흉터: what a wound may leave behind once it heals
   stiffArmL: { name: '굳은 왼팔', note: '공격력 -6% (왼팔 부상의 흉터)', good: false, scar: true, mods: { dmg: -0.06 } },
@@ -1389,7 +1461,7 @@ export const TRAITS: Record<TraitId, TraitDef> = {
   limpL: { name: '왼다리 절뚝임', note: '이동 속도 -8% (왼다리 부상의 흉터)', good: false, scar: true, mods: { speed: -0.08 } },
   limpR: { name: '오른다리 절뚝임', note: '이동 속도 -8% (오른다리 부상의 흉터)', good: false, scar: true, mods: { speed: -0.08 } },
   grim: { name: '험상궂은 흉터', note: '공격력 +6% (머리 부상의 흉터)', good: true, scar: true, mods: { dmg: 0.06 } },
-  survivor: { name: '죽다 살아남', note: '방어력 +1, 부상 확률 -25% (몸통 부상의 흉터)', good: true, scar: true, mods: { def: 1, wound: -0.25 } },
+  survivor: { name: '죽다 살아남', note: '방어력 +1, 쓰러졌을 때 부상당할 확률 25% 감소 (몸통 부상을 이겨내고 남은 흉터)', good: true, scar: true, mods: { def: 1, wound: -0.25 } },
 };
 export type WoundId = 'armL' | 'armR' | 'legL' | 'legR' | 'head' | 'body';
 /** 부상의 종류: each hurts a soldier its own way till it heals (heroes keep the plain CAMPAIGN.injury), and may scar. */
@@ -1406,6 +1478,7 @@ export const TRAIT = {
   rare: 0.06, // ...otherwise one of the rare ones this often
   mixed: 0.25, // ...otherwise a two-edged one this often
   goodShare: 0.6, // ...otherwise a strength this often, a weakness the rest
+  third: 0.04, // and of those with a hidden one, this few have a third in plain sight (about 1 in 100 recruits)
   second: 0.3, // a second, hidden 기질 this often (a plain one too): found out after the soldier's first fight
   secondGood: 0.4, secondMixed: 0.25, // the hidden one: a strength, a two-edged one, or else a weakness
   scarChance: 0.3, // a wound that heals leaves its scar this often (no cap on how many: each part and side scars once)
@@ -1578,7 +1651,7 @@ export const CLASH = {
   near: 12, // how strongly the draw favours edge spots near the army (world units along the ridge); far ones still come up now and then
   allyCap: 22, foeCap: 25, // most standing at once (the army's own, the camps' and the gate's men not counted)
   legionPower: 0.85, foePower: 1,
-  peoplePower: { coast: 1.11, mountain: 0.92, forest: 0.96 } as Record<string, number>, // the coalition's strength by its people, so each holds about as well
+  peoplePower: { coast: 1.11, mountain: 0.92, forest: 0.96, wetland: 1, nomad: 1 } as Record<string, number>, // the coalition's strength by its people, so each holds about as well
   legionKinds: ['swordsman', 'spearman', 'swordsman', 'crossbow', 'spearman', 'guardsman'] as UnitKind[],
   foeKinds: ['crownShield', 'crownPike', 'crownMace', 'crownShield', 'crownHeavy', 'crownPike', 'crownMace', 'crownShield', 'crownCrossbow'] as UnitKind[], // few shooters: one in nine
   // 공성: a stone curtain wall across the ridge, its gate on the road, a tower at either hand; the Crown holds it
@@ -1605,3 +1678,4 @@ export const CLASH = {
   banner: 3, // seconds on the gate's banner (commander down) to win
   rethink: 1.4, prune: 18,
 };
+

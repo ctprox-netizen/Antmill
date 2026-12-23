@@ -162,9 +162,24 @@ test('developer chapters generate the selected realm goals, encounters and boss 
     assert.equal(a.soldiers[0], s);
     for (const row of a.route.rows) for (const p of row) {
       if (p.elite) assert.ok(REALM_ELITES[realm].includes(p.elite));
-      if (p.event && p.event !== 'merchant') assert.ok(REALM_EVENTS[realm].includes(p.event));
+      if (p.event && p.event !== 'merchant' && p.event !== 'nobleCompany') assert.ok(REALM_EVENTS[realm].includes(p.event));
     }
     developerJump(a.route, a.route.rows.length - 1, 0).cleared = true;
     assert.equal(campaignWon(a), false);
   }
+});
+
+test('the rare noble company is a single campaign-wide draw, not repeated in later chapters or realms', () => {
+  let found=0;
+  for (let seed=1;seed<=500;seed++) {
+    const count=(c:number,r?:Parameters<typeof makeRoute>[2])=>makeRoute(seed,c,r).rows.flat().filter(p=>p.event==='nobleCompany').length;
+    const two=count(2), three=count(3);
+    assert.ok(two+three<=1);
+    assert.equal(count(1),0);
+    assert.equal(count(4),0);
+    if (two) { assert.equal(count(3,'white'),0); assert.equal(count(3,'lion'),0); assert.equal(count(3,'wolf'),0); }
+    if (three) { assert.equal(count(2,'north'),0); assert.equal(count(2,'south'),0); assert.equal(count(2,'west'),0); }
+    found+=two+three;
+  }
+  assert.ok(found>70 && found<190, String(found));
 });

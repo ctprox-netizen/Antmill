@@ -1,6 +1,6 @@
 // The route map of a chapter: paths that branch and meet across a grid of steps, left to right, ending at the general.
 // Pick one of the linked places in the next step. Pure.
-import { REALM_ELITES, REALM_EVENTS, FIELD_LIST, fieldFor, FOES, GOAL, GOAL_LIST, realmsForChapter, MODE, MODE_LIST, ROUTE, type BattleMode, type Realm, type EliteKind, type EventId, type Field, type GoalKind, type Origin, type RelicId, type UnitKind , type TraitId } from './data.ts';
+import { PEOPLES, NOBLE_COMPANY, REALM_ELITES, REALM_EVENTS, FIELD_LIST, fieldFor, FOES, GOAL, GOAL_LIST, realmsForChapter, MODE, MODE_LIST, ROUTE, type BattleMode, type Realm, type EliteKind, type EventId, type Field, type GoalKind, type Origin, type RelicId, type UnitKind , type TraitId } from './data.ts';
 import { rng } from './hex.ts';
 import { EQUIPMENT, EQUIPMENT_LIST, equipmentTierForRow, type EquipmentId } from './equipment.ts';
 
@@ -8,12 +8,12 @@ export type PlaceType = 'battle' | 'elite' | 'village' | 'camp' | 'event' | 'goa
 // stock: recruits a village can still spare, or 1 while a camp's or meeting's choice is still to make
 /** One cell of a village's hiring board: who can be hired there; sold once taken. */
 export interface HireSlot { origin: Origin; kind: UnitKind; sold?: boolean; traits?: TraitId[]; hidden?: TraitId } // traits: the would-be soldier's 기질 (hidden: a second, unseen till its first fight)
-export interface Place { type: PlaceType; origin: Origin | null; field: Field | null; stock: number; lane: number; next: number[]; elite?: EliteKind; event?: EventId; goal?: GoalKind; mode?: BattleMode; wares?: RelicId[]; equipmentWares?: EquipmentId[]; cleared?: boolean; slots?: (HireSlot | null)[][]; heroes?: number[]; extraWare?: boolean; coastAssault?: true; clash?: true; convoy?: true; street?: true; stub?: true; locked?: true; title?: string; allyVillage?: true; skipped?: true }
+export interface Place { scene?: string; storyNote?: string; storyLast?: import('./roadStory.ts').StoryLast; storyLoot?: number; storyDigs?: number; storyWin?: string; foreignHouse?: Origin; type: PlaceType; origin: Origin | null; field: Field | null; stock: number; lane: number; next: number[]; elite?: EliteKind; event?: EventId; goal?: GoalKind; mode?: BattleMode; wares?: RelicId[]; equipmentWares?: EquipmentId[]; cleared?: boolean; slots?: (HireSlot | null)[][]; heroes?: number[]; extraWare?: boolean; coastAssault?: true; clash?: true; convoy?: true; street?: true; stub?: true; locked?: true; title?: string; allyVillage?: true; skipped?: true }
 // rows[r]: the places of step r, top to bottom; row -1: not started; trail: the column picked at each step so far
 /** 4장's road keeps what one place leaves for the next: the carts that came through the forest (for the siege's rams), the
  *  siege's preparation chosen, and the palace spy hired (for the boss, once it is made). */
 export interface Chapter4Marks { carts?: number; prep?: 0 | 1; spy?: boolean }
-export interface Route { chapter: number; rows: Place[][]; row: number; col: number; trail: number[]; realm?: Realm; tentative?: number; developerReturn?: { row: number; col: number; trail: number[] }; ch4?: Chapter4Marks } // tentative: a fight chosen but not yet begun (the column left from), still to be taken back // realm: missing in old saves = the dead
+export interface Route { peoples?: Origin[]; chapter: number; rows: Place[][]; row: number; col: number; trail: number[]; realm?: Realm; tentative?: number; developerReturn?: { row: number; col: number; trail: number[] }; ch4?: Chapter4Marks } // tentative: a fight chosen but not yet begun (the column left from), still to be taken back // realm: missing in old saves = the dead
 
 /** Difficulty follows map progress, not wins; fixed recruiting villages grant a rest step without adding enemy strength. */
 export const routeStage = (route: Pick<Route, 'chapter' | 'row'>): number => {
@@ -39,7 +39,16 @@ export const drawRealm = (seed: number, chapter: number): Realm => {
   return pool[Math.floor(rng(seed * 131 + chapter * 17)() * pool.length)];
 };
 
-const ORIGIN_LIST: Origin[] = ['coast', 'mountain', 'forest'];
+const LEGACY_PEOPLES: Origin[] = ['coast','mountain','forest'];
+/** A chapter's three recruiting cultures are drawn once; old saves keep their original three. */
+export const routePeoples = (route: Pick<Route,'peoples'>): Origin[] => Array.isArray(route.peoples) && route.peoples.length === 3 && new Set(route.peoples).size === 3 && route.peoples.every(o => PEOPLES.includes(o)) ? route.peoples : LEGACY_PEOPLES;
+export function drawPeoples(seed: number, chapter: number, fixed?: Origin): Origin[] {
+  const rand = rng(seed * 2347 + chapter * 793 + 91), pool = PEOPLES.filter(o => o !== fixed);
+  const out: Origin[] = fixed && PEOPLES.includes(fixed) ? [fixed] : [];
+  while(out.length < 3) out.push(pool.splice(Math.floor(rand()*pool.length),1)[0]);
+  return out;
+}
+
 
 /** 4장's road: five fights with a rest between each, two ways to rest every time.
  *  해안 관문 → [교두보 | 연합 마을] → 자재 호위 → [연합군 진영 | 공성 준비] → 성벽 공성 → [임시 거점 | 약탈한 병기고]
@@ -56,7 +65,7 @@ export function extendChapter4(route: Route): Route {
   const village = (title: string, row: number, shop: boolean): Place => {
     const rand = rng(row * 97 + 4001), pool = EQUIPMENT_LIST.filter((id) => EQUIPMENT[id].tier <= equipmentTierForRow(row)), wares: EquipmentId[] = [];
     while (shop && wares.length < Math.min(ROUTE.villageWares, pool.length)) { const id = pool[Math.floor(rand() * pool.length)]; if (!wares.includes(id)) wares.push(id); }
-    return { type: 'village', origin: 'coast', field: null, stock: ROUTE.villageStock, lane: mid, next: one, title, allyVillage: true, equipmentWares: wares };
+    return { type: 'village', origin: routePeoples(route)[0], field: null, stock: ROUTE.villageStock, lane: mid, next: one, title, allyVillage: true, equipmentWares: wares };
   };
   const fight = (flag: 'convoy' | 'clash' | 'street', field: Field): Place => ({ type: 'battle', origin: null, field, stock: 0, lane: mid, next: both, [flag]: true });
   const old = route.rows, coast = old[0][0], oldClash = old.find((r) => r[0]?.clash)?.[0];
@@ -82,8 +91,11 @@ export function extendChapter4(route: Route): Route {
   return route;
 }
 
-export function makeRoute(seed: number, chapter: number, selectedRealm?: Realm): Route {
-  if (chapter === 4) return extendChapter4({ chapter, rows: [[{ type: 'battle', origin: null, field: 'coast', stock: 0, lane: (ROUTE.lanes - 1)/2, next: [], coastAssault: true }]], row: -1, col: 0, trail: [], realm: 'west' });
+export function makeRoute(seed: number, chapter: number, selectedRealm?: Realm, fixed?: Origin, carried?: Origin[]): Route {
+  const peoples = chapter === 4 && carried?.length === 3
+    ? fixed && PEOPLES.includes(fixed) ? [fixed, ...carried.filter(o => o !== fixed)].slice(0, 3) : [...carried]
+    : drawPeoples(seed, chapter, fixed);
+  if (chapter === 4) return extendChapter4({ chapter, peoples, rows: [[{ type: 'battle', origin: null, field: 'coast', stock: 0, lane: (ROUTE.lanes - 1)/2, next: [], coastAssault: true }]], row: -1, col: 0, trail: [], realm: 'west' });
   const rand = rng(seed * 7919 + chapter), realm = chapter === 1 ? 'dead' : selectedRealm && realmsForChapter(chapter).includes(selectedRealm) ? selectedRealm : drawRealm(seed, chapter);
   const EVENT_LIST = REALM_EVENTS[realm], ELITE_LIST = REALM_ELITES[realm];
   const steps = ROUTE.rows - 1; // the last row is the general alone
@@ -168,7 +180,7 @@ export function makeRoute(seed: number, chapter: number, selectedRealm?: Realm):
       if (type === 'village' && ROUTE.restRows.some((v) => Math.abs(v - r) === 1)) type = 'battle';
     }
     p.type = type;
-    if (type === 'village') { p.origin = ORIGIN_LIST[Math.floor(rand() * 3)]; p.stock = ROUTE.villageStock; const pool = EQUIPMENT_LIST.filter((id) => EQUIPMENT[id].tier <= equipmentTierForRow(r)); p.equipmentWares = []; while (p.equipmentWares.length < Math.min(ROUTE.villageWares, pool.length)) { const id = pool[Math.floor(rand() * pool.length)]; if (!p.equipmentWares.includes(id)) p.equipmentWares.push(id); } }
+    if (type === 'village') { p.origin = peoples[Math.floor(rand() * peoples.length)]; p.stock = ROUTE.villageStock; const pool = EQUIPMENT_LIST.filter((id) => EQUIPMENT[id].tier <= equipmentTierForRow(r)); p.equipmentWares = []; while (p.equipmentWares.length < Math.min(ROUTE.villageWares, pool.length)) { const id = pool[Math.floor(rand() * pool.length)]; if (!p.equipmentWares.includes(id)) p.equipmentWares.push(id); } }
     else if (type === 'camp') p.stock = 1;
     else if (type === 'event') { p.stock = 1; p.event = r === ROUTE.shopRow && i === shopAt ? 'merchant' : EVENT_LIST[Math.floor(rand() * EVENT_LIST.length)]; }
     // the very first battle is always the familiar coast; after that any field
@@ -188,7 +200,22 @@ export function makeRoute(seed: number, chapter: number, selectedRealm?: Realm):
   // 전투 유형: some ordinary fights are set out another way (its own draw, so the map above stays as it was)
   const modeRand = rng(seed * 6007 + chapter * 31);
   rows.forEach((row, r) => row.forEach((p) => { const roll = modeRand(), pick = MODE_LIST[Math.floor(modeRand() * MODE_LIST.length)]; if (p.type === 'battle' && r >= MODE.from && roll < MODE.share) p.mode = pick; }));
-  return { chapter, rows, row: -1, col: 0, trail: [], realm };
+  // Guarantee every selected culture appears somewhere on the chapter map.
+  const villages = rows.flat().filter(p => p.type === 'village');
+  const counts = new Map(peoples.map(o => [o, villages.filter(p => p.origin === o).length]));
+  for (const o of peoples) if (!counts.get(o)) {
+    const extra = villages.find(p => (counts.get(p.origin!) ?? 0) > 1);
+    if (extra) { counts.set(extra.origin!, counts.get(extra.origin!)! - 1); extra.origin = o; counts.set(o, 1); }
+  }
+  // A single campaign-wide draw, independent of realm, chapter and the ordinary map RNG.
+  if (chapter === 2 || chapter === 3) {
+    const rare = rng(seed * 13007 + 8731);
+    if (rare() < NOBLE_COMPANY.chance && chapter === (rare() < 0.5 ? 2 : 3)) {
+      const candidates = rows.slice(4, 10).flat().filter(p => p.type === 'event' && p.event !== 'merchant');
+      if (candidates.length) candidates[Math.floor(rare() * candidates.length)].event = 'nobleCompany';
+    }
+  }
+  return { chapter, peoples, rows, row: -1, col: 0, trail: [], realm };
 }
 
 /** Which places in the next row can be chosen now. */
@@ -246,4 +273,5 @@ export function unchoose(route: Route): boolean {
 export const commit = (route: Route) => { delete route.tentative; delete route.developerReturn; };
 
 export const finished = (route: Route) => route.row === route.rows.length - 1 && (route.chapter !== 4 || !!route.rows[route.row]?.[route.col]?.cleared);
+
 

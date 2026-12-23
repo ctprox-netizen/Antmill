@@ -6,14 +6,18 @@ export interface Scene { img: string; text: string }
 
 /** The scenes per realm, in order. img is a file in public/assets/story/. */
 // The chapter-3 stories: 백십자, 황금사자, 푸른늑대.
-export const STORIES: Record<Realm | 'lion' | 'wolf' | 'crown' | 'clash', Scene[]> = {
+export const STORIES: Record<Realm | 'lion' | 'wolf' | 'crown' | 'clash' | 'prologue', Scene[]> = {
+  prologue: [ // a new run, before the first voyage: how the band came to be
+    { img: 'dead-1.webp', text: '왕국은 긴 전쟁 끝에 무너졌다.\n왕의 깃발은 떨어졌고, 병사들은 뿔뿔이 흩어졌다.' },
+    { img: 'dead-2.webp', text: '섬길 왕도, 돌아갈 고향도 없는 병사들이 하나의 깃발 아래 다시 모였다.\n우리는 폐허가 된 항구를 떠나 이름 모를 바다로 나아갔다.' },
+  ],
   clash: [ // 4장 3번 노드: the ridge before the gate
     { img: 'crown-clash.webp', text: '왕도를 가로막은 검은왕관의 성벽 앞에서 연합군이 공성을 시작했다.\n망루를 빼앗고 충차를 지켜 성문을 부숴야 한다.' },
   ],
-  dead: [
-    { img: 'dead-1.webp', text: '왕국은 긴 전쟁 끝에 무너졌다.\n왕의 깃발은 떨어졌고, 병사들은 뿔뿔이 흩어졌다.' },
-    { img: 'dead-2.webp', text: '우리는 폐허 속에서 살아남은 병사들이었다.\n섬길 왕도, 돌아갈 고향도 없이 하나의 깃발 아래 다시 모였다.' },
-    { img: 'dead-3.webp', text: '새로운 삶을 찾아 도착한 이름 모를 군도.\n그러나 이곳에는 죽어서도 전쟁을 멈추지 못한 자들이 있었다.' },
+  dead: [ // 1장: what the band finds once the voyage is over (the past is told before it, in the prologue)
+    { img: 'dead-arrive.webp', text: '긴 항해 끝의 새벽, 안개 속에서 낯선 군도가 모습을 드러냈다.\n절벽 위에는 주인 잃은 망루만이 바다를 내려다보고 있었다.' },
+    { img: 'dead-shore.webp', text: '해안 마을은 텅 비어 있었다.\n무너진 집과 부두 곁에는 무덤과 녹슨 무기만이 남아 있었다.' },
+    { img: 'dead-3.webp', text: '밤이 오자 묻혀 있던 자들이 무덤에서 일어났다.\n이 섬의 망자들은 죽어서도 전쟁을 멈추지 못하고 있었다.' },
   ],
   north: [
     { img: 'north-1.webp', text: '우리는 군도를 떠나 북쪽 바다의 얼어붙은 섬에 도착했다.\n척박한 땅이었지만, 다시 시작할 기회는 있어 보였다.' },
@@ -52,7 +56,7 @@ export const STORIES: Record<Realm | 'lion' | 'wolf' | 'crown' | 'clash', Scene[
   ],
 };
 
-export function playStory(realm: Realm | 'crown' | 'clash'): Promise<void> {
+export function playStory(realm: Realm | 'crown' | 'clash' | 'prologue'): Promise<void> {
   const scenes = STORIES[realm] ?? [];
   if (!scenes.length) return Promise.resolve();
   const base = import.meta.env.BASE_URL;
@@ -78,23 +82,44 @@ export function playStory(realm: Realm | 'crown' | 'clash'): Promise<void> {
     };
     const onResize = () => fitText();
     addEventListener('resize', onResize);
-    const end = () => { removeEventListener('resize', onResize); document.removeEventListener('keydown', key, true); root.remove(); resolve(); };
+    const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const dissolveMs = reducedMotion ? 150 : 700;
+    const blackoutMs = reducedMotion ? 100 : 450;
+    let ending = false;
+    let transitionUntil = 0;
+    const end = () => {
+      if (ending) return;
+      ending = true;
+      removeEventListener('resize', onResize);
+      document.removeEventListener('keydown', key, true);
+      const curtain = document.createElement('div');
+      curtain.className = 'story-curtain';
+      curtain.setAttribute('aria-hidden', 'true');
+      document.body.append(curtain);
+      void curtain.offsetWidth;
+      curtain.classList.add('black');
+      window.setTimeout(() => {
+        root.remove();
+        resolve(); // mount the destination beneath the fully black curtain
+        requestAnimationFrame(() => requestAnimationFrame(() => {
+          curtain.classList.remove('black');
+          window.setTimeout(() => curtain.remove(), blackoutMs + 50);
+        }));
+      }, blackoutMs);
+    };
     const next = () => {
+      if (ending || performance.now() < transitionUntil) return;
       if (++i >= scenes.length) return end();
       const s = scenes[i];
-      if (i > 0) { // a page turned like a sketchbook's: the last picture, opaque, lifts from the bottom and flips up over the binding at the top
-        const leaf = document.createElement('div'); leaf.className = 'story-leaf';
-        const front = pic.cloneNode() as HTMLDivElement;
-        front.className = 'story-pic story-leaf-front';
-        front.style.transform = getComputedStyle(pic).transform;
-        const shade = document.createElement('i'); shade.className = 'story-leaf-shade';
-        const back = document.createElement('div'); back.className = 'story-leaf-back';
-        leaf.append(front, shade, back);
-        const under = document.createElement('i'); under.className = 'story-under-shade'; // the next page lies in the lifting page's shadow
-        pic.after(under, leaf);
-        const done = () => { leaf.remove(); under.remove(); };
-        leaf.addEventListener('animationend', (e) => { if (e.target === leaf) done(); });
-        setTimeout(done, 1400);
+      if (i > 0) {
+        // Keep the outgoing painting opaque at its current scale; dissolve it over the new painting.
+        const old = pic.cloneNode() as HTMLDivElement;
+        old.className = 'story-pic story-dissolve';
+        old.style.transform = getComputedStyle(pic).transform;
+        pic.after(old);
+        old.addEventListener('animationend', () => old.remove(), { once: true });
+        window.setTimeout(() => old.remove(), dissolveMs + 50);
+        transitionUntil = performance.now() + dissolveMs;
         text.classList.remove('fresh'); void text.offsetWidth; text.classList.add('fresh');
       }
       pic.style.backgroundImage = `url("${base}assets/story/${s.img}")`;
@@ -104,7 +129,7 @@ export function playStory(realm: Realm | 'crown' | 'clash'): Promise<void> {
     };
     const key = (e: KeyboardEvent) => {
       if (e.key === 'Escape') { e.preventDefault(); e.stopImmediatePropagation(); end(); }
-      else if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); e.stopPropagation(); next(); }
+      else if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); e.stopPropagation(); if (!e.repeat) next(); }
     };
     root.addEventListener('click', (e) => { if (e.target !== skip) next(); }); // click, not pointerdown: the last one must not fall through to the map under it
     skip.onclick = end;

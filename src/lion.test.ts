@@ -18,7 +18,7 @@ test('golden lion roster, house, events and inland hosts are self-contained', ()
   const r = makeRoute(5, 3, 'lion');
   assert.equal(r.realm, 'lion');
   for (const row of r.rows) for (const p of row) {
-    if (p.event && p.event !== 'merchant') assert.ok(REALM_EVENTS.lion.includes(p.event));
+    if (p.event && p.event !== 'merchant') assert.ok(p.event === 'nobleCompany' || REALM_EVENTS.lion.includes(p.event));
     if (p.elite) assert.ok(REALM_ELITES.lion.includes(p.elite));
   }
   assert.deepEqual(PROMOTIONS.ashenRetainer, ['ashenKnight']);

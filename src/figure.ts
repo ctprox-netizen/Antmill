@@ -10,11 +10,13 @@ import { makeNeckRig } from './neckRig.ts';
 const GOLD = '#e8c14a', STEEL = '#c9ced6', DARK = '#2a2830', WOOD = '#7a5532', SKIN = '#e9c7a0', BONE = '#ede6d6';
 type Helm = 'kettle' | 'great' | 'crest' | 'fur' | 'horned' | 'hood' | 'cap' | 'skull' | 'crown' | 'bare' | 'turban' | 'sallet' | 'spire';
 type Weapon = 'staff' | 'javelins' | 'swordbow' | 'spear' | 'pike' | 'axe' | 'bigaxe' | 'axes' | 'dagger' | 'daggers' | 'bow' | 'longbow' | 'crossbow' | 'sword' | 'greatsword' | 'mace' | 'scimitar' | 'scimitars' | 'warhammer' | 'drum' | 'banner' | 'halberd';
-interface Spec { crownMark?: boolean; horseMelee?: 'sword' | 'scimitar' | 'axe'; /* 궁기병: the blade slung on its back, drawn once the quiver is spent */ body: string; trim: string; helm: Helm; weapon: Weapon; shield?: 'kite' | 'round' | 'tower' | 'spiked' | 'buckler' | 'rect'; cape?: string; gold?: boolean; size: number; horse?: string; barding?: boolean; plume?: string; house?: string;
+interface Spec { billhook?: boolean; crownMark?: boolean; horseMelee?: 'sword' | 'scimitar' | 'axe'; /* 궁기병: the blade slung on its back, drawn once the quiver is spent */ body: string; trim: string; helm: Helm; weapon: Weapon; shield?: 'kite' | 'round' | 'tower' | 'spiked' | 'buckler' | 'rect'; cape?: string; gold?: boolean; size: number; horse?: string; barding?: boolean; plume?: string; house?: string;
   metal?: string; // helm and blade colour, in place of steel (the iron kingdom's blackened iron)
   sash?: string; veil?: string; // 남방: a cloth sash at the waist, a cloth across the face
   tabard?: string; plate?: boolean; // 서방: a surcoat with the kingdom's bar, plate on the shoulders
   light?: boolean; // a light, long-legged desert horse
+  greatShield?: boolean; // 거목방패병: a tower shield the height of a man
+  camel?: boolean; // 낙타: tall legs, a long low neck and a hump
   hipBlade?: boolean; crescent?: boolean; // 황금 초승달 가문: a curved blade at the hip, the gold crescent on the chest
   whiteCross?: boolean; // white cross on crimson livery and banners
   hound?: boolean; // 사냥개: a four-legged dog, no rider (its coat is `horse`)
@@ -35,6 +37,32 @@ interface Spec { crownMark?: boolean; horseMelee?: 'sword' | 'scimitar' | 'axe';
 
 // coast: blue, steel helmets, spears and crossbows / mountain: red-brown, beards, axes / forest: green-purple, hoods, bows and knives
 const SPECS: Record<UnitKind, Spec> = {
+  nomadRecruit: { body:'#c8ae7a',trim:'#41666a',helm:'turban',weapon:'spear',sash:'#426a68',veil:'#d6c29b',size:0.74,gold:false,metal:'#9d947e' },
+  nomadSaber: { body:'#b79863',trim:'#41666a',helm:'turban',weapon:'scimitar',shield:'buckler',sash:'#426a68',veil:'#d6c29b',size:0.79,gold:false,metal:'#9d947e' },
+  nomadShield: { body:'#8e7550',trim:'#41666a',helm:'sallet',weapon:'scimitar',shield:'round',sash:'#426a68',veil:'#d6c29b',size:0.85,gold:false,metal:'#9d947e' },
+  nomadGuard: { body:'#82735d',trim:'#41666a',helm:'spire',weapon:'scimitar',shield:'round',plate:true,sash:'#426a68',veil:'#d6c29b',size:0.90,gold:true,metal:'#9d947e' },
+  nomadJavelin: { body:'#b79863',trim:'#41666a',helm:'turban',weapon:'javelins',throwKind:'javelin',hipBlade:true,sash:'#426a68',veil:'#d6c29b',size:0.79,gold:false,metal:'#9d947e' },
+  nomadVeteranJav: { body:'#8e7550',trim:'#41666a',helm:'turban',weapon:'javelins',throwKind:'javelin',hipBlade:true,shield:'buckler',sash:'#426a68',veil:'#d6c29b',size:0.85,gold:false,metal:'#9d947e' },
+  nomadEliteJav: { body:'#82735d',trim:'#41666a',helm:'spire',weapon:'javelins',throwKind:'javelin',hipBlade:true,shield:'round',plate:true,sash:'#426a68',veil:'#d6c29b',size:0.90,gold:true,metal:'#9d947e' },
+  nomadBow: { body:'#b79863',trim:'#41666a',helm:'turban',weapon:'bow',sash:'#426a68',veil:'#d6c29b',size:0.79,gold:false,metal:'#9d947e' },
+  nomadComposite: { body:'#8e7550',trim:'#41666a',helm:'turban',weapon:'bow',sash:'#426a68',veil:'#d6c29b',size:0.85,gold:false,metal:'#9d947e' },
+  nomadEliteBow: { body:'#82735d',trim:'#41666a',helm:'spire',weapon:'bow',plate:true,sash:'#426a68',veil:'#d6c29b',size:0.90,gold:true,metal:'#9d947e' },
+  nomadTwin: { body:'#8e7550',trim:'#41666a',helm:'turban',weapon:'scimitars',sash:'#426a68',veil:'#d6c29b',size:0.85,gold:false,metal:'#9d947e' },
+  nomadHorseBow: { body:'#8e7550',trim:'#41666a',helm:'turban',weapon:'bow',horse:'#9b7956',horseMelee:'scimitar',light:true,sash:'#426a68',veil:'#d6c29b',size:0.85,gold:false,metal:'#9d947e' },
+  marshRecruit: { body:'#969168',trim:'#514a35',helm:'cap',weapon:'spear',size:0.74,gold:false,metal:'#8a9080' },
+  marshBill: { body:'#7b805f',trim:'#514a35',helm:'kettle',weapon:'halberd',billhook:true,size:0.79,gold:false,metal:'#8a9080' },
+  marshGlaive: { body:'#687151',trim:'#514a35',helm:'sallet',weapon:'halberd',billhook:true,tabard:'#77805a',size:0.85,gold:false,metal:'#8a9080' },
+  marshReaper: { body:'#555f43',trim:'#514a35',helm:'sallet',weapon:'halberd',billhook:true,plate:true,tabard:'#77805a',size:0.90,gold:true,metal:'#8a9080' },
+  marshPike: { body:'#687151',trim:'#514a35',helm:'kettle',weapon:'pike',tabard:'#77805a',size:0.85,gold:false,metal:'#8a9080' },
+  marshMace: { body:'#7b805f',trim:'#514a35',helm:'kettle',weapon:'mace',shield:'rect',size:0.79,gold:false,metal:'#8a9080' },
+  marshVeteranMace: { body:'#687151',trim:'#514a35',helm:'sallet',weapon:'mace',shield:'rect',tabard:'#77805a',size:0.85,gold:false,metal:'#8a9080' },
+  marshGuard: { body:'#555f43',trim:'#514a35',helm:'sallet',weapon:'mace',shield:'rect',plate:true,tabard:'#77805a',size:0.90,gold:true,metal:'#8a9080' },
+  nomadCamel: { body:'#7d6a4a',trim:'#41666a',helm:'turban',weapon:'halberd',shield:'round',horse:'#c9a46c',camel:true,sash:'#426a68',veil:'#d6c29b',size:0.86,gold:true,metal:'#a39a82' },
+  marshTowerShield: { body:'#555f43',trim:'#514a35',helm:'kettle',weapon:'spear',shield:'tower',greatShield:true,plate:true,tabard:'#77805a',size:0.92,gold:true,metal:'#8a9080' },
+  marshSpearShield: { body:'#687151',trim:'#514a35',helm:'kettle',weapon:'spear',shield:'rect',tabard:'#77805a',size:0.85,gold:false,metal:'#8a9080' },
+  marshSling: { body:'#7b805f',trim:'#514a35',helm:'cap',weapon:'javelins',throwKind:'stone',size:0.79,gold:false,metal:'#8a9080' },
+  marshVeteranSling: { body:'#687151',trim:'#514a35',helm:'kettle',weapon:'javelins',throwKind:'stone',tabard:'#77805a',size:0.85,gold:false,metal:'#8a9080' },
+  marshCrossbow: { body:'#687151',trim:'#514a35',helm:'cap',weapon:'crossbow',tabard:'#77805a',size:0.85,gold:false,metal:'#8a9080' },
   // Black Crown: separate procedural figures, blackened plate, charcoal cloth and muted brass insignia.
   crownShield: { body:'#35383c', trim:'#22242a', helm:'kettle', weapon:'sword', shield:'tower', cape:'#302f37', size:.80, metal:'#5c6168', plate:true, crownMark:true },
   crownPike: { body:'#44454a', trim:'#282730', helm:'sallet', weapon:'pike', cape:'#302f37', size:.84, metal:'#777b80', plate:true, crownMark:true },
@@ -211,7 +239,7 @@ const SPECS: Record<UnitKind, Spec> = {
   ashenOathKnight: { body:'#b0b5bc',trim:'#2d4466',helm:'crest',weapon:'halberd',cape:'#2d4466',size:.95,ashen:true,poleaxe:true,plate:true,gold:true,plume:'#c9ced6' },
   ironMarshal: { body: '#2a2c32', trim: '#b8902e', helm: 'crown', weapon: 'mace', shield: 'rect', cape: '#7a1414', gold: true, size: 1.08, metal: '#2a2c32', tabard: '#7a1e1a', plate: true },
 };
-for (const k of Object.keys(SPECS) as UnitKind[]) if (UNITS[k].ammo !== undefined) SPECS[k].throwKind = k==='axethrower'?'axe':k==='slinger'||k==='stoneSlinger'?'stone':'javelin';
+for (const k of Object.keys(SPECS) as UnitKind[]) if (UNITS[k].ammo !== undefined) SPECS[k].throwKind ??= k==='axethrower'?'axe':k==='slinger'||k==='stoneSlinger'?'stone':'javelin';
 /** 설정 · 타격 표시: whether a struck figure glows red for a moment. */
 
 // 장수: every hero is its own person, drawn on its kind's body with its own weapon, head and trappings
@@ -778,6 +806,12 @@ function build(s: Spec) {
     }
     case 'halberd': {
       const holder = gripWeapon ?? handR;
+      if (s.billhook) {
+        shaft(holder, 1.85);
+        const edge = new THREE.Shape(); edge.moveTo(-.045,0); edge.lineTo(-.055,.41); edge.quadraticCurveTo(.20,.50,.24,.28); edge.quadraticCurveTo(.13,.37,.09,.19); edge.lineTo(.16,.04); edge.closePath();
+        shape(holder,new THREE.ExtrudeGeometry(edge,{depth:.035,bevelEnabled:false}),blade,0,1.25,-.018);
+        shape(holder,new THREE.BoxGeometry(.08,.25,.075),blade,0,1.28); break;
+      }
       if (s.poleaxe) { // a knight's poleaxe: shorter, a broad axe blade, a hammer at the back, a short spike and steel langets
         shaft(holder, 1.6);
         shape(holder, new THREE.ConeGeometry(.045, .18, 4), blade, 0, 1.4);
@@ -1031,9 +1065,11 @@ function build(s: Spec) {
     }
     handL.rotation.y = -0.35;
   } else if (s.shield) {
+    const G = s.greatShield ? 1.3 : 1; // 거목 방패: the tower shield made half as big again
     const sh = s.shield === 'round' || s.shield === 'spiked' ? shape(handL, new THREE.CylinderGeometry(0.3, 0.3, 0.05, 10), s.trim, 0, 0, 0.1)
-      : shape(handL, new THREE.BoxGeometry(s.shield === 'tower' ? 0.44 : 0.34, s.shield === 'tower' ? 0.72 : 0.48, 0.05), s.trim, 0, s.shield === 'tower' ? 0.08 : 0, 0.1);
+      : shape(handL, new THREE.BoxGeometry(s.shield === 'tower' ? 0.44 * G : 0.34, s.shield === 'tower' ? 0.72 * G : 0.48, s.greatShield ? 0.09 : 0.05), s.greatShield ? '#6b5434' : s.trim, 0, s.shield === 'tower' ? 0.08 * G : 0, 0.1);
     if (s.shield === 'round' || s.shield === 'spiked') sh.rotation.x = Math.PI / 2;
+    if (s.greatShield) for (const x of [-0.1, 0.1]) shape(handL, new THREE.BoxGeometry(0.025, 0.72 * G, 0.02), '#4a3a24', x, 0.08 * G, 0.15); // the planks of the old tree
     handL.rotation.y = -0.35;
     const boss = s.shield === 'spiked' ? new THREE.ConeGeometry(0.08, 0.2, 6).rotateX(Math.PI / 2) : new THREE.SphereGeometry(0.07, 6, 4);
     if (!s.look?.face) shape(handL, boss, s.gold ? GOLD : STEEL, 0, 0, s.shield === 'spiked' ? 0.2 : 0.14);
@@ -1049,7 +1085,7 @@ function build(s: Spec) {
     }
     if (s.gold) {
       if (s.shield === 'tower' || s.shield === 'kite')
-        shape(handL, new THREE.BoxGeometry(s.shield === 'tower' ? 0.46 : 0.36, 0.05, 0.06), GOLD, 0, s.shield === 'tower' ? 0.42 : 0.24, 0.1);
+        shape(handL, new THREE.BoxGeometry(s.shield === 'tower' ? 0.46 * G : 0.36, 0.05, s.greatShield ? 0.1 : 0.06), GOLD, 0, s.shield === 'tower' ? 0.42 * G + 0.04 * (G - 1) : 0.24, 0.1);
       else shape(handL, new THREE.TorusGeometry(0.3, 0.03, 4, 12), GOLD, 0, 0, 0.1);
     }
   }
@@ -1185,6 +1221,8 @@ type HorseShape = {
 const HORSE: HorseShape = { body: 'oct', w: 0.52, h: 0.38, len: 0.8, leg: 0.22, legR: 0.075, neck: 0.22, tilt: 0.6, head: 1.1, round: false };
 /** 남방: a light, long-legged horse with a slim body and a high head. */
 const LIGHT_HORSE: HorseShape = { body: 'round', w: 0.42, h: 0.32, len: 0.82, leg: 0.3, legR: 0.055, neck: 0.28, tilt: 0.45, head: 0.95, round: true };
+/** 낙타: long legs, a long neck thrust forward, a small head. */
+const CAMEL: HorseShape = { body: 'round', w: 0.44, h: 0.36, len: 0.86, leg: 0.48, legR: 0.055, neck: 0.42, tilt: 0.95, head: 0.85, round: true };
 const top = (H: HorseShape) => H.leg + H.h - 0.04;
 const hips = (H: HorseShape): [number, number][] => {
   const x = H.w / 2 - H.legR - 0.03, z = H.len / 2 - H.legR - 0.08;
@@ -1226,6 +1264,10 @@ function buildHorse(s: Spec, H = HORSE) {
   shape(g, new THREE.BoxGeometry(0.06, H.neck * 0.9, 0.1), dark, 0, t - 0.02 + ny, fz + nx - 0.08).rotation.x = H.tilt; // mane
   const tail = shape(g, new THREE.BoxGeometry(0.08, 0.3, 0.1), dark, 0, cy, -H.len / 2 - 0.08);
   tail.rotation.x = -0.45;
+  if (s.camel) { // the hump behind the seat, a tuft of darker wool on it
+    const hu = shape(g, new THREE.SphereGeometry(0.25, 10, 8), coat, 0, t + 0.1, -0.3); hu.scale.set(0.95, 1.15, 1.2);
+    shape(g, new THREE.SphereGeometry(0.11, 6, 4), '#8a6a44', 0, t + 0.36, -0.3);
+  }
   if (s.barding) barrel(0.06, s.cape ?? s.trim, true);
   shape(g, new THREE.BoxGeometry(H.w + 0.04, 0.05, 0.4), s.cape ?? s.trim, 0, t + 0.01, -0.02, true); // saddle cloth
   if (s.gold) shape(g, new THREE.BoxGeometry(H.w + 0.06, 0.02, 0.42), GOLD, 0, t - 0.01, -0.02);
@@ -1295,8 +1337,8 @@ function foeSpec(kind: UnitKind, tier: number): Spec {
 const horses = new Map<UnitKind, ReturnType<typeof buildHorse>>();
 
 // ---------- moving ----------
-export type Move = 'chop' | 'sweep' | 'upper' | 'stab' | 'deepStab' | 'spearSweep' | 'lanceDrive' | 'lanceSweep' | 'heavySpin' | 'shoot' | 'shootBrace' | 'shootTwist' | 'hit' | 'guard' | 'dodge' | 'cheer' | 'block';
-const LENGTH: Record<Move, number> = { chop: 0.48, sweep: 0.46, upper: 0.44, stab: 0.42, deepStab: 0.5, spearSweep: 0.48, lanceDrive: 0.46, lanceSweep: 0.5, heavySpin: 0.62, shoot: 0.38, shootBrace: 0.44, shootTwist: 0.46, hit: 0.3, guard: 0.4, dodge: 0.34, cheer: 0.9, block: 0.9 };
+export type Move = 'chop' | 'sweep' | 'upper' | 'stab' | 'deepStab' | 'spearSweep' | 'lanceDrive' | 'braceThrust' | 'lanceSweep' | 'heavySpin' | 'shoot' | 'shootBrace' | 'shootTwist' | 'hit' | 'guard' | 'dodge' | 'cheer' | 'block';
+const LENGTH: Record<Move, number> = { chop: 0.48, sweep: 0.46, upper: 0.44, stab: 0.42, deepStab: 0.5, spearSweep: 0.48, lanceDrive: 0.46, braceThrust: 0.62, lanceSweep: 0.5, heavySpin: 0.62, shoot: 0.38, shootBrace: 0.44, shootTwist: 0.46, hit: 0.3, guard: 0.4, dodge: 0.34, cheer: 0.9, block: 0.9 };
 const SWINGS: Move[] = ['chop', 'sweep', 'upper'];
 const ease = (k: number) => k * k * (3 - 2 * k);
 const clamp01 = (k: number) => Math.min(1, Math.max(0, k));
@@ -1583,7 +1625,7 @@ export class Figure {
     this.root.add(this.body);
     if (this.spec.horse && !this.horse) {
       let h = horses.get(kind);
-      if (!h) { h = this.spec.hound ? buildHound(this.spec) : buildHorse(this.spec, this.spec.light ? LIGHT_HORSE : HORSE); horses.set(kind, h); }
+      if (!h) { h = this.spec.hound ? buildHound(this.spec) : buildHorse(this.spec, this.spec.camel ? CAMEL : this.spec.light ? LIGHT_HORSE : HORSE); horses.set(kind, h); }
       const horse = new THREE.Group();
       const add = (part: ReturnType<typeof bake>, into: THREE.Object3D) => {
         for (const [geo, mat] of [[part.solid, this.solid], [part.cloth, this.cloth]] as const) if (geo) { const m = new THREE.Mesh(geo, mat); m.castShadow = true; into.add(m); }
@@ -1702,6 +1744,14 @@ export class Figure {
     if (ranged && contact && (this.throwPart || this.spec.throwKind)) this.thrown = .42;
   }
   attack(contact = false, charging = false) { this.commitAttack(false, contact, charging); }
+  /** 저지: the set-spear thrust that stops a charge, a big two-handed drive with a lunge. */
+  brace() {
+    if (this.fell >= 0) return;
+    this.preparing = false;
+    this.play('braceThrust');
+    this.t = 0; // from the crouch: a short sink behind the shaft, then the drive
+    this.lunge = 0;
+  }
   shoot(contact = false) { this.commitAttack(true, contact); }
   get attackStyle(): Move | null { return this.move; }
   /** Took a blow: flash, get shoved back, and flinch or (with a shield) brace behind it. */
@@ -1737,9 +1787,39 @@ export class Figure {
     }
   }
   /** 부상: went into the fight hurt — a white bandage round the head (the forehead, under any helmet's brim). */
-  bandage() {
+  /** Bandage the wounded place; returns the cloth, so a picture can find where it sits. */
+  bandage(where: 'head' | 'body' | 'armL' | 'armR' | 'legL' | 'legR' = 'head'): THREE.Object3D | null {
     const mat = new THREE.MeshLambertMaterial({ color: '#f2efe6', flatShading: true });
     this.ownedMaterials.add(mat);
+    // an arm or a leg: wound round the limb itself, a little above its middle; a limb with no mesh of its own falls back to the head
+    const limb = where === 'armL' ? this.armL : where === 'armR' ? this.armR : where === 'legL' ? (this.legsAt[1] ?? this.legsAt[0])?.leg : where === 'legR' ? this.legsAt[0]?.leg : where === 'body' ? this.body : null;
+    let first: THREE.Object3D | null = null;
+    if (limb) {
+      this.root.updateMatrixWorld(true);
+      // the limb's own flesh only: its direct meshes, not the shield, weapon or (for the body) the arms and head hung on it
+      const box = new THREE.Box3();
+      for (const ch of limb.children) if ((ch as THREE.Mesh).isMesh && !(ch as THREE.Mesh).userData.weapon) box.expandByObject(ch);
+      if (!box.isEmpty()) {
+        const size = box.getSize(new THREE.Vector3()), c = box.getCenter(new THREE.Vector3());
+        const body = where === 'body';
+        const at = limb.worldToLocal(new THREE.Vector3(c.x, box.min.y + size.y * (body ? 0.45 : where.startsWith('arm') ? 0.55 : 0.6), c.z));
+        const wr = limb.getWorldScale(new THREE.Vector3()).x || 1;
+        // sized off the torso, so a sleeve holding a shield or a thin leg still gets a band that shows
+        const torso = new THREE.Box3();
+        for (const ch of this.body.children) if ((ch as THREE.Mesh).isMesh) torso.expandByObject(ch);
+        const tw = torso.isEmpty() ? Math.max(size.x, size.z) : Math.max(torso.getSize(new THREE.Vector3()).x, torso.getSize(new THREE.Vector3()).z);
+        // the body: wound round the outside of the torso itself (a band narrower than the torso sank out of sight inside a robe or mail)
+        const r = body ? Math.max(size.x, size.z) * 0.36 / wr : tw * 0.12 / wr;
+        for (const [dy, tilt] of [[0, 0.18], [r * (body ? 0.4 : 0.9), -0.12]] as const) { // two turns of cloth, crossed a little
+          const band = new THREE.Mesh(new THREE.TorusGeometry(r, r * (body ? 0.12 : 0.34), 5, 14).rotateX(Math.PI / 2), mat);
+          band.position.set(at.x, at.y + dy, at.z); band.rotation.z = tilt;
+          limb.add(band);
+          this.ownedGeometry.add(band.geometry);
+          first ??= band;
+        }
+        return first;
+      }
+    }
     if (this.head && this.headGeo) {
       this.headGeo.computeBoundingBox();
       const box = this.headGeo.boundingBox!, size = box.getSize(new THREE.Vector3()), mid = box.getCenter(new THREE.Vector3());
@@ -1749,11 +1829,13 @@ export class Figure {
       band.position.set(mid.x, box.min.y + size.y * 0.46, mid.z); band.rotation.set(0.12, 0, 0.2); // slanted, as a bandage is wound
       this.head.add(band);
       this.ownedGeometry.add(band.geometry);
+      return band;
     } else { // a figure built in parts: its head sits at 0.92 on the body, radius about 0.21
       const band = new THREE.Mesh(new THREE.TorusGeometry(0.215, 0.035, 5, 14).rotateX(Math.PI / 2), mat);
       band.position.set(0, this.head ? -0.02 : 0.9, 0); band.rotation.set(0.15, 0, 0.32);
       (this.head ?? this.body).add(band);
       this.ownedGeometry.add(band.geometry);
+      return band;
     }
   }
 
@@ -2087,6 +2169,19 @@ export class Figure {
           if (this.legsAt[1]) this.legsAt[1].leg.rotation.x += 0.18 * wind;
           if (head) head.rotation.x += 0.16 * strike;
           squash();
+          break;
+        case 'braceThrust': // 저지: sink low behind the planted shaft, both hands on it, then drive it up into the oncoming chest
+          armL.rotation.x = restL - 1.15 * wind - 0.55 * strike - 0.2 * follow;
+          armL.position.z += 0.06 * wind + 0.12 * strike;
+          armR.rotation.x = 1.15 * wind - 1.05 * strike - 0.2 * follow;
+          armR.position.z += -0.1 * wind + 0.24 * strike - 0.04 * follow;
+          body.position.y -= 0.22 * wind + 0.06 * strike;
+          body.position.z += 0.5 * strike + 0.12 * follow - 0.18 * wind;
+          body.rotation.x += 0.12 * strike - 0.24 * wind - 0.04 * follow;
+          if (this.legsAt[0]) this.legsAt[0].leg.rotation.x -= 0.4 * wind + 0.25 * strike;
+          if (this.legsAt[1]) this.legsAt[1].leg.rotation.x += 0.32 * wind + 0.12 * strike;
+          if (head) head.rotation.x += 0.2 * strike - 0.1 * wind;
+          sy *= 1 - 0.06 * wind + 0.03 * strike; sxz *= 1 + 0.03 * wind;
           break;
         case 'spearSweep': // turn the hips first, then sweep the shaft across the front
           armR.rotation.x = 0.75 * wind + 0.35 * strike - 0.1 * follow;
@@ -2635,6 +2730,10 @@ export class Figure {
       arm = -2.6 * wind - 1.0 * strike - 0.2 * follow;
       tilt = 1.25;
       if (k > 0.5 && this.thrown <= 0) this.thrown = 0.7;
+    } else if (this.move === 'braceThrust') {
+      // the point starts low by the ground, butt braced, then rises level-to-up as it is driven home
+      arm += 0.55 * wind - 0.6 * strike - 0.1 * follow;
+      tilt += 0.15 * wind + 0.95 * strike + 0.5 * follow;
     } else if (this.move === 'stab' || this.move === 'deepStab' || this.move === 'lanceDrive') {
       // a thrust: draw the weapon back, then drive it level through the shoulder and torso
       arm += (this.move === 'lanceDrive' ? 0.28 : 0.35) * wind - 0.55 * strike - 0.08 * follow;
@@ -2648,4 +2747,5 @@ export class Figure {
     w.visible = this.thrown <= 0;
   }
 }
+
 
