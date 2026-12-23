@@ -22,6 +22,8 @@ export type EquipmentStats = {
 /** Who may wear a piece: none for anyone. */
 export type EquipmentFit = 'melee' | 'ranged' | 'shield' | 'spear' | 'xbow' | 'mounted' | 'thrown';
 export const EQUIPMENT_FIT_NAME: Record<EquipmentFit, string> = { melee: '근접', ranged: '원거리', shield: '방패병', spear: '창병', xbow: '석궁병', mounted: '기병', thrown: '투척병' };
+/** 외날 대도끼's sweep: at most this many beside the target, each for this share of the blow (a 휩쓸기 wave sweeps 3 at 60%). */
+export const EQUIP_CLEAVE = { max: 2, dmg: 0.35 };
 export interface EquipmentDef { name: string; tier: EquipmentTier; price: number; note: string; stats: EquipmentStats; fit?: EquipmentFit }
 export const EQUIPMENT = {
  // 1 일반
@@ -39,9 +41,9 @@ export const EQUIPMENT = {
  warBoots:{name:'전투용 장화',tier:2,price:62,note:'이동 속도 +0.18',stats:{speedFlat:.18}},
  duelistWraps:{name:'결투가의 손목띠',tier:2,price:66,note:'공격 간격 -0.08초, 회피 +3%',stats:{cooldownFlat:.08,eva:3}},
  bloodOath:{name:'피의 맹세',tier:2,price:70,note:'공격력 +2, 최대 체력 -8',stats:{dmgFlat:2,hpFlat:-8}},
- temperedBlade:{name:'담금질한 칼날',tier:2,price:60,fit:'melee',note:'공격력 +1.5',stats:{dmgFlat:1.5}},
+ temperedBlade:{name:'담금질한 칼날',tier:2,price:60,fit:'melee',note:'공격력 +2.5',stats:{dmgFlat:2.5}},
  steelPoint:{name:'강철 관통촉',tier:2,price:65,fit:'ranged',note:'방어력 관통 +12%',stats:{pierce:.12}},
- fireHead:{name:'기름 먹인 불화살촉',tier:2,price:68,fit:'ranged',note:'쏜 화살이 15% 확률로 적에게 불을 붙인다',stats:{fx:{fire:.15}}},
+ fireHead:{name:'기름 먹인 불화살촉',tier:2,price:68,fit:'ranged',note:'쏜 화살이 8% 확률로 적에게 불을 붙인다',stats:{fx:{fire:.08}}},
  crankHandle:{name:'정밀 장전 손잡이',tier:2,price:64,fit:'xbow',note:'공격 간격 -0.10초',stats:{cooldownFlat:.10}},
  reinforcedBuckler:{name:'보강 버클러',tier:2,price:68,fit:'shield',note:'방어력 +2',stats:{def:2}},
  spikedShield:{name:'징 박은 방패',tier:2,price:70,fit:'shield',note:'근접 공격을 받으면 그 피해의 25%를 공격한 적에게 돌려준다',stats:{fx:{thorns:.25}}},
@@ -52,7 +54,7 @@ export const EQUIPMENT = {
  guardianMedal:{name:'수호자의 훈장',tier:3,price:118,note:'방어력 +2, 최대 체력 +10',stats:{def:2,hpFlat:10}},
  executionerEdge:{name:'처형인의 날',tier:3,price:100,fit:'melee',note:'공격력 +18%',stats:{dmg:.18}},
  duelistSabre:{name:'명인의 결투검',tier:3,price:105,fit:'melee',note:'공격력 +1.5, 공격 간격 -0.08초',stats:{dmgFlat:1.5,cooldownFlat:.08}},
- cleaveAxe:{name:'외날 대도끼',tier:3,price:110,fit:'melee',note:'근접 공격이 옆에 붙은 적까지 휩쓴다',stats:{fx:{cleave:true}}},
+ cleaveAxe:{name:'외날 대도끼',tier:3,price:110,fit:'melee',note:'근접 공격이 옆에 붙은 적 둘까지 휩쓴다 (피해 35%)',stats:{fx:{cleave:true}}},
  armorPiercer:{name:'갑옷 파쇄촉',tier:3,price:122,fit:'ranged',note:'방어력 관통 +18%',stats:{pierce:.18}},
  longString:{name:'장궁 시위',tier:3,price:112,fit:'ranged',note:'사거리 +1',stats:{fx:{range:1}}},
  piercingBolt:{name:'꿰뚫는 볼트',tier:3,price:108,fit:'xbow',note:'볼트가 맞은 적 뒤의 적 하나를 더 꿰뚫는다 (피해 70%)',stats:{fx:{bolt:.7}}},

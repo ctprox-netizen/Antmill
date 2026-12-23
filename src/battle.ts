@@ -9,7 +9,7 @@ import { makeContinentalBattlefield, linked, propAt, steps, walk, type Island, t
 import { heroPower, meritOf, availablePrisoners, type Army, type BattleResult } from './army.ts';
 import { HERO_DEFS, HERO_FX, fx, heroBody, heroDef, type HeroBody, type HeroDef, type HeroKey } from './heroes.ts';
 import { hostStage, realmOf, routeStage } from './route.ts';
-import { EQUIPMENT, gearFx, type EquipmentId, type EquipmentStats } from './equipment.ts';
+import { EQUIPMENT, EQUIP_CLEAVE, gearFx, type EquipmentId, type EquipmentStats } from './equipment.ts';
 
 export interface Hut { x: number; z: number; tile: Tile; hp: number; max: number }
 
@@ -105,7 +105,7 @@ export interface Unit {
   ghost?: number; // seconds of slipping past trees, to get unstuck
   ammo?: number; // throwers: throws left
   equipment?: EquipmentId; // identity for the battle HUD; effects remain personal
-  gearDef?: number; gearSpeed?: number; gearCooldown?: number; gearPierce?: number; gearShield?: number; gearEva?: number; gearHpFlat?: number; gearDmgFlat?: number; gearSpeedFlat?: number; gearCooldownFlat?: number;
+  gearCleave?: boolean; gearDef?: number; gearSpeed?: number; gearCooldown?: number; gearPierce?: number; gearShield?: number; gearEva?: number; gearHpFlat?: number; gearDmgFlat?: number; gearSpeedFlat?: number; gearCooldownFlat?: number;
   run?: number; // mounted: actual uninterrupted forward movement; foot chargers retain the old counter
   runHeading?: number; runAt?: number; // most recent actual movement direction and tick
   runIntent?: number; runDetour?: boolean; runTryAt?: number; runStall?: number; // local detours and blocked movement grace
@@ -1334,7 +1334,7 @@ function addUnit(b: Battle, side: Unit['side'], kind: UnitKind, tile: Tile, hero
     ammo: st.ammo, arrows: st.quiver, equipment, gearDef: gear?.def, gearSpeed: gear?.speed, gearCooldown: gear?.cooldown, gearPierce: gear?.pierce, gearShield: gear?.shield, gearEva: gear?.eva, gearHpFlat: gear?.hpFlat, gearDmgFlat: gear?.dmgFlat, gearSpeedFlat: gear?.speedFlat, gearCooldownFlat: gear?.cooldownFlat,
   };
   const fx = gearFx(equipment); // a piece that does something, not just more of a number
-  if (fx.cleave) u.cleave = true;
+  if (fx.cleave) { u.cleave = true; u.gearCleave = true; } // 외날 대도끼: a lighter sweep than a 휩쓸기 wave's
   if (fx.ammo && u.ammo !== undefined) u.ammo += fx.ammo;
   b.units.push(u);
   return u;
@@ -3757,8 +3757,8 @@ function strike(b: Battle, u: Unit, o: Unit) {
     if (!shoot && st.stunHit && alive(o) && !o.gen) o.stun = Math.max(o.stun, st.stunHit * (o.hero ? 0.5 : 1)); // 철퇴: the blow staggers
     if (!shoot && st.skirt && (u.side === 'enemy' || u.prisoner) && b.rand() < 0.4) { u.backUntil = b.t + FOE_KIT.skirtTime; u.backFrom = { x: o.x, z: o.z }; } // 치고 빠지기
     if (u.cleave && !shoot) { // 휩쓸기: the swing carries on into whoever is packed beside the target, in front of the swinger
-      const hit = b.units.filter((x) => x !== o && alive(x) && x.side === o.side && d2(x, o) <= TACTICS.cleaveReach && Math.cos(Math.atan2(x.x - u.x, x.z - u.z) - u.facing) > 0.2).slice(0, TACTICS.cleaveMax);
-      if (hit.length) { b.events.push({ type: 'counter', id: u.id, word: '휩쓸기!' }); for (const x of hit) hurt(b, x, dmg * TACTICS.cleaveDmg, u, false); }
+      const hit = b.units.filter((x) => x !== o && alive(x) && x.side === o.side && d2(x, o) <= TACTICS.cleaveReach && Math.cos(Math.atan2(x.x - u.x, x.z - u.z) - u.facing) > 0.2).slice(0, u.gearCleave ? EQUIP_CLEAVE.max : TACTICS.cleaveMax);
+      if (hit.length) { b.events.push({ type: 'counter', id: u.id, word: '휩쓸기!' }); for (const x of hit) hurt(b, x, dmg * (u.gearCleave ? EQUIP_CLEAVE.dmg : TACTICS.cleaveDmg), u, false); }
     }
     if (shoot && st.ammo !== undefined && alive(o) && !o.gen) o.stun = Math.max(o.stun, (st.throwStun ?? BATTLE.throwStun) * (u.star ? 2 : 1) * (gearFx(u.equipment).throwStun ?? 1)); // 미늘 투창촉
     if (!shoot && alive(o) && !o.gen && UNITS[o.kind].mounted && gearFx(u.equipment).horseStun) o.stun = Math.max(o.stun, gearFx(u.equipment).horseStun!); // 갈고리 창

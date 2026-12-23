@@ -22,7 +22,7 @@ import {
 import { RELIC_ART } from './relicArt.ts';
 import { STORIES, gainText, storyKey, storyPending, storyPrizeChips, type Pending, sceneOf, storyBlock, storyChoose, storyEchoes, storyPrize, storyToFight, type Gain, type StoryLast } from './roadStory.ts';
 import { COMMON_HEROES, HERO_DEFS, MERIT, heroDef, heroLook, lookColor, type HeroDef } from './heroes.ts';
-import { EQUIPMENT, EQUIPMENT_LIST, EQUIPMENT_ON_SALE, EQUIPMENT_TIER_NAME, EQUIPMENT_FIT_NAME, gearFit, sellPrice, equipmentTierForRow, type EquipmentStats, type EquipmentId } from './equipment.ts';
+import { EQUIPMENT, EQUIP_CLEAVE, EQUIPMENT_LIST, EQUIPMENT_ON_SALE, EQUIPMENT_TIER_NAME, EQUIPMENT_FIT_NAME, gearFit, sellPrice, equipmentTierForRow, type EquipmentStats, type EquipmentId } from './equipment.ts';
 import { ICONS, PRIZE_ART, icon, iconAt, type IconName } from './icons.ts';
 import { rng } from './hex.ts';
 import { skillsOf, skillValue, SKILL_INFO, SKILL_LIST, SKILL_RANGE, type SkillKey } from './skills.ts';
@@ -913,7 +913,7 @@ const equipEffects = (s: EquipmentStats) => [
   ...(s.fx?.antiHorse ? [`기병에게 피해 +${Math.round(s.fx.antiHorse * 100)}%`] : []),
   ...(s.fx?.horseStun ? [`맞은 기병 ${s.fx.horseStun}초 기절`] : []),
   ...(s.fx?.thorns ? [`받은 근접 피해 ${Math.round(s.fx.thorns * 100)}% 되돌림`] : []),
-  ...(s.fx?.cleave ? ['옆의 적까지 휩쓸기'] : []),
+  ...(s.fx?.cleave ? [`옆의 적 ${EQUIP_CLEAVE.max}명까지 휩쓸기 (피해 ${Math.round(EQUIP_CLEAVE.dmg * 100)}%)`] : []),
   ...(s.fx?.charge ? [`돌격 피해 +${Math.round(s.fx.charge * 100)}%`] : []),
   ...(s.fx?.ammo ? [`투척 +${s.fx.ammo}자루`] : []),
   ...(s.fx?.throwStun ? [`투척 비틀거림 ×${s.fx.throwStun}`] : []),
