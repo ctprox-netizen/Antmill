@@ -144,6 +144,7 @@ export function makeRoute(seed: number, chapter: number, selectedRealm?: Realm, 
   // What each place is: a rest village at fixed steps; elsewhere fights, elites and villages, never two villages
   // or two elites in a row on any path.
   // one place of the middle is sure to be a shop: a village or a peddler, whichever does not follow its like
+  const stockVillage = (p: Place, r: number) => { p.stock = ROUTE.villageStock; const pool = EQUIPMENT_ON_SALE.filter((id) => EQUIPMENT[id].tier <= equipmentTierForRow(r)); p.equipmentWares = []; while (p.equipmentWares.length < Math.min(ROUTE.villageWares, pool.length)) { const id = pool[Math.floor(rand() * pool.length)]; if (!p.equipmentWares.includes(id)) p.equipmentWares.push(id); } };
   let shopAt = -1, shopType: PlaceType = 'village';
   for (let r = 0; r < steps; r++) {
   if (r === ROUTE.shopRow) {
@@ -164,7 +165,8 @@ export function makeRoute(seed: number, chapter: number, selectedRealm?: Realm, 
     // an elite anywhere from its step on; below, any place whose every way on is an elite gets one turned back into a fight
     const canElite = r >= ROUTE.eliteFrom;
     let type: PlaceType = 'battle';
-    if (ROUTE.restRows.includes(r)) type = 'village';
+    if (r === ROUTE.campRow) type = 'camp';
+    else if (ROUTE.restRows.includes(r)) type = 'village';
     else if (r === ROUTE.shopRow && i === shopAt) type = shopType; // a peddler's wares are set below
     else if (r === G) type = 'goal';
     else if (r > 0) {
@@ -177,10 +179,11 @@ export function makeRoute(seed: number, chapter: number, selectedRealm?: Realm, 
       type = roll < eliteWeight ? 'elite' : roll < villageEnd ? 'village'
         : roll < campEnd ? 'camp' : roll < eventEnd ? 'event' : 'battle';
       if (type !== 'battle' && before.includes(type)) type = 'battle';
-      if (type === 'village' && ROUTE.restRows.some((v) => Math.abs(v - r) === 1)) type = 'battle';
+      if (type === 'village' && ROUTE.restRows.some((v) => v !== ROUTE.campRow && Math.abs(v - r) === 1)) type = 'battle';
+      if (type === 'camp' && Math.abs(ROUTE.campRow - r) === 1) type = 'battle'; // no camp right before the sure one
     }
     p.type = type;
-    if (type === 'village') { p.origin = peoples[Math.floor(rand() * peoples.length)]; p.stock = ROUTE.villageStock; const pool = EQUIPMENT_ON_SALE.filter((id) => EQUIPMENT[id].tier <= equipmentTierForRow(r)); p.equipmentWares = []; while (p.equipmentWares.length < Math.min(ROUTE.villageWares, pool.length)) { const id = pool[Math.floor(rand() * pool.length)]; if (!p.equipmentWares.includes(id)) p.equipmentWares.push(id); } }
+    if (type === 'village') { p.origin = peoples[Math.floor(rand() * peoples.length)]; stockVillage(p, r); }
     else if (type === 'camp') p.stock = 1;
     else if (type === 'event') { p.stock = 1; p.event = r === ROUTE.shopRow && i === shopAt ? 'merchant' : EVENT_LIST[Math.floor(rand() * EVENT_LIST.length)]; }
     // the very first battle is always the familiar coast; after that any field
@@ -205,7 +208,12 @@ export function makeRoute(seed: number, chapter: number, selectedRealm?: Realm, 
   const counts = new Map(peoples.map(o => [o, villages.filter(p => p.origin === o).length]));
   for (const o of peoples) if (!counts.get(o)) {
     const extra = villages.find(p => (counts.get(p.origin!) ?? 0) > 1);
-    if (extra) { counts.set(extra.origin!, counts.get(extra.origin!)! - 1); extra.origin = o; counts.set(o, 1); }
+    if (extra) { counts.set(extra.origin!, counts.get(extra.origin!)! - 1); extra.origin = o; counts.set(o, 1); continue; }
+    // too few villages for every people (the step before the general is a camp now): a plain fight becomes one, away from the others
+    const villageNear = (r: number, i: number) => rows[r - 1]?.some((q, j) => q.next.includes(i) && q.type === 'village') || rows[r][i].next.some((j) => rows[r + 1]?.[j]?.type === 'village');
+    const can = rows.flatMap((row, r) => row.map((q, i) => ({ q, r, i }))).filter(({ q, r, i }) => r > 0 && r < ROUTE.campRow && q.type === 'battle' && !q.mode && !ROUTE.restRows.some((v) => Math.abs(v - r) <= 1) && !villageNear(r, i));
+    const pick = can[Math.floor(rand() * can.length)];
+    if (pick) { const q = pick.q; q.type = 'village'; q.origin = o; q.field = null; stockVillage(q, pick.r); counts.set(o, 1); }
   }
   // A single campaign-wide draw, independent of realm, chapter and the ordinary map RNG.
   if (chapter === 2 || chapter === 3) {

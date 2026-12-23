@@ -24,7 +24,9 @@ test('every place can be reached and leads on to the general', () => {
     assert.ok(r.rows[0].length >= 2, `seed ${seed} starts with one choice`);
     r.rows.forEach((row, i) => {
       if (i === 0) assert.ok(row.every((p) => p.type === 'battle' && p.field === 'coast'));
-      if (ROUTE.restRows.includes(i)) assert.ok(row.every((p) => p.type === 'village'));
+      if (i === ROUTE.campRow) assert.ok(row.every((p) => p.type === 'camp'), 'the step before the general is a camp');
+      else if (ROUTE.restRows.includes(i)) assert.ok(row.every((p) => p.type === 'village'));
+      if (i === ROUTE.campRow - 1) assert.ok(row.every((p) => p.type !== 'camp'), 'no camp right before the sure one');
       if (i === GOAL.row) assert.ok(row.every((p) => p.type === 'goal'));
       if (i === r.rows.length - 1) assert.deepEqual(row.map((p) => p.type), ['boss']);
       if (i < ROUTE.eliteFrom) assert.ok(row.every((p) => p.type !== 'elite'));
@@ -120,7 +122,8 @@ test('the opening fight already asks for a real line, and enemy numbers climb st
   assert.deepEqual(WAVES.base, [2, 3, 3]);
   assert.deepEqual(wavesFor(1), [2, 3, 3]);
   assert.deepEqual(wavesFor(7).map((n) => Math.round(n * 10) / 10), [5.6, 6.6, 6.6]);
-  assert.deepEqual(ROUTE.restRows, [3, 10], 'first guaranteed village is the fourth route step, the last just before the general');
+  assert.deepEqual(ROUTE.restRows, [3, 10], 'first guaranteed village is the fourth route step, a camp just before the general');
+  assert.equal(ROUTE.campRow, 10);
 });
 
 test('the sixth step always holds one shop: a village or a peddler', () => {

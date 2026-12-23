@@ -1,5 +1,6 @@
 // One island battle to the last man, simulated without any drawing. Every unit moves and fights on its own;
 // tiles only decide where you can walk (cliffs need a ramp) and how high you stand.
+import { hasSkill } from './skills.ts';
 import { type WoundId, CROSSBOW_SHOTS, CLASH, MACE_KINDS, inlandRealm, FOE_TREES, TACTICS, foeGrowth, growthStep, pressAt, JARL, BOSS_KITS, BOSS_OWN, bossKit, FOE_KIT, FLANK, PATH, fieldMix, RAID, REALMS, MASS, BATTLE, COUNTERS, CAMPAIGN, CAPTAIN, ELITES, FIELDS, FOES, FORM, GENERAL, GOAL, HUTS, MODE, MODES,  PRISONER, CONTRACT, type BattleMode, type Formation, type GoalKind, MASTERY, MELEE, PERKS, ROUTE, UNITS, WAVES, DIRECT_FIRE, foeTier, foeTiers, foeTierOf, stageMight, treeTier, foeLine, foeAt, foePower, wavesFor, type EliteKind, type Field, type Perk, type Realm, type RelicId, type UnitKind, type UnitStats, RELIC_DROP, PROMOTIONS, type TraitMods } from './data.ts';
 import { soldierMods } from './traits.ts';
 import { COMMAND, DOCTRINE_LABEL, assignCommandRoles, chooseDoctrine, threatProfile, type CommandRole, type Doctrine, type Threat } from './enemyDoctrine.ts';
@@ -34,6 +35,7 @@ export interface Unit {
   wave?: number; // the dead: which wave it rose with
   marked?: boolean; // 주술사 사냥: one of the shamans to hunt
   atWork?: number; // last time it stood hitting a building (shrine, hut)
+  rushWith?: { foe: Unit; until: number }; // 근위 돌진: running in after its boss's charge, at the boss's mark
   calledAt?: number; // 기수 사냥: when it last called the field down on its attacker
   raisedBy?: number; // the shaman that called it back up: it falls again when that shaman does
   hushUntil?: number; // a shaman struck lately cannot raise till then
@@ -1604,10 +1606,10 @@ function aura(b: Battle, u: Unit, p: Perk, r: number) {
 /** A commanding skill grows with the soldiers of its kind on the field: +10% a head, at most +60%. */
 const perHead = (b: Battle, side: Unit['side'], kind: (k: UnitKind) => boolean, each = 0.1) =>
   Math.min(0.6, each * b.units.filter((x) => !x.hero && alive(x) && x.side === side && kind(x.kind)).length);
-const SHIELDED = (k: UnitKind) => UNITS[k].shield !== undefined;
-const SPEARS = (k: UnitKind) => !!UNITS[k].antiCharge;
+const SHIELDED = (k: UnitKind) => hasSkill(k, 'shield');
+const SPEARS = (k: UnitKind) => hasSkill(k, 'antiCharge');
 
-const XBOWS = new Set<UnitKind>(['crossbow', 'arbalest', 'repeater', 'paviseGuard', 'heroXbow', 'marshCrossbow']);
+const XBOWS = { has: (k: UnitKind) => hasSkill(k, 'xbow') }; // 「쇠뇌」 ability
 const rangeOf = (u: Unit) => UNITS[u.kind].range + (u.relicRange ?? 0) + (gearFx(u.equipment).range ?? 0) + (has(u, 'longHaft') ? 0.4 : 0) + (has(u, 'farShot') ? 1.5 : 0) + (u.farBonus ?? 0) + (u.hk === 'rowena' ? pv(u, HF.rowena.range) : 0) + (u.hb?.range ?? 0);
 const foesNear = (b: Battle, u: Unit, r: number) => b.units.filter((o) => alive(o) && o.side !== u.side && o.rising <= 0 && d2(u, o) <= r);
 
@@ -1980,7 +1982,7 @@ function relicPace(b: Battle, u: Unit) {
 const burnFor = (b: Battle) => (rel(b, 'pitch') ? 5 : 3);
 
 /** 명령 예약: an order kept for later. The same plan object is shared by everyone it was given to, so they take it up together. */
-export type Plan = { kind: 'move' | 'amove' | 'patrol' | 'attack' | 'line'; at?: { x: number; z: number }; foe?: Unit; a?: { x: number; z: number }; c?: { x: number; z: number }; pace?: boolean; readyAt?: number };
+export type Plan = { kind: 'move' | 'amove' | 'patrol' | 'attack' | 'line' | 'hold' | 'stop'; at?: { x: number; z: number }; foe?: Unit; a?: { x: number; z: number }; c?: { x: number; z: number }; pace?: boolean; readyAt?: number };
 /** Shift + an order: put it after whatever they are doing (and whatever they already have waiting). */
 export function queueOrder(b: Battle, ids: number[], plan: Plan) {
   for (const u of b.units) if (ids.includes(u.id) && alive(u) && u.side === 'ally') (u.queue ??= []).push(plan);
@@ -2004,6 +2006,8 @@ function runQueues(b: Battle) {
     const ids = us.map((u) => u.id);
     if (p.pace) matchPace(b, ids, true);
     if (p.kind === 'attack') { if (p.foe && alive(p.foe)) attack(b, ids, p.foe); }
+    else if (p.kind === 'hold') holdGround(b, ids, true); // Shift+H: 위치 사수 once there
+    else if (p.kind === 'stop') stop(b, ids); // Shift+S
     else if (p.kind === 'line') lineOrder(b, ids, p.a!, p.c!);
     else order(b, ids, p.at!, false, p.kind !== 'move', p.kind === 'patrol');
   }
@@ -2231,6 +2235,12 @@ function act(b: Battle, u: Unit, dt: number) {
   if (u.lane && laneRide(b, u, dt)) return; // 횡대 돌격
   if (u.sqOf !== undefined && squareMarch(b, u, dt)) return; // 장창 방진
   if (u.gen && general(b, u, dt)) return;
+  if (u.rushWith) { // 근위 돌진: after the boss, at its mark, quicker than a walk; once there it fights as ever
+    const r = u.rushWith;
+    if (b.t > r.until || !alive(r.foe) || u.stun > 0) u.rushWith = undefined;
+    else if (d2(u, r.foe) > reach(u, r.foe)) { u.foe = r.foe; moveTo(b, u, r.foe, dt * GENERAL.escortPace); return; }
+    else { u.foe = r.foe; u.rushWith = undefined; }
+  }
   if (u.band !== undefined && bandMarch(b, u, dt)) return; // 북방: still in its square
   if (u.kind === 'shaman') callUp(b, u);
   // Garrison response: only a detachment may leave the flag under ranged
@@ -2253,6 +2263,7 @@ function act(b: Battle, u: Unit, dt: number) {
       u.hut = near && d2(u, near) + 0.5 < living ? b.huts.indexOf(near) : undefined;
     }
     const h = u.hut !== undefined ? b.huts[u.hut] : undefined;
+    if (h && h.hp > 0) turnOnCloseFoe(b, u); // a living man within its reach: it leaves the hut for him
     if (h && h.hp > 0 && !(u.foe && alive(u.foe) && d2(u, u.foe) <= GOAL.shrineGuard)) {
       if (u.think <= 0) u.think = 0.4;
       if (d2(u, h) > GOAL.shrineReach) { u.foe = null; return moveTo(b, u, h, dt); }
@@ -2270,6 +2281,7 @@ function act(b: Battle, u: Unit, dt: number) {
   }
   // 거점 사수: the dead go for the chapel, turning only on the living that stand close
   if (b.shrine && u.side === 'enemy' && !u.gen && u.kind !== 'shaman' && u.think <= 0) { u.think = 0.3; look(b, u); }
+  if (b.shrine && u.side === 'enemy' && !u.gen && u.kind !== 'shaman') turnOnCloseFoe(b, u);
   if (b.shrine && u.side === 'enemy' && !u.gen && u.kind !== 'shaman' && !(u.foe && alive(u.foe) && d2(u, u.foe) <= GOAL.shrineGuard)) {
     const sh = b.shrine, reach = shrineReachOf(u);
     if (d2(u, sh) > reach) { u.foe = null; return moveTo(b, u, sh, dt); }
@@ -2916,6 +2928,18 @@ function fortResponse(b: Battle, u: Unit, dt: number): boolean {
 function withdrawing(o: Unit, enemy: Unit) {
   return !!(o.march && !o.amove && o.post &&
     (o.post.x - o.x) * (o.x - enemy.x) + (o.post.z - o.z) * (o.z - enemy.z) > 0);
+}
+/** At a building (a hut, the chapel): the nearest of the other side within its striking reach becomes its foe, so a man
+ *  who comes up beside it is fought, not walked past while it goes on hitting the wall. */
+function turnOnCloseFoe(b: Battle, u: Unit) {
+  if (u.foe && alive(u.foe) && d2(u, u.foe) <= GOAL.shrineGuard) return;
+  let best: Unit | null = null, bd = Infinity;
+  for (const o of b.units) {
+    if (!alive(o) || o.side === u.side || o.rising > 0) continue;
+    const d = d2(u, o);
+    if (d < bd && d <= Math.max(GOAL.shrineGuard, reach(u, o))) { best = o; bd = d; }
+  }
+  if (best) u.foe = best;
 }
 function look(b: Battle, u: Unit) {
   // Pursuit is measured from the enemy's current position, not its spawn or first attack point.
@@ -3964,6 +3988,10 @@ function general(b: Battle, u: Unit, dt: number): boolean {
       g.chargeAt = b.t + (J ? K.rushEvery : G.chargeEvery);
       u.facing = Math.atan2(mark.x - u.x, mark.z - u.z);
       genEvent(b, u, 'charge');
+      // 근위 돌진: its close guard runs in with it, so the charge breaks a hole in the line and is not a lone man to be swarmed
+      const guard = b.units.filter((x) => x !== u && alive(x) && x.side === u.side && !x.gen && x.rising <= 0 && !UNITS[x.kind].ranged && d2(x, u) <= GENERAL.escortReach)
+        .sort((p, q) => d2(p, u) - d2(q, u)).slice(0, GENERAL.escort);
+      for (const x of guard) { x.rushWith = { foe: mark, until: b.t + G.chargeTime + 1.5 }; x.foe = mark; }
       return true;
     }
   }

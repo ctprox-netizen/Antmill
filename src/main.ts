@@ -27,7 +27,7 @@ import { ICONS, PRIZE_ART, icon, iconAt, type IconName } from './icons.ts';
 import { rng } from './hex.ts';
 import { skillsOf, skillValue, SKILL_INFO, SKILL_LIST, SKILL_RANGE, type SkillKey } from './skills.ts';
 import { soldierMods, shownTraits } from './traits.ts';
-import { TRAIT, TRAITS, WOUNDS, type TraitId, type WoundId } from './data.ts';
+import { TRAIT, TRAITS, WOUNDS, type TraitId, type WoundId, type RelicFit } from './data.ts';
 import { routePeoples, choices, commit, finished, go, unchoose, developerJump, drawRealm, hostStage, isCombatPlace, realmOf, routeStage, type Place, type HireSlot } from './route.ts';
 import { rollTactics, attack, terrainAt, callPrisoners, forceWin, selfSteered, clearQueue, queueOrder, lineOrder, goalState, modeState, cartProgress, escortWaveAt, holdGround, matchPace, stop, hostFor, hasSwordSwap, type Host, order, readyStats, result, setFormation, startBattle, startSkirmish, step, type Battle, type Unit } from './battle.ts';
 /** The title skirmish: how much more the dead host is worth than the band, for about even odds (found by simulation). */
@@ -189,7 +189,7 @@ function show(id: (typeof SCREENS)[number]) {
   if (overChart && !chartUp) { $('map').hidden = false; closePop(); drawMap(); }
   $('relic-tip').hidden = true;
   // the island's ribbon shows as the fight begins, then fades away like the chapter's on the chart
-  if (fresh) { const isle = $('isle'); isle.classList.remove('announce'); requestAnimationFrame(() => requestAnimationFrame(() => isle.classList.add('announce'))); } // after the field's first heavy frames, so none of it is lost to them
+  if (fresh) { const isle = $('isle'); isle.onanimationend = (e) => { if (e.target === isle && /isle-ribbon/.test(e.animationName)) isle.classList.remove('announce'); }; isle.classList.remove('announce'); /* told once: a boss bar coming or going (another animation) must not play it again */ requestAnimationFrame(() => requestAnimationFrame(() => isle.classList.add('announce'))); } // after the field's first heavy frames, so none of it is lost to them
   if (id !== 'title' && id !== 'settings' && id !== 'notes' && id !== 'share' && id !== 'test' && id !== 'codex' && id !== 'run-history' && !(id === 'tree' && treeFromTitle)) demo = false;
   if (id !== 'title' && id !== 'settings' && id !== 'notes' && id !== 'share' && id !== 'codex' && id !== 'run-history' && id !== 'tree') view.setShift(0);
   const menuScreen = id === 'title' || id === 'settings' || id === 'notes' || id === 'share' || id === 'test' || id === 'codex' || id === 'run-history' || (id === 'tree' && treeFromTitle && !treeBack) || testing || tutorial || !!practiceStage;
@@ -929,6 +929,8 @@ const equipEffects = (s: EquipmentStats) => [
 /** Standing in a village (where spare gear can be sold). */
 const atVillage = () => army.route.rows[army.route.row]?.[army.route.col]?.type === 'village';
 /** A piece's lines: who it is made for first, then what it does. */
+/** 도감: who a relic is for, by the ability it works through (melee/ranged/forest are left to the note) */
+const RELIC_FIT_TAG: Partial<Record<NonNullable<RelicFit>, string>> = { shield: '「방패」 병사용', spear: '「돌격 저지」 병사용', xbow: '「쇠뇌」 병사용', mounted: '「기마」 병사용', charge: '「돌격」 병사용', thrown: '「투척」 병사용', hero: '장수용' };
 const gearLines = (id: EquipmentId) => { const f = gearFit(id); return [...(f ? [`${EQUIPMENT_FIT_NAME[f]} 전용`] : []), ...equipEffects(EQUIPMENT[id].stats)]; };
 let codexTab: 'units' | 'foes' | 'heroes' | 'relics' | 'equipment' | 'skills' | 'traits' = 'units';
 let crownCodex = false;
@@ -1088,7 +1090,7 @@ function renderCodex() {
           const n = seen[r] ?? 0, d = RELICS[r];
           const art = el('div', { className: 'art' }); art.innerHTML = RELIC_ART[r];
           return el('div', { className: `book t${t}${n ? '' : ' unseen'}` }, art, el('div', {},
-            el('b', {}, n ? d.name : '???'), el('p', {}, n ? d.note : '미발견'),
+            el('b', {}, n ? d.name : '???'), ...(n && d.fit && RELIC_FIT_TAG[d.fit] ? [el('span', { className: 'fit-tag' }, RELIC_FIT_TAG[d.fit]!)] : []), el('p', {}, n ? d.note : '미발견'),
             ...(n && d.cost ? [el('p', { className: 'cost' }, `대신 ${d.cost}`)] : [])));
         })];
     }));
@@ -1106,7 +1108,7 @@ function renderCodex() {
           const item = EQUIPMENT[id];
           const art = el('div', { className: `art gear-art tier-${t}` }); art.style.backgroundImage = equipArt(id);
           return el('div', { className: `book t${Math.min(3, t)} gear-book${seen[id] ? '' : ' unseen'}` }, art, el('div', {},
-            el('b', {}, seen[id] ? item.name : '???'), el('p', {}, seen[id] ? item.note : '미발견')));
+            el('b', {}, seen[id] ? item.name : '???'), ...(seen[id] && gearFit(id) ? [el('span', { className: 'fit-tag' }, `${EQUIPMENT_FIT_NAME[gearFit(id)!]} 전용`)] : []), el('p', {}, seen[id] ? item.note : '미발견')));
         })];
     }));
   } else if (codexTab === 'heroes') {
@@ -1259,13 +1261,13 @@ const O = BOSS_OWN;
 const BOSS_SKILLS: Partial<Record<UnitKind, [string, string][]>> = {
   general: [
     ['반월 베기', `${GENERAL.sweepEvery}초마다 도끼를 들어 올린 뒤(${GENERAL.windup}초, 바닥에 붉은 부채꼴) 앞쪽 120° 반경 ${GENERAL.sweepRadius}를 벰. 공격력 ×${GENERAL.sweepDmg}, 방패병은 절반`],
-    ['망자 돌진', `${GENERAL.chargeEvery}초마다 ${GENERAL.chargeFrom}~${GENERAL.chargeRange} 거리의 가장 먼 사수에게 돌진. 공격력 ×${GENERAL.chargeDmg}. 창병이 앞을 막으면 저지되어 기절`],
+    ['망자 돌진', `${GENERAL.chargeEvery}초마다 ${GENERAL.chargeFrom}~${GENERAL.chargeRange} 거리의 가장 먼 사수에게 돌진. 공격력 ×${GENERAL.chargeDmg}. 창병이 앞을 막으면 저지되어 기절. 주변 호위병 최대 ${GENERAL.escort}명이 함께 뛰어듦.`],
     ['방패를 버림', `체력 ${GENERAL.rageAt * 100}% 이하: 방패를 버리고 공격이 빨라짐(받는 피해 증가). 반월 베기 ${GENERAL.sweepEveryRaged}초마다`],
     ['뿔나팔', '방패를 버린 뒤 가장 가까운 무덤에서 친위대(중갑·방패 해골) 소환'],
   ],
   jarl: [
     ['도끼 회전베기', `${O.jarl.spinEvery}초마다 주변에 병사가 둘 이상이면 붉은 원(반경 ${O.jarl.spinRadius})을 표시하고 ${O.jarl.spinWind}초 뒤 ${O.jarl.spinTime}초간 회전하며 전진. ${O.jarl.spinTick}초마다 원 안 전원 공격력 ×${O.jarl.spinDmg}. 끝나면 ${O.jarl.spinDaze}초 비틀거림: 반격 기회`],
-    ['방패 돌진', `${JARL.rushEvery}초마다 ${JARL.rushFrom}~${JARL.rushRange} 거리의 가장 가까운 병사에게 돌진. 공격력 ×${JARL.rushDmg}, 주변 병사 ${JARL.rushStun}초 기절. 창병이 막으면 저지`],
+    ['방패 돌진', `${JARL.rushEvery}초마다 ${JARL.rushFrom}~${JARL.rushRange} 거리의 가장 가까운 병사에게 돌진. 공격력 ×${JARL.rushDmg}, 주변 병사 ${JARL.rushStun}초 기절. 창병이 막으면 저지. 주변 호위병 최대 ${GENERAL.escort}명이 함께 뛰어듦.`],
     ['광전사의 고함', `체력 ${O.jarl.frenzyAt * 100}% 이하부터 ${O.jarl.frenzyEvery}초마다 반경 ${O.jarl.frenzyReach} 안의 침략자가 ${O.jarl.frenzyTime}초간 공격력 ×${O.jarl.frenzyDmg}, 받는 피해 ×${O.jarl.frenzyTake}. 물러나 사격`],
     ['증원 선단', `체력 ${JARL.shipsAt.map((x) => Math.round(x * 100) + '%').join('·')}에서 배가 상륙해 정예 침략자가 대열을 짜고 진군`],
   ],
@@ -2222,8 +2224,13 @@ function enter(col: number, row?: number) {
 
 $('squads-btn').onclick = () => {
   if (army.developerMode && !army.heroes.length && !army.soldiers.length) { toast('먼저 지도에서 노드를 선택해 부대를 확정하세요.'); return; }
+  // opened from a stop (a village, an event not yet answered, the spoils): the roster's back button returns there, never to the map past it
+  const p = here();
+  setupFrom = $('village').hidden ? null : spoils ? 'spoils' : p && (p.type === 'village' || p.type === 'camp' || p.type === 'event') ? p : null;
   showSetup(false);
 };
+let setupFrom: Place | 'spoils' | null = null;
+$('village-squads').onclick = () => $('squads-btn').click(); // 부대 보기 from any stop: back to the stop afterwards
 $('dev-chapters').onclick = () => {
   if (!army.developerMode) return;
   const overlay = el('div', { className: 'game-confirm-overlay' });
@@ -2526,7 +2533,7 @@ function showStop(p: Place, said = '') {
     const card = el('button', { className: `evb-card event-choice${fight ? ' fight' : ''}`, type: 'button', disabled: !ok, ariaPressed: 'false' },
       el('span', { className: `evb-ic event-choice-mark ev-ic-${markOf(i)}` }),
       el('span', { className: 'evb-body' }, el('b', {}, costHead ? '병사 영입' : head),
-        el('span', { className: 'evb-chips' }, ...chips.map((t) => el('span', { className: `chip ${chipClass(t)}` }, chipText(t)))),
+        el('span', { className: 'evb-chips' }, ...chips.map((t) => rewardChip(chipText(t), chipClass(t)))),
         ...(block ? [el('small', { className: 'evb-block' }, block)] : [])));
     card.addEventListener('click', () => {
       if (go.dataset.done) return;
@@ -2625,6 +2632,46 @@ function hoverTip(from: HTMLElement, body: () => (Node | string)[]) {
   from.addEventListener('mouseleave', () => { $('relic-tip').hidden = true; $('relic-tip').classList.remove('hover-tip'); });
 }
 const tipped = <T extends HTMLElement>(e: T, body: () => (Node | string)[]): T => { hoverTip(e, body); return e; };
+/** 이벤트 그림책 (사건·야영지·행상인·진지): the choice cards always fit beside the picture, never a scroll — measured after
+ *  layout, each card made just low enough (its frame art follows --ch) for the cards and the button under them to fit. */
+function fitEvbCards() {
+  const cards = document.querySelector<HTMLElement>('#village.ev-book .evb-cards');
+  if (!cards) return;
+  cards.style.removeProperty('--ch');
+  // a row of chips too long for its card (a long 🔒 need beside the rewards): its letters a little smaller, never cut off
+  for (const row of cards.querySelectorAll<HTMLElement>('.evb-chips')) {
+    const chips = [...row.querySelectorAll<HTMLElement>('.chip')];
+    chips.forEach((c) => c.style.removeProperty('font-size')); row.style.removeProperty('flex-wrap');
+    let size = chips[0] ? parseFloat(getComputedStyle(chips[0]).fontSize) : 0;
+    const over = () => row.scrollWidth > row.clientWidth + 1 || chips.some((c) => c.scrollWidth > c.clientWidth + 1); // a chip squeezed: its words cut
+    while (size > 10 && over()) { size -= 1; chips.forEach((c) => c.style.setProperty('font-size', `${size}px`, 'important')); }
+    if (over()) row.style.setProperty('flex-wrap', 'wrap', 'important');
+  }
+  const side = cards.closest<HTMLElement>('.evb-side'), first = cards.querySelector<HTMLElement>('.evb-card');
+  if (!side || !first) return;
+  const need = Math.max(0, cards.scrollHeight - cards.clientHeight) + Math.max(0, side.scrollHeight - side.clientHeight);
+  if (need <= 0) return;
+  const cols = Math.max(1, getComputedStyle(cards).gridTemplateColumns.split(' ').filter((x) => x && x !== 'none').length);
+  const rows = Math.ceil(cards.querySelectorAll('.evb-card').length / (getComputedStyle(cards).display === 'grid' ? cols : 1));
+  cards.style.setProperty('--ch', `${Math.max(48, Math.floor(first.offsetHeight - need / rows - 1))}px`);
+}
+{ let queued = false; const fit = () => { if (queued) return; queued = true; requestAnimationFrame(() => { queued = false; fitEvbCards(); }); };
+  new MutationObserver(fit).observe($('village-hire'), { childList: true }); addEventListener('resize', fit); }
+/** A reward chip on a road event or camp card: what a name in 「」 is (기질·유물·장비·병종), on the mouse, as in 편성. */
+function rewardChip(text: string, cls: string) {
+  const chip = el('span', { className: `chip ${cls}` }, text);
+  const tips: (Node | string)[] = [];
+  for (const [, name] of text.matchAll(/「([^」]+)」/g)) {
+    const t = (Object.keys(TRAITS) as TraitId[]).find((id) => TRAITS[id].name === name);
+    if (t) { tips.push(el('b', { className: `trait-tip ${traitClass(t)}` }, `기질 · ${TRAITS[t].name}`), el('p', {}, TRAITS[t].note)); continue; }
+    const r = (Object.keys(RELICS) as RelicId[]).find((id) => RELICS[id].name === name);
+    if (r) { tips.push(el('b', {}, `유물 · ${RELICS[r].name}`), el('p', {}, RELICS[r].note)); continue; }
+    const q = (EQUIPMENT_LIST as EquipmentId[]).find((id) => EQUIPMENT[id].name === name);
+    if (q) { tips.push(el('b', {}, `장비 · ${EQUIPMENT[q].name}`), el('p', {}, EQUIPMENT[q].note)); continue; }
+  }
+  if (tips.length) { chip.classList.add('has-tip'); hoverTip(chip, () => tips); }
+  return chip;
+}
 const fmt = (n: number) => Number.isInteger(n) ? String(n) : n.toFixed(2).replace(/0$/, '');
 /** A kind of soldier, in a few lines: what it is, what it is worth in a fight. */
 /** How a kind stands among the army's own kinds of its tier: each number against the best and the average of them. */
@@ -2744,7 +2791,7 @@ function bookStop(o: { art: string; kicker: string; line: string; text: string; 
     if (c.art) ic.innerHTML = c.art;
     const card = el('button', { className: 'evb-card event-choice', type: 'button', disabled: !!c.block, ariaPressed: 'false' }, ic,
       el('span', { className: 'evb-body' }, el('b', {}, c.title),
-        el('span', { className: 'evb-chips' }, ...(c.block ? [el('span', { className: 'chip lock' }, c.block)] : []), ...c.chips.map((x) => el('span', { className: `chip ${x.c}` }, x.t)))));
+        el('span', { className: 'evb-chips' }, ...(c.block ? [el('span', { className: 'chip lock' }, c.block)] : []), ...c.chips.map((x) => rewardChip(x.t, x.c)))));
     if (c.tip) hoverTip(card, c.tip);
     card.addEventListener('click', () => {
       if (go.dataset.done) return;
@@ -2928,7 +2975,13 @@ function showSetup(battleNext: boolean) {
   show('setup');
   renderSetup();
 }
-$('back').onclick = () => { if (practiceStage === 'roster') { startTutorialBattle(); return; } if (unchoose(army.route)) keep('map'); showMap(); };
+$('back').onclick = () => {
+  if (practiceStage === 'roster') { startTutorialBattle(); return; }
+  const from = setupFrom; setupFrom = null;
+  if (!beforeBattle && from === 'spoils' && army.offer?.length) return showSpoils();
+  if (!beforeBattle && from && from !== 'spoils') return from.type === 'village' ? showVillage(from) : showStop(from);
+  if (unchoose(army.route)) keep('map'); showMap();
+};
 
 // ---------- the promotion tree, one origin at a time ----------
 let treeOrigin: keyof typeof ORIGINS = 'coast';
@@ -3116,7 +3169,7 @@ function openPromotion(soldier: Soldier) {
   };
   const promoteTo = (to: UnitKind) => {
     if (!promotions(soldier).includes(to)) return closePromotion();
-    promote(soldier, to); keep(); picked = { kind: to, soldier: soldier.id }; closePromotion(); sfx.learned(); renderSetup();
+    const gear = soldier.equipment; if (promote(soldier, to, army) && gear) toast(`${EQUIPMENT[gear].name}: 입을 수 없는 병종이 되어 보관함으로`); keep(); picked = { kind: to, soldier: soldier.id }; closePromotion(); sfx.learned(); renderSetup();
   };
   const render = () => {
     const cards = options.map((k) => {
@@ -3157,8 +3210,14 @@ function twice(on: boolean, first: () => void, second: () => void) {
 const gearMark = (x: Soldier | Hero) => x.equipment ? [tipped(el('button', { type: 'button', className: 'equipment-mark', ariaLabel: '장비 벗기기', onclick: (e: Event) => {
   e.stopPropagation(); unequipEquipment(army, x.id); $('relic-tip').hidden = true; keep(); renderSetup(); } }, 'E'), () => [...gearTipBody(x.equipment!).slice(0, 2), el('p', { className: 'tip-price' }, '누르면 벗긴다')])] : [];
 /** Local mouse drags preserve the game's real CSS cursor, not the OS drag cursor. */
-const rosterDrag = new RosterDrag(document, active => {
+/** The cards a piece of gear can be dropped on, each with its man: a 전용 piece lights up those who may wear it while it is dragged. */
+const gearCards = new Map<HTMLElement, Soldier | Hero>();
+const rosterDrag = new RosterDrag(document, (active, kind, value) => {
   if (active) { $('relic-tip').hidden = true; setGameCursor('grab'); }
+  for (const [card, x] of gearCards) {
+    if (!card.isConnected) { gearCards.delete(card); continue; }
+    card.classList.toggle('gear-fits', active && kind === 'gear' && !!gearFit(value as EquipmentId) && canWear(x.kind, value as EquipmentId));
+  }
   scheduleCursorUpdate();
 });
 function unitDrag(card: HTMLElement, key: string) { rosterDrag.source(card,'unit',key); }
@@ -3172,6 +3231,7 @@ function unitDrop(zone: HTMLElement, squad: () => number) {
   });
 }
 function gearDrop(card: HTMLElement, x: Soldier | Hero) {
+  gearCards.set(card, x);
   rosterDrag.target(card,'gear',value => {
     const id=value as EquipmentId;
     if (!equipEquipment(army, x.id, id)) { sfx.ui('error'); if (!canWear(x.kind, id)) toast(`${EQUIPMENT_FIT_NAME[gearFit(id)!]} 전용 장비다`); return; }
@@ -3252,7 +3312,7 @@ function openPrisonerPromotion(p: Soldier) {
   const overlay = el('div', { className: 'game-confirm-overlay' });
   const close = () => overlay.remove();
   const choices = prisonerPromotions(p).map((s) => el('button', { type: 'button', className: 'primary game-confirm-accept', onclick: () => {
-    promotePrisoner(p, s); keep(); close(); sfx.ui('tab'); renderSetup();
+    const gear = p.equipment; if (promotePrisoner(p, s, army) && gear) toast(`${EQUIPMENT[gear].name}: 입을 수 없는 병종이 되어 보관함으로`); keep(); close(); sfx.ui('tab'); renderSetup();
   } }, `${deadName(s.kind)} · ${s.tier}등급 (경험치 ${s.cost})`));
   overlay.append(el('section', { className: 'game-confirm-dialog', role: 'dialog', ariaModal: 'true', ariaLabel: '포로 승급' },
     confirmCrest('chain', '⛓'), el('small', { className: 'game-confirm-kicker' }, `경험치 ${p.xp}`),
@@ -3534,7 +3594,7 @@ function renderCards() {
     onclick: () => callPrisonerSquad() }, el('b', { className: 'fi' }, cmdPic('prison')), el('span', { className: 'nm' }, '노예'), el('small', {}, ''))] : [];
   $('stance').replaceChildren(...prison,
     el('button', { className: 'uc form-btn', id: 'form-btn', onclick: () => formMenu() }, el('b', { className: 'fi' }, '◇'), el('span', { className: 'nm' }, '진형'), el('small', {}, '고른 유닛')),
-    el('button', { className: 'uc hold-btn', id: 'hold-btn', onclick: () => toggleHold() }, el('b', { className: 'fi' }, cmdPic('hold')), el('span', { className: 'nm' }, '위치 사수'), el('small', {}, '꺼짐')),
+    el('button', { className: 'uc hold-btn', id: 'hold-btn', onclick: (e: MouseEvent) => toggleHold(false, e.shiftKey) }, el('b', { className: 'fi' }, cmdPic('hold')), el('span', { className: 'nm' }, '위치 사수'), el('small', {}, '꺼짐')),
     el('button', { className: 'uc hold-btn pace-btn', id: 'pace-btn', title: '발걸음 맞춤 (G): 켜 두면 이동 명령마다 고른 병력이 가장 느린 병사 속도에 맞춰 함께 이동', onclick: () => togglePace() }, el('b', { className: 'fi' }, cmdPic('pace')), el('span', { className: 'nm' }, '발걸음 맞춤'), el('small', {}, '꺼짐')));
   // the heroes in this fight, top left: face, name and level, health; a tap picks that hero
   $('hero-panel').replaceChildren(...allies.filter((u) => u.hero).map((u) => {
@@ -3616,10 +3676,10 @@ function updateUnitPanel() {
     panel.replaceChildren(
       el('div', { className: 'up-pic' }, el('img', { src, alt: '' }), ...(picked.length > 1 ? [el('em', {}, `${picked.length}명 선택`)] : [])),
       el('div', { className: 'up-body' },
-        el('div', { className: 'up-head' }, el('b', {}, name), el('small', {}, hero ? `장수 · 공훈 ${army ? armyMerit(army, hero) : ''}` : `${u.side === 'enemy' ? '적 · ' : ''}${st.tier ?? u.tier}티어${u.star ? ' ★' : ''}`)),
+        el('div', { className: 'up-head' }, el('b', {}, name), el('small', {}, hero ? `장수 · 공훈 ${army ? armyMerit(army, hero) : ''}` : `${u.side === 'enemy' ? '적 · ' : ''}${name !== st.name ? `${st.name} · ` : ''}${st.tier ?? u.tier}티어${u.star ? ' ★' : ''}`)), // a named man: what he is, beside his name
         el('div', { className: 'up-hp' }, el('i'), el('span')),
         el('div', { className: 'up-stats' }, ...stats.map(([k, v]) => el('span', {}, el('small', {}, k), el('b', {}, v)))),
-        el('div', { className: 'up-gear' }, gi, el('span', {}, gear ? gear.name : '장비 없음')),
+        el('div', { className: 'up-gear' }, gi, el('span', {}, gear ? gear.name : '장비 없음'), ...(st.ammo !== undefined || st.quiver !== undefined ? [el('em', { className: 'up-ammo' })] : [])), // 탄창: what a thrower or a horse archer has left
         // each its own row, named: what the kind does, what the man is, where he is hurt
         ...([['특성', ways], ['기질', chips], ['부상', hurts]] as [string, Node[]][])
           .map(([k, xs]) => el('div', { className: 'up-row' }, el('small', {}, k), el('div', { className: 'up-chips' }, ...(xs.length ? xs : [el('span', { className: 'up-chip none' }, '없음')])))))); // all three rows always: the panel keeps one height
@@ -3629,6 +3689,13 @@ function updateUnitPanel() {
   (panel.querySelector('.up-hp i') as HTMLElement).style.width = `${frac * 100}%`;
   panel.querySelector('.up-hp span')!.textContent = `${Math.ceil(u.hp)} / ${Math.round(u.maxHp)}`;
   panel.querySelectorAll('.up-stats b')[5].textContent = String(u.kills ?? 0);
+  const ammo = panel.querySelector<HTMLElement>('.up-ammo');
+  if (ammo) {
+    const st = UNITS[u.kind], quiver = st.quiver !== undefined, left = Math.max(0, Math.floor(quiver ? u.arrows ?? 0 : u.ammo ?? 0)), most = quiver ? st.quiver! : Math.max(st.ammo!, left);
+    const text = `${quiver ? '화살' : '투척'} ${left} / ${most}`;
+    if (ammo.textContent !== text) ammo.textContent = text;
+    ammo.classList.toggle('empty', left <= 0);
+  }
 }
 function updateHud() {
   const b = battle;
@@ -4687,9 +4754,10 @@ function callPrisonerSquad() {
   const n = callPrisoners(battle);
   if (n) { sfx.ui('tab'); toast(`포로 ${n}명 투입`); }
 }
-function toggleHold(onlyOn = false) { // onlyOn: the H key only ever sets 위치 사수 (a second press keeps it); the button still toggles
+function toggleHold(onlyOn = false, later = false) { // onlyOn: the H key only ever sets 위치 사수 (a second press keeps it); the button still toggles
   const ids = battle.units.filter((u) => view.selected.has(u.id) && !u.fallen && u.side === 'ally').map((u) => u.id);
   if (!ids.length) { sfx.ui('error'); toast('먼저 아군을 고르세요'); return; }
+  if (later) { queueOrder(battle, ids, { kind: 'hold' }); toast(`${ids.length}명 · 도착 후 위치 사수 예약`); return; } // Shift+H: after what they are doing
   const on = onlyOn || selectedHold() !== true;
   clearQueue(battle, ids); holdGround(battle, ids, on);
   updateHud();
@@ -4815,11 +4883,11 @@ addEventListener('keydown', (e) => {
   else if (k === 'a' && !e.ctrlKey && !e.metaKey) aim('attack');
   else if (k === 'm') aim('move');
   else if (k === 'p') aim('patrol');
-  else if (k === 's') stopSelected();
+  else if (k === 's') stopSelected(e.shiftKey);
   else if (k === 'q') view.rotate(-1);
   else if (k === 'e') view.rotate(1);
   else if (k === 't') { terrainAidInput.checked = !terrainAidInput.checked; terrainAidInput.onchange?.(e); }
-  else if (k === 'h') toggleHold(true);
+  else if (k === 'h') toggleHold(true, e.shiftKey);
   else if (k === 'g') togglePace();
   else if (k === 'r' && !e.ctrlKey && !e.metaKey && !e.altKey) callPrisonerSquad();
   else if (k === 'l' && !lockBtn.hidden) lockBtn.click(); // 마우스 가두기 (전체화면 + 잠금) 켜기/끄기
@@ -4838,6 +4906,10 @@ addEventListener('keydown', (e) => {
     for (const u of ids) u.squad = q;
     renderCards(); updateHud();
     toast(`${q}부대 지정 · ${ids.length}명`);
+  }
+  else if (/^Digit[1-9]$/.test(e.code) && e.shiftKey) { // Shift + 1~9: 그 부대를 지금 선택에 더한다
+    const squad = $('cards').querySelector<HTMLElement>(`.uc[data-g="q${e.code.slice(5)}"]`);
+    if (squad) select([...view.selected, ...cardGroup(squad)]);
   }
   else if (/^[1-9]$/.test(k)) {
     // 숫자 1~9는 장수/전체 카드가 아니라 해당 번호의 부대만 선택한다.
@@ -5061,9 +5133,10 @@ function aim(mode: Aim | null) {
 }
 requestAnimationFrame(() => updateGameCursor());
 /** S: stop selected allies and release hold-ground without a movement order. */
-function stopSelected() {
+function stopSelected(later = false) {
   const ids = allies().filter((u) => view.selected.has(u.id)).map((u) => u.id);
   if (!ids.length) { sfx.ui('error'); toast('먼저 아군을 고르세요'); return; }
+  if (later) { queueOrder(battle, ids, { kind: 'stop' }); toast(`${ids.length}명 · 도착 후 정지 예약`); return; } // Shift+S
   const wasHolding = battle.units.some((u) => ids.includes(u.id) && u.hold);
   clearQueue(battle, ids); stop(battle, ids); view.clearOrderPath();
   updateHud();
@@ -5209,7 +5282,7 @@ function frame(now: number) {
   // The battle canvas is CSS-hidden during roster setup; render only its visible preview.
   const viewStart = collectPerf ? performance.now() : 0;
   if (fighting || demo) { idleView = 0; view.frame(real * (fighting ? scale : BATTLE.tempo * held), real); }
-  else if ($('setup').hidden && (idleView += real) >= 1 / 12) { view.frame(idleView, idleView); idleView = 0; } // 0.197: behind the result, spoils and map screens the field only idles: a dozen frames a second, not sixty (the boss's spoils stuttered)
+  else if ($('setup').hidden && ((idleView += real) >= 1 / 12 || !$('end').hidden || $('village').classList.contains('elite-spoils'))) { view.frame(idleView, idleView); idleView = 0; } // the result and the spoils leave the field in sight: drawn every frame there (12 a second looked like a stutter) // 0.197: behind the result, spoils and map screens the field only idles: a dozen frames a second, not sixty (the boss's spoils stuttered)
   if (collectPerf && frameMs > 0 && frameMs < 1000) {
     perfFrames.push(frameMs); perfSim += simMs; perfView += performance.now() - viewStart;
     if (frameMs > 50) perfSpikes++;

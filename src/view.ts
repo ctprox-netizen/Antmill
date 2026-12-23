@@ -54,6 +54,7 @@ interface UnitView {
   speed: number; // smoothed ground speed, so a shove doesn't flick the run animation on and off
   running: boolean;
   fallV?: number; // falling speed, when it went over an edge
+  drop?: { t: number; yaw: number; up: number }; // 굴러떨어짐: time since it went over, the way it faces (its back to the fall), how far it has got up
   body?: Body; // thrown by the killing blow: flies, bounces, rolls to a stop, lies a while, then goes
   sea?: { vel: THREE.Vector3; wet: boolean }; // shoved off the shore: an arc out over the water, a splash, then under
 }
@@ -147,10 +148,33 @@ export class View {
   private flagRing: { fill: THREE.Mesh; rim: THREE.Mesh } | null = null; // 진지 돌파: a gold disc fills as the banner is taken
   private called = new Map<string, number>(); // 상성 callouts: when each unit last had each word
   private clock = 0;
-  private tags = new Map<string, { el: HTMLElement; fill: HTMLElement; text: HTMLElement; shown: string }>();
+  private tags = new Map<string, { el: HTMLElement; fill: HTMLElement; text: HTMLElement; shown: string; ly?: number; lift?: number }>(); // ly, lift: where the bar stood last frame and how far it was lifted (bars in a crowd keep their order and glide)
   private pops: { el: HTMLElement; v: UnitView; t: number; life?: number; hi?: number }[] = []; // skill and healing popups (life, hi: a boss's call, held longer and higher)
   /** 보스 패턴의 바닥 표시: rings, lanes and dust, faded in over the warning, held, then faded out. follow: kept under a unit. */
   private marks: { mesh: THREE.Mesh; t: number; warn: number; life: number; peak: number; follow?: Unit }[] = [];
+  /** 기절 별: three little stars round the head of each one stunned for long enough to read (not the blink of a 경직). */
+  private stars = (() => {
+    const shape = new THREE.Shape(); // a five-pointed star, flat, always facing up a little
+    for (let i = 0; i < 10; i++) { const r = i % 2 ? 0.045 : 0.11, a = (i / 10) * Math.PI * 2; i ? shape.lineTo(Math.sin(a) * r, Math.cos(a) * r) : shape.moveTo(Math.sin(a) * r, Math.cos(a) * r); }
+    const m = new THREE.InstancedMesh(new THREE.ShapeGeometry(shape), new THREE.MeshBasicMaterial({ color: '#ffe066', side: THREE.DoubleSide, depthTest: false, transparent: true }), 96);
+    m.renderOrder = 20; m.frustumCulled = false; m.count = 0;
+    return m;
+  })();
+  /** 도발: a red mark over the head of one held to a 도발 (it must strike that one); 둔화: a cold blue ring round the feet of one slowed. */
+  private taunts = (() => {
+    const bar = new THREE.Shape(); bar.moveTo(-0.045, 0.06); bar.lineTo(0.045, 0.06); bar.lineTo(0.03, 0.3); bar.lineTo(-0.03, 0.3); bar.lineTo(-0.045, 0.06);
+    const dot = new THREE.Shape(); dot.moveTo(-0.04, -0.04); dot.lineTo(0.04, -0.04); dot.lineTo(0.04, 0.03); dot.lineTo(-0.04, 0.03); dot.lineTo(-0.04, -0.04);
+    const m = new THREE.InstancedMesh(new THREE.ShapeGeometry([bar, dot]), new THREE.MeshBasicMaterial({ color: '#ff3b2a', side: THREE.DoubleSide, depthTest: false, transparent: true }), 64);
+    m.renderOrder = 20; m.frustumCulled = false; m.count = 0;
+    return m;
+  })();
+  private slows = (() => {
+    const chev = (y: number) => { const c = new THREE.Shape(); c.moveTo(-0.13, y + 0.1); c.lineTo(0, y); c.lineTo(0.13, y + 0.1); c.lineTo(0.13, y + 0.04); c.lineTo(0, y - 0.06); c.lineTo(-0.13, y + 0.04); c.lineTo(-0.13, y + 0.1); return c; };
+    const m = new THREE.InstancedMesh(new THREE.ShapeGeometry([chev(0.1), chev(-0.02)]), new THREE.MeshBasicMaterial({ color: '#7cc8ff', side: THREE.DoubleSide, depthTest: false, transparent: true }), 64);
+    m.renderOrder = 20; m.frustumCulled = false; m.count = 0;
+    return m;
+  })();
+  private stunned = new Set<number>(); // shown stars: from a stun of at least half a second till it wears off
   private dazed = new Map<number, number>(); // 회전베기 뒤 비틀거림: until when (clock)
   /** 보스 입장: the fight holds still while the boss walks in under the camera, makes its move and is named. */
   showBoss = false; // set by main for a real fight (not the title's)
@@ -514,10 +538,16 @@ export class View {
     this.overlay.append(el);
     // a few steps behind where it stands, short of the water, a wall or a cliff edge it could not have walked up
     const b = this.b!, here = tileAt(b, u.x, u.z);
-    let back = 3.2;
-    const ok = (d: number) => { for (let s = 0.4; s <= d; s += 0.4) { const t = tileAt(b, u.x - Math.sin(u.facing) * s, u.z - Math.cos(u.facing) * s); if (!t || t.wall || t.tree || (here && t.h !== here.h)) return false; } return true; };
-    while (back > 0.6 && !ok(back)) back -= 0.4;
-    const sx = u.x - Math.sin(u.facing) * back, sz = u.z - Math.cos(u.facing) * back;
+    // it walks toward the camera, a little aslant (3/4 front), never away from it: its face is what is seen. Of the slants
+    // that face the camera, the one with the longest clear walk; the view itself is not turned.
+    const ok = (dir: number, d: number) => { for (let s = 0.4; s <= d; s += 0.4) { const t = tileAt(b, u.x - Math.sin(dir) * s, u.z - Math.cos(dir) * s); if (!t || t.wall || t.tree || (here && t.h !== here.h)) return false; } return true; };
+    let dir = this.yaw - 0.45, back = 0;
+    for (const a of [-0.45, 0.45, -0.2, 0.2, -0.75, 0.75, 0]) {
+      let d = 3.2; while (d > 0.6 && !ok(this.yaw + a, d)) d -= 0.4;
+      if (d > back + 0.01) { back = d; dir = this.yaw + a; }
+      if (back >= 3.2) break;
+    }
+    const sx = u.x - Math.sin(dir) * back, sz = u.z - Math.cos(dir) * back;
     this.entry = { id: u.id, t: 0, sx, sz, fromFocus: this.focus.clone(), fromZoom: this.camera.zoom, toZoom: Math.min(4.6, Math.max(3, this.camera.zoom * 2.2)), el, struck: false };
     v.sx = sx; v.sz = sz;
     // everyone close about it is seen through, so its own guard does not hide it
@@ -1307,7 +1337,7 @@ diffuseColor *= texture2D(map, wuv);
         v.sx = sh.sx + (u.x - sh.sx) * k; v.sz = sh.sz + (u.z - sh.sz) * k;
         v.y = groundAt(b.island, v.sx, v.sz);
         v.running = sh.t > 0.25 && k < 0.98;
-        v.root.rotation.y = Math.atan2(u.x - sh.sx, u.z - sh.sz);
+        v.root.rotation.y = Math.hypot(u.x - sh.sx, u.z - sh.sz) > 0.3 ? Math.atan2(u.x - sh.sx, u.z - sh.sz) : this.yaw - 0.45; // toward the camera
       }
       v.root.position.set(v.sx, v.y, v.sz);
       // the nearest foe: near enough (or a wave about to rise) and it stands ready; standing still, it turns to watch it
@@ -1349,7 +1379,22 @@ diffuseColor *= texture2D(map, wuv);
         }
         if ((this.dazed.get(u.id) ?? 0) > this.clock && u.stun > 0) rz = 0.16 * Math.sin(this.clock * 9); // reeling
         if (sh && UNITS[u.kind].mounted && sh.t > 2.15 && sh.t < 3.2) rx = -0.55 * Math.sin(Math.PI * (sh.t - 2.15) / 1.05); // 입장: the horse rears
-        if (g || v.root.rotation.x || v.root.rotation.z) { v.root.rotation.x = rx; v.root.rotation.z = rz; }
+        let lift = 0;
+        if (v.drop) { // 굴러떨어짐: over and over down the slope, then flat on its back while stunned, then up again
+          const d = v.drop, ROLL = 0.5, TURNS = Math.PI * 2.5; // one whole turn and a quarter: it lands on its back
+          d.t += dt;
+          v.root.rotation.order = 'YXZ'; // the pitch in its own frame, after the heading: head over heels along the fall
+          v.root.rotation.y = d.yaw;
+          let a: number;
+          if (d.t < ROLL) { const k = d.t / ROLL; a = TURNS * (1 - (1 - k) * (1 - k)); } // fast at first, slowing as it lands
+          else if (u.stun > 0.3 && d.up === 0) a = TURNS; // lying there
+          else { d.up = Math.min(1, d.up + dt / 0.35); a = TURNS + (Math.PI * 2 - TURNS) * THREE.MathUtils.smoothstep(d.up, 0, 1); } // gets up
+          rx = -a; rz = 0;
+          lift = Math.max(0, -Math.cos(a)) * 0.75 + Math.abs(Math.sin(a)) * 0.12; // the pivot is the feet: keep the head out of the ground while it rolls
+          if (d.up >= 1) { v.drop = undefined; rx = 0; lift = 0; v.root.rotation.order = 'XYZ'; }
+        }
+        if (lift) v.root.position.y = v.y + lift;
+        if (g || v.root.rotation.x || v.root.rotation.z || rx || rz) { v.root.rotation.x = rx; v.root.rotation.z = rz; }
       }
       if (dt > 0) {
         v.speed += (Math.hypot(v.sx - v.last.x, v.sz - v.last.z) / dt - v.speed) * Math.min(1, dt * 5);
@@ -1541,6 +1586,7 @@ diffuseColor *= texture2D(map, wuv);
     }
     this.camera.lookAt(this.focus);
     this.renderer.render(this.scene, this.camera);
+    this.drawStars();
     this.drawTags(real);
   }
 
@@ -1564,6 +1610,51 @@ diffuseColor *= texture2D(map, wuv);
     if (f.t >= 3.35) { f.el.remove(); this.finisher = null; }
   }
 
+  private drawStars() {
+    const m = this.stars, b = this.b;
+    if (m.parent !== this.scene) this.scene.add(m);
+    let n = 0;
+    const mat = new THREE.Matrix4(), q = new THREE.Quaternion(), pos = new THREE.Vector3(), one = new THREE.Vector3(1, 1, 1);
+    const face = new THREE.Quaternion().setFromEuler(new THREE.Euler(0, this.yaw, 0)); // each star turned to the camera
+    for (const v of b ? this.units.values() : []) {
+      const u = v.unit;
+      if (u.fallen || u.stun <= 0 || !v.root.visible) { this.stunned.delete(u.id); continue; }
+      if (!this.stunned.has(u.id) && u.stun < 0.5) continue;
+      this.stunned.add(u.id);
+      const lying = !!v.drop && v.drop.up < 1, head = lying ? 0.55 : UNITS[u.kind].mounted ? 2.15 : 1.45;
+      for (let i = 0; i < 3 && n < m.instanceMatrix.count; i++) {
+        const a = this.clock * 4.5 + (i * Math.PI * 2) / 3;
+        pos.set(v.root.position.x + Math.cos(a) * 0.3, (lying ? v.y : v.root.position.y) + head + Math.sin(a * 2 + i) * 0.04, v.root.position.z + Math.sin(a) * 0.3);
+        q.copy(face).multiply(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 0, 1), this.clock * 6 + i));
+        m.setMatrixAt(n++, mat.compose(pos, q, one));
+      }
+    }
+    m.count = n;
+    m.instanceMatrix.needsUpdate = true;
+    // 도발 and 둔화
+    const tm = this.taunts, sm = this.slows;
+    if (tm.parent !== this.scene) this.scene.add(tm);
+    if (sm.parent !== this.scene) this.scene.add(sm);
+    let nt = 0, ns = 0;
+    const t = b?.t ?? 0, pulse = 1 + 0.15 * Math.sin(this.clock * 8);
+    for (const v of b ? this.units.values() : []) {
+      const u = v.unit;
+      if (u.fallen || !v.root.visible) continue;
+      if ((u.tauntUntil ?? 0) > t && nt < tm.instanceMatrix.count) {
+        const head = UNITS[u.kind].mounted ? 2.5 : 1.85;
+        pos.set(v.root.position.x, v.root.position.y + head + Math.sin(this.clock * 5) * 0.04, v.root.position.z);
+        tm.setMatrixAt(nt++, mat.compose(pos, face, new THREE.Vector3(pulse * 1.6, pulse * 1.6, 1)));
+      }
+      if ((u.slowUntil ?? 0) > t && ns < sm.instanceMatrix.count) {
+        const head = UNITS[u.kind].mounted ? 2.45 : 1.8, side = (u.tauntUntil ?? 0) > t ? 0.28 : 0; // beside the 도발 mark when both
+        const drift = ((this.clock * 0.9) % 1) * 0.1; // sinking slowly, over and over
+        pos.set(v.root.position.x + Math.cos(this.yaw) * side, v.root.position.y + head - drift, v.root.position.z - Math.sin(this.yaw) * side);
+        sm.setMatrixAt(ns++, mat.compose(pos, face, new THREE.Vector3(1.3, 1.3, 1)));
+      }
+    }
+    tm.count = nt; tm.instanceMatrix.needsUpdate = true;
+    sm.count = ns; sm.instanceMatrix.needsUpdate = true;
+  }
   /** Health bars: with numbers over hurt allies, a thin red line over hurt enemies. Bars that would overlap are stacked upward. */
   private drawTags(real: number) {
     // The overlay belongs to the HUD; don't project/lay out invisible labels behind menus.
@@ -1692,9 +1783,14 @@ diffuseColor *= texture2D(map, wuv);
     }
     // declutter: from the bottom of the screen up, lift each bar above any already placed bar it would cover
     // (rows are coarse and ties go by id, so two bars at about the same height don't trade places every frame)
-    placed.sort((p, q) => Math.round(q.y / 10) - Math.round(p.y / 10) || (p.id < q.id ? -1 : 1));
+    // In a jostling crowd the order is kept from the last frame (where each bar stood), so two men trading places a
+    // hair do not swap their bars up and down; and a bar's lift eases to its new height instead of jumping.
+    const tagOf = (p: (typeof placed)[number]) => this.tags.get(p.id);
+    const key = (p: (typeof placed)[number]) => tagOf(p)?.ly ?? p.y;
+    placed.sort((p, q) => Math.round(key(q) / 10) - Math.round(key(p) / 10) || (p.id < q.id ? -1 : 1));
     const done: typeof placed = [];
     for (const p of placed) {
+      const base = p.y;
       for (let moved = true, n = 0; moved && n < 12; n++) {
         moved = false;
         for (const q of done) {
@@ -1702,7 +1798,10 @@ diffuseColor *= texture2D(map, wuv);
         }
       }
       done.push(p);
-      p.t.el.style.transform = `translate(${p.x}px, ${p.y}px)`;
+      const tag = tagOf(p), want = p.y - base;
+      const lift = tag ? (tag.lift === undefined ? want : tag.lift + (want - tag.lift) * Math.min(1, real * 10)) : want;
+      if (tag) { tag.lift = lift; tag.ly = p.y; }
+      p.t.el.style.transform = `translate(${p.x}px, ${base + lift}px)`;
     }
     const warned = this.waveWarn(b, r, seen);
     this.spawnMarks(b, r, seen, warned);
@@ -1720,7 +1819,7 @@ diffuseColor *= texture2D(map, wuv);
     const p = new THREE.Vector3(g.x, groundAt(b.island, g.x, g.z) + 1.6, g.z).project(this.camera);
     let x = ((p.x + 1) / 2) * r.width, y = ((1 - p.y) / 2) * r.height;
     if (p.z > 1) { x = r.width - x; y = r.height - y; } // behind the camera: the other way
-    const mx = Math.min(r.width/2-4, Math.max(90, (this.tags.get('wave')?.el.offsetWidth ?? 0) / 2 + 10)), top = 78, bottom = r.height - 120; // the whole label stays on screen
+    const mx = Math.min(r.width/2-4, Math.max(90, (this.tags.get('wave')?.el.offsetWidth ?? 0) / 2 + 10)), fb = document.getElementById('form-bar'), fbr = fb && fb.offsetParent ? fb.getBoundingClientRect() : null, top = Math.max(78, fbr && fbr.height ? fbr.bottom - r.top + 22 : 0), bottom = r.height - 120; // the whole label stays on screen
     const cx = Math.min(r.width - mx, Math.max(mx, x)), cy = Math.min(bottom, Math.max(top, y)), off = cx !== x || cy !== y || p.z > 1;
     seen.add('wave');
     let t = this.tags.get('wave');
@@ -1805,7 +1904,7 @@ diffuseColor *= texture2D(map, wuv);
       if ((this.cueMeasure -= real) > 0 && !announcing) return;
       this.cueMeasure = 0.25;
       let low = 0;
-      for (const id of ['isle', 'boss-bar', 'battle-headline']) {
+      for (const id of ['isle', 'boss-bar', 'battle-headline', 'form-bar']) { // the PC 진형 bar along the top too: never under it
         const e = document.getElementById(id);
         if (!e || e.hidden || !e.offsetParent && getComputedStyle(e).display !== 'contents') continue;
         for (const r of [e.getBoundingClientRect(), ...[...e.children].map((c) => (c as HTMLElement).hidden ? null : c.getBoundingClientRect())]) if (r && r.height > 0) low = Math.max(low, r.bottom);
@@ -2199,6 +2298,8 @@ diffuseColor *= texture2D(map, wuv);
       case 'drop': { // shoved off a cliff: it drops (the body eases down to the lower ground), lands with a thump of dust
         if (!v) break;
         v.fig.hurt(true);
+        { const kv = v.unit.kv, dx = kv?.x ?? Math.sin(v.unit.facing), dz = kv?.z ?? Math.cos(v.unit.facing); // tumbles head over heels the way it was thrown
+          v.drop = { t: 0, yaw: Math.atan2(-dx, -dz), up: 0 }; }
         const g = groundAt(b.island, v.unit.x, v.unit.z);
         this.burst(new THREE.Vector3(v.unit.x, g + 0.05, v.unit.z), '#cdbf9a', 6 + 3 * e.levels, 1.4, null, 0.09, 0.7, g);
         this.shake = Math.max(this.shake, 0.06 * e.levels);
@@ -2310,12 +2411,14 @@ diffuseColor *= texture2D(map, wuv);
         break;
       }
       case 'counter': { // 상성: called out, but not every blow of it
-        if (!v || this.pops.length > 12) break;
+        const must = e.word === '저지!'; // 돌격 저지: always told, however busy the fight (the crowd of numbers once hid it)
+        if (!v || (this.pops.length > 12 && !must)) break;
+        if (must && this.pops.length > 12) { const old = this.pops.find((p) => !p.hi); if (old) { old.el.remove(); old.t = 99; } }
         const k = `${e.id}${e.word}`, last = this.called.get(k) ?? -9;
         if (this.clock - last < 3) break;
         this.called.set(k, this.clock);
         const el = document.createElement('div');
-        el.className = 'perk-pop counter-pop';
+        el.className = must ? 'perk-pop counter-pop charge-pop' : 'perk-pop counter-pop'; // 저지: as big as the charge's own call
         el.textContent = e.word;
         this.overlay.append(el);
         this.pops.push({ el, v, t: 0.1 });

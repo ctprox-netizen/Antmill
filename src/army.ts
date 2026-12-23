@@ -1,10 +1,11 @@
 // The player's army between battles: soldiers, heroes, promotions, hiring, who died.
+import { hasSkill } from './skills.ts';
 import { realmsForChapter, rewardMul, PERK_FX, CAMP, CAMPAIGN, GOAL, HUTS, REP, HOUSES, NOBLE_COMPANY, type Formation, type EventId, HIRE, ORIGINS, PEOPLES, isHouse, houseOf, capsAt, PROMOTIONS, RELICS, bossRelics, RELIC_DROP, RELIC_LIST, UNITS, MASTERY, finalKind, promoteCost, promoteXp, type GoalKind, type HeroKind, type Origin, type Realm, type Perk, type RelicFit, type RelicId, type RelicTier, type UnitKind, type RunPerk, PRISONER, FOE_TREES, foeLine, foeTierOf, TRAITS, WOUNDS, type TraitId, type WoundId } from './data.ts';
 import { bornTraits, ensureTraits, rollScar, rollWound, slotKey, soldierMods } from './traits.ts';
 const BOSS_KINDS_ALL = new Set<UnitKind>(Object.values(FOE_TREES).map((t) => t.boss));
 import { rng } from './hex.ts';
 import { HERO_FX, fx, heroLook, COMMON_HEROES, HERO_CHAPTER_UP, HERO_DEFS, HERO_OFFER, MERIT, heroCap, heroDef, heroHireCost } from './heroes.ts';
-import { EQUIPMENT, EQUIPMENT_LIST, EQUIPMENT_RENAMED, equipmentTierForRow, gearFit, rollEquipmentReward, sellPrice, type EquipmentId } from './equipment.ts';
+import { EQUIPMENT, EQUIPMENT_LIST, EQUIPMENT_RENAMED, equipmentTierForRow, gearFit, rollEquipmentReward, sellPrice, type EquipmentId, type EquipmentFit } from './equipment.ts';
 import { finished, makeRoute, realmOf, routePeoples, type HireSlot, type Place, type Route } from './route.ts';
 
 export interface SoldierHistory { battles: number; kills: number; survived: number; falls: number; bestIsland: number; wounds?: number; recoveries?: number }
@@ -560,7 +561,6 @@ function draw(army: Army, tier: RelicTier, not: RelicId[] = []): RelicId | null 
   return null;
 }
 
-const XBOW = new Set<UnitKind>(['crossbow', 'arbalest', 'repeater', 'marshCrossbow']);
 /** Does this relic suit the army's soldiers? (a fit of null suits nobody in particular) */
 export function fits(army: Army, r: RelicId): boolean {
   const n = (f: (k: UnitKind) => boolean) => army.soldiers.filter((s) => f(s.kind)).length;
@@ -568,12 +568,13 @@ export function fits(army: Army, r: RelicId): boolean {
   switch (fit) {
     case 'melee': return n((k) => !UNITS[k].ranged) >= 3;
     case 'ranged': return n((k) => !!UNITS[k].ranged) >= 2;
-    case 'shield': return n((k) => UNITS[k].shield !== undefined) >= 2;
-    case 'spear': return n((k) => !!UNITS[k].antiCharge) >= 2;
-    case 'xbow': return n((k) => XBOW.has(k)) >= 2;
+    case 'shield': return n((k) => hasSkill(k, 'shield')) >= 2;
+    case 'spear': return n((k) => hasSkill(k, 'antiCharge')) >= 2;
+    case 'xbow': return n((k) => hasSkill(k, 'xbow')) >= 2;
+    case 'charge': return n((k) => hasSkill(k, 'charge')) >= 1;
     case 'forest': return n((k) => UNITS[k].origin === 'forest') >= 2;
-    case 'mounted': return n((k) => !!UNITS[k].mounted) >= 1;
-    case 'thrown': return n((k) => UNITS[k].ammo !== undefined) >= 1;
+    case 'mounted': return n((k) => hasSkill(k, 'mounted')) >= 1;
+    case 'thrown': return n((k) => hasSkill(k, 'throw')) >= 1;
     case 'hero': return true;
     default: return false;
   }
@@ -680,16 +681,18 @@ export function buyEquipment(army: Army, id: EquipmentId): boolean {
 }
 export function equipEquipment(army: Army, soldierId: number, id: EquipmentId): boolean { const soldier=[...army.soldiers,...army.heroes].find(s=>s.id===soldierId); if(!soldier||equipmentCount(army,id)<1||!canWear(soldier.kind,id))return false; const stock=army.equipmentInventory??={}; stock[id]=(stock[id]??0)-1; if(stock[id]<=0)delete stock[id]; if(soldier.equipment)stock[soldier.equipment]=(stock[soldier.equipment]??0)+1; soldier.equipment=id; return true; }
 /** Whether a soldier or hero of this kind can wear a piece: a piece made for one kind of soldier fits only that kind. */
-export function canWear(kind: UnitKind, id: EquipmentId): boolean {
+export function canWear(kind: UnitKind, id: EquipmentId): boolean { return fitsKind(kind, gearFit(id)); }
+/** Whether a kind is of a gear class (방패병, 창병, ...): what 전용 장비 it may wear. */
+export function fitsKind(kind: UnitKind, fit: EquipmentFit | undefined): boolean {
   const st = UNITS[kind];
-  switch (gearFit(id)) {
+  switch (fit) {
     case 'melee': return !st.ranged;
     case 'ranged': return !!st.ranged && st.ammo === undefined;
-    case 'shield': return st.shield !== undefined;
-    case 'spear': return !!st.antiCharge;
-    case 'xbow': return XBOW.has(kind);
-    case 'mounted': return !!st.mounted;
-    case 'thrown': return st.ammo !== undefined;
+    case 'shield': return hasSkill(kind, 'shield'); // 전용 장비 go by the ability the kind has, not by its name
+    case 'spear': return hasSkill(kind, 'antiCharge');
+    case 'xbow': return hasSkill(kind, 'xbow');
+    case 'mounted': return hasSkill(kind, 'mounted');
+    case 'thrown': return hasSkill(kind, 'throw');
     default: return true;
   }
 }
@@ -726,7 +729,7 @@ function promoteRecruits(army: Army, n: number) {
     const s = raw.splice(Math.floor(army.rand() * raw.length), 1)[0], ways = PROMOTIONS[s.kind]!;
     const to = ways[Math.floor(army.rand() * ways.length)];
     s.xp = promoteCost(s.kind, to);
-    promote(s, to);
+    promote(s, to, army);
     s.xp = 0;
   }
 }
@@ -744,11 +747,17 @@ export function startPerk(army: Army, perk: RunPerk) {
   }
 }
 
-export function promote(s: Soldier, to: UnitKind) {
+/** Promoted out of a gear class (a 방패병 who is a 방패병 no more): the piece goes back to the stores. True if it did. */
+function dropUnfit(army: Army | undefined, s: Soldier): boolean {
+  if (!army || !s.equipment || canWear(s.kind, s.equipment)) return false;
+  return unequipEquipment(army, s.id);
+}
+export function promote(s: Soldier, to: UnitKind, army?: Army): boolean {
   if (!promotions(s).includes(to)) throw new Error(`${s.kind} cannot become ${to}`);
   s.xp -= promoteCost(s.kind, to);
   (s.promotionHistory ??= [s.kind]).push(to);
   s.kind = to;
+  return dropUnfit(army, s);
 }
 
 /** 포로 징집: where a prisoner may climb, along its own people's tree (husk → root → a line, up the line), or a special's 등급. */
@@ -762,10 +771,11 @@ export function prisonerSteps(p: Pick<Soldier, 'kind' | 'tier'>): { kind: UnitKi
   return tier < 3 ? [{ kind: p.kind, tier: tier + 1, cost: PRISONER.xp[tier + 1] }] : [];
 }
 export const prisonerPromotions = (p: Soldier) => prisonerSteps(p).filter((s) => p.xp >= s.cost);
-export function promotePrisoner(p: Soldier, to: { kind: UnitKind; tier: number }) {
+export function promotePrisoner(p: Soldier, to: { kind: UnitKind; tier: number }, army?: Army): boolean {
   const step = prisonerPromotions(p).find((s) => s.kind === to.kind && s.tier === to.tier);
   if (!step) throw new Error(`${p.kind} cannot become ${to.kind}`);
   p.xp -= step.cost; (p.promotionHistory ??= [p.kind]).push(to.kind); p.kind = to.kind; p.tier = to.tier;
+  return dropUnfit(army, p);
 }
 
 export interface BattleResult {

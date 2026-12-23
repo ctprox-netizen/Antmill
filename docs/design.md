@@ -584,3 +584,5 @@ The formation is set with a 진형 button beside 전체 in the battle cards, for
 - 0.214.2: 지도 뒷이야기 표시 (storyPending, #map-echoes 목록, echo-badge 두루마리: 기한 이후 첫 비전투 칸, 갈 수 있는 길만).
 - 0.214.3: traitBoard 시드를 마을 위치(placeAt row·col)로, heroOffer는 같은 행 다른 마을의 장수 제외.
 - 0.217.0: 사건 일러스트(ev-*.webp 세로판, __EV_ART__)·야영지/행상인 교체. 장비 개편(EquipmentFit·fx·canWear·fixEquipment·EQUIPMENT_RENAMED·__EQ_ART__로 그림 있는 것만 판매), 판매(sellEquipment, 상점 구매/판매 탭). 유물 ram·rope·pitch 변경. 난이도 FOES.press(pressAt: 장·칸별 적 체력·공격력, 보스 제외), tools/run-sim.ts로 유물·장비 포함 측정.
+- 0.217.1 보스 앞 칸(ROUTE.campRow 10)은 마을 대신 야영지로 고정. 그 앞 칸(9)에는 야영지가 나오지 않음. 대신 villageShare 0.08→0.11, campShare 0.18→0.10, eventShare 0.26→0.27: 원정 한 번에 마을 약 1.7, 야영지 약 1.5(고정 1), 이벤트 약 1.7, 정예 약 0.65, 일반 전투 약 4.4.
+- 0.217.1 전용 장비·유물·장수 기술은 병종이 아니라 특수 능력(skills.ts hasSkill)으로 판정: 「방패」 shield, 「돌격 저지」 antiCharge, 「쇠뇌」 xbow(XBOW_KINDS, 새 능력), 「기마」 mounted, 「투척」 throw, 「돌격」 charge(편자 꾸러미). 근접 공격/활·쇠뇌 사격 장비는 공격 방식으로 판정. 병사 정보 창의 병종 분류 줄은 제거.
