@@ -1,6 +1,6 @@
 {
   "name": "isles",
-  "version": "0.214.3",
+  "version": "0.215.0",
   "scripts": {
     "dev": "vite",
     "build": "tsc --noEmit && vite build",
@@ -29,4 +29,3 @@
     "vite-plugin-pwa": "^2.0.0"
   }
 }
-
