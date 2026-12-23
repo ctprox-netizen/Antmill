@@ -5,6 +5,8 @@ import { addRecruit, campHeal, campHealPct, eventHirePrice, gainRep, hasRoom, he
 import { CAMP, NOBLE_COMPANY, ORIGINS, PROMOTIONS, RELICS, RELIC_DROP, TRAITS, UNITS, WOUNDS, houseOf, promoteXp, rewardMul, type EventId, type RelicId, type TraitId, type UnitKind } from './data.ts';
 import { realmOf, routePeoples, type Place } from './route.ts';
 import type { Field } from './data.ts';
+import { EQUIPMENT, drawEquipment, equipmentTierForRow } from './equipment.ts';
+import { rollWound } from './traits.ts';
 
 export type Chip = { t: string; c: 'g' | 'r' | 'f' | 'b' | 'n' };
 /** What happens: the words for the screen, and where it goes next (another scene, a fight, or the end). */
@@ -525,3 +527,255 @@ export function storyPending(a: Army): Pending[] {
     return { id: f.id, title: t.title, bad: !!t.bad, due, left: Math.max(0, due - a.route.row) };
   });
 }
+
+// ======================================================================================================================
+// 새 이벤트 25종 (events-2102에서 옮겨 와 이야기로 다시 씀). 그림 public/assets/ui/ev-<id>.webp 가 들어오면 길에 나온다.
+// ======================================================================================================================
+const gear = (a: Army) => { const id = drawEquipment(a.rand, equipmentTierForRow(Math.max(0, a.route.row))); const inv = a.equipmentInventory ??= {}; inv[id] = (inv[id] ?? 0) + 1; put({ k: 'none', what: `장비: ${EQUIPMENT[id].name} (보관함)` }); };
+const repAll = (a: Army, n: number) => { for (const o of routePeoples(a.route)) gainRep(a, o, n); put({ k: 'none', what: `모든 부족 우호도 ${n > 0 ? '+' : ''}${n}` }); };
+const climbKind = (a: Army, k: UnitKind, steps: number) => { for (let i = 0; i < steps; i++) { const up = PROMOTIONS[k]; if (!up?.length) break; k = up[Math.floor(a.rand() * up.length)]; } return k; };
+const hireUp = (a: Army, steps: number) => { if (!hasRoom(a)) return put({ k: 'none', what: '정원이 차서 합류하지 못함' }); const k = climbKind(a, peopleKind(a), steps); addRecruit(a, k); put({ k: 'recruit', kind: k }); };
+const healOne = (a: Army) => { const s = [...a.soldiers, ...a.heroes].find((x) => x.hurt); if (!s) return put({ k: 'none', what: '다친 이 없음' }); s.hurt = false; put({ k: 'heal', n: 1 }); };
+const fitHero = (a: Army) => a.heroes.find((h) => !h.hurt);
+const hurtHero = (a: Army) => { const h = fitHero(a); if (!h) return hurt(a); h.hurt = true; (h as { wound?: unknown }).wound = rollWound(a.seed, h.id, a.island, 1); put({ k: 'hurt', kind: h.kind as UnitKind, what: `${h.name} 부상` }); };
+const ranged = (s: Soldier) => !!UNITS[s.kind].ranged;
+const xpSome = (a: Army, test: (s: Soldier) => boolean, n: number) => { const v = Math.round(n * shell(a)); let c = 0; for (const s of a.soldiers) if (test(s)) { s.xp += v; c++; } put({ k: 'none', what: c ? `원거리 병사 ${c}명 경험치 +${v}` : '해당 병사 없음' }); };
+/** 낡은 지도: the meetings of the next steps show what they are on the map */
+const reveal = (a: Army, steps: number) => { let n = 0; for (let r = a.route.row + 1; r <= a.route.row + steps && r < a.route.rows.length; r++) for (const pl of a.route.rows[r]) if (pl.type === 'event' && !pl.revealed) { pl.revealed = true; n++; } put({ k: 'none', what: n ? `앞길 사건 ${n}곳 정체 공개` : '앞길에 숨은 사건 없음' }); };
+const desertOdds = (a: Army) => Math.min(0.85, 0.35 + 0.1 * count(a, (s) => s.xp >= 60));
+
+Object.assign(STORY_WINS, {
+  ambush: { chips: (a: Army) => [{ t: `금 +${goldOf(a, 120)}`, c: 'g' }], give: (a: Army) => gainGold(a, 120) },
+  lantern: { chips: (a: Army) => [{ t: '유물 1개', c: 'b' }, { t: `금 +${goldOf(a, 40)}`, c: 'g' }], give: (a: Army, p: Place) => { relic(a, p); gainGold(a, 40); } },
+  taxGuard: { chips: (a: Army) => [{ t: `금 +${goldOf(a, 90)}`, c: 'g' }, { t: '장비 1개', c: 'b' }], give: (a: Army) => { gainGold(a, 90); gear(a); } },
+  tomb: { chips: (a: Army) => [{ t: '유물 1개', c: 'b' }, { t: `금 +${goldOf(a, 100)}`, c: 'g' }], give: (a: Army, p: Place) => { relic(a, p); gainGold(a, 100); } },
+  slavers: { chips: () => [{ t: '병사 3명 합류', c: 'g' }, { t: '사막 우호도 +3', c: 'g' }], give: (a: Army) => { recruit(a, 3); if (routePeoples(a.route).includes('nomad')) { gainRep(a, 'nomad', 3); put({ k: 'none', what: '사막 우호도 +3' }); } } },
+  oldField: { chips: (a: Army) => [{ t: '유물 1개', c: 'b' }, xpChip(15)], give: (a: Army, p: Place) => { relic(a, p); xpAll(a, 15); } },
+});
+Object.assign(ECHOES, {
+  cartDebt: { after: 2, line: '고쳐 준 짐수레의 상인이 약속한 사례금을 보내왔다.', give: (a: Army) => gainGold(a, 70) },
+  plagueThanks: { after: 2, line: '역병 마을에서 살아난 이들이 장정 하나를 보내왔다.', give: (a: Army) => recruit(a, 1) },
+  deserterTheft: { after: 1, line: '받아 준 탈영병이 밤중에 금주머니를 들고 사라졌다.', give: (a: Army) => { const v = Math.min(a.gold, 40); a.gold -= v; put({ k: 'gold', n: -v }); } },
+  runeOath: { after: 1, line: '룬 비석의 맹세가 깨어났다. 맹세한 병사의 눈빛이 달라졌다.', give: (a: Army) => mark(veteran(a), 'strong') },
+  watchTower: { after: 2, line: '파수꾼이 일러 준 옛 보급고에서 물자를 찾았다.', give: (a: Army) => gainGold(a, 60) },
+  oasisWell: { after: 2, line: '오아시스에서 길어 온 물을 비싼 값에 팔았다.', give: (a: Army) => gainGold(a, 55) },
+});
+const echoNames: Record<string, string> = { cartDebt: '짐수레 상인의 사례', plagueThanks: '역병 마을의 보답', deserterTheft: '탈영병의 손버릇', runeOath: '룬 맹세의 각성', watchTower: '파수꾼의 보급고', oasisWell: '오아시스 물 장사' };
+Object.assign(ECHO_TITLES, Object.fromEntries(Object.entries(echoNames).map(([k, title]) => [k, k === 'deserterTheft' ? { title, bad: true } : { title }])));
+
+const NEW_STORIES: Partial<Record<EventId, Story>> = {
+  mercs: { start: 'camp', scenes: {
+    camp: { line: '값만 맞으면 누구 편에도 서는 자들', text: '우두머리가 손가락 세 개를 펴 보인다. 뒤에 선 용병들은 하나같이 노련해 보인다.', choices: [
+      { ic: 'recruit', title: '한 명을 고용한다', gold: 80, chips: () => [{ t: '금 -80', c: 'r' }, { t: '3티어 병사 1명', c: 'g' }], win: end((a) => { pay(a, 80); hireUp(a, 2); return '가장 흉터가 많은 자가 앞으로 나섰다.'; }) },
+      { ic: 'pouch', title: '값을 깎는다', gold: 50, chips: () => [{ t: '금 -50', c: 'r' }, { t: '50%: 3티어 병사', c: 'g' }, { t: '50%: 2티어 병사', c: 'n' }], odds: () => 0.5,
+        win: end((a) => { pay(a, 50); hireUp(a, 2); return '우두머리가 혀를 차며 손을 맞잡았다.'; }), lose: end((a) => { pay(a, 50); hireUp(a, 1); return '"그 값이면 이 녀석이나 데려가시오." 풋내기가 따라왔다.'; }) },
+      { ic: 'escort', title: '우두머리와 팔씨름한다', chips: () => [{ t: '40%: 3티어 병사 무료', c: 'g' }, { t: '60%: 고참 「소심함」', c: 'r' }], odds: () => 0.4,
+        win: end((a) => { hireUp(a, 2); return '우두머리의 손등이 탁자에 닿았다. 약속대로 한 명을 내주었다.'; }), lose: end((a) => { mark(veteran(a), 'timid'); return '고참의 팔이 꺾였다. 용병들의 비웃음이 오래 남았다.'; }) },
+      { ic: 'fast', title: '거절한다', chips: () => [xpChip(5)], win: end((a) => { xpAll(a, 5); return '용병들은 어깨를 으쓱하고 떠났다.'; }) },
+    ] },
+  } },
+  fieldHospital: { start: 'tent', scenes: {
+    tent: { line: '약초 냄새 나는 천막에 의원이 있다', text: '돈을 내면 모두 돌봐 주겠단다. 일손이 모자라 보인다.', choices: [
+      { ic: 'pray', title: '모두 치료받는다', gold: 40, chips: () => [{ t: '금 -40', c: 'r' }, { t: '부상자 모두 회복', c: 'g' }], win: end((a) => { pay(a, 40); healAll(a); return '의원이 밤새 붕대를 감았다.'; }) },
+      { ic: 'take', title: '약초만 얻는다', chips: () => [{ t: '부상자 1명 회복', c: 'g' }], win: end((a) => { healOne(a); return '쓴 약초 한 줌으로 한 명을 돌봤다.'; }) },
+      { ic: 'food', title: '일손을 거든다', chips: () => [{ t: '부상자 1명 회복', c: 'g' }, { t: '병사 1명 「빠른 회복」', c: 'g' }], win: end((a) => { healOne(a); mark(anyone(a), 'mender'); return '의원 곁에서 일한 병사 하나가 상처 돌보는 법을 익혔다.'; }) },
+    ] },
+  } },
+  duel: { start: 'field', scenes: {
+    field: { line: '적 용사가 홀로 나와 칼끝을 겨눈다', text: '이기면 그가 가진 것을, 지면 이름을 잃는다.', choices: [
+      { ic: 'escort', title: '장수가 결투에 나선다', need: { label: '다치지 않은 장수', ok: (a) => !!fitHero(a) }, chips: () => [{ t: '65%: 유물 + 금', c: 'g' }, { t: '35%: 장수 부상', c: 'r' }], odds: () => 0.65,
+        win: end((a, p) => { relic(a, p); gainGold(a, 40); merit(a, 1); return '장수의 칼이 용사의 투구를 갈랐다.'; }), lose: end((a) => { hurtHero(a); return '용사의 칼끝이 장수의 옆구리를 스쳤다.'; }) },
+      { ic: 'escort', title: '고참이 대신 나선다', chips: () => [{ t: '40%: 금 + 고참 「침착함」', c: 'g' }, { t: '60%: 고참 부상', c: 'r' }], odds: () => 0.4,
+        win: end((a) => { const v = veteran(a); gainGold(a, 60); mark(v, 'steady'); return '고참이 끝까지 물러서지 않았다.'; }), lose: end((a) => { hurt(a); return '고참이 무릎을 꿇었다. 용사는 침을 뱉고 돌아섰다.'; }) },
+      { ic: 'fast', title: '무시한다', chips: () => [xpChip(5)], win: end((a) => { xpAll(a, 5); return '용사의 조롱을 뒤로하고 길을 갔다.'; }) },
+    ] },
+  } },
+  gamble: { start: 'table', scenes: {
+    table: { line: '주사위 굴러가는 소리', text: '판돈만 걸면 누구든 앉을 수 있다. 딜러의 손놀림이 수상하다.', choices: [
+      { ic: 'pouch', title: '판돈 50을 건다', gold: 50, chips: () => [{ t: '50%: 금 +100', c: 'g' }, { t: '50%: 금 -50', c: 'r' }], odds: () => 0.5,
+        win: { fx: (a) => { gainGold(a, 50); return '주사위가 여섯을 보였다. 한 판 더?'; }, next: 'again' }, lose: end((a) => { pay(a, 50); return '판돈이 딜러 쪽으로 쓸려 갔다.'; }) },
+      { ic: 'take', title: '속임수를 잡아낸다', need: { label: '병사 「빠른 손」·「눈썰미」', ok: (a) => a.soldiers.some((s) => s.traits?.includes('deft') || s.traits?.includes('learner')) },
+        chips: (a) => [{ t: `금 +${goldOf(a, 70)}`, c: 'g' }], win: end((a) => { gainGold(a, 70); return '소매 속 가짜 주사위를 끄집어냈다. 딜러가 판돈을 두고 달아났다.'; }) },
+      { ic: 'fast', title: '구경만 한다', chips: () => [xpChip(5)], win: end((a) => { xpAll(a, 5); return '구경꾼 틈에서 웃고 떠들었다.'; }) },
+    ] },
+    again: { line: '한 판 더', text: '딴 돈을 그대로 걸면 두 배다. 딜러가 웃는다.', choices: [
+      { ic: 'pouch', title: '딴 돈을 다 건다', chips: () => [{ t: '40%: 금 +100 더', c: 'g' }, { t: '60%: 딴 돈을 잃는다', c: 'r' }], odds: () => 0.4,
+        win: end((a) => { gainGold(a, 100); mark(anyone(a), 'looter'); return '판이 뒤집혔다. 구경하던 병사 하나가 도박에 눈을 떴다.'; }), lose: end((a) => { pay(a, 50); return '마지막 주사위가 하나를 보였다.'; }) },
+      { ic: 'fast', title: '일어선다', chips: () => [{ t: '딴 돈을 챙긴다', c: 'g' }], win: end(() => { put({ k: 'none', what: '딴 돈 지킴' }); return '"오늘은 여기까지." 딜러가 아쉬워했다.'; }) },
+    ] },
+  } },
+  oldMap: { start: 'pack', scenes: {
+    pack: { line: '빛바랜 지도에 붉은 표시가 남았다', text: '이 근방 길이 적혀 있다. 표시 하나는 근처 바위 밑을 가리킨다.', choices: [
+      { ic: 'take', title: '지도를 읽는다', chips: () => [{ t: '앞길 3칸의 사건 정체 공개', c: 'g' }], win: end((a) => { reveal(a, 3); return '앞으로 마주칠 일들이 지도에 적혀 있었다.'; }) },
+      { ic: 'sell', title: '지도를 판다', chips: (a) => [{ t: `금 +${goldOf(a, 30)}`, c: 'g' }], win: end((a) => { gainGold(a, 30); return '길잡이 하나가 지도를 사 갔다.'; }) },
+      { ic: 'loot', title: '붉은 표시를 판다', chips: () => [{ t: '55%: 유물 1개', c: 'b' }, { t: '45%: 병사 부상', c: 'r' }], odds: () => 0.55,
+        win: end((a, p) => { relic(a, p); return '바위 밑에서 기름종이에 싼 상자가 나왔다.'; }), lose: end((a) => { hurt(a); return '바위가 굴러 한 명의 발을 찧었다. 밑에는 아무것도 없었다.'; }) },
+    ] },
+  } },
+  spring: { start: 'rock', scenes: {
+    rock: { line: '차갑고 맑은 물이 솟는다', text: '병사들이 앞다퉈 물통을 채운다. 샘 바닥에 동전이 반짝인다.', choices: [
+      { ic: 'pray', title: '쉬어 간다', chips: () => [{ t: '부상자 모두 회복', c: 'g' }], win: end((a) => { healAll(a); return '찬물에 상처를 씻고 푹 쉬었다.'; }) },
+      { ic: 'sell', title: '물을 길어 판다', chips: (a) => [{ t: `금 +${goldOf(a, 25)}`, c: 'g' }], win: end((a) => { gainGold(a, 25); return '물통을 채워 다음 마을에 팔았다.'; }) },
+      { ic: 'loot', title: '샘 바닥의 동전을 줍는다', chips: (a) => [{ t: `금 +${goldOf(a, 45)}`, c: 'g' }, { t: '50%: 병사 「불운」', c: 'r' }], odds: () => 0.5,
+        win: end((a) => { gainGold(a, 45); return '소원을 빌던 동전이 한 주먹이었다.'; }), lose: end((a) => { gainGold(a, 45); mark(anyone(a), 'unlucky'); return '동전을 주운 병사의 얼굴이 어두워졌다. 남의 소원을 훔친 셈이다.'; }) },
+    ] },
+  } },
+  hunt: { start: 'woods', scenes: {
+    woods: { line: '짐승 발자국이 잔뜩 찍혀 있다', text: '사냥은 좋은 훈련이지만 다칠 수도 있다. 큰 멧돼지 발자국도 섞여 있다.', choices: [
+      { ic: 'escort', title: '사냥한다', chips: () => [xpChip(15), { t: '30%: 병사 부상', c: 'r' }], odds: () => 0.7,
+        win: end((a) => { xpAll(a, 15); return '사슴 몇 마리를 잡아 배불리 먹었다.'; }), lose: end((a) => { xpAll(a, 15); hurt(a); return '덤불에서 튀어나온 멧돼지에 한 명이 받혔다.'; }) },
+      { ic: 'sell', title: '덫을 놓아 고기를 판다', chips: (a) => [{ t: `금 +${goldOf(a, 35)}`, c: 'g' }], win: end((a) => { gainGold(a, 35); return '덫에 걸린 짐승을 손질해 팔았다.'; }) },
+      { ic: 'escort', title: '궁수들이 멧돼지를 몬다', need: { label: '원거리 병사 3명 이상', ok: (a) => count(a, ranged) >= 3 }, chips: (a) => [xpChip(20), { t: `금 +${goldOf(a, 30)}`, c: 'g' }],
+        win: end((a) => { xpAll(a, 20); gainGold(a, 30); return '화살이 비처럼 쏟아졌다. 멧돼지 가죽이 제값을 받았다.'; }) },
+    ] },
+  } },
+  deserter: { start: 'bush', scenes: {
+    bush: { line: '군복을 벗어 던진 병사가 떨고 있다', text: '받아 주면 싸우겠다고 한다. 손버릇이 나쁘다는 소문도 있다.', choices: [
+      { ic: 'recruit', title: '받아 준다', chips: (a) => [{ t: '1티어 병사 1명', c: 'g' }, { t: `${pct(1 - desertOdds(a))}: 뒷날 금을 훔쳐 달아남`, c: 'r' }], odds: (a) => desertOdds(a),
+        win: end((a) => { recruit(a, 1); return '고참들의 눈초리에 탈영병이 고개를 숙였다.'; }), lose: end((a) => { recruit(a, 1); flag(a, 'deserterTheft'); later(); return '탈영병이 짐 꾸러미를 힐끔거렸다.'; }) },
+      { ic: 'fast', title: '돌려보낸다', chips: () => [{ t: '장수 출전 기록 +1', c: 'g' }], win: end((a) => { merit(a, 1); return '장수가 탈영병에게 빵을 쥐여 주고 돌려보냈다.'; }) },
+      { ic: 'take', title: '심문한다', chips: () => [{ t: '앞길 2칸의 사건 정체 공개', c: 'g' }], win: end((a) => { reveal(a, 2); return '탈영병이 아는 길과 숨은 것들을 털어놓았다.'; }) },
+    ] },
+  } },
+  smith: { start: 'cart', scenes: {
+    cart: { line: '수레에 모루를 싣고 다니는 장인', text: '쓸 만한 물건을 몇 개 만들어 두었다. 쇠만 있으면 더 만들 수 있다고 한다.', choices: [
+      { ic: 'relic', title: '장비를 산다', gold: 40, chips: () => [{ t: '금 -40', c: 'r' }, { t: '장비 1개', c: 'b' }], win: end((a) => { pay(a, 40); gear(a); return '대장장이가 물건을 기름천에 싸 주었다.'; }) },
+      { ic: 'sell', title: '고철을 판다', chips: (a) => [{ t: `금 +${goldOf(a, 30)}`, c: 'g' }], win: end((a) => { gainGold(a, 30); return '부서진 무기를 모루 옆에 내려놓았다.'; }) },
+      { ic: 'take', title: '장비 손질을 맡긴다', chips: () => [{ t: '고참 「맷집」', c: 'g' }], win: end((a) => { mark(veteran(a), 'tough'); return '고참의 갑옷 이음매가 새로 조여졌다.'; }) },
+    ] },
+  } },
+  oldField: { start: 'grass', scenes: {
+    grass: { line: '녹슨 칼과 뼈가 풀숲에 흩어져 있다', text: '쓸 만한 것이 묻혀 있을지 모른다. 해가 지면 이상한 소리가 난다고 한다.', choices: [
+      { ic: 'loot', title: '뒤진다', chips: () => [{ t: '60%: 유물 1개', c: 'b' }, { t: '40%: 병사 부상', c: 'r' }], odds: () => 0.6,
+        win: end((a, p) => { relic(a, p); return '갑옷 더미 아래서 장군의 유품이 나왔다.'; }), lose: end((a) => { hurt(a); return '녹슨 창끝에 한 명이 찔렸다.'; }) },
+      { ic: 'pray', title: '묻어 준다', chips: () => [xpChip(15), { t: '병사 1명 「침착함」', c: 'g' }], win: end((a) => { xpAll(a, 15); mark(anyone(a), 'steady'); return '흙을 덮으며 병사들이 말이 없어졌다.'; }) },
+      { ic: 'escort', title: '밤까지 기다린다', chips: fightChips('oldField'), win: fight('oldField', '해가 지자 뼈들이 일어섰다!') },
+    ] },
+  } },
+  brokenCart: { start: 'road', scenes: {
+    road: { line: '바퀴 빠진 수레 옆에서 상인이 한숨을 쉰다', text: '고쳐 주면 사례하겠단다. 짐칸에서 수상한 소리가 난다.', choices: [
+      { ic: 'take', title: '고쳐 준다', chips: (a) => [{ t: `금 +${goldOf(a, 40)}`, c: 'g' }, { t: '40%: 병사 부상', c: 'r' }], odds: () => 0.6,
+        win: end((a) => { gainGold(a, 40); return '바퀴를 끼우자 상인이 동전을 세어 주었다.'; }), lose: end((a) => { gainGold(a, 40); hurt(a); return '수레가 기울며 한 명의 손을 찧었다.'; }) },
+      { ic: 'pouch', title: '외상으로 고쳐 준다', chips: (a) => [{ t: `2칸 뒤 금 +${goldOf(a, 70)}`, c: 'n' }], win: end((a) => { flag(a, 'cartDebt'); later(); return '"다음 마을에서 꼭 갚겠소." 상인이 이름을 적어 주었다.'; }) },
+      { ic: 'loot', title: '짐칸을 연다', chips: () => [{ t: '다음 장면', c: 'n' }], win: { fx: () => '짐칸 안에 사슬에 묶인 소년이 있다. 상인의 얼굴이 하얗게 질린다.', next: 'cage' } },
+    ] },
+    cage: { line: '짐칸 속 소년', text: '상인은 노예를 몰래 나르고 있었다.', choices: [
+      { ic: 'escort', title: '소년을 풀어 준다', chips: () => [{ t: '병사 1명 합류', c: 'g' }, { t: '장수 출전 기록 +1', c: 'g' }], win: end((a) => { recruit(a, 1); merit(a, 1); return '사슬을 끊자 소년이 창을 집어 들었다.'; }) },
+      { ic: 'sell', title: '입막음 값을 받는다', chips: (a) => [{ t: `금 +${goldOf(a, 80)}`, c: 'g' }, { t: '고참 「피에 굶주림」', c: 'f' }], win: end((a) => { gainGold(a, 80); mark(veteran(a), 'bloodthirsty'); return '상인이 금을 쥐여 주고 서둘러 떠났다.'; }) },
+    ] },
+  } },
+  storyteller: { start: 'tavern', scenes: {
+    tavern: { line: '이 땅의 우두머리 이야기를 안다는 노인', text: '술 한 잔이면 무엇이든 말해 준다. 노래도 한 곡 할 줄 안다.', choices: [
+      { ic: 'pouch', title: '술을 사고 이야기를 듣는다', gold: 10, chips: () => [{ t: '금 -10', c: 'r' }, { t: '병사 1명 「눈썰미」', c: 'g' }, xpChip(10)], win: end((a) => { pay(a, 10); xpAll(a, 10); mark(anyone(a), 'learner'); return '젊은 병사 하나가 옛 전투 이야기에 눈을 빛냈다.'; }) },
+      { ic: 'food', title: '술만 마신다', chips: () => [xpChip(10)], win: end((a) => { xpAll(a, 10); return '모처럼 웃음소리가 났다.'; }) },
+      { ic: 'pray', title: '전쟁 노래를 청한다', chips: () => [{ t: '50%: 병사 「무모함」(양날)', c: 'f' }, { t: '50%: 병사 「침착함」', c: 'g' }], odds: () => 0.5,
+        win: end((a) => { mark(anyone(a), 'steady'); return '느린 노래에 병사 하나가 마음을 가라앉혔다.'; }), lose: end((a) => { mark(anyone(a), 'reckless'); return '피 끓는 노래에 병사 하나가 탁자를 걷어찼다.'; }) },
+    ] },
+  } },
+  plague: { start: 'gate', scenes: {
+    gate: { line: '문마다 흰 천이 걸려 있다', text: '약을 나눠 주면 소문이 퍼질 것이다. 하지만 병이 옮을 수도 있다.', choices: [
+      { ic: 'pray', title: '약을 나눠 준다', gold: 30, chips: () => [{ t: '금 -30', c: 'r' }, { t: '모든 부족 우호도 +2', c: 'g' }], win: end((a) => { pay(a, 30); repAll(a, 2); return '약을 받은 이들이 우리 깃발을 기억하겠다고 했다.'; }) },
+      { ic: 'food', title: '직접 들어가 돌본다', chips: () => [{ t: '뒷날 장정 1명', c: 'n' }, { t: '50%: 병사 「병약함」', c: 'r' }], odds: () => 0.5,
+        win: end((a) => { flag(a, 'plagueThanks'); later(); return '병사들이 마스크를 쓰고 집집마다 돌았다.'; }), lose: end((a) => { flag(a, 'plagueThanks'); later(); mark(anyone(a), 'sickly'); return '마을은 살았지만 병사 하나가 기침을 달고 나왔다.'; }) },
+      { ic: 'fast', title: '피해 간다', chips: (a) => [{ t: `금 +${goldOf(a, 10)}`, c: 'g' }], win: end((a) => { gainGold(a, 10); return '멀찍이 돌아가다 버려진 동전을 주웠다.'; }) },
+    ] },
+  } },
+  instructor: { start: 'yard', scenes: {
+    yard: { line: '흉터투성이 노병이 장작을 팬다', text: '한 명쯤은 제대로 가르쳐 주겠단다. 다 같이 굴려 줄 수도 있다고.', choices: [
+      { ic: 'promote', title: '한 명을 맡긴다', gold: 60, chips: () => [{ t: '금 -60', c: 'r' }, { t: '병사 1명 즉시 승급 가능', c: 'g' }], win: end((a) => { pay(a, 60); readyOne(a); return '노병이 한 명을 데려가 사흘 밤낮을 굴렸다.'; }) },
+      { ic: 'escort', title: '모두 혹독하게 굴린다', chips: () => [xpChip(25), { t: '35%: 병사 부상', c: 'r' }], odds: () => 0.65,
+        win: end((a) => { xpAll(a, 25); return '쓰러질 때까지 뛰고 찔렀다.'; }), lose: end((a) => { xpAll(a, 25); hurt(a); return '훈련 중에 한 명이 쓰러졌다.'; }) },
+      { ic: 'take', title: '조언만 듣는다', chips: () => [xpChip(10)], win: end((a) => { xpAll(a, 10); return '"방패는 내리지 마라." 노병이 짧게 말했다.'; }) },
+    ] },
+  } },
+  ambush: { start: 'bush', scenes: {
+    bush: { line: '덤불 속에 적이 숨었던 자리가 있다', text: '아직 근처에서 쉬고 있을 것이다. 발자국이 계곡 쪽으로 이어진다.', choices: [
+      { ic: 'escort', title: '역매복을 건다', chips: fightChips('ambush'), win: fight('ambush', '쉬고 있던 적의 진지를 덮친다!') },
+      { ic: 'fast', title: '돌아간다', chips: (a) => [{ t: `금 +${goldOf(a, 15)}`, c: 'g' }], win: end((a) => { gainGold(a, 15); return '우회로에서 떨어진 짐을 주웠다.'; }) },
+      { ic: 'take', title: '함정을 놓고 지나간다', chips: () => [xpChip(10), { t: '병사 1명 「신중함」', c: 'g' }], win: end((a) => { xpAll(a, 10); mark(anyone(a), 'careful'); return '덤불마다 올무를 놓고 조용히 떠났다.'; }) },
+    ] },
+  } },
+  tomb: { start: 'crypt', scenes: {
+    crypt: { line: '쇠사슬로 감긴 석관이 놓여 있다', text: '봉인 아래서 무언가 긁는 소리가 난다.', choices: [
+      { ic: 'pray', title: '봉인을 지킨다', chips: () => [{ t: '유물 1개', c: 'b' }], win: end((a, p) => { relic(a, p); return '봉인 앞에 놓인 공물을 거두었다. 긁는 소리가 잦아들었다.'; }) },
+      { ic: 'loot', title: '파헤친다', chips: fightChips('tomb'), win: fight('tomb', '사슬이 끊어지자 석관 속 망자들이 일어선다!') },
+      { ic: 'sell', title: '사슬만 떼어 판다', chips: (a) => [{ t: `금 +${goldOf(a, 35)}`, c: 'g' }, { t: '50%: 병사 「소심함」', c: 'r' }], odds: () => 0.5,
+        win: end((a) => { gainGold(a, 35); return '쇠사슬은 좋은 값을 받았다.'; }), lose: end((a) => { gainGold(a, 35); mark(anyone(a), 'timid'); return '사슬을 떼던 병사가 석관 속 눈과 마주쳤다.'; }) },
+    ] },
+  } },
+  lantern: { start: 'mist', scenes: {
+    mist: { line: '안개 너머에서 등불 하나가 흔들린다', text: '누가 들고 있는지는 보이지 않는다.', choices: [
+      { ic: 'escort', title: '따라간다', chips: () => [{ t: '50%: 숨겨진 보물', c: 'g' }, { t: '50%: 함정 · 전투', c: 'f' }], odds: () => 0.5,
+        win: end((a, p) => { relic(a, p); return '등불이 멈춘 곳에 낡은 궤짝이 놓여 있었다.'; }), lose: fight('lantern', '등불이 꺼지고 사방에서 망자들이 다가온다!') },
+      { ic: 'fast', title: '무시한다', chips: () => [xpChip(5)], win: end((a) => { xpAll(a, 5); return '등불은 한참 따라오다 사라졌다.'; }) },
+      { ic: 'take', title: '활로 등불을 쏜다', need: { label: '원거리 병사 2명 이상', ok: (a) => count(a, ranged) >= 2 }, chips: (a) => [{ t: `금 +${goldOf(a, 50)}`, c: 'g' }],
+        win: end((a) => { gainGold(a, 50); return '등불이 떨어지며 도둑 하나가 비명을 질렀다. 훔친 돈주머니를 두고 달아났다.'; }) },
+    ] },
+  } },
+  watchman: { start: 'tower', scenes: {
+    tower: { line: '무너진 망루에 노병 하나가 남았다', text: '지킬 것이 사라졌으니 함께 가겠단다. 옛 보급고 위치도 안다고 한다.', choices: [
+      { ic: 'recruit', title: '합류시킨다', chips: () => [{ t: '2티어 병사 1명', c: 'g' }], win: end((a) => { hireUp(a, 1); return '노병이 녹슨 창을 닦아 들었다.'; }) },
+      { ic: 'sell', title: '보급품을 받는다', chips: (a) => [{ t: `금 +${goldOf(a, 40)}`, c: 'g' }], win: end((a) => { gainGold(a, 40); return '망루 창고의 마지막 보급품을 넘겨받았다.'; }) },
+      { ic: 'take', title: '보급고 위치를 묻는다', chips: (a) => [{ t: `2칸 뒤 금 +${goldOf(a, 60)}`, c: 'n' }, xpChip(5)], win: end((a) => { xpAll(a, 5); flag(a, 'watchTower'); later(); return '노병이 손가락으로 산등성이를 가리켰다.'; }) },
+    ] },
+  } },
+  runestone: { start: 'stone', scenes: {
+    stone: { line: '피로 새긴 룬이 희미하게 빛난다', text: '맹세하면 힘을 주지만 대가를 요구한다고 한다.', choices: [
+      { ic: 'pray', title: '피로 맹세한다', chips: () => [{ t: '뒷날 고참 「장사」', c: 'g' }, { t: '병사 1명 부상', c: 'r' }], win: end((a) => { hurt(a); flag(a, 'runeOath'); later(); return '손바닥을 그어 비석에 피를 바쳤다.'; }) },
+      { ic: 'sell', title: '비석을 깬다', chips: (a) => [{ t: `금 +${goldOf(a, 50)}`, c: 'g' }, { t: '50%: 병사 「불운」', c: 'r' }], odds: () => 0.5,
+        win: end((a) => { gainGold(a, 50); return '비석 속에 은 조각이 박혀 있었다.'; }), lose: end((a) => { gainGold(a, 50); mark(anyone(a), 'unlucky'); return '비석이 쪼개지는 순간 찬바람이 병사 하나를 스쳤다.'; }) },
+      { ic: 'take', title: '북방 병사가 룬을 읽는다', need: { label: '해안 출신 병사 2명 이상', ok: (a) => count(a, ofPeople('coast')) >= 2 }, chips: () => [{ t: '병사 1명 「질긴 목숨」', c: 'g' }, xpChip(10)],
+        win: end((a) => { mark(anyone(a), 'hardy'); xpAll(a, 10); return '룬은 쓰러지지 않는 자의 이름을 새기고 있었다.'; }) },
+    ] },
+  } },
+  oasis: { start: 'palms', scenes: {
+    palms: { line: '모래 언덕 사이에 야자수가 서 있다', text: '물도 그늘도 넉넉하다. 대상들이 물을 비싸게 산다.', choices: [
+      { ic: 'pray', title: '쉰다', chips: () => [{ t: '부상자 모두 회복', c: 'g' }], win: end((a) => { healAll(a); return '그늘 아래서 이틀을 쉬었다.'; }) },
+      { ic: 'sell', title: '물을 판다', chips: (a) => [{ t: `금 +${goldOf(a, 60)}`, c: 'g' }], win: end((a) => { gainGold(a, 60); return '지나던 대상이 물통을 몽땅 사 갔다.'; }) },
+      { ic: 'take', title: '물을 길어 간다', chips: () => [{ t: '부상자 1명 회복', c: 'g' }, { t: '뒷날 물 장사', c: 'n' }], win: end((a) => { healOne(a); flag(a, 'oasisWell'); later(); return '가죽 부대마다 물을 가득 채웠다.'; }) },
+    ] },
+  } },
+  sandstorm: { start: 'sky', scenes: {
+    sky: { line: '하늘이 누렇게 물든다', text: '버틸 것인가, 돌아갈 것인가.', choices: [
+      { ic: 'escort', title: '버틴다', chips: () => [xpChip(20), { t: '40%: 병사 부상', c: 'r' }], odds: () => 0.6,
+        win: end((a) => { xpAll(a, 20); return '모래에 눈을 감고 서로 등을 맞댔다.'; }), lose: end((a) => { xpAll(a, 20); hurt(a); return '날아온 돌에 한 명이 쓰러졌다.'; }) },
+      { ic: 'fast', title: '우회한다', gold: 20, chips: () => [{ t: '금 -20', c: 'r' }], win: end((a) => { pay(a, 20); return '먼 길을 도느라 물과 식량이 들었다.'; }) },
+      { ic: 'take', title: '사막 길잡이를 따른다', need: { label: '사막 출신 병사 2명 이상', ok: (a) => count(a, ofPeople('nomad')) >= 2 }, chips: () => [xpChip(20), { t: '부상 없음', c: 'g' }],
+        win: end((a) => { xpAll(a, 20); return '사막 사내들이 바위 그늘을 찾아 모두를 이끌었다.'; }) },
+    ] },
+  } },
+  slavers: { start: 'chain', scenes: {
+    chain: { line: '사슬에 묶인 사막 사람들이 끌려간다', text: '노예상은 값을 부른다. 호위는 몇 안 된다.', choices: [
+      { ic: 'escort', title: '노예상을 친다', chips: fightChips('slavers'), win: fight('slavers', '부대가 노예상의 호위를 향해 달려든다.') },
+      { ic: 'pouch', title: '몸값을 치르고 풀어 준다', gold: 70, chips: () => [{ t: '금 -70', c: 'r' }, { t: '병사 2명 합류', c: 'g' }, { t: '사막 우호도 +3', c: 'g' }],
+        win: end((a) => { pay(a, 70); recruit(a, 2); if (routePeoples(a.route).includes('nomad')) { gainRep(a, 'nomad', 3); put({ k: 'none', what: '사막 우호도 +3' }); } return '사슬이 풀린 이들이 무릎을 꿇었다.'; }) },
+      { ic: 'sell', title: '거래한다', chips: (a) => [{ t: `금 +${goldOf(a, 80)}`, c: 'g' }, { t: '사막 우호도 -3', c: 'r' }],
+        win: end((a) => { gainGold(a, 80); if (routePeoples(a.route).includes('nomad')) { gainRep(a, 'nomad', -3); put({ k: 'none', what: '사막 우호도 -3' }); } return '노예상과 손을 잡았다. 사막 사람들의 눈길이 차가웠다.'; }) },
+    ] },
+  } },
+  ironMine: { start: 'shaft', scenes: {
+    shaft: { line: '갱도 입구에 광석 수레가 남았다', text: '대장간 도구도 그대로다. 갱도 안쪽은 어둡다.', choices: [
+      { ic: 'relic', title: '장비를 만든다', chips: () => [{ t: '장비 1개', c: 'b' }], win: end((a) => { gear(a); return '버려진 화로에 불을 지폈다.'; }) },
+      { ic: 'sell', title: '광석을 판다', chips: (a) => [{ t: `금 +${goldOf(a, 70)}`, c: 'g' }], win: end((a) => { gainGold(a, 70); return '광석 수레를 끌고 가 팔았다.'; }) },
+      { ic: 'loot', title: '갱도 깊이 들어간다', chips: () => [{ t: '55%: 장비 2개', c: 'b' }, { t: '45%: 낙반 · 병사 부상', c: 'r' }], odds: () => 0.55,
+        win: end((a) => { gear(a); gear(a); return '갱도 끝에 광부들이 숨겨 둔 물건이 있었다.'; }), lose: end((a) => { hurt(a); return '천장이 무너져 한 명이 깔렸다.'; }) },
+    ] },
+  } },
+  taxman: { start: 'gate', scenes: {
+    gate: { line: '징세관이 호위병을 거느리고 길을 막는다', text: '통행세를 내라고 한다.', choices: [
+      { ic: 'pouch', title: '세금을 낸다', gold: 40, chips: () => [{ t: '금 -40', c: 'r' }], win: end((a) => { pay(a, 40); return '징세관이 장부에 이름을 적었다.'; }) },
+      { ic: 'escort', title: '거부한다', chips: fightChips('taxGuard'), win: fight('taxGuard', '징세관이 호위병들에게 손짓한다.') },
+      { ic: 'take', title: '뇌물을 쥐여 준다', gold: 15, chips: () => [{ t: '금 -15', c: 'r' }, { t: '60%: 그대로 통과', c: 'g' }, { t: '40%: 세금도 낸다', c: 'r' }], odds: () => 0.6,
+        win: end((a) => { pay(a, 15); return '징세관이 슬쩍 눈을 감았다.'; }), lose: end((a) => { pay(a, 15); pay(a, 40); return '뇌물을 받고도 징세관은 세금을 챙겼다.'; }) },
+    ] },
+  } },
+  boltNest: { start: 'post', scenes: {
+    post: { line: '쇠뇌와 화살통이 진지에 남았다', text: '쓸 만한 것이 꽤 있다. 큰 쇠뇌는 아직 작동한다.', choices: [
+      { ic: 'relic', title: '쇠뇌를 챙긴다', chips: () => [{ t: '유물 1개', c: 'b' }], win: end((a, p) => { relic(a, p); return '가장 성한 쇠뇌를 짐에 실었다.'; }) },
+      { ic: 'take', title: '화살을 챙긴다', chips: () => [{ t: '원거리 병사 경험치 +20', c: 'g' }], win: end((a) => { xpSome(a, ranged, 20); return '궁수들이 화살통을 가득 채우고 과녁을 쐈다.'; }) },
+      { ic: 'sell', title: '큰 쇠뇌를 분해해 판다', chips: (a) => [{ t: `금 +${goldOf(a, 55)}`, c: 'g' }, { t: '30%: 병사 부상', c: 'r' }], odds: () => 0.7,
+        win: end((a) => { gainGold(a, 55); return '쇠 부품이 좋은 값을 받았다.'; }), lose: end((a) => { gainGold(a, 55); hurt(a); return '시위가 튕겨 한 명이 다쳤다.'; }) },
+    ] },
+  } },
+};
+Object.assign(STORIES, NEW_STORIES);

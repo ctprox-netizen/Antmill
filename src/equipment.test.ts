@@ -1,29 +1,29 @@
 import { ROUTE } from './data.ts';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { EQUIPMENT, EQUIPMENT_LIST, equipmentTierForRow, rollEquipmentReward } from './equipment.ts';
-import { buyEquipment, dismissSoldier, equipEquipment, equipmentCount, newArmy, unequipEquipment } from './army.ts';
-import { startBattle } from './battle.ts';
+import { EQUIPMENT, EQUIPMENT_LIST, equipmentTierForRow, gearFit, rollEquipmentReward, sellPrice } from './equipment.ts';
+import { buyEquipment, canWear, dismissSoldier, equipEquipment, equipmentCount, fixEquipment, newArmy, sellEquipment, unequipEquipment } from './army.ts';
+import { hurt, startBattle } from './battle.ts';
 import { makeIsland } from './island.ts';
 import { makeRoute } from './route.ts';
 
-test('30 shared equipment pieces across four tiers', () => {
- assert.equal(EQUIPMENT_LIST.length,30);
- assert.deepEqual([1,2,3,4].map(t=>EQUIPMENT_LIST.filter(id=>EQUIPMENT[id].tier===t).length),[12,9,6,3]);
+test('36 equipment pieces across four tiers', () => {
+ assert.equal(EQUIPMENT_LIST.length,36);
+ assert.deepEqual([1,2,3,4].map(t=>EQUIPMENT_LIST.filter(id=>EQUIPMENT[id].tier===t).length),[9,11,13,3]);
  assert.deepEqual([-1,0,5,6,9,10,20].map(equipmentTierForRow),[2,2,2,3,3,4,4]);
  for(const id of EQUIPMENT_LIST) assert.ok(EQUIPMENT[id].price>0&&EQUIPMENT[id].note.length>0);
 });
 test('a soldier wears one item and replacing it returns the old item to stock', () => {
  const army=newArmy(1,['conscript','woodsman'],812), [a,b]=army.soldiers; army.gold=1000;
- const village=army.route.rows[0][0]; village.type='village'; village.equipmentWares=['whetstone','ironCap']; army.route.row=0; army.route.col=0;
- assert.ok(buyEquipment(army,'whetstone')); assert.ok(buyEquipment(army,'ironCap'));
- assert.ok(equipEquipment(army,a.id,'whetstone')); assert.equal(a.equipment,'whetstone');
- assert.equal(equipmentCount(army,'whetstone'),0);
- assert.ok(equipEquipment(army,a.id,'ironCap')); assert.equal(a.equipment,'ironCap');
- assert.equal(equipmentCount(army,'whetstone'),1);
- assert.equal(equipEquipment(army,b.id,'whetstone'),true);
+ const village=army.route.rows[0][0]; village.type='village'; village.equipmentWares=['gripGloves','paddedCoat']; army.route.row=0; army.route.col=0;
+ assert.ok(buyEquipment(army,'gripGloves')); assert.ok(buyEquipment(army,'paddedCoat'));
+ assert.ok(equipEquipment(army,a.id,'gripGloves')); assert.equal(a.equipment,'gripGloves');
+ assert.equal(equipmentCount(army,'gripGloves'),0);
+ assert.ok(equipEquipment(army,a.id,'paddedCoat')); assert.equal(a.equipment,'paddedCoat');
+ assert.equal(equipmentCount(army,'gripGloves'),1);
+ assert.equal(equipEquipment(army,b.id,'gripGloves'),true);
  assert.ok(unequipEquipment(army,a.id)); assert.equal(a.equipment,undefined);
- assert.equal(equipmentCount(army,'ironCap'),1);
+ assert.equal(equipmentCount(army,'paddedCoat'),1);
 });
 test('equipped soldier receives personal combat bonuses', () => {
  const army=newArmy(1,['conscript'],813), s=army.soldiers[0]; army.gold=1000;
@@ -36,18 +36,18 @@ test('equipped soldier receives personal combat bonuses', () => {
 
 test('equipment cannot be bought outside a village or without finite stock', () => {
  const army=newArmy(1,['conscript'],814); army.gold=1000;
- assert.equal(buyEquipment(army,'whetstone'),false);
- const village=army.route.rows[0][0]; village.type='village'; village.equipmentWares=['whetstone','kingslayer']; army.route.row=0; army.route.col=0;
+ assert.equal(buyEquipment(army,'gripGloves'),false);
+ const village=army.route.rows[0][0]; village.type='village'; village.equipmentWares=['gripGloves','kingslayer']; army.route.row=0; army.route.col=0;
  assert.equal(buyEquipment(army,'kingslayer'),false);
- assert.ok(buyEquipment(army,'whetstone'));
- assert.equal(buyEquipment(army,'whetstone'),false);
+ assert.ok(buyEquipment(army,'gripGloves'));
+ assert.equal(buyEquipment(army,'gripGloves'),false);
 });
 
 test('combat modifiers are populated for individual equipment', () => {
  const army=newArmy(1,['conscript','woodsman','conscript','conscript'],815); army.gold=5000;
- const village=army.route.rows[10][0]; village.type='village'; village.equipmentWares=['duelistSabre','phantomBoots','armorPiercer','dragonScale']; army.route.row=10; army.route.col=0;
+ const village=army.route.rows[10][0]; village.type='village'; village.equipmentWares=['duelistSabre','phantomBoots','kingslayer','dragonScale']; army.route.row=10; army.route.col=0;
  for (const id of village.equipmentWares.slice()) assert.ok(buyEquipment(army,id));
- const gearIds = ['duelistSabre','phantomBoots','armorPiercer','dragonScale'] as const;
+ const gearIds = ['duelistSabre','phantomBoots','kingslayer','dragonScale'] as const;
  for (let i=0;i<army.soldiers.length;i++) assert.ok(equipEquipment(army,army.soldiers[i].id,gearIds[i]));
  const b=startBattle(makeIsland(815),army,815);
  const units=army.soldiers.map(s=>b.units.find(u=>u.armyId===s.id)!);
@@ -82,24 +82,24 @@ test('generated village shops have ROUTE.villageWares (2) finite offers within t
 });
 
 
-test('common and advanced-common gear use flat bonuses; only selected tier 3–4 gear scales', () => {
- for (const id of EQUIPMENT_LIST.filter(id=>EQUIPMENT[id].tier<=2)) {
+test('plain common and advanced gear use flat bonuses; only selected tier 3–4 gear scales', () => {
+ for (const id of EQUIPMENT_LIST.filter(id=>EQUIPMENT[id].tier<=2&&!gearFit(id))) {
   const s=EQUIPMENT[id].stats;
   assert.equal(s.hp,undefined, id); assert.equal(s.dmg,undefined, id); assert.equal(s.speed,undefined, id); assert.equal(s.cooldown,undefined, id);
  }
  assert.equal(EQUIPMENT.leatherVest.stats.hpFlat,8);
- assert.equal(EQUIPMENT.whetstone.stats.dmgFlat,1);
+ assert.equal(EQUIPMENT.gripGloves.stats.cooldownFlat,.06);
  assert.ok(EQUIPMENT.executionerEdge.stats.dmg && EQUIPMENT.executionerEdge.tier>=3);
 });
 test('gear is not a relic: the same piece can be had again, and the store counts each one', () => {
  const army=newArmy(1,['conscript'],913); army.gold=1000;
  const [v1,v2]=[army.route.rows[0][0],army.route.rows[1]?.[0] ?? army.route.rows[0][0]];
- v1.type='village'; v1.equipmentWares=['whetstone']; army.route.row=0; army.route.col=0;
- assert.ok(buyEquipment(army,'whetstone'));
- v2.type='village'; v2.equipmentWares=['whetstone']; army.route.row=v2===v1?0:1; army.route.col=0;
- if(v2===v1) v1.equipmentWares=['whetstone'];
- assert.ok(buyEquipment(army,'whetstone'));
- assert.equal(equipmentCount(army,'whetstone'),2);
+ v1.type='village'; v1.equipmentWares=['gripGloves']; army.route.row=0; army.route.col=0;
+ assert.ok(buyEquipment(army,'gripGloves'));
+ v2.type='village'; v2.equipmentWares=['gripGloves']; army.route.row=v2===v1?0:1; army.route.col=0;
+ if(v2===v1) v1.equipmentWares=['gripGloves'];
+ assert.ok(buyEquipment(army,'gripGloves'));
+ assert.equal(equipmentCount(army,'gripGloves'),2);
  // a battle's find does not look at what is already owned: across many rolls some piece comes twice
  let r=1; const rand=()=>{ r=(r*16807)%2147483647; return r/2147483647; };
  const seen=new Set<string>(); let twice=false;
@@ -110,10 +110,53 @@ test('gear is not a relic: the same piece can be had again, and the store counts
 
 test('heroes can equip, fight with bonuses, and return items; dismissal returns soldier gear only',()=>{
  const a=newArmy(1,['conscript'],4), h=a.heroes[0], s=a.soldiers[0];
- a.equipmentInventory={guardianMedal:1,ironCap:1};
- assert.ok(equipEquipment(a,h.id,'guardianMedal')); assert.ok(equipEquipment(a,s.id,'ironCap'));
+ a.equipmentInventory={guardianMedal:1,paddedCoat:1};
+ assert.ok(equipEquipment(a,h.id,'guardianMedal')); assert.ok(equipEquipment(a,s.id,'paddedCoat'));
  const b=startBattle(makeIsland(4),a,4), u=b.units.find(x=>x.hero)!;
  assert.equal(u.gearDef,2); assert.equal(u.equipment,'guardianMedal');
- assert.ok(dismissSoldier(a,s.id)); assert.equal(a.soldiers.length,0); assert.equal(equipmentCount(a,'ironCap'),1);
+ assert.ok(dismissSoldier(a,s.id)); assert.equal(a.soldiers.length,0); assert.equal(equipmentCount(a,'paddedCoat'),1);
  assert.equal(dismissSoldier(a,h.id),false);assert.ok(unequipEquipment(a,h.id));assert.equal(equipmentCount(a,'guardianMedal'),1);
+});
+
+test('a piece made for one kind of soldier is worn only by that kind', () => {
+ assert.ok(canWear('conscript','reinforcedBuckler')); // 방패병
+ assert.equal(canWear('woodsman','reinforcedBuckler'),false);
+ assert.ok(canWear('spearman','hookSpear')); assert.equal(canWear('swordsman','hookSpear'),false);
+ assert.ok(canWear('crossbow','piercingBolt')); assert.equal(canWear('hunter','piercingBolt'),false);
+ assert.ok(canWear('hunter','fireHead')); assert.equal(canWear('conscript','fireHead'),false);
+ assert.ok(canWear('javelineer','throwPouch')); assert.equal(canWear('javelineer','fireHead'),false); // a thrower is not a bowman
+ for (const k of ['conscript','woodsman','hunter'] as const) assert.ok(canWear(k,'leatherVest')); // plain gear fits anyone
+ const army=newArmy(1,['woodsman'],901); army.equipmentInventory={reinforcedBuckler:1};
+ assert.equal(equipEquipment(army,army.soldiers[0].id,'reinforcedBuckler'),false);
+ assert.equal(equipmentCount(army,'reinforcedBuckler'),1);
+});
+test('a spare piece sells at a village for half its price', () => {
+ const army=newArmy(1,['conscript'],902); army.gold=0; army.equipmentInventory={chainShirt:2};
+ army.route.row=0; army.route.col=0; army.route.rows[0][0].type='battle';
+ assert.equal(sellEquipment(army,'chainShirt'),false); // not in a village
+ army.route.rows[0][0].type='village';
+ assert.ok(sellEquipment(army,'chainShirt')); assert.equal(army.gold,sellPrice('chainShirt')); assert.equal(sellPrice('chainShirt'),29);
+ assert.equal(equipmentCount(army,'chainShirt'),1);
+ assert.ok(sellEquipment(army,'chainShirt')); assert.equal(sellEquipment(army,'chainShirt'),false);
+});
+test('a save from before the rework: cut pieces turn into their replacement, misfits go back to the stores', () => {
+ const army=newArmy(1,['woodsman','conscript'],903), [w,c]=army.soldiers;
+ army.equipmentInventory={whetstone:2,ironCap:1,chainShirt:1} as never;
+ (w as {equipment?:string}).equipment='reinforcedBuckler'; (c as {equipment?:string}).equipment='fieldRations';
+ fixEquipment(army);
+ assert.deepEqual(army.equipmentInventory,{gripGloves:2,paddedCoat:1,chainShirt:1,reinforcedBuckler:1});
+ assert.equal(w.equipment,undefined); assert.equal(c.equipment,'leatherVest');
+});
+test('pieces that do something: the sweep, the extra javelin, the longer reach and the bounce back', () => {
+ const army=newArmy(1,['swordsman','javelineer','hunter','conscript'],904), [sw,jv,hu,cs]=army.soldiers;
+ army.equipmentInventory={cleaveAxe:1,throwPouch:1,longString:1,spikedShield:1};
+ assert.ok(equipEquipment(army,sw.id,'cleaveAxe')); assert.ok(equipEquipment(army,jv.id,'throwPouch'));
+ assert.ok(equipEquipment(army,hu.id,'longString')); assert.ok(equipEquipment(army,cs.id,'spikedShield'));
+ const plain=newArmy(1,['swordsman','javelineer','hunter','conscript'],904);
+ const b=startBattle(makeIsland(904),army,904), b0=startBattle(makeIsland(904),plain,904);
+ const u=(bb:typeof b,i:number,a=army)=>bb.units.find(x=>x.armyId===a.soldiers[i].id)!;
+ assert.equal(u(b,0).cleave,true); assert.ok(!u(b0,0,plain).cleave);
+ assert.equal(u(b,1).ammo,(u(b0,1,plain).ammo??0)+1);
+ const foe={...u(b,0),side:'enemy' as const}, before=foe.hp; hurt(b,u(b,3),20,foe,false);
+ assert.ok(foe.hp<before,'징 박은 방패 hits back'); const pal={...u(b0,0,plain),side:'enemy' as const}, was=pal.hp; hurt(b0,u(b0,3,plain),20,pal,false); assert.equal(pal.hp,was);
 });

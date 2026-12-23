@@ -13,7 +13,7 @@ import { makeContinentalBattlefield, makeIsland, northGround, type Island } from
 import {
   HERO_POOL, campaignWon, canHire, heroPower, heroesLeft, hire, joinHero, armyMerit, meritOf, heroOffer, hireHero, heroCapOf, heroCostOf, newArmy, nextChapter, promote, promotions, nextXp, randomBand, soldierLabel,
   rollStart, settle, capsOf, canChoose, eventChoiceBlock, makeCamp, meet, rankOf, repOf, type Army, type Hero, armyCap, choose, fits, hireCost, price, priceFor, wares, EVENT_HIRE, eventHirePrice,
-  SQUADS, squadOf, heroSquadOf, prisonerPromotions, prisonerSteps, promotePrisoner, nextSquad, nextHeroSquad, offeredFace, mustered, type Soldier, dismissSoldier, buyEquipment, equipEquipment, unequipEquipment,
+  SQUADS, squadOf, heroSquadOf, prisonerPromotions, prisonerSteps, promotePrisoner, nextSquad, nextHeroSquad, offeredFace, mustered, type Soldier, dismissSoldier, buyEquipment, equipEquipment, canWear, sellEquipment, unequipEquipment,
   hireBoard, hireSlot, slotBlock, slotCost, slotOpen, enableDeveloperArmy, restoreDeveloperGold, goldText, developerChapter,
   startPerk, fillDeveloperXp, developerAdd, developerRemove,
   type Face,
@@ -22,7 +22,7 @@ import {
 import { RELIC_ART } from './relicArt.ts';
 import { STORIES, gainText, storyKey, storyPending, storyPrizeChips, type Pending, sceneOf, storyBlock, storyChoose, storyEchoes, storyPrize, storyToFight, type Gain, type StoryLast } from './roadStory.ts';
 import { COMMON_HEROES, HERO_DEFS, MERIT, heroDef, heroLook, lookColor, type HeroDef } from './heroes.ts';
-import { EQUIPMENT, EQUIPMENT_LIST, EQUIPMENT_TIER_NAME, equipmentTierForRow, type EquipmentStats, type EquipmentId } from './equipment.ts';
+import { EQUIPMENT, EQUIP_CLEAVE, EQUIPMENT_LIST, EQUIPMENT_ON_SALE, EQUIPMENT_TIER_NAME, EQUIPMENT_FIT_NAME, gearFit, sellPrice, equipmentTierForRow, type EquipmentStats, type EquipmentId } from './equipment.ts';
 import { ICONS, PRIZE_ART, icon, iconAt, type IconName } from './icons.ts';
 import { rng } from './hex.ts';
 import { skillsOf, skillValue, SKILL_INFO, SKILL_LIST, SKILL_RANGE, type SkillKey } from './skills.ts';
@@ -915,7 +915,21 @@ const equipEffects = (s: EquipmentStats) => [
   ...(s.pierce !== undefined ? [`방어력 관통 +${Math.round(s.pierce * 100)}%`] : []),
   ...(s.eva !== undefined ? [`회피 +${s.eva}%`] : []),
   ...(s.shield !== undefined ? [`원거리 피해 ${Math.round((1 - s.shield) * 100)}% 감소`] : []),
+  ...(s.fx?.fire ? [`화살 ${Math.round(s.fx.fire * 100)}% 확률로 불`] : []),
+  ...(s.fx?.bolt ? [`뒤의 적까지 꿰뚫음 (피해 ${Math.round(s.fx.bolt * 100)}%)`] : []),
+  ...(s.fx?.antiHorse ? [`기병에게 피해 +${Math.round(s.fx.antiHorse * 100)}%`] : []),
+  ...(s.fx?.horseStun ? [`맞은 기병 ${s.fx.horseStun}초 기절`] : []),
+  ...(s.fx?.thorns ? [`받은 근접 피해 ${Math.round(s.fx.thorns * 100)}% 되돌림`] : []),
+  ...(s.fx?.cleave ? [`옆의 적 ${EQUIP_CLEAVE.max}명까지 휩쓸기 (피해 ${Math.round(EQUIP_CLEAVE.dmg * 100)}%)`] : []),
+  ...(s.fx?.charge ? [`돌격 피해 +${Math.round(s.fx.charge * 100)}%`] : []),
+  ...(s.fx?.ammo ? [`투척 +${s.fx.ammo}자루`] : []),
+  ...(s.fx?.throwStun ? [`투척 비틀거림 ×${s.fx.throwStun}`] : []),
+  ...(s.fx?.range ? [`사거리 +${s.fx.range}`] : []),
 ];
+/** Standing in a village (where spare gear can be sold). */
+const atVillage = () => army.route.rows[army.route.row]?.[army.route.col]?.type === 'village';
+/** A piece's lines: who it is made for first, then what it does. */
+const gearLines = (id: EquipmentId) => { const f = gearFit(id); return [...(f ? [`${EQUIPMENT_FIT_NAME[f]} 전용`] : []), ...equipEffects(EQUIPMENT[id].stats)]; };
 let codexTab: 'units' | 'foes' | 'heroes' | 'relics' | 'equipment' | 'skills' | 'traits' = 'units';
 let crownCodex = false;
 let foeRealm: Realm = 'dead'; // 적군 병종: whose tree is shown
@@ -2024,7 +2038,7 @@ function drawMap() {
     if (!dev && (ri < r.row || (ri === r.row && i !== r.col))) g.classList.add('past');
     if (ri < r.row && r.trail[ri] === i) g.classList.add('been');
     // 랜덤 이벤트: a meeting on the road is not known till the army walks into it
-    const veiled = !dev && p.type === 'event' && !current && !(ri < r.row && r.trail[ri] === i);
+    const veiled = !dev && p.type === 'event' && !p.revealed && !current && !(ri < r.row && r.trail[ri] === i);
     const name = veiled ? '알 수 없는 사건' : p.coastAssault ? '해안 관문 돌파' : p.clash ? '성벽 공성전' : p.convoy ? '공성 자재 호위' : p.street ? '왕도 시가전' : p.title ? p.title : p.stub ? (p.type === 'boss' ? '왕궁 결전 · 준비 중' : '준비 중인 전장') : !practiceStage && r.row < 0 && ri === 0 ? `${fieldName(p.field!)} ${inlandRealm(realmOf(r))?'진입로':'상륙지'}` : p.type === 'village' ? `${ORIGINS[p.origin!].name} 마을` : p.type === 'boss' ? `${bossName()} · ${fieldName(p.field!)}`
       : p.type === 'elite' ? `정예 · ${eliteName(p.elite!)}` : p.type === 'camp' ? '야영지' : p.goal ? goalName(p.goal) : p.mode ? `${MODES[p.mode].name} · ${fieldName(p.field!)}`
       : p.event === 'merchant' ? '행상인' : p.event === 'ruins' ? '버려진 진지' : p.type === 'event' ? '갈림길' : fieldName(p.field!);
@@ -2245,7 +2259,7 @@ const repLine = (o: Origin) => {
 };
 const repText = (o: Origin) => `${people(o)} ${REP.names[rankOf(army, o)]}`;
 function ensureVillageEquipmentStock(v: Place) {
- const pool0 = EQUIPMENT_LIST.filter((id) => EQUIPMENT[id].tier <= equipmentTierForRow(army.route.row));
+ const pool0 = EQUIPMENT_ON_SALE.filter((id) => EQUIPMENT[id].tier <= equipmentTierForRow(army.route.row));
  if (v.equipmentWares) {
   if (v.equipmentWares.length > ROUTE.villageWares && !v.extraWare) { v.equipmentWares = v.equipmentWares.slice(0, ROUTE.villageWares); keep('here'); }
   // 대장장이 동행: one more piece on the stall, once per village (what is bought is not put back)
@@ -2257,7 +2271,7 @@ function ensureVillageEquipmentStock(v: Place) {
   }
   return;
  }
- const pool = EQUIPMENT_LIST.filter((id) => EQUIPMENT[id].tier <= equipmentTierForRow(army.route.row));
+ const pool = EQUIPMENT_ON_SALE.filter((id) => EQUIPMENT[id].tier <= equipmentTierForRow(army.route.row));
  v.equipmentWares = [];
  while (v.equipmentWares.length < Math.min(ROUTE.villageWares, pool.length)) { const id = pool[Math.floor(army.rand() * pool.length)]; if (!v.equipmentWares.includes(id)) v.equipmentWares.push(id); }
  keep('here');
@@ -2405,8 +2419,29 @@ function villageShop(v: Place) {
       } },
       ic, el('b', {}, item.name), el('small', {}, `${EQUIPMENT_TIER_NAME[item.tier]} · `, el('em', {}, String(item.price)))), () => gearTipBody(id)));
   }
-  return el('aside', { className: 'stall' }, el('h3', {}, '장비 상점'), list);
+  // 판매 탭: the spare pieces in the stores, half back; one tap names it, a second sells it
+  const spare = EQUIPMENT_LIST.filter((id) => (army.equipmentInventory?.[id] ?? 0) > 0);
+  const selling = stallTab === 'sell';
+  const sell = el('div', { className: 'stall-list' });
+  if (!spare.length) sell.append(el('p', { className: 'stall-empty' }, '팔 장비가 없다'));
+  for (const id of spare) {
+    const item = EQUIPMENT[id], armed = sellArmedAt === v && sellArmed === id, n = army.equipmentInventory?.[id] ?? 0;
+    const ic = el('span', { className: 'equipment-icon', ariaHidden: 'true' });
+    ic.style.backgroundImage = `${equipArt(id)}, radial-gradient(circle at 50% 40%, #5d4a32, #1d140b)`;
+    sell.append(tipped(el('button', { type: 'button', className: `stall-item tier-${item.tier}` + (armed ? ' armed' : ''),
+      onclick: () => {
+        if (!armed) { sfx.ui('item'); sellArmed = id; sellArmedAt = v; showVillage(v); return; }
+        sellArmed = null;
+        if (!sellEquipment(army, id)) { sfx.ui('error'); showVillage(v); return; }
+        sfx.ui('ok'); keep('here'); showVillage(v); toast(`${item.name} 판매 · 금 +${sellPrice(id)}`);
+      } },
+      ic, el('b', {}, item.name), el('small', {}, n > 1 ? `${n}개 · ` : '', el('em', {}, `+${sellPrice(id)}`))), () => gearTipBody(id)));
+  }
+  const tab = (k: 'buy' | 'sell', label: string) => el('button', { type: 'button', className: 'stall-tab' + (stallTab === k ? ' on' : ''), onclick: () => { if (stallTab === k) return; stallTab = k; sellArmed = null; gearArmed = null; sfx.ui('tab'); showVillage(v); } }, label);
+  return el('aside', { className: 'stall' }, el('h3', {}, '장비 상점'), el('div', { className: 'stall-tabs' }, tab('buy', '구매'), tab('sell', `판매${spare.length ? ` ${spare.length}` : ''}`)), selling ? sell : list);
 }
+let stallTab: 'buy' | 'sell' = 'buy';
+let sellArmed: EquipmentId | null = null, sellArmedAt: Place | null = null;
 let hireArmed = '', hireArmedAt: Place | null = null; // the cell tapped once (and in which village): a second tap on it hires
 /** One tap marks a cell and says what it costs; a second tap on the same cell hires it. */
 function tapHire(v: Place, row: number, col: number) {
@@ -2640,7 +2675,7 @@ const relicTipBody = (r: RelicId, extra: (Node | string)[] = []): (Node | string
   return [el('b', {}, el('span', { className: `rar rar-${d.tier}` }, `(${RELIC_TIER_NAME[d.tier]})`), ` ${d.name}`), el('p', {}, d.note), ...(d.cost ? [el('p', { className: 'cost' }, `대신 ${d.cost}`)] : []), ...extra];
 };
 /** A piece of gear's effects, once each, as chips (the note says the same in words, so it is not shown beside them). */
-const gearChips = (id: EquipmentId) => el('div', { className: 'gear-effects' }, ...equipEffects(EQUIPMENT[id].stats).map((t) => el('span', {}, t)));
+const gearChips = (id: EquipmentId) => el('div', { className: 'gear-effects' }, ...gearLines(id).map((t, i) => el('span', { className: i === 0 && gearFit(id) ? 'gear-fit' : '' }, t)));
 const gearTipBody = (id: EquipmentId): (Node | string)[] => {
   const item = EQUIPMENT[id];
   return [el('b', {}, `${item.name} · ${EQUIPMENT_TIER_NAME[item.tier]}`), gearChips(id), el('p', { className: 'tip-price' }, `금 ${item.price}`)];
@@ -2701,7 +2736,7 @@ function bookStop(o: { art: string; kicker: string; line: string; text: string; 
   $('village-hire').className = 'event-layout evb';
   $('village').classList.add('road-event', 'ev-book');
   const story = el('div', { className: 'evb-story' }, el('small', {}, o.kicker), el('h2', {}, o.line), el('p', {}, o.text));
-  const picture = el('div', { className: 'evb-art' }, el('img', { src: `${import.meta.env.BASE_URL}${o.art}`, alt: '', decoding: 'async' }), story);
+  const picture = el('div', { className: 'evb-art' }, el('img', { src: `${import.meta.env.BASE_URL}${o.art}`, alt: '', decoding: 'async', onerror: (e: Event) => { const im = e.target as HTMLImageElement; if (!im.dataset.fell) { im.dataset.fell = '1'; im.src = `${import.meta.env.BASE_URL}assets/ui/scene-outpost.webp`; } } }), story);
   const go = el('button', { className: 'evb-go', type: 'button', disabled: true }, `${o.go} ›`);
   let pick = -1;
   const cards = (o.cards ?? []).map((c, i) => {
@@ -2819,7 +2854,7 @@ function storyStop(p: Place, said: string) {
   const camp = p.type === 'camp';
   const ev = camp ? { name: p.title ?? '야영지', head: '휴식', line: '불가에 모여 숨을 고른다', text: '다음 여정을 준비할 시간입니다.' } : p.event === 'merchant' ? { ...EVENTS.merchant, name: '떠돌이 상인', head: '행상' } : p.event === 'ruins' ? { ...EVENTS.ruins, name: p.title ?? '버려진 진지', head: '수색' } : EVENTS[p.event!];
   const realmName = REALMS[realmOf(army.route)].name;
-  const art = camp ? `assets/${realmArt('camp-night')}.webp` : p.event === 'merchant' ? `assets/${realmArt('trader-stall')}.webp` : p.event === 'ruins' ? 'assets/ui/scene-outpost.webp' : `assets/ui/ev-${p.event}.webp`;
+  const art = camp ? `assets/${realmArt('camp-night')}.webp` : p.event === 'merchant' ? `assets/${realmArt('trader-stall')}.webp` : p.event === 'ruins' ? 'assets/ui/ev-ruins.webp' : `assets/ui/ev-${p.event}.webp`;
   const tag = camp ? '휴식' : p.event === 'merchant' ? '상점' : p.event === 'ruins' ? '수색' : '이야기';
   const done = p.stock <= 0 || !sc;
   $('village-title').textContent = ev.name;
@@ -2870,7 +2905,7 @@ function relicStop(p: Place, said: string) {
   } else {
     $('village-title').textContent = p.title ?? '버려진 진지';
     const r = ware[0];
-    bookStop({ art: 'assets/ui/scene-outpost.webp', kicker: `${REALMS[realmOf(army.route)].name} · 수색`, line: '무너진 성벽 안에 물건이 남아 있다', text: '쓸 만한 것을 챙기거나, 남은 물자를 팔아 넘길 수 있다.',
+    bookStop({ art: 'assets/ui/ev-ruins.webp', kicker: `${REALMS[realmOf(army.route)].name} · 수색`, line: '무너진 성벽 안에 물건이 남아 있다', text: '쓸 만한 것을 챙기거나, 남은 물자를 팔아 넘길 수 있다.',
       tag: '수색', lead: '하나를 고르세요. 고른 뒤에는 되돌릴 수 없습니다.', go: '결정',
       cards: done ? null : [
         r ? { ...relicCardOf(r, []), title: `유물 챙기기 · ${RELICS[r].name}`, block: canChoose(army, p, 0) ? null : '챙길 수 없습니다' } : { ic: 'relic', title: '유물 챙기기', chips: [{ t: '남은 유물 없음', c: 'n' }], block: '남은 유물 없음' },
@@ -3004,13 +3039,20 @@ function openEquipment() {
    pop.replaceChildren(el('h4', {}, el('button', { type: 'button', className: 'gear-back', ariaLabel: '뒤로', onclick: () => { open = null; render(); } }, '‹'), item.name),
     el('div', { className: 'gear-info' },
      el('div', { className: 'gear-info-head' }, ic, el('span', {}, el('b', { className: `tier-${item.tier}` }, EQUIPMENT_TIER_NAME[item.tier]), el('small', {}, `남음 ${left}${on ? ` · 착용 ${on}` : ''}`))),
-     el('div', { className: 'gear-effects' }, ...equipEffects(item.stats).map((t) => el('span', {}, t))),
-     el('button', { type: 'button', className: 'plate-btn primary gear-wear', onclick: () => { picking = true; render(); } }, on && !left ? '착용 병사 바꾸기' : '착용')));
+     gearChips(id),
+     el('div', { className: 'gear-acts' },
+      el('button', { type: 'button', className: 'plate-btn primary gear-wear', onclick: () => { picking = true; render(); } }, on && !left ? '착용 병사 바꾸기' : '착용'),
+      ...(left && atVillage() ? [el('button', { type: 'button', className: 'plate-btn gear-sell', onclick: () => {
+       if (!sellEquipment(army, id)) { sfx.ui('error'); return; }
+       sfx.ui('ok'); toast(`${item.name}을(를) 팔았다 · 금 +${sellPrice(id)}`); if (!(army.equipmentInventory?.[id]) && !worn(id)) open = null; keep(); renderSetup(); render();
+      } }, `팔기 · 금 +${sellPrice(id)}`)] : []))));
   } else {
    const id = open, item = EQUIPMENT[id];
    const list = el('div', { className: 'gear-wearers' });
    if (!army.soldiers.length && !army.heroes.length) list.append(el('p', { className: 'gear-empty' }, '병사 없음'));
-   for (const x of [...army.heroes,...army.soldiers]) {
+   const fitting = [...army.heroes,...army.soldiers].filter((x) => canWear(x.kind, id));
+   if ((army.soldiers.length || army.heroes.length) && !fitting.length) list.append(el('p', { className: 'gear-empty' }, `${EQUIPMENT_FIT_NAME[gearFit(id)!]} 전용 · 착용할 수 있는 병사가 없다`));
+   for (const x of fitting) {
     const on = x.equipment === id, other = x.equipment && !on ? EQUIPMENT[x.equipment].name : '';
     list.append(el('button', { type: 'button', className: 'gear-wearer' + (on ? ' selected' : ''), onclick: () => {
      if (on) unequipEquipment(army, x.id);
@@ -3132,7 +3174,7 @@ function unitDrop(zone: HTMLElement, squad: () => number) {
 function gearDrop(card: HTMLElement, x: Soldier | Hero) {
   rosterDrag.target(card,'gear',value => {
     const id=value as EquipmentId;
-    if (!equipEquipment(army, x.id, id)) { sfx.ui('error'); return; }
+    if (!equipEquipment(army, x.id, id)) { sfx.ui('error'); if (!canWear(x.kind, id)) toast(`${EQUIPMENT_FIT_NAME[gearFit(id)!]} 전용 장비다`); return; }
     sfx.ui('ok'); picked = 'perks' in x ? { hero: x } : { kind: x.kind, soldier: x.id }; keep(); renderSetup();
   });
 }

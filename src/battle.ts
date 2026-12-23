@@ -1,6 +1,6 @@
 // One island battle to the last man, simulated without any drawing. Every unit moves and fights on its own;
 // tiles only decide where you can walk (cliffs need a ramp) and how high you stand.
-import { type WoundId, CROSSBOW_SHOTS, CLASH, MACE_KINDS, inlandRealm, FOE_TREES, TACTICS, foeGrowth, growthStep, JARL, BOSS_KITS, BOSS_OWN, bossKit, FOE_KIT, FLANK, PATH, fieldMix, RAID, REALMS, MASS, BATTLE, COUNTERS, CAMPAIGN, CAPTAIN, ELITES, FIELDS, FOES, FORM, GENERAL, GOAL, HUTS, MODE, MODES,  PRISONER, CONTRACT, type BattleMode, type Formation, type GoalKind, MASTERY, MELEE, PERKS, ROUTE, UNITS, WAVES, DIRECT_FIRE, foeTier, foeTiers, foeTierOf, stageMight, treeTier, foeLine, foeAt, foePower, wavesFor, type EliteKind, type Field, type Perk, type Realm, type RelicId, type UnitKind, type UnitStats, RELIC_DROP, PROMOTIONS, type TraitMods } from './data.ts';
+import { type WoundId, CROSSBOW_SHOTS, CLASH, MACE_KINDS, inlandRealm, FOE_TREES, TACTICS, foeGrowth, growthStep, pressAt, JARL, BOSS_KITS, BOSS_OWN, bossKit, FOE_KIT, FLANK, PATH, fieldMix, RAID, REALMS, MASS, BATTLE, COUNTERS, CAMPAIGN, CAPTAIN, ELITES, FIELDS, FOES, FORM, GENERAL, GOAL, HUTS, MODE, MODES,  PRISONER, CONTRACT, type BattleMode, type Formation, type GoalKind, MASTERY, MELEE, PERKS, ROUTE, UNITS, WAVES, DIRECT_FIRE, foeTier, foeTiers, foeTierOf, stageMight, treeTier, foeLine, foeAt, foePower, wavesFor, type EliteKind, type Field, type Perk, type Realm, type RelicId, type UnitKind, type UnitStats, RELIC_DROP, PROMOTIONS, type TraitMods } from './data.ts';
 import { soldierMods } from './traits.ts';
 import { COMMAND, DOCTRINE_LABEL, assignCommandRoles, chooseDoctrine, threatProfile, type CommandRole, type Doctrine, type Threat } from './enemyDoctrine.ts';
 import { DIRS, TILE, dist, fromWorld, key, neighbours, rng, toWorld } from './hex.ts';
@@ -9,7 +9,7 @@ import { makeContinentalBattlefield, linked, propAt, steps, walk, type Island, t
 import { heroPower, meritOf, availablePrisoners, type Army, type BattleResult } from './army.ts';
 import { HERO_DEFS, HERO_FX, fx, heroBody, heroDef, type HeroBody, type HeroDef, type HeroKey } from './heroes.ts';
 import { hostStage, realmOf, routeStage } from './route.ts';
-import { EQUIPMENT, type EquipmentId, type EquipmentStats } from './equipment.ts';
+import { EQUIPMENT, EQUIP_CLEAVE, gearFx, type EquipmentId, type EquipmentStats } from './equipment.ts';
 
 export interface Hut { x: number; z: number; tile: Tile; hp: number; max: number }
 
@@ -105,7 +105,7 @@ export interface Unit {
   ghost?: number; // seconds of slipping past trees, to get unstuck
   ammo?: number; // throwers: throws left
   equipment?: EquipmentId; // identity for the battle HUD; effects remain personal
-  gearDef?: number; gearSpeed?: number; gearCooldown?: number; gearPierce?: number; gearShield?: number; gearEva?: number; gearHpFlat?: number; gearDmgFlat?: number; gearSpeedFlat?: number; gearCooldownFlat?: number;
+  gearCleave?: boolean; gearDef?: number; gearSpeed?: number; gearCooldown?: number; gearPierce?: number; gearShield?: number; gearEva?: number; gearHpFlat?: number; gearDmgFlat?: number; gearSpeedFlat?: number; gearCooldownFlat?: number;
   run?: number; // mounted: actual uninterrupted forward movement; foot chargers retain the old counter
   runHeading?: number; runAt?: number; // most recent actual movement direction and tick
   runIntent?: number; runDetour?: boolean; runTryAt?: number; runStall?: number; // local detours and blocked movement grace
@@ -390,7 +390,7 @@ export function startBattle(island: Island, army: Army, seed: number, boss = fal
   const { waves, tiers } = host ? structuredClone(host) : hostFor(island.field, hostStage(army.route), seed, boss, elite, goal, realmOf(army.route), growthStep(army.route.chapter, army.route.row), mode, army.route);
   const mixRand = rng(seed * 31 + 11); // the huts and a goal's own setup
   const b: Battle = {
-    island, n, realm: realmOf(army.route), foeMight: (army.route.chapter > 1 ? FOES.laterMight : 1) * stageMight(hostStage(army.route)) * (FOES.realmMight[realmOf(army.route)] ?? 1), boss, elite: !!elite, captain: kind ? waves[waves.length - 1].length - 1 : -1, waves, tiers, wave: 0, nextWave: BATTLE.firstWave, t: 0, units: [], phase: 'fight', fog: new Set(), fogUntil: Infinity,
+    island, n, realm: realmOf(army.route), foeMight: (army.route.chapter > 1 ? FOES.laterMight : 1) * (boss ? 1 : pressAt(army.route.chapter, army.route.row)) * stageMight(hostStage(army.route)) * (FOES.realmMight[realmOf(army.route)] ?? 1), boss, elite: !!elite, captain: kind ? waves[waves.length - 1].length - 1 : -1, waves, tiers, wave: 0, nextWave: BATTLE.firstWave, t: 0, units: [], phase: 'fight', fog: new Set(), fogUntil: Infinity,
     events: [], won: null, rand: rng(seed), nextId: 1, relics: new Set(army.relics ?? []), fury: 0, drumUntil: 0,
   };
   // the army starts together at its camp: the heroes and the soldiers mustered (대기 stays behind); the hurt at CAMPAIGN.injury
@@ -1347,6 +1347,9 @@ function addUnit(b: Battle, side: Unit['side'], kind: UnitKind, tile: Tile, hero
     march: false, foe: null, think: 0, cd: 0, stun: 0, rising: 0, charged: false, fallen: false, kills: 0, near: 0, power: power * (1 + (gear?.dmg ?? 0)), tier: 0, facing: 0, route: null,
     ammo: st.ammo, arrows: st.quiver, equipment, gearDef: gear?.def, gearSpeed: gear?.speed, gearCooldown: gear?.cooldown, gearPierce: gear?.pierce, gearShield: gear?.shield, gearEva: gear?.eva, gearHpFlat: gear?.hpFlat, gearDmgFlat: gear?.dmgFlat, gearSpeedFlat: gear?.speedFlat, gearCooldownFlat: gear?.cooldownFlat,
   };
+  const fx = gearFx(equipment); // a piece that does something, not just more of a number
+  if (fx.cleave) { u.cleave = true; u.gearCleave = true; } // 외날 대도끼: a lighter sweep than a 휩쓸기 wave's
+  if (fx.ammo && u.ammo !== undefined) u.ammo += fx.ammo;
   b.units.push(u);
   return u;
 }
@@ -1605,7 +1608,7 @@ const SHIELDED = (k: UnitKind) => UNITS[k].shield !== undefined;
 const SPEARS = (k: UnitKind) => !!UNITS[k].antiCharge;
 
 const XBOWS = new Set<UnitKind>(['crossbow', 'arbalest', 'repeater', 'paviseGuard', 'heroXbow', 'marshCrossbow']);
-const rangeOf = (u: Unit) => UNITS[u.kind].range + (u.relicRange ?? 0) + (has(u, 'longHaft') ? 0.4 : 0) + (has(u, 'farShot') ? 1.5 : 0) + (u.farBonus ?? 0) + (u.hk === 'rowena' ? pv(u, HF.rowena.range) : 0) + (u.hb?.range ?? 0);
+const rangeOf = (u: Unit) => UNITS[u.kind].range + (u.relicRange ?? 0) + (gearFx(u.equipment).range ?? 0) + (has(u, 'longHaft') ? 0.4 : 0) + (has(u, 'farShot') ? 1.5 : 0) + (u.farBonus ?? 0) + (u.hk === 'rowena' ? pv(u, HF.rowena.range) : 0) + (u.hb?.range ?? 0);
 const foesNear = (b: Battle, u: Unit, r: number) => b.units.filter((o) => alive(o) && o.side !== u.side && o.rising <= 0 && d2(u, o) <= r);
 
 /** The next foe behind o, seen from u, within `behind` of it. */
@@ -1957,7 +1960,7 @@ export function readyStats(relics: readonly RelicId[], kind: UnitKind, o: { hero
   if (st.mounted) speed *= (has('sandDrum') ? 1.1 : 1) * (has('wolfPelt') ? 1.15 : 1);
   if (sold && st.origin === 'forest' && has('feather')) speed *= 1.15;
   if (sold && !st.ranged && has('mail')) speed *= 0.85;
-  return { hp, dmg, cooldown, speed, def: (st.def ?? 0) + (g.def ?? 0) + (m.def ?? 0) + (o.star ? MASTERY.def : 0) + (hb?.def ?? 0), eva: (st.eva ?? 0) + (g.eva ?? 0) + (m.eva ?? 0) + (hb?.eva ?? 0), range: st.range + (hb?.range ?? 0) + (sold && st.ranged ? (has('royalBow') ? 1 : 0) + (XBOWS.has(kind) && has('siegeXbow') ? 1.5 : 0) : 0) };
+  return { hp, dmg, cooldown, speed, def: (st.def ?? 0) + (g.def ?? 0) + (m.def ?? 0) + (o.star ? MASTERY.def : 0) + (hb?.def ?? 0), eva: (st.eva ?? 0) + (g.eva ?? 0) + (m.eva ?? 0) + (hb?.eva ?? 0), range: st.range + (g.fx?.range ?? 0) + (hb?.range ?? 0) + (sold && st.ranged ? (has('royalBow') ? 1 : 0) + (XBOWS.has(kind) && has('siegeXbow') ? 1.5 : 0) : 0) };
 }
 
 /** 늑대기 기수: riders of its side close by ride this much faster. */
@@ -3347,7 +3350,7 @@ function moveTo(b: Battle, u: Unit, to: { x: number; z: number }, dt: number) {
   if (d < 0.01) return;
   // Ground conditions affect actual movement, not just the terrain's appearance.
   // Mud is especially punishing for horses; woodland slows every formation slightly.
-  const groundPace = (u.tile.mud ? (st.mounted ? 0.58 : 0.8) : 1)
+  const groundPace = u.side === 'ally' && rel(b, 'rope') ? 1 : (u.tile.mud ? (st.mounted ? 0.58 : 0.8) : 1) // 매듭 밧줄: mud, thicket and rock slow none of the army
     * (nearTree(b, u.x, u.z) ? (st.mounted ? 0.78 : 0.92) : 1)
     * (u.tile.rock ? (st.mounted ? 0.84 : 0.93) : 1);
   const own = walkSpeed(u), stride = u.pace && (u.march || u.band !== undefined) ? Math.min(own, u.pace) : own; // 발걸음 맞춤: a march goes at the group's slowest
@@ -3689,7 +3692,7 @@ function strike(b: Battle, u: Unit, o: Unit) {
   if (special) u.hShot = undefined;
   const firstShot = shoot && u.hk === 'rothan' && u.firstShotWave !== b.wave; // 첫 발
   if (firstShot) u.firstShotWave = b.wave;
-  const flame = (shoot && fire(b, u, 'fireArrow')) || !!special?.fire;
+  const flame = (shoot && fire(b, u, 'fireArrow')) || !!special?.fire || (shoot && b.rand() < (gearFx(u.equipment).fire ?? 0) + (u.side === 'ally' && soldier(u) && st.ammo === undefined && rel(b, 'pitch') ? 0.1 : 0)); // 불화살촉, 송진 항아리
   const charging = st.charge && !shoot && (st.mounted
     ? (u.run ?? 0) >= BATTLE.chargeRun && forwardCharge(u, o) && u.tile.h === o.tile.h && u.tile.ramp < 0 && o.tile.ramp < 0
     : !u.charged || (!!st.recharge && (u.run ?? 0) >= BATTLE.footChargeRun));
@@ -3734,7 +3737,7 @@ function strike(b: Battle, u: Unit, o: Unit) {
       hurt(b, u, UNITS[o.kind].dmg * o.power * BATTLE.spearVsChargeMul * (pikes ? 1.5 : 1), o, false);
       return;
     }
-    dmg *= (st.mounted ? BATTLE.chargeHitMul : BATTLE.footChargeHitMul) * (u.side === 'ally' && rel(b, 'horseshoe') ? 1.3 : 1) * (u.side === 'ally' && st.mounted && rel(b, 'lionLance') ? 1.4 : 1);
+    dmg *= (st.mounted ? BATTLE.chargeHitMul : BATTLE.footChargeHitMul) * (u.side === 'ally' && rel(b, 'horseshoe') ? 1.3 : 1) * (u.side === 'ally' && st.mounted && rel(b, 'lionLance') ? 1.4 : 1) * (1 + (gearFx(u.equipment).charge ?? 0)); // 돌격 박차
     if (u.side === 'ally' && st.mounted && rel(b, 'lionLance')) for (const x of b.units) if (x.side !== u.side && alive(x) && !x.gen && d2(x, o) <= 2.25) x.stun = Math.max(x.stun, 0.5); // 사자 문장 마상창
     if (u.side === 'ally') b.events.push({ type: 'counter', id: o.id, word: '돌격!' });
     if (o.side === 'ally' && b.units.some((h) => h.hk === 'oswin' && alive(h) && h.side === o.side && d2(h, o) <= HF.oswin.auraR)) dmg *= 1 - HF.oswin.chargeCut; // 방진 교관
@@ -3767,11 +3770,13 @@ function strike(b: Battle, u: Unit, o: Unit) {
     if (!shoot && st.stunHit && alive(o) && !o.gen) o.stun = Math.max(o.stun, st.stunHit * (o.hero ? 0.5 : 1)); // 철퇴: the blow staggers
     if (!shoot && st.skirt && (u.side === 'enemy' || u.prisoner) && b.rand() < 0.4) { u.backUntil = b.t + FOE_KIT.skirtTime; u.backFrom = { x: o.x, z: o.z }; } // 치고 빠지기
     if (u.cleave && !shoot) { // 휩쓸기: the swing carries on into whoever is packed beside the target, in front of the swinger
-      const hit = b.units.filter((x) => x !== o && alive(x) && x.side === o.side && d2(x, o) <= TACTICS.cleaveReach && Math.cos(Math.atan2(x.x - u.x, x.z - u.z) - u.facing) > 0.2).slice(0, TACTICS.cleaveMax);
-      if (hit.length) { b.events.push({ type: 'counter', id: u.id, word: '휩쓸기!' }); for (const x of hit) hurt(b, x, dmg * TACTICS.cleaveDmg, u, false); }
+      const hit = b.units.filter((x) => x !== o && alive(x) && x.side === o.side && d2(x, o) <= TACTICS.cleaveReach && Math.cos(Math.atan2(x.x - u.x, x.z - u.z) - u.facing) > 0.2).slice(0, u.gearCleave ? EQUIP_CLEAVE.max : TACTICS.cleaveMax);
+      if (hit.length) { b.events.push({ type: 'counter', id: u.id, word: '휩쓸기!' }); for (const x of hit) hurt(b, x, dmg * (u.gearCleave ? EQUIP_CLEAVE.dmg : TACTICS.cleaveDmg), u, false); }
     }
-    if (shoot && st.ammo !== undefined && alive(o) && !o.gen) o.stun = Math.max(o.stun, (st.throwStun ?? BATTLE.throwStun));
+    if (shoot && st.ammo !== undefined && alive(o) && !o.gen) o.stun = Math.max(o.stun, (st.throwStun ?? BATTLE.throwStun) * (gearFx(u.equipment).throwStun ?? 1)); // 미늘 투창촉
+    if (!shoot && alive(o) && !o.gen && UNITS[o.kind].mounted && gearFx(u.equipment).horseStun) o.stun = Math.max(o.stun, gearFx(u.equipment).horseStun!); // 갈고리 창
     u.bare = false;
+    if (shoot && gearFx(u.equipment).bolt) { const x = behind(b, u, o, 3); if (x) hurt(b, x, dmg * gearFx(u.equipment).bolt!, u, true); } // 꿰뚫는 볼트
     if (flame) for (const x of [o, ...b.units.filter((x) => x !== o && alive(x) && x.side === o.side && x.rising <= 0 && d2(x, o) <= (special?.fire ? 1.8 : 1)).sort((p, q) => d2(o, p) - d2(o, q)).slice(0, special?.fire ?? Infinity)]) if (alive(x)) x.burn = { until: b.t + burnFor(b), dps: 4 * u.power, by: u, tick: b.t + 0.5, spread: !special?.fire };
     if (shoot && soldier(u) && rel(b, 'goldQuiver') && alive(o) && b.rand() < 0.25) { // 궁수대장의 화살통: two on the string
       b.events.push({ type: 'shoot', id: u.id, target: o.id }, { type: 'relic', relic: 'goldQuiver', id: u.id });
@@ -4630,7 +4635,9 @@ export function hurt(b: Battle, o: Unit, dmg: number, by: Unit, ranged: boolean,
     else if (b.units.some((w) => w !== o && UNITS[w.kind].bigWall && alive(w) && w.side === o.side && d2(w, o) <= 1.8 && stillFor(b, w, 1))) dmg *= 0.5;
     else if (o.side === 'ally' && !ot.shieldWall && b.units.some((w) => w !== o && UNITS[w.kind].shieldWall && alive(w) && w.side === o.side && d2(w, o) <= 1.8)) dmg *= BATTLE.wallCut;
   }
-  if (by.side === 'ally' && o.side === 'enemy' && ot.shield !== undefined && rel(b, 'ram')) dmg *= 1.5;
+  if (by.side === 'ally' && o.side === 'enemy' && ot.shield !== undefined && rel(b, 'ram')) dmg *= 1.35;
+  if (!plain && by.side !== o.side && ot.mounted) dmg *= 1 + (gearFx(by.equipment).antiHorse ?? 0); // 창날 덧쇠, 갈고리 창
+  if (!plain && !ranged && by.side !== o.side && gearFx(o.equipment).thorns && alive(by)) hurt(b, by, dmg * gearFx(o.equipment).thorns!, o, false, true); // 징 박은 방패: plain, so it never bounces back
   if (!plain && !ranged && has(o, 'block') && Math.cos(Math.atan2(by.x - o.x, by.z - o.z) - o.facing) > 0 && b.rand() < 0.3) dmg = 0;
   // 수호자: a hero close by takes near a third of a soldier's blow
   if (!plain && o.side === 'ally' && !o.hero) {

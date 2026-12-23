@@ -90,3 +90,25 @@ test('the map knows each echo still to come and how many steps away it is', asyn
   const list = storyPending(a);
   assert.equal(list.length, 1); assert.equal(list[0].title, '피난민의 보답'); assert.ok(list[0].left >= 1);
 });
+
+test('the 25 new meetings play as stories: every scene has 2-4 choices, every choice of every scene resolves, fights have prizes', () => {
+  const ids = ['mercs','fieldHospital','duel','gamble','oldMap','spring','hunt','deserter','smith','oldField','brokenCart','storyteller','plague','instructor','ambush','tomb','lantern','watchman','runestone','oasis','sandstorm','slavers','ironMine','taxman','boltNest'];
+  for (const k of ids) {
+    const st = STORIES[k as EventId]; assert.ok(st, `${k} has no story`);
+    for (const [id, sc] of Object.entries(st!.scenes)) {
+      assert.ok(sc.choices.length >= 2 && sc.choices.length <= 4, `${k}/${id}`);
+      for (let i = 0; i < sc.choices.length; i++) for (let seed = 1; seed <= 6; seed++) {
+        const a = army(seed), p = place(k as EventId); p.scene = id; a.gold = 500; if (seed % 2) a.soldiers[0].hurt = true;
+        if (storyBlock(a, sc.choices[i], p)) continue;
+        const r = storyChoose(a, p, i);
+        assert.ok(r.line.length > 2, `${k}/${id}/${i}`);
+        if (r.fight) assert.ok(STORY_WINS[r.fight], `${k}: prize ${r.fight}`);
+        if (r.next) assert.ok(st!.scenes[r.next], `${k}: next ${r.next}`);
+      }
+    }
+  }
+});
+test('new meetings join the roads only once their picture is in (none in tests)', async () => {
+  const { REALM_EVENTS } = await import('./data.ts');
+  for (const list of Object.values(REALM_EVENTS)) assert.ok(!list.includes('mercs' as EventId) && !list.includes('tomb' as EventId));
+});

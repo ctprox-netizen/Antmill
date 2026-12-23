@@ -8843,3 +8843,79 @@ body.boss-cine #hud #battle-headline, body.boss-cine #hud #battle-headline * { v
   #hud #battle-headline:has(#boss-bar:not([hidden])) { top: max(6px, env(safe-area-inset-top)); width: min(340px, 44vw); }
   #hud #battle-headline #boss-bar i { height: 10px; }
 }
+/* 이야기 이벤트 · 낮은 가로 화면(휴대폰): 그림은 좁게, 선택지는 2열로, 안내 문구·이전 장면은 짧게 — 선택지가 스크롤 없이 다 보이게 */
+@media (max-height: 560px) and (orientation: landscape) {
+  [data-ui] #village.ev-book:not([hidden]) { grid-template-columns: 33% minmax(0, 1fr); }
+  #village.ev-book .evb-side { padding: 8px var(--ev-pad) 2px; display: flex; flex-direction: column; }
+  #village.ev-book .evb-head { margin-bottom: 1px; }
+  #village.ev-book .evb-head h1 { font-size: 17px; }
+  #village.ev-book .evn { gap: 3px; margin: 0 0 6px; }
+  .evn-steps span { font-size: 10.5px; }
+  .evn-prev { padding: 0 0 4px 9px; border-left-width: 2px; }
+  .evn-was { font-size: 11px; }
+  #village.ev-book .evn-prev p { font-size: 11.5px; line-height: 1.35; margin-top: 1px; display: -webkit-box; -webkit-line-clamp: 1; -webkit-box-orient: vertical; overflow: hidden; }
+  #village.ev-book .evn-prev .evr.small { padding: 2px 0 0; margin: 0; gap: 0; }
+  .evn-prev .evr.small .evr-rows { display: flex; flex-wrap: wrap; gap: 3px 10px; }
+  #village.ev-book .evn-prev .evr-row { padding: 1px 8px 1px 3px; min-height: 0; grid-template-columns: 18px auto auto; gap: 5px; font-size: 11px; border-left-width: 2px; }
+  #village.ev-book .evn-prev .evr-row * { font-size: 11px !important; line-height: 1.2; }
+  #village.ev-book .evn-prev .evr-ic { width: 18px !important; height: 18px !important; }
+  #village.ev-book .evn p.evn-now { font-size: 14px; line-height: 1.4; }
+  .evn-hint { display: none; }
+  #village.ev-book .evb-cards { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; align-content: start; }
+  #village.ev-book, #village.ev-book .evb-cards:has(> .evb-card:nth-child(3)), #village.ev-book .evb-cards:has(> .evb-card:nth-child(4)) { --ch: 72px; }
+  [data-ui] #village.ev-book .evb-card .evb-body b { font-size: 13px !important; margin: 0 0 3px !important; line-height: 1.25; }
+  #village.ev-book .evb-chips { gap: 3px; flex-wrap: wrap; }
+  #village.ev-book .chip { font-size: 10px; padding: 1px 5px; }
+  #village.ev-book .evb-confirm { padding: 4px 0 2px; }
+  #village.ev-book .evb-go { padding: 3px 20px; font-size: 13px; min-height: 28px; }
+  [data-ui] #village.ev-book > footer { margin-bottom: 6px !important; padding-top: 3px !important; }
+  #village.ev-book .evb-story h2 { font-size: 17px; }
+}
+@media (max-height: 560px) and (orientation: landscape) {
+  [data-ui] #village.ev-book .evb-card .evb-body b, #village.ev-book .evb-cards:has(> .evb-card:nth-child(4)) .evb-body b { font-size: 13px !important; margin-bottom: 3px !important; }
+  [data-ui] #village.ev-book .evb-card { padding-right: 14px !important; }
+  #village.ev-book .evb-card .evb-chips { flex-wrap: wrap !important; row-gap: 2px; max-height: 38px; }
+  #village.ev-book .evb-card .evb-chips .chip { flex: 0 1 auto; }
+}
+
+/* equipment rework: who a piece is made for, and selling the spare */
+.gear-effects span.gear-fit { background: #2a2414; border-color: #a08040; color: #f0d890; }
+#relic-tip .gear-effects span.gear-fit { background: #3a2f1499; color: #f0d890; }
+.gear-acts { display: flex; gap: 6px; }
+.gear-acts .gear-wear { flex: 1; }
+.gear-acts .gear-sell { flex: 0 0 auto; min-height: 36px; padding: 0 10px; font-size: 13px; white-space: nowrap; }
+#village .stall-tabs { display: flex; gap: 4px; margin: -2px 0 2px; }
+#village .stall-tab { flex: 1; min-height: 24px; padding: 2px 0; border-radius: 5px; border: 1px solid #6b5030; background: rgba(0, 0, 0, .35); color: #c9b48c; font: 800 12px/1 system-ui, sans-serif; cursor: pointer; }
+#village .stall-tab.on { background: linear-gradient(#6a4a22, #3e2a12); border-color: #d9a94e; color: #ffe3a0; box-shadow: inset 0 0 6px rgba(255, 212, 92, .25); }
+/* the anvil sits on the stall's top plank at its own shape, however wide the stall: the frame no longer carries it */
+[data-ui="wood"] #village .stall { position: relative; border-image-source: url('/assets/ui/zv-stall-plain.webp'); }
+[data-ui="wood"] #village .stall:not(.inn)::after { content: ''; position: absolute; left: 50%; top: 4px; width: 36px; aspect-ratio: 59 / 34; transform: translateX(-50%); background: url('/assets/ui/zv-anvil.webp') center / contain no-repeat; pointer-events: none; }
+@media (max-height: 500px) { [data-ui="wood"] #village .stall:not(.inn)::after { top: 2px; width: 24px; } }
+/* the shop gets the room: the inn takes less, and only as much as its note when no one stays */
+#village .village-side > .stall:not(.inn) { flex-grow: 1.5; }
+#village .village-side > .stall.inn:has(> .stall-list > .stall-empty:only-child), #village .village-side > .stall.inn:has(.inn-cards > .stall-empty:only-child) { flex: 0 0 auto; }
+/* the stall speaks in the game's own letters: names and tabs in the 명조 of the signboards, the small print in Noto Sans */
+#village .stall h3 { font-family: 'Nanum Myeongjo', 'Noto Serif KR', serif; font-weight: 800; letter-spacing: .02em; }
+#village .stall-item b, [data-ui="wood"] #village .stall-item b { font-family: 'Nanum Myeongjo', 'Noto Serif KR', serif; font-weight: 800; font-size: 14px; letter-spacing: -.01em; color: #fff0cc; text-shadow: 0 1px 0 #000, 0 0 4px #0009; }
+#village .stall-item small, [data-ui="wood"] #village .stall-item small { font-family: 'Noto Sans KR', 'Malgun Gothic', sans-serif; font-weight: 600; font-size: 11px; color: #d8c08f; margin-top: 2px; }
+#village .stall-item small em { font-family: 'Noto Sans KR', sans-serif; font-weight: 800; }
+#village .stall-tab { font-family: 'Nanum Myeongjo', 'Noto Serif KR', serif; font-weight: 800; font-size: 13px; letter-spacing: .04em; }
+#village .stall-empty { font-family: 'Nanum Myeongjo', 'Noto Serif KR', serif; font-weight: 800; color: #cdb68a; }
+@media (max-height: 500px) {
+  #village .stall-item b, [data-ui="wood"] #village .stall-item b { font-size: 11.5px; }
+  #village .stall-item small, [data-ui="wood"] #village .stall-item small { font-size: 9.5px; }
+  #village .stall-tab { font-size: 11px; min-height: 20px; }
+}
+/* readable at a glance: the heading and tabs in heavy Noto Sans with strong contrast; one line per name, the side column a little wider */
+#village .village-side { flex-basis: clamp(150px, 23%, 270px); }
+#village .stall h3, [data-ui="wood"] #village .stall h3 { font-family: 'Noto Sans KR', 'Malgun Gothic', sans-serif; font-weight: 800; font-size: 15px; letter-spacing: .04em; color: #ffe7a6; text-shadow: 0 1px 0 #000, 0 0 6px #000c; }
+#village .stall.inn h3 small { color: #f0dcae; }
+#village .stall-tab { font-family: 'Noto Sans KR', 'Malgun Gothic', sans-serif; font-weight: 800; font-size: 13px; letter-spacing: .02em; color: #efdcb2; background: rgba(0, 0, 0, .5); border-color: #8a6a3e; text-shadow: 0 1px 0 #000; }
+#village .stall-tab.on { color: #2a1a08; background: linear-gradient(#ffe08a, #d9a640); border-color: #ffe7a6; text-shadow: 0 1px 0 #fff3; }
+#village .stall-item b, [data-ui="wood"] #village .stall-item b { font-size: 13.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; letter-spacing: -.03em; }
+@media (max-height: 500px) {
+  #village .stall h3, [data-ui="wood"] #village .stall h3 { font-size: 12px; }
+  #village .stall-tab { font-size: 11px; }
+  #village .stall-item b, [data-ui="wood"] #village .stall-item b { font-size: 11px; }
+}
+[data-ui="wood"] #village .stall-item .equipment-icon { height: calc(var(--h) * .54); width: calc(var(--h) * .54); }
