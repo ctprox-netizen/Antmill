@@ -203,7 +203,7 @@ export const UNITS: Record<UnitKind, UnitStats> = {
   ghoul: { name: '망자 약탈귀', tier: 3, recharge: true, hp: 46, dmg: 10, cooldown: 1.1, range: MELEE, speed: 4.2, charge: true, def: 1, eva: 18, note: '빠지면 다시 돌격. 원거리를 노림, 창병에 막힘' },
   boneRider: { name: '망자 기수', tier: 4, mounted: true, charge: true, hp: 62, dmg: 12, cooldown: 1.3, range: MELEE + 0.3, speed: 4.3, def: 1, eva: 10, note: '해골 말을 탄 기수. 평지 돌격 3배, 창병에 막힘' },
   shaman: { name: '망자 주술사', hp: 30, dmg: 4, cooldown: 1.8, range: 5, speed: 1.5, ranged: true, acc: 70, eva: 25, note: '망자 부활. 맞으면 3초 멈춤, 쓰러지면 되살린 망자도 쓰러짐' },
-  general: { name: '망자 장군', hp: 220, dmg: 16, cooldown: 1.8, range: MELEE + 0.3, speed: 1.4, def: 6, note: '장 보스. 격파 시 장수 영입' },
+  general: { name: '망자 장군', hp: 370, dmg: 16, cooldown: 1.8, range: MELEE + 0.3, speed: 1.4, def: 6, note: '장 보스. 격파 시 장수 영입' },
   // 북방 침략자 (2장 얼어붙은 해안): the living, from the sea; a broken band runs for its boats
   thrall: { name: '노예 전사', tier: 0, flees: true, hp: 32, dmg: 5, cooldown: 1.4, range: MELEE, speed: 1.9, note: '끌려온 노예. 몽둥이 하나, 가장 약한 침략자' },
   raider: { name: '약탈병', tier: 1, flees: true, shield: 0.7, hp: 46, dmg: 8, cooldown: 1.3, range: MELEE, speed: 1.9, def: 1, eva: 5, note: '도끼와 둥근 방패. 방패벽·공격·투척 세 갈래로 나뉨' },
@@ -218,7 +218,7 @@ export const UNITS: Record<UnitKind, UnitStats> = {
   stormJavelin: { name: '폭풍 투창수', tier: 4, volley: 2, ammo: 5, closeIn: 1.4, pierce: 0.5, melee: { dmg: 12, cooldown: 1.3 }, hp: 68, dmg: 11, cooldown: 2.6, range: 5.5, speed: 2.1, ranged: true, def: 2, acc: 80, eva: 10, note: '한 번에 창 두 자루. 관통 50%' },
   huscarl: { name: '족장 호위병', cleave: 1, shield: 0.5, hp: 88, dmg: 14, cooldown: 1.8, range: MELEE + 0.2, speed: 1.4, def: 5, note: '중갑 정예. 끝까지 싸움. 관통에 약함' },
   hornblower: { name: '뿔나팔수', herald: true, flees: true, hp: 40, dmg: 4, cooldown: 1.6, range: MELEE, speed: 1.7, eva: 10, note: '근처 침략자 공격 빨라짐. 쓰러지면 무리가 흔들림' },
-  jarl: { name: '약탈자 족장', shield: 0.5, hp: 250, dmg: 18, cooldown: 1.7, range: MELEE + 0.3, speed: 1.5, def: 5, note: '장 보스. 도끼 회전베기·방패 돌진·광전사의 고함, 배에서 증원' },
+  jarl: { name: '약탈자 족장', shield: 0.5, hp: 480, dmg: 18, cooldown: 1.7, range: MELEE + 0.3, speed: 1.5, def: 5, note: '장 보스. 도끼 회전베기·방패 돌진·광전사의 고함, 배에서 증원' },
   // 붉은 모래 연맹 (2장 남방): light and quick, leather and cloth; they flank, throw and fall back, and ride down shooters
   sandSlave: { name: '모래 부역병', tier: 0, flees: true, hp: 30, dmg: 5, cooldown: 1.3, range: MELEE, speed: 2.2, eva: 5, note: '짐을 지던 부역병. 단검 하나, 가장 약한 연맹군' },
   sandLevy: { name: '사막 징집병', tier: 1, flees: true, shield: 0.8, hp: 57, dmg: 10, cooldown: 1.2, range: MELEE + 0.3, speed: 2.2, eva: 10, note: '창과 작은 방패. 곡도·투창·기마 세 갈래로 나뉨' },
@@ -233,7 +233,7 @@ export const UNITS: Record<UnitKind, UnitStats> = {
   desertCavalry: { name: '사막 기병대', tier: 4, mounted: true, charge: true, hp: 121, dmg: 16, cooldown: 1.2, range: MELEE + 0.3, speed: 4.4, def: 2, eva: 12, note: '사막 기병의 정예. 평지 돌격, 원거리 1.6배' },
   sandGuard: { name: '모래 군주 호위대', shield: 0.45, guard: 0.85, hp: 90, dmg: 13, cooldown: 1.3, range: MELEE, speed: 1.9, def: 4, eva: 10, note: '곡도와 큰 원형 방패. 근접 피해 15% 막음' },
   warDrummer: { name: '전고수', herald: true, flees: true, hp: 40, dmg: 4, cooldown: 1.6, range: MELEE, speed: 2.0, eva: 15, note: '근처 연맹군 공격 빨라짐. 쓰러지면 무리가 흔들림' },
-  sandLord: { name: '모래 군주', mounted: true, shield: 0.6, hp: 240, dmg: 17, cooldown: 1.5, range: MELEE + 0.4, speed: 2.0, def: 4, eva: 10, note: '장 보스. 선회 돌격·흙먼지·투창 세례, 육상 증원' },
+  sandLord: { name: '모래 군주', mounted: true, shield: 0.6, hp: 540, dmg: 17, cooldown: 1.5, range: MELEE + 0.4, speed: 2.0, def: 4, eva: 10, note: '장 보스. 선회 돌격·흙먼지·투창 세례, 육상 증원' },
   // 잿빛 철왕국 (2장 서방): black iron and one drill; the shields lock, the maces stagger, the crossbows loose together
   serf: { name: '철왕국 농노병', tier: 0, flees: true, hp: 34, dmg: 5, cooldown: 1.5, range: MELEE + 0.3, speed: 1.5, def: 1, note: '쇠스랑을 든 농노. 가장 약한 철왕국군' },
   ironLevy: { name: '철왕국 징집병', tier: 1, flees: true, antiCharge: true, shield: 0.65, hp: 45, dmg: 7, cooldown: 1.4, range: MELEE + 0.35, speed: 1.6, def: 1, note: '창과 낡은 철방패. 방패·철퇴·석궁 세 갈래로 나뉨' },
@@ -248,7 +248,7 @@ export const UNITS: Record<UnitKind, UnitStats> = {
   ironPiercer: { name: '철갑 관통수', tier: 4, drill: 1.1, pierce: 0.8, shield: 0.55, hp: 52, dmg: 19, cooldown: 3.2, range: 8, speed: 1.5, ranged: true, def: 3, acc: 92, note: '관통 80%. 넷 이상 모이면 일제사격 1.1배' },
   executioner: { name: '잿빛 집행관', cleave: 1, stunHit: 0.7, pierce: 0.4, hp: 100, dmg: 26, cooldown: 2.6, range: MELEE + 0.25, speed: 1.3, def: 6, note: '양손 망치. 느리지만 한 방에 경직, 앞의 둘을 침' },
   standardBearer: { name: '군기수', herald: true, hp: 48, dmg: 5, cooldown: 1.6, range: MELEE, speed: 1.5, def: 2, note: '근처 철왕국군 공격 빨라짐. 쓰러지면 무리가 흔들림' },
-  ironMarshal: { name: '잿빛 원수', shield: 0.5, hp: 270, dmg: 17, cooldown: 1.8, range: MELEE + 0.3, speed: 1.35, def: 7, note: '장 보스. 처형·일제사격 명령·방패벽, 육상 증원' },
+  ironMarshal: { name: '잿빛 원수', shield: 0.5, hp: 540, dmg: 17, cooldown: 1.8, range: MELEE + 0.3, speed: 1.35, def: 7, note: '장 보스. 처형·일제사격 명령·방패벽, 육상 증원' },
   // 백십자 용병연맹: hired companies of mountain towns, no cavalry. Pikes lead the column.
   whiteServant: { stunHit: 0.1, name: '연맹 짐꾼', tier: 0, hp: 38, dmg: 5, cooldown: 1.4, range: MELEE, speed: 2.1, eva: 5, note: '낡은 철퇴와 작업복' },
   whiteRecruit: { name: '신참 용병', tier: 1, hp: 54, dmg: 8, cooldown: 1.45, range: MELEE + 0.25, speed: 1.95, antiCharge: true, def: 1, note: '짧은 창. 장창·미늘창·쇠뇌 세 갈래' },
@@ -263,7 +263,7 @@ export const UNITS: Record<UnitKind, UnitStats> = {
   whiteVeteranXbow: { name: '정예 쇠뇌병', tier: 4, hp: 74, dmg: 19, cooldown: 3.2, range: 7.4, speed: 1.6, ranged: true, shield: 0.6, acc: 86, pierce: 0.55, def: 3, note: '숙련 쇠뇌병. 원거리 지원' },
   whiteBanner: { name: '용병대 기수', hp: 65, dmg: 5, cooldown: 1.6, range: MELEE, speed: 1.8, herald: true, def: 2, note: '백십자 군기. 주변 용병의 공격 속도 증가' },
   whiteGreatsword: { name: '연맹 대검병', hp: 112, dmg: 21, cooldown: 1.95, range: MELEE + 0.35, speed: 1.82, cleave: 2, shieldBreak: 1.35, def: 4, note: '양손 대검. 장창 전열을 엄호하는 특수병' },
-  whiteCaptain: { name: '용병 총대장', hp: 310, dmg: 21, cooldown: 1.85, range: MELEE + 0.45, speed: 1.55, def: 6, cleave: 1, note: '장 보스. 장창 방진·갈고리·대검 근위, 육상 증원' },
+  whiteCaptain: { name: '용병 총대장', hp: 690, dmg: 21, cooldown: 1.85, range: MELEE + 0.45, speed: 1.55, def: 6, cleave: 1, note: '장 보스. 장창 방진·갈고리·대검 근위, 육상 증원' },
   alpineRetainer: { name: '은고개 미늘창 종사', tier: 2, origin: 'alpine', hp: 126, dmg: 15, cooldown: 1.5, range: MELEE + 0.45, speed: 1.95, def: 3, antiCharge: true, shieldBreak: 1.3, note: '은고개 가문 양손 미늘창. 돌격 저지' },
   alpineHalberd: { name: '은고개 미늘창 전사', tier: 3, origin: 'alpine', hp: 158, dmg: 19, cooldown: 1.6, range: MELEE + 0.55, speed: 1.9, def: 4, antiCharge: true, shieldBreak: 1.4, cleave: 1, note: '미늘창 휩쓸기와 방패 파괴' },
   alpineGuard: { name: '은고개 근위병', tier: 4, origin: 'alpine', hp: 194, dmg: 24, cooldown: 1.75, range: MELEE + 0.65, speed: 1.85, def: 6, antiCharge: true, shieldBreak: 1.5, cleave: 2, pierce: 0.25, note: '정예 양손 미늘창. 중갑 관통' },
@@ -282,7 +282,7 @@ export const UNITS: Record<UnitKind, UnitStats> = {
   lionBanner: { name: '사자기 기수', herald: true, hp: 60, dmg: 5, cooldown: 1.6, range: MELEE, speed: 1.8, def: 3, note: '황금사자 군기. 근처 왕가군 공격 빨라짐. 쓰러지면 무리가 흔들림' },
   lionHoundmaster: { name: '사냥개 조련사', charge: true, recharge: true, stunHit: 0.2, hp: 70, dmg: 11, cooldown: 0.95, range: MELEE, speed: 3.2, def: 1, eva: 15, note: '싸움이 붙으면 사냥개 2마리를 풀어 궁수를 몰아침. 빠름, 첫 타 2배, 물리면 잠깐 경직' },
   lionHound: { name: '사냥개', stunHit: 0.25, hp: 30, dmg: 6, cooldown: 0.7, range: MELEE, speed: 4.6, def: 0, eva: 20, note: '조련사가 풀어 놓는 사냥개. 아주 빠르고 궁수부터 물어뜯음, 물리면 잠깐 경직. 처치해도 보상 없음' },
-  lionCommander: { name: '사자 기사단장', mounted: true, shield: 0.55, hp: 280, dmg: 19, cooldown: 1.6, range: MELEE + 0.45, speed: 2.1, def: 6, note: '장 보스. 기사 횡대 돌격·결투 지목·사자 군기 함성, 육상 증원' },
+  lionCommander: { name: '사자 기사단장', mounted: true, shield: 0.55, hp: 760, dmg: 19, cooldown: 1.6, range: MELEE + 0.45, speed: 2.1, def: 6, note: '장 보스. 기사 횡대 돌격·결투 지목·사자 군기 함성, 육상 증원' },
   // 잿빛 장원 가문: knights who lost their land and horses to the lion, on foot with the poleaxe; it splits plate and staggers
   ashenRetainer: { name: '잿빛 장원 종사', tier: 2, origin: 'ashen', hp: 128, dmg: 16, cooldown: 1.6, range: MELEE + 0.35, speed: 1.8, def: 4, pierce: 0.3, shieldBreak: 1.3, stunHit: 0.2, note: '폴액스. 방어력 30% 무시, 방패에 1.3배, 맞으면 잠깐 경직' },
   ashenKnight: { name: '잿빛 장원 기사', tier: 3, origin: 'ashen', hp: 160, dmg: 20, cooldown: 1.7, range: MELEE + 0.4, speed: 1.75, def: 5, pierce: 0.4, shieldBreak: 1.4, stunHit: 0.3, cleave: 1, note: '판금 하마 기사. 관통 40%, 휩쓸기, 경직' },
@@ -300,7 +300,7 @@ export const UNITS: Record<UnitKind, UnitStats> = {
   wolfCataphract: { name: '중장 기병', tier: 4, mounted: true, charge: true, shield: 0.6, hp: 140, dmg: 17, cooldown: 1.4, range: MELEE + 0.3, speed: 3.5, def: 7, note: '비늘 갑옷과 마갑. 무거운 돌격, 화살 피해 60%' },
   wolfBanner: { name: '늑대기 기수', herald: true, mounted: true, hp: 66, dmg: 5, cooldown: 1.6, range: MELEE, speed: 4.0, def: 2, eva: 10, note: '푸른늑대 군기. 근처 칸국군 공격 빨라지고 기병은 더 빨리 달림. 쓰러지면 무리가 흔들림' },
   wolfLasso: { name: '올가미 기수', mounted: true, hp: 70, dmg: 8, cooldown: 1.2, range: MELEE + 0.2, speed: 4.3, def: 1, eva: 15, note: '올가미를 던져 병사 하나를 끌어당겨 넘어뜨림. 혼자 떨어진 병사를 노림' },
-  wolfKhan: { name: '푸른늑대 칸', mounted: true, shield: 0.6, hp: 270, dmg: 18, cooldown: 1.5, range: MELEE + 0.45, speed: 2.4, def: 5, eva: 10, note: '장 보스. 뒤돌아 쏘기·위장 후퇴와 매복·올가미·화살비, 반피 이하 직접 돌격' },
+  wolfKhan: { name: '푸른늑대 칸', mounted: true, shield: 0.6, hp: 670, dmg: 18, cooldown: 1.5, range: MELEE + 0.45, speed: 2.4, def: 5, eva: 10, note: '장 보스. 뒤돌아 쏘기·위장 후퇴와 매복·올가미·화살비, 반피 이하 직접 돌격' },
   // 흰매 부족: a steppe clan that turned from the khan; horse archers who ride with us
   hawkRider: { name: '흰매 종사', tier: 2, origin: 'hawk', mounted: true, ranged: true, quiver: 12, closeIn: 1.6, melee: { dmg: 11, cooldown: 1.3 }, hp: 100, dmg: 12, cooldown: 1.6, range: 6.5, speed: 4.1, def: 2, acc: 82, eva: 18, note: '흰매 부족 궁기병. 달리며 쏨, 가장 빠른 원거리. 화살 12발, 다 쏘면 손도끼를 뽑아 치고 빠짐' },
   hawkArcher: { name: '흰매 궁기병', tier: 3, origin: 'hawk', mounted: true, ranged: true, quiver: 14, closeIn: 1.6, melee: { dmg: 13, cooldown: 1.25 }, pierce: 0.2, hp: 126, dmg: 14, cooldown: 1.55, range: 7, speed: 4.1, def: 3, acc: 85, eva: 20, note: '숙련 궁기병. 사거리 7, 관통 20%. 화살 14발, 다 쏘면 손도끼를 뽑아 치고 빠짐' },
@@ -550,7 +550,7 @@ export const GENERAL = {
   windup: 1,
   sweepRadius: 2,
   sweepArc: 0.5, // cos of half the fan: 120 degrees
-  sweepDmg: 1.6, // times its blow
+  sweepDmg: 3.2, // times its blow
   chargeEvery: 12, // 돌격: runs at the farthest shooter in reach and rams it, unless a spear stands in the way
   chargeFrom: 3, chargeRange: 8,
   chargeSpeed: 2.6, // times its walk
@@ -565,7 +565,7 @@ export const GENERAL = {
 export const JARL = {
   cryFirst: 5, cryEvery: 14, cryReach: 5, cryTime: 6, // 함성: raiders close by strike faster (as rallied) and stop running
   rushFrom: 2.5, rushRange: 7, rushEvery: 10, rushSpeed: 2.8, rushDmg: 1.5, rushSplash: 1.3, rushStun: 1, // 방패 돌진
-  throwFirst: 6, throwEvery: 9, throwWind: 1.2, throwFrom: 3, throwRange: 9, throwRadius: 1.1, throwDmg: 1.3, throwStun: 1, // 도끼 투척: marked on the ground, lands after throwWind
+  throwFirst: 6, throwEvery: 9, throwWind: 1.2, throwFrom: 3, throwRange: 9, throwRadius: 1.1, throwDmg: 2.91, throwStun: 1, // 도끼 투척: marked on the ground, lands after throwWind
   wallAt: 0.5, wallEvery: 18, wallReach: 5, wallTime: 7, wallCut: 0.3, // 방패벽 호령: below half health, every wallEvery s: arrows on those near it do wallCut
   shipsAt: [0.66, 0.33], // 증원 선단: at these shares of its health a boat lands its men
   shipCrew: ['huscarl', 'shieldRaider', 'berserkRaider'] as UnitKind[],
@@ -577,46 +577,46 @@ export const BOSS_KITS: Partial<Record<UnitKind, BossKit>> = {
   jarl: JARL,
   // 모래 군주: rides in fast and far, a wide rain of javelins on the shooters, and the sand blown up round its men
   sandLord: { ...JARL, rushFrom: 3, rushRange: 9, rushEvery: 8, rushSpeed: 3.2, rushDmg: 1.8, rushSplash: 0.9, rushStun: 0.8,
-    throwFirst: 5, throwEvery: 8, throwWind: 1.1, throwRadius: 1.6, throwDmg: 0.9, throwStun: 0.6, throwRange: 10,
+    throwFirst: 5, throwEvery: 8, throwWind: 1.1, throwRadius: 1.6, throwDmg: 2.02, throwStun: 0.6, throwRange: 10,
     wallAt: 0.5, wallEvery: 16, wallReach: 5, wallTime: 6, shipCrew: ['sandGuard', 'horseScout', 'javScout'] },
   // 잿빛 원수: slow rush, a long-marked crossbow volley, the shield wall from early on and held longer
-  whiteCaptain: { ...JARL, rushFrom: 2, rushRange: 6.5, rushEvery: 11, rushSpeed: 2.5, rushDmg: 1.45, rushSplash: 1.1, rushStun: 0.8, throwFirst: 7, throwEvery: 13, throwWind: 1.7, throwRadius: 1.6, throwDmg: 0.9, throwStun: 0.6, wallAt: 0.5, wallEvery: 20, wallTime: 5, shipCrew: ['whitePike','whiteHalberd','whiteXbow'] },
+  whiteCaptain: { ...JARL, rushFrom: 2, rushRange: 6.5, rushEvery: 11, rushSpeed: 2.5, rushDmg: 1.45, rushSplash: 1.1, rushStun: 0.8, throwFirst: 7, throwEvery: 13, throwWind: 1.7, throwRadius: 1.6, throwDmg: 2.02, throwStun: 0.6, wallAt: 0.5, wallEvery: 20, wallTime: 5, shipCrew: ['whitePike','whiteHalberd','whiteXbow'] },
   // 사자 기사단장: a long knightly charge, a marked longbow volley, a shield line when hurt, knights and men-at-arms marching in
   lionCommander: { ...JARL, rushFrom: 3, rushRange: 9, rushEvery: 9, rushSpeed: 3.0, rushDmg: 1.7, rushSplash: 1.1, rushStun: 1,
-    throwFirst: 6, throwEvery: 11, throwWind: 1.6, throwRadius: 1.8, throwDmg: 0.9, throwStun: 0.5, throwRange: 11,
+    throwFirst: 6, throwEvery: 11, throwWind: 1.6, throwRadius: 1.8, throwDmg: 2.02, throwStun: 0.5, throwRange: 11,
     wallAt: 0.5, wallEvery: 18, wallTime: 6, shipCrew: ['lionKnight', 'lionManAtArms', 'lionLongbow'] },
   // 푸른늑대 칸: the longest, fastest ride, a wide arrow rain over the shooters, and a feigned flight when hurt
   wolfKhan: { ...JARL, rushFrom: 3, rushRange: 10, rushEvery: 8, rushSpeed: 3.3, rushDmg: 1.6, rushSplash: 1, rushStun: 0.9,
-    throwFirst: 5, throwEvery: 10, throwWind: 1.5, throwRadius: 2, throwDmg: 0.8, throwStun: 0.4, throwRange: 11,
+    throwFirst: 5, throwEvery: 8, throwWind: 1.5, throwRadius: 2, throwDmg: 3.4, throwStun: 0.4, throwRange: 11,
     wallAt: 0.5, wallEvery: 18, wallTime: 5, shipCrew: ['wolfLancer', 'wolfVetHorseBow', 'wolfHorseSword'] },
   ironMarshal: { ...JARL, rushFrom: 2, rushRange: 6, rushEvery: 12, rushSpeed: 2.3, rushDmg: 1.4, rushSplash: 1.4, rushStun: 1.2,
-    throwFirst: 7, throwEvery: 10, throwWind: 1.6, throwRadius: 1.8, throwDmg: 1.1, throwStun: 0.8, throwRange: 10,
+    throwFirst: 7, throwEvery: 10, throwWind: 1.6, throwRadius: 1.8, throwDmg: 2.46, throwStun: 0.8, throwRange: 10,
     wallAt: 0.66, wallEvery: 16, wallReach: 6, wallTime: 8, shipCrew: ['executioner', 'ironShield', 'ironXbow'] },
 };
 /** 보스 고유 패턴: each boss its own moves (battle.ts bossOwn), and which of the shared ones it keeps (uses).
  *  Shared: 증원 (every boss, at kit.shipsAt), rush (방패 돌진 계열), throw (marked ground), cry (함성), wall (방패벽). */
 export const BOSS_OWN = {
   // 약탈자 족장: 도끼 회전베기 (spins into the crowd, then reels), 광전사 고함 below half (its men drop their guard and hit harder)
-  jarl: { uses: ['rush'], spinFirst: 6, spinEvery: 11, spinWind: 1.2, spinTime: 3, spinTick: 0.5, spinRadius: 1.9, spinDmg: 0.6, spinPace: 0.85, spinDaze: 1.6,
+  jarl: { uses: ['rush'], spinFirst: 6, spinEvery: 11, spinWind: 1.2, spinTime: 3, spinTick: 0.5, spinRadius: 1.9, spinDmg: 1.4, spinPace: 0.85, spinDaze: 1.6,
     frenzyAt: 0.5, frenzyEvery: 22, frenzyReach: 6, frenzyTime: 8, frenzyDmg: 1.3, frenzyTake: 1.25 },
   // 모래 군주: 선회 돌격 (rears, rides through the line and wheels back, three passes), its dust blinding shooters, a javelin rain
-  sandLord: { uses: ['throw'], wheelFirst: 5, wheelEvery: 11, wheelRear: 1.3, wheelTurn: 0.8, wheelPasses: 3, wheelSpeed: 3.1, wheelOver: 4, wheelFrom: 2.5, wheelRange: 11, wheelHit: 1.7, wheelStun: 0.9, wheelReach: 1.0, wheelLeg: 4,
+  sandLord: { uses: ['throw'], wheelFirst: 5, wheelEvery: 11, wheelRear: 1.3, wheelTurn: 0.8, wheelPasses: 3, wheelSpeed: 3.1, wheelOver: 4, wheelFrom: 2.5, wheelRange: 11, wheelHit: 3.2, wheelStun: 0.9, wheelReach: 1.0, wheelLeg: 4,
     dustEvery: 0.45, dustRadius: 1.7, dustTime: 7, dustRange: 0.5 },
   // 잿빛 원수: 처형 (walks to a badly hurt soldier and ends it), 일제사격 명령 (every crossbow of its host on one man), 방패벽 from 2/3
-  ironMarshal: { uses: ['wall'], execFirst: 5, execEvery: 8, execBelow: 0.3, execReach: 8, execWind: 1.5, execWalk: 4.5, execHero: 0.5,
-    volleyFirst: 8, volleyEvery: 14, volleyWind: 1.8, volleyRadius: 1.5, volleyDmg: 1.1, volleyReach: 14, volleyMin: 2 },
+  ironMarshal: { uses: ['wall'], execFirst: 5, execEvery: 6, execBelow: 0.4, execReach: 8, execWind: 1.5, execWalk: 4.5, execHero: 0.5,
+    volleyFirst: 8, volleyEvery: 14, volleyWind: 1.8, volleyRadius: 1.5, volleyDmg: 3, volleyReach: 14, volleyMin: 2 },
   // 용병 총대장: 장창 방진 (its pikes close up in front of it and push on, hard to take from the front), 갈고리 (pulls riders and heroes down),
   // 대검 근위 below half (greatswords step out)
-  whiteCaptain: { uses: [], squareFirst: 1, squareEvery: 30, squareSize: 4, squareGather: 12, squareMin: 3, squareFront: 0.85, squarePace: 0.55, squareGap: 0.85,
-    hookFirst: 8, hookEvery: 13, hookWind: 1.0, hookReach: 3.2, hookRing: 1.2, hookPull: 1.1, hookStun: 1.1, hookDmg: 0.3, swordsAt: 0.35, swords: ['whiteGreatsword'] as UnitKind[] },
+  whiteCaptain: { uses: [], squareFirst: 1, squareEvery: 30, squareSize: 4, squareGather: 12, squareMin: 3, squareFront: 0.7, squarePace: 0.55, squareGap: 0.85,
+    hookFirst: 8, hookEvery: 10, hookWind: 1.0, hookReach: 3.2, hookRing: 1.2, hookPull: 1.1, hookStun: 2.2, hookDmg: 3.5, swordsAt: 0.35, swords: ['whiteGreatsword'] as UnitKind[] },
   // 사자 기사단장: 기사 횡대 돌격 (its knights dress a line, the lanes marked, then all ride at once), 결투 지목 (hunts the strongest hero), 군기 함성
-  lionCommander: { uses: ['cry'], lineFirst: 6, lineEvery: 12, lineRiders: 4, lineWind: 2.6, lineLen: 12, lineGap: 1.6, lineSpeed: 3, lineHit: 2, lineStun: 1, lineReach: 0.95, lineFrom: 4, lineRange: 13,
-    duelFirst: 10, duelEvery: 17, duelTime: 9, duelReach: 15, duelDmg: 1.5 },
+  lionCommander: { uses: ['cry'], lineFirst: 6, lineEvery: 8, lineRiders: 4, lineWind: 2.6, lineLen: 12, lineGap: 1.6, lineSpeed: 3, lineHit: 10, lineStun: 1.5, lineReach: 0.95, lineFrom: 4, lineRange: 13,
+    duelFirst: 10, duelEvery: 17, duelTime: 9, duelReach: 15, duelDmg: 3.5 },
   // 푸른늑대 칸: 뒤돌아 쏘기 (keeps its distance and shoots as it rides), 위장 후퇴 → 매복 (chasers meet riders from the flank),
   // 올가미 (drags a hero out), a rain of arrows; below half it rides in itself
   wolfKhan: { uses: ['throw'], kiteNear: 5, kiteFar: 9, restFirst: 14, restEvery: 15, restTime: 4, shotEvery: 1.6, shotReach: 10, shotDmg: 0.45,
-    feignFirst: 12, feignEvery: 20, feignTime: 2.6, ambushCheck: 3, ambushNear: 6, ambushRiders: ['wolfHorseBow', 'wolfLightHorse'] as UnitKind[], ambushes: 2,
-    lassoFirst: 8, lassoEvery: 12, lassoWind: 1.2, lassoReach: 7.5, lassoRing: 1.9, lassoPull: 2.2, lassoStun: 1.5, chargeAt: 0.5 },
+    feignFirst: 12, feignEvery: 20, feignTime: 2.6, ambushCheck: 3, ambushNear: 6, ambushRiders: ['wolfHorseBow', 'wolfLightHorse', 'wolfLancer'] as UnitKind[], ambushes: 3,
+    lassoFirst: 8, lassoEvery: 12, lassoWind: 1.2, lassoReach: 7.5, lassoRing: 1.9, lassoPull: 2.2, lassoStun: 1.5, lassoDmg: 2.4, chargeAt: 0.5 },
 };
 /** 보스 입장의 이명: shown under its name as it walks in. */
 export const BOSS_EPITHET: Partial<Record<UnitKind, string>> = {
@@ -645,7 +645,7 @@ export const BOSS_TIP: Partial<Record<string, string>> = {
   hookAim: '갈고리! 붉은 원 밖으로 기병·장수를 빼기',
   swords: '대검 근위 등장',
   lanes: '기사단 횡대 돌격! 붉은 띠에서 벗어나거나 창병 전열로 받기',
-  duel: '결투 지목! 금색 원의 장수가 집중 공격받음',
+  duel: '결투 지목! 금색 원의 장수가 크게 다침, 창병 뒤로 빼기',
   feign: '위장 후퇴! 쫓아가면 측면에서 매복',
   ambush: '매복 기병 출현',
   lassoAim: '올가미! 붉은 원 밖으로 장수를 빼기',
@@ -1028,7 +1028,8 @@ export const ROUTE = {
   villageStock: 4, // recruits a village can spare; a village is a meaningful recovery stop
   campShare: 0.18, eventShare: 0.26, // more recovery and story stops offset two fewer route stages
   eliteCrowd: 0.85, // an elite island: one tier higher, and this many of the dead (its difficulty is tuned by number)
-  bossCrowd: 0.8, // fewer escorts: the general, not a wall of lesser dead, is the climax
+  bossCrowd: 0.6, bossCrowdLater: 0.45, // 2장부터: fewer escorts, so the boss and its marked moves decide the fight
+  bossCrowdRealm: { lion: 0.85, wolf: 0.55 } as Partial<Record<string, number>>, // the realms whose hosts are lighter or heavier than the rest // fewer escorts: the general, not a wall of lesser dead, is the climax
 };
 
 /** 진형: only the shape a group stands in when ordered somewhere; no effect on how hard anyone fights. Each soldier and hero keeps its own. */

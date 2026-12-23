@@ -154,6 +154,7 @@ export class View {
   /** 보스 입장: the fight holds still while the boss walks in under the camera, makes its move and is named. */
   showBoss = false; // set by main for a real fight (not the title's)
   private entry: { id: number; t: number; sx: number; sz: number; fromFocus: THREE.Vector3; fromZoom: number; toZoom: number; el: HTMLDivElement; struck: boolean } | null = null;
+  private veiled: [THREE.Mesh, THREE.Material | THREE.Material[]][] = []; // 보스 입장: the men about the boss, seen through while it is shown
   private shownBoss = false;
   get showing() { return !!this.entry; }
   private marker: THREE.Mesh;
@@ -349,7 +350,7 @@ export class View {
       (v.ring.material as THREE.Material).dispose();
     }
     this.clearFans();
-    this.entry?.el.remove(); this.entry = null; this.shownBoss = false;
+    this.entry?.el.remove(); this.entry = null; this.shownBoss = false; this.unveil();
     this.units.clear();
     this.selected.clear();
     this.shake = 0;
@@ -495,15 +496,29 @@ export class View {
     const sx = u.x - Math.sin(u.facing) * back, sz = u.z - Math.cos(u.facing) * back;
     this.entry = { id: u.id, t: 0, sx, sz, fromFocus: this.focus.clone(), fromZoom: this.camera.zoom, toZoom: Math.min(4.6, Math.max(3, this.camera.zoom * 2.2)), el, struck: false };
     v.sx = sx; v.sz = sz;
+    // everyone close about it is seen through, so its own guard does not hide it
+    for (const o of this.units.values()) {
+      if (o === v || !o.root.visible || Math.hypot(o.unit.x - u.x, o.unit.z - u.z) > 3.5) continue;
+      o.root.traverse((m) => {
+        if (!(m instanceof THREE.Mesh)) return;
+        this.veiled.push([m, m.material]);
+        const see = (x: THREE.Material) => { const c = x.clone(); c.transparent = true; c.opacity = 0.25; c.depthWrite = false; return c; };
+        m.material = Array.isArray(m.material) ? m.material.map(see) : see(m.material);
+      });
+    }
+  }
+  private unveil() {
+    for (const [m, was] of this.veiled) { const now = m.material; (Array.isArray(now) ? now : [now]).forEach((x) => x.dispose()); m.material = was; }
+    this.veiled = [];
   }
   /** 보스 입장의 흐름: in (0.7s) · walks in (to 2.15s) · its move · its name (2.3~4.4s) · back to the fight (to 5s). */
   private showFrame(real: number) {
     const sh = this.entry!, b = this.b!, u = b.units.find((x) => x.id === sh.id), v = u && this.units.get(u.id);
     sh.t += real;
-    if (!u || !v || u.fallen) { sh.el.remove(); this.entry = null; return; }
+    if (!u || !v || u.fallen) { sh.el.remove(); this.entry = null; this.unveil(); return; }
     const smooth = (x: number) => THREE.MathUtils.smoothstep(x, 0, 1);
     const inK = smooth(sh.t / 0.7), outK = smooth((sh.t - 4.4) / 0.6);
-    const aim = new THREE.Vector3(v.root.position.x, v.y + 0.9, v.root.position.z);
+    const aim = new THREE.Vector3(v.root.position.x, v.y + 1.7, v.root.position.z); // a little over its head: the boss sits low in the frame, under its name
     this.focus.copy(sh.fromFocus).lerp(aim, inK).lerp(sh.fromFocus, outK);
     this.camera.zoom = THREE.MathUtils.lerp(THREE.MathUtils.lerp(sh.fromZoom, sh.toZoom, inK), sh.fromZoom, outK);
     this.camera.updateProjectionMatrix();
@@ -516,6 +531,7 @@ export class View {
     }
     sh.el.style.opacity = String(Math.min(smooth((sh.t - 2.3) / 0.35), 1 - smooth((sh.t - 4.0) / 0.4)));
     sh.el.style.transform = `translateX(-50%) scale(${1.08 - 0.08 * smooth((sh.t - 2.3) / 0.35)})`;
+    if (sh.t >= 4.6 && this.veiled.length) this.unveil();
     if (sh.t >= 5) { sh.el.remove(); this.entry = null; this.focus.copy(sh.fromFocus); this.camera.zoom = sh.fromZoom; this.camera.updateProjectionMatrix(); }
   }
   private shoutText(v: UnitView, say?: string) {
@@ -2384,7 +2400,10 @@ diffuseColor *= texture2D(map, wuv);
           v.fig.play('cheer');
         } else if (e.move === 'volley') this.shake = Math.max(this.shake, 0.15);
         else if (e.move === 'rest') { // 말 고르기: a gold ring under the khan while it stands: close in now
-          this.mark(this.ringAt(1.3), v.unit.x, v.unit.z, 0.3, BOSS_OWN.wolfKhan.restTime, '#f2c14e', 0.55, v.unit);
+          const T = BOSS_OWN.wolfKhan.restTime; // a wide bright double ring, seen from across the field
+          this.mark(this.ringAt(2.3), v.unit.x, v.unit.z, 0.25, T, '#ffd84a', 0.95, v.unit);
+          this.mark(this.ringAt(1.5), v.unit.x, v.unit.z, 0.25, T, '#fff3b0', 0.8, v.unit);
+          this.burst(v.root.position.clone().setY(v.y + 1.2), '#ffd84a', 16, 2.4, null, 0.07, 0.8, v.y);
           this.burst(v.root.position.clone().setY(v.y + 0.2), '#cdbf9a', 10, 1.6, null, 0.08, 0.6, v.y);
         }
         else if (e.move === 'square' || e.move === 'swords') {
