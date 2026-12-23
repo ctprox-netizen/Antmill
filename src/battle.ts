@@ -100,7 +100,7 @@ export interface Unit {
   tacticalFlank?: { foe: Unit; until: number }; // bounded optional detour, once per target
   regroup?: { at: {x:number;z:number}; until:number };
   regrouped?: boolean; // one local withdrawal per mercenary
-  route: { goal: string; from: Tile; path: Tile[]; sight?: { to: Tile | null; until: number } } | null; // sight: the farthest point along the path it can walk straight to
+  route: { goal: string; from: Tile; path: Tile[]; sight?: { to: Tile | null; until: number }; none?: number } | null; // sight: the farthest point along the path it can walk straight to
   prog?: { x: number; z: number; t: number }; // where it was when it last checked it was getting anywhere
   ghost?: number; // seconds of slipping past trees, to get unstuck
   ammo?: number; // throwers: throws left
@@ -2965,7 +2965,6 @@ function look(b: Battle, u: Unit) {
   let best: Unit | null = null, bd = Infinity;
   for (const o of b.units) {
     if (!alive(o) || o.side === u.side || o.rising > 0) continue;
-    if (u.legion && !st.ranged && o.tile.rampart) continue; // 공성: the coalition does not go up the ladders after the wall's men
     const d = d2(u, o);
     const manualOnly = u.side === 'ally' && !u.target && !u.march
       && (!!u.hold || keepsRange(u) || (UNITS[u.kind].mounted && UNITS[u.kind].charge));
@@ -3313,12 +3312,14 @@ function moveTo(b: Battle, u: Unit, to: { x: number; z: number }, dt: number) {
   let aim = to, detour = false;
   if (goal && goal !== u.tile && !linked(u.tile, goal)) {
     const k = key(goal);
+    const failed = u.route && u.route.goal === k && u.route.from === u.tile && u.route.none !== undefined && b.t < u.route.none; // no way there from here: not searched again every step
+    if (failed) return;
     const stale = !u.route || u.route.goal !== k || !u.route.path.length || (u.route.from !== u.tile && !u.route.path.includes(u.tile));
-    if (stale) u.route = { goal: k, from: u.tile, path: walk(b.island, u.tile, (t) => t === goal) ?? [] };
+    if (stale) { const path = walk(b.island, u.tile, (t) => t === goal); u.route = { goal: k, from: u.tile, path: path ?? [], none: path ? undefined : b.t + 0.75 }; }
     const route = u.route!;
     while (route.path.length && route.path[0] === u.tile) { route.path.shift(); route.from = u.tile; }
     const next = route.path[0];
-    if (!next) { u.route = null; return; }
+    if (!next) { if (route.none === undefined) u.route = null; return; } // a failed search is kept a moment
     if (next !== u.tile && !linked(u.tile, next)) { u.route = null; return; } // knocked off the path; re-plan next tick
     // 직선 이동: walk straight at the goal, or at the farthest tile of the path in plain sight,
     // instead of stepping from tile centre to tile centre (a zigzag on the hex grid).
