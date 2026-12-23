@@ -413,7 +413,7 @@ export function startBattle(island: Island, army: Army, seed: number, boss = fal
   if (rel(b, 'captainPurse')) { const pool = availablePrisoners(army).flatMap((k) => PROMOTIONS[k] ?? []); const s = addUnit(b, 'ally', pool[Math.floor(b.rand() * pool.length)], home, false, -1); s.sellsword = true; b.events.push({ type: 'relic', relic: 'captainPurse', id: s.id }); }
   if (rel(b, 'contract') && army.gold >= RELIC_DROP.contractGold) { const s = addUnit(b, 'ally', availablePrisoners(army)[Math.floor(b.rand() * availablePrisoners(army).length)], home, false, -1); s.sellsword = true; b.events.push({ type: 'relic', relic: 'contract', id: s.id }); }
   for (const u of b.units) {
-    if (u.side !== 'ally' || u.hero) continue;
+    if (u.side !== 'ally') continue; // heroes too: a relic goes by what a unit does, not by rank
     const st = UNITS[u.kind];
     if (rel(b, 'canteen') && !st.ranged) u.hp = u.maxHp *= 1.1;
     if (rel(b, 'javQuiver') && u.ammo !== undefined) u.ammo++;
@@ -1974,7 +1974,7 @@ function relicPace(b: Battle, u: Unit) {
   let m = rel(b, 'boots') ? 1.08 : 1;
   if (b.t < b.drumUntil) m *= 1.3;
   if (soldier(u) && UNITS[u.kind].origin === 'forest' && rel(b, 'feather')) m *= 1.15;
-  if (soldier(u) && !UNITS[u.kind].ranged && rel(b, 'mail')) m *= 0.85;
+  if (u.side === 'ally' && !UNITS[u.kind].ranged && rel(b, 'mail')) m *= 0.85;
   if (rel(b, 'redSail') && b.t < 8) m *= 1.4; // 붉은 돛: into place before the foe is on them
   if (UNITS[u.kind].mounted) m *= (rel(b, 'sandDrum') ? 1.1 : 1) * (rel(b, 'wolfPelt') ? 1.15 : 1) * wolfBannerPace(b, u);
   return m;
@@ -3716,7 +3716,7 @@ function strike(b: Battle, u: Unit, o: Unit) {
   if (special) u.hShot = undefined;
   const firstShot = shoot && u.hk === 'rothan' && u.firstShotWave !== b.wave; // 첫 발
   if (firstShot) u.firstShotWave = b.wave;
-  const flame = (shoot && fire(b, u, 'fireArrow')) || !!special?.fire || (shoot && b.rand() < (gearFx(u.equipment).fire ?? 0) + (u.side === 'ally' && soldier(u) && st.ammo === undefined && rel(b, 'pitch') ? 0.1 : 0)); // 불화살촉, 송진 항아리
+  const flame = (shoot && fire(b, u, 'fireArrow')) || !!special?.fire || (shoot && b.rand() < (gearFx(u.equipment).fire ?? 0) + (u.side === 'ally' && st.ammo === undefined && rel(b, 'pitch') ? 0.1 : 0)); // 불화살촉, 송진 항아리
   const charging = st.charge && !shoot && (st.mounted
     ? (u.run ?? 0) >= BATTLE.chargeRun && forwardCharge(u, o) && u.tile.h === o.tile.h && u.tile.ramp < 0 && o.tile.ramp < 0
     : !u.charged || (!!st.recharge && (u.run ?? 0) >= BATTLE.footChargeRun));
@@ -3802,11 +3802,11 @@ function strike(b: Battle, u: Unit, o: Unit) {
     u.bare = false;
     if (shoot && gearFx(u.equipment).bolt) { const x = behind(b, u, o, 3); if (x) hurt(b, x, dmg * gearFx(u.equipment).bolt!, u, true); } // 꿰뚫는 볼트
     if (flame) for (const x of [o, ...b.units.filter((x) => x !== o && alive(x) && x.side === o.side && x.rising <= 0 && d2(x, o) <= (special?.fire ? 1.8 : 1)).sort((p, q) => d2(o, p) - d2(o, q)).slice(0, special?.fire ?? Infinity)]) if (alive(x)) x.burn = { until: b.t + burnFor(b), dps: 4 * u.power, by: u, tick: b.t + 0.5, spread: !special?.fire };
-    if (shoot && soldier(u) && rel(b, 'goldQuiver') && alive(o) && b.rand() < 0.25) { // 궁수대장의 화살통: two on the string
+    if (shoot && u.side === 'ally' && rel(b, 'goldQuiver') && alive(o) && b.rand() < 0.25) { // 궁수대장의 화살통: two on the string
       b.events.push({ type: 'shoot', id: u.id, target: o.id }, { type: 'relic', relic: 'goldQuiver', id: u.id });
       hurt(b, o, dmg, u, true);
     }
-    if (shoot && soldier(u) && XBOWS.has(u.kind) && rel(b, 'ballista')) { // 성벽 쇠뇌 부품: the bolt goes on through the whole line
+    if (shoot && u.side === 'ally' && XBOWS.has(u.kind) && rel(b, 'ballista')) { // 성벽 쇠뇌 부품: the bolt goes on through the whole line
       const hit = new Set([o]);
       for (let x = behind(b, u, o, 3); x && !hit.has(x); x = behind(b, u, x, 3)) { hit.add(x); hurt(b, x, dmg * 0.7, u, true); }
       if (hit.size > 1) b.events.push({ type: 'relic', relic: 'ballista', id: u.id });
@@ -3853,8 +3853,8 @@ function pace(b: Battle, u: Unit, shoot: boolean) {
   m *= u.hPace ?? 1; // 투기장 출신, 파비스
   if ((u.hHasteUntil ?? 0) > b.t) m /= 1 + (u.hHaste ?? 0); // 전투 함성
   if (u.side === 'ally' && XBOWS.has(u.kind) && aura(b, u, 'xbowDrill', 6)) m *= 0.85;
-  if (shoot && soldier(u) && rel(b, 'arrows')) m *= 0.9;
-  if (soldier(u) && XBOWS.has(u.kind) && rel(b, 'crank')) m *= 0.85;
+  if (shoot && u.side === 'ally' && rel(b, 'arrows')) m *= 0.9;
+  if (u.side === 'ally' && XBOWS.has(u.kind) && rel(b, 'crank')) m *= 0.85;
   return m;
 }
 
@@ -3866,8 +3866,8 @@ function might(b: Battle, u: Unit, shoot: boolean) {
   if ((u.frenzyUntil ?? 0) > b.t) m *= BOSS_OWN.jarl.frenzyDmg; // 광전사 고함
   if (u.side !== 'ally') return m;
   if (rel(b, 'bloodFlag')) m *= 1 + 0.1 * Math.min(5, b.fury);
-  if (soldier(u) && !shoot && !UNITS[u.kind].ranged && rel(b, 'whetstone')) m *= 1.08;
-  if (soldier(u) && UNITS[u.kind].antiCharge) m *= (rel(b, 'spearhead') ? 1.12 : 1) * (rel(b, 'coastFlag') ? 1.2 : 1);
+  if (u.side === 'ally' && !shoot && !UNITS[u.kind].ranged && rel(b, 'whetstone')) m *= 1.08;
+  if (u.side === 'ally' && UNITS[u.kind].antiCharge) m *= (rel(b, 'spearhead') ? 1.12 : 1) * (rel(b, 'coastFlag') ? 1.2 : 1);
   if (UNITS[u.kind].antiCharge && aura(b, u, 'spearWall', 4)) m *= 1 + perHead(b, u.side, SPEARS, 0.15);
   if (XBOWS.has(u.kind) && aura(b, u, 'xbowDrill', 6)) m *= 1 + perHead(b, u.side, (k) => XBOWS.has(k), 0.08);
   return m;
@@ -4602,7 +4602,7 @@ export function hurt(b: Battle, o: Unit, dmg: number, by: Unit, ranged: boolean,
     if (bane?.hits(by.kind)) { dmg *= bane.mul; b.events.push({ type: 'counter', id: o.id, word: '상성!' }); }
     if (hunter?.preys?.(o.kind)) dmg *= hunter.preyMul ?? 1;
   }
-  const pierce = has(by, 'bodkin') || by.bare ? 1 : Math.max(Math.min(1, ((!ranged ? bt.meleePierce ?? bt.pierce : bt.pierce) ?? 0) + (by.gearPierce ?? 0)), has(by, 'armorSplit') ? 0.4 : 0, !ranged && soldier(by) && rel(b, 'hammer') ? 0.25 : 0);
+  const pierce = has(by, 'bodkin') || by.bare ? 1 : Math.max(Math.min(1, ((!ranged ? bt.meleePierce ?? bt.pierce : bt.pierce) ?? 0) + (by.gearPierce ?? 0)), has(by, 'armorSplit') ? 0.4 : 0, !ranged && by.side === 'ally' && rel(b, 'hammer') ? 0.25 : 0);
   // 방패 밀집: wall-bearers shoulder to shoulder are the harder to get through
   const locked = ot.wall && arc !== 'rear' ? (arc==='side'?.5:1)* Math.min(FOE_KIT.wallMax, b.units.filter((w) => w !== o && w.side === o.side && UNITS[w.kind].wall && alive(w) && d2(w, o) <= FOE_KIT.wallReach).length) : 0;
   if (!plain) dmg = Math.max(dmg * BATTLE.defFloor, dmg - (defOf(o) + locked) * (1 - pierce)); // 방어력: off every blow, a small one most of all
@@ -4635,18 +4635,18 @@ export function hurt(b: Battle, o: Unit, dmg: number, by: Unit, ranged: boolean,
   dmg *= (o.hTake ?? 1) * ((o.hGuardUntil ?? 0) > b.t ? 1 - (o.hGuardCut ?? 0) : 1); // 성문지기, 방패 함성, 도발 일격, 철벽, 광전
   if (ranged && o.hk === 'marcel') dmg *= 1 - pv(o, HF.marcel.arrowCut);
   if (ranged && o.hk === 'odo' && stillFor(b, o, 0.6)) dmg *= 1 - HF.odo.arrowCut;
-  if (soldier(o)) { // the army's spoils that guard its soldiers
+  if (o.side === 'ally') { // the army's spoils that guard whoever has the ability, heroes too
     if (ot.shield !== undefined) dmg *= (rel(b, 'strap') ? 0.9 : 1) * (rel(b, 'clanShield') ? 0.8 : 1);
     if (!ot.ranged && rel(b, 'mail')) dmg *= 0.8;
-    if (rel(b, 'royalBanner')) dmg *= 0.85;
   }
+  if (soldier(o) && rel(b, 'royalBanner')) dmg *= 0.85; // 왕의 군기: the soldiers' own
   if (ranged && o.side === 'ally' && rel(b, 'helm')) dmg *= 0.92;
   if (o.side === 'ally' && rel(b, 'marshalBaton') && stillFor(b, o, 0.6)) dmg *= 0.75; // 원수의 지휘봉: holding still
   if (ranged && o.side === 'ally' && rel(b, 'wolfPelt') && !stillFor(b, o, 0.3)) dmg *= 0.8; // 칸의 늑대 가죽: on the move
   if (by.side === 'ally' && o.side === 'enemy') { // the boss spoils that sharpen the blow
     if ((b.tombUntil ?? 0) > b.t) dmg *= 1.2; // 왕릉의 군령패
     if (rel(b, 'sandDrum') && (UNITS[by.kind].mounted || (ranged && by.ammo !== undefined))) dmg *= 1.3; // 모래 군주의 전고: riders and throwers
-    if (ranged && soldier(by) && rel(b, 'royalBow') && stillFor(b, by, 0.6)) dmg *= 1.2; // 왕실 장궁: a steady loose
+    if (ranged && by.side === 'ally' && rel(b, 'royalBow') && stillFor(b, by, 0.6)) dmg *= 1.2; // 왕실 장궁: a steady loose
   }
   if ((o.frenzyUntil ?? 0) > b.t) dmg *= BOSS_OWN.jarl.frenzyTake; // 광전사 고함: no guard
   if (!ranged && o.sqOf !== undefined && Math.cos(Math.atan2(by.x - o.x, by.z - o.z) - o.facing) > 0.3) dmg *= BOSS_OWN.whiteCaptain.squareFront; // 장창 방진: the pikes' front

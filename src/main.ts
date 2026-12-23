@@ -233,7 +233,7 @@ function showTitle() {
   fighting = false;
   tutorial = false;
   practiceStage = null;
-  $('practice-guide').hidden = true;
+  hidePracticeGuide();
   tutFocus(null);
   $('leave').textContent = '떠나기';
   coachStep = -1;
@@ -442,6 +442,9 @@ bossTipsInput.onchange = () => { try { localStorage.setItem('isles-boss-tips', b
 const bossBeaten = new Set<string>((() => { try { return JSON.parse(localStorage.getItem('isles-boss-beaten') ?? '[]') as string[]; } catch { return []; } })());
 const beatBosses = (kinds: string[]) => { for (const k of kinds) bossBeaten.add(k); try { localStorage.setItem('isles-boss-beaten', JSON.stringify([...bossBeaten])); } catch { /* this visit only */ } };
 const bossTipFor = (kind: string) => bossTipsInput.checked || !bossBeaten.has(kind);
+const orderNoteInput = $<HTMLInputElement>('order-note'); // 명령 지점 지형 안내: on unless turned off
+orderNoteInput.checked = localStorage.getItem('isles-order-note') !== '0';
+orderNoteInput.onchange = () => { try { localStorage.setItem('isles-order-note', orderNoteInput.checked ? '1' : '0'); } catch { /* this visit only */ } };
 const terrainAidInput = $<HTMLInputElement>('terrain-aid');
 terrainAidInput.checked = localStorage.getItem('isles-terrain-aid') === '1';
 view.setTerrainAid(terrainAidInput.checked);
@@ -938,8 +941,8 @@ const equipEffects = (s: EquipmentStats) => [
 /** Standing in a village (where spare gear can be sold). */
 const atVillage = () => army.route.rows[army.route.row]?.[army.route.col]?.type === 'village';
 /** A piece's lines: who it is made for first, then what it does. */
-/** 도감: who a relic is for, by the ability it works through (melee/ranged/forest are left to the note) */
-const RELIC_FIT_TAG: Partial<Record<NonNullable<RelicFit>, string>> = { shield: '방패 병사용', spear: '돌격 저지 병사용', xbow: '쇠뇌 병사용', mounted: '기마 병사용', charge: '돌격 병사용', thrown: '투척 병사용', hero: '장수용' };
+/** 도감: who a relic is for, by the ability it works through */
+const RELIC_FIT_TAG: Partial<Record<NonNullable<RelicFit>, string>> = { melee: '근접 아군', ranged: '원거리 아군', shield: '방패 능력 아군', spear: '돌격 저지 능력 아군', xbow: '쇠뇌 능력 아군', mounted: '기마 능력 아군', charge: '돌격 능력 아군', thrown: '투척 능력 아군', forest: '숲 출신 병사', hero: '장수' }; // 대상: heroes count wherever the ability does
 const gearLines = (id: EquipmentId) => { const f = gearFit(id); return [...(f ? [`${EQUIPMENT_FIT_NAME[f]} 전용`] : []), ...equipEffects(EQUIPMENT[id].stats)]; };
 let codexTab: 'units' | 'foes' | 'heroes' | 'relics' | 'equipment' | 'skills' | 'traits' = 'units';
 let crownCodex = false;
@@ -2489,6 +2492,7 @@ function showStop(p: Place, said = '') {
   $('village-title').textContent = p.title ?? (ev ? ev.name : '야영지');
   $('village-text').textContent = said || (ev ? ev.text : '휴식: 하나 선택');
   stopPurse();
+  if (practiceStage === 'event' || practiceStage === 'camp') $('village').classList.toggle('ev-open', p.stock > 0); // 훈련: no walking on before a choice, and no 떠나기 shining at it
   if (practiceStage === 'event') practiceHint(p.stock > 0 ? '3/5 · 이벤트: 길 위에서 사건을 만납니다. 선택지를 하나 고르고 「결정」을 누르세요. 고른 뒤에는 되돌릴 수 없습니다.' : '3/5 · 이벤트: 결과를 확인했으면 「계속」.', 'stop');
   if (practiceStage === 'camp') practiceHint(p.stock > 0 ? '4/5 · 야영지: 부상자를 쉬게 하거나, 훈련으로 경험치를 쌓을 수 있습니다. 하나 고르고 「결정」.' : '4/5 · 야영지: 준비를 마쳤으면 「계속」.', 'stop');
   const echoes = storyEchoes(army); // 뒷이야기: what an earlier meeting set going pays out here
@@ -3946,7 +3950,7 @@ function practiceRoute(r: Route): Route {
 /** The last step of the tutorial: the army just hired and equipped fights a small battle, with the command guide. */
 function startTutorialBattle() {
   practiceStage = null;
-  $('practice-guide').hidden = true;
+  hidePracticeGuide();
   $('retreat-flag').hidden = true;
   demo = false;
   battle = startBattle(makeIsland(4242, 'coast'), army, 4242);
@@ -4312,8 +4316,12 @@ function practiceHint(message: string, focus?: string) {
   $('practice-text').textContent = split < 0 ? message : message.slice(split + 3);
   $('practice-guide').hidden = false;
   // the roster moves down under the guide instead of being covered by it (measured once the guide has its words)
-  requestAnimationFrame(() => document.body.style.setProperty('--tut-guide-b', `${Math.ceil($('practice-guide').getBoundingClientRect().bottom)}px`));
+  document.body.classList.add('tut-guide');
+  measureGuide(); requestAnimationFrame(measureGuide);
 }
+const measureGuide = () => { if (!$('practice-guide').hidden) document.body.style.setProperty('--tut-guide-b', `${Math.ceil($('practice-guide').getBoundingClientRect().bottom)}px`); };
+window.addEventListener('resize', measureGuide);
+function hidePracticeGuide() { $('practice-guide').hidden = true; document.body.classList.remove('tut-guide'); }
 function practiceMap() {
   const hint = { village: '2/5 · 원정 지도: 길을 따라 마을·이벤트·야영지·전투를 지나 나아갑니다. 빛나는 마을을 눌러 들어가세요.',
     event: '3/5 · 원정 지도: 다음은 이벤트(갈림길)입니다. 빛나는 칸을 눌러 들어가세요.',
@@ -4665,7 +4673,7 @@ function command(x: number, y: number, mode?: Aim, later = false) {
   const foe = mode === 'move' || mode === 'patrol' ? null : foeAt(x, y);
   if (later) { // Shift: 명령 예약 — taken up once what they are doing now is done
     const ids = [...view.selected];
-    if (foe) { queueOrder(battle, ids, { kind: 'attack', foe, pace: paceOn }); view.showMarker(foe.x, foe.z, foe); }
+    if (foe) { queueOrder(battle, ids, { kind: 'attack', foe, pace: paceOn }); view.showMarker(foe.x, foe.z, foe, false, terrainNote(foe.x, foe.z)); }
     else {
       const hit = view.pick(x, y);
       if (!hit) return false;
@@ -4677,7 +4685,7 @@ function command(x: number, y: number, mode?: Aim, later = false) {
     return true;
   }
   // Invalid terrain is not a new order: keep any existing queued orders intact.
-  if (foe) { view.clearOrderPath(); clearQueue(battle, [...view.selected]); attack(battle, [...view.selected], foe); view.showMarker(foe.x, foe.z, foe); lastGround.t = -1e9; }
+  if (foe) { view.clearOrderPath(); clearQueue(battle, [...view.selected]); attack(battle, [...view.selected], foe); view.showMarker(foe.x, foe.z, foe, false, terrainNote(foe.x, foe.z)); lastGround.t = -1e9; }
   else {
     const hit = view.pick(x, y);
     if (!hit) return false;
@@ -4695,17 +4703,18 @@ function command(x: number, y: number, mode?: Aim, later = false) {
 }
 /** 지형 한마디: what the ground at an ordered spot gives, shown over the marker (empty on plain ground). */
 function terrainNote(x: number, z: number) {
+  if (!orderNoteInput.checked) return '';
   const t = terrainAt(battle, x, z), out: string[] = [];
   if (t.high > 0) out.push(`▲ 고지 ${t.high}단 · 아래로 피해 +${Math.round(t.high * BATTLE.heightDmg * 100)}%`);
   if (t.tree) out.push(`♣ 나무 곁 · 화살 피해 -${Math.round((1 - BATTLE.treeCover) * 100)}%`);
   if (t.mud) out.push('≈ 진흙 · 이동 느림');
-  return out.join('  ');
+  return out.join('  ') || '평지 · 지형 효과 없음'; // every order says what its ground gives, plain ground too
 }
 /** 선 대형: the line's two ends on the ground; the chosen allies spread along it, facing away from it toward the foe. */
 function lineCommand(x0: number, y0: number, x1: number, y1: number, later = false) {
   const a = view.pick(x0, y0), c = view.pick(x1, y1);
   if (!a || !c) return false;
-  if (later) { queueOrder(battle, [...view.selected], { kind: 'line', a, c, pace: paceOn }); view.showMarker((a.x + c.x) / 2, (a.z + c.z) / 2, undefined, true); ripple(x0, y0, 'later'); ripple(x1, y1, 'later'); return true; }
+  if (later) { queueOrder(battle, [...view.selected], { kind: 'line', a, c, pace: paceOn }); view.showMarker((a.x + c.x) / 2, (a.z + c.z) / 2, undefined, true, terrainNote((a.x + c.x) / 2, (a.z + c.z) / 2)); ripple(x0, y0, 'later'); ripple(x1, y1, 'later'); return true; }
   clearQueue(battle, [...view.selected]);
   matchPace(battle, [...view.selected], paceOn);
   lineOrder(battle, [...view.selected], a, c);
