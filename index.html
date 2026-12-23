@@ -84,52 +84,53 @@
     <footer><button id="notes-close" class="primary">닫기</button></footer>
   </section>
 
-  <section id="settings" class="panel sheet" hidden aria-labelledby="settings-title">
+  <section id="settings" class="panel sheet" data-tab="control" hidden aria-labelledby="settings-title">
     <h1 id="settings-title">설정</h1>
+    <div id="settings-tabs" role="tablist" aria-label="설정 분류"><button type="button" role="tab" data-tab="control">조작</button><button type="button" role="tab" data-tab="game">게임</button><button type="button" role="tab" data-tab="graphics">그래픽</button><button type="button" role="tab" data-tab="sound">소리</button><button type="button" role="tab" data-tab="etc">기타</button></div>
     <div class="settings-grid">
-    <h2 class="set-h">전투 버튼 배치</h2>
-    <div id="hand-pick" class="ui-pick" role="radiogroup" aria-label="전투 버튼 배치">
+    <h2 data-tab="control" class="set-h">전투 버튼 배치</h2>
+    <div data-tab="control" id="hand-pick" class="ui-pick" role="radiogroup" aria-label="전투 버튼 배치">
       <button data-hand="left" role="radio"><b>부대 왼쪽 · 명령 오른쪽</b><small>왼손으로 부대를 고르고 오른손으로 명령한다</small></button>
       <button data-hand="right" role="radio"><b>부대 오른쪽 · 명령 왼쪽</b><small>좌우를 바꾼다</small></button>
     </div>
-    <h2 class="set-h">전투 미니맵 위치</h2>
-    <div id="minimap-pick" class="ui-pick" role="radiogroup" aria-label="전투 미니맵 위치">
+    <h2 data-tab="control" class="set-h">전투 미니맵 위치</h2>
+    <div data-tab="control" id="minimap-pick" class="ui-pick" role="radiogroup" aria-label="전투 미니맵 위치">
       <button data-side="left" role="radio"><b>왼쪽 아래</b><small>미니맵을 화면 왼쪽 아래에 둔다</small></button>
       <button data-side="right" role="radio"><b>오른쪽 아래</b><small>미니맵을 화면 오른쪽 아래에 둔다</small></button>
     </div>
-    <label class="set-h" for="always-confine">항상 마우스 가두기</label>
-    <div class="settings-check"><input type="checkbox" id="always-confine" aria-label="항상 마우스 가두기"></div>
-    <label class="set-h" for="boss-tips">보스 패턴 안내 항상 보기</label>
-    <div class="settings-check"><input type="checkbox" id="boss-tips" aria-label="보스 패턴 안내 항상 보기" title="끄면 한 번 이긴 보스의 패턴 안내를 생략한다"></div>
-    <label class="set-h" for="terrain-aid">전술 지형 표시</label>
-    <div class="settings-check"><input type="checkbox" id="terrain-aid" aria-label="전술 지형 표시"></div>
-    <h2 class="set-h">타격 표시</h2>
-    <div id="glow-pick" class="ui-pick" role="radiogroup" aria-label="타격 표시">
+    <label data-tab="control" class="set-h" for="always-confine">항상 마우스 가두기</label>
+    <div data-tab="control" class="settings-check"><input type="checkbox" id="always-confine" aria-label="항상 마우스 가두기"></div>
+    <label data-tab="game" class="set-h" for="boss-tips">보스 패턴 안내 항상 보기</label>
+    <div data-tab="game" class="settings-check"><input type="checkbox" id="boss-tips" aria-label="보스 패턴 안내 항상 보기" title="끄면 한 번 이긴 보스의 패턴 안내를 생략한다"></div>
+    <label data-tab="game" class="set-h" for="terrain-aid">전술 지형 표시</label>
+    <div data-tab="game" class="settings-check"><input type="checkbox" id="terrain-aid" aria-label="전술 지형 표시"></div>
+    <h2 data-tab="game" class="set-h">타격 표시</h2>
+    <div data-tab="game" id="glow-pick" class="ui-pick" role="radiogroup" aria-label="타격 표시">
       <button data-glow="on" role="radio"><b>붉은빛</b><small>맞은 병사가 잠깐 붉게 빛난다</small></button>
       <button data-glow="off" role="radio"><b>끄기</b><small>밀려나는 몸짓만 보인다</small></button>
     </div>
-    <h2 class="set-h">그래픽 품질</h2>
-    <div id="quality-pick" class="ui-pick" role="radiogroup" aria-label="그래픽 품질">
+    <h2 data-tab="graphics" class="set-h">그래픽 품질</h2>
+    <div data-tab="graphics" id="quality-pick" class="ui-pick" role="radiogroup" aria-label="그래픽 품질">
       <button data-quality="auto" role="radio"><b>자동</b><small>프레임이 느려질 때 해상도를 조절</small></button>
       <button data-quality="low" role="radio"><b>저사양</b><small>낮은 렌더 해상도 · 그림자</small></button>
       <button data-quality="standard" role="radio"><b>표준</b><small>균형 잡힌 렌더 해상도</small></button>
       <button data-quality="high" role="radio"><b>고품질</b><small>기존 그래픽 품질</small></button>
     </div>
-    <label class="set-h" for="perf-enabled">전투 성능 표시</label>
-    <div class="settings-check"><input type="checkbox" id="perf-enabled" aria-label="전투 성능 표시"></div>
-    <h2 class="set-h app-only" hidden>화면 모드</h2>
-    <div id="win-pick" class="ui-pick app-only" role="radiogroup" aria-label="화면 모드" hidden>
+    <label data-tab="graphics" class="set-h" for="perf-enabled">전투 성능 표시</label>
+    <div data-tab="graphics" class="settings-check"><input type="checkbox" id="perf-enabled" aria-label="전투 성능 표시"></div>
+    <h2 data-tab="graphics" class="set-h app-only" hidden>화면 모드</h2>
+    <div data-tab="graphics" id="win-pick" class="ui-pick app-only" role="radiogroup" aria-label="화면 모드" hidden>
       <button data-win="full" role="radio"><b>전체화면</b><small>화면 전체에 게임을 띄운다</small></button>
       <button data-win="1280x720" role="radio"><b>창 1280 × 720</b><small>작은 창. 마우스는 창 안에 머문다</small></button>
       <button data-win="1600x900" role="radio"><b>창 1600 × 900</b><small>중간 창</small></button>
       <button data-win="1920x1080" role="radio"><b>창 1920 × 1080</b><small>큰 창 (화면보다 크면 맞춰 줄인다)</small></button>
     </div>
-    <h2 class="set-h app-only" hidden>화면 이동 속도</h2>
-    <div id="pan-pick" class="vol-pick app-only" hidden>
+    <h2 data-tab="control" class="set-h app-only" hidden>화면 이동 속도</h2>
+    <div data-tab="control" id="pan-pick" class="vol-pick app-only" hidden>
       <label><span>이동 속도</span><input type="range" min="30" max="250" step="10" id="pan-speed"><output></output></label>
     </div>
-    <h2 class="set-h">소리</h2>
-    <div id="vol-pick" class="vol-pick">
+    <h2 data-tab="sound" class="set-h">소리</h2>
+    <div data-tab="sound" id="vol-pick" class="vol-pick">
       <label><span>전체</span><input type="range" min="0" max="100" step="5" data-vol="master"><output></output></label>
       <label><span>배경 음악</span><input type="range" min="0" max="100" step="5" data-vol="music"><output></output></label>
       <label><span>버튼 소리</span><input type="range" min="0" max="100" step="5" data-vol="ui"><output></output></label>
@@ -137,8 +138,8 @@
       <label class="bg-mute"><span>소리 끄기</span><input type="checkbox" id="mute-all"></label>
       <label class="bg-mute"><span>백그라운드 음소거</span><input type="checkbox" id="bg-mute"></label>
     </div>
-    <h2 class="set-h">개발자 모드</h2>
-    <div class="developer-setting">
+    <h2 data-tab="etc" class="set-h">개발자 모드</h2>
+    <div data-tab="etc" class="developer-setting">
       <button type="button" id="developer-toggle" aria-pressed="false">켜기</button>
       <form id="developer-pin-form" hidden>
         <input id="developer-pin" type="password" inputmode="numeric" maxlength="4" autocomplete="off" aria-label="개발자 비밀번호" placeholder="비밀번호">

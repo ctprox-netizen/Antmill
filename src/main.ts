@@ -615,6 +615,14 @@ $<HTMLFormElement>('developer-pin-form').onsubmit = e => {
   developerUnlocked = true; renderDeveloperSetting(); updateTitleCampaignButtons();
 };
 $('settings-btn').onclick = openSettings;
+// 설정 탭: 조작 · 게임 · 그래픽 · 소리 · 기타; the last one picked is kept for next time
+{
+  const tabs = [...document.querySelectorAll<HTMLButtonElement>('#settings-tabs [data-tab]')];
+  const pick = (t: string) => { $('settings').dataset.tab = t; for (const b of tabs) b.setAttribute('aria-selected', String(b.dataset.tab === t)); try { localStorage.setItem('isles.settingsTab', t); } catch { /* private mode */ } };
+  for (const b of tabs) b.onclick = () => { pick(b.dataset.tab!); };
+  let first = 'control'; try { first = localStorage.getItem('isles.settingsTab') ?? first; } catch { /* private mode */ }
+  pick(tabs.some((b) => b.dataset.tab === first) ? first : 'control');
+}
 $('map-settings').onclick = openSettings;
 $('battle-settings').onclick = () => { $<HTMLInputElement>('mute-all').checked = sfx.muted; openSettings(); };
 $('map-home').onclick = () => showTitle(); // the run is saved: 이어하기 brings it back
@@ -4303,6 +4311,8 @@ function practiceHint(message: string, focus?: string) {
   $('practice-step').textContent = split < 0 ? '원정 훈련' : `원정 훈련 ${message.slice(0, split)}`;
   $('practice-text').textContent = split < 0 ? message : message.slice(split + 3);
   $('practice-guide').hidden = false;
+  // the roster moves down under the guide instead of being covered by it (measured once the guide has its words)
+  requestAnimationFrame(() => document.body.style.setProperty('--tut-guide-b', `${Math.ceil($('practice-guide').getBoundingClientRect().bottom)}px`));
 }
 function practiceMap() {
   const hint = { village: '2/5 · 원정 지도: 길을 따라 마을·이벤트·야영지·전투를 지나 나아갑니다. 빛나는 마을을 눌러 들어가세요.',
