@@ -531,6 +531,15 @@ export const FOES = {
     2: [1, 0.93, 0.92, 1, 0.94, 0.97, 0.98, 1, 0.84, 0.76, 1, 1],
     3: [1, 1.12, 1.1, 1, 1.18, 1.04, 0.95, 1, 1, 0.88, 1, 1],
   } as Record<number, number[]>,
+  // 판 전체 난이도: every foe's health and damage at each row of each chapter, on top of the rest. Tuned with tools/run-sim.ts
+  // against an army carrying the relics and gear a run would have by then, so that a run played well is won narrowly:
+  // the first rows of 1장 stay gentle, then it climbs steadily to the end. Rows between the marks are interpolated.
+  press: {
+    1: [[0, 1], [3, 1.03], [6, 1.2], [9, 1.35], [11, 1.35]],
+    2: [[0, 1.2], [5, 1.3], [7, 1.33], [9, 1.33], [11, 1.33]],
+    3: [[0, 1.35], [5, 1.45], [9, 1.5], [11, 1.5]],
+    4: [[0, 1.75], [5, 1.85], [7, 1.8], [9, 1.62], [11, 1.62]],
+  } as Record<number, [number, number][]>,
   // 극단 편성: this share of ordinary islands from this island on send one kind as this share of the host
   lopsided: 0.08, lopsidedFrom: 3, lopsidedShare: 0.8,
   generalFirst: 0.8,
@@ -632,6 +641,12 @@ export const treeTier = (n: number, rand: () => number) => {
 export const foeTierOf = (treeT: number) => (treeT <= 2 ? 1 : treeT - 1);
 export const foeTier = (n: number, rand: () => number) => foeTierOf(treeTier(n, rand));
 /** 0.173: every foe past the 3rd island hits and lasts this much more (FOES.lateMight a step), for the high tiers kept rare. */
+/** 판 전체 난이도 (FOES.press): the foe's health and damage at this row of this chapter. */
+export const pressAt = (chapter: number, row: number) => {
+  const m = FOES.press[chapter]; if (!m) return 1;
+  for (let i = 1; i < m.length; i++) if (row <= m[i][0]) { const [r0, v0] = m[i - 1], [r1, v1] = m[i]; return v0 + (v1 - v0) * Math.max(0, Math.min(1, (row - r0) / (r1 - r0 || 1))); }
+  return m[m.length - 1][1];
+};
 export const stageMight = (n: number) => 1 + FOES.lateMight * Math.max(0, n - 3);
 /** The foe tiers a host can hold on the nth island, lowest and highest. */
 export const foeTiers = (n: number): [number, number] => { const sh = tierShares(n); return [1, sh[4] > 0 ? 3 : sh[3] > 0 ? 2 : 1]; };
