@@ -27,7 +27,7 @@ import { ICONS, PRIZE_ART, icon, iconAt, type IconName } from './icons.ts';
 import { rng } from './hex.ts';
 import { skillsOf, skillValue, SKILL_INFO, SKILL_LIST, SKILL_RANGE, type SkillKey } from './skills.ts';
 import { soldierMods, shownTraits } from './traits.ts';
-import { TRAIT, TRAITS, WOUNDS, type TraitId, type WoundId } from './data.ts';
+import { TRAIT, TRAITS, WOUNDS, type TraitId, type WoundId, type RelicFit } from './data.ts';
 import { routePeoples, choices, commit, finished, go, unchoose, developerJump, drawRealm, hostStage, isCombatPlace, realmOf, routeStage, type Place, type HireSlot } from './route.ts';
 import { rollTactics, attack, terrainAt, callPrisoners, forceWin, selfSteered, clearQueue, queueOrder, lineOrder, goalState, modeState, cartProgress, escortWaveAt, holdGround, matchPace, stop, hostFor, hasSwordSwap, type Host, order, readyStats, result, setFormation, startBattle, startSkirmish, step, type Battle, type Unit } from './battle.ts';
 /** The title skirmish: how much more the dead host is worth than the band, for about even odds (found by simulation). */
@@ -929,6 +929,8 @@ const equipEffects = (s: EquipmentStats) => [
 /** Standing in a village (where spare gear can be sold). */
 const atVillage = () => army.route.rows[army.route.row]?.[army.route.col]?.type === 'village';
 /** A piece's lines: who it is made for first, then what it does. */
+/** 도감: who a relic is for, by the ability it works through (melee/ranged/forest are left to the note) */
+const RELIC_FIT_TAG: Partial<Record<NonNullable<RelicFit>, string>> = { shield: '「방패」 병사용', spear: '「돌격 저지」 병사용', xbow: '「쇠뇌」 병사용', mounted: '「기마」 병사용', charge: '「돌격」 병사용', thrown: '「투척」 병사용', hero: '장수용' };
 const gearLines = (id: EquipmentId) => { const f = gearFit(id); return [...(f ? [`${EQUIPMENT_FIT_NAME[f]} 전용`] : []), ...equipEffects(EQUIPMENT[id].stats)]; };
 let codexTab: 'units' | 'foes' | 'heroes' | 'relics' | 'equipment' | 'skills' | 'traits' = 'units';
 let crownCodex = false;
@@ -1088,7 +1090,7 @@ function renderCodex() {
           const n = seen[r] ?? 0, d = RELICS[r];
           const art = el('div', { className: 'art' }); art.innerHTML = RELIC_ART[r];
           return el('div', { className: `book t${t}${n ? '' : ' unseen'}` }, art, el('div', {},
-            el('b', {}, n ? d.name : '???'), el('p', {}, n ? d.note : '미발견'),
+            el('b', {}, n ? d.name : '???'), ...(n && d.fit && RELIC_FIT_TAG[d.fit] ? [el('span', { className: 'fit-tag' }, RELIC_FIT_TAG[d.fit]!)] : []), el('p', {}, n ? d.note : '미발견'),
             ...(n && d.cost ? [el('p', { className: 'cost' }, `대신 ${d.cost}`)] : [])));
         })];
     }));
@@ -1106,7 +1108,7 @@ function renderCodex() {
           const item = EQUIPMENT[id];
           const art = el('div', { className: `art gear-art tier-${t}` }); art.style.backgroundImage = equipArt(id);
           return el('div', { className: `book t${Math.min(3, t)} gear-book${seen[id] ? '' : ' unseen'}` }, art, el('div', {},
-            el('b', {}, seen[id] ? item.name : '???'), el('p', {}, seen[id] ? item.note : '미발견')));
+            el('b', {}, seen[id] ? item.name : '???'), ...(seen[id] && gearFit(id) ? [el('span', { className: 'fit-tag' }, `${EQUIPMENT_FIT_NAME[gearFit(id)!]} 전용`)] : []), el('p', {}, seen[id] ? item.note : '미발견')));
         })];
     }));
   } else if (codexTab === 'heroes') {

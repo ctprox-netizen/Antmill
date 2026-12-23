@@ -160,6 +160,20 @@ export class View {
     m.renderOrder = 20; m.frustumCulled = false; m.count = 0;
     return m;
   })();
+  /** 도발: a red mark over the head of one held to a 도발 (it must strike that one); 둔화: a cold blue ring round the feet of one slowed. */
+  private taunts = (() => {
+    const bar = new THREE.Shape(); bar.moveTo(-0.045, 0.06); bar.lineTo(0.045, 0.06); bar.lineTo(0.03, 0.3); bar.lineTo(-0.03, 0.3); bar.lineTo(-0.045, 0.06);
+    const dot = new THREE.Shape(); dot.moveTo(-0.04, -0.04); dot.lineTo(0.04, -0.04); dot.lineTo(0.04, 0.03); dot.lineTo(-0.04, 0.03); dot.lineTo(-0.04, -0.04);
+    const m = new THREE.InstancedMesh(new THREE.ShapeGeometry([bar, dot]), new THREE.MeshBasicMaterial({ color: '#ff3b2a', side: THREE.DoubleSide, depthTest: false, transparent: true }), 64);
+    m.renderOrder = 20; m.frustumCulled = false; m.count = 0;
+    return m;
+  })();
+  private slows = (() => {
+    const chev = (y: number) => { const c = new THREE.Shape(); c.moveTo(-0.13, y + 0.1); c.lineTo(0, y); c.lineTo(0.13, y + 0.1); c.lineTo(0.13, y + 0.04); c.lineTo(0, y - 0.06); c.lineTo(-0.13, y + 0.04); c.lineTo(-0.13, y + 0.1); return c; };
+    const m = new THREE.InstancedMesh(new THREE.ShapeGeometry([chev(0.1), chev(-0.02)]), new THREE.MeshBasicMaterial({ color: '#7cc8ff', side: THREE.DoubleSide, depthTest: false, transparent: true }), 64);
+    m.renderOrder = 20; m.frustumCulled = false; m.count = 0;
+    return m;
+  })();
   private stunned = new Set<number>(); // shown stars: from a stun of at least half a second till it wears off
   private dazed = new Map<number, number>(); // 회전베기 뒤 비틀거림: until when (clock)
   /** 보스 입장: the fight holds still while the boss walks in under the camera, makes its move and is named. */
@@ -1617,6 +1631,29 @@ diffuseColor *= texture2D(map, wuv);
     }
     m.count = n;
     m.instanceMatrix.needsUpdate = true;
+    // 도발 and 둔화
+    const tm = this.taunts, sm = this.slows;
+    if (tm.parent !== this.scene) this.scene.add(tm);
+    if (sm.parent !== this.scene) this.scene.add(sm);
+    let nt = 0, ns = 0;
+    const t = b?.t ?? 0, pulse = 1 + 0.15 * Math.sin(this.clock * 8);
+    for (const v of b ? this.units.values() : []) {
+      const u = v.unit;
+      if (u.fallen || !v.root.visible) continue;
+      if ((u.tauntUntil ?? 0) > t && nt < tm.instanceMatrix.count) {
+        const head = UNITS[u.kind].mounted ? 2.5 : 1.85;
+        pos.set(v.root.position.x, v.root.position.y + head + Math.sin(this.clock * 5) * 0.04, v.root.position.z);
+        tm.setMatrixAt(nt++, mat.compose(pos, face, new THREE.Vector3(pulse * 1.6, pulse * 1.6, 1)));
+      }
+      if ((u.slowUntil ?? 0) > t && ns < sm.instanceMatrix.count) {
+        const head = UNITS[u.kind].mounted ? 2.45 : 1.8, side = (u.tauntUntil ?? 0) > t ? 0.28 : 0; // beside the 도발 mark when both
+        const drift = ((this.clock * 0.9) % 1) * 0.1; // sinking slowly, over and over
+        pos.set(v.root.position.x + Math.cos(this.yaw) * side, v.root.position.y + head - drift, v.root.position.z - Math.sin(this.yaw) * side);
+        sm.setMatrixAt(ns++, mat.compose(pos, face, new THREE.Vector3(1.3, 1.3, 1)));
+      }
+    }
+    tm.count = nt; tm.instanceMatrix.needsUpdate = true;
+    sm.count = ns; sm.instanceMatrix.needsUpdate = true;
   }
   /** Health bars: with numbers over hurt allies, a thin red line over hurt enemies. Bars that would overlap are stacked upward. */
   private drawTags(real: number) {
