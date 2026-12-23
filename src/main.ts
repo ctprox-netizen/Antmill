@@ -475,11 +475,11 @@ for (const b of $('glow-pick').querySelectorAll<HTMLElement>('button')) b.onclic
   try { localStorage.setItem('isles-hitglow', HIT_GLOW.on ? '1' : '0'); } catch { /* storage blocked: this visit only */ }
   glowPick();
 };
-// Existing graphics quality remains the default. Automatic resolution is opt-in.
+// 자동 is the default (0.216.5): resolution follows the frame rate; a saved pick stays.
 type GraphicsQuality = 'auto' | 'low' | 'standard' | 'high';
 const qualityValues: GraphicsQuality[] = ['auto', 'low', 'standard', 'high'];
 const savedQuality = localStorage.getItem('isles-quality') as GraphicsQuality;
-let quality: GraphicsQuality = qualityValues.includes(savedQuality) ? savedQuality : matchMedia('(pointer: coarse)').matches ? 'auto' : 'high'; // a phone never picked: 자동 (resolution follows the frame rate)
+let quality: GraphicsQuality = qualityValues.includes(savedQuality) ? savedQuality : 'auto'; // never picked: 자동 (resolution follows the frame rate), on a phone or a PC
 let autoCap = Math.min(devicePixelRatio, 2), autoChangedAt = 0;
 const perfEnabled = $<HTMLInputElement>('perf-enabled');
 perfEnabled.checked = localStorage.getItem('isles-perf') === '1';
