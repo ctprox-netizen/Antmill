@@ -2400,7 +2400,10 @@ diffuseColor *= texture2D(map, wuv);
           v.fig.play('cheer');
         } else if (e.move === 'volley') this.shake = Math.max(this.shake, 0.15);
         else if (e.move === 'rest') { // 말 고르기: a gold ring under the khan while it stands: close in now
-          this.mark(this.ringAt(1.3), v.unit.x, v.unit.z, 0.3, BOSS_OWN.wolfKhan.restTime, '#f2c14e', 0.55, v.unit);
+          const T = BOSS_OWN.wolfKhan.restTime; // a wide bright double ring, seen from across the field
+          this.mark(this.ringAt(2.3), v.unit.x, v.unit.z, 0.25, T, '#ffd84a', 0.95, v.unit);
+          this.mark(this.ringAt(1.5), v.unit.x, v.unit.z, 0.25, T, '#fff3b0', 0.8, v.unit);
+          this.burst(v.root.position.clone().setY(v.y + 1.2), '#ffd84a', 16, 2.4, null, 0.07, 0.8, v.y);
           this.burst(v.root.position.clone().setY(v.y + 0.2), '#cdbf9a', 10, 1.6, null, 0.08, 0.6, v.y);
         }
         else if (e.move === 'square' || e.move === 'swords') {
