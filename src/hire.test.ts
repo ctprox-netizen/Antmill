@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { canChoose, eventChoiceBlock, armyCap, eventHirePrice, meet, hireBoard, hirePeoples, hireCost, hireSlot, newArmy, slotCost, nextXp } from './army.ts';
+import { heroOffer, canChoose, eventChoiceBlock, armyCap, eventHirePrice, meet, hireBoard, hirePeoples, hireCost, hireSlot, newArmy, slotCost, nextXp } from './army.ts';
 import { CAMPAIGN, HIRE, NOBLE_COMPANY, HOUSES, ORIGINS, houseOf, PEOPLES, UNITS, rewardMul } from './data.ts';
 import type { Place } from './route.ts';
 
@@ -283,4 +283,22 @@ test('road choice UI reports the exact blocking reasons without changing the eli
   a.gold = 0;
   assert.equal(eventChoiceBlock(a, {...p,event:'royalSpy'}, 0), '금화 부족');
   assert.equal(eventChoiceBlock(a, {...p,stock:0}, 2), '이미 종료된 사건');
+});
+
+test('villages in one row of the map offer different men and never the same hero at two inns', () => {
+  let sameTraits = 0, cells = 0;
+  for (let seed = 1; seed < 40; seed++) {
+    const army = newArmy(1, [], seed);
+    const row = [0, 1, 2].map((i) => ({ ...village(), origin: (['coast', 'forest', 'mountain'] as const)[i] }) as Place);
+    army.route.rows[3] = row; army.route.row = 0; // looked at from afar, as on the map or in developer mode
+    const boards = row.map((v) => hireBoard(army, v));
+    // the same cell of the same kind must not carry the same 기질 in every village
+    for (let ri = 0; ri < boards[0].length; ri++) for (let ci = 0; ci < HIRE.cols; ci++) {
+      const s = boards.map((b) => b[ri]?.[ci]);
+      if (s.every((x) => x && x.kind === s[0]!.kind)) { cells++; if (s.every((x) => JSON.stringify(x!.traits) === JSON.stringify(s[0]!.traits) && x!.hidden === s[0]!.hidden)) sameTraits++; }
+    }
+    const heroes = row.flatMap((v) => heroOffer(army, v));
+    assert.equal(new Set(heroes).size, heroes.length, `seed ${seed}: a hero at two inns`);
+  }
+  assert.ok(cells === 0 || sameTraits / cells < 0.5, `${sameTraits}/${cells} cells alike in all three villages`);
 });

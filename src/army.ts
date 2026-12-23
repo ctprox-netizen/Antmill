@@ -100,7 +100,10 @@ export function heroOffer(army: Army, village: Place): number[] {
   let n = 0;
   for (let acc = 0; n < odds.length; n++) { acc += odds[n]; if (roll < acc) break; }
   const realm = realmOf(army.route);
-  const pool = HERO_DEFS.filter((d) => (d.region === null || d.region === realm) && !army.heroes.some((h) => h.id === d.id)).map((d) => d.id);
+  // a hero stays at one inn of a row: the villages beside this one (already looked at, or before it in the row) keep theirs
+  const row = army.route.rows[at.row] ?? [];
+  const elsewhere = new Set(row.flatMap((pl, c) => (pl === village || pl.type !== 'village' ? [] : pl.heroes ?? (c < at.col ? heroOffer(army, pl) : []))));
+  const pool = HERO_DEFS.filter((d) => (d.region === null || d.region === realm) && !army.heroes.some((h) => h.id === d.id) && !elsewhere.has(d.id)).map((d) => d.id);
   const picked: number[] = [];
   while (picked.length < n && pool.length) picked.push(...pool.splice(Math.floor(r() * pool.length), 1));
   village.heroes = picked;
@@ -192,7 +195,7 @@ export function hirePeoples(army: Army, village: Place): Origin[] {
   return selected;
 }
 export function hireBoard(army: Army, village: Place): (HireSlot | null)[][] {
-  if (village.slots) return traitBoard(army, village.slots);
+  if (village.slots) return traitBoard(army, village.slots, village);
   const peoples = hirePeoples(army, village);
   const share = HIRE.tierShare[Math.min(2, Math.max(1, army.route.chapter))];
   // the village's own stock, not the purse's: a few soldiers shared out unevenly, a people may offer none
@@ -235,13 +238,14 @@ export function hireBoard(army: Army, village: Place): (HireSlot | null)[][] {
     if (house !== houseOf(realm)) village.foreignHouse = house; // even an empty row still says whose it is
   }
   village.stock = village.slots.flat().filter(Boolean).length; // what is left to hire, as the map tells it
-  return traitBoard(army, village.slots);
+  return traitBoard(army, village.slots, village);
 }
 /** Each would-be soldier on a board its 기질 (fixed by the run and the cell: looking again shows the same men). */
-function traitBoard(army: Army, slots: (HireSlot | null)[][]) {
+function traitBoard(army: Army, slots: (HireSlot | null)[][], village: Place) {
+  const at = placeAt(army, village); // the village's own place, not where the army stands: two villages never share their men
   slots.forEach((row, ri) => row.forEach((slot, ci) => {
     if (!slot || slot.traits) return;
-    const b = bornTraits(slotKey(army.seed, army.route.row + army.route.chapter * 40, ri, ci, slot.kind));
+    const b = bornTraits(slotKey(army.seed, at.row + army.route.chapter * 40 + at.col * 1000, ri, ci, slot.kind));
     slot.traits = b.traits; if (b.hidden) slot.hidden = b.hidden;
   }));
   return slots;
