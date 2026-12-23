@@ -77,6 +77,8 @@ const HITSTOP = { heavy: 0.025, kill: 0.045, homer: 0.065, killFly: 1.2, gap: 0.
 
 const BIG_BARS = matchMedia('(min-width:1100px) and (min-height:650px) and (pointer:fine)');
 
+const BOSS_BANNERS = new Set<UnitKind>(['general', 'jarl', 'sandLord', 'ironMarshal', 'whiteCaptain', 'lionCommander', 'wolfKhan']);
+
 export class View {
   readonly renderer: THREE.WebGLRenderer;
   readonly scene = new THREE.Scene();
@@ -473,11 +475,13 @@ export class View {
   private ringAt(r: number) { return new THREE.RingGeometry(r * 0.72, r, 36).rotateX(-Math.PI / 2); }
   /** A lane from where it stands out along its facing: `w` wide, `len` long. */
   private laneGeo(w: number, len: number) { return new THREE.PlaneGeometry(w, len).rotateX(-Math.PI / 2).translate(0, 0, len / 2); }
+  /** 보스 입장 띠: one per boss; any other boss gets the common one. */
   private startShow(u: Unit) {
     this.shownBoss = true;
     const v = this.units.get(u.id)!;
     const el = document.createElement('div');
     el.className = 'boss-title';
+    el.style.backgroundImage = `url("${import.meta.env.BASE_URL}assets/ui/boss/${BOSS_BANNERS.has(u.kind) ? u.kind : 'common'}.webp")`;
     const ep = document.createElement('small'); ep.textContent = BOSS_EPITHET[u.kind] ?? '';
     const nm = document.createElement('b'); nm.textContent = UNITS[u.kind].name;
     el.append(ep, nm);
