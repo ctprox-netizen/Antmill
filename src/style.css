@@ -8925,3 +8925,5 @@ body.boss-cine #hud #battle-headline, body.boss-cine #hud #battle-headline * { v
 /* 전용 장비를 끄는 동안: 입을 수 있는 병사 카드의 테두리가 빛난다 */
 #setup .gear-fits { outline: 2px solid #7fd0ff; outline-offset: 1px; box-shadow: 0 0 12px #5ab8ffaa; }
 #setup .gear-fits.gear-over { outline: 3px solid #f0cf7a; }
+/* a named man's kind beside his name: the kind gives way (cut short) before the name does */
+#unit-panel .up-head { min-width: 0; } #unit-panel .up-head b { flex: 0 0 auto; max-width: 60%; } #unit-panel .up-head small { min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }

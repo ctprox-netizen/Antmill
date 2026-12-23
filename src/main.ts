@@ -3663,7 +3663,7 @@ function updateUnitPanel() {
     panel.replaceChildren(
       el('div', { className: 'up-pic' }, el('img', { src, alt: '' }), ...(picked.length > 1 ? [el('em', {}, `${picked.length}명 선택`)] : [])),
       el('div', { className: 'up-body' },
-        el('div', { className: 'up-head' }, el('b', {}, name), el('small', {}, hero ? `장수 · 공훈 ${army ? armyMerit(army, hero) : ''}` : `${u.side === 'enemy' ? '적 · ' : ''}${st.tier ?? u.tier}티어${u.star ? ' ★' : ''}`)),
+        el('div', { className: 'up-head' }, el('b', {}, name), el('small', {}, hero ? `장수 · 공훈 ${army ? armyMerit(army, hero) : ''}` : `${u.side === 'enemy' ? '적 · ' : ''}${name !== st.name ? `${st.name} · ` : ''}${st.tier ?? u.tier}티어${u.star ? ' ★' : ''}`)), // a named man: what he is, beside his name
         el('div', { className: 'up-hp' }, el('i'), el('span')),
         el('div', { className: 'up-stats' }, ...stats.map(([k, v]) => el('span', {}, el('small', {}, k), el('b', {}, v)))),
         el('div', { className: 'up-gear' }, gi, el('span', {}, gear ? gear.name : '장비 없음'), ...(st.ammo !== undefined || st.quiver !== undefined ? [el('em', { className: 'up-ammo' })] : [])), // 탄창: what a thrower or a horse archer has left

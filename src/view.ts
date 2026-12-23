@@ -147,7 +147,7 @@ export class View {
   private flagRing: { fill: THREE.Mesh; rim: THREE.Mesh } | null = null; // 진지 돌파: a gold disc fills as the banner is taken
   private called = new Map<string, number>(); // 상성 callouts: when each unit last had each word
   private clock = 0;
-  private tags = new Map<string, { el: HTMLElement; fill: HTMLElement; text: HTMLElement; shown: string }>();
+  private tags = new Map<string, { el: HTMLElement; fill: HTMLElement; text: HTMLElement; shown: string; ly?: number; lift?: number }>(); // ly, lift: where the bar stood last frame and how far it was lifted (bars in a crowd keep their order and glide)
   private pops: { el: HTMLElement; v: UnitView; t: number; life?: number; hi?: number }[] = []; // skill and healing popups (life, hi: a boss's call, held longer and higher)
   /** 보스 패턴의 바닥 표시: rings, lanes and dust, faded in over the warning, held, then faded out. follow: kept under a unit. */
   private marks: { mesh: THREE.Mesh; t: number; warn: number; life: number; peak: number; follow?: Unit }[] = [];
@@ -1698,9 +1698,14 @@ diffuseColor *= texture2D(map, wuv);
     }
     // declutter: from the bottom of the screen up, lift each bar above any already placed bar it would cover
     // (rows are coarse and ties go by id, so two bars at about the same height don't trade places every frame)
-    placed.sort((p, q) => Math.round(q.y / 10) - Math.round(p.y / 10) || (p.id < q.id ? -1 : 1));
+    // In a jostling crowd the order is kept from the last frame (where each bar stood), so two men trading places a
+    // hair do not swap their bars up and down; and a bar's lift eases to its new height instead of jumping.
+    const tagOf = (p: (typeof placed)[number]) => this.tags.get(p.id);
+    const key = (p: (typeof placed)[number]) => tagOf(p)?.ly ?? p.y;
+    placed.sort((p, q) => Math.round(key(q) / 10) - Math.round(key(p) / 10) || (p.id < q.id ? -1 : 1));
     const done: typeof placed = [];
     for (const p of placed) {
+      const base = p.y;
       for (let moved = true, n = 0; moved && n < 12; n++) {
         moved = false;
         for (const q of done) {
@@ -1708,7 +1713,10 @@ diffuseColor *= texture2D(map, wuv);
         }
       }
       done.push(p);
-      p.t.el.style.transform = `translate(${p.x}px, ${p.y}px)`;
+      const tag = tagOf(p), want = p.y - base;
+      const lift = tag ? (tag.lift === undefined ? want : tag.lift + (want - tag.lift) * Math.min(1, real * 10)) : want;
+      if (tag) { tag.lift = lift; tag.ly = p.y; }
+      p.t.el.style.transform = `translate(${p.x}px, ${base + lift}px)`;
     }
     const warned = this.waveWarn(b, r, seen);
     this.spawnMarks(b, r, seen, warned);
