@@ -535,23 +535,23 @@ export const BOSS_OWN = {
   jarl: { uses: ['rush'], spinFirst: 6, spinEvery: 11, spinWind: 1.2, spinTime: 3, spinTick: 0.5, spinRadius: 1.9, spinDmg: 0.6, spinPace: 0.85, spinDaze: 1.6,
     frenzyAt: 0.5, frenzyEvery: 22, frenzyReach: 6, frenzyTime: 8, frenzyDmg: 1.3, frenzyTake: 1.25 },
   // 모래 군주: 선회 돌격 (rears, rides through the line and wheels back, three passes), its dust blinding shooters, a javelin rain
-  sandLord: { uses: ['throw'], wheelFirst: 5, wheelEvery: 14, wheelRear: 1.3, wheelTurn: 0.8, wheelPasses: 3, wheelSpeed: 3.1, wheelOver: 4, wheelFrom: 2.5, wheelRange: 11, wheelHit: 1.3, wheelStun: 0.6, wheelReach: 1.0, wheelLeg: 4,
+  sandLord: { uses: ['throw'], wheelFirst: 5, wheelEvery: 11, wheelRear: 1.3, wheelTurn: 0.8, wheelPasses: 3, wheelSpeed: 3.1, wheelOver: 4, wheelFrom: 2.5, wheelRange: 11, wheelHit: 1.7, wheelStun: 0.9, wheelReach: 1.0, wheelLeg: 4,
     dustEvery: 0.45, dustRadius: 1.7, dustTime: 7, dustRange: 0.5 },
   // 잿빛 원수: 처형 (walks to a badly hurt soldier and ends it), 일제사격 명령 (every crossbow of its host on one man), 방패벽 from 2/3
   ironMarshal: { uses: ['wall'], execFirst: 5, execEvery: 8, execBelow: 0.3, execReach: 8, execWind: 1.5, execWalk: 4.5, execHero: 0.5,
-    volleyFirst: 8, volleyEvery: 14, volleyWind: 1.8, volleyDmg: 1.1, volleyReach: 14, volleyMin: 2 },
+    volleyFirst: 8, volleyEvery: 14, volleyWind: 1.8, volleyRadius: 1.5, volleyDmg: 1.1, volleyReach: 14, volleyMin: 2 },
   // 용병 총대장: 장창 방진 (its pikes close up in front of it and push on, hard to take from the front), 갈고리 (pulls riders and heroes down),
   // 대검 근위 below half (greatswords step out)
   whiteCaptain: { uses: [], squareFirst: 1, squareEvery: 30, squareSize: 4, squareGather: 12, squareMin: 3, squareFront: 0.85, squarePace: 0.55, squareGap: 0.85,
-    hookFirst: 8, hookEvery: 13, hookWind: 1.0, hookReach: 3.2, hookPull: 1.1, hookStun: 1.1, hookDmg: 0.3, swordsAt: 0.35, swords: ['whiteGreatsword'] as UnitKind[] },
+    hookFirst: 8, hookEvery: 13, hookWind: 1.0, hookReach: 3.2, hookRing: 1.2, hookPull: 1.1, hookStun: 1.1, hookDmg: 0.3, swordsAt: 0.35, swords: ['whiteGreatsword'] as UnitKind[] },
   // 사자 기사단장: 기사 횡대 돌격 (its knights dress a line, the lanes marked, then all ride at once), 결투 지목 (hunts the strongest hero), 군기 함성
-  lionCommander: { uses: ['cry'], lineFirst: 6, lineEvery: 16, lineRiders: 3, lineWind: 2.6, lineLen: 12, lineGap: 1.6, lineSpeed: 3, lineHit: 2, lineStun: 1, lineReach: 0.95, lineFrom: 4, lineRange: 13,
-    duelFirst: 10, duelEvery: 22, duelTime: 9, duelReach: 15, duelDmg: 1.5 },
+  lionCommander: { uses: ['cry'], lineFirst: 6, lineEvery: 12, lineRiders: 4, lineWind: 2.6, lineLen: 12, lineGap: 1.6, lineSpeed: 3, lineHit: 2, lineStun: 1, lineReach: 0.95, lineFrom: 4, lineRange: 13,
+    duelFirst: 10, duelEvery: 17, duelTime: 9, duelReach: 15, duelDmg: 1.5 },
   // 푸른늑대 칸: 뒤돌아 쏘기 (keeps its distance and shoots as it rides), 위장 후퇴 → 매복 (chasers meet riders from the flank),
   // 올가미 (drags a hero out), a rain of arrows; below half it rides in itself
-  wolfKhan: { uses: ['throw'], kiteNear: 5, kiteFar: 9, shotEvery: 1.6, shotReach: 10, shotDmg: 0.45,
+  wolfKhan: { uses: ['throw'], kiteNear: 5, kiteFar: 9, restFirst: 14, restEvery: 15, restTime: 4, shotEvery: 1.6, shotReach: 10, shotDmg: 0.45,
     feignFirst: 12, feignEvery: 20, feignTime: 2.6, ambushCheck: 3, ambushNear: 6, ambushRiders: ['wolfHorseBow', 'wolfLightHorse'] as UnitKind[], ambushes: 2,
-    lassoFirst: 8, lassoEvery: 12, lassoWind: 1.2, lassoReach: 7.5, lassoPull: 2.2, lassoStun: 1.5, chargeAt: 0.5 },
+    lassoFirst: 8, lassoEvery: 12, lassoWind: 1.2, lassoReach: 7.5, lassoRing: 1.9, lassoPull: 2.2, lassoStun: 1.5, chargeAt: 0.5 },
 };
 /** 보스 입장의 이명: shown under its name as it walks in. */
 export const BOSS_EPITHET: Partial<Record<UnitKind, string>> = {
@@ -566,7 +566,7 @@ export const BOSS_SAY: Partial<Record<UnitKind, Partial<Record<string, string>>>
   ironMarshal: { execWind: '처형!', volleyMark: '일제사격 명령!', shieldwall: '방패벽!' },
   whiteCaptain: { square: '장창 방진!', hookAim: '갈고리!', swords: '대검 근위, 앞으로!' },
   lionCommander: { lanes: '기사단, 횡대 돌격!', duel: '결투를 청한다!', cry: '사자 군기 아래로!' },
-  wolfKhan: { feign: '물러나라!', lassoAim: '올가미!', throw: '화살비!', phase2: '내가 직접 간다!' },
+  wolfKhan: { rest: '말을 세워라!', feign: '물러나라!', lassoAim: '올가미!', throw: '화살비!', phase2: '내가 직접 간다!' },
 };
 /** 보스 고유 패턴의 첫 안내: what to do about each move, told the first time it comes in a battle. */
 export const BOSS_TIP: Partial<Record<string, string>> = {
@@ -575,16 +575,17 @@ export const BOSS_TIP: Partial<Record<string, string>> = {
   rear: '선회 돌격! 붉은 길에서 비켜서거나 창병으로 막기 (세 번 돌아옴)',
   dust: '흙먼지 속 사수는 사거리 절반',
   execPick: '처형 표적! 노란 원의 병사를 뒤로 빼기',
-  volleyMark: '일제사격 명령! 붉은 원의 병사를 엄폐 뒤로, 쇠뇌병부터 처치',
+  volleyMark: '일제사격 명령! 붉은 원 밖으로 병사를 빼고, 쇠뇌병부터 처치',
   square: '장창 방진! 정면은 단단함, 측면과 뒤를 공략',
-  hookAim: '갈고리! 붉은 원의 기병·장수를 물리기',
+  hookAim: '갈고리! 붉은 원 밖으로 기병·장수를 빼기',
   swords: '대검 근위 등장',
   lanes: '기사단 횡대 돌격! 붉은 띠에서 벗어나거나 창병 전열로 받기',
   duel: '결투 지목! 금색 원의 장수가 집중 공격받음',
   feign: '위장 후퇴! 쫓아가면 측면에서 매복',
   ambush: '매복 기병 출현',
-  lassoAim: '올가미! 붉은 원의 장수를 칸에게서 떨어뜨리기',
+  lassoAim: '올가미! 붉은 원 밖으로 장수를 빼기',
   phase2: '칸이 직접 돌격! 창병으로 받아치기',
+  rest: '칸이 말을 세움! 몇 초간 도망치지 않으니 지금 붙기',
 };
 /** What the 2장 bosses' moves are called, for the toasts and the codex. */
 export const BOSS_MOVES: Partial<Record<UnitKind, { cry: string; rush: string; throw: string; wall: string; wallTip: string; crew: string }>> = {

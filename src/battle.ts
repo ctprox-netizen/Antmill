@@ -166,8 +166,8 @@ export interface General {
   throwAt?: number; throwUntil?: number; throwSpot?: { x: number; z: number }; wallAt?: number; // 족장: 도끼 투척, 방패벽 호령
   // 보스 고유 패턴 (bossOwn): when each move comes again, the one under way, and how the figure is held for it
   at?: Record<string, number>; act?: BossAct; pose?: 'spin' | 'rear' | 'raise' | 'lance' | 'hook'; poseFrom?: number; poseUntil?: number; aim?: number;
-  aimAt?: { k: 'hook' | 'lasso'; id: number; at: number }; // 갈고리·올가미: the mark is shown, then it is thrown
-  volley?: { id: number; at: number }; duel?: { id: number; until: number }; sq?: number[]; swords?: boolean; ambushAt?: number; ambushes?: number; phase2?: boolean;
+  aimAt?: { k: 'hook' | 'lasso'; id: number; at: number; x: number; z: number }; // 갈고리·올가미: the mark is shown, then it is thrown
+  volley?: { id: number; at: number; x: number; z: number }; duel?: { id: number; until: number }; sq?: number[]; swords?: boolean; ambushAt?: number; ambushes?: number; phase2?: boolean;
 }
 type BossAct =
   | { k: 'spin'; wind: number; until: number; tick: number }
@@ -176,7 +176,7 @@ type BossAct =
 /** 횡대 돌격: one rider's lane: from where it dresses the line to where the charge ends. */
 export interface Lane { sx: number; sz: number; ex: number; ez: number; dir: number; go: number; until: number; hit: Set<number>; by: number }
 export type GeneralMove = 'windup' | 'sweep' | 'charge' | 'stopped' | 'rage' | 'horn' | 'cry' | 'ships' | 'throw' | 'axe' | 'shieldwall'
-  | 'spinUp' | 'spin' | 'daze' | 'frenzy' | 'rear' | 'wheel' | 'dust' | 'execPick' | 'execWind' | 'exec' | 'hookAim' | 'lassoAim' | 'volleyMark' | 'volley' | 'square' | 'hook' | 'swords' | 'lanes' | 'duel' | 'feign' | 'ambush' | 'lasso' | 'phase2';
+  | 'spinUp' | 'spin' | 'daze' | 'frenzy' | 'rear' | 'wheel' | 'dust' | 'execPick' | 'execWind' | 'exec' | 'hookAim' | 'lassoAim' | 'volleyMark' | 'volley' | 'square' | 'hook' | 'swords' | 'lanes' | 'duel' | 'feign' | 'ambush' | 'lasso' | 'phase2' | 'rest';
 
 
 export type BattleEvent =
@@ -3460,7 +3460,7 @@ function rideThrough(b: Battle, u: Unit, hit: Set<number>, dmg: number, stun: nu
   const spear = b.units.find((x) => alive(x) && x.side !== u.side && x.rising <= 0 && spearman(b, x) && d2(u, x) <= 1.1 && !hit.has(x.id));
   if (spear) {
     u.stun = BATTLE.chargeStun * 1.3;
-    hurt(b, u, UNITS[spear.kind].dmg * spear.power * BATTLE.spearVsChargeMul, spear, false);
+    hurt(b, u, UNITS[spear.kind].dmg * spear.power * BATTLE.spearVsChargeMul * (u.gen ? 0.5 : 1), spear, false); // a boss is stopped and thrown down, but not half killed by it
     genEvent(b, u, 'stopped');
     return false;
   }
@@ -3488,8 +3488,12 @@ function thickest(b: Battle, u: Unit, from: number, to: number) {
 /** A point `len` on from `a` through `c`, pulled back to the last walkable spot on the way. */
 function rideEnd(b: Battle, a: { x: number; z: number }, c: { x: number; z: number }, over: number) {
   const dx = c.x - a.x, dz = c.z - a.z, d = Math.hypot(dx, dz) || 1, len = d + over;
-  let x = a.x, z = a.z;
-  for (let s = 0.5; s <= len; s += 0.5) { const t = tileAt(b, a.x + (dx / d) * s, a.z + (dz / d) * s); if (!t || t.wall) break; x = a.x + (dx / d) * s; z = a.z + (dz / d) * s; }
+  let x = a.x, z = a.z, last = tileAt(b, a.x, a.z);
+  for (let s = 0.5; s <= len; s += 0.5) { // stops short of water, walls and a cliff it cannot ride down or up
+    const t = tileAt(b, a.x + (dx / d) * s, a.z + (dz / d) * s);
+    if (!t || t.wall || (last && t !== last && !linked(last, t))) break;
+    last = t; x = a.x + (dx / d) * s; z = a.z + (dz / d) * s;
+  }
   return { x, z };
 }
 const walkable = (b: Battle, x: number, z: number) => { const t = tileAt(b, x, z); return !!t && !t.wall; };
@@ -3563,7 +3567,7 @@ function bossOwn(b: Battle, u: Unit, dt: number): boolean {
       }
       if (due(b, g, 'wheel', P.wheelFirst)) {
         again(b, g, 'wheel', 2);
-        const m = thickest(b, u, P.wheelFrom + 1, P.wheelRange);
+        const m = thickest(b, u, 0, P.wheelRange); // in the thick of it too: it rides out through them
         if (m) {
           again(b, g, 'wheel', P.wheelEvery);
           const e = rideEnd(b, u, m, P.wheelOver);
@@ -3580,15 +3584,18 @@ function bossOwn(b: Battle, u: Unit, dt: number): boolean {
       const P = BOSS_OWN.ironMarshal;
       // 일제사격 명령: it points out one man, and every crossbow of its host looses at him at once
       if (g.volley && b.t >= g.volley.at) {
-        const o = byId(b, g.volley.id);
+        const v = g.volley;
         g.volley = undefined;
-        if (o && alive(o)) {
-          genEvent(b, u, 'volley');
-          for (const s of b.units) if (s.side === u.side && alive(s) && s.rising <= 0 && UNITS[s.kind].ranged && d2(s, o) <= rangeOf(s) + 3) {
-            b.events.push({ type: 'shoot', id: s.id, target: o.id });
-            s.facing = Math.atan2(o.x - s.x, o.z - s.z); s.cd = UNITS[s.kind].cooldown;
-            if (alive(o)) hurt(b, o, UNITS[s.kind].dmg * s.power * P.volleyDmg, s, true);
-          }
+        genEvent(b, u, 'volley');
+        // the bolts come down on the marked ground, not on the man: whoever stepped out of the ring in time is spared
+        const spot = { x: v.x, z: v.z };
+        for (const s of b.units) if (s.side === u.side && alive(s) && s.rising <= 0 && UNITS[s.kind].ranged && d2(s, spot) <= rangeOf(s) + 3) {
+          const inRing = b.units.filter((o) => alive(o) && o.side !== u.side && o.rising <= 0 && d2(o, spot) <= P.volleyRadius + BATTLE.unitRadius);
+          const o = inRing.sort((p, q) => d2(p, spot) - d2(q, spot))[0];
+          s.facing = Math.atan2(spot.x - s.x, spot.z - s.z); s.cd = UNITS[s.kind].cooldown;
+          if (!o) continue;
+          b.events.push({ type: 'shoot', id: s.id, target: o.id });
+          hurt(b, o, UNITS[s.kind].dmg * s.power * P.volleyDmg, s, true);
         }
       }
       if (!g.volley && due(b, g, 'volley', P.volleyFirst)) {
@@ -3602,7 +3609,7 @@ function bossOwn(b: Battle, u: Unit, dt: number): boolean {
         }
         if (mark) {
           again(b, g, 'volley', P.volleyEvery);
-          g.volley = { id: mark.id, at: b.t + P.volleyWind };
+          g.volley = { id: mark.id, at: b.t + P.volleyWind, x: mark.x, z: mark.z };
           pose(b, g, 'raise', 0.9);
           b.events.push({ type: 'boss', id: u.id, move: 'volleyMark', target: mark.id });
         }
@@ -3660,7 +3667,7 @@ function bossOwn(b: Battle, u: Unit, dt: number): boolean {
         for (const x of b.units) if (alive(x) && x.side !== u.side && x.rising <= 0 && !x.gen && (x.hero || UNITS[x.kind].mounted) && d2(u, x) <= P.hookReach && (!o || d2(u, x) < d2(u, o))) o = x;
         if (o) {
           again(b, g, 'hook', P.hookEvery);
-          g.aimAt = { k: 'hook', id: o.id, at: b.t + P.hookWind };
+          g.aimAt = { k: 'hook', id: o.id, at: b.t + P.hookWind, x: o.x, z: o.z };
           u.facing = Math.atan2(o.x - u.x, o.z - u.z);
           pose(b, g, 'hook', P.hookWind + 0.4);
           b.events.push({ type: 'boss', id: u.id, move: 'hookAim', target: o.id });
@@ -3668,10 +3675,10 @@ function bossOwn(b: Battle, u: Unit, dt: number): boolean {
         }
       }
       if (g.aimAt?.k === 'hook') {
-        const o = byId(b, g.aimAt.id);
-        if (b.t < g.aimAt.at) { if (o) u.facing = Math.atan2(o.x - u.x, o.z - u.z); return true; }
+        const o = byId(b, g.aimAt.id), spot = { x: g.aimAt.x, z: g.aimAt.z };
+        if (b.t < g.aimAt.at) { u.facing = Math.atan2(spot.x - u.x, spot.z - u.z); return true; }
         g.aimAt = undefined;
-        if (o && alive(o) && d2(u, o) <= P.hookReach + 0.6) { // stepped back out of reach in time: the hook comes back empty
+        if (o && alive(o) && d2(o, spot) <= P.hookRing + BATTLE.unitRadius && d2(u, o) <= P.hookReach + 0.6) { // stepped out of the ring in time: the hook comes back empty
           const d = d2(u, o) || 1, pull = Math.min(P.hookPull, d - 0.9);
           if (pull > 0) place(b, o, o.x + ((u.x - o.x) / d) * pull, o.z + ((u.z - o.z) / d) * pull);
           o.stun = Math.max(o.stun, P.hookStun);
@@ -3728,7 +3735,9 @@ function bossOwn(b: Battle, u: Unit, dt: number): boolean {
           const dir = Math.atan2(m.x - u.x, m.z - u.z), fx = Math.sin(dir), fz = Math.cos(dir), go = b.t + P.lineWind;
           const order = riders.map((_, i) => (i % 2 ? 1 : -1) * Math.ceil(i / 2)); // the commander in the middle, the knights out to either side
           riders.forEach((x, i) => {
-            const off = order[i] * P.lineGap, sx = u.x + fz * off, sz = u.z - fx * off;
+            const off = order[i] * P.lineGap, ox = u.x + fz * off, oz = u.z - fx * off;
+            const ok = rideEnd(b, u, { x: ox, z: oz }, 0); // its place in the line, short of a cliff or the water: else it rides from where it stands
+            const sx = Math.hypot(ok.x - ox, ok.z - oz) < 0.3 ? ox : x.x, sz = Math.hypot(ok.x - ox, ok.z - oz) < 0.3 ? oz : x.z;
             const e = rideEnd(b, { x: sx, z: sz }, { x: sx + fx, z: sz + fz }, P.lineLen - 1);
             x.lane = { sx, sz, ex: e.x, ez: e.z, dir, go, until: go + P.lineLen / (UNITS[x.kind].speed * P.lineSpeed) + 1.5, hit: new Set(), by: u.id };
             x.band = undefined;
@@ -3751,14 +3760,14 @@ function bossOwn(b: Battle, u: Unit, dt: number): boolean {
         for (const x of b.units) if (alive(x) && x.side !== u.side && x.hero && x.rising <= 0 && d2(u, x) <= P.lassoReach && d2(u, x) > 2 && (!o || d2(u, x) < d2(u, o))) o = x;
         if (o) {
           again(b, g, 'lasso', P.lassoEvery);
-          g.aimAt = { k: 'lasso', id: o.id, at: b.t + P.lassoWind };
+          g.aimAt = { k: 'lasso', id: o.id, at: b.t + P.lassoWind, x: o.x, z: o.z };
           b.events.push({ type: 'boss', id: u.id, move: 'lassoAim', target: o.id });
         }
       }
       if (g.aimAt?.k === 'lasso' && b.t >= g.aimAt.at) { // the rope goes out at the one it was swung for; out of reach by then, it falls short
-        const o = byId(b, g.aimAt.id);
+        const o = byId(b, g.aimAt.id), spot = { x: g.aimAt.x, z: g.aimAt.z };
         g.aimAt = undefined;
-        if (o && alive(o) && d2(u, o) <= P.lassoReach + 1) {
+        if (o && alive(o) && d2(o, spot) <= P.lassoRing + BATTLE.unitRadius && d2(u, o) <= P.lassoReach + 1.5) { // stepped out of the ring in time: the rope falls short
           const d = d2(u, o) || 1;
           place(b, o, o.x + ((u.x - o.x) / d) * P.lassoPull, o.z + ((u.z - o.z) / d) * P.lassoPull);
           o.stun = Math.max(o.stun, P.lassoStun);
@@ -3794,6 +3803,9 @@ function bossOwn(b: Battle, u: Unit, dt: number): boolean {
         }
       }
       if ((u.backUntil ?? 0) > b.t) return false; // the feigned flight: the shared fall-back walk
+      // 말 고르기: every so often its horse is spent and it stands and fights where it is: the moment to close in
+      if ((g.at!.restUntil ?? 0) > b.t) return false;
+      if (due(b, g, 'rest', P.restFirst)) { again(b, g, 'rest', P.restEvery); g.at!.restUntil = b.t + P.restTime; genEvent(b, u, 'rest'); return false; }
       // 뒤돌아 쏘기: it keeps its distance and shoots over its shoulder
       const near = nearestActiveEnemy(b, u);
       if (!near) return false;

@@ -1,9 +1,9 @@
 // 보스전 점검: S=6 node tools/boss-sim.ts [realm...]. 장마다 대표 부대가 보스(마지막 칸)와 자동 전투. 승률·전사율과 보스가 쓴 기술 횟수.
 import { newArmy, joinHero, promote } from '../src/army.ts';
-import { makeIsland } from '../src/island.ts';
+import { makeIsland, makeContinentalBattlefield } from '../src/island.ts';
 import { startBattle, step } from '../src/battle.ts';
-import { PROMOTIONS, promoteXp, musterFor, ROUTE, type Realm } from '../src/data.ts';
-const S = Number(process.env.S ?? 6);
+import { PROMOTIONS, promoteXp, musterFor, ROUTE, REALMS, inlandRealm, type Realm } from '../src/data.ts';
+const S = Number(process.env.S ?? 6), OFF = Number(process.env.OFF ?? 0);
 const all: [Realm, number][] = [['dead', 1], ['north', 2], ['south', 2], ['west', 2], ['white', 3], ['lion', 3], ['wolf', 3]];
 const pick = process.argv.slice(2);
 const recruits = ['conscript', 'highlander', 'woodsman'] as const;
@@ -12,8 +12,9 @@ for (const [realm, ch] of all.filter(([r]) => !pick.length || pick.includes(r)))
   let wins = 0, dead = 0, total = 0, bossLeft = 0, time = 0;
   const moves = new Map<string, number>();
   for (let s = 1; s <= S; s++) {
-    const seed = s * 131 + ch * 7;
-    const island = makeIsland(seed);
+    const seed = (s + OFF) * 131 + ch * 7;
+    // 게임과 같은 보스 전장 (main.ts campaignIsland)
+    const island = inlandRealm(realm) ? makeContinentalBattlefield(seed, 'coast', undefined, true, realm as any) : makeIsland(seed, 'coast', false, REALMS[realm].landing, undefined, realm as any);
     const n = musterFor(island.field, ch, row);
     const army = newArmy(1, Array.from({ length: n }, (_, i) => recruits[i % 3]) as any, seed);
     const prog = ch === 1 ? 2 : ch === 2 ? 3 : 4;

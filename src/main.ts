@@ -1203,13 +1203,13 @@ const BOSS_SKILLS: Partial<Record<UnitKind, [string, string][]>> = {
   ],
   ironMarshal: [
     ['처형', `${O.ironMarshal.execEvery}초마다 반경 ${O.ironMarshal.execReach} 안에서 체력 ${O.ironMarshal.execBelow * 100}% 미만인 병사를 골라(노란 원) 걸어감. 닿으면 붉은 원 ${O.ironMarshal.execWind}초 뒤 내려찍어 즉사(장수는 최대 체력 ${O.ironMarshal.execHero * 100}% 피해). 그 전에 물리면 빗나감`],
-    ['일제사격 명령', `${O.ironMarshal.volleyEvery}초마다 쇠뇌병 ${O.ironMarshal.volleyMin}명 이상이 노릴 수 있는 병사 하나에 붉은 원. ${O.ironMarshal.volleyWind}초 뒤 사거리 안 쇠뇌병 전원이 동시에 사격(각 공격력 ×${O.ironMarshal.volleyDmg})`],
+    ['일제사격 명령', `${O.ironMarshal.volleyEvery}초마다 쇠뇌병 ${O.ironMarshal.volleyMin}명 이상이 노릴 수 있는 병사 발밑에 붉은 원(반경 ${O.ironMarshal.volleyRadius}). ${O.ironMarshal.volleyWind}초 뒤 사거리 안 쇠뇌병 전원이 그 자리로 사격(각 공격력 ×${O.ironMarshal.volleyDmg}). 원 밖으로 나가면 피함`],
     ['방패벽', `체력 ${Math.round(bossKit('ironMarshal').wallAt * 100)}% 이하부터 ${bossKit('ironMarshal').wallEvery}초마다 반경 ${bossKit('ironMarshal').wallReach} 안의 적이 ${bossKit('ironMarshal').wallTime}초간 화살 피해 ${Math.round(JARL.wallCut * 100)}%만 받음`],
     ['육상 증원', `체력 ${bossKit('ironMarshal').shipsAt.map((x) => Math.round(x * 100) + '%').join('·')}에서 집행관과 방패병 합류`],
   ],
   whiteCaptain: [
     ['장창 방진', `주변 창·미늘창병 최대 ${O.whiteCaptain.squareSize}명이 총대장 앞에 방진을 짜고 천천히 전진. 방진 병사는 정면 근접 피해 ×${O.whiteCaptain.squareFront}. 측면·후방은 보통`],
-    ['갈고리', `${O.whiteCaptain.hookEvery}초마다 반경 ${O.whiteCaptain.hookReach} 안의 기병·장수에 붉은 원, ${O.whiteCaptain.hookWind}초 뒤 끌어당겨 ${O.whiteCaptain.hookStun}초 넘어뜨림. 그 전에 물러나면 빗나감`],
+    ['갈고리', `${O.whiteCaptain.hookEvery}초마다 반경 ${O.whiteCaptain.hookReach} 안의 기병·장수 발밑에 붉은 원, ${O.whiteCaptain.hookWind}초 뒤 끌어당겨 ${O.whiteCaptain.hookStun}초 넘어뜨림. 원 밖으로 나가면 빗나감`],
     ['대검 근위', `체력 ${O.whiteCaptain.swordsAt * 100}% 이하에서 대검병 ${O.whiteCaptain.swords.length}명이 앞으로 나섬`],
     ['육상 증원', `체력 ${bossKit('whiteCaptain').shipsAt.map((x) => Math.round(x * 100) + '%').join('·')}에서 장창·미늘창·쇠뇌병 합류`],
   ],
@@ -1222,8 +1222,9 @@ const BOSS_SKILLS: Partial<Record<UnitKind, [string, string][]>> = {
   wolfKhan: [
     ['뒤돌아 쏘기', `거리 ${O.wolfKhan.kiteNear}~${O.wolfKhan.kiteFar}를 유지하며 ${O.wolfKhan.shotEvery}초마다 활을 쏨(공격력 ×${O.wolfKhan.shotDmg}). 가까이 오면 빠짐`],
     ['위장 후퇴', `${O.wolfKhan.feignEvery}초마다 기병과 함께 물러남. ${O.wolfKhan.ambushCheck}초 뒤 병사 둘 이상이 쫓아와 있으면 측면에서 매복 기병 등장(최대 ${O.wolfKhan.ambushes}번)`],
-    ['올가미', `${O.wolfKhan.lassoEvery}초마다 반경 ${O.wolfKhan.lassoReach} 안의 장수에 붉은 원, ${O.wolfKhan.lassoWind}초 뒤 ${O.wolfKhan.lassoPull}만큼 끌고 와 ${O.wolfKhan.lassoStun}초 넘어뜨림`],
+    ['올가미', `${O.wolfKhan.lassoEvery}초마다 반경 ${O.wolfKhan.lassoReach} 안의 장수 발밑에 붉은 원, ${O.wolfKhan.lassoWind}초 뒤 ${O.wolfKhan.lassoPull}만큼 끌고 와 ${O.wolfKhan.lassoStun}초 넘어뜨림. 원 밖으로 나가면 빗나감`],
     ['화살비', `${bossKit('wolfKhan').throwEvery}초마다 붉은 원(반경 ${bossKit('wolfKhan').throwRadius})을 표시하고 ${bossKit('wolfKhan').throwWind}초 뒤 착탄`],
+    ['말 고르기', `${O.wolfKhan.restEvery}초마다 ${O.wolfKhan.restTime}초간 말을 세우고 제자리에서 싸움(금색 원). 근접으로 붙을 기회`],
     ['직접 돌격', `체력 ${O.wolfKhan.chargeAt * 100}% 이하: 활을 거두고 직접 돌격해 근접전. 창병으로 받아치기`],
   ],
 };

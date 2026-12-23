@@ -8,7 +8,7 @@ import { Flora, swaying } from './flora.ts';
 import { buildDecor, piece } from './decor.ts';
 import { DIRS, TILE, fromWorld, key, ring, toWorld } from './hex.ts';
 import { BATTLE_MIN_ZOOM, continentalMist, linked, propAt, type Island, type Tile } from './island.ts';
-import { plannedWay, wavePoints, type General, CITADEL_SWAP, citadelWeaponBlend, hasSwordSwap, attackAnticipation, mountedCharging, type Battle, type Unit } from './battle.ts';
+import { tileAt, plannedWay, wavePoints, type General, CITADEL_SWAP, citadelWeaponBlend, hasSwordSwap, attackAnticipation, mountedCharging, type Battle, type Unit } from './battle.ts';
 import { EQUIPMENT } from './equipment.ts';
 import { BLUR, INLAND_LEVEL, LEVEL, SEA_Y, SHORE, groundAt, levelAt, shipSpot, wobble } from './ground.ts';
 export { LEVEL, groundAt, shipSpot };
@@ -487,7 +487,12 @@ export class View {
     el.append(ep, nm);
     el.style.opacity = '0';
     this.overlay.append(el);
-    const back = 3.2, sx = u.x - Math.sin(u.facing) * back, sz = u.z - Math.cos(u.facing) * back;
+    // a few steps behind where it stands, short of the water, a wall or a cliff edge it could not have walked up
+    const b = this.b!, here = tileAt(b, u.x, u.z);
+    let back = 3.2;
+    const ok = (d: number) => { for (let s = 0.4; s <= d; s += 0.4) { const t = tileAt(b, u.x - Math.sin(u.facing) * s, u.z - Math.cos(u.facing) * s); if (!t || t.wall || t.tree || (here && t.h !== here.h)) return false; } return true; };
+    while (back > 0.6 && !ok(back)) back -= 0.4;
+    const sx = u.x - Math.sin(u.facing) * back, sz = u.z - Math.cos(u.facing) * back;
     this.entry = { id: u.id, t: 0, sx, sz, fromFocus: this.focus.clone(), fromZoom: this.camera.zoom, toZoom: Math.min(4.6, Math.max(3, this.camera.zoom * 2.2)), el, struck: false };
     v.sx = sx; v.sz = sz;
   }
@@ -2360,15 +2365,19 @@ diffuseColor *= texture2D(map, wuv);
           this.burst(v.root.position.clone().setY(v.y + 0.2), '#8a1a14', 18, 3, null, 0.08, 0.7, v.y);
         } else if (e.move === 'volleyMark' && e.target !== undefined) { // 일제사격 명령: the one every crossbow will loose at
           const o = this.b!.units.find((x) => x.id === e.target);
-          if (o) this.mark(this.ringAt(1.0), o.x, o.z, BOSS_OWN.ironMarshal.volleyWind, BOSS_OWN.ironMarshal.volleyWind, '#e0322a', 0.75, o);
+          if (o) this.mark(this.ringAt(BOSS_OWN.ironMarshal.volleyRadius), o.x, o.z, BOSS_OWN.ironMarshal.volleyWind, BOSS_OWN.ironMarshal.volleyWind, '#e0322a', 0.75); // the ground it lands on: step out of it
           v.fig.play('cheer');
         } else if (e.move === 'volley') this.shake = Math.max(this.shake, 0.15);
+        else if (e.move === 'rest') { // 말 고르기: a gold ring under the khan while it stands: close in now
+          this.mark(this.ringAt(1.3), v.unit.x, v.unit.z, 0.3, BOSS_OWN.wolfKhan.restTime, '#f2c14e', 0.55, v.unit);
+          this.burst(v.root.position.clone().setY(v.y + 0.2), '#cdbf9a', 10, 1.6, null, 0.08, 0.6, v.y);
+        }
         else if (e.move === 'square' || e.move === 'swords') {
           v.fig.play('cheer');
           this.burst(v.root.position.clone().setY(v.y + 1), '#e8dcc4', 14, 3, null, 0.06, 0.6, v.y);
         } else if ((e.move === 'hookAim' || e.move === 'lassoAim') && e.target !== undefined) { // 갈고리·올가미: the one it reaches for
-          const o = this.b!.units.find((x) => x.id === e.target), w = e.move === 'hookAim' ? BOSS_OWN.whiteCaptain.hookWind : BOSS_OWN.wolfKhan.lassoWind;
-          if (o) this.mark(this.ringAt(0.9), o.x, o.z, w, w, '#e0322a', 0.75, o);
+          const o = this.b!.units.find((x) => x.id === e.target), hook = e.move === 'hookAim', w = hook ? BOSS_OWN.whiteCaptain.hookWind : BOSS_OWN.wolfKhan.lassoWind;
+          if (o) this.mark(this.ringAt(hook ? BOSS_OWN.whiteCaptain.hookRing : BOSS_OWN.wolfKhan.lassoRing), o.x, o.z, w, w, '#e0322a', 0.75); // the ground it is thrown at: step out of it
           v.fig.play(e.move === 'hookAim' ? 'deepStab' : 'cheer');
         } else if (e.move === 'hook') v.fig.play('spearSweep');
         else if (e.move === 'lanes' && e.x !== undefined) { // 기사 횡대 돌격: the whole front they will ride over, marked while they dress the line
