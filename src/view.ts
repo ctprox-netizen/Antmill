@@ -504,7 +504,6 @@ export class View {
       v.fig.play(move[u.kind] ?? 'cheer');
       this.shake = Math.max(this.shake, 0.3);
       this.burst(v.root.position.clone().setY(v.y + 0.1), '#cdbf9a', 18, 2.6, null, 0.1, 0.8, v.y);
-      this.shoutText(v, BOSS_SAY[u.kind]?.intro);
     }
     sh.el.style.opacity = String(Math.min(smooth((sh.t - 2.3) / 0.35), 1 - smooth((sh.t - 4.0) / 0.4)));
     sh.el.style.transform = `translateX(-50%) scale(${1.08 - 0.08 * smooth((sh.t - 2.3) / 0.35)})`;

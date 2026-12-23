@@ -560,13 +560,13 @@ export const BOSS_EPITHET: Partial<Record<UnitKind, string>> = {
 };
 /** 보스의 외침: the move's name, called out over the boss's head as it starts it (view.ts). */
 export const BOSS_SAY: Partial<Record<UnitKind, Partial<Record<string, string>>>> = {
-  general: { intro: '무덤으로 돌려보내 주마!', windup: '휩쓸어라!', charge: '돌격!', rage: '분노!' },
-  jarl: { intro: '도끼에 피를 먹여라!', spinUp: '도끼 회전베기!', frenzy: '광전사의 고함!', charge: '방패 돌진!' },
-  sandLord: { intro: '모래가 너희를 삼키리라!', rear: '선회 돌격!', throw: '투창 세례!' },
-  ironMarshal: { intro: '판결은 이미 내려졌다.', execWind: '처형!', volleyMark: '일제사격 명령!', shieldwall: '방패벽!' },
-  whiteCaptain: { intro: '창을 세워라! 한 발도 물러서지 마라!', square: '장창 방진!', hookAim: '갈고리!', swords: '대검 근위, 앞으로!' },
-  lionCommander: { intro: '사자의 이름으로!', lanes: '기사단, 횡대 돌격!', duel: '결투를 청한다!', cry: '사자 군기 아래로!' },
-  wolfKhan: { intro: '초원의 바람이 너희를 쓸어간다!', feign: '물러나라!', lassoAim: '올가미!', throw: '화살비!', phase2: '내가 직접 간다!' },
+  general: { windup: '휩쓸어라!', charge: '돌격!', rage: '분노!' },
+  jarl: { spinUp: '도끼 회전베기!', frenzy: '광전사의 고함!', charge: '방패 돌진!' },
+  sandLord: { rear: '선회 돌격!', throw: '투창 세례!' },
+  ironMarshal: { execWind: '처형!', volleyMark: '일제사격 명령!', shieldwall: '방패벽!' },
+  whiteCaptain: { square: '장창 방진!', hookAim: '갈고리!', swords: '대검 근위, 앞으로!' },
+  lionCommander: { lanes: '기사단, 횡대 돌격!', duel: '결투를 청한다!', cry: '사자 군기 아래로!' },
+  wolfKhan: { feign: '물러나라!', lassoAim: '올가미!', throw: '화살비!', phase2: '내가 직접 간다!' },
 };
 /** 보스 고유 패턴의 첫 안내: what to do about each move, told the first time it comes in a battle. */
 export const BOSS_TIP: Partial<Record<string, string>> = {
