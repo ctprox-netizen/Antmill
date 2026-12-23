@@ -8741,3 +8741,37 @@ body[data-tut="battle"][data-coach="3"] #coach-next { animation: tut-glow 1.1s e
 @keyframes echo-bob { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-3px); } }
 @media (prefers-reduced-motion: reduce) { .echo-badge { animation: none; } }
 #map > .map-echoes { position: absolute; top: max(84px, calc(env(safe-area-inset-top) + 84px)); right: max(96px, env(safe-area-inset-right)); margin: 0; z-index: 4; min-width: 210px; }
+/* 이야기 이벤트 · 낮은 가로 화면(휴대폰): 그림은 좁게, 선택지는 2열로, 안내 문구·이전 장면은 짧게 — 선택지가 스크롤 없이 다 보이게 */
+@media (max-height: 560px) and (orientation: landscape) {
+  [data-ui] #village.ev-book:not([hidden]) { grid-template-columns: 33% minmax(0, 1fr); }
+  #village.ev-book .evb-side { padding: 8px var(--ev-pad) 2px; display: flex; flex-direction: column; }
+  #village.ev-book .evb-head { margin-bottom: 1px; }
+  #village.ev-book .evb-head h1 { font-size: 17px; }
+  #village.ev-book .evn { gap: 3px; margin: 0 0 6px; }
+  .evn-steps span { font-size: 10.5px; }
+  .evn-prev { padding: 0 0 4px 9px; border-left-width: 2px; }
+  .evn-was { font-size: 11px; }
+  #village.ev-book .evn-prev p { font-size: 11.5px; line-height: 1.35; margin-top: 1px; display: -webkit-box; -webkit-line-clamp: 1; -webkit-box-orient: vertical; overflow: hidden; }
+  #village.ev-book .evn-prev .evr.small { padding: 2px 0 0; margin: 0; gap: 0; }
+  .evn-prev .evr.small .evr-rows { display: flex; flex-wrap: wrap; gap: 3px 10px; }
+  #village.ev-book .evn-prev .evr-row { padding: 1px 8px 1px 3px; min-height: 0; grid-template-columns: 18px auto auto; gap: 5px; font-size: 11px; border-left-width: 2px; }
+  #village.ev-book .evn-prev .evr-row * { font-size: 11px !important; line-height: 1.2; }
+  #village.ev-book .evn-prev .evr-ic { width: 18px !important; height: 18px !important; }
+  #village.ev-book .evn p.evn-now { font-size: 14px; line-height: 1.4; }
+  .evn-hint { display: none; }
+  #village.ev-book .evb-cards { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; align-content: start; }
+  #village.ev-book, #village.ev-book .evb-cards:has(> .evb-card:nth-child(3)), #village.ev-book .evb-cards:has(> .evb-card:nth-child(4)) { --ch: 72px; }
+  [data-ui] #village.ev-book .evb-card .evb-body b { font-size: 13px !important; margin: 0 0 3px !important; line-height: 1.25; }
+  #village.ev-book .evb-chips { gap: 3px; flex-wrap: wrap; }
+  #village.ev-book .chip { font-size: 10px; padding: 1px 5px; }
+  #village.ev-book .evb-confirm { padding: 4px 0 2px; }
+  #village.ev-book .evb-go { padding: 3px 20px; font-size: 13px; min-height: 28px; }
+  [data-ui] #village.ev-book > footer { margin-bottom: 6px !important; padding-top: 3px !important; }
+  #village.ev-book .evb-story h2 { font-size: 17px; }
+}
+@media (max-height: 560px) and (orientation: landscape) {
+  [data-ui] #village.ev-book .evb-card .evb-body b, #village.ev-book .evb-cards:has(> .evb-card:nth-child(4)) .evb-body b { font-size: 13px !important; margin-bottom: 3px !important; }
+  [data-ui] #village.ev-book .evb-card { padding-right: 14px !important; }
+  #village.ev-book .evb-card .evb-chips { flex-wrap: wrap !important; row-gap: 2px; max-height: 38px; }
+  #village.ev-book .evb-card .evb-chips .chip { flex: 0 1 auto; }
+}

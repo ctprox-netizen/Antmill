@@ -13,3 +13,4 @@ declare module 'virtual:pwa-register' {
   }
   export function registerSW(options?: RegisterSWOptions): (reloadPage?: boolean) => Promise<void>;
 }
+declare const __EV_ART__: string[]; // event pictures present in public/assets/ui (ev-<id>.webp), set by vite.config.ts

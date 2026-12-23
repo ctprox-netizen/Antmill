@@ -2002,7 +2002,7 @@ function drawMap() {
     if (!dev && (ri < r.row || (ri === r.row && i !== r.col))) g.classList.add('past');
     if (ri < r.row && r.trail[ri] === i) g.classList.add('been');
     // 랜덤 이벤트: a meeting on the road is not known till the army walks into it
-    const veiled = !dev && p.type === 'event' && !current && !(ri < r.row && r.trail[ri] === i);
+    const veiled = !dev && p.type === 'event' && !p.revealed && !current && !(ri < r.row && r.trail[ri] === i);
     const name = veiled ? '알 수 없는 사건' : p.coastAssault ? '해안 관문 돌파' : p.clash ? '성벽 공성전' : p.convoy ? '공성 자재 호위' : p.street ? '왕도 시가전' : p.title ? p.title : p.stub ? (p.type === 'boss' ? '왕궁 결전 · 준비 중' : '준비 중인 전장') : !practiceStage && r.row < 0 && ri === 0 ? `${fieldName(p.field!)} ${inlandRealm(realmOf(r))?'진입로':'상륙지'}` : p.type === 'village' ? `${ORIGINS[p.origin!].name} 마을` : p.type === 'boss' ? `${bossName()} · ${fieldName(p.field!)}`
       : p.type === 'elite' ? `정예 · ${eliteName(p.elite!)}` : p.type === 'camp' ? '야영지' : p.goal ? goalName(p.goal) : p.mode ? `${MODES[p.mode].name} · ${fieldName(p.field!)}`
       : p.event === 'merchant' ? '행상인' : p.event === 'ruins' ? '버려진 진지' : p.type === 'event' ? '갈림길' : fieldName(p.field!);
@@ -2679,7 +2679,7 @@ function bookStop(o: { art: string; kicker: string; line: string; text: string; 
   $('village-hire').className = 'event-layout evb';
   $('village').classList.add('road-event', 'ev-book');
   const story = el('div', { className: 'evb-story' }, el('small', {}, o.kicker), el('h2', {}, o.line), el('p', {}, o.text));
-  const picture = el('div', { className: 'evb-art' }, el('img', { src: `${import.meta.env.BASE_URL}${o.art}`, alt: '', decoding: 'async' }), story);
+  const picture = el('div', { className: 'evb-art' }, el('img', { src: `${import.meta.env.BASE_URL}${o.art}`, alt: '', decoding: 'async', onerror: (e: Event) => { const im = e.target as HTMLImageElement; if (!im.dataset.fell) { im.dataset.fell = '1'; im.src = `${import.meta.env.BASE_URL}assets/ui/scene-outpost.webp`; } } }), story);
   const go = el('button', { className: 'evb-go', type: 'button', disabled: true }, `${o.go} ›`);
   let pick = -1;
   const cards = (o.cards ?? []).map((c, i) => {

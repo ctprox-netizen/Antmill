@@ -503,6 +503,7 @@ export function meet(army: Army, place: Place, choice: 0 | 1 | 2): string {
       take(army, r);
       return `${RELICS[r].name} 구매`;
     }
+    default: return g(20); // 새 이벤트는 이야기로만 진행된다: 옛 방식으로 불렸을 때의 안전한 기본값
   }
 }
 
