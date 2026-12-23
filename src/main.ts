@@ -13,7 +13,7 @@ import { makeContinentalBattlefield, makeIsland, northGround, type Island } from
 import {
   HERO_POOL, campaignWon, canHire, heroPower, heroesLeft, hire, joinHero, armyMerit, meritOf, heroOffer, hireHero, heroCapOf, heroCostOf, newArmy, nextChapter, promote, promotions, nextXp, randomBand, soldierLabel,
   rollStart, settle, capsOf, canChoose, eventChoiceBlock, makeCamp, meet, rankOf, repOf, type Army, type Hero, armyCap, choose, fits, hireCost, price, priceFor, wares, EVENT_HIRE, eventHirePrice,
-  SQUADS, squadOf, heroSquadOf, prisonerPromotions, prisonerSteps, promotePrisoner, nextSquad, nextHeroSquad, offeredFace, mustered, type Soldier, dismissSoldier, buyEquipment, equipEquipment, canWear, sellEquipment, unequipEquipment,
+  SQUADS, squadOf, heroSquadOf, prisonerPromotions, prisonerSteps, promotePrisoner, nextSquad, nextHeroSquad, offeredFace, mustered, type Soldier, dismissSoldier, buyEquipment, equipEquipment, canWear, fitsKind, sellEquipment, unequipEquipment,
   hireBoard, hireSlot, slotBlock, slotCost, slotOpen, enableDeveloperArmy, restoreDeveloperGold, goldText, developerChapter,
   startPerk, fillDeveloperXp, developerAdd, developerRemove,
   type Face,
@@ -22,7 +22,7 @@ import {
 import { RELIC_ART } from './relicArt.ts';
 import { STORIES, gainText, storyKey, storyPending, storyPrizeChips, type Pending, sceneOf, storyBlock, storyChoose, storyEchoes, storyPrize, storyToFight, type Gain, type StoryLast } from './roadStory.ts';
 import { COMMON_HEROES, HERO_DEFS, MERIT, heroDef, heroLook, lookColor, type HeroDef } from './heroes.ts';
-import { EQUIPMENT, EQUIP_CLEAVE, EQUIPMENT_LIST, EQUIPMENT_ON_SALE, EQUIPMENT_TIER_NAME, EQUIPMENT_FIT_NAME, gearFit, sellPrice, equipmentTierForRow, type EquipmentStats, type EquipmentId } from './equipment.ts';
+import { EQUIPMENT, EQUIP_CLEAVE, EQUIPMENT_LIST, EQUIPMENT_ON_SALE, EQUIPMENT_TIER_NAME, EQUIPMENT_FIT_NAME, gearFit, sellPrice, equipmentTierForRow, type EquipmentStats, type EquipmentId, type EquipmentFit } from './equipment.ts';
 import { ICONS, PRIZE_ART, icon, iconAt, type IconName } from './icons.ts';
 import { rng } from './hex.ts';
 import { skillsOf, skillValue, SKILL_INFO, SKILL_LIST, SKILL_RANGE, type SkillKey } from './skills.ts';
@@ -929,6 +929,8 @@ const equipEffects = (s: EquipmentStats) => [
 /** Standing in a village (where spare gear can be sold). */
 const atVillage = () => army.route.rows[army.route.row]?.[army.route.col]?.type === 'village';
 /** A piece's lines: who it is made for first, then what it does. */
+/** 병종 분류 (근접 · 방패병 · 창병 ...): the gear classes a kind belongs to, the names the 전용 장비 use. */
+const kindClasses = (k: UnitKind) => (Object.keys(EQUIPMENT_FIT_NAME) as EquipmentFit[]).filter((f) => fitsKind(k, f)).map((f) => EQUIPMENT_FIT_NAME[f]).join(' · ');
 const gearLines = (id: EquipmentId) => { const f = gearFit(id); return [...(f ? [`${EQUIPMENT_FIT_NAME[f]} 전용`] : []), ...equipEffects(EQUIPMENT[id].stats)]; };
 let codexTab: 'units' | 'foes' | 'heroes' | 'relics' | 'equipment' | 'skills' | 'traits' = 'units';
 let crownCodex = false;
@@ -2631,6 +2633,15 @@ function fitEvbCards() {
   const cards = document.querySelector<HTMLElement>('#village.ev-book .evb-cards');
   if (!cards) return;
   cards.style.removeProperty('--ch');
+  // a row of chips too long for its card (a long 🔒 need beside the rewards): its letters a little smaller, never cut off
+  for (const row of cards.querySelectorAll<HTMLElement>('.evb-chips')) {
+    const chips = [...row.querySelectorAll<HTMLElement>('.chip')];
+    chips.forEach((c) => c.style.removeProperty('font-size')); row.style.removeProperty('flex-wrap');
+    let size = chips[0] ? parseFloat(getComputedStyle(chips[0]).fontSize) : 0;
+    const over = () => row.scrollWidth > row.clientWidth + 1 || chips.some((c) => c.scrollWidth > c.clientWidth + 1); // a chip squeezed: its words cut
+    while (size > 10 && over()) { size -= 1; chips.forEach((c) => c.style.setProperty('font-size', `${size}px`, 'important')); }
+    if (over()) row.style.setProperty('flex-wrap', 'wrap', 'important');
+  }
   const side = cards.closest<HTMLElement>('.evb-side'), first = cards.querySelector<HTMLElement>('.evb-card');
   if (!side || !first) return;
   const need = Math.max(0, cards.scrollHeight - cards.clientHeight) + Math.max(0, side.scrollHeight - side.clientHeight);
@@ -3147,7 +3158,7 @@ function openPromotion(soldier: Soldier) {
   };
   const promoteTo = (to: UnitKind) => {
     if (!promotions(soldier).includes(to)) return closePromotion();
-    promote(soldier, to); keep(); picked = { kind: to, soldier: soldier.id }; closePromotion(); sfx.learned(); renderSetup();
+    const gear = soldier.equipment; if (promote(soldier, to, army) && gear) toast(`${EQUIPMENT[gear].name}: 입을 수 없는 병종이 되어 보관함으로`); keep(); picked = { kind: to, soldier: soldier.id }; closePromotion(); sfx.learned(); renderSetup();
   };
   const render = () => {
     const cards = options.map((k) => {
@@ -3188,8 +3199,14 @@ function twice(on: boolean, first: () => void, second: () => void) {
 const gearMark = (x: Soldier | Hero) => x.equipment ? [tipped(el('button', { type: 'button', className: 'equipment-mark', ariaLabel: '장비 벗기기', onclick: (e: Event) => {
   e.stopPropagation(); unequipEquipment(army, x.id); $('relic-tip').hidden = true; keep(); renderSetup(); } }, 'E'), () => [...gearTipBody(x.equipment!).slice(0, 2), el('p', { className: 'tip-price' }, '누르면 벗긴다')])] : [];
 /** Local mouse drags preserve the game's real CSS cursor, not the OS drag cursor. */
-const rosterDrag = new RosterDrag(document, active => {
+/** The cards a piece of gear can be dropped on, each with its man: a 전용 piece lights up those who may wear it while it is dragged. */
+const gearCards = new Map<HTMLElement, Soldier | Hero>();
+const rosterDrag = new RosterDrag(document, (active, kind, value) => {
   if (active) { $('relic-tip').hidden = true; setGameCursor('grab'); }
+  for (const [card, x] of gearCards) {
+    if (!card.isConnected) { gearCards.delete(card); continue; }
+    card.classList.toggle('gear-fits', active && kind === 'gear' && !!gearFit(value as EquipmentId) && canWear(x.kind, value as EquipmentId));
+  }
   scheduleCursorUpdate();
 });
 function unitDrag(card: HTMLElement, key: string) { rosterDrag.source(card,'unit',key); }
@@ -3203,6 +3220,7 @@ function unitDrop(zone: HTMLElement, squad: () => number) {
   });
 }
 function gearDrop(card: HTMLElement, x: Soldier | Hero) {
+  gearCards.set(card, x);
   rosterDrag.target(card,'gear',value => {
     const id=value as EquipmentId;
     if (!equipEquipment(army, x.id, id)) { sfx.ui('error'); if (!canWear(x.kind, id)) toast(`${EQUIPMENT_FIT_NAME[gearFit(id)!]} 전용 장비다`); return; }
@@ -3283,7 +3301,7 @@ function openPrisonerPromotion(p: Soldier) {
   const overlay = el('div', { className: 'game-confirm-overlay' });
   const close = () => overlay.remove();
   const choices = prisonerPromotions(p).map((s) => el('button', { type: 'button', className: 'primary game-confirm-accept', onclick: () => {
-    promotePrisoner(p, s); keep(); close(); sfx.ui('tab'); renderSetup();
+    const gear = p.equipment; if (promotePrisoner(p, s, army) && gear) toast(`${EQUIPMENT[gear].name}: 입을 수 없는 병종이 되어 보관함으로`); keep(); close(); sfx.ui('tab'); renderSetup();
   } }, `${deadName(s.kind)} · ${s.tier}등급 (경험치 ${s.cost})`));
   overlay.append(el('section', { className: 'game-confirm-dialog', role: 'dialog', ariaModal: 'true', ariaLabel: '포로 승급' },
     confirmCrest('chain', '⛓'), el('small', { className: 'game-confirm-kicker' }, `경험치 ${p.xp}`),
@@ -3565,7 +3583,7 @@ function renderCards() {
     onclick: () => callPrisonerSquad() }, el('b', { className: 'fi' }, cmdPic('prison')), el('span', { className: 'nm' }, '노예'), el('small', {}, ''))] : [];
   $('stance').replaceChildren(...prison,
     el('button', { className: 'uc form-btn', id: 'form-btn', onclick: () => formMenu() }, el('b', { className: 'fi' }, '◇'), el('span', { className: 'nm' }, '진형'), el('small', {}, '고른 유닛')),
-    el('button', { className: 'uc hold-btn', id: 'hold-btn', onclick: () => toggleHold() }, el('b', { className: 'fi' }, cmdPic('hold')), el('span', { className: 'nm' }, '위치 사수'), el('small', {}, '꺼짐')),
+    el('button', { className: 'uc hold-btn', id: 'hold-btn', onclick: (e: MouseEvent) => toggleHold(false, e.shiftKey) }, el('b', { className: 'fi' }, cmdPic('hold')), el('span', { className: 'nm' }, '위치 사수'), el('small', {}, '꺼짐')),
     el('button', { className: 'uc hold-btn pace-btn', id: 'pace-btn', title: '발걸음 맞춤 (G): 켜 두면 이동 명령마다 고른 병력이 가장 느린 병사 속도에 맞춰 함께 이동', onclick: () => togglePace() }, el('b', { className: 'fi' }, cmdPic('pace')), el('span', { className: 'nm' }, '발걸음 맞춤'), el('small', {}, '꺼짐')));
   // the heroes in this fight, top left: face, name and level, health; a tap picks that hero
   $('hero-panel').replaceChildren(...allies.filter((u) => u.hero).map((u) => {
@@ -3647,7 +3665,7 @@ function updateUnitPanel() {
     panel.replaceChildren(
       el('div', { className: 'up-pic' }, el('img', { src, alt: '' }), ...(picked.length > 1 ? [el('em', {}, `${picked.length}명 선택`)] : [])),
       el('div', { className: 'up-body' },
-        el('div', { className: 'up-head' }, el('b', {}, name), el('small', {}, hero ? `장수 · 공훈 ${army ? armyMerit(army, hero) : ''}` : `${u.side === 'enemy' ? '적 · ' : ''}${st.tier ?? u.tier}티어${u.star ? ' ★' : ''}`)),
+        el('div', { className: 'up-head' }, el('b', {}, name), el('small', {}, hero ? `장수 · 공훈 ${army ? armyMerit(army, hero) : ''}` : `${u.side === 'enemy' ? '적 · ' : ''}${st.tier ?? u.tier}티어${u.star ? ' ★' : ''}`), el('em', { className: 'up-class' }, kindClasses(u.kind))), // 분류: what 전용 장비 the kind may wear
         el('div', { className: 'up-hp' }, el('i'), el('span')),
         el('div', { className: 'up-stats' }, ...stats.map(([k, v]) => el('span', {}, el('small', {}, k), el('b', {}, v)))),
         el('div', { className: 'up-gear' }, gi, el('span', {}, gear ? gear.name : '장비 없음'), ...(st.ammo !== undefined || st.quiver !== undefined ? [el('em', { className: 'up-ammo' })] : [])), // 탄창: what a thrower or a horse archer has left
@@ -4725,9 +4743,10 @@ function callPrisonerSquad() {
   const n = callPrisoners(battle);
   if (n) { sfx.ui('tab'); toast(`포로 ${n}명 투입`); }
 }
-function toggleHold(onlyOn = false) { // onlyOn: the H key only ever sets 위치 사수 (a second press keeps it); the button still toggles
+function toggleHold(onlyOn = false, later = false) { // onlyOn: the H key only ever sets 위치 사수 (a second press keeps it); the button still toggles
   const ids = battle.units.filter((u) => view.selected.has(u.id) && !u.fallen && u.side === 'ally').map((u) => u.id);
   if (!ids.length) { sfx.ui('error'); toast('먼저 아군을 고르세요'); return; }
+  if (later) { queueOrder(battle, ids, { kind: 'hold' }); toast(`${ids.length}명 · 도착 후 위치 사수 예약`); return; } // Shift+H: after what they are doing
   const on = onlyOn || selectedHold() !== true;
   clearQueue(battle, ids); holdGround(battle, ids, on);
   updateHud();
@@ -4853,11 +4872,11 @@ addEventListener('keydown', (e) => {
   else if (k === 'a' && !e.ctrlKey && !e.metaKey) aim('attack');
   else if (k === 'm') aim('move');
   else if (k === 'p') aim('patrol');
-  else if (k === 's') stopSelected();
+  else if (k === 's') stopSelected(e.shiftKey);
   else if (k === 'q') view.rotate(-1);
   else if (k === 'e') view.rotate(1);
   else if (k === 't') { terrainAidInput.checked = !terrainAidInput.checked; terrainAidInput.onchange?.(e); }
-  else if (k === 'h') toggleHold(true);
+  else if (k === 'h') toggleHold(true, e.shiftKey);
   else if (k === 'g') togglePace();
   else if (k === 'r' && !e.ctrlKey && !e.metaKey && !e.altKey) callPrisonerSquad();
   else if (k === 'l' && !lockBtn.hidden) lockBtn.click(); // 마우스 가두기 (전체화면 + 잠금) 켜기/끄기
@@ -4876,6 +4895,10 @@ addEventListener('keydown', (e) => {
     for (const u of ids) u.squad = q;
     renderCards(); updateHud();
     toast(`${q}부대 지정 · ${ids.length}명`);
+  }
+  else if (/^Digit[1-9]$/.test(e.code) && e.shiftKey) { // Shift + 1~9: 그 부대를 지금 선택에 더한다
+    const squad = $('cards').querySelector<HTMLElement>(`.uc[data-g="q${e.code.slice(5)}"]`);
+    if (squad) select([...view.selected, ...cardGroup(squad)]);
   }
   else if (/^[1-9]$/.test(k)) {
     // 숫자 1~9는 장수/전체 카드가 아니라 해당 번호의 부대만 선택한다.
@@ -5099,9 +5122,10 @@ function aim(mode: Aim | null) {
 }
 requestAnimationFrame(() => updateGameCursor());
 /** S: stop selected allies and release hold-ground without a movement order. */
-function stopSelected() {
+function stopSelected(later = false) {
   const ids = allies().filter((u) => view.selected.has(u.id)).map((u) => u.id);
   if (!ids.length) { sfx.ui('error'); toast('먼저 아군을 고르세요'); return; }
+  if (later) { queueOrder(battle, ids, { kind: 'stop' }); toast(`${ids.length}명 · 도착 후 정지 예약`); return; } // Shift+S
   const wasHolding = battle.units.some((u) => ids.includes(u.id) && u.hold);
   clearQueue(battle, ids); stop(battle, ids); view.clearOrderPath();
   updateHud();
@@ -5247,7 +5271,7 @@ function frame(now: number) {
   // The battle canvas is CSS-hidden during roster setup; render only its visible preview.
   const viewStart = collectPerf ? performance.now() : 0;
   if (fighting || demo) { idleView = 0; view.frame(real * (fighting ? scale : BATTLE.tempo * held), real); }
-  else if ($('setup').hidden && (idleView += real) >= 1 / 12) { view.frame(idleView, idleView); idleView = 0; } // 0.197: behind the result, spoils and map screens the field only idles: a dozen frames a second, not sixty (the boss's spoils stuttered)
+  else if ($('setup').hidden && ((idleView += real) >= 1 / 12 || !$('end').hidden || $('village').classList.contains('elite-spoils'))) { view.frame(idleView, idleView); idleView = 0; } // the result and the spoils leave the field in sight: drawn every frame there (12 a second looked like a stutter) // 0.197: behind the result, spoils and map screens the field only idles: a dozen frames a second, not sixty (the boss's spoils stuttered)
   if (collectPerf && frameMs > 0 && frameMs < 1000) {
     perfFrames.push(frameMs); perfSim += simMs; perfView += performance.now() - viewStart;
     if (frameMs > 50) perfSpikes++;

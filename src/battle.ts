@@ -1980,7 +1980,7 @@ function relicPace(b: Battle, u: Unit) {
 const burnFor = (b: Battle) => (rel(b, 'pitch') ? 5 : 3);
 
 /** 명령 예약: an order kept for later. The same plan object is shared by everyone it was given to, so they take it up together. */
-export type Plan = { kind: 'move' | 'amove' | 'patrol' | 'attack' | 'line'; at?: { x: number; z: number }; foe?: Unit; a?: { x: number; z: number }; c?: { x: number; z: number }; pace?: boolean; readyAt?: number };
+export type Plan = { kind: 'move' | 'amove' | 'patrol' | 'attack' | 'line' | 'hold' | 'stop'; at?: { x: number; z: number }; foe?: Unit; a?: { x: number; z: number }; c?: { x: number; z: number }; pace?: boolean; readyAt?: number };
 /** Shift + an order: put it after whatever they are doing (and whatever they already have waiting). */
 export function queueOrder(b: Battle, ids: number[], plan: Plan) {
   for (const u of b.units) if (ids.includes(u.id) && alive(u) && u.side === 'ally') (u.queue ??= []).push(plan);
@@ -2004,6 +2004,8 @@ function runQueues(b: Battle) {
     const ids = us.map((u) => u.id);
     if (p.pace) matchPace(b, ids, true);
     if (p.kind === 'attack') { if (p.foe && alive(p.foe)) attack(b, ids, p.foe); }
+    else if (p.kind === 'hold') holdGround(b, ids, true); // Shift+H: 위치 사수 once there
+    else if (p.kind === 'stop') stop(b, ids); // Shift+S
     else if (p.kind === 'line') lineOrder(b, ids, p.a!, p.c!);
     else order(b, ids, p.at!, false, p.kind !== 'move', p.kind === 'patrol');
   }
@@ -2253,6 +2255,7 @@ function act(b: Battle, u: Unit, dt: number) {
       u.hut = near && d2(u, near) + 0.5 < living ? b.huts.indexOf(near) : undefined;
     }
     const h = u.hut !== undefined ? b.huts[u.hut] : undefined;
+    if (h && h.hp > 0) turnOnCloseFoe(b, u); // a living man within its reach: it leaves the hut for him
     if (h && h.hp > 0 && !(u.foe && alive(u.foe) && d2(u, u.foe) <= GOAL.shrineGuard)) {
       if (u.think <= 0) u.think = 0.4;
       if (d2(u, h) > GOAL.shrineReach) { u.foe = null; return moveTo(b, u, h, dt); }
@@ -2270,6 +2273,7 @@ function act(b: Battle, u: Unit, dt: number) {
   }
   // 거점 사수: the dead go for the chapel, turning only on the living that stand close
   if (b.shrine && u.side === 'enemy' && !u.gen && u.kind !== 'shaman' && u.think <= 0) { u.think = 0.3; look(b, u); }
+  if (b.shrine && u.side === 'enemy' && !u.gen && u.kind !== 'shaman') turnOnCloseFoe(b, u);
   if (b.shrine && u.side === 'enemy' && !u.gen && u.kind !== 'shaman' && !(u.foe && alive(u.foe) && d2(u, u.foe) <= GOAL.shrineGuard)) {
     const sh = b.shrine, reach = shrineReachOf(u);
     if (d2(u, sh) > reach) { u.foe = null; return moveTo(b, u, sh, dt); }
@@ -2916,6 +2920,18 @@ function fortResponse(b: Battle, u: Unit, dt: number): boolean {
 function withdrawing(o: Unit, enemy: Unit) {
   return !!(o.march && !o.amove && o.post &&
     (o.post.x - o.x) * (o.x - enemy.x) + (o.post.z - o.z) * (o.z - enemy.z) > 0);
+}
+/** At a building (a hut, the chapel): the nearest of the other side within its striking reach becomes its foe, so a man
+ *  who comes up beside it is fought, not walked past while it goes on hitting the wall. */
+function turnOnCloseFoe(b: Battle, u: Unit) {
+  if (u.foe && alive(u.foe) && d2(u, u.foe) <= GOAL.shrineGuard) return;
+  let best: Unit | null = null, bd = Infinity;
+  for (const o of b.units) {
+    if (!alive(o) || o.side === u.side || o.rising > 0) continue;
+    const d = d2(u, o);
+    if (d < bd && d <= Math.max(GOAL.shrineGuard, reach(u, o))) { best = o; bd = d; }
+  }
+  if (best) u.foe = best;
 }
 function look(b: Battle, u: Unit) {
   // Pursuit is measured from the enemy's current position, not its spawn or first attack point.

@@ -514,10 +514,16 @@ export class View {
     this.overlay.append(el);
     // a few steps behind where it stands, short of the water, a wall or a cliff edge it could not have walked up
     const b = this.b!, here = tileAt(b, u.x, u.z);
-    let back = 3.2;
-    const ok = (d: number) => { for (let s = 0.4; s <= d; s += 0.4) { const t = tileAt(b, u.x - Math.sin(u.facing) * s, u.z - Math.cos(u.facing) * s); if (!t || t.wall || t.tree || (here && t.h !== here.h)) return false; } return true; };
-    while (back > 0.6 && !ok(back)) back -= 0.4;
-    const sx = u.x - Math.sin(u.facing) * back, sz = u.z - Math.cos(u.facing) * back;
+    // it walks toward the camera, a little aslant (3/4 front), never away from it: its face is what is seen. Of the slants
+    // that face the camera, the one with the longest clear walk; the view itself is not turned.
+    const ok = (dir: number, d: number) => { for (let s = 0.4; s <= d; s += 0.4) { const t = tileAt(b, u.x - Math.sin(dir) * s, u.z - Math.cos(dir) * s); if (!t || t.wall || t.tree || (here && t.h !== here.h)) return false; } return true; };
+    let dir = this.yaw - 0.45, back = 0;
+    for (const a of [-0.45, 0.45, -0.2, 0.2, -0.75, 0.75, 0]) {
+      let d = 3.2; while (d > 0.6 && !ok(this.yaw + a, d)) d -= 0.4;
+      if (d > back + 0.01) { back = d; dir = this.yaw + a; }
+      if (back >= 3.2) break;
+    }
+    const sx = u.x - Math.sin(dir) * back, sz = u.z - Math.cos(dir) * back;
     this.entry = { id: u.id, t: 0, sx, sz, fromFocus: this.focus.clone(), fromZoom: this.camera.zoom, toZoom: Math.min(4.6, Math.max(3, this.camera.zoom * 2.2)), el, struck: false };
     v.sx = sx; v.sz = sz;
     // everyone close about it is seen through, so its own guard does not hide it
@@ -1307,7 +1313,7 @@ diffuseColor *= texture2D(map, wuv);
         v.sx = sh.sx + (u.x - sh.sx) * k; v.sz = sh.sz + (u.z - sh.sz) * k;
         v.y = groundAt(b.island, v.sx, v.sz);
         v.running = sh.t > 0.25 && k < 0.98;
-        v.root.rotation.y = Math.atan2(u.x - sh.sx, u.z - sh.sz);
+        v.root.rotation.y = Math.hypot(u.x - sh.sx, u.z - sh.sz) > 0.3 ? Math.atan2(u.x - sh.sx, u.z - sh.sz) : this.yaw - 0.45; // toward the camera
       }
       v.root.position.set(v.sx, v.y, v.sz);
       // the nearest foe: near enough (or a wave about to rise) and it stands ready; standing still, it turns to watch it

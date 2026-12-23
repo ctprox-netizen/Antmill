@@ -2,7 +2,7 @@ import { ROUTE } from './data.ts';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { EQUIPMENT, EQUIPMENT_LIST, equipmentTierForRow, gearFit, rollEquipmentReward, sellPrice } from './equipment.ts';
-import { buyEquipment, canWear, dismissSoldier, equipEquipment, equipmentCount, fixEquipment, newArmy, sellEquipment, unequipEquipment } from './army.ts';
+import { buyEquipment, canWear, dismissSoldier, promote, equipEquipment, equipmentCount, fixEquipment, newArmy, sellEquipment, unequipEquipment } from './army.ts';
 import { hurt, startBattle } from './battle.ts';
 import { makeIsland } from './island.ts';
 import { makeRoute } from './route.ts';
@@ -159,4 +159,12 @@ test('pieces that do something: the sweep, the extra javelin, the longer reach a
  assert.equal(u(b,1).ammo,(u(b0,1,plain).ammo??0)+1);
  const foe={...u(b,0),side:'enemy' as const}, before=foe.hp; hurt(b,u(b,3),20,foe,false);
  assert.ok(foe.hp<before,'징 박은 방패 hits back'); const pal={...u(b0,0,plain),side:'enemy' as const}, was=pal.hp; hurt(b0,u(b0,3,plain),20,pal,false); assert.equal(pal.hp,was);
+});
+test('promoted out of a gear class: the piece goes back to the stores, a piece that still fits stays on', () => {
+ const army=newArmy(1,['conscript','conscript'],904), [a,b]=army.soldiers;
+ army.equipmentInventory={shieldStrap:1,chainShirt:1};
+ assert.ok(equipEquipment(army,a.id,'shieldStrap')); assert.ok(equipEquipment(army,b.id,'chainShirt'));
+ a.xp=b.xp=9999;
+ assert.equal(promote(a,'spearman',army),true); assert.equal(a.equipment,undefined); assert.equal(equipmentCount(army,'shieldStrap'),1);
+ assert.equal(promote(b,'spearman',army),false); assert.equal(b.equipment,'chainShirt');
 });

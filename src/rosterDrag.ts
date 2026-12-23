@@ -11,7 +11,7 @@ export class RosterDrag {
   private gesture?:Gesture;
   private suppressClick=false;
   get active(){return !!this.gesture?.active;}
-  constructor(private doc:Document,private change:(active:boolean)=>void){
+  constructor(private doc:Document,private change:(active:boolean,kind?:DragKind,value?:string)=>void){
     doc.addEventListener('pointerdown',this.down,true);
     doc.addEventListener('pointermove',this.move,true);
     doc.addEventListener('pointerup',this.up,true);
@@ -65,7 +65,7 @@ export class RosterDrag {
       if(face){const copy=face.cloneNode(false) as HTMLImageElement;copy.draggable=false;ghost.append(copy);}
       const label=g.source.element.querySelector('b')?.textContent;
       if(label)ghost.append(this.doc.createTextNode(label));
-      this.doc.body.append(ghost);g.ghost=ghost;this.change(true);
+      this.doc.body.append(ghost);g.ghost=ghost;this.change(true,g.source.kind,g.source.value);
     }
     e.preventDefault();
     if(g.ghost)g.ghost.style.transform=`translate(${e.clientX+18}px,${e.clientY+18}px)`;
