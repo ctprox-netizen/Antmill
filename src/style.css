@@ -8521,7 +8521,8 @@ body[data-tut="battle"][data-coach="3"] #coach-next { animation: tut-glow 1.1s e
 .boss-title { position: absolute; left: 50%; top: max(30px, calc(env(safe-area-inset-top) + 24px)); z-index: 7; pointer-events: none; width: min(86vw, 760px); aspect-ratio: 1400 / 285; background: center / 100% 100% no-repeat; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; white-space: nowrap; transform: translateX(-50%); transform-origin: 50% 50%; filter: drop-shadow(0 6px 14px #000a); }
 .boss-title small { font-size: clamp(10px, 1.7vw, 15px); font-weight: 700; letter-spacing: .3em; color: #e8d3a0; text-shadow: 0 1px 3px #000, 0 0 2px #000; }
 .boss-title b { font-size: clamp(22px, 4.6vw, 40px); line-height: 1.05; font-weight: 900; letter-spacing: .08em; color: #ffe3a0; text-shadow: -2px -2px 0 #2a0806, 2px -2px 0 #2a0806, -2px 2px 0 #2a0806, 2px 2px 0 #2a0806, 0 0 16px #c0281e, 0 3px 8px #000; }
-body:has(.boss-title) #boss-bar, body:has(.boss-title) #form-bar { visibility: hidden; } /* 보스 입장: the name stands where the health bar is */
+body.boss-cine #toast, body.boss-cine #unit-panel, body.boss-cine #hud #bars > :not(.boss-title) { visibility: hidden; }
+body.boss-cine #hud.cinematic > #bars { visibility: visible; } /* 보스 입장: every bit of HUD away but the boss's name */
 @media (min-width: 1100px) { .boss-title { width: min(62vw, 1100px); } .boss-title small { font-size: 20px; } .boss-title b { font-size: 56px; } }
 
 /* 0.213.4 전투 진입 잉크 번짐: dark sepia (never pure black), soft feathered edge, eased; reduced motion gets a plain gentle fade */
@@ -8753,3 +8754,17 @@ body:has(.boss-title) #boss-bar, body:has(.boss-title) #form-bar { visibility: h
 @keyframes echo-bob { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-3px); } }
 @media (prefers-reduced-motion: reduce) { .echo-badge { animation: none; } }
 #map > .map-echoes { position: absolute; top: max(84px, calc(env(safe-area-inset-top) + 84px)); right: max(96px, env(safe-area-inset-right)); margin: 0; z-index: 4; min-width: 210px; }
+/* 0.216.1: 좁은 오른쪽 열(모바일 가로)의 적 전술: 제목 위, 카드는 한 줄 폭 그대로, 설명은 제목 아래로 */
+#setup.sheet.wide .setup-tactics { flex-direction: column; align-items: stretch; gap: 5px; }
+#setup.sheet.wide .setup-tactics > b { border-right: 0; padding-right: 0; text-align: center; }
+#setup.sheet.wide .setup-tactic { grid-template-columns: 18px minmax(0, 1fr); }
+#setup.sheet.wide .setup-tactic strong { min-width: 0; }
+#setup.sheet.wide .setup-tactic small { grid-column: 2; min-width: 0; line-height: 1.35; }
+@media (max-height: 430px) {
+  #setup.sheet.wide .setup-tactic small { display: none; } /* the title alone; the full line is its tooltip and the briefing at the start */
+  #setup.sheet.wide .setup-tactic { padding: 2px 8px; }
+  [data-ui="wood"] #setup.sheet.wide #setup-title .plaque { font-size: 12px; letter-spacing: -0.02em; white-space: nowrap; margin: 3px 22px 15px; }
+  #setup.sheet.wide #setup-title .note { -webkit-line-clamp: 1; }
+  #setup.sheet.wide > footer > button { min-height: 30px; }
+  #setup.sheet.wide #setup-title .note { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+}

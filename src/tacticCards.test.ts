@@ -8,7 +8,7 @@ test('ordinary battles always announce their real default approach', () => {
   assert.deepEqual(tacticCards({...ordinary,realm:'west',tactics:['raid']}).map(c=>c.title), ['철왕국 대열 유지','기습']);
 });
 test('special tactics are shown separately, without inventing default charge for a defensive encounter', () => {
-  assert.deepEqual(tacticCards({...ordinary,mode:'breach',tactics:['cleave','cleave']}).map(c=>c.title), ['진지 방어','휩쓸기']);
+  assert.deepEqual(tacticCards({...ordinary,mode:'breach',tactics:['cleave','cleave']}).map(c=>c.title), ['진지 방어','난타']);
   assert.deepEqual(tacticCards({...ordinary,tactics:['pincer','raid']}).map(c=>c.title), ['협공','기습']);
 });
 test('mission, elite, boss and lopsided composition each get their own cards', () => {
