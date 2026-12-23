@@ -542,8 +542,8 @@ export const BOSS_OWN = {
     volleyFirst: 8, volleyEvery: 14, volleyWind: 1.8, volleyDmg: 1.1, volleyReach: 14, volleyMin: 2 },
   // 용병 총대장: 장창 방진 (its pikes close up in front of it and push on, hard to take from the front), 갈고리 (pulls riders and heroes down),
   // 대검 근위 below half (greatswords step out)
-  whiteCaptain: { uses: [], squareFirst: 1, squareEvery: 20, squareSize: 4, squareGather: 12, squareMin: 3, squareFront: 0.8, squarePace: 0.55, squareGap: 0.85,
-    hookFirst: 6, hookEvery: 8, hookWind: 1.0, hookReach: 3.2, hookPull: 1.1, hookStun: 1.4, hookDmg: 0.4, swordsAt: 0.35, swords: ['whiteGreatsword', 'whiteGreatsword'] as UnitKind[] },
+  whiteCaptain: { uses: [], squareFirst: 1, squareEvery: 30, squareSize: 4, squareGather: 12, squareMin: 3, squareFront: 0.85, squarePace: 0.55, squareGap: 0.85,
+    hookFirst: 8, hookEvery: 13, hookWind: 1.0, hookReach: 3.2, hookPull: 1.1, hookStun: 1.1, hookDmg: 0.3, swordsAt: 0.35, swords: ['whiteGreatsword'] as UnitKind[] },
   // 사자 기사단장: 기사 횡대 돌격 (its knights dress a line, the lanes marked, then all ride at once), 결투 지목 (hunts the strongest hero), 군기 함성
   lionCommander: { uses: ['cry'], lineFirst: 6, lineEvery: 16, lineRiders: 3, lineWind: 2.6, lineLen: 12, lineGap: 1.6, lineSpeed: 3, lineHit: 2, lineStun: 1, lineReach: 0.95, lineFrom: 4, lineRange: 13,
     duelFirst: 10, duelEvery: 22, duelTime: 9, duelReach: 15, duelDmg: 1.5 },
