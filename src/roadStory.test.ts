@@ -84,3 +84,9 @@ test('the camp heals at its chance and pays; the merchant sells its wares at the
   const b = army(9), m = place('merchant'); const g2 = b.gold; const got = storyChoose(b, m, 0);
   assert.equal(b.relics.length, 1); assert.ok(b.gold < g2); assert.ok(got.gains.some((x) => x.k === 'relic'));
 });
+test('the map knows each echo still to come and how many steps away it is', async () => {
+  const { storyPending } = await import('./roadStory.ts');
+  const a = army(3); a.route.row = 2; a.storyFlags = [{ id: 'fedRefugees', row: 2, chapter: a.route.chapter }, { id: 'freedCaptive', row: 1, chapter: a.route.chapter, done: true }, { id: 'traderMap', row: 0, chapter: a.route.chapter + 1 }];
+  const list = storyPending(a);
+  assert.equal(list.length, 1); assert.equal(list[0].title, '피난민의 보답'); assert.ok(list[0].left >= 1);
+});

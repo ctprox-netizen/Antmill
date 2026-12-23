@@ -20,7 +20,7 @@ import {
   hirePeoples
 } from './army.ts';
 import { RELIC_ART } from './relicArt.ts';
-import { STORIES, gainText, storyKey, storyPrizeChips, sceneOf, storyBlock, storyChoose, storyEchoes, storyPrize, storyToFight, type Gain, type StoryLast } from './roadStory.ts';
+import { STORIES, gainText, storyKey, storyPending, storyPrizeChips, type Pending, sceneOf, storyBlock, storyChoose, storyEchoes, storyPrize, storyToFight, type Gain, type StoryLast } from './roadStory.ts';
 import { COMMON_HEROES, HERO_DEFS, MERIT, heroDef, heroLook, lookColor, type HeroDef } from './heroes.ts';
 import { EQUIPMENT, EQUIPMENT_LIST, EQUIPMENT_TIER_NAME, equipmentTierForRow, type EquipmentStats, type EquipmentId } from './equipment.ts';
 import { ICONS, PRIZE_ART, icon, iconAt, type IconName } from './icons.ts';
@@ -1914,6 +1914,15 @@ function drawMap() {
   $('map-stats').innerHTML = purse();
   $('map-gold').hidden = true; // a tapped place is told in a small card beside it
   relicRow($('map-relics'));
+  // 뒷이야기: what an earlier choice will bring back, and how many steps on
+  const pending = practiceStage ? [] : storyPending(army);
+  document.getElementById('map-echoes')?.remove();
+  if (pending.length) {
+    const box = el('div', { id: 'map-echoes', className: 'map-echoes' }, el('b', {}, '📜 뒷이야기'),
+      ...pending.map((e) => el('span', { className: `map-echo${e.bad ? ' bad' : ''}` }, el('i', {}, e.title), el('small', {}, e.left ? `${e.left}칸 뒤 쉼터` : '다음 쉼터'))));
+    hoverTip(box, () => ['지난 선택의 결과가 돌아옵니다. 표시된 칸 이후, 전투가 아닌 칸(이벤트·마을·야영지·상점)에 처음 들어갈 때 나타납니다.']);
+    $('map').append(box);
+  }
   const W = 128, cols = r.rows.length;
   // Spread the route across the available landscape width. Keep lane spacing just large enough
   // for the alternating labels, so the SVG uses the panel instead of floating in its centre.
@@ -1928,6 +1937,16 @@ function drawMap() {
   const open = new Set(choices(r));
   const visiblePaths = visibleRoutePaths(r);
   const dev = !!army.developerMode;
+  // the coins it will come back at: from its row on, the first row with a stop that is no fight
+  const echoAt = new Map<string, Pending[]>();
+  for (const e of pending) {
+    for (let ri = Math.max(e.due, r.row + 1); ri < r.rows.length; ri++) {
+      const stops = r.rows[ri].map((p, i) => [p, i] as const).filter(([p, i]) => !isCombatPlace(p) && !p.locked && (dev || visiblePaths.nodes[ri]?.has(i)));
+      if (!stops.length) continue;
+      for (const [, i] of stops) { const k = `${ri}:${i}`; echoAt.set(k, [...(echoAt.get(k) ?? []), e]); }
+      break;
+    }
+  }
   const radOf = (row: number, p: Place) => (p.type === 'boss' ? 34 : !practiceStage && r.row < 0 && row === 0 ? 27 : p.type === 'elite' || p.goal ? 25 : 23) * big * touchScale;
   // Each column keeps its lane order, but places in it never overlap: a neighbour too close is pushed
   // apart, within the chart's height; a column too full for that is spread evenly and staggered sideways.
@@ -2010,6 +2029,11 @@ function drawMap() {
     // 전투 유형: a small gold badge with its mark at the coin's upper right
     const badge = p.mode && !been ? `<g class="mode-badge"><circle cx="${(x + rad * 0.66).toFixed(1)}" cy="${(y - rad * 0.6).toFixed(1)}" r="${(rad * 0.36).toFixed(1)}"/><image href="${modeArt(p.mode)}" x="${(x + rad * 0.66 - rad * 0.3).toFixed(1)}" y="${(y - rad * 0.6 - rad * 0.3).toFixed(1)}" width="${(rad * 0.6).toFixed(1)}" height="${(rad * 0.6).toFixed(1)}"/></g>` : '';
     g.innerHTML = `<title>${name}</title>${waxSeal}${spikes}${current ? `<circle class="here-pulse" cx="${x}" cy="${y}" r="${(rad * 1.05).toFixed(1)}" aria-hidden="true"/><polygon class="current-halo" points="${corners}" aria-hidden="true"/>` : ''}${nodeShape}${picture}${badge}${current ? `<image class="map-piece" href="${MAP_ART}map-piece.webp" x="${(x - rad * 1.55).toFixed(1)}" y="${(y - rad * 1.95).toFixed(1)}" width="${(rad * 1.05).toFixed(1)}" height="${(rad * 1.5).toFixed(1)}" aria-hidden="true"/>` : ''}` + (been && current ? `<g class="been-mark"><circle cx="${(x + rad * 0.62).toFixed(1)}" cy="${(y + rad * 0.58).toFixed(1)}" r="${(rad * 0.34).toFixed(1)}"/>${iconAt('check', x + rad * 0.62, y + rad * 0.58, rad * 0.46)}</g>` : '');
+    const echoes = echoAt.get(`${ri}:${i}`);
+    if (echoes) { // a scroll at the coin's upper left: an earlier choice comes back here
+      const ex = x - rad * 0.7, ey = y - rad * 0.64, er = rad * 0.42;
+      g.insertAdjacentHTML('beforeend', `<g class="echo-badge${echoes.every((e) => e.bad) ? ' bad' : ''}"><circle cx="${ex.toFixed(1)}" cy="${ey.toFixed(1)}" r="${er.toFixed(1)}"/><text x="${ex.toFixed(1)}" y="${(ey + er * 0.36).toFixed(1)}" font-size="${(er * 1.1).toFixed(1)}" text-anchor="middle">📜</text><title>뒷이야기: ${echoes.map((e) => e.title).join(', ')}</title></g>`);
+    }
     if (reachable && !dev) g.setAttribute('filter', 'url(#mglow)');
     // Node names stay in the selected-place panel; keep the map itself icon-only.
     const nodeLabel = veiled ? '랜덤 이벤트' : p.coastAssault ? '상륙 작전' : p.clash ? '공성전' : p.convoy ? '호송' : p.street ? '시가전' : p.stub ? '준비 중' : firstLanding ? (inlandRealm(realmOf(r))?'진입로':'상륙지') : p.type === 'boss' ? REALMS[realmOf(r)].bossTitle : p.goal ? goalName(p.goal)

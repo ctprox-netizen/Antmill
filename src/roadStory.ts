@@ -509,3 +509,19 @@ const MORE_STORIES: Partial<Record<EventId | 'camp', Story>> = {
   } },
 };
 Object.assign(STORIES, MORE_STORIES);
+
+// ---------- 지도에 보이는 뒷이야기: what is still coming, and from which step ----------
+const ECHO_TITLES: Record<string, { title: string; bad?: true }> = {
+  freedCaptive: { title: '풀어준 침략자의 귀환' }, fedRefugees: { title: '피난민의 보답' }, traderMap: { title: '상인의 보물 지도' },
+  robbedTrader: { title: '상인선을 턴 소문', bad: true }, passMerchant: { title: '구해 준 상인의 사례' }, fedDeserters: { title: '패잔병의 합류' },
+  manorDeed: { title: '땅문서 되팔기' }, nomadFriends: { title: '흰매 기수의 합류' }, caravanMap: { title: '우물가의 숨긴 짐' },
+  fedVillage: { title: '어촌의 보답' }, monkBlessing: { title: '수도사의 축복' },
+};
+export interface Pending { id: string; title: string; bad: boolean; due: number; left: number }
+/** The echoes still to come on this chapter's road: due from row `due` (they arrive at the first stop there that is no fight). */
+export function storyPending(a: Army): Pending[] {
+  return (a.storyFlags ?? []).filter((f) => !f.done && ECHOES[f.id] && f.chapter === a.route.chapter).map((f) => {
+    const due = f.row + ECHOES[f.id].after, t = ECHO_TITLES[f.id] ?? { title: '뒷이야기' };
+    return { id: f.id, title: t.title, bad: !!t.bad, due, left: Math.max(0, due - a.route.row) };
+  });
+}
