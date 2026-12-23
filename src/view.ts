@@ -2310,12 +2310,14 @@ diffuseColor *= texture2D(map, wuv);
         break;
       }
       case 'counter': { // 상성: called out, but not every blow of it
-        if (!v || this.pops.length > 12) break;
+        const must = e.word === '저지!'; // 돌격 저지: always told, however busy the fight (the crowd of numbers once hid it)
+        if (!v || (this.pops.length > 12 && !must)) break;
+        if (must && this.pops.length > 12) { const old = this.pops.find((p) => !p.hi); if (old) { old.el.remove(); old.t = 99; } }
         const k = `${e.id}${e.word}`, last = this.called.get(k) ?? -9;
         if (this.clock - last < 3) break;
         this.called.set(k, this.clock);
         const el = document.createElement('div');
-        el.className = 'perk-pop counter-pop';
+        el.className = must ? 'perk-pop counter-pop charge-pop' : 'perk-pop counter-pop'; // 저지: as big as the charge's own call
         el.textContent = e.word;
         this.overlay.append(el);
         this.pops.push({ el, v, t: 0.1 });

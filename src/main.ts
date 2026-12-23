@@ -2491,7 +2491,7 @@ function showStop(p: Place, said = '') {
     const card = el('button', { className: `evb-card event-choice${fight ? ' fight' : ''}`, type: 'button', disabled: !ok, ariaPressed: 'false' },
       el('span', { className: `evb-ic event-choice-mark ev-ic-${markOf(i)}` }),
       el('span', { className: 'evb-body' }, el('b', {}, costHead ? '병사 영입' : head),
-        el('span', { className: 'evb-chips' }, ...chips.map((t) => el('span', { className: `chip ${chipClass(t)}` }, chipText(t)))),
+        el('span', { className: 'evb-chips' }, ...chips.map((t) => rewardChip(chipText(t), chipClass(t)))),
         ...(block ? [el('small', { className: 'evb-block' }, block)] : [])));
     card.addEventListener('click', () => {
       if (go.dataset.done) return;
@@ -2590,6 +2590,37 @@ function hoverTip(from: HTMLElement, body: () => (Node | string)[]) {
   from.addEventListener('mouseleave', () => { $('relic-tip').hidden = true; $('relic-tip').classList.remove('hover-tip'); });
 }
 const tipped = <T extends HTMLElement>(e: T, body: () => (Node | string)[]): T => { hoverTip(e, body); return e; };
+/** 이벤트 그림책 (사건·야영지·행상인·진지): the choice cards always fit beside the picture, never a scroll — measured after
+ *  layout, each card made just low enough (its frame art follows --ch) for the cards and the button under them to fit. */
+function fitEvbCards() {
+  const cards = document.querySelector<HTMLElement>('#village.ev-book .evb-cards');
+  if (!cards) return;
+  cards.style.removeProperty('--ch');
+  const side = cards.closest<HTMLElement>('.evb-side'), first = cards.querySelector<HTMLElement>('.evb-card');
+  if (!side || !first) return;
+  const need = Math.max(0, cards.scrollHeight - cards.clientHeight) + Math.max(0, side.scrollHeight - side.clientHeight);
+  if (need <= 0) return;
+  const cols = Math.max(1, getComputedStyle(cards).gridTemplateColumns.split(' ').filter((x) => x && x !== 'none').length);
+  const rows = Math.ceil(cards.querySelectorAll('.evb-card').length / (getComputedStyle(cards).display === 'grid' ? cols : 1));
+  cards.style.setProperty('--ch', `${Math.max(48, Math.floor(first.offsetHeight - need / rows - 1))}px`);
+}
+{ let queued = false; const fit = () => { if (queued) return; queued = true; requestAnimationFrame(() => { queued = false; fitEvbCards(); }); };
+  new MutationObserver(fit).observe($('village-hire'), { childList: true }); addEventListener('resize', fit); }
+/** A reward chip on a road event or camp card: what a name in 「」 is (기질·유물·장비·병종), on the mouse, as in 편성. */
+function rewardChip(text: string, cls: string) {
+  const chip = el('span', { className: `chip ${cls}` }, text);
+  const tips: (Node | string)[] = [];
+  for (const [, name] of text.matchAll(/「([^」]+)」/g)) {
+    const t = (Object.keys(TRAITS) as TraitId[]).find((id) => TRAITS[id].name === name);
+    if (t) { tips.push(el('b', { className: `trait-tip ${traitClass(t)}` }, `기질 · ${TRAITS[t].name}`), el('p', {}, TRAITS[t].note)); continue; }
+    const r = (Object.keys(RELICS) as RelicId[]).find((id) => RELICS[id].name === name);
+    if (r) { tips.push(el('b', {}, `유물 · ${RELICS[r].name}`), el('p', {}, RELICS[r].note)); continue; }
+    const q = (EQUIPMENT_LIST as EquipmentId[]).find((id) => EQUIPMENT[id].name === name);
+    if (q) { tips.push(el('b', {}, `장비 · ${EQUIPMENT[q].name}`), el('p', {}, EQUIPMENT[q].note)); continue; }
+  }
+  if (tips.length) { chip.classList.add('has-tip'); hoverTip(chip, () => tips); }
+  return chip;
+}
 const fmt = (n: number) => Number.isInteger(n) ? String(n) : n.toFixed(2).replace(/0$/, '');
 /** A kind of soldier, in a few lines: what it is, what it is worth in a fight. */
 /** How a kind stands among the army's own kinds of its tier: each number against the best and the average of them. */
@@ -2709,7 +2740,7 @@ function bookStop(o: { art: string; kicker: string; line: string; text: string; 
     if (c.art) ic.innerHTML = c.art;
     const card = el('button', { className: 'evb-card event-choice', type: 'button', disabled: !!c.block, ariaPressed: 'false' }, ic,
       el('span', { className: 'evb-body' }, el('b', {}, c.title),
-        el('span', { className: 'evb-chips' }, ...(c.block ? [el('span', { className: 'chip lock' }, c.block)] : []), ...c.chips.map((x) => el('span', { className: `chip ${x.c}` }, x.t)))));
+        el('span', { className: 'evb-chips' }, ...(c.block ? [el('span', { className: 'chip lock' }, c.block)] : []), ...c.chips.map((x) => rewardChip(x.t, x.c)))));
     if (c.tip) hoverTip(card, c.tip);
     card.addEventListener('click', () => {
       if (go.dataset.done) return;
@@ -3577,7 +3608,7 @@ function updateUnitPanel() {
         el('div', { className: 'up-head' }, el('b', {}, name), el('small', {}, hero ? `장수 · 공훈 ${army ? armyMerit(army, hero) : ''}` : `${u.side === 'enemy' ? '적 · ' : ''}${st.tier ?? u.tier}티어${u.star ? ' ★' : ''}`)),
         el('div', { className: 'up-hp' }, el('i'), el('span')),
         el('div', { className: 'up-stats' }, ...stats.map(([k, v]) => el('span', {}, el('small', {}, k), el('b', {}, v)))),
-        el('div', { className: 'up-gear' }, gi, el('span', {}, gear ? gear.name : '장비 없음')),
+        el('div', { className: 'up-gear' }, gi, el('span', {}, gear ? gear.name : '장비 없음'), ...(st.ammo !== undefined || st.quiver !== undefined ? [el('em', { className: 'up-ammo' })] : [])), // 탄창: what a thrower or a horse archer has left
         // each its own row, named: what the kind does, what the man is, where he is hurt
         ...([['특성', ways], ['기질', chips], ['부상', hurts]] as [string, Node[]][])
           .map(([k, xs]) => el('div', { className: 'up-row' }, el('small', {}, k), el('div', { className: 'up-chips' }, ...(xs.length ? xs : [el('span', { className: 'up-chip none' }, '없음')])))))); // all three rows always: the panel keeps one height
@@ -3587,6 +3618,13 @@ function updateUnitPanel() {
   (panel.querySelector('.up-hp i') as HTMLElement).style.width = `${frac * 100}%`;
   panel.querySelector('.up-hp span')!.textContent = `${Math.ceil(u.hp)} / ${Math.round(u.maxHp)}`;
   panel.querySelectorAll('.up-stats b')[5].textContent = String(u.kills ?? 0);
+  const ammo = panel.querySelector<HTMLElement>('.up-ammo');
+  if (ammo) {
+    const st = UNITS[u.kind], quiver = st.quiver !== undefined, left = Math.max(0, Math.floor(quiver ? u.arrows ?? 0 : u.ammo ?? 0)), most = quiver ? st.quiver! : Math.max(st.ammo!, left);
+    const text = `${quiver ? '화살' : '투척'} ${left} / ${most}`;
+    if (ammo.textContent !== text) ammo.textContent = text;
+    ammo.classList.toggle('empty', left <= 0);
+  }
 }
 function updateHud() {
   const b = battle;
