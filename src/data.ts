@@ -1662,7 +1662,8 @@ export const CLASH = {
   yardKinds: ['crownShield', 'crownHeavy', 'crownPike', 'crownShield', 'crownMace', 'crownHeavy', 'crownPike', 'crownShield'] as UnitKind[], // in the yard behind the gate
   refill: 6, // on average, seconds between one of the Crown's coming out of the castle to fill an empty post, while a tower stands
   wallCover: 0.5, // arrows at a man on the wall's walk do this share
-  legionWallDrain: 0.4, // a coalition man who gets up on the wall is thrown down: this share of his life a second
+  legionWallDrain: 0.22, // a coalition man up on the wall is worn down (outnumbered, shoved off): this share of his life a second
+  legionClimb: 12, // a coalition blade with no foe near on the ground goes up a ladder after a man on the wall this near (rather than stand idle)
   cartRamSooner: 5, cartCrew: 2, // 2노드 호송: each cart come through brings the rams this much sooner, and mans one ram this much better
   ramEvery: 38, ramFirst: 6, // seconds between the coalition's rams, and before the first
   ramCrew: 4, ramSpeed: 0.75, // its crew, and its pace with all of them at it (world units a second)

@@ -315,7 +315,20 @@ export class View {
 
   private glideTo: THREE.Vector3 | null = null;
   /** Bring the camera smoothly over a spot on the field (a squad called up twice). A drag takes over at once. */
-  lookAt(x: number, z: number) { this.glideTo = new THREE.Vector3(x, 0, z).clampLength(0, this.walled() ? this.groundEdge() : 14); }
+  lookAt(x: number, z: number) { this.glideTo = this.walled() ? new THREE.Vector3(x, 0, z).clampLength(0, this.groundEdge()) : this.inField(new THREE.Vector3(x, 0, z)); }
+  /** How far the camera's centre may go: over any tile of the island, to its very edge (not a fixed 14 from the middle, which kept a fight at the misty rim off centre when zoomed in). */
+  private fieldBox: { x0: number; x1: number; z0: number; z1: number } | null = null;
+  private inField(v: THREE.Vector3) {
+    if (!this.fieldBox && this.b) {
+      let x0 = Infinity, x1 = -Infinity, z0 = Infinity, z1 = -Infinity;
+      for (const t of this.b.island.tiles.values()) { const w = toWorld(t); x0 = Math.min(x0, w.x); x1 = Math.max(x1, w.x); z0 = Math.min(z0, w.z); z1 = Math.max(z1, w.z); }
+      if (x0 < x1) this.fieldBox = { x0: x0 - 1, x1: x1 + 1, z0: z0 - 1, z1: z1 + 1 };
+    }
+    const f = this.fieldBox;
+    if (!f) return v.clampLength(0, 14);
+    v.x = THREE.MathUtils.clamp(v.x, Math.min(f.x0, -14), Math.max(f.x1, 14)); v.z = THREE.MathUtils.clamp(v.z, Math.min(f.z0, -14), Math.max(f.z1, 14));
+    return v;
+  }
   /** Move the camera focus by a screen drag in pixels. */
   pan(dx: number, dy: number) {
     const perPx = (this.camera.right - this.camera.left) / this.camera.zoom / this.canvas.clientWidth;
@@ -323,11 +336,11 @@ export class View {
     const fwd = new THREE.Vector3(-Math.sin(this.yaw), 0, -Math.cos(this.yaw));
     this.glideTo = null;
     this.focus.addScaledVector(right, -dx * perPx).addScaledVector(fwd, (dy * perPx) / Math.sin(0.6));
-    if (this.walled()) this.keepOnGround(); else this.focus.clampLength(0, 14);
+    if (this.walled()) this.keepOnGround(); else this.inField(this.focus);
   }
 
   show(b: Battle) {
-    this.b = b;
+    this.b = b; this.fieldBox = null;
     this.warmed = false;
     // 4장's fields run from the bottom left of the screen to the top right: the landing north from the beach, the ridge along its line
     if (b.island.coastAssault) this.yaw = this.yawTarget = Math.PI / 4;
@@ -1722,6 +1735,7 @@ diffuseColor *= texture2D(map, wuv);
   private cueEdge: HTMLElement | null = null;
   private cueBar: { el: HTMLElement; fill: HTMLElement; text: HTMLElement; shown: string } | null = null;
   private cueClock = 0;
+  private cueMeasure = 0;
   private waveCue(b: Battle, r: DOMRect, gi: number, real: number) {
     this.cueClock += real;
     const on = gi >= 0;
@@ -1771,7 +1785,13 @@ diffuseColor *= texture2D(map, wuv);
       if (now !== this.cueBar.shown) { this.cueBar.shown = now; this.cueBar.text.textContent = now; }
       this.cueBar.fill.style.width = `${(1 - k) * 100}%`;
       this.cueBar.el.classList.toggle('soon', soon);
-      // always just under the battle's banner and the boss's bar, however the screen lays those out
+      // the island's ribbon is announcing itself (the first seconds): the bar waits, never on top of it
+      const isle = document.getElementById('isle');
+      const announcing = !!isle && isle.classList.contains('announce') && !isle.classList.contains('keep') && isle.getAnimations().some((x) => x.playState === 'running');
+      this.cueBar.el.style.visibility = announcing ? 'hidden' : '';
+      // always just under the battle's banner and the boss's bar, however the screen lays those out (measured a few times a second, not every frame)
+      if ((this.cueMeasure -= real) > 0 && !announcing) return;
+      this.cueMeasure = 0.25;
       let low = 0;
       for (const id of ['isle', 'boss-bar', 'battle-headline']) {
         const e = document.getElementById(id);
@@ -2991,8 +3011,9 @@ function siegeField(island: Island, dir: { x: number; z: number }, seed: number)
       for (const side of [-0.28, 0.28]) { const rail = new THREE.Mesh(new THREE.BoxGeometry(0.07, 0.07, 2.2 + rand()), wood); rail.position.x = side; g.add(rail); }
       for (let i = 0; i < 5; i++) { const rung = new THREE.Mesh(new THREE.BoxGeometry(0.6, 0.05, 0.05), wood); rung.position.z = -0.9 + i * 0.42; g.add(rung); }
       g.rotation.z = (rand() - 0.5) * 0.3; const q = jit(p); add(g, q.x, q.z, 0.05);
-    } else if (k < 0.26) { // a round shield lying where it fell
-      const sh = new THREE.Mesh(new THREE.CylinderGeometry(0.32, 0.32, 0.05, 10), rand() < 0.5 ? cloth : red); sh.rotation.x = (rand() - 0.5) * 0.4; const q = jit(p); add(sh, q.x, q.z, 0.04);
+    } else if (d < 12 && k < 0.24) { // a round shield lying where it fell, near the wall: weathered wood with an iron boss, half in the mud (not a bright disc on the grass)
+      const g = new THREE.Group(), face = new THREE.Mesh(new THREE.CylinderGeometry(0.3, 0.3, 0.05, 10), rand() < 0.5 ? wood : dark), boss = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.1, 0.06, 8), iron);
+      boss.position.y = 0.04; g.add(face, boss); g.rotation.set((rand() - 0.5) * 0.5, rand() * Math.PI, (rand() - 0.5) * 0.5); const q = jit(p); add(g, q.x, q.z, 0.02);
     } else if (d > 10 && k < 0.29) { // a wrecked cart: a box on its side, a wheel off
       const g = new THREE.Group(); const box = new THREE.Mesh(new THREE.BoxGeometry(1.1, 0.5, 0.7), wood); box.position.y = 0.25; box.rotation.z = 0.5; g.add(box);
       const wheel = new THREE.Mesh(new THREE.CylinderGeometry(0.34, 0.34, 0.08, 10), dark); wheel.position.set(0.9, 0.04, 0.3); g.add(wheel);

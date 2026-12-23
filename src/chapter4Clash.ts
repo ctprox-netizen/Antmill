@@ -3,7 +3,7 @@ import { routePeoples } from './route.ts';
 // short of the castle, stands a stone curtain wall with its gate on the road and a tower at either hand; the Black Crown holds it,
 // shooters along the wall's walk, a garrison in each tower and a yard full of shields behind the gate. The coalition keeps coming
 // up out of its camp and the mist, throws itself at the wall and dies there, and every so often drags a ram up the road to the
-// gate. The wall never falls to them alone: the army climbs the towers' ladders and takes them (every man of a tower and its
+// gate; a blade with no one to fight below goes up a ladder after the wall's men, worn down up there. The wall never falls to them alone: the army climbs the towers' ladders and takes them (every man of a tower and its
 // stretch of wall down: no more shots from there), and gets a ram to the gate alive. Through the gate, the commander rides out;
 // with him down, the army takes the banner before the castle gate.
 import { addUnitAt, hurt, order, startBattle, step, tileAt, type Battle, type Unit } from './battle.ts';
@@ -381,13 +381,13 @@ function legionStep(c: ClashBattle, dt: number) {
   const all = b.units.filter((o) => o.side === 'enemy' && living(o) && o.rising <= 0 && !(gateMen.has(o) && !st.out));
   const foes = all.filter((o) => !o.tile.rampart);
   for (const u of men) {
-    // a shooter at the wall's foot looses at the men on it (a blade can only wait for the gate)
-    const shot = UNITS[u.kind].ranged ? (UNITS[u.kind].range ?? 6) : 0;
-    if (u.target && living(u.target) && dist(u, u.target) <= CLASH.sight * 1.3 && (!u.target.tile.rampart || dist(u, u.target) <= shot)) continue;
+    // a shooter at the wall's foot looses at the men on it; a blade with no one near on the ground goes up a ladder after them
+    const shot = UNITS[u.kind].ranged ? (UNITS[u.kind].range ?? 6) : 0, climb = shot ? 0 : CLASH.legionClimb;
+    if (u.target && living(u.target) && dist(u, u.target) <= CLASH.sight * 1.3 && (!u.target.tile.rampart || dist(u, u.target) <= Math.max(shot, climb))) continue;
     u.target = null;
     let n: Unit | null = null;
     for (const o of foes) if (dist(u, o) <= BATTLE.aggro && (!n || dist(u, o) < dist(u, n))) n = o;
-    if (!n && shot) for (const o of all) if (o.tile.rampart && dist(u, o) <= shot && (!n || dist(u, o) < dist(u, n))) n = o;
+    if (!n) for (const o of all) if (o.tile.rampart && dist(u, o) <= Math.max(shot, climb) && (!n || dist(u, o) < dist(u, n))) n = o;
     if (n) { u.target = n; u.march = u.amove = false; }
   }
   if (b.t < c.think) return;

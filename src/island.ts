@@ -688,23 +688,31 @@ export function steps(island: Island, t: Tile): Tile[] {
 /** Shortest walk from a to the nearest tile that satisfies goal (breadth-first; islands are small). */
 export function walk(island: Island, from: Tile, goal: (t: Tile) => boolean, blocked?: (t: Tile) => boolean): Tile[] | null {
   if (goal(from)) return [];
-  const prev = new Map<string, Tile | null>([[key(from), null]]);
+  const prev = new Map<Tile, Tile | null>([[from, null]]);
   const queue = [from];
-  while (queue.length) {
-    const t = queue.shift()!;
-    for (const n of steps(island, t)) {
-      const k = key(n);
-      if (prev.has(k)) continue;
-      prev.set(k, t);
+  for (let qi = 0; qi < queue.length; qi++) { // an index, not shift(): a big field's search stays linear
+    const t = queue[qi];
+    for (const n of near(island, t)) {
+      if (prev.has(n) || !linked(t, n)) continue;
+      prev.set(n, t);
       if (goal(n)) {
         const path = [n];
-        for (let p = t; p !== from; p = prev.get(key(p))!) path.unshift(p);
+        for (let p = t; p !== from; p = prev.get(p)!) path.unshift(p);
         return path;
       }
       if (!blocked?.(n)) queue.push(n);
     }
   }
   return null;
+}
+/** The tiles beside a tile, looked up once per field (walls and gates change whether they link, so that is asked each time). */
+const NEAR = new WeakMap<Map<string, Tile>, { size: number; of: WeakMap<Tile, Tile[]> }>();
+function near(island: Island, t: Tile): Tile[] {
+  let c = NEAR.get(island.tiles);
+  if (!c || c.size !== island.tiles.size) NEAR.set(island.tiles, c = { size: island.tiles.size, of: new WeakMap() });
+  let out = c.of.get(t);
+  if (!out) { out = []; for (const n of neighbours(t)) { const o = island.tiles.get(key(n)); if (o) out.push(o); } c.of.set(t, out); }
+  return out;
 }
 
 /** Ground height at a tile's centre, for drawing (ramps sit halfway up). */
