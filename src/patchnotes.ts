@@ -2,6 +2,11 @@
 export interface PatchNote { v: string; d: string; items: string[] } // d: the day it shipped (KST, YYYY-MM-DD): the notes are tabbed by day
 
 export const PATCH_NOTES: PatchNote[] = [
+  { v: '0.217.3', d: '2026-12-23', items: [
+    '설정을 조작·게임·그래픽·소리·기타 탭으로 분류.',
+    '튜토리얼 안내창이 편성 화면을 가리던 문제 수정.',
+    '전용 장비·유물 칩 표기 통일(괄호 제거), 칩 글자 쏠림 수정.',
+  ] },
   { v: '0.217.2', d: '2026-12-23', items: [
     '튜토리얼 개편: 훈련 지도에서 부대 편성 → 마을 → 이벤트 → 야영지 → 승급·최종 편성 후 전투까지 5단계로 안내.',
     '튜토리얼 단계마다 눌러야 할 버튼 강조 추가, 이벤트·야영지는 선택 후에만 진행으로 변경.',

@@ -615,6 +615,14 @@ $<HTMLFormElement>('developer-pin-form').onsubmit = e => {
   developerUnlocked = true; renderDeveloperSetting(); updateTitleCampaignButtons();
 };
 $('settings-btn').onclick = openSettings;
+// 설정 탭: 조작 · 게임 · 그래픽 · 소리 · 기타; the last one picked is kept for next time
+{
+  const tabs = [...document.querySelectorAll<HTMLButtonElement>('#settings-tabs [data-tab]')];
+  const pick = (t: string) => { $('settings').dataset.tab = t; for (const b of tabs) b.setAttribute('aria-selected', String(b.dataset.tab === t)); try { localStorage.setItem('isles.settingsTab', t); } catch { /* private mode */ } };
+  for (const b of tabs) b.onclick = () => { pick(b.dataset.tab!); };
+  let first = 'control'; try { first = localStorage.getItem('isles.settingsTab') ?? first; } catch { /* private mode */ }
+  pick(tabs.some((b) => b.dataset.tab === first) ? first : 'control');
+}
 $('map-settings').onclick = openSettings;
 $('battle-settings').onclick = () => { $<HTMLInputElement>('mute-all').checked = sfx.muted; openSettings(); };
 $('map-home').onclick = () => showTitle(); // the run is saved: 이어하기 brings it back
@@ -931,7 +939,7 @@ const equipEffects = (s: EquipmentStats) => [
 const atVillage = () => army.route.rows[army.route.row]?.[army.route.col]?.type === 'village';
 /** A piece's lines: who it is made for first, then what it does. */
 /** 도감: who a relic is for, by the ability it works through (melee/ranged/forest are left to the note) */
-const RELIC_FIT_TAG: Partial<Record<NonNullable<RelicFit>, string>> = { shield: '「방패」 병사용', spear: '「돌격 저지」 병사용', xbow: '「쇠뇌」 병사용', mounted: '「기마」 병사용', charge: '「돌격」 병사용', thrown: '「투척」 병사용', hero: '장수용' };
+const RELIC_FIT_TAG: Partial<Record<NonNullable<RelicFit>, string>> = { shield: '방패 병사용', spear: '돌격 저지 병사용', xbow: '쇠뇌 병사용', mounted: '기마 병사용', charge: '돌격 병사용', thrown: '투척 병사용', hero: '장수용' };
 const gearLines = (id: EquipmentId) => { const f = gearFit(id); return [...(f ? [`${EQUIPMENT_FIT_NAME[f]} 전용`] : []), ...equipEffects(EQUIPMENT[id].stats)]; };
 let codexTab: 'units' | 'foes' | 'heroes' | 'relics' | 'equipment' | 'skills' | 'traits' = 'units';
 let crownCodex = false;
@@ -4303,6 +4311,8 @@ function practiceHint(message: string, focus?: string) {
   $('practice-step').textContent = split < 0 ? '원정 훈련' : `원정 훈련 ${message.slice(0, split)}`;
   $('practice-text').textContent = split < 0 ? message : message.slice(split + 3);
   $('practice-guide').hidden = false;
+  // the roster moves down under the guide instead of being covered by it (measured once the guide has its words)
+  requestAnimationFrame(() => document.body.style.setProperty('--tut-guide-b', `${Math.ceil($('practice-guide').getBoundingClientRect().bottom)}px`));
 }
 function practiceMap() {
   const hint = { village: '2/5 · 원정 지도: 길을 따라 마을·이벤트·야영지·전투를 지나 나아갑니다. 빛나는 마을을 눌러 들어가세요.',
