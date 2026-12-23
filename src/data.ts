@@ -652,6 +652,25 @@ export const BOSS_TIP: Partial<Record<string, string>> = {
   phase2: '칸이 직접 돌격! 창병으로 받아치기',
   rest: '칸이 말을 세움! 몇 초간 도망치지 않으니 지금 붙기',
 };
+/** 보스 기술 안내: the one short line told every time the move comes (the full words stand in the codex). */
+export const BOSS_TIP_SHORT: Partial<Record<string, string>> = {
+  spinUp: '붉은 원 밖으로',
+  frenzy: '물러나 사격',
+  rear: '붉은 길 비키기, 창병으로 저지',
+  dust: '사수는 흙먼지 밖으로',
+  execPick: '노란 원의 병사 빼기',
+  volleyMark: '붉은 원 밖으로',
+  square: '측면·뒤 공략',
+  hookAim: '붉은 원 밖으로',
+  swords: '대검 근위 등장',
+  lanes: '붉은 띠 비키기, 창병 전열로 받기',
+  duel: '금색 원의 장수 빼기',
+  feign: '쫓지 말기',
+  ambush: '매복 기병 출현',
+  lassoAim: '붉은 원 밖으로',
+  phase2: '창병으로 받아치기',
+  rest: '지금 몰아치기',
+};
 /** What the 2장 bosses' moves are called, for the toasts and the codex. */
 export const BOSS_MOVES: Partial<Record<UnitKind, { cry: string; rush: string; throw: string; wall: string; wallTip: string; crew: string }>> = {
   jarl: { cry: '함성', rush: '방패 돌진', throw: '도끼 투척', wall: '방패벽 호령', wallTip: '화살이 잘 안 통함, 근접으로 밀어붙이기', crew: '정예 침략자' },

@@ -8,7 +8,7 @@ import { streetFor, streetHost, startStreetBattle, stepStreetBattle, laneProgres
 import { convoyFor, convoyHost, convoyCarts, convoyProgress, startConvoyBattle, stepConvoyBattle } from './chapter4Convoy.ts';
 import { clashFor, clashHost, startClashBattle, stepClashBattle, armyAlong, legionPeople, COMMANDER_NAME } from './chapter4Clash.ts';
 import { PATCH_NOTES } from './patchnotes';
-import { CONVOY, CLASH, STREET, rewardMul, RELIC_TIER_NAME, bossRelics, PERK_FX, RUN_PERKS, RUN_PERK_LIST, PRISONER, type RunPerk, codexOriginOrder, codexRealmOrder, realmsForChapter, inlandRealm, BOSS_MOVES, BOSS_TIP, BOSS_OWN, isHouse, houseOf, bossKit, FOE_KIT, FOE_TREES, foePower, treeKind, foeRealm as kindRealm, type Realm, GENERAL, JARL, HERO_LOOKS, BATTLE, COUNTERS, SHORT, type GoalKind, type EliteKind, type BattleMode, CAMP, CAMPAIGN, HUTS, ELITES, EVENTS, FORMATIONS, FORMATION_LIST, FORMATION_KEYS, GOALS, GOAL, MODES, REP, type Formation, type Origin, FIELDS, FIELD_LIST, musterFor, foeTiers, lineup, HERO_LEVEL, FOES, ORIGINS, PEOPLES, capsAt, growthStep, PERKS, PERK_LEVELS, HERO_PERKS, PROMOTIONS, REALMS, RELICS, RELIC_DROP, RELIC_LIST, ROUTE, UNITS, MASTERY, finalKind, promoteCost, type Field, type Perk, type RelicId, type UnitKind } from './data.ts';
+import { CONVOY, CLASH, STREET, rewardMul, RELIC_TIER_NAME, bossRelics, PERK_FX, RUN_PERKS, RUN_PERK_LIST, PRISONER, type RunPerk, codexOriginOrder, codexRealmOrder, realmsForChapter, inlandRealm, BOSS_MOVES, BOSS_TIP, BOSS_TIP_SHORT, BOSS_OWN, isHouse, houseOf, bossKit, FOE_KIT, FOE_TREES, foePower, treeKind, foeRealm as kindRealm, type Realm, GENERAL, JARL, HERO_LOOKS, BATTLE, COUNTERS, SHORT, type GoalKind, type EliteKind, type BattleMode, CAMP, CAMPAIGN, HUTS, ELITES, EVENTS, FORMATIONS, FORMATION_LIST, FORMATION_KEYS, GOALS, GOAL, MODES, REP, type Formation, type Origin, FIELDS, FIELD_LIST, musterFor, foeTiers, lineup, HERO_LEVEL, FOES, ORIGINS, PEOPLES, capsAt, growthStep, PERKS, PERK_LEVELS, HERO_PERKS, PROMOTIONS, REALMS, RELICS, RELIC_DROP, RELIC_LIST, ROUTE, UNITS, MASTERY, finalKind, promoteCost, type Field, type Perk, type RelicId, type UnitKind } from './data.ts';
 import { makeContinentalBattlefield, makeIsland, northGround, type Island } from './island.ts';
 import {
   HERO_POOL, campaignWon, canHire, heroPower, heroesLeft, hire, joinHero, armyMerit, meritOf, heroOffer, hireHero, heroCapOf, heroCostOf, newArmy, nextChapter, promote, promotions, nextXp, randomBand, soldierLabel,
@@ -5137,16 +5137,16 @@ function frame(now: number) {
       }
       if (e.type === 'boss') {
         const bm = BOSS_MOVES[battle.units.find((u) => u.id === e.id)?.kind ?? 'general'], who = REALMS[battle.realm].bossTitle;
-        if (e.move === 'charge' && !chargeTold) { chargeTold = true; toast(bm ? `${who} ${bm.rush}! 창병으로 저지` : '장군 돌격! 창병으로 저지'); }
+        if (e.move === 'charge') { chargeTold = true; toast(bm ? `${who} ${bm.rush}: 창병으로 저지` : '장군 돌격: 창병으로 저지'); }
         if (e.move === 'stopped') toast('돌격 저지');
         if (e.move === 'rage') toast('장군 광폭: 빠르지만 무방비');
         if (e.move === 'horn') toast(inlandRealm(battle.realm) ? '육상 증원 출현' : '친위대 출현');
         if (e.move === 'cry') toast(`${who} ${bm?.cry ?? '함성'}: 주변 ${REALMS[battle.realm].foe} 분발`);
         if (e.move === 'ships') toast('증원 선단 상륙');
-        if (e.move === 'throw' && !throwTold) { throwTold = true; toast(`${who} ${bm?.throw ?? '투척'}! 붉은 원에서 벗어나기`); }
+        if (e.move === 'throw') { throwTold = true; toast(`${who} ${bm?.throw ?? '투척'}: 붉은 원 밖으로`); }
         if (e.move === 'shieldwall') toast(`${who} ${bm?.wall ?? '강철 방패벽'}: ${bm?.wallTip ?? ''}`);
-        const tip = BOSS_TIP[e.move];
-        if (tip && !bossTold.has(e.move)) { bossTold.add(e.move); toast(`${who}: ${tip}`); }
+        const tip = BOSS_TIP_SHORT[e.move], full = BOSS_TIP[e.move] ?? '', name = full.includes('!') ? full.split('!')[0] : '';
+        if (tip) { bossTold.add(e.move); toast(name ? `${name}: ${tip}` : tip); } // 매번 짧게: the move's name and what to do, every time it comes
       }
     }
     if ((hudTick -= real) <= 0) { updateHud(); hudTick = 0.1; }
