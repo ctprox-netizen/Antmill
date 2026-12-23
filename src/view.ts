@@ -4,6 +4,7 @@ import { GLTFLoader, type GLTF } from 'three/addons/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 import { type WoundId, BATTLE, CLASH, STREET, DIRECT_FIRE, CROSSBOW_SHOTS, GENERAL, bossKit, BOSS_SAY, BOSS_OWN, BOSS_EPITHET, GOAL, MODE, PERKS, RAID, REALMS, UNITS, type Realm, type UnitKind } from './data.ts';
 import { Figure, setUnitModel } from './figure.ts';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { Flora, swaying } from './flora.ts';
 import { buildDecor, piece } from './decor.ts';
 import { DIRS, TILE, fromWorld, key, ring, toWorld } from './hex.ts';
@@ -263,8 +264,18 @@ export class View {
     this.camera.zoom = 1;
   }
 
+  /** 그림자: on 고품질 every part of a soldier casts one; otherwise only its biggest part (body), since each small part
+   *  (an arm, a bowstring, a spearhead) is one more draw in the shadow pass for a shadow too small to see. */
+  private fullUnitShadows = true;
+  private shadeUnit(v: UnitView) {
+    let big: THREE.Mesh | null = null, most = -1;
+    const parts: THREE.Mesh[] = [];
+    v.root.traverse((o) => { const m = o as THREE.Mesh; if (!m.isMesh || o === v.ring) return; if (m.userData.shade === undefined) m.userData.shade = m.castShadow; if (!m.userData.shade) return; parts.push(m); const n = m.geometry.attributes.position?.count ?? 0; if (n > most) { most = n; big = m; } });
+    for (const m of parts) m.castShadow = this.fullUnitShadows || m === big;
+  }
   /** Only explicit graphics settings change the render buffer or shadows; the tactical grid never changes. */
-  setQuality(pixelCap: number, shadowSize: number) {
+  setQuality(pixelCap: number, shadowSize: number, fullShadows = pixelCap >= 2) {
+    if (fullShadows !== this.fullUnitShadows) { this.fullUnitShadows = fullShadows; for (const v of this.units.values()) this.shadeUnit(v); }
     const ratio = Math.min(devicePixelRatio, pixelCap);
     if (this.renderer.getPixelRatio() !== ratio) {
       this.renderer.setPixelRatio(ratio); this.resize();
@@ -717,15 +728,15 @@ export class View {
           }
         }
       }
-      if (b.clash) this.world.add(castleGate(b.island, b.clash.gate, b.clash.facing)); // 능선 대회전: the capital's gate at the ridge's top
-      if (b.clash) this.world.add(siegeField(b.island, b.clash.dir ?? { x: 1, z: 0 }, Math.round(Math.abs(b.clash.gate.x * 131 + b.clash.gate.z * 71)) + 7)); // the field before the wall: a fight already some days on
+      if (b.clash) this.world.add(bakeStatic(castleGate(b.island, b.clash.gate, b.clash.facing))); // 능선 대회전: the capital's gate at the ridge's top
+      if (b.clash) this.world.add(bakeStatic(siegeField(b.island, b.clash.dir ?? { x: 1, z: 0 }, Math.round(Math.abs(b.clash.gate.x * 131 + b.clash.gate.z * 71)) + 7))); // the field before the wall: a fight already some days on
       if (b.clash) { const w = siegeWorks(b.island, b.clash.dir ?? { x: 1, z: 0 }); this.world.add(w.group); this.siege = { doors: w.doors, rubble: w.rubble, gate: w.gate }; this.rams.clear(); } // 공성: the curtain wall, its towers, gate and ladders
       if (b.island.street && b.island.gate && b.island.axis) { // 시가전: the town's houses (and the prison), the barricades across it, the palace gate at the end
         const ax = b.island.axis;
         this.world.add(castleGate(b.island, b.island.gate, Math.atan2(-ax.x, -ax.z)));
         const w = siegeWorks(b.island, ax, true); this.world.add(w.group); this.siege = { doors: [], rubble: w.rubble, gate: null };
         this.barricades = barricadeWorks(b.island); for (const g of this.barricades) if (g) this.world.add(g);
-        this.world.add(townHouses(b.island));
+        this.world.add(bakeStatic(townHouses(b.island)));
       } else this.barricades = [];
       this.campBanners = (b.clash?.outposts ?? []).map((o) => { const g = banner(b.island, o, b.realm); g.scale.setScalar(TILE * 1.3); g.visible = !o.taken; this.world.add(g); return g; }); // and the Crown's small camps short of it
       if (!b.island.coastAssault) return; // no ships, sea or water reflection on inland battlefields
@@ -855,6 +866,7 @@ diffuseColor *= texture2D(map, wuv);
     root.add(ring);
     this.scene.add(root);
     const v: UnitView = { unit: u, sx: u.x, sz: u.z, root, fig, ring, last: new THREE.Vector3(u.x, 0, u.z), gone: 0, y: groundAt(this.b!.island, u.x, u.z), speed: 0, running: false };
+    this.shadeUnit(v);
     root.position.set(u.x, v.y, u.z); root.rotation.y = u.facing; // already turned the way it faces: no swing round as it is first drawn
     if (u.landAt !== undefined) root.visible = u.rising <= (u.wade ?? RAID.wade); // 상륙: still aboard its boat
     else if (u.rising > 0 && u.entryAt === undefined && !u.walkIn) { if (this.b!.realm !== 'dead' && u.side === 'enemy') fig.wade(); else fig.climb(); }
@@ -3057,6 +3069,45 @@ function siegeField(island: Island, dir: { x: number; z: number }, seed: number)
   }
   return group;
 }
+/** Scenery that never moves, drawn as one mesh per material (and shadow setting) rather than one per stake, shield and
+ *  stone: hundreds of draws become a few. `keep`: the parts that do move or change (gate doors, rubble), left as they are. */
+export function bakeStatic<T extends THREE.Object3D>(group: T, keep: Iterable<THREE.Object3D> = []): T {
+  const held = new Set(keep);
+  group.updateMatrixWorld(true);
+  const inv = group.matrixWorld.clone().invert();
+  const buckets = new Map<string, THREE.Mesh[]>();
+  const visit = (o: THREE.Object3D) => {
+    if (held.has(o) || !o.visible) return;
+    const m = o as THREE.Mesh;
+    if (m.isMesh && !(m as THREE.InstancedMesh).isInstancedMesh && !(m as THREE.SkinnedMesh).isSkinnedMesh && !Array.isArray(m.material) && !m.morphTargetInfluences && !m.geometry.morphAttributes?.position) {
+      const k = `${m.material.uuid}|${m.castShadow ? 1 : 0}${m.receiveShadow ? 1 : 0}|${m.renderOrder}`;
+      (buckets.get(k) ?? buckets.set(k, []).get(k)!).push(m);
+    }
+    for (const c of o.children) visit(c);
+  };
+  for (const c of group.children) visit(c);
+  for (const list of buckets.values()) {
+    if (list.length < 2) continue;
+    const mat = list[0].material as THREE.Material & { map?: unknown; vertexColors?: boolean };
+    const names = ['position', 'normal', ...(mat.map ? ['uv'] : []), ...(mat.vertexColors ? ['color'] : [])];
+    const geos = list.map((m) => {
+      let g = m.geometry.index ? m.geometry.toNonIndexed() : m.geometry.clone();
+      if (!g.attributes.normal) g.computeVertexNormals();
+      for (const n of Object.keys(g.attributes)) if (!names.includes(n)) g.deleteAttribute(n);
+      g.clearGroups();
+      return g.applyMatrix4(new THREE.Matrix4().multiplyMatrices(inv, m.matrixWorld));
+    });
+    const merged = geos.every((g) => names.every((n) => g.attributes[n])) ? mergeGeometries(geos) : null;
+    for (const g of geos) g.dispose();
+    if (!merged) continue;
+    const one = new THREE.Mesh(merged, mat);
+    one.castShadow = list[0].castShadow; one.receiveShadow = list[0].receiveShadow; one.renderOrder = list[0].renderOrder;
+    for (const m of list) m.removeFromParent();
+    group.add(one);
+  }
+  return group;
+}
+
 function siegeWorks(island: Island, dir: { x: number; z: number }, town = false) {
   const group = new THREE.Group(); group.userData.noMirror = true;
   const stone = new THREE.MeshLambertMaterial({ color: town ? '#b9a78a' : '#7f7a70' }), tower = new THREE.MeshLambertMaterial({ color: town ? '#5f5a55' : '#958f83' }), wood = new THREE.MeshLambertMaterial({ color: '#5b3e27' }), iron = new THREE.MeshLambertMaterial({ color: '#2b2a29' });
@@ -3133,6 +3184,7 @@ function siegeWorks(island: Island, dir: { x: number; z: number }, town = false)
     for (let k = 0; k < 6; k++) { const r = new THREE.Mesh(new THREE.BoxGeometry(0.6, 0.06, 0.06), wood); r.position.y = -len / 2 + (k + 0.5) * len / 6; g.add(r); }
     group.add(g);
   }
+  bakeStatic(group, [...doors, rubble]);
   return { group, doors, rubble, gate };
 }
 

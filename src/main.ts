@@ -479,13 +479,13 @@ for (const b of $('glow-pick').querySelectorAll<HTMLElement>('button')) b.onclic
 type GraphicsQuality = 'auto' | 'low' | 'standard' | 'high';
 const qualityValues: GraphicsQuality[] = ['auto', 'low', 'standard', 'high'];
 const savedQuality = localStorage.getItem('isles-quality') as GraphicsQuality;
-let quality: GraphicsQuality = qualityValues.includes(savedQuality) ? savedQuality : 'high';
+let quality: GraphicsQuality = qualityValues.includes(savedQuality) ? savedQuality : matchMedia('(pointer: coarse)').matches ? 'auto' : 'high'; // a phone never picked: 자동 (resolution follows the frame rate)
 let autoCap = Math.min(devicePixelRatio, 2), autoChangedAt = 0;
 const perfEnabled = $<HTMLInputElement>('perf-enabled');
 perfEnabled.checked = localStorage.getItem('isles-perf') === '1';
 const qualityPick = () => {
   for (const b of $('quality-pick').querySelectorAll<HTMLElement>('button')) b.setAttribute('aria-checked', String(b.dataset.quality === quality));
-  view.setQuality(quality === 'low' ? 1 : quality === 'standard' ? 1.5 : quality === 'auto' ? autoCap : 2, quality === 'low' ? 1024 : 2048);
+  view.setQuality(quality === 'low' ? 1 : quality === 'standard' ? 1.5 : quality === 'auto' ? autoCap : 2, quality === 'low' || (quality === 'auto' && matchMedia('(pointer: coarse)').matches) ? 1024 : 2048, quality === 'high'); // 그림자: every part of a soldier only on 고품질
 };
 for (const b of $('quality-pick').querySelectorAll<HTMLElement>('button')) b.onclick = () => {
   quality = b.dataset.quality as GraphicsQuality; autoCap = Math.min(devicePixelRatio, 2); autoChangedAt = performance.now();
