@@ -376,7 +376,7 @@ export function startBattle(island: Island, army: Army, seed: number, boss = fal
   const { waves, tiers } = host ? structuredClone(host) : hostFor(island.field, hostStage(army.route), seed, boss, elite, goal, realmOf(army.route), growthStep(army.route.chapter, army.route.row), mode, army.route);
   const mixRand = rng(seed * 31 + 11); // the huts and a goal's own setup
   const b: Battle = {
-    island, n, realm: realmOf(army.route), foeMight: (army.route.chapter > 1 ? FOES.laterMight : 1) * pressAt(army.route.chapter, army.route.row) * stageMight(hostStage(army.route)) * (FOES.realmMight[realmOf(army.route)] ?? 1), boss, elite: !!elite, captain: kind ? waves[waves.length - 1].length - 1 : -1, waves, tiers, wave: 0, nextWave: BATTLE.firstWave, t: 0, units: [], phase: 'fight', fog: new Set(), fogUntil: Infinity,
+    island, n, realm: realmOf(army.route), foeMight: (army.route.chapter > 1 ? FOES.laterMight : 1) * (boss ? 1 : pressAt(army.route.chapter, army.route.row)) * stageMight(hostStage(army.route)) * (FOES.realmMight[realmOf(army.route)] ?? 1), boss, elite: !!elite, captain: kind ? waves[waves.length - 1].length - 1 : -1, waves, tiers, wave: 0, nextWave: BATTLE.firstWave, t: 0, units: [], phase: 'fight', fog: new Set(), fogUntil: Infinity,
     events: [], won: null, rand: rng(seed), nextId: 1, relics: new Set(army.relics ?? []), fury: 0, drumUntil: 0,
   };
   // the army starts together at its camp: the heroes and the soldiers mustered (대기 stays behind); the hurt at CAMPAIGN.injury
