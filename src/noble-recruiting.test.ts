@@ -50,7 +50,7 @@ function run(seed:number) {
  return null;
 }
 test('a legal seeded route can fund a full noble-only chapter-three muster using normal rewards', () => {
- const result=run(12);
+ const result=run(60); // a seed whose road holds enough villages (the step before the general is a camp now)
  assert.ok(result);
  assert.equal(result.muster,14);
  assert.ok(result.allNoble);

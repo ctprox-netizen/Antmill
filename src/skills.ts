@@ -2,7 +2,7 @@
 import { BATTLE, FOE_KIT, RAID, TACTICS, UNITS, type UnitKind } from './data.ts';
 
 export type SkillKey = 'shield' | 'guard' | 'pierce' | 'trueAim' | 'shieldBreak' | 'cleave' | 'charge' | 'antiCharge' | 'mounted'
-  | 'flank' | 'stunHit' | 'rage' | 'volley' | 'throw' | 'quiver' | 'closeIn'
+  | 'xbow' | 'flank' | 'stunHit' | 'rage' | 'volley' | 'throw' | 'quiver' | 'closeIn'
   | 'skirt' | 'kite' | 'pikeRank' | 'wall' | 'drill' | 'herald' | 'recharge' | 'flees' | 'taunt' | 'highSaddle' | 'bigWall' | 'escort' | 'shieldWall' | 'rally' | 'lasso' | 'hounds' | 'raise';
 
 const pct = (v: number) => `${Math.round(v * 100)}%`;
@@ -18,6 +18,7 @@ export const SKILL_INFO: Record<SkillKey, { name: string; about: string }> = {
   cleave: { name: '휩쓸기', about: `근접 공격이 대상 옆의 적까지 함께 벤다. 추가로 맞는 적은 ${pct(TACTICS.cleaveDmg)} 피해.` },
   charge: { name: '돌격', about: `기병은 평지에서 달려와 친 타격이 ×${BATTLE.chargeHitMul}, 보병 돌격은 첫 타격이 ×${BATTLE.footChargeHitMul}. 돌격 저지 병종에게 막히면 ${BATTLE.chargeStun}초 멈춘다.` },
   antiCharge: { name: '돌격 저지', about: `달려오는 돌격을 멈춰 세우고, 돌격해 온 상대에게 반격 피해 ×${BATTLE.spearVsChargeMul}.` },
+  xbow: { name: '쇠뇌', about: '쇠뇌로 쏜다. 볼트가 묵직하고 장전이 느리다. 「쇠뇌」 장비와 유물의 효과를 받는다.' },
   mounted: { name: '기마', about: `이동이 빠르지만 비탈에서는 ${pct(BATTLE.slopeSlow)} 느려진다.` },
   flank: { name: '측면 공격', about: '상대의 옆이나 뒤를 치면 피해가 배로 들어간다.' },
   stunHit: { name: '경직', about: '때릴 때마다 상대를 잠깐 멈춰 세운다.' },
@@ -45,6 +46,15 @@ export const SKILL_INFO: Record<SkillKey, { name: string; about: string }> = {
   flees: { name: '도주', about: '부대가 무너지면 싸움을 버리고 배나 진영으로 달아난다.' },
 };
 
+/** 쇠뇌를 쏘는 병종: the 「쇠뇌」 ability (장비·유물·장수 기술이 이것으로 판정). */
+export const XBOW_KINDS = new Set<UnitKind>(['crossbow', 'arbalest', 'repeater', 'paviseGuard', 'heroXbow', 'marshCrossbow', 'crownCrossbow', 'ironXbow', 'heavyXbow', 'whiteXbow', 'whiteVeteranXbow']);
+const skillSets = new Map<UnitKind, Set<SkillKey>>();
+/** Whether a kind has an ability (방패, 돌격 저지, 쇠뇌, 기마, 투척, ...): what 전용 장비, 유물 and 장수 기술 go by. */
+export function hasSkill(k: UnitKind, key: SkillKey): boolean {
+  let s = skillSets.get(k);
+  if (!s) { s = new Set(skillsOf(k).map((x) => x.key)); skillSets.set(k, s); }
+  return s.has(key);
+}
 /** The order skills are shown in, the ones allies can have first. */
 export const SKILL_LIST = Object.keys(SKILL_INFO) as SkillKey[];
 
@@ -99,6 +109,7 @@ export function skillsOf(k: UnitKind): UnitSkill[] {
   if (st.charge) add('charge', st.mounted ? `평지에서 달려와 친 타격 ×${BATTLE.chargeHitMul}. 돌격 저지에 막히면 ${BATTLE.chargeStun}초 멈춤` : `첫 타격 ×${BATTLE.footChargeHitMul}`);
   if (st.recharge) add('recharge', `${BATTLE.footChargeRun}만큼 다시 달리면 또 돌격`);
   if (st.antiCharge) add('antiCharge', `돌격을 멈추고 돌격해 온 상대에게 반격 ×${BATTLE.spearVsChargeMul}`);
+  if (XBOW_KINDS.has(k)) add('xbow', '쇠뇌로 쏨. 「쇠뇌」 장비·유물 적용');
   if (st.mounted) add('mounted', `이동이 빠름. 비탈에서 ${pct(BATTLE.slopeSlow)} 느려짐`);
   if (st.flank) add('flank', `옆·뒤를 치면 피해 ×${st.flank}`);
   if (st.stunHit) add('stunHit', `맞은 상대 ${st.stunHit}초 멈춤`);

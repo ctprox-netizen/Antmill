@@ -499,7 +499,7 @@ export const FOES = {
   tierPower: 1.25, // health and damage, per tier above the first (specials and bosses; a tree's kinds climb their line instead)
   treeTop: 0.94, // a tree's T3 and T4: their armour, volleys and charges carry them, so their health and blows sit a little under the old tier curve
   count: 0.8, // more bodies reach the field; later islands also gain stronger tiers
-  might: 1.15, // health and damage of every one of the dead but the general
+  might: 1.12, // health and damage of every one of the dead but the general (0.217.1: 1.15 → 1.12, a touch easier)
   // tier 3 archers loose two arrows at once; tier 3 chargers charge again after every run-up
   // later chapters: the host is sized and tiered as if on island laterFrom + laterStep per step of the chapter, and hits harder
   laterFrom: 5, laterStep: 0.4, laterMight: 1.03,
@@ -545,6 +545,7 @@ export const GENERAL = {
   chargeSpeed: 2.6, // times its walk
   chargeDmg: 2,
   chargeTime: 4, // gives up after this long
+  escort: 4, escortReach: 5, escortPace: 1.6, // 근위 돌진: up to this many of its close guard (within escortReach) run in with it, this much faster, at the same mark
   rageAt: 0.5, // 방패를 버림: below half health, once: takes full damage but strikes faster
   ragePace: 0.77,
   hornEvery: 15, // 뿔나팔: after the shield goes, calls its guard from the nearest grave
@@ -1033,14 +1034,15 @@ export const ROUTE = {
   pace: 8, // the fighting steps a chapter's foes climb over: a longer route stretches the same climb over more steps, never past it
   lanes: 6,
   walkers: 5, // paths drawn across the grid; where they meet, the map joins, where they part, it branches
-  restRows: [3, 10], // fourth step: early recruiting village; eleventh: final village before the general
+  restRows: [3, 10], // fourth step: early recruiting village; eleventh: a camp before the general (campRow)
+  campRow: 10, // the rest step before the general is a camp, not a village: the last chance to mend and drill, no hiring
   shopRow: 6, // seventh step: one of its places is sure to be a village or a peddler
   eliteFrom: 3, // elites can appear from the fourth step
   eliteShare: 0.16, // of the places from eliteFrom on; about one in seven there is an elite
-  villageShare: 0.08,
+  villageShare: 0.11, // a little more often: the last fixed village became a camp
   villageWares: 2, // gear a village's stall sells
   villageStock: 4, // recruits a village can spare; a village is a meaningful recovery stop
-  campShare: 0.18, eventShare: 0.26, // more recovery and story stops offset two fewer route stages
+  campShare: 0.1, eventShare: 0.27, // camps rarer elsewhere: one is now sure before the general // more recovery and story stops offset two fewer route stages
   eliteCrowd: 0.85, // an elite island: one tier higher, and this many of the dead (its difficulty is tuned by number)
   bossCrowd: 0.6, bossCrowdLater: 0.45, // 2장부터: fewer escorts, so the boss and its marked moves decide the fight
   bossCrowdRealm: { lion: 0.85, wolf: 0.55 } as Partial<Record<string, number>>, // the realms whose hosts are lighter or heavier than the rest // fewer escorts: the general, not a wall of lesser dead, is the climax
@@ -1431,7 +1433,7 @@ export type Perk =
 export const PERKS: Record<Perk, { name: string; auto?: number; note: string }> = {
   block: { name: '막기', note: '앞쪽 근접 공격 30% 막기. 이동 -20%' },
   bash: { name: '방패 치기', auto: 5, note: '5초마다 방패 치기: 1.5초 기절' },
-  shieldDrill: { name: '방패 교관', note: '주변 화살 피해 -15% × 방패병 수 (최대 60%)' },
+  shieldDrill: { name: '방패 교관', note: '주변 화살 피해 -15% × 「방패」 병사 수 (최대 60%)' },
   taunt: { name: '도발 태세', auto: 15, note: '15초마다 도발 4초, 받는 피해 -50%' },
   lastStand: { name: '최후의 저항', note: '전투마다 한 번, 죽을 일격을 버티고 3초 무적' },
   guardian: { name: '수호자', note: '주변 아군 피해 25%를 대신 받는다' },
@@ -1439,7 +1441,7 @@ export const PERKS: Record<Perk, { name: string; auto?: number; note: string }> 
   skewer: { name: '꿰뚫기', note: '찌르면 바로 뒤의 적도 60% 피해를 입는다' },
   spearLine: { name: '창 대열', note: '주변 근접병도 돌격을 막는다' },
   riposte: { name: '찌르고 빠지기', auto: 4, note: '4초마다 물러나며 2배 찌르기' },
-  spearWall: { name: '창벽', note: '주변 창병 공격 +15% × 창병 수 (최대 60%)' },
+  spearWall: { name: '창벽', note: '주변 「돌격 저지」 병사 공격 +15% × 그 수 (최대 60%)' },
   thrust: { name: '돌파 찌르기', auto: 12, note: '12초마다 일직선 5명 2배 찌르기' },
   wideSweep: { name: '넓게 베기', note: '셋까지 벤다. 공격 간격 +15%' },
   armorSplit: { name: '갑옷 쪼개기', note: '방어력 40% 무시, 방패에 1.5배' },
@@ -1454,11 +1456,11 @@ export const PERKS: Record<Perk, { name: string; auto?: number; note: string }> 
   burst: { name: '속사', auto: 20, note: '20초마다 5초 동안 쉬지 않고 쏜다 (간격 1/3)' },
   marksman: { name: '명사수', note: '주변 사수: 주술사·궁수 우선 사격' },
   bodkin: { name: '철촉 볼트', note: '방어력·방패 완전 관통' },
-  quickLoad: { name: '빠른 장전', note: '장수와 반경 6 안의 아군 석궁병 장전 -20%' },
-  pierceBolt: { name: '꿰뚫는 볼트', auto: 10, note: '볼트 관통. 주변 석궁병도 60%로 관통' },
+  quickLoad: { name: '빠른 장전', note: '장수와 반경 6 안의 아군 「쇠뇌」 병사 장전 -20%' },
+  pierceBolt: { name: '꿰뚫는 볼트', auto: 10, note: '볼트 관통. 주변 「쇠뇌」 병사도 60%로 관통' },
   pavise: { name: '큰 방패', note: '화살 피해 -60%. 제자리 연사 +50%' },
   sniper: { name: '장군 저격', auto: 10, note: '강적 우선, 10초마다 5배 한 발' },
-  xbowDrill: { name: '쇠뇌 교관', note: '주변 석궁병 공격 +8% × 수, 장전 -15%' },
+  xbowDrill: { name: '쇠뇌 교관', note: '주변 「쇠뇌」 병사 공격 +8% × 수, 장전 -15%' },
 };
 /** The two skills a hero of each weapon chooses between at levels 3, 5 and 7. */
 export const PERK_LEVELS = [3, 5, 7]; // a hero ends chapter 1 at about level 3 to 5: one or two skills there, the third later
@@ -1604,15 +1606,15 @@ export type RelicId =
   | 'generalHelm' | 'tombSeal' | 'jarlMace' | 'redSail' | 'sandDrum' | 'goldCrescent' | 'marshalBaton' | 'siegeXbow' | 'captainPurse' | 'whitePikes'
   | 'lionLance' | 'royalBow' | 'wolfPelt' | 'khanBow';
 /** fit: which soldiers it helps, so an elite's spoils can be sure to hold one for the army at hand (army.ts fits). */
-export type RelicFit = 'melee' | 'ranged' | 'shield' | 'spear' | 'xbow' | 'forest' | 'mounted' | 'thrown' | 'hero' | null;
+export type RelicFit = 'melee' | 'ranged' | 'shield' | 'spear' | 'xbow' | 'forest' | 'mounted' | 'charge' | 'thrown' | 'hero' | null;
 export const RELICS: Record<RelicId, { name: string; tier: RelicTier; note: string; cost?: string; fit: RelicFit; boss?: Realm | 'lion' | 'wolf' }> = {
   whetstone: { tier: 1, name: '숫돌', note: '근접 병사 공격력 +8%', fit: 'melee' },
   arrows: { tier: 1, name: '화살 다발', note: '원거리 병사 공격 간격 -10%', fit: 'ranged' },
-  strap: { tier: 1, name: '방패 가죽끈', note: '방패 든 병사가 받는 피해 -10%', fit: 'shield' },
-  spearhead: { tier: 1, name: '새 창날', note: '창병 공격력 +12%', fit: 'spear' },
-  crank: { tier: 1, name: '쇠뇌 감개', note: '석궁병 장전 -15%', fit: 'xbow' },
+  strap: { tier: 1, name: '방패 가죽끈', note: '「방패」 병사가 받는 피해 -10%', fit: 'shield' },
+  spearhead: { tier: 1, name: '새 창날', note: '「돌격 저지」 병사 공격력 +12%', fit: 'spear' },
+  crank: { tier: 1, name: '쇠뇌 감개', note: '「쇠뇌」 병사 장전 -15%', fit: 'xbow' },
   feather: { tier: 1, name: '사냥꾼의 깃털', note: '숲 출신 병사 이동 +15%', fit: 'forest' },
-  horseshoe: { tier: 1, name: '편자 꾸러미', note: '기병 돌격 피해 +30%', fit: 'mounted' },
+  horseshoe: { tier: 1, name: '편자 꾸러미', note: '「돌격」 피해 +30%', fit: 'charge' },
   levy: { tier: 1, name: '징집 명부', note: '마을 고용 비용 -10', fit: null },
   bell: { tier: 1, name: '성당 종', note: '전투 승리 금 +10', fit: null },
   journal: { tier: 1, name: '노병의 일지', note: '병사가 얻는 경험치 +20%', fit: null },
@@ -1622,12 +1624,12 @@ export const RELICS: Record<RelicId, { name: string; tier: RelicTier; note: stri
   shell: { tier: 1, name: '순례자의 조가비', note: '갈림길에서 얻는 금·경험치 +30%', fit: null },
   cloak: { tier: 1, name: '장수의 망토', note: '장수 체력 +15%', fit: 'hero' },
   pitch: { tier: 1, name: '송진 항아리', note: '원거리 병사의 화살이 10% 확률로 불을 붙이고, 불이 2초 더 탄다', fit: 'ranged' },
-  javQuiver: { tier: 1, name: '가죽 투창 통', note: '투창·투척도끼 +1자루', fit: 'thrown' },
+  javQuiver: { tier: 1, name: '가죽 투창 통', note: '「투척」 병사 던질 무기 +1', fit: 'thrown' },
   helm: { tier: 1, name: '철 투구', note: '아군이 받는 화살 피해 -8%', fit: null },
   rope: { tier: 1, name: '매듭 밧줄', note: '아군이 진흙·덤불·바위·비탈에서 느려지지 않는다', fit: null },
   drum: { tier: 1, name: '군악대 북', note: '웨이브가 일어날 때 5초간 아군 이동 +30%', fit: null },
-  coastFlag: { tier: 2, name: '해안 연대 군기', note: '창병 공격력 +20%', fit: 'spear' },
-  clanShield: { tier: 2, name: '산악 씨족 방패 문장', note: '방패 든 병사가 받는 피해 -20%', fit: 'shield' },
+  coastFlag: { tier: 2, name: '해안 연대 군기', note: '「돌격 저지」 병사 공격력 +20%', fit: 'spear' },
+  clanShield: { tier: 2, name: '산악 씨족 방패 문장', note: '「방패」 병사가 받는 피해 -20%', fit: 'shield' },
   hammer: { tier: 2, name: '명장의 망치', note: '근접 병사가 방어력 25% 무시', fit: 'melee' },
   ram: { tier: 2, name: '파성추 쇠머리', note: '방패 든 적에게 주는 피해 +35%', fit: null },
   horn: { tier: 2, name: '망루 나팔', note: '높은 곳에서 쏘는 보너스(사거리·피해) 두 배', fit: 'ranged' },
@@ -1640,21 +1642,21 @@ export const RELICS: Record<RelicId, { name: string; tier: RelicTier; note: stri
   goldQuiver: { tier: 3, name: '궁수대장의 화살통', note: '원거리 병사가 25% 확률로 한 번에 두 발', fit: 'ranged' },
   crownHelm: { tier: 3, name: '정복자의 투구', note: '장수 체력·공격 +20%', fit: 'hero' },
   wagon: { tier: 3, name: '보급 마차', note: '부대 상한 +2명, 앞으로 들를 마을마다 지원자 +1명', fit: null },
-  ballista: { tier: 3, name: '성벽 쇠뇌 부품', note: '석궁 볼트가 일직선을 모두 꿰뚫는다', fit: 'xbow' },
+  ballista: { tier: 3, name: '성벽 쇠뇌 부품', note: '「쇠뇌」 볼트가 일직선을 모두 꿰뚫는다', fit: 'xbow' },
   // 보스 전리품: each chapter boss leaves two; one is chosen. Never in an elite's spoils or on a merchant's cloth.
   generalHelm: { tier: 4, boss: 'dead', name: '장군의 검은 투구', note: '장수가 전투마다 한 번, 쓰러질 피해를 받으면 체력 50%로 버팀', fit: 'hero' },
   tombSeal: { tier: 4, boss: 'dead', name: '왕릉의 군령패', note: '적 웨이브가 나타날 때마다 12초간 아군 공격 +20%', fit: null },
   jarlMace: { tier: 4, boss: 'north', name: '족장의 철퇴', note: '장수의 근접 공격 3번마다 주변 적 0.8초 기절', fit: 'hero' },
   redSail: { tier: 4, boss: 'north', name: '붉은 돛', note: '전투 시작 후 8초간 아군 이동 +40%', fit: null },
-  sandDrum: { tier: 4, boss: 'south', name: '모래 군주의 전고', note: '기병·투척 병사 피해 +30%, 기병 이동 +10%', fit: 'mounted' },
+  sandDrum: { tier: 4, boss: 'south', name: '모래 군주의 전고', note: '「기마」·「투척」 병사 피해 +30%, 「기마」 병사 이동 +10%', fit: 'mounted' },
   goldCrescent: { tier: 4, boss: 'south', name: '황금 초승달 장식', note: '전투에서 얻는 금(승리·처치) +25%', fit: null },
   marshalBaton: { tier: 4, boss: 'west', name: '원수의 지휘봉', note: '제자리에 멈춰 있는 아군이 받는 피해 -25%', fit: null },
-  siegeXbow: { tier: 4, boss: 'west', name: '철왕국 공성 쇠뇌', note: '석궁 사거리 +1.5', fit: 'xbow' },
+  siegeXbow: { tier: 4, boss: 'west', name: '철왕국 공성 쇠뇌', note: '「쇠뇌」 사거리 +1.5', fit: 'xbow' },
   captainPurse: { tier: 4, boss: 'white', name: '총대장의 금화 자루', note: '전투마다 3티어 용병 1명이 부대를 따라다니며 자동 엄호', fit: null },
-  whitePikes: { tier: 4, boss: 'white', name: '백십자 장창 묶음', note: '창병이 기병 돌격을 막을 때 반격 피해 +50%, 기절 +1초', fit: 'spear' },
-  lionLance: { tier: 4, boss: 'lion', name: '사자 문장 마상창', note: '기병 돌격 피해 +40%, 돌격에 맞은 적 주변 0.5초 기절', fit: 'mounted' },
+  whitePikes: { tier: 4, boss: 'white', name: '백십자 장창 묶음', note: '「돌격 저지」로 돌격을 막을 때 반격 피해 +50%, 기절 +1초', fit: 'spear' },
+  lionLance: { tier: 4, boss: 'lion', name: '사자 문장 마상창', note: '「기마」 병사 돌격 피해 +40%, 돌격에 맞은 적 주변 0.5초 기절', fit: 'mounted' },
   royalBow: { tier: 4, boss: 'lion', name: '왕실 장궁', note: '원거리 병사 사거리 +1, 멈춰서 쏘면 피해 +20%', fit: 'ranged' },
-  wolfPelt: { tier: 4, boss: 'wolf', name: '칸의 늑대 가죽', note: '말 탄 병사 이동 +15%, 움직이는 아군이 받는 원거리 피해 -20%', fit: 'mounted' },
+  wolfPelt: { tier: 4, boss: 'wolf', name: '칸의 늑대 가죽', note: '「기마」 병사 이동 +15%, 움직이는 아군이 받는 원거리 피해 -20%', fit: 'mounted' },
   khanBow: { tier: 4, boss: 'wolf', name: '칸의 뿔활', note: '원거리 공격이 20% 확률로 적 이동을 1초간 절반으로 늦춤', fit: 'ranged' },
 };
 export const RELIC_LIST = Object.keys(RELICS) as RelicId[];

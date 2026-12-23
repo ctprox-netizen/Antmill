@@ -1,4 +1,5 @@
 // The player's army between battles: soldiers, heroes, promotions, hiring, who died.
+import { hasSkill } from './skills.ts';
 import { realmsForChapter, rewardMul, PERK_FX, CAMP, CAMPAIGN, GOAL, HUTS, REP, HOUSES, NOBLE_COMPANY, type Formation, type EventId, HIRE, ORIGINS, PEOPLES, isHouse, houseOf, capsAt, PROMOTIONS, RELICS, bossRelics, RELIC_DROP, RELIC_LIST, UNITS, MASTERY, finalKind, promoteCost, promoteXp, type GoalKind, type HeroKind, type Origin, type Realm, type Perk, type RelicFit, type RelicId, type RelicTier, type UnitKind, type RunPerk, PRISONER, FOE_TREES, foeLine, foeTierOf, TRAITS, WOUNDS, type TraitId, type WoundId } from './data.ts';
 import { bornTraits, ensureTraits, rollScar, rollWound, slotKey, soldierMods } from './traits.ts';
 const BOSS_KINDS_ALL = new Set<UnitKind>(Object.values(FOE_TREES).map((t) => t.boss));
@@ -560,7 +561,6 @@ function draw(army: Army, tier: RelicTier, not: RelicId[] = []): RelicId | null 
   return null;
 }
 
-const XBOW = new Set<UnitKind>(['crossbow', 'arbalest', 'repeater', 'marshCrossbow']);
 /** Does this relic suit the army's soldiers? (a fit of null suits nobody in particular) */
 export function fits(army: Army, r: RelicId): boolean {
   const n = (f: (k: UnitKind) => boolean) => army.soldiers.filter((s) => f(s.kind)).length;
@@ -568,12 +568,13 @@ export function fits(army: Army, r: RelicId): boolean {
   switch (fit) {
     case 'melee': return n((k) => !UNITS[k].ranged) >= 3;
     case 'ranged': return n((k) => !!UNITS[k].ranged) >= 2;
-    case 'shield': return n((k) => UNITS[k].shield !== undefined) >= 2;
-    case 'spear': return n((k) => !!UNITS[k].antiCharge) >= 2;
-    case 'xbow': return n((k) => XBOW.has(k)) >= 2;
+    case 'shield': return n((k) => hasSkill(k, 'shield')) >= 2;
+    case 'spear': return n((k) => hasSkill(k, 'antiCharge')) >= 2;
+    case 'xbow': return n((k) => hasSkill(k, 'xbow')) >= 2;
+    case 'charge': return n((k) => hasSkill(k, 'charge')) >= 1;
     case 'forest': return n((k) => UNITS[k].origin === 'forest') >= 2;
-    case 'mounted': return n((k) => !!UNITS[k].mounted) >= 1;
-    case 'thrown': return n((k) => UNITS[k].ammo !== undefined) >= 1;
+    case 'mounted': return n((k) => hasSkill(k, 'mounted')) >= 1;
+    case 'thrown': return n((k) => hasSkill(k, 'throw')) >= 1;
     case 'hero': return true;
     default: return false;
   }
@@ -687,11 +688,11 @@ export function fitsKind(kind: UnitKind, fit: EquipmentFit | undefined): boolean
   switch (fit) {
     case 'melee': return !st.ranged;
     case 'ranged': return !!st.ranged && st.ammo === undefined;
-    case 'shield': return st.shield !== undefined;
-    case 'spear': return !!st.antiCharge;
-    case 'xbow': return XBOW.has(kind);
-    case 'mounted': return !!st.mounted;
-    case 'thrown': return st.ammo !== undefined;
+    case 'shield': return hasSkill(kind, 'shield'); // 전용 장비 go by the ability the kind has, not by its name
+    case 'spear': return hasSkill(kind, 'antiCharge');
+    case 'xbow': return hasSkill(kind, 'xbow');
+    case 'mounted': return hasSkill(kind, 'mounted');
+    case 'thrown': return hasSkill(kind, 'throw');
     default: return true;
   }
 }

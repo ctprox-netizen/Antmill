@@ -2073,3 +2073,19 @@ test('오르막 근접: 높은 곳의 적을 아래에서 치면 약해지고, �
   assert.ok(up < flat * 0.95 && up > flat * 0.8, `uphill ${flat} → ${up}`);
   assert.ok(down > flat * 1.1, `downhill ${flat} → ${down}`);
 });
+test('근위 돌진: the general\'s close guard runs in with its charge, at the same mark', () => {
+  const { b, g, allies } = generalFight(6);
+  const [shooter, ...rest] = allies.filter((u) => !u.hero);
+  shooter.kind = 'crossbow';
+  const guard = rest.slice(0, 2); // two of the dead's own, stood close behind it (borrowed bodies: the test needs only where they go)
+  for (const u of allies) if (u !== shooter && !guard.includes(u)) u.fallen = true;
+  guard.forEach((u, i) => { u.side = 'enemy'; u.kind = 'skeleton'; u.stun = 0; putAt(b, u, g.x + (i ? 1 : -1), g.z - 1); });
+  putAt(b, shooter, g.x, g.z + 6);
+  g.gen!.sweepAt = Infinity; g.gen!.chargeAt = 0;
+  step(b, 0.05);
+  assert.equal(g.gen!.charge, shooter);
+  for (const u of guard.slice(0, 2)) assert.equal(u.rushWith?.foe, shooter, 'its guard runs at the shooter too');
+  const far = Math.hypot(guard[0].x - shooter.x, guard[0].z - shooter.z);
+  for (let i = 0; i < 20; i++) step(b, 0.05);
+  assert.ok(Math.hypot(guard[0].x - shooter.x, guard[0].z - shooter.z) < far - 1, 'and closes on it');
+});

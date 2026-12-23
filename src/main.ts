@@ -13,7 +13,7 @@ import { makeContinentalBattlefield, makeIsland, northGround, type Island } from
 import {
   HERO_POOL, campaignWon, canHire, heroPower, heroesLeft, hire, joinHero, armyMerit, meritOf, heroOffer, hireHero, heroCapOf, heroCostOf, newArmy, nextChapter, promote, promotions, nextXp, randomBand, soldierLabel,
   rollStart, settle, capsOf, canChoose, eventChoiceBlock, makeCamp, meet, rankOf, repOf, type Army, type Hero, armyCap, choose, fits, hireCost, price, priceFor, wares, EVENT_HIRE, eventHirePrice,
-  SQUADS, squadOf, heroSquadOf, prisonerPromotions, prisonerSteps, promotePrisoner, nextSquad, nextHeroSquad, offeredFace, mustered, type Soldier, dismissSoldier, buyEquipment, equipEquipment, canWear, fitsKind, sellEquipment, unequipEquipment,
+  SQUADS, squadOf, heroSquadOf, prisonerPromotions, prisonerSteps, promotePrisoner, nextSquad, nextHeroSquad, offeredFace, mustered, type Soldier, dismissSoldier, buyEquipment, equipEquipment, canWear, sellEquipment, unequipEquipment,
   hireBoard, hireSlot, slotBlock, slotCost, slotOpen, enableDeveloperArmy, restoreDeveloperGold, goldText, developerChapter,
   startPerk, fillDeveloperXp, developerAdd, developerRemove,
   type Face,
@@ -22,7 +22,7 @@ import {
 import { RELIC_ART } from './relicArt.ts';
 import { STORIES, gainText, storyKey, storyPending, storyPrizeChips, type Pending, sceneOf, storyBlock, storyChoose, storyEchoes, storyPrize, storyToFight, type Gain, type StoryLast } from './roadStory.ts';
 import { COMMON_HEROES, HERO_DEFS, MERIT, heroDef, heroLook, lookColor, type HeroDef } from './heroes.ts';
-import { EQUIPMENT, EQUIP_CLEAVE, EQUIPMENT_LIST, EQUIPMENT_ON_SALE, EQUIPMENT_TIER_NAME, EQUIPMENT_FIT_NAME, gearFit, sellPrice, equipmentTierForRow, type EquipmentStats, type EquipmentId, type EquipmentFit } from './equipment.ts';
+import { EQUIPMENT, EQUIP_CLEAVE, EQUIPMENT_LIST, EQUIPMENT_ON_SALE, EQUIPMENT_TIER_NAME, EQUIPMENT_FIT_NAME, gearFit, sellPrice, equipmentTierForRow, type EquipmentStats, type EquipmentId } from './equipment.ts';
 import { ICONS, PRIZE_ART, icon, iconAt, type IconName } from './icons.ts';
 import { rng } from './hex.ts';
 import { skillsOf, skillValue, SKILL_INFO, SKILL_LIST, SKILL_RANGE, type SkillKey } from './skills.ts';
@@ -929,8 +929,6 @@ const equipEffects = (s: EquipmentStats) => [
 /** Standing in a village (where spare gear can be sold). */
 const atVillage = () => army.route.rows[army.route.row]?.[army.route.col]?.type === 'village';
 /** A piece's lines: who it is made for first, then what it does. */
-/** 병종 분류 (근접 · 방패병 · 창병 ...): the gear classes a kind belongs to, the names the 전용 장비 use. */
-const kindClasses = (k: UnitKind) => (Object.keys(EQUIPMENT_FIT_NAME) as EquipmentFit[]).filter((f) => fitsKind(k, f)).map((f) => EQUIPMENT_FIT_NAME[f]).join(' · ');
 const gearLines = (id: EquipmentId) => { const f = gearFit(id); return [...(f ? [`${EQUIPMENT_FIT_NAME[f]} 전용`] : []), ...equipEffects(EQUIPMENT[id].stats)]; };
 let codexTab: 'units' | 'foes' | 'heroes' | 'relics' | 'equipment' | 'skills' | 'traits' = 'units';
 let crownCodex = false;
@@ -1261,13 +1259,13 @@ const O = BOSS_OWN;
 const BOSS_SKILLS: Partial<Record<UnitKind, [string, string][]>> = {
   general: [
     ['반월 베기', `${GENERAL.sweepEvery}초마다 도끼를 들어 올린 뒤(${GENERAL.windup}초, 바닥에 붉은 부채꼴) 앞쪽 120° 반경 ${GENERAL.sweepRadius}를 벰. 공격력 ×${GENERAL.sweepDmg}, 방패병은 절반`],
-    ['망자 돌진', `${GENERAL.chargeEvery}초마다 ${GENERAL.chargeFrom}~${GENERAL.chargeRange} 거리의 가장 먼 사수에게 돌진. 공격력 ×${GENERAL.chargeDmg}. 창병이 앞을 막으면 저지되어 기절`],
+    ['망자 돌진', `${GENERAL.chargeEvery}초마다 ${GENERAL.chargeFrom}~${GENERAL.chargeRange} 거리의 가장 먼 사수에게 돌진. 공격력 ×${GENERAL.chargeDmg}. 창병이 앞을 막으면 저지되어 기절. 주변 호위병 최대 ${GENERAL.escort}명이 함께 뛰어듦.`],
     ['방패를 버림', `체력 ${GENERAL.rageAt * 100}% 이하: 방패를 버리고 공격이 빨라짐(받는 피해 증가). 반월 베기 ${GENERAL.sweepEveryRaged}초마다`],
     ['뿔나팔', '방패를 버린 뒤 가장 가까운 무덤에서 친위대(중갑·방패 해골) 소환'],
   ],
   jarl: [
     ['도끼 회전베기', `${O.jarl.spinEvery}초마다 주변에 병사가 둘 이상이면 붉은 원(반경 ${O.jarl.spinRadius})을 표시하고 ${O.jarl.spinWind}초 뒤 ${O.jarl.spinTime}초간 회전하며 전진. ${O.jarl.spinTick}초마다 원 안 전원 공격력 ×${O.jarl.spinDmg}. 끝나면 ${O.jarl.spinDaze}초 비틀거림: 반격 기회`],
-    ['방패 돌진', `${JARL.rushEvery}초마다 ${JARL.rushFrom}~${JARL.rushRange} 거리의 가장 가까운 병사에게 돌진. 공격력 ×${JARL.rushDmg}, 주변 병사 ${JARL.rushStun}초 기절. 창병이 막으면 저지`],
+    ['방패 돌진', `${JARL.rushEvery}초마다 ${JARL.rushFrom}~${JARL.rushRange} 거리의 가장 가까운 병사에게 돌진. 공격력 ×${JARL.rushDmg}, 주변 병사 ${JARL.rushStun}초 기절. 창병이 막으면 저지. 주변 호위병 최대 ${GENERAL.escort}명이 함께 뛰어듦.`],
     ['광전사의 고함', `체력 ${O.jarl.frenzyAt * 100}% 이하부터 ${O.jarl.frenzyEvery}초마다 반경 ${O.jarl.frenzyReach} 안의 침략자가 ${O.jarl.frenzyTime}초간 공격력 ×${O.jarl.frenzyDmg}, 받는 피해 ×${O.jarl.frenzyTake}. 물러나 사격`],
     ['증원 선단', `체력 ${JARL.shipsAt.map((x) => Math.round(x * 100) + '%').join('·')}에서 배가 상륙해 정예 침략자가 대열을 짜고 진군`],
   ],
@@ -3665,7 +3663,7 @@ function updateUnitPanel() {
     panel.replaceChildren(
       el('div', { className: 'up-pic' }, el('img', { src, alt: '' }), ...(picked.length > 1 ? [el('em', {}, `${picked.length}명 선택`)] : [])),
       el('div', { className: 'up-body' },
-        el('div', { className: 'up-head' }, el('b', {}, name), el('small', {}, hero ? `장수 · 공훈 ${army ? armyMerit(army, hero) : ''}` : `${u.side === 'enemy' ? '적 · ' : ''}${st.tier ?? u.tier}티어${u.star ? ' ★' : ''}`), el('em', { className: 'up-class' }, kindClasses(u.kind))), // 분류: what 전용 장비 the kind may wear
+        el('div', { className: 'up-head' }, el('b', {}, name), el('small', {}, hero ? `장수 · 공훈 ${army ? armyMerit(army, hero) : ''}` : `${u.side === 'enemy' ? '적 · ' : ''}${st.tier ?? u.tier}티어${u.star ? ' ★' : ''}`)),
         el('div', { className: 'up-hp' }, el('i'), el('span')),
         el('div', { className: 'up-stats' }, ...stats.map(([k, v]) => el('span', {}, el('small', {}, k), el('b', {}, v)))),
         el('div', { className: 'up-gear' }, gi, el('span', {}, gear ? gear.name : '장비 없음'), ...(st.ammo !== undefined || st.quiver !== undefined ? [el('em', { className: 'up-ammo' })] : [])), // 탄창: what a thrower or a horse archer has left
