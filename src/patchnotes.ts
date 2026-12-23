@@ -2,6 +2,9 @@
 export interface PatchNote { v: string; d: string; items: string[] } // d: the day it shipped (KST, YYYY-MM-DD): the notes are tabbed by day
 
 export const PATCH_NOTES: PatchNote[] = [
+  { v: '0.214.2', d: '2026-12-23', items: [
+    '지도에 뒷이야기 표시: 오른쪽 위에 기다리는 뒷이야기와 남은 칸 수가 나오고, 돌아올 칸에는 두루마리(📜)가 붙습니다.',
+  ] },
   { v: '0.214.1', d: '2026-12-23', items: [
     '모든 길 위 이벤트, 떠돌이 행상인, 버려진 진지, 야영지가 이야기 방식으로 바뀌었습니다: 여러 장면, 부대 구성에 따라 열리는 선택지, 동전 판정, 기질 보상·대가, 전투로 이어지는 선택, 뒷이야기.',
     '이야기에서 이어진 전투는 약속된 보상만 줍니다 (일반 전투 금·전리품·장비 없음). 전투 준비 화면과 승리 화면에 약속된 보상을 표시합니다.',
