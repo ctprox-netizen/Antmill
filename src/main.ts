@@ -396,7 +396,7 @@ function updateTitleCampaignButtons() {
 }
 $('new-run').onclick = async () => {
   const saved = load(localStorage, developerUnlocked);
-  if (!saved || await confirmNewExpedition()) { if (saved && !saved.army.developerMode) { beginHistory(saved.army, true); const attempts = saved.army.runHistory?.nodes.flatMap(n => n.attempts) ?? []; archive(saved.army, attempts.at(-1)?.won === false ? 'defeat' : 'abandoned'); } drop(developerUnlocked); startNewMap(); }
+  if (!saved || await confirmNewExpedition()) { if (saved && !saved.army.developerMode) { beginHistory(saved.army, true); const attempts = saved.army.runHistory?.nodes.flatMap(n => n.attempts) ?? []; archive(saved.army, attempts.at(-1)?.won === false ? 'defeat' : 'abandoned'); } drop(developerUnlocked); const lv = await pickDifficulty(); if (lv !== null) startNewMap(lv); }
 };
 $('continue').onclick = () => {
   const saved = load(localStorage, developerUnlocked);
@@ -1670,10 +1670,31 @@ let draw: ReturnType<typeof rollStart>;
 let drawRand = rng(1);
 let pendingStartCol = -1;
 let pendingStartRow = 0;
-function startNewMap() {
+/** 난이도 단계, asked as a run begins (the last choice offered first): 0 for a first run, 1 the standard; 승천 단계 will follow. Null: they went back. */
+const LEVELS = [
+  { name: '0단계', lines: () => ['처음 하는 분께 추천', `적 체력·공격력 -${Math.round((1 - FOES.levelMight[0]) * 100)}%, 보스 -${Math.round((1 - FOES.levelBossMight[0]) * 100)}%`, '보스 패턴·전술·보상은 그대로'] },
+  { name: '1단계', lines: () => ['기본 난이도', '편성과 조작이 승패를 가름', '정예와 보스는 확실히 어려움'] },
+];
+function pickDifficulty(): Promise<number | null> {
+  return new Promise((resolve) => {
+    const overlay = el('div', { className: 'game-confirm-overlay' });
+    let last = 1; try { const v = localStorage.getItem('isles.level'); last = v === null ? 1 : Math.max(0, Math.min(LEVELS.length - 1, Number(v) || 0)); } catch { /* private mode */ }
+    const done = (d: number | null) => { overlay.remove(); if (d !== null) { sfx.ui('ok'); try { localStorage.setItem('isles.level', String(d)); } catch { /* this visit only */ } } resolve(d); };
+    overlay.append(el('section', { className: 'game-confirm-dialog diff-dialog', role: 'dialog', ariaModal: 'true', ariaLabel: '난이도 선택' },
+      el('small', { className: 'game-confirm-kicker' }, 'DIFFICULTY'), el('h2', {}, '난이도 단계를 고르세요'),
+      el('div', { className: 'diff-row' }, ...LEVELS.map((L, i) => el('button', { type: 'button', className: `diff-pick${last === i ? ' last' : ''}`, onclick: () => done(i) },
+        el('b', {}, L.name), ...L.lines().map((t) => el('small', {}, t))))),
+      el('p', { className: 'diff-note' }, '원정 중에는 바꿀 수 없습니다.'),
+      el('div', { className: 'game-confirm-actions' }, el('button', { type: 'button', className: 'game-confirm-cancel', onclick: () => done(null) }, '돌아가기'))));
+    overlay.addEventListener('click', (e) => { if (e.target === overlay) done(null); });
+    document.body.append(overlay);
+  });
+}
+function startNewMap(level = 1) {
   fighting = false;
   runSeed = newRunSeed();
   army = newArmy(1, [], runSeed);
+  army.level = level;
   if (developerUnlocked) enableDeveloperArmy(army);
   // The commander and recruits are deliberately not chosen until a landing site is selected.
   army.heroes = [];
@@ -1957,7 +1978,7 @@ function drawMap() {
   $('map').dataset.chapter = String(r.chapter); // 4장: its own chart of the coast
   $('dev-chapters').hidden = !army.developerMode;
   $('map').classList.toggle('developer-map', !!army.developerMode);
-  if (practiceStage) $('map-title').innerHTML = '<b>원정 훈련 · 훈련 군도</b>'; else $('map-title').innerHTML = `<b>제 ${r.chapter}장 · ${r.chapter === 1 ? CHAPTER_NAMES[0] : r.chapter === 4 ? `검은왕관 · ${ch4Stage(r)}` : REALMS[realm].name}</b>`;
+  if (practiceStage) $('map-title').innerHTML = '<b>원정 훈련 · 훈련 군도</b>'; else $('map-title').innerHTML = `<span class="diff-tag lv${army.level ?? 1}">${army.level ?? 1}단계</span><b>제 ${r.chapter}장 · ${r.chapter === 1 ? CHAPTER_NAMES[0] : r.chapter === 4 ? `검은왕관 · ${ch4Stage(r)}` : REALMS[realm].name}</b>`;
   $('map-bar-title').textContent = $('map-title').textContent;
   // the chapter's ribbon shows once, the first time its chart opens, then fades away
   if (announced !== r.chapter && !holdRibbon) announceChapter(); // a redraw while it plays leaves it playing
