@@ -22,7 +22,7 @@ for (const ch of [1, 2, 3, 4].filter((c) => !only || c === only)) {
       const seed = s * 101 + ch * 7 + row, realm = realms[s % realms.length], r = rng(seed * 13 + 1);
       const island = makeIsland(seed);
       const n = ch === 1 ? Math.min(musterFor(island.field, ch, row), 3 + Math.round(row * 0.6)) : musterFor(island.field, ch, row);
-      const army = newArmy(1, Array.from({ length: n }, (_, i) => recruits[i % 3]) as never, seed);
+      const army = newArmy(1, Array.from({ length: n }, (_, i) => recruits[i % 3]) as never, seed); if (process.env.LEVEL) army.level = Number(process.env.LEVEL);
       const prog = ch === 1 ? row / 10 * 2 : ch === 2 ? 2 + row / 10 : 3 + row / 10;
       for (const id of [2, 3].slice(0, Math.min(3, ch) - 1)) joinHero(army, id);
       const fought = (ch - 1) * 10 + row;

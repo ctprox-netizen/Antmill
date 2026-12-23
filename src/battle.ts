@@ -252,6 +252,7 @@ export interface Battle {
   tactics?: Tactic[]; // 적 전술: how the foe fights this island (협공·휩쓸기·기습), rolled fresh each battle
   realm: Realm; // who is fought: the dead, or a later chapter's foe
   foeMight: number; // later chapters: every foe hits and lasts this much more
+  level?: number; // 난이도 단계: FOES.levelMight (levelBossMight for the generals) on every foe
   boss: boolean;
   elite: boolean; // more of the dead, a tier higher: they hold a prisoner
   bands?: Record<number, { formed: boolean; leader: number; dir: number; until: number; held: number; ids?: number[]; volleyAt?: number; screen?: boolean; signal?: boolean; routed?: boolean }>; // 북방: each wave's square, while it holds; ids: who stood in it (백십자 morale); volleyAt: 사막 일제 투척; screen: 푸른늑대 위장 후퇴; signal: 황금사자 기사 선돌격
@@ -392,7 +393,7 @@ export function startBattle(island: Island, army: Army, seed: number, boss = fal
   const { waves, tiers } = host ? structuredClone(host) : hostFor(island.field, hostStage(army.route), seed, boss, elite, goal, realmOf(army.route), growthStep(army.route.chapter, army.route.row), mode, army.route);
   const mixRand = rng(seed * 31 + 11); // the huts and a goal's own setup
   const b: Battle = {
-    island, n, realm: realmOf(army.route), foeMight: (army.route.chapter > 1 ? FOES.laterMight : 1) * (boss ? 1 : pressAt(army.route.chapter, army.route.row)) * stageMight(hostStage(army.route)) * (FOES.realmMight[realmOf(army.route)] ?? 1), boss, elite: !!elite, captain: kind ? waves[waves.length - 1].length - 1 : -1, waves, tiers, wave: 0, nextWave: BATTLE.firstWave, t: 0, units: [], phase: 'fight', fog: new Set(), fogUntil: Infinity,
+    island, n, realm: realmOf(army.route), level: army.level ?? 1, foeMight: (army.route.chapter > 1 ? FOES.laterMight : 1) * (boss ? 1 : pressAt(army.route.chapter, army.route.row)) * stageMight(hostStage(army.route)) * (FOES.realmMight[realmOf(army.route)] ?? 1), boss, elite: !!elite, captain: kind ? waves[waves.length - 1].length - 1 : -1, waves, tiers, wave: 0, nextWave: BATTLE.firstWave, t: 0, units: [], phase: 'fight', fog: new Set(), fogUntil: Infinity,
     events: [], won: null, rand: rng(seed), nextId: 1, relics: new Set(army.relics ?? []), fury: 0, drumUntil: 0,
   };
   // the army starts together at its camp: the heroes and the soldiers mustered (대기 stays behind); the hurt at CAMPAIGN.injury
@@ -1339,10 +1340,11 @@ function rise(b: Battle) {
   b.fogUntil = b.t + BATTLE.mistLingers;
 }
 
+const levelMight = (b: Battle, kind: UnitKind) => { const l = Math.max(0, Math.min(FOES.levelMight.length - 1, b.level ?? 1)); return (BOSSES.has(kind) ? FOES.levelBossMight : FOES.levelMight)[l]; };
 function addUnit(b: Battle, side: Unit['side'], kind: UnitKind, tile: Tile, hero: boolean, armyId: number, power = 1, equipment?: EquipmentId): Unit {
   const st = UNITS[kind];
   const c = toWorld(tile);
-  if (side === 'enemy') power *= b.foeMight ?? 1; // a later chapter's foes are tougher all round
+  if (side === 'enemy') power *= (b.foeMight ?? 1) * levelMight(b, kind); // a later chapter's foes are tougher all round; the 난이도 단계 on top
   const gear: EquipmentStats | undefined = equipment ? EQUIPMENT[equipment].stats : undefined;
   const u: Unit = {
     id: b.nextId++, side, kind, hero, armyId, hp: st.hp * power * (1 + (gear?.hp ?? 0)) + (gear?.hpFlat ?? 0), maxHp: st.hp * power * (1 + (gear?.hp ?? 0)) + (gear?.hpFlat ?? 0), x: c.x, z: c.z, tile, post: null,

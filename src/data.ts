@@ -499,6 +499,8 @@ export const FOES = {
   tierPower: 1.25, // health and damage, per tier above the first (specials and bosses; a tree's kinds climb their line instead)
   treeTop: 0.94, // a tree's T3 and T4: their armour, volleys and charges carry them, so their health and blows sit a little under the old tier curve
   count: 0.8, // more bodies reach the field; later islands also gain stronger tiers
+  // 난이도 단계 (승천은 2단계부터 이어 붙인다): every foe's health and damage at each level, and the generals' (kept a little stronger so they still test)
+  levelMight: [0.84, 1] as readonly number[], levelBossMight: [0.9, 1] as readonly number[],
   might: 1.12, // health and damage of every one of the dead but the general (0.217.1: 1.15 → 1.12, a touch easier)
   // tier 3 archers loose two arrows at once; tier 3 chargers charge again after every run-up
   // later chapters: the host is sized and tiered as if on island laterFrom + laterStep per step of the chapter, and hits harder

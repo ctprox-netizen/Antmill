@@ -2,6 +2,11 @@
 export interface PatchNote { v: string; d: string; items: string[] } // d: the day it shipped (KST, YYYY-MM-DD): the notes are tabbed by day
 
 export const PATCH_NOTES: PatchNote[] = [
+  { v: '0.218.0', d: '2026-12-23', items: [
+    '난이도 단계 추가: 새 원정 시작 시 0단계·1단계 선택.',
+    '0단계: 처음 하는 분께 추천, 적 체력·공격력 -16%, 보스 -10% (패턴·보상 동일).',
+    '1단계: 기존 난이도, 지도 제목 옆에 현재 단계 표시 추가.',
+  ] },
   { v: '0.217.4', d: '2026-12-23', items: [
     '능력 기준 유물(방패·돌격 저지·쇠뇌·투척·근접·원거리 등)이 같은 능력을 가진 장수에게도 적용되도록 변경.',
     '유물 설명 표기 통일(괄호 제거), 도감 유물에 근접·원거리·숲 출신 대상 칩 추가.',
