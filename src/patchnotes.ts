@@ -2,6 +2,10 @@
 export interface PatchNote { v: string; d: string; items: string[] } // d: the day it shipped (KST, YYYY-MM-DD): the notes are tabbed by day
 
 export const PATCH_NOTES: PatchNote[] = [
+  { v: '0.214.3', d: '2026-12-23', items: [
+    '같은 줄의 마을들이 같은 칸에 똑같은 기질의 병사를 내놓던 문제를 고쳤습니다 (기질이 부대 위치가 아니라 마을 위치로 정해짐).',
+    '같은 줄의 여관들에 같은 장수가 동시에 머물지 않습니다.',
+  ] },
   { v: '0.214.2', d: '2026-12-23', items: [
     '지도에 뒷이야기 표시: 오른쪽 위에 기다리는 뒷이야기와 남은 칸 수가 나오고, 돌아올 칸에는 두루마리(📜)가 붙습니다.',
   ] },
