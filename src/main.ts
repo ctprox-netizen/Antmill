@@ -434,6 +434,13 @@ let panSpeed = Math.min(2.5, Math.max(0.3, Number(localStorage.getItem('isles-pa
   r.value = String(Math.round(panSpeed * 100)); show();
   r.oninput = () => { panSpeed = Number(r.value) / 100; show(); try { localStorage.setItem('isles-pan', String(panSpeed)); } catch { /* this visit only */ } };
 }
+// 보스 패턴 안내: by default only for a boss not yet beaten on this device; ticked, every time
+const bossTipsInput = $<HTMLInputElement>('boss-tips');
+bossTipsInput.checked = localStorage.getItem('isles-boss-tips') === '1';
+bossTipsInput.onchange = () => { try { localStorage.setItem('isles-boss-tips', bossTipsInput.checked ? '1' : '0'); } catch { /* this visit only */ } };
+const bossBeaten = new Set<string>((() => { try { return JSON.parse(localStorage.getItem('isles-boss-beaten') ?? '[]') as string[]; } catch { return []; } })());
+const beatBosses = (kinds: string[]) => { for (const k of kinds) bossBeaten.add(k); try { localStorage.setItem('isles-boss-beaten', JSON.stringify([...bossBeaten])); } catch { /* this visit only */ } };
+const bossTipFor = (kind: string) => bossTipsInput.checked || !bossBeaten.has(kind);
 const terrainAidInput = $<HTMLInputElement>('terrain-aid');
 terrainAidInput.checked = localStorage.getItem('isles-terrain-aid') === '1';
 view.setTerrainAid(terrainAidInput.checked);
@@ -1303,7 +1310,7 @@ function unitCard(k: UnitKind, power = 1, sub?: string, pic = portrait(k), targe
         row('회피', `${st.eva ?? 0}%`)),
       ...skillChips(k),
       ...(BOSS_SKILLS[k] ? [el('div', { className: 'boss-skills' }, el('b', {}, '보스 기술'), ...BOSS_SKILLS[k]!.map(([n, d]) => el('p', { className: 'trait boss-skill' }, el('strong', {}, n), ` · ${d}`)))] : []),
-      ...(finalKind(k) ? [el('p', { className: 'trait star' }, `숙련 ★ (경험 ${MASTERY.xp}): 체력·공격 +${Math.round(((MASTERY.power[k] ?? 1.3) - 1) * 100)}%, 방어 +${MASTERY.def} · ${MASTERY.note[k]}`)] : []),
+      ...(finalKind(k) ? [el('p', { className: 'trait star' }, `숙련 ★ (경험 ${MASTERY.xp}): 체력·공격 +${Math.round((MASTERY.power - 1) * 100)}%, 방어 +${MASTERY.def}`)] : []),
       ...path.map((t) => el('p', { className: 'path' }, t)),
       ...(actions.length ? [el('div', { className: 'card-actions' }, ...actions)] : []),
       el('small', { className: 'close' }, '눌러서 닫기')));
@@ -1422,7 +1429,7 @@ function stage(into: string, p: Pick | null, extra: Node[] = []) {
     return el('span', {}, `${a}${unit}`, ...(d ? [el('em', { className: `stat-delta ${(d > 0) !== lowBetter ? 'up' : 'down'}` }, ` (${d > 0 ? '+' : ''}${d}${unit})`)] : []), tail);
   };
   // 숙련 ★ soldiers among them: their stronger numbers beside the plain ones
-  const stars = 'stars' in p ? p.stars ?? 0 : 0, sp = MASTERY.power[kind] ?? 1.3;
+  const stars = 'stars' in p ? p.stars ?? 0 : 0, sp = MASTERY.power;
   // a hero: its kind beside its name, and how far to the next level under the model
   const model = $(into).querySelector('.model')!;
   model.querySelector('.model-xp')?.remove();
@@ -4212,6 +4219,7 @@ function finish(won: boolean) {
   if (coachStep >= 0) { coachStep = -1; $('coach').hidden = true; }
   const res = result(battle);
   const readyBefore = new Set(army.soldiers.filter((x) => promotions(x).length));
+  if (won && battle.boss && !practiceStage) beatBosses(battle.units.filter((u) => u.side === 'enemy' && u.gen).map((u) => u.kind)); // 보스 패턴 안내: this one is known now
   const rep = settle(army, res, battle.boss, battle.elite, battle.goal, storyFight);
   // soldiers that earned a promotion in this fight (the rest still waiting are only counted)
   const ready = army.soldiers.filter((x) => promotions(x).length);
@@ -5136,17 +5144,17 @@ function frame(now: number) {
         window.setTimeout(end, 1500);
       }
       if (e.type === 'boss') {
-        const bm = BOSS_MOVES[battle.units.find((u) => u.id === e.id)?.kind ?? 'general'], who = REALMS[battle.realm].bossTitle;
-        if (e.move === 'charge') { chargeTold = true; toast(bm ? `${who} ${bm.rush}: 창병으로 저지` : '장군 돌격: 창병으로 저지'); }
+        const bk = battle.units.find((u) => u.id === e.id)?.kind ?? 'general', bm = BOSS_MOVES[bk], who = REALMS[battle.realm].bossTitle, teach = bossTipFor(bk);
+        if (e.move === 'charge' && teach) { chargeTold = true; toast(bm ? `${who} ${bm.rush}: 창병으로 저지` : '장군 돌격: 창병으로 저지'); }
         if (e.move === 'stopped') toast('돌격 저지');
         if (e.move === 'rage') toast('장군 광폭: 빠르지만 무방비');
         if (e.move === 'horn') toast(inlandRealm(battle.realm) ? '육상 증원 출현' : '친위대 출현');
         if (e.move === 'cry') toast(`${who} ${bm?.cry ?? '함성'}: 주변 ${REALMS[battle.realm].foe} 분발`);
         if (e.move === 'ships') toast('증원 선단 상륙');
-        if (e.move === 'throw') { throwTold = true; toast(`${who} ${bm?.throw ?? '투척'}: 붉은 원 밖으로`); }
-        if (e.move === 'shieldwall') toast(`${who} ${bm?.wall ?? '강철 방패벽'}: ${bm?.wallTip ?? ''}`);
+        if (e.move === 'throw' && teach) { throwTold = true; toast(`${who} ${bm?.throw ?? '투척'}: 붉은 원 밖으로`); }
+        if (e.move === 'shieldwall') toast(teach ? `${who} ${bm?.wall ?? '강철 방패벽'}: ${bm?.wallTip ?? ''}` : `${who} ${bm?.wall ?? '강철 방패벽'}`);
         const tip = BOSS_TIP_SHORT[e.move], full = BOSS_TIP[e.move] ?? '', name = full.includes('!') ? full.split('!')[0] : '';
-        if (tip) { bossTold.add(e.move); toast(name ? `${name}: ${tip}` : tip); } // 매번 짧게: the move's name and what to do, every time it comes
+        if (tip && teach) { bossTold.add(e.move); toast(name ? `${name}: ${tip}` : tip); } // 매번 짧게: the move's name and what to do, every time it comes
       }
     }
     if ((hudTick -= real) <= 0) { updateHud(); hudTick = 0.1; }

@@ -389,7 +389,7 @@ test('every origin and factional noble recruit: each promotion tree reaches tier
   assert.equal(s.kind, 'pikeman');
 });
 
-test('a line that ends at tier 3 is reached sooner, and keeps learning into 숙련 ★: stronger, with its own edge', () => {
+test('a line that ends at tier 3 is reached sooner, and keeps learning into 숙련 ★: only stronger', () => {
   const army = start('coast', 1, 9);
   const s = army.soldiers[0];
   s.kind = 'swordsman'; s.xp = MASTERY.fastXp;
@@ -404,10 +404,8 @@ test('a line that ends at tier 3 is reached sooner, and keeps learning into 숙�
   // in battle: tougher, two more javelins
   const b = startBattle(makeIsland(9), army, 9);
   const u = b.units.find((x) => x.armyId === s.id && x.side === 'ally')!;
-  assert.ok(u.star && u.power === MASTERY.power.javelineer && u.maxHp === Math.round(UNITS.javelineer.hp * MASTERY.power) || u.maxHp > UNITS.javelineer.hp);
-  assert.equal(u.ammo, UNITS.javelineer.ammo! + MASTERY.ammo);
-  assert.ok(Object.keys(MASTERY.note).every((k) => finalKind(k as UnitKind)), 'every star note belongs to a line end');
-  assert.equal(Object.keys(UNITS).filter((k) => finalKind(k as UnitKind)).length, Object.keys(MASTERY.note).length, 'and every line end has one');
+  assert.ok(u.star && u.maxHp > UNITS.javelineer.hp, 'only stronger');
+  assert.equal(u.ammo, UNITS.javelineer.ammo!, 'no skill of its own: the same javelins');
 });
 
 test('the title skirmish: one host of the dead of about the same worth, rising at once; both sides hunt each other to the last', () => {

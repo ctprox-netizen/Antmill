@@ -156,7 +156,6 @@ test('new culture codex entries, mastery, attack counters, swaps and crossbow re
     assert.equal(tabs.filter(t=>t===o).length,1);
     for (const [k0,st] of Object.entries(UNITS)) if(st.origin===o) {
       const k=k0 as UnitKind;
-      if(finalKind(k)) assert.ok(MASTERY.note[k]);
       if(st.ammo!==undefined) {
         assert.ok(DIRECT_FIRE.has(k)); assert.ok(hasSwordSwap(k));
         assert.ok(skillsOf(k).some(s=>s.key==='throw'));
@@ -263,5 +262,5 @@ test('flank, throw stagger and mastered pavise actually affect a fight', async (
   pavise.star = true;
   const shot = () => { pavise.hp = pavise.maxHp; const hp = pavise.hp; hurt(b, pavise, 30, enemy, true); return hp - pavise.hp; };
   pavise.movedAt = b.t; const moving = shot(); pavise.movedAt = b.t - 1;
-  assert.ok(moving > 0 && Math.abs(shot() / moving - .8) < 1e-6);
+  assert.ok(moving > 0 && Math.abs(shot() / moving - 1) < 1e-6, '숙련 ★ adds no skill: standing still is no safer');
 });
