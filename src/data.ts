@@ -511,6 +511,15 @@ export const FOES = {
     2: [1, 0.93, 0.92, 1, 0.94, 0.97, 0.98, 1, 0.84, 0.76, 1, 1],
     3: [1, 1.12, 1.1, 1, 1.18, 1.04, 0.95, 1, 1, 0.88, 1, 1],
   } as Record<number, number[]>,
+  // 판 전체 난이도: every foe's health and damage at each row of each chapter, on top of the rest. Tuned with tools/run-sim.ts
+  // against an army carrying the relics and gear a run would have by then, so that a run played well is won narrowly:
+  // the first rows of 1장 stay gentle, then it climbs steadily to the end. Rows between the marks are interpolated.
+  press: {
+    1: [[0, 1], [3, 1.03], [6, 1.2], [9, 1.35], [11, 1.35]],
+    2: [[0, 1.2], [5, 1.3], [7, 1.33], [9, 1.33], [11, 1.33]],
+    3: [[0, 1.35], [5, 1.45], [9, 1.5], [11, 1.5]],
+    4: [[0, 1.75], [5, 1.85], [7, 1.8], [9, 1.62], [11, 1.62]],
+  } as Record<number, [number, number][]>,
   // 극단 편성: this share of ordinary islands from this island on send one kind as this share of the host
   lopsided: 0.08, lopsidedFrom: 3, lopsidedShare: 0.8,
   generalFirst: 0.8,
@@ -690,6 +699,12 @@ export const treeTier = (n: number, rand: () => number) => {
 export const foeTierOf = (treeT: number) => (treeT <= 2 ? 1 : treeT - 1);
 export const foeTier = (n: number, rand: () => number) => foeTierOf(treeTier(n, rand));
 /** 0.173: every foe past the 3rd island hits and lasts this much more (FOES.lateMight a step), for the high tiers kept rare. */
+/** 판 전체 난이도 (FOES.press): the foe's health and damage at this row of this chapter. */
+export const pressAt = (chapter: number, row: number) => {
+  const m = FOES.press[chapter]; if (!m) return 1;
+  for (let i = 1; i < m.length; i++) if (row <= m[i][0]) { const [r0, v0] = m[i - 1], [r1, v1] = m[i]; return v0 + (v1 - v0) * Math.max(0, Math.min(1, (row - r0) / (r1 - r0 || 1))); }
+  return m[m.length - 1][1];
+};
 export const stageMight = (n: number) => 1 + FOES.lateMight * Math.max(0, n - 3);
 /** The foe tiers a host can hold on the nth island, lowest and highest. */
 export const foeTiers = (n: number): [number, number] => { const sh = tierShares(n); return [1, sh[4] > 0 ? 3 : sh[3] > 0 ? 2 : 1]; };
@@ -1273,7 +1288,10 @@ export const PRISONER = {
 export type EventId = 'armory' | 'refugees' | 'chapel' | 'merchant' | 'ruins'
   | 'wreck' | 'burnt' | 'captive' | 'ice' | 'whalers' | 'abbey' | 'storm' | 'trader' | 'whitePass' | 'whiteDeserters' | 'whiteSmith'
   | 'lionManor' | 'lionLevy' | 'lionKnights' | 'wolfNomads' | 'wolfCaravan' | 'wolfHorses'
-  | 'nobleCompany' | 'siegePrep' | 'royalSpy'; // 4장's own (set on its road, never drawn)
+  | 'nobleCompany' | 'siegePrep' | 'royalSpy' // 4장's own (set on its road, never drawn)
+  | 'mercs' | 'fieldHospital' | 'duel' | 'gamble' | 'oldMap' | 'spring' | 'hunt' | 'deserter' | 'smith' | 'oldField'
+  | 'brokenCart' | 'storyteller' | 'plague' | 'instructor' | 'ambush' // 공통 (그림이 들어오면 길에 나옴)
+  | 'tomb' | 'lantern' | 'watchman' | 'runestone' | 'oasis' | 'sandstorm' | 'slavers' | 'ironMine' | 'taxman' | 'boltNest';
 /** head and line: the caption over the scene and its one bold line. */
 export const EVENTS: Record<EventId, { name: string; text: string; options: [string, string] | [string, string, string]; head?: string; line?: string }> = {
   nobleCompany: { name: '몰락한 가문의 병사들', head: '떠돌이 정예병', line: '섬길 주군을 잃은 종사들이 새 일자리를 찾는다', text: '함께 싸워 온 병사들이 용병단에 합류하려 한다.',
@@ -1318,16 +1336,71 @@ export const EVENTS: Record<EventId, { name: string; text: string; options: [str
     options: ['쉬기: 부상자 회복', '강행군: 금 +40 · 병사 1명 부상'] },
   trader: { name: '안개 속 상인선', head: '안개 속 상인선', line: '모피와 호박을 실은 배', text: '먼 나라 상인이 값을 부른다',
     options: ['호박 사기: 금 60 · 유물 1개', '모피 팔기: 금 +40'] },
+  // 새 이벤트 25종 (이야기 방식; public/assets/ui/ev-<id>.webp 그림이 있을 때만 길에 나온다)
+  mercs: { name: '떠돌이 용병단', head: '떠돌이 용병단', line: '값만 맞으면 누구 편에도 서는 자들', text: '우두머리가 손가락 세 개를 펴 보인다',
+    options: ['고용: 금 80 · 3티어 병사 1명', '거절: 병사 경험치 +5'] },
+  fieldHospital: { name: '야전 치료소', head: '길가의 야전 치료소', line: '약초 냄새 나는 천막에 의원이 있다', text: '돈을 내면 모두 돌봐 주겠단다',
+    options: ['치료: 금 40 · 부상자 전원 회복', '약초만 얻기: 부상자 1명 회복'] },
+  duel: { name: '결투 신청', head: '적의 용사', line: '적 용사가 홀로 나와 칼끝을 겨눈다', text: '이기면 그가 가진 것을, 지면 이름을 잃는다',
+    options: ['결투: 장수 1명이 1대1로 싸움 · 승리 시 유물과 금, 패배 시 장수 부상', '무시: 병사 경험치 +5'] },
+  gamble: { name: '도박판', head: '길가의 도박판', line: '주사위 굴러가는 소리', text: '판돈만 걸면 누구든 앉을 수 있다',
+    options: ['판돈 걸기: 금 50 · 반반 확률로 두 배 또는 전부 잃음', '구경: 병사 경험치 +5'] },
+  oldMap: { name: '낡은 지도', head: '버려진 짐', line: '빛바랜 지도에 붉은 표시가 남았다', text: '이 근방 길이 적혀 있다',
+    options: ['읽기: 앞길의 랜덤 이벤트 정체 공개', '팔기: 금 +30'] },
+  spring: { name: '맑은 샘', head: '바위틈의 샘', line: '차갑고 맑은 물이 솟는다', text: '병사들이 앞다퉈 물통을 채운다',
+    options: ['쉬어 가기: 다음 전투 병사 체력 +10%', '물 팔기: 금 +25'] },
+  hunt: { name: '사냥터', head: '사슴이 뛰노는 숲', line: '짐승 발자국이 잔뜩 찍혀 있다', text: '사냥은 좋은 훈련이지만 다칠 수도 있다',
+    options: ['사냥: 병사 경험치 +15 · 부상 위험', '고기 팔기: 금 +35'] },
+  deserter: { name: '탈영병', head: '숨어 있던 탈영병', line: '군복을 벗어 던진 병사가 떨고 있다', text: '받아 주면 싸우겠다고 한다',
+    options: ['받아주기: 1티어 병사 1명 · 도둑질 위험', '돌려보내기: 장수 출전 기록 +1'] },
+  smith: { name: '떠돌이 대장장이', head: '떠돌이 대장장이', line: '수레에 모루를 싣고 다니는 장인', text: '쓸 만한 물건을 몇 개 만들어 두었다',
+    options: ['사기: 금 40 · 장비 1개', '고철 팔기: 금 +30'] },
+  oldField: { name: '옛 전장', head: '잊힌 전장', line: '녹슨 칼과 뼈가 풀숲에 흩어져 있다', text: '쓸 만한 것이 묻혀 있을지 모른다',
+    options: ['뒤지기: 유물 1개 · 부상 위험', '묻어주기: 병사 경험치 +15'] },
+  brokenCart: { name: '부서진 짐수레', head: '길 막은 짐수레', line: '바퀴 빠진 수레 옆에서 상인이 한숨을 쉰다', text: '고쳐 주면 사례하겠단다',
+    options: ['고쳐 주기: 금 +40 · 병사 1명 부상', '지나치기: 병사 경험치 +5'] },
+  storyteller: { name: '이야기꾼', head: '선술집 이야기꾼', line: '이 땅의 우두머리 이야기를 안다는 노인', text: '술 한 잔이면 무엇이든 말해 준다',
+    options: ['이야기 듣기: 금 10 · 이번 장 보스의 기술 공개', '술만 마시기: 병사 경험치 +10'] },
+  plague: { name: '역병 도는 마을', head: '역병 도는 마을', line: '문마다 흰 천이 걸려 있다', text: '약을 나눠 주면 소문이 퍼질 것이다',
+    options: ['약 나눠 주기: 금 30 · 모든 부족 우호도 +2', '피해 가기: 다음 야영지 회복 확률 절반'] },
+  instructor: { name: '은퇴한 교관', head: '은퇴한 교관', line: '흉터투성이 노병이 장작을 팬다', text: '한 명쯤은 제대로 가르쳐 주겠단다',
+    options: ['훈련 맡기기: 금 60 · 병사 1명 즉시 승급 가능', '조언 듣기: 병사 경험치 +10'] },
+  ambush: { name: '매복 흔적', head: '매복의 흔적', line: '덤불 속에 적이 숨었던 자리가 있다', text: '아직 근처에서 쉬고 있을 것이다',
+    options: ['역매복: 적 진지를 기습하는 전투 · 승리 시 금 2배', '돌아가기: 금 +15'] },
+  tomb: { name: '봉인된 무덤', head: '봉인된 무덤', line: '쇠사슬로 감긴 석관이 놓여 있다', text: '봉인 아래서 무언가 긁는 소리가 난다',
+    options: ['봉인 지키기: 유물 1개', '파헤치기: 금 +100 · 다음 전투 적 증원'] },
+  lantern: { name: '안개 속 등불', head: '안개 속 등불', line: '안개 너머에서 등불 하나가 흔들린다', text: '누가 들고 있는지는 보이지 않는다',
+    options: ['따라가기: 보물 또는 함정 전투', '무시: 병사 경험치 +5'] },
+  watchman: { name: '마지막 파수꾼', head: '마지막 파수꾼', line: '무너진 망루에 노병 하나가 남았다', text: '지킬 것이 사라졌으니 함께 가겠단다',
+    options: ['합류: 2티어 병사 1명', '보급품 받기: 금 +40'] },
+  runestone: { name: '룬 비석', head: '전사의 룬 비석', line: '피로 새긴 룬이 희미하게 빛난다', text: '맹세하면 힘을 주지만 적도 깨어난다',
+    options: ['맹세: 다음 전투 아군 공격 +10% · 적 15% 증원', '비석 깨기: 금 +50'] },
+  oasis: { name: '오아시스', head: '숨은 오아시스', line: '모래 언덕 사이에 야자수가 서 있다', text: '물도 그늘도 넉넉하다',
+    options: ['쉬기: 부상자 회복', '물 팔기: 금 +60'] },
+  sandstorm: { name: '모래폭풍', head: '모래폭풍', line: '하늘이 누렇게 물든다', text: '버틸 것인가, 돌아갈 것인가',
+    options: ['버티기: 병사 경험치 +20 · 부상 위험', '우회하기: 금 -20'] },
+  slavers: { name: '노예상 행렬', head: '노예상 행렬', line: '사슬에 묶인 사막 사람들이 끌려간다', text: '노예상은 값을 부른다',
+    options: ['풀어주기: 병사 2명 · 사막 우호도 +3', '거래하기: 금 +80 · 사막 우호도 -3'] },
+  ironMine: { name: '철광산', head: '버려진 철광산', line: '갱도 입구에 광석 수레가 남았다', text: '대장간 도구도 그대로다',
+    options: ['장비 만들기: 장비 1개', '광석 팔기: 금 +70'] },
+  taxman: { name: '왕국 징세관', head: '철왕국 징세관', line: '징세관이 호위병을 거느리고 길을 막는다', text: '통행세를 내라고 한다',
+    options: ['세금 내기: 금 -40', '거부하기: 징세관 호위대와 전투 · 승리 시 금 +90'] },
+  boltNest: { name: '버려진 쇠뇌 진지', head: '버려진 쇠뇌 진지', line: '쇠뇌와 화살통이 진지에 남았다', text: '쓸 만한 것이 꽤 있다',
+    options: ['쇠뇌 챙기기: 유물 1개', '화살 챙기기: 원거리 병사 경험치 +20'] },
 };
 /** The meetings each realm's roads hold (the merchant also stands at the shop row). */
+/** 새 이벤트는 그림(public/assets/ui/ev-<id>.webp)이 들어와야 길에 나온다: 빌드할 때 vite.config가 있는 그림 목록을 넣어 준다 (테스트에선 없음). */
+const EV_ART: readonly string[] = typeof __EV_ART__ !== 'undefined' ? __EV_ART__ : [];
+const drawn = (ids: EventId[]) => ids.filter((id) => EV_ART.includes(id));
+const NEW_COMMON = drawn(['mercs', 'fieldHospital', 'duel', 'gamble', 'oldMap', 'spring', 'hunt', 'deserter', 'smith', 'oldField', 'brokenCart', 'storyteller', 'plague', 'instructor', 'ambush']);
 export const REALM_EVENTS: Record<Realm, EventId[]> = {
-  dead: ['armory', 'refugees', 'chapel', 'merchant', 'ruins'],
-  north: ['wreck', 'burnt', 'captive', 'ice', 'whalers', 'abbey', 'storm', 'trader'],
-  south: ['wreck', 'burnt', 'captive', 'whalers', 'abbey', 'trader'],
-  west: ['wreck', 'burnt', 'captive', 'whalers', 'abbey', 'trader'],
-  white: ['whitePass','whiteDeserters','whiteSmith','chapel','merchant','ruins'],
-  lion: ['lionManor', 'lionLevy', 'lionKnights', 'chapel', 'merchant', 'ruins'],
-  wolf: ['wolfNomads', 'wolfCaravan', 'wolfHorses', 'chapel', 'merchant', 'ruins'],
+  dead: ['armory', 'refugees', 'chapel', 'merchant', 'ruins', ...NEW_COMMON, ...drawn(['tomb', 'lantern', 'watchman'])],
+  north: ['wreck', 'burnt', 'captive', 'ice', 'whalers', 'abbey', 'storm', 'trader', ...NEW_COMMON, ...drawn(['runestone'])],
+  south: ['wreck', 'burnt', 'captive', 'whalers', 'abbey', 'trader', ...NEW_COMMON, ...drawn(['oasis', 'sandstorm', 'slavers'])],
+  west: ['wreck', 'burnt', 'captive', 'whalers', 'abbey', 'trader', ...NEW_COMMON, ...drawn(['ironMine', 'taxman', 'boltNest'])],
+  white: ['whitePass','whiteDeserters','whiteSmith','chapel','merchant','ruins', ...NEW_COMMON],
+  lion: ['lionManor', 'lionLevy', 'lionKnights', 'chapel', 'merchant', 'ruins', ...NEW_COMMON],
+  wolf: ['wolfNomads', 'wolfCaravan', 'wolfHorses', 'chapel', 'merchant', 'ruins', ...NEW_COMMON],
 };
 export const EVENT_LIST = REALM_EVENTS.dead;
 
@@ -1548,15 +1621,15 @@ export const RELICS: Record<RelicId, { name: string; tier: RelicTier; note: stri
   marchMap: { tier: 1, name: '행군 지도', note: '야영지 효과 +50%', fit: null },
   shell: { tier: 1, name: '순례자의 조가비', note: '갈림길에서 얻는 금·경험치 +30%', fit: null },
   cloak: { tier: 1, name: '장수의 망토', note: '장수 체력 +15%', fit: 'hero' },
-  pitch: { tier: 1, name: '송진 항아리', note: '불이 2초 더 탄다', fit: null },
+  pitch: { tier: 1, name: '송진 항아리', note: '원거리 병사의 화살이 10% 확률로 불을 붙이고, 불이 2초 더 탄다', fit: 'ranged' },
   javQuiver: { tier: 1, name: '가죽 투창 통', note: '투창·투척도끼 +1자루', fit: 'thrown' },
   helm: { tier: 1, name: '철 투구', note: '아군이 받는 화살 피해 -8%', fit: null },
-  rope: { tier: 1, name: '매듭 밧줄', note: '기병이 비탈에서 느려지지 않는다', fit: 'mounted' },
+  rope: { tier: 1, name: '매듭 밧줄', note: '아군이 진흙·덤불·바위·비탈에서 느려지지 않는다', fit: null },
   drum: { tier: 1, name: '군악대 북', note: '웨이브가 일어날 때 5초간 아군 이동 +30%', fit: null },
   coastFlag: { tier: 2, name: '해안 연대 군기', note: '창병 공격력 +20%', fit: 'spear' },
   clanShield: { tier: 2, name: '산악 씨족 방패 문장', note: '방패 든 병사가 받는 피해 -20%', fit: 'shield' },
   hammer: { tier: 2, name: '명장의 망치', note: '근접 병사가 방어력 25% 무시', fit: 'melee' },
-  ram: { tier: 2, name: '파성추 쇠머리', note: '방패 든 망자에게 피해 +50%', fit: null },
+  ram: { tier: 2, name: '파성추 쇠머리', note: '방패 든 적에게 주는 피해 +35%', fit: null },
   horn: { tier: 2, name: '망루 나팔', note: '높은 곳에서 쏘는 보너스(사거리·피해) 두 배', fit: 'ranged' },
   mail: { tier: 2, name: '무거운 사슬 갑옷', note: '근접 병사가 받는 피해 -20%', cost: '근접 병사 이동 -15%', fit: 'melee' },
   contract: { tier: 2, name: '용병 계약서', note: '전투마다 2티어 용병 1명이 부대를 따라다니며 자동 엄호', cost: '전투 후 금 -15 (전투 전 금이 15 미만이면 따라오지 않음)', fit: null },

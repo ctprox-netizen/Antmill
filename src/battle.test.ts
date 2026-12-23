@@ -5,7 +5,7 @@ import { linked, makeIsland, propAt, steps } from './island.ts';
 import { nextChapter, heroFace, offeredFace, nextHeroSquad, nextSquad, squadOf, SQUADS, campaignWon, newArmy, meritOf, heroOffer, hireHero, heroCapOf, heroCostOf, rollStart, heroPower, promote, settle, hire, hireCost, rankOf, joinHero, PRISONERS, makeCamp, meet, canChoose, promotions, randomBand, type Army } from './army.ts';
 import { attack, clearQueue, queueOrder, lineOrder, has, holdGround, matchPace, stop, hostFor, hitChance, setFormation, startSkirmish, startBattle, step, result, tileAt, order, hurt, sight, strikeFor, forgetTrees, type Battle, type Unit } from './battle.ts';
 import { DIRS, key, rng, toWorld } from './hex.ts';
-import { RELICS, bossKit, isHouse, houseOf, foeRealm, FOE_TREES, foeLine, foeAt, foePower, treeKind, REALM_EVENTS, REALM_ELITES, LATER_REALMS, HERO_LOOKS, HERO_NAMES, COUNTERS, BATTLE, HUTS, CAMPAIGN, GENERAL, GOAL, REP, FIELD_LIST, FIELDS, FOES, HERO_PERKS, PERKS, PERK_LEVELS, HERO_LEVEL, foeTier, foeTiers, stageMight, lineup, ORIGINS, PROMOTIONS, ROUTE, RAID, RAIDS, FOE_KIT, UNITS, MASTERY, WOUNDS, finalKind, promoteXp, type Origin, type UnitKind } from './data.ts';
+import { pressAt, RELICS, bossKit, isHouse, houseOf, foeRealm, FOE_TREES, foeLine, foeAt, foePower, treeKind, REALM_EVENTS, REALM_ELITES, LATER_REALMS, HERO_LOOKS, HERO_NAMES, COUNTERS, BATTLE, HUTS, CAMPAIGN, GENERAL, GOAL, REP, FIELD_LIST, FIELDS, FOES, HERO_PERKS, PERKS, PERK_LEVELS, HERO_LEVEL, foeTier, foeTiers, stageMight, lineup, ORIGINS, PROMOTIONS, ROUTE, RAID, RAIDS, FOE_KIT, UNITS, MASTERY, WOUNDS, finalKind, promoteXp, type Origin, type UnitKind } from './data.ts';
 import { HERO_BODY, HERO_DEFS, MERIT } from './heroes.ts';
 import { choices, go, hostStage, makeRoute, realmOf, type Place } from './route.ts';
 
@@ -667,7 +667,7 @@ test('a later chapter: its own realm, gold and the hurt healed, and a host that 
   assert.equal(hostStage({ chapter: 2, row: 0 }), FOES.laterFrom - 0.5, 'the first landing is half a stage easier');
   assert.ok(hostStage({ chapter: 2, row: 8 }) > hostStage({ chapter: 2, row: 0 }));
   const b = startBattle(makeIsland(21), army, 21);
-  assert.ok(Math.abs(b.foeMight - FOES.laterMight * stageMight(hostStage(army.route)) * (FOES.realmMight[realmOf(army.route)] ?? 1)) < 1e-9);
+  assert.ok(Math.abs(b.foeMight - FOES.laterMight * pressAt(army.route.chapter, army.route.row) * stageMight(hostStage(army.route)) * (FOES.realmMight[realmOf(army.route)] ?? 1)) < 1e-9);
   assert.equal(makeRoute(5, 1).realm, 'dead');
 });
 
@@ -2050,6 +2050,7 @@ test('each realm comes on its own way: desert volley, steppe screen, royal knigh
       const army = newArmy(2, ['conscript', 'spearman', 'crossbow', 'conscript', 'spearman', 'crossbow', 'conscript', 'hunter'], seed);
       army.route.realm = realm; army.route.chapter = 2;
       const b = startBattle(makeContinentalBattlefield(seed, 'plain', undefined, false, realm), army, seed);
+      b.foeMight = (b.foeMight ?? 1) / pressAt(army.route.chapter, army.route.row); // the realms' ways, not the difficulty curve
       b.hunt = true;
       for (let i = 0; i < 20 * 120 && b.phase !== 'over'; i++) step(b, 0.05);
       hit = Object.values(b.bands ?? {}).some((band) => band[seen[realm]] !== undefined && band[seen[realm]] !== false);
