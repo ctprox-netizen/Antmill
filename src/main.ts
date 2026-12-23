@@ -939,7 +939,7 @@ const equipEffects = (s: EquipmentStats) => [
 const atVillage = () => army.route.rows[army.route.row]?.[army.route.col]?.type === 'village';
 /** A piece's lines: who it is made for first, then what it does. */
 /** 도감: who a relic is for, by the ability it works through (melee/ranged/forest are left to the note) */
-const RELIC_FIT_TAG: Partial<Record<NonNullable<RelicFit>, string>> = { shield: '「방패」 병사용', spear: '「돌격 저지」 병사용', xbow: '「쇠뇌」 병사용', mounted: '「기마」 병사용', charge: '「돌격」 병사용', thrown: '「투척」 병사용', hero: '장수용' };
+const RELIC_FIT_TAG: Partial<Record<NonNullable<RelicFit>, string>> = { shield: '방패 병사용', spear: '돌격 저지 병사용', xbow: '쇠뇌 병사용', mounted: '기마 병사용', charge: '돌격 병사용', thrown: '투척 병사용', hero: '장수용' };
 const gearLines = (id: EquipmentId) => { const f = gearFit(id); return [...(f ? [`${EQUIPMENT_FIT_NAME[f]} 전용`] : []), ...equipEffects(EQUIPMENT[id].stats)]; };
 let codexTab: 'units' | 'foes' | 'heroes' | 'relics' | 'equipment' | 'skills' | 'traits' = 'units';
 let crownCodex = false;

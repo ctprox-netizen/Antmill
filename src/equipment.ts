@@ -22,7 +22,7 @@ export type EquipmentStats = {
 /** Who may wear a piece: none for anyone. */
 export type EquipmentFit = 'melee' | 'ranged' | 'shield' | 'spear' | 'xbow' | 'mounted' | 'thrown';
 /** What a 전용 piece asks of its wearer: an ability (the 「」 names are the 특성 chips) or, for the plainest pieces, how it fights. */
-export const EQUIPMENT_FIT_NAME: Record<EquipmentFit, string> = { melee: '근접 공격', ranged: '활·쇠뇌 사격', shield: '「방패」', spear: '「돌격 저지」', xbow: '「쇠뇌」', mounted: '「기마」', thrown: '「투척」' };
+export const EQUIPMENT_FIT_NAME: Record<EquipmentFit, string> = { melee: '근접 공격', ranged: '활·쇠뇌 사격', shield: '방패', spear: '돌격 저지', xbow: '쇠뇌', mounted: '기마', thrown: '투척' };
 /** 외날 대도끼's sweep: at most this many beside the target, each for this share of the blow (a 휩쓸기 wave sweeps 3 at 60%). */
 export const EQUIP_CLEAVE = { max: 2, dmg: 0.35 };
 export interface EquipmentDef { name: string; tier: EquipmentTier; price: number; note: string; stats: EquipmentStats; fit?: EquipmentFit }
