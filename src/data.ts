@@ -460,10 +460,11 @@ export const FOES = {
   laterFrom: 5, laterStep: 0.4, laterMight: 1.03,
   // 난이도 곡선 (일반 전투만; 정예·보스·목표 전투는 그대로): the host's size at each row of chapters 1-3, so the climb runs
   // smooth instead of in steps (the growth step past the chapter's goal row made 2장 9·10칸 a cliff, 3장 opened too soft)
+  curveTier: 0.5, // ...of a row's lift above 1, this share comes as soldiers one tier up instead of more of them
   curve: {
     1: [1, 0.95, 1, 1, 1.1, 1.13, 1.15, 1, 1.02, 0.96, 1, 1],
     2: [1, 0.93, 0.92, 1, 0.94, 0.97, 0.98, 1, 0.84, 0.76, 1, 1],
-    3: [1, 1.12, 1.1, 1, 1.18, 1.04, 0.95, 1, 1.02, 0.88, 1, 1],
+    3: [1, 1.12, 1.1, 1, 1.18, 1.04, 0.95, 1, 1, 0.88, 1, 1],
   } as Record<number, number[]>,
   // 극단 편성: this share of ordinary islands from this island on send one kind as this share of the host
   lopsided: 0.08, lopsidedFrom: 3, lopsidedShare: 0.8,
