@@ -305,7 +305,7 @@ export type FeatureKind = 'wall' | 'wallCorner' | 'log' | 'logCross' | 'tower' |
   | 'well' | 'woodpile' | 'haystack' | 'stall' | 'netRack' | 'fishRack' | 'rowboat' | 'posts';
 /** 적 전술: 협공 (waves split over two graves at once), 휩쓸기 (heavy blows that catch a packed crowd), 기습 (runners that go for the shooters). */
 export type Tactic = 'pincer' | 'cleave' | 'raid';
-export const TACTIC_NAMES: Record<Tactic, string> = { pincer: '협공', cleave: '휩쓸기', raid: '기습' };
+export const TACTIC_NAMES: Record<Tactic, string> = { pincer: '협공', cleave: '난타', raid: '기습' };
 
 /** Which tactics the foe uses: none on the first islands, one for a while, then one or two; drawn from the battle's seed. */
 export function rollTactics(n: number, seed: number, mode?: BattleMode): Tactic[] {

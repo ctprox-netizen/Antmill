@@ -625,13 +625,13 @@ export const BOSS_EPITHET: Partial<Record<UnitKind, string>> = {
 };
 /** 보스의 외침: the move's name, called out over the boss's head as it starts it (view.ts). */
 export const BOSS_SAY: Partial<Record<UnitKind, Partial<Record<string, string>>>> = {
-  general: { windup: '휩쓸어라!', charge: '돌격!', rage: '분노!' },
+  general: { windup: '반월 베기!', charge: '망자 돌진!', rage: '방패를 버려라!' },
   jarl: { spinUp: '도끼 회전베기!', frenzy: '광전사의 고함!', charge: '방패 돌진!' },
   sandLord: { rear: '선회 돌격!', throw: '투창 세례!' },
-  ironMarshal: { execWind: '처형!', volleyMark: '일제사격 명령!', shieldwall: '방패벽!' },
+  ironMarshal: { execWind: '처형!', volleyMark: '일제사격 명령!', shieldwall: '강철 방패벽!' },
   whiteCaptain: { square: '장창 방진!', hookAim: '갈고리!', swords: '대검 근위, 앞으로!' },
   lionCommander: { lanes: '기사단, 횡대 돌격!', duel: '결투를 청한다!', cry: '사자 군기 아래로!' },
-  wolfKhan: { rest: '말을 세워라!', feign: '물러나라!', lassoAim: '올가미!', throw: '화살비!', phase2: '내가 직접 간다!' },
+  wolfKhan: { rest: '말을 세워라!', feign: '물러나라!', lassoAim: '늑대 올가미!', throw: '화살비!', phase2: '내가 직접 간다!' },
 };
 /** 보스 고유 패턴의 첫 안내: what to do about each move, told the first time it comes in a battle. */
 export const BOSS_TIP: Partial<Record<string, string>> = {
@@ -648,7 +648,7 @@ export const BOSS_TIP: Partial<Record<string, string>> = {
   duel: '결투 지목! 금색 원의 장수가 크게 다침, 창병 뒤로 빼기',
   feign: '위장 후퇴! 쫓아가면 측면에서 매복',
   ambush: '매복 기병 출현',
-  lassoAim: '올가미! 붉은 원 밖으로 장수를 빼기',
+  lassoAim: '늑대 올가미! 붉은 원 밖으로 장수를 빼기',
   phase2: '칸이 직접 돌격! 창병으로 받아치기',
   rest: '칸이 말을 세움! 몇 초간 도망치지 않으니 지금 붙기',
 };
@@ -659,7 +659,7 @@ export const BOSS_MOVES: Partial<Record<UnitKind, { cry: string; rush: string; t
   whiteCaptain: { cry: '전열 정비', rush: '미늘창 돌격', throw: '쇠뇌 엄호 사격', wall: '방진 재정비', wallTip: '측면을 공략하고 집중 사격 구역에서 이탈', crew: '장창·미늘창·쇠뇌병' },
   lionCommander: { cry: '사자 군기 함성', rush: '기사단 돌격', throw: '장궁 일제사격', wall: '방패 전열', wallTip: '화살이 잘 안 통함, 창병으로 돌격을 막고 근접으로 밀어붙이기', crew: '기사·중갑 보병·장궁병' },
   wolfKhan: { cry: '늑대 함성', rush: '기마 돌격', throw: '화살비', wall: '위장 후퇴', wallTip: '화살이 잘 안 통함, 쫓지 말고 창병으로 받아치기', crew: '창기병·궁기병·기마 검병' },
-  ironMarshal: { cry: '진군 북', rush: '방패 돌진', throw: '일제사격 명령', wall: '방패벽', wallTip: '화살이 잘 안 통함, 근접으로 밀어붙이기', crew: '집행관과 방패병' },
+  ironMarshal: { cry: '진군 북', rush: '방패 돌진', throw: '쇠뇌 사격', wall: '강철 방패벽', wallTip: '화살이 잘 안 통함, 근접으로 밀어붙이기', crew: '집행관과 방패병' },
 };
 /** 2장 보스 기술 표 for a unit kind (the jarl's when it has none). */
 export const bossKit = (k: UnitKind): BossKit => BOSS_KITS[k] ?? JARL;
@@ -1039,7 +1039,7 @@ export const FORMATIONS: Record<Formation, { name: string; icon: string }> = {
   square: { name: '밀집 방진', icon: '▣' }, // a close square block: fighters at the front, shooters in the back ranks (every fight starts so)
   wideSquare: { name: '넓은 방진', icon: '⊞' }, // the same square with room between: a wide swing catches fewer
   wedge: { name: '돌파', icon: '▲' }, // a wedge, its point toward the foe: on the march it goes quicker and hits harder on arrival
-  wall: { name: '방패벽', icon: '▬' }, // one long front, two ranks at most
+  wall: { name: '일자 대열', icon: '▬' }, // one long front, two ranks at most
   loose: { name: '산개', icon: '∴' }, // spread wide apart, every other row half a step over (no F key: the menu only)
 };
 export const FORMATION_LIST = Object.keys(FORMATIONS) as Formation[];
@@ -1360,7 +1360,7 @@ export const PERKS: Record<Perk, { name: string; auto?: number; note: string }> 
   block: { name: '막기', note: '앞쪽 근접 공격 30% 막기. 이동 -20%' },
   bash: { name: '방패 치기', auto: 5, note: '5초마다 방패 치기: 1.5초 기절' },
   shieldDrill: { name: '방패 교관', note: '주변 화살 피해 -15% × 방패병 수 (최대 60%)' },
-  taunt: { name: '도발', auto: 15, note: '15초마다 도발 4초, 받는 피해 -50%' },
+  taunt: { name: '도발 태세', auto: 15, note: '15초마다 도발 4초, 받는 피해 -50%' },
   lastStand: { name: '최후의 저항', note: '전투마다 한 번, 죽을 일격을 버티고 3초 무적' },
   guardian: { name: '수호자', note: '주변 아군 피해 25%를 대신 받는다' },
   longHaft: { name: '긴 자루', note: '사거리 +0.4, 새로 붙은 적에게 첫 타격 두 배' },
@@ -1379,7 +1379,7 @@ export const PERKS: Record<Perk, { name: string; auto?: number; note: string }> 
   rapid: { name: '속사', note: '공격 간격 -33%, 화살 피해 -10%' },
   volley: { name: '일제 사격 지휘', auto: 15, note: '15초마다 주변 사수 일제 사격' },
   fireArrow: { name: '불화살', auto: 12, note: '12초마다 불화살, 옆으로 번진다' },
-  burst: { name: '연사', auto: 20, note: '20초마다 5초 동안 쉬지 않고 쏜다 (간격 1/3)' },
+  burst: { name: '속사', auto: 20, note: '20초마다 5초 동안 쉬지 않고 쏜다 (간격 1/3)' },
   marksman: { name: '명사수', note: '주변 사수: 주술사·궁수 우선 사격' },
   bodkin: { name: '철촉 볼트', note: '방어력·방패 완전 관통' },
   quickLoad: { name: '빠른 장전', note: '장수와 반경 6 안의 아군 석궁병 장전 -20%' },

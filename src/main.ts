@@ -1236,9 +1236,9 @@ function closeOnOutside(pop: HTMLElement, from?: HTMLElement, keep = '.map-host-
 const O = BOSS_OWN;
 const BOSS_SKILLS: Partial<Record<UnitKind, [string, string][]>> = {
   general: [
-    ['휩쓸기', `${GENERAL.sweepEvery}초마다 도끼를 들어 올린 뒤(${GENERAL.windup}초, 바닥에 붉은 부채꼴) 앞쪽 120° 반경 ${GENERAL.sweepRadius}를 벰. 공격력 ×${GENERAL.sweepDmg}, 방패병은 절반`],
-    ['돌격', `${GENERAL.chargeEvery}초마다 ${GENERAL.chargeFrom}~${GENERAL.chargeRange} 거리의 가장 먼 사수에게 돌진. 공격력 ×${GENERAL.chargeDmg}. 창병이 앞을 막으면 저지되어 기절`],
-    ['방패를 버림', `체력 ${GENERAL.rageAt * 100}% 이하: 방패를 버리고 공격이 빨라짐(받는 피해 증가). 휩쓸기 ${GENERAL.sweepEveryRaged}초마다`],
+    ['반월 베기', `${GENERAL.sweepEvery}초마다 도끼를 들어 올린 뒤(${GENERAL.windup}초, 바닥에 붉은 부채꼴) 앞쪽 120° 반경 ${GENERAL.sweepRadius}를 벰. 공격력 ×${GENERAL.sweepDmg}, 방패병은 절반`],
+    ['망자 돌진', `${GENERAL.chargeEvery}초마다 ${GENERAL.chargeFrom}~${GENERAL.chargeRange} 거리의 가장 먼 사수에게 돌진. 공격력 ×${GENERAL.chargeDmg}. 창병이 앞을 막으면 저지되어 기절`],
+    ['방패를 버림', `체력 ${GENERAL.rageAt * 100}% 이하: 방패를 버리고 공격이 빨라짐(받는 피해 증가). 반월 베기 ${GENERAL.sweepEveryRaged}초마다`],
     ['뿔나팔', '방패를 버린 뒤 가장 가까운 무덤에서 친위대(중갑·방패 해골) 소환'],
   ],
   jarl: [
@@ -1256,7 +1256,7 @@ const BOSS_SKILLS: Partial<Record<UnitKind, [string, string][]>> = {
   ironMarshal: [
     ['처형', `${O.ironMarshal.execEvery}초마다 반경 ${O.ironMarshal.execReach} 안에서 체력 ${O.ironMarshal.execBelow * 100}% 미만인 병사를 골라(노란 원) 걸어감. 닿으면 붉은 원 ${O.ironMarshal.execWind}초 뒤 내려찍어 즉사(장수는 최대 체력 ${O.ironMarshal.execHero * 100}% 피해). 그 전에 물리면 빗나감`],
     ['일제사격 명령', `${O.ironMarshal.volleyEvery}초마다 쇠뇌병 ${O.ironMarshal.volleyMin}명 이상이 노릴 수 있는 병사 발밑에 붉은 원(반경 ${O.ironMarshal.volleyRadius}). ${O.ironMarshal.volleyWind}초 뒤 사거리 안 쇠뇌병 전원이 그 자리로 사격(각 공격력 ×${O.ironMarshal.volleyDmg}). 원 밖으로 나가면 피함`],
-    ['방패벽', `체력 ${Math.round(bossKit('ironMarshal').wallAt * 100)}% 이하부터 ${bossKit('ironMarshal').wallEvery}초마다 반경 ${bossKit('ironMarshal').wallReach} 안의 적이 ${bossKit('ironMarshal').wallTime}초간 화살 피해 ${Math.round(JARL.wallCut * 100)}%만 받음`],
+    ['강철 방패벽', `체력 ${Math.round(bossKit('ironMarshal').wallAt * 100)}% 이하부터 ${bossKit('ironMarshal').wallEvery}초마다 반경 ${bossKit('ironMarshal').wallReach} 안의 적이 ${bossKit('ironMarshal').wallTime}초간 화살 피해 ${Math.round(JARL.wallCut * 100)}%만 받음`],
     ['육상 증원', `체력 ${bossKit('ironMarshal').shipsAt.map((x) => Math.round(x * 100) + '%').join('·')}에서 집행관과 방패병 합류`],
   ],
   whiteCaptain: [
@@ -1274,7 +1274,7 @@ const BOSS_SKILLS: Partial<Record<UnitKind, [string, string][]>> = {
   wolfKhan: [
     ['뒤돌아 쏘기', `거리 ${O.wolfKhan.kiteNear}~${O.wolfKhan.kiteFar}를 유지하며 ${O.wolfKhan.shotEvery}초마다 활을 쏨(공격력 ×${O.wolfKhan.shotDmg}). 가까이 오면 빠짐`],
     ['위장 후퇴', `${O.wolfKhan.feignEvery}초마다 기병과 함께 물러남. ${O.wolfKhan.ambushCheck}초 뒤 병사 둘 이상이 쫓아와 있으면 측면에서 매복 기병 등장(최대 ${O.wolfKhan.ambushes}번)`],
-    ['올가미', `${O.wolfKhan.lassoEvery}초마다 반경 ${O.wolfKhan.lassoReach} 안의 장수 발밑에 붉은 원, ${O.wolfKhan.lassoWind}초 뒤 ${O.wolfKhan.lassoPull}만큼 끌고 와 공격력 ×${O.wolfKhan.lassoDmg}, ${O.wolfKhan.lassoStun}초 넘어뜨림. 원 밖으로 나가면 빗나감`],
+    ['늑대 올가미', `${O.wolfKhan.lassoEvery}초마다 반경 ${O.wolfKhan.lassoReach} 안의 장수 발밑에 붉은 원, ${O.wolfKhan.lassoWind}초 뒤 ${O.wolfKhan.lassoPull}만큼 끌고 와 공격력 ×${O.wolfKhan.lassoDmg}, ${O.wolfKhan.lassoStun}초 넘어뜨림. 원 밖으로 나가면 빗나감`],
     ['화살비', `${bossKit('wolfKhan').throwEvery}초마다 붉은 원(반경 ${bossKit('wolfKhan').throwRadius})을 표시하고 ${bossKit('wolfKhan').throwWind}초 뒤 착탄`],
     ['말 고르기', `${O.wolfKhan.restEvery}초마다 ${O.wolfKhan.restTime}초간 말을 세우고 제자리에서 싸움(금색 원). 근접으로 붙을 기회`],
     ['직접 돌격', `체력 ${O.wolfKhan.chargeAt * 100}% 이하: 활을 거두고 직접 돌격해 근접전. 창병으로 받아치기`],
@@ -3423,7 +3423,7 @@ $('start').onclick = () => {
 
 /** 4장 상륙: the fleet sails in and each 부대 comes ashore before the fight starts. The battle waits, the HUD steps aside;
  *  a button (or Esc) skips it. */
-let landingPlaying = false;
+let landingPlaying = false, bossCine = false;
 function landingIntro(b: Battle) {
   landingPlaying = true;
   setPaused(true);
@@ -5081,6 +5081,11 @@ function frame(now: number) {
   // time slows while you drag a selection or a card; a battle runs a little under real time throughout (BATTLE.tempo)
   const held = (fighting || demo) && view.stopping(real) ? 0 : 1; // 히트스톱
   view.showBoss = fighting && !demo && !tutorial; // 보스 입장: only in a real fight
+  if (view.showing !== bossCine) { // 보스 입장: the whole HUD out of the way, as for the landing
+    bossCine = view.showing;
+    if (bossCine) { $('hud').classList.add('cinematic'); document.body.classList.add('boss-cine'); }
+    else { document.body.classList.remove('boss-cine'); if (!landingPlaying && !marchPlaying) $('hud').classList.remove('cinematic'); }
+  }
   const scale = (!fighting || paused || view.showing ? 0 : boxing || dragging ? BATTLE.slowMo : 1) * BATTLE.tempo * held * view.finisherScale; // 보스 입장: the fight holds still
   if (demo) { // the title screen's battle: no toasts or results; a fresh one a little after it ends
     step(battle, real * BATTLE.tempo * held);
@@ -5138,7 +5143,7 @@ function frame(now: number) {
         if (e.move === 'cry') toast(`${who} ${bm?.cry ?? '함성'}: 주변 ${REALMS[battle.realm].foe} 분발`);
         if (e.move === 'ships') toast('증원 선단 상륙');
         if (e.move === 'throw' && !throwTold) { throwTold = true; toast(`${who} ${bm?.throw ?? '투척'}! 붉은 원에서 벗어나기`); }
-        if (e.move === 'shieldwall') toast(`${who} ${bm?.wall ?? '방패벽'}: ${bm?.wallTip ?? ''}`);
+        if (e.move === 'shieldwall') toast(`${who} ${bm?.wall ?? '강철 방패벽'}: ${bm?.wallTip ?? ''}`);
         const tip = BOSS_TIP[e.move];
         if (tip && !bossTold.has(e.move)) { bossTold.add(e.move); toast(`${who}: ${tip}`); }
       }
