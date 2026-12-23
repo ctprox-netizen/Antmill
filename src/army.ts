@@ -4,7 +4,7 @@ import { bornTraits, ensureTraits, rollScar, rollWound, slotKey, soldierMods } f
 const BOSS_KINDS_ALL = new Set<UnitKind>(Object.values(FOE_TREES).map((t) => t.boss));
 import { rng } from './hex.ts';
 import { HERO_FX, fx, heroLook, COMMON_HEROES, HERO_CHAPTER_UP, HERO_DEFS, HERO_OFFER, MERIT, heroCap, heroDef, heroHireCost } from './heroes.ts';
-import { EQUIPMENT, EQUIPMENT_LIST, equipmentTierForRow, rollEquipmentReward, type EquipmentId } from './equipment.ts';
+import { EQUIPMENT, EQUIPMENT_LIST, EQUIPMENT_RENAMED, equipmentTierForRow, gearFit, rollEquipmentReward, sellPrice, type EquipmentId } from './equipment.ts';
 import { finished, makeRoute, realmOf, routePeoples, type HireSlot, type Place, type Route } from './route.ts';
 
 export interface SoldierHistory { battles: number; kills: number; survived: number; falls: number; bestIsland: number; wounds?: number; recoveries?: number }
@@ -678,7 +678,45 @@ export function buyEquipment(army: Army, id: EquipmentId): boolean {
  place.equipmentWares = place.equipmentWares.filter((ware) => ware !== id);
  return true;
 }
-export function equipEquipment(army: Army, soldierId: number, id: EquipmentId): boolean { const soldier=[...army.soldiers,...army.heroes].find(s=>s.id===soldierId); if(!soldier||equipmentCount(army,id)<1)return false; const stock=army.equipmentInventory??={}; stock[id]=(stock[id]??0)-1; if(stock[id]<=0)delete stock[id]; if(soldier.equipment)stock[soldier.equipment]=(stock[soldier.equipment]??0)+1; soldier.equipment=id; return true; }
+export function equipEquipment(army: Army, soldierId: number, id: EquipmentId): boolean { const soldier=[...army.soldiers,...army.heroes].find(s=>s.id===soldierId); if(!soldier||equipmentCount(army,id)<1||!canWear(soldier.kind,id))return false; const stock=army.equipmentInventory??={}; stock[id]=(stock[id]??0)-1; if(stock[id]<=0)delete stock[id]; if(soldier.equipment)stock[soldier.equipment]=(stock[soldier.equipment]??0)+1; soldier.equipment=id; return true; }
+/** Whether a soldier or hero of this kind can wear a piece: a piece made for one kind of soldier fits only that kind. */
+export function canWear(kind: UnitKind, id: EquipmentId): boolean {
+  const st = UNITS[kind];
+  switch (gearFit(id)) {
+    case 'melee': return !st.ranged;
+    case 'ranged': return !!st.ranged && st.ammo === undefined;
+    case 'shield': return st.shield !== undefined;
+    case 'spear': return !!st.antiCharge;
+    case 'xbow': return XBOW.has(kind);
+    case 'mounted': return !!st.mounted;
+    case 'thrown': return st.ammo !== undefined;
+    default: return true;
+  }
+}
+/** Someone in the army could wear it. */
+export const anyWears = (army: Army, id: EquipmentId) => [...army.soldiers, ...army.heroes].some((s) => canWear(s.kind, id));
+/** Sell one spare piece from the stores at a village, for half its price. */
+export function sellEquipment(army: Army, id: EquipmentId): boolean {
+  if (army.route.rows[army.route.row]?.[army.route.col]?.type !== 'village' || equipmentCount(army, id) < 1) return false;
+  const stock = army.equipmentInventory ??= {}; stock[id] = (stock[id] ?? 0) - 1; if (stock[id]! <= 0) delete stock[id];
+  army.gold += sellPrice(id);
+  return true;
+}
+/** A save from before the equipment rework: pieces that were cut become their replacement, and a piece worn by
+ *  someone who can no longer wear it goes back to the stores. */
+export function fixEquipment(army: Army) {
+  const now = (id: string) => (EQUIPMENT_RENAMED[id] ?? (id in EQUIPMENT ? id : undefined)) as EquipmentId | undefined;
+  const stock: Partial<Record<EquipmentId, number>> = {};
+  for (const [id, n] of Object.entries(army.equipmentInventory ?? {})) { const to = now(id); if (to && n) stock[to] = (stock[to] ?? 0) + n; }
+  for (const s of [...army.soldiers, ...army.heroes]) {
+    if (!s.equipment) continue;
+    const to = now(s.equipment);
+    if (to && canWear(s.kind, to)) s.equipment = to;
+    else { if (to) stock[to] = (stock[to] ?? 0) + 1; delete s.equipment; }
+  }
+  army.equipmentInventory = stock;
+  return army;
+}
 export function dismissSoldier(army: Army, id: number): boolean { const i=army.soldiers.findIndex(s=>s.id===id); if(i<0)return false; unequipEquipment(army,id); army.soldiers.splice(i,1); return true; }
 export function unequipEquipment(army: Army, soldierId: number): boolean { const soldier=[...army.soldiers,...army.heroes].find(s=>s.id===soldierId); if(!soldier?.equipment)return false; const stock=army.equipmentInventory??={}; stock[soldier.equipment]=(stock[soldier.equipment]??0)+1; delete soldier.equipment; return true; }
 /** Promote up to n random first-tier soldiers one step (노장의 경험). */
@@ -700,7 +738,7 @@ export function startPerk(army: Army, perk: RunPerk) {
     promoteRecruits(army, PERK_FX.veterans);
   }
   if (perk === 'smith') { // 대장장이 동행: a piece of common gear to begin with
-    const common = EQUIPMENT_LIST.filter((id) => EQUIPMENT[id].tier === 1);
+    const common = EQUIPMENT_LIST.filter((id) => EQUIPMENT[id].tier === 1 && !gearFit(id));
     const id = common[Math.floor(army.rand() * common.length)];
     if (id) { const stock = army.equipmentInventory ??= {}; stock[id] = (stock[id] ?? 0) + 1; }
   }
@@ -958,7 +996,7 @@ export function settle(army: Army, res: BattleResult, boss: boolean, elite = fal
   let foundEquipment: EquipmentId | null = null;
   if (res.won && elite) army.offer = offer(army, RELIC_DROP.eliteOffer + (army.perk === 'dealer' ? PERK_FX.dealerSpoils : 0), army.route.row >= RELIC_DROP.lateRow ? RELIC_DROP.eliteTiersLate : RELIC_DROP.eliteTiers, true);
   else if (res.won && !boss && !story && army.rand() < RELIC_DROP.battle + (goal === 'seal' ? GOAL.sealRelic : 0)) { found = draw(army, tierOf(army, RELIC_DROP.battleTiers)); if (found) take(army, found); }
-  const equipmentReward = res.won && !story ? rollEquipmentReward(army.rand, equipmentTierForRow(army.route.row), elite, boss) : null;
+  const equipmentReward = res.won && !story ? rollEquipmentReward(army.rand, equipmentTierForRow(army.route.row), elite, boss, (id) => anyWears(army, id)) : null;
   if (equipmentReward) { foundEquipment = equipmentReward; const stock = army.equipmentInventory ??= {}; stock[foundEquipment] = (stock[foundEquipment] ?? 0) + 1; }
   // 포로 징집: each of the host felled has a small chance to join the 포로 부대, while there is room
   const captured: UnitKind[] = [];

@@ -3,7 +3,7 @@ import { RELICS } from './data.ts';
 // The run in progress, kept in localStorage so it can be continued later. Pure apart from the storage passed in.
 import { rng } from './hex.ts';
 import { extendChapter4 } from './route.ts';
-import { restoreDeveloperGold, type Army } from './army.ts';
+import { fixEquipment, restoreDeveloperGold, type Army } from './army.ts';
 
 /** Where the run stood: on the route map, or at the place just entered (a village, or a battle not yet won). */
 export type At = 'map' | 'here';
@@ -35,7 +35,7 @@ export function load(store: Store, developer = false): Saved | null {
     }
     extendChapter4(s.army.route); // 4장: the road past the coast, for a run saved with the coast alone
     if (!s.army.heroSquads) { for (const h of s.army.heroes ?? []) if (!h.squad) h.squad = 1; s.army.heroSquads = true; } // a hero that stood apart now leads 1부대
-    return { at: s.at === 'here' ? 'here' : 'map', army: restoreDeveloperGold({ relics: [], equipmentInventory: {}, ...s.army, rand: rng(s.army.seed * 31 + s.army.nextId) }) }; // a run saved before relics has none
+    return { at: s.at === 'here' ? 'here' : 'map', army: fixEquipment(restoreDeveloperGold({ relics: [], equipmentInventory: {}, ...s.army, rand: rng(s.army.seed * 31 + s.army.nextId) })) }; // fixEquipment: the pieces cut in the rework // a run saved before relics has none
   } catch {
     return null;
   }

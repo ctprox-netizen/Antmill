@@ -8775,3 +8775,20 @@ body[data-tut="battle"][data-coach="3"] #coach-next { animation: tut-glow 1.1s e
   #village.ev-book .evb-card .evb-chips { flex-wrap: wrap !important; row-gap: 2px; max-height: 38px; }
   #village.ev-book .evb-card .evb-chips .chip { flex: 0 1 auto; }
 }
+
+/* equipment rework: who a piece is made for, and selling the spare */
+.gear-effects span.gear-fit { background: #2a2414; border-color: #a08040; color: #f0d890; }
+#relic-tip .gear-effects span.gear-fit { background: #3a2f1499; color: #f0d890; }
+.gear-acts { display: flex; gap: 6px; }
+.gear-acts .gear-wear { flex: 1; }
+.gear-acts .gear-sell { flex: 0 0 auto; min-height: 36px; padding: 0 10px; font-size: 13px; white-space: nowrap; }
+#village .stall-tabs { display: flex; gap: 4px; margin: -2px 0 2px; }
+#village .stall-tab { flex: 1; min-height: 24px; padding: 2px 0; border-radius: 5px; border: 1px solid #6b5030; background: rgba(0, 0, 0, .35); color: #c9b48c; font: 800 12px/1 system-ui, sans-serif; cursor: pointer; }
+#village .stall-tab.on { background: linear-gradient(#6a4a22, #3e2a12); border-color: #d9a94e; color: #ffe3a0; box-shadow: inset 0 0 6px rgba(255, 212, 92, .25); }
+/* the anvil sits on the stall's top plank at its own shape, however wide the stall: the frame no longer carries it */
+[data-ui="wood"] #village .stall { position: relative; border-image-source: url('/assets/ui/zv-stall-plain.webp'); }
+[data-ui="wood"] #village .stall:not(.inn)::after { content: ''; position: absolute; left: 50%; top: 4px; width: 36px; aspect-ratio: 59 / 34; transform: translateX(-50%); background: url('/assets/ui/zv-anvil.webp') center / contain no-repeat; pointer-events: none; }
+@media (max-height: 500px) { [data-ui="wood"] #village .stall:not(.inn)::after { top: 2px; width: 24px; } }
+/* the shop gets the room: the inn takes less, and only as much as its note when no one stays */
+#village .village-side > .stall:not(.inn) { flex-grow: 1.5; }
+#village .village-side > .stall.inn:has(> .stall-list > .stall-empty:only-child), #village .village-side > .stall.inn:has(.inn-cards > .stall-empty:only-child) { flex: 0 0 auto; }

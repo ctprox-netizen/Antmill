@@ -2,7 +2,7 @@
 // Pick one of the linked places in the next step. Pure.
 import { PEOPLES, NOBLE_COMPANY, REALM_ELITES, REALM_EVENTS, FIELD_LIST, fieldFor, FOES, GOAL, GOAL_LIST, realmsForChapter, MODE, MODE_LIST, ROUTE, type BattleMode, type Realm, type EliteKind, type EventId, type Field, type GoalKind, type Origin, type RelicId, type UnitKind , type TraitId } from './data.ts';
 import { rng } from './hex.ts';
-import { EQUIPMENT, EQUIPMENT_LIST, equipmentTierForRow, type EquipmentId } from './equipment.ts';
+import { EQUIPMENT, EQUIPMENT_LIST, EQUIPMENT_ON_SALE, equipmentTierForRow, type EquipmentId } from './equipment.ts';
 
 export type PlaceType = 'battle' | 'elite' | 'village' | 'camp' | 'event' | 'goal' | 'boss';
 // stock: recruits a village can still spare, or 1 while a camp's or meeting's choice is still to make
@@ -63,7 +63,7 @@ export function extendChapter4(route: Route): Route {
   const camp = (title: string, next = one): Place => ({ type: 'camp', origin: null, field: null, stock: 1, lane: mid, next, title });
   const event = (id: EventId, title: string): Place => ({ type: 'event', origin: null, field: null, stock: 1, lane: mid, next: one, event: id, title });
   const village = (title: string, row: number, shop: boolean): Place => {
-    const rand = rng(row * 97 + 4001), pool = EQUIPMENT_LIST.filter((id) => EQUIPMENT[id].tier <= equipmentTierForRow(row)), wares: EquipmentId[] = [];
+    const rand = rng(row * 97 + 4001), pool = EQUIPMENT_ON_SALE.filter((id) => EQUIPMENT[id].tier <= equipmentTierForRow(row)), wares: EquipmentId[] = [];
     while (shop && wares.length < Math.min(ROUTE.villageWares, pool.length)) { const id = pool[Math.floor(rand() * pool.length)]; if (!wares.includes(id)) wares.push(id); }
     return { type: 'village', origin: routePeoples(route)[0], field: null, stock: ROUTE.villageStock, lane: mid, next: one, title, allyVillage: true, equipmentWares: wares };
   };
@@ -180,7 +180,7 @@ export function makeRoute(seed: number, chapter: number, selectedRealm?: Realm, 
       if (type === 'village' && ROUTE.restRows.some((v) => Math.abs(v - r) === 1)) type = 'battle';
     }
     p.type = type;
-    if (type === 'village') { p.origin = peoples[Math.floor(rand() * peoples.length)]; p.stock = ROUTE.villageStock; const pool = EQUIPMENT_LIST.filter((id) => EQUIPMENT[id].tier <= equipmentTierForRow(r)); p.equipmentWares = []; while (p.equipmentWares.length < Math.min(ROUTE.villageWares, pool.length)) { const id = pool[Math.floor(rand() * pool.length)]; if (!p.equipmentWares.includes(id)) p.equipmentWares.push(id); } }
+    if (type === 'village') { p.origin = peoples[Math.floor(rand() * peoples.length)]; p.stock = ROUTE.villageStock; const pool = EQUIPMENT_ON_SALE.filter((id) => EQUIPMENT[id].tier <= equipmentTierForRow(r)); p.equipmentWares = []; while (p.equipmentWares.length < Math.min(ROUTE.villageWares, pool.length)) { const id = pool[Math.floor(rand() * pool.length)]; if (!p.equipmentWares.includes(id)) p.equipmentWares.push(id); } }
     else if (type === 'camp') p.stock = 1;
     else if (type === 'event') { p.stock = 1; p.event = r === ROUTE.shopRow && i === shopAt ? 'merchant' : EVENT_LIST[Math.floor(rand() * EVENT_LIST.length)]; }
     // the very first battle is always the familiar coast; after that any field
