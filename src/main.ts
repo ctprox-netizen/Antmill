@@ -939,7 +939,8 @@ function fitTree(box: HTMLElement | null, space: HTMLElement | null = box, fill 
     if ((w * fill - 12) / wide() >= Math.min(1.8, byHeight)) break;
     root.style.removeProperty('--step');
   }
-  const k = Math.max(.05, Math.min(cap, fit()));
+  const floor = innerHeight <= 500 ? .85 : .05; // a phone on its side: readable cards, the tree scrolls instead
+  const k = Math.max(floor, Math.min(cap, fit()));
   root.style.zoom = (Math.floor(k * 1000) / 1000).toFixed(3);
 }
 /** One size for every people's tree in a space: the zoom the largest of them gets, so no tree's cards come out bigger than another's. */

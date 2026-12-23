@@ -8782,15 +8782,22 @@ body.boss-cine #hud.cinematic > #bars { visibility: visible; } /* 보스 입장:
 body.boss-cine #hud #battle-headline, body.boss-cine #hud #battle-headline * { visibility: hidden !important; }
 /* 모바일 가로(낮은 화면): 길 위 사건·야영지의 선택지가 한눈에 들어오게 */
 @media (max-height: 500px) {
-  #village.ev-book .evb-cards { --ch: 54px !important; gap: 5px !important; display: grid !important; grid-template-columns: 1fr 1fr; }
+  #village.ev-book .evb-cards { --ch: 60px !important; align-content: start; gap: 5px !important; display: grid !important; grid-template-columns: 1fr 1fr; }
   #village.ev-book .evb-cards:not(:has(> .evb-card:nth-child(3))) { grid-template-columns: 1fr; }
-  [data-ui] #village.ev-book .evb-card { padding-right: 10px !important; }
+  [data-ui] #village.ev-book .evb-card { padding-right: 10px !important; padding-left: 10px !important; grid-template-columns: 34px minmax(0, 1fr) !important; gap: 8px !important; }
+  [data-ui] #village.ev-book .evb-card .evb-ic { width: 34px !important; height: 34px !important; }
+  [data-ui] #village.ev-book .evb-card { border-image: none !important; border: 1px solid #b98d45aa !important; border-radius: 7px !important; background: linear-gradient(#4a3420, #2e2014) !important; padding-top: 3px !important; padding-bottom: 3px !important; }
+  [data-ui] #village.ev-book .evb-card { height: auto !important; min-height: 60px !important; max-height: none !important; overflow: visible; }
+  [data-ui] #village.ev-book .evb-card.picked { border-color: #f0cd72 !important; box-shadow: 0 0 0 1px #f0cd72, 0 0 14px #f0cd7266 !important; }
+  [data-ui] #village.ev-book .evb-card:disabled { opacity: .6; }
   [data-ui] #village.ev-book:not([hidden]), [data-ui] #village.ev-book #village-hire.evb { grid-template-columns: 34% minmax(0, 1fr); }
   #village.ev-book .evb-story h2 { font-size: 16px; }
-  [data-ui] #village.ev-book .evb-card .evb-chips { flex-wrap: nowrap; overflow: hidden; }
+  [data-ui] #village.ev-book .evb-card .evb-chips { flex-wrap: wrap !important; gap: 2px 3px; max-height: none; overflow: hidden; }
+  [data-ui] #village.ev-book .evb-card .evb-chips .chip { font-size: 10px; padding: 0 5px; line-height: 14px; flex: none; }
   #village.ev-book .evb-side .evn .evn-now { font-size: 14px; line-height: 1.4; }
-  #village.ev-book .evb-side .evn .evn-hint { font-size: 11px; }
-  [data-ui] #village.ev-book .evb-card .evb-body b { font-size: 14px !important; margin-bottom: 2px !important; line-height: 1.2; }
+  #village.ev-book .evb-side .evn .evn-hint { display: none; }
+  [data-ui] #village.ev-book .evb-card .evb-body b { font-size: 13px !important; margin-bottom: 1px !important; line-height: 16px !important; height: auto !important; }
+  [data-ui] #village.ev-book .evb-card .evb-body { gap: 0 !important; }
   [data-ui] #village.ev-book .evb-card .chip { font-size: 11px; }
   #village.ev-book .evb-go { min-height: 36px; padding: 4px 0; font-size: 15px; }
 }
@@ -8816,4 +8823,23 @@ body.boss-cine #hud #battle-headline, body.boss-cine #hud #battle-headline * { v
 @media (max-height: 500px) {
   #tree #tree-tabs { min-height: 0; max-height: calc(100dvh - 110px); overflow-y: auto; overflow-x: hidden; align-self: start; scrollbar-width: thin; }
   #tree #tree-close { position: relative; z-index: 2; }
+}
+/* 모바일 가로(낮은 화면): 설정 줄 간격을 줄이고 그래픽 품질을 한 줄로 */
+@media (max-height: 420px) {
+  #settings .settings-grid { row-gap: 6px; }
+  #settings .ui-pick { gap: 6px; }
+  #settings .ui-pick button { min-height: 0; padding: 4px 8px; }
+  #settings #quality-pick { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  #settings h1 { margin-bottom: 4px; }
+}
+/* 모바일 가로: 마을 장비 상점 이름 두 줄까지, 줄임표 대신 */
+@media (max-height: 500px) {
+  #village .village-side .stall-item b { white-space: normal; overflow: hidden; text-overflow: clip; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; font-size: 10px; line-height: 1.15; }
+  #village .village-side .stall-item small { white-space: nowrap; }
+  #tree #tree-body, #codex .tree { overflow: auto; }
+}
+/* 모바일 가로(낮은 화면): 보스 체력바를 맨 위 가운데로 올려 전장을 덜 가리게 */
+@media (max-height: 520px) and (pointer: coarse), (max-height: 420px) {
+  #hud #battle-headline:has(#boss-bar:not([hidden])) { top: max(6px, env(safe-area-inset-top)); width: min(340px, 44vw); }
+  #hud #battle-headline #boss-bar i { height: 10px; }
 }

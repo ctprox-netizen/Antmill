@@ -2,6 +2,13 @@
 export interface PatchNote { v: string; d: string; items: string[] } // d: the day it shipped (KST, YYYY-MM-DD): the notes are tabbed by day
 
 export const PATCH_NOTES: PatchNote[] = [
+  { v: '0.216.3', d: '2026-12-23', items: [
+    '모바일 전투 보스 체력바를 화면 맨 위로 이동, 보스 기술명 외침이 화면 밖으로 잘리던 문제 수정.',
+    '모바일 병종 트리·도감 트리 카드 글자 확대, 넘치는 부분은 스크롤로 확인.',
+    '모바일 야영지·길 위 사건 선택지의 효과 표시가 잘리던 문제 수정.',
+    '모바일 마을 장비 상점 이름을 두 줄까지 표시.',
+    '모바일 설정 화면 줄 간격 축소, 그래픽 품질 버튼 한 줄 배치.',
+  ] },
   { v: '0.216.2', d: '2026-12-23', items: [
     '보스 입장 연출 중 섬 이름 안내가 겹쳐 뜨던 문제 수정.',
     '모바일 첫 방문 안내 창 수정: 버튼이 화면 아래로 잘리던 문제.',
