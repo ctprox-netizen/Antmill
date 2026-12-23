@@ -8657,8 +8657,8 @@ body.boss-cine #hud.cinematic > #bars { visibility: visible; } /* 보스 입장:
 #village.ev-book .evb-cards:has(> .evb-card:nth-child(3)) { --ch: min(100px, clamp(96px, 8vw, 110px)); gap: 10px; }
 #village.ev-book .evb-cards:has(> .evb-card:nth-child(4)) { --ch: 76px; gap: 8px; }
 #village.ev-book .evb-cards:has(> .evb-card:nth-child(4)) .evb-body b { font-size: 16px !important; margin-bottom: 4px !important; }
-#village.ev-book .evb-cards:has(> .evb-card:nth-child(4)) .chip { font-size: 12px; padding: 1px 9px; }
-#village.ev-book .evb-cards:has(> .evb-card:nth-child(4)) .evb-chips { gap: 4px; }
+#village.ev-book .evb-cards .chip { /* one size on every event, however many choices */ font-size: 12px; padding: 1px 9px; }
+#village.ev-book .evb-cards .evb-chips { gap: 4px; }
 #village.ev-book .evb-card .evb-block { display: block; margin-top: 4px; font: 700 12px 'Noto Sans KR', sans-serif; color: #ffb27a; }
 #village.ev-book .evb-card:disabled { filter: grayscale(.55) brightness(.8); opacity: 1 !important; }
 /* ===== 이벤트 결과창: 판정 도장 → 한 줄 이야기 → 얻은 것·잃은 것 카드 (좋음 파랑 / 나쁨 주황, 기호로도 구분) ===== */
@@ -8927,3 +8927,7 @@ body.boss-cine #hud #battle-headline, body.boss-cine #hud #battle-headline * { v
 #setup .gear-fits.gear-over { outline: 3px solid #f0cf7a; }
 /* a named man's kind beside his name: the kind gives way (cut short) before the name does */
 #unit-panel .up-head { min-width: 0; } #unit-panel .up-head b { flex: 0 0 auto; max-width: 60%; } #unit-panel .up-head small { min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+/* 부대 보기 at every stop: a plain wooden button beside the way on */
+#village footer #village-squads { margin-left: auto; margin-right: 8px; padding: 6px 16px; font: 700 14px 'Noto Sans KR', sans-serif; color: #f3e2b8; background: #3a2a1a; border: 1px solid #8a6a3c; border-radius: 6px; cursor: pointer; }
+#village footer #village-squads:hover { filter: brightness(1.15); }
+#village.ev-book.ev-open > footer #village-squads { margin-right: 0; }

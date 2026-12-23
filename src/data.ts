@@ -404,7 +404,7 @@ export const BATTLE = {
   bounce: 0.2, // how much of a knock comes back
   dropSpeed: 1.2, seaSpeed: 0.8, // shoved over a drop at least this fast, a body goes over the edge (a cliff down, never up)
   dropDmg: 0.12, // ...and takes this share of its health per level it falls
-  dropStun: 0.8, // ...and lies stunned this long
+  dropStun: 1.4, // ...and lies stunned this long (on its back, after the tumble down)
   maxShove: 7, // the fastest any shove can be: a slide of at most 1 (maxShove / friction)
   launch: 0.9, // how far a killing blow throws the body (for a heavy blow on a body of mass 1)
   launchMax: 2.2,

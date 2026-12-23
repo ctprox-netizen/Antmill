@@ -189,7 +189,7 @@ function show(id: (typeof SCREENS)[number]) {
   if (overChart && !chartUp) { $('map').hidden = false; closePop(); drawMap(); }
   $('relic-tip').hidden = true;
   // the island's ribbon shows as the fight begins, then fades away like the chapter's on the chart
-  if (fresh) { const isle = $('isle'); isle.classList.remove('announce'); requestAnimationFrame(() => requestAnimationFrame(() => isle.classList.add('announce'))); } // after the field's first heavy frames, so none of it is lost to them
+  if (fresh) { const isle = $('isle'); isle.onanimationend = (e) => { if (e.target === isle && /isle-ribbon/.test(e.animationName)) isle.classList.remove('announce'); }; isle.classList.remove('announce'); /* told once: a boss bar coming or going (another animation) must not play it again */ requestAnimationFrame(() => requestAnimationFrame(() => isle.classList.add('announce'))); } // after the field's first heavy frames, so none of it is lost to them
   if (id !== 'title' && id !== 'settings' && id !== 'notes' && id !== 'share' && id !== 'test' && id !== 'codex' && id !== 'run-history' && !(id === 'tree' && treeFromTitle)) demo = false;
   if (id !== 'title' && id !== 'settings' && id !== 'notes' && id !== 'share' && id !== 'codex' && id !== 'run-history' && id !== 'tree') view.setShift(0);
   const menuScreen = id === 'title' || id === 'settings' || id === 'notes' || id === 'share' || id === 'test' || id === 'codex' || id === 'run-history' || (id === 'tree' && treeFromTitle && !treeBack) || testing || tutorial || !!practiceStage;
@@ -2222,8 +2222,13 @@ function enter(col: number, row?: number) {
 
 $('squads-btn').onclick = () => {
   if (army.developerMode && !army.heroes.length && !army.soldiers.length) { toast('먼저 지도에서 노드를 선택해 부대를 확정하세요.'); return; }
+  // opened from a stop (a village, an event not yet answered, the spoils): the roster's back button returns there, never to the map past it
+  const p = here();
+  setupFrom = $('village').hidden ? null : spoils ? 'spoils' : p && (p.type === 'village' || p.type === 'camp' || p.type === 'event') ? p : null;
   showSetup(false);
 };
+let setupFrom: Place | 'spoils' | null = null;
+$('village-squads').onclick = () => $('squads-btn').click(); // 부대 보기 from any stop: back to the stop afterwards
 $('dev-chapters').onclick = () => {
   if (!army.developerMode) return;
   const overlay = el('div', { className: 'game-confirm-overlay' });
@@ -2968,7 +2973,13 @@ function showSetup(battleNext: boolean) {
   show('setup');
   renderSetup();
 }
-$('back').onclick = () => { if (practiceStage === 'roster') { startTutorialBattle(); return; } if (unchoose(army.route)) keep('map'); showMap(); };
+$('back').onclick = () => {
+  if (practiceStage === 'roster') { startTutorialBattle(); return; }
+  const from = setupFrom; setupFrom = null;
+  if (!beforeBattle && from === 'spoils' && army.offer?.length) return showSpoils();
+  if (!beforeBattle && from && from !== 'spoils') return from.type === 'village' ? showVillage(from) : showStop(from);
+  if (unchoose(army.route)) keep('map'); showMap();
+};
 
 // ---------- the promotion tree, one origin at a time ----------
 let treeOrigin: keyof typeof ORIGINS = 'coast';
