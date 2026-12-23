@@ -583,3 +583,4 @@ The formation is set with a 진형 button beside 전체 in the battle cards, for
 - 0.214.1: 이야기 방식 전체 확장(이벤트 18·상점 2·야영지, STORIES camp 키 storyKey, campHeal 분리). 이야기 전투는 settle(story)로 약속 보상만. 난이도 곡선(claude/difficulty-curve의 74c39fd·d237abc 체리픽: DIFFICULTY curve·curveTier).
 - 0.214.2: 지도 뒷이야기 표시 (storyPending, #map-echoes 목록, echo-badge 두루마리: 기한 이후 첫 비전투 칸, 갈 수 있는 길만).
 - 0.214.3: traitBoard 시드를 마을 위치(placeAt row·col)로, heroOffer는 같은 행 다른 마을의 장수 제외.
+- 0.217.0: 사건 일러스트(ev-*.webp 세로판, __EV_ART__)·야영지/행상인 교체. 장비 개편(EquipmentFit·fx·canWear·fixEquipment·EQUIPMENT_RENAMED·__EQ_ART__로 그림 있는 것만 판매), 판매(sellEquipment, 상점 구매/판매 탭). 유물 ram·rope·pitch 변경. 난이도 FOES.press(pressAt: 장·칸별 적 체력·공격력, 보스 제외), tools/run-sim.ts로 유물·장비 포함 측정.
