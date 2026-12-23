@@ -2,6 +2,10 @@
 export interface PatchNote { v: string; d: string; items: string[] } // d: the day it shipped (KST, YYYY-MM-DD): the notes are tabbed by day
 
 export const PATCH_NOTES: PatchNote[] = [
+  { v: '0.217.2', d: '2026-12-23', items: [
+    '튜토리얼 개편: 훈련 지도에서 부대 편성 → 마을 → 이벤트 → 야영지 → 승급·최종 편성 후 전투까지 5단계로 안내.',
+    '튜토리얼 단계마다 눌러야 할 버튼 강조 추가, 이벤트·야영지는 선택 후에만 진행으로 변경.',
+  ] },
   { v: '0.217.1', d: '2026-12-23', items: [
     '전용 장비·유물·장수 기술을 병종이 아닌 특수 능력 기준으로 통일(「방패」·「돌격 저지」·「쇠뇌」·「기마」·「투척」·「돌격」). 「쇠뇌」 능력 추가.',
     '도감 장비·유물에 전용 대상 표시 추가.',
