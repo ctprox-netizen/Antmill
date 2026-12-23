@@ -313,7 +313,7 @@ export interface Host { waves: UnitKind[][]; tiers: number[][]; lopsided?: UnitK
  * raised by FOES.lead) and the rest are shuffled about (×FOES.sway), so no two islands ask for the same answer.
  * An elite band brings its own kinds, whether or not they have risen elsewhere yet.
  */
-export function hostFor(field: Field, n: number, seed: number, boss = false, elite: boolean | EliteKind = false, goal?: GoalKind, realm: Realm = 'dead', grown = 0, mode?: BattleMode): Host {
+export function hostFor(field: Field, n: number, seed: number, boss = false, elite: boolean | EliteKind = false, goal?: GoalKind, realm: Realm = 'dead', grown = 0, mode?: BattleMode, at?: { chapter: number; row: number }): Host {
   const R = REALMS[realm];
   const kind = typeof elite === 'string' ? ELITES[elite] : null;
   const mixRand = rng(seed * 31 + 7);
@@ -334,7 +334,11 @@ export function hostFor(field: Field, n: number, seed: number, boss = false, eli
     mix = [[lopsided, FOES.lopsidedShare], ...rest.map(([k, v]): [UnitKind, number] => [k, (v / sum) * (1 - FOES.lopsidedShare)])];
   }
   const stageCrowd = 1 + FOES.lateCrowd * Math.max(0, n - 3); // no eased middle any more: the host grows steadily from the first island // keep the opening readable, then steadily restore full enemy numbers; more of them later, as most stay low tier
-  const waves = wavesFor(n).map((c) => Math.max(1, Math.round(c * FOES.count * stageCrowd * foeGrowth(grown) * (FIELDS[field].crowd ?? 1) * (elite ? ROUTE.eliteCrowd : boss ? ROUTE.bossCrowd : goal ? GOAL.crowd[goal] : mode ? MODES[mode].crowd : 1)))).map((count) => {
+  const lift = at && !elite && !boss && !goal && !mode ? FOES.curve[at.chapter]?.[at.row] ?? 1 : 1; // 난이도 곡선: ordinary fights only
+  // a harder row: half of it in numbers, half in soldiers a tier up (one tier ≈ FOES.tierPower), so the foe is seen to grow
+  const curve = lift > 1 ? 1 + (lift - 1) * (1 - FOES.curveTier) : lift;
+  const tierUp = lift > 1 ? ((lift - 1) * FOES.curveTier) / (FOES.tierPower - 1) : 0;
+  const waves = wavesFor(n).map((c) => Math.max(1, Math.round(c * FOES.count * stageCrowd * curve * foeGrowth(grown) * (FIELDS[field].crowd ?? 1) * (elite ? ROUTE.eliteCrowd : boss ? ROUTE.bossCrowd : goal ? GOAL.crowd[goal] : mode ? MODES[mode].crowd : 1)))).map((count) => {
     const kinds: UnitKind[] = [];
     for (const [k, share] of mix) for (let c = Math.floor(share * count + mixRand()); c > 0 && kinds.length < count; c--) kinds.push(k);
     while (kinds.length < count) kinds.push(R.filler);
@@ -348,7 +352,7 @@ export function hostFor(field: Field, n: number, seed: number, boss = false, eli
   const total = waves.reduce((a, w) => a + w.length, 0);
   let tops = Math.max(1, Math.round(total * FOES.topCap)) + (elite ? 1 : 0);
   const tiers = waves.map((w) => w.map((k, j) => {
-    let t = Math.min(4, treeTier(n, tr) + (elite && tr() < FOES.eliteUp ? 1 : 0));
+    let t = Math.min(4, treeTier(n, tr) + (elite && tr() < FOES.eliteUp ? 1 : 0) + (tierUp > 0 && tr() < tierUp ? 1 : 0));
     if (t === 4 && tops-- <= 0) t = 3; // the top tier stays a few
     const line = foeLine(k);
     if (line && t < 2 && k === lopsided) t = 2; // a lopsided island's one kind stays that kind
@@ -369,7 +373,7 @@ export function startBattle(island: Island, army: Army, seed: number, boss = fal
   if (inlandRealm(realm) && !island.continental) island = makeContinentalBattlefield(island.seed,island.field,mode,boss,realm);
   const kind = typeof elite === 'string' ? ELITES[elite] : null;
   const n = routeStage(army.route);
-  const { waves, tiers } = host ? structuredClone(host) : hostFor(island.field, hostStage(army.route), seed, boss, elite, goal, realmOf(army.route), growthStep(army.route.chapter, army.route.row), mode);
+  const { waves, tiers } = host ? structuredClone(host) : hostFor(island.field, hostStage(army.route), seed, boss, elite, goal, realmOf(army.route), growthStep(army.route.chapter, army.route.row), mode, army.route);
   const mixRand = rng(seed * 31 + 11); // the huts and a goal's own setup
   const b: Battle = {
     island, n, realm: realmOf(army.route), foeMight: (army.route.chapter > 1 ? FOES.laterMight : 1) * stageMight(hostStage(army.route)) * (FOES.realmMight[realmOf(army.route)] ?? 1), boss, elite: !!elite, captain: kind ? waves[waves.length - 1].length - 1 : -1, waves, tiers, wave: 0, nextWave: BATTLE.firstWave, t: 0, units: [], phase: 'fight', fog: new Set(), fogUntil: Infinity,

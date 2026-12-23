@@ -579,3 +579,4 @@ The formation is set with a 진형 button beside 전체 in the battle cards, for
 - 0.213.7: 이벤트 그림책 max-height:1000px 촘촘 배치. 캡처 도우미 tools/shot-boot.cjs (타이틀엔 army 없음).
 - 0.213.7: 이벤트 그림책 새 그림 틀(evb-frame/card/card-on/btn/btn-down/btn-off/tag/rule.webp, border-image). 카드 높이 --ch 고정으로 원형 자리 유지, 동전형 아이콘은 128%로 테두리 숨김.
 - 0.214.0: 이야기 이벤트 엔진 src/roadStory.ts (장면·조건 잠금·동전 판정·기질·전투 연결 storyWin·뒷이야기 storyFlags) 5종 전환. 결과창 resultView/gainRow (StoryLast gains, 기존 문장은 looseResult로 분해). 동전 coin-head/tail.webp.
+- 0.214.1: 이야기 방식 전체 확장(이벤트 18·상점 2·야영지, STORIES camp 키 storyKey, campHeal 분리). 이야기 전투는 settle(story)로 약속 보상만. 난이도 곡선(claude/difficulty-curve의 74c39fd·d237abc 체리픽: DIFFICULTY curve·curveTier).

@@ -8665,7 +8665,7 @@ body[data-tut="battle"][data-coach="3"] #coach-next { animation: tut-glow 1.1s e
 .evr-ic { width: 46px; height: 46px; border-radius: 50%; background: #2a1a0c center / 120% no-repeat; border: 2px solid rgba(214, 170, 96, .55); overflow: hidden; display: grid; place-items: center; }
 .evr-ic.face { background-size: 150%; background-position: 50% 28%; }
 .evr-ic.hurt { filter: saturate(.6); box-shadow: inset 0 0 0 2px #ff8a2a; }
-.evr-ic.relic { border-radius: 8px; background: #1d140a; } .evr-ic.relic > * { width: 100%; height: 100%; }
+.evr-ic.relic { border-radius: 8px; background-color: #1d140a; background-size: 92%; }
 .evr-txt { display: flex; flex-direction: column; min-width: 0; }
 .evr-txt b { font: 700 16px 'Noto Sans KR', sans-serif; color: #f4e4c2; }
 .evr-txt small { font: 500 12.5px/1.35 'Noto Sans KR', sans-serif; color: #c9b893; }
@@ -8724,3 +8724,9 @@ body[data-tut="battle"][data-coach="3"] #coach-next { animation: tut-glow 1.1s e
 @keyframes coin-toss-tail { 0% { transform: translateY(0) rotateY(0); } 45% { transform: translateY(-46px) rotateY(1080deg); } 85% { transform: translateY(0) rotateY(1980deg); } 92% { transform: translateY(-6px) rotateY(1980deg); } 100% { transform: translateY(0) rotateY(1980deg); } }
 .evr.small .evr-roll { gap: 8px; } .evr.small .evr-coin { width: 26px; height: 26px; } .evr.small .evr-coin .coin { animation-duration: 0s; } .evr.small .evr-coin-say b { font-size: 13px; animation: none; } .evr.small .evr-coin-say small { display: none; }
 @media (prefers-reduced-motion: reduce) { .evr-coin .coin { animation-duration: .01s !important; } .evr-coin-say b { animation: none !important; } }
+/* 전투 결과창 안의 약속된 보상 (이야기 전투) */
+#end-body .end-story { margin: 4px 0 10px; }
+#end-body .evr { display: flex; flex-direction: column; gap: 10px; padding: 14px 16px; background: rgba(20, 12, 6, .55); border: 1px solid rgba(214, 170, 96, .45); border-radius: 10px; text-align: left; }
+#end-body .evr p.evr-line { margin: 0; font: italic 500 15px/1.5 'Noto Serif KR', serif; color: #ecdcbc; }
+#end-body .prizes.two { justify-content: center; grid-template-columns: repeat(2, calc((100% - 24px) / 3)); }
+.evr-ic.relic svg, .evr-ic.relic img { width: 100% !important; height: 100% !important; }
