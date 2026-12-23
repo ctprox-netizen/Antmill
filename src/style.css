@@ -8054,3 +8054,14 @@ img { -webkit-user-drag:none; user-select:none; }
 .uc .tr i.hi { background: #b9862acc; } .uc .tr i.wood { background: #2f6a2acc; } .uc .tr i.mud { background: #6b4a2acc; }
 .marker-note { position: absolute; left: 0; top: 0; z-index: 5; pointer-events: none; white-space: nowrap; padding: 3px 8px; border-radius: 6px; background: #1d150cdd; border: 1px solid #b98d45aa; color: #ffe9b0; font-size: 12px; font-weight: 700; text-shadow: 0 1px 1px #000; }
 @media (min-width: 1100px) { .marker-note { font-size: 14px; padding: 4px 10px; } .uc .tr i { font-size: 12px; line-height: 15px; min-width: 15px; } }
+/* 보스의 외침: a boss calls out the move it starts, big over its head */
+.boss-shout { position: absolute; left: 0; top: 0; z-index: 6; pointer-events: none; white-space: nowrap; font-size: 22px; font-weight: 900; letter-spacing: .02em; color: #ffe08a;
+  text-shadow: -2px -2px 0 #2a0806, 2px -2px 0 #2a0806, -2px 2px 0 #2a0806, 2px 2px 0 #2a0806, 0 0 10px #c0281e, 0 3px 6px #000; animation: boss-shout-in .28s cubic-bezier(.2,1.6,.4,1) both; }
+@keyframes boss-shout-in { from { font-size: 34px; opacity: 0; } to { font-size: 22px; opacity: 1; } }
+@media (min-width: 1100px) { .boss-shout { font-size: 30px; } @keyframes boss-shout-in { from { font-size: 44px; opacity: 0; } to { font-size: 30px; opacity: 1; } } }
+@media (prefers-reduced-motion: reduce) { .boss-shout { animation: none; } }
+/* 보스 입장: its epithet and name, high in the middle of the screen */
+.boss-title { position: absolute; left: 50%; top: 16%; z-index: 7; pointer-events: none; display: flex; flex-direction: column; align-items: center; gap: 4px; white-space: nowrap; transform-origin: 50% 50%; }
+.boss-title small { font-size: 15px; font-weight: 700; letter-spacing: .28em; color: #e8d3a0; text-shadow: 0 2px 4px #000, 0 0 2px #000; padding: 0 18px; border-top: 1px solid #c9a45c99; border-bottom: 1px solid #c9a45c99; }
+.boss-title b { font-size: 40px; font-weight: 900; letter-spacing: .08em; color: #ffe3a0; text-shadow: -2px -2px 0 #2a0806, 2px -2px 0 #2a0806, -2px 2px 0 #2a0806, 2px 2px 0 #2a0806, 0 0 18px #c0281e, 0 4px 10px #000; }
+@media (min-width: 1100px) { .boss-title small { font-size: 20px; } .boss-title b { font-size: 60px; } }

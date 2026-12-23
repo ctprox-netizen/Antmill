@@ -7,7 +7,7 @@ import { streetFor, streetHost, startStreetBattle, stepStreetBattle, laneProgres
 import { convoyFor, convoyHost, convoyCarts, convoyProgress, startConvoyBattle, stepConvoyBattle } from './chapter4Convoy.ts';
 import { clashFor, clashHost, startClashBattle, stepClashBattle, armyAlong, legionPeople, COMMANDER_NAME } from './chapter4Clash.ts';
 import { PATCH_NOTES } from './patchnotes';
-import { CONVOY, CLASH, STREET, rewardMul, RELIC_TIER_NAME, bossRelics, PERK_FX, RUN_PERKS, RUN_PERK_LIST, PRISONER, type RunPerk, codexOriginOrder, codexRealmOrder, realmsForChapter, inlandRealm, BOSS_MOVES, isHouse, houseOf, bossKit, FOE_KIT, FOE_TREES, foePower, treeKind, foeRealm as kindRealm, type Realm, GENERAL, JARL, HERO_LOOKS, BATTLE, COUNTERS, SHORT, type GoalKind, type EliteKind, type BattleMode, CAMP, CAMPAIGN, HUTS, ELITES, EVENTS, FORMATIONS, FORMATION_LIST, FORMATION_KEYS, GOALS, GOAL, MODES, REP, type Formation, type Origin, FIELDS, FIELD_LIST, musterFor, foeTiers, lineup, HERO_LEVEL, FOES, ORIGINS, PEOPLES, capsAt, growthStep, PERKS, PERK_LEVELS, HERO_PERKS, PROMOTIONS, REALMS, RELICS, RELIC_DROP, RELIC_LIST, ROUTE, UNITS, MASTERY, finalKind, promoteCost, type Field, type Perk, type RelicId, type UnitKind } from './data.ts';
+import { CONVOY, CLASH, STREET, rewardMul, RELIC_TIER_NAME, bossRelics, PERK_FX, RUN_PERKS, RUN_PERK_LIST, PRISONER, type RunPerk, codexOriginOrder, codexRealmOrder, realmsForChapter, inlandRealm, BOSS_MOVES, BOSS_TIP, BOSS_OWN, isHouse, houseOf, bossKit, FOE_KIT, FOE_TREES, foePower, treeKind, foeRealm as kindRealm, type Realm, GENERAL, JARL, HERO_LOOKS, BATTLE, COUNTERS, SHORT, type GoalKind, type EliteKind, type BattleMode, CAMP, CAMPAIGN, HUTS, ELITES, EVENTS, FORMATIONS, FORMATION_LIST, FORMATION_KEYS, GOALS, GOAL, MODES, REP, type Formation, type Origin, FIELDS, FIELD_LIST, musterFor, foeTiers, lineup, HERO_LEVEL, FOES, ORIGINS, PEOPLES, capsAt, growthStep, PERKS, PERK_LEVELS, HERO_PERKS, PROMOTIONS, REALMS, RELICS, RELIC_DROP, RELIC_LIST, ROUTE, UNITS, MASTERY, finalKind, promoteCost, type Field, type Perk, type RelicId, type UnitKind } from './data.ts';
 import { makeContinentalBattlefield, makeIsland, northGround, type Island } from './island.ts';
 import {
   HERO_POOL, campaignWon, canHire, heroPower, heroesLeft, hire, joinHero, armyMerit, meritOf, heroOffer, hireHero, heroCapOf, heroCostOf, newArmy, nextChapter, promote, promotions, nextXp, randomBand, soldierLabel,
@@ -1181,6 +1181,7 @@ function closeOnOutside(pop: HTMLElement, from?: HTMLElement, keep = '.map-host-
   setTimeout(() => document.addEventListener('pointerdown', down, true));
 }
 /** 보스 기술: what each boss does in its fight, for the codex card (numbers from GENERAL / JARL). */
+const O = BOSS_OWN;
 const BOSS_SKILLS: Partial<Record<UnitKind, [string, string][]>> = {
   general: [
     ['휩쓸기', `${GENERAL.sweepEvery}초마다 도끼를 들어 올린 뒤(${GENERAL.windup}초, 바닥에 붉은 부채꼴) 앞쪽 120° 반경 ${GENERAL.sweepRadius}를 벰. 공격력 ×${GENERAL.sweepDmg}, 방패병은 절반`],
@@ -1189,31 +1190,43 @@ const BOSS_SKILLS: Partial<Record<UnitKind, [string, string][]>> = {
     ['뿔나팔', '방패를 버린 뒤 가장 가까운 무덤에서 친위대(중갑·방패 해골) 소환'],
   ],
   jarl: [
-    ['함성', `${JARL.cryEvery}초마다 반경 ${JARL.cryReach} 안의 침략자가 ${JARL.cryTime}초간 빨리 공격하고 도망치지 않음`],
+    ['도끼 회전베기', `${O.jarl.spinEvery}초마다 주변에 병사가 둘 이상이면 붉은 원(반경 ${O.jarl.spinRadius})을 표시하고 ${O.jarl.spinWind}초 뒤 ${O.jarl.spinTime}초간 회전하며 전진. ${O.jarl.spinTick}초마다 원 안 전원 공격력 ×${O.jarl.spinDmg}. 끝나면 ${O.jarl.spinDaze}초 비틀거림: 반격 기회`],
     ['방패 돌진', `${JARL.rushEvery}초마다 ${JARL.rushFrom}~${JARL.rushRange} 거리의 가장 가까운 병사에게 돌진. 공격력 ×${JARL.rushDmg}, 주변 병사 ${JARL.rushStun}초 기절. 창병이 막으면 저지`],
-    ['도끼 투척', `${JARL.throwEvery}초마다 ${JARL.throwFrom}~${JARL.throwRange} 거리(사수 우선)에 붉은 원을 표시하고 ${JARL.throwWind}초 뒤 착탄. 원 안 병사는 공격력 ×${JARL.throwDmg} 피해와 기절: 원에서 벗어나면 피함`],
-    ['방패벽 호령', `체력 ${JARL.wallAt * 100}% 이하부터 ${JARL.wallEvery}초마다 반경 ${JARL.wallReach} 안의 적이 ${JARL.wallTime}초간 화살 피해 ${Math.round(JARL.wallCut * 100)}%만 받음: 근접으로 밀어붙이기`],
+    ['광전사의 고함', `체력 ${O.jarl.frenzyAt * 100}% 이하부터 ${O.jarl.frenzyEvery}초마다 반경 ${O.jarl.frenzyReach} 안의 침략자가 ${O.jarl.frenzyTime}초간 공격력 ×${O.jarl.frenzyDmg}, 받는 피해 ×${O.jarl.frenzyTake}. 물러나 사격`],
     ['증원 선단', `체력 ${JARL.shipsAt.map((x) => Math.round(x * 100) + '%').join('·')}에서 배가 상륙해 정예 침략자가 대열을 짜고 진군`],
-    ['족장의 군세', '보스전의 침략자는 방진을 갖춘 채 진군하고 화살을 맞아도 대열을 유지. 바로 앞까지 붙어야 흩어짐'],
   ],
-  sandLord: kitSkills('sandLord', '연맹군', '말을 타고 가장 가까운 병사에게 달려듦', '하늘을 덮는 투창', '모래를 일으켜', '군주의 군세'),
-  whiteCaptain: kitSkills('whiteCaptain','연맹군','미늘창을 앞세워 돌진','쇠뇌 엄호 사격','방진을 다시 갖춰','백십자 중대'),
-  lionCommander: kitSkills('lionCommander', '왕가군', '기사들을 이끌고 가장 가까운 병사에게 돌격', '장궁병이 일제히 쏨', '방패를 맞대어', '기사단장의 군세'),
-  wolfKhan: kitSkills('wolfKhan', '칸국군', '말을 달려 가장 가까운 병사에게 돌격', '궁기병의 화살비', '기병을 흩어 물러나며', '칸의 기마 군단'),
-  ironMarshal: kitSkills('ironMarshal', '철왕국군', '방패를 앞세우고 가장 가까운 병사를 들이받음', '석궁대가 일제히 쏨', '방패를 겹쳐 세워', '원수의 군세'),
+  sandLord: [
+    ['선회 돌격', `${O.sandLord.wheelEvery}초마다 말을 일으켜(${O.sandLord.wheelRear}초, 바닥에 붉은 길) 적진을 꿰뚫고 지나간 뒤 돌아서(${O.sandLord.wheelTurn}초) 다시 달림. 모두 ${O.sandLord.wheelPasses}번. 지나는 병사 공격력 ×${O.sandLord.wheelHit}, ${O.sandLord.wheelStun}초 기절. 창병에 막히면 멈춤`],
+    ['흙먼지', `달린 자리에 ${O.sandLord.dustTime}초간 흙먼지(반경 ${O.sandLord.dustRadius}). 그 안의 아군 사수는 사거리 ×${O.sandLord.dustRange}`],
+    ['투창 세례', `${bossKit('sandLord').throwEvery}초마다 사수 쪽에 붉은 원(반경 ${bossKit('sandLord').throwRadius})을 표시하고 ${bossKit('sandLord').throwWind}초 뒤 착탄. 공격력 ×${bossKit('sandLord').throwDmg}`],
+    ['육상 증원', `체력 ${bossKit('sandLord').shipsAt.map((x) => Math.round(x * 100) + '%').join('·')}에서 호위대와 기병 합류`],
+  ],
+  ironMarshal: [
+    ['처형', `${O.ironMarshal.execEvery}초마다 반경 ${O.ironMarshal.execReach} 안에서 체력 ${O.ironMarshal.execBelow * 100}% 미만인 병사를 골라(노란 원) 걸어감. 닿으면 붉은 원 ${O.ironMarshal.execWind}초 뒤 내려찍어 즉사(장수는 최대 체력 ${O.ironMarshal.execHero * 100}% 피해). 그 전에 물리면 빗나감`],
+    ['일제사격 명령', `${O.ironMarshal.volleyEvery}초마다 쇠뇌병 ${O.ironMarshal.volleyMin}명 이상이 노릴 수 있는 병사 하나에 붉은 원. ${O.ironMarshal.volleyWind}초 뒤 사거리 안 쇠뇌병 전원이 동시에 사격(각 공격력 ×${O.ironMarshal.volleyDmg})`],
+    ['방패벽', `체력 ${Math.round(bossKit('ironMarshal').wallAt * 100)}% 이하부터 ${bossKit('ironMarshal').wallEvery}초마다 반경 ${bossKit('ironMarshal').wallReach} 안의 적이 ${bossKit('ironMarshal').wallTime}초간 화살 피해 ${Math.round(JARL.wallCut * 100)}%만 받음`],
+    ['육상 증원', `체력 ${bossKit('ironMarshal').shipsAt.map((x) => Math.round(x * 100) + '%').join('·')}에서 집행관과 방패병 합류`],
+  ],
+  whiteCaptain: [
+    ['장창 방진', `주변 창·미늘창병 최대 ${O.whiteCaptain.squareSize}명이 총대장 앞에 방진을 짜고 천천히 전진. 방진 병사는 정면 근접 피해 ×${O.whiteCaptain.squareFront}. 측면·후방은 보통`],
+    ['갈고리', `${O.whiteCaptain.hookEvery}초마다 반경 ${O.whiteCaptain.hookReach} 안의 기병·장수에 붉은 원, ${O.whiteCaptain.hookWind}초 뒤 끌어당겨 ${O.whiteCaptain.hookStun}초 넘어뜨림. 그 전에 물러나면 빗나감`],
+    ['대검 근위', `체력 ${O.whiteCaptain.swordsAt * 100}% 이하에서 대검병 ${O.whiteCaptain.swords.length}명이 앞으로 나섬`],
+    ['육상 증원', `체력 ${bossKit('whiteCaptain').shipsAt.map((x) => Math.round(x * 100) + '%').join('·')}에서 장창·미늘창·쇠뇌병 합류`],
+  ],
+  lionCommander: [
+    ['기사 횡대 돌격', `${O.lionCommander.lineEvery}초마다 기사 최대 ${O.lionCommander.lineRiders}명과 횡대를 짜고 바닥에 붉은 띠(길이 ${O.lionCommander.lineLen}) 표시, ${O.lionCommander.lineWind}초 뒤 일제 돌격. 띠 안 병사 공격력 ×${O.lionCommander.lineHit}, ${O.lionCommander.lineStun}초 기절. 창병에 막히면 낙마`],
+    ['결투 지목', `${O.lionCommander.duelEvery}초마다 가장 강한 장수(금색 원)를 ${O.lionCommander.duelTime}초간 집중 공격. 그 장수에게 피해 ×${O.lionCommander.duelDmg}`],
+    ['사자 군기 함성', `${bossKit('lionCommander').cryEvery}초마다 반경 ${bossKit('lionCommander').cryReach} 안의 왕가군이 ${bossKit('lionCommander').cryTime}초간 빨리 공격`],
+    ['육상 증원', `체력 ${bossKit('lionCommander').shipsAt.map((x) => Math.round(x * 100) + '%').join('·')}에서 기사·중갑 보병·장궁병 합류`],
+  ],
+  wolfKhan: [
+    ['뒤돌아 쏘기', `거리 ${O.wolfKhan.kiteNear}~${O.wolfKhan.kiteFar}를 유지하며 ${O.wolfKhan.shotEvery}초마다 활을 쏨(공격력 ×${O.wolfKhan.shotDmg}). 가까이 오면 빠짐`],
+    ['위장 후퇴', `${O.wolfKhan.feignEvery}초마다 기병과 함께 물러남. ${O.wolfKhan.ambushCheck}초 뒤 병사 둘 이상이 쫓아와 있으면 측면에서 매복 기병 등장(최대 ${O.wolfKhan.ambushes}번)`],
+    ['올가미', `${O.wolfKhan.lassoEvery}초마다 반경 ${O.wolfKhan.lassoReach} 안의 장수에 붉은 원, ${O.wolfKhan.lassoWind}초 뒤 ${O.wolfKhan.lassoPull}만큼 끌고 와 ${O.wolfKhan.lassoStun}초 넘어뜨림`],
+    ['화살비', `${bossKit('wolfKhan').throwEvery}초마다 붉은 원(반경 ${bossKit('wolfKhan').throwRadius})을 표시하고 ${bossKit('wolfKhan').throwWind}초 뒤 착탄`],
+    ['직접 돌격', `체력 ${O.wolfKhan.chargeAt * 100}% 이하: 활을 거두고 직접 돌격해 근접전. 창병으로 받아치기`],
+  ],
 };
-/** The 2장 bosses after the jarl: its moves, under their own names and numbers. */
-function kitSkills(k: UnitKind, foe: string, rush: string, rain: string, wall: string, host: string): [string, string][] {
-  const K = bossKit(k), M = BOSS_MOVES[k]!;
-  return [
-    [M.cry, `${K.cryEvery}초마다 반경 ${K.cryReach} 안의 ${foe}이 ${K.cryTime}초간 빨리 공격하고 도망치지 않음`],
-    [M.rush, `${K.rushEvery}초마다 ${K.rushFrom}~${K.rushRange} 거리에서 ${rush}. 공격력 ×${K.rushDmg}, 주변 병사 ${K.rushStun}초 기절. 창병이 막으면 저지`],
-    [M.throw, `${K.throwEvery}초마다 ${K.throwFrom}~${K.throwRange} 거리(사수 우선)에 붉은 원(반경 ${K.throwRadius})을 표시하고 ${K.throwWind}초 뒤 ${rain}. 원 안 병사는 공격력 ×${K.throwDmg} 피해와 기절`],
-    [M.wall, `체력 ${Math.round(K.wallAt * 100)}% 이하부터 ${K.wallEvery}초마다 ${wall} 반경 ${K.wallReach} 안의 적이 ${K.wallTime}초간 화살 피해 ${Math.round(JARL.wallCut * 100)}%만 받음`],
-    [(k === 'ironMarshal' || k === 'whiteCaptain' || k === 'sandLord' || k === 'lionCommander' || k === 'wolfKhan') ? '육상 증원' : '증원 선단', `체력 ${K.shipsAt.map((x) => Math.round(x * 100) + '%').join('·')}에서 ${(k === 'ironMarshal' || k === 'whiteCaptain' || k === 'sandLord' || k === 'lionCommander' || k === 'wolfKhan') ? '안개 너머에서' : '배가 상륙해'} ${M.crew}이 대열을 짜고 진군`],
-    [host, k === 'whiteCaptain' ? '장창을 전열에 배치하고 쇠뇌 엄호 속에 진군. 근접 접촉 또는 장시간 정체 시 대열 해제.' : k === 'wolfKhan' ? '기병을 앞세워 넓게 펼쳐 진군. 맞으면 바로 흩어져 돌격하고, 궁기병은 거리를 두고 돌며 쏘다 화살이 떨어지면 곡도로 돌격. 칸은 위장 후퇴 뒤 다시 돌격.' : k === 'lionCommander' ? '검방병을 앞세우고 장궁 엄호 속에 진군. 화살로는 대열이 흩어지지 않고 근접 접촉 시 해제, 기사는 물러났다 다시 돌격.' : k === 'ironMarshal' ? '안개 너머에서 대열을 이루어 접근하고 첫 공격이 오가기 전까지 대열 유지.' : `보스전의 ${foe}은 방진을 갖춘 채 진군하고 화살을 맞아도 대열을 유지. 바로 앞까지 붙어야 흩어짐`],
-  ];
-}
 function unitCard(k: UnitKind, power = 1, sub?: string, pic = portrait(k), target: HTMLElement = $('codex'), anchor?: { x: number; y: number; y2?: number }, opener?: HTMLElement, actions: HTMLElement[] = [], modelTier = 0) {
   const st = UNITS[k];
   const row = (name: string, v: string) => el('div', { className: 'stat' }, el('span', {}, name), el('b', {}, v));
@@ -3061,7 +3074,7 @@ function renderSetup() {
 $('start').onclick = () => {
   if (!mustered(army).length && !army.heroes.some((h) => heroSquadOf(h) > 0)) { sfx.ui('error'); toast('출전할 병력이 없습니다'); return; }
   { const cap = musterFor(here()?.field ?? 'coast', army.route.chapter, army.route.row), going = mustered(army).length; if (going > cap) { sfx.ui('error'); toast(`이 전장은 병사 ${cap}명까지 출전합니다 (현재 ${going}명)`); renderSetup(); return; } }
-  chargeTold = false; throwTold = false;
+  chargeTold = false; throwTold = false; bossTold.clear();
   commit(army.route); keep('here');
   beforeFight = freeze(army);
   attemptStart = army.runHistory?.elapsedMs ?? 0;
@@ -3366,7 +3379,7 @@ function startTutorialBattle() {
   fighting = true;
   requestLock(); // 전투 시작 클릭의 사용자 제스처 안에서 기본 마우스 가두기
   paused = false;
-  chargeTold = false; throwTold = false;
+  chargeTold = false; throwTold = false; bossTold.clear();
   setPaused(false);
   select([]);
   renderCards();
@@ -3578,7 +3591,7 @@ function startTest() {
   $('retreat-flag').hidden = true;
   fighting = true;
   paused = false;
-  chargeTold = false; throwTold = false;
+  chargeTold = false; throwTold = false; bossTold.clear();
   setPaused(false);
   select(testSetup.auto ? [] : battle.units.filter(u => u.side === 'ally' && !u.fallen).map(u => u.id));
   renderCards();
@@ -3618,7 +3631,7 @@ $('retreat-restart').onclick = () => {
   if (!beforeFight) return;
   army = thaw(beforeFight);
   attemptStart = army.runHistory?.elapsedMs ?? 0;
-  chargeTold = false; throwTold = false;
+  chargeTold = false; throwTold = false; bossTold.clear();
   battle = here()?.coastAssault ? startCoastBattle(army,islandSeed()).battle : here()?.clash ? startClashBattle(army,islandSeed()).battle : here()?.convoy ? startConvoyBattle(army,islandSeed()).battle : here()?.street ? startStreetBattle(army,islandSeed()).battle : startBattle(campaignIsland(), army, islandSeed(), here()?.type === 'boss', here()?.elite ?? here()?.type === 'elite', here()?.goal, hostHere() ?? undefined, here()?.mode);
   view.show(battle);
   retreatMenu.hidden = true;
@@ -4589,6 +4602,7 @@ function tellTactics() {
   }, 180);
 }
 let chargeTold = false, throwTold = false; // the general's first charge of a battle gets a word of advice
+const bossTold = new Set<string>(); // 보스 고유 패턴: each move's word of advice, once a battle
 document.addEventListener('visibilitychange', () => { if (document.hidden && tracking() && ['map','village','setup','hud'].includes(runScreen)) keep(); });
 let perfBattle: Battle | null = null, perfFrames: number[] = [], perfSim = 0, perfView = 0, perfAt = 0, perfSpikes = 0;
 let idleView = 0;
@@ -4611,7 +4625,8 @@ function frame(now: number) {
   last = now;
   // time slows while you drag a selection or a card; a battle runs a little under real time throughout (BATTLE.tempo)
   const held = (fighting || demo) && view.stopping(real) ? 0 : 1; // 히트스톱
-  const scale = (!fighting || paused ? 0 : boxing || dragging ? BATTLE.slowMo : 1) * BATTLE.tempo * held * view.finisherScale;
+  view.showBoss = fighting && !demo && !tutorial; // 보스 입장: only in a real fight
+  const scale = (!fighting || paused || view.showing ? 0 : boxing || dragging ? BATTLE.slowMo : 1) * BATTLE.tempo * held * view.finisherScale; // 보스 입장: the fight holds still
   if (demo) { // the title screen's battle: no toasts or results; a fresh one a little after it ends
     step(battle, real * BATTLE.tempo * held);
     view.orbit(real * 0.12);
@@ -4669,6 +4684,8 @@ function frame(now: number) {
         if (e.move === 'ships') toast('증원 선단 상륙');
         if (e.move === 'throw' && !throwTold) { throwTold = true; toast(`${who} ${bm?.throw ?? '투척'}! 붉은 원에서 벗어나기`); }
         if (e.move === 'shieldwall') toast(`${who} ${bm?.wall ?? '방패벽'}: ${bm?.wallTip ?? ''}`);
+        const tip = BOSS_TIP[e.move];
+        if (tip && !bossTold.has(e.move)) { bossTold.add(e.move); toast(`${who}: ${tip}`); }
       }
     }
     if ((hudTick -= real) <= 0) { updateHud(); hudTick = 0.1; }

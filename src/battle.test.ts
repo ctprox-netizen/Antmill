@@ -1646,7 +1646,7 @@ test('족장: cries its men on, rams with its shield, and calls boats in as it w
     run(b, 1500, (b) => { for (const e of b.events) if (e.type === 'boss') moves.add(e.move); });
     assert.equal(b.phase, 'over');
   }
-  for (const m of ['cry', 'charge', 'ships']) assert.ok(moves.has(m), `${m}: ${[...moves].join()}`);
+  for (const m of ['spinUp', 'charge', 'ships']) assert.ok(moves.has(m), `${m}: ${[...moves].join()}`); // 회전베기·방패 돌진·증원 선단
   assert.ok(!moves.has('rage'));
   const h = hostFor('coast', 6, 3, false, 'berserks', undefined, 'north');
   assert.ok(h.waves.at(-1)!.some((k) => foeLine('berserkRaider')!.includes(k)), 'the 광전사 line, at its tier');
@@ -1666,7 +1666,7 @@ test('남방·서방: each later realm sends its own host, its own boss with its
       run(b, 1500, (b) => { for (const e of b.events) if (e.type === 'boss') moves.add(e.move); });
       assert.equal(b.phase, 'over');
     }
-    for (const m of ['cry', 'charge']) assert.ok(moves.has(m), `${realm} ${m}: ${[...moves].join()}`);
+    for (const m of realm === 'south' ? ['rear', 'throw'] : ['execPick', 'shieldwall']) assert.ok(moves.has(m), `${realm} ${m}: ${[...moves].join()}`); // 선회 돌격·투창 / 처형·방패벽
     assert.ok(!moves.has('rage'));
   }
   assert.ok(bossKit('sandLord').rushRange > bossKit('jarl').rushRange, 'the sand lord rides in from farther');
