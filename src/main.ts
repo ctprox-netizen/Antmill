@@ -2797,7 +2797,7 @@ function storyStop(p: Place, said: string) {
   const camp = p.type === 'camp';
   const ev = camp ? { name: p.title ?? '야영지', head: '휴식', line: '불가에 모여 숨을 고른다', text: '다음 여정을 준비할 시간입니다.' } : p.event === 'merchant' ? { ...EVENTS.merchant, name: '떠돌이 상인', head: '행상' } : p.event === 'ruins' ? { ...EVENTS.ruins, name: p.title ?? '버려진 진지', head: '수색' } : EVENTS[p.event!];
   const realmName = REALMS[realmOf(army.route)].name;
-  const art = camp ? `assets/${realmArt('camp-night')}.webp` : p.event === 'merchant' ? `assets/${realmArt('trader-stall')}.webp` : p.event === 'ruins' ? 'assets/ui/scene-outpost.webp' : `assets/ui/ev-${p.event}.webp`;
+  const art = camp ? `assets/${realmArt('camp-night')}.webp` : p.event === 'merchant' ? `assets/${realmArt('trader-stall')}.webp` : p.event === 'ruins' ? 'assets/ui/ev-ruins.webp' : `assets/ui/ev-${p.event}.webp`;
   const tag = camp ? '휴식' : p.event === 'merchant' ? '상점' : p.event === 'ruins' ? '수색' : '이야기';
   const done = p.stock <= 0 || !sc;
   $('village-title').textContent = ev.name;
@@ -2848,7 +2848,7 @@ function relicStop(p: Place, said: string) {
   } else {
     $('village-title').textContent = p.title ?? '버려진 진지';
     const r = ware[0];
-    bookStop({ art: 'assets/ui/scene-outpost.webp', kicker: `${REALMS[realmOf(army.route)].name} · 수색`, line: '무너진 성벽 안에 물건이 남아 있다', text: '쓸 만한 것을 챙기거나, 남은 물자를 팔아 넘길 수 있다.',
+    bookStop({ art: 'assets/ui/ev-ruins.webp', kicker: `${REALMS[realmOf(army.route)].name} · 수색`, line: '무너진 성벽 안에 물건이 남아 있다', text: '쓸 만한 것을 챙기거나, 남은 물자를 팔아 넘길 수 있다.',
       tag: '수색', lead: '하나를 고르세요. 고른 뒤에는 되돌릴 수 없습니다.', go: '결정',
       cards: done ? null : [
         r ? { ...relicCardOf(r, []), title: `유물 챙기기 · ${RELICS[r].name}`, block: canChoose(army, p, 0) ? null : '챙길 수 없습니다' } : { ic: 'relic', title: '유물 챙기기', chips: [{ t: '남은 유물 없음', c: 'n' }], block: '남은 유물 없음' },
