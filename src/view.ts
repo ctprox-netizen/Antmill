@@ -1556,7 +1556,13 @@ diffuseColor *= texture2D(map, wuv);
       const life = p.life ?? 1.4;
       if (p.t > life) { p.el.remove(); return false; }
       const q = new THREE.Vector3(p.v.root.position.x, p.v.y + (p.hi ?? 1.5) + (p.hi ? Math.min(p.t, 0.2) : p.t) * 0.5, p.v.root.position.z).project(this.camera);
-      p.el.style.transform = `translate(${((q.x + 1) / 2) * r.width}px, ${((1 - q.y) / 2) * r.height}px) translate(-50%, -100%)`;
+      let px = ((q.x + 1) / 2) * r.width, py = ((1 - q.y) / 2) * r.height;
+      if (p.el.className === 'boss-shout') { // 보스의 외침: kept wholly on screen, however near the edge the boss stands
+        const hw = p.el.offsetWidth / 2 + 6;
+        const bar = document.getElementById('boss-bar'), under = bar && !bar.hidden ? Math.max(0, bar.getBoundingClientRect().bottom - r.top) : 0; // below the boss's health bar
+        px = Math.min(Math.max(px, hw), r.width - hw); py = Math.min(Math.max(py, under + p.el.offsetHeight + 6), r.height - 6);
+      }
+      p.el.style.transform = `translate(${px}px, ${py}px) translate(-50%, -100%)`;
       p.el.style.opacity = String(Math.min(1, (life - p.t) * 2));
       return true;
     });
