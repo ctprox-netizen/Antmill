@@ -8792,3 +8792,16 @@ body[data-tut="battle"][data-coach="3"] #coach-next { animation: tut-glow 1.1s e
 /* the shop gets the room: the inn takes less, and only as much as its note when no one stays */
 #village .village-side > .stall:not(.inn) { flex-grow: 1.5; }
 #village .village-side > .stall.inn:has(> .stall-list > .stall-empty:only-child), #village .village-side > .stall.inn:has(.inn-cards > .stall-empty:only-child) { flex: 0 0 auto; }
+/* the stall speaks in the game's own letters: names and tabs in the 명조 of the signboards, the small print in Noto Sans */
+#village .stall h3 { font-family: 'Nanum Myeongjo', 'Noto Serif KR', serif; font-weight: 800; letter-spacing: .02em; }
+#village .stall-item b, [data-ui="wood"] #village .stall-item b { font-family: 'Nanum Myeongjo', 'Noto Serif KR', serif; font-weight: 800; font-size: 14px; letter-spacing: -.01em; color: #fff0cc; text-shadow: 0 1px 0 #000, 0 0 4px #0009; }
+#village .stall-item small, [data-ui="wood"] #village .stall-item small { font-family: 'Noto Sans KR', 'Malgun Gothic', sans-serif; font-weight: 600; font-size: 11px; color: #d8c08f; margin-top: 2px; }
+#village .stall-item small em { font-family: 'Noto Sans KR', sans-serif; font-weight: 800; }
+#village .stall-tab { font-family: 'Nanum Myeongjo', 'Noto Serif KR', serif; font-weight: 800; font-size: 13px; letter-spacing: .04em; }
+#village .stall-empty { font-family: 'Nanum Myeongjo', 'Noto Serif KR', serif; font-weight: 800; color: #cdb68a; }
+@media (max-height: 500px) {
+  #village .stall-item b, [data-ui="wood"] #village .stall-item b { font-size: 11.5px; }
+  #village .stall-item small, [data-ui="wood"] #village .stall-item small { font-size: 9.5px; }
+  #village .stall-tab { font-size: 11px; min-height: 20px; }
+}
+#village .stall-item b, [data-ui="wood"] #village .stall-item b { white-space: normal; overflow: hidden; text-overflow: clip; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; line-height: 1.15; word-break: keep-all; }
