@@ -8804,4 +8804,16 @@ body[data-tut="battle"][data-coach="3"] #coach-next { animation: tut-glow 1.1s e
   #village .stall-item small, [data-ui="wood"] #village .stall-item small { font-size: 9.5px; }
   #village .stall-tab { font-size: 11px; min-height: 20px; }
 }
-#village .stall-item b, [data-ui="wood"] #village .stall-item b { white-space: normal; overflow: hidden; text-overflow: clip; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; line-height: 1.15; word-break: keep-all; }
+/* readable at a glance: the heading and tabs in heavy Noto Sans with strong contrast; one line per name, the side column a little wider */
+#village .village-side { flex-basis: clamp(150px, 23%, 270px); }
+#village .stall h3, [data-ui="wood"] #village .stall h3 { font-family: 'Noto Sans KR', 'Malgun Gothic', sans-serif; font-weight: 800; font-size: 15px; letter-spacing: .04em; color: #ffe7a6; text-shadow: 0 1px 0 #000, 0 0 6px #000c; }
+#village .stall.inn h3 small { color: #f0dcae; }
+#village .stall-tab { font-family: 'Noto Sans KR', 'Malgun Gothic', sans-serif; font-weight: 800; font-size: 13px; letter-spacing: .02em; color: #efdcb2; background: rgba(0, 0, 0, .5); border-color: #8a6a3e; text-shadow: 0 1px 0 #000; }
+#village .stall-tab.on { color: #2a1a08; background: linear-gradient(#ffe08a, #d9a640); border-color: #ffe7a6; text-shadow: 0 1px 0 #fff3; }
+#village .stall-item b, [data-ui="wood"] #village .stall-item b { font-size: 13.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; letter-spacing: -.03em; }
+[data-ui="wood"] #village .stall-item { grid-template-columns: 27% minmax(0, 1fr); }
+@media (max-height: 500px) {
+  #village .stall h3, [data-ui="wood"] #village .stall h3 { font-size: 12px; }
+  #village .stall-tab { font-size: 11px; }
+  #village .stall-item b, [data-ui="wood"] #village .stall-item b { font-size: 11px; }
+}
