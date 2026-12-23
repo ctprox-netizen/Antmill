@@ -375,32 +375,12 @@ export const NOBLE_XP = [0, 0, 60, 100];
 export const finalKind = (k: UnitKind) => !!UNITS[k].origin && UNITS[k].tier === 3 && !PROMOTIONS[k];
 /** What one step up costs: a line that ends at tier 3 is reached sooner. */
 export const promoteCost = (from: UnitKind, to: UnitKind) => (finalKind(to) ? MASTERY.fastXp : promoteXp(from));
-/** 숙련 ★: a soldier at the end of a tier-3 line that keeps learning. */
+/** 숙련 ★: a soldier at the end of a tier-3 line that keeps learning: only stronger, about half way to a tier 4 (no skill of its own). */
 export const MASTERY = {
   fastXp: 70, // tier 2 to a tier-3 line end, instead of 100
   xp: 100, // more experience after that for the star
-  power: { guardsman: 1.2, javelineer: 1.28, axethrower: 1.28, arbalest: 1.2, repeater: 1.45, swordbow: 1.35, bladedancer: 1.25, horseArcher: 1.4, paviseGuard: 1.2, stoneSlinger: 1.2, nomadTwin: 1.25, nomadHorseBow: 1.3, marshPike: 1.25, marshVeteranSling: 1.2, marshCrossbow: 1.2 } as Partial<Record<UnitKind, number>>, // health and damage: the lines that fall off most get the most
-  def: 2, // and 방어력
-  ammo: 3, // throwers: more to throw
-  refill: 3, // and one picked up again every this many seconds
-  throwPace: 0.65, // and thrown this much quicker
-  note: {
-    guardsman: '호위 범위 2배, 대신 받는 피해 30%',
-    javelineer: '투창 +3, 빨리 던짐, 남은 투창이 있을 때 3초마다 회수, 경직 1초',
-    axethrower: '도끼 +3, 빨리 던짐, 남은 도끼가 있을 때 3초마다 회수, 경직 1초',
-    arbalest: '볼트가 뒤의 적 하나 더 관통',
-    repeater: '3발마다 1발 방어력 무시',
-    swordbow: '근접 공격 +30%, 사거리 +1',
-    bladedancer: '피하면 바로 반격',
-    horseArcher: '달리며 쏠 때 명중 +15',
-    paviseGuard: '0.6초 정지 시 화살·투척 피해 추가 20% 감소',
-    stoneSlinger: '돌 +3, 빨리 던짐, 남은 돌이 있을 때 3초마다 회수, 경직 1.3초',
-    nomadTwin: '기존 측후방 공격 유지',
-    nomadHorseBow: '기존 기마궁술 유지',
-    marshPike: '기존 돌격 저지 유지',
-    marshVeteranSling: '돌 +3, 빨리 던짐, 남은 돌이 있을 때 3초마다 회수, 경직 0.8초',
-    marshCrossbow: '기존 관통 사격 유지',
-  } as Partial<Record<UnitKind, string>>,
+  power: 1.12, // health and damage (tier 3 to 4 is about +27% health, +15% damage per second)
+  def: 1, // and 방어력 (tier 3 to 4: about +1.5)
 };
 
 export const BATTLE = {
@@ -651,6 +631,25 @@ export const BOSS_TIP: Partial<Record<string, string>> = {
   lassoAim: '늑대 올가미! 붉은 원 밖으로 장수를 빼기',
   phase2: '칸이 직접 돌격! 창병으로 받아치기',
   rest: '칸이 말을 세움! 몇 초간 도망치지 않으니 지금 붙기',
+};
+/** 보스 기술 안내: the one short line told every time the move comes (the full words stand in the codex). */
+export const BOSS_TIP_SHORT: Partial<Record<string, string>> = {
+  spinUp: '붉은 원 밖으로',
+  frenzy: '물러나 사격',
+  rear: '붉은 길 비키기, 창병으로 저지',
+  dust: '사수는 흙먼지 밖으로',
+  execPick: '노란 원의 병사 빼기',
+  volleyMark: '붉은 원 밖으로',
+  square: '측면·뒤 공략',
+  hookAim: '붉은 원 밖으로',
+  swords: '대검 근위 등장',
+  lanes: '붉은 띠 비키기, 창병 전열로 받기',
+  duel: '금색 원의 장수 빼기',
+  feign: '쫓지 말기',
+  ambush: '매복 기병 출현',
+  lassoAim: '붉은 원 밖으로',
+  phase2: '창병으로 받아치기',
+  rest: '지금 몰아치기',
 };
 /** What the 2장 bosses' moves are called, for the toasts and the codex. */
 export const BOSS_MOVES: Partial<Record<UnitKind, { cry: string; rush: string; throw: string; wall: string; wallTip: string; crew: string }>> = {

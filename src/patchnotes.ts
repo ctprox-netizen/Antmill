@@ -2,6 +2,11 @@
 export interface PatchNote { v: string; d: string; items: string[] } // d: the day it shipped (KST, YYYY-MM-DD): the notes are tabbed by day
 
 export const PATCH_NOTES: PatchNote[] = [
+  { v: '0.216.4', d: '2026-12-23', items: [
+    '보스 기술 안내를 기술 사용 때마다 짧은 한 줄로 변경.',
+    '설정에 \'보스 패턴 안내 항상 보기\' 추가. 기본값은 한 번 이긴 보스의 패턴 안내 생략.',
+    '3티어 숙련 ★의 병종별 특수 효과 제거. 모든 병종 공통으로 체력·공격 +12%, 방어 +1로 단순화.',
+  ] },
   { v: '0.216.3', d: '2026-12-23', items: [
     '모바일 전투 보스 체력바를 화면 맨 위로 이동, 보스 기술명 외침이 화면 밖으로 잘리던 문제 수정.',
     '모바일 병종 트리·도감 트리 카드 글자 확대, 넘치는 부분은 스크롤로 확인.',

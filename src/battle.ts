@@ -167,9 +167,7 @@ export interface Unit {
   star?: boolean; // 숙련 ★ (MASTERY)
   wounded?: boolean; // went in hurt (부상): weaker, and shown with a bandage
   woundAt?: WoundId; // where: the bandage goes there
-  shots?: number; // 숙련 연노병: every third bolt goes through armour
   bare?: boolean; // the blow being dealt ignores 방어력
-  refill?: number; // 숙련 투척병: when it next has one more to throw
 }
 
 /** What the general is up to: when each move comes round again, a swing being lifted, a charge under way. */
@@ -407,7 +405,7 @@ export function startBattle(island: Island, army: Army, seed: number, boss = fal
     if (body) { u.hb = body; u.hp = u.maxHp *= body.hp; }
     if (rel(b, 'cloak')) u.hp = u.maxHp *= 1.15;
   }
-  for (const s of army.soldiers.filter((x) => (x.squad ?? 1) > 0)) { const u = addUnit(b, 'ally', s.kind, home, false, s.id, s.star ? MASTERY.power[s.kind] ?? 1.3 : 1, s.equipment); traitUnit(u, soldierMods(army.seed, s)); if (s.hurt) { u.wounded = true; u.woundAt = s.wound; } if (s.star) { u.star = true; if (u.ammo !== undefined) u.ammo += MASTERY.ammo; } } // 기질 · 흉터 · 부상의 종류 (a soldier's wound is its own kind)
+  for (const s of army.soldiers.filter((x) => (x.squad ?? 1) > 0)) { const u = addUnit(b, 'ally', s.kind, home, false, s.id, s.star ? MASTERY.power : 1, s.equipment); traitUnit(u, soldierMods(army.seed, s)); if (s.hurt) { u.wounded = true; u.woundAt = s.wound; } if (s.star) u.star = true; } // 기질 · 흉터 · 부상의 종류 (a soldier's wound is its own kind)
   // 용병 계약서: a sellsword of the second tier for this fight only (no army id: it earns nothing and is not kept)
   // 총대장의 금화 자루: a sellsword of the third tier, every fight, unpaid
   if (rel(b, 'captainPurse')) { const pool = availablePrisoners(army).flatMap((k) => PROMOTIONS[k] ?? []); const s = addUnit(b, 'ally', pool[Math.floor(b.rand() * pool.length)], home, false, -1); s.sellsword = true; b.events.push({ type: 'relic', relic: 'captainPurse', id: s.id }); }
@@ -1607,7 +1605,7 @@ const SHIELDED = (k: UnitKind) => UNITS[k].shield !== undefined;
 const SPEARS = (k: UnitKind) => !!UNITS[k].antiCharge;
 
 const XBOWS = new Set<UnitKind>(['crossbow', 'arbalest', 'repeater', 'paviseGuard', 'heroXbow', 'marshCrossbow']);
-const rangeOf = (u: Unit) => UNITS[u.kind].range + (u.relicRange ?? 0) + (u.star && u.kind === 'swordbow' ? 1 : 0) + (has(u, 'longHaft') ? 0.4 : 0) + (has(u, 'farShot') ? 1.5 : 0) + (u.farBonus ?? 0) + (u.hk === 'rowena' ? pv(u, HF.rowena.range) : 0) + (u.hb?.range ?? 0);
+const rangeOf = (u: Unit) => UNITS[u.kind].range + (u.relicRange ?? 0) + (has(u, 'longHaft') ? 0.4 : 0) + (has(u, 'farShot') ? 1.5 : 0) + (u.farBonus ?? 0) + (u.hk === 'rowena' ? pv(u, HF.rowena.range) : 0) + (u.hb?.range ?? 0);
 const foesNear = (b: Battle, u: Unit, r: number) => b.units.filter((o) => alive(o) && o.side !== u.side && o.rising <= 0 && d2(u, o) <= r);
 
 /** The next foe behind o, seen from u, within `behind` of it. */
@@ -1941,7 +1939,7 @@ export function readyStats(relics: readonly RelicId[], kind: UnitKind, o: { hero
   const m = o.mods ?? {}; // a soldier's 기질, scars and wound (its hurt then comes in here, not as the plain CAMPAIGN.injury)
   const hb = o.heroId !== undefined ? heroBody(o.heroId) : undefined;
   const st = UNITS[kind], has = (r: RelicId) => relics.includes(r), sold = !o.hero, g: EquipmentStats = o.gear ? EQUIPMENT[o.gear].stats : {};
-  let pow = (o.power ?? 1) * (o.star ? MASTERY.power[kind] ?? 1.3 : 1) * (o.hurt ? CAMPAIGN.injury : 1);
+  let pow = (o.power ?? 1) * (o.star ? MASTERY.power : 1) * (o.hurt ? CAMPAIGN.injury : 1);
   if (o.hero && has('crownHelm')) pow *= 1.2;
   let hp = st.hp * pow * (1 + (g.hp ?? 0)) + (g.hpFlat ?? 0);
   if (hb) hp *= hb.hp;
@@ -2220,7 +2218,6 @@ function act(b: Battle, u: Unit, dt: number) {
     if (near && d2(u, near) < QUIVER.calm) u.restock = b.t + QUIVER.every;
     else if (b.t >= (u.restock ??= b.t + QUIVER.every)) { u.arrows = (u.arrows ?? 0) + 1; u.restock = b.t + QUIVER.every; }
   }
-  if (u.star && u.ammo !== undefined && u.ammo > 0 && u.ammo < UNITS[u.kind].ammo! + MASTERY.ammo && b.t >= (u.refill ?? 0)) { if (u.refill !== undefined) u.ammo++; u.refill = b.t + MASTERY.refill; } // 숙련: picks its javelins back up
   if (u.flee) { // a broken raider runs for its boat; there it is gone
     if (u.wheelPhase) endEnemyWheel(b,u,true);
     u.foe = null;
@@ -3636,7 +3633,6 @@ export function hitChance(b: Battle, u: Unit, o: Unit, shoot: boolean) {
   const st = UNITS[u.kind], ot = UNITS[o.kind];
   let acc = st.acc !== undefined && (shoot || !st.melee) ? st.acc : u.side === 'enemy' ? 90 : 95;
   if (shoot && st.trueAim) return acc;
-  if (shoot && u.star && u.kind === 'horseArcher' && b.t - (u.movedAt ?? -1) < 0.2) acc += 15; // 숙련: rides and shoots true
   if (shoot && u.hk === 'bayar' && b.t - (u.movedAt ?? -1) < 0.2) acc += HF.bayar.moveAcc; // 달리며 쏘기
   let eva = (ot.eva ?? 0) + (o.gearEva ?? 0);
   if ((ot.mounted || ot.charge) && b.t - (o.movedAt ?? -1) < 0.2) eva += BATTLE.moveEva;
@@ -3752,11 +3748,8 @@ function strike(b: Battle, u: Unit, o: Unit) {
       beginEnemyWheel(b,u,o,mountedImpact);
     if (!firstShot && !special?.fire && !special?.pierce && b.rand() * 100 >= hitChance(b, u, o, shoot)) {
       b.events.push({ type: 'miss', id: o.id, by: u.id });
-      if (o.star && o.kind === 'bladedancer' && !shoot && alive(o) && o.stun <= 0) { b.events.push({ type: 'attack', id: o.id, target: u.id }); hurt(b, u, UNITS.bladedancer.dmg * o.power, o, false); } // 숙련: a dodge answered at once
       return;
     }
-    if (shoot && u.star && u.kind === 'repeater') u.bare = ((u.shots = (u.shots ?? 0) + 1) % 3) === 0; // 숙련: every third bolt goes through
-    if (!shoot && u.star && u.kind === 'swordbow') dmg *= 1.3;
     // 돌파 찌르기: everyone in a line in front, not just the one
     if (!shoot && fire(b, u, 'thrust')) {
       const line = foesNear(b, u, rangeOf(u) + 1.6).filter((x) => x === o || Math.cos(Math.atan2(x.x - u.x, x.z - u.z) - u.facing) > 0.85);
@@ -3776,9 +3769,8 @@ function strike(b: Battle, u: Unit, o: Unit) {
       const hit = b.units.filter((x) => x !== o && alive(x) && x.side === o.side && d2(x, o) <= TACTICS.cleaveReach && Math.cos(Math.atan2(x.x - u.x, x.z - u.z) - u.facing) > 0.2).slice(0, TACTICS.cleaveMax);
       if (hit.length) { b.events.push({ type: 'counter', id: u.id, word: '휩쓸기!' }); for (const x of hit) hurt(b, x, dmg * TACTICS.cleaveDmg, u, false); }
     }
-    if (shoot && st.ammo !== undefined && alive(o) && !o.gen) o.stun = Math.max(o.stun, (st.throwStun ?? BATTLE.throwStun) * (u.star ? 2 : 1));
+    if (shoot && st.ammo !== undefined && alive(o) && !o.gen) o.stun = Math.max(o.stun, (st.throwStun ?? BATTLE.throwStun));
     u.bare = false;
-    if (shoot && u.star && u.kind === 'arbalest') { const x = behind(b, u, o, 3); if (x) hurt(b, x, dmg * 0.8, u, true); } // 숙련: one more through // a javelin or thrown axe staggers
     if (flame) for (const x of [o, ...b.units.filter((x) => x !== o && alive(x) && x.side === o.side && x.rising <= 0 && d2(x, o) <= (special?.fire ? 1.8 : 1)).sort((p, q) => d2(o, p) - d2(o, q)).slice(0, special?.fire ?? Infinity)]) if (alive(x)) x.burn = { until: b.t + burnFor(b), dps: 4 * u.power, by: u, tick: b.t + 0.5, spread: !special?.fire };
     if (shoot && soldier(u) && rel(b, 'goldQuiver') && alive(o) && b.rand() < 0.25) { // 궁수대장의 화살통: two on the string
       b.events.push({ type: 'shoot', id: u.id, target: o.id }, { type: 'relic', relic: 'goldQuiver', id: u.id });
@@ -3827,7 +3819,6 @@ function pace(b: Battle, u: Unit, shoot: boolean) {
   if (u.gen?.raged) m *= GENERAL.ragePace; // two hands on the axe
   if (UNITS[u.kind].rage && u.hp < u.maxHp * (u.kind === 'berserker' ? 0.6 : 0.5)) m *= u.kind === 'berserker' ? 0.6 : 0.7; // 분노 (광전사: sooner and harder)
   if ((u.side === 'ally' || b.realm !== 'dead') && !UNITS[u.kind].herald && b.units.some((h) => h.side === u.side && UNITS[h.kind].herald && alive(h) && !h.flee && h.rising <= 0 && d2(h, u) <= RAID.hornReach)) m *= RAID.hornPace; // 뿔나팔 (a captured herald sounds for the army)
-  if (shoot && u.star && UNITS[u.kind].ammo !== undefined) m *= MASTERY.throwPace; // 숙련 투척병: quicker hands
   if (shoot && (u.burstUntil ?? 0) > b.t) m /= 3;
   m *= u.hPace ?? 1; // 투기장 출신, 파비스
   if ((u.hHasteUntil ?? 0) > b.t) m /= 1 + (u.hHaste ?? 0); // 전투 함성
@@ -4637,7 +4628,6 @@ export function hurt(b: Battle, o: Unit, dmg: number, by: Unit, ranged: boolean,
     if (ot.bigWall && stillFor(b, o, 1)) dmg *= 0.4;
     else if (b.units.some((w) => w !== o && UNITS[w.kind].bigWall && alive(w) && w.side === o.side && d2(w, o) <= 1.8 && stillFor(b, w, 1))) dmg *= 0.5;
     else if (o.side === 'ally' && !ot.shieldWall && b.units.some((w) => w !== o && UNITS[w.kind].shieldWall && alive(w) && w.side === o.side && d2(w, o) <= 1.8)) dmg *= BATTLE.wallCut;
-    if (o.star && o.kind === 'paviseGuard' && stillFor(b, o, 0.6)) dmg *= 0.8;
   }
   if (by.side === 'ally' && o.side === 'enemy' && ot.shield !== undefined && rel(b, 'ram')) dmg *= 1.5;
   if (!plain && !ranged && has(o, 'block') && Math.cos(Math.atan2(by.x - o.x, by.z - o.z) - o.facing) > 0 && b.rand() < 0.3) dmg = 0;
@@ -4646,8 +4636,8 @@ export function hurt(b: Battle, o: Unit, dmg: number, by: Unit, ranged: boolean,
     const g = b.units.find((h) => h.hero && alive(h) && h.side === o.side && has(h, 'guardian') && d2(h, o) <= 3 && h.hp >= h.maxHp * 0.4);
     if (g) { hurt(b, g, dmg * 0.25, by, ranged, true); dmg *= 0.75; }
     // 근위병 호위: one standing at its shoulder takes a share of the blow
-    const k = o.kind === 'guardsman' ? null : b.units.find((w) => w.kind === 'guardsman' && alive(w) && w.side === 'ally' && d2(w, o) <= (w.star ? 3.2 : 1.6) && w.hp >= w.maxHp * 0.3);
-    if (k) { const share = k.star ? 0.3 : BATTLE.guardShare; hurt(b, k, dmg * share, by, ranged, true); dmg *= 1 - share; }
+    const k = o.kind === 'guardsman' ? null : b.units.find((w) => w.kind === 'guardsman' && alive(w) && w.side === 'ally' && d2(w, o) <= 1.6 && w.hp >= w.maxHp * 0.3);
+    if (k) { const share = BATTLE.guardShare; hurt(b, k, dmg * share, by, ranged, true); dmg *= 1 - share; }
   }
   if (o.hp - dmg <= 0 && o.hero && o.side === 'ally' && rel(b, 'generalHelm') && !o.helmSaved) { // 장군의 검은 투구: once a fight, a hero holds on
     o.helmSaved = true;

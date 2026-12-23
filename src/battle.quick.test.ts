@@ -539,7 +539,7 @@ test('automatic horse archer moves while closing in and keeps manual stop/move c
 test('spent thrower draws melee weapon and never replenishes exhausted ammunition',()=>{
  const b=startBattle(makeIsland(22,'openfield'),newArmy(1,['javelineer'],22),22);b.nextWave=Infinity;
  const u=b.units.find(x=>x.kind==='javelineer')!;
- u.ammo=0;u.star=true;u.refill=0;
+ u.ammo=0;u.star=true;
  const e:Unit={...u,id:999,side:'enemy',kind:'skeleton',hero:false,stun:1e9,fallen:false,hp:1e6,maxHp:1e6,ammo:undefined};e.x=u.x+.8;e.tile=u.tile;b.units=[u,e];
  for(let i=0;i<30;i++)step(b,.05);
  assert.equal(u.ammo,0);assert.equal(u.citadelSword,true);
