@@ -60,6 +60,12 @@ function smart(b: Battle, zones: Zone[], busy: Map<number, number>, events: any[
     if (z) { order(b, [u.id], outOf(b, z, u)); busy.set(u.id, z.until + 0.2); continue; }
     if (UNITS[u.kind].ranged && b.dust?.some((d) => d2(u, d) <= BOSS_OWN.sandLord.dustRadius + 0.3)) { const d = b.dust.find((d) => d2(u, d) <= BOSS_OWN.sandLord.dustRadius + 0.3)!; order(b, [u.id], outOf(b, { until: 0, x: d.x, z: d.z, r: BOSS_OWN.sandLord.dustRadius }, u)); busy.set(u.id, b.t + 1); continue; }
     if ((busy.get(u.id) ?? 0) > 0 && b.t >= busy.get(u.id)!) { busy.delete(u.id); holdGround(b, [u.id], false); stop(b, [u.id]); } // back to the fight
+    // 장창 방진: never into the points; round to its side, then in
+    const f = u.foe && alive(u.foe) ? u.foe : u.target && alive(u.target) ? u.target : null;
+    if (!busy.has(u.id) && f && f.sqOf !== undefined && !UNITS[u.kind].ranged) {
+      const fx = Math.sin(f.facing), fz = Math.cos(f.facing), dx = u.x - f.x, dz = u.z - f.z, d = Math.hypot(dx, dz) || 1;
+      if ((dx * fx + dz * fz) / d > 0.3 && d < 5) { const s = Math.sign(dx * fz - dz * fx) || 1; order(b, [u.id], { x: f.x + fz * s * 2.2 - fx * 0.6, z: f.z - fx * s * 2.2 - fz * 0.6 }); busy.set(u.id, b.t + 1.4); continue; }
+    }
     if (FOCUS && !busy.has(u.id) && boss && UNITS[u.kind].ranged && d2(u, boss) <= UNITS[u.kind].range + 1 && u.target !== boss) attack(b, [u.id], boss);
   }
 }

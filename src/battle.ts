@@ -4299,6 +4299,7 @@ function bossOwn(b: Battle, u: Unit, dt: number): boolean {
           o.stun = Math.max(o.stun, P.lassoStun);
           b.events.push({ type: 'boss', id: u.id, move: 'lasso', target: o.id });
           b.events.push({ type: 'counter', id: o.id, word: '올가미!' });
+          hurt(b, o, UNITS[u.kind].dmg * u.power * P.lassoDmg, u, false); // dragged over the ground
         }
       }
       if (g.phase2) return false; // below half: it rides in and fights hand to hand (the shared rush)

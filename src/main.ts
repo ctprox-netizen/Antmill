@@ -1274,7 +1274,7 @@ const BOSS_SKILLS: Partial<Record<UnitKind, [string, string][]>> = {
   wolfKhan: [
     ['뒤돌아 쏘기', `거리 ${O.wolfKhan.kiteNear}~${O.wolfKhan.kiteFar}를 유지하며 ${O.wolfKhan.shotEvery}초마다 활을 쏨(공격력 ×${O.wolfKhan.shotDmg}). 가까이 오면 빠짐`],
     ['위장 후퇴', `${O.wolfKhan.feignEvery}초마다 기병과 함께 물러남. ${O.wolfKhan.ambushCheck}초 뒤 병사 둘 이상이 쫓아와 있으면 측면에서 매복 기병 등장(최대 ${O.wolfKhan.ambushes}번)`],
-    ['올가미', `${O.wolfKhan.lassoEvery}초마다 반경 ${O.wolfKhan.lassoReach} 안의 장수 발밑에 붉은 원, ${O.wolfKhan.lassoWind}초 뒤 ${O.wolfKhan.lassoPull}만큼 끌고 와 ${O.wolfKhan.lassoStun}초 넘어뜨림. 원 밖으로 나가면 빗나감`],
+    ['올가미', `${O.wolfKhan.lassoEvery}초마다 반경 ${O.wolfKhan.lassoReach} 안의 장수 발밑에 붉은 원, ${O.wolfKhan.lassoWind}초 뒤 ${O.wolfKhan.lassoPull}만큼 끌고 와 공격력 ×${O.wolfKhan.lassoDmg}, ${O.wolfKhan.lassoStun}초 넘어뜨림. 원 밖으로 나가면 빗나감`],
     ['화살비', `${bossKit('wolfKhan').throwEvery}초마다 붉은 원(반경 ${bossKit('wolfKhan').throwRadius})을 표시하고 ${bossKit('wolfKhan').throwWind}초 뒤 착탄`],
     ['말 고르기', `${O.wolfKhan.restEvery}초마다 ${O.wolfKhan.restTime}초간 말을 세우고 제자리에서 싸움(금색 원). 근접으로 붙을 기회`],
     ['직접 돌격', `체력 ${O.wolfKhan.chargeAt * 100}% 이하: 활을 거두고 직접 돌격해 근접전. 창병으로 받아치기`],
