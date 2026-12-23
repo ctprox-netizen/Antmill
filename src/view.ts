@@ -2,13 +2,13 @@
 import * as THREE from 'three';
 import { GLTFLoader, type GLTF } from 'three/addons/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
-import { type WoundId, BATTLE, CLASH, STREET, DIRECT_FIRE, CROSSBOW_SHOTS, GENERAL, bossKit, GOAL, MODE, PERKS, RAID, REALMS, UNITS, type Realm, type UnitKind } from './data.ts';
+import { type WoundId, BATTLE, CLASH, STREET, DIRECT_FIRE, CROSSBOW_SHOTS, GENERAL, bossKit, BOSS_SAY, BOSS_OWN, BOSS_EPITHET, GOAL, MODE, PERKS, RAID, REALMS, UNITS, type Realm, type UnitKind } from './data.ts';
 import { Figure, setUnitModel } from './figure.ts';
 import { Flora, swaying } from './flora.ts';
 import { buildDecor, piece } from './decor.ts';
 import { DIRS, TILE, fromWorld, key, ring, toWorld } from './hex.ts';
 import { BATTLE_MIN_ZOOM, continentalMist, linked, propAt, type Island, type Tile } from './island.ts';
-import { plannedWay, wavePoints, CITADEL_SWAP, citadelWeaponBlend, hasSwordSwap, attackAnticipation, mountedCharging, type Battle, type Unit } from './battle.ts';
+import { tileAt, plannedWay, wavePoints, type General, CITADEL_SWAP, citadelWeaponBlend, hasSwordSwap, attackAnticipation, mountedCharging, type Battle, type Unit } from './battle.ts';
 import { EQUIPMENT } from './equipment.ts';
 import { BLUR, INLAND_LEVEL, LEVEL, SEA_Y, SHORE, groundAt, levelAt, shipSpot, wobble } from './ground.ts';
 export { LEVEL, groundAt, shipSpot };
@@ -76,6 +76,8 @@ interface Body { pos: THREE.Vector3; vel: THREE.Vector3; ang: THREE.Vector3; res
 const HITSTOP = { heavy: 0.025, kill: 0.045, homer: 0.065, killFly: 1.2, gap: 0.65 };
 
 const BIG_BARS = matchMedia('(min-width:1100px) and (min-height:650px) and (pointer:fine)');
+
+const BOSS_BANNERS = new Set<UnitKind>(['general', 'jarl', 'sandLord', 'ironMarshal', 'whiteCaptain', 'lionCommander', 'wolfKhan']);
 
 export class View {
   readonly renderer: THREE.WebGLRenderer;
@@ -145,7 +147,15 @@ export class View {
   private called = new Map<string, number>(); // 상성 callouts: when each unit last had each word
   private clock = 0;
   private tags = new Map<string, { el: HTMLElement; fill: HTMLElement; text: HTMLElement; shown: string }>();
-  private pops: { el: HTMLElement; v: UnitView; t: number }[] = []; // skill and healing popups
+  private pops: { el: HTMLElement; v: UnitView; t: number; life?: number; hi?: number }[] = []; // skill and healing popups (life, hi: a boss's call, held longer and higher)
+  /** 보스 패턴의 바닥 표시: rings, lanes and dust, faded in over the warning, held, then faded out. follow: kept under a unit. */
+  private marks: { mesh: THREE.Mesh; t: number; warn: number; life: number; peak: number; follow?: Unit }[] = [];
+  private dazed = new Map<number, number>(); // 회전베기 뒤 비틀거림: until when (clock)
+  /** 보스 입장: the fight holds still while the boss walks in under the camera, makes its move and is named. */
+  showBoss = false; // set by main for a real fight (not the title's)
+  private entry: { id: number; t: number; sx: number; sz: number; fromFocus: THREE.Vector3; fromZoom: number; toZoom: number; el: HTMLDivElement; struck: boolean } | null = null;
+  private shownBoss = false;
+  get showing() { return !!this.entry; }
   private marker: THREE.Mesh;
   private markerT = 0;
   private terrainAid = false;
@@ -339,6 +349,7 @@ export class View {
       (v.ring.material as THREE.Material).dispose();
     }
     this.clearFans();
+    this.entry?.el.remove(); this.entry = null; this.shownBoss = false;
     this.units.clear();
     this.selected.clear();
     this.shake = 0;
@@ -448,6 +459,77 @@ export class View {
       for (const material of materials) material.dispose();
     }
     this.fans = [];
+    for (const m of this.marks) { this.scene.remove(m.mesh); m.mesh.geometry.dispose(); (m.mesh.material as THREE.Material).dispose(); }
+    this.marks = [];
+    this.dazed.clear();
+  }
+  /** A boss's warning on the ground: faded in over `warn` seconds, held till `life`, then gone. */
+  private mark(geo: THREE.BufferGeometry, x: number, z: number, warn: number, life: number, color = '#e0322a', peak = 0.6, follow?: Unit, facing = 0) {
+    const mesh = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0, depthWrite: false, depthTest: false, side: THREE.DoubleSide }));
+    mesh.renderOrder = 5;
+    mesh.rotation.y = facing;
+    mesh.position.set(x, groundAt(this.b!.island, x, z) + 0.08, z);
+    this.scene.add(mesh);
+    this.marks.push({ mesh, t: 0, warn, life: Math.max(warn, life), peak, follow });
+  }
+  private ringAt(r: number) { return new THREE.RingGeometry(r * 0.72, r, 36).rotateX(-Math.PI / 2); }
+  /** A lane from where it stands out along its facing: `w` wide, `len` long. */
+  private laneGeo(w: number, len: number) { return new THREE.PlaneGeometry(w, len).rotateX(-Math.PI / 2).translate(0, 0, len / 2); }
+  /** 보스 입장 띠: one per boss; any other boss gets the common one. */
+  private startShow(u: Unit) {
+    this.shownBoss = true;
+    const v = this.units.get(u.id)!;
+    const el = document.createElement('div');
+    el.className = 'boss-title';
+    el.style.backgroundImage = `url("${import.meta.env.BASE_URL}assets/ui/boss/${BOSS_BANNERS.has(u.kind) ? u.kind : 'common'}.webp")`;
+    const ep = document.createElement('small'); ep.textContent = BOSS_EPITHET[u.kind] ?? '';
+    const nm = document.createElement('b'); nm.textContent = UNITS[u.kind].name;
+    el.append(ep, nm);
+    el.style.opacity = '0';
+    this.overlay.append(el);
+    // a few steps behind where it stands, short of the water, a wall or a cliff edge it could not have walked up
+    const b = this.b!, here = tileAt(b, u.x, u.z);
+    let back = 3.2;
+    const ok = (d: number) => { for (let s = 0.4; s <= d; s += 0.4) { const t = tileAt(b, u.x - Math.sin(u.facing) * s, u.z - Math.cos(u.facing) * s); if (!t || t.wall || t.tree || (here && t.h !== here.h)) return false; } return true; };
+    while (back > 0.6 && !ok(back)) back -= 0.4;
+    const sx = u.x - Math.sin(u.facing) * back, sz = u.z - Math.cos(u.facing) * back;
+    this.entry = { id: u.id, t: 0, sx, sz, fromFocus: this.focus.clone(), fromZoom: this.camera.zoom, toZoom: Math.min(4.6, Math.max(3, this.camera.zoom * 2.2)), el, struck: false };
+    v.sx = sx; v.sz = sz;
+  }
+  /** 보스 입장의 흐름: in (0.7s) · walks in (to 2.15s) · its move · its name (2.3~4.4s) · back to the fight (to 5s). */
+  private showFrame(real: number) {
+    const sh = this.entry!, b = this.b!, u = b.units.find((x) => x.id === sh.id), v = u && this.units.get(u.id);
+    sh.t += real;
+    if (!u || !v || u.fallen) { sh.el.remove(); this.entry = null; return; }
+    const smooth = (x: number) => THREE.MathUtils.smoothstep(x, 0, 1);
+    const inK = smooth(sh.t / 0.7), outK = smooth((sh.t - 4.4) / 0.6);
+    const aim = new THREE.Vector3(v.root.position.x, v.y + 0.9, v.root.position.z);
+    this.focus.copy(sh.fromFocus).lerp(aim, inK).lerp(sh.fromFocus, outK);
+    this.camera.zoom = THREE.MathUtils.lerp(THREE.MathUtils.lerp(sh.fromZoom, sh.toZoom, inK), sh.fromZoom, outK);
+    this.camera.updateProjectionMatrix();
+    if (!sh.struck && sh.t >= 2.15) { // its own move: the swing in the air, the war cry, the horse up
+      sh.struck = true;
+      const move: Partial<Record<UnitKind, Parameters<Figure['play']>[0]>> = { general: 'sweep', jarl: 'heavySpin', ironMarshal: 'chop', whiteCaptain: 'deepStab', sandLord: 'cheer', lionCommander: 'cheer', wolfKhan: 'cheer' };
+      v.fig.play(move[u.kind] ?? 'cheer');
+      this.shake = Math.max(this.shake, 0.3);
+      this.burst(v.root.position.clone().setY(v.y + 0.1), '#cdbf9a', 18, 2.6, null, 0.1, 0.8, v.y);
+    }
+    sh.el.style.opacity = String(Math.min(smooth((sh.t - 2.3) / 0.35), 1 - smooth((sh.t - 4.0) / 0.4)));
+    sh.el.style.transform = `translateX(-50%) scale(${1.08 - 0.08 * smooth((sh.t - 2.3) / 0.35)})`;
+    if (sh.t >= 5) { sh.el.remove(); this.entry = null; this.focus.copy(sh.fromFocus); this.camera.zoom = sh.fromZoom; this.camera.updateProjectionMatrix(); }
+  }
+  private shoutText(v: UnitView, say?: string) {
+    if (!say) return;
+    for (const p of this.pops.filter((p) => p.v === v && p.hi)) { p.el.remove(); p.t = 99; }
+    const el = document.createElement('div');
+    el.className = 'boss-shout';
+    el.textContent = say;
+    this.overlay.append(el);
+    this.pops.push({ el, v, t: 0, life: 2.1, hi: (UNITS[v.unit.kind].mounted ? 3.1 : 2.6) });
+  }
+  /** 보스의 외침: the move's name over its head, big, as it starts it. */
+  private shout(v: UnitView, move: string) {
+    this.shoutText(v, BOSS_SAY[v.unit.kind]?.[move]);
   }
 
   private buildIsland(b: Battle) {
@@ -1036,6 +1118,12 @@ diffuseColor *= texture2D(map, wuv);
     const b = this.b;
     if (!b) return;
     for (const e of b.events.splice(0)) this.onEvent(e);
+    if (this.showBoss && b.boss && !this.shownBoss && !this.finisher && !this.intro && !this.march) {
+      const boss = b.units.find((u) => u.gen && !u.fallen && u.side === 'enemy');
+      const v = boss && this.units.get(boss.id);
+      if (boss && v && boss.rising <= 0 && v.root.visible) this.startShow(boss);
+    }
+    if (this.entry) this.showFrame(real);
     if (this.fleetT >= 0) this.fleetFrame(real);
     if (this.intro) this.landingFrame(real);
     if (this.march) this.marchFrame(real);
@@ -1118,6 +1206,15 @@ diffuseColor *= texture2D(map, wuv);
       for (const material of materials) material.dispose();
     }
     this.fans = this.fans.filter((f) => f.t <= GENERAL.windup + 0.3 && !f.u.fallen);
+    this.marks = this.marks.filter((m) => {
+      m.t += dt;
+      const gone = m.t > m.life + 0.35 || !!m.follow?.fallen;
+      if (gone) { this.scene.remove(m.mesh); m.mesh.geometry.dispose(); (m.mesh.material as THREE.Material).dispose(); return false; }
+      const o = m.t < m.warn ? 0.2 + (m.peak - 0.2) * (m.t / m.warn) + 0.12 * Math.sin(m.t * 14) : m.t < m.life ? m.peak : m.peak * (1 - (m.t - m.life) / 0.35);
+      (m.mesh.material as THREE.MeshBasicMaterial).opacity = Math.max(0, o);
+      if (m.follow) m.mesh.position.set(m.follow.x, groundAt(this.b!.island, m.follow.x, m.follow.z) + 0.08, m.follow.z);
+      return true;
+    });
 
     // who stands where, for the waiting ones to watch the nearest foe
     const up = b.units.filter((o) => !o.fallen && o.rising <= 0);
@@ -1163,6 +1260,14 @@ diffuseColor *= texture2D(map, wuv);
         v.sx += ((u.x - v.sx) / far) * go; v.sz += ((u.z - v.sz) / far) * go;
       } else {
         v.dashing = false; const k = Math.min(1, dt * 12); v.sx += (u.x - v.sx) * k; v.sz += (u.z - v.sz) * k; }
+      const sh = this.entry?.id === u.id ? this.entry : null;
+      if (sh) { // 보스 입장: it walks the last steps in while all else holds still
+        const k = THREE.MathUtils.smoothstep((sh.t - 0.25) / 1.9, 0, 1);
+        v.sx = sh.sx + (u.x - sh.sx) * k; v.sz = sh.sz + (u.z - sh.sz) * k;
+        v.y = groundAt(b.island, v.sx, v.sz);
+        v.running = sh.t > 0.25 && k < 0.98;
+        v.root.rotation.y = Math.atan2(u.x - sh.sx, u.z - sh.sz);
+      }
       v.root.position.set(v.sx, v.y, v.sz);
       // the nearest foe: near enough (or a wave about to rise) and it stands ready; standing still, it turns to watch it
       let near: Unit | null = null, nd = 12;
@@ -1185,6 +1290,25 @@ diffuseColor *= texture2D(map, wuv);
           turn = Math.atan2(f.x - u.x, f.z - u.z) - v.root.rotation.y; turn = Math.atan2(Math.sin(turn), Math.cos(turn));
         }
         v.fig.riderTurn = turn;
+      }
+      { // 보스 고유 모션: the whole figure turned, reared or leant for the move under way
+        const g = u.gen as General | undefined;
+        let rx = 0, rz = 0;
+        if (g?.pose && (g.poseUntil ?? 0) > b.t) {
+          const left = (g.poseUntil ?? 0) - b.t, since = b.t - (g.poseFrom ?? b.t), env = Math.min(1, left * 3, since * 4);
+          if (g.pose === 'spin') v.root.rotation.y += dt * 13 * Math.min(1, since * 1.5); // 회전베기: round and round, gathering speed
+          else if (g.pose === 'rear') rx = -0.5 * env; // the horse up on its hind legs
+          else if (g.pose === 'lance') rx = 0.14 * env; // lance down, leaning into it
+          else if (g.pose === 'raise' && !v.fig.busy) v.fig.play('cheer'); // the arm held up
+          else if (g.pose === 'hook') rx = 0.1 * env;
+        }
+        if (g && u.kind === 'wolfKhan' && g.aim !== undefined) { // 뒤돌아 쏘기: it turns in the saddle to its mark
+          const f = b.units.find((o) => o.id === g.aim);
+          if (f && !f.fallen) { let t = Math.atan2(f.x - u.x, f.z - u.z) - v.root.rotation.y; t = Math.atan2(Math.sin(t), Math.cos(t)); v.fig.riderTurn = t; }
+        }
+        if ((this.dazed.get(u.id) ?? 0) > this.clock && u.stun > 0) rz = 0.16 * Math.sin(this.clock * 9); // reeling
+        if (sh && UNITS[u.kind].mounted && sh.t > 2.15 && sh.t < 3.2) rx = -0.55 * Math.sin(Math.PI * (sh.t - 2.15) / 1.05); // 입장: the horse rears
+        if (g || v.root.rotation.x || v.root.rotation.z) { v.root.rotation.x = rx; v.root.rotation.z = rz; }
       }
       if (dt > 0) {
         v.speed += (Math.hypot(v.sx - v.last.x, v.sz - v.last.z) / dt - v.speed) * Math.min(1, dt * 5);
@@ -1222,7 +1346,7 @@ diffuseColor *= texture2D(map, wuv);
       const anticipation = !v.running && !landing && !charging ? attackAnticipation(b, u, v.fig.anticipationWindow) : null;
       if (anticipation === null) v.fig.cancelPreparation();
       else v.fig.prepare(u.cd, anticipation);
-      v.fig.update(dt, (v.running && u.rising <= 0) || landing, fighting, charging);
+      v.fig.update(sh ? real : dt, (v.running && u.rising <= 0) || landing, fighting && !sh, charging);
 
       if (u.side === 'ally') {
         const sel = this.selected.has(u.id);
@@ -1413,10 +1537,11 @@ diffuseColor *= texture2D(map, wuv);
     const r = this.canvas.getBoundingClientRect();
     this.pops = this.pops.filter((p) => {
       p.t += real;
-      if (p.t > 1.4) { p.el.remove(); return false; }
-      const q = new THREE.Vector3(p.v.root.position.x, p.v.y + 1.5 + p.t * 0.5, p.v.root.position.z).project(this.camera);
+      const life = p.life ?? 1.4;
+      if (p.t > life) { p.el.remove(); return false; }
+      const q = new THREE.Vector3(p.v.root.position.x, p.v.y + (p.hi ?? 1.5) + (p.hi ? Math.min(p.t, 0.2) : p.t) * 0.5, p.v.root.position.z).project(this.camera);
       p.el.style.transform = `translate(${((q.x + 1) / 2) * r.width}px, ${((1 - q.y) / 2) * r.height}px) translate(-50%, -100%)`;
-      p.el.style.opacity = String(Math.min(1, (1.4 - p.t) * 2));
+      p.el.style.opacity = String(Math.min(1, (life - p.t) * 2));
       return true;
     });
     const seen = new Set<string>();
@@ -2222,10 +2347,73 @@ diffuseColor *= texture2D(map, wuv);
           v.fig.play('cheer');
           this.burst(v.root.position.clone().setY(v.y + 0.8), '#c9a45c', 14, 3.2, null, 0.06, 0.7, v.y); // shields up all round
         } else if (e.move === 'horn' || e.move === 'ships') v.fig.play('cheer');
-        else if (e.move === 'cry') {
+        else if (e.move === 'spinUp') { // 도끼 회전베기: the reach of the axe ringed round it while it winds up and turns
+          const P = BOSS_OWN.jarl;
+          this.mark(this.ringAt(e.r ?? 2), v.unit.x, v.unit.z, P.spinWind, P.spinWind + P.spinTime, '#e0322a', 0.6, v.unit);
+          v.fig.play('heavySpin');
+        } else if (e.move === 'daze') {
+          this.dazed.set(v.unit.id, this.clock + BOSS_OWN.jarl.spinDaze);
+          this.burst(v.root.position.clone().setY(v.y + 2.2), '#fff2b0', 10, 1.6, null, 0.05, 0.5, v.y);
+        } else if (e.move === 'frenzy') {
+          v.fig.play('cheer');
+          this.shake = Math.max(this.shake, 0.25);
+          this.burst(v.root.position.clone().setY(v.y + 1.2), '#c0281e', 22, 3.6, null, 0.07, 0.8, v.y);
+        } else if (e.move === 'rear' || e.move === 'wheel') { // 선회 돌격: the horse rears; the run it will make marked on the ground
+          const P = BOSS_OWN.sandLord, w = e.move === 'rear' ? P.wheelRear : P.wheelTurn;
+          this.mark(this.laneGeo(2, e.len ?? 6), v.unit.x, v.unit.z, w, w + 0.4, '#e0322a', 0.5, undefined, e.facing ?? 0);
+          v.fig.play('cheer');
+          this.burst(v.root.position.clone().setY(v.y + 0.1), '#cdbf9a', 14, 2.4, null, 0.1, 0.7, v.y);
+        } else if (e.move === 'dust' && e.x !== undefined) {
+          this.mark(new THREE.CircleGeometry(e.r ?? 1.7, 24).rotateX(-Math.PI / 2), e.x, e.z!, 0.3, BOSS_OWN.sandLord.dustTime, '#b89a64', 0.32);
+          const y = groundAt(this.b!.island, e.x, e.z!);
+          this.burst(new THREE.Vector3(e.x, y + 0.3, e.z!), '#cdb688', 8, 1.8, null, 0.12, 1.2, y);
+        } else if (e.move === 'execPick' && e.target !== undefined) { // 처형: who it is walking up to
+          const o = this.b!.units.find((x) => x.id === e.target);
+          if (o) this.mark(this.ringAt(0.8), o.x, o.z, 0.4, BOSS_OWN.ironMarshal.execWalk, '#ffb020', 0.5, o);
+        } else if (e.move === 'execWind' && e.target !== undefined) {
+          const o = this.b!.units.find((x) => x.id === e.target);
+          if (o) this.mark(this.ringAt(e.r ?? 1.1), o.x, o.z, BOSS_OWN.ironMarshal.execWind, BOSS_OWN.ironMarshal.execWind, '#e0322a', 0.75, o);
+          v.fig.play('cheer');
+        } else if (e.move === 'exec') {
+          v.fig.play('chop');
+          this.shake = Math.max(this.shake, 0.35);
+          this.burst(v.root.position.clone().setY(v.y + 0.2), '#8a1a14', 18, 3, null, 0.08, 0.7, v.y);
+        } else if (e.move === 'volleyMark' && e.target !== undefined) { // 일제사격 명령: the one every crossbow will loose at
+          const o = this.b!.units.find((x) => x.id === e.target);
+          if (o) this.mark(this.ringAt(BOSS_OWN.ironMarshal.volleyRadius), o.x, o.z, BOSS_OWN.ironMarshal.volleyWind, BOSS_OWN.ironMarshal.volleyWind, '#e0322a', 0.75); // the ground it lands on: step out of it
+          v.fig.play('cheer');
+        } else if (e.move === 'volley') this.shake = Math.max(this.shake, 0.15);
+        else if (e.move === 'rest') { // 말 고르기: a gold ring under the khan while it stands: close in now
+          this.mark(this.ringAt(1.3), v.unit.x, v.unit.z, 0.3, BOSS_OWN.wolfKhan.restTime, '#f2c14e', 0.55, v.unit);
+          this.burst(v.root.position.clone().setY(v.y + 0.2), '#cdbf9a', 10, 1.6, null, 0.08, 0.6, v.y);
+        }
+        else if (e.move === 'square' || e.move === 'swords') {
+          v.fig.play('cheer');
+          this.burst(v.root.position.clone().setY(v.y + 1), '#e8dcc4', 14, 3, null, 0.06, 0.6, v.y);
+        } else if ((e.move === 'hookAim' || e.move === 'lassoAim') && e.target !== undefined) { // 갈고리·올가미: the one it reaches for
+          const o = this.b!.units.find((x) => x.id === e.target), hook = e.move === 'hookAim', w = hook ? BOSS_OWN.whiteCaptain.hookWind : BOSS_OWN.wolfKhan.lassoWind;
+          if (o) this.mark(this.ringAt(hook ? BOSS_OWN.whiteCaptain.hookRing : BOSS_OWN.wolfKhan.lassoRing), o.x, o.z, w, w, '#e0322a', 0.75); // the ground it is thrown at: step out of it
+          v.fig.play(e.move === 'hookAim' ? 'deepStab' : 'cheer');
+        } else if (e.move === 'hook') v.fig.play('spearSweep');
+        else if (e.move === 'lanes' && e.x !== undefined) { // 기사 횡대 돌격: the whole front they will ride over, marked while they dress the line
+          const P = BOSS_OWN.lionCommander;
+          this.mark(this.laneGeo((e.r ?? 2) * 2, e.len ?? P.lineLen), e.x, e.z!, P.lineWind, P.lineWind + 0.5, '#e0322a', 0.5, undefined, e.facing ?? 0);
+          v.fig.play('cheer');
+        } else if (e.move === 'duel' && e.target !== undefined) { // 결투 지목: a gold ring under the hero it hunts
+          const o = this.b!.units.find((x) => x.id === e.target);
+          if (o) this.mark(this.ringAt(1.0), o.x, o.z, 0.6, BOSS_OWN.lionCommander.duelTime, '#ffc23a', 0.55, o);
+          v.fig.play('cheer');
+        } else if (e.move === 'feign' || e.move === 'phase2') {
+          v.fig.play('cheer');
+          if (e.move === 'phase2') { this.shake = Math.max(this.shake, 0.25); this.burst(v.root.position.clone().setY(v.y + 1), '#c0281e', 20, 3.4, null, 0.07, 0.8, v.y); }
+        } else if (e.move === 'ambush' && e.x !== undefined) {
+          const y = groundAt(this.b!.island, e.x, e.z!);
+          this.burst(new THREE.Vector3(e.x, y + 0.3, e.z!), '#cdb688', 16, 2.6, null, 0.1, 1, y);
+        } else if (e.move === 'cry') {
           v.fig.play('cheer');
           this.burst(v.root.position.clone().setY(v.y + 1.2), '#e8dcc4', 12, 3.0, null, 0.05, 0.6, v.y); // breath in the cold
         }
+        this.shout(v, e.move);
         break;
       }
     }
