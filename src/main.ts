@@ -28,7 +28,7 @@ import { rng } from './hex.ts';
 import { skillsOf, skillValue, SKILL_INFO, SKILL_LIST, SKILL_RANGE, type SkillKey } from './skills.ts';
 import { soldierMods, shownTraits } from './traits.ts';
 import { TRAIT, TRAITS, WOUNDS, type TraitId, type WoundId, type RelicFit } from './data.ts';
-import { routePeoples, choices, commit, finished, go, unchoose, developerJump, drawRealm, hostStage, isCombatPlace, realmOf, routeStage, type Place, type HireSlot } from './route.ts';
+import { routePeoples, choices, commit, finished, go, unchoose, developerJump, drawRealm, hostStage, isCombatPlace, realmOf, routeStage, type Place, type HireSlot, type Route } from './route.ts';
 import { rollTactics, attack, terrainAt, callPrisoners, forceWin, selfSteered, clearQueue, queueOrder, lineOrder, goalState, modeState, cartProgress, escortWaveAt, holdGround, matchPace, stop, hostFor, hasSwordSwap, type Host, order, readyStats, result, setFormation, startBattle, startSkirmish, step, type Battle, type Unit } from './battle.ts';
 /** The title skirmish: how much more the dead host is worth than the band, for about even odds (found by simulation). */
 const SKIRMISH_EDGE = 1.2; // the tree's T3–T4 kinds carry more than their health and blows show (armour, volleys, charges), so a little less of them
@@ -122,7 +122,8 @@ let runScreen = '', lastRunCheckpoint = 0, attemptStart = 0;
 let musicHeld = false; // 항해 중: no music till the story begins
 const tracking = () => !!army?.runHistory && !army.runHistory.ended && !army.developerMode && !tutorial && !practiceStage && !testing;
 const archive = (a: Army, outcome: import('./runHistory.ts').Outcome) => { if (!archiveHistory(localStorage, a, outcome)) toast('저장 공간 부족: 원정 기록을 저장하지 못했습니다.'); };
-let practiceStage: 'village' | 'merchant' | 'roster' | null = null;
+/** 원정 훈련, five steps over a five-place road: 1 부대 편성 (the roster), 2 마을, 3 이벤트, 4 야영지, 5 승급·최종 편성 (the roster again) then the battle. */
+let practiceStage: 'start' | 'village' | 'event' | 'camp' | 'battle' | 'roster' | null = null;
 let practiceBase = 0; // soldiers before the practice village: 고용 단계가 끝났는지
 const keep = (where: At = at) => { at = where; if (tutorial || practiceStage || testing || (!army?.heroes.length && !army?.soldiers.length)) return; try { if (army.runHistory?.ended) return; syncHistory(army); save(localStorage, army, at); } catch { /* storage full or blocked: play on unsaved */ } };
 const drop = (developer = !!army?.developerMode) => { try { forget(localStorage, developer); } catch { /* nothing to drop */ } };
@@ -1945,7 +1946,7 @@ function drawMap() {
   $('map').dataset.chapter = String(r.chapter); // 4장: its own chart of the coast
   $('dev-chapters').hidden = !army.developerMode;
   $('map').classList.toggle('developer-map', !!army.developerMode);
-  $('map-title').innerHTML = `<b>제 ${r.chapter}장 · ${r.chapter === 1 ? CHAPTER_NAMES[0] : r.chapter === 4 ? `검은왕관 · ${ch4Stage(r)}` : REALMS[realm].name}</b>`;
+  if (practiceStage) $('map-title').innerHTML = '<b>원정 훈련 · 훈련 군도</b>'; else $('map-title').innerHTML = `<b>제 ${r.chapter}장 · ${r.chapter === 1 ? CHAPTER_NAMES[0] : r.chapter === 4 ? `검은왕관 · ${ch4Stage(r)}` : REALMS[realm].name}</b>`;
   $('map-bar-title').textContent = $('map-title').textContent;
   // the chapter's ribbon shows once, the first time its chart opens, then fades away
   if (announced !== r.chapter && !holdRibbon) announceChapter(); // a redraw while it plays leaves it playing
@@ -2216,6 +2217,12 @@ function enter(col: number, row?: number) {
   const p = army.developerMode && row !== undefined ? developerJump(army.route, row, col) : go(army.route, col);
   keep('here');
   if (p.stub) { toast('준비 중인 노드입니다. 다음 전장으로 이동하세요.'); showMap(); return; }
+  if (practiceStage === 'battle') { // 5: 승급 and the last roster, then the fight
+    for (const x of army.soldiers.slice(0, 2)) { const to = PROMOTIONS[x.kind]?.[0]; if (to) x.xp = Math.max(x.xp, promoteCost(x.kind, to)); } // the road's experience: two ready to rise
+    practiceStage = 'roster'; showSetup(false);
+    practiceHint('5/5 · 승급과 최종 편성: 경험치가 찬 병사에 「승급」이 떴습니다. 눌러서 승급하고, 보관함의 장비를 병사에게 끌어 장착한 뒤 부대를 정리하세요. 끝나면 「전투 훈련 ▶」.', 'equip');
+    return;
+  }
   if (p.clash) { void playStory('clash').then(() => showSetup(true)); return; } // 능선 대회전: the scene on the ridge first
   if (p.type === 'village') { keep('here'); showVillage(p); }
   else if (p.type === 'camp' || p.type === 'event') showStop(p);
@@ -2291,7 +2298,7 @@ function showVillage(v: Place) {
   $('village').classList.remove('ev-book', 'ev-open', 'merchant-shop', 'ruins-encounter', 'camp-encounter', 'event-layout', 'road-event', 'elite-spoils', 'village-theme--forest', 'village-theme--coast', 'village-theme--mountain', 'village-theme--wetland', 'village-theme--nomad'); if (!spoils) $('leave').textContent = '떠나기';
   $('village').classList.add('village-recruit', `village-theme--${v.origin!}`);
   $('village').style.setProperty('--village-bg-image', `url("${import.meta.env.BASE_URL}assets/${realmArt(`village-${v.origin!}`)}.webp")`);
-  if (practiceStage === 'village') practiceHint(army.soldiers.length <= practiceBase ? '2/4 · 병사 고용: 빛나는 병사 칸을 두 번 눌러 부대에 넣으세요.' : '3/4 · 장비 구매: 오른쪽 장비 상점에서 장비를 사세요. 다 샀다면 떠나기.', army.soldiers.length <= practiceBase ? 'hire' : 'shop');
+  if (practiceStage === 'village') practiceHint(army.soldiers.length <= practiceBase ? '2/5 · 마을: 빛나는 병사 칸을 눌러 병사를 고용하세요. 금이 들고, 고용한 병사는 바로 부대에 들어옵니다.' : '2/5 · 마을: 장비 상점에서 장비를 하나 사 보세요. 다 했으면 「떠나기」.', army.soldiers.length <= practiceBase ? 'hire' : 'shop');
   const o = ORIGINS[v.origin!];
   const board = hireBoard(army, v);
   keep('here');
@@ -2474,7 +2481,8 @@ function showStop(p: Place, said = '') {
   $('village-title').textContent = p.title ?? (ev ? ev.name : '야영지');
   $('village-text').textContent = said || (ev ? ev.text : '휴식: 하나 선택');
   stopPurse();
-  if (practiceStage === 'merchant') practiceHint('3/4 · 유물을 선택하고 구매하세요. 떠나기로 부대 편성 훈련.', 'shop');
+  if (practiceStage === 'event') practiceHint(p.stock > 0 ? '3/5 · 이벤트: 길 위에서 사건을 만납니다. 선택지를 하나 고르고 「결정」을 누르세요. 고른 뒤에는 되돌릴 수 없습니다.' : '3/5 · 이벤트: 결과를 확인했으면 「계속」.', 'stop');
+  if (practiceStage === 'camp') practiceHint(p.stock > 0 ? '4/5 · 야영지: 부상자를 쉬게 하거나, 훈련으로 경험치를 쌓을 수 있습니다. 하나 고르고 「결정」.' : '4/5 · 야영지: 준비를 마쳤으면 「계속」.', 'stop');
   const echoes = storyEchoes(army); // 뒷이야기: what an earlier meeting set going pays out here
   if (echoes.length) { for (const e of echoes) historyAction(army, `${e.line} · ${e.gains.map(gainText).join(' · ')}`); keep(); echoPop(echoes); }
   const sk = storyKey(p);
@@ -2561,7 +2569,9 @@ function showStop(p: Place, said = '') {
   $('village-hire').replaceChildren(picture, side);
 }
 $('leave').onclick = () => {
-  if (practiceStage === 'village' || practiceStage === 'merchant') { if (!Object.values(army.equipmentInventory ?? {}).some((n) => n > 0)) army.equipmentInventory = { ...army.equipmentInventory, [EQUIPMENT_LIST[0]]: 1 }; practiceStage = 'roster'; practiceHint('4/4 · 장비 장착: 장비 아이콘을 병사에게 끌어 놓거나 선택해 장착하세요. 끝나면 전투 훈련.', 'equip'); showSetup(false); return; }
+  if (practiceStage === 'village') { if (!Object.values(army.equipmentInventory ?? {}).some((n) => n > 0)) army.equipmentInventory = { ...army.equipmentInventory, [EQUIPMENT_LIST[0]]: 1 }; practiceStage = 'event'; return practiceMap(); }
+  if (practiceStage === 'event') { if (here()?.stock) { toast('선택지를 하나 골라 결정하세요'); return; } practiceStage = 'camp'; return practiceMap(); }
+  if (practiceStage === 'camp') { if (here()?.stock) { toast('하나를 골라 결정하세요'); return; } practiceStage = 'battle'; return practiceMap(); }
   if (spoils) { choose(army, null); spoils = false; $('leave').textContent = '떠나기'; }
   if (nextChapterDue()) return enterNextChapter();
   showMap();
@@ -2906,7 +2916,7 @@ function storyStop(p: Place, said: string) {
   const done = p.stock <= 0 || !sc;
   $('village-title').textContent = ev.name;
   const cards: BookCard[] | null = done ? null : sc!.choices.map((c) => {
-    const block = storyBlock(army, c, p);
+    const block = practiceStage && (c.win.fight || c.lose?.fight) ? '훈련에서는 전투로 이어지는 선택 불가' : storyBlock(army, c, p); // 훈련: an event stays an event
     const devOpen = !!army.developerMode && !!c.need && !c.need.ok(army); // shown open, marked so the tester knows
     const title = typeof c.title === 'string' ? c.title : c.title(army, p);
     const chips = c.chips(army, p);
@@ -2977,6 +2987,7 @@ function showSetup(battleNext: boolean) {
 }
 $('back').onclick = () => {
   if (practiceStage === 'roster') { startTutorialBattle(); return; }
+  if (practiceStage === 'start') { practiceStage = 'village'; practiceMap(); return; }
   const from = setupFrom; setupFrom = null;
   if (!beforeBattle && from === 'spoils' && army.offer?.length) return showSpoils();
   if (!beforeBattle && from && from !== 'spoils') return from.type === 'village' ? showVillage(from) : showStop(from);
@@ -3376,7 +3387,7 @@ function renderSetup() {
   ($('start') as HTMLButtonElement).disabled = beforeBattle && going > cap;
   $('start').innerHTML = beforeBattle && going > cap ? `출전 ${going}/${cap} · 대기로` : `${icon('swords')}전투 시작`;
   $('back').hidden = false;
-  $('back').textContent = practiceStage === 'roster' ? '전투 훈련 ▶' : beforeBattle ? '지도 돌아가기' : '지도로';
+  $('back').textContent = practiceStage === 'roster' ? '전투 훈련 ▶' : practiceStage === 'start' ? '지도로 출발 ▶' : beforeBattle ? '지도 돌아가기' : '지도로';
 
   // the roster as cards: a tab for each 부대, its soldiers (and heroes) as cards with a − to send them back,
   // and below, who waits at camp, a kind at a time with 배치 + to put one into the open 부대
@@ -3887,13 +3898,13 @@ function tutFocus(step: string | null) {
 function welcome() {
   showTitle();
   const overlay = el('div', { className: 'game-confirm-overlay tut-welcome' });
-  const flow = ['지도에서 길 고르기', '마을에서 병사 모으기', '실시간 전투', '장 끝의 적 장군 격파'];
+  const flow = ['부대 편성', '마을: 병사 고용·장비 구매', '길 위의 이벤트', '야영지에서 쉬기', '승급·최종 편성 후 실시간 전투'];
   const go = (train: boolean) => { overlay.remove(); sfx.ui('ok'); if (train) startTutorial(); else tutored(); };
   overlay.append(el('section', { className: 'game-confirm-dialog', role: 'dialog', ariaModal: 'true', ariaLabel: '처음 오셨나요' },
     confirmCrest('star', '✦'), el('small', { className: 'game-confirm-kicker' }, '환영합니다'), el('h2', {}, '처음 오셨나요?'),
     el('p', {}, '용병 부대를 이끌고 섬들을 건너는 전략 게임입니다. 한 판은 이렇게 흘러갑니다.'),
     el('ol', { className: 'tut-flow' }, ...flow.map((t) => el('li', {}, t))),
-    el('p', {}, '3분짜리 훈련에서 하나씩 직접 해볼 수 있습니다. 훈련은 원정에 저장되지 않습니다.'),
+    el('p', {}, '5분 남짓한 훈련 지도에서 처음부터 끝까지 하나씩 직접 해볼 수 있습니다. 훈련은 원정에 저장되지 않습니다.'),
     el('div', { className: 'game-confirm-actions' },
       el('button', { type: 'button', onclick: () => go(false) }, '바로 시작'),
       el('button', { type: 'button', className: 'primary game-confirm-accept', onclick: () => go(true) }, '훈련 시작'))));
@@ -3906,8 +3917,23 @@ function startTutorial() {
   army = newArmy(2, ['conscript', 'conscript', 'highlander', 'woodsman'], 4242);
   army.gold = Math.max(army.gold, 250);
   practiceBase = army.soldiers.length;
-  practiceStage = 'village';
-  practiceMap();
+  army.route = practiceRoute(army.route);
+  practiceStage = 'start';
+  showSetup(false);
+  practiceHint('1/5 · 부대 편성: 병사 카드를 누르면 정보가 보이고, 끌어서 부대를 나누거나 대기로 뺄 수 있습니다. 부대마다 전투에서 따로 명령합니다. 다 됐으면 「지도로 출발 ▶」.', 'start');
+}
+/** The training road: a landing, then one place a step: a village, an event, a camp, and the battle at the end. */
+function practiceRoute(r: Route): Route {
+  const mid = (ROUTE.lanes - 1) / 2, one = [0];
+  const field = r.rows.flat().find((p) => p.type === 'battle' && p.field && !p.mode && !p.goal)?.field ?? 'coast';
+  const wares = EQUIPMENT_ON_SALE.filter((id) => EQUIPMENT[id].tier === 1 && !gearFit(id)).slice(0, 3);
+  const rows: Place[][] = [
+    [{ type: 'village', origin: 'coast', field: null, stock: 5, lane: mid, next: one, title: '훈련 마을', equipmentWares: wares }],
+    [{ type: 'event', origin: null, field: null, stock: 1, lane: mid, next: one, event: 'refugees' }],
+    [{ type: 'camp', origin: null, field: null, stock: 1, lane: mid, next: one, title: '훈련 야영지' }],
+    [{ type: 'battle', origin: null, field, stock: 0, lane: mid, next: [], title: '훈련 전투' }],
+  ];
+  return { ...r, rows, row: -1, col: -1, trail: [], tentative: undefined };
 }
 /** The last step of the tutorial: the army just hired and equipped fights a small battle, with the command guide. */
 function startTutorialBattle() {
@@ -4279,15 +4305,11 @@ function practiceHint(message: string, focus?: string) {
   $('practice-guide').hidden = false;
 }
 function practiceMap() {
-  const route = army.route;
-  const next = route.row + 1;
-  for (const i of choices(route)) {
-    const p = route.rows[next][i];
-    route.rows[next][i] = practiceStage === 'village'
-      ? { type: 'village', origin: 'coast', field: null, stock: 5, lane: p.lane, next: p.next }
-      : { type: 'event', origin: null, field: null, event: 'merchant', stock: 1, lane: p.lane, next: p.next };
-  }
-  practiceHint('1/4 · 원정 지도: 길을 따라 전투·마을·보스로 나아갑니다. 빛나는 마을을 두 번 눌러 방문하세요.', 'map');
+  const hint = { village: '2/5 · 원정 지도: 길을 따라 마을·이벤트·야영지·전투를 지나 나아갑니다. 빛나는 마을을 눌러 들어가세요.',
+    event: '3/5 · 원정 지도: 다음은 이벤트(갈림길)입니다. 빛나는 칸을 눌러 들어가세요.',
+    camp: '4/5 · 원정 지도: 다음은 야영지입니다. 빛나는 칸을 눌러 들어가세요.',
+    battle: '5/5 · 원정 지도: 마지막은 전투입니다. 들어가면 출전 전에 승급과 최종 편성을 합니다.' } as Record<string, string>;
+  practiceHint(hint[practiceStage ?? 'village'] ?? hint.village, 'map');
   showMap();
 }
 $('practice-skip').onclick = () => showTitle();
