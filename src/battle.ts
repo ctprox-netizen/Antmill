@@ -139,7 +139,8 @@ export interface Unit {
   markUntil?: number; // 흰매의 눈: arrows bite deeper till then
   slowUntil?: number; // 파고드는 베기: walks at half pace till then
   parryUntil?: number; // 응수: every blow at it turned aside till then
-  rushUntil?: number; // 기사의 돌격: riding on quicker till then
+  rushUntil?: number;
+  lanceDash?: { dx: number; dz: number; left: number; hit: number[]; n: number }; // 창끝 돌파 under way: the heading, the road left, who the lance has struck // 기사의 돌격: riding on quicker till then
   rootUntil?: number; // 덫 사슬: cannot walk till then (still fights)
   shieldOffUntil?: number; // 방패 꿰기: a javelin stuck in its shield: it blocks nothing till then
   disarmUntil?: number; // 창대 베기: cannot strike till then
@@ -1973,16 +1974,34 @@ const HERO_SKILLS: Record<HeroKey, (b: Battle, u: Unit, foe: Unit | null) => boo
   leopold: (b, u, foe) => {
     if (!foe || u.tile.ramp >= 0 || d2(u, foe) > HF.leopold.reach || d2(u, foe) < 1.2) return false;
     const dx = foe.x - u.x, dz = foe.z - u.z, l = Math.hypot(dx, dz) || 1, len = Math.min(HF.leopold.reach, l + 2.2); // rides on through and past the first
-    const line = foesNear(b, u, HF.leopold.reach + 0.6).filter((x) => x === foe || ahead(u, foe, x, 0.9)).sort((p, q) => d2(u, p) - d2(u, q)).slice(0, sv(u, HF.leopold.lineN));
+    // a real ride, not a leap: straight on at his own pace, past all orders, and only those he rides into are struck (lanceRide)
     u.facing = Math.atan2(dx, dz);
-    drag(b, u, { x: u.x + (dx / l) * len, z: u.z + (dz / l) * len });
-    b.events.push({ type: 'attack', id: u.id, target: foe.id, charge: true });
-    for (const x of line) { hurt(b, x, heroBase(u) * HF.leopold.lineMul * (1 + pv(u, HF.leopold.chargeDmg)), u, false); }
-    b.events.push({ type: 'counter', id: foe.id, word: '돌파!' });
-    u.rushUntil = b.t + HF.leopold.rushFor;
+    u.lanceDash = { dx: dx / l, dz: dz / l, left: len, hit: [], n: sv(u, HF.leopold.lineN) };
+    u.route = null; u.kv = undefined;
     return true;
   },
 };
+/** 창끝 돌파, step by step: on along the line at his walking pace; a foe he meets body to body takes the lance, each once. The ride stops at its end, at a cliff or water, or when the lance has struck its fill. */
+function lanceRide(b: Battle, u: Unit, dt: number) {
+  const L = u.lanceDash!, pace = UNITS[u.kind].speed * (u.hMove ?? 1) * relicPace(b, u);
+  const step = Math.min(L.left, pace * dt), nx = u.x + L.dx * step, nz = u.z + L.dz * step, t = tileAt(b, nx, nz);
+  u.facing = Math.atan2(L.dx, L.dz);
+  let stop = !t || t.wall || (t !== u.tile && !linked(u.tile, t)) || step <= 0;
+  if (!stop) { place(b, u, nx, nz); L.left -= step; u.movedAt = b.t; }
+  const touch = BATTLE.unitRadius * 2 + 0.12;
+  for (const o of b.units) {
+    if (L.hit.length >= L.n) break;
+    if (!alive(o) || o.side === u.side || o.rising > 0 || L.hit.includes(o.id) || d2(u, o) > touch) continue;
+    L.hit.push(o.id);
+    b.events.push({ type: 'attack', id: u.id, target: o.id, charge: true });
+    hurt(b, o, heroBase(u) * HF.leopold.lineMul * (1 + pv(u, HF.leopold.chargeDmg)), u, false);
+    if (alive(o) && !o.gen) shove(o, o.x - u.x, o.z - u.z, 0.6, u); // thrown aside, out of the lance's road
+  }
+  if (stop || L.left <= 1e-3 || L.hit.length >= L.n) {
+    if (L.hit.length) { b.events.push({ type: 'counter', id: u.id, word: '돌파!' }); u.rushUntil = b.t + HF.leopold.rushFor; }
+    u.lanceDash = undefined;
+  }
+}
 const DEF_OF = Object.fromEntries(HERO_DEFS.map((d) => [d.key, d])) as Record<HeroKey, HeroDef>;
 function heroSkill(b: Battle, u: Unit) {
   if (!u.hk || b.t < (u.hReady ?? 0) || (u.disarmUntil ?? 0) > b.t) return;
@@ -2305,7 +2324,8 @@ function act(b: Battle, u: Unit, dt: number) {
   }
   if (u.stun > 0 && u.hk === 'gunter') u.stun = 0; // 바위 같은
   if ((u.slowUntil ?? 0) > b.t) breakCharge(u); // slowed by a foe: no charge
-  if (u.stun > 0) { if(u.commandMove)u.commandMove.at=undefined; breakCharge(u); if (u.wheelPhase) endEnemyWheel(b,u,true); u.stun -= dt; if (u.gen) { u.gen.windUntil = 0; u.gen.act = undefined; } u.lane = undefined; return; } // a stunned general drops its swing
+  if (u.stun > 0) { u.lanceDash = undefined; if(u.commandMove)u.commandMove.at=undefined; breakCharge(u); if (u.wheelPhase) endEnemyWheel(b,u,true); u.stun -= dt; if (u.gen) { u.gen.windUntil = 0; u.gen.act = undefined; } u.lane = undefined; return; } // a stunned general drops its swing
+  if (u.lanceDash) { lanceRide(b, u, dt); return; } // 창끝 돌파: no order, no other thought, till the ride ends
   if (u.perks && !(u.side === 'ally' && u.march && !u.amove)) autos(b, u);
   if (u.hk && !(u.side === 'ally' && u.march && !u.amove)) heroSkill(b, u);
   u.cd -= dt;
