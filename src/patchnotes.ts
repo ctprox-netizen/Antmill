@@ -2,6 +2,10 @@
 export interface PatchNote { v: string; d: string; items: string[] } // d: the day it shipped (KST, YYYY-MM-DD): the notes are tabbed by day
 
 export const PATCH_NOTES: PatchNote[] = [
+  { v: '0.221.2', d: '2026-12-24', items: [
+    '0.219.0 이전에 깬 원정도 승천 해금에 반영되도록 수정.',
+    '창모드·작은 화면에서 부대 관리 장비 목록이 한 줄만 보이던 문제 수정: 넘치면 아이콘 격자로 표시.',
+  ] },
   { v: '0.221.1', d: '2026-12-24', items: [
     '도감 아군 병종에 회색 탑 가문 탭 추가.',
   ] },
