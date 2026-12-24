@@ -9202,3 +9202,16 @@ body.show-info-on #village .hire-board .hire-cell:not(.empty):not(.sold) .hire-t
 #village.elite-spoils #village-hire.spoils-layout .spoils-cards .relic.doc-framed p.doc-now { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
 #village.elite-spoils #village-hire.spoils-layout .spoils-cards .relic.doc-framed p.doc-whole { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden; }
 #village.elite-spoils #village-hire.spoils-layout .spoils-cards .relic.doc-framed p.doc-whole { -webkit-line-clamp: 2; }
+/* 교리 in the battle's relic row, and on the setup's soldier cards */
+.relic-row .mini.doc-mini { position: relative; border-color: #a3271c; background: radial-gradient(circle, #5a2a20, #2c1611 75%); }
+.relic-row .mini.doc-mini.whole { border-color: #ffd45c; box-shadow: 0 0 8px #e8c46d99; }
+.relic-row .mini.doc-mini svg image { image-rendering: auto; }
+.relic-row .mini.doc-mini[data-n]::after { content: attr(data-n); position: absolute; right: -4px; top: -5px; padding: 0 4px; border-radius: 8px; background: #a3271c; color: #fbe9c6; font: 800 10px/14px system-ui, sans-serif; }
+.relic-row .mini.doc-mini.whole[data-n]::after { content: '완성'; background: #d9a83a; color: #2b1a0b; }
+#setup #squads .slot .doc-mark { position: absolute; left: 4px; bottom: 30px; z-index: 2; display: flex; gap: 1px; pointer-events: auto; }
+#setup #squads .slot .doc-mark i { display: block; width: 18px; height: 18px; border-radius: 50%; border: 1px solid #a3271c; background: #2c1611; overflow: hidden; }
+#setup #squads .slot .doc-mark svg { width: 100%; height: 100%; display: block; }
+#setup #squads .slot .equipment-mark ~ .doc-mark { left: 26px; }
+#setup #squads .slot .doc-mark { top: 4px; bottom: auto; left: 4px; }
+#setup #squads .slot .equipment-mark ~ .doc-mark { left: 4px; }
+#setup #squads .slot .doc-mark i { width: 16px; height: 16px; }

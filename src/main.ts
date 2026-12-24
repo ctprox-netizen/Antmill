@@ -151,7 +151,7 @@ let codexDetailClose: (() => void) | null = null;
 $('loading').hidden = true;
 addEventListener('resize', () => view.resize());
 view.resize();
-if (import.meta.env.DEV) Object.assign(window, { game: { get battle() { return battle; }, get army() { return army; }, view, step, order, stop: (p: Place) => showStop(p), map: () => showMap(), village: (p: Place) => showVillage(p), spoils: () => showSpoils(), promote: (s: Soldier) => openPromotion(s), shop: (p: Place) => openEquipmentShop(p), finish: (w: boolean) => finish(w), guide: (inVillage = false) => guideCheck(inVillage), nextChapter: () => enterNextChapter(), sfx, toast: (t: string) => toast(t), fakeLock: (on: boolean) => { fakeLock = on; document.dispatchEvent(new Event('pointerlockchange')); } } });
+if (import.meta.env.DEV) Object.assign(window, { game: { get battle() { return battle; }, get army() { return army; }, view, step, order, stop: (p: Place) => showStop(p), map: () => showMap(), village: (p: Place) => showVillage(p), spoils: () => showSpoils(), setup: (beforeBattle = true) => showSetup(beforeBattle), promote: (s: Soldier) => openPromotion(s), shop: (p: Place) => openEquipmentShop(p), finish: (w: boolean) => finish(w), guide: (inVillage = false) => guideCheck(inVillage), nextChapter: () => enterNextChapter(), sfx, toast: (t: string) => toast(t), fakeLock: (on: boolean) => { fakeLock = on; document.dispatchEvent(new Event('pointerlockchange')); } } });
 
 let briefingBattle: Battle | null = null;
 let briefingTimer = 0;
@@ -2929,9 +2929,28 @@ function doctrineBanner() {
 }
 function hudRelics() {
   relicRow($('hud-relics'));
+  // 교리 in force this fight: each one's banner first in the row, its step on it; a tap shows its card
+  const docs = battle?.docs ?? [], kinds = battle ? battle.units.filter((u) => u.side === 'ally' && !u.hero && u.armyId > 0).map((u) => u.kind) : [];
+  $('hud-relics').prepend(...docs.map((d) => {
+    const b = el('button', { className: `mini doc-mini${d.tier === 3 ? ' whole' : ''}`, title: `${DOCTRINES[d.id].name} ${d.tier}단계`, ariaLabel: `교리 ${DOCTRINES[d.id].name} ${d.tier}단계` });
+    b.innerHTML = DOCTRINE_ART[d.id]; b.dataset.n = String(d.tier);
+    b.onclick = (e: Event) => {
+      e.stopPropagation();
+      const had = document.querySelector('.doc-pop'); had?.remove(); if ((had as HTMLElement | null)?.dataset.id === d.id) return;
+      const pop = el('div', { className: 'doc-pop' }, doctrineCard(d.id, kinds, { held: true })); pop.dataset.id = d.id;
+      document.body.append(pop);
+      const r = b.getBoundingClientRect();
+      pop.style.left = `${Math.max(6, Math.min(innerWidth - 300, r.left))}px`;
+      pop.style.top = `${r.top - pop.offsetHeight - 6 > 6 ? r.top - pop.offsetHeight - 6 : r.bottom + 6}px`;
+      const off = (ev: Event) => { if (ev.target === b || b.contains(ev.target as Node)) return; pop.remove(); removeEventListener('pointerdown', off, true); };
+      setTimeout(() => addEventListener('pointerdown', off, true));
+    };
+    return b;
+  }));
+  $('hud-relics').hidden = !army.relics.length && !docs.length;
   const t = $('hud-relic-toggle');
-  t.hidden = !army.relics.length;
-  t.textContent = `유물 ${army.relics.length}`;
+  t.hidden = !army.relics.length && !docs.length;
+  t.textContent = docs.length ? `유물 ${army.relics.length} · 교리 ${docs.length}` : `유물 ${army.relics.length}`;
 }
 $('hud-relic-toggle').onclick = (e: Event) => {
   e.stopPropagation();
@@ -2939,7 +2958,7 @@ $('hud-relic-toggle').onclick = (e: Event) => {
   $('hud-relic-toggle').setAttribute('aria-expanded', String(open));
   $('hud-relic-toggle').classList.toggle('open', open);
 };
-function hideHudRelics() { $('hud-relics').hidden = true; $('hud-relic-toggle').hidden = true; }
+function hideHudRelics() { $('hud-relics').hidden = true; $('hud-relic-toggle').hidden = true; document.querySelector('.doc-pop')?.remove(); }
 function relicTip(r: RelicId, from: HTMLElement) {
   const tip = $('relic-tip'), d = RELICS[r];
   if (!tip.hidden && tip.dataset.r === r) { tip.hidden = true; return; }
@@ -3565,6 +3584,14 @@ function twice(on: boolean, first: () => void, second: () => void) {
   if (again) second(); else first();
 }
 /** The 'E' on a soldier's card: what it wears; a click takes it off, back to the shelf. */
+/** 교리: the doctrines held that count this soldier, as their little banners in the card's corner. */
+const docMark = (x: Soldier) => {
+  const ds = (army.doctrines ?? []).filter((d) => DOCTRINES[d].counts(x.kind));
+  if (!ds.length) return [];
+  const m = el('span', { className: 'doc-mark', title: `교리: ${ds.map((d) => DOCTRINES[d].name).join(', ')}` });
+  m.innerHTML = ds.map((d) => `<i>${DOCTRINE_ART[d]}</i>`).join('');
+  return [m];
+};
 const gearMark = (x: Soldier | Hero) => x.equipment ? [tipped(el('button', { type: 'button', className: 'equipment-mark', ariaLabel: '장비 벗기기', onclick: (e: Event) => {
   e.stopPropagation(); unequipEquipment(army, x.id); $('relic-tip').hidden = true; keep(); renderSetup(); } }, 'E'), () => [...gearTipBody(x.equipment!).slice(0, 2), el('p', { className: 'tip-price' }, '누르면 벗긴다')])] : [];
 /** Local mouse drags preserve the game's real CSS cursor, not the OS drag cursor. */
@@ -3790,7 +3817,7 @@ function renderSetup() {
   const soldierCards = mine.map((x) => card(face(x.kind), `${UNITS[x.kind].tier ?? ''}티어${x.star ? '★' : ''}`, x.name ?? short(x.kind), pickedId === x.id,
     () => { picked = { kind: x.kind, soldier: x.id }; renderSetup(); }, () => { x.squad = 0; },
     ...(promotions(x).length ? [el('button', { className: 'slot-promote', type: 'button', onclick: (e: Event) => { e.stopPropagation(); openPromotion(x); } }, '승급')] : []),
-    ...(x.hurt ? [el('em', { className: 'wound' }, '부상')] : []), ...gearMark(x)));
+    ...(x.hurt ? [el('em', { className: 'wound' }, '부상')] : []), ...gearMark(x), ...docMark(x)));
   for (const [i, x] of mine.entries()) { gearDrop(soldierCards[i], x); unitDrag(soldierCards[i], `s:${x.id}`); }
   const bench = inSquad(0);
   const room = Math.max(0, cap - going);
@@ -3823,7 +3850,7 @@ function renderSetup() {
     const c = benchCard(face(x.kind), `${UNITS[x.kind].tier ?? ''}티어${x.star ? '★' : ''}`, x.name ?? short(x.kind), pickedId === x.id,
       () => { picked = { kind: x.kind, soldier: x.id }; renderSetup(); }, () => { x.squad = squadTab; picked = { kind: x.kind, soldier: x.id }; }, room > 0,
       ...(promotions(x).length ? [el('button', { className: 'slot-promote', type: 'button', onclick: (e: Event) => { e.stopPropagation(); openPromotion(x); } }, '승급')] : []),
-      ...(x.hurt ? [el('em', { className: 'wound' }, '부상')] : []), ...gearMark(x));
+      ...(x.hurt ? [el('em', { className: 'wound' }, '부상')] : []), ...gearMark(x), ...docMark(x));
     gearDrop(c, x); unitDrag(c, `s:${x.id}`);
     return c;
   });
