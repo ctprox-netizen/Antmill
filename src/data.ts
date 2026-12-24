@@ -1,13 +1,14 @@
 // Every balance number lives here. Distances are in world units (a hex tile is 2 across), times in seconds.
-export type Origin = 'wetland' | 'nomad' | 'coast' | 'mountain' | 'forest' | 'noble' | 'crescent' | 'citadel' | 'alpine' | 'ashen' | 'hawk';
+export type Origin = 'wetland' | 'nomad' | 'coast' | 'mountain' | 'forest' | 'noble' | 'crescent' | 'citadel' | 'alpine' | 'ashen' | 'hawk' | 'greytower';
 /** The great houses of 2장: one to each realm, a row of its own in the village, its retainer the prize of the chapter's goal. */
-export const HOUSES: readonly Origin[] = ['noble', 'crescent', 'citadel', 'alpine', 'ashen', 'hawk'];
+export const HOUSES: readonly Origin[] = ['noble', 'crescent', 'citadel', 'alpine', 'ashen', 'hawk', 'greytower'];
 export const isHouse = (o?: Origin | null) => !!o && HOUSES.includes(o);
 /** The house whose lands a realm of 2장 is: the fjord lord in the north, the golden crescent in the south, the black-iron citadel in the west. */
-export const houseOf = (realm: string): Origin => (realm === 'south' ? 'crescent' : realm === 'west' ? 'citadel' : realm === 'white' ? 'alpine' : realm === 'lion' ? 'ashen' : realm === 'wolf' ? 'hawk' : 'noble');
+export const houseOf = (realm: string): Origin => (realm === 'south' ? 'crescent' : realm === 'west' ? 'citadel' : realm === 'white' ? 'alpine' : realm === 'lion' ? 'ashen' : realm === 'wolf' ? 'hawk' : realm === 'dead' ? 'greytower' : 'noble');
 /** The three peoples who live on the islands: the villages, the starting draw and the prisoners come from these. */
 export const PEOPLES: Origin[] = ['coast', 'mountain', 'forest', 'wetland', 'nomad'];
 export type UnitKind =
+  | 'greyRetainer' | 'greyOathKnight' | 'greyGuard'
   | 'nomadRecruit' | 'nomadSaber' | 'nomadShield' | 'nomadGuard' | 'nomadJavelin' | 'nomadVeteranJav' | 'nomadEliteJav' | 'nomadBow' | 'nomadComposite' | 'nomadEliteBow' | 'nomadTwin' | 'nomadHorseBow' | 'marshRecruit' | 'marshBill' | 'marshGlaive' | 'marshReaper' | 'marshPike' | 'marshMace' | 'marshVeteranMace' | 'marshGuard' | 'marshSpearShield' | 'marshSling' | 'marshVeteranSling' | 'marshCrossbow' | 'nomadCamel' | 'marshTowerShield'
   | 'conscript' | 'spearman' | 'pikeman' | 'phalanx' | 'swordsman' | 'guardsman' | 'javelineer' | 'crossbow' | 'arbalest' | 'repeater' | 'paviseGuard'
   | 'highlander' | 'axeman' | 'warlord' | 'berserker' | 'axethrower' | 'shieldbearer' | 'ironclad' | 'ironwall' | 'hammerer' | 'armorBreaker' | 'slinger' | 'stoneSlinger'
@@ -168,6 +169,10 @@ export const UNITS: Record<UnitKind, UnitStats> = {
   greatsword: { name: '숲 대검병', tier: 3, origin: 'forest', hp: 120, dmg: 19, cooldown: 1.8, range: MELEE + 0.25, speed: 2.35, def: 2, cleave: 2, note: '넓게 휘둘러 전방의 적 여럿 공격' },
   forestGuardian: { name: '숲의 수호자', tier: 4, origin: 'forest', hp: 150, dmg: 22, cooldown: 1.75, range: MELEE + 0.3, speed: 2.25, def: 4, cleave: 3, note: '넓은 범위의 강력한 베기. 다수전에 강함' },
   // 북방 피오르 가문: a slow, armoured mace-and-shield household.
+  // 회색 탑 가문 (1장): long sword and kite shield, the plainest of the great houses' foot; hired earliest, so about 80% of 2장's fjord retainers rank for rank
+  greyRetainer: { name: '회색 탑 종사', shield: 0.5, guard: 0.9, pierce: 0.2, tier: 2, origin: 'greytower', hp: 100, dmg: 10, cooldown: 1.2, range: MELEE, speed: 1.85, def: 4, eva: 5, note: '장검과 카이트 방패. 근접 피해 10% 막음' },
+  greyOathKnight: { name: '회색 탑 서약기사', shield: 0.45, guard: 0.8, pierce: 0.3, tier: 3, origin: 'greytower', hp: 160, dmg: 12, cooldown: 1.2, range: MELEE, speed: 1.75, def: 6, eva: 5, note: '사슬과 판금. 근접 피해 20% 막음' },
+  greyGuard: { name: '회색 탑 근위기사', shield: 0.4, guard: 0.75, pierce: 0.4, tier: 4, origin: 'greytower', hp: 205, dmg: 14, cooldown: 1.2, range: MELEE, speed: 1.7, def: 7, eva: 5, note: '백작가의 마지막 근위. 근접 피해 25% 막음' },
   retainer: { stunHit: 0.2, name: '피오르 철퇴 종사', shield: 0.5, guard: 0.9, pierce: 0.25, tier: 2, origin: 'noble', hp: 120, dmg: 10, cooldown: 1.2, range: MELEE, speed: 1.8, def: 5, eva: 5, note: '철퇴로 갑옷을 뭉갬. 근접 피해 10% 막음' },
   oathshield: { stunHit: 0.25, name: '피오르 서약 철퇴병', shield: 0.45, guard: 0.8, pierce: 0.35, tier: 3, origin: 'noble', hp: 190, dmg: 13, cooldown: 1.25, range: MELEE, speed: 1.7, def: 7, note: '두꺼운 갑옷. 철퇴 관통, 근접 피해 20% 막음' },
   oathguard: { stunHit: 0.35, name: '피오르 맹세의 방패', shield: 0.4, guard: 0.75, pierce: 0.45, tier: 4, origin: 'noble', hp: 240, dmg: 16, cooldown: 1.25, range: MELEE, speed: 1.65, def: 8, note: '판금과 금장 철퇴. 최고 체급, 근접 피해 25% 막음' },
@@ -316,6 +321,7 @@ export const ORIGINS: Record<Origin, { name: string; recruit: UnitKind; blurb: s
   forest: { name: '숲 민족', recruit: 'woodsman', blurb: '사냥꾼과 쌍검. 빠르지만 맞으면 약하다' },
   wetland: { name:'습지 주민', recruit:'marshRecruit', blurb:'언월도와 철퇴, 긴 무기와 갑옷 관통 중심' },
   nomad: { name:'사막 유목민', recruit:'nomadRecruit', blurb:'곡도와 복합궁, 투창으로 중거리 교전' },
+  greytower: { name: '회색 탑 가문', recruit: 'greyRetainer', blurb: '망자에게 성을 잃은 안개군도 백작가의 장검 기사 보병. 1장 중간 목표 보상, 또는 1장 마을에서 드물게 비싸게 고용' },
   noble: { name: '피오르 가문', recruit: 'retainer', blurb: '땅을 빼앗긴 북방 영주의 철퇴 방패병. 2장 중간 목표 보상, 또는 2장 마을에서 드물게 비싸게 고용' },
   crescent: { name: '황금 초승달 가문', recruit: 'sandRetainer', blurb: '붉은 모래 연맹에 맞서는 남방 옛 귀족가의 투창병. 던지고 곡도와 방패로 파고듦. 남방 2장 목표 보상, 또는 남방 마을에서 비싸게 고용' },
   alpine: { name: '은고개 가문', recruit: 'alpineRetainer', blurb: '고개를 빼앗긴 산간 성주의 미늘창 종사. 3장 중간 목표 보상 및 마을 고용' },
@@ -359,6 +365,7 @@ export const PROMOTIONS: Partial<Record<UnitKind, UnitKind[]>> = {
   skirmisher: ['bladedancer', 'horseArcher'],
   forestWarrior: ['greatsword'],
   greatsword: ['forestGuardian'],
+  greyRetainer: ['greyOathKnight'], greyOathKnight: ['greyGuard'],
   retainer: ['oathshield'],
   oathshield: ['oathguard'],
   sandRetainer: ['sandOathguard'],
@@ -1091,8 +1098,11 @@ export const HIRE = {
   nobleCount: [0.35, 0.42, 0.13, 0.05, 0.04, 0.01], // zero is common, rare large retinues still possible
   foreignNobleChance: 0.15, // one additional retainer from another house
   nobleUp: 0.12, // a house's cell holds a 3티어 rarely
-  nobleExtra: 100, // on top of a 2티어's price: about three times a recruit
-};
+  nobleExtra: 100, // on top of a 2티어's price: about three times a recruit (2장; see nobleExtraAt)
+  nobleExtraBy: [70, 100, 130, 130], // by chapter: 1장's house is cheaper, as it is weaker; 3장's dearer
+};/** A house soldier's surcharge in this chapter. */
+export const nobleExtraAt = (chapter: number) => HIRE.nobleExtraBy[Math.max(1, Math.min(HIRE.nobleExtraBy.length, chapter)) - 1];
+
 
 export const NOBLE_COMPANY = { chance: 0.30, bulk: 5, bulkCost: 900, partial: 2, partialCost: 380 };
 

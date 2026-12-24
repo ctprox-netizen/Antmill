@@ -78,6 +78,9 @@ export const LORE: Partial<Record<UnitKind, string>> = {
   heroThrow: '투창 한 자루가 방패 하나를 쓸모없게 만든다.',
   heroSling: '돌멩이는 어디에나 있다. 맞히는 손이 드물 뿐.',
   // 피오르 가문
+  greyRetainer: '성은 무너졌어도 탑의 문장은 아직 방패 위에 있다.',
+  greyOathKnight: '회색 탑의 서약: 섬에 마지막 등불이 꺼질 때까지.',
+  greyGuard: '백작의 관을 지킨 자들. 이제는 백작가의 이름을 지킨다.',
   retainer: '피오르의 종사는 주인이 쓰러져도 철퇴를 놓지 않는다.',
   oathshield: '서약은 말로 하지 않는다. 피오르에서는 방패로 한다.',
   oathguard: '금장 철퇴는 가문의 이름. 그 무게만큼 명예도 무겁다.',

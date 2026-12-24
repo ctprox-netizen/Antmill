@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { heroOffer, canChoose, eventChoiceBlock, armyCap, eventHirePrice, meet, hireBoard, hirePeoples, hireCost, hireSlot, newArmy, slotCost, nextXp } from './army.ts';
-import { CAMPAIGN, HIRE, NOBLE_COMPANY, HOUSES, ORIGINS, houseOf, PEOPLES, UNITS, rewardMul } from './data.ts';
+import { CAMPAIGN, HIRE, NOBLE_COMPANY, HOUSES, ORIGINS, houseOf, PEOPLES, UNITS, rewardMul, nobleExtraAt, isHouse } from './data.ts';
 import type { Place } from './route.ts';
 
 const village = (): Place => ({ type: 'village', origin: 'coast', field: null, stock: 4, lane: 0, next: [] });
@@ -14,7 +14,7 @@ test('a village keeps its own stock, the same whatever the purse holds', () => {
       army.gold = gold;
       const board = hireBoard(army, village());
       for (const row of board) assert.equal(row.length, HIRE.cols);
-      return board.flat().filter(Boolean).length;
+      return board.flat().filter((x) => x && !isHouse(x.origin)).length; // the house's own row is counted apart
     });
     assert.ok(totals.every((t) => t === totals[0]), 'the purse does not change the stock');
     assert.ok(totals[0] >= HIRE.stockMin && totals[0] <= HIRE.stockMax);
@@ -72,12 +72,13 @@ test('hiring costs more the further along the route: 52 at the first village, 72
   army.route.row = 8; assert.equal(hireCost(army), 72);
 });
 
-test('2장 북방: some villages offer one dear retainer of the fjord lord, in a fourth row; the dead\'s chapter never does', async () => {
+test('2장 북방: some villages offer one dear retainer of the fjord lord, in a fourth row; 1장 has the grey tower\'s', async () => {
   const { settle } = await import('./army.ts');
   let offered = 0;
   for (let seed = 1; seed < 60; seed++) {
     const dead = newArmy(1, [], seed);
-    assert.equal(hireBoard(dead, village()).length, 3, 'chapter one: three peoples only');
+    const one = hireBoard(dead, village()); assert.equal(one.length, 4, 'chapter one: the grey tower has a row too');
+    for (const x of one[3]) if (x) assert.equal(x.origin, 'greytower');
     const army = newArmy(1, [], seed);
     army.route.realm = 'north';
     const board = hireBoard(army, village());
@@ -88,17 +89,17 @@ test('2장 북방: some villages offer one dear retainer of the fjord lord, in a
     const slot = board[3][0];
     if (!slot) continue;
     assert.ok(['retainer', 'oathshield'].includes(slot.kind), slot.kind);
-    if (slot.kind === 'retainer') assert.equal(slotCost(army, slot), hireCost(army, 'noble') + HIRE.veteranExtra + HIRE.nobleExtra);
-    else assert.equal(slotCost(army, slot), hireCost(army, 'noble') + HIRE.veteranExtra + HIRE.eliteExtra + HIRE.nobleExtra);
+    if (slot.kind === 'retainer') assert.equal(slotCost(army, slot), hireCost(army, 'noble') + HIRE.veteranExtra + nobleExtraAt(army.route.chapter));
+    else assert.equal(slotCost(army, slot), hireCost(army, 'noble') + HIRE.veteranExtra + HIRE.eliteExtra + nobleExtraAt(army.route.chapter));
   }
   assert.ok(offered > 0 && offered < 25, `two retainers in ${offered}/59`);
-  // a goal won in the north brings one; in chapter one, none
+  // a goal won brings the house's retainer: the fjord lord's in the north, the grey tower's in chapter one
   const res = () => ({ won: true, kills: new Map(), xp: new Map(), heroKills: new Map(), fallen: [], fallenHeroes: [] });
   const north = newArmy(1, [], 3); north.route.realm = 'north';
   assert.equal(settle(north, res(), false, false, 'hold').noble, 'retainer');
   assert.ok(north.soldiers.some((s) => s.kind === 'retainer'));
   const dead = newArmy(1, [], 3);
-  assert.equal(settle(dead, res(), false, false, 'hold').noble, undefined);
+  assert.equal(settle(dead, res(), false, false, 'hold').noble, 'greyRetainer'); // 1장: the grey tower's
   assert.equal(settle(north, res(), false).noble, undefined, 'no goal, no retainer');
   assert.equal(UNITS.retainer.tier, 2);
 });
@@ -115,7 +116,7 @@ test('2장 남방·서방: village retainers and goal rewards belong to the loca
     assert.equal(board.length, 4, `${realm}: dedicated noble row`);
     assert.equal(UNITS[board[3][0]!.kind].origin, house, `${realm}: correct local noble recruit`);
     assert.equal(board[3][0]?.origin, house, `${realm}: the row is the house's own`);
-    if (board[3][0]?.kind === kind) assert.equal(slotCost(army, board[3][0]!), hireCost(army, house) + HIRE.veteranExtra + HIRE.nobleExtra, `${realm}: a house's retainer is dear`);
+    if (board[3][0]?.kind === kind) assert.equal(slotCost(army, board[3][0]!), hireCost(army, house) + HIRE.veteranExtra + nobleExtraAt(army.route.chapter), `${realm}: a house's retainer is dear`);
     const rep = settle(army, res(), false, false, 'hold');
     assert.equal(rep.noble, kind, `${realm}: goal grants its own noble`);
     assert.ok(army.soldiers.some((s) => s.kind === kind), `${realm}: noble joins the army`);

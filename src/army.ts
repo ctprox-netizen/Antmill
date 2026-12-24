@@ -1,6 +1,6 @@
 // The player's army between battles: soldiers, heroes, promotions, hiring, who died.
 import { hasSkill } from './skills.ts';
-import { ASC, asc, realmsForChapter, rewardMul, PERK_FX, CAMP, CAMPAIGN, GOAL, HUTS, REP, HOUSES, NOBLE_COMPANY, type Formation, type EventId, HIRE, ORIGINS, PEOPLES, isHouse, houseOf, capsAt, PROMOTIONS, RELICS, bossRelics, RELIC_DROP, RELIC_LIST, UNITS, MASTERY, finalKind, promoteCost, promoteXp, type GoalKind, type HeroKind, type Origin, type Realm, type Perk, type RelicFit, type RelicId, type RelicTier, type UnitKind, type RunPerk, PRISONER, FOE_TREES, foeLine, foeTierOf, TRAITS, WOUNDS, type TraitId, type WoundId } from './data.ts';
+import { ASC, asc, nobleExtraAt, realmsForChapter, rewardMul, PERK_FX, CAMP, CAMPAIGN, GOAL, HUTS, REP, HOUSES, NOBLE_COMPANY, type Formation, type EventId, HIRE, ORIGINS, PEOPLES, isHouse, houseOf, capsAt, PROMOTIONS, RELICS, bossRelics, RELIC_DROP, RELIC_LIST, UNITS, MASTERY, finalKind, promoteCost, promoteXp, type GoalKind, type HeroKind, type Origin, type Realm, type Perk, type RelicFit, type RelicId, type RelicTier, type UnitKind, type RunPerk, PRISONER, FOE_TREES, foeLine, foeTierOf, TRAITS, WOUNDS, type TraitId, type WoundId } from './data.ts';
 import { bornTraits, ensureTraits, rollScar, rollWound, slotKey, soldierMods } from './traits.ts';
 const BOSS_KINDS_ALL = new Set<UnitKind>(Object.values(FOE_TREES).map((t) => t.boss));
 import { rng } from './hex.ts';
@@ -227,7 +227,7 @@ export function hireBoard(army: Army, village: Place): (HireSlot | null)[][] {
   });
   // 2장: a dedicated row for the local ruling house; each realm supplies its own noble household.
   const realm = realmOf(army.route);
-  if (realm !== 'dead') {
+  {
     // now and then the retainers in the row are another house of this 장 (외지) instead of the local one: the same count and the same odds of a 3티어
     let house = houseOf(realm);
     if (army.route.chapter >= 2 && army.rand() < HIRE.foreignNobleChance) {
@@ -262,7 +262,7 @@ function climb(army: Army, k: UnitKind, steps: number): UnitKind {
 /** What one cell costs: a recruit as ever, a 2티어 more, a 3티어 more again; a house's retainer dearer still. */
 export const slotCost = (army: Army, slot: HireSlot) => {
   const t = UNITS[slot.kind].tier ?? 1, base = isHouse(slot.origin) ? 2 : 1; // a house's root is its 2티어
-  return hireCost(army, slot.origin) + (t > 1 ? HIRE.veteranExtra : 0) + (t > base && t >= 3 ? HIRE.eliteExtra : 0) + (isHouse(slot.origin) ? HIRE.nobleExtra : 0);
+  return hireCost(army, slot.origin) + (t > 1 ? HIRE.veteranExtra : 0) + (t > base && t >= 3 ? HIRE.eliteExtra : 0) + (isHouse(slot.origin) ? nobleExtraAt(army.route.chapter) : 0);
 };
 /** Cells right of the open ones need 호의 with that people. */
 export const slotOpen = (army: Army, slot: HireSlot, col: number) => col < HIRE.open || rankOf(army, slot.origin) >= 1;
@@ -840,6 +840,7 @@ const SOLDIER_NAMES: Record<Origin, readonly string[]> = {
   coast: ['레온','마렌','오스릭','다리안','로웬','에드릭','세드릭','루칸','발렌','코린','테오','레나르','보렌','아델','요렌','가렌','마르셀','토렌','실반','코벨','로렌','베릭','하렌','아르노'],
   mountain: ['브란','울릭','하르드','토르벤','그롬','보른','스테인','도르간','크라스','바르딘','할덴','브레그','울프','오르만','드루크','카르넨','로크','베른','그라드','에르그','토르크','마그룬','바르스','호르딘'],
   forest: ['실렌','리안','아렌','네리스','엘란','페린','로이','이벨','린드','아르벨','타린','레일','니렌','세린','알윈','시온','에일','마엘','에렌','로빈','에스린','일렌','다엘','테린'],
+  greytower: ['아르투르','에드거','레오넬','고드윈','하워드','롤랑','세드릭','오스버트','아이머','윈스턴','길버트','에드먼드','레지널드','앨러릭','휴버트','오든','퍼시벌','랜슬롯'],
   noble: ['하콘','에이릭','스벤','라그나르','토르스텐','오라브','비다르','요룬','시구르','하랄','롤프','비요른','아르네','크누트','할바르','군나르','레스벤','스티그','헬기','핀','마그누스','레이다르','토르핀','케틸'],
   crescent: ['자히르','라심','카심','나딤','사미르','라피크','자이드','마지드','타리크','파리스','하딤','카림','나시르','하산','아지즈','살림','바시르','아민','라얀','사딕','무라드','이마드','할림','하킴'],
   alpine: ['루츠','엘리아스','하인츠','에른스트','루디','요한','울리히','베른트','콘라트','펠릭스','레오폴트','발터','오스카','루카스','루돌프','세베린','카스파르','마티아스','프란츠','니클라우스','안톤','브루노','로렌츠','에밀'],
@@ -1000,7 +1001,7 @@ export function settle(army: Army, res: BattleResult, boss: boolean, elite = fal
   const grown = res.won && !!goal && army.route.chapter >= 2, after = capsAt(army.route.chapter, GOAL.row + 1);
   const room = grown ? army.soldiers.length < armyCap(army) - capsOf(army).army + after.army : hasRoom(army);
   const realm = realmOf(army.route);
-  const noble = res.won && goal && realm !== 'dead' ? (room ? ORIGINS[houseOf(realm)].recruit : 'full') : undefined;
+  const noble = res.won && goal ? (room ? ORIGINS[houseOf(realm)].recruit : 'full') : undefined;
   if (noble && noble !== 'full') addRecruit(army, noble);
   if (grown) fillMuster(army, after.muster);
   // spoils: an elite's to choose from, now and then one from a plain island

@@ -85,6 +85,10 @@ const SPECS: Record<UnitKind, Spec> = {
   repeater: { body: '#5f9fc0', trim: '#356a86', helm: 'kettle', weapon: 'crossbow', cape: '#86d8ff', gold: true, size: 0.8 },
   paviseGuard: { body: '#376d78', trim: '#244650', helm: 'great', weapon: 'crossbow', shield: 'tower', cape: '#4d9ca8', gold: true, size: 0.84 },
   // noble: deep navy and silver, a house that still keeps its colours
+  // 회색 탑 가문: blue-grey and white, the grey tower on the shield; the helm grows with rank
+  greyRetainer: { body: '#9aa2ac', trim: '#8a97a6', helm: 'sallet', weapon: 'sword', shield: 'kite', cape: '#8a97a6', size: 0.82, house: '#3a4048' },
+  greyOathKnight: { body: '#8a929c', trim: '#7c8a9a', helm: 'great', weapon: 'sword', shield: 'kite', cape: '#7c8a9a', gold: false, size: 0.88, house: '#3a4048' },
+  greyGuard: { body: '#b4bcc6', trim: '#6e7d8e', helm: 'crest', weapon: 'sword', shield: 'kite', cape: '#6e7d8e', gold: true, plate: true, size: 0.96, plume: '#3a4048', house: '#3a4048' },
   retainer: { body: '#3c4a66', trim: '#1f2a44', helm: 'kettle', weapon: 'mace', shield: 'round', cape: '#1f2a44', size: 0.8, house: '#dfe4ee' },
   oathshield: { body: '#2e3a56', trim: '#16203a', helm: 'great', weapon: 'mace', shield: 'kite', cape: '#16203a', gold: true, size: 0.88, house: '#dfe4ee' },
   oathguard: { body: '#8c94a4', trim: '#16203a', helm: 'crest', weapon: 'mace', shield: 'tower', cape: '#16203a', gold: true, size: 0.97, plume: '#e8ecf4', house: '#dfe4ee' },
