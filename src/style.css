@@ -9181,3 +9181,23 @@ body.show-info-on #village .hire-board .hire-cell:not(.empty):not(.sold) .hire-t
   #village.elite-spoils.doc-spoils #village-hire.spoils-layout .spoils-cards .relic { --ch: min(calc(100dvh - 180px), calc(var(--dw) / .76)); }
   #village.elite-spoils.doc-spoils .spoils-cards .doctrine-card { height: min(calc(100dvh - 180px), calc(var(--dw) / .76)); overflow-y: auto; }
 }
+/* 교리 in a boss's spoils: the same framed card as the relics beside it */
+#village.elite-spoils #village-hire.spoils-layout .spoils-cards .relic.doc-framed { gap: 1px; }
+#village.elite-spoils #village-hire.spoils-layout .spoils-cards .relic .pip.rar-doc { color: #8a2a1c; }
+#village.elite-spoils #village-hire.spoils-layout .spoils-cards .relic .art image { image-rendering: auto; }
+.relic.doc-framed .doc-pips { display: flex; align-items: center; gap: 3px; margin: 1px 0; font-size: 10px; color: #6b4a2a; }
+.relic.doc-framed .doc-pips i { font-style: normal; min-width: 17px; padding: 0 3px; border-radius: 8px; border: 1px solid #9c7b50; color: #8a7050; font-weight: 700; line-height: 14px; }
+.relic.doc-framed .doc-pips i.on { background: #a3271c; border-color: #a3271c; color: #fbe9c6; }
+.relic.doc-framed .doc-pips em { font-style: normal; font-weight: 800; color: #3a2614; }
+#village.elite-spoils #village-hire.spoils-layout .spoils-cards .relic.doc-framed p.doc-who { color: #6b4a2a; font-size: 10px; }
+#village.elite-spoils #village-hire.spoils-layout .spoils-cards .relic.doc-framed p.doc-now { color: #3a2614; font-size: 10.5px; }
+#village.elite-spoils #village-hire.spoils-layout .spoils-cards .relic.doc-framed p.doc-whole { color: #8a2a1c; font-size: 10px; font-weight: 700; }
+#village.elite-spoils #village-hire.spoils-layout .spoils-cards .relic.doc-framed.whole .doc-pips em { color: #a3271c; }
+@media (max-height: 500px) {
+  .relic.doc-framed .doc-pips { font-size: 8.5px; } .relic.doc-framed .doc-pips i { min-width: 14px; line-height: 12px; }
+  #village.elite-spoils #village-hire.spoils-layout .spoils-cards .relic.doc-framed p.doc-now,
+  #village.elite-spoils #village-hire.spoils-layout .spoils-cards .relic.doc-framed p.doc-whole { font-size: 8.5px; line-height: 1.2; }
+  #village.elite-spoils #village-hire.spoils-layout .spoils-cards .relic.doc-framed p.doc-who { display: none; }
+}
+#village.elite-spoils #village-hire.spoils-layout .spoils-cards .relic.doc-framed p.doc-now { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
+#village.elite-spoils #village-hire.spoils-layout .spoils-cards .relic.doc-framed p.doc-whole { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden; }

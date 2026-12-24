@@ -2857,6 +2857,28 @@ function doctrineCard(d: DoctrineId, kinds: UnitKind[], extra: { held?: boolean 
     el('span', { className: 'doc-count' }, `${D.who} ${n}명`, el('i', {}, tier ? ` · ${tier}단계` : ' · 아직 0단계')),
     el('ol', { className: 'doc-steps' }, ...D.steps.map(([line], i) => el('li', { className: i < tier ? 'on' : '' }, el('em', {}, `${stepsAt(d)[i]}명`), line))));
 }
+/** A doctrine's picture: its people's crest, or the painted thing of its trade. */
+const DOCTRINE_ART: Record<DoctrineId, string> = {
+  shieldWall: RELIC_ART.clanShield, spearForest: RELIC_ART.spearhead, arrowRain: RELIC_ART.arrows, boltLine: RELIC_ART.crank,
+  javelinStorm: RELIC_ART.javQuiver, cavalryCharge: RELIC_ART.horseshoe,
+  ...Object.fromEntries((['coastLine', 'mountainBlood', 'forestShade', 'marshGrip', 'sandWind'] as DoctrineId[]).map((d) =>
+    [d, `<svg viewBox="0 0 64 64"><image href="${import.meta.env.BASE_URL}assets/crests/${DOCTRINES[d].origin}.png" x="4" y="4" width="56" height="56"/></svg>`])),
+} as Record<DoctrineId, string>;
+/** A doctrine in a boss's spoils, framed as its relics are: the picture, its kind, its name, who it counts and how many now,
+ *  its step as pips, what it does now and what it does whole. */
+function doctrineSpoilCard(d: DoctrineId, kinds: UnitKind[]) {
+  const D = DOCTRINES[d], at = stepsAt(d), n = doctrineCount(d, kinds), tier = doctrineTier(n, d);
+  const art = el('div', { className: 'art' }); art.innerHTML = DOCTRINE_ART[d];
+  const card = el('button', { className: `relic t4 doc-framed${tier === 3 ? ' whole' : ''}`, type: 'button' },
+    art, el('span', { className: 'pip rar-doc' }, `(교리 · ${D.group === 'role' ? '직군' : '부족'})`), el('b', {}, D.name),
+    el('span', { className: 'doc-pips', title: `${at.join('·')}명에서 단계가 오른다` }, ...at.map((x, i) => el('i', { className: i < tier ? 'on' : '' }, `${x}`)),
+      el('em', {}, tier ? ` ${tier}단계` : ' 0단계')),
+    el('p', { className: 'doc-who' }, `${D.who} ${n}명`),
+    el('p', { className: 'doc-now' }, tier ? D.steps[tier - 1][0] : `${at[0]}명부터: ${D.steps[0][0]}`),
+    ...(tier < 3 ? [el('p', { className: 'doc-whole' }, `완성 ${at[2]}명: ${D.steps[2][0]}`)] : []));
+  hoverTip(card, () => [el('b', {}, D.name), ...D.steps.map(([line], i) => el('p', {}, `${at[i]}명 · ${line}`))]);
+  return card;
+}
 /** The doctrines held, as small banners: each one's name and step by those mustered; a tap shows its card. */
 function doctrineChips() {
   const box = el('span', { className: 'doc-chips' });
@@ -3095,7 +3117,7 @@ function showSpoils() {
   const offer = army.offer ?? [];
   const scene = el('div', { className: 'event-scene event-art spoils-art', 'aria-hidden': 'true' },
     el('img', { className: 'event-illustration', src: `${import.meta.env.BASE_URL}assets/ui/scene-spoils.webp`, alt: '', decoding: 'async' }));
-  const cards = [...offer.map((r) => relicCard(r, { fit: fits(army, r) && RELICS[r].fit !== 'hero', onclick: () => {} })), ...docs.map((d) => doctrineCard(d, musterKinds()))];
+  const cards = [...offer.map((r) => relicCard(r, { fit: fits(army, r) && RELICS[r].fit !== 'hero', onclick: () => {} })), ...docs.map((d) => doctrineSpoilCard(d, musterKinds()))];
   const cardRow = el('div', { className: 'spoils-cards' }, ...cards);
   const confirm = confirmPick(cards, '전리품 챙기기', (i) => {
     if (i >= offer.length) { // a doctrine, held beside those taken before

@@ -37,7 +37,7 @@ export const DOCTRINES: Record<DoctrineId, Doctrine> = {
   shieldWall: { name: '방패벽', group: 'role', who: '방패 든 병사', counts: (k) => hasSkill(k, 'shield'), steps: [
     ['받는 피해 −15%, 받는 화살 피해 −15%', { taken: -0.15, arrowTaken: -0.15 }],
     ['받는 피해 −25%, 받는 화살 피해 −25%, 밀려나지 않음', { taken: -0.25, anchor: true, arrowTaken: -0.25 }],
-    ['받는 피해 −35%, 체력 +30%, 근접으로 때린 적에게 받은 피해의 25%를 되돌림', { taken: -0.35, anchor: true, arrowTaken: -0.3, hp: 0.3, thorns: 0.25 }],
+    ['받는 피해 −35%, 체력 +30%, 근접 피해 25% 되돌림', { taken: -0.35, anchor: true, arrowTaken: -0.3, hp: 0.3, thorns: 0.25 }],
   ] },
   spearForest: { name: '창숲', group: 'role', who: '돌격 저지 병사', counts: (k) => hasSkill(k, 'antiCharge'), steps: [
     ['창병 공격력 +20%', { dmg: 0.2 }],
