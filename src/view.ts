@@ -914,13 +914,13 @@ diffuseColor *= texture2D(map, wuv);
   /** A short, one-shot close-up on the killing blow that ends the battle. */
   /** An arrow, bolt, stone or javelin off a shooter toward a point (a unit, or the chapel's wall). */
   private loose(b: Battle, v: UnitView, to: THREE.Vector3, targetId: number, fire: boolean, finisherCandidate: boolean) {
-    const kind = v.unit.kind, sling = kind === 'slinger' || kind === 'stoneSlinger' || kind === 'marshSling' || kind === 'marshVeteranSling';
+    const kind = v.unit.kind, sling = kind === 'slinger' || kind === 'stoneSlinger' || kind === 'marshSling' || kind === 'marshVeteranSling' || kind === 'heroSling'; // 마그다's sling too
     // what flies: a stone from a sling, a turning axe, a long javelin, else an arrow or bolt
     const mesh = sling
       ? new THREE.Mesh(new THREE.DodecahedronGeometry((kind === 'stoneSlinger' || kind === 'marshVeteranSling') ? 0.085 : 0.065), new THREE.MeshLambertMaterial({ color: '#8f8676', flatShading: true }))
       : kind === 'axethrower'
         ? new THREE.Mesh(new THREE.BoxGeometry(0.03, 0.2, 0.16), new THREE.MeshLambertMaterial({ color: '#6e6a63', flatShading: true }))
-        : new THREE.Mesh(new THREE.CylinderGeometry(0.02, 0.02, (kind === 'javelineer' || kind === 'nomadJavelin' || kind === 'nomadVeteranJav' || kind === 'nomadEliteJav') ? 0.7 : 0.4, 4).rotateX(Math.PI / 2), new THREE.MeshBasicMaterial({ color: kind === 'shaman' ? '#7cf0b0' : fire ? '#ff8a2a' : '#3b2a1a' }));
+        : new THREE.Mesh(new THREE.CylinderGeometry(0.02, 0.02, (kind === 'javelineer' || kind === 'nomadJavelin' || kind === 'nomadVeteranJav' || kind === 'nomadEliteJav' || kind === 'heroThrow') ? 0.7 : 0.4, 4).rotateX(Math.PI / 2), new THREE.MeshBasicMaterial({ color: kind === 'shaman' ? '#7cf0b0' : fire ? '#ff8a2a' : '#3b2a1a' }));
     if (sling || kind === 'axethrower') mesh.userData.spin = sling ? 9 : 16;
     const from = v.root.position.clone().setY(v.y + 0.5);
     // a bolt or a throw flies nearly flat; an arrow is loosed high and drops in; either way it clears the ground between

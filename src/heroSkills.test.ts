@@ -213,3 +213,11 @@ test('네사·마그다: 세 자루 연투 hits three and slows; 방패 꿰기 s
   { const { b, h, at } = field('nessa'); const s = at('shieldSkel', 3, 0); s.stun = 99; s.hp = s.maxHp = 1e4; h.foe = s; h.hReady = 99; for (let i = 0; i < 80 && !((s.shieldOffUntil ?? 0) > b.t); i++) tick(b); assert.ok((s.shieldOffUntil ?? 0) > b.t, 'the javelin sticks in the shield'); }
   { const { b, h, at } = field('magda'); const fs = [at('skeleton', 4, 0), at('skeleton', 4.6, 0.4), at('skeleton', 4.4, -0.5), at('skeleton', 1.5, 3)]; for (const f of fs) { f.hp = f.maxHp = 1e4; f.stun = 0; } h.foe = fs[0]; tick(b); assert.ok(used(b, h)); assert.equal(fs.filter((f) => (f.rootUntil ?? 0) > b.t).length, 3); }
 });
+
+test('이자벨·토르핀·레오폴트: 응수 turns a blow and answers it; 피의 열기 quickens with each kill and 피의 질주 leaps on the weakest; 창끝 돌파 runs through a line', () => {
+  { const { b, h, at } = field('isabel'); const f = at('skeleton', 0.9, 0); f.hp = f.maxHp = 1e4; h.foe = f; f.foe = h; tick(b); assert.ok(used(b, h)); assert.ok((h.parryUntil ?? 0) > b.t);
+    const hp0 = h.hp; for (let i = 0; i < 30; i++) tick(b); assert.ok(f.hp < 1e4, 'answered'); assert.ok(h.hp >= hp0 - 1e-6, 'no blow landed while parrying'); }
+  { const { b, h, at } = field('thorfinn'); h.hReady = 99; tick(b); const pace0 = h.hPace ?? 1; h.kills = 3; tick(b); assert.ok((h.hPace ?? 1) < pace0, 'quicker after kills');
+    h.hReady = 0; h.kills = 0; const weak = at('skeleton', 4, 1), strong = at('skeleton', 3, -1); weak.hp = 5; strong.hp = strong.maxHp = 1e4; weak.stun = strong.stun = 99; h.foe = strong; tick(b); assert.ok(used(b, h)); assert.ok(weak.hp <= 0 || weak.fallen, 'the weakest is cut down'); }
+  { const { b, h, at } = field('leopold'); const fs = [at('skeleton', 0, 2.5), at('skeleton', 0, 3.5), at('skeleton', 0.1, 4.5)]; for (const f of fs) { f.stun = 99; f.hp = f.maxHp = 1e4; } h.foe = fs[0]; tick(b); assert.ok(used(b, h)); assert.equal(fs.filter((f) => f.hp < 1e4).length, 3); assert.ok((h.rushUntil ?? 0) > b.t); }
+});

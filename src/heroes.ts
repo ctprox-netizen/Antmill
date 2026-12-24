@@ -5,7 +5,7 @@ import type { HeroKind, Realm } from './data.ts';
 
 export interface HeroTrait { name: string; note: string }
 export interface HeroSkill extends HeroTrait { cooldown: number }
-export type HeroKey = 'elin' | 'gunter' | 'mira' | 'oswin' | 'bran' | 'ulric' | 'kai' | 'rowena' | 'rothan' | 'hedwig' | 'barak' | 'sigrid' | 'kasim' | 'laila' | 'marcel' | 'odo' | 'urs' | 'bern' | 'guillaume' | 'nessa' | 'magda' | 'matilda' | 'bayar' | 'sorkhan';
+export type HeroKey = 'elin' | 'gunter' | 'mira' | 'oswin' | 'bran' | 'ulric' | 'kai' | 'rowena' | 'rothan' | 'hedwig' | 'barak' | 'sigrid' | 'kasim' | 'laila' | 'marcel' | 'odo' | 'urs' | 'bern' | 'guillaume' | 'nessa' | 'magda' | 'isabel' | 'thorfinn' | 'leopold' | 'matilda' | 'bayar' | 'sorkhan';
 export interface HeroDef {
   id: number;
   key: HeroKey; // which passive and skill the battle gives it (HERO_FX)
@@ -91,6 +91,12 @@ export const HERO_DEFS: HeroDef[] = [
     passive: { name: '사냥꾼의 눈', note: '묶이거나 기절·둔화된 적에게 피해 +40%' },
     skill: { name: '덫 사슬', note: '적이 가장 많이 몰린 곳에 덫 사슬을 던져 반경 1.6 안의 적을 2초 묶음(이동 불가)', cooldown: 15 },
     merit: ['묶인 적 피해 +60%', '덫 사슬 3초'] },
+  { id: 27, key: 'isabel', name: '이자벨', kind: 'heroRapier', weapon: '레이피어와 단검', origin: '해안 도시 귀족가', region: null, look: 3,
+    short: '귀족 결투로 이름을 날리다 가문에서 쫓겨난 검객',
+    bio: '이자벨은 항구 도시 귀족가의 막내딸로, 오빠들 대신 결투에 나가 한 번도 진 적이 없었다. 망자가 항구를 덮친 밤, 가문은 배를 타고 달아나며 피난민의 자리를 금으로 샀다. 이자벨은 배에서 내려 부두에 남았고, 그 일로 가문의 이름을 잃었다. 지금은 부대마다 가장 강한 적 하나만 골라 찌른다. 나머지는 병사들 몫이라고 말한다.',
+    passive: { name: '결투가의 눈', note: '정예 지휘관·장군·기마병 등 강한 적에게 피해 +30%' },
+    skill: { name: '응수', note: '2초 동안 받는 근접 공격을 모두 쳐내고, 쳐낼 때마다 그 적을 찌름', cooldown: 14 },
+    merit: ['강한 적 피해 +45%', '응수 3초'] },
   // ---------- 지역 장수: 망자 (1장) ----------
   { id: 11, key: 'hedwig', name: '헤드윅', kind: 'heroSword', weapon: '검방패 (십자 장검)', origin: '안개섬 수도원', region: 'dead', look: 1,
     short: '수도원의 동료들을 다시 잠들게 하려는 퇴마 기사',
@@ -112,6 +118,12 @@ export const HERO_DEFS: HeroDef[] = [
     passive: { name: '작살잡이', note: '기병과 큰 적에게 피해 +30%' },
     skill: { name: '작살 던지기', note: '사거리 5 안의 가장 강한 적을 끌어오고 1초 기절', cooldown: 12 },
     merit: ['큰 적 피해 +45%', '작살 기절 2초'] },
+  { id: 26, key: 'thorfinn', name: '토르핀', kind: 'heroAxes', weapon: '쌍도끼', origin: '피오르의 광전사', region: 'north', look: 1,
+    short: '방패도 투구도 버리고 두 자루 도끼만 든 피오르의 광전사',
+    bio: '토르핀은 피오르 전사단에서 늘 맨 앞에 서던 광전사였다. 망자의 배가 처음 피오르에 닿던 날, 방패벽 뒤에 숨으라는 족장의 명을 듣지 않고 혼자 뛰어들었다가 동료 열두 명이 그를 구하러 나와 죽었다. 그 뒤로 토르핀은 방패를 들지 않는다. 남을 대신 죽게 하지 않으려면 자기가 먼저 끝내야 한다고 믿기 때문이다. 쓰러뜨릴수록 도끼는 빨라진다.',
+    passive: { name: '피의 열기', note: '적을 쓰러뜨릴 때마다 공격 간격 -8% (최대 5번, 전투 끝까지)' },
+    skill: { name: '피의 질주', note: '반경 6 안에서 체력이 가장 적은 적에게 뛰어들어 두 번 내려찍음', cooldown: 15 },
+    merit: ['처치마다 공격 간격 -10%', '질주 일격 1.5배'] },
 
   // ---------- 지역 장수: 남부 (2장) ----------
   { id: 13, key: 'kasim', name: '카심', kind: 'heroSword', weapon: '곡도와 둥근 방패', origin: '황금 초승달 가문', region: 'south', look: 0,
@@ -168,6 +180,12 @@ export const HERO_DEFS: HeroDef[] = [
     passive: { name: '말뚝 사수', note: '기병에게 화살 피해 +30%, 마틸다와 주변 아군이 받는 돌격 피해 -40%' },
     skill: { name: '기병 저격', note: '사거리 안 가장 강한 기병(없으면 가장 강한 적)에게 강한 한 발, 1초 둔화', cooldown: 12 },
     merit: ['기병 화살 피해 +50%', '기병 저격 피해 +40%'] },
+  { id: 25, key: 'leopold', name: '레오폴트', kind: 'heroLance', weapon: '기창과 사자 방패', origin: '황금사자 기사단', region: 'lion', look: 0,
+    short: '기사단에서 쫓겨나 옛 형제들에게 창끝을 돌린 막내 기사',
+    bio: '레오폴트는 황금사자 기사단의 가장 어린 기사였다. 기사단이 마을 장정을 징발하고 거부한 마을을 불태우라는 명을 받았을 때, 그는 마을 앞에서 말을 돌려 세우고 창을 내렸다. 그날 밤 박차와 문장을 빼앗기고 쫓겨났지만, 말과 창은 끝내 내주지 않았다. 기사단이 가르친 돌격을 이제는 기사단을 향해 쓴다. 사자 문장은 스스로 다시 그려 넣었다.',
+    passive: { name: '기사의 돌격', note: '돌격 피해 +25%. 돌격한 뒤 2초 동안 이동 +20%' },
+    skill: { name: '창끝 돌파', note: '앞의 적을 향해 일직선으로 달려 길 위의 적 최대 3명을 돌격으로 꿰뚫음 (회피 불가)', cooldown: 18 },
+    merit: ['돌격 피해 +40%', '최대 4명 돌파'] },
 
   // ---------- 지역 장수: 푸른늑대 (3장) ----------
   { id: 21, key: 'bayar', name: '바야르', kind: 'heroBow', weapon: '각궁', origin: '흰매 부족', region: 'wolf', look: 0,
@@ -228,6 +246,9 @@ export const HERO_FX = {
   sorkhan: { riderDmg: [0.4, 0.6], slowFor: 1, reach: 2.8, stun: [1.5, 2.5], hookMul: 1.4 },
   nessa: { breakFor: [5, 8], volleyN: [3, 4], volleyMul: 1.0, slowFor: 1 },
   magda: { heldDmg: [0.4, 0.6], snareR: 1.6, snareFor: [2, 3], reach: 6.5 },
+  isabel: { bigDmg: [0.3, 0.45], parryFor: [2, 3], parryMul: 1.0 },
+  thorfinn: { killPace: [0.08, 0.1], killMax: 5, reach: 6, hitMul: [1.0, 1.5] },
+  leopold: { chargeDmg: [0.25, 0.4], rushFor: 2, rush: 0.2, reach: 6, lineN: [3, 4], lineMul: 1.3 },
 } as const satisfies Record<HeroKey, Record<string, number | readonly [number, number]>>;
 /** The value at this merit step: a pair's first value before the step that strengthens it, its second from then on. */
 export const fx = (v: number | readonly [number, number], strong: boolean) => (typeof v === 'number' ? v : v[strong ? 1 : 0]);
@@ -259,5 +280,8 @@ export const HERO_BODY: Record<HeroKey, HeroBody> = {
   odo: { hp: 1.1, dmg: 1.0, def: 1, speed: 0.9, cooldown: 0.9, range: 0, eva: 0 },
   nessa: { hp: 1.0, dmg: 1.05, def: 0, speed: 1.05, cooldown: 1.0, range: 0, eva: 5 },
   magda: { hp: 0.9, dmg: 1.0, def: 0, speed: 1.0, cooldown: 0.95, range: 0.3, eva: 5 },
+  isabel: { hp: 0.95, dmg: 1.05, def: 0, speed: 1.05, cooldown: 0.95, range: 0.1, eva: 5 },
+  thorfinn: { hp: 1.0, dmg: 1.1, def: 0, speed: 1.05, cooldown: 0.95, range: 0, eva: 5 },
+  leopold: { hp: 1.05, dmg: 1.05, def: 0, speed: 1.0, cooldown: 1.0, range: 0, eva: 0 },
 };
 export const heroBody = (id: number): HeroBody | undefined => { const d = heroDef(id); return d ? HERO_BODY[d.key] : undefined; };

@@ -138,6 +138,8 @@ export interface Unit {
   braceReadyAt?: number; // 저지: a spear that has just stopped a horse needs a moment before it can stop the next
   markUntil?: number; // 흰매의 눈: arrows bite deeper till then
   slowUntil?: number; // 파고드는 베기: walks at half pace till then
+  parryUntil?: number; // 응수: every blow at it turned aside till then
+  rushUntil?: number; // 기사의 돌격: riding on quicker till then
   rootUntil?: number; // 덫 사슬: cannot walk till then (still fights)
   shieldOffUntil?: number; // 방패 꿰기: a javelin stuck in its shield: it blocks nothing till then
   disarmUntil?: number; // 창대 베기: cannot strike till then
@@ -1705,6 +1707,8 @@ function heroField(b: Battle) {
       case 'marcel': on(h).hDef! += pv(h, HF.marcel.def); h.hMove! *= 1 - HF.marcel.slow; break;
       case 'odo': if (stillFor(b, h, 0.6)) on(h).hPace! *= 1 - pv(h, HF.odo.stillPace); break;
       case 'bayar': on(h).hMove! *= 1 + pv(h, HF.bayar.speed); break;
+      case 'thorfinn': on(h).hPace! *= 1 - Math.min(HF.thorfinn.killMax, h.kills) * pv(h, HF.thorfinn.killPace); break; // 피의 열기: each kill, quicker
+      case 'leopold': if ((h.rushUntil ?? 0) > b.t) on(h).hMove! *= 1 + HF.leopold.rush; break; // 기사의 돌격: riding clear after the blow
     }
   }
   for (const x of b.units) if ((x.sunderUntil ?? 0) > b.t) on(x).hDef! -= HF.guillaume.sunder; // 갑옷 쪼개기: plate split open for a while
@@ -1720,6 +1724,7 @@ function heroBlow(b: Battle, u: Unit, o: Unit, shoot: boolean, dmg: number) {
     case 'bran': if (shielded(o) || nearTree(b, o.x, o.z)) dmg *= 1 + pv(u, HF.bran.shieldDmg); break;
     case 'sigrid': if (bigFoe(o)) dmg *= 1 + pv(u, HF.sigrid.bigDmg); break;
     case 'nessa': if (shoot && shielded(o)) { o.shieldOffUntil = b.t + pv(u, HF.nessa.breakFor); if (by_word(o, b)) b.events.push({ type: 'counter', id: o.id, word: '방패 꿰기' }); } break;
+    case 'isabel': if (o.gen || o.captain || o.leader || UNITS[o.kind].mounted || (ot.tier ?? 0) >= 4) dmg *= 1 + pv(u, HF.isabel.bigDmg); break; // 결투가의 눈
     case 'magda': if (o.stun > 0 || (o.rootUntil ?? 0) > b.t || (o.slowUntil ?? 0) > b.t) dmg *= 1 + pv(u, HF.magda.heldDmg); break;
     case 'kasim':
       if (!shoot && attackArc(o,u)!=='front') { dmg *= 1 + pv(u, HF.kasim.flankDmg); b.events.push({ type: 'counter', id: o.id, word: '측면!' }); }
@@ -1945,6 +1950,36 @@ const HERO_SKILLS: Record<HeroKey, (b: Battle, u: Unit, foe: Unit | null) => boo
       prey.stun = Math.max(prey.stun, sv(u, HF.sorkhan.stun) * (prey.gen ? 0.5 : 1));
       if (UNITS[prey.kind].mounted) { prey.run = 0; prey.chargeCalled = false; b.events.push({ type: 'counter', id: prey.id, word: '낙마!' }); }
     }
+    return true;
+  },
+  /** 응수: for a moment every blow at her is turned aside and answered. */
+  isabel: (b, u, foe) => {
+    if (!foe || shooting(u, foe) || foesNear(b, u, 1.8).length < 1 || !inReach(u, foe, b)) return false;
+    u.parryUntil = b.t + sv(u, HF.isabel.parryFor);
+    return true;
+  },
+  /** 피의 질주: onto the weakest within reach, two blows. */
+  thorfinn: (b, u) => {
+    const prey = foesNear(b, u, HF.thorfinn.reach).filter((o) => sight(b, u, o)).sort((p, q) => p.hp - q.hp)[0];
+    if (!prey) return false;
+    const dx = prey.x - u.x, dz = prey.z - u.z, l = Math.hypot(dx, dz) || 1, len = Math.max(0, l - 0.7);
+    u.facing = Math.atan2(dx, dz);
+    drag(b, u, { x: u.x + (dx / l) * len, z: u.z + (dz / l) * len });
+    for (let i = 0; i < 2 && alive(prey); i++) { b.events.push({ type: 'attack', id: u.id, target: prey.id }); hurt(b, prey, heroBase(u) * sv(u, HF.thorfinn.hitMul), u, false); }
+    u.foe = alive(prey) ? prey : null;
+    return true;
+  },
+  /** 창끝 돌파: a straight ride at the foe ahead, the lance through everyone on the road. */
+  leopold: (b, u, foe) => {
+    if (!foe || u.tile.ramp >= 0 || d2(u, foe) > HF.leopold.reach || d2(u, foe) < 1.2) return false;
+    const dx = foe.x - u.x, dz = foe.z - u.z, l = Math.hypot(dx, dz) || 1, len = Math.min(HF.leopold.reach, l + 2.2); // rides on through and past the first
+    const line = foesNear(b, u, HF.leopold.reach + 0.6).filter((x) => x === foe || ahead(u, foe, x, 0.9)).sort((p, q) => d2(u, p) - d2(u, q)).slice(0, sv(u, HF.leopold.lineN));
+    u.facing = Math.atan2(dx, dz);
+    drag(b, u, { x: u.x + (dx / l) * len, z: u.z + (dz / l) * len });
+    b.events.push({ type: 'attack', id: u.id, target: foe.id, charge: true });
+    for (const x of line) { hurt(b, x, heroBase(u) * HF.leopold.lineMul * (1 + pv(u, HF.leopold.chargeDmg)), u, false); }
+    b.events.push({ type: 'counter', id: foe.id, word: '돌파!' });
+    u.rushUntil = b.t + HF.leopold.rushFor;
     return true;
   },
 };
@@ -3823,6 +3858,7 @@ function strike(b: Battle, u: Unit, o: Unit) {
     }
     dmg *= (st.mounted ? BATTLE.chargeHitMul : BATTLE.footChargeHitMul) * (u.side === 'ally' && rel(b, 'horseshoe') ? 1.3 : 1) * (u.side === 'ally' && st.mounted && rel(b, 'lionLance') ? 1.4 : 1) * (1 + (gearFx(u.equipment).charge ?? 0)); // 돌격 박차
     if (u.docFx?.chargeDmg) dmg *= 1 + u.docFx.chargeDmg; // 기병 돌격
+    if (u.hk === 'leopold') { dmg *= 1 + pv(u, HF.leopold.chargeDmg); u.rushUntil = b.t + HF.leopold.rushFor; } // 기사의 돌격
     if (u.docFx?.chargeStun) for (const x of b.units) if (x.side !== u.side && alive(x) && !x.gen && d2(x, o) <= 2.25) x.stun = Math.max(x.stun, u.docFx.chargeStun);
     if (u.side === 'ally' && st.mounted && rel(b, 'lionLance')) for (const x of b.units) if (x.side !== u.side && alive(x) && !x.gen && d2(x, o) <= 2.25) x.stun = Math.max(x.stun, 0.5); // 사자 문장 마상창
     if (u.side === 'ally') b.events.push({ type: 'counter', id: o.id, word: '돌격!' });
@@ -3838,6 +3874,12 @@ function strike(b: Battle, u: Unit, o: Unit) {
       beginEnemyWheel(b,u,o,mountedImpact);
     if (!firstShot && !special?.fire && !special?.pierce && !mountedImpact && b.rand() * 100 >= hitChance(b, u, o, shoot)) { // 기병 돌격: a lance at full gallop is never dodged
       b.events.push({ type: 'miss', id: o.id, by: u.id });
+      return;
+    }
+    if (!shoot && (o.parryUntil ?? 0) > b.t && alive(o)) { // 응수: turned aside, and answered
+      b.events.push({ type: 'counter', id: o.id, word: '응수!' });
+      b.events.push({ type: 'attack', id: o.id, target: u.id });
+      hurt(b, u, heroBase(o) * HF.isabel.parryMul, o, false);
       return;
     }
     // 돌파 찌르기: everyone in a line in front, not just the one
