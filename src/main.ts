@@ -294,10 +294,10 @@ function tipsFromArmy() {
 // ---------- 입문 해금 (0단계) ----------
 const GUIDE_INFO: Record<GuideStep, { title: string; line: string; where: string; tips: TipId[]; pics?: () => [string, string, string][] }> = {
   hire: { title: '병사 모집', where: '첫 마을', tips: ['village'], line: '마을에서 세 민족의 병사를 고용한다. 칸을 한 번 누르면 강점과 기질이 보이고, 한 번 더 누르면 고용한다. 마우스를 올려도 보인다.' },
-  relic: { title: '유물', where: '첫 정예 전투', tips: ['relic'], line: '정예 전투에서 이기면 유물을 고른다. 유물은 이번 원정이 끝날 때까지 부대 전체에 효과를 준다.' },
-  gear: { title: '장비와 여관', where: '1장 일곱 번째 칸', tips: ['gear', 'shop'], line: '마을에 장비 상점과 여관이 열린다. 장비는 편성 화면에서 병사 카드에 끌어다 입히고, 여관에서는 장수를 고용한다.' },
-  formation: { title: '진형', where: '1장 중간 목표', tips: [], line: '부대의 대형을 고를 수 있다. 전투 중 진형 단추(PC는 F1~F5)로 바꾼다. 넓은 방진·돌파·일자 대열·산개가 새로 열린다.',
-    pics: () => [['wideSquare', '넓은 방진', '틈을 두어 휩쓸기 공격을 덜 맞는다'], ['wedge', '돌파', '이동이 빠르고 도착하면 세게 친다'], ['wall', '일자 대열', '긴 전열, 두 줄까지']].map(([f, n, t]) => [formArt(f as Formation), n, t] as [string, string, string]) },
+  relic: { title: '유물', where: '첫 정예 전투', tips: ['relic'], line: '유물은 정예 전투의 전리품이나 길 위의 이벤트·행상인에게서 얻는다. 얻은 유물은 이번 원정이 끝날 때까지 부대 전체에 효과를 준다.' },
+  gear: { title: '장비와 여관', where: '1장 일곱 번째 칸 이후 마을', tips: ['gear', 'shop'], line: '마을에 장비 상점과 여관이 열린다. 장비는 편성 화면에서 병사 카드에 끌어다 입히고, 여관에서는 장수를 고용한다.' },
+  formation: { title: '진형', where: '1장 중간 목표', tips: [], line: '전투 중 화면 위 진형 단추(PC는 F1~F4)로 고른 병사의 대형을 바꾼다. 넓은 방진과 돌파가 새로 열린다. 진형은 서는 모양만 바꾸고 능력치는 바꾸지 않는다.',
+    pics: () => [['wideSquare', '넓은 방진', '병사 사이를 넓게 벌려 휩쓸기 공격에 함께 맞는 병사가 줄어든다'], ['wedge', '돌파', '끝을 적에게 향한 쐐기 모양으로 선다']].map(([f, n, t]) => [formArt(f as Formation), n, t] as [string, string, string]) },
   doctrine: { title: '교리', where: '1장 보스', tips: [], line: `보스를 이기면 보스 유물 둘과 함께 교리 둘이 나온다. 교리는 보스마다 하나씩 쌓인다. 출전 병사 중 그 교리에 맞는 병사가 직군 교리는 ${DOCTRINE.at.join('·')}명, 부족 교리는 ${DOCTRINE.peopleAt.join('·')}명이면 1·2·3단계가 되고, 3단계에서 완성되어 싸움법이 바뀐다. 한 병사가 여러 교리에 들면 모두 받되, 수치는 더하지 않고 곱해서 합친다.` },
   house: { title: '귀족 가문', where: '2장', tips: ['noble'], line: '이제 마을에 그 땅을 다스리는 가문의 병사가 나온다. 처음부터 높은 계급이라 강하지만 값이 비싸다.' },
   hidden: { title: '숨은 기질', where: '2장 중간 목표', tips: ['hidden'], line: '이제 고용할 병사 중 일부는 기질 하나를 물음표로 숨기고 있다. 첫 전투를 치르면 드러난다. 좋을 수도, 나쁠 수도 있다.' },
@@ -342,7 +342,7 @@ function flushTips() {
     const ok = el('button', { type: 'button', className: 'primary game-confirm-accept' }, '알겠다');
     const off = el('button', { type: 'button', className: 'game-confirm-cancel tip-off' }, '안내 끄기');
     overlay.append(el('section', { className: 'game-confirm-dialog tip-dialog', role: 'dialog', ariaModal: 'true', ariaLabel: t.title },
-      el('div', { className: 'game-confirm-crest', ariaHidden: 'true' }, t.crest),
+      tipCrest(id, t.crest),
       el('small', { className: 'game-confirm-kicker' }, t.kicker),
       el('h2', {}, t.title),
       el('ul', { className: 'tip-lines' }, ...t.lines.map((x) => el('li', {}, x))),
@@ -2068,6 +2068,17 @@ const REALM_MAP_ART: Partial<Record<Realm, Set<string>>> = {
 /** 전투 유형·목표·진형 아이콘 (assets/ui): 예전의 글자 기호(⚑ ⛟ ▣ …) 대신 그린 그림 */
 const UI_ART = `${import.meta.env.BASE_URL}assets/ui/`;
 /** The round medal at the top of a confirm window: a painted one (assets/ui/crest-*), its old symbol kept for the paper theme. */
+/** 처음 보는 것 안내: each card's painted picture (an icon without its own round frame sits in the brass ring); the glyph only when pictures are off. */
+const TIP_ART: Record<TipId, [string, boolean]> = {
+  village: ['i-hut', true], shop: ['i-anvil', true], hidden: ['i-help', false], noble: ['i-rank', true], wound: ['i-shield', false],
+  death: ['i-skull', false], recover: ['i-pouch', false], scar: ['i-swords', false], promote: ['i-promote', true], relic: ['p-relic', true],
+  gear: ['i-anvil', true], hero: ['i-banner', false], perk: ['crest-star', false],
+};
+function tipCrest(id: TipId, glyph: string) {
+  const [art, ring] = TIP_ART[id];
+  return el('div', { className: `game-confirm-crest has-art tip-crest${ring ? ' ringed' : ''}`, ariaHidden: 'true' },
+    el('img', { className: 'crest-art', src: `${UI_ART}${art}.webp`, alt: '' }), el('span', { className: 'crest-glyph' }, glyph));
+}
 function confirmCrest(art: 'flag' | 'anchor' | 'star' | 'chain', glyph: string) {
   return el('div', { className: 'game-confirm-crest has-art', ariaHidden: 'true' }, el('img', { className: 'crest-art', src: `${UI_ART}crest-${art}.webp`, alt: '' }), el('span', { className: 'crest-glyph' }, glyph));
 }
@@ -3030,7 +3041,7 @@ function fitEvbCards() {
     chips.forEach((c) => c.style.removeProperty('font-size')); row.style.removeProperty('flex-wrap');
     let size = chips[0] ? parseFloat(getComputedStyle(chips[0]).fontSize) : 0;
     const over = () => row.scrollWidth > row.clientWidth + 1 || chips.some((c) => c.scrollWidth > c.clientWidth + 1); // a chip squeezed: its words cut
-    while (size > 10 && over()) { size -= 1; chips.forEach((c) => c.style.setProperty('font-size', `${size}px`, 'important')); }
+    while (size > 9 && over()) { size -= 1; chips.forEach((c) => c.style.setProperty('font-size', `${size}px`, 'important')); }
     if (over()) row.style.setProperty('flex-wrap', 'wrap', 'important');
   }
   const side = cards.closest<HTMLElement>('.evb-side'), first = cards.querySelector<HTMLElement>('.evb-card');
@@ -3039,7 +3050,7 @@ function fitEvbCards() {
   if (need <= 0) return;
   const cols = Math.max(1, getComputedStyle(cards).gridTemplateColumns.split(' ').filter((x) => x && x !== 'none').length);
   const rows = Math.ceil(cards.querySelectorAll('.evb-card').length / (getComputedStyle(cards).display === 'grid' ? cols : 1));
-  cards.style.setProperty('--ch', `${Math.max(48, Math.floor(first.offsetHeight - need / rows - 1))}px`);
+  cards.style.setProperty('--ch', `${Math.max(64, Math.floor(first.offsetHeight - need / rows - 1))}px`); // no lower: below this its words could not stay inside the frame
 }
 { let queued = false; const fit = () => { if (queued) return; queued = true; requestAnimationFrame(() => { queued = false; fitEvbCards(); }); };
   new MutationObserver(fit).observe($('village-hire'), { childList: true }); addEventListener('resize', fit); }
@@ -5236,7 +5247,7 @@ function selectedForm(): Formation | null {
   return fs.size === 1 ? [...fs][0] : null;
 }
 /** 진형: the choices over the 진형 button, for whoever is selected; for this fight only (each fight starts 자유). */
-/** Put whoever is selected into a 진형: from the menu, the bar along the top (PC) or F1~F5. */
+/** Put whoever is selected into a 진형: from the menu, the bar along the top (PC) or F1~F4. */
 /** 입문 해금: before the 진형 step only 자유 and 밀집 방진. */
 const formOpen = (f: Formation) => guideOpen(army, 'formation') || f === 'base' || f === 'square';
 function applyForm(f: Formation) {
@@ -5364,7 +5375,7 @@ addEventListener('keydown', (e) => {
   else if (k === '+' || k === '=') view.zoom(1.12);
   else if (k === '-' || k === '_') view.zoom(1 / 1.12);
   else if (k === '?') showKeys(true);
-  else if (/^f[1-5]$/.test(k) && !e.ctrlKey && !e.altKey) { // F1~F5: 진형 for whoever is selected
+  else if (/^f[1-4]$/.test(k) && !e.ctrlKey && !e.altKey) { // F1~F4: 진형 for whoever is selected, as the bar shows them
     e.preventDefault();
     applyForm(FORMATION_KEYS[Number(k.slice(1)) - 1]);
   }

@@ -223,7 +223,7 @@ export function guideDue(army: Army, inVillage = false): GuideStep[] {
   const due: Record<GuideStep, boolean> = {
     hire: inVillage || ch > 1,
     relic: army.relics.length > 0 || !!army.offer?.length || ch > 1, // the first elite's spoils (or any relic found first)
-    gear: ch > 1 || row >= ROUTE.shopRow,
+    gear: inVillage && (ch > 1 || row >= ROUTE.shopRow), // told in the village where the shop and the inn stand, not on the road
     formation: ch > 1 || row >= GOAL.row,
     doctrine: !!army.docOffer?.length || ch > 1, // the first boss's spoils
     house: ch >= 2,

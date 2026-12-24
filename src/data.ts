@@ -448,6 +448,7 @@ export const BATTLE = {
   horseMinTurn: 0.9, // radians a second it can always turn, even at a walk: still an arc, never a spin on the spot
   horseMinPace: 0.35, // the share of its speed it slows to for a turn of a right angle or more
   horseAccel: 0.9, horseBrake: 2.2, // how fast it picks up pace again, and reins in
+  horseAlly: { turnRadius: 0.8, minTurn: 2.4, minPace: 0.18, brake: 4.5 }, // the army's own riders: a tighter circle, a quicker rein-in for a sharp turn
   horseSettle: 0.5, // within this of where it is going it may simply step there (no circling round the very spot)
   arcNoticeEach: 8, arcNoticeGap: 1.5, // 측면!/후방!: once per foe in this many seconds, and no two calls closer than this on the whole field
   braceShove: 1.8, // how far a stopped rider is thrown back off the spear
@@ -1065,7 +1066,7 @@ export const FORMATIONS: Record<Formation, { name: string; icon: string }> = {
   base: { name: '자유', icon: '○' }, // no formation: each keeps where it stands in the group, drawn in close
   square: { name: '밀집 방진', icon: '▣' }, // a close square block: fighters at the front, shooters in the back ranks (every fight starts so)
   wideSquare: { name: '넓은 방진', icon: '⊞' }, // the same square with room between: a wide swing catches fewer
-  wedge: { name: '돌파', icon: '▲' }, // a wedge, its point toward the foe: on the march it goes quicker and hits harder on arrival
+  wedge: { name: '돌파', icon: '▲' }, // a wedge, its point toward the foe
   wall: { name: '일자 대열', icon: '▬' }, // one long front, two ranks at most
   loose: { name: '산개', icon: '∴' }, // spread wide apart, every other row half a step over (no F key: the menu only)
 };
@@ -1075,7 +1076,7 @@ export const FORMATION_KEYS: Formation[] = ['base', 'square', 'wideSquare', 'wed
 export const FORM = {
   gap: 0.78, rank: 0.78, // 방패벽: side by side, rank behind rank
   wideGap: 1.9, // 넓은 방진: side to side and rank to rank
-  wedgeGap: 0.85, wedgeSpeed: 1.1, wedgeHit: 1.2, // 돌파: spacing in the wedge; its march speed; its first blow on arrival
+  wedgeGap: 0.85, // 돌파: spacing in the wedge (a formation is a shape only: no numbers of its own)
   looseGap: 2.0, // 산개: this far apart side to side, a little less front to back
   freeReach: 3.3, // 자유: a group spread wider than this is drawn in to it
   freeGather: 0.42, // 자유: how close a gathered crowd stands (the spiral's step: about 0.75 between neighbours)
@@ -1131,10 +1132,11 @@ export const HUTS = {
 
 export const GOAL = {
   row: 7, // the eighth step: the chapter's special objective after the early village
-  sealTime: 5, // seconds an ally must stand on a grave with no foe close to seal it
+  sealTime: 6, // seconds an ally must stand on a grave with no foe close to seal it
   sealReach: 1.8, sealGuard: 2.5, // a little more forgiving to occupy; nearby enemies still contest it
-  sealEvery: 5, // one of the dead every few seconds, from each open grave in turn, for as long as any stands open
-  sealFirst: 1, sealBatch: 1, // smaller groups at each grave; later islands still add pressure
+  sealEvery: 9, // every few seconds the dead come out of every grave still open, for as long as any stands open
+  sealEveryLater: 7, // from 2장
+  sealFirst: 2, sealBatch: 1, // the first group at each grave, then how many each grave sends each time
   crowd: { seal: 1.0, hunt: 1.05, hold: 1.3 } as Record<GoalKind, number>, // objective islands stay near ordinary battle density
   huntHome: 6, // a hidden shaman stays by its grave unless an ally comes this close
   huntPower: 1.3, // the hunted shamans' strength over the dead of their tier

@@ -16,7 +16,7 @@ export const SKILL_INFO: Record<SkillKey, { name: string; about: string }> = {
   trueAim: { name: '명궁', about: '화살이 상대의 회피를 무시하고 명중률 그대로 맞는다.' },
   shieldBreak: { name: '방패 깨기', about: '방패를 든 상대에게 피해가 배로 들어간다.' },
   cleave: { name: '휩쓸기', about: `근접 공격이 대상 옆의 적까지 함께 벤다. 추가로 맞는 적은 ${pct(TACTICS.cleaveDmg)} 피해.` },
-  charge: { name: '돌격', about: `기병은 평지에서 달려와 친 타격이 ×${BATTLE.chargeHitMul}, 보병 돌격은 첫 타격이 ×${BATTLE.footChargeHitMul}. 돌격 저지 병종에게 막히면 ${BATTLE.chargeStun}초 멈춘다.` },
+  charge: { name: '돌격', about: `기병은 평지에서 달려와 친 타격이 ×${BATTLE.chargeHitMul}이고 회피할 수 없음, 보병 돌격은 첫 타격이 ×${BATTLE.footChargeHitMul}. 돌격 저지 병종에게 막히면 ${BATTLE.chargeStun}초 멈춘다.` },
   antiCharge: { name: '돌격 저지', about: `달려오는 돌격을 멈춰 세우고, 돌격해 온 상대에게 반격 피해 ×${BATTLE.spearVsChargeMul}.` },
   xbow: { name: '쇠뇌', about: '쇠뇌로 쏜다. 볼트가 묵직하고 장전이 느리다. 쇠뇌 장비와 유물의 효과를 받는다.' },
   mounted: { name: '기마', about: `이동이 빠르지만 비탈에서는 ${pct(BATTLE.slopeSlow)} 느려진다.` },
@@ -106,7 +106,7 @@ export function skillsOf(k: UnitKind): UnitSkill[] {
   if (st.trueAim) add('trueAim', '화살이 상대 회피를 무시');
   if (st.shieldBreak) add('shieldBreak', `방패 든 상대에게 피해 ×${st.shieldBreak}`);
   if (st.cleave) add('cleave', `대상 옆의 적 ${st.cleave}명까지 ${pct(TACTICS.cleaveDmg)} 피해`);
-  if (st.charge) add('charge', st.mounted ? `평지에서 달려와 친 타격 ×${BATTLE.chargeHitMul}. 돌격 저지에 막히면 ${BATTLE.chargeStun}초 멈춤` : `첫 타격 ×${BATTLE.footChargeHitMul}`);
+  if (st.charge) add('charge', st.mounted ? `평지에서 달려와 친 타격 ×${BATTLE.chargeHitMul}, 회피 불가. 돌격 저지에 막히면 ${BATTLE.chargeStun}초 멈춤` : `첫 타격 ×${BATTLE.footChargeHitMul}`);
   if (st.recharge) add('recharge', `${BATTLE.footChargeRun}만큼 다시 달리면 또 돌격`);
   if (st.antiCharge) add('antiCharge', `돌격을 멈추고 돌격해 온 상대에게 반격 ×${BATTLE.spearVsChargeMul}`);
   if (XBOW_KINDS.has(k)) add('xbow', '쇠뇌로 쏨. 쇠뇌 장비·유물 적용');

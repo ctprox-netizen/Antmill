@@ -432,6 +432,7 @@ export class View {
     this.dustClock = 0;
     this.dustCursor = 0;
     this.overlay.replaceChildren();
+    this.markerNote = null; this.notePos = null; this.cueEdge = null; // their boxes went with the overlay: made anew when next needed
     this.called.clear();
     this.tags.clear();
     this.ground = null;
