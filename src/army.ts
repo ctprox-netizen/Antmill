@@ -329,7 +329,7 @@ export function makeCamp(army: Army, place: Place, choice: 0 | 1, healed?: { rec
 }
 
 /** What a meeting on the road asks for its men (its first choice): its own price, and each later chapter's hiring surcharge on top. */
-export const EVENT_HIRE: Partial<Record<EventId, number>> = { refugees: 30, burnt: 30, whalers: 40, whiteDeserters: 50, lionKnights: 50, wolfNomads: 50 };
+export const EVENT_HIRE: Partial<Record<EventId, number>> = { refugees: 30, burnt: 30, whalers: 40, whiteDeserters: 50, greyKnights: 45, lionKnights: 50, wolfNomads: 50 };
 export const eventHirePrice = (army: Army, event: EventId) =>
   (EVENT_HIRE[event] ?? 0) + Math.max(0, army.route.chapter - 1) * CAMPAIGN.hirePerChapter;
 /** Why the choice is unavailable; the UI and commit guard share the same rules. */
@@ -388,6 +388,12 @@ export function meet(army: Army, place: Place, choice: 0 | 1 | 2): string {
       if (!s) return `승급할 병사 없음 · 고철 판매 ${g(45)}`;
       s.xp = Math.max(s.xp, promoteXp(s.kind));
       return `${UNITS[s.kind].name} 1명 즉시 승급 가능`;
+    }
+    case 'greyKnights': {
+      if (choice === 1) { for (const s of army.soldiers) s.xp += x(12); return `병사 모두 경험치 +${x(12)}`; }
+      army.gold -= eventHirePrice(army, 'greyKnights');
+      addRecruit(army, 'greyRetainer');
+      return '회색 탑 종사 영입';
     }
     case 'whiteDeserters': {
       if (choice === 1) { for (const s of army.soldiers) s.xp += x(15); return `병사 모두 경험치 +${x(15)}`; }

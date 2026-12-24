@@ -1302,7 +1302,7 @@ export const PRISONER = {
   xp: [20, 40, 100, 160, 220], // a prisoner's climb: husk → root, root → a line, then up the line (or a special's 등급), by the step it is on
 };
 export type EventId = 'armory' | 'refugees' | 'chapel' | 'merchant' | 'ruins'
-  | 'wreck' | 'burnt' | 'captive' | 'ice' | 'whalers' | 'abbey' | 'storm' | 'trader' | 'whitePass' | 'whiteDeserters' | 'whiteSmith'
+  | 'wreck' | 'burnt' | 'captive' | 'ice' | 'whalers' | 'abbey' | 'storm' | 'trader' | 'whitePass' | 'whiteDeserters' | 'greyKnights' | 'whiteSmith'
   | 'lionManor' | 'lionLevy' | 'lionKnights' | 'wolfNomads' | 'wolfCaravan' | 'wolfHorses'
   | 'nobleCompany' | 'siegePrep' | 'royalSpy' // 4장's own (set on its road, never drawn)
   | 'mercs' | 'fieldHospital' | 'duel' | 'gamble' | 'oldMap' | 'spring' | 'hunt' | 'deserter' | 'smith' | 'oldField'
@@ -1322,6 +1322,7 @@ export const EVENTS: Record<EventId, { name: string; text: string; options: [str
   merchant: { name: '떠돌이 행상인', text: '유물 상점', options: ['', ''] },
   ruins: { name: '버려진 진지', text: '남은 유물 1개', options: ['', '팔기: 금 +50'] },
   whitePass: { name: '무너진 고갯길', head: '산간 교역로', line: '낙석이 옛길을 막고 있다', text: '짐을 들고 산길을 넘거나 돌아갈 수 있다', options: ['강행: 병사 경험치 +25 · 부상 위험', '우회: 금 +20'] },
+  greyKnights: { name: '무너진 탑의 종사들', head: '회색 탑 가문의 종사', line: '무너진 회색 탑에서 살아 나온 종사들이 해안 동굴에 모였다', text: '백작을 잃고도 문장은 버리지 않았다', options: ['영입: 금 45 · 회색 탑 종사 1명', '식량 나눔: 병사 경험치 +12'] },
   whiteDeserters: { name: '고개의 패잔병', head: '은고개 가문의 종사', line: '빼앗긴 성에서 탈출한 종사들이 길가에 모였다', text: '그들은 먹을거리와 일자리를 구한다', options: ['영입: 금 50 · 은고개 종사 1명', '식량 나눔: 병사 경험치 +15'] },
   whiteSmith: { name: '고개의 대장간', head: '산간 대장간', line: '대장장이가 부서진 장비를 살핀다', text: '남은 강철을 손질해 병사들의 훈련을 도울 수 있다', options: ['장비 정비: 병사 1명 승급 가능', '고철 판매: 금 +45'] },
   lionManor: { name: '버려진 기사 영지', head: '왕령의 빈 영주관', line: '왕가에 땅을 빼앗긴 기사의 집이 비어 있다', text: '무너진 지붕 아래 쓸 만한 것이 남았을지 모른다', options: ['뒤지기: 유물 1개 · 병사 1명 부상', '마구간에서 쉬기: 부상자 회복'] },
@@ -1410,7 +1411,7 @@ const EV_ART: readonly string[] = typeof __EV_ART__ !== 'undefined' ? __EV_ART__
 const drawn = (ids: EventId[]) => ids.filter((id) => EV_ART.includes(id));
 const NEW_COMMON = drawn(['mercs', 'fieldHospital', 'duel', 'gamble', 'oldMap', 'spring', 'hunt', 'deserter', 'smith', 'oldField', 'brokenCart', 'storyteller', 'plague', 'instructor', 'ambush']);
 export const REALM_EVENTS: Record<Realm, EventId[]> = {
-  dead: ['armory', 'refugees', 'chapel', 'merchant', 'ruins', ...NEW_COMMON, ...drawn(['tomb', 'lantern', 'watchman'])],
+  dead: ['armory', 'refugees', 'chapel', 'merchant', 'ruins', ...NEW_COMMON, ...drawn(['tomb', 'lantern', 'watchman', 'greyKnights'])],
   north: ['wreck', 'burnt', 'captive', 'ice', 'whalers', 'abbey', 'storm', 'trader', ...NEW_COMMON, ...drawn(['runestone'])],
   south: ['wreck', 'burnt', 'captive', 'whalers', 'abbey', 'trader', ...NEW_COMMON, ...drawn(['oasis', 'sandstorm', 'slavers'])],
   west: ['wreck', 'burnt', 'captive', 'whalers', 'abbey', 'trader', ...NEW_COMMON, ...drawn(['ironMine', 'taxman', 'boltNest'])],

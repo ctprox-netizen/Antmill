@@ -260,6 +260,7 @@ const fightChips = (prize: string) => (a: Army): Chip[] => [{ t: '⚔ 전투 · 
 
 Object.assign(STORY_WINS, {
   castle: { chips: () => [{ t: '은고개 종사 2명 합류', c: 'g' }], give: (a: Army) => hire(a, 'alpineRetainer', 2) },
+  greyKeep: { chips: () => [{ t: '회색 탑 종사 2명 합류', c: 'g' }], give: (a: Army) => hire(a, 'greyRetainer', 2) },
   levy: { chips: () => [{ t: '병사 3명 합류', c: 'g' }], give: (a: Army) => recruit(a, 3) },
   caravan: { chips: (a: Army) => [{ t: `금 +${goldOf(a, 110)}`, c: 'g' }, { t: '유물 1개', c: 'b' }], give: (a: Army, p: Place) => { gainGold(a, 110); relic(a, p); } },
   spy: { chips: (a: Army) => [{ t: `금 +${goldOf(a, 90)}`, c: 'g' }, { t: '왕궁 정보', c: 'b' }], give: (a: Army) => { gainGold(a, 90); a.route.ch4 = { ...a.route.ch4, spy: true }; put({ k: 'none', what: '왕궁 정보 확보' }); } },
@@ -269,6 +270,7 @@ Object.assign(STORY_WINS, {
 });
 Object.assign(ECHOES, {
   passMerchant: { after: 2, line: '낙석에서 구해 준 상인이 사례금을 보내왔다.', give: (a: Army) => gainGold(a, 60) },
+  fedGreyKnights: { after: 2, line: '빵을 나눠 준 회색 탑 종사 하나가 문장 방패를 들고 뒤따라왔다.', give: (a: Army) => hire(a, 'greyRetainer') },
   fedDeserters: { after: 2, line: '먹을 것을 나눠 준 패잔병 하나가 뒤따라와 합류했다.', give: (a: Army) => hire(a, 'alpineRetainer') },
   manorDeed: { after: 2, line: '기사 영지의 땅문서를 왕령 관리에게 되팔았다.', give: (a: Army) => gainGold(a, 80) },
   nomadFriends: { after: 2, line: '말젖술을 함께 마신 흰매 기수가 무리를 떠나 합류했다.', give: (a: Army) => hire(a, 'hawkRider') },
@@ -320,6 +322,14 @@ const MORE_STORIES: Partial<Record<EventId | 'camp', Story>> = {
         win: end((a) => { flag(a, 'passMerchant'); later(); return '바위가 무너지기 직전에 상인을 끌어냈다.'; }), lose: end((a) => { hurt(a); flag(a, 'passMerchant'); later(); return '상인은 구했지만 떨어진 돌에 한 명이 다쳤다.'; }) },
       { ic: 'sell', title: '짐만 챙기고 떠난다', chips: (a) => [{ t: `금 +${goldOf(a, 50)}`, c: 'g' }, { t: '고참 1명 「피에 굶주림」', c: 'f' }],
         win: end((a) => { gainGold(a, 50); mark(veteran(a), 'bloodthirsty'); return '신음하는 상인을 두고 짐만 챙겼다. 누군가는 그게 편했다.'; }) },
+    ] },
+  } },
+  greyKnights: { start: 'cave', scenes: {
+    cave: { line: '무너진 탑의 종사들', text: '회색 탑이 망자에게 무너진 밤, 살아 나온 종사들이 해안 동굴에 숨어 있다. 백작은 잃었지만 문장 방패는 아직 들고 있다.', choices: [
+      { ic: 'recruit', title: '한 명을 영입한다', gold: hirePrice('greyKnights'), chips: (a) => [{ t: `금 -${eventHirePrice(a, 'greyKnights')}`, c: 'r' }, { t: '회색 탑 종사 1명', c: 'g' }],
+        win: end((a) => { pay(a, eventHirePrice(a, 'greyKnights')); hire(a, 'greyRetainer'); return '장검을 찬 종사가 문장 방패를 메고 따라나섰다.'; }) },
+      { ic: 'food', title: '식량을 나눈다', chips: () => [xpChip(12), { t: '뒷날 하나가 따라올지도', c: 'n' }], win: end((a) => { xpAll(a, 12); flag(a, 'fedGreyKnights'); later(); return '종사들이 말없이 빵을 나누고, 우리 깃발을 오래 바라보았다.'; }) },
+      { ic: 'escort', title: '무너진 탑을 되찾는다', chips: fightChips('greyKeep'), win: fight('greyKeep', '종사들과 함께 망자가 들어찬 회색 탑으로 향한다.') },
     ] },
   } },
   whiteDeserters: { start: 'road', scenes: {
@@ -515,7 +525,7 @@ Object.assign(STORIES, MORE_STORIES);
 // ---------- 지도에 보이는 뒷이야기: what is still coming, and from which step ----------
 const ECHO_TITLES: Record<string, { title: string; bad?: true }> = {
   freedCaptive: { title: '풀어준 침략자의 귀환' }, fedRefugees: { title: '피난민의 보답' }, traderMap: { title: '상인의 보물 지도' },
-  robbedTrader: { title: '상인선을 턴 소문', bad: true }, passMerchant: { title: '구해 준 상인의 사례' }, fedDeserters: { title: '패잔병의 합류' },
+  robbedTrader: { title: '상인선을 턴 소문', bad: true }, passMerchant: { title: '구해 준 상인의 사례' }, fedDeserters: { title: '패잔병의 합류' }, fedGreyKnights: { title: '회색 탑 종사의 합류' },
   manorDeed: { title: '땅문서 되팔기' }, nomadFriends: { title: '흰매 기수의 합류' }, caravanMap: { title: '우물가의 숨긴 짐' },
   fedVillage: { title: '어촌의 보답' }, monkBlessing: { title: '수도사의 축복' },
 };
