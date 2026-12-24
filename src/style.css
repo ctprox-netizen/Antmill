@@ -9267,3 +9267,21 @@ body.show-info-on #village .hire-board .hire-cell:not(.empty):not(.sold) .hire-t
 #settings .reset-setting small { color: #d9c49a; font-size: 13px; }
 #settings #reset-data { padding: 7px 18px; font-weight: 800; color: #fff0e0; background: linear-gradient(#9a3a26, #6e2216); border: 1px solid #e08a5a; border-radius: 6px; }
 [data-ui="wood"] #settings #reset-data { background: none; border: 0; border-radius: 0; border-image: url('/assets/ui/s-btn.webp') 26 40 fill / 13px 20px stretch; color: #ffb89a; }
+/* 0.223.2: the light boards drowned the text — inner boards dark again, the painted frame only on their edge */
+[data-ui="wood"] #setup .stage, [data-ui="wood"] #setup #squads .sortie, [data-ui="wood"] #setup #squads .bench, [data-ui="wood"] #setup .gear-shelf,
+[data-ui="wood"] .promo2 .promo2-card, [data-ui="wood"] #run-history .rh-body, [data-ui="wood"] #notes .notes-list,
+[data-ui="wood"] #test .test-field, [data-ui="wood"] #test .test-side, [data-ui="wood"] #test .test-picker {
+  background: linear-gradient(rgba(28,17,8,.9), rgba(18,11,5,.94));
+  border: 2px solid #6e5232; border-radius: 6px; border-image: none;
+  box-shadow: inset 0 0 0 1px rgba(240,200,120,.12), inset 0 2px 10px rgba(0,0,0,.6), 0 2px 4px rgba(0,0,0,.4);
+}
+/* doctrine art lights with its card, as the frame does */
+#village.elite-spoils #village-hire.spoils-layout .spoils-cards .relic .art svg { transition: filter .12s; }
+#village.elite-spoils #village-hire.spoils-layout .spoils-cards .relic:hover .art svg,
+#village.elite-spoils #village-hire.spoils-layout .spoils-cards .relic.picked .art svg { filter: brightness(1.15) drop-shadow(0 0 4px rgba(255,214,110,.75)); }
+#setup .gear-shelf .shelf-docs .mini.doc-mini { position: relative; overflow: visible; border-color: #a3271c; background: radial-gradient(circle, #5a2a20, #2c1611 75%); cursor: help; }
+#setup .gear-shelf .shelf-docs .mini.doc-mini.whole { border-color: #ffd45c; box-shadow: 0 0 8px #e8c46d99; }
+#setup .gear-shelf .shelf-docs .mini.doc-mini.idle svg { filter: grayscale(.7) brightness(.7); }
+#setup .gear-shelf .shelf-docs .mini.doc-mini[data-n]::after { content: attr(data-n); position: absolute; right: -4px; top: -5px; padding: 0 4px; border-radius: 8px; background: #a3271c; color: #fbe9c6; font: 800 10px/14px system-ui, sans-serif; }
+#setup .gear-shelf .shelf-docs .mini.doc-mini.whole[data-n]::after { content: '완성'; background: #d9a83a; color: #2b1a0b; }
+#setup .gear-shelf .shelf-docs { padding-top: 4px; }

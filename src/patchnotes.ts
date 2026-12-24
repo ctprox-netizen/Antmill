@@ -2,6 +2,13 @@
 export interface PatchNote { v: string; d: string; items: string[] } // d: the day it shipped (KST, YYYY-MM-DD): the notes are tabbed by day
 
 export const PATCH_NOTES: PatchNote[] = [
+  { v: '0.223.2', d: '2026-12-24', items: [
+    '편성·승급·패치 노트 등의 안쪽 판을 어두운 판으로 변경: 글씨 가시성 개선.',
+    '교리 카드에 마우스를 올리면 아이콘도 카드와 함께 밝아지도록 수정.',
+    '지도 제목 앞의 난이도 단계 꼬리표 제거.',
+    '편성 화면의 교리 표시를 적 전술 아래에서 유물 아래 「교리」 줄로 이동, 아이콘에 단계 표시.',
+    '해안 연대 완성 효과 문구 개선: 자유 대형을 제외한 방진·돌파 대형에서 적용.',
+  ] },
   { v: '0.223.1', d: '2026-12-24', items: [
     '설정 「기타」 탭에 진행 데이터 초기화 추가: 원정·전역 기록·해금·도감·안내 삭제, 소리·그래픽·조작 설정은 유지.',
   ] },
