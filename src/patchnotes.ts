@@ -2,6 +2,9 @@
 export interface PatchNote { v: string; d: string; items: string[] } // d: the day it shipped (KST, YYYY-MM-DD): the notes are tabbed by day
 
 export const PATCH_NOTES: PatchNote[] = [
+  { v: '0.221.1', d: '2026-12-24', items: [
+    '도감 아군 병종에 회색 탑 가문 탭 추가.',
+  ] },
   { v: '0.221.0', d: '2026-12-24', items: [
     '새 장수 2명 추가: 네사(투창, 방패 꿰기 · 세 자루 연투), 마그다(돌팔매, 사냥꾼의 눈 · 덫 사슬).',
     '1장 귀족 가문 「회색 탑 가문」 추가: 장검과 연 방패의 기본 보병, 종사 → 서약기사 → 근위기사.',
