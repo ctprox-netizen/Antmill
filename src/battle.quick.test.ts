@@ -629,7 +629,7 @@ test('thrown axes gain their shield modifier and citadel sword pierce is distinc
   hurt(b,victim,40,cross,false);
   assert.ok(Math.abs((1000-victim.hp)-(40-6*.8))<1e-6,'sword pierces only 20%');
   victim.hp=1000;hurt(b,victim,40,cross,true);
-  assert.ok(Math.abs((1000-victim.hp)-(40-6*.3)*.5)<1e-6,'bolts retain 70% pierce');
+  assert.ok(Math.abs((1000-victim.hp)-(40-6*.5)*.5)<1e-6,'bolts retain 50% pierce');
 });
 
 test('a summoned foe pays no kill and no nearby experience', () => {

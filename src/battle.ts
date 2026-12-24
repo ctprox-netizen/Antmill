@@ -3,7 +3,7 @@
 import { hasSkill } from './skills.ts';
 import { DOCTRINES, doctrineTier, mergeFx, type DoctrineFx, type DoctrineId } from './doctrine.ts';
 import { newTally, hitKind, type Tally } from './battleWhy.ts';
-import { ASC, asc, type WoundId, CROSSBOW_SHOTS, CLASH, MACE_KINDS, inlandRealm, FOE_TREES, TACTICS, foeGrowth, growthStep, pressAt, JARL, BOSS_KITS, BOSS_OWN, bossKit, FOE_KIT, FLANK, PATH, fieldMix, RAID, REALMS, MASS, BATTLE, COUNTERS, CAMPAIGN, CAPTAIN, ELITES, FIELDS, FOES, FORM, GENERAL, GOAL, HUTS, MODE, MODES,  PRISONER, CONTRACT, type BattleMode, type Formation, type GoalKind, MASTERY, MELEE, PERKS, ROUTE, UNITS, WAVES, DIRECT_FIRE, foeTier, foeTiers, foeTierOf, stageMight, treeTier, foeLine, foeAt, foePower, wavesFor, type EliteKind, type Field, type Perk, type Realm, type RelicId, type UnitKind, type UnitStats, RELIC_DROP, PROMOTIONS, type TraitMods } from './data.ts';
+import { PAVISE, ASC, asc, type WoundId, CROSSBOW_SHOTS, CLASH, MACE_KINDS, inlandRealm, FOE_TREES, TACTICS, foeGrowth, growthStep, pressAt, JARL, BOSS_KITS, BOSS_OWN, bossKit, FOE_KIT, FLANK, PATH, fieldMix, RAID, REALMS, MASS, BATTLE, COUNTERS, CAMPAIGN, CAPTAIN, ELITES, FIELDS, FOES, FORM, GENERAL, GOAL, HUTS, MODE, MODES,  PRISONER, CONTRACT, type BattleMode, type Formation, type GoalKind, MASTERY, MELEE, PERKS, ROUTE, UNITS, WAVES, DIRECT_FIRE, foeTier, foeTiers, foeTierOf, stageMight, treeTier, foeLine, foeAt, foePower, wavesFor, type EliteKind, type Field, type Perk, type Realm, type RelicId, type UnitKind, type UnitStats, RELIC_DROP, PROMOTIONS, type TraitMods } from './data.ts';
 import { soldierMods } from './traits.ts';
 import { COMMAND, DOCTRINE_LABEL, assignCommandRoles, chooseDoctrine, threatProfile, type CommandRole, type Doctrine, type Threat } from './enemyDoctrine.ts';
 import { DIRS, TILE, dist, fromWorld, key, neighbours, rng, toWorld } from './hex.ts';
@@ -139,7 +139,10 @@ export interface Unit {
   markUntil?: number; // 흰매의 눈: arrows bite deeper till then
   slowUntil?: number; // 파고드는 베기: walks at half pace till then
   parryUntil?: number; // 응수: every blow at it turned aside till then
-  rushUntil?: number; // 기사의 돌격: riding on quicker till then
+  rushUntil?: number;
+  planted?: boolean; plantedAt?: number; stowUntil?: number; // 파비스: board down (since when), or being slung back till then
+  leap?: { fx: number; fz: number; tx: number; tz: number; t0: number; dur: number; prey: number }; // 피의 도약 in the air: from, to, when, how long (the view lifts it on an arc)
+  lanceDash?: { dx: number; dz: number; left: number; hit: number[]; n: number }; // 창끝 돌파 under way: the heading, the road left, who the lance has struck // 기사의 돌격: riding on quicker till then
   rootUntil?: number; // 덫 사슬: cannot walk till then (still fights)
   shieldOffUntil?: number; // 방패 꿰기: a javelin stuck in its shield: it blocks nothing till then
   disarmUntil?: number; // 창대 베기: cannot strike till then
@@ -1705,7 +1708,7 @@ function heroField(b: Battle) {
       case 'barak': if (foesNear(b, h, HF.barak.rageR).length >= 3) on(h).hTake! *= 1 + HF.barak.crowdTake; break;
       case 'laila': on(h).hMove! *= 1 + pv(h, HF.laila.speed); h.hEva! += pv(h, HF.laila.eva); break;
       case 'marcel': on(h).hDef! += pv(h, HF.marcel.def); h.hMove! *= 1 - HF.marcel.slow; break;
-      case 'odo': if (stillFor(b, h, 0.6)) on(h).hPace! *= 1 - pv(h, HF.odo.stillPace); break;
+      case 'odo': on(h).hPace! *= 1 - pv(h, HF.odo.stillPace); break; // 파비스: a crossbow is loosed standing anyway, so always
       case 'bayar': on(h).hMove! *= 1 + pv(h, HF.bayar.speed); break;
       case 'thorfinn': on(h).hPace! *= 1 - Math.min(HF.thorfinn.killMax, h.kills) * pv(h, HF.thorfinn.killPace); break; // 피의 열기: each kill, quicker
       case 'leopold': if ((h.rushUntil ?? 0) > b.t) on(h).hMove! *= 1 + HF.leopold.rush; break; // 기사의 돌격: riding clear after the blow
@@ -1960,29 +1963,65 @@ const HERO_SKILLS: Record<HeroKey, (b: Battle, u: Unit, foe: Unit | null) => boo
   },
   /** 피의 질주: onto the weakest within reach, two blows. */
   thorfinn: (b, u) => {
-    const prey = foesNear(b, u, HF.thorfinn.reach).filter((o) => sight(b, u, o)).sort((p, q) => p.hp - q.hp)[0];
+    // a leap, not a dash: up off the ground and down on the weakest, a ground it can land on, at a jump's own pace (leapStep)
+    const prey = foesNear(b, u, HF.thorfinn.reach).filter((o) => sight(b, u, o) && d2(u, o) > 1.2).sort((p, q) => p.hp - q.hp)
+      .find((o) => { const l = d2(u, o), t = tileAt(b, u.x + ((o.x - u.x) / l) * (l - 0.7), u.z + ((o.z - u.z) / l) * (l - 0.7)); return !!t && !t.wall && Math.abs(t.h - u.tile.h) <= 1; });
     if (!prey) return false;
-    const dx = prey.x - u.x, dz = prey.z - u.z, l = Math.hypot(dx, dz) || 1, len = Math.max(0, l - 0.7);
+    const dx = prey.x - u.x, dz = prey.z - u.z, l = Math.hypot(dx, dz), len = l - 0.7;
     u.facing = Math.atan2(dx, dz);
-    drag(b, u, { x: u.x + (dx / l) * len, z: u.z + (dz / l) * len });
-    for (let i = 0; i < 2 && alive(prey); i++) { b.events.push({ type: 'attack', id: u.id, target: prey.id }); hurt(b, prey, heroBase(u) * sv(u, HF.thorfinn.hitMul), u, false); }
-    u.foe = alive(prey) ? prey : null;
+    u.leap = { fx: u.x, fz: u.z, tx: u.x + (dx / l) * len, tz: u.z + (dz / l) * len, t0: b.t, dur: 0.6 + 0.08 * len, prey: prey.id }; // a higher jump hangs a little longer in the air
+    u.route = null; u.kv = undefined;
     return true;
   },
   /** 창끝 돌파: a straight ride at the foe ahead, the lance through everyone on the road. */
   leopold: (b, u, foe) => {
     if (!foe || u.tile.ramp >= 0 || d2(u, foe) > HF.leopold.reach || d2(u, foe) < 1.2) return false;
     const dx = foe.x - u.x, dz = foe.z - u.z, l = Math.hypot(dx, dz) || 1, len = Math.min(HF.leopold.reach, l + 2.2); // rides on through and past the first
-    const line = foesNear(b, u, HF.leopold.reach + 0.6).filter((x) => x === foe || ahead(u, foe, x, 0.9)).sort((p, q) => d2(u, p) - d2(u, q)).slice(0, sv(u, HF.leopold.lineN));
+    // a real ride, not a leap: straight on at his own pace, past all orders, and only those he rides into are struck (lanceRide)
     u.facing = Math.atan2(dx, dz);
-    drag(b, u, { x: u.x + (dx / l) * len, z: u.z + (dz / l) * len });
-    b.events.push({ type: 'attack', id: u.id, target: foe.id, charge: true });
-    for (const x of line) { hurt(b, x, heroBase(u) * HF.leopold.lineMul * (1 + pv(u, HF.leopold.chargeDmg)), u, false); }
-    b.events.push({ type: 'counter', id: foe.id, word: '돌파!' });
-    u.rushUntil = b.t + HF.leopold.rushFor;
+    u.lanceDash = { dx: dx / l, dz: dz / l, left: len, hit: [], n: sv(u, HF.leopold.lineN) };
+    u.route = null; u.kv = undefined;
     return true;
   },
 };
+/** 피의 도약, step by step: carried along the arc's ground line; on landing the axes come down on the prey, and the shock of it on those around. */
+function leapStep(b: Battle, u: Unit) {
+  const L = u.leap!, k = Math.min(1, (b.t - L.t0) / L.dur);
+  place(b, u, L.fx + (L.tx - L.fx) * k, L.fz + (L.tz - L.fz) * k);
+  u.movedAt = b.t;
+  if (k < 1) return;
+  u.leap = undefined;
+  const prey = b.units.find((o) => o.id === L.prey);
+  if (prey && alive(prey)) {
+    u.facing = Math.atan2(prey.x - u.x, prey.z - u.z);
+    b.events.push({ type: 'attack', id: u.id, target: prey.id });
+    hurt(b, prey, heroBase(u) * sv(u, HF.thorfinn.hitMul), u, false);
+    b.events.push({ type: 'counter', id: prey.id, word: '내려찍기!' });
+    u.foe = alive(prey) ? prey : null;
+  }
+  for (const o of foesNear(b, u, HF.thorfinn.slamR)) if (o !== prey) { hurt(b, o, heroBase(u) * HF.thorfinn.slamMul, u, false); if (alive(o) && !o.gen) o.stun = Math.max(o.stun, HF.thorfinn.slamStun); }
+}
+/** 창끝 돌파, step by step: on along the line at his walking pace; a foe he meets body to body takes the lance, each once. The ride stops at its end, at a cliff or water, or when the lance has struck its fill. */
+function lanceRide(b: Battle, u: Unit, dt: number) {
+  const L = u.lanceDash!, pace = UNITS[u.kind].speed * (u.hMove ?? 1) * relicPace(b, u);
+  const step = Math.min(L.left, pace * dt), nx = u.x + L.dx * step, nz = u.z + L.dz * step, t = tileAt(b, nx, nz);
+  u.facing = Math.atan2(L.dx, L.dz);
+  let stop = !t || t.wall || (t !== u.tile && !linked(u.tile, t)) || step <= 0;
+  if (!stop) { place(b, u, nx, nz); L.left -= step; u.movedAt = b.t; }
+  const touch = BATTLE.unitRadius * 2 + 0.12;
+  for (const o of b.units) {
+    if (L.hit.length >= L.n) break;
+    if (!alive(o) || o.side === u.side || o.rising > 0 || L.hit.includes(o.id) || d2(u, o) > touch) continue;
+    L.hit.push(o.id);
+    b.events.push({ type: 'attack', id: u.id, target: o.id, charge: true });
+    hurt(b, o, heroBase(u) * HF.leopold.lineMul * (1 + pv(u, HF.leopold.chargeDmg)), u, false);
+    if (alive(o) && !o.gen) shove(o, o.x - u.x, o.z - u.z, 0.6, u); // thrown aside, out of the lance's road
+  }
+  if (stop || L.left <= 1e-3 || L.hit.length >= L.n) {
+    if (L.hit.length) { b.events.push({ type: 'counter', id: u.id, word: '돌파!' }); u.rushUntil = b.t + HF.leopold.rushFor; }
+    u.lanceDash = undefined;
+  }
+}
 const DEF_OF = Object.fromEntries(HERO_DEFS.map((d) => [d.key, d])) as Record<HeroKey, HeroDef>;
 function heroSkill(b: Battle, u: Unit) {
   if (!u.hk || b.t < (u.hReady ?? 0) || (u.disarmUntil ?? 0) > b.t) return;
@@ -2305,7 +2344,10 @@ function act(b: Battle, u: Unit, dt: number) {
   }
   if (u.stun > 0 && u.hk === 'gunter') u.stun = 0; // 바위 같은
   if ((u.slowUntil ?? 0) > b.t) breakCharge(u); // slowed by a foe: no charge
-  if (u.stun > 0) { if(u.commandMove)u.commandMove.at=undefined; breakCharge(u); if (u.wheelPhase) endEnemyWheel(b,u,true); u.stun -= dt; if (u.gen) { u.gen.windUntil = 0; u.gen.act = undefined; } u.lane = undefined; return; } // a stunned general drops its swing
+  if (u.stun > 0) { u.lanceDash = undefined; if (u.leap) leapStep(b, u); if(u.commandMove)u.commandMove.at=undefined; breakCharge(u); if (u.wheelPhase) endEnemyWheel(b,u,true); u.stun -= dt; if (u.gen) { u.gen.windUntil = 0; u.gen.act = undefined; } u.lane = undefined; return; } // a stunned general drops its swing
+  if (u.leap) { leapStep(b, u); return; } // 피의 도약: in the air, nothing else
+  if (u.lanceDash) { lanceRide(b, u, dt); return; }
+  if (UNITS[u.kind].pavise && !u.planted && (u.stowUntil ?? 0) <= b.t && !u.flee && stillFor(b, u, PAVISE.after)) { u.planted = true; u.plantedAt = b.t; } // 파비스 세우기: a moment standing, and the board goes down // 창끝 돌파: no order, no other thought, till the ride ends
   if (u.perks && !(u.side === 'ally' && u.march && !u.amove)) autos(b, u);
   if (u.hk && !(u.side === 'ally' && u.march && !u.amove)) heroSkill(b, u);
   u.cd -= dt;
@@ -3411,6 +3453,11 @@ function ridingShot(b: Battle, u: Unit) {
 }
 
 function moveTo(b: Battle, u: Unit, to: { x: number; z: number }, dt: number) {
+  if (UNITS[u.kind].pavise) { // 파비스: a planted board is pulled up and slung on the back before a step is taken
+    const far = Math.hypot(to.x - u.x, to.z - u.z) > 0.35;
+    if (u.planted) { if (!far) return; u.planted = false; u.stowUntil = b.t + PAVISE.stow; }
+    if ((u.stowUntil ?? 0) > b.t) return;
+  }
   // Only voluntary enemy walking is paused; stagger, knockback and allied orders still work.
   if (u.side === 'enemy' && !u.flee && (u.meleeRecoveryUntil ?? 0) > b.t) return;
   // Safety net: trees, cliff margins and crowds can wedge a unit; if it got nowhere, let it slip through for a moment.
@@ -3768,7 +3815,7 @@ export function hitChance(b: Battle, u: Unit, o: Unit, shoot: boolean) {
 /** 방어력 of a unit: the dead in armour grow thicker with their tier; a general that threw its shield away has none. */
 export function defOf(o: Unit) {
   if (o.gen?.raged) return 0;
-  return (UNITS[o.kind].def ?? 0) + (o.gearDef ?? 0) + (o.star ? MASTERY.def : 0) + (o.hDef ?? 0) + (o.hb?.def ?? 0);
+  return (UNITS[o.kind].def ?? 0) + (o.planted ? PAVISE.def : 0) + (o.gearDef ?? 0) + (o.star ? MASTERY.def : 0) + (o.hDef ?? 0) + (o.hb?.def ?? 0);
 }
 
 const DRAW_BOW_KINDS = new Set<UnitKind>(['hunter','longbow','marksman','swordbow','horseArcher','heroBow','archerSkel','bowSkel','wraithArcher','nomadBow','nomadComposite','nomadEliteBow','nomadHorseBow']);
@@ -3878,8 +3925,7 @@ function strike(b: Battle, u: Unit, o: Unit) {
       return;
     }
     if (!shoot && (o.parryUntil ?? 0) > b.t && alive(o)) { // 응수: turned aside, and answered
-      b.events.push({ type: 'counter', id: o.id, word: '응수!' });
-      b.events.push({ type: 'attack', id: o.id, target: u.id });
+      b.events.push({ type: 'counter', id: o.id, word: '응수!' }); // the view plays its own beat and riposte for it, not an ordinary blow
       hurt(b, u, heroBase(o) * HF.isabel.parryMul, o, false);
       return;
     }
@@ -4763,7 +4809,7 @@ export function hurt(b: Battle, o: Unit, dmg: number, by: Unit, ranged: boolean,
   if ((o.braceUntil ?? 0) > b.t) dmg *= 0.5;
   dmg *= (o.hTake ?? 1) * ((o.hGuardUntil ?? 0) > b.t ? 1 - (o.hGuardCut ?? 0) : 1); // 성문지기, 방패 함성, 도발 일격, 철벽, 광전
   if (ranged && o.hk === 'marcel') dmg *= 1 - pv(o, HF.marcel.arrowCut);
-  if (ranged && o.hk === 'odo' && stillFor(b, o, 0.6)) dmg *= 1 - HF.odo.arrowCut;
+  if (ranged && o.hk === 'odo') dmg *= 1 - HF.odo.arrowCut; // 파비스: the board on his back takes the arrows
   if (o.side === 'ally') { // the army's spoils that guard whoever has the ability, heroes too
     if (ot.shield !== undefined) dmg *= (rel(b, 'strap') ? 0.9 : 1) * (rel(b, 'clanShield') ? 0.8 : 1);
     if (!ot.ranged && rel(b, 'mail')) dmg *= 0.8;
@@ -4778,6 +4824,11 @@ export function hurt(b: Battle, o: Unit, dmg: number, by: Unit, ranged: boolean,
   if (by.docFx && o.side === 'enemy') { // 교리: what it sharpens
     if (ot.mounted && by.docFx.vsMounted) dmg *= 1 + by.docFx.vsMounted;
     if (by.docFx.slowedDmg && (o.slowUntil ?? 0) > b.t) dmg *= 1 + by.docFx.slowedDmg;
+  }
+  if (ranged && o.planted) dmg *= 1 - PAVISE.arrowCut; // 파비스: behind the planted board
+  if (ranged) { // 파비스 근위대: a friend in the lee of its planted board, the shooter on the far side
+    const lee = b.units.find((g) => g !== o && g.planted && g.side === o.side && alive(g) && UNITS[g.kind].cover && d2(g, o) <= 1.8 && d2(by, g) < d2(by, o));
+    if (lee) dmg *= 1 - (UNITS[lee.kind].cover ?? 0);
   }
   if (ranged && o.side === 'ally' && rel(b, 'helm')) dmg *= 0.92;
   if (o.side === 'ally' && rel(b, 'marshalBaton') && stillFor(b, o, 0.6)) dmg *= 0.75; // 원수의 지휘봉: holding still

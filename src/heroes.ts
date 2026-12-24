@@ -122,8 +122,8 @@ export const HERO_DEFS: HeroDef[] = [
     short: '방패도 투구도 버리고 두 자루 도끼만 든 피오르의 광전사',
     bio: '토르핀은 피오르 전사단에서 늘 맨 앞에 서던 광전사였다. 망자의 배가 처음 피오르에 닿던 날, 방패벽 뒤에 숨으라는 족장의 명을 듣지 않고 혼자 뛰어들었다가 동료 열두 명이 그를 구하러 나와 죽었다. 그 뒤로 토르핀은 방패를 들지 않는다. 남을 대신 죽게 하지 않으려면 자기가 먼저 끝내야 한다고 믿기 때문이다. 쓰러뜨릴수록 도끼는 빨라진다.',
     passive: { name: '피의 열기', note: '적을 쓰러뜨릴 때마다 공격 간격 -8% (최대 5번, 전투 끝까지)' },
-    skill: { name: '피의 질주', note: '반경 6 안에서 체력이 가장 적은 적에게 뛰어들어 두 번 내려찍음', cooldown: 15 },
-    merit: ['처치마다 공격 간격 -10%', '질주 일격 1.5배'] },
+    skill: { name: '피의 도약', note: '반경 4.5 안에서 체력이 가장 적은 적에게 뛰어올라 쌍도끼로 내려찍음. 내려앉은 자리 주변 적도 충격 피해와 0.5초 기절', cooldown: 15 },
+    merit: ['처치마다 공격 간격 -10%', '내려찍기 1.5배'] },
 
   // ---------- 지역 장수: 남부 (2장) ----------
   { id: 13, key: 'kasim', name: '카심', kind: 'heroSword', weapon: '곡도와 둥근 방패', origin: '황금 초승달 가문', region: 'south', look: 0,
@@ -149,7 +149,7 @@ export const HERO_DEFS: HeroDef[] = [
   { id: 16, key: 'odo', name: '오도', kind: 'heroXbow', weapon: '대형 쇠뇌와 파비스', origin: '철왕국 무기고', region: 'west', look: 3,
     short: '자기가 만든 쇠뇌가 마을을 향하자 떠난 장인',
     bio: '철왕국 무기고의 쇠뇌 장인. 오도가 만든 쇠뇌는 왕국에서 가장 정확했고, 그는 그것을 자랑으로 여겼다. 어느 날 자기가 만든 쇠뇌들이 굶주린 마을을 향해 줄지어 선 것을 보고, 그는 연장을 챙겨 무기고를 떠났다. 지금은 용병단의 쇠뇌를 손본다. 그가 손댄 쇠뇌는 더 빨리 장전되고 더 세게 쏜다. 큰 파비스를 등에 지고 다니며, 한 자리에 버티고 서서 쏠 때 가장 무섭다.',
-    passive: { name: '파비스', note: '제자리에서 쏘면 장전 -20%, 화살 피해 -40%' },
+    passive: { name: '파비스', note: '등에 진 큰 방패: 장전 -20%, 받는 화살 피해 -40%' },
     skill: { name: '일제 장전', note: '반경 5 쇠뇌 병사의 다음 사격 피해 +50%', cooldown: 20 },
     merit: ['장전 -35%', '일제 장전 +100%'] },
 
@@ -184,7 +184,7 @@ export const HERO_DEFS: HeroDef[] = [
     short: '기사단에서 쫓겨나 옛 형제들에게 창끝을 돌린 막내 기사',
     bio: '레오폴트는 황금사자 기사단의 가장 어린 기사였다. 기사단이 마을 장정을 징발하고 거부한 마을을 불태우라는 명을 받았을 때, 그는 마을 앞에서 말을 돌려 세우고 창을 내렸다. 그날 밤 박차와 문장을 빼앗기고 쫓겨났지만, 말과 창은 끝내 내주지 않았다. 기사단이 가르친 돌격을 이제는 기사단을 향해 쓴다. 사자 문장은 스스로 다시 그려 넣었다.',
     passive: { name: '기사의 돌격', note: '돌격 피해 +25%. 돌격한 뒤 2초 동안 이동 +20%' },
-    skill: { name: '창끝 돌파', note: '앞의 적을 향해 일직선으로 달려 길 위의 적 최대 3명을 돌격으로 꿰뚫음 (회피 불가)', cooldown: 18 },
+    skill: { name: '창끝 돌파', note: '앞의 적을 향해 일직선으로 돌진(도중에는 조종 불가). 실제로 부딪힌 적 최대 3명을 꿰뚫음 (회피 불가)', cooldown: 18 },
     merit: ['돌격 피해 +40%', '최대 4명 돌파'] },
 
   // ---------- 지역 장수: 푸른늑대 (3장) ----------
@@ -247,7 +247,7 @@ export const HERO_FX = {
   nessa: { breakFor: [5, 8], volleyN: [3, 4], volleyMul: 1.0, slowFor: 1 },
   magda: { heldDmg: [0.4, 0.6], snareR: 1.6, snareFor: [2, 3], reach: 6.5 },
   isabel: { bigDmg: [0.3, 0.45], parryFor: [2, 3], parryMul: 1.0 },
-  thorfinn: { killPace: [0.08, 0.1], killMax: 5, reach: 6, hitMul: [1.0, 1.5] },
+  thorfinn: { killPace: [0.08, 0.1], killMax: 5, reach: 4.5, hitMul: [2.0, 3.0], slamR: 1.4, slamMul: 0.6, slamStun: 0.5 },
   leopold: { chargeDmg: [0.25, 0.4], rushFor: 2, rush: 0.2, reach: 6, lineN: [3, 4], lineMul: 1.3 },
 } as const satisfies Record<HeroKey, Record<string, number | readonly [number, number]>>;
 /** The value at this merit step: a pair's first value before the step that strengthens it, its second from then on. */

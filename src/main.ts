@@ -1183,6 +1183,7 @@ function renderCodex() {
     fold.replaceChildren(...originTabs(renderCodex));
     fold.querySelectorAll<HTMLElement>('button').forEach((b, i) => b.addEventListener('pointerenter', () => warmCodex(`o:${codexOriginOrder()[i]}`)));
     $('codex-body').replaceChildren(el('div', { className: 'tree' }, treeOf(treeOrigin, true)));
+    codexWatermark(treeOrigin);
     fitCodexTree(); requestAnimationFrame(fitCodexTree); // at once (no frame drawn at the wrong size), and again once shown
   } else if (codexTab === 'skills') {
     // every 특수 기술: what it does, the range of its numbers, and a button that shows who has it
@@ -1293,6 +1294,7 @@ function renderCodex() {
       $('codex-body').replaceChildren(el('div',{className:'foe-board'},el('div',{className:'tree'},el('div',{className:'kids'},...Object.values(COAST_ENEMY_TYPES).map(({kind,power})=>el('div',{className:'br'},el('button',{className:'tnode own foe-node',type:'button',onclick:()=>unitCard(kind,power,COAST_ENEMY_FACTION.name,portrait(kind,0,2.4),$('codex'))},el('img',{src:portrait(kind,0,2.4),alt:''}),el('b',{},UNITS[kind].name),el('small',{},`${UNITS[kind].tier}티어`))))))));
       fitCodexTree(); requestAnimationFrame(fitCodexTree); return;
     }
+    codexWatermark(foeRealm);
     const power = (k: UnitKind, t: number) => (k === boss ? (t === 1 ? FOES.generalFirst : 1 + FOES.generalPerTier * (t - 1)) : foePower(k, t)) * (north ? FOES.laterMight : 1);
     const node = (k: UnitKind, t: number, kids: HTMLElement[] = []) => {
       const st = UNITS[k], big = k === boss ? 2.2 : st.mounted ? 2.4 : 3, pw = power(k, t), tree = treeKind(k);
@@ -1534,8 +1536,10 @@ function openCodexDetail(k: UnitKind, tier: number, stats: HTMLElement, look = 0
   head.remove(); stats.querySelector('.close')?.remove();
   stats.classList.add('codex-detail-stats');
   const moves: [PreviewMotion, string][] = [['idle', '대기'], ['run', st.mounted ? '질주' : '이동']];
-  if (!st.ranged || st.melee) moves.push(st.origin === 'citadel' ? ['sword', '양손검 공격'] : k === 'swordbow' ? ['sword', '검 공격'] : ['attack', '근접 공격']);
+  // a shooter or thrower with a hand weapon fights with that one, drawn first, as in battle: never with the bow or the javelin in its hand
+  if (!st.ranged || st.melee) moves.push(st.origin === 'citadel' ? ['sword', '양손검 공격'] : k === 'swordbow' ? ['sword', '검 공격'] : st.ranged && hasSwordSwap(k) ? ['sword', '근접 공격'] : ['attack', '근접 공격']);
   if (st.ranged || st.ammo) moves.push(['shoot', st.ammo ? '투척' : '사격']);
+  if (st.pavise) moves.push(['plant', '파비스 세우기']);
   if (st.charge || BOSS_SKILLS[k]) moves.push(['charge', '돌격']);
   if (hasSwordSwap(k)) moves.push(['draw', '발검'], ['sheathe', k === 'swordbow' ? '납도' : '납검']);
   if (st.shield !== undefined || st.guard) moves.push(['guard', '방패 방어']);
@@ -2731,6 +2735,13 @@ function confirmDismiss(h: Army['heroes'][number], incoming: string, cost: numbe
 const CRESTS = ['coast', 'mountain', 'forest', 'wetland','nomad', 'noble', 'greytower', 'crescent', 'citadel', 'alpine', 'ashen', 'hawk', 'dead', 'north', 'south', 'west', 'white', 'lion', 'wolf', 'crown'] as const;
 const crestReady = new Set<string>(); // the marks whose pictures have loaded: only those are drawn (no broken picture while one is missing)
 const CREST_FILE: Partial<Record<(typeof CRESTS)[number], string>> = { south: 'south-sun', west: 'west-sword', crescent: 'south-sand', citadel: 'west-iron' }; // renamed so no old cached picture shows
+/** 도감: the faction's crest, big and faint behind its tree (cleared on the other tabs). */
+function codexWatermark(o: string | null) {
+  const body = $('codex-body');
+  const ok = !!o && (CRESTS as readonly string[]).includes(o);
+  body.classList.toggle('crested', ok);
+  body.style.setProperty('--crest', ok ? `url("${crestSrc(o as (typeof CRESTS)[number])}")` : 'none');
+}
 const crestSrc = (o: (typeof CRESTS)[number]) => `${import.meta.env.BASE_URL}assets/crests/${CREST_FILE[o] ?? o}.png`;
 for (const o of CRESTS) { const im = new Image(); im.onload = () => crestReady.add(o); im.src = crestSrc(o); }
 function crest(o: (typeof CRESTS)[number], cls = 'crest'): Node {

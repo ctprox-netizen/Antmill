@@ -33,6 +33,7 @@ interface Spec { billhook?: boolean; crownMark?: boolean; horseMelee?: 'sword' |
   throwKind?: 'javelin' | 'stone' | 'axe';
   xbow?: 'heavy' | 'repeat'; // 중석궁: a long heavy bow and a crank / 연노: the bolt box on top
   rapier?: boolean; // 결투검: a long thin blade with a cup guard, and a parrying dagger in the off hand
+  plant?: boolean; // 은고개: the pavise comes off the back and is planted in front when standing
   pavise?: boolean; // 방패 석궁병: the great shield slung on the back, where it shows from every side
   backSword?: boolean; // 흑철 성채 가문: a two-handed sword across the back
   look?: HeroLook; // 장수: its own head, weapon and trappings
@@ -213,9 +214,9 @@ const SPECS: Record<UnitKind, Spec> = {
   whiteBanner: { body:'#ad433a',trim:'#704036',helm:'sallet',weapon:'banner',cape:'#a33f37',size:.81,whiteCross:true,gold:true },
   whiteGreatsword: { body:'#7e8a8e',trim:'#73362d',helm:'great',weapon:'greatsword',cape:'#a54035',size:.95,whiteCross:true,plate:true,plume:'#eee6d5' },
   whiteCaptain: { body:'#b1b4aa',trim:'#a68d52',helm:'sallet',weapon:'halberd',cape:'#aa3e34',size:1.05,whiteCross:true,plate:true,gold:true,plume:'#eee6d5',metal:'#c0c5bd' },
-  alpineRetainer: { body:'#547777',trim:'#314d50',helm:'kettle',weapon:'halberd',cape:'#214d52',size:.80,house:'#dfe4db' },
-  alpineHalberd: { body:'#678584',trim:'#2f5558',helm:'kettle',weapon:'halberd',cape:'#214d52',size:.89,house:'#dfe4db',slashed:'#dfe4db',plume:'#214d52',gold:true },
-  alpineGuard: { body:'#e6e8e0',trim:'#23484d',helm:'kettle',weapon:'halberd',cape:'#c43a32',size:.96,house:'#dfe4db',slashed:'#c43a32',metal:'#d8dce2',plume:'#c43a32' },
+  alpineRetainer: { plant:true,body:'#547777',trim:'#dfe4db',helm:'kettle',weapon:'crossbow',shield:'tower',pavise:true,cape:'#214d52',size:.80,house:'#dfe4db' },
+  alpineHalberd: { plant:true,body:'#678584',trim:'#dfe4db',helm:'kettle',weapon:'crossbow',shield:'tower',pavise:true,cape:'#214d52',size:.89,house:'#dfe4db',slashed:'#dfe4db',plume:'#214d52',gold:true },
+  alpineGuard: { plant:true,body:'#e6e8e0',trim:'#23484d',helm:'kettle',weapon:'crossbow',shield:'tower',pavise:true,xbow:'heavy',cape:'#c43a32',size:.96,house:'#dfe4db',slashed:'#c43a32',metal:'#d8dce2',plume:'#c43a32',gold:true },
   lionPeasant: { body:'#8a7a5e',trim:'#5c4c36',helm:'cap',weapon:'staff',size:.68 },
   lionMilitia: { body:'#9a5a3e',trim:'#a8322b',helm:'kettle',weapon:'spear',shield:'kite',size:.73,lion:true },
   lionSword: { body:'#a8322b',trim:'#a8322b',helm:'kettle',weapon:'sword',shield:'kite',size:.78,lion:true },
@@ -529,6 +530,7 @@ function build(s: Spec) {
   }
   const swapXbow = s.backSword || s.weapon === 'swordbow' || s.throwKind || s.horseMelee ? new THREE.Group() : null, swapSword = swapXbow ? new THREE.Group() : null;
   const crossbowPart = s.weapon === 'crossbow' && !swapXbow ? new THREE.Group() : null;
+  let pavisePart: THREE.Group | null = null; // 은고개: the board on its own, to be taken off the back and planted
   const metal = s.metal ?? (s.gold ? GOLD : STEEL), helm = s.helmGold ? GOLD : s.helmMetal ?? s.metal ?? STEEL, trimGold = s.gold && !s.helmGold && !s.metal, blade = s.metal ? '#8a8e96' : STEEL;
   shape(body, new THREE.CapsuleGeometry(0.28, 0.42, 3, 8), s.body, 0, 0.5);
   shape(body, new THREE.CylinderGeometry(0.29, 0.3, 0.07, 8), s.gold ? GOLD : s.trim, 0, 0.42);
@@ -1117,11 +1119,16 @@ function build(s: Spec) {
     }
     handL.rotation.y = -0.35;
   } else if (s.shield && s.pavise) { // 방패 석궁병: the pavise rides on the back, taller than its bearer's shoulders, painted with a band
-    const back = new THREE.Group(); back.position.set(0, 0.7, -0.36); back.rotation.x = -0.32; body.add(back);
-    shape(back, new THREE.BoxGeometry(0.54, 1.15, 0.12), s.trim, 0, 0, 0);
-    shape(back, new THREE.BoxGeometry(0.16, 1.15, 0.125), s.cape ?? s.body, 0, 0, 0); // its painted band
-    shape(back, new THREE.BoxGeometry(0.56, 0.06, 0.14), s.gold ? GOLD : STEEL, 0, 0.56, 0); // the iron rim along the top
-    shape(back, new THREE.BoxGeometry(0.56, 0.06, 0.14), s.gold ? GOLD : STEEL, 0, -0.56, 0);
+    // slung flat on the back, close against it (no cloak under it), held by two straps over the shoulders
+    const back = new THREE.Group(); if (s.plant) pavisePart = back; else { back.position.set(0, 0.66, -0.37); back.rotation.x = -0.06; body.add(back); }
+    shape(back, new THREE.BoxGeometry(0.56, 1.05, 0.09), s.trim, 0, 0, 0);
+    shape(back, new THREE.BoxGeometry(0.16, 1.05, 0.095), s.cape ?? s.body, 0, 0, -0.002); // its painted band
+    shape(back, new THREE.BoxGeometry(0.58, 0.06, 0.11), s.gold ? GOLD : STEEL, 0, 0.51, 0); // the iron rim along the top
+    shape(back, new THREE.BoxGeometry(0.58, 0.06, 0.11), s.gold ? GOLD : STEEL, 0, -0.51, 0);
+    for (const x of [-0.15, 0.15]) { // the straps, over each shoulder and down the chest
+      shape(body, new THREE.BoxGeometry(0.06, 0.03, 0.62), '#4a3424', x, 0.84, -0.04);
+      shape(body, new THREE.BoxGeometry(0.06, 0.3, 0.03), '#4a3424', x, 0.68, 0.275);
+    }
   } else if (s.shield) {
     const G = s.greatShield ? 1.3 : 1; // 거목 방패: the tower shield made half as big again
     const sh = s.shield === 'round' || s.shield === 'spiked' ? shape(handL, new THREE.CylinderGeometry(0.3, 0.3, 0.05, 10), s.trim, 0, 0, 0.1)
@@ -1268,7 +1275,8 @@ function build(s: Spec) {
   // cape from tier 2; under a hood it is a cloak round the body instead
   // (the cape hangs from its own pivot at the shoulders, so it can stir in the wind and stream out behind a run)
   let cape: ReturnType<typeof bake> | null = null;
-  if (s.cape && s.helm !== 'hood') {
+  if (s.cape && s.pavise) { /* 방패 석궁병: no cloak, the pavise covers the back (its colour is the board's band) */ }
+  else if (s.cape && s.helm !== 'hood') {
     const g = new THREE.Group();
     const c = shape(g, new THREE.PlaneGeometry(0.5, 0.75), s.cape, 0, -0.375, 0, true);
     if (s.gold) shape(g, new THREE.BoxGeometry(0.52, 0.05, 0.03), GOLD, 0, -0.735, -0.05);
@@ -1279,7 +1287,7 @@ function build(s: Spec) {
   }
   const headY = head.position.y;
   head.position.y = 0;
-  return { body: bake(body), head: bake(head), headY, feet, gripWeapon: gripWeapon ? bake(gripWeapon) : null, gripUpper: gripUpper ? bake(gripUpper) : null, gripFore: gripFore ? bake(gripFore) : null, throwPart: throwPart ? bake(throwPart) : null, lancePart: lancePart ? bake(lancePart) : null, bowPart: bowPart ? bake(bowPart) : null, crossbowPart: crossbowPart ? bake(crossbowPart) : null, armR: bake(armR), armL: bake(armL), cape, swapXbow: swapXbow ? bake(swapXbow) : null, swapSword: swapSword ? bake(swapSword) : null };
+  return { body: bake(body), head: bake(head), headY, feet, gripWeapon: gripWeapon ? bake(gripWeapon) : null, gripUpper: gripUpper ? bake(gripUpper) : null, gripFore: gripFore ? bake(gripFore) : null, throwPart: throwPart ? bake(throwPart) : null, lancePart: lancePart ? bake(lancePart) : null, bowPart: bowPart ? bake(bowPart) : null, crossbowPart: crossbowPart ? bake(crossbowPart) : null, pavisePart: pavisePart ? bake(pavisePart) : null, armR: bake(armR), armL: bake(armL), cape, swapXbow: swapXbow ? bake(swapXbow) : null, swapSword: swapSword ? bake(swapSword) : null };
 }
 
 /** How a horse is shaped. Legs tuck into the body; the seat and hips follow from these. */
@@ -1406,8 +1414,8 @@ function foeSpec(kind: UnitKind, tier: number): Spec {
 const horses = new Map<UnitKind, ReturnType<typeof buildHorse>>();
 
 // ---------- moving ----------
-export type Move = 'chop' | 'sweep' | 'upper' | 'stab' | 'deepStab' | 'spearSweep' | 'lanceDrive' | 'braceThrust' | 'lanceSweep' | 'heavySpin' | 'shoot' | 'shootBrace' | 'shootTwist' | 'hit' | 'guard' | 'dodge' | 'cheer' | 'block';
-const LENGTH: Record<Move, number> = { chop: 0.48, sweep: 0.46, upper: 0.44, stab: 0.42, deepStab: 0.5, spearSweep: 0.48, lanceDrive: 0.46, braceThrust: 0.62, lanceSweep: 0.5, heavySpin: 0.62, shoot: 0.38, shootBrace: 0.44, shootTwist: 0.46, hit: 0.3, guard: 0.4, dodge: 0.34, cheer: 0.9, block: 0.9 };
+export type Move = 'lanceCouch' | 'parryRiposte' | 'fencerLunge' | 'fencerFlick' | 'leapChop' | 'chop' | 'sweep' | 'upper' | 'stab' | 'deepStab' | 'spearSweep' | 'lanceDrive' | 'braceThrust' | 'lanceSweep' | 'heavySpin' | 'shoot' | 'shootBrace' | 'shootTwist' | 'hit' | 'guard' | 'dodge' | 'cheer' | 'block';
+const LENGTH: Record<Move, number> = { lanceCouch: 0.6, parryRiposte: 0.72, fencerLunge: 0.5, fencerFlick: 0.36, leapChop: 0.8, chop: 0.48, sweep: 0.46, upper: 0.44, stab: 0.42, deepStab: 0.5, spearSweep: 0.48, lanceDrive: 0.46, braceThrust: 0.62, lanceSweep: 0.5, heavySpin: 0.62, shoot: 0.38, shootBrace: 0.44, shootTwist: 0.46, hit: 0.3, guard: 0.4, dodge: 0.34, cheer: 0.9, block: 0.9 };
 const SWINGS: Move[] = ['chop', 'sweep', 'upper'];
 const ease = (k: number) => k * k * (3 - 2 * k);
 const clamp01 = (k: number) => Math.min(1, Math.max(0, k));
@@ -1652,6 +1660,7 @@ export class Figure {
         this.twoHanded = true; this.weaponAt.set(.30,.50,.40); // carried out in front: the butt just clear of the belly
         this.weapon.position.copy(this.weaponAt); attach(b.crossbowPart,this.weapon);this.body.add(this.weapon);
       }
+      if (b.pavisePart) { this.pavise = new THREE.Group(); this.pavise.name = 'pavise'; attach(b.pavisePart, this.pavise); this.root.add(this.pavise); }
       if (b.throwPart) {
         const weapon = new THREE.Group(); weapon.name = 'held-javelin';
         weapon.position.set(0, -.12, .2); attach(b.throwPart, weapon);
@@ -1764,6 +1773,7 @@ export class Figure {
   private meleeMove(): Move {
     let options: Move[];
     if (this.spec.throwKind) options = this.spec.throwKind==='axe'?['chop','sweep']:['chop','upper','stab'];
+    else if (this.spec.rapier) options = ['fencerLunge', 'fencerFlick', 'fencerLunge']; // 결투검: a fencer's lunge, now and then a quick flick of the point
     else if (this.spec.backSword && this.great) options = ['chop', 'sweep', 'heavySpin'];
     else if (this.spec.horseMelee && !this.ranged) options = this.spec.horseMelee === 'axe' ? ['chop', 'sweep'] : ['sweep', 'upper']; // 궁기병's drawn blade, not a lance
     else if (this.horse && !this.ranged) options = ['stab', 'lanceDrive', 'lanceSweep'];
@@ -1819,6 +1829,55 @@ export class Figure {
     this.preparing = false;
     this.play('braceThrust');
     this.t = 0; // from the crouch: a short sink behind the shaft, then the drive
+    this.lunge = 0;
+  }
+  /** 창끝 돌파: while set, the rider stays couched behind his levelled lance; let go, he sits up again. */
+  couch = false;
+  /** 은고개 파비스: set by the view, true while the board stands planted; the figure plays taking it off the back and slinging it again. */
+  planted = false;
+  private pavise: THREE.Group | null = null;
+  private paviseK = 0; // 0 on the back, 1 planted in front
+  private static readonly PAVISE_BACK = new THREE.Vector3(0, 0.66, -0.37);
+  /** The board from the back, up over the head, and down into the ground in front (and back again); the arms carry it. */
+  private posePavise(dt: number, size: number) {
+    const p = this.pavise!, { body, armR, armL } = this;
+    const want = this.planted ? 1 : 0;
+    this.paviseK = want > this.paviseK ? Math.min(1, this.paviseK + dt / 0.5) : Math.max(0, this.paviseK - dt / 0.6);
+    const k = this.paviseK, e = ease(k);
+    body.updateMatrix();
+    const back = Figure.PAVISE_BACK.clone().applyMatrix4(body.matrix);
+    // planted: low enough that the crossbow lies on its top rim, leaned a little back toward its bearer
+    const tilt = 0.18, h = 1.05 * size, ground = new THREE.Vector3(0, 0.5 * h * Math.cos(tilt) - 0.27 * h, 0.78 * size + 0.5 * h * Math.sin(tilt));
+    p.position.lerpVectors(back, ground, e);
+    p.position.y += Math.sin(Math.PI * e) * 0.75 * size; // carried up over the head
+    p.position.z -= Math.sin(Math.PI * e) * 0.15 * size;
+    p.rotation.set((-0.06 + body.rotation.x) * (1 - e) + (Math.PI - tilt) * e, body.rotation.y * (1 - e), body.rotation.z * (1 - e));
+    p.scale.setScalar(size);
+    if (k > 0 && k < 1) { // both hands on its edges the whole way: up behind the head, over, and pressed down; the crossbow hangs at the hip meanwhile
+      body.rotation.x += 0.22 * Math.sin(Math.PI * e) * e; // leans into the drive at the end
+      body.updateMatrix();
+      if (this.weapon) { this.weapon.position.set(0.3, 0.32, 0.12); this.weapon.rotation.set(1.25, 0, 0.2); }
+      p.updateMatrix();
+      const inv = body.matrix.clone().invert();
+      const hand = (x: number) => new THREE.Vector3(x, 0.05, 0).applyMatrix4(p.matrix).applyMatrix4(inv);
+      if (this.crossbowHands) this.solveGripArms(hand(0.3), hand(-0.3));
+      else { const reach = -2.9 * Math.sin(Math.PI * Math.min(1, e * 1.15)) - 0.9 * e; armR.rotation.x = armL.rotation.x = reach; }
+    }
+  }
+  /** 응수: a wide beat that throws the blow aside, a half step back, then the riposte driven straight in. */
+  parry() {
+    if (this.fell >= 0) return;
+    this.preparing = false;
+    this.play('parryRiposte');
+    this.t = 0;
+    this.lunge = 0;
+  }
+  /** 피의 도약: both axes high overhead in the air, crashing down as it lands (the view lifts the body on the arc). */
+  leapChop() {
+    if (this.fell >= 0) return;
+    this.preparing = false;
+    this.play('leapChop');
+    this.t = 0;
     this.lunge = 0;
   }
   shoot(contact = false) { this.commitAttack(true, contact); }
@@ -2174,6 +2233,7 @@ export class Figure {
       this.cape.rotation.z = Math.sin(T * 0.9 + this.seed) * 0.05;
     }
 
+    if (this.couch && this.fell < 0 && this.move !== 'lanceCouch') this.play('lanceCouch');
     if (this.move) {
       if (this.preparing && this.retreatingPose) {
         this.t = Math.max(0, this.t - dt * 2.5);
@@ -2183,6 +2243,7 @@ export class Figure {
         const len = this.moveLength(this.move) / this.tempo;
         // after the blow lands: follow through and recover at the striker's own pace, not in a blink
         this.t += this.isAttackMove(this.move) && this.attackGap > 0 && this.t >= .48 * len ? dt * (.52 * len) / this.recoveryFor(this.move) : dt;
+        if (this.couch && this.move === 'lanceCouch') this.t = Math.min(this.t, 0.4 * len); // held down behind the lance for the whole ride
       }
       this.contactFrame = false;
       const k = clamp01((this.t * this.tempo) / this.moveLength(this.move));
@@ -2242,6 +2303,73 @@ export class Figure {
           if (head) head.rotation.x += 0.16 * strike;
           squash();
           break;
+        case 'lanceCouch': { // 창끝 돌파: lance couched level under the arm, shield up before the chest, the rider folded low over the neck
+          const on = ease(clamp01(k / 0.3)) * (1 - ease(clamp01((k - 0.5) / 0.5)));
+          armR.rotation.x = -0.62 * on; // as a lance drive at its height, held there
+          armL.rotation.x = restL - 0.9 * on;
+          body.rotation.x += 0.36 * on;
+          body.position.z += 0.16 * on;
+          body.position.y -= 0.09 * on;
+          if (head) head.rotation.x -= 0.25 * on; // eyes up along the lance
+          if (hh) hh.rotation.x -= 0.2 * on; // the horse's head stretched out at the gallop
+          break;
+        }
+        case 'parryRiposte': { // 응수: blade up and swept wide across (the beat), body back and turned away; then the point straight in
+          const beat = ease(clamp01(k / 0.16)) * (1 - ease(clamp01((k - 0.34) / 0.12)));
+          const lunge = ease(clamp01((k - 0.4) / 0.14)) * (1 - ease(clamp01((k - 0.74) / 0.26)));
+          armR.rotation.x = -1.25 * beat + 1.5 * lunge;
+          armR.rotation.y = -1.45 * beat;
+          armR.position.z += 0.38 * lunge;
+          armL.rotation.x = restL - 1.5 * beat + 0.9 * lunge; armL.rotation.z += 0.5 * lunge; // the dagger up to catch, then back behind
+          body.rotation.y += 0.7 * beat - 0.55 * lunge;
+          body.position.z += -0.18 * beat + 0.5 * lunge;
+          body.position.y -= 0.1 * lunge;
+          body.rotation.x += -0.12 * beat + 0.1 * lunge;
+          if (this.legsAt[0]) this.legsAt[0].leg.rotation.x -= 0.65 * lunge;
+          if (this.legsAt[1]) this.legsAt[1].leg.rotation.x += 0.3 * beat + 0.42 * lunge;
+          if (head) head.rotation.y += -0.5 * beat + 0.45 * lunge;
+          squash();
+          break;
+        }
+        case 'fencerLunge': { // 결투검: side-on, the off hand up behind, the point driven home off a long front step, then back on guard
+          const on = Math.min(1, k * 6) * (1 - recover);
+          armR.rotation.x = 1.5 * on - 0.08 * follow;
+          armR.position.z += -0.1 * wind + 0.34 * strike - 0.05 * follow;
+          armL.rotation.x = restL + 1.0 * on; armL.rotation.z += 0.55 * on; // the dagger hand raised behind for balance
+          body.rotation.y += -0.55 * on;
+          body.position.z += 0.46 * strike + 0.08 * follow - 0.06 * wind;
+          body.position.y -= 0.09 * strike + 0.03 * wind;
+          body.rotation.x += 0.1 * strike - 0.03 * wind;
+          if (this.legsAt[0]) this.legsAt[0].leg.rotation.x -= 0.62 * strike + 0.1 * follow;
+          if (this.legsAt[1]) this.legsAt[1].leg.rotation.x += 0.42 * strike;
+          if (head) head.rotation.y += 0.45 * on; // the eyes stay on the foe while the shoulders turn
+          squash();
+          break;
+        }
+        case 'fencerFlick': { // a short quick thrust from the wrist, hardly a step
+          const on = Math.min(1, k * 7) * (1 - recover);
+          armR.rotation.x = 1.4 * on;
+          armR.position.z += -0.06 * wind + 0.24 * strike;
+          armL.rotation.x = restL + 0.7 * on; armL.rotation.z += 0.4 * on;
+          body.rotation.y += -0.4 * on;
+          body.position.z += 0.14 * strike;
+          if (head) head.rotation.y += 0.32 * on;
+          if (this.legsAt[0]) this.legsAt[0].leg.rotation.x -= 0.2 * strike;
+          break;
+        }
+        case 'leapChop': { // 피의 도약: knees tucked, both axes raised high in the air, then down together as it lands
+          const up = ease(clamp01(k / 0.3)) * (1 - ease(clamp01((k - 0.4) / 0.1)));
+          const down = ease(clamp01((k - 0.38) / 0.12)) * (1 - ease(clamp01((k - 0.72) / 0.28)));
+          armR.rotation.x = -2.2 * up + 1.25 * down;
+          armL.rotation.x = restL - 2.7 * up - 0.8 * down;
+          body.rotation.x += -0.22 * up + 0.4 * down;
+          body.position.z += 0.18 * down;
+          if (this.legsAt[0]) this.legsAt[0].leg.rotation.x -= 0.7 * up;
+          if (this.legsAt[1]) this.legsAt[1].leg.rotation.x -= 0.4 * up - 0.3 * down;
+          if (head) head.rotation.x += -0.15 * up + 0.25 * down;
+          sy *= 1 - 0.12 * down; sxz *= 1 + 0.06 * down; // the landing: down into the knees
+          break;
+        }
         case 'braceThrust': // 저지: sink low behind the planted shaft, both hands on it, then drive it up into the oncoming chest
           armL.rotation.x = restL - 1.15 * wind - 0.55 * strike - 0.2 * follow;
           armL.position.z += 0.06 * wind + 0.12 * strike;
@@ -2452,7 +2580,7 @@ export class Figure {
     }
     if (this.lancePart) {
       const impact = this.chargeContact && this.move === 'lanceDrive';
-      const target = charging || impact ? 1 : 0;
+      const target = charging || impact || this.couch ? 1 : 0; // 창끝 돌파: couched level for the whole ride
       this.lanceBlend += (target - this.lanceBlend) * Math.min(1, dt * 12);
       if (!impact) this.chargeContact = false;
       // The shaft pivots at the gauntlet, independent of the shoulder.
@@ -2473,6 +2601,7 @@ export class Figure {
       head.rotation.z = THREE.MathUtils.clamp(head.rotation.z, -.16, .16);
     }
     body.scale.set(size * sxz, size * sy, size * sxz);
+    if (this.pavise) this.posePavise(dt, size);
   }
 
   /** Model-space bow grip, two string segments sharing the nock, and elbow-linked hands.
@@ -2531,6 +2660,11 @@ export class Figure {
     const on = (x: number, y: number, z: number) => new THREE.Vector3(x, y, z).applyQuaternion(w.quaternion).add(w.position);
     const natural = (arm: THREE.Group) => CANONICAL_HAND.clone().applyQuaternion(arm.quaternion).add(arm.position);
     const right = on(-.3, .0, .03).lerp(natural(this.armR), this.crossbowReload * .8), left = on(-.3, .0, .17);
+    this.solveGripArms(right, left);
+  }
+
+  /** Two elbow-linked segments per arm, from each shoulder to a hand point in body space. */
+  private solveGripArms(right: THREE.Vector3, left: THREE.Vector3) {
     this.armR.visible = this.armL.visible = false;
     for (const arm of this.gripArms) {
       arm.upper.visible = arm.fore.visible = true;
@@ -2781,7 +2915,7 @@ export class Figure {
       armR.rotation.x = armR.rotation.x * (1 - a) - 0.7 * a;
       armL.rotation.x = armL.rotation.x * (1 - a) - 0.7 * a;
       w.rotation.y = this.aimYaw * a;
-      w.position.y += 0.16 * a;
+      w.position.y += 0.16 * a + 0.1 * this.paviseK * this.paviseK; // 은고개: laid on the planted pavise's rim
       if (!this.crossbowHands) w.position.z += 0.30 * a; // a model's crossbow: shouldered, the stock out ahead of the chest, never through the body
       this.crossbowReload = 0;
       if (shooting) {
@@ -2806,6 +2940,16 @@ export class Figure {
       // the point starts low by the ground, butt braced, then rises level-to-up as it is driven home
       arm += 0.55 * wind - 0.6 * strike - 0.1 * follow;
       tilt += 0.15 * wind + 0.95 * strike + 0.5 * follow;
+    } else if (this.move === 'lanceCouch') {
+      arm += -0.55 * ease(clamp01(k / 0.3)) * (1 - ease(clamp01((k - 0.5) / 0.5))); // the lance level, point out ahead
+    } else if (this.move === 'parryRiposte') {
+      // the blade across, edge out, for the beat; then level and point first for the riposte
+      const lunge = ease(clamp01((k - 0.4) / 0.14)) * (1 - ease(clamp01((k - 0.74) / 0.26)));
+      arm += -0.7 * lunge;
+      w.rotation.z = -1.1 * ease(clamp01(k / 0.16)) * (1 - ease(clamp01((k - 0.34) / 0.12)));
+    } else if (this.move === 'fencerLunge' || this.move === 'fencerFlick') {
+      // the rapier held level, point first, the whole length of the arm behind it
+      arm += 0.25 * wind - 0.7 * strike - 0.08 * follow;
     } else if (this.move === 'stab' || this.move === 'deepStab' || this.move === 'lanceDrive') {
       // a thrust: draw the weapon back, then drive it level through the shoulder and torso
       arm += (this.move === 'lanceDrive' ? 0.28 : 0.35) * wind - 0.55 * strike - 0.08 * follow;

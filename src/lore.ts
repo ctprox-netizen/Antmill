@@ -96,8 +96,8 @@ export const LORE: Partial<Record<UnitKind, string>> = {
   ironOathguard: '검은 강철은 성채의 심장에서 벼려졌다.',
   ironHouseGuard: '성채가 함락된 날에도 그들은 성문 앞에 서 있었다.',
   // 은고개·잿빛 장원·흰매
-  alpineRetainer: '은빛 고개를 넘는 자는 반드시 그들의 미늘창을 지나야 한다.',
-  alpineHalberd: '눈 덮인 고개에서 단련된 팔은 쉽게 지치지 않는다.',
+  alpineRetainer: '은빛 고개를 넘는 자는 반드시 그들의 파비스 앞을 지나야 한다.',
+  alpineHalberd: '판자 하나, 쇠뇌 하나. 고개를 지키는 데는 그걸로 충분했다.',
   alpineGuard: '고개 위의 성문, 그 앞의 마지막 사람.',
   ashenRetainer: '잿더미가 된 장원에서도 그는 주인의 문장을 닦는다.',
   ashenKnight: '불타버린 영지를 되찾기 전까지 투구를 벗지 않겠노라 맹세했다.',
