@@ -257,7 +257,7 @@ for (const k of Object.keys(SPECS) as UnitKind[]) if (UNITS[k].ammo !== undefine
 /** 설정 · 타격 표시: whether a struck figure glows red for a moment. */
 
 // 장수: every hero is its own person, drawn on its kind's body with its own weapon, head and trappings
-type HeroHead = 'nasal' | 'pot' | 'furhood' | 'arena' | 'brim' | 'beret' | 'leathercap';
+type HeroHead = 'lionHelm' | 'nasal' | 'pot' | 'furhood' | 'arena' | 'brim' | 'beret' | 'leathercap';
 type HeroGear = 'keys' | 'fur' | 'backShield' | 'baton' | 'wraps' | 'handAxe' | 'shoulderCloth' | 'quiver' | 'leaf' | 'charm' | 'lantern'
   | 'epaulette' | 'pouch' | 'flask' | 'rosary' | 'wolf' | 'boneNecklace' | 'rope' | 'waterskin' | 'bracer' | 'paviseBack' | 'apron' | 'tools' | 'slashed' | 'chestBand' | 'woad' | 'armRings' | 'ruff' | 'pennant';
 interface HeroLook {
@@ -295,7 +295,7 @@ const HERO_SPECS: Record<HeroKey, Partial<Spec>> = {
   sorkhan: { body: '#7a6a4e', trim: '#4a3a26', helm: 'bare', cape: '#5a4a32', gold: false, lasso: true, look: { hair: '#2a2420', beard: '#2a2420', band: '#2f5a8a', blade: 'harpoon', gear: ['pouch'] } },
   nessa: { body: '#a8784a', trim: '#6a4a2c', helm: 'bare', weapon: 'javelins', throwKind: 'javelin', hipBlade: true, shield: undefined, cape: undefined, gold: false, look: { hair: '#1e1a16', beard: null, band: '#b8342c', scar: true, accent: '#b8342c', gear: ['fur', 'quiver', 'bracer'] } },
   magda: { body: '#7a6a52', trim: '#5a4632', helm: 'hood', weapon: 'javelins', throwKind: 'stone', shield: undefined, cape: '#b8862e', veil: '#8a7a66', size: 0.8, gold: false, look: { accent: '#9aa0a8', gear: ['pouch', 'rope', 'tools'] } },
-  leopold: { body: '#d8dde4', trim: '#a8322b', helm: 'great', metal: '#e4e8ee', plume: '#f4f0e8', cape: '#a8322b', lion: true, gold: true, horse: '#2a2420', barding: true, look: { accent: '#e0b040', gear: ['pennant', 'epaulette'] } },
+  leopold: { body: '#d8dde4', trim: '#a8322b', helm: 'great', metal: '#e4e8ee', plume: '#f4f0e8', cape: '#a8322b', lion: true, gold: true, horse: '#2a2420', barding: true, helmGold: undefined, look: { head: 'lionHelm', accent: '#e0b040', gear: ['pennant', 'epaulette'] } },
   thorfinn: { body: '#d0a07c', trim: '#3a3a40', helm: 'bare', cape: undefined, gold: false, metal: '#b8bcc4', look: { hair: '#e0b860', long: true, beard: '#e0b860', band: '#2f5a8a', scar: true, accent: '#2f6aa8', gear: ['wolf', 'woad', 'armRings', 'boneNecklace'] } },
   isabel: { body: '#1e2a4a', trim: '#141a2c', cape: undefined, gold: true, look: { head: 'beret', hatColor: '#141a2c', feather: '#e0b040', hair: '#2a1810', long: true, beard: null, accent: '#b8202a', gear: ['ruff', 'chestBand', 'shoulderCloth'] } },
   matilda: { body: '#5a6a3a', trim: '#8a5a2c', helm: 'bare', cape: '#4a5a30', gold: false, look: { hair: '#8a4a24', long: true, beard: null, band: '#a8322b', bowColor: '#5a3a1e', gear: ['quiver', 'bracer', 'pouch'] } },
@@ -558,6 +558,26 @@ function build(s: Spec) {
   const ownHead = (): boolean => {
     if (!L) return false;
     switch (L.head) {
+      case 'lionHelm': { // 레오폴트: a silver tilting helm, a red-and-white wreath, a crouching gold lion on top, red mantling down the back
+        const sv = '#e4e8ee';
+        shape(head, new THREE.CylinderGeometry(0.2, 0.235, 0.36, 10), sv);
+        shape(head, new THREE.CylinderGeometry(0.2, 0.2, 0.03, 10), sv, 0, 0.18);
+        const snout = shape(head, new THREE.BoxGeometry(0.2, 0.14, 0.1), sv, 0, -0.06, 0.2); snout.rotation.x = -0.35; // the frog-mouth front
+        shape(head, new THREE.BoxGeometry(0.22, 0.03, 0.06), DARK, 0, 0.06, 0.215); // the eye slit
+        for (const x of [-0.06, -0.02, 0.02, 0.06]) shape(head, new THREE.BoxGeometry(0.012, 0.012, 0.02), DARK, x, -0.06, 0.255);
+        shape(head, new THREE.BoxGeometry(0.03, 0.34, 0.02), GOLD, 0, 0, 0.225); // a gold rib down the face
+        for (const [a, c] of [[0, '#a8322b'], [Math.PI / 3, '#f4f0e8'], [Math.PI * 2 / 3, '#a8322b']] as const) { const t = shape(head, new THREE.TorusGeometry(0.17, 0.035, 4, 10).rotateX(Math.PI / 2), c, 0, 0.21); t.rotation.y = a; }
+        const mant = shape(head, new THREE.BoxGeometry(0.36, 0.42, 0.04), '#a8322b', 0, -0.05, -0.23); mant.rotation.x = 0.28; // mantling
+        shape(head, new THREE.BoxGeometry(0.37, 0.04, 0.045), GOLD, 0, -0.25, -0.29).rotation.x = 0.28;
+        // the lion: body, mane, head, raised tail, drawn large so it reads from afar
+        const lion = new THREE.Group(); lion.position.y = 0.24; lion.scale.setScalar(1.45); head.add(lion);
+        shape(lion, new THREE.BoxGeometry(0.1, 0.09, 0.22), GOLD, 0, 0.05, -0.02);
+        shape(lion, new THREE.SphereGeometry(0.075, 6, 5), '#d89a20', 0, 0.11, 0.1);
+        shape(lion, new THREE.BoxGeometry(0.07, 0.07, 0.08), GOLD, 0, 0.12, 0.16);
+        const tail = shape(lion, new THREE.BoxGeometry(0.025, 0.15, 0.025), GOLD, 0, 0.12, -0.13); tail.rotation.x = -0.5;
+        for (const z of [-0.09, 0.07]) for (const x of [-0.035, 0.035]) shape(lion, new THREE.BoxGeometry(0.025, 0.06, 0.025), GOLD, x, 0, z);
+        return true;
+      }
       case 'nasal': // a cone helm with a nose guard
         face();
         shape(head, new THREE.ConeGeometry(0.235, 0.32, 8), metal, 0, 0.13);
