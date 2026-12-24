@@ -9263,3 +9263,7 @@ body.show-info-on #village .hire-board .hire-cell:not(.empty):not(.sold) .hire-t
 #end .why.bad { background: #4a2a12; border: 1px solid #d08a3c; box-shadow: 0 2px 4px #0004; }
 #end .why.bad b { background: #6e3a10; color: #ffd9b0; }
 @media (max-height: 500px) { #end .why { font-size: 12px; padding: 5px 9px; margin: 6px auto 2px; } #end .why b { font-size: 10.5px; } }
+#settings .reset-setting { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; margin-bottom: 10px; }
+#settings .reset-setting small { color: #d9c49a; font-size: 13px; }
+#settings #reset-data { padding: 7px 18px; font-weight: 800; color: #fff0e0; background: linear-gradient(#9a3a26, #6e2216); border: 1px solid #e08a5a; border-radius: 6px; }
+[data-ui="wood"] #settings #reset-data { background: none; border: 0; border-radius: 0; border-image: url('/assets/ui/s-btn.webp') 26 40 fill / 13px 20px stretch; color: #ffb89a; }
