@@ -9201,3 +9201,4 @@ body.show-info-on #village .hire-board .hire-cell:not(.empty):not(.sold) .hire-t
 }
 #village.elite-spoils #village-hire.spoils-layout .spoils-cards .relic.doc-framed p.doc-now { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
 #village.elite-spoils #village-hire.spoils-layout .spoils-cards .relic.doc-framed p.doc-whole { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden; }
+#village.elite-spoils #village-hire.spoils-layout .spoils-cards .relic.doc-framed p.doc-whole { -webkit-line-clamp: 2; }

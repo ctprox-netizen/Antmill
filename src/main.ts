@@ -2857,10 +2857,10 @@ function doctrineCard(d: DoctrineId, kinds: UnitKind[], extra: { held?: boolean 
     el('span', { className: 'doc-count' }, `${D.who} ${n}명`, el('i', {}, tier ? ` · ${tier}단계` : ' · 아직 0단계')),
     el('ol', { className: 'doc-steps' }, ...D.steps.map(([line], i) => el('li', { className: i < tier ? 'on' : '' }, el('em', {}, `${stepsAt(d)[i]}명`), line))));
 }
-/** A doctrine's picture: its people's crest, or the painted thing of its trade. */
+/** A doctrine's picture: its people's crest, or its trade's banner (public/assets/doctrines). */
 const DOCTRINE_ART: Record<DoctrineId, string> = {
-  shieldWall: RELIC_ART.clanShield, spearForest: RELIC_ART.spearhead, arrowRain: RELIC_ART.arrows, boltLine: RELIC_ART.crank,
-  javelinStorm: RELIC_ART.javQuiver, cavalryCharge: RELIC_ART.horseshoe,
+  ...Object.fromEntries((['shieldWall', 'spearForest', 'arrowRain', 'boltLine', 'javelinStorm', 'cavalryCharge'] as DoctrineId[]).map((d) =>
+    [d, `<svg viewBox="0 0 64 64"><image href="${import.meta.env.BASE_URL}assets/doctrines/${d}.webp" width="64" height="64"/></svg>`])),
   ...Object.fromEntries((['coastLine', 'mountainBlood', 'forestShade', 'marshGrip', 'sandWind'] as DoctrineId[]).map((d) =>
     [d, `<svg viewBox="0 0 64 64"><image href="${import.meta.env.BASE_URL}assets/crests/${DOCTRINES[d].origin}.png" x="4" y="4" width="56" height="56"/></svg>`])),
 } as Record<DoctrineId, string>;

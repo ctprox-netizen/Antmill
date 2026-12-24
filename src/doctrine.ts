@@ -42,48 +42,48 @@ export const DOCTRINES: Record<DoctrineId, Doctrine> = {
   spearForest: { name: '창숲', group: 'role', who: '돌격 저지 병사', counts: (k) => hasSkill(k, 'antiCharge'), steps: [
     ['창병 공격력 +20%', { dmg: 0.2 }],
     ['창병 공격력 +35%, 기병에게 +50%, 돌격을 막으면 1초 더 기절', { dmg: 0.35, vsMounted: 0.5, braceStun: 1 }],
-    ['찌르기가 뒤의 적까지 꿰뚫음(50%), 공격 +30%, 공격 간격 −10%', { dmg: 0.3, vsMounted: 0.6, braceStun: 1.5, cd: -0.1, spearPierce: 0.5 }],
+    ['찌르기가 뒤의 적까지 관통, 공격 +30%', { dmg: 0.3, vsMounted: 0.6, braceStun: 1.5, cd: -0.1, spearPierce: 0.5 }],
   ] },
   arrowRain: { name: '화살비', group: 'role', who: '활 병사', counts: bow, steps: [
     ['공격 간격 −15%', { cd: -0.15 }],
     ['공격 간격 −20%, 사거리 +1.5, 피해 +20%', { cd: -0.2, range: 1.5, rangedDmg: 0.2 }],
-    ['쏠 때마다 40% 확률로 한 발 더, 피해 +30%', { cd: -0.25, range: 2, rangedDmg: 0.3, extraShot: 0.4 }],
+    ['40% 확률로 한 발 더, 피해 +30%', { cd: -0.25, range: 2, rangedDmg: 0.3, extraShot: 0.4 }],
   ] },
   boltLine: { name: '쇠뇌 진지', group: 'role', who: '쇠뇌 병사', counts: (k) => hasSkill(k, 'xbow'), steps: [
     ['장전 −20%', { cd: -0.2 }],
     ['장전 −20%, 피해 +25%, 사거리 +1', { cd: -0.2, rangedDmg: 0.25, range: 1 }],
-    ['볼트가 뒤의 적까지 꿰뚫음(50%), 피해 +25%', { cd: -0.2, rangedDmg: 0.25, range: 1.5, boltPierce: 2, boltCut: 0.5 }],
+    ['볼트가 뒤의 적까지 관통, 피해 +25%', { cd: -0.2, rangedDmg: 0.25, range: 1.5, boltPierce: 2, boltCut: 0.5 }],
   ] },
   javelinStorm: { name: '투창 세례', group: 'role', who: '투척 병사', counts: (k) => hasSkill(k, 'throw'), steps: [
     ['던질 무기 +1, 투척 피해 +15%', { ammo: 1, rangedDmg: 0.15 }],
     ['던질 무기 +2, 투척 피해 +35%', { ammo: 2, rangedDmg: 0.35 }],
-    ['던질 무기 +3, 투척 피해 +50%, 맞은 적 1초 기절', { ammo: 3, rangedDmg: 0.5, hitStun: 1 }],
+    ['투척 +3, 피해 +50%, 맞은 적 1초 기절', { ammo: 3, rangedDmg: 0.5, hitStun: 1 }],
   ] },
   cavalryCharge: { name: '기병 돌격', group: 'role', who: '기마 병사', counts: (k) => hasSkill(k, 'mounted'), steps: [
     ['돌격 피해 +40%, 이동 +10%', { chargeDmg: 0.4, speed: 0.1 }],
     ['돌격 피해 +80%, 돌격에 맞은 적 주변 1초 기절', { chargeDmg: 0.8, speed: 0.15, chargeStun: 1 }],
-    ['돌격 피해 +90%, 도움닫기 두 배 빨라 연달아 돌격, 체력 +15%', { chargeDmg: 0.9, speed: 0.2, chargeStun: 1.2, runMul: 2, hp: 0.15 }],
+    ['돌격 피해 +90%, 연달아 재돌격, 체력 +15%', { chargeDmg: 0.9, speed: 0.2, chargeStun: 1.2, runMul: 2, hp: 0.15 }],
   ] },
   // ---- 부족 ----
   coastLine: { name: '해안 연대', group: 'people', origin: 'coast', at: DOCTRINE.peopleAt, who: '해안 도시 병사', counts: of('coast'), steps: [
     ['방어 +2', { def: 2 }],
     ['방어 +4, 사수 피해 +20%', { def: 4, rangedDmg: 0.2 }],
-    ['진형을 짜고 있는 동안 받는 피해 −30%', { def: 5, rangedDmg: 0.3, formTaken: -0.3 }],
+    ['진형을 짠 동안 받는 피해 −30%', { def: 5, rangedDmg: 0.3, formTaken: -0.3 }],
   ] },
   mountainBlood: { name: '산의 피', group: 'people', origin: 'mountain', at: DOCTRINE.peopleAt, who: '산악 부족 병사', counts: of('mountain'), steps: [
     ['체력 +20%', { hp: 0.2 }],
     ['체력 +35%, 받는 피해 −10%, 체력 절반 이하에서 공격 +50%', { hp: 0.35, taken: -0.1, lowHpDmg: 0.5 }],
-    ['전투마다 한 번, 쓰러질 피해를 받으면 체력 40%로 버팀, 공격 +15%', { hp: 0.3, taken: -0.1, dmg: 0.1, lowHpDmg: 0.5, hold: 0.4 }],
+    ['전투마다 한 번 쓰러지지 않고 체력 40%로 버팀', { hp: 0.3, taken: -0.1, dmg: 0.1, lowHpDmg: 0.5, hold: 0.4 }],
   ] },
   forestShade: { name: '숲의 그림자', group: 'people', origin: 'forest', at: DOCTRINE.peopleAt, who: '숲 민족 병사', counts: of('forest'), steps: [
     ['이동 +12%, 회피 +8', { speed: 0.12, eva: 8 }],
     ['이동 +18%, 회피 +15, 공격 +15%', { speed: 0.18, eva: 15, dmg: 0.15 }],
-    ['적을 쓰러뜨리면 4초간 공격 간격 −30%, 이동 +30%', { speed: 0.2, eva: 15, dmg: 0.2, killRush: { t: 4, cd: 0.7, speed: 1.3 } }],
+    ['적을 쓰러뜨리면 4초간 공격·이동 가속', { speed: 0.2, eva: 15, dmg: 0.2, killRush: { t: 4, cd: 0.7, speed: 1.3 } }],
   ] },
   marshGrip: { name: '늪의 끈기', group: 'people', origin: 'wetland', at: DOCTRINE.peopleAt, who: '습지 주민 병사', counts: of('wetland'), steps: [
     ['진흙·물에서 느려지지 않음, 방어 관통 +20%', { mudFree: true, pierce: 0.2 }],
     ['방어 관통 +40%, 공격 +15%', { mudFree: true, pierce: 0.4, dmg: 0.15 }],
-    ['맞은 적 2초 둔화, 둔화된 적에게 피해 +50%', { mudFree: true, pierce: 0.6, dmg: 0.25, slowHit: 2, slowedDmg: 0.5 }],
+    ['맞은 적 둔화, 둔화된 적에게 피해 +50%', { mudFree: true, pierce: 0.6, dmg: 0.25, slowHit: 2, slowedDmg: 0.5 }],
   ] },
   sandWind: { name: '모래바람', group: 'people', origin: 'nomad', at: DOCTRINE.peopleAt, who: '사막 유목민 병사', counts: of('nomad'), steps: [
     ['사거리 +0.5, 이동 +8%', { range: 0.5, speed: 0.08 }],

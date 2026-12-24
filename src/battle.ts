@@ -4460,6 +4460,7 @@ function bossOwn(b: Battle, u: Unit, dt: number): boolean {
 /** 횡대 돌격: a rider dresses its place in the line, waits for the word, and rides its lane. */
 function laneRide(b: Battle, u: Unit, dt: number): boolean {
   const L = u.lane!, P = BOSS_OWN.lionCommander;
+  if (L.by !== u.id) { const lead = byId(b, L.by); if (!lead || !alive(lead)) { u.lane = undefined; return false; } } // the commander down: no word to ride, the line breaks up
   if (b.t < L.go) {
     const at = { x: L.sx, z: L.sz };
     if (d2(u, at) > 0.3) moveTo(b, u, at, dt * 1.4); else u.facing = L.dir;
