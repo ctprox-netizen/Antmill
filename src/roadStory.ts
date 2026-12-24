@@ -335,7 +335,7 @@ const MORE_STORIES: Partial<Record<EventId | 'camp', Story>> = {
   whiteDeserters: { start: 'road', scenes: {
     road: { line: '빼앗긴 성에서 탈출한 종사들', text: '은고개 가문의 종사들이 먹을 것과 일자리를 구한다. 성을 되찾을 사람을 기다린다고도 한다.', choices: [
       { ic: 'recruit', title: '한 명을 영입한다', gold: hirePrice('whiteDeserters'), chips: (a) => [{ t: `금 -${eventHirePrice(a, 'whiteDeserters')}`, c: 'r' }, { t: '은고개 종사 1명', c: 'g' }],
-        win: end((a) => { pay(a, eventHirePrice(a, 'whiteDeserters')); hire(a, 'alpineRetainer'); return '미늘창을 멘 종사가 따라나섰다.'; }) },
+        win: end((a) => { pay(a, eventHirePrice(a, 'whiteDeserters')); hire(a, 'alpineRetainer'); return '큰 방패를 멘 쇠뇌 종사가 따라나섰다.'; }) },
       { ic: 'food', title: '식량을 나눈다', chips: () => [xpChip(15), { t: '뒷날 하나가 따라올지도', c: 'n' }], win: end((a) => { xpAll(a, 15); flag(a, 'fedDeserters'); later(); return '종사들이 빵을 나누며 우리 깃발을 오래 바라보았다.'; }) },
       { ic: 'escort', title: '성을 되찾아 준다', chips: fightChips('castle'), win: fight('castle', '종사들과 함께 빼앗긴 성으로 진군한다.') },
     ] },

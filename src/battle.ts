@@ -3,7 +3,7 @@
 import { hasSkill } from './skills.ts';
 import { DOCTRINES, doctrineTier, mergeFx, type DoctrineFx, type DoctrineId } from './doctrine.ts';
 import { newTally, hitKind, type Tally } from './battleWhy.ts';
-import { ASC, asc, type WoundId, CROSSBOW_SHOTS, CLASH, MACE_KINDS, inlandRealm, FOE_TREES, TACTICS, foeGrowth, growthStep, pressAt, JARL, BOSS_KITS, BOSS_OWN, bossKit, FOE_KIT, FLANK, PATH, fieldMix, RAID, REALMS, MASS, BATTLE, COUNTERS, CAMPAIGN, CAPTAIN, ELITES, FIELDS, FOES, FORM, GENERAL, GOAL, HUTS, MODE, MODES,  PRISONER, CONTRACT, type BattleMode, type Formation, type GoalKind, MASTERY, MELEE, PERKS, ROUTE, UNITS, WAVES, DIRECT_FIRE, foeTier, foeTiers, foeTierOf, stageMight, treeTier, foeLine, foeAt, foePower, wavesFor, type EliteKind, type Field, type Perk, type Realm, type RelicId, type UnitKind, type UnitStats, RELIC_DROP, PROMOTIONS, type TraitMods } from './data.ts';
+import { PAVISE, ASC, asc, type WoundId, CROSSBOW_SHOTS, CLASH, MACE_KINDS, inlandRealm, FOE_TREES, TACTICS, foeGrowth, growthStep, pressAt, JARL, BOSS_KITS, BOSS_OWN, bossKit, FOE_KIT, FLANK, PATH, fieldMix, RAID, REALMS, MASS, BATTLE, COUNTERS, CAMPAIGN, CAPTAIN, ELITES, FIELDS, FOES, FORM, GENERAL, GOAL, HUTS, MODE, MODES,  PRISONER, CONTRACT, type BattleMode, type Formation, type GoalKind, MASTERY, MELEE, PERKS, ROUTE, UNITS, WAVES, DIRECT_FIRE, foeTier, foeTiers, foeTierOf, stageMight, treeTier, foeLine, foeAt, foePower, wavesFor, type EliteKind, type Field, type Perk, type Realm, type RelicId, type UnitKind, type UnitStats, RELIC_DROP, PROMOTIONS, type TraitMods } from './data.ts';
 import { soldierMods } from './traits.ts';
 import { COMMAND, DOCTRINE_LABEL, assignCommandRoles, chooseDoctrine, threatProfile, type CommandRole, type Doctrine, type Threat } from './enemyDoctrine.ts';
 import { DIRS, TILE, dist, fromWorld, key, neighbours, rng, toWorld } from './hex.ts';
@@ -140,6 +140,7 @@ export interface Unit {
   slowUntil?: number; // 파고드는 베기: walks at half pace till then
   parryUntil?: number; // 응수: every blow at it turned aside till then
   rushUntil?: number;
+  planted?: boolean; plantedAt?: number; stowUntil?: number; // 파비스: board down (since when), or being slung back till then
   leap?: { fx: number; fz: number; tx: number; tz: number; t0: number; dur: number; prey: number }; // 피의 도약 in the air: from, to, when, how long (the view lifts it on an arc)
   lanceDash?: { dx: number; dz: number; left: number; hit: number[]; n: number }; // 창끝 돌파 under way: the heading, the road left, who the lance has struck // 기사의 돌격: riding on quicker till then
   rootUntil?: number; // 덫 사슬: cannot walk till then (still fights)
@@ -2345,7 +2346,8 @@ function act(b: Battle, u: Unit, dt: number) {
   if ((u.slowUntil ?? 0) > b.t) breakCharge(u); // slowed by a foe: no charge
   if (u.stun > 0) { u.lanceDash = undefined; if (u.leap) leapStep(b, u); if(u.commandMove)u.commandMove.at=undefined; breakCharge(u); if (u.wheelPhase) endEnemyWheel(b,u,true); u.stun -= dt; if (u.gen) { u.gen.windUntil = 0; u.gen.act = undefined; } u.lane = undefined; return; } // a stunned general drops its swing
   if (u.leap) { leapStep(b, u); return; } // 피의 도약: in the air, nothing else
-  if (u.lanceDash) { lanceRide(b, u, dt); return; } // 창끝 돌파: no order, no other thought, till the ride ends
+  if (u.lanceDash) { lanceRide(b, u, dt); return; }
+  if (UNITS[u.kind].pavise && !u.planted && (u.stowUntil ?? 0) <= b.t && !u.flee && stillFor(b, u, PAVISE.after)) { u.planted = true; u.plantedAt = b.t; } // 파비스 세우기: a moment standing, and the board goes down // 창끝 돌파: no order, no other thought, till the ride ends
   if (u.perks && !(u.side === 'ally' && u.march && !u.amove)) autos(b, u);
   if (u.hk && !(u.side === 'ally' && u.march && !u.amove)) heroSkill(b, u);
   u.cd -= dt;
@@ -3451,6 +3453,11 @@ function ridingShot(b: Battle, u: Unit) {
 }
 
 function moveTo(b: Battle, u: Unit, to: { x: number; z: number }, dt: number) {
+  if (UNITS[u.kind].pavise) { // 파비스: a planted board is pulled up and slung on the back before a step is taken
+    const far = Math.hypot(to.x - u.x, to.z - u.z) > 0.35;
+    if (u.planted) { if (!far) return; u.planted = false; u.stowUntil = b.t + PAVISE.stow; }
+    if ((u.stowUntil ?? 0) > b.t) return;
+  }
   // Only voluntary enemy walking is paused; stagger, knockback and allied orders still work.
   if (u.side === 'enemy' && !u.flee && (u.meleeRecoveryUntil ?? 0) > b.t) return;
   // Safety net: trees, cliff margins and crowds can wedge a unit; if it got nowhere, let it slip through for a moment.
@@ -3808,7 +3815,7 @@ export function hitChance(b: Battle, u: Unit, o: Unit, shoot: boolean) {
 /** 방어력 of a unit: the dead in armour grow thicker with their tier; a general that threw its shield away has none. */
 export function defOf(o: Unit) {
   if (o.gen?.raged) return 0;
-  return (UNITS[o.kind].def ?? 0) + (o.gearDef ?? 0) + (o.star ? MASTERY.def : 0) + (o.hDef ?? 0) + (o.hb?.def ?? 0);
+  return (UNITS[o.kind].def ?? 0) + (o.planted ? PAVISE.def : 0) + (o.gearDef ?? 0) + (o.star ? MASTERY.def : 0) + (o.hDef ?? 0) + (o.hb?.def ?? 0);
 }
 
 const DRAW_BOW_KINDS = new Set<UnitKind>(['hunter','longbow','marksman','swordbow','horseArcher','heroBow','archerSkel','bowSkel','wraithArcher','nomadBow','nomadComposite','nomadEliteBow','nomadHorseBow']);
@@ -4817,6 +4824,11 @@ export function hurt(b: Battle, o: Unit, dmg: number, by: Unit, ranged: boolean,
   if (by.docFx && o.side === 'enemy') { // 교리: what it sharpens
     if (ot.mounted && by.docFx.vsMounted) dmg *= 1 + by.docFx.vsMounted;
     if (by.docFx.slowedDmg && (o.slowUntil ?? 0) > b.t) dmg *= 1 + by.docFx.slowedDmg;
+  }
+  if (ranged && o.planted) dmg *= 1 - PAVISE.arrowCut; // 파비스: behind the planted board
+  if (ranged) { // 파비스 근위대: a friend in the lee of its planted board, the shooter on the far side
+    const lee = b.units.find((g) => g !== o && g.planted && g.side === o.side && alive(g) && UNITS[g.kind].cover && d2(g, o) <= 1.8 && d2(by, g) < d2(by, o));
+    if (lee) dmg *= 1 - (UNITS[lee.kind].cover ?? 0);
   }
   if (ranged && o.side === 'ally' && rel(b, 'helm')) dmg *= 0.92;
   if (o.side === 'ally' && rel(b, 'marshalBaton') && stillFor(b, o, 0.6)) dmg *= 0.75; // 원수의 지휘봉: holding still

@@ -33,6 +33,7 @@ interface Spec { billhook?: boolean; crownMark?: boolean; horseMelee?: 'sword' |
   throwKind?: 'javelin' | 'stone' | 'axe';
   xbow?: 'heavy' | 'repeat'; // 중석궁: a long heavy bow and a crank / 연노: the bolt box on top
   rapier?: boolean; // 결투검: a long thin blade with a cup guard, and a parrying dagger in the off hand
+  plant?: boolean; // 은고개: the pavise comes off the back and is planted in front when standing
   pavise?: boolean; // 방패 석궁병: the great shield slung on the back, where it shows from every side
   backSword?: boolean; // 흑철 성채 가문: a two-handed sword across the back
   look?: HeroLook; // 장수: its own head, weapon and trappings
@@ -213,9 +214,9 @@ const SPECS: Record<UnitKind, Spec> = {
   whiteBanner: { body:'#ad433a',trim:'#704036',helm:'sallet',weapon:'banner',cape:'#a33f37',size:.81,whiteCross:true,gold:true },
   whiteGreatsword: { body:'#7e8a8e',trim:'#73362d',helm:'great',weapon:'greatsword',cape:'#a54035',size:.95,whiteCross:true,plate:true,plume:'#eee6d5' },
   whiteCaptain: { body:'#b1b4aa',trim:'#a68d52',helm:'sallet',weapon:'halberd',cape:'#aa3e34',size:1.05,whiteCross:true,plate:true,gold:true,plume:'#eee6d5',metal:'#c0c5bd' },
-  alpineRetainer: { body:'#547777',trim:'#314d50',helm:'kettle',weapon:'halberd',cape:'#214d52',size:.80,house:'#dfe4db' },
-  alpineHalberd: { body:'#678584',trim:'#2f5558',helm:'kettle',weapon:'halberd',cape:'#214d52',size:.89,house:'#dfe4db',slashed:'#dfe4db',plume:'#214d52',gold:true },
-  alpineGuard: { body:'#e6e8e0',trim:'#23484d',helm:'kettle',weapon:'halberd',cape:'#c43a32',size:.96,house:'#dfe4db',slashed:'#c43a32',metal:'#d8dce2',plume:'#c43a32' },
+  alpineRetainer: { plant:true,body:'#547777',trim:'#dfe4db',helm:'kettle',weapon:'crossbow',shield:'tower',pavise:true,cape:'#214d52',size:.80,house:'#dfe4db' },
+  alpineHalberd: { plant:true,body:'#678584',trim:'#dfe4db',helm:'kettle',weapon:'crossbow',shield:'tower',pavise:true,cape:'#214d52',size:.89,house:'#dfe4db',slashed:'#dfe4db',plume:'#214d52',gold:true },
+  alpineGuard: { plant:true,body:'#e6e8e0',trim:'#23484d',helm:'kettle',weapon:'crossbow',shield:'tower',pavise:true,xbow:'heavy',cape:'#c43a32',size:.96,house:'#dfe4db',slashed:'#c43a32',metal:'#d8dce2',plume:'#c43a32',gold:true },
   lionPeasant: { body:'#8a7a5e',trim:'#5c4c36',helm:'cap',weapon:'staff',size:.68 },
   lionMilitia: { body:'#9a5a3e',trim:'#a8322b',helm:'kettle',weapon:'spear',shield:'kite',size:.73,lion:true },
   lionSword: { body:'#a8322b',trim:'#a8322b',helm:'kettle',weapon:'sword',shield:'kite',size:.78,lion:true },
@@ -529,6 +530,7 @@ function build(s: Spec) {
   }
   const swapXbow = s.backSword || s.weapon === 'swordbow' || s.throwKind || s.horseMelee ? new THREE.Group() : null, swapSword = swapXbow ? new THREE.Group() : null;
   const crossbowPart = s.weapon === 'crossbow' && !swapXbow ? new THREE.Group() : null;
+  let pavisePart: THREE.Group | null = null; // 은고개: the board on its own, to be taken off the back and planted
   const metal = s.metal ?? (s.gold ? GOLD : STEEL), helm = s.helmGold ? GOLD : s.helmMetal ?? s.metal ?? STEEL, trimGold = s.gold && !s.helmGold && !s.metal, blade = s.metal ? '#8a8e96' : STEEL;
   shape(body, new THREE.CapsuleGeometry(0.28, 0.42, 3, 8), s.body, 0, 0.5);
   shape(body, new THREE.CylinderGeometry(0.29, 0.3, 0.07, 8), s.gold ? GOLD : s.trim, 0, 0.42);
@@ -1118,7 +1120,7 @@ function build(s: Spec) {
     handL.rotation.y = -0.35;
   } else if (s.shield && s.pavise) { // 방패 석궁병: the pavise rides on the back, taller than its bearer's shoulders, painted with a band
     // slung flat on the back, close against it (no cloak under it), held by two straps over the shoulders
-    const back = new THREE.Group(); back.position.set(0, 0.66, -0.37); back.rotation.x = -0.06; body.add(back);
+    const back = new THREE.Group(); if (s.plant) pavisePart = back; else { back.position.set(0, 0.66, -0.37); back.rotation.x = -0.06; body.add(back); }
     shape(back, new THREE.BoxGeometry(0.56, 1.05, 0.09), s.trim, 0, 0, 0);
     shape(back, new THREE.BoxGeometry(0.16, 1.05, 0.095), s.cape ?? s.body, 0, 0, -0.002); // its painted band
     shape(back, new THREE.BoxGeometry(0.58, 0.06, 0.11), s.gold ? GOLD : STEEL, 0, 0.51, 0); // the iron rim along the top
@@ -1285,7 +1287,7 @@ function build(s: Spec) {
   }
   const headY = head.position.y;
   head.position.y = 0;
-  return { body: bake(body), head: bake(head), headY, feet, gripWeapon: gripWeapon ? bake(gripWeapon) : null, gripUpper: gripUpper ? bake(gripUpper) : null, gripFore: gripFore ? bake(gripFore) : null, throwPart: throwPart ? bake(throwPart) : null, lancePart: lancePart ? bake(lancePart) : null, bowPart: bowPart ? bake(bowPart) : null, crossbowPart: crossbowPart ? bake(crossbowPart) : null, armR: bake(armR), armL: bake(armL), cape, swapXbow: swapXbow ? bake(swapXbow) : null, swapSword: swapSword ? bake(swapSword) : null };
+  return { body: bake(body), head: bake(head), headY, feet, gripWeapon: gripWeapon ? bake(gripWeapon) : null, gripUpper: gripUpper ? bake(gripUpper) : null, gripFore: gripFore ? bake(gripFore) : null, throwPart: throwPart ? bake(throwPart) : null, lancePart: lancePart ? bake(lancePart) : null, bowPart: bowPart ? bake(bowPart) : null, crossbowPart: crossbowPart ? bake(crossbowPart) : null, pavisePart: pavisePart ? bake(pavisePart) : null, armR: bake(armR), armL: bake(armL), cape, swapXbow: swapXbow ? bake(swapXbow) : null, swapSword: swapSword ? bake(swapSword) : null };
 }
 
 /** How a horse is shaped. Legs tuck into the body; the seat and hips follow from these. */
@@ -1658,6 +1660,7 @@ export class Figure {
         this.twoHanded = true; this.weaponAt.set(.30,.50,.40); // carried out in front: the butt just clear of the belly
         this.weapon.position.copy(this.weaponAt); attach(b.crossbowPart,this.weapon);this.body.add(this.weapon);
       }
+      if (b.pavisePart) { this.pavise = new THREE.Group(); this.pavise.name = 'pavise'; attach(b.pavisePart, this.pavise); this.root.add(this.pavise); }
       if (b.throwPart) {
         const weapon = new THREE.Group(); weapon.name = 'held-javelin';
         weapon.position.set(0, -.12, .2); attach(b.throwPart, weapon);
@@ -1830,6 +1833,37 @@ export class Figure {
   }
   /** 창끝 돌파: while set, the rider stays couched behind his levelled lance; let go, he sits up again. */
   couch = false;
+  /** 은고개 파비스: set by the view, true while the board stands planted; the figure plays taking it off the back and slinging it again. */
+  planted = false;
+  private pavise: THREE.Group | null = null;
+  private paviseK = 0; // 0 on the back, 1 planted in front
+  private static readonly PAVISE_BACK = new THREE.Vector3(0, 0.66, -0.37);
+  /** The board from the back, up over the head, and down into the ground in front (and back again); the arms carry it. */
+  private posePavise(dt: number, size: number) {
+    const p = this.pavise!, { body, armR, armL } = this;
+    const want = this.planted ? 1 : 0;
+    this.paviseK = want > this.paviseK ? Math.min(1, this.paviseK + dt / 0.5) : Math.max(0, this.paviseK - dt / 0.6);
+    const k = this.paviseK, e = ease(k);
+    body.updateMatrix();
+    const back = Figure.PAVISE_BACK.clone().applyMatrix4(body.matrix);
+    // planted: low enough that the crossbow lies on its top rim, leaned a little back toward its bearer
+    const tilt = 0.18, h = 1.05 * size, ground = new THREE.Vector3(0, 0.5 * h * Math.cos(tilt) - 0.27 * h, 0.78 * size + 0.5 * h * Math.sin(tilt));
+    p.position.lerpVectors(back, ground, e);
+    p.position.y += Math.sin(Math.PI * e) * 0.75 * size; // carried up over the head
+    p.position.z -= Math.sin(Math.PI * e) * 0.15 * size;
+    p.rotation.set((-0.06 + body.rotation.x) * (1 - e) + (Math.PI - tilt) * e, body.rotation.y * (1 - e), body.rotation.z * (1 - e));
+    p.scale.setScalar(size);
+    if (k > 0 && k < 1) { // both hands on its edges the whole way: up behind the head, over, and pressed down; the crossbow hangs at the hip meanwhile
+      body.rotation.x += 0.22 * Math.sin(Math.PI * e) * e; // leans into the drive at the end
+      body.updateMatrix();
+      if (this.weapon) { this.weapon.position.set(0.3, 0.32, 0.12); this.weapon.rotation.set(1.25, 0, 0.2); }
+      p.updateMatrix();
+      const inv = body.matrix.clone().invert();
+      const hand = (x: number) => new THREE.Vector3(x, 0.05, 0).applyMatrix4(p.matrix).applyMatrix4(inv);
+      if (this.crossbowHands) this.solveGripArms(hand(0.3), hand(-0.3));
+      else { const reach = -2.9 * Math.sin(Math.PI * Math.min(1, e * 1.15)) - 0.9 * e; armR.rotation.x = armL.rotation.x = reach; }
+    }
+  }
   /** 응수: a wide beat that throws the blow aside, a half step back, then the riposte driven straight in. */
   parry() {
     if (this.fell >= 0) return;
@@ -2567,6 +2601,7 @@ export class Figure {
       head.rotation.z = THREE.MathUtils.clamp(head.rotation.z, -.16, .16);
     }
     body.scale.set(size * sxz, size * sy, size * sxz);
+    if (this.pavise) this.posePavise(dt, size);
   }
 
   /** Model-space bow grip, two string segments sharing the nock, and elbow-linked hands.
@@ -2625,6 +2660,11 @@ export class Figure {
     const on = (x: number, y: number, z: number) => new THREE.Vector3(x, y, z).applyQuaternion(w.quaternion).add(w.position);
     const natural = (arm: THREE.Group) => CANONICAL_HAND.clone().applyQuaternion(arm.quaternion).add(arm.position);
     const right = on(-.3, .0, .03).lerp(natural(this.armR), this.crossbowReload * .8), left = on(-.3, .0, .17);
+    this.solveGripArms(right, left);
+  }
+
+  /** Two elbow-linked segments per arm, from each shoulder to a hand point in body space. */
+  private solveGripArms(right: THREE.Vector3, left: THREE.Vector3) {
     this.armR.visible = this.armL.visible = false;
     for (const arm of this.gripArms) {
       arm.upper.visible = arm.fore.visible = true;
@@ -2875,7 +2915,7 @@ export class Figure {
       armR.rotation.x = armR.rotation.x * (1 - a) - 0.7 * a;
       armL.rotation.x = armL.rotation.x * (1 - a) - 0.7 * a;
       w.rotation.y = this.aimYaw * a;
-      w.position.y += 0.16 * a;
+      w.position.y += 0.16 * a + 0.1 * this.paviseK * this.paviseK; // 은고개: laid on the planted pavise's rim
       if (!this.crossbowHands) w.position.z += 0.30 * a; // a model's crossbow: shouldered, the stock out ahead of the chest, never through the body
       this.crossbowReload = 0;
       if (shooting) {
