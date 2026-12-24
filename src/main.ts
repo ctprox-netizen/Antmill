@@ -1638,7 +1638,7 @@ function stage(into: string, p: Pick | null, extra: Node[] = []) {
     row('방어력', shown('def', 0, '', false, one || !stars ? '' : ` · ★${now.def + MASTERY.def}`), 'shield'),
     row('명중률', `${st.acc ?? 95}%${st.trueAim ? ' (회피 무시)' : ''}`, 'eye'),
     row('회피', shown('eva', 0, '%'), 'dodge'),
-    ...(h ? [] : skillChips(kind)),
+    ...skillChips(kind),
     el('p', { className: 'note' }, st.note),
     ...(h ? heroSkills(h) : []),
     ...(into === 'setup-stage' && one && !captive && !practiceStage ? [el('div', { className: 'dismiss-row' }, el('button', { type: 'button', className: 'dismiss-soldier', onclick: () => {
@@ -1706,6 +1706,7 @@ function heroPage(d: HeroDef) {
       row('공격 간격', `${n(r.cooldown)}초`), row('초당 피해', n(r.dmg / r.cooldown)),
       row('사거리', st.ranged ? n(r.range) : '근접'), row('이동', n(r.speed)),
       row('방어력', String(r.def ?? 0)), row('회피', `${r.eva ?? 0}%`)),
+    ...skillChips(d.kind), // 방패, 돌격 저지, ...: a hero's kind has them as a soldier's does (and wears the gear and takes the relics they go by)
     el('p', { className: 'trait hero-bio' }, d.bio),
     ...heroTraits(d));
   openCodexDetail(d.kind, 0, card, heroLook(d.id), d.name);

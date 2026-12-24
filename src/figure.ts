@@ -31,6 +31,8 @@ interface Spec { billhook?: boolean; crownMark?: boolean; horseMelee?: 'sword' |
   poleaxe?: boolean; // 잿빛 장원: the halberd drawn as a knight's poleaxe (axe blade, hammer back, a short spike)
   slashed?: string; // 은고개: puffed, slashed sleeves and a striped doublet in this colour, in place of plate
   throwKind?: 'javelin' | 'stone' | 'axe';
+  xbow?: 'heavy' | 'repeat'; // 중석궁: a long heavy bow and a crank / 연노: the bolt box on top
+  pavise?: boolean; // 방패 석궁병: the great shield slung on the back, where it shows from every side
   backSword?: boolean; // 흑철 성채 가문: a two-handed sword across the back
   look?: HeroLook; // 장수: its own head, weapon and trappings
   helmMetal?: string; // the helmet's own metal (a people's iron); a gold one is kept for heroes and the four lords alone, others wear steel with gold trim
@@ -81,11 +83,11 @@ const SPECS: Record<UnitKind, Spec> = {
   guardsman: { body: '#8a9ab8', trim: '#4a5a7a', helm: 'great', weapon: 'sword', shield: 'tower', cape: '#eef0f8', gold: true, size: 0.86 },
   javelineer: { body: '#4a88a0', trim: '#2a5466', helm: 'kettle', weapon: 'javelins', shield: 'round', cape: '#e0a030', gold: true, size: 0.82 },
   crossbow: { body: '#4f8f9a', trim: '#2d5a62', helm: 'kettle', weapon: 'crossbow', cape: '#2fb8a8', size: 0.74 },
-  arbalest: { body: '#2f6f6a', trim: '#1b4542', helm: 'great', weapon: 'crossbow', cape: '#0f6b60', gold: true, size: 0.82 },
+  arbalest: { body: '#2f6f6a', trim: '#1b4542', helm: 'great', weapon: 'crossbow', cape: '#0f6b60', gold: true, size: 0.82, xbow: 'heavy' },
   lancer: { body: '#5a7ac0', trim: '#2c4577', helm: 'great', weapon: 'pike', shield: 'kite', cape: '#3d7be0', gold: true, size: 0.74, horse: '#6a4a30' },
   knight: { body: '#9aa4b8', trim: '#3a4a74', helm: 'crest', weapon: 'pike', shield: 'kite', cape: '#2a4ab0', gold: true, size: 0.8, horse: '#e8e4dc', barding: true },
-  repeater: { body: '#5f9fc0', trim: '#356a86', helm: 'kettle', weapon: 'crossbow', cape: '#86d8ff', gold: true, size: 0.8 },
-  paviseGuard: { body: '#376d78', trim: '#244650', helm: 'great', weapon: 'crossbow', shield: 'tower', cape: '#4d9ca8', gold: true, size: 0.84 },
+  repeater: { body: '#5f9fc0', trim: '#356a86', helm: 'kettle', weapon: 'crossbow', cape: '#86d8ff', gold: true, size: 0.8, xbow: 'repeat' },
+  paviseGuard: { body: '#376d78', trim: '#244650', helm: 'sallet', weapon: 'crossbow', shield: 'tower', cape: '#4d9ca8', gold: true, size: 0.84, pavise: true },
   // noble: deep navy and silver, a house that still keeps its colours
   // 회색 탑 가문: blue-grey and white, the grey tower on the shield; the helm grows with rank
   greyRetainer: { body: '#9aa2ac', trim: '#8a97a6', helm: 'sallet', weapon: 'sword', shield: 'kite', cape: '#8a97a6', size: 0.82, house: '#3a4048' },
@@ -963,7 +965,12 @@ function build(s: Spec) {
     if (L.blade === 'wings') shape(holder, new THREE.BoxGeometry(0.26, 0.035, 0.035), blade, 0, tip - 0.14);
     if (L.blade === 'harpoon') for (const x of [-1, 1]) { const b = shape(holder, new THREE.ConeGeometry(0.025, 0.12, 4), blade, x * 0.045, tip - 0.08); b.rotation.z = x * (Math.PI - 0.55); }
   }
-  if (L?.blade === 'heavy' && crossbowPart) { // 오도: a heavier stock and a crank behind
+  if (s.xbow === 'repeat' && crossbowPart) { // 연노: the bolt box standing on the stock, and the lever that works it
+    shape(crossbowPart, new THREE.BoxGeometry(0.09, 0.2, 0.2), '#5a3a1c', -0.3, 0.19, 0.24);
+    shape(crossbowPart, new THREE.BoxGeometry(0.1, 0.03, 0.21), s.gold ? GOLD : STEEL, -0.3, 0.29, 0.24);
+    const lever = shape(crossbowPart, new THREE.BoxGeometry(0.025, 0.025, 0.36), STEEL, -0.3, 0.2, 0.02); lever.rotation.x = -0.5;
+  }
+  if ((L?.blade === 'heavy' || s.xbow === 'heavy') && crossbowPart) { // 오도, 중석궁병: a heavier stock and a crank behind
     shape(crossbowPart, new THREE.BoxGeometry(0.1, 0.08, 0.62), WOOD, -0.3, 0.04, 0.2);
     shape(crossbowPart, new THREE.BoxGeometry(0.68, 0.05, 0.06), DARK, -0.3, 0.06, 0.44);
     const crank = shape(crossbowPart, new THREE.CylinderGeometry(0.035, 0.035, 0.16, 6), STEEL, -0.3, 0.04, -0.1); crank.rotation.z = Math.PI / 2;
@@ -1075,6 +1082,12 @@ function build(s: Spec) {
       shape(handL, new THREE.SphereGeometry(0.06, 6, 4), s.gold ? GOLD : '#7a6a4a', 0, 0.06, 0.15);
     }
     handL.rotation.y = -0.35;
+  } else if (s.shield && s.pavise) { // 방패 석궁병: the pavise rides on the back, taller than its bearer's shoulders, painted with a band
+    const back = new THREE.Group(); back.position.set(0, 0.7, -0.36); back.rotation.x = -0.32; body.add(back);
+    shape(back, new THREE.BoxGeometry(0.54, 1.15, 0.12), s.trim, 0, 0, 0);
+    shape(back, new THREE.BoxGeometry(0.16, 1.15, 0.125), s.cape ?? s.body, 0, 0, 0); // its painted band
+    shape(back, new THREE.BoxGeometry(0.56, 0.06, 0.14), s.gold ? GOLD : STEEL, 0, 0.56, 0); // the iron rim along the top
+    shape(back, new THREE.BoxGeometry(0.56, 0.06, 0.14), s.gold ? GOLD : STEEL, 0, -0.56, 0);
   } else if (s.shield) {
     const G = s.greatShield ? 1.3 : 1; // 거목 방패: the tower shield made half as big again
     const sh = s.shield === 'round' || s.shield === 'spiked' ? shape(handL, new THREE.CylinderGeometry(0.3, 0.3, 0.05, 10), s.trim, 0, 0, 0.1)
