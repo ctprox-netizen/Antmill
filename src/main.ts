@@ -792,6 +792,15 @@ const newer = (a: string, b: string) => {
   for (let i = 0; i < 3; i++) if ((x[i] || 0) !== (y[i] || 0)) return (x[i] || 0) > (y[i] || 0);
   return false;
 };
+/** Why an update failed, in words: the app's own side answers with a plain string (Tauri), the page's with an Error. */
+function updateWhy(error: unknown): string {
+  const msg = error instanceof Error ? error.message : typeof error === 'string' ? error : '';
+  if (!msg) return '알 수 없는 오류';
+  if (/denied|access|권한|os error 5\b/i.test(msg)) return `게임 파일을 바꿀 권한이 없습니다. 쓰기 가능한 폴더(바탕화면 등)로 옮긴 뒤 다시 시도하세요. (${msg})`;
+  if (/os error 32\b|being used|사용 중/i.test(msg)) return `다른 프로그램(백신 등)이 게임 파일을 쓰고 있습니다. 잠시 후 다시 시도하세요. (${msg})`;
+  if (/dns|connect|timed out|network|resolve/i.test(msg)) return `다운로드 중 연결이 끊겼습니다. 인터넷 연결을 확인하고 다시 시도하세요. (${msg})`;
+  return msg;
+}
 async function appUpdate(manual = false) {
   if (updateBusy) return;
   updateBusy = true;
@@ -821,7 +830,7 @@ async function appUpdate(manual = false) {
     await invoke('install_update', { url: setup.browser_download_url });
   } catch (error) {
     updateStatus.textContent = manual
-      ? `업데이트 실패: ${error instanceof Error ? error.message : '알 수 없는 오류'}`
+      ? `업데이트 실패: ${updateWhy(error)}`
       : '';
   } finally {
     updateBusy = false;
