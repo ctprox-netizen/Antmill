@@ -4642,7 +4642,7 @@ function startTest() {
   }
   const host: UnitKind[] = [], tiers: number[] = [], powers: (number | undefined)[] = [];
   for (const [kind, tier, n] of testSetup.foe) for (let i = 0; i < n; i++) { host.push(kind); tiers.push(FOE_KINDS.includes(kind) ? tier : 1); powers.push(FOE_KINDS.includes(kind) ? undefined : 1); }
-  Object.assign(battle, { waves: [host], tiers: [tiers], powers: [powers], captain: -1, nextWave: 1, hunt: !!testSetup.auto, huts: undefined });
+  Object.assign(battle, { waves: [host], tiers: [tiers], powers: [powers], captain: -1, nextWave: 1, hunt: !!testSetup.auto, huts: undefined, tactics: [] }); // 모의 전투: no 적 전술 (협공·난타·기습), just the two hosts
   view.show(battle);
   testing = true;
   show('hud'); devWinButton();
@@ -5689,6 +5689,7 @@ function setupTactics() {
 function tellTactics() {
   if (briefingBattle === battle) return;
   if (!testing && !tutorial && army?.route && !special()) { briefingBattle = battle; return; } // already told at the muster
+  if (testing) { briefingBattle = battle; $('enemy-tactics').hidden = true; return; } // 모의 전투: no 적 전술 briefing
   clearTimeout(briefingTimer);
   const encounter = battle, panel = $('enemy-tactics');
   panel.hidden = true;

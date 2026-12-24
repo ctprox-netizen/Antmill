@@ -1845,10 +1845,10 @@ export class Figure {
     const k = this.wallK;
     if (k <= 0) return;
     const e = ease(k), heave = this.wall ? Math.sin(Math.PI * clamp01(k / 0.55)) * (1 - clamp01((k - 0.55) / 0.2)) : 0; // up before it comes down
-    armL.position.z += 0.36 * e; armL.position.x += 0.2 * e; // out in front of the body, across it
-    armL.position.y += -0.24 * e + 0.3 * heave; // its foot in the earth
-    armL.rotation.x += 0.08 * e - 0.6 * heave; // upright, its top leant a little back
-    body.position.y -= 0.1 * e; body.rotation.x += 0.18 * e + 0.1 * heave; // crouched low behind it, leaning in
+    armL.position.z += 0.3 * e; armL.position.x += 0.18 * e; // out in front of the body, across it
+    armL.position.y += -0.05 * e + 0.3 * heave; // its foot just bitten into the earth, not sunk
+    armL.rotation.x += -0.22 * e - 0.6 * heave; // standing upright, not leant out over the foe
+    body.position.y -= 0.05 * e; body.rotation.x += 0.12 * e + 0.1 * heave; // crouched behind it, leaning in
   }
   private paviseK = 0; // 0 on the back, 1 planted in front
   private static readonly PAVISE_BACK = new THREE.Vector3(0, 0.66, -0.37);

@@ -1188,6 +1188,9 @@ function bandMarch(b: Battle, u: Unit, dt: number): boolean {
 /** 용병 계약서's sellsword: its own squad, with no card. */
 export const SELLSWORD_SQUAD = 11;
 /** Those that steer themselves: the 포로 부대 and the sellsword take no orders from the player. */
+/** Who fights by the AI's own manoeuvres (wheeling riders, skirmishers stepping back, hit and run): the foe, the prisoners,
+ *  and in a skirmish (모의 전투 자동, the title screen) our own side too. */
+export const aiSteered = (b: Pick<Battle, 'hunt'>, u: Unit) => u.side === 'enemy' || !!u.prisoner || (!!b.hunt && u.side === 'ally');
 export const selfSteered = (u: Unit) => !!u.prisoner || !!u.sellsword || !!u.legion;
 /** The sellsword keeps close by the army and goes for any foe that comes near it, or near itself; with none, it walks back to the army. */
 function sellswordStep(b: Battle) {
@@ -2384,7 +2387,7 @@ function act(b: Battle, u: Unit, dt: number) {
   }
   if (rearCommand(b,u,dt)) return;
   // Only hostile cavalry may autonomously pass through and wheel for a fresh charge.
-  if (u.side === 'enemy' && u.wheelPhase && enemyWheel(b,u,dt)) return;
+  if (aiSteered(b, u) && u.wheelPhase && enemyWheel(b,u,dt)) return;
   // 오두막: one of the dead with a hut close and no one living closer turns aside to burn it
   if (b.huts && u.side === 'enemy' && !u.gen && !UNITS[u.kind].ranged && u.rising <= 0) {
     if (u.think <= 0 && (u.hut === undefined || !b.huts[u.hut] || b.huts[u.hut].hp <= 0)) {
@@ -2482,11 +2485,11 @@ function act(b: Battle, u: Unit, dt: number) {
     }
   }
   // 남방: a blade steps back a moment after its blow; a thrower with throws left steps away from a foe on foot coming close
-  if ((u.side === 'enemy' || u.prisoner) && UNITS[u.kind].kite && (u.ammo ?? 0) > 0 && (u.backUntil ?? 0) <= b.t) {
+  if (aiSteered(b, u) && UNITS[u.kind].kite && (u.ammo ?? 0) > 0 && (u.backUntil ?? 0) <= b.t) {
     const near = b.units.find((o) => alive(o) && o.side !== u.side && o.rising <= 0 && !UNITS[o.kind].ranged && d2(u, o) <= FOE_KIT.kiteReach);
     if (near) { u.backUntil = b.t + FOE_KIT.kiteTime; u.backFrom = { x: near.x, z: near.z }; }
   }
-  if ((u.side === 'enemy' || u.prisoner) && u.backFrom && (u.backUntil ?? 0) > b.t) {
+  if (aiSteered(b, u) && u.backFrom && (u.backUntil ?? 0) > b.t) {
     const dx = u.x - u.backFrom.x, dz = u.z - u.backFrom.z, L = Math.hypot(dx, dz) || 1, to = { x: u.x + (dx / L) * 1.5, z: u.z + (dz / L) * 1.5 }, t = tileAt(b, to.x, to.z);
     if (t && !t.wall && Math.abs(t.h - u.tile.h) <= 1) return moveTo(b, u, to, dt);
     u.backUntil = 0; // nowhere to fall back to: stand and fight
@@ -3341,7 +3344,7 @@ export const wheels = (kind: UnitKind) => { const st = UNITS[kind]; return !!st.
 /** ...and a horse archer once its blade is out: it rides in, cuts and wheels away like a lancer. */
 const wheelsNow = (u: Unit) => wheels(u.kind) || (!!UNITS[u.kind].mounted && UNITS[u.kind].quiver !== undefined && !!u.citadelSword);
 function beginEnemyWheel(b:Battle,u:Unit,o:Unit,charged:boolean){
-  if(u.side!=='enemy'||u.wheelPhase||(u.wheelRetryAt??0)>b.t||u.tile.ramp>=0||u.stun>0||u.home||((u.leader||u.captain)&&commandEscorts(b,u).length))return;
+  if(!aiSteered(b,u)||u.wheelPhase||(u.wheelRetryAt??0)>b.t||u.tile.ramp>=0||u.stun>0||u.home||((u.leader||u.captain)&&commandEscorts(b,u).length))return;
   const pass=charged?wheelPoint(b,u,o,true):null;
   if(pass){setEnemyWheel(b,u,o,'pass',pass);u.meleeRecoveryUntil=b.t;return;}
   const turn=wheelPoint(b,u,o,false);
@@ -3349,7 +3352,7 @@ function beginEnemyWheel(b:Battle,u:Unit,o:Unit,charged:boolean){
   u.wheelRetryAt=b.t+BATTLE.wheelRetry; // no clear lane: fight normally rather than freeze
 }
 function enemyWheel(b:Battle,u:Unit,dt:number):boolean {
-  if(u.side!=='enemy'||!wheelsNow(u)){endEnemyWheel(b,u,true);return false;}
+  if(!aiSteered(b,u)||!wheelsNow(u)){endEnemyWheel(b,u,true);return false;}
   const o=b.units.find(o=>o.id===u.wheelTarget&&alive(o)&&o.side!==u.side)
     ?? nearestActiveEnemy(b,u);
   if(!o||u.wheelX===undefined||u.wheelZ===undefined||b.t>(u.wheelUntil??0)||u.tile.ramp>=0){endEnemyWheel(b,u,true);return false;}
@@ -3914,7 +3917,7 @@ function strike(b: Battle, u: Unit, o: Unit) {
   const land = () => {
     // Even a missed lance thrust carries the horse onwards. A spear counter above
     // stops it instead. Non-charge melee hits try a safe retreat for another run.
-    if (u.side === 'enemy' && wheelsNow(u) && !shoot && !u.gen && !u.flee)
+    if (aiSteered(b, u) && wheelsNow(u) && !shoot && !u.gen && !u.flee)
       beginEnemyWheel(b,u,o,mountedImpact);
     if (!firstShot && !special?.fire && !special?.pierce && !mountedImpact && b.rand() * 100 >= hitChance(b, u, o, shoot)) { // 기병 돌격: a lance at full gallop is never dodged
       b.events.push({ type: 'miss', id: o.id, by: u.id });
@@ -3944,7 +3947,7 @@ function strike(b: Battle, u: Unit, o: Unit) {
     if (special?.pierce) for (let x = behind(b, u, o, 3), seen = new Set([o]); x && !seen.has(x); x = behind(b, u, x, 3)) { seen.add(x); hurt(b, x, dmg, u, true); } // 관통 볼트
     if (u.hk === 'urs' && !shoot && UNITS[o.kind].mounted && alive(o) && !o.gen) o.stun = Math.max(o.stun, HF.urs.riderStun); // 미늘창: a rider hooked off balance
     if (!shoot && st.stunHit && alive(o) && !o.gen) o.stun = Math.max(o.stun, st.stunHit * (o.hero ? 0.5 : 1)); // 철퇴: the blow staggers
-    if (!shoot && st.skirt && (u.side === 'enemy' || u.prisoner) && b.rand() < 0.4) { u.backUntil = b.t + FOE_KIT.skirtTime; u.backFrom = { x: o.x, z: o.z }; } // 치고 빠지기
+    if (!shoot && st.skirt && aiSteered(b, u) && b.rand() < 0.4) { u.backUntil = b.t + FOE_KIT.skirtTime; u.backFrom = { x: o.x, z: o.z }; } // 치고 빠지기
     if (u.cleave && !shoot) { // 휩쓸기: the swing carries on into whoever is packed beside the target, in front of the swinger
       const hit = b.units.filter((x) => x !== o && alive(x) && x.side === o.side && d2(x, o) <= TACTICS.cleaveReach && Math.cos(Math.atan2(x.x - u.x, x.z - u.z) - u.facing) > 0.2).slice(0, u.gearCleave ? EQUIP_CLEAVE.max : TACTICS.cleaveMax);
       if (hit.length) { b.events.push({ type: 'counter', id: u.id, word: '휩쓸기!' }); for (const x of hit) hurt(b, x, dmg * (u.gearCleave ? EQUIP_CLEAVE.dmg : TACTICS.cleaveDmg), u, false); }
