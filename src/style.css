@@ -9100,3 +9100,13 @@ body.show-info-on #village .hire-board .hire-cell:not(.empty):not(.sold) .hire-t
 #village .village-side:has(.inn-card) > .stall.inn { flex: 1 1 0; }
 /* …and with someone at the inn the stall's rows sit a little lower, giving that height to the figures */
 [data-ui="wood"] #village .village-side:has(.inn-card) .stall:not(.inn) .stall-item { --h: 48px; }
+/* 입문 해금 (0단계): the card of a system newly open, and the picker's box to go through it again */
+.game-confirm-dialog.guide-dialog { width: min(720px, 94vw); }
+.guide-dialog > p { max-width: 560px; margin-left: auto; margin-right: auto; }
+.guide-dialog .guide-cards .run-perk-art { object-fit: contain; padding: 8px; }
+.guide-dialog .run-perk-card { cursor: default; }
+.guide-dialog .guide-step { margin: 10px 0 0; font-size: 13px; opacity: .82; }
+.lv-dialog .lv-guide { display: flex; align-items: center; justify-content: center; gap: 6px; margin: 8px 0 0; font: 700 13px 'Noto Sans KR', sans-serif; color: #f3e2b8; cursor: pointer; }
+.lv-dialog .lv-guide[hidden] { display: none; }
+.lv-dialog .lv-guide small { font-weight: 400; opacity: .75; }
+.lv-dialog .lv-guide input { width: 16px; height: 16px; margin: 0; accent-color: #d9a640; }

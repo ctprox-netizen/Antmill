@@ -19,7 +19,7 @@ import {
   type Face,
   hirePeoples,
   campMul,
-  placeAt, hasRoom, hireLegend,
+  placeAt, hasRoom, hireLegend, guideOpen, guideDue, GUIDE_STEPS, type GuideStep,
 } from './army.ts';
 import { RELIC_ART } from './relicArt.ts';
 import { STORIES, gainText, storyKey, storyPending, storyPrizeChips, type Pending, sceneOf, storyBlock, storyChoose, storyEchoes, storyPrize, storyToFight, type Gain, type StoryLast } from './roadStory.ts';
@@ -150,7 +150,7 @@ let codexDetailClose: (() => void) | null = null;
 $('loading').hidden = true;
 addEventListener('resize', () => view.resize());
 view.resize();
-if (import.meta.env.DEV) Object.assign(window, { game: { get battle() { return battle; }, get army() { return army; }, view, step, order, stop: (p: Place) => showStop(p), map: () => showMap(), village: (p: Place) => showVillage(p), spoils: () => showSpoils(), promote: (s: Soldier) => openPromotion(s), shop: (p: Place) => openEquipmentShop(p), finish: (w: boolean) => finish(w), nextChapter: () => enterNextChapter(), sfx, toast: (t: string) => toast(t), fakeLock: (on: boolean) => { fakeLock = on; document.dispatchEvent(new Event('pointerlockchange')); } } });
+if (import.meta.env.DEV) Object.assign(window, { game: { get battle() { return battle; }, get army() { return army; }, view, step, order, stop: (p: Place) => showStop(p), map: () => showMap(), village: (p: Place) => showVillage(p), spoils: () => showSpoils(), promote: (s: Soldier) => openPromotion(s), shop: (p: Place) => openEquipmentShop(p), finish: (w: boolean) => finish(w), guide: (inVillage = false) => guideCheck(inVillage), nextChapter: () => enterNextChapter(), sfx, toast: (t: string) => toast(t), fakeLock: (on: boolean) => { fakeLock = on; document.dispatchEvent(new Event('pointerlockchange')); } } });
 
 let briefingBattle: Battle | null = null;
 let briefingTimer = 0;
@@ -289,12 +289,50 @@ function tipsFromArmy() {
   if (EQUIPMENT_LIST.some((id) => (army.equipmentInventory?.[id] ?? 0) > 0)) wantTip('gear');
   if (runScreen === 'setup' && army.soldiers.some((x) => promotions(x).length)) wantTip('promote');
 }
+// ---------- 입문 해금 (0단계) ----------
+const GUIDE_INFO: Record<GuideStep, { title: string; line: string; where: string; tips: TipId[]; pics?: () => [string, string, string][] }> = {
+  hire: { title: '병사 모집', where: '첫 마을', tips: ['village'], line: '마을에서 세 민족의 병사를 고용한다. 칸을 한 번 누르면 강점과 기질이 보이고, 한 번 더 누르면 고용한다. 마우스를 올려도 보인다.' },
+  relic: { title: '유물', where: '첫 정예 전투', tips: ['relic'], line: '정예 전투에서 이기면 유물을 고른다. 유물은 이번 원정이 끝날 때까지 부대 전체에 효과를 준다.' },
+  gear: { title: '장비와 여관', where: '1장 일곱 번째 칸', tips: ['gear', 'shop'], line: '마을에 장비 상점과 여관이 열린다. 장비는 편성 화면에서 병사 카드에 끌어다 입히고, 여관에서는 장수를 고용한다.' },
+  formation: { title: '진형', where: '1장 중간 목표', tips: [], line: '부대의 대형을 고를 수 있다. 전투 중 진형 단추(PC는 F1~F5)로 바꾼다. 넓은 방진·돌파·일자 대열·산개가 새로 열린다.',
+    pics: () => [['wideSquare', '넓은 방진', '틈을 두어 휩쓸기 공격을 덜 맞는다'], ['wedge', '돌파', '이동이 빠르고 도착하면 세게 친다'], ['wall', '일자 대열', '긴 전열, 두 줄까지']].map(([f, n, t]) => [formArt(f as Formation), n, t] as [string, string, string]) },
+  house: { title: '귀족 가문', where: '2장', tips: ['noble'], line: '이제 마을에 그 땅을 다스리는 가문의 병사가 나온다. 처음부터 높은 계급이라 강하지만 값이 비싸다.' },
+  hidden: { title: '숨은 기질', where: '2장 중간 목표', tips: ['hidden'], line: '이제 고용할 병사 중 일부는 기질 하나를 물음표로 숨기고 있다. 첫 전투를 치르면 드러난다. 좋을 수도, 나쁠 수도 있다.' },
+  perk: { title: '특전', where: '3장', tips: ['perk'], line: '1장 보스까지 가면 다음 원정을 시작할 때 특전 하나를 골라 가지고 간다. 원정마다 다른 출발이 된다.' },
+};
+const guideQueue: GuideStep[] = [];
+/** Opens what the army has reached (where it stands, or the village it walked into): each step once, its card on the next calm screen. */
+function guideCheck(inVillage = false) {
+  if (!army?.guide || army.developerMode || practiceStage || tutorial) return;
+  const due = guideDue(army, inVillage);
+  if (!due.length) return;
+  army.guide.push(...due); guideQueue.push(...due);
+  for (const d of due) for (const t of GUIDE_INFO[d].tips) { markTip(localStorage, t); const i = tipQueue.indexOf(t); if (i >= 0) tipQueue.splice(i, 1); } // the step's own card tells it
+  flushTips();
+}
+function showGuide(step: GuideStep) {
+  const g = GUIDE_INFO[step], n = (army.guide?.indexOf(step) ?? 0) + 1, next = GUIDE_STEPS.find((x) => !army.guide?.includes(x)); // counted as opened; next, the first still shut
+  const overlay = el('div', { className: 'game-confirm-overlay tip-overlay guide-overlay' });
+  const ok = el('button', { type: 'button', className: 'primary game-confirm-accept' }, '알겠다');
+  const pics = g.pics?.() ?? [];
+  overlay.append(el('section', { className: 'game-confirm-dialog run-perk-dialog guide-dialog', role: 'dialog', ariaModal: 'true', ariaLabel: g.title },
+    confirmCrest('star', '✦'), el('small', { className: 'game-confirm-kicker' }, '새로 열림'), el('h2', {}, g.title), el('p', {}, g.line),
+    ...(pics.length ? [el('div', { className: 'run-perk-cards guide-cards' }, ...pics.map(([src, name, note]) => el('div', { className: 'run-perk-card' }, el('img', { className: 'run-perk-art', src, alt: '' }), el('strong', {}, name), el('small', {}, note))))] : []),
+    el('p', { className: 'guide-step' }, `입문 해금 ${n} / ${GUIDE_STEPS.length}`, ...(next ? [' · 다음: ', el('b', {}, GUIDE_INFO[next].where), `에서 ${GUIDE_INFO[next].title}`] : [' · 모든 기능이 열렸다'])),
+    el('div', { className: 'game-confirm-actions' }, ok)));
+  const close = () => { overlay.remove(); flushTips(); };
+  ok.onclick = close;
+  overlay.addEventListener('click', (e) => { if (e.target === overlay) close(); });
+  document.body.append(overlay);
+  sfx.ui('item'); ok.focus();
+}
 let tipTimer = 0;
 function flushTips() {
   clearTimeout(tipTimer);
   tipTimer = window.setTimeout(() => {
-    if (!tipQueue.length || fighting || !['map', 'village', 'setup', 'begin'].includes(runScreen)) return;
-    if (document.querySelector('.game-confirm-overlay, .tip-overlay') || !$('end').hidden) return;
+    if ((!tipQueue.length && !guideQueue.length) || fighting || !['map', 'village', 'setup', 'begin'].includes(runScreen)) return;
+    if (document.querySelector('.game-confirm-overlay, .tip-overlay, .story') || !$('end').hidden) return;
+    if (guideQueue.length) { showGuide(guideQueue.shift()!); return; }
     const id = tipQueue.shift()!, t = TIPS[id];
     markTip(localStorage, id);
     const overlay = el('div', { className: 'game-confirm-overlay tip-overlay' });
@@ -1726,8 +1764,8 @@ let pendingStartCol = -1;
 let pendingStartRow = 0;
 /** 난이도 단계, asked as a run begins (the last choice offered first): 0 for a first run, 1 the standard; 승천 단계 will follow. Null: they went back. */
 const LEVELS = [
-  { name: '입문', line: '처음 하는 분께 추천', chips: () => [`적 체력·공격 -${Math.round((1 - FOES.levelMight[0]) * 100)}%`, `보스 -${Math.round((1 - FOES.levelBossMight[0]) * 100)}%`] },
-  { name: '기본', line: '원래 난이도', chips: () => [] as string[] },
+  { name: '입문', line: '처음 하는 분께 추천 · 처음엔 기능이 원정을 따라 하나씩 열린다', chips: () => [`적 체력·공격 -${Math.round((1 - FOES.levelMight[0]) * 100)}%`, `보스 -${Math.round((1 - FOES.levelBossMight[0]) * 100)}%`] },
+  { name: '기본', line: '원래 난이도 · 모든 기능', chips: () => [] as string[] },
   ...ASCENSION.map((A) => ({ name: A.name, line: A.chip, chips: () => ASCENSION.filter((x) => x.lv < A.lv).map((x) => x.name) })),
 ];
 /** 승천: the highest level won (3장 boss beaten); the next one is open. 0 and 1 always are. */
@@ -1744,11 +1782,15 @@ const clearedLevel = () => {
 const openLevel = () => Math.min(MAX_LEVEL, Math.max(1, clearedLevel() + 1));
 function noteCleared(level: number) { try { if (level > clearedLevel() || localStorage.getItem('isles.cleared') === null) localStorage.setItem('isles.cleared', String(Math.max(level, clearedLevel()))); } catch { /* private mode */ } }
 const levelRules = (level: number) => ASCENSION.filter((A) => A.lv <= level);
+/** 한 번이라도 원정을 한 기기: 0단계의 입문 해금을 다시 할지 고를 수 있다 (처음이면 늘 입문 해금). */
+const hasPlayed = () => { try { return readHistory(localStorage).length > 0 || localStorage.getItem('isles.cleared') !== null; } catch { return false; } };
+const guideReplay = () => { try { return localStorage.getItem('isles.guideReplay') === '1'; } catch { return false; } };
+const setGuideReplay = (on: boolean) => { try { localStorage.setItem('isles.guideReplay', on ? '1' : '0'); } catch { /* this visit only */ } };
 function pickDifficulty(): Promise<number | null> {
   return new Promise((resolve) => {
     const overlay = el('div', { className: 'game-confirm-overlay' });
     const open = openLevel();
-    let sel = 1; try { const v = localStorage.getItem('isles.level'); sel = v === null ? 1 : Math.max(0, Math.min(open, Number(v) || 0)); } catch { /* private mode */ }
+    let sel = 1; try { const v = localStorage.getItem('isles.level'); sel = v === null ? (hasPlayed() ? 1 : 0) : Math.max(0, Math.min(open, Number(v) || 0)); } catch { /* private mode */ }
     const done = (d: number | null) => { overlay.remove(); if (d !== null) { sfx.ui('ok'); try { localStorage.setItem('isles.level', String(d)); } catch { /* this visit only */ } } resolve(d); };
     const track = el('div', { className: 'lv-track' });
     const meds = LEVELS.map((L, i) => i <= open
@@ -1756,7 +1798,10 @@ function pickDifficulty(): Promise<number | null> {
       : el('span', { className: 'lv-med lock', title: `${i - 1}단계를 깨면 열림` }, '🔒'));
     meds.forEach((m, i) => { if (i) track.append(el('i', { className: `lv-link${i > open ? ' lock' : ''}` })); track.append(m); });
     const title = el('b', {}), line = el('p', {}), chips = el('div', { className: 'lv-chips' });
+    const replayBox = el('input', { type: 'checkbox', checked: guideReplay(), onchange: () => setGuideReplay(replayBox.checked) }) as HTMLInputElement;
+    const replay = el('label', { className: 'lv-guide' }, replayBox, ' 입문 해금 다시 체험 ', el('small', {}, '(기능이 원정을 따라 하나씩 열린다)'));
     const mark = () => {
+      replay.hidden = sel !== 0 || !hasPlayed();
       meds.forEach((m, i) => { m.classList.toggle('on', i === sel); if (m.tagName === 'BUTTON') m.setAttribute('aria-pressed', String(i === sel)); });
       title.textContent = `${sel}단계 · ${LEVELS[sel].name}`; line.textContent = LEVELS[sel].line;
       const cs = LEVELS[sel].chips();
@@ -1767,7 +1812,7 @@ function pickDifficulty(): Promise<number | null> {
     const best = clearedLevel();
     overlay.append(el('section', { className: 'game-confirm-dialog lv-dialog', role: 'dialog', ariaModal: 'true', ariaLabel: '난이도 단계' },
       el('small', { className: 'game-confirm-kicker' }, 'DIFFICULTY'), el('h2', {}, '난이도 단계'),
-      track, el('div', { className: 'lv-detail' }, title, line, chips),
+      track, el('div', { className: 'lv-detail' }, title, line, chips), replay,
       el('p', { className: 'lv-best' }, localStorage.getItem('isles.cleared') === null ? '원정을 끝까지 마치면 다음 단계가 열립니다' : `최고 기록: ${best}단계 승리`),
       el('div', { className: 'lv-actions' },
         el('button', { type: 'button', className: 'game-confirm-cancel', onclick: () => done(null) }, '돌아가기'),
@@ -1793,6 +1838,7 @@ function startNewMap(level = 1) {
   runSeed = newRunSeed();
   army = newArmy(1, [], runSeed);
   army.level = level;
+  if (level === 0 && !developerUnlocked && (!hasPlayed() || guideReplay())) army.guide = []; // 입문 해금: a first run, or one asked to again
   if (asc(level, 3)) army.gold = ASC.startGold; // 빈 주머니
   hardenRoute(army.route, level); // 마지막 관문
   if (developerUnlocked) enableDeveloperArmy(army);
@@ -1961,12 +2007,16 @@ function chooseStartHero(drawn: number): Promise<number> {
 $('go').onclick = async () => {
   if (pendingStartCol < 0) return;
   const dev = !!army.developerMode, route = army.route;
-  const perk = dev || perkEarned(localStorage) ? await choosePerk() : null; // 개발자 모드: the usual three, every run
-  if (!dev && perkEarned(localStorage)) spendPerk(localStorage); // one run, whether a perk was taken or not
+  const perk = dev || (perkEarned(localStorage) && !army.guide) ? await choosePerk() : null; // 개발자 모드: the usual three, every run
+  if (!dev && perkEarned(localStorage) && !army.guide) spendPerk(localStorage); // one run, whether a perk was taken or not
   const heroId = perk === 'renown' ? await chooseStartHero(draw.heroId) : draw.heroId; // 명성 높은 용병단: pick the leader from three
+  const level = army.level ?? 1, guide = army.guide;
   army = newArmy(heroId, draw.kinds, runSeed, heroId === draw.heroId ? draw.face : undefined);
+  army.level = level; army.route = route; // the level chosen and its route (마지막 관문) carry over to the army made here
+  if (guide) army.guide = guide; // 입문 해금
+  if (asc(level, 3)) army.gold = ASC.startGold; // 빈 주머니
   if (perk) startPerk(army, perk);
-  if (dev) { enableDeveloperArmy(army); army.route = route; }
+  if (dev) enableDeveloperArmy(army);
   else beginHistory(army);
   const first = pendingStartCol, row = pendingStartRow;
   pendingStartCol = -1; pendingStartRow = 0;
@@ -2062,6 +2112,7 @@ function settleAllyVillages() {
   r.rows.forEach((row, ri) => row.forEach((p) => { if (p.allyVillage && ri > r.row) p.origin = legionPeople(army, () => 0); }));
 }
 function showMap() {
+  guideCheck();
   fillDeveloperXp(army);
   settleAllyVillages();
   fighting = false;
@@ -2347,6 +2398,7 @@ const foeLine = (f: Field, n: number, elite = false) => `${lineup(f, n, realmOf(
 
 function enter(col: number, row?: number) {
   const p = army.developerMode && row !== undefined ? developerJump(army.route, row, col) : go(army.route, col);
+  guideCheck(p.type === 'village');
   keep('here');
   if (p.stub) { toast('준비 중인 노드입니다. 다음 전장으로 이동하세요.'); showMap(); return; }
   if (practiceStage === 'battle') { // 5: 승급 and the last roster, then the fight
@@ -2440,7 +2492,7 @@ function showVillage(v: Place) {
   wantTip('village');
   if (board.some((r) => r.some((x) => x && !x.sold && x.hidden))) wantTip('hidden');
   if (board.some((r) => r.some((x) => x && !x.sold && isHouse(x.origin)))) wantTip('noble');
-  if (v.equipmentWares?.length) wantTip('shop');
+  if (v.equipmentWares?.length && guideOpen(army, 'gear')) wantTip('shop');
   keep('here');
   $('village-title').textContent = v.title ? `${v.title} · ${o.name} 병사 모집` : `${o.name} 마을 · 병사 모집`;
   $('village-text').textContent = `남은 병사 ${v.stock}명 · 칸을 눌러 고용한다`;
@@ -2487,7 +2539,7 @@ function showVillage(v: Place) {
   // the gear stall stands at the board's right; the tree opens from beside 떠나기
   const codex = el('button', { id: 'village-tree-btn', className: 'plate-btn', type: 'button', onclick: () => { hireArmed = ''; treeFromTitle = true; treeBack = () => showVillage(v); show('tree'); renderTree(); } }, '병종 트리');
   $('leave').before(codex);
-  $('village-hire').replaceChildren(el('div', { className: 'hire-board' + (rows.length > 4 ? ' hire-board-expanded' : '') }, ...rows), el('div', { className: 'village-side' }, villageShop(v), heroTavern(v)));
+  $('village-hire').replaceChildren(el('div', { className: 'hire-board' + (rows.length > 4 ? ' hire-board-expanded' : '') }, ...rows), ...(guideOpen(army, 'gear') ? [el('div', { className: 'village-side' }, villageShop(v), heroTavern(v))] : [])); // 입문 해금: the stalls come with 장비
 }
 /** 전설의 용사: what hiring one costs here (his people's recruit, a house's retainer, and the legend's own surcharge). */
 const legendPrice = (l: Legend) => hireCost(army, l.origin) + (isHouse(l.origin) ? HIRE.veteranExtra + nobleExtraAt(army.route.chapter) : 0) + LEGEND.extra;
@@ -3469,6 +3521,7 @@ function fitGearShelf(list: HTMLElement) {
 addEventListener('resize', () => { const l = document.querySelector<HTMLElement>('#setup .gear-shelf-list'); if (l) fitGearShelf(l); });
 /** The shelf of equipment at the roster's side: each piece kept, with its picture and name; dragged onto a soldier it is worn. */
 function renderGearShelf() {
+  $('gear-shelf').hidden = !guideOpen(army, 'gear'); // 입문 해금
   const stock = army.equipmentInventory ?? {};
   const owned = EQUIPMENT_LIST.filter((id) => (stock[id] ?? 0) > 0);
   const worn = [...army.soldiers,...army.heroes].filter((x) => x.equipment).length;
@@ -5028,7 +5081,10 @@ function selectedForm(): Formation | null {
 }
 /** 진형: the choices over the 진형 button, for whoever is selected; for this fight only (each fight starts 자유). */
 /** Put whoever is selected into a 진형: from the menu, the bar along the top (PC) or F1~F5. */
+/** 입문 해금: before the 진형 step only 자유 and 밀집 방진. */
+const formOpen = (f: Formation) => guideOpen(army, 'formation') || f === 'base' || f === 'square';
 function applyForm(f: Formation) {
+  if (!f || !formOpen(f)) { sfx.ui('error'); return; }
   const ids = battle.units.filter((u) => view.selected.has(u.id) && !u.fallen && u.side === 'ally').map((u) => u.id);
   if (!ids.length) { sfx.ui('error'); toast('먼저 아군을 고르세요'); return; }
   document.getElementById('form-menu')?.remove();
@@ -5037,7 +5093,7 @@ function applyForm(f: Formation) {
 /** PC: the 진형 of F1~F4 along the top of the field, as cards like the side buttons; the one the selection holds lit. */
 const FORM_BAR: Formation[] = FORMATION_KEYS.slice(0, 4);
 function buildFormBar() {
-  $('form-bar').replaceChildren(...FORM_BAR.map((f, k) => {
+  $('form-bar').replaceChildren(...FORM_BAR.filter(formOpen).map((f) => { const k = FORM_BAR.indexOf(f);
     const b = el('button', { type: 'button', className: 'uc', title: `${FORMATIONS[f].name} (F${k + 1})`, onclick: (ev: Event) => { ev.stopPropagation(); if (!(ev instanceof MouseEvent) || primaryPress(ev.button)) applyForm(f); } },
       el('b', { className: 'fi' }, formPic(f)), el('span', { className: 'nm' }, FORMATIONS[f].name), el('small', {}, `F${k + 1}`));
     b.dataset.f = f;
@@ -5049,7 +5105,7 @@ function formMenu() {
   const ids = battle.units.filter((u) => view.selected.has(u.id) && !u.fallen && u.side === 'ally').map((u) => u.id);
   if (!ids.length) { sfx.ui('error'); toast('먼저 아군을 고르세요'); return; }
   const now = selectedForm();
-  const menu = el('div', { id: 'form-menu' }, ...FORMATION_LIST.map((f: Formation) => {
+  const menu = el('div', { id: 'form-menu' }, ...FORMATION_LIST.filter(formOpen).map((f: Formation) => {
     const b = el('button', { onclick: (ev: Event) => {
       ev.stopPropagation();
       if (ev instanceof MouseEvent && !primaryPress(ev.button)) return;
