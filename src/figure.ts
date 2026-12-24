@@ -124,6 +124,8 @@ const SPECS: Record<UnitKind, Spec> = {
   heroSpear: { body: '#a8b0bc', trim: '#d8342c', helm: 'great', weapon: 'pike', cape: '#d8342c', gold: true, size: 0.92 },
   heroGreat: { body: '#b8bec8', trim: '#d8342c', helm: 'crown', weapon: 'greatsword', cape: '#d8342c', gold: true, size: 0.94 },
   heroBow: { body: '#8a9a6a', trim: '#d8342c', helm: 'hood', weapon: 'longbow', cape: '#d8342c', gold: true, size: 0.9 },
+  heroThrow: { body: '#a8784a', trim: '#d8342c', helm: 'bare', weapon: 'javelins', throwKind: 'javelin', hipBlade: true, cape: '#d8342c', gold: true, size: 0.9 },
+  heroSling: { body: '#6a5a3e', trim: '#d8342c', helm: 'hood', weapon: 'javelins', throwKind: 'stone', cape: '#d8342c', gold: true, size: 0.85 },
   heroXbow: { body: '#9aa0a8', trim: '#d8342c', helm: 'kettle', weapon: 'crossbow', shield: 'kite', cape: '#d8342c', gold: true, size: 0.9 },
   boneHusk: { body: '#a39d90', trim: '#6a655a', helm: 'skull', weapon: 'dagger', size: 0.64 },
   thrall: { body: '#6a5a48', trim: '#4a3a2a', helm: 'bare', weapon: 'dagger', size: 0.68 },
@@ -279,6 +281,8 @@ const HERO_SPECS: Record<HeroKey, Partial<Spec>> = {
   guillaume: { body: '#6a6e76', trim: '#2c3a5a', helm: 'sallet', metal: '#9aa0a8', weapon: 'halberd', poleaxe: true, plate: true, ashen: true, cape: '#3a3e46', gold: false, look: { accent: '#c9ced6', gear: ['chestBand'] } },
   bayar: { body: '#e4dcc8', trim: '#6a4a30', helm: 'fur', cape: '#8a6a44', gold: false, hawk: true, look: { bowColor: '#7a4a24', accent: '#f2efe6', gear: ['quiver', 'bracer'] } },
   sorkhan: { body: '#7a6a4e', trim: '#4a3a26', helm: 'bare', cape: '#5a4a32', gold: false, lasso: true, look: { hair: '#2a2420', beard: '#2a2420', band: '#2f5a8a', blade: 'harpoon', gear: ['pouch'] } },
+  nessa: { body: '#a8784a', trim: '#6a4a2c', helm: 'bare', weapon: 'javelins', throwKind: 'javelin', hipBlade: true, shield: undefined, cape: undefined, gold: false, look: { hair: '#1e1a16', beard: null, band: '#b8342c', scar: true, accent: '#b8342c', gear: ['fur', 'quiver', 'bracer'] } },
+  magda: { body: '#7a6a52', trim: '#5a4632', helm: 'hood', weapon: 'javelins', throwKind: 'stone', shield: undefined, cape: '#b8862e', veil: '#8a7a66', size: 0.8, gold: false, look: { accent: '#9aa0a8', gear: ['pouch', 'rope', 'tools'] } },
   matilda: { body: '#5a6a3a', trim: '#8a5a2c', helm: 'bare', cape: '#4a5a30', gold: false, look: { hair: '#8a4a24', long: true, beard: null, band: '#a8322b', bowColor: '#5a3a1e', gear: ['quiver', 'bracer', 'pouch'] } },
 };
 const HERO_BY_LOOK = new Map(HERO_DEFS.map((d) => [heroLook(d.id), d.key]));

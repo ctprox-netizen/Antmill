@@ -75,6 +75,8 @@ export const LORE: Partial<Record<UnitKind, string>> = {
   heroGreat: '거대한 칼만큼 거대한 맹세를 짊어졌다.',
   heroBow: '그의 화살은 언제나 우두머리를 먼저 찾는다.',
   heroXbow: '흔들림 없는 손, 흔들림 없는 눈.',
+  heroThrow: '투창 한 자루가 방패 하나를 쓸모없게 만든다.',
+  heroSling: '돌멩이는 어디에나 있다. 맞히는 손이 드물 뿐.',
   // 피오르 가문
   retainer: '피오르의 종사는 주인이 쓰러져도 철퇴를 놓지 않는다.',
   oathshield: '서약은 말로 하지 않는다. 피오르에서는 방패로 한다.',

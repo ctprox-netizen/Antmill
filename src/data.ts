@@ -15,7 +15,7 @@ export type UnitKind =
   | 'lancer' | 'knight'
   | 'retainer' | 'oathshield' | 'oathguard'
   | 'sandRetainer' | 'sandOathguard' | 'sandEmirGuard' | 'ironRetainer' | 'ironOathguard' | 'ironHouseGuard'
-  | 'heroSword' | 'heroSpear' | 'heroGreat' | 'heroBow' | 'heroXbow'
+  | 'heroSword' | 'heroSpear' | 'heroGreat' | 'heroBow' | 'heroXbow' | 'heroThrow' | 'heroSling'
   | 'skeleton' | 'charger' | 'shieldSkel' | 'archerSkel' | 'armoredSkel' | 'spearSkel' | 'shaman' | 'general'
   | 'boneKnight' | 'pikeSkel' | 'halberdSkel' | 'bowSkel' | 'wraithArcher' | 'ghoul' | 'boneRider'
   | 'raider' | 'shieldRaider' | 'berserkRaider' | 'javelinRaider' | 'bowRaider' | 'spearRaider' | 'huscarl' | 'hornblower' | 'jarl'
@@ -185,6 +185,8 @@ export const UNITS: Record<UnitKind, UnitStats> = {
   heroSpear: { name: '창 장수', antiCharge: true, hp: 145, dmg: 11, cooldown: 1.25, range: MELEE + 0.5, speed: 2.3, def: 2, eva: 5, note: '길목 차단. 돌격 저지' },
   heroGreat: { name: '양손검 장수', cleave: 1, hp: 150, dmg: 15, cooldown: 1.5, range: MELEE + 0.2, speed: 2.3, def: 2, eva: 5, note: '광역 베기. 옆 적까지' },
   heroBow: { name: '장궁 장수', ranged: true, hp: 105, dmg: 9, cooldown: 1.45, range: 8, speed: 2.6, acc: 90, eva: 10, note: '원거리 저격. 빠른 이동' },
+  heroThrow: { name: '투창 장수', ranged: true, ammo: 10, closeIn: 1.4, pierce: 0.4, meleePierce: 0, hp: 115, dmg: 16, cooldown: 2.0, range: 5, speed: 2.6, def: 1, acc: 88, eva: 10, melee: { dmg: 13, cooldown: 1.0 }, note: '투창을 던지다 다 떨어지면 칼로 싸운다' },
+  heroSling: { name: '돌팔매 장수', ranged: true, ammo: 24, closeIn: 1.4, hp: 100, dmg: 11, cooldown: 1.5, range: 6.5, speed: 2.4, def: 1, acc: 86, eva: 12, melee: { dmg: 10, cooldown: 1.1 }, note: '돌을 던져 적을 움찔하게 한다' },
   heroXbow: { name: '석궁 장수', ranged: true, pierce: 0.5, hp: 120, dmg: 17, cooldown: 2.7, range: 7, speed: 2.2, def: 1, acc: 90, eva: 5, note: '관통 사격. 방어력 절반 무시' },
   // 망자
   // 망자: 승급 트리 (FOE_TREES). 병사(T1)에서 방패·창·궁·돌격 네 갈래가 T4까지 오른다
@@ -487,7 +489,7 @@ export const MASS: Partial<Record<UnitKind, number>> = {
   marshRecruit: 1, marshBill: 1.1, marshGlaive: 1.3, marshReaper: 1.5, marshPike: 1.2,
   marshMace: 1.3, marshVeteranMace: 1.5, marshGuard: 1.7, marshSpearShield: 1.4, marshTowerShield: 1.9,
   marshSling: 0.85, marshVeteranSling: 0.9, marshCrossbow: 0.9,
-  heroSword: 1.4, heroSpear: 1.4, heroGreat: 1.5, heroBow: 1.3, heroXbow: 1.3,
+  heroSword: 1.4, heroSpear: 1.4, heroGreat: 1.5, heroBow: 1.3, heroXbow: 1.3, heroThrow: 1.3, heroSling: 1.3,
 };
 
 export const FOES = {
@@ -1408,7 +1410,7 @@ export const REALM_EVENTS: Record<Realm, EventId[]> = {
 };
 export const EVENT_LIST = REALM_EVENTS.dead;
 
-export type HeroKind = 'heroSword' | 'heroSpear' | 'heroGreat' | 'heroBow' | 'heroXbow';
+export type HeroKind = 'heroSword' | 'heroSpear' | 'heroGreat' | 'heroBow' | 'heroXbow' | 'heroThrow' | 'heroSling';
 /** Each kind of hero comes under one of five names and in one of five colours (cloak and trim), drawn when it joins. */
 export const HERO_NAMES: Record<HeroKind, string[]> = {
   heroGreat: ['바르크', '고드릭', '하랄', '브란', '울릭'],
@@ -1416,6 +1418,8 @@ export const HERO_NAMES: Record<HeroKind, string[]> = {
   heroBow: ['카이', '로빈', '에드릭', '알윈', '윌림'],
   heroSpear: ['미라', '오스윈', '브리타', '레오나', '군터'],
   heroXbow: ['로탄', '베른', '지그', '오도', '헤드윅'],
+  heroThrow: ['네사', '타냐', '우나', '셀린', '이르마'],
+  heroSling: ['마그다', '레나', '토비', '헬가', '니나'],
 };
 export const HERO_LOOKS = [
   { name: '진홍', color: '#d8342c' },
@@ -1472,6 +1476,8 @@ export const HERO_PERKS: Record<HeroKind, [Perk, Perk][]> = {
   heroGreat: [['wideSweep', 'armorSplit'], ['whirl', 'momentum'], ['execute', 'unyielding']],
   heroBow: [['farShot', 'rapid'], ['volley', 'fireArrow'], ['burst', 'marksman']],
   heroXbow: [['bodkin', 'quickLoad'], ['pierceBolt', 'pavise'], ['sniper', 'xbowDrill']],
+  heroThrow: [['farShot', 'rapid'], ['volley', 'burst'], ['marksman', 'fireArrow']],
+  heroSling: [['farShot', 'rapid'], ['volley', 'burst'], ['marksman', 'fireArrow']],
 };
 
 // ---------- 기질 · 부상 · 흉터: what makes one soldier unlike the next ----------
