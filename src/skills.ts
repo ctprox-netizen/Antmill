@@ -1,5 +1,5 @@
 // 병종 특수 기술: what a kind's stats do in a fight, with the real numbers, for the codex and the roster.
-import { PAVISE, BATTLE, FOE_KIT, RAID, TACTICS, UNITS, type UnitKind } from './data.ts';
+import { FOES, PAVISE, BATTLE, FOE_KIT, RAID, TACTICS, UNITS, type UnitKind } from './data.ts';
 
 export type SkillKey = 'pavise' | 'cover' | 'shield' | 'guard' | 'pierce' | 'trueAim' | 'shieldBreak' | 'cleave' | 'charge' | 'antiCharge' | 'mounted'
   | 'xbow' | 'flank' | 'stunHit' | 'rage' | 'volley' | 'throw' | 'quiver' | 'closeIn'
@@ -40,7 +40,7 @@ export const SKILL_INFO: Record<SkillKey, { name: string; about: string }> = {
   rally: { name: '기수 깃발', about: '반경 5 안 같은 편 기병의 이동 속도 +15%.' },
   lasso: { name: '올가미', about: '9초마다 5.5 거리 안에서 홀로 떨어진 병사를 끌어당겨 1.3초 쓰러뜨린다.' },
   hounds: { name: '사냥개 풀기', about: '적이 10 거리 안에 들어오면 사냥개 2마리를 풀어놓는다.' },
-  raise: { name: '망자 일으키기', about: '6초마다 5 거리 안의 쓰러진 아군 하나를 체력 60%로 다시 일으킨다. 맞으면 주문이 끊긴다.' },
+  raise: { name: '망자 일으키기', about: `${FOES.raiseEvery}초마다 ${FOES.raiseRadius} 거리 안의 쓰러진 아군 하나를 체력 ${pct(FOES.raiseHp)}로 다시 일으킨다. 맞으면 ${FOES.raiseHush}초 동안 주문이 끊기고, 쓰러지면 일으킨 망자도 함께 쓰러진다.` },
   wall: { name: '방패 밀집', about: `붙어 선 방패병마다 방어력 +1 (최대 +${FOE_KIT.wallMax}).` },
   drill: { name: '일제사격', about: `쇠뇌병 ${FOE_KIT.drillCount}명 이상이 ${FOE_KIT.drillReach} 안에 모이면 사격 피해가 오른다.` },
   herald: { name: '지휘', about: `반경 ${RAID.hornReach} 안의 같은 편 공격 간격이 ${cut(RAID.hornPace)} 짧아진다.` },
