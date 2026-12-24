@@ -207,3 +207,9 @@ test('바야르·소르칸: 흰매의 눈 marks the farthest foe for allied arro
   { const { b, h, at } = field('bayar'); const near = at('skeleton', 3, 0), far = at('skeleton', 6.5, 0); for (const f of [near, far]) { f.stun = 99; f.hp = f.maxHp = 1e4; } h.foe = near; tick(b); assert.ok(used(b, h)); assert.ok(far.markUntil! > b.t && far.hp < 1e4, 'the farthest is marked'); }
   { const { b, h, at } = field('sorkhan'); const foot = at('skeleton', 1, 0), rider = at('wolfLancer', 2, 0.5); for (const f of [foot, rider]) { f.stun = 0; f.hp = f.maxHp = 1e4; } h.foe = foot; tick(b); assert.ok(used(b, h)); assert.ok(rider.stun >= 1.4 && rider.hp < 1e4 && (rider.run ?? 0) === 0, 'the rider is hooked'); }
 });
+
+test('네사·마그다: 세 자루 연투 hits three and slows; 방패 꿰기 strips a shield; 덫 사슬 roots a crowd', () => {
+  { const { b, h, at } = field('nessa'); const fs = [at('skeleton', 2, 0), at('skeleton', 2.5, 1), at('skeleton', 3, -1), at('skeleton', 4.5, 0)]; for (const f of fs) { f.stun = 99; f.hp = f.maxHp = 1e4; } h.foe = fs[0]; tick(b); assert.ok(used(b, h)); assert.equal(fs.filter((f) => f.hp < 1e4 && (f.slowUntil ?? 0) > b.t).length, 3); }
+  { const { b, h, at } = field('nessa'); const s = at('shieldSkel', 3, 0); s.stun = 99; s.hp = s.maxHp = 1e4; h.foe = s; h.hReady = 99; for (let i = 0; i < 80 && !((s.shieldOffUntil ?? 0) > b.t); i++) tick(b); assert.ok((s.shieldOffUntil ?? 0) > b.t, 'the javelin sticks in the shield'); }
+  { const { b, h, at } = field('magda'); const fs = [at('skeleton', 4, 0), at('skeleton', 4.6, 0.4), at('skeleton', 4.4, -0.5), at('skeleton', 1.5, 3)]; for (const f of fs) { f.hp = f.maxHp = 1e4; f.stun = 0; } h.foe = fs[0]; tick(b); assert.ok(used(b, h)); assert.equal(fs.filter((f) => (f.rootUntil ?? 0) > b.t).length, 3); }
+});

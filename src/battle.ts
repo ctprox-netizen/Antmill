@@ -134,6 +134,8 @@ export interface Unit {
   braceReadyAt?: number; // 저지: a spear that has just stopped a horse needs a moment before it can stop the next
   markUntil?: number; // 흰매의 눈: arrows bite deeper till then
   slowUntil?: number; // 파고드는 베기: walks at half pace till then
+  rootUntil?: number; // 덫 사슬: cannot walk till then (still fights)
+  shieldOffUntil?: number; // 방패 꿰기: a javelin stuck in its shield: it blocks nothing till then
   disarmUntil?: number; // 창대 베기: cannot strike till then
   hShot?: { mul?: number; fire?: number; pierce?: number }; // the next shot: 불화살·관통 볼트·일제 장전
   pledgeAt?: number; // 헤드윅: when 수호의 맹세 can hold someone up again
@@ -1701,6 +1703,8 @@ function heroField(b: Battle) {
   for (const x of b.units) if ((x.sunderUntil ?? 0) > b.t) on(x).hDef! -= HF.guillaume.sunder; // 갑옷 쪼개기: plate split open for a while
 }
 
+/** 방패 꿰기: say it once per stuck shield, not on every throw. */
+const by_word = (o: Unit, b: Battle) => !((o.shieldOffUntil ?? 0) > b.t + 0.5);
 /** A hero's own blow, made heavier by its passive against the foes it knows best. */
 function heroBlow(b: Battle, u: Unit, o: Unit, shoot: boolean, dmg: number) {
   const ot = UNITS[o.kind];
@@ -1708,6 +1712,8 @@ function heroBlow(b: Battle, u: Unit, o: Unit, shoot: boolean, dmg: number) {
     case 'mira': if (o.tile.h < u.tile.h) dmg *= 1 + pv(u, HF.mira.lowDmg); break;
     case 'bran': if (shielded(o) || nearTree(b, o.x, o.z)) dmg *= 1 + pv(u, HF.bran.shieldDmg); break;
     case 'sigrid': if (bigFoe(o)) dmg *= 1 + pv(u, HF.sigrid.bigDmg); break;
+    case 'nessa': if (shoot && shielded(o)) { o.shieldOffUntil = b.t + pv(u, HF.nessa.breakFor); if (by_word(o, b)) b.events.push({ type: 'counter', id: o.id, word: '방패 꿰기' }); } break;
+    case 'magda': if (o.stun > 0 || (o.rootUntil ?? 0) > b.t || (o.slowUntil ?? 0) > b.t) dmg *= 1 + pv(u, HF.magda.heldDmg); break;
     case 'kasim':
       if (!shoot && attackArc(o,u)!=='front') { dmg *= 1 + pv(u, HF.kasim.flankDmg); b.events.push({ type: 'counter', id: o.id, word: '측면!' }); }
       break;
@@ -1836,6 +1842,25 @@ const HERO_SKILLS: Record<HeroKey, (b: Battle, u: Unit, foe: Unit | null) => boo
       .sort((p, q) => d2(u, p) - d2(u, q)).slice(0, sv(u, HF.laila.arrows));
     u.facing = Math.atan2(foe.x - u.x, foe.z - u.z);
     for (const o of marks) { b.events.push({ type: 'shoot', id: u.id, target: o.id }); hurt(b, o, heroBase(u), u, true); }
+    return true;
+  },
+  nessa: (b, u, foe) => {
+    if (!foe || d2(u, foe) > rangeOf(u) + 0.5) return false;
+    const marks = b.units.filter((o) => alive(o) && o.side !== u.side && o.rising <= 0 && d2(u, o) <= rangeOf(u) + 0.5 && sight(b, u, o)).sort((p, q) => d2(u, p) - d2(u, q)).slice(0, sv(u, HF.nessa.volleyN));
+    if (!marks.length) return false;
+    u.facing = Math.atan2(foe.x - u.x, foe.z - u.z);
+    for (const o of marks) { b.events.push({ type: 'shoot', id: u.id, target: o.id }); hurt(b, o, heroBase(u) * HF.nessa.volleyMul, u, true); if (alive(o)) o.slowUntil = Math.max(o.slowUntil ?? 0, b.t + HF.nessa.slowFor); }
+    return true;
+  },
+  magda: (b, u) => {
+    const R = HF.magda.snareR, foes = b.units.filter((o) => alive(o) && o.side !== u.side && o.rising <= 0 && d2(u, o) <= HF.magda.reach && sight(b, u, o));
+    let at: Unit | null = null, most = 1;
+    for (const o of foes) { const n = foes.filter((x) => d2(x, o) <= R).length; if (n > most) { most = n; at = o; } }
+    if (!at) return false;
+    u.facing = Math.atan2(at.x - u.x, at.z - u.z);
+    b.events.push({ type: 'shoot', id: u.id, target: at.id });
+    const until = b.t + sv(u, HF.magda.snareFor);
+    for (const o of foes) if (d2(o, at) <= R) { const t = o.gen ? b.t + (until - b.t) * 0.5 : until; o.rootUntil = Math.max(o.rootUntil ?? 0, t); o.slowUntil = Math.max(o.slowUntil ?? 0, t); }
     return true;
   },
   marcel: (b, u) => {
@@ -2529,7 +2554,7 @@ export function commandShotValue(b:Battle,u:Unit,o:Unit,finishBonus=true) {
   let raw=st.dmg*u.power;
   const hunter=COUNTERS[u.kind];if(hunter?.preys?.(o.kind))raw*=hunter.preyMul??1;
   let dmg=Math.max(raw*BATTLE.defFloor,raw-defOf(o)*(1-pierce));
-  dmg*=directionalGuard(arc,(ot.shield??1)*(o.gearShield??1));
+  dmg*=directionalGuard(arc,((o.shieldOffUntil ?? 0) > b.t ? 1 : (ot.shield??1)*(o.gearShield??1)));
   if(has(o,'pavise'))dmg*=directionalGuard(arc,.4);
   if(o.tile.tree)dmg*=BATTLE.treeCover;
   if((o.standUntil??0)>b.t)return 0;
@@ -3381,7 +3406,7 @@ function moveTo(b: Battle, u: Unit, to: { x: number; z: number }, dt: number) {
     * (nearTree(b, u.x, u.z) ? (st.mounted ? 0.78 : 0.92) : 1)
     * (u.tile.rock ? (st.mounted ? 0.84 : 0.93) : 1);
   const own = walkSpeed(u), stride = u.pace && (u.march || u.band !== undefined) ? Math.min(own, u.pace) : own; // 발걸음 맞춤: a march goes at the group's slowest
-  const v = Math.min(d, (has(u, 'block') ? 0.8 : 1) * (u.hMove ?? 1) * ((u.slowUntil ?? 0) > b.t ? HF.kasim.slow : 1) * relicPace(b, u) * stride * groundPace * (st.mounted && u.tile.ramp >= 0 && !(u.side === 'ally' && rel(b, 'rope')) ? BATTLE.slopeSlow : 1) * dt);
+  const v = (u.rootUntil ?? 0) > b.t ? 0 : Math.min(d, (has(u, 'block') ? 0.8 : 1) * (u.hMove ?? 1) * ((u.slowUntil ?? 0) > b.t ? HF.kasim.slow : 1) * relicPace(b, u) * stride * groundPace * (st.mounted && u.tile.ramp >= 0 && !(u.side === 'ally' && rel(b, 'rope')) ? BATTLE.slopeSlow : 1) * dt);
   // a tree in the way: walk around it instead of into it
   for (const o of ghost ? [] : [...solidsNear(b, u.x, u.z), ...solidsNear(b, u.x + (dx / d) * 0.6, u.z + (dz / d) * 0.6)]) {
     const ox = o.x - u.x, oz = o.z - u.z, od = Math.hypot(ox, oz);
@@ -4616,7 +4641,7 @@ export function hurt(b: Battle, o: Unit, dmg: number, by: Unit, ranged: boolean,
   // 방패 밀집: wall-bearers shoulder to shoulder are the harder to get through
   const locked = ot.wall && arc !== 'rear' ? (arc==='side'?.5:1)* Math.min(FOE_KIT.wallMax, b.units.filter((w) => w !== o && w.side === o.side && UNITS[w.kind].wall && alive(w) && d2(w, o) <= FOE_KIT.wallReach).length) : 0;
   if (!plain) dmg = Math.max(dmg * BATTLE.defFloor, dmg - (defOf(o) + locked) * (1 - pierce)); // 방어력: off every blow, a small one most of all
-  if (ranged && !has(by, 'bodkin')) dmg *= directionalGuard(arc,(ot.shield ?? 1) * (o.gearShield ?? 1));
+  if (ranged && !has(by, 'bodkin') && !((o.shieldOffUntil ?? 0) > b.t)) dmg *= directionalGuard(arc,(ot.shield ?? 1) * (o.gearShield ?? 1));
   if (ranged) o.grudge = by;
   if (ranged && by.hk !== 'kai' && nearTree(b, o.x, o.z)) dmg *= BATTLE.treeCover;
   if (ranged && o.tile.rampart && (b.clash || b.island.street)) dmg *= CLASH.wallCover; // 공성: the parapet takes most of what is shot up at the wall

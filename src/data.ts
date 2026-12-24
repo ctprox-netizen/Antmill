@@ -1,13 +1,14 @@
 // Every balance number lives here. Distances are in world units (a hex tile is 2 across), times in seconds.
-export type Origin = 'wetland' | 'nomad' | 'coast' | 'mountain' | 'forest' | 'noble' | 'crescent' | 'citadel' | 'alpine' | 'ashen' | 'hawk';
+export type Origin = 'wetland' | 'nomad' | 'coast' | 'mountain' | 'forest' | 'noble' | 'crescent' | 'citadel' | 'alpine' | 'ashen' | 'hawk' | 'greytower';
 /** The great houses of 2장: one to each realm, a row of its own in the village, its retainer the prize of the chapter's goal. */
-export const HOUSES: readonly Origin[] = ['noble', 'crescent', 'citadel', 'alpine', 'ashen', 'hawk'];
+export const HOUSES: readonly Origin[] = ['noble', 'crescent', 'citadel', 'alpine', 'ashen', 'hawk', 'greytower'];
 export const isHouse = (o?: Origin | null) => !!o && HOUSES.includes(o);
 /** The house whose lands a realm of 2장 is: the fjord lord in the north, the golden crescent in the south, the black-iron citadel in the west. */
-export const houseOf = (realm: string): Origin => (realm === 'south' ? 'crescent' : realm === 'west' ? 'citadel' : realm === 'white' ? 'alpine' : realm === 'lion' ? 'ashen' : realm === 'wolf' ? 'hawk' : 'noble');
+export const houseOf = (realm: string): Origin => (realm === 'south' ? 'crescent' : realm === 'west' ? 'citadel' : realm === 'white' ? 'alpine' : realm === 'lion' ? 'ashen' : realm === 'wolf' ? 'hawk' : realm === 'dead' ? 'greytower' : 'noble');
 /** The three peoples who live on the islands: the villages, the starting draw and the prisoners come from these. */
 export const PEOPLES: Origin[] = ['coast', 'mountain', 'forest', 'wetland', 'nomad'];
 export type UnitKind =
+  | 'greyRetainer' | 'greyOathKnight' | 'greyGuard'
   | 'nomadRecruit' | 'nomadSaber' | 'nomadShield' | 'nomadGuard' | 'nomadJavelin' | 'nomadVeteranJav' | 'nomadEliteJav' | 'nomadBow' | 'nomadComposite' | 'nomadEliteBow' | 'nomadTwin' | 'nomadHorseBow' | 'marshRecruit' | 'marshBill' | 'marshGlaive' | 'marshReaper' | 'marshPike' | 'marshMace' | 'marshVeteranMace' | 'marshGuard' | 'marshSpearShield' | 'marshSling' | 'marshVeteranSling' | 'marshCrossbow' | 'nomadCamel' | 'marshTowerShield'
   | 'conscript' | 'spearman' | 'pikeman' | 'phalanx' | 'swordsman' | 'guardsman' | 'javelineer' | 'crossbow' | 'arbalest' | 'repeater' | 'paviseGuard'
   | 'highlander' | 'axeman' | 'warlord' | 'berserker' | 'axethrower' | 'shieldbearer' | 'ironclad' | 'ironwall' | 'hammerer' | 'armorBreaker' | 'slinger' | 'stoneSlinger'
@@ -15,7 +16,7 @@ export type UnitKind =
   | 'lancer' | 'knight'
   | 'retainer' | 'oathshield' | 'oathguard'
   | 'sandRetainer' | 'sandOathguard' | 'sandEmirGuard' | 'ironRetainer' | 'ironOathguard' | 'ironHouseGuard'
-  | 'heroSword' | 'heroSpear' | 'heroGreat' | 'heroBow' | 'heroXbow'
+  | 'heroSword' | 'heroSpear' | 'heroGreat' | 'heroBow' | 'heroXbow' | 'heroThrow' | 'heroSling'
   | 'skeleton' | 'charger' | 'shieldSkel' | 'archerSkel' | 'armoredSkel' | 'spearSkel' | 'shaman' | 'general'
   | 'boneKnight' | 'pikeSkel' | 'halberdSkel' | 'bowSkel' | 'wraithArcher' | 'ghoul' | 'boneRider'
   | 'raider' | 'shieldRaider' | 'berserkRaider' | 'javelinRaider' | 'bowRaider' | 'spearRaider' | 'huscarl' | 'hornblower' | 'jarl'
@@ -168,6 +169,10 @@ export const UNITS: Record<UnitKind, UnitStats> = {
   greatsword: { name: '숲 대검병', tier: 3, origin: 'forest', hp: 120, dmg: 19, cooldown: 1.8, range: MELEE + 0.25, speed: 2.35, def: 2, cleave: 2, note: '넓게 휘둘러 전방의 적 여럿 공격' },
   forestGuardian: { name: '숲의 수호자', tier: 4, origin: 'forest', hp: 150, dmg: 22, cooldown: 1.75, range: MELEE + 0.3, speed: 2.25, def: 4, cleave: 3, note: '넓은 범위의 강력한 베기. 다수전에 강함' },
   // 북방 피오르 가문: a slow, armoured mace-and-shield household.
+  // 회색 탑 가문 (1장): long sword and kite shield, the plainest of the great houses' foot; hired earliest, so about 80% of 2장's fjord retainers rank for rank
+  greyRetainer: { name: '회색 탑 종사', shield: 0.5, guard: 0.9, pierce: 0.2, tier: 2, origin: 'greytower', hp: 100, dmg: 10, cooldown: 1.2, range: MELEE, speed: 1.85, def: 4, eva: 5, note: '장검과 카이트 방패. 근접 피해 10% 막음' },
+  greyOathKnight: { name: '회색 탑 서약기사', shield: 0.45, guard: 0.8, pierce: 0.3, tier: 3, origin: 'greytower', hp: 160, dmg: 12, cooldown: 1.2, range: MELEE, speed: 1.75, def: 6, eva: 5, note: '사슬과 판금. 근접 피해 20% 막음' },
+  greyGuard: { name: '회색 탑 근위기사', shield: 0.4, guard: 0.75, pierce: 0.4, tier: 4, origin: 'greytower', hp: 205, dmg: 14, cooldown: 1.2, range: MELEE, speed: 1.7, def: 7, eva: 5, note: '백작가의 마지막 근위. 근접 피해 25% 막음' },
   retainer: { stunHit: 0.2, name: '피오르 철퇴 종사', shield: 0.5, guard: 0.9, pierce: 0.25, tier: 2, origin: 'noble', hp: 120, dmg: 10, cooldown: 1.2, range: MELEE, speed: 1.8, def: 5, eva: 5, note: '철퇴로 갑옷을 뭉갬. 근접 피해 10% 막음' },
   oathshield: { stunHit: 0.25, name: '피오르 서약 철퇴병', shield: 0.45, guard: 0.8, pierce: 0.35, tier: 3, origin: 'noble', hp: 190, dmg: 13, cooldown: 1.25, range: MELEE, speed: 1.7, def: 7, note: '두꺼운 갑옷. 철퇴 관통, 근접 피해 20% 막음' },
   oathguard: { stunHit: 0.35, name: '피오르 맹세의 방패', shield: 0.4, guard: 0.75, pierce: 0.45, tier: 4, origin: 'noble', hp: 240, dmg: 16, cooldown: 1.25, range: MELEE, speed: 1.65, def: 8, note: '판금과 금장 철퇴. 최고 체급, 근접 피해 25% 막음' },
@@ -185,6 +190,8 @@ export const UNITS: Record<UnitKind, UnitStats> = {
   heroSpear: { name: '창 장수', antiCharge: true, hp: 145, dmg: 11, cooldown: 1.25, range: MELEE + 0.5, speed: 2.3, def: 2, eva: 5, note: '길목 차단. 돌격 저지' },
   heroGreat: { name: '양손검 장수', cleave: 1, hp: 150, dmg: 15, cooldown: 1.5, range: MELEE + 0.2, speed: 2.3, def: 2, eva: 5, note: '광역 베기. 옆 적까지' },
   heroBow: { name: '장궁 장수', ranged: true, hp: 105, dmg: 9, cooldown: 1.45, range: 8, speed: 2.6, acc: 90, eva: 10, note: '원거리 저격. 빠른 이동' },
+  heroThrow: { name: '투창 장수', ranged: true, ammo: 10, closeIn: 1.4, pierce: 0.4, meleePierce: 0, hp: 115, dmg: 16, cooldown: 2.0, range: 5, speed: 2.6, def: 1, acc: 88, eva: 10, melee: { dmg: 13, cooldown: 1.0 }, note: '투창을 던지다 다 떨어지면 칼로 싸운다' },
+  heroSling: { name: '돌팔매 장수', ranged: true, ammo: 24, closeIn: 1.4, hp: 100, dmg: 11, cooldown: 1.5, range: 6.5, speed: 2.4, def: 1, acc: 86, eva: 12, melee: { dmg: 10, cooldown: 1.1 }, note: '돌을 던져 적을 움찔하게 한다' },
   heroXbow: { name: '석궁 장수', ranged: true, pierce: 0.5, hp: 120, dmg: 17, cooldown: 2.7, range: 7, speed: 2.2, def: 1, acc: 90, eva: 5, note: '관통 사격. 방어력 절반 무시' },
   // 망자
   // 망자: 승급 트리 (FOE_TREES). 병사(T1)에서 방패·창·궁·돌격 네 갈래가 T4까지 오른다
@@ -314,6 +321,7 @@ export const ORIGINS: Record<Origin, { name: string; recruit: UnitKind; blurb: s
   forest: { name: '숲 민족', recruit: 'woodsman', blurb: '사냥꾼과 쌍검. 빠르지만 맞으면 약하다' },
   wetland: { name:'습지 주민', recruit:'marshRecruit', blurb:'언월도와 철퇴, 긴 무기와 갑옷 관통 중심' },
   nomad: { name:'사막 유목민', recruit:'nomadRecruit', blurb:'곡도와 복합궁, 투창으로 중거리 교전' },
+  greytower: { name: '회색 탑 가문', recruit: 'greyRetainer', blurb: '망자에게 성을 잃은 안개군도 백작가의 장검 기사 보병. 1장 중간 목표 보상, 또는 1장 마을에서 드물게 비싸게 고용' },
   noble: { name: '피오르 가문', recruit: 'retainer', blurb: '땅을 빼앗긴 북방 영주의 철퇴 방패병. 2장 중간 목표 보상, 또는 2장 마을에서 드물게 비싸게 고용' },
   crescent: { name: '황금 초승달 가문', recruit: 'sandRetainer', blurb: '붉은 모래 연맹에 맞서는 남방 옛 귀족가의 투창병. 던지고 곡도와 방패로 파고듦. 남방 2장 목표 보상, 또는 남방 마을에서 비싸게 고용' },
   alpine: { name: '은고개 가문', recruit: 'alpineRetainer', blurb: '고개를 빼앗긴 산간 성주의 미늘창 종사. 3장 중간 목표 보상 및 마을 고용' },
@@ -357,6 +365,7 @@ export const PROMOTIONS: Partial<Record<UnitKind, UnitKind[]>> = {
   skirmisher: ['bladedancer', 'horseArcher'],
   forestWarrior: ['greatsword'],
   greatsword: ['forestGuardian'],
+  greyRetainer: ['greyOathKnight'], greyOathKnight: ['greyGuard'],
   retainer: ['oathshield'],
   oathshield: ['oathguard'],
   sandRetainer: ['sandOathguard'],
@@ -487,7 +496,7 @@ export const MASS: Partial<Record<UnitKind, number>> = {
   marshRecruit: 1, marshBill: 1.1, marshGlaive: 1.3, marshReaper: 1.5, marshPike: 1.2,
   marshMace: 1.3, marshVeteranMace: 1.5, marshGuard: 1.7, marshSpearShield: 1.4, marshTowerShield: 1.9,
   marshSling: 0.85, marshVeteranSling: 0.9, marshCrossbow: 0.9,
-  heroSword: 1.4, heroSpear: 1.4, heroGreat: 1.5, heroBow: 1.3, heroXbow: 1.3,
+  heroSword: 1.4, heroSpear: 1.4, heroGreat: 1.5, heroBow: 1.3, heroXbow: 1.3, heroThrow: 1.3, heroSling: 1.3,
 };
 
 export const FOES = {
@@ -1089,8 +1098,11 @@ export const HIRE = {
   nobleCount: [0.35, 0.42, 0.13, 0.05, 0.04, 0.01], // zero is common, rare large retinues still possible
   foreignNobleChance: 0.15, // one additional retainer from another house
   nobleUp: 0.12, // a house's cell holds a 3티어 rarely
-  nobleExtra: 100, // on top of a 2티어's price: about three times a recruit
-};
+  nobleExtra: 100, // on top of a 2티어's price: about three times a recruit (2장; see nobleExtraAt)
+  nobleExtraBy: [70, 100, 130, 130], // by chapter: 1장's house is cheaper, as it is weaker; 3장's dearer
+};/** A house soldier's surcharge in this chapter. */
+export const nobleExtraAt = (chapter: number) => HIRE.nobleExtraBy[Math.max(1, Math.min(HIRE.nobleExtraBy.length, chapter)) - 1];
+
 
 export const NOBLE_COMPANY = { chance: 0.30, bulk: 5, bulkCost: 900, partial: 2, partialCost: 380 };
 
@@ -1290,7 +1302,7 @@ export const PRISONER = {
   xp: [20, 40, 100, 160, 220], // a prisoner's climb: husk → root, root → a line, then up the line (or a special's 등급), by the step it is on
 };
 export type EventId = 'armory' | 'refugees' | 'chapel' | 'merchant' | 'ruins'
-  | 'wreck' | 'burnt' | 'captive' | 'ice' | 'whalers' | 'abbey' | 'storm' | 'trader' | 'whitePass' | 'whiteDeserters' | 'whiteSmith'
+  | 'wreck' | 'burnt' | 'captive' | 'ice' | 'whalers' | 'abbey' | 'storm' | 'trader' | 'whitePass' | 'whiteDeserters' | 'greyKnights' | 'whiteSmith'
   | 'lionManor' | 'lionLevy' | 'lionKnights' | 'wolfNomads' | 'wolfCaravan' | 'wolfHorses'
   | 'nobleCompany' | 'siegePrep' | 'royalSpy' // 4장's own (set on its road, never drawn)
   | 'mercs' | 'fieldHospital' | 'duel' | 'gamble' | 'oldMap' | 'spring' | 'hunt' | 'deserter' | 'smith' | 'oldField'
@@ -1310,6 +1322,7 @@ export const EVENTS: Record<EventId, { name: string; text: string; options: [str
   merchant: { name: '떠돌이 행상인', text: '유물 상점', options: ['', ''] },
   ruins: { name: '버려진 진지', text: '남은 유물 1개', options: ['', '팔기: 금 +50'] },
   whitePass: { name: '무너진 고갯길', head: '산간 교역로', line: '낙석이 옛길을 막고 있다', text: '짐을 들고 산길을 넘거나 돌아갈 수 있다', options: ['강행: 병사 경험치 +25 · 부상 위험', '우회: 금 +20'] },
+  greyKnights: { name: '무너진 탑의 종사들', head: '회색 탑 가문의 종사', line: '무너진 회색 탑에서 살아 나온 종사들이 해안 동굴에 모였다', text: '백작을 잃고도 문장은 버리지 않았다', options: ['영입: 금 45 · 회색 탑 종사 1명', '식량 나눔: 병사 경험치 +12'] },
   whiteDeserters: { name: '고개의 패잔병', head: '은고개 가문의 종사', line: '빼앗긴 성에서 탈출한 종사들이 길가에 모였다', text: '그들은 먹을거리와 일자리를 구한다', options: ['영입: 금 50 · 은고개 종사 1명', '식량 나눔: 병사 경험치 +15'] },
   whiteSmith: { name: '고개의 대장간', head: '산간 대장간', line: '대장장이가 부서진 장비를 살핀다', text: '남은 강철을 손질해 병사들의 훈련을 도울 수 있다', options: ['장비 정비: 병사 1명 승급 가능', '고철 판매: 금 +45'] },
   lionManor: { name: '버려진 기사 영지', head: '왕령의 빈 영주관', line: '왕가에 땅을 빼앗긴 기사의 집이 비어 있다', text: '무너진 지붕 아래 쓸 만한 것이 남았을지 모른다', options: ['뒤지기: 유물 1개 · 병사 1명 부상', '마구간에서 쉬기: 부상자 회복'] },
@@ -1398,7 +1411,7 @@ const EV_ART: readonly string[] = typeof __EV_ART__ !== 'undefined' ? __EV_ART__
 const drawn = (ids: EventId[]) => ids.filter((id) => EV_ART.includes(id));
 const NEW_COMMON = drawn(['mercs', 'fieldHospital', 'duel', 'gamble', 'oldMap', 'spring', 'hunt', 'deserter', 'smith', 'oldField', 'brokenCart', 'storyteller', 'plague', 'instructor', 'ambush']);
 export const REALM_EVENTS: Record<Realm, EventId[]> = {
-  dead: ['armory', 'refugees', 'chapel', 'merchant', 'ruins', ...NEW_COMMON, ...drawn(['tomb', 'lantern', 'watchman'])],
+  dead: ['armory', 'refugees', 'chapel', 'merchant', 'ruins', ...NEW_COMMON, ...drawn(['tomb', 'lantern', 'watchman', 'greyKnights'])],
   north: ['wreck', 'burnt', 'captive', 'ice', 'whalers', 'abbey', 'storm', 'trader', ...NEW_COMMON, ...drawn(['runestone'])],
   south: ['wreck', 'burnt', 'captive', 'whalers', 'abbey', 'trader', ...NEW_COMMON, ...drawn(['oasis', 'sandstorm', 'slavers'])],
   west: ['wreck', 'burnt', 'captive', 'whalers', 'abbey', 'trader', ...NEW_COMMON, ...drawn(['ironMine', 'taxman', 'boltNest'])],
@@ -1408,7 +1421,7 @@ export const REALM_EVENTS: Record<Realm, EventId[]> = {
 };
 export const EVENT_LIST = REALM_EVENTS.dead;
 
-export type HeroKind = 'heroSword' | 'heroSpear' | 'heroGreat' | 'heroBow' | 'heroXbow';
+export type HeroKind = 'heroSword' | 'heroSpear' | 'heroGreat' | 'heroBow' | 'heroXbow' | 'heroThrow' | 'heroSling';
 /** Each kind of hero comes under one of five names and in one of five colours (cloak and trim), drawn when it joins. */
 export const HERO_NAMES: Record<HeroKind, string[]> = {
   heroGreat: ['바르크', '고드릭', '하랄', '브란', '울릭'],
@@ -1416,6 +1429,8 @@ export const HERO_NAMES: Record<HeroKind, string[]> = {
   heroBow: ['카이', '로빈', '에드릭', '알윈', '윌림'],
   heroSpear: ['미라', '오스윈', '브리타', '레오나', '군터'],
   heroXbow: ['로탄', '베른', '지그', '오도', '헤드윅'],
+  heroThrow: ['네사', '타냐', '우나', '셀린', '이르마'],
+  heroSling: ['마그다', '레나', '토비', '헬가', '니나'],
 };
 export const HERO_LOOKS = [
   { name: '진홍', color: '#d8342c' },
@@ -1472,6 +1487,8 @@ export const HERO_PERKS: Record<HeroKind, [Perk, Perk][]> = {
   heroGreat: [['wideSweep', 'armorSplit'], ['whirl', 'momentum'], ['execute', 'unyielding']],
   heroBow: [['farShot', 'rapid'], ['volley', 'fireArrow'], ['burst', 'marksman']],
   heroXbow: [['bodkin', 'quickLoad'], ['pierceBolt', 'pavise'], ['sniper', 'xbowDrill']],
+  heroThrow: [['farShot', 'rapid'], ['volley', 'burst'], ['marksman', 'fireArrow']],
+  heroSling: [['farShot', 'rapid'], ['volley', 'burst'], ['marksman', 'fireArrow']],
 };
 
 // ---------- 기질 · 부상 · 흉터: what makes one soldier unlike the next ----------

@@ -5,7 +5,7 @@ import type { HeroKind, Realm } from './data.ts';
 
 export interface HeroTrait { name: string; note: string }
 export interface HeroSkill extends HeroTrait { cooldown: number }
-export type HeroKey = 'elin' | 'gunter' | 'mira' | 'oswin' | 'bran' | 'ulric' | 'kai' | 'rowena' | 'rothan' | 'hedwig' | 'barak' | 'sigrid' | 'kasim' | 'laila' | 'marcel' | 'odo' | 'urs' | 'bern' | 'guillaume' | 'matilda' | 'bayar' | 'sorkhan';
+export type HeroKey = 'elin' | 'gunter' | 'mira' | 'oswin' | 'bran' | 'ulric' | 'kai' | 'rowena' | 'rothan' | 'hedwig' | 'barak' | 'sigrid' | 'kasim' | 'laila' | 'marcel' | 'odo' | 'urs' | 'bern' | 'guillaume' | 'nessa' | 'magda' | 'matilda' | 'bayar' | 'sorkhan';
 export interface HeroDef {
   id: number;
   key: HeroKey; // which passive and skill the battle gives it (HERO_FX)
@@ -79,6 +79,18 @@ export const HERO_DEFS: HeroDef[] = [
     skill: { name: '관통 볼트', note: '일직선의 적을 모두 관통하며 1.5배 피해', cooldown: 10 },
     merit: ['첫 발 피해 3배', '관통 볼트 2배'] },
 
+  { id: 23, key: 'nessa', name: '네사', kind: 'heroThrow', weapon: '투창', origin: '초원 유목민', region: null, look: 0,
+    short: '말을 잃고 걸어서 싸우게 된 초원의 투창 사냥꾼',
+    bio: '네사는 초원에서 말 위에서 투창으로 영양을 쫓던 사냥꾼이었다. 망자가 처음 바다를 건너온 해, 무리를 지키다 말이 쓰러졌고 네사는 그 자리에 남아 말 곁에서 해가 질 때까지 투창을 던졌다. 그 뒤로 다시 말을 타지 않는다. 얼굴의 붉은 줄은 그날 말의 피로 그은 것이라고들 하지만, 네사는 그냥 사냥꾼의 칠이라고만 한다.',
+    passive: { name: '방패 꿰기', note: '투창에 맞은 적은 5초 동안 방패로 막지 못함' },
+    skill: { name: '세 자루 연투', note: '가까운 적 3명에게 차례로 투창, 맞은 적 1초 둔화', cooldown: 12 },
+    merit: ['방패 꿰기 8초', '네 자루 연투'] },
+  { id: 24, key: 'magda', name: '마그다', kind: 'heroSling', weapon: '돌팔매', origin: '산악 부족', region: null, look: 3,
+    short: '늑대 잡던 덫과 돌팔매로 망자를 잡는 산골 사냥꾼',
+    bio: '마그다는 산골 마을에서 늑대 덫을 놓던 사냥꾼의 딸이다. 망자가 고갯길을 넘어오던 밤, 마을 장정들이 창을 들고 나갈 때 마그다는 덫 사슬을 메고 앞질러 갔다. 아침에 장정들이 본 것은 사슬에 묶여 버둥거리는 해골들과 그 앞에 앉아 돌을 고르던 열다섯 살짜리였다. 몸집은 작아도 아무도 마그다의 가방에 손대지 않는다.',
+    passive: { name: '사냥꾼의 눈', note: '묶이거나 기절·둔화된 적에게 피해 +40%' },
+    skill: { name: '덫 사슬', note: '적이 가장 많이 몰린 곳에 덫 사슬을 던져 반경 1.6 안의 적을 2초 묶음(이동 불가)', cooldown: 15 },
+    merit: ['묶인 적 피해 +60%', '덫 사슬 3초'] },
   // ---------- 지역 장수: 망자 (1장) ----------
   { id: 11, key: 'hedwig', name: '헤드윅', kind: 'heroSword', weapon: '검방패 (십자 장검)', origin: '안개섬 수도원', region: 'dead', look: 1,
     short: '수도원의 동료들을 다시 잠들게 하려는 퇴마 기사',
@@ -214,6 +226,8 @@ export const HERO_FX = {
   matilda: { riderDmg: [0.3, 0.5], chargeR: 3, chargeCut: 0.4, snipeMul: [2.5, 3.5], slowFor: 1 },
   bayar: { speed: [0.15, 0.25], moveAcc: 15, markMul: 1.6, markFor: [4, 6], markDmg: 0.3 },
   sorkhan: { riderDmg: [0.4, 0.6], slowFor: 1, reach: 2.8, stun: [1.5, 2.5], hookMul: 1.4 },
+  nessa: { breakFor: [5, 8], volleyN: [3, 4], volleyMul: 1.0, slowFor: 1 },
+  magda: { heldDmg: [0.4, 0.6], snareR: 1.6, snareFor: [2, 3], reach: 6.5 },
 } as const satisfies Record<HeroKey, Record<string, number | readonly [number, number]>>;
 /** The value at this merit step: a pair's first value before the step that strengthens it, its second from then on. */
 export const fx = (v: number | readonly [number, number], strong: boolean) => (typeof v === 'number' ? v : v[strong ? 1 : 0]);
@@ -243,5 +257,7 @@ export const HERO_BODY: Record<HeroKey, HeroBody> = {
   sorkhan: { hp: 1.05, dmg: 1.05, def: 0, speed: 1.05, cooldown: 1.0, range: 0.4, eva: 0 },
   rothan: { hp: 1.0, dmg: 1.1, def: 0, speed: 1.0, cooldown: 1.0, range: 0.5, eva: 0 },
   odo: { hp: 1.1, dmg: 1.0, def: 1, speed: 0.9, cooldown: 0.9, range: 0, eva: 0 },
+  nessa: { hp: 1.0, dmg: 1.05, def: 0, speed: 1.05, cooldown: 1.0, range: 0, eva: 5 },
+  magda: { hp: 0.9, dmg: 1.0, def: 0, speed: 1.0, cooldown: 0.95, range: 0.3, eva: 5 },
 };
 export const heroBody = (id: number): HeroBody | undefined => { const d = heroDef(id); return d ? HERO_BODY[d.key] : undefined; };
