@@ -13,7 +13,7 @@
 | 4장 3번 노드 `public/assets/story/crown-clash.webp`(진입 장면), `public/assets/map/clash.webp`(지도 노드 그림) | Gemini Plus (소유자 제공, 2026-12-20 생성) | 장면은 1344×756 원본을 1600×900으로 맞춤, 노드 그림은 배경을 투명하게 따고 192로 축소. 원본의 Gemini 반짝이 표시(✦)는 장면에 그대로 둠. [약관](https://policies.google.com/terms) |
 | 백십자 인카운터 `public/assets/ui/ev-white*.webp` 3장 및 `public/assets/terrain/white-*.webp` 7장 | 프로젝트 소유자 제공 생성 이미지 (개별 생성 ID·요금제 미확인) | 출시 전 생성 기록·상업 이용 및 재배포 조건 확인, 일부 텍스처의 원본 워터마크 보존 및 표시 조건 점검. |
 | 백십자 팩션 문장 `public/assets/crests/white.png` | 프로젝트 소유자 제공 생성 이미지 A안 (개별 생성 ID·요금제 미확인) | 원본 시안에서 선택 문장 분리 및 투명 PNG 변환. 출시 전 생성 기록·상업 이용 및 재배포 조건 확인 필요. |
-| 은고개 가문 문장 `public/assets/crests/alpine.png` | 프로젝트 소유자 제공 생성 이미지 C안 (개별 생성 ID·요금제 미확인) | 원본 시안에서 선택 문장 분리 및 투명 PNG 변환. 출시 전 생성 기록·상업 이용 및 재배포 조건 확인 필요. |
+| 은고개 가문 문장 `public/assets/crests/alpine-pavise.png` | 프로젝트 소유자가 Gemini Plus(Nano Banana)로 생성한 이미지 (2026-12-24, 파비스 쇠뇌병 컨셉으로 교체) | 투명 배경 원본을 잘라 256×256 PNG로 맞춤. Gemini Plus 이용 약관의 상업 이용 조건을 따름. |
 | public/models/ GLB 16개 | Tripo AI Pro | 생성 기록 및 사용한 원본 이미지의 권리 확인. [약관](https://www.tripo3d.ai/terms) |
 | 메인 화면 main_menu.webp | ChatGPT 무료 | 생성 기록 보관. [약관](https://openai.com/policies/terms-of-use/) |
 | `public/assets/perks/prisoners.webp` (포로 징집 특전 카드) | Gemini Plus (소유자 제공, 2026-12-19 생성, 개별 ID 미확인) | 원본 16:9를 4:3 720×540으로 잘라 webp 변환. [약관](https://policies.google.com/terms) |

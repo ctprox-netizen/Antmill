@@ -2,6 +2,9 @@
 export interface PatchNote { v: string; d: string; items: string[] } // d: the day it shipped (KST, YYYY-MM-DD): the notes are tabbed by day
 
 export const PATCH_NOTES: PatchNote[] = [
+  { v: '0.223.11', d: '2026-12-24', items: [
+    '은고개 가문 문장을 파비스와 쇠뇌, 설산 고개 문장으로 교체.',
+  ] },
   { v: '0.223.10', d: '2026-12-24', items: [
     '은고개 가문을 파비스 쇠뇌병으로 변경. 1초 서 있으면 파비스를 등에서 꺼내 앞에 세우고(화살 피해 −40%, 방어 +3) 그 위에 쇠뇌를 걸고 사격, 이동 명령 시 회수해 등에 멘 뒤 이동. 근위대는 바로 뒤 아군의 화살 피해도 감소.',
     '잿빛 장원 가문에 돌격 저지 추가. 대신 방패 깨기와 경직 제거.',
