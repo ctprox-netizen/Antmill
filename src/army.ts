@@ -1,6 +1,7 @@
 // The player's army between battles: soldiers, heroes, promotions, hiring, who died.
 import { hasSkill } from './skills.ts';
-import { ASC, asc, nobleExtraAt, realmsForChapter, rewardMul, PERK_FX, CAMP, CAMPAIGN, GOAL, HUTS, REP, HOUSES, NOBLE_COMPANY, type Formation, type EventId, HIRE, ORIGINS, PEOPLES, isHouse, houseOf, capsAt, PROMOTIONS, RELICS, bossRelics, RELIC_DROP, RELIC_LIST, UNITS, MASTERY, finalKind, promoteCost, promoteXp, type GoalKind, type HeroKind, type Origin, type Realm, type Perk, type RelicFit, type RelicId, type RelicTier, type UnitKind, type RunPerk, PRISONER, FOE_TREES, foeLine, foeTierOf, TRAITS, WOUNDS, type TraitId, type WoundId } from './data.ts';
+import { doctrineOffer, BASE_DOCTRINES, type DoctrineId } from './doctrine.ts';
+import { ROUTE, ASC, asc, nobleExtraAt, realmsForChapter, rewardMul, PERK_FX, CAMP, CAMPAIGN, GOAL, HUTS, REP, HOUSES, NOBLE_COMPANY, type Formation, type EventId, HIRE, ORIGINS, PEOPLES, isHouse, houseOf, capsAt, PROMOTIONS, RELICS, bossRelics, RELIC_DROP, RELIC_LIST, UNITS, MASTERY, finalKind, promoteCost, promoteXp, type GoalKind, type HeroKind, type Origin, type Realm, type Perk, type RelicFit, type RelicId, type RelicTier, type UnitKind, type RunPerk, PRISONER, FOE_TREES, foeLine, foeTierOf, TRAITS, WOUNDS, type TraitId, type WoundId } from './data.ts';
 import { bornTraits, ensureTraits, rollScar, rollWound, slotKey, soldierMods } from './traits.ts';
 const BOSS_KINDS_ALL = new Set<UnitKind>(Object.values(FOE_TREES).map((t) => t.boss));
 import { rng } from './hex.ts';
@@ -35,6 +36,9 @@ export interface Army {
   rep?: Partial<Record<Origin, number>>; // 출신 평판
   heroSquads?: boolean; // heroes are formed like soldiers (0.139): in older saves a hero's squad 0 meant 'apart, but fighting'
   perk?: RunPerk; // 특전 chosen at the start of this run
+  doctrines?: DoctrineId[]; // 교리: the ways of war held, one taken from each boss's spoils at most
+  docOffer?: DoctrineId[]; // the boss's two doctrines beside its two relics, until one of the four is taken
+  guide?: GuideStep[]; // 입문 해금 (0단계): the systems opened so far this run; absent, every system is open
   prisoners?: Soldier[]; // 포로 징집: captured foes (tier: their 등급), squad 1 in the 포로 부대, 0 waiting
 }
 
@@ -208,6 +212,26 @@ export function hirePeoples(army: Army, village: Place): Origin[] {
   if (village.origin && PEOPLES.includes(village.origin) && !selected.includes(village.origin)) selected[2] = village.origin;
   return selected;
 }
+/** 입문 해금 (0단계): a first run, or one asked to again, opens the game's systems one by one along the route; every other run has them all. */
+export type GuideStep = 'hire' | 'relic' | 'gear' | 'formation' | 'doctrine' | 'house' | 'hidden' | 'perk';
+export const GUIDE_STEPS: GuideStep[] = ['hire', 'relic', 'gear', 'formation', 'doctrine', 'house', 'hidden', 'perk'];
+export const guideOpen = (army: Pick<Army, 'guide'>, step: GuideStep) => !army.guide || army.guide.includes(step);
+/** The steps now due (in order, not yet opened): where the army stands, and whether it has just walked into a village. */
+export function guideDue(army: Army, inVillage = false): GuideStep[] {
+  if (!army.guide) return [];
+  const ch = army.route.chapter, row = army.route.row;
+  const due: Record<GuideStep, boolean> = {
+    hire: inVillage || ch > 1,
+    relic: army.relics.length > 0 || !!army.offer?.length || ch > 1, // the first elite's spoils (or any relic found first)
+    gear: ch > 1 || row >= ROUTE.shopRow,
+    formation: ch > 1 || row >= GOAL.row,
+    doctrine: !!army.docOffer?.length || ch > 1, // the first boss's spoils
+    house: ch >= 2,
+    hidden: ch >= 3 || (ch === 2 && row >= GOAL.row),
+    perk: ch >= 3,
+  };
+  return GUIDE_STEPS.filter((x) => due[x] && !army.guide!.includes(x));
+}
 export function hireBoard(army: Army, village: Place): (HireSlot | null)[][] {
   if (village.slots) return traitBoard(army, village.slots, village);
   const peoples = hirePeoples(army, village);
@@ -239,7 +263,7 @@ export function hireBoard(army: Army, village: Place): (HireSlot | null)[][] {
   });
   // 2장: a dedicated row for the local ruling house; each realm supplies its own noble household.
   const realm = realmOf(army.route);
-  {
+  if (guideOpen(army, 'house')) {
     // now and then the retainers in the row are another house of this 장 (외지) instead of the local one: the same count and the same odds of a 3티어
     let house = houseOf(realm);
     if (army.route.chapter >= 2 && army.rand() < HIRE.foreignNobleChance) {
@@ -260,7 +284,7 @@ function traitBoard(army: Army, slots: (HireSlot | null)[][], village: Place) {
   slots.forEach((row, ri) => row.forEach((slot, ci) => {
     if (!slot || slot.traits) return;
     const b = bornTraits(slotKey(army.seed, at.row + army.route.chapter * 40 + at.col * 1000, ri, ci, slot.kind));
-    slot.traits = b.traits; if (b.hidden) slot.hidden = b.hidden;
+    slot.traits = b.traits; if (b.hidden && guideOpen(army, 'hidden')) slot.hidden = b.hidden;
   }));
   return slots;
 }
@@ -644,7 +668,12 @@ export function take(army: Army, r: RelicId) {
 /** Choose one of the elite's spoils (or none, with null). */
 export function choose(army: Army, r: RelicId | null) {
   if (r && army.offer?.includes(r)) take(army, r);
-  army.offer = undefined;
+  army.offer = undefined; army.docOffer = undefined;
+}
+/** 교리 from a boss's spoils in place of its relic: held from the next fight on, beside any taken before. */
+export function takeDoctrine(army: Army, d: DoctrineId) {
+  if (army.docOffer?.includes(d) && !army.doctrines?.includes(d)) (army.doctrines ??= []).push(d);
+  army.offer = undefined; army.docOffer = undefined;
 }
 /** Has the army beaten the last general of the last chapter? */
 export const campaignWon = (army: Army) => !army.developerMode && finished(army.route) && army.route.chapter >= CAMPAIGN.released && army.route.rows[army.route.row]?.[army.route.col]?.type === 'boss';
@@ -923,6 +952,7 @@ export const availablePrisoners = (army: Army) => PRISONERS.filter(k => routePeo
 export function settle(army: Army, res: BattleResult, boss: boolean, elite = false, goal?: GoalKind, story = false): Report { // story: a fight a road meeting led to — only its promised prize, no spoils of its own
   const meritBefore = new Map(army.heroes.map((h) => [h.id, armyMerit(army, h)] as const));
   recordBattleHistory(army, res);
+  const fieldedKinds = army.soldiers.filter((s) => res.xp.has(s.id)).map((s) => s.kind); // 교리: those sent in, the fallen too
   const kills = [...res.kills.values(), ...res.heroKills.values()].reduce((a, b) => a + b, 0);
   let gold = (res.won ? CAMPAIGN.goldWin + (owns(army, 'bell') ? RELIC_DROP.bellGold : 0) : 0) + kills * (army.perk === 'plunder' ? PERK_FX.plunderGold : CAMPAIGN.goldPerKill); // 전리품 사냥꾼
   if (owns(army, 'goldCrescent')) gold = Math.round(gold * 1.25); // 황금 초승달 장식: the fight's own pay, a quarter more
@@ -1009,6 +1039,11 @@ export function settle(army: Army, res: BattleResult, boss: boolean, elite = fal
   // 보스 전리품: the boss's own two spoils, one to choose (shown like an elite's spoils); none left, a relic as before
   const bossPick = res.won && boss ? bossRelics(realmOf(army.route)).filter((r) => !owns(army, r)) : [];
   if (bossPick.length) army.offer = bossPick;
+  // 교리: beside the boss's relics, two ways of war (the one this fight's muster is nearest, and one more); not after the last boss
+  if (bossPick.length && army.route.chapter < 4) {
+    const d = doctrineOffer(fieldedKinds, army.doctrines ?? [], BASE_DOCTRINES, () => army.rand());
+    if (d.length) army.docOffer = d;
+  }
   const bossRelic = res.won && boss && !bossPick.length ? draw(army, tierOf(army, RELIC_DROP.eliteTiersLate)) : null;
   if (bossRelic) take(army, bossRelic);
   // the prisoner joins if there is room (with none, it is set free and goes home)
@@ -1027,8 +1062,8 @@ export function settle(army: Army, res: BattleResult, boss: boolean, elite = fal
   let found: RelicId | null = null;
   let foundEquipment: EquipmentId | null = null;
   if (res.won && elite) army.offer = offer(army, RELIC_DROP.eliteOffer + (army.perk === 'dealer' ? PERK_FX.dealerSpoils : 0), army.route.row >= RELIC_DROP.lateRow ? RELIC_DROP.eliteTiersLate : RELIC_DROP.eliteTiers, true);
-  else if (res.won && !boss && !story && army.rand() < RELIC_DROP.battle + (goal === 'seal' ? GOAL.sealRelic : 0)) { found = draw(army, tierOf(army, RELIC_DROP.battleTiers)); if (found) take(army, found); }
-  const equipmentReward = res.won && !story ? rollEquipmentReward(army.rand, equipmentTierForRow(army.route.row), elite, boss, (id) => anyWears(army, id)) : null;
+  else if (res.won && !boss && !story && guideOpen(army, 'relic') && army.rand() < RELIC_DROP.battle + (goal === 'seal' ? GOAL.sealRelic : 0)) { found = draw(army, tierOf(army, RELIC_DROP.battleTiers)); if (found) take(army, found); }
+  const equipmentReward = res.won && !story && guideOpen(army, 'gear') ? rollEquipmentReward(army.rand, equipmentTierForRow(army.route.row), elite, boss, (id) => anyWears(army, id)) : null;
   if (equipmentReward) { foundEquipment = equipmentReward; const stock = army.equipmentInventory ??= {}; stock[foundEquipment] = (stock[foundEquipment] ?? 0) + 1; }
   // 포로 징집: each of the host felled has a small chance to join the 포로 부대, while there is room
   const captured: UnitKind[] = [];

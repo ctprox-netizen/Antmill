@@ -9100,3 +9100,166 @@ body.show-info-on #village .hire-board .hire-cell:not(.empty):not(.sold) .hire-t
 #village .village-side:has(.inn-card) > .stall.inn { flex: 1 1 0; }
 /* …and with someone at the inn the stall's rows sit a little lower, giving that height to the figures */
 [data-ui="wood"] #village .village-side:has(.inn-card) .stall:not(.inn) .stall-item { --h: 48px; }
+/* 입문 해금 (0단계): the card of a system newly open, and the picker's box to go through it again */
+.game-confirm-dialog.guide-dialog { width: min(720px, 94vw); }
+.guide-dialog > p { max-width: 560px; margin-left: auto; margin-right: auto; }
+.guide-dialog .guide-cards .run-perk-art { object-fit: contain; padding: 8px; }
+.guide-dialog .run-perk-card { cursor: default; }
+.guide-dialog .guide-step { margin: 10px 0 0; font-size: 13px; opacity: .82; }
+.lv-dialog .lv-guide { display: flex; align-items: center; justify-content: center; gap: 6px; margin: 8px 0 0; font: 700 13px 'Noto Sans KR', sans-serif; color: #f3e2b8; cursor: pointer; }
+.lv-dialog .lv-guide[hidden] { display: none; }
+.lv-dialog .lv-guide small { font-weight: 400; opacity: .75; }
+.lv-dialog .lv-guide input { width: 16px; height: 16px; margin: 0; accent-color: #d9a640; }
+
+/* 교리: a boss's spoils with two doctrines beside its two relics — the picture gives way, four cards in a row */
+#village.elite-spoils.doc-spoils #village-hire.spoils-layout { grid-template-columns: minmax(0, 1fr); }
+#village.elite-spoils.doc-spoils #village-hire .spoils-art { display: none; }
+#village.elite-spoils.doc-spoils #village-hire .spoils-pick { grid-column: 1; }
+#village.elite-spoils.doc-spoils #village-hire.spoils-layout .spoils-cards .relic { --ch: min(300px, calc(100dvh - 210px), calc((min(1000px, 100vw) - 90px) / 4 / .76)); }
+.doctrine-card { --dc: #8a6a3a; position: relative; display: flex; flex-direction: column; align-items: stretch; gap: 3px; min-width: 0; text-align: left;
+  padding: 10px 10px 9px; border: 2px solid var(--dc); border-radius: 4px 4px 14px 14px; color: #f3e3c0; font: inherit; cursor: pointer;
+  background: linear-gradient(180deg, #5a2a20 0, #3c1d17 60%, #2c1611); box-shadow: inset 0 0 0 1px #00000055, 0 4px 10px #0007; transition: transform .12s; }
+.doctrine-card:hover { filter: brightness(1.1); }
+.doctrine-card.whole { --dc: #e8c46d; box-shadow: inset 0 0 0 1px #00000055, 0 0 14px #e8c46d66; }
+.doctrine-card .doc-flag { position: absolute; right: 8px; top: 4px; color: #e8c46d; font-size: 20px; text-shadow: 0 1px 2px #000; }
+.doctrine-card .doc-kind { color: #d9a86a; font-size: 10px; letter-spacing: .04em; }
+.doctrine-card > b { font-size: 16px; color: #ffe2a0; line-height: 1.15; }
+.doctrine-card .doc-count { font-size: 11px; color: #e6d2a8; }
+.doctrine-card .doc-count i { font-style: normal; color: #ffd45c; }
+.doctrine-card .doc-steps { list-style: none; margin: 3px 0 0; padding: 0; display: flex; flex-direction: column; gap: 3px; }
+.doctrine-card .doc-steps li { font-size: 10.5px; line-height: 1.3; color: #a99273; padding: 3px 5px; border-radius: 5px; background: #00000030; }
+.doctrine-card .doc-steps li em { font-style: normal; font-weight: 700; margin-right: 4px; color: #8f7a5c; }
+.doctrine-card .doc-steps li.on { color: #f8e8c4; background: #8a5a2a66; }
+.doctrine-card .doc-steps li.on em { color: #ffd45c; }
+.doctrine-card .doc-steps li:last-child { border: 1px dashed #e8c46d55; }
+.doctrine-card .doc-steps li:last-child.on { border-style: solid; border-color: #e8c46d; }
+#village.elite-spoils .spoils-cards .doctrine-card { flex: 0 0 auto; height: min(300px, calc(100dvh - 210px)); width: calc((min(1000px, 100vw) - 90px) / 4); overflow: hidden; }
+#village.elite-spoils .spoils-cards .doctrine-card.picked { --dc: #ffd45c; transform: translateY(-3px); }
+.doc-chip { display: inline-flex; align-items: center; gap: 4px; margin-left: 8px; padding: 2px 8px; border: 1px solid #b8893a; border-radius: 4px 4px 9px 9px;
+  background: linear-gradient(180deg, #5a2a20, #3c1d17); color: #f3e3c0; font: inherit; font-size: 12px; vertical-align: middle; cursor: pointer; }
+.doc-chip .doc-flag { color: #e8c46d; } .doc-chip small { color: #d9b98a; font-size: 11px; }
+.doc-chip.whole { border-color: #ffd45c; box-shadow: 0 0 8px #e8c46d88; }
+#map-doctrine { margin: 0 0 4px; }
+.doc-pop { position: fixed; z-index: 60; width: 290px; }
+.doc-pop .doctrine-card { width: 100%; cursor: default; }
+.doc-burst { position: fixed; left: 50%; top: 17%; z-index: 40; transform: translateX(-50%); pointer-events: none; display: flex; flex-direction: column; align-items: center; gap: 2px;
+  padding: 8px 22px 10px; border: 2px solid #b8893a; border-radius: 4px 4px 16px 16px; background: linear-gradient(180deg, #5a2a20ee, #2c1611ee); color: #f3e3c0; text-align: center;
+  animation: docIn 2.4s ease forwards; box-shadow: 0 6px 18px #000a; }
+.doc-burst small { color: #d9a86a; font-size: 12px; letter-spacing: .12em; }
+.doc-burst b { font-size: 22px; color: #ffe2a0; }
+.doc-burst span { font-size: 12px; max-width: 440px; }
+.doc-burst.whole { border-color: #ffd45c; animation-duration: 3.4s; box-shadow: 0 0 30px #e8c46daa, 0 6px 18px #000a; }
+.doc-burst.whole b { font-size: 30px; text-shadow: 0 0 12px #ffcf4a; }
+.doc-burst.whole small { color: #ffd45c; font-size: 14px; }
+@keyframes docIn { 0% { opacity: 0; transform: translate(-50%, -12px) scale(.9); } 10% { opacity: 1; transform: translate(-50%, 0) scale(1.04); } 16% { transform: translate(-50%, 0) scale(1); } 82% { opacity: 1; } 100% { opacity: 0; } }
+@media (max-height: 500px) {
+  #village.elite-spoils .spoils-cards .doctrine-card { height: calc(100dvh - 150px); padding: 6px 7px; }
+  #village.elite-spoils.doc-spoils #village-hire.spoils-layout .spoils-cards .relic { --ch: min(calc(100dvh - 150px), calc((100vw - 70px) / 4 / .76)); }
+  .doctrine-card > b { font-size: 13px; } .doctrine-card .doc-steps li { font-size: 9px; padding: 2px 4px; } .doctrine-card .doc-count { font-size: 10px; }
+  .doc-burst { top: 12%; } .doc-burst.whole b { font-size: 22px; }
+}
+.doc-burst { flex-direction: row; gap: 18px; }
+.doc-burst .doc-line { display: flex; flex-direction: column; align-items: center; gap: 2px; }
+.doc-burst .doc-line.whole b { font-size: 30px; text-shadow: 0 0 12px #ffcf4a; } .doc-burst .doc-line.whole small { color: #ffd45c; font-size: 14px; }
+.doc-burst.whole b { font-size: 22px; text-shadow: none; } .doc-burst.whole small { font-size: 12px; color: #d9a86a; }
+.doc-chips { display: inline-flex; flex-wrap: wrap; gap: 4px; vertical-align: middle; }
+.doc-chips .doc-chip { margin-left: 0; } .doc-chips:not(#map-doctrine) { margin-left: 8px; }
+@media (max-height: 500px) { .doc-burst .doc-line.whole b { font-size: 22px; } .doc-burst { gap: 10px; padding: 6px 12px; } }
+/* 교리 전리품: four cards sized to the panel's inside */
+#village.elite-spoils.doc-spoils { --dw: calc((min(1000px, 100vw - 24px) - 150px) / 4); }
+#village.elite-spoils.doc-spoils #village-hire.spoils-layout .spoils-cards { gap: 10px; }
+#village.elite-spoils.doc-spoils #village-hire.spoils-layout .spoils-cards .relic { --ch: min(300px, calc(100dvh - 210px), calc(var(--dw) / .76)); }
+#village.elite-spoils.doc-spoils .spoils-cards .doctrine-card { width: var(--dw); height: min(300px, calc(100dvh - 210px), calc(var(--dw) / .76)); }
+@media (max-height: 500px) {
+  #village.elite-spoils.doc-spoils { --dw: calc((100vw - 24px - 90px) / 4); }
+  #village.elite-spoils.doc-spoils #village-hire.spoils-layout .spoils-cards .relic { --ch: min(calc(100dvh - 140px), calc(var(--dw) / .76)); }
+  #village.elite-spoils.doc-spoils .spoils-cards .doctrine-card { height: min(calc(100dvh - 140px), calc(var(--dw) / .76)); }
+}
+#village.elite-spoils.doc-spoils .spoils-pick { width: 100%; container-type: inline-size; }
+#village.elite-spoils.doc-spoils .spoils-cards { --dw: calc((100cqw - 30px) / 4); }
+@media (max-height: 500px) {
+  #village.elite-spoils.doc-spoils #village-hire.spoils-layout .spoils-cards .relic { --ch: min(calc(100dvh - 180px), calc(var(--dw) / .76)); }
+  #village.elite-spoils.doc-spoils .spoils-cards .doctrine-card { height: min(calc(100dvh - 180px), calc(var(--dw) / .76)); overflow-y: auto; }
+}
+/* 교리 in a boss's spoils: the same framed card as the relics beside it */
+#village.elite-spoils #village-hire.spoils-layout .spoils-cards .relic.doc-framed { gap: 1px; }
+#village.elite-spoils #village-hire.spoils-layout .spoils-cards .relic .pip.rar-doc { color: #8a2a1c; }
+#village.elite-spoils #village-hire.spoils-layout .spoils-cards .relic .art image { image-rendering: auto; }
+.relic.doc-framed .doc-pips { display: flex; align-items: center; gap: 3px; margin: 1px 0; font-size: 10px; color: #6b4a2a; }
+.relic.doc-framed .doc-pips i { font-style: normal; min-width: 17px; padding: 0 3px; border-radius: 8px; border: 1px solid #9c7b50; color: #8a7050; font-weight: 700; line-height: 14px; }
+.relic.doc-framed .doc-pips i.on { background: #a3271c; border-color: #a3271c; color: #fbe9c6; }
+.relic.doc-framed .doc-pips em { font-style: normal; font-weight: 800; color: #3a2614; }
+#village.elite-spoils #village-hire.spoils-layout .spoils-cards .relic.doc-framed p.doc-who { color: #6b4a2a; font-size: 10px; }
+#village.elite-spoils #village-hire.spoils-layout .spoils-cards .relic.doc-framed p.doc-now { color: #3a2614; font-size: 10.5px; }
+#village.elite-spoils #village-hire.spoils-layout .spoils-cards .relic.doc-framed p.doc-whole { color: #8a2a1c; font-size: 10px; font-weight: 700; }
+#village.elite-spoils #village-hire.spoils-layout .spoils-cards .relic.doc-framed.whole .doc-pips em { color: #a3271c; }
+@media (max-height: 500px) {
+  .relic.doc-framed .doc-pips { font-size: 8.5px; } .relic.doc-framed .doc-pips i { min-width: 14px; line-height: 12px; }
+  #village.elite-spoils #village-hire.spoils-layout .spoils-cards .relic.doc-framed p.doc-now,
+  #village.elite-spoils #village-hire.spoils-layout .spoils-cards .relic.doc-framed p.doc-whole { font-size: 8.5px; line-height: 1.2; }
+  #village.elite-spoils #village-hire.spoils-layout .spoils-cards .relic.doc-framed p.doc-who { display: none; }
+}
+#village.elite-spoils #village-hire.spoils-layout .spoils-cards .relic.doc-framed p.doc-now { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
+#village.elite-spoils #village-hire.spoils-layout .spoils-cards .relic.doc-framed p.doc-whole { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden; }
+#village.elite-spoils #village-hire.spoils-layout .spoils-cards .relic.doc-framed p.doc-whole { -webkit-line-clamp: 2; }
+/* 교리 in the battle's relic row, and on the setup's soldier cards */
+.relic-row .mini.doc-mini { position: relative; border-color: #a3271c; background: radial-gradient(circle, #5a2a20, #2c1611 75%); }
+.relic-row .mini.doc-mini.whole { border-color: #ffd45c; box-shadow: 0 0 8px #e8c46d99; }
+.relic-row .mini.doc-mini svg image { image-rendering: auto; }
+.relic-row .mini.doc-mini[data-n]::after { content: attr(data-n); position: absolute; right: -4px; top: -5px; padding: 0 4px; border-radius: 8px; background: #a3271c; color: #fbe9c6; font: 800 10px/14px system-ui, sans-serif; }
+.relic-row .mini.doc-mini.whole[data-n]::after { content: '완성'; background: #d9a83a; color: #2b1a0b; }
+#setup #squads .slot .doc-mark { position: absolute; left: 4px; bottom: 30px; z-index: 2; display: flex; gap: 1px; pointer-events: auto; }
+#setup #squads .slot .doc-mark i { display: block; width: 18px; height: 18px; border-radius: 50%; border: 1px solid #a3271c; background: #2c1611; overflow: hidden; }
+#setup #squads .slot .doc-mark svg { width: 100%; height: 100%; display: block; }
+#setup #squads .slot .equipment-mark ~ .doc-mark { left: 26px; }
+#setup #squads .slot .doc-mark { top: 4px; bottom: auto; left: 4px; }
+#setup #squads .slot .equipment-mark ~ .doc-mark { left: 4px; }
+#setup #squads .slot .doc-mark i { width: 16px; height: 16px; }
+
+/* 0.223: the last plain screens, painted like the codex — setup, promotion cards, patch notes, run history, test battle, share */
+[data-ui="wood"] #setup.sheet, [data-ui="wood"] #notes.sheet, [data-ui="wood"] #run-history.sheet, [data-ui="wood"] #test.sheet, [data-ui="wood"] #share.sheet {
+  background: none; border: 0; border-radius: 0; box-shadow: none;
+  border-image: url('/assets/ui/s-panel.webp') 64 fill / 34px stretch;
+  filter: drop-shadow(0 6px 14px rgba(0,0,0,.5));
+}
+[data-ui="wood"] #notes-title, [data-ui="wood"] #run-history-title, [data-ui="wood"] #test-title, [data-ui="wood"] #share-title {
+  display: inline-flex; align-items: center; align-self: flex-start; width: max-content; max-width: 100%; margin: 0 0 6px; padding: 5px 40px 6px;
+  border-image: url('/assets/ui/s-title.webp') 30 64 fill / 15px 34px stretch; color: #f6dc9a; text-shadow: 0 2px 2px #120a04; font-size: 18px; line-height: 1.2;
+}
+[data-ui="wood"] #setup .stage, [data-ui="wood"] #setup #squads .sortie, [data-ui="wood"] #setup #squads .bench, [data-ui="wood"] #setup .gear-shelf,
+[data-ui="wood"] .promo2 .promo2-card, [data-ui="wood"] #run-history .rh-body, [data-ui="wood"] #notes .notes-list,
+[data-ui="wood"] #test .test-field, [data-ui="wood"] #test .test-side, [data-ui="wood"] #test .test-picker {
+  background: none; border: 0; border-radius: 0; box-shadow: none;
+  border-image: url('/assets/ui/s-board.webp') 40 fill / 18px stretch;
+}
+[data-ui="wood"] .promo2 .promo2-card.on, [data-ui="wood"] .promo2 .promo2-card:hover { filter: brightness(1.12) drop-shadow(0 0 6px rgba(255,212,92,.55)); }
+[data-ui="wood"] #settings-tabs button, [data-ui="wood"] #notes-days button {
+  background: none; border: 0; border-radius: 0; box-shadow: none; color: #f6e5bd; text-shadow: 0 1px 2px #000;
+  border-image: url('/assets/ui/plate.webp') 30 fill / 9px stretch; filter: drop-shadow(0 2px 3px rgba(0,0,0,.45));
+}
+[data-ui="wood"] #settings-tabs button[aria-selected="true"], [data-ui="wood"] #notes-days button[aria-selected="true"], [data-ui="wood"] #notes-days button.on {
+  color: #fff3cf; box-shadow: none; filter: brightness(1.2) drop-shadow(0 0 3px #ffd45c) drop-shadow(0 0 7px rgba(255,212,92,.55));
+}
+[data-ui="wood"] #test .test-terrain-card { background-color: transparent; border: 0; border-radius: 0; box-shadow: none; border-image: url('/assets/ui/s-card.webp') 40 fill / 12px stretch; }
+[data-ui="wood"] #test .test-terrain-card[aria-pressed="true"], [data-ui="wood"] #test .test-terrain-card.on { border-image-source: url('/assets/ui/s-card-on.webp'); border-image-slice: 44 fill; }
+[data-ui="wood"] #village footer #village-squads, [data-ui="wood"] #notes-close, [data-ui="wood"] #run-history-close, [data-ui="wood"] #test-close, [data-ui="wood"] #share-copy, [data-ui="wood"] #share-close, [data-ui="wood"] #test-go {
+  background: none; border: 0; border-radius: 0; box-shadow: none; min-height: 34px; padding: 5px 24px; font-weight: 800;
+  border-image: url('/assets/ui/s-btn.webp') 26 40 fill / 13px 20px stretch; color: #f6e5bd;
+}
+[data-ui="wood"] #notes-close, [data-ui="wood"] #run-history-close, [data-ui="wood"] #share-close, [data-ui="wood"] #test-go { border-image-source: url('/assets/ui/s-btn-gold.webp'); color: #3a230c; text-shadow: 0 1px 0 rgba(255,240,190,.6); }
+[data-ui="wood"] #setup .hero-face { background-color: transparent; border-image: url('/assets/ui/slot.webp') 20 fill / 8px stretch; }
+[data-ui="wood"] #map-title .diff-tag { background: none; border: 0; border-image: url('/assets/ui/plate.webp') 30 fill / 8px stretch; color: #fff0c8; text-shadow: 0 1px 2px #000; }
+/* 처음 오셨나요: five steps in one row, wide enough to read */
+.tut-welcome .game-confirm-dialog { width: min(760px, 94vw); max-width: none; }
+.tut-welcome .tut-flow { grid-template-columns: repeat(5, minmax(0, 1fr)); }
+.tut-welcome .tut-flow li { font-size: 13px; line-height: 1.35; }
+@media (max-width: 600px) { .tut-welcome .tut-flow { grid-template-columns: repeat(2, 1fr); } }
+
+/* 전투 후 한 줄: 승리 요인(파랑) · 패배 원인/다음 전투엔(주황) */
+#end .why { display: flex; gap: 10px; align-items: baseline; margin: 10px auto 4px; max-width: 520px; padding: 8px 12px; border-radius: 6px; text-align: left; font-size: 14px; line-height: 1.5; word-break: keep-all; color: #f3e2bd; }
+#end .why b { flex: 0 0 auto; padding: 1px 8px; border-radius: 4px; font-size: 12px; font-weight: 800; white-space: nowrap; }
+#end .why.good { background: #1d3354; border: 1px solid #5d93d6; box-shadow: 0 2px 4px #0004; }
+#end .why.good b { background: #1b3b66; color: #d8ebff; }
+#end .why.bad { background: #4a2a12; border: 1px solid #d08a3c; box-shadow: 0 2px 4px #0004; }
+#end .why.bad b { background: #6e3a10; color: #ffd9b0; }
+@media (max-height: 500px) { #end .why { font-size: 12px; padding: 5px 9px; margin: 6px auto 2px; } #end .why b { font-size: 10.5px; } }

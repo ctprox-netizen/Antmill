@@ -19,7 +19,7 @@ import {
   type Face,
   hirePeoples,
   campMul,
-  placeAt, hasRoom, hireLegend,
+  placeAt, hasRoom, hireLegend, guideOpen, guideDue, GUIDE_STEPS, takeDoctrine, type GuideStep,
 } from './army.ts';
 import { RELIC_ART } from './relicArt.ts';
 import { STORIES, gainText, storyKey, storyPending, storyPrizeChips, type Pending, sceneOf, storyBlock, storyChoose, storyEchoes, storyPrize, storyToFight, type Gain, type StoryLast } from './roadStory.ts';
@@ -30,6 +30,7 @@ import { rng } from './hex.ts';
 import { LEGEND, readLegends, keepLegend, loseLegend, legendAt, legendSoldier, legendStart, canBeLegend, type Legend } from './legends.ts';
 import { skillsOf, skillValue, SKILL_INFO, SKILL_LIST, SKILL_RANGE, type SkillKey } from './skills.ts';
 import { soldierMods, shownTraits } from './traits.ts';
+import { DOCTRINES, DOCTRINE, doctrineCount, doctrineTier, stepsAt, type DoctrineId } from './doctrine.ts';
 import { HIRE, nobleExtraAt, ASC, asc, ASCENSION, MAX_LEVEL, TRAIT, TRAITS, WOUNDS, type TraitId, type WoundId, type RelicFit } from './data.ts';
 import { hardenRoute, routePeoples, choices, commit, finished, go, unchoose, developerJump, drawRealm, hostStage, isCombatPlace, realmOf, routeStage, type Place, type HireSlot, type Route } from './route.ts';
 import { rollTactics, attack, terrainAt, callPrisoners, forceWin, selfSteered, clearQueue, queueOrder, lineOrder, goalState, modeState, cartProgress, escortWaveAt, holdGround, matchPace, stop, hostFor, hasSwordSwap, type Host, order, readyStats, result, setFormation, startBattle, startSkirmish, step, type Battle, type Unit } from './battle.ts';
@@ -47,6 +48,7 @@ import { tacticCards } from './tacticCards.ts';
 import { beginHistory, syncHistory, recordAttempt, archiveHistory, historyAction, noteDismissal, readHistory } from './runHistory.ts';
 import { showRunHistory } from './runHistoryView.ts';
 import { roleOf } from './roles.ts';
+import { whyLine, newTally } from './battleWhy.ts';
 import { TIPS, tipsSeen, markTip, resetTips, tipsOff, setTipsOff, type TipId } from './firstTips.ts';
 import { openUnitHistory } from './unitHistory.ts';
 import { RosterDrag } from './rosterDrag.ts';
@@ -150,7 +152,7 @@ let codexDetailClose: (() => void) | null = null;
 $('loading').hidden = true;
 addEventListener('resize', () => view.resize());
 view.resize();
-if (import.meta.env.DEV) Object.assign(window, { game: { get battle() { return battle; }, get army() { return army; }, view, step, order, stop: (p: Place) => showStop(p), map: () => showMap(), village: (p: Place) => showVillage(p), spoils: () => showSpoils(), promote: (s: Soldier) => openPromotion(s), shop: (p: Place) => openEquipmentShop(p), finish: (w: boolean) => finish(w), nextChapter: () => enterNextChapter(), sfx, toast: (t: string) => toast(t), fakeLock: (on: boolean) => { fakeLock = on; document.dispatchEvent(new Event('pointerlockchange')); } } });
+if (import.meta.env.DEV) Object.assign(window, { game: { get battle() { return battle; }, get army() { return army; }, view, step, order, stop: (p: Place) => showStop(p), map: () => showMap(), village: (p: Place) => showVillage(p), spoils: () => showSpoils(), setup: (beforeBattle = true) => showSetup(beforeBattle), promote: (s: Soldier) => openPromotion(s), shop: (p: Place) => openEquipmentShop(p), finish: (w: boolean) => finish(w), guide: (inVillage = false) => guideCheck(inVillage), nextChapter: () => enterNextChapter(), sfx, toast: (t: string) => toast(t), fakeLock: (on: boolean) => { fakeLock = on; document.dispatchEvent(new Event('pointerlockchange')); } } });
 
 let briefingBattle: Battle | null = null;
 let briefingTimer = 0;
@@ -289,12 +291,51 @@ function tipsFromArmy() {
   if (EQUIPMENT_LIST.some((id) => (army.equipmentInventory?.[id] ?? 0) > 0)) wantTip('gear');
   if (runScreen === 'setup' && army.soldiers.some((x) => promotions(x).length)) wantTip('promote');
 }
+// ---------- 입문 해금 (0단계) ----------
+const GUIDE_INFO: Record<GuideStep, { title: string; line: string; where: string; tips: TipId[]; pics?: () => [string, string, string][] }> = {
+  hire: { title: '병사 모집', where: '첫 마을', tips: ['village'], line: '마을에서 세 민족의 병사를 고용한다. 칸을 한 번 누르면 강점과 기질이 보이고, 한 번 더 누르면 고용한다. 마우스를 올려도 보인다.' },
+  relic: { title: '유물', where: '첫 정예 전투', tips: ['relic'], line: '정예 전투에서 이기면 유물을 고른다. 유물은 이번 원정이 끝날 때까지 부대 전체에 효과를 준다.' },
+  gear: { title: '장비와 여관', where: '1장 일곱 번째 칸', tips: ['gear', 'shop'], line: '마을에 장비 상점과 여관이 열린다. 장비는 편성 화면에서 병사 카드에 끌어다 입히고, 여관에서는 장수를 고용한다.' },
+  formation: { title: '진형', where: '1장 중간 목표', tips: [], line: '부대의 대형을 고를 수 있다. 전투 중 진형 단추(PC는 F1~F5)로 바꾼다. 넓은 방진·돌파·일자 대열·산개가 새로 열린다.',
+    pics: () => [['wideSquare', '넓은 방진', '틈을 두어 휩쓸기 공격을 덜 맞는다'], ['wedge', '돌파', '이동이 빠르고 도착하면 세게 친다'], ['wall', '일자 대열', '긴 전열, 두 줄까지']].map(([f, n, t]) => [formArt(f as Formation), n, t] as [string, string, string]) },
+  doctrine: { title: '교리', where: '1장 보스', tips: [], line: `보스를 이기면 보스 유물 둘과 함께 교리 둘이 나온다. 교리는 보스마다 하나씩 쌓인다. 출전 병사 중 그 교리에 맞는 병사가 직군 교리는 ${DOCTRINE.at.join('·')}명, 부족 교리는 ${DOCTRINE.peopleAt.join('·')}명이면 1·2·3단계가 되고, 3단계에서 완성되어 싸움법이 바뀐다. 한 병사가 여러 교리에 들면 모두 받되, 수치는 더하지 않고 곱해서 합친다.` },
+  house: { title: '귀족 가문', where: '2장', tips: ['noble'], line: '이제 마을에 그 땅을 다스리는 가문의 병사가 나온다. 처음부터 높은 계급이라 강하지만 값이 비싸다.' },
+  hidden: { title: '숨은 기질', where: '2장 중간 목표', tips: ['hidden'], line: '이제 고용할 병사 중 일부는 기질 하나를 물음표로 숨기고 있다. 첫 전투를 치르면 드러난다. 좋을 수도, 나쁠 수도 있다.' },
+  perk: { title: '특전', where: '3장', tips: ['perk'], line: '1장 보스까지 가면 다음 원정을 시작할 때 특전 하나를 골라 가지고 간다. 원정마다 다른 출발이 된다.' },
+};
+const guideQueue: GuideStep[] = [];
+/** Opens what the army has reached (where it stands, or the village it walked into): each step once, its card on the next calm screen. */
+function guideCheck(inVillage = false) {
+  if (!army?.guide || army.developerMode || practiceStage || tutorial) return;
+  const due = guideDue(army, inVillage);
+  if (!due.length) return;
+  army.guide.push(...due); guideQueue.push(...due);
+  for (const d of due) for (const t of GUIDE_INFO[d].tips) { markTip(localStorage, t); const i = tipQueue.indexOf(t); if (i >= 0) tipQueue.splice(i, 1); } // the step's own card tells it
+  flushTips();
+}
+function showGuide(step: GuideStep) {
+  const g = GUIDE_INFO[step], n = (army.guide?.indexOf(step) ?? 0) + 1, next = GUIDE_STEPS.find((x) => !army.guide?.includes(x)); // counted as opened; next, the first still shut
+  const overlay = el('div', { className: 'game-confirm-overlay tip-overlay guide-overlay' });
+  const ok = el('button', { type: 'button', className: 'primary game-confirm-accept' }, '알겠다');
+  const pics = g.pics?.() ?? [];
+  overlay.append(el('section', { className: 'game-confirm-dialog run-perk-dialog guide-dialog', role: 'dialog', ariaModal: 'true', ariaLabel: g.title },
+    confirmCrest('star', '✦'), el('small', { className: 'game-confirm-kicker' }, '새로 열림'), el('h2', {}, g.title), el('p', {}, g.line),
+    ...(pics.length ? [el('div', { className: 'run-perk-cards guide-cards' }, ...pics.map(([src, name, note]) => el('div', { className: 'run-perk-card' }, el('img', { className: 'run-perk-art', src, alt: '' }), el('strong', {}, name), el('small', {}, note))))] : []),
+    el('p', { className: 'guide-step' }, `입문 해금 ${n} / ${GUIDE_STEPS.length}`, ...(next ? [' · 다음: ', el('b', {}, GUIDE_INFO[next].where), `에서 ${GUIDE_INFO[next].title}`] : [' · 모든 기능이 열렸다'])),
+    el('div', { className: 'game-confirm-actions' }, ok)));
+  const close = () => { overlay.remove(); flushTips(); };
+  ok.onclick = close;
+  overlay.addEventListener('click', (e) => { if (e.target === overlay) close(); });
+  document.body.append(overlay);
+  sfx.ui('item'); ok.focus();
+}
 let tipTimer = 0;
 function flushTips() {
   clearTimeout(tipTimer);
   tipTimer = window.setTimeout(() => {
-    if (!tipQueue.length || fighting || !['map', 'village', 'setup', 'begin'].includes(runScreen)) return;
-    if (document.querySelector('.game-confirm-overlay, .tip-overlay') || !$('end').hidden) return;
+    if ((!tipQueue.length && !guideQueue.length) || fighting || !['map', 'village', 'setup', 'begin'].includes(runScreen)) return;
+    if (document.querySelector('.game-confirm-overlay, .tip-overlay, .story') || !$('end').hidden) return;
+    if (guideQueue.length) { showGuide(guideQueue.shift()!); return; }
     const id = tipQueue.shift()!, t = TIPS[id];
     markTip(localStorage, id);
     const overlay = el('div', { className: 'game-confirm-overlay tip-overlay' });
@@ -1726,8 +1767,8 @@ let pendingStartCol = -1;
 let pendingStartRow = 0;
 /** 난이도 단계, asked as a run begins (the last choice offered first): 0 for a first run, 1 the standard; 승천 단계 will follow. Null: they went back. */
 const LEVELS = [
-  { name: '입문', line: '처음 하는 분께 추천', chips: () => [`적 체력·공격 -${Math.round((1 - FOES.levelMight[0]) * 100)}%`, `보스 -${Math.round((1 - FOES.levelBossMight[0]) * 100)}%`] },
-  { name: '기본', line: '원래 난이도', chips: () => [] as string[] },
+  { name: '입문', line: '처음 하는 분께 추천 · 처음엔 기능이 원정을 따라 하나씩 열린다', chips: () => [`적 체력·공격 -${Math.round((1 - FOES.levelMight[0]) * 100)}%`, `보스 -${Math.round((1 - FOES.levelBossMight[0]) * 100)}%`] },
+  { name: '기본', line: '원래 난이도 · 모든 기능', chips: () => [] as string[] },
   ...ASCENSION.map((A) => ({ name: A.name, line: A.chip, chips: () => ASCENSION.filter((x) => x.lv < A.lv).map((x) => x.name) })),
 ];
 /** 승천: the highest level won (3장 boss beaten); the next one is open. 0 and 1 always are. */
@@ -1744,11 +1785,15 @@ const clearedLevel = () => {
 const openLevel = () => Math.min(MAX_LEVEL, Math.max(1, clearedLevel() + 1));
 function noteCleared(level: number) { try { if (level > clearedLevel() || localStorage.getItem('isles.cleared') === null) localStorage.setItem('isles.cleared', String(Math.max(level, clearedLevel()))); } catch { /* private mode */ } }
 const levelRules = (level: number) => ASCENSION.filter((A) => A.lv <= level);
+/** 한 번이라도 원정을 한 기기: 0단계의 입문 해금을 다시 할지 고를 수 있다 (처음이면 늘 입문 해금). */
+const hasPlayed = () => { try { return readHistory(localStorage).length > 0 || localStorage.getItem('isles.cleared') !== null; } catch { return false; } };
+const guideReplay = () => { try { return localStorage.getItem('isles.guideReplay') === '1'; } catch { return false; } };
+const setGuideReplay = (on: boolean) => { try { localStorage.setItem('isles.guideReplay', on ? '1' : '0'); } catch { /* this visit only */ } };
 function pickDifficulty(): Promise<number | null> {
   return new Promise((resolve) => {
     const overlay = el('div', { className: 'game-confirm-overlay' });
     const open = openLevel();
-    let sel = 1; try { const v = localStorage.getItem('isles.level'); sel = v === null ? 1 : Math.max(0, Math.min(open, Number(v) || 0)); } catch { /* private mode */ }
+    let sel = 1; try { const v = localStorage.getItem('isles.level'); sel = v === null ? (hasPlayed() ? 1 : 0) : Math.max(0, Math.min(open, Number(v) || 0)); } catch { /* private mode */ }
     const done = (d: number | null) => { overlay.remove(); if (d !== null) { sfx.ui('ok'); try { localStorage.setItem('isles.level', String(d)); } catch { /* this visit only */ } } resolve(d); };
     const track = el('div', { className: 'lv-track' });
     const meds = LEVELS.map((L, i) => i <= open
@@ -1756,7 +1801,10 @@ function pickDifficulty(): Promise<number | null> {
       : el('span', { className: 'lv-med lock', title: `${i - 1}단계를 깨면 열림` }, '🔒'));
     meds.forEach((m, i) => { if (i) track.append(el('i', { className: `lv-link${i > open ? ' lock' : ''}` })); track.append(m); });
     const title = el('b', {}), line = el('p', {}), chips = el('div', { className: 'lv-chips' });
+    const replayBox = el('input', { type: 'checkbox', checked: guideReplay(), onchange: () => setGuideReplay(replayBox.checked) }) as HTMLInputElement;
+    const replay = el('label', { className: 'lv-guide' }, replayBox, ' 입문 해금 다시 체험 ', el('small', {}, '(기능이 원정을 따라 하나씩 열린다)'));
     const mark = () => {
+      replay.hidden = sel !== 0 || !hasPlayed();
       meds.forEach((m, i) => { m.classList.toggle('on', i === sel); if (m.tagName === 'BUTTON') m.setAttribute('aria-pressed', String(i === sel)); });
       title.textContent = `${sel}단계 · ${LEVELS[sel].name}`; line.textContent = LEVELS[sel].line;
       const cs = LEVELS[sel].chips();
@@ -1767,7 +1815,7 @@ function pickDifficulty(): Promise<number | null> {
     const best = clearedLevel();
     overlay.append(el('section', { className: 'game-confirm-dialog lv-dialog', role: 'dialog', ariaModal: 'true', ariaLabel: '난이도 단계' },
       el('small', { className: 'game-confirm-kicker' }, 'DIFFICULTY'), el('h2', {}, '난이도 단계'),
-      track, el('div', { className: 'lv-detail' }, title, line, chips),
+      track, el('div', { className: 'lv-detail' }, title, line, chips), replay,
       el('p', { className: 'lv-best' }, localStorage.getItem('isles.cleared') === null ? '원정을 끝까지 마치면 다음 단계가 열립니다' : `최고 기록: ${best}단계 승리`),
       el('div', { className: 'lv-actions' },
         el('button', { type: 'button', className: 'game-confirm-cancel', onclick: () => done(null) }, '돌아가기'),
@@ -1793,6 +1841,7 @@ function startNewMap(level = 1) {
   runSeed = newRunSeed();
   army = newArmy(1, [], runSeed);
   army.level = level;
+  if (level === 0 && !developerUnlocked && (!hasPlayed() || guideReplay())) army.guide = []; // 입문 해금: a first run, or one asked to again
   if (asc(level, 3)) army.gold = ASC.startGold; // 빈 주머니
   hardenRoute(army.route, level); // 마지막 관문
   if (developerUnlocked) enableDeveloperArmy(army);
@@ -1961,12 +2010,16 @@ function chooseStartHero(drawn: number): Promise<number> {
 $('go').onclick = async () => {
   if (pendingStartCol < 0) return;
   const dev = !!army.developerMode, route = army.route;
-  const perk = dev || perkEarned(localStorage) ? await choosePerk() : null; // 개발자 모드: the usual three, every run
-  if (!dev && perkEarned(localStorage)) spendPerk(localStorage); // one run, whether a perk was taken or not
+  const perk = dev || (perkEarned(localStorage) && !army.guide) ? await choosePerk() : null; // 개발자 모드: the usual three, every run
+  if (!dev && perkEarned(localStorage) && !army.guide) spendPerk(localStorage); // one run, whether a perk was taken or not
   const heroId = perk === 'renown' ? await chooseStartHero(draw.heroId) : draw.heroId; // 명성 높은 용병단: pick the leader from three
+  const level = army.level ?? 1, guide = army.guide;
   army = newArmy(heroId, draw.kinds, runSeed, heroId === draw.heroId ? draw.face : undefined);
+  army.level = level; army.route = route; // the level chosen and its route (마지막 관문) carry over to the army made here
+  if (guide) army.guide = guide; // 입문 해금
+  if (asc(level, 3)) army.gold = ASC.startGold; // 빈 주머니
   if (perk) startPerk(army, perk);
-  if (dev) { enableDeveloperArmy(army); army.route = route; }
+  if (dev) enableDeveloperArmy(army);
   else beginHistory(army);
   const first = pendingStartCol, row = pendingStartRow;
   pendingStartCol = -1; pendingStartRow = 0;
@@ -2062,6 +2115,7 @@ function settleAllyVillages() {
   r.rows.forEach((row, ri) => row.forEach((p) => { if (p.allyVillage && ri > r.row) p.origin = legionPeople(army, () => 0); }));
 }
 function showMap() {
+  guideCheck();
   fillDeveloperXp(army);
   settleAllyVillages();
   fighting = false;
@@ -2085,6 +2139,9 @@ function drawMap() {
   $('map-stats').innerHTML = purse();
   $('map-gold').hidden = true; // a tapped place is told in a small card beside it
   relicRow($('map-relics'));
+  document.getElementById('map-doctrine')?.remove();
+  const docChip = doctrineChips();
+  if (docChip) { docChip.id = 'map-doctrine'; $('map-relics').before(docChip); }
   // 뒷이야기: what an earlier choice will bring back, and how many steps on
   const pending = practiceStage ? [] : storyPending(army);
   document.getElementById('map-echoes')?.remove();
@@ -2347,6 +2404,7 @@ const foeLine = (f: Field, n: number, elite = false) => `${lineup(f, n, realmOf(
 
 function enter(col: number, row?: number) {
   const p = army.developerMode && row !== undefined ? developerJump(army.route, row, col) : go(army.route, col);
+  guideCheck(p.type === 'village');
   keep('here');
   if (p.stub) { toast('준비 중인 노드입니다. 다음 전장으로 이동하세요.'); showMap(); return; }
   if (practiceStage === 'battle') { // 5: 승급 and the last roster, then the fight
@@ -2440,7 +2498,7 @@ function showVillage(v: Place) {
   wantTip('village');
   if (board.some((r) => r.some((x) => x && !x.sold && x.hidden))) wantTip('hidden');
   if (board.some((r) => r.some((x) => x && !x.sold && isHouse(x.origin)))) wantTip('noble');
-  if (v.equipmentWares?.length) wantTip('shop');
+  if (v.equipmentWares?.length && guideOpen(army, 'gear')) wantTip('shop');
   keep('here');
   $('village-title').textContent = v.title ? `${v.title} · ${o.name} 병사 모집` : `${o.name} 마을 · 병사 모집`;
   $('village-text').textContent = `남은 병사 ${v.stock}명 · 칸을 눌러 고용한다`;
@@ -2487,7 +2545,7 @@ function showVillage(v: Place) {
   // the gear stall stands at the board's right; the tree opens from beside 떠나기
   const codex = el('button', { id: 'village-tree-btn', className: 'plate-btn', type: 'button', onclick: () => { hireArmed = ''; treeFromTitle = true; treeBack = () => showVillage(v); show('tree'); renderTree(); } }, '병종 트리');
   $('leave').before(codex);
-  $('village-hire').replaceChildren(el('div', { className: 'hire-board' + (rows.length > 4 ? ' hire-board-expanded' : '') }, ...rows), el('div', { className: 'village-side' }, villageShop(v), heroTavern(v)));
+  $('village-hire').replaceChildren(el('div', { className: 'hire-board' + (rows.length > 4 ? ' hire-board-expanded' : '') }, ...rows), ...(guideOpen(army, 'gear') ? [el('div', { className: 'village-side' }, villageShop(v), heroTavern(v))] : [])); // 입문 해금: the stalls come with 장비
 }
 /** 전설의 용사: what hiring one costs here (his people's recruit, a house's retainer, and the legend's own surcharge). */
 const legendPrice = (l: Legend) => hireCost(army, l.origin) + (isHouse(l.origin) ? HIRE.veteranExtra + nobleExtraAt(army.route.chapter) : 0) + LEGEND.extra;
@@ -2787,6 +2845,63 @@ function relicCard(r: RelicId, extra: { price?: number; fit?: boolean; onclick?:
     ...(extra.fit ? [el('span', { className: 'fit' }, '지금 부대와 맞음')] : []),
     ...(extra.price !== undefined ? [el('span', { className: 'price' }, `금 ${extra.price}`)] : []));
 }
+// ---------- 교리 ----------
+/** The soldiers going into the next fight (those not left at camp). */
+const musterKinds = () => army.soldiers.filter((x) => (x.squad ?? 1) > 0).map((x) => x.kind);
+/** A doctrine as a banner card: who it counts, how many of them now, its three steps with the reached ones lit. */
+function doctrineCard(d: DoctrineId, kinds: UnitKind[], extra: { held?: boolean } = {}) {
+  const D = DOCTRINES[d], n = doctrineCount(d, kinds), tier = doctrineTier(n, d);
+  return el('button', { className: `doctrine-card${tier === 3 ? ' whole' : ''}`, type: 'button' },
+    el('span', { className: 'doc-flag', ariaHidden: 'true' }, '⚑'),
+    el('small', { className: 'doc-kind' }, `교리 · ${D.group === 'role' ? '직군' : '부족'}${extra.held ? ' · 지닌 교리' : ''}`),
+    el('b', {}, D.name),
+    el('span', { className: 'doc-count' }, `${D.who} ${n}명`, el('i', {}, tier ? ` · ${tier}단계` : ' · 아직 0단계')),
+    el('ol', { className: 'doc-steps' }, ...D.steps.map(([line], i) => el('li', { className: i < tier ? 'on' : '' }, el('em', {}, `${stepsAt(d)[i]}명`), line))));
+}
+/** A doctrine's picture: its people's crest, or its trade's banner (public/assets/doctrines). */
+const DOCTRINE_ART: Record<DoctrineId, string> = {
+  ...Object.fromEntries((['shieldWall', 'spearForest', 'arrowRain', 'boltLine', 'javelinStorm', 'cavalryCharge'] as DoctrineId[]).map((d) =>
+    [d, `<svg viewBox="0 0 64 64"><image href="${import.meta.env.BASE_URL}assets/doctrines/${d}.webp" width="64" height="64"/></svg>`])),
+  ...Object.fromEntries((['coastLine', 'mountainBlood', 'forestShade', 'marshGrip', 'sandWind'] as DoctrineId[]).map((d) =>
+    [d, `<svg viewBox="0 0 64 64"><image href="${import.meta.env.BASE_URL}assets/crests/${DOCTRINES[d].origin}.png" x="4" y="4" width="56" height="56"/></svg>`])),
+} as Record<DoctrineId, string>;
+/** A doctrine in a boss's spoils, framed as its relics are: the picture, its kind, its name, who it counts and how many now,
+ *  its step as pips, what it does now and what it does whole. */
+function doctrineSpoilCard(d: DoctrineId, kinds: UnitKind[]) {
+  const D = DOCTRINES[d], at = stepsAt(d), n = doctrineCount(d, kinds), tier = doctrineTier(n, d);
+  const art = el('div', { className: 'art' }); art.innerHTML = DOCTRINE_ART[d];
+  const card = el('button', { className: `relic t4 doc-framed${tier === 3 ? ' whole' : ''}`, type: 'button' },
+    art, el('span', { className: 'pip rar-doc' }, `(교리 · ${D.group === 'role' ? '직군' : '부족'})`), el('b', {}, D.name),
+    el('span', { className: 'doc-pips', title: `${at.join('·')}명에서 단계가 오른다` }, ...at.map((x, i) => el('i', { className: i < tier ? 'on' : '' }, `${x}`)),
+      el('em', {}, tier ? ` ${tier}단계` : ' 0단계')),
+    el('p', { className: 'doc-who' }, `${D.who} ${n}명`),
+    el('p', { className: 'doc-now' }, tier ? D.steps[tier - 1][0] : `${at[0]}명부터: ${D.steps[0][0]}`),
+    ...(tier < 3 ? [el('p', { className: 'doc-whole' }, `완성 ${at[2]}명: ${D.steps[2][0]}`)] : []));
+  hoverTip(card, () => [el('b', {}, D.name), ...D.steps.map(([line], i) => el('p', {}, `${at[i]}명 · ${line}`))]);
+  return card;
+}
+/** The doctrines held, as small banners: each one's name and step by those mustered; a tap shows its card. */
+function doctrineChips() {
+  const box = el('span', { className: 'doc-chips' });
+  for (const d of army?.doctrines ?? []) {
+    const n = doctrineCount(d, musterKinds()), tier = doctrineTier(n, d), next = stepsAt(d)[tier];
+    const chip = el('button', { className: `doc-chip${tier === 3 ? ' whole' : ''}`, type: 'button', title: '지닌 교리' },
+      el('span', { className: 'doc-flag', ariaHidden: 'true' }, '⚑'), `${DOCTRINES[d].name} ${tier}단계`,
+      el('small', {}, next ? ` ${n}/${next}명` : ' 완성'));
+    chip.onclick = (e: Event) => {
+      e.stopPropagation();
+      document.querySelector('.doc-pop')?.remove();
+      const pop = el('div', { className: 'doc-pop' }, doctrineCard(d, musterKinds(), { held: true }));
+      const r = chip.getBoundingClientRect();
+      pop.style.left = `${Math.max(6, Math.min(innerWidth - 300, r.left))}px`; pop.style.top = `${Math.min(innerHeight - 10, r.bottom + 6)}px`;
+      document.body.append(pop);
+      const off = () => { pop.remove(); removeEventListener('pointerdown', off, true); };
+      setTimeout(() => addEventListener('pointerdown', off, true));
+    };
+    box.append(chip);
+  }
+  return box.childElementCount ? box : null;
+}
 /** The army's relics as a row of small pictures; a tap tells what one does. */
 function relicRow(box: HTMLElement) {
   box.replaceChildren(...army.relics.map((r) => {
@@ -2798,11 +2913,45 @@ function relicRow(box: HTMLElement) {
   box.hidden = !army.relics.length;
 }
 /** On a touch screen the battle relics fold behind one button in the corner; a tap opens or closes them. */
+/** 교리 at the fight's start: its step said over the field, the whole one loud. */
+function doctrineBanner() {
+  const docs = (battle?.docs ?? []).filter((d) => d.tier);
+  document.querySelector('.doc-burst')?.remove();
+  if (!docs.length) return;
+  const whole = docs.some((d) => d.tier === 3);
+  const box = el('div', { className: `doc-burst${whole ? ' whole' : ''}`, ariaHidden: 'true' }, ...docs.map((d) => {
+    const w = d.tier === 3;
+    return el('div', { className: `doc-line${w ? ' whole' : ''}` }, el('small', {}, w ? '교리 완성' : `교리 ${d.tier}단계`), el('b', {}, `⚑ ${DOCTRINES[d.id].name}`),
+      el('span', {}, DOCTRINES[d.id].steps[d.tier - 1][0]));
+  }));
+  document.body.append(box);
+  if (whole) sfx.ui('item');
+  setTimeout(() => box.remove(), whole ? 3400 : 2400);
+}
 function hudRelics() {
   relicRow($('hud-relics'));
+  // 교리 in force this fight: each one's banner first in the row, its step on it; a tap shows its card
+  const docs = battle?.docs ?? [], kinds = battle ? battle.units.filter((u) => u.side === 'ally' && !u.hero && u.armyId > 0).map((u) => u.kind) : [];
+  $('hud-relics').prepend(...docs.map((d) => {
+    const b = el('button', { className: `mini doc-mini${d.tier === 3 ? ' whole' : ''}`, title: `${DOCTRINES[d.id].name} ${d.tier}단계`, ariaLabel: `교리 ${DOCTRINES[d.id].name} ${d.tier}단계` });
+    b.innerHTML = DOCTRINE_ART[d.id]; b.dataset.n = String(d.tier);
+    b.onclick = (e: Event) => {
+      e.stopPropagation();
+      const had = document.querySelector('.doc-pop'); had?.remove(); if ((had as HTMLElement | null)?.dataset.id === d.id) return;
+      const pop = el('div', { className: 'doc-pop' }, doctrineCard(d.id, kinds, { held: true })); pop.dataset.id = d.id;
+      document.body.append(pop);
+      const r = b.getBoundingClientRect();
+      pop.style.left = `${Math.max(6, Math.min(innerWidth - 300, r.left))}px`;
+      pop.style.top = `${r.top - pop.offsetHeight - 6 > 6 ? r.top - pop.offsetHeight - 6 : r.bottom + 6}px`;
+      const off = (ev: Event) => { if (ev.target === b || b.contains(ev.target as Node)) return; pop.remove(); removeEventListener('pointerdown', off, true); };
+      setTimeout(() => addEventListener('pointerdown', off, true));
+    };
+    return b;
+  }));
+  $('hud-relics').hidden = !army.relics.length && !docs.length;
   const t = $('hud-relic-toggle');
-  t.hidden = !army.relics.length;
-  t.textContent = `유물 ${army.relics.length}`;
+  t.hidden = !army.relics.length && !docs.length;
+  t.textContent = docs.length ? `유물 ${army.relics.length} · 교리 ${docs.length}` : `유물 ${army.relics.length}`;
 }
 $('hud-relic-toggle').onclick = (e: Event) => {
   e.stopPropagation();
@@ -2810,7 +2959,7 @@ $('hud-relic-toggle').onclick = (e: Event) => {
   $('hud-relic-toggle').setAttribute('aria-expanded', String(open));
   $('hud-relic-toggle').classList.toggle('open', open);
 };
-function hideHudRelics() { $('hud-relics').hidden = true; $('hud-relic-toggle').hidden = true; }
+function hideHudRelics() { $('hud-relics').hidden = true; $('hud-relic-toggle').hidden = true; document.querySelector('.doc-pop')?.remove(); }
 function relicTip(r: RelicId, from: HTMLElement) {
   const tip = $('relic-tip'), d = RELICS[r];
   if (!tip.hidden && tip.dataset.r === r) { tip.hidden = true; return; }
@@ -2977,16 +3126,25 @@ function showSpoils() {
   $('village').classList.add('elite-spoils', 'road-event');
   spoils = true;
   const bossSpoils = (army.offer ?? []).some((r) => RELICS[r].tier === 4);
+  guideCheck(); // 입문 해금: the first boss's doctrines
+  const docs = guideOpen(army, 'doctrine') ? army.docOffer ?? [] : [];
+  $('village').classList.toggle('doc-spoils', docs.length > 0);
   $('village-title').textContent = bossSpoils ? '보스 격파 · 보스 전리품' : '정예 격파 · 전리품';
-  $('village-text').textContent = bossSpoils ? '보스가 남긴 전리품 둘 중 하나를 골라 챙긴다. 보스에게서만 얻을 수 있다.' : '적이 남긴 유물 하나를 골라 챙긴다.';
+  $('village-text').textContent = docs.length ? `보스 유물 둘과 교리 둘 중 하나를 고른다. 교리는 쌓이며, 출전 병사 중 맞는 병사가 직군 ${DOCTRINE.at.join('·')}명, 부족 ${DOCTRINE.peopleAt.join('·')}명이면 단계가 오른다.`
+    : bossSpoils ? '보스가 남긴 전리품 둘 중 하나를 골라 챙긴다. 보스에게서만 얻을 수 있다.' : '적이 남긴 유물 하나를 골라 챙긴다.';
   stopPurse();
   $('village-hire').className = 'spoils-layout';
   const offer = army.offer ?? [];
   const scene = el('div', { className: 'event-scene event-art spoils-art', 'aria-hidden': 'true' },
     el('img', { className: 'event-illustration', src: `${import.meta.env.BASE_URL}assets/ui/scene-spoils.webp`, alt: '', decoding: 'async' }));
-  const cards = offer.map((r) => relicCard(r, { fit: fits(army, r) && RELICS[r].fit !== 'hero', onclick: () => {} }));
+  const cards = [...offer.map((r) => relicCard(r, { fit: fits(army, r) && RELICS[r].fit !== 'hero', onclick: () => {} })), ...docs.map((d) => doctrineSpoilCard(d, musterKinds()))];
   const cardRow = el('div', { className: 'spoils-cards' }, ...cards);
   const confirm = confirmPick(cards, '전리품 챙기기', (i) => {
+    if (i >= offer.length) { // a doctrine, held beside those taken before
+      const d = docs[i - offer.length];
+      takeDoctrine(army, d); spoils = false; $('leave').textContent = '떠나기'; keep('map'); toast(`교리 「${DOCTRINES[d].name}」`);
+      if (nextChapterDue()) { void enterNextChapter(); return; } showMap(); return;
+    }
     const r = offer[i];
     choose(army, r); if (!army.developerMode) noteRelic(localStorage, r); spoils = false; $('leave').textContent = '떠나기'; keep('map'); toast(`${RELICS[r].name} 획득`); if (nextChapterDue()) { void enterNextChapter(); return; } showMap();
   });
@@ -3427,6 +3585,14 @@ function twice(on: boolean, first: () => void, second: () => void) {
   if (again) second(); else first();
 }
 /** The 'E' on a soldier's card: what it wears; a click takes it off, back to the shelf. */
+/** 교리: the doctrines held that count this soldier, as their little banners in the card's corner. */
+const docMark = (x: Soldier) => {
+  const ds = (army.doctrines ?? []).filter((d) => DOCTRINES[d].counts(x.kind));
+  if (!ds.length) return [];
+  const m = el('span', { className: 'doc-mark', title: `교리: ${ds.map((d) => DOCTRINES[d].name).join(', ')}` });
+  m.innerHTML = ds.map((d) => `<i>${DOCTRINE_ART[d]}</i>`).join('');
+  return [m];
+};
 const gearMark = (x: Soldier | Hero) => x.equipment ? [tipped(el('button', { type: 'button', className: 'equipment-mark', ariaLabel: '장비 벗기기', onclick: (e: Event) => {
   e.stopPropagation(); unequipEquipment(army, x.id); $('relic-tip').hidden = true; keep(); renderSetup(); } }, 'E'), () => [...gearTipBody(x.equipment!).slice(0, 2), el('p', { className: 'tip-price' }, '누르면 벗긴다')])] : [];
 /** Local mouse drags preserve the game's real CSS cursor, not the OS drag cursor. */
@@ -3469,6 +3635,7 @@ function fitGearShelf(list: HTMLElement) {
 addEventListener('resize', () => { const l = document.querySelector<HTMLElement>('#setup .gear-shelf-list'); if (l) fitGearShelf(l); });
 /** The shelf of equipment at the roster's side: each piece kept, with its picture and name; dragged onto a soldier it is worn. */
 function renderGearShelf() {
+  $('gear-shelf').hidden = !guideOpen(army, 'gear'); // 입문 해금
   const stock = army.equipmentInventory ?? {};
   const owned = EQUIPMENT_LIST.filter((id) => (stock[id] ?? 0) > 0);
   const worn = [...army.soldiers,...army.heroes].filter((x) => x.equipment).length;
@@ -3600,6 +3767,7 @@ function renderSetup() {
     : here()?.street ? `<span class="plaque">4장 · 왕도 시가전</span><small class="note">집들이 가른 세 갈래 길로 왕궁 광장까지. 연합군은 세 라인 모두로 진격하지만 바리케이드는 우리 병사만 부술 수 있다. 병종에 맞는 라인을 골라 2겹을 돌파하면 광장 진입. 라인을 더 뚫을수록 광장 수비가 빠져나온다. 감옥(우 라인) 문 앞을 3초간 지키면 포로 합류. 근위대장을 쓰러뜨리고 군기를 3초간 점령<br>${STREET.lanes.map((l) => `${l.name} ${l.title}(${l.bane} 유리)`).join(' / ')}</small>` : here()?.convoy ? '<span class="plaque">4장 · 공성 자재 호위</span><small class="note">충차 부품과 사다리 수레를 숲길 끝까지 호송. 수레는 아군이 곁에 있어야 움직이고, 양쪽 숲에서 매복이 나온다. 살아남은 수레만큼 공성전 충차 강화</small>' : here()?.coastAssault ? '<span class="plaque">4장 · 해안 관문 돌파</span><small class="note">두 방어선을 돌파하고 고지 거점을 3초간 점령</small>' : here()?.clash ? '<span class="plaque">4장 · 공성전</span><small class="note">검은왕관이 지키는 성벽을 연합군과 함께 공략. 사다리로 망루 2곳을 점령하고 충차를 호위해 성문을 부순 뒤, 기사단장을 쓰러뜨리고 군기를 3초간 점령</small>' : `<span class="plaque">${army.island}번째 섬 · ${fieldName(here()!.field!)}</span>${warn ? `<span class="isle-tag">${warn}</span>` : ''}<small class="note">${mode && !goal && !boss && !elite ? MODES[mode].note : FIELDS[here()!.field!].note}</small>`
     : `<span class="plaque">부대</span><small class="note">평판 ${routePeoples(army.route).map((o) => `${people(o)} ${REP.names[rankOf(army, o)]}`).join(' · ')}</small>`;
   if (beforeBattle && !special()) $('setup-title').append(setupTactics());
+  const setupDoc = doctrineChips(); if (setupDoc) $('setup-title').append(setupDoc);
   $('gold').innerHTML = purse();
   $('start').hidden = !beforeBattle;
   const cap = beforeBattle ? musterFor(here()?.field ?? 'coast', army.route.chapter, army.route.row) : capsOf(army).muster, going = mustered(army).length;
@@ -3650,7 +3818,7 @@ function renderSetup() {
   const soldierCards = mine.map((x) => card(face(x.kind), `${UNITS[x.kind].tier ?? ''}티어${x.star ? '★' : ''}`, x.name ?? short(x.kind), pickedId === x.id,
     () => { picked = { kind: x.kind, soldier: x.id }; renderSetup(); }, () => { x.squad = 0; },
     ...(promotions(x).length ? [el('button', { className: 'slot-promote', type: 'button', onclick: (e: Event) => { e.stopPropagation(); openPromotion(x); } }, '승급')] : []),
-    ...(x.hurt ? [el('em', { className: 'wound' }, '부상')] : []), ...gearMark(x)));
+    ...(x.hurt ? [el('em', { className: 'wound' }, '부상')] : []), ...gearMark(x), ...docMark(x)));
   for (const [i, x] of mine.entries()) { gearDrop(soldierCards[i], x); unitDrag(soldierCards[i], `s:${x.id}`); }
   const bench = inSquad(0);
   const room = Math.max(0, cap - going);
@@ -3683,7 +3851,7 @@ function renderSetup() {
     const c = benchCard(face(x.kind), `${UNITS[x.kind].tier ?? ''}티어${x.star ? '★' : ''}`, x.name ?? short(x.kind), pickedId === x.id,
       () => { picked = { kind: x.kind, soldier: x.id }; renderSetup(); }, () => { x.squad = squadTab; picked = { kind: x.kind, soldier: x.id }; }, room > 0,
       ...(promotions(x).length ? [el('button', { className: 'slot-promote', type: 'button', onclick: (e: Event) => { e.stopPropagation(); openPromotion(x); } }, '승급')] : []),
-      ...(x.hurt ? [el('em', { className: 'wound' }, '부상')] : []), ...gearMark(x));
+      ...(x.hurt ? [el('em', { className: 'wound' }, '부상')] : []), ...gearMark(x), ...docMark(x));
     gearDrop(c, x); unitDrag(c, `s:${x.id}`);
     return c;
   });
@@ -3749,7 +3917,7 @@ $('start').onclick = () => {
     battle = here()?.coastAssault ? startCoastBattle(army,islandSeed()).battle : here()?.clash ? startClashBattle(army,islandSeed()).battle : here()?.convoy ? startConvoyBattle(army,islandSeed()).battle : here()?.street ? startStreetBattle(army,islandSeed()).battle : startBattle(campaignIsland(), army, islandSeed(), here()?.type === 'boss', here()?.elite ?? here()?.type === 'elite', here()?.goal, hostHere() ?? undefined, here()?.mode);
     view.show(battle);
     show('hud'); devWinButton();
-    hudRelics();
+    hudRelics(); doctrineBanner();
     fighting = true;
     paused = false;
     setPaused(false);
@@ -4433,7 +4601,7 @@ $('retreat-restart').onclick = () => {
   view.show(battle);
   retreatMenu.hidden = true;
   show('hud'); devWinButton();
-  hudRelics();
+  hudRelics(); doctrineBanner();
   fighting = true;
   requestLock(); // 재시작 클릭으로도 전투 중 자동 가두기 유지
   setPaused(false);
@@ -4608,9 +4776,13 @@ function finish(won: boolean) {
     // 등장 애니메이션이 가끔 첫 장면(투명)에서 멈춰 보이는 일이 있어, 끝날 시간이 지나면 최종 상태로 고정
     clearTimeout(settleTimer); settleTimer = setTimeout(() => body.classList.add('settled'), 900);
   };
+  // 전투 후 한 줄: the largest cause of our losses (or what won it), from where the damage came
+  const fieldAllies = battle.units.filter((u) => u.side === 'ally');
+  const why = whyLine(battle.tally ?? newTally(), won, fieldAllies.length ? fieldAllies.filter((u) => u.fallen).length / fieldAllies.length : 0, !!(battle.shrine && battle.shrine.hp <= 0));
+  const whyEl = why ? [el('p', { className: `why ${why.tone}` }, el('b', {}, won ? '승리 요인' : '패배 원인'), el('span', {}, why.text))] : [];
   steps.push(() => {
     if (!won) return page(battle.shrine && battle.shrine.hp <= 0 ? (battle.mode === 'escort' ? '수레 파괴' : '성당 함락') : '패배',
-      el('p', { className: 'lost' }, beforeFight ? '병력은 싸움 전 그대로 남는다' : '원정이 끝났다'));
+      el('p', { className: 'lost' }, beforeFight ? '병력은 싸움 전 그대로 남는다' : '원정이 끝났다'), ...whyEl);
     const kills = [...res.kills.values(), ...res.heroKills.values()].reduce((a, b) => a + b, 0);
     const prize = (cls: string, art: string, n: string, label: string) =>
       el('div', { className: `prize ${cls}` }, el('span', { className: 'art', innerHTML: art }), el('b', {}, n), el('small', {}, label));
@@ -4621,6 +4793,7 @@ function finish(won: boolean) {
         prize('kills', PRIZE_ART.kills, String(kills), '처치한 적'),
         prize('xp', PRIZE_ART.xp, `+${[...res.xp.values()].reduce((a, b) => a + b, 0)}`, '획득 경험치')),
       ...gainStrip(rep, fresh),
+      ...whyEl,
       el('div', { className: 'scroll' },
         ...(storyGot ? [el('div', { className: 'end-story' }, resultView({ head: '약속된 보상', line: '싸움에서 이겨 약속된 것을 손에 넣었다. 이 싸움에는 따로 전리품이 없다.', gains: storyGot }, '⚔ 이야기 전투'))] : []),
         ...(completedPlace?.coastAssault ? [el('div',{className:'run-clear-message'},el('b',{},'해안 관문을 돌파했습니다.'),el('p',{},'해안 교두보나 연합 마을에서 숨을 고른 뒤 숲길로 공성 자재를 호송하세요.'))] : []),
@@ -5028,7 +5201,10 @@ function selectedForm(): Formation | null {
 }
 /** 진형: the choices over the 진형 button, for whoever is selected; for this fight only (each fight starts 자유). */
 /** Put whoever is selected into a 진형: from the menu, the bar along the top (PC) or F1~F5. */
+/** 입문 해금: before the 진형 step only 자유 and 밀집 방진. */
+const formOpen = (f: Formation) => guideOpen(army, 'formation') || f === 'base' || f === 'square';
 function applyForm(f: Formation) {
+  if (!f || !formOpen(f)) { sfx.ui('error'); return; }
   const ids = battle.units.filter((u) => view.selected.has(u.id) && !u.fallen && u.side === 'ally').map((u) => u.id);
   if (!ids.length) { sfx.ui('error'); toast('먼저 아군을 고르세요'); return; }
   document.getElementById('form-menu')?.remove();
@@ -5037,7 +5213,7 @@ function applyForm(f: Formation) {
 /** PC: the 진형 of F1~F4 along the top of the field, as cards like the side buttons; the one the selection holds lit. */
 const FORM_BAR: Formation[] = FORMATION_KEYS.slice(0, 4);
 function buildFormBar() {
-  $('form-bar').replaceChildren(...FORM_BAR.map((f, k) => {
+  $('form-bar').replaceChildren(...FORM_BAR.filter(formOpen).map((f) => { const k = FORM_BAR.indexOf(f);
     const b = el('button', { type: 'button', className: 'uc', title: `${FORMATIONS[f].name} (F${k + 1})`, onclick: (ev: Event) => { ev.stopPropagation(); if (!(ev instanceof MouseEvent) || primaryPress(ev.button)) applyForm(f); } },
       el('b', { className: 'fi' }, formPic(f)), el('span', { className: 'nm' }, FORMATIONS[f].name), el('small', {}, `F${k + 1}`));
     b.dataset.f = f;
@@ -5049,7 +5225,7 @@ function formMenu() {
   const ids = battle.units.filter((u) => view.selected.has(u.id) && !u.fallen && u.side === 'ally').map((u) => u.id);
   if (!ids.length) { sfx.ui('error'); toast('먼저 아군을 고르세요'); return; }
   const now = selectedForm();
-  const menu = el('div', { id: 'form-menu' }, ...FORMATION_LIST.map((f: Formation) => {
+  const menu = el('div', { id: 'form-menu' }, ...FORMATION_LIST.filter(formOpen).map((f: Formation) => {
     const b = el('button', { onclick: (ev: Event) => {
       ev.stopPropagation();
       if (ev instanceof MouseEvent && !primaryPress(ev.button)) return;

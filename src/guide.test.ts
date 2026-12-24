@@ -1,0 +1,32 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { newArmy, guideDue, guideOpen, hireBoard, GUIDE_STEPS } from './army.ts';
+import { makeRoute } from './route.ts';
+import { GOAL, ROUTE, isHouse } from './data.ts';
+
+test('입문 해금: steps fall due along the route, in order, once', () => {
+  const a = newArmy(1, ['conscript'], 3);
+  assert.deepEqual(guideDue(a), [], 'a run without the guide has nothing due');
+  assert.ok(GUIDE_STEPS.every((s) => guideOpen(a, s)), 'and every system open');
+  a.guide = [];
+  a.route.row = 0;
+  assert.deepEqual(guideDue(a), []);
+  assert.deepEqual(guideDue(a, true), ['hire']);
+  a.guide.push('hire');
+  a.route.row = ROUTE.shopRow; assert.deepEqual(guideDue(a), ['gear']); a.guide.push('gear');
+  a.route.row = GOAL.row; assert.deepEqual(guideDue(a), ['formation']); a.guide.push('formation');
+  a.route = makeRoute(3, 2); a.route.row = 0;
+  assert.deepEqual(guideDue(a), ['relic', 'doctrine', 'house']); a.guide.push('relic', 'doctrine', 'house');
+  a.route.row = GOAL.row; assert.deepEqual(guideDue(a), ['hidden']); a.guide.push('hidden');
+  a.route = makeRoute(3, 3); assert.deepEqual(guideDue(a), ['perk']);
+});
+
+test('입문 해금: before their steps, no house row and no hidden 기질 on the board', () => {
+  const shut = newArmy(1, ['conscript'], 11); shut.guide = []; shut.route = makeRoute(11, 2);
+  const open = newArmy(1, ['conscript'], 11); open.route = makeRoute(11, 2);
+  const v1 = shut.route.rows.flat().find((p) => p.type === 'village')!, v2 = open.route.rows.flat().find((p) => p.type === 'village')!;
+  const b1 = hireBoard(shut, v1), b2 = hireBoard(open, v2);
+  assert.ok(!b1.flat().some((x) => x && isHouse(x.origin)), 'no house before its step');
+  assert.ok(b2.flat().some((x) => x && isHouse(x.origin)) || b2.length > 3, 'the open run has its house row');
+  assert.ok(!b1.flat().some((x) => x?.hidden), 'no hidden 기질 before its step');
+});
