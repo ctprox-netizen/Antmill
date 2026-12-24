@@ -9312,3 +9312,6 @@ body.show-info-on #village .hire-board .hire-cell:not(.empty):not(.sold) .hire-t
 #settings .settings-check:has(.set-note) { display: flex; align-items: center; }
 /* 도감 탭: the scroll lane is kept whether a fold is open or not, so opening 아군 병종 never squeezes the buttons */
 #codex #codex-tabs { scrollbar-gutter: stable; padding-right: 2px; }
+/* 지도 칸 정보 창: a tap goes through it to the place beneath (it sits beside the chosen place and often over the next one); only its own buttons take a tap */
+#map #map-gold.map-pop { pointer-events: none !important; }
+#map #map-gold.map-pop button, #map #map-gold.map-pop a, #map #map-gold.map-pop .scout-hero { pointer-events: auto; }

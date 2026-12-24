@@ -2,6 +2,9 @@
 export interface PatchNote { v: string; d: string; items: string[] } // d: the day it shipped (KST, YYYY-MM-DD): the notes are tabbed by day
 
 export const PATCH_NOTES: PatchNote[] = [
+  { v: '0.223.4', d: '2026-12-24', items: [
+    '지도에서 고른 칸의 정보 창이 옆 칸을 가려 다음 칸을 고를 수 없던 문제 수정: 다른 칸으로 옮기면 이전 칸의 창이 꺼지고, 창 아래 칸도 누를 수 있음.',
+  ] },
   { v: '0.223.3', d: '2026-12-24', items: [
     '명령 지점 지형 안내가 첫 전투 뒤로 다시 뜨지 않던 문제 수정.',
     '적 증원 방향 표시가 첫 전투 뒤로 보이지 않던 문제 수정.',
