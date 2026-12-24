@@ -9,7 +9,7 @@ import { EQUIPMENT, EQUIPMENT_LIST, EQUIPMENT_RENAMED, equipmentTierForRow, gear
 import { finished, hardenRoute, makeRoute, realmOf, routePeoples, type HireSlot, type Place, type Route } from './route.ts';
 
 export interface SoldierHistory { battles: number; kills: number; survived: number; falls: number; bestIsland: number; wounds?: number; recoveries?: number }
-export interface Soldier { id: number; kind: UnitKind; xp: number; star?: boolean; form?: Formation; squad?: number; hurt?: boolean; wound?: WoundId; traits?: TraitId[]; hidden?: TraitId; scars?: TraitId[]; equipment?: EquipmentId; history?: SoldierHistory; name?: string; nickname?: string; joinedAt?: number; namedAt?: number; nicknamedAt?: number; promotionHistory?: UnitKind[]; tier?: number } // history: 전투 이력; star: 숙련 ★; squad: 부대 1..SQUADS, 0 대기 (none: 1부대); hurt: 부상
+export interface Soldier { id: number; kind: UnitKind; xp: number; star?: boolean; form?: Formation; squad?: number; hurt?: boolean; wound?: WoundId; traits?: TraitId[]; hidden?: TraitId; scars?: TraitId[]; equipment?: EquipmentId; history?: SoldierHistory; name?: string; nickname?: string; joinedAt?: number; namedAt?: number; nicknamedAt?: number; promotionHistory?: UnitKind[]; tier?: number; legend?: string } // legend: 전설의 용사, the key he is kept under on this device // history: 전투 이력; star: 숙련 ★; squad: 부대 1..SQUADS, 0 대기 (none: 1부대); hurt: 부상
 export interface Hero { equipment?: EquipmentId; id: number; name: string; kind: HeroKind; level?: number; xp?: number; perks: Perk[]; form?: Formation; squad?: number; look?: number; hurt?: boolean; history?: SoldierHistory } // squad: 부대 1..SQUADS, 0 대기 (none: 1부대), as a soldier; look: HERO_LOOKS index (none: 0)
 export interface FallenVeteran { id: number; kind: UnitKind; name: string; nickname?: string; history?: SoldierHistory; island: number }
 export interface Army {
@@ -19,6 +19,7 @@ export interface Army {
   runHistory?: import('./runHistory.ts').RunHistory;
   developerMode?: true;
   fallenVeterans?: FallenVeteran[];
+  legendsMet?: string[]; // 전설의 용사 already offered at an inn this run
   heroes: Hero[];
   soldiers: Soldier[];
   gold: number;
@@ -112,7 +113,7 @@ export function heroOffer(army: Army, village: Place): number[] {
   return picked;
 }
 /** Where a place stands on the route (its row and column), or the army's own spot if it is not found. */
-function placeAt(army: Army, place: Place) {
+export function placeAt(army: Army, place: Place) {
   for (let row = 0; row < army.route.rows.length; row++) { const col = army.route.rows[row].indexOf(place); if (col >= 0) return { row, col }; }
   return { row: army.route.row, col: army.route.col };
 }
@@ -169,6 +170,17 @@ export function addRecruit(army: Army, kind: UnitKind, born?: { traits?: TraitId
   if (born?.traits) { s.traits = [...born.traits]; if (born.hidden) s.hidden = born.hidden; } // the 기질 the hiring board showed
   else ensureTraits(army.seed, s);
   army.soldiers.push(s);
+}
+/** 전설의 용사 hired at an inn: his own soldier (name, 기질, scars), at his line's first rung. */
+export function hireLegend(army: Army, village: Place, l: import('./legends.ts').Legend, cost: number, make: (army: Army, l: import('./legends.ts').Legend) => Soldier): boolean {
+  if (village.legendHired || !hasRoom(army) || army.gold < cost) return false;
+  army.gold -= cost;
+  const s = make(army, l);
+  if (mustered(army).length >= capsOf(army).muster) s.squad = 0;
+  army.soldiers.push(s);
+  village.legendHired = true;
+  gainRep(army, l.origin, 1);
+  return true;
 }
 /** Every soldier with its 기질 (old saves; those who joined by a road event or a rescue get theirs here). */
 export function giveTraits(army: Army) { for (const s of army.soldiers) ensureTraits(army.seed, s); }
@@ -798,7 +810,7 @@ export interface BattleResult {
   felled?: { kind: UnitKind; tier: number }[]; // 포로 징집: the foes of the scouted host the army put down
 }
 
-export interface Report { gold: number; newHero: boolean; levelUps: Hero[]; bossRelic?: RelicId | null; survivors: number; rescued: UnitKind | null; found: RelicId | null; foundEquipment: EquipmentId | null; mastered: UnitKind[]; noble?: UnitKind | 'full'; grown?: boolean; bonus: string | null; injured: string[]; recovered: { fought: string[]; reserve: string[] }; recoveryAttempts: { fought: number; reserve: number }; dead: UnitKind[]; deadNames: string[]; named: Soldier[]; nicknamed: Soldier[]; huts?: [number, number]; captured?: UnitKind[]; faces?: { dead: Face[]; injured: Face[]; recovered: Face[]; revealed?: Face[] }; scarred?: string[]; revealed?: string[] } // scarred: healed wounds that left a scar; revealed: 숨은 기질 found
+export interface Report { fallenLegends?: string[]; gold: number; newHero: boolean; levelUps: Hero[]; bossRelic?: RelicId | null; survivors: number; rescued: UnitKind | null; found: RelicId | null; foundEquipment: EquipmentId | null; mastered: UnitKind[]; noble?: UnitKind | 'full'; grown?: boolean; bonus: string | null; injured: string[]; recovered: { fought: string[]; reserve: string[] }; recoveryAttempts: { fought: number; reserve: number }; dead: UnitKind[]; deadNames: string[]; named: Soldier[]; nicknamed: Soldier[]; huts?: [number, number]; captured?: UnitKind[]; faces?: { dead: Face[]; injured: Face[]; recovered: Face[]; revealed?: Face[] }; scarred?: string[]; revealed?: string[] } // scarred: healed wounds that left a scar; revealed: 숨은 기질 found
 /** 결과창의 얼굴: who fell, was hurt or healed, as a picture with a name */
 export interface Face { kind: UnitKind; name: string; hero?: boolean; look?: number; wound?: WoundId; trait?: TraitId }
 
@@ -939,7 +951,7 @@ export function settle(army: Army, res: BattleResult, boss: boolean, elite = fal
   if (res.won) for (const s of army.soldiers) if (!res.xp.has(s.id)) s.xp += Math.round(CAMPAIGN.benchXp * (owns(army, 'journal') ? 1.2 : 1) * drill * Math.max(0, 1 + (modsOf(army, s).xp ?? 0)));
   // First fall: a 50% chance to be wounded, otherwise no lasting effect; a wounded soldier who falls again dies.
   // A wound incurred in this battle cannot heal immediately; only earlier wounds are eligible.
-  const injured: string[] = [], dead: UnitKind[] = [], deadNames: string[] = [];
+  const injured: string[] = [], dead: UnitKind[] = [], deadNames: string[] = [], fallenLegends: string[] = [];
   const faces: NonNullable<Report['faces']> = { dead: [], injured: [], recovered: [], revealed: [] };
   for (const s of [...army.soldiers, ...(army.prisoners ?? [])]) {
     if (!res.fallen.includes(s.id)) continue;
@@ -949,6 +961,7 @@ export function settle(army: Army, res: BattleResult, boss: boolean, elite = fal
       list.splice(list.indexOf(s), 1);
       dead.push(s.kind);
       deadNames.push(soldierLabel(s)); faces.dead.push({ kind: s.kind, name: soldierLabel(s) });
+      if (s.legend) fallenLegends.push(s.legend);
       if (res.won && s.name) (army.fallenVeterans ??= []).push({ id: s.id, kind: s.kind, name: s.name, nickname: s.nickname, history: s.history && { ...s.history }, island: army.island });
     } else if (army.rand() < (asc(army.level, 4) ? ASC.woundChance : CAMPAIGN.woundChance) * Math.max(0, 1 + (army.soldiers.includes(s) ? modsOf(army, s).wound ?? 0 : 0))) { // 질긴 목숨 · 불운
       s.hurt = true;
@@ -1031,7 +1044,7 @@ export function settle(army: Army, res: BattleResult, boss: boolean, elite = fal
   }
   if (res.won) army.island++;
   const bonus = !res.won || !goal ? null : goal === 'seal' ? '봉인 완료' : goal === 'hunt' ? `주술사 현상금 +${goalGold}금` : `성당 수호 +${goalGold}금 · 생존자 경험치 +${holdXp}`;
-  return { gold, newHero, levelUps, bossRelic, survivors: survivors.length, rescued, found, foundEquipment, mastered, noble, grown, bonus, injured, recovered, recoveryAttempts, dead, deadNames, named, nicknamed, huts: res.won ? res.huts : undefined, ...(captured.length ? { captured } : {}), faces, scarred, revealed };
+  return { fallenLegends, gold, newHero, levelUps, bossRelic, survivors: survivors.length, rescued, found, foundEquipment, mastered, noble, grown, bonus, injured, recovered, recoveryAttempts, dead, deadNames, named, nicknamed, huts: res.won ? res.huts : undefined, ...(captured.length ? { captured } : {}), faces, scarred, revealed };
 }
 
 

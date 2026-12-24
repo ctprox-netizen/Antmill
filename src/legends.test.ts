@@ -1,0 +1,60 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { newArmy, hireLegend, settle } from './army.ts';
+import { ORIGINS, UNITS } from './data.ts';
+import { LEGEND, readLegends, keepLegend, loseLegend, legendAt, legendSoldier, legendStart, canBeLegend } from './legends.ts';
+import type { Place } from './route.ts';
+
+const memory = () => { const m = new Map<string, string>(); return { getItem: (k: string) => m.get(k) ?? null, setItem: (k: string, v: string) => void m.set(k, v) }; };
+const village = (): Place => ({ type: 'village', origin: 'coast', stock: 5, next: [] } as unknown as Place);
+
+test('전설의 용사: a named survivor is kept, starts again at his line\'s first rung with his name, 기질 and scars', () => {
+  const store = memory();
+  const vet = { id: 4, kind: 'greyGuard', xp: 0, name: '하랄', nickname: '돌벽', traits: ['tough'], hidden: 'brave', scars: ['limpR'], history: { battles: 20, kills: 31, survived: 20, falls: 1, bestIsland: 30 } } as any;
+  const unnamed = { id: 5, kind: 'pikeman', xp: 0 } as any;
+  assert.ok(canBeLegend(vet)); assert.ok(!canBeLegend(unnamed));
+  assert.equal(keepLegend(store, unnamed, 1), null);
+  const l = keepLegend(store, vet, 3)!;
+  assert.equal(l.origin, 'greytower'); assert.deepEqual(l.wins, [3]); assert.deepEqual(l.traits, ['tough', 'brave']);
+  assert.equal(legendStart(l), ORIGINS.greytower.recruit);
+  const army = newArmy(1, ['conscript'], 3);
+  const s = legendSoldier(army, l);
+  assert.equal(s.kind, 'greyRetainer'); assert.equal(s.name, '하랄'); assert.equal(s.nickname, '돌벽'); assert.deepEqual(s.scars, ['limpR']); assert.equal(s.legend, l.key);
+  // kept again after a second campaign: one record, both wins, his battles summed
+  const again = keepLegend(store, { ...vet, legend: l.key, history: { battles: 5, kills: 4, survived: 5, falls: 0, bestIsland: 9 } }, 5)!;
+  assert.equal(readLegends(store).length, 1); assert.deepEqual(again.wins, [3, 5]); assert.equal(again.battles, 25);
+  loseLegend(store, l.key);
+  assert.equal(readLegends(store).length, 0);
+});
+
+test('전설의 용사: at most a few kept; an inn offers each once a run, never in 개발자 모드; hiring needs gold and room', () => {
+  const store = memory();
+  for (let i = 0; i < LEGEND.max + 2; i++) keepLegend(store, { id: i, kind: 'pikeman', xp: 0, name: `병사${i}` } as any, 1);
+  assert.equal(readLegends(store).length, LEGEND.max);
+  assert.equal(readLegends(store)[0].name, '병사2', 'the oldest pushed out');
+  const army = newArmy(1, ['conscript'], 3);
+  const seen = new Set<string>();
+  for (let i = 0; i < LEGEND.max; i++) { const v = village(); const l = legendAt(army, v, store, 0); assert.ok(l); assert.ok(!seen.has(l!.key)); seen.add(l!.key); }
+  assert.equal(legendAt(army, village(), store, 0), null, 'all met this run');
+  const fresh = newArmy(1, ['conscript'], 4), v = village();
+  assert.equal(legendAt(fresh, v, store, 0.99), null, 'no luck at this inn');
+  assert.equal(legendAt(fresh, v, store, 0), null, 'settled once per village');
+  const dev = newArmy(1, ['conscript'], 5); dev.developerMode = true;
+  assert.equal(legendAt(dev, village(), store, 0), null);
+  const buyer = newArmy(1, ['conscript'], 6), inn = village(), l = legendAt(buyer, inn, store, 0)!;
+  buyer.gold = 10;
+  assert.ok(!hireLegend(buyer, inn, l, 200, legendSoldier));
+  buyer.gold = 500;
+  assert.ok(hireLegend(buyer, inn, l, 200, legendSoldier));
+  assert.equal(buyer.gold, 300); assert.ok(buyer.soldiers.some((s) => s.legend === l.key && s.name === l.name));
+  assert.equal(legendAt(buyer, inn, store, 0), null, 'hired: gone from the inn');
+  assert.ok(!hireLegend(buyer, inn, l, 200, legendSoldier), 'only once');
+});
+
+test('전설의 용사: falling for good is reported, so the device forgets him', () => {
+  const army = newArmy(1, ['conscript', 'conscript'], 7);
+  const s = army.soldiers[0]; s.legend = 'abc'; s.hurt = true; s.name = '하랄';
+  const rep = settle(army, { won: true, kills: new Map(), xp: new Map(), heroKills: new Map(), fallen: [s.id], fallenHeroes: [] }, false);
+  assert.deepEqual(rep.fallenLegends, ['abc']);
+  assert.ok(UNITS.greyRetainer);
+});

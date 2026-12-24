@@ -9048,3 +9048,17 @@ body.hide-roles-on #village .hire-cell img { top: 20%; height: 52%; }
   #setup .gear-shelf.compact .shelf-relics { grid-template-columns: repeat(auto-fill, minmax(28px, 1fr)); gap: 3px; max-height: 31px; }
   #setup .gear-shelf.compact .shelf-relics .mini { width: 28px; height: 28px; }
 }
+/* 전설의 용사: a gold-edged card at the inn, its dialog, and the pick after a finished campaign */
+#village .stall.inn .inn-card.legend-stay { border-color: #e8c25a; background: radial-gradient(circle at 50% 38%, #7a5a26, #24180d 75%); box-shadow: inset 0 0 0 1px #000a, 0 0 12px #f0c45a55, 0 3px 8px #0008; }
+#village .stall.inn .inn-legend-tag { position: absolute; top: 5px; left: 5px; padding: 1px 7px; border-radius: 9px; background: linear-gradient(#f6d77e, #c8922e); color: #2a1a08; font: 800 11px 'Noto Sans KR', sans-serif; box-shadow: 0 1px 3px #000a; }
+.legend-dialog .legend-kicker { display: block; color: #f0c45a; font-weight: 800; font-size: 12px; letter-spacing: .08em; }
+.legend-dialog .legend-traits { display: flex; flex-wrap: wrap; gap: 5px; margin: 4px 0; }
+.legend-dialog .legend-traits .trait { padding: 2px 8px; border-radius: 8px; font-size: 12px; }
+.game-confirm-dialog.legend-pick-dialog { width: min(720px, 94vw); max-width: min(720px, 94vw); }
+.legend-pick-dialog .legend-picks { display: grid; grid-template-columns: repeat(auto-fill, minmax(110px, 1fr)); gap: 8px; max-height: min(46vh, 340px); overflow-y: auto; margin: 8px 0; padding: 2px; }
+.legend-pick { display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 6px 4px; border-radius: 9px; border: 2px solid #6b5030; background: radial-gradient(circle at 50% 35%, #5a4428, #1d140b 80%); color: #f3e6c8; cursor: pointer; }
+.legend-pick img { width: 72px; height: 72px; object-fit: contain; }
+.legend-pick b { font-size: 13px; color: #fff1cf; text-align: center; }
+.legend-pick small { font-size: 11px; color: #cdb68a; text-align: center; }
+.legend-pick:hover { border-color: #b08a4a; }
+.legend-pick.on { border-color: #f0c45a; box-shadow: 0 0 0 2px #f0c45a55, 0 0 14px #f0c45a66; }
