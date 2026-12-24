@@ -2,6 +2,11 @@
 export interface PatchNote { v: string; d: string; items: string[] } // d: the day it shipped (KST, YYYY-MM-DD): the notes are tabbed by day
 
 export const PATCH_NOTES: PatchNote[] = [
+  { v: '0.222.0', d: '2026-12-24', items: [
+    '전설의 용사 추가: 원정을 끝까지 마치면 살아남은 병사 한 명을 전설로 남김.',
+    '다음 원정부터 마을 여관에 가끔 전설의 용사가 머묾: 이름·기질·흉터는 그대로, 첫 계급 병종부터 다시 시작.',
+    '전설의 용사는 이긴 전투에서 전사하면 영구히 사라짐, 다시 원정을 마치면 기록이 이어짐.',
+  ] },
   { v: '0.221.2', d: '2026-12-24', items: [
     '0.219.0 이전에 깬 원정도 승천 해금에 반영되도록 수정.',
     '창모드·작은 화면에서 부대 관리 장비 목록이 한 줄만 보이던 문제 수정: 넘치면 아이콘 격자로 표시.',

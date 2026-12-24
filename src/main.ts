@@ -19,6 +19,7 @@ import {
   type Face,
   hirePeoples,
   campMul,
+  placeAt, hasRoom, hireLegend,
 } from './army.ts';
 import { RELIC_ART } from './relicArt.ts';
 import { STORIES, gainText, storyKey, storyPending, storyPrizeChips, type Pending, sceneOf, storyBlock, storyChoose, storyEchoes, storyPrize, storyToFight, type Gain, type StoryLast } from './roadStory.ts';
@@ -26,9 +27,10 @@ import { COMMON_HEROES, HERO_DEFS, MERIT, heroDef, heroLook, lookColor, type Her
 import { EQUIPMENT, EQUIP_CLEAVE, EQUIPMENT_LIST, EQUIPMENT_ON_SALE, EQUIPMENT_TIER_NAME, EQUIPMENT_FIT_NAME, gearFit, sellPrice, equipmentTierForRow, type EquipmentStats, type EquipmentId } from './equipment.ts';
 import { ICONS, PRIZE_ART, icon, iconAt, type IconName } from './icons.ts';
 import { rng } from './hex.ts';
+import { LEGEND, readLegends, keepLegend, loseLegend, legendAt, legendSoldier, legendStart, canBeLegend, type Legend } from './legends.ts';
 import { skillsOf, skillValue, SKILL_INFO, SKILL_LIST, SKILL_RANGE, type SkillKey } from './skills.ts';
 import { soldierMods, shownTraits } from './traits.ts';
-import { ASC, asc, ASCENSION, MAX_LEVEL, TRAIT, TRAITS, WOUNDS, type TraitId, type WoundId, type RelicFit } from './data.ts';
+import { HIRE, nobleExtraAt, ASC, asc, ASCENSION, MAX_LEVEL, TRAIT, TRAITS, WOUNDS, type TraitId, type WoundId, type RelicFit } from './data.ts';
 import { hardenRoute, routePeoples, choices, commit, finished, go, unchoose, developerJump, drawRealm, hostStage, isCombatPlace, realmOf, routeStage, type Place, type HireSlot, type Route } from './route.ts';
 import { rollTactics, attack, terrainAt, callPrisoners, forceWin, selfSteered, clearQueue, queueOrder, lineOrder, goalState, modeState, cartProgress, escortWaveAt, holdGround, matchPace, stop, hostFor, hasSwordSwap, type Host, order, readyStats, result, setFormation, startBattle, startSkirmish, step, type Battle, type Unit } from './battle.ts';
 /** The title skirmish: how much more the dead host is worth than the band, for about even odds (found by simulation). */
@@ -2488,11 +2490,68 @@ function showVillage(v: Place) {
   $('leave').before(codex);
   $('village-hire').replaceChildren(el('div', { className: 'hire-board' + (rows.length > 4 ? ' hire-board-expanded' : '') }, ...rows), el('div', { className: 'village-side' }, villageShop(v), heroTavern(v)));
 }
+/** 전설의 용사: what hiring one costs here (his people's recruit, a house's retainer, and the legend's own surcharge). */
+const legendPrice = (l: Legend) => hireCost(army, l.origin) + (isHouse(l.origin) ? HIRE.veteranExtra + nobleExtraAt(army.route.chapter) : 0) + LEGEND.extra;
+/** The legend at this inn, if one stays here (settled once per village, from the run's seed and the place). */
+const innLegend = (v: Place) => { const at = placeAt(army, v); return legendAt(army, v, localStorage, rng(army.seed * 7919 + army.route.chapter * 131 + at.row * 17 + at.col * 3)()); };
+const legendRecord = (l: Legend) => `원정 ${l.wins.length}회 완수 (${l.wins.map((w) => `${w}단계`).join(' · ')}) · 전투 ${l.battles} · 처치 ${l.kills}`;
+function legendHireDialog(v: Place, l: Legend) {
+  const cost = legendPrice(l), poor = army.gold < cost, full = !hasRoom(army);
+  const overlay = el('div', { className: 'game-confirm-overlay' }), close = () => overlay.remove();
+  const start = legendStart(l), label = l.nickname ? `${l.nickname} ${l.name}` : l.name;
+  const take = () => {
+    if (!hireLegend(army, v, l, cost, legendSoldier)) { sfx.ui('error'); return; }
+    historyAction(army, `전설의 용사 고용: ${label}`);
+    sfx.learned(); toast(`전설의 용사 ${label} 합류`); keep('here'); close(); showVillage(v);
+  };
+  overlay.append(el('section', { className: 'game-confirm-dialog hero-hire-dialog legend-dialog', role: 'dialog', ariaModal: 'true', ariaLabel: `${label} 고용` },
+    el('div', { className: 'hero-hire-top' }, el('img', { src: portrait(l.was, UNITS[l.was].tier ?? 1, UNITS[l.was].mounted ? 2.4 : 3.3), alt: '' }),
+      el('div', {}, el('small', { className: 'legend-kicker' }, '전설의 용사'), el('h2', {}, label),
+        el('p', {}, `지난 원정: ${UNITS[l.was].name} · ${ORIGINS[l.origin].name}`), el('p', { className: 'sub' }, legendRecord(l)))),
+    ...(l.traits?.length || l.scars?.length ? [el('div', { className: 'traits legend-traits' }, ...[...(l.traits ?? []), ...(l.scars ?? [])].filter((t) => TRAITS[t]).map((t) => el('span', { className: `trait ${traitClass(t)}`, title: TRAITS[t].note }, TRAITS[t].name)))] : []),
+    el('p', { className: 'sub' }, `${UNITS[start].name}(${UNITS[start].tier ?? 1}티어)부터 다시 시작한다. 이름과 기질, 흉터는 그대로다. 이 원정에서 전사하면 다시 돌아오지 않는다.`),
+    el('div', { className: 'game-confirm-actions' }, el('button', { onclick: close }, '닫기'),
+      poor ? el('button', { disabled: true }, `금 부족 (${cost})`) : full ? el('button', { disabled: true }, '부대 정원이 가득 찼다') : el('button', { className: 'primary', onclick: take }, `고용 · 금 ${cost}`))));
+  overlay.addEventListener('click', (e) => { if (e.target === overlay) close(); });
+  document.body.append(overlay);
+}
+/** A finished campaign: one survivor may be kept as a 전설의 용사, to be met at inns in later runs. */
+function pickLegend(list: Soldier[], level: number) {
+  const overlay = el('div', { className: 'game-confirm-overlay legend-pick-overlay' }), close = () => overlay.remove();
+  const kept = readLegends(localStorage);
+  let sel: Soldier | null = null;
+  const go = el('button', { type: 'button', className: 'primary game-confirm-accept', disabled: true, onclick: () => {
+    if (!sel) return; const l = keepLegend(localStorage, sel, level);
+    if (l) { sfx.learned(); toast(`${soldierLabel(sel)}, 전설로 남다`); } close();
+  } }, '전설로 남기기');
+  const cards = list.sort((a, b) => (b.history?.kills ?? 0) - (a.history?.kills ?? 0)).map((s) => {
+    const u = UNITS[s.kind], again = s.legend && kept.some((l) => l.key === s.legend);
+    const b = el('button', { type: 'button', className: 'legend-pick', onclick: () => { sel = s; cards.forEach((c) => c.classList.toggle('on', c === b)); go.disabled = false; } },
+      el('img', { src: portrait(s.kind, u.tier ?? 1, u.mounted ? 2.4 : 3.3), alt: '' }),
+      el('b', {}, soldierLabel(s)), el('small', {}, `${u.name}${again ? ' · 전설' : ''}`), el('small', {}, `전투 ${s.history?.battles ?? 0} · 처치 ${s.history?.kills ?? 0}`));
+    return b;
+  });
+  overlay.append(el('section', { className: 'game-confirm-dialog legend-pick-dialog', role: 'dialog', ariaModal: 'true', ariaLabel: '전설의 용사' },
+    el('small', { className: 'game-confirm-kicker' }, 'LEGEND'), el('h2', {}, '전설로 남길 용사'),
+    el('p', { className: 'sub' }, `끝까지 살아남은 병사 한 명을 고르면, 다음 원정부터 마을 여관에서 가끔 만날 수 있다. 이름과 기질, 흉터를 지닌 채 첫 계급 병종부터 다시 시작한다.${kept.length >= LEGEND.max ? ` (최대 ${LEGEND.max}명: 가장 오래된 전설이 떠난다)` : ''}`),
+    el('div', { className: 'legend-picks' }, ...cards),
+    el('div', { className: 'game-confirm-actions' }, el('button', { type: 'button', className: 'game-confirm-cancel', onclick: close }, '남기지 않기'), go)));
+  document.body.append(overlay);
+}
 /** 여관, under the gear stall: the heroes staying in this village (none, one or two), each a fixed person; with the band full one must leave for another to join. */
 function heroTavern(v: Place): Node {
   const offer = heroOffer(army, v), cost = heroCostOf(army), cap = heroCapOf(army);
   const list = el('div', { className: 'stall-list inn-cards' });
-  if (!offer.length) list.append(el('p', { className: 'stall-empty' }, '머무는 장수가 없다'));
+  const legend = innLegend(v);
+  if (!offer.length && !legend) list.append(el('p', { className: 'stall-empty' }, '머무는 장수가 없다'));
+  if (legend) {
+    const price = legendPrice(legend), u = UNITS[legend.was];
+    list.append(tipped(el('button', { type: 'button', className: 'inn-card legend-stay' + (army.gold < price ? ' poor' : ''), onclick: () => { sfx.ui('item'); legendHireDialog(v, legend); } },
+      el('img', { className: 'inn-fig', src: portrait(legend.was, u.tier ?? 1, u.mounted ? 2.4 : 3.3), alt: '' }),
+      el('span', { className: 'inn-legend-tag' }, '전설'),
+      el('span', { className: 'inn-name' }, el('b', {}, legend.nickname ? `${legend.nickname} ${legend.name}` : legend.name), el('small', {}, '전설의 용사 · ', el('em', {}, String(price))))),
+      () => [el('b', {}, `전설의 용사 · ${legend.name}`), el('p', {}, `지난 원정: ${u.name}`), el('p', {}, legendRecord(legend))]));
+  }
   for (const id of offer) {
     const d = heroDef(id)!;
     // a tall card with the whole figure, two side by side, instead of a small round face in a row
@@ -4526,7 +4585,9 @@ function finish(won: boolean) {
   const next = $<HTMLButtonElement>('next'), again = $<HTMLButtonElement>('again'), body = $('end-body'), title = $('end-title');
   const done = won && campaignWon(army);
   if (tracking()) recordAttempt(army, res, rep, ((army.runHistory?.elapsedMs ?? 0) - attemptStart) / 1000, coastFor(battle) ? coastHost().waves.flat() : clashFor(battle) ? clashHost().waves.flat() : convoyFor(battle) ? convoyHost().waves.flat() : streetFor(battle) ? streetHost().waves.flat() : battle.waves.flat());
+  if (won && !army.developerMode) for (const key of rep.fallenLegends ?? []) loseLegend(localStorage, key); // 전설의 용사: fallen in a won fight, gone for good
   if (done && !army.developerMode) noteCleared(army.level ?? 1); // 승천: the next level opens
+  const legendPick = done && !army.developerMode ? army.soldiers.filter(canBeLegend) : [];
   if (done) { if (tracking()) { archive(army, 'clear'); army.runHistory!.ended ??= Date.now(); } drop(); }
   else if (!won) { // a lost fight is fought again from where it began: the army as it marched in, the save at the place
     if (beforeFight) { const history = army.runHistory; army = thaw(beforeFight); if ((coastFor(battle) || clashFor(battle) || convoyFor(battle) || streetFor(battle)) && history) army.runHistory = history; keep('here'); } else drop();
@@ -4618,6 +4679,7 @@ function finish(won: boolean) {
   next.disabled = false;
   label(steps.length > 1 ? '다음' : finalLabel);
   show('end');
+  if (legendPick.length) setTimeout(() => pickLegend(legendPick, army.level ?? 1), 900);
 }
 
 let settleTimer: ReturnType<typeof setTimeout> | undefined;
