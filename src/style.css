@@ -9215,3 +9215,42 @@ body.show-info-on #village .hire-board .hire-cell:not(.empty):not(.sold) .hire-t
 #setup #squads .slot .doc-mark { top: 4px; bottom: auto; left: 4px; }
 #setup #squads .slot .equipment-mark ~ .doc-mark { left: 4px; }
 #setup #squads .slot .doc-mark i { width: 16px; height: 16px; }
+
+/* 0.223: the last plain screens, painted like the codex — setup, promotion cards, patch notes, run history, test battle, share */
+[data-ui="wood"] #setup.sheet, [data-ui="wood"] #notes.sheet, [data-ui="wood"] #run-history.sheet, [data-ui="wood"] #test.sheet, [data-ui="wood"] #share.sheet {
+  background: none; border: 0; border-radius: 0; box-shadow: none;
+  border-image: url('/assets/ui/s-panel.webp') 64 fill / 34px stretch;
+  filter: drop-shadow(0 6px 14px rgba(0,0,0,.5));
+}
+[data-ui="wood"] #notes-title, [data-ui="wood"] #run-history-title, [data-ui="wood"] #test-title, [data-ui="wood"] #share-title {
+  display: inline-flex; align-items: center; align-self: flex-start; width: max-content; max-width: 100%; margin: 0 0 6px; padding: 5px 40px 6px;
+  border-image: url('/assets/ui/s-title.webp') 30 64 fill / 15px 34px stretch; color: #f6dc9a; text-shadow: 0 2px 2px #120a04; font-size: 18px; line-height: 1.2;
+}
+[data-ui="wood"] #setup .stage, [data-ui="wood"] #setup #squads .sortie, [data-ui="wood"] #setup #squads .bench, [data-ui="wood"] #setup .gear-shelf,
+[data-ui="wood"] .promo2 .promo2-card, [data-ui="wood"] #run-history .rh-body, [data-ui="wood"] #notes .notes-list,
+[data-ui="wood"] #test .test-field, [data-ui="wood"] #test .test-side, [data-ui="wood"] #test .test-picker {
+  background: none; border: 0; border-radius: 0; box-shadow: none;
+  border-image: url('/assets/ui/s-board.webp') 40 fill / 18px stretch;
+}
+[data-ui="wood"] .promo2 .promo2-card.on, [data-ui="wood"] .promo2 .promo2-card:hover { filter: brightness(1.12) drop-shadow(0 0 6px rgba(255,212,92,.55)); }
+[data-ui="wood"] #settings-tabs button, [data-ui="wood"] #notes-days button {
+  background: none; border: 0; border-radius: 0; box-shadow: none; color: #f6e5bd; text-shadow: 0 1px 2px #000;
+  border-image: url('/assets/ui/plate.webp') 30 fill / 9px stretch; filter: drop-shadow(0 2px 3px rgba(0,0,0,.45));
+}
+[data-ui="wood"] #settings-tabs button[aria-selected="true"], [data-ui="wood"] #notes-days button[aria-selected="true"], [data-ui="wood"] #notes-days button.on {
+  color: #fff3cf; box-shadow: none; filter: brightness(1.2) drop-shadow(0 0 3px #ffd45c) drop-shadow(0 0 7px rgba(255,212,92,.55));
+}
+[data-ui="wood"] #test .test-terrain-card { background-color: transparent; border: 0; border-radius: 0; box-shadow: none; border-image: url('/assets/ui/s-card.webp') 40 fill / 12px stretch; }
+[data-ui="wood"] #test .test-terrain-card[aria-pressed="true"], [data-ui="wood"] #test .test-terrain-card.on { border-image-source: url('/assets/ui/s-card-on.webp'); border-image-slice: 44 fill; }
+[data-ui="wood"] #village footer #village-squads, [data-ui="wood"] #notes-close, [data-ui="wood"] #run-history-close, [data-ui="wood"] #test-close, [data-ui="wood"] #share-copy, [data-ui="wood"] #share-close, [data-ui="wood"] #test-go {
+  background: none; border: 0; border-radius: 0; box-shadow: none; min-height: 34px; padding: 5px 24px; font-weight: 800;
+  border-image: url('/assets/ui/s-btn.webp') 26 40 fill / 13px 20px stretch; color: #f6e5bd;
+}
+[data-ui="wood"] #notes-close, [data-ui="wood"] #run-history-close, [data-ui="wood"] #share-close, [data-ui="wood"] #test-go { border-image-source: url('/assets/ui/s-btn-gold.webp'); color: #3a230c; text-shadow: 0 1px 0 rgba(255,240,190,.6); }
+[data-ui="wood"] #setup .hero-face { background-color: transparent; border-image: url('/assets/ui/slot.webp') 20 fill / 8px stretch; }
+[data-ui="wood"] #map-title .diff-tag { background: none; border: 0; border-image: url('/assets/ui/plate.webp') 30 fill / 8px stretch; color: #fff0c8; text-shadow: 0 1px 2px #000; }
+/* 처음 오셨나요: five steps in one row, wide enough to read */
+.tut-welcome .game-confirm-dialog { width: min(760px, 94vw); max-width: none; }
+.tut-welcome .tut-flow { grid-template-columns: repeat(5, minmax(0, 1fr)); }
+.tut-welcome .tut-flow li { font-size: 13px; line-height: 1.35; }
+@media (max-width: 600px) { .tut-welcome .tut-flow { grid-template-columns: repeat(2, 1fr); } }
