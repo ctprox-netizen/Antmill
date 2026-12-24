@@ -2,6 +2,10 @@
 export interface PatchNote { v: string; d: string; items: string[] } // d: the day it shipped (KST, YYYY-MM-DD): the notes are tabbed by day
 
 export const PATCH_NOTES: PatchNote[] = [
+  { v: '0.222.2', d: '2026-12-24', items: [
+    '고용 칸 아래 「강점 숨기기」를 「정보 보기」로 변경: 켜면 모든 칸에 강점·기질 표시.',
+    '여관에 장수가 있으면 여관 칸 높이 확대, 장수 모델 크게 표시.',
+  ] },
   { v: '0.222.1', d: '2026-12-24', items: [
     '마을 고용 칸 개편: 병사 모델을 크게 표시, 강점·기질은 마우스를 올리거나 칸을 누르면 칸 안에 표시.',
     '금이 모자라거나 잠긴 칸도 누르면 강점·기질 확인 가능.',
