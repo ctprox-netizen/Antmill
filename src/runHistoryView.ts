@@ -74,7 +74,7 @@ export function showRunHistory(root: HTMLElement, store: Storage, pic?: Pic) {
     for (const r of records) {
       const b = button('', () => detail(r)); b.className = 'rh-run ' + (r.outcome ?? 'abandoned');
       const ch = Math.max(...Object.keys(r.chapters).map(Number), 1);
-      b.append(el('i', labels[r.outcome ?? 'abandoned']), el('b', ch + '장 · ' + Object.values(r.chapters).map(k => k === 'blackCrown' ? '검은왕관' : name(REALMS, k)).join(' → ')),
+      b.append(el('i', labels[r.outcome ?? 'abandoned']), el('b', `${r.level ?? 1}단계 · ` + ch + '장 · ' + Object.values(r.chapters).map(k => k === 'blackCrown' ? '검은왕관' : name(REALMS, k)).join(' → ')),
         el('small', new Date(r.ended!).toLocaleString('ko-KR') + ' · ' + time(r.elapsedMs) + ' · 처치 ' + killsOf(r)));
       grid.append(b);
     }

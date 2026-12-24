@@ -91,6 +91,15 @@ export function extendChapter4(route: Route): Route {
   return route;
 }
 
+/** 승천 9 마지막 관문: the sure camp before each general becomes an elite fight. */
+export function hardenRoute(route: Route, level: number | undefined): Route {
+  if ((level ?? 1) < 9) return route;
+  const realm = realmOf(route), elites = REALM_ELITES[realm], rand = rng(route.chapter * 977 + route.rows.length);
+  for (const p of route.rows[ROUTE.campRow] ?? []) if (p.type === 'camp') {
+    p.type = 'elite'; p.stock = 0; p.title = undefined; p.elite = elites[Math.floor(rand() * elites.length)]; p.field = fieldFor(realm, rand());
+  }
+  return route;
+}
 export function makeRoute(seed: number, chapter: number, selectedRealm?: Realm, fixed?: Origin, carried?: Origin[]): Route {
   const peoples = chapter === 4 && carried?.length === 3
     ? fixed && PEOPLES.includes(fixed) ? [fixed, ...carried.filter(o => o !== fixed)].slice(0, 3) : [...carried]

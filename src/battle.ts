@@ -1,7 +1,7 @@
 // One island battle to the last man, simulated without any drawing. Every unit moves and fights on its own;
 // tiles only decide where you can walk (cliffs need a ramp) and how high you stand.
 import { hasSkill } from './skills.ts';
-import { type WoundId, CROSSBOW_SHOTS, CLASH, MACE_KINDS, inlandRealm, FOE_TREES, TACTICS, foeGrowth, growthStep, pressAt, JARL, BOSS_KITS, BOSS_OWN, bossKit, FOE_KIT, FLANK, PATH, fieldMix, RAID, REALMS, MASS, BATTLE, COUNTERS, CAMPAIGN, CAPTAIN, ELITES, FIELDS, FOES, FORM, GENERAL, GOAL, HUTS, MODE, MODES,  PRISONER, CONTRACT, type BattleMode, type Formation, type GoalKind, MASTERY, MELEE, PERKS, ROUTE, UNITS, WAVES, DIRECT_FIRE, foeTier, foeTiers, foeTierOf, stageMight, treeTier, foeLine, foeAt, foePower, wavesFor, type EliteKind, type Field, type Perk, type Realm, type RelicId, type UnitKind, type UnitStats, RELIC_DROP, PROMOTIONS, type TraitMods } from './data.ts';
+import { ASC, asc, type WoundId, CROSSBOW_SHOTS, CLASH, MACE_KINDS, inlandRealm, FOE_TREES, TACTICS, foeGrowth, growthStep, pressAt, JARL, BOSS_KITS, BOSS_OWN, bossKit, FOE_KIT, FLANK, PATH, fieldMix, RAID, REALMS, MASS, BATTLE, COUNTERS, CAMPAIGN, CAPTAIN, ELITES, FIELDS, FOES, FORM, GENERAL, GOAL, HUTS, MODE, MODES,  PRISONER, CONTRACT, type BattleMode, type Formation, type GoalKind, MASTERY, MELEE, PERKS, ROUTE, UNITS, WAVES, DIRECT_FIRE, foeTier, foeTiers, foeTierOf, stageMight, treeTier, foeLine, foeAt, foePower, wavesFor, type EliteKind, type Field, type Perk, type Realm, type RelicId, type UnitKind, type UnitStats, RELIC_DROP, PROMOTIONS, type TraitMods } from './data.ts';
 import { soldierMods } from './traits.ts';
 import { COMMAND, DOCTRINE_LABEL, assignCommandRoles, chooseDoctrine, threatProfile, type CommandRole, type Doctrine, type Threat } from './enemyDoctrine.ts';
 import { DIRS, TILE, dist, fromWorld, key, neighbours, rng, toWorld } from './hex.ts';
@@ -309,12 +309,13 @@ export type Tactic = 'pincer' | 'cleave' | 'raid';
 export const TACTIC_NAMES: Record<Tactic, string> = { pincer: '협공', cleave: '난타', raid: '기습' };
 
 /** Which tactics the foe uses: none on the first islands, one for a while, then one or two; drawn from the battle's seed. */
-export function rollTactics(n: number, seed: number, mode?: BattleMode): Tactic[] {
-  if (n < TACTICS.from) return [];
+/** more: 승천 6 적의 지휘관 — never none, and one more card. */
+export function rollTactics(n: number, seed: number, mode?: BattleMode, more = false): Tactic[] {
+  if (n < TACTICS.from && !more) return [];
   const r = rng(seed * 7919 + 17);
   const pool: Tactic[] = (['pincer', 'cleave', 'raid'] as Tactic[]).filter((t) => !(t === 'pincer' && (mode === 'ring' || mode === 'breach')) && !(t === 'raid' && mode === 'breach'));
-  if (r() < TACTICS.none) return [];
-  const count = n >= TACTICS.twoFrom && r() < TACTICS.two ? 2 : 1;
+  if (r() < TACTICS.none && !more) return [];
+  const count = (n >= TACTICS.twoFrom && r() < TACTICS.two ? 2 : 1) + (more ? 1 : 0);
   const out: Tactic[] = [];
   while (out.length < Math.min(count, pool.length)) { const t = pool[Math.floor(r() * pool.length)]; if (!out.includes(t)) out.push(t); }
   return out;
@@ -429,7 +430,7 @@ export function startBattle(island: Island, army: Army, seed: number, boss = fal
   for (const u of b.units) if (u.sellsword) u.squad = SELLSWORD_SQUAD; // no card: it keeps by the army by itself
   musterSquads(b);
   for (const u of b.units) if (u.side === 'ally') u.form = 'base'; // … but stands 자유 from then on: the next order keeps the block as it is, not a formation
-  b.tactics = boss ? [] : rollTactics(n, seed, goal ? undefined : mode);
+  b.tactics = boss ? [] : rollTactics(n, seed, goal ? undefined : mode, asc(army.level, 6));
   if (goal) setGoal(b, goal, mixRand);
   else if (mode && !boss && !elite) setMode(b, mode);
   if (!goal && !boss && b.mode !== 'breach' && b.mode !== 'escort') setHuts(b, mixRand);
@@ -1292,7 +1293,7 @@ function rise(b: Battle) {
     const lead = b.wave === b.waves.length - 1 && n === b.captain;
     const u = addUnit(b, 'enemy', kind, b.island.graves[at], false, 0, b.powers?.[b.wave]?.[n] ?? (BOSSES.has(kind) ? (tier === 1 ? FOES.generalFirst : 1 + FOES.generalPerTier * (tier - 1)) : foePower(kind, tier) * FOES.might * (lead ? CAPTAIN.power : 1)));
     u.tier = tier;
-    if (lead) u.captain = true;
+    if (lead) { u.captain = true; if (asc(b.level, 2)) u.hp = u.maxHp *= ASC.captainHp; } // 날 선 정예
     if (BOSSES.has(kind)) u.gen = { sweepAt: b.t + 4, windUntil: 0, windFacing: 0, chargeAt: b.t + 6, charge: null, chargeUntil: 0, raged: false, hornAt: Infinity, horns: 0, ...(BOSS_KITS[kind] ? { cryAt: b.t + bossKit(kind).cryFirst, ships: 0, chargeAt: b.t + 4, throwAt: b.t + bossKit(kind).throwFirst, wallAt: Infinity } : {}) };
     const a = i * 2.4, r = 0.3 + 0.25 * Math.sqrt(i);
     place(b, u, u.x + Math.cos(a) * r, u.z + Math.sin(a) * r);
@@ -1340,7 +1341,7 @@ function rise(b: Battle) {
   b.fogUntil = b.t + BATTLE.mistLingers;
 }
 
-const levelMight = (b: Battle, kind: UnitKind) => { const l = Math.max(0, Math.min(FOES.levelMight.length - 1, b.level ?? 1)); return (BOSSES.has(kind) ? FOES.levelBossMight : FOES.levelMight)[l]; };
+const levelMight = (b: Battle, kind: UnitKind) => { const l = Math.max(0, Math.min(FOES.levelMight.length - 1, b.level ?? 1)); return BOSSES.has(kind) ? FOES.levelBossMight[l] : FOES.levelMight[l] * (b.elite && asc(b.level, 2) ? ASC.eliteMight : 1); };
 function addUnit(b: Battle, side: Unit['side'], kind: UnitKind, tile: Tile, hero: boolean, armyId: number, power = 1, equipment?: EquipmentId): Unit {
   const st = UNITS[kind];
   const c = toWorld(tile);
@@ -3880,9 +3881,16 @@ const BOSSES = new Set<UnitKind>(['general', ...(Object.keys(BOSS_KITS) as UnitK
 const genEvent = (b: Battle, u: Unit, move: GeneralMove) => { b.events.push({ type: 'boss', id: u.id, move, facing: u.facing }); };
 const spearman = (b: Battle, x: Unit) => UNITS[x.kind].antiCharge || !!x.braced || (x.hBraceUntil ?? 0) > b.t || (x.side === 'ally' && !UNITS[x.kind].ranged && aura(b, x, 'spearLine', 6));
 
+/** 분노한 보스: each move's next time comes ASC.bossHaste sooner; the wind-ups (…Until) keep their length. */
+function hasten(b: Battle, g: General, dt: number) {
+  const k = dt * ASC.bossHaste / (1 - ASC.bossHaste);
+  for (const f of ['sweepAt', 'chargeAt', 'hornAt', 'cryAt', 'throwAt', 'wallAt', 'ambushAt'] as const) { const v = g[f]; if (v !== undefined && Number.isFinite(v) && v > b.t) g[f] = v - k; }
+  if (g.at) for (const key in g.at) if (Number.isFinite(g.at[key]) && g.at[key] > b.t) g.at[key] -= k;
+}
 /** The general's own moves, before its ordinary fighting. True while a move holds it (it does nothing else). */
 function general(b: Battle, u: Unit, dt: number): boolean {
   const g = u.gen!, G = GENERAL, J = !!BOSS_KITS[u.kind], K = bossKit(u.kind), st = UNITS[u.kind];
+  if (asc(b.level, 8)) hasten(b, g, dt); // 분노한 보스
   if (J) {
     // 증원 선단: a boat lands its crew each time the jarl's health passes a mark
     if (g.ships! < K.shipsAt.length && u.hp < u.maxHp * K.shipsAt[g.ships!]) { g.ships!++; horn(b, u, true); }

@@ -1,12 +1,12 @@
 // The player's army between battles: soldiers, heroes, promotions, hiring, who died.
 import { hasSkill } from './skills.ts';
-import { realmsForChapter, rewardMul, PERK_FX, CAMP, CAMPAIGN, GOAL, HUTS, REP, HOUSES, NOBLE_COMPANY, type Formation, type EventId, HIRE, ORIGINS, PEOPLES, isHouse, houseOf, capsAt, PROMOTIONS, RELICS, bossRelics, RELIC_DROP, RELIC_LIST, UNITS, MASTERY, finalKind, promoteCost, promoteXp, type GoalKind, type HeroKind, type Origin, type Realm, type Perk, type RelicFit, type RelicId, type RelicTier, type UnitKind, type RunPerk, PRISONER, FOE_TREES, foeLine, foeTierOf, TRAITS, WOUNDS, type TraitId, type WoundId } from './data.ts';
+import { ASC, asc, realmsForChapter, rewardMul, PERK_FX, CAMP, CAMPAIGN, GOAL, HUTS, REP, HOUSES, NOBLE_COMPANY, type Formation, type EventId, HIRE, ORIGINS, PEOPLES, isHouse, houseOf, capsAt, PROMOTIONS, RELICS, bossRelics, RELIC_DROP, RELIC_LIST, UNITS, MASTERY, finalKind, promoteCost, promoteXp, type GoalKind, type HeroKind, type Origin, type Realm, type Perk, type RelicFit, type RelicId, type RelicTier, type UnitKind, type RunPerk, PRISONER, FOE_TREES, foeLine, foeTierOf, TRAITS, WOUNDS, type TraitId, type WoundId } from './data.ts';
 import { bornTraits, ensureTraits, rollScar, rollWound, slotKey, soldierMods } from './traits.ts';
 const BOSS_KINDS_ALL = new Set<UnitKind>(Object.values(FOE_TREES).map((t) => t.boss));
 import { rng } from './hex.ts';
 import { HERO_FX, fx, heroLook, COMMON_HEROES, HERO_CHAPTER_UP, HERO_DEFS, HERO_OFFER, MERIT, heroCap, heroDef, heroHireCost } from './heroes.ts';
 import { EQUIPMENT, EQUIPMENT_LIST, EQUIPMENT_RENAMED, equipmentTierForRow, gearFit, rollEquipmentReward, sellPrice, type EquipmentId, type EquipmentFit } from './equipment.ts';
-import { finished, makeRoute, realmOf, routePeoples, type HireSlot, type Place, type Route } from './route.ts';
+import { finished, hardenRoute, makeRoute, realmOf, routePeoples, type HireSlot, type Place, type Route } from './route.ts';
 
 export interface SoldierHistory { battles: number; kills: number; survived: number; falls: number; bestIsland: number; wounds?: number; recoveries?: number }
 export interface Soldier { id: number; kind: UnitKind; xp: number; star?: boolean; form?: Formation; squad?: number; hurt?: boolean; wound?: WoundId; traits?: TraitId[]; hidden?: TraitId; scars?: TraitId[]; equipment?: EquipmentId; history?: SoldierHistory; name?: string; nickname?: string; joinedAt?: number; namedAt?: number; nicknamedAt?: number; promotionHistory?: UnitKind[]; tier?: number } // history: 전투 이력; star: 숙련 ★; squad: 부대 1..SQUADS, 0 대기 (none: 1부대); hurt: 부상
@@ -175,7 +175,7 @@ export function giveTraits(army: Army) { for (const s of army.soldiers) ensureTr
 
 /** Hire one recruit from a village, if it has any left and the army has gold and room. */
 export const hireCost = (army: Army, origin?: Origin | null) =>
-  CAMPAIGN.hireCost + Math.max(0, army.route.row) * CAMPAIGN.hirePerRow + Math.max(0, army.route.chapter - 1) * CAMPAIGN.hirePerChapter - (owns(army, 'levy') ? RELIC_DROP.levyOff : 0) - (origin && (rankOf(army, origin) >= 1) ? REP.hireOff : 0);
+  Math.round((CAMPAIGN.hireCost + Math.max(0, army.route.row) * CAMPAIGN.hirePerRow + Math.max(0, army.route.chapter - 1) * CAMPAIGN.hirePerChapter) * (asc(army.level, 3) ? ASC.hireMul : 1)) - (owns(army, 'levy') ? RELIC_DROP.levyOff : 0) - (origin && (rankOf(army, origin) >= 1) ? REP.hireOff : 0);
 export const canHire = (army: Army, village: Place) =>
   village.type === 'village' && village.stock > 0 && army.gold >= hireCost(army, village.origin) && hasRoom(army);
 export function hire(army: Army, village: Place): boolean {
@@ -300,21 +300,22 @@ export function gainRep(army: Army, o: Origin, n: number): boolean {
 /** A camp: drill (every soldier learns some) or forage (gold). Once per camp. Returns what happened, for the screen. */
 /** The camp's rest: each wounded soldier or hero recovers at the camp's chance (times mult); the names of those who did. */
 export function campHeal(army: Army, mult = 1): string[] {
-  const out: string[] = [], heal = (army.perk === 'medics' ? PERK_FX.medicsHeal : CAMP.healChance) * mult;
+  const out: string[] = [], heal = (army.perk === 'medics' ? PERK_FX.medicsHeal : CAMP.healChance) * mult * campMul(army);
   for (const unit of [...army.soldiers, ...army.heroes]) {
     if (!unit.hurt || army.rand() >= heal * (1 + (modsOf(army, unit).recover ?? 0))) continue;
     recoverUnit(unit, army); out.push('perks' in unit ? unit.name : soldierLabel(unit));
   }
   return out;
 }
-export const campHealPct = (army: Army, mult = 1) => Math.round(Math.min(1, (army.perk === 'medics' ? PERK_FX.medicsHeal : CAMP.healChance) * mult) * 100);
+export const campMul = (army: Pick<Army, 'level'>) => (asc(army.level, 7) ? ASC.campMul : 1); // 거친 보급
+export const campHealPct = (army: Army, mult = 1) => Math.round(Math.min(1, (army.perk === 'medics' ? PERK_FX.medicsHeal : CAMP.healChance) * mult * campMul(army)) * 100);
 export function makeCamp(army: Army, place: Place, choice: 0 | 1, healed?: { recovered: string[]; still: string[] }): string {
   if (place.type !== 'camp' || place.stock <= 0) throw new Error('no camp');
   place.stock = 0;
-  const more = owns(army, 'marchMap') ? 1.5 : 1;
+  const more = (owns(army, 'marchMap') ? 1.5 : 1) * campMul(army);
   const xp = Math.round(CAMP.drillXp * more), gold = Math.round(CAMP.forageGold * more * rewardMul(army.route.chapter));
   // Rest at camp: each wounded soldier or hero has an independent 30% chance to recover.
-  const recovered: string[] = [], heal = army.perk === 'medics' ? PERK_FX.medicsHeal : CAMP.healChance; // 야전 의무대
+  const recovered: string[] = [], heal = (army.perk === 'medics' ? PERK_FX.medicsHeal : CAMP.healChance) * campMul(army); // 야전 의무대
   for (const unit of [...army.soldiers, ...army.heroes]) {
     if (!unit.hurt || army.rand() >= heal * (1 + (modsOf(army, unit).recover ?? 0))) continue; // 빠른 회복
     recoverUnit(unit, army);
@@ -645,7 +646,7 @@ export const goldText = (army: Army) => army.developerMode ? '∞' : String(army
 /** Jump to the existing realm's actual encounter data at the requested chapter difficulty. */
 export function developerChapter(army: Army, chapter: number, realm: Realm) {
   if (!army.developerMode || ![1, 2, 3, 4].includes(chapter) || !realmsForChapter(chapter).includes(realm)) throw new Error('invalid developer chapter');
-  army.route = makeRoute(army.seed, chapter, realm, chapter > 1 ? closestPeople(army, chapter) : undefined, routePeoples(army.route));
+  army.route = hardenRoute(makeRoute(army.seed, chapter, realm, chapter > 1 ? closestPeople(army, chapter) : undefined, routePeoples(army.route)), army.level);
   army.offer = undefined;
   fillMuster(army);
 }
@@ -660,7 +661,7 @@ export function closestPeople(army: Army, chapter: number): Origin {
 /** After the last boss of a route, a new and harder chapter begins. */
 export function nextChapter(army: Army, chosen?: Origin) {
   const chapter = army.route.chapter + 1;
-  army.route = makeRoute(army.seed, chapter, undefined, chosen ?? closestPeople(army, chapter), routePeoples(army.route));
+  army.route = hardenRoute(makeRoute(army.seed, chapter, undefined, chosen ?? closestPeople(army, chapter), routePeoples(army.route)), army.level);
   army.gold += CAMPAIGN.chapterGold; // a purse for the new road
   for (const s of [...army.soldiers, ...army.heroes]) {
     if (s.hurt) recoverUnit(s, army);
@@ -942,7 +943,7 @@ export function settle(army: Army, res: BattleResult, boss: boolean, elite = fal
       dead.push(s.kind);
       deadNames.push(soldierLabel(s)); faces.dead.push({ kind: s.kind, name: soldierLabel(s) });
       if (res.won && s.name) (army.fallenVeterans ??= []).push({ id: s.id, kind: s.kind, name: s.name, nickname: s.nickname, history: s.history && { ...s.history }, island: army.island });
-    } else if (army.rand() < CAMPAIGN.woundChance * Math.max(0, 1 + (army.soldiers.includes(s) ? modsOf(army, s).wound ?? 0 : 0))) { // 질긴 목숨 · 불운
+    } else if (army.rand() < (asc(army.level, 4) ? ASC.woundChance : CAMPAIGN.woundChance) * Math.max(0, 1 + (army.soldiers.includes(s) ? modsOf(army, s).wound ?? 0 : 0))) { // 질긴 목숨 · 불운
       s.hurt = true;
       const w = army.soldiers.includes(s) ? (s.wound = rollWound(army.seed, s.id, army.island)) : undefined; // which wound: its own dice
       if (res.won && s.history) s.history.wounds = (s.history.wounds ?? 0) + 1;
