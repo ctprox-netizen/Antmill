@@ -42,7 +42,7 @@ import { sail, type Isle } from './voyage.ts';
 import { mouseReleaseAction, primaryPress, unitDoubleClick, type UnitClick } from './battleInput.ts';
 import { wholeMapViewBox, visibleRoutePaths } from './mapLayout.ts';
 import { tacticCards } from './tacticCards.ts';
-import { beginHistory, syncHistory, recordAttempt, archiveHistory, historyAction, noteDismissal } from './runHistory.ts';
+import { beginHistory, syncHistory, recordAttempt, archiveHistory, historyAction, noteDismissal, readHistory } from './runHistory.ts';
 import { showRunHistory } from './runHistoryView.ts';
 import { roleOf } from './roles.ts';
 import { TIPS, tipsSeen, markTip, resetTips, tipsOff, setTipsOff, type TipId } from './firstTips.ts';
@@ -1729,7 +1729,16 @@ const LEVELS = [
   ...ASCENSION.map((A) => ({ name: A.name, line: A.chip, chips: () => ASCENSION.filter((x) => x.lv < A.lv).map((x) => x.name) })),
 ];
 /** 승천: the highest level won (3장 boss beaten); the next one is open. 0 and 1 always are. */
-const clearedLevel = () => { try { return Number(localStorage.getItem('isles.cleared') ?? -1) || 0; } catch { return 0; } };
+/** 승천 기록: the highest level finished. Runs cleared before the record was kept (before 0.219.0) count too, read from the run history: one with no level was a 1단계 run. */
+const clearedLevel = () => {
+  try {
+    const kept = localStorage.getItem('isles.cleared');
+    const past = readHistory(localStorage).filter((r) => r.outcome === 'clear').map((r) => (r as { level?: number }).level ?? 1);
+    const best = Math.max(kept === null ? -1 : Number(kept) || 0, ...past);
+    if (best >= 0 && String(best) !== kept) localStorage.setItem('isles.cleared', String(best)); // written down, so the picker and the title agree
+    return best;
+  } catch { return 0; }
+};
 const openLevel = () => Math.min(MAX_LEVEL, Math.max(1, clearedLevel() + 1));
 function noteCleared(level: number) { try { if (level > clearedLevel() || localStorage.getItem('isles.cleared') === null) localStorage.setItem('isles.cleared', String(Math.max(level, clearedLevel()))); } catch { /* private mode */ } }
 const levelRules = (level: number) => ASCENSION.filter((A) => A.lv <= level);
@@ -3391,6 +3400,15 @@ function gearDrop(card: HTMLElement, x: Soldier | Hero) {
     sfx.ui('ok'); picked = 'perks' in x ? { hero: x } : { kind: x.kind, soldier: x.id }; keep(); renderSetup();
   });
 }
+/** 장비 선반: named rows while they fit; once they would scroll (a phone, a small window, a big stock) an icon grid, so every piece is in reach to drag. */
+function fitGearShelf(list: HTMLElement) {
+  requestAnimationFrame(() => {
+    const shelf = list.closest<HTMLElement>('.gear-shelf'); if (!shelf || !list.isConnected) return;
+    shelf.classList.remove('compact');
+    if (list.scrollHeight > list.clientHeight + 2) shelf.classList.add('compact');
+  });
+}
+addEventListener('resize', () => { const l = document.querySelector<HTMLElement>('#setup .gear-shelf-list'); if (l) fitGearShelf(l); });
 /** The shelf of equipment at the roster's side: each piece kept, with its picture and name; dragged onto a soldier it is worn. */
 function renderGearShelf() {
   const stock = army.equipmentInventory ?? {};
@@ -3407,6 +3425,7 @@ function renderGearShelf() {
     list.append(it);
   }
   if (!owned.length) list.append(el('p', { className: 'gear-empty' }, worn ? '남은 장비 없음' : '보유 장비 없음'));
+  fitGearShelf(list);
   // 유물: what the army carries, below the gear; a hover tells what each does
   const relics = el('div', { className: 'shelf-relics' }, ...army.relics.map((r) => {
     const b = tipped(el('span', { className: `mini t${RELICS[r].tier}`, ariaLabel: RELICS[r].name }), () => relicTipBody(r));

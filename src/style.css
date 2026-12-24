@@ -9031,3 +9031,20 @@ body.hide-roles-on #village .hire-cell img { top: 20%; height: 52%; }
 .tip-dialog .tip-lines li::before { content: ''; position: absolute; left: 2px; top: .62em; width: 5px; height: 5px; border-radius: 50%; background: #d9a640; }
 .tip-dialog .game-confirm-crest { font-size: 20px; }
 .tip-dialog .tip-off { font-size: 12.5px; }
+/* 부대 관리 when the named gear rows do not fit (a phone, a small window): the shelf had room for barely one row, so a soldier could be
+   given one piece and then the list scrolled for the next. Once the rows overflow (main.ts adds .compact), gear sits as an icon grid instead (its name is in the hover/press tip),
+   the headings shrink and the relics take one row, so a whole stock is in reach at once. */
+@media (min-width: 701px) {
+  #setup .gear-shelf.compact { gap: 3px; padding: 5px 7px; }
+  #setup .gear-shelf.compact h4 { font-size: 12px; line-height: 1.1; }
+  #setup .gear-shelf.compact h4 small { font-size: 10px; }
+  #setup .gear-shelf.compact .gear-shelf-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(38px, 1fr)); grid-auto-rows: 38px; gap: 4px; align-content: start; flex: 1 1 auto; min-height: 38px; }
+  #setup .gear-shelf.compact .gear-shelf-item { position: relative; justify-content: center; padding: 2px; gap: 0; border-radius: 8px; }
+  #setup .gear-shelf.compact .gear-shelf-item b { display: none; }
+  #setup .gear-shelf.compact .gear-shelf-item .equipment-icon { flex: 0 0 32px; width: 32px; height: 32px; border-radius: 6px; background-size: contain; border: 0; }
+  #setup .gear-shelf.compact .gear-shelf-item small { position: absolute; right: -2px; top: -3px; padding: 0 3px; border-radius: 8px; background: #2a1c10; border: 1px solid #f0cf7a; font-size: 9px; line-height: 13px; }
+  #setup .gear-shelf.compact .gear-empty { grid-column: 1 / -1; font-size: 11px; }
+  #setup .gear-shelf.compact .shelf-relics-h { padding-top: 3px; }
+  #setup .gear-shelf.compact .shelf-relics { grid-template-columns: repeat(auto-fill, minmax(28px, 1fr)); gap: 3px; max-height: 31px; }
+  #setup .gear-shelf.compact .shelf-relics .mini { width: 28px; height: 28px; }
+}
