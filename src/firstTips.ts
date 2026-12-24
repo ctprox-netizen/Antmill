@@ -5,7 +5,7 @@ export type TipId = 'village' | 'hidden' | 'noble' | 'wound' | 'death' | 'recove
 export interface Tip { crest: string; kicker: string; title: string; lines: string[] }
 
 export const TIPS: Record<TipId, Tip> = {
-  village: { crest: '⚑', kicker: '처음 온 마을', title: '병사 모집', lines: ['파란 띠는 그 병사의 강점입니다. 칸에 마우스를 올리면 약점과 승급 갈래도 보입니다.', '칸을 한 번 누르면 고르고, 한 번 더 누르면 고용합니다.'] },
+  village: { crest: '⚑', kicker: '처음 온 마을', title: '병사 모집', lines: ['칸을 한 번 누르면 그 병사의 강점과 기질이 칸에 보이고, 한 번 더 누르면 고용합니다.', '아래 「정보 보기」를 켜면 모든 칸에 강점과 기질이 보입니다.'] },
   shop: { crest: '⚒', kicker: '처음 본 장비 상점', title: '장비 상점', lines: ['장비는 병사 한 명에게 입히는 물건입니다. 병종마다 입을 수 있는 장비가 다릅니다.', '필요 없는 장비는 마을에서 반값에 팔 수 있습니다.'] },
   hidden: { crest: '?', kicker: '처음 본 숨은 기질', title: '숨은 기질', lines: ['물음표는 아직 드러나지 않은 기질입니다.', '첫 전투를 치르면 드러납니다. 좋을 수도, 나쁠 수도 있습니다.'] },
   noble: { crest: '♛', kicker: '처음 본 귀족 병종', title: '귀족 가문의 병사', lines: ['가문의 정예입니다. 처음부터 2티어 이상이라 강하지만 값이 비쌉니다.', '대신 승급에 드는 경험치는 일반 병사보다 적습니다.'] },

@@ -36,7 +36,7 @@ import { hardenRoute, routePeoples, choices, commit, finished, go, unchoose, dev
 import { rollTactics, attack, terrainAt, callPrisoners, forceWin, selfSteered, clearQueue, queueOrder, lineOrder, goalState, modeState, cartProgress, escortWaveAt, holdGround, matchPace, stop, hostFor, hasSwordSwap, type Host, order, readyStats, result, setFormation, startBattle, startSkirmish, step, type Battle, type Unit } from './battle.ts';
 /** The title skirmish: how much more the dead host is worth than the band, for about even odds (found by simulation). */
 const SKIRMISH_EDGE = 1.2; // the tree's T3–T4 kinds carry more than their health and blows show (armour, volleys, charges), so a little less of them
-import { Preview, View, kindColor, loadAssets, portrait, woundSpot, terrainPortrait, type PreviewMotion } from './view.ts';
+import { GEAR_TAG, Preview, View, kindColor, loadAssets, portrait, woundSpot, terrainPortrait, type PreviewMotion } from './view.ts';
 import { forget, load, noteRelic, save, seenRelics, noteEquipment, seenEquipment, perkEarned, earnPerk, spendPerk, type At } from './save.ts';
 import { Sound, type UiSound, type VolumeKey } from './sound.ts';
 import { HIT_GLOW } from './figure.ts';
@@ -386,7 +386,7 @@ function confirmAbandonExpedition(): Promise<boolean> {
 }
 
 /** 데이터 초기화: every stored key of the game but the settings (sound, graphics, controls), after a confirmation; then a fresh start. */
-const KEEP_KEYS = new Set(['isles-always-confine', 'isles-bgmute', 'isles-hand', 'isles-hitglow', 'isles-minimap', 'isles-mute', 'isles-pace', 'isles-pan', 'isles-perf',
+const KEEP_KEYS = new Set(['isles-always-confine', 'isles-bgmute', 'isles-hand', 'isles-hitglow', 'isles-gear-tag', 'isles-minimap', 'isles-mute', 'isles-pace', 'isles-pan', 'isles-perf',
   'isles-quality', 'isles-show-info', 'isles-terrain-aid', 'isles-vol', 'isles-window', 'isles-windowed', 'isles.settingsTab', 'isles.exe', 'isles.tipsOff']);
 function resetKeys(keys: string[]) { return keys.filter((k) => /^isles[-.:]/.test(k) && !KEEP_KEYS.has(k)); }
 function confirmResetData() {
@@ -565,6 +565,9 @@ tipsInput.onchange = () => { setTipsOff(localStorage, !tipsInput.checked); if (t
 const orderNoteInput = $<HTMLInputElement>('order-note'); // 명령 지점 지형 안내: on unless turned off
 orderNoteInput.checked = localStorage.getItem('isles-order-note') !== '0';
 orderNoteInput.onchange = () => { try { localStorage.setItem('isles-order-note', orderNoteInput.checked ? '1' : '0'); } catch { /* this visit only */ } };
+const gearTagInput = $<HTMLInputElement>('gear-tag'); // 머리 위 장비 표시: on unless turned off
+gearTagInput.checked = GEAR_TAG.on;
+gearTagInput.onchange = () => { GEAR_TAG.on = gearTagInput.checked; try { localStorage.setItem('isles-gear-tag', GEAR_TAG.on ? '1' : '0'); } catch { /* this visit only */ } };
 const terrainAidInput = $<HTMLInputElement>('terrain-aid');
 terrainAidInput.checked = localStorage.getItem('isles-terrain-aid') === '1';
 view.setTerrainAid(terrainAidInput.checked);
@@ -2157,7 +2160,7 @@ function drawMap() {
   $('map').dataset.chapter = String(r.chapter); // 4장: its own chart of the coast
   $('dev-chapters').hidden = !army.developerMode;
   $('map').classList.toggle('developer-map', !!army.developerMode);
-  if (practiceStage) $('map-title').innerHTML = '<b>원정 훈련 · 훈련 군도</b>'; else $('map-title').innerHTML = `<span class="diff-tag lv${Math.min(2, army.level ?? 1)}" role="button" title="적용 중인 규칙 보기">${army.level ?? 1}단계</span><b>제 ${r.chapter}장 · ${r.chapter === 1 ? CHAPTER_NAMES[0] : r.chapter === 4 ? `검은왕관 · ${ch4Stage(r)}` : REALMS[realm].name}</b>`;
+  if (practiceStage) $('map-title').innerHTML = '<b>원정 훈련 · 훈련 군도</b>'; else $('map-title').innerHTML = `<b>제 ${r.chapter}장 · ${r.chapter === 1 ? CHAPTER_NAMES[0] : r.chapter === 4 ? `검은왕관 · ${ch4Stage(r)}` : REALMS[realm].name}</b>`;
   $('map-bar-title').textContent = $('map-title').textContent;
   // the chapter's ribbon shows once, the first time its chart opens, then fades away
   if (announced !== r.chapter && !holdRibbon) announceChapter(); // a redraw while it plays leaves it playing
@@ -2888,7 +2891,7 @@ const DOCTRINE_ART: Record<DoctrineId, string> = {
   ...Object.fromEntries((['shieldWall', 'spearForest', 'arrowRain', 'boltLine', 'javelinStorm', 'cavalryCharge'] as DoctrineId[]).map((d) =>
     [d, `<svg viewBox="0 0 64 64"><image href="${import.meta.env.BASE_URL}assets/doctrines/${d}.webp" width="64" height="64"/></svg>`])),
   ...Object.fromEntries((['coastLine', 'mountainBlood', 'forestShade', 'marshGrip', 'sandWind'] as DoctrineId[]).map((d) =>
-    [d, `<svg viewBox="0 0 64 64"><image href="${import.meta.env.BASE_URL}assets/crests/${DOCTRINES[d].origin}.png" x="4" y="4" width="56" height="56"/></svg>`])),
+    [d, `<svg viewBox="0 0 64 64" class="crest-art"><clipPath id="dc-${d}"><circle cx="32" cy="32" r="22"/></clipPath><image href="${import.meta.env.BASE_URL}assets/crests/${DOCTRINES[d].origin}.png" x="-8" y="-8" width="80" height="80" clip-path="url(#dc-${d})"/></svg>`])),
 } as Record<DoctrineId, string>;
 /** A doctrine in a boss's spoils, framed as its relics are: the picture, its kind, its name, who it counts and how many now,
  *  its step as pips, what it does now and what it does whole. */
@@ -3683,8 +3686,17 @@ function renderGearShelf() {
     return b;
   }));
   if (!army.relics.length) relics.append(el('p', { className: 'gear-empty' }, '보유 유물 없음'));
+  // 교리: the army's own, as relics are shown, each with its step now; a hover or tap shows its card
+  const held = army.doctrines ?? [];
+  const docs = el('div', { className: 'shelf-relics shelf-docs' }, ...held.map((d) => {
+    const tier = doctrineTier(doctrineCount(d, musterKinds()), d);
+    const b = tipped(el('span', { className: `mini doc-mini${tier === 3 ? ' whole' : ''}${tier ? '' : ' idle'}`, ariaLabel: `${DOCTRINES[d].name} ${tier}단계` }), () => [doctrineCard(d, musterKinds(), { held: true })]);
+    b.innerHTML = DOCTRINE_ART[d]; b.dataset.n = String(tier);
+    return b;
+  }));
   $('gear-shelf').replaceChildren(el('h4', {}, el('span', {}, '장비'), el('small', {}, worn ? `착용 ${worn}` : '')), list,
-    el('h4', { className: 'shelf-relics-h' }, el('span', {}, '유물'), el('small', {}, army.relics.length ? `${army.relics.length}개` : '')), relics);
+    el('h4', { className: 'shelf-relics-h' }, el('span', {}, '유물'), el('small', {}, army.relics.length ? `${army.relics.length}개` : '')), relics,
+    ...(held.length ? [el('h4', { className: 'shelf-relics-h' }, el('span', {}, '교리'), el('small', {}, `${held.length}개`)), docs] : []));
 }
 /** Shared recovery explanation in the roster; no extra height in the unit's stats panel. */
 const recoveryPct = (n: number) => `${Math.round(n * 100)}%`;
@@ -3792,7 +3804,6 @@ function renderSetup() {
     : here()?.street ? `<span class="plaque">4장 · 왕도 시가전</span><small class="note">집들이 가른 세 갈래 길로 왕궁 광장까지. 연합군은 세 라인 모두로 진격하지만 바리케이드는 우리 병사만 부술 수 있다. 병종에 맞는 라인을 골라 2겹을 돌파하면 광장 진입. 라인을 더 뚫을수록 광장 수비가 빠져나온다. 감옥(우 라인) 문 앞을 3초간 지키면 포로 합류. 근위대장을 쓰러뜨리고 군기를 3초간 점령<br>${STREET.lanes.map((l) => `${l.name} ${l.title}(${l.bane} 유리)`).join(' / ')}</small>` : here()?.convoy ? '<span class="plaque">4장 · 공성 자재 호위</span><small class="note">충차 부품과 사다리 수레를 숲길 끝까지 호송. 수레는 아군이 곁에 있어야 움직이고, 양쪽 숲에서 매복이 나온다. 살아남은 수레만큼 공성전 충차 강화</small>' : here()?.coastAssault ? '<span class="plaque">4장 · 해안 관문 돌파</span><small class="note">두 방어선을 돌파하고 고지 거점을 3초간 점령</small>' : here()?.clash ? '<span class="plaque">4장 · 공성전</span><small class="note">검은왕관이 지키는 성벽을 연합군과 함께 공략. 사다리로 망루 2곳을 점령하고 충차를 호위해 성문을 부순 뒤, 기사단장을 쓰러뜨리고 군기를 3초간 점령</small>' : `<span class="plaque">${army.island}번째 섬 · ${fieldName(here()!.field!)}</span>${warn ? `<span class="isle-tag">${warn}</span>` : ''}<small class="note">${mode && !goal && !boss && !elite ? MODES[mode].note : FIELDS[here()!.field!].note}</small>`
     : `<span class="plaque">부대</span><small class="note">평판 ${routePeoples(army.route).map((o) => `${people(o)} ${REP.names[rankOf(army, o)]}`).join(' · ')}</small>`;
   if (beforeBattle && !special()) $('setup-title').append(setupTactics());
-  const setupDoc = doctrineChips(); if (setupDoc) $('setup-title').append(setupDoc);
   $('gold').innerHTML = purse();
   $('start').hidden = !beforeBattle;
   const cap = beforeBattle ? musterFor(here()?.field ?? 'coast', army.route.chapter, army.route.row) : capsOf(army).muster, going = mustered(army).length;

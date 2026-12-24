@@ -68,7 +68,7 @@ export const DOCTRINES: Record<DoctrineId, Doctrine> = {
   coastLine: { name: '해안 연대', group: 'people', origin: 'coast', at: DOCTRINE.peopleAt, who: '해안 도시 병사', counts: of('coast'), steps: [
     ['방어 +2', { def: 2 }],
     ['방어 +4, 사수 피해 +20%', { def: 4, rangedDmg: 0.2 }],
-    ['진형을 짠 동안 받는 피해 −30%', { def: 5, rangedDmg: 0.3, formTaken: -0.3 }],
+    ['방진·돌파 대형(자유 제외) 중 받는 피해 −30%', { def: 5, rangedDmg: 0.3, formTaken: -0.3 }],
   ] },
   mountainBlood: { name: '산의 피', group: 'people', origin: 'mountain', at: DOCTRINE.peopleAt, who: '산악 부족 병사', counts: of('mountain'), steps: [
     ['체력 +20%', { hp: 0.2 }],
