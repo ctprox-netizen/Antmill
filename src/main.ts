@@ -2369,11 +2369,10 @@ $('squads-btn').onclick = () => {
   showSetup(false);
 };
 let setupFrom: Place | 'spoils' | null = null;
-// 고용 칸의 강점 띠: shown unless ticked away (kept on this device)
-const hideRolesInput = $<HTMLInputElement>('hide-roles');
-hideRolesInput.checked = localStorage.getItem('isles-hide-roles') === '1';
-document.body.classList.toggle('hide-roles-on', hideRolesInput.checked);
-hideRolesInput.onchange = () => { document.body.classList.toggle('hide-roles-on', hideRolesInput.checked); try { localStorage.setItem('isles-hide-roles', hideRolesInput.checked ? '1' : '0'); } catch { /* this visit only */ } };
+const showInfoInput = $<HTMLInputElement>('show-info'); // 정보 보기: every cell's strength and 기질 at once (off: a cell opens under the mouse or on a tap)
+showInfoInput.checked = localStorage.getItem('isles-show-info') === '1';
+document.body.classList.toggle('show-info-on', showInfoInput.checked);
+showInfoInput.onchange = () => { document.body.classList.toggle('show-info-on', showInfoInput.checked); try { localStorage.setItem('isles-show-info', showInfoInput.checked ? '1' : '0'); } catch { /* this visit only */ } };
 $('village-squads').onclick = () => $('squads-btn').click(); // 부대 보기 from any stop: back to the stop afterwards
 $('dev-chapters').onclick = () => {
   if (!army.developerMode) return;
