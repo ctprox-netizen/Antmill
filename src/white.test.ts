@@ -104,3 +104,22 @@ test('파비스 엄호 joins the wall group: it does not stack with 방패벽 or
   const both = take();
   assert.ok(Math.abs(both - covered) < 1e-6, 'a shield wall beside adds nothing to the cover');
 });
+
+test('a skirmish (모의 전투 자동): our riders wheel and come round again as the foe does', async () => {
+  const { newArmy } = await import('./army.ts'); const { makeIsland } = await import('./island.ts');
+  const { startBattle, addUnitAt, step, tileAt } = await import('./battle.ts');
+  const run = (hunt: boolean) => {
+    const b = startBattle(makeIsland(5), newArmy(1, ['conscript'], 5), 5); b.nextWave = Infinity; b.hunt = hunt;
+    for (const u of b.units) u.fallen = true;
+    const h = b.units[0], lan = addUnitAt(b, 'ally', 'lancer', h.x, h.z);
+    let n = 0;
+    for (let dz = 7; dz > -8 && n < 6; dz--) for (let dx = -3; dx <= 3 && n < 6; dx++) { const t = tileAt(b, h.x + dx, h.z + dz); if (t && !t.wall && Math.abs(dz) >= 4) { addUnitAt(b, 'enemy', 'skeleton', h.x + dx, h.z + dz); n++; } }
+    let wheeled = false;
+    for (let t = 0; t < 70; t += 0.05) { step(b, 0.05); if (lan.wheelPhase) wheeled = true; }
+    return { wheeled, left: b.units.filter((u) => u.side === 'enemy' && !u.fallen).length, dead: lan.fallen, kills: lan.kills };
+  };
+  assert.equal(run(false).wheeled, false, 'a hand-steered rider is left to its orders');
+  const auto = run(true);
+  assert.ok(auto.wheeled, 'in a skirmish it wheels');
+  assert.ok(auto.kills >= 2, 'and still cuts them down');
+});
