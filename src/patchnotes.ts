@@ -2,6 +2,9 @@
 export interface PatchNote { v: string; d: string; items: string[] } // d: the day it shipped (KST, YYYY-MM-DD): the notes are tabbed by day
 
 export const PATCH_NOTES: PatchNote[] = [
+  { v: '0.223.1', d: '2026-12-24', items: [
+    '설정 「기타」 탭에 진행 데이터 초기화 추가: 원정·전역 기록·해금·도감·안내 삭제, 소리·그래픽·조작 설정은 유지.',
+  ] },
   { v: '0.223.0', d: '2026-12-24', items: [
     '교리 추가: 1·2·3장 보스 처치 후 보스 유물 2개와 교리 2개 중 하나 선택. 출전 병사 수에 따라 1·2·3단계 효과, 여러 교리 중첩 가능.',
     '직군 교리 6종(방패벽·창숲·화살비·쇠뇌 전열·투창 세례·기마 돌격, 3·6·9명)과 부족 교리 5종(4·7·10명) 추가. 효과는 해당 병사 본인에게만 적용.',

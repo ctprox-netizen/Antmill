@@ -385,6 +385,31 @@ function confirmAbandonExpedition(): Promise<boolean> {
   });
 }
 
+/** 데이터 초기화: every stored key of the game but the settings (sound, graphics, controls), after a confirmation; then a fresh start. */
+const KEEP_KEYS = new Set(['isles-always-confine', 'isles-bgmute', 'isles-hand', 'isles-hitglow', 'isles-minimap', 'isles-mute', 'isles-pace', 'isles-pan', 'isles-perf',
+  'isles-quality', 'isles-show-info', 'isles-terrain-aid', 'isles-vol', 'isles-window', 'isles-windowed', 'isles.settingsTab', 'isles.exe', 'isles.tipsOff']);
+function resetKeys(keys: string[]) { return keys.filter((k) => /^isles[-.:]/.test(k) && !KEEP_KEYS.has(k)); }
+function confirmResetData() {
+  const overlay = el('div', { className: 'game-confirm-overlay' });
+  const cancel = el('button', { type: 'button', className: 'game-confirm-cancel' }, '취소');
+  const accept = el('button', { type: 'button', className: 'primary game-confirm-accept' }, '모두 지우기');
+  const close = () => overlay.remove();
+  cancel.onclick = close;
+  overlay.addEventListener('click', (e) => { if (e.target === overlay) close(); });
+  accept.onclick = () => {
+    const keys = resetKeys(Array.from({ length: localStorage.length }, (_, i) => localStorage.key(i) ?? ''));
+    for (const k of keys) localStorage.removeItem(k);
+    location.reload();
+  };
+  overlay.append(el('section', { className: 'game-confirm-dialog', role: 'dialog', ariaModal: 'true', ariaLabel: '데이터 초기화 확인' },
+    confirmCrest('flag', '⚑'), el('small', { className: 'game-confirm-kicker' }, '되돌릴 수 없음'), el('h2', {}, '진행 데이터를 모두 지울까요?'),
+    el('p', {}, '진행 중인 원정, 전역 기록, 난이도 해금, 도감, 전설의 용사, 안내 기록이 사라집니다. 소리·그래픽·조작 설정은 남습니다.'),
+    el('div', { className: 'game-confirm-actions' }, cancel, accept)));
+  document.body.append(overlay);
+  cancel.focus();
+}
+$('reset-data').onclick = () => { sfx.ui('click'); confirmResetData(); };
+
 /** 항해: the sea chart, the ship to this chapter's island, then the chapter's story over it. 4장: to the old capital, under 검은왕관's story and crossing theme. */
 async function voyageInto(realm: Realm) {
   const ch = army.route.chapter, crown = ch === 4;
