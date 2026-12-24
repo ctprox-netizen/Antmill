@@ -7,10 +7,10 @@ import { hasSkill } from './skills.ts';
 export type DoctrineId = 'shieldWall' | 'spearForest' | 'arrowRain' | 'boltLine' | 'javelinStorm' | 'cavalryCharge'
   | 'coastLine' | 'mountainBlood' | 'forestShade' | 'marshGrip' | 'sandWind';
 
-/** What a step does. On the soldiers it counts, unless the name says 'all' (every ally). Fractions are added: dmg 0.2 is +20%. */
+/** What a step does, on the soldiers it counts and no one else. Fractions: dmg 0.2 is +20%. */
 export interface DoctrineFx {
   dmg?: number; rangedDmg?: number; chargeDmg?: number; vsMounted?: number; lowHpDmg?: number; slowedDmg?: number;
-  taken?: number; formTaken?: number; allArrowTaken?: number; aura?: { r: number; cut: number };
+  taken?: number; formTaken?: number; arrowTaken?: number; thorns?: number;
   cd?: number; range?: number; speed?: number; hp?: number; def?: number; eva?: number; ammo?: number; pierce?: number;
   anchor?: true; mudFree?: true; extraShot?: number; boltPierce?: number; boltCut?: number; spearPierce?: number; hitStun?: number;
   braceStun?: number; chargeStun?: number; runMul?: number; hold?: number; slowHit?: number;
@@ -35,9 +35,9 @@ const of = (o: Origin) => (k: UnitKind) => UNITS[k].origin === o;
 export const DOCTRINES: Record<DoctrineId, Doctrine> = {
   // ---- 직군 ----
   shieldWall: { name: '방패벽', group: 'role', who: '방패 든 병사', counts: (k) => hasSkill(k, 'shield'), steps: [
-    ['방패병이 받는 피해 −15%, 아군이 받는 화살 피해 −10%', { taken: -0.15, allArrowTaken: -0.1 }],
-    ['방패병이 받는 피해 −30%, 밀려나지 않음, 곁(2칸) 아군 피해 −15%', { taken: -0.3, anchor: true, allArrowTaken: -0.15, aura: { r: 2, cut: 0.15 } }],
-    ['방패병 곁(2.5칸) 아군이 받는 피해 −30%, 방패병 체력 +30%', { taken: -0.35, anchor: true, allArrowTaken: -0.2, hp: 0.3, aura: { r: 2.5, cut: 0.3 } }],
+    ['받는 피해 −15%, 받는 화살 피해 −15%', { taken: -0.15, arrowTaken: -0.15 }],
+    ['받는 피해 −25%, 받는 화살 피해 −25%, 밀려나지 않음', { taken: -0.25, anchor: true, arrowTaken: -0.25 }],
+    ['받는 피해 −35%, 체력 +30%, 근접으로 때린 적에게 받은 피해의 25%를 되돌림', { taken: -0.35, anchor: true, arrowTaken: -0.3, hp: 0.3, thorns: 0.25 }],
   ] },
   spearForest: { name: '창숲', group: 'role', who: '돌격 저지 병사', counts: (k) => hasSkill(k, 'antiCharge'), steps: [
     ['창병 공격력 +20%', { dmg: 0.2 }],
@@ -112,8 +112,8 @@ export function doctrineOffer(kinds: UnitKind[], held: DoctrineId[], open: Doctr
   return rest.length ? [best, rest[Math.floor(roll() * rest.length)]] : [best];
 }
 
-const MUL = new Set(['dmg', 'rangedDmg', 'chargeDmg', 'vsMounted', 'lowHpDmg', 'slowedDmg', 'taken', 'formTaken', 'allArrowTaken', 'cd', 'speed', 'hp']);
-const CHANCE = new Set(['pierce', 'extraShot']); // shares of one: 1 − (1 − a)(1 − b)
+const MUL = new Set(['dmg', 'rangedDmg', 'chargeDmg', 'vsMounted', 'lowHpDmg', 'slowedDmg', 'taken', 'formTaken', 'arrowTaken', 'cd', 'speed', 'hp']);
+const CHANCE = new Set(['pierce', 'extraShot', 'thorns']); // shares of one: 1 − (1 − a)(1 − b)
 const FLAT = new Set(['def', 'eva', 'range', 'ammo']); // plain amounts, added
 /** Two or three steps on one soldier, all at work: the percents multiplied ((1 + a)(1 + b) − 1, so the cuts close in on nothing more
  *  slowly than added), the chances joined, the plain amounts added, the times and counts the longest; every rule kept. */
@@ -121,7 +121,7 @@ export function mergeFx(list: DoctrineFx[]): DoctrineFx {
   const out: Record<string, unknown> = {};
   for (const f of list) for (const [k, v] of Object.entries(f)) {
     const was = out[k];
-    if (typeof v !== 'number') { if (v === true) out[k] = true; else if (!was || (k === 'aura' && (v as { cut: number }).cut > (was as { cut: number }).cut)) out[k] = v; continue; }
+    if (typeof v !== 'number') { if (v === true) out[k] = true; else if (!was) out[k] = v; continue; }
     const w = was as number | undefined;
     out[k] = w === undefined ? v : MUL.has(k) ? (1 + w) * (1 + v) - 1 : CHANCE.has(k) ? 1 - (1 - w) * (1 - v) : FLAT.has(k) ? w + v : k === 'runMul' ? w * v : Math.max(w, v);
   }

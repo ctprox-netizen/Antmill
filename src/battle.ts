@@ -277,7 +277,6 @@ export interface Battle {
   nextId: number;
   relics: Set<RelicId>; // the army's spoils at work in this fight
   docs?: { id: DoctrineId; tier: number; n: number }[]; // 교리: those held, each one's step by the soldiers sent in
-  docArmy?: DoctrineFx; // their army-wide numbers together (arrow cut, aura)
   dt?: number; // the last step's length
   fury: number; // 피 묻은 깃발: allies fallen so far
   drumUntil: number; // 군악대 북: the army quickens until then
@@ -2007,13 +2006,12 @@ function setDoctrine(b: Battle, army: Army) {
   const held = (army.doctrines ?? []).filter((d) => DOCTRINES[d]);
   if (!held.length) return;
   const sent = b.units.filter((u) => u.side === 'ally' && !u.hero && u.armyId > 0 && !u.sellsword);
-  const on = new Map<Unit, DoctrineFx[]>(), all: DoctrineFx[] = [];
+  const on = new Map<Unit, DoctrineFx[]>();
   b.docs = held.map((id) => {
     const D = DOCTRINES[id], members = sent.filter((u) => D.counts(u.kind)), tier = doctrineTier(members.length, id);
-    if (tier) { const f = D.steps[tier - 1][1]; all.push(f); for (const u of members) on.set(u, [...(on.get(u) ?? []), f]); }
+    if (tier) { const f = D.steps[tier - 1][1]; for (const u of members) on.set(u, [...(on.get(u) ?? []), f]); }
     return { id, tier, n: members.length };
   });
-  if (all.length) b.docArmy = mergeFx(all);
   for (const [u, list] of on) {
     const f = u.docFx = mergeFx(list);
     if (f.hp) u.hp = u.maxHp *= 1 + f.hp;
@@ -4721,12 +4719,11 @@ export function hurt(b: Battle, o: Unit, dmg: number, by: Unit, ranged: boolean,
     if (!ot.ranged && rel(b, 'mail')) dmg *= 0.8;
   }
   if (soldier(o) && rel(b, 'royalBanner')) dmg *= 0.85; // 왕의 군기: the soldiers' own
-  if (o.side === 'ally' && b.docArmy) { // 교리: what it guards
-    const f = o.docFx, F = b.docArmy;
-    if (f?.taken) dmg *= 1 + f.taken;
-    if (f?.formTaken && o.form && o.form !== 'base') dmg *= 1 + f.formTaken;
-    if (ranged && F.allArrowTaken) dmg *= 1 + F.allArrowTaken;
-    if (F.aura && !f && b.units.some((w) => w.docFx && w !== o && alive(w) && d2(w, o) <= F.aura!.r ** 2)) dmg *= 1 - F.aura.cut;
+  if (o.docFx) { // 교리: what it guards, on its own soldiers alone
+    const f = o.docFx;
+    if (f.taken) dmg *= 1 + f.taken;
+    if (f.formTaken && o.form && o.form !== 'base') dmg *= 1 + f.formTaken;
+    if (ranged && f.arrowTaken) dmg *= 1 + f.arrowTaken;
   }
   if (by.docFx && o.side === 'enemy') { // 교리: what it sharpens
     if (ot.mounted && by.docFx.vsMounted) dmg *= 1 + by.docFx.vsMounted;
@@ -4757,7 +4754,8 @@ export function hurt(b: Battle, o: Unit, dmg: number, by: Unit, ranged: boolean,
   }
   if (by.side === 'ally' && o.side === 'enemy' && ot.shield !== undefined && rel(b, 'ram')) dmg *= 1.35;
   if (!plain && by.side !== o.side && ot.mounted) dmg *= 1 + (gearFx(by.equipment).antiHorse ?? 0); // 창날 덧쇠, 갈고리 창
-  if (!plain && !ranged && by.side !== o.side && gearFx(o.equipment).thorns && alive(by)) hurt(b, by, dmg * gearFx(o.equipment).thorns!, o, false, true); // 징 박은 방패: plain, so it never bounces back
+  if (!plain && !ranged && by.side !== o.side && gearFx(o.equipment).thorns && alive(by)) hurt(b, by, dmg * gearFx(o.equipment).thorns!, o, false, true);
+  if (!plain && !ranged && by.side !== o.side && o.docFx?.thorns && alive(by)) hurt(b, by, dmg * o.docFx.thorns, o, false, true); // 방패벽: the blow comes back off the shield // 징 박은 방패: plain, so it never bounces back
   if (!plain && !ranged && has(o, 'block') && Math.cos(Math.atan2(by.x - o.x, by.z - o.z) - o.facing) > 0 && b.rand() < 0.3) dmg = 0;
   // 수호자: a hero close by takes near a third of a soldier's blow
   if (!plain && o.side === 'ally' && !o.hero) {
