@@ -70,3 +70,19 @@ test('white cross commander stays behind the pike and bolt ranks at entry',()=>{
   assert.ok(men.filter(u=>u!==lead).every(u=>u.slot!.f>lead.slot!.f));
   assert.ok(men.some(u=>u.id===b.bands![0].leader&&UNITS[u.kind].pikeRank));
 });
+
+test('a pavise crossbowman plants after standing, then slings it and walks when ordered', async () => {
+  const { newArmy } = await import('./army.ts'); const { makeIsland } = await import('./island.ts');
+  const { startBattle, step, addUnitAt, tileAt, order } = await import('./battle.ts');
+  const b = startBattle(makeIsland(5), newArmy(1, ['conscript'], 5), 5); b.nextWave = Infinity;
+  for (const u of b.units) u.fallen = true;
+  const h = b.units.find((u) => u.hero)!;
+  const g = addUnitAt(b, 'ally', 'alpineGuard', h.x, h.z);
+  for (let t = 0; t < 2; t += 0.05) step(b, 0.05);
+  assert.ok(g.planted, 'planted after standing');
+  let to: { x: number; z: number } | null = null;
+  for (const dx of [3, -3]) for (const dz of [3, -3, 0]) if (!to && tileAt(b, g.x + dx, g.z + dz)) to = { x: g.x + dx, z: g.z + dz };
+  order(b, [g.id], to!);
+  for (let t = 0; t < 4; t += 0.05) step(b, 0.05);
+  assert.ok(Math.hypot(g.x - to!.x, g.z - to!.z) < 0.6, 'reached the order');
+});

@@ -1956,11 +1956,7 @@ const HERO_SKILLS: Record<HeroKey, (b: Battle, u: Unit, foe: Unit | null) => boo
     return true;
   },
   /** 응수: for a moment every blow at her is turned aside and answered. */
-  isabel: (b, u, foe) => {
-    if (!foe || shooting(u, foe) || foesNear(b, u, 1.8).length < 1 || !inReach(u, foe, b)) return false;
-    u.parryUntil = b.t + sv(u, HF.isabel.parryFor);
-    return true;
-  },
+  isabel: () => false, // never by itself: it rises at the first blow that comes at her (see the hit, 응수)
   /** 피의 질주: onto the weakest within reach, two blows. */
   thorfinn: (b, u) => {
     // a leap, not a dash: up off the ground and down on the weakest, a ground it can land on, at a jump's own pace (leapStep)
@@ -2015,7 +2011,7 @@ function lanceRide(b: Battle, u: Unit, dt: number) {
     L.hit.push(o.id);
     b.events.push({ type: 'attack', id: u.id, target: o.id, charge: true });
     hurt(b, o, heroBase(u) * HF.leopold.lineMul * (1 + pv(u, HF.leopold.chargeDmg)), u, false);
-    if (alive(o) && !o.gen) shove(o, o.x - u.x, o.z - u.z, 0.6, u); // thrown aside, out of the lance's road
+    if (alive(o) && !o.gen) { shove(o, o.x - u.x, o.z - u.z, 0.6, u); o.stun = Math.max(o.stun, HF.leopold.lineStun); } // thrown aside, out of the lance's road, reeling
   }
   if (stop || L.left <= 1e-3 || L.hit.length >= L.n) {
     if (L.hit.length) { b.events.push({ type: 'counter', id: u.id, word: '돌파!' }); u.rushUntil = b.t + HF.leopold.rushFor; }
@@ -3456,7 +3452,7 @@ function moveTo(b: Battle, u: Unit, to: { x: number; z: number }, dt: number) {
   if (UNITS[u.kind].pavise) { // 파비스: a planted board is pulled up and slung on the back before a step is taken
     const far = Math.hypot(to.x - u.x, to.z - u.z) > 0.35;
     if (u.planted) { if (!far) return; u.planted = false; u.stowUntil = b.t + PAVISE.stow; }
-    if ((u.stowUntil ?? 0) > b.t) return;
+    if ((u.stowUntil ?? 0) > b.t) { u.movedAt = b.t; return; } // slinging it: counts as on the move, so it is not planted again before the first step
   }
   // Only voluntary enemy walking is paused; stagger, knockback and allied orders still work.
   if (u.side === 'enemy' && !u.flee && (u.meleeRecoveryUntil ?? 0) > b.t) return;
@@ -3923,6 +3919,11 @@ function strike(b: Battle, u: Unit, o: Unit) {
     if (!firstShot && !special?.fire && !special?.pierce && !mountedImpact && b.rand() * 100 >= hitChance(b, u, o, shoot)) { // 기병 돌격: a lance at full gallop is never dodged
       b.events.push({ type: 'miss', id: o.id, by: u.id });
       return;
+    }
+    if (!shoot && o.hk === 'isabel' && alive(o) && (o.parryUntil ?? 0) <= b.t && b.t >= (o.hReady ?? 0) && (o.disarmUntil ?? 0) <= b.t && o.stun <= 0) { // 응수: the first blow at her wakes it, and is itself turned aside
+      o.parryUntil = b.t + sv(o, HF.isabel.parryFor);
+      o.hReady = b.t + DEF_OF.isabel.skill.cooldown;
+      b.events.push({ type: 'heroSkill', id: o.id, name: DEF_OF.isabel.skill.name });
     }
     if (!shoot && (o.parryUntil ?? 0) > b.t && alive(o)) { // 응수: turned aside, and answered
       b.events.push({ type: 'counter', id: o.id, word: '응수!' }); // the view plays its own beat and riposte for it, not an ordinary blow
@@ -4825,7 +4826,7 @@ export function hurt(b: Battle, o: Unit, dmg: number, by: Unit, ranged: boolean,
     if (ot.mounted && by.docFx.vsMounted) dmg *= 1 + by.docFx.vsMounted;
     if (by.docFx.slowedDmg && (o.slowUntil ?? 0) > b.t) dmg *= 1 + by.docFx.slowedDmg;
   }
-  if (ranged && o.planted) dmg *= 1 - PAVISE.arrowCut; // 파비스: behind the planted board
+  if (ranged && o.planted) dmg *= 1 - (UNITS[o.kind].pavise ?? 0); // 파비스: behind the planted board (no shield at all till then)
   if (ranged) { // 파비스 근위대: a friend in the lee of its planted board, the shooter on the far side
     const lee = b.units.find((g) => g !== o && g.planted && g.side === o.side && alive(g) && UNITS[g.kind].cover && d2(g, o) <= 1.8 && d2(by, g) < d2(by, o));
     if (lee) dmg *= 1 - (UNITS[lee.kind].cover ?? 0);

@@ -1842,7 +1842,7 @@ export class Figure {
   private posePavise(dt: number, size: number) {
     const p = this.pavise!, { body, armR, armL } = this;
     const want = this.planted ? 1 : 0;
-    this.paviseK = want > this.paviseK ? Math.min(1, this.paviseK + dt / 0.5) : Math.max(0, this.paviseK - dt / 0.6);
+    this.paviseK = want ? Math.min(1, this.paviseK + dt / 0.5) : Math.max(0, this.paviseK - dt / 0.6); // settles at 1 or 0, never flickering between
     const k = this.paviseK, e = ease(k);
     body.updateMatrix();
     const back = Figure.PAVISE_BACK.clone().applyMatrix4(body.matrix);
@@ -2621,11 +2621,13 @@ export class Figure {
     // so the bow stands out ahead and the drawing hand stops in front of the chest rather than inside it
     const twist=shot?.62*lift:0;
     if (twist) { this.body.rotation.y+=twist; if (this.head) this.head.rotation.y-=twist*.9; }
-    const toBody=(v:THREE.Vector3)=>v.applyQuaternion(this.body.quaternion.clone().invert());
+    // aimed where the archer looks: the unit's facing turned by its twist toward the mark (무빙샷, 바야르 on foot), not the way its legs run
+    const turnQ=new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0,1,0),this.riderTurnNow);
+    const toBody=(v:THREE.Vector3)=>v.applyQuaternion(turnQ).applyQuaternion(this.body.quaternion.clone().invert());
     if (!stowed) {
       const rest=grip(this.armL), aim=toBody(new THREE.Vector3(-.05,.79,this.spec.weapon==='longbow'?.74:.68));
       const neutral=this.armL.quaternion.clone(), target=new THREE.Quaternion().setFromEuler(new THREE.Euler(-.04,0,0));
-      target.premultiply(this.body.quaternion.clone().invert());
+      target.premultiply(turnQ).premultiply(this.body.quaternion.clone().invert());
       bow.position.copy(rest).lerp(aim,lift);
       bow.quaternion.copy(neutral).slerp(target,lift);
     }
