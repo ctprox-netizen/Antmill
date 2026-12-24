@@ -2,6 +2,9 @@
 export interface PatchNote { v: string; d: string; items: string[] } // d: the day it shipped (KST, YYYY-MM-DD): the notes are tabbed by day
 
 export const PATCH_NOTES: PatchNote[] = [
+  { v: '0.223.7', d: '2026-12-24', items: [
+    '해안 창기병·중기병 돌격 비중 강화: 공격력 13→18·17→24, 공격 간격 1.4→1.95·2.0초(초당 피해 유지, 돌격 한 방 약 40% 증가).',
+  ] },
   { v: '0.223.6', d: '2026-12-24', items: [
     '도감에 교리 탭 추가: 직군·부족 교리별 대상 병사와 단계별 효과 정리.',
     '설정의 처음 보는 것 안내 체크박스만 작게 보이던 문제 수정.',
