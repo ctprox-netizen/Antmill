@@ -127,6 +127,7 @@ export interface Unit {
   houndsOut?: boolean; // 사냥개 조련사: its hounds are already loose
   lassoAt?: number; // 올가미 기수: when its next throw is ready
   arrows?: number; // 궁기병: arrows left in the quiver
+  rideMark?: number; rideMarkAt?: number; // 무빙 샷: the foe last shot at without stopping, and when
   restock?: number; // 궁기병: when the next arrow is taken back into the quiver, away from the fight
   sunderUntil?: number; // 갑옷 쪼개기: 기욤에게 맞은 갑옷이 벌어져 있는 동안 방어력이 깎인다
   hDef?: number; hTake?: number; hPace?: number; hMove?: number; hEva?: number; // recomputed each step by heroField
@@ -3371,6 +3372,7 @@ function ridingShot(b: Battle, u: Unit) {
   const facing = u.facing;
   strike(b, u, mark);
   u.facing = facing; // it keeps riding the way it was going; the bow turns, not the horse
+  u.rideMark = mark.id; u.rideMarkAt = b.t; // the view turns its body to the mark it shoots at on the move
 }
 
 function moveTo(b: Battle, u: Unit, to: { x: number; z: number }, dt: number) {
