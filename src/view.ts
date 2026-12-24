@@ -45,6 +45,7 @@ export async function loadAssets(onProgress: (done: number, total: number) => vo
 interface UnitView {
   unit: Unit;
   dashing?: boolean; // 순간 이동 (작살에 끌려옴, 장수의 돌진): drawn rushing across instead of popping up there
+  leapAt?: number; leapLanding?: boolean; // 피의 도약: the leap whose chop has been played, and whether it was in the air last frame
   sx: number; sz: number; // where the figure is drawn: it eases after the unit, so a body jostled back and forth in a crowd does not shiver
   root: THREE.Object3D;
   fig: Figure;
@@ -1387,6 +1388,14 @@ diffuseColor *= texture2D(map, wuv);
         if ((this.dazed.get(u.id) ?? 0) > this.clock && u.stun > 0) rz = 0.16 * Math.sin(this.clock * 9); // reeling
         if (sh && UNITS[u.kind].mounted && sh.t > 2.15 && sh.t < 3.2) rx = -0.55 * Math.sin(Math.PI * (sh.t - 2.15) / 1.05); // 입장: the horse rears
         let lift = 0;
+        v.fig.couch = !!u.lanceDash; // 창끝 돌파: couched for the ride
+        if (u.lanceDash && Math.random() < dt * 14) this.burst(v.root.position.clone().setY(v.y + 0.05), '#cdbf9a', 5, 1.3, null, 0.08, 0.6, v.y); // dust kicked up behind the gallop
+        if (u.leap) { // 피의 도약: up on an arc over the ground line the battle carries it along; the axes go up in time to come down at the landing
+          const L = u.leap, k = Math.min(1, (b.t - L.t0) / L.dur), span = Math.hypot(L.tx - L.fx, L.tz - L.fz);
+          lift = 4 * (1.1 + 0.22 * span) * k * (1 - k); // a high leap: well over head height at its top
+          if (v.leapAt !== L.t0 && b.t - L.t0 >= L.dur - 0.36) { v.leapAt = L.t0; v.fig.leapChop(); }
+          v.leapLanding = true;
+        } else if (v.leapLanding) { v.leapLanding = false; this.burst(v.root.position.clone().setY(v.y + 0.08), '#cdbf9a', 16, 2.4, null, 0.1, 0.7, v.y); } // the dust of the landing
         if (v.drop) { // 굴러떨어짐: over and over down the slope, then flat on its back while stunned, then up again
           const d = v.drop, ROLL = 0.5, TURNS = Math.PI * 2.5; // one whole turn and a quarter: it lands on its back
           d.t += dt;
@@ -2137,7 +2146,7 @@ diffuseColor *= texture2D(map, wuv);
     const mounted = !!stats.charge || !!stats.mounted || by.kind === 'lancer' || by.kind === 'knight';
     const spear = by.kind.toLowerCase().includes('spear') || by.kind.toLowerCase().includes('pike') || by.kind === 'lancer' || by.kind === 'heroSpear';
     const style = source?.fig.attackStyle;
-    const thrust = style ? ['stab', 'deepStab', 'lanceDrive'].includes(style) : mounted || spear;
+    const thrust = style ? ['stab', 'deepStab', 'lanceDrive', 'fencerLunge', 'fencerFlick'].includes(style) : mounted || spear;
     const heavy = style === 'heavySpin';
     const color = mounted ? '#e7d0a0' : spear ? '#d9e5d2' : '#f3dfae';
     const material = new THREE.MeshBasicMaterial({ color, transparent: true, opacity: mounted ? 0.82 : 0.68, depthWrite: false });
@@ -2418,7 +2427,12 @@ diffuseColor *= texture2D(map, wuv);
         break;
       }
       case 'counter': { // 상성: called out, but not every blow of it
-        const must = e.word === '저지!'; // 돌격 저지: always told, however busy the fight (the crowd of numbers once hid it)
+        if (e.word === '응수!' && v) { // 응수: the big beat-and-riposte, and the clash of steel at the blade
+          v.fig.parry();
+          const at = v.root.position.clone().add(new THREE.Vector3(Math.sin(v.root.rotation.y) * 0.45, 0.75, Math.cos(v.root.rotation.y) * 0.45));
+          this.burst(at, '#fff3c4', 16, 3.0, null, 0.05, 0.4, v.y);
+        }
+        const must = e.word === '저지!' || e.word === '응수!'; // 돌격 저지: always told, however busy the fight (the crowd of numbers once hid it)
         if (!v || (this.pops.length > 12 && !must)) break;
         if (must && this.pops.length > 12) { const old = this.pops.find((p) => !p.hi); if (old) { old.el.remove(); old.t = 99; } }
         const k = `${e.id}${e.word}`, last = this.called.get(k) ?? -9;

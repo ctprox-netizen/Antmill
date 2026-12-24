@@ -193,7 +193,7 @@ export const UNITS: Record<UnitKind, UnitStats> = {
   heroThrow: { name: '투창 장수', ranged: true, ammo: 10, closeIn: 1.4, pierce: 0.4, meleePierce: 0, hp: 115, dmg: 16, cooldown: 2.0, range: 5, speed: 2.6, def: 1, acc: 88, eva: 10, melee: { dmg: 13, cooldown: 1.0 }, note: '투창을 던지다 다 떨어지면 칼로 싸운다' },
   heroSling: { name: '돌팔매 장수', ranged: true, ammo: 24, closeIn: 1.4, hp: 100, dmg: 11, cooldown: 1.5, range: 6.5, speed: 2.4, def: 1, acc: 86, eva: 12, melee: { dmg: 10, cooldown: 1.1 }, note: '돌을 던져 적을 움찔하게 한다' },
   heroLance: { name: '기마 창 장수', mounted: true, charge: true, hp: 160, dmg: 15, cooldown: 2.0, range: MELEE + 0.3, speed: 3.7, def: 4, eva: 5, note: '돌격 기병. 평지 도움닫기 후 돌격 3배, 직접 이동으로 재돌격' },
-  heroAxes: { name: '쌍도끼 장수', flank: 1.25, hp: 140, dmg: 8, cooldown: 0.72, range: MELEE, speed: 2.6, def: 0, eva: 8, note: '빠른 연타. 옆·뒤를 치면 더 아프다. 갑옷이 없다' },
+  heroAxes: { name: '쌍도끼 장수', flank: 1.25, shieldBreak: 1.5, hp: 140, dmg: 8, cooldown: 0.72, range: MELEE, speed: 2.6, def: 0, eva: 8, note: '빠른 연타. 방패에 1.5배, 옆·뒤를 치면 더 아프다. 갑옷이 없다' },
   heroRapier: { name: '결투검 장수', hp: 125, dmg: 12, cooldown: 0.95, range: MELEE + 0.2, speed: 2.6, def: 1, acc: 98, eva: 20, note: '높은 회피. 한 명씩 정확히 찌른다' },
   heroXbow: { name: '석궁 장수', ranged: true, pierce: 0.5, hp: 120, dmg: 17, cooldown: 2.7, range: 7, speed: 2.2, def: 1, acc: 90, eva: 5, note: '관통 사격. 방어력 절반 무시' },
   // 망자
