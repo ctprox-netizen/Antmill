@@ -17,7 +17,8 @@ import {
   hireBoard, hireSlot, slotBlock, slotCost, slotOpen, enableDeveloperArmy, restoreDeveloperGold, goldText, developerChapter,
   startPerk, fillDeveloperXp, developerAdd, developerRemove,
   type Face,
-  hirePeoples
+  hirePeoples,
+  campMul,
 } from './army.ts';
 import { RELIC_ART } from './relicArt.ts';
 import { STORIES, gainText, storyKey, storyPending, storyPrizeChips, type Pending, sceneOf, storyBlock, storyChoose, storyEchoes, storyPrize, storyToFight, type Gain, type StoryLast } from './roadStory.ts';
@@ -27,8 +28,8 @@ import { ICONS, PRIZE_ART, icon, iconAt, type IconName } from './icons.ts';
 import { rng } from './hex.ts';
 import { skillsOf, skillValue, SKILL_INFO, SKILL_LIST, SKILL_RANGE, type SkillKey } from './skills.ts';
 import { soldierMods, shownTraits } from './traits.ts';
-import { TRAIT, TRAITS, WOUNDS, type TraitId, type WoundId, type RelicFit } from './data.ts';
-import { routePeoples, choices, commit, finished, go, unchoose, developerJump, drawRealm, hostStage, isCombatPlace, realmOf, routeStage, type Place, type HireSlot, type Route } from './route.ts';
+import { ASC, asc, ASCENSION, MAX_LEVEL, TRAIT, TRAITS, WOUNDS, type TraitId, type WoundId, type RelicFit } from './data.ts';
+import { hardenRoute, routePeoples, choices, commit, finished, go, unchoose, developerJump, drawRealm, hostStage, isCombatPlace, realmOf, routeStage, type Place, type HireSlot, type Route } from './route.ts';
 import { rollTactics, attack, terrainAt, callPrisoners, forceWin, selfSteered, clearQueue, queueOrder, lineOrder, goalState, modeState, cartProgress, escortWaveAt, holdGround, matchPace, stop, hostFor, hasSwordSwap, type Host, order, readyStats, result, setFormation, startBattle, startSkirmish, step, type Battle, type Unit } from './battle.ts';
 /** The title skirmish: how much more the dead host is worth than the band, for about even odds (found by simulation). */
 const SKIRMISH_EDGE = 1.2; // the tree's T3–T4 kinds carry more than their health and blows show (armour, volleys, charges), so a little less of them
@@ -229,6 +230,7 @@ function startTitleDemoBattle() {
   demoEnd = 0;
 }
 function showTitle() {
+  { const best = clearedLevel(); if (best >= 1) $('new-run').dataset.best = `최고 ${best}단계`; else delete $('new-run').dataset.best; } // 승천 기록
   if (tracking() && ['map','village','setup','hud'].includes(runScreen)) keep();
   fighting = false;
   tutorial = false;
@@ -1674,27 +1676,38 @@ let pendingStartRow = 0;
 const LEVELS = [
   { name: '입문', line: '처음 하는 분께 추천', chips: () => [`적 체력·공격 -${Math.round((1 - FOES.levelMight[0]) * 100)}%`, `보스 -${Math.round((1 - FOES.levelBossMight[0]) * 100)}%`] },
   { name: '기본', line: '원래 난이도', chips: () => [] as string[] },
+  ...ASCENSION.map((A) => ({ name: A.name, line: A.chip, chips: () => ASCENSION.filter((x) => x.lv < A.lv).map((x) => x.name) })),
 ];
-const LOCKED_LEVELS = 3; // 승천 단계 자리 (준비 중)
+/** 승천: the highest level won (3장 boss beaten); the next one is open. 0 and 1 always are. */
+const clearedLevel = () => { try { return Number(localStorage.getItem('isles.cleared') ?? -1) || 0; } catch { return 0; } };
+const openLevel = () => Math.min(MAX_LEVEL, Math.max(1, clearedLevel() + 1));
+function noteCleared(level: number) { try { if (level > clearedLevel() || localStorage.getItem('isles.cleared') === null) localStorage.setItem('isles.cleared', String(Math.max(level, clearedLevel()))); } catch { /* private mode */ } }
+const levelRules = (level: number) => ASCENSION.filter((A) => A.lv <= level);
 function pickDifficulty(): Promise<number | null> {
   return new Promise((resolve) => {
     const overlay = el('div', { className: 'game-confirm-overlay' });
-    let sel = 1; try { const v = localStorage.getItem('isles.level'); sel = v === null ? 1 : Math.max(0, Math.min(LEVELS.length - 1, Number(v) || 0)); } catch { /* private mode */ }
+    const open = openLevel();
+    let sel = 1; try { const v = localStorage.getItem('isles.level'); sel = v === null ? 1 : Math.max(0, Math.min(open, Number(v) || 0)); } catch { /* private mode */ }
     const done = (d: number | null) => { overlay.remove(); if (d !== null) { sfx.ui('ok'); try { localStorage.setItem('isles.level', String(d)); } catch { /* this visit only */ } } resolve(d); };
     const track = el('div', { className: 'lv-track' });
-    const meds = LEVELS.map((L, i) => el('button', { type: 'button', className: 'lv-med', ariaLabel: `${i}단계 ${L.name}`, onclick: () => { sel = i; mark(); } }, el('b', {}, String(i)), el('small', {}, L.name)));
-    meds.forEach((m, i) => { if (i) track.append(el('i', { className: 'lv-link' })); track.append(m); });
-    for (let i = 0; i < LOCKED_LEVELS; i++) track.append(el('i', { className: 'lv-link lock' }), el('span', { className: 'lv-med lock', title: '승천 단계 (준비 중)' }, '🔒'));
+    const meds = LEVELS.map((L, i) => i <= open
+      ? el('button', { type: 'button', className: `lv-med${i >= 2 ? ' asc' : ''}`, style: i >= 2 ? `--asc:${(i - 2) / (MAX_LEVEL - 2)}` : '', ariaLabel: `${i}단계 ${L.name}`, onclick: () => { sel = i; mark(); } }, el('b', {}, String(i)), el('small', {}, i >= 2 ? '승천' : L.name))
+      : el('span', { className: 'lv-med lock', title: `${i - 1}단계를 깨면 열림` }, '🔒'));
+    meds.forEach((m, i) => { if (i) track.append(el('i', { className: `lv-link${i > open ? ' lock' : ''}` })); track.append(m); });
     const title = el('b', {}), line = el('p', {}), chips = el('div', { className: 'lv-chips' });
     const mark = () => {
-      meds.forEach((m, i) => { m.classList.toggle('on', i === sel); m.setAttribute('aria-pressed', String(i === sel)); });
+      meds.forEach((m, i) => { m.classList.toggle('on', i === sel); if (m.tagName === 'BUTTON') m.setAttribute('aria-pressed', String(i === sel)); });
       title.textContent = `${sel}단계 · ${LEVELS[sel].name}`; line.textContent = LEVELS[sel].line;
-      chips.replaceChildren(...LEVELS[sel].chips().map((t) => el('span', {}, t)));
+      const cs = LEVELS[sel].chips();
+      chips.className = `lv-chips${sel >= 2 ? ' prev' : ''}`;
+      chips.replaceChildren(...(sel >= 3 ? [el('em', {}, '+'), ...cs.map((t) => el('span', {}, t))] : sel === 2 ? [] : cs.map((t) => el('span', {}, t))));
     };
     mark();
+    const best = clearedLevel();
     overlay.append(el('section', { className: 'game-confirm-dialog lv-dialog', role: 'dialog', ariaModal: 'true', ariaLabel: '난이도 단계' },
       el('small', { className: 'game-confirm-kicker' }, 'DIFFICULTY'), el('h2', {}, '난이도 단계'),
       track, el('div', { className: 'lv-detail' }, title, line, chips),
+      el('p', { className: 'lv-best' }, localStorage.getItem('isles.cleared') === null ? '원정을 끝까지 마치면 다음 단계가 열립니다' : `최고 기록: ${best}단계 승리`),
       el('div', { className: 'lv-actions' },
         el('button', { type: 'button', className: 'game-confirm-cancel', onclick: () => done(null) }, '돌아가기'),
         el('button', { type: 'button', className: 'primary game-confirm-accept lv-go', onclick: () => done(sel) }, '출발'))));
@@ -1702,11 +1715,25 @@ function pickDifficulty(): Promise<number | null> {
     document.body.append(overlay);
   });
 }
+$('map-title').addEventListener('click', (e) => { if ((e.target as HTMLElement).closest('.diff-tag')) showLevelRules(); });
+/** The level tag by the map's title: tap it for the rules in force. */
+function showLevelRules() {
+  const lv = army.level ?? 1, rules = levelRules(lv);
+  const overlay = el('div', { className: 'game-confirm-overlay' }), close = () => overlay.remove();
+  overlay.append(el('section', { className: 'game-confirm-dialog lv-dialog', role: 'dialog', ariaModal: 'true', ariaLabel: '적용 중인 규칙' },
+    el('small', { className: 'game-confirm-kicker' }, 'DIFFICULTY'), el('h2', {}, `${lv}단계 · ${LEVELS[lv]?.name ?? ''}`),
+    el('ul', { className: 'lv-rules' }, ...(rules.length ? rules.map((A) => el('li', {}, el('b', {}, `${A.lv} ${A.name}`), el('span', {}, A.chip))) : [el('li', {}, el('span', {}, LEVELS[lv]?.line ?? ''), ...LEVELS[lv]?.chips().map((t) => el('span', {}, t)) ?? [])])),
+    el('div', { className: 'lv-actions' }, el('button', { type: 'button', className: 'primary game-confirm-accept', onclick: close }, '확인'))));
+  overlay.addEventListener('click', (e) => { if (e.target === overlay) close(); });
+  document.body.append(overlay);
+}
 function startNewMap(level = 1) {
   fighting = false;
   runSeed = newRunSeed();
   army = newArmy(1, [], runSeed);
   army.level = level;
+  if (asc(level, 3)) army.gold = ASC.startGold; // 빈 주머니
+  hardenRoute(army.route, level); // 마지막 관문
   if (developerUnlocked) enableDeveloperArmy(army);
   // The commander and recruits are deliberately not chosen until a landing site is selected.
   army.heroes = [];
@@ -1990,7 +2017,7 @@ function drawMap() {
   $('map').dataset.chapter = String(r.chapter); // 4장: its own chart of the coast
   $('dev-chapters').hidden = !army.developerMode;
   $('map').classList.toggle('developer-map', !!army.developerMode);
-  if (practiceStage) $('map-title').innerHTML = '<b>원정 훈련 · 훈련 군도</b>'; else $('map-title').innerHTML = `<span class="diff-tag lv${army.level ?? 1}">${army.level ?? 1}단계</span><b>제 ${r.chapter}장 · ${r.chapter === 1 ? CHAPTER_NAMES[0] : r.chapter === 4 ? `검은왕관 · ${ch4Stage(r)}` : REALMS[realm].name}</b>`;
+  if (practiceStage) $('map-title').innerHTML = '<b>원정 훈련 · 훈련 군도</b>'; else $('map-title').innerHTML = `<span class="diff-tag lv${Math.min(2, army.level ?? 1)}" role="button" title="적용 중인 규칙 보기">${army.level ?? 1}단계</span><b>제 ${r.chapter}장 · ${r.chapter === 1 ? CHAPTER_NAMES[0] : r.chapter === 4 ? `검은왕관 · ${ch4Stage(r)}` : REALMS[realm].name}</b>`;
   $('map-bar-title').textContent = $('map-title').textContent;
   // the chapter's ribbon shows once, the first time its chart opens, then fades away
   if (announced !== r.chapter && !holdRibbon) announceChapter(); // a redraw while it plays leaves it playing
@@ -2232,7 +2259,7 @@ function scouted(p: Place): Node[] {
     if (p.event === 'merchant' || p.event === 'ruins') return [line(p.event === 'merchant' ? '유물' : '남은 유물', wares(army, p).map((r) => RELICS[r].name).join(', '))];
     return [line('선택지', EVENTS[p.event].options.join(' / '))];
   }
-  if (p.type === 'camp') return [line('야영지', `훈련 또는 보급, 부상 회복 ${Math.round(CAMP.healChance * 100)}%`)];
+  if (p.type === 'camp') return [line('야영지', `훈련 또는 보급, 부상 회복 ${Math.round(CAMP.healChance * campMul(army) * 100)}%`)];
   return [];
 }
 /** The tapped place's card sits beside its coin, on the side with more room, kept inside the screen. */
@@ -2535,12 +2562,12 @@ function showStop(p: Place, said = '') {
   if (p.event === 'merchant' || p.event === 'ruins') return relicStop(p, said);
   if (p.type === 'camp') {
     $('village-title').textContent = p.title ?? '야영지';
-    const heal = { t: `부상 회복 ${recoveryPct(CAMP.healChance)}`, c: 'g' as const };
+    const heal = { t: `부상 회복 ${recoveryPct(CAMP.healChance * campMul(army))}`, c: 'g' as const };
     bookStop({ art: `assets/${realmArt('camp-night')}.webp`, kicker: `${REALMS[realmOf(army.route)].name} · 휴식`, line: '불가에 모여 숨을 고른다', text: '다음 여정을 준비할 시간입니다.',
       tag: '휴식', lead: '활동을 하나 고르세요. 어느 쪽이든 부상 병사마다 회복 기회가 있습니다.', go: '진행',
       cards: p.stock <= 0 ? null : [
-        { ic: 'promote', title: '모닥불 곁에서 훈련', chips: [{ t: `병사 경험치 +${CAMP.drillXp}`, c: 'g' }, heal] },
-        { ic: 'sack', title: '주변 보급품 정리', chips: [{ t: `금 +${Math.round(CAMP.forageGold * rewardMul(army.route.chapter))}`, c: 'g' }, heal] }],
+        { ic: 'promote', title: '모닥불 곁에서 훈련', chips: [{ t: `병사 경험치 +${Math.round(CAMP.drillXp * campMul(army))}`, c: 'g' }, heal] },
+        { ic: 'sack', title: '주변 보급품 정리', chips: [{ t: `금 +${Math.round(CAMP.forageGold * campMul(army) * rewardMul(army.route.chapter))}`, c: 'g' }, heal] }],
       onGo: (action) => {
         const healed = { recovered: [] as string[], still: [] as string[] };
         const r = makeCamp(army, p, action as 0 | 1, healed);
@@ -3332,7 +3359,7 @@ function showRecoveryGuide(trigger: HTMLElement) {
   const rows = [
     ['출전 후 쓰러지지 않고 승리', recoveryPct(CAMPAIGN.recoveryFought)],
     ['대기 병력으로 전투 1회 승리', recoveryPct(CAMPAIGN.recoveryReserve)],
-    ['야영지 활동 완료 (훈련 또는 보급)', recoveryPct(CAMP.healChance)],
+    ['야영지 활동 완료 (훈련 또는 보급)', recoveryPct(CAMP.healChance * campMul(army))],
     ['치료 인카운터 선택 · 다음 장 진입', '100%'],
   ];
   dialog.append(el('h2', {}, '부상 회복 안내'),
@@ -4410,6 +4437,7 @@ function finish(won: boolean) {
   const next = $<HTMLButtonElement>('next'), again = $<HTMLButtonElement>('again'), body = $('end-body'), title = $('end-title');
   const done = won && campaignWon(army);
   if (tracking()) recordAttempt(army, res, rep, ((army.runHistory?.elapsedMs ?? 0) - attemptStart) / 1000, coastFor(battle) ? coastHost().waves.flat() : clashFor(battle) ? clashHost().waves.flat() : convoyFor(battle) ? convoyHost().waves.flat() : streetFor(battle) ? streetHost().waves.flat() : battle.waves.flat());
+  if (done && !army.developerMode) noteCleared(army.level ?? 1); // 승천: the next level opens
   if (done) { if (tracking()) { archive(army, 'clear'); army.runHistory!.ended ??= Date.now(); } drop(); }
   else if (!won) { // a lost fight is fought again from where it began: the army as it marched in, the save at the place
     if (beforeFight) { const history = army.runHistory; army = thaw(beforeFight); if ((coastFor(battle) || clashFor(battle) || convoyFor(battle) || streetFor(battle)) && history) army.runHistory = history; keep('here'); } else drop();
@@ -5227,7 +5255,7 @@ function setupTactics() {
   const p = here(), boss = p?.type === 'boss', elite = !!(p?.elite ?? p?.type === 'elite'), goal = p?.goal;
   const mode = !boss && !elite ? p?.mode : undefined;
   const odd = hostHere()?.lopsided;
-  const cards = tacticCards({ realm: realmOf(army.route), boss, elite, goal, mode, tactics: boss ? [] : rollTactics(routeStage(army.route), islandSeed(), goal ? undefined : p?.mode), lopsidedName: odd ? UNITS[odd].name : undefined });
+  const cards = tacticCards({ realm: realmOf(army.route), boss, elite, goal, mode, tactics: boss ? [] : rollTactics(routeStage(army.route), islandSeed(), goal ? undefined : p?.mode, asc(army.level, 6)), lopsidedName: odd ? UNITS[odd].name : undefined });
   return el('div', { className: 'setup-tactics' }, el('b', {}, '적 전술'), el('div', { className: 'st-list' }, ...cards.map((c) => el('span', { className: 'setup-tactic', title: c.detail }, el('i', { ariaHidden: 'true' }, c.icon), el('strong', {}, c.title), el('small', {}, c.detail)))));
 }
 /** Present every encounter's briefing once, including the default approach. */

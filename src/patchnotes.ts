@@ -2,6 +2,13 @@
 export interface PatchNote { v: string; d: string; items: string[] } // d: the day it shipped (KST, YYYY-MM-DD): the notes are tabbed by day
 
 export const PATCH_NOTES: PatchNote[] = [
+  { v: '0.219.0', d: '2026-12-24', items: [
+    '승천 추가: 2~9단계, 단계마다 규칙 하나씩 누적.',
+    '2 날 선 정예 · 3 빈 주머니 · 4 깊은 상처 · 5 단련된 적 · 6 적의 지휘관 · 7 거친 보급 · 8 분노한 보스 · 9 마지막 관문.',
+    '원정을 끝까지 마치면 다음 단계 해금, 타이틀과 난이도 창에 최고 기록 표시 추가.',
+    '지도 제목의 단계 표시를 누르면 적용 중인 규칙 목록 표시.',
+    '원정 기록에 단계 표시 추가.',
+  ] },
   { v: '0.218.1', d: '2026-12-24', items: [
     '난이도 단계 선택 창을 단계 사다리 형태로 변경, 고른 뒤 출발 버튼으로 확정.',
     '단계 설명 간결화, 승천 단계 자리(준비 중) 표시 추가.',

@@ -6,7 +6,7 @@ export type Member = { key: string; hero: boolean; kind: string; name?: string; 
 export type Snapshot = { gold: number; count: number; injured: number; units: Record<string, number>; relics: string[]; equipment: Record<string, number> };
 export type Attempt = { won: boolean; seconds: number; kills: number; falls: number; dead: number; injured: number; gold: number; enemies: Record<string, number> };
 export type RunNode = { key: string; chapter: number; realm: string; row: number; col: number; type: string; field?: string; detail?: string; before: Snapshot; after: Snapshot; attempts: Attempt[]; actions: string[] };
-export type RunHistory = { id: string; started: number; elapsedMs: number; partial: boolean; seed: number; chapters: Record<number, string>; initial: Snapshot; current: Snapshot; members: Record<string, Member>; nodes: RunNode[]; hired: number; promoted: number; ended?: number; outcome?: Outcome };
+export type RunHistory = { id: string; started: number; elapsedMs: number; partial: boolean; seed: number; chapters: Record<number, string>; initial: Snapshot; current: Snapshot; members: Record<string, Member>; nodes: RunNode[]; hired: number; promoted: number; ended?: number; outcome?: Outcome; level?: number };
 
 const KEY = 'isles-run-history-v1';
 type Store = Pick<Storage, 'getItem' | 'setItem'>;
@@ -76,7 +76,7 @@ export function archiveHistory(store: Store, a: Army, outcome: Outcome, now = Da
   const h = a.runHistory;
   if (h.ended) return true;
   syncHistory(a);
-  const entry = { ...h, ended: now, outcome };
+  const entry = { ...h, ended: now, outcome, level: a.level ?? 1 };
   const entries = [entry, ...readHistory(store).filter(x => x.id !== h.id)].slice(0, 25);
   try { store.setItem(KEY, JSON.stringify(entries)); h.ended = now; h.outcome = outcome; return true; } catch { return false; }
 }

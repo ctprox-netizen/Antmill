@@ -79,7 +79,7 @@ for (const [realm, ch] of all.filter(([r]) => !pick.length || pick.includes(r)))
     // 게임과 같은 보스 전장 (main.ts campaignIsland)
     const island = inlandRealm(realm) ? makeContinentalBattlefield(seed, 'coast', undefined, true, realm as any) : makeIsland(seed, 'coast', false, REALMS[realm].landing, undefined, realm as any);
     const n = musterFor(island.field, ch, row);
-    const army = newArmy(1, Array.from({ length: n }, (_, i) => recruits[i % 3]) as any, seed);
+    const army = newArmy(1, Array.from({ length: n }, (_, i) => recruits[i % 3]) as any, seed); if (process.env.LEVEL) army.level = Number(process.env.LEVEL);
     const prog = ch === 1 ? 2 : ch === 2 ? 3 : 4;
     for (const id of [2, 3].slice(0, Math.min(3, ch) - 1)) joinHero(army, id);
     const fought = ch * 10;
