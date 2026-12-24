@@ -13,7 +13,7 @@ test('입문 해금: steps fall due along the route, in order, once', () => {
   assert.deepEqual(guideDue(a), []);
   assert.deepEqual(guideDue(a, true), ['hire']);
   a.guide.push('hire');
-  a.route.row = ROUTE.shopRow; assert.deepEqual(guideDue(a), ['gear']); a.guide.push('gear');
+  a.route.row = ROUTE.shopRow; assert.deepEqual(guideDue(a), [], 'gear and the inn: not told on the road'); assert.deepEqual(guideDue(a, true), ['gear'], 'but in the village'); a.guide.push('gear');
   a.route.row = GOAL.row; assert.deepEqual(guideDue(a), ['formation']); a.guide.push('formation');
   a.route = makeRoute(3, 2); a.route.row = 0;
   assert.deepEqual(guideDue(a), ['relic', 'doctrine', 'house']); a.guide.push('relic', 'doctrine', 'house');

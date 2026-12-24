@@ -927,9 +927,9 @@ function goalStep(b: Battle) {
   // then one at a time from each open grave in turn (the host cycles, so it never runs dry)
   const first = b.nextBatch === 0, open = graves.map((_, i) => i).filter((i) => b.seals![i] < GOAL.sealTime);
   if (!open.length) return;
-  b.nextBatch = b.t + GOAL.sealEvery;
+  b.nextBatch = b.t + (b.realm === 'dead' ? GOAL.sealEvery : GOAL.sealEveryLater); // from 2장 the dead come a little quicker
   b.sealTurn = (b.sealTurn ?? -1) + 1;
-  const from = first ? open : [open[b.sealTurn % open.length]];
+  const from = open; // every grave still open sends its dead: three open graves, three times the trickle
   for (const i of from) {
     const t = graves[i], crew: Unit[] = [];
     for (let k = 0, n = first ? GOAL.sealFirst + Math.floor(b.n / 4) : GOAL.sealBatch; k < n; k++) {
@@ -1553,7 +1553,7 @@ export function attack(b: Battle, ids: number[], foe: Unit) {
 }
 
 /** A unit's own walking speed on open ground: its kind's, with its gear. */
-const walkSpeed = (u: Unit) => (UNITS[u.kind].speed * (u.hb?.speed ?? 1) * (1 + (u.gearSpeed ?? 0)) + (u.gearSpeedFlat ?? 0)) * (u.raider ? TACTICS.raidSpeed : 1) * (u.form === 'wedge' && u.march ? FORM.wedgeSpeed : 1);
+const walkSpeed = (u: Unit) => (UNITS[u.kind].speed * (u.hb?.speed ?? 1) * (1 + (u.gearSpeed ?? 0)) + (u.gearSpeedFlat ?? 0)) * (u.raider ? TACTICS.raidSpeed : 1);
 /** 발걸음 맞춤: on, the allies given march together at the pace of the slowest among them; off, each at its own. */
 export function matchPace(b: Battle, ids: number[], on: boolean) {
   const members = b.units.filter((u) => ids.includes(u.id) && alive(u) && u.side === 'ally');
@@ -3449,11 +3449,13 @@ function moveTo(b: Battle, u: Unit, to: { x: number; z: number }, dt: number) {
     // and it reins in for a sharp turn, gathering speed again once it is pointed the right way.
     const want = Math.atan2(dx, dz), h = u.facing;
     const diff = Math.atan2(Math.sin(want - h), Math.cos(want - h)), sharpness = Math.min(1, Math.abs(diff) / (Math.PI / 2));
-    const goal = 1 - (1 - BATTLE.horseMinPace) * sharpness;
-    let gait = b.t - (u.movedAt ?? -9) > 0.4 ? BATTLE.horseMinPace : u.gait ?? 1; // from a standstill it starts at a walk
-    gait += Math.max(-BATTLE.horseBrake * dt, Math.min(BATTLE.horseAccel * dt, goal - gait));
+    const mine = u.side === 'ally', H = mine ? BATTLE.horseAlly : null; // the player's riders rein round tighter, so an order to turn does not carry them far forward first
+    const minPace = H?.minPace ?? BATTLE.horseMinPace;
+    const goal = 1 - (1 - minPace) * sharpness;
+    let gait = b.t - (u.movedAt ?? -9) > 0.4 ? minPace : u.gait ?? 1; // from a standstill it starts at a walk
+    gait += Math.max(-(H?.brake ?? BATTLE.horseBrake) * dt, Math.min(BATTLE.horseAccel * dt, goal - gait));
     u.gait = gait;
-    const turn = Math.max(BATTLE.horseMinTurn, (own * gait) / BATTLE.horseTurnRadius) * dt;
+    const turn = Math.max(H?.minTurn ?? BATTLE.horseMinTurn, (own * gait) / (H?.turnRadius ?? BATTLE.horseTurnRadius)) * dt;
     const nh = h + Math.max(-turn, Math.min(turn, diff));
     dx = Math.sin(nh) * d; dz = Math.cos(nh) * d;
     step = v * Math.min(1, gait * own / Math.max(1e-6, stride)); // held back to a march's pace already: the horse's own reining in only bites once it is slower still
@@ -3785,7 +3787,6 @@ function strike(b: Battle, u: Unit, o: Unit) {
   let dmg = (u.power * blow.dmg * (u.hb?.dmg ?? 1) + (u.gearDmgFlat ?? 0)) * (1 + Math.max(0, u.tile.h - o.tile.h) * BATTLE.heightDmg * (shoot && u.highShot ? 2 : 1)) * might(b, u, shoot)
     * (shoot ? 1 : Math.max(BATTLE.uphillMin, 1 - Math.max(0, o.tile.h - u.tile.h) * BATTLE.uphillMelee)); // 오르막 근접: striking up a slope is harder
   if (!shoot && has(u, 'longHaft') && u.lastHit !== o.id) dmg *= 2;
-  if (!shoot && u.form === 'wedge' && u.lastHit !== o.id) dmg *= FORM.wedgeHit; // 돌파: the wedge's first blow on each foe
   u.lastHit = o.id;
   if (u.hk) dmg = heroBlow(b, u, o, shoot, dmg);
   if (shoot && (o.markUntil ?? 0) > b.t && o.side !== u.side) dmg *= 1 + HF.bayar.markDmg; // 흰매의 눈: a marked foe
@@ -3833,7 +3834,7 @@ function strike(b: Battle, u: Unit, o: Unit) {
     // stops it instead. Non-charge melee hits try a safe retreat for another run.
     if (u.side === 'enemy' && wheelsNow(u) && !shoot && !u.gen && !u.flee)
       beginEnemyWheel(b,u,o,mountedImpact);
-    if (!firstShot && !special?.fire && !special?.pierce && b.rand() * 100 >= hitChance(b, u, o, shoot)) {
+    if (!firstShot && !special?.fire && !special?.pierce && !mountedImpact && b.rand() * 100 >= hitChance(b, u, o, shoot)) { // 기병 돌격: a lance at full gallop is never dodged
       b.events.push({ type: 'miss', id: o.id, by: u.id });
       return;
     }
