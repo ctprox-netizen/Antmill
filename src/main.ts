@@ -1540,6 +1540,7 @@ function openCodexDetail(k: UnitKind, tier: number, stats: HTMLElement, look = 0
   if (!st.ranged || st.melee) moves.push(st.origin === 'citadel' ? ['sword', '양손검 공격'] : k === 'swordbow' ? ['sword', '검 공격'] : st.ranged && hasSwordSwap(k) ? ['sword', '근접 공격'] : ['attack', '근접 공격']);
   if (st.ranged || st.ammo) moves.push(['shoot', st.ammo ? '투척' : '사격']);
   if (st.pavise) moves.push(['plant', '파비스 세우기']);
+  else if (st.bigWall) moves.push(['plant', '방패 박기']);
   if (st.charge || BOSS_SKILLS[k]) moves.push(['charge', '돌격']);
   if (hasSwordSwap(k)) moves.push(['draw', '발검'], ['sheathe', k === 'swordbow' ? '납도' : '납검']);
   if (st.shield !== undefined || st.guard) moves.push(['guard', '방패 방어']);

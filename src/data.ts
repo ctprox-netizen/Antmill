@@ -398,7 +398,23 @@ export const MASTERY = {
 };
 
 /** 파비스 세우기 (은고개): how long it stands before planting, how long the board takes to plant and to sling back, what it stops. */
-export const PAVISE = { after: 1, plant: 0.5, stow: 0.6, def: 3 };
+/** 분노: under this share of health it strikes quicker and dodges more (광전사 sooner and harder). */
+export const RAGE = { at: 0.5, pace: 0.7, eva: 15, berserkerAt: 0.6, berserkerPace: 0.6 };
+/** 장창 대열: this many facing pikemen within reach: front blows harder, blows taken lighter. */
+export const PIKE_RANK = { allies: 2, reach: 1.8, front: 1.12, take: 0.82 };
+/** 높은 안장: a camel rider over men on foot. */
+export const HIGH_SADDLE = { dealt: 1.3, taken: 0.8 };
+/** 기수 깃발 (칸국 기수): riders of its side within reach go faster. */
+export const WOLF_BANNER = { reach: 5, pace: 1.15 };
+/** 사냥개 조련사: hounds let loose once a foe comes this close. */
+export const HOUNDS = { count: 2, wake: 10 };
+/** 올가미 기수: now and then it throws its rope over a soldier standing a little apart, drags it a step and throws it down. */
+export const LASSO = { reach: 5.5, every: 9, first: 1.5, pull: 1, stun: 1.3, crowd: 2 };
+/** 거목 방벽: after standing this long the great shield goes down: arrows at itself and at friends within reach are cut. 도발 (산악 중갑병): how far it draws the dead. */
+export const BIG_WALL = { after: 1, self: 0.4, near: 0.5, reach: 1.8 };
+export const TAUNT_REACH = 3.5;
+export const SHIELD_WALL_REACH = 1.8; // 방패벽: how close a friend stands to be covered
+export const PAVISE = { after: 1, plant: 0.5, stow: 0.6, def: 3, coverReach: 1.8 };
 export const BATTLE = {
   tempo: 0.8, // battles play at this share of real time: a calmer pace to read and order
   marchHalt: 0.6, // a bow on the march stops this long to loose a shot, then walks on
