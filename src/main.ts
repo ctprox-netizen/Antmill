@@ -36,7 +36,7 @@ import { hardenRoute, routePeoples, choices, commit, finished, go, unchoose, dev
 import { rollTactics, attack, terrainAt, callPrisoners, forceWin, selfSteered, clearQueue, queueOrder, lineOrder, goalState, modeState, cartProgress, escortWaveAt, holdGround, matchPace, stop, hostFor, hasSwordSwap, type Host, order, readyStats, result, setFormation, startBattle, startSkirmish, step, type Battle, type Unit } from './battle.ts';
 /** The title skirmish: how much more the dead host is worth than the band, for about even odds (found by simulation). */
 const SKIRMISH_EDGE = 1.2; // the tree's T3–T4 kinds carry more than their health and blows show (armour, volleys, charges), so a little less of them
-import { Preview, View, kindColor, loadAssets, portrait, woundSpot, terrainPortrait, type PreviewMotion } from './view.ts';
+import { GEAR_TAG, Preview, View, kindColor, loadAssets, portrait, woundSpot, terrainPortrait, type PreviewMotion } from './view.ts';
 import { forget, load, noteRelic, save, seenRelics, noteEquipment, seenEquipment, perkEarned, earnPerk, spendPerk, type At } from './save.ts';
 import { Sound, type UiSound, type VolumeKey } from './sound.ts';
 import { HIT_GLOW } from './figure.ts';
@@ -386,7 +386,7 @@ function confirmAbandonExpedition(): Promise<boolean> {
 }
 
 /** 데이터 초기화: every stored key of the game but the settings (sound, graphics, controls), after a confirmation; then a fresh start. */
-const KEEP_KEYS = new Set(['isles-always-confine', 'isles-bgmute', 'isles-hand', 'isles-hitglow', 'isles-minimap', 'isles-mute', 'isles-pace', 'isles-pan', 'isles-perf',
+const KEEP_KEYS = new Set(['isles-always-confine', 'isles-bgmute', 'isles-hand', 'isles-hitglow', 'isles-gear-tag', 'isles-minimap', 'isles-mute', 'isles-pace', 'isles-pan', 'isles-perf',
   'isles-quality', 'isles-show-info', 'isles-terrain-aid', 'isles-vol', 'isles-window', 'isles-windowed', 'isles.settingsTab', 'isles.exe', 'isles.tipsOff']);
 function resetKeys(keys: string[]) { return keys.filter((k) => /^isles[-.:]/.test(k) && !KEEP_KEYS.has(k)); }
 function confirmResetData() {
@@ -565,6 +565,9 @@ tipsInput.onchange = () => { setTipsOff(localStorage, !tipsInput.checked); if (t
 const orderNoteInput = $<HTMLInputElement>('order-note'); // 명령 지점 지형 안내: on unless turned off
 orderNoteInput.checked = localStorage.getItem('isles-order-note') !== '0';
 orderNoteInput.onchange = () => { try { localStorage.setItem('isles-order-note', orderNoteInput.checked ? '1' : '0'); } catch { /* this visit only */ } };
+const gearTagInput = $<HTMLInputElement>('gear-tag'); // 머리 위 장비 표시: on unless turned off
+gearTagInput.checked = GEAR_TAG.on;
+gearTagInput.onchange = () => { GEAR_TAG.on = gearTagInput.checked; try { localStorage.setItem('isles-gear-tag', GEAR_TAG.on ? '1' : '0'); } catch { /* this visit only */ } };
 const terrainAidInput = $<HTMLInputElement>('terrain-aid');
 terrainAidInput.checked = localStorage.getItem('isles-terrain-aid') === '1';
 view.setTerrainAid(terrainAidInput.checked);

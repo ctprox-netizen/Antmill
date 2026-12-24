@@ -9285,3 +9285,14 @@ body.show-info-on #village .hire-board .hire-cell:not(.empty):not(.sold) .hire-t
 #setup .gear-shelf .shelf-docs .mini.doc-mini[data-n]::after { content: attr(data-n); position: absolute; right: -4px; top: -5px; padding: 0 4px; border-radius: 8px; background: #a3271c; color: #fbe9c6; font: 800 10px/14px system-ui, sans-serif; }
 #setup .gear-shelf .shelf-docs .mini.doc-mini.whole[data-n]::after { content: '완성'; background: #d9a83a; color: #2b1a0b; }
 #setup .gear-shelf .shelf-docs { padding-top: 4px; }
+/* 0.223.2: no light wood under text — the outer panels of the newly painted screens dark inside their metal frame,
+   and every board that was light (promotion preview, spent event, event caption, start stage) dark as the rest */
+[data-ui="wood"] #setup.sheet, [data-ui="wood"] #notes.sheet, [data-ui="wood"] #run-history.sheet, [data-ui="wood"] #test.sheet, [data-ui="wood"] #share.sheet {
+  border-image: url('/assets/ui/s-panel.webp') 64 / 34px stretch;
+  background: linear-gradient(#2a1a0c, #1c1108) center / calc(100% - 36px) calc(100% - 36px) no-repeat;
+}
+[data-ui="wood"] .promo-preview, [data-ui="wood"] #village.road-event .event-spent, [data-ui="wood"] #village.road-event .event-scene-copy, [data-ui="wood"] #begin.begin-light .stage {
+  background: linear-gradient(rgba(28,17,8,.9), rgba(18,11,5,.94)); border: 2px solid #6e5232; border-radius: 6px; border-image: none;
+  box-shadow: inset 0 0 0 1px rgba(240,200,120,.12), inset 0 2px 10px rgba(0,0,0,.6);
+}
+[data-ui="wood"] #notes .notes-list { overflow-y: auto; padding: 10px 14px; }

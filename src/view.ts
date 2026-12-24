@@ -11,6 +11,8 @@ import { DIRS, TILE, fromWorld, key, ring, toWorld } from './hex.ts';
 import { BATTLE_MIN_ZOOM, continentalMist, linked, propAt, type Island, type Tile } from './island.ts';
 import { tileAt, plannedWay, wavePoints, type General, CITADEL_SWAP, citadelWeaponBlend, hasSwordSwap, attackAnticipation, mountedCharging, type Battle, type Unit } from './battle.ts';
 import { EQUIPMENT } from './equipment.ts';
+/** 설정: 전투 중 머리 위 장비 표시 (on unless turned off). */
+export const GEAR_TAG = { on: (() => { try { return localStorage.getItem('isles-gear-tag') !== '0'; } catch { return true; } })() };
 import { BLUR, INLAND_LEVEL, LEVEL, SEA_Y, SHORE, groundAt, levelAt, shipSpot, wobble } from './ground.ts';
 export { LEVEL, groundAt, shipSpot };
 
@@ -1735,7 +1737,7 @@ diffuseColor *= texture2D(map, wuv);
     // Equipment identities stay visible even before a soldier takes damage.
     for (const v of this.units.values()) {
       const u = v.unit;
-      if (u.side !== 'ally' || u.fallen || u.rising > 0 || !u.equipment) continue;
+      if (!GEAR_TAG.on || u.side !== 'ally' || u.fallen || u.rising > 0 || !u.equipment) continue;
       const p = new THREE.Vector3(u.x, v.y + 1.52 + (UNITS[u.kind].mounted ? .6 : 0), u.z).project(this.camera);
       if (p.z > 1 || Math.abs(p.x) > 1.1 || Math.abs(p.y) > 1.1) continue;
       const id = `gear${u.id}`; seen.add(id);
