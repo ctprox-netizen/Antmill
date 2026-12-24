@@ -3,7 +3,7 @@
 import { hasSkill } from './skills.ts';
 import { DOCTRINES, doctrineTier, mergeFx, type DoctrineFx, type DoctrineId } from './doctrine.ts';
 import { newTally, hitKind, type Tally } from './battleWhy.ts';
-import { PAVISE, ASC, asc, type WoundId, CROSSBOW_SHOTS, CLASH, MACE_KINDS, inlandRealm, FOE_TREES, TACTICS, foeGrowth, growthStep, pressAt, JARL, BOSS_KITS, BOSS_OWN, bossKit, FOE_KIT, FLANK, PATH, fieldMix, RAID, REALMS, MASS, BATTLE, COUNTERS, CAMPAIGN, CAPTAIN, ELITES, FIELDS, FOES, FORM, GENERAL, GOAL, HUTS, MODE, MODES,  PRISONER, CONTRACT, type BattleMode, type Formation, type GoalKind, MASTERY, MELEE, PERKS, ROUTE, UNITS, WAVES, DIRECT_FIRE, foeTier, foeTiers, foeTierOf, stageMight, treeTier, foeLine, foeAt, foePower, wavesFor, type EliteKind, type Field, type Perk, type Realm, type RelicId, type UnitKind, type UnitStats, RELIC_DROP, PROMOTIONS, type TraitMods } from './data.ts';
+import { BIG_WALL, TAUNT_REACH, SHIELD_WALL_REACH, PAVISE, RAGE, PIKE_RANK, HIGH_SADDLE, WOLF_BANNER, HOUNDS, LASSO, ASC, asc, type WoundId, CROSSBOW_SHOTS, CLASH, MACE_KINDS, inlandRealm, FOE_TREES, TACTICS, foeGrowth, growthStep, pressAt, JARL, BOSS_KITS, BOSS_OWN, bossKit, FOE_KIT, FLANK, PATH, fieldMix, RAID, REALMS, MASS, BATTLE, COUNTERS, CAMPAIGN, CAPTAIN, ELITES, FIELDS, FOES, FORM, GENERAL, GOAL, HUTS, MODE, MODES,  PRISONER, CONTRACT, type BattleMode, type Formation, type GoalKind, MASTERY, MELEE, PERKS, ROUTE, UNITS, WAVES, DIRECT_FIRE, foeTier, foeTiers, foeTierOf, stageMight, treeTier, foeLine, foeAt, foePower, wavesFor, type EliteKind, type Field, type Perk, type Realm, type RelicId, type UnitKind, type UnitStats, RELIC_DROP, PROMOTIONS, type TraitMods } from './data.ts';
 import { soldierMods } from './traits.ts';
 import { COMMAND, DOCTRINE_LABEL, assignCommandRoles, chooseDoctrine, threatProfile, type CommandRole, type Doctrine, type Threat } from './enemyDoctrine.ts';
 import { DIRS, TILE, dist, fromWorld, key, neighbours, rng, toWorld } from './hex.ts';
@@ -2071,7 +2071,7 @@ export function readyStats(relics: readonly RelicId[], kind: UnitKind, o: { hero
 }
 
 /** 늑대기 기수: riders of its side close by ride this much faster. */
-export const WOLF_BANNER = { reach: 5, pace: 1.15 };
+export { WOLF_BANNER, HOUNDS, LASSO } from './data.ts';
 const wolfBannerPace = (b: Battle, u: Unit) => UNITS[u.kind].mounted && u.kind !== 'wolfBanner'
   && b.units.some((h) => h.kind === 'wolfBanner' && h.side === u.side && alive(h) && !h.flee && h.rising <= 0 && d2(h, u) <= WOLF_BANNER.reach) ? WOLF_BANNER.pace : 1;
 /** 교리: its step, by the soldiers it counts among those sent in; the step's numbers set on each of them. */
@@ -3093,7 +3093,7 @@ function look(b: Battle, u: Unit) {
   }
   if (u.side === 'ally' && soldier(u) && UNITS[u.kind].mounted && UNITS[u.kind].charge && !(u.march && u.amove) && u.foe && alive(u.foe)) return; // idle/explicit-target lancers commit; attack-move uses ordinary target selection
   if (u.side === 'enemy' && !u.gen && !UNITS[u.kind].ranged) { // 철벽수호병: the dead close by go for it first
-    const w = b.units.find((o) => o.kind === 'ironwall' && alive(o) && o.side === 'ally' && canAcquire(o) && d2(u, o) <= 3.5);
+    const w = b.units.find((o) => o.kind === 'ironwall' && alive(o) && o.side === 'ally' && canAcquire(o) && d2(u, o) <= TAUNT_REACH);
     if (w) { u.foe = w; return; }
   }
   if (u.raider) { // 기습: past the front for the nearest shooter, unless one of the living already stands in its way
@@ -3803,7 +3803,7 @@ export function hitChance(b: Battle, u: Unit, o: Unit, shoot: boolean) {
   if (shoot && u.hk === 'bayar' && b.t - (u.movedAt ?? -1) < 0.2) acc += HF.bayar.moveAcc; // 달리며 쏘기
   let eva = (ot.eva ?? 0) + (o.gearEva ?? 0);
   if ((ot.mounted || ot.charge) && b.t - (o.movedAt ?? -1) < 0.2) eva += BATTLE.moveEva;
-  if (ot.rage && o.hp < o.maxHp * (o.kind === 'berserker' ? 0.6 : 0.5)) eva += 15; // 분노
+  if (ot.rage && o.hp < o.maxHp * (o.kind === 'berserker' ? RAGE.berserkerAt : RAGE.at)) eva += RAGE.eva; // 분노
   eva += (o.hEva ?? 0) + (o.hb?.eva ?? 0); // 숲의 눈, 모래바람; the hero's own build
   return Math.max(BATTLE.minHit, acc - eva);
 }
@@ -4005,7 +4005,7 @@ function pace(b: Battle, u: Unit, shoot: boolean) {
   if (u.side === 'ally' && XBOWS.has(u.kind) && aura(b, u, 'quickLoad', 6)) m *= 0.8;
   if ((u.rallyUntil ?? 0) > b.t) m /= 1.3;
   if (u.gen?.raged) m *= GENERAL.ragePace; // two hands on the axe
-  if (UNITS[u.kind].rage && u.hp < u.maxHp * (u.kind === 'berserker' ? 0.6 : 0.5)) m *= u.kind === 'berserker' ? 0.6 : 0.7; // 분노 (광전사: sooner and harder)
+  if (UNITS[u.kind].rage && u.hp < u.maxHp * (u.kind === 'berserker' ? RAGE.berserkerAt : RAGE.at)) m *= u.kind === 'berserker' ? RAGE.berserkerPace : RAGE.pace; // 분노 (광전사: sooner and harder)
   if ((u.side === 'ally' || b.realm !== 'dead') && !UNITS[u.kind].herald && b.units.some((h) => h.side === u.side && UNITS[h.kind].herald && alive(h) && !h.flee && h.rising <= 0 && d2(h, u) <= RAID.hornReach)) m *= RAID.hornPace; // 뿔나팔 (a captured herald sounds for the army)
   if (shoot && (u.burstUntil ?? 0) > b.t) m /= 3;
   m *= u.hPace ?? 1; // 투기장 출신, 파비스
@@ -4636,7 +4636,6 @@ function horn(b: Battle, u: Unit, ships = false) {
 
 /** 사냥개 조련사: once a fight is near, it slips two hounds off the leash, one at each side, to run down the shooters.
  * The hounds are summoned (no gold, no experience); a captured houndmaster's hounds run with the prisoners. */
-export const HOUNDS = { count: 2, wake: 10 };
 export const WOLF_KHAN = { feign: 2.5 };
 /** 3장의 등장: each host comes on in its own way, from the map's edge (walk: how far out it starts) instead of out of the
  *  mist by its entry point. 백십자 marches in as one block to its drums; 황금사자's knights ride in ahead of the foot
@@ -4677,7 +4676,6 @@ function houndStep(b: Battle) {
 }
 
 /** 올가미 기수: now and then it throws its rope over a soldier standing a little apart, drags it a step and throws it down. */
-export const LASSO = { reach: 5.5, every: 9, first: 1.5, pull: 1, stun: 1.3, crowd: 2 };
 function lassoStep(b: Battle) {
   for (const u of b.units) {
     if (u.kind !== 'wolfLasso' || !alive(u) || u.rising > 0 || u.stun > 0 || u.flee) continue;
@@ -4728,7 +4726,7 @@ function callUp(b: Battle, u: Unit) {
 export function pikeRankSupported(b: Battle, u: Unit, foe: Unit) {
   if (!UNITS[u.kind].pikeRank || u.stun > 0 || !alive(u)) return false;
   if (Math.cos(Math.atan2(foe.x-u.x,foe.z-u.z)-u.facing) < .35) return false;
-  return b.units.filter(a=>a!==u && a.side===u.side && alive(a) && a.rising<=0 && a.stun<=0 && UNITS[a.kind].pikeRank && d2(a,u)<=1.8 && Math.cos(a.facing-u.facing)>.3).length>=2;
+  return b.units.filter(a=>a!==u && a.side===u.side && alive(a) && a.rising<=0 && a.stun<=0 && UNITS[a.kind].pikeRank && d2(a,u)<=PIKE_RANK.reach && Math.cos(a.facing-u.facing)>.3).length>=PIKE_RANK.allies;
 }
 /** Direction is evaluated from the defender's actual facing, not the attacker's.
  * At overlapping positions there is no meaningful angle: treat it as frontal. */
@@ -4769,8 +4767,8 @@ export function hurt(b: Battle, o: Unit, dmg: number, by: Unit, ranged: boolean,
     }
   } else if (o.band !== undefined && !(b.boss && ranged)) breakBand(b, o.band); // 북방: a square struck breaks and charges (the jarl's own host takes arrows and keeps its ranks)
   if (!plain && !ranged && by.side !== o.side) {
-    if (pikeRankSupported(b,by,o)) dmg *= 1.12;
-    if (pikeRankSupported(b,o,by)) dmg *= .82;
+    if (pikeRankSupported(b,by,o)) dmg *= PIKE_RANK.front;
+    if (pikeRankSupported(b,o,by)) dmg *= PIKE_RANK.take;
   }
   if (!plain && by.side !== o.side) { // 상성 (COUNTERS): a bane's blow on the dead it beats, the dead's blow on its prey
     const bane = by.side === 'ally' ? COUNTERS[o.kind] : undefined, hunter = by.side === 'enemy' ? COUNTERS[by.kind] : undefined;
@@ -4840,16 +4838,16 @@ export function hurt(b: Battle, o: Unit, dmg: number, by: Unit, ranged: boolean,
   if (by.gen?.duel?.id === o.id) dmg *= BOSS_OWN.lionCommander.duelDmg; // 결투 지목
   // 높은 안장: a camel rider over men on foot
   if (!ranged && by.side !== o.side) {
-    if (bt.highSaddle && !ot.mounted) dmg *= 1.3;
-    if (ot.highSaddle && !bt.mounted) dmg *= 0.8;
+    if (bt.highSaddle && !ot.mounted) dmg *= HIGH_SADDLE.dealt;
+    if (ot.highSaddle && !bt.mounted) dmg *= HIGH_SADDLE.taken;
   }
   // 거목 방벽: the great shield planted after standing a second, for itself and those close by
   // 방벽 묶음: 거목 방벽 (self 60%, near 50%) > 파비스 엄호 (30%) > 방패벽 (25%): only the strongest applies; no aura stacking. 파비스 세우기 (its own board) multiplies apart.
   if (ranged) {
-    if (ot.bigWall && stillFor(b, o, 1)) dmg *= 0.4;
-    else if (b.units.some((w) => w !== o && UNITS[w.kind].bigWall && alive(w) && w.side === o.side && d2(w, o) <= 1.8 && stillFor(b, w, 1))) dmg *= 0.5;
-    else if (b.units.some((g) => g !== o && g.planted && g.side === o.side && alive(g) && UNITS[g.kind].cover && d2(g, o) <= 1.8 && d2(by, g) < d2(by, o))) dmg *= 1 - Math.max(...b.units.filter((g) => g !== o && g.planted && g.side === o.side && alive(g) && UNITS[g.kind].cover && d2(g, o) <= 1.8 && d2(by, g) < d2(by, o)).map((g) => UNITS[g.kind].cover ?? 0)); // 파비스 엄호: in the lee of a planted board, the shooter on the far side
-    else if (o.side === 'ally' && !ot.shieldWall && b.units.some((w) => w !== o && UNITS[w.kind].shieldWall && alive(w) && w.side === o.side && d2(w, o) <= 1.8)) dmg *= BATTLE.wallCut;
+    if (ot.bigWall && stillFor(b, o, BIG_WALL.after)) dmg *= BIG_WALL.self;
+    else if (b.units.some((w) => w !== o && UNITS[w.kind].bigWall && alive(w) && w.side === o.side && d2(w, o) <= BIG_WALL.reach && stillFor(b, w, BIG_WALL.after))) dmg *= BIG_WALL.near;
+    else if (b.units.some((g) => g !== o && g.planted && g.side === o.side && alive(g) && UNITS[g.kind].cover && d2(g, o) <= PAVISE.coverReach && d2(by, g) < d2(by, o))) dmg *= 1 - Math.max(...b.units.filter((g) => g !== o && g.planted && g.side === o.side && alive(g) && UNITS[g.kind].cover && d2(g, o) <= PAVISE.coverReach && d2(by, g) < d2(by, o)).map((g) => UNITS[g.kind].cover ?? 0)); // 파비스 엄호: in the lee of a planted board, the shooter on the far side
+    else if (o.side === 'ally' && !ot.shieldWall && b.units.some((w) => w !== o && UNITS[w.kind].shieldWall && alive(w) && w.side === o.side && d2(w, o) <= SHIELD_WALL_REACH)) dmg *= BATTLE.wallCut;
   }
   if (by.side === 'ally' && o.side === 'enemy' && ot.shield !== undefined && rel(b, 'ram')) dmg *= 1.35;
   if (!plain && by.side !== o.side && ot.mounted) dmg *= 1 + (gearFx(by.equipment).antiHorse ?? 0); // 창날 덧쇠, 갈고리 창

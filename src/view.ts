@@ -45,6 +45,7 @@ export async function loadAssets(onProgress: (done: number, total: number) => vo
 interface UnitView {
   unit: Unit;
   dashing?: boolean; // 순간 이동 (작살에 끌려옴, 장수의 돌진): drawn rushing across instead of popping up there
+  wallAt?: number; // 거목 방벽: when the shield went down (the earth flies as it lands)
   leapAt?: number; leapLanding?: boolean; // 피의 도약: the leap whose chop has been played, and whether it was in the air last frame
   sx: number; sz: number; // where the figure is drawn: it eases after the unit, so a body jostled back and forth in a crowd does not shiver
   root: THREE.Object3D;
@@ -1390,6 +1391,12 @@ diffuseColor *= texture2D(map, wuv);
         let lift = 0;
         v.fig.couch = !!u.lanceDash; // 창끝 돌파: couched for the ride
         v.fig.planted = !!u.planted && u.hp > 0; // 은고개: the pavise down while it stands
+        if (UNITS[u.kind].bigWall) { // 거목 방벽: the great shield driven into the ground after a second standing, a puff of earth as it bites
+          const wall = u.hp > 0 && !u.fallen && b.t - (u.movedAt ?? -99) >= 1;
+          if (wall && !v.fig.wall) v.wallAt = this.clock;
+          if (v.wallAt !== undefined && this.clock - v.wallAt >= 0.36) { const f = new THREE.Vector3(Math.sin(v.root.rotation.y), 0, Math.cos(v.root.rotation.y)); this.burst(v.root.position.clone().addScaledVector(f, 0.35).setY(v.y + 0.05), '#8a7a5a', 8, 1.1, null, 0.07, 0.5, v.y); v.wallAt = undefined; }
+          v.fig.wall = wall;
+        }
         if (u.lanceDash && Math.random() < dt * 14) this.burst(v.root.position.clone().setY(v.y + 0.05), '#cdbf9a', 5, 1.3, null, 0.08, 0.6, v.y); // dust kicked up behind the gallop
         if (u.leap) { // 피의 도약: up on an arc over the ground line the battle carries it along; the axes go up in time to come down at the landing
           const L = u.leap, k = Math.min(1, (b.t - L.t0) / L.dur), span = Math.hypot(L.tx - L.fx, L.tz - L.fz);
@@ -2779,8 +2786,8 @@ export class Preview {
     const period = m === 'fall' ? 2.3 : m === 'charge' ? 1.7 : m === 'draw' || m === 'sheathe' ? 2 : Math.max(1.2, m === 'sword' ? st.melee?.cooldown ?? 1.6 : st.cooldown);
     if (m === 'plant') { // 파비스: planted, a bolt loosed over its rim, taken up again, round and round
       const ph = d.elapsed % 4.2;
-      model.planted = ph < 3.2;
-      if (ph >= 1.2 && d.next <= d.elapsed) { d.next = d.elapsed + 4.2; model.shoot(); }
+      model.planted = model.wall = ph < 3.2; // 은고개's pavise, or 거목 방벽's great shield
+      if (ph >= 1.2 && d.next <= d.elapsed) { d.next = d.elapsed + 4.2; if (st.ranged) model.shoot(); }
     } else if (m === 'draw' || m === 'sheathe') {
       // Same blend and duration as the battle weapon swap.
       const duration = m === 'draw' ? CITADEL_SWAP.draw : CITADEL_SWAP.sheath;

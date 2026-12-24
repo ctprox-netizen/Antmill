@@ -1836,6 +1836,20 @@ export class Figure {
   /** 은고개 파비스: set by the view, true while the board stands planted; the figure plays taking it off the back and slinging it again. */
   planted = false;
   private pavise: THREE.Group | null = null;
+  /** 거목 방벽: set by the view while the great shield stands planted (a second standing); raised high, then driven down in front. */
+  wall = false;
+  private wallK = 0;
+  private poseWall(dt: number) {
+    const { body, armL } = this;
+    this.wallK = this.wall ? Math.min(1, this.wallK + dt / 0.45) : Math.max(0, this.wallK - dt / 0.35);
+    const k = this.wallK;
+    if (k <= 0) return;
+    const e = ease(k), heave = this.wall ? Math.sin(Math.PI * clamp01(k / 0.55)) * (1 - clamp01((k - 0.55) / 0.2)) : 0; // up before it comes down
+    armL.position.z += 0.36 * e; armL.position.x += 0.2 * e; // out in front of the body, across it
+    armL.position.y += -0.24 * e + 0.3 * heave; // its foot in the earth
+    armL.rotation.x += 0.08 * e - 0.6 * heave; // upright, its top leant a little back
+    body.position.y -= 0.1 * e; body.rotation.x += 0.18 * e + 0.1 * heave; // crouched low behind it, leaning in
+  }
   private paviseK = 0; // 0 on the back, 1 planted in front
   private static readonly PAVISE_BACK = new THREE.Vector3(0, 0.66, -0.37);
   /** The board from the back, up over the head, and down into the ground in front (and back again); the arms carry it. */
@@ -2602,6 +2616,7 @@ export class Figure {
     }
     body.scale.set(size * sxz, size * sy, size * sxz);
     if (this.pavise) this.posePavise(dt, size);
+    if (this.wall || this.wallK > 0) this.poseWall(dt);
   }
 
   /** Model-space bow grip, two string segments sharing the nock, and elbow-linked hands.
