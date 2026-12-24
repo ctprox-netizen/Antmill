@@ -3456,7 +3456,7 @@ function moveTo(b: Battle, u: Unit, to: { x: number; z: number }, dt: number) {
   if (UNITS[u.kind].pavise) { // 파비스: a planted board is pulled up and slung on the back before a step is taken
     const far = Math.hypot(to.x - u.x, to.z - u.z) > 0.35;
     if (u.planted) { if (!far) return; u.planted = false; u.stowUntil = b.t + PAVISE.stow; }
-    if ((u.stowUntil ?? 0) > b.t) return;
+    if ((u.stowUntil ?? 0) > b.t) { u.movedAt = b.t; return; } // slinging it: counts as on the move, so it is not planted again before the first step
   }
   // Only voluntary enemy walking is paused; stagger, knockback and allied orders still work.
   if (u.side === 'enemy' && !u.flee && (u.meleeRecoveryUntil ?? 0) > b.t) return;
