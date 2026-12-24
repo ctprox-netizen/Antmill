@@ -5729,6 +5729,9 @@ body:has(#setup:not([hidden])) #game { visibility: hidden; }
 #village .stall { flex: 0 0 clamp(132px, 19%, 230px); display: flex; flex-direction: column; gap: 6px; padding: 8px; border-radius: 8px; background: rgba(20, 12, 6, .72); border: 1px solid rgba(176, 141, 85, .55); min-height: 0; overflow: hidden; }
 #village .stall h3 { margin: 0; text-align: center; font: 800 14px 'Nanum Myeongjo', 'Noto Serif KR', serif; color: #f6d88e; display: flex; align-items: center; justify-content: center; gap: 6px; }
 #village .stall h3::before { content: ''; width: 20px; height: 20px; background: url('/assets/ui/i-anvil.webp') center / contain no-repeat; }
+#village .stall-body { display: grid; min-height: 0; flex: 0 1 auto; }
+#village .stall-body > .stall-list { grid-area: 1 / 1; }
+#village .stall-body > .stall-list.off { visibility: hidden; pointer-events: none; }
 #village .stall-list { display: flex; flex-direction: column; gap: 6px; overflow-y: auto; min-height: 0; scrollbar-width: none; }
 #village .stall-item { display: grid; grid-template-columns: 44px minmax(0, 1fr); grid-template-rows: auto auto; column-gap: 8px; align-items: center; text-align: left; padding: 6px 8px; border-radius: 8px; border: 1px solid #6b5030; background: linear-gradient(#3a2817, #24170c); color: #f3e2bd; cursor: pointer; }
 #village .stall-item .equipment-icon { grid-row: 1 / 3; width: 44px; height: 44px; border-radius: 6px; background-position: center; background-size: 86% 86%, cover; background-repeat: no-repeat; border: 1px solid #8a6a3e; }
@@ -9321,3 +9324,11 @@ body.show-info-on #village .hire-board .hire-cell:not(.empty):not(.sold) .hire-t
 #codex .doctrine-book .doc-book .doc-steps li { font-size: 12.5px; line-height: 1.35; color: #e8d6ad; }
 #codex .doctrine-book .doc-book .doc-steps em { font-style: normal; font-weight: 800; color: #f0c860; margin-right: 2px; }
 #codex .doctrine-book .doc-book .art svg { width: 100%; height: 100%; }
+
+/* 장비 상점: 금이 모자란 물건은 흐리게, 값은 붉게 */
+#village .stall-item.poor:not(.hero-stay) { filter: saturate(.35) brightness(.78); }
+#village .stall-item.poor small em { color: #ff7a66; }
+/* 장비 상점 줄: 이름과 등급·값이 나무 틀 테두리에 닿지 않게 줄 높이와 위아래 여백을 확보 */
+[data-ui="wood"] #village .stall:not(.inn) .stall-item { --h: 56px; padding-top: 5px; padding-bottom: 7px; row-gap: 0; }
+[data-ui="wood"] #village .village-side:has(.inn-card) .stall:not(.inn) .stall-item { --h: 54px; }
+[data-ui="wood"] #village .stall:not(.inn) .stall-item small { line-height: 1.1; margin-top: 1px; }

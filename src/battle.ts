@@ -1872,7 +1872,7 @@ const HERO_SKILLS: Record<HeroKey, (b: Battle, u: Unit, foe: Unit | null) => boo
     u.facing = Math.atan2(at.x - u.x, at.z - u.z);
     b.events.push({ type: 'shoot', id: u.id, target: at.id });
     const until = b.t + sv(u, HF.magda.snareFor);
-    for (const o of foes) if (d2(o, at) <= R) { const t = o.gen ? b.t + (until - b.t) * 0.5 : until; o.rootUntil = Math.max(o.rootUntil ?? 0, t); o.slowUntil = Math.max(o.slowUntil ?? 0, t); }
+    for (const o of foes) if (d2(o, at) <= R) { const t = o.gen ? b.t + (until - b.t) * 0.5 : until; o.rootUntil = Math.max(o.rootUntil ?? 0, t); o.slowUntil = Math.max(o.slowUntil ?? 0, t); o.kv = undefined; }
     return true;
   },
   marcel: (b, u) => {
@@ -3596,6 +3596,7 @@ function overboard(b: Battle, u: Unit, x: number, z: number) {
 function drift(b: Battle, dt: number) {
   const k = Math.exp(-BATTLE.friction * dt);
   for (const u of b.units) {
+    if (u.kv && (u.rootUntil ?? 0) > b.t) u.kv = undefined; // 덫 사슬: chained where it stands, no sliding on
     if (!u.kv || !alive(u)) continue;
     const x = u.x, z = u.z, nx = u.x + u.kv.x * dt, nz = u.z + u.kv.z * dt;
     // shoved hard over a drop: over the edge it goes, and it hurts (a climb up is never made this way)
@@ -3624,7 +3625,7 @@ function drift(b: Battle, dt: number) {
 export function separate(b: Battle, pace?: Map<Unit, readonly [number, number]>, gridThreshold = 128) {
   const r = BATTLE.unitRadius * 2, rSq = r * r;
   const live = b.units.filter((u) => alive(u) && u.rising <= 0);
-  const firm = new Map(live.map((u) => [u, unpushed(u) ? 0.06 : u.foe && alive(u.foe) && inReach(u, u.foe, b) ? BATTLE.engagedGive : 0.65]));
+  const firm = new Map(live.map((u) => [u, unpushed(u) || (u.rootUntil ?? 0) > b.t ? 0.06 : u.foe && alive(u.foe) && inReach(u, u.foe, b) ? BATTLE.engagedGive : 0.65]));
   // For large armies, index moving bodies by nearby cells. Query the lowest
   // remaining index after each shove, so contact order and same-step chain reactions
   // are identical to the original nested loop. Small fights avoid index overhead.
