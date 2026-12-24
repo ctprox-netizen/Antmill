@@ -1956,11 +1956,7 @@ const HERO_SKILLS: Record<HeroKey, (b: Battle, u: Unit, foe: Unit | null) => boo
     return true;
   },
   /** 응수: for a moment every blow at her is turned aside and answered. */
-  isabel: (b, u, foe) => {
-    if (!foe || shooting(u, foe) || foesNear(b, u, 1.8).length < 1 || !inReach(u, foe, b)) return false;
-    u.parryUntil = b.t + sv(u, HF.isabel.parryFor);
-    return true;
-  },
+  isabel: () => false, // never by itself: it rises at the first blow that comes at her (see the hit, 응수)
   /** 피의 질주: onto the weakest within reach, two blows. */
   thorfinn: (b, u) => {
     // a leap, not a dash: up off the ground and down on the weakest, a ground it can land on, at a jump's own pace (leapStep)
@@ -3923,6 +3919,11 @@ function strike(b: Battle, u: Unit, o: Unit) {
     if (!firstShot && !special?.fire && !special?.pierce && !mountedImpact && b.rand() * 100 >= hitChance(b, u, o, shoot)) { // 기병 돌격: a lance at full gallop is never dodged
       b.events.push({ type: 'miss', id: o.id, by: u.id });
       return;
+    }
+    if (!shoot && o.hk === 'isabel' && alive(o) && (o.parryUntil ?? 0) <= b.t && b.t >= (o.hReady ?? 0) && (o.disarmUntil ?? 0) <= b.t && o.stun <= 0) { // 응수: the first blow at her wakes it, and is itself turned aside
+      o.parryUntil = b.t + sv(o, HF.isabel.parryFor);
+      o.hReady = b.t + DEF_OF.isabel.skill.cooldown;
+      b.events.push({ type: 'heroSkill', id: o.id, name: DEF_OF.isabel.skill.name });
     }
     if (!shoot && (o.parryUntil ?? 0) > b.t && alive(o)) { // 응수: turned aside, and answered
       b.events.push({ type: 'counter', id: o.id, word: '응수!' }); // the view plays its own beat and riposte for it, not an ordinary blow

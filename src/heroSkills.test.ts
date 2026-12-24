@@ -215,8 +215,11 @@ test('네사·마그다: 세 자루 연투 hits three and slows; 방패 꿰기 s
 });
 
 test('이자벨·토르핀·레오폴트: 응수 turns a blow and answers it; 피의 열기 quickens with each kill and 피의 질주 leaps on the weakest; 창끝 돌파 runs through a line', () => {
-  { const { b, h, at } = field('isabel'); const f = at('skeleton', 0.9, 0); f.hp = f.maxHp = 1e4; h.foe = f; f.foe = h; tick(b); assert.ok(used(b, h)); assert.ok((h.parryUntil ?? 0) > b.t);
-    const hp0 = h.hp; for (let i = 0; i < 30; i++) tick(b); assert.ok(f.hp < 1e4, 'answered'); assert.ok(h.hp >= hp0 - 1e-6, 'no blow landed while parrying'); }
+  { const { b, h, at } = field('isabel'); h.hReady = 0; const f = at('skeleton', 0.9, 0); f.hp = f.maxHp = 1e4; f.stun = 99; h.foe = f; tick(b, 10); assert.ok(!used(b, h), 'not by itself, with no blow at her');
+    f.stun = 0; f.foe = h; f.cd = 0; const hp0 = h.hp;
+    for (let i = 0; i < 40 && !used(b, h); i++) tick(b);
+    assert.ok(used(b, h), 'the first blow wakes it'); assert.ok((h.parryUntil ?? 0) - b.t > 3, 'lasts over 3 s'); assert.ok(h.hp >= hp0 - 1e-6, 'the first blow itself is turned aside');
+    for (let i = 0; i < 50; i++) tick(b); assert.ok(f.hp < 1e4, 'answered'); assert.ok(h.hp >= hp0 - 1e-6, 'no blow landed while parrying'); }
   { const { b, h, at } = field('thorfinn'); h.hReady = 99; tick(b); const pace0 = h.hPace ?? 1; h.kills = 3; tick(b); assert.ok((h.hPace ?? 1) < pace0, 'quicker after kills');
     h.hReady = 0; h.kills = 0; const weak = at('skeleton', 4, 1), strong = at('skeleton', 3, -1); weak.hp = 5; strong.hp = strong.maxHp = 1e4; weak.stun = strong.stun = 99; h.foe = strong; tick(b); assert.ok(used(b, h)); assert.ok(h.leap, 'in the air'); assert.equal(weak.hp, 5, 'no blow before it lands');
     const t0 = b.t; for (let i = 0; i < 60 && h.leap; i++) tick(b); assert.ok(!h.leap); assert.ok(b.t - t0 > 0.5, 'a jump, not a blink');

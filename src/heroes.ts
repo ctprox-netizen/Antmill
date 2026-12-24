@@ -95,8 +95,8 @@ export const HERO_DEFS: HeroDef[] = [
     short: '귀족 결투로 이름을 날리다 가문에서 쫓겨난 검객',
     bio: '이자벨은 항구 도시 귀족가의 막내딸로, 오빠들 대신 결투에 나가 한 번도 진 적이 없었다. 망자가 항구를 덮친 밤, 가문은 배를 타고 달아나며 피난민의 자리를 금으로 샀다. 이자벨은 배에서 내려 부두에 남았고, 그 일로 가문의 이름을 잃었다. 지금은 부대마다 가장 강한 적 하나만 골라 찌른다. 나머지는 병사들 몫이라고 말한다.',
     passive: { name: '결투가의 눈', note: '정예 지휘관·장군·기마병 등 강한 적에게 피해 +30%' },
-    skill: { name: '응수', note: '2초 동안 받는 근접 공격을 모두 쳐내고, 쳐낼 때마다 그 적을 찌름', cooldown: 14 },
-    merit: ['강한 적 피해 +45%', '응수 3초'] },
+    skill: { name: '응수', note: '근접 공격을 처음 받는 순간 발동. 3.5초 동안 받는 근접 공격을 모두 쳐내고, 쳐낼 때마다 그 적을 찌름(공격력 75%)', cooldown: 16 },
+    merit: ['강한 적 피해 +45%', '응수 5초'] },
   // ---------- 지역 장수: 망자 (1장) ----------
   { id: 11, key: 'hedwig', name: '헤드윅', kind: 'heroSword', weapon: '검방패 (십자 장검)', origin: '안개섬 수도원', region: 'dead', look: 1,
     short: '수도원의 동료들을 다시 잠들게 하려는 퇴마 기사',
@@ -246,7 +246,7 @@ export const HERO_FX = {
   sorkhan: { riderDmg: [0.4, 0.6], slowFor: 1, reach: 2.8, stun: [1.5, 2.5], hookMul: 1.4 },
   nessa: { breakFor: [5, 8], volleyN: [3, 4], volleyMul: 1.0, slowFor: 1 },
   magda: { heldDmg: [0.4, 0.6], snareR: 1.6, snareFor: [2, 3], reach: 6.5 },
-  isabel: { bigDmg: [0.3, 0.45], parryFor: [2, 3], parryMul: 1.0 },
+  isabel: { bigDmg: [0.3, 0.45], parryFor: [3.5, 5], parryMul: 0.75 },
   thorfinn: { killPace: [0.08, 0.1], killMax: 5, reach: 4.5, hitMul: [2.0, 3.0], slamR: 1.4, slamMul: 0.6, slamStun: 0.5 },
   leopold: { chargeDmg: [0.25, 0.4], rushFor: 2, rush: 0.2, reach: 6, lineN: [3, 4], lineMul: 1.3 },
 } as const satisfies Record<HeroKey, Record<string, number | readonly [number, number]>>;
