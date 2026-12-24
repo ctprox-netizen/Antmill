@@ -186,3 +186,16 @@ test('the rare noble company is a single campaign-wide draw, not repeated in lat
   }
   assert.ok(found>70 && found<190, String(found));
 });
+
+
+test('every road to the general passes at least two villages', () => {
+  for (let seed = 1; seed <= 60; seed++) for (const ch of [1, 2, 3]) {
+    const rows = makeRoute(seed, ch).rows;
+    const walk = (r: number, i: number, v: number): void => {
+      const p = rows[r][i], n = v + (p.type === 'village' ? 1 : 0);
+      if (!p.next.length || r >= rows.length - 2) { assert.ok(n >= 2, `seed ${seed} chapter ${ch}: a road with ${n} village`); return; }
+      for (const j of p.next) walk(r + 1, j, n);
+    };
+    rows[0].forEach((_, i) => walk(0, i, 0));
+  }
+});

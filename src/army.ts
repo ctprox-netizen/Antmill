@@ -14,6 +14,7 @@ export interface Soldier { id: number; kind: UnitKind; xp: number; star?: boolea
 export interface Hero { equipment?: EquipmentId; id: number; name: string; kind: HeroKind; level?: number; xp?: number; perks: Perk[]; form?: Formation; squad?: number; look?: number; hurt?: boolean; history?: SoldierHistory } // squad: 부대 1..SQUADS, 0 대기 (none: 1부대), as a soldier; look: HERO_LOOKS index (none: 0)
 export interface FallenVeteran { id: number; kind: UnitKind; name: string; nickname?: string; history?: SoldierHistory; island: number }
 export interface Army {
+  seenEvents?: EventId[]; // road meetings the maps of earlier chapters held: a later map does not deal them again
   level?: number; // 난이도 단계: 0 쉬움, 1 기본 (none: 1); 승천 단계는 그 위로
   storyFlags?: { id: string; row: number; chapter: number; done?: true }[]; // 이벤트의 뒷이야기: what a road meeting set going, paid out some steps later
   ally?: Origin; // 우호 부족 — chosen at the end of 1장 and 2장: the next chapter's one fixed people (no other favour)
@@ -693,7 +694,7 @@ export const goldText = (army: Army) => army.developerMode ? '∞' : String(army
 /** Jump to the existing realm's actual encounter data at the requested chapter difficulty. */
 export function developerChapter(army: Army, chapter: number, realm: Realm) {
   if (!army.developerMode || ![1, 2, 3, 4].includes(chapter) || !realmsForChapter(chapter).includes(realm)) throw new Error('invalid developer chapter');
-  army.route = hardenRoute(makeRoute(army.seed, chapter, realm, chapter > 1 ? closestPeople(army, chapter) : undefined, routePeoples(army.route)), army.level);
+  army.route = hardenRoute(makeRoute(army.seed, chapter, realm, chapter > 1 ? closestPeople(army, chapter) : undefined, routePeoples(army.route), noteSeenEvents(army)), army.level);
   army.offer = undefined;
   fillMuster(army);
 }
@@ -705,10 +706,16 @@ export function closestPeople(army: Army, chapter: number): Origin {
   const pool = prior.length ? prior : tied;
   return pool[Math.floor(rng(army.seed*1777+chapter*37)()*pool.length)];
 }
+/** The road meetings of the map being left join those already seen this run (the merchant excepted: a shop may come again). */
+function noteSeenEvents(army: Army): EventId[] {
+  const seen = new Set(army.seenEvents ?? []);
+  for (const p of army.route.rows.flat()) if (p.event && p.event !== 'merchant') seen.add(p.event);
+  return (army.seenEvents = [...seen]);
+}
 /** After the last boss of a route, a new and harder chapter begins. */
 export function nextChapter(army: Army, chosen?: Origin) {
   const chapter = army.route.chapter + 1;
-  army.route = hardenRoute(makeRoute(army.seed, chapter, undefined, chosen ?? closestPeople(army, chapter), routePeoples(army.route)), army.level);
+  army.route = hardenRoute(makeRoute(army.seed, chapter, undefined, chosen ?? closestPeople(army, chapter), routePeoples(army.route), noteSeenEvents(army)), army.level);
   army.gold += CAMPAIGN.chapterGold; // a purse for the new road
   for (const s of [...army.soldiers, ...army.heroes]) {
     if (s.hurt) recoverUnit(s, army);

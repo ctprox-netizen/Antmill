@@ -100,13 +100,25 @@ export function hardenRoute(route: Route, level: number | undefined): Route {
   }
   return route;
 }
-export function makeRoute(seed: number, chapter: number, selectedRealm?: Realm, fixed?: Origin, carried?: Origin[]): Route {
+export function makeRoute(seed: number, chapter: number, selectedRealm?: Realm, fixed?: Origin, carried?: Origin[], seen: readonly EventId[] = []): Route {
   const peoples = chapter === 4 && carried?.length === 3
     ? fixed && PEOPLES.includes(fixed) ? [fixed, ...carried.filter(o => o !== fixed)].slice(0, 3) : [...carried]
     : drawPeoples(seed, chapter, fixed);
   if (chapter === 4) return extendChapter4({ chapter, peoples, rows: [[{ type: 'battle', origin: null, field: 'coast', stock: 0, lane: (ROUTE.lanes - 1)/2, next: [], coastAssault: true }]], row: -1, col: 0, trail: [], realm: 'west' });
   const rand = rng(seed * 7919 + chapter), realm = chapter === 1 ? 'dead' : selectedRealm && realmsForChapter(chapter).includes(selectedRealm) ? selectedRealm : drawRealm(seed, chapter);
   const EVENT_LIST = REALM_EVENTS[realm], ELITE_LIST = REALM_ELITES[realm];
+  // road meetings are drawn without putting back: none twice on one map, none that an earlier chapter's map already held,
+  // and only when every one is spent does the bag fill again (first with those this map has not had yet)
+  const usedHere = new Set<EventId>();
+  let bag: EventId[] = [];
+  const drawEvent = (): EventId => {
+    if (!bag.length) bag = EVENT_LIST.filter((e) => !seen.includes(e) && !usedHere.has(e));
+    if (!bag.length) bag = EVENT_LIST.filter((e) => !usedHere.has(e));
+    if (!bag.length) bag = [...EVENT_LIST];
+    const e = bag.splice(Math.floor(rand() * bag.length), 1)[0];
+    usedHere.add(e);
+    return e;
+  };
   const steps = ROUTE.rows - 1; // the last row is the general alone
   // Several walkers cross the grid; each step goes up, across or down a lane without crossing an earlier path.
   let at: Set<number>[] = [], links: Set<string>[] = []; // links: `${from}>${to}` between step c and c+1
@@ -194,7 +206,7 @@ export function makeRoute(seed: number, chapter: number, selectedRealm?: Realm, 
     p.type = type;
     if (type === 'village') { p.origin = peoples[Math.floor(rand() * peoples.length)]; stockVillage(p, r); }
     else if (type === 'camp') p.stock = 1;
-    else if (type === 'event') { p.stock = 1; p.event = r === ROUTE.shopRow && i === shopAt ? 'merchant' : EVENT_LIST[Math.floor(rand() * EVENT_LIST.length)]; }
+    else if (type === 'event') { p.stock = 1; p.event = r === ROUTE.shopRow && i === shopAt ? 'merchant' : drawEvent(); }
     // the very first battle is always the familiar coast; after that any field
     else p.field = r === 0 && (realm === 'dead' || realm === 'north') ? 'coast' : fieldFor(realm, rand());
     if (type === 'elite') p.elite = ELITE_LIST[Math.floor(rand() * ELITE_LIST.length)];
@@ -212,6 +224,32 @@ export function makeRoute(seed: number, chapter: number, selectedRealm?: Realm, 
   // 전투 유형: some ordinary fights are set out another way (its own draw, so the map above stays as it was)
   const modeRand = rng(seed * 6007 + chapter * 31);
   rows.forEach((row, r) => row.forEach((p) => { const roll = modeRand(), pick = MODE_LIST[Math.floor(modeRand() * MODE_LIST.length)]; if (p.type === 'battle' && r >= MODE.from && roll < MODE.share) p.mode = pick; }));
+  // Every road to the general passes at least two villages: where one passes fewer, a plain fight on it (not beside
+  // another village on that road) becomes one; the road with fewest villages is mended first, until none is short.
+  const swappable = (q: Place) => q.type === 'battle' || q.type === 'camp' || (q.type === 'event' && q.event !== 'merchant' && q.event !== 'nobleCompany');
+  for (let guard = 0; guard < 40; guard++) {
+    const roads: number[][][] = []; // each road: [row, col] per step
+    const walk = (r: number, i: number, path: number[][]) => {
+      const next = [...path, [r, i]];
+      if (r >= steps - 1 || !rows[r][i].next.length) { roads.push(next); return; }
+      for (const j of rows[r][i].next) walk(r + 1, j, next);
+    };
+    rows[0].forEach((_, i) => walk(0, i, []));
+    const villagesOn = (road: number[][]) => road.filter(([r, i]) => rows[r][i].type === 'village').length;
+    const short = roads.filter((road) => villagesOn(road) < 2).sort((a, b) => villagesOn(a) - villagesOn(b))[0];
+    if (!short) break;
+    const isV = (r: number, i: number | undefined) => i !== undefined && rows[r]?.[i]?.type === 'village';
+    // never beside a village on any road; a fight, camp or meeting first, an elite only when nothing else will do
+    const firm = (q: Place) => swappable(q) || q.type === 'elite';
+    const pick = (strict: boolean) => short.filter(([r, i], k) => r > 0 && r !== G && r !== ROUTE.campRow && (strict ? swappable(rows[r][i]) : firm(rows[r][i]))
+      && !isV(r - 1, short[k - 1]?.[1]) && !isV(r + 1, short[k + 1]?.[1])
+      && !rows[r - 1].some((q) => q.next.includes(i) && q.type === 'village') && !rows[r][i].next.some((j) => rows[r + 1]?.[j]?.type === 'village'));
+    const strictCan = pick(true), can = strictCan.length ? strictCan : pick(false);
+    if (!can.length) break;
+    const plain = can.filter(([r, i]) => rows[r][i].type === 'battle' && !rows[r][i].mode), from = plain.length ? plain : can; // a plain fight first
+    const [r, i] = from[Math.floor(rand() * from.length)], q = rows[r][i];
+    q.type = 'village'; q.origin = peoples[Math.floor(rand() * peoples.length)]; q.field = null; delete q.elite; delete q.mode; delete q.event; stockVillage(q, r);
+  }
   // Guarantee every selected culture appears somewhere on the chapter map.
   const villages = rows.flat().filter(p => p.type === 'village');
   const counts = new Map(peoples.map(o => [o, villages.filter(p => p.origin === o).length]));

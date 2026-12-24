@@ -323,12 +323,13 @@ function showGuide(step: GuideStep) {
     ...(pics.length ? [el('div', { className: 'run-perk-cards guide-cards' }, ...pics.map(([src, name, note]) => el('div', { className: 'run-perk-card' }, el('img', { className: 'run-perk-art', src, alt: '' }), el('strong', {}, name), el('small', {}, note))))] : []),
     el('p', { className: 'guide-step' }, `입문 해금 ${n} / ${GUIDE_STEPS.length}`, ...(next ? [' · 다음: ', el('b', {}, GUIDE_INFO[next].where), `에서 ${GUIDE_INFO[next].title}`] : [' · 모든 기능이 열렸다'])),
     el('div', { className: 'game-confirm-actions' }, ok)));
-  const close = () => { overlay.remove(); flushTips(); };
+  const shown = performance.now(), settled = () => performance.now() - shown > TIP_HOLD_MS; // a click meant for the screen beneath does not close it unread
+  const close = () => { if (!settled()) return; overlay.remove(); flushTips(); };
   ok.onclick = close;
-  overlay.addEventListener('click', (e) => { if (e.target === overlay) close(); });
   document.body.append(overlay);
   sfx.ui('item'); ok.focus();
 }
+const TIP_HOLD_MS = 600; // 첫 안내·해금 안내: 뜬 직후 이만큼은 버튼도 받지 않는다
 let tipTimer = 0;
 function flushTips() {
   clearTimeout(tipTimer);
@@ -347,10 +348,11 @@ function flushTips() {
       el('h2', {}, t.title),
       el('ul', { className: 'tip-lines' }, ...t.lines.map((x) => el('li', {}, x))),
       el('div', { className: 'game-confirm-actions' }, off, ok)));
-    const close = () => { overlay.remove(); flushTips(); };
+    // only its own buttons close it, and not in its first moment: a burst of clicks on the screen beneath must not wave it away unread
+    const shown = performance.now(), settled = () => performance.now() - shown > TIP_HOLD_MS;
+    const close = () => { if (!settled()) return; overlay.remove(); flushTips(); };
     ok.onclick = close;
-    off.onclick = () => { setTipsOff(localStorage, true); tipsInput.checked = false; tipQueue.length = 0; overlay.remove(); };
-    overlay.addEventListener('click', (e) => { if (e.target === overlay) close(); });
+    off.onclick = () => { if (!settled()) return; setTipsOff(localStorage, true); tipsInput.checked = false; tipQueue.length = 0; overlay.remove(); };
     document.body.append(overlay);
     sfx.ui('item');
     ok.focus();
@@ -995,7 +997,7 @@ function codexQueue() {
     for (const k of T.specials) for (const t of [1, 2, 3]) at(k, t);
     codexJobs.set(`r:${r}`, jobs);
   }
-  codexJobs.set('heroes', HERO_DEFS.map((d) => () => portrait(d.kind, 0, 3.0, heroLook(d.id), 256)));
+  codexJobs.set('heroes', HERO_DEFS.map((d) => () => portrait(d.kind, 0, heroZoom(d.kind), heroLook(d.id), 256)));
 }
 const idleCall = (f: () => void) => ('requestIdleCallback' in window ? requestIdleCallback(f, { timeout: 250 }) : setTimeout(f, 16));
 function warmCodex(first?: string) {
@@ -1275,7 +1277,7 @@ function renderCodex() {
     // a gallery of faces and names; a tap opens the hero's page (story, passive, skill)
     const group = (title: string, ds: HeroDef[]) => [el('h3', { className: 'hero-gallery-h' }, title), el('div', { className: 'hero-gallery' }, ...ds.map((d) =>
       el('button', { type: 'button', className: 'hero-card-c', title: `${d.name} · ${d.weapon}`, onclick: () => { sfx.ui('open'); heroPage(d); } },
-        el('img', { src: portrait(d.kind, 0, 3.0, heroLook(d.id), 256), alt: '' }), el('b', {}, d.name))))];
+        el('img', { src: portrait(d.kind, 0, heroZoom(d.kind), heroLook(d.id), 256), alt: '' }), el('b', {}, d.name))))];
     $('codex-body').replaceChildren(
       ...group('공용 장수', HERO_DEFS.filter((d) => !d.region)),
       ...(['dead', 'north', 'south', 'west', 'white', 'lion', 'wolf'] as const).flatMap((r) => group(`지역 장수 · ${REALMS[r].name}`, HERO_DEFS.filter((d) => d.region === r))));
@@ -2055,7 +2057,7 @@ function chooseStartHero(drawn: number): Promise<number> {
       el('div', { className: 'hero-gallery start-heroes' }, ...ids.map((id) => {
         const d = heroDef(id)!;
         return el('button', { type: 'button', className: 'hero-card-c', title: `${d.name} · ${d.weapon}`, onclick: () => done(id) },
-          el('img', { src: portrait(d.kind, 0, 3.0, heroLook(id), 256), alt: '' }), el('b', {}, d.name), el('small', {}, d.passive.name));
+          el('img', { src: portrait(d.kind, 0, heroZoom(d.kind), heroLook(id), 256), alt: '' }), el('b', {}, d.name), el('small', {}, d.passive.name));
       })));
     overlay.append(dialog); document.body.append(overlay);
   });
@@ -2746,7 +2748,8 @@ function villageShop(v: Place) {
     const item = EQUIPMENT[id], armed = gearArmedAt === v && gearArmed === id;
     const ic = el('span', { className: 'equipment-icon', ariaHidden: 'true' });
     ic.style.backgroundImage = `${equipArt(id)}, radial-gradient(circle at 50% 40%, #5d4a32, #1d140b)`;
-    list.append(tipped(el('button', { type: 'button', className: `stall-item tier-${item.tier}` + (armed ? ' armed' : ''),
+    const poor = !army.developerMode && army.gold < item.price; // 금이 모자라면 흐리게, 값은 붉게: 눌러도 살 수 없다
+    list.append(tipped(el('button', { type: 'button', className: `stall-item tier-${item.tier}` + (armed ? ' armed' : '') + (poor ? ' poor' : ''),
       onclick: () => {
         if (!armed) { sfx.ui('item'); gearArmed = id; gearArmedAt = v; showVillage(v); return; }
         gearArmed = null;
@@ -2774,7 +2777,9 @@ function villageShop(v: Place) {
       ic, el('b', {}, item.name), el('small', {}, n > 1 ? `${n}개 · ` : '', el('em', {}, `+${sellPrice(id)}`))), () => gearTipBody(id)));
   }
   const tab = (k: 'buy' | 'sell', label: string) => el('button', { type: 'button', className: 'stall-tab' + (stallTab === k ? ' on' : ''), onclick: () => { if (stallTab === k) return; stallTab = k; sellArmed = null; gearArmed = null; sfx.ui('tab'); showVillage(v); } }, label);
-  return el('aside', { className: 'stall' }, el('h3', {}, '장비 상점'), el('div', { className: 'stall-tabs' }, tab('buy', '구매'), tab('sell', `판매${spare.length ? ` ${spare.length}` : ''}`)), selling ? sell : list);
+  return el('aside', { className: 'stall' }, el('h3', {}, '장비 상점'), el('div', { className: 'stall-tabs' }, tab('buy', '구매'), tab('sell', `판매${spare.length ? ` ${spare.length}` : ''}`)),
+    // both lists stand in one cell, the other one hidden, so the stall keeps its height when the tab changes and the inn below does not jump
+    el('div', { className: 'stall-body' }, ...[list, sell].map((x, i) => { x.classList.toggle('off', (i === 1) !== selling); return x; })));
 }
 let stallTab: 'buy' | 'sell' = 'buy';
 let sellArmed: EquipmentId | null = null, sellArmedAt: Place | null = null;
@@ -4468,6 +4473,8 @@ let testing = false;
 const testHasGrade = (k: UnitKind) => FOE_KINDS.includes(k) && !treeKind(k);
 const testTotal = (list: TestRow[]) => list.reduce((sum, r) => sum + r[2], 0);
 const saveTest = () => localStorage.setItem(TEST_KEY, JSON.stringify(testSetup));
+/** A hero's picture on its card: a rider and his horse stand back a little so lance and banner stay in the frame. */
+const heroZoom = (k: UnitKind) => UNITS[k].mounted ? 2.3 : 3.0;
 const testPicture = (k: UnitKind, grade = 1, hero?: number) => el('img', { src: hero ? portrait(k, 0, 2.4, heroLook(hero)) : portrait(k, testHasGrade(k) ? grade : 0), alt: '', draggable: false });
 const TEST_HEROES = '장수'; // the picker's tab of today's named heroes (HERO_DEFS), not the five old base kinds
 const testRowName = (r: TestRow) => (r[3] ? heroDef(r[3])?.name ?? UNITS[r[0]].name : UNITS[r[0]].name);

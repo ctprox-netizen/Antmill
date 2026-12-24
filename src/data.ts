@@ -542,7 +542,7 @@ export const FOES = {
   // each island leans its own way: one kind leads (+lead to its share), the others are scaled by a random factor in sway
   lead: 0.3,
   sway: [0.4, 1.4] as [number, number],
-  raiseEvery: 6, // a shaman calls one of the fallen dead back up this often
+  raiseEvery: 10, // a shaman calls one of the fallen dead back up this often
   raiseRadius: 5,
   raiseHp: 0.6, // of its health
   raiseHush: 3, // seconds a struck shaman cannot raise (shoot it to keep the dead down); its raised fall with it
