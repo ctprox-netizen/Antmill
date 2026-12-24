@@ -1842,7 +1842,7 @@ export class Figure {
   private posePavise(dt: number, size: number) {
     const p = this.pavise!, { body, armR, armL } = this;
     const want = this.planted ? 1 : 0;
-    this.paviseK = want > this.paviseK ? Math.min(1, this.paviseK + dt / 0.5) : Math.max(0, this.paviseK - dt / 0.6);
+    this.paviseK = want ? Math.min(1, this.paviseK + dt / 0.5) : Math.max(0, this.paviseK - dt / 0.6); // settles at 1 or 0, never flickering between
     const k = this.paviseK, e = ease(k);
     body.updateMatrix();
     const back = Figure.PAVISE_BACK.clone().applyMatrix4(body.matrix);

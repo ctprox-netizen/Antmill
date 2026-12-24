@@ -2736,8 +2736,8 @@ const CRESTS = ['coast', 'mountain', 'forest', 'wetland','nomad', 'noble', 'grey
 const crestReady = new Set<string>(); // the marks whose pictures have loaded: only those are drawn (no broken picture while one is missing)
 const CREST_FILE: Partial<Record<(typeof CRESTS)[number], string>> = { south: 'south-sun', west: 'west-sword', crescent: 'south-sand', citadel: 'west-iron', alpine: 'alpine-pavise' }; // renamed so no old cached picture shows
 /** 도감: the faction's crest, big and faint behind its tree (cleared on the other tabs). */
-function codexWatermark(o: string | null) {
-  const body = $('codex-body');
+function codexWatermark(o: string | null, id = 'codex-body') {
+  const body = $(id);
   const ok = !!o && (CRESTS as readonly string[]).includes(o);
   body.classList.toggle('crested', ok);
   body.style.setProperty('--crest', ok ? `url("${crestSrc(o as (typeof CRESTS)[number])}")` : 'none');
@@ -3457,6 +3457,7 @@ $('tree-close').onclick = () => { const back = treeBack; treeBack = null; if (ba
 function renderTree() {
   $('tree-tabs').replaceChildren(...originTabs(renderTree));
   $('tree-body').replaceChildren(treeOf(treeOrigin));
+  codexWatermark(treeOrigin, 'tree-body');
   fitCodexTree(); requestAnimationFrame(fitCodexTree); // at once (no frame drawn at the wrong size), and again once shown
 }
 const originTabs = (redo: () => void) => codexOriginOrder().map((o) =>

@@ -9334,7 +9334,7 @@ body.show-info-on #village .hire-board .hire-cell:not(.empty):not(.sold) .hire-t
 [data-ui="wood"] #village .stall:not(.inn) .stall-item small { line-height: 1.1; margin-top: 1px; }
 
 /* 도감: the faction crest as a big faint watermark behind the tree */
-#codex-body.crested { position: relative; }
-#codex-body.crested::before { content: ''; position: absolute; inset: 0; z-index: 0; pointer-events: none;
+#codex-body.crested, #tree-body.crested { position: relative; }
+#codex-body.crested::before, #tree-body.crested::before { content: ''; position: absolute; inset: 0; z-index: 0; pointer-events: none;
   background: var(--crest) center / min(78%, 78vh) no-repeat; opacity: .13; filter: sepia(.35) saturate(.7); }
-#codex-body.crested > * { position: relative; z-index: 1; }
+#codex-body.crested > *, #tree-body.crested > * { position: relative; z-index: 1; }

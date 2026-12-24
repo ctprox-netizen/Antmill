@@ -4825,7 +4825,7 @@ export function hurt(b: Battle, o: Unit, dmg: number, by: Unit, ranged: boolean,
     if (ot.mounted && by.docFx.vsMounted) dmg *= 1 + by.docFx.vsMounted;
     if (by.docFx.slowedDmg && (o.slowUntil ?? 0) > b.t) dmg *= 1 + by.docFx.slowedDmg;
   }
-  if (ranged && o.planted) dmg *= 1 - PAVISE.arrowCut; // 파비스: behind the planted board
+  if (ranged && o.planted) dmg *= 1 - (UNITS[o.kind].pavise ?? 0); // 파비스: behind the planted board (no shield at all till then)
   if (ranged) { // 파비스 근위대: a friend in the lee of its planted board, the shooter on the far side
     const lee = b.units.find((g) => g !== o && g.planted && g.side === o.side && alive(g) && UNITS[g.kind].cover && d2(g, o) <= 1.8 && d2(by, g) < d2(by, o));
     if (lee) dmg *= 1 - (UNITS[lee.kind].cover ?? 0);

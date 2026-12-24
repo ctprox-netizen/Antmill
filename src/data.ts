@@ -51,7 +51,7 @@ export interface UnitStats {
   bigWall?: boolean; // 거목 방벽: planted after standing still a while
   charge?: boolean;
   mounted?: boolean; // on horseback: fast, slowed on slopes; a mounted charge needs a run-up on flat ground
-  pavise?: boolean; // 은고개: plants a great shield after standing a moment, takes it up again before walking
+  pavise?: number; // 은고개: plants a great shield after standing a moment (arrows cut by this share, only while it stands), takes it up again before walking
   cover?: number; // 파비스 근위대: arrows at a friend just behind its planted pavise, cut by this share
   shield?: number; // damage taken from arrows and thrown weapons, multiplier
   guard?: number; // 방패 막기: damage taken from melee blows, multiplier (the fjord lord's shield men)
@@ -276,9 +276,9 @@ export const UNITS: Record<UnitKind, UnitStats> = {
   whiteBanner: { name: '용병대 기수', hp: 65, dmg: 5, cooldown: 1.6, range: MELEE, speed: 1.8, herald: true, def: 2, note: '백십자 군기. 주변 용병의 공격 속도 증가' },
   whiteGreatsword: { name: '연맹 대검병', hp: 112, dmg: 21, cooldown: 1.95, range: MELEE + 0.35, speed: 1.82, cleave: 2, shieldBreak: 1.35, def: 4, note: '양손 대검. 장창 전열을 엄호하는 특수병' },
   whiteCaptain: { name: '용병 총대장', hp: 690, dmg: 21, cooldown: 1.85, range: MELEE + 0.45, speed: 1.55, def: 6, cleave: 1, note: '장 보스. 장창 방진·갈고리·대검 근위, 육상 증원' },
-  alpineRetainer: { name: '은고개 파비스 종사', tier: 2, origin: 'alpine', ranged: true, pavise: true, shield: 0.5, pierce: 0.4, hp: 135, dmg: 19, cooldown: 2.7, range: 8, speed: 1.8, def: 4, acc: 88, note: '1초 서 있으면 파비스를 앞에 세움(화살 피해 −40%, 방어 +3). 쇠뇌를 파비스에 걸고 쏨' },
-  alpineHalberd: { name: '은고개 파비스 석궁병', tier: 3, origin: 'alpine', ranged: true, pavise: true, shield: 0.4, pierce: 0.5, hp: 175, dmg: 25, cooldown: 2.8, range: 8.5, speed: 1.75, def: 5, acc: 90, note: '파비스를 세우고 버티는 쇠뇌병. 관통 50%' },
-  alpineGuard: { name: '은고개 파비스 근위대', tier: 4, origin: 'alpine', ranged: true, pavise: true, cover: 0.3, shield: 0.3, pierce: 0.6, hp: 215, dmg: 31, cooldown: 2.9, range: 9, speed: 1.7, def: 6, acc: 93, note: '세운 파비스 바로 뒤 아군이 받는 화살 피해 −30%. 관통 60%' },
+  alpineRetainer: { name: '은고개 파비스 종사', tier: 2, origin: 'alpine', ranged: true, pavise: 0.5, pierce: 0.4, hp: 135, dmg: 19, cooldown: 2.7, range: 8, speed: 1.8, def: 4, acc: 88, note: '1초 서 있으면 파비스를 앞에 세움(화살 피해 −50%, 방어 +3). 쇠뇌를 파비스에 걸고 쏨' },
+  alpineHalberd: { name: '은고개 파비스 석궁병', tier: 3, origin: 'alpine', ranged: true, pavise: 0.6, pierce: 0.5, hp: 175, dmg: 25, cooldown: 2.8, range: 8.5, speed: 1.75, def: 5, acc: 90, note: '파비스를 세운 동안 화살 피해 −60%. 관통 50%' },
+  alpineGuard: { name: '은고개 파비스 근위대', tier: 4, origin: 'alpine', ranged: true, pavise: 0.7, cover: 0.3, pierce: 0.6, hp: 215, dmg: 31, cooldown: 2.9, range: 9, speed: 1.7, def: 6, acc: 93, note: '파비스를 세운 동안 화살 피해 −70%, 바로 뒤 아군 −30%. 관통 60%' },
   // 황금사자 왕가 (3장): a feudal kingdom of armoured knights. Sword-and-shield men hold the line, longbows loose together, and the knights ride in en masse.
   lionPeasant: { name: '징발 농민', tier: 0, flees: true, hp: 36, dmg: 5, cooldown: 1.45, range: MELEE + 0.3, speed: 1.85, note: '쇠스랑과 낫을 든 농민. 가장 약한 왕가군' },
   lionMilitia: { name: '왕령 민병', tier: 1, flees: true, antiCharge: true, shield: 0.7, hp: 52, dmg: 8, cooldown: 1.35, range: MELEE + 0.3, speed: 1.85, def: 1, note: '창과 방패. 검방·기병·궁병 세 갈래로 나뉨' },
@@ -398,7 +398,7 @@ export const MASTERY = {
 };
 
 /** 파비스 세우기 (은고개): how long it stands before planting, how long the board takes to plant and to sling back, what it stops. */
-export const PAVISE = { after: 1, plant: 0.5, stow: 0.6, arrowCut: 0.4, def: 3 };
+export const PAVISE = { after: 1, plant: 0.5, stow: 0.6, def: 3 };
 export const BATTLE = {
   tempo: 0.8, // battles play at this share of real time: a calmer pace to read and order
   marchHalt: 0.6, // a bow on the march stops this long to loose a shot, then walks on
