@@ -33,6 +33,8 @@ interface Spec { billhook?: boolean; crownMark?: boolean; horseMelee?: 'sword' |
   throwKind?: 'javelin' | 'stone' | 'axe';
   backSword?: boolean; // 흑철 성채 가문: a two-handed sword across the back
   look?: HeroLook; // 장수: its own head, weapon and trappings
+  helmMetal?: string; // the helmet's own metal (a people's iron); a gold one is kept for heroes and the four lords alone, others wear steel with gold trim
+  helmGold?: true;
 }
 
 // coast: blue, steel helmets, spears and crossbows / mountain: red-brown, beards, axes / forest: green-purple, hoods, bows and knives
@@ -101,17 +103,17 @@ const SPECS: Record<UnitKind, Spec> = {
   ironOathguard: { body: '#363940', trim: '#c09a4c', helm: 'great', weapon: 'crossbow', cape: '#571316', gold: true, size: 0.93, metal: '#22242a', tabard: '#741719', plate: true, plume: '#8e2424', backSword: true },
   ironHouseGuard: { body: '#292b31', trim: '#d0ad60', helm: 'crest', weapon: 'crossbow', cape: '#4a1014', gold: true, size: 1.0, metal: '#1e2025', tabard: '#681316', plate: true, plume: '#b72b2b', backSword: true },
   highlander: { body: '#9a5b3c', trim: '#6b3c27', helm: 'fur', weapon: 'axe', size: 0.72 },
-  axeman: { body: '#a8483a', trim: '#6e2a22', helm: 'horned', weapon: 'axe', cape: '#c4382b', size: 0.76 },
-  warlord: { body: '#6e2a2e', trim: '#3f1418', helm: 'horned', weapon: 'bigaxe', cape: '#5c0d14', gold: true, size: 0.88 },
+  axeman: { body: '#a8483a', trim: '#6e2a22', helm: 'horned', weapon: 'axe', cape: '#c4382b', size: 0.76, helmMetal: '#7d7670' },
+  warlord: { body: '#6e2a2e', trim: '#3f1418', helm: 'horned', weapon: 'bigaxe', cape: '#5c0d14', gold: true, size: 0.88, helmMetal: '#7d7670' },
   berserker: { body: '#c0603a', trim: '#7a3420', helm: 'bare', weapon: 'axes', cape: '#ff6a1f', gold: true, size: 0.94 },
   axethrower: { body: '#b0703a', trim: '#6e4020', helm: 'fur', weapon: 'axes', cape: '#e0a040', gold: true, size: 0.84 },
-  shieldbearer: { body: '#8a6a48', trim: '#5c4330', helm: 'horned', weapon: 'axe', shield: 'round', cape: '#8a5a2b', size: 0.78 },
-  ironclad: { body: '#6a6d74', trim: '#3c3e44', helm: 'great', weapon: 'axe', shield: 'round', cape: '#7a7d84', gold: true, size: 0.86 },
-  ironwall: { body: '#4a4c52', trim: '#2a2c30', helm: 'horned', weapon: 'axe', shield: 'tower', cape: '#2a2c30', gold: true, size: 0.95 },
-  hammerer: { body: '#75402f', trim: '#48251d', helm: 'horned', weapon: 'bigaxe', cape: '#9b5738', gold: true, size: 0.88 },
-  armorBreaker: { body: '#55565c', trim: '#292a30', helm: 'great', weapon: 'bigaxe', cape: '#8b3429', gold: true, size: 0.96 },
+  shieldbearer: { body: '#8a6a48', trim: '#5c4330', helm: 'horned', weapon: 'axe', shield: 'round', cape: '#8a5a2b', size: 0.78, helmMetal: '#7d7670' },
+  ironclad: { body: '#6a6d74', trim: '#3c3e44', helm: 'great', weapon: 'axe', shield: 'round', cape: '#7a7d84', gold: true, size: 0.86, helmMetal: '#7d7670' },
+  ironwall: { body: '#4a4c52', trim: '#2a2c30', helm: 'horned', weapon: 'axe', shield: 'tower', cape: '#2a2c30', gold: true, size: 0.95, helmMetal: '#7d7670' },
+  hammerer: { body: '#75402f', trim: '#48251d', helm: 'horned', weapon: 'bigaxe', cape: '#9b5738', gold: true, size: 0.88, helmMetal: '#7d7670' },
+  armorBreaker: { body: '#55565c', trim: '#292a30', helm: 'great', weapon: 'bigaxe', cape: '#8b3429', gold: true, size: 0.96, helmMetal: '#7d7670' },
   slinger: { body: '#9a7448', trim: '#62472d', helm: 'fur', weapon: 'javelins', cape: '#b58a54', size: 0.74 },
-  stoneSlinger: { body: '#7a5b3b', trim: '#493521', helm: 'horned', weapon: 'javelins', cape: '#c28c4e', gold: true, size: 0.82 },
+  stoneSlinger: { body: '#7a5b3b', trim: '#493521', helm: 'horned', weapon: 'javelins', cape: '#c28c4e', gold: true, size: 0.82, helmMetal: '#7d7670' },
   woodsman: { body: '#5d8a4a', trim: '#3c5c30', helm: 'cap', weapon: 'dagger', size: 0.68 },
   hunter: { body: '#4f7f3c', trim: '#2f4f25', helm: 'hood', weapon: 'bow', cape: '#3f9a3a', size: 0.72 },
   longbow: { body: '#2f5a2c', trim: '#1c3a1a', helm: 'hood', weapon: 'longbow', cape: '#1f4f22', gold: true, size: 0.8 },
@@ -124,13 +126,13 @@ const SPECS: Record<UnitKind, Spec> = {
   greatsword: { body: '#456d36', trim: '#263f20', helm: 'hood', weapon: 'greatsword', cape: '#729d45', gold: true, size: 0.9 },
   forestGuardian: { body: '#294f2b', trim: '#172e19', helm: 'crest', weapon: 'greatsword', cape: '#8cae4e', gold: true, size: 0.98 },
   // heroes: all in a red cloak and gold, each with the helmet and weapon of its kind
-  heroSword: { body: '#b8bec8', trim: '#d8342c', helm: 'crest', weapon: 'sword', shield: 'tower', cape: '#d8342c', gold: true, size: 0.92 },
-  heroSpear: { body: '#a8b0bc', trim: '#d8342c', helm: 'great', weapon: 'pike', cape: '#d8342c', gold: true, size: 0.92 },
-  heroGreat: { body: '#b8bec8', trim: '#d8342c', helm: 'crown', weapon: 'greatsword', cape: '#d8342c', gold: true, size: 0.94 },
+  heroSword: { body: '#b8bec8', trim: '#d8342c', helm: 'crest', weapon: 'sword', shield: 'tower', cape: '#d8342c', gold: true, size: 0.92, helmGold: true },
+  heroSpear: { body: '#a8b0bc', trim: '#d8342c', helm: 'great', weapon: 'pike', cape: '#d8342c', gold: true, size: 0.92, helmGold: true },
+  heroGreat: { body: '#b8bec8', trim: '#d8342c', helm: 'crown', weapon: 'greatsword', cape: '#d8342c', gold: true, size: 0.94, helmGold: true },
   heroBow: { body: '#8a9a6a', trim: '#d8342c', helm: 'hood', weapon: 'longbow', cape: '#d8342c', gold: true, size: 0.9 },
   heroThrow: { body: '#a8784a', trim: '#d8342c', helm: 'bare', weapon: 'javelins', throwKind: 'javelin', hipBlade: true, cape: '#d8342c', gold: true, size: 0.9 },
   heroSling: { body: '#6a5a3e', trim: '#d8342c', helm: 'hood', weapon: 'javelins', throwKind: 'stone', cape: '#d8342c', gold: true, size: 0.85 },
-  heroXbow: { body: '#9aa0a8', trim: '#d8342c', helm: 'kettle', weapon: 'crossbow', shield: 'kite', cape: '#d8342c', gold: true, size: 0.9 },
+  heroXbow: { body: '#9aa0a8', trim: '#d8342c', helm: 'kettle', weapon: 'crossbow', shield: 'kite', cape: '#d8342c', gold: true, size: 0.9, helmGold: true },
   boneHusk: { body: '#a39d90', trim: '#6a655a', helm: 'skull', weapon: 'dagger', size: 0.64 },
   thrall: { body: '#6a5a48', trim: '#4a3a2a', helm: 'bare', weapon: 'dagger', size: 0.68 },
   sandSlave: { body: '#d8c49a', trim: '#8a6a42', helm: 'turban', weapon: 'dagger', size: 0.66 },
@@ -163,7 +165,7 @@ const SPECS: Record<UnitKind, Spec> = {
   stormJavelin: { body: '#3e4a56', trim: '#9e2a26', helm: 'horned', weapon: 'javelins', shield: 'round', cape: '#3a6a8a', gold: true, size: 0.88 },
   huscarl: { body: '#33363c', trim: '#b8322a', helm: 'great', weapon: 'bigaxe', shield: 'round', cape: '#8a1c1a', size: 0.88 },
   hornblower: { body: '#5c4a3a', trim: '#c8a040', helm: 'fur', weapon: 'staff', cape: '#7a2a26', size: 0.72 },
-  jarl: { body: '#2c2e34', trim: '#c8a040', helm: 'crest', weapon: 'bigaxe', shield: 'round', cape: '#a01e1a', gold: true, size: 1.08 },
+  jarl: { body: '#2c2e34', trim: '#c8a040', helm: 'crest', weapon: 'bigaxe', shield: 'round', cape: '#a01e1a', gold: true, size: 1.08, helmGold: true },
   // 붉은 모래 연맹: sand and ochre cloth, dark red-brown leather, wrapped heads, curved blades, small round shields, light horses
   sandLevy: { body: '#c9a46a', trim: '#7a3a22', helm: 'turban', weapon: 'spear', shield: 'buckler', size: 0.72, sash: '#8a2e1e' },
   scimitar: { body: '#c79a5c', trim: '#6e2e1c', helm: 'turban', weapon: 'scimitar', size: 0.74, sash: '#a33a22' },
@@ -222,21 +224,21 @@ const SPECS: Record<UnitKind, Spec> = {
   lionBanner: { body:'#a8322b',trim:'#a8322b',helm:'great',weapon:'banner',cape:'#a8322b',size:.81,lion:true,gold:true },
   lionHoundmaster: { body:'#6a5236',trim:'#3e2e1e',helm:'hood',weapon:'spear',cape:'#4a3a26',size:.78,lion:true },
   lionHound: { body:'#8a6a44',trim:'#a8322b',helm:'bare',weapon:'dagger',size:.62,horse:'#8a6a44',hound:true },
-  lionCommander: { body:'#c0c4ca',trim:'#a8322b',helm:'crown',weapon:'sword',shield:'kite',cape:'#d4a63a',size:1.05,horse:'#f0ead8',barding:true,lion:true,plate:true,gold:true,plume:'#e8c14a',standard:true },
+  lionCommander: { body:'#c0c4ca',trim:'#a8322b',helm:'crown',weapon:'sword',shield:'kite',cape:'#d4a63a',size:1.05,horse:'#f0ead8',barding:true,lion:true,plate:true,gold:true,plume:'#e8c14a',standard:true, helmGold: true },
   wolfHerder: { body:'#8a7656',trim:'#5a4a34',helm:'fur',weapon:'staff',size:.68 },
   wolfWarrior: { body:'#3c5a80',trim:'#6a5236',helm:'fur',weapon:'dagger',size:.73,wolf:true },
   wolfHorseBow: { horseMelee: 'scimitar', body:'#3c5a80',trim:'#6a5236',helm:'fur',weapon:'bow',size:.74,horse:'#8a6a44',light:true,wolf:true },
   wolfVetHorseBow: { horseMelee: 'scimitar', body:'#34507a',trim:'#6a5236',helm:'fur',weapon:'bow',cape:'#2a4060',size:.78,horse:'#5a4030',light:true,wolf:true },
-  wolfGuardHorseBow: { horseMelee: 'scimitar', body:'#2f4c78',trim:'#c9ced6',helm:'kettle',weapon:'bow',cape:'#24385a',size:.82,horse:'#d8d0c0',light:true,wolf:true,gold:true,plume:'#c9ced6' },
+  wolfGuardHorseBow: { horseMelee: 'scimitar', body:'#2f4c78',trim:'#c9ced6',helm:'kettle',weapon:'bow',cape:'#24385a',size:.82,horse:'#d8d0c0',light:true,wolf:true,gold:true,plume:'#c9ced6', helmMetal: '#8e9ab0' },
   wolfLightHorse: { body:'#3c5a80',trim:'#6a5236',helm:'fur',weapon:'spear',size:.74,horse:'#9a7a50',light:true,wolf:true },
   wolfLancer: { body:'#34507a',trim:'#8d939b',helm:'kettle',weapon:'pike',shield:'round',size:.8,horse:'#6a4a30',wolf:true,plume:'#2f5a8a' },
-  wolfEliteLancer: { body:'#8d939b',trim:'#2f4c78',helm:'kettle',weapon:'pike',shield:'round',cape:'#2a4060',size:.84,horse:'#3a2a20',wolf:true,plate:true,gold:true,plume:'#c9ced6' },
+  wolfEliteLancer: { body:'#8d939b',trim:'#2f4c78',helm:'kettle',weapon:'pike',shield:'round',cape:'#2a4060',size:.84,horse:'#3a2a20',wolf:true,plate:true,gold:true,plume:'#c9ced6', helmMetal: '#8e9ab0' },
   wolfSaber: { body:'#3c5a80',trim:'#6a5236',helm:'fur',weapon:'scimitar',shield:'buckler',size:.76,wolf:true },
   wolfHorseSword: { body:'#34507a',trim:'#8d939b',helm:'kettle',weapon:'scimitar',shield:'round',cape:'#2a4060',size:.8,horse:'#7a5a3a',light:true,wolf:true },
-  wolfCataphract: { body:'#9aa0a8',trim:'#2f4c78',helm:'great',weapon:'pike',shield:'round',cape:'#24385a',size:.86,horse:'#5a5a5e',barding:true,wolf:true,plate:true,gold:true,plume:'#2f5a8a' },
-  wolfBanner: { body:'#2f4c78',trim:'#c9ced6',helm:'kettle',weapon:'banner',cape:'#2a4060',size:.8,horse:'#e6dfd2',light:true,wolf:true,gold:true },
+  wolfCataphract: { body:'#9aa0a8',trim:'#2f4c78',helm:'great',weapon:'pike',shield:'round',cape:'#24385a',size:.86,horse:'#5a5a5e',barding:true,wolf:true,plate:true,gold:true,plume:'#2f5a8a', helmMetal: '#8e9ab0' },
+  wolfBanner: { body:'#2f4c78',trim:'#c9ced6',helm:'kettle',weapon:'banner',cape:'#2a4060',size:.8,horse:'#e6dfd2',light:true,wolf:true,gold:true, helmMetal: '#8e9ab0' },
   wolfLasso: { body:'#4a6a8a',trim:'#6a5236',helm:'fur',weapon:'dagger',size:.76,horse:'#a08060',light:true,wolf:true,lasso:true },
-  wolfKhan: { body:'#2a4470',trim:'#8a6a44',helm:'spire',weapon:'scimitar',cape:'#1e3456',size:1.05,horse:'#2a2420',light:true,wolf:true,pelt:true,backBow:true,gold:true,plume:'#2f5a8a' },
+  wolfKhan: { body:'#2a4470',trim:'#8a6a44',helm:'spire',weapon:'scimitar',cape:'#1e3456',size:1.05,horse:'#2a2420',light:true,wolf:true,pelt:true,backBow:true,gold:true,plume:'#2f5a8a', helmGold: true },
   hawkRider: { horseMelee: 'axe', body:'#d8cfb8',trim:'#7a5a3a',helm:'fur',weapon:'bow',size:.8,horse:'#c8b89a',light:true,hawk:true },
   hawkArcher: { horseMelee: 'axe', body:'#e4dcc8',trim:'#6a4a30',helm:'kettle',weapon:'bow',cape:'#8a6a44',size:.86,horse:'#9a7a50',light:true,hawk:true,plume:'#f2efe6' },
   hawkGuard: { horseMelee: 'axe', body:'#eee8d8',trim:'#5a3e28',helm:'kettle',weapon:'bow',cape:'#7a5a3a',size:.92,horse:'#f0ead8',light:true,hawk:true,plate:true,gold:true,plume:'#f2efe6' },
@@ -518,7 +520,7 @@ function build(s: Spec) {
   }
   const swapXbow = s.backSword || s.weapon === 'swordbow' || s.throwKind || s.horseMelee ? new THREE.Group() : null, swapSword = swapXbow ? new THREE.Group() : null;
   const crossbowPart = s.weapon === 'crossbow' && !swapXbow ? new THREE.Group() : null;
-  const metal = s.metal ?? (s.gold ? GOLD : STEEL), blade = s.metal ? '#8a8e96' : STEEL;
+  const metal = s.metal ?? (s.gold ? GOLD : STEEL), helm = s.helmGold ? GOLD : s.helmMetal ?? s.metal ?? STEEL, trimGold = s.gold && !s.helmGold && !s.metal, blade = s.metal ? '#8a8e96' : STEEL;
   shape(body, new THREE.CapsuleGeometry(0.28, 0.42, 3, 8), s.body, 0, 0.5);
   shape(body, new THREE.CylinderGeometry(0.29, 0.3, 0.07, 8), s.gold ? GOLD : s.trim, 0, 0.42);
   shape(body, new THREE.CylinderGeometry(0.29, 0.33, 0.22, 8), s.trim, 0, 0.27);
@@ -608,17 +610,17 @@ function build(s: Spec) {
 
     case 'kettle':
       shape(head, new THREE.SphereGeometry(0.2, 8, 6), SKIN, 0, -0.08);
-      shape(head, new THREE.SphereGeometry(0.22, 8, 6, 0, Math.PI * 2, 0, Math.PI / 2), metal);
-      shape(head, new THREE.CylinderGeometry(0.3, 0.3, 0.04, 10), metal);
+      shape(head, new THREE.SphereGeometry(0.22, 8, 6, 0, Math.PI * 2, 0, Math.PI / 2), helm);
+      shape(head, new THREE.CylinderGeometry(0.3, 0.3, 0.04, 10), trimGold ? GOLD : helm); // a gilt brim on a steel hat
       if (s.slashed && s.plume) { feather(s.plume, 0.12, 0.22, -0.04, -0.5, -0.4); feather(s.slashed, 0.06, 0.24, -0.08, -0.6, -0.2); } // 은고개: a spray of feathers at the side
       break;
     case 'great':
-      visor(metal);
-      shape(head, new THREE.ConeGeometry(0.21, 0.12, 8), metal, 0, 0.24);
+      visor(helm);
+      shape(head, new THREE.ConeGeometry(0.21, 0.12, 8), trimGold ? GOLD : helm, 0, 0.24); // a gilt crown to a steel helm
       break;
     case 'crest': // great helm with a low ridge front to back, no feathers
-      visor(metal);
-      shape(head, new THREE.ConeGeometry(0.21, 0.12, 8), metal, 0, 0.24);
+      visor(helm);
+      shape(head, new THREE.ConeGeometry(0.21, 0.12, 8), trimGold ? GOLD : helm, 0, 0.24);
       shape(head, new THREE.BoxGeometry(0.05, 0.12, 0.4), s.plume ?? '#c0302a', 0, 0.28);
       break;
     case 'crown':
@@ -629,7 +631,8 @@ function build(s: Spec) {
       shape(head, new THREE.SphereGeometry(0.21, 8, 6), SKIN);
       beard();
       if (s.helm === 'bare') { shape(head, new THREE.SphereGeometry(0.22, 8, 5, 0, Math.PI * 2, 0, Math.PI / 3), '#d0582a', 0, 0.02); break; }
-      shape(head, new THREE.SphereGeometry(0.23, 8, 5, 0, Math.PI * 2, 0, Math.PI / 2.2), s.helm === 'fur' ? '#6b4a2c' : metal, 0, 0.03);
+      shape(head, new THREE.SphereGeometry(0.23, 8, 5, 0, Math.PI * 2, 0, Math.PI / 2.2), s.helm === 'fur' ? '#6b4a2c' : helm, 0, 0.03);
+      if (trimGold && s.helm === 'horned') shape(head, new THREE.TorusGeometry(0.225, 0.03, 4, 12).rotateX(Math.PI / 2), GOLD, 0, 0.04); // a gold band
       if (s.helm === 'horned') for (const x of [-1, 1]) {
         const h = shape(head, new THREE.ConeGeometry(0.06, 0.26, 6), '#f1e6c8', x * 0.24, 0.14);
         h.rotation.z = -x * 0.8;
@@ -658,18 +661,18 @@ function build(s: Spec) {
       break;
     }
     case 'sallet': { // 서방: a blackened sallet, its tail swept back over the neck, a slit to see by
-      shape(head, new THREE.SphereGeometry(0.23, 8, 6, 0, Math.PI * 2, 0, Math.PI / 1.7), metal, 0, -0.02);
-      const tail = shape(head, new THREE.ConeGeometry(0.2, 0.3, 8, 1, true, Math.PI * 0.6, Math.PI * 0.8), metal, 0, -0.05, -0.1, true);
+      shape(head, new THREE.SphereGeometry(0.23, 8, 6, 0, Math.PI * 2, 0, Math.PI / 1.7), helm, 0, -0.02);
+      const tail = shape(head, new THREE.ConeGeometry(0.2, 0.3, 8, 1, true, Math.PI * 0.6, Math.PI * 0.8), helm, 0, -0.05, -0.1, true);
       tail.rotation.x = -1.2;
       shape(head, new THREE.BoxGeometry(0.3, 0.035, 0.05), DARK, 0, -0.02, 0.21);
-      shape(head, new THREE.BoxGeometry(0.26, 0.12, 0.06), metal, 0, -0.13, 0.17); // the bevor over the chin
+      shape(head, new THREE.BoxGeometry(0.26, 0.12, 0.06), helm, 0, -0.13, 0.17); // the bevor over the chin
       if (s.gold) shape(head, new THREE.BoxGeometry(0.04, 0.2, 0.3), GOLD, 0, 0.18, 0); // a gilt comb
       break;
     }
     case 'spire': { // 푸른늑대 칸: a tall pointed steppe helm on a fur brim, a long horsetail streaming from its point
       face(-0.05);
       shape(head, new THREE.TorusGeometry(0.22, 0.06, 5, 12).rotateX(Math.PI / 2), '#5a4632', 0, 0.02);
-      shape(head, new THREE.ConeGeometry(0.21, 0.5, 8), metal, 0, 0.3);
+      shape(head, new THREE.ConeGeometry(0.21, 0.5, 8), helm, 0, 0.3);
       if (s.gold) for (let i = 0; i < 4; i++) shape(head, new THREE.BoxGeometry(0.03, 0.42, 0.02), GOLD, Math.sin(i * Math.PI / 2) * 0.12, 0.27, Math.cos(i * Math.PI / 2) * 0.12).rotation.set(Math.cos(i * Math.PI / 2) * 0.4, 0, -Math.sin(i * Math.PI / 2) * 0.4);
       shape(head, new THREE.SphereGeometry(0.04, 6, 4), GOLD, 0, 0.57);
       const tail = shape(head, new THREE.BoxGeometry(0.09, 0.62, 0.05), s.plume ?? '#2f5a8a', 0, 0.3, -0.2); tail.rotation.x = -0.45;
