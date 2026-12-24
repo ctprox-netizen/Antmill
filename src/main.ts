@@ -48,6 +48,7 @@ import { tacticCards } from './tacticCards.ts';
 import { beginHistory, syncHistory, recordAttempt, archiveHistory, historyAction, noteDismissal, readHistory } from './runHistory.ts';
 import { showRunHistory } from './runHistoryView.ts';
 import { roleOf } from './roles.ts';
+import { whyLine, newTally } from './battleWhy.ts';
 import { TIPS, tipsSeen, markTip, resetTips, tipsOff, setTipsOff, type TipId } from './firstTips.ts';
 import { openUnitHistory } from './unitHistory.ts';
 import { RosterDrag } from './rosterDrag.ts';
@@ -4775,9 +4776,13 @@ function finish(won: boolean) {
     // 등장 애니메이션이 가끔 첫 장면(투명)에서 멈춰 보이는 일이 있어, 끝날 시간이 지나면 최종 상태로 고정
     clearTimeout(settleTimer); settleTimer = setTimeout(() => body.classList.add('settled'), 900);
   };
+  // 전투 후 한 줄: the largest cause of our losses (or what won it), from where the damage came
+  const fieldAllies = battle.units.filter((u) => u.side === 'ally');
+  const why = whyLine(battle.tally ?? newTally(), won, fieldAllies.length ? fieldAllies.filter((u) => u.fallen).length / fieldAllies.length : 0, !!(battle.shrine && battle.shrine.hp <= 0));
+  const whyEl = why ? [el('p', { className: `why ${why.tone}` }, el('b', {}, won ? '승리 요인' : '패배 원인'), el('span', {}, why.text))] : [];
   steps.push(() => {
     if (!won) return page(battle.shrine && battle.shrine.hp <= 0 ? (battle.mode === 'escort' ? '수레 파괴' : '성당 함락') : '패배',
-      el('p', { className: 'lost' }, beforeFight ? '병력은 싸움 전 그대로 남는다' : '원정이 끝났다'));
+      el('p', { className: 'lost' }, beforeFight ? '병력은 싸움 전 그대로 남는다' : '원정이 끝났다'), ...whyEl);
     const kills = [...res.kills.values(), ...res.heroKills.values()].reduce((a, b) => a + b, 0);
     const prize = (cls: string, art: string, n: string, label: string) =>
       el('div', { className: `prize ${cls}` }, el('span', { className: 'art', innerHTML: art }), el('b', {}, n), el('small', {}, label));
@@ -4788,6 +4793,7 @@ function finish(won: boolean) {
         prize('kills', PRIZE_ART.kills, String(kills), '처치한 적'),
         prize('xp', PRIZE_ART.xp, `+${[...res.xp.values()].reduce((a, b) => a + b, 0)}`, '획득 경험치')),
       ...gainStrip(rep, fresh),
+      ...whyEl,
       el('div', { className: 'scroll' },
         ...(storyGot ? [el('div', { className: 'end-story' }, resultView({ head: '약속된 보상', line: '싸움에서 이겨 약속된 것을 손에 넣었다. 이 싸움에는 따로 전리품이 없다.', gains: storyGot }, '⚔ 이야기 전투'))] : []),
         ...(completedPlace?.coastAssault ? [el('div',{className:'run-clear-message'},el('b',{},'해안 관문을 돌파했습니다.'),el('p',{},'해안 교두보나 연합 마을에서 숨을 고른 뒤 숲길로 공성 자재를 호송하세요.'))] : []),

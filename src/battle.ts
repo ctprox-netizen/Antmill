@@ -2,6 +2,7 @@
 // tiles only decide where you can walk (cliffs need a ramp) and how high you stand.
 import { hasSkill } from './skills.ts';
 import { DOCTRINES, doctrineTier, mergeFx, type DoctrineFx, type DoctrineId } from './doctrine.ts';
+import { newTally, hitKind, type Tally } from './battleWhy.ts';
 import { ASC, asc, type WoundId, CROSSBOW_SHOTS, CLASH, MACE_KINDS, inlandRealm, FOE_TREES, TACTICS, foeGrowth, growthStep, pressAt, JARL, BOSS_KITS, BOSS_OWN, bossKit, FOE_KIT, FLANK, PATH, fieldMix, RAID, REALMS, MASS, BATTLE, COUNTERS, CAMPAIGN, CAPTAIN, ELITES, FIELDS, FOES, FORM, GENERAL, GOAL, HUTS, MODE, MODES,  PRISONER, CONTRACT, type BattleMode, type Formation, type GoalKind, MASTERY, MELEE, PERKS, ROUTE, UNITS, WAVES, DIRECT_FIRE, foeTier, foeTiers, foeTierOf, stageMight, treeTier, foeLine, foeAt, foePower, wavesFor, type EliteKind, type Field, type Perk, type Realm, type RelicId, type UnitKind, type UnitStats, RELIC_DROP, PROMOTIONS, type TraitMods } from './data.ts';
 import { soldierMods } from './traits.ts';
 import { COMMAND, DOCTRINE_LABEL, assignCommandRoles, chooseDoctrine, threatProfile, type CommandRole, type Doctrine, type Threat } from './enemyDoctrine.ts';
@@ -272,6 +273,7 @@ export interface Battle {
   fog: Set<string>; // tile keys under the grave mist (a warning; only for show)
   fogUntil: number;
   events: BattleEvent[];
+  tally?: Tally; // 전투 후 한 줄: where the damage came from
   won: boolean | null;
   rand: () => number;
   nextId: number;
@@ -400,7 +402,7 @@ export function startBattle(island: Island, army: Army, seed: number, boss = fal
   const mixRand = rng(seed * 31 + 11); // the huts and a goal's own setup
   const b: Battle = {
     island, n, realm: realmOf(army.route), level: army.level ?? 1, foeMight: (army.route.chapter > 1 ? FOES.laterMight : 1) * (boss ? 1 : pressAt(army.route.chapter, army.route.row)) * stageMight(hostStage(army.route)) * (FOES.realmMight[realmOf(army.route)] ?? 1), boss, elite: !!elite, captain: kind ? waves[waves.length - 1].length - 1 : -1, waves, tiers, wave: 0, nextWave: BATTLE.firstWave, t: 0, units: [], phase: 'fight', fog: new Set(), fogUntil: Infinity,
-    events: [], won: null, rand: rng(seed), nextId: 1, relics: new Set(army.relics ?? []), fury: 0, drumUntil: 0,
+    events: [], tally: newTally(), won: null, rand: rng(seed), nextId: 1, relics: new Set(army.relics ?? []), fury: 0, drumUntil: 0,
   };
   // the army starts together at its camp: the heroes and the soldiers mustered (대기 stays behind); the hurt at CAMPAIGN.injury
   const home = island.camp;
@@ -3809,6 +3811,7 @@ function strike(b: Battle, u: Unit, o: Unit) {
       const pikes = o.side === 'ally' && rel(b, 'whitePikes'); // 백십자 장창 묶음
       u.stun = BATTLE.chargeStun + (o.side === 'ally' && aura(b, o, 'spearLine', 6) ? 1 : 0) + (pikes ? 1 : 0) + (o.docFx?.braceStun ?? 0); // 창 대열, 창숲: held a moment longer
       b.events.push({ type: 'counter', id: u.id, word: '저지!' });
+      if (o.side === 'ally' && b.tally) b.tally.braced++;
       b.events.push({ type: 'attack', id: o.id, target: u.id, brace: true }); // the spear thrusts into the horse's chest...
       o.facing = Math.atan2(u.x - o.x, u.z - o.z);
       shove(u, u.x - o.x, u.z - o.z, BATTLE.braceShove, o); // ...and the rider is thrown back off it
@@ -4795,6 +4798,11 @@ export function hurt(b: Battle, o: Unit, dmg: number, by: Unit, ranged: boolean,
   if (dmg > 0 && ranged && o.guard && o.side === 'enemy' && by.side === 'ally' && b.mode === 'breach')
     b.fortThreat = { attacker: by, until: b.t + MODE.sortieTime };
   dmg = pledge(b, o, dmg);
+  if (dmg > 0 && b.tally && o.side !== by.side) { // a pledge or a last stand already taken off: what truly got through
+    const got = Math.min(dmg, Math.max(0, o.hp));
+    if (o.side === 'ally') { const k = hitKind(by, ranged, arc); b.tally.taken[k] = (b.tally.taken[k] ?? 0) + got; }
+    else if (by.side === 'ally') { const k = by.hero && by.hk ? `h:${by.hk}` : by.kind; b.tally.dealt[k] = (b.tally.dealt[k] ?? 0) + got; }
+  }
   o.hp -= dmg;
   if (!plain && dmg > 0 && by.side === 'ally' && o.side === 'enemy') {
     if (!ranged && by.hero && rel(b, 'jarlMace') && (by.maceHits = (by.maceHits ?? 0) + 1) % 3 === 0) { // 족장의 철퇴: every third blow
