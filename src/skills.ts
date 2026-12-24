@@ -32,11 +32,11 @@ export const SKILL_INFO: Record<SkillKey, { name: string; about: string }> = {
   pikeRank: { name: '장창 대열', about: '같은 방향을 보는 근접 장창병 2명 이상이 주변에 있으면 정면 근접 공격 +12%, 받는 피해 -18%.' },
   taunt: { name: '도발', about: '가까이 있는 근접 적(장군 제외)이 다른 병사보다 이 병사를 먼저 노린다.' },
   highSaddle: { name: '높은 안장', about: '보병에게 주는 근접 피해 +30%, 보병에게 받는 근접 피해 -20%. 기병끼리는 효과 없음.' },
-  pavise: { name: '파비스 세우기', about: `${PAVISE.after}초 서 있으면 등의 파비스를 앞에 세운다. 세운 동안 받는 화살·투척 피해가 줄고(종사 50%, 석궁병 60%, 근위대 70%) 방어력 +${PAVISE.def}. 세우기 전에는 방패 효과가 없다. 이동 명령을 받으면 ${PAVISE.stow}초 동안 파비스를 등에 멘 뒤 움직인다.` },
-  cover: { name: '파비스 엄호', about: '파비스를 세운 동안, 1.8 거리 안에서 그 뒤에 선 아군(쏘는 적 반대편)이 받는 화살·투척 피해가 줄어든다.' },
-  bigWall: { name: '거목 방벽', about: '1초 이상 멈춰 서면 큰 방패를 땅에 박는다. 자신이 받는 화살·투척 피해 -60%, 1.8 거리 안 아군 -50%.' },
+  pavise: { name: '파비스 세우기', about: `${PAVISE.after}초 서 있으면 등의 파비스를 앞에 세운다. 세운 동안 받는 화살·투척 피해가 줄고(종사 50%, 석궁병 60%, 근위대 70%) 방어력 +${PAVISE.def}. 세우기 전에는 방패 효과가 없다. 자기 방패라 방벽 효과(거목 방벽·파비스 엄호·방패벽)와는 따로 곱해진다. 이동 명령을 받으면 ${PAVISE.stow}초 동안 파비스를 등에 멘 뒤 움직인다.` },
+  cover: { name: '파비스 엄호', about: '파비스를 세운 동안, 1.8 거리 안에서 그 뒤에 선 아군(쏘는 적 반대편)이 받는 화살·투척 피해 -30%. 방벽 효과(거목 방벽·파비스 엄호·방패벽)는 서로 중첩되지 않고 가장 강한 하나만 적용(거목 방벽 > 파비스 엄호 > 방패벽).' },
+  bigWall: { name: '거목 방벽', about: '1초 이상 멈춰 서면 큰 방패를 땅에 박는다. 자신이 받는 화살·투척 피해 -60%, 1.8 거리 안 아군 -50%. 방벽 효과(거목 방벽·파비스 엄호·방패벽)는 서로 중첩되지 않고 가장 강한 하나만 적용.' },
   escort: { name: '호위', about: `가까이 있는 아군이 맞으면 그 피해의 ${pct(BATTLE.guardShare)}를 대신 받는다(체력 30% 이상일 때).` },
-  shieldWall: { name: '방패벽', about: `1.8 거리 안 방패벽 병종이 아닌 아군의 화살·투척 피해 ${cut(BATTLE.wallCut)} 감소. 거목 방벽과 중첩되지 않는다.` },
+  shieldWall: { name: '방패벽', about: `1.8 거리 안 방패벽 병종이 아닌 아군의 화살·투척 피해 ${cut(BATTLE.wallCut)} 감소. 방벽 효과(거목 방벽·파비스 엄호·방패벽)는 서로 중첩되지 않고 가장 강한 하나만 적용.` },
   rally: { name: '기수 깃발', about: '반경 5 안 같은 편 기병의 이동 속도 +15%.' },
   lasso: { name: '올가미', about: '9초마다 5.5 거리 안에서 홀로 떨어진 병사를 끌어당겨 1.3초 쓰러뜨린다.' },
   hounds: { name: '사냥개 풀기', about: '적이 10 거리 안에 들어오면 사냥개 2마리를 풀어놓는다.' },
@@ -126,10 +126,10 @@ export function skillsOf(k: UnitKind): UnitSkill[] {
   if (k === 'ironwall') add('taunt', '3.5 거리 안의 근접 적(장군 제외)이 다른 병사보다 이 병사를 먼저 노림'); // battle.ts: the dead close by go for it first
   if (st.highSaddle) add('highSaddle', '보병에게 근접 피해 ×1.3, 보병에게 받는 근접 피해 ×0.8');
   if (st.pavise) add('pavise', `${PAVISE.after}초 서 있으면 파비스를 세운 동안만 화살·투척 피해 -${pct(st.pavise)}, 방어력 +${PAVISE.def}. 이동 시 ${PAVISE.stow}초 회수`); // battle.ts: 파비스
-  if (st.cover) add('cover', `파비스 뒤 1.8 거리 안 아군 화살·투척 피해 ${pct(st.cover)} 감소`);
-  if (st.bigWall) add('bigWall', '1초 멈추면 자신 원거리 피해 -60%, 가까운 아군 -50% (다른 방벽 효과와 중첩 없음)');
+  if (st.cover) add('cover', `파비스 뒤 1.8 거리 안 아군 화살·투척 피해 ${pct(st.cover)} 감소 (거목 방벽·방패벽과 중첩 없음)`);
+  if (st.bigWall) add('bigWall', '1초 멈추면 자신 원거리 피해 -60%, 가까운 아군 -50% (파비스 엄호·방패벽과 중첩 없음)');
   if (k === 'guardsman') add('escort', `1.6 거리 안 아군이 받는 피해 ${pct(BATTLE.guardShare)}를 대신 받음`); // battle.ts: 근위병 호위
-  if (st.shieldWall) add('shieldWall', `1.8 거리 안 방패벽 병종이 아닌 아군 원거리 피해 ${cut(BATTLE.wallCut)} 감소 (거목 방벽과 중첩 없음)`); // battle.ts: 방패벽
+  if (st.shieldWall) add('shieldWall', `1.8 거리 안 방패벽 병종이 아닌 아군 원거리 피해 ${cut(BATTLE.wallCut)} 감소 (거목 방벽·파비스 엄호와 중첩 없음)`); // battle.ts: 방패벽
   if (k === 'wolfBanner') add('rally', SKILL_INFO.rally.about);
   if (k === 'wolfLasso') add('lasso', SKILL_INFO.lasso.about);
   if (k === 'lionHoundmaster') add('hounds', SKILL_INFO.hounds.about);

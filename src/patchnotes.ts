@@ -2,6 +2,10 @@
 export interface PatchNote { v: string; d: string; items: string[] } // d: the day it shipped (KST, YYYY-MM-DD): the notes are tabbed by day
 
 export const PATCH_NOTES: PatchNote[] = [
+  { v: '0.223.14', d: '2026-12-24', items: [
+    '파비스 엄호를 방벽 효과에 포함: 거목 방벽·파비스 엄호·방패벽은 서로 중첩되지 않고 가장 강한 하나만 적용(거목 방벽 > 파비스 엄호 > 방패벽). 파비스 세우기(자기 방패)는 별도 적용.',
+    '도감 특수 기술 설명에 방벽 효과 중첩 규칙 추가.',
+  ] },
   { v: '0.223.13', d: '2026-12-24', items: [
     '은고개 파비스 병종이 쇠뇌인데 화살처럼 곡사로 쏘던 문제 수정. 쇠뇌 장비·유물 효과도 적용.',
   ] },

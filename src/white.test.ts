@@ -86,3 +86,21 @@ test('a pavise crossbowman plants after standing, then slings it and walks when 
   for (let t = 0; t < 4; t += 0.05) step(b, 0.05);
   assert.ok(Math.hypot(g.x - to!.x, g.z - to!.z) < 0.6, 'reached the order');
 });
+
+test('파비스 엄호 joins the wall group: it does not stack with 방패벽 or 거목 방벽', async () => {
+  const { newArmy } = await import('./army.ts'); const { makeIsland } = await import('./island.ts');
+  const { startBattle, addUnitAt, hurt } = await import('./battle.ts');
+  const b = startBattle(makeIsland(5), newArmy(1, ['conscript'], 5), 5); b.nextWave = Infinity;
+  for (const u of b.units) u.fallen = true;
+  const h = b.units.find((u) => u.hero)!;
+  const me = addUnitAt(b, 'ally', 'hunter', h.x, h.z);
+  const guard = addUnitAt(b, 'ally', 'alpineGuard', h.x, h.z + 0.8); guard.planted = true;
+  const shooter = addUnitAt(b, 'enemy', 'hunter', h.x, h.z + 5);
+  const take = () => { me.hp = me.maxHp = 1e4; const def = me.gearDef; me.gearDef = 0; hurt(b, me, 100, shooter, true); me.gearDef = def; return 1e4 - me.hp; };
+  const covered = take();
+  guard.planted = false; const bare = take();
+  assert.ok(covered < bare * 0.75, 'covered behind the board');
+  guard.planted = true; const wall = addUnitAt(b, 'ally', 'shieldbearer', h.x + 0.8, h.z); guard.planted = false; const wallOnly = take(); assert.ok(wallOnly < bare, 'the shield wall works alone'); guard.planted = true; void wall;
+  const both = take();
+  assert.ok(Math.abs(both - covered) < 1e-6, 'a shield wall beside adds nothing to the cover');
+});
