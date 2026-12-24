@@ -1672,24 +1672,32 @@ let pendingStartCol = -1;
 let pendingStartRow = 0;
 /** 난이도 단계, asked as a run begins (the last choice offered first): 0 for a first run, 1 the standard; 승천 단계 will follow. Null: they went back. */
 const LEVELS = [
-  { name: '0단계', line: () => `처음 하는 분께 추천 · 적 -${Math.round((1 - FOES.levelMight[0]) * 100)}%` },
-  { name: '1단계', line: () => '기본 난이도' },
+  { name: '입문', line: '처음 하는 분께 추천', chips: () => [`적 체력·공격 -${Math.round((1 - FOES.levelMight[0]) * 100)}%`, `보스 -${Math.round((1 - FOES.levelBossMight[0]) * 100)}%`] },
+  { name: '기본', line: '원래 난이도', chips: () => [] as string[] },
 ];
+const LOCKED_LEVELS = 3; // 승천 단계 자리 (준비 중)
 function pickDifficulty(): Promise<number | null> {
   return new Promise((resolve) => {
     const overlay = el('div', { className: 'game-confirm-overlay' });
     let sel = 1; try { const v = localStorage.getItem('isles.level'); sel = v === null ? 1 : Math.max(0, Math.min(LEVELS.length - 1, Number(v) || 0)); } catch { /* private mode */ }
     const done = (d: number | null) => { overlay.remove(); if (d !== null) { sfx.ui('ok'); try { localStorage.setItem('isles.level', String(d)); } catch { /* this visit only */ } } resolve(d); };
-    const picks = LEVELS.map((L, i) => el('button', { type: 'button', className: 'diff-pick', onclick: () => { sel = i; mark(); } }, el('b', {}, L.name), el('small', {}, L.line())));
-    const mark = () => picks.forEach((p, i) => { p.classList.toggle('last', i === sel); p.setAttribute('aria-pressed', String(i === sel)); });
+    const track = el('div', { className: 'lv-track' });
+    const meds = LEVELS.map((L, i) => el('button', { type: 'button', className: 'lv-med', ariaLabel: `${i}단계 ${L.name}`, onclick: () => { sel = i; mark(); } }, el('b', {}, String(i)), el('small', {}, L.name)));
+    meds.forEach((m, i) => { if (i) track.append(el('i', { className: 'lv-link' })); track.append(m); });
+    for (let i = 0; i < LOCKED_LEVELS; i++) track.append(el('i', { className: 'lv-link lock' }), el('span', { className: 'lv-med lock', title: '승천 단계 (준비 중)' }, '🔒'));
+    const title = el('b', {}), line = el('p', {}), chips = el('div', { className: 'lv-chips' });
+    const mark = () => {
+      meds.forEach((m, i) => { m.classList.toggle('on', i === sel); m.setAttribute('aria-pressed', String(i === sel)); });
+      title.textContent = `${sel}단계 · ${LEVELS[sel].name}`; line.textContent = LEVELS[sel].line;
+      chips.replaceChildren(...LEVELS[sel].chips().map((t) => el('span', {}, t)));
+    };
     mark();
-    overlay.append(el('section', { className: 'game-confirm-dialog diff-dialog', role: 'dialog', ariaModal: 'true', ariaLabel: '난이도 선택' },
+    overlay.append(el('section', { className: 'game-confirm-dialog lv-dialog', role: 'dialog', ariaModal: 'true', ariaLabel: '난이도 단계' },
       el('small', { className: 'game-confirm-kicker' }, 'DIFFICULTY'), el('h2', {}, '난이도 단계'),
-      el('div', { className: 'diff-row' }, ...picks),
-      el('p', { className: 'diff-note' }, '원정 중에는 바꿀 수 없습니다.'),
-      el('div', { className: 'game-confirm-actions' },
+      track, el('div', { className: 'lv-detail' }, title, line, chips),
+      el('div', { className: 'lv-actions' },
         el('button', { type: 'button', className: 'game-confirm-cancel', onclick: () => done(null) }, '돌아가기'),
-        el('button', { type: 'button', className: 'primary game-confirm-accept', onclick: () => done(sel) }, '출발'))));
+        el('button', { type: 'button', className: 'primary game-confirm-accept lv-go', onclick: () => done(sel) }, '출발'))));
     overlay.addEventListener('click', (e) => { if (e.target === overlay) done(null); });
     document.body.append(overlay);
   });

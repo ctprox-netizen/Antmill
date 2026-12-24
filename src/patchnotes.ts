@@ -2,6 +2,10 @@
 export interface PatchNote { v: string; d: string; items: string[] } // d: the day it shipped (KST, YYYY-MM-DD): the notes are tabbed by day
 
 export const PATCH_NOTES: PatchNote[] = [
+  { v: '0.218.1', d: '2026-12-24', items: [
+    '난이도 단계 선택 창을 단계 사다리 형태로 변경, 고른 뒤 출발 버튼으로 확정.',
+    '단계 설명 간결화, 승천 단계 자리(준비 중) 표시 추가.',
+  ] },
   { v: '0.218.0', d: '2026-12-23', items: [
     '난이도 단계 추가: 새 원정 시작 시 0단계·1단계 선택.',
     '0단계: 처음 하는 분께 추천, 적 체력·공격력 -16%, 보스 -10% (패턴·보상 동일).',
