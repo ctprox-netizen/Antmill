@@ -2,6 +2,10 @@
 export interface PatchNote { v: string; d: string; items: string[] } // d: the day it shipped (KST, YYYY-MM-DD): the notes are tabbed by day
 
 export const PATCH_NOTES: PatchNote[] = [
+  { v: '0.222.3', d: '2026-12-24', items: [
+    '상위 병종 투구 디자인 변경: 금색 투구는 장수·보스 전용, 나머지는 쇠 투구에 금 장식.',
+    '세력별 투구 색 구분 추가: 산악은 어두운 쇠, 늑대는 푸른빛 쇠.',
+  ] },
   { v: '0.222.2', d: '2026-12-24', items: [
     '고용 칸 아래 「강점 숨기기」를 「정보 보기」로 변경: 켜면 모든 칸에 강점·기질 표시.',
     '여관에 장수가 있으면 여관 칸 높이 확대, 장수 모델 크게 표시.',
