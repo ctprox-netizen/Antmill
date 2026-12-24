@@ -9020,9 +9020,6 @@ body.stats-open #relic-tip .tb-more { visibility: hidden; }
 #village.village-recruit footer .hide-roles { display: inline-flex; }
 #village.village-recruit footer #village-squads { margin-left: 12px; }
 #village footer .hide-roles input { width: 16px; height: 16px; margin: 0; accent-color: #d9a640; cursor: pointer; }
-body.hide-roles-on #village .hire-cell .hire-role { display: none; }
-body.hide-roles-on #village .hire-cell img { top: 20%; height: 52%; }
-@media (max-height: 500px) { body.hide-roles-on #village .hire-cell img { top: 17%; height: 50%; } }
 @media (max-height: 500px) { #village footer .hide-roles { font-size: 11px; gap: 4px; } #village footer .hide-roles input { width: 13px; height: 13px; } }
 
 /* 처음 안내 카드: the confirm window's look, two short lines */
@@ -9077,13 +9074,11 @@ body.hide-roles-on #village .hire-cell img { top: 20%; height: 52%; }
 #village .hire-board .hire-cell.armed:not(.sold) img { opacity: .3; }
 #village .hire-board .hire-cell.armed:not(.sold) .hire-role { display: block; position: absolute; top: 33%; left: 50%; transform: translateX(-50%); margin: 0; max-width: 94%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 #village .hire-board .hire-cell.armed:not(.sold) .hire-trait { display: flex; position: absolute; top: 51%; left: 4%; right: 4%; margin: 0; flex-wrap: wrap; justify-content: center; gap: 2px; }
-body.hide-roles-on #village .hire-board .hire-cell.armed .hire-role { display: none; }
 /* …and on a mouse, simply resting on a cell opens it the same way */
 @media (hover: hover) {
   #village .hire-board .hire-cell:not(.empty):not(.sold):hover img { opacity: .3; }
   #village .hire-board .hire-cell:not(.empty):not(.sold):hover .hire-role { display: block; position: absolute; top: 33%; left: 50%; transform: translateX(-50%); margin: 0; max-width: 94%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   #village .hire-board .hire-cell:not(.empty):not(.sold):hover .hire-trait { display: flex; position: absolute; top: 51%; left: 4%; right: 4%; margin: 0; flex-wrap: wrap; justify-content: center; gap: 2px; }
-  body.hide-roles-on #village .hire-board .hire-cell:hover .hire-role { display: none; }
 }
 /* a phone's cells are too short for name, strength, 기질 and price at once: an opened cell gives the name's line to the strength */
 @media (max-height: 500px) {
@@ -9091,3 +9086,17 @@ body.hide-roles-on #village .hire-board .hire-cell.armed .hire-role { display: n
   #village .hire-board .hire-cell.armed:not(.sold) .hire-role { top: 7%; }
   #village .hire-board .hire-cell.armed:not(.sold) .hire-trait { top: 34%; }
 }
+/* 정보 보기 (the footer's box): every cell open at once, as the mouse would open one */
+body.show-info-on #village .hire-board .hire-cell:not(.empty):not(.sold) img { opacity: .4; }
+body.show-info-on #village .hire-board .hire-cell:not(.empty):not(.sold) .hire-role { display: block; position: absolute; top: 33%; left: 50%; transform: translateX(-50%); margin: 0; max-width: 94%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+body.show-info-on #village .hire-board .hire-cell:not(.empty):not(.sold) .hire-trait { display: flex; position: absolute; top: 51%; left: 4%; right: 4%; margin: 0; flex-wrap: wrap; justify-content: center; gap: 2px; }
+@media (max-height: 500px) {
+  body.show-info-on #village .hire-board .hire-cell:not(.empty):not(.sold) .hire-tier { visibility: hidden; }
+  body.show-info-on #village .hire-board .hire-cell:not(.empty):not(.sold) .hire-role { top: 7%; }
+  body.show-info-on #village .hire-board .hire-cell:not(.empty):not(.sold) .hire-trait { top: 34%; }
+}
+/* 여관: the gear stall takes only what its two wares need, the inn the rest, so its figures stand tall */
+#village .village-side:has(.inn-card) > .stall:not(.inn) { flex: 0 1 auto; max-height: 58%; } /* someone at the inn: the 판매 tab, which can list much, scrolls inside so the inn keeps its room */
+#village .village-side:has(.inn-card) > .stall.inn { flex: 1 1 0; }
+/* …and with someone at the inn the stall's rows sit a little lower, giving that height to the figures */
+[data-ui="wood"] #village .village-side:has(.inn-card) .stall:not(.inn) .stall-item { --h: 48px; }
