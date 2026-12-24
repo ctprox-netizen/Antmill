@@ -2011,7 +2011,7 @@ function lanceRide(b: Battle, u: Unit, dt: number) {
     L.hit.push(o.id);
     b.events.push({ type: 'attack', id: u.id, target: o.id, charge: true });
     hurt(b, o, heroBase(u) * HF.leopold.lineMul * (1 + pv(u, HF.leopold.chargeDmg)), u, false);
-    if (alive(o) && !o.gen) shove(o, o.x - u.x, o.z - u.z, 0.6, u); // thrown aside, out of the lance's road
+    if (alive(o) && !o.gen) { shove(o, o.x - u.x, o.z - u.z, 0.6, u); o.stun = Math.max(o.stun, HF.leopold.lineStun); } // thrown aside, out of the lance's road, reeling
   }
   if (stop || L.left <= 1e-3 || L.hit.length >= L.n) {
     if (L.hit.length) { b.events.push({ type: 'counter', id: u.id, word: '돌파!' }); u.rushUntil = b.t + HF.leopold.rushFor; }

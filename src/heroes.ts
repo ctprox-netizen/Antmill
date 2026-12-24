@@ -184,7 +184,7 @@ export const HERO_DEFS: HeroDef[] = [
     short: '기사단에서 쫓겨나 옛 형제들에게 창끝을 돌린 막내 기사',
     bio: '레오폴트는 황금사자 기사단의 가장 어린 기사였다. 기사단이 마을 장정을 징발하고 거부한 마을을 불태우라는 명을 받았을 때, 그는 마을 앞에서 말을 돌려 세우고 창을 내렸다. 그날 밤 박차와 문장을 빼앗기고 쫓겨났지만, 말과 창은 끝내 내주지 않았다. 기사단이 가르친 돌격을 이제는 기사단을 향해 쓴다. 사자 문장은 스스로 다시 그려 넣었다.',
     passive: { name: '기사의 돌격', note: '돌격 피해 +25%. 돌격한 뒤 2초 동안 이동 +20%' },
-    skill: { name: '창끝 돌파', note: '앞의 적을 향해 일직선으로 돌진(도중에는 조종 불가). 실제로 부딪힌 적 최대 3명을 꿰뚫음 (회피 불가)', cooldown: 18 },
+    skill: { name: '창끝 돌파', note: '앞의 적을 향해 일직선으로 돌진(도중에는 조종 불가). 실제로 부딪힌 적 최대 3명에게 돌격 피해(공격력 3배, 회피 불가)와 0.6초 기절', cooldown: 18 },
     merit: ['돌격 피해 +40%', '최대 4명 돌파'] },
 
   // ---------- 지역 장수: 푸른늑대 (3장) ----------
@@ -248,7 +248,7 @@ export const HERO_FX = {
   magda: { heldDmg: [0.4, 0.6], snareR: 1.6, snareFor: [2, 3], reach: 6.5 },
   isabel: { bigDmg: [0.3, 0.45], parryFor: [3.5, 5], parryMul: 0.75 },
   thorfinn: { killPace: [0.08, 0.1], killMax: 5, reach: 4.5, hitMul: [2.0, 3.0], slamR: 1.4, slamMul: 0.6, slamStun: 0.5 },
-  leopold: { chargeDmg: [0.25, 0.4], rushFor: 2, rush: 0.2, reach: 6, lineN: [3, 4], lineMul: 1.3 },
+  leopold: { chargeDmg: [0.25, 0.4], rushFor: 2, rush: 0.2, reach: 6, lineN: [3, 4], lineMul: 3, lineStun: 0.6 },
 } as const satisfies Record<HeroKey, Record<string, number | readonly [number, number]>>;
 /** The value at this merit step: a pair's first value before the step that strengthens it, its second from then on. */
 export const fx = (v: number | readonly [number, number], strong: boolean) => (typeof v === 'number' ? v : v[strong ? 1 : 0]);

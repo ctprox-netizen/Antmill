@@ -2740,7 +2740,8 @@ function codexWatermark(o: string | null, id = 'codex-body') {
   const body = $(id);
   const ok = !!o && (CRESTS as readonly string[]).includes(o);
   body.classList.toggle('crested', ok);
-  body.style.setProperty('--crest', ok ? `url("${crestSrc(o as (typeof CRESTS)[number])}")` : 'none');
+  // an absolute address: a relative url() inside a custom property resolves against the stylesheet (assets/), not the page, in the built game
+  body.style.setProperty('--crest', ok ? `url("${new URL(crestSrc(o as (typeof CRESTS)[number]), location.href).href}")` : 'none');
 }
 const crestSrc = (o: (typeof CRESTS)[number]) => `${import.meta.env.BASE_URL}assets/crests/${CREST_FILE[o] ?? o}.png`;
 for (const o of CRESTS) { const im = new Image(); im.onload = () => crestReady.add(o); im.src = crestSrc(o); }

@@ -83,6 +83,12 @@ pub fn run() {
             // window); should the page never show it, it is shown anyway after a few seconds
             use tauri::Manager;
             if let Some(w) = app.get_webview_window("main") {
+                // always open on the primary monitor, whichever screen the launcher was clicked on: the page then sizes,
+                // centres or makes it full screen there (its current monitor)
+                if let Ok(Some(m)) = w.primary_monitor() {
+                    let p = m.position();
+                    let _ = w.set_position(tauri::PhysicalPosition::new(p.x + 40, p.y + 40));
+                }
                 std::thread::spawn(move || {
                     std::thread::sleep(std::time::Duration::from_secs(4));
                     if !w.is_visible().unwrap_or(true) {

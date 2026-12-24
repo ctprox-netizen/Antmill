@@ -2621,11 +2621,13 @@ export class Figure {
     // so the bow stands out ahead and the drawing hand stops in front of the chest rather than inside it
     const twist=shot?.62*lift:0;
     if (twist) { this.body.rotation.y+=twist; if (this.head) this.head.rotation.y-=twist*.9; }
-    const toBody=(v:THREE.Vector3)=>v.applyQuaternion(this.body.quaternion.clone().invert());
+    // aimed where the archer looks: the unit's facing turned by its twist toward the mark (무빙샷, 바야르 on foot), not the way its legs run
+    const turnQ=new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0,1,0),this.riderTurnNow);
+    const toBody=(v:THREE.Vector3)=>v.applyQuaternion(turnQ).applyQuaternion(this.body.quaternion.clone().invert());
     if (!stowed) {
       const rest=grip(this.armL), aim=toBody(new THREE.Vector3(-.05,.79,this.spec.weapon==='longbow'?.74:.68));
       const neutral=this.armL.quaternion.clone(), target=new THREE.Quaternion().setFromEuler(new THREE.Euler(-.04,0,0));
-      target.premultiply(this.body.quaternion.clone().invert());
+      target.premultiply(turnQ).premultiply(this.body.quaternion.clone().invert());
       bow.position.copy(rest).lerp(aim,lift);
       bow.quaternion.copy(neutral).slerp(target,lift);
     }
