@@ -9100,3 +9100,12 @@ body.show-info-on #village .hire-board .hire-cell:not(.empty):not(.sold) .hire-t
 #village .village-side:has(.inn-card) > .stall.inn { flex: 1 1 0; }
 /* …and with someone at the inn the stall's rows sit a little lower, giving that height to the figures */
 [data-ui="wood"] #village .village-side:has(.inn-card) .stall:not(.inn) .stall-item { --h: 48px; }
+
+/* 전투 후 한 줄: 승리 요인(파랑) · 패배 원인/다음 전투엔(주황) */
+#end .why { display: flex; gap: 10px; align-items: baseline; margin: 10px auto 4px; max-width: 520px; padding: 8px 12px; border-radius: 6px; text-align: left; font-size: 14px; line-height: 1.5; word-break: keep-all; color: #f3e2bd; }
+#end .why b { flex: 0 0 auto; padding: 1px 8px; border-radius: 4px; font-size: 12px; font-weight: 800; white-space: nowrap; }
+#end .why.good { background: #1d3354; border: 1px solid #5d93d6; box-shadow: 0 2px 4px #0004; }
+#end .why.good b { background: #1b3b66; color: #d8ebff; }
+#end .why.bad { background: #4a2a12; border: 1px solid #d08a3c; box-shadow: 0 2px 4px #0004; }
+#end .why.bad b { background: #6e3a10; color: #ffd9b0; }
+@media (max-height: 500px) { #end .why { font-size: 12px; padding: 5px 9px; margin: 6px auto 2px; } #end .why b { font-size: 10.5px; } }
