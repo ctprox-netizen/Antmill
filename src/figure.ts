@@ -1917,14 +1917,17 @@ export class Figure {
     const at = this.bodyAt;
     const seat = this.sculpted ? at.y * size : this.horse ? this.seat * this.spec.size * 1.15 : 0;
     body.position.set(at.x * size, seat, at.z * size);
-    if (this.horse) { const lim = 1.9, want = Math.max(-lim, Math.min(lim, this.riderTurn)); this.riderTurnNow += (want - this.riderTurnNow) * Math.min(1, dt * 7); }
-    else this.riderTurnNow = 0;
+    if (this.horse || this.riderTurn || this.riderTurnNow) { // 바야르 on foot too: the body turns to its mark, the legs run on
+      const lim = this.horse ? 1.9 : 1.7, want = Math.max(-lim, Math.min(lim, this.riderTurn));
+      this.riderTurnNow += (want - this.riderTurnNow) * Math.min(1, dt * 7);
+      if (!this.horse && Math.abs(this.riderTurnNow) < 1e-3 && !this.riderTurn) this.riderTurnNow = 0;
+    }
     body.rotation.set(0, this.riderTurnNow, 0); // a mounted archer twists in the saddle, the horse runs straight on
     if (this.horse) { this.horse.position.set(0, 0, 0); this.horse.rotation.set(0, 0, 0); for (const l of this.legs) l.rotation.x = 0; }
     armR.position.copy(this.shR); armR.rotation.set(0, 0, 0);
     armL.position.copy(this.shL); armL.rotation.set(0, 0, 0);
     for (const { leg, hip } of this.legsAt) { leg.position.copy(hip); leg.rotation.set(0, 0, 0); }
-    if (this.horse && this.riderTurnNow) { // 무빙샷: only the rider's body turns, the legs stay astride the horse
+    if (this.riderTurnNow) { // 무빙샷: only the rider's body turns, the legs stay astride the horse (or run on, under 바야르)
       const t = -this.riderTurnNow, c = Math.cos(t), sn = Math.sin(t);
       for (const { leg, hip } of this.legsAt) { leg.position.set(hip.x * c + hip.z * sn, hip.y, -hip.x * sn + hip.z * c); leg.rotation.y = t; }
     }

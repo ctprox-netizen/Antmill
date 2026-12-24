@@ -1363,6 +1363,10 @@ diffuseColor *= texture2D(map, wuv);
         if (st.mounted && st.ranged && f && !f.fallen && (st.quiver === undefined || (u.arrows ?? 0) > 0) && Math.hypot(f.x - u.x, f.z - u.z) <= st.range + 1.5) {
           turn = Math.atan2(f.x - u.x, f.z - u.z) - v.root.rotation.y; turn = Math.atan2(Math.sin(turn), Math.cos(turn));
         }
+        if (u.hk === 'bayar' && u.rideMark !== undefined && b.t - (u.rideMarkAt ?? -9) < 1.8) { // 달리며 쏘기: on foot, eyes on the mark while it runs
+          const m = b.units.find((o) => o.id === u.rideMark);
+          if (m && !m.fallen && m.hp > 0) { turn = Math.atan2(m.x - u.x, m.z - u.z) - v.root.rotation.y; turn = Math.atan2(Math.sin(turn), Math.cos(turn)); }
+        }
         v.fig.riderTurn = turn;
       }
       { // 보스 고유 모션: the whole figure turned, reared or leant for the move under way

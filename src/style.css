@@ -9310,8 +9310,14 @@ body.show-info-on #village .hire-board .hire-cell:not(.empty):not(.sold) .hire-t
 [data-ui="wood"] .game-confirm-crest.tip-crest.ringed { background: url('/assets/ui/ring.webp') center / contain no-repeat; padding: 11px; box-sizing: border-box; }
 #settings .settings-check .set-note { margin-left: 10px; color: #d9c49a; font-size: 13px; }
 #settings .settings-check:has(.set-note) { display: flex; align-items: center; }
+#settings .settings-check:has(.set-note) > input { flex: none; } /* the note beside it never squeezes the box smaller than the others */
 /* 도감 탭: the scroll lane is kept whether a fold is open or not, so opening 아군 병종 never squeezes the buttons */
 #codex #codex-tabs { scrollbar-gutter: stable; padding-right: 2px; }
 /* 지도 칸 정보 창: a tap goes through it to the place beneath (it sits beside the chosen place and often over the next one); only its own buttons take a tap */
 #map #map-gold.map-pop { pointer-events: none !important; }
 #map #map-gold.map-pop button, #map #map-gold.map-pop a, #map #map-gold.map-pop .scout-hero { pointer-events: auto; }
+/* 도감 · 교리: the steps of each doctrine, one line each, its count in gold */
+#codex .doctrine-book .doc-book .doc-steps { margin: 4px 0 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 3px; }
+#codex .doctrine-book .doc-book .doc-steps li { font-size: 12.5px; line-height: 1.35; color: #e8d6ad; }
+#codex .doctrine-book .doc-book .doc-steps em { font-style: normal; font-weight: 800; color: #f0c860; margin-right: 2px; }
+#codex .doctrine-book .doc-book .art svg { width: 100%; height: 100%; }
