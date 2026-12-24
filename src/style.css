@@ -9062,3 +9062,10 @@ body.hide-roles-on #village .hire-cell img { top: 20%; height: 52%; }
 .legend-pick small { font-size: 11px; color: #cdb68a; text-align: center; }
 .legend-pick:hover { border-color: #b08a4a; }
 .legend-pick.on { border-color: #f0c45a; box-shadow: 0 0 0 2px #f0c45a55, 0 0 14px #f0c45a66; }
+/* 여관 카드: the figure was a fixed 3:4 slot, taller than the room the stall leaves (on 1600×900 the card got 102px for 171px of
+   content), so the figure's legs and the name were cut off. The figure now shrinks to whatever height is left above the name. */
+#village .stall.inn .inn-cards { grid-template-rows: minmax(0, 1fr); flex: 1 1 auto; min-height: 0; }
+#village .stall.inn .inn-card { height: 100%; min-height: 0; }
+#village .stall.inn .inn-card .inn-fig { flex: 1 1 0; min-height: 0; height: auto; aspect-ratio: auto; object-fit: contain; object-position: 50% 30%; transform: scale(1.12); transform-origin: 50% 30%; }
+#village .stall.inn .inn-card .inn-name { position: absolute; left: 0; right: 0; bottom: 0; margin: 0; padding: 14px 4px 3px; background: linear-gradient(transparent, #000c 45%); }
+#village .stall.inn .inn-card .inn-name b { font-size: 12px; line-height: 1.15; } #village .stall.inn .inn-card .inn-name small { font-size: 10px; }
