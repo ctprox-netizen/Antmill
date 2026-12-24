@@ -2,6 +2,10 @@
 export interface PatchNote { v: string; d: string; items: string[] } // d: the day it shipped (KST, YYYY-MM-DD): the notes are tabbed by day
 
 export const PATCH_NOTES: PatchNote[] = [
+  { v: '0.223.5', d: '2026-12-24', items: [
+    '장수 정보창·도감 장수 페이지에 특수 기술 칩(방패·돌격 저지·관통 등) 표시 추가.',
+    '해안 석궁 병종 모델 구분: 중석궁병은 크고 검은 석궁과 감개, 방패 석궁병은 등에 멘 큰 방패와 샐릿 투구, 연노병은 석궁 위 탄알통 추가.',
+  ] },
   { v: '0.223.4', d: '2026-12-24', items: [
     '지도에서 고른 칸의 정보 창이 옆 칸을 가려 다음 칸을 고를 수 없던 문제 수정: 다른 칸으로 옮기면 이전 칸의 창이 꺼지고, 창 아래 칸도 누를 수 있음.',
   ] },
