@@ -2177,6 +2177,7 @@ function drawMap() {
   if (announced !== r.chapter && !holdRibbon) announceChapter(); // a redraw while it plays leaves it playing
   $('map-stats').innerHTML = purse();
   $('map-gold').hidden = true; // a tapped place is told in a small card beside it
+  $('map-gold').onmouseleave = (e) => { const to = e.relatedTarget as Element | null; if (!to?.closest?.('#route g[role=button]')) $('map-gold').hidden = true; };
   relicRow($('map-relics'));
   document.getElementById('map-doctrine')?.remove();
   const docChip = doctrineChips();
@@ -2356,10 +2357,11 @@ function drawMap() {
       describe(true);
     };
     (g as unknown as { describe: () => void }).describe = () => describe(true);
-    g.addEventListener('mouseenter', () => { if (!g.classList.contains('chosen')) describe(); });
-    g.addEventListener('mouseleave', () => {
-      const chosen = svg.querySelector('.chosen') as unknown as { describe?: () => void } | null;
-      if (chosen?.describe) chosen.describe(); else $('map-gold').hidden = true;
+    g.addEventListener('mouseenter', () => describe(g.classList.contains('chosen')));
+    g.addEventListener('mouseleave', (e) => { // the place left takes its card with it: no earlier place's card stays over the next one
+      const to = (e as MouseEvent).relatedTarget as Node | null;
+      if (to && $('map-gold').contains(to)) return; // ...unless the pointer went into the card, to its unit pictures
+      $('map-gold').hidden = true;
     });
     g.addEventListener('click', tell);
     g.setAttribute('tabindex', '0');
