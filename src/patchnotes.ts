@@ -2,6 +2,11 @@
 export interface PatchNote { v: string; d: string; items: string[] } // d: the day it shipped (KST, YYYY-MM-DD): the notes are tabbed by day
 
 export const PATCH_NOTES: PatchNote[] = [
+  { v: '0.222.1', d: '2026-12-24', items: [
+    '마을 고용 칸 개편: 병사 모델을 크게 표시, 강점·기질은 마우스를 올리거나 칸을 누르면 칸 안에 표시.',
+    '금이 모자라거나 잠긴 칸도 누르면 강점·기질 확인 가능.',
+    '여관 카드에서 장수 모델과 이름이 잘리던 문제 수정.',
+  ] },
   { v: '0.222.0', d: '2026-12-24', items: [
     '전설의 용사 추가: 원정을 끝까지 마치면 살아남은 병사 한 명을 전설로 남김.',
     '다음 원정부터 마을 여관에 가끔 전설의 용사가 머묾: 이름·기질·흉터는 그대로, 첫 계급 병종부터 다시 시작.',

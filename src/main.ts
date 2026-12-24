@@ -2476,7 +2476,7 @@ function showVillage(v: Place) {
         const t = slot.traits?.[i], note = t ? [el('b', {}, TRAITS[t].name), el('p', {}, TRAITS[t].note)] : [el('b', {}, '? 숨은 기질'), el('p', {}, '첫 출전 후 드러남')];
         em.addEventListener('mouseenter', () => {
           const tip = $('relic-tip'); tip.replaceChildren(el('div', { className: 'tb-note' }, ...note)); tip.classList.add('hover-tip'); tip.hidden = false;
-          const at = em.getBoundingClientRect(); tip.style.top = 'auto'; tip.style.bottom = `${innerHeight - at.top + 6}px`;
+          const at = em.getBoundingClientRect(), cellAt = cell.getBoundingClientRect(); tip.style.bottom = 'auto'; tip.style.top = `${Math.min(innerHeight - tip.offsetHeight - 6, cellAt.bottom + 4)}px`; // below the cell: above it would cover the cell's own strength line
           tip.style.left = `${Math.max(8, Math.min(innerWidth - tip.offsetWidth - 8, at.left + at.width / 2 - tip.offsetWidth / 2))}px`;
         });
         em.addEventListener('mouseleave', () => cell.dispatchEvent(new MouseEvent('mouseenter')));
@@ -2660,7 +2660,7 @@ let hireArmed = '', hireArmedAt: Place | null = null; // the cell tapped once (a
 function tapHire(v: Place, row: number, col: number) {
   const slot = hireBoard(army, v)[row][col]!;
   const u = UNITS[slot.kind], cost = slotCost(army, slot), block = slotBlock(army, slot, col), key = `${row}-${col}`;
-  if (block) { sfx.ui('error'); hireArmed = ''; showVillage(v); return toast(`${u.name} · ${block}`); }
+  if (block) { sfx.ui('error'); hireArmed = key; hireArmedAt = v; showVillage(v); return toast(`${u.name} · ${block}`); } // still opened: its strength and 기질 show on the cell (C안)
   if (hireArmed !== key || hireArmedAt !== v) { sfx.ui('item'); hireArmed = key; hireArmedAt = v; showVillage(v); return; }
   hireArmed = '';
   if (hireSlot(army, v, row, col)) { sfx.ui('ok'); keep('here'); showVillage(v); toast(`${u.name} 고용`); }
