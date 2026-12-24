@@ -939,7 +939,7 @@ export const LATER_REALMS: Realm[] = ['north', 'south', 'west'];
 export const CHAPTER_THREE_REALMS: Realm[] = ['white', 'lion', 'wolf'];
 export const realmsForChapter = (chapter: number): Realm[] => chapter <= 1 ? ['dead'] : chapter === 2 ? LATER_REALMS : chapter === 4 ? ['west'] : CHAPTER_THREE_REALMS;
 export const codexRealmOrder = () => [...new Set(Array.from({ length: CAMPAIGN.chapters }, (_, i) => realmsForChapter(i + 1)).flat())];
-export const codexOriginOrder = (): Origin[] => [...PEOPLES, ...new Set(codexRealmOrder().filter(r => r !== 'dead').map(houseOf))];
+export const codexOriginOrder = (): Origin[] => [...PEOPLES, ...new Set(codexRealmOrder().map(houseOf))];
 export const MACE_KINDS: ReadonlySet<UnitKind> = new Set<UnitKind>(['retainer','oathshield','oathguard','maceman','heavyMace','whiteServant','ironMarshal','crownMace','crusher','hammerer','armorBreaker','marshMace','marshVeteranMace','marshGuard']);
 
 /**

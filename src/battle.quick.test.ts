@@ -523,7 +523,7 @@ test('player attack-move orders close to fight with a lancer or knight and resum
 
 test('listed factions follow chapter progression and only lance riders can charge',()=>{
  assert.deepEqual(codexRealmOrder(),['dead','north','south','west','white','lion','wolf']);
- assert.deepEqual(codexOriginOrder(),['coast','mountain','forest','wetland','nomad','noble','crescent','citadel','alpine','ashen','hawk']);
+ assert.deepEqual(codexOriginOrder(),['coast','mountain','forest','wetland','nomad','greytower','noble','crescent','citadel','alpine','ashen','hawk']);
  assert.equal(!!UNITS.horseRaider.charge,false); assert.equal(!!UNITS.horseArcher.charge,false);
  assert.ok(UNITS.horseScout.charge && UNITS.lancer.charge && UNITS.knight.charge);
 });
