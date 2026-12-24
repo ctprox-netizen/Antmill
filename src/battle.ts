@@ -4827,10 +4827,6 @@ export function hurt(b: Battle, o: Unit, dmg: number, by: Unit, ranged: boolean,
     if (by.docFx.slowedDmg && (o.slowUntil ?? 0) > b.t) dmg *= 1 + by.docFx.slowedDmg;
   }
   if (ranged && o.planted) dmg *= 1 - (UNITS[o.kind].pavise ?? 0); // 파비스: behind the planted board (no shield at all till then)
-  if (ranged) { // 파비스 근위대: a friend in the lee of its planted board, the shooter on the far side
-    const lee = b.units.find((g) => g !== o && g.planted && g.side === o.side && alive(g) && UNITS[g.kind].cover && d2(g, o) <= 1.8 && d2(by, g) < d2(by, o));
-    if (lee) dmg *= 1 - (UNITS[lee.kind].cover ?? 0);
-  }
   if (ranged && o.side === 'ally' && rel(b, 'helm')) dmg *= 0.92;
   if (o.side === 'ally' && rel(b, 'marshalBaton') && stillFor(b, o, 0.6)) dmg *= 0.75; // 원수의 지휘봉: holding still
   if (ranged && o.side === 'ally' && rel(b, 'wolfPelt') && !stillFor(b, o, 0.3)) dmg *= 0.8; // 칸의 늑대 가죽: on the move
@@ -4848,10 +4844,11 @@ export function hurt(b: Battle, o: Unit, dmg: number, by: Unit, ranged: boolean,
     if (ot.highSaddle && !bt.mounted) dmg *= 0.8;
   }
   // 거목 방벽: the great shield planted after standing a second, for itself and those close by
-  // 방벽: only the strongest nearby wall protection applies; no aura stacking.
+  // 방벽 묶음: 거목 방벽 (self 60%, near 50%) > 파비스 엄호 (30%) > 방패벽 (25%): only the strongest applies; no aura stacking. 파비스 세우기 (its own board) multiplies apart.
   if (ranged) {
     if (ot.bigWall && stillFor(b, o, 1)) dmg *= 0.4;
     else if (b.units.some((w) => w !== o && UNITS[w.kind].bigWall && alive(w) && w.side === o.side && d2(w, o) <= 1.8 && stillFor(b, w, 1))) dmg *= 0.5;
+    else if (b.units.some((g) => g !== o && g.planted && g.side === o.side && alive(g) && UNITS[g.kind].cover && d2(g, o) <= 1.8 && d2(by, g) < d2(by, o))) dmg *= 1 - Math.max(...b.units.filter((g) => g !== o && g.planted && g.side === o.side && alive(g) && UNITS[g.kind].cover && d2(g, o) <= 1.8 && d2(by, g) < d2(by, o)).map((g) => UNITS[g.kind].cover ?? 0)); // 파비스 엄호: in the lee of a planted board, the shooter on the far side
     else if (o.side === 'ally' && !ot.shieldWall && b.units.some((w) => w !== o && UNITS[w.kind].shieldWall && alive(w) && w.side === o.side && d2(w, o) <= 1.8)) dmg *= BATTLE.wallCut;
   }
   if (by.side === 'ally' && o.side === 'enemy' && ot.shield !== undefined && rel(b, 'ram')) dmg *= 1.35;
