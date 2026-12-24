@@ -2440,6 +2440,18 @@ diffuseColor *= texture2D(map, wuv);
           const at = v.root.position.clone().add(new THREE.Vector3(Math.sin(v.root.rotation.y) * 0.45, 0.75, Math.cos(v.root.rotation.y) * 0.45));
           this.burst(at, '#fff3c4', 16, 3.0, null, 0.05, 0.4, v.y);
         }
+        if (v && (e.word === '방패 쳐내기!' || e.word === '회전 휩쓸기!')) { // the hero's own skill: its motion and the dust of it (the skill's name is told by its heroSkill pop)
+          const ry = v.root.rotation.y;
+          if (e.word === '방패 쳐내기!') {
+            v.fig.bucklerBash();
+            this.burst(v.root.position.clone().add(new THREE.Vector3(Math.sin(ry) * 0.55, 0.7, Math.cos(ry) * 0.55)), '#fff3c4', 18, 3.2, null, 0.06, 0.4, v.y);
+          } else {
+            v.fig.staffSpin();
+            for (let i = 0; i < 12; i++) { const a = (i / 12) * Math.PI * 2; this.burst(v.root.position.clone().add(new THREE.Vector3(Math.sin(a) * 1.3, 0.08, Math.cos(a) * 1.3)).setY(v.y + 0.08), '#cdbf9a', 4, 1.6, null, 0.09, 0.6, v.y); }
+          }
+          break;
+        }
+        if (v && e.word === '쳐냄!') { v.fig.staffBlock(); this.burst(v.root.position.clone().add(new THREE.Vector3(Math.sin(v.root.rotation.y) * 0.4, 0.95, Math.cos(v.root.rotation.y) * 0.4)), '#e8d8b0', 8, 2.2, null, 0.05, 0.35, v.y); }
         const must = e.word === '저지!' || e.word === '응수!'; // 돌격 저지: always told, however busy the fight (the crowd of numbers once hid it)
         if (!v || (this.pops.length > 12 && !must)) break;
         if (must && this.pops.length > 12) { const old = this.pops.find((p) => !p.hi); if (old) { old.el.remove(); old.t = 99; } }
@@ -2682,7 +2694,7 @@ diffuseColor *= texture2D(map, wuv);
   }
 }
 
-export type PreviewMotion = 'idle' | 'run' | 'attack' | 'shoot' | 'guard' | 'hit' | 'fall' | 'cheer' | 'charge' | 'draw' | 'sheathe' | 'sword' | 'plant';
+export type PreviewMotion = 'skill' | 'idle' | 'run' | 'attack' | 'shoot' | 'guard' | 'hit' | 'fall' | 'cheer' | 'charge' | 'draw' | 'sheathe' | 'sword' | 'plant';
 /** The existing roster preview also hosts the codex animation viewer; never allocate another WebGL context. */
 export class Preview {
   private renderer: THREE.WebGLRenderer;
@@ -2776,21 +2788,21 @@ export class Preview {
     if (!d) return;
     d.motion = motion; d.elapsed = 0; d.next = 0;
     this.rebuild(d.kind, d.tier, d.look);
-    if (motion === 'sword' || motion === 'sheathe') this.model?.setCitadelWeapon(1);
+    if (motion === 'sword' || motion === 'sheathe' || (motion === 'skill' && d.kind === 'heroBuckler')) this.model?.setCitadelWeapon(1);
   }
 
   private animateDetail(dt: number) {
     const d = this.detail!, model = this.model!;
     const m = d.motion, st = UNITS[d.kind];
     d.elapsed += dt;
-    const period = m === 'fall' ? 2.3 : m === 'charge' ? 1.7 : m === 'draw' || m === 'sheathe' ? 2 : Math.max(1.2, m === 'sword' ? st.melee?.cooldown ?? 1.6 : st.cooldown);
+    const period = m === 'skill' ? 2.4 : m === 'fall' ? 2.3 : m === 'charge' ? 1.7 : m === 'draw' || m === 'sheathe' ? 2 : Math.max(1.2, m === 'sword' ? st.melee?.cooldown ?? 1.6 : st.cooldown);
     if (m === 'plant') { // 파비스: planted, a bolt loosed over its rim, taken up again, round and round
       const ph = d.elapsed % 4.2;
       model.planted = model.wall = ph < 3.2; // 은고개's pavise, or 거목 방벽's great shield
       if (ph >= 1.2 && d.next <= d.elapsed) { d.next = d.elapsed + 4.2; if (st.ranged) model.shoot(); }
     } else if (m === 'draw' || m === 'sheathe') {
       // Same blend and duration as the battle weapon swap.
-      const duration = m === 'draw' ? CITADEL_SWAP.draw : CITADEL_SWAP.sheath;
+      const duration = (m === 'draw' ? CITADEL_SWAP.draw : CITADEL_SWAP.sheath) * (d.kind === 'heroBuckler' ? 0.5 : 1); // 재빠른 손
       const blend = Math.min(1, (d.elapsed % period) / duration);
       model.setCitadelWeapon(m === 'draw' ? blend : 1 - blend);
     } else if (m !== 'idle' && m !== 'run' && d.elapsed >= d.next) {
@@ -2803,6 +2815,7 @@ export class Preview {
       else if (m === 'guard') this.model!.play('guard');
       else if (m === 'hit') this.model!.hurt(true);
       else if (m === 'cheer') this.model!.play('cheer');
+      else if (m === 'skill') { if (d.kind === 'heroBuckler') this.model!.bucklerBash(); else if (d.kind === 'heroStaff') this.model!.staffSpin(); }
     }
     // A charge uses the same gallop/trot and strike as in battle, then repeats.
     const chargeTime = d.elapsed % period;

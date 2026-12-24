@@ -16,7 +16,7 @@ export type UnitKind =
   | 'lancer' | 'knight'
   | 'retainer' | 'oathshield' | 'oathguard'
   | 'sandRetainer' | 'sandOathguard' | 'sandEmirGuard' | 'ironRetainer' | 'ironOathguard' | 'ironHouseGuard'
-  | 'heroSword' | 'heroSpear' | 'heroGreat' | 'heroBow' | 'heroXbow' | 'heroThrow' | 'heroSling' | 'heroLance' | 'heroAxes' | 'heroRapier'
+  | 'heroSword' | 'heroSpear' | 'heroGreat' | 'heroBow' | 'heroXbow' | 'heroThrow' | 'heroSling' | 'heroLance' | 'heroAxes' | 'heroRapier' | 'heroBuckler' | 'heroStaff'
   | 'skeleton' | 'charger' | 'shieldSkel' | 'archerSkel' | 'armoredSkel' | 'spearSkel' | 'shaman' | 'general'
   | 'boneKnight' | 'pikeSkel' | 'halberdSkel' | 'bowSkel' | 'wraithArcher' | 'ghoul' | 'boneRider'
   | 'raider' | 'shieldRaider' | 'berserkRaider' | 'javelinRaider' | 'bowRaider' | 'spearRaider' | 'huscarl' | 'hornblower' | 'jarl'
@@ -197,6 +197,8 @@ export const UNITS: Record<UnitKind, UnitStats> = {
   heroLance: { name: '기마 창 장수', mounted: true, charge: true, hp: 185, dmg: 21, cooldown: 2.0, range: MELEE + 0.3, speed: 3.7, def: 6, eva: 5, note: '돌격 기병. 평지 도움닫기 후 돌격 3배, 직접 이동으로 재돌격' },
   heroAxes: { name: '쌍도끼 장수', flank: 1.25, shieldBreak: 1.5, hp: 140, dmg: 8, cooldown: 0.72, range: MELEE, speed: 2.6, def: 0, eva: 8, note: '빠른 연타. 방패에 1.5배, 옆·뒤를 치면 더 아프다. 갑옷이 없다' },
   heroRapier: { name: '결투검 장수', hp: 125, dmg: 12, cooldown: 0.95, range: MELEE + 0.2, speed: 2.6, def: 1, acc: 98, eva: 20, note: '높은 회피. 한 명씩 정확히 찌른다' },
+  heroBuckler: { name: '경쇠뇌 장수', ranged: true, closeIn: 1.6, shield: 0.8, guard: 0.85, pierce: 0.3, meleePierce: 0, melee: { dmg: 11, cooldown: 0.9 }, hp: 135, dmg: 13, cooldown: 1.9, range: 7, speed: 2.5, def: 2, acc: 90, eva: 10, note: '가벼운 쇠뇌로 쏘다가, 적이 붙으면 숏소드와 버클러로 싸운다' },
+  heroStaff: { name: '막대 장수', hp: 160, dmg: 7, cooldown: 1.0, range: MELEE + 0.5, speed: 2.4, def: 1, eva: 15, note: '피해는 낮지만 맞힐 때마다 밀쳐내고 멈춰 세운다' },
   heroXbow: { name: '석궁 장수', ranged: true, pierce: 0.5, hp: 120, dmg: 17, cooldown: 2.7, range: 7, speed: 2.2, def: 1, acc: 90, eva: 5, note: '관통 사격. 방어력 절반 무시' },
   // 망자
   // 망자: 승급 트리 (FOE_TREES). 병사(T1)에서 방패·창·궁·돌격 네 갈래가 T4까지 오른다
@@ -520,7 +522,7 @@ export const MASS: Partial<Record<UnitKind, number>> = {
   marshRecruit: 1, marshBill: 1.1, marshGlaive: 1.3, marshReaper: 1.5, marshPike: 1.2,
   marshMace: 1.3, marshVeteranMace: 1.5, marshGuard: 1.7, marshSpearShield: 1.4, marshTowerShield: 1.9,
   marshSling: 0.85, marshVeteranSling: 0.9, marshCrossbow: 0.9,
-  heroSword: 1.4, heroSpear: 1.4, heroGreat: 1.5, heroBow: 1.3, heroXbow: 1.3, heroThrow: 1.3, heroSling: 1.3, heroLance: 1.6, heroAxes: 1.4, heroRapier: 1.3,
+  heroSword: 1.4, heroSpear: 1.4, heroGreat: 1.5, heroBow: 1.3, heroXbow: 1.3, heroThrow: 1.3, heroSling: 1.3, heroLance: 1.6, heroAxes: 1.4, heroRapier: 1.3, heroBuckler: 1.3, heroStaff: 1.4,
 };
 
 export const FOES = {
@@ -746,7 +748,7 @@ export const stageMight = (n: number) => 1 + FOES.lateMight * Math.max(0, n - 3)
 export const foeTiers = (n: number): [number, number] => { const sh = tierShares(n); return [1, sh[4] > 0 ? 3 : sh[3] > 0 ? 2 : 1]; };
 
 /** Direct fire: crossbows and throwers shoot flat and need a clear line from eye to target; bows loose high and can drop a shot over a rise. */
-export const CROSSBOW_SHOTS: ReadonlySet<UnitKind> = new Set<UnitKind>(['alpineRetainer','alpineHalberd','alpineGuard','crossbow','arbalest','repeater','paviseGuard','heroXbow','ironRetainer','ironOathguard','ironHouseGuard','ironXbow','heavyXbow','ironPiercer','whiteXbow','whitePavise','whiteVeteranXbow','crownCrossbow','marshCrossbow']);
+export const CROSSBOW_SHOTS: ReadonlySet<UnitKind> = new Set<UnitKind>(['heroBuckler','alpineRetainer','alpineHalberd','alpineGuard','crossbow','arbalest','repeater','paviseGuard','heroXbow','ironRetainer','ironOathguard','ironHouseGuard','ironXbow','heavyXbow','ironPiercer','whiteXbow','whitePavise','whiteVeteranXbow','crownCrossbow','marshCrossbow']);
 export const DIRECT_FIRE: ReadonlySet<UnitKind> = new Set<UnitKind>([...CROSSBOW_SHOTS, 'javelineer', 'axethrower', 'slinger', 'stoneSlinger','nomadJavelin','nomadVeteranJav','nomadEliteJav','marshSling','marshVeteranSling','heroThrow','heroSling']);
 export const SHORT: Partial<Record<UnitKind, string>> = {
   crownShield:'방패', crownPike:'장창', crownCrossbow:'쇠뇌', crownMace:'철퇴', crownHeavy:'중갑', crownKnight:'창기', crownGuard:'친위', raider: '약탈', shieldRaider: '방패벽', berserkRaider: '분노전사', javelinRaider: '투창', bowRaider: '사냥꾼', spearRaider: '수호자', huscarl: '호위병', hornblower: '뿔나팔', jarl: '족장', frostShield: '서리방패', warmonger: '전쟁광', bloodBreaker: '파쇄자', stormJavelin: '폭풍투창', skeleton: '병사', boneKnight: '철갑기사', pikeSkel: '장창', halberdSkel: '미늘창', bowSkel: '명궁', wraithArcher: '망령궁', ghoul: '약탈귀', boneRider: '기수', charger: '돌격', shieldSkel: '방패', archerSkel: '궁수', armoredSkel: '갑옷', spearSkel: '창병', shaman: '주술사', general: '장군', boneHusk: '잔해', thrall: '노예', sandSlave: '부역병', serf: '농노',
@@ -1446,7 +1448,7 @@ export const REALM_EVENTS: Record<Realm, EventId[]> = {
 };
 export const EVENT_LIST = REALM_EVENTS.dead;
 
-export type HeroKind = 'heroSword' | 'heroSpear' | 'heroGreat' | 'heroBow' | 'heroXbow' | 'heroThrow' | 'heroSling' | 'heroLance' | 'heroAxes' | 'heroRapier';
+export type HeroKind = 'heroSword' | 'heroSpear' | 'heroGreat' | 'heroBow' | 'heroXbow' | 'heroThrow' | 'heroSling' | 'heroLance' | 'heroAxes' | 'heroRapier' | 'heroBuckler' | 'heroStaff';
 /** Each kind of hero comes under one of five names and in one of five colours (cloak and trim), drawn when it joins. */
 export const HERO_NAMES: Record<HeroKind, string[]> = {
   heroGreat: ['바르크', '고드릭', '하랄', '브란', '울릭'],
@@ -1459,6 +1461,8 @@ export const HERO_NAMES: Record<HeroKind, string[]> = {
   heroLance: ['레오폴트', '아르망', '지크', '루돌프', '빌헬름'],
   heroAxes: ['토르핀', '스벤', '케틸', '하콘', '롤프'],
   heroRapier: ['이자벨', '비올렌', '세라', '아델', '루시엔'],
+  heroBuckler: ['니코', '파울', '야넥', '에밀', '로렌'],
+  heroStaff: ['하겐', '베다', '안셀름', '토마스', '일다'],
 };
 export const HERO_LOOKS = [
   { name: '진홍', color: '#d8342c' },
@@ -1520,6 +1524,8 @@ export const HERO_PERKS: Record<HeroKind, [Perk, Perk][]> = {
   heroLance: [['lastStand', 'momentum'], ['thrust', 'armorSplit'], ['execute', 'unyielding']],
   heroAxes: [['armorSplit', 'momentum'], ['whirl', 'unyielding'], ['execute', 'lastStand']],
   heroRapier: [['riposte', 'longHaft'], ['skewer', 'armorSplit'], ['execute', 'lastStand']],
+  heroBuckler: [['quickLoad', 'rapid'], ['riposte', 'block'], ['sniper', 'lastStand']],
+  heroStaff: [['longHaft', 'block'], ['whirl', 'taunt'], ['guardian', 'lastStand']],
 };
 
 // ---------- 기질 · 부상 · 흉터: what makes one soldier unlike the next ----------

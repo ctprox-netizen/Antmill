@@ -5,7 +5,7 @@ import type { HeroKind, Realm } from './data.ts';
 
 export interface HeroTrait { name: string; note: string }
 export interface HeroSkill extends HeroTrait { cooldown: number }
-export type HeroKey = 'elin' | 'gunter' | 'mira' | 'oswin' | 'bran' | 'ulric' | 'kai' | 'rowena' | 'rothan' | 'hedwig' | 'barak' | 'sigrid' | 'kasim' | 'laila' | 'marcel' | 'odo' | 'urs' | 'bern' | 'guillaume' | 'nessa' | 'magda' | 'isabel' | 'thorfinn' | 'leopold' | 'matilda' | 'bayar' | 'sorkhan';
+export type HeroKey = 'elin' | 'gunter' | 'mira' | 'oswin' | 'bran' | 'ulric' | 'kai' | 'rowena' | 'rothan' | 'hedwig' | 'barak' | 'sigrid' | 'kasim' | 'laila' | 'marcel' | 'odo' | 'urs' | 'bern' | 'guillaume' | 'nessa' | 'magda' | 'isabel' | 'thorfinn' | 'leopold' | 'matilda' | 'bayar' | 'sorkhan' | 'nico' | 'hagen';
 export interface HeroDef {
   id: number;
   key: HeroKey; // which passive and skill the battle gives it (HERO_FX)
@@ -97,6 +97,18 @@ export const HERO_DEFS: HeroDef[] = [
     passive: { name: '결투가의 눈', note: '정예 지휘관·장군·기마병 등 강한 적에게 피해 +30%' },
     skill: { name: '응수', note: '근접 공격을 처음 받는 순간 발동. 3.5초 동안 받는 근접 공격을 모두 쳐내고, 쳐낼 때마다 그 적을 찌름(공격력 75%)', cooldown: 16 },
     merit: ['강한 적 피해 +45%', '응수 5초'] },
+  { id: 28, key: 'nico', name: '니코', kind: 'heroBuckler', weapon: '경쇠뇌·숏소드·버클러', origin: '항구 경비대', region: null, look: 2,
+    short: '부두에서 밀수꾼을 쫓던 경비대원. 쏘다가 붙으면 칼을 뽑는다',
+    bio: '니코는 항구 경비대에서 밤마다 부두를 돌며 밀수꾼을 쫓았다. 좁은 골목에서는 긴 쇠뇌를 장전할 틈이 없어서, 가벼운 쇠뇌를 허리 고리에 걸고 숏소드와 손바닥만 한 버클러를 함께 들고 다녔다. 망자가 부두로 밀려온 밤에도 니코는 같은 방식으로 싸웠다. 멀리서는 쏘고, 붙으면 버클러로 밀쳐 낸 뒤 다시 쐈다. 경비대가 무너진 뒤에도 그 습관은 그대로 남았다.',
+    passive: { name: '재빠른 손', note: '쇠뇌와 칼을 바꿔 드는 시간 절반. 칼을 뽑은 뒤 첫 근접 공격 피해 +50%' },
+    skill: { name: '방패 쳐내기', note: '붙은 적을 버클러로 쳐서 1.5 밀쳐내고 0.8초 경직. 곧바로 쇠뇌를 들어 다음 한 발 피해 2배', cooldown: 12 },
+    merit: ['첫 근접 공격 피해 +80%', '경직 1.2초'] },
+  { id: 29, key: 'hagen', name: '하겐', kind: 'heroStaff', weapon: '긴 막대', origin: '떠돌이 순례 수도사', region: null, look: 4,
+    short: '날붙이를 들지 않겠다고 맹세한 순례자. 죽이기보다 쓰러뜨린다',
+    bio: '하겐은 산중 수도원의 문지기였다. 망자가 수도원 문을 넘던 밤, 형제들은 칼과 창을 들었지만 하겐은 날붙이를 들지 않겠다는 맹세를 끝내 깨지 않았다. 대신 문빗장으로 쓰던 참나무 막대를 들었다. 아침이 되었을 때 문 앞에는 쓰러진 망자들이 겹겹이 쌓여 있었고, 그 막대에는 날 하나 없이 손때만 짙게 배어 있었다. 지금은 순례길에서 만난 부대와 함께 걷는다. 하겐이 앞에 서면 적의 앞줄이 자꾸만 뒤로 밀려난다.',
+    passive: { name: '막대술', note: '근접 공격이 맞을 때마다 적을 0.5 밀쳐내고 0.3초 경직. 정면 근접 공격 15% 쳐냄' },
+    skill: { name: '회전 휩쓸기', note: '주변에 적이 둘 이상이면 막대를 크게 돌려 반경 1.8 안의 적을 1.5 밀쳐내고 1초 넘어뜨림(공격력 60%). 장군은 밀려나기만 함', cooldown: 12 },
+    merit: ['경직 0.5초', '2초 넘어뜨림'] },
   // ---------- 지역 장수: 망자 (1장) ----------
   { id: 11, key: 'hedwig', name: '헤드윅', kind: 'heroSword', weapon: '검방패 (십자 장검)', origin: '안개섬 수도원', region: 'dead', look: 1,
     short: '수도원의 동료들을 다시 잠들게 하려는 퇴마 기사',
@@ -249,6 +261,8 @@ export const HERO_FX = {
   isabel: { bigDmg: [0.3, 0.45], parryFor: [3.5, 5], parryMul: 0.75 },
   thorfinn: { killPace: [0.08, 0.1], killMax: 5, reach: 4.5, hitMul: [2.0, 3.0], slamR: 1.4, slamMul: 0.6, slamStun: 0.5 },
   leopold: { chargeDmg: [0.25, 0.4], rushFor: 2, rush: 0.2, reach: 6, lineN: [3, 4], lineMul: 3, lineStun: 0.6 },
+  nico: { swap: 0.5, freshMul: [0.5, 0.8], reach: 1.5, push: 1.5, stun: [0.8, 1.2], shotMul: 2 },
+  hagen: { push: 0.5, stun: [0.3, 0.5], parry: 0.15, spinR: 1.8, spinPush: 1.5, spinMul: 0.6, down: [1, 2], genPush: 0.5 },
 } as const satisfies Record<HeroKey, Record<string, number | readonly [number, number]>>;
 /** The value at this merit step: a pair's first value before the step that strengthens it, its second from then on. */
 export const fx = (v: number | readonly [number, number], strong: boolean) => (typeof v === 'number' ? v : v[strong ? 1 : 0]);
@@ -283,5 +297,7 @@ export const HERO_BODY: Record<HeroKey, HeroBody> = {
   isabel: { hp: 0.95, dmg: 1.05, def: 0, speed: 1.05, cooldown: 0.95, range: 0.1, eva: 5 },
   thorfinn: { hp: 1.0, dmg: 1.1, def: 0, speed: 1.05, cooldown: 0.95, range: 0, eva: 5 },
   leopold: { hp: 1.05, dmg: 1.05, def: 0, speed: 1.0, cooldown: 1.0, range: 0, eva: 0 },
+  nico: { hp: 1.0, dmg: 1.0, def: 0, speed: 1.0, cooldown: 1.0, range: 0, eva: 0 },
+  hagen: { hp: 1.0, dmg: 1.0, def: 0, speed: 1.0, cooldown: 1.0, range: 0, eva: 0 },
 };
 export const heroBody = (id: number): HeroBody | undefined => { const d = heroDef(id); return d ? HERO_BODY[d.key] : undefined; };
