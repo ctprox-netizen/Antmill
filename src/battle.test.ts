@@ -918,10 +918,10 @@ test('상성: a bane hits its dead harder, the dead hit their prey harder, other
   assert.equal(took(as(foe, 'shaman'), as(me, 'lancer'), false), 10 * COUNTERS.shaman!.mul, 'a rider on a shaman');
 });
 
-test('장수 명부: 27 fixed heroes, 12 common, 1 of the dead, 1-3 for each later realm, every one with a story, a passive and a skill', () => {
-  assert.equal(HERO_DEFS.length, 27);
-  assert.equal(new Set(HERO_DEFS.map((d) => d.id)).size, 27);
-  assert.equal(HERO_DEFS.filter((d) => d.region === null).length, 12);
+test('장수 명부: 29 fixed heroes, 14 common, 1 of the dead, 1-3 for each later realm, every one with a story, a passive and a skill', () => {
+  assert.equal(HERO_DEFS.length, 29);
+  assert.equal(new Set(HERO_DEFS.map((d) => d.id)).size, 29);
+  assert.equal(HERO_DEFS.filter((d) => d.region === null).length, 14);
   assert.equal(HERO_DEFS.filter((d) => d.region === 'dead').length, 1);
   for (const r of ['north', 'south', 'west', 'white', 'lion', 'wolf'] as const) { const n = HERO_DEFS.filter((d) => d.region === r).length; assert.ok(n >= 1 && n <= 3, r); }
   for (const d of HERO_DEFS) { assert.ok(d.bio.length > 120, d.name); assert.ok(d.passive.note && d.skill.cooldown > 0 && d.merit.length === 2, d.name); }

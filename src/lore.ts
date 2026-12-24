@@ -80,6 +80,8 @@ export const LORE: Partial<Record<UnitKind, string>> = {
   heroLance: '말과 창과 평지. 기사에게 필요한 것은 그 셋뿐이다.',
   heroAxes: '방패가 없으면 먼저 쓰러뜨리는 수밖에 없다.',
   heroRapier: '갑옷 틈은 손가락 하나 너비면 충분하다.',
+  heroBuckler: '쏠 수 있을 때 쏘고, 붙으면 찌른다. 부두의 규칙은 그게 전부다.',
+  heroStaff: '날을 세우지 않은 나무도 사람을 멈춰 세운다.',
   // 피오르 가문
   greyRetainer: '성은 무너졌어도 탑의 문장은 아직 방패 위에 있다.',
   greyOathKnight: '회색 탑의 서약: 섬에 마지막 등불이 꺼질 때까지.',

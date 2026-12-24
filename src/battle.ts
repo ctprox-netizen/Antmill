@@ -139,6 +139,7 @@ export interface Unit {
   markUntil?: number; // 흰매의 눈: arrows bite deeper till then
   slowUntil?: number; // 파고드는 베기: walks at half pace till then
   parryUntil?: number; // 응수: every blow at it turned aside till then
+  freshBlade?: boolean; // 재빠른 손 (니코): the sword just drawn, its first blow not yet struck
   rushUntil?: number;
   planted?: boolean; plantedAt?: number; stowUntil?: number; // 파비스: board down (since when), or being slung back till then
   leap?: { fx: number; fz: number; tx: number; tz: number; t0: number; dur: number; prey: number }; // 피의 도약 in the air: from, to, when, how long (the view lifts it on an arc)
@@ -1741,6 +1742,7 @@ function heroBlow(b: Battle, u: Unit, o: Unit, shoot: boolean, dmg: number) {
     case 'matilda': if (shoot && ot.mounted) dmg *= 1 + pv(u, HF.matilda.riderDmg); break;
     case 'sorkhan': if (!shoot && ot.mounted) { dmg *= 1 + pv(u, HF.sorkhan.riderDmg); o.slowUntil = Math.max(o.slowUntil ?? 0, b.t + HF.sorkhan.slowFor); } break;
     case 'barak': dmg *= 1 + Math.min(pv(u, HF.barak.rageMax), foesNear(b, u, HF.barak.rageR).length * pv(u, HF.barak.rageEach)); break;
+    case 'nico': if (!shoot && u.freshBlade) { u.freshBlade = false; dmg *= 1 + pv(u, HF.nico.freshMul); b.events.push({ type: 'counter', id: o.id, word: '빠른 손!' }); } break; // 재빠른 손
   }
   return dmg;
 }
@@ -1973,6 +1975,31 @@ const HERO_SKILLS: Record<HeroKey, (b: Battle, u: Unit, foe: Unit | null) => boo
     return true;
   },
   /** 창끝 돌파: a straight ride at the foe ahead, the lance through everyone on the road. */
+  /** 방패 쳐내기: the buckler's rim into the one at its sword, a shove and a stagger, and the crossbow up for a heavy shot. */
+  nico: (b, u, foe) => {
+    const o = foe && alive(foe) && d2(u, foe) <= HF.nico.reach ? foe : foesNear(b, u, HF.nico.reach).sort((p, q) => d2(u, p) - d2(u, q))[0];
+    if (!o || !(u.citadelSword || u.citadelSwap?.toSword)) return false; // only from the sword: up close, the blade already out
+    u.facing = Math.atan2(o.x - u.x, o.z - u.z);
+    shove(o, o.x - u.x, o.z - u.z, o.gen ? HF.hagen.genPush : HF.nico.push, u);
+    if (!o.gen) o.stun = Math.max(o.stun, sv(u, HF.nico.stun));
+    u.citadelSwap = { toSword: false, start: b.t, end: b.t + CITADEL_SWAP.sheath * HF.nico.swap }; // the sword back, the crossbow up
+    u.hShot = { ...u.hShot, mul: HF.nico.shotMul };
+    u.freshBlade = false; u.think = 0;
+    b.events.push({ type: 'counter', id: u.id, word: '방패 쳐내기!' });
+    return true;
+  },
+  /** 회전 휩쓸기: the staff swung right round, everyone close thrown back and off their feet. */
+  hagen: (b, u) => {
+    const near = foesNear(b, u, HF.hagen.spinR);
+    if (near.length < 2) return false;
+    for (const o of near) {
+      shove(o, o.x - u.x, o.z - u.z, o.gen ? HF.hagen.genPush : HF.hagen.spinPush, u);
+      if (!o.gen) o.stun = Math.max(o.stun, sv(u, HF.hagen.down));
+      hurt(b, o, heroBase(u) * HF.hagen.spinMul, u, false);
+    }
+    b.events.push({ type: 'counter', id: u.id, word: '회전 휩쓸기!' });
+    return true;
+  },
   leopold: (b, u, foe) => {
     if (!foe || u.tile.ramp >= 0 || d2(u, foe) > HF.leopold.reach || d2(u, foe) < 1.2) return false;
     const dx = foe.x - u.x, dz = foe.z - u.z, l = Math.hypot(dx, dz) || 1, len = Math.min(HF.leopold.reach, l + 2.2); // rides on through and past the first
@@ -2253,7 +2280,7 @@ function waves(b: Battle) {
 }
 
 // Timed hybrids draw at their existing closeIn distance, not just when their current target is near.
-export const hasSwordSwap = (kind: UnitKind) => kind === 'swordbow' || UNITS[kind].origin === 'citadel' || UNITS[kind].ammo !== undefined || (!!UNITS[kind].mounted && UNITS[kind].quiver !== undefined); // 궁기병: the blade on its back
+export const hasSwordSwap = (kind: UnitKind) => kind === 'swordbow' || kind === 'heroBuckler' || UNITS[kind].origin === 'citadel' || UNITS[kind].ammo !== undefined || (!!UNITS[kind].mounted && UNITS[kind].quiver !== undefined); // 궁기병: the blade on its back
 export const CITADEL_SWAP = { draw: .75, sheath: .65 } as const;
 export function citadelWeaponBlend(u: Unit, now: number) {
   const s = u.citadelSwap;
@@ -2276,12 +2303,13 @@ function citadelWeapon(b: Battle, u: Unit): Unit | null {
   }
   if (u.citadelSwap && b.t >= u.citadelSwap.end) {
     u.citadelSword = u.citadelSwap.toSword;
+    if (u.hk === 'nico') u.freshBlade = u.citadelSword; // 재빠른 손: the first cut after the draw
     u.citadelSwap = undefined;
     u.think = 0;
   }
   const toSword = exhausted || (!!near && !archer);
   if (!u.citadelSwap && !!u.citadelSword !== toSword) {
-    u.citadelSwap = { toSword, start: b.t, end: b.t + (toSword ? CITADEL_SWAP.draw : CITADEL_SWAP.sheath) };
+    u.citadelSwap = { toSword, start: b.t, end: b.t + (toSword ? CITADEL_SWAP.draw : CITADEL_SWAP.sheath) * (u.hk === 'nico' ? HF.nico.swap : 1) }; // 재빠른 손: half the time
   }
   return near;
 }
@@ -3928,6 +3956,11 @@ function strike(b: Battle, u: Unit, o: Unit) {
       o.hReady = b.t + DEF_OF.isabel.skill.cooldown;
       b.events.push({ type: 'heroSkill', id: o.id, name: DEF_OF.isabel.skill.name });
     }
+    if (!shoot && o.hk === 'hagen' && alive(o) && o.stun <= 0 && attackArc(o, u) === 'front' && b.rand() < HF.hagen.parry) { // 막대술: the staff knocks a blow from the front aside
+      b.events.push({ type: 'counter', id: o.id, word: '쳐냄!' });
+      return;
+    }
+    if (!shoot && u.hk === 'hagen' && !o.gen && alive(o)) { shove(o, o.x - u.x, o.z - u.z, HF.hagen.push, u); o.stun = Math.max(o.stun, pv(u, HF.hagen.stun)); } // 막대술: every blow that lands knocks back and stops
     if (!shoot && (o.parryUntil ?? 0) > b.t && alive(o)) { // 응수: turned aside, and answered
       b.events.push({ type: 'counter', id: o.id, word: '응수!' }); // the view plays its own beat and riposte for it, not an ordinary blow
       hurt(b, u, heroBase(o) * HF.isabel.parryMul, o, false);

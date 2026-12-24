@@ -231,3 +231,37 @@ test('이자벨·토르핀·레오폴트: 응수 turns a blow and answers it; �
     assert.ok(!h.lanceDash); assert.ok(h.z > z0 + 3, 'rode straight on'); assert.ok(b.t > 0.8, 'at riding pace, not a leap');
     assert.equal(fs.filter((f) => f.hp < 1e4).length, 3); assert.ok((h.rushUntil ?? 0) > b.t); }
 });
+
+test('니코: the sword comes out at half the time and its first cut is heavier; 방패 쳐내기 throws back the one at the sword and the crossbow comes up for a heavy shot', () => {
+  const { b, h, at } = field('nico');
+  h.hReady = 99;
+  const f = at('skeleton', 1.0, 0); f.hp = f.maxHp = 1e4; f.stun = 99;
+  let drewAt = -1;
+  for (let i = 0; i < 40 && drewAt < 0; i++) { tick(b); if (h.citadelSword) drewAt = b.t; }
+  assert.ok(drewAt > 0 && drewAt < 0.75 * HERO_FX.nico.swap + 0.3, `drawn quickly (${drewAt})`);
+  tick(b, 60);
+  const quick = b.events.filter((e) => e.type === 'counter' && e.word === '빠른 손!').length;
+  assert.equal(quick, 1, 'the first cut after the draw, and only that one, is the heavy one');
+  assert.equal(h.freshBlade, false);
+  h.hReady = 0; f.stun = 0; f.x = h.x + 1.0; f.z = h.z; const d0 = Math.hypot(f.x - h.x, f.z - h.z);
+  tick(b);
+  assert.ok(used(b, h), '방패 쳐내기');
+  tick(b, 10);
+  assert.ok(Math.hypot(f.x - h.x, f.z - h.z) > d0 + 0.6, 'thrown back');
+  assert.ok(f.stun > 0, 'staggered');
+  assert.equal(h.hShot?.mul, HERO_FX.nico.shotMul, 'the next bolt is a heavy one');
+});
+
+test('하겐: every blow knocks back and stops; 회전 휩쓸기 throws a crowd off their feet', () => {
+  { const { b, h, at } = field('hagen'); h.hReady = 99; const f = at('skeleton', 1.1, 0); f.hp = f.maxHp = 1e4; h.foe = f;
+    let hit = false; for (let i = 0; i < 60 && !hit; i++) { tick(b); hit = f.hp < f.maxHp; }
+    assert.ok(hit, 'a blow landed'); assert.ok(f.stun > 0 || (f.kv && Math.hypot(f.kv.x, f.kv.z) > 0), 'knocked back and stopped'); }
+  { const { b, h, at } = field('hagen'); h.hReady = 0;
+    const foes = [at('skeleton', 1.0, 0), at('skeleton', -1.0, 0), at('skeleton', 0, 1.0)]; for (const f of foes) { f.hp = f.maxHp = 1e4; }
+    tick(b);
+    assert.ok(used(b, h), '회전 휩쓸기');
+    assert.ok(foes.every((f) => f.stun >= 0.9 && f.hp < f.maxHp), 'every one down and struck');
+    tick(b, 10);
+    assert.ok(foes.every((f) => Math.hypot(f.x - h.x, f.z - h.z) > 1.4), 'all thrown back'); }
+  { const { b, h, at } = field('hagen'); h.hReady = 0; at('skeleton', 1.0, 0).hp = 1e4; tick(b); assert.ok(!used(b, h), 'not for one alone'); }
+});

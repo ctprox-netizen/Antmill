@@ -9,7 +9,7 @@ import { makeNeckRig } from './neckRig.ts';
 
 const GOLD = '#e8c14a', STEEL = '#c9ced6', DARK = '#2a2830', WOOD = '#7a5532', SKIN = '#e9c7a0', BONE = '#ede6d6';
 type Helm = 'kettle' | 'great' | 'crest' | 'fur' | 'horned' | 'hood' | 'cap' | 'skull' | 'crown' | 'bare' | 'turban' | 'sallet' | 'spire';
-type Weapon = 'staff' | 'javelins' | 'swordbow' | 'spear' | 'pike' | 'axe' | 'bigaxe' | 'axes' | 'dagger' | 'daggers' | 'bow' | 'longbow' | 'crossbow' | 'sword' | 'greatsword' | 'mace' | 'scimitar' | 'scimitars' | 'warhammer' | 'drum' | 'banner' | 'halberd';
+type Weapon = 'quarterstaff' | 'staff' | 'javelins' | 'swordbow' | 'spear' | 'pike' | 'axe' | 'bigaxe' | 'axes' | 'dagger' | 'daggers' | 'bow' | 'longbow' | 'crossbow' | 'sword' | 'greatsword' | 'mace' | 'scimitar' | 'scimitars' | 'warhammer' | 'drum' | 'banner' | 'halberd';
 interface Spec { billhook?: boolean; crownMark?: boolean; horseMelee?: 'sword' | 'scimitar' | 'axe'; /* 궁기병: the blade slung on its back, drawn once the quiver is spent */ body: string; trim: string; helm: Helm; weapon: Weapon; shield?: 'kite' | 'round' | 'tower' | 'spiked' | 'buckler' | 'rect'; cape?: string; gold?: boolean; size: number; horse?: string; barding?: boolean; plume?: string; house?: string;
   metal?: string; // helm and blade colour, in place of steel (the iron kingdom's blackened iron)
   sash?: string; veil?: string; // 남방: a cloth sash at the waist, a cloth across the face
@@ -32,6 +32,7 @@ interface Spec { billhook?: boolean; crownMark?: boolean; horseMelee?: 'sword' |
   slashed?: string; // 은고개: puffed, slashed sleeves and a striped doublet in this colour, in place of plate
   throwKind?: 'javelin' | 'stone' | 'axe';
   xbow?: 'heavy' | 'repeat'; // 중석궁: a long heavy bow and a crank / 연노: the bolt box on top
+  hipSword?: boolean; // 경쇠뇌 장수: a short sword at the left hip, drawn across the body when a foe comes close; a round buckler strapped to the left forearm
   rapier?: boolean; // 결투검: a long thin blade with a cup guard, and a parrying dagger in the off hand
   plant?: boolean; // 은고개: the pavise comes off the back and is planted in front when standing
   pavise?: boolean; // 방패 석궁병: the great shield slung on the back, where it shows from every side
@@ -139,6 +140,8 @@ const SPECS: Record<UnitKind, Spec> = {
   heroXbow: { body: '#9aa0a8', trim: '#d8342c', helm: 'kettle', weapon: 'crossbow', shield: 'kite', cape: '#d8342c', gold: true, size: 0.9, helmGold: true },
   heroLance: { body: '#b8bec8', trim: '#d8342c', helm: 'great', weapon: 'pike', shield: 'kite', cape: '#d8342c', gold: true, size: 0.84, helmGold: true, horse: '#e8e4dc', barding: true },
   heroAxes: { body: '#8a6a4a', trim: '#d8342c', helm: 'bare', weapon: 'axes', cape: '#d8342c', gold: true, size: 0.92 },
+  heroBuckler: { body: '#4a5a6e', trim: '#2f5fc0', helm: 'bare', weapon: 'crossbow', hipSword: true, shield: 'buckler', cape: '#2f5fc0', gold: true, size: 0.86 },
+  heroStaff: { body: '#8a7a62', trim: '#6a5a46', helm: 'hood', weapon: 'quarterstaff', cape: undefined, gold: false, size: 0.88 },
   heroRapier: { body: '#6a3044', trim: '#d8342c', helm: 'bare', weapon: 'sword', rapier: true, cape: '#d8342c', gold: true, size: 0.84 },
   boneHusk: { body: '#a39d90', trim: '#6a655a', helm: 'skull', weapon: 'dagger', size: 0.64 },
   thrall: { body: '#6a5a48', trim: '#4a3a2a', helm: 'bare', weapon: 'dagger', size: 0.68 },
@@ -258,9 +261,9 @@ for (const k of Object.keys(SPECS) as UnitKind[]) if (UNITS[k].ammo !== undefine
 /** 설정 · 타격 표시: whether a struck figure glows red for a moment. */
 
 // 장수: every hero is its own person, drawn on its kind's body with its own weapon, head and trappings
-type HeroHead = 'lionHelm' | 'nasal' | 'pot' | 'furhood' | 'arena' | 'brim' | 'beret' | 'leathercap';
+type HeroHead = 'lionHelm' | 'nasal' | 'pot' | 'furhood' | 'arena' | 'brim' | 'beret' | 'leathercap' | 'coif' | 'cowl';
 type HeroGear = 'keys' | 'fur' | 'backShield' | 'baton' | 'wraps' | 'handAxe' | 'shoulderCloth' | 'quiver' | 'leaf' | 'charm' | 'lantern'
-  | 'epaulette' | 'pouch' | 'flask' | 'rosary' | 'wolf' | 'boneNecklace' | 'rope' | 'waterskin' | 'bracer' | 'paviseBack' | 'apron' | 'tools' | 'slashed' | 'chestBand' | 'woad' | 'armRings' | 'ruff' | 'pennant';
+  | 'epaulette' | 'pouch' | 'flask' | 'rosary' | 'wolf' | 'boneNecklace' | 'rope' | 'waterskin' | 'bracer' | 'paviseBack' | 'apron' | 'tools' | 'slashed' | 'chestBand' | 'woad' | 'armRings' | 'ruff' | 'pennant' | 'brigandine' | 'boltBag' | 'robe' | 'ropeBelt' | 'beads' | 'gourd';
 interface HeroLook {
   head?: HeroHead; // a head of its own, in place of the kind's helm
   hair?: string; long?: boolean; beard?: string | null; band?: string; scar?: boolean; // a bare head
@@ -299,6 +302,8 @@ const HERO_SPECS: Record<HeroKey, Partial<Spec>> = {
   leopold: { body: '#d8dde4', trim: '#a8322b', helm: 'great', metal: '#e4e8ee', plume: '#f4f0e8', cape: '#a8322b', lion: true, gold: true, horse: '#2a2420', barding: true, helmGold: undefined, look: { head: 'lionHelm', accent: '#e0b040', gear: ['pennant', 'epaulette'] } },
   thorfinn: { body: '#d0a07c', trim: '#3a3a40', helm: 'bare', cape: undefined, gold: false, metal: '#b8bcc4', look: { hair: '#e0b860', long: true, beard: '#e0b860', band: '#2f5a8a', scar: true, accent: '#2f6aa8', gear: ['wolf', 'woad', 'armRings', 'boneNecklace'] } },
   isabel: { body: '#1e2a4a', trim: '#141a2c', cape: undefined, gold: true, look: { head: 'beret', hatColor: '#141a2c', feather: '#e0b040', hair: '#2a1810', long: true, beard: null, accent: '#b8202a', gear: ['ruff', 'chestBand', 'shoulderCloth'] } },
+  nico: { body: '#46566a', trim: '#2a3446', helm: 'bare', cape: undefined, gold: false, metal: '#9aa0a8', look: { head: 'coif', accent: '#2f6fb8', gear: ['brigandine', 'chestBand', 'boltBag'] } },
+  hagen: { body: '#7e7262', trim: '#5e5244', helm: 'bare', cape: undefined, gold: false, look: { head: 'cowl', hatColor: '#6e6252', beard: '#a8a296', accent: '#d2bf92', gear: ['robe', 'ropeBelt', 'beads', 'gourd'] } },
   matilda: { body: '#5a6a3a', trim: '#8a5a2c', helm: 'bare', cape: '#4a5a30', gold: false, look: { hair: '#8a4a24', long: true, beard: null, band: '#a8322b', bowColor: '#5a3a1e', gear: ['quiver', 'bracer', 'pouch'] } },
 };
 const HERO_BY_LOOK = new Map(HERO_DEFS.map((d) => [heroLook(d.id), d.key]));
@@ -319,9 +324,10 @@ export const kindColor = (k: UnitKind) => SPECS[k].cape ?? null;
 const SHOULDER_R = new THREE.Vector3(0.3, 0.62, 0), SHOULDER_L = new THREE.Vector3(-0.3, 0.62, 0);
 const heavyMelee = (w: Weapon) => w === 'greatsword' || w === 'bigaxe' || w === 'warhammer' || w === 'halberd';
 const poleMelee = (w: Weapon) => w === 'spear' || w === 'pike';
+const staffMelee = (w: Weapon) => w === 'quarterstaff'; // 막대 장수: a plain long stick, both hands well apart on it
 const bowWeapon = (w: Weapon) => w === 'bow' || w === 'longbow' || w === 'swordbow';
 const dualWeapon = (w: Weapon) => w === 'axes' || w === 'daggers' || w === 'scimitars';
-const separateMelee = (s: Spec) => !s.horse && (heavyMelee(s.weapon) || (!s.shield && poleMelee(s.weapon)));
+const separateMelee = (s: Spec) => !s.horse && (heavyMelee(s.weapon) || staffMelee(s.weapon) || (!s.shield && poleMelee(s.weapon)));
 const BOW_STRING_GEO = new THREE.CylinderGeometry(.008,.008,1,4);
 const BOW_STRING_MAT = new THREE.MeshLambertMaterial({color:'#d8c9a6'});
 const BOW_ARROW_GEO = new THREE.CylinderGeometry(.013,.013,.74,5);
@@ -348,6 +354,17 @@ const POLE_POSES: Partial<Record<Move, readonly GripPose[]>> = {
   stab: [POLE_REST, [.27,.46,-.02, -.08,.14,.99], [.16,.52,.34, -.05,.05,1], [.22,.46,.18, -.08,.12,.99], POLE_REST],
   deepStab: [POLE_REST, [.30,.44,-.05, -.10,.12,.99], [.12,.54,.38, -.01,.03,1], [.22,.46,.18, -.08,.10,.99], POLE_REST],
   spearSweep: [POLE_REST, [.30,.52,.08, .72,.13,.68], [.14,.54,.30, -.22,.04,.97], [.02,.52,.22, -.70,.17,.69], POLE_REST],
+};
+// 막대 장수: the staff held in guard across the body, the right hand at the hip, the left well up the shaft, its far end
+// up and forward at the foe's head; at ease it is a walking stick in the right hand
+const STAFF_REST: GripPose = [.16,.44,.04, -.22,.42,.88];
+const STAFF_CARRY: GripPose = [.36,.6,.08, .03,1,.08];
+const STAFF_POSES: Partial<Record<Move, readonly GripPose[]>> = {
+  staffThrust: [STAFF_REST, [.24,.46,-.1, -.12,.3,.95], [.06,.54,.32, -.04,.12,.99], [.12,.5,.2, -.08,.2,.97], STAFF_REST], // the far end driven straight in
+  staffSwing: [STAFF_REST, [.28,.56,0, .75,.45,.48], [.12,.54,.18, -.15,.22,.96], [0,.55,.16, -.85,.2,.48], STAFF_REST], // cocked to the right, swung across at the head
+  staffLow: [STAFF_REST, [.3,.6,.04, .6,.55,.58], [.12,.42,.22, -.1,-.24,.96], [-.04,.4,.18, -.82,-.2,.52], STAFF_REST], // down at the ankles
+  staffSpin: [STAFF_REST, [.12,.86,.12, -.98,.18,.1], [.18,.6,.2, -1,.02,.08], [.18,.6,.2, -1,.02,.08], STAFF_REST], // up over the head, then flat across the chest as the body turns right round
+  staffBlock: [STAFF_REST, [.16,.82,.2, -.95,.25,.15], [.16,.82,.2, -.95,.25,.15], [.16,.7,.18, -.8,.4,.4], STAFF_REST], // flat and high, the blow caught on the shaft
 };
 const GRIP_KEYS = [0,.28,.48,.68,1] as const;
 type GripArm = { upper: THREE.Group; fore: THREE.Group; hand: THREE.Object3D; side: number };
@@ -528,7 +545,7 @@ function build(s: Spec) {
     shape(gripFore, new THREE.SphereGeometry(.065, 6, 4), s.body, 0, 0);
     shape(gripFore, new THREE.SphereGeometry(.076, 6, 4), s.trim, 0, GRIP_SEGMENT);
   }
-  const swapXbow = s.backSword || s.weapon === 'swordbow' || s.throwKind || s.horseMelee ? new THREE.Group() : null, swapSword = swapXbow ? new THREE.Group() : null;
+  const swapXbow = s.backSword || s.hipSword || s.weapon === 'swordbow' || s.throwKind || s.horseMelee ? new THREE.Group() : null, swapSword = swapXbow ? new THREE.Group() : null;
   const crossbowPart = s.weapon === 'crossbow' && !swapXbow ? new THREE.Group() : null;
   let pavisePart: THREE.Group | null = null; // 은고개: the board on its own, to be taken off the back and planted
   const metal = s.metal ?? (s.gold ? GOLD : STEEL), helm = s.helmGold ? GOLD : s.helmMetal ?? s.metal ?? STEEL, trimGold = s.gold && !s.helmGold && !s.metal, blade = s.metal ? '#8a8e96' : STEEL;
@@ -617,6 +634,24 @@ function build(s: Spec) {
         const cap = shape(head, new THREE.SphereGeometry(0.27, 10, 6), L.hatColor ?? '#b8202a', 0.04, 0.13);
         cap.scale.set(1, 0.32, 1); cap.rotation.z = 0.18;
         if (L.feather) { feather(L.feather, 0.2, 0.24, -0.04, -0.2, -1.0); feather(L.feather, 0.16, 0.28, -0.1, -0.5, -0.8); }
+        return true;
+      }
+      case 'coif': { // 니코: a mail coif close round the face, a mail cape on the shoulders, a dark leather cap over it
+        face(-0.05);
+        const mail = s.metal ?? '#9aa0a8';
+        shape(head, new THREE.SphereGeometry(0.235, 9, 6, Math.PI / 2 + 0.65, Math.PI * 2 - 1.3, 0, Math.PI / 1.45), mail, 0, 0.0, 0, true);
+        shape(head, new THREE.TorusGeometry(0.155, 0.03, 4, 10), mail, 0, -0.05, 0.15);
+        shape(head, new THREE.SphereGeometry(0.215, 8, 4, 0, Math.PI * 2, 0, Math.PI / 3.4), '#2e2620', 0, 0.07);
+        for (let i = 0; i < 4; i++) shape(head, new THREE.BoxGeometry(0.03, 0.02, 0.012), '#6e747c', -0.06 + i * 0.04, -0.2, 0.17); // the rings show at the chin
+        return true;
+      }
+      case 'cowl': { // 하겐: a deep monk's cowl up over the head, its point falling down the back; a short grey beard under it
+        face(-0.05);
+        const c = L.hatColor ?? '#6e6252';
+        shape(head, new THREE.SphereGeometry(0.255, 9, 6, Math.PI / 2 + 0.6, Math.PI * 2 - 1.2, 0, Math.PI / 1.35), c, 0, 0.02, -0.01, true);
+        shape(head, new THREE.TorusGeometry(0.17, 0.045, 5, 12, Math.PI * 1.25), c, 0, 0.0, 0.14).rotation.z = -Math.PI * 0.125 + Math.PI / 2 - Math.PI * 0.5;
+        const tail = shape(head, new THREE.ConeGeometry(0.11, 0.34, 6), c, 0, 0.02, -0.26); tail.rotation.x = -2.2;
+        if (L.beard) { const bd = shape(head, new THREE.ConeGeometry(0.12, 0.2, 6), L.beard, 0, -0.2, 0.2); bd.rotation.x = Math.PI - 0.35; }
         return true;
       }
       case 'leathercap': // a work cap of leather, a short brim, a brand on its front
@@ -882,6 +917,13 @@ function build(s: Spec) {
     }
     case 'axes': if(!s.throwKind){axe(handR, false); axe(handL, false);} break;
     case 'dagger': dagger(handR); break;
+    case 'quarterstaff': { // 하겐: a plain oak stick taller than he is, its two ends dark with the hands' grease; no iron anywhere
+      const g = gripWeapon!, len = 1.85, mid = 0.3; // the right hand a third of the way up, the left well above it
+      shape(g, new THREE.CylinderGeometry(0.03, 0.032, len, 6), '#9a7a52', 0, mid);
+      for (const y of [mid - len / 2 + 0.11, mid + len / 2 - 0.11]) shape(g, new THREE.CylinderGeometry(0.035, 0.035, 0.22, 6), '#4a3020', 0, y);
+      for (const y of [0.02, 0.4]) shape(g, new THREE.CylinderGeometry(0.036, 0.036, 0.05, 6), '#c8b48a', 0, y); // cord wound where the hands go
+      break;
+    }
     case 'staff': // a crooked stick with a green light at its head
       shaft(handR, 1.3);
       shape(handR, new THREE.IcosahedronGeometry(0.09, 0), '#7cf0b0', 0, 1.02);
@@ -1043,6 +1085,11 @@ function build(s: Spec) {
     const c = shape(body, new THREE.TorusGeometry(0.1, 0.025, 4, 10, Math.PI * 1.3), GOLD, 0, 0.56, 0.3);
     c.rotation.z = -Math.PI * 0.15 - Math.PI / 2;
   }
+  if (s.hipSword && swapSword) { // 니코: a short arming sword, and its scabbard at the left hip
+    sword(swapSword, 0.4);
+    const sc = new THREE.Group(); sc.position.set(-0.25, 0.5, 0.1); sc.rotation.set(0.35, 0, Math.PI - 0.35); body.add(sc);
+    shape(sc, new THREE.BoxGeometry(0.09, 0.38, 0.05), '#3a2a1c', 0, 0.24); shape(sc, new THREE.BoxGeometry(0.1, 0.05, 0.06), s.metal ?? STEEL, 0, 0.55);
+  }
   if (s.backSword && swapSword) { // separate grip-centred greatsword, carried on the back or in the hands
     shape(swapSword, new THREE.BoxGeometry(0.08, 0.95, 0.035), s.metal ?? STEEL, 0, .60);
     shape(swapSword, new THREE.BoxGeometry(0.28, 0.045, 0.06), s.gold ? GOLD : DARK, 0, .13);
@@ -1103,7 +1150,12 @@ function build(s: Spec) {
     const p = shape(body, new THREE.SphereGeometry(0.15, 8, 5, 0, Math.PI * 2, 0, Math.PI / 2), s.metal ?? STEEL, x * 0.28, 0.72);
     p.scale.set(1.1, 0.7, 1.1);
   }
-  if (s.shield === 'buckler') { // 남방: a small round shield of hide on wood, a bright boss
+  if (s.shield === 'buckler' && s.hipSword) { // 니코: a small round steel buckler strapped to the left forearm, facing out, a boss in the middle
+    const face = new THREE.Vector3(-0.55, 0.1, 0.83).normalize(), up = new THREE.Vector3(0, 1, 0);
+    for (const [geo, c, d] of [[new THREE.CylinderGeometry(0.17, 0.17, 0.035, 12), s.metal ?? STEEL, 0], [new THREE.CylinderGeometry(0.175, 0.175, 0.02, 12), s.trim, -0.012], [new THREE.SphereGeometry(0.055, 6, 4), GOLD, 0.02]] as const) {
+      const m = shape(armL, geo, c, -0.07 + face.x * d, -0.1 + face.y * d, 0.12 + face.z * d); m.quaternion.setFromUnitVectors(up, face);
+    }
+  } else if (s.shield === 'buckler') { // 남방: a small round shield of hide on wood, a bright boss
     const sh = shape(handL, new THREE.CylinderGeometry(0.17, 0.17, 0.04, 10), '#8a5a32', 0, 0, 0.1);
     sh.rotation.x = Math.PI / 2;
     shape(handL, new THREE.TorusGeometry(0.17, 0.02, 4, 12), s.trim, 0, 0, 0.1);
@@ -1264,6 +1316,41 @@ function build(s: Spec) {
       shape(body, new THREE.BoxGeometry(0.44, 0.6, 0.05), '#6a5a48', 0, 0.55, -0.35);
       shape(body, new THREE.BoxGeometry(0.08, 0.6, 0.02), '#3a2e24', 0, 0.55, -0.38);
       break;
+    case 'brigandine': { // 니코: a dark leather brigandine over the coat, rows of steel rivets, laced at the side
+      shape(body, new THREE.CylinderGeometry(0.295, 0.305, 0.4, 8, 1, true), '#3a2c24', 0, 0.6, 0, true);
+      for (let r = 0; r < 4; r++) for (let c = -2; c <= 2; c++) shape(body, new THREE.SphereGeometry(0.014, 4, 3), '#c9ced6', c * 0.07, 0.46 + r * 0.09, 0.3);
+      for (let r = 0; r < 3; r++) for (const c of [-1, 1]) shape(body, new THREE.SphereGeometry(0.014, 4, 3), '#c9ced6', c * 0.08, 0.5 + r * 0.1, -0.3);
+      break;
+    }
+    case 'boltBag': { // 니코: a stiff leather bolt bag at the right hip, the fletched ends of the bolts standing out of it
+      const q = new THREE.Group(); q.position.set(0.25, 0.3, 0.08); q.rotation.set(0.25, 0, -0.15); body.add(q);
+      shape(q, new THREE.BoxGeometry(0.1, 0.2, 0.08), '#5a3a22', 0, 0);
+      shape(q, new THREE.BoxGeometry(0.11, 0.03, 0.09), accent, 0, 0.09);
+      for (const [x, z] of [[-0.025, -0.015], [0.015, 0.015], [0.03, -0.02]]) { shape(q, new THREE.CylinderGeometry(0.008, 0.008, 0.12, 4), '#8a6a44', x, 0.15, z); shape(q, new THREE.BoxGeometry(0.03, 0.04, 0.005), '#e8e0d0', x, 0.2, z); }
+      break;
+    }
+    case 'robe': { // 하겐: the habit falls to the ankles, its hem frayed; the sleeves wide at the wrist
+      shape(body, new THREE.CylinderGeometry(0.31, 0.36, 0.34, 9, 1, true), s.body, 0, 0.23, 0, true);
+      shape(body, new THREE.CylinderGeometry(0.365, 0.365, 0.03, 9, 1, true), s.trim, 0, 0.07, 0, true);
+      for (const arm of [armR, armL]) { const cuff = shape(arm, new THREE.CylinderGeometry(0.06, 0.1, 0.12, 7, 1, true), s.body, 0, -0.125, 0.15, true); cuff.rotation.x = Math.PI / 2 - 0.4; }
+      break;
+    }
+    case 'ropeBelt': { // 하겐: a knotted rope for a belt, its three-knotted end hanging at the front
+      shape(body, new THREE.TorusGeometry(0.31, 0.022, 4, 14).rotateX(Math.PI / 2), accent, 0, 0.42);
+      for (let i = 0; i < 3; i++) { shape(body, new THREE.CylinderGeometry(0.016, 0.016, 0.1, 4), accent, 0.07, 0.34 - i * 0.1, 0.31); shape(body, new THREE.SphereGeometry(0.028, 5, 4), accent, 0.07, 0.3 - i * 0.1, 0.31); }
+      break;
+    }
+    case 'beads': { // 하겐: a long string of wooden prayer beads looped from the belt, a plain wooden cross at its end
+      for (let i = 0; i < 9; i++) { const a = (i / 8) * Math.PI; shape(body, new THREE.SphereGeometry(0.02, 4, 3), '#5a3a1e', -0.16 - Math.sin(a) * 0.05, 0.4 - (1 - Math.cos(a)) * 0.09, 0.29); }
+      shape(body, new THREE.BoxGeometry(0.022, 0.09, 0.015), '#4a3020', -0.16, 0.18, 0.3); shape(body, new THREE.BoxGeometry(0.06, 0.02, 0.015), '#4a3020', -0.16, 0.2, 0.3);
+      break;
+    }
+    case 'gourd': { // 하겐: a dried gourd for water, hanging at the right hip by a cord
+      const g1 = shape(body, new THREE.SphereGeometry(0.075, 7, 5), '#c09a52', 0.27, 0.26, 0.06); g1.scale.set(1, 1.05, 1);
+      shape(body, new THREE.SphereGeometry(0.05, 6, 4), '#c09a52', 0.27, 0.36, 0.06);
+      shape(body, new THREE.CylinderGeometry(0.015, 0.015, 0.05, 5), '#5a3a1e', 0.27, 0.42, 0.06);
+      break;
+    }
     case 'apron': shape(body, new THREE.BoxGeometry(0.34, 0.42, 0.03), '#5a3a20', 0, 0.32, 0.3); break;
     case 'tools': for (const [x, h] of [[0.2, 0.16], [0.25, 0.12]]) shape(body, new THREE.BoxGeometry(0.03, h, 0.03), '#6e7078', x, 0.3, 0.2); break;
     case 'slashed': // 백십자 용병: red and white slashed cloth, puffed sleeves
@@ -1414,8 +1501,8 @@ function foeSpec(kind: UnitKind, tier: number): Spec {
 const horses = new Map<UnitKind, ReturnType<typeof buildHorse>>();
 
 // ---------- moving ----------
-export type Move = 'lanceCouch' | 'parryRiposte' | 'fencerLunge' | 'fencerFlick' | 'leapChop' | 'chop' | 'sweep' | 'upper' | 'stab' | 'deepStab' | 'spearSweep' | 'lanceDrive' | 'braceThrust' | 'lanceSweep' | 'heavySpin' | 'shoot' | 'shootBrace' | 'shootTwist' | 'hit' | 'guard' | 'dodge' | 'cheer' | 'block';
-const LENGTH: Record<Move, number> = { lanceCouch: 0.6, parryRiposte: 0.72, fencerLunge: 0.5, fencerFlick: 0.36, leapChop: 0.8, chop: 0.48, sweep: 0.46, upper: 0.44, stab: 0.42, deepStab: 0.5, spearSweep: 0.48, lanceDrive: 0.46, braceThrust: 0.62, lanceSweep: 0.5, heavySpin: 0.62, shoot: 0.38, shootBrace: 0.44, shootTwist: 0.46, hit: 0.3, guard: 0.4, dodge: 0.34, cheer: 0.9, block: 0.9 };
+export type Move = 'staffThrust' | 'staffSwing' | 'staffLow' | 'staffSpin' | 'staffBlock' | 'bucklerPunch' | 'bucklerBash' | 'lanceCouch' | 'parryRiposte' | 'fencerLunge' | 'fencerFlick' | 'leapChop' | 'chop' | 'sweep' | 'upper' | 'stab' | 'deepStab' | 'spearSweep' | 'lanceDrive' | 'braceThrust' | 'lanceSweep' | 'heavySpin' | 'shoot' | 'shootBrace' | 'shootTwist' | 'hit' | 'guard' | 'dodge' | 'cheer' | 'block';
+const LENGTH: Record<Move, number> = { staffThrust: 0.42, staffSwing: 0.46, staffLow: 0.5, staffSpin: 1.0, staffBlock: 0.42, bucklerPunch: 0.4, bucklerBash: 0.62, lanceCouch: 0.6, parryRiposte: 0.72, fencerLunge: 0.5, fencerFlick: 0.36, leapChop: 0.8, chop: 0.48, sweep: 0.46, upper: 0.44, stab: 0.42, deepStab: 0.5, spearSweep: 0.48, lanceDrive: 0.46, braceThrust: 0.62, lanceSweep: 0.5, heavySpin: 0.62, shoot: 0.38, shootBrace: 0.44, shootTwist: 0.46, hit: 0.3, guard: 0.4, dodge: 0.34, cheer: 0.9, block: 0.9 };
 const SWINGS: Move[] = ['chop', 'sweep', 'upper'];
 const ease = (k: number) => k * k * (3 - 2 * k);
 const clamp01 = (k: number) => Math.min(1, Math.max(0, k));
@@ -1449,7 +1536,7 @@ export class Figure {
   private gripArms: GripArm[] = [];
   private gripFrame: { move: Move; k: number } | null = null;
   private poleLow = 0; // a spear: 0 carried upright at ease, 1 levelled with both hands
-  private get twoHandGrip() { return this.gripArms.length === 2 && (this.great || (!this.shield && !this.horse && poleMelee(this.spec.weapon))); }
+  private get twoHandGrip() { return this.gripArms.length === 2 && (this.great || (!this.shield && !this.horse && (poleMelee(this.spec.weapon) || staffMelee(this.spec.weapon)))); }
   /** 공격 간격 (s): a slow striker winds up longer and recovers longer, so the gap between blows is filled by the blow itself. */
   private attackGap = 0;
   setAttackPace(cooldown: number) { this.attackGap = Number.isFinite(cooldown) && cooldown > 0 ? cooldown : 0; }
@@ -1457,7 +1544,7 @@ export class Figure {
   get anticipationWindow() { return this.bowPart || this.spec.weapon==='crossbow' ? Math.max(.68, Math.min(this.attackGap * .45, 1)) : this.meleeAnticipation; }
   /** How long the follow-through and recovery after a blow take: the clip's own, stretched toward a third of the gap. */
   private recoveryFor(move: Move) { const rest = .52 * this.moveLength(move) / this.tempo; return Math.max(rest, Math.min(this.attackGap * .33, .9)); }
-  private isAttackMove(move: Move | null) { return !!move && move !== 'hit' && move !== 'guard' && move !== 'dodge' && move !== 'cheer' && move !== 'block'; }
+  private isAttackMove(move: Move | null) { return !!move && move !== 'hit' && move !== 'guard' && move !== 'dodge' && move !== 'cheer' && move !== 'block' && move !== 'staffBlock'; }
   private moveLength(move: Move) {
     const attack = move === 'chop' || move === 'sweep' || move === 'upper' || move === 'heavySpin';
     const thrust = move === 'stab' || move === 'deepStab' || move === 'spearSweep';
@@ -1758,7 +1845,7 @@ export class Figure {
     if (!this.citadelBlade) return;
     const next = clamp01(blend);
     // Drop a previous attack pose as soon as the swordbow actually switches weapon.
-    if ((this.kind === 'swordbow' || this.spec.throwKind || this.spec.horseMelee) && next !== this.citadelBlend && next > 0 && next < 1) {
+    if ((this.kind === 'swordbow' || this.spec.throwKind || this.spec.horseMelee || this.spec.hipSword) && next !== this.citadelBlend && next > 0 && next < 1) {
       this.move = null; this.preparing = this.retreatingPose = this.contactFrame = false; this.lunge = -1;
     }
     this.citadelBlend = next;
@@ -1773,6 +1860,8 @@ export class Figure {
   private meleeMove(): Move {
     let options: Move[];
     if (this.spec.throwKind) options = this.spec.throwKind==='axe'?['chop','sweep']:['chop','upper','stab'];
+    else if (staffMelee(this.spec.weapon)) options = ['staffThrust', 'staffSwing', 'staffLow']; // 막대술: a straight drive, a swing at the head, a sweep at the ankles
+    else if (this.spec.hipSword && !this.ranged) options = ['stab', 'sweep', 'bucklerPunch']; // 니코: a short thrust, a cut from the wrist, the buckler's rim in the face
     else if (this.spec.rapier) options = ['fencerLunge', 'fencerFlick', 'fencerLunge']; // 결투검: a fencer's lunge, now and then a quick flick of the point
     else if (this.spec.backSword && this.great) options = ['chop', 'sweep', 'heavySpin'];
     else if (this.spec.horseMelee && !this.ranged) options = this.spec.horseMelee === 'axe' ? ['chop', 'sweep'] : ['sweep', 'upper']; // 궁기병's drawn blade, not a lance
@@ -1887,6 +1976,21 @@ export class Figure {
     this.lunge = 0;
   }
   /** 피의 도약: both axes high overhead in the air, crashing down as it lands (the view lifts the body on the arc). */
+  /** 방패 쳐내기 (니코): the buckler swung hard into the one at the sword, then half a step back. */
+  bucklerBash() {
+    if (this.fell >= 0) return;
+    this.preparing = false; this.play('bucklerBash'); this.t = 0;
+  }
+  /** 회전 휩쓸기 (하겐): the staff up over the head and swung flat right round with the whole body. */
+  staffSpin() {
+    if (this.fell >= 0) return;
+    this.preparing = false; this.play('staffSpin'); this.t = 0;
+  }
+  /** 막대술: a blow caught flat on the shaft. */
+  staffBlock() {
+    if (this.fell >= 0 || this.move === 'staffSpin') return;
+    this.preparing = false; this.play('staffBlock'); this.t = 0;
+  }
   leapChop() {
     if (this.fell >= 0) return;
     this.preparing = false;
@@ -2345,6 +2449,73 @@ export class Figure {
           squash();
           break;
         }
+        case 'staffThrust': // 막대: the step in behind the drive, the hips square to the foe
+          body.position.z += -0.08 * wind + 0.3 * strike + 0.06 * follow;
+          body.rotation.y += -0.2 * wind + 0.25 * strike;
+          body.rotation.x += 0.1 * strike - 0.05 * wind;
+          if (this.legsAt[0]) this.legsAt[0].leg.rotation.x -= 0.45 * strike;
+          if (this.legsAt[1]) this.legsAt[1].leg.rotation.x += 0.25 * strike;
+          squash();
+          break;
+        case 'staffSwing': // the hips wind to the right and unwind through the swing, the shoulders a beat after
+          body.rotation.y += 0.55 * wind - 0.65 * strike - 0.2 * follow;
+          body.position.z += 0.15 * strike + 0.04 * follow;
+          body.rotation.z += 0.05 * strike;
+          if (head) head.rotation.y -= 0.3 * wind - 0.4 * strike;
+          if (this.legsAt[0]) this.legsAt[0].leg.rotation.x -= 0.25 * strike;
+          squash();
+          break;
+        case 'staffLow': { // down into the knees for the sweep at the ankles, then up again
+          const low = Math.max(wind * 0.5, strike, follow * 0.8);
+          body.position.y -= 0.09 * low;
+          body.rotation.y += 0.5 * wind - 0.7 * strike - 0.2 * follow;
+          body.rotation.x += 0.18 * strike;
+          body.position.z += 0.1 * strike;
+          if (this.legsAt[0]) this.legsAt[0].leg.rotation.x -= 0.5 * low;
+          if (this.legsAt[1]) this.legsAt[1].leg.rotation.x += 0.35 * low;
+          sy *= 1 - 0.03 * low;
+          break;
+        }
+        case 'staffSpin': { // 회전 휩쓸기: raised, then the whole body turns once round with the staff flat across the chest
+          const turn = ease(clamp01((k - 0.24) / 0.56)), crouch = Math.sin(Math.PI * clamp01((k - 0.18) / 0.7));
+          body.rotation.y += Math.PI * 2 * turn - 0.4 * wind;
+          body.position.y -= 0.1 * crouch;
+          body.rotation.x += 0.08 * crouch;
+          if (this.legsAt[0]) this.legsAt[0].leg.rotation.x -= 0.35 * crouch;
+          if (this.legsAt[1]) this.legsAt[1].leg.rotation.x += 0.35 * crouch;
+          sy *= 1 - 0.05 * crouch;
+          break;
+        }
+        case 'staffBlock': { // the shaft up flat and the body rocked back by the blow
+          const g = Math.sin(Math.PI * k);
+          body.position.z -= 0.1 * g; body.rotation.x -= 0.1 * g;
+          if (head) head.rotation.x -= 0.08 * g;
+          break;
+        }
+        case 'bucklerPunch': { // 니코: the left shoulder turns in and the buckler's rim is punched into the face, the sword held back
+          const on = Math.min(1, k * 5) * (1 - recover);
+          armL.rotation.x = restL - 1.35 * on; armL.position.z += 0.22 * strike; armL.position.x += 0.1 * strike;
+          armR.rotation.x = restR + 0.35 * on;
+          body.rotation.y += -0.3 * wind + 0.45 * strike;
+          body.position.z += 0.18 * strike;
+          if (this.legsAt[1]) this.legsAt[1].leg.rotation.x -= 0.35 * strike;
+          squash();
+          break;
+        }
+        case 'bucklerBash': { // 방패 쳐내기: coiled low, a big swing of the buckler with a lunge behind it, then half a step back
+          const on = Math.min(1, k * 4) * (1 - recover), back = Math.sin(Math.PI * clamp01((k - 0.6) / 0.4));
+          armL.rotation.x = restL - 1.5 * on; armL.rotation.y += -0.6 * wind + 0.5 * strike;
+          armL.position.z += 0.32 * strike; armL.position.x += 0.14 * strike;
+          armR.rotation.x = restR + 0.4 * on;
+          body.rotation.y += -0.6 * wind + 0.8 * strike;
+          body.position.z += -0.08 * wind + 0.42 * strike - 0.2 * back;
+          body.position.y -= 0.08 * wind + 0.04 * strike;
+          body.rotation.x += 0.14 * strike - 0.06 * wind;
+          if (this.legsAt[1]) this.legsAt[1].leg.rotation.x -= 0.6 * strike;
+          if (this.legsAt[0]) this.legsAt[0].leg.rotation.x += 0.3 * strike - 0.3 * back;
+          sy *= 1 - 0.05 * wind + 0.03 * strike;
+          break;
+        }
         case 'fencerLunge': { // 결투검: side-on, the off hand up behind, the point driven home off a long front step, then back on guard
           const on = Math.min(1, k * 6) * (1 - recover);
           armR.rotation.x = 1.5 * on - 0.08 * follow;
@@ -2706,7 +2877,8 @@ export class Figure {
     const weapon = this.gripWeapon ?? (active ? this.citadelBlade : null);
     if (!weapon) return;
     // a spearman at ease carries his spear upright in one hand; with a foe near (or fighting) both hands bring it down level
-    const poleNow = active && poleMelee(this.spec.weapon);
+    const staff = staffMelee(this.spec.weapon);
+    const poleNow = active && (poleMelee(this.spec.weapon) || staff);
     const lowered = poleNow ? Math.max(this.stance, this.ready, this.gripFrame ? 1 : 0) : 1;
     this.poleLow = this.gripFrame ? 1 : this.poleLow + (lowered - this.poleLow) * 0.18; // a thrust takes both hands at once
     const carrying = poleNow && this.poleLow < 0.5;
@@ -2717,10 +2889,11 @@ export class Figure {
       weapon.quaternion.copy(this.armR.quaternion).multiply(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0,0,1),-.3));
       return;
     }
-    const pole = poleMelee(this.spec.weapon);
-    const lo = ease(clamp01(this.poleLow)), rest: GripPose = pole ? POLE_CARRY.map((c, i) => c + (POLE_REST[i] - c) * lo) as unknown as GripPose : HEAVY_REST;
+    const pole = poleMelee(this.spec.weapon) || staff;
+    const carry = staff ? STAFF_CARRY : POLE_CARRY, guard = staff ? STAFF_REST : POLE_REST;
+    const lo = ease(clamp01(this.poleLow)), rest: GripPose = pole ? carry.map((c, i) => c + (guard[i] - c) * lo) as unknown as GripPose : HEAVY_REST;
     const frame = this.gripFrame;
-    const poses = frame ? (pole ? POLE_POSES : HEAVY_POSES)[frame.move] : undefined;
+    const poses = frame ? (staff ? STAFF_POSES : pole ? POLE_POSES : HEAVY_POSES)[frame.move] : undefined;
     let a = rest, b = rest, k = 0;
     if (poses && frame) {
       let i = 0;
@@ -2730,7 +2903,7 @@ export class Figure {
     const x = a[0]+(b[0]-a[0])*k, y = a[1]+(b[1]-a[1])*k, z = a[2]+(b[2]-a[2])*k;
     weapon.position.set(x,y,z);
     const dir = new THREE.Vector3(a[3]+(b[3]-a[3])*k,a[4]+(b[4]-a[4])*k,a[5]+(b[5]-a[5])*k).normalize();
-    if (poses && frame) {
+    if (poses && frame && !(staff && (frame.move === 'staffSpin' || frame.move === 'staffBlock' || frame.move === 'staffLow'))) {
       // At contact, compensate for the torso twist/lean so the weapon actually
       // points toward the opponent, not off to the side of the visual hit.
       const contact = 1-ease(clamp01(Math.abs(frame.k-.48)/.16));
@@ -2742,7 +2915,7 @@ export class Figure {
     weapon.quaternion.setFromUnitVectors(ARM_AXIS,dir);
     // The lead hand sits nearer the point on a polearm; the other hand sits
     // below the right hand on a sword/axe/hammer, on the very same shaft.
-    const leftOffset = dir.clone().multiplyScalar(pole ? .20 : -.16);
+    const leftOffset = dir.clone().multiplyScalar(staff ? .38 : pole ? .20 : -.16); // a staff: the hands well apart
     for (let pass=0;pass<2;pass++) {
       for (const arm of this.gripArms) {
         if (carrying && arm.side !== 1) continue;
@@ -2820,7 +2993,13 @@ export class Figure {
     const xbow = this.citadelXbow!, blade = this.citadelBlade!, k = this.citadelBlend;
     const arm = this.armR, l = this.armL;
     const mid = Math.sin(Math.PI * k);
-    if (k > 0 && k < 1) {
+    const hip = !!this.spec.hipSword; // 니코: the crossbow hooked at the back of the right hip, the short sword drawn across from the left
+    if (hip && k > 0 && k < 1) {
+      const reach = Math.sin(Math.PI * clamp01((k - 0.2) / 0.8));
+      arm.rotation.set(0.55 * reach, -0.95 * reach, 0.1 * reach); // down and across to the left hip
+      l.rotation.x = 0.25 * mid;
+      this.body.rotation.y += 0.28 * mid; // the left hip turned back to meet the hand
+    } else if (k > 0 && k < 1) {
       // Crossbow is lowered first; the right hand then reaches above the shoulder for the sword.
       const reach = Math.sin(Math.PI * clamp01((k - .25) / .75));
       arm.rotation.set(-1.65 * reach + .25 * mid, -.45 * reach, .40 * reach);
@@ -2837,10 +3016,16 @@ export class Figure {
     const handQ = new THREE.Quaternion().setFromEuler(arm.rotation);
     // Crossbow stays visible on a sling at the opposite hip while the blade is drawn.
     const xb = ease(clamp01(k / .36));
-    xbow.position.copy(hand).lerp(new THREE.Vector3(-.14, .43, -.23), xb);
+    xbow.position.copy(hand).lerp(hip ? new THREE.Vector3(.12, .62, -.3) : new THREE.Vector3(-.14, .43, -.23), xb);
     if(this.spec.throwKind) xbow.visible=this.thrown<=0 && (this.throwAvailable||k<.25);
-    xbow.quaternion.copy(handQ).slerp(new THREE.Quaternion().setFromEuler(new THREE.Euler(.95, 0, -.7)), xb);
+    xbow.quaternion.copy(handQ).slerp(new THREE.Quaternion().setFromEuler(hip ? new THREE.Euler(.15, Math.PI / 2, .25) : new THREE.Euler(.95, 0, -.7)), xb);
     const draw = ease(clamp01((k - .32) / .68));
+    if (hip) { // out of the scabbard at the left hip, point down, then swept up across into the guard
+      blade.position.set(-.25, .5, .1).lerp(hand, draw); // sheathed: exactly in the scabbard, the hilt standing out of its mouth
+      blade.position.z += .14 * Math.sin(Math.PI * draw);
+      blade.quaternion.setFromEuler(new THREE.Euler(.35, 0, Math.PI - .1)).slerp(handQ.clone().multiply(new THREE.Quaternion().setFromEuler(new THREE.Euler(0, 0, -.25))), draw);
+      return;
+    }
     blade.position.set(-.15, .96, -.36).lerp(hand, draw);
     blade.position.y += .33 * Math.sin(Math.PI * draw);
     blade.position.z -= .12 * Math.sin(Math.PI * draw);
