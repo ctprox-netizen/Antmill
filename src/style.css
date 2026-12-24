@@ -9110,3 +9110,74 @@ body.show-info-on #village .hire-board .hire-cell:not(.empty):not(.sold) .hire-t
 .lv-dialog .lv-guide[hidden] { display: none; }
 .lv-dialog .lv-guide small { font-weight: 400; opacity: .75; }
 .lv-dialog .lv-guide input { width: 16px; height: 16px; margin: 0; accent-color: #d9a640; }
+
+/* 교리: a boss's spoils with two doctrines beside its two relics — the picture gives way, four cards in a row */
+#village.elite-spoils.doc-spoils #village-hire.spoils-layout { grid-template-columns: minmax(0, 1fr); }
+#village.elite-spoils.doc-spoils #village-hire .spoils-art { display: none; }
+#village.elite-spoils.doc-spoils #village-hire .spoils-pick { grid-column: 1; }
+#village.elite-spoils.doc-spoils #village-hire.spoils-layout .spoils-cards .relic { --ch: min(300px, calc(100dvh - 210px), calc((min(1000px, 100vw) - 90px) / 4 / .76)); }
+.doctrine-card { --dc: #8a6a3a; position: relative; display: flex; flex-direction: column; align-items: stretch; gap: 3px; min-width: 0; text-align: left;
+  padding: 10px 10px 9px; border: 2px solid var(--dc); border-radius: 4px 4px 14px 14px; color: #f3e3c0; font: inherit; cursor: pointer;
+  background: linear-gradient(180deg, #5a2a20 0, #3c1d17 60%, #2c1611); box-shadow: inset 0 0 0 1px #00000055, 0 4px 10px #0007; transition: transform .12s; }
+.doctrine-card:hover { filter: brightness(1.1); }
+.doctrine-card.whole { --dc: #e8c46d; box-shadow: inset 0 0 0 1px #00000055, 0 0 14px #e8c46d66; }
+.doctrine-card .doc-flag { position: absolute; right: 8px; top: 4px; color: #e8c46d; font-size: 20px; text-shadow: 0 1px 2px #000; }
+.doctrine-card .doc-kind { color: #d9a86a; font-size: 10px; letter-spacing: .04em; }
+.doctrine-card > b { font-size: 16px; color: #ffe2a0; line-height: 1.15; }
+.doctrine-card .doc-count { font-size: 11px; color: #e6d2a8; }
+.doctrine-card .doc-count i { font-style: normal; color: #ffd45c; }
+.doctrine-card .doc-steps { list-style: none; margin: 3px 0 0; padding: 0; display: flex; flex-direction: column; gap: 3px; }
+.doctrine-card .doc-steps li { font-size: 10.5px; line-height: 1.3; color: #a99273; padding: 3px 5px; border-radius: 5px; background: #00000030; }
+.doctrine-card .doc-steps li em { font-style: normal; font-weight: 700; margin-right: 4px; color: #8f7a5c; }
+.doctrine-card .doc-steps li.on { color: #f8e8c4; background: #8a5a2a66; }
+.doctrine-card .doc-steps li.on em { color: #ffd45c; }
+.doctrine-card .doc-steps li:last-child { border: 1px dashed #e8c46d55; }
+.doctrine-card .doc-steps li:last-child.on { border-style: solid; border-color: #e8c46d; }
+#village.elite-spoils .spoils-cards .doctrine-card { flex: 0 0 auto; height: min(300px, calc(100dvh - 210px)); width: calc((min(1000px, 100vw) - 90px) / 4); overflow: hidden; }
+#village.elite-spoils .spoils-cards .doctrine-card.picked { --dc: #ffd45c; transform: translateY(-3px); }
+.doc-chip { display: inline-flex; align-items: center; gap: 4px; margin-left: 8px; padding: 2px 8px; border: 1px solid #b8893a; border-radius: 4px 4px 9px 9px;
+  background: linear-gradient(180deg, #5a2a20, #3c1d17); color: #f3e3c0; font: inherit; font-size: 12px; vertical-align: middle; cursor: pointer; }
+.doc-chip .doc-flag { color: #e8c46d; } .doc-chip small { color: #d9b98a; font-size: 11px; }
+.doc-chip.whole { border-color: #ffd45c; box-shadow: 0 0 8px #e8c46d88; }
+#map-doctrine { margin: 0 0 4px; }
+.doc-pop { position: fixed; z-index: 60; width: 290px; }
+.doc-pop .doctrine-card { width: 100%; cursor: default; }
+.doc-burst { position: fixed; left: 50%; top: 17%; z-index: 40; transform: translateX(-50%); pointer-events: none; display: flex; flex-direction: column; align-items: center; gap: 2px;
+  padding: 8px 22px 10px; border: 2px solid #b8893a; border-radius: 4px 4px 16px 16px; background: linear-gradient(180deg, #5a2a20ee, #2c1611ee); color: #f3e3c0; text-align: center;
+  animation: docIn 2.4s ease forwards; box-shadow: 0 6px 18px #000a; }
+.doc-burst small { color: #d9a86a; font-size: 12px; letter-spacing: .12em; }
+.doc-burst b { font-size: 22px; color: #ffe2a0; }
+.doc-burst span { font-size: 12px; max-width: 440px; }
+.doc-burst.whole { border-color: #ffd45c; animation-duration: 3.4s; box-shadow: 0 0 30px #e8c46daa, 0 6px 18px #000a; }
+.doc-burst.whole b { font-size: 30px; text-shadow: 0 0 12px #ffcf4a; }
+.doc-burst.whole small { color: #ffd45c; font-size: 14px; }
+@keyframes docIn { 0% { opacity: 0; transform: translate(-50%, -12px) scale(.9); } 10% { opacity: 1; transform: translate(-50%, 0) scale(1.04); } 16% { transform: translate(-50%, 0) scale(1); } 82% { opacity: 1; } 100% { opacity: 0; } }
+@media (max-height: 500px) {
+  #village.elite-spoils .spoils-cards .doctrine-card { height: calc(100dvh - 150px); padding: 6px 7px; }
+  #village.elite-spoils.doc-spoils #village-hire.spoils-layout .spoils-cards .relic { --ch: min(calc(100dvh - 150px), calc((100vw - 70px) / 4 / .76)); }
+  .doctrine-card > b { font-size: 13px; } .doctrine-card .doc-steps li { font-size: 9px; padding: 2px 4px; } .doctrine-card .doc-count { font-size: 10px; }
+  .doc-burst { top: 12%; } .doc-burst.whole b { font-size: 22px; }
+}
+.doc-burst { flex-direction: row; gap: 18px; }
+.doc-burst .doc-line { display: flex; flex-direction: column; align-items: center; gap: 2px; }
+.doc-burst .doc-line.whole b { font-size: 30px; text-shadow: 0 0 12px #ffcf4a; } .doc-burst .doc-line.whole small { color: #ffd45c; font-size: 14px; }
+.doc-burst.whole b { font-size: 22px; text-shadow: none; } .doc-burst.whole small { font-size: 12px; color: #d9a86a; }
+.doc-chips { display: inline-flex; flex-wrap: wrap; gap: 4px; vertical-align: middle; }
+.doc-chips .doc-chip { margin-left: 0; } .doc-chips:not(#map-doctrine) { margin-left: 8px; }
+@media (max-height: 500px) { .doc-burst .doc-line.whole b { font-size: 22px; } .doc-burst { gap: 10px; padding: 6px 12px; } }
+/* 교리 전리품: four cards sized to the panel's inside */
+#village.elite-spoils.doc-spoils { --dw: calc((min(1000px, 100vw - 24px) - 150px) / 4); }
+#village.elite-spoils.doc-spoils #village-hire.spoils-layout .spoils-cards { gap: 10px; }
+#village.elite-spoils.doc-spoils #village-hire.spoils-layout .spoils-cards .relic { --ch: min(300px, calc(100dvh - 210px), calc(var(--dw) / .76)); }
+#village.elite-spoils.doc-spoils .spoils-cards .doctrine-card { width: var(--dw); height: min(300px, calc(100dvh - 210px), calc(var(--dw) / .76)); }
+@media (max-height: 500px) {
+  #village.elite-spoils.doc-spoils { --dw: calc((100vw - 24px - 90px) / 4); }
+  #village.elite-spoils.doc-spoils #village-hire.spoils-layout .spoils-cards .relic { --ch: min(calc(100dvh - 140px), calc(var(--dw) / .76)); }
+  #village.elite-spoils.doc-spoils .spoils-cards .doctrine-card { height: min(calc(100dvh - 140px), calc(var(--dw) / .76)); }
+}
+#village.elite-spoils.doc-spoils .spoils-pick { width: 100%; container-type: inline-size; }
+#village.elite-spoils.doc-spoils .spoils-cards { --dw: calc((100cqw - 30px) / 4); }
+@media (max-height: 500px) {
+  #village.elite-spoils.doc-spoils #village-hire.spoils-layout .spoils-cards .relic { --ch: min(calc(100dvh - 180px), calc(var(--dw) / .76)); }
+  #village.elite-spoils.doc-spoils .spoils-cards .doctrine-card { height: min(calc(100dvh - 180px), calc(var(--dw) / .76)); overflow-y: auto; }
+}

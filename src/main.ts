@@ -19,7 +19,7 @@ import {
   type Face,
   hirePeoples,
   campMul,
-  placeAt, hasRoom, hireLegend, guideOpen, guideDue, GUIDE_STEPS, type GuideStep,
+  placeAt, hasRoom, hireLegend, guideOpen, guideDue, GUIDE_STEPS, takeDoctrine, type GuideStep,
 } from './army.ts';
 import { RELIC_ART } from './relicArt.ts';
 import { STORIES, gainText, storyKey, storyPending, storyPrizeChips, type Pending, sceneOf, storyBlock, storyChoose, storyEchoes, storyPrize, storyToFight, type Gain, type StoryLast } from './roadStory.ts';
@@ -30,6 +30,7 @@ import { rng } from './hex.ts';
 import { LEGEND, readLegends, keepLegend, loseLegend, legendAt, legendSoldier, legendStart, canBeLegend, type Legend } from './legends.ts';
 import { skillsOf, skillValue, SKILL_INFO, SKILL_LIST, SKILL_RANGE, type SkillKey } from './skills.ts';
 import { soldierMods, shownTraits } from './traits.ts';
+import { DOCTRINES, DOCTRINE, doctrineCount, doctrineTier, stepsAt, type DoctrineId } from './doctrine.ts';
 import { HIRE, nobleExtraAt, ASC, asc, ASCENSION, MAX_LEVEL, TRAIT, TRAITS, WOUNDS, type TraitId, type WoundId, type RelicFit } from './data.ts';
 import { hardenRoute, routePeoples, choices, commit, finished, go, unchoose, developerJump, drawRealm, hostStage, isCombatPlace, realmOf, routeStage, type Place, type HireSlot, type Route } from './route.ts';
 import { rollTactics, attack, terrainAt, callPrisoners, forceWin, selfSteered, clearQueue, queueOrder, lineOrder, goalState, modeState, cartProgress, escortWaveAt, holdGround, matchPace, stop, hostFor, hasSwordSwap, type Host, order, readyStats, result, setFormation, startBattle, startSkirmish, step, type Battle, type Unit } from './battle.ts';
@@ -296,6 +297,7 @@ const GUIDE_INFO: Record<GuideStep, { title: string; line: string; where: string
   gear: { title: '장비와 여관', where: '1장 일곱 번째 칸', tips: ['gear', 'shop'], line: '마을에 장비 상점과 여관이 열린다. 장비는 편성 화면에서 병사 카드에 끌어다 입히고, 여관에서는 장수를 고용한다.' },
   formation: { title: '진형', where: '1장 중간 목표', tips: [], line: '부대의 대형을 고를 수 있다. 전투 중 진형 단추(PC는 F1~F5)로 바꾼다. 넓은 방진·돌파·일자 대열·산개가 새로 열린다.',
     pics: () => [['wideSquare', '넓은 방진', '틈을 두어 휩쓸기 공격을 덜 맞는다'], ['wedge', '돌파', '이동이 빠르고 도착하면 세게 친다'], ['wall', '일자 대열', '긴 전열, 두 줄까지']].map(([f, n, t]) => [formArt(f as Formation), n, t] as [string, string, string]) },
+  doctrine: { title: '교리', where: '1장 보스', tips: [], line: `보스를 이기면 보스 유물 둘과 함께 교리 둘이 나온다. 교리는 보스마다 하나씩 쌓인다. 출전 병사 중 그 교리에 맞는 병사가 직군 교리는 ${DOCTRINE.at.join('·')}명, 부족 교리는 ${DOCTRINE.peopleAt.join('·')}명이면 1·2·3단계가 되고, 3단계에서 완성되어 싸움법이 바뀐다. 한 병사가 여러 교리에 들면 모두 받되, 수치는 더하지 않고 곱해서 합친다.` },
   house: { title: '귀족 가문', where: '2장', tips: ['noble'], line: '이제 마을에 그 땅을 다스리는 가문의 병사가 나온다. 처음부터 높은 계급이라 강하지만 값이 비싸다.' },
   hidden: { title: '숨은 기질', where: '2장 중간 목표', tips: ['hidden'], line: '이제 고용할 병사 중 일부는 기질 하나를 물음표로 숨기고 있다. 첫 전투를 치르면 드러난다. 좋을 수도, 나쁠 수도 있다.' },
   perk: { title: '특전', where: '3장', tips: ['perk'], line: '1장 보스까지 가면 다음 원정을 시작할 때 특전 하나를 골라 가지고 간다. 원정마다 다른 출발이 된다.' },
@@ -2136,6 +2138,9 @@ function drawMap() {
   $('map-stats').innerHTML = purse();
   $('map-gold').hidden = true; // a tapped place is told in a small card beside it
   relicRow($('map-relics'));
+  document.getElementById('map-doctrine')?.remove();
+  const docChip = doctrineChips();
+  if (docChip) { docChip.id = 'map-doctrine'; $('map-relics').before(docChip); }
   // 뒷이야기: what an earlier choice will bring back, and how many steps on
   const pending = practiceStage ? [] : storyPending(army);
   document.getElementById('map-echoes')?.remove();
@@ -2839,6 +2844,41 @@ function relicCard(r: RelicId, extra: { price?: number; fit?: boolean; onclick?:
     ...(extra.fit ? [el('span', { className: 'fit' }, '지금 부대와 맞음')] : []),
     ...(extra.price !== undefined ? [el('span', { className: 'price' }, `금 ${extra.price}`)] : []));
 }
+// ---------- 교리 ----------
+/** The soldiers going into the next fight (those not left at camp). */
+const musterKinds = () => army.soldiers.filter((x) => (x.squad ?? 1) > 0).map((x) => x.kind);
+/** A doctrine as a banner card: who it counts, how many of them now, its three steps with the reached ones lit. */
+function doctrineCard(d: DoctrineId, kinds: UnitKind[], extra: { held?: boolean } = {}) {
+  const D = DOCTRINES[d], n = doctrineCount(d, kinds), tier = doctrineTier(n, d);
+  return el('button', { className: `doctrine-card${tier === 3 ? ' whole' : ''}`, type: 'button' },
+    el('span', { className: 'doc-flag', ariaHidden: 'true' }, '⚑'),
+    el('small', { className: 'doc-kind' }, `교리 · ${D.group === 'role' ? '직군' : '부족'}${extra.held ? ' · 지닌 교리' : ''}`),
+    el('b', {}, D.name),
+    el('span', { className: 'doc-count' }, `${D.who} ${n}명`, el('i', {}, tier ? ` · ${tier}단계` : ' · 아직 0단계')),
+    el('ol', { className: 'doc-steps' }, ...D.steps.map(([line], i) => el('li', { className: i < tier ? 'on' : '' }, el('em', {}, `${stepsAt(d)[i]}명`), line))));
+}
+/** The doctrines held, as small banners: each one's name and step by those mustered; a tap shows its card. */
+function doctrineChips() {
+  const box = el('span', { className: 'doc-chips' });
+  for (const d of army?.doctrines ?? []) {
+    const n = doctrineCount(d, musterKinds()), tier = doctrineTier(n, d), next = stepsAt(d)[tier];
+    const chip = el('button', { className: `doc-chip${tier === 3 ? ' whole' : ''}`, type: 'button', title: '지닌 교리' },
+      el('span', { className: 'doc-flag', ariaHidden: 'true' }, '⚑'), `${DOCTRINES[d].name} ${tier}단계`,
+      el('small', {}, next ? ` ${n}/${next}명` : ' 완성'));
+    chip.onclick = (e: Event) => {
+      e.stopPropagation();
+      document.querySelector('.doc-pop')?.remove();
+      const pop = el('div', { className: 'doc-pop' }, doctrineCard(d, musterKinds(), { held: true }));
+      const r = chip.getBoundingClientRect();
+      pop.style.left = `${Math.max(6, Math.min(innerWidth - 300, r.left))}px`; pop.style.top = `${Math.min(innerHeight - 10, r.bottom + 6)}px`;
+      document.body.append(pop);
+      const off = () => { pop.remove(); removeEventListener('pointerdown', off, true); };
+      setTimeout(() => addEventListener('pointerdown', off, true));
+    };
+    box.append(chip);
+  }
+  return box.childElementCount ? box : null;
+}
 /** The army's relics as a row of small pictures; a tap tells what one does. */
 function relicRow(box: HTMLElement) {
   box.replaceChildren(...army.relics.map((r) => {
@@ -2850,6 +2890,21 @@ function relicRow(box: HTMLElement) {
   box.hidden = !army.relics.length;
 }
 /** On a touch screen the battle relics fold behind one button in the corner; a tap opens or closes them. */
+/** 교리 at the fight's start: its step said over the field, the whole one loud. */
+function doctrineBanner() {
+  const docs = (battle?.docs ?? []).filter((d) => d.tier);
+  document.querySelector('.doc-burst')?.remove();
+  if (!docs.length) return;
+  const whole = docs.some((d) => d.tier === 3);
+  const box = el('div', { className: `doc-burst${whole ? ' whole' : ''}`, ariaHidden: 'true' }, ...docs.map((d) => {
+    const w = d.tier === 3;
+    return el('div', { className: `doc-line${w ? ' whole' : ''}` }, el('small', {}, w ? '교리 완성' : `교리 ${d.tier}단계`), el('b', {}, `⚑ ${DOCTRINES[d.id].name}`),
+      el('span', {}, DOCTRINES[d.id].steps[d.tier - 1][0]));
+  }));
+  document.body.append(box);
+  if (whole) sfx.ui('item');
+  setTimeout(() => box.remove(), whole ? 3400 : 2400);
+}
 function hudRelics() {
   relicRow($('hud-relics'));
   const t = $('hud-relic-toggle');
@@ -3029,16 +3084,25 @@ function showSpoils() {
   $('village').classList.add('elite-spoils', 'road-event');
   spoils = true;
   const bossSpoils = (army.offer ?? []).some((r) => RELICS[r].tier === 4);
+  guideCheck(); // 입문 해금: the first boss's doctrines
+  const docs = guideOpen(army, 'doctrine') ? army.docOffer ?? [] : [];
+  $('village').classList.toggle('doc-spoils', docs.length > 0);
   $('village-title').textContent = bossSpoils ? '보스 격파 · 보스 전리품' : '정예 격파 · 전리품';
-  $('village-text').textContent = bossSpoils ? '보스가 남긴 전리품 둘 중 하나를 골라 챙긴다. 보스에게서만 얻을 수 있다.' : '적이 남긴 유물 하나를 골라 챙긴다.';
+  $('village-text').textContent = docs.length ? `보스 유물 둘과 교리 둘 중 하나를 고른다. 교리는 쌓이며, 출전 병사 중 맞는 병사가 직군 ${DOCTRINE.at.join('·')}명, 부족 ${DOCTRINE.peopleAt.join('·')}명이면 단계가 오른다.`
+    : bossSpoils ? '보스가 남긴 전리품 둘 중 하나를 골라 챙긴다. 보스에게서만 얻을 수 있다.' : '적이 남긴 유물 하나를 골라 챙긴다.';
   stopPurse();
   $('village-hire').className = 'spoils-layout';
   const offer = army.offer ?? [];
   const scene = el('div', { className: 'event-scene event-art spoils-art', 'aria-hidden': 'true' },
     el('img', { className: 'event-illustration', src: `${import.meta.env.BASE_URL}assets/ui/scene-spoils.webp`, alt: '', decoding: 'async' }));
-  const cards = offer.map((r) => relicCard(r, { fit: fits(army, r) && RELICS[r].fit !== 'hero', onclick: () => {} }));
+  const cards = [...offer.map((r) => relicCard(r, { fit: fits(army, r) && RELICS[r].fit !== 'hero', onclick: () => {} })), ...docs.map((d) => doctrineCard(d, musterKinds()))];
   const cardRow = el('div', { className: 'spoils-cards' }, ...cards);
   const confirm = confirmPick(cards, '전리품 챙기기', (i) => {
+    if (i >= offer.length) { // a doctrine, held beside those taken before
+      const d = docs[i - offer.length];
+      takeDoctrine(army, d); spoils = false; $('leave').textContent = '떠나기'; keep('map'); toast(`교리 「${DOCTRINES[d].name}」`);
+      if (nextChapterDue()) { void enterNextChapter(); return; } showMap(); return;
+    }
     const r = offer[i];
     choose(army, r); if (!army.developerMode) noteRelic(localStorage, r); spoils = false; $('leave').textContent = '떠나기'; keep('map'); toast(`${RELICS[r].name} 획득`); if (nextChapterDue()) { void enterNextChapter(); return; } showMap();
   });
@@ -3653,6 +3717,7 @@ function renderSetup() {
     : here()?.street ? `<span class="plaque">4장 · 왕도 시가전</span><small class="note">집들이 가른 세 갈래 길로 왕궁 광장까지. 연합군은 세 라인 모두로 진격하지만 바리케이드는 우리 병사만 부술 수 있다. 병종에 맞는 라인을 골라 2겹을 돌파하면 광장 진입. 라인을 더 뚫을수록 광장 수비가 빠져나온다. 감옥(우 라인) 문 앞을 3초간 지키면 포로 합류. 근위대장을 쓰러뜨리고 군기를 3초간 점령<br>${STREET.lanes.map((l) => `${l.name} ${l.title}(${l.bane} 유리)`).join(' / ')}</small>` : here()?.convoy ? '<span class="plaque">4장 · 공성 자재 호위</span><small class="note">충차 부품과 사다리 수레를 숲길 끝까지 호송. 수레는 아군이 곁에 있어야 움직이고, 양쪽 숲에서 매복이 나온다. 살아남은 수레만큼 공성전 충차 강화</small>' : here()?.coastAssault ? '<span class="plaque">4장 · 해안 관문 돌파</span><small class="note">두 방어선을 돌파하고 고지 거점을 3초간 점령</small>' : here()?.clash ? '<span class="plaque">4장 · 공성전</span><small class="note">검은왕관이 지키는 성벽을 연합군과 함께 공략. 사다리로 망루 2곳을 점령하고 충차를 호위해 성문을 부순 뒤, 기사단장을 쓰러뜨리고 군기를 3초간 점령</small>' : `<span class="plaque">${army.island}번째 섬 · ${fieldName(here()!.field!)}</span>${warn ? `<span class="isle-tag">${warn}</span>` : ''}<small class="note">${mode && !goal && !boss && !elite ? MODES[mode].note : FIELDS[here()!.field!].note}</small>`
     : `<span class="plaque">부대</span><small class="note">평판 ${routePeoples(army.route).map((o) => `${people(o)} ${REP.names[rankOf(army, o)]}`).join(' · ')}</small>`;
   if (beforeBattle && !special()) $('setup-title').append(setupTactics());
+  const setupDoc = doctrineChips(); if (setupDoc) $('setup-title').append(setupDoc);
   $('gold').innerHTML = purse();
   $('start').hidden = !beforeBattle;
   const cap = beforeBattle ? musterFor(here()?.field ?? 'coast', army.route.chapter, army.route.row) : capsOf(army).muster, going = mustered(army).length;
@@ -3802,7 +3867,7 @@ $('start').onclick = () => {
     battle = here()?.coastAssault ? startCoastBattle(army,islandSeed()).battle : here()?.clash ? startClashBattle(army,islandSeed()).battle : here()?.convoy ? startConvoyBattle(army,islandSeed()).battle : here()?.street ? startStreetBattle(army,islandSeed()).battle : startBattle(campaignIsland(), army, islandSeed(), here()?.type === 'boss', here()?.elite ?? here()?.type === 'elite', here()?.goal, hostHere() ?? undefined, here()?.mode);
     view.show(battle);
     show('hud'); devWinButton();
-    hudRelics();
+    hudRelics(); doctrineBanner();
     fighting = true;
     paused = false;
     setPaused(false);
@@ -4486,7 +4551,7 @@ $('retreat-restart').onclick = () => {
   view.show(battle);
   retreatMenu.hidden = true;
   show('hud'); devWinButton();
-  hudRelics();
+  hudRelics(); doctrineBanner();
   fighting = true;
   requestLock(); // 재시작 클릭으로도 전투 중 자동 가두기 유지
   setPaused(false);
