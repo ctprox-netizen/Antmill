@@ -9109,3 +9109,7 @@ body.show-info-on #village .hire-board .hire-cell:not(.empty):not(.sold) .hire-t
 #end .why.bad { background: #4a2a12; border: 1px solid #d08a3c; box-shadow: 0 2px 4px #0004; }
 #end .why.bad b { background: #6e3a10; color: #ffd9b0; }
 @media (max-height: 500px) { #end .why { font-size: 12px; padding: 5px 9px; margin: 6px auto 2px; } #end .why b { font-size: 10.5px; } }
+
+/* 낮은 화면: 명령 카드 줄을 위에서부터 놓아 오른쪽 아래 작은 지도를 덮지 않게 */
+@media (max-height: 500px) { #hud #stance { top: max(52px, calc(env(safe-area-inset-top) + 44px)); transform: none; } }
+@media (max-height: 400px) { #hud #stance { top: max(46px, calc(env(safe-area-inset-top) + 40px)); gap: 4px; } #hud #stance .uc { min-height: 50px; padding-top: 2px; padding-bottom: 2px; } }
