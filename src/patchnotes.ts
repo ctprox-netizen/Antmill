@@ -2,6 +2,9 @@
 export interface PatchNote { v: string; d: string; items: string[] } // d: the day it shipped (KST, YYYY-MM-DD): the notes are tabbed by day
 
 export const PATCH_NOTES: PatchNote[] = [
+  { v: '0.223.13', d: '2026-12-24', items: [
+    '은고개 파비스 병종이 쇠뇌인데 화살처럼 곡사로 쏘던 문제 수정. 쇠뇌 장비·유물 효과도 적용.',
+  ] },
   { v: '0.223.12', d: '2026-12-24', items: [
     '은고개 파비스 병종이 이동 명령을 받아도 제자리에서 파비스만 세웠다 걷었다 하던 문제 수정.',
     '파비스를 세운 뒤 모델이 빠르게 깜빡이던 문제 수정.',
