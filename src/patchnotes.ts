@@ -2,6 +2,10 @@
 export interface PatchNote { v: string; d: string; items: string[] } // d: the day it shipped (KST, YYYY-MM-DD): the notes are tabbed by day
 
 export const PATCH_NOTES: PatchNote[] = [
+  { v: '0.223.6', d: '2026-12-24', items: [
+    '도감에 교리 탭 추가: 직군·부족 교리별 대상 병사와 단계별 효과 정리.',
+    '설정의 처음 보는 것 안내 체크박스만 작게 보이던 문제 수정.',
+  ] },
   { v: '0.223.5', d: '2026-12-24', items: [
     '장수 정보창·도감 장수 페이지에 특수 기술 칩(방패·돌격 저지·관통 등) 표시 추가.',
     '해안 석궁 병종 모델 구분: 중석궁병은 크고 검은 석궁과 감개, 방패 석궁병은 등에 멘 큰 방패와 샐릿 투구, 연노병은 석궁 위 탄알통 추가.',

@@ -30,7 +30,7 @@ import { rng } from './hex.ts';
 import { LEGEND, readLegends, keepLegend, loseLegend, legendAt, legendSoldier, legendStart, canBeLegend, type Legend } from './legends.ts';
 import { skillsOf, skillValue, SKILL_INFO, SKILL_LIST, SKILL_RANGE, type SkillKey } from './skills.ts';
 import { soldierMods, shownTraits } from './traits.ts';
-import { DOCTRINES, DOCTRINE, doctrineCount, doctrineTier, stepsAt, type DoctrineId } from './doctrine.ts';
+import { DOCTRINES, DOCTRINE_LIST, DOCTRINE, doctrineCount, doctrineTier, stepsAt, type DoctrineId } from './doctrine.ts';
 import { HIRE, nobleExtraAt, ASC, asc, ASCENSION, MAX_LEVEL, TRAIT, TRAITS, WOUNDS, type TraitId, type WoundId, type RelicFit } from './data.ts';
 import { hardenRoute, routePeoples, choices, commit, finished, go, unchoose, developerJump, drawRealm, hostStage, isCombatPlace, realmOf, routeStage, type Place, type HireSlot, type Route } from './route.ts';
 import { rollTactics, attack, terrainAt, callPrisoners, forceWin, selfSteered, clearQueue, queueOrder, lineOrder, goalState, modeState, cartProgress, escortWaveAt, holdGround, matchPace, stop, hostFor, hasSwordSwap, type Host, order, readyStats, result, setFormation, startBattle, startSkirmish, step, type Battle, type Unit } from './battle.ts';
@@ -1067,7 +1067,7 @@ const atVillage = () => army.route.rows[army.route.row]?.[army.route.col]?.type 
 /** 도감: who a relic is for, by the ability it works through */
 const RELIC_FIT_TAG: Partial<Record<NonNullable<RelicFit>, string>> = { melee: '근접 아군', ranged: '원거리 아군', shield: '방패 능력 아군', spear: '돌격 저지 능력 아군', xbow: '쇠뇌 능력 아군', mounted: '기마 능력 아군', charge: '돌격 능력 아군', thrown: '투척 능력 아군', forest: '숲 출신 병사', hero: '장수' }; // 대상: heroes count wherever the ability does
 const gearLines = (id: EquipmentId) => { const f = gearFit(id); return [...(f ? [`${EQUIPMENT_FIT_NAME[f]} 전용`] : []), ...equipEffects(EQUIPMENT[id].stats)]; };
-let codexTab: 'units' | 'foes' | 'heroes' | 'relics' | 'equipment' | 'skills' | 'traits' = 'units';
+let codexTab: 'units' | 'foes' | 'heroes' | 'relics' | 'doctrines' | 'equipment' | 'skills' | 'traits' = 'units';
 let crownCodex = false;
 let foeRealm: Realm = 'dead'; // 적군 병종: whose tree is shown
 const treeKinds = (r: Realm): UnitKind[] => { const t = FOE_TREES[r]; return [t.zero, t.root, ...t.lines.flat(), ...t.specials, t.boss]; };
@@ -1155,7 +1155,7 @@ let codexFold = true;
 function renderCodex() {
   document.querySelector('.holder-pop')?.remove(); $('codex-body').onscroll = null;
   const fold = el('div', { className: 'codex-fold' });
-  $('codex-tabs').replaceChildren(...([['units', '아군 병종'], ['foes', '적군 병종'], ['heroes', '장수'], ['skills', '특수 기술'], ['traits', '기질'], ['relics', '유물'], ['equipment', '장비']] as const).flatMap(([t, name]) => {
+  $('codex-tabs').replaceChildren(...([['units', '아군 병종'], ['foes', '적군 병종'], ['heroes', '장수'], ['skills', '특수 기술'], ['traits', '기질'], ['relics', '유물'], ['doctrines', '교리'], ['equipment', '장비']] as const).flatMap(([t, name]) => {
     const tab = el('button', { onpointerenter: () => warmCodex(t === 'foes' ? `r:${foeRealm}` : t === 'heroes' ? 'heroes' : t === 'units' ? `o:${treeOrigin}` : undefined), className: `${t === codexTab ? 'on' : ''}${(t === 'units' || t === 'foes') ? ` has-fold${t === codexTab && codexFold ? ' open' : ''}` : ''}`, onclick: () => { codexFold = t === codexTab ? !codexFold : true; codexTab = t; renderCodex(); } }, name);
     return t === codexTab && codexFold && (t === 'units' || t === 'foes') ? [tab, fold] : [tab];
   }));
@@ -1227,6 +1227,21 @@ function renderCodex() {
           return el('div', { className: `book t${t}${n ? '' : ' unseen'}` }, art, el('div', {},
             el('b', {}, n ? d.name : '???'), ...(n && d.fit && RELIC_FIT_TAG[d.fit] ? [el('span', { className: 'fit-tag' }, RELIC_FIT_TAG[d.fit]!)] : []), el('p', {}, n ? d.note : '미발견'),
             ...(n && d.cost ? [el('p', { className: 'cost' }, `대신 ${d.cost}`)] : [])));
+        })];
+    }));
+  } else if (codexTab === 'doctrines') {
+    // 교리: every doctrine, by kind: who it counts, and each step with the number of the mustered it opens at
+    $('codex-hint').textContent = `보스 전리품으로 고르는 부대 교리 · 출전 병사 중 해당 병사 수로 단계가 오름 · 효과는 해당 병사에게만 적용, 여러 교리는 곱연산으로 겹침`;
+    $('codex-body').className = 'codex relic-book doctrine-book';
+    $('codex-body').replaceChildren(...(['role', 'people'] as const).flatMap((g) => {
+      const list = DOCTRINE_LIST.filter((d) => DOCTRINES[d].group === g);
+      return [el('h3', {}, el('span', { className: 'rar rar-doc' }, g === 'role' ? '직군 교리 ' : '부족 교리 '), el('small', {}, `${stepsAt(list[0]).join('·')}명에서 단계 상승`)),
+        ...list.map((d) => {
+          const D = DOCTRINES[d], at = stepsAt(d);
+          const art = el('div', { className: 'art' }); art.innerHTML = DOCTRINE_ART[d];
+          return el('div', { className: 'book t4 doc-book' }, art, el('div', {},
+            el('b', {}, D.name), el('span', { className: 'fit-tag' }, D.who),
+            el('ol', { className: 'doc-steps' }, ...D.steps.map(([line], i) => el('li', {}, el('em', {}, `${i + 1}단계 · ${at[i]}명`), ' ', line)))));
         })];
     }));
   } else if (codexTab === 'equipment') {
