@@ -259,7 +259,7 @@ for (const k of Object.keys(SPECS) as UnitKind[]) if (UNITS[k].ammo !== undefine
 // 장수: every hero is its own person, drawn on its kind's body with its own weapon, head and trappings
 type HeroHead = 'nasal' | 'pot' | 'furhood' | 'arena' | 'brim' | 'beret' | 'leathercap';
 type HeroGear = 'keys' | 'fur' | 'backShield' | 'baton' | 'wraps' | 'handAxe' | 'shoulderCloth' | 'quiver' | 'leaf' | 'charm' | 'lantern'
-  | 'epaulette' | 'pouch' | 'flask' | 'rosary' | 'wolf' | 'boneNecklace' | 'rope' | 'waterskin' | 'bracer' | 'paviseBack' | 'apron' | 'tools' | 'slashed' | 'chestBand';
+  | 'epaulette' | 'pouch' | 'flask' | 'rosary' | 'wolf' | 'boneNecklace' | 'rope' | 'waterskin' | 'bracer' | 'paviseBack' | 'apron' | 'tools' | 'slashed' | 'chestBand' | 'woad' | 'armRings' | 'ruff' | 'pennant';
 interface HeroLook {
   head?: HeroHead; // a head of its own, in place of the kind's helm
   hair?: string; long?: boolean; beard?: string | null; band?: string; scar?: boolean; // a bare head
@@ -295,9 +295,9 @@ const HERO_SPECS: Record<HeroKey, Partial<Spec>> = {
   sorkhan: { body: '#7a6a4e', trim: '#4a3a26', helm: 'bare', cape: '#5a4a32', gold: false, lasso: true, look: { hair: '#2a2420', beard: '#2a2420', band: '#2f5a8a', blade: 'harpoon', gear: ['pouch'] } },
   nessa: { body: '#a8784a', trim: '#6a4a2c', helm: 'bare', weapon: 'javelins', throwKind: 'javelin', hipBlade: true, shield: undefined, cape: undefined, gold: false, look: { hair: '#1e1a16', beard: null, band: '#b8342c', scar: true, accent: '#b8342c', gear: ['fur', 'quiver', 'bracer'] } },
   magda: { body: '#7a6a52', trim: '#5a4632', helm: 'hood', weapon: 'javelins', throwKind: 'stone', shield: undefined, cape: '#b8862e', veil: '#8a7a66', size: 0.8, gold: false, look: { accent: '#9aa0a8', gear: ['pouch', 'rope', 'tools'] } },
-  leopold: { body: '#c9ced6', trim: '#a8322b', helm: 'great', cape: '#a8322b', lion: true, gold: false, horse: '#f2efe6', look: { feather: '#f2c040', accent: '#f2c040' } },
-  thorfinn: { body: '#c99a78', trim: '#4a3a2a', helm: 'bare', cape: undefined, gold: false, look: { hair: '#d8b060', beard: '#d8b060', band: '#2f5a8a', scar: true, accent: '#2f5a8a', gear: ['fur'] } },
-  isabel: { body: '#4a2a3a', trim: '#e8dcc0', cape: '#2a1a24', gold: false, look: { head: 'beret', hatColor: '#2a1a24', feather: '#f4f0e8', hair: '#3a2418', long: true, beard: null, accent: '#e8dcc0' } },
+  leopold: { body: '#d8dde4', trim: '#a8322b', helm: 'great', metal: '#e4e8ee', plume: '#f4f0e8', cape: '#a8322b', lion: true, gold: true, horse: '#2a2420', barding: true, look: { accent: '#e0b040', gear: ['pennant', 'epaulette'] } },
+  thorfinn: { body: '#d0a07c', trim: '#3a3a40', helm: 'bare', cape: undefined, gold: false, metal: '#b8bcc4', look: { hair: '#e0b860', long: true, beard: '#e0b860', band: '#2f5a8a', scar: true, accent: '#2f6aa8', gear: ['wolf', 'woad', 'armRings', 'boneNecklace'] } },
+  isabel: { body: '#1e2a4a', trim: '#141a2c', cape: undefined, gold: true, look: { head: 'beret', hatColor: '#141a2c', feather: '#e0b040', hair: '#2a1810', long: true, beard: null, accent: '#b8202a', gear: ['ruff', 'chestBand', 'shoulderCloth'] } },
   matilda: { body: '#5a6a3a', trim: '#8a5a2c', helm: 'bare', cape: '#4a5a30', gold: false, look: { hair: '#8a4a24', long: true, beard: null, band: '#a8322b', bowColor: '#5a3a1e', gear: ['quiver', 'bracer', 'pouch'] } },
 };
 const HERO_BY_LOOK = new Map(HERO_DEFS.map((d) => [heroLook(d.id), d.key]));
@@ -1180,6 +1180,17 @@ function build(s: Spec) {
       for (const x of [-0.02, 0, 0.02]) shape(body, new THREE.BoxGeometry(0.014, 0.08, 0.01), '#8a8e96', 0.22 + x, 0.29, 0.21);
       break;
     case 'fur': shape(body, new THREE.TorusGeometry(0.27, 0.08, 5, 12).rotateX(Math.PI / 2), '#6b5040', 0, 0.79); break; // a bear's fur on the shoulders
+    case 'woad': for (const [y, r] of [[0.64, 0.3], [0.52, -0.3], [0.4, 0.3]] as const) for (const z of [0.285, -0.285]) { const w = shape(body, new THREE.BoxGeometry(0.38, 0.035, 0.02), accent, 0, y, z); w.rotation.z = r; } break; // 토르핀: blue war paint, chest and back
+    case 'armRings': for (const arm of [armR, armL]) for (const z of [0.05, 0.2]) shape(arm, new THREE.TorusGeometry(0.07, 0.017, 4, 10), GOLD, 0, -0.125, z); break; // gold rings won in the raids
+    case 'ruff': shape(body, new THREE.TorusGeometry(0.19, 0.06, 5, 14).rotateX(Math.PI / 2), '#f4f0e8', 0, 0.84); break; // 이자벨: a white pleated collar
+    case 'pennant': { // 레오폴트: the order's banner on a pole at the back, red over gold, cut in two tails
+      shape(body, new THREE.CylinderGeometry(0.014, 0.014, 0.8, 5), '#5a3a1e', -0.14, 1.0, -0.24);
+      shape(body, new THREE.BoxGeometry(0.012, 0.16, 0.24), '#a8322b', -0.14, 1.28, -0.36);
+      shape(body, new THREE.BoxGeometry(0.013, 0.05, 0.24), GOLD, -0.14, 1.18, -0.36);
+      for (const y of [1.24, 1.32]) shape(body, new THREE.BoxGeometry(0.012, 0.05, 0.08), '#a8322b', -0.14, y, -0.51);
+      shape(body, new THREE.SphereGeometry(0.03, 5, 4), GOLD, -0.14, 1.41, -0.24);
+      break;
+    }
     case 'wolf': { // a wolf's pelt, its head on the back of the neck
       shape(body, new THREE.TorusGeometry(0.27, 0.08, 5, 12).rotateX(Math.PI / 2), '#6a6a6e', 0, 0.79);
       shape(body, new THREE.BoxGeometry(0.17, 0.12, 0.2), '#5e5e62', 0, 0.88, -0.2);
