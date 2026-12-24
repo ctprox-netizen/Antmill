@@ -8986,3 +8986,48 @@ body[data-tut="stop"] .evb-side:has(.evb-go:disabled) .evb-cards { animation: tu
 .lv-dialog .lv-rules li b { flex: none; width: 110px; color: #f7dc96; }
 #new-run[data-best]::after { content: attr(data-best); display: block; font-size: 11px; font-weight: 700; opacity: .8; letter-spacing: 0; }
 @media (max-height: 500px) { .lv-dialog .lv-med { width: 44px; height: 44px; } .lv-dialog .lv-med b { font-size: 17px; } .lv-dialog .lv-med small { font-size: 9px; } .lv-dialog .lv-link { width: 8px; } .lv-dialog .lv-med.on { transform: scale(1.12); } }
+
+/* 고용 칸: 이름 · 등급 점 · 강점 한 줄 · 기질 · 값 (the numbers live on the card) */
+#village .hire-cell .hire-tier { display: flex; flex-direction: column; align-items: center; line-height: 1.1; }
+#village .hire-cell .hire-tier b { font-family: 'Noto Sans KR', 'Malgun Gothic', sans-serif; font-weight: 800; color: #fff1cf; text-shadow: 0 1px 0 #000, 0 0 4px #000a; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; letter-spacing: -.02em; }
+#village .hire-cell .hire-pips { font-style: normal; font-size: 7px; letter-spacing: 1.5px; color: #f6d88e; margin-top: 1px; text-shadow: 0 1px 1px #000; }
+#village .hire-cell .hire-pips s { text-decoration: none; color: #ffffff38; }
+#village .hire-cell .hire-role { position: relative; z-index: 1; order: -1; max-width: 96%; margin-bottom: 2px; padding: 0 6px; border-radius: 8px; background: #1b3b66; border: 1px solid #5d93d6; color: #e2efff; font: 800 10.5px/15px 'Noto Sans KR', 'Malgun Gothic', sans-serif; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; text-shadow: 0 1px 0 #0008; pointer-events: none; }
+#village .hire-cell .hire-trait { order: 0; } #village .hire-cell .hire-cost { order: 1; }
+[data-ui="wood"] #village .hire-cell img { top: 22%; height: 37%; }
+@media (max-height: 500px) {
+  #village .hire-cell .hire-role { font-size: 8.5px; line-height: 12px; padding: 0 4px; margin-bottom: 1px; }
+  #village .hire-cell .hire-pips { display: none; }
+  [data-ui="wood"] #village .hire-cell img { top: 17%; height: 36%; }
+}
+
+/* 병사 정보창: 강함(파랑) · 약함(주황) · 기질 · 승급 갈래; 세부 수치는 Shift를 누르는 동안만 */
+.tb-lines { display: grid; gap: 5px; }
+.tb-ln { display: flex; gap: 8px; align-items: baseline; font-size: 13px; line-height: 1.35; color: #f3e2bd; }
+.tb-k { flex: 0 0 38px; text-align: center; border-radius: 4px; padding: 1px 0; font-weight: 800; font-size: 11.5px; }
+.tb-k.good { background: #1b3b66; color: #d8ebff; } .tb-k.bad { background: #6e3a10; color: #ffd9b0; } .tb-k.trait { background: #3a2c18; color: #f0d890; }
+.tb-ln .tb-traits { flex: 1; }
+.tb-grow { display: flex; flex-wrap: wrap; gap: 4px; align-items: center; font-size: 12px; }
+.tb-grow small { color: #cdb68a; margin-right: 2px; }
+.tb-grow span { padding: 1px 8px; border-radius: 10px; background: #3a2c18; color: #f3e2bd; font-weight: 700; }
+body:not(.stats-open) #relic-tip .tb-stats.foldable { display: none; }
+body.stats-open #relic-tip .tb-more { visibility: hidden; }
+.tb-more { color: #a8936c; font-size: 11px; margin-right: auto; }
+.tb-foot { display: flex; align-items: center; }
+
+/* 강점 숨기기: a tick at the foot of the recruit board */
+#village footer .hide-roles { display: none; margin-left: auto; align-items: center; gap: 6px; font: 700 13px 'Noto Sans KR', sans-serif; color: #f3e2b8; cursor: pointer; white-space: nowrap; user-select: none; }
+#village.village-recruit footer .hide-roles { display: inline-flex; }
+#village.village-recruit footer #village-squads { margin-left: 12px; }
+#village footer .hide-roles input { width: 16px; height: 16px; margin: 0; accent-color: #d9a640; cursor: pointer; }
+body.hide-roles-on #village .hire-cell .hire-role { display: none; }
+body.hide-roles-on #village .hire-cell img { top: 20%; height: 52%; }
+@media (max-height: 500px) { body.hide-roles-on #village .hire-cell img { top: 17%; height: 50%; } }
+@media (max-height: 500px) { #village footer .hide-roles { font-size: 11px; gap: 4px; } #village footer .hide-roles input { width: 13px; height: 13px; } }
+
+/* 처음 안내 카드: the confirm window's look, two short lines */
+.tip-dialog .tip-lines { list-style: none; margin: 0 auto 18px; padding: 0; max-width: 330px; display: grid; gap: 8px; text-align: left; }
+.tip-dialog .tip-lines li { position: relative; padding-left: 14px; color: var(--ink, #f3e2bd); font-size: 13.5px; line-height: 1.55; word-break: keep-all; }
+.tip-dialog .tip-lines li::before { content: ''; position: absolute; left: 2px; top: .62em; width: 5px; height: 5px; border-radius: 50%; background: #d9a640; }
+.tip-dialog .game-confirm-crest { font-size: 20px; }
+.tip-dialog .tip-off { font-size: 12.5px; }

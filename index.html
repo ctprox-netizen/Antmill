@@ -102,6 +102,8 @@
     <div data-tab="control" class="settings-check"><input type="checkbox" id="always-confine" aria-label="항상 마우스 가두기"></div>
     <label data-tab="game" class="set-h" for="boss-tips">보스 패턴 안내 항상 보기</label>
     <div data-tab="game" class="settings-check"><input type="checkbox" id="boss-tips" aria-label="보스 패턴 안내 항상 보기" title="끄면 한 번 이긴 보스의 패턴 안내를 생략한다"></div>
+    <label data-tab="game" class="set-h" for="first-tips">처음 보는 것 안내</label>
+    <div data-tab="game" class="settings-check"><input type="checkbox" id="first-tips" aria-label="처음 보는 것 안내" title="부상·승급·유물처럼 처음 보는 것이 나오면 짧은 안내를 띄운다. 다시 켜면 처음부터 다시 보여준다"></div>
     <label data-tab="game" class="set-h" for="order-note">명령 지점 지형 안내</label>
     <div data-tab="game" class="settings-check"><input type="checkbox" id="order-note" aria-label="명령 지점 지형 안내" title="우클릭으로 명령한 곳의 지형 효과(고지·나무·진흙)를 표시한다"></div>
     <label data-tab="game" class="set-h" for="terrain-aid">전술 지형 표시</label>
@@ -191,7 +193,7 @@
     <h1 id="village-title"></h1>
     <p id="village-text"></p>
     <div id="village-hire" class="choices"></div>
-    <footer><span id="village-gold"></span><button id="village-squads" type="button">부대 보기</button><button id="leave" class="primary">떠나기</button></footer>
+    <footer><span id="village-gold"></span><label id="hide-roles-box" class="hide-roles"><input type="checkbox" id="hide-roles"> 강점 숨기기</label><button id="village-squads" type="button">부대 보기</button><button id="leave" class="primary">떠나기</button></footer>
   </section>
 
   <section id="setup" class="panel sheet wide" hidden aria-labelledby="setup-title">
