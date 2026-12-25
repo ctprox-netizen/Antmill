@@ -35,7 +35,7 @@ import { DEED_NOTE, judgeDeeds, loadDeeds, saveDeeds } from './deeds.ts';
 for (const d of loadDeeds(localStorage).open) openDoctrine(d); // 해금 기록: the later doctrines opened in earlier runs
 import { HIRE, nobleExtraAt, ASC, asc, ASCENSION, MAX_LEVEL, TRAIT, TRAITS, WOUNDS, type TraitId, type WoundId, type RelicFit } from './data.ts';
 import { hardenRoute, routePeoples, choices, commit, finished, go, unchoose, developerJump, drawRealm, hostStage, isCombatPlace, realmOf, routeStage, type Place, type HireSlot, type Route } from './route.ts';
-import { hireMercs, addFoeHero, attack, terrainAt, callPrisoners, forceWin, selfSteered, clearQueue, queueOrder, lineOrder, goalState, modeState, cartProgress, escortWaveAt, holdGround, matchPace, stop, hostFor, hasSwordSwap, type Host, order, readyStats, result, setFormation, startBattle, startSkirmish, step, type Battle, type Unit } from './battle.ts';
+import { silentWave, hireMercs, addFoeHero, attack, terrainAt, callPrisoners, forceWin, selfSteered, clearQueue, queueOrder, lineOrder, goalState, modeState, cartProgress, escortWaveAt, holdGround, matchPace, stop, hostFor, hasSwordSwap, type Host, order, readyStats, result, setFormation, startBattle, startSkirmish, step, type Battle, type Unit } from './battle.ts';
 /** The title skirmish: how much more the dead host is worth than the band, for about even odds (found by simulation). */
 const SKIRMISH_EDGE = 1.2; // the tree's T3–T4 kinds carry more than their health and blows show (armour, volleys, charges), so a little less of them
 import { GEAR_TAG, Preview, View, kindColor, loadAssets, portrait, woundSpot, terrainPortrait, type PreviewMotion } from './view.ts';
@@ -4369,7 +4369,7 @@ function updateHud() {
   glass.hidden = !!coast || !left;
   (shields as HTMLElement).style.display = coast ? 'none' : '';
   const byCart = b.mode === 'escort' && b.nextWave === Infinity && left > 0; // 호송: the next wave waits on the cart, not the clock
-  if (left && !byCart && !b.hunt && b.phase === 'fight' && secs <= 5 && secs > 0 && (hornedWave !== b.wave || hornedIn !== b)) { hornedWave = b.wave; hornedIn = b; sfx.horn(); } // 0.197: a horn five seconds before each wave
+  if (left && !byCart && !b.hunt && b.phase === 'fight' && !silentWave(b, b.wave) && secs <= 5 && secs > 0 && (hornedWave !== b.wave || hornedIn !== b)) { hornedWave = b.wave; hornedIn = b; sfx.horn(); } // 0.197: a horn five seconds before each wave
   const cartAt = byCart ? escortWaveAt(b.wave, b.waves.length) : 0, cartNow = byCart ? cartProgress(b) : 0;
   glass.style.setProperty('--p', `${(byCart ? Math.max(0, Math.min(1, (cartAt - cartNow) / (cartAt - escortWaveAt(b.wave - 1, b.waves.length) || 1))) : Math.min(1, secs / BATTLE.waveEvery)) * 100}%`);
   glass.querySelector('b')!.textContent = coast ? '' : byCart ? `${Math.round(cartAt * 100)}%` : String(Math.ceil(secs));

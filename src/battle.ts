@@ -1366,12 +1366,15 @@ function prisonerStep(b: Battle) {
   order(b, free.map((u) => u.id), { x: aim.x, z: aim.z }, false, true); // 진형: the square marches on, fighting what it meets
 }
 
+/** 주술사·기수 사냥: a wave whose every grave has lost its hunted one never comes (rise skips it): nothing should warn of it. */
+export function silentWave(b: Battle, w: number): boolean {
+  if (b.goal !== 'hunt' || !GOAL.huntSilence) return false;
+  return !wavePoints(b, w).some((gi) => b.units.some((u) => u.marked && alive(u) && u.huntGrave === gi));
+}
+
 /** The next wave climbs out of its grave on the far side and comes straight for the army. */
 function rise(b: Battle) {
-  if (b.goal === 'hunt' && GOAL.huntSilence) { // 주술사 사냥: a grave whose shaman is down stays still
-    const keep = (gi: number) => b.units.some((u) => u.marked && alive(u) && u.huntGrave === gi);
-    if (!wavePoints(b, b.wave).some(keep)) { b.wave++; b.nextWave = b.t + BATTLE.waveEvery; return; }
-  }
+  if (silentWave(b, b.wave)) { b.wave++; b.nextWave = b.t + BATTLE.waveEvery; return; } // 주술사 사냥: a grave whose shaman is down stays still
   const points = wavePoints(b, b.wave), gi = points[0], g = b.island.graves[gi], c = toWorld(b.island.camp);
   const inland = inlandRealm(b.realm), boats = b.realm !== 'dead' && !inland, sail = b.goal === 'seal' ? 0 : RAID.sail; // the boats to burn lie at the landings from the start
   if (boats) for (const p of points) b.events.push({ type: 'land', grave: p, sail });

@@ -9,7 +9,7 @@ import { Flora, swaying } from './flora.ts';
 import { buildDecor, piece } from './decor.ts';
 import { DIRS, TILE, fromWorld, key, ring, toWorld } from './hex.ts';
 import { BATTLE_MIN_ZOOM, continentalMist, linked, propAt, type Island, type Tile } from './island.ts';
-import { tileAt, plannedWay, wavePoints, type General, CITADEL_SWAP, citadelWeaponBlend, hasSwordSwap, attackAnticipation, mountedCharging, type Battle, type Unit } from './battle.ts';
+import { tileAt, plannedWay, wavePoints, silentWave, type General, CITADEL_SWAP, citadelWeaponBlend, hasSwordSwap, attackAnticipation, mountedCharging, type Battle, type Unit } from './battle.ts';
 import { EQUIPMENT } from './equipment.ts';
 /** 설정: 전투 중 머리 위 장비 표시 (on unless turned off). */
 export const GEAR_TAG = { on: (() => { try { return localStorage.getItem('isles-gear-tag') !== '0'; } catch { return true; } })() };
@@ -1300,7 +1300,7 @@ diffuseColor *= texture2D(map, wuv);
 
     // who stands where, for the waiting ones to watch the nearest foe
     const up = b.units.filter((o) => !o.fallen && o.rising <= 0);
-    const waveSoon = b.wave < b.waves.length && b.t >= b.nextWave - BATTLE.waveWarning;
+    const waveSoon = b.wave < b.waves.length && b.t >= b.nextWave - BATTLE.waveWarning && !silentWave(b, b.wave);
     for (const u of b.units) {
       let v = this.units.get(u.id);
       if (!v) { v = this.makeUnit(u); this.units.set(u.id, v); }
@@ -1847,7 +1847,7 @@ diffuseColor *= texture2D(map, wuv);
 
   /** The next wave, well before its mist: which grave, how many, how long. Held to the screen's edge (with an arrow) when the grave is out of view. */
   private waveWarn(b: Battle, r: DOMRect, seen: Set<string>): number {
-    if (b.phase !== 'fight' || b.hunt || b.wave >= b.waves.length) return -1;
+    if (b.phase !== 'fight' || b.hunt || b.wave >= b.waves.length || silentWave(b, b.wave)) return -1; // a hunted grave gone still sends nothing: no warning of it
     const left = b.nextWave - b.t;
     if (left > BATTLE.waveNotice || left < 0) return -1;
     const gi = wavePoints(b, b.wave)[0], g = toWorld(b.island.graves[gi]);
@@ -2019,7 +2019,7 @@ diffuseColor *= texture2D(map, wuv);
     // where the foes still to come rise: a small red ring; the next one a pulsing red disc
     if (!b.island.coastAssault && b.phase === 'fight' && !b.hunt && b.wave < b.waves.length) {
       const pts = new Set<number>();
-      for (let w = b.wave; w < b.waves.length; w++) for (const i of wavePoints(b, w)) pts.add(i);
+      for (let w = b.wave; w < b.waves.length; w++) if (!silentWave(b, w)) for (const i of wavePoints(b, w)) pts.add(i);
       for (const i of pts) {
         const g = toWorld(b.island.graves[i]), [x, y] = at(g.x, g.z);
         if (i === warned) {
@@ -2068,7 +2068,7 @@ diffuseColor *= texture2D(map, wuv);
   private spawnMarks(b: Battle, r: DOMRect, seen: Set<string>, warned: number) {
     if (b.phase !== 'fight' || b.hunt || b.wave >= b.waves.length || b.island.coastAssault || longField(b.island)) return; // 4장's fields bring their foes their own way
     const left = new Set<number>();
-    for (let w = b.wave; w < b.waves.length; w++) for (const i of wavePoints(b, w)) left.add(i);
+    for (let w = b.wave; w < b.waves.length; w++) if (!silentWave(b, w)) for (const i of wavePoints(b, w)) left.add(i);
     for (const i of left) {
       if (i === warned) continue;
       const g = toWorld(b.island.graves[i]);
