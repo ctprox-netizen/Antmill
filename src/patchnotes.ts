@@ -2,6 +2,9 @@
 export interface PatchNote { v: string; d: string; items: string[] } // d: the day it shipped (KST, YYYY-MM-DD): the notes are tabbed by day
 
 export const PATCH_NOTES: PatchNote[] = [
+  { v: '0.228.3', d: '2026-12-25', items: [
+    '극단 편성에서 사냥개 조련사·주술사처럼 부하를 불러내는 병종이 적 대부분을 차지하던 문제 수정.',
+  ] },
   { v: '0.228.2', d: '2026-12-25', items: [
     '전투 화면 유물·특전 아이콘이 왼쪽 위 패널과 겹치던 문제 수정.',
     '지도 교리 아이콘의 단계 숫자가 잘리던 문제 수정.',

@@ -559,7 +559,7 @@ export const FOES = {
     4: [[0, 1.75], [5, 1.85], [7, 1.8], [9, 1.62], [11, 1.62]],
   } as Record<number, [number, number][]>,
   // 극단 편성: this share of ordinary islands from this island on send one kind as this share of the host
-  lopsided: 0.08, lopsidedFrom: 3, lopsidedShare: 0.8,
+  lopsided: 0.08, lopsidedFrom: 3, lopsidedShare: 0.8, lopsidedNever: ['lionHoundmaster', 'shaman'] as readonly string[], // 부하를 불러내는 병종은 극단 편성의 주인공이 되지 않음
   generalFirst: 0.8,
   generalPerTier: 0.08, // a general grows slower than its troops: it is already the strongest on the field // the general's health and damage while the dead are still tier 1 (the run's first boss)
   // each island leans its own way: one kind leads (+lead to its share), the others are scaled by a random factor in sway
