@@ -59,7 +59,14 @@ test('the Crown\'s patrols walk their district\'s side streets, corner to corner
   const c=startStreetBattle(army(),617),b=c.battle;
   assert.ok(c.patrols.length>=3);
   const pa=c.patrols[0],first=pa.at;
-  for(const u of b.units) if(u.side==='ally'&&!u.fallen){ u.x=c.map.at(2).x; u.z=c.map.at(2).z; u.post=null; }
+  for(const u of b.units) if(u.side==='ally'&&!u.fallen) u.post=null; // the army stays at the gate
   for(let i=0;i<600&&pa.at===first;i++) stepStreetBattle(c,.05);
   assert.notEqual(pa.at,first,'on to the next corner');
+});
+test('a store in a back street: the first of the army there is joined by a band of the coalition',()=>{
+  const c=startStreetBattle(army(),617),b=c.battle,st=b.street!;
+  const s=st.stores[0],u=b.units.find(u=>u.side==='ally'&&!u.fallen&&!u.legion&&!u.hero)!;
+  const before=b.units.filter(u=>u.legion).length;
+  u.x=s.x; u.z=s.z; u.rising=0; stepStreetBattle(c,.05);
+  assert.equal(s.taken,true); assert.ok(b.units.filter(u=>u.legion).length>=before+STREET.storeBand);
 });

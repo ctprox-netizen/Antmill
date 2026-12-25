@@ -1809,6 +1809,7 @@ export const STREET = {
   hack: 1, hackRanged: 0.25, // a soldier at a barricade takes this much off it a second (a shooter less); the coalition cannot
   hackReach: 3.2, // how close to a barricade spot a soldier must be to hack at it
   allyEvery: 2.4, allyCap: 18, legionPower: 0.8, garrison: 3, // the coalition comes in at the gate; this many of it stay to hold each district taken
+  storeBand: 4, // the coalition's fighters waiting at each store in a back street
   sight: 7, patrolSight: 6, // a patrol turns on whoever of the army it sees this close
   jailers: [['crownShield', 'crownMace', 'crownCrossbow'], ['crownShield', 'crownPike', 'crownCrossbow'], ['crownHeavy', 'crownMace', 'crownCrossbow']] as UnitKind[][], // each prison's
   captain: 'crownKnight' as UnitKind, captainPower: 2.2,

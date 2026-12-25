@@ -1831,6 +1831,7 @@ diffuseColor *= texture2D(map, wuv);
       if (next) tag(`district${front + 1}`, 'hut', next.x, groundAt(b.island, next.x, next.z) + 2.8, next.z, next.held, front + 1 === ds.length - 1 ? STREET.finalCapture : STREET.capture, `${STREET.districts[front + 1].name} 점령`);
       if (front > 0 && here.retake > 0) tag(`district${front}`, 'hut', here.x, groundAt(b.island, here.x, here.z) + 2.8, here.z, STREET.retake - here.retake, STREET.retake, `${STREET.districts[front].name} 탈환 위기`);
       const ct = b.street.counter; if (ct) tag('counter', 'hut', ct.x, groundAt(b.island, ct.x, ct.z) + 1.8, ct.z, Math.max(0, ct.at - b.t), STREET.counterWarn, '반격 예고');
+      b.street.stores.forEach((sp, n) => { if (!sp.taken) tag(`store${n}`, 'hut', sp.x, groundAt(b.island, sp.x, sp.z) + 2.4, sp.z, 0, 1, '보급'); });
       b.street.prisons.forEach((pr, n) => { if (!pr.freed) tag(`prison${n}`, 'hut', pr.x, groundAt(b.island, pr.x, pr.z) + 2.6, pr.z, pr.held, STREET.freeTime, '감옥'); });
     }
     if (b.clash && !b.clash.breached && this.siege?.gate) { const g = this.siege.gate; tag('siegeGate', 'hero shrine', g.x, g.y + 3.1, g.z, b.clash.gateHp ?? 0, b.clash.gateMax ?? 1, '성문'); } // 공성: the gate's strength
@@ -3954,90 +3955,97 @@ function townHouses(island: Island) {
   return group;
 }
 
-/** 4장 왕도 (public/models/city.glb): the old capital built of its own models.
- *  Houses: each house's spots filled with one or more of the six town houses side by side, fronts to the street they stand on
- *  (the lines between the districts face the gate end, the rest the town's middle). Each district dressed for what it is: the
- *  square inside the gate fought over already (rubble, burnt timber, a tipped cart), the market street (stalls standing and
- *  fallen, sacks, carts, a well), the nobles' street (a fountain, lanterns, a scaffold, the prison), the palace square (the
- *  fallen king's statue, lanterns, the palace across its end). Barricades of tipped carts, crate heaps and rubble. Each district's
- *  banner in red and in blue, one shown at a time. Nothing stands on a road spot, a district's banner ring or where a man starts. */
+/** 4장 왕도 (public/models/city.glb): the old capital built of its own models, all its houses to one scale.
+ *  Each house row of the map filled along its length with the six town houses side by side, fronts to its street (none on a
+ *  banner's square). Each district dressed for what it is, in its yards behind the rows and round its banner's square: the square
+ *  inside the gate fought over already (rubble, burnt timber, a tipped cart), the market (stalls standing and fallen, sacks,
+ *  carts, a well), the nobles' quarter (a fountain, lanterns, a scaffold), the palace square (the fallen king's statue, lanterns,
+ *  the palace across its north side). Lanterns at the street corners. Barricades of tipped carts, crate heaps and rubble across
+ *  their streets; the prisons over their raised blocks; a store (crates, sacks and a blue banner) in its back street. Each
+ *  district's banner in red and in blue, one shown at a time. */
+const HOUSE_SCALE = 8.5; // world units per model unit, for every house alike (a house some three men high)
 function cityWorks(island: Island, map: Chapter4Street, units: Unit[], city: GLTF, props?: GLTF) {
   const still = new THREE.Group(), rand = rng(island.seed * 13 + 5);
-  const U = island.axis ?? { x: 1, z: 0 }, N = { x: -U.z, z: U.x }, roadYaw = Math.atan2(U.x, U.z);
-  const used: { x: number; z: number; r: number }[] = [];
-  const starts = units.filter((u) => !u.fallen).map((u) => ({ x: u.x, z: u.z })), flagsAt = map.flags.map(toWorld);
-  const along = (p: { x: number; z: number }) => (p.x - map.at(0).x) * U.x + (p.z - map.at(0).z) * U.z;
-  const across = (p: { x: number; z: number }) => { const s = along(p), o = map.at(s); return (p.x - o.x) * N.x + (p.z - o.z) * N.z; };
   const facing = (fx: number, fz: number) => Math.atan2(fx, fz);
-  // houses
-  const HOUSES = ['townHouse', 'shopHouse', 'cornerHouse', 'rowHouse', 'burntHouse', 'ruinHouse'], WIDE = ['rowHouse', 'shopHouse'];
-  const front = (h: { id: number; x: number; z: number }) => {
-    if (h.id >= 300 && h.id < 400) return { x: -U.x, z: -U.z }; // a line between districts: toward the gate end
-    const d = across(h) > 0 ? -1 : 1; return { x: N.x * d, z: N.z * d }; // the rest: toward the town's middle
+  const flagsAt = map.flags.map(toWorld), starts = units.filter((u) => !u.fallen).map((u) => ({ x: u.x, z: u.z }));
+  const size = (name: string) => { const n = city.scene.getObjectByName(name); if (!n) return null; const bb = new THREE.Box3().setFromObject(n); return { w: bb.max.x - bb.min.x, d: bb.max.z - bb.min.z, h: bb.max.y - bb.min.y }; }; // with the node's own scale (the meshes are quantized)
+  const put0 = (model: GLTF, name: string, sz: { h?: number; len?: number }, p: { x: number; z: number }, yaw: number, y?: number) => {
+    const m = piece(model, name, sz); m.position.set(p.x, (y ?? groundAt(island, p.x, p.z)) - 0.03, p.z); m.rotation.y = yaw; still.add(m); return m;
   };
-  for (const h of island.houses ?? []) {
-    if (h.len === undefined || h.dep === undefined) continue;
-    const f = front(h), sideOn = h.id >= 300 && h.id < 400; // a line's houses stand across the way: their fronts' width runs across
-    const W = (sideOn ? h.dep : h.len) - 0.6, D = (sideOn ? h.len : h.dep) - 0.4;
-    const n = Math.max(1, Math.round(W / 4.6)), w = W / n, side = { x: -f.z, z: f.x };
-    for (let k = 0; k < n; k++) {
-      const off = (k - (n - 1) / 2) * w, at = { x: h.x + side.x * off, z: h.z + side.z * off };
-      const pool = w > 5.2 ? WIDE : HOUSES, name = pool[Math.floor(rand() * pool.length)];
-      const node = city.scene.getObjectByName(name) as THREE.Mesh | undefined; if (!node) continue;
-      node.geometry.computeBoundingBox(); const bb = node.geometry.boundingBox!, mx = bb.max.x - bb.min.x, mz = bb.max.z - bb.min.z;
-      const s = Math.min(w / mx, D / mz) * 1.02, m = piece(city, name, { len: Math.max(mx, mz) * s });
-      m.position.set(at.x, groundAt(island, at.x, at.z) - 0.05, at.z); m.rotation.y = facing(f.x, f.z);
-      still.add(m);
+  // houses: on each house spot by a street, one or two side by side along it, each at its own slight angle, fronts to the street
+  const HOUSES: [string, number][] = [['townHouse', 1], ['shopHouse', 0.8], ['cornerHouse', 1], ['rowHouse', 0.7], ['burntHouse', 0.3], ['ruinHouse', 0.3]];
+  const dims = new Map(HOUSES.map(([n]) => [n, size(n)] as const));
+  const pick = (room: number) => {
+    const fit = HOUSES.filter(([n]) => { const d = dims.get(n); return d && d.w * HOUSE_SCALE <= room; });
+    if (!fit.length) return null;
+    let r = rand() * fit.reduce((a, [, w]) => a + w, 0);
+    for (const [n, w] of fit) { r -= w; if (r <= 0) return n; }
+    return fit[0][0];
+  };
+  for (const lot of map.lots) {
+    const picks: { name: string; w: number; d: number }[] = [];
+    let room = 2.9 + rand() * 0.4;
+    for (let k = 0; k < 2; k++) { const n = pick(room); if (!n) break; const d = dims.get(n)!; picks.push({ name: n, w: d.w * HOUSE_SCALE, d: d.d * HOUSE_SCALE }); room -= d.w * HOUSE_SCALE + 0.15; if (rand() < 0.35) break; }
+    const total = picks.reduce((a, h) => a + h.w, 0) + (picks.length - 1) * 0.15;
+    let off = -total / 2 + (rand() - 0.5) * 0.4;
+    for (const h of picks) {
+      const o = off + h.w / 2, fwd = 0.55 - h.d / 2 + (rand() - 0.5) * 0.25; off += h.w + 0.15;
+      const at = { x: lot.x + lot.along.x * o + lot.face.x * fwd, z: lot.z + lot.along.z * o + lot.face.z * fwd };
+      put0(city, h.name, { len: Math.max(h.w, h.d) }, at, facing(lot.face.x, lot.face.z) + (rand() - 0.5) * 0.3);
     }
+    if (rand() < 0.08) { const p = { x: lot.x + lot.face.x * 1.55 + lot.along.x * 1.2, z: lot.z + lot.face.z * 1.55 + lot.along.z * 1.2 }; put0(city, 'lantern', { h: 1.5 }, p, 0); }
   }
-  // each prison over its raised spots
-  for (const pr of map.prisons) { const spots = pr.spots; if (spots.length) {
-    const ps = spots.map(toWorld), c = ps.reduce((a, p) => ({ x: a.x + p.x / ps.length, z: a.z + p.z / ps.length }), { x: 0, z: 0 });
-    const ext = Math.max(...ps.map((p) => Math.hypot(p.x - c.x, p.z - c.z))) * 2 + 3.4, door = toWorld(pr.door);
-    const m = piece(city, 'prison', { len: ext }); m.position.set(c.x, groundAt(island, door.x, door.z) - 0.05, c.z); m.rotation.y = facing(door.x - c.x, door.z - c.z); still.add(m);
-  } }
-  // the palace across the far end, facing back down the town
-  if (island.gate) { const g = island.gate, m = piece(city, 'palace', { len: 24 }); m.position.set(g.x + U.x * 2, groundAt(island, g.x - U.x * 4, g.z - U.z * 4) - 0.05, g.z + U.z * 2); m.rotation.y = facing(-U.x, -U.z); still.add(m); }
-  // stores and wreckage
-  const free = (p: { x: number; z: number }, r: number) => {
-    for (let k = 0; k < 7; k++) {
-      const a = k * 0.9, d = k ? r : 0, t = island.tiles.get(key(fromWorld(p.x + Math.cos(a) * d, p.z + Math.sin(a) * d)));
-      if (!t || t.wall || t.rampart || t.barricade !== undefined || (t.road && Math.abs(across(p)) < 1.6)) return false;
-    }
-    return flagsAt.every((f) => Math.hypot(f.x - p.x, f.z - p.z) > r + 3.6) && starts.every((s) => Math.hypot(s.x - p.x, s.z - p.z) > r + 0.8)
+  // the prisons over their raised spots, the palace at the back of its square
+  for (const pr of map.prisons) { const door = toWorld(pr.door); put0(city, 'prison', { len: pr.size }, pr.at, facing(door.x - pr.at.x, door.z - pr.at.z), groundAt(island, door.x, door.z)); }
+  { const pl = map.palace; put0(city, 'palace', { len: pl.len }, pl, pl.yaw, groundAt(island, pl.x + Math.sin(pl.yaw) * 6, pl.z + Math.cos(pl.yaw) * 6)); }
+  // decor: in the gardens behind the houses (house spots with no house or tree) and round each banner's square
+  const lotAt = new Set(map.lots.map((l) => key(fromWorld(l.x, l.z))));
+  const yards = [...island.tiles.values()].filter((t) => t.house !== undefined && !t.tree && !lotAt.has(key(t))).map(toWorld);
+  const used: { x: number; z: number; r: number }[] = [];
+  const free = (p: { x: number; z: number }, r: number, open: boolean) => {
+    const t = island.tiles.get(key(fromWorld(p.x, p.z)));
+    if (!t || t.barricade !== undefined || t.rampart || (open && t.wall) || (!open && (t.house === undefined || t.tree))) return false;
+    return flagsAt.every((f) => Math.hypot(f.x - p.x, f.z - p.z) > STREET.flagR + r + 0.4) && starts.every((s) => Math.hypot(s.x - p.x, s.z - p.z) > r + 1)
       && used.every((u) => Math.hypot(u.x - p.x, u.z - p.z) > r + u.r);
   };
-  const put = (model: GLTF, name: string, size: { h?: number; len?: number }, p: { x: number; z: number }, r: number, yaw: number) => {
-    if (!free(p, r)) return false;
-    const m = piece(model, name, size); m.position.set(p.x, groundAt(island, p.x, p.z) - 0.02, p.z); m.rotation.y = yaw; still.add(m); used.push({ ...p, r }); return true;
-  };
-  const scatter = (i: number, list: [string, { h?: number; len?: number }, number, number][], model = city) => { // [name, size, radius, how many]
-    const c = map.centres[i];
-    for (const [name, size, r, many] of list) for (let n = 0, tries = 0; n < many && tries < 40; tries++) {
-      const s = c + (rand() - 0.5) * 16, d = (rand() < 0.5 ? -1 : 1) * (2 + rand() * 8), p = map.at(s, d);
-      if (put(model, name, size, p, r, rand() * Math.PI * 2)) n++;
+  type Deco = [string, { h?: number; len?: number }, number, number]; // name, size, radius, how many
+  const dress = (i: number, yard: Deco[], plaza: Deco[], model = city) => {
+    const mine = yards.filter((p) => map.district(p) === i), f = flagsAt[i];
+    for (const [name, sz, r, many] of yard) for (let n = 0, tries = 0; n < many && tries < 30 && mine.length; tries++) {
+      const b = mine[Math.floor(rand() * mine.length)], p = { x: b.x + (rand() - 0.5) * 1.2, z: b.z + (rand() - 0.5) * 1.2 };
+      if (free(p, r, false)) { put0(model, name, sz, p, rand() * Math.PI * 2); used.push({ ...p, r }); n++; }
+    }
+    for (const [name, sz, r, many] of plaza) for (let n = 0, tries = 0; n < many && tries < 40; tries++) {
+      const a = rand() * Math.PI * 2, d = STREET.flagR + r + 0.4 + rand() * 1.4, p = { x: f.x + Math.cos(a) * d, z: f.z + Math.sin(a) * d };
+      if (free(p, r, true)) { put0(model, name, sz, p, a + Math.PI); used.push({ ...p, r }); n++; }
     }
   };
-  const L = map.centres.length - 1;
-  scatter(0, [['rubble', { len: 1.8 }, 0.9, 3], ['burntHeap', { len: 2.0 }, 1.0, 2], ['cartTipped', { len: 2.0 }, 1.0, 1], ['noticeBoard', { h: 1.8 }, 0.6, 1], ['brokenWall', { len: 2.4 }, 1.0, 2]]);
-  scatter(1, [['stall', { len: 2.2 }, 1.1, 3], ['stallFallen', { len: 2.2 }, 1.1, 2], ['sacks', { len: 1.5 }, 0.8, 3], ['handCart', { len: 2.0 }, 1.0, 2], ['well', { h: 2.0 }, 1.0, 1], ['crateHeap', { len: 1.8 }, 0.9, 2]]);
-  scatter(2, [['fountain', { len: 3.0 }, 1.5, 1], ['lantern', { h: 2.6 }, 0.4, 5], ['scaffold', { len: 2.8 }, 1.4, 1], ['noticeBoard', { h: 1.8 }, 0.6, 1], ['burntHeap', { len: 2.0 }, 1.0, 1]]);
-  scatter(L, [['fallenStatue', { len: 3.6 }, 1.6, 1], ['lantern', { h: 2.8 }, 0.4, 6], ['rubble', { len: 1.8 }, 0.9, 2]]);
-  if (props) for (const i of [0, 1, 2]) scatter(i, [['barrels', { h: 0.6 }, 0.5, 2], ['crates', { h: 0.6 }, 0.55, 2]], props);
-  // barricades: across each one's spots, a tipped cart, a crate heap and rubble turned across the way, by turns
+  dress(0, [['rubble', { len: 1.2 }, 0.6, 4], ['burntHeap', { len: 1.3 }, 0.6, 3], ['brokenWall', { len: 1.6 }, 0.7, 3], ['cartTipped', { len: 1.3 }, 0.6, 2]], [['noticeBoard', { h: 1.2 }, 0.4, 1], ['rubble', { len: 1.1 }, 0.5, 2]]);
+  dress(1, [['sacks', { len: 1.0 }, 0.5, 4], ['handCart', { len: 1.3 }, 0.6, 3], ['crateHeap', { len: 1.2 }, 0.6, 3], ['well', { h: 1.3 }, 0.6, 2]],
+    [['stall', { len: 1.5 }, 0.7, 4], ['stallFallen', { len: 1.5 }, 0.7, 1], ['sacks', { len: 0.9 }, 0.45, 2], ['handCart', { len: 1.3 }, 0.6, 1]]);
+  dress(2, [['scaffold', { len: 1.8 }, 0.8, 1], ['well', { h: 1.3 }, 0.6, 1], ['crateHeap', { len: 1.1 }, 0.5, 2]], [['fountain', { len: 2.0 }, 1.0, 1], ['lantern', { h: 1.6 }, 0.3, 4], ['noticeBoard', { h: 1.2 }, 0.4, 1]]);
+  dress(3, [['rubble', { len: 1.2 }, 0.6, 2]], [['fallenStatue', { len: 2.6 }, 1.2, 1], ['lantern', { h: 1.7 }, 0.3, 8], ['rubble', { len: 1.1 }, 0.5, 3]]);
+  if (props) for (const i of [0, 1, 2]) dress(i, [['barrels', { h: 0.5 }, 0.4, 3], ['crates', { h: 0.5 }, 0.4, 3]], [], props);
+  // the stores: crates, sacks and a blue banner, in their back streets
+  for (const st of map.stores) {
+    put0(city, 'crateHeap', { len: 1.2 }, { x: st.at.x + 0.7, z: st.at.z + 0.4 }, rand() * 6);
+    put0(city, 'sacks', { len: 0.9 }, { x: st.at.x - 0.6, z: st.at.z - 0.3 }, rand() * 6);
+    put0(city, 'bannerBlue', { h: 1.9 }, { x: st.at.x, z: st.at.z - 0.9 }, 0);
+  }
+  // barricades: across each one's spots, a tipped cart, a crate heap and rubble turned across the street, by turns
   const bars: THREE.Group[] = [], BAR = ['cartTipped', 'crateHeap', 'rubble'];
   for (const t of island.tiles.values()) {
     if (t.barricade === undefined) continue;
     const g = (bars[t.barricade] ??= Object.assign(new THREE.Group(), { userData: { noMirror: true } }));
-    const c = toWorld(t), seed = Math.abs(t.q * 31 + t.r * 17), name = BAR[seed % 3];
-    const m = piece(city, name, { len: name === 'rubble' ? 1.7 : 1.9 }); m.position.set(c.x, groundAt(island, c.x, c.z) - 0.02, c.z); m.rotation.y = roadYaw + Math.PI / 2 + ((seed % 5) - 2) * 0.15;
+    const c = toWorld(t), seed = Math.abs(t.q * 31 + t.r * 17), name = BAR[seed % 3], dir = map.bars[t.barricade].dir;
+    const m = piece(city, name, { len: name === 'rubble' ? 1.6 : 1.7 }); m.position.set(c.x, groundAt(island, c.x, c.z) - 0.02, c.z); m.rotation.y = facing(dir.x, dir.z) + ((seed % 5) - 2) * 0.12;
     g.add(m);
   }
   // each district's banner, by its ring: blue for the army, red for the Crown
-  const flags = flagsAt.map((f) => {
-    const p = { x: f.x + N.x * 1.5, z: f.z + N.z * 1.5 }, y = groundAt(island, p.x, p.z) - 0.02;
-    const mk = (name: string) => { const m = piece(city, name, { h: 3.2 }); m.position.set(p.x, y, p.z); m.rotation.y = roadYaw; m.userData.noMirror = true; return m; };
-    const ours = mk('bannerBlue'), theirs = mk('bannerRed'), i = flagsAt.indexOf(f); ours.visible = i === 0; theirs.visible = i !== 0; return { ours, theirs };
+  const flags = flagsAt.map((f, i) => {
+    const p = { x: f.x + 1.3, z: f.z + 1.3 }, y = groundAt(island, p.x, p.z) - 0.02;
+    const mk = (name: string) => { const m = piece(city, name, { h: 2.4 }); m.position.set(p.x, y, p.z); m.rotation.y = Math.PI / 4; m.userData.noMirror = true; return m; };
+    const ours = mk('bannerBlue'), theirs = mk('bannerRed'); ours.visible = i === 0; theirs.visible = i !== 0; return { ours, theirs };
   });
   return { still, bars, flags };
 }
@@ -4374,7 +4382,7 @@ diffuseColor.rgb *= mix(vec3(1.0), painted, groundOn);`);
   }
   if (island.continental && !preview) {
     const mist = new Float32Array(pos.count);
-    for (let i = 0; i < pos.count; i++) mist[i] = island.coastAssault ? coastMist(pos.getX(i), pos.getZ(i)) : longField(island) ? clashMist(pos.getX(i), pos.getZ(i), island.gate) : continentalMist(pos.getX(i), pos.getZ(i));
+    for (let i = 0; i < pos.count; i++) mist[i] = island.coastAssault ? coastMist(pos.getX(i), pos.getZ(i)) : island.street ? streetMist(pos.getX(i), pos.getZ(i)) : longField(island) ? clashMist(pos.getX(i), pos.getZ(i), island.gate) : continentalMist(pos.getX(i), pos.getZ(i));
     geo.setAttribute('boundaryMist', new THREE.BufferAttribute(mist, 1));
     const terrainShader = mat.onBeforeCompile;
     mat.onBeforeCompile = (sh, renderer) => {
@@ -4510,6 +4518,14 @@ function seaOut(boat: { from: number }, k: number) { return boat.from * (1 - k) 
 /** 능선 대회전: mist past the field's own rounded outline, kept off the forecourt and the gatehouse at the ridge's top. */
 /** 4장's long fields (the forest valley, the ridge, the streets): one outline, one reach for the camera. */
 const longField = (island?: Island) => !!(island?.clash || island?.convoy || island?.street);
+
+/** 4장 왕도: mist past the town's ragged round edge (chapter4Street's edgeOf). */
+function streetMist(x: number, z: number) {
+  const a = Math.atan2(z, x), edge = 40 * (1 + 0.05 * Math.sin(a * 3 + 1) + 0.035 * Math.sin(a * 7 + 2));
+  const noise = .35 * Math.sin(x * .47 + z * .18) + .22 * Math.cos(z * .64 - x * .15);
+  const t = Math.max(0, Math.min(1, (Math.hypot(x, z) / edge - 0.97 + noise * 0.03) / 0.12));
+  return t * t * (3 - 2 * t);
+}
 
 function clashMist(x: number, z: number, gate?: { x: number; z: number }) {
   const r = z / (TILE * Math.sqrt(3)), c = x / (TILE * 2);
