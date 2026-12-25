@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { DOCTRINES, DOCTRINE_LIST, doctrineTier, doctrineCount, doctrineOffer } from './doctrine.ts';
 import { newArmy, takeDoctrine } from './army.ts';
 import { makeIsland } from './island.ts';
-import { startBattle } from './battle.ts';
+import { startBattle, step } from './battle.ts';
 import type { UnitKind } from './data.ts';
 
 test('교리: three steps at 3·6·9 of its soldiers, each with words and numbers', () => {
@@ -182,4 +182,14 @@ test('later doctrines: the rules at work in blows', async () => {
   strikeFor(b, mace, t1);
   for (let i = 0; i < 40 && t1.stun <= 0; i++) (await import('./battle.ts')).step(b, 0.02);
   assert.ok(t1.stun > 0 && t2.stun > 0, 'both reel');
+});
+
+test('모의 전투: a hero on the other side fights with its own skill', async () => {
+  const { addFoeHero } = await import('./battle.ts');
+  const { HERO_DEFS } = await import('./heroes.ts');
+  const b = startBattle(makeIsland(21), newArmy(1, ['conscript'] as never, 21), 21);
+  const d = HERO_DEFS[0], u = addFoeHero(b, d.id, 0, 0)!;
+  assert.equal(u.side, 'enemy'); assert.equal(u.kind, d.kind); assert.equal(u.hk, d.key); assert.ok(!u.hero);
+  for (let i = 0; i < 200; i++) step(b, 0.05);
+  assert.ok(b.units.includes(u));
 });

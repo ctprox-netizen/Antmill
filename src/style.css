@@ -9380,3 +9380,33 @@ body.show-info-on #village .hire-board .hire-cell:not(.empty):not(.sold) .hire-t
 /* 0.224.1: the 특전 taken, first in the relic row */
 .relic-row .mini.perk-mini { --c: #d8a24a; overflow: hidden; background: radial-gradient(circle at 50% 40%, #5a3f1e, #2a1c0e); }
 .relic-row .mini.perk-mini img { width: 100%; height: 100%; object-fit: cover; border-radius: 8px; }
+/* 0.224.2: a doctrine opened by a deed — its banner big, light behind it, the lock falling open */
+.game-confirm-dialog.deed-dialog { width: min(520px, 94vw); text-align: center; }
+.deed-dialog .deed-stage { position: relative; width: 168px; height: 168px; margin: 4px auto 2px; display: grid; place-items: center; }
+.deed-dialog .deed-rays { position: absolute; inset: -26px; border-radius: 50%; background: repeating-conic-gradient(from 0deg, #ffd56a55 0 8deg, transparent 8deg 22deg); -webkit-mask: radial-gradient(circle, #000 30%, transparent 70%); mask: radial-gradient(circle, #000 30%, transparent 70%); animation: deed-spin 14s linear infinite, deed-glow 1.1s ease-out both; }
+.deed-dialog .deed-art { position: relative; width: 150px; height: 150px; border-radius: 50%; display: grid; place-items: center; background: radial-gradient(circle at 50% 42%, #5a4126, #22170c 75%); border: 4px solid #d9a441; box-shadow: 0 0 0 3px #2a1a0c, 0 0 30px #ffcf5c88, inset 0 0 18px #000b; animation: deed-pop .7s cubic-bezier(.2, 1.6, .4, 1) both; }
+.deed-dialog .deed-art svg { width: 96%; height: 96%; }
+.deed-dialog .deed-lock { position: absolute; right: 4px; bottom: 6px; font-style: normal; font-size: 30px; filter: drop-shadow(0 2px 3px #000); animation: deed-lock 1.2s ease-in .35s both; }
+.deed-dialog h2 { margin: 4px 0 2px; font-size: 24px; color: #ffe39a; }
+.deed-dialog .deed-done { margin: 0 0 6px; color: #f0c870; font-weight: 700; font-size: 13px; }
+.deed-dialog .deed-steps { margin: 8px auto 4px; padding: 0; list-style: none; display: grid; gap: 4px; text-align: left; max-width: 440px; }
+.deed-dialog .deed-steps li { font-size: 13px; line-height: 1.35; color: #f0e0bc; }
+.deed-dialog .deed-steps em { font-style: normal; font-weight: 800; color: #f0c860; }
+.deed-dialog .deed-next { margin: 6px 0 2px; font-size: 12px; color: #c8b48c; }
+@keyframes deed-pop { 0% { transform: scale(.3); opacity: 0; filter: grayscale(1) brightness(.5); } 60% { filter: grayscale(1) brightness(.6); } 100% { transform: scale(1); opacity: 1; filter: none; } }
+@keyframes deed-glow { 0% { opacity: 0; transform: scale(.4); } 100% { opacity: 1; transform: scale(1); } }
+@keyframes deed-spin { to { rotate: 360deg; } }
+@keyframes deed-lock { 0% { opacity: 1; transform: none; } 30% { transform: rotate(-18deg); } 100% { opacity: 0; transform: translateY(46px) rotate(40deg); } }
+@media (max-height: 500px) {
+  .game-confirm-dialog.deed-dialog { width: min(720px, 96vw); display: grid; grid-template-columns: 130px 1fr; column-gap: 14px; text-align: left; align-items: center; }
+  .deed-dialog > * { grid-column: 2; }
+  .deed-dialog .deed-stage { grid-column: 1; grid-row: 1 / span 6; width: 120px; height: 120px; margin: 0; }
+  .deed-dialog .deed-art { width: 110px; height: 110px; }
+  .deed-dialog h2 { font-size: 19px; } .deed-dialog .deed-steps li { font-size: 11.5px; } .deed-dialog .deed-steps { margin: 4px 0; }
+  .deed-dialog .game-confirm-actions { grid-column: 1 / -1; }
+}
+@media (prefers-reduced-motion: reduce) { .deed-dialog .deed-rays, .deed-dialog .deed-art, .deed-dialog .deed-lock { animation: none; } .deed-dialog .deed-lock { display: none; } }
+.game-confirm-dialog.deed-dialog { width: min(600px, 94vw); }
+.deed-dialog p, .deed-dialog .deed-steps li { max-width: none; word-break: keep-all; overflow-wrap: break-word; text-wrap: pretty; }
+.deed-dialog .deed-done { text-wrap: balance; margin-inline: auto; }
+.deed-dialog .deed-steps { max-width: 520px; }
