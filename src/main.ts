@@ -4234,8 +4234,8 @@ let autoAppliedTo: Battle | null = null;
 function renderCards() {
   if (autoAppliedTo !== battle) { // a new fight: the squads left to the AI take it up at once
     autoAppliedTo = battle;
-    for (const m of ['line', 'charge'] as const) {
-      const ids = battle.units.filter((u) => u.side === 'ally' && !u.fallen && !selfSteered(u) && autoSquads.get(u.squad ?? 1) === m).map((u) => u.id);
+    for (const [q, m] of autoSquads) { // each squad its own body, as it was delegated
+      const ids = battle.units.filter((u) => u.side === 'ally' && !u.fallen && !selfSteered(u) && (u.squad ?? 1) === q).map((u) => u.id);
       if (ids.length) setAuto(battle, ids, true, m === 'line');
     }
   }

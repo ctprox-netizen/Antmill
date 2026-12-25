@@ -1197,7 +1197,9 @@ export const STANCE = { followSpread: 2.6, followFight: 2.5, followLeash: 4,
   anchorSpread: 2.2, anchorLeash: 7, selfGuard: 4, backRest: 1.6,
   // 진형 위임: how near a foe must come for a man to leave his place for it, how often the squad looks again, how far ahead of
   // what it keeps it draws up, how far short of the foe it stops (shooters: 0.7 of their reach, at most lineStandoffMax), how far the foe must shift to send it again
-  lineBreak: 3.5, lineRethink: 2, lineFront: 1.5, lineCloseIn: 1, lineStandoffMax: 4.5, lineResend: 1.5 }; // a tight leash loses: men standing idle while the foe picks at them from just outside it // 부대 AI in a fight with something to keep: stands within anchorSpread of it, goes for a foe within anchorLeash of it, or within selfGuard of itself
+  lineBreak: 3.5, lineRethink: 2, lineFront: 1.5, lineCloseIn: 1, lineStandoffMax: 4.5, lineResend: 1.5,
+  noWayFor: 4,
+  bannerSpread: 1, bannerLeash: 2.8 }; // 4장, the captain down: stand within bannerSpread of the banner, fight only what comes within bannerLeash of it // 위임: how long a foe no way leads to is left be before it is tried again // a tight leash loses: men standing idle while the foe picks at them from just outside it // 부대 AI in a fight with something to keep: stands within anchorSpread of it, goes for a foe within anchorLeash of it, or within selfGuard of itself
 
 export const MODES: Record<BattleMode, { name: string; icon: string; note: string; crowd: number }> = {
   breach: { name: '진지 돌파', icon: '⚑', note: '적이 진을 치고 기다린다. 깃발을 빼앗거나 모두 쓰러뜨려라', crowd: 0.9 },
