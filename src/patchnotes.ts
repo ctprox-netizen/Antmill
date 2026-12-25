@@ -2,6 +2,9 @@
 export interface PatchNote { v: string; d: string; items: string[] } // d: the day it shipped (KST, YYYY-MM-DD): the notes are tabbed by day
 
 export const PATCH_NOTES: PatchNote[] = [
+  { v: '0.229.4', d: '2026-12-25', items: [
+    '난이도 단계 설명을 그 단계의 제약 한 줄만 보이도록 정리.',
+  ] },
   { v: '0.229.3', d: '2026-12-25', items: [
     '잠긴 난이도 단계도 눌러서 제약 내용을 확인할 수 있도록 변경.',
     '난이도 제약 이름에 마우스를 올리면 효과 표시 추가.',
