@@ -2,6 +2,13 @@
 export interface PatchNote { v: string; d: string; items: string[] } // d: the day it shipped (KST, YYYY-MM-DD): the notes are tabbed by day
 
 export const PATCH_NOTES: PatchNote[] = [
+  { v: '0.229.0', d: '2026-12-25', items: [
+    '적 출현 게이지가 첫 전투 이후 보이지 않던 문제 수정.',
+    '적 출현 게이지가 전투 시작 리본과 겹치던 문제 수정.',
+    '첫 병사 3명은 기질 없이 평범함으로 시작하도록 변경.',
+    '마을 병사 모집 칸의 강점 표시 제거.',
+    '모집 칸 기질에 마우스가 걸려 카드가 깜빡이던 문제 수정, 기질 설명은 카드 안에 표시.',
+  ] },
   { v: '0.228.3', d: '2026-12-25', items: [
     '극단 편성에서 사냥개 조련사·주술사처럼 부하를 불러내는 병종이 적 대부분을 차지하던 문제 수정.',
   ] },
