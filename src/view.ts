@@ -21,6 +21,9 @@ const MODELS = ['nature', 'flora', 'decor', 'build'] as const;
 const UNIT_MODELS: UnitKind[] = [];
 type ModelName = (typeof MODELS)[number];
 export type Assets = Record<ModelName, GLTF>;
+/** Models wanted only later in a run (4장's props, public/models/ch4.glb): fetched in the background once the game is open,
+ *  so they cost the first load nothing. A battle drawn before one has come simply goes without it. */
+export const lateModels: { ch4?: GLTF } = {};
 
 export async function loadAssets(onProgress: (done: number, total: number) => void): Promise<Assets> {
   const loader = new GLTFLoader();
@@ -33,6 +36,7 @@ export async function loadAssets(onProgress: (done: number, total: number) => vo
     onProgress(++done, total);
     return [m, g] as const;
   }));
+  void loader.loadAsync(`${import.meta.env.BASE_URL}models/ch4.glb`).then((g) => { lateModels.ch4 = g; }, () => { /* the battles draw without them */ });
   void Promise.all(UNIT_MODELS.map(async (k) => {
     try {
       const g = await loader.loadAsync(`${import.meta.env.BASE_URL}models/units/${k}.glb`);
@@ -459,7 +463,7 @@ export class View {
     this.entryMist?.dispose(); this.entryMist = null;
     const sharedGeometry = new Set<THREE.BufferGeometry>();
     const sharedMaterials = new Set<THREE.Material>();
-    for (const asset of Object.values(this.assets)) {
+    for (const asset of [...Object.values(this.assets), ...Object.values(lateModels)]) {
       asset.scene.traverse((object) => {
         const mesh = object as THREE.Mesh;
         if (!mesh.isMesh) return;
@@ -770,7 +774,7 @@ export class View {
         }
       }
       if (b.clash) this.world.add(bakeStatic(castleGate(b.island, b.clash.gate, b.clash.facing))); // 능선 대회전: the capital's gate at the ridge's top
-      if (b.clash) this.world.add(bakeStatic(siegeField(b.island, b.clash.dir ?? { x: 1, z: 0 }, Math.round(Math.abs(b.clash.gate.x * 131 + b.clash.gate.z * 71)) + 7))); // the field before the wall: a fight already some days on
+      if (b.clash) this.world.add(bakeStatic(siegeField(b.island, b.clash.dir ?? { x: 1, z: 0 }, Math.round(Math.abs(b.clash.gate.x * 131 + b.clash.gate.z * 71)) + 7, lateModels.ch4))); // the field before the wall: a fight already some days on
       if (b.clash) { const w = siegeWorks(b.island, b.clash.dir ?? { x: 1, z: 0 }); this.world.add(w.group); this.siege = { doors: w.doors, rubble: w.rubble, gate: w.gate }; this.rams.clear(); } // 공성: the curtain wall, its towers, gate and ladders
       if (b.island.street && b.island.gate && b.island.axis) { // 시가전: the town's houses (and the prison), the barricades across it, the palace gate at the end
         const ax = b.island.axis;
@@ -3233,7 +3237,7 @@ function sootTexture() {
   return soot;
 }
 
-function siegeField(island: Island, dir: { x: number; z: number }, seed: number) {
+function siegeField(island: Island, dir: { x: number; z: number }, seed: number, props?: GLTF) {
   const group = new THREE.Group(); group.userData.noMirror = true;
   let r = (seed * 9301 + 49297) % 233280; const rand = () => (r = (r * 9301 + 49297) % 233280) / 233280;
   const l = Math.hypot(dir.x, dir.z) || 1, U = { x: dir.x / l, z: dir.z / l }, N = { x: -U.z, z: U.x };
@@ -3265,10 +3269,14 @@ function siegeField(island: Island, dir: { x: number; z: number }, seed: number)
   if (arrows.length) { const im = new THREE.InstancedMesh(shaft, mat('#4a3a26'), arrows.length); arrows.forEach((m4, i) => im.setMatrixAt(i, m4)); group.add(im); }
   // scorched ground and the things the fight has left
   const disc = new THREE.PlaneGeometry(2.4, 2.4); disc.rotateX(-Math.PI / 2);
-  for (const { p } of open) {
+  for (const { t, p } of open) {
     const d = wallAt - along(p), k = rand();
     if (d < 14 && k < 0.16) { const m = add(new THREE.Mesh(disc, scorch), jit(p).x, jit(p).z, 0.03); const s = 0.7 + rand() * 1.2; m.scale.set(s * (0.8 + rand() * 0.6), 1, s); }
-    else if (d < 12 && k >= 0.16 && k < 0.18) { // a broken ladder down on the ground (each kind its own slice of k: 2%)
+    else if (props && k >= 0.16 && k < 0.217 && !t.road && !t.tree) { // the sculpted leavings: ladders, a shield-cart, carts, fascines, a wrecked catapult
+      const q = jit(p, TILE * 0.4), pick = d < 12 ? (k < 0.18 ? 'brokenLadder' : k < 0.195 ? 'mantlet' : null) : (k < 0.195 ? 'fascines' : k < 0.205 ? 'brokenCart' : k < 0.209 ? 'catapultWreck' : null);
+      const size: Record<string, { h?: number; len?: number }> = { brokenLadder: { len: 2.4 }, mantlet: { h: 1.0 }, fascines: { len: 1.3 }, brokenCart: { len: 1.5 }, catapultWreck: { len: 2.2 } };
+      if (pick) add(piece(props, pick, size[pick]), q.x, q.z);
+    } else if (d < 12 && k >= 0.16 && k < 0.18) { // a broken ladder down on the ground (each kind its own slice of k: 2%)
       const g = new THREE.Group();
       for (const side of [-0.28, 0.28]) { const rail = new THREE.Mesh(new THREE.BoxGeometry(0.07, 0.07, 2.2 + rand()), wood); rail.position.x = side; g.add(rail); }
       for (let i = 0; i < 5; i++) { const rung = new THREE.Mesh(new THREE.BoxGeometry(0.6, 0.05, 0.05), wood); rung.position.z = -0.9 + i * 0.42; g.add(rung); }
@@ -3296,6 +3304,12 @@ function siegeField(island: Island, dir: { x: number; z: number }, seed: number)
   for (const side of [-1, 1]) {
     const spot = open.find(({ t, p }) => !t.road && !t.tree && !t.ladder && wallAt - along(p) > 5.5 && wallAt - along(p) < 9 && across(p) * side > 5 && across(p) * side < 12);
     if (!spot) continue;
+    if (props) { // the sculpted tower, burnt and leaning, its smoke over it
+      const m = add(piece(props, 'siegeTower', { h: 4.4 }), spot.p.x, spot.p.z, 0, Math.atan2(-U.x, -U.z) + (rand() - 0.5) * 0.4);
+      m.rotation.order = 'YXZ'; m.rotation.x = -0.12;
+      for (let i = 0; i < 4; i++) { const puff = new THREE.Mesh(new THREE.SphereGeometry(0.5 + i * 0.3, 7, 5), smoke); puff.position.set(i * 0.3, 4.6 + i * 1.2, i * 0.2); m.add(puff); }
+      continue;
+    }
     const g = new THREE.Group(), H = 4.2, w = 0.8;
     for (const [x, z] of [[-w, -w], [w, -w], [-w, w], [w, w]]) { const post = new THREE.Mesh(new THREE.BoxGeometry(0.16, H * (0.75 + rand() * 0.25), 0.16), char); post.position.set(x, post.geometry.parameters.height / 2, z); g.add(post); }
     for (let lv = 1; lv <= 3; lv++) for (const [x, z, ry] of [[0, -w, 0], [0, w, 0], [-w, 0, Math.PI / 2], [w, 0, Math.PI / 2]]) {
@@ -3334,7 +3348,7 @@ function siegeField(island: Island, dir: { x: number; z: number }, seed: number)
       const q = jit(p); add(g, q.x, q.z);
     }
   }
-  // the yard behind the wall: left for the sculpted props to come (tents, racks, stores; see docs/ch4-props.md)
+  if (props) crownYard(group, island, U, N, along, across, wallTiles, props, rand);
   // smoke rising from the burnt ground under the wall
   for (let i = 0; i < 5; i++) {
     const { p } = open[Math.floor(rand() * open.length)]; if (wallAt - along(p) > 12) continue;
@@ -3342,6 +3356,71 @@ function siegeField(island: Island, dir: { x: number; z: number }, seed: number)
     add(g, p.x, p.z);
   }
   return group;
+}
+/** The yard behind the siege wall, the Crown's camp (public/models/ch4.glb): a ballista and racks of spears behind the wall,
+ *  rows of black tents either side of the road with braziers and banners down it, stores at the rows' ends, a stable with its
+ *  trough, training dummies, the commander's pavilion at the far end. The road and the foot of each stair are left clear for
+ *  the men coming up to the wall; nothing stands on a wall, stair, tree or off the land. */
+function crownYard(group: THREE.Group, island: Island, U: { x: number; z: number }, N: { x: number; z: number },
+  along: (p: { x: number; z: number }) => number, across: (p: { x: number; z: number }) => number, wallTiles: Tile[], props: GLTF, rand: () => number) {
+  const tiles = [...island.tiles.values()];
+  const wallEnd = Math.max(...wallTiles.map((t) => along(toWorld(t))));
+  const beyond = tiles.filter((t) => along(toWorld(t)) > wallEnd);
+  if (!beyond.length) return;
+  const yardEnd = Math.max(...beyond.map((t) => along(toWorld(t))));
+  const stairs = tiles.filter((t) => t.stair).map(toWorld);
+  const roads = tiles.filter((t) => t.road || t.gate).map(toWorld);
+  const roadAt = (s: number) => { // the road's line across, this far along (the nearest road tiles)
+    const near = roads.filter((p) => Math.abs(along(p) - s) < 2.2);
+    return near.length ? near.reduce((a, p) => a + across(p), 0) / near.length : 0;
+  };
+  const spot = (s: number, x: number) => { const c = roadAt(s) + x; return { x: U.x * s + N.x * c, z: U.z * s + N.z * c }; };
+  const used: { x: number; z: number; r: number }[] = [];
+  /** May a thing of this radius stand here: on open yard ground, clear of the road, the stairs and whatever is already put. */
+  const free = (p: { x: number; z: number }, r: number) => {
+    for (let k = 0; k < 7; k++) {
+      const a = k * 0.9, d = k ? r : 0, x = p.x + Math.cos(a) * d, z = p.z + Math.sin(a) * d;
+      const t = island.tiles.get(key(fromWorld(x, z)));
+      if (!t || t.wall || t.rampart || t.tower || t.gate || t.stair || t.ladder || t.tree || t.road || t.coast) return false;
+      if (along({ x, z }) < wallEnd + 0.9) return false;
+    }
+    return stairs.every((s) => Math.hypot(s.x - p.x, s.z - p.z) > r + 1.6) && roads.every((q) => Math.hypot(q.x - p.x, q.z - p.z) > r + 0.7)
+      && used.every((u) => Math.hypot(u.x - p.x, u.z - p.z) > r + u.r);
+  };
+  const face = (toward: { x: number; z: number }) => Math.atan2(toward.x, toward.z);
+  const put = (name: string, size: { h?: number; len?: number }, p: { x: number; z: number }, r: number, yaw: number) => {
+    if (!free(p, r)) return false;
+    const m = piece(props, name, size);
+    m.position.set(p.x, groundAt(island, p.x, p.z), p.z); m.rotation.y = yaw;
+    group.add(m); used.push({ ...p, r });
+    return true;
+  };
+  const toWall = face({ x: -U.x, z: -U.z }), toRoad = (x: number) => face({ x: -N.x * Math.sign(x), z: -N.z * Math.sign(x) });
+  // behind the wall: a ballista each side, its bolt over the wall; spear racks and a brazier by each stair foot
+  for (const x of [-6.5, 6.5]) put('ballista', { len: 1.5 }, spot(wallEnd + 2.6, x), 0.9, toWall);
+  for (const st of stairs) {
+    const s = along(st), x = across(st) - roadAt(s), side = Math.sign(x) || 1;
+    put('spearRack', { h: 0.95 }, spot(s + 1.2, x + side * 2.1), 0.6, toWall);
+    put('brazier', { h: 0.6 }, spot(s + 0.2, x - side * 2.0), 0.35, 0);
+  }
+  // the camp: rows of tents either side of the road, each facing it
+  let row = 0;
+  for (let s = wallEnd + 5.5; s < yardEnd - 7; s += 5.2, row++) {
+    // one big tent each side by the road, a second farther out on alternate rows (staggered side to side)
+    for (const side of [-1, 1]) {
+      put('crownTent', { h: 1.5 }, spot(s + (rand() - 0.5) * 0.5, side * (4 + (rand() - 0.5) * 0.4)), 1.5, toRoad(side) + (rand() - 0.5) * 0.15);
+      if ((row + (side > 0 ? 1 : 0)) % 2 === 0) put('crownTent', { h: 1.5 }, spot(s + 1.4 + (rand() - 0.5) * 0.6, side * (7.8 + (rand() - 0.5) * 0.6)), 1.5, toRoad(side) + (rand() - 0.5) * 0.25);
+    }
+    if (row % 2 === 0) for (const side of [-1, 1]) put('brazier', { h: 0.6 }, spot(s + 1.6, side * 1.7), 0.35, 0);
+    else for (const side of [-1, 1]) put('crownBanner', { h: 2.4 }, spot(s + 1.8, side * 1.6), 0.4, toRoad(side));
+    const side = row % 2 ? 1 : -1; // stores at a row's outer end, on alternate sides
+    put(rand() < 0.5 ? 'crates' : 'barrels', { h: 0.6 }, spot(s - 0.6, side * 7.4), 0.6, rand() * Math.PI * 2);
+  }
+  // a stable with its trough and the training ground, about the middle; the commander's pavilion at the far end
+  const mid = (wallEnd + yardEnd) / 2;
+  for (const s of [mid, mid + 3, mid - 3]) if (put('stable', { h: 1.6 }, spot(s, -11), 2.0, toRoad(-11))) { put('trough', { len: 0.9 }, spot(s + 2.2, -9.4), 0.5, toRoad(-11)); break; }
+  for (const [ds, x] of [[0, 10.5], [1.1, 11.4], [-1.1, 11.6]]) put('dummy', { h: 0.8 }, spot(mid + ds, x), 0.4, toRoad(-1));
+  for (const x of [5.5, -5.5, 8]) if (put('commandTent', { h: 2.3 }, spot(yardEnd - 4.5, x), 2.0, toWall)) break;
 }
 /** Scenery that never moves, drawn as one mesh per material (and shadow setting) rather than one per stake, shield and
  *  stone: hundreds of draws become a few. `keep`: the parts that do move or change (gate doors, rubble), left as they are. */
