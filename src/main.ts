@@ -4027,8 +4027,7 @@ function renderSetup() {
   } else if (squadTab === PRISON_TAB) squadTab = 1;
   const card = (img: string, lv: string, name: string, on: boolean, pick: () => void, back: () => void, ...marks: Node[]) => {
     const c = el('div', { className: `slot${on ? ' on' : ''}`, role: 'button', tabIndex: 0, title: name, onclick: () => twice(on, pick, () => { back(); keep(); renderSetup(); }) },
-      el('span', { className: 'face' }, el('img', { src: img, alt: '' }), el('i', {}, lv)), el('b', {}, name), ...marks,
-      el('button', { className: 'minus', ariaLabel: `${name} 빼기`, innerHTML: icon('minus'), onclick: (e: Event) => { e.stopPropagation(); back(); keep(); renderSetup(); } }));
+      el('span', { className: 'face' }, el('img', { src: img, alt: '' }), el('i', {}, lv)), el('b', {}, name), ...marks);
     c.addEventListener('keydown', (e) => { if (e.key === 'Enter') pick(); });
     return c;
   };
@@ -4062,8 +4061,7 @@ function renderSetup() {
   // camp: every one waiting as a card, the same as in the 부대: the ready to promote first, then by tier, the hurt last
   const benchCard = (img: string, lv: string, name: string, on: boolean, pick: () => void, join: () => void, ok: boolean, ...marks: Node[]) => {
     const c = el('div', { className: `slot bench-slot${on ? ' on' : ''}`, role: 'button', tabIndex: 0, title: name, onclick: () => twice(on, pick, () => { if (!ok) return; join(); keep(); renderSetup(); }) },
-      el('span', { className: 'face' }, el('img', { src: img, alt: '' }), el('i', {}, lv)), el('b', {}, name), ...marks,
-      el('button', { className: 'minus plus', ariaLabel: `${name} 배치`, disabled: !ok, innerHTML: icon('plus'), onclick: (e: Event) => { e.stopPropagation(); join(); keep(); renderSetup(); } }));
+      el('span', { className: 'face' }, el('img', { src: img, alt: '' }), el('i', {}, lv)), el('b', {}, name), ...marks);
     c.addEventListener('keydown', (e) => { if (e.key === 'Enter') pick(); });
     return c;
   };
@@ -4088,7 +4086,7 @@ function renderSetup() {
     el('span', {}, injuryCount ? `부상 ${injuryCount}명 · 회복 안내` : '부상 회복 안내'),
     el('small', {}, `출전 ${recoveryPct(CAMPAIGN.recoveryFought)} · 대기 ${recoveryPct(CAMPAIGN.recoveryReserve)}`));
   recoverHelp.onclick = () => showRecoveryGuide(recoverHelp);
-  const camp = el('div', { className: 'bench' }, el('h4', {}, el('span', {}, `대기 병력 (${bench.length + restHeroes.length}명)`), el('small', {}, `병사 ${army.soldiers.length}/${armyCap(army)}`)),
+  const camp = el('div', { className: 'bench' }, el('h4', {}, el('span', {}, `대기 병력 (${bench.length + restHeroes.length}명)`), el('small', {}, el('i', { className: 'bench-how' }, '두 번 누르거나 끌어서 넣고 빼기 · '), `병사 ${army.soldiers.length}/${armyCap(army)}`)),
     recoverHelp, el('div', { className: 'slots bench-slots' }, ...(items.length ? items : [el('p', { className: 'empty' }, army.soldiers.length ? '모두 출전 중' : '병사가 없습니다. 마을에서 고용하세요')])));
   // the host waiting on this island, so the free room under the bench tells what the army will meet
   const host = hostHere();
