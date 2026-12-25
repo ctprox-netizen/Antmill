@@ -8990,7 +8990,8 @@ body[data-tut="stop"] .evb-side:has(.evb-go:disabled) .evb-cards { animation: tu
 .lv-dialog .lv-rules { list-style: none; margin: 10px 0 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
 .lv-dialog .lv-rules li { display: flex; gap: 12px; align-items: baseline; padding: 6px 10px; background: #2a1d12; border: 1px solid #5a4228; border-radius: 6px; font-size: 14px; }
 .lv-dialog .lv-rules li b { flex: none; width: 110px; color: #f7dc96; }
-#new-run[data-best]::after { content: attr(data-best); display: block; font-size: 11px; font-weight: 700; opacity: .8; letter-spacing: 0; }
+#new-run[data-best] { position: relative; }
+#new-run[data-best]::after { content: attr(data-best); display: block; position: absolute; right: 14%; top: 50%; transform: translateY(-50%); font-size: 11px; font-weight: 700; opacity: .8; letter-spacing: 0; pointer-events: none; } /* beside the title, never pushing it off the middle */
 @media (max-height: 500px) { .lv-dialog .lv-med { width: 44px; height: 44px; } .lv-dialog .lv-med b { font-size: 17px; } .lv-dialog .lv-med small { font-size: 9px; } .lv-dialog .lv-link { width: 8px; } .lv-dialog .lv-med.on { transform: scale(1.12); } }
 
 /* 고용 칸: 이름 · 등급 점 · 강점 한 줄 · 기질 · 값 (the numbers live on the card) */
