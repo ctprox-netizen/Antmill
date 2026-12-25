@@ -2,6 +2,10 @@
 export interface PatchNote { v: string; d: string; items: string[] } // d: the day it shipped (KST, YYYY-MM-DD): the notes are tabbed by day
 
 export const PATCH_NOTES: PatchNote[] = [
+  { v: '0.229.6', d: '2026-12-25', items: [
+    '전설의 용사가 1티어 대신 2티어(지난 원정의 병종 갈래)로 시작하도록 변경.',
+    '전설의 용사 원정 완주 보너스 추가: 완주 1회마다 체력·공격 +5% (최대 +15%).',
+  ] },
   { v: '0.229.5', d: '2026-12-25', items: [
     '남부·서부·백십자·황금사자·푸른늑대 보스전을 각 보스에 어울리는 팩션 고유 지형으로 고정 (지형 배치는 매번 조금씩 다름).',
     '부대 편성에서 전설의 용사에 금색 표시 추가.',

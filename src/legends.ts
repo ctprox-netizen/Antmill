@@ -2,7 +2,7 @@
 // In later runs one now and then stays at a village's inn and can be hired again: the same name, 기질 and scars,
 // back at the first rung of his people's line. Killed in a won fight he is gone for good (a lost fight is fought again,
 // so it takes no one). Pure: the store is passed in.
-import { ORIGINS, UNITS, isHouse, type Origin, type TraitId, type UnitKind } from './data.ts';
+import { ORIGINS, PROMOTIONS, UNITS, isHouse, type Origin, type TraitId, type UnitKind } from './data.ts';
 import type { Army, Soldier } from './army.ts';
 import type { Place } from './route.ts';
 
@@ -11,6 +11,7 @@ export const LEGEND = {
   max: 6, // kept at once: a seventh pushes out the oldest
   chance: 0.3, // a village's inn has one, if any are left to meet this run
   extra: 120, // gold on top of what his people's recruit costs here
+  winBonus: 0.05, winBonusMax: 3, // each campaign he finished: health and damage +5%, up to three (+15%)
 };
 export interface Legend {
   key: string;
@@ -56,7 +57,16 @@ export function keepLegend(store: Store, s: Soldier, level: number): Legend | nu
 export function loseLegend(store: Store, key: string) { write(store, readLegends(store).filter((l) => l.key !== key)); }
 
 /** The first rung of his line: a people's recruit, a house's retainer. */
-export const legendStart = (l: Legend): UnitKind => ORIGINS[l.origin].recruit;
+/** A seasoned man comes back at tier 2: the rung of his own old line (the one that leads to what he ended as), a house's retainer as it is. */
+export const legendStart = (l: Legend): UnitKind => {
+  const first = ORIGINS[l.origin].recruit;
+  if ((UNITS[first].tier ?? 1) >= 2) return first;
+  const leads = (k: UnitKind, to: UnitKind): boolean => k === to || (PROMOTIONS[k] ?? []).some((n) => leads(n, to));
+  const next = (PROMOTIONS[first] ?? []).filter((k) => (UNITS[k].tier ?? 1) === 2);
+  return next.find((k) => leads(k, l.was)) ?? next[0] ?? first;
+};
+/** How many finished campaigns count toward his bonus. */
+export const legendWins = (l: Legend) => Math.min(LEGEND.winBonusMax, l.wins.length);
 /** What hiring him costs here. */
 export const legendCost = (army: Army, base: number) => base + LEGEND.extra;
 
@@ -77,7 +87,7 @@ export function legendAt(army: Army, village: Place, store: Store, roll: number)
 export function legendSoldier(army: Army, l: Legend): Soldier {
   return {
     id: army.nextId++, kind: legendStart(l), xp: 0, joinedAt: army.island, legend: l.key, name: l.name, ...(l.nickname ? { nickname: l.nickname } : {}),
-    ...(l.traits?.length ? { traits: [...l.traits] } : {}), ...(l.scars?.length ? { scars: [...l.scars] } : {}),
+    legendWins: legendWins(l), ...(l.traits?.length ? { traits: [...l.traits] } : {}), ...(l.scars?.length ? { scars: [...l.scars] } : {}),
     history: { battles: 0, kills: 0, survived: 0, falls: 0, bestIsland: 0 },
   };
 }

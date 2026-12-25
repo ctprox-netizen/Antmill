@@ -27,7 +27,7 @@ import { COMMON_HEROES, HERO_DEFS, MERIT, heroDef, heroLook, lookColor, type Her
 import { EQUIPMENT, EQUIP_CLEAVE, EQUIPMENT_LIST, EQUIPMENT_ON_SALE, EQUIPMENT_TIER_NAME, EQUIPMENT_FIT_NAME, gearFit, sellPrice, equipmentTierForRow, type EquipmentStats, type EquipmentId } from './equipment.ts';
 import { ICONS, PRIZE_ART, icon, iconAt, type IconName } from './icons.ts';
 import { rng, toWorld } from './hex.ts';
-import { LEGEND, readLegends, keepLegend, loseLegend, legendAt, legendSoldier, legendStart, canBeLegend, type Legend } from './legends.ts';
+import { LEGEND, legendWins, readLegends, keepLegend, loseLegend, legendAt, legendSoldier, legendStart, canBeLegend, type Legend } from './legends.ts';
 import { skillsOf, skillValue, SKILL_INFO, SKILL_LIST, SKILL_RANGE, type SkillKey } from './skills.ts';
 import { soldierMods, shownTraits } from './traits.ts';
 import { DOCTRINES, DOCTRINE_LIST, DOCTRINE, doctrineCount as countOf, doctrineTier, stepsAt, countUnit, openDoctrine, isOpen, type DoctrineId, type Doctrine } from './doctrine.ts';
@@ -2714,7 +2714,7 @@ function legendHireDialog(v: Place, l: Legend) {
       el('div', {}, el('small', { className: 'legend-kicker' }, '전설의 용사'), el('h2', {}, label),
         el('p', {}, `지난 원정: ${UNITS[l.was].name} · ${ORIGINS[l.origin].name}`), el('p', { className: 'sub' }, legendRecord(l)))),
     ...(l.traits?.length || l.scars?.length ? [el('div', { className: 'traits legend-traits' }, ...[...(l.traits ?? []), ...(l.scars ?? [])].filter((t) => TRAITS[t]).map((t) => el('span', { className: `trait ${traitClass(t)}`, title: TRAITS[t].note }, TRAITS[t].name)))] : []),
-    el('p', { className: 'sub' }, `${UNITS[start].name}(${UNITS[start].tier ?? 1}티어)부터 다시 시작한다. 이름과 기질, 흉터는 그대로다. 이 원정에서 전사하면 다시 돌아오지 않는다.`),
+    el('p', { className: 'sub' }, `${UNITS[start].name}(${UNITS[start].tier ?? 1}티어)부터 다시 시작한다. 이름과 기질, 흉터는 그대로다.${legendWins(l) ? ` 원정 완주 ${legendWins(l)}회: 체력·공격 +${legendWins(l) * 5}%.` : ''} 이 원정에서 전사하면 다시 돌아오지 않는다.`),
     el('div', { className: 'game-confirm-actions' }, el('button', { onclick: close }, '닫기'),
       poor ? el('button', { disabled: true }, `금 부족 (${cost})`) : full ? el('button', { disabled: true }, '부대 정원이 가득 찼다') : el('button', { className: 'primary', onclick: take }, `고용 · 금 ${cost}`))));
   overlay.addEventListener('click', (e) => { if (e.target === overlay) close(); });
