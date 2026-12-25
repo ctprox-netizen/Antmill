@@ -9511,3 +9511,7 @@ body.show-info-on #village .hire-board .hire-cell:not(.empty):not(.sold) .hire-t
 [data-ui="wood"] .unit-history-body { background: rgba(18, 11, 6, .62); border: 1px solid #c9a25a44; border-radius: 6px; padding: 4px 14px; }
 [data-ui="wood"] .unit-history-row:last-child { border-bottom: 0; }
 @media (max-height: 480px) { [data-ui="wood"] .game-confirm-dialog.unit-history-dialog { padding: 24px 26px 18px; } }
+
+/* 부대 AI: a squad card left to fight for itself */
+.uc .ai-tag { position: absolute; top: 3px; left: 4px; font-size: 10px; font-weight: 800; padding: 0 4px; border-radius: 4px; background: #4fa3d9; color: #0b151b; line-height: 15px; pointer-events: none; }
+.uc .ai-tag[hidden] { display: none; }
