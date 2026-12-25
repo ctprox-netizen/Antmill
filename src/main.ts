@@ -155,7 +155,7 @@ let codexDetailClose: (() => void) | null = null;
 $('loading').hidden = true;
 addEventListener('resize', () => view.resize());
 view.resize();
-if (import.meta.env.DEV) Object.assign(window, { game: { get battle() { return battle; }, get army() { return army; }, view, step, order, stop: (p: Place) => showStop(p), map: () => showMap(), village: (p: Place) => showVillage(p), spoils: () => showSpoils(), enter: (c: number, row?: number) => enter(c, row), perkPick: (all = false) => choosePerk(all), deedUnlock: (ids: DoctrineId[]) => showDeedUnlocks(ids), runSummary: (h: import('./runHistory.ts').RunHistory) => showRunSummary(h), setup: (beforeBattle = true) => showSetup(beforeBattle), promote: (s: Soldier) => openPromotion(s), shop: (p: Place) => openEquipmentShop(p), finish: (w: boolean) => finish(w), guide: (inVillage = false) => guideCheck(inVillage), nextChapter: () => enterNextChapter(), sfx, toast: (t: string) => toast(t), fakeLock: (on: boolean) => { fakeLock = on; document.dispatchEvent(new Event('pointerlockchange')); } } });
+if (import.meta.env.DEV) Object.assign(window, { game: { get battle() { return battle; }, get army() { return army; }, view, step, order, stop: (p: Place) => showStop(p), map: () => showMap(), village: (p: Place) => showVillage(p), spoils: () => showSpoils(), enter: (c: number, row?: number) => enter(c, row), perkPick: (all = false) => choosePerk(all), deedUnlock: (ids: DoctrineId[]) => showDeedUnlocks(ids), firstName: (s: Soldier) => showFirstName(s), guideCard: (g: GuideStep) => showGuide(g), runSummary: (h: import('./runHistory.ts').RunHistory) => showRunSummary(h), setup: (beforeBattle = true) => showSetup(beforeBattle), promote: (s: Soldier) => openPromotion(s), shop: (p: Place) => openEquipmentShop(p), finish: (w: boolean) => finish(w), guide: (inVillage = false) => guideCheck(inVillage), nextChapter: () => enterNextChapter(), sfx, toast: (t: string) => toast(t), fakeLock: (on: boolean) => { fakeLock = on; document.dispatchEvent(new Event('pointerlockchange')); } } });
 
 let briefingBattle: Battle | null = null;
 let briefingTimer = 0;
@@ -320,13 +320,29 @@ function guideCheck(inVillage = false) {
   for (const d of due) for (const t of GUIDE_INFO[d].tips) { markTip(localStorage, t); const i = tipQueue.indexOf(t); if (i >= 0) tipQueue.splice(i, 1); } // the step's own card tells it
   flushTips();
 }
+/** 입문 해금: the picture each step opens with, as the 교리 해금 window shows a doctrine. */
+function guideArt(step: GuideStep): Node {
+  const B = import.meta.env.BASE_URL, img = (src: string, cls = '') => el('img', { src, alt: '', className: cls });
+  switch (step) {
+    case 'hire': { const k = ORIGINS[routePeoples(army.route)[0]]?.recruit ?? 'conscript'; return img(portrait(k, UNITS[k].tier ?? 1, 3.0, 0, 256), 'face'); }
+    case 'relic': return img(`${B}assets/relics/${army.relics[0] ?? army.offer?.find((x) => x in RELICS) ?? 'bell'}.webp`);
+    case 'gear': return img(`${B}assets/equipment/armorPiercer.webp`);
+    case 'formation': return img(formArt('wideSquare'));
+    case 'doctrine': { const d = army.docOffer?.[0] ?? DOCTRINE_LIST[0], box = el('div', { className: 'svg' }); box.innerHTML = DOCTRINE_ART[d]; return box; }
+    case 'house': { const o = houseOf(realmOf(army.route)); return img((CRESTS as readonly string[]).includes(o) ? crestSrc(o as (typeof CRESTS)[number]) : `${B}assets/crests/crown.png`); }
+    case 'hidden': return el('b', { className: 'glyph' }, '?');
+    case 'perk': return img(`${B}assets/${RUN_PERKS.renown.art}`);
+  }
+}
 function showGuide(step: GuideStep) {
   const g = GUIDE_INFO[step], n = (army.guide?.indexOf(step) ?? 0) + 1, next = GUIDE_STEPS.find((x) => !army.guide?.includes(x)); // counted as opened; next, the first still shut
   const overlay = el('div', { className: 'game-confirm-overlay tip-overlay guide-overlay' });
   const ok = el('button', { type: 'button', className: 'primary game-confirm-accept' }, '알겠다');
   const pics = g.pics?.() ?? [];
-  overlay.append(el('section', { className: 'game-confirm-dialog run-perk-dialog guide-dialog', role: 'dialog', ariaModal: 'true', ariaLabel: g.title },
-    confirmCrest('star', '✦'), el('small', { className: 'game-confirm-kicker' }, '새로 열림'), el('h2', {}, g.title), el('p', {}, g.line),
+  overlay.append(el('section', { className: 'game-confirm-dialog run-perk-dialog guide-dialog deed-dialog', role: 'dialog', ariaModal: 'true', ariaLabel: g.title },
+    el('small', { className: 'game-confirm-kicker' }, `새 기능 열림 · ${g.where}`),
+    el('div', { className: 'deed-stage' }, el('i', { className: 'deed-rays', ariaHidden: 'true' }), el('div', { className: `deed-art guide-art ${step}` }, guideArt(step)), el('i', { className: 'deed-lock', ariaHidden: 'true' }, '🔓')),
+    el('h2', {}, g.title), el('p', { className: 'guide-line' }, g.line),
     ...(pics.length ? [el('div', { className: 'run-perk-cards guide-cards' }, ...pics.map(([src, name, note]) => el('div', { className: 'run-perk-card' }, el('img', { className: 'run-perk-art', src, alt: '' }), el('strong', {}, name), el('small', {}, note))))] : []),
     el('p', { className: 'guide-step' }, `입문 해금 ${n} / ${GUIDE_STEPS.length}`, ...(next ? [' · 다음: ', el('b', {}, GUIDE_INFO[next].where), `에서 ${GUIDE_INFO[next].title}`] : [' · 모든 기능이 열렸다'])),
     el('div', { className: 'game-confirm-actions' }, ok)));
@@ -2007,6 +2023,23 @@ function choosePerk(all = false): Promise<RunPerk | null> {
   });
 }
 /** 해금: a doctrine opened by a deed, shown big over the result — its banner unlocking, what was done, what its steps do. One after another. */
+/** 입문: the run's first name, as a moment of its own — the soldier the army now calls by name. */
+function showFirstName(s: Soldier): Promise<void> {
+  return new Promise((resolve) => {
+    const u = UNITS[s.kind], h = s.history;
+    const overlay = el('div', { className: 'game-confirm-overlay run-perk-pick deed-unlock first-name' });
+    const close = () => { overlay.remove(); sfx.ui('ok'); resolve(); };
+    overlay.append(el('section', { className: 'game-confirm-dialog run-perk-dialog deed-dialog first-name-dialog', role: 'dialog', ariaModal: 'true', ariaLabel: '부대의 첫 이름' },
+      el('small', { className: 'game-confirm-kicker' }, '부대의 첫 이름'),
+      el('div', { className: 'deed-stage' }, el('i', { className: 'deed-rays', ariaHidden: 'true' }), el('div', { className: 'deed-art first-name-art' }, el('img', { src: portrait(s.kind, u.tier ?? 1, u.mounted ? 2.4 : 3.0, 0, 256), alt: '' }))),
+      el('h2', {}, s.name ?? u.name),
+      el('p', { className: 'deed-done' }, `${u.name} · 참전 ${h?.battles ?? 0}회 · 처치 ${h?.kills ?? 0}`),
+      el('p', { className: 'guide-line' }, '함께 살아남은 병사를 부대가 이름으로 부르기 시작했다. 오래 버틴 병사는 별명도 얻는다. 이름이 있는 병사가 쓰러지면 전사자 명부에 그 이름이 남는다.'),
+      el('div', { className: 'game-confirm-actions' }, el('button', { type: 'button', className: 'primary game-confirm-accept', onclick: close }, '기억하겠다'))));
+    document.body.append(overlay);
+    sfx.ui('ok');
+  });
+}
 async function showDeedUnlocks(ids: DoctrineId[]) {
   for (const d of ids) await new Promise<void>((resolve) => {
     const D = DOCTRINES[d], at = stepsAt(d);
@@ -4920,12 +4953,14 @@ function finish(won: boolean) {
   const readyBefore = new Set(army.soldiers.filter((x) => promotions(x).length));
   if (won && battle.boss && !practiceStage) beatBosses(battle.units.filter((u) => u.side === 'enemy' && u.gen).map((u) => u.kind)); // 보스 패턴 안내: this one is known now
   const rep = settle(army, res, battle.boss, battle.elite, battle.goal, storyFight);
+  let opened: DoctrineId[] = [];
   if (rep.deed && !army.developerMode) { // 해금 기록: a deed done opens its doctrine for good
-    const book = loadDeeds(localStorage), now = judgeDeeds(book, rep.deed);
+    const book = loadDeeds(localStorage); opened = judgeDeeds(book, rep.deed);
     saveDeeds(localStorage, book);
-    for (const d of now) openDoctrine(d);
-    if (now.length) setTimeout(() => void showDeedUnlocks(now), 700); // over the result, once it has come up
+    for (const d of opened) openDoctrine(d);
   }
+  const firstName = rep.firstName;
+  if (opened.length || firstName) setTimeout(async () => { if (opened.length) await showDeedUnlocks(opened); if (firstName) await showFirstName(firstName); }, 700); // over the result, once it has come up
   // soldiers that earned a promotion in this fight (the rest still waiting are only counted)
   const ready = army.soldiers.filter((x) => promotions(x).length);
   const fresh = new Map<UnitKind, number>();
