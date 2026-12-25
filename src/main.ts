@@ -1280,7 +1280,7 @@ function renderCodex() {
           return el('div', { className: `book t4 doc-book${open ? '' : ' locked'}` }, art, el('div', {},
             el('b', {}, D.name), el('span', { className: 'fit-tag' }, D.who),
             ...(open ? [] : [el('p', { className: 'doc-lock' }, `🔒 해금 조건: ${DEED_NOTE[d]}${tally}`)]),
-            el('ol', { className: 'doc-steps' }, ...D.steps.map(([line], i) => el('li', {}, el('em', {}, `${i + 1}단계 · ${at[i]}${countUnit(d)}`), ' ', line)))));
+            el('ol', { className: 'doc-steps' }, ...D.steps.map(([line], i) => el('li', {}, el('em', {}, `${i + 1}단계 · ${at[i]}${countUnit(d)}`), ' ', i ? `+ ${line}` : line)))));
         })];
     }));
   } else if (codexTab === 'equipment') {
@@ -2053,7 +2053,7 @@ async function showDeedUnlocks(ids: DoctrineId[]) {
       el('h2', {}, D.name),
       el('p', { className: 'deed-done' }, `달성: ${DEED_NOTE[d]}`),
       el('span', { className: 'fit-tag' }, D.who),
-      el('ol', { className: 'deed-steps' }, ...D.steps.map(([line], i) => el('li', {}, el('em', {}, `${i + 1}단계 · ${at[i]}${countUnit(d)}`), ' ', line))),
+      el('ol', { className: 'deed-steps' }, ...D.steps.map(([line], i) => el('li', {}, el('em', {}, `${i + 1}단계 · ${at[i]}${countUnit(d)}`), ' ', i ? `+ ${line}` : line))),
       el('p', { className: 'deed-next' }, '이제 보스 전리품에서 이 교리가 나올 수 있다.'),
       el('div', { className: 'game-confirm-actions' }, el('button', { type: 'button', className: 'primary game-confirm-accept', onclick: close }, '확인'))));
     document.body.append(overlay);
@@ -3020,7 +3020,7 @@ function doctrineCard(d: DoctrineId, kinds: UnitKind[], extra: { held?: boolean 
     el('small', { className: 'doc-kind' }, `교리 · ${docGroup(D)}${extra.held ? ' · 지닌 교리' : ''}`),
     el('b', {}, D.name),
     el('span', { className: 'doc-count' }, `${D.who} ${n}${countUnit(d)}`, el('i', {}, tier ? ` · ${tier}단계` : ' · 아직 0단계')),
-    el('ol', { className: 'doc-steps' }, ...D.steps.map(([line], i) => el('li', { className: i < tier ? 'on' : '' }, el('em', {}, `${stepsAt(d)[i]}${countUnit(d)}`), line))));
+    el('ol', { className: 'doc-steps' }, ...D.steps.map(([line], i) => el('li', { className: i < tier ? 'on' : '' }, el('em', {}, `${stepsAt(d)[i]}${countUnit(d)}`), i ? `+ ${line}` : line))));
 }
 /** A doctrine's picture: its people's crest, or its trade's banner (public/assets/doctrines). */
 const DOCTRINE_ART: Record<DoctrineId, string> = {
@@ -3037,9 +3037,9 @@ function doctrineSpoilCard(d: DoctrineId, kinds: UnitKind[]) {
     el('span', { className: 'doc-pips', title: `${at.join('·')}${countUnit(d)}에서 단계가 오른다` }, ...at.map((x, i) => el('i', { className: i < tier ? 'on' : '' }, `${x}`)),
       el('em', {}, tier ? ` ${tier}단계` : ' 0단계')),
     el('p', { className: 'doc-who' }, `${D.who} ${n}${countUnit(d)}`),
-    el('p', { className: 'doc-now' }, tier ? D.steps[tier - 1][0] : `${at[0]}${countUnit(d)}부터: ${D.steps[0][0]}`),
-    ...(tier < 3 ? [el('p', { className: 'doc-whole' }, `완성 ${at[2]}${countUnit(d)}: ${D.steps[2][0]}`)] : []));
-  hoverTip(card, () => [el('b', {}, D.name), ...D.steps.map(([line], i) => el('p', {}, `${at[i]}${countUnit(d)} · ${line}`))]);
+    el('p', { className: 'doc-now' }, tier ? D.steps.slice(0, tier).map(([line]) => line).join(' / ') : `${at[0]}${countUnit(d)}부터: ${D.steps[0][0]}`),
+    ...(tier < 3 ? [el('p', { className: 'doc-whole' }, `완성 ${at[2]}${countUnit(d)}에 추가: ${D.steps[2][0]}`)] : []));
+  hoverTip(card, () => [el('b', {}, D.name), ...D.steps.map(([line], i) => el('p', {}, `${at[i]}${countUnit(d)} · ${i ? '+ ' : ''}${line}`))]);
   return card;
 }
 /** The doctrines held, as small banners: each one's name and step by those mustered; a tap shows its card. */
@@ -3175,7 +3175,7 @@ function doctrineTipBody(d: DoctrineId, kinds: UnitKind[], best: boolean) {
   const D = DOCTRINES[d], at = stepsAt(d), n = doctrineCount(d, kinds), tier = doctrineTier(n, d);
   return [el('b', {}, el('span', { className: 'rar rar-doc' }, `(교리 · ${docGroup(D)})`), ` ${D.name}`),
     el('p', { className: 'tip-who' }, `${D.who} ${n}${countUnit(d)} · ${tier}단계${best ? ' · 지금 부대에 가장 어울림' : ''}`),
-    el('ol', { className: 'tip-steps' }, ...D.steps.map(([line], i) => el('li', { className: i < tier ? 'on' : '' }, el('em', {}, `${at[i]}${countUnit(d)}`), ' ', line)))];
+    el('ol', { className: 'tip-steps' }, ...D.steps.map(([line], i) => el('li', { className: i < tier ? 'on' : '' }, el('em', {}, `${at[i]}${countUnit(d)}`), ' ', i ? `+ ${line}` : line)))];
 }
 const tipped = <T extends HTMLElement>(e: T, body: () => (Node | string)[]): T => { hoverTip(e, body); return e; };
 /** 이벤트 그림책 (사건·야영지·행상인·진지): the choice cards always fit beside the picture, never a scroll — measured after
