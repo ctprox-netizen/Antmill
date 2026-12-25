@@ -3138,20 +3138,30 @@ function splitWheels(body: THREE.Group): { mesh: THREE.Mesh; hubs: THREE.Vector3
       const ai = axle === 'x' ? 0 : 2, fi = 2 - ai, c = (bb.min[axle] + bb.max[axle]) / 2, half = (bb.max[axle] - bb.min[axle]) / 2;
       const mid = (bx.lo[ai] + bx.hi[ai]) / 2;
       if (ext[ai] > Math.min(ext[1], ext[fi]) * 0.6 || Math.abs(ext[1] - ext[fi]) > Math.max(ext[1], ext[fi]) * 0.35 || Math.abs(mid - c) < half * 0.4) continue;
-      const pad = 0.02, mirror: Box = { lo: [...bx.lo], hi: [...bx.hi] };
-      mirror.lo[ai] = 2 * c - bx.hi[ai]; mirror.hi[ai] = 2 * c - bx.lo[ai];
-      const inside = (v: number) => (['x', 'y', 'z'] as const).every((ax, i) => get(v, ax) >= mirror.lo[i] - pad && get(v, ax) <= mirror.hi[i] + pad);
-      const own = new Set(part), other = [] as number[];
-      for (let t = 0; t < tri; t++) if (!own.has(t) && inside(at(t, 0)) && inside(at(t, 1)) && inside(at(t, 2))) other.push(t);
-      if (other.length < 8) continue;
-      const theirs = new Set(other), keep = [] as number[];
-      for (let t = 0; t < tri; t++) if (!own.has(t) && !theirs.has(t)) keep.push(t);
-      const ob = box(); for (const t of other) for (let k = 0; k < 3; k++) grow(ob, at(t, k));
-      return mid < c ? lift([...part, ...other], keep, axle, bx, ob) : lift([...part, ...other], keep, axle, ob, bx);
+      // the other wheel: not always the mirror image (a model can stand a little askew, its axle not square to it), so
+      // look for it by its rim on the far side: the hub as high off the ground as this one, where most of the mesh's
+      // corners lie one radius out from it
+      const rad = (ext[1] + ext[fi]) / 4, hubY = (bx.lo[1] + bx.hi[1]) / 2, far = mid < c ? 1 : -1;
+      let best = { n: 0, f: 0, a: 0 };
+      for (let a = c + far * half * 0.25; Math.abs(a - c) <= half * 1.01; a += far * half * 0.05)
+        for (let f = bb.min[fwd(axle)]; f <= bb.max[fwd(axle)]; f += rad * 0.05) {
+          let n = 0;
+          for (let v = 0; v < pos.count; v++) {
+            if (Math.abs(get(v, axle) - a) > ext[ai] * 0.6) continue;
+            const d = Math.hypot(pos.getY(v) - hubY, get(v, fwd(axle)) - f);
+            if (d >= rad * 0.8 && d <= rad * 1.04) n++;
+          }
+          if (n > best.n) best = { n, f, a };
+        }
+      if (best.n < 8) continue;
+      const ob: Box = { lo: [0, hubY - ext[1] / 2, 0], hi: [0, hubY + ext[1] / 2, 0] };
+      ob.lo[ai] = best.a - ext[ai] / 2; ob.hi[ai] = best.a + ext[ai] / 2; ob.lo[fi] = best.f - ext[fi] / 2; ob.hi[fi] = best.f + ext[fi] / 2;
+      return mid < c ? lift(part, [], axle, bx, ob) : lift(part, [], axle, ob, bx);
     }
   }
   return null;
 
+  function fwd(axle: 'x' | 'z'): 'x' | 'z' { return axle === 'x' ? 'z' : 'x'; }
   function lift(_wheel: number[], _keep: number[], axle: 'x' | 'z', L: Box, R: Box) {
     // the model's wheels come off whole (every triangle in either wheel's disc, rim and spokes alike) and are drawn
     // again in code, so nothing of a wheel is left on the bed to stand still while the rest turns
@@ -3160,11 +3170,13 @@ function splitWheels(body: THREE.Group): { mesh: THREE.Mesh; hubs: THREE.Vector3
     const r = (size(L, 1) + size(R, 1) + size(L, fi) + size(R, fi)) / 8;
     const hubOf = (s: Box) => { const h = new THREE.Vector3(); h.setComponent(ai, (s.lo[ai] + s.hi[ai]) / 2); h.y = (s.lo[1] + s.hi[1]) / 2; h.setComponent(fi, (s.lo[fi] + s.hi[fi]) / 2); return h; };
     const hubs = [hubOf(L), hubOf(R)], thick = Math.max(size(L, ai), size(R, ai));
+    // the axle as it runs from hub to hub (askew in some models): a wheel is what lies across it near a hub, within its radius
+    const along = hubs[1].clone().sub(hubs[0]).setY(0).normalize();
     const inWheel = (t: number) => {
       const p = new THREE.Vector3();
       for (let k = 0; k < 3; k++) p.add(new THREE.Vector3(pos.getX(at(t, k)), pos.getY(at(t, k)), pos.getZ(at(t, k))));
       p.divideScalar(3);
-      return hubs.some((h) => Math.abs(p.getComponent(ai) - h.getComponent(ai)) <= thick * 0.75 + r * 0.08 && Math.hypot(p.y - h.y, p.getComponent(fi) - h.getComponent(fi)) <= r * 1.12);
+      return hubs.some((h) => { const d = p.clone().sub(h), on = d.dot(along); return Math.abs(on) <= thick * 0.75 + r * 0.08 && d.sub(along.clone().multiplyScalar(on)).length() <= r * 1.12; });
     };
     const keep: number[] = [];
     for (let t = 0; t < tri; t++) if (!inWheel(t)) keep.push(t);
@@ -3177,7 +3189,10 @@ function splitWheels(body: THREE.Group): { mesh: THREE.Mesh; hubs: THREE.Vector3
     // the shafts reach farther from the hubs than the back of the bed: that end leads
     const mid = (hubs[0].getComponent(fi) + hubs[1].getComponent(fi)) / 2, ahead = bb.max[fwd] - mid, behind = mid - bb.min[fwd];
     const lead = ahead >= behind ? 1 : -1;
-    const turn = fwd === 'x' ? -lead * Math.PI / 2 : lead > 0 ? 0 : Math.PI; // the leading end to the group's +z
+    // ...and squared up: an askew axle is turned back across the way it rolls, so the wheels drawn in code sit on it
+    const skew = axle === 'x' ? Math.atan2(along.z, along.x) : -Math.atan2(along.x, along.z);
+    const square = Math.atan(Math.tan(skew)); // whichever way the hubs were taken, never more than a quarter turn
+    const turn = (fwd === 'x' ? -lead * Math.PI / 2 : lead > 0 ? 0 : Math.PI) + square; // the leading end to the group's +z
     return { mesh, hubs, r, thick, turn };
   }
 }
