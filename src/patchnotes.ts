@@ -2,6 +2,9 @@
 export interface PatchNote { v: string; d: string; items: string[] } // d: the day it shipped (KST, YYYY-MM-DD): the notes are tabbed by day
 
 export const PATCH_NOTES: PatchNote[] = [
+  { v: '0.229.9', d: '2026-12-25', items: [
+    '고지 사수 전투의 적 수를 일반 전투와 같게 변경 (1.1배 → 1배).',
+  ] },
   { v: '0.229.8', d: '2026-12-25', items: [
     '1장 망자 부대의 주술사 편성 비중 감소 (적 중 약 5% → 약 2%).',
     '주술사·사냥개 조련사처럼 부하를 불러내는 병종이 섬의 주력 병종으로 몰려 나오지 않도록 변경.',
