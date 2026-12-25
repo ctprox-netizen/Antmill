@@ -1153,7 +1153,7 @@ function build(s: Spec) {
   if (s.shield === 'buckler' && s.hipSword) { // 니코: a small round steel buckler strapped to the left forearm, facing out, a boss in the middle
     const face = new THREE.Vector3(-0.55, 0.1, 0.83).normalize(), up = new THREE.Vector3(0, 1, 0);
     for (const [geo, c, d] of [[new THREE.CylinderGeometry(0.17, 0.17, 0.035, 12), s.metal ?? STEEL, 0], [new THREE.CylinderGeometry(0.175, 0.175, 0.02, 12), s.trim, -0.012], [new THREE.SphereGeometry(0.055, 6, 4), GOLD, 0.02]] as const) {
-      const m = shape(armL, geo, c, -0.07 + face.x * d, -0.1 + face.y * d, 0.12 + face.z * d); m.quaternion.setFromUnitVectors(up, face);
+      const m = shape(armL, geo, c, -0.055 + face.x * d, -0.11 + face.y * d, 0.29 + face.z * d); m.quaternion.setFromUnitVectors(up, face); // held by its centre grip: the fist behind the boss, never through the board
     }
   } else if (s.shield === 'buckler') { // 남방: a small round shield of hide on wood, a bright boss
     const sh = shape(handL, new THREE.CylinderGeometry(0.17, 0.17, 0.04, 10), '#8a5a32', 0, 0, 0.1);
@@ -3019,6 +3019,7 @@ export class Figure {
     xbow.position.copy(hand).lerp(hip ? new THREE.Vector3(.12, .62, -.3) : new THREE.Vector3(-.14, .43, -.23), xb);
     if(this.spec.throwKind) xbow.visible=this.thrown<=0 && (this.throwAvailable||k<.25);
     xbow.quaternion.copy(handQ).slerp(new THREE.Quaternion().setFromEuler(hip ? new THREE.Euler(.15, Math.PI / 2, .25) : new THREE.Euler(.95, 0, -.7)), xb);
+    if (k === 0 && this.spec.weapon === 'crossbow' && this.move === 'shoot') xbow.quaternion.setFromEuler(new THREE.Euler(0, arm.rotation.y, arm.rotation.z)); // the arms come up, the bolt stays level at the foe
     const draw = ease(clamp01((k - .32) / .68));
     if (hip) { // out of the scabbard at the left hip, point down, then swept up across into the guard
       blade.position.set(-.25, .5, .1).lerp(hand, draw); // sheathed: exactly in the scabbard, the hilt standing out of its mouth
