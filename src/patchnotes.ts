@@ -2,6 +2,9 @@
 export interface PatchNote { v: string; d: string; items: string[] } // d: the day it shipped (KST, YYYY-MM-DD): the notes are tabbed by day
 
 export const PATCH_NOTES: PatchNote[] = [
+  { v: '0.229.12', d: '2026-12-25', items: [
+    '산악 전투망치병에 기절 추가 (0.3초), 산악 갑옷 파쇄병에 기절 추가 (0.35초): 철퇴 행진 교리 적용 대상에 포함.',
+  ] },
   { v: '0.229.11', d: '2026-12-25', items: [
     '호송 수레에 돌지 않는 바퀴가 따로 붙어 보이던 문제 수정.',
     '성채 쇠뇌 종사 계열(종사·강철 쇠뇌병·흑철 쇠뇌기사)이 쇠뇌로 인정되지 않아 쇠뇌 교리·장비·유물이 적용되지 않던 문제 수정.',
