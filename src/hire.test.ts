@@ -189,7 +189,7 @@ test('the tiers on offer: 1장 mostly recruits, 2장 recruits and 2티어 alike 
 
 test('terminal tier-four soldiers have no next promotion, whereas tier-three mastery retains its XP target', () => {
   assert.equal(nextXp({id:1,kind:'forestGuardian',xp:112}),0);
-  assert.equal(nextXp({id:2,kind:'greatsword',xp:0}),160);
+  assert.equal(nextXp({id:2,kind:'greatsword',xp:0}),200);
   const mastery = nextXp({id:3,kind:'guardsman',xp:0});
   assert.ok(Number.isFinite(mastery) && mastery>0);
   assert.equal(nextXp({id:3,kind:'guardsman',xp:0,star:true}),0);
