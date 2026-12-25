@@ -2,6 +2,9 @@
 export interface PatchNote { v: string; d: string; items: string[] } // d: the day it shipped (KST, YYYY-MM-DD): the notes are tabbed by day
 
 export const PATCH_NOTES: PatchNote[] = [
+  { v: '0.227.1', d: '2026-12-25', items: [
+    '보스를 쓰러뜨린 뒤에도 보스 기술 예고 원이 남아 있던 문제 수정.',
+  ] },
   { v: '0.227.0', d: '2026-12-25', items: [
     '장수 밸런스 조정: 1·2·3장 지역 장수가 공용 장수보다 조금 강하도록 변경.',
     '장궁 장수 체력·공격력 상향(카이·로웨나·라일라·마틸다·바야르).',
