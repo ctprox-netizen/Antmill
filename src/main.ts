@@ -1908,12 +1908,12 @@ function pickDifficulty(): Promise<number | null> {
     const mark = () => {
       replay.hidden = sel !== 0 || !hasPlayed();
       meds.forEach((m, i) => { m.classList.toggle('on', i === sel); m.setAttribute('aria-pressed', String(i === sel)); });
-      title.textContent = `${sel}단계 · ${LEVELS[sel].name}${sel > open ? ' 🔒' : ''}`; line.textContent = sel > open ? `${LEVELS[sel].line} · ${sel - 1}단계를 깨면 열림` : LEVELS[sel].line;
+      title.textContent = `${sel}단계 · ${LEVELS[sel].name}${sel > open ? ' 🔒' : ''}`; line.textContent = LEVELS[sel].line;
       go.disabled = sel > open;
       const cs = LEVELS[sel].chips();
       chips.className = `lv-chips${sel >= 2 ? ' prev' : ''}`;
       const told = new Map(levelRules(sel).map((A) => [A.name, A.chip])); // a mouse on a rule's name tells what it does
-      chips.replaceChildren(...(sel >= 3 ? [el('em', {}, '+'), ...cs.map((t) => el('span', { title: told.get(t) ?? '' }, t))] : sel === 2 ? [] : cs.map((t) => el('span', {}, t))));
+      chips.replaceChildren(...(sel >= 2 ? [] : cs.map((t) => el('span', { title: told.get(t) ?? '' }, t)))); // an ascension step tells its own rule alone (the ones before it carry on, unsaid)
     };
     mark();
     const best = clearedLevel();
