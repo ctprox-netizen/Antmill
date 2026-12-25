@@ -6453,7 +6453,7 @@ body > #update-status:not(:empty) {
 }
 
 /* PC: the island's ribbon always below the 진형 cards (they stand 81px tall) */
-@media (pointer: fine) and (min-width: 900px) { html body #hud #isle { top: 116px; } }
+@media (pointer: fine) and (min-width: 900px) { html body #hud #isle { top: 128px; } }
 @media (pointer: fine) and (min-width: 900px) and (max-width: 1239px) { html body #hud #isle { top: 168px; } }
 
 /* 승급: a branch not yet within reach — shown, greyed, with how much it still needs */
@@ -9498,3 +9498,5 @@ body.show-info-on #village .hire-board .hire-cell:not(.empty):not(.sold) .hire-t
 #map-relics .mini.doc-mini[data-n]::after, .relic-more-pop .mini.doc-mini[data-n]::after { right: 1px; top: 1px; padding: 0 3px; font-size: 9px; line-height: 12px; }
 .tb-card .tb-trait-note { font-size: 12px; opacity: .85; margin-top: -2px; }
 .tb-card .tb-trait-note .tb-k { visibility: hidden; }
+.model-xp .xp { position: relative; }
+.model-xp .xp .xp-tick { position: absolute; top: -2px; bottom: -2px; width: 2px; margin-left: -1px; background: #fff3c4; box-shadow: 0 0 2px #000; }

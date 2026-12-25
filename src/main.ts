@@ -11,7 +11,7 @@ import { PATCH_NOTES } from './patchnotes';
 import { CONVOY, CLASH, STREET, rewardMul, RELIC_TIER_NAME, bossRelics, PERK_FX, RUN_PERKS, RUN_PERK_LIST, PRISONER, type RunPerk, codexOriginOrder, codexRealmOrder, realmsForChapter, inlandRealm, BOSS_MOVES, BOSS_TIP, BOSS_TIP_SHORT, BOSS_OWN, isHouse, houseOf, bossKit, FOE_KIT, FOE_TREES, foePower, treeKind, foeRealm as kindRealm, type Realm, GENERAL, JARL, HERO_LOOKS, BATTLE, COUNTERS, SHORT, type GoalKind, type EliteKind, type BattleMode, CAMP, CAMPAIGN, HUTS, ELITES, EVENTS, FORMATIONS, FORMATION_LIST, FORMATION_KEYS, GOALS, GOAL, MODES, REP, type Formation, type Origin, FIELDS, FIELD_LIST, musterFor, foeTiers, lineup, HERO_LEVEL, FOES, ORIGINS, PEOPLES, capsAt, growthStep, PERKS, PERK_LEVELS, HERO_PERKS, PROMOTIONS, REALMS, RELICS, RELIC_DROP, RELIC_LIST, ROUTE, UNITS, MASTERY, finalKind, promoteCost, type Field, type Perk, type RelicId, type UnitKind } from './data.ts';
 import { makeContinentalBattlefield, makeIsland, northGround, type Island } from './island.ts';
 import {
-  HERO_POOL, campaignWon, canHire, heroPower, heroesLeft, hire, joinHero, armyMerit, meritOf, heroOffer, hireHero, heroCapOf, heroCostOf, newArmy, nextChapter, promote, promotions, nextXp, randomBand, soldierLabel,
+  HERO_POOL, campaignWon, canHire, heroPower, heroesLeft, hire, joinHero, armyMerit, meritOf, heroOffer, hireHero, heroCapOf, heroCostOf, newArmy, nextChapter, promote, promotions, nextXp, costOf, randomBand, soldierLabel,
   rollStart, settle, capsOf, doctrineCtx, canChoose, eventChoiceBlock, makeCamp, meet, rankOf, repOf, type Army, type Hero, armyCap, choose, fits, hireCost, price, priceFor, wares, EVENT_HIRE, eventHirePrice,
   SQUADS, squadOf, heroSquadOf, prisonerPromotions, prisonerSteps, promotePrisoner, nextSquad, nextHeroSquad, offeredFace, mustered, type Soldier, dismissSoldier, buyEquipment, equipEquipment, canWear, sellEquipment, unequipEquipment,
   hireBoard, hireSlot, slotBlock, slotCost, slotOpen, enableDeveloperArmy, restoreDeveloperGold, goldText, developerChapter,
@@ -1671,12 +1671,15 @@ function stage(into: string, p: Pick | null, extra: Node[] = []) {
       el('span', {}, done ? '최종 등급' : '포로 승급'), el('span', {}, done ? `누적 ${one.xp} XP` : `${one.xp} / ${need} XP`)),
       el('div', { className: 'xp' }, el('i', { style: `width:${done ? 100 : Math.min(100, one.xp / Math.max(1, need) * 100)}%` }))));
   } else if (one) {
-    const need = nextXp(one), done = need === 0, mastery = finalKind(one.kind);
+    // a soldier with two ways up (one ending at tier 3 for 70, one going on for 100) fills to the dearer one; the cheaper shows as a tick
+    const mastery = finalKind(one.kind), costs = mastery ? [nextXp(one)] : [...new Set((PROMOTIONS[one.kind] ?? []).map((to) => costOf(one, to)))].sort((a, b) => a - b);
+    const need = mastery ? nextXp(one) : costs.at(-1) ?? 0, done = need === 0;
     const label = mastery ? (done ? '숙련 완료' : '숙련') : (done ? '최종 승급 완료' : '승급');
     const progress = done ? 100 : Math.min(100, one.xp / Math.max(1, need) * 100);
+    const ticks = done ? [] : costs.slice(0, -1).map((c) => el('b', { className: 'xp-tick', title: `${c} XP: 승급 가능`, style: `left:${c / need * 100}%` }));
     model.append(el('div', { className: 'model-xp' }, el('div', { className: 'xp-row' },
       el('span', {}, label), el('span', {}, done ? (mastery ? '완료' : `누적 ${one.xp} XP`) : `${one.xp} / ${need} XP`)),
-      el('div', { className: 'xp' }, el('i', { style: `width:${progress}%` }))));
+      el('div', { className: 'xp' }, el('i', { style: `width:${progress}%` }), ...ticks)));
   }
   const label = h ? h.name : one?.name ? soldierLabel(one) : captive ? deadName(kind) : st.name;
   const historyButton = el('button', { type: 'button', className: 'unit-history-open', onclick: () => {
@@ -4379,7 +4382,8 @@ function updateHud() {
     if (words.textContent !== line) words.textContent = line;
   }
   $('isle').classList.toggle('keep', !!(b.goal || b.mode) && !testing && !tutorial); // a goal island's ribbon tells how the task stands, so it stays
-  $('isle').querySelector('small')!.textContent = b.mode === 'escort' ? '수레 근처에서 호위 · 적 접근 시 정지 · 깃발까지 이동' : b.goal ? goalNote(b.goal) : b.mode ? (b.island.hillFort ? '언덕 위 진지 · ' : '') + MODES[b.mode].note : `웨이브 ${b.wave} / ${b.waves.length}`;
+  // the ribbon carries one short line (its first sentence): a long note stretched the painted band out of shape; the whole note is in the briefing
+  $('isle').querySelector('small')!.textContent = b.mode === 'escort' ? '수레를 호위해 깃발까지' : b.goal ? goalNote(b.goal).split(/[.(]/)[0].trim() : b.mode ? (b.island.hillFort ? '언덕 위 진지 · ' : '') + MODES[b.mode].note : `웨이브 ${b.wave} / ${b.waves.length}`;
   for (const id of view.selected) if (b.units.find((u) => u.id === id)?.fallen) view.selected.delete(id);
   for (const c of document.querySelectorAll<HTMLElement>('#cards .uc[data-g], #hero-panel [data-g]')) {
     const us = cardUnits(c.dataset.g!);
