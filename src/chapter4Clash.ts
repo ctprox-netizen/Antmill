@@ -436,7 +436,7 @@ export function stepClashBattle(c: ClashBattle, dt: number) {
     c.nextFoe += gap(st.breached ? CLASH.foeEvery / (1 + b.t / CLASH.foeRamp) : CLASH.refill);
     const empty = c.map.posts.map((_, i) => i).filter((i) => (!c.held[i] || !living(c.held[i]!)) && (c.map.posts[i].tower < 0 ? !st.breached : !st.outposts![c.map.posts[i].tower].taken));
     if (empty.length) refill(c, empty[Math.floor(b.rand() * empty.length)]);
-    else if (st.breached && b.units.filter((u) => u.side === 'enemy' && living(u) && !u.guard).length < CLASH.foeCap) {
+    else if (st.breached && living(c.commander) && b.units.filter((u) => u.side === 'enemy' && living(u) && !u.guard).length < CLASH.foeCap) { // the commander down, the castle sends no more: the banner can be held
       const kind = CLASH.foeKinds[Math.floor(b.rand() * CLASH.foeKinds.length)], g = toWorld(c.map.gate);
       const u = addUnitAt(b, 'enemy', kind, g.x, g.z, CLASH.foePower);
       u.tier = UNITS[kind].tier ?? 1; u.facing = Math.atan2(-U.x, -U.z);

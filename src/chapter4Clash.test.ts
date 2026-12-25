@@ -122,3 +122,11 @@ test('4장 road: five fights, a rest of two ways between each; older saves laid 
   extendChapter4(o);
   assert.equal(o.rows.length,9); assert.equal(o.row,4); assert.equal(o.trail.length,5); assert.equal(o.rows[4][0].cleared,true); assert.equal(o.rows[2][0].cleared,true); assert.equal(o.ch4?.carts,2);
 });
+test('the commander down, no more come out of the gate (the banner can be held)',()=>{
+  const c=startClashBattle(army()),b=c.battle;
+  b.clash!.breached=true; c.commander.hp=0; c.commander.fallen=true;
+  const n=()=>b.units.filter(u=>u.side==='enemy'&&!u.fallen).length, before=n();
+  c.nextFoe=b.t;
+  for(let i=0;i<200&&b.phase==='fight';i++)stepClashBattle(c,.05);
+  assert.ok(n()<=before);
+});
