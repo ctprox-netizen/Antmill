@@ -6,7 +6,7 @@ import { TRAIT, TRAITS, WOUNDS, type TraitId, type TraitMods, type WoundId } fro
 
 export interface Born { traits: TraitId[]; hidden?: TraitId }
 /** Anything that carries 기질: a soldier (or a hiring cell's would-be soldier). */
-export interface Traited { traits?: TraitId[]; hidden?: TraitId; scars?: TraitId[]; hurt?: boolean; wound?: WoundId }
+export interface Traited { legendWins?: number; traits?: TraitId[]; hidden?: TraitId; scars?: TraitId[]; hurt?: boolean; wound?: WoundId }
 
 const ALL = Object.keys(TRAITS) as TraitId[];
 const GOOD = ALL.filter((t) => TRAITS[t].good && !TRAITS[t].mixed && !TRAITS[t].rare && !TRAITS[t].scar);
@@ -57,6 +57,7 @@ export function soldierMods(seed: number, s: Traited & { id: number }, known = f
   const b = s.traits ? { traits: s.traits, hidden: s.hidden } : bornTraits(soldierKey(seed, s.id));
   const list = [...b.traits, ...(b.hidden && !known ? [b.hidden] : []), ...(s.scars ?? [])].map((t) => TRAITS[t].mods);
   if (s.hurt) list.push(WOUNDS[s.wound ?? 'body'].mods);
+  if (s.legendWins) list.push({ hp: 0.05 * s.legendWins, dmg: 0.05 * s.legendWins }); // 전설의 용사: +5% each finished campaign (LEGEND.winBonus)
   const m: TraitMods = {};
   for (const x of list) for (const k of Object.keys(x) as (keyof TraitMods)[]) m[k] = (m[k] ?? 0) + x[k]!;
   return m;

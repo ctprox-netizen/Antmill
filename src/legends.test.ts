@@ -16,7 +16,7 @@ test('전설의 용사: a named survivor is kept, starts again at his line\'s fi
   assert.equal(keepLegend(store, unnamed, 1), null);
   const l = keepLegend(store, vet, 3)!;
   assert.equal(l.origin, 'greytower'); assert.deepEqual(l.wins, [3]); assert.deepEqual(l.traits, ['tough', 'brave']);
-  assert.equal(legendStart(l), ORIGINS.greytower.recruit);
+  assert.equal(legendStart(l), ORIGINS.greytower.recruit); // a house's retainer is already tier 2
   const army = newArmy(1, ['conscript'], 3);
   const s = legendSoldier(army, l);
   assert.equal(s.kind, 'greyRetainer'); assert.equal(s.name, '하랄'); assert.equal(s.nickname, '돌벽'); assert.deepEqual(s.scars, ['limpR']); assert.equal(s.legend, l.key);
