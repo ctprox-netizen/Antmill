@@ -154,8 +154,8 @@ export const UNITS: Record<UnitKind, UnitStats> = {
   shieldbearer: { name: '산악 방패병', shieldWall: true, shield: 0.55, tier: 2, origin: 'mountain', hp: 120, dmg: 8, cooldown: 1.4, range: MELEE, speed: 1.6, def: 4, note: '방패벽: 뒤 아군 화살 피해 -25%' },
   ironclad: { name: '산악 중갑병', shieldWall: true, shield: 0.5, tier: 3, origin: 'mountain', hp: 145, dmg: 9, cooldown: 1.4, range: MELEE, speed: 1.5, def: 6, note: '높은 방어력. 주변 아군 화살 피해 -25%' },
   ironwall: { name: '산악 철벽수호병', shieldWall: true, shield: 0.4, tier: 4, origin: 'mountain', hp: 175, dmg: 10, cooldown: 1.4, range: MELEE, speed: 1.5, def: 7, note: '가장 단단한 방패병. 주변 아군 화살 피해 -25%' },
-  hammerer: { name: '산악 전투망치병', pierce: 0.4, tier: 3, origin: 'mountain', hp: 138, dmg: 21, cooldown: 1.8, range: MELEE + 0.15, speed: 1.55, def: 4, note: '느리지만 강한 일격. 방어력 40% 무시' },
-  armorBreaker: { name: '산악 갑옷 파쇄병', pierce: 0.7, tier: 4, origin: 'mountain', hp: 165, dmg: 25, cooldown: 2.2, range: MELEE + 0.2, speed: 1.45, def: 5, note: '중장갑 적 제압. 방어력 70% 무시' },
+  hammerer: { name: '산악 전투망치병', pierce: 0.4, stunHit: 0.3, tier: 3, origin: 'mountain', hp: 138, dmg: 21, cooldown: 1.8, range: MELEE + 0.15, speed: 1.55, def: 4, note: '느리지만 강한 일격. 방어력 40% 무시, 맞은 적 0.3초 기절' },
+  armorBreaker: { name: '산악 갑옷 파쇄병', pierce: 0.7, stunHit: 0.35, tier: 4, origin: 'mountain', hp: 165, dmg: 25, cooldown: 2.2, range: MELEE + 0.2, speed: 1.45, def: 5, note: '중장갑 적 제압. 방어력 70% 무시, 맞은 적 0.35초 기절' },
   slinger: { name: '산악 투석병', ammo: 5, closeIn: 1.5, melee: { dmg: 11, cooldown: 1.4 }, tier: 2, origin: 'mountain', hp: 85, dmg: 14, cooldown: 1.8, range: 5.5, speed: 1.85, ranged: true, def: 1, acc: 78, note: '돌 5발 투척. 원거리 견제 후 근접전' },
   stoneSlinger: { name: '산악 강철 투석병', ammo: 6, throwStun: 0.65, closeIn: 1.5, melee: { dmg: 14, cooldown: 1.3 }, tier: 3, origin: 'mountain', hp: 104, dmg: 19, cooldown: 1.95, range: 6.5, speed: 1.9, ranged: true, def: 2, acc: 84, note: '무거운 돌 6발. 경직 0.65초' },
   // 숲 민족: 활과 칼. 빠르다
