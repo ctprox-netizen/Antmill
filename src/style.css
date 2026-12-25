@@ -8962,7 +8962,9 @@ body[data-tut="stop"] .evb-side:has(.evb-go:disabled) .evb-cards { animation: tu
 .lv-dialog .lv-med b { font-size: 22px; line-height: 1; }
 .lv-dialog .lv-med small { font-size: 11px; color: #c9a36a; margin-top: 2px; }
 .lv-dialog .lv-med.on { transform: scale(1.2); border-color: #f5d27a; background: radial-gradient(#6b4a22, #3a2814); box-shadow: 0 0 20px #f5c25a99; }
-.lv-dialog .lv-med.lock { opacity: .38; cursor: default; font-size: 20px; }
+.lv-dialog .lv-med.lock { opacity: .5; cursor: pointer; font-size: 20px; }
+.lv-dialog .lv-med.lock.on { opacity: .9; }
+.lv-dialog .lv-go:disabled { opacity: .45; cursor: not-allowed; filter: grayscale(.6); }
 .lv-dialog .lv-link { flex: none; width: 14px; height: 4px; background: #7a5c36; }
 .lv-dialog .lv-link.lock { opacity: .3; }
 .lv-dialog .lv-detail { margin-top: 18px; text-align: center; min-height: 82px; }

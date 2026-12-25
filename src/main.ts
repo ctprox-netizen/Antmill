@@ -1899,18 +1899,21 @@ function pickDifficulty(): Promise<number | null> {
     const track = el('div', { className: 'lv-track' });
     const meds = LEVELS.map((L, i) => i <= open
       ? el('button', { type: 'button', className: `lv-med${i >= 2 ? ' asc' : ''}`, style: i >= 2 ? `--asc:${(i - 2) / (MAX_LEVEL - 2)}` : '', ariaLabel: `${i}단계 ${L.name}`, onclick: () => { sel = i; mark(); } }, el('b', {}, String(i)), el('small', {}, i >= 2 ? '승천' : L.name))
-      : el('span', { className: 'lv-med lock', title: `${i - 1}단계를 깨면 열림` }, '🔒'));
+      : el('button', { type: 'button', className: 'lv-med lock', title: `${i - 1}단계를 깨면 열림`, ariaLabel: `${i}단계 ${L.name} (잠김)`, onclick: () => { sel = i; mark(); } }, '🔒')); // locked, yet its rules can be read
     meds.forEach((m, i) => { if (i) track.append(el('i', { className: `lv-link${i > open ? ' lock' : ''}` })); track.append(m); });
     const title = el('b', {}), line = el('p', {}), chips = el('div', { className: 'lv-chips' });
+    const go = el('button', { type: 'button', className: 'primary game-confirm-accept lv-go', onclick: () => { if (sel <= open) done(sel); } }, '출발') as HTMLButtonElement;
     const replayBox = el('input', { type: 'checkbox', checked: guideReplay(), onchange: () => setGuideReplay(replayBox.checked) }) as HTMLInputElement;
     const replay = el('label', { className: 'lv-guide' }, replayBox, ' 입문 해금 다시 체험 ', el('small', {}, '(기능이 원정을 따라 하나씩 열린다)'));
     const mark = () => {
       replay.hidden = sel !== 0 || !hasPlayed();
-      meds.forEach((m, i) => { m.classList.toggle('on', i === sel); if (m.tagName === 'BUTTON') m.setAttribute('aria-pressed', String(i === sel)); });
-      title.textContent = `${sel}단계 · ${LEVELS[sel].name}`; line.textContent = LEVELS[sel].line;
+      meds.forEach((m, i) => { m.classList.toggle('on', i === sel); m.setAttribute('aria-pressed', String(i === sel)); });
+      title.textContent = `${sel}단계 · ${LEVELS[sel].name}${sel > open ? ' 🔒' : ''}`; line.textContent = sel > open ? `${LEVELS[sel].line} · ${sel - 1}단계를 깨면 열림` : LEVELS[sel].line;
+      go.disabled = sel > open;
       const cs = LEVELS[sel].chips();
       chips.className = `lv-chips${sel >= 2 ? ' prev' : ''}`;
-      chips.replaceChildren(...(sel >= 3 ? [el('em', {}, '+'), ...cs.map((t) => el('span', {}, t))] : sel === 2 ? [] : cs.map((t) => el('span', {}, t))));
+      const told = new Map(levelRules(sel).map((A) => [A.name, A.chip])); // a mouse on a rule's name tells what it does
+      chips.replaceChildren(...(sel >= 3 ? [el('em', {}, '+'), ...cs.map((t) => el('span', { title: told.get(t) ?? '' }, t))] : sel === 2 ? [] : cs.map((t) => el('span', {}, t))));
     };
     mark();
     const best = clearedLevel();
@@ -1920,7 +1923,7 @@ function pickDifficulty(): Promise<number | null> {
       el('p', { className: 'lv-best' }, localStorage.getItem('isles.cleared') === null ? '원정을 끝까지 마치면 다음 단계가 열립니다' : `최고 기록: ${best}단계 승리`),
       el('div', { className: 'lv-actions' },
         el('button', { type: 'button', className: 'game-confirm-cancel', onclick: () => done(null) }, '돌아가기'),
-        el('button', { type: 'button', className: 'primary game-confirm-accept lv-go', onclick: () => done(sel) }, '출발'))));
+        go)));
     overlay.addEventListener('click', (e) => { if (e.target === overlay) done(null); });
     document.body.append(overlay);
   });
