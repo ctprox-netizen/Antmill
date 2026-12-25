@@ -3020,6 +3020,7 @@ export class Figure {
     if(this.spec.throwKind) xbow.visible=this.thrown<=0 && (this.throwAvailable||k<.25);
     xbow.quaternion.copy(handQ).slerp(new THREE.Quaternion().setFromEuler(hip ? new THREE.Euler(.15, Math.PI / 2, .25) : new THREE.Euler(.95, 0, -.7)), xb);
     if (k === 0 && this.spec.weapon === 'crossbow' && this.move === 'shoot') xbow.quaternion.setFromEuler(new THREE.Euler(0, arm.rotation.y, arm.rotation.z)); // the arms come up, the bolt stays level at the foe
+    if (hip) xbow.position.add(new THREE.Vector3(.27 * (1 - xb), 0, 0).applyQuaternion(xbow.quaternion)); // 니코 holds the light crossbow one-handed: its stock in that hand, at that side, not across the belly
     const draw = ease(clamp01((k - .32) / .68));
     if (hip) { // out of the scabbard at the left hip, point down, then swept up across into the guard
       blade.position.set(-.25, .5, .1).lerp(hand, draw); // sheathed: exactly in the scabbard, the hilt standing out of its mouth
