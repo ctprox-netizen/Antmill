@@ -4971,7 +4971,7 @@ function finish(won: boolean) {
   for (const x of ready) if (!readyBefore.has(x)) fresh.set(x.kind, (fresh.get(x.kind) ?? 0) + 1);
   const next = $<HTMLButtonElement>('next'), again = $<HTMLButtonElement>('again'), body = $('end-body'), title = $('end-title');
   const done = won && campaignWon(army);
-  if (tracking()) recordAttempt(army, res, rep, ((army.runHistory?.elapsedMs ?? 0) - attemptStart) / 1000, coastFor(battle) ? coastHost().waves.flat() : clashFor(battle) ? clashHost().waves.flat() : convoyFor(battle) ? convoyHost().waves.flat() : streetFor(battle) ? streetHost().waves.flat() : battle.waves.flat());
+  if (tracking()) recordAttempt(army, res, rep, ((army.runHistory?.elapsedMs ?? 0) - attemptStart) / 1000, enemiesMet(battle, coastFor(battle) ? coastHost().waves.flat() : clashFor(battle) ? clashHost().waves.flat() : convoyFor(battle) ? convoyHost().waves.flat() : streetFor(battle) ? streetHost().waves.flat() : battle.waves.flat()));
   if (won && !army.developerMode) for (const key of rep.fallenLegends ?? []) loseLegend(localStorage, key); // 전설의 용사: fallen in a won fight, gone for good
   if (done && !army.developerMode) noteCleared(army.level ?? 1); // 승천: the next level opens
   const legendPick = done && !army.developerMode ? army.soldiers.filter(canBeLegend) : [];
@@ -5085,6 +5085,15 @@ function armMercs() {
 let settleTimer: ReturnType<typeof setTimeout> | undefined;
 let endStep = () => false;
 $('next').onclick = () => { if (endStep()) return; if (army.offer?.length) return showSpoils(); if (nextChapterDue()) return enterNextChapter(); showMap(); };
+/** 전역 기록의 적 구성: every foe that came on (those raised mid-fight, a hunt's marked ones, the boss) and those still to come, never fewer of a kind than the planned host. */
+function enemiesMet(b: Battle, planned: UnitKind[]): UnitKind[] {
+  const n = new Map<UnitKind, number>(), add = (k: UnitKind, m: Map<UnitKind, number>) => m.set(k, (m.get(k) ?? 0) + 1);
+  for (const u of b.units) if (u.side === 'enemy' && !u.prisoner && !u.merc) add(u.kind, n);
+  for (const k of b.waves.slice(b.wave).flat()) add(k, n);
+  const p = new Map<UnitKind, number>(); for (const k of planned) add(k, p);
+  for (const [k, c] of p) if ((n.get(k) ?? 0) < c) n.set(k, c);
+  return [...n].flatMap(([k, c]) => Array<UnitKind>(c).fill(k));
+}
 const summaryPic = (k: string, hero: boolean, m?: Member) => { const u = UNITS[k as UnitKind]; if (!u) return portrait('conscript', 1, 3.0, 0, 128); return portrait(k as UnitKind, hero ? 0 : u.tier ?? 1, u.mounted || hero ? 2.4 : 3.0, hero ? memberLook(m) : 0, 128); };
 /** A hero's own face in the run records: its stored look, or (an older record) the look of the hero of that name. */
 function memberLook(m?: Member) { if (!m?.hero) return 0; if (m.look != null) return m.look; const d = HERO_DEFS.find((x) => x.name === m.name && x.kind === m.kind); return d ? heroLook(d.id) : 0; } // a kind since removed (an old record) still gets a face

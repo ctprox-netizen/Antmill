@@ -373,7 +373,7 @@ export function hostFor(field: Field, n: number, seed: number, boss = false, eli
     mix = [[lopsided, FOES.lopsidedShare], ...rest.map(([k, v]): [UnitKind, number] => [k, (v / sum) * (1 - FOES.lopsidedShare)])];
   }
   const stageCrowd = 1 + FOES.lateCrowd * Math.max(0, n - 3); // no eased middle any more: the host grows steadily from the first island // keep the opening readable, then steadily restore full enemy numbers; more of them later, as most stay low tier
-  const lift = at && !elite && !boss && !goal && !mode ? FOES.curve[at.chapter]?.[at.row] ?? 1 : 1; // 난이도 곡선: ordinary fights only
+  const lift = at && !elite && !boss && !goal ? FOES.curve[at.chapter]?.[at.row] ?? 1 : 1; // 난이도 곡선: ordinary fights and the battle kinds (고지 사수·포위망·호송·진지 돌파) alike
   // a harder row: half of it in numbers, half in soldiers a tier up (one tier ≈ FOES.tierPower), so the foe is seen to grow
   const curve = lift > 1 ? 1 + (lift - 1) * (1 - FOES.curveTier) : lift;
   const tierUp = lift > 1 ? ((lift - 1) * FOES.curveTier) / (FOES.tierPower - 1) : 0;

@@ -1081,8 +1081,8 @@ export const ROUTE = {
   villageStock: 4, // recruits a village can spare; a village is a meaningful recovery stop
   campShare: 0.1, eventShare: 0.27, // camps rarer elsewhere: one is now sure before the general // more recovery and story stops offset two fewer route stages
   eliteCrowd: 0.85, // an elite island: one tier higher, and this many of the dead (its difficulty is tuned by number)
-  bossCrowd: 0.6, bossCrowdLater: 0.45, // 2장부터: fewer escorts, so the boss and its marked moves decide the fight
-  bossCrowdRealm: { lion: 0.85, wolf: 0.55 } as Partial<Record<string, number>>, // the realms whose hosts are lighter or heavier than the rest // fewer escorts: the general, not a wall of lesser dead, is the climax
+  bossCrowd: 0.8, bossCrowdLater: 0.8, // 2장부터: fewer escorts, so the boss and its marked moves decide the fight
+  bossCrowdRealm: { lion: 1.1, wolf: 0.95 } as Partial<Record<string, number>>, // the realms whose hosts are lighter or heavier than the rest // fewer escorts: the general, not a wall of lesser dead, is the climax
 };
 
 /** 진형: only the shape a group stands in when ordered somewhere; no effect on how hard anyone fights. Each soldier and hero keeps its own. */
@@ -1164,9 +1164,9 @@ export const GOAL = {
   sealEvery: 9, // every few seconds the dead come out of every grave still open, for as long as any stands open
   sealEveryLater: 7, // from 2장
   sealFirst: 2, sealBatch: 1, // the first group at each grave, then how many each grave sends each time
-  crowd: { seal: 1.0, hunt: 1.05, hold: 1.3 } as Record<GoalKind, number>, // objective islands stay near ordinary battle density
+  crowd: { seal: 1.0, hunt: 0.8, hold: 1.1 } as Record<GoalKind, number>, // objective islands stay near ordinary battle density
   huntHome: 6, // a hidden shaman stays by its grave unless an ally comes this close
-  huntPower: 1.3, // the hunted shamans' strength over the dead of their tier
+  huntPower: 1.2, // the hunted shamans' strength over the dead of their tier
   huntAt: 0.75, // where a hunted shaman waits, of the way from the camp to its grave (1: at the grave)
   huntSilence: true, // a hunted shaman down: its grave sends no more of the dead
   shrineHp: 600, // the chapel's health on the first island, a little more further in
@@ -1175,7 +1175,7 @@ export const GOAL = {
   shrineReach: 1.5, // how close the dead must come to strike the chapel
   shrineRadius: 0.62, // the chapel's walls: bodies go round it, never through
   shrineGuard: 2.2, // the dead turn on an ally this close instead of the chapel
-  huntEscort: 2, // spears guarding each hunted shaman, so riders alone cannot run them down
+  huntEscort: 1, // spears guarding each hunted shaman, so riders alone cannot run them down
   huntGold: 40, holdGold: 30, holdXp: 25, sealRelic: 0.15,
 };
 
@@ -1191,9 +1191,9 @@ export const TACTICS = {
 
 export const MODES: Record<BattleMode, { name: string; icon: string; note: string; crowd: number }> = {
   breach: { name: '진지 돌파', icon: '⚑', note: '적이 진을 치고 기다린다. 깃발을 빼앗거나 모두 쓰러뜨려라', crowd: 0.9 },
-  height: { name: '고지 사수', icon: '▲', note: '고지에서 시작. 비탈길로 올라오는 적을 모두 쓰러뜨려라', crowd: 1.25 },
-  ring: { name: '포위망', icon: '✦', note: '섬 한가운데서 시작. 사방에서 적이 온다', crowd: 1.25 },
-  escort: { name: '호송', icon: '⛟', note: '보급 수레를 끝까지 지켜 보내라', crowd: 1.25 },
+  height: { name: '고지 사수', icon: '▲', note: '고지에서 시작. 비탈길로 올라오는 적을 모두 쓰러뜨려라', crowd: 1.1 },
+  ring: { name: '포위망', icon: '✦', note: '섬 한가운데서 시작. 사방에서 적이 온다', crowd: 1.1 },
+  escort: { name: '호송', icon: '⛟', note: '보급 수레를 끝까지 지켜 보내라', crowd: 1.1 },
 };
 export const MODE_LIST = Object.keys(MODES) as BattleMode[];
 export const MODE = {

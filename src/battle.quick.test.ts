@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { newArmy } from './army.ts';
 import { makeIsland, makeContinentalBattlefield, propAt, linked } from './island.ts';
 import { attackArc, realmTargetWeight, activeEnemyCommand, updateEnemyCommands, updateEnemyOperations, commandTargetWeight, commandShotValue, strikeFor, startBattle, step, tileAt, order, modeState, holdGround, stop, hurt, attack, mountedCharging, recordMountedStep, separate, addUnitAt, nearTree, type Unit } from './battle.ts';
-import { BATTLE, UNITS, codexRealmOrder, codexOriginOrder } from './data.ts';
+import { BATTLE, GOAL, UNITS, codexRealmOrder, codexOriginOrder } from './data.ts';
 import { toWorld, dist } from './hex.ts';
 
 test('quick battle smoke: a battle initializes and advances without invalid unit state', () => {
@@ -654,8 +654,8 @@ test('each hunted shaman stands behind spears that stop a charge', () => {
     const b = startBattle(makeIsland(9), army, 9, false, false, 'hunt');
     const shamans = b.units.filter((u) => u.marked);
     const guards = b.units.filter((u) => u.side === 'enemy' && u.braced);
-    assert.equal(guards.length, shamans.length * 2, realm);
-    for (const s of shamans) assert.equal(guards.filter((g) => g.home === s.home).length, 2, `${realm}: two by each shaman`);
+    assert.equal(guards.length, shamans.length * GOAL.huntEscort, realm);
+    for (const s of shamans) assert.equal(guards.filter((g) => g.home === s.home).length, GOAL.huntEscort, `${realm}: a guard by each shaman`);
   }
 });
 

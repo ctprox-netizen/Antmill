@@ -56,7 +56,8 @@ function node(n: RunNode, pic?: Pic) {
   const sum = el('summary');
   sum.append(el('span', ICON[n.type] ?? '•', 'rh-ico'), el('span', (n.row + 1) + '. ' + labels[n.type] + (n.detail ? ' · ' + name(table, n.detail) : '') + (n.field ? ' · ' + name(FIELDS, n.field) : ''), 'rh-what'));
   if (res) sum.append(el('i', res + (n.attempts.length > 1 ? ' (' + n.attempts.length + '차)' : ''), last!.won ? 'win' : 'lose'));
-  sum.append(el('small', n.before.count + '명 → ' + n.after.count + '명'));
+  const foes = last ? Object.values(last.enemies).reduce((t, c) => t + c, 0) : 0;
+  sum.append(el('small', n.before.count + '명 → ' + n.after.count + '명' + (foes ? ' · 적 ' + foes + '명' : '')));
   d.append(sum);
   const body = el('div', '', 'rh-more');
   for (const [i, a] of n.attempts.entries()) body.append(el('p', (i + 1) + '차 · ' + (a.won ? '승리' : '패배 (복원)') + ' · ' + time(a.seconds * 1000) + ' · 처치 ' + a.kills + ' · 쓰러짐 ' + a.falls + (a.won ? ' · 전사 ' + a.dead + ' · 부상 ' + a.injured + ' · 금 +' + a.gold : '')), el('small', '적 구성'), chips(a.enemies, pic));
