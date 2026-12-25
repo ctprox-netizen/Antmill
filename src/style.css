@@ -7832,6 +7832,7 @@ img { -webkit-user-drag:none; user-select:none; }
 .wave-edge.soon { animation-duration: .35s; background: radial-gradient(circle, rgba(255,30,10,.95), rgba(255,30,10,.45) 40%, transparent 70%); }
 @keyframes wave-edge-pulse { from { opacity: .55; } to { opacity: 1; } }
 .wave-countdown { position: absolute; left: 50%; top: var(--below-ribbon, 112px); transform: translateX(-50%); min-width: 250px; height: 30px; display: grid; place-items: center; overflow: hidden; border-radius: 6px; border: 2px solid #f3a066; background: rgba(40,16,10,.88); box-shadow: 0 2px 8px #0009; pointer-events: none; }
+.wave-countdown[hidden] { display: none; }
 .wave-countdown i { position: absolute; left: 0; top: 0; bottom: 0; background: linear-gradient(90deg, #9a2c1c, #d4502e); transition: width .2s linear; }
 .wave-countdown span { position: relative; padding: 0 14px; color: #fff1d6; font: 800 15px/1 system-ui, sans-serif; text-shadow: 0 1px 2px #000; white-space: nowrap; }
 .wave-countdown.soon { border-color: #ff5a4a; animation: wave-soon .5s ease-in-out infinite alternate; }
@@ -9370,3 +9371,12 @@ body.show-info-on #village .hire-board .hire-cell:not(.empty):not(.sold) .hire-t
   #village.elite-spoils .spoil-ico b { font-size: 11px; }
 }
 #village.elite-spoils .spoil-ico.doc .art svg { width: 98%; height: 98%; }
+/* 0.224.1: an elite's spoils sized by how many cards there are (전쟁 상인 연줄 gives four), never cut off at the sides */
+#village.elite-spoils .spoils-pick { container-type: inline-size; width: 100%; }
+#village.elite-spoils:not(.doc-spoils) #village-hire.spoils-layout .spoils-cards .relic { --ch: min(300px, calc(100dvh - 210px), calc((100cqw - (var(--n, 3) - 1) * 10px - 24px) / var(--n, 3) / .76)); }
+@media (max-height: 500px) {
+  #village.elite-spoils:not(.doc-spoils) #village-hire.spoils-layout .spoils-cards .relic { --ch: min(calc(100dvh - 150px), calc((100cqw - (var(--n, 3) - 1) * 10px - 24px) / var(--n, 3) / .76)); }
+}
+/* 0.224.1: the 특전 taken, first in the relic row */
+.relic-row .mini.perk-mini { --c: #d8a24a; overflow: hidden; background: radial-gradient(circle at 50% 40%, #5a3f1e, #2a1c0e); }
+.relic-row .mini.perk-mini img { width: 100%; height: 100%; object-fit: cover; border-radius: 8px; }

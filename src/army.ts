@@ -1,6 +1,6 @@
 // The player's army between battles: soldiers, heroes, promotions, hiring, who died.
 import { hasSkill } from './skills.ts';
-import { doctrineOffer, openDoctrines, DOCTRINES, type DoctrineId } from './doctrine.ts';
+import { doctrineOffer, openDoctrines, DOCTRINES, DOCTRINE_LIST, type DoctrineId } from './doctrine.ts';
 import { ROUTE, ASC, asc, nobleExtraAt, realmsForChapter, rewardMul, PERK_FX, CAMP, CAMPAIGN, GOAL, HUTS, REP, HOUSES, NOBLE_COMPANY, type Formation, type EventId, HIRE, ORIGINS, PEOPLES, isHouse, houseOf, capsAt, PROMOTIONS, RELICS, bossRelics, RELIC_DROP, RELIC_LIST, UNITS, MASTERY, finalKind, promoteCost, promoteXp, type GoalKind, type HeroKind, type Origin, type Realm, type Perk, type RelicFit, type RelicId, type RelicTier, type UnitKind, type RunPerk, PRISONER, FOE_TREES, foeLine, foeTierOf, TRAITS, WOUNDS, type TraitId, type WoundId } from './data.ts';
 import { bornTraits, ensureTraits, rollScar, rollWound, slotKey, soldierMods } from './traits.ts';
 const BOSS_KINDS_ALL = new Set<UnitKind>(Object.values(FOE_TREES).map((t) => t.boss));
@@ -1070,7 +1070,7 @@ export function settle(army: Army, res: BattleResult, boss: boolean, elite = fal
   if (bossPick.length) army.offer = bossPick;
   // 교리: beside the boss's relics, two ways of war (the one this fight's muster is nearest, and one more); not after the last boss
   if (bossPick.length && army.route.chapter < 4) {
-    const d = doctrineOffer(fieldedKinds, army.doctrines ?? [], openDoctrines(), () => army.rand(), doctrineCtx(army, res.empty));
+    const d = doctrineOffer(fieldedKinds, army.doctrines ?? [], army.developerMode ? DOCTRINE_LIST : openDoctrines(), () => army.rand(), doctrineCtx(army, res.empty));
     if (d.length) army.docOffer = d;
   }
   const bossRelic = res.won && boss && !bossPick.length ? draw(army, tierOf(army, RELIC_DROP.eliteTiersLate)) : null;

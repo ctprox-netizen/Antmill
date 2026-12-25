@@ -154,7 +154,7 @@ let codexDetailClose: (() => void) | null = null;
 $('loading').hidden = true;
 addEventListener('resize', () => view.resize());
 view.resize();
-if (import.meta.env.DEV) Object.assign(window, { game: { get battle() { return battle; }, get army() { return army; }, view, step, order, stop: (p: Place) => showStop(p), map: () => showMap(), village: (p: Place) => showVillage(p), spoils: () => showSpoils(), setup: (beforeBattle = true) => showSetup(beforeBattle), promote: (s: Soldier) => openPromotion(s), shop: (p: Place) => openEquipmentShop(p), finish: (w: boolean) => finish(w), guide: (inVillage = false) => guideCheck(inVillage), nextChapter: () => enterNextChapter(), sfx, toast: (t: string) => toast(t), fakeLock: (on: boolean) => { fakeLock = on; document.dispatchEvent(new Event('pointerlockchange')); } } });
+if (import.meta.env.DEV) Object.assign(window, { game: { get battle() { return battle; }, get army() { return army; }, view, step, order, stop: (p: Place) => showStop(p), map: () => showMap(), village: (p: Place) => showVillage(p), spoils: () => showSpoils(), enter: (c: number, row?: number) => enter(c, row), perkPick: (all = false) => choosePerk(all), setup: (beforeBattle = true) => showSetup(beforeBattle), promote: (s: Soldier) => openPromotion(s), shop: (p: Place) => openEquipmentShop(p), finish: (w: boolean) => finish(w), guide: (inVillage = false) => guideCheck(inVillage), nextChapter: () => enterNextChapter(), sfx, toast: (t: string) => toast(t), fakeLock: (on: boolean) => { fakeLock = on; document.dispatchEvent(new Event('pointerlockchange')); } } });
 
 let briefingBattle: Battle | null = null;
 let briefingTimer = 0;
@@ -1252,7 +1252,7 @@ function renderCodex() {
       const list = DOCTRINE_LIST.filter((d) => DOCTRINES[d].group === g);
       return [el('h3', {}, el('span', { className: 'rar rar-doc' }, `${docGroup(DOCTRINES[list[0]])} 교리 `), el('small', {}, g === 'special' ? '병사 수가 아닌 다른 것으로 단계 상승' : '해당 병사 수로 단계 상승')),
         ...list.map((d) => {
-          const D = DOCTRINES[d], at = stepsAt(d), open = isOpen(d);
+          const D = DOCTRINES[d], at = stepsAt(d), open = isOpen(d) || developerUnlocked; // 개발자 모드: every doctrine open
           const art = el('div', { className: 'art' }); art.innerHTML = DOCTRINE_ART[d];
           const tally = d === 'maceMarch' ? ` (${Math.min(book.mace, 150)}/150)` : d === 'axeBand' ? ` (${Math.min(book.axe, 150)}/150)` : '';
           return el('div', { className: `book t4 doc-book${open ? '' : ' locked'}` }, art, el('div', {},
@@ -3006,7 +3006,14 @@ function relicRow(box: HTMLElement) {
     b.dataset.r = r;
     return b;
   }));
-  box.hidden = !army.relics.length;
+  if (army.perk) { // 특전: the one taken at the start, first in the row, so it is never forgotten what it was
+    const d = RUN_PERKS[army.perk], tip = () => [el('b', {}, el('span', { className: 'rar rar-3' }, '(특전)'), ` ${d.name}`), ...d.note.split('\n').map((l) => el('p', {}, l))];
+    const b = el('button', { className: 'mini perk-mini', title: `특전 · ${d.name}`, ariaLabel: `특전 ${d.name}` });
+    if (d.art) b.append(el('img', { src: `${import.meta.env.BASE_URL}assets/${d.art}`, alt: '' })); else b.textContent = d.icon;
+    hoverTip(b, tip); b.addEventListener('click', (e) => { e.stopPropagation(); showTip(b, tip); });
+    box.prepend(b);
+  }
+  box.hidden = !army.relics.length && !army.perk;
 }
 /** On a touch screen the battle relics fold behind one button in the corner; a tap opens or closes them. */
 /** 교리 at the fight's start: its step said over the field, the whole one loud. */
@@ -3044,9 +3051,9 @@ function hudRelics() {
     };
     return b;
   }));
-  $('hud-relics').hidden = !army.relics.length && !docs.length;
+  $('hud-relics').hidden = !army.relics.length && !docs.length && !army.perk;
   const t = $('hud-relic-toggle');
-  t.hidden = !army.relics.length && !docs.length;
+  t.hidden = !army.relics.length && !docs.length && !army.perk;
   t.textContent = docs.length ? `유물 ${army.relics.length} · 교리 ${docs.length}` : `유물 ${army.relics.length}`;
 }
 $('hud-relic-toggle').onclick = (e: Event) => {
@@ -3258,6 +3265,7 @@ function showSpoils() {
       ...docs.map((d, i) => spoilIcon(DOCTRINE_ART[d], DOCTRINES[d].name, i === 0 ? '어울리는 교리' : `${docGroup(DOCTRINES[d])} 교리`, `doc${i === 0 ? ' best' : ''}`, () => doctrineTipBody(d, musterKinds(), i === 0)))]
     : offer.map((r) => relicCard(r, { fit: fit(r), onclick: () => {} }));
   const cardRow = el('div', { className: docs.length ? 'spoils-icons' : 'spoils-cards' }, ...cards);
+  cardRow.style.setProperty('--n', String(cards.length)); // 전쟁 상인 연줄: four cards, each made narrower to fit
   const confirm = confirmPick(cards, '전리품 챙기기', (i) => {
     if (i >= offer.length) { // a doctrine, held beside those taken before
       const d = docs[i - offer.length];

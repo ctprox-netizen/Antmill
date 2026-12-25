@@ -1930,12 +1930,10 @@ diffuseColor *= texture2D(map, wuv);
       if (now !== this.cueBar.shown) { this.cueBar.shown = now; this.cueBar.text.textContent = now; }
       this.cueBar.fill.style.width = `${(1 - k) * 100}%`;
       this.cueBar.el.classList.toggle('soon', soon);
-      // the island's ribbon is announcing itself (the first seconds): the bar waits, never on top of it
-      const isle = document.getElementById('isle');
-      const announcing = !!isle && isle.classList.contains('announce') && !isle.classList.contains('keep') && isle.getAnimations().some((x) => x.playState === 'running');
-      this.cueBar.el.style.visibility = announcing ? 'hidden' : '';
-      // always just under the battle's banner and the boss's bar, however the screen lays those out (measured a few times a second, not every frame)
-      if ((this.cueMeasure -= real) > 0 && !announcing) return;
+      // always just under the battle's banner (its place kept even while it is faded out, so the two never meet) and the boss's bar,
+      // however the screen lays those out (measured a few times a second, not every frame). 0.224.1: it no longer hides while the
+      // banner is announcing itself — a banner whose animation never ended (a paused start) left the countdown hidden all fight.
+      if ((this.cueMeasure -= real) > 0) return;
       this.cueMeasure = 0.25;
       let low = 0;
       for (const id of ['isle', 'boss-bar', 'battle-headline', 'form-bar']) { // the PC 진형 bar along the top too: never under it
