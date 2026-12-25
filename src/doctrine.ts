@@ -4,16 +4,17 @@
 import { UNITS, type UnitKind, type Origin } from './data.ts';
 import { hasSkill } from './skills.ts';
 
-export type DoctrineId = 'shieldWall' | 'spearForest' | 'arrowRain' | 'boltLine' | 'javelinStorm' | 'cavalryCharge'
+export type DoctrineId = 'shieldWall' | 'spearForest' | 'arrowRain' | 'boltLine' | 'javelinStorm' | 'cavalryCharge' | 'axeBand'
   | 'coastLine' | 'mountainBlood' | 'forestShade' | 'marshGrip' | 'sandWind';
 
 /** What a step does, on the soldiers it counts and no one else. Fractions: dmg 0.2 is +20%. */
 export interface DoctrineFx {
-  dmg?: number; rangedDmg?: number; chargeDmg?: number; vsMounted?: number; lowHpDmg?: number; slowedDmg?: number;
+  dmg?: number; rangedDmg?: number; shieldDmg?: number; chargeDmg?: number; vsMounted?: number; lowHpDmg?: number; slowedDmg?: number;
   taken?: number; formTaken?: number; arrowTaken?: number; thorns?: number;
   cd?: number; range?: number; speed?: number; hp?: number; def?: number; eva?: number; ammo?: number; pierce?: number;
   anchor?: true; mudFree?: true; extraShot?: number; boltPierce?: number; boltCut?: number; spearPierce?: number; hitStun?: number;
   braceStun?: number; chargeStun?: number; runMul?: number; hold?: number; slowHit?: number;
+  shatter?: number; // 도끼 부대: this many blows on one shield bearer break its shield (SHATTER)
   killRush?: { t: number; cd: number; speed: number }; opening?: { t: number; mul: number };
 }
 
@@ -28,6 +29,8 @@ export const DOCTRINE = {
   at: [3, 6, 9] as const, // 직군: what they do
   peopleAt: [4, 7, 10] as const, // 부족: easier to gather (hire one people), so a step further each
 };
+/** 도끼 부대: a broken shield. Never a general's; once broken it is gone for the fight, with all it guarded. */
+export const SHATTER = { stun: 1, taken: 0.3 };
 
 const bow = (k: UnitKind) => !!UNITS[k].ranged && !hasSkill(k, 'xbow') && UNITS[k].ammo === undefined;
 const of = (o: Origin) => (k: UnitKind) => UNITS[k].origin === o;
@@ -63,6 +66,11 @@ export const DOCTRINES: Record<DoctrineId, Doctrine> = {
     ['돌격 피해 +40%, 이동 +10%', { chargeDmg: 0.4, speed: 0.1 }],
     ['돌격 피해 +80%, 돌격에 맞은 적 주변 1초 기절', { chargeDmg: 0.8, speed: 0.15, chargeStun: 1 }],
     ['돌격 피해 +90%, 연달아 재돌격, 체력 +15%', { chargeDmg: 0.9, speed: 0.2, chargeStun: 1.2, runMul: 2, hp: 0.15 }],
+  ] },
+  axeBand: { name: '도끼 부대', group: 'role', who: '방패 깨기 병사', counts: (k) => hasSkill(k, 'shieldBreak'), steps: [
+    ['방패 든 적에게 피해 +25%', { shieldDmg: 0.25 }],
+    ['방패 든 적에게 피해 +40%, 공격 간격 −10%', { shieldDmg: 0.4, cd: -0.1 }],
+    ['같은 적을 3번 맞히면 방패가 깨짐: 1초 경직, 그 뒤 받는 피해 +30%', { shieldDmg: 0.4, cd: -0.1, shatter: 3 }],
   ] },
   // ---- 부족 ----
   coastLine: { name: '해안 연대', group: 'people', origin: 'coast', at: DOCTRINE.peopleAt, who: '해안 도시 병사', counts: of('coast'), steps: [
@@ -112,7 +120,7 @@ export function doctrineOffer(kinds: UnitKind[], held: DoctrineId[], open: Doctr
   return rest.length ? [best, rest[Math.floor(roll() * rest.length)]] : [best];
 }
 
-const MUL = new Set(['dmg', 'rangedDmg', 'chargeDmg', 'vsMounted', 'lowHpDmg', 'slowedDmg', 'taken', 'formTaken', 'arrowTaken', 'cd', 'speed', 'hp']);
+const MUL = new Set(['dmg', 'rangedDmg', 'shieldDmg', 'chargeDmg', 'vsMounted', 'lowHpDmg', 'slowedDmg', 'taken', 'formTaken', 'arrowTaken', 'cd', 'speed', 'hp']);
 const CHANCE = new Set(['pierce', 'extraShot', 'thorns']); // shares of one: 1 − (1 − a)(1 − b)
 const FLAT = new Set(['def', 'eva', 'range', 'ammo']); // plain amounts, added
 /** Two or three steps on one soldier, all at work: the percents multiplied ((1 + a)(1 + b) − 1, so the cuts close in on nothing more

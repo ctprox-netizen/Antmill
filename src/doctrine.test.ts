@@ -44,3 +44,47 @@ test('교리: the fight counts those sent in and sets the step on them alone', (
   a.soldiers.slice(0, 4).forEach((s) => { s.squad = 0; }); // four left at camp: five sent in
   assert.equal(startBattle(makeIsland(21), a, 21).docs?.[0].tier, 1);
 });
+
+test('도끼 부대: three blows break a shield for good (never a general\'s); the bare man takes more, its shield guards nothing', async () => {
+  const { addUnitAt, hurt, kitOf } = await import('./battle.ts');
+  const { UNITS } = await import('./data.ts');
+  const kinds = Array(9).fill('axeman') as UnitKind[];
+  const a = newArmy(1, kinds as never, 21);
+  a.soldiers.forEach((s, i) => { s.kind = kinds[i]; s.squad = 1; });
+  a.doctrines = ['axeBand'];
+  const b = startBattle(makeIsland(21), a, 21);
+  assert.deepEqual(b.docs, [{ id: 'axeBand', tier: 3, n: 9 }]);
+  const axe = b.units.find((u) => u.side === 'ally' && u.kind === 'axeman')!;
+  assert.equal(axe.docFx!.shatter, 3);
+  assert.ok(UNITS.ironShield.shield !== undefined && UNITS.ironShield.wall, 'a big shield of the dead');
+  const foe = addUnitAt(b, 'enemy', 'ironShield', axe.x + 0.8, axe.z);
+  foe.maxHp = foe.hp = 1e6;
+  b.events = [];
+  hurt(b, foe, 5, axe, false); hurt(b, foe, 5, axe, false);
+  assert.ok(!foe.shattered, 'two blows: whole');
+  hurt(b, foe, 5, axe, false);
+  assert.ok(foe.shattered && foe.stun >= 1, 'the third breaks it, and it reels');
+  assert.equal(b.events.filter((e) => e.type === 'shatter').length, 1);
+  assert.equal(kitOf(foe).shield, undefined); assert.equal(kitOf(foe).wall, undefined); assert.equal(kitOf(foe).hp, UNITS.ironShield.hp, 'only the shield goes');
+  assert.ok(UNITS.ironShield.shield !== undefined, 'the kind itself is untouched');
+  hurt(b, foe, 5, axe, false);
+  assert.equal(b.events.filter((e) => e.type === 'shatter').length, 1, 'once');
+  // arrows: the broken one takes more than a whole one of its kind, from the same bow at the same place
+  const bow = addUnitAt(b, 'ally', 'crossbow', axe.x - 3, axe.z);
+  const whole = addUnitAt(b, 'enemy', 'ironShield', foe.x, foe.z);
+  whole.maxHp = whole.hp = 1e6; whole.facing = foe.facing;
+  const took = (o: typeof foe) => { const h = o.hp; hurt(b, o, 20, bow, true); return h - o.hp; };
+  assert.ok(took(foe) > took(whole) * 1.3, 'nothing between it and the arrow');
+  // a general keeps its shield
+  const gen = addUnitAt(b, 'enemy', 'ironShield', axe.x, axe.z + 0.8);
+  gen.maxHp = gen.hp = 1e6; (gen as { gen?: unknown }).gen = {};
+  for (let i = 0; i < 6; i++) hurt(b, gen, 5, axe, false);
+  assert.ok(!gen.shattered, 'a general');
+  // below the third step, no shield breaks
+  a.soldiers.slice(0, 3).forEach((s) => { s.squad = 0; });
+  const b2 = startBattle(makeIsland(21), a, 21), axe2 = b2.units.find((u) => u.side === 'ally' && u.kind === 'axeman')!;
+  assert.equal(b2.docs?.[0].tier, 2);
+  const foe2 = addUnitAt(b2, 'enemy', 'ironShield', axe2.x + 0.8, axe2.z); foe2.maxHp = foe2.hp = 1e6;
+  for (let i = 0; i < 6; i++) hurt(b2, foe2, 5, axe2, false);
+  assert.ok(!foe2.shattered);
+});

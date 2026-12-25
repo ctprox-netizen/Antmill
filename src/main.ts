@@ -2950,6 +2950,8 @@ const DOCTRINE_ART: Record<DoctrineId, string> = {
     [d, `<svg viewBox="0 0 64 64"><image href="${import.meta.env.BASE_URL}assets/doctrines/${d}.webp" width="64" height="64"/></svg>`])),
   ...Object.fromEntries((['coastLine', 'mountainBlood', 'forestShade', 'marshGrip', 'sandWind'] as DoctrineId[]).map((d) =>
     [d, `<svg viewBox="0 0 64 64" class="crest-art"><clipPath id="dc-${d}"><circle cx="32" cy="32" r="22"/></clipPath><image href="${import.meta.env.BASE_URL}assets/crests/${DOCTRINES[d].origin}.png" x="-8" y="-8" width="80" height="80" clip-path="url(#dc-${d})"/></svg>`])),
+  // 도끼 부대: drawn here till its banner is painted: a shield split in two, an axe through the gap
+  axeBand: `<svg viewBox="0 0 64 64"><circle cx="32" cy="32" r="29" fill="#3a2a1e"/><path d="M14 18 L29 16 L26 31 L30 48 L16 44 Z" fill="#8a6a48" stroke="#c9ced6" stroke-width="2"/><path d="M35 16 L50 18 L48 44 L36 48 L39 31 Z" fill="#8a6a48" stroke="#c9ced6" stroke-width="2" transform="rotate(8 42 32)"/><rect x="31" y="10" width="3.5" height="46" rx="1.5" fill="#7a5532" transform="rotate(-28 32 32)"/><path d="M38 9 C50 11 54 22 47 28 L37 19 Z" fill="#c9ced6" stroke="#6a6e78" stroke-width="1.2" transform="rotate(-28 32 32)"/></svg>`,
 } as Record<DoctrineId, string>;
 /** A doctrine in a boss's spoils, framed as its relics are: the picture, its kind, its name, who it counts and how many now,
  *  its step as pips, what it does now and what it does whole. */

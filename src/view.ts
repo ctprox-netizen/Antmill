@@ -53,6 +53,7 @@ interface UnitView {
   ring: THREE.Mesh;
   last: THREE.Vector3;
   gone: number; // seconds since it fell
+  deadY?: number; // where it came to lie, before it went into the ground
   y: number;
   groundSample?: { x: number; z: number; tile: Tile; height: number }; // static terrain, reused when standing still
   speed: number; // smoothed ground speed, so a shove doesn't flick the run animation on and off
@@ -76,8 +77,8 @@ const FIG = 1.4; // figures drawn larger than life, so they read with the whole 
 const SELECTED = new THREE.Color('#ffd45c');
 /** 히트스톱 (seconds): a crushing blow, a body sent flying this far; and the least gap between two holds. */
 /** A thrown body: gravity, how much of a bounce comes back, how fast rolling dies away on the ground; when it falls apart, sinks and goes (seconds at rest). */
-const BODY = { g: 14, bounce: 0.35, roll: 3.2, crumbleAt: 1.2, sinkAt: 3.5, goneAt: 5 };
-interface Body { pos: THREE.Vector3; vel: THREE.Vector3; ang: THREE.Vector3; rest: number; homer: boolean; crumbled: boolean }
+const BODY = { g: 14, bounce: 0.35, roll: 3.2, crumbleAt: 1.2, sinkAt: 3.5, goneAt: 5, sinkDepth: 0.45 };
+interface Body { pos: THREE.Vector3; vel: THREE.Vector3; ang: THREE.Vector3; rest: number; homer: boolean; crumbled: boolean; corners: THREE.Vector3[] }
 // Keep the impact readable without repeatedly freezing the whole battle.
 const HITSTOP = { heavy: 0.025, kill: 0.045, homer: 0.065, killFly: 1.2, gap: 0.65 };
 
@@ -110,6 +111,8 @@ export class View {
   private fogTarget = 0;
   private bolts: { mesh: THREE.Mesh; from: THREE.Vector3; to: THREE.Vector3; t: number; arc: number; dur: number; shooterId: number; targetId: number; finisherCandidate?: boolean; finisher?: boolean; pending?: number; held?: Battle['events'][number][] }[] = [];
   private bits: { m: THREE.Mesh; v: THREE.Vector3; floor: number; life: number; max: number; size: number; spin: THREE.Vector3 }[] = [];
+  /** 도끼 부대: the pieces of a broken shield, thrown off, come to lie flat, then gone into the ground as the dead are (BODY). */
+  private shards: { m: THREE.Mesh; v: THREE.Vector3; spin: THREE.Vector3; half: number; t: number; rest: boolean; k: number; from: THREE.Quaternion; flat: THREE.Quaternion }[] = [];
   private trails: { mesh: THREE.Mesh; life: number; max: number }[] = [];
   /** Set by main: the battle sound bus, or null when there is none yet or the sound is off. */
   audioOut: () => { ctx: AudioContext; out: AudioNode } | null = () => null;
@@ -419,6 +422,8 @@ export class View {
     this.pops = [];
     for (const p of this.bits) this.releaseBit(p.m);
     this.bits = [];
+    for (const p of this.shards) this.scene.remove(p.m);
+    this.shards = [];
     // Projectiles live in the scene (not the battle world): remove and dispose them on every battle reset.
     for (const bolt of this.bolts) {
       this.scene.remove(bolt.mesh);
@@ -1314,7 +1319,11 @@ diffuseColor *= texture2D(map, wuv);
         v.ring.visible = false;
         const lying = v.body ? v.body.rest : (v.gone += dt); // a thrown body's clock starts once it comes to rest
         if (v.body && v.body.rest >= BODY.crumbleAt && !v.body.crumbled) v.body.crumbled = true; // a thrown body stays as it landed: no second fall, no flash
-        if (lying > BODY.sinkAt) v.root.position.y -= dt * 0.4;
+        // on the ground till its time, then down into it, fading as it goes
+        const k = Math.min(1, Math.max(0, lying - BODY.sinkAt) / (BODY.goneAt - BODY.sinkAt));
+        if (!v.body) { v.deadY ??= v.root.position.y; v.root.position.y = v.deadY - k * BODY.sinkDepth; }
+        else if (v.body.rest >= 0) v.root.position.y = v.body.pos.y - k * BODY.sinkDepth;
+        if (k > 0) v.fig.fadeOut(k);
         if (lying > BODY.goneAt || v.root.position.y < -3) { this.scene.remove(v.root); v.root.visible = false; }
         continue;
       }
@@ -1565,6 +1574,7 @@ diffuseColor *= texture2D(map, wuv);
       if (p.life >= p.max) this.releaseBit(p.m);
     }
     this.bits = this.bits.filter((p) => p.life < p.max);
+    if (this.shards.length) this.moveShards(dt);
 
     if (this.routeLines) {
       this.routeTime -= real;
@@ -2097,17 +2107,25 @@ diffuseColor *= texture2D(map, wuv);
     const vy = homer ? 6.5 + 2 * R() : 1.6 + 1.1 * Math.min(fly, 2) * (0.7 + 0.6 * R());
     const air = (2 * vy) / BODY.g, vh = (dist * 0.7) / air;
     const ang = new THREE.Vector3(R() - 0.5, R() - 0.5, R() - 0.5).normalize().multiplyScalar(homer ? 10 + 6 * R() : 2 + 2.5 * Math.min(fly, 2) * R());
-    v.body = { pos: v.root.position.clone(), vel: dir.multiplyScalar(vh).setY(vy), ang, rest: -1, homer, crumbled: false };
+    // its corners, upright, about its feet: whichever way it turns, the lowest of them is what meets the ground
+    const q = v.root.quaternion.clone(), at = v.root.position.clone();
+    v.root.quaternion.identity(); v.root.position.set(0, 0, 0); v.root.updateMatrixWorld(true);
+    const box = new THREE.Box3().setFromObject(v.fig.root); v.root.quaternion.copy(q); v.root.position.copy(at); v.root.updateMatrixWorld(true);
+    const corners: THREE.Vector3[] = [];
+    if (!box.isEmpty()) for (const x of [box.min.x, box.max.x]) for (const y of [Math.max(0, box.min.y), box.max.y]) for (const z of [box.min.z, box.max.z]) corners.push(new THREE.Vector3(x * 0.7, y * 0.9, z * 0.7));
+    v.body = { pos: v.root.position.clone(), vel: dir.multiplyScalar(vh).setY(vy), ang, rest: -1, homer, crumbled: false, corners };
   }
 
   /** One step of a thrown body: fly, hit a cliff face and drop, bounce, roll to a stop, then settle flat on its back. */
   private tumble(v: UnitView, dt: number) {
     const b = this.b!, p = v.body!, island = b.island;
-    if (p.rest >= 0) { // at rest: ease upright (the figure itself lies down), keeping its heading
+    const tmp = new THREE.Vector3(), low = () => { let m = 0; for (const c of p.corners) m = Math.min(m, tmp.copy(c).applyQuaternion(v.root.quaternion).y); return m; };
+    if (p.rest >= 0) { // at rest: ease upright (the figure itself lies down), keeping its heading, never into the ground
       p.rest += dt;
       const fwd = new THREE.Vector3(0, 0, 1).applyQuaternion(v.root.quaternion);
       const flat = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), Math.atan2(fwd.x, fwd.z));
       v.root.quaternion.slerp(flat, Math.min(1, dt * 8));
+      if (p.pos.y > -3) p.pos.y = groundAt(island, p.pos.x, p.pos.z) - low();
       return;
     }
     for (let left = dt; left > 1e-4; left -= 1 / 60) {
@@ -2118,7 +2136,7 @@ diffuseColor *= texture2D(map, wuv);
       if (gNext > gNow + 0.3 && gNext > p.pos.y) { p.vel.x *= -0.3; p.vel.z *= -0.3; } // a cliff face: it bounces off
       else { p.pos.x = nx; p.pos.z = nz; }
       p.pos.y += p.vel.y * h;
-      const g = groundAt(island, p.pos.x, p.pos.z);
+      const g = groundAt(island, p.pos.x, p.pos.z) - low(); // where its lowest corner touches
       let ground = false;
       if (p.pos.y <= g) {
         p.pos.y = g;
@@ -2434,6 +2452,18 @@ diffuseColor *= texture2D(map, wuv);
         this.pops.push({ el, v, t: 0.1 });
         break;
       }
+      case 'shatter': { // 도끼 부대: the shield bursts into its pieces
+        if (!v) break;
+        const p = v.fig.breakShield();
+        if (!p) break;
+        const by = this.units.get(e.by)?.unit, dir = new THREE.Vector3(by ? v.unit.x - by.x : 0, 0, by ? v.unit.z - by.z : 0);
+        if (dir.lengthSq() < 1e-4) dir.set(Math.random() - 0.5, 0, Math.random() - 0.5);
+        dir.normalize();
+        this.shatterShield(p, dir);
+        this.burst(p.at, p.face, 6, 2.2, dir, 0.05, 0.5, v.y); // splinters
+        this.shake = Math.max(this.shake, 0.1);
+        break;
+      }
       case 'counter': { // 상성: called out, but not every blow of it
         if (e.word === '응수!' && v) { // 응수: the big beat-and-riposte, and the clash of steel at the blade
           v.fig.parry();
@@ -2633,6 +2663,49 @@ diffuseColor *= texture2D(map, wuv);
       this.burst(new THREE.Vector3(p.x, SEA_Y + 0.02, p.z), '#eef6f4', 14, 2.2, new THREE.Vector3(0, 1, 0), 0.08, 0.6, SEA_Y);
     }
     if (p.y < SEA_Y - 1.6) { this.scene.remove(v.root); v.root.visible = false; }
+  }
+
+  private shatterShield(p: { at: THREE.Vector3; face: string; rim: string; boss: string; size: number }, dir: THREE.Vector3) {
+    const mat = (c: string) => { let m = SHARD_MATS.get(c); if (!m) { m = new THREE.MeshLambertMaterial({ color: c, flatShading: true }); SHARD_MATS.set(c, m); } return m; };
+    const thick = Math.max(0.045, p.size * 0.08), pieces: [string, number, number, number][] = [];
+    for (let i = 0; i < 5; i++) pieces.push([p.face, p.size * (0.3 + Math.random() * 0.18), p.size * (0.26 + Math.random() * 0.16), thick]);
+    for (let i = 0; i < 2; i++) pieces.push([p.rim, p.size * (0.4 + Math.random() * 0.2), 0.05, 0.06]);
+    pieces.push([p.boss, 0.11, 0.11, 0.08]);
+    const side = new THREE.Vector3(-dir.z, 0, dir.x), up = new THREE.Vector3(0, 1, 0), lie = new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 0, 1), up);
+    while (this.shards.length + pieces.length > SHARD_MAX) this.scene.remove(this.shards.shift()!.m); // the oldest go first
+    for (const [c, w, h, d] of pieces) {
+      const m = new THREE.Mesh(BIT, mat(c));
+      m.scale.set(w, h, d); m.castShadow = true;
+      m.position.copy(p.at).add(new THREE.Vector3((Math.random() - 0.5) * p.size * 0.5, (Math.random() - 0.5) * p.size * 0.5, (Math.random() - 0.5) * p.size * 0.5));
+      m.rotation.set(Math.random() * 6, Math.random() * 6, Math.random() * 6);
+      const v = dir.clone().multiplyScalar(0.7 + Math.random() * 1.1).addScaledVector(side, (Math.random() - 0.5) * 1.6).setY(1.8 + Math.random() * 1.6); // up and a step or two away
+      const flat = new THREE.Quaternion().setFromAxisAngle(up, Math.random() * Math.PI * 2).multiply(lie);
+      this.scene.add(m);
+      this.shards.push({ m, v, spin: new THREE.Vector3(Math.random() * 20 - 10, Math.random() * 8 - 4, Math.random() * 20 - 10), half: d / 2, t: 0, rest: false, k: 0, from: new THREE.Quaternion(), flat });
+    }
+  }
+  private moveShards(dt: number) {
+    const isl = this.b?.island;
+    for (const p of this.shards) {
+      p.t += dt;
+      const pos = p.m.position, floor = (isl ? groundAt(isl, pos.x, pos.z) : 0) + p.half;
+      if (!p.rest) {
+        p.v.y -= 9 * dt;
+        pos.addScaledVector(p.v, dt);
+        p.m.rotation.x += p.spin.x * dt; p.m.rotation.y += p.spin.y * dt; p.m.rotation.z += p.spin.z * dt;
+        if (pos.y < floor) {
+          pos.y = floor;
+          if (Math.abs(p.v.y) < 1.4) { p.rest = true; p.from.copy(p.m.quaternion); }
+          else { p.v.set(p.v.x * 0.45, Math.abs(p.v.y) * 0.32, p.v.z * 0.45); p.spin.multiplyScalar(0.5); }
+        }
+      } else {
+        if (p.k < 1) { p.k = Math.min(1, p.k + dt * 7); p.m.quaternion.slerpQuaternions(p.from, p.flat, p.k); } // it falls over flat
+        pos.y = floor - Math.min(1, Math.max(0, p.t - BODY.sinkAt) / (BODY.goneAt - BODY.sinkAt)) * (p.half * 2 + 0.03); // down into the ground with the dead
+      }
+    }
+    const left = this.shards.filter((p) => p.t < BODY.goneAt);
+    if (left.length < this.shards.length) for (const p of this.shards) if (p.t >= BODY.goneAt) this.scene.remove(p.m);
+    this.shards = left;
   }
 
   private burst(at: THREE.Vector3, color: string, n: number, speed: number, dir: THREE.Vector3 | null, size: number, life: number, floor: number) {
@@ -3989,6 +4062,7 @@ export function portrait(kind: UnitKind, tier = 0, scale = 2.4, look = 0, px = 1
   return url;
 }
 const BIT = new THREE.BoxGeometry(1, 1, 1);
+const SHARD_MATS = new Map<string, THREE.MeshLambertMaterial>(), SHARD_MAX = 64;
 const DUST_GEO = new THREE.IcosahedronGeometry(0.12, 1);
 const FLAME_GEO = new THREE.ConeGeometry(0.22, 0.85, 6).translate(0, 0.3, 0);
 const BIT_MATS = new Map<string, THREE.Material>();
