@@ -2434,6 +2434,7 @@ function drawMap() {
       if (!army.heroes.length && r.row < 0) { pendingStartCol = i; pendingStartRow = ri; showBegin(); }
       else enter(i, dev ? ri : undefined);
     };
+    const restsHere = p.type === 'event' && !veiled && !p.cleared; // a meeting rests a few of the hurt (MEETING.heal)
     /** The place told in the small card beside its coin: shown on hover, kept while the coin is chosen. */
     const describe = (full = false) => {
       $('map-gold').hidden = false;
@@ -2445,6 +2446,7 @@ function drawMap() {
         if (p.mode) marks.push(MODES[p.mode].name);
         if (host) marks.push(`⚔ 적 ${hostCount(host).reduce((n, [, c]) => n + c, 0)}명`);
         if (p.type === 'village' && p.origin) marks.push(isHouse(p.origin) ? '🤝 귀한 손님' : `🤝 ${REP.names[rankOf(army, p.origin)]} ${repOf(army, p.origin)}/${REP.ranks[REP.ranks.length - 1]}`);
+        if (restsHere) marks.push(`✚ 부상자 ${MEETING.heal}명 회복`);
         if (shut) marks.push(p.coastAssault && p.cleared ? '✓ 점령' : '🔒');
         $('map-gold').replaceChildren(el('div', { className: 'map-place-copy' }, el('b', {}, name), ...(marks.length ? [el('small', { className: 'map-brief' }, marks.join(' · '))] : [])));
         placePop(g);
@@ -2459,7 +2461,7 @@ function drawMap() {
         model.onclick = (event: MouseEvent) => { event.stopPropagation(); foeCard(host, kind, count, model); };
         models.append(model);
       }
-      $('map-gold').replaceChildren(nameplate, models, ...(veiled ? [el('small', { className: 'mode-note' }, '무슨 일이 기다릴지는 들어가 봐야 안다')] : scouted(p)));
+      $('map-gold').replaceChildren(nameplate, models, ...(restsHere ? [el('small', { className: 'mode-note' }, `들르면 부상자 최대 ${MEETING.heal}명 회복`)] : []), ...(veiled ? [el('small', { className: 'mode-note' }, '무슨 일이 기다릴지는 들어가 봐야 안다')] : scouted(p)));
       if (!reachable && !(current && isCombatPlace(p) && !p.cleared)) $('map-gold').append(el('span', { className: 'map-locked-note' }, p.coastAssault && p.cleared ? '점령 완료' : p.locked ? '준비 중 · 비활성화' : '아직 갈 수 없는 곳'));
       placePop(g);
     };
