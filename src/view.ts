@@ -3730,9 +3730,8 @@ function convoyDecor(island: Island, map: Chapter4Convoy, units: Unit[], props: 
   for (let s = 12; s < L - 6; s += 5 + rand() * 5) { const d = (rand() < 0.5 ? -1 : 1) * (2.4 + rand() * 2); put(rand() < 0.5 ? 'rock' : 'boulder', { h: 0.4 + rand() * 0.4 }, map.at(s, d), 0.45, rand() * 6); }
   return group;
 }
-/** The convoy's creek, painted like the sea off the coast landing: a damp darker band of ground fading out into the grass,
- *  and over it the water in the sea's colours with its pale ripple strokes, the strokes drifting downstream; the water's
- *  edges fade too, so it lies in the ground rather than on it. */
+/** The convoy's creek in painted pictures: a band of wet mud and moss fading out into the grass, and over it the water with
+ *  its pale current strokes drifting downstream; the water's edges fade too, so it lies in the ground rather than on it. */
 function creekMesh(island: Island, line: { p: { x: number; z: number }; w: number }[]) {
   const group = new THREE.Group(), COLS = [-1, -0.66, -0.33, 0, 0.33, 0.66, 1];
   // the ground plateaus to sharp cliffs, and a cliff's line crosses the stream aslant: each row across the stream takes the
@@ -3766,33 +3765,12 @@ function creekMesh(island: Island, line: { p: { x: number; z: number }; w: numbe
     g.setIndex(idx); g.computeVertexNormals();
     const m = new THREE.Mesh(g, mat); m.receiveShadow = true; m.renderOrder = lift > 0.05 ? 3 : 2; return m; // the water over its bed
   };
-  const damp = new THREE.Color('#4e4a33');
-  group.add(ribbon(0.45, 0.03, (k) => [damp.r, damp.g, damp.b, 0.75 * (1 - Math.abs(k) ** 3)],
-    new THREE.MeshLambertMaterial({ vertexColors: true, transparent: true, depthWrite: false, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 })));
-  // the sea's picture: its colour, soft light and dark patches, thin pale ripple strokes (here laid across the current)
-  const cv = document.createElement('canvas'); cv.width = cv.height = 256;
-  const cx = cv.getContext('2d');
-  let tex: THREE.Texture | null = null;
-  if (cx) {
-    cx.fillStyle = '#6f9ea3'; cx.fillRect(0, 0, 256, 256);
-    let s = island.seed * 17 + 5; const rnd = () => ((s = (s * 16807) % 2147483647) / 2147483647);
-    for (let i = 0; i < 200; i++) {
-      const x = rnd() * 256, y = rnd() * 256, r = 6 + rnd() * 20, light = rnd() < 0.5;
-      for (const [ox, oy] of [[0, 0], [256, 0], [-256, 0], [0, 256], [0, -256]]) {
-        const gr = cx.createRadialGradient(x + ox, y + oy, 0, x + ox, y + oy, r);
-        gr.addColorStop(0, light ? 'rgba(170,205,200,.24)' : 'rgba(40,80,92,.22)'); gr.addColorStop(1, 'rgba(0,0,0,0)');
-        cx.fillStyle = gr; cx.fillRect(x + ox - r, y + oy - r, r * 2, r * 2);
-      }
-    }
-    cx.lineCap = 'round';
-    for (let i = 0; i < 110; i++) {
-      const x = rnd() * 256, y = rnd() * 256, w = 8 + rnd() * 18;
-      cx.strokeStyle = `rgba(225,240,235,${0.22 + rnd() * 0.3})`; cx.lineWidth = 0.9 + rnd() * 1.3;
-      for (const [ox, oy] of [[0, 0], [256, 0], [-256, 0], [0, 256], [0, -256]]) { cx.beginPath(); cx.moveTo(x + ox, y + oy); cx.quadraticCurveTo(x + ox + w / 2, y + oy - 3, x + ox + w, y + oy); cx.stroke(); }
-    }
-    const t = new THREE.CanvasTexture(cv); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.colorSpace = THREE.SRGBColorSpace; tex = t;
-  }
-  group.add(ribbon(0, 0.08, (k) => { const e = Math.abs(k); return [1 - e * 0.25, 1 - e * 0.2, 1 - e * 0.18, e > 0.9 ? 0.35 : 0.92]; },
+  const pic = (name: string) => { const t = new THREE.TextureLoader().load(`${import.meta.env.BASE_URL}assets/terrain/${name}.webp`); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; return t; };
+  group.add(ribbon(0.45, 0.03, (k) => [1, 1, 1, 0.9 * (1 - Math.abs(k) ** 3)],
+    new THREE.MeshLambertMaterial({ map: pic('creek-bank'), vertexColors: true, transparent: true, depthWrite: false, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 })));
+  // painted pictures (public/assets/terrain/creek-*.webp, tiling): the water's strokes run along the stream
+  const tex = pic('creek-water');
+  group.add(ribbon(0, 0.08, (k) => { const e = Math.abs(k); return [0.86 - e * 0.16, 0.88 - e * 0.13, 0.88 - e * 0.1, e > 0.9 ? 0.4 : 0.95]; },
     new THREE.MeshLambertMaterial({ map: tex, vertexColors: true, transparent: true, depthWrite: false, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4 })));
   return { group, tex };
 }
