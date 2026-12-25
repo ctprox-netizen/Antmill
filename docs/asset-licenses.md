@@ -49,3 +49,4 @@
 ## 장수 모델 (2026-12)
 - 장수 20명의 전투 모델은 `src/figure.ts`에서 코드로 그린다(기본 도형 조합). 외부 에셋 없음.
 - 2026-12 UI 아이콘 9종(crest-anchor/flag/star/chain, cmd-hold/pace/prison, i-squads, i-escort): Gemini 생성, 표시 제거. 약관 조건 확인 필요.
+- 2026-12-25 워터마크 점검: `story/{crown-1,crown-2,crown-3,crown-clash,lion-1,lion-2,lion-3,white-1,white-2,white-3,wolf-1,wolf-2,wolf-3}.webp`, `terrain/white-{dirt,grass,mud,forest}.webp`, `crests/{crown,alpine-pavise}.png`에 남아 있던 Gemini 반짝이 표시 제거(반투명 합성을 역산해 밑그림 복원, 문장은 투명 영역의 표시만 삭제).
