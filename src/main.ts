@@ -2698,6 +2698,8 @@ const legendPrice = (l: Legend) => hireCost(army, l.origin) + (isHouse(l.origin)
 /** The legend at this inn, if one stays here (settled once per village, from the run's seed and the place). */
 const innLegend = (v: Place) => { const at = placeAt(army, v); return legendAt(army, v, localStorage, rng(army.seed * 7919 + army.route.chapter * 131 + at.row * 17 + at.col * 3)()); };
 const legendRecord = (l: Legend) => `원정 ${l.wins.length}회 완수 (${l.wins.map((w) => `${w}단계`).join(' · ')}) · 전투 ${l.battles} · 처치 ${l.kills}`;
+/** 전설의 용사 on a 편성 card: a gold mark, so he is not lost among plain recruits of his kind. */
+const legendMark = (x: Soldier): Node[] => (x.legend ? [el('em', { className: 'legend-mark', title: '전설의 용사' }, '전설')] : []);
 function legendHireDialog(v: Place, l: Legend) {
   const cost = legendPrice(l), poor = army.gold < cost, full = !hasRoom(army);
   const overlay = el('div', { className: 'game-confirm-overlay' }), close = () => overlay.remove();
@@ -2705,7 +2707,7 @@ function legendHireDialog(v: Place, l: Legend) {
   const take = () => {
     if (!hireLegend(army, v, l, cost, legendSoldier)) { sfx.ui('error'); return; }
     historyAction(army, `전설의 용사 고용: ${label}`);
-    sfx.learned(); toast(`전설의 용사 ${label} 합류`); keep('here'); close(); showVillage(v);
+    const s = army.soldiers.at(-1); sfx.learned(); toast(`전설의 용사 ${label} 합류${s?.squad === 0 ? ' · 출전 자리가 없어 대기 병력에 있음' : ''}`); keep('here'); close(); showVillage(v);
   };
   overlay.append(el('section', { className: 'game-confirm-dialog hero-hire-dialog legend-dialog', role: 'dialog', ariaModal: 'true', ariaLabel: `${label} 고용` },
     el('div', { className: 'hero-hire-top' }, el('img', { src: portrait(l.was, UNITS[l.was].tier ?? 1, UNITS[l.was].mounted ? 2.4 : 3.3), alt: '' }),
@@ -4064,7 +4066,7 @@ function renderSetup() {
   const soldierCards = mine.map((x) => card(face(x.kind), `${UNITS[x.kind].tier ?? ''}티어${x.star ? '★' : ''}`, x.name ?? short(x.kind), pickedId === x.id,
     () => { picked = { kind: x.kind, soldier: x.id }; renderSetup(); }, () => { x.squad = 0; },
     ...(promotions(x).length ? [el('button', { className: 'slot-promote', type: 'button', onclick: (e: Event) => { e.stopPropagation(); openPromotion(x); } }, '승급')] : []),
-    ...(x.hurt ? [el('em', { className: 'wound' }, '부상')] : []), ...gearMark(x), ...docMark(x)));
+    ...(x.hurt ? [el('em', { className: 'wound' }, '부상')] : []), ...gearMark(x), ...docMark(x), ...legendMark(x)));
   for (const [i, x] of mine.entries()) { gearDrop(soldierCards[i], x); unitDrag(soldierCards[i], `s:${x.id}`); }
   const bench = inSquad(0);
   const room = Math.max(0, cap - going);
@@ -4096,7 +4098,7 @@ function renderSetup() {
     const c = benchCard(face(x.kind), `${UNITS[x.kind].tier ?? ''}티어${x.star ? '★' : ''}`, x.name ?? short(x.kind), pickedId === x.id,
       () => { picked = { kind: x.kind, soldier: x.id }; renderSetup(); }, () => { x.squad = squadTab; picked = { kind: x.kind, soldier: x.id }; }, room > 0,
       ...(promotions(x).length ? [el('button', { className: 'slot-promote', type: 'button', onclick: (e: Event) => { e.stopPropagation(); openPromotion(x); } }, '승급')] : []),
-      ...(x.hurt ? [el('em', { className: 'wound' }, '부상')] : []), ...gearMark(x), ...docMark(x));
+      ...(x.hurt ? [el('em', { className: 'wound' }, '부상')] : []), ...gearMark(x), ...docMark(x), ...legendMark(x));
     gearDrop(c, x); unitDrag(c, `s:${x.id}`);
     return c;
   });

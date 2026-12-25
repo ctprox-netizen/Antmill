@@ -2,6 +2,11 @@
 export interface PatchNote { v: string; d: string; items: string[] } // d: the day it shipped (KST, YYYY-MM-DD): the notes are tabbed by day
 
 export const PATCH_NOTES: PatchNote[] = [
+  { v: '0.229.5', d: '2026-12-25', items: [
+    '남부·서부·백십자·황금사자·푸른늑대 보스전을 각 보스에 어울리는 팩션 고유 지형으로 고정 (지형 배치는 매번 조금씩 다름).',
+    '부대 편성에서 전설의 용사에 금색 표시 추가.',
+    '전설의 용사가 대기 병력으로 들어가면 고용 알림에 함께 표시.',
+  ] },
   { v: '0.229.4', d: '2026-12-25', items: [
     '난이도 단계 설명을 그 단계의 제약 한 줄만 보이도록 정리.',
   ] },
