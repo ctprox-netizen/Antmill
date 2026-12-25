@@ -9491,3 +9491,5 @@ body.show-info-on #village .hire-board .hire-cell:not(.empty):not(.sold) .hire-t
 .relic-more-pop { position: fixed; z-index: 60; display: flex; flex-wrap: wrap; gap: 4px; max-width: 260px; padding: 6px; background: rgba(28,20,12,.95); border: 1px solid rgba(201,160,82,.6); border-radius: 8px; box-shadow: 0 6px 18px rgba(0,0,0,.5); }
 .relic-more-pop .mini { flex: 0 0 34px; width: 34px; height: 34px; }
 .relic-more-pop .mini svg { width: 28px; height: 28px; }
+/* 부상 표시: 왼쪽 위는 장비 'E'와 교리 깃발 자리라, 오른쪽 위(빼기·더하기 단추 아래)로 */
+#setup #squads .slot > em.wound { left: auto; right: 3px; top: 26px; }

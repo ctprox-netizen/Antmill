@@ -35,7 +35,7 @@ import { DEED_NOTE, judgeDeeds, loadDeeds, saveDeeds } from './deeds.ts';
 for (const d of loadDeeds(localStorage).open) openDoctrine(d); // 해금 기록: the later doctrines opened in earlier runs
 import { HIRE, nobleExtraAt, ASC, asc, ASCENSION, MAX_LEVEL, TRAIT, TRAITS, WOUNDS, type TraitId, type WoundId, type RelicFit } from './data.ts';
 import { hardenRoute, routePeoples, choices, commit, finished, go, unchoose, developerJump, drawRealm, hostStage, isCombatPlace, realmOf, routeStage, type Place, type HireSlot, type Route } from './route.ts';
-import { hireMercs, addFoeHero, rollTactics, attack, terrainAt, callPrisoners, forceWin, selfSteered, clearQueue, queueOrder, lineOrder, goalState, modeState, cartProgress, escortWaveAt, holdGround, matchPace, stop, hostFor, hasSwordSwap, type Host, order, readyStats, result, setFormation, startBattle, startSkirmish, step, type Battle, type Unit } from './battle.ts';
+import { hireMercs, addFoeHero, attack, terrainAt, callPrisoners, forceWin, selfSteered, clearQueue, queueOrder, lineOrder, goalState, modeState, cartProgress, escortWaveAt, holdGround, matchPace, stop, hostFor, hasSwordSwap, type Host, order, readyStats, result, setFormation, startBattle, startSkirmish, step, type Battle, type Unit } from './battle.ts';
 /** The title skirmish: how much more the dead host is worth than the band, for about even odds (found by simulation). */
 const SKIRMISH_EDGE = 1.2; // the tree's T3–T4 kinds carry more than their health and blows show (armour, volleys, charges), so a little less of them
 import { GEAR_TAG, Preview, View, kindColor, loadAssets, portrait, woundSpot, terrainPortrait, type PreviewMotion } from './view.ts';
@@ -46,7 +46,6 @@ import { playStory } from './story.ts';
 import { sail, type Isle } from './voyage.ts';
 import { mouseReleaseAction, primaryPress, unitDoubleClick, type UnitClick } from './battleInput.ts';
 import { wholeMapViewBox, visibleRoutePaths } from './mapLayout.ts';
-import { tacticCards } from './tacticCards.ts';
 import { beginHistory, syncHistory, recordAttempt, archiveHistory, historyAction, noteDismissal, readHistory, type Member } from './runHistory.ts';
 import { showRunHistory } from './runHistoryView.ts';
 import { runSummaryCard } from './runSummary.ts';
@@ -157,7 +156,6 @@ addEventListener('resize', () => view.resize());
 view.resize();
 if (import.meta.env.DEV) Object.assign(window, { game: { get battle() { return battle; }, get army() { return army; }, view, step, order, stop: (p: Place) => showStop(p), map: () => showMap(), village: (p: Place) => showVillage(p), spoils: () => showSpoils(), enter: (c: number, row?: number) => enter(c, row), perkPick: (all = false) => choosePerk(all), deedUnlock: (ids: DoctrineId[]) => showDeedUnlocks(ids), firstName: (s: Soldier) => showFirstName(s), guideCard: (g: GuideStep) => showGuide(g), runSummary: (h: import('./runHistory.ts').RunHistory) => showRunSummary(h), setup: (beforeBattle = true) => showSetup(beforeBattle), promote: (s: Soldier) => openPromotion(s), shop: (p: Place) => openEquipmentShop(p), finish: (w: boolean) => finish(w), guide: (inVillage = false) => guideCheck(inVillage), nextChapter: () => enterNextChapter(), sfx, toast: (t: string) => toast(t), fakeLock: (on: boolean) => { fakeLock = on; document.dispatchEvent(new Event('pointerlockchange')); } } });
 
-let briefingBattle: Battle | null = null;
 let briefingTimer = 0;
 const SCREENS = ['title', 'settings', 'notes', 'share', 'test', 'codex', 'run-history', 'begin', 'map', 'village', 'setup', 'tree', 'hud', 'end'] as const;
 /** 전투 진입: soft sepia ink spreads over the chart, the field is set up underneath, then the ink thins away. No flash, no pure black. */
@@ -195,8 +193,7 @@ function show(id: (typeof SCREENS)[number]) {
   const overChart = (id === 'village' || id === 'begin') && !!army?.route;
   const chartUp = overChart && !$('map').hidden && $('map').classList.contains('backdrop'); // already behind this stop: leave it be, so its glow does not restart on every hire
   for (const s of SCREENS) if (!(chartUp && s === 'map')) $(s).hidden = s !== id;
-  if (id === 'hud') tellTactics();
-  else { clearTimeout(briefingTimer); $('enemy-tactics').hidden = true; }
+  clearTimeout(briefingTimer); $('enemy-tactics').hidden = true; // 적 전술은 표시하지 않음 (전술 자체는 그대로)
   $('map').classList.toggle('backdrop', overChart);
   if (overChart && !chartUp) { $('map').hidden = false; closePop(); drawMap(); }
   $('relic-tip').hidden = true;
@@ -3998,7 +3995,6 @@ function renderSetup() {
     ? promised ? `<span class="plaque">⚔ 이야기 전투</span><small class="note">이기면 약속된 보상: <b>${promised}</b> · 일반 전투 보상(금·전리품)은 없습니다</small>`
     : here()?.street ? `<span class="plaque">4장 · 왕도 시가전</span><small class="note">집들이 가른 세 갈래 길로 왕궁 광장까지. 연합군은 세 라인 모두로 진격하지만 바리케이드는 우리 병사만 부술 수 있다. 병종에 맞는 라인을 골라 2겹을 돌파하면 광장 진입. 라인을 더 뚫을수록 광장 수비가 빠져나온다. 감옥(우 라인) 문 앞을 3초간 지키면 포로 합류. 근위대장을 쓰러뜨리고 군기를 3초간 점령<br>${STREET.lanes.map((l) => `${l.name} ${l.title}(${l.bane} 유리)`).join(' / ')}</small>` : here()?.convoy ? '<span class="plaque">4장 · 공성 자재 호위</span><small class="note">충차 부품과 사다리 수레를 숲길 끝까지 호송. 수레는 아군이 곁에 있어야 움직이고, 양쪽 숲에서 매복이 나온다. 살아남은 수레만큼 공성전 충차 강화</small>' : here()?.coastAssault ? '<span class="plaque">4장 · 해안 관문 돌파</span><small class="note">두 방어선을 돌파하고 고지 거점을 3초간 점령</small>' : here()?.clash ? '<span class="plaque">4장 · 공성전</span><small class="note">검은왕관이 지키는 성벽을 연합군과 함께 공략. 사다리로 망루 2곳을 점령하고 충차를 호위해 성문을 부순 뒤, 기사단장을 쓰러뜨리고 군기를 3초간 점령</small>' : `<span class="plaque">${army.island}번째 섬 · ${fieldName(here()!.field!)}</span>${warn ? `<span class="isle-tag">${warn}</span>` : ''}<small class="note">${mode && !goal && !boss && !elite ? MODES[mode].note : FIELDS[here()!.field!].note}</small>`
     : `<span class="plaque">부대</span><small class="note">평판 ${routePeoples(army.route).map((o) => `${people(o)} ${REP.names[rankOf(army, o)]}`).join(' · ')}</small>`;
-  if (beforeBattle && !special()) $('setup-title').append(setupTactics());
   $('gold').innerHTML = purse();
   $('start').hidden = !beforeBattle;
   const cap = beforeBattle ? musterFor(here()?.field ?? 'coast', army.route.chapter, army.route.row) : capsOf(army).muster, going = mustered(army).length;
@@ -5864,39 +5860,6 @@ let last = performance.now();
 let hudTick = 0;
 /** A fight of its own kind (해안 상륙·대회전·호송·시가전): briefed in battle, not at the muster. */
 const special = () => !!(here()?.coastAssault || here()?.clash || here()?.convoy || here()?.street);
-/** 적 전술 at the muster, while there is still time to answer it: the same roll the battle will make. */
-function setupTactics() {
-  const p = here(), boss = p?.type === 'boss', elite = !!(p?.elite ?? p?.type === 'elite'), goal = p?.goal;
-  const mode = !boss && !elite ? p?.mode : undefined;
-  const odd = hostHere()?.lopsided;
-  const cards = tacticCards({ realm: realmOf(army.route), boss, elite, goal, mode, tactics: boss ? [] : rollTactics(routeStage(army.route), islandSeed(), goal ? undefined : p?.mode, asc(army.level, 6)), lopsidedName: odd ? UNITS[odd].name : undefined });
-  return el('div', { className: 'setup-tactics' }, el('b', {}, '적 전술'), el('div', { className: 'st-list' }, ...cards.map((c) => el('span', { className: 'setup-tactic', title: c.detail }, el('i', { ariaHidden: 'true' }, c.icon), el('strong', {}, c.title), el('small', {}, c.detail)))));
-}
-/** Present every encounter's briefing once, including the default approach. */
-function tellTactics() {
-  if (briefingBattle === battle) return;
-  if (!testing && !tutorial && army?.route && !special()) { briefingBattle = battle; return; } // already told at the muster
-  if (testing) { briefingBattle = battle; $('enemy-tactics').hidden = true; return; } // 모의 전투: no 적 전술 briefing
-  clearTimeout(briefingTimer);
-  const encounter = battle, panel = $('enemy-tactics');
-  panel.hidden = true;
-  // Wait for the first heavy rendering frames and for the tutorial/test flags to be set.
-  briefingTimer = window.setTimeout(() => {
-    if (battle !== encounter || $('hud').hidden || !fighting) return;
-    briefingBattle = encounter;
-    const odd = !testing && !tutorial && army?.route ? hostHere()?.lopsided : undefined;
-    const cards = tacticCards({ ...encounter, lopsidedName: odd ? UNITS[odd].name : undefined });
-    const deck = $('enemy-tactics-cards');
-    deck.replaceChildren(...cards.map((c) => el('article', { className: 'tactic-card' },
-      el('div', { className: 'tactic-card-title' }, el('span', { className: 'tactic-icon', ariaHidden: 'true' }, c.icon), el('b', {}, c.title)),
-      el('p', {}, c.detail))));
-    deck.dataset.count = String(cards.length);
-    panel.classList.remove('briefing-play');
-    panel.hidden = false; void panel.offsetWidth;
-    panel.classList.add('briefing-play');
-    panel.onanimationend = () => { if (briefingBattle === encounter) panel.hidden = true; };
-  }, 180);
-}
 let chargeTold = false, throwTold = false; // the general's first charge of a battle gets a word of advice
 const bossTold = new Set<string>(); // 보스 고유 패턴: each move's word of advice, once a battle
 document.addEventListener('visibilitychange', () => { if (document.hidden && tracking() && ['map','village','setup','hud'].includes(runScreen)) keep(); });
