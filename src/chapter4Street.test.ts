@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import {test} from 'node:test';
 import {newArmy,type Army} from './army.ts';
 import {COMMON_HEROES} from './heroes.ts';
-import {makeChapter4Street,startStreetBattle,stepStreetBattle,laneBar,laneProgress,freedSoldiers} from './chapter4Street.ts';
+import {makeChapter4Street,startStreetBattle,stepStreetBattle,frontDistrict,freedSoldiers} from './chapter4Street.ts';
 import {order} from './battle.ts';
 import {walk} from './island.ts';
 import {STREET} from './data.ts';
@@ -13,35 +13,44 @@ function army():Army{
   return a;
 }
 const open=(m:ReturnType<typeof makeChapter4Street>,i:number,wall:boolean)=>{ for(const t of m.barTiles[i]) t.wall=wall; };
-test('the town: three lanes, two barricades each; any one lane opened leads to the square; the prison between the first barricades and the second',()=>{
+test('the town: four districts, closed off from each other but for a street and an alley, each barricaded; the prison in the nobles\' street',()=>{
   for(const seed of [617,618]){
     const m=makeChapter4Street(seed);
-    assert.equal(m.barTiles.length,STREET.lanes.length*2); assert.ok(m.barTiles.every(l=>l.length>=1&&l.every(t=>t.wall)));
-    assert.ok(m.roofs.every(r=>r.length>=2)); assert.ok(m.ladders.length>=2);
-    assert.equal(walk(m.island,m.camp,t=>t===m.square),null);
-    assert.equal(walk(m.island,m.camp,t=>t===m.prisonDoor),null);
-    assert.ok(walk(m.island,m.camp,t=>t===m.ladders[0]));
-    open(m,0,false); // the left lane's first: the prison by the alley between, not the square
-    assert.ok(walk(m.island,m.camp,t=>t===m.prisonDoor)); assert.equal(walk(m.island,m.camp,t=>t===m.square),null);
-    open(m,0,true);
-    for(let lane=0;lane<STREET.lanes.length;lane++){
-      open(m,lane*2,false); open(m,lane*2+1,false);
-      assert.ok(walk(m.island,m.camp,t=>t===m.square),`lane ${lane}`);
-      open(m,lane*2,true); open(m,lane*2+1,true);
+    assert.equal(m.flags.length,STREET.districts.length); assert.equal(m.barTiles.length,STREET.gates.length*2);
+    assert.ok(m.barTiles.every(l=>l.length>=1&&l.every(t=>t.wall)));
+    assert.ok(walk(m.island,m.camp,t=>t===m.flags[0]));
+    for(let k=0;k<STREET.gates.length;k++){
+      assert.equal(walk(m.island,m.camp,t=>t===m.flags[k+1]),null,`district ${k+1} shut`);
+      for(const lane of [0,1]){ open(m,k*2+lane,false); assert.ok(walk(m.island,m.camp,t=>t===m.flags[k+1]),`line ${k} lane ${lane}`); open(m,k*2+lane,true); }
+      open(m,k*2,false); // leave the street open to go on
     }
+    for(let k=0;k<STREET.gates.length;k++) open(m,k*2,true);
+    open(m,0,false); open(m,2,false);
+    assert.ok(walk(m.island,m.camp,t=>t===m.prisonDoor)); assert.equal(walk(m.island,m.camp,t=>t===m.square),null);
   }
 });
-test('the army hacks down one lane (the coalition cannot), opens the prison, takes the square',()=>{
-  const c=startStreetBattle(army(),618),b=c.battle,lane=2;
-  while(b.phase!=='over'&&b.t<600){
-    if(Math.round(b.t*20)%80===0){ const k=laneBar(b,lane); const target=k>=0?b.street!.bars[k]:!b.street!.prison.freed?b.street!.prison:b.flag!;
-      order(b,b.units.filter(u=>u.side==='ally'&&!u.fallen&&!u.prisoner&&!u.legion).map(u=>u.id),{x:target.x,z:target.z},false,true); }
+test('the army takes the town district by district, frees the prison on the way and wins at the palace square',()=>{
+  const c=startStreetBattle(army(),618),b=c.battle,st=b.street!;
+  while(b.phase!=='over'&&b.t<900){
+    if(Math.round(b.t*20)%60===0){
+      const f=frontDistrict(b),bar=st.bars.find(x=>x.k===f&&!x.broken&&x.lane===0),through=st.bars.some(x=>x.k===f&&x.broken);
+      const target=f>=2&&!st.prison.freed?st.prison:through||!bar?st.districts[f+1]:bar;
+      order(b,b.units.filter(u=>u.side==='ally'&&!u.fallen&&!u.prisoner&&!u.legion).map(u=>u.id),{x:target.x,z:target.z},false,true);
+    }
     stepStreetBattle(c,.05);
   }
-  assert.equal(b.won,true);
-  const done=laneProgress(b); assert.equal(done[lane],2); assert.equal(done[0],0); // only the lane the army went up
-  assert.ok(b.units.some(u=>u.legion)); // the coalition came up
-  assert.equal(b.street!.prison.freed,true); assert.equal(c.freed.length,STREET.prisoners);
-  let id=1000; const joined=freedSoldiers(c,()=>id++);
-  assert.ok(joined.every(s=>s.squad===1));
+  assert.equal(b.won,true,`front ${frontDistrict(b)} t ${b.t.toFixed(0)}`);
+  assert.ok(c.taken>=STREET.districts.length-1);
+  assert.ok(b.units.some(u=>u.legion)); // the coalition came in
+  assert.equal(st.prison.freed,true); assert.equal(c.freed.length,STREET.prisoners);
+  let id=1000; assert.ok(freedSoldiers(c,()=>id++).every(s=>s.squad===1));
+});
+test('the Crown takes the district last taken back when it stands at the banner with no one to stop it',()=>{
+  const c=startStreetBattle(army(),617),b=c.battle,st=b.street!;
+  st.districts[1].ours=true; // as if taken
+  const back=st.districts[0];
+  for(const u of b.units) if(u.side==='ally'&&!u.fallen){ u.x=back.x; u.z=back.z; u.post=null; } // the army away
+  const foe=b.units.find(u=>u.side==='enemy'&&!u.fallen&&!u.captain)!;
+  for(let i=0;i<STREET.retake*20+60&&st.districts[1].ours;i++){ foe.guard=false; foe.home=undefined; foe.x=st.districts[1].x; foe.z=st.districts[1].z; foe.post=null; foe.roam=undefined; stepStreetBattle(c,.05); }
+  assert.equal(st.districts[1].ours,false); assert.equal(c.lost,1);
 });

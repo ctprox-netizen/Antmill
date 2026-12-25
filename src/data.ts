@@ -1779,35 +1779,39 @@ export const CONVOY = {
   prune: 25,
 };
 /** 4장 4번 노드 · 시가전: the streets inside the gate, up to the palace square. */
-/** 4장 4번 노드 · 시가전: three lanes through the town to the palace square, each held its own way. */
-export interface StreetLane { name: string; title: string; d: number; barHp: [number, number]; defenders: [UnitKind[], UnitKind[]]; roofs: [number, number]; push: UnitKind[]; bane: string }
+/** 구역 점령전: the town taken district by district, each banner held against the Crown coming back for it. */
+export interface StreetGate { hp: number; defenders: UnitKind[] }
+export interface StreetDistrict { name: string; s: number; guard: UnitKind[] }
 export const STREET = {
   deployed: 20,
-  bars: [0.34, 0.6], // where each lane's two barricades stand (share of the way)
-  lanes: [
-    { name: '좌', title: '사격 라인', d: -10.5, barHp: [90, 120], bane: '기병·방패',
-      defenders: [['crownCrossbow', 'crownCrossbow', 'crownShield', 'crownCrossbow'], ['crownCrossbow', 'crownShield', 'crownCrossbow', 'crownCrossbow', 'crownShield']],
-      roofs: [3, 3], push: ['crownShield', 'crownCrossbow', 'crownMace'] },
-    { name: '중', title: '정면 라인', d: 0, barHp: [160, 200], bane: '도끼·철퇴',
-      defenders: [['crownHeavy', 'crownHeavy', 'crownPike', 'crownShield', 'crownHeavy'], ['crownGuard', 'crownHeavy', 'crownGuard', 'crownPike', 'crownHeavy', 'crownHeavy']],
-      roofs: [0, 0], push: ['crownHeavy', 'crownShield', 'crownPike'] },
-    { name: '우', title: '기병 라인', d: 10.5, barHp: [110, 140], bane: '창',
-      defenders: [['crownKnight', 'crownPike', 'crownKnight', 'crownShield'], ['crownKnight', 'crownKnight', 'crownPike', 'crownKnight', 'crownMace']],
-      roofs: [0, 0], push: ['crownKnight', 'crownMace', 'crownKnight'] },
-  ] as StreetLane[],
+  // 구역 점령전: four districts up the town, the gate end first (already the army's), the palace square last
+  districts: [
+    { name: '성문 안 광장', s: 0.07, guard: [] },
+    { name: '시장 거리', s: 0.33, guard: ['crownShield', 'crownCrossbow', 'crownPike', 'crownCrossbow', 'crownMace'] },
+    { name: '귀족 거리', s: 0.6, guard: ['crownHeavy', 'crownCrossbow', 'crownGuard', 'crownCrossbow', 'crownHeavy', 'crownPike'] },
+    { name: '왕궁 광장', s: 0.89, guard: ['crownGuard', 'crownGuard', 'crownGuard', 'crownHeavy', 'crownHeavy', 'crownPike', 'crownGuard', 'crownHeavy'] },
+  ] as StreetDistrict[],
+  // between each district and the next: the broad street (stout barricade, many behind it) and a side alley (weaker, fewer)
+  gates: [
+    { main: { hp: 150, defenders: ['crownHeavy', 'crownShield', 'crownCrossbow', 'crownPike', 'crownCrossbow'] }, alley: { hp: 80, defenders: ['crownMace', 'crownCrossbow'] } },
+    { main: { hp: 180, defenders: ['crownHeavy', 'crownGuard', 'crownCrossbow', 'crownKnight', 'crownCrossbow', 'crownHeavy'] }, alley: { hp: 95, defenders: ['crownKnight', 'crownCrossbow', 'crownMace'] } },
+    { main: { hp: 210, defenders: ['crownGuard', 'crownHeavy', 'crownCrossbow', 'crownKnight', 'crownCrossbow', 'crownGuard'] }, alley: { hp: 110, defenders: ['crownKnight', 'crownMace', 'crownCrossbow'] } },
+  ] as { main: StreetGate; alley: StreetGate }[],
+  flagR: 3.2, // the ring round a district's banner
+  capture: 12, captureMany: 6, captureFast: 1.5, // seconds with the army alone in the ring; that many in it, this much faster
+  finalCapture: 5, // the palace square's banner, once its captain is down
+  // the Crown's counterattacks: out of the houses of the district last taken, for its banner
+  counterFirst: 30, counterEvery: 55, counterWarn: 8, retake: 15,
+  counters: [[], ['crownShield', 'crownMace', 'crownPike', 'crownCrossbow'], ['crownHeavy', 'crownKnight', 'crownShield', 'crownCrossbow', 'crownMace']] as UnitKind[][],
   hack: 1, hackRanged: 0.25, // a soldier at a barricade takes this much off it a second (a shooter less); the coalition cannot
   hackReach: 3.2, // how close to a barricade spot a soldier must be to hack at it
-  roofKind: 'crownCrossbow' as UnitKind,
-  pushEvery: 23, pushCap: 7, // the Crown pushes down each lane now and then, this many of its pushers at most in a lane
-  allyEvery: 2.4, allyCap: 18, legionPower: 0.8, // the coalition up every lane, one at a time
+  allyEvery: 2.4, allyCap: 18, legionPower: 0.8, garrison: 3, // the coalition comes in at the gate; this many of it stay to hold each district taken
   sight: 7,
-  drawOut: 2, // square guards drawn out into a lane once it is broken through (past the first)
   jailers: ['crownShield', 'crownMace', 'crownPike', 'crownCrossbow'] as UnitKind[],
-  square: ['crownGuard', 'crownGuard', 'crownGuard', 'crownHeavy', 'crownHeavy', 'crownPike', 'crownGuard', 'crownHeavy'] as UnitKind[], // before the palace
   captain: 'crownKnight' as UnitKind, captainPower: 2.2,
   freeTime: 3, // seconds at the prison door, its jailers down, to open it
   prisoners: 6, // who walks out: fighters of the coalition's people (they join the 포로 부대 after)
-  banner: 3, foePower: 1.25, mistWalk: 6, prune: 25,
+  foePower: 1.25, mistWalk: 6, prune: 25,
 };
 export const CLASH = {
   deployed: 20, // ordinary soldiers taken in, as at the coast; heroes besides

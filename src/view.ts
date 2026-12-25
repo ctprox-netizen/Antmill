@@ -1812,10 +1812,12 @@ diffuseColor *= texture2D(map, wuv);
     // 오두막: the homes to keep, always marked with a name and their health while they stand
     b.huts?.forEach((h, i) => { if (h.hp > 0) tag(`hut${i}`, 'hut', h.x, groundAt(b.island, h.x, h.z) + 1.5, h.z, h.hp, h.max, '민가'); });
     if (b.street) { // 시가전: the barricade in the way, and the prison door till it is opened
-      for (let lane = 0; lane < STREET.lanes.length; lane++) { // each lane's barricade in the way
-        const k = b.street.bars.findIndex((x) => x.lane === lane && !x.broken);
-        if (k >= 0) { const x = b.street.bars[k], l = STREET.lanes[lane]; tag(`bar${k}`, 'hero shrine', x.x, groundAt(b.island, x.x, x.z) + 2.4, x.z, x.hp, x.max, `${l.name} ${l.title}`); }
-      }
+      const ds = b.street.districts; let front = 0; while (front + 1 < ds.length && ds[front + 1].ours) front++;
+      b.street.bars.forEach((x, k) => { if (x.k === front && !x.broken) tag(`bar${k}`, 'hero shrine', x.x, groundAt(b.island, x.x, x.z) + 2.4, x.z, x.hp, x.max, x.lane ? '골목 바리케이드' : '큰길 바리케이드'); });
+      const next = ds[front + 1], here = ds[front];
+      if (next) tag(`district${front + 1}`, 'hut', next.x, groundAt(b.island, next.x, next.z) + 2.8, next.z, next.held, front + 1 === ds.length - 1 ? STREET.finalCapture : STREET.capture, `${STREET.districts[front + 1].name} 점령`);
+      if (front > 0 && here.retake > 0) tag(`district${front}`, 'hut', here.x, groundAt(b.island, here.x, here.z) + 2.8, here.z, STREET.retake - here.retake, STREET.retake, `${STREET.districts[front].name} 탈환 위기`);
+      const ct = b.street.counter; if (ct) tag('counter', 'hut', ct.x, groundAt(b.island, ct.x, ct.z) + 1.8, ct.z, Math.max(0, ct.at - b.t), STREET.counterWarn, '반격 예고');
       const pr = b.street.prison; if (!pr.freed) tag('prison', 'hut', pr.x, groundAt(b.island, pr.x, pr.z) + 2.6, pr.z, pr.held, STREET.freeTime, '감옥');
     }
     if (b.clash && !b.clash.breached && this.siege?.gate) { const g = this.siege.gate; tag('siegeGate', 'hero shrine', g.x, g.y + 3.1, g.z, b.clash.gateHp ?? 0, b.clash.gateMax ?? 1, '성문'); } // 공성: the gate's strength
@@ -4112,7 +4114,7 @@ const GROUND = { grass: 7, forest: 7, pass: 9, dirt: 6, sand: 6, mud: 7, cobble:
   'lion-grass': 7, 'lion-dirt': 7, 'lion-sand': 6, 'lion-mud': 7, 'lion-cobble': 3.6, 'lion-cliff': 4, 'lion-forest': 6,
   'wolf-grass': 7, 'wolf-dirt': 6, 'wolf-sand': 6, 'wolf-mud': 7, 'wolf-cobble': 3.6, 'wolf-cliff': 4, 'wolf-forest': 6,
   shore: 6, 'south-shore': 6, 'wolf-shore': 6, 'lion-shore': 6, 'white-shore': 4, reeds: 4.5, 'south-cliff': 4, 'west-cliff': 4,
-  'west-dirt': 6, 'west-sand': 5, 'west-forest': 6, canyon: 6, plateau: 7 } as const;
+  'west-dirt': 6, 'west-sand': 5, 'west-forest': 6, canyon: 6, plateau: 7, 'city-plaza': 4.5, 'city-rubble': 7 } as const;
 /** 0.195: the ground along a lake or river bank, by realm */
 const SHORE_PIC: Partial<Record<Realm, GroundPic>> = { south: 'south-shore', wolf: 'wolf-shore', lion: 'lion-shore', white: 'white-shore' };
 /** 0.174: the 2장 south and west lay their own ground: base colours (the pictures' own average) and pictures; a missing one falls back to the first chapter's. */
@@ -4167,6 +4169,7 @@ function terrain(island: Island, realm: Realm = 'dead', preview = false) {
   if (realm === 'white' && island.field === 'forest') { grass.set('#566345'); grass2.set('#697950'); darkGrass.set('#394632'); }
   if (realm === 'wolf' && island.field === 'forest') { grass.set('#5e5a30'); grass2.set('#6e6838'); darkGrass.set('#40401f'); } // 자작나무 숲: fallen birch leaves over moss
   if (realm === 'lion' && island.field === 'forest') { grass.set('#5e5a34'); grass2.set('#6e6236'); darkGrass.set('#3e3c24'); } // 왕실 사냥림: oak leaves over moss
+  if (island.street) { grass.set('#504639'); grass2.set('#5a5042'); darkGrass.set('#3f372d'); dirt.set('#5a4c3c'); cobble.set('#7d7b71'); } // 4장 왕도: war-torn earth and rubble off the streets, old flagstones on them
   // 4장 상륙지: how far a point lies out from the island (in tiles, smoothed), for the shallows' colour; and whether a beach is close by
   const shallow = new THREE.Color('#b8d6b3'), deep = new THREE.Color('#3f7782'), pebble = new THREE.Color('#8c8578');
   const seaRing = new Map<string, number>();
@@ -4231,6 +4234,7 @@ function terrain(island: Island, realm: Realm = 'dead', preview = false) {
   if (realm === 'lion' && island.field === 'forest') pics[0] = 'lion-forest';
   if (realm === 'wolf' && island.field === 'forest') pics[0] = 'wolf-forest';
   if (realm === 'west' && island.field === 'forest') pics[0] = 'west-forest';
+  if (island.street) { pics[0] = 'city-rubble'; pics[4] = 'city-plaza'; }
   const lay = island.inlandLayout;
   if (!cold && island.continental) {
     if (island.water?.size) pics[2] = SHORE_PIC[realm] ?? 'shore'; // lake and river banks
