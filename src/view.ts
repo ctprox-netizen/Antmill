@@ -6,6 +6,7 @@ import { type WoundId, BATTLE, CLASH, STREET, DIRECT_FIRE, CROSSBOW_SHOTS, GENER
 import { Figure, setUnitModel } from './figure.ts';
 import { coastFor } from './chapter4Enemies.ts';
 import { convoyFor, type Chapter4Convoy } from './chapter4Convoy.ts';
+import { streetFor, type Chapter4Street } from './chapter4Street.ts';
 import { type Chapter4Coast } from './chapter4Coast.ts';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { Flora, swaying } from './flora.ts';
@@ -26,7 +27,7 @@ type ModelName = (typeof MODELS)[number];
 export type Assets = Record<ModelName, GLTF>;
 /** Models wanted only later in a run (4장's props, public/models/ch4.glb): fetched in the background once the game is open,
  *  so they cost the first load nothing. A battle drawn before one has come simply goes without it. */
-export const lateModels: { ch4?: GLTF } = {};
+export const lateModels: { ch4?: GLTF; city?: GLTF } = {};
 
 export async function loadAssets(onProgress: (done: number, total: number) => void): Promise<Assets> {
   const loader = new GLTFLoader();
@@ -40,6 +41,7 @@ export async function loadAssets(onProgress: (done: number, total: number) => vo
     return [m, g] as const;
   }));
   void loader.loadAsync(`${import.meta.env.BASE_URL}models/ch4.glb`).then((g) => { lateModels.ch4 = g; }, () => { /* the battles draw without them */ });
+  void loader.loadAsync(`${import.meta.env.BASE_URL}models/city.glb`).then((g) => { lateModels.city = g; }, () => { /* the old town's own houses then */ });
   void Promise.all(UNIT_MODELS.map(async (k) => {
     try {
       const g = await loader.loadAsync(`${import.meta.env.BASE_URL}models/units/${k}.glb`);
@@ -157,6 +159,7 @@ export class View {
   // health bars drawn as page elements over the canvas: crisp text at any zoom (allies; enemies get a thin line)
   private huts: THREE.Group[] = []; // 오두막, by b.huts index
   private barricades: THREE.Group[] = []; // 시가전: each barricade's timber, hidden once it falls
+  private districtFlags: { ours: THREE.Object3D; theirs: THREE.Object3D }[] = []; // 시가전: each district's banner, blue once the army holds it, red while the Crown does
   private cart: THREE.Group | null = null; // 호송: the supply cart, rolled along with b.shrine
   private cartRing: THREE.Mesh | null = null; // ...and the ground it must be stood within to roll
   private fires: { flames: THREE.Mesh[]; light: THREE.PointLight; x: number; y: number; z: number }[] = []; // 모닥불 진지
@@ -787,11 +790,20 @@ export class View {
       if (b.clash) { const w = siegeWorks(b.island, b.clash.dir ?? { x: 1, z: 0 }); this.world.add(w.group); this.siege = { doors: w.doors, rubble: w.rubble, gate: w.gate }; this.rams.clear(); } // 공성: the curtain wall, its towers, gate and ladders
       if (b.island.street && b.island.gate && b.island.axis) { // 시가전: the town's houses (and the prison), the barricades across it, the palace gate at the end
         const ax = b.island.axis;
-        this.world.add(castleGate(b.island, b.island.gate, Math.atan2(-ax.x, -ax.z)));
-        const w = siegeWorks(b.island, ax, true); this.world.add(w.group); this.siege = { doors: [], rubble: w.rubble, gate: null };
-        this.barricades = barricadeWorks(b.island); for (const g of this.barricades) if (g) this.world.add(g);
-        this.world.add(bakeStatic(townHouses(b.island)));
-      } else this.barricades = [];
+        const city = lateModels.city, sv = streetFor(b);
+        if (city && sv) { // the old capital in its own models: its houses, the stores and wreckage of each district, the palace at the end
+          const town = cityWorks(b.island, sv.map, b.units, city, lateModels.ch4);
+          this.world.add(bakeStatic(town.still));
+          this.barricades = town.bars; for (const g of this.barricades) if (g) this.world.add(g);
+          this.districtFlags = town.flags; for (const f of town.flags) { this.world.add(f.ours); this.world.add(f.theirs); }
+          this.siege = { doors: [], rubble: new THREE.Group(), gate: null };
+        } else {
+          this.world.add(castleGate(b.island, b.island.gate, Math.atan2(-ax.x, -ax.z)));
+          const w = siegeWorks(b.island, ax, true); this.world.add(w.group); this.siege = { doors: [], rubble: w.rubble, gate: null };
+          this.barricades = barricadeWorks(b.island); for (const g of this.barricades) if (g) this.world.add(g);
+          this.world.add(bakeStatic(townHouses(b.island)));
+        }
+      } else { this.barricades = []; this.districtFlags = []; }
       this.campBanners = (b.clash?.outposts ?? []).map((o) => { const g = banner(b.island, o, b.realm); g.scale.setScalar(TILE * 1.3); g.visible = !o.taken; this.world.add(g); return g; }); // and the Crown's small camps short of it
       if (!b.island.coastAssault) return; // no ships, sea or water reflection on inland battlefields
     }
@@ -1812,6 +1824,7 @@ diffuseColor *= texture2D(map, wuv);
     // 오두막: the homes to keep, always marked with a name and their health while they stand
     b.huts?.forEach((h, i) => { if (h.hp > 0) tag(`hut${i}`, 'hut', h.x, groundAt(b.island, h.x, h.z) + 1.5, h.z, h.hp, h.max, '민가'); });
     if (b.street) { // 시가전: the barricade in the way, and the prison door till it is opened
+      b.street.districts.forEach((d, i) => { const f = this.districtFlags[i]; if (f) { f.ours.visible = d.ours; f.theirs.visible = !d.ours; } });
       const ds = b.street.districts; let front = 0; while (front + 1 < ds.length && ds[front + 1].ours) front++;
       b.street.bars.forEach((x, k) => { if (x.k === front && !x.broken) tag(`bar${k}`, 'hero shrine', x.x, groundAt(b.island, x.x, x.z) + 2.4, x.z, x.hp, x.max, x.lane ? '골목 바리케이드' : '큰길 바리케이드'); });
       const next = ds[front + 1], here = ds[front];
@@ -3939,6 +3952,94 @@ function townHouses(island: Island) {
     group.add(g);
   }
   return group;
+}
+
+/** 4장 왕도 (public/models/city.glb): the old capital built of its own models.
+ *  Houses: each house's spots filled with one or more of the six town houses side by side, fronts to the street they stand on
+ *  (the lines between the districts face the gate end, the rest the town's middle). Each district dressed for what it is: the
+ *  square inside the gate fought over already (rubble, burnt timber, a tipped cart), the market street (stalls standing and
+ *  fallen, sacks, carts, a well), the nobles' street (a fountain, lanterns, a scaffold, the prison), the palace square (the
+ *  fallen king's statue, lanterns, the palace across its end). Barricades of tipped carts, crate heaps and rubble. Each district's
+ *  banner in red and in blue, one shown at a time. Nothing stands on a road spot, a district's banner ring or where a man starts. */
+function cityWorks(island: Island, map: Chapter4Street, units: Unit[], city: GLTF, props?: GLTF) {
+  const still = new THREE.Group(), rand = rng(island.seed * 13 + 5);
+  const U = island.axis ?? { x: 1, z: 0 }, N = { x: -U.z, z: U.x }, roadYaw = Math.atan2(U.x, U.z);
+  const used: { x: number; z: number; r: number }[] = [];
+  const starts = units.filter((u) => !u.fallen).map((u) => ({ x: u.x, z: u.z })), flagsAt = map.flags.map(toWorld);
+  const along = (p: { x: number; z: number }) => (p.x - map.at(0).x) * U.x + (p.z - map.at(0).z) * U.z;
+  const across = (p: { x: number; z: number }) => { const s = along(p), o = map.at(s); return (p.x - o.x) * N.x + (p.z - o.z) * N.z; };
+  const facing = (fx: number, fz: number) => Math.atan2(fx, fz);
+  // houses
+  const HOUSES = ['townHouse', 'shopHouse', 'cornerHouse', 'rowHouse', 'burntHouse', 'ruinHouse'], WIDE = ['rowHouse', 'shopHouse'];
+  const front = (h: { id: number; x: number; z: number }) => {
+    if (h.id >= 300 && h.id < 400) return { x: -U.x, z: -U.z }; // a line between districts: toward the gate end
+    const d = across(h) > 0 ? -1 : 1; return { x: N.x * d, z: N.z * d }; // the rest: toward the town's middle
+  };
+  for (const h of island.houses ?? []) {
+    if (h.len === undefined || h.dep === undefined) continue;
+    const f = front(h), sideOn = h.id >= 300 && h.id < 400; // a line's houses stand across the way: their fronts' width runs across
+    const W = (sideOn ? h.dep : h.len) - 0.6, D = (sideOn ? h.len : h.dep) - 0.4;
+    const n = Math.max(1, Math.round(W / 4.6)), w = W / n, side = { x: -f.z, z: f.x };
+    for (let k = 0; k < n; k++) {
+      const off = (k - (n - 1) / 2) * w, at = { x: h.x + side.x * off, z: h.z + side.z * off };
+      const pool = w > 5.2 ? WIDE : HOUSES, name = pool[Math.floor(rand() * pool.length)];
+      const node = city.scene.getObjectByName(name) as THREE.Mesh | undefined; if (!node) continue;
+      node.geometry.computeBoundingBox(); const bb = node.geometry.boundingBox!, mx = bb.max.x - bb.min.x, mz = bb.max.z - bb.min.z;
+      const s = Math.min(w / mx, D / mz) * 1.02, m = piece(city, name, { len: Math.max(mx, mz) * s });
+      m.position.set(at.x, groundAt(island, at.x, at.z) - 0.05, at.z); m.rotation.y = facing(f.x, f.z);
+      still.add(m);
+    }
+  }
+  // the prison over its raised spots
+  { const spots = [...island.tiles.values()].filter((t) => t.tower && t.rampart); if (spots.length) {
+    const ps = spots.map(toWorld), c = ps.reduce((a, p) => ({ x: a.x + p.x / ps.length, z: a.z + p.z / ps.length }), { x: 0, z: 0 });
+    const ext = Math.max(...ps.map((p) => Math.hypot(p.x - c.x, p.z - c.z))) * 2 + 3.4, door = toWorld(map.prisonDoor);
+    const m = piece(city, 'prison', { len: ext }); m.position.set(c.x, groundAt(island, door.x, door.z) - 0.05, c.z); m.rotation.y = facing(door.x - c.x, door.z - c.z); still.add(m);
+  } }
+  // the palace across the far end, facing back down the town
+  if (island.gate) { const g = island.gate, m = piece(city, 'palace', { len: 24 }); m.position.set(g.x + U.x * 2, groundAt(island, g.x - U.x * 4, g.z - U.z * 4) - 0.05, g.z + U.z * 2); m.rotation.y = facing(-U.x, -U.z); still.add(m); }
+  // stores and wreckage
+  const free = (p: { x: number; z: number }, r: number) => {
+    for (let k = 0; k < 7; k++) {
+      const a = k * 0.9, d = k ? r : 0, t = island.tiles.get(key(fromWorld(p.x + Math.cos(a) * d, p.z + Math.sin(a) * d)));
+      if (!t || t.wall || t.rampart || t.barricade !== undefined || (t.road && Math.abs(across(p)) < 1.6)) return false;
+    }
+    return flagsAt.every((f) => Math.hypot(f.x - p.x, f.z - p.z) > r + 3.6) && starts.every((s) => Math.hypot(s.x - p.x, s.z - p.z) > r + 0.8)
+      && used.every((u) => Math.hypot(u.x - p.x, u.z - p.z) > r + u.r);
+  };
+  const put = (model: GLTF, name: string, size: { h?: number; len?: number }, p: { x: number; z: number }, r: number, yaw: number) => {
+    if (!free(p, r)) return false;
+    const m = piece(model, name, size); m.position.set(p.x, groundAt(island, p.x, p.z) - 0.02, p.z); m.rotation.y = yaw; still.add(m); used.push({ ...p, r }); return true;
+  };
+  const scatter = (i: number, list: [string, { h?: number; len?: number }, number, number][], model = city) => { // [name, size, radius, how many]
+    const c = map.centres[i];
+    for (const [name, size, r, many] of list) for (let n = 0, tries = 0; n < many && tries < 40; tries++) {
+      const s = c + (rand() - 0.5) * 16, d = (rand() < 0.5 ? -1 : 1) * (2 + rand() * 8), p = map.at(s, d);
+      if (put(model, name, size, p, r, rand() * Math.PI * 2)) n++;
+    }
+  };
+  const L = map.centres.length - 1;
+  scatter(0, [['rubble', { len: 1.8 }, 0.9, 3], ['burntHeap', { len: 2.0 }, 1.0, 2], ['cartTipped', { len: 2.0 }, 1.0, 1], ['noticeBoard', { h: 1.8 }, 0.6, 1], ['brokenWall', { len: 2.4 }, 1.0, 2]]);
+  scatter(1, [['stall', { len: 2.2 }, 1.1, 3], ['stallFallen', { len: 2.2 }, 1.1, 2], ['sacks', { len: 1.5 }, 0.8, 3], ['handCart', { len: 2.0 }, 1.0, 2], ['well', { h: 2.0 }, 1.0, 1], ['crateHeap', { len: 1.8 }, 0.9, 2]]);
+  scatter(2, [['fountain', { len: 3.0 }, 1.5, 1], ['lantern', { h: 2.6 }, 0.4, 5], ['scaffold', { len: 2.8 }, 1.4, 1], ['noticeBoard', { h: 1.8 }, 0.6, 1], ['burntHeap', { len: 2.0 }, 1.0, 1]]);
+  scatter(L, [['fallenStatue', { len: 3.6 }, 1.6, 1], ['lantern', { h: 2.8 }, 0.4, 6], ['rubble', { len: 1.8 }, 0.9, 2]]);
+  if (props) for (const i of [0, 1, 2]) scatter(i, [['barrels', { h: 0.6 }, 0.5, 2], ['crates', { h: 0.6 }, 0.55, 2]], props);
+  // barricades: across each one's spots, a tipped cart, a crate heap and rubble turned across the way, by turns
+  const bars: THREE.Group[] = [], BAR = ['cartTipped', 'crateHeap', 'rubble'];
+  for (const t of island.tiles.values()) {
+    if (t.barricade === undefined) continue;
+    const g = (bars[t.barricade] ??= Object.assign(new THREE.Group(), { userData: { noMirror: true } }));
+    const c = toWorld(t), seed = Math.abs(t.q * 31 + t.r * 17), name = BAR[seed % 3];
+    const m = piece(city, name, { len: name === 'rubble' ? 1.7 : 1.9 }); m.position.set(c.x, groundAt(island, c.x, c.z) - 0.02, c.z); m.rotation.y = roadYaw + Math.PI / 2 + ((seed % 5) - 2) * 0.15;
+    g.add(m);
+  }
+  // each district's banner, by its ring: blue for the army, red for the Crown
+  const flags = flagsAt.map((f) => {
+    const p = { x: f.x + N.x * 1.5, z: f.z + N.z * 1.5 }, y = groundAt(island, p.x, p.z) - 0.02;
+    const mk = (name: string) => { const m = piece(city, name, { h: 3.2 }); m.position.set(p.x, y, p.z); m.rotation.y = roadYaw; m.userData.noMirror = true; return m; };
+    const ours = mk('bannerBlue'), theirs = mk('bannerRed'), i = flagsAt.indexOf(f); ours.visible = i === 0; theirs.visible = i !== 0; return { ours, theirs };
+  });
+  return { still, bars, flags };
 }
 
 /** 4장 시가전: each barricade drawn on its spots: crates, an overturned cart's planks and sharpened stakes leaning toward the gate end. */
