@@ -574,7 +574,7 @@ export const FOES = {
 export const GENERAL = {
   sweepEvery: 8, // 휩쓸기: lifts the axe for `windup` seconds (a red fan on the ground), then cuts everyone in front
   sweepEveryRaged: 6,
-  windup: 1,
+  windup: 1.6,
   sweepRadius: 2,
   sweepArc: 0.5, // cos of half the fan: 120 degrees
   sweepDmg: 3.2, // times its blow
@@ -593,7 +593,7 @@ export const GENERAL = {
 export const JARL = {
   cryFirst: 5, cryEvery: 14, cryReach: 5, cryTime: 6, // 함성: raiders close by strike faster (as rallied) and stop running
   rushFrom: 2.5, rushRange: 7, rushEvery: 10, rushSpeed: 2.8, rushDmg: 1.5, rushSplash: 1.3, rushStun: 1, // 방패 돌진
-  throwFirst: 6, throwEvery: 9, throwWind: 1.2, throwFrom: 3, throwRange: 9, throwRadius: 1.1, throwDmg: 2.91, throwStun: 1, // 도끼 투척: marked on the ground, lands after throwWind
+  throwFirst: 6, throwEvery: 9, throwWind: 1.7, throwFrom: 3, throwRange: 9, throwRadius: 1.1, throwDmg: 2.91, throwStun: 1, // 도끼 투척: marked on the ground, lands after throwWind
   wallAt: 0.5, wallEvery: 18, wallReach: 5, wallTime: 7, wallCut: 0.3, // 방패벽 호령: below half health, every wallEvery s: arrows on those near it do wallCut
   shipsAt: [0.66, 0.33], // 증원 선단: at these shares of its health a boat lands its men
   shipCrew: ['huscarl', 'shieldRaider', 'berserkRaider'] as UnitKind[],
@@ -605,46 +605,46 @@ export const BOSS_KITS: Partial<Record<UnitKind, BossKit>> = {
   jarl: JARL,
   // 모래 군주: rides in fast and far, a wide rain of javelins on the shooters, and the sand blown up round its men
   sandLord: { ...JARL, rushFrom: 3, rushRange: 9, rushEvery: 8, rushSpeed: 3.2, rushDmg: 1.8, rushSplash: 0.9, rushStun: 0.8,
-    throwFirst: 5, throwEvery: 8, throwWind: 1.1, throwRadius: 1.6, throwDmg: 2.02, throwStun: 0.6, throwRange: 10,
+    throwFirst: 5, throwEvery: 8, throwWind: 1.6, throwRadius: 1.6, throwDmg: 2.02, throwStun: 0.6, throwRange: 10,
     wallAt: 0.5, wallEvery: 16, wallReach: 5, wallTime: 6, shipCrew: ['sandGuard', 'horseScout', 'javScout'] },
   // 잿빛 원수: slow rush, a long-marked crossbow volley, the shield wall from early on and held longer
-  whiteCaptain: { ...JARL, rushFrom: 2, rushRange: 6.5, rushEvery: 11, rushSpeed: 2.5, rushDmg: 1.45, rushSplash: 1.1, rushStun: 0.8, throwFirst: 7, throwEvery: 13, throwWind: 1.7, throwRadius: 1.6, throwDmg: 2.02, throwStun: 0.6, wallAt: 0.5, wallEvery: 20, wallTime: 5, shipCrew: ['whitePike','whiteHalberd','whiteXbow'] },
+  whiteCaptain: { ...JARL, rushFrom: 2, rushRange: 6.5, rushEvery: 11, rushSpeed: 2.5, rushDmg: 1.45, rushSplash: 1.1, rushStun: 0.8, throwFirst: 7, throwEvery: 13, throwWind: 2.2, throwRadius: 1.6, throwDmg: 2.02, throwStun: 0.6, wallAt: 0.5, wallEvery: 20, wallTime: 5, shipCrew: ['whitePike','whiteHalberd','whiteXbow'] },
   // 사자 기사단장: a long knightly charge, a marked longbow volley, a shield line when hurt, knights and men-at-arms marching in
   lionCommander: { ...JARL, rushFrom: 3, rushRange: 9, rushEvery: 9, rushSpeed: 3.0, rushDmg: 1.7, rushSplash: 1.1, rushStun: 1,
-    throwFirst: 6, throwEvery: 11, throwWind: 1.6, throwRadius: 1.8, throwDmg: 2.02, throwStun: 0.5, throwRange: 11,
+    throwFirst: 6, throwEvery: 11, throwWind: 2.1, throwRadius: 1.8, throwDmg: 2.02, throwStun: 0.5, throwRange: 11,
     wallAt: 0.5, wallEvery: 18, wallTime: 6, shipCrew: ['lionKnight', 'lionManAtArms', 'lionLongbow'] },
   // 푸른늑대 칸: the longest, fastest ride, a wide arrow rain over the shooters, and a feigned flight when hurt
   wolfKhan: { ...JARL, rushFrom: 3, rushRange: 10, rushEvery: 8, rushSpeed: 3.3, rushDmg: 1.6, rushSplash: 1, rushStun: 0.9,
-    throwFirst: 5, throwEvery: 8, throwWind: 1.5, throwRadius: 2, throwDmg: 3.4, throwStun: 0.4, throwRange: 11,
+    throwFirst: 5, throwEvery: 8, throwWind: 2, throwRadius: 2, throwDmg: 3.4, throwStun: 0.4, throwRange: 11,
     wallAt: 0.5, wallEvery: 18, wallTime: 5, shipCrew: ['wolfLancer', 'wolfVetHorseBow', 'wolfHorseSword'] },
   ironMarshal: { ...JARL, rushFrom: 2, rushRange: 6, rushEvery: 12, rushSpeed: 2.3, rushDmg: 1.4, rushSplash: 1.4, rushStun: 1.2,
-    throwFirst: 7, throwEvery: 10, throwWind: 1.6, throwRadius: 1.8, throwDmg: 2.46, throwStun: 0.8, throwRange: 10,
+    throwFirst: 7, throwEvery: 10, throwWind: 2.1, throwRadius: 1.8, throwDmg: 2.46, throwStun: 0.8, throwRange: 10,
     wallAt: 0.66, wallEvery: 16, wallReach: 6, wallTime: 8, shipCrew: ['executioner', 'ironShield', 'ironXbow'] },
 };
 /** 보스 고유 패턴: each boss its own moves (battle.ts bossOwn), and which of the shared ones it keeps (uses).
  *  Shared: 증원 (every boss, at kit.shipsAt), rush (방패 돌진 계열), throw (marked ground), cry (함성), wall (방패벽). */
 export const BOSS_OWN = {
   // 약탈자 족장: 도끼 회전베기 (spins into the crowd, then reels), 광전사 고함 below half (its men drop their guard and hit harder)
-  jarl: { uses: ['rush'], spinFirst: 6, spinEvery: 11, spinWind: 1.2, spinTime: 3, spinTick: 0.5, spinRadius: 1.9, spinDmg: 1.4, spinPace: 0.85, spinDaze: 1.6,
+  jarl: { uses: ['rush'], spinFirst: 6, spinEvery: 11, spinWind: 1.7, spinTime: 3, spinTick: 0.5, spinRadius: 1.9, spinDmg: 1.4, spinPace: 0.85, spinDaze: 1.6,
     frenzyAt: 0.5, frenzyEvery: 22, frenzyReach: 6, frenzyTime: 8, frenzyDmg: 1.3, frenzyTake: 1.25 },
   // 모래 군주: 선회 돌격 (rears, rides through the line and wheels back, three passes), its dust blinding shooters, a javelin rain
   sandLord: { uses: ['throw'], wheelFirst: 5, wheelEvery: 11, wheelRear: 1.3, wheelTurn: 0.8, wheelPasses: 3, wheelSpeed: 3.1, wheelOver: 4, wheelFrom: 2.5, wheelRange: 11, wheelHit: 3.2, wheelStun: 0.9, wheelReach: 1.0, wheelLeg: 4,
     dustEvery: 0.45, dustRadius: 1.7, dustTime: 7, dustRange: 0.5 },
   // 잿빛 원수: 처형 (walks to a badly hurt soldier and ends it), 일제사격 명령 (every crossbow of its host on one man), 방패벽 from 2/3
-  ironMarshal: { uses: ['wall'], execFirst: 5, execEvery: 6, execBelow: 0.4, execReach: 8, execWind: 1.5, execWalk: 4.5, execHero: 0.5,
-    volleyFirst: 8, volleyEvery: 14, volleyWind: 1.8, volleyRadius: 1.5, volleyDmg: 3, volleyReach: 14, volleyMin: 2 },
+  ironMarshal: { uses: ['wall'], execFirst: 5, execEvery: 6, execBelow: 0.4, execReach: 8, execWind: 2, execWalk: 4.5, execHero: 0.5,
+    volleyFirst: 8, volleyEvery: 14, volleyWind: 2.3, volleyRadius: 1.5, volleyDmg: 3, volleyReach: 14, volleyMin: 2 },
   // 용병 총대장: 장창 방진 (its pikes close up in front of it and push on, hard to take from the front), 갈고리 (pulls riders and heroes down),
   // 대검 근위 below half (greatswords step out)
   whiteCaptain: { uses: [], squareFirst: 1, squareEvery: 30, squareSize: 4, squareGather: 12, squareMin: 3, squareFront: 0.7, squarePace: 0.55, squareGap: 0.85,
-    hookFirst: 8, hookEvery: 10, hookWind: 1.0, hookReach: 3.2, hookRing: 1.2, hookPull: 1.1, hookStun: 2.2, hookDmg: 3.5, swordsAt: 0.35, swords: ['whiteGreatsword'] as UnitKind[] },
+    hookFirst: 8, hookEvery: 10, hookWind: 1.5, hookReach: 3.2, hookRing: 1.2, hookPull: 1.1, hookStun: 2.2, hookDmg: 3.5, swordsAt: 0.35, swords: ['whiteGreatsword'] as UnitKind[] },
   // 사자 기사단장: 기사 횡대 돌격 (its knights dress a line, the lanes marked, then all ride at once), 결투 지목 (hunts the strongest hero), 군기 함성
-  lionCommander: { uses: ['cry'], lineFirst: 6, lineEvery: 8, lineRiders: 4, lineWind: 2.6, lineLen: 12, lineGap: 1.6, lineSpeed: 3, lineHit: 10, lineStun: 1.5, lineReach: 0.95, lineFrom: 4, lineRange: 13,
+  lionCommander: { uses: ['cry'], lineFirst: 6, lineEvery: 8, lineRiders: 4, lineWind: 3, lineLen: 12, lineGap: 1.6, lineSpeed: 3, lineHit: 10, lineStun: 1.5, lineReach: 0.95, lineFrom: 4, lineRange: 13,
     duelFirst: 10, duelEvery: 17, duelTime: 9, duelReach: 15, duelDmg: 3.5 },
   // 푸른늑대 칸: 뒤돌아 쏘기 (keeps its distance and shoots as it rides), 위장 후퇴 → 매복 (chasers meet riders from the flank),
   // 올가미 (drags a hero out), a rain of arrows; below half it rides in itself
   wolfKhan: { uses: ['throw'], kiteNear: 5, kiteFar: 9, restFirst: 14, restEvery: 15, restTime: 4, shotEvery: 1.6, shotReach: 10, shotDmg: 0.45,
     feignFirst: 12, feignEvery: 20, feignTime: 2.6, ambushCheck: 3, ambushNear: 6, ambushRiders: ['wolfHorseBow', 'wolfLightHorse', 'wolfLancer'] as UnitKind[], ambushes: 3,
-    lassoFirst: 8, lassoEvery: 12, lassoWind: 1.2, lassoReach: 7.5, lassoRing: 1.9, lassoPull: 2.2, lassoStun: 1.5, lassoDmg: 2.4, chargeAt: 0.5 },
+    lassoFirst: 8, lassoEvery: 12, lassoWind: 1.7, lassoReach: 7.5, lassoRing: 1.9, lassoPull: 2.2, lassoStun: 1.5, lassoDmg: 2.4, chargeAt: 0.5 },
 };
 /** 보스 입장의 이명: shown under its name as it walks in. */
 export const BOSS_EPITHET: Partial<Record<UnitKind, string>> = {
