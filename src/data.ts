@@ -1193,7 +1193,8 @@ export const TACTICS = {
 };
 
 /** 유지 명령 따라와: how far from the hero its followers stand at most, how near a foe must be to be fought, how far they may stray for it. */
-export const STANCE = { followSpread: 2.6, followFight: 2.5, followLeash: 4 };
+export const STANCE = { followSpread: 2.6, followFight: 2.5, followLeash: 4,
+  anchorSpread: 2.2, anchorLeash: 7, selfGuard: 4, backRest: 1.6 }; // a tight leash loses: men standing idle while the foe picks at them from just outside it // 부대 AI in a fight with something to keep: stands within anchorSpread of it, goes for a foe within anchorLeash of it, or within selfGuard of itself
 
 export const MODES: Record<BattleMode, { name: string; icon: string; note: string; crowd: number }> = {
   breach: { name: '진지 돌파', icon: '⚑', note: '적이 진을 치고 기다린다. 깃발을 빼앗거나 모두 쓰러뜨려라', crowd: 0.9 },

@@ -66,6 +66,7 @@ export interface Unit {
   hold?: boolean; // allies: 위치 사수 — strike only what comes into reach, never step off the post to chase
   stance?: 'charge' | 'follow'; // allies' standing orders (유지 명령): 돌격 seeks the nearest foe to the last; 따라와 keeps its place by a hero
   followLead?: number; followOff?: { x: number; z: number }; // 따라와: the hero followed, and where beside him
+  auto?: boolean; autoOff?: { x: number; z: number }; // 부대 AI: fights on its own as the foe's own kind would (kiting, wheeling, riding shots); an order still comes first, and it takes up the fight again after
   foe: Unit | null;
   think: number; // seconds until it next looks around
   cd: number;
@@ -1202,7 +1203,7 @@ export const SELLSWORD_SQUAD = 11;
 /** Those that steer themselves: the 포로 부대 and the sellsword take no orders from the player. */
 /** Who fights by the AI's own manoeuvres (wheeling riders, skirmishers stepping back, hit and run): the foe, the prisoners,
  *  and in a skirmish (모의 전투 자동, the title screen) our own side too. */
-export const aiSteered = (b: Pick<Battle, 'hunt'>, u: Unit) => u.side === 'enemy' || !!u.prisoner || !!u.merc || (!!b.hunt && u.side === 'ally');
+export const aiSteered = (b: Pick<Battle, 'hunt'>, u: Unit) => u.side === 'enemy' || !!u.prisoner || !!u.merc || !!u.auto || (!!b.hunt && u.side === 'ally');
 export const selfSteered = (u: Unit) => !!u.prisoner || !!u.sellsword || !!u.legion || !!u.merc;
 /** The sellsword keeps close by the army and goes for any foe that comes near it, or near itself; with none, it walks back to the army. */
 function sellswordStep(b: Battle) {
@@ -1710,6 +1711,44 @@ export function setStance(b: Battle, ids: number[], stance: 'charge' | 'follow' 
     resetMountedRun(u); u.hold = false; u.patrol = undefined; u.march = false; u.amove = false; u.target = null; u.homing = false;
   }
   return true;
+}
+
+/** 부대 AI on or off for these allies. On, it drops whatever it was told and fights for itself; off, it stands where it is. */
+export function setAuto(b: Battle, ids: number[], on: boolean) {
+  const a = autoAnchor(b);
+  for (const u of b.units) {
+    if (!ids.includes(u.id) || !alive(u) || u.side !== 'ally') continue;
+    u.auto = on || undefined;
+    u.stance = undefined; u.followLead = undefined; u.hold = false; u.patrol = undefined; u.march = false; u.amove = false; u.target = null; u.homing = false;
+    resetMountedRun(u);
+    if (on) {
+      const dx = a ? u.x - a.x : 0, dz = a ? u.z - a.z : 0, l = Math.hypot(dx, dz), k = l > STANCE.anchorSpread ? STANCE.anchorSpread / l : 1;
+      u.autoOff = { x: dx * k, z: dz * k };
+    } else { u.foe = null; u.post = offObstacles(b, { x: u.x, z: u.z }); u.wheelPhase = undefined; u.backUntil = 0; u.backFrom = undefined; }
+  }
+}
+/** 부대 AI: what it must not stray from: the chapel or the cart, the banner, the height; none in an open fight. */
+function autoAnchor(b: Battle): { x: number; z: number } | null {
+  if (b.shrine && b.shrine.hp > 0) return b.shrine;
+  if (b.flag) return b.flag;
+  if (b.mode === 'height') return toWorld(b.island.camp);
+  return null;
+}
+/** 부대 AI: the nearest foe up and about; with something to keep, only one come near it (or near the man himself). */
+function autoPick(b: Battle, u: Unit): Unit | null {
+  const a = autoAnchor(b);
+  let n: Unit | null = null;
+  for (const o of b.units) {
+    if (!alive(o) || o.side !== 'enemy' || o.rising > 0) continue;
+    if (a && d2(o, a) > STANCE.anchorLeash && d2(u, o) > STANCE.selfGuard) continue;
+    if (!n || d2(u, o) < d2(u, n)) n = o;
+  }
+  return n;
+}
+/** 부대 AI with nobody to fight: back to its place by what it keeps (it stands where it is in an open fight). */
+function autoHome(b: Battle, u: Unit): { x: number; z: number } | null {
+  const a = autoAnchor(b);
+  return a ? offObstacles(b, { x: a.x + (u.autoOff?.x ?? 0), z: a.z + (u.autoOff?.z ?? 0) }) : null;
 }
 
 /** Where trouble comes from: the nearest enemy, else the graves. */
@@ -2607,13 +2646,14 @@ function act(b: Battle, u: Unit, dt: number) {
     u.think = 0.25 + b.rand() * 0.1;
     if (u.side === 'ally' && !u.hero && UNITS[u.kind].ranged) u.farBonus = aura(b, u, 'farShot', 5) ? 1 : 0;
     look(b, u);
+    if (u.auto && !u.march && !u.hold && !(u.target && alive(u.target)) && !((u.tauntUntil ?? 0) > b.t)) u.foe = autoPick(b, u); // 부대 AI: the whole field, or what comes near what it keeps
   }
 
   // A drawn sword fights the nearest close threat; explicit attack and move orders still take priority.
   if (citadelNear && (u.citadelSword || u.citadelSwap?.toSword) && !u.target && !(u.march && !u.amove)) u.foe = citadelNear;
 
-  if (UNITS[u.kind].mounted && UNITS[u.kind].ranged && !u.home && !u.hold && !u.march && (u.side === 'enemy' || b.hunt || u.prisoner) && (u.arrows ?? 1) > 0 && !u.citadelSword && !u.citadelSwap) {
-    const near = nearestActiveEnemy(b,u);
+  if (UNITS[u.kind].mounted && UNITS[u.kind].ranged && !u.home && !u.hold && !u.march && (u.side === 'enemy' || b.hunt || u.prisoner || u.auto) && (u.arrows ?? 1) > 0 && !u.citadelSword && !u.citadelSwap) {
+    const near = u.auto ? (u.target && alive(u.target) ? u.target : autoPick(b, u) ?? undefined) : nearestActiveEnemy(b,u);
     // 궁기병: rides round its mark and shoots while the quiver holds; cornered up close it draws its sabre, and with the quiver empty it rides in to fight
     if (near) {
       u.foe=near; const d=d2(u,near), range=bowReach(u,near), dx=(u.x-near.x)/(d||1), dz=(u.z-near.z)/(d||1);
@@ -2668,7 +2708,8 @@ function act(b: Battle, u: Unit, dt: number) {
     }
   }
   // 남방: a blade steps back a moment after its blow; a thrower with throws left steps away from a foe on foot coming close
-  if (aiSteered(b, u) && UNITS[u.kind].kite && (u.ammo ?? 0) > 0 && (u.backUntil ?? 0) <= b.t) {
+  const autoBack = !!u.auto && !UNITS[u.kind].kite && keepsRange(u) && !UNITS[u.kind].mounted && b.t > (u.backUntil ?? 0) + STANCE.backRest; // 부대 AI: a bowman steps back from a blade come close, then shoots again a while
+  if (aiSteered(b, u) && ((UNITS[u.kind].kite && (u.ammo ?? 0) > 0) || autoBack) && (u.backUntil ?? 0) <= b.t) {
     const near = b.units.find((o) => alive(o) && o.side !== u.side && o.rising <= 0 && !UNITS[o.kind].ranged && d2(u, o) <= FOE_KIT.kiteReach);
     if (near) { u.backUntil = b.t + FOE_KIT.kiteTime; u.backFrom = { x: near.x, z: near.z }; }
   }
@@ -2697,13 +2738,18 @@ function act(b: Battle, u: Unit, dt: number) {
   // An explicit attack-move (or patrol) authorizes mounted melee pursuit during the march.
   // Idle riders still never chase and the enemy-only automatic wheel is unchanged.
   // 어택 땅: a thrower picks its foe from further than it can throw, so on an attack-move it walks up into range (never stands short of it)
-  const manualOnly = u.side === 'ally' && (!!u.hold || (keepsRange(u) && !(u.march && u.amove))
+  const manualOnly = u.side === 'ally' && !u.auto && (!!u.hold || (keepsRange(u) && !(u.march && u.amove))
     || (UNITS[u.kind].mounted && UNITS[u.kind].charge && !(u.march && u.amove)));
   if (manualOnly && !(u.hold && u.post && d2(u, u.post) > 0.6)) return;
   if (manualOnly) { u.foe = null; return moveTo(b, u, u.post!, dt); } // 위치 사수: shoved off the spot, walk straight back
   // close in to fight hand to hand; an undead archer walks up until it can shoot
-  if (foe && (!shooting(u, foe) || u.side === 'enemy' || UNITS[u.kind].ammo !== undefined))
+  if (foe && (!shooting(u, foe) || u.side === 'enemy' || u.auto || UNITS[u.kind].ammo !== undefined))
     return moveTo(b, u, flankAim(b, u, foe), dt);
+  if (u.auto && !foe && !u.hold) { // 부대 AI, nobody to fight: back by what it keeps, else stand
+    const home = autoHome(b, u);
+    if (home && d2(u, home) > 1) return moveTo(b, u, home, dt);
+    if (home) u.post = home;
+  }
   // idle: nudges from neighbours are fine; only walk back once properly pushed out of place (no endless shuffling)
   // Back to the post at a walk that still fights (not a march): a new foe near the post turns it round on the spot
   if (u.side === 'ally') {
