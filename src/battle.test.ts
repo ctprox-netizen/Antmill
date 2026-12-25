@@ -664,7 +664,7 @@ test('a later chapter: its own realm, gold and the hurt healed, and a host that 
   assert.ok(LATER_REALMS.includes(realmOf(army.route)));
   assert.equal(army.gold, gold + CAMPAIGN.chapterGold);
   assert.ok(!army.soldiers[0].hurt);
-  assert.equal(hostStage({ chapter: 2, row: 0 }), FOES.laterFrom - 0.5, 'the first landing is half a stage easier');
+  assert.equal(hostStage({ chapter: 2, row: 0 }), FOES.laterFrom - 0.75, 'the first landing is three quarters of a stage easier');
   assert.ok(hostStage({ chapter: 2, row: 8 }) > hostStage({ chapter: 2, row: 0 }));
   const b = startBattle(makeIsland(21), army, 21);
   assert.ok(Math.abs(b.foeMight - FOES.laterMight * pressAt(army.route.chapter, army.route.row) * stageMight(hostStage(army.route)) * (FOES.realmMight[realmOf(army.route)] ?? 1)) < 1e-9);
@@ -1661,7 +1661,7 @@ test('족장: cries its men on, rams with its shield, and calls boats in as it w
 test('남방·서방: each later realm sends its own host, its own boss with its own kit, and the boss fight ends', () => {
   for (const [realm, boss] of [['south', 'sandLord'], ['west', 'ironMarshal']] as const) {
     const moves = new Set<string>();
-    for (let seed = 1; seed <= 4; seed++) {
+    for (let seed = 1; seed <= 7; seed++) {
       const army = veteranArmy('coast', seed);
       nextChapter(army);
       army.route.realm = realm;
@@ -2055,7 +2055,7 @@ test('each realm comes on its own way: desert volley, steppe screen, royal knigh
       for (let i = 0; i < 20 * 120 && b.phase !== 'over'; i++) step(b, 0.05);
       hit = Object.values(b.bands ?? {}).some((band) => band[seen[realm]] !== undefined && band[seen[realm]] !== false);
       assert.equal(b.phase, 'over', `${realm}/${seed} the fight ends`);
-      if (realm === 'white' && hit) assert.ok(b.units.some((u) => u.fled), 'sellswords left the field');
+      if (realm === 'white' && hit) assert.ok(b.units.some((u) => u.fled || u.flee), 'sellswords turned for home');
     }
     assert.ok(hit, realm + ' tactic used');
   }

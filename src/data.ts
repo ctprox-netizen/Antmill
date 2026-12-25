@@ -384,8 +384,8 @@ export const PROMOTIONS: Partial<Record<UnitKind, UnitKind[]>> = {
   hawkRider: ['hawkArcher'], hawkArcher: ['hawkGuard'],
 };
 /** Experience a soldier of this kind needs to be promoted. */
-export const promoteXp = (k: UnitKind) => (isHouse(UNITS[k].origin) ? NOBLE_XP : [0, 40, 100, 160])[UNITS[k].tier ?? 1];
-/** 피오르 가문: they join late, in the last chapter, so they climb faster (2→3 at 60, 3→4 at 100, not 100 and 160). */
+export const promoteXp = (k: UnitKind) => (isHouse(UNITS[k].origin) ? NOBLE_XP : [0, 40, 100, 200])[UNITS[k].tier ?? 1];
+/** 피오르 가문: they join late, in the last chapter, so they climb faster (2→3 at 60, 3→4 at 100, not 100 and 200). */
 export const NOBLE_XP = [0, 0, 60, 100];
 /** A kind whose line ends at tier 3: reached sooner, and it can still grow into 숙련 ★. */
 export const finalKind = (k: UnitKind) => !!UNITS[k].origin && UNITS[k].tier === 3 && !PROMOTIONS[k];
@@ -528,6 +528,7 @@ export const MASS: Partial<Record<UnitKind, number>> = {
 export const FOES = {
   topCap: 0.1, // 0.173: at most this share of a fight's host (at least one) comes at the top tier (T4)
   realmMight: { south: 0.88, west: 1.03, white: 0.97, lion: 0.77, wolf: 0.86 } as Partial<Record<Realm, number>>, // 0.173: the 2장 realms evened out (the south's flankers and riders hit harder than their numbers say)
+  highTierStep: [0.06, 0.02] as readonly number[], // tier 3 and tier 4 shares added per step past the 8th
   lateMight: 0.04, // 0.173: and each foe this much stronger a step past the 3rd island (stageMight)
   lateCrowd: 0.06, // 0.173: the host grows this much a step past the 3rd island, for the strength the rarer high tiers no longer bring
   eliteUp: 0.4, // an elite fight: each soldier this likely one tree tier up (the cap still holds, one more allowed)
@@ -539,7 +540,7 @@ export const FOES = {
   might: 1.12, // health and damage of every one of the dead but the general (0.217.1: 1.15 → 1.12, a touch easier)
   // tier 3 archers loose two arrows at once; tier 3 chargers charge again after every run-up
   // later chapters: the host is sized and tiered as if on island laterFrom + laterStep per step of the chapter, and hits harder
-  laterFrom: 5, laterStep: 0.4, laterMight: 1.03,
+  laterFrom: 6.8, laterStep: 0.2, laterMight: 1.03, laterChapter: 1, // 2장 opens where 1장 ended (it used to fall back to 1장 5칸), 3장 where 2장 ended
   // 난이도 곡선 (일반 전투만; 정예·보스·목표 전투는 그대로): the host's size at each row of chapters 1-3, so the climb runs
   // smooth instead of in steps (the growth step past the chapter's goal row made 2장 9·10칸 a cliff, 3장 opened too soft)
   curveTier: 0.5, // ...of a row's lift above 1, this share comes as soldiers one tier up instead of more of them
@@ -553,8 +554,8 @@ export const FOES = {
   // the first rows of 1장 stay gentle, then it climbs steadily to the end. Rows between the marks are interpolated.
   press: {
     1: [[0, 1], [3, 1.03], [6, 1.2], [9, 1.35], [11, 1.35]],
-    2: [[0, 1.2], [5, 1.3], [7, 1.33], [9, 1.33], [11, 1.33]],
-    3: [[0, 1.35], [5, 1.45], [9, 1.5], [11, 1.5]],
+    2: [[0, 1.08], [5, 1.14], [7, 1.17], [9, 1.17], [11, 1.17]], // 2·3장: lower than before, as the host now holds more high tiers and opens where the last chapter ended
+    3: [[0, 1.12], [5, 1.18], [9, 1.22], [11, 1.22]],
     4: [[0, 1.75], [5, 1.85], [7, 1.8], [9, 1.62], [11, 1.62]],
   } as Record<number, [number, number][]>,
   // 극단 편성: this share of ordinary islands from this island on send one kind as this share of the host
@@ -724,7 +725,9 @@ export const FOE_KIT = {
 export const tierShares = (n: number): [number, number, number, number, number] => {
   // 0티어 fodder thins out fast after the opening; the third tier starts showing from the third island
   const t0 = Math.max(0.12, 0.3 - 0.05 * (n - 1)), t1 = Math.max(0.2, 0.36 - 0.02 * (n - 1));
-  const t3 = n < 3 ? 0 : Math.min(0.2, 0.04 * (n - 2)), t4 = n < 7 ? 0 : Math.min(0.08, 0.03 + 0.01 * (n - 7));
+  // past the 8th step (2·3장) the high tiers keep growing: about 30% of the host at 2장's end, 40% at 3장's, as the army reaches its own top
+  const past = Math.max(0, n - 8);
+  const t3 = n < 3 ? 0 : Math.min(0.2, 0.04 * (n - 2)) + FOES.highTierStep[0] * past, t4 = n < 7 ? 0 : Math.min(0.08, 0.03 + 0.01 * (n - 7)) + FOES.highTierStep[1] * past;
   return [t0, t1, 1 - t0 - t1 - t3 - t4, t3, t4];
 };
 /** One soldier's tree tier (0..4) on the nth island. */
@@ -1051,7 +1054,7 @@ export const fieldFor = (realm: Realm, roll: number): Field => {
 export const GROWTH = {
   army: [0, 6, 10, 14, 18], // soldiers kept, on top of CAMPAIGN.armySize: 14 → 20 → 24
   muster: [0, 3, 5, 6, 7], // soldiers in a fight, on top of CAMPAIGN.muster: 7 → 10 → 12
-  foes: [0, 0.4, 0.62, 0.78, 0.94], // the host, so a bigger fight is about as hard as the smaller one was
+  foes: [0, 0.3, 0.45, 0.5, 0.58], // the host, so a bigger fight is about as hard as the smaller one was
 };
 export const growthStep = (chapter: number, row: number) => Math.max(0, (chapter - 1) * 2 - (row > GOAL.row ? 0 : 1));
 const grown = (list: number[], n: number) => list[Math.min(n, list.length - 1)];
@@ -1081,8 +1084,8 @@ export const ROUTE = {
   villageStock: 4, // recruits a village can spare; a village is a meaningful recovery stop
   campShare: 0.1, eventShare: 0.27, // camps rarer elsewhere: one is now sure before the general // more recovery and story stops offset two fewer route stages
   eliteCrowd: 0.85, // an elite island: one tier higher, and this many of the dead (its difficulty is tuned by number)
-  bossCrowd: 0.6, bossCrowdLater: 0.45, // 2장부터: fewer escorts, so the boss and its marked moves decide the fight
-  bossCrowdRealm: { lion: 0.85, wolf: 0.55 } as Partial<Record<string, number>>, // the realms whose hosts are lighter or heavier than the rest // fewer escorts: the general, not a wall of lesser dead, is the climax
+  bossCrowd: 0.8, bossCrowdLater: 0.8, // 2장부터: fewer escorts, so the boss and its marked moves decide the fight
+  bossCrowdRealm: { lion: 1.1, wolf: 0.95 } as Partial<Record<string, number>>, // the realms whose hosts are lighter or heavier than the rest // fewer escorts: the general, not a wall of lesser dead, is the climax
 };
 
 /** 진형: only the shape a group stands in when ordered somewhere; no effect on how hard anyone fights. Each soldier and hero keeps its own. */
@@ -1164,9 +1167,9 @@ export const GOAL = {
   sealEvery: 9, // every few seconds the dead come out of every grave still open, for as long as any stands open
   sealEveryLater: 7, // from 2장
   sealFirst: 2, sealBatch: 1, // the first group at each grave, then how many each grave sends each time
-  crowd: { seal: 1.0, hunt: 1.05, hold: 1.3 } as Record<GoalKind, number>, // objective islands stay near ordinary battle density
+  crowd: { seal: 1.0, hunt: 0.8, hold: 1.1 } as Record<GoalKind, number>, // objective islands stay near ordinary battle density
   huntHome: 6, // a hidden shaman stays by its grave unless an ally comes this close
-  huntPower: 1.3, // the hunted shamans' strength over the dead of their tier
+  huntPower: 1.2, // the hunted shamans' strength over the dead of their tier
   huntAt: 0.75, // where a hunted shaman waits, of the way from the camp to its grave (1: at the grave)
   huntSilence: true, // a hunted shaman down: its grave sends no more of the dead
   shrineHp: 600, // the chapel's health on the first island, a little more further in
@@ -1175,7 +1178,7 @@ export const GOAL = {
   shrineReach: 1.5, // how close the dead must come to strike the chapel
   shrineRadius: 0.62, // the chapel's walls: bodies go round it, never through
   shrineGuard: 2.2, // the dead turn on an ally this close instead of the chapel
-  huntEscort: 2, // spears guarding each hunted shaman, so riders alone cannot run them down
+  huntEscort: 1, // spears guarding each hunted shaman, so riders alone cannot run them down
   huntGold: 40, holdGold: 30, holdXp: 25, sealRelic: 0.15,
 };
 
@@ -1191,9 +1194,9 @@ export const TACTICS = {
 
 export const MODES: Record<BattleMode, { name: string; icon: string; note: string; crowd: number }> = {
   breach: { name: '진지 돌파', icon: '⚑', note: '적이 진을 치고 기다린다. 깃발을 빼앗거나 모두 쓰러뜨려라', crowd: 0.9 },
-  height: { name: '고지 사수', icon: '▲', note: '고지에서 시작. 비탈길로 올라오는 적을 모두 쓰러뜨려라', crowd: 1.25 },
-  ring: { name: '포위망', icon: '✦', note: '섬 한가운데서 시작. 사방에서 적이 온다', crowd: 1.25 },
-  escort: { name: '호송', icon: '⛟', note: '보급 수레를 끝까지 지켜 보내라', crowd: 1.25 },
+  height: { name: '고지 사수', icon: '▲', note: '고지에서 시작. 비탈길로 올라오는 적을 모두 쓰러뜨려라', crowd: 1.1 },
+  ring: { name: '포위망', icon: '✦', note: '섬 한가운데서 시작. 사방에서 적이 온다', crowd: 1.1 },
+  escort: { name: '호송', icon: '⛟', note: '보급 수레를 끝까지 지켜 보내라', crowd: 1.1 },
 };
 export const MODE_LIST = Object.keys(MODES) as BattleMode[];
 export const MODE = {

@@ -1280,7 +1280,7 @@ function renderCodex() {
           return el('div', { className: `book t4 doc-book${open ? '' : ' locked'}` }, art, el('div', {},
             el('b', {}, D.name), el('span', { className: 'fit-tag' }, D.who),
             ...(open ? [] : [el('p', { className: 'doc-lock' }, `🔒 해금 조건: ${DEED_NOTE[d]}${tally}`)]),
-            el('ol', { className: 'doc-steps' }, ...D.steps.map(([line], i) => el('li', {}, el('em', {}, `${i + 1}단계 · ${at[i]}${countUnit(d)}`), ' ', line)))));
+            el('ol', { className: 'doc-steps' }, ...D.steps.map(([line], i) => el('li', {}, el('em', {}, `${i + 1}단계 · ${at[i]}${countUnit(d)}`), ' ', i ? `+ ${line}` : line)))));
         })];
     }));
   } else if (codexTab === 'equipment') {
@@ -2053,7 +2053,7 @@ async function showDeedUnlocks(ids: DoctrineId[]) {
       el('h2', {}, D.name),
       el('p', { className: 'deed-done' }, `달성: ${DEED_NOTE[d]}`),
       el('span', { className: 'fit-tag' }, D.who),
-      el('ol', { className: 'deed-steps' }, ...D.steps.map(([line], i) => el('li', {}, el('em', {}, `${i + 1}단계 · ${at[i]}${countUnit(d)}`), ' ', line))),
+      el('ol', { className: 'deed-steps' }, ...D.steps.map(([line], i) => el('li', {}, el('em', {}, `${i + 1}단계 · ${at[i]}${countUnit(d)}`), ' ', i ? `+ ${line}` : line))),
       el('p', { className: 'deed-next' }, '이제 보스 전리품에서 이 교리가 나올 수 있다.'),
       el('div', { className: 'game-confirm-actions' }, el('button', { type: 'button', className: 'primary game-confirm-accept', onclick: close }, '확인'))));
     document.body.append(overlay);
@@ -2285,8 +2285,8 @@ function drawMap() {
   $('map-gold').onmouseleave = (e) => { const to = e.relatedTarget as Element | null; if (!to?.closest?.('#route g[role=button]')) $('map-gold').hidden = true; };
   relicRow($('map-relics'));
   document.getElementById('map-doctrine')?.remove();
-  const docChip = doctrineChips();
-  if (docChip) { docChip.id = 'map-doctrine'; $('map-relics').before(docChip); }
+  mapDoctrines($('map-relics')); // 교리: icons first in the relic row, as in a fight (a hover or tap shows the card)
+  fitMapCorner();
   // 뒷이야기: what an earlier choice will bring back, and how many steps on
   const pending = practiceStage ? [] : storyPending(army);
   document.getElementById('map-echoes')?.remove();
@@ -3020,7 +3020,7 @@ function doctrineCard(d: DoctrineId, kinds: UnitKind[], extra: { held?: boolean 
     el('small', { className: 'doc-kind' }, `교리 · ${docGroup(D)}${extra.held ? ' · 지닌 교리' : ''}`),
     el('b', {}, D.name),
     el('span', { className: 'doc-count' }, `${D.who} ${n}${countUnit(d)}`, el('i', {}, tier ? ` · ${tier}단계` : ' · 아직 0단계')),
-    el('ol', { className: 'doc-steps' }, ...D.steps.map(([line], i) => el('li', { className: i < tier ? 'on' : '' }, el('em', {}, `${stepsAt(d)[i]}${countUnit(d)}`), line))));
+    el('ol', { className: 'doc-steps' }, ...D.steps.map(([line], i) => el('li', { className: i < tier ? 'on' : '' }, el('em', {}, `${stepsAt(d)[i]}${countUnit(d)}`), i ? `+ ${line}` : line))));
 }
 /** A doctrine's picture: its people's crest, or its trade's banner (public/assets/doctrines). */
 const DOCTRINE_ART: Record<DoctrineId, string> = {
@@ -3037,33 +3037,61 @@ function doctrineSpoilCard(d: DoctrineId, kinds: UnitKind[]) {
     el('span', { className: 'doc-pips', title: `${at.join('·')}${countUnit(d)}에서 단계가 오른다` }, ...at.map((x, i) => el('i', { className: i < tier ? 'on' : '' }, `${x}`)),
       el('em', {}, tier ? ` ${tier}단계` : ' 0단계')),
     el('p', { className: 'doc-who' }, `${D.who} ${n}${countUnit(d)}`),
-    el('p', { className: 'doc-now' }, tier ? D.steps[tier - 1][0] : `${at[0]}${countUnit(d)}부터: ${D.steps[0][0]}`),
-    ...(tier < 3 ? [el('p', { className: 'doc-whole' }, `완성 ${at[2]}${countUnit(d)}: ${D.steps[2][0]}`)] : []));
-  hoverTip(card, () => [el('b', {}, D.name), ...D.steps.map(([line], i) => el('p', {}, `${at[i]}${countUnit(d)} · ${line}`))]);
+    el('p', { className: 'doc-now' }, tier ? D.steps.slice(0, tier).map(([line]) => line).join(' / ') : `${at[0]}${countUnit(d)}부터: ${D.steps[0][0]}`),
+    ...(tier < 3 ? [el('p', { className: 'doc-whole' }, `완성 ${at[2]}${countUnit(d)}에 추가: ${D.steps[2][0]}`)] : []));
+  hoverTip(card, () => [el('b', {}, D.name), ...D.steps.map(([line], i) => el('p', {}, `${at[i]}${countUnit(d)} · ${i ? '+ ' : ''}${line}`))]);
   return card;
 }
-/** The doctrines held, as small banners: each one's name and step by those mustered; a tap shows its card. */
-function doctrineChips() {
-  const box = el('span', { className: 'doc-chips' });
-  for (const d of army?.doctrines ?? []) {
-    const n = doctrineCount(d, musterKinds()), tier = doctrineTier(n, d), next = stepsAt(d)[tier];
-    const chip = el('button', { className: `doc-chip${tier === 3 ? ' whole' : ''}`, type: 'button', title: '지닌 교리' },
-      el('span', { className: 'doc-flag', ariaHidden: 'true' }, '⚑'), `${DOCTRINES[d].name} ${tier}단계`,
-      el('small', {}, next ? ` ${n}/${next}${countUnit(d)}` : ' 완성'));
-    chip.onclick = (e: Event) => {
-      e.stopPropagation();
-      document.querySelector('.doc-pop')?.remove();
-      const pop = el('div', { className: 'doc-pop' }, doctrineCard(d, musterKinds(), { held: true }));
-      const r = chip.getBoundingClientRect();
-      pop.style.left = `${Math.max(6, Math.min(innerWidth - 300, r.left))}px`; pop.style.top = `${Math.min(innerHeight - 10, r.bottom + 6)}px`;
-      document.body.append(pop);
-      const off = () => { pop.remove(); removeEventListener('pointerdown', off, true); };
-      setTimeout(() => addEventListener('pointerdown', off, true));
-    };
-    box.append(chip);
-  }
-  return box.childElementCount ? box : null;
+/** 지도의 교리: each one's banner as a small icon in the relic row, its step on it, as the battle shows them. */
+function mapDoctrines(box: HTMLElement) {
+  const held = army?.doctrines ?? [];
+  if (!held.length) return;
+  box.prepend(...held.map((d) => {
+    const tier = doctrineTier(doctrineCount(d, musterKinds()), d);
+    const b = tipped(el('button', { type: 'button', className: `mini doc-mini${tier === 3 ? ' whole' : ''}${tier ? '' : ' idle'}`, ariaLabel: `교리 ${DOCTRINES[d].name} ${tier}단계` }), () => [doctrineCard(d, musterKinds(), { held: true })]);
+    b.innerHTML = DOCTRINE_ART[d]; b.dataset.n = String(tier);
+    return b;
+  }));
+  box.hidden = false;
 }
+/** The map's top-right corner (doctrines, relics, purse) starts right of the chapter's title, so a narrow window never lays it over the title. */
+function fitMapCorner() {
+  const corner = document.querySelector<HTMLElement>('#map .map-corner'), title = $('map-bar-title'), map = $('map');
+  if (!corner || !title || map.hidden) return;
+  corner.style.left = '';
+  const t = title.getBoundingClientRect(), m = map.getBoundingClientRect();
+  if (t.width) corner.style.left = Math.max(0, t.right - m.left + 14) + 'px';
+  foldRelics($('map-relics'));
+}
+/** 유물이 넘치면: as many as fit, then +N; a hover or tap on it opens the rest beneath it (the very buttons, so their tips still work). */
+function foldRelics(box: HTMLElement) {
+  document.querySelector('.relic-more-pop')?.remove();
+  box.querySelector('.relic-more')?.remove();
+  const items = [...box.children] as HTMLElement[];
+  items.forEach((x) => x.classList.remove('folded'));
+  if (box.hidden || box.scrollWidth <= box.clientWidth + 1) return;
+  const gap = parseFloat(getComputedStyle(box).columnGap) || 4, room = box.clientWidth - 40 - gap;
+  let used = 0, shown = 0;
+  for (const x of items) { const w = x.getBoundingClientRect().width + gap; if (used + w > room) break; used += w; shown++; }
+  const hidden = items.slice(shown);
+  if (!hidden.length) return;
+  hidden.forEach((x) => x.classList.add('folded'));
+  const more = el('button', { type: 'button', className: 'mini relic-more', ariaLabel: `유물 ${hidden.length}개 더 보기` }, `+${hidden.length}`);
+  box.append(more);
+  let pop: HTMLElement | null = null, shut = 0;
+  const close = () => { if (!pop) return; for (const x of hidden) { x.classList.add('folded'); more.before(x); } pop.remove(); pop = null; };
+  const open = () => {
+    clearTimeout(shut); if (pop) return;
+    pop = el('div', { className: 'relic-more-pop' }); hidden.forEach((x) => { x.classList.remove('folded'); pop!.append(x); });
+    document.body.append(pop);
+    const r = more.getBoundingClientRect();
+    pop.style.top = `${r.bottom + 6}px`; pop.style.left = `${Math.max(6, Math.min(innerWidth - pop.offsetWidth - 6, r.right - pop.offsetWidth))}px`;
+    pop.onmouseenter = () => clearTimeout(shut); pop.onmouseleave = () => { shut = window.setTimeout(close, 250); };
+  };
+  more.onmouseenter = open; more.onmouseleave = () => { shut = window.setTimeout(close, 250); };
+  more.onclick = (e) => { e.stopPropagation(); if (pop) close(); else open(); };
+}
+addEventListener('resize', () => fitMapCorner());
 /** The army's relics as a row of small pictures; a tap tells what one does. */
 function relicRow(box: HTMLElement) {
   box.replaceChildren(...army.relics.map((r) => {
@@ -3175,7 +3203,7 @@ function doctrineTipBody(d: DoctrineId, kinds: UnitKind[], best: boolean) {
   const D = DOCTRINES[d], at = stepsAt(d), n = doctrineCount(d, kinds), tier = doctrineTier(n, d);
   return [el('b', {}, el('span', { className: 'rar rar-doc' }, `(교리 · ${docGroup(D)})`), ` ${D.name}`),
     el('p', { className: 'tip-who' }, `${D.who} ${n}${countUnit(d)} · ${tier}단계${best ? ' · 지금 부대에 가장 어울림' : ''}`),
-    el('ol', { className: 'tip-steps' }, ...D.steps.map(([line], i) => el('li', { className: i < tier ? 'on' : '' }, el('em', {}, `${at[i]}${countUnit(d)}`), ' ', line)))];
+    el('ol', { className: 'tip-steps' }, ...D.steps.map(([line], i) => el('li', { className: i < tier ? 'on' : '' }, el('em', {}, `${at[i]}${countUnit(d)}`), ' ', i ? `+ ${line}` : line)))];
 }
 const tipped = <T extends HTMLElement>(e: T, body: () => (Node | string)[]): T => { hoverTip(e, body); return e; };
 /** 이벤트 그림책 (사건·야영지·행상인·진지): the choice cards always fit beside the picture, never a scroll — measured after
@@ -4971,7 +4999,7 @@ function finish(won: boolean) {
   for (const x of ready) if (!readyBefore.has(x)) fresh.set(x.kind, (fresh.get(x.kind) ?? 0) + 1);
   const next = $<HTMLButtonElement>('next'), again = $<HTMLButtonElement>('again'), body = $('end-body'), title = $('end-title');
   const done = won && campaignWon(army);
-  if (tracking()) recordAttempt(army, res, rep, ((army.runHistory?.elapsedMs ?? 0) - attemptStart) / 1000, coastFor(battle) ? coastHost().waves.flat() : clashFor(battle) ? clashHost().waves.flat() : convoyFor(battle) ? convoyHost().waves.flat() : streetFor(battle) ? streetHost().waves.flat() : battle.waves.flat());
+  if (tracking()) recordAttempt(army, res, rep, ((army.runHistory?.elapsedMs ?? 0) - attemptStart) / 1000, enemiesMet(battle, coastFor(battle) ? coastHost().waves.flat() : clashFor(battle) ? clashHost().waves.flat() : convoyFor(battle) ? convoyHost().waves.flat() : streetFor(battle) ? streetHost().waves.flat() : battle.waves.flat()));
   if (won && !army.developerMode) for (const key of rep.fallenLegends ?? []) loseLegend(localStorage, key); // 전설의 용사: fallen in a won fight, gone for good
   if (done && !army.developerMode) noteCleared(army.level ?? 1); // 승천: the next level opens
   const legendPick = done && !army.developerMode ? army.soldiers.filter(canBeLegend) : [];
@@ -5085,6 +5113,15 @@ function armMercs() {
 let settleTimer: ReturnType<typeof setTimeout> | undefined;
 let endStep = () => false;
 $('next').onclick = () => { if (endStep()) return; if (army.offer?.length) return showSpoils(); if (nextChapterDue()) return enterNextChapter(); showMap(); };
+/** 전역 기록의 적 구성: every foe that came on (those raised mid-fight, a hunt's marked ones, the boss) and those still to come, never fewer of a kind than the planned host. */
+function enemiesMet(b: Battle, planned: UnitKind[]): UnitKind[] {
+  const n = new Map<UnitKind, number>(), add = (k: UnitKind, m: Map<UnitKind, number>) => m.set(k, (m.get(k) ?? 0) + 1);
+  for (const u of b.units) if (u.side === 'enemy' && !u.prisoner && !u.merc) add(u.kind, n);
+  for (const k of b.waves.slice(b.wave).flat()) add(k, n);
+  const p = new Map<UnitKind, number>(); for (const k of planned) add(k, p);
+  for (const [k, c] of p) if ((n.get(k) ?? 0) < c) n.set(k, c);
+  return [...n].flatMap(([k, c]) => Array<UnitKind>(c).fill(k));
+}
 const summaryPic = (k: string, hero: boolean, m?: Member) => { const u = UNITS[k as UnitKind]; if (!u) return portrait('conscript', 1, 3.0, 0, 128); return portrait(k as UnitKind, hero ? 0 : u.tier ?? 1, u.mounted || hero ? 2.4 : 3.0, hero ? memberLook(m) : 0, 128); };
 /** A hero's own face in the run records: its stored look, or (an older record) the look of the hero of that name. */
 function memberLook(m?: Member) { if (!m?.hero) return 0; if (m.look != null) return m.look; const d = HERO_DEFS.find((x) => x.name === m.name && x.kind === m.kind); return d ? heroLook(d.id) : 0; } // a kind since removed (an old record) still gets a face
