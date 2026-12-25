@@ -76,6 +76,7 @@ export function newArmy(heroId: number, kinds: UnitKind[], seed: number, face?: 
   };
   joinHero(army, heroId, face ?? offeredFace(army, heroId));
   for (const k of kinds) addRecruit(army, k);
+  for (const x of army.soldiers) { x.traits = []; delete x.hidden; } // 첫 병사들은 기질 없이 평범하게 시작
   return army;
 }
 

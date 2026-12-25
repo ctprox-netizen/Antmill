@@ -2665,22 +2665,13 @@ function showVillage(v: Place) {
         ariaLabel: `${u.name} ${slotCost(army, slot)}금${block ? ' · ' + block : ''}` },
         el('img', { src: portrait(slot.kind, u.tier ?? 1, u.mounted ? 2.4 : 3.3), alt: '' }),
         el('span', { className: 'hire-tier' }, el('b', {}, u.name), el('i', { className: 'hire-pips', ariaLabel: `${u.tier ?? 1}티어` }, '●'.repeat(u.tier ?? 1), el('s', {}, '●'.repeat(Math.max(0, 4 - (u.tier ?? 1)))))),
-        ...(!slot.sold ? [el('span', { className: 'hire-role' }, `${roleOf(slot.kind).icon} ${roleOf(slot.kind).tag}`)] : []),
+        // 강점 칩(원거리·빠름 등)은 칸에서 빼 어지럽지 않게: 칸을 누르면 카드에서 보임
         el('span', { className: 'hire-cost' }, slot.sold ? '매진' : `${slotCost(army, slot)}`),
         ...(!slot.sold && (slot.traits?.length || slot.hidden) ? [el('span', { className: 'hire-trait' }, ...(slot.traits ?? []).map((t) => el('em', { className: traitClass(t) }, TRAITS[t].name)), ...(slot.hidden ? [el('em', { className: 'hidden' }, '?')] : []))] : []),
         ...(!slot.sold && !slotOpen(army, slot, ci) ? [el('i', { className: 'hire-lock', ariaHidden: 'true' })] : []));
       if (!slot.sold) cell.onclick = () => tapHire(v, ri, ci);
       hoverTip(cell, () => hireCard(slot.kind, slot, slotCost(army, slot), block));
-      // a 기질 chip on the cell: the mouse on it shows that 기질's note alone; off it, the soldier's card again
-      cell.querySelectorAll<HTMLElement>('.hire-trait em').forEach((em, i) => {
-        const t = slot.traits?.[i], note = t ? [el('b', {}, TRAITS[t].name), el('p', {}, TRAITS[t].note)] : [el('b', {}, '? 숨은 기질'), el('p', {}, '첫 출전 후 드러남')];
-        em.addEventListener('mouseenter', () => {
-          const tip = $('relic-tip'); tip.replaceChildren(el('div', { className: 'tb-note' }, ...note)); tip.classList.add('hover-tip'); tip.hidden = false;
-          const at = em.getBoundingClientRect(), cellAt = cell.getBoundingClientRect(); tip.style.bottom = 'auto'; tip.style.top = `${Math.min(innerHeight - tip.offsetHeight - 6, cellAt.bottom + 4)}px`; // below the cell: above it would cover the cell's own strength line
-          tip.style.left = `${Math.max(8, Math.min(innerWidth - tip.offsetWidth - 8, at.left + at.width / 2 - tip.offsetWidth / 2))}px`;
-        });
-        em.addEventListener('mouseleave', () => cell.dispatchEvent(new MouseEvent('mouseenter')));
-      });
+      // 칸 안의 기질 칩은 따로 반응하지 않음 (마우스가 지나가며 카드가 꺼졌다 켜지던 것): 기질 설명은 카드 안에
       return cell;
     });
     return el('div', { className: 'hire-row' }, head, ...cells);
@@ -3300,7 +3291,10 @@ function hireCard(k: UnitKind, slot: HireSlot, cost: number, block: string | nul
     el('div', { className: 'tb-lines' },
       el('div', { className: 'tb-ln' }, el('span', { className: 'tb-k good' }, '강함'), el('span', {}, role.strong)),
       el('div', { className: 'tb-ln' }, el('span', { className: 'tb-k bad' }, '약함'), el('span', {}, role.weak)),
-      ...(traits.length ? [el('div', { className: 'tb-ln' }, el('span', { className: 'tb-k trait' }, '기질'), el('div', { className: 'traits tb-traits' }, ...traits))] : [])),
+      ...(traits.length ? [el('div', { className: 'tb-ln' }, el('span', { className: 'tb-k trait' }, '기질'), el('div', { className: 'traits tb-traits' }, ...traits))] : []),
+      // each 기질's note right on the card, so no chip needs its own tip
+      ...(slot.sold ? [] : [...(slot.traits ?? []).map((t) => el('div', { className: 'tb-ln tb-trait-note' }, el('span', { className: 'tb-k' }, ''), el('span', {}, `${TRAITS[t].name}: ${TRAITS[t].note}`))),
+        ...(slot.hidden ? [el('div', { className: 'tb-ln tb-trait-note' }, el('span', { className: 'tb-k' }, ''), el('span', {}, '?: 숨은 기질, 첫 출전 후 드러남'))] : [])])),
     ...(grow.length ? [el('div', { className: 'tb-grow' }, el('small', {}, '승급하면'), ...grow.map((g) => el('span', {}, `${UNITS[g].name.replace(/^\S+ /, '')} · ${roleOf(g).tag}`)))] : []),
     el('div', { className: 'tb-stats foldable' },
       statBar(k, 'hp', '체력', 'heart'), statBar(k, 'dmg', '공격', 'sword'), statBar(k, 'cooldown', '간격', 'clock', `${fmt(u.cooldown)}초`),

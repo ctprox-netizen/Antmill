@@ -440,7 +440,7 @@ export class View {
     this.dustClock = 0;
     this.dustCursor = 0;
     this.overlay.replaceChildren();
-    this.markerNote = null; this.notePos = null; this.cueEdge = null; // their boxes went with the overlay: made anew when next needed
+    this.markerNote = null; this.notePos = null; this.cueEdge = null; this.cueBar = null; // their boxes went with the overlay: made anew when next needed (the countdown bar too: kept, it stayed off the page after the first battle)
     this.called.clear();
     this.tags.clear();
     this.ground = null;
@@ -1912,7 +1912,7 @@ diffuseColor *= texture2D(map, wuv);
     // 2. off screen: the edge it lies past glows red
     const tag = this.tags.get('wave');
     const off = on && !!tag?.el.classList.contains('off');
-    if (!this.cueEdge) { this.cueEdge = document.createElement('div'); this.cueEdge.className = 'wave-edge'; this.overlay.append(this.cueEdge); }
+    if (!this.cueEdge?.isConnected) { this.cueEdge = document.createElement('div'); this.cueEdge.className = 'wave-edge'; this.overlay.append(this.cueEdge); }
     this.cueEdge.hidden = !off;
     if (off && tag) {
       const m = /translate\(([-\d.]+)px, ([-\d.]+)px\)/.exec(tag.el.style.transform);
@@ -1920,10 +1920,10 @@ diffuseColor *= texture2D(map, wuv);
       this.cueEdge.classList.toggle('soon', soon);
     }
     // 3. a countdown bar under the top bar
-    if (!this.cueBar) {
+    if (!this.cueBar?.el.isConnected) { // never a box the overlay no longer holds
       const el = document.createElement('div'), fill = document.createElement('i'), text = document.createElement('span');
       el.className = 'wave-countdown'; el.append(fill, text); this.overlay.append(el);
-      this.cueBar = { el, fill, text, shown: '' };
+      this.cueBar = { el, fill, text, shown: '' }; this.cueMeasure = 0; // placed under the banners at once, not at its CSS spot for a moment
     }
     this.cueBar.el.hidden = !on;
     if (on) {
