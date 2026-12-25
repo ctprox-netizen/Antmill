@@ -358,7 +358,8 @@ export function hostFor(field: Field, n: number, seed: number, boss = false, eli
   const mixRand = rng(seed * 31 + 7);
   let mix = (kind ? Object.entries(kind.mix) : Object.entries(fieldMix(realm, field)).filter(([k]) => n >= (WAVES.from[k as UnitKind] ?? 1))) as [UnitKind, number][];
   if (!kind && mix.length) {
-    const total = mix.reduce((a, [, v]) => a + v, 0), lead = Math.floor(mixRand() * mix.length);
+    const total = mix.reduce((a, [, v]) => a + v, 0), leadRoll = Math.floor(mixRand() * mix.length);
+    const lead = FOES.lopsidedNever.includes(mix[leadRoll][0]) ? -1 : leadRoll; // a summoner (주술사, 사냥개 조련사) never leads an island: its raised and its hounds already swell it
     mix = mix.map(([k, v], i): [UnitKind, number] => [k, v * (FOES.sway[0] + mixRand() * (FOES.sway[1] - FOES.sway[0])) + (i === lead ? FOES.lead : 0)]);
     const now = mix.reduce((a, [, v]) => a + v, 0);
     mix = mix.map(([k, v]): [UnitKind, number] => [k, (v * Math.min(1, total + FOES.lead / 2)) / now]);

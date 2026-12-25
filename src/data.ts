@@ -1016,21 +1016,21 @@ export type Field = 'coast' | 'plain' | 'openfield' | 'meadow' | 'pass' | 'fores
 // crowd: how many more of the dead rise there (open ground favours the army's shooters, so the plain gets more)
 export const FIELDS: Record<Field, { name: string; note: string; trees: number; crowd?: number; muster?: number; mix: Partial<Record<UnitKind, number>> }> = {
   coast: { name: '해안', note: '언덕과 해안. 고지 확보', trees: 0.12,
-    mix: { charger: 0.25, shieldSkel: 0.2, archerSkel: 0.15, armoredSkel: 0.12, spearSkel: 0.1, shaman: 0.05 } },
+    mix: { charger: 0.25, shieldSkel: 0.2, archerSkel: 0.15, armoredSkel: 0.12, spearSkel: 0.1, shaman: 0.04 } },
   plain: { name: '평원', note: '넓고 평탄한 땅. 기병 돌격에 유리', trees: 0.04, crowd: 1.15, muster: 1,
-    mix: { charger: 0.45, shieldSkel: 0.1, archerSkel: 0.15, armoredSkel: 0.15, spearSkel: 0.1, shaman: 0.05 } },
+    mix: { charger: 0.45, shieldSkel: 0.1, archerSkel: 0.15, armoredSkel: 0.15, spearSkel: 0.1, shaman: 0.04 } },
   openfield: { name: '대초원', note: '언덕 없는 완전한 개활지. 기병 최적', trees: 0.01, crowd: 1.2, muster: 1,
-    mix: { charger: 0.4, shieldSkel: 0.12, archerSkel: 0.15, armoredSkel: 0.15, spearSkel: 0.1, shaman: 0.08 } },
+    mix: { charger: 0.4, shieldSkel: 0.12, archerSkel: 0.15, armoredSkel: 0.15, spearSkel: 0.1, shaman: 0.064 } },
   meadow: { name: '구릉 초원', note: '완만한 낮은 구릉과 넓은 초지', trees: 0.08, crowd: 1.05,
-    mix: { charger: 0.3, shieldSkel: 0.15, archerSkel: 0.15, armoredSkel: 0.15, spearSkel: 0.1, shaman: 0.08 } },
+    mix: { charger: 0.3, shieldSkel: 0.15, archerSkel: 0.15, armoredSkel: 0.15, spearSkel: 0.1, shaman: 0.064 } },
   pass: { name: '고개', note: '좁은 길목. 방패·궁수 망자 많음', trees: 0.08, muster: -1,
-    mix: { charger: 0.1, shieldSkel: 0.25, archerSkel: 0.15, armoredSkel: 0.08, spearSkel: 0.1, shaman: 0.06 } },
+    mix: { charger: 0.1, shieldSkel: 0.25, archerSkel: 0.15, armoredSkel: 0.08, spearSkel: 0.1, shaman: 0.048 } },
   forest: { name: '숲', note: '울창한 나무가 시야와 기병 진격을 방해', trees: 0.65,
-    mix: { charger: 0.2, shieldSkel: 0.15, archerSkel: 0.05, armoredSkel: 0.1, spearSkel: 0.05, shaman: 0.1 } },
+    mix: { charger: 0.2, shieldSkel: 0.15, archerSkel: 0.05, armoredSkel: 0.1, spearSkel: 0.05, shaman: 0.08 } },
   marsh: { name: '습지', note: '넓은 진창과 얕은 물웅덩이. 기병 기동에 불리', trees: 0.02, crowd: 0.95, muster: -1,
-    mix: { charger: 0.08, shieldSkel: 0.2, archerSkel: 0.08, armoredSkel: 0.12, spearSkel: 0.18, shaman: 0.08 } },
+    mix: { charger: 0.08, shieldSkel: 0.2, archerSkel: 0.08, armoredSkel: 0.12, spearSkel: 0.18, shaman: 0.064 } },
   town: { name: '시가지', note: '골목전. 갑옷 망자 많음', trees: 0.03, muster: -1,
-    mix: { charger: 0.1, shieldSkel: 0.2, archerSkel: 0.1, armoredSkel: 0.18, spearSkel: 0.1, shaman: 0.06 } },
+    mix: { charger: 0.1, shieldSkel: 0.2, archerSkel: 0.1, armoredSkel: 0.18, spearSkel: 0.1, shaman: 0.048 } },
 };
 export const FIELD_LIST = Object.keys(FIELDS) as Field[];
 /** 세력별 지형 비중: each realm's battles lean toward the ground of its concept (the dead and the north keep an even draw). */
