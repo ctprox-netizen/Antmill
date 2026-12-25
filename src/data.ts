@@ -1192,6 +1192,9 @@ export const TACTICS = {
   raidShare: 0.25, raidSpeed: 1.25, // 기습: share of a wave's fighters, how much faster they run
 };
 
+/** 유지 명령 따라와: how far from the hero its followers stand at most, how near a foe must be to be fought, how far they may stray for it. */
+export const STANCE = { followSpread: 2.6, followFight: 2.5, followLeash: 4 };
+
 export const MODES: Record<BattleMode, { name: string; icon: string; note: string; crowd: number }> = {
   breach: { name: '진지 돌파', icon: '⚑', note: '적이 진을 치고 기다린다. 깃발을 빼앗거나 모두 쓰러뜨려라', crowd: 0.9 },
   height: { name: '고지 사수', icon: '▲', note: '고지에서 시작. 비탈길로 올라오는 적을 모두 쓰러뜨려라', crowd: 1 }, // the hill is its own help: no more foes than a plain fight

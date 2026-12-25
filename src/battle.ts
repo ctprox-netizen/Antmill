@@ -3,7 +3,7 @@
 import { hasSkill } from './skills.ts';
 import { DOCTRINES, SHATTER, DOC_RULE, doctrineTier, doctrineCount, mergeFx, type DoctrineFx, type DoctrineId } from './doctrine.ts';
 import { newTally, hitKind, type Tally } from './battleWhy.ts';
-import { MERCS, musterFor, isHouse, BIG_WALL, TAUNT_REACH, SHIELD_WALL_REACH, PAVISE, RAGE, PIKE_RANK, HIGH_SADDLE, WOLF_BANNER, HOUNDS, LASSO, ASC, asc, type WoundId, CROSSBOW_SHOTS, CLASH, MACE_KINDS, inlandRealm, FOE_TREES, TACTICS, foeGrowth, growthStep, pressAt, JARL, BOSS_KITS, BOSS_OWN, bossKit, FOE_KIT, FLANK, PATH, fieldMix, RAID, REALMS, MASS, BATTLE, COUNTERS, CAMPAIGN, CAPTAIN, ELITES, FIELDS, FOES, FORM, GENERAL, GOAL, HUTS, MODE, MODES,  PRISONER, CONTRACT, type BattleMode, type Formation, type GoalKind, MASTERY, MELEE, PERKS, ROUTE, UNITS, WAVES, DIRECT_FIRE, foeTier, foeTiers, foeTierOf, stageMight, treeTier, foeLine, foeAt, foePower, wavesFor, type EliteKind, type Field, type Perk, type Realm, type RelicId, type UnitKind, type UnitStats, RELIC_DROP, PROMOTIONS, type TraitMods } from './data.ts';
+import { STANCE, MERCS, musterFor, isHouse, BIG_WALL, TAUNT_REACH, SHIELD_WALL_REACH, PAVISE, RAGE, PIKE_RANK, HIGH_SADDLE, WOLF_BANNER, HOUNDS, LASSO, ASC, asc, type WoundId, CROSSBOW_SHOTS, CLASH, MACE_KINDS, inlandRealm, FOE_TREES, TACTICS, foeGrowth, growthStep, pressAt, JARL, BOSS_KITS, BOSS_OWN, bossKit, FOE_KIT, FLANK, PATH, fieldMix, RAID, REALMS, MASS, BATTLE, COUNTERS, CAMPAIGN, CAPTAIN, ELITES, FIELDS, FOES, FORM, GENERAL, GOAL, HUTS, MODE, MODES,  PRISONER, CONTRACT, type BattleMode, type Formation, type GoalKind, MASTERY, MELEE, PERKS, ROUTE, UNITS, WAVES, DIRECT_FIRE, foeTier, foeTiers, foeTierOf, stageMight, treeTier, foeLine, foeAt, foePower, wavesFor, type EliteKind, type Field, type Perk, type Realm, type RelicId, type UnitKind, type UnitStats, RELIC_DROP, PROMOTIONS, type TraitMods } from './data.ts';
 import { soldierMods } from './traits.ts';
 import { COMMAND, DOCTRINE_LABEL, assignCommandRoles, chooseDoctrine, threatProfile, type CommandRole, type Doctrine, type Threat } from './enemyDoctrine.ts';
 import { DIRS, TILE, dist, fromWorld, key, neighbours, rng, toWorld } from './hex.ts';
@@ -64,6 +64,8 @@ export interface Unit {
   cleave?: boolean; // 적 전술 휩쓸기: its melee blow also catches the living packed beside its target
   raider?: boolean; // 적 전술 기습: it runs past the front for the army's shooters
   hold?: boolean; // allies: 위치 사수 — strike only what comes into reach, never step off the post to chase
+  stance?: 'charge' | 'follow'; // allies' standing orders (유지 명령): 돌격 seeks the nearest foe to the last; 따라와 keeps its place by a hero
+  followLead?: number; followOff?: { x: number; z: number }; // 따라와: the hero followed, and where beside him
   foe: Unit | null;
   think: number; // seconds until it next looks around
   cd: number;
@@ -1501,6 +1503,7 @@ export function order(b: Battle, ids: number[], c: { x: number; z: number }, ins
   if (!to) return;
   const members = b.units.filter((u) => ids.includes(u.id) && alive(u) && u.side === 'ally');
   if (!members.length) return;
+  for (const u of members) u.stance = undefined; // a move ends a 유지 명령
   const threat = toWorld(nearestThreat(b, to));
   let fx = threat.x - c.x, fz = threat.z - c.z;
   const fl = Math.hypot(fx, fz) || 1;
@@ -1648,6 +1651,7 @@ export function attack(b: Battle, ids: number[], foe: Unit) {
   for (const u of b.units) {
     if (!ids.includes(u.id) || !alive(u) || u.side !== 'ally') continue;
     u.target = foe; u.foe = foe; u.march = false; u.amove = false; u.homing = false; u.halt = 0; u.hold = false; u.patrol = undefined;
+    if (u.stance === 'follow') u.stance = undefined; // 돌격 goes on to the next foe once this one falls; 따라와 gives way to the order
   }
 }
 
@@ -1665,7 +1669,7 @@ export function stop(b: Battle, ids: number[]) {
   for (const u of b.units) {
     if (!ids.includes(u.id) || !alive(u) || u.side !== 'ally') continue;
     u.post = offObstacles(b, { x: u.x, z: u.z });
-    u.hold = false;
+    u.hold = false; u.stance = undefined;
     u.march = false; u.amove = false; u.target = null; u.foe = null; u.homing = false; u.halt = 0; u.patrol = undefined;
     u.kiteX = u.kiteZ = undefined; u.kiteUntil = 0; u.kiteTarget = undefined;
     u.wheelPhase = undefined; u.wheelTarget = undefined; u.wheelUntil = 0;
@@ -1681,8 +1685,31 @@ export function holdGround(b: Battle, ids: number[], on: boolean) {
   for (const u of b.units) {
     if (!ids.includes(u.id) || !alive(u) || u.side !== 'ally') continue;
     u.hold = on;
+    if (on) u.stance = undefined; // 위치 사수 in place of any 유지 명령
     if (on) { resetMountedRun(u); u.post = { x: u.x, z: u.z }; u.patrol = undefined; u.march = false; u.amove = false; u.target = null; u.foe = null; u.homing = false; } // held right where it stands
   }
+}
+
+/** 유지 명령: 돌격 (seek the nearest foe, on and on), 따라와 (keep beside a hero: the squad's own, else the nearest), or none.
+ *  Any other order (move, attack, hold) ends it. False when 따라와 finds no hero to follow. */
+export function setStance(b: Battle, ids: number[], stance: 'charge' | 'follow' | null): boolean {
+  const us = b.units.filter((u) => ids.includes(u.id) && alive(u) && u.side === 'ally');
+  const heroes = b.units.filter((h) => h.hero && alive(h) && h.side === 'ally');
+  if (stance === 'follow' && !heroes.some((h) => !ids.includes(h.id)) && !(heroes.length && us.some((u) => !u.hero))) return false;
+  for (const u of us) {
+    u.stance = undefined; u.followLead = undefined; u.followOff = undefined;
+    if (!stance) continue;
+    if (stance === 'follow') {
+      const pick = (hs: Unit[]) => hs.filter((h) => h !== u).sort((p, q) => d2(u, p) - d2(u, q))[0];
+      const lead = pick(heroes.filter((h) => h.squad === u.squad && !ids.includes(h.id))) ?? pick(heroes.filter((h) => !ids.includes(h.id))) ?? pick(heroes.filter((h) => h.squad === u.squad)) ?? pick(heroes);
+      if (!lead || u.hero && lead === u) continue;
+      const dx = u.x - lead.x, dz = u.z - lead.z, l = Math.hypot(dx, dz), k = l > STANCE.followSpread ? STANCE.followSpread / l : 1;
+      u.followLead = lead.id; u.followOff = { x: dx * k, z: dz * k };
+    }
+    u.stance = stance;
+    resetMountedRun(u); u.hold = false; u.patrol = undefined; u.march = false; u.amove = false; u.target = null; u.homing = false;
+  }
+  return true;
 }
 
 /** Where trouble comes from: the nearest enemy, else the graves. */
@@ -2600,7 +2627,17 @@ function act(b: Battle, u: Unit, dt: number) {
       return;
     }
   }
-  if (b.hunt && u.side === 'ally' && !u.march && !u.hold && (!u.target || !alive(u.target)) && !(u.foe && alive(u.foe) && d2(u, u.foe) < 3)) { // a skirmish: go after the nearest of the dead
+  if (u.side === 'ally' && u.stance === 'follow') { // 따라와: its place beside the hero moves with him; a foe close by is fought first
+    const lead = b.units.find((h) => h.id === u.followLead);
+    if (!lead || !alive(lead)) { u.stance = undefined; u.post = offObstacles(b, { x: u.x, z: u.z }); }
+    else {
+      const spot = offObstacles(b, { x: lead.x + u.followOff!.x, z: lead.z + u.followOff!.z });
+      u.post = spot;
+      const busy = u.foe && alive(u.foe) && (inReach(u, u.foe, b) || d2(u, u.foe) < STANCE.followFight) && d2(u, spot) < STANCE.followLeash;
+      if (!busy && d2(u, spot) > 0.9) { u.foe = null; return moveTo(b, u, spot, dt); }
+    }
+  }
+  if ((b.hunt || u.stance === 'charge') && u.side === 'ally' && !u.march && !u.hold && (!u.target || !alive(u.target)) && !(u.foe && alive(u.foe) && d2(u, u.foe) < 3)) { // a skirmish: go after the nearest of the dead
     let n: Unit | null = null;
     for (const o of b.units) if (alive(o) && o.side === 'enemy' && o.rising <= 0 && (!n || d2(u, o) < d2(u, n))) n = o;
     u.target = n;
