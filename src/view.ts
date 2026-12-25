@@ -3710,22 +3710,60 @@ function convoyDecor(island: Island, map: Chapter4Convoy, units: Unit[], props: 
     const farm = first('burntFarm', { h: 1.7 }, 2.0, [[s0, side * 3.8], [s0 + 3, side * 3.9], [s0 - 3, side * 3.7], [s0 + 6, side * 4.0], [s0, -side * 3.8]], (_, d) => facing(d) + (rand() - 0.5) * 0.4);
     if (farm) for (let i = 0; i < 3; i++) { const a = rand() * Math.PI * 2, d = 2.6 + rand() * 0.8; put(['barrels', 'crates', 'fascines'][i], i === 2 ? { len: 1.1 } : { h: 0.5 }, { x: farm.x + Math.cos(a) * d, z: farm.z + Math.sin(a) * d }, 0.55, rand() * 3); }
   }
-  // the creek, across the floor halfway, and the road's bridge over it
-  const cs = L * 0.52;
-  if (put('bridge', { len: 2.8 }, map.at(cs, 0), 0.6, roadYaw, true)) {
-    const water = new THREE.MeshLambertMaterial({ color: '#4f7f86', transparent: true, opacity: 0.88 });
-    for (let d = -4.6; d <= 4.6; d += 0.5) {
-      if (Math.abs(d) < 1.4) continue; // under the bridge
-      const p = map.at(cs + Math.sin(d * 0.9) * 0.35, d), y = groundAt(island, p.x, p.z);
-      const seg = new THREE.Mesh(new THREE.BoxGeometry(1.1 - Math.abs(d) * 0.07, 0.04, 0.6), water);
-      seg.position.set(p.x, y + 0.03, p.z); seg.rotation.y = roadYaw; group.add(seg);
-    }
-    for (const d of [-4.4, -3.2, 2.9, 4.5]) { const p = map.at(cs + (rand() - 0.5) * 1.2, d + (rand() - 0.5) * 0.4); put(rand() < 0.5 ? 'rock' : 'boulder', { h: 0.35 + rand() * 0.3 }, p, 0.35, rand() * 6); }
+  // the creek and the road's bridge over it: a winding ribbon of water on a muddy bed, stones and reeds along its banks
+  const cs = map.length * 0.52;
+  put('bridge', { len: 2.8 }, map.at(cs, 0), 0.6, roadYaw, true);
+  group.add(creekMesh(island, map.creek));
+  for (const [i, c] of map.creek.entries()) {
+    if (i % 12 || rand() < 0.35) continue;
+    const k = i + 1 < map.creek.length ? map.creek[i + 1].p : c.p, dx = k.x - c.p.x, dz = k.z - c.p.z, n = Math.hypot(dx, dz) || 1, side = rand() < 0.5 ? -1 : 1;
+    const p = { x: c.p.x - (dz / n) * side * (c.w * 0.55 + 0.25), z: c.p.z + (dx / n) * side * (c.w * 0.55 + 0.25) };
+    put(rand() < 0.5 ? 'rock' : 'boulder', { h: 0.25 + rand() * 0.25 }, p, 0.25, rand() * 6);
   }
   // trees felled along the slopes by the road, lying roughly along it
   for (let s = 14; s < L - 8; s += 9 + rand() * 6) { const side = rand() < 0.5 ? -1 : 1; first('fallenTree', { len: 2.6 }, 1.0, [[s, side * (3.2 + rand())], [s + 2, side * 3.6], [s, -side * 3.4]], () => roadYaw + (rand() - 0.5) * 0.8); }
   // rocks on the floor's edges
   for (let s = 12; s < L - 6; s += 5 + rand() * 5) { const d = (rand() < 0.5 ? -1 : 1) * (2.4 + rand() * 2); put(rand() < 0.5 ? 'rock' : 'boulder', { h: 0.4 + rand() * 0.4 }, map.at(s, d), 0.45, rand() * 6); }
+  return group;
+}
+/** The convoy's creek: a muddy bed a little wider than the water, and the water over it, lighter at the middle where it runs
+ *  deepest-looking and darker at its edges; both lie on the ground's shape a hair above it. */
+function creekMesh(island: Island, line: { p: { x: number; z: number }; w: number }[]) {
+  const group = new THREE.Group(), COLS = [-1, -0.66, -0.33, 0, 0.33, 0.66, 1];
+  // the highest ground right round a point, so where the ground steps the water runs over the lip instead of under it
+  // the ground plateaus to sharp cliffs, and a cliff's line crosses the stream aslant: each row across the stream takes the
+  // highest ground under it, so the water lies level across and drops over a cliff as a little fall, never torn along its edge
+  const rawY = line.map((c, i) => {
+    const a = line[Math.max(0, i - 1)].p, b = line[Math.min(line.length - 1, i + 1)].p, n = Math.hypot(b.x - a.x, b.z - a.z) || 1;
+    const nx = -(b.z - a.z) / n, nz = (b.x - a.x) / n, half = c.w * 0.5 + 0.35;
+    return Math.max(...[-1, -0.5, 0, 0.5, 1].map((k) => groundAt(island, c.p.x + nx * half * k, c.p.z + nz * half * k)));
+  });
+  // where it runs along a cliff's line it would hop up and down it row by row: the highest of the rows round each, so it
+  // keeps to the upper side there and drops once
+  const highY = rawY.map((_, i) => Math.max(...rawY.slice(Math.max(0, i - 5), i + 6)));
+  // and the ground climbs in small steps: averaged over the same rows the water runs down a slope smoothly (every row it
+  // averages is at least as high as the ground under this one, so it never sinks below it)
+  const rowY = highY.map((_, i) => { const w = highY.slice(Math.max(0, i - 5), i + 6); return w.reduce((a, b) => a + b, 0) / w.length; });
+  const ribbon = (extra: number, lift: number, mid: THREE.Color, rim: THREE.Color) => {
+    const pos: number[] = [], col: number[] = [], idx: number[] = [];
+    for (const [i, c] of line.entries()) {
+      const a = line[Math.max(0, i - 1)].p, b = line[Math.min(line.length - 1, i + 1)].p, dx = b.x - a.x, dz = b.z - a.z, n = Math.hypot(dx, dz) || 1;
+      const nx = -dz / n, nz = dx / n, taper = Math.min(1, i / 12, (line.length - 1 - i) / 12), half = (c.w * 0.5 + extra) * (0.4 + 0.6 * taper);
+      for (const k of COLS) {
+        const x = c.p.x + nx * half * k, z = c.p.z + nz * half * k;
+        pos.push(x, rowY[i] + lift, z);
+        const cc = rim.clone().lerp(mid, 1 - Math.abs(k) ** 2); col.push(cc.r, cc.g, cc.b);
+      }
+      const w = COLS.length; if (i) for (let j = 0; j < w - 1; j++) { const o = (i - 1) * w + j, q = i * w + j; idx.push(o, q, o + 1, o + 1, q, q + 1); }
+    }
+    const g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
+    g.setIndex(idx); g.computeVertexNormals();
+    const m = new THREE.Mesh(g, new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -2 - lift * 40 }));
+    m.receiveShadow = true; return m;
+  };
+  group.add(ribbon(0.32, 0.03, new THREE.Color('#5a4a32'), new THREE.Color('#6b6a45')));
+  group.add(ribbon(0, 0.08, new THREE.Color('#6fa3a8'), new THREE.Color('#3f6f74')));
   return group;
 }
 /** Scenery that never moves, drawn as one mesh per material (and shadow setting) rather than one per stake, shield and

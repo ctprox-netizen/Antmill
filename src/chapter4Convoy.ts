@@ -21,6 +21,7 @@ export interface Chapter4Convoy {
   road: (s: number) => number; // the road's line: how far across from the field's line, this far along
   at: (s: number, d?: number) => P; // the spot this far along the valley and this far across from the road (either side)
   path: P[]; // the train's way, start to end
+  creek: { p: P; w: number }[]; // a stream down out of the woods on one side, across the valley floor under the road's bridge and away into the woods on the other: its line and width
   edges: [Tile[], Tile[]]; // the woods' outer edge on either side (-1, +1): where ambushers come out of the forest
   length: number;
 }
@@ -51,10 +52,21 @@ export function makeChapter4Convoy(seed = 211): Chapter4Convoy {
   for (const p of path) { const t = tileAt({ island: { tiles } } as unknown as Battle, p.x, p.z); if (t) { t.tree = false; delete t.rock; } }
   for (const t of all) if (t.road) { t.tree = false; delete t.rock; }
   camp.tree = false; delete camp.rock;
+  // the creek: winding across the valley halfway along, from one edge of the field to the other; no tree or rock stands in it
+  const cr = rng(seed * 13 + 7), cph = [cr(), cr(), cr()].map((v) => v * Math.PI * 2), cs = LEN * 0.52, creek: { p: P; w: number }[] = [];
+  for (let d = -30; d <= 30; d += 0.1) {
+    const s = cs + 1.6 * Math.sin(d * 0.21 + cph[0]) * Math.min(1, Math.abs(d) / 3) + 0.7 * Math.sin(d * 0.53 + cph[1]) * Math.min(1, Math.abs(d) / 3);
+    const p = at(s, d);
+    if (!tileAt({ island: { tiles } } as unknown as Battle, p.x, p.z)) { if (creek.length) break; continue; }
+    creek.push({ p, w: 0.75 + 0.25 * Math.sin(d * 0.37 + cph[2]) + (Math.abs(d) < 5 ? 0.25 : 0) });
+  }
+  for (const { p } of creek) for (const [ox, oz] of [[0, 0], [0.7, 0], [-0.7, 0], [0, 0.7], [0, -0.7]]) {
+    const t = tileAt({ island: { tiles } } as unknown as Battle, p.x + ox, p.z + oz); if (t) { t.tree = false; delete t.rock; }
+  }
   const edges: [Tile[], Tile[]] = [-1, 1].map((k) => all.filter((t) => t.coast && Math.sign(across(toWorld(t)) - road(along(toWorld(t)))) === k && along(toWorld(t)) > 8 && along(toWorld(t)) < LEN - 4)) as [Tile[], Tile[]];
   for (const e of edges) for (const t of e) { t.tree = false; delete t.rock; }
   const island: Island = { seed, convoy: true, continental: true, relief: 1.2, field: 'forest', tiles, camp, graves: [nearest(at(LEN - 5))], axis: U }; // graves: the valley's far end, where the army faces
-  return { island, camp, road, at, path, edges, length: LEN };
+  return { island, camp, road, at, path, creek, edges, length: LEN };
 }
 
 export interface ConvoyBattle {
