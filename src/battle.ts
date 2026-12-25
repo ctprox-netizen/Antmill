@@ -366,9 +366,10 @@ export function hostFor(field: Field, n: number, seed: number, boss = false, eli
   // 극단 편성: now and then an ordinary island sends almost nothing but one kind (its own draw, so the rest stays as it was)
   const odd = rng(seed * 4241 + 5);
   let lopsided: UnitKind | undefined;
-  if (!kind && !boss && !goal && n >= FOES.lopsidedFrom && mix.length > 1 && odd() < FOES.lopsided) {
-    const pick = mix.filter(([k]) => k !== R.filler);
-    lopsided = (pick.length ? pick : mix)[Math.floor(odd() * (pick.length || mix.length))][0];
+  const lopsidedOk = mix.filter(([k]) => !FOES.lopsidedNever.includes(k)); // never a summoner: 35 houndmasters would loose 70 hounds
+  if (!kind && !boss && !goal && n >= FOES.lopsidedFrom && mix.length > 1 && lopsidedOk.length && odd() < FOES.lopsided) {
+    const pick = lopsidedOk.filter(([k]) => k !== R.filler);
+    lopsided = (pick.length ? pick : lopsidedOk)[Math.floor(odd() * (pick.length || lopsidedOk.length))][0];
     const rest = mix.filter(([k]) => k !== lopsided), sum = rest.reduce((a, [, v]) => a + v, 0) || 1;
     mix = [[lopsided, FOES.lopsidedShare], ...rest.map(([k, v]): [UnitKind, number] => [k, (v / sum) * (1 - FOES.lopsidedShare)])];
   }
