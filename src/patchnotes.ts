@@ -2,6 +2,11 @@
 export interface PatchNote { v: string; d: string; items: string[] } // d: the day it shipped (KST, YYYY-MM-DD): the notes are tabbed by day
 
 export const PATCH_NOTES: PatchNote[] = [
+  { v: '0.228.1', d: '2026-12-25', items: [
+    '편성 화면과 전투 시작의 적 전술 표시 제거.',
+    '편성 카드의 +/- 단추 제거: 두 번 누르거나 끌어서 넣고 빼기로 변경.',
+    '부상 표시를 카드 오른쪽 위로 옮겨 교리·장비 표시와 겹치던 문제 수정.',
+  ] },
   { v: '0.228.0', d: '2026-12-25', items: [
     '장 난이도 상승 개선: 2·3장 첫 전투가 앞 장 마지막과 비슷한 난도로 시작하도록 변경.',
     '2·3장 적의 상위 티어 비율이 장이 진행될수록 계속 오르도록 변경.',
