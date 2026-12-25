@@ -1,8 +1,9 @@
 // Independent chapter 4 node 1 adapter, using dedicated Black Crown unit IDs.
 import { addUnitAt, startBattle, step, tileAt, type Battle, type Unit, type Host } from './battle.ts';
 import { type Army } from './army.ts';
-import { MODE, UNITS, type UnitKind } from './data.ts';
+import { MODE, UNITS, type Origin, type UnitKind } from './data.ts';
 import { toWorld } from './hex.ts';
+import { legionPeople } from './chapter4Clash.ts';
 import { advanceCoastAssault, CHAPTER4_COAST_RULES, initialCoastAssault, makeChapter4Coast, type CoastAssaultState, type Chapter4Coast } from './chapter4Coast.ts';
 
 export const COAST_ENEMY_FACTION = { id: 'blackCrown', name: '검은왕관 수비군' } as const;
@@ -40,6 +41,8 @@ function activate(u:Unit) {
 /** The caller supplies the actual surviving army and its chosen squads.
  *  Only the first 20 active soldiers deploy; the saved army itself is unchanged.
  *  Temporary relic/mercenary reinforcements retain the engine's normal rules. */
+/** Who rows the landing boats: the coalition people's own levies. */
+export const OARSMEN: Partial<Record<Origin, UnitKind>> = { coast: 'conscript', mountain: 'highlander', forest: 'woodsman', wetland: 'marshRecruit', nomad: 'nomadRecruit' };
 export function startCoastBattle(army:Army,seed=401):CoastBattle {
   const map=makeChapter4Coast(seed);
   const selected={...army,soldiers:army.soldiers.filter(s=>(s.squad??1)>0).slice(0,CHAPTER4_COAST_RULES.deployedSoldiers),
@@ -47,6 +50,7 @@ export function startCoastBattle(army:Army,seed=401):CoastBattle {
   // Prevent the existing inland-realm generator from replacing the authored map.
   const b=startBattle({...map.island,continental:true},selected,seed,false,false,undefined,{waves:[],tiers:[]});
   b.island=map.island;
+  b.oarsmen=OARSMEN[legionPeople(army,()=>0)]??'conscript';
   b.foeMight=1; // explicit per-role tuning, independent of the former chapter's difficulty curve
   b.huts=undefined; b.features=undefined; b.tactics=[];
   // An unscheduled empty wave sentinel keeps ordinary elimination victory disabled.

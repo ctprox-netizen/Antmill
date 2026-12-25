@@ -2018,6 +2018,53 @@ export class Figure {
     this.hitSide = Math.random() < 0.5 ? -1 : 1;
     this.play('dodge');
   }
+  /** 노잡이: the weapon put away and the shield arm swapped for a bare one (the right arm, mirrored), for a levy at an oar. */
+  rower() {
+    if (this.weapon) this.weapon.visible = false;
+    if (this.gripWeapon) this.gripWeapon.visible = false;
+    this.shield = false;
+    for (const { leg } of this.legsAt) leg.visible = false; // sat on the thwart: the legs are under it, never through the hull
+    if (!this.sculpted) { // drawn: both arms rebuilt empty-handed
+      const key = `${this.bakeId || this.kind}rower`;
+      let b = baked.get(key);
+      if (!b) { b = build({ ...this.spec, shield: undefined, weapon: 'none' as Weapon }); baked.set(key, b); }
+      for (const [arm, part] of [[this.armR, b.armR], [this.armL, b.armL]] as const) {
+        for (const m of [...arm.children]) if (m instanceof THREE.Mesh) arm.remove(m);
+        for (const [geo, mat] of [[part.solid, this.solid], [part.cloth, this.cloth]] as const) if (geo) { const m = new THREE.Mesh(geo, mat); m.castShadow = true; arm.add(m); }
+      }
+      return;
+    }
+    const bare = this.armR.children.find((c): c is THREE.Mesh => c instanceof THREE.Mesh);
+    if (!bare) return;
+    for (const c of [...this.armL.children]) this.armL.remove(c);
+    const geo = bare.geometry.clone().scale(-1, 1, 1); this.ownedGeometry.add(geo);
+    const m = new THREE.Mesh(geo, bare.material); m.castShadow = true; this.armL.add(m);
+    this.armL.position.set(-this.shR.x, this.shR.y, this.shR.z);
+  }
+  /** Each arm at rest, shoulder to hand (its farthest point): the reach turns that onto a target, and its length is the arm's. */
+  private restHand(arm: THREE.Group) {
+    const d = new THREE.Vector3(0, -0.2, 0), v = new THREE.Vector3(); let far = 0;
+    for (const m of arm.children) if (m instanceof THREE.Mesh) {
+      const p = m.geometry.getAttribute('position');
+      for (let i = 0; i < p.count; i++) { v.fromBufferAttribute(p, i); const l = v.lengthSq(); if (l > far) { far = l; d.copy(v); } }
+    }
+    return d;
+  }
+  private rest: [THREE.Vector3, THREE.Vector3] | null = null;
+  /** The arms pointed at two spots given in the body's own units (right hand, left hand), `k` 0 letting them hang; returns
+   *  where the hands really are, in the world (an arm only reaches so far), so a held thing can be laid through them. */
+  reachHands(r: THREE.Vector3, l: THREE.Vector3, k = 1): [THREE.Vector3, THREE.Vector3] {
+    this.rest ??= [this.restHand(this.armR), this.restHand(this.armL)];
+    const q = new THREE.Quaternion(), d = new THREE.Vector3(), out: THREE.Vector3[] = [];
+    for (const [arm, at, rest] of [[this.armR, r, this.rest[0]], [this.armL, l, this.rest[1]]] as const) {
+      d.copy(at).sub(arm.position).normalize();
+      q.setFromUnitVectors(rest.clone().normalize(), d);
+      arm.quaternion.identity().slerp(q, k);
+      arm.updateWorldMatrix(true, false);
+      out.push(arm.localToWorld(rest.clone()));
+    }
+    return [out[0], out[1]];
+  }
   /** The general throws its shield away: the left arm is rebuilt bare, and the body no longer braces behind it. */
   dropShield() {
     if (!this.shield || this.sculpted) return;

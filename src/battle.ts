@@ -255,6 +255,7 @@ function flightTime(u: Unit, o: Unit) {
   return DIRECT_FIRE.has(u.kind) ? 0.2 + d * 0.015 : 0.3 + d * 0.03;
 }
 export interface Battle {
+  oarsmen?: UnitKind; // 4장 상륙: the coalition people's levies, rowing the boats in (drawn only, never fighting)
   flying?: { at: number; run: () => void }[]; // shots in the air, landing at their time
   enemyOperations?:EnemyOperation[];
   enemyOperationNext?:number;

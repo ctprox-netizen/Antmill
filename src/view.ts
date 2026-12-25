@@ -800,9 +800,9 @@ export class View {
       const boats = Math.min(5, Math.max(1, Math.ceil(allies.length / 4))), per = Math.max(4, Math.ceil(allies.length / boats));
       const crews = Array.from({ length: boats }, (_, i) => allies.slice(i * per, (i + 1) * per).map((u) => u.id)).filter((c, i) => c.length || i === 0);
       const shoreAt = (x: number) => { let z = home.z; while (z < home.z + 12 && groundAt(b.island, x, z) > SEA_Y) z += 0.25; return z; }; // the water's edge out from the landing
-      const gap = lateModels.ch4 ? 3.5 : 2.7;
+      const gap = lateModels.ch4 ? 4.6 : 2.7;
       crews.forEach((crew, i) => {
-        const built = lateModels.ch4 ? landingBoat(lateModels.ch4, crew.length) : null;
+        const built = lateModels.ch4 ? landingBoat(lateModels.ch4, crew.length, b.oarsmen ?? 'conscript') : null;
         const S = 1.25, x = home.x + (i - (crews.length - 1) / 2) * gap, z = shoreAt(x) + (built ? BOAT_LEN * 0.42 : 1.15 * S) - 0.25;
         const g = built?.g ?? longship(b.island, b.island.camp, 'north');
         if (!built) g.scale.setScalar(S);
@@ -1143,11 +1143,12 @@ diffuseColor *= texture2D(map, wuv);
         sailing = true;
         continue;
       }
-      // pushed off stern first, clear of the boats beside it (the big boats need the room), swung round, bow to the sea, then
-      // rowing out faster and faster
-      const big = !!boat.oars, back = big ? Math.min(1, (t - boat.leave) / 2.4) : 0, d = t - boat.leave - (big ? 2.2 : 0);
+      // pushed off stern first, swung round, bow to the sea, then rowing out faster and faster. The big boats each back off
+      // their own distance (one more boat length each down the line), so no two swing round side by side and hit
+      const rank = this.fleet.indexOf(boat) % 3, far = 1.15 + rank * 1.2, backT = 2.4 + rank * 1.6;
+      const big = !!boat.oars, back = big ? Math.min(1, (t - boat.leave) / backT) : 0, d = t - boat.leave - (big ? backT - 0.2 : 0);
       const turn = Math.min(1, Math.max(0, d) / 2.2), ease = turn * turn * (3 - 2 * turn), away = Math.max(0, d - 1.4) ** 2 * 0.8;
-      g.position.set(boat.x + Math.sin(ease * Math.PI) * 0.8, SEA_Y + bob * Math.max(ease, back), boat.z + back * back * (3 - 2 * back) * BOAT_LEN * 1.15 + 0.9 * ease + away);
+      g.position.set(boat.x + Math.sin(ease * Math.PI) * 0.8, SEA_Y + bob * Math.max(ease, back), boat.z + back * back * (3 - 2 * back) * BOAT_LEN * (big ? far : 0) + 0.9 * ease + away);
       g.rotation.set(pitch * ease, Math.PI * ease + yaw * ease, roll * ease);
       rowOars(boat.oars, c, ease);
       g.visible = away < 46;
@@ -3022,45 +3023,70 @@ function shipYaw(sh: { dx: number; dz: number; hx: number; hz: number }, k: numb
 
 /** 북방: a longship run in at a landing, its striped sail still up, riding clear of the shore. */
 const BOAT_LEN = 6.2;
-type Oar = { pivot: THREE.Object3D; side: number; phase: number; rower: THREE.Object3D };
+type Oar = { pivot: THREE.Object3D; side: number; phase: number; rower: THREE.Object3D; fig: Figure };
 /** 상륙선 (public/models/ch4.glb's landingBoatBare, the oars it was made with cut off): about the old longship's size, bow
  *  (the banner) toward -z, sitting in the water to its waterline; three oars a side at the rowlocks that row while it is
  *  under way, and a place on its floor for each of its men. */
-function landingBoat(model: GLTF, crew: number) {
+function landingBoat(model: GLTF, crew: number, oarsman: UnitKind) {
   const g = new THREE.Group(), L = BOAT_LEN;
   const hull = piece(model, 'landingBoatBare', { len: L });
   hull.rotation.y = -Math.PI / 2; hull.position.y = -0.16; // length along z, bow forward; the keel under the water
   g.add(hull);
   const W = L * 0.19, rim = L * 0.165 - 0.16, floor = L * 0.08 - 0.16;
   const wood = new THREE.MeshLambertMaterial({ color: '#6b4a2c' }), blade = new THREE.MeshLambertMaterial({ color: '#7a5634' });
-  const shaft = new THREE.CylinderGeometry(0.025, 0.025, 1.5, 5); shaft.rotateZ(Math.PI / 2); shaft.translate(0.75, 0, 0);
-  const paddle = new THREE.BoxGeometry(0.34, 0.02, 0.13); paddle.translate(1.4, 0, 0);
+  // the loom runs inboard past the pivot to a handle in the rower's hands
+  // short enough outboard that no blade reaches over the next boat
+  const shaft = new THREE.CylinderGeometry(0.025, 0.025, 1.85, 5); shaft.rotateZ(Math.PI / 2); shaft.translate(0.175, 0, 0);
+  const paddle = new THREE.BoxGeometry(0.3, 0.02, 0.13); paddle.translate(1.0, 0, 0);
   const oars: Oar[] = [];
   for (const side of [-1, 1]) for (const [i, z] of [-0.2, 0.0, 0.2].map((f) => f * L).entries()) {
-    const pivot = new THREE.Group(); pivot.position.set(side * (W - 0.05), rim, z);
+    const pivot = new THREE.Group(); pivot.position.set(side * (W - 0.08), rim + 0.05, z); // the rowlock: on top of the gunwale, between its two thole pins
     const arm = new THREE.Group(); arm.rotation.y = side > 0 ? 0 : Math.PI; pivot.add(arm); // pointing out over its own side
     const o = new THREE.Mesh(shaft, wood), p = new THREE.Mesh(paddle, blade); o.castShadow = p.castShadow = true; arm.add(o, p);
-    // its rower: one of the coast's levies, sat on the thwart by the oar facing the stern (legs down out of sight), leaning to the stroke
-    const fig = new Figure('conscript', 1); fig.update(0, false);
-    const rower = new THREE.Group(); rower.position.set(side * (W - 0.42), floor - 0.3, z + 0.12); rower.add(fig.root);
-    fig.root.scale.setScalar(FIG);
-    g.add(pivot, rower); oars.push({ pivot: arm, side, phase: i * 0.12, rower });
+    // the thole pins: two short pegs standing up out of the gunwale either side of the loom, which turns between them
+    for (const dz of [-0.06, 0.06]) { const pin = new THREE.Mesh(THOLE, wood); pin.position.set(side * (W - 0.08), rim + 0.02, z + dz); g.add(pin); }
+    // its rower: one of the coast's levies, unarmed, sat on the thwart inboard of the oar facing the stern (legs down out of
+    // sight), both hands on the handle and leaning to the stroke
+    const fig = new Figure(oarsman, 1); fig.update(0, false); fig.rower();
+    const rower = new THREE.Group(); rower.position.set(side * (W - 0.48), floor + 0.24, z + 0.3); rower.rotation.order = 'YXZ'; rower.rotation.y = Math.PI;
+    rower.add(fig.root); fig.root.scale.setScalar(FIG);
+    // the thwart he sits on, plank across from his side toward the middle
+    const thwart = new THREE.Mesh(THWART, wood); thwart.position.set(side * (W - 0.5), floor + 0.22, z + 0.3); thwart.castShadow = true; g.add(thwart);
+    g.add(pivot, rower); oars.push({ pivot: arm, side, phase: i * 0.12, rower, fig });
   }
   const seats: THREE.Vector3[] = [];
-  // the army stands down the middle between the rowers, two abreast, bow to stern
-  const n = Math.max(4, crew), rows = Math.ceil(n / 2);
-  for (let j = 0; j < n; j++) seats.push(new THREE.Vector3(((j % 2) - 0.5) * W * 0.55, floor, (-0.3 + (rows > 1 ? Math.floor(j / 2) / (rows - 1) : 0.5) * 0.58) * L + (j % 2) * 0.18));
+  // the army stands down the middle, clear of the rowers either side: one file bow to stern, a little zigzag (two abreast,
+  // tight, only for a crowded boat)
+  const n = Math.max(4, crew), abreast = n > 6 ? 2 : 1, rows = Math.ceil(n / abreast);
+  for (let j = 0; j < n; j++) {
+    const row = Math.floor(j / abreast), x = abreast === 2 ? ((j % 2) - 0.5) * 0.4 : (row % 2 ? 0.08 : -0.08);
+    seats.push(new THREE.Vector3(x, floor, (-0.32 + (rows > 1 ? row / (rows - 1) : 0.5) * 0.62) * L + (abreast === 2 ? (j % 2) * 0.2 : 0)));
+  }
   return { g, oars, seats };
 }
 /** The oars' stroke: swept fore and aft, dipped in for the pull and lifted for the return; `amount` 0 ships them: swung
  *  aft to lie along the gunwale, just clear of the water and the sand. */
+const THOLE = new THREE.CylinderGeometry(0.025, 0.03, 0.16, 5), THWART = new THREE.BoxGeometry(0.75, 0.06, 0.3);
+const OAR_OUT = new THREE.Vector3(1, 0, 0), OAR_REST = new THREE.Quaternion(), OAR_HELD = new THREE.Quaternion();
+const GRIP_R = new THREE.Vector3(), GRIP_L = new THREE.Vector3(), OAR_TMP = new THREE.Vector3();
+/** The stroke, led by the rower: his hands go round their loop (forward and up to catch, back to the chest on the pull, down
+ *  for the return) and the oar is laid through them from its rowlock, so the blade sweeps and dips on the other side of the
+ *  pivot and the loom never leaves the hands. `amount` 0 ships the oars, swung aft along the gunwale, hands on the knees. */
 function rowOars(oars: Oar[] | undefined, clock: number, amount: number) {
   if (!oars) return;
   for (const o of oars) {
     const a = clock * 2.6 + o.phase, rest = 1 - amount;
-    const sweep = Math.sin(a) * 0.45 * amount - 1.4 * rest, dip = (Math.cos(a) * 0.12 + 0.22) * amount - 0.04 * rest;
-    o.pivot.rotation.set(0, (o.side > 0 ? 0 : Math.PI) + sweep * o.side, -dip);
-    o.rower.rotation.x = -Math.sin(a) * 0.32 * amount; // forward to catch, back on the pull; sat up once the oars are in
+    o.rower.rotation.x = Math.sin(a) * 0.3 * amount; // leaning in to the catch, back on the pull
+    const y = 0.62 + Math.cos(a) * 0.05, z = 0.17 + Math.sin(a) * 0.06; // the hands' loop, in the body's units
+    o.rower.updateWorldMatrix(true, true);
+    const [r, l] = o.fig.reachHands(GRIP_R.set(0.17, y, z), GRIP_L.set(-0.17, y, z), Math.min(1, amount * 1.5));
+    const pivot = o.pivot.parent!; // the rowlock; the oar turns on it
+    OAR_REST.setFromEuler(new THREE.Euler(0, (o.side > 0 ? 0 : Math.PI) - 1.4 * o.side, -0.04));
+    pivot.updateWorldMatrix(true, false);
+    // the loom out through the middle of the two hands: its outboard end points away from them
+    const mid = pivot.worldToLocal(OAR_TMP.copy(r).add(l).multiplyScalar(0.5));
+    OAR_HELD.setFromUnitVectors(OAR_OUT, mid.negate().normalize());
+    o.pivot.quaternion.copy(OAR_REST).slerp(OAR_HELD, Math.min(1, amount * 1.5));
   }
 }
 function longship(island: Island, t: Tile, realm: Realm = 'north') {
