@@ -44,7 +44,13 @@ export function resolveCursor(s: CursorState): GameCursor {
 export function cursorAsset(base: string, cursor: GameCursor): string {
   return `${base}assets/cursors/${cursor}.png`;
 }
-export function nativeCursor(base: string, cursor: GameCursor): string {
+/** 마우스 커서 크기 (설정): 32 is the shipped art; 48 and 64 are the same pictures drawn larger (assets/cursors/48, /64). */
+export type CursorSize = 32 | 48 | 64;
+export function nativeCursor(base: string, cursor: GameCursor, size: CursorSize = 32): string {
+  if (size !== 32) { // the larger picture first, the shipped chain behind it (a browser that refuses a large cursor falls back to it)
+    const [x, y] = CURSOR_HOTSPOTS[cursor].map((v) => Math.round(v * size / 32));
+    return `url("${base}assets/cursors/${size}/${cursor}.cur") ${x} ${y}, url("${base}assets/cursors/${size}/${cursor}.png") ${x} ${y}, ${nativeCursor(base, cursor)}`;
+  }
   const [x,y] = CURSOR_HOTSPOTS[cursor];
   const cur = cursorAsset(base, cursor).replace(/\.png$/, '.cur');
   const neutral = cursor === 'iron-arrow' ? '' : `url("${cursorAsset(base, 'iron-arrow').replace(/\.png$/, '.cur')}") 1 1, url("${CURSOR_ART['iron-arrow']}") 1 1, `;

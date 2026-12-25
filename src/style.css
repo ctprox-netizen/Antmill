@@ -6017,8 +6017,8 @@ body:has(#setup:not([hidden])) #game { visibility: hidden; }
 #village .hire-people.origin-noble small { color: #c9d4e6; }
 
 /* 마우스 가두기: the browser's pointer is locked and hidden; this is the cursor the game draws in its place */
-#vcursor { position: fixed; left: 0; top: 0; width: 32px; height: 32px; pointer-events: none; z-index: 100000; will-change: transform; }
-#vcursor img { width: 32px; height: 32px; display: block; filter: drop-shadow(0 1px 2px rgba(0,0,0,.7)); }
+#vcursor { position: fixed; left: 0; top: 0; width: var(--cursor-size, 32px); height: var(--cursor-size, 32px); pointer-events: none; z-index: 100000; will-change: transform; }
+#vcursor img { width: var(--cursor-size, 32px); height: var(--cursor-size, 32px); display: block; filter: drop-shadow(0 1px 2px rgba(0,0,0,.7)); }
 #lock.on { box-shadow: inset 0 0 0 2px #ffe08a, 0 0 8px #ffd36a; }
 
 /* 병종 트리 (in a run): a kind not in the army is shown faded but still opens its card */

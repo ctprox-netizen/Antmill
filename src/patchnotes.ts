@@ -2,6 +2,10 @@
 export interface PatchNote { v: string; d: string; items: string[] } // d: the day it shipped (KST, YYYY-MM-DD): the notes are tabbed by day
 
 export const PATCH_NOTES: PatchNote[] = [
+  { v: '0.229.2', d: '2026-12-25', items: [
+    '보스 바닥 경고 패턴(반월 베기, 도끼 투척, 회전 베기 등)의 피할 시간 약 0.5초 증가.',
+    '설정 조작 탭에 마우스 커서 크기(보통·크게·아주 크게) 추가.',
+  ] },
   { v: '0.229.1', d: '2026-12-25', items: [
     '이벤트 칸을 마치면 부상자 최대 2명 회복 추가.',
     '이벤트 칸 경험치 보상 약 1.7배 상향.',
