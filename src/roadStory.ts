@@ -1,8 +1,8 @@
 // 이야기 이벤트 (슬레이 더 스파이어식): a road meeting in scenes. A choice may be locked to what the army holds (a hero's
 // weapon, men of a people, a kind of soldier, gold, the hurt), may be a gamble with its odds shown, may mark a soldier with a
 // 기질 for good or ill, may lead into a fight with a prize, and may set something going that pays out a few steps later.
-import { mercCompany, addRecruit, campHeal, campHealPct, eventHirePrice, gainRep, hasRoom, heal, injure, meritUps, owns, priceFor, take, wares, type Army, type Soldier } from './army.ts';
-import { MERCS, CAMP, NOBLE_COMPANY, ORIGINS, PROMOTIONS, RELICS, RELIC_DROP, TRAITS, UNITS, WOUNDS, houseOf, promoteXp, rewardMul, type EventId, type RelicId, type TraitId, type UnitKind } from './data.ts';
+import { mercCompany, addRecruit, campHeal, campHealPct, eventHirePrice, gainRep, hasRoom, heal, injure, restAtMeeting, meritUps, owns, priceFor, take, wares, type Army, type Soldier } from './army.ts';
+import { MEETING, MERCS, CAMP, NOBLE_COMPANY, ORIGINS, PROMOTIONS, RELICS, RELIC_DROP, TRAITS, UNITS, WOUNDS, houseOf, promoteXp, rewardMul, type EventId, type RelicId, type TraitId, type UnitKind } from './data.ts';
 import { realmOf, routePeoples, type Place } from './route.ts';
 import type { Field } from './data.ts';
 import { EQUIPMENT, drawEquipment, equipmentTierForRow } from './equipment.ts';
@@ -55,7 +55,7 @@ const shell = (a: Army) => (owns(a, 'shell') ? 1.3 : 1); // 순례자의 조가�
 export const goldOf = (a: Army, n: number) => Math.round(n * rewardMul(a.route.chapter) * shell(a));
 const gainGold = (a: Army, n: number) => { const v = goldOf(a, n); a.gold += v; put({ k: 'gold', n: v }); };
 const pay = (a: Army, n: number) => { a.gold -= n; put({ k: 'gold', n: -n }); };
-const xpAll = (a: Army, n: number) => { const v = Math.round(n * shell(a)); for (const s of a.soldiers) s.xp += v; put({ k: 'xp', n: v }); };
+const xpAll = (a: Army, n: number) => { const v = Math.round(n * MEETING.xp * shell(a)); for (const s of a.soldiers) s.xp += v; put({ k: 'xp', n: v }); };
 const merit = (a: Army, n: number) => put({ k: 'merit', n, ups: meritUps(a, n) });
 const relic = (a: Army, p: Place) => { const r = wares(a, p)[0]; if (!r) return gainGold(a, 50); take(a, r); p.wares = undefined; put({ k: 'relic', id: r }); };
 const peopleKind = (a: Army) => { const ps = routePeoples(a.route); return ORIGINS[ps[Math.floor(a.rand() * ps.length)]].recruit; };
@@ -194,6 +194,7 @@ export function storyChoose(a: Army, p: Place, i: number): StoryResult {
   const o = won ? c.win : c.lose ?? c.win;
   const head = typeof c.title === 'string' ? c.title : c.title(a, p);
   got = [];
+  const before = new Set([...a.soldiers, ...a.heroes].filter((u) => u.hurt).map((u) => u.id));
   const line = o.fx(a, p);
   const r: StoryResult = { head, line, roll: odds === undefined ? undefined : { p: odds, won }, gains: got, say: '' };
   got = [];
@@ -203,6 +204,9 @@ export function storyChoose(a: Army, p: Place, i: number): StoryResult {
   const next = typeof o.next === 'function' ? o.next(a, p) : o.next;
   if (next) { p.scene = next; r.next = next; return r; }
   p.stock = 0;
+  // the meeting done: a few of the hurt rest (not at camp, which has its own rest)
+  const rested = storyKey(p) === 'camp' ? 0 : restAtMeeting(a, before);
+  if (rested) { r.gains.push({ k: 'heal', n: rested }); r.say = sayOf(r); p.storyLast = { ...p.storyLast, gains: r.gains }; }
   return r;
 }
 /** A meeting turned fight: the place becomes a battle on the road's own ground; its prize is paid when it is won. */
@@ -549,7 +553,7 @@ const healOne = (a: Army) => { const s = [...a.soldiers, ...a.heroes].find((x) =
 const fitHero = (a: Army) => a.heroes.find((h) => !h.hurt);
 const hurtHero = (a: Army) => { const h = fitHero(a); if (!h) return hurt(a); h.hurt = true; (h as { wound?: unknown }).wound = rollWound(a.seed, h.id, a.island, 1); put({ k: 'hurt', kind: h.kind as UnitKind, what: `${h.name} 부상` }); };
 const ranged = (s: Soldier) => !!UNITS[s.kind].ranged;
-const xpSome = (a: Army, test: (s: Soldier) => boolean, n: number) => { const v = Math.round(n * shell(a)); let c = 0; for (const s of a.soldiers) if (test(s)) { s.xp += v; c++; } put({ k: 'none', what: c ? `원거리 병사 ${c}명 경험치 +${v}` : '해당 병사 없음' }); };
+const xpSome = (a: Army, test: (s: Soldier) => boolean, n: number) => { const v = Math.round(n * MEETING.xp * shell(a)); let c = 0; for (const s of a.soldiers) if (test(s)) { s.xp += v; c++; } put({ k: 'none', what: c ? `원거리 병사 ${c}명 경험치 +${v}` : '해당 병사 없음' }); };
 /** 낡은 지도: the meetings of the next steps show what they are on the map */
 const reveal = (a: Army, steps: number) => { let n = 0; for (let r = a.route.row + 1; r <= a.route.row + steps && r < a.route.rows.length; r++) for (const pl of a.route.rows[r]) if (pl.type === 'event' && !pl.revealed) { pl.revealed = true; n++; } put({ k: 'none', what: n ? `앞길 사건 ${n}곳 정체 공개` : '앞길에 숨은 사건 없음' }); };
 const desertOdds = (a: Army) => Math.min(0.85, 0.35 + 0.1 * count(a, (s) => s.xp >= 60));

@@ -1,7 +1,7 @@
 // The player's army between battles: soldiers, heroes, promotions, hiring, who died.
 import { hasSkill } from './skills.ts';
 import { doctrineOffer, openDoctrines, DOCTRINES, DOCTRINE_LIST, type DoctrineId } from './doctrine.ts';
-import { MERCS, ROUTE, ASC, asc, nobleExtraAt, realmsForChapter, rewardMul, PERK_FX, CAMP, CAMPAIGN, GOAL, HUTS, REP, HOUSES, NOBLE_COMPANY, type Formation, type EventId, HIRE, ORIGINS, PEOPLES, isHouse, houseOf, capsAt, PROMOTIONS, RELICS, bossRelics, RELIC_DROP, RELIC_LIST, UNITS, MASTERY, finalKind, promoteCost, promoteXp, type GoalKind, type HeroKind, type Origin, type Realm, type Perk, type RelicFit, type RelicId, type RelicTier, type UnitKind, type RunPerk, PRISONER, FOE_TREES, foeLine, foeTierOf, TRAITS, WOUNDS, type TraitId, type WoundId } from './data.ts';
+import { MEETING, MERCS, ROUTE, ASC, asc, nobleExtraAt, realmsForChapter, rewardMul, PERK_FX, CAMP, CAMPAIGN, GOAL, HUTS, REP, HOUSES, NOBLE_COMPANY, type Formation, type EventId, HIRE, ORIGINS, PEOPLES, isHouse, houseOf, capsAt, PROMOTIONS, RELICS, bossRelics, RELIC_DROP, RELIC_LIST, UNITS, MASTERY, finalKind, promoteCost, promoteXp, type GoalKind, type HeroKind, type Origin, type Realm, type Perk, type RelicFit, type RelicId, type RelicTier, type UnitKind, type RunPerk, PRISONER, FOE_TREES, foeLine, foeTierOf, TRAITS, WOUNDS, type TraitId, type WoundId } from './data.ts';
 import { bornTraits, ensureTraits, rollScar, rollWound, slotKey, soldierMods } from './traits.ts';
 const BOSS_KINDS_ALL = new Set<UnitKind>(Object.values(FOE_TREES).map((t) => t.boss));
 import { rng } from './hex.ts';
@@ -407,8 +407,22 @@ export const eventChoiceBlock = (army: Army, place: Place, choice: 0 | 1 | 2): s
 };
 export const canChoose = (army: Army, place: Place, choice: 0 | 1 | 2): boolean => eventChoiceBlock(army, place, choice) === null;
 
+/** A meeting's written 'XP +n' as it pays (MEETING.xp): the texts keep their old numbers, the screen shows the real ones. */
+export const meetXpText = (t: string) => t.replace(/경험치 \+(\d+)/g, (_, n) => `경험치 +${Math.round(Number(n) * MEETING.xp)}`);
+/** A meeting done: up to MEETING.heal of the hurt rest and are well again (heroes first, then the most seasoned); how many. */
+export function restAtMeeting(army: Army, before?: Set<number>): number { // before: who was hurt as the meeting began (a wound taken in it stays: its risk is real)
+  const was = (u: { id: number; hurt?: unknown }) => u.hurt && (!before || before.has(u.id));
+  const hurt = [...army.heroes.filter(was), ...army.soldiers.filter(was).sort((a, b) => b.xp - a.xp)].slice(0, MEETING.heal);
+  for (const s of hurt) recoverUnit(s, army);
+  return hurt.length;
+}
 /** A meeting on the road: one of its two choices, once. Returns what happened, for the screen. */
 export function meet(army: Army, place: Place, choice: 0 | 1 | 2): string {
+  const before = new Set([...army.soldiers, ...army.heroes].filter((u) => u.hurt).map((u) => u.id));
+  const said = meetOnce(army, place, choice), n = restAtMeeting(army, before);
+  return n ? `${said} · 휴식: 부상자 ${n}명 회복` : said;
+}
+function meetOnce(army: Army, place: Place, choice: 0 | 1 | 2): string {
   if (!canChoose(army, place, choice)) throw new Error('cannot choose that');
   place.stock = 0;
   if (place.event === 'nobleCompany') {
@@ -422,7 +436,7 @@ export function meet(army: Army, place: Place, choice: 0 | 1 | 2): string {
   }
   if (choice === 2) throw new Error('cannot choose that');
   const g = (n: number) => { const v = Math.round(n * rewardMul(army.route.chapter) * (owns(army, 'shell') ? 1.3 : 1)); army.gold += v; return `금 +${v}`; }; // 순례자의 조가비: a little more from every meeting
-  const x = (n: number) => Math.round(n * (owns(army, 'shell') ? 1.3 : 1));
+  const x = (n: number) => Math.round(n * MEETING.xp * (owns(army, 'shell') ? 1.3 : 1));
   switch (place.event!) {
     case 'whiteSmith':
     case 'armory': {

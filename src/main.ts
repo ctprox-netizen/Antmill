@@ -8,10 +8,10 @@ import { streetFor, streetHost, startStreetBattle, stepStreetBattle, laneProgres
 import { convoyFor, convoyHost, convoyCarts, convoyProgress, startConvoyBattle, stepConvoyBattle } from './chapter4Convoy.ts';
 import { clashFor, clashHost, startClashBattle, stepClashBattle, armyAlong, legionPeople, COMMANDER_NAME } from './chapter4Clash.ts';
 import { PATCH_NOTES } from './patchnotes';
-import { CONVOY, CLASH, STREET, rewardMul, RELIC_TIER_NAME, bossRelics, PERK_FX, RUN_PERKS, RUN_PERK_LIST, PRISONER, type RunPerk, codexOriginOrder, codexRealmOrder, realmsForChapter, inlandRealm, BOSS_MOVES, BOSS_TIP, BOSS_TIP_SHORT, BOSS_OWN, isHouse, houseOf, bossKit, FOE_KIT, FOE_TREES, foePower, treeKind, foeRealm as kindRealm, type Realm, GENERAL, JARL, HERO_LOOKS, BATTLE, COUNTERS, SHORT, type GoalKind, type EliteKind, type BattleMode, CAMP, CAMPAIGN, HUTS, ELITES, EVENTS, FORMATIONS, FORMATION_LIST, FORMATION_KEYS, GOALS, GOAL, MODES, REP, type Formation, type Origin, FIELDS, FIELD_LIST, musterFor, foeTiers, lineup, HERO_LEVEL, FOES, ORIGINS, PEOPLES, capsAt, growthStep, PERKS, PERK_LEVELS, HERO_PERKS, PROMOTIONS, REALMS, RELICS, RELIC_DROP, RELIC_LIST, ROUTE, UNITS, MASTERY, finalKind, promoteCost, type Field, type Perk, type RelicId, type UnitKind } from './data.ts';
+import { MEETING, CONVOY, CLASH, STREET, rewardMul, RELIC_TIER_NAME, bossRelics, PERK_FX, RUN_PERKS, RUN_PERK_LIST, PRISONER, type RunPerk, codexOriginOrder, codexRealmOrder, realmsForChapter, inlandRealm, BOSS_MOVES, BOSS_TIP, BOSS_TIP_SHORT, BOSS_OWN, isHouse, houseOf, bossKit, FOE_KIT, FOE_TREES, foePower, treeKind, foeRealm as kindRealm, type Realm, GENERAL, JARL, HERO_LOOKS, BATTLE, COUNTERS, SHORT, type GoalKind, type EliteKind, type BattleMode, CAMP, CAMPAIGN, HUTS, ELITES, EVENTS, FORMATIONS, FORMATION_LIST, FORMATION_KEYS, GOALS, GOAL, MODES, REP, type Formation, type Origin, FIELDS, FIELD_LIST, musterFor, foeTiers, lineup, HERO_LEVEL, FOES, ORIGINS, PEOPLES, capsAt, growthStep, PERKS, PERK_LEVELS, HERO_PERKS, PROMOTIONS, REALMS, RELICS, RELIC_DROP, RELIC_LIST, ROUTE, UNITS, MASTERY, finalKind, promoteCost, type Field, type Perk, type RelicId, type UnitKind } from './data.ts';
 import { makeContinentalBattlefield, makeIsland, northGround, type Island } from './island.ts';
 import {
-  HERO_POOL, campaignWon, canHire, heroPower, heroesLeft, hire, joinHero, armyMerit, meritOf, heroOffer, hireHero, heroCapOf, heroCostOf, newArmy, nextChapter, promote, promotions, nextXp, randomBand, soldierLabel,
+  HERO_POOL, campaignWon, canHire, heroPower, heroesLeft, hire, joinHero, armyMerit, meritOf, heroOffer, hireHero, heroCapOf, heroCostOf, newArmy, nextChapter, promote, promotions, nextXp, costOf, meetXpText, randomBand, soldierLabel,
   rollStart, settle, capsOf, doctrineCtx, canChoose, eventChoiceBlock, makeCamp, meet, rankOf, repOf, type Army, type Hero, armyCap, choose, fits, hireCost, price, priceFor, wares, EVENT_HIRE, eventHirePrice,
   SQUADS, squadOf, heroSquadOf, prisonerPromotions, prisonerSteps, promotePrisoner, nextSquad, nextHeroSquad, offeredFace, mustered, type Soldier, dismissSoldier, buyEquipment, equipEquipment, canWear, sellEquipment, unequipEquipment,
   hireBoard, hireSlot, slotBlock, slotCost, slotOpen, enableDeveloperArmy, restoreDeveloperGold, goldText, developerChapter,
@@ -1671,12 +1671,15 @@ function stage(into: string, p: Pick | null, extra: Node[] = []) {
       el('span', {}, done ? '최종 등급' : '포로 승급'), el('span', {}, done ? `누적 ${one.xp} XP` : `${one.xp} / ${need} XP`)),
       el('div', { className: 'xp' }, el('i', { style: `width:${done ? 100 : Math.min(100, one.xp / Math.max(1, need) * 100)}%` }))));
   } else if (one) {
-    const need = nextXp(one), done = need === 0, mastery = finalKind(one.kind);
+    // a soldier with two ways up (one ending at tier 3 for 70, one going on for 100) fills to the dearer one; the cheaper shows as a tick
+    const mastery = finalKind(one.kind), costs = mastery ? [nextXp(one)] : [...new Set((PROMOTIONS[one.kind] ?? []).map((to) => costOf(one, to)))].sort((a, b) => a - b);
+    const need = mastery ? nextXp(one) : costs.at(-1) ?? 0, done = need === 0;
     const label = mastery ? (done ? '숙련 완료' : '숙련') : (done ? '최종 승급 완료' : '승급');
     const progress = done ? 100 : Math.min(100, one.xp / Math.max(1, need) * 100);
+    const ticks = done ? [] : costs.slice(0, -1).map((c) => el('b', { className: 'xp-tick', title: `${c} XP: 승급 가능`, style: `left:${c / need * 100}%` }));
     model.append(el('div', { className: 'model-xp' }, el('div', { className: 'xp-row' },
       el('span', {}, label), el('span', {}, done ? (mastery ? '완료' : `누적 ${one.xp} XP`) : `${one.xp} / ${need} XP`)),
-      el('div', { className: 'xp' }, el('i', { style: `width:${progress}%` }))));
+      el('div', { className: 'xp' }, el('i', { style: `width:${progress}%` }), ...ticks)));
   }
   const label = h ? h.name : one?.name ? soldierLabel(one) : captive ? deadName(kind) : st.name;
   const historyButton = el('button', { type: 'button', className: 'unit-history-open', onclick: () => {
@@ -2518,7 +2521,7 @@ function scouted(p: Place): Node[] {
   }
   if (p.type === 'event' && p.event) {
     if (p.event === 'merchant' || p.event === 'ruins') return [line(p.event === 'merchant' ? '유물' : '남은 유물', wares(army, p).map((r) => RELICS[r].name).join(', '))];
-    return [line('선택지', EVENTS[p.event].options.join(' / '))];
+    return [line('선택지', meetXpText(EVENTS[p.event].options.join(' / ')))];
   }
   if (p.type === 'camp') return [line('야영지', `훈련 또는 보급, 부상 회복 ${Math.round(CAMP.healChance * campMul(army) * 100)}%`)];
   return [];
@@ -2908,7 +2911,7 @@ function showStop(p: Place, said = '') {
       }, resultHead: '야영 준비 완료', result: said || '병사들은 휴식을 마치고 다시 행군할 준비를 마쳤습니다.' });
     return;
   }
-  const options = ev ? ev.options.map((t, i) => (i === 0 && EVENT_HIRE[p.event!] !== undefined ? t.replace(`금 ${EVENT_HIRE[p.event!]}`, `금 ${eventHirePrice(army, p.event!)}`) : t)
+  const options = ev ? ev.options.map(meetXpText).map((t, i) => (i === 0 && EVENT_HIRE[p.event!] !== undefined ? t.replace(`금 ${EVENT_HIRE[p.event!]}`, `금 ${eventHirePrice(army, p.event!)}`) : t)
     .replace(/금 \+(\d+)/g, (_, n) => `금 +${Math.round(Number(n) * rewardMul(army.route.chapter))}`)) : [];
   // 그림책형: the picture and story on the left, choice cards and independent confirmation on the right
   $('village-hire').className = `event-layout evb event-${p.event ?? 'road'}`;
@@ -3380,6 +3383,8 @@ function showSpoils() {
 interface BookCard { ic?: string; art?: string; title: string; chips: { t: string; c: 'g' | 'r' | 'f' | 'b' | 'n' }[]; block?: string | null; tip?: () => (Node | string)[] }
 /** The one frame every stop on the road shares (사건·행상인·야영지·진지): the picture and its story on the left; on the right the title,
  *  its kind, one line of guidance, the choice cards and the button that settles it, or, once done, the result. */
+/** How many are hurt (soldiers and heroes): a meeting's rest is told only when someone needs it. */
+const hurtCount = () => [...army.soldiers, ...army.heroes].filter((s) => s.hurt).length;
 function bookStop(o: { art: string; kicker: string; line: string; text: string; tag: string; lead: string; leadNode?: HTMLElement; resultNode?: HTMLElement; leave?: string; cards: BookCard[] | null; go: string; onGo: (i: number) => void; result?: string; resultHead?: string }) {
   $('village-hire').className = 'event-layout evb';
   $('village').classList.add('road-event', 'ev-book');
@@ -3511,7 +3516,7 @@ function storyStop(p: Place, said: string) {
     const block = practiceStage && (c.win.fight || c.lose?.fight) ? '훈련에서는 전투로 이어지는 선택 불가' : storyBlock(army, c, p); // 훈련: an event stays an event
     const devOpen = !!army.developerMode && !!c.need && !c.need.ok(army); // shown open, marked so the tester knows
     const title = typeof c.title === 'string' ? c.title : c.title(army, p);
-    const chips = c.chips(army, p);
+    const chips = c.chips(army, p).map((x) => (camp ? x : { ...x, t: meetXpText(x.t) })); // a meeting's XP as it pays (MEETING.xp); camp drills are their own
     if (c.odds && !chips.some((x) => /%/.test(x.t))) chips.unshift({ t: `성공 ${Math.round(c.odds(army, p) * 100)}%`, c: 'f' });
     if (devOpen) chips.unshift({ t: `개발자: ${c.need!.label} 무시`, c: 'n' });
     const relicArt = c.art?.(army, p);
@@ -3519,7 +3524,7 @@ function storyStop(p: Place, said: string) {
   });
   const text = sc && !done ? (typeof sc.text === 'string' ? sc.text : sc.text(army, p)) : ev.text;
   bookStop({ art, kicker: `${realmName} · ${ev.head ?? ev.name}`, line: (!done && sc?.line) || ev.line || ev.name, text: done ? text : '', tag,
-    lead: '', leadNode: done ? undefined : storyNarr(p, text),
+    lead: '', leadNode: done ? undefined : camp || !hurtCount() ? storyNarr(p, text) : el('div', {}, storyNarr(p, text), el('small', { className: 'evb-rest' }, `이야기를 마치면 부상자 최대 ${MEETING.heal}명 회복`)),
     resultNode: done && p.storyLast ? resultView(p.storyLast) : undefined, go: '결정', cards,
     onGo: (i) => {
       const had = army.relics.length;
@@ -3548,14 +3553,14 @@ function relicStop(p: Place, said: string) {
   if (p.event === 'merchant') {
     $('village-title').textContent = '떠돌이 상인';
     bookStop({ art: `assets/${realmArt('trader-stall')}.webp`, kicker: `${REALMS[realmOf(army.route)].name} · 행상`, line: '노점에 귀한 물건이 놓여 있다', text: '먼 길을 오셨군. 쓸 만한 물건을 골라 보시오.',
-      tag: '상점', lead: '살 물건을 하나 고르세요. 하나만 살 수 있습니다.', go: '구매',
+      tag: '상점', lead: '살 물건을 하나 고르세요. 하나만 살 수 있습니다.' + (hurtCount() ? ` 마치면 부상자 최대 ${MEETING.heal}명 회복.` : ''), go: '구매',
       cards: done ? null : ware.map((r, i) => ({ ...relicCardOf(r, [{ t: `금 -${priceFor(army, r)}`, c: 'r' }]), block: canChoose(army, p, i as 0 | 1) ? null : '금이 모자랍니다' })),
       onGo: (i) => pick(i as 0 | 1), resultHead: '거래 끝', result: said || '상인은 남은 물건을 정리하고 다음 여정을 떠날 준비를 합니다.' });
   } else {
     $('village-title').textContent = p.title ?? '버려진 진지';
     const r = ware[0];
     bookStop({ art: 'assets/ui/ev-ruins.webp', kicker: `${REALMS[realmOf(army.route)].name} · 수색`, line: '무너진 성벽 안에 물건이 남아 있다', text: '쓸 만한 것을 챙기거나, 남은 물자를 팔아 넘길 수 있다.',
-      tag: '수색', lead: '하나를 고르세요. 고른 뒤에는 되돌릴 수 없습니다.', go: '결정',
+      tag: '수색', lead: '하나를 고르세요. 고른 뒤에는 되돌릴 수 없습니다.' + (hurtCount() ? ` 마치면 부상자 최대 ${MEETING.heal}명 회복.` : ''), go: '결정',
       cards: done ? null : [
         r ? { ...relicCardOf(r, []), title: `유물 챙기기 · ${RELICS[r].name}`, block: canChoose(army, p, 0) ? null : '챙길 수 없습니다' } : { ic: 'relic', title: '유물 챙기기', chips: [{ t: '남은 유물 없음', c: 'n' }], block: '남은 유물 없음' },
         { ic: 'sack', title: '보급품 처분', chips: [{ t: `금 +${RELIC_DROP.ruinsGold}`, c: 'g' }], block: canChoose(army, p, 1) ? null : '처분할 수 없습니다' }],
@@ -4379,7 +4384,8 @@ function updateHud() {
     if (words.textContent !== line) words.textContent = line;
   }
   $('isle').classList.toggle('keep', !!(b.goal || b.mode) && !testing && !tutorial); // a goal island's ribbon tells how the task stands, so it stays
-  $('isle').querySelector('small')!.textContent = b.mode === 'escort' ? '수레 근처에서 호위 · 적 접근 시 정지 · 깃발까지 이동' : b.goal ? goalNote(b.goal) : b.mode ? (b.island.hillFort ? '언덕 위 진지 · ' : '') + MODES[b.mode].note : `웨이브 ${b.wave} / ${b.waves.length}`;
+  // the ribbon carries one short line (its first sentence): a long note stretched the painted band out of shape; the whole note is in the briefing
+  $('isle').querySelector('small')!.textContent = b.mode === 'escort' ? '수레를 호위해 깃발까지' : b.goal ? goalNote(b.goal).split(/[.(]/)[0].trim() : b.mode ? (b.island.hillFort ? '언덕 위 진지 · ' : '') + MODES[b.mode].note : `웨이브 ${b.wave} / ${b.waves.length}`;
   for (const id of view.selected) if (b.units.find((u) => u.id === id)?.fallen) view.selected.delete(id);
   for (const c of document.querySelectorAll<HTMLElement>('#cards .uc[data-g], #hero-panel [data-g]')) {
     const us = cardUnits(c.dataset.g!);

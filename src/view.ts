@@ -1941,6 +1941,7 @@ diffuseColor *= texture2D(map, wuv);
         const e = document.getElementById(id);
         if (!e || e.hidden || !e.offsetParent && getComputedStyle(e).display !== 'contents') continue;
         for (const r of [e.getBoundingClientRect(), ...[...e.children].map((c) => (c as HTMLElement).hidden ? null : c.getBoundingClientRect())]) if (r && r.height > 0) low = Math.max(low, r.bottom);
+        if (id === 'isle') { const r = e.getBoundingClientRect(); if (r.height > 0) low = Math.max(low, r.bottom + r.height * 0.75); } // its painted band hangs below the words (::after reaches 100% lower, the tails' cloth about 3/4)
       }
       if (low > 0) {
         const top = `${Math.round(low - this.overlay.getBoundingClientRect().top + 8)}px`;
