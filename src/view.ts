@@ -5,6 +5,7 @@ import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 import { type WoundId, BATTLE, CLASH, STREET, DIRECT_FIRE, CROSSBOW_SHOTS, GENERAL, bossKit, BOSS_SAY, BOSS_OWN, BOSS_EPITHET, GOAL, MODE, PERKS, RAID, REALMS, UNITS, type Realm, type UnitKind } from './data.ts';
 import { Figure, setUnitModel } from './figure.ts';
 import { coastFor } from './chapter4Enemies.ts';
+import { convoyFor, type Chapter4Convoy } from './chapter4Convoy.ts';
 import { type Chapter4Coast } from './chapter4Coast.ts';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { Flora, swaying } from './flora.ts';
@@ -708,6 +709,8 @@ export class View {
         }
         ladders.position.z = -4.6; ladders.traverse((o) => { o.castShadow = true; }); this.cart.add(ladders);
         this.cart.userData.train = [ram, ladders];
+        const convoy = convoyFor(b);
+        if (lateModels.ch4 && convoy) this.world.add(bakeStatic(convoyDecor(b.island, convoy.map, b.units, lateModels.ch4)));
       }
       this.cartRing = new THREE.Mesh(new THREE.RingGeometry(MODE.cartNear - 0.07, MODE.cartNear, 48).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: GOLD, transparent: true, opacity: 0.45, depthWrite: false }));
       this.cartRing.userData.noMirror = true;
@@ -3662,6 +3665,67 @@ function coastDecor(island: Island, map: Chapter4Coast, units: Unit[], boats: { 
   // a watchtower in an upper corner, looking out to sea
   const corner = tiles.filter((t) => t.h === 2 && t.r <= -7 && Math.abs(col(t)) >= 3).sort((a, b) => Math.abs(col(b)) - Math.abs(col(a)) || a.r - b.r);
   for (const t of corner) if (put('watchtower', { h: 3.6 }, spot(t, 0.2), 1.3, toSea)) break;
+  return group;
+}
+/** 4장 호송의 골짜기 (public/models/ch4.glb): the way the train goes tells what has gone before it. A signpost where it
+ *  sets out and one near the wall; a cart wrecked by the road early on, its stores strewn; two farms burnt out on the valley
+ *  floor; a creek across the floor halfway with the road's bridge over it; trees felled along the slopes, rocks. Nothing on
+ *  the road, near the train's way, on the woods' edge where ambushers break out, or where a man starts. */
+function convoyDecor(island: Island, map: Chapter4Convoy, units: Unit[], props: GLTF) {
+  const group = new THREE.Group(), rand = rng(island.seed * 11 + 3);
+  const used: { x: number; z: number; r: number }[] = [];
+  const edge = new Set(map.edges.flat().map(key)), starts = units.filter((u) => !u.fallen).map((u) => ({ x: u.x, z: u.z }));
+  const U = island.axis ?? { x: 1, z: 0 }, roadYaw = Math.atan2(U.x, U.z);
+  const free = (p: { x: number; z: number }, r: number, onRoad = false) => {
+    for (let k = 0; k < 7; k++) {
+      const a = k * 0.9, d = k ? r : 0, x = p.x + Math.cos(a) * d, z = p.z + Math.sin(a) * d;
+      const t = island.tiles.get(key(fromWorld(x, z)));
+      if (!t || t.wall || t.tree || t.rock || edge.has(key(t)) || (t.road && !onRoad)) return false;
+    }
+    return starts.every((s) => Math.hypot(s.x - p.x, s.z - p.z) > r + 1.0)
+      && (onRoad || map.path.every((q) => Math.hypot(q.x - p.x, q.z - p.z) > r + 1.5))
+      && used.every((u) => Math.hypot(u.x - p.x, u.z - p.z) > r + u.r);
+  };
+  const put = (name: string, size: { h?: number; len?: number }, p: { x: number; z: number }, r: number, yaw: number, onRoad = false) => {
+    if (!free(p, r, onRoad)) return false;
+    const m = piece(props, name, size);
+    m.position.set(p.x, groundAt(island, p.x, p.z), p.z); m.rotation.y = yaw;
+    group.add(m); used.push({ ...p, r });
+    return true;
+  };
+  /** The first of these spots (along, across) that is free. */
+  const first = (name: string, size: { h?: number; len?: number }, r: number, tries: [number, number][], yaw: (s: number, d: number) => number) => {
+    for (const [s, d] of tries) if (put(name, size, map.at(s, d), r, yaw(s, d))) return map.at(s, d);
+    return null;
+  };
+  const L = map.length, facing = (d: number) => roadYaw + (d > 0 ? -Math.PI / 2 : Math.PI / 2); // turned to face the road
+  // signposts: where the train sets out, and short of the wall
+  first('signpost', { h: 1.5 }, 0.4, [[9, 2.0], [10, -2.0], [11, 2.2]], (_, d) => facing(d));
+  first('signpost', { h: 1.5 }, 0.4, [[L - 10, -2.0], [L - 11, 2.0], [L - 9, 2.2]], (_, d) => facing(d));
+  // a cart caught early on: on its side by the road, its load strewn round it
+  const wreck = first('brokenCart', { len: 1.6 }, 0.9, [[19, -2.6], [21, 2.6], [17, 2.8], [23, -2.8]], () => roadYaw + 0.4 + rand() * 0.6);
+  if (wreck) for (let i = 0; i < 4; i++) { const a = rand() * Math.PI * 2, d = 1.2 + rand() * 0.8; put(i % 2 ? 'barrels' : 'crates', { h: 0.5 }, { x: wreck.x + Math.cos(a) * d, z: wreck.z + Math.sin(a) * d }, 0.5, rand() * 3); }
+  // two farms burnt out, one on each side of the floor, a little apart
+  for (const [s0, side] of [[30, -1], [62, 1]] as const) {
+    const farm = first('burntFarm', { h: 1.7 }, 2.0, [[s0, side * 3.8], [s0 + 3, side * 3.9], [s0 - 3, side * 3.7], [s0 + 6, side * 4.0], [s0, -side * 3.8]], (_, d) => facing(d) + (rand() - 0.5) * 0.4);
+    if (farm) for (let i = 0; i < 3; i++) { const a = rand() * Math.PI * 2, d = 2.6 + rand() * 0.8; put(['barrels', 'crates', 'fascines'][i], i === 2 ? { len: 1.1 } : { h: 0.5 }, { x: farm.x + Math.cos(a) * d, z: farm.z + Math.sin(a) * d }, 0.55, rand() * 3); }
+  }
+  // the creek, across the floor halfway, and the road's bridge over it
+  const cs = L * 0.52;
+  if (put('bridge', { len: 2.8 }, map.at(cs, 0), 0.6, roadYaw, true)) {
+    const water = new THREE.MeshLambertMaterial({ color: '#4f7f86', transparent: true, opacity: 0.88 });
+    for (let d = -4.6; d <= 4.6; d += 0.5) {
+      if (Math.abs(d) < 1.4) continue; // under the bridge
+      const p = map.at(cs + Math.sin(d * 0.9) * 0.35, d), y = groundAt(island, p.x, p.z);
+      const seg = new THREE.Mesh(new THREE.BoxGeometry(1.1 - Math.abs(d) * 0.07, 0.04, 0.6), water);
+      seg.position.set(p.x, y + 0.03, p.z); seg.rotation.y = roadYaw; group.add(seg);
+    }
+    for (const d of [-4.4, -3.2, 2.9, 4.5]) { const p = map.at(cs + (rand() - 0.5) * 1.2, d + (rand() - 0.5) * 0.4); put(rand() < 0.5 ? 'rock' : 'boulder', { h: 0.35 + rand() * 0.3 }, p, 0.35, rand() * 6); }
+  }
+  // trees felled along the slopes by the road, lying roughly along it
+  for (let s = 14; s < L - 8; s += 9 + rand() * 6) { const side = rand() < 0.5 ? -1 : 1; first('fallenTree', { len: 2.6 }, 1.0, [[s, side * (3.2 + rand())], [s + 2, side * 3.6], [s, -side * 3.4]], () => roadYaw + (rand() - 0.5) * 0.8); }
+  // rocks on the floor's edges
+  for (let s = 12; s < L - 6; s += 5 + rand() * 5) { const d = (rand() < 0.5 ? -1 : 1) * (2.4 + rand() * 2); put(rand() < 0.5 ? 'rock' : 'boulder', { h: 0.4 + rand() * 0.4 }, map.at(s, d), 0.45, rand() * 6); }
   return group;
 }
 /** Scenery that never moves, drawn as one mesh per material (and shadow setting) rather than one per stake, shield and

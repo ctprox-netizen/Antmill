@@ -19,6 +19,7 @@ const across = (p: P) => (p.x - A.x) * N.x + (p.z - A.z) * N.z;
 export interface Chapter4Convoy {
   island: Island; camp: Tile;
   road: (s: number) => number; // the road's line: how far across from the field's line, this far along
+  at: (s: number, d?: number) => P; // the spot this far along the valley and this far across from the road (either side)
   path: P[]; // the train's way, start to end
   edges: [Tile[], Tile[]]; // the woods' outer edge on either side (-1, +1): where ambushers come out of the forest
   length: number;
@@ -53,7 +54,7 @@ export function makeChapter4Convoy(seed = 211): Chapter4Convoy {
   const edges: [Tile[], Tile[]] = [-1, 1].map((k) => all.filter((t) => t.coast && Math.sign(across(toWorld(t)) - road(along(toWorld(t)))) === k && along(toWorld(t)) > 8 && along(toWorld(t)) < LEN - 4)) as [Tile[], Tile[]];
   for (const e of edges) for (const t of e) { t.tree = false; delete t.rock; }
   const island: Island = { seed, convoy: true, continental: true, relief: 1.2, field: 'forest', tiles, camp, graves: [nearest(at(LEN - 5))], axis: U }; // graves: the valley's far end, where the army faces
-  return { island, camp, road, path, edges, length: LEN };
+  return { island, camp, road, at, path, edges, length: LEN };
 }
 
 export interface ConvoyBattle {
