@@ -2,6 +2,10 @@
 export interface PatchNote { v: string; d: string; items: string[] } // d: the day it shipped (KST, YYYY-MM-DD): the notes are tabbed by day
 
 export const PATCH_NOTES: PatchNote[] = [
+  { v: '0.229.8', d: '2026-12-25', items: [
+    '1장 망자 부대의 주술사 편성 비중 감소 (적 중 약 5% → 약 2%).',
+    '주술사·사냥개 조련사처럼 부하를 불러내는 병종이 섬의 주력 병종으로 몰려 나오지 않도록 변경.',
+  ] },
   { v: '0.229.7', d: '2026-12-25', items: [
     '이벤트 칸 금 보상이 지도를 나아갈수록 커지도록 변경 (한 칸마다 +6%, 장 끝 무렵 약 1.6배).',
     '이벤트 선택지에 적힌 금 숫자를 실제 받는 금액으로 표시.',
