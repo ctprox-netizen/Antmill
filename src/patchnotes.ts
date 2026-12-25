@@ -2,6 +2,11 @@
 export interface PatchNote { v: string; d: string; items: string[] } // d: the day it shipped (KST, YYYY-MM-DD): the notes are tabbed by day
 
 export const PATCH_NOTES: PatchNote[] = [
+  { v: '0.229.13', d: '2026-12-25', items: [
+    '기수·주술사 사냥 전투에서 사냥 대상을 쓰러뜨린 진입점의 증원 경고가 계속 뜨던 문제 수정.',
+    '전투 이력 창의 글씨가 나무 테두리에 겹쳐 보이던 문제 수정.',
+    '타이틀 화면 새로 시작 버튼의 글씨가 한쪽으로 밀리던 문제 수정.',
+  ] },
   { v: '0.229.12', d: '2026-12-25', items: [
     '산악 전투망치병에 기절 추가 (0.3초), 산악 갑옷 파쇄병에 기절 추가 (0.35초): 철퇴 행진 교리 적용 대상에 포함.',
   ] },

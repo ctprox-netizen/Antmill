@@ -8990,7 +8990,8 @@ body[data-tut="stop"] .evb-side:has(.evb-go:disabled) .evb-cards { animation: tu
 .lv-dialog .lv-rules { list-style: none; margin: 10px 0 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
 .lv-dialog .lv-rules li { display: flex; gap: 12px; align-items: baseline; padding: 6px 10px; background: #2a1d12; border: 1px solid #5a4228; border-radius: 6px; font-size: 14px; }
 .lv-dialog .lv-rules li b { flex: none; width: 110px; color: #f7dc96; }
-#new-run[data-best]::after { content: attr(data-best); display: block; font-size: 11px; font-weight: 700; opacity: .8; letter-spacing: 0; }
+#new-run[data-best] { position: relative; }
+#new-run[data-best]::after { content: attr(data-best); display: block; position: absolute; right: 14%; top: 50%; transform: translateY(-50%); font-size: 11px; font-weight: 700; opacity: .8; letter-spacing: 0; pointer-events: none; } /* beside the title, never pushing it off the middle */
 @media (max-height: 500px) { .lv-dialog .lv-med { width: 44px; height: 44px; } .lv-dialog .lv-med b { font-size: 17px; } .lv-dialog .lv-med small { font-size: 9px; } .lv-dialog .lv-link { width: 8px; } .lv-dialog .lv-med.on { transform: scale(1.12); } }
 
 /* 고용 칸: 이름 · 등급 점 · 강점 한 줄 · 기질 · 값 (the numbers live on the card) */
@@ -9505,3 +9506,8 @@ body.show-info-on #village .hire-board .hire-cell:not(.empty):not(.sold) .hire-t
 .evb-rest { display: block; margin-top: 6px; color: #7fd18a; font-weight: 700; }
 #setup #squads .slot > em.legend-mark { position: absolute; left: 3px; top: 3px; padding: 0 4px; border-radius: 3px; font: 700 10px/14px sans-serif; font-style: normal; color: #2a1a05; background: linear-gradient(#ffe29a, #d9a441); box-shadow: 0 0 4px rgba(255,210,120,.8); }
 #setup #squads .slot:has(> em.legend-mark) { box-shadow: 0 0 0 2px #e8c060, 0 0 8px rgba(255,200,90,.6); }
+/* 전투 이력: the rows kept clear of the wooden frame, on a dark board so the grain behind them does not cross the letters */
+[data-ui="wood"] .game-confirm-dialog.unit-history-dialog { padding: 40px 42px 34px; }
+[data-ui="wood"] .unit-history-body { background: rgba(18, 11, 6, .62); border: 1px solid #c9a25a44; border-radius: 6px; padding: 4px 14px; }
+[data-ui="wood"] .unit-history-row:last-child { border-bottom: 0; }
+@media (max-height: 480px) { [data-ui="wood"] .game-confirm-dialog.unit-history-dialog { padding: 24px 26px 18px; } }
