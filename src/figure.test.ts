@@ -151,7 +151,7 @@ test('heavy contact stays synchronized and one-handed or dual weapons do not use
   f.dispose();
   const crossbow=new Figure('ironRetainer');
   crossbow.update(.016,false,true);
-  assert.equal(crossbow.root.getObjectByName('grip-fore-left')!.visible,false);
+  assert.equal(crossbow.root.getObjectByName('grip-fore-left')!.visible,true,'both hands on the crossbow, never a stock floating before the belly');
   crossbow.setCitadelWeapon(1);crossbow.update(.016,false,true);
   assert.equal(crossbow.root.getObjectByName('grip-fore-left')!.visible,true);
   crossbow.setCitadelWeapon(.5);crossbow.update(.016,false,true);

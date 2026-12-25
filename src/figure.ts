@@ -2776,6 +2776,7 @@ export class Figure {
       this.lancePart.rotation.x = pitch - armR.rotation.x - body.rotation.x;
       this.lancePart.rotation.y = -armR.rotation.y * this.lanceBlend;
     }
+    if (this.horse && this.shield && this.fell < 0) { this.armL.rotation.y -= 0.6; this.armL.position.x -= 0.02; } // a rider's shield turned out along the horse's flank, never through its neck
     if (this.weapon) this.poseWeapon(dt);
     if (this.citadelBlade) this.poseHybridWeapon();
     this.poseGripWeapon();
@@ -2816,6 +2817,13 @@ export class Figure {
       target.premultiply(turnQ).premultiply(this.body.quaternion.clone().invert());
       bow.position.copy(rest).lerp(aim,lift);
       bow.quaternion.copy(neutral).slerp(target,lift);
+      // at ease a tall bow would stand with its lower tip in the earth: lean its top forward, just enough that the tip clears the ground
+      if (!this.horse && lift < 1) {
+        const ground = (.06 - this.body.position.y) / this.spec.size, base = bow.quaternion.clone(), q = new THREE.Quaternion(), x = new THREE.Vector3(1, 0, 0);
+        const low = (a: number) => { q.copy(base).multiply(new THREE.Quaternion().setFromAxisAngle(x, a)); return Math.min(new THREE.Vector3(0, -radius, -.1).applyQuaternion(q).y, new THREE.Vector3(0, -radius, 0).applyQuaternion(q).y) + bow.position.y; };
+        let tilt = 0; while (tilt < 1.4 && low(tilt) < ground) tilt += .05;
+        if (tilt) bow.quaternion.copy(base).multiply(new THREE.Quaternion().setFromAxisAngle(x, tilt * (1 - lift)));
+      }
     }
     const end=new THREE.Vector3(0,height,-.28-(this.spec.weapon==='longbow'?.14:.1)*draw); // a short visible draw: the nock stays out in front of the chest
     for(let i=0;i<2;i++){
@@ -2843,8 +2851,10 @@ export class Figure {
 
   /** Both hands stay on the crossbow: the right at the trigger, the left under the fore-end (the right lets go to span it on a reload). */
   private poseCrossbowHands() {
-    if (!this.crossbowHands || this.fell >= 0) return;
-    const w = this.weapon!;
+    // 흑철 성채: the crossbow before the greatsword comes out is a two-hand one too, both hands on the stock, never floating before the belly
+    const citadel = !this.weapon && !!this.citadelXbow && this.citadelBlend === 0 && this.spec.weapon === 'crossbow' && !this.spec.hipSword && !this.sculpted && this.gripArms.length === 2;
+    if ((!this.crossbowHands && !citadel) || this.fell >= 0) return;
+    const w = this.weapon ?? this.citadelXbow!;
     const on = (x: number, y: number, z: number) => new THREE.Vector3(x, y, z).applyQuaternion(w.quaternion).add(w.position);
     const natural = (arm: THREE.Group) => CANONICAL_HAND.clone().applyQuaternion(arm.quaternion).add(arm.position);
     const right = on(-.3, .0, .03).lerp(natural(this.armR), this.crossbowReload * .8), left = on(-.3, .0, .17);
