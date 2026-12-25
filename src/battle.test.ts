@@ -816,7 +816,7 @@ test('the dead come in higher tiers further on: tier 1 at first, mixed in betwee
   step(b, 0.05);
   const foe = b.units.find((u) => u.side === 'enemy')!;
   assert.ok(foe.tier >= foeTiers(b.n)[0] && foe.tier <= foeTiers(b.n)[1], `tier ${foe.tier} is within the chapter's allowed ${foeTiers(b.n).join('–')} range`);
-  assert.ok(Math.abs(foe.maxHp - UNITS[foe.kind].hp * foePower(foe.kind, foe.tier) * FOES.might * b.foeMight) < 1e-6);
+  assert.ok(Math.abs(foe.maxHp - UNITS[foe.kind].hp * foePower(foe.kind, foe.tier) * FOES.might * b.foeMight * FOES.levelMight[1]) < 1e-6);
   // a tree's kinds climb their line instead of swelling: at tier 3 the line's T4 comes, and only specials grow by tier
   if (treeKind(foe.kind)) assert.equal(foePower(foe.kind, foe.tier), UNITS[foe.kind].tier! >= 3 ? FOES.treeTop : 1);
   const r2 = rng(3);
@@ -850,7 +850,7 @@ test('a shaman calls a fallen body back up, weaker, once', () => {
   const up = b.units.filter((u) => u.kind === 'skeleton' && !u.fallen);
   assert.equal(up.length, 1, 'called up');
   assert.ok(body.raised);
-  assert.ok(Math.abs(up[0].hp - UNITS.skeleton.hp * FOES.raiseHp) < 1e-6);
+  assert.ok(Math.abs(up[0].hp - UNITS.skeleton.hp * FOES.raiseHp * FOES.levelMight[1]) < 1e-6);
   up[0].fallen = true; // down again: neither body can be called a second time
   shaman.calls = 0;
   step(b, 0.05);
@@ -1170,7 +1170,7 @@ test('below half health the general throws away its shield, takes full damage, a
   for (let i = 0; i < 1000; i++) step(b, 0.05);
   assert.equal(guards().length, GENERAL.horns * GENERAL.hornGuards.length);
   assert.ok(guards().every((u) => u.tier === GENERAL.hornTier), 'reinforcements use the tuned guard tier');
-  assert.ok(guards().every((u) => Math.abs(u.power - foePower(u.kind, GENERAL.hornTier) * FOES.might) < 1e-9));
+  assert.ok(guards().every((u) => Math.abs(u.power - foePower(u.kind, GENERAL.hornTier) * FOES.might * FOES.levelMight[1]) < 1e-9));
 });
 
 test('an elite band brings its own kinds and a much tougher captain in the last wave', () => {
