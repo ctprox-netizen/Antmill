@@ -2,7 +2,7 @@
 import type { Army, BattleResult, Report, Hero, Soldier, FallenVeteran } from './army.ts';
 
 export type Outcome = 'clear' | 'defeat' | 'abandoned';
-export type Member = { key: string; hero: boolean; kind: string; name?: string; nickname?: string; xp?: number; level?: number; hurt?: boolean; squad?: number; star?: boolean; equipment?: string; perks?: string[]; history?: Soldier['history']; promotions?: string[]; fallen?: boolean; dismissed?: boolean; fell?: { chapter: number; island: number; realm: string; type: string } }; // fell: where it died (런 요약 전사자 명부)
+export type Member = { key: string; hero: boolean; kind: string; name?: string; nickname?: string; xp?: number; level?: number; hurt?: boolean; squad?: number; star?: boolean; equipment?: string; perks?: string[]; history?: Soldier['history']; promotions?: string[]; fallen?: boolean; dismissed?: boolean; look?: number; fell?: { chapter: number; island: number; realm: string; type: string } }; // fell: where it died (런 요약 전사자 명부)
 export type Snapshot = { gold: number; count: number; injured: number; units: Record<string, number>; relics: string[]; equipment: Record<string, number> };
 export type Attempt = { won: boolean; seconds: number; kills: number; falls: number; dead: number; injured: number; gold: number; enemies: Record<string, number> };
 export type RunNode = { key: string; chapter: number; realm: string; row: number; col: number; type: string; field?: string; detail?: string; before: Snapshot; after: Snapshot; attempts: Attempt[]; actions: string[] };
@@ -21,7 +21,7 @@ export function snapshot(a: Army): Snapshot {
   return { gold: a.gold, count: members.length, injured: members.filter(x => x.hurt).length, units: counts(members.map(x => x.kind)), relics: [...a.relics], equipment: { ...a.equipmentInventory } };
 }
 function member(x: Hero | Soldier | FallenVeteran, hero = false, fallen = false): Member {
-  return copy({ key: (hero ? 'h:' : 's:') + x.id, hero, kind: x.kind, name: x.name, nickname: 'nickname' in x ? x.nickname : undefined, xp: 'xp' in x ? x.xp : undefined, level: 'level' in x ? x.level : undefined, hurt: 'hurt' in x ? x.hurt : undefined, squad: 'squad' in x ? x.squad ?? 1 : undefined, equipment: 'equipment' in x ? x.equipment : undefined, star: 'star' in x ? x.star : undefined, perks: 'perks' in x ? x.perks : undefined, history: x.history, promotions: 'promotionHistory' in x ? x.promotionHistory : undefined, fallen });
+  return copy({ key: (hero ? 'h:' : 's:') + x.id, hero, kind: x.kind, name: x.name, nickname: 'nickname' in x ? x.nickname : undefined, xp: 'xp' in x ? x.xp : undefined, level: 'level' in x ? x.level : undefined, hurt: 'hurt' in x ? x.hurt : undefined, squad: 'squad' in x ? x.squad ?? 1 : undefined, equipment: 'equipment' in x ? x.equipment : undefined, star: 'star' in x ? x.star : undefined, perks: 'perks' in x ? x.perks : undefined, look: 'look' in x ? x.look : undefined, history: x.history, promotions: 'promotionHistory' in x ? x.promotionHistory : undefined, fallen });
 }
 export function beginHistory(a: Army, partial = false, now = Date.now()): void {
   if (a.developerMode || a.runHistory) return;
