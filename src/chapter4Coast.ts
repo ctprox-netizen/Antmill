@@ -1,6 +1,6 @@
 // Chapter 4, node 1 only: short, frontal coastal assault.
 // No campaign registration or shared combat/route mutations.
-import { key, neighbours, rng, type Hex } from './hex.ts';
+import { DIRS, key, neighbours, rng, type Hex } from './hex.ts';
 import type { Island, Tile } from './island.ts';
 
 export interface CoastDefense { tile: Tile; kind: 'palisade' | 'stoneWall' | 'tower' }
@@ -20,6 +20,8 @@ export interface Chapter4Coast {
   finalGate: Tile;
   objective: Tile;
   defenses: CoastDefense[];
+  flankPaths: Tile[][]; // each side's goat path: up off the beach onto the ridge, along it, and down behind the first line
+  flankPosts: Tile[]; // where a few of the Crown watch each path, on the ridge
 }
 const col = (t: Hex) => t.q + t.r / 2;
 const at = (x: number, r: number): Hex => ({ q: Math.round(x - r / 2), r });
@@ -75,6 +77,25 @@ export function makeChapter4Coast(seed = 401): Chapter4Coast {
     if(t.r===2 && a>2 && a<=5) block(t,'palisade');
     if(t.r===-6 && a>2 && a<=5) block(t,a===3?'tower':'stoneWall');
   }
+  // 우회로: on either side a goat path climbs off the beach (sand, a rough step, the ridge), runs along the ridge's top among the
+  // rocks, and drops down onto the middle terrace just behind the palisade: narrow, long, watched, and it turns only the first
+  // line (the stone wall above is still taken from the front)
+  const flankPaths: Tile[][]=[], flankPosts: Tile[]=[];
+  const up=(lo:Tile,hi:Tile)=>{ lo.ramp=DIRS.findIndex(d=>key({q:lo.q+d.q,r:lo.r+d.r})===key(hi)); };
+  for(const k of [-1,1]){
+    // exact hex spots (q = column - r/2), mirrored: sand (column ±5, row 8), a rough step (±5.5, 7), the ridge (±6, 6);
+    // and at the far end the ridge (±5.5, -1) down onto the terrace (±5, 0)
+    const hx=(c:number,r:number)=>tiles.get(key({q:c-r/2,r}));
+    const a=hx(k*5,8), b=hx(k*5.5,7), c=hx(k*6,6), e=hx(k*5.5,-1), d=hx(k*5,0);
+    if(!a||!b||!c||!d||!e) continue;
+    a.h=0; b.h=1; c.h=2; e.h=2; d.h=1; up(a,b); up(b,c); up(d,e);
+    const ridge=[...tiles.values()].filter(t=>Math.sign(col(t))===k && Math.abs(col(t))>5 && Math.abs(col(t))<=7 && t.r>=-1 && t.r<=5 && t.h===2);
+    for(const t of [a,b,c,d,e,...ridge]){ t.tree=false; if(t!==c&&t!==e) delete t.rock; delete t.beach; }
+    for(const t of [a,b,d]){ t.road=true; t.trail='dirt'; }
+    flankPaths.push([a,b,c,...ridge.sort((p,q)=>q.r-p.r),e,d]);
+    const post=ridge.filter(t=>t.r===2||t.r===1).sort((p,q)=>Math.abs(col(p))-Math.abs(col(q)))[0];
+    if(post) flankPosts.push(post);
+  }
   const landing=get(0,9), approach=get(0,6), firstGate=get(0,2),
     reservePoint=get(0,-1), finalGate=get(0,-6), objective=get(0,-9);
   // The land goes on past the field, as on the mainland: the sea only off the beach (shallow by the sand, deeper out), rock
@@ -88,7 +109,7 @@ export function makeChapter4Coast(seed = 401): Chapter4Coast {
     else if(r<-10 || (r<5 && a>5)) massif.add(k);
   }
   const island:Island={seed,coastAssault:true,continental:true,field:'coast',tiles,camp:landing,graves:[firstGate,reservePoint],water,massif,seabed};
-  return {island,landing,approach,firstGate,reservePoint,finalGate,objective,defenses};
+  return {island,landing,approach,firstGate,reservePoint,finalGate,objective,defenses,flankPaths,flankPosts};
 }
 
 // Isolated encounter policy; the eventual combat adapter owns spawning,

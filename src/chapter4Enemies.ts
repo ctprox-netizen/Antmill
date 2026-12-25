@@ -26,7 +26,7 @@ export interface CoastBattle {
 const encounters = new WeakMap<Battle,CoastBattle>();
 export const coastFor = (battle:Battle) => encounters.get(battle);
 export function coastHost():Host {
-  const counts:Record<CoastEnemyType,number>={shield:8,pike:6,crossbow:6,assault:2,heavy:4,knight:4,guard:2};
+  const counts:Record<CoastEnemyType,number>={shield:10,pike:6,crossbow:6,assault:2,heavy:2,knight:4,guard:2};
   const kinds=Object.entries(counts).flatMap(([k,n])=>Array<UnitKind>(n).fill(COAST_ENEMY_TYPES[k as CoastEnemyType].kind));
   return {waves:[kinds],tiers:[kinds.map(k=>UNITS[k].tier??1)]};
 }
@@ -68,16 +68,20 @@ export function startCoastBattle(army:Army,seed=401):CoastBattle {
     }
   }
   const first=toWorld(map.firstGate).z, rear=toWorld(map.reservePoint).z, final=toWorld(map.finalGate).z;
+  const flanked=map.flankPosts.length===2;
   line('front','shield',1,first+.7,[-3,-1.8,-.6,.6,1.8,3]);
   line('front','pike',1,first-.25,[-2.4,-.8,.8,2.4]);
-  line('front','crossbow',1,first-2.2,[-4.2,-1.4,1.4,4.2]);
+  line('front','crossbow',1,first-2.2,flanked?[-1.4,1.4]:[-4.2,-1.4,1.4,4.2]);
   line('front','assault',1,first+2,[-4.3,4.3]);
-  line('reserve','heavy',1,rear,[-4.5,-1.5,1.5,4.5]);
+  line('reserve','heavy',1,rear,flanked?[-1.5,1.5]:[-4.5,-1.5,1.5,4.5]);
   line('reserve','shield',2,final+.7,[-1.1,1.1]);
   line('reserve','pike',2,final-.25,[-2.2,2.2]);
   line('reserve','crossbow',2,final-2.598,[-3,3]);
   line('reserve','knight',1,rear-5.196,[-5,-1.7,1.7,5]);
   line('objective','guard',2,flag.z+.4,[-1.1,1.1]);
+  // the goat paths round the first line watched from the ridge: the front's two outer crossbows up there, and a shield across
+  // each path (two of the heavy reserve's four); with no such path, they stand where they always did
+  if(flanked) for(const p of map.flankPosts){ const w=toWorld(p), k=Math.sign(w.x); line('reserve','shield',2,w.z+.45,[w.x]); line('front','crossbow',2,w.z-.5,[w.x+k*.35]); }
   const encounter={battle:b,map,enemies,policy:initialCoastAssault(),counterattack:false};
   encounters.set(b,encounter);
   return encounter;
