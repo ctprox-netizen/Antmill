@@ -2,6 +2,12 @@
 export interface PatchNote { v: string; d: string; items: string[] } // d: the day it shipped (KST, YYYY-MM-DD): the notes are tabbed by day
 
 export const PATCH_NOTES: PatchNote[] = [
+  { v: '0.229.1', d: '2026-12-25', items: [
+    '이벤트 칸을 마치면 부상자 최대 2명 회복 추가.',
+    '이벤트 칸 경험치 보상 약 1.7배 상향.',
+    '전투 시작 리본 설명을 한 줄로 줄이고 진형 버튼과 겹치던 문제 수정.',
+    '승급 경험치 막대가 더 비싼 갈래까지 차도록 변경, 싼 갈래는 눈금으로 표시.',
+  ] },
   { v: '0.229.0', d: '2026-12-25', items: [
     '적 출현 게이지가 첫 전투 이후 보이지 않던 문제 수정.',
     '적 출현 게이지가 전투 시작 리본과 겹치던 문제 수정.',

@@ -1749,6 +1749,11 @@ export const RELIC_LIST = Object.keys(RELICS) as RelicId[];
 /** A chapter boss's two spoils (lion and wolf are ready for their factions). */
 export const bossRelics = (realm: string): RelicId[] => RELIC_LIST.filter((r) => RELICS[r].boss === realm);
 /** Where relics come from, and how likely each tier is (1, 2, 3). Tuned so a run finds about three, and a third-tier one about one run in four. */
+/** 길 위의 만남(이벤트 칸): a safe stop pays its way in rest and lessons, not only in coin. */
+export const MEETING = {
+  xp: 1.7, // every 'all soldiers +XP' a meeting gives, times this (10 → 17, 15 → 26)
+  heal: 2, // and up to this many of the hurt are well again once the meeting is done
+};
 export const RELIC_DROP = {
   battle: 0.4, battleTiers: [0.9, 0.1, 0], // a plain island won: now and then one, nearly always common
   eliteOffer: 3, eliteTiers: [0.5, 0.42, 0.08], eliteTiersLate: [0.3, 0.5, 0.2], lateRow: 10, // an elite: choose one of three, richer late in the chapter

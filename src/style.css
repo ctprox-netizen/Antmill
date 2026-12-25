@@ -9500,3 +9500,4 @@ body.show-info-on #village .hire-board .hire-cell:not(.empty):not(.sold) .hire-t
 .tb-card .tb-trait-note .tb-k { visibility: hidden; }
 .model-xp .xp { position: relative; }
 .model-xp .xp .xp-tick { position: absolute; top: -2px; bottom: -2px; width: 2px; margin-left: -1px; background: #fff3c4; box-shadow: 0 0 2px #000; }
+.evb-rest { display: block; margin-top: 6px; color: #7fd18a; font-weight: 700; }

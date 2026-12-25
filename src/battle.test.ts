@@ -1627,7 +1627,7 @@ test('북방 사건: every meeting on the frozen coast can be met both ways, and
     const said = meet(army, p, c);
     assert.ok(said.length > 2, `${id} ${c}`);
     assert.equal(p.stock, 0);
-    assert.ok(army.soldiers.some((s) => s.hurt) || ['abbey', 'storm'].includes(id), `${id} ${c}: the hurt stay hurt`);
+    assert.ok(!army.soldiers[0].hurt, `${id} ${c}: a meeting done, the hurt rest (MEETING.heal)`); // 0.229.1: every meeting heals a few
   }
   const poor = veteranArmy('coast', 3); poor.gold = 10;
   for (const id of ['burnt', 'whalers', 'trader'] as const) assert.ok(!canChoose(poor, { type: 'event', event: id, stock: 1, next: [] }, 0), id);
