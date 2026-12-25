@@ -1,6 +1,6 @@
 // The player's army between battles: soldiers, heroes, promotions, hiring, who died.
 import { hasSkill } from './skills.ts';
-import { doctrineOffer, BASE_DOCTRINES, type DoctrineId } from './doctrine.ts';
+import { doctrineOffer, openDoctrines, DOCTRINES, type DoctrineId } from './doctrine.ts';
 import { ROUTE, ASC, asc, nobleExtraAt, realmsForChapter, rewardMul, PERK_FX, CAMP, CAMPAIGN, GOAL, HUTS, REP, HOUSES, NOBLE_COMPANY, type Formation, type EventId, HIRE, ORIGINS, PEOPLES, isHouse, houseOf, capsAt, PROMOTIONS, RELICS, bossRelics, RELIC_DROP, RELIC_LIST, UNITS, MASTERY, finalKind, promoteCost, promoteXp, type GoalKind, type HeroKind, type Origin, type Realm, type Perk, type RelicFit, type RelicId, type RelicTier, type UnitKind, type RunPerk, PRISONER, FOE_TREES, foeLine, foeTierOf, TRAITS, WOUNDS, type TraitId, type WoundId } from './data.ts';
 import { bornTraits, ensureTraits, rollScar, rollWound, slotKey, soldierMods } from './traits.ts';
 const BOSS_KINDS_ALL = new Set<UnitKind>(Object.values(FOE_TREES).map((t) => t.boss));
@@ -10,7 +10,7 @@ import { EQUIPMENT, EQUIPMENT_LIST, EQUIPMENT_RENAMED, equipmentTierForRow, gear
 import { finished, hardenRoute, makeRoute, realmOf, routePeoples, type HireSlot, type Place, type Route } from './route.ts';
 
 export interface SoldierHistory { battles: number; kills: number; survived: number; falls: number; bestIsland: number; wounds?: number; recoveries?: number }
-export interface Soldier { id: number; kind: UnitKind; xp: number; star?: boolean; form?: Formation; squad?: number; hurt?: boolean; wound?: WoundId; traits?: TraitId[]; hidden?: TraitId; scars?: TraitId[]; equipment?: EquipmentId; history?: SoldierHistory; name?: string; nickname?: string; joinedAt?: number; namedAt?: number; nicknamedAt?: number; promotionHistory?: UnitKind[]; tier?: number; legend?: string } // legend: 전설의 용사, the key he is kept under on this device // history: 전투 이력; star: 숙련 ★; squad: 부대 1..SQUADS, 0 대기 (none: 1부대); hurt: 부상
+export interface Soldier { id: number; kind: UnitKind; xp: number; cut?: number; /* 신병 훈련: its first promotion this much cheaper, till the next fight */  star?: boolean; form?: Formation; squad?: number; hurt?: boolean; wound?: WoundId; traits?: TraitId[]; hidden?: TraitId; scars?: TraitId[]; equipment?: EquipmentId; history?: SoldierHistory; name?: string; nickname?: string; joinedAt?: number; namedAt?: number; nicknamedAt?: number; promotionHistory?: UnitKind[]; tier?: number; legend?: string } // legend: 전설의 용사, the key he is kept under on this device // history: 전투 이력; star: 숙련 ★; squad: 부대 1..SQUADS, 0 대기 (none: 1부대); hurt: 부상
 export interface Hero { equipment?: EquipmentId; id: number; name: string; kind: HeroKind; level?: number; xp?: number; perks: Perk[]; form?: Formation; squad?: number; look?: number; hurt?: boolean; history?: SoldierHistory } // squad: 부대 1..SQUADS, 0 대기 (none: 1부대), as a soldier; look: HERO_LOOKS index (none: 0)
 export interface FallenVeteran { id: number; kind: UnitKind; name: string; nickname?: string; history?: SoldierHistory; island: number }
 export interface Army {
@@ -21,6 +21,8 @@ export interface Army {
   runHistory?: import('./runHistory.ts').RunHistory;
   developerMode?: true;
   fallenVeterans?: FallenVeteran[];
+  lostRun?: number; // 전사자의 맹세: soldiers lost for good this run
+  housesSeen?: Origin[]; // 해금 기록: the ruling houses whose soldiers served this run
   legendsMet?: string[]; // 전설의 용사 already offered at an inn this run
   heroes: Hero[];
   soldiers: Soldier[];
@@ -135,12 +137,14 @@ export function hireHero(army: Army, village: Place, id: number, replace?: numbe
   village.heroes = village.heroes!.filter((x) => x !== id);
   return true;
 }
-export const promotions = (s: Soldier) => (PROMOTIONS[s.kind] ?? []).filter((to) => s.xp >= promoteCost(s.kind, to));
+/** What a promotion takes of this soldier: its kind's price, less 신병 훈련's cut while it lasts. */
+export const costOf = (s: Pick<Soldier, 'kind' | 'cut'>, to: UnitKind) => Math.round(promoteCost(s.kind, to) * (1 - (s.cut ?? 0)));
+export const promotions = (s: Soldier) => (PROMOTIONS[s.kind] ?? []).filter((to) => s.xp >= costOf(s, to));
 /** How far a soldier is from what comes next: a promotion, or the 숙련 ★ at the end of a tier-3 line. */
 export const nextXp = (s: Soldier) => {
   if (finalKind(s.kind)) return s.star ? 0 : MASTERY.xp;
   const next = PROMOTIONS[s.kind] ?? [];
-  return next.length ? Math.min(...next.map((to) => promoteCost(s.kind, to))) : 0;
+  return next.length ? Math.min(...next.map((to) => costOf(s, to))) : 0;
 };
 /** How many soldiers the army may have: the 보급 마차 brings two more. */
 export const capsOf = (army: Army) => capsAt(army.route.chapter, army.route.row);
@@ -810,7 +814,8 @@ function dropUnfit(army: Army | undefined, s: Soldier): boolean {
 }
 export function promote(s: Soldier, to: UnitKind, army?: Army): boolean {
   if (!promotions(s).includes(to)) throw new Error(`${s.kind} cannot become ${to}`);
-  s.xp -= promoteCost(s.kind, to);
+  s.xp -= costOf(s, to);
+  delete s.cut;
   (s.promotionHistory ??= [s.kind]).push(to);
   s.kind = to;
   return dropUnfit(army, s);
@@ -844,9 +849,15 @@ export interface BattleResult {
   shrine?: number; // 거점 사수: how much of the chapel still stands, 0..1
   huts?: [number, number]; // 오두막: standing, of how many
   felled?: { kind: UnitKind; tier: number }[]; // 포로 징집: the foes of the scouted host the army put down
+  xpMul?: Map<number, number>; // 신병 훈련: soldier id -> what the fight teaches it, as a multiplier
+  docs?: { id: DoctrineId; tier: number; n: number }[]; // 교리: each held one's step in this fight
+  empty?: number; // the places of the muster left empty
+  deedKills?: { mace: number; axe: number }; // 해금 기록
 }
 
-export interface Report { fallenLegends?: string[]; gold: number; newHero: boolean; levelUps: Hero[]; bossRelic?: RelicId | null; survivors: number; rescued: UnitKind | null; found: RelicId | null; foundEquipment: EquipmentId | null; mastered: UnitKind[]; noble?: UnitKind | 'full'; grown?: boolean; bonus: string | null; injured: string[]; recovered: { fought: string[]; reserve: string[] }; recoveryAttempts: { fought: number; reserve: number }; dead: UnitKind[]; deadNames: string[]; named: Soldier[]; nicknamed: Soldier[]; huts?: [number, number]; captured?: UnitKind[]; faces?: { dead: Face[]; injured: Face[]; recovered: Face[]; revealed?: Face[] }; scarred?: string[]; revealed?: string[] } // scarred: healed wounds that left a scar; revealed: 숨은 기질 found
+/** 해금 기록: what one fight showed, for the deeds that open the later doctrines (deeds.ts). */
+export interface DeedFacts { won: boolean; boss: boolean; chapter: number; kinds: UnitKind[]; empty: number; mace: number; axe: number; lostRun: number; houses: number; merit2: number; topTier: number }
+export interface Report { deed?: DeedFacts; fallenLegends?: string[]; gold: number; newHero: boolean; levelUps: Hero[]; bossRelic?: RelicId | null; survivors: number; rescued: UnitKind | null; found: RelicId | null; foundEquipment: EquipmentId | null; mastered: UnitKind[]; noble?: UnitKind | 'full'; grown?: boolean; bonus: string | null; injured: string[]; recovered: { fought: string[]; reserve: string[] }; recoveryAttempts: { fought: number; reserve: number }; dead: UnitKind[]; deadNames: string[]; named: Soldier[]; nicknamed: Soldier[]; huts?: [number, number]; captured?: UnitKind[]; faces?: { dead: Face[]; injured: Face[]; recovered: Face[]; revealed?: Face[] }; scarred?: string[]; revealed?: string[] } // scarred: healed wounds that left a scar; revealed: 숨은 기질 found
 /** 결과창의 얼굴: who fell, was hurt or healed, as a picture with a name */
 export interface Face { kind: UnitKind; name: string; hero?: boolean; look?: number; wound?: WoundId; trait?: TraitId }
 
@@ -956,6 +967,8 @@ export const PRISONERS: UnitKind[] = PEOPLES.flatMap((o) => PROMOTIONS[ORIGINS[o
 export const availablePrisoners = (army: Army) => PRISONERS.filter(k => routePeoples(army.route).includes(UNITS[k].origin!));
 
 /** Settle a battle: xp, gold, a hero for a fallen general, a freed prisoner for an elite island, and the next island. */
+/** 교리: what the special doctrines count, from the army as it stands. */
+export const doctrineCtx = (army: Army, empty?: number) => ({ lost: army.lostRun ?? 0, merit: army.heroes.filter((h) => heroSquadOf(h) > 0 && !h.hurt).reduce((n, h) => n + armyMerit(army, h), 0), empty });
 export function settle(army: Army, res: BattleResult, boss: boolean, elite = false, goal?: GoalKind, story = false): Report { // story: a fight a road meeting led to — only its promised prize, no spoils of its own
   const meritBefore = new Map(army.heroes.map((h) => [h.id, armyMerit(army, h)] as const));
   recordBattleHistory(army, res);
@@ -981,7 +994,7 @@ export function settle(army: Army, res: BattleResult, boss: boolean, elite = fal
   const drill = army.perk === 'drill' ? PERK_FX.drillXp : 1; // 노련한 교관단
   for (const [id, xp] of res.xp) {
     const s = army.soldiers.find((x) => x.id === id);
-    if (s) s.xp += Math.round((xp + (survivors.includes(id) ? CAMPAIGN.survivorXp + holdXp : 0)) * (owns(army, 'journal') ? 1.2 : 1) * drill * Math.max(0, 1 + (modsOf(army, s).xp ?? 0))); // 눈썰미 · 둔함
+    if (s) s.xp += Math.round((xp + (survivors.includes(id) ? CAMPAIGN.survivorXp + holdXp : 0)) * (owns(army, 'journal') ? 1.2 : 1) * drill * Math.max(0, 1 + (modsOf(army, s).xp ?? 0)) * (res.xpMul?.get(id) ?? 1)); // 눈썰미 · 둔함 · 신병 훈련
   }
   // 대기: those left at camp still learn a little from an island won
   for (const p of army.prisoners ?? []) p.xp += PRISONER.battleXp; // 포로: the same few points after every fight, called in, left out or waiting alike
@@ -1007,6 +1020,15 @@ export function settle(army: Army, res: BattleResult, boss: boolean, elite = fal
       injured.push(soldierLabel(s) + (w ? `(${WOUNDS[w].name})` : '')); faces.injured.push({ kind: s.kind, name: soldierLabel(s), ...(w ? { wound: w } : {}) });
     }
     // Otherwise the soldier returns to the roster unhurt.
+  }
+  army.lostRun = (army.lostRun ?? 0) + dead.length; // 전사자의 맹세
+  for (const s of army.soldiers) { const o = UNITS[s.kind].origin; if (o && isHouse(o) && !(army.housesSeen ??= []).includes(o)) army.housesSeen.push(o); }
+  // 신병 훈련: the cut lasts till the next fight; its last step makes one of the recruits who fought and stood ready to promote
+  const drillTier = res.docs?.find((d) => d.id === 'recruitDrill')?.tier ?? 0;
+  for (const s of army.soldiers) { const cut = drillTier >= 2 && (UNITS[s.kind].tier ?? 1) === 1 && PROMOTIONS[s.kind]?.length ? DOCTRINES.recruitDrill.steps[1][1].recruitCut : undefined; if (cut) s.cut = cut; else delete s.cut; }
+  if (drillTier >= 3 && res.won) {
+    const pick = army.soldiers.filter((s) => survivors.includes(s.id) && (UNITS[s.kind].tier ?? 1) === 1 && PROMOTIONS[s.kind]?.length && !promotions(s).length).sort((a, b) => b.xp - a.xp)[0];
+    if (pick) pick.xp = Math.max(pick.xp, Math.min(...PROMOTIONS[pick.kind]!.map((to) => costOf(pick, to))));
   }
   for (const h of army.heroes) { // heroes can be wounded but are never permanently lost
     if (res.fallenHeroes.includes(h.id)) { if (!h.hurt && res.won && h.history) h.history.wounds = (h.history.wounds ?? 0) + 1; h.hurt = true; injured.push(h.name); faces.injured.push({ kind: h.kind, name: h.name, hero: true, look: h.look }); }
@@ -1048,7 +1070,7 @@ export function settle(army: Army, res: BattleResult, boss: boolean, elite = fal
   if (bossPick.length) army.offer = bossPick;
   // 교리: beside the boss's relics, two ways of war (the one this fight's muster is nearest, and one more); not after the last boss
   if (bossPick.length && army.route.chapter < 4) {
-    const d = doctrineOffer(fieldedKinds, army.doctrines ?? [], BASE_DOCTRINES, () => army.rand());
+    const d = doctrineOffer(fieldedKinds, army.doctrines ?? [], openDoctrines(), () => army.rand(), doctrineCtx(army, res.empty));
     if (d.length) army.docOffer = d;
   }
   const bossRelic = res.won && boss && !bossPick.length ? draw(army, tierOf(army, RELIC_DROP.eliteTiersLate)) : null;
@@ -1086,7 +1108,9 @@ export function settle(army: Army, res: BattleResult, boss: boolean, elite = fal
   }
   if (res.won) army.island++;
   const bonus = !res.won || !goal ? null : goal === 'seal' ? '봉인 완료' : goal === 'hunt' ? `주술사 현상금 +${goalGold}금` : `성당 수호 +${goalGold}금 · 생존자 경험치 +${holdXp}`;
-  return { fallenLegends, gold, newHero, levelUps, bossRelic, survivors: survivors.length, rescued, found, foundEquipment, mastered, noble, grown, bonus, injured, recovered, recoveryAttempts, dead, deadNames, named, nicknamed, huts: res.won ? res.huts : undefined, ...(captured.length ? { captured } : {}), faces, scarred, revealed };
+  const deed: DeedFacts = { won: res.won, boss, chapter: army.route.chapter, kinds: fieldedKinds, empty: res.empty ?? 0, mace: res.deedKills?.mace ?? 0, axe: res.deedKills?.axe ?? 0,
+    lostRun: army.lostRun ?? 0, houses: army.housesSeen?.length ?? 0, merit2: army.heroes.filter((h) => armyMerit(army, h) >= 2).length, topTier: Math.max(0, ...army.soldiers.map((s) => UNITS[s.kind].tier ?? 1)) };
+  return { deed, fallenLegends, gold, newHero, levelUps, bossRelic, survivors: survivors.length, rescued, found, foundEquipment, mastered, noble, grown, bonus, injured, recovered, recoveryAttempts, dead, deadNames, named, nicknamed, huts: res.won ? res.huts : undefined, ...(captured.length ? { captured } : {}), faces, scarred, revealed };
 }
 
 

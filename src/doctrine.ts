@@ -1,11 +1,12 @@
 // 교리: a way of war the army follows, taken from a chapter boss's spoils in place of a relic. It counts the soldiers sent into
 // the fight that fit it (직군: what they do; 부족: whose they are) and grows by three steps at 3·6·9 of them; the ninth is the
 // rule-changing one. One held at a time. The effects are numbers the battle reads at its usual places (see battle.ts).
-import { UNITS, type UnitKind, type Origin } from './data.ts';
+import { UNITS, PROMOTIONS, isHouse, type UnitKind, type Origin } from './data.ts';
 import { hasSkill } from './skills.ts';
 
-export type DoctrineId = 'shieldWall' | 'spearForest' | 'arrowRain' | 'boltLine' | 'javelinStorm' | 'cavalryCharge' | 'axeBand'
-  | 'coastLine' | 'mountainBlood' | 'forestShade' | 'marshGrip' | 'sandWind';
+export type DoctrineId = 'shieldWall' | 'spearForest' | 'arrowRain' | 'boltLine' | 'javelinStorm' | 'cavalryCharge'
+  | 'coastLine' | 'mountainBlood' | 'forestShade' | 'marshGrip' | 'sandWind'
+  | 'maceMarch' | 'greatBlades' | 'axeBand' | 'veteranPath' | 'recruitDrill' | 'exileNobles' | 'unionBanner' | 'fallenOath' | 'heroStandard' | 'fewElite';
 
 /** What a step does, on the soldiers it counts and no one else. Fractions: dmg 0.2 is +20%. */
 export interface DoctrineFx {
@@ -15,11 +16,22 @@ export interface DoctrineFx {
   anchor?: true; mudFree?: true; extraShot?: number; boltPierce?: number; boltCut?: number; spearPierce?: number; hitStun?: number;
   braceStun?: number; chargeStun?: number; runMul?: number; hold?: number; slowHit?: number;
   shatter?: number; // 도끼 부대: this many blows on one shield bearer break its shield (SHATTER)
+  stunMul?: number; stunnedDmg?: number; stunSpread?: number; // 철퇴 행진: longer staggers, harder on the staggered, a stagger passed on
+  sweep?: number; cleaveReset?: number; // 양손 대열: a wider swing; this many caught at once and the next blow comes at once
+  killHeal?: number; oathStrike?: number; // 노병의 길: a kill mends; 망명 귀족: a kill and the next blow lands this many times over
+  xp?: number; recruitCut?: number; freePromote?: true; // 신병 훈련: what the fight teaches, the cheaper first step, one made ready
+  kinFirst?: true; avenge?: number; heroCd?: number; perEmpty?: number; crowdCut?: number; // 연합의 깃발, 전사자의 맹세, 장수의 기치, 소수 정예
   killRush?: { t: number; cd: number; speed: number }; opening?: { t: number; mul: number };
 }
 
+/** What a doctrine counts, beyond its own soldiers among those sent in: the run and the field it is sent onto. */
+export interface DoctrineCtx { lost?: number; merit?: number; empty?: number }
 export interface Doctrine {
-  name: string; group: 'role' | 'people'; who: string; origin?: Origin;
+  name: string; group: 'role' | 'people' | 'special'; who: string; origin?: Origin;
+  /** Not a head count of its own soldiers: the peoples among those sent, the fallen of the run, the heroes' 공훈, the empty places.
+   *  Its effect is then on everyone sent in (the heroes alone, for 공훈). */
+  measure?: 'origins' | 'lost' | 'merit' | 'empty';
+  unit?: string; // the word after its count ('명' when none)
   counts: (k: UnitKind) => boolean;
   at?: readonly number[]; // its own step counts (부족), else DOCTRINE.at
   steps: [string, DoctrineFx][]; // at DOCTRINE.at[i] soldiers: the line told, the whole effect at that step
@@ -31,9 +43,14 @@ export const DOCTRINE = {
 };
 /** 도끼 부대: a broken shield. Never a general's; once broken it is gone for the fight, with all it guarded. */
 export const SHATTER = { stun: 1, taken: 0.3 };
+/** 전사자의 맹세: the most its 복수 adds. 소수 정예: 일당백's most. 철퇴 행진: how near the next foe stands to take the stagger. */
+export const DOC_RULE = { avengeMax: 0.3, crowdMax: 0.4, spreadReach: 1.3 };
 
 const bow = (k: UnitKind) => !!UNITS[k].ranged && !hasSkill(k, 'xbow') && UNITS[k].ammo === undefined;
 const of = (o: Origin) => (k: UnitKind) => UNITS[k].origin === o;
+/** 최종 병종: a soldier of the army whose line goes no further. */
+export const lineEnd = (k: UnitKind) => !!UNITS[k].origin && (UNITS[k].tier ?? 1) >= 3 && !PROMOTIONS[k]?.length;
+const anyone = () => true;
 
 export const DOCTRINES: Record<DoctrineId, Doctrine> = {
   // ---- 직군 ----
@@ -67,10 +84,30 @@ export const DOCTRINES: Record<DoctrineId, Doctrine> = {
     ['돌격 피해 +80%, 돌격에 맞은 적 주변 1초 기절', { chargeDmg: 0.8, speed: 0.15, chargeStun: 1 }],
     ['돌격 피해 +90%, 연달아 재돌격, 체력 +15%', { chargeDmg: 0.9, speed: 0.2, chargeStun: 1.2, runMul: 2, hp: 0.15 }],
   ] },
+  maceMarch: { name: '철퇴 행진', group: 'role', who: '기절 공격 병사', at: [2, 4, 6], counts: (k) => hasSkill(k, 'stunHit'), steps: [
+    ['기절 시간 +30%', { stunMul: 0.3 }],
+    ['기절 시간 +30%, 방패 든 적에게 피해 +30%', { stunMul: 0.3, shieldDmg: 0.3 }],
+    ['기절한 적에게 피해 +60%, 기절이 바로 옆 적에게 0.5초 번짐', { stunMul: 0.3, shieldDmg: 0.3, stunnedDmg: 0.6, stunSpread: 0.5 }],
+  ] },
+  greatBlades: { name: '양손 대열', group: 'role', who: '양손 무기 병사', counts: (k) => hasSkill(k, 'cleave'), steps: [
+    ['공격 +15%', { dmg: 0.15 }],
+    ['공격 +15%, 휘두르는 범위 +25%, 방어 관통 +30%', { dmg: 0.15, sweep: 0.25, pierce: 0.3 }],
+    ['한 번에 적 3명 이상 맞히면 다음 공격이 바로 나감', { dmg: 0.2, sweep: 0.25, pierce: 0.3, cleaveReset: 3 }],
+  ] },
   axeBand: { name: '도끼 부대', group: 'role', who: '방패 깨기 병사', counts: (k) => hasSkill(k, 'shieldBreak'), steps: [
     ['방패 든 적에게 피해 +25%', { shieldDmg: 0.25 }],
     ['방패 든 적에게 피해 +40%, 공격 간격 −10%', { shieldDmg: 0.4, cd: -0.1 }],
     ['같은 적을 3번 맞히면 방패가 깨짐: 1초 경직, 그 뒤 받는 피해 +30%', { shieldDmg: 0.4, cd: -0.1, shatter: 3 }],
+  ] },
+  veteranPath: { name: '노병의 길', group: 'role', who: '최종 병종 병사', counts: lineEnd, steps: [
+    ['체력 +15%', { hp: 0.15 }],
+    ['체력 +15%, 받는 피해 −15%, 공격 +15%', { hp: 0.15, taken: -0.15, dmg: 0.15 }],
+    ['적을 쓰러뜨릴 때마다 자기 체력 10% 회복', { hp: 0.15, taken: -0.15, dmg: 0.15, killHeal: 0.1 }],
+  ] },
+  recruitDrill: { name: '신병 훈련', group: 'role', who: '1단계 신병', counts: (k) => !!UNITS[k].origin && (UNITS[k].tier ?? 1) === 1, steps: [
+    ['경험치 +30%', { xp: 0.3 }],
+    ['경험치 +50%, 다음 전투까지 신병 승급 비용 −25%', { xp: 0.5, recruitCut: 0.25 }],
+    ['전투가 끝나면 신병 1명의 경험치가 승급 기준까지 참', { xp: 0.5, recruitCut: 0.25, freePromote: true }],
   ] },
   // ---- 부족 ----
   coastLine: { name: '해안 연대', group: 'people', origin: 'coast', at: DOCTRINE.peopleAt, who: '해안 도시 병사', counts: of('coast'), steps: [
@@ -98,29 +135,73 @@ export const DOCTRINES: Record<DoctrineId, Doctrine> = {
     ['이동 +10%, 피해 +25%', { range: 0.5, speed: 0.1, dmg: 0.25 }],
     ['전투 첫 15초 동안 피해 2.5배', { range: 1, speed: 0.12, dmg: 0.35, opening: { t: 15, mul: 2.5 } }],
   ] },
+  exileNobles: { name: '망명 귀족', group: 'people', who: '가문 병사', counts: (k) => isHouse(UNITS[k].origin), steps: [
+    ['방어 +2', { def: 2 }],
+    ['방어 +2, 공격 +20%, 체력 +15%', { def: 2, dmg: 0.2, hp: 0.15 }],
+    ['맹세의 일격: 적을 쓰러뜨리면 다음 공격 피해 2배', { def: 2, dmg: 0.2, hp: 0.15, oathStrike: 2 }],
+  ] },
+  // ---- 특수: counted by something other than its own soldiers ----
+  unionBanner: { name: '연합의 깃발', group: 'special', who: '출전 병사의 출신', unit: '종', measure: 'origins', at: [4, 6, 8], counts: anyone, steps: [
+    ['출전 병사 공격 +5%, 받는 피해 −5%', { dmg: 0.05, taken: -0.05 }],
+    ['출전 병사 공격 +12%, 받는 피해 −12%', { dmg: 0.12, taken: -0.12 }],
+    ['각 병사가 자기 출신 부족 교리 1단계 효과도 받음', { dmg: 0.12, taken: -0.12, kinFirst: true }],
+  ] },
+  fallenOath: { name: '전사자의 맹세', group: 'special', who: '이번 원정 전사자', measure: 'lost', counts: anyone, steps: [
+    ['출전 병사 공격 +10%', { dmg: 0.1 }],
+    ['출전 병사 공격 +20%, 체력 +10%', { dmg: 0.2, hp: 0.1 }],
+    ['복수의 맹세: 이 전투에서 아군이 쓰러질 때마다 공격 +6% (최대 +30%)', { dmg: 0.2, hp: 0.1, avenge: 0.06 }],
+  ] },
+  heroStandard: { name: '장수의 기치', group: 'special', who: '출전 장수 공훈 합', unit: '', measure: 'merit', at: [2, 3, 4], counts: anyone, steps: [
+    ['장수 체력 +20%', { hp: 0.2 }],
+    ['장수 체력 +20%, 공격 +20%, 기술 대기시간 −15%', { hp: 0.2, dmg: 0.2, heroCd: -0.15 }],
+    ['기술 대기시간 −30%, 전투마다 한 번 쓰러질 피해를 버팀', { hp: 0.2, dmg: 0.2, heroCd: -0.3, hold: 0.2 }],
+  ] },
+  fewElite: { name: '소수 정예', group: 'special', who: '출전 정원의 빈 자리', unit: '자리', measure: 'empty', at: [2, 4, 6], counts: anyone, steps: [
+    ['출전 병사 체력 +20%, 공격 +10%', { hp: 0.2, dmg: 0.1 }],
+    ['출전 병사 체력 +30%, 공격 +25%', { hp: 0.3, dmg: 0.25 }],
+    ['빈 자리 1개당 공격·체력 +5% 추가, 일당백: 붙어 있는 적 1명당 받는 피해 −8% (최대 −40%)', { hp: 0.3, dmg: 0.25, perEmpty: 0.05, crowdCut: 0.08 }],
+  ] },
 };
 export const DOCTRINE_LIST = Object.keys(DOCTRINES) as DoctrineId[];
-/** Open from the first run; the rest of the catalog is opened by deeds (to come). */
-export const BASE_DOCTRINES: DoctrineId[] = [...DOCTRINE_LIST];
+/** The later catalog: each opened by its deed (deeds.ts), for every run after. */
+export const LOCKED_DOCTRINES: DoctrineId[] = ['maceMarch', 'greatBlades', 'axeBand', 'veteranPath', 'recruitDrill', 'exileNobles', 'unionBanner', 'fallenOath', 'heroStandard', 'fewElite'];
+/** Open from the first run. */
+export const BASE_DOCTRINES: DoctrineId[] = DOCTRINE_LIST.filter((d) => !LOCKED_DOCTRINES.includes(d));
+const opened = new Set<DoctrineId>();
+/** A deed done (read from the player's records at start, or just now): its doctrine is offered from then on. */
+export const openDoctrine = (id: DoctrineId) => { opened.add(id); };
+export const isOpen = (id: DoctrineId) => !LOCKED_DOCTRINES.includes(id) || opened.has(id);
+export const openDoctrines = () => DOCTRINE_LIST.filter(isOpen);
 
 /** The step reached by this many of its soldiers (0: none yet). */
 export const stepsAt = (id: DoctrineId) => DOCTRINES[id].at ?? DOCTRINE.at;
 export const doctrineTier = (n: number, id?: DoctrineId) => (id ? stepsAt(id) : DOCTRINE.at).filter((x) => n >= x).length;
-/** Of these kinds (the soldiers sent into a fight), how many a doctrine counts. */
-export const doctrineCount = (id: DoctrineId, kinds: UnitKind[]) => kinds.filter((k) => DOCTRINES[id].counts(k)).length;
+/** Of these kinds (the soldiers sent into a fight), how many a doctrine counts; or what it measures instead. */
+export function doctrineCount(id: DoctrineId, kinds: UnitKind[], ctx: DoctrineCtx = {}) {
+  switch (DOCTRINES[id].measure) {
+    case 'origins': return new Set(kinds.map((k) => UNITS[k].origin).filter(Boolean)).size;
+    case 'lost': return ctx.lost ?? 0;
+    case 'merit': return ctx.merit ?? 0;
+    case 'empty': return Math.max(0, ctx.empty ?? 0);
+    default: return kinds.filter((k) => DOCTRINES[id].counts(k)).length;
+  }
+}
 /** How near to whole: the share of the last step's count already there. */
-export const doctrineNear = (id: DoctrineId, kinds: UnitKind[]) => Math.min(1, doctrineCount(id, kinds) / stepsAt(id)[stepsAt(id).length - 1]);
+export const doctrineNear = (id: DoctrineId, kinds: UnitKind[], ctx: DoctrineCtx = {}) => Math.min(1, doctrineCount(id, kinds, ctx) / stepsAt(id)[stepsAt(id).length - 1]);
+/** The word after a doctrine's count: 명, 종, 자리. */
+export const countUnit = (id: DoctrineId) => DOCTRINES[id].unit ?? '명';
 
 /** A boss's two doctrines: the one this muster is nearest to completing, and one drawn from the rest (none of those held). */
-export function doctrineOffer(kinds: UnitKind[], held: DoctrineId[], open: DoctrineId[], roll: () => number): DoctrineId[] {
+export function doctrineOffer(kinds: UnitKind[], held: DoctrineId[], open: DoctrineId[], roll: () => number, ctx: DoctrineCtx = {}): DoctrineId[] {
   const pool = open.filter((d) => !held.includes(d));
   if (!pool.length) return [];
-  const best = [...pool].sort((a, b) => doctrineNear(b, kinds) - doctrineNear(a, kinds) || a.localeCompare(b))[0];
-  const rest = pool.filter((d) => d !== best);
-  return rest.length ? [best, rest[Math.floor(roll() * rest.length)]] : [best];
+  const best = [...pool].sort((a, b) => doctrineNear(b, kinds, ctx) - doctrineNear(a, kinds, ctx) || a.localeCompare(b))[0];
+  const rest = pool.filter((d) => d !== best), out = [best];
+  while (rest.length && out.length < 3) out.push(rest.splice(Math.floor(roll() * rest.length), 1)[0]); // the fitting one and two by chance
+  return out;
 }
 
-const MUL = new Set(['dmg', 'rangedDmg', 'shieldDmg', 'chargeDmg', 'vsMounted', 'lowHpDmg', 'slowedDmg', 'taken', 'formTaken', 'arrowTaken', 'cd', 'speed', 'hp']);
+const MUL = new Set(['dmg', 'rangedDmg', 'shieldDmg', 'stunMul', 'stunnedDmg', 'sweep', 'xp', 'heroCd', 'chargeDmg', 'vsMounted', 'lowHpDmg', 'slowedDmg', 'taken', 'formTaken', 'arrowTaken', 'cd', 'speed', 'hp']);
 const CHANCE = new Set(['pierce', 'extraShot', 'thorns']); // shares of one: 1 − (1 − a)(1 − b)
 const FLAT = new Set(['def', 'eva', 'range', 'ammo']); // plain amounts, added
 /** Two or three steps on one soldier, all at work: the percents multiplied ((1 + a)(1 + b) − 1, so the cuts close in on nothing more
