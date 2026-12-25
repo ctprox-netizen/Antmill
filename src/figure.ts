@@ -1153,7 +1153,7 @@ function build(s: Spec) {
   if (s.shield === 'buckler' && s.hipSword) { // 니코: a small round steel buckler strapped to the left forearm, facing out, a boss in the middle
     const face = new THREE.Vector3(-0.55, 0.1, 0.83).normalize(), up = new THREE.Vector3(0, 1, 0);
     for (const [geo, c, d] of [[new THREE.CylinderGeometry(0.17, 0.17, 0.035, 12), s.metal ?? STEEL, 0], [new THREE.CylinderGeometry(0.175, 0.175, 0.02, 12), s.trim, -0.012], [new THREE.SphereGeometry(0.055, 6, 4), GOLD, 0.02]] as const) {
-      const m = shape(armL, geo, c, -0.07 + face.x * d, -0.1 + face.y * d, 0.12 + face.z * d); m.quaternion.setFromUnitVectors(up, face);
+      const m = shape(armL, geo, c, -0.055 + face.x * d, -0.11 + face.y * d, 0.29 + face.z * d); m.quaternion.setFromUnitVectors(up, face); // held by its centre grip: the fist behind the boss, never through the board
     }
   } else if (s.shield === 'buckler') { // 남방: a small round shield of hide on wood, a bright boss
     const sh = shape(handL, new THREE.CylinderGeometry(0.17, 0.17, 0.04, 10), '#8a5a32', 0, 0, 0.1);
@@ -2776,6 +2776,7 @@ export class Figure {
       this.lancePart.rotation.x = pitch - armR.rotation.x - body.rotation.x;
       this.lancePart.rotation.y = -armR.rotation.y * this.lanceBlend;
     }
+    if (this.horse && this.shield && this.fell < 0) { this.armL.rotation.y -= 0.6; this.armL.position.x -= 0.02; } // a rider's shield turned out along the horse's flank, never through its neck
     if (this.weapon) this.poseWeapon(dt);
     if (this.citadelBlade) this.poseHybridWeapon();
     this.poseGripWeapon();
@@ -2816,6 +2817,13 @@ export class Figure {
       target.premultiply(turnQ).premultiply(this.body.quaternion.clone().invert());
       bow.position.copy(rest).lerp(aim,lift);
       bow.quaternion.copy(neutral).slerp(target,lift);
+      // at ease a tall bow would stand with its lower tip in the earth: lean its top forward, just enough that the tip clears the ground
+      if (!this.horse && lift < 1) {
+        const ground = (.06 - this.body.position.y) / this.spec.size, base = bow.quaternion.clone(), q = new THREE.Quaternion(), x = new THREE.Vector3(1, 0, 0);
+        const low = (a: number) => { q.copy(base).multiply(new THREE.Quaternion().setFromAxisAngle(x, a)); return Math.min(new THREE.Vector3(0, -radius, -.1).applyQuaternion(q).y, new THREE.Vector3(0, -radius, 0).applyQuaternion(q).y) + bow.position.y; };
+        let tilt = 0; while (tilt < 1.4 && low(tilt) < ground) tilt += .05;
+        if (tilt) bow.quaternion.copy(base).multiply(new THREE.Quaternion().setFromAxisAngle(x, tilt * (1 - lift)));
+      }
     }
     const end=new THREE.Vector3(0,height,-.28-(this.spec.weapon==='longbow'?.14:.1)*draw); // a short visible draw: the nock stays out in front of the chest
     for(let i=0;i<2;i++){
@@ -2843,8 +2851,10 @@ export class Figure {
 
   /** Both hands stay on the crossbow: the right at the trigger, the left under the fore-end (the right lets go to span it on a reload). */
   private poseCrossbowHands() {
-    if (!this.crossbowHands || this.fell >= 0) return;
-    const w = this.weapon!;
+    // 흑철 성채: the crossbow before the greatsword comes out is a two-hand one too, both hands on the stock, never floating before the belly
+    const citadel = !this.weapon && !!this.citadelXbow && this.citadelBlend === 0 && this.spec.weapon === 'crossbow' && !this.spec.hipSword && !this.sculpted && this.gripArms.length === 2;
+    if ((!this.crossbowHands && !citadel) || this.fell >= 0) return;
+    const w = this.weapon ?? this.citadelXbow!;
     const on = (x: number, y: number, z: number) => new THREE.Vector3(x, y, z).applyQuaternion(w.quaternion).add(w.position);
     const natural = (arm: THREE.Group) => CANONICAL_HAND.clone().applyQuaternion(arm.quaternion).add(arm.position);
     const right = on(-.3, .0, .03).lerp(natural(this.armR), this.crossbowReload * .8), left = on(-.3, .0, .17);
@@ -3019,6 +3029,8 @@ export class Figure {
     xbow.position.copy(hand).lerp(hip ? new THREE.Vector3(.12, .62, -.3) : new THREE.Vector3(-.14, .43, -.23), xb);
     if(this.spec.throwKind) xbow.visible=this.thrown<=0 && (this.throwAvailable||k<.25);
     xbow.quaternion.copy(handQ).slerp(new THREE.Quaternion().setFromEuler(hip ? new THREE.Euler(.15, Math.PI / 2, .25) : new THREE.Euler(.95, 0, -.7)), xb);
+    if (k === 0 && this.spec.weapon === 'crossbow' && this.move === 'shoot') xbow.quaternion.setFromEuler(new THREE.Euler(0, arm.rotation.y, arm.rotation.z)); // the arms come up, the bolt stays level at the foe
+    if (hip) xbow.position.add(new THREE.Vector3(.27 * (1 - xb), 0, 0).applyQuaternion(xbow.quaternion)); // 니코 holds the light crossbow one-handed: its stock in that hand, at that side, not across the belly
     const draw = ease(clamp01((k - .32) / .68));
     if (hip) { // out of the scabbard at the left hip, point down, then swept up across into the guard
       blade.position.set(-.25, .5, .1).lerp(hand, draw); // sheathed: exactly in the scabbard, the hilt standing out of its mouth
