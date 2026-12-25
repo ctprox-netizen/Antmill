@@ -5959,7 +5959,7 @@ function frame(now: number) {
     for (const e of battle.events) {
       if (e.type === 'outpost') { const o = battle.clash?.outposts; toast(`망루 함락! (${o?.filter((x) => x.taken).length ?? 0}/${o?.length ?? 0}) 그쪽 성벽의 사격이 멈춥니다`); }
       if (e.type === 'gate' && e.broken) toast('성문 돌파! 안뜰로 진격하세요');
-      if (e.type === 'fog') toast(battle.boss && e.last ? `${bossName()} 출현` : `${realmNow().foe} 출현`);
+      if (e.type === 'fog' && battle.boss && e.last) toast(`${bossName()} 출현`); // a plain wave is told by the countdown bar; the boss's coming still gets its line
       sfx.event(e, battle);
       if (e.type === 'relic') relicAtWork(e.relic);
       if (e.type === 'mercsCome') toast(`용병단 도착! ${e.n}명이 대열을 갖춰 진격합니다`);
