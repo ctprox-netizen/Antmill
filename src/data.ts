@@ -1130,6 +1130,8 @@ export const HIRE = {
 export const nobleExtraAt = (chapter: number) => HIRE.nobleExtraBy[Math.max(1, Math.min(HIRE.nobleExtraBy.length, chapter)) - 1];
 
 
+/** 계약 용병단: a company hired for one fight, in with the second wave, steered by itself; three in ten down, half walk off. */
+export const MERCS = { n: 6, ranged: 2, gold: 120, haggle: 70, haggleOdds: 0.6, breakAt: 0.3, rethink: 1.5, joinChance: 0.25 } as const;
 export const NOBLE_COMPANY = { chance: 0.30, bulk: 5, bulkCost: 900, partial: 2, partialCost: 380 };
 
 export const REP = {
@@ -1332,7 +1334,7 @@ export type EventId = 'armory' | 'refugees' | 'chapel' | 'merchant' | 'ruins'
   | 'wreck' | 'burnt' | 'captive' | 'ice' | 'whalers' | 'abbey' | 'storm' | 'trader' | 'whitePass' | 'whiteDeserters' | 'greyKnights' | 'whiteSmith'
   | 'lionManor' | 'lionLevy' | 'lionKnights' | 'wolfNomads' | 'wolfCaravan' | 'wolfHorses'
   | 'nobleCompany' | 'siegePrep' | 'royalSpy' // 4장's own (set on its road, never drawn)
-  | 'mercs' | 'fieldHospital' | 'duel' | 'gamble' | 'oldMap' | 'spring' | 'hunt' | 'deserter' | 'smith' | 'oldField'
+  | 'mercs' | 'sellswords' | 'fieldHospital' | 'duel' | 'gamble' | 'oldMap' | 'spring' | 'hunt' | 'deserter' | 'smith' | 'oldField'
   | 'brokenCart' | 'storyteller' | 'plague' | 'instructor' | 'ambush' // 공통 (그림이 들어오면 길에 나옴)
   | 'tomb' | 'lantern' | 'watchman' | 'runestone' | 'oasis' | 'sandstorm' | 'slavers' | 'ironMine' | 'taxman' | 'boltNest';
 /** head and line: the caption over the scene and its one bold line. */
@@ -1383,6 +1385,8 @@ export const EVENTS: Record<EventId, { name: string; text: string; options: [str
   // 새 이벤트 25종 (이야기 방식; public/assets/ui/ev-<id>.webp 그림이 있을 때만 길에 나온다)
   mercs: { name: '떠돌이 용병단', head: '떠돌이 용병단', line: '값만 맞으면 누구 편에도 서는 자들', text: '우두머리가 손가락 세 개를 펴 보인다',
     options: ['고용: 금 80 · 3티어 병사 1명', '거절: 병사 경험치 +5'] },
+  sellswords: { name: '계약 용병단', head: '계약 용병단', line: '금만 맞으면 두 번째 물결 때 달려가 주지', text: '흉터투성이 대장이 다음 싸움에 쓸 칼을 판다',
+    options: [`계약: 금 ${MERCS.gold} · 다음 전투 용병 ${MERCS.n}명`, `흥정: 금 ${MERCS.haggle}`, '보낸다'] },
   fieldHospital: { name: '야전 치료소', head: '길가의 야전 치료소', line: '약초 냄새 나는 천막에 의원이 있다', text: '돈을 내면 모두 돌봐 주겠단다',
     options: ['치료: 금 40 · 부상자 전원 회복', '약초만 얻기: 부상자 1명 회복'] },
   duel: { name: '결투 신청', head: '적의 용사', line: '적 용사가 홀로 나와 칼끝을 겨눈다', text: '이기면 그가 가진 것을, 지면 이름을 잃는다',
@@ -1436,7 +1440,7 @@ export const EVENTS: Record<EventId, { name: string; text: string; options: [str
 /** 새 이벤트는 그림(public/assets/ui/ev-<id>.webp)이 들어와야 길에 나온다: 빌드할 때 vite.config가 있는 그림 목록을 넣어 준다 (테스트에선 없음). */
 const EV_ART: readonly string[] = typeof __EV_ART__ !== 'undefined' ? __EV_ART__ : [];
 const drawn = (ids: EventId[]) => ids.filter((id) => EV_ART.includes(id));
-const NEW_COMMON = drawn(['mercs', 'fieldHospital', 'duel', 'gamble', 'oldMap', 'spring', 'hunt', 'deserter', 'smith', 'oldField', 'brokenCart', 'storyteller', 'plague', 'instructor', 'ambush']);
+const NEW_COMMON = drawn(['mercs', 'sellswords', 'fieldHospital', 'duel', 'gamble', 'oldMap', 'spring', 'hunt', 'deserter', 'smith', 'oldField', 'brokenCart', 'storyteller', 'plague', 'instructor', 'ambush']);
 export const REALM_EVENTS: Record<Realm, EventId[]> = {
   dead: ['armory', 'refugees', 'chapel', 'merchant', 'ruins', ...NEW_COMMON, ...drawn(['tomb', 'lantern', 'watchman', 'greyKnights'])],
   north: ['wreck', 'burnt', 'captive', 'ice', 'whalers', 'abbey', 'storm', 'trader', ...NEW_COMMON, ...drawn(['runestone'])],

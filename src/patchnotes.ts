@@ -2,6 +2,12 @@
 export interface PatchNote { v: string; d: string; items: string[] } // d: the day it shipped (KST, YYYY-MM-DD): the notes are tabbed by day
 
 export const PATCH_NOTES: PatchNote[] = [
+  { v: '0.226.0', d: '2026-12-25', items: [
+    '길 위 이벤트 「계약 용병단」 추가: 금으로 다음 전투 한 번 용병 6명 고용.',
+    '계약 용병은 적 2웨이브와 함께 진영 뒤에서 대열을 갖춰 합류하고, 조종 없이 스스로 진격.',
+    '계약 용병은 30%를 잃으면 절반이 계약을 깨고 전장 이탈.',
+    '용병단이 버텨 이기면 낮은 확률로 용병 한 명이 이름을 얻고 정식 병사로 합류.',
+  ] },
   { v: '0.225.0', d: '2026-12-25', items: [
     '원정 종료 시 런 요약 카드 추가: 최고의 병사, 살아 돌아온 병사, 전사 장소까지 담은 전사자 명부.',
     '원정 기록 화면에 요약 카드 탭 추가.',

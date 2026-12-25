@@ -1,7 +1,7 @@
 // The player's army between battles: soldiers, heroes, promotions, hiring, who died.
 import { hasSkill } from './skills.ts';
 import { doctrineOffer, openDoctrines, DOCTRINES, DOCTRINE_LIST, type DoctrineId } from './doctrine.ts';
-import { ROUTE, ASC, asc, nobleExtraAt, realmsForChapter, rewardMul, PERK_FX, CAMP, CAMPAIGN, GOAL, HUTS, REP, HOUSES, NOBLE_COMPANY, type Formation, type EventId, HIRE, ORIGINS, PEOPLES, isHouse, houseOf, capsAt, PROMOTIONS, RELICS, bossRelics, RELIC_DROP, RELIC_LIST, UNITS, MASTERY, finalKind, promoteCost, promoteXp, type GoalKind, type HeroKind, type Origin, type Realm, type Perk, type RelicFit, type RelicId, type RelicTier, type UnitKind, type RunPerk, PRISONER, FOE_TREES, foeLine, foeTierOf, TRAITS, WOUNDS, type TraitId, type WoundId } from './data.ts';
+import { MERCS, ROUTE, ASC, asc, nobleExtraAt, realmsForChapter, rewardMul, PERK_FX, CAMP, CAMPAIGN, GOAL, HUTS, REP, HOUSES, NOBLE_COMPANY, type Formation, type EventId, HIRE, ORIGINS, PEOPLES, isHouse, houseOf, capsAt, PROMOTIONS, RELICS, bossRelics, RELIC_DROP, RELIC_LIST, UNITS, MASTERY, finalKind, promoteCost, promoteXp, type GoalKind, type HeroKind, type Origin, type Realm, type Perk, type RelicFit, type RelicId, type RelicTier, type UnitKind, type RunPerk, PRISONER, FOE_TREES, foeLine, foeTierOf, TRAITS, WOUNDS, type TraitId, type WoundId } from './data.ts';
 import { bornTraits, ensureTraits, rollScar, rollWound, slotKey, soldierMods } from './traits.ts';
 const BOSS_KINDS_ALL = new Set<UnitKind>(Object.values(FOE_TREES).map((t) => t.boss));
 import { rng } from './hex.ts';
@@ -41,6 +41,7 @@ export interface Army {
   perk?: RunPerk; // 특전 chosen at the start of this run
   doctrines?: DoctrineId[]; // 교리: the ways of war held, one taken from each boss's spoils at most
   docOffer?: DoctrineId[]; // the boss's two doctrines beside its two relics, until one of the four is taken
+  contract?: UnitKind[]; // 계약 용병단: the company hired for the next plain fight
   guideNamed?: boolean; guideWounded?: boolean; // 입문: the run's first name and first wound have come (each once, sure to)
   guide?: GuideStep[]; // 입문 해금 (0단계): the systems opened so far this run; absent, every system is open
   prisoners?: Soldier[]; // 포로 징집: captured foes (tier: their 등급), squad 1 in the 포로 부대, 0 waiting
@@ -847,6 +848,7 @@ export interface BattleResult {
   heroKills: Map<number, number>; // hero id -> kills
   fallen: number[]; // soldier ids that went down
   fallenHeroes: number[];
+  mercs?: { n: number; came: boolean; lost: number; routed: boolean; alive: UnitKind[] }; // 계약 용병단: how the hired company did
   shrine?: number; // 거점 사수: how much of the chapel still stands, 0..1
   huts?: [number, number]; // 오두막: standing, of how many
   felled?: { kind: UnitKind; tier: number }[]; // 포로 징집: the foes of the scouted host the army put down
@@ -858,7 +860,7 @@ export interface BattleResult {
 
 /** 해금 기록: what one fight showed, for the deeds that open the later doctrines (deeds.ts). */
 export interface DeedFacts { won: boolean; boss: boolean; chapter: number; kinds: UnitKind[]; empty: number; mace: number; axe: number; lostRun: number; houses: number; merit2: number; topTier: number }
-export interface Report { deed?: DeedFacts; fallenLegends?: string[]; gold: number; newHero: boolean; levelUps: Hero[]; bossRelic?: RelicId | null; survivors: number; rescued: UnitKind | null; found: RelicId | null; foundEquipment: EquipmentId | null; mastered: UnitKind[]; noble?: UnitKind | 'full'; grown?: boolean; bonus: string | null; injured: string[]; recovered: { fought: string[]; reserve: string[] }; recoveryAttempts: { fought: number; reserve: number }; dead: UnitKind[]; deadNames: string[]; named: Soldier[]; nicknamed: Soldier[]; huts?: [number, number]; captured?: UnitKind[]; fallenSoldiers?: FallenVeteran[]; firstName?: Soldier; faces?: { dead: Face[]; injured: Face[]; recovered: Face[]; revealed?: Face[] }; scarred?: string[]; revealed?: string[] } // scarred: healed wounds that left a scar; revealed: 숨은 기질 found
+export interface Report { deed?: DeedFacts; fallenLegends?: string[]; gold: number; newHero: boolean; levelUps: Hero[]; bossRelic?: RelicId | null; survivors: number; rescued: UnitKind | null; found: RelicId | null; foundEquipment: EquipmentId | null; mastered: UnitKind[]; noble?: UnitKind | 'full'; grown?: boolean; bonus: string | null; injured: string[]; recovered: { fought: string[]; reserve: string[] }; recoveryAttempts: { fought: number; reserve: number }; dead: UnitKind[]; deadNames: string[]; named: Soldier[]; nicknamed: Soldier[]; huts?: [number, number]; captured?: UnitKind[]; mercs?: { n: number; came: boolean; lost: number; routed: boolean; joined?: Soldier }; fallenSoldiers?: FallenVeteran[]; firstName?: Soldier; faces?: { dead: Face[]; injured: Face[]; recovered: Face[]; revealed?: Face[] }; scarred?: string[]; revealed?: string[] } // scarred: healed wounds that left a scar; revealed: 숨은 기질 found
 /** 결과창의 얼굴: who fell, was hurt or healed, as a picture with a name */
 export interface Face { kind: UnitKind; name: string; hero?: boolean; look?: number; wound?: WoundId; trait?: TraitId }
 
@@ -936,6 +938,23 @@ function veteranEpithet(s: Soldier): string | undefined {
 // The seed makes reopening the same saved battle unable to reroll its identity award.
 const veteranAwardRoll = (army: Army, s: Soldier, epithet: boolean): boolean =>
   rng(army.seed * 131 + s.id * 7919 + army.island * 104729 + (epithet ? 15485863 : 0))() < VETERAN.awardChance;
+/** A name from the soldier's own people, one no one in the army (or on its roll of the dead) bears. */
+export function giveName(army: Army, s: Soldier) {
+  const taken = new Set([...army.heroes.map(h => h.name), ...[...army.soldiers, ...(army.prisoners ?? [])].flatMap(x => x.name ? [x.name] : []), ...(army.fallenVeterans ?? []).map(x => x.name)]);
+  const pool = SOLDIER_NAMES[UNITS[s.kind].origin ?? 'coast'], random = rng(army.seed * 131 + s.id * 7919);
+  const left = pool.filter(n => !taken.has(n)), choices = left.length ? left : pool, root = choices[Math.floor(random() * choices.length)];
+  let name = root;
+  for (let suffix = 2; taken.has(name); suffix++) name = `${root} ${suffix}세`;
+  s.name = name; s.namedAt = army.island;
+}
+/** 계약 용병단: who the company is — men of the road's three peoples, a step above a recruit, a few of them shooters. */
+export function mercCompany(army: Army): UnitKind[] {
+  const pool = routePeoples(army.route).flatMap((o) => PROMOTIONS[ORIGINS[o].recruit] ?? []).filter((k) => UNITS[k]);
+  const shots = pool.filter((k) => UNITS[k].ranged), blades = pool.filter((k) => !UNITS[k].ranged);
+  const pick = (list: UnitKind[]) => list[Math.floor(army.rand() * list.length)];
+  const nShot = shots.length ? MERCS.ranged : 0;
+  return [...Array.from({ length: MERCS.n - nShot }, () => pick(blades.length ? blades : pool)), ...Array.from({ length: nShot }, () => pick(shots))];
+}
 export function awardVeteranNames(army: Army, res: BattleResult): { named: Soldier[]; nicknamed: Soldier[]; first?: Soldier } {
   const named: Soldier[] = [], nicknamed: Soldier[] = [];
   if (!res.won) return { named, nicknamed };
@@ -1050,6 +1069,19 @@ export function settle(army: Army, res: BattleResult, boss: boolean, elite = fal
   // 숨은 기질: a soldier's first fight shows what it is made of
   for (const s of army.soldiers) if (s.hidden && res.xp.has(s.id)) { (s.traits ??= []).push(s.hidden); revealed.push(`${soldierLabel(s)}: ${TRAITS[s.hidden].name}`); faces.revealed!.push({ kind: s.kind, name: soldierLabel(s), trait: s.hidden }); delete s.hidden; }
   const { named, nicknamed, first: firstName } = awardVeteranNames(army, res);
+  // 계약 용병단: the contract is spent; now and then, a company that kept its nerve leaves one man behind, by name
+  let mercs: Report['mercs'];
+  if (res.mercs) {
+    delete army.contract;
+    let joined: Soldier | undefined;
+    if (res.won && res.mercs.came && !res.mercs.routed && res.mercs.alive.length && hasRoom(army) && army.rand() < MERCS.joinChance) {
+      const k = res.mercs.alive[Math.floor(army.rand() * res.mercs.alive.length)];
+      const before = army.soldiers.length; addRecruit(army, k);
+      joined = army.soldiers.length > before ? army.soldiers[army.soldiers.length - 1] : undefined;
+      if (joined) { giveName(army, joined); joined.history = { battles: 1, kills: 0, survived: 1, falls: 0, bestIsland: army.island }; }
+    }
+    mercs = { n: res.mercs.n, came: res.mercs.came, lost: res.mercs.lost, routed: res.mercs.routed, ...(joined ? { joined } : {}) };
+  }
   if (res.won) {
     for (const unit of [...army.soldiers, ...(army.prisoners ?? []), ...army.heroes]) {
       if (!unit.hurt) continue;
@@ -1120,7 +1152,7 @@ export function settle(army: Army, res: BattleResult, boss: boolean, elite = fal
   const bonus = !res.won || !goal ? null : goal === 'seal' ? '봉인 완료' : goal === 'hunt' ? `주술사 현상금 +${goalGold}금` : `성당 수호 +${goalGold}금 · 생존자 경험치 +${holdXp}`;
   const deed: DeedFacts = { won: res.won, boss, chapter: army.route.chapter, kinds: fieldedKinds, empty: res.empty ?? 0, mace: res.deedKills?.mace ?? 0, axe: res.deedKills?.axe ?? 0,
     lostRun: army.lostRun ?? 0, houses: army.housesSeen?.length ?? 0, merit2: army.heroes.filter((h) => armyMerit(army, h) >= 2).length, topTier: Math.max(0, ...army.soldiers.map((s) => UNITS[s.kind].tier ?? 1)) };
-  return { deed, fallenLegends, gold, newHero, levelUps, bossRelic, survivors: survivors.length, rescued, found, foundEquipment, mastered, noble, grown, bonus, injured, recovered, recoveryAttempts, dead, deadNames, named, nicknamed, huts: res.won ? res.huts : undefined, ...(captured.length ? { captured } : {}), faces, scarred, revealed, ...(fallenSoldiers.length ? { fallenSoldiers } : {}), ...(firstName ? { firstName } : {}) };
+  return { deed, fallenLegends, gold, newHero, levelUps, bossRelic, survivors: survivors.length, rescued, found, foundEquipment, mastered, noble, grown, bonus, injured, recovered, recoveryAttempts, dead, deadNames, named, nicknamed, huts: res.won ? res.huts : undefined, ...(captured.length ? { captured } : {}), faces, scarred, revealed, ...(fallenSoldiers.length ? { fallenSoldiers } : {}), ...(firstName ? { firstName } : {}), ...(mercs ? { mercs } : {}) };
 }
 
 

@@ -897,7 +897,7 @@ diffuseColor *= texture2D(map, wuv);
     // Heroes use the older procedural figures while regular troops use normalized GLB models.
     // Bring hero silhouettes down to the same footing scale, while keeping a slightly larger base ring.
     root.scale.setScalar((u.captain ? FIG * 1.3 : FIG) * (u.hero ? 0.88 : 1));
-    const ringMat = new THREE.MeshBasicMaterial({ color: u.side === 'ally' ? ALLY : '#c04a4a', transparent: true, opacity: u.hero ? 0.9 : 0.5 });
+    const ringMat = new THREE.MeshBasicMaterial({ color: u.merc ? '#e0b040' : u.side === 'ally' ? ALLY : '#c04a4a', transparent: true, opacity: u.hero ? 0.9 : 0.5 });
     const ring = new THREE.Mesh(new THREE.RingGeometry(u.hero ? 0.34 : 0.3, u.hero ? 0.42 : 0.38, 16), ringMat);
     ring.rotation.x = -Math.PI / 2;
     ring.position.y = 0.03;
