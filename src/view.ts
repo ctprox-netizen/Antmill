@@ -4,10 +4,12 @@ import { GLTFLoader, type GLTF } from 'three/addons/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 import { type WoundId, BATTLE, CLASH, STREET, DIRECT_FIRE, CROSSBOW_SHOTS, GENERAL, bossKit, BOSS_SAY, BOSS_OWN, BOSS_EPITHET, GOAL, MODE, PERKS, RAID, REALMS, UNITS, type Realm, type UnitKind } from './data.ts';
 import { Figure, setUnitModel } from './figure.ts';
+import { coastFor } from './chapter4Enemies.ts';
+import { type Chapter4Coast } from './chapter4Coast.ts';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { Flora, swaying } from './flora.ts';
 import { buildDecor, piece } from './decor.ts';
-import { DIRS, TILE, fromWorld, key, ring, toWorld } from './hex.ts';
+import { DIRS, TILE, fromWorld, key, ring, rng, toWorld, type Hex } from './hex.ts';
 import { BATTLE_MIN_ZOOM, continentalMist, linked, propAt, type Island, type Tile } from './island.ts';
 import { tileAt, plannedWay, wavePoints, type General, CITADEL_SWAP, citadelWeaponBlend, hasSwordSwap, attackAnticipation, mountedCharging, type Battle, type Unit } from './battle.ts';
 import { EQUIPMENT } from './equipment.ts';
@@ -813,6 +815,12 @@ export class View {
         this.fleet.push({ g, crew, oars: built?.oars, seats: built?.seats, exit: built?.exit, x, z, bow: z - (built ? BOAT_LEN * 0.5 + 0.5 : 1.2 * S), from: 43 + own * 7, sail: 9.4 + ((i * 0.618 + own) % 1) * 2.4, leave: Infinity }); // farther out and longer under way (0.201.2): the camera waits for them over open water first
       });
       this.wake = makeWake(); this.world.add(this.wake.mesh);
+      const coast = coastFor(b);
+      if (lateModels.ch4 && coast) { // the men's ways up the sand from where they climb down, kept clear
+        const lanes = this.fleet.flatMap((f) => f.crew.flatMap((id) => { const u = b.units.find((w) => w.id === id); if (!u) return [];
+          const out = f.exit?.out ?? new THREE.Vector3(0, 0, -BOAT_LEN * 0.5); return [-1, 1].map((s) => ({ ax: f.x + s * out.x, az: f.z + out.z, bx: u.x, bz: u.z })); }));
+        this.world.add(bakeStatic(coastDecor(b.island, coast.map, b.units, this.fleet.map((f) => ({ x: f.x, z: f.z })), lanes, lateModels.ch4)));
+      }
       // the sea off the beach: rippled water drifting slowly, see-through enough to show the sand of the shallows
       const cv = document.createElement('canvas'); cv.width = cv.height = 256;
       const cx = cv.getContext('2d');
@@ -3582,6 +3590,79 @@ function crownYard(group: THREE.Group, island: Island, U: { x: number; z: number
   for (const s of [mid, mid + 3, mid - 3]) if (put('stable', { h: 1.6 }, spot(s, -11), 2.0, toRoad(-11))) { put('trough', { len: 0.9 }, spot(s + 2.2, -9.4), 0.5, toRoad(-11)); break; }
   for (const [ds, x] of [[0, 10.5], [1.1, 11.4], [-1.1, 11.6]]) put('dummy', { h: 0.8 }, spot(mid + ds, x), 0.4, toRoad(-1));
   for (const x of [5.5, -5.5, 8]) if (put('commandTent', { h: 2.3 }, spot(yardEnd - 4.5, x), 2.0, toWall)) break;
+}
+/** 4장 상륙지의 꾸밈 (public/models/ch4.glb): what the Crown has put in the way of a landing and what the shore had before.
+ *  The sand: rows of stake hedgehogs out on the flanks, a wreck half in the water at one end with oars and rocks washed up
+ *  round it, a fishermen's net rack and stores at the other. Each goat path's watch post: a beacon and a breastwork. Behind
+ *  the palisade and the stone wall: stores, spear racks, braziers, the Crown's banners by the gate; a watchtower in an upper
+ *  corner. Nothing stands on a road, a ramp, a defence, a goat path, a tree or a rock, where a man starts the battle, or where
+ *  a boat runs in and its men walk up. */
+function coastDecor(island: Island, map: Chapter4Coast, units: Unit[], boats: { x: number; z: number }[], lanes: { ax: number; az: number; bx: number; bz: number }[], props: GLTF) {
+  const group = new THREE.Group(), rand = rng(island.seed * 7 + 41);
+  const used: { x: number; z: number; r: number }[] = [];
+  const path = new Set(map.flankPaths.flat().map(key)), starts = units.filter((u) => !u.fallen).map((u) => ({ x: u.x, z: u.z }));
+  const col = (t: Hex) => t.q + t.r / 2;
+  const toLane = (p: { x: number; z: number }, l: { ax: number; az: number; bx: number; bz: number }) => {
+    const dx = l.bx - l.ax, dz = l.bz - l.az, k = Math.max(0, Math.min(1, ((p.x - l.ax) * dx + (p.z - l.az) * dz) / (dx * dx + dz * dz || 1)));
+    return Math.hypot(p.x - l.ax - dx * k, p.z - l.az - dz * k);
+  };
+  type Opt = { sea?: boolean; rocky?: boolean; near?: number; onPath?: boolean };
+  const free = (p: { x: number; z: number }, r: number, o: Opt = {}) => {
+    for (let k = 0; k < 7; k++) {
+      const a = k * 0.9, d = k ? r : 0, x = p.x + Math.cos(a) * d, z = p.z + Math.sin(a) * d;
+      const t = island.tiles.get(key(fromWorld(x, z)));
+      if (!t) { if (o.sea) continue; return false; }
+      if (t.wall || t.coastDefense || t.road || t.ramp >= 0 || t.tree || (t.rock && !o.rocky) || (path.has(key(t)) && !o.onPath)) return false;
+    }
+    return starts.every((s) => Math.hypot(s.x - p.x, s.z - p.z) > r + (o.near ?? 0.9))
+      && boats.every((b) => Math.abs(b.x - p.x) > r + 1.5 || p.z < b.z - BOAT_LEN * 0.5 - 1.2) // where a boat lies beached
+      && lanes.every((l) => toLane(p, l) > r + 0.45)
+      && used.every((u) => Math.hypot(u.x - p.x, u.z - p.z) > r + u.r);
+  };
+  const put = (name: string, size: { h?: number; len?: number }, p: { x: number; z: number }, r: number, yaw: number, o: Opt = {}) => {
+    if (!free(p, r, o)) return false;
+    const sea = !!o.sea;
+    const m = piece(props, name, size);
+    m.position.set(p.x, Math.max(groundAt(island, p.x, p.z), sea ? SEA_Y - 0.3 : -9), p.z); m.rotation.y = yaw;
+    group.add(m); used.push({ ...p, r });
+    return true;
+  };
+  const tiles = [...island.tiles.values()], spot = (t: Tile, jx = 0.4) => { const w = toWorld(t); return { x: w.x + (rand() - 0.5) * jx, z: w.z + (rand() - 0.5) * jx }; };
+  const toSea = 0, toLand = Math.PI; // facing down the beach (+z) / up it
+  // the sand: hedgehogs in two staggered rows out on each flank, turned every which way
+  const sand = tiles.filter((t) => t.beach || (t.h === 0 && t.r >= 5 && Math.abs(col(t)) <= 8)).sort((a, b) => col(a) - col(b));
+  for (const t of sand) if (Math.abs(col(t)) >= 1.5 && rand() < 0.75) put('hedgehog', { h: 1.0 }, spot(t, 0.8), 0.6, rand() * Math.PI);
+  // a wreck at one end, half in the water, with the sea's leavings round it; the fishers' racks at the other
+  const end = rand() < 0.5 ? -1 : 1, shore = sand.filter((t) => t.coast && Math.sign(col(t)) === end).sort((a, b) => Math.abs(col(b)) - Math.abs(col(a)));
+  for (const t of shore) { const w = toWorld(t); if (put('shipwreck', { len: 4.2 }, { x: w.x + end * 0.6, z: w.z + 1.2 }, 1.9, end * 0.9 + (rand() - 0.5) * 0.3, { sea: true })) {
+    for (const [dx, dz] of [[-1.6, -0.6], [-2.2, 0.4], [0.4, -1.8], [-1.2, -1.8]]) if (put('oars', { len: 1.6 }, { x: w.x + end * dx, z: w.z + dz }, 0.6, rand() * Math.PI)) break;
+    for (let i = 0; i < 4; i++) put(i % 2 ? 'rock' : 'boulder', { h: i % 2 ? 0.45 : 0.7 }, { x: w.x + (rand() - 0.5) * 5, z: w.z + (rand() - 0.2) * 2.5 }, 0.5, rand() * Math.PI * 2, { sea: true, rocky: true });
+    break;
+  } }
+  // rocks along the water's edge out on the flanks, some half in the sea
+  for (const t of sand) if (t.coast && Math.abs(col(t)) >= 3.5 && rand() < 0.4) { const w = toWorld(t); put(rand() < 0.5 ? 'rock' : 'boulder', { h: 0.4 + rand() * 0.4 }, { x: w.x + (rand() - 0.5) * 1.2, z: w.z + 0.6 + rand() * 0.8 }, 0.45, rand() * Math.PI * 2, { sea: true, rocky: true }); }
+  const other = sand.filter((t) => Math.sign(col(t)) === -end && Math.abs(col(t)) >= 4 && t.r >= 6).sort((a, b) => a.r - b.r);
+  for (const t of other) if (put('netRack', { len: 1.6 }, spot(t), 0.9, toSea + (rand() - 0.5) * 0.5)) { const w = toWorld(t); put('crates', { h: 0.55 }, { x: w.x - end * 1.3, z: w.z + 0.4 }, 0.55, rand() * 3); put('barrels', { h: 0.55 }, { x: w.x - end * 0.4, z: w.z + 1.3 }, 0.5, rand() * 3); break; }
+  // each goat path's watch: a beacon by the post (not on the path) and a breastwork facing down to the beach
+  for (const post of map.flankPosts) {
+    const w = toWorld(post), side = Math.sign(col(post)) || 1;
+    // the ridge is one spot wide and the path runs all along it: both stand at its outer edge, off the line men walk
+    const watch = { rocky: true, near: 0.15, onPath: true, sea: true };
+    for (const [dx, dz] of [[1.05, -0.5], [1.0, 0.4], [0.95, -1.2]]) if (put('beacon', { h: 1.5 }, { x: w.x + side * dx, z: w.z + dz }, 0.35, 0, watch)) break;
+    for (const [dx, dz] of [[0.95, 1.1], [1.0, 1.7], [0.9, -1.9]]) if (put('breastwork', { len: 1.5 }, { x: w.x + side * dx, z: w.z + dz }, 0.35, side * Math.PI / 2, watch)) break;
+  }
+  // behind each line: stores, spear racks, braziers; banners either side of the stone wall's gap
+  const behind = (r: number) => tiles.filter((t) => t.r === r && Math.abs(col(t)) >= 2.5 && Math.abs(col(t)) <= 5);
+  for (const t of [...behind(0), ...behind(1)]) { const k = rand(); if (k < 0.25) put('crates', { h: 0.6 }, spot(t, 0.8), 0.6, rand() * 3); else if (k < 0.45) put('barrels', { h: 0.6 }, spot(t, 0.8), 0.55, rand() * 3); else if (k < 0.55) put('spearRack', { h: 0.95 }, spot(t, 0.6), 0.6, toSea); }
+  for (const t of [...behind(-7), ...behind(-8)]) { const k = rand(); if (k < 0.22) put('crates', { h: 0.6 }, spot(t, 0.8), 0.6, rand() * 3); else if (k < 0.4) put('barrels', { h: 0.6 }, spot(t, 0.8), 0.55, rand() * 3); else if (k < 0.5) put('brazier', { h: 0.6 }, spot(t, 0.6), 0.35, 0); }
+  const gap = toWorld(map.finalGate);
+  // the gap is the road (|col| <= 1.5) with one open spot either side before the wall: the banners stand there, just behind it
+  for (const side of [-1, 1]) for (const [dx, dz] of [[5.0, -1.4], [5.2, -0.6], [4.6, -2.2], [5.6, -2.6]]) if (put('crownBanner', { h: 2.4 }, { x: gap.x + side * dx, z: gap.z + dz }, 0.35, toSea, { near: 0.5 })) break;
+  for (const side of [-1, 1]) for (const [dx, dz] of [[4.4, -3.2], [5.4, -3.6], [3.8, -4.2]]) if (put('brazier', { h: 0.6 }, { x: gap.x + side * dx, z: gap.z + dz }, 0.35, 0, { near: 0.5 })) break;
+  // a watchtower in an upper corner, looking out to sea
+  const corner = tiles.filter((t) => t.h === 2 && t.r <= -7 && Math.abs(col(t)) >= 3).sort((a, b) => Math.abs(col(b)) - Math.abs(col(a)) || a.r - b.r);
+  for (const t of corner) if (put('watchtower', { h: 3.6 }, spot(t, 0.2), 1.3, toSea)) break;
+  return group;
 }
 /** Scenery that never moves, drawn as one mesh per material (and shadow setting) rather than one per stake, shield and
  *  stone: hundreds of draws become a few. `keep`: the parts that do move or change (gate doors, rubble), left as they are. */
