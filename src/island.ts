@@ -123,6 +123,16 @@ export const REALM_LAYOUTS: Record<'west' | 'white' | 'south' | 'lion' | 'wolf',
   wolf: ['river', 'kurgans'], // 초원: a muddy river with fords; burial mounds and standing stones
 };
 export const REALM_LAYOUT_SHARE = 0.4;
+/** 보스 전장: a chapter boss always fights on its realm's own ground, its signature ground most often (BOSS_LAYOUT_LEAD),
+ *  the realm's other ground now and then; the hills, groves and the side it faces still change from fight to fight. */
+export const BOSS_LAYOUTS: Record<'west' | 'white' | 'south' | 'lion' | 'wolf', [InlandLayout, InlandLayout]> = {
+  south: ['mesa', 'dunes'], // 모래 군주: a rock fortress over the sand; or open dune ridges
+  west: ['terraces', 'ashfield'], // 철왕국 원수: stepped grey ramparts; or the burnt field before them
+  white: ['summit', 'pineRidge'], // 용병 총대장: the high plateau under the peaks; or two pine ridges
+  lion: ['ruinedKeep', 'hedgerow'], // 기사단장: the old royal keep on its rise; or the hedged royal road
+  wolf: ['kurgans', 'river'], // 칸: the khans' burial mounds; or the river fords
+};
+export const BOSS_LAYOUT_LEAD = 0.65;
 type InlandRealm = 'west' | 'white' | 'south' | 'lion' | 'wolf';
 export function makeContinentalBattlefield(seed: number, field: Field, mode?: BattleMode, boss = false, realm: InlandRealm = 'west'): Island {
   const rand = rng(seed), R = CONTINENTAL_RADIUS;
@@ -136,7 +146,7 @@ export function makeContinentalBattlefield(seed: number, field: Field, mode?: Ba
   const fort=mode==='breach'?entries[0]:null;
   const base: InlandLayout = field==='openfield'?'open':field==='plain'?(rand()<.35?'open':'highland'):field==='meadow'?'rolling':
     field==='pass'?(rand()<.5?'valley':'gorge'):field==='forest'?'woodland':field==='marsh'?'wetland':field==='town'?'village':'foothill';
-  const own = mode!=='breach'&&mode!=='height'&&rand()<REALM_LAYOUT_SHARE ? REALM_LAYOUTS[realm][rand()<.5?0:1] : null;
+  const own = boss ? BOSS_LAYOUTS[realm][rand()<BOSS_LAYOUT_LEAD?0:1] : mode!=='breach'&&mode!=='height'&&rand()<REALM_LAYOUT_SHARE ? REALM_LAYOUTS[realm][rand()<.5?0:1] : null;
   const layout: InlandLayout = own ?? base;
   const angle=dir*Math.PI/3*(-1), ax=Math.cos(angle), az=Math.sin(angle), phase=rand()*Math.PI*2;
   function local(t:Hex){const x=t.q+t.r/2,z=t.r*Math.sqrt(3)/2;return {a:x*ax+z*az,c:-x*az+z*ax};}

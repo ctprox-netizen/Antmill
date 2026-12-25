@@ -9503,3 +9503,5 @@ body.show-info-on #village .hire-board .hire-cell:not(.empty):not(.sold) .hire-t
 .model-xp .xp { position: relative; }
 .model-xp .xp .xp-tick { position: absolute; top: -2px; bottom: -2px; width: 2px; margin-left: -1px; background: #fff3c4; box-shadow: 0 0 2px #000; }
 .evb-rest { display: block; margin-top: 6px; color: #7fd18a; font-weight: 700; }
+#setup #squads .slot > em.legend-mark { position: absolute; left: 3px; top: 3px; padding: 0 4px; border-radius: 3px; font: 700 10px/14px sans-serif; font-style: normal; color: #2a1a05; background: linear-gradient(#ffe29a, #d9a441); box-shadow: 0 0 4px rgba(255,210,120,.8); }
+#setup #squads .slot:has(> em.legend-mark) { box-shadow: 0 0 0 2px #e8c060, 0 0 8px rgba(255,200,90,.6); }
