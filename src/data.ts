@@ -1781,22 +1781,25 @@ export const CONVOY = {
 /** 4장 4번 노드 · 시가전: the streets inside the gate, up to the palace square. */
 /** 구역 점령전: the town taken district by district, each banner held against the Crown coming back for it. */
 export interface StreetGate { hp: number; defenders: UnitKind[] }
-export interface StreetDistrict { name: string; s: number; guard: UnitKind[] }
+export interface StreetDistrict { name: string; s: number; guard: UnitKind[]; patrols: UnitKind[][] }
 export const STREET = {
   deployed: 20,
   // 구역 점령전: four districts up the town, the gate end first (already the army's), the palace square last
   districts: [
-    { name: '성문 안 광장', s: 0.07, guard: [] },
-    { name: '시장 거리', s: 0.33, guard: ['crownShield', 'crownCrossbow', 'crownPike', 'crownCrossbow', 'crownMace'] },
-    { name: '귀족 거리', s: 0.6, guard: ['crownHeavy', 'crownCrossbow', 'crownGuard', 'crownCrossbow', 'crownHeavy', 'crownPike'] },
-    { name: '왕궁 광장', s: 0.89, guard: ['crownGuard', 'crownGuard', 'crownGuard', 'crownHeavy', 'crownHeavy', 'crownPike', 'crownGuard', 'crownHeavy'] },
+    { name: '성문 안 광장', s: 0.07, guard: [], patrols: [] },
+    { name: '시장 거리', s: 0.33, guard: ['crownShield', 'crownCrossbow', 'crownPike', 'crownCrossbow', 'crownMace'], patrols: [['crownShield', 'crownMace', 'crownCrossbow']] },
+    { name: '귀족 거리', s: 0.6, guard: ['crownHeavy', 'crownCrossbow', 'crownGuard', 'crownCrossbow', 'crownHeavy', 'crownPike'], patrols: [['crownHeavy', 'crownPike', 'crownCrossbow'], ['crownKnight', 'crownMace', 'crownShield']] },
+    { name: '왕궁 광장', s: 0.89, guard: ['crownGuard', 'crownGuard', 'crownGuard', 'crownHeavy', 'crownHeavy', 'crownPike', 'crownGuard', 'crownHeavy'], patrols: [['crownGuard', 'crownGuard', 'crownCrossbow']] },
   ] as StreetDistrict[],
-  // between each district and the next: the broad street (stout barricade, many behind it) and a side alley (weaker, fewer)
+  // between each district and the next: the broad street (stout barricade, many behind it) and an alley at either side (weaker, fewer)
   gates: [
-    { main: { hp: 150, defenders: ['crownHeavy', 'crownShield', 'crownCrossbow', 'crownPike', 'crownCrossbow'] }, alley: { hp: 80, defenders: ['crownMace', 'crownCrossbow'] } },
-    { main: { hp: 180, defenders: ['crownHeavy', 'crownGuard', 'crownCrossbow', 'crownKnight', 'crownCrossbow', 'crownHeavy'] }, alley: { hp: 95, defenders: ['crownKnight', 'crownCrossbow', 'crownMace'] } },
-    { main: { hp: 210, defenders: ['crownGuard', 'crownHeavy', 'crownCrossbow', 'crownKnight', 'crownCrossbow', 'crownGuard'] }, alley: { hp: 110, defenders: ['crownKnight', 'crownMace', 'crownCrossbow'] } },
-  ] as { main: StreetGate; alley: StreetGate }[],
+    { main: { hp: 150, defenders: ['crownHeavy', 'crownShield', 'crownCrossbow', 'crownPike', 'crownCrossbow'] },
+      alleys: [{ hp: 80, defenders: ['crownMace', 'crownCrossbow'] }, { hp: 70, defenders: ['crownShield'] }] },
+    { main: { hp: 180, defenders: ['crownHeavy', 'crownGuard', 'crownCrossbow', 'crownKnight', 'crownCrossbow', 'crownHeavy'] },
+      alleys: [{ hp: 95, defenders: ['crownKnight', 'crownCrossbow', 'crownMace'] }, { hp: 85, defenders: ['crownPike', 'crownCrossbow'] }] },
+    { main: { hp: 210, defenders: ['crownGuard', 'crownHeavy', 'crownCrossbow', 'crownKnight', 'crownCrossbow', 'crownGuard'] },
+      alleys: [{ hp: 110, defenders: ['crownKnight', 'crownMace', 'crownCrossbow'] }, { hp: 100, defenders: ['crownHeavy', 'crownCrossbow'] }] },
+  ] as { main: StreetGate; alleys: StreetGate[] }[],
   flagR: 3.2, // the ring round a district's banner
   capture: 12, captureMany: 6, captureFast: 1.5, // seconds with the army alone in the ring; that many in it, this much faster
   finalCapture: 5, // the palace square's banner, once its captain is down
@@ -1806,11 +1809,11 @@ export const STREET = {
   hack: 1, hackRanged: 0.25, // a soldier at a barricade takes this much off it a second (a shooter less); the coalition cannot
   hackReach: 3.2, // how close to a barricade spot a soldier must be to hack at it
   allyEvery: 2.4, allyCap: 18, legionPower: 0.8, garrison: 3, // the coalition comes in at the gate; this many of it stay to hold each district taken
-  sight: 7,
-  jailers: ['crownShield', 'crownMace', 'crownPike', 'crownCrossbow'] as UnitKind[],
+  sight: 7, patrolSight: 6, // a patrol turns on whoever of the army it sees this close
+  jailers: [['crownShield', 'crownMace', 'crownCrossbow'], ['crownShield', 'crownPike', 'crownCrossbow'], ['crownHeavy', 'crownMace', 'crownCrossbow']] as UnitKind[][], // each prison's
   captain: 'crownKnight' as UnitKind, captainPower: 2.2,
-  freeTime: 3, // seconds at the prison door, its jailers down, to open it
-  prisoners: 6, // who walks out: fighters of the coalition's people (they join the 포로 부대 after)
+  freeTime: 3, // seconds at a prison door, its jailers down, to open it
+  prisoners: 4, // who walks out of each: fighters of the coalition's people (they join the 포로 부대 after)
   foePower: 1.25, mistWalk: 6, prune: 25,
 };
 export const CLASH = {

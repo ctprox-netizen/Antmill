@@ -1,8 +1,9 @@
 // 4장 4번 노드 · 시가전 (구역 점령전): through the broken gate into the old capital, taken district by district. Four districts
 // run up the town: the square inside the gate (the army's from the start), the market street, the nobles' street (the prison beside
-// it) and the palace square. A line of houses closes each district off from the next but for two ways through: the broad street,
-// a stout barricade across it and many behind it, and a side alley, a weaker barricade and fewer men, the long way round. Only the
-// army's own can hack a barricade down. A district is taken by standing at its banner with no one of the Crown there, long
+// it) and the palace square. A line of houses closes each district off from the next but for three ways through: the broad street,
+// a stout barricade across it and many behind it, and an alley at either side, weaker barricades and fewer men, out onto the side
+// streets that run up the town between the house blocks and its outer rows. Only the army's own can hack a barricade down. The
+// Crown's patrols walk the side streets of the districts it holds; three prisons hold the coalition's captured. A district is taken by standing at its banner with no one of the Crown there, long
 // enough; then the coalition comes up into it and leaves some of its men to hold it. The Crown does not let go: now and then it
 // comes out of the houses of the district last taken for its banner, and stood on long enough with no one to stop it, the banner
 // is the Crown's again. The palace square's banner is taken once its captain is down: won.
@@ -22,11 +23,13 @@ const along = (p: P) => (p.x - A.x) * U.x + (p.z - A.z) * U.z;
 const across = (p: P) => (p.x - A.x) * N.x + (p.z - A.z) * N.z;
 const BAND = 1.6; // half a barricade's thickness along the way: no step from one side to the other misses it
 const LINE = 2.3; // half the thickness of the line of houses between two districts
-const MAIN = 1.8, ALLEY = 8.5, ALLEY_W = 1.4; // the broad street's half width through a line; the alley, this far across, this half wide
+const MAIN = 1.8, ALLEY = 8.5, ALLEY_W = 1.7; // the broad street's half width through a line; the alley, this far across, this half wide
 const BLOCK = [3.4, 6.6], BLOCK_S = [3.5, 8.5]; // the house blocks round a district's square: across, and along from its middle
 const OUTER = [10.6, 14.5]; // the outer rows of houses along the town's sides
 const HOUSE_LEN = 6.5;
-export const ALLEY_SIDE = [1, -1, 1]; // which side each line's alley goes through
+export const LANES = [0, ALLEY, -ALLEY]; // each line's ways through: the broad street, the alley on the one side, on the other
+// the prisons: district, the far block (from the gate) or the near, the side (1: across > 0)
+const PRISONS = [{ i: 1, far: true, side: 0 }, { i: 2, far: false, side: 1 }, { i: 2, far: true, side: 0 }];
 
 export interface Chapter4Street {
   island: Island; camp: Tile; square: Tile; // the army's start, the palace square's banner
@@ -35,8 +38,8 @@ export interface Chapter4Street {
   centres: number[]; // how far along each district's middle (its banner) is
   lines: number[]; // how far along each line of houses between two districts runs
   flags: Tile[]; // each district's banner
-  barTiles: Tile[][]; // per barricade: index line * 2 + (0 the street, 1 the alley)
-  prison: Tile; prisonDoor: Tile;
+  barTiles: Tile[][]; // per barricade: index line * 3 + lane (LANES)
+  prisons: { tile: Tile; door: Tile; district: number; spots: Tile[] }[];
   district: (p: P) => number; // which district a point is in
   palace: P; length: number;
 }
@@ -54,13 +57,13 @@ export function makeChapter4Street(seed = 617): Chapter4Street {
     const s = along(p), dd = across(p) - street(s), d = Math.abs(dd), side = dd > 0 ? 1 : 0;
     const t: Tile = { q, r, h: 0, ramp: -1, coast: false, continental: true, tree: false, wall: false };
     const k = lines.findIndex((l) => Math.abs(s - l) < LINE), i = districtOf(s), off = s - centres[i];
-    const alleyD = k >= 0 ? ALLEY_SIDE[k] * ALLEY : 0;
     let house: number | undefined;
-    if (k >= 0) { if (d >= MAIN && Math.abs(dd - alleyD) >= ALLEY_W) house = 300 + k * 10 + (dd < -ALLEY ? 0 : dd < 0 ? 1 : dd < ALLEY ? 2 : 3); }
+    if (k >= 0) { if (d >= MAIN && Math.abs(d - ALLEY) >= ALLEY_W) house = 300 + k * 10 + (dd < -ALLEY ? 0 : dd < 0 ? 1 : dd < ALLEY ? 2 : 3); }
     else if (d >= OUTER[0] && d < OUTER[1] && s > 3) house = 600 + side * 100 + Math.floor(s / HOUSE_LEN);
     else if (i < last && d >= BLOCK[0] && d < BLOCK[1] && Math.abs(off) >= BLOCK_S[0] && Math.abs(off) < BLOCK_S[1] && (i > 0 || off > 0)) house = 500 + i * 10 + (off > 0 ? 2 : 0) + side;
     if (house !== undefined) { t.wall = true; t.house = house; }
-    else if (d < 1.3 || s > centres[last] - 6 || (k >= 0 && Math.abs(dd - alleyD) < ALLEY_W) || Math.abs(off) < 2.2 && d < BLOCK[0]) { t.road = true; t.trail = 'paved'; }
+    else if (d < 1.3 || s > centres[last] - 6 || (k >= 0 && Math.abs(d - ALLEY) < ALLEY_W) || Math.abs(off) < 2.2 && d < BLOCK[0]
+      || (s > 3 && Math.abs(d - ALLEY) < 1.0) || (i > 0 && Math.abs(off) < 1.0 && d < OUTER[0])) { t.road = true; t.trail = 'paved'; } // the side streets, and a lane across each district
     else if (random() < 0.03) t.rock = true;
     tiles.set(key({ q, r }), t);
   }
@@ -72,22 +75,25 @@ export function makeChapter4Street(seed = 617): Chapter4Street {
   const nearestOf = (list: Tile[], p: P) => list.reduce((m, t) => (near(toWorld(t), p) < near(toWorld(m), p) ? t : m));
   // the barricades: across each line's two ways through, every open spot in a band (the houses hold the rest of the line)
   const barTiles: Tile[][] = [];
-  lines.forEach((l, k) => [0, ALLEY_SIDE[k] * ALLEY].forEach((dc, lane) => {
+  lines.forEach((l, k) => LANES.forEach((dc, lane) => {
     const band = all.filter((t) => Math.abs(S(t) - l) < BAND && t.house === undefined && Math.abs(X(t) - dc) < (lane ? ALLEY_W : MAIN) + 0.8);
     for (const t of band) { t.wall = true; t.barricade = k * 2 + lane; delete t.rock; }
-    barTiles[k * 2 + lane] = band;
+    barTiles[k * 3 + lane] = band;
   }));
   const houseTiles = (id: number) => all.filter((t) => t.house === id);
-  // the prison: the nobles' street's far block on the side away from the alley out, raised, its door on the square
-  const pi = 2, pSide = ALLEY_SIDE[pi] > 0 ? 0 : 1, prId = 500 + pi * 10 + 2 + pSide;
-  const prTiles = houseTiles(prId), pc = centres[pi] + (BLOCK_S[0] + BLOCK_S[1]) / 2, pd = (pSide ? 1 : -1) * (BLOCK[0] + BLOCK[1]) / 2;
-  const prison = nearestOf(prTiles, at(pc, pd));
-  for (const t of prTiles) { t.wall = false; delete t.house; t.h = 2; t.continental = false; t.rampart = true; t.tower = true; }
+  // the prisons: house blocks raised, each its door on its district's square
+  const pr = PRISONS.map(({ i, far, side }) => {
+    const spots = houseTiles(500 + i * 10 + (far ? 2 : 0) + side), sg = far ? 1 : -1;
+    const pc = centres[i] + sg * (BLOCK_S[0] + BLOCK_S[1]) / 2, pd = (side ? 1 : -1) * (BLOCK[0] + BLOCK[1]) / 2;
+    for (const t of spots) { t.wall = false; delete t.house; t.h = 2; t.continental = false; t.rampart = true; t.tower = true; }
+    return { i, sg, pc, pd, spots, tile: nearestOf(spots, at(pc, pd)) };
+  });
   const ground = all.filter((t) => !t.rampart && !t.wall);
-  const prisonDoor = nearestOf(ground.filter((t) => Math.abs(X(t)) < BLOCK[0] && S(t) > centres[pi] + 1), at(pc - 1, pd * 0.45));
+  const prisons = pr.map((p) => ({ tile: p.tile, district: p.i, spots: p.spots,
+    door: nearestOf(ground.filter((t) => Math.abs(X(t)) < BLOCK[0] && (S(t) - centres[p.i]) * p.sg > 1 && Math.sign(X(t)) === Math.sign(p.pd)), at(p.pc - p.sg, p.pd * 0.45)) }));
   const flags = centres.map((c) => nearestOf(ground, at(c, 0)));
   const camp = nearestOf(ground, at(4)), square = flags[last];
-  for (const t of [camp, prisonDoor, ...flags]) delete t.rock;
+  for (const t of [camp, ...prisons.map((p) => p.door), ...flags]) delete t.rock;
   const palace = at(LEN + 5.5);
   // each house's middle and size, for the view
   const ids = [...new Set(all.flatMap((t) => (t.house !== undefined ? [t.house] : [])))];
@@ -96,7 +102,7 @@ export function makeChapter4Street(seed = 617): Chapter4Street {
     return { ...at(sm, xm), id, len: Math.max(...ss) - Math.min(...ss) + 2.2, dep: Math.max(...xs) - Math.min(...xs) + 2.0 };
   });
   const island: Island = { seed, street: true, continental: true, relief: 1.9, field: 'plain', tiles, camp, graves: [square], axis: U, gate: palace, houses };
-  return { island, camp, square, street, at, centres, lines, flags, barTiles, prison, prisonDoor, palace, length: LEN,
+  return { island, camp, square, street, at, centres, lines, flags, barTiles, prisons, palace, length: LEN,
     district: (p: P) => districtOf(along(p)) };
 }
 
@@ -108,7 +114,8 @@ export interface StreetBattle {
   wanted: Map<Unit, P>; // where an army man was sent that no way leads to yet (held at a barricade till it falls)
   held: Map<Unit, P>; // ...and the spot he was held at instead
   seen: WeakMap<Unit, P>; // the last order looked at, so the way is not sought every frame
-  jailers: Unit[];
+  jailers: Unit[][]; // each prison's
+  patrols: { units: Unit[]; route: P[]; at: number }[]; // the Crown's men walking the side streets of a district, round and round
   captain: Unit;
   freed: Unit[];
   people: ReturnType<typeof legionPeople>; legionKinds: UnitKind[];
@@ -125,7 +132,8 @@ const dist = (a: P, b: P) => Math.hypot(a.x - b.x, a.z - b.z);
 
 /** Everything the Crown holds the town with at the start (for the prep screen and the record; the counterattacks after come besides). */
 export function streetHost() {
-  const kinds: UnitKind[] = [...STREET.gates.flatMap((g) => [...g.main.defenders, ...g.alley.defenders]), ...STREET.districts.flatMap((d) => d.guard), ...STREET.jailers, STREET.captain];
+  const kinds: UnitKind[] = [...STREET.gates.flatMap((g) => [g.main, ...g.alleys].flatMap((x) => x.defenders)), ...STREET.districts.flatMap((d) => [...d.guard, ...d.patrols.flat()]),
+    ...STREET.jailers.flat(), STREET.captain];
   return { waves: [kinds], tiers: [kinds.map((k) => UNITS[k].tier ?? 1)] };
 }
 
@@ -152,9 +160,9 @@ export function startStreetBattle(army: Army, seed = 617): StreetBattle {
   };
   // behind each barricade its men, in ranks of three
   const defenders: Unit[][] = [];
-  STREET.gates.forEach((g, k) => [g.main, g.alley].forEach((gate, lane) => {
-    const dc = lane ? ALLEY_SIDE[k] * ALLEY : 0;
-    defenders[k * 2 + lane] = gate.defenders.map((kind, j, list) => {
+  STREET.gates.forEach((g, k) => [g.main, ...g.alleys].forEach((gate, lane) => {
+    const dc = LANES[lane];
+    defenders[k * 3 + lane] = gate.defenders.map((kind, j, list) => {
       const row = Math.floor(j / 3), n = Math.min(3, list.length - row * 3), side = (j % 3) - (n - 1) / 2;
       return post(kind, openNear(map.at(map.lines[k] + BAND + 1.8 + row * 1.2, dc + side * 1.1), sq));
     });
@@ -164,25 +172,37 @@ export function startStreetBattle(army: Army, seed = 617): StreetBattle {
     const f = toWorld(map.flags[i]), a = (j / Math.max(1, l.length)) * Math.PI * 2, r = i === STREET.districts.length - 1 ? 2.2 : 1.6;
     return post(kind, openNear({ x: f.x + Math.cos(a) * r, z: f.z + Math.sin(a) * r }, f));
   }));
-  const door = toWorld(map.prisonDoor);
-  const jailers = STREET.jailers.map((kind, j) => post(kind, openNear({ x: door.x + U.x * (j - 1.5), z: door.z + U.z * (j - 1.5) }, door)));
+  const jailers = map.prisons.map((p, n) => { const door = toWorld(p.door); return (STREET.jailers[n] ?? []).map((kind, j, l) => post(kind, openNear({ x: door.x + U.x * (j - (l.length - 1) / 2), z: door.z + U.z * (j - (l.length - 1) / 2) }, door))); });
+  // the patrols: round the district's side streets, the two ends of each and the lane across between them
+  const reach = (p: P, i: number) => { const f = map.flags[i]; const list = [...map.island.tiles.values()].filter((t) => !t.wall && !t.rampart && map.district(toWorld(t)) === i)
+    .sort((x, y) => dist(toWorld(x), p) - dist(toWorld(y), p)); const t = list.slice(0, 6).find((o) => o === f || walk(map.island, o, (z) => z === f)); return t ? toWorld(t) : toWorld(f); };
+  const patrols = STREET.districts.flatMap((d, i) => d.patrols.map((kinds, n) => {
+    const c = map.centres[i], e = i === STREET.districts.length - 1 ? 6 : 7.5, w = i === STREET.districts.length - 1 ? 6 : ALLEY;
+    let route = [map.at(c - e, w), map.at(c + e, w), map.at(c + e, -w), map.at(c - e, -w)].map((p) => reach(p, i));
+    if (n % 2) route = route.reverse();
+    const start = route[(n * 2) % route.length];
+    const units = kinds.map((kind, j) => { const u = addUnitAt(b, 'enemy', kind, start.x + (j % 2) * 0.8, start.z + Math.floor(j / 2) * 0.8, STREET.foePower); u.tier = UNITS[kind].tier ?? 1; u.facing = facing; return u; });
+    const at = ((n * 2) + 1) % route.length;
+    for (const u of units) u.roam = { ...route[at], sight: STREET.patrolSight };
+    return { units, route, at };
+  }));
   const captain = post(STREET.captain, { x: sq.x + U.x * 1.2, z: sq.z + U.z * 1.2 }, STREET.captainPower);
   captain.captain = true;
   const nearestTo = (list: Tile[], p: P) => list.reduce((m, t) => (dist(toWorld(t), p) < dist(toWorld(m), p) ? t : m));
   b.street = {
     bars: map.barTiles.map((list, i) => {
-      const k = Math.floor(i / 2), lane = i % 2, gate = lane ? STREET.gates[k].alley : STREET.gates[k].main;
-      const w = toWorld(nearestTo(list, map.at(map.lines[k], lane ? ALLEY_SIDE[k] * ALLEY : 0)));
+      const k = Math.floor(i / 3), lane = i % 3, gate = lane ? STREET.gates[k].alleys[lane - 1] : STREET.gates[k].main;
+      const w = toWorld(nearestTo(list, map.at(map.lines[k], LANES[lane])));
       return { x: w.x, z: w.z, hp: gate.hp, max: gate.hp, broken: false, lane, k };
     }),
-    prison: { ...door, held: 0, freed: false },
+    prisons: map.prisons.map((p) => ({ ...toWorld(p.door), held: 0, freed: false })),
     districts: map.flags.map((t, i) => ({ ...toWorld(t), ours: i === 0, held: 0, retake: 0 })),
     counter: null,
   };
   const people = legionPeople(army, () => 0);
   const front = map.barTiles.map((list, i) => [...new Set(list.flatMap((t) => neighbours(t).map((n) => map.island.tiles.get(key(n)))
-    .filter((o): o is Tile => !!o && !o.wall && !o.rampart && o.barricade === undefined && along(toWorld(o)) < map.lines[Math.floor(i / 2)])))]);
-  const c: StreetBattle = { battle: b, map, defenders, guards, front, wanted: new Map(), held: new Map(), seen: new WeakMap(), jailers, captain, freed: [],
+    .filter((o): o is Tile => !!o && !o.wall && !o.rampart && o.barricade === undefined && along(toWorld(o)) < map.lines[Math.floor(i / 3)])))]);
+  const c: StreetBattle = { battle: b, map, defenders, guards, front, wanted: new Map(), held: new Map(), seen: new WeakMap(), jailers, patrols, captain, freed: [],
     people, legionKinds: legionKindsOf(people), nextAlly: 1, nextCounter: Infinity, garrison: new Map(), taken: 0, lost: 0, dead: new Map() };
   encounters.set(b, c);
   return c;
@@ -252,11 +272,11 @@ function breakBar(c: StreetBattle, i: number) {
   c.wanted.clear(); c.held.clear();
 }
 
-/** The prison opened: the coalition's captured fighters walk out, a 포로 squad on their own. */
-function freePrison(c: StreetBattle) {
-  const b = c.battle, st = b.street!.prison, kinds = c.legionKinds.filter((k) => !UNITS[k].ranged);
+/** A prison opened: the coalition's captured fighters walk out, a 포로 squad on their own. */
+function freePrison(c: StreetBattle, n: number) {
+  const b = c.battle, st = b.street!.prisons[n], kinds = c.legionKinds.filter((k) => !UNITS[k].ranged);
   st.freed = true;
-  const pm = toWorld(c.map.prison);
+  const pm = toWorld(c.map.prisons[n].tile);
   for (let i = 0; i < STREET.prisoners; i++) {
     const kind = kinds[Math.floor(b.rand() * kinds.length)] ?? 'swordsman';
     const a = i * 2.4, r = 0.3 + 0.25 * Math.sqrt(i);
@@ -352,11 +372,20 @@ export function stepStreetBattle(c: StreetBattle, dt: number) {
     if (j !== undefined && !st.districts[j].ours) c.garrison.delete(u);
     u.roam.x = p.x; u.roam.z = p.z;
   }
-  // the prison: its jailers down and an army man at its door, long enough
-  if (!st.prison.freed) {
-    const at = b.units.some((u) => own(u) && u.rising <= 0 && dist(u, st.prison) <= 1.8), guarded = c.jailers.some(living);
-    st.prison.held = at && !guarded ? st.prison.held + dt : Math.max(0, st.prison.held - dt);
-    if (st.prison.held >= STREET.freeTime) freePrison(c);
+  // each prison: its jailers down and an army man at its door, long enough
+  st.prisons.forEach((p, n) => {
+    if (p.freed) return;
+    const at = b.units.some((u) => own(u) && u.rising <= 0 && dist(u, p) <= 1.8), guarded = c.jailers[n].some(living);
+    p.held = at && !guarded ? p.held + dt : Math.max(0, p.held - dt);
+    if (p.held >= STREET.freeTime) freePrison(c, n);
+  });
+  // the patrols: on to the next corner once the first of them still walking is there (one fighting holds the rest only while it fights)
+  for (const pa of c.patrols) {
+    const men = pa.units.filter(living); if (!men.length) continue;
+    const goal = pa.route[pa.at];
+    if (men.some((u) => dist(u, goal) < 1.8)) { pa.at = (pa.at + 1) % pa.route.length; }
+    const next = pa.route[pa.at];
+    men.forEach((u, j) => { if (u.roam) { u.roam.x = next.x + (j % 2) * 0.7; u.roam.z = next.z + Math.floor(j / 2) * 0.7; } });
   }
   // the palace square: its guard and captain go for whoever of the army comes into it
   if (b.units.some((o) => own(o) && c.map.district(o) === last)) for (const u of [c.captain, ...c.guards[last]]) if (living(u) && u.guard) { u.guard = false; u.home = undefined; u.guardRole = undefined; }

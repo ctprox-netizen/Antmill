@@ -1831,7 +1831,7 @@ diffuseColor *= texture2D(map, wuv);
       if (next) tag(`district${front + 1}`, 'hut', next.x, groundAt(b.island, next.x, next.z) + 2.8, next.z, next.held, front + 1 === ds.length - 1 ? STREET.finalCapture : STREET.capture, `${STREET.districts[front + 1].name} 점령`);
       if (front > 0 && here.retake > 0) tag(`district${front}`, 'hut', here.x, groundAt(b.island, here.x, here.z) + 2.8, here.z, STREET.retake - here.retake, STREET.retake, `${STREET.districts[front].name} 탈환 위기`);
       const ct = b.street.counter; if (ct) tag('counter', 'hut', ct.x, groundAt(b.island, ct.x, ct.z) + 1.8, ct.z, Math.max(0, ct.at - b.t), STREET.counterWarn, '반격 예고');
-      const pr = b.street.prison; if (!pr.freed) tag('prison', 'hut', pr.x, groundAt(b.island, pr.x, pr.z) + 2.6, pr.z, pr.held, STREET.freeTime, '감옥');
+      b.street.prisons.forEach((pr, n) => { if (!pr.freed) tag(`prison${n}`, 'hut', pr.x, groundAt(b.island, pr.x, pr.z) + 2.6, pr.z, pr.held, STREET.freeTime, '감옥'); });
     }
     if (b.clash && !b.clash.breached && this.siege?.gate) { const g = this.siege.gate; tag('siegeGate', 'hero shrine', g.x, g.y + 3.1, g.z, b.clash.gateHp ?? 0, b.clash.gateMax ?? 1, '성문'); } // 공성: the gate's strength
     for (const r of b.clash?.rams ?? []) if (r.wreck === undefined) { const n = b.units.filter((u) => u.crew === r.id && !u.fallen).length; tag(`ram${r.id}`, 'hut', r.x, groundAt(b.island, r.x, r.z) + 1.9, r.z, n, Math.max(n, r.crewMax ?? CLASH.ramCrew), '충차 인원'); }
@@ -3990,10 +3990,10 @@ function cityWorks(island: Island, map: Chapter4Street, units: Unit[], city: GLT
       still.add(m);
     }
   }
-  // the prison over its raised spots
-  { const spots = [...island.tiles.values()].filter((t) => t.tower && t.rampart); if (spots.length) {
+  // each prison over its raised spots
+  for (const pr of map.prisons) { const spots = pr.spots; if (spots.length) {
     const ps = spots.map(toWorld), c = ps.reduce((a, p) => ({ x: a.x + p.x / ps.length, z: a.z + p.z / ps.length }), { x: 0, z: 0 });
-    const ext = Math.max(...ps.map((p) => Math.hypot(p.x - c.x, p.z - c.z))) * 2 + 3.4, door = toWorld(map.prisonDoor);
+    const ext = Math.max(...ps.map((p) => Math.hypot(p.x - c.x, p.z - c.z))) * 2 + 3.4, door = toWorld(pr.door);
     const m = piece(city, 'prison', { len: ext }); m.position.set(c.x, groundAt(island, door.x, door.z) - 0.05, c.z); m.rotation.y = facing(door.x - c.x, door.z - c.z); still.add(m);
   } }
   // the palace across the far end, facing back down the town
