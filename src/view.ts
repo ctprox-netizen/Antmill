@@ -105,6 +105,7 @@ export class View {
   private wake: Wake | null = null; // 4장 상륙: the foam the boats cut and leave behind them
   private fleetT = -1; private fleetSail = 7; // seconds since the landing began (-1: not sailing); how long a boat takes in
   private waterTex: THREE.CanvasTexture | null = null; // 4장: the sea's ripples, drifting
+  private creekTex: THREE.Texture | null = null; // 호송 골짜기의 개울: its ripples run downstream
   private glintTex: THREE.CanvasTexture | null = null; // …and the finer glints over them, the other way
   private seaTime = { value: 0 };
   private march: { t: number; hold: number; cam: number; end: number; units: Map<number, { at: number; walk: number; x: number; z: number }>; zoom: number; from: { x: number; z: number }; home: { x: number; z: number }; done: () => void } | null = null; // 능선 대회전 진입
@@ -397,7 +398,7 @@ export class View {
     else if (b.clash?.dir || b.island.axis) { const d = (b.clash?.dir ?? b.island.axis)!; this.yaw = this.yawTarget = Math.atan2(-(d.x + d.z), d.x - d.z); }
     if (this.intro) { const done = this.intro.done; this.intro = null; done(); } // a new field: the old landing is over
     if (this.march) { const done = this.march.done; this.march = null; done(); }
-    this.fleet = []; this.wake = null; this.fleetT = -1; this.waterTex = this.glintTex = null; this.dist = this.distTarget = 40;
+    this.fleet = []; this.wake = null; this.fleetT = -1; this.waterTex = this.glintTex = this.creekTex = null; this.dist = this.distTarget = 40;
     const haze=b.realm==='south'?DESERT_HAZE:HAZE;
     this.scene.background=haze;
     if(this.scene.fog instanceof THREE.Fog)this.scene.fog.color.copy(haze);
@@ -710,7 +711,10 @@ export class View {
         ladders.position.z = -4.6; ladders.traverse((o) => { o.castShadow = true; }); this.cart.add(ladders);
         this.cart.userData.train = [ram, ladders];
         const convoy = convoyFor(b);
-        if (lateModels.ch4 && convoy) this.world.add(bakeStatic(convoyDecor(b.island, convoy.map, b.units, lateModels.ch4)));
+        if (lateModels.ch4 && convoy) {
+          this.world.add(bakeStatic(convoyDecor(b.island, convoy.map, b.units, lateModels.ch4)));
+          const creek = creekMesh(b.island, convoy.map.creek); this.world.add(creek.group); this.creekTex = creek.tex;
+        }
       }
       this.cartRing = new THREE.Mesh(new THREE.RingGeometry(MODE.cartNear - 0.07, MODE.cartNear, 48).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: GOLD, transparent: true, opacity: 0.45, depthWrite: false }));
       this.cartRing.userData.noMirror = true;
@@ -1269,6 +1273,7 @@ diffuseColor *= texture2D(map, wuv);
     if ((this.intro || this.march) && !this.warmed) this.warmUp();
     this.seaTime.value = this.clock;
     if (this.waterTex) { this.waterTex.offset.x = this.clock * 0.012; this.waterTex.offset.y = Math.sin(this.clock * 0.15) * 0.02; }
+    if (this.creekTex) this.creekTex.offset.y = -this.clock * 0.35;
     if (this.glintTex) { this.glintTex.offset.x = -this.clock * 0.02; this.glintTex.offset.y = this.clock * 0.011 }
     for (const sh of this.ships) if (sh.t >= 0) { // 상륙: in from beyond the screen, slowing as it runs up on the beach
       sh.t += dt;
@@ -3713,7 +3718,6 @@ function convoyDecor(island: Island, map: Chapter4Convoy, units: Unit[], props: 
   // the creek and the road's bridge over it: a winding ribbon of water on a muddy bed, stones and reeds along its banks
   const cs = map.length * 0.52;
   put('bridge', { len: 2.8 }, map.at(cs, 0), 0.6, roadYaw, true);
-  group.add(creekMesh(island, map.creek));
   for (const [i, c] of map.creek.entries()) {
     if (i % 12 || rand() < 0.35) continue;
     const k = i + 1 < map.creek.length ? map.creek[i + 1].p : c.p, dx = k.x - c.p.x, dz = k.z - c.p.z, n = Math.hypot(dx, dz) || 1, side = rand() < 0.5 ? -1 : 1;
@@ -3726,11 +3730,11 @@ function convoyDecor(island: Island, map: Chapter4Convoy, units: Unit[], props: 
   for (let s = 12; s < L - 6; s += 5 + rand() * 5) { const d = (rand() < 0.5 ? -1 : 1) * (2.4 + rand() * 2); put(rand() < 0.5 ? 'rock' : 'boulder', { h: 0.4 + rand() * 0.4 }, map.at(s, d), 0.45, rand() * 6); }
   return group;
 }
-/** The convoy's creek: a muddy bed a little wider than the water, and the water over it, lighter at the middle where it runs
- *  deepest-looking and darker at its edges; both lie on the ground's shape a hair above it. */
+/** The convoy's creek, painted like the sea off the coast landing: a damp darker band of ground fading out into the grass,
+ *  and over it the water in the sea's colours with its pale ripple strokes, the strokes drifting downstream; the water's
+ *  edges fade too, so it lies in the ground rather than on it. */
 function creekMesh(island: Island, line: { p: { x: number; z: number }; w: number }[]) {
   const group = new THREE.Group(), COLS = [-1, -0.66, -0.33, 0, 0.33, 0.66, 1];
-  // the highest ground right round a point, so where the ground steps the water runs over the lip instead of under it
   // the ground plateaus to sharp cliffs, and a cliff's line crosses the stream aslant: each row across the stream takes the
   // highest ground under it, so the water lies level across and drops over a cliff as a little fall, never torn along its edge
   const rawY = line.map((c, i) => {
@@ -3744,27 +3748,53 @@ function creekMesh(island: Island, line: { p: { x: number; z: number }; w: numbe
   // and the ground climbs in small steps: averaged over the same rows the water runs down a slope smoothly (every row it
   // averages is at least as high as the ground under this one, so it never sinks below it)
   const rowY = highY.map((_, i) => { const w = highY.slice(Math.max(0, i - 5), i + 6); return w.reduce((a, b) => a + b, 0) / w.length; });
-  const ribbon = (extra: number, lift: number, mid: THREE.Color, rim: THREE.Color) => {
-    const pos: number[] = [], col: number[] = [], idx: number[] = [];
+  const ribbon = (extra: number, lift: number, shade: (k: number) => [number, number, number, number], mat: THREE.Material) => {
+    const pos: number[] = [], col: number[] = [], uv: number[] = [], idx: number[] = [];
+    let run = 0;
     for (const [i, c] of line.entries()) {
       const a = line[Math.max(0, i - 1)].p, b = line[Math.min(line.length - 1, i + 1)].p, dx = b.x - a.x, dz = b.z - a.z, n = Math.hypot(dx, dz) || 1;
+      if (i) run += Math.hypot(c.p.x - line[i - 1].p.x, c.p.z - line[i - 1].p.z);
       const nx = -dz / n, nz = dx / n, taper = Math.min(1, i / 12, (line.length - 1 - i) / 12), half = (c.w * 0.5 + extra) * (0.4 + 0.6 * taper);
       for (const k of COLS) {
         const x = c.p.x + nx * half * k, z = c.p.z + nz * half * k;
-        pos.push(x, rowY[i] + lift, z);
-        const cc = rim.clone().lerp(mid, 1 - Math.abs(k) ** 2); col.push(cc.r, cc.g, cc.b);
+        pos.push(x, rowY[i] + lift, z); col.push(...shade(k)); uv.push((k * half + 2) / 2.4, run / 2.4);
       }
       const w = COLS.length; if (i) for (let j = 0; j < w - 1; j++) { const o = (i - 1) * w + j, q = i * w + j; idx.push(o, q, o + 1, o + 1, q, q + 1); }
     }
     const g = new THREE.BufferGeometry();
-    g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
+    g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(col, 4)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
     g.setIndex(idx); g.computeVertexNormals();
-    const m = new THREE.Mesh(g, new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -2 - lift * 40 }));
-    m.receiveShadow = true; return m;
+    const m = new THREE.Mesh(g, mat); m.receiveShadow = true; m.renderOrder = lift > 0.05 ? 3 : 2; return m; // the water over its bed
   };
-  group.add(ribbon(0.32, 0.03, new THREE.Color('#5a4a32'), new THREE.Color('#6b6a45')));
-  group.add(ribbon(0, 0.08, new THREE.Color('#6fa3a8'), new THREE.Color('#3f6f74')));
-  return group;
+  const damp = new THREE.Color('#4e4a33');
+  group.add(ribbon(0.45, 0.03, (k) => [damp.r, damp.g, damp.b, 0.75 * (1 - Math.abs(k) ** 3)],
+    new THREE.MeshLambertMaterial({ vertexColors: true, transparent: true, depthWrite: false, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 })));
+  // the sea's picture: its colour, soft light and dark patches, thin pale ripple strokes (here laid across the current)
+  const cv = document.createElement('canvas'); cv.width = cv.height = 256;
+  const cx = cv.getContext('2d');
+  let tex: THREE.Texture | null = null;
+  if (cx) {
+    cx.fillStyle = '#6f9ea3'; cx.fillRect(0, 0, 256, 256);
+    let s = island.seed * 17 + 5; const rnd = () => ((s = (s * 16807) % 2147483647) / 2147483647);
+    for (let i = 0; i < 200; i++) {
+      const x = rnd() * 256, y = rnd() * 256, r = 6 + rnd() * 20, light = rnd() < 0.5;
+      for (const [ox, oy] of [[0, 0], [256, 0], [-256, 0], [0, 256], [0, -256]]) {
+        const gr = cx.createRadialGradient(x + ox, y + oy, 0, x + ox, y + oy, r);
+        gr.addColorStop(0, light ? 'rgba(170,205,200,.24)' : 'rgba(40,80,92,.22)'); gr.addColorStop(1, 'rgba(0,0,0,0)');
+        cx.fillStyle = gr; cx.fillRect(x + ox - r, y + oy - r, r * 2, r * 2);
+      }
+    }
+    cx.lineCap = 'round';
+    for (let i = 0; i < 110; i++) {
+      const x = rnd() * 256, y = rnd() * 256, w = 8 + rnd() * 18;
+      cx.strokeStyle = `rgba(225,240,235,${0.22 + rnd() * 0.3})`; cx.lineWidth = 0.9 + rnd() * 1.3;
+      for (const [ox, oy] of [[0, 0], [256, 0], [-256, 0], [0, 256], [0, -256]]) { cx.beginPath(); cx.moveTo(x + ox, y + oy); cx.quadraticCurveTo(x + ox + w / 2, y + oy - 3, x + ox + w, y + oy); cx.stroke(); }
+    }
+    const t = new THREE.CanvasTexture(cv); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.colorSpace = THREE.SRGBColorSpace; tex = t;
+  }
+  group.add(ribbon(0, 0.08, (k) => { const e = Math.abs(k); return [1 - e * 0.25, 1 - e * 0.2, 1 - e * 0.18, e > 0.9 ? 0.35 : 0.92]; },
+    new THREE.MeshLambertMaterial({ map: tex, vertexColors: true, transparent: true, depthWrite: false, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4 })));
+  return { group, tex };
 }
 /** Scenery that never moves, drawn as one mesh per material (and shadow setting) rather than one per stake, shield and
  *  stone: hundreds of draws become a few. `keep`: the parts that do move or change (gate doors, rubble), left as they are. */
