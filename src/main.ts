@@ -47,7 +47,7 @@ import { sail, type Isle } from './voyage.ts';
 import { mouseReleaseAction, primaryPress, unitDoubleClick, type UnitClick } from './battleInput.ts';
 import { wholeMapViewBox, visibleRoutePaths } from './mapLayout.ts';
 import { tacticCards } from './tacticCards.ts';
-import { beginHistory, syncHistory, recordAttempt, archiveHistory, historyAction, noteDismissal, readHistory } from './runHistory.ts';
+import { beginHistory, syncHistory, recordAttempt, archiveHistory, historyAction, noteDismissal, readHistory, type Member } from './runHistory.ts';
 import { showRunHistory } from './runHistoryView.ts';
 import { runSummaryCard } from './runSummary.ts';
 import { roleOf } from './roles.ts';
@@ -1000,7 +1000,7 @@ $('share-copy').onclick = async () => {
   } catch { /* cancelled */ }
 };
 $('share-close').onclick = () => show('title');
-$('title-history').onclick = () => { show('run-history'); showRunHistory($('run-history-body'), localStorage, (k) => portrait(k as UnitKind, UNITS[k as UnitKind]?.tier ?? 1, UNITS[k as UnitKind]?.mounted ? 2.4 : 3.0, 0, 96), (r) => runSummaryCard(r, summaryPic)); };
+$('title-history').onclick = () => { show('run-history'); showRunHistory($('run-history-body'), localStorage, (k, m) => portrait(k as UnitKind, m?.hero ? 0 : UNITS[k as UnitKind]?.tier ?? 1, UNITS[k as UnitKind]?.mounted || m?.hero ? 2.4 : 3.0, memberLook(m), 96), (r) => runSummaryCard(r, summaryPic)); };
 $('run-history-close').onclick = () => showTitle();
 $('title-codex').onclick = () => { show('codex'); codexFold = true; renderCodex(); warmCodex(); };
 /** Every picture the codex shows is drawn the first time it is needed (a model built and rendered for each card), so
@@ -5085,7 +5085,9 @@ function armMercs() {
 let settleTimer: ReturnType<typeof setTimeout> | undefined;
 let endStep = () => false;
 $('next').onclick = () => { if (endStep()) return; if (army.offer?.length) return showSpoils(); if (nextChapterDue()) return enterNextChapter(); showMap(); };
-const summaryPic = (k: string, hero: boolean) => { const u = UNITS[k as UnitKind]; if (!u) return portrait('conscript', 1, 3.0, 0, 128); return portrait(k as UnitKind, hero ? 0 : u.tier ?? 1, u.mounted || hero ? 2.4 : 3.0, 0, 128); }; // a kind since removed (an old record) still gets a face
+const summaryPic = (k: string, hero: boolean, m?: Member) => { const u = UNITS[k as UnitKind]; if (!u) return portrait('conscript', 1, 3.0, 0, 128); return portrait(k as UnitKind, hero ? 0 : u.tier ?? 1, u.mounted || hero ? 2.4 : 3.0, hero ? memberLook(m) : 0, 128); };
+/** A hero's own face in the run records: its stored look, or (an older record) the look of the hero of that name. */
+function memberLook(m?: Member) { if (!m?.hero) return 0; if (m.look != null) return m.look; const d = HERO_DEFS.find((x) => x.name === m.name && x.kind === m.kind); return d ? heroLook(d.id) : 0; } // a kind since removed (an old record) still gets a face
 const summarized = new Set<string>();
 /** 런 요약 카드: once per expedition, as it ends (완수, or given up); a run kept for 이어하기 has none yet. */
 function showRunSummary(h: import('./runHistory.ts').RunHistory | undefined): Promise<void> {

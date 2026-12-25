@@ -2,7 +2,7 @@
 import { UNITS, REALMS } from './data.ts';
 import type { RunHistory, Member } from './runHistory.ts';
 
-type Pic = (kind: string, hero: boolean) => string;
+type Pic = (kind: string, hero: boolean, m?: Member) => string;
 const OUTCOME: Record<string, [string, string]> = {
   clear: ['원정 완수', '끝까지 함께한 이들과 끝까지 가지 못한 이들, 모두의 원정이었다.'],
   defeat: ['원정 실패', '원정은 여기서 멈췄다. 쓰러진 이들의 이름은 이 명부에 남는다.'],
@@ -18,7 +18,7 @@ function el<K extends keyof HTMLElementTagNameMap>(tag: K, cls = '', ...kids: (N
   const x = document.createElement(tag); if (cls) x.className = cls; x.append(...kids); return x;
 }
 function face(m: Member, pic: Pic, cls = 'rc-face') {
-  const im = el('img', cls); im.src = pic(m.kind, m.hero); im.alt = ''; return im;
+  const im = el('img', cls); im.src = pic(m.kind, m.hero, m); im.alt = ''; return im;
 }
 
 /** The facts the card shows, apart from the drawing (tested). */

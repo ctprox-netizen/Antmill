@@ -7,7 +7,7 @@ const units = (bag: Record<string, number>) => Object.entries(bag).map(([k,n]) =
 const time = (ms: number) => { const s = Math.floor(ms/1000); return Math.floor(s/3600)+'시간 '+Math.floor(s/60)%60+'분 '+s%60+'초'; };
 function el<K extends keyof HTMLElementTagNameMap>(tag: K, text = '', cls = ''): HTMLElementTagNameMap[K] { const x = document.createElement(tag); x.textContent = text; x.className = cls; return x; }
 function button(text: string, act: () => void) { const b = el('button', text); b.type = 'button'; b.onclick = act; return b; }
-type Pic = (kind: string) => string;
+type Pic = (kind: string, m?: Member) => string;
 const killsOf = (r: RunHistory) => r.nodes.flatMap(x => x.attempts).filter(x => x.won).reduce((a, x) => a + x.kills, 0);
 function tile(n: string | number, label: string, cls = '') { const t = el('div', '', 'rh-tile ' + cls); t.append(el('b', String(n)), el('small', label)); return t; }
 function tiles(r: RunHistory) {
@@ -33,7 +33,7 @@ function composition(s: Snapshot, pic?: Pic) {
 function member(m: Member, pic?: Pic) {
   const h = m.history, card = el('details', '', 'rh-member' + (m.fallen ? ' fallen' : '') + (m.hero ? ' hero' : '') + (m.dismissed ? ' gone' : ''));
   const sum = el('summary');
-  if (pic) { const im = el('img'); im.src = pic(m.kind); im.alt = ''; sum.append(im); }
+  if (pic) { const im = el('img'); im.src = pic(m.kind, m); im.alt = ''; sum.append(im); }
   const who = el('span', '', 'rh-who');
   who.append(el('b', (m.name ?? name(UNITS, m.kind)) + (m.star ? ' ★' : '')), el('small', name(UNITS, m.kind) + (m.nickname ? ' · ' + m.nickname : '')));
   const tags = el('span', '', 'rh-tags');
