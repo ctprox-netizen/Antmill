@@ -2,6 +2,10 @@
 export interface PatchNote { v: string; d: string; items: string[] } // d: the day it shipped (KST, YYYY-MM-DD): the notes are tabbed by day
 
 export const PATCH_NOTES: PatchNote[] = [
+  { v: '0.229.11', d: '2026-12-25', items: [
+    '호송 수레에 돌지 않는 바퀴가 따로 붙어 보이던 문제 수정.',
+    '성채 쇠뇌 종사 계열(종사·강철 쇠뇌병·흑철 쇠뇌기사)이 쇠뇌로 인정되지 않아 쇠뇌 교리·장비·유물이 적용되지 않던 문제 수정.',
+  ] },
   { v: '0.229.10', d: '2026-12-25', items: [
     '1승천 난이도 완화: 적 체력·공격 -8%, 보스 -5% (높은 승천도 같은 폭으로 완화).',
   ] },

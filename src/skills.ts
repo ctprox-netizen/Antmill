@@ -49,7 +49,7 @@ export const SKILL_INFO: Record<SkillKey, { name: string; about: string }> = {
 };
 
 /** 쇠뇌를 쏘는 병종: the 「쇠뇌」 ability (장비·유물·장수 기술이 이것으로 판정). */
-export const XBOW_KINDS = new Set<UnitKind>(['heroBuckler', 'alpineRetainer', 'alpineHalberd', 'alpineGuard', 'crossbow', 'arbalest', 'repeater', 'paviseGuard', 'heroXbow', 'marshCrossbow', 'crownCrossbow', 'ironXbow', 'heavyXbow', 'whiteXbow', 'whiteVeteranXbow']);
+export const XBOW_KINDS = new Set<UnitKind>(['heroBuckler', 'alpineRetainer', 'alpineHalberd', 'alpineGuard', 'crossbow', 'arbalest', 'repeater', 'paviseGuard', 'heroXbow', 'marshCrossbow', 'crownCrossbow', 'ironXbow', 'heavyXbow', 'whiteXbow', 'whiteVeteranXbow', 'whitePavise', 'ironRetainer', 'ironOathguard', 'ironHouseGuard']);
 const skillSets = new Map<UnitKind, Set<SkillKey>>();
 /** Whether a kind has an ability (방패, 돌격 저지, 쇠뇌, 기마, 투척, ...): what 전용 장비, 유물 and 장수 기술 go by. */
 export function hasSkill(k: UnitKind, key: SkillKey): boolean {
