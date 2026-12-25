@@ -9410,3 +9410,68 @@ body.show-info-on #village .hire-board .hire-cell:not(.empty):not(.sold) .hire-t
 .deed-dialog p, .deed-dialog .deed-steps li { max-width: none; word-break: keep-all; overflow-wrap: break-word; text-wrap: pretty; }
 .deed-dialog .deed-done { text-wrap: balance; margin-inline: auto; }
 .deed-dialog .deed-steps { max-width: 520px; }
+
+/* 런 요약 카드 (0.225.0) */
+.game-confirm-dialog.run-summary-dialog { width: min(980px, 96vw); max-height: 94dvh; overflow: auto; padding: 22px 26px 18px; }
+.run-card { text-align: left; color: var(--ink, #f2e6cc); }
+.run-card .rc-head { text-align: center; margin-bottom: 12px; }
+.run-card .rc-kicker { color: #e9c46a; letter-spacing: .3em; font-size: 11px; }
+.run-card h2 { margin: 2px 0 4px; font-size: 30px; }
+.run-card.clear h2 { color: #f6d77a; text-shadow: 0 0 18px rgba(246, 200, 90, .45); }
+.run-card.defeat h2 { color: #e08a7a; }
+.run-card.abandoned h2 { color: #cdbf9f; }
+.run-card .rc-way { margin: 0; color: var(--dim, #b8a888); font-size: 13px; max-width: none; }
+.run-card .rc-stats { display: grid; grid-template-columns: repeat(6, 1fr); gap: 8px; margin: 10px 0 14px; }
+.run-card .rc-stat { background: rgba(0, 0, 0, .28); border: 1px solid rgba(233, 196, 106, .22); border-radius: 8px; padding: 8px 6px; text-align: center; }
+.run-card .rc-stat b { display: block; font-size: 20px; color: #f2e6cc; }
+.run-card .rc-stat.good b { color: #9fd67a; }
+.run-card .rc-stat.bad b { color: #e7826f; }
+.run-card .rc-stat small { color: var(--dim, #b8a888); font-size: 11px; }
+.run-card .rc-body { display: grid; grid-template-columns: minmax(250px, 1fr) 1.5fr; gap: 18px; }
+.run-card h3 { margin: 0 0 8px; font-size: 14px; color: #e9c46a; border-bottom: 1px solid rgba(233, 196, 106, .25); padding-bottom: 4px; }
+.run-card .rc-best { display: flex; gap: 12px; align-items: center; background: radial-gradient(circle at 20% 50%, rgba(246, 200, 90, .18), rgba(0, 0, 0, .25) 70%); border: 1px solid rgba(246, 200, 90, .4); border-radius: 10px; padding: 8px 12px; margin-bottom: 14px; }
+.run-card .rc-best.fallen { filter: saturate(.75); }
+.run-card .rc-best-face { width: 88px; height: 88px; border-radius: 50%; background: #2a1f14; border: 2px solid #d9a948; object-fit: cover; }
+.run-card .rc-best-txt { display: grid; gap: 2px; }
+.run-card .rc-best-txt b { font-size: 18px; }
+.run-card .rc-best-txt small { color: var(--dim, #b8a888); }
+.run-card .rc-best-txt i { font-style: normal; font-size: 12px; }
+.run-card .rc-best-txt i.dead { color: #e7826f; }
+.run-card .rc-best-txt i.alive { color: #9fd67a; }
+.run-card .rc-home { display: flex; flex-wrap: wrap; gap: 6px; }
+.run-card .rc-face { width: 44px; height: 44px; border-radius: 50%; background: #2a1f14; border: 1px solid rgba(233, 196, 106, .35); object-fit: cover; }
+.run-card .rc-home .rc-face.hero { border: 2px solid #e9c46a; }
+.run-card .rc-roll { list-style: none; margin: 0; padding: 0 4px 0 0; max-height: 330px; overflow: auto; display: grid; gap: 4px; }
+.run-card .rc-roll li { display: grid; grid-template-columns: 44px 1fr auto; grid-template-rows: auto auto; column-gap: 10px; align-items: center; padding: 4px 8px; border-radius: 8px; background: rgba(0, 0, 0, .22); }
+.run-card .rc-roll li .rc-face { grid-row: 1 / 3; filter: grayscale(.85) brightness(.85); }
+.run-card .rc-roll li.named { background: rgba(120, 40, 30, .25); border-left: 3px solid #b8584a; }
+.run-card .rc-who { display: flex; gap: 8px; align-items: baseline; min-width: 0; }
+.run-card .rc-who b { font-size: 14px; white-space: nowrap; }
+.run-card .rc-who b::before { content: '✝ '; color: #b8584a; }
+.run-card .rc-who small, .run-card .rc-where { color: var(--dim, #b8a888); font-size: 11px; }
+.run-card .rc-rec { font-size: 12px; color: #e2d3b0; text-align: right; }
+.run-card .rc-where { grid-column: 2 / 4; }
+.run-card .rc-none { color: var(--dim, #b8a888); font-size: 13px; margin: 4px 0; max-width: none; }
+.run-card .rc-epitaph { text-align: center; font-style: italic; color: #d9c79f; margin: 14px auto 4px; max-width: none; word-break: keep-all; }
+.rh-pane .run-card { padding: 6px 2px; }
+@media (max-height: 560px) {
+  .game-confirm-dialog.run-summary-dialog { padding: 12px 16px 10px; }
+  .run-card h2 { font-size: 22px; }
+  .run-card .rc-stats { margin: 6px 0 8px; }
+  .run-card .rc-roll { max-height: 170px; }
+}
+/* 입문 해금: the 교리 해금 window's stage (0.225.0) */
+.guide-dialog.deed-dialog .guide-line { text-align: left; color: #f0e0bc; font-size: 13.5px; line-height: 1.55; margin: 6px auto 8px; max-width: 520px; }
+.guide-dialog .guide-art img { width: 78%; height: 78%; object-fit: contain; filter: drop-shadow(0 3px 4px #000a); }
+.guide-dialog .guide-art img.face { width: 100%; height: 100%; object-fit: cover; border-radius: 50%; filter: none; }
+.guide-dialog .guide-art.formation img { width: 90%; height: 90%; }
+.guide-dialog .guide-art .svg { width: 96%; height: 96%; display: grid; place-items: center; }
+.guide-dialog .guide-art .svg svg, .guide-dialog .guide-art .svg img { width: 100%; height: 100%; }
+.guide-dialog .guide-art .glyph { font-size: 86px; color: #ffe39a; text-shadow: 0 0 18px #ffcf5c, 0 3px 4px #000; font-family: serif; }
+.guide-dialog .guide-cards { margin: 4px 0 6px; }
+.guide-dialog .guide-step { font-size: 12px; color: #c8b48c; margin: 6px auto 2px; text-align: center; }
+@media (max-height: 500px) { .guide-dialog.deed-dialog .deed-stage { grid-row: 1 / span 4; } .guide-dialog.deed-dialog .guide-line { font-size: 12px; } }
+.first-name-dialog .first-name-art { overflow: hidden; }
+.first-name-dialog .first-name-art img { width: 100%; height: 100%; object-fit: cover; border-radius: 50%; }
+.first-name-dialog .guide-line { text-align: center; color: #f0e0bc; font-size: 13.5px; line-height: 1.55; margin: 6px auto 8px; max-width: 480px; word-break: keep-all; }
+.first-name-dialog h2 { font-size: 30px; }

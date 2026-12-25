@@ -2,7 +2,7 @@
 import type { Army, BattleResult, Report, Hero, Soldier, FallenVeteran } from './army.ts';
 
 export type Outcome = 'clear' | 'defeat' | 'abandoned';
-export type Member = { key: string; hero: boolean; kind: string; name?: string; nickname?: string; xp?: number; level?: number; hurt?: boolean; squad?: number; star?: boolean; equipment?: string; perks?: string[]; history?: Soldier['history']; promotions?: string[]; fallen?: boolean; dismissed?: boolean };
+export type Member = { key: string; hero: boolean; kind: string; name?: string; nickname?: string; xp?: number; level?: number; hurt?: boolean; squad?: number; star?: boolean; equipment?: string; perks?: string[]; history?: Soldier['history']; promotions?: string[]; fallen?: boolean; dismissed?: boolean; fell?: { chapter: number; island: number; realm: string; type: string } }; // fell: where it died (런 요약 전사자 명부)
 export type Snapshot = { gold: number; count: number; injured: number; units: Record<string, number>; relics: string[]; equipment: Record<string, number> };
 export type Attempt = { won: boolean; seconds: number; kills: number; falls: number; dead: number; injured: number; gold: number; enemies: Record<string, number> };
 export type RunNode = { key: string; chapter: number; realm: string; row: number; col: number; type: string; field?: string; detail?: string; before: Snapshot; after: Snapshot; attempts: Attempt[]; actions: string[] };
@@ -65,6 +65,10 @@ export function historyAction(a: Army, action: string): void { currentNode(a)?.a
 export function recordAttempt(a: Army, result: BattleResult, rep: Report, seconds: number, enemies: string[]): void {
   const n = currentNode(a);
   if (!n) return;
+  if (result.won) for (const f of rep.fallenSoldiers ?? []) { // every soldier lost, named or not, with its last fight counted
+    const m = member(f, false, true), key = m.key;
+    a.runHistory!.members[key] = { ...a.runHistory!.members[key], ...m, fell: { chapter: n.chapter, island: f.island, realm: n.realm, type: n.type } };
+  }
   n.attempts.push({ won: result.won, seconds: Math.max(0, seconds), kills: [...result.kills.values(), ...result.heroKills.values()].reduce((x,y) => x+y, 0), falls: result.fallen.length + result.fallenHeroes.length, dead: result.won ? rep.dead.length : 0, injured: result.won ? rep.injured.length : 0, gold: result.won ? rep.gold : 0, enemies: counts(enemies) });
   if (result.won) syncHistory(a);
 }

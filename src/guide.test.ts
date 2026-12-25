@@ -30,3 +30,17 @@ test('입문 해금: before their steps, no house row and no hidden 기질 on th
   assert.ok(b2.flat().some((x) => x && isHouse(x.origin)) || b2.length > 3, 'the open run has its house row');
   assert.ok(!b1.flat().some((x) => x?.hidden), 'no hidden 기질 before its step');
 });
+
+test('입문: the run is sure to name its best soldier after three fights, and the first fall is sure to wound', async () => {
+  const { settle } = await import('./army.ts');
+  const a = newArmy(1, ['conscript', 'conscript', 'conscript'], 7); a.guide = [];
+  const [s1, s2] = a.soldiers;
+  const fight = (fallen: number[] = []) => settle(a, { won: true, kills: new Map([[s1.id, 3], [s2.id, 1]]), heroKills: new Map(), xp: new Map(a.soldiers.map((s) => [s.id, 5])), fallen, fallenHeroes: [] } as never);
+  assert.equal(fight().firstName, undefined); assert.equal(fight().firstName, undefined);
+  const r = fight();
+  assert.equal(r.firstName?.id, s1.id, 'the one with the most kills'); assert.ok(s1.name); assert.ok(a.guideNamed);
+  assert.equal(fight().firstName, undefined, 'only once');
+  fight([s2.id]);
+  assert.ok(s2.hurt, 'the first fall wounds'); assert.ok(a.guideWounded);
+  const plain = newArmy(1, ['conscript'], 7); assert.equal(plain.guide, undefined);
+});

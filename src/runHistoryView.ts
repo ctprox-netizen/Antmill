@@ -65,7 +65,7 @@ function node(n: RunNode, pic?: Pic) {
   d.append(body);
   return d;
 }
-export function showRunHistory(root: HTMLElement, store: Storage, pic?: Pic) {
+export function showRunHistory(root: HTMLElement, store: Storage, pic?: Pic, card?: (r: RunHistory) => HTMLElement) {
   function list() {
     const records = readHistory(store);
     root.replaceChildren(el('p', '이 기기에 저장된 최근 원정 25개 · 일반 원정만 기록됩니다.', 'sub'));
@@ -86,6 +86,7 @@ export function showRunHistory(root: HTMLElement, store: Storage, pic?: Pic) {
     head.append(button('← 기록 목록', list), el('b', labels[r.outcome ?? 'abandoned'] + ' · ' + new Date(r.ended!).toLocaleString('ko-KR'), 'rh-title ' + (r.outcome ?? 'abandoned')));
     const tabs = el('div', '', 'rh-tabs'), pane = el('div', '', 'rh-pane');
     const pages: [string, () => Node[]][] = [
+      ...(card ? [['요약 카드', () => [card(r)]] as [string, () => Node[]]] : []),
       ['요약', () => {
         const out: Node[] = [];
         if (r.partial) out.push(el('p', '기존 저장에서 이어진 원정입니다. 업데이트 이후 기록만 포함됩니다.', 'sub'));

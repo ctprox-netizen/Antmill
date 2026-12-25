@@ -41,6 +41,7 @@ export interface Army {
   perk?: RunPerk; // 특전 chosen at the start of this run
   doctrines?: DoctrineId[]; // 교리: the ways of war held, one taken from each boss's spoils at most
   docOffer?: DoctrineId[]; // the boss's two doctrines beside its two relics, until one of the four is taken
+  guideNamed?: boolean; guideWounded?: boolean; // 입문: the run's first name and first wound have come (each once, sure to)
   guide?: GuideStep[]; // 입문 해금 (0단계): the systems opened so far this run; absent, every system is open
   prisoners?: Soldier[]; // 포로 징집: captured foes (tier: their 등급), squad 1 in the 포로 부대, 0 waiting
 }
@@ -857,7 +858,7 @@ export interface BattleResult {
 
 /** 해금 기록: what one fight showed, for the deeds that open the later doctrines (deeds.ts). */
 export interface DeedFacts { won: boolean; boss: boolean; chapter: number; kinds: UnitKind[]; empty: number; mace: number; axe: number; lostRun: number; houses: number; merit2: number; topTier: number }
-export interface Report { deed?: DeedFacts; fallenLegends?: string[]; gold: number; newHero: boolean; levelUps: Hero[]; bossRelic?: RelicId | null; survivors: number; rescued: UnitKind | null; found: RelicId | null; foundEquipment: EquipmentId | null; mastered: UnitKind[]; noble?: UnitKind | 'full'; grown?: boolean; bonus: string | null; injured: string[]; recovered: { fought: string[]; reserve: string[] }; recoveryAttempts: { fought: number; reserve: number }; dead: UnitKind[]; deadNames: string[]; named: Soldier[]; nicknamed: Soldier[]; huts?: [number, number]; captured?: UnitKind[]; faces?: { dead: Face[]; injured: Face[]; recovered: Face[]; revealed?: Face[] }; scarred?: string[]; revealed?: string[] } // scarred: healed wounds that left a scar; revealed: 숨은 기질 found
+export interface Report { deed?: DeedFacts; fallenLegends?: string[]; gold: number; newHero: boolean; levelUps: Hero[]; bossRelic?: RelicId | null; survivors: number; rescued: UnitKind | null; found: RelicId | null; foundEquipment: EquipmentId | null; mastered: UnitKind[]; noble?: UnitKind | 'full'; grown?: boolean; bonus: string | null; injured: string[]; recovered: { fought: string[]; reserve: string[] }; recoveryAttempts: { fought: number; reserve: number }; dead: UnitKind[]; deadNames: string[]; named: Soldier[]; nicknamed: Soldier[]; huts?: [number, number]; captured?: UnitKind[]; fallenSoldiers?: FallenVeteran[]; firstName?: Soldier; faces?: { dead: Face[]; injured: Face[]; recovered: Face[]; revealed?: Face[] }; scarred?: string[]; revealed?: string[] } // scarred: healed wounds that left a scar; revealed: 숨은 기질 found
 /** 결과창의 얼굴: who fell, was hurt or healed, as a picture with a name */
 export interface Face { kind: UnitKind; name: string; hero?: boolean; look?: number; wound?: WoundId; trait?: TraitId }
 
@@ -898,7 +899,8 @@ export function honorTitle(h?: SoldierHistory): string {
 // Chapter one has 12 route rows, including two guaranteed villages. Across sampled routes,
 // most paths contain 6–8 combats. Require seven victories with participation, even for zero-kill tanks.
 export const VETERAN = { nameBattles: 7, exceptionalBattles: 6, exceptionalKills: 20,
-  epithetBattles: 14, exceptionalEpithetBattles: 12, exceptionalEpithetKills: 40, awardChance: 0.25 } as const;
+  epithetBattles: 14, exceptionalEpithetBattles: 12, exceptionalEpithetKills: 40, awardChance: 0.25,
+  guideNameBattles: 3 } as const; // 입문: the run's first name comes to the best of those who have fought this many times
 const SOLDIER_NAMES: Record<Origin, readonly string[]> = {
   wetland: ['브램','로언','오윈','해럴','에드윈','토빈','코먼','펜릭','웨런','메릭','엘든','리브','헤론','카덴','오든','레빈'],
   nomad: ['나빌','라시드','아델','카말','자말','라피','하디','사파르','이산','누리','아딜','바히르','말릭','자말','아심','사힐'],
@@ -934,14 +936,19 @@ function veteranEpithet(s: Soldier): string | undefined {
 // The seed makes reopening the same saved battle unable to reroll its identity award.
 const veteranAwardRoll = (army: Army, s: Soldier, epithet: boolean): boolean =>
   rng(army.seed * 131 + s.id * 7919 + army.island * 104729 + (epithet ? 15485863 : 0))() < VETERAN.awardChance;
-export function awardVeteranNames(army: Army, res: BattleResult): { named: Soldier[]; nicknamed: Soldier[] } {
+export function awardVeteranNames(army: Army, res: BattleResult): { named: Soldier[]; nicknamed: Soldier[]; first?: Soldier } {
   const named: Soldier[] = [], nicknamed: Soldier[] = [];
   if (!res.won) return { named, nicknamed };
+  // 입문: a first run is sure to name someone early — the one with the most kills among those who have fought guideNameBattles times
+  const guideFirst = army.guide && !army.guideNamed && !army.soldiers.some((s) => s.name) && !(army.fallenVeterans ?? []).length
+    ? army.soldiers.filter((s) => res.xp.has(s.id) && !res.fallen.includes(s.id) && (s.history?.battles ?? 0) >= VETERAN.guideNameBattles)
+      .sort((a, b) => (b.history!.kills - a.history!.kills) || (b.history!.battles - a.history!.battles))[0]
+    : undefined;
   const taken = new Set([...army.heroes.map(h => h.name), ...[...army.soldiers, ...(army.prisoners ?? [])].flatMap(s => s.name ? [s.name] : []),
     ...(army.fallenVeterans ?? []).map(s => s.name)]);
   for (const s of [...army.soldiers, ...(army.prisoners ?? [])]) { // 포로 earn names and epithets in the fights they are called into
     if (!res.xp.has(s.id)) continue;
-    if (!s.name && earnsName(s.history) && veteranAwardRoll(army, s, false)) {
+    if (!s.name && (s === guideFirst || (earnsName(s.history) && veteranAwardRoll(army, s, false)))) {
       const pool = SOLDIER_NAMES[UNITS[s.kind].origin ?? 'coast'];
       const random = rng(army.seed * 131 + s.id * 7919);
       const remaining = pool.filter(n => !taken.has(n));
@@ -959,7 +966,9 @@ export function awardVeteranNames(army: Army, res: BattleResult): { named: Soldi
       if (title && veteranAwardRoll(army, s, true)) { s.nickname = title; s.nicknamedAt = army.island; nicknamed.push(s); }
     }
   }
-  return { named, nicknamed };
+  const first = army.guide && !army.guideNamed ? named[0] : undefined;
+  if (first) army.guideNamed = true;
+  return { named, nicknamed, first };
 }
 
 /** Who an elite island may hold prisoner: a soldier one promotion up from any of the three peoples' recruits. */
@@ -1001,7 +1010,7 @@ export function settle(army: Army, res: BattleResult, boss: boolean, elite = fal
   if (res.won) for (const s of army.soldiers) if (!res.xp.has(s.id)) s.xp += Math.round(CAMPAIGN.benchXp * (owns(army, 'journal') ? 1.2 : 1) * drill * Math.max(0, 1 + (modsOf(army, s).xp ?? 0)));
   // First fall: a 50% chance to be wounded, otherwise no lasting effect; a wounded soldier who falls again dies.
   // A wound incurred in this battle cannot heal immediately; only earlier wounds are eligible.
-  const injured: string[] = [], dead: UnitKind[] = [], deadNames: string[] = [], fallenLegends: string[] = [];
+  const injured: string[] = [], dead: UnitKind[] = [], deadNames: string[] = [], fallenLegends: string[] = [], fallenSoldiers: FallenVeteran[] = [];
   const faces: NonNullable<Report['faces']> = { dead: [], injured: [], recovered: [], revealed: [] };
   for (const s of [...army.soldiers, ...(army.prisoners ?? [])]) {
     if (!res.fallen.includes(s.id)) continue;
@@ -1012,9 +1021,10 @@ export function settle(army: Army, res: BattleResult, boss: boolean, elite = fal
       dead.push(s.kind);
       deadNames.push(soldierLabel(s)); faces.dead.push({ kind: s.kind, name: soldierLabel(s) });
       if (s.legend) fallenLegends.push(s.legend);
+      fallenSoldiers.push({ id: s.id, kind: s.kind, name: s.name ?? '', nickname: s.nickname, history: s.history && { ...s.history }, island: army.island });
       if (res.won && s.name) (army.fallenVeterans ??= []).push({ id: s.id, kind: s.kind, name: s.name, nickname: s.nickname, history: s.history && { ...s.history }, island: army.island });
-    } else if (army.rand() < (asc(army.level, 4) ? ASC.woundChance : CAMPAIGN.woundChance) * Math.max(0, 1 + (army.soldiers.includes(s) ? modsOf(army, s).wound ?? 0 : 0))) { // 질긴 목숨 · 불운
-      s.hurt = true;
+    } else if ((res.won && army.guide && !army.guideWounded && army.soldiers.includes(s)) || army.rand() < (asc(army.level, 4) ? ASC.woundChance : CAMPAIGN.woundChance) * Math.max(0, 1 + (army.soldiers.includes(s) ? modsOf(army, s).wound ?? 0 : 0))) { // 질긴 목숨 · 불운
+      s.hurt = true; if (army.guide && res.won) army.guideWounded = true; // 입문: the first fall is sure to wound (and teach the rule of the wounded)
       const w = army.soldiers.includes(s) ? (s.wound = rollWound(army.seed, s.id, army.island)) : undefined; // which wound: its own dice
       if (res.won && s.history) s.history.wounds = (s.history.wounds ?? 0) + 1;
       injured.push(soldierLabel(s) + (w ? `(${WOUNDS[w].name})` : '')); faces.injured.push({ kind: s.kind, name: soldierLabel(s), ...(w ? { wound: w } : {}) });
@@ -1039,7 +1049,7 @@ export function settle(army: Army, res: BattleResult, boss: boolean, elite = fal
   const scarred: string[] = [], revealed: string[] = [];
   // 숨은 기질: a soldier's first fight shows what it is made of
   for (const s of army.soldiers) if (s.hidden && res.xp.has(s.id)) { (s.traits ??= []).push(s.hidden); revealed.push(`${soldierLabel(s)}: ${TRAITS[s.hidden].name}`); faces.revealed!.push({ kind: s.kind, name: soldierLabel(s), trait: s.hidden }); delete s.hidden; }
-  const { named, nicknamed } = awardVeteranNames(army, res);
+  const { named, nicknamed, first: firstName } = awardVeteranNames(army, res);
   if (res.won) {
     for (const unit of [...army.soldiers, ...(army.prisoners ?? []), ...army.heroes]) {
       if (!unit.hurt) continue;
@@ -1110,7 +1120,7 @@ export function settle(army: Army, res: BattleResult, boss: boolean, elite = fal
   const bonus = !res.won || !goal ? null : goal === 'seal' ? '봉인 완료' : goal === 'hunt' ? `주술사 현상금 +${goalGold}금` : `성당 수호 +${goalGold}금 · 생존자 경험치 +${holdXp}`;
   const deed: DeedFacts = { won: res.won, boss, chapter: army.route.chapter, kinds: fieldedKinds, empty: res.empty ?? 0, mace: res.deedKills?.mace ?? 0, axe: res.deedKills?.axe ?? 0,
     lostRun: army.lostRun ?? 0, houses: army.housesSeen?.length ?? 0, merit2: army.heroes.filter((h) => armyMerit(army, h) >= 2).length, topTier: Math.max(0, ...army.soldiers.map((s) => UNITS[s.kind].tier ?? 1)) };
-  return { deed, fallenLegends, gold, newHero, levelUps, bossRelic, survivors: survivors.length, rescued, found, foundEquipment, mastered, noble, grown, bonus, injured, recovered, recoveryAttempts, dead, deadNames, named, nicknamed, huts: res.won ? res.huts : undefined, ...(captured.length ? { captured } : {}), faces, scarred, revealed };
+  return { deed, fallenLegends, gold, newHero, levelUps, bossRelic, survivors: survivors.length, rescued, found, foundEquipment, mastered, noble, grown, bonus, injured, recovered, recoveryAttempts, dead, deadNames, named, nicknamed, huts: res.won ? res.huts : undefined, ...(captured.length ? { captured } : {}), faces, scarred, revealed, ...(fallenSoldiers.length ? { fallenSoldiers } : {}), ...(firstName ? { firstName } : {}) };
 }
 
 
