@@ -2153,3 +2153,26 @@ test('부대 AI: on, a squad fights the whole field for itself (the javelin man 
   for (let i = 0; i < 40; i++) step(b, 0.05);
   assert.ok(Math.hypot(ha.x - at.x, ha.z - at.z) < 0.8, 'off: he stands');
 });
+
+test('진형 위임: the squad goes forward drawn up and in step, shooters behind the blades, and no man runs out of the ranks for a foe still far off', () => {
+  const army = start('coast', 1, 13);
+  const b = startBattle(makeIsland(13, 'plain'), army, 13); quiet(b);
+  for (const u of b.units) if (u.side === 'ally') { u.hp = 0; u.fallen = true; }
+  const c = toWorld(b.island.camp);
+  const open = [...b.island.tiles.values()].filter((t) => !t.wall && !t.tree && t.ramp < 0 && t.h === b.island.camp.h).map(toWorld)
+    .sort((p, q) => Math.abs(Math.hypot(p.x - c.x, p.z - c.z) - 7) - Math.abs(Math.hypot(q.x - c.x, q.z - c.z) - 7));
+  const men = ['spearman', 'spearman', 'spearman', 'hunter', 'hunter'].map((k, i) => addUnitAt(b, 'ally', k as never, c.x + (i % 3) * 0.5, c.z + Math.floor(i / 3) * 0.5));
+  const foe = addUnitAt(b, 'enemy', 'skeleton', open[0].x, open[0].z); foe.maxHp = foe.hp = 9000;
+  setAuto(b, men.map((u) => u.id), true, true);
+  let spread = 0;
+  for (let i = 0; i < 300; i++) {
+    foe.think = 99; step(b, 0.05);
+    const mx = men.reduce((a, u) => a + u.x, 0) / men.length, mz = men.reduce((a, u) => a + u.z, 0) / men.length;
+    spread = Math.max(spread, ...men.map((u) => Math.hypot(u.x - mx, u.z - mz)));
+  }
+  assert.ok(spread < 3.2, `kept together (${spread.toFixed(2)})`);
+  const d = (u: { x: number; z: number }) => Math.hypot(u.x - foe.x, u.z - foe.z);
+  assert.ok(Math.min(...men.map(d)) < 4.5, 'went forward to it');
+  assert.ok(men.filter((u) => u.kind === 'hunter').every((h) => men.filter((u) => u.kind === 'spearman').some((s) => d(s) < d(h))), 'blades before the bows');
+  assert.ok(foe.hp < 9000, 'and fought it');
+});

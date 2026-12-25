@@ -66,7 +66,8 @@ export interface Unit {
   hold?: boolean; // allies: 위치 사수 — strike only what comes into reach, never step off the post to chase
   stance?: 'charge' | 'follow'; // allies' standing orders (유지 명령): 돌격 seeks the nearest foe to the last; 따라와 keeps its place by a hero
   followLead?: number; followOff?: { x: number; z: number }; // 따라와: the hero followed, and where beside him
-  auto?: boolean; autoOff?: { x: number; z: number }; // 부대 AI: fights on its own as the foe's own kind would (kiting, wheeling, riding shots); an order still comes first, and it takes up the fight again after
+  auto?: boolean; autoMode?: 'line' | 'charge'; autoLine?: boolean; autoOff?: { x: number; z: number }; // autoLine: 진형 위임, the squad goes forward drawn up and holds its ranks (riders are never held to it)
+  // 부대 AI: fights on its own as the foe's own kind would (kiting, wheeling, riding shots); an order still comes first, and it takes up the fight again after
   foe: Unit | null;
   think: number; // seconds until it next looks around
   cd: number;
@@ -315,6 +316,7 @@ export interface Battle {
   prisonerBench?: { id: number; kind: UnitKind; tier: number; hurt?: boolean }[]; // 포로 부대: those formed for this fight, not yet called
   prisonersCalled?: boolean;
   prisonerThink?: number;
+  lineThink?: number; lineDest?: Record<number, { x: number; z: number }>; // 진형 위임: when the squads next look about, where each was last sent
   sellswordThink?: number; // when the sellsword next looks where the army has gone // when the squad next looks for where to go
   felled?: { kind: UnitKind; tier: number }[]; // 포로 징집: the host's foes put down so far (a summoned foe, a general, a captain and a marked shaman never)
   sealLeft?: number; // 무덤 봉인: how many of the scouted host are still to come; those after are summoned
@@ -1714,11 +1716,16 @@ export function setStance(b: Battle, ids: number[], stance: 'charge' | 'follow' 
 }
 
 /** 부대 AI on or off for these allies. On, it drops whatever it was told and fights for itself; off, it stands where it is. */
-export function setAuto(b: Battle, ids: number[], on: boolean) {
+export function setAuto(b: Battle, ids: number[], on: boolean, line = false) {
   const a = autoAnchor(b);
+  if (b.lineDest) for (const u of b.units) if (ids.includes(u.id)) delete b.lineDest[u.squad ?? 1];
+  b.lineThink = 0;
   for (const u of b.units) {
     if (!ids.includes(u.id) || !alive(u) || u.side !== 'ally') continue;
     u.auto = on || undefined;
+    u.autoMode = on ? (line ? 'line' : 'charge') : undefined; // what the player chose (a rider in a 진형 squad still charges)
+    u.autoLine = on && line && !UNITS[u.kind].mounted ? true : undefined; // a rider held in the ranks is wasted: he charges as ever
+    u.pace = undefined;
     u.stance = undefined; u.followLead = undefined; u.hold = false; u.patrol = undefined; u.march = false; u.amove = false; u.target = null; u.homing = false;
     resetMountedRun(u);
     if (on) {
@@ -1749,6 +1756,51 @@ function autoPick(b: Battle, u: Unit): Unit | null {
 function autoHome(b: Battle, u: Unit): { x: number; z: number } | null {
   const a = autoAnchor(b);
   return a ? offObstacles(b, { x: a.x + (u.autoOff?.x ?? 0), z: a.z + (u.autoOff?.z ?? 0) }) : null;
+}
+
+/** 진형 위임: a foe come up to the ranks (a bowman: one in his range), else none. */
+function linePick(b: Battle, u: Unit): Unit | null {
+  let n: Unit | null = null;
+  const far = keepsRange(u) ? UNITS[u.kind].range : STANCE.lineBreak;
+  for (const o of b.units) if (alive(o) && o.side === 'enemy' && o.rising <= 0 && d2(u, o) <= far && (!n || d2(u, o) < d2(u, n))) n = o;
+  return n;
+}
+/** 진형 위임, every so often for each squad: while its ranks are fighting it stands; otherwise it draws up and goes forward
+ *  in step toward the nearest foe, stopping short by its shooters' reach (or before what it keeps, in a fight that has one). */
+function autoLineStep(b: Battle) {
+  if (b.t < (b.lineThink ?? 0)) return;
+  b.lineThink = b.t + STANCE.lineRethink;
+  const squads = new Map<number, Unit[]>();
+  for (const u of b.units) if (u.autoLine && alive(u) && u.side === 'ally' && u.rising <= 0 && !u.hold) squads.set(u.squad ?? 1, [...(squads.get(u.squad ?? 1) ?? []), u]);
+  b.lineDest ??= {};
+  for (const [q, us] of squads) {
+    const free = us.filter((u) => !(u.target && alive(u.target)));
+    if (!free.length) continue;
+    const engaged = free.some((u) => !keepsRange(u) && u.foe && alive(u.foe) && d2(u, u.foe) <= STANCE.lineBreak + 0.5);
+    if (engaged) continue; // the ranks are at it: no marching off now
+    const cx = free.reduce((a, u) => a + u.x, 0) / free.length, cz = free.reduce((a, u) => a + u.z, 0) / free.length, mid = { x: cx, z: cz };
+    const a = autoAnchor(b);
+    let foe: Unit | null = null;
+    for (const o of b.units) if (alive(o) && o.side === 'enemy' && o.rising <= 0 && !(a && d2(o, a) > STANCE.anchorLeash) && (!foe || d2(mid, o) < d2(mid, foe))) foe = o;
+    let dest: { x: number; z: number } | null = null;
+    if (a) { // before what it keeps, facing the trouble
+      const tx = foe ? foe.x - a.x : 0, tz = foe ? foe.z - a.z : 0, l = Math.hypot(tx, tz) || 1;
+      dest = foe ? { x: a.x + (tx / l) * STANCE.lineFront, z: a.z + (tz / l) * STANCE.lineFront } : { x: a.x, z: a.z };
+    } else if (foe) {
+      const shooters = free.filter(keepsRange), stand = UNITS[foe.kind].ranged ? STANCE.lineCloseIn : shooters.length ? Math.min(STANCE.lineStandoffMax, Math.max(...shooters.map((u) => UNITS[u.kind].range)) * 0.7) : STANCE.lineCloseIn;
+      // (a bowman of theirs will not come to the ranks: the ranks go to him)
+      const dx = cx - foe.x, dz = cz - foe.z, l = Math.hypot(dx, dz) || 1;
+      if (l <= stand + 0.8) continue; // drawn up within reach already: hold and let them come
+      dest = { x: foe.x + (dx / l) * stand, z: foe.z + (dz / l) * stand };
+    }
+    if (!dest) continue;
+    const last = b.lineDest[q], marching = free.some((u) => u.march);
+    if (last && d2(last, dest) < STANCE.lineResend && (marching || d2(mid, last) < 1.5)) continue; // still on its way, or there
+    b.lineDest[q] = dest;
+    const ids = free.map((u) => u.id);
+    order(b, ids, dest, false, true);
+    matchPace(b, ids, true);
+  }
 }
 
 /** Where trouble comes from: the nearest enemy, else the graves. */
@@ -2365,6 +2417,7 @@ export function step(b: Battle, dt: number) {
   }
   waves(b);
   if (b.prisonersCalled) prisonerStep(b);
+  autoLineStep(b);
   if (b.mercs?.arrived) mercStep(b);
   sellswordStep(b);
   mercenaryMorale(b);
@@ -2646,7 +2699,8 @@ function act(b: Battle, u: Unit, dt: number) {
     u.think = 0.25 + b.rand() * 0.1;
     if (u.side === 'ally' && !u.hero && UNITS[u.kind].ranged) u.farBonus = aura(b, u, 'farShot', 5) ? 1 : 0;
     look(b, u);
-    if (u.auto && !u.march && !u.hold && !(u.target && alive(u.target)) && !((u.tauntUntil ?? 0) > b.t)) u.foe = autoPick(b, u); // 부대 AI: the whole field, or what comes near what it keeps
+    if (u.autoLine && !u.hold && !(u.target && alive(u.target)) && !((u.tauntUntil ?? 0) > b.t)) u.foe = linePick(b, u); // 진형 위임: only what comes up to the ranks, or a bowman's mark in range
+    else if (u.auto && !u.march && !u.hold && !(u.target && alive(u.target)) && !((u.tauntUntil ?? 0) > b.t)) u.foe = autoPick(b, u); // 부대 AI: the whole field, or what comes near what it keeps
   }
 
   // A drawn sword fights the nearest close threat; explicit attack and move orders still take priority.
@@ -2745,6 +2799,10 @@ function act(b: Battle, u: Unit, dt: number) {
   // close in to fight hand to hand; an undead archer walks up until it can shoot
   if (foe && (!shooting(u, foe) || u.side === 'enemy' || u.auto || UNITS[u.kind].ammo !== undefined))
     return moveTo(b, u, flankAim(b, u, foe), dt);
+  if (u.autoLine && !foe && !u.hold) { // 진형 위임, nobody at the ranks: back to its place in them
+    if (u.post && d2(u, u.post) > 0.5) return moveTo(b, u, u.post, dt);
+    return;
+  }
   if (u.auto && !foe && !u.hold) { // 부대 AI, nobody to fight: back by what it keeps, else stand
     const home = autoHome(b, u);
     if (home && d2(u, home) > 1) return moveTo(b, u, home, dt);

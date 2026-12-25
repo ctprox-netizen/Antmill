@@ -4228,18 +4228,22 @@ function marchIntro(b: Battle) {
 /** Who a card stands for: a hero by id (#7), or every soldier of one squad (q2). */
 const cardUnits = (g: string) => battle.units.filter((u) => u.side === 'ally' && (g.startsWith('#') ? u.id === Number(g.slice(1)) : u.squad === Number(g.slice(1))));
 /** 부대 AI: the squads the player left to fight for themselves, kept from fight to fight. */
-const autoSquads = new Set<number>((() => { try { return JSON.parse(localStorage.getItem('isles.autoSquads') ?? '[]') as number[]; } catch { return []; } })());
+type AutoMode = 'line' | 'charge';
+const autoSquads = new Map<number, AutoMode>((() => { try { const v = JSON.parse(localStorage.getItem('isles.autoSquads') ?? '{}'); return (Array.isArray(v) ? v.map((q: number) => [q, 'charge']) : Object.entries(v).map(([q, m]) => [Number(q), m])) as [number, AutoMode][]; } catch { return []; } })());
 let autoAppliedTo: Battle | null = null;
 function renderCards() {
   if (autoAppliedTo !== battle) { // a new fight: the squads left to the AI take it up at once
     autoAppliedTo = battle;
-    if (autoSquads.size) setAuto(battle, battle.units.filter((u) => u.side === 'ally' && !u.fallen && !selfSteered(u) && autoSquads.has(u.squad ?? 1)).map((u) => u.id), true);
+    for (const m of ['line', 'charge'] as const) {
+      const ids = battle.units.filter((u) => u.side === 'ally' && !u.fallen && !selfSteered(u) && autoSquads.get(u.squad ?? 1) === m).map((u) => u.id);
+      if (ids.length) setAuto(battle, ids, true, m === 'line');
+    }
   }
   const allies = battle.units.filter((u) => u.side === 'ally');
   const card = (g: string, kind: UnitKind, name: string, lv?: number, look = 0) => {
     const c = el('button', { className: 'uc', onclick: () => select(cardUnits(g).filter((u) => !u.fallen).map((u) => u.id)) },
       el('img', { src: portrait(kind, 0, 2.4, look), alt: '' }), el('span', { className: name.length > 4 ? 'nm long' : 'nm' }, name), el('span', { className: 'hp' }, el('i')));
-    c.append(el('span', { className: 'ai-tag', hidden: true }, '위임'));
+    c.append(el('span', { className: 'ai-tag', hidden: true }, '진형'));
     if (lv) c.append(el('span', { className: 'lv' }, String(lv)));
     else c.append(el('span', { className: 'n' }), el('span', { className: 'fm' }), el('span', { className: 'tr' }));
     c.dataset.g = g;
@@ -4250,7 +4254,7 @@ function renderCards() {
     onclick: () => callPrisonerSquad() }, el('b', { className: 'fi' }, cmdPic('prison')), el('span', { className: 'nm' }, '노예'), el('small', {}, ''))] : [];
   $('stance').replaceChildren(...prison,
     el('button', { className: 'uc form-btn', id: 'form-btn', onclick: () => formMenu() }, el('b', { className: 'fi' }, '◇'), el('span', { className: 'nm' }, '진형'), el('small', {}, '고른 유닛')),
-    el('button', { className: 'uc hold-btn auto-btn', id: 'auto-btn', title: '위임 (Z): 고른 병력에게 전투를 맡깁니다. 병종에 맞게 스스로 싸웁니다. 투창병은 물러섰다 던지고, 궁기병은 돌며 쏘고, 기병은 들이받고 빠졌다 다시 돌격합니다. 이동·공격 명령은 그대로 먹히고, 끝나면 다시 스스로 싸웁니다. 부대 단위로 다음 전투에도 이어집니다', onclick: () => toggleAuto() }, el('b', { className: 'fi' }, '⚙'), el('span', { className: 'nm' }, '위임'), el('small', {}, '꺼짐')),
+    el('button', { className: 'uc hold-btn auto-btn', id: 'auto-btn', title: '위임 (Z): 누를 때마다 꺼짐 → 진형 위임 → 돌진 위임. 진형 위임은 대열을 갖춘 채 발맞춰 전진하고, 대열에 다가온 적만 상대합니다. 돌진 위임은 각자 가장 가까운 적에게 달려갑니다. 어느 쪽이든 병종에 맞게 싸웁니다. 투창병은 물러섰다 던지고, 궁기병은 돌며 쏘고, 기병은 들이받고 빠졌다 다시 돌격합니다. 이동·공격 명령은 그대로 먹히고, 끝나면 다시 스스로 싸웁니다. 부대 단위로 다음 전투에도 이어집니다', onclick: () => toggleAuto() }, el('b', { className: 'fi' }, '⚙'), el('span', { className: 'nm' }, '위임'), el('small', {}, '꺼짐')),
     el('button', { className: 'uc hold-btn', id: 'hold-btn', onclick: (e: MouseEvent) => toggleHold(false, e.shiftKey) }, el('b', { className: 'fi' }, cmdPic('hold')), el('span', { className: 'nm' }, '위치 사수'), el('small', {}, '꺼짐')),
     el('button', { className: 'uc hold-btn pace-btn', id: 'pace-btn', title: '발걸음 맞춤 (G): 켜 두면 이동 명령마다 고른 병력이 가장 느린 병사 속도에 맞춰 함께 이동', onclick: () => togglePace() }, el('b', { className: 'fi' }, cmdPic('pace')), el('span', { className: 'nm' }, '발걸음 맞춤'), el('small', {}, '꺼짐')));
   // the heroes in this fight, top left: face, name and level, health; a tap picks that hero
@@ -4445,8 +4449,8 @@ function updateHud() {
   { const f = selectedForm(); showForm($('form-btn').querySelector('.fi')!, f, view.selected.size ? '±' : '◇'); $('form-btn').classList.toggle('off', !view.selected.size); }
   { const f = selectedForm(), bar = $('form-bar'); bar.classList.toggle('off', !view.selected.size); for (const b of bar.querySelectorAll<HTMLElement>('button')) b.setAttribute('aria-pressed', String(b.dataset.f === f)); }
   { $('pace-btn').setAttribute('aria-pressed', String(paceOn)); $('pace-btn').querySelector('small')!.textContent = paceOn ? '켜짐' : '꺼짐'; }
-  { const a = selectedAuto(); $('auto-btn').classList.toggle('off', !view.selected.size); $('auto-btn').setAttribute('aria-pressed', String(a === true)); $('auto-btn').querySelector('small')!.textContent = a === true ? '켜짐' : a === null && view.selected.size ? '일부' : '꺼짐'; }
-  for (const c of $('cards').querySelectorAll<HTMLElement>('.uc[data-g]')) { const us = cardUnits(c.dataset.g!).filter((u) => !u.fallen); const t = c.querySelector<HTMLElement>('.ai-tag'); if (t) t.hidden = !us.length || !us.every((u) => u.auto); }
+  { const a = selectedAuto(); $('auto-btn').classList.toggle('off', !view.selected.size); $('auto-btn').setAttribute('aria-pressed', String(!!a && a !== 'mixed')); $('auto-btn').querySelector('small')!.textContent = a === 'line' ? '진형' : a === 'charge' ? '돌진' : a === 'mixed' ? '일부' : '꺼짐'; }
+  for (const c of $('cards').querySelectorAll<HTMLElement>('.uc[data-g]')) { const us = cardUnits(c.dataset.g!).filter((u) => !u.fallen); const t = c.querySelector<HTMLElement>('.ai-tag'); const m = us[0]?.autoMode; if (t) { t.hidden = !m || !us.every((u) => u.autoMode === m); t.textContent = m === 'charge' ? '돌진' : '진형'; } }
   { const h = selectedHold(); $('hold-btn').classList.toggle('off', !view.selected.size); $('hold-btn').setAttribute('aria-pressed', String(h === true)); $('hold-btn').querySelector('small')!.textContent = h === true ? '켜짐' : h === null && view.selected.size ? '일부' : '꺼짐'; }
 }
 
@@ -5497,24 +5501,26 @@ function callPrisonerSquad() {
   const n = callPrisoners(battle);
   if (n) { sfx.ui('tab'); toast(`포로 ${n}명 투입`); }
 }
-/** 부대 AI of the selected allies: true all on, false all off, null mixed or none selected. */
-function selectedAuto(): boolean | null {
+/** 위임 of the selected allies: the one mode they all share, 'mixed', or null (all off, or none selected). */
+function selectedAuto(): AutoMode | 'mixed' | null {
   const us = battle.units.filter((u) => view.selected.has(u.id) && !u.fallen && u.side === 'ally');
-  if (!us.length) return null;
-  return us.every((u) => u.auto) ? true : us.every((u) => !u.auto) ? false : null;
+  if (!us.length || us.every((u) => !u.autoMode)) return null;
+  const m = us[0].autoMode;
+  return m && us.every((u) => u.autoMode === m) ? m : 'mixed';
 }
 function toggleAuto() {
   const us = allies().filter((u) => view.selected.has(u.id));
   if (!us.length) { sfx.ui('error'); toast('먼저 아군을 고르세요'); return; }
-  const on = selectedAuto() !== true, ids = us.map((u) => u.id);
-  clearQueue(battle, ids); setAuto(battle, ids, on);
-  for (const q of new Set(us.map((u) => u.squad ?? 1))) { // a squad wholly left to the AI stays so next fight
-    const all = allies().filter((u) => (u.squad ?? 1) === q);
-    if (all.length && all.every((u) => u.auto)) autoSquads.add(q); else autoSquads.delete(q);
+  const cur = selectedAuto(), next: AutoMode | null = cur === null || cur === 'mixed' ? 'line' : cur === 'line' ? 'charge' : null; // 꺼짐 → 진형 → 돌진 → 꺼짐
+  const ids = us.map((u) => u.id);
+  clearQueue(battle, ids); setAuto(battle, ids, !!next, next === 'line');
+  for (const q of new Set(us.map((u) => u.squad ?? 1))) { // a squad wholly left to itself stays so next fight
+    const all = allies().filter((u) => (u.squad ?? 1) === q), m = all[0]?.autoMode;
+    if (m && all.every((u) => u.autoMode === m)) autoSquads.set(q, m); else autoSquads.delete(q);
   }
-  try { localStorage.setItem('isles.autoSquads', JSON.stringify([...autoSquads])); } catch { /* private mode */ }
+  try { localStorage.setItem('isles.autoSquads', JSON.stringify(Object.fromEntries(autoSquads))); } catch { /* private mode */ }
   updateHud();
-  toast(on ? `${ids.length}명 위임` : `${ids.length}명 위임 해제 · 그 자리에 정지`);
+  toast(next === 'line' ? `${ids.length}명 진형 위임 · 대열을 갖춰 전진` : next === 'charge' ? `${ids.length}명 돌진 위임 · 각자 가까운 적에게` : `${ids.length}명 위임 해제 · 그 자리에 정지`);
 }
 function toggleHold(onlyOn = false, later = false) { // onlyOn: the H key only ever sets 위치 사수 (a second press keeps it); the button still toggles
   const ids = battle.units.filter((u) => view.selected.has(u.id) && !u.fallen && u.side === 'ally').map((u) => u.id);

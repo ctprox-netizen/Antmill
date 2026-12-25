@@ -29,7 +29,7 @@ for (const [ch,row,realm] of cases) {
     army.soldiers.forEach((x,i)=>{ const steps = Math.floor(prog + (i%3===0?0.5:0)); for(let k=0;k<steps&&PROMOTIONS[x.kind];k++){const nx=PROMOTIONS[x.kind]!; x.xp=promoteXp(x.kind); promote(x,nx[(i+k)%nx.length]);} if (ch>=2 && i%2===0 && !PROMOTIONS[x.kind]) x.star = true; });
     army.route.chapter = ch; army.route.row = row; (army.route as any).realm = realm; army.island = (ch-1)*12+row+1;
     const b = startBattle(island, army, seed);
-    if (process.env.AUTO) setAuto(b, b.units.filter(u=>u.side==='ally').map(u=>u.id), true); // 부대 AI 전부 켬
+    if (process.env.AUTO) setAuto(b, b.units.filter(u=>u.side==='ally').map(u=>u.id), true, process.env.AUTO === 'line'); // 부대 AI 전부 켬
     else b.hunt = true;
     if (process.env.NOFX) for (const u of b.units) if (process.env.NOFX === '1' || u.hk === process.env.NOFX) u.hk = undefined; // 장수 효과 없이 비교
     let t=0; for (; t<480 && b.phase!=='over'; t+=0.05) step(b,0.05);
