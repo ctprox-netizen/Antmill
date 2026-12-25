@@ -191,14 +191,14 @@ export const UNITS: Record<UnitKind, UnitStats> = {
   heroSword: { name: '검방패 장수', shield: 0.6, hp: 175, dmg: 11, cooldown: 1.15, range: MELEE + 0.1, speed: 2.3, def: 2, eva: 5, note: '버티기. 화살 피해 60%' },
   heroSpear: { name: '창 장수', antiCharge: true, hp: 145, dmg: 11, cooldown: 1.25, range: MELEE + 0.5, speed: 2.3, def: 2, eva: 5, note: '길목 차단. 돌격 저지' },
   heroGreat: { name: '양손검 장수', cleave: 1, hp: 150, dmg: 15, cooldown: 1.5, range: MELEE + 0.2, speed: 2.3, def: 2, eva: 5, note: '광역 베기. 옆 적까지' },
-  heroBow: { name: '장궁 장수', ranged: true, hp: 105, dmg: 9, cooldown: 1.45, range: 8, speed: 2.6, acc: 90, eva: 10, note: '원거리 저격. 빠른 이동' },
+  heroBow: { name: '장궁 장수', ranged: true, hp: 120, dmg: 11, cooldown: 1.45, range: 8, speed: 2.6, acc: 90, eva: 10, note: '원거리 저격. 빠른 이동' },
   heroThrow: { name: '투창 장수', ranged: true, ammo: 10, closeIn: 1.4, pierce: 0.4, meleePierce: 0, hp: 115, dmg: 16, cooldown: 2.0, range: 5, speed: 2.6, def: 1, acc: 88, eva: 10, melee: { dmg: 13, cooldown: 1.0 }, note: '투창을 던지다 다 떨어지면 칼로 싸운다' },
-  heroSling: { name: '돌팔매 장수', ranged: true, ammo: 24, closeIn: 1.4, hp: 100, dmg: 11, cooldown: 1.5, range: 6.5, speed: 2.4, def: 1, acc: 86, eva: 12, melee: { dmg: 10, cooldown: 1.1 }, note: '돌을 던져 적을 움찔하게 한다' },
+  heroSling: { name: '돌팔매 장수', ranged: true, ammo: 24, closeIn: 1.4, hp: 112, dmg: 12, cooldown: 1.5, range: 6.5, speed: 2.4, def: 1, acc: 86, eva: 12, melee: { dmg: 10, cooldown: 1.1 }, note: '돌을 던져 적을 움찔하게 한다' },
   heroLance: { name: '기마 창 장수', mounted: true, charge: true, hp: 185, dmg: 21, cooldown: 2.0, range: MELEE + 0.3, speed: 3.7, def: 6, eva: 5, note: '돌격 기병. 평지 도움닫기 후 돌격 3배, 직접 이동으로 재돌격' },
   heroAxes: { name: '쌍도끼 장수', flank: 1.25, shieldBreak: 1.5, hp: 140, dmg: 8, cooldown: 0.72, range: MELEE, speed: 2.6, def: 0, eva: 8, note: '빠른 연타. 방패에 1.5배, 옆·뒤를 치면 더 아프다. 갑옷이 없다' },
   heroRapier: { name: '결투검 장수', hp: 125, dmg: 12, cooldown: 0.95, range: MELEE + 0.2, speed: 2.6, def: 1, acc: 98, eva: 20, note: '높은 회피. 한 명씩 정확히 찌른다' },
   heroBuckler: { name: '경쇠뇌 장수', ranged: true, closeIn: 1.6, shield: 0.8, guard: 0.85, pierce: 0.3, meleePierce: 0, melee: { dmg: 11, cooldown: 0.9 }, hp: 135, dmg: 13, cooldown: 1.9, range: 7, speed: 2.5, def: 2, acc: 90, eva: 10, note: '가벼운 쇠뇌로 쏘다가, 적이 붙으면 숏소드와 버클러로 싸운다' },
-  heroStaff: { name: '막대 장수', hp: 160, dmg: 7, cooldown: 1.0, range: MELEE + 0.5, speed: 2.4, def: 1, eva: 15, note: '피해는 낮지만 맞힐 때마다 밀쳐내고 멈춰 세운다' },
+  heroStaff: { name: '막대 장수', hp: 175, dmg: 8, cooldown: 1.0, range: MELEE + 0.5, speed: 2.4, def: 1, eva: 15, note: '피해는 낮지만 맞힐 때마다 밀쳐내고 멈춰 세운다' },
   heroXbow: { name: '석궁 장수', ranged: true, pierce: 0.5, hp: 120, dmg: 17, cooldown: 2.7, range: 7, speed: 2.2, def: 1, acc: 90, eva: 5, note: '관통 사격. 방어력 절반 무시' },
   // 망자
   // 망자: 승급 트리 (FOE_TREES). 병사(T1)에서 방패·창·궁·돌격 네 갈래가 T4까지 오른다

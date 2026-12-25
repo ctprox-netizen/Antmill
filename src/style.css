@@ -9217,7 +9217,7 @@ body.show-info-on #village .hire-board .hire-cell:not(.empty):not(.sold) .hire-t
 #setup #squads .slot .doc-mark svg { width: 100%; height: 100%; display: block; }
 #setup #squads .slot .equipment-mark ~ .doc-mark { left: 26px; }
 #setup #squads .slot .doc-mark { top: 4px; bottom: auto; left: 4px; }
-#setup #squads .slot .equipment-mark ~ .doc-mark { left: 4px; }
+#setup #squads .slot .equipment-mark ~ .doc-mark { left: 4px; top: 22px; } /* gear and a doctrine both: the 'E' keeps the corner, the doctrine banners sit just under it */
 #setup #squads .slot .doc-mark i { width: 16px; height: 16px; }
 
 /* 0.223: the last plain screens, painted like the codex — setup, promotion cards, patch notes, run history, test battle, share */

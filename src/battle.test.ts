@@ -1570,7 +1570,7 @@ test('궁수 계열의 기본 화력과 고지대 추가 피해가 조정되어 
   assert.equal(UNITS.marksman.dmg, 19);
   assert.equal(UNITS.horseArcher.dmg, 11);
   assert.equal(UNITS.horseArcher.cooldown, 1.5);
-  assert.equal(UNITS.heroBow.dmg, 9);
+  assert.equal(UNITS.heroBow.dmg, 11);
   assert.equal(BATTLE.heightDmg, 0.15);
   assert.ok(UNITS.marksman.dmg / UNITS.marksman.cooldown > UNITS.longbow.dmg / UNITS.longbow.cooldown, '명궁은 여전히 상위 궁수의 화력을 가져야 한다');
 });
