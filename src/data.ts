@@ -1194,7 +1194,7 @@ export const TACTICS = {
 
 export const MODES: Record<BattleMode, { name: string; icon: string; note: string; crowd: number }> = {
   breach: { name: '진지 돌파', icon: '⚑', note: '적이 진을 치고 기다린다. 깃발을 빼앗거나 모두 쓰러뜨려라', crowd: 0.9 },
-  height: { name: '고지 사수', icon: '▲', note: '고지에서 시작. 비탈길로 올라오는 적을 모두 쓰러뜨려라', crowd: 1.1 },
+  height: { name: '고지 사수', icon: '▲', note: '고지에서 시작. 비탈길로 올라오는 적을 모두 쓰러뜨려라', crowd: 1 }, // the hill is its own help: no more foes than a plain fight
   ring: { name: '포위망', icon: '✦', note: '섬 한가운데서 시작. 사방에서 적이 온다', crowd: 1.1 },
   escort: { name: '호송', icon: '⛟', note: '보급 수레를 끝까지 지켜 보내라', crowd: 1.1 },
 };
