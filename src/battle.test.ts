@@ -1126,7 +1126,7 @@ test('the general lifts its axe, then sweeps those in front, not those behind', 
   assert.ok(g.gen!.windUntil > 0, 'winding up');
   assert.equal(front.hp, hp[0], 'nothing lands during the windup');
   g.facing = 0; g.gen!.windFacing = 0;
-  for (let i = 0; i < 25; i++) { putAt(b, front, g.x, g.z + 1.2); putAt(b, back, g.x, g.z - 1.4); step(b, 0.05); }
+  for (let i = 0; i < Math.ceil(GENERAL.windup / 0.05) + 5; i++) { putAt(b, front, g.x, g.z + 1.2); putAt(b, back, g.x, g.z - 1.4); step(b, 0.05); }
   assert.ok(front.hp < hp[0], 'the one in front is cut');
   assert.equal(back.hp, hp[1], 'the one behind is not');
 });

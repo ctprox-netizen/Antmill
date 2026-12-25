@@ -54,7 +54,7 @@ import { whyLine, newTally } from './battleWhy.ts';
 import { TIPS, tipsSeen, markTip, resetTips, tipsOff, setTipsOff, type TipId } from './firstTips.ts';
 import { openUnitHistory } from './unitHistory.ts';
 import { RosterDrag } from './rosterDrag.ts';
-import { resolveCursor, CURSOR_HOTSPOTS, cursorImageSource, nativeCursor, type GameCursor, type CursorUI, type CursorState } from './cursorState.ts';
+import { resolveCursor, CURSOR_HOTSPOTS, cursorImageSource, nativeCursor, type GameCursor, type CursorSize, type CursorUI, type CursorState } from './cursorState.ts';
 
 // No native hover tooltips (the white browser box): every title attribute becomes the aria-label, and SVG <title> children go the same way.
 function stripTips(root: ParentNode | Element) {
@@ -408,7 +408,7 @@ function confirmAbandonExpedition(): Promise<boolean> {
 }
 
 /** 데이터 초기화: every stored key of the game but the settings (sound, graphics, controls), after a confirmation; then a fresh start. */
-const KEEP_KEYS = new Set(['isles-always-confine', 'isles-bgmute', 'isles-hand', 'isles-hitglow', 'isles-gear-tag', 'isles-minimap', 'isles-mute', 'isles-pace', 'isles-pan', 'isles-perf',
+const KEEP_KEYS = new Set(['isles-always-confine', 'isles-cursor-size', 'isles-bgmute', 'isles-hand', 'isles-hitglow', 'isles-gear-tag', 'isles-minimap', 'isles-mute', 'isles-pace', 'isles-pan', 'isles-perf',
   'isles-quality', 'isles-show-info', 'isles-terrain-aid', 'isles-vol', 'isles-window', 'isles-windowed', 'isles.settingsTab', 'isles.exe', 'isles.tipsOff']);
 function resetKeys(keys: string[]) { return keys.filter((k) => /^isles[-.:]/.test(k) && !KEEP_KEYS.has(k)); }
 function confirmResetData() {
@@ -618,6 +618,12 @@ for (const b of $('minimap-pick').querySelectorAll<HTMLElement>('button')) b.onc
   try { localStorage.setItem('isles-minimap', b.dataset.side!); } catch { /* this visit only */ }
   minimapPick();
 };
+const cursorSizePick = () => { for (const b of $('cursor-size-pick').querySelectorAll<HTMLElement>('button')) b.setAttribute('aria-checked', String(Number(b.dataset.size) === cursorSize)); };
+for (const b of $('cursor-size-pick').querySelectorAll<HTMLElement>('button')) b.onclick = () => {
+  const size = Number(b.dataset.size) as CursorSize;
+  try { localStorage.setItem('isles-cursor-size', String(size)); } catch { /* this visit only */ }
+  applyCursorSize(size); cursorSizePick();
+};
 const glowPick = () => { for (const b of $('glow-pick').querySelectorAll<HTMLElement>('button')) b.setAttribute('aria-checked', String((b.dataset.glow === 'on') === HIT_GLOW.on)); };
 for (const b of $('glow-pick').querySelectorAll<HTMLElement>('button')) b.onclick = () => {
   HIT_GLOW.on = b.dataset.glow === 'on';
@@ -728,7 +734,7 @@ addEventListener('keydown', (e) => {
 let settingsPaused = false;
 function openSettings() {
   if (!$('settings').hidden) return;
-  handPick(); minimapPick(); glowPick(); winPick(); alwaysConfineInput.checked = alwaysConfine;
+  handPick(); minimapPick(); cursorSizePick(); glowPick(); winPick(); alwaysConfineInput.checked = alwaysConfine;
   renderDeveloperSetting();
   settingsPaused = paused;
   if (fighting) { setPaused(true); releasePointerLock(); held.clear(); }
@@ -5692,22 +5698,32 @@ void cursorImages;
   document.documentElement.style.setProperty('--cursor-gauntlet', nativeCursor(cursorBase, 'gauntlet'));
 }
 function positionVirtualCursor() {
-  const [hotX, hotY] = CURSOR_HOTSPOTS[gameCursor ?? 'hourglass'];
+  const [hotX, hotY] = CURSOR_HOTSPOTS[gameCursor ?? 'hourglass'].map((v) => v * cursorSize / 32);
   vcursor.style.transform = `translate(${vc.x - hotX}px, ${vc.y - hotY}px)`;
 }
 // 화면 가장자리에서는 브라우저가 커서 그림을 그리지 않아 시스템 기본 커서가 보인다. 가짜 커서는 반응이 늦어 쓰지 않는다.
 let softCursor = false;
 function edgeCursor() {}
+let cursorSize: CursorSize = 32;
+try { const v = Number(localStorage.getItem('isles-cursor-size')); if (v === 48 || v === 64) cursorSize = v; } catch { /* private mode */ }
+/** 마우스 커서 크기: kept, and the cursor in use drawn again at once. */
+function applyCursorSize(size: CursorSize) {
+  cursorSize = size;
+  document.documentElement.style.setProperty('--cursor-size', `${size}px`);
+  document.documentElement.style.setProperty('--cursor-gauntlet', nativeCursor(cursorBase, 'gauntlet', size));
+  const now = gameCursor; gameCursor = null; if (now) setGameCursor(now);
+}
 function setGameCursor(cursor: GameCursor) {
   if (gameCursor === cursor) return;
   gameCursor = cursor;
   const root = document.documentElement;
   root.dataset.gameCursor = cursor;
-  root.style.setProperty('--game-cursor', nativeCursor(cursorBase, cursor));
+  root.style.setProperty('--game-cursor', nativeCursor(cursorBase, cursor, cursorSize));
   cursorImage.src = cursorImageSource(cursor);
   if (softCursor) edgeCursor();
   if (locked()) positionVirtualCursor(); // different icon hotspots must not shift the effective click point
 }
+if (cursorSize !== 32) applyCursorSize(cursorSize); // a kept larger size from the first frame
 function cursorUI(target: Element | null, selected: boolean): CursorUI {
   if (!target) return 'none';
   if (target.closest(':disabled, [aria-disabled="true"], .place:not(.open):not(.here), .hire-cell.sold, .hire-cell.empty, .hire-cell.blocked, #cards .uc.down')) return 'blocked';
