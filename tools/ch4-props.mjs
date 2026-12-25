@@ -24,8 +24,7 @@ const SOURCES_ALL = [
   { file: 'g2.glb', tris: 8000, name: 'shipwreck' },
   { file: 'g5.glb', tris: 6000, name: 'watchtower' },
   { file: 'g4.glb', tris: 8000, name: 'burntFarm' },
-  { file: 'g8.glb', tris: 5000, name: 'landingBoat' },
-  { file: 'g8.glb', tris: 5000, name: 'landingBoatBare', trim: { y: 0.158, x: 0.42, z: 0.12, any: true } }, // the shipped oars off the gunwale (rowing oars are drawn in their place)
+  { file: 'g10.glb', tris: 6000, name: 'landingBoat' }, // 노 없는 상륙선 (노걸이는 코드로)
 ];
 const SOURCES = process.env.ONLY ? SOURCES_ALL.filter((x) => process.env.ONLY.split(',').includes(x.file)) : SOURCES_ALL;
 
