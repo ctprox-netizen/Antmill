@@ -3385,7 +3385,9 @@ function shrineBlow(u: Unit): Extract<BattleEvent, { type: 'shrine' }> {
   if (ranged && u.arrows !== undefined) u.arrows = Math.max(0, u.arrows - 1);
   return ranged ? { type: 'shrine', by: u.id, ranged } : { type: 'shrine', by: u.id };
 }
-const bowReach = (u: Unit, o: Unit) => rangeOf(u) * (u.dusty ? BOSS_OWN.sandLord.dustRange : 1) + Math.max(0, u.tile.h - o.tile.h) * BATTLE.heightRange * (has(u, 'farShot') ? 2 : 1) * (u.highShot ? 2 : 1) * (u.hk === 'rowena' ? 2 : 1);
+/** Levels a unit stands above another, for its shot's reach and weight: 공성's tall wall counts as one (it was built for cover, not reach). */
+const liftOver = (u: Unit, o: Unit) => { const d = Math.max(0, u.tile.h - o.tile.h); return u.tile.curtain ? Math.min(1, d) : d; };
+const bowReach = (u: Unit, o: Unit) => rangeOf(u) * (u.dusty ? BOSS_OWN.sandLord.dustRange : 1) + liftOver(u, o) * BATTLE.heightRange * (has(u, 'farShot') ? 2 : 1) * (u.highShot ? 2 : 1) * (u.hk === 'rowena' ? 2 : 1);
 const reach = (u: Unit, o: Unit) => (shooting(u, o) ? bowReach(u, o) : UNITS[u.kind].ranged ? MELEE : rangeOf(u));
 
 function inReach(u: Unit, o: Unit, b: Battle) {
@@ -3537,12 +3539,15 @@ function straightWay(b: Battle, u: Unit, p: { x: number; z: number }) {
 /** The way a unit will walk to a point, as the order line shows it: moveTo's own steering played forward on empty ground
  *  (straight at the goal when it can be walked straight, else at the farthest tile of the path in sight, looked at again
  *  every PATH.recheck), so the line drawn is the line walked, bar shoving and stepping round trees. */
+/** 공성: the stone stairs down the back of the wall are the Crown's own way up to its posts; the army and the coalition go no
+ *  further than the wall's walk till the gate is broken (the way into the yard is through it). */
+const barred = (b: Battle, u: Unit) => (b.clash && !b.clash.breached && u.side === 'ally' ? (t: Tile) => !!t.stair : undefined);
 export function plannedWay(b: Battle, u: Unit, to: { x: number; z: number }): { x: number; z: number }[] {
   const goal = tileAt(b, to.x, to.z);
   const me = { x: u.x, z: u.z, tile: u.tile } as Unit;
   const out = [{ x: u.x, z: u.z }];
   if (!goal) return [...out, { x: to.x, z: to.z }];
-  const path = goal === me.tile || linked(me.tile, goal) ? [] : walk(b.island, me.tile, (t) => t === goal) ?? [];
+  const path = goal === me.tile || linked(me.tile, goal) ? [] : walk(b.island, me.tile, (t) => t === goal, barred(b, u)) ?? [];
   const dt = 0.05, v = walkSpeed(u) * dt;
   let aim = to;
   for (let t = 0; t < 120 && d2(me, to) > 0.05; t += dt) {
@@ -3623,7 +3628,7 @@ function moveTo(b: Battle, u: Unit, to: { x: number; z: number }, dt: number) {
     const failed = u.route && u.route.goal === k && u.route.from === u.tile && u.route.none !== undefined && b.t < u.route.none; // no way there from here: not searched again every step
     if (failed) return;
     const stale = !u.route || u.route.goal !== k || !u.route.path.length || (u.route.from !== u.tile && !u.route.path.includes(u.tile));
-    if (stale) { const path = walk(b.island, u.tile, (t) => t === goal); u.route = { goal: k, from: u.tile, path: path ?? [], none: path ? undefined : b.t + 0.75 }; }
+    if (stale) { const path = walk(b.island, u.tile, (t) => t === goal, barred(b, u)); u.route = { goal: k, from: u.tile, path: path ?? [], none: path ? undefined : b.t + 0.75 }; }
     const route = u.route!;
     while (route.path.length && route.path[0] === u.tile) { route.path.shift(); route.from = u.tile; }
     const next = route.path[0];
@@ -3746,6 +3751,7 @@ export function place(b: Battle, u: Unit, x: number, z: number) {
   const ok = (px: number, pz: number) => {
     const t = tileAt(b, px, pz);
     if (!t || (t !== u.tile && !linked(u.tile, t))) return null;
+    if (t !== u.tile && barred(b, u)?.(t)) return null; // 공성: not down the Crown's stairs into the yard
     return clearOfCliffs(b, t, px, pz) ? t : null;
   };
   for (const [px, pz] of [[x, z], [x, u.z], [u.x, z]]) {
@@ -4010,7 +4016,7 @@ function strike(b: Battle, u: Unit, o: Unit) {
   b.events.push(shotEvent ?? { type: 'attack', id: u.id, target: o.id, ...(mountedImpact ? {charge: true} : {}) });
   if (shoot && u.ammo !== undefined) u.ammo = Math.max(0, u.ammo - 1);
   if (shoot && u.arrows !== undefined) u.arrows = Math.max(0, u.arrows - 1); // 화살통: one draw, one arrow (a double draw too)
-  let dmg = (u.power * blow.dmg * (u.hb?.dmg ?? 1) + (u.gearDmgFlat ?? 0)) * (1 + Math.max(0, u.tile.h - o.tile.h) * BATTLE.heightDmg * (shoot && u.highShot ? 2 : 1)) * might(b, u, shoot)
+  let dmg = (u.power * blow.dmg * (u.hb?.dmg ?? 1) + (u.gearDmgFlat ?? 0)) * (1 + liftOver(u, o) * BATTLE.heightDmg * (shoot && u.highShot ? 2 : 1)) * might(b, u, shoot)
     * (shoot ? 1 : Math.max(BATTLE.uphillMin, 1 - Math.max(0, o.tile.h - u.tile.h) * BATTLE.uphillMelee)); // 오르막 근접: striking up a slope is harder
   if (!shoot && has(u, 'longHaft') && u.lastHit !== o.id) dmg *= 2;
   u.lastHit = o.id;
@@ -4761,7 +4767,7 @@ function sweep(b: Battle, u: Unit) {
   b.events.push({ type: 'attack', id: u.id, target: u.id });
   for (const o of foesNear(b, u, G.sweepRadius + BATTLE.unitRadius)) {
     if (Math.cos(Math.atan2(o.x - u.x, o.z - u.z) - u.facing) < G.sweepArc && d2(u, o) > 0.4) continue;
-    let dmg = UNITS[u.kind].dmg * u.power * G.sweepDmg * (1 + Math.max(0, u.tile.h - o.tile.h) * BATTLE.heightDmg);
+    let dmg = UNITS[u.kind].dmg * u.power * G.sweepDmg * (1 + liftOver(u, o) * BATTLE.heightDmg);
     if (kitOf(o).shield) dmg *= 0.5; // a shield takes the edge off
     hurt(b, o, dmg, u, false);
   }

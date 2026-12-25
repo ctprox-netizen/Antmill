@@ -17,7 +17,8 @@ export interface Tile extends Hex {
   beach?: boolean; // 4장 상륙지: sand running down into the water, no shore wall
   house?: number; // 4장 시가전: which big house stands on this spot (a wall)
   barricade?: number; // 4장 시가전: which barricade (0, 1, 2) this spot is part of, while it stands (a wall)
-  rampart?: boolean; tower?: boolean; gate?: boolean; ladder?: boolean; // 4장 공성: the curtain wall's walk, its towers, its gate, a scaling ladder up to a tower
+  rampart?: boolean; tower?: boolean; gate?: boolean; ladder?: boolean; stair?: boolean; curtain?: boolean; // curtain: 공성's tall stone wall (its height counts as one level for shots)
+  // 4장 공성: the curtain wall's walk, its towers, its gate, a scaling ladder up to a tower
 }
 
 export interface Island {
@@ -682,7 +683,7 @@ export function linked(a: Tile, b: Tile): boolean {
   if (dist(a, b) !== 1 || a.wall || b.wall) return false;
   if (a.h === b.h || (a.continental && b.continental && Math.abs(a.h-b.h) <= 1)) return true;
   const climbs = (lo: Tile, hi: Tile) =>
-    lo.ramp >= 0 && hi.h === lo.h + 1 && key(add(lo, DIRS[lo.ramp])) === key(hi);
+    lo.ramp >= 0 && (lo.ladder ? hi.h > lo.h : hi.h === lo.h + 1) && key(add(lo, DIRS[lo.ramp])) === key(hi); // a scaling ladder goes up any height
   return climbs(a, b) || climbs(b, a);
 }
 

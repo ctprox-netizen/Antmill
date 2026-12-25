@@ -1821,12 +1821,13 @@ export const CLASH = {
   legionKinds: ['swordsman', 'spearman', 'swordsman', 'crossbow', 'spearman', 'guardsman'] as UnitKind[],
   foeKinds: ['crownShield', 'crownPike', 'crownMace', 'crownShield', 'crownHeavy', 'crownPike', 'crownMace', 'crownShield', 'crownCrossbow'] as UnitKind[], // few shooters: one in nine
   // 공성: a stone curtain wall across the ridge, its gate on the road, a tower at either hand; the Crown holds it
+  wallRise: 3, // how many levels the wall stands above the ridge's top (a man's height each): only the ladders go up it
   wallAt: 0.6, // how far up the ridge the wall stands (share of its length)
   towerOff: 7.5, // how far out from the gate each tower stands, across the ridge (world units)
   towerKinds: ['crownHeavy', 'crownShield', 'crownCrossbow', 'crownPike', 'crownCrossbow'] as UnitKind[], // each tower's garrison
-  wallKind: 'crownCrossbow' as UnitKind, // one on every stretch of the wall's walk facing out
+  wallKind: 'crownCrossbow' as UnitKind, wallEvery: 2, // one on every other stretch of the wall's walk facing out
   yardKinds: ['crownShield', 'crownHeavy', 'crownPike', 'crownShield', 'crownMace', 'crownHeavy', 'crownPike', 'crownShield'] as UnitKind[], // in the yard behind the gate
-  refill: 6, // on average, seconds between one of the Crown's coming out of the castle to fill an empty post, while a tower stands
+  refill: 14, // on average, seconds between one of the Crown's coming out of the castle (then the walk to the wall and up its stairs) to fill an empty post, till the gate is broken: slow
   wallCover: 0.5, // arrows at a man on the wall's walk do this share
   legionWallDrain: 0.22, // a coalition man up on the wall is worn down (outnumbered, shoved off): this share of his life a second
   legionClimb: 12, // a coalition blade with no foe near on the ground goes up a ladder after a man on the wall this near (rather than stand idle)

@@ -2949,6 +2949,11 @@ const MESH = { half: 17 * TILE, cell: (34 * TILE) / Math.round(170 * TILE) }; //
  * down in jumps as it walks; a grid point across a cliff from the unit's own tile counts at the unit's own height,
  * so at the lip of a drop it neither sinks down the face nor is lifted toward the plateau above. */
 export function standAt(island: Island, x: number, z: number, on: Tile) {
+  if (on.ladder && on.ramp >= 0) { // 공성: up a scaling ladder, from its foot to the top of the wall it leans on
+    const c = toWorld(on), d = toWorld(DIRS[on.ramp]), top = island.tiles.get(key({ q: on.q + DIRS[on.ramp].q, r: on.r + DIRS[on.ramp].r }));
+    const k = Math.min(1, Math.max(0, (((x - c.x) * d.x + (z - c.z) * d.z) / (2 * TILE * TILE) + 0.6) / 1.6)), foot = groundAt(island, x, z, on);
+    if (top) { const t = toWorld(top); return foot + (groundAt(island, t.x, t.z, top) - foot) * k * k * (3 - 2 * k); }
+  }
   if (island.continental) return groundAt(island,x,z,on);
   const gx = (x + MESH.half) / MESH.cell, gz = (z + MESH.half) / MESH.cell;
   const ix = Math.floor(gx), iz = Math.floor(gz), fx = gx - ix, fz = gz - iz;
@@ -2971,7 +2976,7 @@ function onCliff(island: Island, x: number, z: number) {
   if (!here) return false;
   for (const [dx, dz] of BLUR) {
     const o = island.tiles.get(key(fromWorld(wx + dx * 0.45, wz + dz * 0.45)));
-    if (o && o !== here && o.h !== here.h && !linked(here, o)) return true;
+    if (o && o !== here && o.h !== here.h && (!linked(here, o) || here.ladder || o.ladder)) return true;
   }
   return false;
 }
@@ -3206,6 +3211,28 @@ function fortProp(island: Island, o: { x: number; z: number; kind: 'stakes' | 'c
 /** 공성: the ground short of the wall dressed as a siege some days old: the coalition's tents and fires at its own end,
  *  arrows stuck all over the slope under the wall, scorched patches, broken ladders, wrecked carts and shields, banners on
  *  poles, smoke going up. Drawing only: nothing here stands in anyone's way. */
+/** A burnt patch seen from above: soot thickest at its heart, ragged and fading out at the edge, flecks of ash on it. Made once. */
+let soot: THREE.CanvasTexture | null = null;
+function sootTexture() {
+  if (soot) return soot;
+  const S = 128, c = document.createElement('canvas'); c.width = c.height = S;
+  const g = c.getContext('2d')!; let r = 7;
+  const rand = () => (r = (r * 9301 + 49297) % 233280) / 233280;
+  for (let i = 0; i < 26; i++) { // overlapping soft blobs make a ragged outline, never a circle
+    const a = rand() * Math.PI * 2, d = rand() * S * 0.22, x = S / 2 + Math.cos(a) * d, y = S / 2 + Math.sin(a) * d, rad = S * (0.12 + rand() * 0.16);
+    const grad = g.createRadialGradient(x, y, 0, x, y, rad);
+    grad.addColorStop(0, 'rgba(24,18,12,0.32)'); grad.addColorStop(0.6, 'rgba(34,26,16,0.16)'); grad.addColorStop(1, 'rgba(40,30,18,0)');
+    g.fillStyle = grad; g.beginPath(); g.arc(x, y, rad, 0, Math.PI * 2); g.fill();
+  }
+  for (let i = 0; i < 70; i++) { // ash and cinders
+    const a = rand() * Math.PI * 2, d = Math.sqrt(rand()) * S * 0.3;
+    g.fillStyle = rand() < 0.7 ? 'rgba(150,140,128,0.5)' : 'rgba(20,14,10,0.6)';
+    g.fillRect(S / 2 + Math.cos(a) * d, S / 2 + Math.sin(a) * d, 1 + rand() * 2, 1 + rand() * 2);
+  }
+  soot = new THREE.CanvasTexture(c); soot.colorSpace = THREE.SRGBColorSpace;
+  return soot;
+}
+
 function siegeField(island: Island, dir: { x: number; z: number }, seed: number) {
   const group = new THREE.Group(); group.userData.noMirror = true;
   let r = (seed * 9301 + 49297) % 233280; const rand = () => (r = (r * 9301 + 49297) % 233280) / 233280;
@@ -3221,7 +3248,7 @@ function siegeField(island: Island, dir: { x: number; z: number }, seed: number)
   const y = (x: number, z: number) => groundAt(island, x, z);
   const mat = (c: string, o?: Partial<THREE.MeshLambertMaterialParameters>) => new THREE.MeshLambertMaterial({ color: c, ...o });
   const canvas = mat('#cdbb94'), canvas2 = mat('#b49a6c'), wood = mat('#5b3e24'), dark = mat('#2d2419'), iron = mat('#6c6a66'), cloth = mat('#2f5d8c'), red = mat('#8a2f24');
-  const scorch = new THREE.MeshBasicMaterial({ color: '#1d1710', transparent: true, opacity: 0.45, depthWrite: false });
+  const scorch = new THREE.MeshBasicMaterial({ map: sootTexture(), transparent: true, opacity: 0.55, depthWrite: false });
   const smoke = new THREE.MeshBasicMaterial({ color: '#8d8a84', transparent: true, opacity: 0.22, depthWrite: false });
   const add = (m: THREE.Object3D, x: number, z: number, lift = 0, yaw = rand() * Math.PI * 2) => { m.position.set(x, y(x, z) + lift, z); m.rotation.y = yaw; group.add(m); return m; };
   const jit = (p: { x: number; z: number }, d = TILE * 0.6) => ({ x: p.x + (rand() - 0.5) * d * 2, z: p.z + (rand() - 0.5) * d * 2 });
@@ -3237,10 +3264,10 @@ function siegeField(island: Island, dir: { x: number; z: number }, seed: number)
   }
   if (arrows.length) { const im = new THREE.InstancedMesh(shaft, mat('#4a3a26'), arrows.length); arrows.forEach((m4, i) => im.setMatrixAt(i, m4)); group.add(im); }
   // scorched ground and the things the fight has left
-  const disc = new THREE.CircleGeometry(1, 14); disc.rotateX(-Math.PI / 2);
+  const disc = new THREE.PlaneGeometry(2.4, 2.4); disc.rotateX(-Math.PI / 2);
   for (const { p } of open) {
     const d = wallAt - along(p), k = rand();
-    if (d < 14 && k < 0.16) { const m = add(new THREE.Mesh(disc, scorch), jit(p).x, jit(p).z, 0.03); m.scale.setScalar(0.8 + rand() * 1.4); }
+    if (d < 14 && k < 0.16) { const m = add(new THREE.Mesh(disc, scorch), jit(p).x, jit(p).z, 0.03); const s = 0.7 + rand() * 1.2; m.scale.set(s * (0.8 + rand() * 0.6), 1, s); }
     else if (d < 12 && k < 0.22) { // a broken ladder down on the ground
       const g = new THREE.Group();
       for (const side of [-0.28, 0.28]) { const rail = new THREE.Mesh(new THREE.BoxGeometry(0.07, 0.07, 2.2 + rand()), wood); rail.position.x = side; g.add(rail); }
@@ -3249,15 +3276,38 @@ function siegeField(island: Island, dir: { x: number; z: number }, seed: number)
     } else if (d < 12 && k < 0.24) { // a round shield lying where it fell, near the wall: weathered wood with an iron boss, half in the mud (not a bright disc on the grass)
       const g = new THREE.Group(), face = new THREE.Mesh(new THREE.CylinderGeometry(0.3, 0.3, 0.05, 10), rand() < 0.5 ? wood : dark), boss = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.1, 0.06, 8), iron);
       boss.position.y = 0.04; g.add(face, boss); g.rotation.set((rand() - 0.5) * 0.5, rand() * Math.PI, (rand() - 0.5) * 0.5); const q = jit(p); add(g, q.x, q.z, 0.02);
-    } else if (d > 10 && k < 0.29) { // a wrecked cart: a box on its side, a wheel off
-      const g = new THREE.Group(); const box = new THREE.Mesh(new THREE.BoxGeometry(1.1, 0.5, 0.7), wood); box.position.y = 0.25; box.rotation.z = 0.5; g.add(box);
-      const wheel = new THREE.Mesh(new THREE.CylinderGeometry(0.34, 0.34, 0.08, 10), dark); wheel.position.set(0.9, 0.04, 0.3); g.add(wheel);
+    } else if (d > 10 && k < 0.265) { // a wrecked cart: its bed tipped on the broken axle, plank sides, one wheel still on, one flat on the ground
+      const g = new THREE.Group(), tip = new THREE.Group(); tip.rotation.z = 0.32; tip.position.y = 0.22; g.add(tip);
+      const bed = new THREE.Mesh(new THREE.BoxGeometry(1.3, 0.08, 0.78), wood); tip.add(bed);
+      for (const s of [-0.37, 0.37]) { const side = new THREE.Mesh(new THREE.BoxGeometry(1.3, 0.22, 0.05), dark); side.position.set(0, 0.14, s); tip.add(side); }
+      const shaft = new THREE.Mesh(new THREE.BoxGeometry(1.0, 0.06, 0.06), wood); shaft.position.set(-1.05, -0.12, 0.2); shaft.rotation.set(0, 0.25, -0.3); g.add(shaft);
+      const wheel = new THREE.CylinderGeometry(0.34, 0.34, 0.07, 10); wheel.rotateX(Math.PI / 2);
+      const on = new THREE.Mesh(wheel, dark); on.position.set(0.35, 0.34, 0.45); g.add(on);
+      const off = new THREE.Mesh(wheel, dark); off.rotation.x = Math.PI / 2; off.position.set(-0.2, 0.04, -0.9); g.add(off);
       const q = jit(p); add(g, q.x, q.z);
     } else if (d > 6 && k < 0.31) { // a stack of fascines and stakes for the next push
       const g = new THREE.Group();
       for (let i = 0; i < 4; i++) { const b = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.14, 1.4, 6), wood); b.rotation.z = Math.PI / 2; b.position.set(0, 0.14 + (i % 2) * 0.24, -0.3 + i * 0.2 - (i % 2) * 0.1); g.add(b); }
       const q = jit(p); add(g, q.x, q.z);
     }
+  }
+  // the coalition's siege towers that never reached the wall: burnt out short of it, leaning, still smoking (one either side of the road)
+  const char = mat('#241c15');
+  for (const side of [-1, 1]) {
+    const spot = open.find(({ t, p }) => !t.road && !t.tree && !t.ladder && wallAt - along(p) > 5.5 && wallAt - along(p) < 9 && across(p) * side > 5 && across(p) * side < 12);
+    if (!spot) continue;
+    const g = new THREE.Group(), H = 4.2, w = 0.8;
+    for (const [x, z] of [[-w, -w], [w, -w], [-w, w], [w, w]]) { const post = new THREE.Mesh(new THREE.BoxGeometry(0.16, H * (0.75 + rand() * 0.25), 0.16), char); post.position.set(x, post.geometry.parameters.height / 2, z); g.add(post); }
+    for (let lv = 1; lv <= 3; lv++) for (const [x, z, ry] of [[0, -w, 0], [0, w, 0], [-w, 0, Math.PI / 2], [w, 0, Math.PI / 2]]) {
+      if (rand() < 0.25) continue; // burnt through
+      const beam = new THREE.Mesh(new THREE.BoxGeometry(1.75, 0.12, 0.12), lv === 3 ? char : dark); beam.position.set(x, lv * H / 3.4, z); beam.rotation.y = ry; g.add(beam);
+    }
+    for (let i = 0; i < 5; i++) { const plank = new THREE.Mesh(new THREE.BoxGeometry(0.3, 1.6 + rand(), 0.06), rand() < 0.5 ? wood : char); plank.position.set(-0.6 + i * 0.3, 1.0, w + 0.06); plank.rotation.z = (rand() - 0.5) * 0.2; g.add(plank); } // the hide-and-plank face toward the wall, half gone
+    for (const [x, z] of [[-0.9, -0.9], [0.9, -0.9], [-0.9, 0.9], [0.9, 0.9]]) { const wheel = new THREE.Mesh(new THREE.CylinderGeometry(0.32, 0.32, 0.1, 10), char); wheel.rotation.z = Math.PI / 2; wheel.position.set(x * 1.1, 0.3, z); g.add(wheel); }
+    for (let i = 0; i < 4; i++) { const puff = new THREE.Mesh(new THREE.SphereGeometry(0.5 + i * 0.3, 7, 5), smoke); puff.position.set(i * 0.3, H + 0.3 + i * 1.2, i * 0.2); g.add(puff); }
+    g.rotation.order = 'YXZ'; g.rotation.x = -0.22; // leaning back from the wall
+    const m = add(g, spot.p.x, spot.p.z, 0, Math.atan2(U.x, U.z));
+    m.rotation.z = (rand() - 0.5) * 0.2;
   }
   // the coalition's camp at its own end: tents in rough rows, a fire before each few, banners, smoke
   const camp = open.filter(({ p }) => along(p) < back + 9 && Math.abs(across(p)) > 2.4);
@@ -3387,8 +3437,11 @@ function siegeWorks(island: Island, dir: { x: number; z: number }, town = false)
     const ground = groundAt(island, c.x, c.z), side = { x: -dir.z, z: dir.x }, yaw = Math.atan2(dir.x, dir.z);
     const pier = (k: number) => { const top = groundAt(island, c.x + side.x * k * 2.4, c.z + side.z * k * 2.4); box(1.1, top - ground + 2.1, 2.2, c.x + side.x * k * 1.75, ground + (top - ground + 2.1) / 2 - 0.3, c.z + side.z * k * 1.75, yaw, tower); };
     pier(-1); pier(1);
-    box(4.6, 0.7, 2.3, c.x, ground + 2.55, c.z, yaw, tower);
-    for (let i = 0; i < 5; i++) box(0.4, 0.5, 0.3, c.x + side.x * (i - 2) * 1.0, ground + 3.15, c.z + side.z * (i - 2) * 1.0 - dir.z * 0, yaw, stone);
+    // over the doorway, masonry up to the wall's top (공성's wall stands three men high), battlements on it
+    const wallTop = Math.max(groundAt(island, c.x + side.x * 2.4, c.z + side.z * 2.4), groundAt(island, c.x - side.x * 2.4, c.z - side.z * 2.4));
+    const lo = ground + 2.2, hi = Math.max(ground + 2.9, wallTop + (wallTop - ground > 3 ? 1.1 : 0.35)); // a tall wall's gatehouse stands over it
+    box(4.6, hi - lo, 2.3, c.x, (lo + hi) / 2, c.z, yaw, tower);
+    for (let i = 0; i < 5; i++) box(0.4, 0.5, 0.3, c.x + side.x * (i - 2) * 1.0, hi + 0.25, c.z + side.z * (i - 2) * 1.0 - dir.z * 0, yaw, stone);
     for (const k of [-1, 1]) {
       const d = box(1.18, 2.2, 0.22, c.x + side.x * k * 0.6, ground + 1.1, c.z + side.z * k * 0.6, yaw + Math.PI / 2, wood); doors.push(d);
       for (const y of [0.5, 1.7]) doors.push(box(1.2, 0.1, 0.26, c.x + side.x * k * 0.6, ground + y, c.z + side.z * k * 0.6, yaw + Math.PI / 2, iron));
@@ -3397,14 +3450,23 @@ function siegeWorks(island: Island, dir: { x: number; z: number }, town = false)
     gate = { x: c.x, z: c.z, y: ground };
   }
   // the ladders: from the ground a little out from each tower's foot up to the top of its wall
-  for (const t of island.tiles.values()) if (t.ladder && t.ramp >= 0) {
+  for (const t of island.tiles.values()) if (t.stair && t.ramp >= 0) { // 공성: stone steps up the back of the wall, the Crown's way up
+    const c = toWorld(t), d = nb[t.ramp], l = Math.hypot(d.x, d.z), ux = d.x / l, uz = d.z / l, yaw = Math.atan2(ux, uz);
+    const y0 = groundAt(island, c.x, c.z), y1 = groundAt(island, c.x + d.x * 0.62, c.z + d.z * 0.62), n = Math.max(4, Math.round((y1 - y0) / 0.35));
+    for (let k = 0; k < n; k++) { // each step a block from the ground up, set further toward the wall the higher it is
+      const top = y0 + (y1 - y0) * (k + 1) / n, f = -0.75 + (k + 0.5) * 1.25 / n;
+      box(1.2, top - y0 + 0.05, 1.25 / n + 0.02, c.x + ux * f * TILE, (y0 + top) / 2, c.z + uz * f * TILE, yaw, k % 2 ? stone : tower);
+    }
+  }
+  for (const t of island.tiles.values()) if (t.ladder && !t.stair && t.ramp >= 0) {
     const c = toWorld(t), d = nb[t.ramp], foot = { x: c.x - d.x * 0.1, z: c.z - d.z * 0.1 }, head = { x: c.x + d.x * 0.42, z: c.z + d.z * 0.42 };
     const y0 = groundAt(island, foot.x, foot.z), y1 = groundAt(island, c.x + d.x * 0.62, c.z + d.z * 0.62) + 0.5;
     const len = Math.hypot(head.x - foot.x, y1 - y0, head.z - foot.z), g = new THREE.Group();
     g.position.set((foot.x + head.x) / 2, (y0 + y1) / 2, (foot.z + head.z) / 2);
     g.rotation.order = 'YXZ'; g.rotation.y = Math.atan2(d.x, d.z); g.rotation.x = -Math.atan2(y1 - y0, Math.hypot(head.x - foot.x, head.z - foot.z)) + Math.PI / 2;
     for (const s of [-0.3, 0.3]) { const r = new THREE.Mesh(new THREE.BoxGeometry(0.08, len, 0.08), wood); r.position.x = s; r.castShadow = true; g.add(r); }
-    for (let k = 0; k < 6; k++) { const r = new THREE.Mesh(new THREE.BoxGeometry(0.6, 0.06, 0.06), wood); r.position.y = -len / 2 + (k + 0.5) * len / 6; g.add(r); }
+    const rungs = Math.max(6, Math.round(len / 0.4));
+    for (let k = 0; k < rungs; k++) { const r = new THREE.Mesh(new THREE.BoxGeometry(0.6, 0.06, 0.06), wood); r.position.y = -len / 2 + (k + 0.5) * len / rungs; g.add(r); }
     group.add(g);
   }
   bakeStatic(group, [...doors, rubble]);
