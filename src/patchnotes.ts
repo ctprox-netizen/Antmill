@@ -2,6 +2,12 @@
 export interface PatchNote { v: string; d: string; items: string[] } // d: the day it shipped (KST, YYYY-MM-DD): the notes are tabbed by day
 
 export const PATCH_NOTES: PatchNote[] = [
+  { v: '0.229.7', d: '2026-12-25', items: [
+    '이벤트 칸 금 보상이 지도를 나아갈수록 커지도록 변경 (한 칸마다 +6%, 장 끝 무렵 약 1.6배).',
+    '이벤트 선택지에 적힌 금 숫자를 실제 받는 금액으로 표시.',
+    '지도의 이벤트 칸에 부상자 회복 표시 추가.',
+    '일반 웨이브 출현 알림 제거 (출현 게이지로 대신 표시).',
+  ] },
   { v: '0.229.6', d: '2026-12-25', items: [
     '전설의 용사가 1티어 대신 2티어(지난 원정의 병종 갈래)로 시작하도록 변경.',
     '전설의 용사 원정 완주 보너스 추가: 완주 1회마다 체력·공격 +5% (최대 +15%).',

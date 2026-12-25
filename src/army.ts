@@ -407,6 +407,10 @@ export const eventChoiceBlock = (army: Army, place: Place, choice: 0 | 1 | 2): s
 };
 export const canChoose = (army: Army, place: Place, choice: 0 | 1 | 2): boolean => eventChoiceBlock(army, place, choice) === null;
 
+/** A meeting's gold as it pays: the chapter's share (rewardMul), more the further along the road (MEETING.goldPerRow), 순례자의 조가비 on top. */
+export const meetGold = (army: Army, n: number) => Math.round(n * rewardMul(army.route.chapter) * (1 + MEETING.goldPerRow * Math.max(0, army.route.row)) * (owns(army, 'shell') ? 1.3 : 1));
+/** A meeting's written '금 +n' as it pays (meetGold). */
+export const meetGoldText = (army: Army, t: string) => t.replace(/금 \+(\d+)/g, (_, n) => `금 +${meetGold(army, Number(n))}`);
 /** A meeting's written 'XP +n' as it pays (MEETING.xp): the texts keep their old numbers, the screen shows the real ones. */
 export const meetXpText = (t: string) => t.replace(/경험치 \+(\d+)/g, (_, n) => `경험치 +${Math.round(Number(n) * MEETING.xp)}`);
 /** A meeting done: up to MEETING.heal of the hurt rest and are well again (heroes first, then the most seasoned); how many. */
@@ -435,7 +439,7 @@ function meetOnce(army: Army, place: Place, choice: 0 | 1 | 2): string {
     return `${UNITS[kind].name} ${n}명 영입 · 금 -${gold}`;
   }
   if (choice === 2) throw new Error('cannot choose that');
-  const g = (n: number) => { const v = Math.round(n * rewardMul(army.route.chapter) * (owns(army, 'shell') ? 1.3 : 1)); army.gold += v; return `금 +${v}`; }; // 순례자의 조가비: a little more from every meeting
+  const g = (n: number) => { const v = meetGold(army, n); army.gold += v; return `금 +${v}`; }; // 순례자의 조가비: a little more from every meeting
   const x = (n: number) => Math.round(n * MEETING.xp * (owns(army, 'shell') ? 1.3 : 1));
   switch (place.event!) {
     case 'whiteSmith':

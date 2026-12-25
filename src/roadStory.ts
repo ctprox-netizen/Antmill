@@ -1,7 +1,7 @@
 // 이야기 이벤트 (슬레이 더 스파이어식): a road meeting in scenes. A choice may be locked to what the army holds (a hero's
 // weapon, men of a people, a kind of soldier, gold, the hurt), may be a gamble with its odds shown, may mark a soldier with a
 // 기질 for good or ill, may lead into a fight with a prize, and may set something going that pays out a few steps later.
-import { mercCompany, addRecruit, campHeal, campHealPct, eventHirePrice, gainRep, hasRoom, heal, injure, restAtMeeting, meritUps, owns, priceFor, take, wares, type Army, type Soldier } from './army.ts';
+import { mercCompany, addRecruit, campHeal, campHealPct, eventHirePrice, gainRep, hasRoom, heal, injure, meetGold, restAtMeeting, meritUps, owns, priceFor, take, wares, type Army, type Soldier } from './army.ts';
 import { MEETING, MERCS, CAMP, NOBLE_COMPANY, ORIGINS, PROMOTIONS, RELICS, RELIC_DROP, TRAITS, UNITS, WOUNDS, houseOf, promoteXp, rewardMul, type EventId, type RelicId, type TraitId, type UnitKind } from './data.ts';
 import { realmOf, routePeoples, type Place } from './route.ts';
 import type { Field } from './data.ts';
@@ -52,7 +52,7 @@ export function gainText(g: Gain): string {
 
 // ---------- helpers ----------
 const shell = (a: Army) => (owns(a, 'shell') ? 1.3 : 1); // 순례자의 조가비: a little more from every meeting
-export const goldOf = (a: Army, n: number) => Math.round(n * rewardMul(a.route.chapter) * shell(a));
+export const goldOf = (a: Army, n: number) => meetGold(a, n); // grows with the road (MEETING.goldPerRow)
 const gainGold = (a: Army, n: number) => { const v = goldOf(a, n); a.gold += v; put({ k: 'gold', n: v }); };
 const pay = (a: Army, n: number) => { a.gold -= n; put({ k: 'gold', n: -n }); };
 const xpAll = (a: Army, n: number) => { const v = Math.round(n * MEETING.xp * shell(a)); for (const s of a.soldiers) s.xp += v; put({ k: 'xp', n: v }); };
