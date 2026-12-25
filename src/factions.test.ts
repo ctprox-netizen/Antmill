@@ -182,6 +182,7 @@ test('높은 안장 and 거목 방벽 change the damage they should', async () =
   const camel = b.units.find((u) => u.kind === 'nomadCamel')!, wall = b.units.find((u) => u.kind === 'marshTowerShield')!, mate = b.units.find((u) => u.kind === 'conscript')!;
   const foe = b.units.find((u) => u.side === 'enemy' && !UNITS[u.kind].mounted && UNITS[u.kind].shield === undefined)!;
   assert.ok(camel && wall && mate && foe);
+  foe.maxHp = camel.maxHp = 1000; // room for the whole blow either way: the 1단계's lighter foes would otherwise cap it
   const loss = (o: typeof foe, f: () => void) => { o.hp = o.maxHp; const h = o.hp; f(); const d = h - o.hp; o.hp = o.maxHp; return d; };
   const saddle = (on: boolean, f: () => number) => { UNITS.nomadCamel.highSaddle = on; try { return f(); } finally { UNITS.nomadCamel.highSaddle = true; } };
   const dealt = (on: boolean) => saddle(on, () => loss(foe, () => hurt(b, foe, 40, camel, false)));

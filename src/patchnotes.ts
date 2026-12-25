@@ -2,6 +2,9 @@
 export interface PatchNote { v: string; d: string; items: string[] } // d: the day it shipped (KST, YYYY-MM-DD): the notes are tabbed by day
 
 export const PATCH_NOTES: PatchNote[] = [
+  { v: '0.229.10', d: '2026-12-25', items: [
+    '1승천 난이도 완화: 적 체력·공격 -8%, 보스 -5% (높은 승천도 같은 폭으로 완화).',
+  ] },
   { v: '0.229.9', d: '2026-12-25', items: [
     '고지 사수 전투의 적 수를 일반 전투와 같게 변경 (1.1배 → 1배).',
   ] },
