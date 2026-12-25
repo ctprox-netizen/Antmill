@@ -98,14 +98,14 @@ export class View {
   private flora: Flora | null = null;
   /** 북방: each landing's longship, out of sight until its first band sails in (t: seconds into sailing in, or -1). */
   /** 4장 상륙: one boat per 부대, beached below the landing; playLanding() sails them in from the open sea first. */
-  private fleet: { g: THREE.Group; crew: number[]; x: number; z: number; bow: number; from: number; sail: number; leave: number; oars?: Oar[]; seats?: THREE.Vector3[] }[] = [];
+  private fleet: { g: THREE.Group; crew: number[]; x: number; z: number; bow: number; from: number; sail: number; leave: number; oars?: Oar[]; seats?: THREE.Vector3[]; exit?: { mid: THREE.Vector3; inside: THREE.Vector3; out: THREE.Vector3; rail: number } }[] = [];
   private wake: Wake | null = null; // 4장 상륙: the foam the boats cut and leave behind them
   private fleetT = -1; private fleetSail = 7; // seconds since the landing began (-1: not sailing); how long a boat takes in
   private waterTex: THREE.CanvasTexture | null = null; // 4장: the sea's ripples, drifting
   private glintTex: THREE.CanvasTexture | null = null; // …and the finer glints over them, the other way
   private seaTime = { value: 0 };
   private march: { t: number; hold: number; cam: number; end: number; units: Map<number, { at: number; walk: number; x: number; z: number }>; zoom: number; from: { x: number; z: number }; home: { x: number; z: number }; done: () => void } | null = null; // 능선 대회전 진입
-  private intro: { t: number; sail: number; units: Map<number, { at: number; walk: number; x: number; z: number; boat: number; seat: number }>; end: number; zoom: number; done: () => void } | null = null;
+  private intro: { t: number; sail: number; units: Map<number, { at: number; walk: number; x: number; z: number; boat: number; seat: number; start: number; deck: number }>; end: number; zoom: number; done: () => void } | null = null;
   private dist = 40; private distTarget = 40;
   private ships: { g: THREE.Group; x: number; z: number; dx: number; dz: number; hx: number; hz: number; gx: number; gz: number; S: number; t: number; sail: number }[] = [];
   private seals: { fill: THREE.Mesh; rim: THREE.Mesh; done: boolean }[] = []; // 무덤 봉인: a gold disc fills each grave as it is shut
@@ -810,7 +810,7 @@ export class View {
         this.world.add(g);
         // every boat under way from the first moment, each at its own pace: they come in strung out, not in step
         const own = Math.abs(Math.sin(b.island.seed * 12.9898 + i * 78.233) * 43758.5453) % 1;
-        this.fleet.push({ g, crew, oars: built?.oars, seats: built?.seats, x, z, bow: z - (built ? BOAT_LEN * 0.46 : 1.2 * S), from: 43 + own * 7, sail: 9.4 + ((i * 0.618 + own) % 1) * 2.4, leave: Infinity }); // farther out and longer under way (0.201.2): the camera waits for them over open water first
+        this.fleet.push({ g, crew, oars: built?.oars, seats: built?.seats, exit: built?.exit, x, z, bow: z - (built ? BOAT_LEN * 0.5 + 0.5 : 1.2 * S), from: 43 + own * 7, sail: 9.4 + ((i * 0.618 + own) % 1) * 2.4, leave: Infinity }); // farther out and longer under way (0.201.2): the camera waits for them over open water first
       });
       this.wake = makeWake(); this.world.add(this.wake.mesh);
       // the sea off the beach: rippled water drifting slowly, see-through enough to show the sand of the shallows
@@ -1009,18 +1009,24 @@ diffuseColor *= texture2D(map, wuv);
   playLanding(): Promise<void> {
     const b = this.b;
     if (!b || !this.fleet.length) return Promise.resolve();
-    const units = new Map<number, { at: number; walk: number; x: number; z: number; boat: number; seat: number }>();
+    const units = new Map<number, { at: number; walk: number; x: number; z: number; boat: number; seat: number; start: number; deck: number }>();
     const STEP = 0.42, PACE = 1.9;
     let end = 0;
     this.fleet.forEach((boat, i) => {
       const crew = b.units.filter((u) => !u.fallen && boat.crew.includes(u.id))
         .sort((x, y) => Math.hypot(x.x - boat.x, x.z - boat.bow) - Math.hypot(y.x - boat.x, y.z - boat.bow)); // the nearest stand first: nobody walks through the line
+      let last = 0;
       crew.forEach((u, j) => {
-        const x = boat.x + ((j % 3) - 1) * 0.25, z = boat.bow, at = boat.sail + 0.5 + j * STEP, walk = Math.hypot(u.x - x, u.z - z) / PACE;
-        units.set(u.id, { at, walk, x, z, boat: i, seat: j });
-        end = Math.max(end, at + walk);
+        const side = j % 2 ? 1 : -1, ex = boat.exit; // over the side by the bow, port and starboard by turns
+        const x = ex ? boat.x + side * ex.out.x : boat.x + ((j % 3) - 1) * 0.25, z = ex ? boat.z + ex.out.z : boat.bow, walk = Math.hypot(u.x - x, u.z - z) / PACE;
+        // a big boat: up the deck to the bow from his place (the nearest the bow first, so nobody walks through another),
+        // over the rail, and down; in the old longship, straight off the bow
+        const seat = boat.seats?.[j], deck = seat && ex ? deckPath(seat, ex, side).length / DECK_PACE : 0;
+        const start = boat.sail + 0.3 + j * STEP * (boat.exit ? 1.6 : 1), at = start + deck + (boat.exit ? HOP : 0.2);
+        units.set(u.id, { at, walk, x, z, boat: i, seat: j, start, deck });
+        end = Math.max(end, at + walk); last = Math.max(last, at);
       });
-      boat.leave = boat.sail + 0.5 + Math.max(0, crew.length - 1) * STEP + 1.6; // the last man off and clear: it turns for home
+      boat.leave = last + 1.6; // the last man off and clear: it turns for home
     });
     this.fleetT = 0;
     const zoom = this.camera.zoom;
@@ -1198,12 +1204,29 @@ diffuseColor *= texture2D(map, wuv);
     const boat = this.fleet[plan.boat], seat = boat?.seats?.[plan.seat];
     v.root.visible = k >= 0 || !!seat; v.ring.visible = k >= 1;
     if (k < 0) {
-      if (seat && boat) { // standing in the boat as it comes in, facing the beach, riding its roll
+      if (seat && boat) {
         boat.g.updateMatrixWorld();
-        const w = boat.g.localToWorld(seat.clone());
-        v.root.position.copy(w); v.sx = w.x; v.sz = w.z; v.y = w.y;
-        v.root.rotation.y = boat.g.rotation.y + Math.PI;
-        v.fig.update(real, false);
+        const s = it.t - plan.start, ex = boat.exit, inside = ex ? ex.inside.clone().setX(plan.seat % 2 ? ex.inside.x : -ex.inside.x) : null;
+        if (s <= 0 || !ex || !inside) { // standing in the boat as it comes in, facing the beach, riding its roll
+          const w = boat.g.localToWorld(seat.clone());
+          v.root.position.copy(w); v.sx = w.x; v.sz = w.z; v.y = w.y;
+          v.root.rotation.y = boat.g.rotation.y + Math.PI;
+          v.fig.update(real, false);
+        } else if (s < plan.deck) { // walking up the deck to the bow, on the boards
+          const path = deckPath(seat, ex, plan.seat % 2 ? 1 : -1), here = path.at(s / plan.deck), w = boat.g.localToWorld(here.p);
+          v.root.position.copy(w); v.sx = w.x; v.sz = w.z; v.y = w.y;
+          v.root.rotation.y = here.yaw + boat.g.rotation.y;
+          v.fig.update(real, true);
+        } else { // one hop over the rail, just clearing it, and down onto the sand past the tip
+          const h = Math.min(1, (s - plan.deck) / HOP), from = boat.g.localToWorld(inside.clone());
+          const to = new THREE.Vector3(plan.x, Math.max(groundAt(b.island, plan.x, plan.z), SEA_Y - 0.25), plan.z);
+          const top = boat.g.localToWorld(new THREE.Vector3(0, ex.rail + 0.12, 0)).y; // the rail's height, a little over
+          const lift = Math.max(0, top - (from.y + to.y) / 2) * 4; // a parabola whose peak clears it, no higher
+          const x = from.x + (to.x - from.x) * h, z = from.z + (to.z - from.z) * h, y = from.y + (to.y - from.y) * h + lift * h * (1 - h);
+          v.root.position.set(x, y, z); v.sx = x; v.sz = z; v.y = y;
+          v.root.rotation.y = Math.atan2(to.x - from.x, to.z - from.z);
+          v.fig.update(real, false);
+        }
       }
       return true;
     }
@@ -3022,25 +3045,39 @@ function shipYaw(sh: { dx: number; dz: number; hx: number; hz: number }, k: numb
 }
 
 /** 북방: a longship run in at a landing, its striped sail still up, riding clear of the shore. */
-const BOAT_LEN = 6.2;
+const BOAT_LEN = 6.2, DECK_PACE = 1.7, HOP = 0.55;
 type Oar = { pivot: THREE.Object3D; side: number; phase: number; rower: THREE.Object3D; fig: Figure };
 /** 상륙선 (public/models/ch4.glb's landingBoatBare, the oars it was made with cut off): about the old longship's size, bow
  *  (the banner) toward -z, sitting in the water to its waterline; three oars a side at the rowlocks that row while it is
  *  under way, and a place on its floor for each of its men. */
 /** The hull's own shape, read off the model: along its length (z, in steps of 0.2), how far out its side reaches, how high
  *  its gunwale rail stands, and the level of the floor inside, so the rowlocks sit on the rail and nothing pokes through it. */
+/** A man's way up the deck from where he stands to just inside the bow on his side: down the middle first (past the rowers'
+ *  rows) when he starts behind them, then across. `at(k)` gives the point and the way he faces, k from 0 to 1. */
+function deckPath(seat: THREE.Vector3, ex: { mid: THREE.Vector3; inside: THREE.Vector3 }, side: number) {
+  const end = ex.inside.clone().setX(side * ex.inside.x), pts = seat.z > ex.mid.z ? [seat, ex.mid, end] : [seat, end];
+  const legs = pts.slice(1).map((p, i) => p.distanceTo(pts[i])), length = legs.reduce((a, d) => a + d, 0) || 1e-6;
+  return { length, at(k: number) {
+    let d = Math.min(1, Math.max(0, k)) * length;
+    for (let i = 0; i < legs.length; i++) {
+      if (d <= legs[i] || i === legs.length - 1) { const a = pts[i], b = pts[i + 1]; return { p: a.clone().lerp(b, legs[i] ? Math.min(1, d / legs[i]) : 1), yaw: Math.atan2(b.x - a.x, b.z - a.z) }; }
+      d -= legs[i];
+    }
+    return { p: end.clone(), yaw: 0 };
+  } };
+}
 function hullProfile(hull: THREE.Object3D, into: THREE.Object3D) {
   into.updateMatrixWorld(true);
   const inv = into.matrixWorld.clone().invert(), v = new THREE.Vector3();
-  const rows = new Map<number, { half: number; rail: number; deck: number }>();
+  const rows = new Map<number, { half: number; rail: number; deck: number; keel: number }>();
   hull.traverse((m) => {
     if (!(m instanceof THREE.Mesh)) return;
     const p = m.geometry.getAttribute('position');
     for (let i = 0; i < p.count; i++) {
       v.fromBufferAttribute(p, i).applyMatrix4(m.matrixWorld).applyMatrix4(inv);
-      const k = Math.round(v.z / 0.2), r = rows.get(k) ?? { half: 0, rail: -9, deck: 9 };
+      const k = Math.round(v.z / 0.2), r = rows.get(k) ?? { half: 0, rail: -9, deck: 9, keel: 9 };
       r.half = Math.max(r.half, Math.abs(v.x));
-      if (Math.abs(v.x) < 0.35 && v.y > -0.1) r.deck = Math.min(r.deck, v.y);
+      if (Math.abs(v.x) < 0.35) r.keel = Math.min(r.keel, v.y);
       rows.set(k, r);
     }
   });
@@ -3052,9 +3089,11 @@ function hullProfile(hull: THREE.Object3D, into: THREE.Object3D) {
       v.fromBufferAttribute(p, i).applyMatrix4(m.matrixWorld).applyMatrix4(inv);
       const r = rows.get(Math.round(v.z / 0.2));
       if (r && Math.abs(v.x) > r.half - 0.2) r.rail = Math.max(r.rail, v.y);
+      // the floor: the lowest surface down the middle that stands clear above the hull's bottom (the boards, not the keel)
+      if (r && Math.abs(v.x) < 0.35 && v.y > r.keel + 0.15) r.deck = Math.min(r.deck, v.y);
     }
   });
-  return (z: number) => rows.get(Math.round(z / 0.2)) ?? { half: 1, rail: 0.8, deck: 0.3 };
+  return (z: number) => rows.get(Math.round(z / 0.2)) ?? { half: 1, rail: 0.8, deck: 0.3, keel: 0 };
 }
 function landingBoat(model: GLTF, crew: number, oarsman: UnitKind) {
   const g = new THREE.Group(), L = BOAT_LEN;
@@ -3092,7 +3131,14 @@ function landingBoat(model: GLTF, crew: number, oarsman: UnitKind) {
     const z = gaps[Math.floor(j / abreast) % gaps.length], x = abreast === 2 ? ((j % 2) - 0.5) * 0.56 : 0;
     seats.push(new THREE.Vector3(x, at(z).deck, z));
   }
-  return { g, oars, seats };
+  // the way off (for the starboard side; the port side mirrors it): up the deck to just inside the bow, over the side rail
+  // there (clear of the flagpole on the stem) and down beside the bow, a pace out from the hull
+  const inZ = -0.34 * L, outZ = -0.4 * L;
+  // down the middle of the boat until past the foremost rowers, then over to the side
+  const midZ = -0.25 * L;
+  const exit = { mid: new THREE.Vector3(0, at(midZ).deck, midZ), inside: new THREE.Vector3(0.3, at(inZ).deck, inZ), out: new THREE.Vector3(Math.max(at(inZ).half, at(outZ).half) + 0.45, 0, outZ),
+    rail: Math.max(at(inZ).rail, at(outZ).rail) };
+  return { g, oars, seats, exit };
 }
 /** The oars' stroke: swept fore and aft, dipped in for the pull and lifted for the return; `amount` 0 ships them: swung
  *  aft to lie along the gunwale, just clear of the water and the sand. */
