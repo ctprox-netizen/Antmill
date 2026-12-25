@@ -98,14 +98,14 @@ export class View {
   private flora: Flora | null = null;
   /** 북방: each landing's longship, out of sight until its first band sails in (t: seconds into sailing in, or -1). */
   /** 4장 상륙: one boat per 부대, beached below the landing; playLanding() sails them in from the open sea first. */
-  private fleet: { g: THREE.Group; crew: number[]; x: number; z: number; bow: number; from: number; sail: number; leave: number }[] = [];
+  private fleet: { g: THREE.Group; crew: number[]; x: number; z: number; bow: number; from: number; sail: number; leave: number; oars?: Oar[]; seats?: THREE.Vector3[] }[] = [];
   private wake: Wake | null = null; // 4장 상륙: the foam the boats cut and leave behind them
   private fleetT = -1; private fleetSail = 7; // seconds since the landing began (-1: not sailing); how long a boat takes in
   private waterTex: THREE.CanvasTexture | null = null; // 4장: the sea's ripples, drifting
   private glintTex: THREE.CanvasTexture | null = null; // …and the finer glints over them, the other way
   private seaTime = { value: 0 };
   private march: { t: number; hold: number; cam: number; end: number; units: Map<number, { at: number; walk: number; x: number; z: number }>; zoom: number; from: { x: number; z: number }; home: { x: number; z: number }; done: () => void } | null = null; // 능선 대회전 진입
-  private intro: { t: number; sail: number; units: Map<number, { at: number; walk: number; x: number; z: number; boat: number }>; end: number; zoom: number; done: () => void } | null = null;
+  private intro: { t: number; sail: number; units: Map<number, { at: number; walk: number; x: number; z: number; boat: number; seat: number }>; end: number; zoom: number; done: () => void } | null = null;
   private dist = 40; private distTarget = 40;
   private ships: { g: THREE.Group; x: number; z: number; dx: number; dz: number; hx: number; hz: number; gx: number; gz: number; S: number; t: number; sail: number }[] = [];
   private seals: { fill: THREE.Mesh; rim: THREE.Mesh; done: boolean }[] = []; // 무덤 봉인: a gold disc fills each grave as it is shut
@@ -800,14 +800,17 @@ export class View {
       const boats = Math.min(5, Math.max(1, Math.ceil(allies.length / 4))), per = Math.max(4, Math.ceil(allies.length / boats));
       const crews = Array.from({ length: boats }, (_, i) => allies.slice(i * per, (i + 1) * per).map((u) => u.id)).filter((c, i) => c.length || i === 0);
       const shoreAt = (x: number) => { let z = home.z; while (z < home.z + 12 && groundAt(b.island, x, z) > SEA_Y) z += 0.25; return z; }; // the water's edge out from the landing
-      const gap = 2.7;
+      const gap = lateModels.ch4 ? 3.5 : 2.7;
       crews.forEach((crew, i) => {
-        const g = longship(b.island, b.island.camp, 'north'), S = 1.25, x = home.x + (i - (crews.length - 1) / 2) * gap, z = shoreAt(x) + 1.15 * S - 0.25;
-        g.scale.setScalar(S); g.position.set(x, SEA_Y, z); g.rotation.y = 0; // bow on to the beach
+        const built = lateModels.ch4 ? landingBoat(lateModels.ch4, crew.length) : null;
+        const S = 1.25, x = home.x + (i - (crews.length - 1) / 2) * gap, z = shoreAt(x) + (built ? BOAT_LEN * 0.42 : 1.15 * S) - 0.25;
+        const g = built?.g ?? longship(b.island, b.island.camp, 'north');
+        if (!built) g.scale.setScalar(S);
+        g.position.set(x, SEA_Y, z); g.rotation.y = 0; // bow on to the beach
         this.world.add(g);
         // every boat under way from the first moment, each at its own pace: they come in strung out, not in step
         const own = Math.abs(Math.sin(b.island.seed * 12.9898 + i * 78.233) * 43758.5453) % 1;
-        this.fleet.push({ g, crew, x, z, bow: z - 1.2 * S, from: 43 + own * 7, sail: 9.4 + ((i * 0.618 + own) % 1) * 2.4, leave: Infinity }); // farther out and longer under way (0.201.2): the camera waits for them over open water first
+        this.fleet.push({ g, crew, oars: built?.oars, seats: built?.seats, x, z, bow: z - (built ? BOAT_LEN * 0.46 : 1.2 * S), from: 43 + own * 7, sail: 9.4 + ((i * 0.618 + own) % 1) * 2.4, leave: Infinity }); // farther out and longer under way (0.201.2): the camera waits for them over open water first
       });
       this.wake = makeWake(); this.world.add(this.wake.mesh);
       // the sea off the beach: rippled water drifting slowly, see-through enough to show the sand of the shallows
@@ -1006,7 +1009,7 @@ diffuseColor *= texture2D(map, wuv);
   playLanding(): Promise<void> {
     const b = this.b;
     if (!b || !this.fleet.length) return Promise.resolve();
-    const units = new Map<number, { at: number; walk: number; x: number; z: number; boat: number }>();
+    const units = new Map<number, { at: number; walk: number; x: number; z: number; boat: number; seat: number }>();
     const STEP = 0.42, PACE = 1.9;
     let end = 0;
     this.fleet.forEach((boat, i) => {
@@ -1014,7 +1017,7 @@ diffuseColor *= texture2D(map, wuv);
         .sort((x, y) => Math.hypot(x.x - boat.x, x.z - boat.bow) - Math.hypot(y.x - boat.x, y.z - boat.bow)); // the nearest stand first: nobody walks through the line
       crew.forEach((u, j) => {
         const x = boat.x + ((j % 3) - 1) * 0.25, z = boat.bow, at = boat.sail + 0.5 + j * STEP, walk = Math.hypot(u.x - x, u.z - z) / PACE;
-        units.set(u.id, { at, walk, x, z, boat: i });
+        units.set(u.id, { at, walk, x, z, boat: i, seat: j });
         end = Math.max(end, at + walk);
       });
       boat.leave = boat.sail + 0.5 + Math.max(0, crew.length - 1) * STEP + 1.6; // the last man off and clear: it turns for home
@@ -1136,13 +1139,17 @@ diffuseColor *= texture2D(map, wuv);
         g.position.set(boat.x, SEA_Y + (k < 1 ? bob : 0), boat.z + seaOut(boat, k));
         const sea = k < 1 ? 1 - Math.max(0, (k - 0.85) / 0.15) : 0; // rocking, easing off as it runs up the sand
         g.rotation.set(pitch * sea, yaw * sea, roll * sea); // rolling on the swell till it grounds
+        rowOars(boat.oars, c, sea);
         sailing = true;
         continue;
       }
-      const d = t - boat.leave, turn = Math.min(1, d / 2.2), ease = turn * turn * (3 - 2 * turn), away = Math.max(0, d - 1.4) ** 2 * 0.8;
-      // pushed off and swung round, bow to the sea, then rowing out faster and faster
-      g.position.set(boat.x + Math.sin(ease * Math.PI) * 0.8, SEA_Y + bob * ease, boat.z + 0.9 * ease + away);
+      // pushed off stern first, clear of the boats beside it (the big boats need the room), swung round, bow to the sea, then
+      // rowing out faster and faster
+      const big = !!boat.oars, back = big ? Math.min(1, (t - boat.leave) / 2.4) : 0, d = t - boat.leave - (big ? 2.2 : 0);
+      const turn = Math.min(1, Math.max(0, d) / 2.2), ease = turn * turn * (3 - 2 * turn), away = Math.max(0, d - 1.4) ** 2 * 0.8;
+      g.position.set(boat.x + Math.sin(ease * Math.PI) * 0.8, SEA_Y + bob * Math.max(ease, back), boat.z + back * back * (3 - 2 * back) * BOAT_LEN * 1.15 + 0.9 * ease + away);
       g.rotation.set(pitch * ease, Math.PI * ease + yaw * ease, roll * ease);
+      rowOars(boat.oars, c, ease);
       g.visible = away < 46;
       if (g.visible) sailing = true;
     }
@@ -1187,8 +1194,18 @@ diffuseColor *= texture2D(map, wuv);
     const it = this.intro!, u = v.unit, plan = it.units.get(u.id), b = this.b!;
     if (!plan) return false;
     const k = (it.t - plan.at) / Math.max(0.1, plan.walk);
-    v.root.visible = k >= 0; v.ring.visible = k >= 1;
-    if (k < 0) return true;
+    const boat = this.fleet[plan.boat], seat = boat?.seats?.[plan.seat];
+    v.root.visible = k >= 0 || !!seat; v.ring.visible = k >= 1;
+    if (k < 0) {
+      if (seat && boat) { // standing in the boat as it comes in, facing the beach, riding its roll
+        boat.g.updateMatrixWorld();
+        const w = boat.g.localToWorld(seat.clone());
+        v.root.position.copy(w); v.sx = w.x; v.sz = w.z; v.y = w.y;
+        v.root.rotation.y = boat.g.rotation.y + Math.PI;
+        v.fig.update(real, false);
+      }
+      return true;
+    }
     const f = Math.min(1, k), x = plan.x + (u.x - plan.x) * f, z = plan.z + (u.z - plan.z) * f;
     v.sx = x; v.sz = z; v.last.set(x, 0, z);
     v.y = Math.max(groundAt(b.island, x, z), SEA_Y - 0.25 + 0.25 * f); // down into the shallows off the bow, then up the sand
@@ -3004,6 +3021,48 @@ function shipYaw(sh: { dx: number; dz: number; hx: number; hz: number }, k: numb
 }
 
 /** 북방: a longship run in at a landing, its striped sail still up, riding clear of the shore. */
+const BOAT_LEN = 6.2;
+type Oar = { pivot: THREE.Object3D; side: number; phase: number; rower: THREE.Object3D };
+/** 상륙선 (public/models/ch4.glb's landingBoatBare, the oars it was made with cut off): about the old longship's size, bow
+ *  (the banner) toward -z, sitting in the water to its waterline; three oars a side at the rowlocks that row while it is
+ *  under way, and a place on its floor for each of its men. */
+function landingBoat(model: GLTF, crew: number) {
+  const g = new THREE.Group(), L = BOAT_LEN;
+  const hull = piece(model, 'landingBoatBare', { len: L });
+  hull.rotation.y = -Math.PI / 2; hull.position.y = -0.16; // length along z, bow forward; the keel under the water
+  g.add(hull);
+  const W = L * 0.19, rim = L * 0.165 - 0.16, floor = L * 0.08 - 0.16;
+  const wood = new THREE.MeshLambertMaterial({ color: '#6b4a2c' }), blade = new THREE.MeshLambertMaterial({ color: '#7a5634' });
+  const shaft = new THREE.CylinderGeometry(0.025, 0.025, 1.5, 5); shaft.rotateZ(Math.PI / 2); shaft.translate(0.75, 0, 0);
+  const paddle = new THREE.BoxGeometry(0.34, 0.02, 0.13); paddle.translate(1.4, 0, 0);
+  const oars: Oar[] = [];
+  for (const side of [-1, 1]) for (const [i, z] of [-0.2, 0.0, 0.2].map((f) => f * L).entries()) {
+    const pivot = new THREE.Group(); pivot.position.set(side * (W - 0.05), rim, z);
+    const arm = new THREE.Group(); arm.rotation.y = side > 0 ? 0 : Math.PI; pivot.add(arm); // pointing out over its own side
+    const o = new THREE.Mesh(shaft, wood), p = new THREE.Mesh(paddle, blade); o.castShadow = p.castShadow = true; arm.add(o, p);
+    // its rower: one of the coast's levies, sat on the thwart by the oar facing the stern (legs down out of sight), leaning to the stroke
+    const fig = new Figure('conscript', 1); fig.update(0, false);
+    const rower = new THREE.Group(); rower.position.set(side * (W - 0.42), floor - 0.3, z + 0.12); rower.add(fig.root);
+    fig.root.scale.setScalar(FIG);
+    g.add(pivot, rower); oars.push({ pivot: arm, side, phase: i * 0.12, rower });
+  }
+  const seats: THREE.Vector3[] = [];
+  // the army stands down the middle between the rowers, two abreast, bow to stern
+  const n = Math.max(4, crew), rows = Math.ceil(n / 2);
+  for (let j = 0; j < n; j++) seats.push(new THREE.Vector3(((j % 2) - 0.5) * W * 0.55, floor, (-0.3 + (rows > 1 ? Math.floor(j / 2) / (rows - 1) : 0.5) * 0.58) * L + (j % 2) * 0.18));
+  return { g, oars, seats };
+}
+/** The oars' stroke: swept fore and aft, dipped in for the pull and lifted for the return; `amount` 0 ships them: swung
+ *  aft to lie along the gunwale, just clear of the water and the sand. */
+function rowOars(oars: Oar[] | undefined, clock: number, amount: number) {
+  if (!oars) return;
+  for (const o of oars) {
+    const a = clock * 2.6 + o.phase, rest = 1 - amount;
+    const sweep = Math.sin(a) * 0.45 * amount - 1.4 * rest, dip = (Math.cos(a) * 0.12 + 0.22) * amount - 0.04 * rest;
+    o.pivot.rotation.set(0, (o.side > 0 ? 0 : Math.PI) + sweep * o.side, -dip);
+    o.rower.rotation.x = -Math.sin(a) * 0.32 * amount; // forward to catch, back on the pull; sat up once the oars are in
+  }
+}
 function longship(island: Island, t: Tile, realm: Realm = 'north') {
   const { x, z, hx, hz, S } = shipSpot(island, t);
   const g = new THREE.Group();

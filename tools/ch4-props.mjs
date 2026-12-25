@@ -25,6 +25,7 @@ const SOURCES_ALL = [
   { file: 'g5.glb', tris: 6000, name: 'watchtower' },
   { file: 'g4.glb', tris: 8000, name: 'burntFarm' },
   { file: 'g8.glb', tris: 5000, name: 'landingBoat' },
+  { file: 'g8.glb', tris: 5000, name: 'landingBoatBare', trim: { y: 0.158, x: 0.42, z: 0.12, any: true } }, // the shipped oars off the gunwale (rowing oars are drawn in their place)
 ];
 const SOURCES = process.env.ONLY ? SOURCES_ALL.filter((x) => process.env.ONLY.split(',').includes(x.file)) : SOURCES_ALL;
 
@@ -105,7 +106,10 @@ for (const src of SOURCES) {
   const P = prim.getAttribute('POSITION').getArray(), UV = prim.getAttribute('TEXCOORD_0').getArray(), I = prim.getIndices().getArray();
   const names = src.names ?? [src.name];
   JOIN = src.join ?? 0.25;
-  const parts = src.names ? split(P, I, names.length) : { groups: [{ tris: [...Array(I.length / 3).keys()] }], loose: 0 };
+  let all = [...Array(I.length / 3).keys()];
+  if (src.trim) { const { y, x, z, any } = src.trim; const up = (k, t) => { const v = I[t * 3 + k]; return P[v * 3 + 1] > y && Math.abs(P[v * 3]) < x && Math.abs(P[v * 3 + 2]) > z; };
+    all = all.filter((t) => !(any ? [0, 1, 2].some((k) => up(k, t)) : [0, 1, 2].every((k) => up(k, t)))); }
+  const parts = src.names ? split(P, I, names.length) : { groups: [{ tris: all }], loose: 0 };
   if (list) {
     console.log(src.file, 'pieces', parts.groups.length, 'loose joined', parts.loose, 'dropped', parts.dropped); if (!src.names) continue;
     parts.groups.forEach((g, i) => console.log(' ', names[i], 'tris', g.tris.length, 'x', ((g.lo[0] + g.hi[0]) / 2).toFixed(3), 'z', ((g.lo[2] + g.hi[2]) / 2).toFixed(3), 'size', (g.hi[0] - g.lo[0]).toFixed(3), (g.hi[1] - g.lo[1]).toFixed(3), (g.hi[2] - g.lo[2]).toFixed(3)));
