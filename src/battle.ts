@@ -3,7 +3,7 @@
 import { hasSkill } from './skills.ts';
 import { DOCTRINES, SHATTER, DOC_RULE, doctrineTier, doctrineCount, mergeFx, type DoctrineFx, type DoctrineId } from './doctrine.ts';
 import { newTally, hitKind, type Tally } from './battleWhy.ts';
-import { MERCS, musterFor, isHouse, BIG_WALL, TAUNT_REACH, SHIELD_WALL_REACH, PAVISE, RAGE, PIKE_RANK, HIGH_SADDLE, WOLF_BANNER, HOUNDS, LASSO, ASC, asc, type WoundId, CROSSBOW_SHOTS, CLASH, MACE_KINDS, inlandRealm, FOE_TREES, TACTICS, foeGrowth, growthStep, pressAt, JARL, BOSS_KITS, BOSS_OWN, bossKit, FOE_KIT, FLANK, PATH, fieldMix, RAID, REALMS, MASS, BATTLE, COUNTERS, CAMPAIGN, CAPTAIN, ELITES, FIELDS, FOES, FORM, GENERAL, GOAL, HUTS, MODE, MODES,  PRISONER, CONTRACT, type BattleMode, type Formation, type GoalKind, MASTERY, MELEE, PERKS, ROUTE, UNITS, WAVES, DIRECT_FIRE, foeTier, foeTiers, foeTierOf, stageMight, treeTier, foeLine, foeAt, foePower, wavesFor, type EliteKind, type Field, type Perk, type Realm, type RelicId, type UnitKind, type UnitStats, RELIC_DROP, PROMOTIONS, type TraitMods } from './data.ts';
+import { STANCE, MERCS, musterFor, isHouse, BIG_WALL, TAUNT_REACH, SHIELD_WALL_REACH, PAVISE, RAGE, PIKE_RANK, HIGH_SADDLE, WOLF_BANNER, HOUNDS, LASSO, ASC, asc, type WoundId, CROSSBOW_SHOTS, CLASH, MACE_KINDS, inlandRealm, FOE_TREES, TACTICS, foeGrowth, growthStep, pressAt, JARL, BOSS_KITS, BOSS_OWN, bossKit, FOE_KIT, FLANK, PATH, fieldMix, RAID, REALMS, MASS, BATTLE, COUNTERS, CAMPAIGN, CAPTAIN, ELITES, FIELDS, FOES, FORM, GENERAL, GOAL, HUTS, MODE, MODES,  PRISONER, CONTRACT, type BattleMode, type Formation, type GoalKind, MASTERY, MELEE, PERKS, ROUTE, UNITS, WAVES, DIRECT_FIRE, foeTier, foeTiers, foeTierOf, stageMight, treeTier, foeLine, foeAt, foePower, wavesFor, type EliteKind, type Field, type Perk, type Realm, type RelicId, type UnitKind, type UnitStats, RELIC_DROP, PROMOTIONS, type TraitMods } from './data.ts';
 import { soldierMods } from './traits.ts';
 import { COMMAND, DOCTRINE_LABEL, assignCommandRoles, chooseDoctrine, threatProfile, type CommandRole, type Doctrine, type Threat } from './enemyDoctrine.ts';
 import { DIRS, TILE, dist, fromWorld, key, neighbours, rng, toWorld } from './hex.ts';
@@ -64,6 +64,12 @@ export interface Unit {
   cleave?: boolean; // 적 전술 휩쓸기: its melee blow also catches the living packed beside its target
   raider?: boolean; // 적 전술 기습: it runs past the front for the army's shooters
   hold?: boolean; // allies: 위치 사수 — strike only what comes into reach, never step off the post to chase
+  stance?: 'charge' | 'follow'; // allies' standing orders (유지 명령): 돌격 seeks the nearest foe to the last; 따라와 keeps its place by a hero
+  followLead?: number; followOff?: { x: number; z: number }; // 따라와: the hero followed, and where beside him
+  noWay?: Record<number, number>; autoGoalAt?: { x: number; z: number }; // 위임: foes found out of reach (till when), and the battle's goal it was last sent to
+  autoGroup?: number; // 위임: the men delegated together, one body for 진형 위임 (not the 부대 number)
+  auto?: boolean; autoMode?: 'line' | 'charge'; autoLine?: boolean; autoOff?: { x: number; z: number }; // autoLine: 진형 위임, the squad goes forward drawn up and holds its ranks (riders are never held to it)
+  // 부대 AI: fights on its own as the foe's own kind would (kiting, wheeling, riding shots); an order still comes first, and it takes up the fight again after
   foe: Unit | null;
   think: number; // seconds until it next looks around
   cd: number;
@@ -312,6 +318,9 @@ export interface Battle {
   prisonerBench?: { id: number; kind: UnitKind; tier: number; hurt?: boolean }[]; // 포로 부대: those formed for this fight, not yet called
   prisonersCalled?: boolean;
   prisonerThink?: number;
+  autoGoal?: () => { x: number; z: number } | null; // 위임: where a special battle's work lies (4장: the square, the gate), read fresh from its own state so a changed map still serves
+  lineFoe?: Record<number, number>; autoGroups?: number;
+  lineThink?: number; lineDest?: Record<number, { x: number; z: number }>; // 진형 위임: when the squads next look about, where each was last sent
   sellswordThink?: number; // when the sellsword next looks where the army has gone // when the squad next looks for where to go
   felled?: { kind: UnitKind; tier: number }[]; // 포로 징집: the host's foes put down so far (a summoned foe, a general, a captain and a marked shaman never)
   sealLeft?: number; // 무덤 봉인: how many of the scouted host are still to come; those after are summoned
@@ -1200,7 +1209,7 @@ export const SELLSWORD_SQUAD = 11;
 /** Those that steer themselves: the 포로 부대 and the sellsword take no orders from the player. */
 /** Who fights by the AI's own manoeuvres (wheeling riders, skirmishers stepping back, hit and run): the foe, the prisoners,
  *  and in a skirmish (모의 전투 자동, the title screen) our own side too. */
-export const aiSteered = (b: Pick<Battle, 'hunt'>, u: Unit) => u.side === 'enemy' || !!u.prisoner || !!u.merc || (!!b.hunt && u.side === 'ally');
+export const aiSteered = (b: Pick<Battle, 'hunt'>, u: Unit) => u.side === 'enemy' || !!u.prisoner || !!u.merc || !!u.auto || (!!b.hunt && u.side === 'ally');
 export const selfSteered = (u: Unit) => !!u.prisoner || !!u.sellsword || !!u.legion || !!u.merc;
 /** The sellsword keeps close by the army and goes for any foe that comes near it, or near itself; with none, it walks back to the army. */
 function sellswordStep(b: Battle) {
@@ -1501,6 +1510,7 @@ export function order(b: Battle, ids: number[], c: { x: number; z: number }, ins
   if (!to) return;
   const members = b.units.filter((u) => ids.includes(u.id) && alive(u) && u.side === 'ally');
   if (!members.length) return;
+  for (const u of members) u.stance = undefined; // a move ends a 유지 명령
   const threat = toWorld(nearestThreat(b, to));
   let fx = threat.x - c.x, fz = threat.z - c.z;
   const fl = Math.hypot(fx, fz) || 1;
@@ -1648,6 +1658,7 @@ export function attack(b: Battle, ids: number[], foe: Unit) {
   for (const u of b.units) {
     if (!ids.includes(u.id) || !alive(u) || u.side !== 'ally') continue;
     u.target = foe; u.foe = foe; u.march = false; u.amove = false; u.homing = false; u.halt = 0; u.hold = false; u.patrol = undefined;
+    if (u.stance === 'follow') u.stance = undefined; // 돌격 goes on to the next foe once this one falls; 따라와 gives way to the order
   }
 }
 
@@ -1665,7 +1676,7 @@ export function stop(b: Battle, ids: number[]) {
   for (const u of b.units) {
     if (!ids.includes(u.id) || !alive(u) || u.side !== 'ally') continue;
     u.post = offObstacles(b, { x: u.x, z: u.z });
-    u.hold = false;
+    u.hold = false; u.stance = undefined;
     u.march = false; u.amove = false; u.target = null; u.foe = null; u.homing = false; u.halt = 0; u.patrol = undefined;
     u.kiteX = u.kiteZ = undefined; u.kiteUntil = 0; u.kiteTarget = undefined;
     u.wheelPhase = undefined; u.wheelTarget = undefined; u.wheelUntil = 0;
@@ -1681,7 +1692,131 @@ export function holdGround(b: Battle, ids: number[], on: boolean) {
   for (const u of b.units) {
     if (!ids.includes(u.id) || !alive(u) || u.side !== 'ally') continue;
     u.hold = on;
+    if (on) u.stance = undefined; // 위치 사수 in place of any 유지 명령
     if (on) { resetMountedRun(u); u.post = { x: u.x, z: u.z }; u.patrol = undefined; u.march = false; u.amove = false; u.target = null; u.foe = null; u.homing = false; } // held right where it stands
+  }
+}
+
+/** 유지 명령: 돌격 (seek the nearest foe, on and on), 따라와 (keep beside a hero: the squad's own, else the nearest), or none.
+ *  Any other order (move, attack, hold) ends it. False when 따라와 finds no hero to follow. */
+export function setStance(b: Battle, ids: number[], stance: 'charge' | 'follow' | null): boolean {
+  const us = b.units.filter((u) => ids.includes(u.id) && alive(u) && u.side === 'ally');
+  const heroes = b.units.filter((h) => h.hero && alive(h) && h.side === 'ally');
+  if (stance === 'follow' && !heroes.some((h) => !ids.includes(h.id)) && !(heroes.length && us.some((u) => !u.hero))) return false;
+  for (const u of us) {
+    u.stance = undefined; u.followLead = undefined; u.followOff = undefined;
+    if (!stance) continue;
+    if (stance === 'follow') {
+      const pick = (hs: Unit[]) => hs.filter((h) => h !== u).sort((p, q) => d2(u, p) - d2(u, q))[0];
+      const lead = pick(heroes.filter((h) => h.squad === u.squad && !ids.includes(h.id))) ?? pick(heroes.filter((h) => !ids.includes(h.id))) ?? pick(heroes.filter((h) => h.squad === u.squad)) ?? pick(heroes);
+      if (!lead || u.hero && lead === u) continue;
+      const dx = u.x - lead.x, dz = u.z - lead.z, l = Math.hypot(dx, dz), k = l > STANCE.followSpread ? STANCE.followSpread / l : 1;
+      u.followLead = lead.id; u.followOff = { x: dx * k, z: dz * k };
+    }
+    u.stance = stance;
+    resetMountedRun(u); u.hold = false; u.patrol = undefined; u.march = false; u.amove = false; u.target = null; u.homing = false;
+  }
+  return true;
+}
+
+/** 부대 AI on or off for these allies. On, it drops whatever it was told and fights for itself; off, it stands where it is. */
+export function setAuto(b: Battle, ids: number[], on: boolean, line = false) {
+  const a = autoAnchor(b);
+  const group = on ? (b.autoGroups = (b.autoGroups ?? 0) + 1) : undefined; // those picked now are one body from here on
+  b.lineThink = 0;
+  for (const u of b.units) {
+    if (!ids.includes(u.id) || !alive(u) || u.side !== 'ally') continue;
+    u.auto = on || undefined;
+    u.autoGroup = group;
+    u.autoMode = on ? (line ? 'line' : 'charge') : undefined; // what the player chose (a rider in a 진형 squad still charges)
+    u.autoLine = on && line && !UNITS[u.kind].mounted ? true : undefined; // a rider held in the ranks is wasted: he charges as ever
+    u.pace = undefined;
+    u.stance = undefined; u.followLead = undefined; u.hold = false; u.patrol = undefined; u.march = false; u.amove = false; u.target = null; u.homing = false;
+    resetMountedRun(u);
+    if (on) {
+      const dx = a ? u.x - a.x : 0, dz = a ? u.z - a.z : 0, l = Math.hypot(dx, dz), k = l > STANCE.anchorSpread ? STANCE.anchorSpread / l : 1;
+      u.autoOff = { x: dx * k, z: dz * k };
+    } else { u.foe = null; u.post = offObstacles(b, { x: u.x, z: u.z }); u.wheelPhase = undefined; u.backUntil = 0; u.backFrom = undefined; }
+  }
+}
+/** 부대 AI: what it must not stray from: the chapel or the cart, the banner, the height; none in an open fight. */
+function autoAnchor(b: Battle): { x: number; z: number } | null {
+  if (b.shrine && b.shrine.hp > 0) return b.shrine;
+  if (b.flag && (b.mode === 'breach' || bannerOpen(b))) return b.flag; // (4장's banners lie past walls and barricades: a goal to work toward till their captain is down, then a place to stand on)
+  if (b.mode === 'height') return toWorld(b.island.camp);
+  return null;
+}
+/** 4장: the banner's captain is down, so the banner is there to be stood on. */
+const bannerOpen = (b: Battle) => !!b.flag && b.mode !== 'breach' && !b.units.some((u) => u.side === 'enemy' && u.captain && alive(u));
+/** 부대 AI: the nearest foe up and about; with something to keep, only one come near it (or near the man himself). */
+function autoPick(b: Battle, u: Unit): Unit | null {
+  const a = autoAnchor(b);
+  let n: Unit | null = null;
+  for (const o of b.units) {
+    if (!alive(o) || o.side !== 'enemy' || o.rising > 0) continue;
+    if (a && d2(o, a) > (bannerOpen(b) ? STANCE.bannerLeash : STANCE.anchorLeash) && d2(u, o) > (bannerOpen(b) ? 0 : STANCE.selfGuard)) continue;
+    if ((u.noWay?.[o.id] ?? 0) > b.t && !inReach(u, o, b)) continue; // no way to it found lately (behind a barricade, up on a wall)
+    if (!n || d2(u, o) < d2(u, n)) n = o;
+  }
+  return n;
+}
+/** 위임: where a battle's own work lies once nobody can be got at: what the battle names, else a banner to be won (4장). */
+const autoGoalOf = (b: Battle) => b.autoGoal?.() ?? (b.flag && b.mode !== 'breach' ? b.flag : null);
+/** 부대 AI with nobody to fight: back to its place by what it keeps (it stands where it is in an open fight). */
+function autoHome(b: Battle, u: Unit): { x: number; z: number } | null {
+  const a = autoAnchor(b);
+  if (!a) return null;
+  const ox = u.autoOff?.x ?? 0, oz = u.autoOff?.z ?? 0, l = Math.hypot(ox, oz), cap = bannerOpen(b) ? STANCE.bannerSpread : STANCE.anchorSpread, k = l > cap ? cap / l : 1; // on a banner: close enough to count
+  return offObstacles(b, { x: a.x + ox * k, z: a.z + oz * k });
+}
+
+/** 진형 위임: a foe come up to the ranks (a bowman: one in his range), else none. */
+function linePick(b: Battle, u: Unit): Unit | null {
+  let n: Unit | null = null;
+  const far = keepsRange(u) ? UNITS[u.kind].range : STANCE.lineBreak;
+  for (const o of b.units) if (alive(o) && o.side === 'enemy' && o.rising <= 0 && d2(u, o) <= far && (!n || d2(u, o) < d2(u, n))) n = o;
+  return n;
+}
+/** 진형 위임, every so often for each squad: while its ranks are fighting it stands; otherwise it draws up and goes forward
+ *  in step toward the nearest foe, stopping short by its shooters' reach (or before what it keeps, in a fight that has one). */
+function autoLineStep(b: Battle) {
+  if (b.t < (b.lineThink ?? 0)) return;
+  b.lineThink = b.t + STANCE.lineRethink;
+  const squads = new Map<number, Unit[]>();
+  for (const u of b.units) if (u.autoLine && alive(u) && u.side === 'ally' && u.rising <= 0 && !u.hold) squads.set(u.autoGroup ?? 0, [...(squads.get(u.autoGroup ?? 0) ?? []), u]); // by who was delegated together
+  b.lineDest ??= {};
+  for (const [q, us] of squads) {
+    const free = us.filter((u) => !(u.target && alive(u.target)));
+    if (!free.length) continue;
+    const engaged = free.some((u) => !keepsRange(u) && u.foe && alive(u.foe) && d2(u, u.foe) <= STANCE.lineBreak + 0.5);
+    if (engaged) continue; // the ranks are at it: no marching off now
+    const cx = free.reduce((a, u) => a + u.x, 0) / free.length, cz = free.reduce((a, u) => a + u.z, 0) / free.length, mid = { x: cx, z: cz };
+    const a = autoAnchor(b);
+    b.lineFoe ??= {};
+    const was = b.lineFoe[q];
+    if (was !== undefined && free.some((u) => u.march && u.route?.none !== undefined)) for (const u of free) (u.noWay ??= {})[was] = b.t + STANCE.noWayFor; // no way to the one it went for
+    let foe: Unit | null = null;
+    for (const o of b.units) if (alive(o) && o.side === 'enemy' && o.rising <= 0 && !(a && d2(o, a) > STANCE.anchorLeash) && !free.some((u) => (u.noWay?.[o.id] ?? 0) > b.t) && (!foe || d2(mid, o) < d2(mid, foe))) foe = o;
+    if (foe) b.lineFoe[q] = foe.id; else delete b.lineFoe[q];
+    let dest: { x: number; z: number } | null = null;
+    if (a) { // before what it keeps, facing the trouble
+      const tx = foe ? foe.x - a.x : 0, tz = foe ? foe.z - a.z : 0, l = Math.hypot(tx, tz) || 1;
+      const front = bannerOpen(b) ? 0 : STANCE.lineFront; // a banner to win is stood on, not before
+      dest = foe ? { x: a.x + (tx / l) * front, z: a.z + (tz / l) * front } : { x: a.x, z: a.z };
+    } else if (foe) {
+      const shooters = free.filter(keepsRange), stand = UNITS[foe.kind].ranged ? STANCE.lineCloseIn : shooters.length ? Math.min(STANCE.lineStandoffMax, Math.max(...shooters.map((u) => UNITS[u.kind].range)) * 0.7) : STANCE.lineCloseIn;
+      // (a bowman of theirs will not come to the ranks: the ranks go to him)
+      const dx = cx - foe.x, dz = cz - foe.z, l = Math.hypot(dx, dz) || 1;
+      if (l <= stand + 0.8) continue; // drawn up within reach already: hold and let them come
+      dest = { x: foe.x + (dx / l) * stand, z: foe.z + (dz / l) * stand };
+    } else dest = autoGoalOf(b); // nobody to be got at: on to the battle's own work
+    if (!dest) continue;
+    const last = b.lineDest[q], marching = free.some((u) => u.march);
+    if (last && d2(last, dest) < STANCE.lineResend && (marching || d2(mid, last) < 1.5)) continue; // still on its way, or there
+    b.lineDest[q] = dest;
+    const ids = free.map((u) => u.id);
+    order(b, ids, dest, false, true);
+    matchPace(b, ids, true);
   }
 }
 
@@ -2299,6 +2434,7 @@ export function step(b: Battle, dt: number) {
   }
   waves(b);
   if (b.prisonersCalled) prisonerStep(b);
+  autoLineStep(b);
   if (b.mercs?.arrived) mercStep(b);
   sellswordStep(b);
   mercenaryMorale(b);
@@ -2580,13 +2716,15 @@ function act(b: Battle, u: Unit, dt: number) {
     u.think = 0.25 + b.rand() * 0.1;
     if (u.side === 'ally' && !u.hero && UNITS[u.kind].ranged) u.farBonus = aura(b, u, 'farShot', 5) ? 1 : 0;
     look(b, u);
+    if (u.autoLine && !u.hold && !(u.target && alive(u.target)) && !((u.tauntUntil ?? 0) > b.t)) u.foe = linePick(b, u); // 진형 위임: only what comes up to the ranks, or a bowman's mark in range
+    else if (u.auto && !u.march && !u.hold && !(u.target && alive(u.target)) && !((u.tauntUntil ?? 0) > b.t)) u.foe = autoPick(b, u); // 부대 AI: the whole field, or what comes near what it keeps
   }
 
   // A drawn sword fights the nearest close threat; explicit attack and move orders still take priority.
   if (citadelNear && (u.citadelSword || u.citadelSwap?.toSword) && !u.target && !(u.march && !u.amove)) u.foe = citadelNear;
 
-  if (UNITS[u.kind].mounted && UNITS[u.kind].ranged && !u.home && !u.hold && !u.march && (u.side === 'enemy' || b.hunt || u.prisoner) && (u.arrows ?? 1) > 0 && !u.citadelSword && !u.citadelSwap) {
-    const near = nearestActiveEnemy(b,u);
+  if (UNITS[u.kind].mounted && UNITS[u.kind].ranged && !u.home && !u.hold && !u.march && (u.side === 'enemy' || b.hunt || u.prisoner || u.auto) && (u.arrows ?? 1) > 0 && !u.citadelSword && !u.citadelSwap) {
+    const near = u.auto ? (u.target && alive(u.target) ? u.target : autoPick(b, u) ?? undefined) : nearestActiveEnemy(b,u);
     // 궁기병: rides round its mark and shoots while the quiver holds; cornered up close it draws its sabre, and with the quiver empty it rides in to fight
     if (near) {
       u.foe=near; const d=d2(u,near), range=bowReach(u,near), dx=(u.x-near.x)/(d||1), dz=(u.z-near.z)/(d||1);
@@ -2600,7 +2738,17 @@ function act(b: Battle, u: Unit, dt: number) {
       return;
     }
   }
-  if (b.hunt && u.side === 'ally' && !u.march && !u.hold && (!u.target || !alive(u.target)) && !(u.foe && alive(u.foe) && d2(u, u.foe) < 3)) { // a skirmish: go after the nearest of the dead
+  if (u.side === 'ally' && u.stance === 'follow') { // 따라와: its place beside the hero moves with him; a foe close by is fought first
+    const lead = b.units.find((h) => h.id === u.followLead);
+    if (!lead || !alive(lead)) { u.stance = undefined; u.post = offObstacles(b, { x: u.x, z: u.z }); }
+    else {
+      const spot = offObstacles(b, { x: lead.x + u.followOff!.x, z: lead.z + u.followOff!.z });
+      u.post = spot;
+      const busy = u.foe && alive(u.foe) && (inReach(u, u.foe, b) || d2(u, u.foe) < STANCE.followFight) && d2(u, spot) < STANCE.followLeash;
+      if (!busy && d2(u, spot) > 0.9) { u.foe = null; return moveTo(b, u, spot, dt); }
+    }
+  }
+  if ((b.hunt || u.stance === 'charge') && u.side === 'ally' && !u.march && !u.hold && (!u.target || !alive(u.target)) && !(u.foe && alive(u.foe) && d2(u, u.foe) < 3)) { // a skirmish: go after the nearest of the dead
     let n: Unit | null = null;
     for (const o of b.units) if (alive(o) && o.side === 'enemy' && o.rising <= 0 && (!n || d2(u, o) < d2(u, n))) n = o;
     u.target = n;
@@ -2631,7 +2779,8 @@ function act(b: Battle, u: Unit, dt: number) {
     }
   }
   // 남방: a blade steps back a moment after its blow; a thrower with throws left steps away from a foe on foot coming close
-  if (aiSteered(b, u) && UNITS[u.kind].kite && (u.ammo ?? 0) > 0 && (u.backUntil ?? 0) <= b.t) {
+  const autoBack = !!u.auto && !UNITS[u.kind].kite && keepsRange(u) && !UNITS[u.kind].mounted && b.t > (u.backUntil ?? 0) + STANCE.backRest; // 부대 AI: a bowman steps back from a blade come close, then shoots again a while
+  if (aiSteered(b, u) && ((UNITS[u.kind].kite && (u.ammo ?? 0) > 0) || autoBack) && (u.backUntil ?? 0) <= b.t) {
     const near = b.units.find((o) => alive(o) && o.side !== u.side && o.rising <= 0 && !UNITS[o.kind].ranged && d2(u, o) <= FOE_KIT.kiteReach);
     if (near) { u.backUntil = b.t + FOE_KIT.kiteTime; u.backFrom = { x: near.x, z: near.z }; }
   }
@@ -2660,13 +2809,30 @@ function act(b: Battle, u: Unit, dt: number) {
   // An explicit attack-move (or patrol) authorizes mounted melee pursuit during the march.
   // Idle riders still never chase and the enemy-only automatic wheel is unchanged.
   // 어택 땅: a thrower picks its foe from further than it can throw, so on an attack-move it walks up into range (never stands short of it)
-  const manualOnly = u.side === 'ally' && (!!u.hold || (keepsRange(u) && !(u.march && u.amove))
+  const manualOnly = u.side === 'ally' && !u.auto && (!!u.hold || (keepsRange(u) && !(u.march && u.amove))
     || (UNITS[u.kind].mounted && UNITS[u.kind].charge && !(u.march && u.amove)));
   if (manualOnly && !(u.hold && u.post && d2(u, u.post) > 0.6)) return;
   if (manualOnly) { u.foe = null; return moveTo(b, u, u.post!, dt); } // 위치 사수: shoved off the spot, walk straight back
   // close in to fight hand to hand; an undead archer walks up until it can shoot
-  if (foe && (!shooting(u, foe) || u.side === 'enemy' || UNITS[u.kind].ammo !== undefined))
-    return moveTo(b, u, flankAim(b, u, foe), dt);
+  if (foe && (!shooting(u, foe) || u.side === 'enemy' || u.auto || UNITS[u.kind].ammo !== undefined)) {
+    moveTo(b, u, flankAim(b, u, foe), dt);
+    if (u.auto && !u.march && u.route?.none !== undefined) { (u.noWay ??= {})[foe.id] = b.t + STANCE.noWayFor; u.foe = null; } // 위임: no way to it: another, or the battle's own goal
+    return;
+  }
+  if (u.autoLine && !foe && !u.hold) { // 진형 위임, nobody at the ranks: back to its place in them
+    if (u.post && d2(u, u.post) > 0.5) return moveTo(b, u, u.post, dt);
+    return;
+  }
+  if (u.auto && !foe && !u.hold) { // 부대 AI, nobody to fight: back by what it keeps, else stand
+    const home = autoHome(b, u);
+    if (home && d2(u, home) > 1) return moveTo(b, u, home, dt);
+    if (home) u.post = home;
+    const g = !home && autoGoalOf(b);
+    if (g) { // a special battle's work: on toward it (a battle that bars the way sends the man to what bars it)
+      if (!u.autoGoalAt || d2(u.autoGoalAt, g) > 1.5) { u.autoGoalAt = { x: g.x, z: g.z }; u.post = offObstacles(b, g); }
+      if (u.post && d2(u, u.post) > 1) return moveTo(b, u, u.post, dt);
+    }
+  }
   // idle: nudges from neighbours are fine; only walk back once properly pushed out of place (no endless shuffling)
   // Back to the post at a walk that still fights (not a march): a new foe near the post turns it round on the spot
   if (u.side === 'ally') {

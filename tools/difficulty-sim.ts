@@ -4,7 +4,7 @@
 import { newArmy, joinHero, promote, startPerk } from '../src/army.ts';
 import type { RunPerk } from '../src/data.ts';
 import { makeIsland } from '../src/island.ts';
-import { startBattle, step } from '../src/battle.ts';
+import { startBattle, step, setAuto } from '../src/battle.ts';
 import { PROMOTIONS, promoteXp, musterFor, UNITS } from '../src/data.ts';
 const cases: [number, number, string][] = [[1,0,'dead'],[1,3,'dead'],[1,6,'dead'],[1,9,'dead'],[2,0,'north'],[2,5,'south'],[2,9,'west'],[3,0,'white'],[3,5,'white'],[3,9,'white']];
 const recruits = ['conscript','highlander','woodsman'] as const;
@@ -29,7 +29,8 @@ for (const [ch,row,realm] of cases) {
     army.soldiers.forEach((x,i)=>{ const steps = Math.floor(prog + (i%3===0?0.5:0)); for(let k=0;k<steps&&PROMOTIONS[x.kind];k++){const nx=PROMOTIONS[x.kind]!; x.xp=promoteXp(x.kind); promote(x,nx[(i+k)%nx.length]);} if (ch>=2 && i%2===0 && !PROMOTIONS[x.kind]) x.star = true; });
     army.route.chapter = ch; army.route.row = row; (army.route as any).realm = realm; army.island = (ch-1)*12+row+1;
     const b = startBattle(island, army, seed);
-    b.hunt = true;
+    if (process.env.AUTO) setAuto(b, b.units.filter(u=>u.side==='ally').map(u=>u.id), true, process.env.AUTO === 'line'); // 부대 AI 전부 켬
+    else b.hunt = true;
     if (process.env.NOFX) for (const u of b.units) if (process.env.NOFX === '1' || u.hk === process.env.NOFX) u.hk = undefined; // 장수 효과 없이 비교
     let t=0; for (; t<480 && b.phase!=='over'; t+=0.05) step(b,0.05);
     const allies = b.units.filter(u=>u.side==='ally' && u.armyId>0);

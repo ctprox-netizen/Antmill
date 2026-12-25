@@ -3,9 +3,9 @@ import { save, load } from './save.ts';
 import assert from 'node:assert/strict';
 import { linked, makeIsland, propAt, steps } from './island.ts';
 import { nextChapter, heroFace, offeredFace, nextHeroSquad, nextSquad, squadOf, SQUADS, campaignWon, newArmy, meritOf, heroOffer, hireHero, heroCapOf, heroCostOf, rollStart, heroPower, promote, settle, hire, hireCost, rankOf, joinHero, PRISONERS, makeCamp, meet, canChoose, promotions, randomBand, type Army } from './army.ts';
-import { silentWave, attack, clearQueue, queueOrder, lineOrder, has, holdGround, matchPace, stop, hostFor, hitChance, setFormation, startSkirmish, startBattle, step, result, tileAt, order, hurt, sight, strikeFor, forgetTrees, type Battle, type Unit } from './battle.ts';
+import { setAuto, setStance, addUnitAt, silentWave, attack, clearQueue, queueOrder, lineOrder, has, holdGround, matchPace, stop, hostFor, hitChance, setFormation, startSkirmish, startBattle, step, result, tileAt, order, hurt, sight, strikeFor, forgetTrees, type Battle, type Unit } from './battle.ts';
 import { DIRS, key, rng, toWorld } from './hex.ts';
-import { pressAt, RELICS, bossKit, isHouse, houseOf, foeRealm, FOE_TREES, foeLine, foeAt, foePower, treeKind, REALM_EVENTS, REALM_ELITES, LATER_REALMS, HERO_LOOKS, HERO_NAMES, COUNTERS, BATTLE, HUTS, CAMPAIGN, GENERAL, GOAL, REP, FIELD_LIST, FIELDS, FOES, HERO_PERKS, PERKS, PERK_LEVELS, HERO_LEVEL, foeTier, foeTiers, stageMight, lineup, ORIGINS, PROMOTIONS, ROUTE, RAID, RAIDS, FOE_KIT, UNITS, MASTERY, WOUNDS, finalKind, promoteXp, type Origin, type UnitKind } from './data.ts';
+import { STANCE, pressAt, RELICS, bossKit, isHouse, houseOf, foeRealm, FOE_TREES, foeLine, foeAt, foePower, treeKind, REALM_EVENTS, REALM_ELITES, LATER_REALMS, HERO_LOOKS, HERO_NAMES, COUNTERS, BATTLE, HUTS, CAMPAIGN, GENERAL, GOAL, REP, FIELD_LIST, FIELDS, FOES, HERO_PERKS, PERKS, PERK_LEVELS, HERO_LEVEL, foeTier, foeTiers, stageMight, lineup, ORIGINS, PROMOTIONS, ROUTE, RAID, RAIDS, FOE_KIT, UNITS, MASTERY, WOUNDS, finalKind, promoteXp, type Origin, type UnitKind } from './data.ts';
 import { HERO_BODY, HERO_DEFS, MERIT } from './heroes.ts';
 import { choices, go, hostStage, makeRoute, realmOf, type Place } from './route.ts';
 
@@ -2090,4 +2090,89 @@ test('근위 돌진: the general\'s close guard runs in with its charge, at the 
   const far = Math.hypot(guard[0].x - shooter.x, guard[0].z - shooter.z);
   for (let i = 0; i < 20; i++) step(b, 0.05);
   assert.ok(Math.hypot(guard[0].x - shooter.x, guard[0].z - shooter.z) < far - 1, 'and closes on it');
+});
+
+test('유지 명령: 돌격 walks even a bowman up to the far foe and on to the next; 따라와 keeps beside the hero as he moves; a move order ends either', () => {
+  const army = start('coast', 1, 9);
+  const b = startBattle(makeIsland(9, 'plain'), army, 9); quiet(b);
+  const us = b.units.filter((u) => u.side === 'ally');
+  const hero = us.find((u) => u.hero)!, men = us.filter((u) => !u.hero);
+  const c = toWorld(b.island.camp);
+  const open = [...b.island.tiles.values()].filter((t) => !t.wall && !t.tree && t.ramp < 0 && t.h === b.island.camp.h).map(toWorld)
+    .sort((p, q) => Math.abs(Math.hypot(p.x - c.x, p.z - c.z) - 6) - Math.abs(Math.hypot(q.x - c.x, q.z - c.z) - 6));
+  // 따라와: the hero walks off; the men keep near him
+  assert.ok(setStance(b, men.map((u) => u.id), 'follow'));
+  order(b, [hero.id], open[0]);
+  for (let i = 0; i < 400; i++) step(b, 0.05);
+  assert.ok(Math.hypot(hero.x - open[0].x, hero.z - open[0].z) < 1.5, 'the hero got there');
+  for (const u of men) assert.ok(Math.hypot(u.x - hero.x, u.z - hero.z) < STANCE.followSpread + 1.5, 'kept beside him');
+  // a move order ends it
+  order(b, [men[0].id], c);
+  assert.equal(men[0].stance, undefined);
+  // 돌격: a foe far off is gone after; with none, the men stand
+  const far = open.find((p) => Math.hypot(p.x - hero.x, p.z - hero.z) > 5)!;
+  const foe = addUnitAt(b, 'enemy', 'skeleton', far.x, far.z);
+  foe.think = 99; // it stands where it is
+  const bow = addUnitAt(b, 'ally', 'hunter', hero.x, hero.z), d0 = Math.hypot(bow.x - foe.x, bow.z - foe.z);
+  const hp0 = foe.hp;
+  setStance(b, [bow.id], 'charge');
+  for (let i = 0; i < 60; i++) { foe.think = 99; step(b, 0.05); }
+  assert.ok(Math.hypot(bow.x - foe.x, bow.z - foe.z) < d0 - 0.5 || foe.hp < hp0, 'on 돌격 he walks up to shoot (or already shoots from where he is)');
+  setStance(b, men.map((u) => u.id), 'charge');
+  for (let i = 0; i < 600 && !foe.fallen; i++) { foe.think = 99; step(b, 0.05); }
+  assert.ok(foe.fallen, 'hunted down');
+  assert.ok(men.every((u) => u.stance === 'charge') && bow.stance === 'charge', 'still charging, ready for the next');
+});
+
+test('부대 AI: on, a squad fights the whole field for itself (the javelin man steps back from a blade, the horse archer rides round as he shoots); an order comes first; off, it stands', () => {
+  const army = start('coast', 1, 11);
+  const b = startBattle(makeIsland(11, 'plain'), army, 11); quiet(b);
+  const c = toWorld(b.island.camp);
+  const open = [...b.island.tiles.values()].filter((t) => !t.wall && !t.tree && t.ramp < 0 && t.h === b.island.camp.h).map(toWorld)
+    .sort((p, q) => Math.abs(Math.hypot(p.x - c.x, p.z - c.z) - 5) - Math.abs(Math.hypot(q.x - c.x, q.z - c.z) - 5));
+  for (const u of b.units) if (u.side === 'ally') { u.hp = 0; u.fallen = true; } // a clean field
+  const jav = addUnitAt(b, 'ally', 'javelineer', c.x, c.z), ha = addUnitAt(b, 'ally', 'horseArcher', c.x + 0.6, c.z);
+  const foe = addUnitAt(b, 'enemy', 'skeleton', open[0].x, open[0].z); foe.maxHp = foe.hp = 5000;
+  for (let i = 0; i < 40; i++) step(b, 0.05);
+  setAuto(b, [jav.id, ha.id], true);
+  let moved = 0, backed = false, px = ha.x, pz = ha.z;
+  for (let i = 0; i < 400; i++) {
+    step(b, 0.05);
+    moved += Math.hypot(ha.x - px, ha.z - pz); px = ha.x; pz = ha.z;
+    if ((jav.backUntil ?? 0) > b.t) backed = true;
+  }
+  assert.ok(foe.hp < 5000, 'they went for it');
+  assert.ok(moved > 6, 'the horse archer kept riding');
+  assert.ok(backed, 'the javelin man stepped back from the blade');
+  // an order first: sent off, he goes; arrived, he fights again
+  order(b, [jav.id], c);
+  assert.ok(jav.march && jav.auto);
+  setAuto(b, [jav.id, ha.id], false);
+  const at = { x: ha.x, z: ha.z };
+  foe.hp = 0; foe.fallen = true;
+  for (let i = 0; i < 40; i++) step(b, 0.05);
+  assert.ok(Math.hypot(ha.x - at.x, ha.z - at.z) < 0.8, 'off: he stands');
+});
+
+test('진형 위임: the squad goes forward drawn up and in step, shooters behind the blades, and no man runs out of the ranks for a foe still far off', () => {
+  const army = start('coast', 1, 13);
+  const b = startBattle(makeIsland(13, 'plain'), army, 13); quiet(b);
+  for (const u of b.units) if (u.side === 'ally') { u.hp = 0; u.fallen = true; }
+  const c = toWorld(b.island.camp);
+  const open = [...b.island.tiles.values()].filter((t) => !t.wall && !t.tree && t.ramp < 0 && t.h === b.island.camp.h).map(toWorld)
+    .sort((p, q) => Math.abs(Math.hypot(p.x - c.x, p.z - c.z) - 7) - Math.abs(Math.hypot(q.x - c.x, q.z - c.z) - 7));
+  const men = ['spearman', 'spearman', 'spearman', 'hunter', 'hunter'].map((k, i) => addUnitAt(b, 'ally', k as never, c.x + (i % 3) * 0.5, c.z + Math.floor(i / 3) * 0.5));
+  const foe = addUnitAt(b, 'enemy', 'skeleton', open[0].x, open[0].z); foe.maxHp = foe.hp = 9000;
+  setAuto(b, men.map((u) => u.id), true, true);
+  let spread = 0;
+  for (let i = 0; i < 300; i++) {
+    foe.think = 99; step(b, 0.05);
+    const mx = men.reduce((a, u) => a + u.x, 0) / men.length, mz = men.reduce((a, u) => a + u.z, 0) / men.length;
+    spread = Math.max(spread, ...men.map((u) => Math.hypot(u.x - mx, u.z - mz)));
+  }
+  assert.ok(spread < 3.2, `kept together (${spread.toFixed(2)})`);
+  const d = (u: { x: number; z: number }) => Math.hypot(u.x - foe.x, u.z - foe.z);
+  assert.ok(Math.min(...men.map(d)) < 4.5, 'went forward to it');
+  assert.ok(men.filter((u) => u.kind === 'hunter').every((h) => men.filter((u) => u.kind === 'spearman').some((s) => d(s) < d(h))), 'blades before the bows');
+  assert.ok(foe.hp < 9000, 'and fought it');
 });

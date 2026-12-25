@@ -213,6 +213,17 @@ export function startClashBattle(army: Army, seed = 431): ClashBattle {
   const garrisons = map.towers.map((_, i) => held.filter((u, j): u is Unit => !!u && map.posts[j].tower === i));
   b.clash = { commander: commander.id, out: false, gate: map.gateAt, facing: map.gateFacing, outposts: map.towers.map((o) => ({ ...toWorld(o), taken: false })), from: map.from, dir: map.dir,
     rams: [], gateHp: CLASH.gateHp, gateMax: CLASH.gateHp, breached: false };
+  // 위임: the work in order, read from the fight as it stands (so a changed map still serves): a tower still held, up its
+  // ladder; both taken, by a ram on its way to shield it; the gate down, the banner
+  b.autoGoal = () => {
+    const st = b.clash!;
+    if (st.breached) return b.flag ?? null;
+    const mid = b.units.filter((u) => own(u) && u.rising <= 0), at = mid.length ? { x: mid.reduce((a, u) => a + u.x, 0) / mid.length, z: mid.reduce((a, u) => a + u.z, 0) / mid.length } : st.from ?? st.gate;
+    const tower = st.outposts!.filter((o) => !o.taken).sort((p, q) => dist(p, at) - dist(q, at))[0];
+    if (tower) return tower;
+    const ram = st.rams!.filter((r) => r.wreck === undefined).sort((p, q) => q.s - p.s)[0];
+    return ram ?? st.gate;
+  };
   const people = legionPeople(army, b.rand);
   const enc: ClashBattle = { battle: b, map, people, legionKinds: legionKindsOf(people), nextAlly: CLASH.first, nextFoe: CLASH.refill, nextRam: CLASH.ramFirst + CLASH.ramEvery, think: 0,
     commander, guards, held, garrisons, dead: new Map(), ramId: 0, bolt: [], boost: siegeBoost(army.route.ch4) };
@@ -425,7 +436,7 @@ export function stepClashBattle(c: ClashBattle, dt: number) {
     c.nextFoe += gap(st.breached ? CLASH.foeEvery / (1 + b.t / CLASH.foeRamp) : CLASH.refill);
     const empty = c.map.posts.map((_, i) => i).filter((i) => (!c.held[i] || !living(c.held[i]!)) && (c.map.posts[i].tower < 0 ? !st.breached : !st.outposts![c.map.posts[i].tower].taken));
     if (empty.length) refill(c, empty[Math.floor(b.rand() * empty.length)]);
-    else if (st.breached && b.units.filter((u) => u.side === 'enemy' && living(u) && !u.guard).length < CLASH.foeCap) {
+    else if (st.breached && living(c.commander) && b.units.filter((u) => u.side === 'enemy' && living(u) && !u.guard).length < CLASH.foeCap) { // the commander down, the castle sends no more: the banner can be held
       const kind = CLASH.foeKinds[Math.floor(b.rand() * CLASH.foeKinds.length)], g = toWorld(c.map.gate);
       const u = addUnitAt(b, 'enemy', kind, g.x, g.z, CLASH.foePower);
       u.tier = UNITS[kind].tier ?? 1; u.facing = Math.atan2(-U.x, -U.z);
