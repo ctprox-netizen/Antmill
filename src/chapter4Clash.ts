@@ -106,7 +106,7 @@ export function makeChapter4Clash(seed = 431): Chapter4Clash {
     stairs.push(foot);
   }
   // the old broken palisades on the slopes, left from earlier fighting, well short of the wall
-  const slopes = [...tiles.values()].filter((t) => t.h === 1 && !t.road && !t.tree && !t.coast && S(t) < WALL - 12);
+  const slopes = [...tiles.values()].filter((t) => t.h === 1 && !t.road && !t.tree && !t.coast && S(t) < WALL - 12 && (S(t) > 10 || Math.abs(X(t) - crest(S(t))) > 3));
   for (let i = 0; i < 6 && slopes.length; i++) {
     const t = slopes.splice(Math.floor(random() * slopes.length), 1)[0];
     t.coastDefense = 'palisade'; t.wall = true; delete t.rock; delete t.mud;
@@ -134,6 +134,13 @@ export function makeChapter4Clash(seed = 431): Chapter4Clash {
     const top = [o, ...[...tiles.values()].filter((t) => t.tower && hexDist(t, o) === 1)];
     CLASH.towerKinds.forEach((kind, j) => { const w = toWorld(top[j % top.length]); posts.push({ x: w.x, z: w.z, kind, tower: i }); });
   });
+  // the head of every ladder held: a shield and a pike on the tower where it comes up, to throw back whoever climbs
+  for (const l of ladders) {
+    const top = tiles.get(key({ q: l.q + DIRS[l.ramp].q, r: l.r + DIRS[l.ramp].r }));
+    if (!top) continue;
+    const i = towers.findIndex((o) => hexDist(o, top) <= 1), w = toWorld(top), f = toWorld(l), dx = w.x - f.x, dz = w.z - f.z, d = Math.hypot(dx, dz) || 1;
+    CLASH.ladderKinds.forEach((kind, j) => posts.push({ x: w.x - (dx / d) * 0.25 + (-dz / d) * (j - 0.5) * 0.7, z: w.z - (dz / d) * 0.25 + (dx / d) * (j - 0.5) * 0.7, kind, tower: i }));
+  }
   CLASH.yardKinds.forEach((kind, j) => {
     const row = j < 5 ? 0 : 1, n = row ? 3 : 5, k = row ? j - 5 : j, p = at(WALL + 2.4 + row * 1.3, c0 + (k - (n - 1) / 2) * 1.15);
     posts.push({ ...p, kind, tower: -1 });
@@ -171,6 +178,8 @@ export function siegeBoost(marks?: { carts?: number; prep?: 0 | 1 }): SiegeBoost
   const carts = Math.max(0, Math.min(3, marks?.carts ?? 0));
   return { carts, strongRams: carts, extraCrew: marks?.prep === 0 ? 1 : 0, mend: marks?.prep === 0 ? 0.5 : 1, boltEvery: marks?.prep === 1 ? 1.6 : 1, ramEvery: CLASH.ramEvery - CLASH.cartRamSooner * carts };
 }
+/** The towers' own men (their tops and the heads of their ladders) are the Crown's best: picked, armoured, holding. */
+const postPower = (p: Post) => CLASH.foePower * (p.tower >= 0 && !p.wall ? CLASH.towerPower : 1);
 const encounters = new WeakMap<Battle, ClashBattle>();
 export const clashFor = (b: Battle) => encounters.get(b);
 const dist = (a: P, b: P) => Math.hypot(a.x - b.x, a.z - b.z);
@@ -222,7 +231,7 @@ export function startClashBattle(army: Army, seed = 431): ClashBattle {
   const side = { x: -map.dir.z, z: map.dir.x };
   const guards = [...Array(CLASH.guards)].map((_, i) => post('crownGuard', { x: g.x - map.dir.x * 1.2 + side.x * (i - 1.5) * 1.05, z: g.z - map.dir.z * 1.2 + side.z * (i - 1.5) * 1.05 }, CLASH.foePower));
   // the wall manned: every post held from the start (they hold their places and strike whatever comes in reach)
-  const held: (Unit | null)[] = map.posts.map((p) => post(p.kind, p, CLASH.foePower));
+  const held: (Unit | null)[] = map.posts.map((p) => post(p.kind, p, postPower(p)));
   const garrisons = map.towers.map((_, i) => held.filter((u, j): u is Unit => !!u && map.posts[j].tower === i));
   b.clash = { commander: commander.id, out: false, gate: map.gateAt, facing: map.gateFacing, outposts: map.towers.map((o) => ({ ...toWorld(o), taken: false })), from: map.from, dir: map.dir,
     rams: [], gateHp: CLASH.gateHp, gateMax: CLASH.gateHp, breached: false };
@@ -294,7 +303,7 @@ function arrive(c: ClashBattle, at: Tile, walk = true, kind?: UnitKind) {
  *  the wall is thinned while the army keeps at it. Killed on the way, the post waits for the next. */
 function refill(c: ClashBattle, i: number) {
   const b = c.battle, p = c.map.posts[i], g = toWorld(c.map.gate);
-  const u = addUnitAt(b, 'enemy', p.kind, g.x + (b.rand() - 0.5) * 1.2, g.z + (b.rand() - 0.5) * 1.2, CLASH.foePower);
+  const u = addUnitAt(b, 'enemy', p.kind, g.x + (b.rand() - 0.5) * 1.2, g.z + (b.rand() - 0.5) * 1.2, postPower(p));
   u.tier = UNITS[p.kind].tier ?? 1; u.facing = Math.atan2(-U.x, -U.z);
   u.home = { x: p.x, z: p.z }; u.guard = true; u.guardRole = UNITS[p.kind].ranged ? 'shooter' : 'screen';
   const d = dist(c.map.gateAt, g); u.walkIn = { x: c.map.gateAt.x, z: c.map.gateAt.z, t: d / 2.3 }; u.rising = u.walkIn.t;
@@ -304,7 +313,9 @@ function refill(c: ClashBattle, i: number) {
 
 /** The coalition sets a ram on the road, this far along, its crew with it. */
 function launchRam(c: ClashBattle, s = 4) {
-  const b = c.battle, m = c.map, id = ++c.ramId, p = onRidge(m, s);
+  const b = c.battle, m = c.map, id = ++c.ramId, free = (v: number) => { const t = tileAt(b, onRidge(m, v).x, onRidge(m, v).z); return !!t && !t.wall && !t.rampart && !t.tree; };
+  for (let k = 0; k < 20 && !free(s); k++) s += 0.8; // its start blocked (a broken palisade, a tree): a little further up the road
+  const p = onRidge(m, s);
   b.clash!.rams!.push({ id, s, x: p.x, z: p.z, yaw: Math.atan2(U.x, U.z) });
   const melee = c.legionKinds.filter((k) => !UNITS[k].ranged);
   const strong = c.boost.strongRams > 0 && s >= 4 ? (c.boost.strongRams--, CLASH.cartCrew) : 0; // a ram the carts brought: better made, better manned
@@ -448,10 +459,10 @@ export function stepClashBattle(c: ClashBattle, dt: number) {
       const d = dist(c.map.gateAt, g); u.walkIn = { x: c.map.gateAt.x, z: c.map.gateAt.z, t: d / 2.3 }; u.rising = u.walkIn.t;
     }
   }
-  // a tower is taken when every man of it and its stretch of wall is down (one still on his way up from the castle not counted)
+  // a tower is taken when every man of it on the wall near it is down (one still on his way up from the castle, or far out along the walk, not counted)
   c.garrisons.forEach((men, i) => {
     const o = st.outposts![i];
-    if (!o.taken && men.every((u) => !living(u) || !u.tile.rampart)) { o.taken = true; b.events.push({ type: 'outpost', x: o.x, z: o.z }); }
+    if (!o.taken && men.every((u) => !living(u) || !u.tile.rampart || dist(u, toWorld(c.map.towers[i])) > CLASH.takeReach)) { o.taken = true; b.events.push({ type: 'outpost', x: o.x, z: o.z }); }
   });
   ramStep(c, dt);
   legionStep(c, dt);

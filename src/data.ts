@@ -1824,7 +1824,10 @@ export const CLASH = {
   wallRise: 3, // how many levels the wall stands above the ridge's top (a man's height each): only the ladders go up it
   wallAt: 0.6, // how far up the ridge the wall stands (share of its length)
   towerOff: 7.5, // how far out from the gate each tower stands, across the ridge (world units)
-  towerKinds: ['crownHeavy', 'crownShield', 'crownCrossbow', 'crownPike', 'crownCrossbow'] as UnitKind[], // each tower's garrison
+  towerKinds: ['crownHeavy', 'crownShield', 'crownCrossbow', 'crownPike', 'crownCrossbow', 'crownMace', 'crownHeavy', 'crownShield'] as UnitKind[], // each tower's garrison
+  ladderKinds: ['crownShield', 'crownPike'] as UnitKind[], // at the head of each ladder, on the tower
+  towerPower: 1.4, // a tower's own men (its top, its ladders' heads) this much stronger than the rest
+  takeReach: 4.5, // a tower is taken with every man of it on the wall this near its middle down
   wallKind: 'crownCrossbow' as UnitKind, wallEvery: 2, // one on every other stretch of the wall's walk facing out
   yardKinds: ['crownShield', 'crownHeavy', 'crownPike', 'crownShield', 'crownMace', 'crownHeavy', 'crownPike', 'crownShield'] as UnitKind[], // in the yard behind the gate
   refill: 14, // on average, seconds between one of the Crown's coming out of the castle (then the walk to the wall and up its stairs) to fill an empty post, till the gate is broken: slow
@@ -1835,7 +1838,7 @@ export const CLASH = {
   ramEvery: 38, ramFirst: 6, // seconds between the coalition's rams, and before the first
   ramCrew: 4, ramSpeed: 0.75, // its crew, and its pace with all of them at it (world units a second)
   ramCover: 0.4, // arrows at a crewman with two of the army close by do this share
-  gateHp: 36, // seconds of a full crew's ramming to break the gate
+  gateHp: 120, // seconds of a full crew's ramming to break the gate (0.230: twice what it was, the fall of the wall a long fight)
   gateMend: 0.3, // while a tower stands, the gate is shored up again this fast (gate seconds a second) when no ram is at it
   towerEvery: 2, towerReach: 18, towerBolt: 46, // each standing tower's great crossbow: a bolt this often at a ram's crewman this near, this heavy
   sight: 7, // how near a foe must be before a coalition man (or one of the Crown's loose after the gate is down) turns on it

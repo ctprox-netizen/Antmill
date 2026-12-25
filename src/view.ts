@@ -3268,15 +3268,15 @@ function siegeField(island: Island, dir: { x: number; z: number }, seed: number)
   for (const { p } of open) {
     const d = wallAt - along(p), k = rand();
     if (d < 14 && k < 0.16) { const m = add(new THREE.Mesh(disc, scorch), jit(p).x, jit(p).z, 0.03); const s = 0.7 + rand() * 1.2; m.scale.set(s * (0.8 + rand() * 0.6), 1, s); }
-    else if (d < 12 && k < 0.22) { // a broken ladder down on the ground
+    else if (d < 12 && k >= 0.16 && k < 0.18) { // a broken ladder down on the ground (each kind its own slice of k: 2%)
       const g = new THREE.Group();
       for (const side of [-0.28, 0.28]) { const rail = new THREE.Mesh(new THREE.BoxGeometry(0.07, 0.07, 2.2 + rand()), wood); rail.position.x = side; g.add(rail); }
       for (let i = 0; i < 5; i++) { const rung = new THREE.Mesh(new THREE.BoxGeometry(0.6, 0.05, 0.05), wood); rung.position.z = -0.9 + i * 0.42; g.add(rung); }
       g.rotation.z = (rand() - 0.5) * 0.3; const q = jit(p); add(g, q.x, q.z, 0.05);
-    } else if (d < 12 && k < 0.24) { // a round shield lying where it fell, near the wall: weathered wood with an iron boss, half in the mud (not a bright disc on the grass)
+    } else if (d < 12 && k >= 0.18 && k < 0.195) { // a round shield lying where it fell, near the wall: weathered wood with an iron boss, half in the mud (not a bright disc on the grass)
       const g = new THREE.Group(), face = new THREE.Mesh(new THREE.CylinderGeometry(0.3, 0.3, 0.05, 10), rand() < 0.5 ? wood : dark), boss = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.1, 0.06, 8), iron);
       boss.position.y = 0.04; g.add(face, boss); g.rotation.set((rand() - 0.5) * 0.5, rand() * Math.PI, (rand() - 0.5) * 0.5); const q = jit(p); add(g, q.x, q.z, 0.02);
-    } else if (d > 10 && k < 0.265) { // a wrecked cart: its bed tipped on the broken axle, plank sides, one wheel still on, one flat on the ground
+    } else if (d > 10 && k >= 0.195 && k < 0.205) { // a wrecked cart (1%): its bed tipped on the broken axle, plank sides, one wheel still on, one flat on the ground
       const g = new THREE.Group(), tip = new THREE.Group(); tip.rotation.z = 0.32; tip.position.y = 0.22; g.add(tip);
       const bed = new THREE.Mesh(new THREE.BoxGeometry(1.3, 0.08, 0.78), wood); tip.add(bed);
       for (const s of [-0.37, 0.37]) { const side = new THREE.Mesh(new THREE.BoxGeometry(1.3, 0.22, 0.05), dark); side.position.set(0, 0.14, s); tip.add(side); }
@@ -3285,7 +3285,7 @@ function siegeField(island: Island, dir: { x: number; z: number }, seed: number)
       const on = new THREE.Mesh(wheel, dark); on.position.set(0.35, 0.34, 0.45); g.add(on);
       const off = new THREE.Mesh(wheel, dark); off.rotation.x = Math.PI / 2; off.position.set(-0.2, 0.04, -0.9); g.add(off);
       const q = jit(p); add(g, q.x, q.z);
-    } else if (d > 6 && k < 0.31) { // a stack of fascines and stakes for the next push
+    } else if (d > 6 && k >= 0.205 && k < 0.217) { // a stack of fascines and stakes for the next push
       const g = new THREE.Group();
       for (let i = 0; i < 4; i++) { const b = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.14, 1.4, 6), wood); b.rotation.z = Math.PI / 2; b.position.set(0, 0.14 + (i % 2) * 0.24, -0.3 + i * 0.2 - (i % 2) * 0.1); g.add(b); }
       const q = jit(p); add(g, q.x, q.z);
@@ -3334,6 +3334,46 @@ function siegeField(island: Island, dir: { x: number; z: number }, seed: number)
       const q = jit(p); add(g, q.x, q.z);
     }
   }
+  // the yard behind the wall, the Crown's: its black tents in a row, a palisade round the stores, racks of spears, braziers,
+  // its banners; the road from the castle to the gate and the foot of each stair left clear for the men coming up to the wall
+  const wallEnd = Math.max(...wallTiles.map((t) => along(toWorld(t))));
+  const stairs = tiles.filter((t) => t.stair).map(toWorld);
+  const yard = tiles.filter((t) => !t.wall && !t.rampart && !t.stair && !t.ladder && !t.road && !t.tree).map((t) => ({ t, p: toWorld(t) }))
+    .filter(({ p }) => along(p) > wallEnd + 1.6 && stairs.every((s) => Math.hypot(s.x - p.x, s.z - p.z) > 2.6) && tiles.every((o) => !o.road || Math.hypot(toWorld(o).x - p.x, toWorld(o).z - p.z) > 1.9));
+  const black = mat('#25232a'), crown = new THREE.MeshLambertMaterial({ color: '#1f1d24', side: THREE.DoubleSide });
+  const stake = new THREE.CylinderGeometry(0.07, 0.09, 1.3, 5); stake.translate(0, 0.55, 0);
+  const fence = (x: number, z: number, yaw: number, n = 6) => { // a short run of sharpened stakes
+    const g = new THREE.Group();
+    for (let i = 0; i < n; i++) { const s = new THREE.Mesh(stake, wood); s.position.x = (i - (n - 1) / 2) * 0.24; s.rotation.z = (rand() - 0.5) * 0.12; g.add(s); }
+    const rail = new THREE.Mesh(new THREE.BoxGeometry(n * 0.24, 0.07, 0.07), dark); rail.position.y = 0.7; g.add(rail);
+    add(g, x, z, 0, yaw);
+  };
+  const tentAlong = Math.atan2(U.x, U.z);
+  yard.forEach(({ p }, i) => {
+    const k = rand(), q = jit(p, TILE * 0.3);
+    if (k < 0.2) { const m = new THREE.Mesh(ridgeTent, black); add(m, q.x, q.z, 0, tentAlong + Math.PI / 2 + (rand() - 0.5) * 0.15); } // soldiers' tents
+    else if (k < 0.32) fence(q.x, q.z, tentAlong + (i % 2 ? 0 : Math.PI / 2) + (rand() - 0.5) * 0.2, 5 + Math.floor(rand() * 3));
+    else if (k < 0.4) { // a rack of spears
+      const g = new THREE.Group(), bar = new THREE.Mesh(new THREE.BoxGeometry(1.1, 0.06, 0.06), wood); bar.position.y = 0.9; g.add(bar);
+      for (const s of [-0.5, 0.5]) { const leg = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.95, 0.06), wood); leg.position.set(s, 0.47, 0); g.add(leg); }
+      for (let j = 0; j < 5; j++) { const sp = new THREE.Mesh(new THREE.CylinderGeometry(0.02, 0.02, 1.9, 4), dark); sp.position.set(-0.4 + j * 0.2, 0.95, 0.06); sp.rotation.x = -0.18; g.add(sp); const tip = new THREE.Mesh(new THREE.ConeGeometry(0.04, 0.18, 4), iron); tip.position.set(-0.4 + j * 0.2, 1.93, -0.11); g.add(tip); }
+      add(g, q.x, q.z);
+    } else if (k < 0.46) { // a brazier, burning
+      const g = new THREE.Group(), bowl = new THREE.Mesh(new THREE.CylinderGeometry(0.28, 0.16, 0.25, 8), iron); bowl.position.y = 0.75; g.add(bowl);
+      for (let j = 0; j < 3; j++) { const leg = new THREE.Mesh(new THREE.BoxGeometry(0.04, 0.7, 0.04), dark); leg.position.set(Math.cos(j * 2.1) * 0.15, 0.35, Math.sin(j * 2.1) * 0.15); g.add(leg); }
+      const ember = new THREE.Mesh(new THREE.SphereGeometry(0.2, 6, 4), new THREE.MeshBasicMaterial({ color: '#ff8a2a' })); ember.position.y = 0.88; ember.scale.y = 0.5; g.add(ember);
+      add(g, q.x, q.z);
+    } else if (k < 0.52) { // stores: crates and barrels
+      const g = new THREE.Group();
+      for (let j = 0; j < 4; j++) { const c = j % 2 ? new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.5, 0.5), wood) : new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.22, 0.55, 8), dark); c.position.set((j % 2) * 0.55 - 0.27, 0.26 + (j > 1 ? 0.52 : 0), (j > 1 ? 0 : 0.3)); g.add(c); }
+      add(g, q.x, q.z);
+    } else if (k < 0.56) { // the Crown's banner
+      const g = new THREE.Group(), pole = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.04, 2.8, 5), dark); pole.position.y = 1.4; g.add(pole);
+      const flag = new THREE.Mesh(new THREE.PlaneGeometry(0.7, 1.0), crown); flag.position.set(0.37, 2.25, 0); g.add(flag);
+      const band = new THREE.Mesh(new THREE.PlaneGeometry(0.7, 0.12), new THREE.MeshLambertMaterial({ color: '#b08a3a', side: THREE.DoubleSide })); band.position.set(0.37, 2.0, 0.005); g.add(band);
+      add(g, q.x, q.z, 0, tentAlong + Math.PI / 2);
+    }
+  });
   // smoke rising from the burnt ground under the wall
   for (let i = 0; i < 5; i++) {
     const { p } = open[Math.floor(rand() * open.length)]; if (wallAt - along(p) > 12) continue;

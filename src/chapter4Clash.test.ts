@@ -83,7 +83,7 @@ test('with both towers taken a ram gets to the gate and breaks it, and the way i
   const c=startClashBattle(army()),b=c.battle;
   for(const u of b.units)if(u.side==='ally'&&!u.legion)u.rising=1e9;
   for(const g of c.garrisons)for(const u of g){u.fallen=true;u.hp=0;}
-  for(let i=0;i<150*20&&!b.clash!.breached;i++)stepClashBattle(c,.05);
+  for(let i=0;i<300*20&&!b.clash!.breached;i++)stepClashBattle(c,.05);
   assert.equal(b.clash!.breached,true);
   assert.ok(c.map.wallGate.every(t=>!t.wall));
 });
