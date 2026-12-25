@@ -1868,7 +1868,7 @@ let pendingStartCol = -1;
 let pendingStartRow = 0;
 /** 난이도 단계, asked as a run begins (the last choice offered first): 0 for a first run, 1 the standard; 승천 단계 will follow. Null: they went back. */
 const LEVELS = [
-  { name: '입문', line: '처음 하는 분께 추천 · 처음엔 기능이 원정을 따라 하나씩 열린다', chips: () => [`적 체력·공격 -${Math.round((1 - FOES.levelMight[0]) * 100)}%`, `보스 -${Math.round((1 - FOES.levelBossMight[0]) * 100)}%`] },
+  { name: '입문', line: '처음 하는 분께 추천 · 처음엔 기능이 원정을 따라 하나씩 열린다', chips: () => [`적 체력·공격 -${Math.round((1 - FOES.levelMight[0] / FOES.levelMight[1]) * 100)}%`, `보스 -${Math.round((1 - FOES.levelBossMight[0] / FOES.levelBossMight[1]) * 100)}%`] },
   { name: '기본', line: '원래 난이도 · 모든 기능', chips: () => [] as string[] },
   ...ASCENSION.map((A) => ({ name: A.name, line: A.chip, chips: () => ASCENSION.filter((x) => x.lv < A.lv).map((x) => x.name) })),
 ];
