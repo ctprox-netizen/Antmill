@@ -158,7 +158,8 @@ export class View {
   private tags = new Map<string, { el: HTMLElement; fill: HTMLElement; text: HTMLElement; shown: string; ly?: number; lift?: number }>(); // ly, lift: where the bar stood last frame and how far it was lifted (bars in a crowd keep their order and glide)
   private pops: { el: HTMLElement; v: UnitView; t: number; life?: number; hi?: number }[] = []; // skill and healing popups (life, hi: a boss's call, held longer and higher)
   /** 보스 패턴의 바닥 표시: rings, lanes and dust, faded in over the warning, held, then faded out. follow: kept under a unit. */
-  private marks: { mesh: THREE.Mesh; t: number; warn: number; life: number; peak: number; follow?: Unit }[] = [];
+  private marks: { mesh: THREE.Mesh; t: number; warn: number; life: number; peak: number; follow?: Unit; by?: Unit }[] = []; // by: the boss whose move it is (its marks go with it)
+  private casting?: Unit; // the boss whose move is being drawn
   /** 기절 별: three little stars round the head of each one stunned for long enough to read (not the blink of a 경직). */
   private stars = (() => {
     const shape = new THREE.Shape(); // a five-pointed star, flat, always facing up a little
@@ -529,7 +530,7 @@ export class View {
     mesh.rotation.y = facing;
     mesh.position.set(x, groundAt(this.b!.island, x, z) + 0.08, z);
     this.scene.add(mesh);
-    this.marks.push({ mesh, t: 0, warn, life: Math.max(warn, life), peak, follow });
+    this.marks.push({ mesh, t: 0, warn, life: Math.max(warn, life), peak, follow, by: this.casting });
   }
   private ringAt(r: number) { return new THREE.RingGeometry(r * 0.72, r, 36).rotateX(-Math.PI / 2); }
   /** A lane from where it stands out along its facing: `w` wide, `len` long. */
@@ -1289,7 +1290,7 @@ diffuseColor *= texture2D(map, wuv);
     this.fans = this.fans.filter((f) => f.t <= GENERAL.windup + 0.3 && !f.u.fallen);
     this.marks = this.marks.filter((m) => {
       m.t += dt;
-      const gone = m.t > m.life + 0.35 || !!m.follow?.fallen;
+      const gone = m.t > m.life + 0.35 || !!m.follow?.fallen || !!m.by?.fallen || b.phase === 'over'; // a felled boss's warnings go with it
       if (gone) { this.scene.remove(m.mesh); m.mesh.geometry.dispose(); (m.mesh.material as THREE.Material).dispose(); return false; }
       const o = m.t < m.warn ? 0.2 + (m.peak - 0.2) * (m.t / m.warn) + 0.12 * Math.sin(m.t * 14) : m.t < m.life ? m.peak : m.peak * (1 - (m.t - m.life) / 0.35);
       (m.mesh.material as THREE.MeshBasicMaterial).opacity = Math.max(0, o);
@@ -2534,6 +2535,7 @@ diffuseColor *= texture2D(map, wuv);
       case 'fogLift': this.fogTarget = 0; break;
       case 'boss': {
         if (!v) break;
+        this.casting = v.unit;
         if (e.move === 'windup') {
           const r = GENERAL.sweepRadius + BATTLE.unitRadius, half = Math.acos(GENERAL.sweepArc);
           const geo = new THREE.CircleGeometry(r, 20, Math.PI / 2 - half, half * 2).rotateX(-Math.PI / 2); // a fan pointing -z
