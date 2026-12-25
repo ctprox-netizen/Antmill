@@ -1753,6 +1753,7 @@ export const bossRelics = (realm: string): RelicId[] => RELIC_LIST.filter((r) =>
 export const MEETING = {
   xp: 1.7, // every 'all soldiers +XP' a meeting gives, times this (10 → 17, 15 → 26)
   heal: 2, // and up to this many of the hurt are well again once the meeting is done
+  goldPerRow: 0.06, // a meeting's gold grows with the road, as a fight's does (more foes, more coin): +6% each step of the chapter
 };
 export const RELIC_DROP = {
   battle: 0.4, battleTiers: [0.9, 0.1, 0], // a plain island won: now and then one, nearly always common

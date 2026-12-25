@@ -11,7 +11,7 @@ import { PATCH_NOTES } from './patchnotes';
 import { MEETING, CONVOY, CLASH, STREET, rewardMul, RELIC_TIER_NAME, bossRelics, PERK_FX, RUN_PERKS, RUN_PERK_LIST, PRISONER, type RunPerk, codexOriginOrder, codexRealmOrder, realmsForChapter, inlandRealm, BOSS_MOVES, BOSS_TIP, BOSS_TIP_SHORT, BOSS_OWN, isHouse, houseOf, bossKit, FOE_KIT, FOE_TREES, foePower, treeKind, foeRealm as kindRealm, type Realm, GENERAL, JARL, HERO_LOOKS, BATTLE, COUNTERS, SHORT, type GoalKind, type EliteKind, type BattleMode, CAMP, CAMPAIGN, HUTS, ELITES, EVENTS, FORMATIONS, FORMATION_LIST, FORMATION_KEYS, GOALS, GOAL, MODES, REP, type Formation, type Origin, FIELDS, FIELD_LIST, musterFor, foeTiers, lineup, HERO_LEVEL, FOES, ORIGINS, PEOPLES, capsAt, growthStep, PERKS, PERK_LEVELS, HERO_PERKS, PROMOTIONS, REALMS, RELICS, RELIC_DROP, RELIC_LIST, ROUTE, UNITS, MASTERY, finalKind, promoteCost, type Field, type Perk, type RelicId, type UnitKind } from './data.ts';
 import { makeContinentalBattlefield, makeIsland, northGround, type Island } from './island.ts';
 import {
-  HERO_POOL, campaignWon, canHire, heroPower, heroesLeft, hire, joinHero, armyMerit, meritOf, heroOffer, hireHero, heroCapOf, heroCostOf, newArmy, nextChapter, promote, promotions, nextXp, costOf, meetXpText, randomBand, soldierLabel,
+  HERO_POOL, campaignWon, canHire, heroPower, heroesLeft, hire, joinHero, armyMerit, meritOf, heroOffer, hireHero, heroCapOf, heroCostOf, newArmy, nextChapter, promote, promotions, nextXp, costOf, meetXpText, meetGoldText, randomBand, soldierLabel,
   rollStart, settle, capsOf, doctrineCtx, canChoose, eventChoiceBlock, makeCamp, meet, rankOf, repOf, type Army, type Hero, armyCap, choose, fits, hireCost, price, priceFor, wares, EVENT_HIRE, eventHirePrice,
   SQUADS, squadOf, heroSquadOf, prisonerPromotions, prisonerSteps, promotePrisoner, nextSquad, nextHeroSquad, offeredFace, mustered, type Soldier, dismissSoldier, buyEquipment, equipEquipment, canWear, sellEquipment, unequipEquipment,
   hireBoard, hireSlot, slotBlock, slotCost, slotOpen, enableDeveloperArmy, restoreDeveloperGold, goldText, developerChapter,
@@ -2434,6 +2434,7 @@ function drawMap() {
       if (!army.heroes.length && r.row < 0) { pendingStartCol = i; pendingStartRow = ri; showBegin(); }
       else enter(i, dev ? ri : undefined);
     };
+    const restsHere = p.type === 'event' && !veiled && !p.cleared; // a meeting rests a few of the hurt (MEETING.heal)
     /** The place told in the small card beside its coin: shown on hover, kept while the coin is chosen. */
     const describe = (full = false) => {
       $('map-gold').hidden = false;
@@ -2445,6 +2446,7 @@ function drawMap() {
         if (p.mode) marks.push(MODES[p.mode].name);
         if (host) marks.push(`⚔ 적 ${hostCount(host).reduce((n, [, c]) => n + c, 0)}명`);
         if (p.type === 'village' && p.origin) marks.push(isHouse(p.origin) ? '🤝 귀한 손님' : `🤝 ${REP.names[rankOf(army, p.origin)]} ${repOf(army, p.origin)}/${REP.ranks[REP.ranks.length - 1]}`);
+        if (restsHere) marks.push(`✚ 부상자 ${MEETING.heal}명 회복`);
         if (shut) marks.push(p.coastAssault && p.cleared ? '✓ 점령' : '🔒');
         $('map-gold').replaceChildren(el('div', { className: 'map-place-copy' }, el('b', {}, name), ...(marks.length ? [el('small', { className: 'map-brief' }, marks.join(' · '))] : [])));
         placePop(g);
@@ -2459,7 +2461,7 @@ function drawMap() {
         model.onclick = (event: MouseEvent) => { event.stopPropagation(); foeCard(host, kind, count, model); };
         models.append(model);
       }
-      $('map-gold').replaceChildren(nameplate, models, ...(veiled ? [el('small', { className: 'mode-note' }, '무슨 일이 기다릴지는 들어가 봐야 안다')] : scouted(p)));
+      $('map-gold').replaceChildren(nameplate, models, ...(restsHere ? [el('small', { className: 'mode-note' }, `들르면 부상자 최대 ${MEETING.heal}명 회복`)] : []), ...(veiled ? [el('small', { className: 'mode-note' }, '무슨 일이 기다릴지는 들어가 봐야 안다')] : scouted(p)));
       if (!reachable && !(current && isCombatPlace(p) && !p.cleared)) $('map-gold').append(el('span', { className: 'map-locked-note' }, p.coastAssault && p.cleared ? '점령 완료' : p.locked ? '준비 중 · 비활성화' : '아직 갈 수 없는 곳'));
       placePop(g);
     };
@@ -2530,7 +2532,7 @@ function scouted(p: Place): Node[] {
   }
   if (p.type === 'event' && p.event) {
     if (p.event === 'merchant' || p.event === 'ruins') return [line(p.event === 'merchant' ? '유물' : '남은 유물', wares(army, p).map((r) => RELICS[r].name).join(', '))];
-    return [line('선택지', meetXpText(EVENTS[p.event].options.join(' / ')))];
+    return [line('선택지', meetGoldText(army, meetXpText(EVENTS[p.event].options.join(' / '))))];
   }
   if (p.type === 'camp') return [line('야영지', `훈련 또는 보급, 부상 회복 ${Math.round(CAMP.healChance * campMul(army) * 100)}%`)];
   return [];
@@ -2922,7 +2924,7 @@ function showStop(p: Place, said = '') {
       }, resultHead: '야영 준비 완료', result: said || '병사들은 휴식을 마치고 다시 행군할 준비를 마쳤습니다.' });
     return;
   }
-  const options = ev ? ev.options.map(meetXpText).map((t, i) => (i === 0 && EVENT_HIRE[p.event!] !== undefined ? t.replace(`금 ${EVENT_HIRE[p.event!]}`, `금 ${eventHirePrice(army, p.event!)}`) : t)
+  const options = ev ? ev.options.map(meetXpText).map((t) => meetGoldText(army, t)).map((t, i) => (i === 0 && EVENT_HIRE[p.event!] !== undefined ? t.replace(`금 ${EVENT_HIRE[p.event!]}`, `금 ${eventHirePrice(army, p.event!)}`) : t)
     .replace(/금 \+(\d+)/g, (_, n) => `금 +${Math.round(Number(n) * rewardMul(army.route.chapter))}`)) : [];
   // 그림책형: the picture and story on the left, choice cards and independent confirmation on the right
   $('village-hire').className = `event-layout evb event-${p.event ?? 'road'}`;
@@ -5959,7 +5961,7 @@ function frame(now: number) {
     for (const e of battle.events) {
       if (e.type === 'outpost') { const o = battle.clash?.outposts; toast(`망루 함락! (${o?.filter((x) => x.taken).length ?? 0}/${o?.length ?? 0}) 그쪽 성벽의 사격이 멈춥니다`); }
       if (e.type === 'gate' && e.broken) toast('성문 돌파! 안뜰로 진격하세요');
-      if (e.type === 'fog') toast(battle.boss && e.last ? `${bossName()} 출현` : `${realmNow().foe} 출현`);
+      if (e.type === 'fog' && battle.boss && e.last) toast(`${bossName()} 출현`); // a plain wave is told by the countdown bar; the boss's coming still gets its line
       sfx.event(e, battle);
       if (e.type === 'relic') relicAtWork(e.relic);
       if (e.type === 'mercsCome') toast(`용병단 도착! ${e.n}명이 대열을 갖춰 진격합니다`);
