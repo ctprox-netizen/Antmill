@@ -3,7 +3,7 @@
 import { hasSkill } from './skills.ts';
 import { DOCTRINES, SHATTER, DOC_RULE, doctrineTier, doctrineCount, mergeFx, type DoctrineFx, type DoctrineId } from './doctrine.ts';
 import { newTally, hitKind, type Tally } from './battleWhy.ts';
-import { musterFor, isHouse, BIG_WALL, TAUNT_REACH, SHIELD_WALL_REACH, PAVISE, RAGE, PIKE_RANK, HIGH_SADDLE, WOLF_BANNER, HOUNDS, LASSO, ASC, asc, type WoundId, CROSSBOW_SHOTS, CLASH, MACE_KINDS, inlandRealm, FOE_TREES, TACTICS, foeGrowth, growthStep, pressAt, JARL, BOSS_KITS, BOSS_OWN, bossKit, FOE_KIT, FLANK, PATH, fieldMix, RAID, REALMS, MASS, BATTLE, COUNTERS, CAMPAIGN, CAPTAIN, ELITES, FIELDS, FOES, FORM, GENERAL, GOAL, HUTS, MODE, MODES,  PRISONER, CONTRACT, type BattleMode, type Formation, type GoalKind, MASTERY, MELEE, PERKS, ROUTE, UNITS, WAVES, DIRECT_FIRE, foeTier, foeTiers, foeTierOf, stageMight, treeTier, foeLine, foeAt, foePower, wavesFor, type EliteKind, type Field, type Perk, type Realm, type RelicId, type UnitKind, type UnitStats, RELIC_DROP, PROMOTIONS, type TraitMods } from './data.ts';
+import { MERCS, musterFor, isHouse, BIG_WALL, TAUNT_REACH, SHIELD_WALL_REACH, PAVISE, RAGE, PIKE_RANK, HIGH_SADDLE, WOLF_BANNER, HOUNDS, LASSO, ASC, asc, type WoundId, CROSSBOW_SHOTS, CLASH, MACE_KINDS, inlandRealm, FOE_TREES, TACTICS, foeGrowth, growthStep, pressAt, JARL, BOSS_KITS, BOSS_OWN, bossKit, FOE_KIT, FLANK, PATH, fieldMix, RAID, REALMS, MASS, BATTLE, COUNTERS, CAMPAIGN, CAPTAIN, ELITES, FIELDS, FOES, FORM, GENERAL, GOAL, HUTS, MODE, MODES,  PRISONER, CONTRACT, type BattleMode, type Formation, type GoalKind, MASTERY, MELEE, PERKS, ROUTE, UNITS, WAVES, DIRECT_FIRE, foeTier, foeTiers, foeTierOf, stageMight, treeTier, foeLine, foeAt, foePower, wavesFor, type EliteKind, type Field, type Perk, type Realm, type RelicId, type UnitKind, type UnitStats, RELIC_DROP, PROMOTIONS, type TraitMods } from './data.ts';
 import { soldierMods } from './traits.ts';
 import { COMMAND, DOCTRINE_LABEL, assignCommandRoles, chooseDoctrine, threatProfile, type CommandRole, type Doctrine, type Threat } from './enemyDoctrine.ts';
 import { DIRS, TILE, dist, fromWorld, key, neighbours, rng, toWorld } from './hex.ts';
@@ -88,6 +88,7 @@ export interface Unit {
   walkIn?: { x: number; z: number; t: number }; // 4장 대회전: coming in out of the mist from here, over t seconds (while rising): drawn walking, out of the fight
   outpost?: boolean; // 4장 대회전: one of a small camp's garrison: goes for whoever comes close, unlike the gate's ranks
   legion?: boolean; // 4장 대회전: one of the coalition's, steered by the field, not the player
+  merc?: boolean; // 계약 용병단: hired for this fight, coming in with the second wave, steered by itself
   prisoner?: boolean; // 포로 징집: a captured foe fighting for the army, steered by itself
   summoned?: boolean; // called in mid-fight beyond the scouted host (raised, horn guard, boat crew, a seal grave's endless stream): no gold, no experience
   hut?: number; // 오두막: the one of b.huts it is out to burn
@@ -220,6 +221,7 @@ export type BattleEvent =
   | { type: 'drop'; id: number; levels: number }
   | { type: 'sea'; id: number }
   | { type: 'fled'; id: number } // a raider reached its boat
+  | { type: 'mercsCome'; n: number } | { type: 'mercsBreak' } // 계약 용병단: in with the second wave; three in ten down, half walk off
   | { type: 'charging'; id: number; target: number } // a rider at full gallop on a foe: its charge is coming
   | { type: 'shatter'; id: number; by: number } // 도끼 부대: a foe's shield broken to pieces
   | { type: 'counter'; id: number; word: string } // 상성: a matchup won, called out over the one it beat // shoved off a cliff
@@ -306,6 +308,7 @@ export interface Battle {
   sealTurn?: number; // 무덤 봉인: which open grave sends the next of the dead
   seals?: number[]; // 무덤 봉인: seconds stood on each grave so far (GOAL.sealTime shuts it)
   pool?: [UnitKind, number][]; // 무덤 봉인: the dead still to come out of the graves, with their tiers
+  mercs?: { kinds: UnitKind[]; arrived?: boolean; routed?: boolean; ids?: number[]; home?: { x: number; z: number } }; mercThink?: number; // 계약 용병단: who comes, and how it went
   prisonerBench?: { id: number; kind: UnitKind; tier: number; hurt?: boolean }[]; // 포로 부대: those formed for this fight, not yet called
   prisonersCalled?: boolean;
   prisonerThink?: number;
@@ -1195,8 +1198,8 @@ export const SELLSWORD_SQUAD = 11;
 /** Those that steer themselves: the 포로 부대 and the sellsword take no orders from the player. */
 /** Who fights by the AI's own manoeuvres (wheeling riders, skirmishers stepping back, hit and run): the foe, the prisoners,
  *  and in a skirmish (모의 전투 자동, the title screen) our own side too. */
-export const aiSteered = (b: Pick<Battle, 'hunt'>, u: Unit) => u.side === 'enemy' || !!u.prisoner || (!!b.hunt && u.side === 'ally');
-export const selfSteered = (u: Unit) => !!u.prisoner || !!u.sellsword || !!u.legion;
+export const aiSteered = (b: Pick<Battle, 'hunt'>, u: Unit) => u.side === 'enemy' || !!u.prisoner || !!u.merc || (!!b.hunt && u.side === 'ally');
+export const selfSteered = (u: Unit) => !!u.prisoner || !!u.sellsword || !!u.legion || !!u.merc;
 /** The sellsword keeps close by the army and goes for any foe that comes near it, or near itself; with none, it walks back to the army. */
 function sellswordStep(b: Battle) {
   const blades = b.units.filter((u) => u.sellsword && alive(u) && u.rising <= 0);
@@ -1218,6 +1221,72 @@ function sellswordStep(b: Battle) {
       order(b, [s.id], { x: c.x + Math.cos(a) * CONTRACT.follow * 0.7, z: c.z + Math.sin(a) * CONTRACT.follow * 0.7 });
     }
   }
+}
+/** 계약 용병단 (squad MERC_SQUAD): no card, no orders. */
+export const MERC_SQUAD = 12;
+/** 계약 용병단: hire the company for this fight; it marches in with the second wave. */
+export function hireMercs(b: Battle, kinds: UnitKind[]) { if (kinds.length) b.mercs = { kinds: [...kinds] }; }
+/** They come in behind the camp, drawn up: the shields and blades in front, the shooters a step behind, facing the foe. */
+function callMercs(b: Battle) {
+  const m = b.mercs;
+  if (!m || m.arrived) return;
+  m.arrived = true;
+  const camp = b.island.camp, c = toWorld(camp), graves = b.island.graves;
+  const gx = graves.reduce((a, g) => a + toWorld(g).x, 0) / (graves.length || 1), gz = graves.reduce((a, g) => a + toWorld(g).z, 0) / (graves.length || 1);
+  const L = Math.hypot(c.x - gx, c.z - gz) || 1, bx = (c.x - gx) / L, bz = (c.z - gz) / L;
+  let at = { x: c.x, z: c.z }, tile = camp;
+  for (const d of [3, 2.5, 2, 1.5, 1]) {
+    const p = { x: c.x + bx * d, z: c.z + bz * d }, t = tileAt(b, p.x, p.z);
+    if (t && !t.wall && !t.tree && t.h === camp.h && t.ramp < 0) { at = p; tile = t; break; }
+  }
+  m.home = { ...at };
+  const front = m.kinds.filter((k) => !UNITS[k].ranged), back = m.kinds.filter((k) => UNITS[k].ranged);
+  const px = -bz, pz = bx; // across the line
+  const put = (row: UnitKind[], depth: number) => row.map((k, i) => {
+    const u = addUnit(b, 'ally', k, tile, false, -1);
+    u.merc = true; u.squad = MERC_SQUAD; u.form = 'square';
+    const off = (i - (row.length - 1) / 2) * 0.75;
+    place(b, u, at.x + px * off + bx * depth, at.z + pz * off + bz * depth);
+    u.facing = Math.atan2(-bx, -bz);
+    u.rising = 1.2;
+    startLandWalk(b, u);
+    b.events.push({ type: 'rise', id: u.id });
+    return u.id;
+  });
+  m.ids = [...put(front, 0), ...put(back, 0.9)];
+  b.events.push({ type: 'mercsCome', n: m.ids.length });
+  b.mercThink = 0;
+}
+/** The company keeps its ranks and goes for the nearest foes; a man who sees one close runs at it. Paid only so far:
+ *  when three in ten are down, half of those standing turn for home. */
+function mercStep(b: Battle) {
+  const m = b.mercs;
+  if (!m?.ids?.length) return;
+  const men = m.ids.map((id) => b.units.find((u) => u.id === id)).filter((u): u is Unit => !!u);
+  if (!m.routed && men.filter((u) => u.fallen && !u.fled).length >= men.length * MERCS.breakAt) {
+    m.routed = true;
+    const standing = men.filter((u) => alive(u) && !u.flee).sort((a, c) => a.hp / a.maxHp - c.hp / c.maxHp);
+    for (const u of standing.slice(0, Math.floor(standing.length / 2))) { u.flee = true; u.target = null; u.march = u.amove = false; }
+    b.events.push({ type: 'mercsBreak' });
+  }
+  const live = men.filter((u) => alive(u) && !u.flee && u.rising <= 0);
+  if (!live.length) return;
+  const foes = b.units.filter((o) => o.side === 'enemy' && alive(o) && o.rising <= 0);
+  for (const u of live) {
+    if (u.target && alive(u.target)) continue;
+    u.target = null;
+    let n: Unit | null = null;
+    for (const o of foes) if (d2(u, o) <= BATTLE.aggro && (!n || d2(u, o) < d2(u, n))) n = o;
+    if (n) { u.target = n; u.march = u.amove = false; }
+  }
+  if (b.t < (b.mercThink ?? 0)) return;
+  b.mercThink = b.t + MERCS.rethink;
+  const free = live.filter((u) => !u.target);
+  if (!free.length || !foes.length) return;
+  const mx = free.reduce((a, u) => a + u.x, 0) / free.length, mz = free.reduce((a, u) => a + u.z, 0) / free.length;
+  const aim = foes.reduce((q, o) => (Math.hypot(o.x - mx, o.z - mz) < Math.hypot(q.x - mx, q.z - mz) ? o : q));
+  for (const u of free) u.form = 'square';
+  order(b, free.map((u) => u.id), { x: aim.x, z: aim.z }, false, true);
 }
 /** 포로 부대 (squad PRISON_SQUAD): it has no card and takes no orders from the player. */
 export const PRISON_SQUAD = 10;
@@ -1357,6 +1426,7 @@ function rise(b: Battle) {
     if(inland && b.mode!=='breach')for(const u of group)startLandWalk(b,u);
   }
   b.wave++;
+  if (b.wave === 2 && b.mercs && !b.mercs.arrived) callMercs(b); // 계약 용병단: with the second wave
   if (rel(b, 'drum')) { b.drumUntil = b.t + 5; b.events.push({ type: 'relic', relic: 'drum' }); }
   if (rel(b, 'tombSeal')) { b.tombUntil = b.t + 12; b.events.push({ type: 'relic', relic: 'tombSeal' }); } // 왕릉의 군령패 // the drums beat as the dead climb out
   b.nextWave = b.t + (tac(b, 'pincer') && b.wave % 2 === 1 && b.island.graves.length >= 2 ? TACTICS.pincerGap : BATTLE.waveEvery); // 협공: the next wave climbs out of another grave hard on this one's heels
@@ -2224,6 +2294,7 @@ export function step(b: Battle, dt: number) {
   }
   waves(b);
   if (b.prisonersCalled) prisonerStep(b);
+  if (b.mercs?.arrived) mercStep(b);
   sellswordStep(b);
   mercenaryMorale(b);
   updateEnemyCommands(b);
@@ -2276,7 +2347,7 @@ export function step(b: Battle, dt: number) {
   const foes = b.units.some((u) => alive(u) && u.side === 'enemy');
   const g = b.goal ? goalState(b) : b.mode ? modeState(b) : null;
   // a boss island ends like any other: the boss down is not enough, every foe must fall
-  if (!b.units.some((u) => alive(u) && u.side === 'ally') || g?.lost) end(b, false);
+  if (!b.units.some((u) => alive(u) && u.side === 'ally' && !u.merc) || g?.lost) end(b, false); // hired blades alone do not hold the field
   else if (g ? g.done : !foes && b.wave >= b.waves.length) {
     // 주술사 사냥: with the last marked shaman down the rest of the dead crumble
     // 북방: with the goal won the raiders left take to the boats
@@ -2431,7 +2502,7 @@ function act(b: Battle, u: Unit, dt: number) {
   if (u.flee) { // a broken raider runs for its boat; there it is gone
     if (u.wheelPhase) endEnemyWheel(b,u,true);
     u.foe = null;
-    const boat = toWorld(b.island.graves[u.entryAt ?? u.landAt ?? (u.wave ?? 0) % b.island.graves.length]);
+    const boat = u.merc && b.mercs?.home ? b.mercs.home : toWorld(b.island.graves[u.entryAt ?? u.landAt ?? (u.wave ?? 0) % b.island.graves.length]); // a broken sellsword walks off the way it came
     if (d2(u, boat) < 0.7) { u.fallen = true; u.fled = true; b.events.push({ type: 'fled', id: u.id }); return; }
     return moveTo(b, u, boat, dt);
   }
@@ -5097,6 +5168,7 @@ export function result(b: Battle): BattleResult {
     heroKills: new Map(allies.filter((u) => u.hero).map((u) => [u.armyId, u.kills])),
     fallen: allies.filter((u) => u.fallen && !u.hero && !(u.sea && u.hp > 0)).map((u) => u.armyId), // a swimmer lived
     fallenHeroes: allies.filter((u) => u.fallen && u.hero).map((u) => u.armyId),
+    ...(b.mercs ? { mercs: { n: b.mercs.kinds.length, came: !!b.mercs.arrived, lost: b.units.filter((u) => u.merc && u.fallen && !u.fled).length, routed: !!b.mercs.routed, alive: b.units.filter((u) => u.merc && alive(u)).map((u) => u.kind) } } : {}),
     ...(b.shrine ? { shrine: b.shrine.hp / b.shrine.max } : {}),
     ...(b.huts?.length ? { huts: [b.huts.filter((h) => h.hp > 0).length, b.huts.length] as [number, number] } : {}),
     ...(b.felled ? { felled: b.felled } : {}),

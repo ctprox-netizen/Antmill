@@ -1,8 +1,8 @@
 // 이야기 이벤트 (슬레이 더 스파이어식): a road meeting in scenes. A choice may be locked to what the army holds (a hero's
 // weapon, men of a people, a kind of soldier, gold, the hurt), may be a gamble with its odds shown, may mark a soldier with a
 // 기질 for good or ill, may lead into a fight with a prize, and may set something going that pays out a few steps later.
-import { addRecruit, campHeal, campHealPct, eventHirePrice, gainRep, hasRoom, heal, injure, meritUps, owns, priceFor, take, wares, type Army, type Soldier } from './army.ts';
-import { CAMP, NOBLE_COMPANY, ORIGINS, PROMOTIONS, RELICS, RELIC_DROP, TRAITS, UNITS, WOUNDS, houseOf, promoteXp, rewardMul, type EventId, type RelicId, type TraitId, type UnitKind } from './data.ts';
+import { mercCompany, addRecruit, campHeal, campHealPct, eventHirePrice, gainRep, hasRoom, heal, injure, meritUps, owns, priceFor, take, wares, type Army, type Soldier } from './army.ts';
+import { MERCS, CAMP, NOBLE_COMPANY, ORIGINS, PROMOTIONS, RELICS, RELIC_DROP, TRAITS, UNITS, WOUNDS, houseOf, promoteXp, rewardMul, type EventId, type RelicId, type TraitId, type UnitKind } from './data.ts';
 import { realmOf, routePeoples, type Place } from './route.ts';
 import type { Field } from './data.ts';
 import { EQUIPMENT, drawEquipment, equipmentTierForRow } from './equipment.ts';
@@ -582,6 +582,18 @@ const NEW_STORIES: Partial<Record<EventId, Story>> = {
       { ic: 'escort', title: '우두머리와 팔씨름한다', chips: () => [{ t: '40%: 3티어 병사 무료', c: 'g' }, { t: '60%: 고참 「소심함」', c: 'r' }], odds: () => 0.4,
         win: end((a) => { hireUp(a, 2); return '우두머리의 손등이 탁자에 닿았다. 약속대로 한 명을 내주었다.'; }), lose: end((a) => { mark(veteran(a), 'timid'); return '고참의 팔이 꺾였다. 용병들의 비웃음이 오래 남았다.'; }) },
       { ic: 'fast', title: '거절한다', chips: () => [xpChip(5)], win: end((a) => { xpAll(a, 5); return '용병들은 어깨를 으쓱하고 떠났다.'; }) },
+    ] },
+  } },
+  sellswords: { start: 'camp', scenes: {
+    camp: { line: '금만 맞으면 두 번째 물결 때 달려가 주지', text: '길가 모닥불 앞에 동전과 칼을 그린 깃발이 꽂혀 있다. 흉터투성이 대장이 일어서서 다음 싸움에 쓸 칼을 판다. 부리는 건 우리 몫이 아니라고 못 박는다.', choices: [
+      { ic: 'recruit', title: '계약한다', gold: MERCS.gold,
+        chips: () => [{ t: `금 -${MERCS.gold}`, c: 'r' }, { t: `다음 전투 용병 ${MERCS.n}명`, c: 'g' }, { t: '적 2웨이브에 합류 · 조종 불가', c: 'n' }],
+        win: end((a) => { pay(a, MERCS.gold); a.contract = mercCompany(a); put({ k: 'none', what: `계약 용병 ${MERCS.n}명 · 다음 전투 2웨이브에 합류` }); return '대장이 동전을 깨물어 보고는 고개를 끄덕였다. "두 번째 물결 때 보세."'; }) },
+      { ic: 'pouch', title: '값을 깎는다', gold: MERCS.haggle, odds: () => MERCS.haggleOdds,
+        chips: () => [{ t: `금 -${MERCS.haggle}`, c: 'r' }, { t: `${Math.round(MERCS.haggleOdds * 100)}%: 용병 ${MERCS.n}명`, c: 'g' }, { t: `${Math.round((1 - MERCS.haggleOdds) * 100)}%: 그냥 떠남`, c: 'r' }],
+        win: end((a) => { pay(a, MERCS.haggle); a.contract = mercCompany(a); put({ k: 'none', what: `계약 용병 ${MERCS.n}명 · 다음 전투 2웨이브에 합류` }); return '대장이 혀를 차며 손을 맞잡았다. "싼 값엔 싼 칼이오."'; }),
+        lose: end(() => { put({ k: 'none', what: '용병단이 떠났다' }); return '대장이 모닥불을 걷어차고 침을 뱉었다. 용병들은 깃발을 뽑아 들고 안개 속으로 사라졌다.'; }) },
+      { ic: 'fast', title: '보낸다', chips: () => [{ t: '아무 일 없음', c: 'n' }], win: end(() => { put({ k: 'none', what: '용병단이 떠났다' }); return '용병들은 어깨를 으쓱하고 다음 손님을 찾아 떠났다.'; }) },
     ] },
   } },
   fieldHospital: { start: 'tent', scenes: {

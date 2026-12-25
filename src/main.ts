@@ -35,7 +35,7 @@ import { DEED_NOTE, judgeDeeds, loadDeeds, saveDeeds } from './deeds.ts';
 for (const d of loadDeeds(localStorage).open) openDoctrine(d); // 해금 기록: the later doctrines opened in earlier runs
 import { HIRE, nobleExtraAt, ASC, asc, ASCENSION, MAX_LEVEL, TRAIT, TRAITS, WOUNDS, type TraitId, type WoundId, type RelicFit } from './data.ts';
 import { hardenRoute, routePeoples, choices, commit, finished, go, unchoose, developerJump, drawRealm, hostStage, isCombatPlace, realmOf, routeStage, type Place, type HireSlot, type Route } from './route.ts';
-import { addFoeHero, rollTactics, attack, terrainAt, callPrisoners, forceWin, selfSteered, clearQueue, queueOrder, lineOrder, goalState, modeState, cartProgress, escortWaveAt, holdGround, matchPace, stop, hostFor, hasSwordSwap, type Host, order, readyStats, result, setFormation, startBattle, startSkirmish, step, type Battle, type Unit } from './battle.ts';
+import { hireMercs, addFoeHero, rollTactics, attack, terrainAt, callPrisoners, forceWin, selfSteered, clearQueue, queueOrder, lineOrder, goalState, modeState, cartProgress, escortWaveAt, holdGround, matchPace, stop, hostFor, hasSwordSwap, type Host, order, readyStats, result, setFormation, startBattle, startSkirmish, step, type Battle, type Unit } from './battle.ts';
 /** The title skirmish: how much more the dead host is worth than the band, for about even odds (found by simulation). */
 const SKIRMISH_EDGE = 1.2; // the tree's T3–T4 kinds carry more than their health and blows show (armour, volleys, charges), so a little less of them
 import { GEAR_TAG, Preview, View, kindColor, loadAssets, portrait, woundSpot, terrainPortrait, type PreviewMotion } from './view.ts';
@@ -1822,6 +1822,7 @@ function gainStrip(rep: ReturnType<typeof settle>, fresh: Map<UnitKind, number>)
   if (rep.rescued) card(face(rep.rescued), '구출 합류', 'join', `${UNITS[rep.rescued].name} 합류`);
   if (rep.noble && rep.noble !== 'full') card(face(rep.noble), '합류', 'join', `${UNITS[rep.noble].name} 합류`);
   for (const x of rep.named) card(face(x.kind), x.name ?? '', 'named', `이름 획득: ${UNITS[x.kind].name} → ${x.name}`);
+  if (rep.mercs?.joined) card(face(rep.mercs.joined.kind), rep.mercs.joined.name ?? '', 'join', `용병 합류: ${UNITS[rep.mercs.joined.kind].name} ${rep.mercs.joined.name ?? ''}`);
   const who = (f: Face) => f.hero ? el('img', { src: portrait(f.kind, 0, 2.4, f.look), alt: '' }) : face(f.kind);
   for (const f of rep.faces?.dead ?? []) card(who(f), '전사', 'fallen', `전사: ${f.name}`, '✝');
   for (const f of rep.faces?.injured ?? []) { // the bandaged picture; tapped, the wounded place glows on it
@@ -3470,7 +3471,8 @@ function storyStop(p: Place, said: string) {
   const camp = p.type === 'camp';
   const ev = camp ? { name: p.title ?? '야영지', head: '휴식', line: '불가에 모여 숨을 고른다', text: '다음 여정을 준비할 시간입니다.' } : p.event === 'merchant' ? { ...EVENTS.merchant, name: '떠돌이 상인', head: '행상' } : p.event === 'ruins' ? { ...EVENTS.ruins, name: p.title ?? '버려진 진지', head: '수색' } : EVENTS[p.event!];
   const realmName = REALMS[realmOf(army.route)].name;
-  const art = camp ? `assets/${realmArt('camp-night')}.webp` : p.event === 'merchant' ? `assets/${realmArt('trader-stall')}.webp` : p.event === 'ruins' ? 'assets/ui/ev-ruins.webp' : `assets/ui/ev-${p.event}.webp`;
+  const gone = p.event === 'sellswords' && (p.stock <= 0 || !sc) && !army.contract?.length; // the company walked off: the empty camp
+  const art = camp ? `assets/${realmArt('camp-night')}.webp` : p.event === 'merchant' ? `assets/${realmArt('trader-stall')}.webp` : p.event === 'ruins' ? 'assets/ui/ev-ruins.webp' : `assets/ui/ev-${gone ? 'sellswordsGone' : p.event}.webp`;
   const tag = camp ? '휴식' : p.event === 'merchant' ? '상점' : p.event === 'ruins' ? '수색' : '이야기';
   const done = p.stock <= 0 || !sc;
   $('village-title').textContent = ev.name;
@@ -4116,6 +4118,7 @@ $('start').onclick = () => {
     $('retreat-flag').hidden = false;
     if (here()?.type === 'boss' && army.route.chapter === 1 && !army.developerMode) { earnPerk(localStorage); wantTip('perk'); } // 특전: reaching the 1장 boss is enough, win or lose
     battle = here()?.coastAssault ? startCoastBattle(army,islandSeed()).battle : here()?.clash ? startClashBattle(army,islandSeed()).battle : here()?.convoy ? startConvoyBattle(army,islandSeed()).battle : here()?.street ? startStreetBattle(army,islandSeed()).battle : startBattle(campaignIsland(), army, islandSeed(), here()?.type === 'boss', here()?.elite ?? here()?.type === 'elite', here()?.goal, hostHere() ?? undefined, here()?.mode);
+    armMercs();
     view.show(battle);
     show('hud'); devWinButton();
     hudRelics(); doctrineBanner();
@@ -4806,6 +4809,7 @@ $('retreat-restart').onclick = () => {
   attemptStart = army.runHistory?.elapsedMs ?? 0;
   chargeTold = false; throwTold = false; bossTold.clear();
   battle = here()?.coastAssault ? startCoastBattle(army,islandSeed()).battle : here()?.clash ? startClashBattle(army,islandSeed()).battle : here()?.convoy ? startConvoyBattle(army,islandSeed()).battle : here()?.street ? startStreetBattle(army,islandSeed()).battle : startBattle(campaignIsland(), army, islandSeed(), here()?.type === 'boss', here()?.elite ?? here()?.type === 'elite', here()?.goal, hostHere() ?? undefined, here()?.mode);
+  armMercs();
   view.show(battle);
   retreatMenu.hidden = true;
   show('hud'); devWinButton();
@@ -5023,6 +5027,7 @@ function finish(won: boolean) {
         ...rep.levelUps.map((h) => el('p', { className: 'lvup' }, el('img', { src: portrait(h.kind, 0, 2.4, h.look), alt: '' }), el('span', {}, `★ ${h.name} 공훈 ${armyMerit(army, h)}단계! ★`), el('i', {}, String(armyMerit(army, h))))),
         ...(rep.huts && !storyFight ? [el('p', { className: rep.huts[0] === rep.huts[1] ? 'hut up' : 'hut', innerHTML: `${icon('house')}오두막 ${rep.huts[0]}/${rep.huts[1]} 지킴 · 보너스 금 +${Math.round(rep.huts[0] * HUTS.gold * rewardMul(army.route.chapter))}` })] : []),
         ...(rep.dead.length ? [line('dead', `전사: ${rep.deadNames.join(', ')}`)] : []),
+        ...(rep.mercs?.came ? [line(rep.mercs.joined ? 'up' : 'sub', `계약 용병 ${rep.mercs.n}명 참전 · 전사 ${rep.mercs.lost}명${rep.mercs.routed ? ' · 절반이 계약을 깨고 떠남' : ''}${rep.mercs.joined ? ` · ${rep.mercs.joined.name}이(가) 남아 정식으로 합류` : ''}`)] : []),
         ...rep.nicknamed.map(x => line('up', `별명 획득: ${soldierLabel(x)}`)),
         ...(rep.scarred?.length ? [line('wound-t', `흉터: ${rep.scarred.join(', ')}`)] : []),
         ...(rep.recoveryAttempts.fought ? [line(rep.recovered.fought.length ? 'up' : 'sub',
@@ -5070,6 +5075,13 @@ function finish(won: boolean) {
   if (legendPick.length) setTimeout(() => pickLegend(legendPick, army.level ?? 1), 900);
 }
 
+/** 계약 용병단: a plain fight takes the hired company along (a meeting's fight and 4장's set battles wait for the next). */
+function armMercs() {
+  const p = here();
+  if (!army.contract?.length || !battle || p?.storyWin || p?.coastAssault || p?.clash || p?.convoy || p?.street) return;
+  hireMercs(battle, army.contract);
+  toast(`계약 용병 ${army.contract.length}명: 적 2웨이브 때 합류합니다`);
+}
 let settleTimer: ReturnType<typeof setTimeout> | undefined;
 let endStep = () => false;
 $('next').onclick = () => { if (endStep()) return; if (army.offer?.length) return showSpoils(); if (nextChapterDue()) return enterNextChapter(); showMap(); };
@@ -5917,6 +5929,8 @@ function frame(now: number) {
       if (e.type === 'fog') toast(battle.boss && e.last ? `${bossName()} 출현` : `${realmNow().foe} 출현`);
       sfx.event(e, battle);
       if (e.type === 'relic') relicAtWork(e.relic);
+      if (e.type === 'mercsCome') toast(`용병단 도착! ${e.n}명이 대열을 갖춰 진격합니다`);
+      if (e.type === 'mercsBreak') toast('용병들이 겁을 먹었다: 절반이 계약을 깨고 전장을 떠납니다');
       if (e.type === 'end') {
         const test = testing; // a test fight never reaches finish(): it would settle (and save) the made-up army
         // Let the finishing-blow close-up play out before the result covers it.
