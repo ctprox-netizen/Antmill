@@ -2,6 +2,9 @@
 export interface PatchNote { v: string; d: string; items: string[] } // d: the day it shipped (KST, YYYY-MM-DD): the notes are tabbed by day
 
 export const PATCH_NOTES: PatchNote[] = [
+  { v: '0.226.2', d: '2026-12-25', items: [
+    '런 요약 카드와 원정 기록에서 장수가 기본 모습으로 보이던 문제 수정.',
+  ] },
   { v: '0.226.1', d: '2026-12-25', items: [
     '이야기 삽화 13장, 백십자 지형 4장, 문장 2장에 남아 있던 이미지 생성 표시 제거.',
   ] },
