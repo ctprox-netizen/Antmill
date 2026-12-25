@@ -15,11 +15,11 @@ test('교리: three steps at 3·6·9 of its soldiers, each with words and number
   }
 });
 
-test('교리: the offer is the nearest to whole and one more, never one held; they stack', () => {
+test('교리: the offer is the nearest to whole and two more, never one held; they stack', () => {
   const kinds = Array(7).fill('shieldbearer') as UnitKind[];
   assert.equal(doctrineCount('shieldWall', kinds), 7);
   const o = doctrineOffer(kinds, [], DOCTRINE_LIST, () => 0.5);
-  assert.equal(o.length, 2); assert.ok(['shieldWall', 'mountainBlood'].includes(o[0]), o[0]); assert.notEqual(o[1], o[0]); // 방패병 are of the mountain too
+  assert.equal(o.length, 3); assert.equal(new Set(o).size, 3); assert.ok(['shieldWall', 'mountainBlood'].includes(o[0]), o[0]); // 방패병 are of the mountain too
   assert.ok(!doctrineOffer(kinds, ['shieldWall'], DOCTRINE_LIST, () => 0.5).includes('shieldWall'));
   assert.equal(doctrineOffer(kinds, ['mountainBlood'], DOCTRINE_LIST, () => 0.5)[0], 'shieldWall');
   const a = newArmy(1, ['conscript'], 4); a.docOffer = o; a.offer = ['generalHelm'];
@@ -43,4 +43,143 @@ test('교리: the fight counts those sent in and sets the step on them alone', (
   assert.equal(hp(b, 'spearman'), hp(plain, 'spearman'), 'the rest do not');
   a.soldiers.slice(0, 4).forEach((s) => { s.squad = 0; }); // four left at camp: five sent in
   assert.equal(startBattle(makeIsland(21), a, 21).docs?.[0].tier, 1);
+});
+
+test('도끼 부대: three blows break a shield for good (never a general\'s); the bare man takes more, its shield guards nothing', async () => {
+  const { addUnitAt, hurt, kitOf } = await import('./battle.ts');
+  const { UNITS } = await import('./data.ts');
+  const kinds = Array(9).fill('axeman') as UnitKind[];
+  const a = newArmy(1, kinds as never, 21);
+  a.soldiers.forEach((s, i) => { s.kind = kinds[i]; s.squad = 1; });
+  a.doctrines = ['axeBand'];
+  const b = startBattle(makeIsland(21), a, 21);
+  assert.deepEqual(b.docs, [{ id: 'axeBand', tier: 3, n: 9 }]);
+  const axe = b.units.find((u) => u.side === 'ally' && u.kind === 'axeman')!;
+  assert.equal(axe.docFx!.shatter, 3);
+  assert.ok(UNITS.ironShield.shield !== undefined && UNITS.ironShield.wall, 'a big shield of the dead');
+  const foe = addUnitAt(b, 'enemy', 'ironShield', axe.x + 0.8, axe.z);
+  foe.maxHp = foe.hp = 1e6;
+  b.events = [];
+  hurt(b, foe, 5, axe, false); hurt(b, foe, 5, axe, false);
+  assert.ok(!foe.shattered, 'two blows: whole');
+  hurt(b, foe, 5, axe, false);
+  assert.ok(foe.shattered && foe.stun >= 1, 'the third breaks it, and it reels');
+  assert.equal(b.events.filter((e) => e.type === 'shatter').length, 1);
+  assert.equal(kitOf(foe).shield, undefined); assert.equal(kitOf(foe).wall, undefined); assert.equal(kitOf(foe).hp, UNITS.ironShield.hp, 'only the shield goes');
+  assert.ok(UNITS.ironShield.shield !== undefined, 'the kind itself is untouched');
+  hurt(b, foe, 5, axe, false);
+  assert.equal(b.events.filter((e) => e.type === 'shatter').length, 1, 'once');
+  // arrows: the broken one takes more than a whole one of its kind, from the same bow at the same place
+  const bow = addUnitAt(b, 'ally', 'crossbow', axe.x - 3, axe.z);
+  const whole = addUnitAt(b, 'enemy', 'ironShield', foe.x, foe.z);
+  whole.maxHp = whole.hp = 1e6; whole.facing = foe.facing;
+  const took = (o: typeof foe) => { const h = o.hp; hurt(b, o, 20, bow, true); return h - o.hp; };
+  assert.ok(took(foe) > took(whole) * 1.3, 'nothing between it and the arrow');
+  // a general keeps its shield
+  const gen = addUnitAt(b, 'enemy', 'ironShield', axe.x, axe.z + 0.8);
+  gen.maxHp = gen.hp = 1e6; (gen as { gen?: unknown }).gen = {};
+  for (let i = 0; i < 6; i++) hurt(b, gen, 5, axe, false);
+  assert.ok(!gen.shattered, 'a general');
+  // below the third step, no shield breaks
+  a.soldiers.slice(0, 3).forEach((s) => { s.squad = 0; });
+  const b2 = startBattle(makeIsland(21), a, 21), axe2 = b2.units.find((u) => u.side === 'ally' && u.kind === 'axeman')!;
+  assert.equal(b2.docs?.[0].tier, 2);
+  const foe2 = addUnitAt(b2, 'enemy', 'ironShield', axe2.x + 0.8, axe2.z); foe2.maxHp = foe2.hp = 1e6;
+  for (let i = 0; i < 6; i++) hurt(b2, foe2, 5, axe2, false);
+  assert.ok(!foe2.shattered);
+});
+
+test('later doctrines: shut till their deed; the special ones count what they measure', async () => {
+  const D = await import('./doctrine.ts');
+  assert.equal(D.LOCKED_DOCTRINES.length, 10);
+  assert.ok(D.LOCKED_DOCTRINES.every((d) => !D.BASE_DOCTRINES.includes(d) && !D.isOpen(d)));
+  assert.ok(!D.openDoctrines().includes('fewElite'));
+  const kinds = ['conscript', 'axeman', 'marshMace', 'nomadJavelin', 'greyRetainer'] as UnitKind[];
+  assert.equal(D.doctrineCount('unionBanner', kinds), 5, 'five peoples');
+  assert.equal(D.doctrineCount('fallenOath', kinds, { lost: 7 }), 7);
+  assert.equal(D.doctrineCount('heroStandard', kinds, { merit: 3 }), 3);
+  assert.equal(D.doctrineCount('fewElite', kinds, { empty: 4 }), 4);
+  assert.equal(D.doctrineCount('exileNobles', kinds), 1);
+  assert.equal(D.doctrineCount('maceMarch', kinds), 1);
+  assert.deepEqual([1, 2, 4, 6].map((n) => doctrineTier(n, 'maceMarch')), [0, 1, 2, 3]);
+});
+
+test('해금 기록: each deed from what a fight showed; tallies over runs; done once', async () => {
+  const { judgeDeeds } = await import('./deeds.ts');
+  const book = { open: [] as never[], mace: 0, axe: 0 } as import('./deeds.ts').DeedBook;
+  const base = { won: true, boss: false, chapter: 2, kinds: [] as UnitKind[], empty: 0, mace: 0, axe: 0, lostRun: 0, houses: 0, merit2: 0, topTier: 4 };
+  assert.deepEqual(judgeDeeds(book, base), []);
+  assert.deepEqual(judgeDeeds(book, { ...base, mace: 100 }), []);
+  assert.deepEqual(judgeDeeds(book, { ...base, mace: 50 }), ['maceMarch'], 'the maces tally across fights');
+  assert.deepEqual(judgeDeeds(book, { ...base, mace: 500 }), [], 'once');
+  assert.deepEqual(judgeDeeds(book, { ...base, boss: true, empty: 4 }), ['fewElite']);
+  assert.deepEqual(judgeDeeds(book, { ...base, boss: true, chapter: 1, topTier: 2 }), ['recruitDrill']);
+  assert.deepEqual(judgeDeeds(book, { ...base, boss: true, lostRun: 10 }), ['fallenOath']);
+  assert.deepEqual(judgeDeeds(book, { ...base, houses: 3, merit2: 2 }), ['exileNobles', 'heroStandard']);
+  assert.deepEqual(judgeDeeds(book, { ...base, kinds: ['conscript', 'axeman', 'marshMace', 'nomadJavelin', 'greyRetainer', 'hunter'] as UnitKind[] }).length, 1, '6 peoples');
+  assert.deepEqual(judgeDeeds(book, { ...base, won: false, boss: true, kinds: Array(6).fill('greatsword') as UnitKind[] }), [], 'a loss opens no boss deed');
+  assert.deepEqual(judgeDeeds(book, { ...base, boss: true, kinds: Array(6).fill('greatsword') as UnitKind[] }), ['greatBlades']);
+});
+
+test('later doctrines in a fight: who they reach, and what they leave after it', async () => {
+  const { result } = await import('./battle.ts');
+  const { settle } = await import('./army.ts');
+  const kinds = ['conscript', 'conscript', 'conscript', 'axeman', 'marshMace', 'nomadJavelin', 'hunter'] as UnitKind[];
+  const a = newArmy(1, kinds as never, 21);
+  a.soldiers.forEach((s, i) => { s.kind = kinds[i]; s.squad = 1; });
+  a.doctrines = ['recruitDrill', 'unionBanner', 'fewElite'];
+  a.soldiers.slice(5).forEach((s) => { s.squad = 0; }); // two left at camp
+  const b = startBattle(makeIsland(21), a, 21);
+  const doc = (id: string) => b.docs!.find((d) => d.id === id)!;
+  assert.equal(doc('recruitDrill').tier, 1, 'three recruits');
+  assert.equal(doc('unionBanner').n, 3, 'coast, mountain, wetland');
+  assert.equal(b.empty, 2); assert.equal(doc('fewElite').tier, 1);
+  const axe = b.units.find((u) => u.kind === 'axeman')!, con = b.units.find((u) => u.kind === 'conscript')!;
+  assert.ok(axe.docFx?.hp && !axe.docFx.xp, '소수 정예 on all, 신병 훈련 on recruits alone');
+  assert.ok(con.docFx?.xp);
+  b.won = true;
+  const res = result(b);
+  assert.ok(res.xpMul?.get(con.armyId)! > 1 && !res.xpMul?.has(axe.armyId));
+  b.docs = [{ id: 'recruitDrill', tier: 2, n: 6 }];
+  const res2 = result(b);
+  const rep = settle(a, res2, false);
+  const s = a.soldiers.find((x) => x.kind === 'conscript')!;
+  assert.equal(s.cut, 0.25, '신병 훈련 2단계: the first promotion cheaper till the next fight');
+  assert.ok(rep.deed && rep.deed.empty === 2);
+});
+
+test('later doctrines: the rules at work in blows', async () => {
+  const { addUnitAt, hurt, strikeFor } = await import('./battle.ts');
+  const a = newArmy(1, ['conscript'] as never, 21);
+  const b = startBattle(makeIsland(21), a, 21);
+  const me = b.units.find((u) => u.side === 'ally' && !u.hero)!;
+  me.maxHp = me.hp = 1e6;
+  const foe = (dx: number, dz = 0) => { const f = addUnitAt(b, 'enemy', 'thrall', me.x + dx, me.z + dz); f.rising = 0; f.maxHp = f.hp = 1e6; return f; };
+  const far = foe(5);
+  // 일당백: three close about it, a quarter less gets through
+  const took = () => { const h = me.hp; hurt(b, me, 10000, far, false); return h - me.hp; };
+  const plainHit = took();
+  me.docFx = { crowdCut: 0.08 };
+  foe(0.6); foe(-0.6); foe(0, 0.6);
+  assert.ok(Math.abs(took() / plainHit - 0.76) < 0.02, '3 × 8%');
+  me.docFx = undefined;
+  // 복수의 맹세 and 맹세의 일격, through the blow's own might
+  const target = foe(0.7);
+  const hit = () => { const h = target.hp; hurt(b, target, 50, me, false); return h - target.hp; };
+  const base = hit();
+  me.docFx = { oathStrike: 2 }; me.oathReady = true;
+  assert.ok(Math.abs(hit() / base - 2) < 0.05, 'twice over'); assert.ok(!me.oathReady);
+  // 노병의 길: a kill mends
+  me.docFx = { killHeal: 0.1 }; me.hp = me.maxHp * 0.5;
+  const weak = foe(0.8); weak.hp = 1;
+  hurt(b, weak, 10, me, false);
+  assert.ok(me.hp > me.maxHp * 0.59);
+  // 철퇴 행진: a stagger longer, and passed to the one beside
+  const mace = addUnitAt(b, 'ally', 'marshMace', me.x, me.z + 3); mace.docFx = { stunMul: 0.3, stunSpread: 0.5 };
+  const t1 = addUnitAt(b, 'enemy', 'thrall', mace.x + 0.7, mace.z), t2 = addUnitAt(b, 'enemy', 'thrall', mace.x + 1.4, mace.z);
+  for (const t of [t1, t2]) { t.rising = 0; t.maxHp = t.hp = 1e6; }
+  mace.facing = Math.atan2(t1.x - mace.x, t1.z - mace.z);
+  strikeFor(b, mace, t1);
+  for (let i = 0; i < 40 && t1.stun <= 0; i++) (await import('./battle.ts')).step(b, 0.02);
+  assert.ok(t1.stun > 0 && t2.stun > 0, 'both reel');
 });

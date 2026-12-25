@@ -1555,6 +1555,7 @@ export class Figure {
   private shR = SHOULDER_R;
   private shL = SHOULDER_L;
   private sculpted = false;
+  private bakeId = '';
   private legsAt: { leg: THREE.Group; hip: THREE.Vector3 }[] = []; // a model's own legs: right, then left
   private bodyAt = new THREE.Vector3(); // a model's body joint (a rider's saddle), in figure units
   private weapon: THREE.Group | null = null; // a model's weapon, on its own so it can turn in the hand, be thrown or put away
@@ -1704,6 +1705,7 @@ export class Figure {
     } else {
       this.solid = new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true });
       const id = `${kind}${tier}${look ? `L${look}` : ''}`;
+      this.bakeId = id;
       let b = baked.get(id);
       if (!b) { b = build(this.spec); baked.set(id, b); }
       const attach = (part: ReturnType<typeof bake>, into: THREE.Group) => {
@@ -2021,7 +2023,7 @@ export class Figure {
     if (!this.shield || this.sculpted) return;
     this.shield = false;
     this.great = heavyMelee(this.spec.weapon) && !this.horse;
-    const key = `${this.kind}bare`;
+    const key = `${this.bakeId || this.kind}bare`; // its own tier and look, the shield alone gone
     let b = baked.get(key);
     if (!b) { b = build({ ...this.spec, shield: undefined }); baked.set(key, b); }
     for (const m of [...this.armL.children]) if (m instanceof THREE.Mesh) this.armL.remove(m);
@@ -2031,6 +2033,34 @@ export class Figure {
       m.castShadow = true;
       this.armL.add(m);
     }
+  }
+  private fadeMats: THREE.Material[] | null = null;
+  /** Gone into the ground: 0 whole, 1 nothing left. Its own copies of the paints, so no living one fades with it. */
+  fadeOut(k: number) {
+    if (!this.fadeMats) {
+      const own = new Map<THREE.Material, THREE.Material>();
+      const mine = (m: THREE.Material) => { let c = own.get(m); if (!c) { c = m.clone(); own.set(m, c); } return c; };
+      this.root.traverse((o) => {
+        const m = o as THREE.Mesh;
+        if (m.isMesh) m.material = Array.isArray(m.material) ? m.material.map(mine) : mine(m.material);
+      });
+      this.fadeMats = [...own.values()];
+    }
+    for (const m of this.fadeMats) { m.transparent = true; m.opacity = 1 - k; m.depthWrite = k < 0.02; }
+    if (k > 0.3) this.root.traverse((o) => { o.castShadow = false; });
+  }
+  /** 도끼 부대: the shield broken. Where it was and what it was made of, for its pieces; then the arm goes bare and the man reels. */
+  breakShield(): { at: THREE.Vector3; face: string; rim: string; boss: string; size: number } | null {
+    if (!this.shield || this.sculpted || this.fell >= 0) return null;
+    const s = this.spec;
+    this.root.updateMatrixWorld(true);
+    const at = this.armL.localToWorld(new THREE.Vector3(0, -0.12, 0.3));
+    const face = s.greatShield ? '#6b5434' : s.shield === 'rect' ? '#2a2b30' : s.shield === 'buckler' ? '#8a5a32' : s.trim;
+    const size = (s.shield === 'buckler' ? 0.34 : s.shield === 'tower' ? (s.greatShield ? 0.94 : 0.72) : s.shield === 'rect' ? 0.66 : 0.56) * s.size;
+    this.dropShield();
+    this.flash = 1; this.knock = Math.max(this.knock, 0.3);
+    this.play('hit');
+    return { at, face, rim: s.metal ?? STEEL, boss: s.gold ? GOLD : STEEL, size };
   }
   /** 부상: went into the fight hurt — a white bandage round the head (the forehead, under any helmet's brim). */
   /** Bandage the wounded place; returns the cloth, so a picture can find where it sits. */

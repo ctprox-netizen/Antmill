@@ -9323,6 +9323,9 @@ body.show-info-on #village .hire-board .hire-cell:not(.empty):not(.sold) .hire-t
 #codex .doctrine-book .doc-book .doc-steps { margin: 4px 0 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 3px; }
 #codex .doctrine-book .doc-book .doc-steps li { font-size: 12.5px; line-height: 1.35; color: #e8d6ad; }
 #codex .doctrine-book .doc-book .doc-steps em { font-style: normal; font-weight: 800; color: #f0c860; margin-right: 2px; }
+#codex .doctrine-book .doc-book.locked .art { filter: grayscale(1) brightness(.6); }
+#codex .doctrine-book .doc-book.locked .doc-steps li { color: #a8987a; }
+#codex .doctrine-book .doc-book .doc-lock { margin: 4px 0 2px; font-size: 12px; font-weight: 700; color: #f0b060; }
 #codex .doctrine-book .doc-book .art svg { width: 100%; height: 100%; }
 
 /* 장비 상점: 금이 모자란 물건은 흐리게, 값은 붉게 */
@@ -9338,3 +9341,32 @@ body.show-info-on #village .hire-board .hire-cell:not(.empty):not(.sold) .hire-t
 #codex-body.crested::before, #tree-body.crested::before { content: ''; position: absolute; inset: 0; z-index: 0; pointer-events: none;
   background: var(--crest) center / min(78%, 78vh) no-repeat; opacity: .13; filter: sepia(.35) saturate(.7); }
 #codex-body.crested > *, #tree-body.crested > * { position: relative; z-index: 1; }
+
+/* 0.224: a boss's five spoils as pictures alone; what each does in the hover card */
+#village.elite-spoils .spoils-icons { display: flex; justify-content: center; align-items: flex-start; gap: 14px; flex-wrap: wrap; width: 100%; padding: 6px 0; }
+#village.elite-spoils .spoil-ico { position: relative; display: flex; flex-direction: column; align-items: center; gap: 3px; width: 118px; padding: 8px 4px 6px; margin: 0;
+  background: none; border: 0; box-shadow: none; color: #f3e2bb; cursor: pointer; transition: transform .12s; }
+#village.elite-spoils .spoil-ico .art { width: 92px; height: 92px; display: grid; place-items: center; border-radius: 50%;
+  background: radial-gradient(circle at 50% 42%, #5a4126 0%, #2c1d10 72%); border: 3px solid #8d6a3c; box-shadow: inset 0 0 12px #000a, 0 3px 8px #0008; }
+#village.elite-spoils .spoil-ico .art svg { width: 82%; height: 82%; }
+#village.elite-spoils .spoil-ico.t4 .art { border-color: #c9932f; }
+#village.elite-spoils .spoil-ico.doc .art { border-color: #a3271c; }
+#village.elite-spoils .spoil-ico.best .art { box-shadow: inset 0 0 12px #000a, 0 0 0 3px #e8c46d88, 0 3px 10px #000a; }
+#village.elite-spoils .spoil-ico b { font-size: 13px; line-height: 1.2; text-align: center; text-shadow: 0 1px 2px #000; }
+#village.elite-spoils .spoil-ico small { font-size: 10.5px; font-weight: 700; color: #d9b874; }
+#village.elite-spoils .spoil-ico.doc small { color: #f08a72; }
+#village.elite-spoils .spoil-ico.best small { color: #f0d060; }
+#village.elite-spoils .spoil-ico:hover { transform: translateY(-2px); }
+#village.elite-spoils .spoil-ico.picked { transform: translateY(-4px); }
+#village.elite-spoils .spoil-ico.picked .art { border-color: #f6d77a; box-shadow: inset 0 0 12px #000a, 0 0 0 4px #f6d77a, 0 0 18px #f6d77a99; }
+#relic-tip .tip-who { color: #e8c98a; font-size: 12px; }
+#relic-tip .tip-fit { color: #b8e09a; font-size: 12px; }
+#relic-tip .tip-steps { margin: 4px 0 0; padding: 0; list-style: none; display: grid; gap: 2px; font-size: 12px; }
+#relic-tip .tip-steps li { color: #b9a27c; } #relic-tip .tip-steps li.on { color: #fbe9c6; }
+#relic-tip .tip-steps em { font-style: normal; font-weight: 800; color: #f0c860; }
+@media (max-height: 500px) {
+  #village.elite-spoils .spoil-ico { width: 92px; padding: 4px 2px; }
+  #village.elite-spoils .spoil-ico .art { width: 66px; height: 66px; }
+  #village.elite-spoils .spoil-ico b { font-size: 11px; }
+}
+#village.elite-spoils .spoil-ico.doc .art svg { width: 98%; height: 98%; }
