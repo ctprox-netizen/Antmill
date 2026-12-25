@@ -2,6 +2,13 @@
 export interface PatchNote { v: string; d: string; items: string[] } // d: the day it shipped (KST, YYYY-MM-DD): the notes are tabbed by day
 
 export const PATCH_NOTES: PatchNote[] = [
+  { v: '0.224.2', d: '2026-12-25', items: [
+    '교리 해금 시 전용 해금 창 추가: 교리 그림과 해금 연출, 달성 조건, 단계별 효과 표시.',
+    '도감 특수 기술 보유 목록에 장수 칸 추가(돌격의 레오폴트 등).',
+    '도감 특수 기술 보유 목록의 적군 칸에 장수가 섞여 보이던 문제 수정.',
+    '모의 전투: 상대 진영에도 장수 배치 기능 추가(고유 특성·기술 사용).',
+    '하겐: 경계 자세에서 봉이 몸통을 뚫던 문제 수정.',
+  ] },
   { v: '0.224.1', d: '2026-12-25', items: [
     '전투 상단 다음 적 카운트다운 바가 표시되지 않던 문제 수정.',
     '정예 전리품 카드가 4장일 때(전쟁 상인 연줄) 화면 밖으로 잘리던 문제 수정.',

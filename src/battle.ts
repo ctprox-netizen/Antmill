@@ -1397,6 +1397,16 @@ export function addUnitAt(b: Battle, side: Unit['side'], kind: UnitKind, x: numb
   place(b, u, x, z); u.rising = 0; u.post = side === 'ally' ? { x, z } : null;
   return u;
 }
+/** 모의 전투: a hero on the other side — a foe of its 바탕 병종 with the hero's own passive and skill (no 장수 card, no army). */
+export function addFoeHero(b: Battle, id: number, x: number, z: number): Unit | null {
+  const def = heroDef(id);
+  if (!def) return null;
+  const u = addUnitAt(b, 'enemy', def.kind, x, z, 1);
+  u.hk = def.key; u.merit = 0; u.hReady = b.t + def.skill.cooldown * 0.35; u.perks = new Set();
+  const body = heroBody(id);
+  if (body) { u.hb = body; u.hp = u.maxHp *= body.hp; }
+  return u;
+}
 export const tileAt = (b: Battle, x: number, z: number) => b.island.tiles.get(key(fromWorld(x, z)));
 const d2 = (a: { x: number; z: number }, b: { x: number; z: number }) => Math.hypot(a.x - b.x, a.z - b.z);
 /** Select the same closest active opponent as a stable distance sort, without allocating or sorting candidates. */

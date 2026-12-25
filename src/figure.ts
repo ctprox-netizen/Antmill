@@ -357,7 +357,7 @@ const POLE_POSES: Partial<Record<Move, readonly GripPose[]>> = {
 };
 // 막대 장수: the staff held in guard across the body, the right hand at the hip, the left well up the shaft, its far end
 // up and forward at the foe's head; at ease it is a walking stick in the right hand
-const STAFF_REST: GripPose = [.16,.44,.04, -.22,.42,.88];
+const STAFF_REST: GripPose = [.25,.42,.06, -.32,.5,.8]; // 0.224.2: the right hand out by the hip, so the butt runs down outside it, never through the flank
 const STAFF_CARRY: GripPose = [.36,.6,.08, .03,1,.08];
 const STAFF_POSES: Partial<Record<Move, readonly GripPose[]>> = {
   staffThrust: [STAFF_REST, [.24,.46,-.1, -.12,.3,.95], [.06,.54,.32, -.04,.12,.99], [.12,.5,.2, -.08,.2,.97], STAFF_REST], // the far end driven straight in
@@ -918,7 +918,7 @@ function build(s: Spec) {
     case 'axes': if(!s.throwKind){axe(handR, false); axe(handL, false);} break;
     case 'dagger': dagger(handR); break;
     case 'quarterstaff': { // 하겐: a plain oak stick taller than he is, its two ends dark with the hands' grease; no iron anywhere
-      const g = gripWeapon!, len = 1.85, mid = 0.3; // the right hand a third of the way up, the left well above it
+      const g = gripWeapon!, len = 1.85, mid = 0.42; // less of it behind the right hand: the butt ends by the hip, not in the back // the right hand a third of the way up, the left well above it
       shape(g, new THREE.CylinderGeometry(0.03, 0.032, len, 6), '#9a7a52', 0, mid);
       for (const y of [mid - len / 2 + 0.11, mid + len / 2 - 0.11]) shape(g, new THREE.CylinderGeometry(0.035, 0.035, 0.22, 6), '#4a3020', 0, y);
       for (const y of [0.02, 0.4]) shape(g, new THREE.CylinderGeometry(0.036, 0.036, 0.05, 6), '#c8b48a', 0, y); // cord wound where the hands go

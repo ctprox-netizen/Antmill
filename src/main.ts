@@ -26,7 +26,7 @@ import { STORIES, gainText, storyKey, storyPending, storyPrizeChips, type Pendin
 import { COMMON_HEROES, HERO_DEFS, MERIT, heroDef, heroLook, lookColor, type HeroDef } from './heroes.ts';
 import { EQUIPMENT, EQUIP_CLEAVE, EQUIPMENT_LIST, EQUIPMENT_ON_SALE, EQUIPMENT_TIER_NAME, EQUIPMENT_FIT_NAME, gearFit, sellPrice, equipmentTierForRow, type EquipmentStats, type EquipmentId } from './equipment.ts';
 import { ICONS, PRIZE_ART, icon, iconAt, type IconName } from './icons.ts';
-import { rng } from './hex.ts';
+import { rng, toWorld } from './hex.ts';
 import { LEGEND, readLegends, keepLegend, loseLegend, legendAt, legendSoldier, legendStart, canBeLegend, type Legend } from './legends.ts';
 import { skillsOf, skillValue, SKILL_INFO, SKILL_LIST, SKILL_RANGE, type SkillKey } from './skills.ts';
 import { soldierMods, shownTraits } from './traits.ts';
@@ -35,7 +35,7 @@ import { DEED_NOTE, judgeDeeds, loadDeeds, saveDeeds } from './deeds.ts';
 for (const d of loadDeeds(localStorage).open) openDoctrine(d); // 해금 기록: the later doctrines opened in earlier runs
 import { HIRE, nobleExtraAt, ASC, asc, ASCENSION, MAX_LEVEL, TRAIT, TRAITS, WOUNDS, type TraitId, type WoundId, type RelicFit } from './data.ts';
 import { hardenRoute, routePeoples, choices, commit, finished, go, unchoose, developerJump, drawRealm, hostStage, isCombatPlace, realmOf, routeStage, type Place, type HireSlot, type Route } from './route.ts';
-import { rollTactics, attack, terrainAt, callPrisoners, forceWin, selfSteered, clearQueue, queueOrder, lineOrder, goalState, modeState, cartProgress, escortWaveAt, holdGround, matchPace, stop, hostFor, hasSwordSwap, type Host, order, readyStats, result, setFormation, startBattle, startSkirmish, step, type Battle, type Unit } from './battle.ts';
+import { addFoeHero, rollTactics, attack, terrainAt, callPrisoners, forceWin, selfSteered, clearQueue, queueOrder, lineOrder, goalState, modeState, cartProgress, escortWaveAt, holdGround, matchPace, stop, hostFor, hasSwordSwap, type Host, order, readyStats, result, setFormation, startBattle, startSkirmish, step, type Battle, type Unit } from './battle.ts';
 /** The title skirmish: how much more the dead host is worth than the band, for about even odds (found by simulation). */
 const SKIRMISH_EDGE = 1.2; // the tree's T3–T4 kinds carry more than their health and blows show (armour, volleys, charges), so a little less of them
 import { GEAR_TAG, Preview, View, kindColor, loadAssets, portrait, woundSpot, terrainPortrait, type PreviewMotion } from './view.ts';
@@ -154,7 +154,7 @@ let codexDetailClose: (() => void) | null = null;
 $('loading').hidden = true;
 addEventListener('resize', () => view.resize());
 view.resize();
-if (import.meta.env.DEV) Object.assign(window, { game: { get battle() { return battle; }, get army() { return army; }, view, step, order, stop: (p: Place) => showStop(p), map: () => showMap(), village: (p: Place) => showVillage(p), spoils: () => showSpoils(), enter: (c: number, row?: number) => enter(c, row), perkPick: (all = false) => choosePerk(all), setup: (beforeBattle = true) => showSetup(beforeBattle), promote: (s: Soldier) => openPromotion(s), shop: (p: Place) => openEquipmentShop(p), finish: (w: boolean) => finish(w), guide: (inVillage = false) => guideCheck(inVillage), nextChapter: () => enterNextChapter(), sfx, toast: (t: string) => toast(t), fakeLock: (on: boolean) => { fakeLock = on; document.dispatchEvent(new Event('pointerlockchange')); } } });
+if (import.meta.env.DEV) Object.assign(window, { game: { get battle() { return battle; }, get army() { return army; }, view, step, order, stop: (p: Place) => showStop(p), map: () => showMap(), village: (p: Place) => showVillage(p), spoils: () => showSpoils(), enter: (c: number, row?: number) => enter(c, row), perkPick: (all = false) => choosePerk(all), deedUnlock: (ids: DoctrineId[]) => showDeedUnlocks(ids), setup: (beforeBattle = true) => showSetup(beforeBattle), promote: (s: Soldier) => openPromotion(s), shop: (p: Place) => openEquipmentShop(p), finish: (w: boolean) => finish(w), guide: (inVillage = false) => guideCheck(inVillage), nextChapter: () => enterNextChapter(), sfx, toast: (t: string) => toast(t), fakeLock: (on: boolean) => { fakeLock = on; document.dispatchEvent(new Event('pointerlockchange')); } } });
 
 let briefingBattle: Battle | null = null;
 let briefingTimer = 0;
@@ -1197,16 +1197,17 @@ function renderCodex() {
       return vals.length && SKILL_RANGE[key] ? SKILL_RANGE[key]!(Math.min(...vals), Math.max(...vals)) : '';
     };
     const card = (key: SkillKey) => {
-      const all = holders(key), ours = all.filter((k) => UNITS[k].origin), foes = all.filter((k) => !UNITS[k].origin);
+      const all = holders(key), ours = all.filter((k) => UNITS[k].origin), foes = all.filter((k) => !UNITS[k].origin && !HERO_KINDS.has(k)); // a hero's 바탕 병종 is no foe
+      const heroes = HERO_DEFS.filter((d) => all.includes(d.kind));
       const line = (who: string, cls: string, list: UnitKind[]) => { const r = range(key, list); return list.length && r ? [el('div', { className: `skill-range ${cls}` }, el('span', {}, who), el('b', {}, r))] : []; };
       const fixed = !SKILL_RANGE[key];
       return el('article', { className: 'skill-entry' },
-        el('header', {}, el('b', {}, SKILL_INFO[key].name), el('small', {}, [ours.length ? `아군 ${ours.length}` : '', foes.length ? `적 ${foes.length}` : ''].filter(Boolean).join(' · '))),
+        el('header', {}, el('b', {}, SKILL_INFO[key].name), el('small', {}, [ours.length ? `아군 ${ours.length}` : '', heroes.length ? `장수 ${heroes.length}` : '', foes.length ? `적 ${foes.length}` : ''].filter(Boolean).join(' · '))),
         el('p', {}, SKILL_INFO[key].about),
         ...(fixed ? [el('div', { className: 'skill-range fixed' }, el('span', {}, '수치'), el('b', {}, '모든 병종 동일'))] : [...line('아군', 'ally', ours), ...line('적군', 'foe', foes)]),
-        el('button', { type: 'button', className: 'holder-btn', onclick: (e: Event) => { e.stopPropagation(); holderPop(e.currentTarget as HTMLElement, key, ours, foes); } }, `보유 병종 ${all.length}`, el('i', {}, '▸')));
+        el('button', { type: 'button', className: 'holder-btn', onclick: (e: Event) => { e.stopPropagation(); holderPop(e.currentTarget as HTMLElement, key, ours, foes, heroes); } }, `보유 ${ours.length + foes.length + heroes.length}`, el('i', {}, '▸')));
     };
-    const ally = SKILL_LIST.filter((key) => holders(key).some((k) => UNITS[k].origin)), foe = SKILL_LIST.filter((key) => !ally.includes(key) && holders(key).length);
+    const ally = SKILL_LIST.filter((key) => holders(key).some((k) => UNITS[k].origin || HERO_KINDS.has(k))), foe = SKILL_LIST.filter((key) => !ally.includes(key) && holders(key).length);
     const head = (title: string, note: string) => el('h3', { className: 'book-head' }, el('span', {}, title), el('small', {}, note));
     $('codex-body').replaceChildren(head('아군 병종 기술', `${ally.length}종 · 병종 화면에서 기술 이름을 누르면 그 병종의 수치`), el('div', { className: 'skill-grid' }, ...ally.map(card)),
       head('적 전용 기술', `${foe.length}종`), el('div', { className: 'skill-grid' }, ...foe.map(card)));
@@ -1354,7 +1355,7 @@ const hostBanes = (h: Host) => hostCount(h).filter(([k]) => COUNTERS[k]).map(([k
 
 /** 도감 · 특수 기술: the kinds that have a skill, as a bubble by its button: each one's model, name and its own number.
  *  A tap on one opens its full page. */
-function holderPop(btn: HTMLElement, key: SkillKey, ours: UnitKind[], foes: UnitKind[]) {
+function holderPop(btn: HTMLElement, key: SkillKey, ours: UnitKind[], foes: UnitKind[], heroes: HeroDef[] = []) {
   const was = document.querySelector<HTMLElement>('.holder-pop');
   was?.remove();
   if (was?.dataset.of === key) return; // the same button again: just close
@@ -1369,7 +1370,10 @@ function holderPop(btn: HTMLElement, key: SkillKey, ours: UnitKind[], foes: Unit
   const pop = el('div', { className: 'holder-pop', role: 'dialog', ariaLabel: `${SKILL_INFO[key].name} 보유 병종` },
     el('header', {}, el('b', {}, SKILL_INFO[key].name), el('span', {}, '보유 병종 · 눌러서 자세히'),
       el('button', { type: 'button', className: 'holder-x', ariaLabel: '닫기', onclick: (e: Event) => { e.stopPropagation(); pop.remove(); } }, '✕')),
-    el('div', { className: 'holder-body' }, ...part('아군', ours, false), ...part('적군', foes, true)));
+    el('div', { className: 'holder-body' }, ...part('아군', ours, false),
+      ...(heroes.length ? [el('h4', {}, '장수', el('small', {}, `${heroes.length}`)), el('div', { className: 'holder-grid' }, ...heroes.map((d) => el('button', { type: 'button', className: 'holder-tile hero', onclick: (e: Event) => { e.stopPropagation(); pop.remove(); heroPage(d); } },
+        el('img', { src: portrait(d.kind, 0, heroZoom(d.kind), heroLook(d.id), 256), alt: '' }), el('b', {}, d.name), el('small', {}, d.weapon))))] : []),
+      ...part('적군', foes, true)));
   pop.dataset.of = key;
   document.body.append(pop);
   // under the button when it fits, else above; its tail points at the button
@@ -1383,6 +1387,8 @@ function holderPop(btn: HTMLElement, key: SkillKey, ours: UnitKind[], foes: Unit
   sfx.ui('open');
   closeOnOutside(pop, btn, '.holder-btn');
 }
+/** The 바탕 병종 of the heroes: in the codex's lists they are told as the heroes, never as foes. */
+const HERO_KINDS = new Set<UnitKind>(HERO_DEFS.map((d) => d.kind as UnitKind));
 /** What a kind's stats do, one short line each. */
 const traitsOf = (k: UnitKind): string[] => skillsOf(k).map((x) => `${x.name}: ${x.text}`);
 /** 특수 기술 chips: the names in a row, a click opens the exact numbers in a bubble. */
@@ -1992,6 +1998,26 @@ function choosePerk(all = false): Promise<RunPerk | null> {
       el('div', { className: `run-perk-cards${all ? ' all' : ''}` }, ...cards),
       el('div', { className: 'game-confirm-actions' }, el('button', { type: 'button', className: 'game-confirm-cancel', onclick: () => done(null) }, '특전 없이 출발'), go));
     overlay.append(dialog); document.body.append(overlay);
+  });
+}
+/** 해금: a doctrine opened by a deed, shown big over the result — its banner unlocking, what was done, what its steps do. One after another. */
+async function showDeedUnlocks(ids: DoctrineId[]) {
+  for (const d of ids) await new Promise<void>((resolve) => {
+    const D = DOCTRINES[d], at = stepsAt(d);
+    const art = el('div', { className: 'deed-art' }); art.innerHTML = DOCTRINE_ART[d];
+    const overlay = el('div', { className: 'game-confirm-overlay run-perk-pick deed-unlock' });
+    const close = () => { overlay.remove(); sfx.ui('ok'); resolve(); };
+    overlay.append(el('section', { className: 'game-confirm-dialog run-perk-dialog deed-dialog', role: 'dialog', ariaModal: 'true', ariaLabel: '새 교리 해금' },
+      el('small', { className: 'game-confirm-kicker' }, `새 교리 해금 · ${docGroup(D)} 교리`),
+      el('div', { className: 'deed-stage' }, el('i', { className: 'deed-rays', ariaHidden: 'true' }), art, el('i', { className: 'deed-lock', ariaHidden: 'true' }, '🔓')),
+      el('h2', {}, D.name),
+      el('p', { className: 'deed-done' }, `달성: ${DEED_NOTE[d]}`),
+      el('span', { className: 'fit-tag' }, D.who),
+      el('ol', { className: 'deed-steps' }, ...D.steps.map(([line], i) => el('li', {}, el('em', {}, `${i + 1}단계 · ${at[i]}${countUnit(d)}`), ' ', line))),
+      el('p', { className: 'deed-next' }, '이제 보스 전리품에서 이 교리가 나올 수 있다.'),
+      el('div', { className: 'game-confirm-actions' }, el('button', { type: 'button', className: 'primary game-confirm-accept', onclick: close }, '확인'))));
+    document.body.append(overlay);
+    sfx.ui('ok');
   });
 }
 /** 우호 부족: at the end of 1장 and 2장, the one people sure to recruit in the next chapter (the other two are drawn). */
@@ -4588,7 +4614,7 @@ function testCatalogCounts() {
 }
 function renderTestCatalog() {
   const heroTab = TEST_GROUPS.length; // 장수 sits after the realms' tabs, its own list
-  $('test-groups').replaceChildren(...[...TEST_GROUPS.map(([name]) => name), ...(testPickSide === 'ally' ? [TEST_HEROES] : [])].map((name, i) => {
+  $('test-groups').replaceChildren(...[...TEST_GROUPS.map(([name]) => name), TEST_HEROES].map((name, i) => {
     const button = el('button', { className: i === testGroup ? 'on' : '', onclick: () => { testGroup = i; renderTestCatalog(); } }, name);
     button.setAttribute('aria-pressed', String(i === testGroup));
     return button;
@@ -4672,8 +4698,9 @@ function startTest() {
   const tierOf = new Map<number, number>();
   for (const [, , , hero] of testSetup.ally) if (hero && heroDef(hero) && !army.heroes.some(h => h.id === hero)) joinHero(army, hero); // 장수: with its own passive and skill
   army.soldiers = testSetup.ally.filter(r => !r[3]).flatMap(([kind, tier, n], i) => [...Array(n)].map(() => { const id = army.nextId++; tierOf.set(id, tier); return { id, kind, xp: 0, squad: Math.min(3, i + 1) }; }));
-  const testRealm=testSetup.foe.length?kindRealm(testSetup.foe[0][0]):undefined;
-  if(testRealm && inlandRealm(testRealm) && testSetup.foe.every(([k])=>kindRealm(k)===testRealm))army.route.realm=testRealm;
+  const foeRows = testSetup.foe.filter((r) => !r[3]); // 장수 on their side are added on their own, after
+  const testRealm=foeRows.length?kindRealm(foeRows[0][0]):undefined;
+  if(testRealm && inlandRealm(testRealm) && foeRows.every(([k])=>kindRealm(k)===testRealm))army.route.realm=testRealm;
   battle = startBattle(testRealm && inlandRealm(testRealm) && army.route.realm === testRealm
     ? makeContinentalBattlefield(seed, testSetup.field ?? 'coast', undefined, false, testRealm)
     : makeIsland(seed, testSetup.field ?? 'coast'), army, seed);
@@ -4684,8 +4711,12 @@ function startTest() {
     u.hp = u.maxHp = UNITS[u.kind].hp * u.power;
   }
   const host: UnitKind[] = [], tiers: number[] = [], powers: (number | undefined)[] = [];
-  for (const [kind, tier, n] of testSetup.foe) for (let i = 0; i < n; i++) { host.push(kind); tiers.push(FOE_KINDS.includes(kind) ? tier : 1); powers.push(FOE_KINDS.includes(kind) ? undefined : 1); }
+  for (const [kind, tier, n] of foeRows) for (let i = 0; i < n; i++) { host.push(kind); tiers.push(FOE_KINDS.includes(kind) ? tier : 1); powers.push(FOE_KINDS.includes(kind) ? undefined : 1); }
   Object.assign(battle, { waves: [host], tiers: [tiers], powers: [powers], captain: -1, nextWave: 1, hunt: !!testSetup.auto, huts: undefined, tactics: [] }); // 모의 전투: no 적 전술 (협공·난타·기습), just the two hosts
+  { // 상대 장수: at the first wave's grave, ready from the start
+    const g = battle.island.graves[0], at = g ? toWorld(g) : { x: 0, z: 0 };
+    testSetup.foe.filter((r) => r[3]).forEach((r, i) => addFoeHero(battle, r[3]!, at.x + (i % 3 - 1) * 0.9, at.z + Math.floor(i / 3) * 0.9));
+  }
   view.show(battle);
   testing = true;
   show('hud'); devWinButton();
@@ -4886,7 +4917,8 @@ function finish(won: boolean) {
   if (rep.deed && !army.developerMode) { // 해금 기록: a deed done opens its doctrine for good
     const book = loadDeeds(localStorage), now = judgeDeeds(book, rep.deed);
     saveDeeds(localStorage, book);
-    for (const d of now) { openDoctrine(d); toast(`새 교리 해금: ${DOCTRINES[d].name}`); }
+    for (const d of now) openDoctrine(d);
+    if (now.length) setTimeout(() => void showDeedUnlocks(now), 700); // over the result, once it has come up
   }
   // soldiers that earned a promotion in this fight (the rest still waiting are only counted)
   const ready = army.soldiers.filter((x) => promotions(x).length);
