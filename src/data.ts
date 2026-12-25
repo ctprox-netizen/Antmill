@@ -1338,7 +1338,7 @@ export type EventId = 'armory' | 'refugees' | 'chapel' | 'merchant' | 'ruins'
 /** head and line: the caption over the scene and its one bold line. */
 export const EVENTS: Record<EventId, { name: string; text: string; options: [string, string] | [string, string, string]; head?: string; line?: string }> = {
   nobleCompany: { name: '몰락한 가문의 병사들', head: '떠돌이 정예병', line: '섬길 주군을 잃은 종사들이 새 일자리를 찾는다', text: '함께 싸워 온 병사들이 용병단에 합류하려 한다.',
-    options: [`전원 영입: 금 ${NOBLE_COMPANY.bulkCost} · 귀족병종 ${NOBLE_COMPANY.bulk}명`, `일부 영입: 금 ${NOBLE_COMPANY.partialCost} · 귀족병종 ${NOBLE_COMPANY.partial}명`, '거절: 비용 없음'] },
+    options: [`전원 영입: 금 ${NOBLE_COMPANY.bulkCost} · 토착 정예 ${NOBLE_COMPANY.bulk}명`, `일부 영입: 금 ${NOBLE_COMPANY.partialCost} · 토착 정예 ${NOBLE_COMPANY.partial}명`, '거절: 비용 없음'] },
   armory: { name: '버려진 무기고', text: '녹슨 무기 더미',
     options: ['챙기기: 병사 1명 즉시 승급', '팔기: 금 +45'] },
   refugees: { name: '피난민 무리', text: '싸울 사람을 찾는 무리',

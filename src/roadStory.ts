@@ -282,15 +282,15 @@ Object.assign(ECHOES, {
 const MORE_STORIES: Partial<Record<EventId | 'camp', Story>> = {
   nobleCompany: { start: 'camp', scenes: {
     camp: { line: '섬길 주군을 잃은 종사들', text: '함께 싸워 온 정예병들이 새 주군을 찾는다. 대장이 우리 실력부터 보자고 한다.', choices: [
-      { ic: 'recruit', title: `전원 영입 (${NOBLE_COMPANY.bulk}명)`, gold: NOBLE_COMPANY.bulkCost, chips: () => [{ t: `금 -${NOBLE_COMPANY.bulkCost}`, c: 'r' }, { t: `귀족병 ${NOBLE_COMPANY.bulk}명`, c: 'g' }],
+      { ic: 'recruit', title: `전원 영입 (${NOBLE_COMPANY.bulk}명)`, gold: NOBLE_COMPANY.bulkCost, chips: () => [{ t: `금 -${NOBLE_COMPANY.bulkCost}`, c: 'r' }, { t: `토착 정예 ${NOBLE_COMPANY.bulk}명`, c: 'g' }],
         win: end((a) => { pay(a, NOBLE_COMPANY.bulkCost); const h = houseOf(realmOf(a.route)); hire(a, ORIGINS[h].recruit, NOBLE_COMPANY.bulk); gainRep(a, h, NOBLE_COMPANY.bulk); return '종사들이 무릎을 꿇고 새 주군께 검을 바쳤다.'; }) },
-      { ic: 'recruit', title: `일부 영입 (${NOBLE_COMPANY.partial}명)`, gold: NOBLE_COMPANY.partialCost, chips: () => [{ t: `금 -${NOBLE_COMPANY.partialCost}`, c: 'r' }, { t: `귀족병 ${NOBLE_COMPANY.partial}명`, c: 'g' }],
+      { ic: 'recruit', title: `일부 영입 (${NOBLE_COMPANY.partial}명)`, gold: NOBLE_COMPANY.partialCost, chips: () => [{ t: `금 -${NOBLE_COMPANY.partialCost}`, c: 'r' }, { t: `토착 정예 ${NOBLE_COMPANY.partial}명`, c: 'g' }],
         win: end((a) => { pay(a, NOBLE_COMPANY.partialCost); const h = houseOf(realmOf(a.route)); hire(a, ORIGINS[h].recruit, NOBLE_COMPANY.partial); gainRep(a, h, NOBLE_COMPANY.partial); return '가장 젊은 둘이 앞으로 나섰다.'; }) },
-      { ic: 'escort', title: '대장과 대련한다', chips: () => [{ t: '55%: 귀족병 1명 무료', c: 'g' }, { t: '45%: 고참 부상', c: 'r' }], odds: () => 0.55,
+      { ic: 'escort', title: '대장과 대련한다', chips: () => [{ t: '55%: 토착 정예 1명 무료', c: 'g' }, { t: '45%: 고참 부상', c: 'r' }], odds: () => 0.55,
         win: end((a) => { const h = houseOf(realmOf(a.route)); hire(a, ORIGINS[h].recruit); gainRep(a, h, 1); return '우리 고참이 대장의 검을 떨어뜨렸다. 하나가 웃으며 따라나섰다.'; }),
         lose: end((a) => { hurt(a); return '대장의 칼등이 고참의 어깨를 내리쳤다. 종사들은 고개를 젓고 떠났다.'; }) },
       { ic: 'pray', title: '장수들이 함께 맹세를 받는다', need: { label: '장수 2명 이상', ok: (a) => a.heroes.length >= 2 }, gold: Math.round(NOBLE_COMPANY.bulkCost * 0.6),
-        chips: () => [{ t: `금 -${Math.round(NOBLE_COMPANY.bulkCost * 0.6)}`, c: 'r' }, { t: `귀족병 ${NOBLE_COMPANY.bulk}명`, c: 'g' }],
+        chips: () => [{ t: `금 -${Math.round(NOBLE_COMPANY.bulkCost * 0.6)}`, c: 'r' }, { t: `토착 정예 ${NOBLE_COMPANY.bulk}명`, c: 'g' }],
         win: end((a) => { pay(a, Math.round(NOBLE_COMPANY.bulkCost * 0.6)); const h = houseOf(realmOf(a.route)); hire(a, ORIGINS[h].recruit, NOBLE_COMPANY.bulk); gainRep(a, h, NOBLE_COMPANY.bulk); return '장수들의 이름을 들은 종사들이 값을 깎아 주었다.'; }) },
     ] },
   } },

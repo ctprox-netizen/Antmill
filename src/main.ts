@@ -302,7 +302,7 @@ const GUIDE_INFO: Record<GuideStep, { title: string; line: string; where: string
   formation: { title: '진형', where: '1장 중간 목표', tips: [], line: '전투 중 화면 위 진형 단추(PC는 F1~F4)로 고른 병사의 대형을 바꾼다. 넓은 방진과 돌파가 새로 열린다. 진형은 서는 모양만 바꾸고 능력치는 바꾸지 않는다.',
     pics: () => [['wideSquare', '넓은 방진', '병사 사이를 넓게 벌려 휩쓸기 공격에 함께 맞는 병사가 줄어든다'], ['wedge', '돌파', '끝을 적에게 향한 쐐기 모양으로 선다']].map(([f, n, t]) => [formArt(f as Formation), n, t] as [string, string, string]) },
   doctrine: { title: '교리', where: '1장 보스', tips: [], line: `보스를 이기면 보스 유물 둘, 부대에 어울리는 교리 하나, 무작위 교리 둘 중 하나를 고른다. 교리는 보스마다 하나씩 쌓인다. 출전 병사 중 그 교리에 맞는 병사가 직군 교리는 ${DOCTRINE.at.join('·')}명, 부족 교리는 ${DOCTRINE.peopleAt.join('·')}명이면 1·2·3단계가 되고, 3단계에서 완성되어 싸움법이 바뀐다. 한 병사가 여러 교리에 들면 모두 받되, 수치는 더하지 않고 곱해서 합친다.` },
-  house: { title: '귀족 가문', where: '2장', tips: ['noble'], line: '이제 마을에 그 땅을 다스리는 가문의 병사가 나온다. 처음부터 높은 계급이라 강하지만 값이 비싸다.' },
+  house: { title: '토착 정예', where: '2장', tips: ['noble'], line: '이제 마을에 그 땅에 뿌리내린 가문의 정예 병사가 나온다. 처음부터 높은 계급이라 강하지만 값이 비싸다.' },
   hidden: { title: '숨은 기질', where: '2장 중간 목표', tips: ['hidden'], line: '이제 고용할 병사 중 일부는 기질 하나를 물음표로 숨기고 있다. 첫 전투를 치르면 드러난다. 좋을 수도, 나쁠 수도 있다.' },
   perk: { title: '특전', where: '3장', tips: ['perk'], line: '1장 보스까지 가면 다음 원정을 시작할 때 특전 하나를 골라 가지고 간다. 원정마다 다른 출발이 된다.' },
 };
@@ -2658,7 +2658,7 @@ function showVillage(v: Place) {
     const head = el('div', { className: `hire-people origin-${origin}` + (isHouse(origin) ? ' origin-noble' : '') + (origin === v.origin ? ' home' : '') + (foreign ? ' hire-foreign' : '') },
       crest(origin),
       el('b', {}, ORIGINS[origin].name.replace(/ 가문$/, '')), // on the board a house goes by its name alone (the crest says it is a house); the full name is in the tip
-      ...(foreign ? [el('span', { className: 'hire-foreign-badge', title: '외지 귀족' }, '외지')] : []));
+      ...(foreign ? [el('span', { className: 'hire-foreign-badge', title: '외지 가문의 정예' }, '외지')] : []));
     hoverTip(head, () => [el('b', {}, ORIGINS[origin].name), el('p', {}, repLine(origin))]); // regard told on the mouse, not written on the board
     const cells = board[ri].map((slot, ci) => {
       if (!slot) return el('div', { className: 'hire-cell empty' });
