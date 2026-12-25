@@ -2,6 +2,11 @@
 export interface PatchNote { v: string; d: string; items: string[] } // d: the day it shipped (KST, YYYY-MM-DD): the notes are tabbed by day
 
 export const PATCH_NOTES: PatchNote[] = [
+  { v: '0.228.2', d: '2026-12-25', items: [
+    '전투 화면 유물·특전 아이콘이 왼쪽 위 패널과 겹치던 문제 수정.',
+    '지도 교리 아이콘의 단계 숫자가 잘리던 문제 수정.',
+    '교리 2·3단계 효과 앞의 + 표시 제거.',
+  ] },
   { v: '0.228.1', d: '2026-12-25', items: [
     '편성 화면과 전투 시작의 적 전술 표시 제거.',
     '편성 카드의 +/- 단추 제거: 두 번 누르거나 끌어서 넣고 빼기로 변경.',

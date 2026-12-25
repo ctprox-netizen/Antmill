@@ -9494,3 +9494,5 @@ body.show-info-on #village .hire-board .hire-cell:not(.empty):not(.sold) .hire-t
 /* 부상 표시: 왼쪽 위는 장비 'E'와 교리 깃발 자리라, 오른쪽 위로 (넣고 빼기는 두 번 누르거나 끌어서) */
 #setup #squads .slot > em.wound { left: auto; right: 3px; top: 3px; }
 #setup .bench h4 .bench-how { font-style: normal; opacity: .7; }
+/* 지도 유물 줄의 교리 단계 숫자: 아이콘이 바깥을 잘라내므로 안쪽 모서리에 */
+#map-relics .mini.doc-mini[data-n]::after, .relic-more-pop .mini.doc-mini[data-n]::after { right: 1px; top: 1px; padding: 0 3px; font-size: 9px; line-height: 12px; }
