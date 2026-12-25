@@ -23,7 +23,8 @@ function fight(id: number, ch: number, s: number, acc: Acc) {
   acc.dealt += b.tally?.dealt[`h:${h.hk}`] ?? 0; acc.kills += h.kills; acc.fell += h.fallen ? 1 : 0; acc.n++;
 }
 const rows: string[] = [];
-for (const d of HERO_DEFS) {
+const ONLY = process.env.ONLY?.split(',');
+for (const d of HERO_DEFS.filter((x) => !ONLY || ONLY.includes(x.name))) {
   const per = CH.map((ch) => { const a: Acc = { win: 0, dead: 0, total: 0, dealt: 0, kills: 0, fell: 0, n: 0 }; for (let s = 1; s <= S; s++) fight(d.id, ch, s, a); return a; });
   const cells = per.map((a) => `${String(Math.round(a.win / a.n * 100)).padStart(3)}% ${String(Math.round(a.dead / a.total * 100)).padStart(3)}% ${String(Math.round(a.dealt / a.n)).padStart(4)} ${(a.kills / a.n).toFixed(1).padStart(4)} ${String(Math.round(a.fell / a.n * 100)).padStart(3)}%`);
   rows.push(`${d.region ?? '공용'}\t${d.name}\t${d.kind}\t${cells.join(' | ')}`);
