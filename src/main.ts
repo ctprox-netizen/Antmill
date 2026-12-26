@@ -288,12 +288,14 @@ function tipsFromArmy() {
   if (!army) return;
   if (army.soldiers.some((x) => x.hurt)) wantTip('wound');
   if (army.relics.length) wantTip('relic');
+  if (guideOpen(army, 'delegate') && (army.island ?? 0) > 1) wantTip('delegate'); // after a first fight: the hands can be spared
   if (EQUIPMENT_LIST.some((id) => (army.equipmentInventory?.[id] ?? 0) > 0)) wantTip('gear');
   if (runScreen === 'setup' && army.soldiers.some((x) => promotions(x).length)) wantTip('promote');
 }
 // ---------- 입문 해금 (0단계) ----------
 const GUIDE_INFO: Record<GuideStep, { title: string; line: string; where: string; tips: TipId[]; pics?: () => [string, string, string][] }> = {
   hire: { title: '병사 모집', where: '첫 마을', tips: ['village'], line: '마을에서 세 민족의 병사를 고용한다. 칸을 한 번 누르면 강점과 기질이 보이고, 한 번 더 누르면 고용한다. 마우스를 올려도 보인다.' },
+  delegate: { title: '위임', where: '1장 세 번째 칸', tips: ['delegate'], line: '전투 중 숫자 키(1~9)로 부대 전체를 고르고 Z나 오른쪽 「위임」 버튼을 누르면 그 부대에게 전투를 맡긴다(부대 일부만은 안 된다). 위임 중에도 병사를 골라 명령할 수 있고, 마치면 다시 부대로 돌아간다. 진형 위임은 대열을 갖춰 발맞춰 전진하고 다가온 적만 상대하며, 한 번 더 누르면 돌진 위임으로 각자 가까운 적에게 간다. 위임해도 이동·공격 명령은 그대로 먹히고, 부대째 맡기면 다음 전투에도 이어진다.' },
   relic: { title: '유물', where: '첫 정예 전투', tips: ['relic'], line: '유물은 정예 전투의 전리품이나 길 위의 이벤트·행상인에게서 얻는다. 얻은 유물은 이번 원정이 끝날 때까지 부대 전체에 효과를 준다.' },
   gear: { title: '장비와 여관', where: '1장 일곱 번째 칸 이후 마을', tips: ['gear', 'shop'], line: '마을에 장비 상점과 여관이 열린다. 장비는 편성 화면에서 병사 카드에 끌어다 입히고, 여관에서는 장수를 고용한다.' },
   formation: { title: '진형', where: '1장 중간 목표', tips: [], line: '전투 중 화면 위 진형 단추(PC는 F1~F4)로 고른 병사의 대형을 바꾼다. 넓은 방진과 돌파가 새로 열린다. 진형은 서는 모양만 바꾸고 능력치는 바꾸지 않는다.',
@@ -322,6 +324,7 @@ function guideArt(step: GuideStep): Node {
   const B = import.meta.env.BASE_URL, img = (src: string, cls = '') => el('img', { src, alt: '', className: cls });
   switch (step) {
     case 'hire': { const k = ORIGINS[routePeoples(army.route)[0]]?.recruit ?? 'conscript'; return img(portrait(k, UNITS[k].tier ?? 1, 3.0, 0, 256), 'face'); }
+    case 'delegate': return img(`${B}assets/ui/i-cog.webp`);
     case 'relic': return img(`${B}assets/relics/${army.relics[0] ?? army.offer?.find((x) => x in RELICS) ?? 'bell'}.webp`);
     case 'gear': return img(`${B}assets/equipment/armorPiercer.webp`);
     case 'formation': return img(formArt('wideSquare'));
@@ -2186,7 +2189,7 @@ const UI_ART = `${import.meta.env.BASE_URL}assets/ui/`;
 const TIP_ART: Record<TipId, [string, boolean]> = {
   village: ['i-hut', true], shop: ['i-anvil', true], hidden: ['i-help', false], noble: ['i-rank', true], wound: ['i-shield', false],
   death: ['i-skull', false], recover: ['i-pouch', false], scar: ['i-swords', false], promote: ['i-promote', true], relic: ['p-relic', true],
-  gear: ['i-anvil', true], hero: ['i-banner', false], perk: ['crest-star', false],
+  gear: ['i-anvil', true], hero: ['i-banner', false], perk: ['crest-star', false], delegate: ['i-cog', false],
 };
 function tipCrest(id: TipId, glyph: string) {
   const [art, ring] = TIP_ART[id];
@@ -4234,7 +4237,7 @@ let autoAppliedTo: Battle | null = null;
 function renderCards() {
   if (autoAppliedTo !== battle) { // a new fight: the squads left to the AI take it up at once
     autoAppliedTo = battle;
-    for (const [q, m] of autoSquads) { // each squad its own body, as it was delegated
+    if (guideOpen(army, 'delegate')) for (const [q, m] of autoSquads) { // each squad its own body, as it was delegated
       const ids = battle.units.filter((u) => u.side === 'ally' && !u.fallen && !selfSteered(u) && (u.squad ?? 1) === q).map((u) => u.id);
       if (ids.length) setAuto(battle, ids, true, m === 'line');
     }
@@ -4254,7 +4257,8 @@ function renderCards() {
     onclick: () => callPrisonerSquad() }, el('b', { className: 'fi' }, cmdPic('prison')), el('span', { className: 'nm' }, '노예'), el('small', {}, ''))] : [];
   $('stance').replaceChildren(...prison,
     el('button', { className: 'uc form-btn', id: 'form-btn', onclick: () => formMenu() }, el('b', { className: 'fi' }, '◇'), el('span', { className: 'nm' }, '진형'), el('small', {}, '고른 유닛')),
-    el('button', { className: 'uc hold-btn auto-btn', id: 'auto-btn', title: '위임 (Z): 누를 때마다 꺼짐 → 진형 위임 → 돌진 위임. 진형 위임은 대열을 갖춘 채 발맞춰 전진하고, 대열에 다가온 적만 상대합니다. 돌진 위임은 각자 가장 가까운 적에게 달려갑니다. 어느 쪽이든 병종에 맞게 싸웁니다. 투창병은 물러섰다 던지고, 궁기병은 돌며 쏘고, 기병은 들이받고 빠졌다 다시 돌격합니다. 이동·공격 명령은 그대로 먹히고, 끝나면 다시 스스로 싸웁니다. 부대 단위로 다음 전투에도 이어집니다', onclick: () => toggleAuto() }, el('b', { className: 'fi' }, '⚙'), el('span', { className: 'nm' }, '위임'), el('small', {}, '꺼짐')),
+    ...(guideOpen(army, 'delegate') ? [] : [el('i', { id: 'auto-btn', hidden: true }, el('small'))]), // 입문 해금: shut till its step (a stub keeps the HUD's lookups whole)
+    ...(!guideOpen(army, 'delegate') ? [] : [el('button', { className: 'uc hold-btn auto-btn', id: 'auto-btn', title: '위임 (Z): 부대 단위로만(숫자 키로 부대 전체 선택). 누를 때마다 꺼짐 → 진형 위임 → 돌진 위임. 위임 중에도 명령할 수 있고, 마치면 다시 부대로 돌아갑니다. 진형 위임은 대열을 갖춘 채 발맞춰 전진하고, 대열에 다가온 적만 상대합니다. 돌진 위임은 각자 가장 가까운 적에게 달려갑니다. 어느 쪽이든 병종에 맞게 싸웁니다. 투창병은 물러섰다 던지고, 궁기병은 돌며 쏘고, 기병은 들이받고 빠졌다 다시 돌격합니다. 이동·공격 명령은 그대로 먹히고, 끝나면 다시 스스로 싸웁니다. 부대 단위로 다음 전투에도 이어집니다', onclick: () => toggleAuto() }, el('b', { className: 'fi' }, '⚙'), el('span', { className: 'nm' }, '위임'), el('small', {}, '꺼짐'))]),
     el('button', { className: 'uc hold-btn', id: 'hold-btn', onclick: (e: MouseEvent) => toggleHold(false, e.shiftKey) }, el('b', { className: 'fi' }, cmdPic('hold')), el('span', { className: 'nm' }, '위치 사수'), el('small', {}, '꺼짐')),
     el('button', { className: 'uc hold-btn pace-btn', id: 'pace-btn', title: '발걸음 맞춤 (G): 켜 두면 이동 명령마다 고른 병력이 가장 느린 병사 속도에 맞춰 함께 이동', onclick: () => togglePace() }, el('b', { className: 'fi' }, cmdPic('pace')), el('span', { className: 'nm' }, '발걸음 맞춤'), el('small', {}, '꺼짐')));
   // the heroes in this fight, top left: face, name and level, health; a tap picks that hero
@@ -4498,7 +4502,7 @@ const coarse = matchMedia('(pointer: coarse)').matches;
 const lastSquadKey = { k: '', at: 0 }, SQUAD_FOCUS_MS = 450;
 // Desktop uses fixed RTS mouse controls; the drag setting only changes touch controls.
 const COACH = {
-  get length() { return 4; },
+  get length() { return 5; },
   at(i: number) {
     return [
       {
@@ -4521,6 +4525,13 @@ const COACH = {
           ? '한 손가락으로 끌어 화면을 이동하고, 두 손가락을 벌리거나 모아 확대·축소하세요.'
           : '마우스 휠로 확대·축소하고, 방향키나 화면 가장자리로 시점을 옮깁니다.',
         hint: coarse ? '👆 전장을 끌거나 두 손가락으로 확대' : '🖱 휠 굴리기',
+      },
+      {
+        title: '전투를 맡길 수도 있습니다',
+        body: coarse
+          ? '위임은 부대 단위로만 됩니다. 아래 부대 카드로 부대 전체를 고른 뒤 오른쪽 「위임」 버튼을 누르면 진형 위임: 대열을 갖춰 전진하며 스스로 싸웁니다. 한 번 더 누르면 돌진 위임, 또 누르면 해제. 위임 중에도 병사를 골라 명령할 수 있고, 명령을 마치면 다시 부대로 돌아갑니다.'
+          : '위임은 부대 단위로만 됩니다. 숫자 키(1~9)로 부대 전체를 고른 뒤 Z(또는 오른쪽 「위임」 버튼)를 누르면 진형 위임: 대열을 갖춰 전진하며 스스로 싸웁니다. 한 번 더 누르면 돌진 위임, 또 누르면 해제. 위임 중에도 병사를 골라 명령할 수 있고, 명령을 마치면 다시 부대로 돌아갑니다.',
+        hint: coarse ? '👆 부대 카드 누르고 위임 버튼' : '⌨ 1 눌러 부대 선택 → Z',
       },
       {
         title: '이제 실제 전투입니다',
@@ -4901,18 +4912,18 @@ $('retreat-title').onclick = () => {
   showTitle();
 };
 let coachStep = -1; // -1: no guide showing
-const coachSaw = { ordered: false, looked: false };
+const coachSaw = { ordered: false, looked: false, delegated: false };
 let coachReady = false; // the step's task is done: 다음 may be pressed (the guide never moves on by itself)
 function coach(step: number) {
   coachStep = step;
-  if (step === 0) { coachSaw.ordered = false; coachSaw.looked = false; }
+  if (step === 0) { coachSaw.ordered = false; coachSaw.looked = false; coachSaw.delegated = false; }
   $('coach').hidden = false;
   $('coach-exit').hidden = false;
   const page = COACH.at(step);
   $('coach-title').textContent = page.title;
   $('coach-text').textContent = page.body;
   $('coach-hint').textContent = page.hint;
-  $('coach-step').textContent = ['선택', '명령', '시점', '전투'].map((n, i) => `${i < step ? '✓' : i === step ? '▶' : '○'} ${n}`).join('   ');
+  $('coach-step').textContent = ['선택', '명령', '시점', '위임', '전투'].map((n, i) => `${i < step ? '✓' : i === step ? '▶' : '○'} ${n}`).join('   ');
   $('coach-exit').textContent = '훈련 종료';
   document.body.dataset.coach = String(step);
   $('coach-next').hidden = step < COACH.length - 1;
@@ -4944,7 +4955,7 @@ function coachDone() {
 function coachTick() {
   if (coachStep < 0 || coachStep >= COACH.length) return;
   if (coachStep < COACH.length - 1) battle.nextWave = Math.max(battle.nextWave, battle.t + BATTLE.firstWave);
-  if ((coachStep === 0 && view.selected.size) || (coachStep === 1 && coachSaw.ordered) || (coachStep === 2 && coachSaw.looked)) coachDoneStep();
+  if ((coachStep === 0 && view.selected.size) || (coachStep === 1 && coachSaw.ordered) || (coachStep === 2 && coachSaw.looked) || (coachStep === 3 && coachSaw.delegated)) coachDoneStep();
 }
 $('coach-skip').onclick = () => { if (!coachReady && coachStep >= 0 && coachStep < COACH.length - 1) return; if (coachStep >= 0 && coachStep < COACH.length - 1) coach(coachStep + 1); else coachDone(); };
 $('coach-next').onclick = coachDone;
@@ -5509,18 +5520,24 @@ function selectedAuto(): AutoMode | 'mixed' | null {
   return m && us.every((u) => u.autoMode === m) ? m : 'mixed';
 }
 function toggleAuto() {
+  if (!guideOpen(army, 'delegate')) return; // 입문 해금: not open yet
   const us = allies().filter((u) => view.selected.has(u.id));
-  if (!us.length) { sfx.ui('error'); toast('먼저 아군을 고르세요'); return; }
+  if (!us.length) { sfx.ui('error'); toast('먼저 부대를 고르세요 (1~9번 키)'); return; }
+  const squads = [...new Set(us.map((u) => u.squad ?? 1))];
+  if (squads.some((q) => allies().some((u) => (u.squad ?? 1) === q && !view.selected.has(u.id)))) { sfx.ui('error'); toast('위임은 부대 단위로만 가능합니다 · 1~9번 키로 부대 전체를 고르세요'); return; } // 위임 is a whole squad's, never part of one
+  coachSaw.delegated = true;
   const cur = selectedAuto(), next: AutoMode | null = cur === null || cur === 'mixed' ? 'line' : cur === 'line' ? 'charge' : null; // 꺼짐 → 진형 → 돌진 → 꺼짐
   const ids = us.map((u) => u.id);
-  clearQueue(battle, ids); setAuto(battle, ids, !!next, next === 'line');
+  clearQueue(battle, ids);
+  for (const q of squads) setAuto(battle, us.filter((u) => (u.squad ?? 1) === q).map((u) => u.id), !!next, next === 'line'); // each squad its own body
   for (const q of new Set(us.map((u) => u.squad ?? 1))) { // a squad wholly left to itself stays so next fight
     const all = allies().filter((u) => (u.squad ?? 1) === q), m = all[0]?.autoMode;
     if (m && all.every((u) => u.autoMode === m)) autoSquads.set(q, m); else autoSquads.delete(q);
   }
   try { localStorage.setItem('isles.autoSquads', JSON.stringify(Object.fromEntries(autoSquads))); } catch { /* private mode */ }
   updateHud();
-  toast(next === 'line' ? `${ids.length}명 진형 위임 · 대열을 갖춰 전진` : next === 'charge' ? `${ids.length}명 돌진 위임 · 각자 가까운 적에게` : `${ids.length}명 위임 해제 · 그 자리에 정지`);
+  const who = squads.map((q) => `${q}부대`).join('·');
+  toast(next === 'line' ? `${who} 진형 위임 · 대열을 갖춰 전진` : next === 'charge' ? `${who} 돌진 위임 · 각자 가까운 적에게` : `${who} 위임 해제 · 그 자리에 정지`);
 }
 function toggleHold(onlyOn = false, later = false) { // onlyOn: the H key only ever sets 위치 사수 (a second press keeps it); the button still toggles
   const ids = battle.units.filter((u) => view.selected.has(u.id) && !u.fallen && u.side === 'ally').map((u) => u.id);

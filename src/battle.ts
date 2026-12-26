@@ -67,6 +67,7 @@ export interface Unit {
   stance?: 'charge' | 'follow'; // allies' standing orders (유지 명령): 돌격 seeks the nearest foe to the last; 따라와 keeps its place by a hero
   followLead?: number; followOff?: { x: number; z: number }; // 따라와: the hero followed, and where beside him
   noWay?: Record<number, number>; autoGoalAt?: { x: number; z: number }; // 위임: foes found out of reach (till when), and the battle's goal it was last sent to
+  lineMarch?: boolean; // 진형 위임: on a march its squad sent it on (not one the player gave)
   autoGroup?: number; // 위임: the men delegated together, one body for 진형 위임 (not the 부대 number)
   auto?: boolean; autoMode?: 'line' | 'charge'; autoLine?: boolean; autoOff?: { x: number; z: number }; // autoLine: 진형 위임, the squad goes forward drawn up and holds its ranks (riders are never held to it)
   // 부대 AI: fights on its own as the foe's own kind would (kiting, wheeling, riding shots); an order still comes first, and it takes up the fight again after
@@ -1510,7 +1511,7 @@ export function order(b: Battle, ids: number[], c: { x: number; z: number }, ins
   if (!to) return;
   const members = b.units.filter((u) => ids.includes(u.id) && alive(u) && u.side === 'ally');
   if (!members.length) return;
-  for (const u of members) u.stance = undefined; // a move ends a 유지 명령
+  for (const u of members) { u.stance = undefined; u.lineMarch = false; } // a move ends a 유지 명령 (and is the player's, unless the squad's own step says otherwise)
   const threat = toWorld(nearestThreat(b, to));
   let fx = threat.x - c.x, fz = threat.z - c.z;
   const fl = Math.hypot(fx, fz) || 1;
@@ -1786,7 +1787,7 @@ function autoLineStep(b: Battle) {
   for (const u of b.units) if (u.autoLine && alive(u) && u.side === 'ally' && u.rising <= 0 && !u.hold) squads.set(u.autoGroup ?? 0, [...(squads.get(u.autoGroup ?? 0) ?? []), u]); // by who was delegated together
   b.lineDest ??= {};
   for (const [q, us] of squads) {
-    const free = us.filter((u) => !(u.target && alive(u.target)));
+    const free = us.filter((u) => !(u.target && alive(u.target)) && !(u.march && !u.lineMarch)); // one the player sent off is his till it gets there
     if (!free.length) continue;
     const engaged = free.some((u) => !keepsRange(u) && u.foe && alive(u.foe) && d2(u, u.foe) <= STANCE.lineBreak + 0.5);
     if (engaged) continue; // the ranks are at it: no marching off now
@@ -1810,13 +1811,19 @@ function autoLineStep(b: Battle) {
       if (l <= stand + 0.8) continue; // drawn up within reach already: hold and let them come
       dest = { x: foe.x + (dx / l) * stand, z: foe.z + (dz / l) * stand };
     } else dest = autoGoalOf(b); // nobody to be got at: on to the battle's own work
+    // back from the player's errand: a man far from the body of his squad, into the ranks again
+    const hub = free.reduce((h, u) => (free.filter((o) => d2(o, u) <= STANCE.lineRejoin).length > free.filter((o) => d2(o, h) <= STANCE.lineRejoin).length ? u : h), free[0]); // the man with the most of his squad about him
+    const near = free.filter((u) => d2(u, hub) <= STANCE.lineRejoin), body = near.length ? { x: near.reduce((a, u) => a + u.x, 0) / near.length, z: near.reduce((a, u) => a + u.z, 0) / near.length } : mid;
+    const strays = free.some((u) => !u.march && d2(u, body) > STANCE.lineRejoin);
+    if (!dest && strays) dest = body;
     if (!dest) continue;
     const last = b.lineDest[q], marching = free.some((u) => u.march);
-    if (last && d2(last, dest) < STANCE.lineResend && (marching || d2(mid, last) < 1.5)) continue; // still on its way, or there
+    if (last && d2(last, dest) < STANCE.lineResend && !strays && (marching || d2(mid, last) < 1.5)) continue; // still on its way, or there
     b.lineDest[q] = dest;
     const ids = free.map((u) => u.id);
     order(b, ids, dest, false, true);
     matchPace(b, ids, true);
+    for (const u of free) u.lineMarch = true;
   }
 }
 

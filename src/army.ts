@@ -221,8 +221,10 @@ export function hirePeoples(army: Army, village: Place): Origin[] {
   return selected;
 }
 /** 입문 해금 (0단계): a first run, or one asked to again, opens the game's systems one by one along the route; every other run has them all. */
-export type GuideStep = 'hire' | 'relic' | 'gear' | 'formation' | 'doctrine' | 'house' | 'hidden' | 'perk';
-export const GUIDE_STEPS: GuideStep[] = ['hire', 'relic', 'gear', 'formation', 'doctrine', 'house', 'hidden', 'perk'];
+export type GuideStep = 'hire' | 'delegate' | 'relic' | 'gear' | 'formation' | 'doctrine' | 'house' | 'hidden' | 'perk';
+export const GUIDE_STEPS: GuideStep[] = ['hire', 'delegate', 'relic', 'gear', 'formation', 'doctrine', 'house', 'hidden', 'perk'];
+/** 입문 해금: 위임 opens at this place of 1장 (its third), once two fights have been fought by hand. */
+export const GUIDE_DELEGATE_ROW = 2;
 export const guideOpen = (army: Pick<Army, 'guide'>, step: GuideStep) => !army.guide || army.guide.includes(step);
 /** The steps now due (in order, not yet opened): where the army stands, and whether it has just walked into a village. */
 export function guideDue(army: Army, inVillage = false): GuideStep[] {
@@ -230,6 +232,7 @@ export function guideDue(army: Army, inVillage = false): GuideStep[] {
   const ch = army.route.chapter, row = army.route.row;
   const due: Record<GuideStep, boolean> = {
     hire: inVillage || ch > 1,
+    delegate: ch > 1 || row >= GUIDE_DELEGATE_ROW, // two fights done by hand first
     relic: army.relics.length > 0 || !!army.offer?.length || ch > 1, // the first elite's spoils (or any relic found first)
     gear: inVillage && (ch > 1 || row >= ROUTE.shopRow), // told in the village where the shop and the inn stand, not on the road
     formation: ch > 1 || row >= GOAL.row,
