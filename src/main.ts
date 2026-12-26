@@ -2228,7 +2228,7 @@ function pickPeoples(): Promise<Origin[] | null> {
       return b;
     };
     const tiles = new Map<Origin, HTMLElement>();
-    const row = (label: string, os: Origin[], spare = 0) => el('div', { className: 'people-row' }, el('div', { className: 'people-row-label' }, label),
+    const row = (label: string, os: Origin[], spare = 0, extra = '') => el('div', { className: `people-row ${extra}` }, el('div', { className: 'people-row-label' }, label),
       el('div', { className: 'people-row-cells' }, ...os.map((o) => { const t = tile(o); tiles.set(o, t); return t; }),
         ...[...Array(spare)].map(() => el('div', { className: 'people-tile empty' }, el('span', {}, '추후 공개')))));
     const sync = () => {
@@ -2238,7 +2238,7 @@ function pickPeoples(): Promise<Origin[] | null> {
     dialog.append(el('small', { className: 'game-confirm-kicker' }, '원정 준비'),
       el('h2', {}, '이번 원정의 세력'), el('p', {}, '다섯 세력을 고르세요. 각 장마다 이 중 세 세력이 마을과 영입에 나옵니다. 적 세력은 하나까지, 보스를 3번 쓰러뜨리면 열립니다.'),
       count,
-      el('div', { className: 'people-table' }, row('기본', [...PEOPLES]), row('적', FOE_PEOPLES.map(foeOrigin)), row('추가 예정', [], 2)),
+      el('div', { className: 'people-table' }, row('기본', [...PEOPLES]), row('적', FOE_PEOPLES.map(foeOrigin), 2, 'two-lines')),
       detail,
       el('div', { className: 'game-confirm-actions' }, back, go));
     overlay.append(dialog); document.body.append(overlay); showDetail(PEOPLES[0]); sync();
