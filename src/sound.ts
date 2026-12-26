@@ -24,8 +24,12 @@ const MAP_TRACKS: Record<Track, string> = {
   crownSiege: 'Siege of the Iron Keep.mp3',
   crownClash: 'Clash Beneath the Crown.mp3', // 4장 능선 대회전
   // 4장's other fields and the two endings: each its own piece once its file is in; till then the fallback below plays
-  crownCoast: 'Siege of the Iron Keep.mp3', crownConvoy: 'crown-convoy.mp3', crownStreet: 'crown-street.mp3', crownThrone: 'crown-throne.mp3',
-  crownEnding: 'crown-ending.mp3', crownHome: 'crown-home.mp3',
+  crownCoast: 'Siege of the Iron Keep.mp3', // 1 해안 상륙
+  crownConvoy: 'Mist Ambush.mp3', // 2 숲길 호송
+  crownStreet: 'Embers of the Capital.mp3', // 4 왕도 시가전
+  crownThrone: "The King's Last Stand.mp3", // 5 왕궁 결전
+  crownEnding: 'First Light on the Ruins.mp3', // 진 엔딩 (4장)
+  crownHome: 'Island Harbor at Dusk.mp3', // 3장에서 마무리한 엔딩
 };
 /** What plays while a track's own file is missing. */
 const MAP_TRACK_FALLBACK: Partial<Record<Track, Track>> = { crownConvoy: 'crownSiege', crownStreet: 'crownSiege', crownThrone: 'crownSiege', crownEnding: 'crown', crownHome: 'crown' };
@@ -33,7 +37,8 @@ const MAP_TRACK_FALLBACK: Partial<Record<Track, Track>> = { crownConvoy: 'crownS
 // +2.9 dB brings them close while leaving peak headroom and preserving the shared music slider.
 // Feudal March is -15.4 LUFS: +0.7 dB brings it level with the other map tracks (about -14.7 LUFS).
 // Gathering of the Horde is -13.9 LUFS: -0.8 dB brings it to the same level.
-const MAP_TRACK_GAIN: Partial<Record<Track, number>> = { white: 1.4, lion: 1.08, wolf: 0.91 };
+// Embers of the Capital is -15.9 LUFS: +1.3 dB brings it level with the other 4장 tracks (about -14.6 LUFS).
+const MAP_TRACK_GAIN: Partial<Record<Track, number>> = { white: 1.4, lion: 1.08, wolf: 0.91, crownStreet: 1.16 };
 const XBOWS = new Set(['crossbow', 'arbalest', 'repeater', 'heroXbow', 'ironRetainer', 'ironOathguard', 'ironHouseGuard','whiteXbow','whitePavise','whiteVeteranXbow','marshCrossbow']);
 /** The menu sounds: a plain press, a menu opening and closing, a choice made, a step back, a refusal, a tab, a thing picked. */
 export type UiSound = 'click' | 'open' | 'close' | 'ok' | 'cancel' | 'error' | 'tab' | 'item';
