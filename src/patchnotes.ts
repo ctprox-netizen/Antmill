@@ -2,6 +2,11 @@
 export interface PatchNote { v: string; d: string; items: string[] } // d: the day it shipped (KST, YYYY-MM-DD): the notes are tabbed by day
 
 export const PATCH_NOTES: PatchNote[] = [
+  { v: '0.229.17', d: '2026-12-26', items: [
+    '설정 → 조작에 전투 단축키 설정 추가: 명령·진형·화면 이동·회전·확대·일시정지 등 25가지 키 변경 가능.',
+    '이미 쓰는 키를 고르면 두 동작의 키를 서로 맞바꾸고, 「기본값으로」 버튼으로 복구 가능.',
+    '단축키 안내·버튼 설명·진형 버튼·튜토리얼 힌트가 바꾼 키로 표시되도록 개선.',
+  ] },
   { v: '0.229.16', d: '2026-12-26', items: [
     '위임 단축키를 Z에서 W로 변경.',
     'Alt+숫자 키로 부대 선택과 위임을 한 번에 하는 기능 추가.',
