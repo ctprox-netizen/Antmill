@@ -9562,3 +9562,19 @@ body.letterbox::before, body.letterbox::after { content: ''; position: fixed; le
 body.letterbox::before { top: 0; transform-origin: top; }
 body.letterbox::after { bottom: 0; transform-origin: bottom; }
 @keyframes letterbox-in { from { transform: scaleY(0); } to { transform: scaleY(1); } }
+
+/* The convoy flyover and the escort share the same road markers. */
+#bars .convoy-warning {
+  --signal: #ff9271;
+  position: absolute; top: 0; left: 0; margin: -11px 0 0 -41px;
+  width: 82px; line-height: 21px; text-align: center; pointer-events: none;
+  background: #421d15ee; color: #fff2db; border: 1px solid var(--signal);
+  border-radius: 4px; font-size: 12px; font-weight: 700;
+  box-shadow: 0 2px 5px #24120855;
+}
+#bars .convoy-warning.raid { --signal: #ffcb6b; background: #473115ed; }
+#bars .convoy-warning::after {
+  content: ''; position: absolute; top: 100%; left: calc(50% - 5px);
+  border: 5px solid transparent; border-top: 7px solid var(--signal);
+}
+#hud.cinematic #bars .convoy-warning { visibility: visible; }

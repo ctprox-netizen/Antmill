@@ -57,6 +57,7 @@ export async function loadAssets(onProgress: (done: number, total: number) => vo
 
 interface UnitView {
   unit: Unit;
+  emerging?: boolean;
   dashing?: boolean; // 순간 이동 (작살에 끌려옴, 장수의 돌진): drawn rushing across instead of popping up there
   wallAt?: number; // 거목 방벽: when the shield went down (the earth flies as it lands)
   leapAt?: number; leapLanding?: boolean; // 피의 도약: the leap whose chop has been played, and whether it was in the air last frame
@@ -1247,11 +1248,12 @@ diffuseColor *= texture2D(map, wuv);
     const home = own.length ? { x: own.reduce((a, u) => a + u.x, 0) / own.length, z: own.reduce((a, u) => a + u.z, 0) / own.length } : toWorld(b.island.camp);
     const z0 = this.camera.zoom;
     let way: { x: number; z: number }[] = [];
-    if (b.cart) { const p = b.cart.path, at = (k: number) => p[Math.min(p.length - 1, Math.round(k * (p.length - 1)))]; way = [at(1), at(0.72), at(0.42), at(0.15)]; }
+    const convoy = convoyFor(b);
+    if (convoy && b.cart) way = [b.cart.path.at(-1)!, ...[...convoy.map.ambushPoints].reverse()];
     else if (b.street) way = [...b.street.districts].reverse();
     if (!way.length) return Promise.resolve();
     const stops = [{ ...aim(way[0].x, way[0].z), zoom: z0 * 1.35, at: 0 }, { ...aim(way[0].x, way[0].z), zoom: z0 * 1.35, at: 1.4 }];
-    way.slice(1).forEach((w, i) => stops.push({ ...aim(w.x, w.z), zoom: z0 * (1.2 - 0.06 * i), at: 1.4 + 2.1 * (i + 1) }));
+    way.slice(1).forEach((w, i) => stops.push({ ...aim(w.x, w.z), zoom: z0 * (1.2 - 0.06 * i), at: 1.4 + (convoy ? 1.3 : 2.1) * (i + 1) }));
     stops.push({ ...aim(home.x, home.z), zoom: z0, at: stops[stops.length - 1].at + 1.8 });
     return new Promise((done) => { this.tour = { t: 0, end: stops[stops.length - 1].at, stops, zoom: z0, said: true, done }; });
   }
@@ -1552,6 +1554,9 @@ diffuseColor *= texture2D(map, wuv);
     for (const u of b.units) {
       let v = this.units.get(u.id);
       if (!v) { v = this.makeUnit(u); this.units.set(u.id, v); }
+      if (v.emerging && (u.rising <= 0 || !u.walkIn)) {
+        v.fig.fadeOut(0,true); v.emerging=false;
+      }
       if (this.intro && this.landingUnit(v, real)) continue;
       if (this.march && this.marchUnit(v, real)) continue;
       if (u.fallen) {
@@ -1703,6 +1708,11 @@ diffuseColor *= texture2D(map, wuv);
         const w = u.walkIn, k = 1 - u.rising / w.t, x = w.x + (u.x - w.x) * k, z = w.z + (u.z - w.z) * k;
         v.sx = x; v.sz = z; v.last.set(x, 0, z); v.y = groundAt(b.island, x, z); v.root.position.set(x, v.y, z);
         v.root.rotation.y = Math.atan2(u.x - w.x, u.z - w.z); v.root.visible = true;
+        if (b.island.convoy) {
+          const haze = 1-THREE.MathUtils.smoothstep(k,0,0.8);
+          if(haze>0 || v.emerging) v.fig.fadeOut(haze,true);
+          v.emerging = haze>0;
+        }
         landing = true;
       }
 
@@ -2035,6 +2045,26 @@ diffuseColor *= texture2D(map, wuv);
         this.overlay.append(el); t = { el, fill, text, shown: '' }; this.tags.set(id, t);
       }
       placed.push({ id, t, x: (p.x+1)/2*r.width, y: (1-p.y)/2*r.height, w: 22, h: 22 });
+    }
+    const convoy = convoyFor(b);
+    if (convoy) {
+      const mark = (spot:{x:number;z:number}, i:number, raid:boolean) => {
+        const q = new THREE.Vector3(spot.x,groundAt(b.island,spot.x,spot.z)+.4,spot.z).project(this.camera);
+        if(q.z>1 || Math.abs(q.x)>.96 || Math.abs(q.y)>.96) return;
+        const id = (raid?'raid':'ambush')+i;
+        seen.add(id);
+        let t=this.tags.get(id);
+        if(!t){
+          const el=document.createElement('div'), fill=document.createElement('i'), text=document.createElement('span');
+          el.className='convoy-warning'+(raid?' raid':'');
+          el.textContent=raid?'후방 기습':'매복 지점 '+(i+1);
+          this.overlay.append(el);
+          t={el,fill,text,shown:''}; this.tags.set(id,t);
+        }
+        placed.push({id,t,x:(q.x+1)/2*r.width,y:(1-q.y)/2*r.height-23,w:86,h:28});
+      };
+      convoy.map.ambushPoints.forEach((p,i)=>{if(i>=convoy.ambush) mark(p,i,false);});
+      convoy.map.raidPoints.forEach((p,i)=>{if(i>=convoy.raid) mark(p,i,true);});
     }
     if (b.cart && b.cart.i < b.cart.path.length) {
       const target = b.cart.path.at(-1)!;
