@@ -4306,6 +4306,14 @@ function cityWorks(island: Island, map: Chapter4Street, units: Unit[], city: GLT
     const mk = (name: string) => { const m = piece(city, name, { h: 2.4 }); m.position.set(p.x, y, p.z); m.rotation.y = Math.PI / 4; m.userData.noMirror = true; return m; };
     const ours = mk('bannerBlue'), theirs = mk('bannerRed'); ours.visible = i === 0; theirs.visible = i !== 0; return { ours, theirs };
   });
+  // the Crown's posts in the yards: a brazier, its banner, a rack of spears and its stores
+  if (props) for (const cp of map.camps) {
+    const at = cp.at, k = Math.atan2(at.x, at.z);
+    put0(props, 'brazier', { h: 1.2 }, at, 0); used.push({ ...at, r: 0.7 }); solid(at, 0.6);
+    const bits: [string, { h?: number; len?: number }, number, number, number][] = [['crownBanner', { h: 2.4 }, 1.9, 0.6, 0.3], ['spearRack', { len: 1.4 }, 1.9, 2.4, 0.6], ['crates', { len: 1.1 }, 1.8, 4.2, 0.6]];
+    for (const [name, sz, r, a, rr] of bits) { const p = { x: at.x + Math.cos(k + a) * r, z: at.z + Math.sin(k + a) * r };
+      if (free(p, rr, false)) { put0(props, name, sz, p, k + a + Math.PI); used.push({ ...p, r: rr }); solid(p, rr); } }
+  }
   // every yard something in it: a yard no clutter came to gets a heap, a cart, a well or a bit of old wall (it is walled ground)
   const FILL: Deco[] = [['crateHeap', { len: 1.3 }, 0.7, 1], ['sacks', { len: 1.0 }, 0.55, 1], ['handCart', { len: 1.5 }, 0.8, 1], ['well', { h: 1.3 }, 0.8, 1], ['brokenWall', { len: 2.0 }, 0.9, 1], ['burntHeap', { len: 1.4 }, 0.75, 1], ['stallFallen', { len: 1.6 }, 0.85, 1]];
   for (const y of yards) {

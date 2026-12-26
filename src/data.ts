@@ -1840,9 +1840,13 @@ export const STREET = {
   // the Crown's counterattacks: out of the houses of the district last taken, for its banner
   counterFirst: 30, counterEvery: 45, counterWarn: 8, retake: 30, // 0.230.3: retake 15 -> 30 (a district lost and taken again doubled the fight)
   counters: [[], ['crownShield', 'crownMace', 'crownPike', 'crownCrossbow', 'crownShield'], ['crownHeavy', 'crownKnight', 'crownShield', 'crownCrossbow', 'crownMace', 'crownPike']] as UnitKind[][],
-  hack: 1, hackRanged: 0.25, // a soldier at a barricade takes this much off it a second (a shooter less); the coalition cannot
+  hack: 1, hackRanged: 0.25, // a soldier at a barricade takes this much off it a second (a shooter less)
+  legionHack: 0.5, // 0.230.5: the coalition hacks too, at half the army's rate
+  jab: 0.8, jabReach: 2.6, // 0.230.5: the melee behind a barricade jab over it at the men hacking at it (this share of a blow, this near)
   hackReach: 3.2, // how close to a barricade spot a soldier must be to hack at it
-  allyEvery: 2.4, allyCap: 18, legionPower: 0.8, garrison: 3, // the coalition comes in at the gate; this many of it stay to hold each district taken
+  allyEvery: 6, allyCap: 12, legionPower: 0.8, garrison: 3, // the coalition comes in at the gate (0.230.5: 2.4 s / 18 before, it flooded in); this many of it stay to hold each district taken
+  camps: [0, 3, 3, 2], // 0.230.5: the Crown's posts in each district's yards (the town's open ground held, not left empty)
+  campKinds: [['crownShield', 'crownCrossbow', 'crownMace'], ['crownPike', 'crownCrossbow', 'crownShield'], ['crownHeavy', 'crownCrossbow', 'crownPike']] as UnitKind[][],
   storeBand: 4, // the coalition's fighters waiting at each store in a back street
   sight: 7, patrolSight: 6, // a patrol turns on whoever of the army it sees this close
   jailers: [['crownShield', 'crownMace', 'crownCrossbow'], ['crownShield', 'crownPike', 'crownCrossbow'], ['crownHeavy', 'crownMace', 'crownCrossbow']] as UnitKind[][], // each prison's
@@ -1850,7 +1854,7 @@ export const STREET = {
   palaceSecond: 18, // seconds after the army comes into the palace square that its second wave (and the captain) comes on at the latest
   freeTime: 3, // seconds at a prison door, its jailers down, to open it
   prisoners: 4, // who walks out of each: fighters of the coalition's people (they join the 포로 부대 after)
-  foePower: 1.6, // 0.230.3: 1.25 before the town grew half again (its men further apart, met fewer at a time)
+  foePower: 1.45, // 0.230.5: 1.6 -> 1.45 (fewer of the coalition now, the Crown posts in the yards besides); 0.230.3: 1.25 before the town grew half again (its men further apart, met fewer at a time)
   mistWalk: 6, prune: 25,
 };
 /** 4장 5번 노드 · 왕궁 결전: up the palace stairs and through its great doors, then the king in his throne hall. */
@@ -1900,21 +1904,21 @@ export const CLASH = {
   wallAt: 0.6, // how far up the ridge the wall stands (share of its length)
   towerOff: 7.5, // how far out from the gate each tower stands, across the ridge (world units)
   towerKinds: ['crownHeavy', 'crownShield', 'crownCrossbow', 'crownPike', 'crownCrossbow', 'crownMace', 'crownHeavy', 'crownShield'] as UnitKind[], // each tower's garrison
-  ladderPace: 0.85, // climbing the scaling ladders only
+  ladderPace: 0.95, // climbing the scaling ladders only
   ladderKinds: ['crownShield', 'crownPike'] as UnitKind[], // at the head of each ladder, on the tower
   towerPower: 1.4, // a tower's own men (its top, its ladders' heads) this much stronger than the rest
   takeReach: 4.5, // a tower is taken with every man of it on the wall this near its middle down
   wallKind: 'crownCrossbow' as UnitKind, wallEvery: 2, // one on every other stretch of the wall's walk facing out
   yardKinds: ['crownShield', 'crownHeavy', 'crownPike', 'crownShield', 'crownMace', 'crownHeavy', 'crownPike', 'crownShield'] as UnitKind[], // in the yard behind the gate
-  refill: 14, // on average, seconds between one of the Crown's coming out of the castle (then the walk to the wall and up its stairs) to fill an empty post, till the gate is broken: slow
+  refill: 20, // on average, seconds between one of the Crown's coming out of the castle (then the walk to the wall and up its stairs) to fill an empty post, till the gate is broken: slow
   wallCover: 0.5, // arrows at a man on the wall's walk do this share
   legionWallDrain: 0.22, // a coalition man up on the wall is worn down (outnumbered, shoved off): this share of his life a second
   legionClimb: 12, // a coalition blade with no foe near on the ground goes up a ladder after a man on the wall this near (rather than stand idle)
   cartRamSooner: 5, cartCrew: 2, // 2노드 호송: each cart come through brings the rams this much sooner, and mans one ram this much better
-  ramEvery: 38, ramFirst: 6, // seconds between the coalition's rams, and before the first
-  ramCrew: 4, ramSpeed: 0.75, // its crew, and its pace with all of them at it (world units a second)
+  ramEvery: 24, ramFirst: 3, // seconds between the coalition's rams, and before the first
+  ramCrew: 4, ramSpeed: 1, // its crew, and its pace with all of them at it (world units a second)
   ramCover: 0.4, // arrows at a crewman with two of the army close by do this share
-  gateHp: 60, // seconds of a full crew's ramming to break the gate (0.230.3: back from 120, the rams took too long)
+  gateHp: 40, // 0.230.5: 60 -> 40, the siege a third shorter; seconds of a full crew's ramming to break the gate (0.230.3: back from 120, the rams took too long)
   gateMend: 0.3, // while a tower stands, the gate is shored up again this fast (gate seconds a second) when no ram is at it
   towerEvery: 2, towerReach: 18, towerBolt: 46, // each standing tower's great crossbow: a bolt this often at a ram's crewman this near, this heavy
   sight: 7, // how near a foe must be before a coalition man (or one of the Crown's loose after the gate is down) turns on it
