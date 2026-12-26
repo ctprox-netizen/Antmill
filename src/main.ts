@@ -4222,6 +4222,7 @@ let tourPlaying = false;
 function throneTour(b: Battle, play: () => Promise<void>) {
   if (tourPlaying) return;
   tourPlaying = true;
+  $('hud').classList.toggle('convoy-tour', !!b.island.convoy);
   setPaused(true); select([]);
   $('hud').classList.add('cinematic'); document.body.classList.add('letterbox');
   const skip = document.createElement('button'); skip.type = 'button'; skip.className = 'story-skip landing-skip'; skip.textContent = 'ESC 건너뛰기';
@@ -4229,7 +4230,7 @@ function throneTour(b: Battle, play: () => Promise<void>) {
   document.body.append(skip);
   void play().then(() => {
     skip.remove();
-    $('hud').classList.remove('cinematic'); document.body.classList.remove('letterbox');
+    $('hud').classList.remove('cinematic', 'convoy-tour'); document.body.classList.remove('letterbox');
     tourPlaying = false;
     if (battle === b && fighting) setPaused(false);
   });

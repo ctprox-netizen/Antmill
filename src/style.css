@@ -9577,4 +9577,5 @@ body.letterbox::after { bottom: 0; transform-origin: bottom; }
   content: ''; position: absolute; top: 100%; left: calc(50% - 5px);
   border: 5px solid transparent; border-top: 7px solid var(--signal);
 }
-#hud.cinematic #bars .convoy-warning { visibility: visible; }
+#hud.convoy-tour #isle { visibility: hidden !important; }
+#hud.convoy-tour #bars .convoy-warning { visibility: visible; }
