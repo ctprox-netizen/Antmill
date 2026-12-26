@@ -2,6 +2,11 @@
 export interface PatchNote { v: string; d: string; items: string[] } // d: the day it shipped (KST, YYYY-MM-DD): the notes are tabbed by day
 
 export const PATCH_NOTES: PatchNote[] = [
+  { v: '0.229.19', d: '2026-12-26', items: [
+    '정예 전투 난이도를 종류별로 조정: 방패·철퇴·광전사·친위대 계열은 병력 감소, 활·쇠뇌 계열은 소폭 증가.',
+    '부대 카드의 위임 표시와 진형 표시가 겹치던 문제 수정.',
+    '선택지가 4개 이상인 사건에서 스크롤 없이 모든 선택지가 보이도록 개선.',
+  ] },
   { v: '0.229.18', d: '2026-12-26', items: [
     '전투맵 민가 크기 확대.',
     '단축키 안내 창을 두 칸으로 바꿔 작은 창에서도 닫기 버튼까지 한 화면에 보이도록 개선.',

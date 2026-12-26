@@ -9518,6 +9518,7 @@ body.show-info-on #village .hire-board .hire-cell:not(.empty):not(.sold) .hire-t
 /* 부대 AI: a squad card left to fight for itself */
 .uc .ai-tag { position: absolute; top: 3px; left: 4px; font-size: 10px; font-weight: 800; padding: 0 4px; border-radius: 4px; background: #4fa3d9; color: #0b151b; line-height: 15px; pointer-events: none; }
 .uc .ai-tag[hidden] { display: none; }
+.uc:has(.fm:not(:empty)) .ai-tag { left: 27px; top: 4px; } /* 진형 그림이 있는 카드: 그 오른쪽에 붙어 겹치지 않게 */
 
 /* 설정 → 조작 → 전투 단축키 */
 #settings .key-binds { display: flex; flex-direction: column; gap: 8px; }
@@ -9529,3 +9530,11 @@ body.show-info-on #village .hire-board .hire-cell:not(.empty):not(.sold) .hire-t
 #settings .key-bind.waiting kbd { color: #fff; background: rgba(160, 110, 30, .6); }
 #settings .key-binds-reset { align-self: flex-start; padding: 6px 14px; font-size: 13px; }
 .keys-list kbd { font: inherit; color: #f7d98f; }
+
+/* 선택지가 4개 이상인 사건·이야기: 카드를 촘촘하게 해서 스크롤 없이 결정 버튼까지 한 화면에 */
+#village.ev-book .evb-cards:has(> :nth-child(4)) { gap: 6px; }
+[data-ui] #village.ev-book .evb-cards:has(> :nth-child(4)) .evb-card { padding: 5px 14px !important; gap: 10px; grid-template-columns: 44px minmax(0, 1fr); }
+[data-ui] #village.ev-book .evb-cards:has(> :nth-child(4)) .evb-ic { width: 44px !important; height: 44px !important; }
+[data-ui] #village.ev-book .evb-cards:has(> :nth-child(4)) .evb-card .evb-body b { margin-bottom: 3px !important; }
+#village.ev-book .evb-side:has(.evb-cards > :nth-child(4)) .evb-confirm { margin-top: 10px; }
+#village.ev-book .evb-side:has(.evb-cards > :nth-child(5)) .evb-lead { margin-bottom: 4px; }
