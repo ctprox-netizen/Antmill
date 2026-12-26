@@ -3,7 +3,7 @@
 import { hasSkill } from './skills.ts';
 import { DOCTRINES, SHATTER, DOC_RULE, doctrineTier, doctrineCount, mergeFx, type DoctrineFx, type DoctrineId } from './doctrine.ts';
 import { newTally, hitKind, type Tally } from './battleWhy.ts';
-import { ELITE_CROWD, STANCE, MERCS, musterFor, isHouse, BIG_WALL, TAUNT_REACH, SHIELD_WALL_REACH, PAVISE, RAGE, PIKE_RANK, HIGH_SADDLE, WOLF_BANNER, HOUNDS, LASSO, ASC, asc, type WoundId, CROSSBOW_SHOTS, CLASH, MACE_KINDS, inlandRealm, FOE_TREES, TACTICS, foeGrowth, growthStep, pressAt, JARL, BOSS_KITS, BOSS_OWN, bossKit, FOE_KIT, FLANK, PATH, fieldMix, RAID, REALMS, MASS, BATTLE, COUNTERS, CAMPAIGN, CAPTAIN, ELITES, FIELDS, FOES, FORM, GENERAL, GOAL, HUTS, MODE, MODES,  PRISONER, CONTRACT, type BattleMode, type Formation, type GoalKind, MASTERY, MELEE, PERKS, ROUTE, UNITS, WAVES, DIRECT_FIRE, foeTier, foeTiers, foeTierOf, stageMight, treeTier, foeLine, foeAt, foePower, wavesFor, type EliteKind, type Field, type Perk, type Realm, type RelicId, type UnitKind, type UnitStats, RELIC_DROP, PROMOTIONS, type TraitMods } from './data.ts';
+import { baseOf, ELITE_CROWD, STANCE, MERCS, musterFor, isHouse, BIG_WALL, TAUNT_REACH, SHIELD_WALL_REACH, PAVISE, RAGE, PIKE_RANK, HIGH_SADDLE, WOLF_BANNER, HOUNDS, LASSO, ASC, asc, type WoundId, CROSSBOW_SHOTS, CLASH, MACE_KINDS, inlandRealm, FOE_TREES, TACTICS, foeGrowth, growthStep, pressAt, JARL, BOSS_KITS, BOSS_OWN, bossKit, FOE_KIT, FLANK, PATH, fieldMix, RAID, REALMS, MASS, BATTLE, COUNTERS, CAMPAIGN, CAPTAIN, ELITES, FIELDS, FOES, FORM, GENERAL, GOAL, HUTS, MODE, MODES,  PRISONER, CONTRACT, type BattleMode, type Formation, type GoalKind, MASTERY, MELEE, PERKS, ROUTE, UNITS, WAVES, DIRECT_FIRE, foeTier, foeTiers, foeTierOf, stageMight, treeTier, foeLine, foeAt, foePower, wavesFor, type EliteKind, type Field, type Perk, type Realm, type RelicId, type UnitKind, type UnitStats, RELIC_DROP, PROMOTIONS, type TraitMods } from './data.ts';
 import { soldierMods } from './traits.ts';
 import { COMMAND, DOCTRINE_LABEL, assignCommandRoles, chooseDoctrine, threatProfile, type CommandRole, type Doctrine, type Threat } from './enemyDoctrine.ts';
 import { DIRS, TILE, dist, fromWorld, key, neighbours, rng, toWorld } from './hex.ts';
@@ -190,7 +190,7 @@ export interface Unit {
   wheelUntil?: number; // deadline for a cavalry pass/turn manoeuvre
   wheelPhase?: 'pass' | 'turn'; wheelX?: number; wheelZ?: number; wheelTarget?: number; // explicit charge-through and flank-turn waypoints
   wheelRetryAt?: number; wheelProgressAt?: number; wheelGap?: number;
-  kiteX?: number; kiteZ?: number; kiteUntil?: number; kiteTarget?: number; kiteDir?: number; backUntil?: number; backFrom?: { x: number; z: number }; // horse archer: a short-lived orbit point, refreshed as it rides round its mark
+  kiteCheck?: { x: number; z: number; t: number }; kiteInward?: number; /* 궁기병: where it was a moment ago, and till when it rides back toward the middle (stuck at the field's edge) */ kiteX?: number; kiteZ?: number; kiteUntil?: number; kiteTarget?: number; kiteDir?: number; backUntil?: number; backFrom?: { x: number; z: number }; // horse archer: a short-lived orbit point, refreshed as it rides round its mark
   star?: boolean; // 숙련 ★ (MASTERY)
   wounded?: boolean; // went in hurt (부상): weaker, and shown with a bandage
   woundAt?: WoundId; // where: the bandage goes there
@@ -460,7 +460,7 @@ export function startBattle(island: Island, army: Army, seed: number, boss = fal
   for (const u of b.units) {
     if (u.side !== 'ally') continue; // heroes too: a relic goes by what a unit does, not by rank
     const st = UNITS[u.kind];
-    if (rel(b, 'canteen') && !st.ranged) u.hp = u.maxHp *= 1.1;
+    if (rel(b, 'canteen') && meleeClass(u.kind)) u.hp = u.maxHp *= 1.1;
     if (rel(b, 'javQuiver') && u.ammo !== undefined) u.ammo++;
     if (rel(b, 'horn') && st.ranged) u.highShot = true;
     if (st.ranged) u.relicRange = (rel(b, 'royalBow') ? 1 : 0) + (XBOWS.has(u.kind) && rel(b, 'siegeXbow') ? 1.5 : 0);
@@ -1427,7 +1427,7 @@ function rise(b: Battle) {
   if (tac(b, 'raid')) wave.filter((u) => !u.cleave && !u.captain).sort((p, q) => quick(q) - quick(p)).slice(0, Math.max(1, Math.round(wave.length * TACTICS.raidShare))).forEach((u) => (u.raider = true));
   // the wave's 우두머리: a shaman if there is one, else the highest tier, else the toughest (never the general or a captain)
   const risen = b.units.filter((u) => u.wave === b.wave && !u.gen && !u.captain);
-  const rank = (u: Unit) => (u.kind === 'shaman' || UNITS[u.kind].herald ? 1e6 : 0) + u.tier * 1e3 + u.maxHp;
+  const rank = (u: Unit) => (baseOf(u.kind) === 'shaman' || UNITS[u.kind].herald ? 1e6 : 0) + u.tier * 1e3 + u.maxHp;
   if (risen.length >= 2) risen.reduce((a, u) => (rank(u) > rank(a) ? u : a)).leader = true;
   // A separate entry has its own rear. Bosses remain free to use their special
   // attacks; they and elite captains still physically arrive behind escorts.
@@ -1517,10 +1517,23 @@ function nearestActiveEnemy(b: Battle, u: Unit): Unit | undefined {
 
 /** Send some allies to a point on the island, in formation: melee in front facing the threat, heroes next, shooters behind. */
 export function order(b: Battle, ids: number[], c: { x: number; z: number }, instant = false, fight = false, patrol = false, keep = false) {
-  const to = tileAt(b, c.x, c.z);
+  let to = tileAt(b, c.x, c.z);
   if (!to) return;
   const members = b.units.filter((u) => ids.includes(u.id) && alive(u) && u.side === 'ally');
   if (!members.length) return;
+  if (to.wall) { // a click on a wall, a gate or a barricade: the nearest open ground before it, on the side they come from
+    const mx = members.reduce((a, u) => a + u.x, 0) / members.length, mz = members.reduce((a, u) => a + u.z, 0) / members.length;
+    let best: Tile | undefined, score = Infinity;
+    for (const t of b.island.tiles.values()) {
+      if (t.wall) continue;
+      const p = toWorld(t), d = Math.hypot(p.x - c.x, p.z - c.z);
+      if (d > 6) continue;
+      const s = d + 0.35 * Math.hypot(p.x - mx, p.z - mz);
+      if (s < score) { score = s; best = t; }
+    }
+    if (!best) return;
+    to = best; c = toWorld(best);
+  }
   for (const u of members) { u.stance = undefined; u.lineMarch = false; } // a move ends a 유지 명령 (and is the player's, unless the squad's own step says otherwise)
   const threat = toWorld(nearestThreat(b, to));
   let fx = threat.x - c.x, fz = threat.z - c.z;
@@ -2343,7 +2356,7 @@ export function readyStats(relics: readonly RelicId[], kind: UnitKind, o: { hero
   if (hb) hp *= hb.hp;
   hp *= Math.max(0.2, 1 + (m.hp ?? 0));
   if (o.hero && has('cloak')) hp *= 1.15;
-  if (sold && !st.ranged && has('canteen')) hp *= 1.1;
+  if (sold && meleeClass(kind) && has('canteen')) hp *= 1.1;
   let dmg = st.dmg * pow * (hb?.dmg ?? 1) * (1 + (g.dmg ?? 0)) * Math.max(0.2, 1 + (m.dmg ?? 0)) + (g.dmgFlat ?? 0);
   if (sold && !st.ranged && has('whetstone')) dmg *= 1.08;
   if (sold && st.antiCharge) dmg *= (has('spearhead') ? 1.12 : 1) * (has('coastFlag') ? 1.2 : 1);
@@ -2354,7 +2367,7 @@ export function readyStats(relics: readonly RelicId[], kind: UnitKind, o: { hero
   if (has('boots')) speed *= 1.08;
   if (st.mounted) speed *= (has('sandDrum') ? 1.1 : 1) * (has('wolfPelt') ? 1.15 : 1);
   if (sold && st.origin === 'forest' && has('feather')) speed *= 1.15;
-  if (sold && !st.ranged && has('mail')) speed *= 0.85;
+  if (sold && meleeClass(kind) && has('mail')) speed *= 0.85;
   return { hp, dmg, cooldown, speed, def: (st.def ?? 0) + (g.def ?? 0) + (m.def ?? 0) + (o.star ? MASTERY.def : 0) + (hb?.def ?? 0), eva: (st.eva ?? 0) + (g.eva ?? 0) + (m.eva ?? 0) + (hb?.eva ?? 0), range: st.range + (g.fx?.range ?? 0) + (hb?.range ?? 0) + (sold && st.ranged ? (has('royalBow') ? 1 : 0) + (XBOWS.has(kind) && has('siegeXbow') ? 1.5 : 0) : 0) };
 }
 
@@ -2400,7 +2413,7 @@ function relicPace(b: Battle, u: Unit) {
   if ((u.docRushUntil ?? 0) > b.t) m *= u.docFx!.killRush!.speed;
   if (b.t < b.drumUntil) m *= 1.3;
   if (soldier(u) && UNITS[u.kind].origin === 'forest' && rel(b, 'feather')) m *= 1.15;
-  if (u.side === 'ally' && !UNITS[u.kind].ranged && rel(b, 'mail')) m *= 0.85;
+  if (u.side === 'ally' && meleeClass(u.kind) && rel(b, 'mail')) m *= 0.85;
   if (rel(b, 'redSail') && b.t < 8) m *= 1.4; // 붉은 돛: into place before the foe is on them
   if (UNITS[u.kind].mounted) m *= (rel(b, 'sandDrum') ? 1.1 : 1) * (rel(b, 'wolfPelt') ? 1.15 : 1) * wolfBannerPace(b, u);
   return m;
@@ -2551,6 +2564,9 @@ function waves(b: Battle) {
 }
 
 // Timed hybrids draw at their existing closeIn distance, not just when their current target is near.
+/** 근접 병종: those who fight only hand to hand, and the throwers (javelins, slings, axes) who close in once they have thrown;
+ *  원거리 병종: bows and crossbows. What a blow is (원거리 or 근접 공격) is a separate matter: by how it is dealt. */
+export const meleeClass = (kind: UnitKind) => !UNITS[kind].ranged || UNITS[kind].ammo !== undefined;
 export const hasSwordSwap = (kind: UnitKind) => kind === 'swordbow' || kind === 'heroBuckler' || UNITS[kind].origin === 'citadel' || UNITS[kind].ammo !== undefined || (!!UNITS[kind].mounted && UNITS[kind].quiver !== undefined); // 궁기병: the blade on its back
 export const CITADEL_SWAP = { draw: .75, sheath: .65 } as const;
 export function citadelWeaponBlend(u: Unit, now: number) {
@@ -2674,7 +2690,7 @@ function act(b: Battle, u: Unit, dt: number) {
     else { u.foe = r.foe; u.rushWith = undefined; }
   }
   if (u.band !== undefined && bandMarch(b, u, dt)) return; // 북방: still in its square
-  if (u.kind === 'shaman') callUp(b, u);
+  if (baseOf(u.kind) === 'shaman') callUp(b, u);
   // Garrison response: only a detachment may leave the flag under ranged
   // pressure. Keep its mission independent of ordinary post-engagement pursuit.
   if (u.guard && u.home && fortResponse(b,u,dt)) return;
@@ -2746,10 +2762,19 @@ function act(b: Battle, u: Unit, dt: number) {
     if (near) {
       u.foe=near; const d=d2(u,near), range=bowReach(u,near), dx=(u.x-near.x)/(d||1), dz=(u.z-near.z)/(d||1);
       const desired=range*.82, radial=Math.max(-1,Math.min(1,(desired-d)/1.5));
-      const side=u.kiteDir??1; const aim={x:u.x+(dx*radial-dz*side*.65)*2.2,z:u.z+(dz*radial+dx*side*.65)*2.2};
-      const alt={x:u.x+(dx*radial+dz*side*.65)*2.2,z:u.z+(dz*radial-dx*side*.65)*2.2};
-      const valid=(p:{x:number;z:number})=>{const t=tileAt(b,p.x,p.z);return !!t&&!t.wall&&Math.abs(t.h-u.tile.h)<=1;};
-      if(valid(aim))moveTo(b,u,aim,dt); else if(valid(alt)){u.kiteDir=-side;moveTo(b,u,alt,dt);} else if(d>range)moveTo(b,u,near,dt);
+      // at the field's edge (the mist) the way round is shut: it notices it has stopped and rides round back toward the middle a while
+      if(!u.kiteCheck||b.t-u.kiteCheck.t>=1){ if(u.kiteCheck&&Math.hypot(u.x-u.kiteCheck.x,u.z-u.kiteCheck.z)<.25){u.kiteDir=-(u.kiteDir??1);u.kiteInward=b.t+1.8;} u.kiteCheck={x:u.x,z:u.z,t:b.t}; }
+      const inward=(u.kiteInward??0)>b.t, cl=Math.hypot(u.x,u.z)||1, ix=-u.x/cl, iz=-u.z/cl; // the field's middle
+      const side=u.kiteDir??1; const bend=(p:{x:number;z:number})=>inward?{x:p.x+ix*1.6,z:p.z+iz*1.6}:p;
+      const aim=bend({x:u.x+(dx*radial-dz*side*.65)*2.2,z:u.z+(dz*radial+dx*side*.65)*2.2});
+      const alt=bend({x:u.x+(dx*radial+dz*side*.65)*2.2,z:u.z+(dz*radial-dx*side*.65)*2.2});
+      const valid=(p:{x:number;z:number})=>{const t=tileAt(b,p.x,p.z);return !!t&&!t.wall&&Math.abs(t.h-u.tile.h)<=1&&!edgeMist(b,t);};
+      const round=()=>{ // neither way round open: any heading off the foe's line toward the middle, the nearest to straight away first
+        for(const k of [.6,-.6,1.2,-1.2,1.8,-1.8]){const a=Math.atan2(ix+dx*.5,iz+dz*.5)+k*.5,p={x:u.x+Math.sin(a)*2.2,z:u.z+Math.cos(a)*2.2};if(valid(p))return p;}
+        return null;
+      };
+      let r:{x:number;z:number}|null=null;
+      if(valid(aim))moveTo(b,u,aim,dt); else if(valid(alt)){u.kiteDir=-side;moveTo(b,u,alt,dt);} else if((r=round()))moveTo(b,u,r,dt); else if(d>range)moveTo(b,u,near,dt);
       else if(!shooting(u,near)){if(inReach(u,near,b))strike(b,u,near);return;} // cornered with a foe at its side: the sabre
       if(d>=Math.min(3,range*.48)&&inReach(u,near,b)){const f=u.facing;strike(b,u,near);u.facing=f;} // 무빙샷: the horse runs on, the rider turns to shoot
       return;
@@ -3313,7 +3338,7 @@ export function realmTargetWeight(b:Battle,u:Unit,o:Unit): number {
 /** Pick a target: the closest foe in range (shooters) or within the leash (everyone else). */
 function targetScore(b: Battle, u: Unit, o: Unit, d: number, anchor: { x: number; z: number }, st: UnitStats, marching: boolean) {
   const spot = has(u, 'marksman') || (u.side === 'ally' && st.ranged && aura(b, u, 'marksman', 6));
-  const mark = (spot && (o.kind === 'shaman' || o.kind === 'archerSkel' || o.kind === 'bowSkel' || o.kind === 'wraithArcher')) || (has(u, 'sniper') && (o.kind === 'general' || o.tier >= 3));
+  const mark = (spot && (baseOf(o.kind) === 'shaman' || o.kind === 'archerSkel' || o.kind === 'bowSkel' || o.kind === 'wraithArcher')) || (has(u, 'sniper') && (o.kind === 'general' || o.tier >= 3));
   let score = d * (mark ? 0.4 : 1);
   if (u.kind === 'lionHound' && UNITS[o.kind].ranged) score *= 0.4; // 사냥개: the shooters first
   if (u.side === 'ally' && soldier(u) && !st.ranged && !marching && !u.target && !UNITS[u.kind].mounted) {
@@ -3629,11 +3654,13 @@ export function mountedCharging(u: Unit) {
 
 /** Flat paths for hostile cavalry manoeuvres. Do not send them off the map,
  * up cliffs or through a knot of soldiers. Normal collision checks still apply. */
-function wheelLane(b:Battle,u:Unit,from:{x:number;z:number},to:{x:number;z:number},ignore?:Unit, units=true) {
+/** The field's rim, where the mist begins: a tile with a side open to nothing. A rider kiting round keeps off it. */
+function edgeMist(b: Battle, t: Tile) { return DIRS.some((d) => !b.island.tiles.has(key({ q: t.q + d.q, r: t.r + d.r }))); }
+function wheelLane(b:Battle,u:Unit,from:{x:number;z:number},to:{x:number;z:number},ignore?:Unit, units=true, offRim=false) {
   const len=d2(from,to), n=Math.max(1,Math.ceil(len/.65));
   for(let i=1;i<=n;i++){
     const x=from.x+(to.x-from.x)*i/n,z=from.z+(to.z-from.z)*i/n,t=tileAt(b,x,z);
-    if(!t||t.wall||t.ramp>=0||t.h!==u.tile.h||!clearOfCliffs(b,t,x,z))return false;
+    if(!t||t.wall||t.ramp>=0||t.h!==u.tile.h||!clearOfCliffs(b,t,x,z)||(offRim&&i===n&&edgeMist(b,t)))return false; // offRim: nor end at the rim's mist, where it would only stand // nor end out in the rim's mist, where it would only stand
     if(solidsNear(b,x,z).some(s=>Math.hypot(s.x-x,s.z-z)<s.r+BATTLE.unitRadius))return false;
     if(units&&b.units.some(o=>o!==u&&o!==ignore&&alive(o)&&o.rising<=0&&Math.hypot(o.x-x,o.z-z)<BATTLE.unitRadius*2+.08))return false;
   }
@@ -3654,9 +3681,9 @@ function wheelPoint(b:Battle,u:Unit,o:Unit,pass:boolean) {
   // Pick a flat staging point beyond the minimum run plus attack reach. A
   // sideways option is allowed, but the route back must also be flat.
   const distance=BATTLE.chargeRun+rangeOf(u)+BATTLE.unitRadius+1.5;
-  for(const turn of [0,side*.5,-side*.5,side*1,-side*1,side*1.55,-side*1.55]){
+  for(const offRim of [true,false]) for(const turn of [0,side*.5,-side*.5,side*1,-side*1,side*1.55,-side*1.55,side*2.2,-side*2.2]){ // a turn off the rim first, else any
     const a=heading+Math.PI+turn,p={x:o.x+Math.sin(a)*distance,z:o.z+Math.cos(a)*distance};
-    if(wheelLane(b,u,u,p,o)&&wheelLane(b,u,p,o,o,false))return p;
+    if(wheelLane(b,u,u,p,o,true,offRim)&&wheelLane(b,u,p,o,o,false))return p;
   }
   return null;
 }
@@ -5051,7 +5078,7 @@ const entryTime = (b: Battle, kind: UnitKind) => { const e = entryOf(b); return 
 export const QUIVER = { calm: 10, every: 1.5 };
 function houndStep(b: Battle) {
   for (const u of b.units) {
-    if (u.kind !== 'lionHoundmaster' || u.houndsOut || !alive(u) || u.rising > 0) continue;
+    if (baseOf(u.kind) !== 'lionHoundmaster' || u.houndsOut || !alive(u) || u.rising > 0) continue;
     if (!b.units.some((o) => alive(o) && o.side !== u.side && o.rising <= 0 && d2(u, o) <= HOUNDS.wake)) continue;
     u.houndsOut = true;
     const fx = Math.sin(u.facing), fz = Math.cos(u.facing);
@@ -5070,7 +5097,7 @@ function houndStep(b: Battle) {
 /** 올가미 기수: now and then it throws its rope over a soldier standing a little apart, drags it a step and throws it down. */
 function lassoStep(b: Battle) {
   for (const u of b.units) {
-    if (u.kind !== 'wolfLasso' || !alive(u) || u.rising > 0 || u.stun > 0 || u.flee) continue;
+    if (baseOf(u.kind) !== 'wolfLasso' || !alive(u) || u.rising > 0 || u.stun > 0 || u.flee) continue;
     let best: Unit | undefined, score = Infinity;
     for (const o of b.units) {
       if (o.side === u.side || !alive(o) || o.rising > 0 || o.gen || o.hero || o.summoned) continue;
@@ -5094,7 +5121,7 @@ function lassoStep(b: Battle) {
 /** A shaman calls one of the fallen dead nearby back up now and then, weaker, and only once each. */
 function callUp(b: Battle, u: Unit) {
   if (b.t < (u.calls ??= b.t + FOES.raiseEvery) || (u.hushUntil ?? 0) > b.t) return; // struck: the chant breaks off
-  const body = b.units.find((o) => o.fallen && o.side === u.side && !o.raised && !o.hero && o.kind !== 'general' && o.kind !== 'shaman' && d2(u, o) <= FOES.raiseRadius);
+  const body = b.units.find((o) => o.fallen && o.side === u.side && !o.raised && !o.hero && o.kind !== 'general' && baseOf(o.kind) !== 'shaman' && d2(u, o) <= FOES.raiseRadius);
   if (!body) return;
   u.calls = b.t + FOES.raiseEvery;
   body.raised = true;
@@ -5203,7 +5230,7 @@ export function hurt(b: Battle, o: Unit, dmg: number, by: Unit, ranged: boolean,
   if (ranged && o.hk === 'odo') dmg *= 1 - HF.odo.arrowCut; // 파비스: the board on his back takes the arrows
   if (o.side === 'ally') { // the army's spoils that guard whoever has the ability, heroes too
     if (ot.shield !== undefined) dmg *= (rel(b, 'strap') ? 0.9 : 1) * (rel(b, 'clanShield') ? 0.8 : 1);
-    if (!ot.ranged && rel(b, 'mail')) dmg *= 0.8;
+    if (meleeClass(o.kind) && rel(b, 'mail')) dmg *= 0.8;
   }
   if (soldier(o) && rel(b, 'royalBanner')) dmg *= 0.85; // 왕의 군기: the soldiers' own
   if (o.docFx) { // 교리: what it guards, on its own soldiers alone
@@ -5315,7 +5342,7 @@ export function hurt(b: Battle, o: Unit, dmg: number, by: Unit, ranged: boolean,
   const firm = has(o, 'unyielding') && o.hp < o.maxHp * 0.5;
   if (!plain && !firm && o.hp > 0 && !ranged && (dmg >= BATTLE.heavyHit || MACE_KINDS.has(by.kind)))
     shove(o, o.x - by.x, o.z - by.z, BATTLE.knockback * Math.min(1.5, Math.max(MACE_KINDS.has(by.kind) ? 0.7 : 0, dmg / BATTLE.heavyHit)), by);
-  if (o.kind === 'shaman' && by.side !== o.side && dmg > 0) o.hushUntil = b.t + FOES.raiseHush;
+  if (baseOf(o.kind) === 'shaman' && by.side !== o.side && dmg > 0) o.hushUntil = b.t + FOES.raiseHush;
   if (o.hp <= 0 && !o.fallen) {
     o.hp = 0;
     o.fallen = true;
@@ -5324,7 +5351,7 @@ export function hurt(b: Battle, o: Unit, dmg: number, by: Unit, ranged: boolean,
       if (!b.goal && ((!remaining && b.wave >= b.waves.length) || (b.boss && !!o.gen))) b.events.push({ type: 'finisher', id: o.id, by: by.id, ranged });
     }
     // a shaman down: those it called back up fall with it, for good
-    if (o.kind === 'shaman') for (const r of b.units) if (r.raisedBy === o.id && alive(r)) { r.hp = 0; r.fallen = true; b.events.push({ type: 'fall', id: r.id }); }
+    if (baseOf(o.kind) === 'shaman') for (const r of b.units) if (r.raisedBy === o.id && alive(r)) { r.hp = 0; r.fallen = true; b.events.push({ type: 'fall', id: r.id }); }
     if (o.side === 'ally' && !o.summoned) { b.fury++; if (rel(b, 'bloodFlag') && b.fury <= 5) b.events.push({ type: 'relic', relic: 'bloodFlag' }); }
     if (!o.summoned) by.kills++; // a summoned foe pays nothing: no gold, no experience
     if (by.docFx?.killRush) by.docRushUntil = b.t + by.docFx.killRush.t; // 숲의 그림자

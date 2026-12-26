@@ -20,6 +20,7 @@ export const STORIES: Record<StoryId, Scene[]> = {
   home: [ // 3장에서 여정을 마무리: the plain ending, the old capital left to the Black Crown
     { img: 'home-1.webp', text: '우리는 되찾은 옛 국경의 항구에 닻을 내렸다.\n검을 벽에 걸고, 무너진 집들에 다시 지붕을 올렸다.' },
     { img: 'home-2.webp', text: '저녁이면 바다 건너 옛 왕도 쪽으로 검은 깃발이 보였다.\n왕좌는 여전히 그들의 것이었지만, 우리는 더 이상 떠돌이가 아니었다.' },
+    { img: 'home-3.webp', text: '몇 해가 지나, 아이들은 전쟁을 모른 채 자랐다.\n우리의 깃발은 이제 싸움이 아니라 집을 가리켰다.' },
   ],
   ending: [ // 4장 왕궁 결전, won: the end of the voyage
     { img: 'crown-throne.webp', text: '검은왕관의 왕 모르반이 왕좌 아래에 쓰러졌다.\n알현실을 지키던 근위대는 무기를 내려놓았다.' },

@@ -3,7 +3,7 @@
 // its limbs in code. Each kind's geometry is baked once and shared; the head, hips and shoulders pose independently.
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { HERO_LOOKS, UNITS, treeKind, type UnitKind } from './data.ts';
+import { HERO_LOOKS, UNITS, treeKind, PLAY_BASES, playKind, baseOf, type UnitKind, type BaseKind } from './data.ts';
 import { HERO_DEFS, heroLook, type HeroKey } from './heroes.ts';
 import { makeNeckRig } from './neckRig.ts';
 
@@ -43,7 +43,8 @@ interface Spec { billhook?: boolean; crownMark?: boolean; horseMelee?: 'sword' |
 }
 
 // coast: blue, steel helmets, spears and crossbows / mountain: red-brown, beards, axes / forest: green-purple, hoods, bows and knives
-const SPECS: Record<UnitKind, Spec> = {
+const SPECS = {} as Record<UnitKind, Spec>;
+Object.assign(SPECS, {
   nomadRecruit: { body:'#c8ae7a',trim:'#41666a',helm:'turban',weapon:'spear',sash:'#426a68',veil:'#d6c29b',size:0.74,gold:false,metal:'#9d947e' },
   nomadSaber: { body:'#b79863',trim:'#41666a',helm:'turban',weapon:'scimitar',shield:'buckler',sash:'#426a68',veil:'#d6c29b',size:0.79,gold:false,metal:'#9d947e' },
   nomadShield: { body:'#8e7550',trim:'#41666a',helm:'sallet',weapon:'scimitar',shield:'round',sash:'#426a68',veil:'#d6c29b',size:0.85,gold:false,metal:'#9d947e' },
@@ -258,7 +259,8 @@ const SPECS: Record<UnitKind, Spec> = {
   ashenKnight: { body:'#8d939b',trim:'#2d4466',helm:'great',weapon:'halberd',cape:'#2d4466',size:.88,ashen:true,poleaxe:true,plate:true },
   ashenOathKnight: { body:'#b0b5bc',trim:'#2d4466',helm:'crest',weapon:'halberd',cape:'#2d4466',size:.95,ashen:true,poleaxe:true,plate:true,gold:true,plume:'#c9ced6' },
   ironMarshal: { body: '#2a2c32', trim: '#b8902e', helm: 'crown', weapon: 'mace', shield: 'rect', cape: '#7a1414', gold: true, size: 1.08, metal: '#2a2c32', tabard: '#7a1e1a', plate: true },
-};
+} satisfies Record<BaseKind, Spec>);
+for (const k of PLAY_BASES) SPECS[playKind(k)] = SPECS[k]; // a played foe kind is drawn as its foe
 for (const k of Object.keys(SPECS) as UnitKind[]) if (UNITS[k].ammo !== undefined) SPECS[k].throwKind ??= k==='axethrower'?'axe':k==='slinger'||k==='stoneSlinger'?'stone':'javelin';
 /** 설정 · 타격 표시: whether a struck figure glows red for a moment. */
 
@@ -1629,6 +1631,7 @@ export class Figure {
 
   readonly kind: UnitKind;
   constructor(kind: UnitKind, tier = 0, look = 0) {
+    kind = baseOf(kind); // a played foe kind is its foe's figure
     this.kind = kind;
     this.spec = foeSpec(kind, tier);
     // a hero's colour: its cloak and trim (the first look is the red every hero once wore)

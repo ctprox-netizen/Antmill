@@ -1,7 +1,7 @@
 // Independent chapter 4 node 1 adapter, using dedicated Black Crown unit IDs.
 import { addUnitAt, startBattle, step, tileAt, type Battle, type Unit, type Host } from './battle.ts';
 import { type Army } from './army.ts';
-import { MODE, UNITS, type Origin, type UnitKind } from './data.ts';
+import { MODE, UNITS, ORIGINS, type Origin, type UnitKind } from './data.ts';
 import { toWorld } from './hex.ts';
 import { legionPeople } from './chapter4Clash.ts';
 import { advanceCoastAssault, CHAPTER4_COAST_RULES, initialCoastAssault, makeChapter4Coast, type CoastAssaultState, type Chapter4Coast } from './chapter4Coast.ts';
@@ -51,7 +51,7 @@ export function startCoastBattle(army:Army,seed=401):CoastBattle {
   // Prevent the existing inland-realm generator from replacing the authored map.
   const b=startBattle({...map.island,continental:true},selected,seed,false,false,undefined,{waves:[],tiers:[]});
   b.island=map.island;
-  b.oarsmen=OARSMEN[legionPeople(army,()=>0)]??'conscript';
+  { const o=legionPeople(army,()=>0); b.oarsmen=OARSMEN[o]??ORIGINS[o]?.recruit??'conscript'; } // a played foe people rows its own recruits
   b.foeMight=1; // explicit per-role tuning, independent of the former chapter's difficulty curve
   b.huts=undefined; b.features=undefined; b.tactics=[];
   // An unscheduled empty wave sentinel keeps ordinary elimination victory disabled.

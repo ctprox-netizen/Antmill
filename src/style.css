@@ -9544,6 +9544,10 @@ body.show-info-on #village .hire-board .hire-cell:not(.empty):not(.sold) .hire-t
 #end .end-tabs { max-width: 520px; margin: 0 auto 8px; }
 #end .end-tab-pane[hidden] { display: none; }
 #end .meter-tabs { display: flex; gap: 6px; margin-bottom: 6px; }
+#end .end-tab-stack { display: grid; }
+#end .end-tab-stack > .end-tab-pane { grid-area: 1 / 1; min-width: 0; }
+#end .end-tab-stack > .end-tab-pane.off { visibility: hidden; pointer-events: none; }
+#end .end-tab-stack > .meter { align-self: start; }
 #end .meter-tab { flex: 1; padding: 5px 0; border-radius: 4px; border: 1px solid #0000002e; background: #0000001a; color: #6b5a3e; font-size: 13px; font-weight: 700; cursor: pointer; }
 #end .meter-tab.on { color: #fff3d6; background: #5a4128; border-color: #c99a52; }
 #end .meter-list { max-height: 52vh; align-content: start; overflow-y: auto; display: grid; gap: 3px; }
@@ -9589,3 +9593,91 @@ body.letterbox::after { bottom: 0; transform-origin: bottom; }
 
 /* 원거리·근접 기준 한 줄 */
 .term-note { display: block; margin-top: 4px; font-size: 11px; line-height: 1.4; color: #a9b4c2; opacity: .85; }
+
+/* 병종 분류 칩: 근접 · 원거리 · 투척 · 근접 전환 (색맹 배려: 색 + 글자) */
+.class-chip { border: 1px solid; }
+.class-chip.melee { color: #ffd2a6; background: #4a2c14; border-color: #b8743a; }
+.class-chip.ranged { color: #9fd0ff; background: #17324f; border-color: #3f78b0; }
+.class-chip.throw { color: #e8e1c8; background: #3b3726; border-color: #8e8559; }
+.class-chip.swap { color: #e2d4ff; background: #2f2547; border-color: #7a62b5; }
+.class-chips { margin-top: 2px; }
+
+/* 호의가 있어야 고용되는 칸: 한눈에 잠긴 칸으로 (흐리게 + 가운데 자물쇠 + 문구) */
+#village .hire-cell.locked img { filter: grayscale(1) brightness(.45); }
+#village .hire-cell.locked .hire-cost { opacity: .35; }
+#village .hire-cell.locked .hire-trait { opacity: .4; }
+#village .hire-shut { position: absolute; left: 50%; top: 40%; transform: translate(-50%, -50%); display: flex; flex-direction: column; align-items: center; gap: 3px; padding: 4px 8px; border-radius: 6px; background: rgba(14, 11, 7, .82); border: 1px solid #b99a5c; color: #f1dfb4; font-size: 12px; font-weight: 800; white-space: nowrap; pointer-events: none; }
+#village .hire-shut-lock { position: relative; width: 16px; height: 12px; margin-top: 7px; border-radius: 2px; background: #e2c98f; }
+#village .hire-shut-lock::before { content: ''; position: absolute; left: 3px; top: -8px; width: 6px; height: 7px; border: 2px solid #e2c98f; border-bottom: 0; border-radius: 5px 5px 0 0; }
+
+/* 전설로 남길 용사: 고른 병사의 기질·설명 */
+.legend-pick-traits { font-size: 11px; color: #e7cf98; line-height: 1.3; text-align: center; }
+.legend-detail { margin: 4px 0 8px; padding: 8px 10px; border-radius: 8px; border: 1px solid #6b5030; background: rgba(20, 14, 8, .55); text-align: left; min-height: 64px; }
+.legend-detail-head { display: flex; gap: 8px; align-items: baseline; }
+.legend-detail-note { margin: 4px 0; font-size: 13px; color: #d9c9a6; }
+.legend-detail-trait { display: flex; gap: 8px; align-items: baseline; margin: 4px 0; font-size: 13px; }
+.legend-detail .traits { margin: 4px 0; }
+
+#show-info-box .info-key { margin-left: 4px; padding: 0 5px; border-radius: 3px; border: 1px solid #c99a5299; background: #0000003a; font: 700 11px/1.5 inherit; color: #e9d5a8; }
+#end .meter-tab .tab-key { margin: 0 6px; padding: 0 4px; border-radius: 3px; border: 1px solid #00000033; background: #0000001f; font: 700 10.5px/1.5 inherit; opacity: .8; }
+/* 전설 표식: the top corners hold the gear (left) and the wound (right), so it sits between them at the top */
+#setup #squads .slot > em.legend-mark { left: 50%; right: auto; top: 3px; transform: translateX(-50%); z-index: 3; }
+
+/* 적 세력 플레이어블: each foe people's village coin in its realm's colours */
+.route .place.village.origin-f_dead .node-face { fill:#5c6670; } .route .place.village.origin-f_dead .node-rim { fill:#a7b0b6; stroke:#2c3338; }
+.route .place.village.origin-f_north .node-face { fill:#5d7890; } .route .place.village.origin-f_north .node-rim { fill:#b9cad6; stroke:#2a3a48; }
+.route .place.village.origin-f_south .node-face { fill:#b06a3a; } .route .place.village.origin-f_south .node-rim { fill:#e3b98a; stroke:#5c3015; }
+.route .place.village.origin-f_west .node-face { fill:#6e6a64; } .route .place.village.origin-f_west .node-rim { fill:#b8b2a8; stroke:#363230; }
+.route .place.village.origin-f_white .node-face { fill:#8a9aa8; } .route .place.village.origin-f_white .node-rim { fill:#e6ecef; stroke:#3f4b55; }
+.route .place.village.origin-f_lion .node-face { fill:#a8863a; } .route .place.village.origin-f_lion .node-rim { fill:#e8d08c; stroke:#5a4416; }
+.route .place.village.origin-f_wolf .node-face { fill:#4f7296; } .route .place.village.origin-f_wolf .node-rim { fill:#a9c3dc; stroke:#233a52; }
+.people-pick .people-cards { display:grid; grid-template-columns:repeat(auto-fit, minmax(150px, 1fr)); gap:8px; }
+.people-pick .people-card[hidden] { display:none; }
+.people-tabs { display:flex; justify-content:center; gap:8px; margin:0 0 10px; }
+.people-tab { padding:7px 18px; border-radius:6px; border:1px solid rgba(255,220,150,.35); background:rgba(0,0,0,.25); color:#e9dcc0; font-weight:700; cursor:pointer; }
+.people-tab.on { background:#2f6fd0; border-color:#8fc1ff; color:#fff; }
+.people-pick .people-card.locked { filter:grayscale(1) brightness(.55); cursor:not-allowed; }
+.people-pick .people-card.foe-people:not(.locked) { box-shadow: inset 0 0 0 1px rgba(120,170,230,.55); }
+.people-pick .people-card[aria-pressed="true"] { outline:3px solid #6fa8ff; outline-offset:-3px; }
+.people-pick .people-count { display:block; text-align:center; margin:2px 0 8px; color:#cfe0ff; font-weight:700; }
+.ally-dialog.people-dialog { width:min(1180px, 96vw); max-width:none; max-height:96vh; overflow-y:auto; padding-top:14px; padding-bottom:14px; }
+.people-dialog > p { margin:4px auto 2px; max-width:none; }
+.people-dialog .game-confirm-crest { display:none; }
+.people-pick .people-card { min-width:0; padding:8px 6px 10px; gap:3px; overflow:visible; }
+.people-pick .people-card .ally-fig { width:76px; height:76px; }
+.people-pick .people-card strong { font-size:15px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; max-width:100%; }
+.people-pick .people-card small { font-size:11.5px; line-height:1.35; }
+.people-pick .people-card .ally-line { display:none; }
+.people-pick .people-card { position:relative; }
+.codex-fold button.ally-view { position: relative; box-shadow: inset 0 0 0 2px #5fa8ff, 0 0 8px rgba(95,168,255,.55); }
+.codex-fold .as-ally { position: absolute; top: -7px; right: -4px; font-style: normal; font-size: 11px; line-height: 1; padding: 3px 6px; border-radius: 8px; background: #2f6fd0; color: #fff; font-weight: 700; box-shadow: 0 1px 3px rgba(0,0,0,.5); pointer-events: none; white-space: nowrap; }
+/* 원정 세력 선택: rows of peoples (기본 / 적 / 추가 예정), the hovered one told below */
+.ally-dialog.people-dialog { width:min(1100px, 96vw); }
+.people-table { display:grid; gap:6px; margin:6px 0 10px; }
+.people-row { display:grid; grid-template-columns:90px 1fr; gap:8px; align-items:stretch; }
+.people-row-label { display:flex; align-items:center; justify-content:center; font-weight:800; font-size:16px; color:#f1dfb4; background:rgba(0,0,0,.28); border:1px solid rgba(255,220,150,.25); border-radius:6px; }
+.people-row-cells { display:grid; grid-template-columns:repeat(7, minmax(0, 1fr)); gap:6px; }
+.people-row.two-lines .people-row-cells { grid-template-rows:repeat(2, minmax(74px, auto)); } /* 적: two lines kept, room for the peoples still to come */
+.people-tile { position:relative; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:3px; min-height:74px; padding:6px 4px; border-radius:6px; border:1px solid rgba(255,220,150,.3); background:rgba(40,26,14,.72); color:#f3e6c8; font-weight:700; font-size:13px; cursor:pointer; text-align:center; line-height:1.2; }
+.people-tile:hover, .people-tile:focus-visible { border-color:#f1d08a; background:rgba(70,46,22,.85); }
+.people-tile .people-crest { width:36px; height:36px; object-fit:contain; }
+.people-tile.on { outline:3px solid #6fa8ff; outline-offset:-3px; background:rgba(40,70,120,.55); }
+.people-tile.on::after { content:'✓'; position:absolute; top:3px; right:6px; color:#9cc8ff; font-weight:900; }
+.people-tile.locked { filter:grayscale(1) brightness(.6); cursor:not-allowed; }
+.people-tile .people-lock-mark { position:absolute; top:3px; right:5px; font-style:normal; font-size:13px; filter:none; }
+.people-tile.empty { cursor:default; border-style:dashed; background:rgba(0,0,0,.18); color:rgba(240,225,190,.45); font-weight:600; }
+.people-detail { display:grid; grid-template-columns:1fr auto; gap:14px; min-height:150px; padding:10px 14px; border-radius:8px; background:rgba(0,0,0,.3); border:1px solid rgba(255,220,150,.22); text-align:left; }
+.people-detail-head { display:flex; align-items:center; gap:8px; }
+.people-detail-head .tab-crest { width:30px; height:30px; }
+.people-detail-head strong { font-size:19px; color:#ffe7b0; }
+.people-detail-head .tag { padding:2px 8px; border-radius:10px; background:rgba(255,255,255,.12); font-size:12px; }
+.people-detail-head .tag.foe { background:rgba(47,111,208,.5); }
+.people-detail-text p { margin:6px 0 0; font-size:14px; line-height:1.5; color:#efe2c6; }
+.people-detail .people-lock { color:#ffb36b; font-weight:700; }
+.people-detail .people-open { color:#9cc8ff; font-weight:700; }
+.people-reps { display:flex; gap:10px; }
+.people-rep { display:grid; justify-items:center; align-content:start; gap:2px; width:170px; text-align:center; }
+.people-rep img { width:84px; height:84px; border-radius:8px; background:rgba(0,0,0,.25); }
+.people-rep b { font-size:14px; color:#ffe7b0; }
+.people-rep small { font-size:11.5px; color:#d9c9a6; line-height:1.35; }
+.people-rep .note { display:-webkit-box; -webkit-line-clamp:3; -webkit-box-orient:vertical; overflow:hidden; }

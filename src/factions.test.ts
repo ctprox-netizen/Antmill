@@ -118,7 +118,7 @@ test('all five cultures supply chapter 4 villages, siege troops, ram crews and s
     check(clash.battle.units.filter(u => u.legion && !before.has(u.id)));
     const street = startStreetBattle(army, 617);
     assert.equal(street.people, o);
-    for (let i=0;i<60;i++) stepStreetBattle(street,.05);
+    for (let i=0;i<220;i++) stepStreetBattle(street,.1); // the coalition comes in now and then (STREET.allyEvery 20 s)
     check(street.battle.units.filter(u => u.legion));
     // The prison door opens after its guards are down and a player unit stands there.
     const u = street.battle.units.find(u => u.side === 'ally' && !selfSteered(u))!;
@@ -128,7 +128,7 @@ test('all five cultures supply chapter 4 villages, siege troops, ram crews and s
     prison.held = STREET.freeTime;
     stepStreetBattle(street,.05);
     assert.ok(prison.freed);
-    check(street.freed);
+    assert.ok(street.freed.length > 0 && street.freed.every(u => u.side === 'ally' && UNITS[u.kind].origin === o && !selfSteered(u))); // freed: they join the army's own band, under orders
   }
 });
 

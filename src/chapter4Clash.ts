@@ -7,7 +7,7 @@ import { routePeoples } from './route.ts';
 // stretch of wall down: no more shots from there), and gets a ram to the gate alive. Through the gate, the commander rides out;
 // with him down, the army takes the banner before the castle gate.
 import { addUnitAt, hurt, order, startBattle, step, tileAt, type Battle, type Unit } from './battle.ts';
-import { repOf, type Army } from './army.ts';
+import { repOf, peoplesOf, type Army } from './army.ts';
 import { BATTLE, CLASH, PEOPLES, UNITS, type Origin, type UnitKind } from './data.ts';
 import { DIRS, dist as hexDist, key, neighbours, rng, toWorld } from './hex.ts';
 import { type Island, type Tile } from './island.ts';
@@ -216,7 +216,7 @@ export function clashHost() {
 
 /** The coalition's people: the one of the three the army stands best with; with none ahead, any of those level at the top. */
 export function legionPeople(army: Army, rand: () => number): Origin {
-  const top = Math.max(...PEOPLES.map((o) => repOf(army, o))), best = PEOPLES.filter((o) => repOf(army, o) === top);
+  const top = Math.max(...peoplesOf(army).map((o) => repOf(army, o))), best = peoplesOf(army).filter((o) => repOf(army, o) === top);
   const cultures = routePeoples(army.route), active = best.filter(o => cultures.includes(o)), pool = active.length ? active : best;
   // The first culture on chapter 4's route is the honored ally chosen at chapter transition.
   return (army.route.chapter === 4 ? cultures.find(o => pool.includes(o)) ?? pool[0] : pool[Math.floor(rand() * pool.length)]) ?? 'coast';
@@ -255,6 +255,14 @@ export function startClashBattle(army: Army, seed = 431): ClashBattle {
   const garrisons = map.towers.map((_, i) => held.filter((u, j): u is Unit => !!u && map.posts[j].tower === i));
   b.clash = { commander: commander.id, out: false, gate: map.gateAt, facing: map.gateFacing, outposts: map.towers.map((o) => ({ ...toWorld(o), taken: false })), from: map.from, dir: map.dir,
     rams: [], gateHp: CLASH.gateHp, gateMax: CLASH.gateHp, breached: false };
+  // the shut gate as solid as it is drawn: the gate's one hex leaves the arch's mouth open to walk in, so a row of posts (not drawn)
+  // stands across it where the doors hang; down when the gate gives way (turn GATE_BAR marks them)
+  const wf = map.island.wallFace;
+  if (wf) {
+    const nx = -wf.uz, nz = wf.ux, gp = toWorld(map.wallGate[0]), ga = gp.x * nx + gp.z * nz, s0 = wf.out + CLASH.door;
+    b.props ??= [];
+    for (let k = -2.4; k <= 2.41; k += 0.6) b.props.push({ x: wf.ux * s0 + nx * (ga + k), z: wf.uz * s0 + nz * (ga + k), r: 0.42, kind: 'post', turn: GATE_BAR });
+  }
   // 위임: the work in order, read from the fight as it stands (so a changed map still serves): a tower still held, up its
   // ladder; both taken, by a ram on its way to shield it; the gate down, the banner
   b.autoGoal = () => {
@@ -412,11 +420,13 @@ function ramStep(c: ClashBattle, dt: number) {
   });
 }
 
+const GATE_BAR = 77;
 /** The gate gives way: the way through is open, every walker plans its way again, and the coalition pours in. */
 function breach(c: ClashBattle) {
   const b = c.battle, st = b.clash!;
   st.breached = true;
   for (const t of c.map.wallGate) t.wall = false;
+  if (b.props) b.props = b.props.filter((o) => o.turn !== GATE_BAR);
   const g = toWorld(c.map.wallGate[0]);
   b.events.push({ type: 'gate', x: g.x, z: g.z, broken: true });
   for (const u of b.units) {

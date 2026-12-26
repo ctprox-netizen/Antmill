@@ -49,8 +49,8 @@ export const DOC_RULE = { avengeMax: 0.3, crowdMax: 0.4, spreadReach: 1.3 };
 
 const bow = (k: UnitKind) => !!UNITS[k].ranged && !hasSkill(k, 'xbow') && UNITS[k].ammo === undefined;
 const of = (o: Origin) => (k: UnitKind) => UNITS[k].origin === o;
-/** 최종 병종: a soldier of the army whose line goes no further. */
-export const lineEnd = (k: UnitKind) => !!UNITS[k].origin && (UNITS[k].tier ?? 1) >= 3 && !PROMOTIONS[k]?.length;
+/** 4단계 병종: a soldier of the army at the top of a four-step line (a line that ends at its third step does not count). */
+export const lineEnd = (k: UnitKind) => !!UNITS[k].origin && UNITS[k].tier === 4;
 const anyone = () => true;
 
 export const DOCTRINES: Record<DoctrineId, Doctrine> = {
@@ -100,10 +100,10 @@ export const DOCTRINES: Record<DoctrineId, Doctrine> = {
     ['방패 든 적에게 피해 +15%, 공격 간격 −10%', { shieldDmg: 0.4, cd: -0.1 }],
     ['같은 적을 3번 맞히면 방패가 깨짐: 1초 경직, 그 뒤 받는 피해 +30%', { shieldDmg: 0.4, cd: -0.1, shatter: 3 }],
   ] },
-  veteranPath: { name: '노병의 길', group: 'role', who: '최종 병종 병사', counts: lineEnd, steps: [
-    ['체력 +15%', { hp: 0.15 }],
-    ['받는 피해 −15%, 공격 +15%', { hp: 0.15, taken: -0.15, dmg: 0.15 }],
-    ['적을 쓰러뜨릴 때마다 자기 체력 10% 회복', { hp: 0.15, taken: -0.15, dmg: 0.15, killHeal: 0.1 }],
+  veteranPath: { name: '노병의 길', group: 'role', who: '4단계 병종 병사', counts: lineEnd, steps: [ // 4단계 alone: late in a run most of the host is, so its steps stay at 3/6/9 and its effects modest
+    ['체력 +10%', { hp: 0.1 }],
+    ['받는 피해 −10%, 공격 +10%', { hp: 0.1, taken: -0.1, dmg: 0.1 }],
+    ['적을 쓰러뜨릴 때마다 자기 체력 6% 회복', { hp: 0.1, taken: -0.1, dmg: 0.1, killHeal: 0.06 }],
   ] },
   recruitDrill: { name: '신병 훈련', group: 'role', who: '1단계 신병', counts: (k) => !!UNITS[k].origin && (UNITS[k].tier ?? 1) === 1, steps: [
     ['경험치 +30%', { xp: 0.3 }],

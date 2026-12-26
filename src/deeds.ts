@@ -14,7 +14,7 @@ export const DEED_NOTE: Record<string, string> = {
   maceMarch: `여러 원정에 걸쳐 기절 공격 병사가 적 ${DEED.maceKills}명 처치`,
   greatBlades: `양손 무기 병사 ${DEED.cleaveSent}명 이상을 내보낸 전투에서 장 보스 처치`,
   axeBand: `여러 원정에 걸쳐 방패 깨기 병사가 방패 든 적 ${DEED.axeKills}명 처치`,
-  veteranPath: `최종 병종 병사 ${DEED.veteransSent}명 이상을 내보낸 전투에서 장 보스 처치`,
+  veteranPath: `4단계 병종 병사 ${DEED.veteransSent}명 이상을 내보낸 전투에서 장 보스 처치`,
   recruitDrill: '3단계 이상 병사 없이 1장 보스 처치',
   exileNobles: `한 원정에서 서로 다른 가문 병사 ${DEED.houses}종 고용`,
   unionBanner: `출신 ${DEED.origins}종 이상을 내보낸 전투에서 승리`,

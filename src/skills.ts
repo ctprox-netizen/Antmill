@@ -1,5 +1,5 @@
 // 병종 특수 기술: what a kind's stats do in a fight, with the real numbers, for the codex and the roster.
-import { BIG_WALL, TAUNT_REACH, SHIELD_WALL_REACH, RAGE, PIKE_RANK, HIGH_SADDLE, WOLF_BANNER, HOUNDS, LASSO, FOES, PAVISE, BATTLE, FOE_KIT, RAID, TACTICS, UNITS, type UnitKind } from './data.ts';
+import { baseOf, BIG_WALL, TAUNT_REACH, SHIELD_WALL_REACH, RAGE, PIKE_RANK, HIGH_SADDLE, WOLF_BANNER, HOUNDS, LASSO, FOES, PAVISE, BATTLE, FOE_KIT, RAID, TACTICS, UNITS, type UnitKind } from './data.ts';
 
 export type SkillKey = 'pavise' | 'cover' | 'shield' | 'guard' | 'pierce' | 'trueAim' | 'shieldBreak' | 'cleave' | 'charge' | 'antiCharge' | 'mounted'
   | 'xbow' | 'flank' | 'stunHit' | 'rage' | 'volley' | 'throw' | 'quiver' | 'closeIn'
@@ -131,9 +131,9 @@ export function skillsOf(k: UnitKind): UnitSkill[] {
   if (k === 'guardsman') add('escort', `1.6 거리 안 아군이 받는 피해 ${pct(BATTLE.guardShare)}를 대신 받음`); // battle.ts: 근위병 호위
   if (st.shieldWall) add('shieldWall', `${SHIELD_WALL_REACH} 거리 안 방패벽 병종이 아닌 아군 원거리 피해 ${cut(BATTLE.wallCut)} 감소 (거목 방벽·파비스 엄호와 중첩 없음)`); // battle.ts: 방패벽
   if (k === 'wolfBanner') add('rally', SKILL_INFO.rally.about);
-  if (k === 'wolfLasso') add('lasso', SKILL_INFO.lasso.about);
-  if (k === 'lionHoundmaster') add('hounds', SKILL_INFO.hounds.about);
-  if (k === 'shaman') add('raise', SKILL_INFO.raise.about);
+  if (baseOf(k) === 'wolfLasso') add('lasso', SKILL_INFO.lasso.about);
+  if (baseOf(k) === 'lionHoundmaster') add('hounds', SKILL_INFO.hounds.about);
+  if (baseOf(k) === 'shaman') add('raise', SKILL_INFO.raise.about);
   if (st.wall) add('wall', SKILL_INFO.wall.about);
   if (st.drill) add('drill', `쇠뇌병 ${FOE_KIT.drillCount}명 이상 모이면 사격 피해 ×${st.drill}`);
   if (st.herald) add('herald', SKILL_INFO.herald.about);

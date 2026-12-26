@@ -1,6 +1,6 @@
 // The route map of a chapter: paths that branch and meet across a grid of steps, left to right, ending at the general.
 // Pick one of the linked places in the next step. Pure.
-import { PEOPLES, NOBLE_COMPANY, REALM_ELITES, REALM_EVENTS, FIELD_LIST, fieldFor, FOES, GOAL, GOAL_LIST, realmsForChapter, MODE, MODE_LIST, ROUTE, type BattleMode, type Realm, type EliteKind, type EventId, type Field, type GoalKind, type Origin, type RelicId, type UnitKind , type TraitId } from './data.ts';
+import { PEOPLES, ORIGINS, NOBLE_COMPANY, REALM_ELITES, REALM_EVENTS, FIELD_LIST, fieldFor, FOES, GOAL, GOAL_LIST, realmsForChapter, MODE, MODE_LIST, ROUTE, type BattleMode, type Realm, type EliteKind, type EventId, type Field, type GoalKind, type Origin, type RelicId, type UnitKind , type TraitId } from './data.ts';
 import { rng } from './hex.ts';
 import { EQUIPMENT, EQUIPMENT_LIST, EQUIPMENT_ON_SALE, equipmentTierForRow, type EquipmentId } from './equipment.ts';
 
@@ -41,10 +41,11 @@ export const drawRealm = (seed: number, chapter: number): Realm => {
 
 const LEGACY_PEOPLES: Origin[] = ['coast','mountain','forest'];
 /** A chapter's three recruiting cultures are drawn once; old saves keep their original three. */
-export const routePeoples = (route: Pick<Route,'peoples'>): Origin[] => Array.isArray(route.peoples) && route.peoples.length === 3 && new Set(route.peoples).size === 3 && route.peoples.every(o => PEOPLES.includes(o)) ? route.peoples : LEGACY_PEOPLES;
-export function drawPeoples(seed: number, chapter: number, fixed?: Origin): Origin[] {
-  const rand = rng(seed * 2347 + chapter * 793 + 91), pool = PEOPLES.filter(o => o !== fixed);
-  const out: Origin[] = fixed && PEOPLES.includes(fixed) ? [fixed] : [];
+export const routePeoples = (route: Pick<Route,'peoples'>): Origin[] => Array.isArray(route.peoples) && route.peoples.length === 3 && new Set(route.peoples).size === 3 && route.peoples.every(o => o in ORIGINS) ? route.peoples : LEGACY_PEOPLES;
+/** `from`: the run's five peoples (Army.peoples; the five islanders unless a played foe people was taken along). */
+export function drawPeoples(seed: number, chapter: number, fixed?: Origin, from: readonly Origin[] = PEOPLES): Origin[] {
+  const rand = rng(seed * 2347 + chapter * 793 + 91), pool = from.filter(o => o !== fixed);
+  const out: Origin[] = fixed && from.includes(fixed) ? [fixed] : [];
   while(out.length < 3) out.push(pool.splice(Math.floor(rand()*pool.length),1)[0]);
   return out;
 }
@@ -104,10 +105,10 @@ export function hardenRoute(route: Route, level: number | undefined): Route {
   }
   return route;
 }
-export function makeRoute(seed: number, chapter: number, selectedRealm?: Realm, fixed?: Origin, carried?: Origin[], seen: readonly EventId[] = []): Route {
+export function makeRoute(seed: number, chapter: number, selectedRealm?: Realm, fixed?: Origin, carried?: Origin[], seen: readonly EventId[] = [], from: readonly Origin[] = PEOPLES): Route {
   const peoples = chapter === 4 && carried?.length === 3
-    ? fixed && PEOPLES.includes(fixed) ? [fixed, ...carried.filter(o => o !== fixed)].slice(0, 3) : [...carried]
-    : drawPeoples(seed, chapter, fixed);
+    ? fixed && from.includes(fixed) ? [fixed, ...carried.filter(o => o !== fixed)].slice(0, 3) : [...carried]
+    : drawPeoples(seed, chapter, fixed, from);
   if (chapter === 4) return extendChapter4({ chapter, peoples, rows: [[{ type: 'battle', origin: null, field: 'coast', stock: 0, lane: (ROUTE.lanes - 1)/2, next: [], coastAssault: true }]], row: -1, col: 0, trail: [], realm: 'west' });
   const rand = rng(seed * 7919 + chapter), realm = chapter === 1 ? 'dead' : selectedRealm && realmsForChapter(chapter).includes(selectedRealm) ? selectedRealm : drawRealm(seed, chapter);
   const EVENT_LIST = REALM_EVENTS[realm], ELITE_LIST = REALM_ELITES[realm];
