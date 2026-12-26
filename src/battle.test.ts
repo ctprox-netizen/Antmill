@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import { save, load } from './save.ts';
 import assert from 'node:assert/strict';
 import { linked, makeIsland, propAt, steps } from './island.ts';
-import { nextChapter, heroFace, offeredFace, nextHeroSquad, nextSquad, squadOf, SQUADS, campaignWon, newArmy, meritOf, heroOffer, hireHero, heroCapOf, heroCostOf, rollStart, heroPower, promote, settle, hire, hireCost, rankOf, joinHero, PRISONERS, makeCamp, meet, canChoose, promotions, randomBand, type Army } from './army.ts';
+import { drillPick, nursePick, nextChapter, heroFace, offeredFace, nextHeroSquad, nextSquad, squadOf, SQUADS, campaignWon, newArmy, meritOf, heroOffer, hireHero, heroCapOf, heroCostOf, rollStart, heroPower, promote, settle, hire, hireCost, rankOf, joinHero, PRISONERS, makeCamp, meet, canChoose, promotions, randomBand, type Army } from './army.ts';
 import { setAuto, setStance, addUnitAt, silentWave, attack, clearQueue, queueOrder, lineOrder, has, holdGround, matchPace, stop, hostFor, hitChance, setFormation, startSkirmish, startBattle, step, result, tileAt, order, hurt, sight, strikeFor, forgetTrees, type Battle, type Unit } from './battle.ts';
 import { DIRS, key, rng, toWorld } from './hex.ts';
 import { STANCE, pressAt, RELICS, bossKit, isHouse, houseOf, foeRealm, FOE_TREES, foeLine, foeAt, foePower, treeKind, REALM_EVENTS, REALM_ELITES, LATER_REALMS, HERO_LOOKS, HERO_NAMES, COUNTERS, BATTLE, HUTS, CAMPAIGN, GENERAL, GOAL, REP, FIELD_LIST, FIELDS, FOES, HERO_PERKS, PERKS, PERK_LEVELS, HERO_LEVEL, foeTier, foeTiers, stageMight, lineup, ORIGINS, PROMOTIONS, ROUTE, RAID, RAIDS, FOE_KIT, UNITS, MASTERY, WOUNDS, finalKind, promoteXp, type Origin, type UnitKind } from './data.ts';
@@ -1212,9 +1212,10 @@ test('camp recovery rolls independently for every wounded soldier and reports th
 test('a camp and a meeting each give one of their two choices, once', () => {
   const army = start('coast', 1, 9);
   const camp: Place = { type: 'camp', origin: null, field: null, stock: 1, lane: 0, next: [] };
-  const xp = army.soldiers.map((s) => s.xp);
-  makeCamp(army, camp, 0);
-  assert.deepEqual(army.soldiers.map((s) => s.xp), xp.map((x) => x + 25));
+  const xp = army.soldiers.map((s) => s.xp), pick = drillPick(army)!;
+  makeCamp(army, camp, 0); // 집중 훈련: one soldier, made ready to promote; the rest as they were
+  assert.equal(pick.xp, promoteXp(pick.kind));
+  assert.equal(army.soldiers.filter((s, i) => s.xp !== xp[i]).length, 1);
   assert.throws(() => makeCamp(army, camp, 1));
   const gold = army.gold;
   meet(army, { type: 'event', origin: null, field: null, stock: 1, lane: 0, next: [], event: 'chapel' }, 1);
@@ -2198,4 +2199,15 @@ test('진형 위임: one man sent off by the player goes and gets there, then fa
   const mx = (men[1].x + men[2].x + men[3].x) / 3, mz = (men[1].z + men[2].z + men[3].z) / 3;
   assert.ok(Math.hypot(away.x - mx, away.z - mz) < 3, 'and he came back to the ranks');
   assert.ok(away.auto, 'still delegated');
+});
+
+test('camp 간호: the wounded hero first, then the highest-step soldier, mended for sure', () => {
+  const army = start('coast', 1, 9);
+  army.rand = () => 0.99; // no 휴식 recovery: only the one tended
+  const [a, b] = army.soldiers; a.hurt = b.hurt = true; a.xp = 5; b.xp = 9;
+  const camp: Place = { type: 'camp', origin: null, field: null, stock: 1, lane: 0, next: [] };
+  const n = nursePick(army)!;
+  makeCamp(army, camp, 2);
+  assert.ok(!n.hurt);
+  assert.equal([a, b].filter((s) => s.hurt).length, 1);
 });

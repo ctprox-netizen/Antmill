@@ -30,7 +30,7 @@ type ModelName = (typeof MODELS)[number];
 export type Assets = Record<ModelName, GLTF>;
 /** Models wanted only later in a run (4장's props, public/models/ch4.glb): fetched in the background once the game is open,
  *  so they cost the first load nothing. A battle drawn before one has come simply goes without it. */
-export const lateModels: { walls?: GLTF; ch4?: GLTF; city?: GLTF; throne?: GLTF; siege?: GLTF; bars?: GLTF; castle?: GLTF; palace?: GLTF } = {};
+export const lateModels: { walls?: GLTF; ram?: GLTF; ch4?: GLTF; city?: GLTF; throne?: GLTF; siege?: GLTF; bars?: GLTF; castle?: GLTF; palace?: GLTF } = {};
 
 export async function loadAssets(onProgress: (done: number, total: number) => void): Promise<Assets> {
   const loader = new GLTFLoader();
@@ -46,6 +46,7 @@ export async function loadAssets(onProgress: (done: number, total: number) => vo
   void loader.loadAsync(`${import.meta.env.BASE_URL}models/ch4.glb`).then((g) => { lateModels.ch4 = g; }, () => { /* the battles draw without them */ });
   void loader.loadAsync(`${import.meta.env.BASE_URL}models/city.glb`).then((g) => { lateModels.city = g; }, () => { /* the old town's own houses then */ });
   void loader.loadAsync(`${import.meta.env.BASE_URL}models/throne.glb`).then((g) => { lateModels.throne = g; }, () => { /* the palace goes without */ });
+  void loader.loadAsync(`${import.meta.env.BASE_URL}models/ram.glb`).then((g) => { lateModels.ram = g; }, () => { /* the siege set's ram then */ });
   void loader.loadAsync(`${import.meta.env.BASE_URL}models/walls.glb`).then((g) => { lateModels.walls = g; }, () => { /* the siege set's walls then */ });
   void loader.loadAsync(`${import.meta.env.BASE_URL}models/palace.glb`).then((g) => { lateModels.palace = g; }, () => { /* the palace from the hall set then */ });
   void loader.loadAsync(`${import.meta.env.BASE_URL}models/castle.glb`).then((g) => { lateModels.castle = g; }, () => { /* the capital's gate in code then */ });
@@ -4241,16 +4242,19 @@ function floatGeo(g: THREE.BufferGeometry) {
   return f;
 }
 /** A piece of one of the game's own sets (its colours kept) measured as fitKit measures the bought ones: its size, and a mesh at any size. */
-function ownFit(set: GLTF, name: string) {
+function ownFit(set: GLTF, name: string, tall?: number) { // tall: the height it stands for (its top past its own, e.g. a parapet made low), its mesh drawn to scale under that
   const node = set.scene.getObjectByName(name); if (!node) return null;
   const src = node.clone(true); src.position.set(0, 0, 0); src.updateMatrixWorld(true); // measured as barModule lays it (a packed file's own scale on the node counts)
   const sz = new THREE.Box3().setFromObject(src).getSize(new THREE.Vector3());
-  return { w: sz.x, h: sz.y, d: sz.z, mesh: (W: number, H: number, D: number) => barModule(set, name, W, D, H) };
+  const h = tall ?? sz.y;
+  return { w: sz.x, h, d: sz.z, mesh: (W: number, H: number, D: number) => barModule(set, name, W, D, H * sz.y / h) };
 }
 const KIT_MATS = new Map<THREE.Material, THREE.MeshLambertMaterial>(), KIT_GEOS = new Map<THREE.BufferGeometry, THREE.BufferGeometry>(), KIT_CUTS = new Map<string, THREE.BufferGeometry>();
 
 /** The curtain's pieces: the game's own stone set (public/models/walls.glb) when it is in, else the bought siege set's. */
-const wallKit = (kit: GLTF, name: string) => (lateModels.walls ? ownFit(lateModels.walls, name) : null) ?? fitKit(kit, name);
+// the stone set's walk lies 0.8 of the way up as the bought set's (its parapet only lower): measured to that height, all the gate's and gaps' fractions hold
+const WALL_TALL: Record<string, number> = { wWall: 1.0816, wGate: 1.0096 };
+const wallKit = (kit: GLTF, name: string) => (lateModels.walls ? ownFit(lateModels.walls, name, WALL_TALL[name]) : null) ?? fitKit(kit, name);
 /** Where along a wWall piece (fractions of its length) its battlements leave gaps: measured off the model, the same on both edges. */
 const WALL_GAPS = [0.145, 0.325, 0.505, 0.68, 0.855];
 function siegeWorks(island: Island, dir: { x: number; z: number }, town = false, kit?: GLTF) {
@@ -4314,7 +4318,7 @@ function siegeWorks(island: Island, dir: { x: number; z: number }, town = false,
       const top = Math.max(...walk.map((t) => { const c = toWorld(t); return groundAt(island, c.x, c.z); })) + 0.04;
       const gateTiles = [...island.tiles.values()].filter((t) => t.gate).map(toWorld);
       const gateA = gateTiles.length ? gateTiles.reduce((m, p) => m + A(p), 0) / gateTiles.length : Infinity;
-      lines = { sOut, sIn, top, K, HS, gateA, lip: 0.14 + 0.1 * wall.h * K * HS };
+      lines = { sOut, sIn, top, K, HS, gateA, lip: 0.14 + (lateModels.walls ? 0.025 : 0.1) * wall.h * K * HS }; // up to the gaps' sill: the stone set's parapet is low
       island.wallFace!.walk = top + 0.14; // the walk's stone floor as drawn: what stands on it (a banner) stands there, not on the hexes' lower top // lip: from the ground the walk stands on up to the sill of a gap between the battlements
       const gaps: number[] = (wf.gaps = []);
       const pt = (s0: number, a0: number) => ({ x: U.x * s0 + N.x * a0, z: U.z * s0 + N.z * a0 });
@@ -4596,8 +4600,9 @@ function barricadeWorks(island: Island): THREE.Group[] {
 
 /** 4장 공성: the coalition's ram: a roofed timber frame on four wheels, the iron-headed log slung under it (child 0, swung at the gate). */
 function ramModel(kit?: GLTF) {
-  if (kit?.scene.getObjectByName('ramShed')) { // 0.230.5: the shed (public/models/siege.glb), its log slung inside to swing, four wheels that turn as it rolls
-    const g = new THREE.Group(), shed = fitKit(kit, 'ramShed')!, log = fitKit(kit, 'ramLog')!, wheel = fitKit(kit, 'wheel')!;
+  const own = lateModels.ram, fit = (n: string) => (own ? ownFit(own, n) : kit ? fitKit(kit, n) : null);
+  if (own?.scene.getObjectByName('ramShed') || kit?.scene.getObjectByName('ramShed')) { // the shed (public/models/ram.glb, made for it; else the siege set's), its log slung inside to swing, four wheels that turn as it rolls
+    const g = new THREE.Group(), shed = fit('ramShed')!, log = fit('ramLog')!, wheel = fit('wheel')!;
     const swing = new THREE.Group(); g.add(swing); // children[0]: the log, swung at the gate
     const l = log.mesh(3.0, 0.42, 0.56); l.rotation.y = Math.PI / 2; l.position.set(0, 0.42, 0.45); swing.add(l);
     const s = shed.mesh(1.55, 1.55, 2.3); s.position.y = 0.16; g.add(s);

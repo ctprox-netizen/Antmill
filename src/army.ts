@@ -9,7 +9,7 @@ import { HERO_FX, fx, heroLook, COMMON_HEROES, HERO_CHAPTER_UP, HERO_DEFS, HERO_
 import { EQUIPMENT, EQUIPMENT_LIST, EQUIPMENT_RENAMED, equipmentTierForRow, gearFit, rollEquipmentReward, sellPrice, type EquipmentId, type EquipmentFit } from './equipment.ts';
 import { finished, hardenRoute, makeRoute, realmOf, routePeoples, type HireSlot, type Place, type Route } from './route.ts';
 
-export interface SoldierHistory { battles: number; kills: number; survived: number; falls: number; bestIsland: number; wounds?: number; recoveries?: number }
+export interface SoldierHistory { battles: number; kills: number; survived: number; falls: number; bestIsland: number; wounds?: number; recoveries?: number; carried?: boolean } // carried: a legend's, begun from his record of every run before
 export interface Soldier { id: number; kind: UnitKind; xp: number; cut?: number; /* 신병 훈련: its first promotion this much cheaper, till the next fight */  star?: boolean; form?: Formation; squad?: number; hurt?: boolean; wound?: WoundId; traits?: TraitId[]; hidden?: TraitId; scars?: TraitId[]; equipment?: EquipmentId; history?: SoldierHistory; name?: string; nickname?: string; joinedAt?: number; namedAt?: number; nicknamedAt?: number; promotionHistory?: UnitKind[]; tier?: number; legend?: string; legendWins?: number } // legend: 전설의 용사, the key he is kept under on this device // history: 전투 이력; star: 숙련 ★; squad: 부대 1..SQUADS, 0 대기 (none: 1부대); hurt: 부상
 export interface Hero { equipment?: EquipmentId; id: number; name: string; kind: HeroKind; level?: number; xp?: number; perks: Perk[]; form?: Formation; squad?: number; look?: number; hurt?: boolean; history?: SoldierHistory } // squad: 부대 1..SQUADS, 0 대기 (none: 1부대), as a soldier; look: HERO_LOOKS index (none: 0)
 export interface FallenVeteran { id: number; kind: UnitKind; name: string; nickname?: string; history?: SoldierHistory; island: number }
@@ -371,23 +371,49 @@ export function campHeal(army: Army, mult = 1): string[] {
 }
 export const campMul = (army: Pick<Army, 'level'>) => (asc(army.level, 7) ? ASC.campMul : 1); // 거친 보급
 export const campHealPct = (army: Army, mult = 1) => Math.round(Math.min(1, (army.perk === 'medics' ? PERK_FX.medicsHeal : CAMP.healChance) * mult * campMul(army)) * 100);
-export function makeCamp(army: Army, place: Place, choice: 0 | 1, healed?: { recovered: string[]; still: string[] }): string {
+/** 집중 훈련: the soldier nearest his next promotion (who has one), brought up to it at once; none, and nobody is drilled. */
+export function drillPick(army: Army): Soldier | null {
+  let best: Soldier | null = null, bestR = -1;
+  for (const s of army.soldiers) {
+    if (!PROMOTIONS[s.kind]?.length) continue;
+    const need = promoteXp(s.kind); if (!need || s.xp >= need) continue;
+    const r = s.xp / need + (UNITS[s.kind].tier ?? 1) * 0.01; // the nearer first, the higher step on a tie
+    if (r > bestR) { best = s; bestR = r; }
+  }
+  return best;
+}
+/** 간호: the wounded one tended to the end, a hero before a soldier and the higher step first. */
+export function nursePick(army: Army): Soldier | Hero | null {
+  const hurt = [...army.heroes.filter((h) => h.hurt), ...army.soldiers.filter((s) => s.hurt).sort((x, y) => (UNITS[y.kind].tier ?? 1) - (UNITS[x.kind].tier ?? 1) || y.xp - x.xp)];
+  return hurt[0] ?? null;
+}
+/** A camp: 집중 훈련 (one soldier made ready to promote), 보급 (gold) or 간호 (one wounded healed for sure). Once per camp; whatever
+ *  is chosen, each wounded one still has the camp's chance to mend (전원 소량 회복). Returns what happened, for the screen. */
+export function makeCamp(army: Army, place: Place, choice: 0 | 1 | 2, healed?: { recovered: string[]; still: string[] }): string {
   if (place.type !== 'camp' || place.stock <= 0) throw new Error('no camp');
   place.stock = 0;
   const more = (owns(army, 'marchMap') ? 1.5 : 1) * campMul(army);
-  const xp = Math.round(CAMP.drillXp * more), gold = Math.round(CAMP.forageGold * more * rewardMul(army.route.chapter));
-  // Rest at camp: each wounded soldier or hero has an independent 30% chance to recover.
-  const recovered: string[] = [], heal = (army.perk === 'medics' ? PERK_FX.medicsHeal : CAMP.healChance) * campMul(army); // 야전 의무대
+  const gold = Math.round(CAMP.forageGold * more * rewardMul(army.route.chapter));
+  const recovered: string[] = [];
+  let lead = '';
+  if (choice === 0) {
+    const s = drillPick(army);
+    if (s) { s.xp = Math.max(s.xp, promoteXp(s.kind)); lead = `${soldierLabel(s)} 집중 훈련 · 승급 준비 완료`; } else lead = '훈련할 병사가 없음';
+  } else if (choice === 2) {
+    const u = nursePick(army);
+    if (u) { recoverUnit(u, army); const n = 'perks' in u ? u.name : soldierLabel(u); recovered.push(n); lead = `${n} 간호 · 완치`; } else lead = '간호할 부상자가 없음';
+  } else { army.gold += gold; lead = `금 +${gold}`; }
+  // Rest at camp: each wounded soldier or hero has an independent chance to recover.
+  const heal = (army.perk === 'medics' ? PERK_FX.medicsHeal : CAMP.healChance) * campMul(army); // 야전 의무대
+  const rested: string[] = [];
   for (const unit of [...army.soldiers, ...army.heroes]) {
     if (!unit.hurt || army.rand() >= heal * (1 + (modsOf(army, unit).recover ?? 0))) continue; // 빠른 회복
     recoverUnit(unit, army);
-    recovered.push('perks' in unit ? unit.name : soldierLabel(unit));
+    rested.push('perks' in unit ? unit.name : soldierLabel(unit));
   }
+  recovered.push(...rested);
   if (healed) { healed.recovered.push(...recovered); healed.still.push(...[...army.soldiers, ...army.heroes].filter((u) => u.hurt).map((u) => ('perks' in u ? u.name : soldierLabel(u)))); }
-  const recovery = recovered.length ? ` · 회복(${Math.round(heal * 100)}%): ${recovered.join(', ')}` : ' · 회복된 부상자 없음';
-  if (choice === 0) { for (const s of army.soldiers) s.xp += xp; return `병사 모두 경험치 +${xp}${recovery}`; }
-  army.gold += gold;
-  return `금 +${gold}${recovery}`;
+  return lead + (rested.length ? ` · 회복(${Math.round(heal * 100)}%): ${rested.join(', ')}` : ' · 휴식으로 회복된 부상자 없음');
 }
 
 /** What a meeting on the road asks for its men (its first choice): its own price, and each later chapter's hiring surcharge on top. */

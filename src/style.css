@@ -9620,3 +9620,5 @@ body.letterbox::after { bottom: 0; transform-origin: bottom; }
 
 #show-info-box .info-key { margin-left: 4px; padding: 0 5px; border-radius: 3px; border: 1px solid #c99a5299; background: #0000003a; font: 700 11px/1.5 inherit; color: #e9d5a8; }
 #end .meter-tab .tab-key { margin: 0 6px; padding: 0 4px; border-radius: 3px; border: 1px solid #00000033; background: #0000001f; font: 700 10.5px/1.5 inherit; opacity: .8; }
+/* 전설 표식: the top corners hold the gear (left) and the wound (right), so it sits between them at the top */
+#setup #squads .slot > em.legend-mark { left: 50%; right: auto; top: 3px; transform: translateX(-50%); z-index: 3; }

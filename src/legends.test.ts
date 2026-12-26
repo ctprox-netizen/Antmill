@@ -58,3 +58,15 @@ test('전설의 용사: falling for good is reported, so the device forgets him'
   assert.deepEqual(rep.fallenLegends, ['abc']);
   assert.ok(UNITS.greyRetainer);
 });
+
+test('전설의 용사: his 전투 이력 goes on run after run, never counted twice', () => {
+  const store = memory(), army = newArmy(1, ['conscript'], 3), s = army.soldiers[0];
+  s.name = '하랄'; s.history = { battles: 10, kills: 25, survived: 9, falls: 1, bestIsland: 12, wounds: 2 };
+  const l = keepLegend(store, s, 1)!;
+  const again = legendSoldier(newArmy(1, ['conscript'], 4), l);
+  assert.equal(again.history!.battles, 10); assert.equal(again.history!.kills, 25); assert.equal(again.history!.wounds, 2);
+  again.history!.battles += 5; again.history!.kills += 7; again.history!.bestIsland = 15;
+  const l2 = keepLegend(store, again, 2)!;
+  assert.equal(l2.battles, 15); assert.equal(l2.kills, 32); assert.equal(l2.history!.bestIsland, 15); assert.equal(l2.history!.survived, 9);
+  assert.equal(l2.history!.carried, undefined);
+});

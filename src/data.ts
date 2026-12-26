@@ -464,7 +464,7 @@ export const BATTLE = {
   chargeAvoidTurn: Math.PI * 0.61, // up to 110 degrees for a local obstacle detour with unchanged intent
   chargeGrace: 0.3, // briefly blocked while still trying to move; no distance gained in this interval
   wheelPass: 7.5, // 2.5 hexes beyond the target
-  wheelStuck: 3, // give up on an obstructed manoeuvre, fight, and retry
+  wheelStuck: 3, // give up on an obstructed manoeuvre (no nearer for this long), fight, and retry: not a long stand at a wall or the rim
   wheelRetry: 3,
   wheelTimeout: 8,
   chargeCall: 7, // a rider at full gallop this close to the foe it rides at is called out as charging

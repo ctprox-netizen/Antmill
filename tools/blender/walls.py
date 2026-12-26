@@ -78,14 +78,14 @@ def wall_piece(mod, L, H, arch=None):
     pd = 0.09
     for sy in (-1, 1):
         y = sy * (0.5 - pd / 2)
-        box(mod, L, pd, 0.1 * H, 0, y, walk + 0.05 * H, 'stone', 0.02 * S)
+        box(mod, L, pd, 0.025 * H, 0, y, walk + 0.0125 * H, 'stone', 0.02 * S)
         edges = [0.0] + GAPS + [1.0]
         gw = 0.07  # 틈 폭 (길이 비율)
         for k in range(len(edges) - 1):
             a = edges[k] + (gw / 2 if k > 0 else 0); b = edges[k + 1] - (gw / 2 if k < len(edges) - 2 else 0)
             if b - a > 0.01:
-                box(mod, (b - a) * L - 0.02 * S, pd + 0.02, 0.1 * H, -L / 2 + (a + b) / 2 * L, y, 0.95 * H, 'stone', 0.03 * S)
-                box(mod, (b - a) * L + 0.04 * S, pd + 0.05, 0.25 * S, -L / 2 + (a + b) / 2 * L, y, H - 0.12 * S, 'cap', 0.02 * S)
+                box(mod, (b - a) * L - 0.02 * S, pd + 0.02, 0.035 * H, -L / 2 + (a + b) / 2 * L, y, 0.8425 * H, 'stone', 0.03 * S)
+                box(mod, (b - a) * L + 0.04 * S, pd + 0.04, 0.12 * S, -L / 2 + (a + b) / 2 * L, y, 0.86 * H + 0.06 * S, 'cap', 0.02 * S)
         for g in GAPS:  # 틈 아래 화살 구멍
             box(mod, 0.14 * S, pd + 0.03, 0.9 * S, -L / 2 + g * L, y, walk - 2.4 * S, 'dark')
 

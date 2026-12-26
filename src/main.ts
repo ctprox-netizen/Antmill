@@ -13,7 +13,7 @@ import { MEETING, CONVOY, CLASH, STREET, THRONE, rewardMul, RELIC_TIER_NAME, bos
 import { makeContinentalBattlefield, makeIsland, northGround, type Island } from './island.ts';
 import {
   HERO_POOL, campaignWon, canHire, heroPower, heroesLeft, hire, joinHero, armyMerit, meritOf, heroOffer, hireHero, heroCapOf, heroCostOf, newArmy, nextChapter, promote, promotions, nextXp, costOf, meetXpText, meetGoldText, randomBand, soldierLabel,
-  rollStart, settle, capsOf, doctrineCtx, canChoose, eventChoiceBlock, makeCamp, meet, rankOf, repOf, type Army, type Hero, armyCap, choose, fits, hireCost, price, priceFor, wares, EVENT_HIRE, eventHirePrice,
+  rollStart, settle, capsOf, doctrineCtx, canChoose, eventChoiceBlock, makeCamp, drillPick, nursePick, meet, rankOf, repOf, type Army, type Hero, armyCap, choose, fits, hireCost, price, priceFor, wares, EVENT_HIRE, eventHirePrice,
   SQUADS, squadOf, heroSquadOf, prisonerPromotions, prisonerSteps, promotePrisoner, nextSquad, nextHeroSquad, offeredFace, mustered, type Soldier, dismissSoldier, buyEquipment, equipEquipment, canWear, sellEquipment, unequipEquipment,
   hireBoard, hireSlot, slotBlock, slotCost, slotOpen, enableDeveloperArmy, restoreDeveloperGold, goldText, developerChapter,
   startPerk, fillDeveloperXp, developerAdd, developerRemove,
@@ -2604,7 +2604,7 @@ function scouted(p: Place): Node[] {
     if (p.event === 'merchant' || p.event === 'ruins') return [line(p.event === 'merchant' ? '유물' : '남은 유물', wares(army, p).map((r) => RELICS[r].name).join(', '))];
     return [line('선택지', meetGoldText(army, meetXpText(EVENTS[p.event].options.join(' / '))))];
   }
-  if (p.type === 'camp') return [line('야영지', `훈련 또는 보급, 부상 회복 ${Math.round(CAMP.healChance * campMul(army) * 100)}%`)];
+  if (p.type === 'camp') return [line('야영지', `집중 훈련·보급·간호 중 하나, 휴식 회복 ${Math.round(CAMP.healChance * campMul(army) * 100)}%`)];
   return [];
 }
 /** The tapped place's card sits beside its coin, on the side with more room, kept inside the screen. */
@@ -2990,7 +2990,7 @@ function showStop(p: Place, said = '') {
   stopPurse();
   if (practiceStage === 'event' || practiceStage === 'camp') $('village').classList.toggle('ev-open', p.stock > 0); // 훈련: no walking on before a choice, and no 떠나기 shining at it
   if (practiceStage === 'event') practiceHint(p.stock > 0 ? '3/5 · 이벤트: 길 위에서 사건을 만납니다. 선택지를 하나 고르고 「결정」을 누르세요. 고른 뒤에는 되돌릴 수 없습니다.' : '3/5 · 이벤트: 결과를 확인했으면 「계속」.', 'stop');
-  if (practiceStage === 'camp') practiceHint(p.stock > 0 ? '4/5 · 야영지: 부상자를 쉬게 하거나, 훈련으로 경험치를 쌓을 수 있습니다. 하나 고르고 「결정」.' : '4/5 · 야영지: 준비를 마쳤으면 「계속」.', 'stop');
+  if (practiceStage === 'camp') practiceHint(p.stock > 0 ? '4/5 · 야영지: 한 명을 집중 훈련해 바로 승급시키거나, 보급품을 모으거나, 부상자를 간호할 수 있습니다. 하나 고르고 「결정」.' : '4/5 · 야영지: 준비를 마쳤으면 「계속」.', 'stop');
   const echoes = storyEchoes(army); // 뒷이야기: what an earlier meeting set going pays out here
   if (echoes.length) { for (const e of echoes) historyAction(army, `${e.line} · ${e.gains.map(gainText).join(' · ')}`); keep(); echoPop(echoes); }
   const sk = storyKey(p);
@@ -3000,16 +3000,21 @@ function showStop(p: Place, said = '') {
     $('village-title').textContent = p.title ?? '야영지';
     const heal = { t: `부상 회복 ${recoveryPct(CAMP.healChance * campMul(army))}`, c: 'g' as const };
     bookStop({ art: `assets/${realmArt('camp-night')}.webp`, kicker: `${REALMS[realmOf(army.route)].name} · 휴식`, line: '불가에 모여 숨을 고른다', text: '다음 여정을 준비할 시간입니다.',
-      tag: '휴식', lead: '활동을 하나 고르세요. 어느 쪽이든 부상 병사마다 회복 기회가 있습니다.', go: '진행',
-      cards: p.stock <= 0 ? null : [
-        { ic: 'promote', title: '모닥불 곁에서 훈련', chips: [{ t: `병사 경험치 +${Math.round(CAMP.drillXp * campMul(army))}`, c: 'g' }, heal] },
-        { ic: 'sack', title: '주변 보급품 정리', chips: [{ t: `금 +${Math.round(CAMP.forageGold * campMul(army) * rewardMul(army.route.chapter))}`, c: 'g' }, heal] }],
+      tag: '휴식', lead: '활동을 하나 고르세요. 어느 쪽이든 부상 병사마다 휴식으로 회복할 기회가 있습니다.', go: '진행',
+      cards: p.stock <= 0 ? null : (() => {
+        const drill = drillPick(army), nurse = nursePick(army);
+        return [
+          { ic: 'promote', title: '모닥불 곁에서 집중 훈련', chips: [{ t: drill ? `${soldierLabel(drill)} 바로 승급 가능` : '승급할 병사 없음', c: drill ? 'g' : 'n' }, heal], block: drill ? null : '훈련으로 승급시킬 병사가 없습니다' },
+          { ic: 'sack', title: '주변 보급품 정리', chips: [{ t: `금 +${Math.round(CAMP.forageGold * campMul(army) * rewardMul(army.route.chapter))}`, c: 'g' }, heal] },
+          { ic: 'pray', title: '부상자 간호', chips: [{ t: nurse ? `${'perks' in nurse ? nurse.name : soldierLabel(nurse)} 완치` : '부상자 없음', c: nurse ? 'g' : 'n' }, heal], block: nurse ? null : '간호할 부상자가 없습니다' },
+        ] as BookCard[];
+      })(),
       onGo: (action) => {
         const healed = { recovered: [] as string[], still: [] as string[] };
-        const r = makeCamp(army, p, action as 0 | 1, healed);
-        historyAction(army, (action === 0 ? '훈련: ' : '보급: ') + r);
+        const r = makeCamp(army, p, action as 0 | 1 | 2, healed);
+        historyAction(army, (['훈련: ', '보급: ', '간호: '][action] ?? '') + r);
         keep();
-        showStop(p, `${action === 0 ? '훈련 완료' : '물자 정리 완료'} · ${r}`);
+        showStop(p, `${['훈련 완료', '물자 정리 완료', '간호 완료'][action] ?? '완료'} · ${r}`);
         if (healed.recovered.length || healed.still.length) campHealNotice(healed.recovered, healed.still);
       }, resultHead: '야영 준비 완료', result: said || '병사들은 휴식을 마치고 다시 행군할 준비를 마쳤습니다.' });
     return;
@@ -4025,7 +4030,7 @@ function showRecoveryGuide(trigger: HTMLElement) {
   const rows = [
     ['출전 후 쓰러지지 않고 승리', recoveryPct(CAMPAIGN.recoveryFought)],
     ['대기 병력으로 전투 1회 승리', recoveryPct(CAMPAIGN.recoveryReserve)],
-    ['야영지 활동 완료 (훈련 또는 보급)', recoveryPct(CAMP.healChance * campMul(army))],
+    ['야영지 활동 완료 (훈련·보급·간호)', recoveryPct(CAMP.healChance * campMul(army))],
     ['치료 인카운터 선택 · 다음 장 진입', '100%'],
   ];
   dialog.append(el('h2', {}, '부상 회복 안내'),

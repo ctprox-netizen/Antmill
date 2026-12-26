@@ -190,7 +190,7 @@ export interface Unit {
   wheelUntil?: number; // deadline for a cavalry pass/turn manoeuvre
   wheelPhase?: 'pass' | 'turn'; wheelX?: number; wheelZ?: number; wheelTarget?: number; // explicit charge-through and flank-turn waypoints
   wheelRetryAt?: number; wheelProgressAt?: number; wheelGap?: number;
-  kiteX?: number; kiteZ?: number; kiteUntil?: number; kiteTarget?: number; kiteDir?: number; backUntil?: number; backFrom?: { x: number; z: number }; // horse archer: a short-lived orbit point, refreshed as it rides round its mark
+  kiteCheck?: { x: number; z: number; t: number }; kiteInward?: number; /* 궁기병: where it was a moment ago, and till when it rides back toward the middle (stuck at the field's edge) */ kiteX?: number; kiteZ?: number; kiteUntil?: number; kiteTarget?: number; kiteDir?: number; backUntil?: number; backFrom?: { x: number; z: number }; // horse archer: a short-lived orbit point, refreshed as it rides round its mark
   star?: boolean; // 숙련 ★ (MASTERY)
   wounded?: boolean; // went in hurt (부상): weaker, and shown with a bandage
   woundAt?: WoundId; // where: the bandage goes there
@@ -2762,10 +2762,19 @@ function act(b: Battle, u: Unit, dt: number) {
     if (near) {
       u.foe=near; const d=d2(u,near), range=bowReach(u,near), dx=(u.x-near.x)/(d||1), dz=(u.z-near.z)/(d||1);
       const desired=range*.82, radial=Math.max(-1,Math.min(1,(desired-d)/1.5));
-      const side=u.kiteDir??1; const aim={x:u.x+(dx*radial-dz*side*.65)*2.2,z:u.z+(dz*radial+dx*side*.65)*2.2};
-      const alt={x:u.x+(dx*radial+dz*side*.65)*2.2,z:u.z+(dz*radial-dx*side*.65)*2.2};
-      const valid=(p:{x:number;z:number})=>{const t=tileAt(b,p.x,p.z);return !!t&&!t.wall&&Math.abs(t.h-u.tile.h)<=1;};
-      if(valid(aim))moveTo(b,u,aim,dt); else if(valid(alt)){u.kiteDir=-side;moveTo(b,u,alt,dt);} else if(d>range)moveTo(b,u,near,dt);
+      // at the field's edge (the mist) the way round is shut: it notices it has stopped and rides round back toward the middle a while
+      if(!u.kiteCheck||b.t-u.kiteCheck.t>=1){ if(u.kiteCheck&&Math.hypot(u.x-u.kiteCheck.x,u.z-u.kiteCheck.z)<.25){u.kiteDir=-(u.kiteDir??1);u.kiteInward=b.t+1.8;} u.kiteCheck={x:u.x,z:u.z,t:b.t}; }
+      const inward=(u.kiteInward??0)>b.t, cl=Math.hypot(u.x,u.z)||1, ix=-u.x/cl, iz=-u.z/cl; // the field's middle
+      const side=u.kiteDir??1; const bend=(p:{x:number;z:number})=>inward?{x:p.x+ix*1.6,z:p.z+iz*1.6}:p;
+      const aim=bend({x:u.x+(dx*radial-dz*side*.65)*2.2,z:u.z+(dz*radial+dx*side*.65)*2.2});
+      const alt=bend({x:u.x+(dx*radial+dz*side*.65)*2.2,z:u.z+(dz*radial-dx*side*.65)*2.2});
+      const valid=(p:{x:number;z:number})=>{const t=tileAt(b,p.x,p.z);return !!t&&!t.wall&&Math.abs(t.h-u.tile.h)<=1&&!edgeMist(b,t);};
+      const round=()=>{ // neither way round open: any heading off the foe's line toward the middle, the nearest to straight away first
+        for(const k of [.6,-.6,1.2,-1.2,1.8,-1.8]){const a=Math.atan2(ix+dx*.5,iz+dz*.5)+k*.5,p={x:u.x+Math.sin(a)*2.2,z:u.z+Math.cos(a)*2.2};if(valid(p))return p;}
+        return null;
+      };
+      let r:{x:number;z:number}|null=null;
+      if(valid(aim))moveTo(b,u,aim,dt); else if(valid(alt)){u.kiteDir=-side;moveTo(b,u,alt,dt);} else if((r=round()))moveTo(b,u,r,dt); else if(d>range)moveTo(b,u,near,dt);
       else if(!shooting(u,near)){if(inReach(u,near,b))strike(b,u,near);return;} // cornered with a foe at its side: the sabre
       if(d>=Math.min(3,range*.48)&&inReach(u,near,b)){const f=u.facing;strike(b,u,near);u.facing=f;} // 무빙샷: the horse runs on, the rider turns to shoot
       return;
@@ -3645,11 +3654,13 @@ export function mountedCharging(u: Unit) {
 
 /** Flat paths for hostile cavalry manoeuvres. Do not send them off the map,
  * up cliffs or through a knot of soldiers. Normal collision checks still apply. */
-function wheelLane(b:Battle,u:Unit,from:{x:number;z:number},to:{x:number;z:number},ignore?:Unit, units=true) {
+/** The field's rim, where the mist begins: a tile with a side open to nothing. A rider kiting round keeps off it. */
+function edgeMist(b: Battle, t: Tile) { return DIRS.some((d) => !b.island.tiles.has(key({ q: t.q + d.q, r: t.r + d.r }))); }
+function wheelLane(b:Battle,u:Unit,from:{x:number;z:number},to:{x:number;z:number},ignore?:Unit, units=true, offRim=false) {
   const len=d2(from,to), n=Math.max(1,Math.ceil(len/.65));
   for(let i=1;i<=n;i++){
     const x=from.x+(to.x-from.x)*i/n,z=from.z+(to.z-from.z)*i/n,t=tileAt(b,x,z);
-    if(!t||t.wall||t.ramp>=0||t.h!==u.tile.h||!clearOfCliffs(b,t,x,z))return false;
+    if(!t||t.wall||t.ramp>=0||t.h!==u.tile.h||!clearOfCliffs(b,t,x,z)||(offRim&&i===n&&edgeMist(b,t)))return false; // offRim: nor end at the rim's mist, where it would only stand // nor end out in the rim's mist, where it would only stand
     if(solidsNear(b,x,z).some(s=>Math.hypot(s.x-x,s.z-z)<s.r+BATTLE.unitRadius))return false;
     if(units&&b.units.some(o=>o!==u&&o!==ignore&&alive(o)&&o.rising<=0&&Math.hypot(o.x-x,o.z-z)<BATTLE.unitRadius*2+.08))return false;
   }
@@ -3670,9 +3681,9 @@ function wheelPoint(b:Battle,u:Unit,o:Unit,pass:boolean) {
   // Pick a flat staging point beyond the minimum run plus attack reach. A
   // sideways option is allowed, but the route back must also be flat.
   const distance=BATTLE.chargeRun+rangeOf(u)+BATTLE.unitRadius+1.5;
-  for(const turn of [0,side*.5,-side*.5,side*1,-side*1,side*1.55,-side*1.55]){
+  for(const offRim of [true,false]) for(const turn of [0,side*.5,-side*.5,side*1,-side*1,side*1.55,-side*1.55,side*2.2,-side*2.2]){ // a turn off the rim first, else any
     const a=heading+Math.PI+turn,p={x:o.x+Math.sin(a)*distance,z:o.z+Math.cos(a)*distance};
-    if(wheelLane(b,u,u,p,o)&&wheelLane(b,u,p,o,o,false))return p;
+    if(wheelLane(b,u,u,p,o,true,offRim)&&wheelLane(b,u,p,o,o,false))return p;
   }
   return null;
 }

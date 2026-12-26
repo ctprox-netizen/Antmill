@@ -3,7 +3,7 @@
 // back at the first rung of his people's line. Killed in a won fight he is gone for good (a lost fight is fought again,
 // so it takes no one). Pure: the store is passed in.
 import { ORIGINS, PROMOTIONS, UNITS, isHouse, type Origin, type TraitId, type UnitKind } from './data.ts';
-import type { Army, Soldier } from './army.ts';
+import type { Army, Soldier, SoldierHistory } from './army.ts';
 import type { Place } from './route.ts';
 
 type Store = Pick<Storage, 'getItem' | 'setItem'>;
@@ -27,6 +27,8 @@ export interface Legend {
   /** battles fought, over every run */
   battles: number;
   kills: number;
+  /** his whole 전투 이력 over every run (older saves: battles and kills alone) */
+  history?: SoldierHistory;
 }
 const KEY = 'isles.legends';
 
@@ -48,11 +50,23 @@ export function keepLegend(store: Store, s: Soldier, level: number): Legend | nu
   const l: Legend = {
     key, name: s.name!, ...(s.nickname ? { nickname: s.nickname } : {}), origin: UNITS[s.kind].origin!, was: s.kind,
     ...(known.length ? { traits: known } : {}), ...(s.scars?.length ? { scars: [...s.scars] } : {}),
-    wins: [...(old?.wins ?? []), level], battles: (old?.battles ?? 0) + (h?.battles ?? 0), kills: (old?.kills ?? 0) + (h?.kills ?? 0),
+    wins: [...(old?.wins ?? []), level], battles: 0, kills: 0,
   };
+  // his record: a soldier begun from it (carried) holds every run's already; one hired before records were carried adds his run to it
+  const was = h?.carried ? undefined : old && legendHistory(old);
+  const all: SoldierHistory = { battles: 0, kills: 0, survived: 0, falls: 0, bestIsland: 0, ...was };
+  if (h) {
+    const add = (k: 'battles' | 'kills' | 'survived' | 'falls' | 'wounds' | 'recoveries') => { all[k] = (was?.[k] ?? 0) + (h[k] ?? 0); };
+    add('battles'); add('kills'); add('survived'); add('falls'); add('wounds'); add('recoveries');
+    all.bestIsland = Math.max(was?.bestIsland ?? 0, h.bestIsland ?? 0);
+  }
+  delete all.carried;
+  l.history = all; l.battles = all.battles; l.kills = all.kills;
   write(store, [...list.filter((x) => x.key !== key), l]);
   return l;
 }
+/** A legend's whole 전투 이력 (an older save kept only battles and kills). */
+export const legendHistory = (l: Legend): SoldierHistory => l.history ? { ...l.history } : { battles: l.battles, kills: l.kills, survived: 0, falls: 0, bestIsland: 0 };
 /** Fallen in a won fight: gone from the device. */
 export function loseLegend(store: Store, key: string) { write(store, readLegends(store).filter((l) => l.key !== key)); }
 
@@ -88,7 +102,7 @@ export function legendSoldier(army: Army, l: Legend): Soldier {
   return {
     id: army.nextId++, kind: legendStart(l), xp: 0, joinedAt: army.island, legend: l.key, name: l.name, ...(l.nickname ? { nickname: l.nickname } : {}),
     legendWins: legendWins(l), ...(l.traits?.length ? { traits: [...l.traits] } : {}), ...(l.scars?.length ? { scars: [...l.scars] } : {}),
-    history: { battles: 0, kills: 0, survived: 0, falls: 0, bestIsland: 0 },
+    history: { ...legendHistory(l), carried: true }, // his 전투 이력 goes on from every run before
   };
 }
 export const isHouseLegend = (l: Legend) => isHouse(l.origin);
