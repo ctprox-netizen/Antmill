@@ -9,13 +9,13 @@ export const isFoeOrigin = (o?: Origin | null): o is FoeOrigin => !!o && o.start
 export const foePeopleOf = (o: FoeOrigin): FoePeople => o.slice(2) as FoePeople;
 /** The foe kinds that have a played-side version (`p_` + the kind): each realm's tree as the army would raise it. */
 export const PLAY_BASES = [
-  'boneHusk', 'skeleton', 'archerSkel', 'charger', 'armoredSkel', 'pikeSkel', 'boneKnight', 'bowSkel', 'shaman', 'ghoul', 'boneRider',
+  'boneHusk', 'skeleton', 'archerSkel', 'charger', 'armoredSkel', 'pikeSkel', 'boneKnight', 'bowSkel', 'wraithArcher', 'ghoul', 'boneRider',
   'thrall', 'raider', 'javelinRaider', 'shieldRaider', 'berserkRaider', 'spearRaider', 'bloodBreaker', 'huscarl', 'bowRaider', 'stormJavelin',
   'sandSlave', 'sandLevy', 'javScout', 'horseScout', 'scimitar', 'twinScimitar', 'sandGuard', 'sandJavelin', 'heatJavelin', 'horseRaider', 'desertCavalry',
-  'serf', 'ironLevy', 'ironXbow', 'ironShield', 'heavyMace', 'royalGuard', 'executioner', 'heavyXbow', 'ironPiercer',
+  'serf', 'ironLevy', 'ironXbow', 'ironShield', 'heavyMace', 'executioner', 'heavyXbow', 'ironPiercer',
   'whiteServant', 'whiteRecruit', 'whitePike', 'whiteHalberd', 'whitePavise', 'whiteVeteranPike', 'whiteGreatsword',
-  'lionPeasant', 'lionMilitia', 'lionBow', 'lionSquire', 'lionSword', 'lionManAtArms', 'lionLongbow', 'lionHoundmaster', 'lionKnight', 'lionHeavyHorse',
-  'wolfHerder', 'wolfWarrior', 'wolfHorseBow', 'wolfLightHorse', 'wolfSaber', 'wolfVetHorseBow', 'wolfLasso', 'wolfLancer', 'wolfHorseSword', 'wolfCataphract',
+  'lionPeasant', 'lionMilitia', 'lionBow', 'lionSquire', 'lionSword', 'lionManAtArms', 'lionLongbow', 'lionRoyalBow', 'lionKnight', 'lionHeavyHorse',
+  'wolfHerder', 'wolfWarrior', 'wolfHorseBow', 'wolfLightHorse', 'wolfSaber', 'wolfVetHorseBow', 'wolfGuardHorseBow', 'wolfLancer', 'wolfHorseSword', 'wolfCataphract',
 ] as const;
 export type PlayKind = `p_${(typeof PLAY_BASES)[number]}`;
 /** The great houses of 2장: one to each realm, a row of its own in the village, its retainer the prize of the chapter's goal. */
@@ -1962,30 +1962,30 @@ export const CLASH = {
 // brought up to the level of the five peoples' soldiers of the same tier and kind, a little below it (a side story).
 type PlayTree = { name: string; blurb: string; recruit: BaseKind; face: BaseKind; recruitNote: string; up: Partial<Record<BaseKind, BaseKind[]>> };
 export const PLAY_TREES: Record<FoePeople, PlayTree> = {
-  dead: { name: '망자 군단', blurb: '무덤에서 일어난 군단. 보병·궁·돌격 세 갈래, 돌격은 3티어에서 두 갈래로 끝남. 주술사가 쓰러진 동료를 일으킴', recruit: 'boneHusk', face: 'shaman',
+  dead: { name: '망자 군단', blurb: '무덤에서 일어난 군단. 보병·궁·돌격 세 갈래, 돌격은 3티어에서 두 갈래로 끝남. 망령 궁수가 군단의 얼굴', recruit: 'boneHusk', face: 'wraithArcher',
     recruitNote: '반쯤 부서진 해골 신병. 싸게 많이 세움',
-    up: { boneHusk: ['skeleton', 'archerSkel', 'charger'], skeleton: ['armoredSkel', 'pikeSkel'], armoredSkel: ['boneKnight'], archerSkel: ['bowSkel'], bowSkel: ['shaman'], charger: ['ghoul', 'boneRider'] } },
+    up: { boneHusk: ['skeleton', 'archerSkel', 'charger'], skeleton: ['armoredSkel', 'pikeSkel'], armoredSkel: ['boneKnight'], archerSkel: ['bowSkel'], bowSkel: ['wraithArcher'], charger: ['ghoul', 'boneRider'] } },
   north: { name: '북방 약탈단', blurb: '도끼와 둥근 방패의 바다 전사. 근접이 3티어에서 셋으로 갈리고, 투척 갈래는 3티어에서 끝남', recruit: 'thrall', face: 'huscarl',
     recruitNote: '몽둥이를 든 신병. 약탈단의 맨 앞줄',
     up: { thrall: ['raider', 'javelinRaider'], raider: ['shieldRaider', 'berserkRaider', 'spearRaider'], berserkRaider: ['bloodBreaker'], spearRaider: ['huscarl'], javelinRaider: ['bowRaider', 'stormJavelin'] } },
   south: { name: '붉은 모래 연맹', blurb: '곡도·투창·경기병. 빠르게 치고 빠짐. 투창은 3티어에서 두 갈래로 끝나고, 기병은 4티어까지', recruit: 'sandSlave', face: 'sandGuard',
     recruitNote: '단검 하나를 든 신병. 빠른 발',
     up: { sandSlave: ['sandLevy', 'javScout', 'horseScout'], sandLevy: ['scimitar', 'twinScimitar'], twinScimitar: ['sandGuard'], javScout: ['sandJavelin', 'heatJavelin'], horseScout: ['horseRaider'], horseRaider: ['desertCavalry'] } },
-  west: { name: '잿빛 철왕국', blurb: '중갑 방패·철퇴·쇠뇌. 느리지만 단단함. 보병은 4티어까지, 쇠뇌는 3티어에서 두 갈래로 끝남', recruit: 'serf', face: 'executioner',
+  west: { name: '잿빛 철왕국', blurb: '중갑 방패·철퇴·쇠뇌. 느리지만 단단함. 방패는 3티어에서 끝나고, 철퇴와 쇠뇌가 4티어까지', recruit: 'serf', face: 'executioner',
     recruitNote: '쇠스랑을 든 신병. 느리지만 버팀',
-    up: { serf: ['ironLevy', 'ironXbow'], ironLevy: ['ironShield', 'heavyMace'], ironShield: ['royalGuard'], heavyMace: ['executioner'], ironXbow: ['heavyXbow', 'ironPiercer'] } },
+    up: { serf: ['ironLevy', 'ironXbow'], ironLevy: ['ironShield', 'heavyMace'], heavyMace: ['executioner'], ironXbow: ['heavyXbow'], heavyXbow: ['ironPiercer'] } },
   white: { name: '백십자 용병연맹', blurb: '장창·미늘창·파비스 쇠뇌의 용병. 신병은 모두 연맹 신참을 거친 뒤에야 갈래를 고름', recruit: 'whiteServant', face: 'whiteGreatsword',
     recruitNote: '낡은 철퇴를 든 신병. 맞히면 잠깐 휘청이게 함',
     up: { whiteServant: ['whiteRecruit'], whiteRecruit: ['whitePike', 'whiteHalberd', 'whitePavise'], whitePike: ['whiteVeteranPike'], whiteHalberd: ['whiteGreatsword'] } },
-  lion: { name: '황금사자 왕가', blurb: '민병·장궁·기사의 왕가군. 평민 보병은 3티어에서 끝나고, 종사는 기사를 거쳐 왕실 중기병이 됨', recruit: 'lionPeasant', face: 'lionHoundmaster',
+  lion: { name: '황금사자 왕가', blurb: '민병·장궁·기사의 왕가군. 평민 보병은 3티어에서 끝나고, 종사는 기사를 거쳐 왕실 중기병이 되고, 장궁은 왕실 장궁병까지', recruit: 'lionPeasant', face: 'lionHeavyHorse',
     recruitNote: '쇠스랑과 낫을 든 신병. 긴 자루로 조금 멀리 닿음',
-    up: { lionPeasant: ['lionMilitia', 'lionBow', 'lionSquire'], lionMilitia: ['lionSword', 'lionManAtArms'], lionBow: ['lionLongbow'], lionLongbow: ['lionHoundmaster'], lionSquire: ['lionKnight'], lionKnight: ['lionHeavyHorse'] } },
-  wolf: { name: '푸른늑대 칸국', blurb: '초원의 기마 부족. 걸어서 싸우는 전사는 3티어에서 끝나고, 말 탄 갈래가 깊고 넓음', recruit: 'wolfHerder', face: 'wolfLasso',
+    up: { lionPeasant: ['lionMilitia', 'lionBow', 'lionSquire'], lionMilitia: ['lionSword', 'lionManAtArms'], lionBow: ['lionLongbow'], lionLongbow: ['lionRoyalBow'], lionSquire: ['lionKnight'], lionKnight: ['lionHeavyHorse'] } },
+  wolf: { name: '푸른늑대 칸국', blurb: '초원의 기마 부족. 걸어서 싸우는 전사는 3티어에서 끝나고, 말 탄 갈래가 깊고 넓음. 친위 궁기병이 칸국의 얼굴', recruit: 'wolfHerder', face: 'wolfGuardHorseBow',
     recruitNote: '채찍과 몽둥이를 든 신병. 말에 오르기 전의 목동',
-    up: { wolfHerder: ['wolfWarrior', 'wolfHorseBow', 'wolfLightHorse'], wolfWarrior: ['wolfSaber'], wolfHorseBow: ['wolfVetHorseBow'], wolfVetHorseBow: ['wolfLasso'], wolfLightHorse: ['wolfLancer', 'wolfHorseSword'], wolfHorseSword: ['wolfCataphract'] } },
+    up: { wolfHerder: ['wolfWarrior', 'wolfHorseBow', 'wolfLightHorse'], wolfWarrior: ['wolfSaber'], wolfHorseBow: ['wolfVetHorseBow'], wolfVetHorseBow: ['wolfGuardHorseBow'], wolfLightHorse: ['wolfLancer', 'wolfHorseSword'], wolfHorseSword: ['wolfCataphract'] } },
 };
 /** Played kinds renamed where a foe's name is an islander's own (or another realm's). */
-const PLAY_NAMES: Partial<Record<BaseKind, string>> = { sandLevy: '모래 징집병', wolfSaber: '초원 곡도병' };
+const PLAY_NAMES: Partial<Record<BaseKind, string>> = { sandLevy: '모래 징집병', wolfSaber: '초원 곡도병', whitePavise: '파비스 쇠뇌병' };
 export const PLAY_MIGHT = 0.92; // a little below the five peoples
 export const playKind = (k: BaseKind): PlayKind => `p_${k}` as PlayKind;
 /** The kind a unit is drawn as and whose own gifts it carries: a played foe kind's foe, any other kind itself. */
@@ -2025,7 +2025,8 @@ export const baseOf = (k: UnitKind): UnitKind => UNITS[k]?.base ?? k;
         const support = !!UNITS[k].ranged && UNITS[k].dmg < 6 || k === 'wolfLasso' || k === 'lionHoundmaster'; // fights through its gift (raised dead, a lasso, two hounds)
         if (support && up) { hp = Math.round(up.hp * 1.25); dmg = Math.round(up.dmg * 0.9 * 2) / 2; } // its worth is its gift: set from the 3티어 it rises from, not from fighters of its tier
         else { hp = Math.round(hp * 1.06); dmg = Math.round(dmg * 1.04 * 2) / 2; }
-        if (!support && tops.length) hp = Math.max(hp, Math.round(Math.max(...tops.map((u) => u.hp))));
+        if (!support && !f.ranged && tops.length) hp = Math.max(hp, Math.round(Math.max(...tops.map((u) => u.hp)))); // a bow face stays a bow: not as stout as the realm's armour
+        hp = Math.min(hp, 185); // never past the islanders' stoutest faces (광전사 180, 거목방패병 178) once the tier pull below is taken
       }
       const { flees: _f, herald: _h, ...rest } = f;
       const note = k === t.recruit ? t.recruitNote : k === t.face ? `${PLAY_TREES[people].name}의 얼굴. ${f.note}` : f.note;
@@ -2044,7 +2045,7 @@ export const baseOf = (k: UnitKind): UnitKind => UNITS[k]?.base ?? k;
 /** The promotion floors (each step a clear rise) and the faces' cut lift the upper tiers back to the islanders' level;
  *  pull each tier down after, more the higher it is, so a played foe stays a little below at every tier (체력·공격 ≈ 92~95%). */
 {
-  const TIER_MIGHT: Record<number, number> = { 1: 1, 2: 0.97, 3: 0.94, 4: 0.93 };
+  const TIER_MIGHT: Record<number, number> = { 1: 1, 2: 0.97, 3: 0.94, 4: 0.96 };
   for (const k of PLAY_BASES) {
     const u = UNITS[playKind(k)], m = TIER_MIGHT[u.tier ?? 1] ?? 1;
     u.hp = Math.round(u.hp * m); u.dmg = Math.max(1, Math.round(u.dmg * m * 2) / 2);
