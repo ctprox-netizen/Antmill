@@ -1912,7 +1912,7 @@ export const CLASH = {
   ramEvery: 38, ramFirst: 6, // seconds between the coalition's rams, and before the first
   ramCrew: 4, ramSpeed: 0.75, // its crew, and its pace with all of them at it (world units a second)
   ramCover: 0.4, // arrows at a crewman with two of the army close by do this share
-  gateHp: 120, // seconds of a full crew's ramming to break the gate (0.230: twice what it was, the fall of the wall a long fight)
+  gateHp: 60, // seconds of a full crew's ramming to break the gate (0.230.3: back from 120, the rams took too long)
   gateMend: 0.3, // while a tower stands, the gate is shored up again this fast (gate seconds a second) when no ram is at it
   towerEvery: 2, towerReach: 18, towerBolt: 46, // each standing tower's great crossbow: a bolt this often at a ram's crewman this near, this heavy
   sight: 7, // how near a foe must be before a coalition man (or one of the Crown's loose after the gate is down) turns on it

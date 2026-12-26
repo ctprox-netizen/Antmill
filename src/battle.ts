@@ -7,7 +7,7 @@ import { ELITE_CROWD, STANCE, MERCS, musterFor, isHouse, BIG_WALL, TAUNT_REACH, 
 import { soldierMods } from './traits.ts';
 import { COMMAND, DOCTRINE_LABEL, assignCommandRoles, chooseDoctrine, threatProfile, type CommandRole, type Doctrine, type Threat } from './enemyDoctrine.ts';
 import { DIRS, TILE, dist, fromWorld, key, neighbours, rng, toWorld } from './hex.ts';
-import { shipSpot } from './ground.ts';
+import { shipSpot, siegeLadder } from './ground.ts';
 import { makeContinentalBattlefield, linked, propAt, steps, walk, type Island, type Tile } from './island.ts';
 import { heroPower, meritOf, availablePrisoners, type Army, type BattleResult } from './army.ts';
 import { HERO_DEFS, HERO_FX, fx, heroBody, heroDef, type HeroBody, type HeroDef, type HeroKey } from './heroes.ts';
@@ -249,6 +249,7 @@ export type BattleEvent =
   | { type: 'hut'; by: number; hut: number; burnt: boolean } // a blow on a hut; burnt when it falls
   | { type: 'end'; won: boolean }
   | { type: 'outpost'; x: number; z: number } // 4장 공성: a tower of the wall has fallen
+  | { type: 'bar'; by: number; x: number; z: number; ranged?: boolean } // 4장 시가전: a soldier strikes (or shoots at) a barricade at this point
   | { type: 'gate'; x: number; z: number; broken: boolean } // 4장 공성: the ram strikes the gate; or the gate gives way
   | { type: 'ramDown'; x: number; z: number }; // 4장 공성: a ram left without its crew is wrecked
 
@@ -3937,6 +3938,25 @@ function unwedge(b: Battle, u: Unit) {
   u.x = q.x; u.z = q.z;
 }
 
+/** 공성's scaling ladders take one man at a time on their rungs: a climber is held to the ladder's line (eased onto it in
+ *  its first steps from the foot, so nobody jumps), and does not climb into the man above him. Off the line a crowd went up
+ *  side by side, through one another, and came out at the top among the merlons beside the ladder. */
+const LADDER_GAP = 0.75;
+function onLadder(b: Battle, u: Unit, t: Tile, px: number, pz: number): [number, number] {
+  const l = siegeLadder(b.island, t, true); if (!l) return [px, pz];
+  const dx = l.head.x - l.foot.x, dz = l.head.z - l.foot.z, rr = l.run * l.run;
+  const along = (x: number, z: number) => ((x - l.foot.x) * dx + (z - l.foot.z) * dz) / rr;
+  const was = along(u.x, u.z), want = along(px, pz);
+  let k = want;
+  if (k > was) for (const o of b.units) {
+    if (o === u || o.fallen || (o.scaling !== t && !(t.stair && o.tile === t))) continue;
+    const ko = along(o.x, o.z);
+    if (ko > was && (ko - k) * l.len < LADDER_GAP) k = Math.max(was, Math.min(k, ko - LADDER_GAP / l.len));
+  }
+  const ease = Math.min(1, Math.max(0, k / 0.2)); // how far onto the line: none at the foot, all of it a fifth of the way up
+  const ox = px - (l.foot.x + dx * want), oz = pz - (l.foot.z + dz * want);
+  return [l.foot.x + dx * k + ox * (1 - ease), l.foot.z + dz * k + oz * (1 - ease)];
+}
 /** Move a unit to a point if it may stand there (on the island, not across a cliff); otherwise slide along the edge. */
 export function place(b: Battle, u: Unit, x: number, z: number) {
   const ok = (px: number, pz: number) => {
@@ -3950,7 +3970,8 @@ export function place(b: Battle, u: Unit, x: number, z: number) {
     if (t) {
       if (t !== u.tile && (u.scaling || t.ladder))
         u.scaling = t.ladder && !t.stair && u.tile.rampart ? t : undefined;
-      u.x = px; u.z = pz; u.tile = t; return;
+      const [lx, lz] = t === u.tile && (u.scaling === t || t.stair) ? onLadder(b, u, t, px, pz) : [px, pz];
+      u.x = lx; u.z = lz; u.tile = t; return;
     }
   }
 }

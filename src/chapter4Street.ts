@@ -293,6 +293,7 @@ function counterSpot(c: StreetBattle, i: number): P | null {
   return null;
 }
 
+const barSwing = new WeakMap<Unit, number>(); // when each soldier at a barricade next swings at it (for the drawing)
 /** A barricade gives way: its spots open, every walker plans again, its men come out. */
 function breakBar(c: StreetBattle, i: number) {
   const b = c.battle, bar = b.street!.bars[i];
@@ -351,7 +352,16 @@ export function stepStreetBattle(c: StreetBattle, dt: number) {
     for (const u of b.units) {
       if (!(own(u) || (u.prisoner && living(u))) || u.rising > 0) continue;
       if (dist(u, bar) > 8) continue;
-      if (tiles.some((p) => dist(p, u) <= STREET.hackReach) || c.front[i].includes(u.tile)) blows += UNITS[u.kind].ranged ? STREET.hackRanged : STREET.hack;
+      if (!(tiles.some((p) => dist(p, u) <= STREET.hackReach) || c.front[i].includes(u.tile))) continue;
+      const ranged = !!UNITS[u.kind].ranged;
+      blows += ranged ? STREET.hackRanged : STREET.hack;
+      // and seen at it: turned to the nearest of its spots, a swing (or a shot) every so often, unless busy with a foe
+      if (u.target && living(u.target)) continue;
+      const p = tiles.reduce((m, q) => (dist(q, u) < dist(m, u) ? q : m));
+      u.facing = Math.atan2(p.x - u.x, p.z - u.z);
+      const next = barSwing.get(u) ?? b.t + Math.random() * 0.8;
+      if (b.t >= next) { barSwing.set(u, b.t + (ranged ? 1.8 : 1.1) + Math.random() * 0.3); b.events.push({ type: 'bar', by: u.id, x: p.x, z: p.z, ...(ranged ? { ranged } : {}) }); }
+      else if (!barSwing.has(u)) barSwing.set(u, next);
     }
     if (blows > 0) {
       const before = bar.hp;

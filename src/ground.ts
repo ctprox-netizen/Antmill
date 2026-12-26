@@ -105,8 +105,9 @@ function findShipSpot(island: Island, t: Tile): ShipSpot {
 }
 
 /** Siege ladder in world space. The last rung meets the edge of the wall tile. */
-export function siegeLadder(island: Island, tile: Tile) {
-  if (!tile.ladder || tile.stair || tile.ramp < 0) return null;
+/** `stairs`: the Crown's way up the wall's back from the yard, a ladder too (0.230.3; it was stone steps). */
+export function siegeLadder(island: Island, tile: Tile, stairs = false) {
+  if (!tile.ladder || (tile.stair && !stairs) || tile.ramp < 0) return null;
   const dir = DIRS[tile.ramp], top = island.tiles.get(key({ q:tile.q+dir.q, r:tile.r+dir.r }));
   if (!top) return null;
   const c=toWorld(tile), d=toWorld(dir), t=toWorld(top);
