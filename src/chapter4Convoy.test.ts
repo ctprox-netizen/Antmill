@@ -40,3 +40,30 @@ test('carts brought through make the siege\'s rams sooner and better manned; the
   assert.equal(none.ramEvery,CLASH.ramEvery); assert.equal(three.ramEvery,CLASH.ramEvery-3*CLASH.cartRamSooner); assert.equal(three.strongRams,3);
   assert.equal(ram.extraCrew,1); assert.equal(ram.mend,0.5); assert.equal(scout.boltEvery,1.6); assert.equal(scout.strongRams,1);
 });
+
+test('warnings match cart travel and all foot and mounted attacks walk in from beyond the forest',()=>{
+ for(const seed of [211,212,777]){
+  const c=startConvoyBattle(army(),seed), b=c.battle;
+  const events=[...c.map.ambushPoints.map((p,i)=>({p,f:CONVOY.ambushAt[i]})),
+    ...c.map.raidPoints.map((p,i)=>({p,f:CONVOY.raidAt[i]}))].sort((a,b)=>a.f-b.f);
+  for(const {p,f} of events){
+   b.cart!.i=c.map.path.findIndex(w=>w.x>=p.x);
+   Object.assign(b.shrine!,p);
+   assert.ok(Math.abs(convoyProgress(b)-f)<1e-6);
+   const next=c.map.path[b.cart!.i];
+   b.shrine!.x+=.001*(next.x-p.x); b.shrine!.z+=.001*(next.z-p.z);
+   const before=b.units.length;
+   stepConvoyBattle(c,.01);
+   const arrivals=b.units.slice(before);
+   assert.ok(arrivals.length>0);
+   for(const u of arrivals){
+    const w=u.walkIn!;
+    assert.ok(w && u.rising>0);
+    assert.ok(!tileAt(b,w.x,w.z), 'start outside the playable tiles');
+    assert.ok((p.x-u.x)*Math.sin(u.facing)+(p.z-u.z)*Math.cos(u.facing)>0);
+    assert.ok(Math.hypot(w.x-p.x,w.z-p.z)>Math.hypot(u.x-p.x,u.z-p.z));
+   }
+  }
+  assert.equal(c.ambush,5); assert.equal(c.raid,2);
+ }
+});

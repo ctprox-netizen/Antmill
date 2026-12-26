@@ -93,6 +93,7 @@ export interface Unit {
   braced?: boolean; // stops a charge as a spear does, whatever it carries (a hunted shaman's guard)
   roam?: { x: number; z: number; sight: number };
   crew?: number; crewSlot?: number; cover?: boolean; // 4장 공성: one of a ram's crew (the ram's id); under the army's shields (arrows do less) // 4장 대회전: a fighter of the Crown's host heads here, and only turns on a foe within sight
+  scaling?: Tile; // the exterior ladder this unit is climbing, not a walk past its foot
   walkIn?: { x: number; z: number; t: number }; // 4장 대회전: coming in out of the mist from here, over t seconds (while rising): drawn walking, out of the fight
   outpost?: boolean; // 4장 대회전: one of a small camp's garrison: goes for whoever comes close, unlike the gate's ranks
   legion?: boolean; // 4장 대회전: one of the coalition's, steered by the field, not the player
@@ -3848,7 +3849,13 @@ function moveTo(b: Battle, u: Unit, to: { x: number; z: number }, dt: number) {
     * (nearTree(b, u.x, u.z) ? (st.mounted ? 0.78 : 0.92) : 1)
     * (u.tile.rock ? (st.mounted ? 0.84 : 0.93) : 1);
   const own = walkSpeed(u), stride = u.pace && (u.march || u.band !== undefined) ? Math.min(own, u.pace) : own; // 발걸음 맞춤: a march goes at the group's slowest
-  const v = (u.rootUntil ?? 0) > b.t ? 0 : Math.min(d, (has(u, 'block') ? 0.8 : 1) * (u.hMove ?? 1) * ((u.slowUntil ?? 0) > b.t ? HF.kasim.slow : 1) * relicPace(b, u) * stride * groundPace * (st.mounted && u.tile.ramp >= 0 && !(u.side === 'ally' && rel(b, 'rope')) ? BATTLE.slopeSlow : 1) * dt);
+  let ladderPace = 1;
+  if (u.tile.ladder && !u.tile.stair && u.tile.ramp >= 0) {
+    const dir = DIRS[u.tile.ramp], d = toWorld(dir);
+    if (goal?.rampart || u.route?.path[0]?.rampart) u.scaling = u.tile;
+    if (u.scaling === u.tile && dx*d.x+dz*d.z > 0) ladderPace = CLASH.ladderPace;
+  }
+  const v = (u.rootUntil ?? 0) > b.t ? 0 : Math.min(d, (has(u, 'block') ? 0.8 : 1) * (u.hMove ?? 1) * ((u.slowUntil ?? 0) > b.t ? HF.kasim.slow : 1) * relicPace(b, u) * stride * groundPace * ladderPace * (st.mounted && u.tile.ramp >= 0 && !(u.side === 'ally' && rel(b, 'rope')) ? BATTLE.slopeSlow : 1) * dt);
   // a tree in the way: walk around it instead of into it
   for (const o of ghost ? [] : [...solidsNear(b, u.x, u.z), ...solidsNear(b, u.x + (dx / d) * 0.6, u.z + (dz / d) * 0.6)]) {
     const ox = o.x - u.x, oz = o.z - u.z, od = Math.hypot(ox, oz);
@@ -3940,7 +3947,11 @@ export function place(b: Battle, u: Unit, x: number, z: number) {
   };
   for (const [px, pz] of [[x, z], [x, u.z], [u.x, z]]) {
     const t = ok(px, pz);
-    if (t) { u.x = px; u.z = pz; u.tile = t; return; }
+    if (t) {
+      if (t !== u.tile && (u.scaling || t.ladder))
+        u.scaling = t.ladder && !t.stair && u.tile.rampart ? t : undefined;
+      u.x = px; u.z = pz; u.tile = t; return;
+    }
   }
 }
 

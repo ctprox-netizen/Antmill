@@ -20,6 +20,7 @@ export interface Chapter4Convoy {
   island: Island; camp: Tile;
   road: (s: number) => number; // the road's line: how far across from the field's line, this far along
   at: (s: number, d?: number) => P; // the spot this far along the valley and this far across from the road (either side)
+  ambushPoints: P[]; raidPoints: P[];
   path: P[]; // the train's way, start to end
   creek: { p: P; w: number }[]; // a stream down out of the woods on one side, across the valley floor under the road's bridge and away into the woods on the other: its line and width
   edges: [Tile[], Tile[]]; // the woods' outer edge on either side (-1, +1): where ambushers come out of the forest
@@ -65,8 +66,27 @@ export function makeChapter4Convoy(seed = 211): Chapter4Convoy {
   }
   const edges: [Tile[], Tile[]] = [-1, 1].map((k) => all.filter((t) => t.coast && Math.sign(across(toWorld(t)) - road(along(toWorld(t)))) === k && along(toWorld(t)) > 8 && along(toWorld(t)) < LEN - 4)) as [Tile[], Tile[]];
   for (const e of edges) for (const t of e) { t.tree = false; delete t.rock; }
-  const island: Island = { seed, convoy: true, continental: true, relief: 1.2, field: 'forest', tiles, camp, graves: [nearest(at(LEN - 5))], axis: U }; // graves: the valley's far end, where the army faces
-  return { island, camp, road, at, path, creek, edges, length: LEN };
+  // Carry the wooded slope out under the mist so entrants don't climb a cliff at the map edge.
+  const seabed = new Map<string,number>();
+  for (const edge of edges) for (const t of edge) {
+    for (let q=-4;q<=4;q++) for(let r=-4;r<=4;r++) {
+      const k=key({q:t.q+q,r:t.r+r});
+      if(!tiles.has(k)) seabed.set(k,t.h);
+    }
+  }
+  const island: Island = { seed, seabed, convoy: true, continental: true, relief: 1.2, field: 'forest', tiles, camp, graves: [nearest(at(LEN - 5))], axis: U }; // graves: the valley's far end, where the army faces
+  // Progress is measured along the bends, not by the index of a road sample.
+  const distances = [0];
+  for (let i=1;i<path.length;i++)
+    distances.push(distances[i-1]+Math.hypot(path[i].x-path[i-1].x,path[i].z-path[i-1].z));
+  const pointAt = (fraction:number) => {
+    const d = fraction * distances[distances.length-1];
+    const i = Math.max(1,distances.findIndex(v=>v>=d));
+    const a=path[i-1], b=path[i], k=(d-distances[i-1])/(distances[i]-distances[i-1]);
+    return {x:a.x+(b.x-a.x)*k,z:a.z+(b.z-a.z)*k};
+  };
+  return { island, camp, road, at, path, creek, edges, length: LEN,
+    ambushPoints: CONVOY.ambushAt.map(pointAt), raidPoints: CONVOY.raidAt.map(pointAt) };
 }
 
 export interface ConvoyBattle {
@@ -120,13 +140,14 @@ export function startConvoyBattle(army: Army, seed = 211): ConvoyBattle {
 }
 
 /** One of the Crown out of the woods at an edge spot, walking in from deeper in the forest. */
-function comeOut(c: ConvoyBattle, at: Tile, kind: UnitKind, from: P) {
+function comeOut(c: ConvoyBattle, at: Tile, kind: UnitKind) {
   const b = c.battle, s = toWorld(at), a = b.rand() * Math.PI * 2, r = b.rand() * 0.7;
   const x = s.x + Math.cos(a) * r, z = s.z + Math.sin(a) * r, t = tileAt(b, x, z);
   if (!t || t.wall) return null;
   const u = addUnitAt(b, 'enemy', kind, x, z, CONVOY.foePower);
   u.tier = UNITS[kind].tier ?? 1;
-  const dx = x - from.x, dz = z - from.z, l = Math.hypot(dx, dz) || 1, d = CONVOY.mistWalk;
+  // Start beyond the edge on the ray from the cart, then walk toward it.
+  const dx = b.shrine!.x - x, dz = b.shrine!.z - z, l = Math.hypot(dx, dz) || 1, d = CONVOY.mistWalk;
   u.walkIn = { x: x - (dx / l) * d, z: z - (dz / l) * d, t: d / 2.3 };
   u.rising = u.walkIn.t;
   u.facing = Math.atan2(dx, dz);
@@ -151,20 +172,20 @@ export function stepConvoyBattle(c: ConvoyBattle, dt: number) {
   while (c.ambush < CONVOY.ambushAt.length && prog >= CONVOY.ambushAt[c.ambush]) {
     const n = CONVOY.ambushBand[c.ambush], sides: (0 | 1)[] = c.ambush === 0 ? [b.rand() < 0.5 ? 0 : 1] : [0, 1];
     for (const side of sides) {
-      const spots = edgeNear(c, side, s + 10, 4), k = side ? 1 : -1;
+      const spots = edgeNear(c, side, s + 10, 4);
       for (let j = 0; j < n; j++) {
-        const spot = spots[j % spots.length], w = toWorld(spot);
-        comeOut(c, spot, CONVOY.footKinds[(j + c.ambush) % CONVOY.footKinds.length], { x: w.x - N.x * k * 3, z: w.z - N.z * k * 3 });
+        const spot = spots[j % spots.length];
+        comeOut(c, spot, CONVOY.footKinds[(j + c.ambush) % CONVOY.footKinds.length]);
       }
     }
     c.ambush++;
   }
   // riders down the road behind the train, for the carts
   while (c.raid < CONVOY.raidAt.length && prog >= CONVOY.raidAt[c.raid]) {
-    const side = (b.rand() < 0.5 ? 0 : 1) as 0 | 1, spots = edgeNear(c, side, Math.max(9, s - 12), 2), k = side ? 1 : -1;
+    const side = (b.rand() < 0.5 ? 0 : 1) as 0 | 1, spots = edgeNear(c, side, Math.max(9, s - 12), 2);
     for (let j = 0; j < CONVOY.raidBand; j++) {
-      const spot = spots[j % spots.length], w = toWorld(spot);
-      comeOut(c, spot, CONVOY.raidKind, { x: w.x - N.x * k * 3, z: w.z - N.z * k * 3 });
+      const spot = spots[j % spots.length];
+      comeOut(c, spot, CONVOY.raidKind);
     }
     c.raid++;
   }

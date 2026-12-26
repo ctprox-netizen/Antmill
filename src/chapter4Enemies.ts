@@ -19,7 +19,7 @@ export const COAST_ENEMY_TYPES = {
 } as const satisfies Record<string,{name:string;kind:UnitKind;power:number;role:NonNullable<Unit['guardRole']>}>;
 export type CoastEnemyType = keyof typeof COAST_ENEMY_TYPES;
 export type CoastEnemyGroup = 'front'|'reserve'|'objective';
-export interface CoastEnemy { unit:Unit; type:CoastEnemyType; group:CoastEnemyGroup }
+export interface CoastEnemy { unit:Unit; type:CoastEnemyType; group:CoastEnemyGroup; ridge:boolean }
 export interface CoastBattle {
   battle:Battle; map:Chapter4Coast; enemies:CoastEnemy[];
   policy:CoastAssaultState; counterattack:boolean;
@@ -68,14 +68,14 @@ export function startCoastBattle(army:Army,seed=401):CoastBattle {
       u.tier=UNITS[def.kind].tier??1;
       u.home={x:u.x,z:u.z}; u.guard=true; u.guardRole=def.role;
       u.facing=0; // face the beach; engine updates on acquisition
-      enemies.push({unit:u,type,group});
+      enemies.push({unit:u,type,group,ridge:map.flankPosts.includes(t) || map.firingLedge.includes(t)});
     }
   }
   const first=toWorld(map.firstGate).z, rear=toWorld(map.reservePoint).z, final=toWorld(map.finalGate).z;
   const flanked=map.flankPosts.length===2;
   line('front','shield',1,first+.7,[-3,-1.8,-.6,.6,1.8,3]);
   line('front','pike',1,first-.25,[-2.4,-.8,.8,2.4]);
-  line('front','crossbow',1,first-2.2,flanked?[-1.4,1.4]:[-4.2,-1.4,1.4,4.2]);
+  line('front','crossbow',1,first-2.2,flanked?[0]:[-4.2,-1.4,1.4,4.2]);
   line('front','assault',1,first+2,[-4.3,4.3]);
   line('reserve','heavy',1,rear,flanked?[-1.5,1.5]:[-4.5,-1.5,1.5,4.5]);
   line('reserve','shield',2,final+.7,[-1.1,1.1]);
@@ -83,9 +83,12 @@ export function startCoastBattle(army:Army,seed=401):CoastBattle {
   line('reserve','crossbow',2,final-2.598,[-3,3]);
   line('reserve','knight',1,rear-5.196,[-5,-1.7,1.7,5]);
   line('objective','guard',2,flag.z+.4,[-1.1,1.1]);
-  // the goat paths round the first line watched from the ridge: the front's two outer crossbows up there, and a shield across
-  // each path (two of the heavy reserve's four); with no such path, they stand where they always did
+  // Move one more central shooter to the broad left shelf.
   if(flanked) for(const p of map.flankPosts){ const w=toWorld(p), k=Math.sign(w.x); line('reserve','shield',2,w.z+.45,[w.x]); line('front','crossbow',2,w.z-.5,[w.x+k*.35]); }
+  if(flanked) {
+    const left = toWorld(map.flankPosts[0]);
+    line('front','crossbow',2,left.z-.5,[left.x-1.05]);
+  }
   const encounter={battle:b,map,enemies,policy:initialCoastAssault(),counterattack:false};
   encounters.set(b,encounter);
   return encounter;
@@ -101,7 +104,7 @@ export function stepCoastBattle(coast:CoastBattle,dt:number) {
   const eventStart=b.events.length;
   step(b,dt);
   const frontHits=b.events.slice(eventStart).filter(e=>e.type==='hit'&&
-      coast.enemies.some(m=>m.group==='front'&&m.unit.id===e.id)&&
+      coast.enemies.some(m=>m.group==='front'&&!m.ridge&&m.unit.id===e.id)&&
       b.units.some(u=>u.id===e.by&&u.side==='ally'));
   if(!coast.counterattack && frontHits.some(e=>e.type==='hit'&&e.ranged)){
     coast.counterattack=true;
@@ -110,21 +113,35 @@ export function stepCoastBattle(coast:CoastBattle,dt:number) {
   const allies=b.units.filter(u=>u.side==='ally'&&living(u));
   const frontZ=toWorld(coast.map.firstGate).z;
   const flag=b.flag!;
+  const post=toWorld(coast.map.beacon);
+  const nearBeacon=(u:Unit)=>u.tile.h===2 && distance(u,post)<=CHAPTER4_COAST_RULES.beaconRadius;
   const next=advanceCoastAssault(coast.policy,{
     dt,livingAllies:allies.length,
-    livingFirstLine:coast.enemies.filter(m=>m.group==='front'&&living(m.unit)).length,
+    // A fight on a ridge alone does not alert central reserves.
+    livingFirstLine:coast.enemies.filter(m=>m.group==='front'&&(m.ridge||living(m.unit))).length,
+    beaconClear:allies.some(nearBeacon)&&!coast.enemies.some(m=>living(m.unit)&&nearBeacon(m.unit)),
     frontUnderAttack:frontHits.length>0,
-    allyBeyondFirstLine:allies.some(u=>u.tile.h>=1&&u.z<frontZ-1.5),
+    allyBeyondFirstLine:allies.some(u=>u.tile.h>=1&&Math.abs(u.tile.q+u.tile.r/2)<=5&&!coast.map.firingLedge.includes(u.tile)&&u.z<frontZ-1.5),
     alliesAtObjective:allies.filter(u=>distance(u,flag)<=MODE.flagReach).length,
     enemiesAtObjective:b.units.filter(u=>u.side==='enemy'&&living(u)&&distance(u,flag)<=MODE.flagGuard).length,
   });
-  coast.policy=next.state;
   if(next.releaseSupport)for(const m of coast.enemies)if(m.group==='reserve'&&m.type==='heavy'&&living(m.unit))activate(m.unit);
-  if(next.releaseReserve)for(const m of coast.enemies)
-    if((m.type==='knight'||(m.group==='front'&&m.type!=='crossbow'))&&living(m.unit))activate(m.unit);
+  if(next.state.breached&&!coast.policy.breached)
+    for(const m of coast.enemies)if(m.group==='front'&&m.type!=='crossbow'&&living(m.unit))activate(m.unit);
+  if(next.releaseReserve)
+    for(const m of coast.enemies)if(m.type==='knight'&&living(m.unit))activate(m.unit);
+  coast.policy=next.state;
   flag.held=coast.policy.heldSeconds;
   if(coast.policy.won&&b.phase==='fight'){
     b.phase='over'; b.won=true;
     b.events.push({type:'end',won:true});
   }
+}
+
+export function coastStatus(s:CoastAssaultState) {
+  if(s.reserveReleased) return '창기병 출동';
+  if(s.breached) return `창기병 출동까지 ${Math.ceil(s.delayLeft)}초`;
+  if(s.beaconBroken) return `봉화대 파괴 · 돌파 후 창기병 ${CHAPTER4_COAST_RULES.knightDelay}초 지연`;
+  if(s.beaconHeld>0) return `봉화대 파괴 중 ${s.beaconHeld.toFixed(1)}/${CHAPTER4_COAST_RULES.beaconSeconds}초`;
+  return '좌측 사격 고지 · 우측 봉화대';
 }

@@ -283,7 +283,16 @@ export function hireBoard(army: Army, village: Place): (HireSlot | null)[][] {
   if (guideOpen(army, 'house')) {
     // now and then the retainers in the row are another house of this 장 (외지) instead of the local one: the same count and the same odds of a 3티어
     let house = houseOf(realm);
-    if (army.route.chapter >= 2 && army.rand() < HIRE.foreignNobleChance) {
+    if (army.route.chapter === 4) {
+      // The coalition villages host different houses. A saved empty row still
+      // belongs to its recorded house (the western house for old local rows).
+      const used = new Set(army.route.rows.flat()
+        .filter(p => p !== village && p.type === 'village' && p.slots?.[peoples.length])
+        .map(p => p.foreignHouse ?? houseOf(realm)));
+      const remaining = HOUSES.filter(o => !used.has(o));
+      const pool = remaining.length ? remaining : HOUSES;
+      house = pool[Math.floor(army.rand() * pool.length)];
+    } else if (army.route.chapter >= 2 && army.rand() < HIRE.foreignNobleChance) {
       const foreign = realmsForChapter(army.route.chapter).map(houseOf).filter(o => o !== house);
       if (foreign.length) house = foreign[Math.floor(army.rand() * foreign.length)];
     }

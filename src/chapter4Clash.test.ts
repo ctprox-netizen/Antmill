@@ -137,3 +137,39 @@ test('the commander down, no more come out of the gate (the banner can be held)'
   for(let i=0;i<200&&b.phase==='fight';i++)stepClashBattle(c,.05);
   assert.ok(n()<=before);
 });
+
+test('scaling ladder: offset walkers align with the rungs, stairs keep their own path',async()=>{
+ const {siegeLadder}=await import('./ground.ts');
+ for(const seed of [431,777]){
+  const m=makeChapter4Clash(seed);
+  for(const stair of m.stairs)assert.equal(siegeLadder(m.island,stair),null);
+  for(const tile of m.ladders){
+   const {foot,head,y0,y1,at,yaw,rungs}=siegeLadder(m.island,tile)!;
+   assert.ok(y1>y0);
+   for(let j=0;j<rungs;j++){
+    const k=(j+.5)/rungs,x=foot.x+(head.x-foot.x)*k,z=foot.z+(head.z-foot.z)*k;
+    const p=at(x+.55*Math.cos(yaw),z-.55*Math.sin(yaw));
+    assert.ok(Math.hypot(p.x-x,p.z-z,p.y-(y0+(y1-y0)*k))<1e-6);
+   }
+  }
+ }
+});
+
+test('marching onto the tower uses the slower climbing pace and clears it on arrival',async()=>{
+ const {siegeLadder}=await import('./ground.ts');
+ const {order,step}=await import('./battle.ts');
+ const {DIRS}=await import('./hex.ts');
+ const c=startClashBattle(army()),b=c.battle,t=c.map.ladders[0];
+ const {foot}=siegeLadder(b.island,t)!;
+ const d=DIRS[t.ramp], goal=toWorld({q:t.q+d.q,r:t.r+d.r});
+ const u=b.units.find(o=>o.side==='ally'&&!o.hero&&!o.legion)!;
+ b.units=[u]; Object.assign(u,foot,{tile:t});
+ order(b,[u.id],goal);
+ step(b,.05);
+ assert.equal(u.scaling,t);
+ const pace=Math.hypot(u.x-foot.x,u.z-foot.z)/.05;
+ assert.ok(Math.abs(pace-UNITS[u.kind].speed*.85)<.01,String(pace));
+ for(let i=0;i<100 && u.tile===t;i++)step(b,.05);
+ assert.ok(u.tile.rampart);
+ assert.equal(u.scaling,undefined);
+});

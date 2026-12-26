@@ -1,3 +1,4 @@
+import { BOAT_LEN, DECK_PACE, landingDeck, deckPath } from './landingDeck.ts';
 // Draws a battle with Three.js: island ground, units, grave mist. Reads the simulation, never changes it.
 import * as THREE from 'three';
 import { GLTFLoader, type GLTF } from 'three/addons/loaders/GLTFLoader.js';
@@ -9,7 +10,7 @@ import { convoyFor, type Chapter4Convoy } from './chapter4Convoy.ts';
 import { streetFor, type Chapter4Street } from './chapter4Street.ts';
 import { throneFor } from './chapter4Throne.ts';
 import { throneWorks, crownMesh, throneMist, type ThroneWorks } from './throneView.ts';
-import { type Chapter4Coast } from './chapter4Coast.ts';
+import { CHAPTER4_COAST_RULES, type Chapter4Coast } from './chapter4Coast.ts';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { Flora, swaying } from './flora.ts';
 import { buildDecor, piece } from './decor.ts';
@@ -19,7 +20,7 @@ import { tileAt, plannedWay, wavePoints, silentWave, type General, CITADEL_SWAP,
 import { EQUIPMENT } from './equipment.ts';
 /** 설정: 전투 중 머리 위 장비 표시 (on unless turned off). */
 export const GEAR_TAG = { on: (() => { try { return localStorage.getItem('isles-gear-tag') !== '0'; } catch { return true; } })() };
-import { BLUR, INLAND_LEVEL, LEVEL, SEA_Y, SHORE, groundAt, levelAt, shipSpot, wobble } from './ground.ts';
+import { siegeLadder, BLUR, INLAND_LEVEL, LEVEL, SEA_Y, SHORE, groundAt, levelAt, shipSpot, wobble } from './ground.ts';
 export { LEVEL, groundAt, shipSpot };
 
 const MODELS = ['nature', 'flora', 'decor', 'build'] as const;
@@ -56,6 +57,7 @@ export async function loadAssets(onProgress: (done: number, total: number) => vo
 
 interface UnitView {
   unit: Unit;
+  emerging?: boolean;
   dashing?: boolean; // 순간 이동 (작살에 끌려옴, 장수의 돌진): drawn rushing across instead of popping up there
   wallAt?: number; // 거목 방벽: when the shield went down (the earth flies as it lands)
   leapAt?: number; leapLanding?: boolean; // 피의 도약: the leap whose chop has been played, and whether it was in the air last frame
@@ -107,6 +109,7 @@ export class View {
   /** 북방: each landing's longship, out of sight until its first band sails in (t: seconds into sailing in, or -1). */
   /** 4장 상륙: one boat per 부대, beached below the landing; playLanding() sails them in from the open sea first. */
   private fleet: { g: THREE.Group; crew: number[]; x: number; z: number; bow: number; from: number; sail: number; leave: number; oars?: Oar[]; seats?: THREE.Vector3[]; exit?: { mid: THREE.Vector3; inside: THREE.Vector3; out: THREE.Vector3; rail: number } }[] = [];
+  private coastSignal?: { model: THREE.Object3D; ring: THREE.Mesh<THREE.RingGeometry, THREE.MeshBasicMaterial> };
   private wake: Wake | null = null; // 4장 상륙: the foam the boats cut and leave behind them
   private fleetT = -1; private fleetSail = 7; // seconds since the landing began (-1: not sailing); how long a boat takes in
   private waterTex: THREE.CanvasTexture | null = null; // 4장: the sea's ripples, drifting
@@ -418,7 +421,7 @@ export class View {
     if (this.intro) { const done = this.intro.done; this.intro = null; done(); } // a new field: the old landing is over
     if (this.march) { const done = this.march.done; this.march = null; done(); }
     if (this.tour) { const done = this.tour.done; this.tour = null; done(); }
-    this.fleet = []; this.wake = null; this.fleetT = -1; this.waterTex = this.glintTex = this.creekTex = null; this.dist = this.distTarget = 40;
+    this.fleet = []; this.coastSignal = undefined; this.wake = null; this.fleetT = -1; this.waterTex = this.glintTex = this.creekTex = null; this.dist = this.distTarget = 40;
     const haze=b.realm==='south'?DESERT_HAZE:HAZE;
     this.scene.background=haze;
     if(this.scene.fog instanceof THREE.Fog)this.scene.fog.color.copy(haze);
@@ -936,6 +939,19 @@ export class View {
       });
       this.wake = makeWake(); this.world.add(this.wake.mesh);
       const coast = coastFor(b);
+      if (coast) {
+        const post = coast.map.beacon, w = toWorld(post), y = groundAt(b.island,w.x,w.z,post);
+        const r = CHAPTER4_COAST_RULES.beaconRadius;
+        const ring = new THREE.Mesh(new THREE.RingGeometry(r-.12,r,48),
+          new THREE.MeshBasicMaterial({color:0xffb747, side:THREE.DoubleSide}));
+        ring.rotation.x = -Math.PI/2;
+        ring.position.set(w.x,y+.06,w.z);
+        const model = lateModels.ch4 ? piece(lateModels.ch4,'beacon',{h:2}) :
+          new THREE.Mesh(new THREE.CylinderGeometry(.48,.25,1.8,6),new THREE.MeshStandardMaterial({color:0xb55b22}));
+        model.position.set(w.x+1,y+(lateModels.ch4 ? 0 : .9),w.z-.5);
+        this.world.add(model,ring);
+        this.coastSignal = {model,ring};
+      }
       if (lateModels.ch4 && coast) { // the men's ways up the sand from where they climb down, kept clear
         const lanes = this.fleet.flatMap((f) => f.crew.flatMap((id) => { const u = b.units.find((w) => w.id === id); if (!u) return [];
           const out = f.exit?.out ?? new THREE.Vector3(0, 0, -BOAT_LEN * 0.5); return [-1, 1].map((s) => ({ ax: f.x + s * out.x, az: f.z + out.z, bx: u.x, bz: u.z })); }));
@@ -1232,11 +1248,12 @@ diffuseColor *= texture2D(map, wuv);
     const home = own.length ? { x: own.reduce((a, u) => a + u.x, 0) / own.length, z: own.reduce((a, u) => a + u.z, 0) / own.length } : toWorld(b.island.camp);
     const z0 = this.camera.zoom;
     let way: { x: number; z: number }[] = [];
-    if (b.cart) { const p = b.cart.path, at = (k: number) => p[Math.min(p.length - 1, Math.round(k * (p.length - 1)))]; way = [at(1), at(0.72), at(0.42), at(0.15)]; }
+    const convoy = convoyFor(b);
+    if (convoy && b.cart) way = [b.cart.path.at(-1)!, ...[...convoy.map.ambushPoints].reverse()];
     else if (b.street) way = [...b.street.districts].reverse();
     if (!way.length) return Promise.resolve();
     const stops = [{ ...aim(way[0].x, way[0].z), zoom: z0 * 1.35, at: 0 }, { ...aim(way[0].x, way[0].z), zoom: z0 * 1.35, at: 1.4 }];
-    way.slice(1).forEach((w, i) => stops.push({ ...aim(w.x, w.z), zoom: z0 * (1.2 - 0.06 * i), at: 1.4 + 2.1 * (i + 1) }));
+    way.slice(1).forEach((w, i) => stops.push({ ...aim(w.x, w.z), zoom: z0 * (1.2 - 0.06 * i), at: 1.4 + (convoy ? 1.3 : 2.1) * (i + 1) }));
     stops.push({ ...aim(home.x, home.z), zoom: z0, at: stops[stops.length - 1].at + 1.8 });
     return new Promise((done) => { this.tour = { t: 0, end: stops[stops.length - 1].at, stops, zoom: z0, said: true, done }; });
   }
@@ -1375,7 +1392,7 @@ diffuseColor *= texture2D(map, wuv);
       const done = it.done; this.intro = null; done();
     }
   }
-  /** One man in the landing: aboard (unseen), down off the prow and up the beach at a walk, then standing in his place. */
+  /** One man in the landing: aboard, down off the prow and up the beach at a walk, then standing in his place. */
   private landingUnit(v: UnitView, real: number) {
     const it = this.intro!, u = v.unit, plan = it.units.get(u.id), b = this.b!;
     if (!plan) return false;
@@ -1430,6 +1447,12 @@ diffuseColor *= texture2D(map, wuv);
       if (boss && v && boss.rising <= 0 && v.root.visible) this.startShow(boss);
     }
     if (this.entry) this.showFrame(real);
+    if (this.coastSignal) {
+      const s = coastFor(b)!.policy;
+      this.coastSignal.model.visible = !s.beaconBroken;
+      this.coastSignal.ring.visible = !s.beaconBroken && !s.breached;
+      this.coastSignal.ring.material.color.setHex(s.beaconHeld>0 ? 0x69dcff : 0xffb747);
+    }
     if (this.fleetT >= 0) this.fleetFrame(real);
     if (this.intro) this.landingFrame(real);
     if (this.march) this.marchFrame(real);
@@ -1531,6 +1554,9 @@ diffuseColor *= texture2D(map, wuv);
     for (const u of b.units) {
       let v = this.units.get(u.id);
       if (!v) { v = this.makeUnit(u); this.units.set(u.id, v); }
+      if (v.emerging && (u.rising <= 0 || !u.walkIn)) {
+        v.fig.fadeOut(0,true); v.emerging=false;
+      }
       if (this.intro && this.landingUnit(v, real)) continue;
       if (this.march && this.marchUnit(v, real)) continue;
       if (u.fallen) {
@@ -1555,12 +1581,16 @@ diffuseColor *= texture2D(map, wuv);
         if (lying > BODY.goneAt || v.root.position.y < -3) { this.scene.remove(v.root); v.root.visible = false; }
         continue;
       }
+      const ladder = u.scaling === u.tile && u.scaling ? siegeLadder(b.island,u.tile) : null;
+      const climb = ladder?.at(u.x,u.z);
       const cached = v.groundSample;
       const target = cached && cached.x === u.x && cached.z === u.z && cached.tile === u.tile
         ? cached.height : (u.tile ? standAt(b.island, u.x, u.z, u.tile) : groundAt(b.island, u.x, u.z));
       if (!cached || cached.x !== u.x || cached.z !== u.z || cached.tile !== u.tile)
         v.groundSample = { x: u.x, z: u.z, tile: u.tile, height: target };
-      if (target < v.y - 0.3 || (v.fallV ?? 0) > 0) { // a drop (off a cliff): it falls, it doesn't glide
+      if (climb && climb.k > 0) {
+        v.y = climb.y; v.fallV = 0;
+      } else if (target < v.y - 0.3 || (v.fallV ?? 0) > 0) { // a drop (off a cliff): it falls, it doesn't glide
         v.fallV = (v.fallV ?? 0) + BODY.g * dt;
         v.y = Math.max(target, v.y - v.fallV * dt);
         if (v.y <= target) v.fallV = 0;
@@ -1682,6 +1712,11 @@ diffuseColor *= texture2D(map, wuv);
         const w = u.walkIn, k = 1 - u.rising / w.t, x = w.x + (u.x - w.x) * k, z = w.z + (u.z - w.z) * k;
         v.sx = x; v.sz = z; v.last.set(x, 0, z); v.y = groundAt(b.island, x, z); v.root.position.set(x, v.y, z);
         v.root.rotation.y = Math.atan2(u.x - w.x, u.z - w.z); v.root.visible = true;
+        if (b.island.convoy) {
+          const haze = 1-THREE.MathUtils.smoothstep(k,0,0.8);
+          if(haze>0 || v.emerging) v.fig.fadeOut(haze,true);
+          v.emerging = haze>0;
+        }
         landing = true;
       }
 
@@ -1695,6 +1730,14 @@ diffuseColor *= texture2D(map, wuv);
       else v.fig.prepare(u.cd, anticipation);
       v.fig.update(sh ? real : dt, (v.running && u.rising <= 0) || landing, fighting && !sh, charging);
 
+      if (ladder && climb && climb.k>0 && !v.drop && !u.leap) {
+        // Follow the rails even when crowd separation offsets the simulation sideways.
+        v.sx=climb.x; v.sz=climb.z;
+        v.root.position.set(climb.x,climb.y,climb.z);
+        v.root.rotation.set(0,ladder.yaw,0);
+        v.ring.visible=false;
+        if(!fighting) v.fig.onLadder(climb.k*ladder.rungs);
+      } else if(b.clash) v.ring.visible=u.side==='ally'||!!u.marked;
       if (u.side === 'ally') {
         const sel = this.selected.has(u.id);
         // gold: a sellsword, or a soldier in line under the king's banner
@@ -2014,6 +2057,26 @@ diffuseColor *= texture2D(map, wuv);
         this.overlay.append(el); t = { el, fill, text, shown: '' }; this.tags.set(id, t);
       }
       placed.push({ id, t, x: (p.x+1)/2*r.width, y: (1-p.y)/2*r.height, w: 22, h: 22 });
+    }
+    const convoy = convoyFor(b);
+    if (convoy) {
+      const mark = (spot:{x:number;z:number}, i:number, raid:boolean) => {
+        const q = new THREE.Vector3(spot.x,groundAt(b.island,spot.x,spot.z)+.4,spot.z).project(this.camera);
+        if(q.z>1 || Math.abs(q.x)>.96 || Math.abs(q.y)>.96) return;
+        const id = (raid?'raid':'ambush')+i;
+        seen.add(id);
+        let t=this.tags.get(id);
+        if(!t){
+          const el=document.createElement('div'), fill=document.createElement('i'), text=document.createElement('span');
+          el.className='convoy-warning'+(raid?' raid':'');
+          el.textContent=raid?'후방 기습':'매복 지점 '+(i+1);
+          this.overlay.append(el);
+          t={el,fill,text,shown:''}; this.tags.set(id,t);
+        }
+        placed.push({id,t,x:(q.x+1)/2*r.width,y:(1-q.y)/2*r.height-23,w:86,h:28});
+      };
+      convoy.map.ambushPoints.forEach((p,i)=>{if(i>=convoy.ambush) mark(p,i,false);});
+      convoy.map.raidPoints.forEach((p,i)=>{if(i>=convoy.raid) mark(p,i,true);});
     }
     if (b.cart && b.cart.i < b.cart.path.length) {
       const target = b.cart.path.at(-1)!;
@@ -3197,7 +3260,7 @@ const MESH = { half: 17 * TILE, cell: (34 * TILE) / Math.round(170 * TILE) }; //
  * down in jumps as it walks; a grid point across a cliff from the unit's own tile counts at the unit's own height,
  * so at the lip of a drop it neither sinks down the face nor is lifted toward the plateau above. */
 export function standAt(island: Island, x: number, z: number, on: Tile) {
-  if (on.ladder && on.ramp >= 0) { // 공성: up a scaling ladder, from its foot to the top of the wall it leans on
+  if (on.stair && on.ramp >= 0) { // stairs inside the city
     const c = toWorld(on), d = toWorld(DIRS[on.ramp]), top = island.tiles.get(key({ q: on.q + DIRS[on.ramp].q, r: on.r + DIRS[on.ramp].r }));
     const k = Math.min(1, Math.max(0, (((x - c.x) * d.x + (z - c.z) * d.z) / (2 * TILE * TILE) + 0.6) / 1.6)), foot = groundAt(island, x, z, on);
     if (top) { const t = toWorld(top); return foot + (groundAt(island, t.x, t.z, top) - foot) * k * k * (3 - 2 * k); }
@@ -3248,62 +3311,13 @@ function shipYaw(sh: { dx: number; dz: number; hx: number; hz: number }, k: numb
 }
 
 /** 북방: a longship run in at a landing, its striped sail still up, riding clear of the shore. */
-const BOAT_LEN = 6.2, DECK_PACE = 1.7, HOP = 0.55;
+const HOP = 0.55;
 type Oar = { pivot: THREE.Object3D; side: number; phase: number; rower: THREE.Object3D; fig: Figure };
 /** 상륙선 (public/models/ch4.glb's landingBoatBare, the oars it was made with cut off): about the old longship's size, bow
  *  (the banner) toward -z, sitting in the water to its waterline; three oars a side at the rowlocks that row while it is
  *  under way, and a place on its floor for each of its men. */
-/** The hull's own shape, read off the model: along its length (z, in steps of 0.2), how far out its side reaches, how high
- *  its gunwale rail stands, and the level of the floor inside, so the rowlocks sit on the rail and nothing pokes through it. */
-/** A man's way up the deck from where he stands to just inside the bow on his side: down the middle first (past the rowers'
- *  rows) when he starts behind them, then across. `at(k)` gives the point and the way he faces, k from 0 to 1. */
-function deckPath(seat: THREE.Vector3, ex: { mid: THREE.Vector3; inside: THREE.Vector3 }, side: number) {
-  const end = ex.inside.clone().setX(side * ex.inside.x), pts = seat.z > ex.mid.z ? [seat, ex.mid, end] : [seat, end];
-  const legs = pts.slice(1).map((p, i) => p.distanceTo(pts[i])), length = legs.reduce((a, d) => a + d, 0) || 1e-6;
-  return { length, at(k: number) {
-    let d = Math.min(1, Math.max(0, k)) * length;
-    for (let i = 0; i < legs.length; i++) {
-      if (d <= legs[i] || i === legs.length - 1) { const a = pts[i], b = pts[i + 1]; return { p: a.clone().lerp(b, legs[i] ? Math.min(1, d / legs[i]) : 1), yaw: Math.atan2(b.x - a.x, b.z - a.z) }; }
-      d -= legs[i];
-    }
-    return { p: end.clone(), yaw: 0 };
-  } };
-}
-function hullProfile(hull: THREE.Object3D, into: THREE.Object3D) {
-  into.updateMatrixWorld(true);
-  const inv = into.matrixWorld.clone().invert(), v = new THREE.Vector3();
-  const rows = new Map<number, { half: number; rail: number; deck: number; keel: number }>();
-  hull.traverse((m) => {
-    if (!(m instanceof THREE.Mesh)) return;
-    const p = m.geometry.getAttribute('position');
-    for (let i = 0; i < p.count; i++) {
-      v.fromBufferAttribute(p, i).applyMatrix4(m.matrixWorld).applyMatrix4(inv);
-      const k = Math.round(v.z / 0.2), r = rows.get(k) ?? { half: 0, rail: -9, deck: 9, keel: 9 };
-      r.half = Math.max(r.half, Math.abs(v.x));
-      if (Math.abs(v.x) < 0.35) r.keel = Math.min(r.keel, v.y);
-      rows.set(k, r);
-    }
-  });
-  // the rail: the highest point within a hand's breadth of the side (the flagpole in the middle does not count)
-  hull.traverse((m) => {
-    if (!(m instanceof THREE.Mesh)) return;
-    const p = m.geometry.getAttribute('position');
-    for (let i = 0; i < p.count; i++) {
-      v.fromBufferAttribute(p, i).applyMatrix4(m.matrixWorld).applyMatrix4(inv);
-      const r = rows.get(Math.round(v.z / 0.2));
-      if (r && Math.abs(v.x) > r.half - 0.2) r.rail = Math.max(r.rail, v.y);
-      // the floor: the lowest surface down the middle that stands clear above the hull's bottom (the boards, not the keel)
-      if (r && Math.abs(v.x) < 0.35 && v.y > r.keel + 0.15) r.deck = Math.min(r.deck, v.y);
-    }
-  });
-  return (z: number) => rows.get(Math.round(z / 0.2)) ?? { half: 1, rail: 0.8, deck: 0.3, keel: 0 };
-}
 function landingBoat(model: GLTF, crew: number, oarsman: UnitKind) {
-  const g = new THREE.Group(), L = BOAT_LEN;
-  const hull = piece(model, 'landingBoat', { len: L });
-  hull.rotation.y = -Math.PI / 2; hull.position.y = -0.16; // length along z, bow forward; the keel under the water
-  g.add(hull);
-  const at = hullProfile(hull, g);
+  const {g, at, seats, exit} = landingDeck(model, crew), L = BOAT_LEN;
   const wood = new THREE.MeshLambertMaterial({ color: '#6b4a2c' }), blade = new THREE.MeshLambertMaterial({ color: '#7a5634' });
   // the loom runs inboard past the rowlock to a handle in the rower's hands; short enough outboard that no blade reaches
   // over the next boat
@@ -3326,21 +3340,6 @@ function landingBoat(model: GLTF, crew: number, oarsman: UnitKind) {
     const thwart = new THREE.Mesh(THWART, wood); thwart.position.set(side * (hs.half - 0.5), seatY - 0.03, seatZ); thwart.castShadow = true; g.add(thwart);
     g.add(pivot, rower); oars.push({ pivot: arm, side, phase: i * 0.12, rower, fig });
   }
-  // the army stands down the middle in the gaps between the rowers' rows (and before the first and after the last), clear of
-  // them: one to a gap, two abreast in a crowded boat
-  const gaps = [-0.33, -0.1, 0.1, 0.31].map((f) => f * L + 0.15), seats: THREE.Vector3[] = [];
-  const n = Math.max(4, crew), abreast = n > gaps.length ? 2 : 1;
-  for (let j = 0; j < n; j++) {
-    const z = gaps[Math.floor(j / abreast) % gaps.length], x = abreast === 2 ? ((j % 2) - 0.5) * 0.56 : 0;
-    seats.push(new THREE.Vector3(x, at(z).deck, z));
-  }
-  // the way off (for the starboard side; the port side mirrors it): up the deck to just inside the bow, over the side rail
-  // there (clear of the flagpole on the stem) and down beside the bow, a pace out from the hull
-  const inZ = -0.34 * L, outZ = -0.4 * L;
-  // down the middle of the boat until past the foremost rowers, then over to the side
-  const midZ = -0.25 * L;
-  const exit = { mid: new THREE.Vector3(0, at(midZ).deck, midZ), inside: new THREE.Vector3(0.3, at(inZ).deck, inZ), out: new THREE.Vector3(Math.max(at(inZ).half, at(outZ).half) + 0.45, 0, outZ),
-    rail: Math.max(at(inZ).rail, at(outZ).rail) };
   return { g, oars, seats, exit };
 }
 /** The oars' stroke: swept fore and aft, dipped in for the pull and lifted for the return; `amount` 0 ships them: swung
@@ -3803,14 +3802,14 @@ function crownYard(group: THREE.Group, island: Island, U: { x: number; z: number
 }
 /** 4장 상륙지의 꾸밈 (public/models/ch4.glb): what the Crown has put in the way of a landing and what the shore had before.
  *  The sand: rows of stake hedgehogs out on the flanks, a wreck half in the water at one end with oars and rocks washed up
- *  round it, a fishermen's net rack and stores at the other. Each goat path's watch post: a beacon and a breastwork. Behind
+ *  round it, a fishermen's net rack and stores at the other. Each ridge has a breastwork. Behind
  *  the palisade and the stone wall: stores, spear racks, braziers, the Crown's banners by the gate; a watchtower in an upper
  *  corner. Nothing stands on a road, a ramp, a defence, a goat path, a tree or a rock, where a man starts the battle, or where
  *  a boat runs in and its men walk up. */
 function coastDecor(island: Island, map: Chapter4Coast, units: Unit[], boats: { x: number; z: number }[], lanes: { ax: number; az: number; bx: number; bz: number }[], props: GLTF) {
   const group = new THREE.Group(), rand = rng(island.seed * 7 + 41);
   const used: { x: number; z: number; r: number }[] = [];
-  const path = new Set(map.flankPaths.flat().map(key)), starts = units.filter((u) => !u.fallen).map((u) => ({ x: u.x, z: u.z }));
+  const path = new Set([...map.flankPaths.flat(), ...map.firingLedge].map(key)), starts = units.filter((u) => !u.fallen).map((u) => ({ x: u.x, z: u.z }));
   const col = (t: Hex) => t.q + t.r / 2;
   const toLane = (p: { x: number; z: number }, l: { ax: number; az: number; bx: number; bz: number }) => {
     const dx = l.bx - l.ax, dz = l.bz - l.az, k = Math.max(0, Math.min(1, ((p.x - l.ax) * dx + (p.z - l.az) * dz) / (dx * dx + dz * dz || 1)));
@@ -3853,12 +3852,11 @@ function coastDecor(island: Island, map: Chapter4Coast, units: Unit[], boats: { 
   for (const t of sand) if (t.coast && Math.abs(col(t)) >= 3.5 && rand() < 0.4) { const w = toWorld(t); put(rand() < 0.5 ? 'rock' : 'boulder', { h: 0.4 + rand() * 0.4 }, { x: w.x + (rand() - 0.5) * 1.2, z: w.z + 0.6 + rand() * 0.8 }, 0.45, rand() * Math.PI * 2, { sea: true, rocky: true }); }
   const other = sand.filter((t) => Math.sign(col(t)) === -end && Math.abs(col(t)) >= 4 && t.r >= 6).sort((a, b) => a.r - b.r);
   for (const t of other) if (put('netRack', { len: 1.6 }, spot(t), 0.9, toSea + (rand() - 0.5) * 0.5)) { const w = toWorld(t); put('crates', { h: 0.55 }, { x: w.x - end * 1.3, z: w.z + 0.4 }, 0.55, rand() * 3); put('barrels', { h: 0.55 }, { x: w.x - end * 0.4, z: w.z + 1.3 }, 0.5, rand() * 3); break; }
-  // each goat path's watch: a beacon by the post (not on the path) and a breastwork facing down to the beach
+  // each goat path's watch: a breastwork facing down to the beach
   for (const post of map.flankPosts) {
     const w = toWorld(post), side = Math.sign(col(post)) || 1;
-    // the ridge is one spot wide and the path runs all along it: both stand at its outer edge, off the line men walk
+    // Keep the right breastwork clear of the beacon.
     const watch = { rocky: true, near: 0.15, onPath: true, sea: true };
-    for (const [dx, dz] of [[1.05, -0.5], [1.0, 0.4], [0.95, -1.2]]) if (put('beacon', { h: 1.5 }, { x: w.x + side * dx, z: w.z + dz }, 0.35, 0, watch)) break;
     for (const [dx, dz] of [[0.95, 1.1], [1.0, 1.7], [0.9, -1.9]]) if (put('breastwork', { len: 1.5 }, { x: w.x + side * dx, z: w.z + dz }, 0.35, side * Math.PI / 2, watch)) break;
   }
   // behind each line: stores, spear racks, braziers; banners either side of the stone wall's gap
@@ -4093,13 +4091,11 @@ function siegeWorks(island: Island, dir: { x: number; z: number }, town = false)
     }
   }
   for (const t of island.tiles.values()) if (t.ladder && !t.stair && t.ramp >= 0) {
-    const c = toWorld(t), d = nb[t.ramp], foot = { x: c.x - d.x * 0.1, z: c.z - d.z * 0.1 }, head = { x: c.x + d.x * 0.42, z: c.z + d.z * 0.42 };
-    const y0 = groundAt(island, foot.x, foot.z), y1 = groundAt(island, c.x + d.x * 0.62, c.z + d.z * 0.62) + 0.5;
-    const len = Math.hypot(head.x - foot.x, y1 - y0, head.z - foot.z), g = new THREE.Group();
+    const {foot,head,y0,y1,len,yaw,run,rungs}=siegeLadder(island,t)!;
+    const g = new THREE.Group();
     g.position.set((foot.x + head.x) / 2, (y0 + y1) / 2, (foot.z + head.z) / 2);
-    g.rotation.order = 'YXZ'; g.rotation.y = Math.atan2(d.x, d.z); g.rotation.x = -Math.atan2(y1 - y0, Math.hypot(head.x - foot.x, head.z - foot.z)) + Math.PI / 2;
+    g.rotation.order = 'YXZ'; g.rotation.y = yaw; g.rotation.x = Math.atan2(run,y1-y0);
     for (const s of [-0.3, 0.3]) { const r = new THREE.Mesh(new THREE.BoxGeometry(0.08, len, 0.08), wood); r.position.x = s; r.castShadow = true; g.add(r); }
-    const rungs = Math.max(6, Math.round(len / 0.4));
     for (let k = 0; k < rungs; k++) { const r = new THREE.Mesh(new THREE.BoxGeometry(0.6, 0.06, 0.06), wood); r.position.y = -len / 2 + (k + 0.5) * len / rungs; g.add(r); }
     group.add(g);
   }

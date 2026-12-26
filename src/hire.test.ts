@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { heroOffer, canChoose, eventChoiceBlock, armyCap, eventHirePrice, meet, hireBoard, hirePeoples, hireCost, hireSlot, newArmy, slotCost, nextXp } from './army.ts';
 import { CAMPAIGN, HIRE, NOBLE_COMPANY, HOUSES, ORIGINS, houseOf, PEOPLES, UNITS, rewardMul, nobleExtraAt, isHouse } from './data.ts';
-import type { Place } from './route.ts';
+import { makeRoute, type Place } from './route.ts';
 
 const village = (): Place => ({ type: 'village', origin: 'coast', field: null, stock: 4, lane: 0, next: [] });
 
@@ -302,4 +302,31 @@ test('villages in one row of the map offer different men and never the same hero
     assert.equal(new Set(heroes).size, heroes.length, `seed ${seed}: a hero at two inns`);
   }
   assert.ok(cells === 0 || sameTraits / cells < 0.5, `${sameTraits}/${cells} cells alike in all three villages`);
+});
+
+test('4장 귀한 손님: both villages draw from all houses without repeats, even after a save',()=>{
+  const seen=[new Set(),new Set()];
+  let empty=0;
+  for(let seed=1;seed<=150;seed++){
+    const army=newArmy(1,[],seed);
+    army.route=makeRoute(seed,4);
+    const houses=[];
+    for(const [i,row] of [1,3].entries()){
+      const v=army.route.rows[row].find(p=>p.type==='village')!;
+      const board=hireBoard(army,v);
+      const house=v.foreignHouse??houseOf('west');
+      seen[i].add(house);
+      houses.push(house);
+      assert.equal(board.length,4);
+      assert.ok(board[3].every(slot=>!slot||(slot.origin===house&&UNITS[slot.kind].origin===house)));
+      if(!board[3].some(Boolean))empty++;
+      army.route=JSON.parse(JSON.stringify(army.route));
+      const restored=army.route.rows[row].find(p=>p.type==='village')!;
+      assert.equal(restored.foreignHouse??houseOf('west'),house);
+      assert.deepEqual(hireBoard(army,restored),board);
+    }
+    assert.notEqual(houses[0],houses[1]);
+  }
+  for(const pool of seen)assert.deepEqual(pool,new Set(HOUSES));
+  assert.ok(empty>0);
 });

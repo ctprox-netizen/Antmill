@@ -2085,7 +2085,7 @@ export class Figure {
   }
   private fadeMats: THREE.Material[] | null = null;
   /** Gone into the ground: 0 whole, 1 nothing left. Its own copies of the paints, so no living one fades with it. */
-  fadeOut(k: number) {
+  fadeOut(k: number, entering = false) {
     if (!this.fadeMats) {
       const own = new Map<THREE.Material, THREE.Material>();
       const mine = (m: THREE.Material) => { let c = own.get(m); if (!c) { c = m.clone(); own.set(m, c); } return c; };
@@ -2095,8 +2095,8 @@ export class Figure {
       });
       this.fadeMats = [...own.values()];
     }
-    for (const m of this.fadeMats) { m.transparent = true; m.opacity = 1 - k; m.depthWrite = k < 0.02; }
-    if (k > 0.3) this.root.traverse((o) => { o.castShadow = false; });
+    for (const m of this.fadeMats) { m.transparent = k > 0; m.opacity = 1 - k; m.depthWrite = k < 0.02; }
+    if (!entering && k > 0.3) this.root.traverse((o) => { o.castShadow = false; });
   }
   /** 도끼 부대: the shield broken. Where it was and what it was made of, for its pieces; then the arm goes bare and the man reels. */
   breakShield(): { at: THREE.Vector3; face: string; rim: string; boss: string; size: number } | null {
@@ -2166,6 +2166,16 @@ export class Figure {
 
   fall(crumble = false) { this.fell = 0; this.move = null; this.preparing = false; this.contactFrame = false; this.crumble = crumble; this.flash = 1; }
   climb() { this.rise = 0; }
+
+  /** Follow rung progress, so pausing on the ladder also freezes the stride. */
+  onLadder(rung: number) {
+    if (this.horse) return;
+    const reach = Math.sin(Math.PI*rung);
+    this.body.rotation.set(.18,0,.035*reach);
+    this.armR.rotation.set(-1.65-.58*reach,0,.08);
+    this.armL.rotation.set(-1.65+.58*reach,0,-.08);
+    this.legsAt.forEach(({leg},i)=>{ leg.rotation.x=-.41+(i?-1:1)*.4*reach; });
+  }
   /** Done coming in at once: a man marched in (4장 대회전) is not one climbing out of the earth. */
   settle() { if (this.rise >= 0) this.rise = 1.2; }
   /** Come ashore: up out of the shallows, no shaking loose of earth. */
