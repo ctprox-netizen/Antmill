@@ -2166,6 +2166,16 @@ export class Figure {
 
   fall(crumble = false) { this.fell = 0; this.move = null; this.preparing = false; this.contactFrame = false; this.crumble = crumble; this.flash = 1; }
   climb() { this.rise = 0; }
+
+  /** Follow rung progress, so pausing on the ladder also freezes the stride. */
+  onLadder(rung: number) {
+    if (this.horse) return;
+    const reach = Math.sin(Math.PI*rung);
+    this.body.rotation.set(.18,0,.035*reach);
+    this.armR.rotation.set(-1.65-.58*reach,0,.08);
+    this.armL.rotation.set(-1.65+.58*reach,0,-.08);
+    this.legsAt.forEach(({leg},i)=>{ leg.rotation.x=-.41+(i?-1:1)*.4*reach; });
+  }
   /** Done coming in at once: a man marched in (4장 대회전) is not one climbing out of the earth. */
   settle() { if (this.rise >= 0) this.rise = 1.2; }
   /** Come ashore: up out of the shallows, no shaking loose of earth. */

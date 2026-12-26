@@ -20,7 +20,7 @@ import { tileAt, plannedWay, wavePoints, silentWave, type General, CITADEL_SWAP,
 import { EQUIPMENT } from './equipment.ts';
 /** 설정: 전투 중 머리 위 장비 표시 (on unless turned off). */
 export const GEAR_TAG = { on: (() => { try { return localStorage.getItem('isles-gear-tag') !== '0'; } catch { return true; } })() };
-import { BLUR, INLAND_LEVEL, LEVEL, SEA_Y, SHORE, groundAt, levelAt, shipSpot, wobble } from './ground.ts';
+import { siegeLadder, BLUR, INLAND_LEVEL, LEVEL, SEA_Y, SHORE, groundAt, levelAt, shipSpot, wobble } from './ground.ts';
 export { LEVEL, groundAt, shipSpot };
 
 const MODELS = ['nature', 'flora', 'decor', 'build'] as const;
@@ -1581,12 +1581,16 @@ diffuseColor *= texture2D(map, wuv);
         if (lying > BODY.goneAt || v.root.position.y < -3) { this.scene.remove(v.root); v.root.visible = false; }
         continue;
       }
+      const ladder = u.scaling === u.tile && u.scaling ? siegeLadder(b.island,u.tile) : null;
+      const climb = ladder?.at(u.x,u.z);
       const cached = v.groundSample;
       const target = cached && cached.x === u.x && cached.z === u.z && cached.tile === u.tile
         ? cached.height : (u.tile ? standAt(b.island, u.x, u.z, u.tile) : groundAt(b.island, u.x, u.z));
       if (!cached || cached.x !== u.x || cached.z !== u.z || cached.tile !== u.tile)
         v.groundSample = { x: u.x, z: u.z, tile: u.tile, height: target };
-      if (target < v.y - 0.3 || (v.fallV ?? 0) > 0) { // a drop (off a cliff): it falls, it doesn't glide
+      if (climb && climb.k > 0) {
+        v.y = climb.y; v.fallV = 0;
+      } else if (target < v.y - 0.3 || (v.fallV ?? 0) > 0) { // a drop (off a cliff): it falls, it doesn't glide
         v.fallV = (v.fallV ?? 0) + BODY.g * dt;
         v.y = Math.max(target, v.y - v.fallV * dt);
         if (v.y <= target) v.fallV = 0;
@@ -1726,6 +1730,14 @@ diffuseColor *= texture2D(map, wuv);
       else v.fig.prepare(u.cd, anticipation);
       v.fig.update(sh ? real : dt, (v.running && u.rising <= 0) || landing, fighting && !sh, charging);
 
+      if (ladder && climb && climb.k>0 && !v.drop && !u.leap) {
+        // Follow the rails even when crowd separation offsets the simulation sideways.
+        v.sx=climb.x; v.sz=climb.z;
+        v.root.position.set(climb.x,climb.y,climb.z);
+        v.root.rotation.set(0,ladder.yaw,0);
+        v.ring.visible=false;
+        if(!fighting) v.fig.onLadder(climb.k*ladder.rungs);
+      } else if(b.clash) v.ring.visible=u.side==='ally'||!!u.marked;
       if (u.side === 'ally') {
         const sel = this.selected.has(u.id);
         // gold: a sellsword, or a soldier in line under the king's banner
@@ -3248,7 +3260,7 @@ const MESH = { half: 17 * TILE, cell: (34 * TILE) / Math.round(170 * TILE) }; //
  * down in jumps as it walks; a grid point across a cliff from the unit's own tile counts at the unit's own height,
  * so at the lip of a drop it neither sinks down the face nor is lifted toward the plateau above. */
 export function standAt(island: Island, x: number, z: number, on: Tile) {
-  if (on.ladder && on.ramp >= 0) { // 공성: up a scaling ladder, from its foot to the top of the wall it leans on
+  if (on.stair && on.ramp >= 0) { // stairs inside the city
     const c = toWorld(on), d = toWorld(DIRS[on.ramp]), top = island.tiles.get(key({ q: on.q + DIRS[on.ramp].q, r: on.r + DIRS[on.ramp].r }));
     const k = Math.min(1, Math.max(0, (((x - c.x) * d.x + (z - c.z) * d.z) / (2 * TILE * TILE) + 0.6) / 1.6)), foot = groundAt(island, x, z, on);
     if (top) { const t = toWorld(top); return foot + (groundAt(island, t.x, t.z, top) - foot) * k * k * (3 - 2 * k); }
@@ -4079,13 +4091,11 @@ function siegeWorks(island: Island, dir: { x: number; z: number }, town = false)
     }
   }
   for (const t of island.tiles.values()) if (t.ladder && !t.stair && t.ramp >= 0) {
-    const c = toWorld(t), d = nb[t.ramp], foot = { x: c.x - d.x * 0.1, z: c.z - d.z * 0.1 }, head = { x: c.x + d.x * 0.42, z: c.z + d.z * 0.42 };
-    const y0 = groundAt(island, foot.x, foot.z), y1 = groundAt(island, c.x + d.x * 0.62, c.z + d.z * 0.62) + 0.5;
-    const len = Math.hypot(head.x - foot.x, y1 - y0, head.z - foot.z), g = new THREE.Group();
+    const {foot,head,y0,y1,len,yaw,run,rungs}=siegeLadder(island,t)!;
+    const g = new THREE.Group();
     g.position.set((foot.x + head.x) / 2, (y0 + y1) / 2, (foot.z + head.z) / 2);
-    g.rotation.order = 'YXZ'; g.rotation.y = Math.atan2(d.x, d.z); g.rotation.x = -Math.atan2(y1 - y0, Math.hypot(head.x - foot.x, head.z - foot.z)) + Math.PI / 2;
+    g.rotation.order = 'YXZ'; g.rotation.y = yaw; g.rotation.x = Math.atan2(run,y1-y0);
     for (const s of [-0.3, 0.3]) { const r = new THREE.Mesh(new THREE.BoxGeometry(0.08, len, 0.08), wood); r.position.x = s; r.castShadow = true; g.add(r); }
-    const rungs = Math.max(6, Math.round(len / 0.4));
     for (let k = 0; k < rungs; k++) { const r = new THREE.Mesh(new THREE.BoxGeometry(0.6, 0.06, 0.06), wood); r.position.y = -len / 2 + (k + 0.5) * len / rungs; g.add(r); }
     group.add(g);
   }

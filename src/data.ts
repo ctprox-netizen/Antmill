@@ -1891,6 +1891,7 @@ export const CLASH = {
   wallAt: 0.6, // how far up the ridge the wall stands (share of its length)
   towerOff: 7.5, // how far out from the gate each tower stands, across the ridge (world units)
   towerKinds: ['crownHeavy', 'crownShield', 'crownCrossbow', 'crownPike', 'crownCrossbow', 'crownMace', 'crownHeavy', 'crownShield'] as UnitKind[], // each tower's garrison
+  ladderPace: 0.85, // climbing the scaling ladders only
   ladderKinds: ['crownShield', 'crownPike'] as UnitKind[], // at the head of each ladder, on the tower
   towerPower: 1.4, // a tower's own men (its top, its ladders' heads) this much stronger than the rest
   takeReach: 4.5, // a tower is taken with every man of it on the wall this near its middle down

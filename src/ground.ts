@@ -103,3 +103,19 @@ function findShipSpot(island: Island, t: Tile): ShipSpot {
   const x = c.x + ux * (1.5 + HALF_L), z = c.z + uz * (1.5 + HALF_L);
   return { x, z, dx: ux, dz: uz, hx: ux, hz: uz, ...rail(x, z, ux, uz), S, clear: false };
 }
+
+/** Siege ladder in world space. The last rung meets the edge of the wall tile. */
+export function siegeLadder(island: Island, tile: Tile) {
+  if (!tile.ladder || tile.stair || tile.ramp < 0) return null;
+  const dir = DIRS[tile.ramp], top = island.tiles.get(key({ q:tile.q+dir.q, r:tile.r+dir.r }));
+  if (!top) return null;
+  const c=toWorld(tile), d=toWorld(dir), t=toWorld(top);
+  const foot={x:c.x-d.x*.3,z:c.z-d.z*.3}, head={x:c.x+d.x*.5,z:c.z+d.z*.5};
+  const y0=groundAt(island,foot.x,foot.z,tile), y1=groundAt(island,t.x,t.z,top);
+  const dx=head.x-foot.x, dz=head.z-foot.z, run=Math.hypot(dx,dz);
+  const len=Math.hypot(run,y1-y0), rungs=Math.max(6,Math.round(len/.4)), yaw=Math.atan2(dx,dz);
+  return {foot,head,y0,y1,len,rungs,yaw,run,at(x:number,z:number){
+    const k=clamp(((x-foot.x)*dx+(z-foot.z)*dz)/(run*run),0,1);
+    return {k,x:foot.x+dx*k,z:foot.z+dz*k,y:y0+(y1-y0)*k};
+  }};
+}
