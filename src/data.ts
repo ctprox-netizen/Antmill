@@ -1849,7 +1849,8 @@ export const STREET = {
   palaceSecond: 35, // seconds after the army comes into the palace square that its second wave (and the captain) comes on at the latest
   freeTime: 3, // seconds at a prison door, its jailers down, to open it
   prisoners: 4, // who walks out of each: fighters of the coalition's people (they join the 포로 부대 after)
-  foePower: 1.25, mistWalk: 6, prune: 25,
+  foePower: 1.45, // 0.230.3: 1.25 before the town grew half again (its men further apart, met fewer at a time)
+  mistWalk: 6, prune: 25,
 };
 /** 4장 5번 노드 · 왕궁 결전: up the palace stairs and through its great doors, then the king in his throne hall. */
 export const THRONE = {

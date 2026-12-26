@@ -16,6 +16,7 @@ export interface Tile extends Hex {
   wall: boolean; // a building: nobody walks or shoots through it
   beach?: boolean; // 4장 상륙지: sand running down into the water, no shore wall
   house?: number; // 4장 시가전: which big house stands on this spot (a wall)
+  yard?: true; // 4장 시가전: house ground no house stands on, a yard (walled, its clutter drawn)
   barricade?: number; // 4장 시가전: which barricade (0, 1, 2) this spot is part of, while it stands (a wall)
   carpet?: boolean; hall?: boolean; // 왕궁 결전: the red runner, the throne hall's marble
   rampart?: boolean; tower?: boolean; gate?: boolean; ladder?: boolean; stair?: boolean; curtain?: boolean; // curtain: 공성's tall stone wall (its height counts as one level for shots)

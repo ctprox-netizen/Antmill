@@ -10,7 +10,8 @@
 import { addUnitAt, order, PRISON_SQUAD, startBattle, step, tileAt, type Battle, type Unit } from './battle.ts';
 import { type Army, type Soldier } from './army.ts';
 import { CLASH, STREET, UNITS, type UnitKind } from './data.ts';
-import { key, neighbours, rng, toWorld } from './hex.ts';
+import { fromWorld, key, neighbours, rng, toWorld } from './hex.ts';
+const fromWorldP = (p: { x: number; z: number }) => fromWorld(p.x, p.z);
 import { walk, type Island, type Tile } from './island.ts';
 import { LEGION_SQUAD, legionKindsOf, legionPeople } from './chapter4Clash.ts';
 
@@ -21,21 +22,29 @@ type P = { x: number; z: number };
 // palace square (north west). Where a ring street passes from one district into the next, a barricade; between the palace square and
 // the gate's quarter the rings stop short, no way through. At the lanes' dead ends, stores the coalition left there, where whoever of
 // the army finds them is joined by a band of its fighters.
-const R = 40; // the town's radius (its edge ragged)
-const RINGS = [14, 25, 34]; // the ring streets' radii
-const RING_W = 1.9, LANE_W = 1.7; // half widths
+export const STREET_SCALE = 1.5; // 0.230.3: the town half again as big (houses, streets and squares), walked through close up
+const S = STREET_SCALE;
+const R = 40 * S; // the town's radius (its edge ragged)
+const RINGS = [14 * S, 25 * S, 34 * S]; // the ring streets' radii
+const RING_W = 1.9 * S * 1.15, LANE_W = 1.7 * S * 1.1; // half widths (the streets a little broader still)
 const BAND = 1.7; // half a barricade's thickness along its street
-const PLAZA = 5.5; // the open square round each district's banner
+const PLAZA = 5.5 * S; // the open square round each district's banner
 export const LANES = [1, 0, 2]; // each line's ways through, as rings: the middle ring (the broad street), the inner, the outer
 const MID = [Math.PI * 0.75, Math.PI * 0.25, -Math.PI * 0.25, -Math.PI * 0.75]; // each district's middle bearing (atan2(z, x))
 const BORDER = [Math.PI / 2, 0, -Math.PI / 2]; // the district lines in taking order: k between district k and k + 1
 const edgeOf = (a: number) => R * (1 + 0.05 * Math.sin(a * 3 + 1) + 0.035 * Math.sin(a * 7 + 2)); // the view's mist follows the same line
-const ringR = (k: number, a: number) => RINGS[k] + 1.3 * Math.sin(a * 3 + k * 1.7) + 0.8 * Math.sin(a * 7 + k);
+const ringR = (k: number, a: number) => RINGS[k] + (1.3 * Math.sin(a * 3 + k * 1.7) + 0.8 * Math.sin(a * 7 + k)) * S;
 const districtOf = (p: P) => { const a = Math.atan2(p.z, p.x); return a > Math.PI / 2 ? 0 : a > 0 ? 1 : a > -Math.PI / 2 ? 2 : 3; };
 // prisons: district, the ring they stand outside, how far round from the district's middle (radians); stores: district, a lane, its end (0 in, 1 out)
 const PRISONS = [{ i: 1, ring: 1, off: 0.2 }, { i: 2, ring: 1, off: -0.42 }, { i: 2, ring: 2, off: 0.2 }];
 const STORES = [{ i: 0, lane: 1, end: 0 }, { i: 1, lane: 0, end: 1 }, { i: 2, lane: 1, end: 0 }];
 
+/** The town's houses (public/models/city.glb), as they stand: across and deep in world units, and how often each is chosen. */
+export const HOUSE_DIMS: Record<string, { w: number; d: number; often: number }> = {
+  townHouse: { w: 3.5, d: 3.7, often: 1 }, shopHouse: { w: 4.8, d: 3.9, often: 0.8 }, cornerHouse: { w: 4.0, d: 4.2, often: 1 },
+  rowHouse: { w: 6.2, d: 3.6, often: 0.7 }, burntHouse: { w: 3.8, d: 3.7, often: 0.3 }, ruinHouse: { w: 4.5, d: 3.5, often: 0.3 },
+};
+export type StreetHouse = { x: number; z: number; yaw: number; name: string; w: number; d: number };
 export interface Chapter4Street {
   island: Island; camp: Tile; square: Tile; // the army's start, the palace square's banner
   flags: Tile[]; // each district's banner
@@ -45,6 +54,7 @@ export interface Chapter4Street {
   stores: { at: P; district: number }[];
   lots: { x: number; z: number; face: P; along: P; district: number }[]; // the house spots along the streets: their middles, fronts and the street's run
   palace: { x: number; z: number; len: number; yaw: number };
+  houses: StreetHouse[]; // each house where it stands (no two overlap, none over a street): its ground is wall, the rest a garden
   district: (p: P) => number; // which district a point is in
   ringAt: (k: number, a: number) => P; // a ring street's line at a bearing
   laneAt: (i: number, n: number, r: number) => P; // district i's lane n, this far out
@@ -53,23 +63,23 @@ export interface Chapter4Street {
 export function makeChapter4Street(seed = 617): Chapter4Street {
   const random = rng(seed);
   const ringAt = (k: number, a: number) => { const r = ringR(k, a); return { x: Math.cos(a) * r, z: Math.sin(a) * r }; };
-  const laneA = (i: number, n: number, r: number) => MID[i] + (n ? 0.36 : -0.36) + 0.07 * Math.sin(r * 0.21 + i * 2 + n * 3);
+  const laneA = (i: number, n: number, r: number) => MID[i] + (n ? 0.36 : -0.36) + 0.07 * Math.sin(r / S * 0.21 + i * 2 + n * 3);
   const laneAt = (i: number, n: number, r: number) => { const a = laneA(i, n, r); return { x: Math.cos(a) * r, z: Math.sin(a) * r }; };
   // the streets, as lines of points: the rings (stopping short either side of the palace square's line with the gate's quarter), the lanes
   type Line = { pts: P[]; w: number };
   const lines: Line[] = [];
-  RINGS.forEach((_, k) => { const stop = 4.5 / RINGS[k], pts: P[] = []; for (let a = Math.PI - stop; a >= -Math.PI + stop; a -= 0.03) pts.push(ringAt(k, a)); lines.push({ pts, w: RING_W }); });
-  for (let i = 0; i < 4; i++) for (const n of [0, 1]) { const pts: P[] = []; for (let r = 9; r <= 37.5; r += 0.6) pts.push(laneAt(i, n, r)); lines.push({ pts, w: LANE_W }); }
+  RINGS.forEach((_, k) => { const stop = 4.5 * S / RINGS[k], pts: P[] = []; for (let a = Math.PI - stop; a >= -Math.PI + stop; a -= 0.03) pts.push(ringAt(k, a)); lines.push({ pts, w: RING_W }); });
+  for (let i = 0; i < 4; i++) for (const n of [0, 1]) { const pts: P[] = []; for (let r = 9 * S; r <= 37.5 * S; r += 0.6) pts.push(laneAt(i, n, r)); lines.push({ pts, w: LANE_W }); }
   const segDist = (p: P, a: P, b: P) => { const dx = b.x - a.x, dz = b.z - a.z, l = dx * dx + dz * dz, t = Math.max(0, Math.min(1, ((p.x - a.x) * dx + (p.z - a.z) * dz) / l)); return Math.hypot(p.x - a.x - dx * t, p.z - a.z - dz * t); };
   const onStreet = (p: P) => lines.some((L) => { for (let j = 1; j < L.pts.length; j++) if (segDist(p, L.pts[j - 1], L.pts[j]) < L.w) return true; return false; });
-  const fl = (i: number) => (i < 3 ? ringAt(1, MID[i]) : { x: Math.cos(MID[3]) * 21, z: Math.sin(MID[3]) * 21 });
+  const fl = (i: number) => (i < 3 ? ringAt(1, MID[i]) : { x: Math.cos(MID[3]) * 21 * S, z: Math.sin(MID[3]) * 21 * S });
   const flagsAt = [0, 1, 2, 3].map(fl);
-  const plazaR = (i: number) => (i < 3 ? PLAZA : 9.5);
-  const palaceAt = { x: Math.cos(MID[3]) * 33, z: Math.sin(MID[3]) * 33 }, palaceYaw = Math.atan2(-palaceAt.x, -palaceAt.z), palaceLen = 15;
+  const plazaR = (i: number) => (i < 3 ? PLAZA : 9.5 * S);
+  const palaceAt = { x: Math.cos(MID[3]) * 33 * S, z: Math.sin(MID[3]) * 33 * S }, palaceYaw = Math.atan2(-palaceAt.x, -palaceAt.z), palaceLen = 15 * S;
   const inPalace = (p: P) => { const dx = p.x - palaceAt.x, dz = p.z - palaceAt.z, f = { x: Math.sin(palaceYaw), z: Math.cos(palaceYaw) };
-    const fw = dx * f.x + dz * f.z, sd = dx * f.z - dz * f.x; return Math.abs(sd) < palaceLen / 2 + 0.5 && fw < 4.6 && fw > -6; };
+    const fw = dx * f.x + dz * f.z, sd = dx * f.z - dz * f.x; return Math.abs(sd) < palaceLen / 2 + 0.5 && fw < 4.6 * S && fw > -6 * S; };
   const tiles = new Map<string, Tile>();
-  for (let r = -17; r <= 17; r++) for (let q = -24; q <= 24; q++) {
+  for (let r = -Math.ceil(17 * S); r <= Math.ceil(17 * S); r++) for (let q = -Math.ceil(24 * S); q <= Math.ceil(24 * S); q++) {
     const p = toWorld({ q, r }), a = Math.atan2(p.z, p.x), d = Math.hypot(p.x, p.z);
     if (d > edgeOf(a)) continue;
     const t: Tile = { q, r, h: 0, ramp: -1, coast: false, continental: true, tree: false, wall: false };
@@ -96,17 +106,17 @@ export function makeChapter4Street(seed = 617): Chapter4Street {
   }));
   // the prisons: a few house spots just outside a ring, raised, their door on the ring
   const prisons = PRISONS.map((pp) => {
-    const a = MID[pp.i] + pp.off, on = ringAt(pp.ring, a), out = { x: on.x + Math.cos(a) * 4.2, z: on.z + Math.sin(a) * 4.2 };
-    const core = nearestOf(all.filter((t) => t.house !== undefined), out), spots = [core, ...nb(core).filter((o) => o.house !== undefined && near(toWorld(o), out) < 3.6)];
+    const a = MID[pp.i] + pp.off, on = ringAt(pp.ring, a), out = { x: on.x + Math.cos(a) * 4.2 * S, z: on.z + Math.sin(a) * 4.2 * S };
+    const core = nearestOf(all.filter((t) => t.house !== undefined), out), spots = [core, ...nb(core).filter((o) => o.house !== undefined && near(toWorld(o), out) < 3.6 * S)];
     for (const t of spots) { t.wall = true; delete t.house; t.rampart = true; t.tower = true; }
     const door = nearestOf(all.filter((t) => open(t) && t.barricade === undefined && districtOf(toWorld(t)) === pp.i && nb(t).some((o) => spots.includes(o))), on);
     const at = spots.map(toWorld).reduce((m, p) => ({ x: m.x + p.x / spots.length, z: m.z + p.z / spots.length }), { x: 0, z: 0 });
-    return { tile: core, door, district: pp.i, spots, at, size: 4.4 };
+    return { tile: core, door, district: pp.i, spots, at, size: 4.4 * S };
   });
   const ground = all.filter((t) => open(t) && t.barricade === undefined);
   const flags = flagsAt.map((f) => nearestOf(ground, f));
   const camp = nearestOf(ground, ringAt(2, MID[0])), square = flags[3];
-  const stores = STORES.map((s0) => { const p = laneAt(s0.i, s0.lane, s0.end ? 37 : 9.5); return { at: toWorld(nearestOf(ground.filter((t) => districtOf(toWorld(t)) === s0.i), p)), district: s0.i }; });
+  const stores = STORES.map((s0) => { const p = laneAt(s0.i, s0.lane, s0.end ? 37 * S : 9.5 * S); return { at: toWorld(nearestOf(ground.filter((t) => districtOf(toWorld(t)) === s0.i), p)), district: s0.i }; });
   // the house spots: every house tile, its front to the open spots nearest it (the street beside it, or the nearest within two steps
   // for one behind); some of those behind, gardens with a tree instead
   const lots: Chapter4Street['lots'] = [];
@@ -120,12 +130,50 @@ export function makeChapter4Street(seed = 617): Chapter4Street {
     const face = l > 0.01 ? { x: f.x / l, z: f.z / l } : { x: Math.cos(random() * 6.3), z: Math.sin(random() * 6.3) };
     lots.push({ x: w.x, z: w.z, face, along: { x: -face.z, z: face.x }, district: districtOf(w) });
   }
+  // the houses on their lots, big ones (0.230.3): by the streets first, the biggest that fits on house ground clear of the others;
+  // a lot nothing fits on stays behind them, and house ground no house stands on is a garden (its tree drawn), never bare wall
+  const houses: StreetHouse[] = [];
+  const corners = (h: StreetHouse) => { const ax = Math.cos(h.yaw), az = -Math.sin(h.yaw), fx = Math.sin(h.yaw), fz = Math.cos(h.yaw);
+    return [[1, 1], [1, -1], [-1, -1], [-1, 1]].map(([i, j]) => ({ x: h.x + ax * h.w / 2 * i + fx * h.d / 2 * j, z: h.z + az * h.w / 2 * i + fz * h.d / 2 * j })); };
+  const axes = (h: StreetHouse) => [[Math.cos(h.yaw), -Math.sin(h.yaw)], [Math.sin(h.yaw), Math.cos(h.yaw)]];
+  const apart = (f: StreetHouse, g: StreetHouse) => {
+    const cf = corners(f), cg = corners(g);
+    for (const [ux, uz] of [...axes(f), ...axes(g)]) {
+      const pf = cf.map((q) => q.x * ux + q.z * uz), pg = cg.map((q) => q.x * ux + q.z * uz);
+      if (Math.max(...pf) <= Math.min(...pg) + 0.1 || Math.max(...pg) <= Math.min(...pf) + 0.1) return true;
+    }
+    return false;
+  };
+  const onHouseGround = (h: StreetHouse) => {
+    const ax = Math.cos(h.yaw), az = -Math.sin(h.yaw), fx = Math.sin(h.yaw), fz = Math.cos(h.yaw);
+    for (let i = -2; i <= 2; i++) for (let j = -2; j <= 2; j++) {
+      const x = h.x + ax * h.w * 0.42 * i / 2 + fx * h.d * 0.42 * j / 2, z = h.z + az * h.w * 0.42 * i / 2 + fz * h.d * 0.42 * j / 2;
+      const t = tiles.get(key(fromWorldP({ x, z })));
+      if (!t || t.house === undefined) return false;
+    }
+    return true;
+  };
+  const byStreet = (l: Chapter4Street['lots'][number]) => { const t = tiles.get(key(fromWorldP(l))); return !!t && nb(t).some((o) => o.road || o.barricade !== undefined); };
+  const kinds = Object.entries(HOUSE_DIMS);
+  for (const lot of [...lots].sort((a, b) => Number(byStreet(b)) - Number(byStreet(a)))) {
+    const yaw = Math.atan2(lot.face.x, lot.face.z) + (random() - 0.5) * 0.2;
+    const order = kinds.map(([name, k]) => ({ name, k, r: k.w * (0.6 + random() * 0.8) * k.often })).sort((a, b) => b.r - a.r);
+    for (const { name, k } of order) {
+      const fwd = 0.9 - k.d / 2, h: StreetHouse = { x: lot.x + lot.face.x * fwd, z: lot.z + lot.face.z * fwd, yaw, name, w: k.w, d: k.d };
+      if (onHouseGround(h) && houses.every((g) => apart(h, g))) { houses.push(h); break; }
+    }
+  }
+  for (const t of all) if (t.house !== undefined && !t.tree) {
+    const w = toWorld(t);
+    if (!houses.some((h) => { const ax = Math.cos(h.yaw), az = -Math.sin(h.yaw), fx = Math.sin(h.yaw), fz = Math.cos(h.yaw), dx = w.x - h.x, dz = w.z - h.z;
+      return Math.abs(dx * ax + dz * az) <= h.w / 2 + 0.6 && Math.abs(dx * fx + dz * fz) <= h.d / 2 + 0.6; })) { if (random() < 0.5) t.tree = true; else t.yard = true; }
+  }
   for (const t of [camp, ...prisons.map((p) => p.door), ...flags]) delete t.rock;
   // the ground: paved under the streets and the houses alike, earth under the gardens
   for (const t of all) if (!t.tree) t.trail = 'paved';
   const island: Island = { seed, street: true, continental: true, relief: 1.9, field: 'plain', tiles, camp, graves: [square], axis: { x: Math.SQRT1_2, z: -Math.SQRT1_2 }, gate: palaceAt,
-    houses: lots.map((l, j) => ({ x: l.x, z: l.z, id: 600 + j, len: 2.6, dep: 2.4 })) };
-  return { island, camp, square, flags, barTiles, bars, prisons, stores, lots, palace: { ...palaceAt, len: palaceLen, yaw: palaceYaw }, district: districtOf, ringAt, laneAt };
+    houses: houses.map((h, j) => ({ x: h.x, z: h.z, id: 600 + j, len: h.w, dep: h.d })) };
+  return { island, camp, square, flags, barTiles, bars, prisons, stores, lots, palace: { ...palaceAt, len: palaceLen, yaw: palaceYaw }, houses, district: districtOf, ringAt, laneAt };
 }
 
 export interface StreetBattle {
@@ -204,9 +252,9 @@ export function startStreetBattle(army: Army, seed = 617): StreetBattle {
     .sort((x, y) => dist(toWorld(x), p) - dist(toWorld(y), p)); const t = list.slice(0, 6).find((o) => o === f || walk(map.island, o, (z) => z === f)); return t ? toWorld(t) : toWorld(f); };
   const last = STREET.districts.length - 1;
   const patrols = STREET.districts.flatMap((d, i) => d.patrols.map((kinds, n) => {
-    const m = MID[i], ring = i === last ? [0, 1, 2, 3].map((j) => { const a = m + (j - 1.5) * 0.4, r = j % 3 ? 26 : 16; return { x: Math.cos(a) * r, z: Math.sin(a) * r }; })
-      : n % 2 ? [map.laneAt(i, 0, 14), map.ringAt(0, m), map.laneAt(i, 1, 14), map.laneAt(i, 1, 25), map.ringAt(1, m + 0.15), map.laneAt(i, 0, 25)]
-        : [map.laneAt(i, 0, 25), map.ringAt(1, m - 0.15), map.laneAt(i, 1, 25), map.laneAt(i, 1, 34), map.ringAt(2, m), map.laneAt(i, 0, 34)];
+    const m = MID[i], ring = i === last ? [0, 1, 2, 3].map((j) => { const a = m + (j - 1.5) * 0.4, r = (j % 3 ? 26 : 16) * S; return { x: Math.cos(a) * r, z: Math.sin(a) * r }; })
+      : n % 2 ? [map.laneAt(i, 0, 14 * S), map.ringAt(0, m), map.laneAt(i, 1, 14 * S), map.laneAt(i, 1, 25 * S), map.ringAt(1, m + 0.15), map.laneAt(i, 0, 25 * S)]
+        : [map.laneAt(i, 0, 25 * S), map.ringAt(1, m - 0.15), map.laneAt(i, 1, 25 * S), map.laneAt(i, 1, 34 * S), map.ringAt(2, m), map.laneAt(i, 0, 34 * S)];
     let route = ring.map((p) => reach(p, i));
     if (n % 2) route = route.reverse();
     const start = route[(n * 2) % route.length];

@@ -7,14 +7,14 @@ import { type WoundId, BATTLE, CLASH, STREET, THRONE, DIRECT_FIRE, CROSSBOW_SHOT
 import { Figure, setUnitModel } from './figure.ts';
 import { coastFor } from './chapter4Enemies.ts';
 import { convoyFor, type Chapter4Convoy } from './chapter4Convoy.ts';
-import { streetFor, type Chapter4Street } from './chapter4Street.ts';
+import { streetFor, STREET_SCALE, type Chapter4Street } from './chapter4Street.ts';
 import { throneFor } from './chapter4Throne.ts';
 import { throneWorks, crownMesh, throneMist, type ThroneWorks } from './throneView.ts';
 import { CHAPTER4_COAST_RULES, type Chapter4Coast } from './chapter4Coast.ts';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { Flora, swaying } from './flora.ts';
 import { buildDecor, piece } from './decor.ts';
-import { DIRS, TILE, fromWorld, key, ring, rng, toWorld, type Hex } from './hex.ts';
+import { DIRS, TILE, fromWorld, key, neighbours, ring, rng, toWorld, type Hex } from './hex.ts';
 import { BATTLE_MIN_ZOOM, continentalMist, linked, propAt, type Island, type Tile } from './island.ts';
 import { tileAt, plannedWay, wavePoints, silentWave, type General, CITADEL_SWAP, citadelWeaponBlend, hasSwordSwap, attackAnticipation, mountedCharging, type Battle, type Unit } from './battle.ts';
 import { EQUIPMENT } from './equipment.ts';
@@ -401,7 +401,7 @@ export class View {
   }
   /** The box the picture must stay inside: the drawn ground's square, or 왕궁 결전's palace walls (nothing outside is ever seen there). */
   private walledBox() { const e = this.groundEdge(); return this.b?.island.throne ? { x0: -38, x1: 38, z0: -57, z1: 53.5 } : { x0: -e, x1: e, z0: -e, z1: e }; }
-  private minZoom() { if (this.walled()) { const r = this.reachAt(1), w = this.walledBox(); return Math.max(this.b?.island.throne ? 0 : 0.40, r.x / ((w.x1 - w.x0) / 2), r.z / ((w.z1 - w.z0) / 2)); } return BATTLE_MIN_ZOOM; }
+  private minZoom() { if (this.walled()) { const r = this.reachAt(1), w = this.walledBox(); return Math.max(this.b?.island.throne ? 0 : this.b?.island.street ? STREET_MIN_ZOOM : 0.40, r.x / ((w.x1 - w.x0) / 2), r.z / ((w.z1 - w.z0) / 2)); } return BATTLE_MIN_ZOOM; }
   /** Keep the focus where the picture stays on the drawn ground. */
   private keepOnGround() {
     if (!this.walled() || this.intro || this.march || this.tour) return;
@@ -4193,7 +4193,9 @@ function townHouses(island: Island) {
  *  the palace across its north side). Lanterns at the street corners. Barricades of tipped carts, crate heaps and rubble across
  *  their streets; the prisons over their raised blocks; a store (crates, sacks and a blue banner) in its back street. Each
  *  district's banner in red and in blue, one shown at a time. */
-const HOUSE_SCALE = 12; // world units per model unit, for every house alike (0.230: was 8.5, a house no taller than a man): mostly one to a spot now
+/** 시가전 is walked through among its houses, not looked down on from over the town: the view goes out no further than this. */
+const STREET_MIN_ZOOM = 0.85;
+const HOUSE_SCALE = 19; // world units per model unit, for every house alike (0.230: 12; 0.230.3: the town walked through close up, its houses big round the men)
 function cityWorks(island: Island, map: Chapter4Street, units: Unit[], city: GLTF, props?: GLTF) {
   const still = new THREE.Group(), rand = rng(island.seed * 13 + 5);
   const facing = (fx: number, fz: number) => Math.atan2(fx, fz);
@@ -4212,29 +4214,20 @@ function cityWorks(island: Island, map: Chapter4Street, units: Unit[], city: GLT
     for (const [n, w] of fit) { r -= w; if (r <= 0) return n; }
     return fit[0][0];
   };
-  for (const lot of map.lots) {
-    const picks: { name: string; w: number; d: number }[] = [];
-    let room = 2.9 + rand() * 0.4;
-    for (let k = 0; k < 2; k++) { const n = pick(room); if (!n) break; const d = dims.get(n)!; picks.push({ name: n, w: d.w * HOUSE_SCALE, d: d.d * HOUSE_SCALE }); room -= d.w * HOUSE_SCALE + 0.15; if (rand() < 0.35) break; }
-    const total = picks.reduce((a, h) => a + h.w, 0) + (picks.length - 1) * 0.15;
-    let off = -total / 2 + (rand() - 0.5) * 0.4;
-    for (const h of picks) {
-      const o = off + h.w / 2, fwd = 0.55 - h.d / 2 + (rand() - 0.5) * 0.25; off += h.w + 0.15;
-      const at = { x: lot.x + lot.along.x * o + lot.face.x * fwd, z: lot.z + lot.along.z * o + lot.face.z * fwd };
-      put0(city, h.name, { len: Math.max(h.w, h.d) }, at, facing(lot.face.x, lot.face.z) + (rand() - 0.5) * 0.3);
-    }
-    if (rand() < 0.08) { const p = { x: lot.x + lot.face.x * 1.55 + lot.along.x * 1.2, z: lot.z + lot.face.z * 1.55 + lot.along.z * 1.2 }; put0(city, 'lantern', { h: 1.5 }, p, 0); }
-  }
+  // the houses where the battle stands them (chapter4Street: big, none over a street or another house), a lantern by a few
+  for (const h of map.houses) if (dims.get(h.name)) put0(city, h.name, { len: Math.max(h.w, h.d) }, h, h.yaw);
+  for (const lot of map.lots) if (rand() < 0.06) { const p = { x: lot.x + lot.face.x * 1.55 + lot.along.x * 1.2, z: lot.z + lot.face.z * 1.55 + lot.along.z * 1.2 }; const t = island.tiles.get(key(fromWorld(p.x, p.z))); if (t?.road) put0(city, 'lantern', { h: 1.5 }, p, 0); }
   // the prisons over their raised spots, the palace at the back of its square
   for (const pr of map.prisons) { const door = toWorld(pr.door); put0(city, 'prison', { len: pr.size }, pr.at, facing(door.x - pr.at.x, door.z - pr.at.z), groundAt(island, door.x, door.z)); }
   { const pl = map.palace; put0(city, 'palace', { len: pl.len }, pl, pl.yaw, groundAt(island, pl.x + Math.sin(pl.yaw) * 6, pl.z + Math.cos(pl.yaw) * 6)); }
   // decor: in the gardens behind the houses (house spots with no house or tree) and round each banner's square
   const lotAt = new Set(map.lots.map((l) => key(fromWorld(l.x, l.z))));
-  const yards = [...island.tiles.values()].filter((t) => t.house !== undefined && !t.tree && !lotAt.has(key(t))).map(toWorld);
+  const yards = [...island.tiles.values()].filter((t) => t.yard).map(toWorld);
   const used: { x: number; z: number; r: number }[] = [];
   const free = (p: { x: number; z: number }, r: number, open: boolean) => {
     const t = island.tiles.get(key(fromWorld(p.x, p.z)));
     if (!t || t.barricade !== undefined || t.rampart || (open && t.wall) || (!open && (t.house === undefined || t.tree))) return false;
+    if (map.houses.some((h) => { const dx = p.x - h.x, dz = p.z - h.z; return Math.abs(dx * Math.cos(h.yaw) - dz * Math.sin(h.yaw)) < h.w / 2 + r && Math.abs(dx * Math.sin(h.yaw) + dz * Math.cos(h.yaw)) < h.d / 2 + r; })) return false; // not into a house
     return flagsAt.every((f) => Math.hypot(f.x - p.x, f.z - p.z) > STREET.flagR + r + 0.4) && starts.every((s) => Math.hypot(s.x - p.x, s.z - p.z) > r + 1)
       && used.every((u) => Math.hypot(u.x - p.x, u.z - p.z) > r + u.r);
   };
@@ -4281,6 +4274,14 @@ function cityWorks(island: Island, map: Chapter4Street, units: Unit[], city: GLT
     const mk = (name: string) => { const m = piece(city, name, { h: 2.4 }); m.position.set(p.x, y, p.z); m.rotation.y = Math.PI / 4; m.userData.noMirror = true; return m; };
     const ours = mk('bannerBlue'), theirs = mk('bannerRed'); ours.visible = i === 0; theirs.visible = i !== 0; return { ours, theirs };
   });
+  // every yard something in it: a yard no clutter came to gets a heap, a cart, a well or a bit of old wall (it is walled ground)
+  const FILL: Deco[] = [['crateHeap', { len: 1.3 }, 0.7, 1], ['sacks', { len: 1.0 }, 0.55, 1], ['handCart', { len: 1.5 }, 0.8, 1], ['well', { h: 1.3 }, 0.8, 1], ['brokenWall', { len: 2.0 }, 0.9, 1], ['burntHeap', { len: 1.4 }, 0.75, 1], ['stallFallen', { len: 1.6 }, 0.85, 1]];
+  for (const y of yards) {
+    if (used.some((u) => Math.hypot(u.x - y.x, u.z - y.z) < 1.4)) continue;
+    for (let k = 0; k < 4; k++) { const [name, sz, r] = FILL[Math.floor(rand() * FILL.length)];
+      const p = { x: y.x + (rand() - 0.5) * 0.6, z: y.z + (rand() - 0.5) * 0.6 };
+      if (free(p, r, false)) { put0(city, name, sz, p, rand() * Math.PI * 2); used.push({ ...p, r }); solid(p, r); break; } }
+  }
   return { still, bars, flags };
 }
 
@@ -4759,7 +4760,7 @@ const longField = (island?: Island) => !!(island?.clash || island?.convoy || isl
 
 /** 4장 왕도: mist past the town's ragged round edge (chapter4Street's edgeOf). */
 function streetMist(x: number, z: number) {
-  const a = Math.atan2(z, x), edge = 40 * (1 + 0.05 * Math.sin(a * 3 + 1) + 0.035 * Math.sin(a * 7 + 2));
+  const a = Math.atan2(z, x), edge = 40 * STREET_SCALE * (1 + 0.05 * Math.sin(a * 3 + 1) + 0.035 * Math.sin(a * 7 + 2));
   const noise = .35 * Math.sin(x * .47 + z * .18) + .22 * Math.cos(z * .64 - x * .15);
   const t = Math.max(0, Math.min(1, (Math.hypot(x, z) / edge - 0.97 + noise * 0.03) / 0.12));
   return t * t * (3 - 2 * t);
