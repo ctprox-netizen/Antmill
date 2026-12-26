@@ -2,6 +2,9 @@
 export interface PatchNote { v: string; d: string; items: string[] } // d: the day it shipped (KST, YYYY-MM-DD): the notes are tabbed by day
 
 export const PATCH_NOTES: PatchNote[] = [
+  { v: '0.230.7', d: '2026-12-26', items: [
+    '투창 세례 교리 3단계(9명): 「맞은 적 1초 기절」 → 「던질 때마다 30% 확률로 무기가 줄지 않음」. 줄지 않으면 병사 머리 위에 +1 표시.',
+  ] },
   { v: '0.230.6', d: '2026-12-26', items: [
     '4장 공성전: 성벽을 앞뒤 통짜 두꺼운 성벽 모델로 교체(앞·뒤 성가퀴, 사이는 벽돌 바닥만, 이음매 없음). 성문도 같은 두께의 아치 성문으로, 문짝은 아치 안에 맞춤.',
     '4장 공성전: 사다리는 매판 다른 자리에 놓이되 항상 성가퀴 사이 낮은 틈에 걸침. 들판의 낡은 목책은 성 쪽을 향하되 하나하나 각도가 다르게.',
