@@ -7,7 +7,7 @@
 // enough; then the coalition comes up into it and leaves some of its men to hold it. The Crown does not let go: now and then it
 // comes out of the houses of the district last taken for its banner, and stood on long enough with no one to stop it, the banner
 // is the Crown's again. The palace square's banner is taken once its captain is down: won.
-import { addUnitAt, hurt, order, PRISON_SQUAD, startBattle, step, tileAt, type Battle, type Unit } from './battle.ts';
+import { addUnitAt, hurt, order, startBattle, step, tileAt, type Battle, type Unit } from './battle.ts';
 import { type Army, type Soldier } from './army.ts';
 import { CLASH, STREET, UNITS, type UnitKind } from './data.ts';
 import { fromWorld, key, neighbours, rng, toWorld } from './hex.ts';
@@ -376,14 +376,17 @@ function breakBar(c: StreetBattle, i: number) {
 function freePrison(c: StreetBattle, n: number) {
   const b = c.battle, st = b.street!.prisons[n], kinds = c.legionKinds.filter((k) => !UNITS[k].ranged);
   st.freed = true;
-  const pm = toWorld(c.map.prisons[n].tile);
+  const pm = toWorld(c.map.prisons[n].tile), ol = Math.hypot(st.x - pm.x, st.z - pm.z) || 1, ox = (st.x - pm.x) / ol, oz = (st.z - pm.z) / ol;
+  // they join the army's own band (the squad most of it marches in), under the player's orders, and stay on after the fight
+  const tally = new Map<number, number>(); for (const u of b.units) if (own(u)) tally.set(u.squad ?? 1, (tally.get(u.squad ?? 1) ?? 0) + 1);
+  const squad = [...tally].sort((p, q) => q[1] - p[1])[0]?.[0] ?? 1;
   for (let i = 0; i < STREET.prisoners; i++) {
     const kind = kinds[Math.floor(b.rand() * kinds.length)] ?? 'swordsman';
-    const a = i * 2.4, r = 0.3 + 0.25 * Math.sqrt(i);
-    const u = addUnitAt(b, 'ally', kind, st.x + Math.cos(a) * r, st.z + Math.sin(a) * r, 1);
-    u.tier = UNITS[kind].tier ?? 1; u.prisoner = true; u.squad = PRISON_SQUAD; u.form = 'square'; u.post = null;
-    u.walkIn = { x: pm.x, z: pm.z, t: 1.2 }; u.rising = 1.2;
-    u.facing = Math.atan2(st.x - pm.x, st.z - pm.z);
+    const side = (i - (STREET.prisoners - 1) / 2) * 0.8, out = 1.3 + (i % 2) * 0.7; // out of the door onto the street, never through the walls
+    const u = addUnitAt(b, 'ally', kind, st.x + ox * out - oz * side, st.z + oz * out + ox * side, 1);
+    u.tier = UNITS[kind].tier ?? 1; u.squad = squad; u.post = null;
+    u.walkIn = { x: st.x, z: st.z, t: 1.0 }; u.rising = 1.0;
+    u.facing = Math.atan2(ox, oz);
     b.events.push({ type: 'rise', id: u.id });
     c.freed.push(u);
   }

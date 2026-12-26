@@ -255,6 +255,14 @@ export function startClashBattle(army: Army, seed = 431): ClashBattle {
   const garrisons = map.towers.map((_, i) => held.filter((u, j): u is Unit => !!u && map.posts[j].tower === i));
   b.clash = { commander: commander.id, out: false, gate: map.gateAt, facing: map.gateFacing, outposts: map.towers.map((o) => ({ ...toWorld(o), taken: false })), from: map.from, dir: map.dir,
     rams: [], gateHp: CLASH.gateHp, gateMax: CLASH.gateHp, breached: false };
+  // the shut gate as solid as it is drawn: the gate's one hex leaves the arch's mouth open to walk in, so a row of posts (not drawn)
+  // stands across it where the doors hang; down when the gate gives way (turn GATE_BAR marks them)
+  const wf = map.island.wallFace;
+  if (wf) {
+    const nx = -wf.uz, nz = wf.ux, gp = toWorld(map.wallGate[0]), ga = gp.x * nx + gp.z * nz, s0 = wf.out + CLASH.door;
+    b.props ??= [];
+    for (let k = -2.4; k <= 2.41; k += 0.6) b.props.push({ x: wf.ux * s0 + nx * (ga + k), z: wf.uz * s0 + nz * (ga + k), r: 0.42, kind: 'post', turn: GATE_BAR });
+  }
   // 위임: the work in order, read from the fight as it stands (so a changed map still serves): a tower still held, up its
   // ladder; both taken, by a ram on its way to shield it; the gate down, the banner
   b.autoGoal = () => {
@@ -412,11 +420,13 @@ function ramStep(c: ClashBattle, dt: number) {
   });
 }
 
+const GATE_BAR = 77;
 /** The gate gives way: the way through is open, every walker plans its way again, and the coalition pours in. */
 function breach(c: ClashBattle) {
   const b = c.battle, st = b.clash!;
   st.breached = true;
   for (const t of c.map.wallGate) t.wall = false;
+  if (b.props) b.props = b.props.filter((o) => o.turn !== GATE_BAR);
   const g = toWorld(c.map.wallGate[0]);
   b.events.push({ type: 'gate', x: g.x, z: g.z, broken: true });
   for (const u of b.units) {

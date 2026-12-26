@@ -299,7 +299,7 @@ function tipsFromArmy() {
 // ---------- 입문 해금 (0단계) ----------
 const GUIDE_INFO: Record<GuideStep, { title: string; line: string; where: string; tips: TipId[]; pics?: () => [string, string, string][] }> = {
   hire: { title: '병사 모집', where: '첫 마을', tips: ['village'], line: '마을에서 세 민족의 병사를 고용한다. 칸을 한 번 누르면 강점과 기질이 보이고, 한 번 더 누르면 고용한다. 마우스를 올려도 보인다.' },
-  delegate: { title: '위임', where: '1장 세 번째 칸', tips: ['delegate'], line: '전투 중 숫자 키(1~9)로 부대 전체를 고르고 W나 오른쪽 「위임」 버튼을 누르면 그 부대에게 전투를 맡긴다(부대 일부만은 안 된다). Alt+숫자나 부대 카드 우클릭이면 한 번에 된다. 위임 중에도 병사를 골라 명령할 수 있고, 마치면 다시 부대로 돌아간다. 진형 위임은 대열을 갖춰 발맞춰 전진하고 다가온 적만 상대하며, 한 번 더 누르면 돌진 위임으로 각자 가까운 적에게 간다. 위임해도 이동·공격 명령은 그대로 먹히고, 부대째 맡기면 다음 전투에도 이어진다.' },
+  delegate: { title: '위임', where: '1장 세 번째 칸', tips: ['delegate'], line: '전투 중 숫자 키(1~9)로 부대 전체를 고르고 R이나 오른쪽 「위임」 버튼을 누르면 그 부대에게 전투를 맡긴다(부대 일부만은 안 된다). Alt+숫자나 부대 카드 우클릭이면 한 번에 된다. 위임 중에도 병사를 골라 명령할 수 있고, 마치면 다시 부대로 돌아간다. 진형 위임은 대열을 갖춰 발맞춰 전진하고 다가온 적만 상대하며, 한 번 더 누르면 돌진 위임으로 각자 가까운 적에게 간다. 위임해도 이동·공격 명령은 그대로 먹히고, 부대째 맡기면 다음 전투에도 이어진다.' },
   relic: { title: '유물', where: '첫 정예 전투', tips: ['relic'], line: '유물은 정예 전투의 전리품이나 길 위의 이벤트·행상인에게서 얻는다. 얻은 유물은 이번 원정이 끝날 때까지 부대 전체에 효과를 준다.' },
   gear: { title: '장비와 여관', where: '1장 일곱 번째 칸 이후 마을', tips: ['gear', 'shop'], line: '마을에 장비 상점과 여관이 열린다. 장비는 편성 화면에서 병사 카드에 끌어다 입히고, 여관에서는 장수를 고용한다.' },
   formation: { title: '진형', where: '1장 중간 목표', tips: [], line: '전투 중 화면 위 진형 단추(PC는 F1~F4)로 고른 병사의 대형을 바꾼다. 넓은 방진과 돌파가 새로 열린다. 진형은 서는 모양만 바꾸고 능력치는 바꾸지 않는다.',
@@ -416,7 +416,7 @@ function confirmAbandonExpedition(): Promise<boolean> {
 
 /** 데이터 초기화: every stored key of the game but the settings (sound, graphics, controls), after a confirmation; then a fresh start. */
 const KEEP_KEYS = new Set(['isles-always-confine', 'isles-cursor-size', 'isles-bgmute', 'isles-hand', 'isles-hitglow', 'isles-gear-tag', 'isles-minimap', 'isles-mute', 'isles-pace', 'isles-pan', 'isles-perf',
-  'isles-quality', 'isles-show-info', 'isles-terrain-aid', 'isles-vol', 'isles-window', 'isles-windowed', 'isles.settingsTab', 'isles.exe', 'isles.tipsOff']);
+  'isles-quality', 'isles-text-size', 'isles-show-info', 'isles-terrain-aid', 'isles-vol', 'isles-window', 'isles-windowed', 'isles.settingsTab', 'isles.exe', 'isles.tipsOff']);
 function resetKeys(keys: string[]) { return keys.filter((k) => /^isles[-.:]/.test(k) && !KEEP_KEYS.has(k)); }
 function confirmResetData() {
   const overlay = el('div', { className: 'game-confirm-overlay' });
@@ -646,6 +646,30 @@ for (const b of $('minimap-pick').querySelectorAll<HTMLElement>('button')) b.onc
   try { localStorage.setItem('isles-minimap', b.dataset.side!); } catch { /* this visit only */ }
   minimapPick();
 };
+/** 글자 크기: every font size the stylesheets give in px, scaled (the layout itself stays as it is). 보통 (1.1) is the default. */
+const TEXT_SIZES = [1, 1.1, 1.2]; // 1.35 broke the codex's cards and tabs into two lines
+let textSize = 1.1;
+try { const v = Number(localStorage.getItem('isles-text-size')); if (TEXT_SIZES.includes(v)) textSize = v; } catch { /* private mode */ }
+const baseFont = new WeakMap<CSSStyleRule, number>();
+function applyTextSize() {
+  const walk = (rules: CSSRuleList) => {
+    for (const r of Array.from(rules)) {
+      if (r instanceof CSSStyleRule) {
+        let px = baseFont.get(r);
+        if (px === undefined) { const m = /^([\d.]+)px$/.exec(r.style.fontSize); if (!m) continue; px = Number(m[1]); baseFont.set(r, px); }
+        r.style.fontSize = `${+(px * textSize).toFixed(2)}px`;
+      } else if ('cssRules' in r) walk((r as CSSGroupingRule).cssRules);
+    }
+  };
+  for (const sheet of Array.from(document.styleSheets)) { try { walk(sheet.cssRules); } catch { /* a sheet from another site (the fonts) */ } }
+  for (const b of $('text-size-pick').querySelectorAll<HTMLElement>('button')) b.setAttribute('aria-checked', String(Number(b.dataset.text) === textSize));
+}
+for (const b of $('text-size-pick').querySelectorAll<HTMLElement>('button')) b.onclick = () => {
+  textSize = Number(b.dataset.text);
+  try { localStorage.setItem('isles-text-size', String(textSize)); } catch { /* visit only */ }
+  applyTextSize();
+};
+applyTextSize();
 const cursorSizePick = () => { for (const b of $('cursor-size-pick').querySelectorAll<HTMLElement>('button')) b.setAttribute('aria-checked', String(Number(b.dataset.size) === cursorSize)); };
 for (const b of $('cursor-size-pick').querySelectorAll<HTMLElement>('button')) b.onclick = () => {
   const size = Number(b.dataset.size) as CursorSize;
@@ -663,15 +687,23 @@ type GraphicsQuality = 'auto' | 'low' | 'standard' | 'high';
 const qualityValues: GraphicsQuality[] = ['auto', 'low', 'standard', 'high'];
 const savedQuality = localStorage.getItem('isles-quality') as GraphicsQuality;
 let quality: GraphicsQuality = qualityValues.includes(savedQuality) ? savedQuality : 'auto'; // never picked: 자동 (resolution follows the frame rate), on a phone or a PC
-let autoCap = Math.min(devicePixelRatio, 2), autoChangedAt = 0;
+let autoCap = 1, autoChangedAt = 0;
+/** 자동: a big screen (fullscreen on a 1440p or 4K monitor) starts no heavier than about a 1080p window's worth of pixels;
+ *  the frame rate can raise it from there (전체화면 버벅임) */
+const AUTO_PIXELS = 1920 * 1200;
+const autoBudget = () => Math.max(.6, Math.sqrt(AUTO_PIXELS / Math.max(1, innerWidth * innerHeight)));
+const autoStart = () => { autoCap = Math.min(devicePixelRatio, 2, autoBudget()); autoChangedAt = performance.now(); };
+autoStart();
+let autoSize = innerWidth * innerHeight;
+addEventListener('resize', () => { const px = innerWidth * innerHeight; if (quality === 'auto' && Math.abs(px - autoSize) > autoSize * .2) { autoSize = px; autoStart(); qualityPick(); } });
 const perfEnabled = $<HTMLInputElement>('perf-enabled');
 perfEnabled.checked = localStorage.getItem('isles-perf') === '1';
 const qualityPick = () => {
   for (const b of $('quality-pick').querySelectorAll<HTMLElement>('button')) b.setAttribute('aria-checked', String(b.dataset.quality === quality));
-  view.setQuality(quality === 'low' ? 1 : quality === 'standard' ? 1.5 : quality === 'auto' ? autoCap : 2, quality === 'low' || (quality === 'auto' && matchMedia('(pointer: coarse)').matches) ? 1024 : 2048, quality === 'high'); // 그림자: every part of a soldier only on 고품질
+  view.setQuality(quality === 'low' ? 1 : quality === 'standard' ? 1.5 : quality === 'auto' ? autoCap : 2, quality === 'low' || (quality === 'auto' && (matchMedia('(pointer: coarse)').matches || autoCap < 1)) ? 1024 : 2048, quality === 'high'); // 그림자: every part of a soldier only on 고품질
 };
 for (const b of $('quality-pick').querySelectorAll<HTMLElement>('button')) b.onclick = () => {
-  quality = b.dataset.quality as GraphicsQuality; autoCap = Math.min(devicePixelRatio, 2); autoChangedAt = performance.now();
+  quality = b.dataset.quality as GraphicsQuality; autoStart();
   try { localStorage.setItem('isles-quality', quality); } catch { /* visit only */ }
   qualityPick();
 };
@@ -693,9 +725,15 @@ let lastWindowMode: Exclude<WinMode, 'full'> =
     : winMode === 'full' ? '1600x900' : winMode;
 const winPick = () => { for (const b of $('win-pick').querySelectorAll<HTMLElement>('button')) b.setAttribute('aria-checked', String(b.dataset.win === winMode)); };
 let appGrabState: boolean | null = null;
+// 알트탭: the window out of front lets the mouse go at once (Windows keeps a grab across a focus change otherwise), takes it back on return
+let appFocused = document.hasFocus();
+addEventListener('blur', () => { appFocused = false; syncAppCursorGrab(); });
+addEventListener('focus', () => { appFocused = true; syncAppCursorGrab(); });
+document.addEventListener('visibilitychange', () => { appFocused = !document.hidden && document.hasFocus(); syncAppCursorGrab(); });
+if ('__TAURI_INTERNALS__' in window) void import('@tauri-apps/api/window').then(({ getCurrentWindow }) => getCurrentWindow().onFocusChanged(({ payload }) => { appFocused = payload; syncAppCursorGrab(); })).catch(() => {}); // the window's own word, where the page's blur comes late
 function syncAppCursorGrab() {
   if (!('__TAURI_INTERNALS__' in window)) return;
-  const wanted = fighting || alwaysConfine;
+  const wanted = (fighting || alwaysConfine) && appFocused;
   if (appGrabState === wanted) return;
   appGrabState = wanted;
   void import('@tauri-apps/api/window').then(({ getCurrentWindow }) => getCurrentWindow().setCursorGrab(wanted)).catch(() => {});
@@ -714,7 +752,7 @@ async function appScreen(resize: boolean) {
       await w.center().catch(() => {});
     }
   }
-  const grab = fighting || alwaysConfine;
+  const grab = (fighting || alwaysConfine) && appFocused;
   await w.setCursorGrab(grab).catch(() => {});
   appGrabState = grab;
   if (resize && !(await w.isVisible().catch(() => true))) { await w.show().catch(() => {}); await w.setFocus().catch(() => {}); } // opened hidden: shown once sized
@@ -2620,6 +2658,11 @@ const showInfoInput = $<HTMLInputElement>('show-info'); // 정보 보기: every 
 showInfoInput.checked = localStorage.getItem('isles-show-info') === '1';
 document.body.classList.toggle('show-info-on', showInfoInput.checked);
 showInfoInput.onchange = () => { document.body.classList.toggle('show-info-on', showInfoInput.checked); try { localStorage.setItem('isles-show-info', showInfoInput.checked ? '1' : '0'); } catch { /* this visit only */ } };
+addEventListener('keydown', (e) => { // 정보 보기 on and off with R, in the village (its own screen: R calls the 포로 부대 only in battle)
+  if (e.code !== 'KeyR' || e.repeat || e.ctrlKey || e.altKey || e.metaKey || $('village').hidden || document.querySelector('.game-confirm-overlay')) return;
+  const t = e.target as HTMLElement | null; if (t && (t.tagName === 'INPUT' && (t as HTMLInputElement).type === 'text' || t.tagName === 'TEXTAREA' || t.isContentEditable)) return;
+  e.preventDefault(); showInfoInput.checked = !showInfoInput.checked; showInfoInput.onchange?.(new Event('change'));
+});
 $('village-squads').onclick = () => $('squads-btn').click(); // 부대 보기 from any stop: back to the stop afterwards
 $('dev-chapters').onclick = () => {
   if (!army.developerMode) return;
@@ -2706,15 +2749,16 @@ function showVillage(v: Place) {
     hoverTip(head, () => [el('b', {}, ORIGINS[origin].name), el('p', {}, repLine(origin))]); // regard told on the mouse, not written on the board
     const cells = board[ri].map((slot, ci) => {
       if (!slot) return el('div', { className: 'hire-cell empty' });
-      const block = slotBlock(army, slot, ci), u = UNITS[slot.kind];
-      const cell = el('button', { type: 'button', className: 'hire-cell' + (slot.sold ? ' sold' : block ? ' blocked' : '') + (hireArmedAt === v && hireArmed === `${ri}-${ci}` ? ' armed' : ''),
+      const block = slotBlock(army, slot, ci), u = UNITS[slot.kind], shut = !slot.sold && !slotOpen(army, slot, ci);
+      const cell = el('button', { type: 'button', className: 'hire-cell' + (slot.sold ? ' sold' : block ? ' blocked' : '') + (shut ? ' locked' : '') + (hireArmedAt === v && hireArmed === `${ri}-${ci}` ? ' armed' : ''),
         ariaLabel: `${u.name} ${slotCost(army, slot)}금${block ? ' · ' + block : ''}` },
         el('img', { src: portrait(slot.kind, u.tier ?? 1, u.mounted ? 2.4 : 3.3), alt: '' }),
         el('span', { className: 'hire-tier' }, el('b', {}, u.name), el('i', { className: 'hire-pips', ariaLabel: `${u.tier ?? 1}티어` }, '●'.repeat(u.tier ?? 1), el('s', {}, '●'.repeat(Math.max(0, 4 - (u.tier ?? 1)))))),
         // 강점 칩(원거리·빠름 등)은 칸에서 빼 어지럽지 않게: 칸을 누르면 카드에서 보임
         el('span', { className: 'hire-cost' }, slot.sold ? '매진' : `${slotCost(army, slot)}`),
+        ...(shut ? [el('span', { className: 'hire-shut' }, el('i', { className: 'hire-shut-lock', ariaHidden: 'true' }), isHouse(slot.origin) ? `손님 ${Math.min(repOf(army, slot.origin), REP.ranks[1])}/${REP.ranks[1]}` : '호의 필요')] : []), // a cell that needs 호의 says so on its face, not only in the tip
         ...(!slot.sold && (slot.traits?.length || slot.hidden) ? [el('span', { className: 'hire-trait' }, ...(slot.traits ?? []).map((t) => el('em', { className: traitClass(t) }, TRAITS[t].name)), ...(slot.hidden ? [el('em', { className: 'hidden' }, '?')] : []))] : []),
-        ...(!slot.sold && !slotOpen(army, slot, ci) ? [el('i', { className: 'hire-lock', ariaHidden: 'true' })] : []));
+        );
       if (!slot.sold) cell.onclick = () => tapHire(v, ri, ci);
       hoverTip(cell, () => hireCard(slot.kind, slot, slotCost(army, slot), block));
       // 칸 안의 기질 칩은 따로 반응하지 않음 (마우스가 지나가며 카드가 꺼졌다 켜지던 것): 기질 설명은 카드 안에
@@ -2759,21 +2803,35 @@ function pickLegend(list: Soldier[], level: number) {
   const overlay = el('div', { className: 'game-confirm-overlay legend-pick-overlay' }), close = () => overlay.remove();
   const kept = readLegends(localStorage);
   let sel: Soldier | null = null;
+  // 기질 and 흉터 go with a legend into later runs: what each does is shown for the one picked (a hidden 기질 is known by now)
+  const known = (s: Soldier) => [...(s.traits ?? []), ...(s.hidden && !(s.traits ?? []).includes(s.hidden) ? [s.hidden] : []), ...(s.scars ?? [])].filter((t) => TRAITS[t]);
+  const detail = el('div', { className: 'legend-detail' }, el('p', { className: 'sub' }, '병사를 누르면 기질과 설명이 여기에 보입니다.'));
+  const show = (s: Soldier) => {
+    const u = UNITS[s.kind], ts = known(s);
+    detail.replaceChildren(
+      el('div', { className: 'legend-detail-head' }, el('b', {}, soldierLabel(s)), el('small', {}, `${u.name} · ${u.tier ?? 1}티어`)),
+      ...(u.note ? [el('p', { className: 'legend-detail-note' }, u.note)] : []),
+      ...skillChips(s.kind),
+      ...(ts.length ? ts.map((t) => el('div', { className: 'legend-detail-trait' }, el('span', { className: `trait ${traitClass(t)}` }, TRAITS[t].name), el('span', {}, TRAITS[t].note))) : [el('p', { className: 'sub' }, '기질 없음 (평범함)')]),
+      el('small', { className: 'sub' }, `전투 ${s.history?.battles ?? 0} · 처치 ${s.history?.kills ?? 0} · 다음 원정에서는 ${UNITS[legendStart({ origin: UNITS[s.kind].origin!, was: s.kind } as Legend)].name}부터 다시 시작`));
+  };
   const go = el('button', { type: 'button', className: 'primary game-confirm-accept', disabled: true, onclick: () => {
     if (!sel) return; const l = keepLegend(localStorage, sel, level);
     if (l) { sfx.learned(); toast(`${soldierLabel(sel)}, 전설로 남다`); } close();
   } }, '전설로 남기기');
   const cards = list.sort((a, b) => (b.history?.kills ?? 0) - (a.history?.kills ?? 0)).map((s) => {
     const u = UNITS[s.kind], again = s.legend && kept.some((l) => l.key === s.legend);
-    const b = el('button', { type: 'button', className: 'legend-pick', onclick: () => { sel = s; cards.forEach((c) => c.classList.toggle('on', c === b)); go.disabled = false; } },
+    const b = el('button', { type: 'button', className: 'legend-pick', onclick: () => { sel = s; cards.forEach((c) => c.classList.toggle('on', c === b)); go.disabled = false; show(s); } },
       el('img', { src: portrait(s.kind, u.tier ?? 1, u.mounted ? 2.4 : 3.3), alt: '' }),
-      el('b', {}, soldierLabel(s)), el('small', {}, `${u.name}${again ? ' · 전설' : ''}`), el('small', {}, `전투 ${s.history?.battles ?? 0} · 처치 ${s.history?.kills ?? 0}`));
+      el('b', {}, soldierLabel(s)), el('small', {}, `${u.name}${again ? ' · 전설' : ''}`), el('small', {}, `전투 ${s.history?.battles ?? 0} · 처치 ${s.history?.kills ?? 0}`),
+      ...(known(s).length ? [el('span', { className: 'legend-pick-traits' }, known(s).map((t) => TRAITS[t].name).join(' · '))] : []));
     return b;
   });
   overlay.append(el('section', { className: 'game-confirm-dialog legend-pick-dialog', role: 'dialog', ariaModal: 'true', ariaLabel: '전설의 용사' },
     el('small', { className: 'game-confirm-kicker' }, 'LEGEND'), el('h2', {}, '전설로 남길 용사'),
     el('p', { className: 'sub' }, `끝까지 살아남은 병사 한 명을 고르면, 다음 원정부터 마을 여관에서 가끔 만날 수 있다. 이름과 기질, 흉터를 지닌 채 첫 계급 병종부터 다시 시작한다.${kept.length >= LEGEND.max ? ` (최대 ${LEGEND.max}명: 가장 오래된 전설이 떠난다)` : ''}`),
     el('div', { className: 'legend-picks' }, ...cards),
+    detail,
     el('div', { className: 'game-confirm-actions' }, el('button', { type: 'button', className: 'game-confirm-cancel', onclick: close }, '남기지 않기'), go)));
   document.body.append(overlay);
 }
@@ -3049,10 +3107,7 @@ const doctrineCount = (d: DoctrineId, kinds: UnitKind[]) => {
   return countOf(d, kinds, doctrineCtx(army, Math.max(0, cap - kinds.length)));
 };
 /** One plain rule for every relic and doctrine: 원거리 is any blow shot or thrown, 근접 any struck hand to hand, whoever deals it. */
-const termNote = (text: string) => [
-  ...(/원거리 공격|근접 공격/.test(text) ? [el('small', { className: 'term-note' }, '원거리 공격 = 쏘거나 던지는 모든 공격(활·쇠뇌·투창·투석·투척 도끼) · 근접 공격 = 붙어서 치는 공격(활병이 칼을 뽑아 칠 때도)')] : []),
-  ...(/병종/.test(text) ? [el('small', { className: 'term-note' }, '근접 병종 = 근접만 하는 병종과 투척 병종 · 원거리 병종 = 활·석궁 병종')] : []),
-];
+const termNote = (_text: string): Node[] => []; // 원거리·근접 기준 문구는 뺌 (병종 칩이 말해 줌)
 /** A doctrine as a banner card: who it counts, how many of them now, its three steps with the reached ones lit. */
 function doctrineCard(d: DoctrineId, kinds: UnitKind[], extra: { held?: boolean } = {}) {
   const D = DOCTRINES[d], n = doctrineCount(d, kinds), tier = doctrineTier(n, d);
@@ -4296,14 +4351,18 @@ function marchIntro(b: Battle) {
 const cardUnits = (g: string) => battle.units.filter((u) => u.side === 'ally' && (g.startsWith('#') ? u.id === Number(g.slice(1)) : u.squad === Number(g.slice(1))));
 /** 부대 AI: the squads the player left to fight for themselves, kept from fight to fight. */
 type AutoMode = 'line' | 'charge';
-const autoSquads = new Map<number, AutoMode>((() => { try { const v = JSON.parse(localStorage.getItem('isles.autoSquads') ?? '{}'); return (Array.isArray(v) ? v.map((q: number) => [q, 'charge']) : Object.entries(v).map(([q, m]) => [Number(q), m])) as [number, AutoMode][]; } catch { return []; } })());
+// each kept with the very men it was given to: a squad made anew under that number (other men) starts as the player's own, never delegated
+type AutoKeep = { m: AutoMode; ids: number[] };
+const autoSquads = new Map<number, AutoKeep>((() => { try { const v = JSON.parse(localStorage.getItem('isles.autoSquads2') ?? '{}'); return Object.entries(v).filter(([, k]) => k && typeof k === 'object' && Array.isArray((k as AutoKeep).ids)).map(([q, k]) => [Number(q), k as AutoKeep]); } catch { return []; } })());
 let autoAppliedTo: Battle | null = null;
 function renderCards() {
   if (autoAppliedTo !== battle) { // a new fight: the squads left to the AI take it up at once
     autoAppliedTo = battle;
-    if (guideOpen(army, 'delegate')) for (const [q, m] of autoSquads) { // each squad its own body, as it was delegated
-      const ids = battle.units.filter((u) => u.side === 'ally' && !u.fallen && !selfSteered(u) && (u.squad ?? 1) === q).map((u) => u.id);
-      if (ids.length) setAuto(battle, ids, true, m === 'line');
+    if (guideOpen(army, 'delegate')) for (const [q, k] of autoSquads) { // each squad its own body, as it was delegated: only while it is still mostly the same men
+      const men = battle.units.filter((u) => u.side === 'ally' && !u.fallen && !selfSteered(u) && (u.squad ?? 1) === q), ids = men.map((u) => u.id);
+      const kept = men.filter((u) => k.ids.includes(u.armyId)).length;
+      if (ids.length && kept * 2 >= ids.length && kept > 0) setAuto(battle, ids, true, k.m === 'line');
+      else autoSquads.delete(q);
     }
   }
   const allies = battle.units.filter((u) => u.side === 'ally');
@@ -4604,7 +4663,7 @@ const COACH = {
         title: '전투를 맡길 수도 있습니다',
         body: coarse
           ? '위임은 부대 단위로만 됩니다. 아래 부대 카드로 부대 전체를 고른 뒤 오른쪽 「위임」 버튼을 누르면 진형 위임: 대열을 갖춰 전진하며 스스로 싸웁니다. 한 번 더 누르면 돌진 위임, 또 누르면 해제. 위임 중에도 병사를 골라 명령할 수 있고, 명령을 마치면 다시 부대로 돌아갑니다.'
-          : '위임은 부대 단위로만 됩니다. 숫자 키(1~9)로 부대 전체를 고른 뒤 W(또는 오른쪽 「위임」 버튼)를 누르면 진형 위임: 대열을 갖춰 전진하며 스스로 싸웁니다. 한 번 더 누르면 돌진 위임, 또 누르면 해제. 위임 중에도 병사를 골라 명령할 수 있고, 명령을 마치면 다시 부대로 돌아갑니다.',
+          : '위임은 부대 단위로만 됩니다. 숫자 키(1~9)로 부대 전체를 고른 뒤 R(또는 오른쪽 「위임」 버튼)를 누르면 진형 위임: 대열을 갖춰 전진하며 스스로 싸웁니다. 한 번 더 누르면 돌진 위임, 또 누르면 해제. 위임 중에도 병사를 골라 명령할 수 있고, 명령을 마치면 다시 부대로 돌아갑니다.',
         get hint() { return coarse ? '👆 부대 카드 누르고 위임 버튼' : `⌨ 1 → ${keysOf(keyMap, 'delegate')}, 또는 Alt+1 한 번에 (부대 카드 우클릭도 됨)`; },
       },
       {
@@ -5110,24 +5169,31 @@ function damageTabs(b: Battle, basic: Node[]): Node[] {
   const all = [...rows.values()].map((r) => ({ ...r, name: !r.hero && r.n > 1 ? `${r.name} ×${r.n}` : r.name }));
   if (!all.some((r) => r.dealt + r.got > 0)) return basic;
   const home = el('div', { className: 'end-tab-pane' }, ...basic);
-  const list = el('div', { className: 'meter-list' }), meter = el('div', { className: 'end-tab-pane meter' }, list);
-  const tabs = ['결과', '가한 피해', '받은 피해'].map((t) => el('button', { type: 'button', className: 'meter-tab', textContent: t }));
-  const show = (i: number) => {
-    tabs.forEach((t, j) => t.classList.toggle('on', i === j));
-    home.hidden = i !== 0; meter.hidden = i === 0;
-    if (i === 0) return;
-    const k = i === 1 ? 'dealt' : 'got';
+  // the three pages laid one over another, the window as tall as the tallest: a tab changes what shows, never where the buttons are
+  const pane = (k: 'dealt' | 'got') => {
     const sorted = all.filter((r) => r[k] > 0).sort((x, y) => y[k] - x[k]), top = sorted[0]?.[k] || 1, sum = sorted.reduce((n, r) => n + r[k], 0);
-    list.className = `meter-list ${k}`;
-    list.replaceChildren(...sorted.map((r) => el('div', { className: `meter-row${r.hero ? ' hero' : ''}` },
+    const list = el('div', { className: `meter-list ${k}` }, ...sorted.map((r) => el('div', { className: `meter-row${r.hero ? ' hero' : ''}` },
       el('span', { className: 'meter-name', textContent: r.name }),
       el('span', { className: 'meter-bar' }, el('i', { style: `width:${(100 * r[k] / top).toFixed(1)}%` })),
       el('span', { className: 'meter-num', textContent: `${Math.round(r[k])} · ${Math.round(100 * r[k] / sum)}%` }))));
     if (!sorted.length) list.append(el('p', { className: 'meter-none', textContent: '기록 없음' }));
+    return el('div', { className: 'end-tab-pane meter' }, list);
   };
+  const panes = [home, pane('dealt'), pane('got')];
+  const tabs = ['결과', '가한 피해', '받은 피해'].map((t, i) => el('button', { type: 'button', className: 'meter-tab', title: 'Q · E로 탭 이동' }, ...(i === 0 ? [el('kbd', { className: 'tab-key' }, 'Q')] : []), t, ...(i === 2 ? [el('kbd', { className: 'tab-key' }, 'E')] : [])));
+  const show = (i: number) => { tabs.forEach((t, j) => t.classList.toggle('on', i === j)); panes.forEach((p, j) => p.classList.toggle('off', i !== j)); };
   tabs.forEach((t, i) => { t.onclick = () => { if (!t.classList.contains('on')) { sfx.ui('tab'); show(i); } }; });
   show(0);
-  return [el('div', { className: 'meter-tabs end-tabs' }, ...tabs), home, meter];
+  const bar = el('div', { className: 'meter-tabs end-tabs' }, ...tabs);
+  // Q 왼쪽 · E 오른쪽: through the tabs from the keyboard, while this page is up (it goes once the bar is off the page)
+  const onKey = (e: KeyboardEvent) => {
+    if (!bar.isConnected) { removeEventListener('keydown', onKey); return; }
+    if ((e.code !== 'KeyQ' && e.code !== 'KeyE') || e.repeat || e.ctrlKey || e.altKey || e.metaKey || document.querySelector('.game-confirm-overlay')) return;
+    const at = tabs.findIndex((t) => t.classList.contains('on')), to = Math.max(0, Math.min(tabs.length - 1, at + (e.code === 'KeyE' ? 1 : -1)));
+    e.preventDefault(); if (to !== at) tabs[to].click();
+  };
+  setTimeout(() => addEventListener('keydown', onKey), 0);
+  return [bar, el('div', { className: 'end-tab-stack' }, ...panes)];
 }
 function finish(won: boolean) {
   fighting = false;
@@ -5660,9 +5726,9 @@ function toggleAuto() {
   for (const q of squads) setAuto(battle, us.filter((u) => (u.squad ?? 1) === q).map((u) => u.id), !!next, next === 'line'); // each squad its own body
   for (const q of new Set(us.map((u) => u.squad ?? 1))) { // a squad wholly left to itself stays so next fight
     const all = allies().filter((u) => (u.squad ?? 1) === q), m = all[0]?.autoMode;
-    if (m && all.every((u) => u.autoMode === m)) autoSquads.set(q, m); else autoSquads.delete(q);
+    if (m && all.every((u) => u.autoMode === m)) autoSquads.set(q, { m, ids: all.map((u) => u.armyId) }); else autoSquads.delete(q);
   }
-  try { localStorage.setItem('isles.autoSquads', JSON.stringify(Object.fromEntries(autoSquads))); } catch { /* private mode */ }
+  try { localStorage.setItem('isles.autoSquads2', JSON.stringify(Object.fromEntries(autoSquads))); localStorage.removeItem('isles.autoSquads'); } catch { /* private mode */ }
   updateHud();
   const who = squads.map((q) => `${q}부대`).join('·');
   toast(next === 'line' ? `${who} 진형 위임 · 대열을 갖춰 전진` : next === 'charge' ? `${who} 돌진 위임 · 각자 가까운 적에게` : `${who} 위임 해제 · 그 자리에 정지`);
@@ -6252,8 +6318,8 @@ function frame(now: number) {
       // Never chase a single hitch. Auto mode reduces resolution only on sustained slow frames
       // when simulation does not already dominate; it restores quality after stable headroom.
       if (quality === 'auto' && now - autoChangedAt >= 5000) {
-        const next = mean > 23 && p90 > 25 && perfSim / n < 10 ? Math.max(.75, autoCap - .25)
-          : mean < 16 && p90 < 18 && now - autoChangedAt > 10000 ? Math.min(devicePixelRatio, 2, autoCap + .25) : autoCap;
+        const next = mean > 23 && p90 > 25 && perfSim / n < 10 ? Math.max(.6, autoCap - .25)
+          : mean < 16 && p90 < 18 && now - autoChangedAt > 10000 ? Math.min(devicePixelRatio, 2, autoCap + .25) : autoCap; // above the budget only once frames have room
         if (next !== autoCap) { autoCap = next; autoChangedAt = now; qualityPick(); }
       }
       perfFrames = []; perfSim = perfView = perfSpikes = 0; perfAt = now;

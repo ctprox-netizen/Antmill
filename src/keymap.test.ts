@@ -7,7 +7,7 @@ const mem = () => { const m = new Map<string, string>(); return { getItem: (k: s
 test('battle keys: out of the box every action has its own key, none twice', () => {
   const map = defaultKeys(), seen = new Set<string>();
   for (const a of KEY_ACTIONS) for (const k of map[a.id]) { assert.ok(!seen.has(k), k); seen.add(k); }
-  assert.equal(actionOf(map, 'KeyW'), 'delegate');
+  assert.equal(actionOf(map, 'KeyR'), 'delegate');
   assert.equal(actionOf(map, 'Digit1'), null);
 });
 
@@ -15,7 +15,7 @@ test('battle keys: a key already used swaps the two actions, a squad number is r
   const store = mem(), map = loadKeys(store);
   assert.equal(bindKey(map, 'delegate', 'KeyA'), 'attack');
   assert.equal(actionOf(map, 'KeyA'), 'delegate');
-  assert.equal(actionOf(map, 'KeyW'), 'attack');
+  assert.equal(actionOf(map, 'KeyR'), 'attack');
   assert.equal(bindKey(map, 'delegate', 'Digit3'), false);
   assert.equal(actionOf(map, 'KeyA'), 'delegate');
   assert.equal(bindKey(map, 'pace', 'KeyD'), null);

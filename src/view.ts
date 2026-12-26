@@ -30,7 +30,7 @@ type ModelName = (typeof MODELS)[number];
 export type Assets = Record<ModelName, GLTF>;
 /** Models wanted only later in a run (4장's props, public/models/ch4.glb): fetched in the background once the game is open,
  *  so they cost the first load nothing. A battle drawn before one has come simply goes without it. */
-export const lateModels: { ch4?: GLTF; city?: GLTF; throne?: GLTF; siege?: GLTF } = {};
+export const lateModels: { walls?: GLTF; ch4?: GLTF; city?: GLTF; throne?: GLTF; siege?: GLTF; bars?: GLTF; castle?: GLTF; palace?: GLTF } = {};
 
 export async function loadAssets(onProgress: (done: number, total: number) => void): Promise<Assets> {
   const loader = new GLTFLoader();
@@ -46,6 +46,10 @@ export async function loadAssets(onProgress: (done: number, total: number) => vo
   void loader.loadAsync(`${import.meta.env.BASE_URL}models/ch4.glb`).then((g) => { lateModels.ch4 = g; }, () => { /* the battles draw without them */ });
   void loader.loadAsync(`${import.meta.env.BASE_URL}models/city.glb`).then((g) => { lateModels.city = g; }, () => { /* the old town's own houses then */ });
   void loader.loadAsync(`${import.meta.env.BASE_URL}models/throne.glb`).then((g) => { lateModels.throne = g; }, () => { /* the palace goes without */ });
+  void loader.loadAsync(`${import.meta.env.BASE_URL}models/walls.glb`).then((g) => { lateModels.walls = g; }, () => { /* the siege set's walls then */ });
+  void loader.loadAsync(`${import.meta.env.BASE_URL}models/palace.glb`).then((g) => { lateModels.palace = g; }, () => { /* the palace from the hall set then */ });
+  void loader.loadAsync(`${import.meta.env.BASE_URL}models/castle.glb`).then((g) => { lateModels.castle = g; }, () => { /* the capital's gate in code then */ });
+  void loader.loadAsync(`${import.meta.env.BASE_URL}models/barricade.glb`).then((g) => { lateModels.bars = g; }, () => { /* the street's barricades from the town set then */ });
   void loader.loadAsync(`${import.meta.env.BASE_URL}models/siege.glb`).then((g) => { lateModels.siege = g; }, () => { /* walls, gate, camp and palace stonework in code then */ });
   void Promise.all(UNIT_MODELS.map(async (k) => {
     try {
@@ -173,6 +177,7 @@ export class View {
   private cart: THREE.Group | null = null; // 호송: the supply cart, rolled along with b.shrine
   private cartRing: THREE.Mesh | null = null; // ...and the ground it must be stood within to roll
   private fires: { flames: THREE.Mesh[]; light: THREE.PointLight; x: number; y: number; z: number }[] = []; // 모닥불 진지
+  private streetRings: { rim: THREE.Mesh; fill: THREE.Mesh; kind: 'district' | 'prison'; i: number }[] = []; // 시가전: where to stand, on the ground (blue ours, orange the Crown's; it fills as it is taken)
   private flagRing: { fill: THREE.Mesh; rim: THREE.Mesh } | null = null; // 진지 돌파: a gold disc fills as the banner is taken
   private called = new Map<string, number>(); // 상성 callouts: when each unit last had each word
   private clock = 0;
@@ -549,7 +554,7 @@ export class View {
     this.seals = [];
     this.cart = null;
     this.cartRing = null;
-    this.flagRing = null;
+    this.flagRing = null; this.streetRings = [];
     this.fires = [];
     this.throneW = null; this.throneFx = { beams: [], drops: new Map(), crown: null, dark: false, doorsDown: false };
   }
@@ -875,6 +880,18 @@ export class View {
       this.world.add(rim, fill);
       this.flagRing = { rim, fill };
     }
+    if (b.street) {
+      const ring = (x: number, z: number, r: number, kind: 'district' | 'prison', i: number) => {
+        const y = groundAt(b.island, x, z) + 0.05;
+        const rim = new THREE.Mesh(new THREE.RingGeometry(r - 0.12, r, 48).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: 0xffb747, transparent: true, opacity: 0.8, depthWrite: false }));
+        const fill = new THREE.Mesh(new THREE.CircleGeometry(r - 0.12, 48).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: 0x69b8ff, transparent: true, opacity: 0.3, depthWrite: false }));
+        rim.position.set(x, y, z); fill.position.set(x, y + 0.005, z); fill.scale.setScalar(0.001);
+        rim.userData.noMirror = fill.userData.noMirror = true; rim.renderOrder = fill.renderOrder = 2;
+        this.world.add(rim, fill); this.streetRings.push({ rim, fill, kind, i });
+      };
+      b.street.districts.forEach((d, i) => { if (i > 0) ring(d.x, d.z, STREET.flagR, 'district', i); });
+      b.street.prisons.forEach((p, i) => ring(p.x, p.z, 1.8, 'prison', i));
+    }
     this.huts = (b.huts ?? []).map((h) => { const g = hut(b.island, h, this.assets.build, b.realm); this.world.add(g); return g; });
     this.seals = (b.seals ?? []).map((_, i) => {
       const g = toWorld(b.island.graves[i]), y = groundAt(b.island, g.x, g.z) + 0.04;
@@ -930,7 +947,7 @@ export class View {
         }
       } else if (b.island.throne && lateModels.throne && throneFor(b)) { // 왕궁 결전: the courtyard, the stairs, the palace and its throne hall
         this.barricades = []; this.districtFlags = [];
-        const w = throneWorks(b.island, throneFor(b)!.map, lateModels.throne, lateModels.city);
+        const w = throneWorks(b.island, throneFor(b)!.map, lateModels.throne, lateModels.city, lateModels.siege ? (n) => fitKit(lateModels.siege!, n) : undefined, lateModels.palace ? (n) => ownFit(lateModels.palace!, n) : undefined);
         this.world.add(bakeStatic(w.still)); this.world.add(w.doors); this.world.add(w.broken);
         for (const g of [...w.chandeliers, ...w.fallen]) { g.userData.noMirror = true; this.world.add(g); }
         this.throneW = w;
@@ -1247,7 +1264,22 @@ diffuseColor *= texture2D(map, wuv);
     return new Promise((done) => { this.march = { t: 0, hold: HOLD, cam: CAM, end: Math.max(CAM + 2, last + shift + 0.8), units, zoom: this.camera.zoom, from, home, done }; });
   }
   /** 공성: each ram where the battle has it, on the ground, turned up the road; a wreck sags and darkens, then is gone. */
-  private ramFrame(b: Battle) {
+  private doorKick = 0; // 공성: the gate's doors jolting from a ram's blow (1 at the blow, dying away)
+  private ramFrame(b: Battle, real = 0.016) {
+    const st = b.clash!, doors = this.siege?.doors ?? [];
+    if (doors.length && !st.breached) {
+      this.doorKick = Math.max(0, this.doorKick - real * 5);
+      const hurt = 1 - (st.gateHp ?? 1) / (st.gateMax ?? 1), k = this.doorKick;
+      for (const d of doors) {
+        const base = (d.userData.base ??= { p: d.position.clone(), r: d.rotation.clone() }) as { p: THREE.Vector3; r: THREE.Euler };
+        const ax = Math.sin(base.r.y), az = Math.cos(base.r.y); // the way the doors face (into the arch)
+        const push = k * 0.18 + hurt * 0.06;
+        d.position.set(base.p.x + ax * push, base.p.y, base.p.z + az * push);
+        d.rotation.set(base.r.x - k * 0.05 - hurt * 0.04, base.r.y + Math.sin(this.clock * 40) * k * 0.02, base.r.z + hurt * 0.03);
+        d.traverse((o) => { const m = (o as THREE.Mesh).material as THREE.MeshLambertMaterial | undefined; if (m && 'color' in m) { if (!o.userData.own) { (o as THREE.Mesh).material = m.clone(); o.userData.own = true; o.userData.c0 = m.color.clone(); }
+          const mm = (o as THREE.Mesh).material as THREE.MeshLambertMaterial; mm.color.copy(o.userData.c0).multiplyScalar(1 - hurt * 0.4 + k * 0.5); } }); // darker as it splinters; a pale flash at each blow
+      }
+    }
     const live = new Set<number>();
     for (const r of b.clash!.rams!) {
       live.add(r.id);
@@ -1503,7 +1535,7 @@ diffuseColor *= texture2D(map, wuv);
     if (this.intro) this.landingFrame(real);
     if (this.march) this.marchFrame(real);
     if (this.tour) this.tourFrame(real);
-    if (b.clash?.rams) this.ramFrame(b);
+    if (b.clash?.rams) this.ramFrame(b, real);
     if (b.throne && this.throneW) this.throneFrame(b, real);
     if ((this.intro || this.march) && !this.warmed) this.warmUp();
     this.seaTime.value = this.clock;
@@ -1559,6 +1591,17 @@ diffuseColor *= texture2D(map, wuv);
       });
       f.light.intensity = 1.9 + 0.5 * Math.sin(t * 11) * Math.sin(t * 7.3);
       if (Math.random() < 0.04) this.burst(new THREE.Vector3(f.x, f.y + 0.5, f.z), '#ffb04a', 1, 0.9, new THREE.Vector3(0, 1, 0), 0.035, 0.7, f.y);
+    }
+    for (const r of this.streetRings) { // 시가전's rings: blue once ours, orange while the Crown's, filling as it is taken
+      const st = b.street; if (!st) break;
+      const rim = r.rim.material as THREE.MeshBasicMaterial;
+      if (r.kind === 'district') {
+        const d = st.districts[r.i], f = d.ours ? 1 : Math.min(1, d.held / STREET.capture);
+        r.fill.scale.setScalar(Math.max(0.001, f)); rim.color.setHex(d.ours ? 0x69b8ff : 0xffb747); rim.opacity = d.ours ? 0.55 : 0.6 + 0.3 * Math.sin(b.t * 4);
+      } else {
+        const p = st.prisons[r.i]; r.rim.visible = r.fill.visible = !p.freed;
+        r.fill.scale.setScalar(Math.max(0.001, Math.min(1, p.held / STREET.freeTime))); rim.opacity = 0.6 + 0.3 * Math.sin(b.t * 4);
+      }
     }
     if (this.flagRing && b.flag) {
       const f = Math.min(1, b.flag.held / (b.island.coastAssault ? 3 : MODE.flagTime));
@@ -2077,6 +2120,7 @@ diffuseColor *= texture2D(map, wuv);
       b.street.stores.forEach((sp, n) => { if (!sp.taken) tag(`store${n}`, 'hut', sp.x, groundAt(b.island, sp.x, sp.z) + 2.4, sp.z, 0, 1, '보급'); });
       b.street.prisons.forEach((pr, n) => { if (!pr.freed) tag(`prison${n}`, 'hut', pr.x, groundAt(b.island, pr.x, pr.z) + 2.6, pr.z, pr.held, STREET.freeTime, '감옥'); });
     }
+    if (b.throne && !b.throne.doors.broken) { const d = b.throne.doors; tag('throneDoor', 'hero shrine', d.x, groundAt(b.island, d.x, d.z + 3) + 6.2, d.z + 0.6, d.hp, d.max, '대문'); } // 왕궁: the great doors' strength
     if (b.clash && !b.clash.breached && this.siege?.gate) { const g = this.siege.gate; tag('siegeGate', 'hero shrine', g.x, g.y + 3.1, g.z, b.clash.gateHp ?? 0, b.clash.gateMax ?? 1, '성문'); } // 공성: the gate's strength
     for (const r of b.clash?.rams ?? []) if (r.wreck === undefined) { const n = b.units.filter((u) => u.crew === r.id && !u.fallen).length; tag(`ram${r.id}`, 'hut', r.x, groundAt(b.island, r.x, r.z) + 1.9, r.z, n, Math.max(n, r.crewMax ?? CLASH.ramCrew), '충차 인원'); }
     for (const v of this.units.values()) {
@@ -2121,8 +2165,7 @@ diffuseColor *= texture2D(map, wuv);
         }
         placed.push({id,t,x:(q.x+1)/2*r.width,y:(1-q.y)/2*r.height-23,w:86,h:28});
       };
-      convoy.map.ambushPoints.forEach((p,i)=>{if(i>=convoy.ambush) mark(p,i,false);});
-      convoy.map.raidPoints.forEach((p,i)=>{if(i>=convoy.raid) mark(p,i,true);});
+      void mark; // 매복·후방 기습 지점 표지는 끔: 어디서 나올지 모르게
     }
     if (b.cart && b.cart.i < b.cart.path.length) {
       const target = b.cart.path.at(-1)!;
@@ -2734,14 +2777,22 @@ diffuseColor *= texture2D(map, wuv);
         const y = groundAt(b.island, e.x, e.z);
         if (e.broken) {
           if (b.street) b.street.bars.forEach((x, i) => { if (x.broken && this.barricades[i]) this.barricades[i].visible = false; }); // 시가전: a barricade down
-          for (const d of this.siege?.doors ?? []) d.visible = false;
+          for (const d of this.siege?.doors ?? []) { // the doors burst apart: planks and iron flying in, the wreck left lying
+            if (d.visible && b.clash) { const at = (d.userData.base?.p ?? d.position).clone(), into = new THREE.Vector3(Math.sin(d.rotation.y), 0.6, Math.cos(d.rotation.y));
+              for (const h of [0.7, 1.6, 2.4]) this.shatterBits(at.clone().add(new THREE.Vector3(0, h, 0)), ['#6b4a2e', '#8a5a33', '#5b3e27', '#7a5636', '#3a3a3a'], 14, 1.6, into); }
+            d.visible = false;
+          }
           if (this.siege) this.siege.rubble.visible = true;
           this.burst(new THREE.Vector3(e.x, y + 1, e.z), '#8a7e6a', 34, 3.2, null, 0.12, 1.4, y);
           this.burst(new THREE.Vector3(e.x, y + 0.8, e.z), '#5b3e27', 18, 2.6, new THREE.Vector3(0, 1, 0), 0.09, 1.1, y);
           this.shake = Math.max(this.shake, 0.35);
         } else {
-          this.burst(new THREE.Vector3(e.x, y + 0.9, e.z), '#a8987a', 6, 1.2, null, 0.06, 0.5, y);
-          this.shake = Math.max(this.shake, 0.05);
+          const d = this.siege?.doors[0], at = d ? (d.userData.base?.p ?? d.position).clone() : new THREE.Vector3(e.x, y, e.z), dy = d ? at.y : y;
+          this.doorKick = 1; // the doors jolt in, flash pale, and darken as they give
+          const out = d ? new THREE.Vector3(-Math.sin(d.rotation.y), 0.5, -Math.cos(d.rotation.y)) : new THREE.Vector3(0, 1, 0);
+          this.shatterBits(at.clone().add(new THREE.Vector3(0, 1.1, 0)).addScaledVector(out, 0.3), ['#6b4a2e', '#8a5a33', '#5b3e27', '#3a3a3a'], 6, 0.7, out);
+          this.burst(new THREE.Vector3(at.x, dy + 1, at.z), '#a8987a', 10, 1.4, null, 0.07, 0.6, dy);
+          this.shake = Math.max(this.shake, 0.09);
         }
         break;
       }
@@ -4157,8 +4208,49 @@ function fitKit(kit: GLTF, name: string, cut = 1, frontOnly = false) {
     mesh.scale.set(W / w, H / h, D / d); mesh.position.set(-(bb.min.x + bb.max.x) / 2 * W / w, -bb.min.y * H / h, -(bb.min.z + bb.max.z) / 2 * D / d);
     mesh.castShadow = mesh.receiveShadow = true; g.add(mesh); return g; } };
 }
+/** One module of the barricade set, its own colours kept: W across, D deep (its stakes toward +z), H high, standing at its middle. */
+function barModule(set: GLTF, name: string, W: number, D: number, H: number) {
+  const g = new THREE.Group(), node = set.scene.getObjectByName(name);
+  if (!node) return g;
+  const src = node.clone(true); src.position.set(0, 0, 0); src.updateMatrixWorld(true); // where it stood in its file is nothing to here
+  const box = new THREE.Box3().setFromObject(src), sz = box.getSize(new THREE.Vector3());
+  src.traverse((o) => { const m = o as THREE.Mesh; if (!m.isMesh) return; const c = (m.material as THREE.MeshStandardMaterial).color;
+    let mat = BAR_MATS.get(c.getHexString() + !!m.geometry.getAttribute('color')); if (!mat) { mat = new THREE.MeshLambertMaterial({ color: c.clone().multiplyScalar(1.05), flatShading: true, vertexColors: !!m.geometry.getAttribute('color') }); BAR_MATS.set(c.getHexString() + !!m.geometry.getAttribute('color'), mat); }
+    m.geometry = floatGeo(m.geometry); m.material = mat; m.castShadow = m.receiveShadow = true; });
+  src.position.set(-(box.min.x + box.max.x) / 2, -box.min.y, -(box.min.z + box.max.z) / 2);
+  const holder = new THREE.Group(); holder.add(src); holder.scale.set(W / sz.x, H / sz.y, D / sz.z); g.add(holder);
+  return g;
+}
+const BAR_MATS = new Map<string, THREE.MeshLambertMaterial>();
+/** A packed file's geometry (quantized: whole numbers read as fractions) as plain floats, once each: merged with others and moved
+ *  (bakeStatic), a packed attribute would be clipped to its own range. */
+const FLOAT_GEOS = new WeakMap<THREE.BufferGeometry, THREE.BufferGeometry>();
+function floatGeo(g: THREE.BufferGeometry) {
+  if (!Object.values(g.attributes).some((a) => a.normalized || !(a.array instanceof Float32Array))) return g;
+  let f = FLOAT_GEOS.get(g);
+  if (!f) {
+    f = g.clone();
+    for (const [n, a] of Object.entries(g.attributes)) {
+      if (!a.normalized && a.array instanceof Float32Array) continue;
+      const out = new Float32Array(a.count * a.itemSize);
+      for (let i = 0; i < a.count; i++) for (let k = 0; k < a.itemSize; k++) out[i * a.itemSize + k] = a.getComponent(i, k);
+      f.setAttribute(n, new THREE.BufferAttribute(out, a.itemSize));
+    }
+    FLOAT_GEOS.set(g, f);
+  }
+  return f;
+}
+/** A piece of one of the game's own sets (its colours kept) measured as fitKit measures the bought ones: its size, and a mesh at any size. */
+function ownFit(set: GLTF, name: string) {
+  const node = set.scene.getObjectByName(name); if (!node) return null;
+  const src = node.clone(true); src.position.set(0, 0, 0); src.updateMatrixWorld(true); // measured as barModule lays it (a packed file's own scale on the node counts)
+  const sz = new THREE.Box3().setFromObject(src).getSize(new THREE.Vector3());
+  return { w: sz.x, h: sz.y, d: sz.z, mesh: (W: number, H: number, D: number) => barModule(set, name, W, D, H) };
+}
 const KIT_MATS = new Map<THREE.Material, THREE.MeshLambertMaterial>(), KIT_GEOS = new Map<THREE.BufferGeometry, THREE.BufferGeometry>(), KIT_CUTS = new Map<string, THREE.BufferGeometry>();
 
+/** The curtain's pieces: the game's own stone set (public/models/walls.glb) when it is in, else the bought siege set's. */
+const wallKit = (kit: GLTF, name: string) => (lateModels.walls ? ownFit(lateModels.walls, name) : null) ?? fitKit(kit, name);
 /** Where along a wWall piece (fractions of its length) its battlements leave gaps: measured off the model, the same on both edges. */
 const WALL_GAPS = [0.145, 0.325, 0.505, 0.68, 0.855];
 function siegeWorks(island: Island, dir: { x: number; z: number }, town = false, kit?: GLTF) {
@@ -4215,14 +4307,15 @@ function siegeWorks(island: Island, dir: { x: number; z: number }, town = false,
     const A = (p: { x: number; z: number }) => p.x * N.x + p.z * N.z;
     if (walk.length) {
       built = true;
-      const wf = island.wallFace, wall = fitKit(kit, 'wWall')!, gp = fitKit(kit, 'wGate')!, foot = fitKit(kit, 'kFooting')!;
+      const wf = island.wallFace, wall = wallKit(kit, 'wWall')!, gp = wallKit(kit, 'wGate')!, foot = wallKit(kit, 'kFooting')!;
       const sOut = wf.out, sIn = wf.in, T = sIn - sOut, K = T / wall.d, HS = 1, WALK = 0.8; // HS: the wall's height to its own scale (1: as modelled, nothing stretched)
       const wl = wall.w * K, fh = foot.h * K * HS, mid = (sOut + sIn) / 2;
       const all = walk.map(toWorld), aMin = Math.min(...all.map(A)) - TILE * 1.1, aMax = Math.max(...all.map(A)) + TILE * 1.1;
       const top = Math.max(...walk.map((t) => { const c = toWorld(t); return groundAt(island, c.x, c.z); })) + 0.04;
       const gateTiles = [...island.tiles.values()].filter((t) => t.gate).map(toWorld);
       const gateA = gateTiles.length ? gateTiles.reduce((m, p) => m + A(p), 0) / gateTiles.length : Infinity;
-      lines = { sOut, sIn, top, K, HS, gateA, lip: 0.14 + 0.1 * wall.h * K * HS }; // lip: from the ground the walk stands on up to the sill of a gap between the battlements
+      lines = { sOut, sIn, top, K, HS, gateA, lip: 0.14 + 0.1 * wall.h * K * HS };
+      island.wallFace!.walk = top + 0.14; // the walk's stone floor as drawn: what stands on it (a banner) stands there, not on the hexes' lower top // lip: from the ground the walk stands on up to the sill of a gap between the battlements
       const gaps: number[] = (wf.gaps = []);
       const pt = (s0: number, a0: number) => ({ x: U.x * s0 + N.x * a0, z: U.z * s0 + N.z * a0 });
       const yawN = Math.atan2(-N.z, N.x);
@@ -4261,18 +4354,18 @@ function siegeWorks(island: Island, dir: { x: number; z: number }, town = false,
     const c = gates.map(toWorld).reduce((a, p) => ({ x: a.x + p.x / gates.length, z: a.z + p.z / gates.length }), { x: 0, z: 0 });
     const ground = groundAt(island, c.x, c.z), yaw = Math.atan2(dir.x, dir.z), side = { x: -dir.z, z: dir.x };
     const foot = Math.min(ground, ...[-2.6, -1.6, 1.6, 2.6].map((k) => groundAt(island, c.x + dir.x * k, c.z + dir.z * k))) - 0.1;
-    const gp = fitKit(kit, 'wGate')!, dr = fitKit(kit, 'kDoors')!, K = lines.K, T = lines.sIn - lines.sOut;
+    const gp = wallKit(kit, 'wGate')!, dr = wallKit(kit, 'kDoors')!, K = lines.K, T = lines.sIn - lines.sOut;
     const GW = gp.w * K, nat = gp.h * K * lines.HS, GH = Math.max(nat * 0.85, (lines.top + 0.14 - foot) / 0.8); // its walk level with the wall's
     const sc = c.x * dir.x + c.z * dir.z, at = (s0: number) => ({ x: c.x + dir.x * (s0 - sc), z: c.z + dir.z * (s0 - sc) });
     const dl = Math.hypot(dir.x, dir.z) || 1, Ux = dir.x / dl, Uz = dir.z / dl, Nx = -Uz, Nz = Ux; // the wall's own frame (unit), as its pieces were laid in
     const P = (s0: number) => ({ x: Ux * s0 + Nx * lines.gateA, z: Uz * s0 + Nz * lines.gateA }), mid = (lines.sOut + lines.sIn) / 2;
     const place = P(mid);
-    const p = gp.mesh(GW, GH, T); p.position.set(place.x, foot, place.z); p.rotation.y = Math.atan2(-Nz, Nx); group.add(p); // its length along the wall, as the wall's pieces
+    const p = gp.mesh(GW, GH, T * gp.d / wallKit(kit, 'wWall')!.d); p.position.set(place.x, foot, place.z); p.rotation.y = Math.atan2(-Nz, Nx); group.add(p); // its length along the wall, as the wall's pieces
     for (const g of WALL_GAPS) island.wallFace?.gaps?.push(lines.gateA + (g - 0.5) * GW); // its battlements' gaps, spaced as the wall's
     // the doors fill the arch's mouth (wGate: arch 0.39 of its length, 0.58 of its height)
-    const archW = GW * 0.35, dh = GH * 0.53, d = dr.mesh(archW, dh, dr.d * archW / dr.w), q = P(lines.sOut + 1.2); // set back in the arch, its edges behind the frame
+    const archW = GW * 0.35, dh = GH * 0.53, d = dr.mesh(archW, dh, dr.d * archW / dr.w), q = P(lines.sOut + CLASH.door); // set back in the arch where the battle's gate stands solid (chapter4Clash's posts)
     d.position.set(q.x, foot, q.z); d.rotation.y = Math.atan2(Ux, Uz); group.add(d); doors.push(d);
-    const wreck = fitKit(kit, 'doorSmashed');
+    const wreck = wallKit(kit, 'doorSmashed');
     if (wreck) { const m = wreck.mesh(archW * 1.1, wreck.h * archW * 1.1 / wreck.w, wreck.d * archW * 1.1 / wreck.w); m.position.set(q.x + dir.x * 0.4, ground - wreck.h * archW * 1.1 / wreck.w * 0.3, q.z + dir.z * 0.4); m.rotation.y = yaw + 0.3; rubble.add(m); }
     { const m = P(lines.sOut); gate = { x: m.x, z: m.z, y: foot + GH * 0.62 - 3.1 + 0.8 }; } // its bar just over the arch's crown, over the middle of the gate as it stands
   } else if (gates.length) {
@@ -4296,10 +4389,18 @@ function siegeWorks(island: Island, dir: { x: number; z: number }, town = false,
   // and the Crown's own ladders up the wall's back from the yard, the same kind (stone steps stood out from the wall like a ramp)
   for (const t of island.tiles.values()) if (t.ladder && t.ramp >= 0) {
     const l = siegeLadder(island, t, true); if (!l) continue;
-    const {foot,head,y0,y1:y1w,run:runW}=l;
-    // over the wall's lip into the gap between its battlements, on the same slope (the walk itself stands lower)
-    const rise = lines ? Math.max(0, lines.top + lines.lip + 0.9 - y1w) : 0, slope = runW / Math.max(0.1, y1w - y0);
-    const y1 = y1w + rise, run = runW + rise * slope * 0, len = Math.hypot(run, y1 - y0), rungs = Math.max(6, Math.round(len / 0.4)), yaw = l.yaw;
+    let {foot,head,y0,y1,run}=l, yaw = l.yaw;
+    const wf = island.wallFace;
+    if (lines && wf) { // 공성: stood against the wall's face as drawn (not the hexes'), its foot well out on the ground, its top over the lip into a gap
+      const nx = -wf.uz, nz = wf.ux, fu = foot.x * wf.ux + foot.z * wf.uz, a = foot.x * nx + foot.z * nz;
+      const inner = fu > (lines.sOut + lines.sIn) / 2, face = inner ? lines.sIn : lines.sOut, out = inner ? 1 : -1;
+      const at = (k: number) => ({ x: wf.ux * (face + out * k) + nx * a, z: wf.uz * (face + out * k) + nz * a });
+      y1 = lines.top + lines.lip + 0.9;
+      const lean = Math.max(1.6, (y1 - groundAt(island, at(2).x, at(2).z)) * 0.3);
+      foot = at(lean + 0.45); head = at(0.45); y0 = groundAt(island, foot.x, foot.z);
+      run = Math.hypot(head.x - foot.x, head.z - foot.z); yaw = Math.atan2(head.x - foot.x, head.z - foot.z);
+    }
+    const len = Math.hypot(run, y1 - y0), rungs = Math.max(6, Math.round(len / 0.4));
     const g = new THREE.Group();
     g.position.set((foot.x + head.x) / 2, (y0 + y1) / 2, (foot.z + head.z) / 2);
     g.rotation.order = 'YXZ'; g.rotation.y = yaw; g.rotation.x = Math.atan2(run,y1-y0);
@@ -4417,7 +4518,25 @@ function cityWorks(island: Island, map: Chapter4Street, units: Unit[], city: GLT
   }
   // barricades: across each one's spots, a tipped cart, a crate heap and rubble turned across the street, by turns
   const bars: THREE.Group[] = [], BAR = ['cartTipped', 'crateHeap', 'rubble'];
+  if (lateModels.bars) { // the barricade set (made for these streets): modules side by side across each barricade's spots, stakes toward the gate side
+    const spots = new Map<number, { x: number; z: number }[]>();
+    for (const t of island.tiles.values()) if (t.barricade !== undefined) { const l = spots.get(t.barricade) ?? []; l.push(toWorld(t)); spots.set(t.barricade, l); }
+    for (const [i, ps] of spots) {
+      const st = map.bars[i], dir = st.dir, sd = { x: -dir.z, z: dir.x }, seed = i * 7 + 3;
+      const al = ps.map((p) => (p.x - st.at.x) * dir.x + (p.z - st.at.z) * dir.z), side = ps.map((p) => (p.x - st.at.x) * sd.x + (p.z - st.at.z) * sd.z);
+      const a0 = Math.min(...al), a1 = Math.max(...al), s0 = Math.min(...side) - 1.35, s1 = Math.max(...side) + 1.35;
+      const L = s1 - s0, n = Math.max(1, Math.round(L / 3)), wEach = L / n, depth = Math.max(2.8, a1 - a0 + 2.4), am = (a0 + a1) / 2;
+      const g = Object.assign(new THREE.Group(), { userData: { noMirror: true } });
+      for (let k = 0; k < n; k++) {
+        const sm = s0 + wEach * (k + 0.5), c = { x: st.at.x + dir.x * am + sd.x * sm, z: st.at.z + dir.z * am + sd.z * sm };
+        const m = barModule(lateModels.bars, 'bar' + 'ABC'[(seed + k) % 3], wEach + 0.15, depth, 1.75);
+        m.position.set(c.x, groundAt(island, c.x, c.z) - 0.03, c.z); m.rotation.y = Math.atan2(-dir.x, -dir.z) + ((seed + k) % 3 - 1) * 0.04; g.add(m);
+      }
+      bars[i] = g;
+    }
+  }
   for (const t of island.tiles.values()) {
+    if (lateModels.bars) break;
     if (t.barricade === undefined) continue;
     const g = (bars[t.barricade] ??= Object.assign(new THREE.Group(), { userData: { noMirror: true } }));
     const c = toWorld(t), seed = Math.abs(t.q * 31 + t.r * 17), name = BAR[seed % 3], dir = map.bars[t.barricade].dir;
@@ -4525,6 +4644,16 @@ function castleGate(island: Island, at = { x: 0, z: -31.2 }, yaw = 0) {
     const mesh = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), m); mesh.position.set(x, base + y, zz); mesh.castShadow = mesh.receiveShadow = true; g.add(mesh); return mesh;
   };
   const wallH = 5.6, towerH = 8.6, gateW = 4.4, gateH = 4.6, tw = 4.2;
+  if (lateModels.castle?.scene.getObjectByName('castleGate')) { // the castle set (made to these very measures): curtain, gatehouse, towers, the doors swung wide; the flags as before
+    const m = barModule(lateModels.castle, 'castleGate', 42.9, 4.9, 11.3); m.position.set(0, base - 0.02, z); g.add(m);
+    for (const side of [-1, 1]) {
+      const x = side * (gateW / 2 + tw / 2);
+      const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.06, 2.6, 6), iron); pole.position.set(x, base + towerH + 2.1, z + 0.3); g.add(pole);
+      const flag = new THREE.Mesh(new THREE.PlaneGeometry(1.5, 0.9), cloth); flag.position.set(x + 0.78, base + towerH + 2.85, z + 0.3); g.add(flag);
+      const mark = new THREE.Mesh(new THREE.PlaneGeometry(0.42, 0.3), white); mark.position.set(x + 0.78, base + towerH + 2.85, z + 0.32); g.add(mark);
+    }
+    return g;
+  }
   // the curtain on either side of the gatehouse, running into the rock at both ends
   for (const side of [-1, 1]) {
     const from = gateW / 2 + tw, to = 19, len = to - from, cx = side * (from + len / 2);
@@ -4561,7 +4690,8 @@ function castleGate(island: Island, at = { x: 0, z: -31.2 }, yaw = 0) {
 }
 
 function banner(island: Island, at: { x: number; z: number }, realm: Realm) {
-  const g = new THREE.Group(), y = groundAt(island, at.x, at.z);
+  const g = new THREE.Group(), wf = island.wallFace, su = wf ? at.x * wf.ux + at.z * wf.uz : 0;
+  const y = wf?.walk !== undefined && su > wf.out - 0.2 && su < wf.in + 0.2 ? Math.max(groundAt(island, at.x, at.z), wf.walk) : groundAt(island, at.x, at.z);
   const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.035, 1.6, 6).translate(0, 0.8, 0), new THREE.MeshLambertMaterial({ color: '#5a3c24', flatShading: true }));
   const cloth = new THREE.Mesh(new THREE.PlaneGeometry(0.62, 0.42, 4, 1).translate(0.33, 1.32, 0), new THREE.MeshLambertMaterial({ color: realm === 'dead' ? '#3d4a3a' : '#8a2420', side: THREE.DoubleSide, flatShading: true }));
   const pos = cloth.geometry.attributes.position; // a little ripple in the cloth

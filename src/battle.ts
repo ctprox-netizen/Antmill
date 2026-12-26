@@ -1517,10 +1517,23 @@ function nearestActiveEnemy(b: Battle, u: Unit): Unit | undefined {
 
 /** Send some allies to a point on the island, in formation: melee in front facing the threat, heroes next, shooters behind. */
 export function order(b: Battle, ids: number[], c: { x: number; z: number }, instant = false, fight = false, patrol = false, keep = false) {
-  const to = tileAt(b, c.x, c.z);
+  let to = tileAt(b, c.x, c.z);
   if (!to) return;
   const members = b.units.filter((u) => ids.includes(u.id) && alive(u) && u.side === 'ally');
   if (!members.length) return;
+  if (to.wall) { // a click on a wall, a gate or a barricade: the nearest open ground before it, on the side they come from
+    const mx = members.reduce((a, u) => a + u.x, 0) / members.length, mz = members.reduce((a, u) => a + u.z, 0) / members.length;
+    let best: Tile | undefined, score = Infinity;
+    for (const t of b.island.tiles.values()) {
+      if (t.wall) continue;
+      const p = toWorld(t), d = Math.hypot(p.x - c.x, p.z - c.z);
+      if (d > 6) continue;
+      const s = d + 0.35 * Math.hypot(p.x - mx, p.z - mz);
+      if (s < score) { score = s; best = t; }
+    }
+    if (!best) return;
+    to = best; c = toWorld(best);
+  }
   for (const u of members) { u.stance = undefined; u.lineMarch = false; } // a move ends a 유지 명령 (and is the player's, unless the squad's own step says otherwise)
   const threat = toWorld(nearestThreat(b, to));
   let fx = threat.x - c.x, fz = threat.z - c.z;

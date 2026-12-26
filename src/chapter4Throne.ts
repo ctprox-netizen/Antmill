@@ -23,7 +23,7 @@ const YARD = { z0: 11 * K, z1: 34 * K, w: 14 * K }; // the courtyard
 const SIDE = { z0: 12 * K, z1: 33 * K, x0: 17 * K, x1: 24 * K }; // a walled side yard either side (|x| x0..x1), out of reach
 const STAIR = { z0: 2 * K, z1: 11 * K, main: 6.5 * K, sideIn: 9.6 * K, sideOut: 13 * K }; // the stairs: the broad one in the middle, a narrow one at either side
 const TERRACE = { z0: -3 * K, z1: 2 * K, w: 14 * K };
-const FACADE = { z0: -5.2 * K, z1: -3 * K, door: 2.7 * K }; // the palace front, the great doors across the middle of it
+const FACADE = { z0: -5.2 * K, z1: -3 * K, door: 1.5 * K }; // the palace front, the great doors across the middle of it
 const HALL = { z0: -36 * K, z1: -5.2 * K, w: 12 * K }; // the throne hall
 const TOP = 3; // the terrace's and the hall's level
 const PILLARS = [-13, -19.5, -26, -32.5, -39].flatMap((z) => [-1, 1].flatMap((s) => [{ x: s * 9.5, z }, { x: s * 15, z }])); // two rows a side down the nave
@@ -57,7 +57,7 @@ export function makeChapter4Throne(seed = 619): Chapter4Throne {
       t = base(levelAt(p.z)); t.trail = 'paved'; t.road = true; t.stair = true;
       if (ax >= STAIR.main && ax < STAIR.sideIn) { t.wall = true; delete t.road; delete t.stair; } // the stone flanks between the stairs
     } else if (p.z > TERRACE.z0 && p.z <= TERRACE.z1 && ax < TERRACE.w) { t = base(TOP); t.trail = 'paved'; t.road = true; }
-    else if (p.z > FACADE.z0 && p.z <= FACADE.z1 && ax < TERRACE.w) { t = base(TOP); t.wall = true; if (ax < FACADE.door) t.gate = true; }
+    else if (p.z > FACADE.z0 && p.z <= FACADE.z1 && ax < TERRACE.w) { t = base(TOP); t.wall = true; t.trail = 'paved'; if (ax < FACADE.door) t.gate = true; }
     else if (p.z > HALL.z0 && p.z <= HALL.z0 + 0 + (HALL.z1 - HALL.z0) && ax < HALL.w) {
       t = base(TOP); t.hall = true; t.trail = 'paved'; t.road = true;
       if (ax < 3) t.carpet = true;

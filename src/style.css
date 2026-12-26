@@ -9544,6 +9544,10 @@ body.show-info-on #village .hire-board .hire-cell:not(.empty):not(.sold) .hire-t
 #end .end-tabs { max-width: 520px; margin: 0 auto 8px; }
 #end .end-tab-pane[hidden] { display: none; }
 #end .meter-tabs { display: flex; gap: 6px; margin-bottom: 6px; }
+#end .end-tab-stack { display: grid; }
+#end .end-tab-stack > .end-tab-pane { grid-area: 1 / 1; min-width: 0; }
+#end .end-tab-stack > .end-tab-pane.off { visibility: hidden; pointer-events: none; }
+#end .end-tab-stack > .meter { align-self: start; }
 #end .meter-tab { flex: 1; padding: 5px 0; border-radius: 4px; border: 1px solid #0000002e; background: #0000001a; color: #6b5a3e; font-size: 13px; font-weight: 700; cursor: pointer; }
 #end .meter-tab.on { color: #fff3d6; background: #5a4128; border-color: #c99a52; }
 #end .meter-list { max-height: 52vh; align-content: start; overflow-y: auto; display: grid; gap: 3px; }
@@ -9597,3 +9601,22 @@ body.letterbox::after { bottom: 0; transform-origin: bottom; }
 .class-chip.throw { color: #e8e1c8; background: #3b3726; border-color: #8e8559; }
 .class-chip.swap { color: #e2d4ff; background: #2f2547; border-color: #7a62b5; }
 .class-chips { margin-top: 2px; }
+
+/* 호의가 있어야 고용되는 칸: 한눈에 잠긴 칸으로 (흐리게 + 가운데 자물쇠 + 문구) */
+#village .hire-cell.locked img { filter: grayscale(1) brightness(.45); }
+#village .hire-cell.locked .hire-cost { opacity: .35; }
+#village .hire-cell.locked .hire-trait { opacity: .4; }
+#village .hire-shut { position: absolute; left: 50%; top: 40%; transform: translate(-50%, -50%); display: flex; flex-direction: column; align-items: center; gap: 3px; padding: 4px 8px; border-radius: 6px; background: rgba(14, 11, 7, .82); border: 1px solid #b99a5c; color: #f1dfb4; font-size: 12px; font-weight: 800; white-space: nowrap; pointer-events: none; }
+#village .hire-shut-lock { position: relative; width: 16px; height: 12px; margin-top: 7px; border-radius: 2px; background: #e2c98f; }
+#village .hire-shut-lock::before { content: ''; position: absolute; left: 3px; top: -8px; width: 6px; height: 7px; border: 2px solid #e2c98f; border-bottom: 0; border-radius: 5px 5px 0 0; }
+
+/* 전설로 남길 용사: 고른 병사의 기질·설명 */
+.legend-pick-traits { font-size: 11px; color: #e7cf98; line-height: 1.3; text-align: center; }
+.legend-detail { margin: 4px 0 8px; padding: 8px 10px; border-radius: 8px; border: 1px solid #6b5030; background: rgba(20, 14, 8, .55); text-align: left; min-height: 64px; }
+.legend-detail-head { display: flex; gap: 8px; align-items: baseline; }
+.legend-detail-note { margin: 4px 0; font-size: 13px; color: #d9c9a6; }
+.legend-detail-trait { display: flex; gap: 8px; align-items: baseline; margin: 4px 0; font-size: 13px; }
+.legend-detail .traits { margin: 4px 0; }
+
+#show-info-box .info-key { margin-left: 4px; padding: 0 5px; border-radius: 3px; border: 1px solid #c99a5299; background: #0000003a; font: 700 11px/1.5 inherit; color: #e9d5a8; }
+#end .meter-tab .tab-key { margin: 0 6px; padding: 0 4px; border-radius: 3px; border: 1px solid #00000033; background: #0000001f; font: 700 10.5px/1.5 inherit; opacity: .8; }

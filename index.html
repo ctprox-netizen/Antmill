@@ -108,6 +108,12 @@
     <div data-tab="control" class="settings-check"><input type="checkbox" id="always-confine" aria-label="항상 마우스 가두기"></div>
     <h2 data-tab="control" class="set-h">전투 단축키</h2>
     <div data-tab="control" id="key-binds" class="key-binds"></div>
+    <h2 data-tab="game" class="set-h">글자 크기</h2>
+    <div data-tab="game" id="text-size-pick" class="ui-pick" role="radiogroup" aria-label="글자 크기">
+      <button data-text="1" role="radio"><b>작게</b><small>예전 크기</small></button>
+      <button data-text="1.1" role="radio"><b>보통</b><small>기본</small></button>
+      <button data-text="1.2" role="radio"><b>크게</b><small>1.2배</small></button>
+    </div>
     <label data-tab="game" class="set-h" for="boss-tips">보스 패턴 안내 항상 보기</label>
     <div data-tab="game" class="settings-check"><input type="checkbox" id="boss-tips" aria-label="보스 패턴 안내 항상 보기" title="끄면 한 번 이긴 보스의 패턴 안내를 생략한다"></div>
     <label data-tab="game" class="set-h" for="first-tips">처음 보는 것 안내</label>
@@ -208,7 +214,7 @@
     <h1 id="village-title"></h1>
     <p id="village-text"></p>
     <div id="village-hire" class="choices"></div>
-    <footer><span id="village-gold"></span><label id="show-info-box" class="hide-roles" title="모든 칸에 강점과 기질 표시"><input type="checkbox" id="show-info"> 정보 보기</label><button id="village-squads" type="button">부대 보기</button><button id="leave" class="primary">떠나기</button></footer>
+    <footer><span id="village-gold"></span><label id="show-info-box" class="hide-roles" title="모든 칸에 강점과 기질 표시 (R)"><input type="checkbox" id="show-info"> 정보 보기 <kbd class="info-key">R</kbd></label><button id="village-squads" type="button">부대 보기</button><button id="leave" class="primary">떠나기</button></footer>
   </section>
 
   <section id="setup" class="panel sheet wide" hidden aria-labelledby="setup-title">

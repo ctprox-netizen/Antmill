@@ -1221,7 +1221,7 @@ export const MODE = {
   cartHp: 520, // 호송: the cart's health on the first island, a little more further in
   cartSpeed: 0.6, // ...how fast it rolls (a soldier walks about 2)
   cartNear: 3, // ...it rolls only with one of the living this close
-  cartBlock: 1.4, // ...and stops while one of the foe stands this close
+  cartBlock: 2.4, // ...and stops while one of the foe stands this close (past shrineReach 1.5 and the crowd round it: one striking the cart always stops it)
   cartRadius: 0.5, // ...and it is solid: bodies go round it, never through
   escortSpan: 0.9, // ...after the first, each wave rises once the cart has rolled its share of this much of the road (3 waves: at 30% and 60%)
   guardRing: 2.2, bowRing: 1.25, guardGap: 1.35, ringStep: 0.8, stakeGap: 1.3, stakeMax: 5.4, stakeRing: 3.3, stakeRadius: 0.45, gatePost: 0.68, postRadius: 0.2, laneClear: 0.6, // 진지 돌파: palisade sections this far out from the banner, each this solid
@@ -1844,7 +1844,7 @@ export const STREET = {
   legionHack: 0.5, // 0.230.5: the coalition hacks too, at half the army's rate
   jab: 0.8, jabReach: 2.6, // 0.230.5: the melee behind a barricade jab over it at the men hacking at it (this share of a blow, this near)
   hackReach: 3.2, // how close to a barricade spot a soldier must be to hack at it
-  allyEvery: 6, allyCap: 12, legionPower: 0.8, garrison: 3, // the coalition comes in at the gate (0.230.5: 2.4 s / 18 before, it flooded in); this many of it stay to hold each district taken
+  allyEvery: 20, allyCap: 5, legionPower: 0.8, garrison: 2, // the coalition comes in at the gate, now and then (0.230.8: 6 s / 12 before, still too many: it fought the town for the army); this many of it stay to hold each district taken
   camps: [0, 3, 3, 2], // 0.230.5: the Crown's posts in each district's yards (the town's open ground held, not left empty)
   campKinds: [['crownShield', 'crownCrossbow', 'crownMace'], ['crownPike', 'crownCrossbow', 'crownShield'], ['crownHeavy', 'crownCrossbow', 'crownPike']] as UnitKind[][],
   storeBand: 4, // the coalition's fighters waiting at each store in a back street
@@ -1889,6 +1889,7 @@ export const THRONE = {
   prune: 25,
 };
 export const CLASH = {
+  door: 1.5, // how far in from the wall's outer face the gate's doors hang: drawn there, and solid there in the battle
   deployed: 20, // ordinary soldiers taken in, as at the coast; heroes besides
   first: 1, // seconds before the first fighters come in
   allyEvery: 1.5, // on average, seconds between one coalition fighter and the next coming in: one at a time, from anywhere along its edge
