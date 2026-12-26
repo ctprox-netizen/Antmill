@@ -26,7 +26,7 @@ export interface Tile extends Hex {
 export interface Island {
   coastAssault?: true;
   clash?: true; // 4장 3번 노드: the long ridge up to the old capital's gate
-  wallFace?: { ux: number; uz: number; out: number; in: number }; // 공성: the curtain's outer and inner faces (p·u), where its ladders lean
+  wallFace?: { ux: number; uz: number; out: number; in: number; gaps?: number[] }; // gaps: where along the wall its battlements leave a gap (set by the view's wall pieces) // 공성: the curtain's outer and inner faces (p·u), where its ladders lean
   convoy?: true; // 4장 2번 노드: the forest valley the siege train comes up
   street?: true; // 4장 4번 노드: the streets inside the gate, up to the palace square
   throne?: true; // 4장 5번 노드: the palace stairs, its great doors and the throne hall behind them

@@ -326,12 +326,12 @@ export const slotCost = (army: Army, slot: HireSlot) => {
   const t = UNITS[slot.kind].tier ?? 1, base = isHouse(slot.origin) ? 2 : 1; // a house's root is its 2티어
   return hireCost(army, slot.origin) + (t > 1 ? HIRE.veteranExtra : 0) + (t > base && t >= 3 ? HIRE.eliteExtra : 0) + (isHouse(slot.origin) ? nobleExtraAt(army.route.chapter) : 0);
 };
-/** Cells right of the open ones need 호의 with that people. */
+/** Cells right of the open ones need 호의 with that people; a house's (귀한 손님) open once that many of its guests are hired. */
 export const slotOpen = (army: Army, slot: HireSlot, col: number) => col < HIRE.open || rankOf(army, slot.origin) >= 1;
 /** Why a cell cannot be hired now, or '' if it can. */
 export function slotBlock(army: Army, slot: HireSlot, col: number): string {
   if (slot.sold) return '매진';
-  if (!slotOpen(army, slot, col)) return `${ORIGINS[slot.origin].name.split(' ')[0]} 호의 필요`;
+  if (!slotOpen(army, slot, col)) return isHouse(slot.origin) ? `귀한 손님 ${Math.min(repOf(army, slot.origin), REP.ranks[1])}/${REP.ranks[1]}명 고용하면 합류` : `${ORIGINS[slot.origin].name.split(' ')[0]} 호의 필요`;
   if (!hasRoom(army)) return '부대 정원이 가득 찼다';
   if (army.gold < slotCost(army, slot)) return '금화가 모자란다';
   return '';

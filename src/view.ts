@@ -3725,7 +3725,7 @@ function siegeField(island: Island, dir: { x: number; z: number }, seed: number,
     const d = wallAt - along(p), k = rand();
     if (d < 14 && k < 0.16) { const m = add(new THREE.Mesh(disc, scorch), jit(p).x, jit(p).z, 0.03); const s = 0.7 + rand() * 1.2; m.scale.set(s * (0.8 + rand() * 0.6), 1, s); }
     else if (props && k >= 0.16 && k < 0.217 && !t.road && !t.tree && clearWay(p)) { // the sculpted leavings: ladders, a shield-cart, carts, fascines, a wrecked catapult
-      const q = jit(p, TILE * 0.4), pick = d < 12 ? (k < 0.18 ? 'brokenLadder' : k < 0.195 ? 'mantlet' : null) : (k < 0.195 ? 'fascines' : k < 0.205 ? 'brokenCart' : k < 0.209 ? 'catapultWreck' : null);
+      const q = jit(p, TILE * 0.4), pick = d < 12 ? (k >= 0.18 && k < 0.195 ? 'mantlet' : null) : (k < 0.195 ? 'fascines' : k < 0.205 ? 'brokenCart' : k < 0.209 ? 'catapultWreck' : null);
       const size: Record<string, { h?: number; len?: number }> = { brokenLadder: { len: 2.4 }, mantlet: { h: 1.0 }, fascines: { len: 1.3 }, brokenCart: { len: 1.5 }, catapultWreck: { len: 2.2 } };
       if (pick) add(piece(props, pick, size[pick]), q.x, q.z);
     } else if (d < 12 && k >= 0.16 && k < 0.18) { // a broken ladder down on the ground (each kind its own slice of k: 2%)
@@ -4159,6 +4159,8 @@ function fitKit(kit: GLTF, name: string, cut = 1, frontOnly = false) {
 }
 const KIT_MATS = new Map<THREE.Material, THREE.MeshLambertMaterial>(), KIT_GEOS = new Map<THREE.BufferGeometry, THREE.BufferGeometry>(), KIT_CUTS = new Map<string, THREE.BufferGeometry>();
 
+/** Where along a wWall piece (fractions of its length) its battlements leave gaps: measured off the model, the same on both edges. */
+const WALL_GAPS = [0.145, 0.325, 0.505, 0.68, 0.855];
 function siegeWorks(island: Island, dir: { x: number; z: number }, town = false, kit?: GLTF) {
   const group = new THREE.Group(); group.userData.noMirror = true;
   const stone = new THREE.MeshLambertMaterial({ color: town ? '#b9a78a' : '#7f7a70' }), tower = new THREE.MeshLambertMaterial({ color: town ? '#5f5a55' : '#958f83' }), wood = new THREE.MeshLambertMaterial({ color: '#5b3e27' }), iron = new THREE.MeshLambertMaterial({ color: '#2b2a29' });
@@ -4188,7 +4190,7 @@ function siegeWorks(island: Island, dir: { x: number; z: number }, town = false,
       roof.receiveShadow = true; band.castShadow = true; group.add(roof, band);
     }
   };
-  if (!(kit && !town && kit.scene.getObjectByName('kWall'))) { course(walk.filter((t) => !t.tower), stone); course(walk.filter((t) => t.tower), tower); }
+  if (!(kit && !town && island.wallFace && kit.scene.getObjectByName('wWall'))) { course(walk.filter((t) => !t.tower), stone); course(walk.filter((t) => t.tower), tower); }
   // the parapet: two merlons on every edge of the walk that gives onto open ground; a tower's taller
   const spots: { x: number; y: number; z: number; yaw: number; h: number }[] = [];
   for (const t of walk) {
@@ -4204,76 +4206,43 @@ function siegeWorks(island: Island, dir: { x: number; z: number }, town = false,
   // 0.230.5: with the kit (public/models/siege.glb) the whole curtain is built of its models, one unbroken run along the wall's
   // line from edge to edge, deep enough to take in the whole band of raised ground (no cliff of the ground shows between pieces);
   // a tower model over each tower, the gatehouse over the gate
-  let built = false, lines: { sOut: number; sIn: number; top: number; dm: number; K: number } | null = null;
-  if (kit && !town && kit.scene.getObjectByName('kWall')) {
-    // 0.230.5: the castle kit (public/models/siege.glb, one sheet, every piece the same height and battlement): all at ONE scale K,
-    // set so the gate piece spans the gateway. A run of wall along the outer face and another along the inner, a stone walk laid between;
-    // under each piece its footing stacked down to the ground; a turret at each corner of a tower's bastion and at each end
+  let built = false, lines: { sOut: number; sIn: number; top: number; K: number; HS: number; gateA: number; lip: number } | null = null;
+  if (kit && !town && island.wallFace && kit.scene.getObjectByName('wWall')) {
+    // 0.230.6: the curtain is one row of the thick wall model (public/models/siege.glb: wWall, wGate, wEnd), each piece the whole wall
+    // front to back (battlements on both edges, one brick walk between), all at one scale, set by the wall's thickness; the gate piece
+    // over the gateway; an end piece at each end; under them their footings down to the ground
     const ul = Math.hypot(dir.x, dir.z) || 1, U = { x: dir.x / ul, z: dir.z / ul }, N = { x: -U.z, z: U.x };
-    const S = (p: { x: number; z: number }) => p.x * U.x + p.z * U.z, A = (p: { x: number; z: number }) => p.x * N.x + p.z * N.z;
-    const curt = walk.filter((t) => !t.tower), cw = curt.map(toWorld);
-    if (cw.length) {
+    const A = (p: { x: number; z: number }) => p.x * N.x + p.z * N.z;
+    if (walk.length) {
       built = true;
-      const wall = fitKit(kit, 'kWall')!, foot = fitKit(kit, 'kFooting')!, turret = fitKit(kit, 'kTurret')!, gateP = fitKit(kit, 'kGate')!;
-      const GATE_HALF = 2.6, K = (GATE_HALF * 2 + 0.3) / gateP.w, WALK = 0.77, TWALK = 0.82;
-      const wl = wall.w * K, wh = wall.h * K, dm = wall.d * K, fh = foot.h * K, fd = foot.d * K;
-      const wf = island.wallFace, all = walk.map(toWorld), sOut = wf ? wf.out : Math.min(...cw.map(S)) - TILE * 0.95, sIn0 = wf ? wf.in : Math.max(...cw.map(S)) + TILE * 0.95;
-      const single = sIn0 - sOut < dm * 2 + 0.4, sIn = single ? sOut + dm : sIn0;
-      const aMin = Math.min(...all.map(A)) - TILE * 1.1, aMax = Math.max(...all.map(A)) + TILE * 1.1;
-      const top = Math.max(...walk.map((t) => { const c = toWorld(t); return groundAt(island, c.x, c.z); })) + 0.04; // over every hex of the wall's top, the towers' too
-      lines = { sOut, sIn, top, dm, K };
-      const pt = (s0: number, a0: number) => ({ x: U.x * s0 + N.x * a0, z: U.z * s0 + N.z * a0 });
-      const yawN = Math.atan2(-N.z, N.x), yawU = Math.atan2(-U.z, U.x);
+      const wf = island.wallFace, wall = fitKit(kit, 'wWall')!, gp = fitKit(kit, 'wGate')!, foot = fitKit(kit, 'kFooting')!;
+      const sOut = wf.out, sIn = wf.in, T = sIn - sOut, K = T / wall.d, HS = 1, WALK = 0.8; // HS: the wall's height to its own scale (1: as modelled, nothing stretched)
+      const wl = wall.w * K, fh = foot.h * K * HS, mid = (sOut + sIn) / 2;
+      const all = walk.map(toWorld), aMin = Math.min(...all.map(A)) - TILE * 1.1, aMax = Math.max(...all.map(A)) + TILE * 1.1;
+      const top = Math.max(...walk.map((t) => { const c = toWorld(t); return groundAt(island, c.x, c.z); })) + 0.04;
       const gateTiles = [...island.tiles.values()].filter((t) => t.gate).map(toWorld);
       const gateA = gateTiles.length ? gateTiles.reduce((m, p) => m + A(p), 0) / gateTiles.length : Infinity;
-      const heads = [...island.tiles.values()].filter((t) => t.ladder).map((t) => siegeLadder(island, t, true)).filter((l) => !!l).map((l) => l!.head);
-      const lowAt = (c: { x: number; z: number }, r: number) => Math.min(...[[0, 0], [r, 0], [-r, 0], [0, r], [0, -r]].map(([i, j]) => groundAt(island, c.x + N.x * i + U.x * j, c.z + N.z * i + U.z * j))) - 0.3;
-      const footings = (c: { x: number; z: number }, len: number, yaw: number, from: number, r: number) => {
-        const low = lowAt(c, r);
-        for (let y = from - fh * 0.97; y + fh > low; y -= fh * 0.97) { const f = foot.mesh(len * 0.99, fh, fd); f.position.set(c.x, y, c.z); f.rotation.y = yaw; group.add(f); }
+      lines = { sOut, sIn, top, K, HS, gateA, lip: 0.14 + 0.1 * wall.h * K * HS }; // lip: from the ground the walk stands on up to the sill of a gap between the battlements
+      const gaps: number[] = (wf.gaps = []);
+      const pt = (s0: number, a0: number) => ({ x: U.x * s0 + N.x * a0, z: U.z * s0 + N.z * a0 });
+      const yawN = Math.atan2(-N.z, N.x);
+      const lowAt = (c: { x: number; z: number }, r: number) => Math.min(...[[0, 0], [r, 0], [-r, 0], [0, T / 2], [0, -T / 2], [r, T / 2], [-r, -T / 2]].map(([i, j]) => groundAt(island, c.x + N.x * i + U.x * j, c.z + N.z * i + U.z * j))) - 0.3;
+      const footings = (c: { x: number; z: number }, len: number, from: number) => {
+        const low = lowAt(c, len / 2);
+        for (let y = from - fh * 0.97; y + fh > low; y -= fh * 0.97) { const f = foot.mesh(len * 0.99, fh, T * 1.04); f.position.set(c.x, y, c.z); f.rotation.y = yawN; group.add(f); }
       };
-      /** one length of wall, its walk at y, its footing under it to the ground */
-      const wallF = fitKit(kit, 'kWall', 0.8, true)!, wallB = fitKit(kit, 'kWall', 0.8)!;
-      const piece = (c: { x: number; z: number }, len: number, yaw: number, y: number, d = dm, kind: 'front' | 'flat' = 'front') => {
-        const k0 = kind === 'front' ? wallF : wallB, p = k0.mesh(len, k0.h * K, d); p.position.set(c.x, y - WALK * wh + 0.14, c.z); p.rotation.y = yaw; group.add(p); // (a little over the ground's own top)
-        // where a battlement was cut away its walk has a hole: the same bricks again, half a battlement along and a hair lower, show through it
-        const sh = len / 12, f2 = wallB.mesh(len, wallB.h * K, d * 0.98); f2.position.set(c.x + Math.cos(yaw) * sh, y - WALK * wh + 0.11, c.z - Math.sin(yaw) * sh); f2.rotation.y = yaw; group.add(f2);
-        footings(c, len, yaw, y - WALK * wh, Math.max(len, d) / 2);
+      const put = (k: NonNullable<ReturnType<typeof fitKit>>, c: { x: number; z: number }, len: number, y: number, deep = T, turn = 0) => {
+        const h = k.h * K * HS, p = k.mesh(len, h, deep); p.position.set(c.x, y - WALK * h + 0.14, c.z); p.rotation.y = yawN + turn; group.add(p);
+        footings(c, len, y - WALK * h + 0.14);
       };
-      const turretAt = (c: { x: number; z: number }, y: number, yaw: number) => {
-        const w = turret.w * K, h = turret.h * K, p = turret.mesh(w, h, turret.d * K); p.position.set(c.x, y - TWALK * h, c.z); p.rotation.y = yaw; group.add(p);
-        footings(c, w, yaw, y - TWALK * h, w / 2);
-      };
-      const walkMat = new THREE.MeshLambertMaterial({ color: '#b5a78f' });
-      const slab = (c: { x: number; z: number }, w: number, d: number, y: number) => { const m = new THREE.Mesh(new THREE.BoxGeometry(w, 0.5, d), walkMat); m.position.set(c.x, y - 0.26, c.z); m.rotation.y = yawN; m.receiveShadow = true; group.add(m); };
-      const runs: [number, number][] = Number.isFinite(gateA) ? [[aMin, gateA - GATE_HALF], [gateA + GATE_HALF, aMax]] : [[aMin, aMax]];
-      for (const [r0, r1] of runs) {
-        const n = Math.max(1, Math.round((r1 - r0) / wl)), len = (r1 - r0) / n;
-        for (let i = 0; i < n; i++) {
-          const am = r0 + (i + 0.5) * len;
-          // one wall, its whole top one brick walk: the battlements along the outer edge only, rows of the same wall (its battlements cut away) behind to the inner face
-          const rows = Math.max(1, Math.round((sIn0 - sOut) / dm)), rd = (sIn0 - sOut) / rows;
-          for (let j = 0; j < rows; j++) piece(pt(sOut + (j + 0.5) * rd, am), len * 1.01, yawN + (j === rows - 1 && j > 0 ? Math.PI : 0), top, rd * 1.02, j === 0 || j === rows - 1 ? 'front' : 'flat');
-        }
-        const end = r0 < (Number.isFinite(gateA) ? gateA : Infinity) ? r0 : r1; // the run's far end, at the ridge's edge: a turret
-        turretAt(pt((sOut + (single ? sIn0 : sIn)) / 2, end), top, yawN);
-      }
-      // the towers: each a bastion standing out from the curtain to where its ladders reach, walled with the same pieces, a turret at either front corner
-      const twT = walk.filter((t) => t.tower), tw = twT.map(toWorld), towers: { x: number; z: number }[] = [];
-      for (const p of tw) if (!towers.some((o) => Math.hypot(o.x - p.x, o.z - p.z) < TILE * 4.5)) towers.push({ ...p });
-      const tTop = tw.length ? Math.max(...twT.map((t) => { const c = toWorld(t); return groundAt(island, c.x, c.z); })) : top;
-      for (const o0 of towers) {
-        const mine = tw.filter((p) => Math.hypot(o0.x - p.x, o0.z - p.z) < TILE * 4.5);
-        const myHeads = heads.filter((h) => Math.hypot(h.x - o0.x, h.z - o0.z) < TILE * 4.5 && S(h) < sOut);
-        const tS = myHeads.length ? Math.min(...myHeads.map(S)) + 0.05 : Math.min(...mine.map(S)) - TILE * 0.95;
-        if (tS > sOut - 0.15) continue;
-        const a0 = Math.min(...mine.map(A)) - TILE * 1.3, a1 = Math.max(...mine.map(A)) + TILE * 1.3;
+      const GW = gp.w * K, gateHalf = GW / 2;
+      const runs: [number, number][] = Number.isFinite(gateA) ? [[aMin, gateA - gateHalf], [gateA + gateHalf, aMax]] : [[aMin, aMax]];
+      // the wall runs on unbroken to the edges of the field: no end pieces, nothing across the walk
+      for (const [a0, a1] of runs) {
+        if (a1 - a0 < 0.3) continue;
         const n = Math.max(1, Math.round((a1 - a0) / wl)), len = (a1 - a0) / n;
-        for (let i = 0; i < n; i++) piece(pt(tS + dm / 2, a0 + (i + 0.5) * len), len * 1.01, yawN, tTop);
-        const sideLen = sOut - tS, m2 = Math.max(1, Math.round(sideLen / wl)), sl = sideLen / m2;
-        if (sideLen > dm) for (const [ae, turn] of [[a0 + dm / 2, Math.PI], [a1 - dm / 2, 0]] as const) for (let i = 0; i < m2; i++) piece(pt(tS + dm + (i + 0.5) * (sideLen - dm) / m2, ae), (sideLen - dm) / m2 * 1.01 + 0.1, yawU + turn, tTop);
-        if (sideLen > dm) slab(pt((tS + sOut) / 2 + dm / 2, (a0 + a1) / 2), a1 - a0 - dm, sideLen, tTop);
-        for (const ae of [a0, a1]) turretAt(pt(tS + dm * 0.3, ae), tTop, yawN);
+        for (let i = 0; i < n; i++) put(wall, pt(mid, a0 + (i + 0.5) * len), len * 1.005, top);
+        for (let i = 0; i < n; i++) for (const g of WALL_GAPS) gaps.push(a0 + (i + g) * len);
       }
     }
   }
@@ -4288,32 +4257,24 @@ function siegeWorks(island: Island, dir: { x: number; z: number }, town = false,
   // the gate: two piers on the wall's line, a lintel over, the doors shut (gone, and their wreck lying in the gateway, once broken)
   const gates = [...island.tiles.values()].filter((t) => t.gate), doors: THREE.Object3D[] = [], rubble = new THREE.Group(); rubble.visible = false; group.add(rubble);
   let gate: { x: number; z: number; y: number } | null = null;
-  if (gates.length && kit && !town && lines && kit.scene.getObjectByName('kGate')) { // 0.230.5: the kit's gate piece at the outer face and at the inner, its doors shut in the outer arch
+  if (gates.length && kit && !town && lines && kit.scene.getObjectByName('wGate')) { // 0.230.6: the thick gate piece, its arch through the wall's whole depth, the doors shut in its outer mouth
     const c = gates.map(toWorld).reduce((a, p) => ({ x: a.x + p.x / gates.length, z: a.z + p.z / gates.length }), { x: 0, z: 0 });
     const ground = groundAt(island, c.x, c.z), yaw = Math.atan2(dir.x, dir.z), side = { x: -dir.z, z: dir.x };
     const foot = Math.min(ground, ...[-2.6, -1.6, 1.6, 2.6].map((k) => groundAt(island, c.x + dir.x * k, c.z + dir.z * k))) - 0.1;
-    const gp = fitKit(kit, 'kGate')!, body = fitKit(kit, 'kWall', 0.74)!, dr = fitKit(kit, 'kDoors')!, K = lines.K;
-    const GW = gp.w * K, GD = gp.d * K, GH = Math.max(gp.h * K * 0.85, (lines.top + 0.14 - foot) / 0.77); // its walk level with the wall's (a little taller or shorter than drawn)
+    const gp = fitKit(kit, 'wGate')!, dr = fitKit(kit, 'kDoors')!, K = lines.K, T = lines.sIn - lines.sOut;
+    const GW = gp.w * K, nat = gp.h * K * lines.HS, GH = Math.max(nat * 0.85, (lines.top + 0.14 - foot) / 0.8); // its walk level with the wall's
     const sc = c.x * dir.x + c.z * dir.z, at = (s0: number) => ({ x: c.x + dir.x * (s0 - sc), z: c.z + dir.z * (s0 - sc) });
-    const faces = lines.sIn - lines.sOut < GD * 2 + 0.4 ? [[lines.sOut + (lines.sIn - lines.sOut) / 2, 0]] : [[lines.sOut + GD / 2, 0], [lines.sIn - GD / 2, Math.PI]];
-    // the outer one keeps its battlements toward the field only, the inner none: the walk over the gate as flat as the rest
-    const gpF = fitKit(kit, 'kGate', 0.8, true)!, gpB = fitKit(kit, 'kGate', 0.8)!;
-    // (the gate piece is drawn facing the other way from the wall's: turned so its kept battlements face out, field side and yard side)
-    faces.forEach(([s0], i) => { const p = gpF.mesh(GW, GH * gpF.h / gp.h, GD), q = at(s0); p.position.set(q.x, foot, q.z); p.rotation.y = yaw + (i ? 0 : Math.PI); group.add(p);
-      const f2 = gpB.mesh(GW, GH * gpB.h / gp.h, GD * 0.98), sh = GW / 12; f2.position.set(q.x + side.x * sh, foot - 0.03, q.z + side.z * sh); f2.rotation.y = yaw; group.add(f2); });
-    if (faces.length > 1) { const flat = fitKit(kit, 'kWall', 0.8)!, span = lines.sIn - lines.sOut - GD * 2 + 0.3, rows = Math.max(1, Math.round(span / lines.dm)), rd = span / rows;
-      for (let j = 0; j < rows; j++) for (const [sh, dy] of [[0, 0], [GW / 12, -0.03]]) { const q = at(lines.sOut + GD - 0.15 + (j + 0.5) * rd), m = flat.mesh(GW, 0.7, rd * 1.02); m.position.set(q.x + side.x * sh, lines.top + 0.14 - 0.7 + dy, q.z + side.z * sh); m.rotation.y = yaw; group.add(m); } } // the walk carried over the passage
-    // the passage between the two: walled each side, up to the walk
-    const archHalf = GW * 0.23, inner = lines.sIn - lines.sOut - GD * 2;
-    if (faces.length > 1 && inner > 0.2) for (const k of [-1, 1]) {
-      const bw = body.w * K, bh = body.h * K, bd = body.d * K * 0.6, mid = at((lines.sOut + lines.sIn) / 2), off = k * (archHalf + bd / 2);
-      for (let y = lines.top - bh; y + bh > foot; y -= bh * 0.97) { const m = body.mesh(Math.min(bw, inner + 0.2), bh, bd); m.position.set(mid.x + side.x * off, y, mid.z + side.z * off); m.rotation.y = yaw + Math.PI / 2; group.add(m); }
-    }
-    const archW = archHalf * 2 + 0.1, dh = dr.h * archW / dr.w, d = dr.mesh(archW, dh, dr.d * archW / dr.w), q = at(faces[0][0] - (faces.length > 1 ? GD * 0.1 : 0));
-    d.position.set(q.x, foot, q.z); d.rotation.y = yaw; group.add(d); doors.push(d);
+    const dl = Math.hypot(dir.x, dir.z) || 1, Ux = dir.x / dl, Uz = dir.z / dl, Nx = -Uz, Nz = Ux; // the wall's own frame (unit), as its pieces were laid in
+    const P = (s0: number) => ({ x: Ux * s0 + Nx * lines.gateA, z: Uz * s0 + Nz * lines.gateA }), mid = (lines.sOut + lines.sIn) / 2;
+    const place = P(mid);
+    const p = gp.mesh(GW, GH, T); p.position.set(place.x, foot, place.z); p.rotation.y = Math.atan2(-Nz, Nx); group.add(p); // its length along the wall, as the wall's pieces
+    for (const g of WALL_GAPS) island.wallFace?.gaps?.push(lines.gateA + (g - 0.5) * GW); // its battlements' gaps, spaced as the wall's
+    // the doors fill the arch's mouth (wGate: arch 0.39 of its length, 0.58 of its height)
+    const archW = GW * 0.35, dh = GH * 0.53, d = dr.mesh(archW, dh, dr.d * archW / dr.w), q = P(lines.sOut + 1.2); // set back in the arch, its edges behind the frame
+    d.position.set(q.x, foot, q.z); d.rotation.y = Math.atan2(Ux, Uz); group.add(d); doors.push(d);
     const wreck = fitKit(kit, 'doorSmashed');
     if (wreck) { const m = wreck.mesh(archW * 1.1, wreck.h * archW * 1.1 / wreck.w, wreck.d * archW * 1.1 / wreck.w); m.position.set(q.x + dir.x * 0.4, ground - wreck.h * archW * 1.1 / wreck.w * 0.3, q.z + dir.z * 0.4); m.rotation.y = yaw + 0.3; rubble.add(m); }
-    gate = { x: c.x, z: c.z, y: ground };
+    { const m = P(lines.sOut); gate = { x: m.x, z: m.z, y: foot + GH * 0.62 - 3.1 + 0.8 }; } // its bar just over the arch's crown, over the middle of the gate as it stands
   } else if (gates.length) {
     const c = gates.map(toWorld).reduce((a, p) => ({ x: a.x + p.x / gates.length, z: a.z + p.z / gates.length }), { x: 0, z: 0 });
     const ground = groundAt(island, c.x, c.z), side = { x: -dir.z, z: dir.x }, yaw = Math.atan2(dir.x, dir.z);
@@ -4335,7 +4296,10 @@ function siegeWorks(island: Island, dir: { x: number; z: number }, town = false,
   // and the Crown's own ladders up the wall's back from the yard, the same kind (stone steps stood out from the wall like a ramp)
   for (const t of island.tiles.values()) if (t.ladder && t.ramp >= 0) {
     const l = siegeLadder(island, t, true); if (!l) continue;
-    const {foot,head,y0,y1,len,yaw,run,rungs}=l;
+    const {foot,head,y0,y1:y1w,run:runW}=l;
+    // over the wall's lip into the gap between its battlements, on the same slope (the walk itself stands lower)
+    const rise = lines ? Math.max(0, lines.top + lines.lip + 0.9 - y1w) : 0, slope = runW / Math.max(0.1, y1w - y0);
+    const y1 = y1w + rise, run = runW + rise * slope * 0, len = Math.hypot(run, y1 - y0), rungs = Math.max(6, Math.round(len / 0.4)), yaw = l.yaw;
     const g = new THREE.Group();
     g.position.set((foot.x + head.x) / 2, (y0 + y1) / 2, (foot.z + head.z) / 2);
     g.rotation.order = 'YXZ'; g.rotation.y = yaw; g.rotation.x = Math.atan2(run,y1-y0);
@@ -4627,7 +4591,8 @@ function buildings(island: Island, model: GLTF, realm: Realm) {
     if (!t.wall || t.house !== undefined || t.barricade !== undefined) continue; // 시가전: its houses and barricades are drawn on their own
     let { x, z } = toWorld(t);
     if (t.coastDefense === 'palisade' && lateModels.siege?.scene.getObjectByName('palisade')) { // 0.230.5: the palisade model, turned across the beach
-      const g = piece(lateModels.siege, 'palisade', { len: 2.5 }); g.position.set(x, groundAt(island, x, z), z); g.rotation.y = ((t.q * 7 + t.r * 3) % 3 - 1) * 0.08; g.userData.noMirror = true; out.push(g); continue;
+      const g = piece(lateModels.siege, 'palisade', { len: 2.5 }); g.position.set(x, groundAt(island, x, z), z); const wf = island.wallFace, jit = (((t.q * 73856093) ^ (t.r * 19349663)) >>> 0) % 1000 / 1000 - 0.5; // 공성전: broadly across the way to the wall, each turned its own way
+      g.rotation.y = wf ? Math.atan2(-wf.uz, wf.ux) + jit * 1.1 : ((t.q * 7 + t.r * 3) % 3 - 1) * 0.08; g.userData.noMirror = true; out.push(g); continue;
     }
     if (t.coastDefense) {
       const g = new THREE.Group();

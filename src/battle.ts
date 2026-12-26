@@ -161,6 +161,7 @@ export interface Unit {
   disarmUntil?: number; // 창대 베기: cannot strike till then
   hShot?: { mul?: number; fire?: number; pierce?: number }; // the next shot: 불화살·관통 볼트·일제 장전
   pledgeAt?: number; // 헤드윅: when 수호의 맹세 can hold someone up again
+  lastStrike?: number; sandUntil?: number; // 모래바람: when it last struck, and till when its fresh rush lasts
   firstShotWave?: number; // 로탄: the wave its 첫 발 was last loosed in
   // heroes' old skills (kept for tests of the old system; no hero carries them now)
   perks?: Set<Perk>;
@@ -3338,8 +3339,8 @@ function targetScore(b: Battle, u: Unit, o: Unit, d: number, anchor: { x: number
 function fortResponse(b: Battle, u: Unit, dt: number): boolean {
   const home = u.home!, flag = b.flag ?? home;
   const threat = b.fortThreat;
-  const attacker = threat && threat.until > b.t && alive(threat.attacker)
-    && d2(flag, threat.attacker) <= MODE.sortieReach ? threat.attacker : null;
+  // whoever shot into the camp, however far off (a longbow on a hill outshoots the old reach): the sortie goes out after them
+  const attacker = threat && threat.until > b.t && alive(threat.attacker) ? threat.attacker : null;
   const role = u.guardRole ?? 'reserve';
   const local = b.units.some(o => alive(o) && o.side === 'ally' && d2(home,o) <= MODE.holdReach);
   const fire = (b.clash && b.units.find(o => o.crew !== undefined && alive(o) && inReach(u,o,b))) || b.units.find(o => alive(o) && o.side === 'ally' && inReach(u,o,b)); // 공성: a ram's crew first
@@ -3365,7 +3366,7 @@ function fortResponse(b: Battle, u: Unit, dt: number): boolean {
     if (near) { u.foe = near; moveTo(b,u,near,dt); return true; }
   }
   if (attacker && (role === 'sortie' || role === 'shooter')) {
-    const cap = role === 'sortie' ? MODE.sortieReach : MODE.holdReach;
+    const cap = role === 'sortie' ? MODE.sortieReach + MODE.sortieFar : MODE.holdReach;
     if (d2(u,home) < cap) {
       u.foe = attacker;
       moveTo(b,u,attacker,dt);
@@ -4413,7 +4414,11 @@ function might(b: Battle, u: Unit, shoot: boolean) {
     if (f.dmg) m *= 1 + f.dmg;
     if (shoot && f.rangedDmg) m *= 1 + f.rangedDmg;
     if (f.lowHpDmg && u.hp < u.maxHp * 0.5) m *= 1 + f.lowHpDmg;
-    if (f.opening && b.t < f.opening.t) m *= f.opening.mul;
+    if (f.opening) { // 모래바람: a soldier coming fresh into a fight (each wave met, after a lull)
+      if (b.t - (u.lastStrike ?? -Infinity) > f.opening.rest) u.sandUntil = b.t + f.opening.t;
+      u.lastStrike = b.t;
+      if (b.t < (u.sandUntil ?? 0)) m *= f.opening.mul;
+    }
     if (f.avenge) m *= 1 + Math.min(DOC_RULE.avengeMax, f.avenge * b.fury); // 전사자의 맹세: each of ours who fell
   }
   if (rel(b, 'bloodFlag')) m *= 1 + 0.1 * Math.min(5, b.fury);

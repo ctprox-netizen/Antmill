@@ -1294,7 +1294,7 @@ function renderCodex() {
           const n = seen[r] ?? 0, d = RELICS[r];
           const art = el('div', { className: 'art' }); art.innerHTML = RELIC_ART[r];
           return el('div', { className: `book t${t}${n ? '' : ' unseen'}` }, art, el('div', {},
-            el('b', {}, n ? d.name : '???'), ...(n && d.fit && RELIC_FIT_TAG[d.fit] ? [el('span', { className: 'fit-tag' }, RELIC_FIT_TAG[d.fit]!)] : []), el('p', {}, n ? d.note : '미발견'),
+            el('b', {}, n ? d.name : '???'), ...(n && d.fit && RELIC_FIT_TAG[d.fit] ? [el('span', { className: 'fit-tag' }, RELIC_FIT_TAG[d.fit]!)] : []), el('p', {}, n ? d.note : '미발견'), ...(n ? termNote(d.note) : []),
             ...(n && d.cost ? [el('p', { className: 'cost' }, `대신 ${d.cost}`)] : [])));
         })];
     }));
@@ -1313,7 +1313,7 @@ function renderCodex() {
           return el('div', { className: `book t4 doc-book${open ? '' : ' locked'}` }, art, el('div', {},
             el('b', {}, D.name), el('span', { className: 'fit-tag' }, D.who),
             ...(open ? [] : [el('p', { className: 'doc-lock' }, `🔒 해금 조건: ${DEED_NOTE[d]}${tally}`)]),
-            el('ol', { className: 'doc-steps' }, ...D.steps.map(([line], i) => el('li', {}, el('em', {}, `${i + 1}단계 · ${at[i]}${countUnit(d)}`), ' ', line)))));
+            el('ol', { className: 'doc-steps' }, ...D.steps.map(([line], i) => el('li', {}, el('em', {}, `${i + 1}단계 · ${at[i]}${countUnit(d)}`), ' ', line))), ...termNote(D.steps.map((x) => x[0]).join(' '))));
         })];
     }));
   } else if (codexTab === 'equipment') {
@@ -3033,7 +3033,7 @@ function relicCard(r: RelicId, extra: { price?: number; fit?: boolean; onclick?:
   const d = RELICS[r];
   const art = el('div', { className: 'art' }); art.innerHTML = RELIC_ART[r];
   return el(extra.onclick ? 'button' : 'div', { className: `relic t${d.tier}`, onclick: extra.onclick ?? null, disabled: !!extra.disabled },
-    art, el('span', { className: `pip rar rar-${d.tier}` }, `(${RELIC_TIER_NAME[d.tier]})`), el('b', {}, d.name), el('p', {}, d.note),
+    art, el('span', { className: `pip rar rar-${d.tier}` }, `(${RELIC_TIER_NAME[d.tier]})`), el('b', {}, d.name), el('p', {}, d.note), ...termNote(d.note),
     ...(d.cost ? [el('p', { className: 'cost' }, `대신 ${d.cost}`)] : []),
     ...(extra.fit ? [el('span', { className: 'fit' }, '지금 부대와 맞음')] : []),
     ...(extra.price !== undefined ? [el('span', { className: 'price' }, `금 ${extra.price}`)] : []));
@@ -3048,6 +3048,8 @@ const doctrineCount = (d: DoctrineId, kinds: UnitKind[]) => {
   const f = here()?.field, cap = f ? musterFor(f, army.route.chapter, army.route.row) : capsOf(army).muster;
   return countOf(d, kinds, doctrineCtx(army, Math.max(0, cap - kinds.length)));
 };
+/** One plain rule for every relic and doctrine: 원거리 is any blow shot or thrown, 근접 any struck hand to hand, whoever deals it. */
+const termNote = (text: string) => /원거리|근접 공격/.test(text) ? [el('small', { className: 'term-note' }, '원거리 공격 = 쏘거나 던지는 모든 공격(활·쇠뇌·투창·투석·투척 도끼) · 근접 공격 = 붙어서 치는 공격')] : [];
 /** A doctrine as a banner card: who it counts, how many of them now, its three steps with the reached ones lit. */
 function doctrineCard(d: DoctrineId, kinds: UnitKind[], extra: { held?: boolean } = {}) {
   const D = DOCTRINES[d], n = doctrineCount(d, kinds), tier = doctrineTier(n, d);
@@ -3056,7 +3058,7 @@ function doctrineCard(d: DoctrineId, kinds: UnitKind[], extra: { held?: boolean 
     el('small', { className: 'doc-kind' }, `교리 · ${docGroup(D)}${extra.held ? ' · 지닌 교리' : ''}`),
     el('b', {}, D.name),
     el('span', { className: 'doc-count' }, `${D.who} ${n}${countUnit(d)}`, el('i', {}, tier ? ` · ${tier}단계` : ' · 아직 0단계')),
-    el('ol', { className: 'doc-steps' }, ...D.steps.map(([line], i) => el('li', { className: i < tier ? 'on' : '' }, el('em', {}, `${stepsAt(d)[i]}${countUnit(d)}`), line))));
+    el('ol', { className: 'doc-steps' }, ...D.steps.map(([line], i) => el('li', { className: i < tier ? 'on' : '' }, el('em', {}, `${stepsAt(d)[i]}${countUnit(d)}`), line))), ...termNote(D.steps.map((x) => x[0]).join(' ')));
 }
 /** A doctrine's picture: its people's crest, or its trade's banner (public/assets/doctrines). */
 const DOCTRINE_ART: Record<DoctrineId, string> = {
@@ -3209,7 +3211,7 @@ function relicTip(r: RelicId, from: HTMLElement) {
   const tip = $('relic-tip'), d = RELICS[r];
   if (!tip.hidden && tip.dataset.r === r) { tip.hidden = true; return; }
   tip.dataset.r = r;
-  tip.replaceChildren(el('b', {}, el('span', { className: `rar rar-${d.tier}` }, `(${RELIC_TIER_NAME[d.tier]})`), ` ${d.name}`), el('p', {}, d.note), ...(d.cost ? [el('p', { className: 'cost' }, `대신 ${d.cost}`)] : []));
+  tip.replaceChildren(el('b', {}, el('span', { className: `rar rar-${d.tier}` }, `(${RELIC_TIER_NAME[d.tier]})`), ` ${d.name}`), el('p', {}, d.note), ...termNote(d.note), ...(d.cost ? [el('p', { className: 'cost' }, `대신 ${d.cost}`)] : []));
   const at = from.getBoundingClientRect();
   tip.style.left = `${Math.max(8, Math.min(innerWidth - 270, at.left))}px`;
   tip.style.top = 'auto';
@@ -3245,7 +3247,7 @@ function spoilIcon(art: string, name: string, tag: string, cls: string, body: ()
   hoverTip(b, body); b.addEventListener('click', () => showTip(b, body));
   return b;
 }
-const spoilRelicTip = (r: RelicId, fit: boolean) => { const d = RELICS[r]; return [el('b', {}, el('span', { className: `rar rar-${d.tier}` }, `(${RELIC_TIER_NAME[d.tier]})`), ` ${d.name}`), el('p', {}, d.note),
+const spoilRelicTip = (r: RelicId, fit: boolean) => { const d = RELICS[r]; return [el('b', {}, el('span', { className: `rar rar-${d.tier}` }, `(${RELIC_TIER_NAME[d.tier]})`), ` ${d.name}`), el('p', {}, d.note), ...termNote(d.note),
   ...(d.cost ? [el('p', { className: 'cost' }, `대신 ${d.cost}`)] : []), ...(fit ? [el('p', { className: 'tip-fit' }, '지금 부대와 맞음')] : [])]; };
 function doctrineTipBody(d: DoctrineId, kinds: UnitKind[], best: boolean) {
   const D = DOCTRINES[d], at = stepsAt(d), n = doctrineCount(d, kinds), tier = doctrineTier(n, d);
@@ -3354,7 +3356,7 @@ function hireCard(k: UnitKind, slot: HireSlot, cost: number, block: string | nul
 }
 const relicTipBody = (r: RelicId, extra: (Node | string)[] = []): (Node | string)[] => {
   const d = RELICS[r];
-  return [el('b', {}, el('span', { className: `rar rar-${d.tier}` }, `(${RELIC_TIER_NAME[d.tier]})`), ` ${d.name}`), el('p', {}, d.note), ...(d.cost ? [el('p', { className: 'cost' }, `대신 ${d.cost}`)] : []), ...extra];
+  return [el('b', {}, el('span', { className: `rar rar-${d.tier}` }, `(${RELIC_TIER_NAME[d.tier]})`), ` ${d.name}`), el('p', {}, d.note), ...termNote(d.note), ...(d.cost ? [el('p', { className: 'cost' }, `대신 ${d.cost}`)] : []), ...extra];
 };
 /** A piece of gear's effects, once each, as chips (the note says the same in words, so it is not shown beside them). */
 const gearChips = (id: EquipmentId) => el('div', { className: 'gear-effects' }, ...gearLines(id).map((t, i) => el('span', { className: i === 0 && gearFit(id) ? 'gear-fit' : '' }, t)));
