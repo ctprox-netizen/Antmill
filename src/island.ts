@@ -17,6 +17,7 @@ export interface Tile extends Hex {
   beach?: boolean; // 4장 상륙지: sand running down into the water, no shore wall
   house?: number; // 4장 시가전: which big house stands on this spot (a wall)
   barricade?: number; // 4장 시가전: which barricade (0, 1, 2) this spot is part of, while it stands (a wall)
+  carpet?: boolean; hall?: boolean; // 왕궁 결전: the red runner, the throne hall's marble
   rampart?: boolean; tower?: boolean; gate?: boolean; ladder?: boolean; stair?: boolean; curtain?: boolean; // curtain: 공성's tall stone wall (its height counts as one level for shots)
   // 4장 공성: the curtain wall's walk, its towers, its gate, a scaling ladder up to a tower
 }
@@ -26,6 +27,7 @@ export interface Island {
   clash?: true; // 4장 3번 노드: the long ridge up to the old capital's gate
   convoy?: true; // 4장 2번 노드: the forest valley the siege train comes up
   street?: true; // 4장 4번 노드: the streets inside the gate, up to the palace square
+  throne?: true; // 4장 5번 노드: the palace stairs, its great doors and the throne hall behind them
   houses?: { x: number; z: number; id: number; len?: number; dep?: number }[]; // 시가전: each big house's middle
   axis?: { x: number; z: number }; // 4장's long fields: the way the army goes (the camera looks along it)
   relief?: number; // world height of a level on continental ground, where it is not INLAND_LEVEL (the ridge stands up higher)

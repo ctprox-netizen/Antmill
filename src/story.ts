@@ -6,7 +6,16 @@ export interface Scene { img: string; text: string }
 
 /** The scenes per realm, in order. img is a file in public/assets/story/. */
 // The chapter-3 stories: 백십자, 황금사자, 푸른늑대.
-export const STORIES: Record<Realm | 'lion' | 'wolf' | 'crown' | 'clash' | 'prologue', Scene[]> = {
+export const STORIES: Record<Realm | 'lion' | 'wolf' | 'crown' | 'clash' | 'prologue' | 'ending' | 'home', Scene[]> = {
+  home: [ // 3장에서 여정을 마무리: the plain ending, the old capital left to the Black Crown
+    { img: 'home-1.webp', text: '우리는 되찾은 옛 국경의 항구에 닻을 내렸다.\n검을 벽에 걸고, 무너진 집들에 다시 지붕을 올렸다.' },
+    { img: 'home-2.webp', text: '저녁이면 바다 건너 옛 왕도 쪽으로 검은 깃발이 보였다.\n왕좌는 여전히 그들의 것이었지만, 우리는 더 이상 떠돌이가 아니었다.' },
+  ],
+  ending: [ // 4장 왕궁 결전, won: the end of the voyage
+    { img: 'crown-throne.webp', text: '검은왕관의 왕 모르반이 왕좌 아래에 쓰러졌다.\n알현실을 지키던 근위대는 무기를 내려놓았다.' },
+    { img: 'crown-fallen.webp', text: '검은 왕관이 대리석 바닥을 굴러 멈췄다.\n바다를 떠돌던 병사들은 텅 빈 왕좌를 오래도록 바라보았다.' },
+    { img: 'crown-dawn.webp', text: '새벽, 우리는 왕관을 바다에 던졌다.\n이 땅에 더는 왕좌 없는 바다를 건너는 자가 없기를 바라며.' },
+  ],
   prologue: [ // a new run, before the first voyage: how the band came to be
     { img: 'dead-1.webp', text: '왕국은 긴 전쟁 끝에 무너졌다.\n왕의 깃발은 떨어졌고, 병사들은 뿔뿔이 흩어졌다.' },
     { img: 'dead-2.webp', text: '섬길 왕도, 돌아갈 고향도 없는 병사들이 하나의 깃발 아래 다시 모였다.\n우리는 폐허가 된 항구를 떠나 이름 모를 바다로 나아갔다.' },
@@ -56,7 +65,7 @@ export const STORIES: Record<Realm | 'lion' | 'wolf' | 'crown' | 'clash' | 'prol
   ],
 };
 
-export function playStory(realm: Realm | 'crown' | 'clash' | 'prologue'): Promise<void> {
+export function playStory(realm: Realm | 'crown' | 'clash' | 'prologue' | 'ending' | 'home'): Promise<void> {
   const scenes = STORIES[realm] ?? [];
   if (!scenes.length) return Promise.resolve();
   const base = import.meta.env.BASE_URL;

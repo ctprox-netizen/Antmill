@@ -30,7 +30,7 @@ export type UnitKind =
   | 'ashenRetainer' | 'ashenKnight' | 'ashenOathKnight'
   | 'wolfHerder' | 'wolfWarrior' | 'wolfHorseBow' | 'wolfVetHorseBow' | 'wolfGuardHorseBow' | 'wolfLightHorse' | 'wolfLancer' | 'wolfEliteLancer' | 'wolfSaber' | 'wolfHorseSword' | 'wolfCataphract' | 'wolfBanner' | 'wolfLasso' | 'wolfKhan'
   | 'hawkRider' | 'hawkArcher' | 'hawkGuard'
-  | 'crownShield' | 'crownPike' | 'crownCrossbow' | 'crownMace' | 'crownHeavy' | 'crownKnight' | 'crownGuard';
+  | 'crownShield' | 'crownPike' | 'crownCrossbow' | 'crownMace' | 'crownHeavy' | 'crownKnight' | 'crownGuard' | 'crownPriest' | 'crownKing';
 
 export interface UnitStats {
   name: string;
@@ -131,6 +131,8 @@ export const UNITS: Record<UnitKind, UnitStats> = {
   crownHeavy: { name: '왕관 중갑병', tier: 3, hp: 83, dmg: 9, cooldown: 1.5, range: MELEE, speed: 1.35, def: 5, wall: true, shield: .35, note: '두꺼운 판금 및 방패. 예비대 전열' },
   crownKnight: { name: '왕관 창기병', tier: 3, hp: 108, dmg: 14, cooldown: 1.35, range: MELEE + .3, speed: 3.8, mounted: true, charge: true, def: 5, eva: 5, note: '예비대 돌격. 장창에 취약' },
   crownGuard: { name: '왕관 친위병', tier: 4, hp: 108, dmg: 12.1, cooldown: 1.45, range: MELEE + .3, speed: 1.35, def: 6, wall: true, antiCharge: true, shield: .3, note: '최종 거점 수비. 정면 방패벽과 돌격 저지' },
+  crownPriest: { name: '왕관 사제', tier: 3, hp: 90, dmg: 6, cooldown: 1.8, range: 6, speed: 1.2, ranged: true, acc: 70, def: 3, note: '최후의 왕좌. 화로를 지키며 왕의 방패를 잇는다. 쓰러지면 빛줄기가 끊긴다' },
+  crownKing: { name: '모르반', tier: 4, hp: 1150, dmg: 16, cooldown: 1.7, range: MELEE + 0.45, speed: 1.4, def: 3, cleave: 1, note: '4장 최종 보스. 검은 칙령·근위대 소집·왕관의 위압·최후의 왕좌' },
   // 해안 도시: 창, 검방, 석궁. 갈래가 셋으로 넓게 퍼진다
   conscript: { name: '해안 징집병', shield: 0.8, tier: 1, origin: 'coast', hp: 60, dmg: 8, cooldown: 1.2, range: MELEE, speed: 2.2, def: 1, eva: 5, note: '창·방패 신병. 화살 조금 막음' },
   spearman: { name: '해안 창병', tier: 2, origin: 'coast', hp: 80, dmg: 9, cooldown: 1.3, range: MELEE + 0.3, speed: 2.0, antiCharge: true, def: 2, eva: 5, note: '돌격 저지, 반격 2배' },
@@ -502,7 +504,7 @@ export const WAVES = {
 /** The dead grow stronger smoothly: tier 1 early, tier 2 becomes standard by island 6, tier 3 by island 8. */
 /** 무게: how far a blow or a collision sends a body. Default 1. Bones fly; armour, shields and horses hold. */
 export const MASS: Partial<Record<UnitKind, number>> = {
-  crownShield:1.4, crownPike:1.2, crownCrossbow:1.1, crownMace:1.4, crownHeavy:1.6, crownKnight:2.1, crownGuard:1.8,
+  crownShield:1.4, crownPike:1.2, crownCrossbow:1.1, crownMace:1.4, crownHeavy:1.6, crownKnight:2.1, crownGuard:1.8, crownPriest:1.2, crownKing:6,
   skeleton: 0.75, archerSkel: 0.7, shaman: 0.7, charger: 0.85, spearSkel: 1.1, shieldSkel: 1.3, armoredSkel: 1.5, general: 4,
   boneKnight: 1.7, pikeSkel: 1.15, halberdSkel: 1.3, bowSkel: 0.75, wraithArcher: 0.8, ghoul: 0.9, boneRider: 2,
   shieldRaider: 1.3, spearRaider: 1.35, frostShield: 1.6, warmonger: 1.1, bloodBreaker: 1.4, huscarl: 1.4, jarl: 4,
@@ -650,6 +652,7 @@ export const BOSS_OWN = {
 export const BOSS_EPITHET: Partial<Record<UnitKind, string>> = {
   general: '왕릉에서 돌아온 자', jarl: '붉은 돛의 도끼', sandLord: '모래바람의 군주', ironMarshal: '잿빛 처형인',
   whiteCaptain: '백십자의 장창벽', lionCommander: '황금사자의 창끝', wolfKhan: '초원을 달리는 바람',
+  crownKing: '검은왕관의 왕',
 };
 /** 보스의 외침: the move's name, called out over the boss's head as it starts it (view.ts). */
 export const BOSS_SAY: Partial<Record<UnitKind, Partial<Record<string, string>>>> = {
@@ -657,6 +660,7 @@ export const BOSS_SAY: Partial<Record<UnitKind, Partial<Record<string, string>>>
   jarl: { spinUp: '도끼 회전베기!', frenzy: '광전사의 고함!', charge: '방패 돌진!' },
   sandLord: { rear: '선회 돌격!', throw: '투창 세례!' },
   ironMarshal: { execWind: '처형!', volleyMark: '일제사격 명령!', shieldwall: '강철 방패벽!' },
+  crownKing: { edictAim: '검은 칙령!', summon: '근위대, 나와라!', awe: '무릎 꿇어라!', throne: '왕좌가 나를 지킨다!', shieldBreak: '이럴 수가...' },
   whiteCaptain: { square: '장창 방진!', hookAim: '갈고리!', swords: '대검 근위, 앞으로!' },
   lionCommander: { lanes: '기사단, 횡대 돌격!', duel: '결투를 청한다!', cry: '사자 군기 아래로!' },
   wolfKhan: { rest: '말을 세워라!', feign: '물러나라!', lassoAim: '늑대 올가미!', throw: '화살비!', phase2: '내가 직접 간다!' },
@@ -754,7 +758,7 @@ export const foeTiers = (n: number): [number, number] => { const sh = tierShares
 export const CROSSBOW_SHOTS: ReadonlySet<UnitKind> = new Set<UnitKind>(['heroBuckler','alpineRetainer','alpineHalberd','alpineGuard','crossbow','arbalest','repeater','paviseGuard','heroXbow','ironRetainer','ironOathguard','ironHouseGuard','ironXbow','heavyXbow','ironPiercer','whiteXbow','whitePavise','whiteVeteranXbow','crownCrossbow','marshCrossbow']);
 export const DIRECT_FIRE: ReadonlySet<UnitKind> = new Set<UnitKind>([...CROSSBOW_SHOTS, 'javelineer', 'axethrower', 'slinger', 'stoneSlinger','nomadJavelin','nomadVeteranJav','nomadEliteJav','marshSling','marshVeteranSling','heroThrow','heroSling']);
 export const SHORT: Partial<Record<UnitKind, string>> = {
-  crownShield:'방패', crownPike:'장창', crownCrossbow:'쇠뇌', crownMace:'철퇴', crownHeavy:'중갑', crownKnight:'창기', crownGuard:'친위', raider: '약탈', shieldRaider: '방패벽', berserkRaider: '분노전사', javelinRaider: '투창', bowRaider: '사냥꾼', spearRaider: '수호자', huscarl: '호위병', hornblower: '뿔나팔', jarl: '족장', frostShield: '서리방패', warmonger: '전쟁광', bloodBreaker: '파쇄자', stormJavelin: '폭풍투창', skeleton: '병사', boneKnight: '철갑기사', pikeSkel: '장창', halberdSkel: '미늘창', bowSkel: '명궁', wraithArcher: '망령궁', ghoul: '약탈귀', boneRider: '기수', charger: '돌격', shieldSkel: '방패', archerSkel: '궁수', armoredSkel: '갑옷', spearSkel: '창병', shaman: '주술사', general: '장군', boneHusk: '잔해', thrall: '노예', sandSlave: '부역병', serf: '농노',
+  crownShield:'방패', crownPike:'장창', crownCrossbow:'쇠뇌', crownMace:'철퇴', crownHeavy:'중갑', crownKnight:'창기', crownGuard:'친위', crownPriest:'사제', crownKing:'왕', raider: '약탈', shieldRaider: '방패벽', berserkRaider: '분노전사', javelinRaider: '투창', bowRaider: '사냥꾼', spearRaider: '수호자', huscarl: '호위병', hornblower: '뿔나팔', jarl: '족장', frostShield: '서리방패', warmonger: '전쟁광', bloodBreaker: '파쇄자', stormJavelin: '폭풍투창', skeleton: '병사', boneKnight: '철갑기사', pikeSkel: '장창', halberdSkel: '미늘창', bowSkel: '명궁', wraithArcher: '망령궁', ghoul: '약탈귀', boneRider: '기수', charger: '돌격', shieldSkel: '방패', archerSkel: '궁수', armoredSkel: '갑옷', spearSkel: '창병', shaman: '주술사', general: '장군', boneHusk: '잔해', thrall: '노예', sandSlave: '부역병', serf: '농노',
   sandLevy: '징집', scimitar: '곡도', twinScimitar: '쌍곡도', gladiator: '검투사', javScout: '척후', sandJavelin: '투창', heatJavelin: '열풍투창', horseScout: '정찰기병', horseRaider: '약탈기병', desertCavalry: '기병대', sandGuard: '호위대', warDrummer: '전고수', sandLord: '군주',
   whiteServant: '짐꾼', whiteRecruit: '신참', whiteSpear: '창병', whitePike: '장창', whiteVeteranPike: '정예장창', whiteAxe: '도끼', whiteHalberd: '미늘창', whiteVeteranHalberd: '정예미늘창', whiteXbow: '쇠뇌', whitePavise: '방패쇠뇌', whiteVeteranXbow: '정예쇠뇌', whiteBanner: '기수', whiteGreatsword: '대검', whiteCaptain: '총대장',
   lionPeasant: '농민', lionMilitia: '민병', lionSword: '검방', lionManAtArms: '중갑', lionRoyalGuard: '근위', lionSquire: '종사', lionKnight: '기사', lionHeavyHorse: '중기병', lionBow: '궁병', lionLongbow: '장궁', lionRoyalBow: '왕실장궁', lionBanner: '기수', lionHoundmaster: '조련사', lionHound: '사냥개', lionCommander: '기사단장',
@@ -1647,7 +1651,7 @@ export const MAX_LEVEL = 9;
 export const asc = (level: number | undefined, lv: number) => (level ?? 1) >= lv;
 export const CAMPAIGN = {
   chapters: 4, // chapter four starts with its coastal assault; final boss not yet authored
-  released: 3, // chapters an ordinary run plays: 4장 is open in 개발자 모드 only until it is finished
+  released: 4, // chapters an ordinary run plays (past 3장 the player may end the voyage there instead: Army.endAt3)
   chapterGold: 160, // between chapters: a purse for the road (enough for the bigger muster, see GROWTH), and the hurt are healed
   armySize: 14, // soldiers kept; heroes come on top
   muster: 7, // soldiers that go into one fight (the rest wait at camp); FIELDS[f].muster moves it per field
@@ -1817,6 +1821,37 @@ export const STREET = {
   freeTime: 3, // seconds at a prison door, its jailers down, to open it
   prisoners: 4, // who walks out of each: fighters of the coalition's people (they join the 포로 부대 after)
   foePower: 1.25, mistWalk: 6, prune: 25,
+};
+/** 4장 5번 노드 · 왕궁 결전: up the palace stairs and through its great doors, then the king in his throne hall. */
+export const THRONE = {
+  deployed: 20,
+  foePower: 1.2,
+  // 1단계 계단 돌파: the courtyard's men, the stairs' guard, the shooters along the terrace, the doors' own
+  yard: ['crownShield', 'crownPike', 'crownMace', 'crownCrossbow', 'crownCrossbow'] as UnitKind[],
+  stairs: ['crownHeavy', 'crownPike', 'crownGuard', 'crownPike', 'crownHeavy'] as UnitKind[],
+  sideStairs: [['crownMace', 'crownShield'], ['crownShield', 'crownMace']] as UnitKind[][],
+  terrace: ['crownCrossbow', 'crownCrossbow', 'crownCrossbow'] as UnitKind[],
+  doorGuard: ['crownGuard', 'crownHeavy', 'crownGuard'] as UnitKind[],
+  doorHp: 260, hack: 1, hackRanged: 0.25, hackReach: 3, // the great doors: hacked down like a barricade, by the army's own only
+  wave: ['crownShield', 'crownMace', 'crownCrossbow'] as UnitKind[], waveEvery: 45, waveFirst: 40, // more out of the palace's side doors onto the terrace while the doors stand
+  sight: 7,
+  // the side yards beyond the walls either side of the stairs: the coalition and the Crown at it there all the while, out of reach
+  sideEach: 4, sideCrown: ['crownShield', 'crownMace', 'crownPike'] as UnitKind[], sideEvery: 3,
+  // 2단계 알현실
+  kingPower: 1.1, guard: ['crownGuard', 'crownHeavy'] as UnitKind[],
+  rise: 3, // seconds the king takes to stand from his throne once the doors are down (he cannot be struck meanwhile)
+  // 검은 칙령: a long line marked on the floor, then he runs it down
+  edictFirst: 8, edictEvery: 14, edictWind: 1.6, edictFrom: 3.5, edictRange: 13, edictOver: 3, edictSpeed: 13, edictWidth: 1.25, edictDmg: 1.15, edictStun: 1.1,
+  // 근위대 소집: guards out of two of the hall's four side doors
+  summonFirst: 22, summonEvery: 40, summon: ['crownShield', 'crownMace'] as UnitKind[], summonCap: 5,
+  // 왕관의 위압: once, below half: everyone of the army near him thrown back and held a moment
+  aweAt: 0.5, aweReach: 7, awePush: 1.8, aweStun: 1.6,
+  // 최후의 왕좌: below 30%, back to the throne; four priests at the braziers hold his shield till they are down
+  throneAt: 0.3, priests: 4, priestPower: 1, broken: 4, // seconds he reels once the shield breaks
+  throneHeal: 0.03, // of his health, a second, while the shield holds and he sits (the priests' doing): it is no place to wait
+  // 샹들리에: each falls once, on whoever is under it when it comes down (the king too)
+  chandFirst: 14, chandEvery: 13, chandWind: 2.6, chandRadius: 2.2, chandDmg: 38, chandKing: 0.07, chandKingStun: 2.4,
+  prune: 25,
 };
 export const CLASH = {
   deployed: 20, // ordinary soldiers taken in, as at the coast; heroes besides

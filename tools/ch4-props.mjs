@@ -34,8 +34,14 @@ const SOURCES_CITY = [
   { file: 'c4.glb', tris: 3500, names: ['rubble', 'stall', 'well', 'cartTipped', 'crateHeap', 'innerGate', 'fountain'] },
   { file: 'c5.glb', tris: 3500, names: ['bannerRed', 'bannerBlue', 'prison', 'scaffold', 'lantern', 'fallenStatue'] },
 ];
-const CITY = process.env.SET === 'city';
+// 4장 왕궁 결전 (SET=throne → public/models/throne.glb)
+const SOURCES_THRONE = [
+  { file: 'c1.glb', tris: 4000, names: ['brokenThrone', 'balustrade', 'fallenChandelier', 'wallBallista', 'altar', 'brokenPillar'] },
+  { file: 'c2.glb', tris: 4000, names: ['pillar', 'throne', 'brazier', 'greatDoors', 'chandelier', 'tapestry'] },
+];
+const CITY = process.env.SET === 'city', THRONE_SET = process.env.SET === 'throne';
 if (CITY) SOURCES_ALL.splice(0, SOURCES_ALL.length, ...SOURCES_CITY);
+if (THRONE_SET) SOURCES_ALL.splice(0, SOURCES_ALL.length, ...SOURCES_THRONE);
 const SOURCES = process.env.ONLY ? SOURCES_ALL.filter((x) => process.env.ONLY.split(',').includes(x.file)) : SOURCES_ALL;
 
 const [dir, flag] = process.argv.slice(2);
@@ -156,7 +162,7 @@ for (const src of SOURCES) {
 if (!list) {
   doc.createExtension(EXTMeshoptCompression).setRequired(true).setEncoderOptions({ method: EXTMeshoptCompression.EncoderMethod.QUANTIZE });
   await doc.transform(prune(), meshopt({ encoder: MeshoptEncoder, level: 'medium' }));
-  const outPath = path.join(path.dirname(new URL(import.meta.url).pathname), '..', 'public', 'models', CITY ? 'city.glb' : 'ch4.glb');
+  const outPath = path.join(path.dirname(new URL(import.meta.url).pathname), '..', 'public', 'models', CITY ? 'city.glb' : THRONE_SET ? 'throne.glb' : 'ch4.glb');
   await io.write(outPath, doc);
   console.log(report.join('\n'));
 }

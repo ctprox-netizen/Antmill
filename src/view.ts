@@ -2,11 +2,13 @@
 import * as THREE from 'three';
 import { GLTFLoader, type GLTF } from 'three/addons/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
-import { type WoundId, BATTLE, CLASH, STREET, DIRECT_FIRE, CROSSBOW_SHOTS, GENERAL, bossKit, BOSS_SAY, BOSS_OWN, BOSS_EPITHET, GOAL, MODE, PERKS, RAID, REALMS, UNITS, type Realm, type UnitKind } from './data.ts';
+import { type WoundId, BATTLE, CLASH, STREET, THRONE, DIRECT_FIRE, CROSSBOW_SHOTS, GENERAL, bossKit, BOSS_SAY, BOSS_OWN, BOSS_EPITHET, GOAL, MODE, PERKS, RAID, REALMS, UNITS, type Realm, type UnitKind } from './data.ts';
 import { Figure, setUnitModel } from './figure.ts';
 import { coastFor } from './chapter4Enemies.ts';
 import { convoyFor, type Chapter4Convoy } from './chapter4Convoy.ts';
 import { streetFor, type Chapter4Street } from './chapter4Street.ts';
+import { throneFor } from './chapter4Throne.ts';
+import { throneWorks, crownMesh, throneMist, type ThroneWorks } from './throneView.ts';
 import { type Chapter4Coast } from './chapter4Coast.ts';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { Flora, swaying } from './flora.ts';
@@ -27,7 +29,7 @@ type ModelName = (typeof MODELS)[number];
 export type Assets = Record<ModelName, GLTF>;
 /** Models wanted only later in a run (4장's props, public/models/ch4.glb): fetched in the background once the game is open,
  *  so they cost the first load nothing. A battle drawn before one has come simply goes without it. */
-export const lateModels: { ch4?: GLTF; city?: GLTF } = {};
+export const lateModels: { ch4?: GLTF; city?: GLTF; throne?: GLTF } = {};
 
 export async function loadAssets(onProgress: (done: number, total: number) => void): Promise<Assets> {
   const loader = new GLTFLoader();
@@ -42,6 +44,7 @@ export async function loadAssets(onProgress: (done: number, total: number) => vo
   }));
   void loader.loadAsync(`${import.meta.env.BASE_URL}models/ch4.glb`).then((g) => { lateModels.ch4 = g; }, () => { /* the battles draw without them */ });
   void loader.loadAsync(`${import.meta.env.BASE_URL}models/city.glb`).then((g) => { lateModels.city = g; }, () => { /* the old town's own houses then */ });
+  void loader.loadAsync(`${import.meta.env.BASE_URL}models/throne.glb`).then((g) => { lateModels.throne = g; }, () => { /* the palace goes without */ });
   void Promise.all(UNIT_MODELS.map(async (k) => {
     try {
       const g = await loader.loadAsync(`${import.meta.env.BASE_URL}models/units/${k}.glb`);
@@ -159,6 +162,9 @@ export class View {
   // health bars drawn as page elements over the canvas: crisp text at any zoom (allies; enemies get a thin line)
   private huts: THREE.Group[] = []; // 오두막, by b.huts index
   private barricades: THREE.Group[] = []; // 시가전: each barricade's timber, hidden once it falls
+  private tour: { t: number; end: number; stops: { x: number; z: number; zoom: number; at: number }[]; zoom: number; said: boolean; done: () => void } | null = null; // 왕궁 결전: the camera's way through the palace
+  private throneW: ThroneWorks | null = null; // 왕궁 결전: the palace's moving parts
+  private throneFx: { beams: THREE.Mesh[]; drops: Map<number, { t: number; g: THREE.Group }>; crown: { g: THREE.Group; t: number; dx: number; dz: number; x: number; z: number; y0: number } | null; dark: boolean; doorsDown: boolean } = { beams: [], drops: new Map(), crown: null, dark: false, doorsDown: false };
   private districtFlags: { ours: THREE.Object3D; theirs: THREE.Object3D }[] = []; // 시가전: each district's banner, blue once the army holds it, red while the Crown does
   private cart: THREE.Group | null = null; // 호송: the supply cart, rolled along with b.shrine
   private cartRing: THREE.Mesh | null = null; // ...and the ground it must be stood within to roll
@@ -401,6 +407,7 @@ export class View {
     else if (b.clash?.dir || b.island.axis) { const d = (b.clash?.dir ?? b.island.axis)!; this.yaw = this.yawTarget = Math.atan2(-(d.x + d.z), d.x - d.z); }
     if (this.intro) { const done = this.intro.done; this.intro = null; done(); } // a new field: the old landing is over
     if (this.march) { const done = this.march.done; this.march = null; done(); }
+    if (this.tour) { const done = this.tour.done; this.tour = null; done(); }
     this.fleet = []; this.wake = null; this.fleetT = -1; this.waterTex = this.glintTex = this.creekTex = null; this.dist = this.distTarget = 40;
     const haze=b.realm==='south'?DESERT_HAZE:HAZE;
     this.scene.background=haze;
@@ -503,8 +510,84 @@ export class View {
     this.cartRing = null;
     this.flagRing = null;
     this.fires = [];
+    this.throneW = null; this.throneFx = { beams: [], drops: new Map(), crown: null, dark: false, doorsDown: false };
   }
 
+  /** 왕궁 결전, each frame: the doors down, the chandeliers falling, the shield's beams, the braziers gone dark, the crown rolling. */
+  private throneFrame(b: Battle, real: number) {
+    const th = b.throne!, w = this.throneW!, fx = this.throneFx, floor = groundAt(b.island, 0, -12);
+    if (th.doors.broken && !fx.doorsDown) {
+      fx.doorsDown = true; w.doors.visible = false; w.broken.visible = true;
+      this.shake = Math.max(this.shake, 0.55);
+      this.burst(new THREE.Vector3(th.doors.x, floor + 1, th.doors.z), '#bfb5a2', 40, 4, null, 0.14, 1.2, floor);
+    }
+    th.chandeliers.forEach((ch, i) => {
+      const g = w.chandeliers[i];
+      if (ch.warnUntil !== undefined && !ch.fallen) { g.rotation.z = Math.sin(this.clock * 18) * 0.06; g.rotation.x = Math.cos(this.clock * 15) * 0.05; } // it sways, about to give
+      if (ch.fallen && g.visible && !fx.drops.has(i)) fx.drops.set(i, { t: 0, g });
+    });
+    for (const [i, d] of fx.drops) {
+      if (d.t < 0) continue;
+      d.t += real;
+      const y = floor + w.hang - 0.5 * 22 * d.t * d.t;
+      if (y > floor + 0.2) { d.g.position.y = y; continue; }
+      d.t = -1; d.g.visible = false; w.fallen[i].visible = true;
+      const p = th.chandeliers[i];
+      this.shake = Math.max(this.shake, 0.4);
+      this.burst(new THREE.Vector3(p.x, floor + 0.3, p.z), '#cbbfa6', 28, 3.4, null, 0.12, 1, floor);
+      this.burst(new THREE.Vector3(p.x, floor + 0.4, p.z), '#ffcf6a', 10, 2.2, null, 0.05, 0.5, floor); // its candles
+    }
+    // the shield: a purple beam from each priest's altar to the king, broken as each priest falls
+    const king = b.units.find((u) => u.id === th.king);
+    w.altars.forEach((a, n) => {
+      const on = th.shield && !!th.priests[n]?.alive && !!king && !king.fallen;
+      let m = fx.beams[n];
+      if (on && !m) { m = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.07, 1, 6, 1, true).translate(0, 0.5, 0).rotateX(Math.PI / 2), new THREE.MeshBasicMaterial({ color: '#b07aff', transparent: true, opacity: 0.7, depthWrite: false, blending: THREE.AdditiveBlending })); m.userData.noMirror = true; this.world.add(m); fx.beams[n] = m; }
+      if (!m) return;
+      m.visible = on;
+      if (!on || !king) return;
+      const to = new THREE.Vector3(king.x, groundAt(b.island, king.x, king.z) + 1.6, king.z), from = new THREE.Vector3(a.x, a.y + 0.3, a.z);
+      m.position.copy(from); m.lookAt(to); m.scale.set(1, 1, from.distanceTo(to));
+      (m.material as THREE.MeshBasicMaterial).opacity = 0.5 + 0.25 * Math.sin(this.clock * 9 + n);
+    });
+    // 최후의 왕좌: every brazier in the hall burns black while the shield stands
+    if (th.shield !== fx.dark) {
+      fx.dark = th.shield;
+      for (const f of this.fires) {
+        f.flames.forEach((m, i) => (m.material as THREE.MeshBasicMaterial).color.set(fx.dark ? (i ? '#5a2a8a' : '#8a5ac0') : (i ? '#ff8a2a' : '#ffd36a')));
+        f.light.color.set(fx.dark ? '#7a4ad0' : '#ff9a4a');
+      }
+    }
+    // the king down: his crown falls from his head and rolls away across the floor
+    if (king?.fallen && !fx.crown) {
+      const g = crownMesh(), a = Math.random() * Math.PI * 2, y0 = groundAt(b.island, king.x, king.z);
+      g.position.set(king.x, y0 + 2.2, king.z); g.userData.noMirror = true; this.world.add(g);
+      fx.crown = { g, t: 0, dx: Math.cos(a), dz: Math.sin(a), x: king.x, z: king.z, y0 };
+    }
+    if (fx.crown) {
+      const c = fx.crown, k = Math.min(real, 0.05) * (this.finisher ? 0.45 : 1);
+      c.t += k;
+      const g = c.g, t = c.t;
+      if (t < 0.5) { g.position.y = c.y0 + 2.2 - (2.2 - 0.24) * (t / 0.5) ** 2; g.rotation.x = t * 3; } // it drops
+      else if (t < 2.4) { // it rolls on its rim, slowing
+        const s = (t - 0.5) / 1.9, d = 2.2 * (1 - (1 - s) ** 2), gy = groundAt(b.island, c.x + c.dx * d, c.z + c.dz * d);
+        g.position.set(c.x + c.dx * d, gy + 0.24, c.z + c.dz * d);
+        g.rotation.set(0, Math.atan2(c.dx, c.dz), 0); g.rotateZ(Math.PI / 2 * Math.min(1, s * 4)); g.rotateY(d * 4.2);
+      } else if (t < 3) { const s = (t - 2.4) / 0.6; g.rotation.set(0, Math.atan2(c.dx, c.dz), 0); g.rotateZ(Math.PI / 2 * (1 - s) + 0.12 * s); g.position.y = groundAt(b.island, g.position.x, g.position.z) + 0.24 - 0.12 * s; } // and topples over
+    }
+  }
+  /** A brazier's flame with its warm light (as a bonfire's). */
+  private addFlame(x: number, y: number, z: number) {
+    const flames: THREE.Mesh[] = [];
+    for (let i = 0; i < 3; i++) {
+      const m = new THREE.Mesh(FLAME_GEO, new THREE.MeshBasicMaterial({ color: i ? '#ff8a2a' : '#ffd36a', transparent: true, opacity: 0.85, depthWrite: false, blending: THREE.AdditiveBlending }));
+      const a = i * 2.1, r = i ? 0.1 : 0;
+      m.position.set(x + Math.cos(a) * r, y, z + Math.sin(a) * r); m.scale.setScalar(0.7);
+      m.userData.noMirror = true; this.world.add(m); flames.push(m);
+    }
+    const light = new THREE.PointLight('#ff9a4a', 1.6, 7, 1.6); light.position.set(x, y + 0.6, z); light.userData.noMirror = true; this.world.add(light);
+    this.fires.push({ flames, light, x, y, z });
+  }
   /** Fog meshes share one geometry per wave but own their materials. */
   private clearFog() {
     const geometries = new Set<THREE.BufferGeometry>();
@@ -600,7 +683,7 @@ export class View {
     this.camera.updateProjectionMatrix();
     if (!sh.struck && sh.t >= 2.15) { // its own move: the swing in the air, the war cry, the horse up
       sh.struck = true;
-      const move: Partial<Record<UnitKind, Parameters<Figure['play']>[0]>> = { general: 'sweep', jarl: 'heavySpin', ironMarshal: 'chop', whiteCaptain: 'deepStab', sandLord: 'cheer', lionCommander: 'cheer', wolfKhan: 'cheer' };
+      const move: Partial<Record<UnitKind, Parameters<Figure['play']>[0]>> = { general: 'sweep', jarl: 'heavySpin', ironMarshal: 'chop', crownKing: 'chop', whiteCaptain: 'deepStab', sandLord: 'cheer', lionCommander: 'cheer', wolfKhan: 'cheer' };
       v.fig.play(move[u.kind] ?? 'cheer');
       this.shake = Math.max(this.shake, 0.3);
       this.burst(v.root.position.clone().setY(v.y + 0.1), '#cdbf9a', 18, 2.6, null, 0.1, 0.8, v.y);
@@ -803,6 +886,14 @@ export class View {
           this.barricades = barricadeWorks(b.island); for (const g of this.barricades) if (g) this.world.add(g);
           this.world.add(bakeStatic(townHouses(b.island)));
         }
+      } else if (b.island.throne && lateModels.throne && throneFor(b)) { // 왕궁 결전: the courtyard, the stairs, the palace and its throne hall
+        this.barricades = []; this.districtFlags = [];
+        const w = throneWorks(b.island, throneFor(b)!.map, lateModels.throne, lateModels.city);
+        this.world.add(bakeStatic(w.still)); this.world.add(w.doors); this.world.add(w.broken);
+        for (const g of [...w.chandeliers, ...w.fallen]) { g.userData.noMirror = true; this.world.add(g); }
+        this.throneW = w;
+        for (const f of w.fires) this.addFlame(f.x, f.y, f.z);
+        this.siege = { doors: [], rubble: new THREE.Group(), gate: null };
       } else { this.barricades = []; this.districtFlags = []; }
       this.campBanners = (b.clash?.outposts ?? []).map((o) => { const g = banner(b.island, o, b.realm); g.scale.setScalar(TILE * 1.3); g.visible = !o.taken; this.world.add(g); return g; }); // and the Crown's small camps short of it
       if (!b.island.coastAssault) return; // no ships, sea or water reflection on inland battlefields
@@ -1117,6 +1208,39 @@ diffuseColor *= texture2D(map, wuv);
   /** How close an entrance starts before it draws back to the battle's view: closer on a phone, where the same step in reads small. */
   private introClose(desk: number, phone: number) { const el = this.renderer.domElement; return Math.min(el.clientWidth, el.clientHeight) < 600 ? phone : desk; }
   skipMarch() { if (this.march) this.march.t = this.march.end; }
+  /** 왕궁 결전 진입: the camera on the king upon his throne (his line), then out over the hall, the doors, the stairs, down to the army. */
+  playThroneIntro(): Promise<void> { return this.throneTour(true); }
+  /** The doors down: the camera goes in through them, up the nave to the king rising from his throne, and back to the army. */
+  playHallShot(): Promise<void> { return this.throneTour(false); }
+  skipTour() { if (this.tour) this.tour.t = this.tour.end; }
+  private throneTour(intro: boolean): Promise<void> {
+    const b = this.b, th = b?.throne;
+    if (!b || !th) return Promise.resolve();
+    const aim = (x: number, z: number) => { const h = groundAt(b.island, x, z), back = h / Math.tan(0.6); return { x: x - Math.sin(this.yawTarget) * back, z: z - Math.cos(this.yawTarget) * back }; };
+    const own = b.units.filter((u) => u.side === 'ally' && !u.fallen && !u.sideshow);
+    const home = own.length ? { x: own.reduce((a, u) => a + u.x, 0) / own.length, z: own.reduce((a, u) => a + u.z, 0) / own.length } : toWorld(b.island.camp);
+    const z0 = this.camera.zoom, king = aim(th.seat.x, th.seat.z);
+    const stops = intro
+      ? [{ ...king, zoom: z0 * 1.5, at: 0 }, { ...king, zoom: z0 * 1.5, at: 3.2 }, { ...aim(0, -12), zoom: z0 * 1.05, at: 5.4 }, { ...aim(0, 4), zoom: z0 * 0.95, at: 7.6 }, { ...aim(home.x, home.z), zoom: z0, at: 9.6 }]
+      : [{ ...aim(th.doors.x, th.doors.z), zoom: z0 * 1.1, at: 0 }, { ...aim(0, -18), zoom: z0 * 1.25, at: 1.6 }, { ...king, zoom: z0 * 1.45, at: 3.0 }, { ...king, zoom: z0 * 1.45, at: 4.4 }, { ...aim(home.x, home.z), zoom: z0, at: 6.2 }];
+    return new Promise((done) => { this.tour = { t: 0, end: stops[stops.length - 1].at, stops, zoom: z0, said: !intro, done }; });
+  }
+  private tourFrame(real: number) {
+    const m = this.tour!, b = this.b!;
+    m.t += real;
+    const s = m.stops; let i = 0;
+    while (i < s.length - 2 && m.t > s[i + 1].at) i++;
+    const a = s[i], c = s[i + 1], k0 = THREE.MathUtils.clamp((m.t - a.at) / Math.max(0.01, c.at - a.at), 0, 1), k = k0 * k0 * (3 - 2 * k0);
+    this.focus.set(a.x + (c.x - a.x) * k, 0, a.z + (c.z - a.z) * k); this.glideTo = null;
+    this.camera.zoom = a.zoom + (c.zoom - a.zoom) * k; this.camera.updateProjectionMatrix();
+    if (!m.said && m.t > 0.6) { // the king, from his throne
+      m.said = true;
+      const kv = [...this.units.values()].find((v) => v.unit.kind === 'crownKing');
+      if (kv) { this.shoutText(kv, '바다를 건너온 떠돌이들이 왕좌를 탐하는가.'); const p = this.pops[this.pops.length - 1]; if (p) p.life = 3.2; }
+    }
+    if (m.t >= m.end) { this.camera.zoom = m.zoom; this.camera.updateProjectionMatrix(); const done = m.done; this.tour = null; done(); }
+    void b;
+  }
   private marchFrame(real: number) {
     const m = this.march!, b = this.b!;
     m.t += real;
@@ -1272,8 +1396,8 @@ diffuseColor *= texture2D(map, wuv);
     const b = this.b;
     if (!b) return;
     for (const e of b.events.splice(0)) this.onEvent(e);
-    if (this.showBoss && b.boss && !this.shownBoss && !this.finisher && !this.intro && !this.march) {
-      const boss = b.units.find((u) => u.gen && !u.fallen && u.side === 'enemy');
+    if (this.showBoss && (b.boss || b.throne?.phase === 2) && !this.shownBoss && !this.finisher && !this.intro && !this.march) {
+      const boss = b.units.find((u) => (u.gen || u.kind === 'crownKing') && !u.fallen && u.side === 'enemy');
       const v = boss && this.units.get(boss.id);
       if (boss && v && boss.rising <= 0 && v.root.visible) this.startShow(boss);
     }
@@ -1281,7 +1405,9 @@ diffuseColor *= texture2D(map, wuv);
     if (this.fleetT >= 0) this.fleetFrame(real);
     if (this.intro) this.landingFrame(real);
     if (this.march) this.marchFrame(real);
+    if (this.tour) this.tourFrame(real);
     if (b.clash?.rams) this.ramFrame(b);
+    if (b.throne && this.throneW) this.throneFrame(b, real);
     if ((this.intro || this.march) && !this.warmed) this.warmUp();
     this.seaTime.value = this.clock;
     if (this.waterTex) { this.waterTex.offset.x = this.clock * 0.012; this.waterTex.offset.y = Math.sin(this.clock * 0.15) * 0.02; }
@@ -2721,6 +2847,23 @@ diffuseColor *= texture2D(map, wuv);
         } else if (e.move === 'cry') {
           v.fig.play('cheer');
           this.burst(v.root.position.clone().setY(v.y + 1.2), '#e8dcc4', 12, 3.0, null, 0.05, 0.6, v.y); // breath in the cold
+        } else if (e.move === 'edictAim' && e.x !== undefined) { // 검은 칙령: the line he will run down, orange on the floor
+          const len = e.len ?? 6, mx = (v.unit.x + e.x) / 2, mz = (v.unit.z + e.z!) / 2;
+          this.mark(new THREE.PlaneGeometry(THRONE.edictWidth * 2, len + 1).rotateX(-Math.PI / 2), mx, mz, THRONE.edictWind, THRONE.edictWind + 0.25, ORANGE, 0.55, undefined, e.facing ?? 0);
+          v.fig.play('cheer');
+        } else if (e.move === 'edict') {
+          this.shake = Math.max(this.shake, 0.25);
+          this.burst(v.root.position.clone().setY(v.y + 0.1), '#cdbf9a', 14, 2.4, null, 0.09, 0.7, v.y);
+        } else if (e.move === 'chandAim' && e.x !== undefined) { // a chandelier about to come down: an orange ring under it
+          this.mark(new THREE.CircleGeometry(e.r ?? 2, 36).rotateX(-Math.PI / 2), e.x, e.z!, THRONE.chandWind, THRONE.chandWind + 0.2, ORANGE, 0.5);
+        } else if (e.move === 'awe' && e.x !== undefined) { // 왕관의 위압: a dark blast all round him
+          this.shake = Math.max(this.shake, 0.5);
+          this.mark(this.ringAt(e.r ?? 6), e.x, e.z!, 0.15, 0.7, '#8a5ad0', 0.6);
+          this.burst(v.root.position.clone().setY(v.y + 0.8), '#3a2a4a', 34, 5.2, null, 0.12, 0.9, v.y);
+          v.fig.play('cheer');
+        } else if (e.move === 'throne' || e.move === 'shieldBreak') { // 최후의 왕좌: back on the throne in a purple flare; the shield breaking in white
+          this.shake = Math.max(this.shake, 0.4);
+          this.burst(v.root.position.clone().setY(v.y + 1), e.move === 'throne' ? '#9a5ae0' : '#f4ecff', 30, 3.6, null, 0.1, 1, v.y);
         }
         this.shout(v, e.move);
         break;
@@ -4223,7 +4366,7 @@ const GROUND = { grass: 7, forest: 7, pass: 9, dirt: 6, sand: 6, mud: 7, cobble:
   'lion-grass': 7, 'lion-dirt': 7, 'lion-sand': 6, 'lion-mud': 7, 'lion-cobble': 3.6, 'lion-cliff': 4, 'lion-forest': 6,
   'wolf-grass': 7, 'wolf-dirt': 6, 'wolf-sand': 6, 'wolf-mud': 7, 'wolf-cobble': 3.6, 'wolf-cliff': 4, 'wolf-forest': 6,
   shore: 6, 'south-shore': 6, 'wolf-shore': 6, 'lion-shore': 6, 'white-shore': 4, reeds: 4.5, 'south-cliff': 4, 'west-cliff': 4,
-  'west-dirt': 6, 'west-sand': 5, 'west-forest': 6, canyon: 6, plateau: 7, 'city-plaza': 4.5, 'city-rubble': 7 } as const;
+  'west-dirt': 6, 'west-sand': 5, 'west-forest': 6, canyon: 6, plateau: 7, 'city-plaza': 4.5, 'city-rubble': 7, 'palace-marble': 7 } as const;
 /** 0.195: the ground along a lake or river bank, by realm */
 const SHORE_PIC: Partial<Record<Realm, GroundPic>> = { south: 'south-shore', wolf: 'wolf-shore', lion: 'lion-shore', white: 'white-shore' };
 /** 0.174: the 2장 south and west lay their own ground: base colours (the pictures' own average) and pictures; a missing one falls back to the first chapter's. */
@@ -4278,6 +4421,7 @@ function terrain(island: Island, realm: Realm = 'dead', preview = false) {
   if (realm === 'white' && island.field === 'forest') { grass.set('#566345'); grass2.set('#697950'); darkGrass.set('#394632'); }
   if (realm === 'wolf' && island.field === 'forest') { grass.set('#5e5a30'); grass2.set('#6e6838'); darkGrass.set('#40401f'); } // 자작나무 숲: fallen birch leaves over moss
   if (realm === 'lion' && island.field === 'forest') { grass.set('#5e5a34'); grass2.set('#6e6236'); darkGrass.set('#3e3c24'); } // 왕실 사냥림: oak leaves over moss
+  if (island.throne) { grass.set('#4a4440'); grass2.set('#524b45'); darkGrass.set('#3a3530'); dirt.set('#5a4c3c'); cobble.set('#8a867c'); sand.set('#d8d2c6'); }
   if (island.street) { grass.set('#504639'); grass2.set('#5a5042'); darkGrass.set('#3f372d'); dirt.set('#5a4c3c'); cobble.set('#7d7b71'); } // 4장 왕도: war-torn earth and rubble off the streets, old flagstones on them
   // 4장 상륙지: how far a point lies out from the island (in tiles, smoothed), for the shallows' colour; and whether a beach is close by
   const shallow = new THREE.Color('#b8d6b3'), deep = new THREE.Color('#3f7782'), pebble = new THREE.Color('#8c8578');
@@ -4314,6 +4458,7 @@ function terrain(island: Island, realm: Realm = 'dead', preview = false) {
     if (y < SEA_Y + 0.17) { c.copy(sand); toward(2, 1); }
     if (island.field === 'town' && (!island.continental || tile?.road) && y > SEA_Y + 0.17) { const k = 0.75 + 0.03 * Math.sin(x * 5) * Math.sin(z * 5); c.lerp(cobble, k); toward(4, k); } // paved streets
     if (tile?.trail && y > SEA_Y + 0.17) { const k = tile.trail === 'paved' ? 0.72 : 0.58; c.lerp(tile.trail === 'paved' ? cobble : dirt, k); toward(tile.trail === 'paved' ? 4 : 1, k); } // 3장의 진입로: the trail or road a host comes in by
+    if (island.throne && tile?.hall && !tile.wall) { c.copy(sand); toward(2, 1); } // 왕궁 결전: the hall's marble
     if (onCliff(island, x, z) || (!island.continental && nrm.getY(i) < 0.75 && rampAt(island, x, z) === null)) { rockAt(y, x); toward(5, 1); } // cliffs and the shore wall; a ramp's slope stays grass
     if (island.massif && (island.massif.has(key(fromWorld(x, z))) || y > SHORE + 2.3 * (island.relief ?? INLAND_LEVEL))) { rockAt(y, x); toward(5, 1); } // 내륙 맵의 모양: the rock walls that bound the field
     if (bank(tile)) { c.lerp(sand, .55); toward(2, .8); } // 내륙 맵의 물가: a lake or river bank
@@ -4344,6 +4489,7 @@ function terrain(island: Island, realm: Realm = 'dead', preview = false) {
   if (realm === 'wolf' && island.field === 'forest') pics[0] = 'wolf-forest';
   if (realm === 'west' && island.field === 'forest') pics[0] = 'west-forest';
   if (island.street) { pics[0] = 'city-rubble'; pics[4] = 'city-plaza'; }
+  if (island.throne) { pics[0] = 'city-rubble'; pics[4] = 'city-plaza'; pics[2] = 'palace-marble'; }
   const lay = island.inlandLayout;
   if (!cold && island.continental) {
     if (island.water?.size) pics[2] = SHORE_PIC[realm] ?? 'shore'; // lake and river banks
@@ -4382,7 +4528,7 @@ diffuseColor.rgb *= mix(vec3(1.0), painted, groundOn);`);
   }
   if (island.continental && !preview) {
     const mist = new Float32Array(pos.count);
-    for (let i = 0; i < pos.count; i++) mist[i] = island.coastAssault ? coastMist(pos.getX(i), pos.getZ(i)) : island.street ? streetMist(pos.getX(i), pos.getZ(i)) : longField(island) ? clashMist(pos.getX(i), pos.getZ(i), island.gate) : continentalMist(pos.getX(i), pos.getZ(i));
+    for (let i = 0; i < pos.count; i++) mist[i] = island.coastAssault ? coastMist(pos.getX(i), pos.getZ(i)) : island.street ? streetMist(pos.getX(i), pos.getZ(i)) : island.throne ? throneMist(pos.getX(i), pos.getZ(i)) : longField(island) ? clashMist(pos.getX(i), pos.getZ(i), island.gate) : continentalMist(pos.getX(i), pos.getZ(i));
     geo.setAttribute('boundaryMist', new THREE.BufferAttribute(mist, 1));
     const terrainShader = mat.onBeforeCompile;
     mat.onBeforeCompile = (sh, renderer) => {
@@ -4517,7 +4663,7 @@ function seaOut(boat: { from: number }, k: number) { return boat.from * (1 - k) 
 /** 4장 상륙지: the land past the field fades into mist behind the keep and along the flanks; the sea side stays clear. */
 /** 능선 대회전: mist past the field's own rounded outline, kept off the forecourt and the gatehouse at the ridge's top. */
 /** 4장's long fields (the forest valley, the ridge, the streets): one outline, one reach for the camera. */
-const longField = (island?: Island) => !!(island?.clash || island?.convoy || island?.street);
+const longField = (island?: Island) => !!(island?.clash || island?.convoy || island?.street || island?.throne);
 
 /** 4장 왕도: mist past the town's ragged round edge (chapter4Street's edgeOf). */
 function streetMist(x: number, z: number) {
@@ -4681,6 +4827,7 @@ const BIT = new THREE.BoxGeometry(1, 1, 1);
 const SHARD_MATS = new Map<string, THREE.MeshLambertMaterial>(), SHARD_MAX = 64;
 const DUST_GEO = new THREE.IcosahedronGeometry(0.12, 1);
 const FLAME_GEO = new THREE.ConeGeometry(0.22, 0.85, 6).translate(0, 0.3, 0);
+const ORANGE = '#ff8a1e'; // a danger mark the colour-blind can tell (not red on green)
 const BIT_MATS = new Map<string, THREE.Material>();
 
 

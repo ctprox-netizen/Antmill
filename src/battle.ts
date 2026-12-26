@@ -90,6 +90,7 @@ export interface Unit {
   legion?: boolean; // 4장 대회전: one of the coalition's, steered by the field, not the player
   merc?: boolean; // 계약 용병단: hired for this fight, coming in with the second wave, steered by itself
   prisoner?: boolean; // 포로 징집: a captured foe fighting for the army, steered by itself
+  sideshow?: boolean; // 왕궁 결전: one of the fight in a walled side yard, out of the army's reach (seen, not counted)
   summoned?: boolean; // called in mid-fight beyond the scouted host (raised, horn guard, boat crew, a seal grave's endless stream): no gold, no experience
   hut?: number; // 오두막: the one of b.huts it is out to burn
   flee?: boolean; // a raider whose band broke: running for its boat, not fighting
@@ -205,7 +206,8 @@ type BossAct =
 /** 횡대 돌격: one rider's lane: from where it dresses the line to where the charge ends. */
 export interface Lane { sx: number; sz: number; ex: number; ez: number; dir: number; go: number; until: number; hit: Set<number>; by: number }
 export type GeneralMove = 'windup' | 'sweep' | 'charge' | 'stopped' | 'rage' | 'horn' | 'cry' | 'ships' | 'throw' | 'axe' | 'shieldwall'
-  | 'spinUp' | 'spin' | 'daze' | 'frenzy' | 'rear' | 'wheel' | 'dust' | 'execPick' | 'execWind' | 'exec' | 'hookAim' | 'lassoAim' | 'volleyMark' | 'volley' | 'square' | 'hook' | 'swords' | 'lanes' | 'duel' | 'feign' | 'ambush' | 'lasso' | 'phase2' | 'rest';
+  | 'spinUp' | 'spin' | 'daze' | 'frenzy' | 'rear' | 'wheel' | 'dust' | 'execPick' | 'execWind' | 'exec' | 'hookAim' | 'lassoAim' | 'volleyMark' | 'volley' | 'square' | 'hook' | 'swords' | 'lanes' | 'duel' | 'feign' | 'ambush' | 'lasso' | 'phase2' | 'rest'
+  | 'edictAim' | 'edict' | 'summon' | 'awe' | 'throne' | 'shieldBreak' | 'chandAim' | 'chand'; // 4장 왕궁 결전: the king's
 
 
 export type BattleEvent =
@@ -302,6 +304,9 @@ export interface Battle {
   mode?: BattleMode; // 전투 유형 of an ordinary fight
   fortThreat?: { attacker: Unit; until: number }; // recent ranged hit on the garrison
   flag?: { x: number; z: number; tile: Tile; held: number }; // 진지 돌파: the defenders' banner, and how long it has been stood on
+  throne?: { phase: 1 | 2; doors: { x: number; z: number; hp: number; max: number; broken: boolean }; king: number; riseUntil: number; shield: boolean;
+    priests: { x: number; z: number; id: number; alive: boolean }[]; braziers: { x: number; z: number }[]; chandeliers: { x: number; z: number; fallen: boolean; warnUntil?: number }[];
+    sideDoors: { x: number; z: number }[]; edict: { x0: number; z0: number; x1: number; z1: number; until: number } | null; seat: { x: number; z: number }; throneAt: { x: number; z: number } }; // 4장 왕궁 결전
   street?: { bars: { x: number; z: number; hp: number; max: number; broken: boolean; lane: number; k: number }[]; prisons: { x: number; z: number; held: number; freed: boolean }[]; stores: { x: number; z: number; taken: boolean }[]; districts: { x: number; z: number; ours: boolean; held: number; retake: number }[]; counter: { at: number; district: number; x: number; z: number } | null }; // 4장 시가전 (구역 점령전): the barricades between the districts (lane 0 the street, 1 the alley; k the line), the prison, each district's banner (whose, how long held, how long the Crown has stood on it) and the next counterattack
   clash?: { commander: number; out: boolean; gate: { x: number; z: number }; facing: number; outposts?: { x: number; z: number; taken: boolean }[]; from?: { x: number; z: number }; dir?: { x: number; z: number }; marching?: boolean; rams?: { id: number; s: number; x: number; z: number; yaw: number; wreck?: number; hitAt?: number; crewMax?: number }[]; gateHp?: number; gateMax?: number; breached?: boolean }; // 4장 능선 대회전: the commander, whether he has ridden out; the gatehouse past the field's end
   cart?: { path: { x: number; z: number }[]; i: number }; // 호송: the cart's road and the next point on it (the cart itself is b.shrine)

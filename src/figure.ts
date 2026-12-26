@@ -78,6 +78,8 @@ const SPECS: Record<UnitKind, Spec> = {
   crownHeavy: { body:'#4c4e55', trim:'#22242a', helm:'great', weapon:'sword', shield:'tower', cape:'#28272c', size:.94, metal:'#555960', plate:true, crownMark:true },
   crownKnight: { body:'#4a4d53', trim:'#2d2930', helm:'crest', weapon:'pike', shield:'kite', cape:'#302f37', size:.86, horse:'#3b3531', barding:true, metal:'#666970', plate:true, plume:'#b79a5c', crownMark:true },
   crownGuard: { body:'#51545c', trim:'#211f25', helm:'crest', weapon:'spear', shield:'tower', cape:'#242229', size:.98, metal:'#777a80', plate:true, gold:true, plume:'#bca06d', crownMark:true },
+  crownPriest: { body:'#2c2a30', trim:'#6e1a1a', helm:'hood', weapon:'staff', cape:'#4a1416', size:.84, crownMark:true },
+  crownKing: { body:'#1e1f24', trim:'#b8902e', helm:'crown', weapon:'greatsword', cape:'#7a1414', size:1.6, metal:'#24252a', plate:true, gold:true, crownMark:true },
   conscript: { body: '#5a77a8', trim: '#3b4f74', helm: 'kettle', weapon: 'spear', shield: 'kite', size: 0.7 },
   spearman: { body: '#4a6fb0', trim: '#2c4577', helm: 'great', weapon: 'spear', cape: '#3d7be0', size: 0.74 },
   pikeman: { body: '#2c4d97', trim: '#1b2f63', helm: 'great', weapon: 'pike', cape: '#1b3c9e', gold: true, size: 0.82 },

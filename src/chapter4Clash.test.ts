@@ -113,7 +113,7 @@ test('4장 road: five fights, a rest of two ways between each; older saves laid 
   const r=makeRoute(1,4);
   assert.equal(r.rows.length,9);
   assert.ok(r.rows[0][0].coastAssault&&r.rows[2][0].convoy&&r.rows[4][0].clash&&r.rows[6][0].street);
-  assert.ok(r.rows[8][0].type==='boss'&&r.rows[8][0].locked);
+  assert.ok(r.rows[8][0].type==='boss'&&r.rows[8][0].throne);
   for(const i of [1,3,5,7]) { assert.equal(r.rows[i].length,2); for(const p of r.rows[i]) assert.deepEqual(p.next,[0]); }
   for(const i of [0,2,4,6]) assert.deepEqual(r.rows[i][0].next,[0,1]);
   assert.deepEqual(r.rows[1].map(p=>p.type),['camp','village']); assert.equal(r.rows[3][1].event,'siegePrep'); assert.equal(r.rows[7][1].event,'royalSpy');
