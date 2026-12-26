@@ -47,6 +47,7 @@ const SOURCES_SIEGE = [ // (deslab: the flat base Tripo stood each on, cut away)
   { file: 'd.glb', tris: 6000, deslab: true, names: ['stairWing', 'portal', 'hallWall', 'facadeWing', 'courtWall', 'throneAlcove'] },
   { file: 'e.glb', tris: 2500, deslab: true, names: ['kGate', 'kBastion', 'kWall', 'kFooting', 'kDoors', 'kTurret'] },
   { file: 'f.glb', tris: 3000, deslab: true, names: ['hDoorway', 'hDais', 'hPillar', 'hWall', 'hCorner', 'hDoors'] },
+  { file: 'g.glb', tris: 3000, deslab: true, names: ['wEnd', 'wGate', 'wWall'] },
 ];
 if (process.env.SET === 'siege') SOURCES_ALL.splice(0, SOURCES_ALL.length, ...SOURCES_SIEGE);
 const CITY = process.env.SET === 'city', THRONE_SET = process.env.SET === 'throne';

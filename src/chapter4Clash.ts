@@ -44,7 +44,8 @@ const LEN = Math.hypot(B.x - A.x, B.z - A.z), U = { x: (B.x - A.x) / LEN, z: (B.
 const K = LEN / 65.8; // spots along the ridge were first laid out for a ridge 65.8 long
 const along = (p: P) => (p.x - A.x) * U.x + (p.z - A.z) * U.z;
 const across = (p: P) => (p.x - A.x) * N.x + (p.z - A.z) * N.z;
-const BAND = 2.4; // half the wall's thickness along the ridge: no step from one side to the other misses it
+const BAND = 2.4;
+const CLASH_WALL_THICK = 6; // the curtain's depth front to back (its top a walk a column can fight along) // half the wall's thickness along the ridge: no step from one side to the other misses it
 
 export function makeChapter4Clash(seed = 431): Chapter4Clash {
   const random = rng(seed), wob = rng(seed * 7 + 3), ph = [0, 0, 0, 0].map(() => wob() * Math.PI * 2);
@@ -170,6 +171,9 @@ export function makeChapter4Clash(seed = 431): Chapter4Clash {
       }
       if (side < 0) wallFace.out = far; else wallFace.in = far;
     }
+    // the wall model (public/models/siege.glb, wWall) is one piece front to back: at least this thick, whatever the hexes
+    const mid = (wallFace.out + wallFace.in) / 2, half = Math.max((wallFace.in - wallFace.out) / 2, CLASH_WALL_THICK / 2);
+    wallFace.out = mid - half; wallFace.in = mid + half;
   }
   return { island, camp, gate, from: A, dir: U, length: LEN, crest, foeEntries, allyEntries, allyEdge, gateAt, gateFacing: Math.atan2(-U.x, -U.z),
     wallAt: WALL, wallGate, towers, ladders, stairs, posts, ramFront: WALL - BAND - 1.1 };

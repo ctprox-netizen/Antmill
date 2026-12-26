@@ -21,7 +21,7 @@ export interface DoctrineFx {
   killHeal?: number; oathStrike?: number; // 노병의 길: a kill mends; 망명 귀족: a kill and the next blow lands this many times over
   xp?: number; recruitCut?: number; freePromote?: true; // 신병 훈련: what the fight teaches, the cheaper first step, one made ready
   kinFirst?: true; avenge?: number; heroCd?: number; perEmpty?: number; crowdCut?: number; // 연합의 깃발, 전사자의 맹세, 장수의 기치, 소수 정예
-  killRush?: { t: number; cd: number; speed: number }; opening?: { t: number; mul: number };
+  killRush?: { t: number; cd: number; speed: number }; opening?: { t: number; mul: number; rest: number }; // 모래바람: each soldier's first t seconds of a fight, again after rest seconds without striking
 }
 
 /** What a doctrine counts, beyond its own soldiers among those sent in: the run and the field it is sent onto. */
@@ -112,8 +112,8 @@ export const DOCTRINES: Record<DoctrineId, Doctrine> = {
   // ---- 부족 ----
   coastLine: { name: '해안 연대', group: 'people', origin: 'coast', at: DOCTRINE.peopleAt, who: '해안 도시 병사', counts: of('coast'), steps: [
     ['방어 +2', { def: 2 }],
-    ['방어 +2, 원거리병(투창·석궁 계열) 피해 +20%', { def: 4, rangedDmg: 0.2 }],
-    ['방어 +1, 원거리병(투창·석궁 계열) 피해 +10%, 방진·돌파 대형(자유 제외) 중 받는 피해 −30%', { def: 5, rangedDmg: 0.3, formTaken: -0.3 }],
+    ['방어 +2, 원거리 공격 피해 +20%', { def: 4, rangedDmg: 0.2 }],
+    ['방어 +1, 원거리 공격 피해 +10%, 방진·돌파 대형(자유 제외) 중 받는 피해 −30%', { def: 5, rangedDmg: 0.3, formTaken: -0.3 }],
   ] },
   mountainBlood: { name: '산의 피', group: 'people', origin: 'mountain', at: DOCTRINE.peopleAt, who: '산악 부족 병사', counts: of('mountain'), steps: [
     ['체력 +20%', { hp: 0.2 }],
@@ -133,7 +133,7 @@ export const DOCTRINES: Record<DoctrineId, Doctrine> = {
   sandWind: { name: '모래바람', group: 'people', origin: 'nomad', at: DOCTRINE.peopleAt, who: '사막 유목민 병사', counts: of('nomad'), steps: [
     ['사거리 +0.5, 이동 +8%', { range: 0.5, speed: 0.08 }],
     ['이동 +2%, 피해 +25%', { range: 0.5, speed: 0.1, dmg: 0.25 }],
-    ['사거리 +0.5, 이동 +2%, 피해 +10%, 전투 첫 15초 동안 피해 2.5배', { range: 1, speed: 0.12, dmg: 0.35, opening: { t: 15, mul: 2.5 } }],
+    ['사거리 +0.5, 이동 +2%, 피해 +10%, 맞붙을 때마다 첫 10초 피해 2배(8초 쉬면 다시 충전)', { range: 1, speed: 0.12, dmg: 0.35, opening: { t: 10, mul: 2, rest: 8 } }],
   ] },
   exileNobles: { name: '망명 귀족', group: 'people', who: '가문 병사', counts: (k) => isHouse(UNITS[k].origin), steps: [
     ['방어 +2', { def: 2 }],

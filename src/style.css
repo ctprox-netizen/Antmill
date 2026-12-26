@@ -9586,3 +9586,6 @@ body.letterbox::after { bottom: 0; transform-origin: bottom; }
 #setup-title .note.mission .ms-row b { color: #f7d98f; white-space: nowrap; }
 #setup-title .note.mission .ms-row.bonus b { color: #8fc4f0; }
 #setup-title .note.mission .ms-row.tip { opacity: .82; font-size: .95em; }
+
+/* 원거리·근접 기준 한 줄 */
+.term-note { display: block; margin-top: 4px; font-size: 11px; line-height: 1.4; color: #a9b4c2; opacity: .85; }
