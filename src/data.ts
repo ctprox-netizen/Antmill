@@ -1157,7 +1157,7 @@ export const HUTS = {
   hp: 110, // on the first island, a little more further in
   pull: 4, // the dead go for a hut this close, when no one living is closer
   gold: 10, // for each hut standing at a win
-  radius: 0.6, // its walls: bodies go round (the house drawn 1.65 long)
+  radius: 0.55, // its walls: bodies go round (the house drawn 1.65 long; more tips the title skirmish one way)
 };
 
 export const GOAL = {
