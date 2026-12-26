@@ -5017,9 +5017,10 @@ function toast(text: string) {
 }
 
 // ---------- end of an island ----------
-/** 피해 그래프: each hero that fought, and the soldiers by kind, by damage done (or, a click on the other tab, damage taken); the hired blades as one. */
-function damageMeter(b: Battle): HTMLElement[] {
-  if (!army) return [];
+/** 결과 화면의 탭 셋: 결과 (what the page always showed), 가한 피해, 받은 피해. Each hero that fought has its own row, the soldiers
+ *  one by kind, the hired blades one; the coalition of 4장 is not ours. No damage on record: the page as it was, no tabs. */
+function damageTabs(b: Battle, basic: Node[]): Node[] {
+  if (!army) return basic;
   const a = army, rows = new Map<string, { name: string; hero: boolean; dealt: number; got: number; n: number }>();
   for (const u of b.units) {
     if (u.side !== 'ally' || u.legion) continue;
@@ -5030,11 +5031,15 @@ function damageMeter(b: Battle): HTMLElement[] {
     r.dealt += u.dealt ?? 0; r.got += u.got ?? 0; r.n++; rows.set(key, r);
   }
   const all = [...rows.values()].map((r) => ({ ...r, name: !r.hero && r.n > 1 ? `${r.name} ×${r.n}` : r.name }));
-  if (!all.some((r) => r.dealt + r.got > 0)) return [];
-  const list = el('div', { className: 'meter-list' });
-  const tabs = (['dealt', 'got'] as const).map((k) => el('button', { type: 'button', className: 'meter-tab', textContent: k === 'dealt' ? '가한 피해' : '받은 피해' }));
-  const show = (k: 'dealt' | 'got') => {
-    tabs.forEach((t, i) => t.classList.toggle('on', (i === 0) === (k === 'dealt')));
+  if (!all.some((r) => r.dealt + r.got > 0)) return basic;
+  const home = el('div', { className: 'end-tab-pane' }, ...basic);
+  const list = el('div', { className: 'meter-list' }), meter = el('div', { className: 'end-tab-pane meter' }, list);
+  const tabs = ['결과', '가한 피해', '받은 피해'].map((t) => el('button', { type: 'button', className: 'meter-tab', textContent: t }));
+  const show = (i: number) => {
+    tabs.forEach((t, j) => t.classList.toggle('on', i === j));
+    home.hidden = i !== 0; meter.hidden = i === 0;
+    if (i === 0) return;
+    const k = i === 1 ? 'dealt' : 'got';
     const sorted = all.filter((r) => r[k] > 0).sort((x, y) => y[k] - x[k]), top = sorted[0]?.[k] || 1, sum = sorted.reduce((n, r) => n + r[k], 0);
     list.className = `meter-list ${k}`;
     list.replaceChildren(...sorted.map((r) => el('div', { className: `meter-row${r.hero ? ' hero' : ''}` },
@@ -5043,10 +5048,9 @@ function damageMeter(b: Battle): HTMLElement[] {
       el('span', { className: 'meter-num', textContent: `${Math.round(r[k])} · ${Math.round(100 * r[k] / sum)}%` }))));
     if (!sorted.length) list.append(el('p', { className: 'meter-none', textContent: '기록 없음' }));
   };
-  tabs[0].onclick = () => { sfx.ui('tab'); show('dealt'); };
-  tabs[1].onclick = () => { sfx.ui('tab'); show('got'); };
-  show('dealt');
-  return [el('div', { className: 'meter' }, el('div', { className: 'meter-tabs' }, ...tabs), list)];
+  tabs.forEach((t, i) => { t.onclick = () => { if (!t.classList.contains('on')) { sfx.ui('tab'); show(i); } }; });
+  show(0);
+  return [el('div', { className: 'meter-tabs end-tabs' }, ...tabs), home, meter];
 }
 function finish(won: boolean) {
   fighting = false;
@@ -5108,15 +5112,15 @@ function finish(won: boolean) {
   const fieldAllies = battle.units.filter((u) => u.side === 'ally');
   const why = whyLine(battle.tally ?? newTally(), won, fieldAllies.length ? fieldAllies.filter((u) => u.fallen).length / fieldAllies.length : 0, !!(battle.shrine && battle.shrine.hp <= 0));
   const whyEl: HTMLElement[] = why ? [el('p', { className: `why ${why.tone}` }, el('b', {}, won ? '승리 요인' : '패배 원인'), el('span', {}, why.text))] : [];
-  whyEl.push(...damageMeter(battle));
+  const tabbed = (head: string, ...kids: Node[]) => page(head, ...damageTabs(battle, kids)); // 결과 · 가한 피해 · 받은 피해
   steps.push(() => {
-    if (!won) return page(battle.shrine && battle.shrine.hp <= 0 ? (battle.mode === 'escort' ? '수레 파괴' : '성당 함락') : '패배',
+    if (!won) return tabbed(battle.shrine && battle.shrine.hp <= 0 ? (battle.mode === 'escort' ? '수레 파괴' : '성당 함락') : '패배',
       el('p', { className: 'lost' }, beforeFight ? '병력은 싸움 전 그대로 남는다' : '원정이 끝났다'), ...whyEl);
     const kills = [...res.kills.values(), ...res.heroKills.values()].reduce((a, b) => a + b, 0);
     const prize = (cls: string, art: string, n: string, label: string) =>
       el('div', { className: `prize ${cls}` }, el('span', { className: 'art', innerHTML: art }), el('b', {}, n), el('small', {}, label));
     const line = (cls: string, ...kids: (Node | string)[]) => el('p', { className: cls }, ...kids);
-    page(completedPlace?.coastAssault ? '4장 1번 노드 클리어!' : completedPlace?.convoy ? '4장 2번 노드 클리어!' : completedPlace?.clash ? '4장 3번 노드 클리어!' : completedPlace?.street ? '4장 4번 노드 클리어!' : done ? `${army.route.chapter}장 클리어!` : battle.boss ? `${bossName()} 격파` : battle.goal ? `${goalName(battle.goal)} 성공` : battle.mode ? `${MODES[battle.mode].name} 성공` : `승리 · ${army.island - 1}번째 섬`,
+    tabbed(completedPlace?.coastAssault ? '4장 1번 노드 클리어!' : completedPlace?.convoy ? '4장 2번 노드 클리어!' : completedPlace?.clash ? '4장 3번 노드 클리어!' : completedPlace?.street ? '4장 4번 노드 클리어!' : done ? `${army.route.chapter}장 클리어!` : battle.boss ? `${bossName()} 격파` : battle.goal ? `${goalName(battle.goal)} 성공` : battle.mode ? `${MODES[battle.mode].name} 성공` : `승리 · ${army.island - 1}번째 섬`,
       el('div', { className: `prizes${storyFight ? ' two' : ''}` },
         ...(storyFight ? [] : [prize('gold', PRIZE_ART.gold, `+${rep.gold}`, '획득 금화')]),
         prize('kills', PRIZE_ART.kills, String(kills), '처치한 적'),

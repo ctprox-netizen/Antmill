@@ -51,12 +51,12 @@ test('고향의 지원: one more soldier for each people on the hiring board', (
 
 test('숙련된 지휘관: merits come 50% sooner', () => {
   const army = newArmy(2, ['conscript'], 3), h = army.heroes[0];
-  h.history = { battles: 7, kills: 0, survived: 0, falls: 0, bestIsland: 0 };
+  h.history = { battles: 3, kills: 0, survived: 0, falls: 0, bestIsland: 0 };
   assert.equal(meritOf(h), 0);
-  assert.equal(meritOf(h, false, true), 1, '7 battles × 1.5 reach the first step');
-  h.history.battles = 19;
+  assert.equal(meritOf(h, false, true), 1, '3 battles × 1.5 reach the first step');
+  h.history.battles = 7;
   assert.equal(meritOf(h), 1);
-  assert.equal(meritOf(h, false, true), 2, '19 battles × 1.5 reach the second');
+  assert.equal(meritOf(h, false, true), 2, '7 battles × 1.5 reach the second');
 });
 
 test('노련한 교관단: more experience; 전리품 사냥꾼: more gold a kill', () => {

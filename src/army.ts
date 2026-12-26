@@ -5,7 +5,7 @@ import { MEETING, MERCS, ROUTE, ASC, asc, nobleExtraAt, realmsForChapter, reward
 import { bornTraits, ensureTraits, rollScar, rollWound, slotKey, soldierMods } from './traits.ts';
 const BOSS_KINDS_ALL = new Set<UnitKind>(Object.values(FOE_TREES).map((t) => t.boss));
 import { rng } from './hex.ts';
-import { HERO_FX, fx, heroLook, COMMON_HEROES, HERO_CHAPTER_UP, HERO_DEFS, HERO_OFFER, MERIT, heroCap, heroDef, heroHireCost } from './heroes.ts';
+import { HERO_FX, fx, heroLook, COMMON_HEROES, HERO_CHAPTER_UP, HERO_DEFS, HERO_OFFER, HERO_LOCAL, MERIT, heroCap, heroDef, heroHireCost } from './heroes.ts';
 import { EQUIPMENT, EQUIPMENT_LIST, EQUIPMENT_RENAMED, equipmentTierForRow, gearFit, rollEquipmentReward, sellPrice, type EquipmentId, type EquipmentFit } from './equipment.ts';
 import { finished, hardenRoute, makeRoute, realmOf, routePeoples, type HireSlot, type Place, type Route } from './route.ts';
 
@@ -116,9 +116,14 @@ export function heroOffer(army: Army, village: Place): number[] {
   // a hero stays at one inn of a row: the villages beside this one (already looked at, or before it in the row) keep theirs
   const row = army.route.rows[at.row] ?? [];
   const elsewhere = new Set(row.flatMap((pl, c) => (pl === village || pl.type !== 'village' ? [] : pl.heroes ?? (c < at.col ? heroOffer(army, pl) : []))));
-  const pool = HERO_DEFS.filter((d) => (d.region === null || d.region === realm) && !army.heroes.some((h) => h.id === d.id) && !elsewhere.has(d.id)).map((d) => d.id);
+  const free = HERO_DEFS.filter((d) => !army.heroes.some((h) => h.id === d.id) && !elsewhere.has(d.id));
+  const common = free.filter((d) => d.region === null).map((d) => d.id), local = free.filter((d) => d.region === realm).map((d) => d.id);
   const picked: number[] = [];
-  while (picked.length < n && pool.length) picked.push(...pool.splice(Math.floor(r() * pool.length), 1));
+  // each one staying: the realm's own at HERO_LOCAL odds, else a common hero (whichever side has none left, the other)
+  while (picked.length < n && (common.length || local.length)) {
+    const pool = local.length && (!common.length || r() < HERO_LOCAL) ? local : common;
+    picked.push(...pool.splice(Math.floor(r() * pool.length), 1));
+  }
   village.heroes = picked;
   return picked;
 }
