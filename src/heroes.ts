@@ -27,7 +27,7 @@ export const HERO_DEFS: HeroDef[] = [
   { id: 2, key: 'elin', name: '엘린', kind: 'heroSword', weapon: '검방패', origin: '해안 도시', region: null, look: 1,
     short: '함락된 항구의 마지막 성문 수비대장',
     bio: '망자가 바다에서 올라온 밤, 엘린은 항구 도시의 마지막 성문을 사흘 동안 지켰다. 성문 뒤에서는 피난민들이 배에 오르고 있었고, 마지막 배가 떠날 때까지 그녀는 한 걸음도 물러서지 않았다. 성문이 무너진 뒤 살아남은 병사는 일곱 명뿐이었다. 그날 이후 엘린은 누구도 뒤에 두고 가지 않는다. 방패 뒤에 선 사람은 끝까지 지키고, 앞에서 쓰러진 사람은 반드시 데려온다.',
-    passive: { name: '성문지기', note: '2초 동안 움직이지 않으면 받는 피해 -15%, 반경 2.5 아군 방어력 +1' },
+    passive: { name: '성문지기', note: '2초 동안 움직이지 않으면 받는 피해 -15% · 항상: 반경 2.5 안 아군(자신 포함) 방어력 +1' },
     skill: { name: '방패 함성', note: '반경 3 아군이 받는 피해 -15% (3초)', cooldown: 18 },
     merit: ['성문지기 받는 피해 -25%', '방패 함성 5초'] },
   { id: 6, key: 'gunter', name: '군터', kind: 'heroSword', weapon: '검방패 (전투 망치)', origin: '산악 부족', region: null, look: 4,
