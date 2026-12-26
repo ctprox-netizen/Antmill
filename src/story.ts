@@ -6,7 +6,7 @@ export interface Scene { img: string; text: string; optional?: true } // optiona
 
 /** The scenes per realm, in order. img is a file in public/assets/story/. */
 // The chapter-3 stories: 백십자, 황금사자, 푸른늑대.
-export type StoryId = Realm | 'lion' | 'wolf' | 'crown' | 'clash' | 'prologue' | 'ending' | 'home' | 'convoy' | 'street' | 'throne';
+export type StoryId = Realm | 'bandits' | 'pirates' | 'lion' | 'wolf' | 'crown' | 'clash' | 'prologue' | 'ending' | 'home' | 'convoy' | 'street' | 'throne';
 export const STORIES: Record<StoryId, Scene[]> = {
   convoy: [ // 4장 2번 노드: the forest road with the siege train
     { img: 'crown-convoy.webp', text: '공성 자재를 실은 수레가 숲길로 들어섰다.\n나무 사이 어딘가에서 검은왕관의 매복이 우리를 지켜보고 있었다.' },
@@ -32,6 +32,16 @@ export const STORIES: Record<StoryId, Scene[]> = {
   ],
   clash: [ // 4장 3번 노드: the ridge before the gate
     { img: 'crown-clash.webp', text: '왕도를 가로막은 검은왕관의 성벽 앞에서 연합군이 공성을 시작했다.\n망루를 빼앗고 충차를 지켜 성문을 부숴야 한다.' },
+  ],
+  bandits: [
+    { img: 'bandits-1.webp', text: '긴 항해 끝에 안개가 걷히고, 숲 아래 작은 어촌이 보였다.\n산골짜기에 연기가 올랐다. 누군가 아침밥을 짓는 줄 알았다.' },
+    { img: 'bandits-2.webp', text: '곡간은 비었고, 초가지붕이 타고 있었다.\n대문에 걸린 방패에는 검은 발톱이 금화 한 닢을 움켜쥐고 있었다.' },
+    { img: 'bandits-3.webp', text: '곡식을 실어 간 수레 자국을 좇자 숲 양쪽에서 활시위가 당겨졌다.\n길을 막은 검은까마귀 도적단의 방패에도 그 발톱이 새겨져 있었다.' },
+  ],
+  pirates: [
+    { img: 'pirates-1.webp', text: '긴 항해 끝에 섬과 섬 사이로 돛단배들이 오가는 게 보였다.\n우리는 식량을 구하려고 그 배들이 지나온 물길을 따라갔다.' },
+    { img: 'pirates-2.webp', text: '포구에는 불붙은 상선들이 떠 있었다.\n부두에 선 노인이 바다를 가리키며 외쳤다. “붉은 돛이 돌아온다!”' },
+    { img: 'pirates-3.webp', text: '붉은돛 해적단이 포구를 가로막고 뭍으로 밀려들었다.\n우리는 달아나는 마을 사람들을 등지고 부둣가에 방패를 세웠다.' },
   ],
   dead: [ // 1장: what the band finds once the voyage is over (the past is told before it, in the prologue)
     { img: 'dead-arrive.webp', text: '긴 항해 끝의 새벽, 안개 속에서 낯선 군도가 모습을 드러냈다.\n절벽 위에는 주인 잃은 망루만이 바다를 내려다보고 있었다.' },
