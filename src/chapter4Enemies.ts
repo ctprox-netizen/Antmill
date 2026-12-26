@@ -23,6 +23,7 @@ export interface CoastEnemy { unit:Unit; type:CoastEnemyType; group:CoastEnemyGr
 export interface CoastBattle {
   battle:Battle; map:Chapter4Coast; enemies:CoastEnemy[];
   policy:CoastAssaultState; counterattack:boolean;
+  captain:Unit; // 수비대장: the battle is won when he falls (0.230.5; before, a 3-second stand on the height)
 }
 const encounters = new WeakMap<Battle,CoastBattle>();
 export const coastFor = (battle:Battle) => encounters.get(battle);
@@ -89,7 +90,11 @@ export function startCoastBattle(army:Army,seed=401):CoastBattle {
     const left = toWorld(map.flankPosts[0]);
     line('front','crossbow',2,left.z-.5,[left.x-1.05]);
   }
-  const encounter={battle:b,map,enemies,policy:initialCoastAssault(),counterattack:false};
+  // 수비대장 on the height by the banner: tough, guarded by the 친위병, and the battle's end
+  const capDef=COAST_ENEMY_TYPES.heavy;
+  const captain=addUnitAt(b,'enemy',capDef.kind,flag.x,flag.z-.9,capDef.power*CHAPTER4_COAST_RULES.foePower*CHAPTER4_COAST_RULES.captainPower);
+  captain.tier=3; captain.captain=true; captain.home={x:captain.x,z:captain.z}; captain.guard=true; captain.guardRole='reserve'; captain.facing=0;
+  const encounter={battle:b,map,enemies,policy:initialCoastAssault(),counterattack:false,captain};
   encounters.set(b,encounter);
   return encounter;
 }
@@ -131,8 +136,8 @@ export function stepCoastBattle(coast:CoastBattle,dt:number) {
   if(next.releaseReserve)
     for(const m of coast.enemies)if(m.type==='knight'&&living(m.unit))activate(m.unit);
   coast.policy=next.state;
-  flag.held=coast.policy.heldSeconds;
-  if(coast.policy.won&&b.phase==='fight'){
+  flag.held=0;
+  if(!living(coast.captain)&&b.phase==='fight'){
     b.phase='over'; b.won=true;
     b.events.push({type:'end',won:true});
   }

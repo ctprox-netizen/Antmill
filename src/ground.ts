@@ -111,7 +111,10 @@ export function siegeLadder(island: Island, tile: Tile, stairs = false) {
   const dir = DIRS[tile.ramp], top = island.tiles.get(key({ q:tile.q+dir.q, r:tile.r+dir.r }));
   if (!top) return null;
   const c=toWorld(tile), d=toWorld(dir), t=toWorld(top);
-  const foot={x:c.x-d.x*.3,z:c.z-d.z*.3}, head={x:c.x+d.x*.5,z:c.z+d.z*.5};
+  const foot={x:c.x-d.x*.3,z:c.z-d.z*.3}; let head={x:c.x+d.x*.5,z:c.z+d.z*.5};
+  const wf=island.wallFace; // 공성: its top laid against the wall's face itself, wherever the hexes put the step
+  if(wf){ const fu=foot.x*wf.ux+foot.z*wf.uz, aim=fu<(wf.out+wf.in)/2?wf.out:wf.in, t=aim-fu; // straight at the face, square to it
+    if(Math.abs(t)>.25&&Math.abs(t)<4) head={x:foot.x+wf.ux*t,z:foot.z+wf.uz*t}; }
   const y0=groundAt(island,foot.x,foot.z,tile), y1=groundAt(island,t.x,t.z,top);
   const dx=head.x-foot.x, dz=head.z-foot.z, run=Math.hypot(dx,dz);
   const len=Math.hypot(run,y1-y0), rungs=Math.max(6,Math.round(len/.4)), yaw=Math.atan2(dx,dz);

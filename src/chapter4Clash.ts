@@ -11,6 +11,7 @@ import { repOf, type Army } from './army.ts';
 import { BATTLE, CLASH, PEOPLES, UNITS, type Origin, type UnitKind } from './data.ts';
 import { DIRS, dist as hexDist, key, neighbours, rng, toWorld } from './hex.ts';
 import { type Island, type Tile } from './island.ts';
+import { groundAt } from './ground.ts';
 
 export const CLASH_FOE = { id: 'blackCrown', name: '검은왕관 본대' } as const;
 export const CLASH_LEGION = '연합군';
@@ -43,7 +44,7 @@ const LEN = Math.hypot(B.x - A.x, B.z - A.z), U = { x: (B.x - A.x) / LEN, z: (B.
 const K = LEN / 65.8; // spots along the ridge were first laid out for a ridge 65.8 long
 const along = (p: P) => (p.x - A.x) * U.x + (p.z - A.z) * U.z;
 const across = (p: P) => (p.x - A.x) * N.x + (p.z - A.z) * N.z;
-const BAND = 1.4; // half the wall's thickness along the ridge: no step from one side to the other misses it
+const BAND = 2.4; // half the wall's thickness along the ridge: no step from one side to the other misses it
 
 export function makeChapter4Clash(seed = 431): Chapter4Clash {
   const random = rng(seed), wob = rng(seed * 7 + 3), ph = [0, 0, 0, 0].map(() => wob() * Math.PI * 2);
@@ -78,11 +79,11 @@ export function makeChapter4Clash(seed = 431): Chapter4Clash {
   const c0 = crest(WALL), mid = at(WALL, c0);
   // its gate on the road: shut, a wall that nobody walks or shoots through till it is broken
   const gateMid = nearestOf(band, mid);
-  const wallGate = band.filter((t) => Math.hypot(toWorld(t).x - toWorld(gateMid).x, toWorld(t).z - toWorld(gateMid).z) < 1.7);
+  const wallGate = band.filter((t) => Math.abs(X(t) - X(gateMid)) < 1.7); // across the wall's whole thickness
   for (const t of wallGate) { t.h = 2; t.continental = true; delete t.rampart; t.gate = true; t.wall = true; t.road = true; t.trail = 'dirt'; }
   // a tower at either hand: the band there thickened about its middle
   const towers = [-1, 1].map((k) => nearestOf(band.filter((t) => !t.gate), at(WALL, c0 + k * CLASH.towerOff)));
-  for (const o of towers) for (const t of tiles.values()) if (hexDist(t, o) <= 1 && !t.gate) { raise(t); t.tower = true; }
+  for (const o of towers) for (const t of band) if (hexDist(t, o) <= 1 && !t.gate) { raise(t); t.tower = true; } // within the wall's thickness: its faces run straight
   // the scaling ladders: from the levelled ground outside up onto each tower (the only way up the wall)
   const ladders: Tile[] = [];
   for (const o of towers) {
@@ -154,7 +155,22 @@ export function makeChapter4Clash(seed = 431): Chapter4Clash {
     if (s > LEN - 6 && s < LEN + 9 && d < 16) forecourt.set(k, 2);
     else if (s >= LEN + 9 || (s > LEN - 14 && d < 26 && across(p) < 0)) massif.add(k);
   }
-  const island: Island = { seed, clash: true, relief: 1.5, gate: gateAt, continental: true, field: 'plain', tiles, camp, graves: foeEntries.slice(0, -1), massif, seabed: forecourt }; // graves: the mist banks on the Crown's side, past the wall
+  const bandU = band.map((t) => { const p = toWorld(t); return p.x * U.x + p.z * U.z; });
+  const wallFace = { ux: U.x, uz: U.z, out: Math.min(...bandU) - 0.8, in: Math.max(...bandU) + 0.8 };
+  const island: Island = { seed, clash: true, wallFace, relief: 1.5, gate: gateAt, continental: true, field: 'plain', tiles, camp, graves: foeEntries.slice(0, -1), massif, seabed: forecourt }; // graves: the mist banks on the Crown's side, past the wall
+  { // the faces out past where the ground itself still stands at the wall's height (its edges are rounded off past the hexes)
+    const bandA = band.map((t) => { const p = toWorld(t); return p.x * N.x + p.z * N.z; }), a0 = Math.min(...bandA), a1 = Math.max(...bandA);
+    const topY = Math.max(...band.filter((t) => !t.gate).map((t) => { const p = toWorld(t); return groundAt(island, p.x, p.z); }));
+    for (const side of [-1, 1] as const) {
+      let far = side < 0 ? wallFace.out : wallFace.in;
+      for (let a = a0; a <= a1; a += 0.4) {
+        let s = side < 0 ? Math.min(...bandU) : Math.max(...bandU);
+        for (let i = 0; i < 12; i++) { const n = s + side * 0.25; if (groundAt(island, U.x * n + N.x * a, U.z * n + N.z * a) < topY - 2.2) break; s = n; }
+        far = side < 0 ? Math.min(far, s - 0.4) : Math.max(far, s + 0.4);
+      }
+      if (side < 0) wallFace.out = far; else wallFace.in = far;
+    }
+  }
   return { island, camp, gate, from: A, dir: U, length: LEN, crest, foeEntries, allyEntries, allyEdge, gateAt, gateFacing: Math.atan2(-U.x, -U.z),
     wallAt: WALL, wallGate, towers, ladders, stairs, posts, ramFront: WALL - BAND - 1.1 };
 }

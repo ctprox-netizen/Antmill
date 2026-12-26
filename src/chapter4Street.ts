@@ -7,7 +7,7 @@
 // enough; then the coalition comes up into it and leaves some of its men to hold it. The Crown does not let go: now and then it
 // comes out of the houses of the district last taken for its banner, and stood on long enough with no one to stop it, the banner
 // is the Crown's again. The palace square's banner is taken once its captain is down: won.
-import { addUnitAt, order, PRISON_SQUAD, startBattle, step, tileAt, type Battle, type Unit } from './battle.ts';
+import { addUnitAt, hurt, order, PRISON_SQUAD, startBattle, step, tileAt, type Battle, type Unit } from './battle.ts';
 import { type Army, type Soldier } from './army.ts';
 import { CLASH, STREET, UNITS, type UnitKind } from './data.ts';
 import { fromWorld, key, neighbours, rng, toWorld } from './hex.ts';
@@ -52,6 +52,7 @@ export interface Chapter4Street {
   bars: { at: P; dir: P; k: number; lane: number }[]; // each barricade's middle and the way through it (from district k into k + 1)
   prisons: { tile: Tile; door: Tile; district: number; spots: Tile[]; at: P; size: number }[];
   stores: { at: P; district: number }[];
+  camps: { at: P; district: number }[]; // 0.230.5: the Crown's posts in the gardens and yards off the streets (none of the town left empty)
   lots: { x: number; z: number; face: P; along: P; district: number }[]; // the house spots along the streets: their middles, fronts and the street's run
   palace: { x: number; z: number; len: number; yaw: number };
   houses: StreetHouse[]; // each house where it stands (no two overlap, none over a street): its ground is wall, the rest a garden
@@ -168,12 +169,24 @@ export function makeChapter4Street(seed = 617): Chapter4Street {
     if (!houses.some((h) => { const ax = Math.cos(h.yaw), az = -Math.sin(h.yaw), fx = Math.sin(h.yaw), fz = Math.cos(h.yaw), dx = w.x - h.x, dz = w.z - h.z;
       return Math.abs(dx * ax + dz * az) <= h.w / 2 + 0.6 && Math.abs(dx * fx + dz * fz) <= h.d / 2 + 0.6; })) { if (random() < 0.5) t.tree = true; else t.yard = true; }
   }
+  // the Crown's posts: on the widest open ground of each district (squares, broad crossings) it holds, well apart and off the banners, prisons and stores
+  const keep = [...flags.map(toWorld), ...prisons.map((p) => toWorld(p.door)), ...stores.map((s) => s.at)];
+  const yardList = all.filter((t) => !t.wall && t.barricade === undefined && !t.rampart), camps: { at: P; district: number }[] = [];
+  const room = (t: Tile) => { const w = toWorld(t); return yardList.filter((o) => { const v = toWorld(o); return Math.hypot(v.x - w.x, v.z - w.z) < 2.6; }).length; };
+  const ranked = yardList.map((t) => ({ t, w: toWorld(t), n: room(t) })).sort((a, c) => c.n - a.n);
+  for (let i = 1; i < STREET.districts.length; i++) {
+    for (const { w } of ranked) {
+      if (camps.filter((c) => c.district === i).length >= (STREET.camps[i] ?? 0)) break;
+      if (districtOf(w) !== i || keep.some((k) => Math.hypot(k.x - w.x, k.z - w.z) < 7) || camps.some((c) => Math.hypot(c.at.x - w.x, c.at.z - w.z) < 9)) continue;
+      camps.push({ at: w, district: i });
+    }
+  }
   for (const t of [camp, ...prisons.map((p) => p.door), ...flags]) delete t.rock;
   // the ground: paved under the streets and the houses alike, earth under the gardens
   for (const t of all) if (!t.tree) t.trail = 'paved';
   const island: Island = { seed, street: true, continental: true, relief: 1.9, field: 'plain', tiles, camp, graves: [square], axis: { x: Math.SQRT1_2, z: -Math.SQRT1_2 }, gate: palaceAt,
     houses: houses.map((h, j) => ({ x: h.x, z: h.z, id: 600 + j, len: h.w, dep: h.d })) };
-  return { island, camp, square, flags, barTiles, bars, prisons, stores, lots, palace: { ...palaceAt, len: palaceLen, yaw: palaceYaw }, houses, district: districtOf, ringAt, laneAt };
+  return { island, camp, square, flags, barTiles, bars, prisons, stores, camps, lots, palace: { ...palaceAt, len: palaceLen, yaw: palaceYaw }, houses, district: districtOf, ringAt, laneAt };
 }
 
 export interface StreetBattle {
@@ -205,7 +218,7 @@ const dist = (a: P, b: P) => Math.hypot(a.x - b.x, a.z - b.z);
 /** Everything the Crown holds the town with at the start (for the prep screen and the record; the counterattacks after come besides). */
 export function streetHost() {
   const kinds: UnitKind[] = [...STREET.gates.flatMap((g) => [g.main, ...g.alleys].flatMap((x) => x.defenders)), ...STREET.districts.flatMap((d) => [...d.guard, ...d.patrols.flat()]),
-    ...STREET.jailers.flat(), STREET.captain];
+    ...STREET.jailers.flat(), ...STREET.campKinds.flat(), STREET.captain];
   return { waves: [kinds], tiers: [kinds.map((k) => UNITS[k].tier ?? 1)] };
 }
 
@@ -235,7 +248,7 @@ export function startStreetBattle(army: Army, seed = 617): StreetBattle {
   STREET.gates.forEach((g, k) => [g.main, ...g.alleys].forEach((gate, lane) => {
     const bar = map.bars[k * 3 + lane], n = bar.dir, sd = { x: -n.z, z: n.x };
     defenders[k * 3 + lane] = gate.defenders.map((kind, j, list) => {
-      const row = Math.floor(j / 3), m = Math.min(3, list.length - row * 3), side = (j % 3) - (m - 1) / 2, d = BAND + 1.8 + row * 1.2;
+      const row = Math.floor(j / 3), m = Math.min(3, list.length - row * 3), side = (j % 3) - (m - 1) / 2, d = BAND + 0.9 + row * 1.2;
       const u = post(kind, openNear({ x: bar.at.x + n.x * d + sd.x * side * 1.0, z: bar.at.z + n.z * d + sd.z * side * 1.0 }, sq));
       u.facing = Math.atan2(-n.x, -n.z); u.home = { x: u.x, z: u.z };
       return u;
@@ -246,6 +259,10 @@ export function startStreetBattle(army: Army, seed = 617): StreetBattle {
     const f = toWorld(map.flags[i]), a = (j / Math.max(1, l.length)) * Math.PI * 2, r = i === STREET.districts.length - 1 ? 2.2 : 1.6;
     return post(kind, openNear({ x: f.x + Math.cos(a) * r, z: f.z + Math.sin(a) * r }, f));
   }));
+  // each post's men round its fire
+  const campMen = map.camps.map((cp, n) => (STREET.campKinds[n % STREET.campKinds.length]).map((kind, j, l) => {
+    const a = (j / l.length) * Math.PI * 2 + n; return post(kind, openNear({ x: cp.at.x + Math.cos(a) * 1.1, z: cp.at.z + Math.sin(a) * 1.1 }, cp.at)); }));
+  void campMen;
   const jailers = map.prisons.map((p, n) => { const door = toWorld(p.door); return (STREET.jailers[n] ?? []).map((kind, j, l) => post(kind, openNear({ x: door.x + (j - (l.length - 1) / 2) * 0.9, z: door.z + ((j % 2) - 0.5) * 0.9 }, door))); });
   // the patrols: round the district's streets, crossing to crossing (the outer ring, or the inner block by turns)
   const reach = (p: P, i: number) => { const f = map.flags[i]; const list = [...map.island.tiles.values()].filter((t) => !t.wall && !t.rampart && map.district(toWorld(t)) === i)
@@ -293,7 +310,7 @@ function frontPoint(c: StreetBattle): P {
   if (k >= c.map.bars.length / 3) return st.districts[i];
   if (st.bars.some((x) => x.k === k && x.broken)) return st.districts[k + 1];
   const bar = c.map.bars[k * 3];
-  return { x: bar.at.x - bar.dir.x * (BAND + 2.5), z: bar.at.z - bar.dir.z * (BAND + 2.5) };
+  return { x: bar.at.x - bar.dir.x * (BAND + 0.8), z: bar.at.z - bar.dir.z * (BAND + 0.8) }; // right up to it: they hack at it too (0.230.5)
 }
 
 /** One coalition fighter comes in at the gate end: to hold a district taken that wants men, else for the front. */
@@ -396,13 +413,14 @@ export function stepStreetBattle(c: StreetBattle, dt: number) {
   // each standing barricade, hacked at by every army man close to it (not the coalition)
   for (const i of standing) {
     const bar = st.bars[i], tiles = c.map.barTiles[i].map(toWorld);
-    let blows = 0;
+    let blows = 0; const hackers: Unit[] = [];
     for (const u of b.units) {
-      if (!(own(u) || (u.prisoner && living(u))) || u.rising > 0) continue;
+      if (!(own(u) || (u.prisoner && living(u)) || (u.legion && living(u))) || u.rising > 0) continue;
       if (dist(u, bar) > 8) continue;
       if (!(tiles.some((p) => dist(p, u) <= STREET.hackReach) || c.front[i].includes(u.tile))) continue;
       const ranged = !!UNITS[u.kind].ranged;
-      blows += ranged ? STREET.hackRanged : STREET.hack;
+      blows += (ranged ? STREET.hackRanged : STREET.hack) * (u.legion ? STREET.legionHack : 1);
+      hackers.push(u);
       // and seen at it: turned to the nearest of its spots, a swing (or a shot) every so often, unless busy with a foe
       if (u.target && living(u.target)) continue;
       const p = tiles.reduce((m, q) => (dist(q, u) < dist(m, u) ? q : m));
@@ -410,6 +428,17 @@ export function stepStreetBattle(c: StreetBattle, dt: number) {
       const next = barSwing.get(u) ?? b.t + Math.random() * 0.8;
       if (b.t >= next) { barSwing.set(u, b.t + (ranged ? 1.8 : 1.1) + Math.random() * 0.3); b.events.push({ type: 'bar', by: u.id, x: p.x, z: p.z, ...(ranged ? { ranged } : {}) }); }
       else if (!barSwing.has(u)) barSwing.set(u, next);
+    }
+    // the men behind it do not stand by: the melee jab over it at whoever hacks within their reach (shooters shoot as ever)
+    for (const d of c.defenders[i]) {
+      if (!living(d) || !d.guard || UNITS[d.kind].ranged || d.rising > 0) continue;
+      const near = hackers.filter((u) => living(u) && dist(u, d) <= STREET.jabReach).sort((p, q) => dist(p, d) - dist(q, d))[0];
+      if (!near) continue;
+      if (b.t < (barSwing.get(d) ?? 0)) continue;
+      barSwing.set(d, b.t + UNITS[d.kind].cooldown * (0.9 + b.rand() * 0.3));
+      d.facing = Math.atan2(near.x - d.x, near.z - d.z);
+      b.events.push({ type: 'bar', by: d.id, x: near.x, z: near.z });
+      hurt(b, near, d.power * UNITS[d.kind].dmg * STREET.jab, d, false);
     }
     if (blows > 0) {
       const before = bar.hp;

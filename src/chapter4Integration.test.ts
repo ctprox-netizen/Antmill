@@ -19,7 +19,7 @@ test('chapter 3 -> 4 carries actual army, single node locks until victory, save 
  assert.equal(p.coastAssault,true);assert.equal(finished(a.route),false);
  const c=startCoastBattle(a,42);assert.equal(coastFor(c.battle),c);
  assert.deepEqual(c.enemies.map(m=>m.unit.kind).sort(),coastHost().waves.flat().sort());
- for(const m of c.enemies){m.unit.fallen=true;m.unit.hp=0;}
+ for(const m of [...c.enemies.map(m=>m.unit),c.captain]){m.fallen=true;m.hp=0;}
  const u=c.battle.units.find(u=>u.side==='ally')!;Object.assign(u,toWorld(c.map.objective));u.tile=c.map.objective;u.hold=true;u.post=toWorld(c.map.objective);
  for(let i=0;i<80&&c.battle.phase==='fight';i++)stepCoastBattle(c,.05);
  assert.equal(c.battle.won,true);p.cleared=true;settle(a,result(c.battle),false,false);

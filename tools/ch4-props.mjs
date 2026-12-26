@@ -39,6 +39,16 @@ const SOURCES_THRONE = [
   { file: 'c1.glb', tris: 4000, names: ['brokenThrone', 'balustrade', 'fallenChandelier', 'wallBallista', 'altar', 'brokenPillar'] },
   { file: 'c2.glb', tris: 4000, names: ['pillar', 'throne', 'brazier', 'greatDoors', 'chandelier', 'tapestry'] },
 ];
+// 4장 공성전·진영 (SET=siege → public/models/siege.glb)
+const SOURCES_SIEGE = [ // (deslab: the flat base Tripo stood each on, cut away)
+  { file: 'a.glb', tris: 5000, deslab: true, names: ['ridgeTent', 'bellTent', 'palisade', 'palisadeCorner', 'campfire', 'supplies'] },
+  { file: 'b.glb', tris: 5000, deslab: true, cuts: { ramLog: 0.16, doorSmashed: 0.21 }, names: ['ramShed', 'gatehouse', 'ramLog', 'doorLeaf', 'doorSmashed', 'wheel'] },
+  { file: 'c.glb', tris: 2500, deslab: true, cuts: { siegeLadder: 0.2, stairBlock: 0.135 }, names: ['wallStraight', 'siegeLadder', 'streetBarricade', 'wallTower', 'wallCorner', 'stairBlock'] },
+  { file: 'd.glb', tris: 6000, deslab: true, names: ['stairWing', 'portal', 'hallWall', 'facadeWing', 'courtWall', 'throneAlcove'] },
+  { file: 'e.glb', tris: 2500, deslab: true, names: ['kGate', 'kBastion', 'kWall', 'kFooting', 'kDoors', 'kTurret'] },
+  { file: 'f.glb', tris: 3000, deslab: true, names: ['hDoorway', 'hDais', 'hPillar', 'hWall', 'hCorner', 'hDoors'] },
+];
+if (process.env.SET === 'siege') SOURCES_ALL.splice(0, SOURCES_ALL.length, ...SOURCES_SIEGE);
 const CITY = process.env.SET === 'city', THRONE_SET = process.env.SET === 'throne';
 if (CITY) SOURCES_ALL.splice(0, SOURCES_ALL.length, ...SOURCES_CITY);
 if (THRONE_SET) SOURCES_ALL.splice(0, SOURCES_ALL.length, ...SOURCES_THRONE);
@@ -136,6 +146,16 @@ for (const src of SOURCES) {
   const tex = doc.createTexture(src.file).setImage(new Uint8Array(jpg)).setMimeType('image/jpeg');
   const mat = doc.createMaterial(src.file).setBaseColorTexture(tex).setRoughnessFactor(1).setMetallicFactor(0);
   parts.groups.forEach((g, gi) => {
+    if (src.deslab) { // the base: the flat level near the bottom most of the low vertices lie on; every triangle at or under it goes
+      const ys = g.tris.flatMap((t) => [0, 1, 2].map((k) => P[I[t * 3 + k] * 3 + 1])), y0 = ys.reduce((a, b) => Math.min(a, b)), y1 = ys.reduce((a, b) => Math.max(a, b)), Hh = y1 - y0, bin = Hh * 0.004;
+      const hist = new Map(); for (const y of ys) if (y < y0 + Hh * 0.18) { const k = Math.round((y - y0) / bin); hist.set(k, (hist.get(k) ?? 0) + 1); }
+      let top = 0, best = 0; for (const [k, n] of hist) if (n > best || (n > best * 0.6 && k > top && k * bin < Hh * 0.12)) { best = Math.max(best, n); top = k; }
+      const cut = src.cuts?.[names[gi]] !== undefined ? y0 + src.cuts[names[gi]] * Hh : y0 + (top + 1.5) * bin, before = g.tris.length;
+      const kept = g.tris.filter((t) => [0, 1, 2].some((k) => P[I[t * 3 + k] * 3 + 1] > cut));
+      if (kept.length > before * 0.5) g.tris = kept;
+      if (process.env.DBG2) console.log('  hist', names[gi], [...hist].sort((a, b) => b[1] - a[1]).slice(0, 6).map(([k, n]) => (k * bin / Hh).toFixed(3) + ':' + n).join(' '));
+      if (process.env.DBG) console.log('  deslab', names[gi], 'cut', ((cut - y0) / Hh).toFixed(3), before, '->', g.tris.length);
+    }
     const map = new Map(), pos = [], uv = [], ind = [];
     for (const t of g.tris) for (let k = 0; k < 3; k++) {
       const v = I[t * 3 + k]; let n = map.get(v);
@@ -162,7 +182,7 @@ for (const src of SOURCES) {
 if (!list) {
   doc.createExtension(EXTMeshoptCompression).setRequired(true).setEncoderOptions({ method: EXTMeshoptCompression.EncoderMethod.QUANTIZE });
   await doc.transform(prune(), meshopt({ encoder: MeshoptEncoder, level: 'medium' }));
-  const outPath = path.join(path.dirname(new URL(import.meta.url).pathname), '..', 'public', 'models', CITY ? 'city.glb' : THRONE_SET ? 'throne.glb' : 'ch4.glb');
+  const outPath = path.join(path.dirname(new URL(import.meta.url).pathname), '..', 'public', 'models', CITY ? 'city.glb' : THRONE_SET ? 'throne.glb' : process.env.SET === 'siege' ? 'siege.glb' : 'ch4.glb');
   await io.write(outPath, doc);
   console.log(report.join('\n'));
 }

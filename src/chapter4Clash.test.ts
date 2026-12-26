@@ -168,7 +168,7 @@ test('marching onto the tower uses the slower climbing pace and clears it on arr
  step(b,.05);
  assert.equal(u.scaling,t);
  const pace=Math.hypot(u.x-foot.x,u.z-foot.z)/.05;
- assert.ok(Math.abs(pace-UNITS[u.kind].speed*.85)<.01,String(pace));
+ assert.ok(Math.abs(pace-UNITS[u.kind].speed*CLASH.ladderPace)<.01,String(pace));
  for(let i=0;i<100 && u.tile===t;i++)step(b,.05);
  assert.ok(u.tile.rampart);
  assert.equal(u.scaling,undefined);

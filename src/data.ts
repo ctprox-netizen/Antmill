@@ -1719,8 +1719,8 @@ export type RelicId =
 /** fit: which soldiers it helps, so an elite's spoils can be sure to hold one for the army at hand (army.ts fits). */
 export type RelicFit = 'melee' | 'ranged' | 'shield' | 'spear' | 'xbow' | 'forest' | 'mounted' | 'charge' | 'thrown' | 'hero' | null;
 export const RELICS: Record<RelicId, { name: string; tier: RelicTier; note: string; cost?: string; fit: RelicFit; boss?: Realm | 'lion' | 'wolf' }> = {
-  whetstone: { tier: 1, name: '숫돌', note: '근접 아군 공격력 +8%', fit: 'melee' },
-  arrows: { tier: 1, name: '화살 다발', note: '원거리 아군 공격 간격 -10%', fit: 'ranged' },
+  whetstone: { tier: 1, name: '숫돌', note: '아군이 근접 공격할 때(원거리 병종이 붙어 싸울 때도) 공격력 +8%', fit: 'melee' },
+  arrows: { tier: 1, name: '화살 다발', note: '원거리 아군(활·쇠뇌·투창·투석 모두) 공격 간격 -10%', fit: 'ranged' },
   strap: { tier: 1, name: '방패 가죽끈', note: '방패 능력 아군이 받는 피해 -10%', fit: 'shield' },
   spearhead: { tier: 1, name: '새 창날', note: '돌격 저지 능력 아군 공격력 +12%', fit: 'spear' },
   crank: { tier: 1, name: '쇠뇌 감개', note: '쇠뇌 능력 아군 장전 -15%', fit: 'xbow' },
@@ -1729,28 +1729,28 @@ export const RELICS: Record<RelicId, { name: string; tier: RelicTier; note: stri
   levy: { tier: 1, name: '징집 명부', note: '마을 고용 비용 -10', fit: null },
   bell: { tier: 1, name: '성당 종', note: '전투 승리 금 +10', fit: null },
   journal: { tier: 1, name: '노병의 일지', note: '병사가 얻는 경험치 +20%', fit: null },
-  canteen: { tier: 1, name: '군용 수통', note: '근접 아군 체력 +10%', fit: 'melee' },
+  canteen: { tier: 1, name: '군용 수통', note: '근접 병종 체력 +10% (원거리 병종 제외)', fit: 'melee' },
   boots: { tier: 1, name: '가죽 장화', note: '아군 모두 이동 +8%', fit: null },
   marchMap: { tier: 1, name: '행군 지도', note: '야영지 효과 +50%', fit: null },
   shell: { tier: 1, name: '순례자의 조가비', note: '갈림길에서 얻는 금·경험치 +30%', fit: null },
   cloak: { tier: 1, name: '장수의 망토', note: '장수 체력 +15%', fit: 'hero' },
-  pitch: { tier: 1, name: '송진 항아리', note: '원거리 아군의 화살이 10% 확률로 불을 붙이고, 불이 2초 더 탄다', fit: 'ranged' },
+  pitch: { tier: 1, name: '송진 항아리', note: '활·쇠뇌 아군의 공격이 10% 확률로 불을 붙임(투창·투석은 제외), 모든 불이 2초 더 탄다', fit: 'ranged' },
   javQuiver: { tier: 1, name: '가죽 투창 통', note: '투척 능력 아군 던질 무기 +1', fit: 'thrown' },
   helm: { tier: 1, name: '철 투구', note: '아군이 받는 화살 피해 -8%', fit: null },
   rope: { tier: 1, name: '매듭 밧줄', note: '아군이 진흙·덤불·바위·비탈에서 느려지지 않는다', fit: null },
   drum: { tier: 1, name: '군악대 북', note: '웨이브가 일어날 때 5초간 아군 이동 +30%', fit: null },
   coastFlag: { tier: 2, name: '해안 연대 군기', note: '돌격 저지 능력 아군 공격력 +20%', fit: 'spear' },
   clanShield: { tier: 2, name: '산악 씨족 방패 문장', note: '방패 능력 아군이 받는 피해 -20%', fit: 'shield' },
-  hammer: { tier: 2, name: '명장의 망치', note: '근접 아군이 방어력 25% 무시', fit: 'melee' },
+  hammer: { tier: 2, name: '명장의 망치', note: '아군이 근접 공격할 때(원거리 병종이 붙어 싸울 때도) 방어력 25% 무시', fit: 'melee' },
   ram: { tier: 2, name: '파성추 쇠머리', note: '방패 든 적에게 주는 피해 +35%', fit: null },
-  horn: { tier: 2, name: '망루 나팔', note: '높은 곳에서 쏘는 보너스(사거리·피해) 두 배', fit: 'ranged' },
-  mail: { tier: 2, name: '무거운 사슬 갑옷', note: '근접 아군이 받는 피해 -20%', cost: '근접 아군 이동 -15%', fit: 'melee' },
+  horn: { tier: 2, name: '망루 나팔', note: '원거리 아군(활·쇠뇌·투창·투석 모두)이 높은 곳에서 쏘는 보너스(사거리·피해) 두 배', fit: 'ranged' },
+  mail: { tier: 2, name: '무거운 사슬 갑옷', note: '근접 병종이 받는 피해 -20% (원거리 병종 제외)', cost: '근접 병종 이동 -15%', fit: 'melee' },
   contract: { tier: 2, name: '용병 계약서', note: '전투마다 2티어 용병 1명이 부대를 따라다니며 자동 엄호', cost: '전투 후 금 -15 (전투 전 금이 15 미만이면 따라오지 않음)', fit: null },
   seal: { tier: 2, name: '기사단 인장', note: '장수 공훈이 40% 빨리 쌓임', fit: 'hero' },
   ledger: { tier: 2, name: '몸값 장부', note: '정예 승리 금 +30. 포로를 못 데려오면 금 +60', fit: null },
   bloodFlag: { tier: 2, name: '피 묻은 깃발', note: '아군이 쓰러질 때마다 공격 +10% (최대 50%)', fit: null },
   royalBanner: { tier: 3, name: '왕의 군기', note: '병사가 받는 피해 −15%', fit: null },
-  goldQuiver: { tier: 3, name: '궁수대장의 화살통', note: '원거리 아군이 25% 확률로 한 번에 두 발', fit: 'ranged' },
+  goldQuiver: { tier: 3, name: '궁수대장의 화살통', note: '원거리 아군(활·쇠뇌·투창·투석 모두)이 공격할 때 25% 확률로 한 발 더 (추가 발은 투창·돌을 소모하지 않음)', fit: 'ranged' },
   crownHelm: { tier: 3, name: '정복자의 투구', note: '장수 체력·공격 +20%', fit: 'hero' },
   wagon: { tier: 3, name: '보급 마차', note: '부대 상한 +2명, 앞으로 들를 마을마다 지원자 +1명', fit: null },
   ballista: { tier: 3, name: '성벽 쇠뇌 부품', note: '쇠뇌 볼트가 일직선을 모두 꿰뚫는다', fit: 'xbow' },
@@ -1766,9 +1766,9 @@ export const RELICS: Record<RelicId, { name: string; tier: RelicTier; note: stri
   captainPurse: { tier: 4, boss: 'white', name: '총대장의 금화 자루', note: '전투마다 3티어 용병 1명이 부대를 따라다니며 자동 엄호', fit: null },
   whitePikes: { tier: 4, boss: 'white', name: '백십자 장창 묶음', note: '돌격 저지로 돌격을 막을 때 반격 피해 +50%, 기절 +1초', fit: 'spear' },
   lionLance: { tier: 4, boss: 'lion', name: '사자 문장 마상창', note: '기마 능력 아군 돌격 피해 +40%, 돌격에 맞은 적 주변 0.5초 기절', fit: 'mounted' },
-  royalBow: { tier: 4, boss: 'lion', name: '왕실 장궁', note: '원거리 아군 사거리 +1, 멈춰서 쏘면 피해 +20%', fit: 'ranged' },
+  royalBow: { tier: 4, boss: 'lion', name: '왕실 장궁', note: '원거리 아군(활·쇠뇌·투창·투석 모두) 사거리 +1, 멈춰서 쏘면 피해 +20%', fit: 'ranged' },
   wolfPelt: { tier: 4, boss: 'wolf', name: '칸의 늑대 가죽', note: '기마 능력 아군 이동 +15%, 움직이는 아군이 받는 원거리 피해 -20%', fit: 'mounted' },
-  khanBow: { tier: 4, boss: 'wolf', name: '칸의 뿔활', note: '원거리 공격이 20% 확률로 적 이동을 1초간 절반으로 늦춤', fit: 'ranged' },
+  khanBow: { tier: 4, boss: 'wolf', name: '칸의 뿔활', note: '원거리 공격(활·쇠뇌·투창·투석 모두)이 20% 확률로 적 이동을 1초간 절반으로 늦춤', fit: 'ranged' },
 };
 export const RELIC_LIST = Object.keys(RELICS) as RelicId[];
 /** A chapter boss's two spoils (lion and wolf are ready for their factions). */
@@ -1840,9 +1840,13 @@ export const STREET = {
   // the Crown's counterattacks: out of the houses of the district last taken, for its banner
   counterFirst: 30, counterEvery: 45, counterWarn: 8, retake: 30, // 0.230.3: retake 15 -> 30 (a district lost and taken again doubled the fight)
   counters: [[], ['crownShield', 'crownMace', 'crownPike', 'crownCrossbow', 'crownShield'], ['crownHeavy', 'crownKnight', 'crownShield', 'crownCrossbow', 'crownMace', 'crownPike']] as UnitKind[][],
-  hack: 1, hackRanged: 0.25, // a soldier at a barricade takes this much off it a second (a shooter less); the coalition cannot
+  hack: 1, hackRanged: 0.25, // a soldier at a barricade takes this much off it a second (a shooter less)
+  legionHack: 0.5, // 0.230.5: the coalition hacks too, at half the army's rate
+  jab: 0.8, jabReach: 2.6, // 0.230.5: the melee behind a barricade jab over it at the men hacking at it (this share of a blow, this near)
   hackReach: 3.2, // how close to a barricade spot a soldier must be to hack at it
-  allyEvery: 2.4, allyCap: 18, legionPower: 0.8, garrison: 3, // the coalition comes in at the gate; this many of it stay to hold each district taken
+  allyEvery: 6, allyCap: 12, legionPower: 0.8, garrison: 3, // the coalition comes in at the gate (0.230.5: 2.4 s / 18 before, it flooded in); this many of it stay to hold each district taken
+  camps: [0, 3, 3, 2], // 0.230.5: the Crown's posts in each district's yards (the town's open ground held, not left empty)
+  campKinds: [['crownShield', 'crownCrossbow', 'crownMace'], ['crownPike', 'crownCrossbow', 'crownShield'], ['crownHeavy', 'crownCrossbow', 'crownPike']] as UnitKind[][],
   storeBand: 4, // the coalition's fighters waiting at each store in a back street
   sight: 7, patrolSight: 6, // a patrol turns on whoever of the army it sees this close
   jailers: [['crownShield', 'crownMace', 'crownCrossbow'], ['crownShield', 'crownPike', 'crownCrossbow'], ['crownHeavy', 'crownMace', 'crownCrossbow']] as UnitKind[][], // each prison's
@@ -1850,7 +1854,7 @@ export const STREET = {
   palaceSecond: 18, // seconds after the army comes into the palace square that its second wave (and the captain) comes on at the latest
   freeTime: 3, // seconds at a prison door, its jailers down, to open it
   prisoners: 4, // who walks out of each: fighters of the coalition's people (they join the 포로 부대 after)
-  foePower: 1.6, // 0.230.3: 1.25 before the town grew half again (its men further apart, met fewer at a time)
+  foePower: 1.45, // 0.230.5: 1.6 -> 1.45 (fewer of the coalition now, the Crown posts in the yards besides); 0.230.3: 1.25 before the town grew half again (its men further apart, met fewer at a time)
   mistWalk: 6, prune: 25,
 };
 /** 4장 5번 노드 · 왕궁 결전: up the palace stairs and through its great doors, then the king in his throne hall. */
@@ -1900,21 +1904,21 @@ export const CLASH = {
   wallAt: 0.6, // how far up the ridge the wall stands (share of its length)
   towerOff: 7.5, // how far out from the gate each tower stands, across the ridge (world units)
   towerKinds: ['crownHeavy', 'crownShield', 'crownCrossbow', 'crownPike', 'crownCrossbow', 'crownMace', 'crownHeavy', 'crownShield'] as UnitKind[], // each tower's garrison
-  ladderPace: 0.85, // climbing the scaling ladders only
+  ladderPace: 0.95, // climbing the scaling ladders only
   ladderKinds: ['crownShield', 'crownPike'] as UnitKind[], // at the head of each ladder, on the tower
   towerPower: 1.4, // a tower's own men (its top, its ladders' heads) this much stronger than the rest
   takeReach: 4.5, // a tower is taken with every man of it on the wall this near its middle down
   wallKind: 'crownCrossbow' as UnitKind, wallEvery: 2, // one on every other stretch of the wall's walk facing out
   yardKinds: ['crownShield', 'crownHeavy', 'crownPike', 'crownShield', 'crownMace', 'crownHeavy', 'crownPike', 'crownShield'] as UnitKind[], // in the yard behind the gate
-  refill: 14, // on average, seconds between one of the Crown's coming out of the castle (then the walk to the wall and up its stairs) to fill an empty post, till the gate is broken: slow
+  refill: 20, // on average, seconds between one of the Crown's coming out of the castle (then the walk to the wall and up its stairs) to fill an empty post, till the gate is broken: slow
   wallCover: 0.5, // arrows at a man on the wall's walk do this share
   legionWallDrain: 0.22, // a coalition man up on the wall is worn down (outnumbered, shoved off): this share of his life a second
   legionClimb: 12, // a coalition blade with no foe near on the ground goes up a ladder after a man on the wall this near (rather than stand idle)
   cartRamSooner: 5, cartCrew: 2, // 2노드 호송: each cart come through brings the rams this much sooner, and mans one ram this much better
-  ramEvery: 38, ramFirst: 6, // seconds between the coalition's rams, and before the first
-  ramCrew: 4, ramSpeed: 0.75, // its crew, and its pace with all of them at it (world units a second)
+  ramEvery: 24, ramFirst: 3, // seconds between the coalition's rams, and before the first
+  ramCrew: 4, ramSpeed: 1, // its crew, and its pace with all of them at it (world units a second)
   ramCover: 0.4, // arrows at a crewman with two of the army close by do this share
-  gateHp: 60, // seconds of a full crew's ramming to break the gate (0.230.3: back from 120, the rams took too long)
+  gateHp: 40, // 0.230.5: 60 -> 40, the siege a third shorter; seconds of a full crew's ramming to break the gate (0.230.3: back from 120, the rams took too long)
   gateMend: 0.3, // while a tower stands, the gate is shored up again this fast (gate seconds a second) when no ram is at it
   towerEvery: 2, towerReach: 18, towerBolt: 46, // each standing tower's great crossbow: a bolt this often at a ram's crewman this near, this heavy
   sight: 7, // how near a foe must be before a coalition man (or one of the Crown's loose after the gate is down) turns on it
