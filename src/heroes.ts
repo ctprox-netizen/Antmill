@@ -232,7 +232,7 @@ export const heroCap = (chapter: number) => Math.max(1, Math.min(3, chapter));
 /** 장별 기본 강화: 장이 바뀔 때마다 모든 장수의 체력·공격이 오른다. */
 export const HERO_CHAPTER_UP = 0.1;
 /** 공훈: 출전 전투 수나 처치 수가 기준을 넘으면 단계가 오른다. 1단계 패시브 강화, 2단계 자동 기술 강화. 내보내면 사라진다. */
-export const MERIT = { battles: [4, 10], kills: [25, 80], sealMul: 1.4 }; // 0.229.20: was 8/24 battles, 60/200 kills — hardly anyone got there
+export const MERIT = { battles: [4, 15], kills: [25, 120], sealMul: 1.4 }; // 0.229.20: was 8/24 battles, 60/200 kills — hardly anyone got there
 
 /** 장수 효과의 수치: [기본, 공훈 강화]. 패시브는 공훈 1단계, 자동 기술은 공훈 2단계에서 두 번째 값을 쓴다. */
 export const HERO_FX = {

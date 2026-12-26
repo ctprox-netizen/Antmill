@@ -54,9 +54,9 @@ test('숙련된 지휘관: merits come 50% sooner', () => {
   h.history = { battles: 3, kills: 0, survived: 0, falls: 0, bestIsland: 0 };
   assert.equal(meritOf(h), 0);
   assert.equal(meritOf(h, false, true), 1, '3 battles × 1.5 reach the first step');
-  h.history.battles = 7;
+  h.history.battles = 10;
   assert.equal(meritOf(h), 1);
-  assert.equal(meritOf(h, false, true), 2, '7 battles × 1.5 reach the second');
+  assert.equal(meritOf(h, false, true), 2, '10 battles × 1.5 reach the second');
 });
 
 test('노련한 교관단: more experience; 전리품 사냥꾼: more gold a kill', () => {
