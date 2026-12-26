@@ -5110,6 +5110,7 @@ function damageTabs(b: Battle, basic: Node[]): Node[] {
 function finish(won: boolean) {
   fighting = false;
   if (won && here()?.type === 'boss' && army.route.chapter === 3 && !army.developerMode && army.endAt3 === undefined) { // 3장의 끝: on to the old capital, or home
+    if (!CAMPAIGN.ch4Open) { army.endAt3 = true; return finish(won); } // 4장 not open yet: the voyage ends at 3장
     void askOldCapital().then((on) => { army.endAt3 = !on; finish(won); });
     return;
   }
@@ -5196,7 +5197,7 @@ function finish(won: boolean) {
         ...(cartsHome !== null ? [el('div',{className:'run-clear-message'},el('b',{},`수레 ${cartsHome}/${CONVOY.carts}대가 성벽 아래에 도착했습니다.`),el('p',{},cartsHome ? `공성전의 첫 충차 ${cartsHome}대가 더 많은 병력으로 출발하고, 충차가 ${cartsHome * CLASH.cartRamSooner}초 더 자주 옵니다.` : '자재는 모두 잃었지만 길은 열렸습니다.'))] : []),
         ...(completedPlace?.throne ? [el('div',{className:'run-clear-message'},el('b',{},'검은왕관의 왕을 쓰러뜨렸습니다.'),el('p',{},'왕좌 없는 바다의 긴 원정이 끝났습니다.'))] : []),
         ...(completedPlace?.clash ? [el('div',{className:'run-clear-message'},el('b',{},'왕도 성문을 돌파했습니다.'),el('p',{},'성문 안 거점에서 정비한 뒤 왕도 시가전으로 진입하세요.'))] : []),
-        ...(army.route.chapter === 3 && completedPlace?.type === 'boss' ? [el('div', { className: 'run-clear-message' }, el('b', {}, '제3장을 돌파했습니다.'), el('p', {}, army.endAt3 ? '정착할 땅을 찾아 긴 여정을 마무리했습니다.' : '검은왕관의 해안으로 이동합니다.'))] : []),
+        ...(army.route.chapter === 3 && completedPlace?.type === 'boss' ? [el('div', { className: 'run-clear-message' }, el('b', {}, '제3장을 돌파했습니다.'), el('p', {}, army.endAt3 ? (CAMPAIGN.ch4Open ? '정착할 땅을 찾아 긴 여정을 마무리했습니다.' : '정착할 땅을 찾아 긴 여정을 마무리했습니다. 옛 왕도로 향하는 4장은 추후 업데이트로 찾아옵니다.') : '검은왕관의 해안으로 이동합니다.'))] : []),
         ...(done ? [line('up', `섬 ${army.island - 1}곳 · 장수 ${army.heroes.length}명 · 병사 ${army.soldiers.length}명`)] : []),
         line('sub', `보유 금: ${goldText(army)}` + (rep.survivors ? ` · 생존 병사 ${rep.survivors}명 보너스 경험치 +${CAMPAIGN.survivorXp}` : '')),
         ...(rep.bonus ? [line('up', rep.bonus)] : []),

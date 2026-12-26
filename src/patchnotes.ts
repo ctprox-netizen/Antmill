@@ -2,6 +2,9 @@
 export interface PatchNote { v: string; d: string; items: string[] } // d: the day it shipped (KST, YYYY-MM-DD): the notes are tabbed by day
 
 export const PATCH_NOTES: PatchNote[] = [
+  { v: '0.230.1', d: '2026-12-26', items: [
+    '4장은 마무리 점검을 위해 잠시 개발자 모드에서만 진입 가능. 일반 원정은 3장 보스를 쓰러뜨리면 3장 엔딩으로 마무리.',
+  ] },
   { v: '0.230.0', d: '2026-12-26', items: [
     '4장 「옛 왕도」 정식 공개: 3장 보스를 쓰러뜨리면 옛 왕도로 진입할지, 여정을 마무리할지 선택.',
     '4장 다섯 전장 완성: 해안 상륙 → 숲길 호송 → 성벽 공성 → 왕도 시가전 → 왕궁 결전(최종 보스 검은왕관의 왕).',

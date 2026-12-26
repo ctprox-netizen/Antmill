@@ -1671,6 +1671,7 @@ export const MAX_LEVEL = 9;
 export const asc = (level: number | undefined, lv: number) => (level ?? 1) >= lv;
 export const CAMPAIGN = {
   chapters: 4, // chapter four starts with its coastal assault; final boss not yet authored
+  ch4Open: false, // 4장 open to ordinary runs (off: only 개발자 모드 goes on past 3장; the rest end there, the plain ending)
   released: 4, // chapters an ordinary run plays (past 3장 the player may end the voyage there instead: Army.endAt3)
   chapterGold: 160, // between chapters: a purse for the road (enough for the bigger muster, see GROWTH), and the hurt are healed
   armySize: 14, // soldiers kept; heroes come on top
