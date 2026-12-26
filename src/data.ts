@@ -1216,7 +1216,7 @@ export const MODE = {
   from: 2, // ordinary fights from this step on may be one of the kinds above
   share: 0.5, // ...this often
   flagTime: 6, flagReach: 1.6, flagGuard: 2.6, // 진지 돌파: seconds an ally stands at the banner with no defender close to take it
-  sortieReach: 15, sortieTime: 9, screenReach: 3,
+  sortieReach: 15, sortieFar: 6, sortieTime: 9, screenReach: 3,
   holdReach: 6, // 진지 돌파: a defender keeps its post until one of the living comes this close
   cartHp: 520, // 호송: the cart's health on the first island, a little more further in
   cartSpeed: 0.6, // ...how fast it rolls (a soldier walks about 2)

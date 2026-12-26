@@ -3725,7 +3725,7 @@ function siegeField(island: Island, dir: { x: number; z: number }, seed: number,
     const d = wallAt - along(p), k = rand();
     if (d < 14 && k < 0.16) { const m = add(new THREE.Mesh(disc, scorch), jit(p).x, jit(p).z, 0.03); const s = 0.7 + rand() * 1.2; m.scale.set(s * (0.8 + rand() * 0.6), 1, s); }
     else if (props && k >= 0.16 && k < 0.217 && !t.road && !t.tree && clearWay(p)) { // the sculpted leavings: ladders, a shield-cart, carts, fascines, a wrecked catapult
-      const q = jit(p, TILE * 0.4), pick = d < 12 ? (k < 0.18 ? 'brokenLadder' : k < 0.195 ? 'mantlet' : null) : (k < 0.195 ? 'fascines' : k < 0.205 ? 'brokenCart' : k < 0.209 ? 'catapultWreck' : null);
+      const q = jit(p, TILE * 0.4), pick = d < 12 ? (k >= 0.18 && k < 0.195 ? 'mantlet' : null) : (k < 0.195 ? 'fascines' : k < 0.205 ? 'brokenCart' : k < 0.209 ? 'catapultWreck' : null);
       const size: Record<string, { h?: number; len?: number }> = { brokenLadder: { len: 2.4 }, mantlet: { h: 1.0 }, fascines: { len: 1.3 }, brokenCart: { len: 1.5 }, catapultWreck: { len: 2.2 } };
       if (pick) add(piece(props, pick, size[pick]), q.x, q.z);
     } else if (d < 12 && k >= 0.16 && k < 0.18) { // a broken ladder down on the ground (each kind its own slice of k: 2%)
@@ -4206,7 +4206,7 @@ function siegeWorks(island: Island, dir: { x: number; z: number }, town = false,
   // 0.230.5: with the kit (public/models/siege.glb) the whole curtain is built of its models, one unbroken run along the wall's
   // line from edge to edge, deep enough to take in the whole band of raised ground (no cliff of the ground shows between pieces);
   // a tower model over each tower, the gatehouse over the gate
-  let built = false, lines: { sOut: number; sIn: number; top: number; K: number; HS: number; gateA: number } | null = null;
+  let built = false, lines: { sOut: number; sIn: number; top: number; K: number; HS: number; gateA: number; lip: number } | null = null;
   if (kit && !town && island.wallFace && kit.scene.getObjectByName('wWall')) {
     // 0.230.6: the curtain is one row of the thick wall model (public/models/siege.glb: wWall, wGate, wEnd), each piece the whole wall
     // front to back (battlements on both edges, one brick walk between), all at one scale, set by the wall's thickness; the gate piece
@@ -4215,14 +4215,14 @@ function siegeWorks(island: Island, dir: { x: number; z: number }, town = false,
     const A = (p: { x: number; z: number }) => p.x * N.x + p.z * N.z;
     if (walk.length) {
       built = true;
-      const wf = island.wallFace, wall = fitKit(kit, 'wWall')!, end = fitKit(kit, 'wEnd')!, gp = fitKit(kit, 'wGate')!, foot = fitKit(kit, 'kFooting')!;
-      const sOut = wf.out, sIn = wf.in, T = sIn - sOut, K = T / wall.d, HS = 0.55, WALK = 0.8; // HS: the wall's height to its own scale, so its battlements stand about chest high on a soldier
+      const wf = island.wallFace, wall = fitKit(kit, 'wWall')!, gp = fitKit(kit, 'wGate')!, foot = fitKit(kit, 'kFooting')!;
+      const sOut = wf.out, sIn = wf.in, T = sIn - sOut, K = T / wall.d, HS = 1, WALK = 0.8; // HS: the wall's height to its own scale (1: as modelled, nothing stretched)
       const wl = wall.w * K, fh = foot.h * K * HS, mid = (sOut + sIn) / 2;
       const all = walk.map(toWorld), aMin = Math.min(...all.map(A)) - TILE * 1.1, aMax = Math.max(...all.map(A)) + TILE * 1.1;
       const top = Math.max(...walk.map((t) => { const c = toWorld(t); return groundAt(island, c.x, c.z); })) + 0.04;
       const gateTiles = [...island.tiles.values()].filter((t) => t.gate).map(toWorld);
       const gateA = gateTiles.length ? gateTiles.reduce((m, p) => m + A(p), 0) / gateTiles.length : Infinity;
-      lines = { sOut, sIn, top, K, HS, gateA };
+      lines = { sOut, sIn, top, K, HS, gateA, lip: 0.14 + 0.1 * wall.h * K * HS }; // lip: from the ground the walk stands on up to the sill of a gap between the battlements
       const gaps: number[] = (wf.gaps = []);
       const pt = (s0: number, a0: number) => ({ x: U.x * s0 + N.x * a0, z: U.z * s0 + N.z * a0 });
       const yawN = Math.atan2(-N.z, N.x);
@@ -4231,20 +4231,18 @@ function siegeWorks(island: Island, dir: { x: number; z: number }, town = false,
         const low = lowAt(c, len / 2);
         for (let y = from - fh * 0.97; y + fh > low; y -= fh * 0.97) { const f = foot.mesh(len * 0.99, fh, T * 1.04); f.position.set(c.x, y, c.z); f.rotation.y = yawN; group.add(f); }
       };
-      const put = (k: NonNullable<ReturnType<typeof fitKit>>, c: { x: number; z: number }, len: number, y: number, deep = T) => {
-        const h = k.h * K * HS, p = k.mesh(len, h, deep); p.position.set(c.x, y - WALK * h + 0.14, c.z); p.rotation.y = yawN; group.add(p);
+      const put = (k: NonNullable<ReturnType<typeof fitKit>>, c: { x: number; z: number }, len: number, y: number, deep = T, turn = 0) => {
+        const h = k.h * K * HS, p = k.mesh(len, h, deep); p.position.set(c.x, y - WALK * h + 0.14, c.z); p.rotation.y = yawN + turn; group.add(p);
         footings(c, len, y - WALK * h + 0.14);
       };
       const GW = gp.w * K, gateHalf = GW / 2;
       const runs: [number, number][] = Number.isFinite(gateA) ? [[aMin, gateA - gateHalf], [gateA + gateHalf, aMax]] : [[aMin, aMax]];
-      for (const [r0, r1] of runs) {
-        if (r1 - r0 < 0.5) continue;
-        const n = Math.max(1, Math.round((r1 - r0) / wl)), len = (r1 - r0) / n;
-        for (let i = 0; i < n; i++) put(wall, pt(mid, r0 + (i + 0.5) * len), len * 1.005, top);
-        for (let i = 0; i < n; i++) for (const g of WALL_GAPS) gaps.push(r0 + (i + g) * len);
-        const outer = Number.isFinite(gateA) ? (r0 < gateA ? r0 : r1) : r0, ew = end.w * K, inward = outer === r0 ? 1 : -1;
-        put(end, pt(mid, outer + inward * ew * 0.3), ew, top + 0.0, end.d * K);
-        if (!Number.isFinite(gateA)) put(end, pt(mid, r1 - ew * 0.3), ew, top, end.d * K);
+      // the wall runs on unbroken to the edges of the field: no end pieces, nothing across the walk
+      for (const [a0, a1] of runs) {
+        if (a1 - a0 < 0.3) continue;
+        const n = Math.max(1, Math.round((a1 - a0) / wl)), len = (a1 - a0) / n;
+        for (let i = 0; i < n; i++) put(wall, pt(mid, a0 + (i + 0.5) * len), len * 1.005, top);
+        for (let i = 0; i < n; i++) for (const g of WALL_GAPS) gaps.push(a0 + (i + g) * len);
       }
     }
   }
@@ -4276,7 +4274,7 @@ function siegeWorks(island: Island, dir: { x: number; z: number }, town = false,
     d.position.set(q.x, foot, q.z); d.rotation.y = Math.atan2(Ux, Uz); group.add(d); doors.push(d);
     const wreck = fitKit(kit, 'doorSmashed');
     if (wreck) { const m = wreck.mesh(archW * 1.1, wreck.h * archW * 1.1 / wreck.w, wreck.d * archW * 1.1 / wreck.w); m.position.set(q.x + dir.x * 0.4, ground - wreck.h * archW * 1.1 / wreck.w * 0.3, q.z + dir.z * 0.4); m.rotation.y = yaw + 0.3; rubble.add(m); }
-    gate = { x: c.x, z: c.z, y: ground };
+    { const m = P(lines.sOut); gate = { x: m.x, z: m.z, y: foot + GH * 0.62 - 3.1 + 0.8 }; } // its bar just over the arch's crown, over the middle of the gate as it stands
   } else if (gates.length) {
     const c = gates.map(toWorld).reduce((a, p) => ({ x: a.x + p.x / gates.length, z: a.z + p.z / gates.length }), { x: 0, z: 0 });
     const ground = groundAt(island, c.x, c.z), side = { x: -dir.z, z: dir.x }, yaw = Math.atan2(dir.x, dir.z);
@@ -4298,7 +4296,10 @@ function siegeWorks(island: Island, dir: { x: number; z: number }, town = false,
   // and the Crown's own ladders up the wall's back from the yard, the same kind (stone steps stood out from the wall like a ramp)
   for (const t of island.tiles.values()) if (t.ladder && t.ramp >= 0) {
     const l = siegeLadder(island, t, true); if (!l) continue;
-    const {foot,head,y0,y1,len,yaw,run,rungs}=l;
+    const {foot,head,y0,y1:y1w,run:runW}=l;
+    // over the wall's lip into the gap between its battlements, on the same slope (the walk itself stands lower)
+    const rise = lines ? Math.max(0, lines.top + lines.lip + 0.9 - y1w) : 0, slope = runW / Math.max(0.1, y1w - y0);
+    const y1 = y1w + rise, run = runW + rise * slope * 0, len = Math.hypot(run, y1 - y0), rungs = Math.max(6, Math.round(len / 0.4)), yaw = l.yaw;
     const g = new THREE.Group();
     g.position.set((foot.x + head.x) / 2, (y0 + y1) / 2, (foot.z + head.z) / 2);
     g.rotation.order = 'YXZ'; g.rotation.y = yaw; g.rotation.x = Math.atan2(run,y1-y0);

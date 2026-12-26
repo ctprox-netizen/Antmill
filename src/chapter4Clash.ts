@@ -167,7 +167,7 @@ export function makeChapter4Clash(seed = 431): Chapter4Clash {
       for (let a = a0; a <= a1; a += 0.4) {
         let s = side < 0 ? Math.min(...bandU) : Math.max(...bandU);
         for (let i = 0; i < 12; i++) { const n = s + side * 0.25; if (groundAt(island, U.x * n + N.x * a, U.z * n + N.z * a) < topY - 2.2) break; s = n; }
-        far = side < 0 ? Math.min(far, s - 0.4) : Math.max(far, s + 0.4);
+        far = side < 0 ? Math.min(far, s - 0.9) : Math.max(far, s + 0.9);
       }
       if (side < 0) wallFace.out = far; else wallFace.in = far;
     }

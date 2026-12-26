@@ -3339,8 +3339,8 @@ function targetScore(b: Battle, u: Unit, o: Unit, d: number, anchor: { x: number
 function fortResponse(b: Battle, u: Unit, dt: number): boolean {
   const home = u.home!, flag = b.flag ?? home;
   const threat = b.fortThreat;
-  const attacker = threat && threat.until > b.t && alive(threat.attacker)
-    && d2(flag, threat.attacker) <= MODE.sortieReach ? threat.attacker : null;
+  // whoever shot into the camp, however far off (a longbow on a hill outshoots the old reach): the sortie goes out after them
+  const attacker = threat && threat.until > b.t && alive(threat.attacker) ? threat.attacker : null;
   const role = u.guardRole ?? 'reserve';
   const local = b.units.some(o => alive(o) && o.side === 'ally' && d2(home,o) <= MODE.holdReach);
   const fire = (b.clash && b.units.find(o => o.crew !== undefined && alive(o) && inReach(u,o,b))) || b.units.find(o => alive(o) && o.side === 'ally' && inReach(u,o,b)); // 공성: a ram's crew first
@@ -3366,7 +3366,7 @@ function fortResponse(b: Battle, u: Unit, dt: number): boolean {
     if (near) { u.foe = near; moveTo(b,u,near,dt); return true; }
   }
   if (attacker && (role === 'sortie' || role === 'shooter')) {
-    const cap = role === 'sortie' ? MODE.sortieReach : MODE.holdReach;
+    const cap = role === 'sortie' ? MODE.sortieReach + MODE.sortieFar : MODE.holdReach;
     if (d2(u,home) < cap) {
       u.foe = attacker;
       moveTo(b,u,attacker,dt);
