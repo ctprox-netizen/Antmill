@@ -2024,8 +2024,8 @@ export const baseOf = (k: UnitKind): UnitKind => UNITS[k]?.base ?? k;
         const tops = own.filter((x) => tierOf.get(x) === 4 && x !== k).map((x) => UNITS[playKind(x)]).filter(Boolean);
         const support = !!UNITS[k].ranged && UNITS[k].dmg < 6 || k === 'wolfLasso' || k === 'lionHoundmaster'; // fights through its gift (raised dead, a lasso, two hounds)
         if (support && up) { hp = Math.round(up.hp * 1.25); dmg = Math.round(up.dmg * 0.9 * 2) / 2; } // its worth is its gift: set from the 3티어 it rises from, not from fighters of its tier
-        else { hp = Math.round(hp * 1.12); dmg = Math.round(dmg * 1.1 * 2) / 2; }
-        if (!support && tops.length) hp = Math.max(hp, Math.round(Math.max(...tops.map((u) => u.hp)) * 1.02));
+        else { hp = Math.round(hp * 1.06); dmg = Math.round(dmg * 1.04 * 2) / 2; }
+        if (!support && tops.length) hp = Math.max(hp, Math.round(Math.max(...tops.map((u) => u.hp))));
       }
       const { flees: _f, herald: _h, ...rest } = f;
       const note = k === t.recruit ? t.recruitNote : k === t.face ? `${PLAY_TREES[people].name}의 얼굴. ${f.note}` : f.note;
@@ -2039,5 +2039,14 @@ export const baseOf = (k: UnitKind): UnitKind => UNITS[k]?.base ?? k;
     if (MASS[k] !== undefined) MASS[p] = MASS[k];
     if (SHORT[k] !== undefined) SHORT[p] = SHORT[k];
     if (COUNTERS[k]) COUNTERS[p] = COUNTERS[k];
+  }
+}
+/** The promotion floors (each step a clear rise) and the faces' cut lift the upper tiers back to the islanders' level;
+ *  pull each tier down after, more the higher it is, so a played foe stays a little below at every tier (체력·공격 ≈ 92~95%). */
+{
+  const TIER_MIGHT: Record<number, number> = { 1: 1, 2: 0.97, 3: 0.94, 4: 0.93 };
+  for (const k of PLAY_BASES) {
+    const u = UNITS[playKind(k)], m = TIER_MIGHT[u.tier ?? 1] ?? 1;
+    u.hp = Math.round(u.hp * m); u.dmg = Math.max(1, Math.round(u.dmg * m * 2) / 2);
   }
 }

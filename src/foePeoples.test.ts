@@ -26,9 +26,9 @@ test('적 세력 플레이어블: a little below the five peoples at each tier',
   const avg = (ks: UnitKind[]) => ks.reduce((a, k) => a + UNITS[k].hp, 0) / ks.length;
   const base = (Object.keys(UNITS) as UnitKind[]).filter((k) => (PEOPLES as string[]).includes(UNITS[k].origin!));
   const played = PLAY_BASES.map(playKind);
-  for (const t of [1, 2, 3]) {
+  for (const t of [1, 2, 3, 4]) {
     const r = avg(played.filter((k) => UNITS[k].tier === t)) / avg(base.filter((k) => UNITS[k].tier === t));
-    assert.ok(r > 0.8 && r < 1.05, `tier ${t}: ${r.toFixed(2)}`);
+    assert.ok(r > 0.85 && r < 0.98, `tier ${t}: ${r.toFixed(2)}`);
   }
 });
 
