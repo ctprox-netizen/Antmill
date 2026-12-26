@@ -2185,7 +2185,6 @@ async function showDeedUnlocks(ids: DoctrineId[]) {
  *  With none unlocked there is nothing to choose: the five islanders, at once. Null: turned back. */
 function pickPeoples(): Promise<Origin[] | null> {
   const open = developerUnlocked ? [...FOE_PEOPLES] : unlockedFoes(localStorage), kills = foeBossKills(localStorage);
-  if (!open.length) return Promise.resolve([...PEOPLES]);
   return new Promise((resolve) => {
     const overlay = el('div', { className: 'game-confirm-overlay run-perk-pick ally-pick people-pick' });
     const dialog = el('section', { className: 'game-confirm-dialog run-perk-dialog ally-dialog people-dialog', role: 'dialog', ariaModal: 'true', ariaLabel: '원정 세력 선택' });
@@ -2201,23 +2200,28 @@ function pickPeoples(): Promise<Origin[] | null> {
         if (locked) return;
         if (chosen.includes(o)) chosen = chosen.filter((x) => x !== o);
         else if (foe && chosen.some(isFoeOrigin)) chosen = [...chosen.filter((x) => !isFoeOrigin(x)), o]; // one foe people a run: another pressed takes its place
-        else if (chosen.length < 5) chosen = [...chosen, o]; else return void toast('세력은 5개까지 고를 수 있습니다');
+        else if (chosen.length < 5) chosen = [...chosen, o]; else return void toast('다섯 세력이 다 찼습니다. 기본 세력 탭에서 하나를 빼고 고르세요');
         sfx.ui('tab'); sync();
       } },
         el('img', { className: 'run-perk-art ally-fig', src: portrait(k, UNITS[k].tier ?? 1, UNITS[k].mounted ? 2.4 : 3.0, 0, 256), alt: '' }),
         el('strong', {}, ORIGINS[o].name),
-        el('small', { className: 'ally-rep' }, locked ? `잠김 · ${REALMS[foe!].foe} 보스 처치 ${kills[foe!]}/${FOE_UNLOCK}` : foe ? '적 세력 · 해금' : '기본 세력'),
+        el('small', { className: 'ally-rep' }, locked ? `🔒 해금: ${REALMS[foe!].foe} 보스 ${FOE_UNLOCK}회 처치 (${kills[foe!] ?? 0}/${FOE_UNLOCK})` : foe ? '적 세력 · 해금' : '기본 세력'),
         el('small', {}, ORIGINS[o].blurb),
         el('small', { className: 'ally-line' }, locked ? '' : line(o)));
       return c;
     });
+    let tab: 'base' | 'foe' = 'base';
+    const tabs = (['base', 'foe'] as const).map((t) => el('button', { type: 'button', className: 'people-tab', onclick: () => { tab = t; sfx.ui('tab'); sync(); } }));
     const sync = () => {
-      cards.forEach((c, i) => c.setAttribute('aria-pressed', String(chosen.includes(all[i]))));
-      count.textContent = `${chosen.length}/5 선택 · 적 세력 ${chosen.filter(isFoeOrigin).length}/1`; go.disabled = chosen.length !== 5;
+      cards.forEach((c, i) => { c.setAttribute('aria-pressed', String(chosen.includes(all[i]))); c.hidden = isFoeOrigin(all[i]) !== (tab === 'foe'); });
+      tabs[0].textContent = `기본 세력 ${chosen.filter((o) => !isFoeOrigin(o)).length}/${PEOPLES.length}`;
+      tabs[1].textContent = `적 세력 ${chosen.filter(isFoeOrigin).length}/1 · 해금 ${open.length}/${FOE_PEOPLES.length}`;
+      tabs.forEach((b, i) => b.classList.toggle('on', (i === 1) === (tab === 'foe')));
+      count.textContent = `${chosen.length}/5 선택`; go.disabled = chosen.length !== 5;
     };
     dialog.append(confirmCrest('anchor', '⚓'), el('small', { className: 'game-confirm-kicker' }, '원정 준비'),
       el('h2', {}, '이번 원정의 세력'), el('p', {}, '다섯 세력을 고르세요. 각 장마다 이 중 세 세력이 마을과 영입에 나옵니다. 적 세력은 그 세력의 보스를 3번 쓰러뜨리면 열리며, 한 원정에 하나만 데려갈 수 있습니다.'),
-      count, el('div', { className: 'run-perk-cards ally-cards people-cards' }, ...cards),
+      count, el('div', { className: 'people-tabs' }, ...tabs), el('div', { className: 'run-perk-cards ally-cards people-cards' }, ...cards),
       el('div', { className: 'game-confirm-actions' }, back, go));
     overlay.append(dialog); document.body.append(overlay); sync();
   });

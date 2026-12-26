@@ -9631,11 +9631,23 @@ body.letterbox::after { bottom: 0; transform-origin: bottom; }
 .route .place.village.origin-f_white .node-face { fill:#8a9aa8; } .route .place.village.origin-f_white .node-rim { fill:#e6ecef; stroke:#3f4b55; }
 .route .place.village.origin-f_lion .node-face { fill:#a8863a; } .route .place.village.origin-f_lion .node-rim { fill:#e8d08c; stroke:#5a4416; }
 .route .place.village.origin-f_wolf .node-face { fill:#4f7296; } .route .place.village.origin-f_wolf .node-rim { fill:#a9c3dc; stroke:#233a52; }
-.people-pick .people-cards { display:grid; grid-template-columns:repeat(6, minmax(0, 1fr)); gap:8px; }
+.people-pick .people-cards { display:grid; grid-template-columns:repeat(auto-fit, minmax(150px, 1fr)); gap:8px; }
+.people-pick .people-card[hidden] { display:none; }
+.people-tabs { display:flex; justify-content:center; gap:8px; margin:0 0 10px; }
+.people-tab { padding:7px 18px; border-radius:6px; border:1px solid rgba(255,220,150,.35); background:rgba(0,0,0,.25); color:#e9dcc0; font-weight:700; cursor:pointer; }
+.people-tab.on { background:#2f6fd0; border-color:#8fc1ff; color:#fff; }
 .people-pick .people-card.locked { filter:grayscale(1) brightness(.55); cursor:not-allowed; }
 .people-pick .people-card.foe-people:not(.locked) { box-shadow: inset 0 0 0 1px rgba(120,170,230,.55); }
 .people-pick .people-card[aria-pressed="true"] { outline:3px solid #6fa8ff; outline-offset:-3px; }
 .people-pick .people-count { display:block; text-align:center; margin:2px 0 8px; color:#cfe0ff; font-weight:700; }
-.people-dialog { max-width:min(1180px, 96vw); }
+.ally-dialog.people-dialog { width:min(1180px, 96vw); max-width:none; max-height:96vh; overflow-y:auto; padding-top:14px; padding-bottom:14px; }
+.people-dialog > p { margin:4px auto 2px; max-width:none; }
+.people-dialog .game-confirm-crest { display:none; }
+.people-pick .people-card { min-width:0; padding:8px 6px 10px; gap:3px; overflow:visible; }
+.people-pick .people-card .ally-fig { width:76px; height:76px; }
+.people-pick .people-card strong { font-size:15px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; max-width:100%; }
+.people-pick .people-card small { font-size:11.5px; line-height:1.35; }
+.people-pick .people-card .ally-line { display:none; }
+.people-pick .people-card { position:relative; }
 .codex-fold button.ally-view { position: relative; box-shadow: inset 0 0 0 2px #5fa8ff, 0 0 8px rgba(95,168,255,.55); }
 .codex-fold .as-ally { position: absolute; top: -7px; right: -4px; font-style: normal; font-size: 11px; line-height: 1; padding: 3px 6px; border-radius: 8px; background: #2f6fd0; color: #fff; font-weight: 700; box-shadow: 0 1px 3px rgba(0,0,0,.5); pointer-events: none; white-space: nowrap; }
