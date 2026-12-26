@@ -9680,4 +9680,32 @@ body.letterbox::after { bottom: 0; transform-origin: bottom; }
 .people-rep img { width:84px; height:84px; border-radius:8px; background:rgba(0,0,0,.25); }
 .people-rep b { font-size:14px; color:#ffe7b0; }
 .people-rep small { font-size:11.5px; color:#d9c9a6; line-height:1.35; }
-.people-rep .note { display:-webkit-box; -webkit-line-clamp:3; -webkit-box-orient:vertical; overflow:hidden; }
+.people-rep .note { display:block; }
+/* the told people below never moves the dialog: one fixed height whoever the pointer rests on */
+.people-detail { min-height:0; box-sizing:border-box; overflow:hidden; align-items:start; }
+.people-detail-text { min-width:0; max-height:100%; overflow:hidden; }
+.people-rep { overflow:hidden; }
+/* 적군 병종: 적으로 만날 때 / 아군으로 쓸 때 */
+#codex-hint:has(.foe-view-toggle) { display:flex; align-items:center; justify-content:flex-end; gap:10px; }
+.foe-view-note { color:#d9c9a6; font-size:13px; white-space:nowrap; }
+.foe-view-toggle { display:inline-flex; align-items:center; gap:10px; padding:6px 10px 6px 14px; border-radius:10px; background:rgba(20,12,6,.82); border:1px solid rgba(255,220,150,.35); box-shadow:0 3px 10px rgba(0,0,0,.45); }
+.foe-view-toggle small { color:#f1dfb4; font-weight:700; font-size:13px; white-space:nowrap; }
+.foe-view-toggle .seg { display:flex; border-radius:7px; overflow:hidden; border:1px solid rgba(255,220,150,.4); }
+.foe-view-toggle .seg button { padding:7px 16px; font-weight:800; font-size:14px; color:#e9dcc0; background:rgba(60,40,20,.85); border:0; cursor:pointer; white-space:nowrap; }
+.foe-view-toggle .seg button + button { border-left:1px solid rgba(255,220,150,.3); }
+.foe-view-toggle .seg button:hover:not(.on) { background:rgba(90,62,30,.95); }
+.foe-view-toggle .seg button.on:first-child { background:#c0702a; color:#fff; }
+.foe-view-toggle .seg button.on:last-child { background:#2f6fd0; color:#fff; }
+.people-pick .people-count { height:1.4em; line-height:1.4em; white-space:nowrap; overflow:hidden; }
+.people-pick .people-count.warn { color:#ffb36b; }
+/* one line, always, at every 글자 크기: the name keeps the size the setting asks for and its box widens to hold it
+   (a tree is scaled to the board as a whole after, so wider cards never spill) */
+.tnode b, .codex-fold button, .people-tile > span, .people-rep b, .people-detail-head strong, .foe-view-toggle button { white-space: nowrap !important; }
+.tnode { width: auto !important; min-width: 128px; }
+@media (min-width: 900px) and (min-height: 650px) and (pointer: fine) { .tnode { min-width: 148px; } }
+@media (max-height: 480px) { .tnode { min-width: 118px; } }
+#codex #codex-tabs { width: max-content !important; min-width: 150px; }
+@media (min-width:1100px) and (min-height:650px) and (pointer:fine) { #codex #codex-tabs { min-width: 200px; } }
+.people-row-cells { grid-template-columns: repeat(7, minmax(max-content, 1fr)); }
+.ally-dialog.people-dialog { width: max-content; min-width: min(1100px, 96vw); max-width: 98vw; }
+.people-detail .people-detail-text p { max-width: none; }

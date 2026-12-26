@@ -211,6 +211,7 @@ export const LORE: Partial<Record<UnitKind, string>> = {
   wolfEliteLancer: '늑대 가죽을 두른 창기병. 그 돌격은 사냥이다.',
   wolfSaber: '말에서 내려도 늑대는 늑대다.',
   wolfHorseSword: '말 위에서 휘두르는 곡도는 바람보다 빠르다.',
+  wolfBladeRider: '칸의 천막 앞을 지키는 검기병. 곡도 한 번에 바람이 셋을 벤다.',
   wolfCataphract: '말과 기수 모두 쇠로 덮였다. 초원의 철벽.',
   wolfBanner: '푸른 늑대가 바람에 울부짖으면 초원 전체가 따른다.',
   wolfLasso: '올가미가 날아오면, 다음은 흙바닥이다.',

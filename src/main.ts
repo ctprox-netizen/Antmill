@@ -1201,6 +1201,12 @@ const gearLines = (id: EquipmentId) => { const f = gearFit(id); return [...(f ? 
 let codexTab: 'units' | 'foes' | 'heroes' | 'relics' | 'doctrines' | 'equipment' | 'skills' | 'traits' = 'units';
 let crownCodex = false;
 let foeRealm: Realm = 'dead'; // 적군 병종: whose tree is shown
+/** 적군 병종: the switch between a realm's host as met and as the army would raise it, plain to see above the tree */
+function foeViewToggle(): HTMLElement {
+  const pick = (ally: boolean) => el('button', { type: 'button', className: foeAsAlly === ally ? 'on' : '', onclick: () => { if (foeAsAlly !== ally) { foeAsAlly = ally; sfx.ui('tab'); renderCodex(); } } },
+    ally ? '아군으로 쓸 때' : '적으로 만날 때');
+  return el('div', { className: 'foe-view-toggle' }, el('small', {}, '병종 트리 보기'), el('div', { className: 'seg' }, pick(false), pick(true)));
+}
 let foeAsAlly = false; // 적군 병종: the same realm's button pressed again shows its host as the army would raise it (적 세력 플레이어블)
 const treeKinds = (r: Realm): UnitKind[] => { const t = FOE_TREES[r]; return [t.zero, t.root, ...t.lines.flat(), ...t.specials, t.boss]; };
 const DEAD: UnitKind[] = treeKinds('dead');
@@ -1422,12 +1428,13 @@ function renderCodex() {
     if (foeAsAlly && (FOE_PEOPLES as readonly string[]).includes(foeRealm)) { // 적 세력 플레이어블: its tree, its numbers, as one of the army's peoples
       const o = foeOrigin(foeRealm as FoePeople);
       $('codex-hint').hidden = false;
-      $('codex-hint').textContent = `${ORIGINS[o].name} · 아군 기준 병종 (보스 ${FOE_UNLOCK}회 처치로 해금) · 버튼을 한 번 더 누르면 적군 기준`;
+      $('codex-hint').replaceChildren(foeViewToggle()); // the same switch in the same place in both views: nothing beside it to push it about
       treeFromTitle = true;
       $('codex-body').replaceChildren(el('div', { className: 'tree' }, treeOf(o, true)));
       codexWatermark(foeRealm);
       fitCodexTree(); requestAnimationFrame(fitCodexTree); return;
     }
+    if ((FOE_PEOPLES as readonly string[]).includes(foeRealm)) { $('codex-hint').hidden = false; $('codex-hint').replaceChildren(foeViewToggle()); }
     codexWatermark(foeRealm);
     const power = (k: UnitKind, t: number) => (k === boss ? (t === 1 ? FOES.generalFirst : 1 + FOES.generalPerTier * (t - 1)) : foePower(k, t)) * (north ? FOES.laterMight : 1);
     const node = (k: UnitKind, t: number, kids: HTMLElement[] = []) => {
@@ -2201,6 +2208,8 @@ function pickPeoples(): Promise<Origin[] | null> {
     const go = el('button', { type: 'button', className: 'primary game-confirm-accept', onclick: () => { if (chosen.length !== 5) return; overlay.remove(); sfx.ui('ok'); resolve(chosen); } }, '이 세력으로 출항');
     const back = el('button', { type: 'button', className: 'game-confirm-cancel', onclick: () => { overlay.remove(); resolve(null); } }, '돌아가기');
     const detail = el('div', { className: 'people-detail' });
+    let sayTimer = 0;
+    const say = (msg: string) => { sfx.ui('error'); count.textContent = msg; count.classList.add('warn'); clearTimeout(sayTimer); sayTimer = window.setTimeout(() => { count.classList.remove('warn'); sync(); }, 2000); };
     const isLocked = (o: Origin) => isFoeOrigin(o) && !open.includes(foePeopleOf(o as FoeOrigin) as FoePeople);
     const showDetail = (o: Origin) => {
       const foe = isFoeOrigin(o) ? foePeopleOf(o as FoeOrigin) as FoePeople : null, locked = isLocked(o);
@@ -2218,10 +2227,10 @@ function pickPeoples(): Promise<Origin[] | null> {
         onpointerenter: () => showDetail(o), onfocus: () => showDetail(o),
         onclick: () => {
           showDetail(o);
-          if (locked) return void toast(`잠김: ${REALMS[foePeopleOf(o as FoeOrigin) as FoePeople].foe} 보스를 ${FOE_UNLOCK}번 쓰러뜨리면 열립니다`);
+          if (locked) return void say(`잠김 · ${REALMS[foePeopleOf(o as FoeOrigin) as FoePeople].foe} 보스 ${FOE_UNLOCK}회 처치로 해금`); // told in the dialog's own line: a toast sits under the dimmed backdrop
           if (chosen.includes(o)) chosen = chosen.filter((x) => x !== o);
           else if (foe && chosen.some(isFoeOrigin)) chosen = [...chosen.filter((x) => !isFoeOrigin(x)), o]; // one foe people a run: another pressed takes its place
-          else if (chosen.length < 5) chosen = [...chosen, o]; else return void toast('다섯 세력이 다 찼습니다. 하나를 빼고 고르세요');
+          else if (chosen.length < 5) chosen = [...chosen, o]; else return void say('다섯 세력이 다 찼습니다. 하나를 빼고 고르세요');
           sfx.ui('tab'); sync();
         } },
         crest(o, 'people-crest'), el('span', {}, ORIGINS[o].name), ...(locked ? [el('i', { className: 'people-lock-mark' }, '🔒')] : []));
@@ -2241,7 +2250,12 @@ function pickPeoples(): Promise<Origin[] | null> {
       el('div', { className: 'people-table' }, row('기본', [...PEOPLES]), row('적', FOE_PEOPLES.map(foeOrigin), 2, 'two-lines')),
       detail,
       el('div', { className: 'game-confirm-actions' }, back, go));
-    overlay.append(dialog); document.body.append(overlay); showDetail(PEOPLES[0]); sync();
+    overlay.append(dialog); document.body.append(overlay);
+    // one height for the told people, the tallest of them at this 글자 크기: the dialog never moves as the pointer goes from one to the next, and nothing is cut
+    let tallest = 0;
+    for (const o of [...PEOPLES, ...FOE_PEOPLES.map(foeOrigin)]) { showDetail(o); tallest = Math.max(tallest, detail.scrollHeight); }
+    detail.style.height = `${tallest + 2}px`;
+    showDetail(PEOPLES[0]); sync();
   });
 }
 function chooseAlly(chapter: number): Promise<Origin> {

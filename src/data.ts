@@ -15,7 +15,7 @@ export const PLAY_BASES = [
   'serf', 'ironLevy', 'ironXbow', 'ironShield', 'heavyMace', 'executioner', 'heavyXbow', 'ironPiercer',
   'whiteServant', 'whiteRecruit', 'whitePike', 'whiteHalberd', 'whitePavise', 'whiteVeteranPike', 'whiteGreatsword',
   'lionPeasant', 'lionMilitia', 'lionBow', 'lionSquire', 'lionSword', 'lionManAtArms', 'lionLongbow', 'lionRoyalBow', 'lionKnight', 'lionHeavyHorse',
-  'wolfHerder', 'wolfWarrior', 'wolfHorseBow', 'wolfLightHorse', 'wolfSaber', 'wolfVetHorseBow', 'wolfGuardHorseBow', 'wolfLancer', 'wolfHorseSword', 'wolfCataphract',
+  'wolfHerder', 'wolfWarrior', 'wolfHorseBow', 'wolfLightHorse', 'wolfSaber', 'wolfVetHorseBow', 'wolfGuardHorseBow', 'wolfLancer', 'wolfHorseSword', 'wolfBladeRider',
 ] as const;
 export type PlayKind = `p_${(typeof PLAY_BASES)[number]}`;
 /** The great houses of 2장: one to each realm, a row of its own in the village, its retainer the prize of the chapter's goal. */
@@ -47,7 +47,7 @@ export type BaseKind =
   | 'alpineRetainer' | 'alpineHalberd' | 'alpineGuard'
   | 'lionPeasant' | 'lionMilitia' | 'lionSword' | 'lionManAtArms' | 'lionRoyalGuard' | 'lionSquire' | 'lionKnight' | 'lionHeavyHorse' | 'lionBow' | 'lionLongbow' | 'lionRoyalBow' | 'lionBanner' | 'lionHoundmaster' | 'lionHound' | 'lionCommander'
   | 'ashenRetainer' | 'ashenKnight' | 'ashenOathKnight'
-  | 'wolfHerder' | 'wolfWarrior' | 'wolfHorseBow' | 'wolfVetHorseBow' | 'wolfGuardHorseBow' | 'wolfLightHorse' | 'wolfLancer' | 'wolfEliteLancer' | 'wolfSaber' | 'wolfHorseSword' | 'wolfCataphract' | 'wolfBanner' | 'wolfLasso' | 'wolfKhan'
+  | 'wolfHerder' | 'wolfWarrior' | 'wolfHorseBow' | 'wolfVetHorseBow' | 'wolfGuardHorseBow' | 'wolfLightHorse' | 'wolfLancer' | 'wolfEliteLancer' | 'wolfSaber' | 'wolfHorseSword' | 'wolfBladeRider' | 'wolfCataphract' | 'wolfBanner' | 'wolfLasso' | 'wolfKhan'
   | 'hawkRider' | 'hawkArcher' | 'hawkGuard'
   | 'crownShield' | 'crownPike' | 'crownCrossbow' | 'crownMace' | 'crownHeavy' | 'crownKnight' | 'crownGuard' | 'crownPriest' | 'crownKing';
 
@@ -333,6 +333,7 @@ const BASE_UNITS: Record<BaseKind, UnitStats> = {
   wolfEliteLancer: { name: '정예 창기병', tier: 4, mounted: true, charge: true, hp: 122, dmg: 16, cooldown: 1.35, range: MELEE + 0.45, speed: 3.9, def: 5, eva: 8, note: '칸국 창기병의 정예. 가장 빠르고 긴 돌격' },
   wolfSaber: { name: '곡도병', tier: 2, flees: true, flank: 1.4, hp: 68, dmg: 12, cooldown: 1.05, range: MELEE, speed: 2.3, def: 2, eva: 12, note: '휜 칼. 옆·뒤를 치면 1.4배' },
   wolfHorseSword: { name: '기마 검병', tier: 3, mounted: true, flank: 1.4, cleave: 1, hp: 94, dmg: 13, cooldown: 1.05, range: MELEE + 0.2, speed: 3.9, def: 3, eva: 12, note: '말 위에서 휘두르는 곡도. 앞의 둘을 베고 옆·뒤 1.4배' },
+  wolfBladeRider: { name: '칸의 검기병', tier: 4, mounted: true, flank: 1.6, cleave: 2, hp: 118, dmg: 15, cooldown: 1, range: MELEE + 0.2, speed: 4.1, def: 4, eva: 14, note: '칸을 지키는 곡도 기병. 앞의 셋을 베고 옆·뒤 1.6배. 빠르게 치고 빠짐' },
   wolfCataphract: { name: '중장 기병', tier: 4, mounted: true, charge: true, shield: 0.6, hp: 140, dmg: 17, cooldown: 1.4, range: MELEE + 0.3, speed: 3.5, def: 7, note: '비늘 갑옷과 마갑. 무거운 돌격, 화살 피해 60%' },
   wolfBanner: { name: '늑대기 기수', herald: true, mounted: true, hp: 66, dmg: 5, cooldown: 1.6, range: MELEE, speed: 4.0, def: 2, eva: 10, note: '푸른늑대 군기. 근처 칸국군 공격 빨라지고 기병은 더 빨리 달림. 쓰러지면 무리가 흔들림' },
   wolfLasso: { name: '올가미 기수', mounted: true, hp: 70, dmg: 8, cooldown: 1.2, range: MELEE + 0.2, speed: 4.3, def: 1, eva: 15, note: '올가미를 던져 병사 하나를 끌어당겨 넘어뜨림. 혼자 떨어진 병사를 노림' },
@@ -536,7 +537,7 @@ export const MASS: Partial<Record<UnitKind, number>> = {
   whiteSpear: 1.1, whitePike: 1.2, whiteVeteranPike: 1.4, whiteAxe: 1.1, whiteHalberd: 1.3, whiteVeteranHalberd: 1.5, whitePavise: 1.2, whiteVeteranXbow: 1.3, whiteGreatsword: 1.5, whiteCaptain: 4.5, alpineGuard: 1.5,
   lionPeasant: 0.85, lionMilitia: 1, lionSword: 1.1, lionManAtArms: 1.4, lionRoyalGuard: 1.6, lionSquire: 1.8, lionKnight: 2.1, lionHeavyHorse: 2.4, lionBow: 0.8, lionLongbow: 0.8, lionRoyalBow: 0.9, lionBanner: 1, lionHoundmaster: 0.9, lionHound: 0.5, lionCommander: 4.5,
   ashenRetainer: 1.3, ashenKnight: 1.5, ashenOathKnight: 1.7,
-  wolfHerder: 0.8, wolfWarrior: 0.9, wolfHorseBow: 1.6, wolfVetHorseBow: 1.7, wolfGuardHorseBow: 1.8, wolfLightHorse: 1.7, wolfLancer: 1.9, wolfEliteLancer: 2.1, wolfSaber: 0.9, wolfHorseSword: 1.9, wolfCataphract: 2.5, wolfBanner: 1.6, wolfLasso: 1.6, wolfKhan: 4.5,
+  wolfHerder: 0.8, wolfWarrior: 0.9, wolfHorseBow: 1.6, wolfVetHorseBow: 1.7, wolfGuardHorseBow: 1.8, wolfLightHorse: 1.7, wolfLancer: 1.9, wolfEliteLancer: 2.1, wolfSaber: 0.9, wolfHorseSword: 1.9, wolfBladeRider: 2.1, wolfCataphract: 2.5, wolfBanner: 1.6, wolfLasso: 1.6, wolfKhan: 4.5,
   hawkRider: 1.8, hawkArcher: 1.9, hawkGuard: 2,
   conscript: 0.9, javelineer: 0.85, crossbow: 0.85, arbalest: 0.9, repeater: 0.85, paviseGuard: 1.1, axethrower: 0.85, slinger: 0.85, stoneSlinger: 0.9, hammerer: 1.4, armorBreaker: 1.6, woodsman: 0.9, hunter: 0.8, longbow: 0.8, marksman: 0.8, skirmisher: 0.8,
   guardsman: 1.3, phalanx: 1.4, shieldbearer: 1.4, ironclad: 1.6, ironwall: 1.8, warlord: 1.4,
@@ -870,7 +871,7 @@ export const COUNTERS: Partial<Record<UnitKind, { bane: string; hits: (k: UnitKi
   wolfHerder: { bane: '기병', hits: isRider, mul: 1.5 }, wolfWarrior: { bane: '활', hits: isBow, mul: 1.5 },
   wolfHorseBow: { bane: '기병', hits: isRider, mul: 2 }, wolfVetHorseBow: { bane: '기병', hits: isRider, mul: 1.8 }, wolfGuardHorseBow: { bane: '기병', hits: isRider, mul: 1.6 },
   wolfLightHorse: { bane: '창', hits: isSpear, mul: 2.2, prey: '원거리', preys: isShooter, preyMul: 1.5 }, wolfLancer: { bane: '창', hits: isSpear, mul: 2, prey: '원거리', preys: isShooter, preyMul: 1.6 }, wolfEliteLancer: { bane: '창', hits: isSpear, mul: 1.8, prey: '원거리', preys: isShooter, preyMul: 1.6 },
-  wolfSaber: { bane: '창', hits: isSpear, mul: 1.8 }, wolfHorseSword: { bane: '창', hits: isSpear, mul: 2 }, wolfCataphract: { bane: '석궁·투척', hits: isBolt, mul: 1.8 },
+  wolfSaber: { bane: '창', hits: isSpear, mul: 1.8 }, wolfHorseSword: { bane: '창', hits: isSpear, mul: 2 }, wolfBladeRider: { bane: '창', hits: isSpear, mul: 2 }, wolfCataphract: { bane: '석궁·투척', hits: isBolt, mul: 1.8 },
   wolfBanner: { bane: '활', hits: isBow, mul: 2 }, wolfLasso: { bane: '활', hits: isBow, mul: 1.8 },
   whiteServant: { bane: '기병', hits: isRider, mul: 1.4 }, whiteRecruit: { bane: '활', hits: isBow, mul: 1.4 },
   whiteSpear: { bane: '활', hits: isBow, mul: 1.5 }, whitePike: { bane: '활', hits: isBow, mul: 1.5 }, whiteVeteranPike: { bane: '활', hits: isBow, mul: 1.4 },
@@ -1982,7 +1983,7 @@ export const PLAY_TREES: Record<FoePeople, PlayTree> = {
     up: { lionPeasant: ['lionMilitia', 'lionBow', 'lionSquire'], lionMilitia: ['lionSword', 'lionManAtArms'], lionBow: ['lionLongbow'], lionLongbow: ['lionRoyalBow'], lionSquire: ['lionKnight'], lionKnight: ['lionHeavyHorse'] } },
   wolf: { name: '푸른늑대 칸국', blurb: '초원의 기마 부족. 걸어서 싸우는 전사는 3티어에서 끝나고, 말 탄 갈래가 깊고 넓음. 친위 궁기병이 칸국의 얼굴', recruit: 'wolfHerder', face: 'wolfGuardHorseBow',
     recruitNote: '채찍과 몽둥이를 든 신병. 말에 오르기 전의 목동',
-    up: { wolfHerder: ['wolfWarrior', 'wolfHorseBow', 'wolfLightHorse'], wolfWarrior: ['wolfSaber'], wolfHorseBow: ['wolfVetHorseBow'], wolfVetHorseBow: ['wolfGuardHorseBow'], wolfLightHorse: ['wolfLancer', 'wolfHorseSword'], wolfHorseSword: ['wolfCataphract'] } },
+    up: { wolfHerder: ['wolfWarrior', 'wolfHorseBow', 'wolfLightHorse'], wolfWarrior: ['wolfSaber'], wolfHorseBow: ['wolfVetHorseBow'], wolfVetHorseBow: ['wolfGuardHorseBow'], wolfLightHorse: ['wolfLancer', 'wolfHorseSword'], wolfHorseSword: ['wolfBladeRider'] } },
 };
 /** Played kinds renamed where a foe's name is an islander's own (or another realm's). */
 const PLAY_NAMES: Partial<Record<BaseKind, string>> = { sandLevy: '모래 징집병', wolfSaber: '초원 곡도병', whitePavise: '파비스 쇠뇌병' };

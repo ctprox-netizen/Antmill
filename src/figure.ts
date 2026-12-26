@@ -248,6 +248,7 @@ Object.assign(SPECS, {
   wolfEliteLancer: { body:'#8d939b',trim:'#2f4c78',helm:'kettle',weapon:'pike',shield:'round',cape:'#2a4060',size:.84,horse:'#3a2a20',wolf:true,plate:true,gold:true,plume:'#c9ced6', helmMetal: '#8e9ab0' },
   wolfSaber: { body:'#3c5a80',trim:'#6a5236',helm:'fur',weapon:'scimitar',shield:'buckler',size:.76,wolf:true },
   wolfHorseSword: { body:'#34507a',trim:'#8d939b',helm:'kettle',weapon:'scimitar',shield:'round',cape:'#2a4060',size:.8,horse:'#7a5a3a',light:true,wolf:true },
+  wolfBladeRider: { body:'#2a4470',trim:'#c9a24a',helm:'kettle',weapon:'scimitar',shield:'round',cape:'#1d3152',size:.84,horse:'#4a3424',light:true,wolf:true },
   wolfCataphract: { body:'#9aa0a8',trim:'#2f4c78',helm:'great',weapon:'pike',shield:'round',cape:'#24385a',size:.86,horse:'#5a5a5e',barding:true,wolf:true,plate:true,gold:true,plume:'#2f5a8a', helmMetal: '#8e9ab0' },
   wolfBanner: { body:'#2f4c78',trim:'#c9ced6',helm:'kettle',weapon:'banner',cape:'#2a4060',size:.8,horse:'#e6dfd2',light:true,wolf:true,gold:true, helmMetal: '#8e9ab0' },
   wolfLasso: { body:'#4a6a8a',trim:'#6a5236',helm:'fur',weapon:'dagger',size:.76,horse:'#a08060',light:true,wolf:true,lasso:true },
