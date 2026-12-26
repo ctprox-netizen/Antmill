@@ -3,7 +3,7 @@
 import { hasSkill } from './skills.ts';
 import { DOCTRINES, SHATTER, DOC_RULE, doctrineTier, doctrineCount, mergeFx, type DoctrineFx, type DoctrineId } from './doctrine.ts';
 import { newTally, hitKind, type Tally } from './battleWhy.ts';
-import { ELITE_CROWD, STANCE, MERCS, musterFor, isHouse, BIG_WALL, TAUNT_REACH, SHIELD_WALL_REACH, PAVISE, RAGE, PIKE_RANK, HIGH_SADDLE, WOLF_BANNER, HOUNDS, LASSO, ASC, asc, type WoundId, CROSSBOW_SHOTS, CLASH, MACE_KINDS, inlandRealm, FOE_TREES, TACTICS, foeGrowth, growthStep, pressAt, JARL, BOSS_KITS, BOSS_OWN, bossKit, FOE_KIT, FLANK, PATH, fieldMix, RAID, REALMS, MASS, BATTLE, COUNTERS, CAMPAIGN, CAPTAIN, ELITES, FIELDS, FOES, FORM, GENERAL, GOAL, HUTS, MODE, MODES,  PRISONER, CONTRACT, type BattleMode, type Formation, type GoalKind, MASTERY, MELEE, PERKS, ROUTE, UNITS, WAVES, DIRECT_FIRE, foeTier, foeTiers, foeTierOf, stageMight, treeTier, foeLine, foeAt, foePower, wavesFor, type EliteKind, type Field, type Perk, type Realm, type RelicId, type UnitKind, type UnitStats, RELIC_DROP, PROMOTIONS, type TraitMods } from './data.ts';
+import { baseOf, ELITE_CROWD, STANCE, MERCS, musterFor, isHouse, BIG_WALL, TAUNT_REACH, SHIELD_WALL_REACH, PAVISE, RAGE, PIKE_RANK, HIGH_SADDLE, WOLF_BANNER, HOUNDS, LASSO, ASC, asc, type WoundId, CROSSBOW_SHOTS, CLASH, MACE_KINDS, inlandRealm, FOE_TREES, TACTICS, foeGrowth, growthStep, pressAt, JARL, BOSS_KITS, BOSS_OWN, bossKit, FOE_KIT, FLANK, PATH, fieldMix, RAID, REALMS, MASS, BATTLE, COUNTERS, CAMPAIGN, CAPTAIN, ELITES, FIELDS, FOES, FORM, GENERAL, GOAL, HUTS, MODE, MODES,  PRISONER, CONTRACT, type BattleMode, type Formation, type GoalKind, MASTERY, MELEE, PERKS, ROUTE, UNITS, WAVES, DIRECT_FIRE, foeTier, foeTiers, foeTierOf, stageMight, treeTier, foeLine, foeAt, foePower, wavesFor, type EliteKind, type Field, type Perk, type Realm, type RelicId, type UnitKind, type UnitStats, RELIC_DROP, PROMOTIONS, type TraitMods } from './data.ts';
 import { soldierMods } from './traits.ts';
 import { COMMAND, DOCTRINE_LABEL, assignCommandRoles, chooseDoctrine, threatProfile, type CommandRole, type Doctrine, type Threat } from './enemyDoctrine.ts';
 import { DIRS, TILE, dist, fromWorld, key, neighbours, rng, toWorld } from './hex.ts';
@@ -1427,7 +1427,7 @@ function rise(b: Battle) {
   if (tac(b, 'raid')) wave.filter((u) => !u.cleave && !u.captain).sort((p, q) => quick(q) - quick(p)).slice(0, Math.max(1, Math.round(wave.length * TACTICS.raidShare))).forEach((u) => (u.raider = true));
   // the wave's 우두머리: a shaman if there is one, else the highest tier, else the toughest (never the general or a captain)
   const risen = b.units.filter((u) => u.wave === b.wave && !u.gen && !u.captain);
-  const rank = (u: Unit) => (u.kind === 'shaman' || UNITS[u.kind].herald ? 1e6 : 0) + u.tier * 1e3 + u.maxHp;
+  const rank = (u: Unit) => (baseOf(u.kind) === 'shaman' || UNITS[u.kind].herald ? 1e6 : 0) + u.tier * 1e3 + u.maxHp;
   if (risen.length >= 2) risen.reduce((a, u) => (rank(u) > rank(a) ? u : a)).leader = true;
   // A separate entry has its own rear. Bosses remain free to use their special
   // attacks; they and elite captains still physically arrive behind escorts.
@@ -2690,7 +2690,7 @@ function act(b: Battle, u: Unit, dt: number) {
     else { u.foe = r.foe; u.rushWith = undefined; }
   }
   if (u.band !== undefined && bandMarch(b, u, dt)) return; // 북방: still in its square
-  if (u.kind === 'shaman') callUp(b, u);
+  if (baseOf(u.kind) === 'shaman') callUp(b, u);
   // Garrison response: only a detachment may leave the flag under ranged
   // pressure. Keep its mission independent of ordinary post-engagement pursuit.
   if (u.guard && u.home && fortResponse(b,u,dt)) return;
@@ -3338,7 +3338,7 @@ export function realmTargetWeight(b:Battle,u:Unit,o:Unit): number {
 /** Pick a target: the closest foe in range (shooters) or within the leash (everyone else). */
 function targetScore(b: Battle, u: Unit, o: Unit, d: number, anchor: { x: number; z: number }, st: UnitStats, marching: boolean) {
   const spot = has(u, 'marksman') || (u.side === 'ally' && st.ranged && aura(b, u, 'marksman', 6));
-  const mark = (spot && (o.kind === 'shaman' || o.kind === 'archerSkel' || o.kind === 'bowSkel' || o.kind === 'wraithArcher')) || (has(u, 'sniper') && (o.kind === 'general' || o.tier >= 3));
+  const mark = (spot && (baseOf(o.kind) === 'shaman' || o.kind === 'archerSkel' || o.kind === 'bowSkel' || o.kind === 'wraithArcher')) || (has(u, 'sniper') && (o.kind === 'general' || o.tier >= 3));
   let score = d * (mark ? 0.4 : 1);
   if (u.kind === 'lionHound' && UNITS[o.kind].ranged) score *= 0.4; // 사냥개: the shooters first
   if (u.side === 'ally' && soldier(u) && !st.ranged && !marching && !u.target && !UNITS[u.kind].mounted) {
@@ -5078,7 +5078,7 @@ const entryTime = (b: Battle, kind: UnitKind) => { const e = entryOf(b); return 
 export const QUIVER = { calm: 10, every: 1.5 };
 function houndStep(b: Battle) {
   for (const u of b.units) {
-    if (u.kind !== 'lionHoundmaster' || u.houndsOut || !alive(u) || u.rising > 0) continue;
+    if (baseOf(u.kind) !== 'lionHoundmaster' || u.houndsOut || !alive(u) || u.rising > 0) continue;
     if (!b.units.some((o) => alive(o) && o.side !== u.side && o.rising <= 0 && d2(u, o) <= HOUNDS.wake)) continue;
     u.houndsOut = true;
     const fx = Math.sin(u.facing), fz = Math.cos(u.facing);
@@ -5097,7 +5097,7 @@ function houndStep(b: Battle) {
 /** 올가미 기수: now and then it throws its rope over a soldier standing a little apart, drags it a step and throws it down. */
 function lassoStep(b: Battle) {
   for (const u of b.units) {
-    if (u.kind !== 'wolfLasso' || !alive(u) || u.rising > 0 || u.stun > 0 || u.flee) continue;
+    if (baseOf(u.kind) !== 'wolfLasso' || !alive(u) || u.rising > 0 || u.stun > 0 || u.flee) continue;
     let best: Unit | undefined, score = Infinity;
     for (const o of b.units) {
       if (o.side === u.side || !alive(o) || o.rising > 0 || o.gen || o.hero || o.summoned) continue;
@@ -5121,7 +5121,7 @@ function lassoStep(b: Battle) {
 /** A shaman calls one of the fallen dead nearby back up now and then, weaker, and only once each. */
 function callUp(b: Battle, u: Unit) {
   if (b.t < (u.calls ??= b.t + FOES.raiseEvery) || (u.hushUntil ?? 0) > b.t) return; // struck: the chant breaks off
-  const body = b.units.find((o) => o.fallen && o.side === u.side && !o.raised && !o.hero && o.kind !== 'general' && o.kind !== 'shaman' && d2(u, o) <= FOES.raiseRadius);
+  const body = b.units.find((o) => o.fallen && o.side === u.side && !o.raised && !o.hero && o.kind !== 'general' && baseOf(o.kind) !== 'shaman' && d2(u, o) <= FOES.raiseRadius);
   if (!body) return;
   u.calls = b.t + FOES.raiseEvery;
   body.raised = true;
@@ -5342,7 +5342,7 @@ export function hurt(b: Battle, o: Unit, dmg: number, by: Unit, ranged: boolean,
   const firm = has(o, 'unyielding') && o.hp < o.maxHp * 0.5;
   if (!plain && !firm && o.hp > 0 && !ranged && (dmg >= BATTLE.heavyHit || MACE_KINDS.has(by.kind)))
     shove(o, o.x - by.x, o.z - by.z, BATTLE.knockback * Math.min(1.5, Math.max(MACE_KINDS.has(by.kind) ? 0.7 : 0, dmg / BATTLE.heavyHit)), by);
-  if (o.kind === 'shaman' && by.side !== o.side && dmg > 0) o.hushUntil = b.t + FOES.raiseHush;
+  if (baseOf(o.kind) === 'shaman' && by.side !== o.side && dmg > 0) o.hushUntil = b.t + FOES.raiseHush;
   if (o.hp <= 0 && !o.fallen) {
     o.hp = 0;
     o.fallen = true;
@@ -5351,7 +5351,7 @@ export function hurt(b: Battle, o: Unit, dmg: number, by: Unit, ranged: boolean,
       if (!b.goal && ((!remaining && b.wave >= b.waves.length) || (b.boss && !!o.gen))) b.events.push({ type: 'finisher', id: o.id, by: by.id, ranged });
     }
     // a shaman down: those it called back up fall with it, for good
-    if (o.kind === 'shaman') for (const r of b.units) if (r.raisedBy === o.id && alive(r)) { r.hp = 0; r.fallen = true; b.events.push({ type: 'fall', id: r.id }); }
+    if (baseOf(o.kind) === 'shaman') for (const r of b.units) if (r.raisedBy === o.id && alive(r)) { r.hp = 0; r.fallen = true; b.events.push({ type: 'fall', id: r.id }); }
     if (o.side === 'ally' && !o.summoned) { b.fury++; if (rel(b, 'bloodFlag') && b.fury <= 5) b.events.push({ type: 'relic', relic: 'bloodFlag' }); }
     if (!o.summoned) by.kills++; // a summoned foe pays nothing: no gold, no experience
     if (by.docFx?.killRush) by.docRushUntil = b.t + by.docFx.killRush.t; // 숲의 그림자

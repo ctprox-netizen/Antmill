@@ -1,7 +1,7 @@
 // The player's army between battles: soldiers, heroes, promotions, hiring, who died.
 import { hasSkill } from './skills.ts';
 import { doctrineOffer, openDoctrines, DOCTRINES, DOCTRINE_LIST, type DoctrineId } from './doctrine.ts';
-import { MEETING, MERCS, ROUTE, ASC, asc, nobleExtraAt, realmsForChapter, rewardMul, PERK_FX, CAMP, CAMPAIGN, GOAL, HUTS, REP, HOUSES, NOBLE_COMPANY, type Formation, type EventId, HIRE, ORIGINS, PEOPLES, isHouse, houseOf, capsAt, PROMOTIONS, RELICS, bossRelics, RELIC_DROP, RELIC_LIST, UNITS, MASTERY, finalKind, promoteCost, promoteXp, type GoalKind, type HeroKind, type Origin, type Realm, type Perk, type RelicFit, type RelicId, type RelicTier, type UnitKind, type RunPerk, PRISONER, FOE_TREES, foeLine, foeTierOf, TRAITS, WOUNDS, type TraitId, type WoundId } from './data.ts';
+import { isFoeOrigin, foePeopleOf, type FoeOrigin, MEETING, MERCS, ROUTE, ASC, asc, nobleExtraAt, realmsForChapter, rewardMul, PERK_FX, CAMP, CAMPAIGN, GOAL, HUTS, REP, HOUSES, NOBLE_COMPANY, type Formation, type EventId, HIRE, ORIGINS, PEOPLES, isHouse, houseOf, capsAt, PROMOTIONS, RELICS, bossRelics, RELIC_DROP, RELIC_LIST, UNITS, MASTERY, finalKind, promoteCost, promoteXp, type GoalKind, type HeroKind, type Origin, type Realm, type Perk, type RelicFit, type RelicId, type RelicTier, type UnitKind, type RunPerk, PRISONER, FOE_TREES, foeLine, foeTierOf, TRAITS, WOUNDS, type TraitId, type WoundId } from './data.ts';
 import { bornTraits, ensureTraits, rollScar, rollWound, slotKey, soldierMods } from './traits.ts';
 const BOSS_KINDS_ALL = new Set<UnitKind>(Object.values(FOE_TREES).map((t) => t.boss));
 import { rng } from './hex.ts';
@@ -38,6 +38,7 @@ export interface Army {
   offer?: RelicId[]; // an elite's spoils, still to choose from (kept in the save, so a reload does not lose them)
   formation?: Partial<Record<UnitKind, Formation>>; // 진형 by kind: only in 0.70–0.71 saves (each soldier and hero now holds its own)
   rep?: Partial<Record<Origin, number>>; // 출신 평판
+  peoples?: Origin[]; // 이번 원정의 다섯 세력 (적 세력 플레이어블 포함); none: the five islanders
   heroSquads?: boolean; // heroes are formed like soldiers (0.139): in older saves a hero's squad 0 meant 'apart, but fighting'
   perk?: RunPerk; // 특전 chosen at the start of this run
   doctrines?: DoctrineId[]; // 교리: the ways of war held, one taken from each boss's spoils at most
@@ -61,7 +62,7 @@ export const offeredFace = (_army: Army, id: number) => heroFace(id);
 /** A random band for the title screen's skirmish: a seasoned hero and a handful of promoted soldiers from all three peoples. */
 export function randomBand(seed: number): Army {
   const r = rng(seed * 13 + 5);
-  const pool = (Object.keys(UNITS) as UnitKind[]).filter((k) => (UNITS[k].tier ?? 0) >= 2 && UNITS[k].origin);
+  const pool = (Object.keys(UNITS) as UnitKind[]).filter((k) => (UNITS[k].tier ?? 0) >= 2 && UNITS[k].origin && !isFoeOrigin(UNITS[k].origin));
   const kinds = Array.from({ length: 5 + Math.floor(r() * 4) }, () => pool[Math.floor(r() * pool.length)]);
   const army = newArmy(COMMON_HEROES[Math.floor(r() * COMMON_HEROES.length)].id, kinds, seed);
   for (const h of army.heroes) h.history = { battles: 12, kills: 90, survived: 12, falls: 0, bestIsland: 9 }; // a seasoned hero: both merits
@@ -70,10 +71,12 @@ export function randomBand(seed: number): Army {
 }
 
 /** A run starts with soldiers of these kinds (e.g. from rollStart). */
-export function newArmy(heroId: number, kinds: UnitKind[], seed: number, face?: HeroFace): Army {
+/** The run's five peoples: whom the chapters draw their three from, and the reputations that count. */
+export const peoplesOf = (army: Pick<Army, 'peoples'>): Origin[] => army.peoples?.length ? army.peoples : PEOPLES;
+export function newArmy(heroId: number, kinds: UnitKind[], seed: number, face?: HeroFace, peoples?: Origin[]): Army {
   const army: Army = {
     heroes: [], soldiers: [],
-    gold: CAMPAIGN.startGold, island: 1, route: makeRoute(seed, 1), seed, nextId: 100, rand: rng(seed), relics: [], equipmentInventory: {}, heroSquads: true,
+    gold: CAMPAIGN.startGold, island: 1, route: makeRoute(seed, 1, undefined, undefined, undefined, [], peoples ?? PEOPLES), ...(peoples ? { peoples } : {}), seed, nextId: 100, rand: rng(seed), relics: [], equipmentInventory: {}, heroSquads: true,
   };
   joinHero(army, heroId, face ?? offeredFace(army, heroId));
   for (const k of kinds) addRecruit(army, k);
@@ -223,7 +226,7 @@ export function hire(army: Army, village: Place): boolean {
 /** The saved board can be opened unchanged even after the available cultures change. */
 export function hirePeoples(army: Army, village: Place): Origin[] {
   const selected = [...routePeoples(army.route)];
-  if (village.origin && PEOPLES.includes(village.origin) && !selected.includes(village.origin)) selected[2] = village.origin;
+  if (village.origin && peoplesOf(army).includes(village.origin) && !selected.includes(village.origin)) selected[2] = village.origin;
   return selected;
 }
 /** 입문 해금 (0단계): a first run, or one asked to again, opens the game's systems one by one along the route; every other run has them all. */
@@ -763,14 +766,14 @@ export const goldText = (army: Army) => army.developerMode ? '∞' : String(army
 /** Jump to the existing realm's actual encounter data at the requested chapter difficulty. */
 export function developerChapter(army: Army, chapter: number, realm: Realm) {
   if (!army.developerMode || ![1, 2, 3, 4].includes(chapter) || !realmsForChapter(chapter).includes(realm)) throw new Error('invalid developer chapter');
-  army.route = hardenRoute(makeRoute(army.seed, chapter, realm, chapter > 1 ? closestPeople(army, chapter) : undefined, routePeoples(army.route), noteSeenEvents(army)), army.level);
+  army.route = hardenRoute(makeRoute(army.seed, chapter, realm, chapter > 1 ? closestPeople(army, chapter) : undefined, routePeoples(army.route), noteSeenEvents(army), peoplesOf(army)), army.level);
   army.offer = undefined;
   fillMuster(army);
 }
 /** Equal reputation: deterministic draw among the previously available tied cultures. */
 export function closestPeople(army: Army, chapter: number): Origin {
-  const top = Math.max(...PEOPLES.map(o => repOf(army,o)));
-  const tied = PEOPLES.filter(o => repOf(army,o) === top);
+  const top = Math.max(...peoplesOf(army).map(o => repOf(army,o)));
+  const tied = peoplesOf(army).filter(o => repOf(army,o) === top);
   const prior = tied.filter(o => routePeoples(army.route).includes(o));
   const pool = prior.length ? prior : tied;
   return pool[Math.floor(rng(army.seed*1777+chapter*37)()*pool.length)];
@@ -784,7 +787,7 @@ function noteSeenEvents(army: Army): EventId[] {
 /** After the last boss of a route, a new and harder chapter begins. */
 export function nextChapter(army: Army, chosen?: Origin) {
   const chapter = army.route.chapter + 1;
-  army.route = hardenRoute(makeRoute(army.seed, chapter, undefined, chosen ?? closestPeople(army, chapter), routePeoples(army.route), noteSeenEvents(army)), army.level);
+  army.route = hardenRoute(makeRoute(army.seed, chapter, undefined, chosen ?? closestPeople(army, chapter), routePeoples(army.route), noteSeenEvents(army), peoplesOf(army)), army.level);
   army.gold += CAMPAIGN.chapterGold; // a purse for the new road
   for (const s of [...army.soldiers, ...army.heroes]) {
     if (s.hurt) recoverUnit(s, army);
@@ -966,7 +969,7 @@ export function honorTitle(h?: SoldierHistory): string {
 export const VETERAN = { nameBattles: 7, exceptionalBattles: 6, exceptionalKills: 20,
   epithetBattles: 14, exceptionalEpithetBattles: 12, exceptionalEpithetKills: 40, awardChance: 0.25,
   guideNameBattles: 3 } as const; // 입문: the run's first name comes to the best of those who have fought this many times
-const SOLDIER_NAMES: Record<Origin, readonly string[]> = {
+const SOLDIER_NAMES: Record<Exclude<Origin, FoeOrigin>, readonly string[]> = {
   wetland: ['브램','로언','오윈','해럴','에드윈','토빈','코먼','펜릭','웨런','메릭','엘든','리브','헤론','카덴','오든','레빈'],
   nomad: ['나빌','라시드','아델','카말','자말','라피','하디','사파르','이산','누리','아딜','바히르','말릭','자말','아심','사힐'],
   coast: ['레온','마렌','오스릭','다리안','로웬','에드릭','세드릭','루칸','발렌','코린','테오','레나르','보렌','아델','요렌','가렌','마르셀','토렌','실반','코벨','로렌','베릭','하렌','아르노'],
@@ -980,6 +983,8 @@ const SOLDIER_NAMES: Record<Origin, readonly string[]> = {
   hawk: ['테무르','바야르','수부','알탄','보르추','젤메','카산','톡토아','무칼리','에센','바투','쿠빌','아르슬란','토곤','차간','수렌','오치르','강바트','바타르','다얀','시레트','후렌','엘베그','니르군'],
   citadel: ['알브릭','로데릭','오트마르','게르하르트','에른스트','볼프람','디트릭','하르트만','콘라트','루드비히','오스발트','건터','프리드릭','하인릭','아르민','브루노','발터','리히트','카스파르','슈테판','에버하르트','레온하르트','루퍼트','막시밀'],
 };
+/** A played foe people's soldiers take the names of the house whose lands their realm holds. */
+const namesOf = (o?: Origin) => SOLDIER_NAMES[!o ? 'coast' : isFoeOrigin(o) ? houseOf(foePeopleOf(o)) as Exclude<Origin, FoeOrigin> : o];
 export const soldierLabel = (s: Pick<Soldier, 'kind' | 'name' | 'nickname'>): string =>
   s.name ? (s.nickname ? `${s.nickname} ${s.name}` : s.name) : UNITS[s.kind].name;
 export function earnsName(h?: SoldierHistory): boolean {
@@ -1004,7 +1009,7 @@ const veteranAwardRoll = (army: Army, s: Soldier, epithet: boolean): boolean =>
 /** A name from the soldier's own people, one no one in the army (or on its roll of the dead) bears. */
 export function giveName(army: Army, s: Soldier) {
   const taken = new Set([...army.heroes.map(h => h.name), ...[...army.soldiers, ...(army.prisoners ?? [])].flatMap(x => x.name ? [x.name] : []), ...(army.fallenVeterans ?? []).map(x => x.name)]);
-  const pool = SOLDIER_NAMES[UNITS[s.kind].origin ?? 'coast'], random = rng(army.seed * 131 + s.id * 7919);
+  const pool = namesOf(UNITS[s.kind].origin), random = rng(army.seed * 131 + s.id * 7919);
   const left = pool.filter(n => !taken.has(n)), choices = left.length ? left : pool, root = choices[Math.floor(random() * choices.length)];
   let name = root;
   for (let suffix = 2; taken.has(name); suffix++) name = `${root} ${suffix}세`;
@@ -1031,7 +1036,7 @@ export function awardVeteranNames(army: Army, res: BattleResult): { named: Soldi
   for (const s of [...army.soldiers, ...(army.prisoners ?? [])]) { // 포로 earn names and epithets in the fights they are called into
     if (!res.xp.has(s.id)) continue;
     if (!s.name && (s === guideFirst || (earnsName(s.history) && veteranAwardRoll(army, s, false)))) {
-      const pool = SOLDIER_NAMES[UNITS[s.kind].origin ?? 'coast'];
+      const pool = namesOf(UNITS[s.kind].origin);
       const random = rng(army.seed * 131 + s.id * 7919);
       const remaining = pool.filter(n => !taken.has(n));
       const choices = remaining.length ? remaining : pool;

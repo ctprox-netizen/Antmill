@@ -7,7 +7,7 @@ import { routePeoples } from './route.ts';
 // stretch of wall down: no more shots from there), and gets a ram to the gate alive. Through the gate, the commander rides out;
 // with him down, the army takes the banner before the castle gate.
 import { addUnitAt, hurt, order, startBattle, step, tileAt, type Battle, type Unit } from './battle.ts';
-import { repOf, type Army } from './army.ts';
+import { repOf, peoplesOf, type Army } from './army.ts';
 import { BATTLE, CLASH, PEOPLES, UNITS, type Origin, type UnitKind } from './data.ts';
 import { DIRS, dist as hexDist, key, neighbours, rng, toWorld } from './hex.ts';
 import { type Island, type Tile } from './island.ts';
@@ -216,7 +216,7 @@ export function clashHost() {
 
 /** The coalition's people: the one of the three the army stands best with; with none ahead, any of those level at the top. */
 export function legionPeople(army: Army, rand: () => number): Origin {
-  const top = Math.max(...PEOPLES.map((o) => repOf(army, o))), best = PEOPLES.filter((o) => repOf(army, o) === top);
+  const top = Math.max(...peoplesOf(army).map((o) => repOf(army, o))), best = peoplesOf(army).filter((o) => repOf(army, o) === top);
   const cultures = routePeoples(army.route), active = best.filter(o => cultures.includes(o)), pool = active.length ? active : best;
   // The first culture on chapter 4's route is the honored ally chosen at chapter transition.
   return (army.route.chapter === 4 ? cultures.find(o => pool.includes(o)) ?? pool[0] : pool[Math.floor(rand() * pool.length)]) ?? 'coast';
