@@ -1825,19 +1825,20 @@ export const STREET = {
     { name: '왕궁 광장', s: 0.89, guard: ['crownGuard', 'crownGuard', 'crownGuard', 'crownHeavy', 'crownHeavy', 'crownPike', 'crownGuard', 'crownHeavy'], patrols: [['crownGuard', 'crownShield', 'crownCrossbow']] },
   ] as StreetDistrict[],
   // between each district and the next: the broad street (stout barricade, many behind it) and an alley at either side (weaker, fewer)
+  // 0.230.3: the fight about half as long as before (barricades, banners and the Crown's comings all quicker)
   gates: [
-    { main: { hp: 150, defenders: ['crownHeavy', 'crownShield', 'crownCrossbow', 'crownPike', 'crownCrossbow'] },
-      alleys: [{ hp: 80, defenders: ['crownMace', 'crownCrossbow'] }, { hp: 70, defenders: ['crownShield'] }] },
-    { main: { hp: 180, defenders: ['crownHeavy', 'crownGuard', 'crownCrossbow', 'crownKnight', 'crownCrossbow', 'crownHeavy'] },
-      alleys: [{ hp: 95, defenders: ['crownKnight', 'crownCrossbow', 'crownMace'] }, { hp: 85, defenders: ['crownPike', 'crownCrossbow'] }] },
-    { main: { hp: 210, defenders: ['crownGuard', 'crownHeavy', 'crownCrossbow', 'crownShield', 'crownCrossbow', 'crownPike'] },
-      alleys: [{ hp: 110, defenders: ['crownKnight', 'crownMace', 'crownCrossbow'] }, { hp: 100, defenders: ['crownHeavy', 'crownCrossbow'] }] },
+    { main: { hp: 75, defenders: ['crownHeavy', 'crownShield', 'crownCrossbow', 'crownPike', 'crownCrossbow'] },
+      alleys: [{ hp: 40, defenders: ['crownMace', 'crownCrossbow'] }, { hp: 35, defenders: ['crownShield'] }] },
+    { main: { hp: 90, defenders: ['crownHeavy', 'crownGuard', 'crownCrossbow', 'crownKnight', 'crownCrossbow', 'crownHeavy'] },
+      alleys: [{ hp: 48, defenders: ['crownKnight', 'crownCrossbow', 'crownMace'] }, { hp: 42, defenders: ['crownPike', 'crownCrossbow'] }] },
+    { main: { hp: 105, defenders: ['crownGuard', 'crownHeavy', 'crownCrossbow', 'crownShield', 'crownCrossbow', 'crownPike'] },
+      alleys: [{ hp: 55, defenders: ['crownKnight', 'crownMace', 'crownCrossbow'] }, { hp: 50, defenders: ['crownHeavy', 'crownCrossbow'] }] },
   ] as { main: StreetGate; alleys: StreetGate[] }[],
   flagR: 3.2, // the ring round a district's banner
-  capture: 12, captureMany: 6, captureFast: 1.5, // seconds with the army alone in the ring; that many in it, this much faster
-  finalCapture: 5, // the palace square's banner, once its captain is down
+  capture: 6, captureMany: 6, captureFast: 1.5, // seconds with the army alone in the ring; that many in it, this much faster
+  finalCapture: 3, // the palace square's banner, once its captain is down
   // the Crown's counterattacks: out of the houses of the district last taken, for its banner
-  counterFirst: 30, counterEvery: 45, counterWarn: 8, retake: 15,
+  counterFirst: 30, counterEvery: 45, counterWarn: 8, retake: 30, // 0.230.3: retake 15 -> 30 (a district lost and taken again doubled the fight)
   counters: [[], ['crownShield', 'crownMace', 'crownPike', 'crownCrossbow', 'crownShield'], ['crownHeavy', 'crownKnight', 'crownShield', 'crownCrossbow', 'crownMace', 'crownPike']] as UnitKind[][],
   hack: 1, hackRanged: 0.25, // a soldier at a barricade takes this much off it a second (a shooter less); the coalition cannot
   hackReach: 3.2, // how close to a barricade spot a soldier must be to hack at it
@@ -1846,10 +1847,10 @@ export const STREET = {
   sight: 7, patrolSight: 6, // a patrol turns on whoever of the army it sees this close
   jailers: [['crownShield', 'crownMace', 'crownCrossbow'], ['crownShield', 'crownPike', 'crownCrossbow'], ['crownHeavy', 'crownMace', 'crownCrossbow']] as UnitKind[][], // each prison's
   captain: 'crownKnight' as UnitKind, captainPower: 1.8,
-  palaceSecond: 35, // seconds after the army comes into the palace square that its second wave (and the captain) comes on at the latest
+  palaceSecond: 18, // seconds after the army comes into the palace square that its second wave (and the captain) comes on at the latest
   freeTime: 3, // seconds at a prison door, its jailers down, to open it
   prisoners: 4, // who walks out of each: fighters of the coalition's people (they join the 포로 부대 after)
-  foePower: 1.45, // 0.230.3: 1.25 before the town grew half again (its men further apart, met fewer at a time)
+  foePower: 1.6, // 0.230.3: 1.25 before the town grew half again (its men further apart, met fewer at a time)
   mistWalk: 6, prune: 25,
 };
 /** 4장 5번 노드 · 왕궁 결전: up the palace stairs and through its great doors, then the king in his throne hall. */
