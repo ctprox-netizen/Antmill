@@ -1720,7 +1720,7 @@ export type RelicId =
 export type RelicFit = 'melee' | 'ranged' | 'shield' | 'spear' | 'xbow' | 'forest' | 'mounted' | 'charge' | 'thrown' | 'hero' | null;
 export const RELICS: Record<RelicId, { name: string; tier: RelicTier; note: string; cost?: string; fit: RelicFit; boss?: Realm | 'lion' | 'wolf' }> = {
   whetstone: { tier: 1, name: '숫돌', note: '근접 아군 공격력 +8%', fit: 'melee' },
-  arrows: { tier: 1, name: '화살 다발', note: '원거리 아군 공격 간격 -10%', fit: 'ranged' },
+  arrows: { tier: 1, name: '화살 다발', note: '원거리 아군(활·쇠뇌·투창·투석 모두) 공격 간격 -10%', fit: 'ranged' },
   strap: { tier: 1, name: '방패 가죽끈', note: '방패 능력 아군이 받는 피해 -10%', fit: 'shield' },
   spearhead: { tier: 1, name: '새 창날', note: '돌격 저지 능력 아군 공격력 +12%', fit: 'spear' },
   crank: { tier: 1, name: '쇠뇌 감개', note: '쇠뇌 능력 아군 장전 -15%', fit: 'xbow' },
@@ -1734,7 +1734,7 @@ export const RELICS: Record<RelicId, { name: string; tier: RelicTier; note: stri
   marchMap: { tier: 1, name: '행군 지도', note: '야영지 효과 +50%', fit: null },
   shell: { tier: 1, name: '순례자의 조가비', note: '갈림길에서 얻는 금·경험치 +30%', fit: null },
   cloak: { tier: 1, name: '장수의 망토', note: '장수 체력 +15%', fit: 'hero' },
-  pitch: { tier: 1, name: '송진 항아리', note: '원거리 아군의 화살이 10% 확률로 불을 붙이고, 불이 2초 더 탄다', fit: 'ranged' },
+  pitch: { tier: 1, name: '송진 항아리', note: '활·쇠뇌 아군의 공격이 10% 확률로 불을 붙임(투창·투석은 제외), 모든 불이 2초 더 탄다', fit: 'ranged' },
   javQuiver: { tier: 1, name: '가죽 투창 통', note: '투척 능력 아군 던질 무기 +1', fit: 'thrown' },
   helm: { tier: 1, name: '철 투구', note: '아군이 받는 화살 피해 -8%', fit: null },
   rope: { tier: 1, name: '매듭 밧줄', note: '아군이 진흙·덤불·바위·비탈에서 느려지지 않는다', fit: null },
@@ -1743,14 +1743,14 @@ export const RELICS: Record<RelicId, { name: string; tier: RelicTier; note: stri
   clanShield: { tier: 2, name: '산악 씨족 방패 문장', note: '방패 능력 아군이 받는 피해 -20%', fit: 'shield' },
   hammer: { tier: 2, name: '명장의 망치', note: '근접 아군이 방어력 25% 무시', fit: 'melee' },
   ram: { tier: 2, name: '파성추 쇠머리', note: '방패 든 적에게 주는 피해 +35%', fit: null },
-  horn: { tier: 2, name: '망루 나팔', note: '높은 곳에서 쏘는 보너스(사거리·피해) 두 배', fit: 'ranged' },
+  horn: { tier: 2, name: '망루 나팔', note: '원거리 아군(활·쇠뇌·투창·투석 모두)이 높은 곳에서 쏘는 보너스(사거리·피해) 두 배', fit: 'ranged' },
   mail: { tier: 2, name: '무거운 사슬 갑옷', note: '근접 아군이 받는 피해 -20%', cost: '근접 아군 이동 -15%', fit: 'melee' },
   contract: { tier: 2, name: '용병 계약서', note: '전투마다 2티어 용병 1명이 부대를 따라다니며 자동 엄호', cost: '전투 후 금 -15 (전투 전 금이 15 미만이면 따라오지 않음)', fit: null },
   seal: { tier: 2, name: '기사단 인장', note: '장수 공훈이 40% 빨리 쌓임', fit: 'hero' },
   ledger: { tier: 2, name: '몸값 장부', note: '정예 승리 금 +30. 포로를 못 데려오면 금 +60', fit: null },
   bloodFlag: { tier: 2, name: '피 묻은 깃발', note: '아군이 쓰러질 때마다 공격 +10% (최대 50%)', fit: null },
   royalBanner: { tier: 3, name: '왕의 군기', note: '병사가 받는 피해 −15%', fit: null },
-  goldQuiver: { tier: 3, name: '궁수대장의 화살통', note: '원거리 아군이 25% 확률로 한 번에 두 발', fit: 'ranged' },
+  goldQuiver: { tier: 3, name: '궁수대장의 화살통', note: '원거리 아군(활·쇠뇌·투창·투석 모두)이 공격할 때 25% 확률로 한 발 더 (추가 발은 투창·돌을 소모하지 않음)', fit: 'ranged' },
   crownHelm: { tier: 3, name: '정복자의 투구', note: '장수 체력·공격 +20%', fit: 'hero' },
   wagon: { tier: 3, name: '보급 마차', note: '부대 상한 +2명, 앞으로 들를 마을마다 지원자 +1명', fit: null },
   ballista: { tier: 3, name: '성벽 쇠뇌 부품', note: '쇠뇌 볼트가 일직선을 모두 꿰뚫는다', fit: 'xbow' },
@@ -1766,9 +1766,9 @@ export const RELICS: Record<RelicId, { name: string; tier: RelicTier; note: stri
   captainPurse: { tier: 4, boss: 'white', name: '총대장의 금화 자루', note: '전투마다 3티어 용병 1명이 부대를 따라다니며 자동 엄호', fit: null },
   whitePikes: { tier: 4, boss: 'white', name: '백십자 장창 묶음', note: '돌격 저지로 돌격을 막을 때 반격 피해 +50%, 기절 +1초', fit: 'spear' },
   lionLance: { tier: 4, boss: 'lion', name: '사자 문장 마상창', note: '기마 능력 아군 돌격 피해 +40%, 돌격에 맞은 적 주변 0.5초 기절', fit: 'mounted' },
-  royalBow: { tier: 4, boss: 'lion', name: '왕실 장궁', note: '원거리 아군 사거리 +1, 멈춰서 쏘면 피해 +20%', fit: 'ranged' },
+  royalBow: { tier: 4, boss: 'lion', name: '왕실 장궁', note: '원거리 아군(활·쇠뇌·투창·투석 모두) 사거리 +1, 멈춰서 쏘면 피해 +20%', fit: 'ranged' },
   wolfPelt: { tier: 4, boss: 'wolf', name: '칸의 늑대 가죽', note: '기마 능력 아군 이동 +15%, 움직이는 아군이 받는 원거리 피해 -20%', fit: 'mounted' },
-  khanBow: { tier: 4, boss: 'wolf', name: '칸의 뿔활', note: '원거리 공격이 20% 확률로 적 이동을 1초간 절반으로 늦춤', fit: 'ranged' },
+  khanBow: { tier: 4, boss: 'wolf', name: '칸의 뿔활', note: '원거리 공격(활·쇠뇌·투창·투석 모두)이 20% 확률로 적 이동을 1초간 절반으로 늦춤', fit: 'ranged' },
 };
 export const RELIC_LIST = Object.keys(RELICS) as RelicId[];
 /** A chapter boss's two spoils (lion and wolf are ready for their factions). */
