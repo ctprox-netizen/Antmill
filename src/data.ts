@@ -210,15 +210,15 @@ export const UNITS: Record<UnitKind, UnitStats> = {
   // 망자: 승급 트리 (FOE_TREES). 병사(T1)에서 방패·창·궁·돌격 네 갈래가 T4까지 오른다
   boneHusk: { name: '망자 잔해', tier: 0, hp: 28, dmg: 5, cooldown: 1.5, range: MELEE, speed: 1.5, note: '반쯤 부서진 해골. 가장 약한 망자, 앞쪽 섬에 많음' },
   // 검은까마귀 도적단
-  banditThug: { name: '건달', tier: 0, hp: 28, dmg: 5, cooldown: 1.5, range: MELEE, speed: 1.8, note: '갑옷 없이 몽둥이를 들고 달려드는 하급병' },
-  banditKnife: { name: '도적', tier: 1, hp: 33, dmg: 5, cooldown: .92, range: MELEE, speed: 2.6, eva: 10, note: '빠르게 접근해 단검으로 연달아 찌름' },
-  banditRaider: { name: '도적 약탈병', tier: 1, hp: 42, dmg: 8, cooldown: 1.35, range: MELEE, speed: 2, def: 1, note: '가죽 갑옷과 한손검을 갖춘 주력 보병' },
-  banditArcher: { name: '도적 궁수', tier: 2, hp: 26, dmg: 6, cooldown: 1.8, range: 6, speed: 2, ranged: true, acc: 75, note: '단궁으로 빠르게 사격. 근접전에 취약' },
-  banditShield: { name: '도적 방패병', tier: 2, hp: 49, dmg: 6, cooldown: 1.45, range: MELEE, speed: 1.65, shield: .45, def: 2, note: '방패로 화살을 막아 궁수 앞에서 버팀' },
+  banditThug: { name: '건달', tier: 0, hp: 38, dmg: 7, cooldown: 1.5, range: MELEE, speed: 1.8, note: '갑옷 없이 몽둥이를 들고 달려드는 하급병' },
+  banditKnife: { name: '도적', tier: 1, hp: 42, dmg: 6, cooldown: .92, range: MELEE, speed: 2.6, eva: 10, note: '빠르게 접근해 단검으로 연달아 찌름' },
+  banditRaider: { name: '도적 약탈병', tier: 1, hp: 48, dmg: 9, cooldown: 1.35, range: MELEE, speed: 2, def: 1, note: '가죽 갑옷과 한손검을 갖춘 주력 보병' },
+  banditArcher: { name: '도적 궁수', tier: 2, hp: 28, dmg: 7, cooldown: 1.8, range: 6, speed: 2, ranged: true, acc: 75, note: '단궁으로 빠르게 사격. 근접전에 취약' },
+  banditShield: { name: '도적 방패병', tier: 2, hp: 54, dmg: 6, cooldown: 1.45, range: MELEE, speed: 1.65, shield: .45, def: 2, note: '방패로 화살을 막아 궁수 앞에서 버팀' },
   banditAssassin: { name: '암살자', tier: 3, hp: 37, dmg: 7, cooldown: .9, range: MELEE, speed: 3.1, eva: 15, flank: 1.5, note: '쌍단검으로 교전 중인 적을 노림. 측후방 피해 1.5배' },
   banditDeserter: { name: '탈영 기사', tier: 4, hp: 79, dmg: 14, cooldown: 1.75, range: MELEE + .2, speed: 1.45, def: 5, cleave: 1, note: '녹슨 중갑을 입고 대검으로 전방 둘을 벰' },
   // 붉은돛 해적단
-  pirateDeckhand: { name: '갑판원', tier: 1, hp: 39, dmg: 6, cooldown: 1.2, range: MELEE, speed: 1.95, note: '짧은 칼을 든 해적선의 선원' },
+  pirateDeckhand: { name: '갑판원', tier: 1, hp: 43, dmg: 7, cooldown: 1.2, range: MELEE, speed: 1.95, note: '짧은 칼을 든 해적선의 선원' },
   pirateCutlass: { name: '해적 검객', tier: 2, hp: 43, dmg: 8, cooldown: 1.15, range: MELEE, speed: 2.65, charge: true, def: 1, note: '커틀러스로 첫 돌격. 창병에게 약함' },
   pirateShield: { name: '해적 방패병', tier: 2, hp: 55, dmg: 7, cooldown: 1.35, range: MELEE, speed: 1.85, shield: .5, def: 2, note: '둥근 방패로 사격을 견디며 전진' },
   pirateHarpoon: { name: '작살잡이', tier: 2, hp: 41, dmg: 11, cooldown: 2.1, range: 4.8, speed: 1.95, ranged: true, ammo: 2, acc: 80, pierce: .25, meleePierce: 0, melee: { dmg: 7, cooldown: 1.35 }, note: '작살 두 자루를 던진 뒤 곡도로 싸움' },
