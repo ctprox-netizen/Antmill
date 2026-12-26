@@ -1,3 +1,4 @@
+import { BOAT_LEN, DECK_PACE, landingDeck, deckPath } from './landingDeck.ts';
 // Draws a battle with Three.js: island ground, units, grave mist. Reads the simulation, never changes it.
 import * as THREE from 'three';
 import { GLTFLoader, type GLTF } from 'three/addons/loaders/GLTFLoader.js';
@@ -1389,7 +1390,7 @@ diffuseColor *= texture2D(map, wuv);
       const done = it.done; this.intro = null; done();
     }
   }
-  /** One man in the landing: aboard (unseen), down off the prow and up the beach at a walk, then standing in his place. */
+  /** One man in the landing: aboard, down off the prow and up the beach at a walk, then standing in his place. */
   private landingUnit(v: UnitView, real: number) {
     const it = this.intro!, u = v.unit, plan = it.units.get(u.id), b = this.b!;
     if (!plan) return false;
@@ -3268,62 +3269,13 @@ function shipYaw(sh: { dx: number; dz: number; hx: number; hz: number }, k: numb
 }
 
 /** 북방: a longship run in at a landing, its striped sail still up, riding clear of the shore. */
-const BOAT_LEN = 6.2, DECK_PACE = 1.7, HOP = 0.55;
+const HOP = 0.55;
 type Oar = { pivot: THREE.Object3D; side: number; phase: number; rower: THREE.Object3D; fig: Figure };
 /** 상륙선 (public/models/ch4.glb's landingBoatBare, the oars it was made with cut off): about the old longship's size, bow
  *  (the banner) toward -z, sitting in the water to its waterline; three oars a side at the rowlocks that row while it is
  *  under way, and a place on its floor for each of its men. */
-/** The hull's own shape, read off the model: along its length (z, in steps of 0.2), how far out its side reaches, how high
- *  its gunwale rail stands, and the level of the floor inside, so the rowlocks sit on the rail and nothing pokes through it. */
-/** A man's way up the deck from where he stands to just inside the bow on his side: down the middle first (past the rowers'
- *  rows) when he starts behind them, then across. `at(k)` gives the point and the way he faces, k from 0 to 1. */
-function deckPath(seat: THREE.Vector3, ex: { mid: THREE.Vector3; inside: THREE.Vector3 }, side: number) {
-  const end = ex.inside.clone().setX(side * ex.inside.x), pts = seat.z > ex.mid.z ? [seat, ex.mid, end] : [seat, end];
-  const legs = pts.slice(1).map((p, i) => p.distanceTo(pts[i])), length = legs.reduce((a, d) => a + d, 0) || 1e-6;
-  return { length, at(k: number) {
-    let d = Math.min(1, Math.max(0, k)) * length;
-    for (let i = 0; i < legs.length; i++) {
-      if (d <= legs[i] || i === legs.length - 1) { const a = pts[i], b = pts[i + 1]; return { p: a.clone().lerp(b, legs[i] ? Math.min(1, d / legs[i]) : 1), yaw: Math.atan2(b.x - a.x, b.z - a.z) }; }
-      d -= legs[i];
-    }
-    return { p: end.clone(), yaw: 0 };
-  } };
-}
-function hullProfile(hull: THREE.Object3D, into: THREE.Object3D) {
-  into.updateMatrixWorld(true);
-  const inv = into.matrixWorld.clone().invert(), v = new THREE.Vector3();
-  const rows = new Map<number, { half: number; rail: number; deck: number; keel: number }>();
-  hull.traverse((m) => {
-    if (!(m instanceof THREE.Mesh)) return;
-    const p = m.geometry.getAttribute('position');
-    for (let i = 0; i < p.count; i++) {
-      v.fromBufferAttribute(p, i).applyMatrix4(m.matrixWorld).applyMatrix4(inv);
-      const k = Math.round(v.z / 0.2), r = rows.get(k) ?? { half: 0, rail: -9, deck: 9, keel: 9 };
-      r.half = Math.max(r.half, Math.abs(v.x));
-      if (Math.abs(v.x) < 0.35) r.keel = Math.min(r.keel, v.y);
-      rows.set(k, r);
-    }
-  });
-  // the rail: the highest point within a hand's breadth of the side (the flagpole in the middle does not count)
-  hull.traverse((m) => {
-    if (!(m instanceof THREE.Mesh)) return;
-    const p = m.geometry.getAttribute('position');
-    for (let i = 0; i < p.count; i++) {
-      v.fromBufferAttribute(p, i).applyMatrix4(m.matrixWorld).applyMatrix4(inv);
-      const r = rows.get(Math.round(v.z / 0.2));
-      if (r && Math.abs(v.x) > r.half - 0.2) r.rail = Math.max(r.rail, v.y);
-      // the floor: the lowest surface down the middle that stands clear above the hull's bottom (the boards, not the keel)
-      if (r && Math.abs(v.x) < 0.35 && v.y > r.keel + 0.15) r.deck = Math.min(r.deck, v.y);
-    }
-  });
-  return (z: number) => rows.get(Math.round(z / 0.2)) ?? { half: 1, rail: 0.8, deck: 0.3, keel: 0 };
-}
 function landingBoat(model: GLTF, crew: number, oarsman: UnitKind) {
-  const g = new THREE.Group(), L = BOAT_LEN;
-  const hull = piece(model, 'landingBoat', { len: L });
-  hull.rotation.y = -Math.PI / 2; hull.position.y = -0.16; // length along z, bow forward; the keel under the water
-  g.add(hull);
-  const at = hullProfile(hull, g);
+  const {g, at, seats, exit} = landingDeck(model, crew), L = BOAT_LEN;
   const wood = new THREE.MeshLambertMaterial({ color: '#6b4a2c' }), blade = new THREE.MeshLambertMaterial({ color: '#7a5634' });
   // the loom runs inboard past the rowlock to a handle in the rower's hands; short enough outboard that no blade reaches
   // over the next boat
@@ -3346,21 +3298,6 @@ function landingBoat(model: GLTF, crew: number, oarsman: UnitKind) {
     const thwart = new THREE.Mesh(THWART, wood); thwart.position.set(side * (hs.half - 0.5), seatY - 0.03, seatZ); thwart.castShadow = true; g.add(thwart);
     g.add(pivot, rower); oars.push({ pivot: arm, side, phase: i * 0.12, rower, fig });
   }
-  // the army stands down the middle in the gaps between the rowers' rows (and before the first and after the last), clear of
-  // them: one to a gap, two abreast in a crowded boat
-  const gaps = [-0.33, -0.1, 0.1, 0.31].map((f) => f * L + 0.15), seats: THREE.Vector3[] = [];
-  const n = Math.max(4, crew), abreast = n > gaps.length ? 2 : 1;
-  for (let j = 0; j < n; j++) {
-    const z = gaps[Math.floor(j / abreast) % gaps.length], x = abreast === 2 ? ((j % 2) - 0.5) * 0.56 : 0;
-    seats.push(new THREE.Vector3(x, at(z).deck, z));
-  }
-  // the way off (for the starboard side; the port side mirrors it): up the deck to just inside the bow, over the side rail
-  // there (clear of the flagpole on the stem) and down beside the bow, a pace out from the hull
-  const inZ = -0.34 * L, outZ = -0.4 * L;
-  // down the middle of the boat until past the foremost rowers, then over to the side
-  const midZ = -0.25 * L;
-  const exit = { mid: new THREE.Vector3(0, at(midZ).deck, midZ), inside: new THREE.Vector3(0.3, at(inZ).deck, inZ), out: new THREE.Vector3(Math.max(at(inZ).half, at(outZ).half) + 0.45, 0, outZ),
-    rail: Math.max(at(inZ).rail, at(outZ).rail) };
   return { g, oars, seats, exit };
 }
 /** The oars' stroke: swept fore and aft, dipped in for the pull and lifted for the return; `amount` 0 ships them: swung
