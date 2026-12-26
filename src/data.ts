@@ -7,7 +7,11 @@ export const isHouse = (o?: Origin | null) => !!o && HOUSES.includes(o);
 export const houseOf = (realm: string): Origin => (realm === 'south' ? 'crescent' : realm === 'west' ? 'citadel' : realm === 'white' ? 'alpine' : realm === 'lion' ? 'ashen' : realm === 'wolf' ? 'hawk' : realm === 'dead' ? 'greytower' : 'noble');
 /** The three peoples who live on the islands: the villages, the starting draw and the prisoners come from these. */
 export const PEOPLES: Origin[] = ['coast', 'mountain', 'forest', 'wetland', 'nomad'];
+// Chapter 1 prototypes. Keep out of the campaign draw until encounters and save migration are ready.
+export const BANDITS = ['banditThug', 'banditKnife', 'banditRaider', 'banditArcher', 'banditShield', 'banditAssassin', 'banditDeserter'] as const;
+export const PIRATES = ['pirateDeckhand', 'pirateCutlass', 'pirateShield', 'pirateHarpoon', 'pirateCrossbow', 'pirateTwins', 'pirateBoatswain'] as const;
 export type UnitKind =
+  | typeof BANDITS[number] | typeof PIRATES[number]
   | 'greyRetainer' | 'greyOathKnight' | 'greyGuard'
   | 'nomadRecruit' | 'nomadSaber' | 'nomadShield' | 'nomadGuard' | 'nomadJavelin' | 'nomadVeteranJav' | 'nomadEliteJav' | 'nomadBow' | 'nomadComposite' | 'nomadEliteBow' | 'nomadTwin' | 'nomadHorseBow' | 'marshRecruit' | 'marshBill' | 'marshGlaive' | 'marshReaper' | 'marshPike' | 'marshMace' | 'marshVeteranMace' | 'marshGuard' | 'marshSpearShield' | 'marshSling' | 'marshVeteranSling' | 'marshCrossbow' | 'nomadCamel' | 'marshTowerShield'
   | 'conscript' | 'spearman' | 'pikeman' | 'phalanx' | 'swordsman' | 'guardsman' | 'javelineer' | 'crossbow' | 'arbalest' | 'repeater' | 'paviseGuard'
@@ -205,6 +209,22 @@ export const UNITS: Record<UnitKind, UnitStats> = {
   // 망자
   // 망자: 승급 트리 (FOE_TREES). 병사(T1)에서 방패·창·궁·돌격 네 갈래가 T4까지 오른다
   boneHusk: { name: '망자 잔해', tier: 0, hp: 28, dmg: 5, cooldown: 1.5, range: MELEE, speed: 1.5, note: '반쯤 부서진 해골. 가장 약한 망자, 앞쪽 섬에 많음' },
+  // 검은까마귀 도적단
+  banditThug: { name: '건달', tier: 0, hp: 28, dmg: 5, cooldown: 1.5, range: MELEE, speed: 1.8, note: '갑옷 없이 몽둥이를 들고 달려드는 하급병' },
+  banditKnife: { name: '도적', tier: 1, hp: 33, dmg: 5, cooldown: .92, range: MELEE, speed: 2.6, eva: 10, note: '빠르게 접근해 단검으로 연달아 찌름' },
+  banditRaider: { name: '도적 약탈병', tier: 1, hp: 42, dmg: 8, cooldown: 1.35, range: MELEE, speed: 2, def: 1, note: '가죽 갑옷과 한손검을 갖춘 주력 보병' },
+  banditArcher: { name: '도적 궁수', tier: 2, hp: 26, dmg: 6, cooldown: 1.8, range: 6, speed: 2, ranged: true, acc: 75, note: '단궁으로 빠르게 사격. 근접전에 취약' },
+  banditShield: { name: '도적 방패병', tier: 2, hp: 49, dmg: 6, cooldown: 1.45, range: MELEE, speed: 1.65, shield: .45, def: 2, note: '방패로 화살을 막아 궁수 앞에서 버팀' },
+  banditAssassin: { name: '암살자', tier: 3, hp: 37, dmg: 7, cooldown: .9, range: MELEE, speed: 3.1, eva: 15, flank: 1.5, note: '쌍단검으로 교전 중인 적을 노림. 측후방 피해 1.5배' },
+  banditDeserter: { name: '탈영 기사', tier: 4, hp: 79, dmg: 14, cooldown: 1.75, range: MELEE + .2, speed: 1.45, def: 5, cleave: 1, note: '녹슨 중갑을 입고 대검으로 전방 둘을 벰' },
+  // 붉은돛 해적단
+  pirateDeckhand: { name: '갑판원', tier: 1, hp: 39, dmg: 6, cooldown: 1.2, range: MELEE, speed: 1.95, note: '짧은 칼을 든 해적선의 선원' },
+  pirateCutlass: { name: '해적 검객', tier: 2, hp: 43, dmg: 8, cooldown: 1.15, range: MELEE, speed: 2.65, charge: true, def: 1, note: '커틀러스로 첫 돌격. 창병에게 약함' },
+  pirateShield: { name: '해적 방패병', tier: 2, hp: 55, dmg: 7, cooldown: 1.35, range: MELEE, speed: 1.85, shield: .5, def: 2, note: '둥근 방패로 사격을 견디며 전진' },
+  pirateHarpoon: { name: '작살잡이', tier: 2, hp: 41, dmg: 11, cooldown: 2.1, range: 4.8, speed: 1.95, ranged: true, ammo: 2, acc: 80, pierce: .25, meleePierce: 0, melee: { dmg: 7, cooldown: 1.35 }, note: '작살 두 자루를 던진 뒤 곡도로 싸움' },
+  pirateCrossbow: { name: '해적 석궁병', tier: 2, hp: 31, dmg: 11, cooldown: 2.9, range: 6.5, speed: 1.65, ranged: true, pierce: .35, acc: 78, note: '재장전이 길지만 방어력 35%를 무시' },
+  pirateTwins: { name: '쌍검 해적', tier: 3, hp: 51, dmg: 8, cooldown: .85, range: MELEE, speed: 2.3, eva: 8, note: '양손의 커틀러스로 번갈아 베는 근접 공격수' },
+  pirateBoatswain: { name: '갑판장', tier: 4, hp: 86, dmg: 16, cooldown: 2.1, range: MELEE + .35, speed: 1.35, def: 2, cleave: 2, note: '무거운 닻을 휘둘러 전방 셋을 공격' },
   skeleton: { name: '망자 병사', tier: 1, hp: 40, dmg: 7, cooldown: 1.4, range: MELEE, speed: 1.6, eva: 5, note: '기본 망자. 섬이 깊어지면 네 갈래로 나뉨' },
   shieldSkel: { name: '방패 망자', tier: 2, hp: 45, dmg: 6, cooldown: 1.4, range: MELEE, speed: 1.5, shield: 0.4, def: 2, note: '화살 피해 40%만. 도끼에 약함' },
   armoredSkel: { name: '갑옷 망자', tier: 3, hp: 60, dmg: 9, cooldown: 1.5, range: MELEE, speed: 1.3, def: 5, note: '높은 방어력. 큰 한 방·관통에 약함' },
@@ -755,9 +775,11 @@ export const stageMight = (n: number) => 1 + FOES.lateMight * Math.max(0, n - 3)
 export const foeTiers = (n: number): [number, number] => { const sh = tierShares(n); return [1, sh[4] > 0 ? 3 : sh[3] > 0 ? 2 : 1]; };
 
 /** Direct fire: crossbows and throwers shoot flat and need a clear line from eye to target; bows loose high and can drop a shot over a rise. */
-export const CROSSBOW_SHOTS: ReadonlySet<UnitKind> = new Set<UnitKind>(['heroBuckler','alpineRetainer','alpineHalberd','alpineGuard','crossbow','arbalest','repeater','paviseGuard','heroXbow','ironRetainer','ironOathguard','ironHouseGuard','ironXbow','heavyXbow','ironPiercer','whiteXbow','whitePavise','whiteVeteranXbow','crownCrossbow','marshCrossbow']);
-export const DIRECT_FIRE: ReadonlySet<UnitKind> = new Set<UnitKind>([...CROSSBOW_SHOTS, 'javelineer', 'axethrower', 'slinger', 'stoneSlinger','nomadJavelin','nomadVeteranJav','nomadEliteJav','marshSling','marshVeteranSling','heroThrow','heroSling']);
+export const CROSSBOW_SHOTS: ReadonlySet<UnitKind> = new Set<UnitKind>(['pirateCrossbow','heroBuckler','alpineRetainer','alpineHalberd','alpineGuard','crossbow','arbalest','repeater','paviseGuard','heroXbow','ironRetainer','ironOathguard','ironHouseGuard','ironXbow','heavyXbow','ironPiercer','whiteXbow','whitePavise','whiteVeteranXbow','crownCrossbow','marshCrossbow']);
+export const DIRECT_FIRE: ReadonlySet<UnitKind> = new Set<UnitKind>([...CROSSBOW_SHOTS, 'pirateHarpoon', 'javelineer', 'axethrower', 'slinger', 'stoneSlinger','nomadJavelin','nomadVeteranJav','nomadEliteJav','marshSling','marshVeteranSling','heroThrow','heroSling']);
 export const SHORT: Partial<Record<UnitKind, string>> = {
+  banditThug: '건달', banditKnife: '도적', banditRaider: '약탈', banditArcher: '단궁', banditShield: '검방', banditAssassin: '암살', banditDeserter: '탈영',
+  pirateDeckhand: '갑판원', pirateCutlass: '검객', pirateShield: '원방', pirateHarpoon: '작살', pirateCrossbow: '석궁', pirateTwins: '쌍검', pirateBoatswain: '갑판장',
   crownShield:'방패', crownPike:'장창', crownCrossbow:'쇠뇌', crownMace:'철퇴', crownHeavy:'중갑', crownKnight:'창기', crownGuard:'친위', crownPriest:'사제', crownKing:'왕', raider: '약탈', shieldRaider: '방패벽', berserkRaider: '분노전사', javelinRaider: '투창', bowRaider: '사냥꾼', spearRaider: '수호자', huscarl: '호위병', hornblower: '뿔나팔', jarl: '족장', frostShield: '서리방패', warmonger: '전쟁광', bloodBreaker: '파쇄자', stormJavelin: '폭풍투창', skeleton: '병사', boneKnight: '철갑기사', pikeSkel: '장창', halberdSkel: '미늘창', bowSkel: '명궁', wraithArcher: '망령궁', ghoul: '약탈귀', boneRider: '기수', charger: '돌격', shieldSkel: '방패', archerSkel: '궁수', armoredSkel: '갑옷', spearSkel: '창병', shaman: '주술사', general: '장군', boneHusk: '잔해', thrall: '노예', sandSlave: '부역병', serf: '농노',
   sandLevy: '징집', scimitar: '곡도', twinScimitar: '쌍곡도', gladiator: '검투사', javScout: '척후', sandJavelin: '투창', heatJavelin: '열풍투창', horseScout: '정찰기병', horseRaider: '약탈기병', desertCavalry: '기병대', sandGuard: '호위대', warDrummer: '전고수', sandLord: '군주',
   whiteServant: '짐꾼', whiteRecruit: '신참', whiteSpear: '창병', whitePike: '장창', whiteVeteranPike: '정예장창', whiteAxe: '도끼', whiteHalberd: '미늘창', whiteVeteranHalberd: '정예미늘창', whiteXbow: '쇠뇌', whitePavise: '방패쇠뇌', whiteVeteranXbow: '정예쇠뇌', whiteBanner: '기수', whiteGreatsword: '대검', whiteCaptain: '총대장',

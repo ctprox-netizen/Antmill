@@ -1111,7 +1111,7 @@ diffuseColor *= texture2D(map, wuv);
       ? new THREE.Mesh(new THREE.DodecahedronGeometry((kind === 'stoneSlinger' || kind === 'marshVeteranSling') ? 0.085 : 0.065), new THREE.MeshLambertMaterial({ color: '#8f8676', flatShading: true }))
       : kind === 'axethrower'
         ? new THREE.Mesh(new THREE.BoxGeometry(0.03, 0.2, 0.16), new THREE.MeshLambertMaterial({ color: '#6e6a63', flatShading: true }))
-        : new THREE.Mesh(new THREE.CylinderGeometry(0.02, 0.02, (kind === 'javelineer' || kind === 'nomadJavelin' || kind === 'nomadVeteranJav' || kind === 'nomadEliteJav' || kind === 'heroThrow') ? 0.7 : 0.4, 4).rotateX(Math.PI / 2), new THREE.MeshBasicMaterial({ color: kind === 'shaman' ? '#7cf0b0' : fire ? '#ff8a2a' : '#3b2a1a' }));
+        : new THREE.Mesh(new THREE.CylinderGeometry(0.02, 0.02, (kind === 'pirateHarpoon' || kind === 'javelineer' || kind === 'nomadJavelin' || kind === 'nomadVeteranJav' || kind === 'nomadEliteJav' || kind === 'heroThrow') ? 0.7 : 0.4, 4).rotateX(Math.PI / 2), new THREE.MeshBasicMaterial({ color: kind === 'shaman' ? '#7cf0b0' : fire ? '#ff8a2a' : '#3b2a1a' }));
     if (sling || kind === 'axethrower') mesh.userData.spin = sling ? 9 : 16;
     const from = v.root.position.clone().setY(v.y + 0.5);
     // a bolt or a throw flies nearly flat; an arrow is loosed high and drops in; either way it clears the ground between
@@ -5086,7 +5086,7 @@ export function portrait(kind: UnitKind, tier = 0, scale = 2.4, look = 0, px = 1
   {
     const box = f.previewBounds(), c = box.getCenter(new THREE.Vector3()), size = box.getSize(new THREE.Vector3());
     // Portrait framing uses anatomical height, not long weapons or shields.
-    const half = size.y * .66;
+    const half = size.y * (kind === 'pirateBoatswain' ? .83 : .66); // leave room for the raised anchor
     const dist = half / Math.tan(THREE.MathUtils.degToRad(still.cam.fov) / 2) + Math.max(size.x, size.z) * .18;
     still.cam.aspect = 1;
     still.cam.position.set(c.x, c.y, c.z + dist);

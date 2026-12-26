@@ -2796,7 +2796,7 @@ function act(b: Battle, u: Unit, dt: number) {
     }
   }
   // 남방: a blade steps back a moment after its blow; a thrower with throws left steps away from a foe on foot coming close
-  const autoBack = !!u.auto && !UNITS[u.kind].kite && keepsRange(u) && !UNITS[u.kind].mounted && b.t > (u.backUntil ?? 0) + STANCE.backRest; // 부대 AI: a bowman steps back from a blade come close, then shoots again a while
+  const autoBack = (!!u.auto || (u.kind === 'banditArcher' && u.side === 'enemy' && !u.guard && !u.hold)) && !UNITS[u.kind].kite && keepsRange(u) && !UNITS[u.kind].mounted && b.t > (u.backUntil ?? 0) + STANCE.backRest; // 부대 AI: a bowman steps back from a blade come close, then shoots again a while
   if (aiSteered(b, u) && ((UNITS[u.kind].kite && (u.ammo ?? 0) > 0) || autoBack) && (u.backUntil ?? 0) <= b.t) {
     const near = b.units.find((o) => alive(o) && o.side !== u.side && o.rising <= 0 && !UNITS[o.kind].ranged && d2(u, o) <= FOE_KIT.kiteReach);
     if (near) { u.backUntil = b.t + FOE_KIT.kiteTime; u.backFrom = { x: near.x, z: near.z }; }
@@ -2900,7 +2900,7 @@ function flankAim(b: Battle, u: Unit, foe: Unit): { x: number; z: number } {
   if (f && f.foe === foe && f.until > b.t) { const p = spot(f.a); if (!taken(p) && usable(p)) return p; }
   const friends = near.filter((o) => o.side === u.side);
   const blocked = friends.some((o) => d2(o, foe) < dFoe - 0.1 && off(o, u, foe) < R * 2);
-  const tactical = u.side==='enemy' && b.realm==='south' && !!st.flank && !u.gen && !u.guard && !u.home && !u.roam && !b.boss && !b.goal && !b.mode && !b.clash
+  const tactical = u.side==='enemy' && (b.realm==='south' || u.kind==='banditAssassin') && !!st.flank && !u.gen && !u.guard && !u.home && !u.roam && !b.boss && !b.goal && !b.mode && !b.clash
     && dFoe<=3.5 && friends.some(x=>x.foe===foe&&inReach(x,foe,b))
     && (!u.tacticalFlank || u.tacticalFlank.foe!==foe || u.tacticalFlank.until>b.t);
   if (!blocked && !tactical) { u.flank = undefined; return foe; }
@@ -3287,7 +3287,7 @@ function commandManoeuvre(b:Battle,u:Unit,dt:number):boolean {
 export function realmTargetWeight(b:Battle,u:Unit,o:Unit): number {
   if(u.side!=='enemy'||u.gen||u.guard||u.home||u.roam||b.goal||b.mode||b.boss||b.clash||u.band!==undefined||commander(u))return 1;
   const st=UNITS[u.kind],ot=kitOf(o),d=d2(u,o);
-  if(d>8||b.realm==='dead')return 1;
+  if(d>8||(b.realm==='dead'&&u.kind!=='banditAssassin'))return 1;
   if(!st.ranged && !st.mounted && inReach(u,o,b))return .65;
   const near=(x:Unit,r:number)=>alive(x)&&x.rising<=0&&d2(x,o)<=r;
   const screened=()=>b.units.some(x=>x.side===o.side&&x!==o&&near(x,2.4)&&!!UNITS[x.kind].antiCharge);
@@ -3304,7 +3304,7 @@ export function realmTargetWeight(b:Battle,u:Unit,o:Unit): number {
     const threatened=b.units.some(x=>x.side===u.side&&x!==u&&UNITS[x.kind].ranged&&near(x,3));
     return threatened?.72:supported()?.87:1;
   }
-  if(b.realm==='south'&&!st.ranged&&st.flank)return attackArc(o,u)==='front'?1:.72;
+  if((b.realm==='south'||u.kind==='banditAssassin')&&!st.ranged&&st.flank)return attackArc(o,u)==='front'?1:.72;
   if((b.realm==='west'||b.realm==='white'||b.realm==='lion')&&st.ranged)
     return (ot.shield??1)<.7&&attackArc(o,u)==='front'?1.14:ot.ranged&&!screened()?.83:1;
   return 1;
@@ -4182,7 +4182,7 @@ export function defOf(o: Unit) {
   return (UNITS[o.kind].def ?? 0) + (o.planted ? PAVISE.def : 0) + (o.gearDef ?? 0) + (o.star ? MASTERY.def : 0) + (o.hDef ?? 0) + (o.hb?.def ?? 0);
 }
 
-const DRAW_BOW_KINDS = new Set<UnitKind>(['hunter','longbow','marksman','swordbow','horseArcher','heroBow','archerSkel','bowSkel','wraithArcher','nomadBow','nomadComposite','nomadEliteBow','nomadHorseBow']);
+const DRAW_BOW_KINDS = new Set<UnitKind>(['banditArcher','hunter','longbow','marksman','swordbow','horseArcher','heroBow','archerSkel','bowSkel','wraithArcher','nomadBow','nomadComposite','nomadEliteBow','nomadHorseBow']);
 const BOW_DRAW_SECONDS = .6;
 function strike(b: Battle, u: Unit, o: Unit) {
   const want=Math.atan2(o.x-u.x,o.z-u.z);
