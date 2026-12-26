@@ -24,11 +24,11 @@ const MAP_TRACKS: Record<Track, string> = {
   crownSiege: 'Siege of the Iron Keep.mp3',
   crownClash: 'Clash Beneath the Crown.mp3', // 4장 능선 대회전
   // 4장's other fields and the two endings: each its own piece once its file is in; till then the fallback below plays
-  crownCoast: 'crown-coast.mp3', crownConvoy: 'crown-convoy.mp3', crownStreet: 'crown-street.mp3', crownThrone: 'crown-throne.mp3',
+  crownCoast: 'Siege of the Iron Keep.mp3', crownConvoy: 'crown-convoy.mp3', crownStreet: 'crown-street.mp3', crownThrone: 'crown-throne.mp3',
   crownEnding: 'crown-ending.mp3', crownHome: 'crown-home.mp3',
 };
 /** What plays while a track's own file is missing. */
-const MAP_TRACK_FALLBACK: Partial<Record<Track, Track>> = { crownCoast: 'crownSiege', crownConvoy: 'crownSiege', crownStreet: 'crownSiege', crownThrone: 'crownSiege', crownEnding: 'crown', crownHome: 'crown' };
+const MAP_TRACK_FALLBACK: Partial<Record<Track, Track>> = { crownConvoy: 'crownSiege', crownStreet: 'crownSiege', crownThrone: 'crownSiege', crownEnding: 'crown', crownHome: 'crown' };
 // Alpine Passes is -17.8 LUFS versus the former west track at -14.3 LUFS.
 // +2.9 dB brings them close while leaving peak headroom and preserving the shared music slider.
 // Feudal March is -15.4 LUFS: +0.7 dB brings it level with the other map tracks (about -14.7 LUFS).
