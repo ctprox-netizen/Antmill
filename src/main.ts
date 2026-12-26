@@ -35,6 +35,7 @@ import { DEED_NOTE, judgeDeeds, loadDeeds, saveDeeds } from './deeds.ts';
 for (const d of loadDeeds(localStorage).open) openDoctrine(d); // 해금 기록: the later doctrines opened in earlier runs
 import { HIRE, nobleExtraAt, ASC, asc, ASCENSION, MAX_LEVEL, TRAIT, TRAITS, WOUNDS, type TraitId, type WoundId, type RelicFit } from './data.ts';
 import { hardenRoute, routePeoples, choices, commit, finished, go, unchoose, developerJump, drawRealm, hostStage, isCombatPlace, realmOf, routeStage, type Place, type HireSlot, type Route } from './route.ts';
+import { loadKeys, saveKeys, defaultKeys, bindKey, actionOf, keysOf, keyName, KEY_ACTIONS, type KeyAction, type KeyMap } from './keymap.ts';
 import { setAuto, silentWave, hireMercs, addFoeHero, attack, terrainAt, callPrisoners, forceWin, selfSteered, clearQueue, queueOrder, lineOrder, goalState, modeState, cartProgress, escortWaveAt, holdGround, matchPace, stop, hostFor, hasSwordSwap, type Host, order, readyStats, result, setFormation, startBattle, startSkirmish, step, type Battle, type Unit } from './battle.ts';
 /** The title skirmish: how much more the dead host is worth than the band, for about even odds (found by simulation). */
 const SKIRMISH_EDGE = 1.2; // the tree's T3–T4 kinds carry more than their health and blows show (armour, volleys, charges), so a little less of them
@@ -123,6 +124,7 @@ let army: Army;
 let developerUnlocked = false;
 let battle: Battle;
 let paused = false;
+const keyMap: KeyMap = loadKeys(localStorage); // 전투 단축키 (설정 → 조작)
 let fighting = false;
 let toastTimer = 0;
 const islandSeed = () => runSeed * 97 + army.island;
@@ -738,6 +740,7 @@ let settingsPaused = false;
 function openSettings() {
   if (!$('settings').hidden) return;
   handPick(); minimapPick(); cursorSizePick(); glowPick(); winPick(); alwaysConfineInput.checked = alwaysConfine;
+  keyCapture = null; renderKeyBinds();
   renderDeveloperSetting();
   settingsPaused = paused;
   if (fighting) { setPaused(true); releasePointerLock(); held.clear(); }
@@ -4253,14 +4256,14 @@ function renderCards() {
     return c;
   };
   buildFormBar();
-  const prison = battle.prisonerBench?.length || battle.prisonersCalled ? [el('button', { className: 'uc hold-btn prison-btn', id: 'prison-btn', title: '포로 부대 호출 (R): 아군 쪽에서 등장해 스스로 진형을 갖춰 전진합니다 (전투 시작 30초 후부터, 한 전투에 한 번)',
+  const prison = battle.prisonerBench?.length || battle.prisonersCalled ? [el('button', { className: 'uc hold-btn prison-btn', id: 'prison-btn', title: `포로 부대 호출 (${keysOf(keyMap, 'prison')}): 아군 쪽에서 등장해 스스로 진형을 갖춰 전진합니다 (전투 시작 30초 후부터, 한 전투에 한 번)`,
     onclick: () => callPrisonerSquad() }, el('b', { className: 'fi' }, cmdPic('prison')), el('span', { className: 'nm' }, '노예'), el('small', {}, ''))] : [];
   $('stance').replaceChildren(...prison,
     el('button', { className: 'uc form-btn', id: 'form-btn', onclick: () => formMenu() }, el('b', { className: 'fi' }, '◇'), el('span', { className: 'nm' }, '진형'), el('small', {}, '고른 유닛')),
     ...(guideOpen(army, 'delegate') ? [] : [el('i', { id: 'auto-btn', hidden: true }, el('small'))]), // 입문 해금: shut till its step (a stub keeps the HUD's lookups whole)
-    ...(!guideOpen(army, 'delegate') ? [] : [el('button', { className: 'uc hold-btn auto-btn', id: 'auto-btn', title: '위임 (W, Alt+숫자, 부대 카드 우클릭): 부대 단위로만(숫자 키로 부대 전체 선택). 누를 때마다 꺼짐 → 진형 위임 → 돌진 위임. 위임 중에도 명령할 수 있고, 마치면 다시 부대로 돌아갑니다. 진형 위임은 대열을 갖춘 채 발맞춰 전진하고, 대열에 다가온 적만 상대합니다. 돌진 위임은 각자 가장 가까운 적에게 달려갑니다. 어느 쪽이든 병종에 맞게 싸웁니다. 투창병은 물러섰다 던지고, 궁기병은 돌며 쏘고, 기병은 들이받고 빠졌다 다시 돌격합니다. 이동·공격 명령은 그대로 먹히고, 끝나면 다시 스스로 싸웁니다. 부대 단위로 다음 전투에도 이어집니다', onclick: () => toggleAuto() }, el('b', { className: 'fi' }, '⚙'), el('span', { className: 'nm' }, '위임'), el('small', {}, '꺼짐'))]),
+    ...(!guideOpen(army, 'delegate') ? [] : [el('button', { className: 'uc hold-btn auto-btn', id: 'auto-btn', title: `위임 (${keysOf(keyMap, 'delegate')}, Alt+숫자, 부대 카드 우클릭): 부대 단위로만(숫자 키로 부대 전체 선택). 누를 때마다 꺼짐 → 진형 위임 → 돌진 위임. 위임 중에도 명령할 수 있고, 마치면 다시 부대로 돌아갑니다. 진형 위임은 대열을 갖춘 채 발맞춰 전진하고, 대열에 다가온 적만 상대합니다. 돌진 위임은 각자 가장 가까운 적에게 달려갑니다. 어느 쪽이든 병종에 맞게 싸웁니다. 투창병은 물러섰다 던지고, 궁기병은 돌며 쏘고, 기병은 들이받고 빠졌다 다시 돌격합니다. 이동·공격 명령은 그대로 먹히고, 끝나면 다시 스스로 싸웁니다. 부대 단위로 다음 전투에도 이어집니다`, onclick: () => toggleAuto() }, el('b', { className: 'fi' }, '⚙'), el('span', { className: 'nm' }, '위임'), el('small', {}, '꺼짐'))]),
     el('button', { className: 'uc hold-btn', id: 'hold-btn', onclick: (e: MouseEvent) => toggleHold(false, e.shiftKey) }, el('b', { className: 'fi' }, cmdPic('hold')), el('span', { className: 'nm' }, '위치 사수'), el('small', {}, '꺼짐')),
-    el('button', { className: 'uc hold-btn pace-btn', id: 'pace-btn', title: '발걸음 맞춤 (G): 켜 두면 이동 명령마다 고른 병력이 가장 느린 병사 속도에 맞춰 함께 이동', onclick: () => togglePace() }, el('b', { className: 'fi' }, cmdPic('pace')), el('span', { className: 'nm' }, '발걸음 맞춤'), el('small', {}, '꺼짐')));
+    el('button', { className: 'uc hold-btn pace-btn', id: 'pace-btn', title: `발걸음 맞춤 (${keysOf(keyMap, 'pace')}): 켜 두면 이동 명령마다 고른 병력이 가장 느린 병사 속도에 맞춰 함께 이동`, onclick: () => togglePace() }, el('b', { className: 'fi' }, cmdPic('pace')), el('span', { className: 'nm' }, '발걸음 맞춤'), el('small', {}, '꺼짐')));
   // the heroes in this fight, top left: face, name and level, health; a tap picks that hero
   $('hero-panel').replaceChildren(...allies.filter((u) => u.hero).map((u) => {
     const h = army.heroes.find((x) => x.id === u.armyId)!;
@@ -4531,7 +4534,7 @@ const COACH = {
         body: coarse
           ? '위임은 부대 단위로만 됩니다. 아래 부대 카드로 부대 전체를 고른 뒤 오른쪽 「위임」 버튼을 누르면 진형 위임: 대열을 갖춰 전진하며 스스로 싸웁니다. 한 번 더 누르면 돌진 위임, 또 누르면 해제. 위임 중에도 병사를 골라 명령할 수 있고, 명령을 마치면 다시 부대로 돌아갑니다.'
           : '위임은 부대 단위로만 됩니다. 숫자 키(1~9)로 부대 전체를 고른 뒤 W(또는 오른쪽 「위임」 버튼)를 누르면 진형 위임: 대열을 갖춰 전진하며 스스로 싸웁니다. 한 번 더 누르면 돌진 위임, 또 누르면 해제. 위임 중에도 병사를 골라 명령할 수 있고, 명령을 마치면 다시 부대로 돌아갑니다.',
-        hint: coarse ? '👆 부대 카드 누르고 위임 버튼' : '⌨ 1 → W, 또는 Alt+1 한 번에 (부대 카드 우클릭도 됨)',
+        hint: coarse ? '👆 부대 카드 누르고 위임 버튼' : `⌨ 1 → ${keysOf(keyMap, 'delegate')}, 또는 Alt+1 한 번에 (부대 카드 우클릭도 됨)`,
       },
       {
         title: '이제 실제 전투입니다',
@@ -5586,7 +5589,7 @@ function formMenu() {
       ev.stopPropagation();
       if (ev instanceof MouseEvent && !primaryPress(ev.button)) return;
       menu.remove(); applyForm(f);
-    } }, el('b', {}, formPic(f)), el('span', {}, FORMATIONS[f].name), ...(coarse || !FORMATION_KEYS.includes(f) ? [] : [el('kbd', {}, `F${FORMATION_KEYS.indexOf(f) + 1}`)]));
+    } }, el('b', {}, formPic(f)), el('span', {}, FORMATIONS[f].name), ...(coarse || !FORMATION_KEYS.includes(f) ? [] : [el('kbd', {}, keysOf(keyMap, `form${FORMATION_KEYS.indexOf(f) + 1}` as KeyAction))]));
     b.setAttribute('aria-pressed', String(f === now));
     return b;
   }));
@@ -5649,6 +5652,39 @@ function escape(): boolean {
   }
   return false;
 }
+// ---------- 전투 단축키 설정 ----------
+let keyCapture: KeyAction | null = null; // the action waiting for its new key
+function renderKeyBinds() {
+  const box = document.getElementById('key-binds');
+  if (!box) return;
+  box.replaceChildren(
+    el('p', { className: 'key-binds-note' }, '바꿀 동작을 누른 뒤 새 키를 누르세요 (Esc: 취소). 이미 쓰는 키를 고르면 두 동작의 키가 서로 바뀝니다. 숫자 1~9(부대), Ctrl·Shift·Alt 조합, Esc는 바꿀 수 없습니다.'),
+    el('div', { className: 'key-binds-list' }, ...KEY_ACTIONS.map((a) => {
+      const b = el('button', { type: 'button', className: 'key-bind' + (keyCapture === a.id ? ' waiting' : ''), onclick: () => { keyCapture = keyCapture === a.id ? null : a.id; renderKeyBinds(); } },
+        el('span', {}, a.name), el('kbd', {}, keyCapture === a.id ? '키를 누르세요…' : keysOf(keyMap, a.id)));
+      return b;
+    })),
+    el('button', { type: 'button', className: 'key-binds-reset', onclick: () => { Object.assign(keyMap, defaultKeys()); saveKeys(localStorage, keyMap); keyCapture = null; renderKeyBinds(); refreshKeyLabels(); toast('전투 단축키를 기본값으로 되돌렸습니다'); } }, '기본값으로'),
+  );
+}
+/** Every key written on screen (the 단축키 sheet, the battle buttons' notes) follows the settings. */
+function refreshKeyLabels() {
+  buildFormBar();
+  for (const n of document.querySelectorAll<HTMLElement>('[data-key]')) n.textContent = keysOf(keyMap, n.dataset.key as KeyAction);
+  if (battle && fighting) renderCards();
+}
+queueMicrotask(() => { for (const n of document.querySelectorAll<HTMLElement>('[data-key]')) n.textContent = keysOf(keyMap, n.dataset.key as KeyAction); }); // the sheet as saved
+addEventListener('keydown', (e) => { // the new key for the action waiting for one: taken before anything else hears it
+  if (!keyCapture) return;
+  e.preventDefault(); e.stopImmediatePropagation();
+  if (e.code === 'Escape') { keyCapture = null; renderKeyBinds(); return; }
+  if (/^(Shift|Control|Alt|Meta)/.test(e.code)) return; // a modifier alone: still waiting
+  const a = keyCapture, r = bindKey(keyMap, a, e.code);
+  if (r === false) { toast(`${keyName(e.code)} 키는 쓸 수 없습니다`); return; }
+  keyCapture = null; saveKeys(localStorage, keyMap); renderKeyBinds(); refreshKeyLabels();
+  const name = KEY_ACTIONS.find((x) => x.id === a)!.name;
+  toast(r ? `${name}: ${keyName(e.code)} · ${KEY_ACTIONS.find((x) => x.id === r)!.name}은(는) ${keysOf(keyMap, r)}로 바뀜` : `${name}: ${keyName(e.code)}`);
+}, true);
 addEventListener('keydown', (e) => {
   if (e.key !== 'Escape' || e.repeat) return;
   if (document.querySelector('.voyage, .story')) return; // 항해·스토리: their own Esc skips them
@@ -5664,31 +5700,30 @@ addEventListener('keydown', (e) => {
   const target = e.target as HTMLElement | null;
   if (target && (target.isContentEditable || ['INPUT','TEXTAREA','SELECT'].includes(target.tagName))) return;
   const k = e.key.toLowerCase();
-  if (!keysMenu.hidden) { if (k === '?' || e.key === 'Enter') { e.preventDefault(); showKeys(false); } return; } // the sheet open: keys only close it
-  if (e.code === 'Backquote') { e.preventDefault(); select(allies().map((u) => u.id)); return; } // 물결표 키(숫자 1 왼쪽): 전체 부대
-  if ((e.ctrlKey || e.metaKey) && k === 'a') { e.preventDefault(); select(allies().map((u) => u.id)); return; }
-  if (e.key.startsWith('Arrow')) { e.preventDefault(); held.add(e.key); return; }
+  if (!keysMenu.hidden) { if (keyMap.help.includes(e.code) || e.key === 'Enter') { e.preventDefault(); showKeys(false); } return; } // the sheet open: keys only close it
+  if ((e.ctrlKey || e.metaKey) && e.code === 'KeyA') { e.preventDefault(); select(allies().map((u) => u.id)); return; }
+  const act = e.ctrlKey || e.metaKey || e.altKey ? null : actionOf(keyMap, e.code); // 설정의 전투 단축키 (Ctrl/Alt 조합은 부대 번호 몫)
+  if (act === 'all') { e.preventDefault(); select(allies().map((u) => u.id)); return; }
+  if (act === 'panUp' || act === 'panDown' || act === 'panLeft' || act === 'panRight') { e.preventDefault(); held.add(e.code); return; }
   if (e.repeat) return;
-  if (e.key === ' ') { e.preventDefault(); $('pause').click(); }
-  else if (k === 'a' && !e.ctrlKey && !e.metaKey) aim('attack');
-  else if (k === 'm') aim('move');
-  else if (k === 'p') aim('patrol');
-  else if (k === 's') stopSelected(e.shiftKey);
-  else if (k === 'q') view.rotate(-1);
-  else if (k === 'e') view.rotate(1);
-  else if (k === 't') { terrainAidInput.checked = !terrainAidInput.checked; terrainAidInput.onchange?.(e); }
-  else if (k === 'h') toggleHold(true, e.shiftKey);
-  else if (k === 'g') togglePace();
-  else if (k === 'w' && !e.ctrlKey && !e.metaKey && !e.altKey) toggleAuto();
-  else if (k === 'r' && !e.ctrlKey && !e.metaKey && !e.altKey) callPrisonerSquad();
-  else if (k === 'l' && !lockBtn.hidden) lockBtn.click(); // 마우스 가두기 (전체화면 + 잠금) 켜기/끄기
-  else if (k === '+' || k === '=') view.zoom(1.12);
-  else if (k === '-' || k === '_') view.zoom(1 / 1.12);
-  else if (k === '?') showKeys(true);
-  else if (/^f[1-4]$/.test(k) && !e.ctrlKey && !e.altKey) { // F1~F4: 진형 for whoever is selected, as the bar shows them
-    e.preventDefault();
-    applyForm(FORMATION_KEYS[Number(k.slice(1)) - 1]);
-  }
+  if (act) e.preventDefault();
+  if (act === 'pause') $('pause').click();
+  else if (act === 'attack') aim('attack');
+  else if (act === 'move') aim('move');
+  else if (act === 'patrol') aim('patrol');
+  else if (act === 'stop') stopSelected(e.shiftKey);
+  else if (act === 'rotL') view.rotate(-1);
+  else if (act === 'rotR') view.rotate(1);
+  else if (act === 'terrain') { terrainAidInput.checked = !terrainAidInput.checked; terrainAidInput.onchange?.(e); }
+  else if (act === 'hold') toggleHold(true, e.shiftKey);
+  else if (act === 'pace') togglePace();
+  else if (act === 'delegate') toggleAuto();
+  else if (act === 'prison') callPrisonerSquad();
+  else if (act === 'lock') { if (!lockBtn.hidden) lockBtn.click(); } // 마우스 가두기 (전체화면 + 잠금) 켜기/끄기
+  else if (act === 'zoomIn') view.zoom(1.12);
+  else if (act === 'zoomOut') view.zoom(1 / 1.12);
+  else if (act === 'help') showKeys(true);
+  else if (act === 'form1' || act === 'form2' || act === 'form3' || act === 'form4') applyForm(FORMATION_KEYS[Number(act.slice(4)) - 1]); // 진형 for whoever is selected, as the bar shows them
   else if (/^Digit[1-9]$/.test(e.code) && e.altKey && !e.ctrlKey && !e.metaKey) { // Alt + 1~9: that squad picked and its 위임 turned on in one go
     e.preventDefault();
     const squad = $('cards').querySelector<HTMLElement>(`.uc[data-g="q${e.code.slice(5)}"]`);
@@ -5721,7 +5756,7 @@ addEventListener('keydown', (e) => {
     } else { lastSquadKey.k = k; lastSquadKey.at = now; }
   }
 });
-addEventListener('keyup', (e) => { held.delete(e.key); if (e.key === 'Alt' && fighting) e.preventDefault(); }); // Alt+숫자 위임: no browser menu bar from the Alt let go
+addEventListener('keyup', (e) => { held.delete(e.code); if (e.key === 'Alt' && fighting) e.preventDefault(); }); // Alt+숫자 위임: no browser menu bar from the Alt let go
 addEventListener('blur', () => { held.clear(); mouse.in = false; });
 /** The mouse on the page: at a screen edge the view slides that way (a mouse only, the pointer in the window). */
 const mouse = { x: 0, y: 0, in: false };
@@ -5732,7 +5767,8 @@ document.documentElement.addEventListener('mouseleave', () => { mouse.in = false
 addEventListener('pointerover', (e) => { if (e.pointerType === 'mouse' && !locked()) { mouse.x=e.clientX; mouse.y=e.clientY; mouse.in=true; scheduleCursorUpdate(); } });
 function keyPan(real: number) {
   const v = 700 * panSpeed * real; // screen pixels per second (설정 화면 이동 속도)
-  let dx = (held.has('ArrowLeft') ? v : 0) - (held.has('ArrowRight') ? v : 0), dy = (held.has('ArrowUp') ? v : 0) - (held.has('ArrowDown') ? v : 0);
+  const on = (a: KeyAction) => keyMap[a].some((c) => held.has(c));
+  let dx = (on('panLeft') ? v : 0) - (on('panRight') ? v : 0), dy = (on('panUp') ? v : 0) - (on('panDown') ? v : 0);
   if (mouse.in && !coarse && !pointers.size && document.hasFocus()) {
     if (mouse.x <= EDGE) dx += v; else if (mouse.x >= innerWidth - 1 - EDGE) dx -= v;
     if (mouse.y <= EDGE) dy += v; else if (mouse.y >= innerHeight - 1 - EDGE) dy -= v;

@@ -9515,3 +9515,14 @@ body.show-info-on #village .hire-board .hire-cell:not(.empty):not(.sold) .hire-t
 /* 부대 AI: a squad card left to fight for itself */
 .uc .ai-tag { position: absolute; top: 3px; left: 4px; font-size: 10px; font-weight: 800; padding: 0 4px; border-radius: 4px; background: #4fa3d9; color: #0b151b; line-height: 15px; pointer-events: none; }
 .uc .ai-tag[hidden] { display: none; }
+
+/* 설정 → 조작 → 전투 단축키 */
+#settings .key-binds { display: flex; flex-direction: column; gap: 8px; }
+#settings .key-binds-note { margin: 0; font-size: 12px; color: #cdb98d; line-height: 1.5; }
+#settings .key-binds-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); gap: 5px 8px; }
+#settings .key-bind { display: flex; justify-content: space-between; align-items: center; gap: 8px; padding: 6px 10px; min-height: 0; font-size: 13px; text-align: left; }
+#settings .key-bind kbd { min-width: 46px; padding: 2px 8px; border-radius: 4px; background: rgba(0, 0, 0, .35); border: 1px solid rgba(247, 217, 143, .35); color: #f7d98f; font: 700 12px/1.4 inherit; text-align: center; white-space: nowrap; }
+#settings .key-bind.waiting { outline: 2px solid #f7d98f; }
+#settings .key-bind.waiting kbd { color: #fff; background: rgba(160, 110, 30, .6); }
+#settings .key-binds-reset { align-self: flex-start; padding: 6px 14px; font-size: 13px; }
+.keys-list kbd { font: inherit; color: #f7d98f; }
