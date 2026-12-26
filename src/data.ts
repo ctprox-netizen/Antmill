@@ -1719,7 +1719,7 @@ export type RelicId =
 /** fit: which soldiers it helps, so an elite's spoils can be sure to hold one for the army at hand (army.ts fits). */
 export type RelicFit = 'melee' | 'ranged' | 'shield' | 'spear' | 'xbow' | 'forest' | 'mounted' | 'charge' | 'thrown' | 'hero' | null;
 export const RELICS: Record<RelicId, { name: string; tier: RelicTier; note: string; cost?: string; fit: RelicFit; boss?: Realm | 'lion' | 'wolf' }> = {
-  whetstone: { tier: 1, name: '숫돌', note: '근접 아군 공격력 +8%', fit: 'melee' },
+  whetstone: { tier: 1, name: '숫돌', note: '아군이 근접 공격할 때(원거리 병종이 붙어 싸울 때도) 공격력 +8%', fit: 'melee' },
   arrows: { tier: 1, name: '화살 다발', note: '원거리 아군(활·쇠뇌·투창·투석 모두) 공격 간격 -10%', fit: 'ranged' },
   strap: { tier: 1, name: '방패 가죽끈', note: '방패 능력 아군이 받는 피해 -10%', fit: 'shield' },
   spearhead: { tier: 1, name: '새 창날', note: '돌격 저지 능력 아군 공격력 +12%', fit: 'spear' },
@@ -1729,7 +1729,7 @@ export const RELICS: Record<RelicId, { name: string; tier: RelicTier; note: stri
   levy: { tier: 1, name: '징집 명부', note: '마을 고용 비용 -10', fit: null },
   bell: { tier: 1, name: '성당 종', note: '전투 승리 금 +10', fit: null },
   journal: { tier: 1, name: '노병의 일지', note: '병사가 얻는 경험치 +20%', fit: null },
-  canteen: { tier: 1, name: '군용 수통', note: '근접 아군 체력 +10%', fit: 'melee' },
+  canteen: { tier: 1, name: '군용 수통', note: '근접 병종 체력 +10% (원거리 병종 제외)', fit: 'melee' },
   boots: { tier: 1, name: '가죽 장화', note: '아군 모두 이동 +8%', fit: null },
   marchMap: { tier: 1, name: '행군 지도', note: '야영지 효과 +50%', fit: null },
   shell: { tier: 1, name: '순례자의 조가비', note: '갈림길에서 얻는 금·경험치 +30%', fit: null },
@@ -1741,10 +1741,10 @@ export const RELICS: Record<RelicId, { name: string; tier: RelicTier; note: stri
   drum: { tier: 1, name: '군악대 북', note: '웨이브가 일어날 때 5초간 아군 이동 +30%', fit: null },
   coastFlag: { tier: 2, name: '해안 연대 군기', note: '돌격 저지 능력 아군 공격력 +20%', fit: 'spear' },
   clanShield: { tier: 2, name: '산악 씨족 방패 문장', note: '방패 능력 아군이 받는 피해 -20%', fit: 'shield' },
-  hammer: { tier: 2, name: '명장의 망치', note: '근접 아군이 방어력 25% 무시', fit: 'melee' },
+  hammer: { tier: 2, name: '명장의 망치', note: '아군이 근접 공격할 때(원거리 병종이 붙어 싸울 때도) 방어력 25% 무시', fit: 'melee' },
   ram: { tier: 2, name: '파성추 쇠머리', note: '방패 든 적에게 주는 피해 +35%', fit: null },
   horn: { tier: 2, name: '망루 나팔', note: '원거리 아군(활·쇠뇌·투창·투석 모두)이 높은 곳에서 쏘는 보너스(사거리·피해) 두 배', fit: 'ranged' },
-  mail: { tier: 2, name: '무거운 사슬 갑옷', note: '근접 아군이 받는 피해 -20%', cost: '근접 아군 이동 -15%', fit: 'melee' },
+  mail: { tier: 2, name: '무거운 사슬 갑옷', note: '근접 병종이 받는 피해 -20% (원거리 병종 제외)', cost: '근접 병종 이동 -15%', fit: 'melee' },
   contract: { tier: 2, name: '용병 계약서', note: '전투마다 2티어 용병 1명이 부대를 따라다니며 자동 엄호', cost: '전투 후 금 -15 (전투 전 금이 15 미만이면 따라오지 않음)', fit: null },
   seal: { tier: 2, name: '기사단 인장', note: '장수 공훈이 40% 빨리 쌓임', fit: 'hero' },
   ledger: { tier: 2, name: '몸값 장부', note: '정예 승리 금 +30. 포로를 못 데려오면 금 +60', fit: null },

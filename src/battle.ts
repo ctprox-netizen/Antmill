@@ -4417,7 +4417,7 @@ function might(b: Battle, u: Unit, shoot: boolean) {
     if (f.avenge) m *= 1 + Math.min(DOC_RULE.avengeMax, f.avenge * b.fury); // 전사자의 맹세: each of ours who fell
   }
   if (rel(b, 'bloodFlag')) m *= 1 + 0.1 * Math.min(5, b.fury);
-  if (u.side === 'ally' && !shoot && !UNITS[u.kind].ranged && rel(b, 'whetstone')) m *= 1.08;
+  if (u.side === 'ally' && !shoot && rel(b, 'whetstone')) m *= 1.08; // 숫돌: every blow struck hand to hand, a shooter's in close too
   if (u.side === 'ally' && UNITS[u.kind].antiCharge) m *= (rel(b, 'spearhead') ? 1.12 : 1) * (rel(b, 'coastFlag') ? 1.2 : 1);
   if (UNITS[u.kind].antiCharge && aura(b, u, 'spearWall', 4)) m *= 1 + perHead(b, u.side, SPEARS, 0.15);
   if (XBOWS.has(u.kind) && aura(b, u, 'xbowDrill', 6)) m *= 1 + perHead(b, u.side, (k) => XBOWS.has(k), 0.08);
