@@ -2,6 +2,13 @@
 export interface PatchNote { v: string; d: string; items: string[] } // d: the day it shipped (KST, YYYY-MM-DD): the notes are tabbed by day
 
 export const PATCH_NOTES: PatchNote[] = [
+  { v: '0.229.18', d: '2026-12-26', items: [
+    '전투맵 민가 크기 확대.',
+    '단축키 안내 창을 두 칸으로 바꿔 작은 창에서도 닫기 버튼까지 한 화면에 보이도록 개선.',
+    '단축키 설정 중 창을 닫으면 다음 키가 잘못 지정되던 문제 수정.',
+    '화면 위 진형 버튼이 바꾼 단축키로 표시되도록 수정.',
+    'F5·F11·F12는 단축키로 지정할 수 없도록 변경.',
+  ] },
   { v: '0.229.17', d: '2026-12-26', items: [
     '설정 → 조작에 전투 단축키 설정 추가: 명령·진형·화면 이동·회전·확대·일시정지 등 25가지 키 변경 가능.',
     '이미 쓰는 키를 고르면 두 동작의 키를 서로 맞바꾸고, 「기본값으로」 버튼으로 복구 가능.',
