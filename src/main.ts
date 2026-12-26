@@ -9,7 +9,7 @@ import { throneFor, throneHost, startThroneBattle, stepThroneBattle, throneStatu
 import { convoyFor, convoyHost, convoyCarts, convoyProgress, startConvoyBattle, stepConvoyBattle } from './chapter4Convoy.ts';
 import { clashFor, clashHost, startClashBattle, stepClashBattle, armyAlong, legionPeople, COMMANDER_NAME } from './chapter4Clash.ts';
 import { PATCH_NOTES } from './patchnotes';
-import { isFoeOrigin, foePeopleOf, foeOrigin, FOE_PEOPLES, type FoeOrigin, type FoePeople, MEETING, CONVOY, CLASH, STREET, THRONE, rewardMul, RELIC_TIER_NAME, bossRelics, PERK_FX, RUN_PERKS, RUN_PERK_LIST, PRISONER, type RunPerk, codexOriginOrder, codexRealmOrder, realmsForChapter, inlandRealm, BOSS_MOVES, BOSS_TIP, BOSS_TIP_SHORT, BOSS_OWN, isHouse, houseOf, bossKit, FOE_KIT, FOE_TREES, foePower, treeKind, foeRealm as kindRealm, type Realm, GENERAL, JARL, HERO_LOOKS, BATTLE, COUNTERS, SHORT, type GoalKind, type EliteKind, type BattleMode, CAMP, CAMPAIGN, HUTS, ELITES, EVENTS, FORMATIONS, FORMATION_LIST, FORMATION_KEYS, GOALS, GOAL, MODES, REP, type Formation, type Origin, FIELDS, FIELD_LIST, musterFor, foeTiers, lineup, HERO_LEVEL, FOES, ORIGINS, PEOPLES, capsAt, growthStep, PERKS, PERK_LEVELS, HERO_PERKS, PROMOTIONS, REALMS, RELICS, RELIC_DROP, RELIC_LIST, ROUTE, UNITS, MASTERY, finalKind, promoteCost, type Field, type Perk, type RelicId, type UnitKind } from './data.ts';
+import { isFoeOrigin, playKind, PLAY_TREES, foePeopleOf, foeOrigin, FOE_PEOPLES, type FoeOrigin, type FoePeople, MEETING, CONVOY, CLASH, STREET, THRONE, rewardMul, RELIC_TIER_NAME, bossRelics, PERK_FX, RUN_PERKS, RUN_PERK_LIST, PRISONER, type RunPerk, codexOriginOrder, codexRealmOrder, realmsForChapter, inlandRealm, BOSS_MOVES, BOSS_TIP, BOSS_TIP_SHORT, BOSS_OWN, isHouse, houseOf, bossKit, FOE_KIT, FOE_TREES, foePower, treeKind, foeRealm as kindRealm, type Realm, GENERAL, JARL, HERO_LOOKS, BATTLE, COUNTERS, SHORT, type GoalKind, type EliteKind, type BattleMode, CAMP, CAMPAIGN, HUTS, ELITES, EVENTS, FORMATIONS, FORMATION_LIST, FORMATION_KEYS, GOALS, GOAL, MODES, REP, type Formation, type Origin, FIELDS, FIELD_LIST, musterFor, foeTiers, lineup, HERO_LEVEL, FOES, ORIGINS, PEOPLES, capsAt, growthStep, PERKS, PERK_LEVELS, HERO_PERKS, PROMOTIONS, REALMS, RELICS, RELIC_DROP, RELIC_LIST, ROUTE, UNITS, MASTERY, finalKind, promoteCost, type Field, type Perk, type RelicId, type UnitKind } from './data.ts';
 import { makeContinentalBattlefield, makeIsland, northGround, type Island } from './island.ts';
 import {
   HERO_POOL, campaignWon, canHire, heroPower, heroesLeft, hire, joinHero, armyMerit, meritOf, heroOffer, hireHero, heroCapOf, heroCostOf, newArmy, nextChapter, promote, promotions, nextXp, costOf, meetXpText, meetGoldText, randomBand, soldierLabel,
@@ -2185,6 +2185,14 @@ async function showDeedUnlocks(ids: DoctrineId[]) {
  *  With none unlocked there is nothing to choose: the five islanders, at once. Null: turned back. */
 function pickPeoples(): Promise<Origin[] | null> {
   const open = developerUnlocked ? [...FOE_PEOPLES] : unlockedFoes(localStorage), kills = foeBossKills(localStorage);
+  // each people's faces: the islanders' own signature, a foe people's face and its other 4티어
+  const SIGNATURE: Partial<Record<Origin, UnitKind>> = { coast: 'knight', mountain: 'berserker', forest: 'marksman', wetland: 'marshTowerShield', nomad: 'nomadCamel' };
+  const fours = (o: Origin) => { const out: UnitKind[] = [], walk = (k: UnitKind) => { if (UNITS[k].tier === 4) out.push(k); (PROMOTIONS[k] ?? []).forEach(walk); }; walk(ORIGINS[o].recruit); return out; };
+  const reps = (o: Origin): UnitKind[] => {
+    const first = isFoeOrigin(o) ? playKind(PLAY_TREES[foePeopleOf(o as FoeOrigin) as FoePeople].face) : SIGNATURE[o];
+    const rest = fours(o).filter((k) => k !== first);
+    return [...(first ? [first] : []), ...rest].slice(0, 2);
+  };
   return new Promise((resolve) => {
     const overlay = el('div', { className: 'game-confirm-overlay run-perk-pick ally-pick people-pick' });
     const dialog = el('section', { className: 'game-confirm-dialog run-perk-dialog ally-dialog people-dialog', role: 'dialog', ariaModal: 'true', ariaLabel: '원정 세력 선택' });
@@ -2192,38 +2200,48 @@ function pickPeoples(): Promise<Origin[] | null> {
     const count = el('small', { className: 'people-count' });
     const go = el('button', { type: 'button', className: 'primary game-confirm-accept', onclick: () => { if (chosen.length !== 5) return; overlay.remove(); sfx.ui('ok'); resolve(chosen); } }, '이 세력으로 출항');
     const back = el('button', { type: 'button', className: 'game-confirm-cancel', onclick: () => { overlay.remove(); resolve(null); } }, '돌아가기');
-    const line = (o: Origin) => { const k = ORIGINS[o].recruit; return [k, ...(PROMOTIONS[k] ?? [])].map((x) => UNITS[x].name).join(' · '); };
-    const all: Origin[] = [...PEOPLES, ...FOE_PEOPLES.map(foeOrigin)];
-    const cards = all.map((o) => {
-      const k = ORIGINS[o].recruit, foe = isFoeOrigin(o) ? foePeopleOf(o) : null, locked = !!foe && !open.includes(foe);
-      const c = el('button', { type: 'button', className: `run-perk-card ally-card people-card ${o}` + (locked ? ' locked' : '') + (foe ? ' foe-people' : ''), disabled: locked, 'aria-pressed': String(chosen.includes(o)), onclick: () => {
-        if (locked) return;
-        if (chosen.includes(o)) chosen = chosen.filter((x) => x !== o);
-        else if (foe && chosen.some(isFoeOrigin)) chosen = [...chosen.filter((x) => !isFoeOrigin(x)), o]; // one foe people a run: another pressed takes its place
-        else if (chosen.length < 5) chosen = [...chosen, o]; else return void toast('다섯 세력이 다 찼습니다. 기본 세력 탭에서 하나를 빼고 고르세요');
-        sfx.ui('tab'); sync();
-      } },
-        el('img', { className: 'run-perk-art ally-fig', src: portrait(k, UNITS[k].tier ?? 1, UNITS[k].mounted ? 2.4 : 3.0, 0, 256), alt: '' }),
-        el('strong', {}, ORIGINS[o].name),
-        el('small', { className: 'ally-rep' }, locked ? `🔒 해금: ${REALMS[foe!].foe} 보스 ${FOE_UNLOCK}회 처치 (${kills[foe!] ?? 0}/${FOE_UNLOCK})` : foe ? '적 세력 · 해금' : '기본 세력'),
-        el('small', {}, ORIGINS[o].blurb),
-        el('small', { className: 'ally-line' }, locked ? '' : line(o)));
-      return c;
-    });
-    let tab: 'base' | 'foe' = 'base';
-    const tabs = (['base', 'foe'] as const).map((t) => el('button', { type: 'button', className: 'people-tab', onclick: () => { tab = t; sfx.ui('tab'); sync(); } }));
-    const sync = () => {
-      cards.forEach((c, i) => { c.setAttribute('aria-pressed', String(chosen.includes(all[i]))); c.hidden = isFoeOrigin(all[i]) !== (tab === 'foe'); });
-      tabs[0].textContent = `기본 세력 ${chosen.filter((o) => !isFoeOrigin(o)).length}/${PEOPLES.length}`;
-      tabs[1].textContent = `적 세력 ${chosen.filter(isFoeOrigin).length}/1 · 해금 ${open.length}/${FOE_PEOPLES.length}`;
-      tabs.forEach((b, i) => b.classList.toggle('on', (i === 1) === (tab === 'foe')));
-      count.textContent = `${chosen.length}/5 선택`; go.disabled = chosen.length !== 5;
+    const detail = el('div', { className: 'people-detail' });
+    const isLocked = (o: Origin) => isFoeOrigin(o) && !open.includes(foePeopleOf(o as FoeOrigin) as FoePeople);
+    const showDetail = (o: Origin) => {
+      const foe = isFoeOrigin(o) ? foePeopleOf(o as FoeOrigin) as FoePeople : null, locked = isLocked(o);
+      detail.replaceChildren(
+        el('div', { className: 'people-detail-text' },
+          el('div', { className: 'people-detail-head' }, crest(o, 'tab-crest'), el('strong', {}, ORIGINS[o].name), el('small', { className: foe ? 'tag foe' : 'tag' }, foe ? '적 세력' : '기본 세력')),
+          el('p', {}, ORIGINS[o].blurb),
+          ...(foe ? [el('p', { className: locked ? 'people-lock' : 'people-open' }, locked ? `🔒 해금 조건: ${REALMS[foe].foe} 보스 ${FOE_UNLOCK}회 처치 · 진행 ${Math.min(kills[foe] ?? 0, FOE_UNLOCK)}/${FOE_UNLOCK}` : '해금됨 · 한 원정에 적 세력은 하나만')] : [])),
+        el('div', { className: 'people-reps' }, ...reps(o).map((k) => el('div', { className: 'people-rep' },
+          el('img', { src: portrait(k, UNITS[k].tier ?? 1, UNITS[k].mounted ? 2.4 : 3.0, 0, 256), alt: '' }),
+          el('b', {}, UNITS[k].name), el('small', {}, `${UNITS[k].tier}티어 대표 병종`), el('small', { className: 'note' }, UNITS[k].note.replace(/^[^.]*의 얼굴\. /, '')))))); };
+    const tile = (o: Origin) => {
+      const locked = isLocked(o), foe = isFoeOrigin(o);
+      const b = el('button', { type: 'button', className: `people-tile ${o}${locked ? ' locked' : ''}${foe ? ' foe-people' : ''}`, 'aria-disabled': String(locked),
+        onpointerenter: () => showDetail(o), onfocus: () => showDetail(o),
+        onclick: () => {
+          showDetail(o);
+          if (locked) return void toast(`잠김: ${REALMS[foePeopleOf(o as FoeOrigin) as FoePeople].foe} 보스를 ${FOE_UNLOCK}번 쓰러뜨리면 열립니다`);
+          if (chosen.includes(o)) chosen = chosen.filter((x) => x !== o);
+          else if (foe && chosen.some(isFoeOrigin)) chosen = [...chosen.filter((x) => !isFoeOrigin(x)), o]; // one foe people a run: another pressed takes its place
+          else if (chosen.length < 5) chosen = [...chosen, o]; else return void toast('다섯 세력이 다 찼습니다. 하나를 빼고 고르세요');
+          sfx.ui('tab'); sync();
+        } },
+        crest(o, 'people-crest'), el('span', {}, ORIGINS[o].name), ...(locked ? [el('i', { className: 'people-lock-mark' }, '🔒')] : []));
+      return b;
     };
-    dialog.append(confirmCrest('anchor', '⚓'), el('small', { className: 'game-confirm-kicker' }, '원정 준비'),
-      el('h2', {}, '이번 원정의 세력'), el('p', {}, '다섯 세력을 고르세요. 각 장마다 이 중 세 세력이 마을과 영입에 나옵니다. 적 세력은 그 세력의 보스를 3번 쓰러뜨리면 열리며, 한 원정에 하나만 데려갈 수 있습니다.'),
-      count, el('div', { className: 'people-tabs' }, ...tabs), el('div', { className: 'run-perk-cards ally-cards people-cards' }, ...cards),
+    const tiles = new Map<Origin, HTMLElement>();
+    const row = (label: string, os: Origin[], spare = 0) => el('div', { className: 'people-row' }, el('div', { className: 'people-row-label' }, label),
+      el('div', { className: 'people-row-cells' }, ...os.map((o) => { const t = tile(o); tiles.set(o, t); return t; }),
+        ...[...Array(spare)].map(() => el('div', { className: 'people-tile empty' }, el('span', {}, '추후 공개')))));
+    const sync = () => {
+      tiles.forEach((t, o) => t.classList.toggle('on', chosen.includes(o)));
+      count.textContent = `${chosen.length}/5 선택 · 적 세력 ${chosen.filter(isFoeOrigin).length}/1`; go.disabled = chosen.length !== 5;
+    };
+    dialog.append(el('small', { className: 'game-confirm-kicker' }, '원정 준비'),
+      el('h2', {}, '이번 원정의 세력'), el('p', {}, '다섯 세력을 고르세요. 각 장마다 이 중 세 세력이 마을과 영입에 나옵니다. 적 세력은 하나까지, 보스를 3번 쓰러뜨리면 열립니다.'),
+      count,
+      el('div', { className: 'people-table' }, row('기본', [...PEOPLES]), row('적', FOE_PEOPLES.map(foeOrigin)), row('추가 예정', [], 2)),
+      detail,
       el('div', { className: 'game-confirm-actions' }, back, go));
-    overlay.append(dialog); document.body.append(overlay); sync();
+    overlay.append(dialog); document.body.append(overlay); showDetail(PEOPLES[0]); sync();
   });
 }
 function chooseAlly(chapter: number): Promise<Origin> {
