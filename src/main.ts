@@ -457,6 +457,11 @@ async function voyageInto(realm: Realm) {
 const nextChapterDue = () => finished(army.route) && !!here()?.cleared && !(army.route.chapter === 3 && army.endAt3) && army.route.chapter < (army.developerMode ? CAMPAIGN.chapters : CAMPAIGN.released);
 /** Past a chapter's general: the next chapter's map, and a word on where the army has come to. */
 async function enterNextChapter() {
+  if (army.route.chapter === 3 && !army.developerMode && army.endAt3 === undefined) { // 3장의 끝 (the results read, the reward taken): on to the old capital, or home
+    const on = await askOldCapital();
+    if (!on) return endVoyageAt3();
+    army.endAt3 = false;
+  }
   if (army.route.chapter === 1 && !army.developerMode) { earnPerk(localStorage); wantTip('perk'); } // 특전: the next run started may choose one
   const nextCh = army.route.chapter + 1;
   army.ally = nextCh <= 3 ? await chooseAlly(nextCh) : undefined; // 2장·3장 each begin with a people chosen to march with; 4장 goes by the real 평판
@@ -490,20 +495,39 @@ let endingTrack: 'crownEnding' | 'crownHome' | null = null;
 function askOldCapital(): Promise<boolean> {
   return new Promise((resolve) => {
     const overlay = el('div', { className: 'game-confirm-overlay chapter-intro' });
-    const on = el('button', { type: 'button', className: 'primary game-confirm-accept' }, '옛 왕도로 진입');
+    const open = CAMPAIGN.ch4Open;
+    const on = el('button', { type: 'button', className: 'primary game-confirm-accept', disabled: !open, title: open ? '' : '추후 공개' }, open ? '옛 왕도로 진입' : '추후 공개');
     const end = el('button', { type: 'button', className: 'game-confirm-cancel' }, '여정을 마무리');
     overlay.append(el('section', { className: 'game-confirm-dialog realm-crown', role: 'dialog', ariaModal: 'true', ariaLabel: '옛 왕도' },
       confirmCrest('anchor', '⚓'),
       el('small', { className: 'game-confirm-kicker' }, '3장 돌파'),
       el('h2', {}, '옛 왕도로 진입하시겠습니까?'),
       el('p', {}, '바다 건너 옛 왕도에는 검은왕관이 왕좌를 차지하고 있다. 해안 관문과 성벽, 시가지와 왕궁을 차례로 뚫어야 하는 마지막 원정이다.'),
-      el('p', { className: 'chapter-gift' }, '여기서 여정을 마무리하면 원정은 클리어로 기록됩니다'),
+      el('p', { className: 'chapter-gift' }, open ? '여기서 여정을 마무리하면 원정은 클리어로 기록됩니다' : '4장 옛 왕도는 추후 공개됩니다. 지금은 여기서 여정을 마무리하며, 원정은 클리어로 기록됩니다.'),
       el('div', { className: 'game-confirm-actions' }, end, on)));
     const pick = (v: boolean) => { overlay.remove(); resolve(v); };
-    on.onclick = () => pick(true); end.onclick = () => pick(false);
+    on.onclick = () => { if (open) pick(true); }; end.onclick = () => pick(false);
     document.body.append(overlay);
-    on.focus();
+    (open ? on : end).focus();
   });
+}
+/** 여정을 마무리 (3장의 끝): the run is cleared and kept, a legend may be named, and the plain ending's scenes play; then the closing page. */
+async function endVoyageAt3() {
+  army.endAt3 = true;
+  if (!campaignWon(army)) { showMap(); return; }
+  endingTrack = 'crownHome';
+  if (!army.developerMode) noteCleared(army.level ?? 1); // 승천: the next level opens
+  const legendPick = !army.developerMode ? army.soldiers.filter(canBeLegend) : [];
+  if (tracking()) { archive(army, 'clear'); army.runHistory!.ended ??= Date.now(); }
+  drop();
+  await playStory('home');
+  const next = $<HTMLButtonElement>('next'), again = $<HTMLButtonElement>('again');
+  $('end-title').textContent = '여정을 마무리했습니다';
+  $('end-body').replaceChildren(el('div', { className: 'run-clear-message' }, el('b', {}, '원정 클리어'), el('p', {}, '정착할 땅을 찾아 긴 여정을 마무리했다.')),
+    el('p', { className: 'sub' }, `섬 ${army.island - 1}곳 · 장수 ${army.heroes.length}명 · 병사 ${army.soldiers.length}명`));
+  next.hidden = true; again.hidden = false; again.innerHTML = '새로 시작';
+  show('end');
+  if (legendPick.length) setTimeout(() => pickLegend(legendPick, army.level ?? 1), 900);
 }
 function confirmNewExpedition(): Promise<boolean> {
   return new Promise((resolve) => {
@@ -5202,11 +5226,6 @@ function damageTabs(b: Battle, basic: Node[]): Node[] {
 }
 function finish(won: boolean) {
   fighting = false;
-  if (won && here()?.type === 'boss' && army.route.chapter === 3 && !army.developerMode && army.endAt3 === undefined) { // 3장의 끝: on to the old capital, or home
-    if (!CAMPAIGN.ch4Open) { army.endAt3 = true; return finish(won); } // 4장 not open yet: the voyage ends at 3장
-    void askOldCapital().then((on) => { army.endAt3 = !on; finish(won); });
-    return;
-  }
   // A route node is complete only after its encounter is actually won.
   const completedPlace = here();
   if (won && completedPlace && isCombatPlace(completedPlace)) completedPlace.cleared = true;
@@ -5290,7 +5309,7 @@ function finish(won: boolean) {
         ...(cartsHome !== null ? [el('div',{className:'run-clear-message'},el('b',{},`수레 ${cartsHome}/${CONVOY.carts}대가 성벽 아래에 도착했습니다.`),el('p',{},cartsHome ? `공성전의 첫 충차 ${cartsHome}대가 더 많은 병력으로 출발하고, 충차가 ${cartsHome * CLASH.cartRamSooner}초 더 자주 옵니다.` : '자재는 모두 잃었지만 길은 열렸습니다.'))] : []),
         ...(completedPlace?.throne ? [el('div',{className:'run-clear-message'},el('b',{},'검은왕관의 왕을 쓰러뜨렸습니다.'),el('p',{},'왕좌 없는 바다의 긴 원정이 끝났습니다.'))] : []),
         ...(completedPlace?.clash ? [el('div',{className:'run-clear-message'},el('b',{},'왕도 성문을 돌파했습니다.'),el('p',{},'성문 안 거점에서 정비한 뒤 왕도 시가전으로 진입하세요.'))] : []),
-        ...(army.route.chapter === 3 && completedPlace?.type === 'boss' ? [el('div', { className: 'run-clear-message' }, el('b', {}, '제3장을 돌파했습니다.'), el('p', {}, army.endAt3 ? (CAMPAIGN.ch4Open ? '정착할 땅을 찾아 긴 여정을 마무리했습니다.' : '정착할 땅을 찾아 긴 여정을 마무리했습니다. 옛 왕도로 향하는 4장은 추후 업데이트로 찾아옵니다.') : '검은왕관의 해안으로 이동합니다.'))] : []),
+        ...(army.route.chapter === 3 && completedPlace?.type === 'boss' ? [el('div', { className: 'run-clear-message' }, el('b', {}, '제3장을 돌파했습니다.'), el('p', {}, '전리품을 고른 뒤, 여정을 마무리할지 옛 왕도로 향할지 정합니다.'))] : []),
         ...(done ? [line('up', `섬 ${army.island - 1}곳 · 장수 ${army.heroes.length}명 · 병사 ${army.soldiers.length}명`)] : []),
         line('sub', `보유 금: ${goldText(army)}` + (rep.survivors ? ` · 생존 병사 ${rep.survivors}명 보너스 경험치 +${CAMPAIGN.survivorXp}` : '')),
         ...(rep.bonus ? [line('up', rep.bonus)] : []),
