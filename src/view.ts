@@ -190,6 +190,12 @@ export class View {
   private veiled: [THREE.Mesh, THREE.Material | THREE.Material[]][] = []; // 보스 입장: the men about the boss, seen through while it is shown
   private shownBoss = false;
   get showing() { return !!this.entry; }
+  /** 보스 입장, skipped (Esc): straight to where it ends, the camera back on the fight. */
+  skipShow() {
+    const sh = this.entry; if (!sh) return;
+    sh.el.remove(); this.entry = null; this.unveil();
+    this.focus.copy(sh.fromFocus); this.camera.zoom = sh.fromZoom; this.camera.updateProjectionMatrix();
+  }
   private marker: THREE.Mesh;
   private markerT = 0;
   private terrainAid = false;

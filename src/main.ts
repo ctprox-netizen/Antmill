@@ -4189,6 +4189,8 @@ $('start').onclick = () => {
 /** 4장 상륙: the fleet sails in and each 부대 comes ashore before the fight starts. The battle waits, the HUD steps aside;
  *  a button (or Esc) skips it. */
 let landingPlaying = false, bossCine = false;
+/** 보스 입장: the way past it (Esc or a click) to where it ends. */
+const bossSkip = el('button', { type: 'button', className: 'story-skip landing-skip', textContent: 'ESC 건너뛰기', onclick: () => view.skipShow() });
 function landingIntro(b: Battle) {
   landingPlaying = true;
   setPaused(true);
@@ -5725,6 +5727,7 @@ addEventListener('keydown', (e) => { // the new key for the action waiting for o
 addEventListener('keydown', (e) => {
   if (e.key !== 'Escape' || e.repeat) return;
   if (document.querySelector('.voyage, .story')) return; // 항해·스토리: their own Esc skips them
+  if (view.showing) { e.preventDefault(); e.stopImmediatePropagation(); view.skipShow(); return; } // 보스 입장: to its end
   const t = e.target as HTMLElement | null;
   if (t && ['INPUT', 'TEXTAREA', 'SELECT'].includes(t.tagName)) { t.blur(); return; }
   if (escape()) { e.preventDefault(); e.stopImmediatePropagation(); }
@@ -6054,8 +6057,8 @@ function frame(now: number) {
   view.showBoss = fighting && !demo && !tutorial; // 보스 입장: only in a real fight
   if (view.showing !== bossCine) { // 보스 입장: the whole HUD out of the way, as for the landing
     bossCine = view.showing;
-    if (bossCine) { $('hud').classList.add('cinematic'); document.body.classList.add('boss-cine'); }
-    else { document.body.classList.remove('boss-cine'); if (!landingPlaying && !marchPlaying) $('hud').classList.remove('cinematic'); }
+    if (bossCine) { $('hud').classList.add('cinematic'); document.body.classList.add('boss-cine'); document.body.append(bossSkip); }
+    else { document.body.classList.remove('boss-cine'); bossSkip.remove(); if (!landingPlaying && !marchPlaying) $('hud').classList.remove('cinematic'); }
   }
   const scale = (!fighting || paused || view.showing ? 0 : boxing || dragging ? BATTLE.slowMo : 1) * BATTLE.tempo * held * view.finisherScale; // 보스 입장: the fight holds still
   if (demo) { // the title screen's battle: no toasts or results; a fresh one a little after it ends
