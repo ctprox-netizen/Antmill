@@ -1222,6 +1222,24 @@ diffuseColor *= texture2D(map, wuv);
   playThroneIntro(): Promise<void> { return this.throneTour(true); }
   /** The doors down: the camera goes in through them, up the nave to the king rising from his throne, and back to the army. */
   playHallShot(): Promise<void> { return this.throneTour(false); }
+  /** 숲길 호송·왕도 시가전 진입: the camera from the far end of the way (the road's end; the palace square), back along it over
+   *  what waits there, to the army where it starts. */
+  playRoadIntro(): Promise<void> {
+    const b = this.b;
+    if (!b) return Promise.resolve();
+    const aim = (x: number, z: number) => { const h = groundAt(b.island, x, z), back = h / Math.tan(0.6); return { x: x - Math.sin(this.yawTarget) * back, z: z - Math.cos(this.yawTarget) * back }; };
+    const own = b.units.filter((u) => u.side === 'ally' && !u.fallen);
+    const home = own.length ? { x: own.reduce((a, u) => a + u.x, 0) / own.length, z: own.reduce((a, u) => a + u.z, 0) / own.length } : toWorld(b.island.camp);
+    const z0 = this.camera.zoom;
+    let way: { x: number; z: number }[] = [];
+    if (b.cart) { const p = b.cart.path, at = (k: number) => p[Math.min(p.length - 1, Math.round(k * (p.length - 1)))]; way = [at(1), at(0.72), at(0.42), at(0.15)]; }
+    else if (b.street) way = [...b.street.districts].reverse();
+    if (!way.length) return Promise.resolve();
+    const stops = [{ ...aim(way[0].x, way[0].z), zoom: z0 * 1.35, at: 0 }, { ...aim(way[0].x, way[0].z), zoom: z0 * 1.35, at: 1.4 }];
+    way.slice(1).forEach((w, i) => stops.push({ ...aim(w.x, w.z), zoom: z0 * (1.2 - 0.06 * i), at: 1.4 + 2.1 * (i + 1) }));
+    stops.push({ ...aim(home.x, home.z), zoom: z0, at: stops[stops.length - 1].at + 1.8 });
+    return new Promise((done) => { this.tour = { t: 0, end: stops[stops.length - 1].at, stops, zoom: z0, said: true, done }; });
+  }
   skipTour() { if (this.tour) { this.tour.t = this.tour.end; this.tour.said = true; } } // skipped: no line said after it
   private throneTour(intro: boolean): Promise<void> {
     const b = this.b, th = b?.throne;

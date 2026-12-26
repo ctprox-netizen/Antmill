@@ -4200,6 +4200,7 @@ $('start').onclick = () => {
     if (battle.island.coastAssault) landingIntro(battle);
     if (battle.island.clash) marchIntro(battle);
     if (battle.island.throne) throneTour(battle, () => view.playThroneIntro());
+    if (battle.island.convoy || battle.island.street) throneTour(battle, () => view.playRoadIntro()); // 숲길 호송·시가전: down the way first
     inkReveal();
   });
 };
@@ -4919,6 +4920,7 @@ $('retreat-restart').onclick = () => {
   if (battle.island.coastAssault) landingIntro(battle); // 4장 상륙: the fleet comes in again, lands the army and rows away
   if (battle.island.clash) marchIntro(battle); // 능선 대회전: down from the gate again, the army marching up
   if (battle.island.throne) throneTour(battle, () => view.playThroneIntro());
+    if (battle.island.convoy || battle.island.street) throneTour(battle, () => view.playRoadIntro()); // 숲길 호송·시가전: down the way first
 };
 $('retreat-map').onclick = () => {
   if (beforeFight) army = thaw(beforeFight);
