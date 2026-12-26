@@ -2288,7 +2288,7 @@ function announceChapter() {
 /** 4장's chart title: the fight the army stands at or goes to next. */
 const streetNews = new WeakMap<object, { bars: number; freed: number; ours: number; counter: boolean }>();
 const throneNews = new WeakMap<object, { phase: number; shield: boolean; priests: number; half: boolean }>();
-const convoyNews = new WeakMap<object, { ambush: number; raid: number; lost: number }>();
+const convoyNews = new WeakMap<object, { ambush: number; raid: number; lost: number; hit?: boolean; down?: boolean }>();
 function ch4Stage(r: typeof army.route) {
   const row = r.rows.slice(Math.max(0, r.row)).find((x) => x[0] && isCombatPlace(x[0]) && !x[0].cleared)?.[0] ?? r.rows[Math.max(0, r.row)]?.[0];
   return row?.coastAssault ? '해안 관문' : row?.convoy ? '숲길 호송' : row?.clash ? '성벽 공성전' : row?.street ? '왕도 시가전' : '왕궁 결전';
@@ -2484,7 +2484,7 @@ function drawMap() {
         placePop(g);
         return;
       }
-      const nameplate = el('div', { className: 'map-place-copy' }, el('b', {}, name), ...(p.coastAssault ? [el('small',{className:'mode-note'},'두 방어선을 돌파하고 거점을 3초간 점령')] : []), ...(p.clash ? [el('small',{className:'mode-note'},'사다리로 망루를 점령하고 충차를 호위해 성문 돌파. 기사단장을 쓰러뜨리고 군기를 3초간 점령' + (r.ch4?.carts !== undefined ? ` · 호송한 수레 ${r.ch4.carts}대` : ''))] : []), ...(p.convoy ? [el('small',{className:'mode-note'},'숲길로 충차 부품과 사다리 수레를 성벽까지 호송. 살아남은 수레만큼 공성전 충차 강화')] : []), ...(p.street ? [el('small',{className:'mode-note'},'왕도를 구역마다 깃발로 점령하며 왕궁 광장까지. 왕관군의 반격으로부터 마지막 구역을 지켜야 함')] : []), ...(p.throne ? [el('small',{className:'mode-note'},'최종 보스전. 왕궁 계단을 올라 대문을 부수고, 알현실의 검은왕관 왕 모르반을 쓰러뜨려라')] : []), ...(p.stub ? [el('small',{className:'mode-note'},p.locked ? '추후 업데이트 예정. 현재 비활성화' : '추후 업데이트 예정. 지나서 다음 전장으로 이동')] : []), ...(p.mode ? [el('small', { className: 'mode-note' }, MODES[p.mode].note)] : []), ...(host?.lopsided ? [el('small', { className: 'mode-note' }, `극단 편성: 적 대부분이 ${UNITS[host.lopsided].name}`)] : []), ...(p.type === 'village' && p.origin ? [el('small', { className: 'mode-note rep-note' }, repLine(p.origin).replace('친밀도: ', '🤝 '))] : []));
+      const nameplate = el('div', { className: 'map-place-copy' }, el('b', {}, name), ...(p.coastAssault ? [el('small',{className:'mode-note'},'두 방어선을 돌파하고 거점을 3초간 점령')] : []), ...(p.clash ? [el('small',{className:'mode-note'},'사다리로 망루를 점령하고 충차를 호위해 성문 돌파. 기사단장을 쓰러뜨리고 군기를 3초간 점령' + (r.ch4?.carts !== undefined ? ` · 호송한 수레 ${r.ch4.carts}대` : ''))] : []), ...(p.convoy ? [el('small',{className:'mode-note'},'숲길로 충차 부품과 사다리 수레를 성벽까지 호송. 성벽 앞 수비선을 뚫어야 도착. 살아남은 수레만큼 공성전 충차 강화')] : []), ...(p.street ? [el('small',{className:'mode-note'},'왕도를 구역마다 깃발로 점령하며 왕궁 광장까지. 왕관군의 반격으로부터 마지막 구역을 지켜야 함')] : []), ...(p.throne ? [el('small',{className:'mode-note'},'최종 보스전. 왕궁 계단을 올라 대문을 부수고, 알현실의 검은왕관 왕 모르반을 쓰러뜨려라')] : []), ...(p.stub ? [el('small',{className:'mode-note'},p.locked ? '추후 업데이트 예정. 현재 비활성화' : '추후 업데이트 예정. 지나서 다음 전장으로 이동')] : []), ...(p.mode ? [el('small', { className: 'mode-note' }, MODES[p.mode].note)] : []), ...(host?.lopsided ? [el('small', { className: 'mode-note' }, `극단 편성: 적 대부분이 ${UNITS[host.lopsided].name}`)] : []), ...(p.type === 'village' && p.origin ? [el('small', { className: 'mode-note rep-note' }, repLine(p.origin).replace('친밀도: ', '🤝 '))] : []));
       const models = el('div', { className: 'map-host-models', ariaLabel: '출전 병종' });
       if (host) for (const [kind, count] of hostCount(host)) {
         const model = el('button', { type: 'button', className: 'map-host-model', title: `${UNITS[kind].name} 정보 보기`, ariaLabel: `${UNITS[kind].name} ${count}명 정보 보기` },
@@ -4463,7 +4463,7 @@ function updateHud() {
       const marks = st.districts.map((d) => (d.ours ? '■' : '□')).join('');
       const doing = !next ? '' : f + 1 === last && !sv.captain.fallen ? ' · 근위대장을 쓰러뜨려라' : next.held > 0 ? ` · ${STREET.districts[f + 1].name} 점령 ${next.held.toFixed(0)}/${f + 1 === last ? STREET.finalCapture : STREET.capture}초` : ` · 다음: ${STREET.districts[f + 1].name}`;
       const threat = st.counter ? ` · ⚠ 반격 ${Math.max(0, st.counter.at - b.t).toFixed(0)}초` : f > 0 && st.districts[f].retake > 0 ? ` · ⚠ ${STREET.districts[f].name} 탈환 위기` : '';
-      return `왕도 시가전 ${marks}${doing}${threat}${st.prisons.some((p) => p.freed) ? ` · 감옥 ${st.prisons.filter((p) => p.freed).length}/${st.prisons.length}` : ''}`; })() : cv ? `공성 자재 호위 · 수레 ${convoyCarts(b)}/${CONVOY.carts}대 · ${Math.round(convoyProgress(b) * 100)}% · ${modeState(b).text.split(' · ')[0].replace('⛟ ', '')}` : coast ? b.flag!.held > 0 ? `해안 관문 · 거점 점령 ${b.flag!.held.toFixed(1)}/${CHAPTER4_COAST_RULES.captureSeconds}초` : `해안 관문 · ${coastStatus(coast.policy)}` : clash ? (clash.commander.fallen ? `공성전 · 성문 군기 점령 ${b.flag!.held.toFixed(1)}/3초` : b.clash!.out ? `공성전 · ${COMMANDER_NAME} 출진!` : b.clash!.breached ? `공성전 · 성문 돌파! 안뜰의 ${COMMANDER_NAME}에게` : `공성전 · 성문 ${Math.round((b.clash!.gateHp ?? 0) / (b.clash!.gateMax ?? 1) * 100)}% · 망루 ${b.clash!.outposts?.filter((o) => o.taken).length ?? 0}/${b.clash!.outposts?.length ?? 0} 함락`) : testing ? '모의 전투' : tutorial ? '튜토리얼' : `${army.island}번째 섬 · ${state ? state.replace(/^\S+\s/, '') : b.island.bossLair ? REALMS[b.realm].lair : fieldName(b.island.field)}`;
+      return `왕도 시가전 ${marks}${doing}${threat}${st.prisons.some((p) => p.freed) ? ` · 감옥 ${st.prisons.filter((p) => p.freed).length}/${st.prisons.length}` : ''}`; })() : cv ? `공성 자재 호위 · 수레 ${convoyCarts(b)}/${CONVOY.carts}대 · ${Math.round(convoyProgress(b) * 100)}% · ${cv.lineHit && !cv.lineDown ? `수비선 ${cv.line.filter((u) => !u.fallen).length}명` : modeState(b).text.split(' · ')[0].replace('⛟ ', '')}` : coast ? b.flag!.held > 0 ? `해안 관문 · 거점 점령 ${b.flag!.held.toFixed(1)}/${CHAPTER4_COAST_RULES.captureSeconds}초` : `해안 관문 · ${coastStatus(coast.policy)}` : clash ? (clash.commander.fallen ? `공성전 · 성문 군기 점령 ${b.flag!.held.toFixed(1)}/3초` : b.clash!.out ? `공성전 · ${COMMANDER_NAME} 출진!` : b.clash!.breached ? `공성전 · 성문 돌파! 안뜰의 ${COMMANDER_NAME}에게` : `공성전 · 성문 ${Math.round((b.clash!.gateHp ?? 0) / (b.clash!.gateMax ?? 1) * 100)}% · 망루 ${b.clash!.outposts?.filter((o) => o.taken).length ?? 0}/${b.clash!.outposts?.length ?? 0} 함락`) : testing ? '모의 전투' : tutorial ? '튜토리얼' : `${army.island}번째 섬 · ${state ? state.replace(/^\S+\s/, '') : b.island.bossLair ? REALMS[b.realm].lair : fieldName(b.island.field)}`;
     const head = $('isle').querySelector('b')!;
     let pic = head.querySelector<HTMLImageElement>('img.isle-pic'), words = head.querySelector<HTMLElement>('span.isle-text');
     if (!words) { pic = el('img', { className: 'isle-pic', alt: '' }) as HTMLImageElement; words = el('span', { className: 'isle-text' }); head.replaceChildren(pic, words); }
@@ -6146,7 +6146,9 @@ function frame(now: number) {
       if (convoy.ambush > seen.ambush) toast(convoy.ambush === 1 ? '매복! 숲에서 왕관군이 수레를 노립니다' : '매복! 양쪽 숲에서 왕관군이 나옵니다');
       if (convoy.raid > seen.raid) toast('왕관 창기병이 뒤에서 수레를 덮칩니다!');
       if (convoy.lost > seen.lost) toast(`수레 한 대 파괴! (${convoyCarts(battle)}/${CONVOY.carts}대 남음)`);
-      convoyNews.set(convoy, { ambush: convoy.ambush, raid: convoy.raid, lost: convoy.lost });
+      if (convoy.lineHit && !seen.hit && !convoy.lineDown) toast('목적지 수비선! 수비대를 모두 물리쳐야 수레가 지나갑니다');
+      if (convoy.lineDown && !seen.down) toast('수비선 돌파! 수레가 성벽으로 향합니다');
+      convoyNews.set(convoy, { ambush: convoy.ambush, raid: convoy.raid, lost: convoy.lost, hit: convoy.lineHit, down: convoy.lineDown });
     }
     const tv = throneFor(battle);
     if (tv && battle.throne) { // 왕궁 결전: the doors down, the king at half, the shield up and its priests falling

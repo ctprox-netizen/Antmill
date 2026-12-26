@@ -19,7 +19,7 @@ test('the valley: a road from the camp to the far end, woods on either side, the
   for(const p of m.path){ const t=tileAt(b,p.x,p.z); assert.ok(t&&!t.wall&&!t.tree); }
   assert.ok(m.edges[0].length>5&&m.edges[1].length>5);
   assert.ok([...m.island.tiles.values()].filter(t=>t.tree).length>40);
-  assert.equal(convoyHost().waves.flat().length, CONVOY.ambushBand.reduce((a,n,i)=>a+n*(i?2:1),0)+CONVOY.raidAt.length*CONVOY.raidBand);
+  assert.equal(convoyHost().waves.flat().length, CONVOY.ambushBand.reduce((a,n,i)=>a+n*(i?2:1),0)+CONVOY.raidAt.length*CONVOY.raidBand+CONVOY.lineFront.length+CONVOY.lineBack.length);
 });
 test('the train waits for the army: left alone it does not roll and nothing comes',()=>{
   const c=startConvoyBattle(army(),211),b=c.battle;
@@ -64,6 +64,28 @@ test('warnings match cart travel and all foot and mounted attacks walk in from b
     assert.ok(Math.hypot(w.x-p.x,w.z-p.z)>Math.hypot(u.x-p.x,u.z-p.z));
    }
   }
-  assert.equal(c.ambush,5); assert.equal(c.raid,2);
+  assert.equal(c.ambush,5); assert.equal(c.raid,CONVOY.raidAt.length);
  }
+});
+
+test('목적지 수비선: barricades either side of the road, its men across it; the train halts short of it till they are all down',()=>{
+  const c=startConvoyBattle(army(),213),b=c.battle;
+  assert.equal(c.line.length,CONVOY.lineFront.length+CONVOY.lineBack.length);
+  assert.ok(c.line.every(u=>u.guard&&u.side==='enemy'));
+  assert.ok((b.features??[]).length>=2);
+  // the train set down just short of the line with the army beside it and the Crown's ambushes spent: it does not pass
+  b.cart!.i=b.cart!.path.findIndex(p=>Math.hypot(p.x-c.map.line.at.x,p.z-c.map.line.at.z)<4); b.shrine!.x=b.cart!.path[b.cart!.i-1].x; b.shrine!.z=b.cart!.path[b.cart!.i-1].z;
+  c.ambush=CONVOY.ambushAt.length; c.raid=CONVOY.raidAt.length;
+  const back=b.cart!.path[b.cart!.i-2];
+  for(const u of b.units) if(u.side==='ally'){ u.x=back.x; u.z=back.z; u.post=null; }
+  const before=convoyProgress(b);
+  const walkBeside=()=>{ const sh=b.shrine!, q=b.cart!.path[Math.max(0,b.cart!.i-2)], l=Math.hypot(sh.x-q.x,sh.z-q.z)||1;
+    for(const u of b.units) if(u.side==='ally'&&!u.fallen){ u.hp=u.maxHp; u.x=sh.x+(q.x-sh.x)/l*1.6; u.z=sh.z+(q.z-sh.z)/l*1.6; } };
+  for(let i=0;i<20*10;i++){ walkBeside(); stepConvoyBattle(c,.05); }
+  assert.ok(c.lineHit || c.lineDown);
+  const held=convoyProgress(b);
+  assert.ok(held>before && held<CONVOY.lineAt, 'it comes up to the line and no further');
+  for(const u of c.line){ u.hp=0; u.fallen=true; }
+  for(let i=0;i<20*20;i++){ walkBeside(); stepConvoyBattle(c,.05); }
+  assert.ok(c.lineDown); assert.ok(convoyProgress(b)>held+0.02);
 });
