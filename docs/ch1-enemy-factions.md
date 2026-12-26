@@ -148,8 +148,7 @@ node tools/ch1-balance.mjs 501 6 > /tmp/ch1-501.csv
 
 - 독립 브랜치 `codex-ch1-bandits-pirates`에서 이어간다. 사용자가 선택한 도적단 문장은 첫 시트 3번(금화를 쥔 발톱), 해적단은 둘째 시트 1번(붉은 돛과 교차 곡도)이다. 도감용 문장 파일은 별도 작업이다.
 - 자막 원본은 `src/story.ts`의 `STORIES.bandits`, `STORIES.pirates`다. 각각 두 줄씩 세 장면이며 보스와 결말은 공개하지 않는다. 도적단은 아침밥 연기로 착각한 불길 → 약탈당한 마을의 방패 → 수레 자국 끝에서 같은 문장을 단 도적단의 매복으로 이어진다. 해적단은 식량을 찾는 항해 → 불타는 포구와 노인의 경고 → 주민들의 퇴로를 지키는 첫 전투다. 2장 행선지와 정착 여부는 열어 둔다.
-- `public/assets/story/` 아래 1600×900 WebP 6장에 보이는 우측 하단 별 표시는 없다. `bandits-1.webp`와 `pirates-1.webp`부터 `pirates-3.webp`까지는 사용자 이미지 기반 생성형 편집본이다. 세부 묘사가 원본과 달라질 수 있다.
-- **교체 대기** — `bandits-2.webp`(불탄 마을 대문과 방패), `bandits-3.webp`(숲길 매복)는 첫 장을 참고해 다시 그린 임시본이다. 다중 이미지 편집에서 다른 컷이 출력되어 원본 편집이 미완료다. 두 원본을 개별 파일로 확보하면 우측 하단 표시를 제거한 뒤 같은 파일명으로 교체한다. 금화와 발톱, 아군과 적군의 방패, 자막 가독성을 대조하고 미리보기와 출처 기록을 갱신한다.
+- `public/assets/story/` 아래 1600×900 WebP 6장은 모두 사용자가 준 최종 그림이다(원본 1344×756, 오른쪽 아래 반투명 별 표시는 투명도를 역산해 제거).
 - 현재 실제 원정은 기존 망자 편이다. 새 스토리 ID는 Realm에 추가하지 않았다. 후속 작업에서 `src/main.ts`의 공통 `playStory('prologue')`와 항해를 유지하고, 항해 직후 1장에만 저장된 적 세력과 같은 이야기를 재생한다. 독립적으로 재추첨하지 않는다. 구형 저장 데이터는 dead로 처리하고 이후 장의 선택은 유지한다.
 - Vite 개발 서버의 타이틀 화면에서 브라우저 콘솔로 `await (await import('/src/story.ts')).playStory('bandits')`를 실행한다. 해적단은 pirates로 바꾼다. Enter로 넘기고 Esc로 건너뛴다.
 - 타입 검사와 `node --test src/{chapter1Story,chapter3Story,chapter1Bosses,chapter1Enemies,route,save}.test.ts` 35개 통과. Chromium 1366×768, 844×390에서 playStory를 직접 호출해 6장 로드, 자막 너비와 순서, Enter 전환을 확인했다. 모바일 실기기와 원정 자동 선택은 미검증이다.
